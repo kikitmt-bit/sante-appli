@@ -168,10 +168,14 @@ def cycliste_sprite(nom="cycliste"):
     return {"png": "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode(), "fiche": json.loads(fiche.read_text(encoding="utf-8"))}
 
 
-def donnees_js(donnees, niveaux, biomes, lieux, lot, servi, sprites=True):
-    return (f"const D = {_js(donnees or {})}, NIVEAUX = {_js(niveaux)}, BIOMES = {_js(biomes)}, LIEUX_TOUS = {_js(lieux)}, LOT = {_js(lot)}, "
+def donnees_js(donnees, niveaux, biomes, lieux, lot, servi, sprites=True, fusion=False):
+    """fusion (Pathetico sur Cloudflare, 29/11) : D reçoit en plus ce que le serveur a envoyé au démarrage (window.__MOI), et les circuits du jour
+    qu'il apporte rejoignent les autres (dans l'appli, page() les ajoute avant)."""
+    d = f"Object.assign({_js(donnees or {})}, window.__MOI || {{}})" if fusion else _js(donnees or {})
+    apres = (" for (const n of ((D.jour || {}).circuits || [])) if (n && n.id && n.pieces && !NIVEAUX[n.id]) NIVEAUX[n.id] = n;" if fusion else "")
+    return (f"const D = {d}, NIVEAUX = {_js(niveaux)}, BIOMES = {_js(biomes)}, LIEUX_TOUS = {_js(lieux)}, LOT = {_js(lot)}, "
             f"NIVEAU_SERVI = {_js(servi)}, TAILLES_PKM = {_js({str(k): v for k, v in TAILLES.items()})}, NAGEURS = {_js(nageurs())}, TROTTEURS = {_js(trotteurs())}, FAUNE = {_js(_lis('faune.json'))}, "
-            f"CYCLISTE_SPRITE = {_js(cycliste_sprite() if sprites else None)}, CYCLISTE_SEUL = {_js(cycliste_sprite('cycliste_seul') if sprites else None)};")
+            f"CYCLISTE_SPRITE = {_js(cycliste_sprite() if sprites else None)}, CYCLISTE_SEUL = {_js(cycliste_sprite('cycliste_seul') if sprites else None)};" + apres)
 
 
 # ce que l'éditeur et le générateur relancent sur un brouillon (le même code que le jeu)
@@ -190,7 +194,7 @@ def source_piste_page():
             + "\n".join(f"const {nom} = SOURCES_({_js(mods)});" for nom, mods in SOURCES.items()))
 
 
-def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False):
+def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=False):
     """`donnees` : ce que la page reçoit de l'appli (lien de la montre, mètres par coup, dernière séance, machine…)."""
     cache = Path(cache or Path(tempfile.gettempdir()) / "riviere-sprites")
     cache.mkdir(parents=True, exist_ok=True)
@@ -207,7 +211,7 @@ def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False):
     lot.update({"h/" + nom: p for h, nom in sorted(b for b in besoins if b[0] == "h") if (p := habitant(nom, cache))})
     js = "\n".join([_module("moteur", m) for m in MOTEUR] + [recettes()] + [source_piste_page()] + [_module("jeu", m) for m in JEU])
     html = (RACINE / "index.html").read_text(encoding="utf-8")
-    for cle, val in (("__DONNEES__", donnees_js(donnees, niveaux, biomes, lieux, lot, niveau)), ("__MODULES__", js)):
+    for cle, val in (("__DONNEES__", donnees_js(donnees, niveaux, biomes, lieux, lot, niveau, fusion=fusion)), ("__MODULES__", js)):
         html = html.replace(cle, val)
     if artifact:  # une page à publier sur claude.ai : le contenu seul, sans l'enveloppe du document
         tete, corps = re.search(r"<head>(.*?)</head>", html, re.S).group(1), re.search(r"<body>(.*)</body>", html, re.S).group(1)

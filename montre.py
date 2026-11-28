@@ -310,12 +310,48 @@ def calculer_amis(session, aujourd):
             print(f"ami n° {n} : échec ({type(e).__name__})")
 
 
+def ranger_boites(session):
+    """Les séances de Pathetico (le jeu sur Cloudflare) déposées dans la boîte de chaque joueur -> rangées comme celles de l'appli, avant tout le
+    reste (elles comptent donc dès ce calcul). Lues sans cache : chaque séance rangée change les fichiers que la suivante relit."""
+    import seances_rameur
+    url = lambda p: f"https://api.github.com/repos/{DEPOT}/contents/{p}"  # noqa: E731
+
+    def brut(p):
+        r = session.get(url(p), params={"ref": "data"}, timeout=60, headers={"Accept": "application/vnd.github.raw+json"})
+        if r.status_code == 404:
+            return None
+        r.raise_for_status()
+        return r.text
+
+    registre = lecteur_github(session)([chiffres.JOUEURS])[chiffres.JOUEURS] or {}
+    for n, prefixe in enumerate([""] + [chiffres.dossier_ami(a) for a in sorted(registre)]):
+        def lister(dossier):
+            r = session.get(url(prefixe + dossier), params={"ref": "data"}, timeout=60)
+            if r.status_code == 404:
+                return []
+            r.raise_for_status()
+            return sorted((f["name"], f["sha"]) for f in r.json() if f.get("type") == "file" and f["name"].endswith(".json"))
+
+        def effacer(p, sha):
+            r = session.delete(url(prefixe + p), json={"message": "pathetico : séance rangée", "sha": sha, "branch": "data"}, timeout=60)
+            return r.status_code == 200
+        try:
+            faites, restees = seances_rameur.ranger_boite(
+                lister, lambda p: brut(prefixe + p), lambda p: json.loads(brut(prefixe + p) or "null"),
+                lambda p, o, msg: ecrire_github(session, json.dumps(o, ensure_ascii=False), prefixe + p, lambda a, b: json.loads(a) == json.loads(b)), effacer)
+            if faites or restees:
+                print(f"séances de Pathetico (joueur n° {n}) : {faites} rangée(s), {restees} restée(s)")
+        except Exception as e:
+            print(f"séances de Pathetico (joueur n° {n}) : échec ({type(e).__name__})")
+
+
 def main(args):
     maintenant = dt.datetime.now(chiffres.TZ)
     if args[:1] == ["github"]:
         if not os.environ.get("SANTE_TOKEN"):
             return print("Secret SANTE_TOKEN pas encore créé : rien à faire.")
         session = _api(os.environ["SANTE_TOKEN"])
+        ranger_boites(session)  # les séances de Pathetico (le jeu sur Cloudflare) d'abord : elles comptent dans ce calcul
         lire = lecteur_github(session)
         # La mission du jour d'abord : le jeu (montre.json, captures figées) en tient compte (bonus de points)
         mon_materiel = missions.materiel_de(lire(["data/dresseurs/kiki.json"])["data/dresseurs/kiki.json"])

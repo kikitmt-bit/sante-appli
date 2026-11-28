@@ -408,6 +408,21 @@ def publier_dresseur(texte):
         st.session_state.pop("dresseur_publie", None)  # à la prochaine visite
 
 
+def publier_lien():
+    """Le lien de la montre du joueur (seances_rameur.lien), déposé dans son dossier pour Pathetico (le jeu sur Cloudflare n'a pas la clé du
+    serveur) : une fois par visite, seulement s'il a changé."""
+    lien = seances_rameur.lien(st.secrets.get("JEU_CLE"), AMI)
+    if not lien or st.session_state.get("lien_publie") == lien:
+        return
+    st.session_state["lien_publie"] = lien
+    chemin = PREFIXE + seances_rameur.LIEN
+    try:
+        if (lire_depot([chemin])[chemin] or {}).get("lien") != lien:
+            ecrire_depot(chemin, {"lien": lien}, "pathetico : lien de la montre")
+    except Panne:
+        st.session_state.pop("lien_publie", None)
+
+
 def les_joueurs(aujourd):
     """Tous les joueurs (soi compris), résumés pour le jeu ; gardés 10 min. Un joueur en panne est simplement absent."""
     moi = AMI or amis.KIKI
@@ -1058,6 +1073,7 @@ JOUEUR = {"id": AMI, "debut": dt.date.fromisoformat(REGISTRE[AMI]["debut"])} if 
 if st.query_params.get("ecran") == "rameur":
     st.markdown("<style>.st-key-signalements{position:fixed;left:-9999px;top:0;width:60px}.st-key-ecran_rameur iframe{position:fixed;inset:0;width:100vw !important;height:100dvh !important;border:0;z-index:999990;background:#22315A}"
                 "header,[data-testid='stToolbar'],.st-key-outils{display:none !important}</style>", unsafe_allow_html=True)
+    publier_lien()  # pour Pathetico (le jeu sur Cloudflare)
     envoyer_rameur()  # une séance finie sur la tablette (« La Rivière ») attend sur cette machine : on l'envoie avant de relire les séances
     with st.container(key="signalements"):  # une place fixe : ce qui y apparaît ne déplace pas le cadre du jeu (il se rechargerait)
         envoyer_signalements()  # les défauts du décor signalés pendant une course (bouton ⚑)
@@ -1146,6 +1162,7 @@ if CARTE_TEL is None:  # pas de réponse du téléphone : on attend avant d'affi
 PROFIL = bilan.lire_profil(CARTE_TEL, dt.datetime.now(TZ).date())
 if CARTE_TEL is not None:
     publier_dresseur(CARTE_TEL)
+    publier_lien()  # pour Pathetico (le jeu sur Cloudflare)
 if not AMI:  # L'apprentissage du téléphone (entraînement) : ses mesures, rangées dans le dépôt privé pour régler la détection
     MESURES_TEL = streamlit_js_eval(js_expressions="localStorage.getItem('pkm_appr') || ''", key="appr_lire")
     if MESURES_TEL and st.session_state.get("appr_envoye") != MESURES_TEL[:200]:

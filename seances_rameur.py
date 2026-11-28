@@ -154,6 +154,8 @@ def ranger(texte, lire, ecrire):
 # calculée par le jeu (jeu/records.js) : un circuit dont le tracé change repart de zéro. Le jeu n'envoie que ce qui bat ce que le serveur lui a donné,
 # avec une séance enregistrée ; le serveur ne garde jamais un temps moins bon. pts = la trace du fantôme [temps, mètres, temps, mètres…], une par seconde.
 RECORDS = "data/riviere/records.json"
+BOITE = "data/riviere/a_ranger"  # Pathetico sur Cloudflare (29/11) : une séance par fichier, déposée par le petit serveur, rangée par montre.py (ranger_boite)
+LIEN = "data/riviere/lien.json"  # le lien de la montre du joueur, déposé par l'appli pour Pathetico (qui n'a pas la clé du serveur)
 _CLE_OK = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.")
 
 
@@ -195,6 +197,22 @@ def garder_records(envois, lire, ecrire):
                 ici.update({k: str(r[k])[:60] for k in ("machine", "niveau") if isinstance(r.get(k), str)})
                 tous[cle] = ici
     return not change or ecrire(RECORDS, {"records": dict(sorted(tous.items()))}, "riviere : records")
+
+
+def ranger_boite(lister, lire_texte, lire, ecrire, effacer):
+    """Les séances déposées par Pathetico (BOITE du joueur) -> rangées comme celles de l'appli (ranger), puis effacées de la boîte. Une séance qui
+    ne se range pas reste dans la boîte (essai suivant) ; une séance illisible aussi (Claude la regardera). -> (rangées, restées)"""
+    rangees = restees = 0
+    for nom, sha in lister(BOITE):
+        try:
+            ok = ranger(lire_texte(f"{BOITE}/{nom}"), lire, ecrire)
+        except (ValueError, KeyError, TypeError):
+            ok = False
+        if ok and effacer(f"{BOITE}/{nom}", sha):
+            rangees += 1
+        else:
+            restees += 1
+    return rangees, restees
 
 
 def records_pour_le_jeu(fichier):

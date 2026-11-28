@@ -1,7 +1,9 @@
-# Pathetico sur Cloudflare (étape 18 du plan de La Rivière, lot 1) : à chaque envoi qui touche le jeu, la page est fabriquée
-# (riviere/outils/pathetico.py, sans aucune donnée personnelle) et publiée sur Cloudflare Pages, projet « pathetico ».
-# L'adresse est protégée par Cloudflare Access (seules les adresses autorisées entrent), réglé à la main dans Cloudflare.
-# Secrets du dépôt : CLOUDFLARE_API_TOKEN et CLOUDFLARE_ACCOUNT_ID. Tant qu'ils manquent, la tâche ne publie rien (et reste verte).
+# Pathetico sur Cloudflare (étape 18 du plan de La Rivière) : à chaque envoi qui touche le jeu, la page est fabriquée (riviere/outils/pathetico.py,
+# sans aucune donnée personnelle) et publiée sur Cloudflare Pages, projet « pathetico », avec son petit serveur (riviere/cloudflare/functions/ :
+# les données du joueur, les séances, les signalements). L'adresse est protégée par Cloudflare Access (réglé à la main dans Cloudflare).
+# Secrets du dépôt : CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID (publier), SANTE_TOKEN (le serveur lit et écrit le dépôt privé),
+# PATHETICO_PROPRIETAIRE_ID (l'identifiant de Kiki, jamais son adresse). Tant que les deux premiers manquent, rien n'est publié (tâche verte).
+# Formules gratuites seulement (Kiki, 28/11 : jamais de frais).
 name: Pathetico (Cloudflare)
 
 on:
@@ -15,6 +17,7 @@ concurrency: pathetico
 jobs:
   publier:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -34,10 +37,23 @@ jobs:
           node-version: "22"
       - name: Fabriquer la page
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
-        run: python riviere/outils/pathetico.py dist
+        run: python riviere/outils/pathetico.py
       - name: Créer le projet la première fois
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        working-directory: riviere/cloudflare
         run: npx --yes wrangler@4 pages project create pathetico --production-branch=main || echo "Le projet existe déjà."
-      - name: Publier
+      - name: Donner ses secrets au petit serveur
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        working-directory: riviere/cloudflare
+        env:
+          JETON: ${{ secrets.SANTE_TOKEN }}
+          PROPRIO: ${{ secrets.PATHETICO_PROPRIETAIRE_ID }}
+        run: |
+          umask 077
+          python3 -c "import json, os; print(json.dumps({'GITHUB_TOKEN': os.environ['JETON'], 'PROPRIETAIRE_ID': os.environ['PROPRIO']}))" > "$RUNNER_TEMP/secrets.json"
+          npx --yes wrangler@4 pages secret bulk "$RUNNER_TEMP/secrets.json" --project-name=pathetico
+          rm -f "$RUNNER_TEMP/secrets.json"
+      - name: Publier (la page et le petit serveur)
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        working-directory: riviere/cloudflare
         run: npx --yes wrangler@4 pages deploy dist --project-name=pathetico --branch=main --commit-dirty=true

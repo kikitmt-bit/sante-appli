@@ -132,6 +132,13 @@ function garder(b, saisi) {
   const recs = recordsAEnvoyer();   // tes records battus pendant que le serveur ne les avait pas : ils partent avec la séance (records.js)
   if (!ecrireLS(ATTENTE, [...deja, {seance: s, ...(recs ? {records: recs} : {})}])) return "Impossible de garder la séance sur cette machine (plus de place ?).";
   ecrireLS(ENCOURS, null);
+  if (D.api) {   // Pathetico sur Cloudflare (29/11) : la séance part tout de suite au petit serveur, qui la dépose pour Poké Fit
+    const p = panneau(`<h1>Séance gardée !</h1>${resume(b)}<p id="gEnvoi">${D.inscrit ? "Je l'envoie…" : D.horsLigne ? "Le serveur n'a pas répondu au démarrage : elle reste sur cette machine et partira au prochain lancement." : "Ton compte n'est pas encore inscrit à Poké Fit : elle reste sur cette machine."}</p>
+      <div class="choix"><button class="rouge" id="gMenu">▶ Retour au menu</button></div>`);
+    p.querySelector("#gMenu").onclick = ouvrirMenu;
+    if (D.inscrit) envoyerSeances().then(ok => { const e = p.querySelector("#gEnvoi"); if (e) e.textContent = ok ? "Envoyée ! Elle compte dans Poké Fit d'ici quelques minutes." : "Pas encore envoyée (réseau ?) : elle reste sur cette machine et repartira au prochain lancement."; });
+    return null;
+  }
   // le rechargement de l'appli peut prendre quelques secondes : le formulaire disparaît tout de suite (une seule séance gardée, même si on retouche)
   const p = panneau(`<h1>Séance gardée !</h1>${resume(b)}<p>${DANS_APPLI ? "Je l'envoie et je recharge, ça peut prendre quelques secondes." : OUVREUR ? "Je l'envoie par l'onglet de l'appli (il se recharge). Tu peux fermer cet onglet." : "Gardée sur cette machine. Hors de l'appli (essai sur le PC), elle n'est pas envoyée."}</p>
     <div class="choix">${DANS_APPLI ? "" : `<button class="rouge" id="gMenu">▶ Retour au menu</button>`}</div>`);
@@ -139,3 +146,18 @@ function garder(b, saisi) {
   else { if (OUVREUR) setTimeout(() => { try { OUVREUR.location.reload(); } catch (e) {} }, 400); p.querySelector("#gMenu").onclick = ouvrirMenu; }
   return null;
 }
+
+/* Pathetico sur Cloudflare (étape 18, lot 2, 29/11) : les séances gardées sur la machine partent au petit serveur (POST /api/seance), qui les
+   dépose dans la boîte du joueur ; montre.py les range comme celles de l'appli. Une séance pas encore partie (réseau coupé) repart au lancement suivant. */
+async function envoyerSeances() {
+  const l = lireLS(ATTENTE, []);
+  if (!D.api || !D.inscrit || !Array.isArray(l) || !l.length) return null;
+  try {
+    const r = await fetch("/api/seance", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(l), credentials: "same-origin"});
+    if (!r.ok) return false;
+    const ids = (await r.json()).ids || [], reste = (lireLS(ATTENTE, []) || []).filter(a => !(a && a.seance && ids.includes(a.seance.id)));
+    ecrireLS(ATTENTE, reste.length ? reste : null);
+    return true;
+  } catch (e) { return false; }
+}
+if (D.api && D.inscrit) setTimeout(envoyerSeances, 3000);

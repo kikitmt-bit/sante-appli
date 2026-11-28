@@ -14,9 +14,22 @@ function signaler() {
   const liste = lireReglage(SIGNAL.cle, []), l = (Array.isArray(liste) ? liste : []).concat(o).slice(-SIGNAL.max);
   const ok = ecrireReglage(SIGNAL.cle, l) || ecrireReglage(SIGNAL.cle, l.map(q => Object.assign({}, q, {image: null})));   // plus de place sur la machine : l'endroit seul, sans les images
   annoncer(ok ? "⚑ NOTÉ, MERCI !" : "⚑ PAS GARDÉ (PLUS DE PLACE)");
-  try { const b = window.parent !== window && window.parent.document.querySelector(".st-key-signalements button"); if (b) b.click(); } catch (e) {}   // dans l'appli : il part tout de suite (app.py, un bouton caché ; la partie n'est pas rechargée)
+  try { const b = window.parent !== window && window.parent.document.querySelector(".st-key-signalements button"); if (b) b.click(); } catch (e) {}
+  envoyerSignalements();   // Pathetico sur Cloudflare : il part tout de suite au petit serveur   // dans l'appli : il part tout de suite (app.py, un bouton caché ; la partie n'est pas rechargée)
   return o;
 }
 $("bSignal").addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); if (S.mode) signaler(); });
 $("bSignal").addEventListener("click", e => e.stopPropagation());
 window.__signaler = signaler;
+/* Pathetico sur Cloudflare (29/11) : POST /api/signalement ; ceux qui sont partis quittent la machine, les autres attendent le lancement suivant */
+async function envoyerSignalements() {
+  const l = lireReglage(SIGNAL.cle, []);
+  if (!D.api || !D.inscrit || !Array.isArray(l) || !l.length) return;
+  try {
+    const r = await fetch("/api/signalement", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(l), credentials: "same-origin"});
+    if (!r.ok) return;
+    const ids = (await r.json()).ids || [], reste = (lireReglage(SIGNAL.cle, []) || []).filter(s => !ids.includes(s.id));
+    ecrireReglage(SIGNAL.cle, reste.length ? reste : null);
+  } catch (e) {}
+}
+if (D.api && D.inscrit) setTimeout(envoyerSignalements, 4000);

@@ -1,0 +1,77 @@
+"""Pathetico sur Cloudflare (étape 18 du plan, lot 2) : le petit serveur calcule ce que la page reçoit comme l'appli Python le fait, et les séances
+qu'il dépose sont rangées comme celles de l'appli. Sans réseau. La comparaison JavaScript / Python demande node (sautée sinon)."""
+import json
+import shutil
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+RACINE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RACINE))
+import seances_rameur  # noqa: E402
+from riviere import jour as riviere_jour  # noqa: E402
+
+NODE = shutil.which("node") or next((str(p) for p in Path.home().glob("Android/node-*/node.exe")), None)
+
+SEANCES = {"seances": [
+    {"id": "2026-11-20-180000", "debut": "2026-11-20T18:00:00+01:00", "coups": 300, "saisi": {"distance": 2700}, "jeu": {"mode": "riviere", "tours": 1}},
+    {"id": "2026-11-27-071500", "debut": "2026-11-27T07:15:00+01:00", "coups": 420, "saisi": {"distance": 3810}, "jeu": {"mode": "riviere", "tours": 2}},
+    {"id": "2026-11-25-120000", "debut": "2026-11-25T12:00:00+01:00", "coups": 10, "saisi": {"distance": 90}, "jeu": {"mode": "riviere"}},
+]}
+AUTRES = {"seances": [
+    {"id": "2026-11-28-190000", "machine": "velo", "debut": "2026-11-28T19:00:00+01:00", "capteur": {"distance": 8200}, "jeu": {"mode": "riviere", "tours": 3}},
+    {"id": "2026-11-26-100000", "machine": "elliptique", "debut": "2026-11-26T10:00:00+01:00", "estime": {"distance": 1500}, "jeu": {"mode": "riviere"}},
+]}
+JOUR = {"jour": "2026-11-29", "rameur": {"id": "jour-r", "pieces": [{"long": 10}]}, "velo": {"id": "jour-v", "pieces": [{"long": 10}]}, "elliptique": {"id": "jour-e"}}
+RECORDS_TOUS = {
+    "kiki": {"records": {"a": {"machine": "rameur", "niveau": "jour-r", "tour": {"t": 612.44}}, "b": {"machine": "velo", "niveau": "jour-v", "tour": {"t": 400}}}},
+    "abc123abc123": {"records": {"c": {"machine": "rameur", "niveau": "jour-r", "tour": {"t": 590.0}}, "d": {"machine": "rameur", "niveau": "autre", "tour": {"t": 10}}}},
+}
+DRESSEURS = {"kiki": {"nom": "Kiki", "casquette": "rouge", "veste": "bleu", "peau": "claire"}, "abc123abc123": {"nom": "Tom"}}
+
+
+class LeServeurCalculeCommeLAppli(unittest.TestCase):
+    @unittest.skipUnless(NODE, "node absent")
+    def test_memes_donnees(self):
+        entree = {"joueur": "kiki", "seances": SEANCES, "autres": AUTRES, "records": RECORDS_TOUS["kiki"], "dresseur": DRESSEURS["kiki"], "lien": "abc",
+                  "jour": JOUR, "recordsDeTous": RECORDS_TOUS, "dresseursDeTous": DRESSEURS}
+        script = ("import {donneesDuJoueur} from '" + (RACINE / "riviere/cloudflare/logique.js").as_uri() + "';"
+                  "let t = ''; process.stdin.on('data', c => t += c); process.stdin.on('end', () => console.log(JSON.stringify(donneesDuJoueur(JSON.parse(t)))));")
+        r = subprocess.run([NODE, "--input-type=module", "-e", script], input=json.dumps(entree), capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        js = json.loads(r.stdout)
+        s, a = SEANCES["seances"], AUTRES["seances"]
+        self.assertEqual(js["m_coup"], seances_rameur.m_coup_montre(s))
+        self.assertEqual(js["derniere"], seances_rameur.derniere(s))
+        self.assertEqual(js["dernieres"]["velo"], seances_rameur.derniere([x for x in a if seances_rameur.machine_de(x) == "velo"]))
+        self.assertEqual(js["dernieres"]["elliptique"], seances_rameur.derniere([x for x in a if seances_rameur.machine_de(x) == "elliptique"]))
+        self.assertEqual(js["records"], seances_rameur.records_pour_le_jeu(RECORDS_TOUS["kiki"]))
+        self.assertEqual(js["dresseur"], {k: DRESSEURS["kiki"][k] for k in ("peau", "casquette", "veste")})
+        self.assertEqual(js["jour"], riviere_jour.pour_le_jeu(JOUR, riviere_jour.classement(JOUR, RECORDS_TOUS, DRESSEURS, "kiki")))
+        self.assertTrue(js["kiki"])
+        self.assertEqual(js["lien"], "abc")
+
+
+class LaBoiteSeRange(unittest.TestCase):
+    def test_ranger_puis_effacer(self):
+        depot = {f"{seances_rameur.BOITE}/1.json": json.dumps([{"seance": {"id": "2026-11-29-180000", "machine": "velo", "debut": "2026-11-29T18:00:00+01:00", "capteur": {"distance": 5000}}}]),
+                 f"{seances_rameur.BOITE}/2.json": "pas du json"}
+        fichiers, effaces = {}, []
+        lister = lambda d: sorted((p.rsplit("/", 1)[1], "sha" + p[-6]) for p in depot if p.startswith(d + "/"))  # noqa: E731
+        faites, restees = seances_rameur.ranger_boite(lister, lambda p: depot[p], lambda p: fichiers.get(p),
+                                                      lambda p, o, m: fichiers.__setitem__(p, o) or True, lambda p, sha: effaces.append(p) or True)
+        self.assertEqual((faites, restees), (1, 1))
+        self.assertEqual(effaces, [f"{seances_rameur.BOITE}/1.json"])
+        self.assertEqual([s["id"] for s in fichiers[seances_rameur.AUTRES]["seances"]], ["2026-11-29-180000"])
+        self.assertNotIn(seances_rameur.FICHIER, fichiers)
+
+    def test_une_seance_qui_ne_se_range_pas_reste(self):
+        depot = {f"{seances_rameur.BOITE}/1.json": json.dumps([{"seance": {"id": "x1", "debut": "2026-11-29T18:00:00+01:00"}}])}
+        effaces = []
+        faites, restees = seances_rameur.ranger_boite(lambda d: [("1.json", "s")], lambda p: depot[p], lambda p: None, lambda p, o, m: False, lambda p, sha: effaces.append(p) or True)
+        self.assertEqual((faites, restees, effaces), (0, 1, []))
+
+
+if __name__ == "__main__":
+    unittest.main()
