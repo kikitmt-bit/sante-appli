@@ -1103,7 +1103,7 @@ if st.query_params.get("ecran") == "rameur":
                     fichier_jour, {i: lus[c] for i, c in rec_p.items()}, {i: lus[amis.DRESSEURS.format(i)] for i in tous_r}, AMI or amis.KIKI))
         except Exception as e:  # sans lui, le jeu tourne comme avant
             print("Circuit du jour illisible :", type(e).__name__, flush=True)
-    options_r = {k: q.get(k) for k in ("machine", "surface", "banc", "eco", "perf", "allure", "heure", "meteo") if q.get(k)}
+    options_r = {k: q.get(k) for k in ("machine", "surface", "banc", "eco", "perf", "allure", "heure", "meteo", "test_velo", "faux_trainer", "faux_pente") if q.get(k)}
     if q.get("riviere") not in (None, "", "1"):  # l'adresse demande CE circuit : le choix du menu, gardé sur la machine, ne passe pas devant
         options_r["force"] = "1"  # les options de La Rivière, passées par l'adresse (&banc=1, &surface=terre, &machine=elliptique…)
     with st.container(key="ecran_rameur"):

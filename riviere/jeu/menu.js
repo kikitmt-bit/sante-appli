@@ -318,7 +318,7 @@ function ouvrirFeuille(quoi) {
     const velo = MACHINE_NOM === "velo";
     f.innerHTML = `${fermer}<h2>Réglages</h2>
       <div class="m-sous">Capteur Bluetooth <em>home trainer, rameur ou elliptique connecté, ceinture cardio</em></div>
-      <div class="m-opts"><button class="m-opt" id="mBT" ${BT_OK ? "" : "disabled"}>Relier un capteur</button>${velo ? `<button class="m-opt" id="mFaux">Faux home trainer<small>pour essayer : ne compte jamais</small></button>` : ""}</div>
+      <div class="m-opts"><button class="m-opt" id="mBT" ${BT_OK ? "" : "disabled"}>Relier un capteur</button>${velo ? `<button class="m-opt" id="mFaux">Faux home trainer<small>pour essayer : ne compte jamais</small></button><button class="m-opt" id="mTestVelo">🔧 Tester le vélo<small>ce qu'il envoie, ce qu'il accepte</small></button>` : ""}<button class="m-opt" id="mOnglet" ${BT.bloque ? "" : "hidden"}>Ouvrir le jeu dans son onglet<small>l'appli interdit le Bluetooth ici</small></button></div>
       <p class="m-petit" id="mBTetat">${BT_OK ? escM(BT.etat || "Rien de relié.") : "Ce navigateur ne parle pas Bluetooth (Chrome ou Edge le font)."}</p>
       ${velo ? `<div class="m-sous">Dureté des pentes <em>100 % = la vraie pente ; les descentes comptent à moitié</em></div><div class="m-opts">${choixBoutons([["0", "0 %"], ["0.25", "25 %"], ["0.5", "50 %"], ["0.75", "75 %"], ["1", "100 %"]], String(BT.difficulte), "dur")}</div>` : ""}
       <div class="m-sous">Le son <em>de petits bruitages, jamais de musique</em></div><div class="m-opts">${choixBoutons([["1", "Bruitages"], ["0", "Coupé"]], SON.actif ? "1" : "0", "son")}</div>
@@ -332,7 +332,9 @@ function ouvrirFeuille(quoi) {
     f.querySelectorAll("[data-son]").forEach(b => b.onclick = () => { if ((b.dataset.son === "1") !== SON.actif) sonBasculer(); f.querySelectorAll("[data-son]").forEach(x => x.classList.toggle("on", x === b)); majSon(); });
     f.querySelectorAll("[data-dur]").forEach(b => b.onclick = () => { BT.difficulte = +b.dataset.dur; BT.pente = null; ecrireReglage("riviere_difficulte", BT.difficulte); f.querySelectorAll("[data-dur]").forEach(x => x.classList.toggle("on", x === b)); });
     const faux = $("mFaux"); if (faux) faux.onclick = async () => { await relierCapteur(true); const el = $("mBTetat"); if (el) el.textContent = BT.etat; majMenuMontre(); };
-    $("mBT").onclick = async () => { const el = $("mBTetat"), t = setInterval(() => { if (el.isConnected) el.textContent = BT.etat; }, 300); await relierCapteur(); clearInterval(t); if (el.isConnected) el.textContent = BT.etat; majMenuMontre(); };
+    $("mBT").onclick = async () => { const el = $("mBTetat"), t = setInterval(() => { if (el.isConnected) el.textContent = BT.etat; }, 300); await relierCapteur(); clearInterval(t); if (el.isConnected) el.textContent = BT.etat; majMenuMontre(); if ($("mOnglet")) $("mOnglet").hidden = !BT.bloque; };
+    const tv = $("mTestVelo"); if (tv) tv.onclick = () => { fermerFeuille(); ouvrirTestVelo(); };
+    $("mOnglet").onclick = () => { if (ouvrirDansOnglet()) BT.etat = "Le jeu s'ouvre dans un nouvel onglet : continue là-bas."; const el = $("mBTetat"); if (el) el.textContent = BT.etat; };
   }
   v.hidden = false;
   $("mFermer").onclick = fermerFeuille; v.onclick = e => { if (e.target === v) fermerFeuille(); };

@@ -13,6 +13,9 @@ const metres = m => Math.round(m).toLocaleString("fr-FR");
 const aDuContenu = b => b.nb > 0 || (MACHINE.continu && b.dist > 20);   // une séance qui vaut d'être gardée (le vélo n'a pas de « coups »)
 const gardable = b => MACHINE.enregistre && (!MACHINE.capteurRequis || !!b.capteur);
 const DANS_APPLI = (() => { try { return window.parent !== window && !!window.parent.location.href; } catch (e) { return false; } })();
+// (28/11) le jeu ouvert dans son propre onglet depuis l'appli (le Bluetooth y est interdit dans le cadre : capteurs.js, ouvrirDansOnglet) : la séance
+// gardée sur la machine est envoyée en rechargeant la page de l'appli restée dans l'autre onglet (même origine, même localStorage)
+const OUVREUR = (() => { try { const o = window.opener; return o && o.parent && o.parent !== o && !!o.parent.location.href ? o.parent : null; } catch (e) { return null; } })();
 
 function panneau(html) { const p = $("panneau"); p.innerHTML = `<div class="boite">${html}</div>`; p.hidden = false; return p; }
 function fermerPanneau() { $("panneau").hidden = true; $("panneau").innerHTML = ""; }
@@ -35,7 +38,7 @@ function majMenuMontre() {
   const el = $("mMontre"); if (!el) return;
   const la = MONTRE.sujet && MONTRE.vu && performance.now() - MONTRE.vu < 12000;
   el.className = "etat-montre" + (la ? " la" : "");
-  if (MACHINE_NOM === "velo") { el.className = "etat-montre" + (BT.appareil ? " la" : ""); el.textContent = BT.appareil ? BT.nom + " relié" : "Relie ton home trainer : Réglages, Capteur Bluetooth"; return; }
+  if (MACHINE_NOM === "velo") { el.className = "etat-montre" + (BT.appareil ? " la" : ""); el.textContent = BT.appareil ? BT.nom + " relié" + (BT.coeur ? " · ♥ " + BT.coeur : "") : "Relie ton vélo : Réglages, Capteur Bluetooth"; return; }
   el.textContent = !MONTRE.sujet ? "Pas de lien avec la montre ici : seul l'essai marche." : la ? "Montre reliée" + (MONTRE.h ? " · ♥ " + MONTRE.h : "") : "Sur la montre : « Capteurs », " + (MACHINE.montre || MACHINE.nom) + ", ● Enregistrer";
 }
 setInterval(majMenuMontre, 1000);
@@ -130,9 +133,9 @@ function garder(b, saisi) {
   if (!ecrireLS(ATTENTE, [...deja, {seance: s, ...(recs ? {records: recs} : {})}])) return "Impossible de garder la séance sur cette machine (plus de place ?).";
   ecrireLS(ENCOURS, null);
   // le rechargement de l'appli peut prendre quelques secondes : le formulaire disparaît tout de suite (une seule séance gardée, même si on retouche)
-  const p = panneau(`<h1>Séance gardée !</h1>${resume(b)}<p>${DANS_APPLI ? "Je l'envoie et je recharge, ça peut prendre quelques secondes." : "Gardée sur cette machine. Hors de l'appli (essai sur le PC), elle n'est pas envoyée."}</p>
+  const p = panneau(`<h1>Séance gardée !</h1>${resume(b)}<p>${DANS_APPLI ? "Je l'envoie et je recharge, ça peut prendre quelques secondes." : OUVREUR ? "Je l'envoie par l'onglet de l'appli (il se recharge). Tu peux fermer cet onglet." : "Gardée sur cette machine. Hors de l'appli (essai sur le PC), elle n'est pas envoyée."}</p>
     <div class="choix">${DANS_APPLI ? "" : `<button class="rouge" id="gMenu">▶ Retour au menu</button>`}</div>`);
   if (DANS_APPLI) setTimeout(() => { try { window.parent.location.reload(); } catch (e) { location.reload(); } }, 400);
-  else p.querySelector("#gMenu").onclick = ouvrirMenu;
+  else { if (OUVREUR) setTimeout(() => { try { OUVREUR.location.reload(); } catch (e) {} }, 400); p.querySelector("#gMenu").onclick = ouvrirMenu; }
   return null;
 }

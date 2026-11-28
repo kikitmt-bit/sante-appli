@@ -64,3 +64,34 @@ déjà accéléromètre, gyroscope et cœur à 50 mesures/s : il reste la détec
 - Elliptique (12/11, montre v20) : `Detecteur.pour("elliptique")` (filtre 0,3-2,5 Hz, 0,45 s au moins entre deux tours, sommet ≥ 1 m/s²), rejoué sur l'enregistrement du 10/11 : 524 tours sur 527, la pause de 15 s bien vue, aucun tour en trop ; chaque tour part en `{"k": "tour"}` sur `pokefit/elliptique/<lien>` (même lien que le rameur). Dans le jeu : 1,3 m par tour, menu « Ton Pokémon à l'elliptique » : il court ou à vélo (`riviere_monture_elliptique`). Séances d'elliptique pas encore enregistrées dans l'appli.
 - **L'amplitude du geste (18/11, montre v28, Kiki : de grands gestes appuyés n'allaient pas plus vite, des petits allers-retours de 15 cm filaient à 8-9 km/h)** : à chaque geste, la montre envoie aussi `"a"` = le chemin de la main en cm (accélération filtrée intégrée deux fois avec une fuite à 0,25 Hz, projetée sur l'axe du geste, max − min entre deux gestes ; 0 après une pause de plus de 3 s). Séance du 18/11 (36 min) : ~61 cm à son rythme normal (54 tours/min), 67-70 cm en grands gestes, 7-8 cm en tout petits gestes (113/min). Au marcheur elliptique, un geste vaut 1,3 m × (amplitude ÷ 61), entre 0,15 et 1,3 fois, médiane des 3 derniers (`MACHINE.ampli` d'allure.js, `facteurAmpli` de montre.js, `coup(…, fois)`) ; rejouée, la séance donne 4,3 km/h normal, 4,4 à 4,7 en grands gestes, 1,8 en tout petits (avant : 7,6). Le rameur ne s'en sert pas. Sans « a » (ancienne montre, essai) : × 1. Le nom affiché sur la montre : « Marcheur elliptique » (la clé reste `elliptique`).
 - À essayer tôt au parc : la montre sans Wi-Fi passe par le téléphone pour atteindre Internet ; le retard des messages n'est pas mesuré.
+
+## Le vélo DKN de Kiki (28/11, récupéré le 29/11)
+DKN Upright Bike Pro (réf. 20720) : vélo droit autogénérateur, 32 niveaux de résistance magnétique, écran Android avec l'appli
+iConsole+, tuile **FTMS** (« Service d'appareils de fitness ») qui diffuse les données en Bluetooth FTMS (service 0x1826).
+Pas encore su : est-ce le vélo ou l'écran qui émet, accepte-t-il la pente (simulation) ou seulement un niveau de résistance.
+
+Ce que fait le jeu (`jeu/capteurs.js`) :
+- il lit ce que le vélo dit savoir faire (Fitness Machine Feature 0x2ACC, plages de résistance 0x2AD6 et de puissance 0x2AD8),
+  écoute les réponses du point de commande (0x2AD9) et les statuts (0x2ADA), lit fabricant et modèle (0x180A) ;
+- il prend la main (0x00), démarre (0x07), essaie la pente (0x11) ; si le vélo refuse, un niveau de résistance (0x04 :
+  un octet ou deux selon sa plage, l'autre s'il refuse la valeur) : un quart de la plage à plat, la moitié vers 5 % × la dureté ;
+  sinon il lit seulement (les + et − du guidon gardent la main) : `BT.pilote` = "pente", "resistance" ou null ;
+- des watts toujours à 0 : il prend la vitesse du vélo ; un niveau qui change sans ordre est noté (bouton du guidon) ;
+- le Bluetooth interdit dans le cadre de l'appli (Streamlit ne déclare pas « bluetooth ») : il ajoute « bluetooth » au cadre
+  et recharge une fois, sinon « Ouvrir le jeu dans son onglet » (la page dans un onglet à part ; la séance gardée est envoyée en
+  rechargeant l'onglet de l'appli, `OUVREUR` de seance.js).
+
+**« Tester le vélo »** (`jeu/velo_test.js`) : Vélo → ⚙ Réglages → 🔧 Tester le vélo, ou `&test_velo=1` dans l'adresse.
+En direct (vitesse, cadence, watts, niveau, trames brutes), ce qu'il accepte, des ordres à la main (pente 0/5/10 %,
+résistance douce/milieu/dure, puissance fixe), le journal, **« Copier le rapport pour Claude »**.
+Sans vélo : « Faux vélo (essai) », ou `&faux_trainer=200` ; `&faux_pente=0` = un vélo qui refuse la pente,
+`&faux_pente=muet` = un vélo qui ne répond jamais ; `__faux.bouton(+1)` = un appui sur + du guidon.
+
+Les essais sur place, dans l'ordre :
+1. Sur le vélo, ouvrir la tuile FTMS.
+2. Sur le téléphone (Chrome) : fitbing.streamlit.app/?ecran=rameur&machine=velo&test_velo=1 → « Relier mon vélo ».
+   Rien dans la liste : « Voir tous les appareils Bluetooth ». Toujours rien : nRF Connect, pour voir qui émet.
+3. Pédaler : les chiffres bougent ? Toucher Pente 10 %, puis Résistance la plus dure : ça durcit ?
+4. Essayer + et − du guidon, puis « Copier le rapport pour Claude » et le coller dans la conversation.
+5. Même chose dans le Chrome du vélo (et noter chrome://version) : si ça marche, le jeu tourne sur l'écran du vélo.
+6. Une vraie séance : ▶ Commencer, quelques minutes, ■ Fin, Enregistrer.

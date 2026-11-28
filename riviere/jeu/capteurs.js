@@ -9,7 +9,18 @@
 // Avec une puissance (des watts), la vitesse vient de la physique : ton poids, la pente, l'air. Une côte ralentit pour de vrai,
 // et le décor ne triche plus avec la pente (MACHINE.physique). Sans capteur, en essai : « Auto » pédale à 150 watts.
 // ÉCRIT SANS APPAREIL SOUS LA MAIN (12/11) : à essayer sur un vrai home trainer. La lecture des trames se contrôle sans appareil : window.__trames().
-const BT = {appareil: null, faux: false, rebranche: false, file: null, nom: "", etat: "", puissance: null, cadence: null, vitesse: null, coeur: 0, vu: 0, ctrl: null, pente: null, envoi: 0, coups: null, v: 0, difficulte: clamp(+lireReglage("riviere_difficulte", .5), 0, 1)};
+// (28/11, le vélo DKN de Kiki : un vélo d'appartement à écran Android, appli iConsole+, qui parle FTMS) on ne sait pas encore ce qu'il accepte :
+// la pente (simulation), seulement un niveau de résistance (32 niveaux), ou rien du tout. Alors on lui demande ce qu'il sait faire (Fitness
+// Machine Feature), on écoute ses réponses (il dit oui, non, ou « pas permis »), on essaie la pente, sinon la résistance, sinon on lit
+// seulement (BT.pilote = "pente", "resistance" ou null). Tout se voit et s'essaie dans « Tester le vélo » (jeu/velo_test.js, ?test_velo=1).
+const BT = {appareil: null, faux: false, rebranche: false, file: null, nom: "", etat: "", puissance: null, cadence: null, vitesse: null, coeur: 0, vu: 0, ctrl: null, pente: null, envoi: 0, coups: null, v: 0, difficulte: clamp(+lireReglage("riviere_difficulte", .5), 0, 1),
+  pilote: null, ftms: null, resistance: null, distance: null, wattsVus: false, cible: null, dernierOrdre: 0, journal: [], trames: {}, lus: [], infos: {}, bloque: false, reponses: 0, resEnc: null};
+const RESULTATS = {0: "pas de réponse", 1: "d'accord", 2: "il ne sait pas faire", 3: "valeur refusée", 4: "il n'a pas réussi", 5: "pas permis (il faut prendre la main)", "-1": "écriture impossible"};
+const OPS = {0x00: "prendre la main", 0x01: "remise à zéro", 0x04: "résistance", 0x05: "puissance", 0x07: "démarrer", 0x08: "arrêter", 0x11: "pente"};
+const hexDV = d => Array.from({length: d.byteLength}, (_, k) => d.getUint8(k).toString(16).padStart(2, "0")).join(" ");
+function noteBT(txt) { const h = new Date(), z = x => String(x).padStart(2, "0"); BT.journal.push(z(h.getHours()) + ":" + z(h.getMinutes()) + ":" + z(h.getSeconds()) + "  " + txt); if (BT.journal.length > 80) BT.journal.shift(); }
+/* le Bluetooth est-il permis dans ce cadre ? (l'appli Streamlit dit au navigateur ce qu'un cadre a le droit de faire ; le Bluetooth n'est pas dans sa liste) */
+function btBloque() { try { const fp = document.featurePolicy; return !!fp && fp.features().includes("bluetooth") && !fp.allowsFeature("bluetooth"); } catch (e) { return false; } }
 const BT_OK = (() => { try { return !!navigator.bluetooth; } catch (e) { return false; } })();
 const S16 = (d, o) => d.getInt16(o, true), U16 = (d, o) => d.getUint16(o, true), U24 = (d, o) => d.getUint8(o) | d.getUint8(o + 1) << 8 | d.getUint8(o + 2) << 16;
 
@@ -20,8 +31,8 @@ function lireVelo(d) {   // FTMS, Indoor Bike Data (0x2AD2)
   if (f & 2) i += 2;
   if (f & 4) { o.cadence = U16(d, i) * .5; i += 2; }
   if (f & 8) i += 2;
-  if (f & 16) i += 3;
-  if (f & 32) i += 2;
+  if (f & 16) { o.distance = U24(d, i); i += 3; }
+  if (f & 32) { o.resistance = S16(d, i); i += 2; }
   if (f & 64) { o.puissance = S16(d, i); i += 2; }
   if (f & 128) i += 2;
   if (f & 256) i += 5;
@@ -81,7 +92,12 @@ const lireCoeur = d => ({coeur: d.getUint8(0) & 1 ? U16(d, 1) : d.getUint8(1)});
 /* une mesure arrive : on garde ce qu'elle apporte ; un rameur connecté compte ses coups lui-même */
 function mesureBT(o) {
   BT.vu = performance.now();
-  if (o.puissance !== undefined) BT.puissance = Math.max(0, o.puissance);
+  if (o.puissance !== undefined) { BT.puissance = Math.max(0, o.puissance); if (o.puissance > 0) BT.wattsVus = true; }
+  if (o.distance !== undefined) BT.distance = o.distance;
+  if (o.resistance !== undefined) {   // le niveau a bougé sans qu'on l'ait demandé : un bouton + ou − du guidon (on le note, pour le test)
+    if (BT.resistance !== null && o.resistance !== BT.resistance && performance.now() - BT.dernierOrdre > 3000) noteBT("le niveau de résistance a changé tout seul : " + BT.resistance + " → " + o.resistance + " (bouton du guidon ?)");
+    BT.resistance = o.resistance;
+  }
   if (o.cadence !== undefined) BT.cadence = o.cadence;
   if (o.vitesse !== undefined) BT.vitesse = o.vitesse;
   if (o.coeur) { BT.coeur = o.coeur; MONTRE.h = o.coeur; MONTRE.vu = BT.vu; }
@@ -95,54 +111,163 @@ function mesureBT(o) {
    (16/11, étape 8 du plan, lot 2) le branchement est à part (brancher) : il sert aussi à rebrancher un appareil qui a décroché (perdu),
    et au faux home trainer (fauxHomeTrainer), qui passe exactement par le même chemin qu'un vrai. */
 const attendreMs = ms => new Promise(r => setTimeout(r, ms));
+/* ce que la machine dit savoir faire (Fitness Machine Feature, 0x2ACC) et ses plages (résistance 0x2AD6, puissance 0x2AD8), en dixièmes pour la résistance */
+async function lireFTMS(svc) {
+  const o = {champs: null, cibles: null, resist: null, puiss: null};
+  const lire = async c => { try { return await (await svc.getCharacteristic(c)).readValue(); } catch (e) { return null; } };
+  const f = await lire(0x2ACC); if (f && f.byteLength >= 8) { o.champs = f.getUint32(0, true); o.cibles = f.getUint32(4, true); }
+  const r = await lire(0x2AD6); if (r && r.byteLength >= 6) o.resist = {min: S16(r, 0), max: S16(r, 2), pas: U16(r, 4) || 1};
+  const w = await lire(0x2AD8); if (w && w.byteLength >= 6) o.puiss = {min: S16(w, 0), max: S16(w, 2), pas: U16(w, 4) || 1};
+  return o;
+}
+/* l'appareil répond à chaque ordre (0x80, l'ordre, le résultat) : on attend sa réponse, 2,5 s au plus ; un seul ordre à la fois (deux écritures à la
+   fois : le Bluetooth refuse la seconde). commander() rend le résultat : 1 = d'accord, 0 = pas de réponse (voir RESULTATS). */
+const ATTENTES = [];
+function reponseCtrl(d) {
+  if (d.byteLength < 3 || d.getUint8(0) !== 0x80) return;
+  const op = d.getUint8(1), r = d.getUint8(2); BT.reponses++;
+  noteBT("← " + (OPS[op] || "ordre " + op) + " : " + (RESULTATS[r] || "code " + r) + "  [" + hexDV(d) + "]");
+  const i = ATTENTES.findIndex(a => a.op === op); if (i >= 0) ATTENTES.splice(i, 1)[0].fin(r);
+}
+const STATUTS = {0x01: "remis à zéro", 0x02: "arrêté ou en pause (sur le vélo)", 0x03: "arrêté par la clé de sécurité", 0x04: "démarré (sur le vélo)", 0x07: "résistance visée changée", 0x08: "puissance visée changée",
+  0x12: "pente reçue", 0x15: "cadence visée changée", 0xFF: "il nous reprend la main"};
+function statutFTMS(d) {   // Fitness Machine Status (0x2ADA) : ce que la machine annonce d'elle-même
+  const op = d.getUint8(0); noteBT("statut : " + (STATUTS[op] || "code " + op) + "  [" + hexDV(d) + "]");
+  if (op === 0xFF && BT.ctrl) { BT.ctrl = null; BT.pilote = null; noteBT("plus de pilotage : le vélo a repris la main"); }
+}
+function commander(octets, attente = 2500) {
+  const c = BT.ctrlC; if (!c) return Promise.resolve(-1);
+  const op = octets[0], bytes = new Uint8Array(octets); BT.enCours = (BT.enCours || 0) + 1;
+  const p = (BT.file || Promise.resolve()).then(() => new Promise(fin => {
+    const a = {op, fin}; ATTENTES.push(a); BT.dernierOrdre = performance.now();
+    const t = setTimeout(() => { const i = ATTENTES.indexOf(a); if (i >= 0) { ATTENTES.splice(i, 1); noteBT("← " + (OPS[op] || "ordre " + op) + " : pas de réponse"); fin(0); } }, attente);
+    c.writeValue(bytes).then(() => noteBT("→ " + (OPS[op] || "ordre " + op) + "  [" + hexDV(new DataView(bytes.buffer)) + "]"))
+      .catch(e => { clearTimeout(t); const i = ATTENTES.indexOf(a); if (i >= 0) ATTENTES.splice(i, 1); noteBT("→ " + (OPS[op] || "ordre " + op) + " : écriture impossible (" + (e && e.message || e) + ")"); fin(-1); });
+  }));
+  p.then(() => { BT.enCours--; }, () => { BT.enCours--; });
+  BT.file = p.catch(() => {}); return p;
+}
+/* les ordres, octet par octet (norme FTMS) */
+const ordrePente = centiemes => { const b = new DataView(new ArrayBuffer(7)); b.setUint8(0, 0x11); b.setInt16(1, 0, true); b.setInt16(3, centiemes, true); b.setUint8(5, 50); b.setUint8(6, 51); return Array.from(new Uint8Array(b.buffer)); };   // vent 0, pente, roulement 0,005, air 0,51
+const ordrePuissance = w => [0x05, w & 255, (w >> 8) & 255];
+// la résistance : la norme dit un octet (en dixièmes), certains appareils en attendent deux ; on essaie l'un, puis l'autre s'il refuse la valeur
+const ordreResistance = (dixiemes, enc) => enc === "s16" ? [0x04, dixiemes & 255, (dixiemes >> 8) & 255] : [0x04, clamp(dixiemes, 0, 255)];
+const plageResistance = () => (BT.ftms && BT.ftms.resist) || {min: 10, max: 320, pas: 10};   // sans plage lue : 32 niveaux (le vélo DKN)
+async function envoyerResistance(dixiemes) {
+  const R = plageResistance(); dixiemes = clamp(Math.round(dixiemes / R.pas) * R.pas, R.min, R.max);
+  const essais = BT.resEnc ? [BT.resEnc] : R.max > 255 ? ["s16", "u8"] : ["u8", "s16"];
+  let r = 0;
+  for (const enc of essais) { r = await commander(ordreResistance(dixiemes, enc)); if (r === 1) { BT.resEnc = enc; break; } if (r !== 3) break; }
+  if (r === 1) BT.cible = dixiemes;
+  return r;
+}
+/* prendre la main, puis choisir comment piloter : la pente si le vélo la prend, sinon un niveau de résistance, sinon on lit seulement */
+async function prendreLaMain() {
+  BT.pilote = null; BT.resEnc = null; BT.cible = null;
+  const r0 = await commander([0x00]);
+  if (r0 === -1) return "lecture seule (il refuse qu'on lui écrive)";
+  if (r0 !== 1 && r0 !== 0) { noteBT("il refuse qu'on le pilote : on lit seulement"); return "lecture seule (" + (RESULTATS[r0] || r0) + ")"; }
+  BT.ctrl = BT.ctrlC;
+  await commander([0x07], 1500);   // « démarrer » : certains vélos n'obéissent qu'après
+  const cibles = BT.ftms && BT.ftms.cibles, connu = cibles !== null && cibles !== undefined;
+  if (!connu || cibles & 1 << 13) {
+    const r = await commander(ordrePente(0));
+    if (r === 1 || (r === 0 && !BT.reponses && !(connu && cibles & 4))) { BT.pilote = "pente"; BT.pente = 0; return r === 1 ? "pente pilotée" : "pente envoyée (sans réponse du vélo)"; }
+  }
+  if (!connu || cibles & 4) {
+    const R = plageResistance(), r = await envoyerResistance(R.min + (R.max - R.min) * .25);
+    if (r === 1 || (r === 0 && !BT.reponses)) { BT.pilote = "resistance"; return r === 1 ? "résistance pilotée" : "résistance envoyée (sans réponse du vélo)"; }
+  }
+  noteBT("ni la pente ni la résistance ne passent : on lit seulement");
+  return "lecture seule";
+}
+/* relier : le navigateur montre sa liste d'appareils, on s'abonne à tout ce que l'appareil choisi sait dire.
+   (16/11, étape 8 du plan, lot 2) le branchement est à part (brancher) : il sert aussi à rebrancher un appareil qui a décroché (perdu),
+   et au faux home trainer (fauxHomeTrainer), qui passe exactement par le même chemin qu'un vrai. */
 async function brancher(app) {
   const serveur = await app.gatt.connect(), lus = [];
+  BT.ctrl = BT.ctrlC = null; BT.pente = null; BT.pilote = null; BT.file = Promise.resolve(); BT.trames = {}; BT.reponses = 0; ATTENTES.length = 0;
   const ecouter = async (service, carac, lire, nom) => {
     try { const c = await (await serveur.getPrimaryService(service)).getCharacteristic(carac);
-      c.addEventListener("characteristicvaluechanged", e => { if (BT.appareil === app) try { mesureBT(lire(e.target.value)); } catch (x) {} });
+      c.addEventListener("characteristicvaluechanged", e => { if (BT.appareil !== app) return; const d = e.target.value, T = BT.trames[nom] = BT.trames[nom] || {n: 0};
+        T.n++; T.brut = hexDV(d); try { const o = lire(d); T.lu = o; mesureBT(o); } catch (x) { T.erreur = String(x); } });
       await c.startNotifications(); lus.push(nom); return true; } catch (e) { return false; }
   };
   await ecouter(0x1826, 0x2AD2, lireVelo, "vélo"); await ecouter(0x1826, 0x2AD1, lireRameur, "rameur"); await ecouter(0x1826, 0x2ACE, lireElliptique, "elliptique");
   if (!lus.includes("vélo")) await ecouter(0x1818, 0x2A63, lirePuissance, "puissance");
   await ecouter(0x1816, 0x2A5B, lireCadence, "cadence"); await ecouter(0x180D, 0x2A37, lireCoeur, "cœur");
-  BT.ctrl = null; BT.pente = null; BT.file = Promise.resolve();
-  try {   // un home trainer qui se pilote : on lui demande la main (opération 0x00), pour lui envoyer la pente
-    const c = await (await serveur.getPrimaryService(0x1826)).getCharacteristic(0x2AD9);
-    await c.startNotifications().catch(() => {}); await c.writeValue(new Uint8Array([0])); BT.ctrl = c; lus.push("pente pilotée");
-  } catch (e) { BT.ctrl = null; }
+  let svc = null; try { svc = await serveur.getPrimaryService(0x1826); } catch (e) {}
+  BT.ftms = svc ? await lireFTMS(svc) : null;
+  if (svc) {
+    try { const st = await svc.getCharacteristic(0x2ADA); st.addEventListener("characteristicvaluechanged", e => { if (BT.appareil === app) statutFTMS(e.target.value); }); await st.startNotifications(); } catch (e) {}
+    try { const c = await svc.getCharacteristic(0x2AD9);   // le point de commande : on y écrit, il répond
+      c.addEventListener("characteristicvaluechanged", e => { if (BT.appareil === app) reponseCtrl(e.target.value); });
+      await c.startNotifications().catch(() => noteBT("le point de commande ne répond pas (pas d'indications)")); BT.ctrlC = c; } catch (e) { BT.ctrlC = null; }
+  }
+  try {   // qui il est (Device Information) : pour le rapport du test
+    const di = await serveur.getPrimaryService(0x180A), dec = new TextDecoder();
+    for (const [c, k] of [[0x2A29, "fabricant"], [0x2A24, "modèle"], [0x2A25, "série"], [0x2A26, "micrologiciel"], [0x2A27, "matériel"], [0x2A28, "logiciel"]])
+      try { BT.infos[k] = dec.decode(await (await di.getCharacteristic(c)).readValue()).replace(/\0/g, "").trim(); } catch (e) {}
+  } catch (e) {}
+  if (BT.ctrlC) lus.push(await prendreLaMain());
+  BT.lus = lus.slice(); noteBT("relié : " + (lus.join(", ") || "rien de lisible"));
   return lus;
 }
-async function relierCapteur(faux) {
+async function relierCapteur(faux, tous) {
   if (!faux && !BT_OK) { BT.etat = "Ce navigateur ne sait pas parler en Bluetooth (essaie Chrome ou Edge)."; return false; }
-  const SERVICES = [0x1826, 0x1818, 0x1816, 0x180D];
+  if (!faux && btBloque()) return bluetoothBloque();
+  const SERVICES = [0x1826, 0x1818, 0x1816, 0x180D], EN_PLUS = [0x180A, 0x180F];
   try {
     BT.etat = faux ? "" : "Choisis ton appareil…";
-    const app = faux ? fauxHomeTrainer() : await navigator.bluetooth.requestDevice({filters: SERVICES.map(s => ({services: [s]})), optionalServices: SERVICES});
-    BT.etat = "Connexion à " + (app.name || "l'appareil") + "…";
-    BT.appareil = app; BT.faux = !!faux;   // (avant le branchement : les mesures d'un autre appareil sont ignorées)
+    const app = faux ? fauxHomeTrainer() : await navigator.bluetooth.requestDevice(tous ? {acceptAllDevices: true, optionalServices: SERVICES.concat(EN_PLUS)}
+      : {filters: SERVICES.map(s => ({services: [s]})), optionalServices: SERVICES.concat(EN_PLUS)});
+    BT.etat = "Connexion à " + (app.name || "l'appareil") + "…"; noteBT("connexion à " + (app.name || "un appareil sans nom") + "…");
+    BT.appareil = app; BT.faux = !!faux; BT.infos = {}; BT.wattsVus = false; BT.resistance = BT.distance = null;   // (avant le branchement : les mesures d'un autre appareil sont ignorées)
     const lus = await brancher(app);
     app.addEventListener("gattserverdisconnected", () => perdu(app));
     BT.nom = app.name || "Appareil"; BT.etat = lus.length ? BT.nom + " relié : " + lus.join(", ") + "." : BT.nom + " ne donne rien que je sache lire.";
     if (!lus.length) BT.appareil = null;
     return lus.length > 0;
-  } catch (e) { BT.appareil = null; BT.etat = e && e.name === "NotFoundError" ? "Aucun appareil choisi." : "Connexion impossible : " + (e && e.message || e); return false; }
+  } catch (e) {
+    BT.appareil = null;
+    if (e && e.name === "SecurityError" && !faux) return bluetoothBloque(e);
+    BT.etat = e && e.name === "NotFoundError" ? "Aucun appareil choisi." : "Connexion impossible : " + (e && e.message || e); noteBT(BT.etat); return false;
+  }
+}
+/* (28/11) le Bluetooth interdit dans le cadre de l'appli : on ajoute « bluetooth » à ce que le cadre permet et on recharge le jeu (une fois) ;
+   si c'est encore interdit (l'appli elle-même est dans un cadre qui l'interdit), on ouvre le jeu dans son propre onglet (ouvrirDansOnglet). */
+function bluetoothBloque(e) {
+  BT.bloque = true; noteBT("Bluetooth interdit ici" + (e ? " (" + e.message + ")" : ""));
+  let essaye = false; try { essaye = sessionStorage.getItem("riviere_bt_permis") === "1"; } catch (x) {}
+  try { const f = window.frameElement;
+    if (f && !essaye && !/bluetooth/.test(f.getAttribute("allow") || "")) {
+      sessionStorage.setItem("riviere_bt_permis", "1"); f.setAttribute("allow", (f.getAttribute("allow") || "") + "; bluetooth");
+      BT.etat = "Je demande le Bluetooth à l'appli et je recharge le jeu…"; setTimeout(relancer, 300); return false;
+    } } catch (x) {}
+  BT.etat = "L'appli interdit le Bluetooth au jeu. Ouvre le jeu dans son propre onglet (bouton ci-dessous) : là, il a le droit.";
+  return false;
+}
+function ouvrirDansOnglet() {
+  let html = null; try { html = window.frameElement && window.frameElement.srcdoc; } catch (e) {}
+  if (!html) { BT.etat = "Je n'arrive pas à ouvrir le jeu à part : ouvre l'appli directement dans Chrome."; return false; }
+  const url = URL.createObjectURL(new Blob([html], {type: "text/html"})), w = window.open(url, "_blank");
+  if (!w) { BT.etat = "Chrome a bloqué le nouvel onglet : autorise les fenêtres de cette page, puis réessaie."; return false; }
+  return true;
 }
 /* l'appareil a décroché (Bluetooth capricieux, home trainer qui se met en veille) : on le rebranche tout seul, 6 essais en ~40 s ; pendant ce temps
    la séance continue (sans capteur, plus rien n'avance). Rien n'est perdu : le temps et les mètres déjà faits restent. */
 async function perdu(app) {
   if (BT.appareil !== app || BT.rebranche) return;
-  BT.rebranche = true; BT.ctrl = null; BT.puissance = BT.vitesse = BT.cadence = null; S.capteur = false;
-  if (S.mode) annoncer("HOME TRAINER DÉCROCHÉ… JE LE REBRANCHE");
+  BT.rebranche = true; BT.ctrl = BT.ctrlC = null; BT.pilote = null; BT.puissance = BT.vitesse = BT.cadence = null; S.capteur = false; noteBT("décroché");
+  if (S.mode) annoncer("VÉLO DÉCROCHÉ… JE LE REBRANCHE");
   for (let k = 0; k < 6 && BT.appareil === app; k++) {
     BT.etat = BT.nom + " a décroché : nouvel essai (" + (k + 1) + " sur 6)…";
     await attendreMs(1000 * Math.min(8, 2 ** k));
-    try { const lus = await brancher(app); BT.etat = BT.nom + " relié de nouveau : " + lus.join(", ") + "."; BT.rebranche = false; if (S.mode) annoncer("HOME TRAINER RELIÉ"); return true; } catch (e) {}
+    try { const lus = await brancher(app); BT.etat = BT.nom + " relié de nouveau : " + lus.join(", ") + "."; BT.rebranche = false; if (S.mode) annoncer("VÉLO RELIÉ"); return true; } catch (e) {}
   }
   BT.rebranche = false; BT.appareil = null; BT.etat = BT.nom + " ne répond plus : relie-le de nouveau (Réglages, Capteur Bluetooth).";
   return false;
 }
-/* une commande au home trainer : l'une après l'autre (deux écritures à la fois : le Bluetooth refuse la seconde) */
-function ecrireCtrl(buffer) { const c = BT.ctrl; if (!c) return; BT.file = (BT.file || Promise.resolve()).then(() => c.writeValue(buffer)).catch(() => {}); }
 /* la pente envoyée au home trainer (en centièmes de pour cent, par crans de 0,1 %) : la moyenne des 8 prochains mètres (il met une seconde à durcir),
    × la dureté choisie au menu (« Dureté des pentes », 50 % par défaut : comme Zwift), les descentes à moitié (un home trainer ne pousse pas), entre −8 et +20 % */
 function penteTrainer(s) {
@@ -152,25 +277,42 @@ function penteTrainer(s) {
 }
 
 /* le FAUX home trainer (16/11) : pour essayer tout le chemin sans appareil (menu, ou ?faux_trainer=200 dans l'adresse : les watts du faux cycliste).
-   Il imite un vrai home trainer FTMS : une mesure par seconde (vitesse, cadence, puissance), il reçoit la pente et durcit ; son cycliste pousse un peu
-   plus fort dans les côtes. window.__faux : ses réglages et les commandes reçues ; __faux.couper() le fait décrocher, __faux.refuse = true l'empêche
-   de revenir. JAMAIS compté : une vraie séance faite avec lui ne peut pas être gardée (jeu.js : vitesseCapteur). */
+   Il imite un vrai home trainer FTMS : une mesure par seconde (vitesse, cadence, puissance, niveau de résistance), il dit ce qu'il sait faire,
+   répond à chaque ordre comme la norme le veut, reçoit la pente et durcit ; son cycliste pousse un peu plus fort dans les côtes.
+   (28/11) ?faux_pente=0 : il refuse la pente (comme certains vélos iConsole+), on doit passer par la résistance ; ?faux_pente=muet : il ne répond
+   jamais aux ordres. window.__faux : ses réglages et les commandes reçues ; __faux.couper() le fait décrocher, __faux.refuse = true l'empêche
+   de revenir, __faux.bouton(+1) imite un appui sur + du guidon. JAMAIS compté : une vraie séance faite avec lui ne peut pas être gardée (jeu.js : vitesseCapteur). */
 function fauxHomeTrainer() {
-  const F = {watts: clamp(+PARAMS.get("faux_trainer") || 200, 50, 600), pente: 0, v: 0, cadence: 0, commandes: [], connecte: false, refuse: false, velo: null};
-  const evs = {}, carac = () => { const ls = []; return {addEventListener: (t, f) => ls.push(f), startNotifications: async () => {}, writeValue: async b => commande(new DataView(b.buffer ? b.buffer : b)), emettre: dv => ls.forEach(f => f({target: {value: dv}}))}; };
+  const mode = PARAMS.get("faux_pente");
+  const F = {watts: clamp(+PARAMS.get("faux_trainer") || 200, 50, 600), pente: 0, v: 0, cadence: 0, commandes: [], connecte: false, refuse: false, velo: null, main: false,
+    sansPente: mode === "0", muet: mode === "muet", niveau: 80};   // niveau : la résistance en dixièmes (8 sur 32)
+  const evs = {}, carac = (valeur) => { const ls = []; return {addEventListener: (t, f) => ls.push(f), startNotifications: async () => {}, readValue: async () => { if (!valeur) throw new Error("absent"); return valeur; },
+    writeValue: async b => commande(new DataView(b.buffer ? b.buffer : b)), emettre: dv => ls.forEach(f => f({target: {value: dv}}))}; };
+  const feature = new DataView(new ArrayBuffer(8)); feature.setUint32(0, 1 << 1 | 1 << 2 | 1 << 7 | 1 << 14, true); feature.setUint32(4, 1 << 2 | 1 << 3 | (F.sansPente ? 0 : 1 << 13), true);
+  const plage = new DataView(new ArrayBuffer(6)); plage.setInt16(0, 10, true); plage.setInt16(2, 320, true); plage.setUint16(4, 10, true);
+  let ctrl = null;
   const app = {name: "Faux home trainer", addEventListener: (t, f) => (evs[t] = evs[t] || []).push(f), gatt: {connect: async () => {
     await attendreMs(250); if (F.refuse) throw new Error("le faux home trainer refuse");
-    const velo = carac(), ctrl = carac(); F.velo = velo; F.connecte = true;
-    return {getPrimaryService: async u => { if (u !== 0x1826) throw new Error("absent"); return {getCharacteristic: async c => { if (c === 0x2AD2) return velo; if (c === 0x2AD9) return ctrl; throw new Error("absent"); }}; }}; }}};
+    const velo = carac(), feat = carac(feature), res = carac(plage); ctrl = carac(); F.velo = velo; F.connecte = true; F.main = false;
+    const caracs = {0x2AD2: velo, 0x2AD9: ctrl, 0x2ACC: feat, 0x2AD6: res};
+    return {getPrimaryService: async u => { if (u !== 0x1826) throw new Error("absent"); return {getCharacteristic: async c => { if (caracs[c]) return caracs[c]; throw new Error("absent"); }}; }}; }}};
+  function repondre(op, r) { if (F.muet) return; setTimeout(() => ctrl.emettre(new DataView(new Uint8Array([0x80, op, r]).buffer)), 60); }
   function commande(d) {
-    const op = d.getUint8(0); if (op === 0x11) F.pente = d.getInt16(3, true) / 100;
-    F.commandes.push({t: Math.round(performance.now()), op, pente: op === 0x11 ? F.pente : null}); if (F.commandes.length > 300) F.commandes.shift();
+    const op = d.getUint8(0); let r = 1;
+    if (op === 0x00) F.main = true;
+    else if (!F.main) r = 5;
+    else if (op === 0x11) { if (F.sansPente) r = 2; else F.pente = d.getInt16(3, true) / 100; }
+    else if (op === 0x04) { const v = d.byteLength >= 3 ? d.getInt16(1, true) : d.getUint8(1); if (v < 10 || v > 320) r = 3; else F.niveau = v; }
+    F.commandes.push({t: Math.round(performance.now()), op, r, pente: op === 0x11 ? F.pente : null, niveau: op === 0x04 ? F.niveau : null}); if (F.commandes.length > 300) F.commandes.shift();
+    repondre(op, r);
   }
+  F.bouton = k => { F.niveau = clamp(F.niveau + 10 * k, 10, 320); };
   setInterval(() => {
     if (!F.connecte) return;
-    const g = F.pente / 100, w = F.watts * clamp(1 + g * 3, .6, 1.6); F.cadence = clamp(88 - g * 150, 55, 95);
-    for (let k = 0; k < 10; k++) F.v = physiqueVelo(F.v, w, g, .1);   // sa vitesse à lui, d'après la pente qu'il a reçue
-    const b = new DataView(new ArrayBuffer(8)); b.setUint16(0, 0x44, true); b.setUint16(2, Math.round(F.v * 360), true); b.setUint16(4, Math.round(F.cadence * 2), true); b.setInt16(6, Math.round(w), true);
+    const g = F.sansPente ? (F.niveau - 80) / 2400 : F.pente / 100, w = F.watts * clamp(1 + g * 3, .6, 1.6); F.cadence = clamp(88 - g * 150, 55, 95);
+    for (let k = 0; k < 10; k++) F.v = physiqueVelo(F.v, w, g, .1);   // sa vitesse à lui, d'après la pente (ou la résistance) qu'il a reçue
+    const b = new DataView(new ArrayBuffer(10)); b.setUint16(0, 0x64, true); b.setUint16(2, Math.round(F.v * 360), true); b.setUint16(4, Math.round(F.cadence * 2), true);
+    b.setInt16(6, Math.round(F.niveau / 10), true); b.setInt16(8, Math.round(w), true);
     F.velo.emettre(b);
   }, 1000);
   F.couper = () => { F.connecte = false; (evs.gattserverdisconnected || []).forEach(f => f()); };
@@ -188,15 +330,18 @@ function capteursMaj(dt) {
   if (!S.mode || S.pause) return;
   const frais = BT.appareil && performance.now() - BT.vu < 4000, pente = PISTE.PENTE[idx(S.s)];
   let watts = null, vitesse = null;
-  if (frais) { watts = BT.puissance; vitesse = BT.vitesse; }
+  if (frais) { watts = BT.wattsVus ? BT.puissance : null; vitesse = BT.vitesse; }   // (28/11) des watts toujours à 0 (un vélo qui ne les mesure pas) : on prend sa vitesse
   else if (MACHINE.physique && S.mode === "essai" && S.auto) watts = 150;   // l'essai sans capteur : 150 watts, pour voir la pente jouer
   if (MACHINE.physique && watts !== null) { BT.v = physiqueVelo(BT.v, watts, pente, Math.min(dt, .1)); vitesseCapteur(BT.v); if (watts > 0 && !S.lance) demarrerChrono(); }
   else if (MACHINE.continu && vitesse !== null) { BT.v = vitesse; vitesseCapteur(vitesse); if (vitesse > .3 && !S.lance) demarrerChrono(); }
   else { S.capteur = false; BT.v = S.v; }
-  // la pente, envoyée au home trainer au plus une fois par seconde, si elle a changé d'un cran (FTMS : simulation, opération 0x11 ; vent 0, roulement 0,005, air 0,51)
-  if (BT.ctrl && frais && (BT.envoi -= dt) <= 0) {
-    BT.envoi = 1; const p = penteTrainer(S.s);
-    if (p !== BT.pente) { BT.pente = p; const b = new DataView(new ArrayBuffer(7)); b.setUint8(0, 0x11); b.setInt16(1, 0, true); b.setInt16(3, p, true); b.setUint8(5, 50); b.setUint8(6, 51); ecrireCtrl(b.buffer); }
+  // la pente, envoyée au vélo au plus une fois par seconde, si elle a changé d'un cran (FTMS : simulation, opération 0x11 ; vent 0, roulement 0,005, air 0,51) ;
+  // (28/11) un vélo qui ne prend pas la pente reçoit un niveau de résistance : un quart de sa plage à plat, la moitié vers 5 % (× la dureté), au plus une fois toutes les 2 s
+  if (BT.ctrl && BT.pilote && frais && !BT.enCours && (BT.envoi -= dt) <= 0) {   // (jamais deux ordres en attente : un vélo qui ne répond pas ne s'engorge pas)
+    const p = penteTrainer(S.s);
+    if (BT.pilote === "pente") { BT.envoi = 1; if (p !== BT.pente) { BT.pente = p; commander(ordrePente(p), 1500); } }
+    else { BT.envoi = 2; BT.pente = p; const R = plageResistance(), cible = R.min + (R.max - R.min) * clamp(.25 + p / 100 * .05, 0, 1);
+      if (BT.cible === null || Math.abs(cible - BT.cible) >= R.pas * .99) envoyerResistance(cible); }
   }
 }
 /* le contrôle sans appareil : des trames écrites à la main, lues par les mêmes fonctions (window.__trames()) */
