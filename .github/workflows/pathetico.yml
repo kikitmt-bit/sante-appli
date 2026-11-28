@@ -21,7 +21,7 @@ jobs:
     steps:
       - name: Les secrets Cloudflare sont-ils là ?
         if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
-        run: echo "Pas encore de secrets Cloudflare dans le dépôt : rien à publier."
+        run: echo "Pas encore de secrets Cloudflare dans le dépôt, rien à publier."
       - uses: actions/checkout@v4
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
       - uses: actions/setup-python@v5
