@@ -56,6 +56,8 @@ Répondre en français, simplement : Kiki n'est pas développeur.
 | 15 | La même ville pour tous | à vélo, on roule sur la chaussée ; au rameur, une ville longée ou vue en contrebas, avec ses quais, ses lampadaires, ses voitures | l'étape 13 ; une ville vue de loin allégée ; retirer l'ancien système de rues | — | moyen | 2 | **lot 1, première moitié (1a) faite le 24/11** : circuit d'essai « La boucle des Cerisiers » (`velo-cerisiers`, machine vélo), **validée par Kiki sur la tablette le 24/11** ; 1b, le générateur à vélo, validé le 25/11 ; **lot 2a, l'eau dans une ville, fait le 25/11** (circuit d'essai « La boucle des Quais », `velo-quais`, **validé par Kiki sur la tablette le 25/11 : « globalement, c'est très bien »**) ; **2b, le générateur « Au bord de l'eau », fait et publié le 25/11 (`6c7614c`), essayé par Kiki : « ça a l'air d'être ok », aucun ⚑** ; **lot 3a (le rameur) fait le 25/11** : circuit d'essai « Le tour de l'île » (`rame-ile`), vu par Kiki : « globalement, c'est très bien » ; **3b-1, le générateur « Autour d'une île », fait le 25/11, avis de Kiki attendu** |
 | 16 | La diversité | des villes qui ne se ressemblent pas (vieille ville, bourg de montagne, port, quartier d'immeubles), Ronflex et fourches en ville, des moments à voir ; le circuit du jour sur ce système | les étapes 13 à 15 | — | faible | par lots | proposée le 24/11 |
 | 17 | Le ménage | seulement de bons circuits au menu | accord de Kiki sur chacun | — | nul | ½ | proposée le 24/11 |
+| 18 | Pathetico sur Cloudflare (28/11 : le jeu s'appelle **Pathetico**, choisi par Kiki) | le jeu à sa propre adresse, `pathetico.pages.dev`, derrière une connexion (Cloudflare Access : seules les adresses autorisées entrent) ; il s'ouvre vite, le Bluetooth y marche, installable comme une appli | la page fabriquée sans aucune donnée personnelle ; les données et les séances passent par un petit programme Cloudflare (Worker) qui sait qui est connecté | — | faible (Streamlit reste tel quel pendant tout le déménagement) | 3 lots | **lot 1 fait le 28/11** (fabrication + publication, essayée en local) ; attend le compte Cloudflare de Kiki |
+| 19 | Rouler à deux | un ami sur son home trainer roule à côté de soi, en direct, sur le même circuit ; et les fantômes des amis (l'étape 3) | une salle par partie (Durable Objects de Cloudflare, WebSocket) ; vitesse tirée des watts et du poids de chacun | 11.3 | moyen | 2 à 3 | proposée le 28/11, après l'étape 18 |
 
 ### Étape 15 : la même ville pour tous (idées de Kiki du 24/11 ; plan du lot 1 accepté le 24/11 : 1a un circuit d'essai fait main, arrêt pour l'avis de Kiki, puis 1b le générateur)
 
@@ -198,6 +200,22 @@ quelconque chaque jour) ; Ronflex vient avant les embranchements (même brique �
 
 Non retenus, car indispensables à aucune étape : le rangement du code (chantier 1), la page plus légère et le hors ligne (chantier 3),
 le changement de version de three.js.
+
+### Étape 18 : Pathetico sur Cloudflare (décidé avec Kiki le 28/11)
+Pourquoi : dans Streamlit, le jeu tourne dans un cadre aux droits limités (pas de Bluetooth déclaré, pas de navigation), recharge 2,3 Mo
+à chaque ouverture et dort quand personne ne s'en sert. GitHub Pages refusé : toujours public, or le jeu garde ses Pokémon (Kiki, 28/11 :
+on n'y touche pas ; des mods sans Pokémon un jour). Cloudflare Pages + Access : gratuit jusqu'à 50 personnes, connexion avant la page.
+- **Lot 1 (fait le 28/11)** : `riviere/outils/pathetico.py` fabrique `dist/` (la page sans données perso, noindex partout) ;
+  `.github/workflows/pathetico.yml` la publie (projet `pathetico`) à chaque envoi qui touche `riviere/`, seulement si les secrets
+  `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` sont dans le dépôt (sinon : rien, et la tâche reste verte). Essai local :
+  `.claude/launch.json`, « pathetico » (port 8790, sert `dist/`). Le nom à l'écran : « Pathetico » (aussi dans Streamlit).
+  **À faire par Kiki** : compte Cloudflare, clé d'API (modèle « Edit Cloudflare Workers » ou droit Pages : Edit), les deux secrets dans
+  GitHub, puis Zero Trust → Access → une application sur `pathetico.pages.dev` avec la liste des adresses autorisées.
+  Une vraie séance n'y est pas encore envoyée : les vraies séances restent sur Streamlit jusqu'au lot 2.
+- **Lot 2** : un Worker (`/moi` : joueur d'après l'en-tête d'Access, lien de la montre, records, circuit du jour, couleurs du dresseur,
+  lus dans le dépôt privé avec un jeton gardé chez Cloudflare ; `/seance` et `/signalement` : déposés dans le dépôt de données, rangés
+  ensuite par le Python existant, `seances_rameur.ranger`). Jamais de double comptage avec la montre.
+- **Lot 3** : dépôt privé à part (`pathetico`), appli installable (manifeste, icône, hors ligne), Streamlit qui renvoie vers la nouvelle adresse.
 
 ## Quel modèle pour quelle étape (conseil du 14/11)
 
