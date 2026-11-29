@@ -172,6 +172,15 @@ peut-être sur un autre câble que `/dev/ttyS3` → `ttyS1`, ou la ligne demande
 basculer pour parler). **v25** : l'observation note au début tout ce qu'iConsole+ tient ouvert dans `/dev` et, pour chaque câble,
 vitesse, réglages, mode RS485 et signaux (ouvert en lecture seule) ; chaque ligne ÉCRIT / LU dit sur quel câble ; les autres appels
 (`writev`, `pwrite64`, `fcntl`, `close`…) sont notés. Prochain essai : une observation sur la page FTMS, comme la 2e.
+**3e observation (30/11, 00 h 45, v25, page FTMS ; `envois/20261129234824-…`)** : iConsole+ ne tient que **`/dev/ttyS1`** (fd 81),
+comme nous ; réglages ordinaires : 38 400 bauds, 8 bits, `cflag cbf` (HUPCL, CLOCAL, CREAD), brut (`lflag a30` sans ICANON ni
+ECHO), VMIN 1 VTIME 0, **RS485 éteint**, RTS 1 DTR 1 DSR 1 CTS 0 ; un fil lit en continu (il prend donc les réponses avant nous
+tant qu'iConsole+ tourne). Cette fois **il n'a écrit que `B0 00`, pas `E0 02`**, et le FTMS a marché quand même : `E0 02` n'est pas
+l'interrupteur. Le vélo passe en **état 3** (`D0 01 03` + `D8 01 01`) ~10 s après le départ, sans rien recevoir : sans doute quand la
+tablette se relie en Bluetooth. Puis `D8` (voulu) et `D2` (en cours) à chaque pente, jusqu'à 32. **v26** : l'observation relève à
+30 s le Bluetooth de l'écran (`settings get global bluetooth_on`, `dumpsys bluetooth_manager`, lignes `BT>` et `BT*`), pour
+trancher : FTMS fait par Android (iConsole+) ou par le boîtier. Essai à faire aussi, sans rien : iConsole+ sur son accueil (pas la
+page FTMS), la tablette voit-elle `iConsole+0007` ?
 Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole+, la pente marche), l'écran du PC affiché sur le vélo
 (Moonlight / Sunshine, lanceur `velo-ecran/cast` sous l'icône télé de la page FTMS), vitesses à l'écran du jeu.
 
