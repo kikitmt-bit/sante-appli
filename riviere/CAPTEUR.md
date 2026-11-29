@@ -68,7 +68,16 @@ déjà accéléromètre, gyroscope et cœur à 50 mesures/s : il reste la détec
 ## Le vélo DKN de Kiki (28/11, récupéré le 29/11)
 DKN Upright Bike Pro (réf. 20720) : vélo droit autogénérateur, 32 niveaux de résistance magnétique, écran Android avec l'appli
 iConsole+, tuile **FTMS** (« Service d'appareils de fitness ») qui diffuse les données en Bluetooth FTMS (service 0x1826).
-Pas encore su : est-ce le vélo ou l'écran qui émet, accepte-t-il la pente (simulation) ou seulement un niveau de résistance.
+**Premier essai de Kiki (29/11, Chrome de la tablette, `?machine=velo&test_velo=1`)** : il s'annonce `iConsole+0007`, fabricant ChangYow,
+modèle SM4019 ; c'est l'écran (iConsole+, page FTMS) qui émet, **seulement tant que la page FTMS reste ouverte** (la quitter coupe le Bluetooth :
+il faut rester dessus, le jeu tourne sur un autre appareil). Il annonce vélo ET elliptique, cadence, distance, niveau, énergie, temps, **de vrais
+watts** (52 W à 56 tr/min, niveau 1) ; ordres acceptés : pente simulée, résistance (10 à 320 dixièmes, deux octets), puissance (0 à 999 W).
+**La pente marche et se sent nettement** (0, 5, 10 % ; à 5 % et ~21 km/h le niveau monte à 28 puis 32, le maximum : à surveiller en vraie
+séance, « Dureté des pentes » au besoin). La résistance à la main : il répond « d'accord » mais ne la suit pas (Kiki ne sent rien, le niveau
+reste à 1) : inutile, on pilote par la pente. Le guidon : le niveau change pendant la pente, pas sûr que ce soient les boutons.
+**Bug corrigé** : la réponse du vélo arrive avant la fin de l'écriture, l'ordre suivant partait trop tôt (« GATT operation already in progress »)
+et la pente était refusée au branchement (on tombait sur la résistance, qui ne fait rien) : `commander` attend l'écriture et la réponse, et
+réessaie si le Bluetooth est occupé.
 
 Ce que fait le jeu (`jeu/capteurs.js`) :
 - il lit ce que le vélo dit savoir faire (Fitness Machine Feature 0x2ACC, plages de résistance 0x2AD6 et de puissance 0x2AD8),

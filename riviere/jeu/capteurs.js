@@ -138,11 +138,18 @@ function statutFTMS(d) {   // Fitness Machine Status (0x2ADA) : ce que la machin
 function commander(octets, attente = 2500) {
   const c = BT.ctrlC; if (!c) return Promise.resolve(-1);
   const op = octets[0], bytes = new Uint8Array(octets); BT.enCours = (BT.enCours || 0) + 1;
+  // (29/11, vélo DKN) sa réponse arrive avant que l'écriture soit finie : l'ordre suivant partait trop tôt (« GATT operation already in progress »,
+  // la pente refusée au branchement). On attend donc l'écriture ET la réponse ; et si le Bluetooth est encore occupé, on réessaie (3 fois, 250 ms).
   const p = (BT.file || Promise.resolve()).then(() => new Promise(fin => {
-    const a = {op, fin}; ATTENTES.push(a); BT.dernierOrdre = performance.now();
-    const t = setTimeout(() => { const i = ATTENTES.indexOf(a); if (i >= 0) { ATTENTES.splice(i, 1); noteBT("← " + (OPS[op] || "ordre " + op) + " : pas de réponse"); fin(0); } }, attente);
-    c.writeValue(bytes).then(() => noteBT("→ " + (OPS[op] || "ordre " + op) + "  [" + hexDV(new DataView(bytes.buffer)) + "]"))
-      .catch(e => { clearTimeout(t); const i = ATTENTES.indexOf(a); if (i >= 0) ATTENTES.splice(i, 1); noteBT("→ " + (OPS[op] || "ordre " + op) + " : écriture impossible (" + (e && e.message || e) + ")"); fin(-1); });
+    let rep = null, ecrit = false, fini = false;
+    const finir = r => { if (fini) return; fini = true; clearTimeout(t); fin(r); };
+    const a = {op, fin: r => { rep = r; if (ecrit) finir(r); }}; ATTENTES.push(a); BT.dernierOrdre = performance.now();
+    const t = setTimeout(() => { const i = ATTENTES.indexOf(a); if (i >= 0) { ATTENTES.splice(i, 1); noteBT("← " + (OPS[op] || "ordre " + op) + " : pas de réponse"); } finir(rep !== null ? rep : 0); }, attente);
+    const ecrire = n => c.writeValue(bytes).then(() => { ecrit = true; noteBT("→ " + (OPS[op] || "ordre " + op) + "  [" + hexDV(new DataView(bytes.buffer)) + "]"); if (rep !== null) finir(rep); })
+      .catch(e => { const m = String(e && e.message || e);
+        if (n < 3 && /in progress|busy|occup/i.test(m)) { setTimeout(() => ecrire(n + 1), 250); return; }
+        const i = ATTENTES.indexOf(a); if (i >= 0) ATTENTES.splice(i, 1); noteBT("→ " + (OPS[op] || "ordre " + op) + " : écriture impossible (" + m + ")"); finir(-1); });
+    ecrire(0);
   }));
   p.then(() => { BT.enCours--; }, () => { BT.enCours--; });
   BT.file = p.catch(() => {}); return p;
