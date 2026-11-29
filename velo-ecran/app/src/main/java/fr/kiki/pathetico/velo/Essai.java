@@ -93,7 +93,7 @@ public class Essai extends Activity {
         setContentView(tout);
         majChiffres();
         ui.post(new Runnable() { public void run() { majChiffres(); ui.postDelayed(this, 1000); } });
-        chercherPorts();   // la cadence s'efface si le vélo se tait
+        chercherPorts();
     }
 
     @Override
@@ -109,8 +109,18 @@ public class Essai extends Activity {
         devant = false;   // (v2) le port reste ouvert derrière : on peut aller toucher KINOMAP dans iConsole+ pour qu'il lâche le câble
     }
 
+    /* retour = l'appli passe derrière sans se fermer (« Lâcher le vélo » pour fermer), et (v3, Kiki : depuis Kinomap, le retour mène
+       toujours à iConsole+) elle revient d'elle-même devant au bout de 25 s : le temps d'aller toucher KINOMAP dans le menu Média */
     @Override
-    public void onBackPressed() { moveTaskToBack(true); }   // retour = l'appli passe derrière sans se fermer (« Lâcher le vélo » pour fermer)
+    public void onBackPressed() {
+        moveTaskToBack(true);
+        noter("· derrière : retour devant dans 25 s (touche KINOMAP dans Média d'ici là)");
+        ui.postDelayed(new Runnable() { public void run() {
+            if (devant) return;
+            noter("· 25 s passées : je reviens devant");
+            startActivity(new android.content.Intent(Essai.this, Essai.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        } }, 25000);
+    }
 
     @Override
     protected void onDestroy() { fermer(); super.onDestroy(); }
