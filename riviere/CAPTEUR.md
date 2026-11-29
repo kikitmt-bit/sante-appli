@@ -165,6 +165,13 @@ pas besoin de piloter la résistance par le câble, il suffit d'envoyer `E0 02` 
 l'écran du vélo lui-même s'il peut s'y relier). **v24** : boutons « Mode Bluetooth du vélo (E0 02) », « E0 01 », « E0 00 » (prennent
 le câble au besoin). **Prochain essai** : iConsole+ hors de la page FTMS, notre appli envoie `E0 02` ; le téléphone voit-il
 `iConsole+0007`, et la pente durcit-elle (des `D8` / `D2` dans notre journal) ? Puis quelle valeur de `E0` en ressort.
+**Essai du 30/11 (00 h 37, v24 ; `envois/20261129233930-…`)** : raté. Notre appli a envoyé **exactement les mêmes octets**
+qu'iConsole+ (`F0 E0 01 02 D3`), aucune réponse (ni `E6`, ni rien à nos 7 questions), et la tablette n'a pas trouvé le vélo. Donc ce
+n'est pas le contenu de nos ordres qui cloche mais **le chemin** : le vélo entend iConsole+ et pas nous. Pistes : iConsole+ écrit
+peut-être sur un autre câble que `/dev/ttyS3` → `ttyS1`, ou la ligne demande un réglage posé à l'ouverture (RS485 : une broche à
+basculer pour parler). **v25** : l'observation note au début tout ce qu'iConsole+ tient ouvert dans `/dev` et, pour chaque câble,
+vitesse, réglages, mode RS485 et signaux (ouvert en lecture seule) ; chaque ligne ÉCRIT / LU dit sur quel câble ; les autres appels
+(`writev`, `pwrite64`, `fcntl`, `close`…) sont notés. Prochain essai : une observation sur la page FTMS, comme la 2e.
 Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole+, la pente marche), l'écran du PC affiché sur le vélo
 (Moonlight / Sunshine, lanceur `velo-ecran/cast` sous l'icône télé de la page FTMS), vitesses à l'écran du jeu.
 
