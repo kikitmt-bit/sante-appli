@@ -27,9 +27,22 @@ const PAGE_ENVOI = `<!doctype html><meta charset="utf-8"><meta name="viewport" c
 button{padding:.5em 1.2em;color:#fff;background:#D83830;border:3px solid #484838;border-radius:12px 5px;box-shadow:3px 3px 0 #1B2440}button:disabled{opacity:.5}
 #etat{margin-top:1em;white-space:pre-wrap}</style><main><h1>Envoyer un fichier à Claude</h1>
 <p>Choisis le fichier (par exemple dans <b>backups/apps</b>), puis touche « Envoyer ». Il va dans ton dépôt privé, nulle part ailleurs.</p>
-<p><input type="file" id="f"></p><p><button id="b">Envoyer</button></p><div id="etat"></div></main>
+<p><input type="file" id="f"></p><p><button id="b">Envoyer</button></p>
+<h2>Ou coller un texte</h2><p><textarea id="tx" rows="6" style="width:100%;font:16px monospace" placeholder="Colle ici un journal copié"></textarea></p>
+<p><button id="bt">Envoyer le texte</button></p><div id="etat"></div></main>
 <script>
-var f=document.getElementById("f"),b=document.getElementById("b"),e=document.getElementById("etat");
+var f=document.getElementById("f"),b=document.getElementById("b"),e=document.getElementById("etat"),tx=document.getElementById("tx"),bt=document.getElementById("bt");
+/* (29/11) un texte : collé dans la case, ou arrivé tout seul dans l'adresse (#texte=… en base64url, posé par l'appli du vélo : « Envoyer le journal à Claude ») */
+function envoyerTexte(t,nom){if(!t){e.textContent="La case est vide.";return;}bt.disabled=true;e.textContent="Envoi du texte…";
+ var o8=new TextEncoder().encode(t),s="";for(var i=0;i<o8.length;i+=8192)s+=String.fromCharCode.apply(null,o8.subarray(i,i+8192));
+ var q=new XMLHttpRequest();q.open("POST","/api/fichier?nom="+encodeURIComponent(nom));q.setRequestHeader("content-type","text/plain");
+ q.onload=function(){var o={};try{o=JSON.parse(q.responseText)}catch(z){}bt.disabled=false;
+  e.textContent=o.ok?"C'est envoyé ! Tu peux le dire à Claude.\\n"+o.chemin:"Raté : "+(o.erreur||q.status)+". Dis-le à Claude.";};
+ q.onerror=function(){bt.disabled=false;e.textContent="L'envoi a échoué (connexion coupée ?). Réessaie.";};q.send(btoa(s));}
+bt.onclick=function(){envoyerTexte(tx.value,"texte.txt");};
+if(location.hash.indexOf("#texte=")===0){try{var h=location.hash.slice(7).replace(/-/g,"+").replace(/_/g,"/");h+="===".slice((h.length+3)%4);
+ var bb=atob(h),u=new Uint8Array(bb.length);for(var j=0;j<bb.length;j++)u[j]=bb.charCodeAt(j);tx.value=new TextDecoder().decode(u);
+ history.replaceState(null,"",location.pathname);envoyerTexte(tx.value,"journal-velo.txt");}catch(z){e.textContent="Le journal reçu est illisible ("+z.message+").";}}
 b.onclick=function(){var x=f.files&&f.files[0];if(!x){e.textContent="Choisis d'abord un fichier.";return;}
  if(x.size>800e6){e.textContent="Trop gros ("+Math.round(x.size/1e6)+" Mo, 800 au plus) : dis-le à Claude.";return;}
  b.disabled=true;var morceau=786432,piece=morceau*20,n=Math.max(1,Math.ceil(x.size/piece)),k=0,faits=[],essai=0;

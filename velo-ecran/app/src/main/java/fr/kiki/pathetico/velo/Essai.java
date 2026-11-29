@@ -78,6 +78,7 @@ public class Essai extends Activity {
         tCoeur = bloc(chiffres, "CŒUR");
         tNiveau = bloc(chiffres, "NIVEAU (demandé · vélo)");
         tout.addView(chiffres);
+        rangees.add(chiffres);
 
         LinearLayout boutons = new LinearLayout(this);
         boutons.setOrientation(LinearLayout.HORIZONTAL);
@@ -94,6 +95,7 @@ public class Essai extends Activity {
         bouton(boutons, "Lâcher le vélo", new View.OnClickListener() { public void onClick(View v) { fermer(); etat("Port fermé : iConsole+ peut le reprendre."); } });
         bouton(boutons, "Copier le journal", new View.OnClickListener() { public void onClick(View v) { copier(); } });
         tout.addView(boutons);
+        rangees.add(boutons);
 
         // (v9) la pente (commande EA 01 p, celle d'iConsole+ sur la page FTMS) : sur ce vélo en « contrôle manuel », c'est elle qui durcit
         LinearLayout pentes = new LinearLayout(this);
@@ -106,6 +108,7 @@ public class Essai extends Activity {
         tPente.setGravity(Gravity.CENTER);
         pentes.addView(tPente, new LinearLayout.LayoutParams(0, -2, 1.4f));
         tout.addView(pentes);
+        rangees.add(pentes);
 
         // (v4) les vrais réglages d'Android, qu'iConsole+ cache : une appli peut les ouvrir elle-même
         LinearLayout reglages = new LinearLayout(this);
@@ -118,6 +121,18 @@ public class Essai extends Activity {
         bouton(reglages, "Options développeur", new View.OnClickListener() { public void onClick(View v) { ouvrirReglage("android.settings.APPLICATION_DEVELOPMENT_SETTINGS", null); } });
         bouton(reglages, "À propos de l'écran", new View.OnClickListener() { public void onClick(View v) { ouvrirReglage("android.settings.DEVICE_INFO_SETTINGS", null); } });
         tout.addView(reglages);
+        rangees.add(reglages);
+
+        // (v10) le journal : l'envoyer à Claude d'un toucher (par la page d'envoi de Pathetico, dans Chrome), ou l'afficher en grand
+        LinearLayout jl = new LinearLayout(this);
+        jl.setOrientation(LinearLayout.HORIZONTAL);
+        bouton(jl, "Envoyer le journal à Claude", new View.OnClickListener() { public void onClick(View v) { envoyerJournal(); } });
+        final Button[] bGrand = new Button[1];
+        bGrand[0] = bouton(jl, "Journal en grand", new View.OnClickListener() { public void onClick(View v) {
+            boolean grand = rangees.get(0).getVisibility() == View.VISIBLE;
+            for (View r : rangees) r.setVisibility(grand ? View.GONE : View.VISIBLE);
+            bGrand[0].setText(grand ? "Revoir les boutons" : "Journal en grand"); } });
+        tout.addView(jl);
 
         ScrollView defile = new ScrollView(this);
         tJournal = texte("", 14, Color.rgb(0xC8, 0xD0, 0xE0));
@@ -414,6 +429,32 @@ public class Essai extends Activity {
         for (String x : l) sb.append(x).append('\n');
         tJournal.setText(sb);
         etat("Voici le journal de l'espion" + (espion ? " (il écoute encore)." : ". Prends-le en photo, en faisant défiler s'il est long."));
+    }
+
+    final java.util.ArrayList<View> rangees = new java.util.ArrayList<>();
+
+    void envoyerJournal() {
+        StringBuilder sb = new StringBuilder("JOURNAL DU VÉLO · " + new Date() + "\ncadence " + cadence + " · tours " + tours + " · cœur " + coeur
+            + " · niveau demandé " + niveau + " / vélo " + niveauVelo + " · pente " + pente + " · trames " + trames + " · réponses " + reponses
+            + " · appuis " + appuis + " · octets " + octets + "\n\n— JOURNAL (du plus ancien au plus récent) —\n");
+        java.util.ArrayList<String> l = new java.util.ArrayList<>(journal);
+        java.util.Collections.reverse(l);
+        for (String x : l) sb.append(x).append('\n');
+        java.io.File f = new java.io.File(getFilesDir(), "espion.txt");
+        if (f.exists()) {
+            sb.append("\n— DERNIER ESPION —\n");
+            try {
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f));
+                String x; int n = 0; while ((x = r.readLine()) != null && n++ < 600) sb.append(x).append('\n');
+                r.close();
+            } catch (Exception e) { sb.append("(illisible)\n"); }
+        }
+        String h = android.util.Base64.encodeToString(sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8),
+            android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW,
+            android.net.Uri.parse("https://pathetico.pages.dev/api/envoyer#texte=" + h)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { startActivity(new android.content.Intent(i).setPackage("com.android.chrome")); }
+        catch (Exception e) { try { startActivity(i); } catch (Exception e2) { etat("Pas de navigateur pour envoyer le journal."); } }
     }
 
     TextView tCable;
