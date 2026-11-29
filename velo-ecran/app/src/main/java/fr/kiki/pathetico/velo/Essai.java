@@ -85,6 +85,16 @@ public class Essai extends Activity {
         bouton(boutons, "Copier le journal", new View.OnClickListener() { public void onClick(View v) { copier(); } });
         tout.addView(boutons);
 
+        // (v4) les vrais réglages d'Android, qu'iConsole+ cache : une appli peut les ouvrir elle-même
+        LinearLayout reglages = new LinearLayout(this);
+        reglages.setOrientation(LinearLayout.HORIZONTAL);
+        bouton(reglages, "Réglages Android", new View.OnClickListener() { public void onClick(View v) { ouvrirReglage(android.provider.Settings.ACTION_SETTINGS, null); } });
+        bouton(reglages, "Autoriser « par-dessus »", new View.OnClickListener() { public void onClick(View v) {
+            ouvrirReglage("android.settings.action.MANAGE_OVERLAY_PERMISSION", android.net.Uri.parse("package:" + getPackageName())); } });
+        bouton(reglages, "Options développeur", new View.OnClickListener() { public void onClick(View v) { ouvrirReglage("android.settings.APPLICATION_DEVELOPMENT_SETTINGS", null); } });
+        bouton(reglages, "À propos de l'écran", new View.OnClickListener() { public void onClick(View v) { ouvrirReglage("android.settings.DEVICE_INFO_SETTINGS", null); } });
+        tout.addView(reglages);
+
         ScrollView defile = new ScrollView(this);
         tJournal = texte("", 14, Color.rgb(0xC8, 0xD0, 0xE0));
         tJournal.setTypeface(Typeface.MONOSPACE);
@@ -101,6 +111,19 @@ public class Essai extends Activity {
         super.onResume();
         devant = true;
         ouvrir();
+        noter("· Android " + android.os.Build.VERSION.RELEASE + " (API " + android.os.Build.VERSION.SDK_INT + "), " + android.os.Build.MODEL
+            + " · autorisation « par-dessus » : " + (parDessus() ? "oui" : "non"));
+    }
+
+    boolean parDessus() { return android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this); }
+
+    void ouvrirReglage(String action, android.net.Uri donnee) {
+        try {
+            android.content.Intent i = new android.content.Intent(action);
+            if (donnee != null) i.setData(donnee);
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) { noter("! ce réglage ne s'ouvre pas : " + e.getClass().getSimpleName()); }
     }
 
     @Override
@@ -114,7 +137,7 @@ public class Essai extends Activity {
     @Override
     public void onBackPressed() {
         moveTaskToBack(true);
-        noter("· derrière : retour devant dans 25 s (touche KINOMAP dans Média d'ici là)");
+        noter("· derrière : retour devant dans 25 s (touche KINOMAP dans Média d'ici là)" + (parDessus() ? "" : " ; sans l'autorisation « par-dessus », Android risque de l'empêcher"));
         ui.postDelayed(new Runnable() { public void run() {
             if (devant) return;
             noter("· 25 s passées : je reviens devant");
