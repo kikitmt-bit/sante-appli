@@ -298,6 +298,7 @@ function ouvrirFeuille(quoi) {
       ${ell ? `<div class="m-sous">Ce que tu vois</div><div class="m-opts">${choixBoutons([["trotteur", "Ton Pokémon trottine", "6,5 km/h à ton allure habituelle"], ["cycliste", "À vélo", "15 km/h à ton allure habituelle"]], MACHINE.monture, "monture")}</div><p class="m-petit">Les chiffres restent tes vrais mètres. Chaque façon a ses records.</p>` : ""}
       ${ell && !cyc && TROTTEURS.liste.length ? `<div class="m-sous">Qui trottine</div>${grille(TROTTEURS.liste, trotteurVoulu(), "trotteur")}` : ""}
       ${cyc && cycSprite() ? `<div class="m-sous">Ton cycliste</div><div class="m-opts">${choixBoutons([["sprite", "Tout en pixels"], ["mixte", "Vélo 3D", "ton dresseur en pixels dessus"], ["3d", "Tout en 3D"]], CYC.mode, "cycliste")}</div><p class="m-petit">Aux couleurs de ta carte du dresseur. Les records ne changent pas.</p>` : ""}
+      ${cyc && typeof SORTES_VELO !== "undefined" ? `<div class="m-sous">Ton vélo <em>sur le vélo 3D</em></div><div class="m-opts">${choixBoutons([["ville", "Vélo de ville", "ton Pokémon dans le panier"], ["vtt", "VTT", "ton Pokémon court à côté"], ["course", "Vélo de course", "ton Pokémon court devant"]], sorteVelo(), "velo")}</div><p class="m-petit">Seul le dessin change : mêmes chiffres, mêmes records.</p>` : ""}
       ${eau && NAGEURS.liste.length ? `<div class="m-sous">Qui nage avec toi <em>chacun à sa vraie taille</em></div>${grille(NAGEURS.liste, nageurVoulu(), "nageur")}` : ""}
       ${!ell && !cyc && !eau ? `<p class="m-petit">Sur ce circuit, c'est le Pokémon du circuit qui t'accompagne.</p>` : ""}`;
     f.querySelectorAll("canvas[width]").forEach(c => { const b = c.parentNode; portraitNageur(c, +(b.dataset.nageur || b.dataset.trotteur)); });
@@ -305,6 +306,7 @@ function ouvrirFeuille(quoi) {
     pick("nageur", "riviere_nageur", changerNageur); pick("trotteur", "riviere_trotteur", changerTrotteur);
     f.querySelectorAll("[data-cycliste]").forEach(b => b.onclick = () => { const k = b.dataset.cycliste; if (k === CYC.mode) return; ecrireReglage("riviere_cycliste", k); f.querySelectorAll("[data-cycliste]").forEach(x => x.classList.toggle("on", x === b));
       if (CHANTIER.pret) CYC.choisir(k); else { CYC.mode = k; quandMonde(() => CYC.choisir(k)); } majTuiles(); });
+    f.querySelectorAll("[data-velo]").forEach(b => b.onclick = () => { const k = b.dataset.velo; f.querySelectorAll("[data-velo]").forEach(x => x.classList.toggle("on", x === b)); changerVelo(k); majTuiles(); });
     f.querySelectorAll("[data-monture]").forEach(b => b.onclick = () => { if (b.dataset.monture === MACHINE.monture) return; ecrireReglage("riviere_monture_elliptique", b.dataset.monture); b.textContent = "Un instant…"; relancer(); });
   } else if (quoi === "course") {
     f.innerHTML = `${fermer}<h2>La course</h2>

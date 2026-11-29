@@ -53,6 +53,25 @@ class Velo(unittest.TestCase):
             self.assertAlmostEqual(pts[0][1], .99)
             self.assertAlmostEqual(abs(pts[0][2] + pts[-1][2]) / 2, .26)
 
+    def test_trois_velos_memes_jambes(self):
+        # VTT et vélo de course : la même selle, le même pédalier, le même pivot (le même dresseur) ; leurs mains et leur posture à eux ;
+        # pas de panier : le Pokémon court à côté
+        a = lancer("console.log(JSON.stringify(Object.fromEntries(Object.keys(SORTES_VELO).map(s => [s, planVelo(s).accroches]))));")
+        self.assertEqual(set(a), {"ville", "vtt", "course"})
+        for sorte, ac in a.items():
+            for cle in ("selle", "pedalier", "manivelle", "pedale", "pivot"):
+                self.assertEqual(ac[cle], a["ville"][cle], f"{sorte} : {cle}")
+            self.assertEqual(set(ac["posture"]), {"dos", "coudes", "ecart", "tete", "mains"}, sorte)
+            self.assertAlmostEqual(ac["posture"]["mains"], ac["poignees"][1] - ac["selle"][1], places=3)
+        self.assertEqual(a["ville"]["compagnon"], {"ou": "panier"})
+        for sorte in ("vtt", "course"):
+            self.assertIsNone(a[sorte]["panier"])
+            self.assertEqual(a[sorte]["compagnon"]["ou"], "cote")
+        # du plus droit au plus allongé
+        self.assertLess(a["ville"]["posture"]["dos"], a["vtt"]["posture"]["dos"])
+        self.assertLess(a["vtt"]["posture"]["dos"], a["course"]["posture"]["dos"])
+        self.assertEqual(lancer("console.log(JSON.stringify(planVelo('inconnu').sorte));"), "ville")
+
 
 if __name__ == "__main__":
     unittest.main()

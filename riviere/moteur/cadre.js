@@ -35,16 +35,16 @@ const SORTES_VELO = {
      pneus à crampons, freins à disque, guidon plat et large, tige de selle télescopique noire, transmission à un plateau ; rien à porter */
   vtt: {
     nom: "VTT",
-    roue: .345, pneu: .055, large: .082, largeAv: .097,
+    roue: .345, pneu: .043, large: .082, largeAv: .097, pont: .8,
     boitier: [-.02, .30], axeAr: [-.55, .345],
     selle: [-.22, .955], tige: [-.213, .905], tubeSelle: .40, haubans: .345,
-    pivot: .43, douilleBas: [.45, .72], douille: .14, angle: 67, deport: .05,
+    pivot: .43, douilleBas: [.457, .78], douille: .14, angle: 67, deport: .05,
     forme: "incline", fourche: "suspendue", guidon: "plat", selleSport: {larg: .14, nez: .026, dos: .05, av: .15, ar: .13, ep: .032},
     ep: {selle: .03, douille: .043, bases: .019, haubans: .016},
     potence: [.455, .918], plat: {x: .43, y: .945, z0: .29, z1: .41},   // le guidon plat : les poignées à x .43, de z .29 à .41 (les mains au milieu, .35)
     pedale: .135, manivelle: .17, pedales: [.115, .022, .105],
     transmission: {plateaux: [[.075, .08]], cassette: [.026, .064, .04, .072], chaine: .06}, freins: "disque",
-    jante: {haut: .075, creux: .11, larg: .5, batons: 6, rb: .012, moyeu: [.036, .046], crampons: true, disque: .08},
+    jante: {haut: .058, creux: .095, larg: .6, batons: 6, rb: .012, moyeu: [.036, .046], crampons: true, disque: .08},
     posture: {dos: 34, coudes: 50, ecart: .85, tete: 16}, compagnon: {ou: "cote", avance: .6, ecart: -1.1}
   },
   /* le vélo de course : cadre fin en losange au tube du haut presque horizontal, fourche fine à la couleur du cadre, cintre de course à
@@ -110,7 +110,9 @@ function planVelo(sorte = SORTE_VELO_DEFAUT) {
   tube("cadre", "cadre2", ep.douille, [HB, HT], {n: 8});           // la douille (le vrai tube de direction)
   const fPont = R.pont || .62;
   for (const s of [-1, 1]) {
-    tube("cadre", "cadre2", ep.bases, [[PB[0] - .02, PB[1], s * .045], [AR[0], AR[1], s * LARGE]]);   // les bases, du boîtier à l'axe arrière
+    if (ville) tube("cadre", "cadre2", ep.bases, [[PB[0] - .02, PB[1], s * .045], [AR[0], AR[1], s * LARGE]]);   // les bases, du boîtier à l'axe arrière
+    else { const y = x => PB[1] + (AR[1] - PB[1]) * (PB[0] - x) / (PB[0] - AR[0]);   // VTT, course : elles s'écartent tout de suite derrière le plateau, pour laisser passer le pneu
+      tube("cadre", "cadre2", ep.bases, [[PB[0] - .02, PB[1], s * .045], [PB[0] - .13, y(PB[0] - .13), s * (LARGE - .01)], [PB[0] - .2, y(PB[0] - .2), s * LARGE], [AR[0], AR[1], s * LARGE]]); }
     // les haubans : de l'axe arrière, droits au large du pneu et du garde-boue, puis ils se resserrent et se soudent au tube de selle
     const Q = surSelle(R.haubans), A0 = [AR[0], AR[1], s * LARGE], A1 = VV.lerp(A0, [Q[0], Q[1], s * LARGE], fPont);
     tube("cadre", "cadre2", ep.haubans, [A0, A1, VV.lerp(A1, [Q[0], Q[1], s * .03], .55), [Q[0], Q[1], s * .02]]);
@@ -199,13 +201,13 @@ function planVelo(sorte = SORTE_VELO_DEFAUT) {
     const off = s => VV.add(surAxe(s), VV.mul(avantAxe, R.deport));   // un point de l'axe des jambes (décalé du déport)
     const Tc = VV.add(FC, VV.mul(avantAxe, R.deport / 2));
     tube("avant", "noir", .032, [[Tc[0], Tc[1], -LAV - .024], [Tc[0], Tc[1], LAV + .024]], {piece: true, n: 8});   // le té
-    const sF = sAx + .002, sP = .028 + .16;   // le bas des fourreaux (l'axe), le bas des plongeurs
+    const sF = sAx + .002, sP = .028 + .085;   // le bas des fourreaux (l'axe), le bas des plongeurs
     for (const s of [-1, 1]) {
       tube("avant", "or", .018, [[off(.028)[0], off(.028)[1], s * LAV], [off(sP)[0], off(sP)[1], s * LAV]], {n: 7, doux: false});
       tube("avant", "noir", .026, [[off(sP - .035)[0], off(sP - .035)[1], s * LAV], [off(sF - .03)[0], off(sF - .03)[1], s * LAV], [AV[0], AV[1], s * LAV]], {n: 8, doux: false});
       tube("avant", "gris", .03, [[off(sP - .045)[0], off(sP - .045)[1], s * LAV], [off(sP - .025)[0], off(sP - .025)[1], s * LAV]], {piece: true, n: 8});   // le joint
     }
-    { const A = off(sP + .02), Av = VV.add(A, VV.mul(avantAxe, .045));   // l'arceau : il relie les fourreaux devant le pneu
+    { const A = off(sP + .005), Av = VV.add(A, VV.mul(avantAxe, .045));   // l'arceau : il relie les fourreaux devant le pneu
       tube("avant", "noir", .016, [[A[0], A[1], -LAV], [Av[0], Av[1] + .01, -LAV * .6], [Av[0] + .008, Av[1] + .02, 0], [Av[0], Av[1] + .01, LAV * .6], [A[0], A[1], LAV]], {n: 6}); }
     tube("avant", "gris", .014, [[AV[0], AV[1], -LAV - .022], [AV[0], AV[1], LAV + .022]], {piece: true, n: 6});   // l'axe traversant
   } else if (R.fourche === "fine") {
@@ -294,16 +296,16 @@ function planVelo(sorte = SORTE_VELO_DEFAUT) {
       P.phare = [CP[0] + .055, CP[1] - .03];
       // le frein avant sur jante : son corps sous la tête de fourche, ses deux bras de chaque côté du pneu
       const B = VV.add(FC, VV.mul(avantAxe, .03));
-      boite("avant", "gris", [B[0], B[1] - .022, 0], [.022, .03, .034]);
-      for (const s of [-1, 1]) tube("avant", "gris", .006, [[B[0], B[1] - .012, s * .012], [B[0] + .015, B[1] - .03, s * (R.pneu + .012)], [B[0] + .03, B[1] - .052, s * (R.pneu + .012)]], {n: 4, libre: [false, true]});
+      boite("avant", "gris", [B[0], B[1] - .022, 0], [.022, .03, .05]);
+      for (const s of [-1, 1]) tube("avant", "gris", .006, [[B[0], B[1] - .012, s * .022], [B[0] + .015, B[1] - .03, s * (R.pneu + .012)], [B[0] + .03, B[1] - .052, s * (R.pneu + .012)]], {n: 4, libre: [false, true]});
     }
   }
   if (R.freins === "disque") {   // l'étrier du frein arrière, entre la base et le hauban gauches
     boite("cadre", "noir", [AR[0] + .062, AR[1] + .01, -.068], [.055, .036, .028]);
   } else if (R.freins === "jante") {   // le frein arrière sur jante, sur le pont des haubans
     const B = P.pontHaubans, w = VV.unit(VV.sub(AR, B));
-    boite("cadre", "gris", [B[0] + w[0] * .01, B[1] + w[1] * .01 - .018, 0], [.022, .03, .034]);
-    for (const s of [-1, 1]) tube("cadre", "gris", .006, [[B[0] + w[0] * .012, B[1] + w[1] * .012 - .008, s * .012], [B[0] + w[0] * .03, B[1] + w[1] * .03, s * (R.pneu + .012)], [B[0] + w[0] * .05, B[1] + w[1] * .05, s * (R.pneu + .012)]], {n: 4, libre: [false, true]});
+    boite("cadre", "gris", [B[0] + w[0] * .01, B[1] + w[1] * .01 - .018, 0], [.022, .03, .05]);
+    for (const s of [-1, 1]) tube("cadre", "gris", .006, [[B[0] + w[0] * .012, B[1] + w[1] * .012 - .008, s * .022], [B[0] + w[0] * .03, B[1] + w[1] * .03, s * (R.pneu + .012)], [B[0] + w[0] * .05, B[1] + w[1] * .05, s * (R.pneu + .012)]], {n: 4, libre: [false, true]});
   }
   // ---- le bidon, sur le tube oblique (vélo de course) ----
   if (R.bidon && DT0) {
