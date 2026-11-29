@@ -61,6 +61,42 @@ const DR_VERSIONS = {
       "................",
       "..kkkk....kkkk..",
       "...kkk....kkk...",
+    ],
+    // (lot 3) l'effort : sourcils froncés, yeux plissés, dents serrées, joues rouges ; la joie : yeux en arc, grand sourire ; le sourire : yeux ouverts
+    effort: [
+      "................",
+      "..bb........bb..",
+      "....bb....bb....",
+      "..kkkk....kkkk..",
+      "...ppp....ppp...",
+      "................",
+      "................",
+      "...r........r...",
+      ".....mwwwwm.....",
+      "......mmmm......",
+    ], joie: [
+      "...bbb....bbb...",
+      "................",
+      "................",
+      "...kk......kk...",
+      "..k..k....k..k..",
+      "................",
+      "................",
+      "................",
+      ".....mmmmmm.....",
+      ".....mttttm.....",
+      "......mmmm......",
+    ], sourire: [
+      "................",
+      "...bbb....bbb...",
+      "..kkkk....kkkk..",
+      "...wpp....wpp...",
+      "...ppp....ppp...",
+      "...pip....pip...",
+      "................",
+      "................",
+      ".....mmmmmm.....",
+      "......mttm......",
     ]},
   C: {nom: "C · Sportif", tete: [.142, .152, .136], cou: .45, teteH: .16, epauleY: .385, epauleX: .156, hanche: .095, torse: [1.05, 1.02], membre: .96, main: 1, pied: 1,
     cheveux: "court", iris: "#5A3A26", yeux: [
@@ -82,7 +118,8 @@ const DR_VERSIONS = {
       "...kkk....kkk...",
     ]},
 };
-const DR = {version: "B", essais: false, V: null, m: null, os: {}, rest: {}, inv: {}, arret: 1, lacet: 0, tangage: 0, cligne: 0, prochain: 3, regard: null, boutons: null};
+const DR = {version: "B", essais: false, V: null, m: null, os: {}, rest: {}, inv: {}, arret: 1, lacet: 0, tangage: 0, cligne: 0, prochain: 3, regard: null, boutons: null,
+  effort: 0, souffleP: 0, souffle: 0, fw: 0, fr: 0, feteT: 99, feteD: 0, feteVue: null, grim: 0, visage: 1, toi: false, chev: {x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, px: null}};
 const DR_OS = ["torse", "tete", "cuisse-1", "cuisse1", "tibia-1", "tibia1", "pied-1", "pied1", "bras-1", "bras1", "avantBras-1", "avantBras1"];
 const DR_IDX = Object.fromEntries(DR_OS.map((n, i) => [n, i]));
 (function choisirVersion() {   // B par défaut ; ?dresseur=A|B|C ou ?essais=1 : les boutons des versions et la planche
@@ -92,13 +129,13 @@ const DR_IDX = Object.fromEntries(DR_OS.map((n, i) => [n, i]));
 
 /* ---- la peau : chaque sommet = un os principal et sa place dans cet os, un second os et son poids ; une couleur ; un groupe (visage : 1 yeux ouverts, 2 fermés) ---- */
 class Peau {
-  constructor() { this.b0 = []; this.p0 = []; this.b1 = []; this.w = []; this.c = []; this.grp = []; this.nl = []; this.inf = null; this.groupe = 0; this.normale = null; }
+  constructor() { this.b0 = []; this.p0 = []; this.b1 = []; this.w = []; this.c = []; this.grp = []; this.nl = []; this.inf = null; this.groupe = 0; this.normale = null; this.fx = []; this.flex = null; }
   // normale(p) : une peau lisse (la normale de la vraie surface en chaque sommet, seulement sur un os rigide : le visage) ; sinon des facettes
   // a, b, c : dans le repère de dessin du moment (this.inf les traduit en os) ; vers : le dehors, pour tourner le triangle du bon côté
   tri(a, b, c, col, vers) {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
     if (vers && n[0] * vers[0] + n[1] * vers[1] + n[2] * vers[2] < 0) { const t = b; b = c; c = t; }
-    for (const p of [a, b, c]) { const [b0, q, b1, w] = this.inf(p), nn = this.normale ? this.normale(p) : [0, 0, 0]; this.b0.push(b0); this.p0.push(q[0], q[1], q[2]); this.b1.push(b1); this.w.push(w); this.c.push(col[0], col[1], col[2]); this.grp.push(this.groupe); this.nl.push(nn[0], nn[1], nn[2]); }
+    for (const p of [a, b, c]) { const [b0, q, b1, w] = this.inf(p), nn = this.normale ? this.normale(p) : [0, 0, 0]; this.b0.push(b0); this.p0.push(q[0], q[1], q[2]); this.b1.push(b1); this.w.push(w); this.c.push(col[0], col[1], col[2]); this.grp.push(this.groupe); this.nl.push(nn[0], nn[1], nn[2]); this.fx.push(this.flex ? this.flex(p) : 0); }
   }
   quad(a, b, c, d, col, vers) { this.tri(a, b, c, col, vers); this.tri(a, c, d, col, vers); }
 }
@@ -139,27 +176,32 @@ function drMeche(P, S, d, courbe, l, r, col, centre, n = 5, seg = 4) {
     const W = [T[1] * U[2] - T[2] * U[1], T[2] * U[0] - T[0] * U[2], T[0] * U[1] - T[1] * U[0]], rr = r * Math.pow(1 - t, .75);
     return {c, pts: Array.from({length: n}, (_, i) => { const a = i / n * Math.PI * 2; return [c[0] + U[0] * Math.cos(a) * rr * .5 + W[0] * Math.sin(a) * rr, c[1] + U[1] * Math.cos(a) * rr * .5 + W[1] * Math.sin(a) * rr, c[2] + U[2] * Math.cos(a) * rr * .5 + W[2] * Math.sin(a) * rr]; })};
   };
-  const ss = Array.from({length: seg}, (_, i) => sec(i / seg)), bout = C(1);
+  const ss = Array.from({length: seg}, (_, i) => sec(i / seg)), bout = C(1), f0 = P.flex;
+  P.flex = p => Math.pow(clamp(Math.hypot(p[0] - S[0], p[1] - S[1], p[2] - S[2]) / (l + 1e-6), 0, 1), 1.3);   // (lot 3) sa souplesse : 0 à la racine, 1 au bout
   for (let i = 0; i < seg; i++) for (let k = 0; k < n; k++) {
     const a = ss[i], ka = (k + 1) % n, ton = k % 2 ? col : fonce(col, .9);
     if (i === seg - 1) { const m = a.pts[k]; P.tri(a.pts[k], a.pts[ka], bout, ton, [m[0] - a.c[0], m[1] - a.c[1], m[2] - a.c[2]]); continue; }
     const b = ss[i + 1], m = a.pts[k]; P.quad(a.pts[k], a.pts[ka], b.pts[ka], b.pts[k], ton, [m[0] - a.c[0], m[1] - a.c[1], m[2] - a.c[2]]);
   }
+  P.flex = f0;
 }
 
 /* ---- la pose (celle de cycliste.js, aux longueurs de la version) : remplit DR.os[nom] = une matrice dans le repère du vélo ---- */
 const dr_P = dr3(() => new THREE.Vector3()), dr_Y = dr3(() => new THREE.Vector3()), dr_X = dr3(() => new THREE.Vector3()), dr_Z = dr3(() => new THREE.Vector3(1, 0, 0)), dr_H = dr3(() => new THREE.Vector3()), dr_T = dr3(() => new THREE.Vector3()),
   dr_A = dr3(() => new THREE.Vector3()), dr_f = dr3(() => new THREE.Vector3()), dr_po = dr3(() => new THREE.Vector3()), dr_p = dr3(() => new THREE.Vector3()), dr_q = dr3(() => new THREE.Vector3()), dr_e = dr3(() => new THREE.Euler(0, 0, 0, "YZX")), dr_qt = dr3(() => new THREE.Quaternion()), dr_un = dr3(() => new THREE.Vector3(1, 1, 1));
 /* (lot 3, 29/11) les points d'appui viennent du vélo (VELO.accroches, fabriqués par moteur/cadre.js) : un VTT ou un vélo de course ont
-   d'autres appuis, le dresseur s'y pose tout seul. Une « posture » facultative (VELO.accroches.posture) : dos (penché du dos assis, en radians),
-   danseuse, groupe (ramassé en descente), coudes (1 = comme le vélo de ville, plus = coudes plus ouverts). Sans elles : le vélo de ville. */
-const DR_POSTURE = {dos: .52, danseuse: .8, groupe: .98, coudes: 1};
+   d'autres appuis, le dresseur s'y pose tout seul. La posture (VELO.accroches.posture, facultative, celle de cadre.js) : dos = le buste penché
+   depuis la verticale, en degrés (ville 14, VTT 34, course 50) ; ecart = les coudes vers l'extérieur, de 0 à 1 (ville .35) ; tete = la tête
+   relevée pour voir la route, en degrés (ville 0). La ville = la pose d'avant, au bit près. (coudes et mains : la flexion vient des poignées.) */
+const DR_POSTURE = {dos: 14, ecart: .35, tete: 0}, DEG = Math.PI / 180;
 function drAppuis() {
   const a = (typeof VELO !== "undefined" && VELO.accroches) || {};
   if (DR.ap && DR.apDe === a) return DR.ap;
-  const s = a.selle || [-.22, .955], pd = a.pedalier || [-.02, .3], pg = a.poignees || [-.08, .99, .26];
+  const s = a.selle || [-.22, .955], pd = a.pedalier || [-.02, .3], pg = a.poignees || [-.08, .99, .26], P = Object.assign({}, DR_POSTURE, a.posture || {});
+  const plus = (P.dos - 14) * DEG;   // ce qu'il se penche de plus que sur le vélo de ville
   DR.apDe = a;
-  return DR.ap = {sx: s[0], sy: s[1], px: pd[0], py: pd[1], man: a.manivelle || .17, ped: a.pedale || .135, gx: pg[0], gy: pg[1], gz: Math.abs(pg[2]), po: Object.assign({}, DR_POSTURE, a.posture || {})};
+  return DR.ap = {sx: s[0], sy: s[1], px: pd[0], py: pd[1], man: a.manivelle || .17, ped: a.pedale || .135, gx: pg[0], gy: pg[1], gz: Math.abs(pg[2]),
+    po: {dos: .52 + plus, danseuse: .8 + plus * .5, groupe: Math.max(.98, .52 + plus + .3), coudes: P.ecart / .35, tete: P.tete * DEG}};
 }
 function drAvant(x, y, z, out) { const a = VELO.avant.rotation.y, c = Math.cos(a), s = Math.sin(a), piv = VELO.avant.position.x; return out.set(piv + x * c + z * s, y, -x * s + z * c); }
 function drPose(t, dt, S, e, repos = false) {
@@ -169,14 +211,20 @@ function drPose(t, dt, S, e, repos = false) {
   dr_P.set(A.sx - .015, AS + .008 * Math.abs(Math.sin(c)) * (1 - deb) * pedale, 0);
   dr_P.lerp(dr_p.set(A.sx + .09, A.sy + .145, -e.balance * .07), deb).lerp(dr_p.set(A.sx - .055, AS - .01, 0), grp * (1 - deb)).lerp(dr_p.set(A.sx + .12, .925, .03), arr);
   dr_P.y += .05 * air - .06 * choc;
-  const th = lerp(lerp(lerp(po.dos, po.danseuse, deb), po.groupe, grp * (1 - deb)), .2, arr) + .22 * choc, ro = (.05 * Math.sin(c) * (1 - deb) - e.balance * .16) * pedale;
+  // (lot 3) la vie : à l'arrêt, il se balance doucement d'une jambe sur l'autre ; en montant sur la selle (ou en descendant), un petit saut
+  const fw = repos ? 0 : DR.fw, fr = repos ? 0 : DR.fr;   // la fête (bras levé) : son poids, 1 sur un record
+  if (!repos) { dr_P.z += Math.sin(t * .55) * .014 * arr; dr_P.y += .045 * Math.sin(Math.PI * arr) + .005 * Math.sin(t * 1.1) * arr; }
+  const th = lerp(lerp(lerp(po.dos, po.danseuse, deb), po.groupe, grp * (1 - deb)), .2, arr) + .22 * choc - fw * (.1 + .14 * fr), ro = (.05 * Math.sin(c) * (1 - deb) - e.balance * .16) * pedale;
   dr_Y.set(Math.sin(th), Math.cos(th) * Math.cos(ro), Math.cos(th) * Math.sin(ro));
   orienter(B.torse, dr_P, dr_Y, dr_Z); dr_X.setFromMatrixColumn(B.torse.matrix, 0);
   // la tête : au bout du cou, plus droite que le dos ; elle regarde dans le virage, son Pokémon ou toi à l'arrêt ; elle cligne des yeux
   dr_H.copy(dr_P).addScaledVector(dr_Y, V.cou).addScaledVector(dr_p.copy(dr_Y).lerp(dr_q.set(0, 1, 0), .75).normalize(), V.teteH);
-  let lv = repos ? 0 : -VELO.braq * 1.4, tv = lerp(-.1, .12, grp);
+  // (lot 3) dans un virage, le regard part vers la sortie (la courbe 12 m plus loin), la tête relevée sur un vélo où l'on est penché
+  const kv = !repos && S && typeof S.s === "number" && typeof PISTE !== "undefined" && PISTE.COURB ? clamp(PISTE.COURB[idx(S.s + 12)] * 6, -.35, .35) : 0;
+  let lv = repos ? 0 : -(VELO.braq * 1.4 + kv), tv = lerp(-.1, .12, grp) + (repos ? 0 : po.tete + fw * (.08 + .22 * fr));
+  DR.toi = false;
   if (arr > .5) {
-    const toi = ((t * .16) % 1) > .42; tv = -.42; lv = 0;
+    const toi = DR.toi = ((t * .16) % 1) > .42; tv = -.42 + .05 * Math.sin(t * .7); lv = .12 * Math.sin(t * .37);   // (il regarde son Pokémon, la tête bouge un peu)
     if (toi) { VELO.g.updateMatrixWorld(); dr_p.copy(camera.position); VELO.g.worldToLocal(dr_p).sub(dr_H);
       lv = clamp(-Math.atan2(dr_p.z, dr_p.x), -1.15, 1.15); tv = clamp(Math.atan2(dr_p.y, Math.hypot(dr_p.x, dr_p.z)), -.3, .35); }
   }
@@ -197,9 +245,14 @@ function drPose(t, dt, S, e, repos = false) {
   }
   // les bras : des épaules aux poignées, les coudes vers l'extérieur
   for (const s of [-1, 1]) {
-    dr_A.copy(dr_P).addScaledVector(dr_Y, V.epauleY).addScaledVector(dr_X, -s * V.epauleX);
+    dr_A.copy(dr_P).addScaledVector(dr_Y, V.epauleY + (repos ? 0 : DR.souffle * .3)).addScaledVector(dr_X, -s * V.epauleX);   // (les épaules montent un peu à chaque inspiration)
     drAvant(A.gx, A.gy, s * A.gz, dr_T);
     dr_po.set(-.55 - grp * .3, -.35, s * (1 + grp) * po.coudes).normalize();
+    if (s === -1 && fw > 0) {   // (lot 3) la fête : le bras gauche levé, poing serré (l'autre reste au guidon) ; sur un record, plus haut, et il le secoue
+      const ht = .47 + fr * (.04 + .06 * Math.sin(DR.feteT * 11));
+      dr_q.set(dr_A.x + .08 - .06 * fr, dr_A.y + ht, dr_A.z - .13); dr_T.lerp(dr_q, fw);
+      dr_po.lerp(dr_p.set(.15, -.25, -1), fw).normalize();
+    }
     deuxOs(B["bras" + s], B["avantBras" + s], dr_A, dr_T, V.bras, V.avantBras, dr_po, dr_f);
   }
 }
@@ -291,9 +344,12 @@ function drConstruire() {
     }));
     P.groupe = 0; P.normale = null;
   };
-  poserGrille(V.yeux, 0, "rmtb");      // sourcils, joues, bouche : toujours là
-  poserGrille(V.yeux, 1, "kpiw");      // les yeux ouverts
-  poserGrille(V.ferme, 2, "k");        // les yeux fermés (un clignement)
+  // (lot 3) les expressions : chacune un groupe ; seules les joues sont toujours là. 1 normal, 2 un clignement, 3 l'effort, 4 la joie, 5 un sourire
+  poserGrille(V.yeux, 0, "r");
+  poserGrille(V.yeux, 1, "kpiwbmt");
+  poserGrille(V.ferme, 2, "kb"); poserGrille(V.yeux, 2, "mt");
+  const expr = {1: true, 2: true};
+  [[V.effort, 3], [V.joie, 4], [V.sourire, 5]].forEach(([G, g]) => { if (G) { poserGrille(G, g); expr[g] = true; } });
   // les cheveux : une calotte sur le crâne (jamais sur le visage) puis des mèches
   const ch = T.cheveux, ch2 = fonce(ch, .82), cc = [-.01, .01, 0], kc = 1.07;
   drBoule(P, cc[0], cc[1], 0, rx * kc, ry * kc, rz * kc, m => m[1] > .5 ? melange(ch, [1, 1, 1], .08) : ch,
@@ -327,19 +383,48 @@ function drConstruire() {
   // la place de chaque sommet dans son second os : passer par le repos (p dans b0 → le vélo → b1)
   const p1 = new Float32Array(n * 3), v = new THREE.Vector3();
   for (let i = 0; i < n; i++) { if (P.b1[i] < 0) continue; v.set(P.p0[i * 3], P.p0[i * 3 + 1], P.p0[i * 3 + 2]).applyMatrix4(DR.rest[DR_OS[P.b0[i]]]).applyMatrix4(DR.inv[DR_OS[P.b1[i]]]); p1[i * 3] = v.x; p1[i * 3 + 1] = v.y; p1[i * 3 + 2] = v.z; }
-  DR.peau = {n, b0: Int8Array.from(P.b0), b1: Int8Array.from(P.b1), w: Float32Array.from(P.w), p0: Float32Array.from(P.p0), p1, grp: Int8Array.from(P.grp), nl: Float32Array.from(P.nl)};
+  DR.peau = {n, b0: Int8Array.from(P.b0), b1: Int8Array.from(P.b1), w: Float32Array.from(P.w), p0: Float32Array.from(P.p0), p1, grp: Int8Array.from(P.grp), nl: Float32Array.from(P.nl), expr};
+  drSouple(P, cc, lt, pt);
   const m = DR.m = new THREE.Mesh(geo, MAT_MONDE); m.name = "dresseur"; m.frustumCulled = false; VELO.g.add(m);
   drPeau();
   // le fantôme est une copie du vélo et de ses enfants (cycliste.js : copierCycliste) : refait avec ce dresseur-ci au prochain passage
   if (typeof FANTOME_VELO !== "undefined" && FANTOME_VELO.g) { scene.remove(FANTOME_VELO.g); Object.assign(FANTOME_VELO, {g: null, src: [], dst: [], avant: null}); }
 }
+/* (lot 3) ce qui bouge sans os : chaque sommet du buste sait de combien il gonfle quand il respire (d), ceux du bas du t-shirt de combien
+   ils flottent (hm, ph), ceux des mèches leur souplesse (fl : 0 à la racine, 1 au bout) et la direction qui sort du crâne (rd : jamais dedans).
+   genre : 0 rien, 1 le buste, 2 une mèche, 3 le bas du t-shirt. */
+function drSouple(P, cc, lt, pt) {
+  const Q = DR.peau, n = Q.n, V = DR.V, to = DR_IDX.torse, kd = new Int8Array(n), d = new Float32Array(n * 3), hm = new Float32Array(n * 3), ph = new Float32Array(n), rd = new Float32Array(n * 3), fl = Float32Array.from(P.fx);
+  for (let i = 0; i < n; i++) {
+    const j = i * 3, x = Q.p0[j], y = Q.p0[j + 1], z = Q.p0[j + 2];
+    if (fl[i] > 0) { const r = nrm([x - cc[0], y - cc[1], z]); rd[j] = r[0]; rd[j + 1] = r[1]; rd[j + 2] = r[2]; kd[i] = 2; continue; }
+    if (Q.b0[i] !== to || Q.grp[i]) continue;
+    const zc = z - .006, w = lisse(.08, .2, y) * (1 - lisse(V.cou - .17, V.cou - .1, y));
+    if (w > 0) { d[j] = x * .45 / .12 * w; d[j + 2] = zc * (zc > 0 ? 1 : .3) / .11 * w; kd[i] = 1; }
+    if (y > .05 && y < .076 && Math.hypot(x / (.156 * lt), zc / (.118 * pt)) > .975) {   // l'ourlet : il s'écarte du corps, surtout dans le dos
+      const r = nrm([x, -.25, zc]), wb = zc < 0 ? 1 : .3; hm[j] = r[0] * wb; hm[j + 1] = r[1] * wb; hm[j + 2] = r[2] * wb; ph[i] = Math.atan2(zc, x) * 3; kd[i] = 3;
+    }
+  }
+  Object.assign(Q, {kd, d, hm, ph, rd, fl});
+}
 /* la peau suit les os : chaque sommet = (1 - w) × os principal × sa place + w × second os × sa place ; puis une normale par triangle */
-function drPeau() {
-  const Q = DR.peau, E = DR_OS.map(nm => DR.os[nm].matrix.elements), geo = DR.m.geometry, pos = geo.attributes.position.array, nor = geo.attributes.normal.array, cache = DR.cligne > 0 ? 1 : 2;
+function drPeau(t = 0) {
+  const Q = DR.peau, E = DR_OS.map(nm => DR.os[nm].matrix.elements), geo = DR.m.geometry, pos = geo.attributes.position.array, nor = geo.attributes.normal.array, vis = Q.expr[DR.visage] ? DR.visage : 1;
+  const C = DR.chev, sb = DR.souffle, vit = Math.min(1, Math.hypot(C.wx || 0, C.wy || 0, C.wz || 0) / 18), hA = .004 + .012 * vit, fA = .0015 + .003 * vit;
   for (let i = 0; i < Q.n; i++) {
-    const j = i * 3;
-    if (Q.grp[i] === cache) { pos[j] = pos[j + 1] = pos[j + 2] = 0; continue; }
-    const a = E[Q.b0[i]], x = Q.p0[j], y = Q.p0[j + 1], z = Q.p0[j + 2];
+    const j = i * 3, g = Q.grp[i];
+    if (g && g !== vis) { pos[j] = pos[j + 1] = pos[j + 2] = 0; continue; }
+    const a = E[Q.b0[i]];
+    let x = Q.p0[j], y = Q.p0[j + 1], z = Q.p0[j + 2];
+    const kd = Q.kd[i];
+    if (kd === 1) { x += Q.d[j] * sb; z += Q.d[j + 2] * sb; }
+    else if (kd === 3) { const f = hA * (.6 + .4 * Math.sin(t * 15 + Q.ph[i])); x += Q.hm[j] * f; y += Q.hm[j + 1] * f; z += Q.hm[j + 2] * f; }
+    else if (kd === 2) {   // une mèche : le ressort des cheveux, un frémissement au vent, jamais dans le crâne
+      const w = Q.fl[i], rx = Q.rd[j], ry = Q.rd[j + 1], rz = Q.rd[j + 2], fr = fA * w * Math.abs(Math.sin(t * 13 + i * .37));
+      let dx = C.x * w + rx * fr, dy = C.y * w + ry * fr, dz = C.z * w + rz * fr; const q = dx * rx + dy * ry + dz * rz;
+      if (q < 0) { dx -= q * rx; dy -= q * ry; dz -= q * rz; }
+      x += dx; y += dy; z += dz;
+    }
     let X = a[0] * x + a[4] * y + a[8] * z + a[12], Y = a[1] * x + a[5] * y + a[9] * z + a[13], Z = a[2] * x + a[6] * y + a[10] * z + a[14];
     const w = Q.w[i];
     if (w > 0) { const b = E[Q.b1[i]], u = Q.p1[j], vv = Q.p1[j + 1], s = Q.p1[j + 2];
@@ -362,8 +447,49 @@ function animerDresseur(t, dt, S, e) {
   if (typeof CY !== "undefined" && CY.g) CY.g.visible = false;
   DR.m.visible = true;
   DR.prochain -= dt; if (DR.prochain <= 0) { DR.cligne = .13; DR.prochain = 2.5 + Math.random() * 3.5; } DR.cligne = Math.max(0, DR.cligne - dt);
-  drPose(t, dt, S, e); drPeau();
+  drVie(t, dt, S, e); drPose(t, dt, S, e); drCheveux(dt); drPeau(t);
 }
+/* (lot 3) l'effort, le souffle, la fête, le visage */
+function drVie(t, dt, S, e) {
+  const h = Math.min(Math.max(dt || 0, 0), .1), i = S && typeof S.s === "number" && typeof idx === "function" ? idx(S.s) : 0, pente = typeof PISTE !== "undefined" && PISTE.PENTE ? PISTE.PENTE[i] || 0 : 0;
+  // l'effort (0 au repos, 1,6 à bloc) : la vitesse, la côte, la danseuse ; il monte vite, redescend lentement (on reste essoufflé après une côte)
+  const ef = e.roule ? clamp(.25 + .55 * clamp((S && S.vn) || 0, 0, 1.5) + Math.max(0, pente) * 7 + VELO.debout * .45 - (e.libre ? .35 : 0), 0, 1.6) : 0;
+  DR.effort += (ef - DR.effort) * clamp(h * (ef > DR.effort ? .6 : .12), 0, 1);
+  // le souffle : 14 respirations par minute au calme, jusqu'à 48 à bloc ; le buste gonfle de 4 à 11 mm
+  const u = DR.effort / 1.6; DR.souffleP += h * lerp(.23, .8, u) * Math.PI * 2; DR.souffle = lerp(.004, .011, u) * (.5 - .5 * Math.cos(DR.souffleP));
+  // la fête : au passage de la ligne d'un tour (S.fete, posé par jeu.js), plus franche sur un record ; jamais en danseuse ni à l'arrêt
+  if (S && S.fete && S.fete !== DR.feteVue) { DR.feteVue = S.fete; DR.feteT = 0; DR.fr = S.fete.record ? 1 : 0; DR.feteD = DR.fr ? 3.8 : 2.3; }
+  DR.feteT += h; const ft = DR.feteT, fd = DR.feteD;
+  DR.fw = ft < fd ? lisse(0, .35, ft) * (1 - lisse(fd - .55, fd, ft)) * (1 - VELO.debout) * (1 - lisse(0, 1, DR.arret)) : 0;
+  // le visage : la grimace dans les côtes rudes et en danseuse, la joie sur un record, un sourire au tour et quand il te regarde à l'arrêt
+  DR.grim = (VELO.debout > .4 || (e.roule && pente > .075) || DR.effort > 1.3) ? .7 : Math.max(0, DR.grim - h);
+  let x = 1;
+  if (DR.fw > .05) x = DR.fr ? 4 : 5; else if (DR.grim > 0) x = 3; else if (DR.arret > .6 && DR.toi) x = 5;
+  if (DR.cligne > 0) x = x === 1 ? 2 : x === 5 ? 4 : x;
+  DR.visage = x;
+}
+/* (lot 3) les cheveux : un petit ressort, dans le repère de la tête. Le vent les couche vers l'arrière (selon la vitesse de la tête), les virages,
+   les freinages et les réceptions de saut les balancent (l'accélération de la tête), puis ils reviennent en oscillant un peu. */
+const dr_mw = dr3(() => new THREE.Matrix4());
+function drCheveux(dt) {
+  const C = DR.chev; if (!(dt > 0)) return;
+  const now = performance.now() / 1000, dr = now - (C.t || 0); C.t = now;   // (la vitesse se mesure au vrai temps : le jeu borne dt à 0,05 s, pas le chemin parcouru)
+  dt = dr;
+  dr_mw.multiplyMatrices(VELO.g.matrixWorld, DR.os.tete.matrix); const m = dr_mw.elements, px = m[12], py = m[13], pz = m[14];
+  const saut = C.px === null ? 99 : Math.hypot(px - C.px, py - C.py, pz - C.pz);
+  if (!(dt > .001) || dt > .25 || saut > 2) { Object.assign(C, {px, py, pz, ux: 0, uy: 0, uz: 0, ax: 0, ay: 0, az: 0}); return; }   // (un saut de caméra, le film, une reprise : on repart au calme)
+  const h = Math.min(dt, .05), cl = (v, l) => clamp(v, -l, l);
+  const ux = cl((px - C.px) / dt, 25), uy = cl((py - C.py) / dt, 25), uz = cl((pz - C.pz) / dt, 25), kk = clamp(dt / .08, 0, 1);
+  C.ax += (cl((ux - C.ux) / dt, 40) - C.ax) * kk; C.ay += (cl((uy - C.uy) / dt, 40) - C.ay) * kk; C.az += (cl((uz - C.uz) / dt, 40) - C.az) * kk;
+  Object.assign(C, {px, py, pz, ux, uy, uz});
+  const s2 = m[0] * m[0] + m[1] * m[1] + m[2] * m[2], loc = (x, y, z) => [(m[0] * x + m[1] * y + m[2] * z) / s2, (m[4] * x + m[5] * y + m[6] * z) / s2, (m[8] * x + m[9] * y + m[10] * z) / s2];
+  const [vx, vy, vz] = loc(ux, uy, uz), [ax, ay, az] = loc(C.ax, C.ay, C.az);
+  C.wx = vx; C.wy = vy; C.wz = vz;
+  const tx = cl(-vx * .0018, .035), ty = cl(-vy * .0018 + Math.hypot(vx, vz) * .0005, .02), tz = cl(-vz * .0018, .03), K = 110, D = 12, A = .12;
+  C.vx += (K * (tx - C.x) - D * C.vx - A * ax) * h; C.vy += (K * (ty - C.y) - D * C.vy - A * ay) * h; C.vz += (K * (tz - C.z) - D * C.vz - A * az) * h;
+  C.x = cl(C.x + C.vx * h, .045); C.y = cl(C.y + C.vy * h, .045); C.z = cl(C.z + C.vz * h, .045);
+}
+if (typeof window !== "undefined") window.__fete = record => { S.fete = {n: S.tour, record: !!record}; };   // pour essayer : __fete(true) dans la console
 
 /* ---- le branchement : velo.js demande cyclisteSurVelo avant le dresseur à facettes ; en « Vélo 3D » (mixte), le dresseur en pixels ---- */
 if (typeof THREE !== "undefined" && typeof cyclisteSurVelo === "function") {   // (sans dessin, pour les contrôles : rien à brancher)
@@ -405,7 +531,8 @@ function drBoutons() {
 /* la planche : chaque version, de dos, de trois-quarts arrière, de côté, de trois-quarts face, de face, le visage de près, et à l'arrêt.
    Une vue par image du jeu (plusieurs dessins dans la même image laissaient des taches) : la boucle du jeu tourne, dessiner() pose
    la version, la pose figée et la caméra, dessine, puis recopie le centre de l'image dans la planche. */
-const DR_VUES = [["De dos", 0, 3.2, 1.35], ["Trois-quarts", 40, 3.2, 1.3], ["Côté", 90, 3.2, 1.2], ["Trois-quarts face", 145, 3.1, 1.25], ["De face", 180, 3.1, 1.25], ["Visage", 160, .95, 1.55, "tete"], ["À l'arrêt", 150, 3, 1.25, "arret"]];
+const DR_VUES = [["De dos", 0, 3.2, 1.35], ["Trois-quarts", 40, 3.2, 1.3], ["Côté", 90, 3.2, 1.2], ["Trois-quarts face", 145, 3.1, 1.25], ["De face", 180, 3.1, 1.25], ["Visage", 160, .95, 1.55, "tete"], ["À l'arrêt", 150, 3, 1.25, "arret"],
+  ["Effort", 160, .95, 1.55, "tete", 3], ["Joie", 160, .95, 1.55, "tete", 4], ["Sourire", 160, .95, 1.55, "tete", 5], ["Un tour", 150, 3, 1.3, "fete", 0], ["Record", -35, 3, 1.3, "fete", 1]];   // (lot 3) les expressions et la fête
 function drPlanche() {
   if (!DR.essais || !VELO.g || !VELO.g.visible || DR.pl) return;   // (seulement avec ?essais=1 ou ?dresseur= : c'est là que dessiner() la prend en charge)
   const W = renderer.domElement.width, H = renderer.domElement.height, cw = Math.round(Math.min(W, H * .75) * .62), chh = Math.round(cw * 1.3), titre = 34, marge = 110, vers = Object.keys(DR_VERSIONS);
@@ -421,8 +548,9 @@ function drPlancheImage(dessin0) {
   if (DR.version !== ver) { DR.version = ver; drConstruire(); }
   const fant = typeof FANTOME_VELO !== "undefined" && FANTOME_VELO.g; if (fant) fant.visible = false;
   const e = {c: arret ? 1 : 1.1, v: 5, roule: !arret, libre: false, balance: 0, vibre: 0};
-  DR.arret = arret ? 1 : 0; DR.cligne = 0; VELO.incl = arret ? .12 : 0; VELO.avant.rotation.y = 0; VELO.g.rotation.x = VELO.incl; VELO.pedalier.rotation.z = -e.c; VELO.g.updateMatrixWorld();
-  if (arret) { DR.lacet = .5; DR.tangage = -.05; drPose(0, 0, S, e, false); } else drPose(0, 0, S, e, true);
+  DR.arret = arret ? 1 : 0; DR.cligne = 0; DR.visage = v[5] && v[4] === "tete" ? v[5] : 1; DR.souffle = 0; Object.assign(DR.chev, {x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0});
+  const fete = v[4] === "fete"; DR.fw = fete ? 1 : 0; DR.fr = fete ? v[5] : 0; DR.feteT = fete ? .9 : 99; if (fete) DR.visage = v[5] ? 4 : 5; VELO.incl = arret ? .12 : 0; VELO.avant.rotation.y = 0; VELO.g.rotation.x = VELO.incl; VELO.pedalier.rotation.z = -e.c; VELO.g.updateMatrixWorld();
+  if (arret) { DR.lacet = .5; DR.tangage = -.05; drPose(0, 0, S, e, false); } else if (fete) { DR.lacet = 0; DR.tangage = v[5] ? .2 : 0; drPose(0, 0, S, e, false); } else drPose(0, 0, S, e, true);
   if (typeof animerPanier === "function" && typeof nageur !== "undefined" && nageur) animerPanier(0, 0, S, nageur, e);
   drPeau();
   dr_sp.copy(camera.position); dr_sq.copy(camera.quaternion);

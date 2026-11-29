@@ -30,6 +30,7 @@ function annoncer(texte) { const a = $("annonce"); a.textContent = texte; a.clas
 function passerLaLigne() {
   if (S.tour === 0) { S.tour = 1; S.tourT0 = S.t; fantomeDepart(); rivauxDepart(); annoncer("TOP CHRONO !"); sonTinte([660, 880]); return; }
   const t = S.t - S.tourT0, vraie = S.mode === "vraie" && !PARAMS.has("s"), mieux = !record || t < record; S.tours.push(t); S.tour++; S.tourT0 = S.t;
+  S.fete = {n: S.tour - 1, record: mieux && S.mode === "vraie"};   // (le dresseur du vélo 3D lève le bras : contenu/montures/dresseur.js)
   fantomeTour(t, mieux && vraie); filmEvenement({type: "tour", n: S.tour - 1, tl: t, record: mieux && S.mode === "vraie"});
   if (mieux && vraie) { record = t; try { localStorage.setItem(CLE_RECORD, String(t)); } catch (e) {} }
   annoncer("TOUR " + (S.tour - 1) + " · " + chrono(t) + (mieux && S.mode === "vraie" ? " · RECORD !" : ""));
