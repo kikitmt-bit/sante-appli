@@ -103,6 +103,8 @@ public class Essai extends Activity {
         bouton(pentes, "Pente −1", new View.OnClickListener() { public void onClick(View v) { changerPente(-1); } });
         bouton(pentes, "Pente +1", new View.OnClickListener() { public void onClick(View v) { changerPente(+1); } });
         bouton(pentes, "Pente +5", new View.OnClickListener() { public void onClick(View v) { changerPente(+5); } });
+        bouton(pentes, "FTMS allumé (B0 03)", new View.OnClickListener() { public void onClick(View v) { envoyer(0xB0, 3); } });
+        bouton(pentes, "FTMS éteint (B0 04)", new View.OnClickListener() { public void onClick(View v) { envoyer(0xB0, 4); } });
         bouton(pentes, "Pente 0", new View.OnClickListener() { public void onClick(View v) { changerPente(-pente); } });
         tPente = texte("PENTE : 0", 26, Color.rgb(0xF8, 0xC8, 0x38));
         tPente.setGravity(Gravity.CENTER);
@@ -298,7 +300,8 @@ public class Essai extends Activity {
                     appuis++;
                     tGuidon.setText("Guidon : " + appuis + " appui(s) · dernier : " + (cmd == 0xE8 ? "touche " + u(t[3]) : "niveau " + u(t[3]) + " (boutons)"));
                 }
-                if (cmd != 0xE8) { reponses++; noter("← " + hex(t) + "  " + nom(cmd, t)); }
+                if (cmd == 0xD7) { d7++; if (d7 == 1) noter("← " + hex(t) + "  (D7, envoyé tout seul chaque seconde : les suivants sont seulement comptés)"); }
+                else if (cmd != 0xE8) { reponses++; noter("← " + hex(t) + "  " + nom(cmd, t)); }
                 else if (appuis < 2) noter("← " + hex(t) + "  " + nom(cmd, t) + " (les suivantes sont seulement comptées)");
             }
             majChiffres();
@@ -333,7 +336,7 @@ public class Essai extends Activity {
         ui.postDelayed(new Runnable() { public void run() { envoyer(codeNiveau, niveau); } }, 150);
     }
 
-    int pente = 0;
+    int pente = 0, d7 = 0;
     TextView tPente;
     void changerPente(int k) {
         pente = Math.max(-20, Math.min(50, pente + k));
@@ -436,7 +439,7 @@ public class Essai extends Activity {
     void envoyerJournal() {
         StringBuilder sb = new StringBuilder("JOURNAL DU VÉLO · " + new Date() + "\ncadence " + cadence + " · tours " + tours + " · cœur " + coeur
             + " · niveau demandé " + niveau + " / vélo " + niveauVelo + " · pente " + pente + " · trames " + trames + " · réponses " + reponses
-            + " · appuis " + appuis + " · octets " + octets + "\n\n— JOURNAL (du plus ancien au plus récent) —\n");
+            + " · appuis " + appuis + " · D7 " + d7 + " · octets " + octets + "\n\n— JOURNAL (du plus ancien au plus récent) —\n");
         java.util.ArrayList<String> l = new java.util.ArrayList<>(journal);
         java.util.Collections.reverse(l);
         for (String x : l) sb.append(x).append('\n');
