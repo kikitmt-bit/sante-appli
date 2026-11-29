@@ -85,6 +85,25 @@ le 5e = la pente de la route × la dureté, chaque cran ôte ou ajoute 1 % à la
 pente : en moulinant on force moins, on monte doucement ; sur un grand braquet, plus de watts, plus vite. Pas encore essayé sur le vrai vélo.
 Les + et − du guidon ne pilotent pas les vitesses (on ne sait pas encore si le vélo les annonce).
 
+**Jouer sur l'écran du vélo (29/11, l'enquête)** : Chrome sur l'écran du vélo ne voit aucun appareil Bluetooth, et ne le pourra pas :
+le Bluetooth FTMS est émis par le boîtier du vélo (`iConsole+0007`, ChangYow SM4019), mais seulement quand l'appli iConsole+ le lui
+demande, et c'est elle qui lui fournit les chiffres à diffuser. Pathetico tourne sur cet écran à ~30 images/s (essai sans vélo).
+Accès trouvés par Kiki : réglages d'iConsole+ → « Construire » (bsk_r5_lvds.v1.14) touché plusieurs fois → code **1234** = réglages
+d'usine du vélo (ne rien y changer : watts 21, roue 78, moteur LOAD 1 / ADC 44, retour moteur Normal) ; « Mise à jour du disque U »
+ouvre ES Explorateur de fichiers (lancer une appli, sauvegarder un APK). L'APK d'iConsole+ (`com.iconsole.tft` 1.3.89, Android 5
+au moins, appli ordinaire) a été envoyé par la page `/api/envoyer` de Pathetico (branche `fichiers` du dépôt privé, jamais ici) et lu
+(décompilé hors dépôt) :
+- l'écran parle au vélo par un **port série** : `/dev/ttyS3`, **38 400 bauds** ;
+- une trame = `F0`, la commande, la longueur des données, les données, puis la somme de tous les octets précédents (sur un octet) ;
+- envoyer : `B0 n` = arrêter 0 / démarrer 1 / pause 2 / **Bluetooth FTMS allumé 3 / éteint 4** ; `B1 n` = **niveau de résistance**
+  (1 à 32) ; `B5` = les chiffres de la séance que le boîtier diffuse en FTMS (temps, vitesse, distance…) ;
+- recevoir : `D1` = **tours de pédale (3 octets), cadence (2 octets), cœur (1 octet)** ; `D8` = le niveau qu'une appli FTMS demande
+  (la pente qu'on envoie devient un niveau) ; `D2` / `A5` = le niveau changé (A5 : par les boutons) ; `D0` = l'état ; `E8` = une touche ;
+- les **watts ne viennent pas du vélo** : iConsole+ les lit dans une table (cadence × niveau, réglage « watts » 21) ; la vitesse
+  vient de la cadence et du diamètre de roue réglé (78).
+Idée retenue, pas encore faite (attend l'accord de Kiki) : une petite appli Android à nous sur l'écran du vélo, Pathetico en plein
+écran + le port série (cadence, niveau de résistance réglé d'après la pente et les vitesses), iConsole+ fermé pendant ce temps.
+
 Ce que fait le jeu (`jeu/capteurs.js`) :
 - il lit ce que le vélo dit savoir faire (Fitness Machine Feature 0x2ACC, plages de résistance 0x2AD6 et de puissance 0x2AD8),
   écoute les réponses du point de commande (0x2AD9) et les statuts (0x2ADA), lit fabricant et modèle (0x180A) ;
