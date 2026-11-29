@@ -6,6 +6,7 @@
 #include <unistd.h>
 #include <errno.h>
 #include <sys/ioctl.h>
+#include <poll.h>
 
 static speed_t vitesse(int v) {
     switch (v) { case 9600: return B9600; case 19200: return B19200; case 57600: return B57600; case 115200: return B115200; default: return B38400; }
@@ -71,4 +72,36 @@ JNIEXPORT jint JNICALL Java_fr_kiki_pathetico_velo_Serie_signaux(JNIEnv *e, jcla
 JNIEXPORT void JNICALL Java_fr_kiki_pathetico_velo_Serie_debloquer(JNIEnv *e, jclass c, jint fd) {
     tcflush(fd, TCOFLUSH);
     tcflow(fd, TCOON);
+}
+
+/* (v7) l'espion : ouvrir le port SANS toucher à ses réglages (ceux qu'iConsole+ a mis), pour écouter pendant qu'iConsole+ parle au vélo */
+JNIEXPORT jint JNICALL Java_fr_kiki_pathetico_velo_Serie_ouvrirEspion(JNIEnv *e, jclass c, jstring chemin) {
+    const char *p = (*e)->GetStringUTFChars(e, chemin, 0);
+    int fd = open(p, O_RDWR | O_NOCTTY | O_NONBLOCK);
+    (*e)->ReleaseStringUTFChars(e, chemin, p);
+    return fd < 0 ? -errno : fd;
+}
+
+/* (v7) attendre des octets au plus « ms » millisecondes, puis les lire : rend le nombre lu, 0 si rien, ou -errno */
+JNIEXPORT jint JNICALL Java_fr_kiki_pathetico_velo_Serie_lireAttente(JNIEnv *e, jclass c, jint fd, jbyteArray buf, jint ms) {
+    struct pollfd q = { fd, POLLIN, 0 };
+    int r = poll(&q, 1, ms);
+    if (r < 0) return -errno;
+    if (r == 0) return 0;
+    jsize n = (*e)->GetArrayLength(e, buf);
+    jbyte *b = (*e)->GetByteArrayElements(e, buf, 0);
+    r = read(fd, b, n);
+    (*e)->ReleaseByteArrayElements(e, buf, b, 0);
+    if (r < 0) return errno == EAGAIN ? 0 : -errno;
+    return r;
+}
+
+/* (v7) les réglages actuels du port : [c_cflag, c_iflag, c_oflag, c_lflag, vitesse en sortie, VMIN, VTIME], ou null */
+JNIEXPORT jintArray JNICALL Java_fr_kiki_pathetico_velo_Serie_reglages(JNIEnv *e, jclass c, jint fd) {
+    struct termios t;
+    if (tcgetattr(fd, &t) != 0) return 0;
+    jint v[7] = { (jint) t.c_cflag, (jint) t.c_iflag, (jint) t.c_oflag, (jint) t.c_lflag, (jint) cfgetospeed(&t), t.c_cc[VMIN], t.c_cc[VTIME] };
+    jintArray a = (*e)->NewIntArray(e, 7);
+    (*e)->SetIntArrayRegion(e, a, 0, 7, v);
+    return a;
 }

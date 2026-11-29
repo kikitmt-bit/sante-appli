@@ -10,5 +10,8 @@ final class Serie {
     static native int enAttente(int fd);
     static native int signaux(int fd);
     static native void debloquer(int fd);
+    static native int ouvrirEspion(String chemin);
+    static native int lireAttente(int fd, byte[] tampon, int ms);
+    static native int[] reglages(int fd);
     private Serie() {}
 }

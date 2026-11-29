@@ -98,6 +98,7 @@ public class Essai extends Activity {
         // (v4) les vrais réglages d'Android, qu'iConsole+ cache : une appli peut les ouvrir elle-même
         LinearLayout reglages = new LinearLayout(this);
         reglages.setOrientation(LinearLayout.HORIZONTAL);
+        bouton(reglages, "Espionner iConsole+ (2 min)", new View.OnClickListener() { public void onClick(View v) { espionner(); } });
         bouton(reglages, "Réglages Android", new View.OnClickListener() { public void onClick(View v) { ouvrirReglage(android.provider.Settings.ACTION_SETTINGS, null); } });
         bouton(reglages, "Autoriser « par-dessus »", new View.OnClickListener() { public void onClick(View v) {
             ouvrirReglage("android.settings.action.MANAGE_OVERLAY_PERMISSION", android.net.Uri.parse("package:" + getPackageName())); } });
@@ -184,7 +185,7 @@ public class Essai extends Activity {
 
     /* ---------------- le port ---------------- */
     void ouvrir() {
-        if (fd >= 0) return;
+        if (fd >= 0 || espion) return;
         int r;
         try { r = Serie.ouvrir(PORT, BAUDS); } catch (Throwable t) { etat("La partie en C ne se charge pas : " + t); return; }
         if (r < 0) {
@@ -319,10 +320,66 @@ public class Essai extends Activity {
         tNiveau.setText(niveau + " · " + (niveauVelo >= 0 ? niveauVelo : "?"));
     }
 
+    /* ---------------- (v7) l'espion ----------------
+       Notre appli lâche le câble, puis le rouvre sans toucher à ses réglages, et écoute pendant 2 minutes ce que le vélo dit,
+       même quand elle n'est plus à l'écran : pendant ce temps, iConsole+ marche normalement (page FTMS, séance, boutons).
+       On voit alors si le vélo répond à iConsole+, et l'état du signal CTS pendant qu'iConsole+ lui parle. */
+    volatile boolean espion = false;
+    volatile int fdEspion = -1;
+
+    void espionner() {
+        if (espion) { noter("· l'espion tourne déjà"); return; }
+        fermer();
+        int r = Serie.ouvrirEspion(PORT);
+        if (r < 0) { noter("! espion : ouverture refusée, code " + r); return; }
+        fdEspion = r;
+        espion = true;
+        int[] g = Serie.reglages(r);
+        if (g != null) noter("· RÉGLAGES LAISSÉS PAR ICONSOLE+ : contrôle de flux CTS/RTS " + ((g[0] & 0x80000000) != 0 ? "OUI" : "non")
+            + " · 2 bits de stop " + ((g[0] & 0x40) != 0 ? "oui" : "non") + " · parité " + ((g[0] & 0x100) != 0 ? "oui" : "non")
+            + " · CLOCAL " + ((g[0] & 0x800) != 0 ? "oui" : "non") + " · XON " + ((g[1] & 0x400) != 0 ? "oui" : "non")
+            + " · vitesse " + Integer.toHexString(g[4]) + " · VMIN " + g[5] + " VTIME " + g[6]
+            + "  [cflag " + Integer.toHexString(g[0]) + " iflag " + Integer.toHexString(g[1]) + " lflag " + Integer.toHexString(g[3]) + "]");
+        noter("· ESPION LANCÉ pour 2 min. Va dans iConsole+ (bouton accueil), lance une séance ou la page FTMS, pédale, touche + et − du guidon, puis reviens ici.");
+        etat("Espion lancé : va dans iConsole+, pédale, touche + et −, puis reviens ici (dans les 2 minutes).");
+        final long fin = System.currentTimeMillis() + 120000;
+        new Thread(new Runnable() { public void run() {
+            byte[] tampon = new byte[256];
+            int ctsAvant = -1;
+            long n0 = octets, tCts = 0, tTotal = 0;
+            while (espion && System.currentTimeMillis() < fin) {
+                int f = fdEspion;
+                int n = Serie.lireAttente(f, tampon, 100);
+                int m = Serie.signaux(f);
+                int cts = m < 0 ? -1 : ((m & 0x020) != 0 ? 1 : 0);
+                tTotal++; if (cts == 1) tCts++;
+                if (cts != ctsAvant) { noter("· espion : CTS " + (cts == 1 ? "oui" : cts == 0 ? "NON" : "illisible")); ctsAvant = cts; }
+                if (n < 0) { noter("! espion : lecture, code " + n); break; }
+                if (n == 0) continue;
+                octets += n;
+                final StringBuilder h = new StringBuilder();
+                for (int k = 0; k < n; k++) h.append(String.format(Locale.ROOT, "%02X ", tampon[k] & 0xFF));
+                ui.post(new Runnable() { public void run() {
+                    bruts.append(h); if (bruts.length() > 150) bruts.delete(0, bruts.length() - 150);
+                    tBruts.setText("Octets reçus : " + octets + " · réponses du vélo (hors touches) : " + reponses + "   derniers : " + bruts);
+                } });
+                recu.write(tampon, 0, n);
+                decouper();
+            }
+            int f = fdEspion;
+            fdEspion = -1;
+            espion = false;
+            if (f >= 0) Serie.fermer(f);
+            noter("· FIN DE L'ESPION : " + (octets - n0) + " octet(s) entendus, " + reponses + " réponse(s) du vélo, CTS oui " + (tTotal > 0 ? 100 * tCts / tTotal : 0) + " % du temps.");
+            etat("Espion terminé. Prends une photo du journal.");
+        } }, "espion").start();
+    }
+
     TextView tCable;
     void majCable() {
         if (tCable == null) return;
         int f = fd;
+        if (espion) { tCable.setText("Câble : l'espion écoute (iConsole+ garde la main)"); return; }
         if (f < 0) { tCable.setText("Câble : fermé"); return; }
         int q = Serie.enAttente(f), m = Serie.signaux(f);
         tCable.setText("Câble : " + (q < 0 ? "file d'envoi illisible (" + q + ")" : q + " octet(s) coincés en attente d'envoi")
@@ -336,7 +393,7 @@ public class Essai extends Activity {
         final String l = new SimpleDateFormat("HH:mm:ss", Locale.FRANCE).format(new Date()) + "  " + s;
         ui.post(new Runnable() { public void run() {
             journal.addFirst(l);
-            while (journal.size() > 60) journal.removeLast();
+            while (journal.size() > 150) journal.removeLast();
             StringBuilder sb = new StringBuilder();
             for (String x : journal) sb.append(x).append('\n');
             tJournal.setText(sb);
