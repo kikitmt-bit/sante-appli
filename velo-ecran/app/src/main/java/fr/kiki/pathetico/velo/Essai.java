@@ -65,6 +65,15 @@ public class Essai extends Activity {
         racine.addView(titre);
         tEtat = texte("…", 18, Color.WHITE);
         tout.addView(tEtat);
+        // (v24) l'observation du 30/11 : sur la page FTMS, iConsole+ n'écrit que E0 02 au vélo, puis c'est le boîtier qui reçoit la
+        // pente en Bluetooth et change lui-même sa résistance (il l'annonce : D8 voulu, D2 en cours). Ces boutons le font sans iConsole+.
+        LinearLayout ftms = new LinearLayout(this);
+        ftms.setOrientation(LinearLayout.HORIZONTAL);
+        bouton(ftms, "Mode Bluetooth du vélo (E0 02)", new View.OnClickListener() { public void onClick(View v) { modeVelo(2); } });
+        bouton(ftms, "E0 01", new View.OnClickListener() { public void onClick(View v) { modeVelo(1); } });
+        bouton(ftms, "E0 00", new View.OnClickListener() { public void onClick(View v) { modeVelo(0); } });
+        tout.addView(ftms);
+        rangees.add(ftms);
         tBruts = texte("Octets reçus du vélo : 0", 16, Color.rgb(0x9F, 0xE8, 0xA8));
         tBruts.setTypeface(Typeface.MONOSPACE);
         tout.addView(tBruts);
@@ -346,6 +355,14 @@ public class Essai extends Activity {
         int r = Serie.ecrire(fd, t);
         long duree = System.currentTimeMillis() - t0;
         noter("→ " + hex(t) + "  " + nomEnvoi(cmd, donnees) + (r < 0 ? "  ! écriture refusée, code " + r : "") + (duree > 100 ? "  ! bloqué " + duree + " ms" : ""));
+    }
+
+    /* (v24) passer le vélo dans un mode, comme la page FTMS d'iConsole+ (E0 02) : on prend le câble s'il ne l'est pas */
+    void modeVelo(final int v) {
+        if (fd < 0) ouvrir();
+        if (fd < 0) return;
+        noter("· MODE DU VÉLO " + v + (v == 2 ? " : ensuite, relie le téléphone (« Tester le vélo ») et change la pente : D8 et D2 doivent arriver ici, et ça doit durcir" : ""));
+        ui.postDelayed(new Runnable() { public void run() { envoyer(0xE0, v); } }, 900);
     }
 
     void questions() {   // ce que l'appli du fabricant demande au démarrage (A1, A3, A7, A8, A9), puis l'état (A4) et le niveau (A5)
@@ -789,6 +806,8 @@ public class Essai extends Activity {
             case 0xD5: return "(ventilateur : " + u(t[3]) + ")";
             case 0xD6: return "(mode confirmé)";
             case 0xE8: return "(touche : " + u(t[3]) + ")";
+            case 0xE6: return "(mode du vélo confirmé : " + hex(t) + ")";
+            case 0xD9: return "(D9 : " + hex(t) + ")";
             case 0xA3: return "(niveau max du vélo : " + u(t[3]) + ")";
             case 0xA7: return t.length > 9 ? "(CONTRÔLE MANUEL : " + (u(t[8]) == 1 ? "OUI, le vélo choisit lui-même sa résistance" : "non") + " · inclinaison " + (u(t[5]) == 1 ? "oui" : "non") + ")" : "(réglages)";
             case 0xA8: return "(FTMS : " + (u(t[3]) == 1 ? "oui" : "non") + ")";
@@ -804,6 +823,7 @@ public class Essai extends Activity {
             case 0xB1: case 0xB2: return "(niveau " + (d.length > 0 ? d[0] : "?") + ", code " + Integer.toHexString(cmd).toUpperCase(Locale.ROOT) + ")";
             case 0xB4: return "(mode " + (d.length > 0 ? d[0] : "?") + ")";
             case 0xEA: return "(pente " + (d.length > 1 ? (byte) d[1] : "?") + ")";
+            case 0xE0: return "(mode du vélo " + (d.length > 0 ? d[0] : "?") + (d.length > 0 && d[0] == 2 ? " : Bluetooth FTMS, comme la page FTMS d'iConsole+" : "") + ")";
             default: return "(question)";
         }
     }
