@@ -1,7 +1,7 @@
-/* ============ le nouveau dresseur à vélo (29/11, lot 0 : trois versions à comparer, Kiki choisira) ============ */
+/* ============ le dresseur du vélo 3D (29/11, lot 0 : trois versions à comparer ; 30/11, lot 2 : Kiki a choisi B, c'est LE dresseur) ============ */
 // Kiki (29/11) : le dresseur à facettes est « horrible, terrifiant » de face, les cheveux ratés de dos ; il veut un personnage avec du
 // charme, fait par le code comme le reste du monde (léger, même style), qu'on pourra habiller plus tard (garde-robe à débloquer).
-// Ce qui change par rapport à cycliste.js (qui reste le dresseur du jeu tant que Kiki n'a pas choisi) :
+// Ce qui change par rapport au dresseur à facettes de cycliste.js (plus montré depuis le 30/11 ; ses outils, la pose et le fantôme, servent encore) :
 //   1. UN SEUL corps qui se plie : une peau d'un seul tenant posée sur 12 os (le bassin et le dos, la tête, les cuisses, les tibias, les
 //      pieds, les bras, les avant-bras). Chaque sommet suit un ou deux os ; autour d'un genou, d'un coude, de la hanche, de l'épaule et du
 //      cou, il passe en douceur de l'un à l'autre (plus de blocs rigides ni de boules aux articulations). La peau est recalculée à chaque
@@ -11,11 +11,16 @@
 // La pose est celle de cycliste.js (mêmes os, même cinématique inverse : pieds sur les pédales, mains au guidon, danseuse, roue libre,
 // pied à terre à l'arrêt), ses longueurs prises dans la version. Le repos des articulations = la pose d'un coup de pédale ordinaire :
 // à cette pose, la peau n'est déformée nulle part.
-// Pour essayer : ?dresseur=A (petit héros), B (entre les deux), C (sportif), avec ?cycliste=3d ; en jeu, trois boutons pour changer et
-// « Planche » (dos, trois-quarts, côté, face, visage, à l'arrêt, les trois versions). ?regard=180 : la caméra fixe autour du vélo (0 = de dos).
+// LOT 2 (30/11) : B se montre partout où l'on voit le vélo 3D (« Tout en 3D ») : en course, au menu, dans le film de fin, à l'arrêt, et
+// en fantôme (fantome.js copie le vélo avec ses enfants : la copie du dresseur partage la même géométrie, donc reprend la pose toute seule).
+// Les épaules (30/11, Kiki : « elles remontent beaucoup ») : plus basses et plus près du cou (epauleY, epauleX), un haut du buste arrondi,
+// des manches plus fines en haut, qui suivent davantage le dos.
+// Pour essayer les autres : ?dresseur=A (petit héros) ou C (sportif), ou ?essais=1 : en jeu, trois boutons pour changer et « Planche »
+// (dos, trois-quarts, côté, face, visage, à l'arrêt, les trois versions ; aussi drPlanche() dans la console). ?regard=180 : la caméra fixe
+// autour du vélo (0 = de dos).
 
 const DR_VERSIONS = {
-  A: {nom: "A · Petit héros", tete: [.19, .2, .182], cou: .43, teteH: .2, epauleY: .4, epauleX: .148, hanche: .088, torse: [.9, .94], membre: 1.12, main: 1.25, pied: 1.18,
+  A: {nom: "A · Petit héros", tete: [.19, .2, .182], cou: .43, teteH: .2, epauleY: .365, epauleX: .136, hanche: .088, torse: [.9, .94], membre: 1.12, main: 1.25, pied: 1.18,
     cheveux: "pointes", iris: "#6A3E2A", yeux: [
       "................",
       "..bbb......bbb..",
@@ -37,7 +42,7 @@ const DR_VERSIONS = {
       "..kkkk....kkkk..",
       "...kk......kk...",
     ]},
-  B: {nom: "B · Entre les deux", tete: [.165, .172, .156], cou: .44, teteH: .175, epauleY: .415, epauleX: .158, hanche: .092, torse: [1, 1], membre: 1, main: 1.08, pied: 1.05,
+  B: {nom: "B · Entre les deux", tete: [.165, .172, .156], cou: .44, teteH: .175, epauleY: .375, epauleX: .142, hanche: .092, torse: [1, 1], membre: 1, main: 1.08, pied: 1.05,
     cheveux: "meches", iris: "#3E4E86", yeux: [
       "................",
       "...bbb....bbb...",
@@ -57,7 +62,7 @@ const DR_VERSIONS = {
       "..kkkk....kkkk..",
       "...kkk....kkk...",
     ]},
-  C: {nom: "C · Sportif", tete: [.142, .152, .136], cou: .45, teteH: .16, epauleY: .425, epauleX: .172, hanche: .095, torse: [1.05, 1.02], membre: .96, main: 1, pied: 1,
+  C: {nom: "C · Sportif", tete: [.142, .152, .136], cou: .45, teteH: .16, epauleY: .385, epauleX: .156, hanche: .095, torse: [1.05, 1.02], membre: .96, main: 1, pied: 1,
     cheveux: "court", iris: "#5A3A26", yeux: [
       "................",
       "..bbbb....bbbb..",
@@ -77,10 +82,13 @@ const DR_VERSIONS = {
       "...kkk....kkk...",
     ]},
 };
-const DR = {version: null, V: null, m: null, os: {}, rest: {}, inv: {}, arret: 1, lacet: 0, tangage: 0, cligne: 0, prochain: 3, regard: null, boutons: null};
+const DR = {version: "B", essais: false, V: null, m: null, os: {}, rest: {}, inv: {}, arret: 1, lacet: 0, tangage: 0, cligne: 0, prochain: 3, regard: null, boutons: null};
 const DR_OS = ["torse", "tete", "cuisse-1", "cuisse1", "tibia-1", "tibia1", "pied-1", "pied1", "bras-1", "bras1", "avantBras-1", "avantBras1"];
 const DR_IDX = Object.fromEntries(DR_OS.map((n, i) => [n, i]));
-(function choisirVersion() { const v = (PARAMS.get("dresseur") || "").toUpperCase(); if (DR_VERSIONS[v]) DR.version = v; })();
+(function choisirVersion() {   // B par défaut ; ?dresseur=A|B|C ou ?essais=1 : les boutons des versions et la planche
+  const v = (PARAMS.get("dresseur") || "").toUpperCase(); if (DR_VERSIONS[v]) DR.version = v;
+  DR.essais = !!DR_VERSIONS[v] || PARAMS.has("essais");
+})();
 
 /* ---- la peau : chaque sommet = un os principal et sa place dans cet os, un second os et son poids ; une couleur ; un groupe (visage : 1 yeux ouverts, 2 fermés) ---- */
 class Peau {
@@ -201,7 +209,8 @@ function drConstruire() {
   // le bassin et le dos (repère du torse : y le long du dos, z vers l'avant, x vers sa gauche), le cou qui passe à la tête
   P.inf = p => vers("torse", p, "tete", lisse(V.cou + .02, V.cou + .13, p[1]));
   const R = [[-.085, .118, .094, 0, -.004], [-.04, .132, .104, 0, 0], [.02, .146, .11, 0, .004], [.055, .148, .112, 0, .006], [.055, .156, .118, 0, .006], [.07, .156, .118, 0, .006],
-    [.16, .148, .112, 0, .008], [.27, .156, .114, 0, .006], [.35, .168, .118, 0, .002], [V.cou - .035, .125, .096, 0, -.004], [V.cou - .035, .06, .055, 0, 0]]
+    [.16, .148, .112, 0, .008], [V.cou - .15, .156, .114, 0, .006], [V.cou - .085, .154, .114, 0, .004], [V.cou - .05, .136, .106, 0, 0],
+    [V.cou - .028, .104, .086, 0, -.004], [V.cou - .018, .072, .064, 0, -.002], [V.cou - .018, .056, .052, 0, 0]]
     .map(r => [r[0], r[1] * lt, r[2] * pt, r[3], r[4]]);
   drTube(P, R, i => i < 3 ? T.pan : i < 5 ? T.vesO : T.ves, 10, {bas: true});
   drTube(P, [[V.cou - .06, .08, .07, 0, .006], [V.cou - .018, .074, .064, 0, .002]], T.acc, 10);   // le col rond
@@ -223,11 +232,11 @@ function drConstruire() {
   for (const s of [-1, 1]) {
     const L1 = V.bras, L2 = V.avantBras, br = "bras" + s, ab = "avantBras" + s;
     P.inf = p => {
-      const u = p[1], wt = lisse(L1 - .05, L1 + .05, u), wb = (1 - lisse(-.05, .09, u)) * .55;
+      const u = p[1], wt = lisse(L1 - .05, L1 + .05, u), wb = (1 - lisse(-.04, .13, u)) * .7;
       if (u < L1) return wb > .001 ? vers(br, p, "torse", wb) : vers(br, p, ab, wt);
       return vers(ab, [p[0], u - L1, p[2]], br, 1 - wt);
     };
-    const A = [[-.06, .066, .066], [0, .078, .078], [.1, .072, .072], [.125, .072, .072], [.125, .076, .076], [.15, .074, .074], [.15, .05, .05], [.24, .046, .046], [L1, .043, .043], [L1 + .1, .045, .044], [L1 + L2 - .045, .036, .035],
+    const A = [[-.032, .048, .048], [.004, .066, .066], [.1, .066, .066], [.125, .066, .066], [.125, .07, .07], [.15, .068, .068], [.15, .05, .05], [.24, .046, .046], [L1, .043, .043], [L1 + .1, .045, .044], [L1 + L2 - .045, .036, .035],
       [L1 + L2 - .045, .042, .041], [L1 + L2 - .005, .042, .041], [L1 + L2 - .005, .034, .033], [L1 + L2 + .01, .034, .033]].map(r => [r[0], r[1] * g, r[2] * g]);
     drTube(P, A, i => i < 3 ? T.ves : (i >= 3 && i <= 5) || (i >= 10 && i <= 12) ? T.acc : T.peau, 8);
     P.inf = rigide(ab);
@@ -309,6 +318,8 @@ function drConstruire() {
   DR.peau = {n, b0: Int8Array.from(P.b0), b1: Int8Array.from(P.b1), w: Float32Array.from(P.w), p0: Float32Array.from(P.p0), p1, grp: Int8Array.from(P.grp), nl: Float32Array.from(P.nl)};
   const m = DR.m = new THREE.Mesh(geo, MAT_MONDE); m.name = "dresseur"; m.frustumCulled = false; VELO.g.add(m);
   drPeau();
+  // le fantôme est une copie du vélo et de ses enfants (cycliste.js : copierCycliste) : refait avec ce dresseur-ci au prochain passage
+  if (typeof FANTOME_VELO !== "undefined" && FANTOME_VELO.g) { scene.remove(FANTOME_VELO.g); Object.assign(FANTOME_VELO, {g: null, src: [], dst: [], avant: null}); }
 }
 /* la peau suit les os : chaque sommet = (1 - w) × os principal × sa place + w × second os × sa place ; puis une normale par triangle */
 function drPeau() {
@@ -342,12 +353,14 @@ function animerDresseur(t, dt, S, e) {
   drPose(t, dt, S, e); drPeau();
 }
 
-/* ---- le branchement : velo.js demande cyclisteSurVelo avant le dresseur à facettes ---- */
-if (DR.version && typeof cyclisteSurVelo === "function") {
+/* ---- le branchement : velo.js demande cyclisteSurVelo avant le dresseur à facettes ; en « Vélo 3D » (mixte), le dresseur en pixels ---- */
+if (typeof THREE !== "undefined" && typeof cyclisteSurVelo === "function") {   // (sans dessin, pour les contrôles : rien à brancher)
   const avant = cyclisteSurVelo;
   cyclisteSurVelo = function (t, dt, S, e) { if (CYC.mode === "mixte") { if (DR.m) DR.m.visible = false; return avant(t, dt, S, e); } animerDresseur(t, dt, S, e); return true; };
-  if (CYC.mode === "sprite" && MONTURES.cycliste3D) { CYC.mode = "3d"; MONTURES.cycliste = MONTURES.cycliste3D; }   // la version à l'essai se voit sur le vélo 3D (sans changer le réglage gardé)
+  if (PARAMS.has("dresseur") && CYC.mode === "sprite" && MONTURES.cycliste3D) { CYC.mode = "3d"; MONTURES.cycliste = MONTURES.cycliste3D; }   // ?dresseur= : la version se voit sur le vélo 3D (sans changer le réglage gardé)
   DR.regard = PARAMS.has("regard") ? +PARAMS.get("regard") : null;
+}
+if (typeof THREE !== "undefined" && (DR.essais || PARAMS.has("regard"))) {
   // la caméra fixe autour du vélo (?regard=degrés, 0 = de dos ; &recul=, &hauteur=) : posée juste avant le dessin, remise ensuite
   const dessin0 = dessiner, sp = new THREE.Vector3(), sq = new THREE.Quaternion();
   dessiner = function () {
@@ -356,7 +369,7 @@ if (DR.version && typeof cyclisteSurVelo === "function") {
     sp.copy(camera.position); sq.copy(camera.quaternion); drCamera(DR.regard, +(PARAMS.get("recul") || 2.6), +(PARAMS.get("hauteur") || 1.25)); dessin0();
     camera.position.copy(sp); camera.quaternion.copy(sq);
   };
-  window.addEventListener("load", () => setTimeout(drBoutons, 300));
+  if (DR.essais) window.addEventListener("load", () => setTimeout(drBoutons, 300));
 }
 const dr_f2 = dr3(() => new THREE.Vector3()), dr_r2 = dr3(() => new THREE.Vector3()), dr_b = dr3(() => new THREE.Vector3());
 function drCamera(deg, recul, haut, visee = .85) {   // deg : 0 = de dos, 90 = de son côté droit, 180 = de face
@@ -382,7 +395,7 @@ function drBoutons() {
    la version, la pose figée et la caméra, dessine, puis recopie le centre de l'image dans la planche. */
 const DR_VUES = [["De dos", 0, 3.2, 1.35], ["Trois-quarts", 40, 3.2, 1.3], ["Côté", 90, 3.2, 1.2], ["Trois-quarts face", 145, 3.1, 1.25], ["De face", 180, 3.1, 1.25], ["Visage", 160, .95, 1.55, "tete"], ["À l'arrêt", 150, 3, 1.25, "arret"]];
 function drPlanche() {
-  if (!VELO.g || !VELO.g.visible || DR.pl) return;
+  if (!DR.essais || !VELO.g || !VELO.g.visible || DR.pl) return;   // (seulement avec ?essais=1 ou ?dresseur= : c'est là que dessiner() la prend en charge)
   const W = renderer.domElement.width, H = renderer.domElement.height, cw = Math.round(Math.min(W, H * .75) * .62), chh = Math.round(cw * 1.3), titre = 34, marge = 110, vers = Object.keys(DR_VERSIONS);
   const can = document.createElement("canvas"); can.width = marge + DR_VUES.length * cw; can.height = titre + vers.length * chh; const x = can.getContext("2d");
   x.fillStyle = "#22315A"; x.fillRect(0, 0, can.width, can.height); x.fillStyle = "#F8F8E8"; x.font = "22px 'Jersey 15', system-ui"; x.textBaseline = "middle";
