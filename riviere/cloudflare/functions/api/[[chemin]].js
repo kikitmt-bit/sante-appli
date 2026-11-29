@@ -31,14 +31,18 @@ button{padding:.5em 1.2em;color:#fff;background:#D83830;border:3px solid #484838
 var f=document.getElementById("f"),b=document.getElementById("b"),e=document.getElementById("etat");
 b.onclick=function(){var x=f.files&&f.files[0];if(!x){e.textContent="Choisis d'abord un fichier.";return;}
  if(x.size>70e6){e.textContent="Trop gros ("+Math.round(x.size/1e6)+" Mo, 70 au plus) : dis-le à Claude.";return;}
- b.disabled=true;e.textContent="Lecture de « "+x.name+" » ("+(x.size/1e6).toFixed(1)+" Mo)…";
- var r=new FileReader();r.onerror=function(){e.textContent="Impossible de lire ce fichier.";b.disabled=false;};
- r.onload=function(){var t=String(r.result),k=t.indexOf(",");e.textContent="Envoi… (ça peut prendre une minute)";
+ b.disabled=true;var morceau=786432,parts=[],pos=0;
+ function rate(m){e.textContent="Impossible de lire ce fichier ("+m+"). Essaie de le choisir autrement (voir Claude).";b.disabled=false;}
+ function suivant(){if(pos>=x.size)return envoyer();e.textContent="Lecture… "+Math.round(pos/x.size*100)+" %";
+  var r=new FileReader();r.onerror=function(){rate((r.error&&(r.error.name||r.error.message))||"erreur inconnue");};
+  r.onload=function(){var o=new Uint8Array(r.result),t="";for(var i=0;i<o.length;i+=8192)t+=String.fromCharCode.apply(null,o.subarray(i,i+8192));parts.push(btoa(t));pos+=morceau;setTimeout(suivant,0);};
+  try{r.readAsArrayBuffer(x.slice(pos,pos+morceau));}catch(z){rate(z.name||z.message);}}
+ function envoyer(){e.textContent="Envoi… (ça peut prendre une minute)";
   var q=new XMLHttpRequest();q.open("POST","/api/fichier?nom="+encodeURIComponent(x.name));q.setRequestHeader("content-type","text/plain");
   q.upload.onprogress=function(v){if(v.lengthComputable)e.textContent="Envoi… "+Math.round(v.loaded/v.total*100)+" %";};
   q.onload=function(){var o={};try{o=JSON.parse(q.responseText)}catch(z){}e.textContent=o.ok?"C'est envoyé ! Tu peux le dire à Claude :\\n"+o.chemin:"Raté : "+(o.erreur||q.status);b.disabled=false;};
-  q.onerror=function(){e.textContent="L'envoi a échoué (connexion coupée ?). Réessaie.";b.disabled=false;};q.send(t.slice(k+1));};
- r.readAsDataURL(x);};
+  q.onerror=function(){e.textContent="L'envoi a échoué (connexion coupée ?). Réessaie.";b.disabled=false;};q.send(new Blob(parts,{type:"text/plain"}));}
+ suivant();};
 </script>`;
 const json = (o, statut = 200) => new Response(JSON.stringify(o), {status: statut, headers: {"content-type": "application/json; charset=utf-8", "cache-control": "no-store"}});
 const octets64url = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
