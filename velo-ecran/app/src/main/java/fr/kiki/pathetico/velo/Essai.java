@@ -119,6 +119,7 @@ public class Essai extends Activity {
         final Button[] bMode = new Button[1];
         bMode[0] = bouton(reglages, "Ouverture : " + MODES[mode], new View.OnClickListener() { public void onClick(View v) {
             fermer(); mode = (mode + 1) % MODES.length; bMode[0].setText("Ouverture : " + MODES[mode]); ouvrir(); } });
+        bouton(reglages, "Diagnostic", new View.OnClickListener() { public void onClick(View v) { diagnostic(); } });
         bouton(reglages, "Compteurs du câble", new View.OnClickListener() { public void onClick(View v) { compteurs(); } });
         bouton(reglages, "Revoir l'espion", new View.OnClickListener() { public void onClick(View v) { revoirEspion(); } });
         bouton(reglages, "Réglages Android", new View.OnClickListener() { public void onClick(View v) { ouvrirReglage(android.provider.Settings.ACTION_SETTINGS, null); } });
@@ -504,6 +505,42 @@ public class Essai extends Activity {
         }
     }
 
+    /* (v13) le diagnostic : des commandes qui ne font que LIRE, lancées avec les droits d'administrateur (su) si l'écran les donne,
+       sinon sans : qui a le câble ouvert, ses droits, les compteurs du noyau, la sécurité d'Android. Tout part dans le journal. */
+    static final String DIAG = "id; getenforce; ls -lZ /dev/ttyS3; ls -l /system/bin/su /system/xbin/su /sbin/su 2>&1; "
+        + "grep -E 'tx:|rx:' /proc/tty/driver/serial 2>&1 | head -8; "
+        + "for p in /proc/[0-9]*; do if ls -l $p/fd 2>/dev/null | grep -q ttyS3; then echo \"ttyS3 ouvert par $(cat $p/cmdline | tr '\\0' ' ') (pid ${p#/proc/})\"; fi; done; "
+        + "dmesg 2>&1 | grep -iE 'ttyS3|serial|uart|rs485' | tail -8; getprop ro.build.fingerprint";
+
+    void diagnostic() {
+        noter("· DIAGNOSTIC : un instant…");
+        new Thread(new Runnable() { public void run() {
+            boolean root = false;
+            for (String su : new String[]{"su", "/system/xbin/su", "/system/bin/su"}) {
+                if (lancer(new String[]{su, "-c", DIAG}, "root (" + su + " -c)")) { root = true; break; }
+                if (lancer(new String[]{su, "0", "sh", "-c", DIAG}, "root (" + su + " 0)")) { root = true; break; }   // le su d'Android d'origine
+            }
+            if (!root) lancer(new String[]{"sh", "-c", DIAG}, "sans root");
+            noter("· FIN DU DIAGNOSTIC");
+        } }, "diagnostic").start();
+    }
+
+    boolean lancer(String[] cmd, String comment) {
+        try {
+            Process p = Runtime.getRuntime().exec(cmd);
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
+            java.io.BufferedReader er = new java.io.BufferedReader(new java.io.InputStreamReader(p.getErrorStream()));
+            java.util.ArrayList<String> l = new java.util.ArrayList<>();
+            String x; while ((x = r.readLine()) != null) l.add(x);
+            while ((x = er.readLine()) != null) l.add("(err) " + x);
+            int code = p.waitFor();
+            if (l.isEmpty() || (code != 0 && l.size() < 2)) { noter("· diagnostic " + comment + " : refusé (code " + code + (l.isEmpty() ? "" : ", " + l.get(0)) + ")"); return false; }
+            noter("· diagnostic " + comment + " :");
+            for (String y : l) noter("    " + y);
+            return true;
+        } catch (Exception e) { noter("· diagnostic " + comment + " : impossible (" + e.getClass().getSimpleName() + ")"); return false; }
+    }
+
     /* les compteurs du noyau pour chaque port série (octets envoyés « tx » et reçus « rx »), si Android nous laisse les lire */
     void compteurs() {
         try {
@@ -534,7 +571,7 @@ public class Essai extends Activity {
         }
         ui.post(new Runnable() { public void run() {
             journal.addFirst(l);
-            while (journal.size() > 150) journal.removeLast();
+            while (journal.size() > 300) journal.removeLast();
             StringBuilder sb = new StringBuilder();
             for (String x : journal) sb.append(x).append('\n');
             tJournal.setText(sb);
