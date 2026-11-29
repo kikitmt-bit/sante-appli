@@ -2,23 +2,86 @@ package fr.kiki.pathetico.lanceur;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.widget.Toast;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
-/** Touché depuis l'icône télé de la page FTMS : ouvre Pathetico dans Chrome (le seul navigateur qui sait faire du Bluetooth), puis s'efface. */
+/**
+ * Touché depuis l'icône télé de la page FTMS d'iConsole+ (le FTMS reste allumé) : un petit menu.
+ *  - « L'écran du PC » : Moonlight (com.limelight), qui affiche l'écran du PC où tourne le jeu (Sunshine sur le PC) ;
+ *  - « Pathetico sur le vélo » : le jeu dans Chrome, sur l'écran du vélo lui-même (Chrome se relie en Bluetooth au boîtier du vélo).
+ * D'autres applis s'ajoutent ici (APPLIS).
+ */
 public class Lanceur extends Activity {
-    static final String ADRESSE = "https://pathetico.pages.dev/?machine=velo";
+    static final String PATHETICO = "https://pathetico.pages.dev/?machine=velo";
+    static final String[][] APPLIS = {{"L'écran du PC", "com.limelight"}};
+
+    TextView message;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(ADRESSE)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            startActivity(new Intent(i).setPackage("com.android.chrome"));
-        } catch (Exception e) {
-            try { startActivity(i); } catch (Exception e2) { Toast.makeText(this, "Pas de navigateur pour ouvrir Pathetico.", Toast.LENGTH_LONG).show(); }
+        LinearLayout tout = new LinearLayout(this);
+        tout.setOrientation(LinearLayout.VERTICAL);
+        tout.setGravity(Gravity.CENTER);
+        tout.setBackgroundColor(Color.rgb(0x22, 0x31, 0x5A));
+        tout.setPadding(48, 32, 48, 32);
+
+        TextView titre = new TextView(this);
+        titre.setText("Pathetico");
+        titre.setTextSize(40);
+        titre.setTextColor(Color.rgb(0xF8, 0xC8, 0x38));
+        titre.setGravity(Gravity.CENTER);
+        tout.addView(titre);
+
+        TextView sous = new TextView(this);
+        sous.setText("Le Bluetooth du vélo reste allumé. Que veux-tu ouvrir ?");
+        sous.setTextSize(20);
+        sous.setTextColor(Color.WHITE);
+        sous.setGravity(Gravity.CENTER);
+        sous.setPadding(0, 8, 0, 24);
+        tout.addView(sous);
+
+        for (final String[] a : APPLIS) bouton(tout, a[0], new View.OnClickListener() { public void onClick(View v) { lancer(a[1], a[0]); } });
+        bouton(tout, "Pathetico sur le vélo (Chrome)", new View.OnClickListener() { public void onClick(View v) { chrome(); } });
+        bouton(tout, "Retour", new View.OnClickListener() { public void onClick(View v) { finish(); } });
+
+        message = new TextView(this);
+        message.setTextSize(18);
+        message.setTextColor(Color.rgb(0xF8, 0x9F, 0x90));
+        message.setGravity(Gravity.CENTER);
+        message.setPadding(0, 16, 0, 0);
+        tout.addView(message);
+        setContentView(tout);
+    }
+
+    void lancer(String paquet, String nom) {
+        Intent i = getPackageManager().getLaunchIntentForPackage(paquet);
+        if (i == null) { message.setText("« " + nom + " » n'est pas encore installé sur l'écran du vélo."); return; }
+        startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    void chrome() {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(PATHETICO)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { startActivity(new Intent(i).setPackage("com.android.chrome")); }
+        catch (Exception e) {
+            try { startActivity(i); } catch (Exception e2) { message.setText("Pas de navigateur pour ouvrir Pathetico."); }
         }
-        finish();
+    }
+
+    void bouton(LinearLayout ou, String texte, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(texte);
+        b.setTextSize(24);
+        b.setAllCaps(false);
+        b.setOnClickListener(l);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(720, -2);
+        p.setMargins(0, 10, 0, 10);
+        ou.addView(b, p);
     }
 }

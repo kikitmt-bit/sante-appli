@@ -1,6 +1,6 @@
 // Le lanceur de la « télé » de la page FTMS d'iConsole+ (29/11, idée de Kiki) : l'icône télé lance l'appli qui s'appelle
 // com.boqun.aircast (BQ Cast screen), sans rien vérifier d'autre, et le FTMS reste allumé. Cette mini-appli porte ce nom (l'autre doit
-// d'abord être désinstallée) et ouvre Pathetico dans Chrome, qui se relie en Bluetooth au boîtier du vélo.
+// d'abord être désinstallée) et propose un petit menu : l'écran du PC (Moonlight) ou Pathetico dans Chrome.
 plugins {
     id("com.android.application")
 }

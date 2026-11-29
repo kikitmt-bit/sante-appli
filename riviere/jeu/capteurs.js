@@ -303,7 +303,11 @@ function majVitesses() {
 }
 (() => { const m = document.getElementById("bVitMoins"), p = document.getElementById("bVitPlus"); if (!m || !p) return;
   for (const [b, k] of [[m, -1], [p, 1]]) b.addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); changerVitesse(k); });
-  addEventListener("keydown", e => { if (!S.mode || e.target.closest && e.target.closest("input")) return; if (e.key === "-") changerVitesse(-1); else if (e.key === "+" || e.key === "=") changerVitesse(1); }); })();
+  // (29/11) aussi une télécommande Bluetooth au guidon : une télécommande de présentation envoie Page précédente / Page suivante (ou les
+  // flèches) ; les boutons du guidon du vélo, eux, ne passent pas par le Bluetooth (essai de Kiki : rien vu)
+  const PLUS = ["+", "=", "PageDown", "ArrowRight", "ArrowUp", "AudioVolumeUp"], MOINS = ["-", "PageUp", "ArrowLeft", "ArrowDown", "AudioVolumeDown"];
+  addEventListener("keydown", e => { if (!S.mode || e.target.closest && e.target.closest("input")) return;
+    if (MOINS.includes(e.key)) { e.preventDefault(); changerVitesse(-1); } else if (PLUS.includes(e.key)) { e.preventDefault(); changerVitesse(1); } }); })();
 
 /* le FAUX home trainer (16/11) : pour essayer tout le chemin sans appareil (menu, ou ?faux_trainer=200 dans l'adresse : les watts du faux cycliste).
    Il imite un vrai home trainer FTMS : une mesure par seconde (vitesse, cadence, puissance, niveau de résistance), il dit ce qu'il sait faire,
