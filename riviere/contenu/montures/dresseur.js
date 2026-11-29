@@ -150,14 +150,26 @@ function drMeche(P, S, d, courbe, l, r, col, centre, n = 5, seg = 4) {
 /* ---- la pose (celle de cycliste.js, aux longueurs de la version) : remplit DR.os[nom] = une matrice dans le repère du vélo ---- */
 const dr_P = dr3(() => new THREE.Vector3()), dr_Y = dr3(() => new THREE.Vector3()), dr_X = dr3(() => new THREE.Vector3()), dr_Z = dr3(() => new THREE.Vector3(1, 0, 0)), dr_H = dr3(() => new THREE.Vector3()), dr_T = dr3(() => new THREE.Vector3()),
   dr_A = dr3(() => new THREE.Vector3()), dr_f = dr3(() => new THREE.Vector3()), dr_po = dr3(() => new THREE.Vector3()), dr_p = dr3(() => new THREE.Vector3()), dr_q = dr3(() => new THREE.Vector3()), dr_e = dr3(() => new THREE.Euler(0, 0, 0, "YZX")), dr_qt = dr3(() => new THREE.Quaternion()), dr_un = dr3(() => new THREE.Vector3(1, 1, 1));
+/* (lot 3, 29/11) les points d'appui viennent du vélo (VELO.accroches, fabriqués par moteur/cadre.js) : un VTT ou un vélo de course ont
+   d'autres appuis, le dresseur s'y pose tout seul. Une « posture » facultative (VELO.accroches.posture) : dos (penché du dos assis, en radians),
+   danseuse, groupe (ramassé en descente), coudes (1 = comme le vélo de ville, plus = coudes plus ouverts). Sans elles : le vélo de ville. */
+const DR_POSTURE = {dos: .52, danseuse: .8, groupe: .98, coudes: 1};
+function drAppuis() {
+  const a = (typeof VELO !== "undefined" && VELO.accroches) || {};
+  if (DR.ap && DR.apDe === a) return DR.ap;
+  const s = a.selle || [-.22, .955], pd = a.pedalier || [-.02, .3], pg = a.poignees || [-.08, .99, .26];
+  DR.apDe = a;
+  return DR.ap = {sx: s[0], sy: s[1], px: pd[0], py: pd[1], man: a.manivelle || .17, ped: a.pedale || .135, gx: pg[0], gy: pg[1], gz: Math.abs(pg[2]), po: Object.assign({}, DR_POSTURE, a.posture || {})};
+}
+function drAvant(x, y, z, out) { const a = VELO.avant.rotation.y, c = Math.cos(a), s = Math.sin(a), piv = VELO.avant.position.x; return out.set(piv + x * c + z * s, y, -x * s + z * c); }
 function drPose(t, dt, S, e, repos = false) {
-  const V = DR.V, B = DR.os, k = x => clamp(dt * x, 0, 1), c = e.c, deb = repos ? 0 : VELO.debout, grp = repos ? 0 : VELO.groupe || 0, air = repos ? 0 : M.sorti || 0, choc = repos ? 0 : VELO.choc;
+  const V = DR.V, B = DR.os, A = drAppuis(), po = A.po, k = x => clamp(dt * x, 0, 1), c = e.c, deb = repos ? 0 : VELO.debout, grp = repos ? 0 : VELO.groupe || 0, air = repos ? 0 : M.sorti || 0, choc = repos ? 0 : VELO.choc;
   if (!repos) { DR.arret += ((e.roule ? 0 : 1) - DR.arret) * k(2.2); CY.arret = DR.arret; }
-  const arr = repos ? 0 : lisse(0, 1, DR.arret), pedale = 1 - arr;
-  dr_P.set(-.235, ASSISE + .008 * Math.abs(Math.sin(c)) * (1 - deb) * pedale, 0);
-  dr_P.lerp(dr_p.set(-.13, 1.1, -e.balance * .07), deb).lerp(dr_p.set(-.275, ASSISE - .01, 0), grp * (1 - deb)).lerp(dr_p.set(-.1, .925, .03), arr);
+  const arr = repos ? 0 : lisse(0, 1, DR.arret), pedale = 1 - arr, AS = A.sy + .08;   // AS : le bassin assis, 8 cm au-dessus du dessus de la selle
+  dr_P.set(A.sx - .015, AS + .008 * Math.abs(Math.sin(c)) * (1 - deb) * pedale, 0);
+  dr_P.lerp(dr_p.set(A.sx + .09, A.sy + .145, -e.balance * .07), deb).lerp(dr_p.set(A.sx - .055, AS - .01, 0), grp * (1 - deb)).lerp(dr_p.set(A.sx + .12, .925, .03), arr);
   dr_P.y += .05 * air - .06 * choc;
-  const th = lerp(lerp(lerp(.52, .8, deb), .98, grp * (1 - deb)), .2, arr) + .22 * choc, ro = (.05 * Math.sin(c) * (1 - deb) - e.balance * .16) * pedale;
+  const th = lerp(lerp(lerp(po.dos, po.danseuse, deb), po.groupe, grp * (1 - deb)), .2, arr) + .22 * choc, ro = (.05 * Math.sin(c) * (1 - deb) - e.balance * .16) * pedale;
   dr_Y.set(Math.sin(th), Math.cos(th) * Math.cos(ro), Math.cos(th) * Math.sin(ro));
   orienter(B.torse, dr_P, dr_Y, dr_Z); dr_X.setFromMatrixColumn(B.torse.matrix, 0);
   // la tête : au bout du cou, plus droite que le dos ; elle regarde dans le virage, son Pokémon ou toi à l'arrêt ; elle cligne des yeux
@@ -174,10 +186,10 @@ function drPose(t, dt, S, e, repos = false) {
   // les jambes : les pieds sur les pédales ; à l'arrêt, le pied du côté où le vélo penche se pose par terre
   const pied = VELO.incl >= 0 ? 1 : -1;
   for (const s of [-1, 1]) {
-    const phi = s > 0 ? c : c + Math.PI, px = -.02 - s * .17 * Math.sin(c), py = .3 - s * .17 * Math.cos(c) + .015, tf = -.08 - .14 * Math.cos(phi);
+    const phi = s > 0 ? c : c + Math.PI, px = A.px - s * A.man * Math.sin(c), py = A.py - s * A.man * Math.cos(c) + .015, tf = -.08 - .14 * Math.cos(phi);
     let fx = Math.cos(tf), fy = Math.sin(tf);
-    dr_T.set(px - fx * .095 - fy * .075, py - fy * .095 + fx * .075, s * .135);
-    if (s === pied && arr > 0) { const zs = s * .33; dr_T.lerp(dr_p.set(-.13, -zs * Math.tan(VELO.incl) + .08, zs), arr); fx = lerp(fx, 1, arr); fy = lerp(fy, 0, arr); }
+    dr_T.set(px - fx * .095 - fy * .075, py - fy * .095 + fx * .075, s * A.ped);
+    if (s === pied && arr > 0) { const zs = s * .33; dr_T.lerp(dr_p.set(A.sx + .09, -zs * Math.tan(VELO.incl) + .08, zs), arr); fx = lerp(fx, 1, arr); fy = lerp(fy, 0, arr); }
     dr_A.copy(dr_P).addScaledVector(dr_X, -s * V.hanche).addScaledVector(dr_Y, -.02);
     dr_po.set(1, .25, s * .3).normalize();
     deuxOs(B["cuisse" + s], B["tibia" + s], dr_A, dr_T, V.cuisse, V.tibia, dr_po, dr_f);
@@ -186,8 +198,8 @@ function drPose(t, dt, S, e, repos = false) {
   // les bras : des épaules aux poignées, les coudes vers l'extérieur
   for (const s of [-1, 1]) {
     dr_A.copy(dr_P).addScaledVector(dr_Y, V.epauleY).addScaledVector(dr_X, -s * V.epauleX);
-    avantVers(-.08, .99, s * .26, dr_T);
-    dr_po.set(-.55 - grp * .3, -.35, s * (1 + grp)).normalize();
+    drAvant(A.gx, A.gy, s * A.gz, dr_T);
+    dr_po.set(-.55 - grp * .3, -.35, s * (1 + grp) * po.coudes).normalize();
     deuxOs(B["bras" + s], B["avantBras" + s], dr_A, dr_T, V.bras, V.avantBras, dr_po, dr_f);
   }
 }
