@@ -1,0 +1,302 @@
+package fr.kiki.pathetico.velo;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.io.ByteArrayOutputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
+import java.util.Date;
+import java.util.Locale;
+
+/**
+ * Pathetico sur l'écran du vélo : l'essai (29/11). Une seule question : est-ce qu'on sait parler au vélo comme l'appli du fabricant ?
+ * Le port série /dev/ttyS3 à 38 400 bauds ; une trame = F0, la commande, la longueur des données, les données, puis la somme de
+ * tous les octets précédents. On lit la cadence (trame D1), on règle le niveau de résistance (B1, de 1 à 32), on voit tout passer.
+ * L'appli du fabricant (iConsole+) doit être fermée : un seul programme à la fois doit parler au vélo.
+ */
+public class Essai extends Activity {
+    static final String PORT = "/dev/ttyS3";
+    static final int BAUDS = 38400;
+    static final int NIVEAU_MAX = 32;
+
+    final Handler ui = new Handler(Looper.getMainLooper());
+    final ArrayDeque<String> journal = new ArrayDeque<>();
+    final ByteArrayOutputStream recu = new ByteArrayOutputStream();
+    volatile int fd = -1;
+    volatile boolean lecture = false;
+    int niveau = 4, niveauVelo = -1, cadence = 0, tours = -1, coeur = 0, trames = 0;
+    long derniereD1 = 0;
+    TextView tEtat, tCadence, tTours, tCoeur, tNiveau, tJournal;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        LinearLayout tout = new LinearLayout(this);
+        tout.setOrientation(LinearLayout.VERTICAL);
+        tout.setBackgroundColor(Color.rgb(0x22, 0x31, 0x5A));
+        tout.setPadding(24, 16, 24, 16);
+
+        TextView titre = texte("Pathetico · essai du vélo", 26, Color.rgb(0xF8, 0xC8, 0x38));
+        tout.addView(titre);
+        tEtat = texte("…", 18, Color.WHITE);
+        tout.addView(tEtat);
+
+        LinearLayout chiffres = new LinearLayout(this);
+        chiffres.setOrientation(LinearLayout.HORIZONTAL);
+        tCadence = bloc(chiffres, "CADENCE (tr/min)");
+        tTours = bloc(chiffres, "TOURS DE PÉDALE");
+        tCoeur = bloc(chiffres, "CŒUR");
+        tNiveau = bloc(chiffres, "NIVEAU (demandé · vélo)");
+        tout.addView(chiffres);
+
+        LinearLayout boutons = new LinearLayout(this);
+        boutons.setOrientation(LinearLayout.HORIZONTAL);
+        bouton(boutons, "Démarrer", new View.OnClickListener() { public void onClick(View v) { demarrer(); } });
+        bouton(boutons, "Niveau −", new View.OnClickListener() { public void onClick(View v) { changerNiveau(-1); } });
+        bouton(boutons, "Niveau +", new View.OnClickListener() { public void onClick(View v) { changerNiveau(+1); } });
+        bouton(boutons, "Arrêter", new View.OnClickListener() { public void onClick(View v) { envoyer(0xB0, 0); } });
+        bouton(boutons, "Demander l'état", new View.OnClickListener() { public void onClick(View v) { questions(); } });
+        bouton(boutons, "Copier le journal", new View.OnClickListener() { public void onClick(View v) { copier(); } });
+        tout.addView(boutons);
+
+        ScrollView defile = new ScrollView(this);
+        tJournal = texte("", 14, Color.rgb(0xC8, 0xD0, 0xE0));
+        tJournal.setTypeface(Typeface.MONOSPACE);
+        defile.addView(tJournal);
+        tout.addView(defile, new LinearLayout.LayoutParams(-1, 0, 1f));
+        setContentView(tout);
+        majChiffres();
+        ui.post(new Runnable() { public void run() { majChiffres(); ui.postDelayed(this, 1000); } });   // la cadence s'efface si le vélo se tait
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        ouvrir();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        fermer();   // le port n'est jamais gardé quand l'appli n'est plus à l'écran : iConsole+ peut le reprendre
+    }
+
+    /* ---------------- le port ---------------- */
+    void ouvrir() {
+        if (fd >= 0) return;
+        int r;
+        try { r = Serie.ouvrir(PORT, BAUDS); } catch (Throwable t) { etat("La partie en C ne se charge pas : " + t); return; }
+        if (r < 0) {
+            etat("Impossible d'ouvrir " + PORT + " (code " + r + (r == -13 ? " : permission refusée" : r == -2 ? " : port introuvable" : "") + ").");
+            noter("! ouverture refusée, code " + r);
+            return;
+        }
+        fd = r;
+        etat("Port " + PORT + " ouvert à " + BAUDS + " bauds. Pédale : la cadence doit bouger. Sinon, touche « Démarrer ».");
+        noter("· port ouvert");
+        lecture = true;
+        new Thread(new Runnable() { public void run() { lire(); } }, "lecture du vélo").start();
+        // comme l'appli du fabricant au démarrage : ce que le vélo sait faire, l'arrêt, le mode normal
+        questions();
+        ui.postDelayed(new Runnable() { public void run() { envoyer(0xB0, 0); envoyer(0xB4, 0); } }, 700);
+    }
+
+    void fermer() {
+        lecture = false;
+        int f = fd;
+        fd = -1;
+        if (f >= 0) { Serie.fermer(f); noter("· port fermé"); }
+    }
+
+    void lire() {
+        byte[] tampon = new byte[256];
+        while (lecture && fd >= 0) {
+            int n = Serie.lire(fd, tampon);
+            if (n < 0) { noter("! lecture : code " + n); try { Thread.sleep(300); } catch (InterruptedException e) { return; } continue; }
+            if (n == 0) continue;
+            recu.write(tampon, 0, n);
+            decouper();
+        }
+    }
+
+    /* les trames : F0, commande, longueur, données, somme */
+    void decouper() {   // (seul le fil de lecture remplit et vide « recu »)
+        byte[] b = recu.toByteArray();
+        int i = 0;
+        while (i < b.length) {
+            if ((b[i] & 0xFF) != 0xF0) { i++; continue; }
+            if (i + 3 > b.length) break;
+            int len = b[i + 2] & 0xFF, total = len + 4;
+            if (len > 60) { i++; continue; }
+            if (i + total > b.length) break;
+            int somme = 0;
+            for (int k = 0; k < total - 1; k++) somme += b[i + k];
+            if ((somme & 0xFF) != (b[i + total - 1] & 0xFF)) { i++; continue; }
+            byte[] t = new byte[total];
+            System.arraycopy(b, i, t, 0, total);
+            recue(t);
+            i += total;
+        }
+        recu.reset();
+        if (b.length - i < 512) recu.write(b, i, b.length - i);   // le début d'une trame pas encore arrivée en entier (au-delà : du bruit)
+    }
+
+    void recue(final byte[] t) {
+        final int cmd = t[1] & 0xFF;
+        ui.post(new Runnable() { public void run() {
+            trames++;
+            if (cmd == 0xD1 && t.length >= 12) {          // tours de pédale (3 octets), cadence (2), cœur (1)
+                tours = u(t[5]) << 16 | u(t[6]) << 8 | u(t[7]);
+                cadence = u(t[8]) << 8 | u(t[9]);
+                coeur = u(t[10]);
+                derniereD1 = System.currentTimeMillis();
+                if (trames % 10 == 1) noter("← " + hex(t) + "  (tours " + tours + ", cadence " + cadence + ", cœur " + coeur + ")");
+            } else {
+                if (cmd == 0xD2 || cmd == 0xA5 || cmd == 0xD8) niveauVelo = u(t[3]);
+                noter("← " + hex(t) + "  " + nom(cmd, t));
+            }
+            majChiffres();
+        } });
+    }
+
+    /* ---------------- envoyer ---------------- */
+    void envoyer(int cmd, int... donnees) {
+        byte[] t = new byte[donnees.length + 4];
+        t[0] = (byte) 0xF0; t[1] = (byte) cmd; t[2] = (byte) donnees.length;
+        for (int k = 0; k < donnees.length; k++) t[3 + k] = (byte) donnees[k];
+        int somme = 0;
+        for (int k = 0; k < t.length - 1; k++) somme += t[k];
+        t[t.length - 1] = (byte) somme;
+        if (fd < 0) { noter("! pas envoyé (port fermé) : " + hex(t)); return; }
+        int r = Serie.ecrire(fd, t);
+        noter("→ " + hex(t) + "  " + nomEnvoi(cmd, donnees) + (r < 0 ? "  ! écriture refusée, code " + r : ""));
+    }
+
+    void questions() {   // ce que l'appli du fabricant demande au démarrage (A1, A3, A7, A8, A9), puis l'état (A4) et le niveau (A5)
+        final int[] q = {0xA1, 0xA3, 0xA7, 0xA8, 0xA9, 0xA4, 0xA5};
+        for (int k = 0; k < q.length; k++) {
+            final int c = q[k];
+            ui.postDelayed(new Runnable() { public void run() { envoyer(c); } }, 80L * k);
+        }
+    }
+
+    void demarrer() {
+        envoyer(0xB0, 1);
+        ui.postDelayed(new Runnable() { public void run() { envoyer(0xB1, niveau); } }, 150);
+    }
+
+    void changerNiveau(int k) {
+        niveau = Math.max(1, Math.min(NIVEAU_MAX, niveau + k));
+        envoyer(0xB1, niveau);
+        majChiffres();
+    }
+
+    /* ---------------- l'écran ---------------- */
+    void majChiffres() {
+        boolean frais = System.currentTimeMillis() - derniereD1 < 3000;
+        tCadence.setText(frais ? String.valueOf(cadence) : "—");
+        tTours.setText(tours >= 0 ? String.valueOf(tours) : "—");
+        tCoeur.setText(coeur > 0 ? String.valueOf(coeur) : "—");
+        tNiveau.setText(niveau + " · " + (niveauVelo >= 0 ? niveauVelo : "?"));
+    }
+
+    void etat(final String s) { ui.post(new Runnable() { public void run() { tEtat.setText(s); } }); }
+
+    void noter(final String s) {
+        final String l = new SimpleDateFormat("HH:mm:ss", Locale.FRANCE).format(new Date()) + "  " + s;
+        ui.post(new Runnable() { public void run() {
+            journal.addFirst(l);
+            while (journal.size() > 60) journal.removeLast();
+            StringBuilder sb = new StringBuilder();
+            for (String x : journal) sb.append(x).append('\n');
+            tJournal.setText(sb);
+        } });
+    }
+
+    void copier() {
+        StringBuilder sb = new StringBuilder("ESSAI DU VÉLO · " + new Date() + "\ncadence " + cadence + " · tours " + tours + " · cœur " + coeur
+            + " · niveau " + niveau + " / vélo " + niveauVelo + " · trames reçues " + trames + "\n");
+        for (String x : journal) sb.append(x).append('\n');
+        ClipboardManager c = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (c != null) c.setPrimaryClip(ClipData.newPlainText("essai du vélo", sb));
+        etat("Journal copié.");
+    }
+
+    static String nom(int cmd, byte[] t) {
+        switch (cmd) {
+            case 0xD0: case 0xA4: return "(état : " + u(t[3]) + ")";
+            case 0xD2: return "(niveau du vélo : " + u(t[3]) + ")";
+            case 0xA5: return "(niveau, boutons : " + u(t[3]) + ")";
+            case 0xD8: return "(niveau demandé en Bluetooth : " + u(t[3]) + ")";
+            case 0xD4: return "(inclinaison : " + u(t[3]) + ")";
+            case 0xD5: return "(ventilateur : " + u(t[3]) + ")";
+            case 0xD6: return "(mode confirmé)";
+            case 0xE8: return "(touche : " + u(t[3]) + ")";
+            case 0xA1: case 0xA3: case 0xA7: case 0xA8: case 0xA9: return "(réglages du vélo)";
+            default: return "";
+        }
+    }
+
+    static String nomEnvoi(int cmd, int[] d) {
+        switch (cmd) {
+            case 0xB0: return d.length > 0 ? new String[]{"(arrêter)", "(démarrer)", "(pause)", "(Bluetooth allumé)", "(Bluetooth éteint)"}[Math.min(4, d[0])] : "";
+            case 0xB1: return "(niveau " + (d.length > 0 ? d[0] : "?") + ")";
+            case 0xB4: return "(mode " + (d.length > 0 ? d[0] : "?") + ")";
+            default: return "(question)";
+        }
+    }
+
+    static int u(byte x) { return x & 0xFF; }
+
+    static String hex(byte[] t) {
+        StringBuilder sb = new StringBuilder();
+        for (byte x : t) sb.append(String.format(Locale.ROOT, "%02X ", x & 0xFF));
+        return sb.toString().trim();
+    }
+
+    /* ---------------- petits outils d'écran ---------------- */
+    TextView texte(String s, int taille, int couleur) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(taille);
+        t.setTextColor(couleur);
+        return t;
+    }
+
+    TextView bloc(LinearLayout ligne, String etiquette) {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setGravity(Gravity.CENTER_HORIZONTAL);
+        b.setPadding(8, 12, 8, 12);
+        b.addView(texte(etiquette, 14, Color.rgb(0xF8, 0xC8, 0x38)));
+        TextView v = texte("—", 54, Color.WHITE);
+        v.setTypeface(Typeface.DEFAULT_BOLD);
+        b.addView(v);
+        ligne.addView(b, new LinearLayout.LayoutParams(0, -2, 1f));
+        return v;
+    }
+
+    void bouton(LinearLayout ligne, String s, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(s);
+        b.setTextSize(18);
+        b.setAllCaps(false);
+        b.setOnClickListener(l);
+        ligne.addView(b, new LinearLayout.LayoutParams(0, -2, 1f));
+    }
+}

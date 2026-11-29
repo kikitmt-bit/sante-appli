@@ -1,0 +1,40 @@
+# Pathetico sur l'écran du vélo DKN : fabrique l'appli d'essai (velo-ecran/) et la met en téléchargement, toujours à la même adresse :
+# https://github.com/kikitmt-bit/sante-appli/releases/download/velo-essai/pathetico-velo-essai.apk
+# Aucune donnée ni aucun secret dans cette appli : seulement le code de ce dépôt.
+name: Vélo (écran, essai)
+on:
+  push:
+    branches: [main]
+    paths: ["velo-ecran/**", ".github/workflows/velo-ecran.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: velo-ecran
+  cancel-in-progress: true
+jobs:
+  fabriquer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Le NDK du serveur (pour la petite partie en C)
+        run: |
+          echo "NDK_VERSION=$(basename "$ANDROID_NDK_LATEST_HOME")" >> "$GITHUB_ENV"
+          basename "$ANDROID_NDK_LATEST_HOME"
+      - name: Fabriquer l'appli
+        working-directory: velo-ecran
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/pathetico-velo-essai.apk"
+          ls -la "$RUNNER_TEMP/pathetico-velo-essai.apk"
+      - name: La mettre en téléchargement
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view velo-essai >/dev/null 2>&1 || gh release create velo-essai --title "Pathetico vélo (essai)" --notes "L'appli d'essai de l'écran du vélo DKN, refaite à chaque changement de velo-ecran/." --prerelease
+          gh release upload velo-essai "$RUNNER_TEMP/pathetico-velo-essai.apk" --clobber
