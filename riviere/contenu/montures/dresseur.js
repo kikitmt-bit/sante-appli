@@ -226,7 +226,7 @@ function drConstruire() {
     };
     const J = [[-.08, .088, .088], [-.02, .096, .098], [.12, .094, .096], [.3, .082, .084], [L1, .068, .07], [L1 + .1, .066, .07], [L1 + .26, .058, .061], [L1 + L2 - .07, .056, .058], [L1 + L2 - .07, .066, .068], [L1 + L2 - .025, .066, .068], [L1 + L2 - .025, .044, .046], [L1 + L2 + .02, .042, .044]]
       .map(r => [r[0], r[1] * g, r[2] * g]);
-    drTube(P, J, i => i === 10 ? T.blanc : i >= 7 ? T.panC : T.pan, 8);
+    drTube(P, J, i => i === 10 ? T.blanc : i >= 7 ? T.panC : T.pan, 8, {bas: true});   // (30/11) fermé en haut : jamais de trou si le haut de la cuisse sort du bassin
   }
   // les bras : un seul tube de l'épaule au poignet (manche, peau, bracelet), qui suit un peu le dos à l'épaule ; la main fermée sur la poignée
   for (const s of [-1, 1]) {
@@ -238,7 +238,7 @@ function drConstruire() {
     };
     const A = [[-.032, .048, .048], [.004, .066, .066], [.1, .066, .066], [.125, .066, .066], [.125, .07, .07], [.15, .068, .068], [.15, .05, .05], [.24, .046, .046], [L1, .043, .043], [L1 + .1, .045, .044], [L1 + L2 - .045, .036, .035],
       [L1 + L2 - .045, .042, .041], [L1 + L2 - .005, .042, .041], [L1 + L2 - .005, .034, .033], [L1 + L2 + .01, .034, .033]].map(r => [r[0], r[1] * g, r[2] * g]);
-    drTube(P, A, i => i < 3 ? T.ves : (i >= 3 && i <= 5) || (i >= 10 && i <= 12) ? T.acc : T.peau, 8);
+    drTube(P, A, i => i < 3 ? T.ves : (i >= 3 && i <= 5) || (i >= 10 && i <= 12) ? T.acc : T.peau, 8, {bas: true});   // (30/11, Kiki : un point blanc sur l'épaule) le haut de la manche est fermé : ouvert, il dépassait de l'épaule quand le bras bouge et laissait voir le dedans de la bande blanche
     P.inf = rigide(ab);
     const mn = V.main, L = L2;
     drBoule(P, 0, L + .032 * mn, .004, .044 * mn, .056 * mn, .042 * mn, T.peau, null, 9, 6);
