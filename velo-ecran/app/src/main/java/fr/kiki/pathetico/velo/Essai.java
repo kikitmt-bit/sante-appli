@@ -119,6 +119,7 @@ public class Essai extends Activity {
         final Button[] bMode = new Button[1];
         bMode[0] = bouton(reglages, "Ouverture : " + MODES[mode], new View.OnClickListener() { public void onClick(View v) {
             fermer(); mode = (mode + 1) % MODES.length; bMode[0].setText("Ouverture : " + MODES[mode]); ouvrir(); } });
+        bouton(reglages, "Observer iConsole+ (40 s)", new View.OnClickListener() { public void onClick(View v) { observer(); } });
         bouton(reglages, "Diagnostic", new View.OnClickListener() { public void onClick(View v) { diagnostic(); } });
         bouton(reglages, "Compteurs du câble", new View.OnClickListener() { public void onClick(View v) { compteurs(); } });
         bouton(reglages, "Revoir l'espion", new View.OnClickListener() { public void onClick(View v) { revoirEspion(); } });
@@ -533,6 +534,37 @@ public class Essai extends Activity {
             noter("· FIN DU DIAGNOSTIC : le journal part tout seul à Claude");
             ui.postDelayed(new Runnable() { public void run() { envoyerJournal(); } }, 800);
         } }, "diagnostic").start();
+    }
+
+    /* (v16) observer iConsole+ : notre outil « observe » (dans l'appli, libobserve.so) regarde, avec les droits d'administrateur,
+       chaque octet qu'iConsole+ écrit et lit sur le câble pendant 40 s ; notre appli lâche le câble avant, pour ne rien lui voler.
+       Pendant ce temps, Kiki fait durcir le vélo dans iConsole+ ; à la fin, le journal part tout seul à Claude. */
+    void observer() {
+        fermer();
+        final String outil = getApplicationInfo().nativeLibraryDir + "/libobserve.so";
+        final String sortie = new java.io.File(getFilesDir(), "observe.txt").getAbsolutePath();
+        noter("· OBSERVATION : notre appli a lâché le câble. Dans les 10 s, va dans iConsole+ (bouton accueil), lance une séance, pédale et "
+            + "touche + et − du guidon plusieurs fois (puis, si tu as le temps, la page FTMS). Le journal partira tout seul dans 50 s.");
+        etat("Observation lancée : va dans iConsole+, séance, pédale, + et − du guidon. Le journal partira tout seul.");
+        new Thread(new Runnable() { public void run() {
+            try {
+                Process q = Runtime.getRuntime().exec(new String[]{"su", "0", "sh", "-c", "pidof com.iconsole.tft"});
+                String p = new java.io.BufferedReader(new java.io.InputStreamReader(q.getInputStream())).readLine();
+                q.waitFor();
+                if (p == null || p.trim().isEmpty()) { noter("! iConsole+ ne tourne pas"); return; }
+                p = p.trim().split(" ")[0];
+                Thread.sleep(8000);   // le temps d'aller dans iConsole+
+                Process o = Runtime.getRuntime().exec(new String[]{"su", "0", "sh", "-c", "chmod 755 " + outil + " 2>/dev/null; " + outil + " " + p + " 40 > " + sortie + " 2>&1"});
+                o.waitFor();
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(sortie));
+                String x; int n = 0;
+                noter("· CE QU'ICONSOLE+ A ÉCRIT ET LU SUR LE CÂBLE (pid " + p + ") :");
+                while ((x = r.readLine()) != null && n++ < 500) noter("    " + x);
+                r.close();
+            } catch (Exception e) { noter("! observation : " + e); }
+            noter("· FIN DE L'OBSERVATION : le journal part tout seul à Claude");
+            ui.postDelayed(new Runnable() { public void run() { envoyerJournal(); } }, 800);
+        } }, "observation").start();
     }
 
     boolean lancer(String[] cmd, String comment) {
