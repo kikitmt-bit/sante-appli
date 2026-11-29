@@ -228,7 +228,7 @@ public class Essai extends Activity {
         new Thread(new Runnable() { public void run() { lire(); } }, "lecture du vélo").start();
         // comme l'appli du fabricant au démarrage : ce que le vélo sait faire, l'arrêt, le mode normal
         questions();
-        ui.postDelayed(new Runnable() { public void run() { envoyer(0xB0, 0); envoyer(0xB4, 0); } }, 700);
+        // (v10) plus d'« arrêter » ni de « mode 0 » à l'ouverture : ils pouvaient couper la séance lancée par iConsole+ (le vélo ne parle qu'en séance)
         ui.postDelayed(new Runnable() { public void run() {
             String b = reponses > 0 ? "OUI : le vélo a répondu " + reponses + " fois à nos questions." : "NON : le vélo n'a répondu à aucune de nos 7 questions.";
             noter("· BILAN : " + b); etat("Port ouvert. " + b + " Pédale, « Démarrer », puis « Niveau + » : ça durcit ?");
