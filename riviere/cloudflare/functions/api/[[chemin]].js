@@ -5,6 +5,10 @@
      POST /api/seance       une séance finie : déposée telle quelle dans la boîte du joueur (data/riviere/a_ranger/ de son dossier) ; le calcul
                             de la montre (montre.py, lancé toutes les quelques minutes) la range comme celles de l'appli (seances_rameur.ranger)
      POST /api/signalement  les défauts signalés (bouton ⚑) : data/riviere/signalements/ de son dossier
+     GET  /api/envoyer      (29/11, Kiki seul) une page pour envoyer un fichier depuis un appareil sans PC (l'écran du vélo DKN : l'appli
+     POST /api/fichier      iConsole+ à étudier) ; le fichier va dans la branche « fichiers » du dépôt privé (jamais data : chaque copie de data
+                            le porterait), dossier envois/. Le navigateur l'encode en base64, le serveur le fait passer sans le lire (le temps
+                            de calcul de la formule gratuite est de 10 ms) : nom et branche choisis ici, jamais par la page. 70 Mo au plus.
    Qui parle : l'adresse vérifiée par Access (jeton signé, contrôlé ici) ; Kiki = PROPRIETAIRE_ID, un ami = son identifiant (sha256 de
    « sante:<adresse> », comme app.py) s'il est inscrit (data/joueurs.json). Chacun ne lit et n'écrit que son dossier ; des autres, seulement
    leurs records et leur carte du dresseur (le classement du jour), comme dans l'appli. Jamais aucune donnée de santé.
@@ -16,6 +20,26 @@ const EQUIPE = "nameless-wood-938d.cloudflareaccess.com";                       
 const AUD = "59e3ac9e993c51033569d55497d170041e3c627c82598632865413c6528aebdb";             // l'application « Pathetico » d'Access
 const FICHIERS = {seances: "data/rameur/seances.json", autres: "data/machines/seances.json", records: "data/riviere/records.json", lien: "data/riviere/lien.json"};
 
+const BRANCHE_FICHIERS = "fichiers", FICHIER_MAX = 95e6;   // (en base64 : ~70 Mo de fichier ; GitHub en accepte 100 au plus)
+const PAGE_ENVOI = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Envoyer un fichier</title>
+<style>body{font:20px system-ui,sans-serif;background:#22315A;color:#F8F8E8;margin:0;padding:24px}main{max-width:640px;margin:auto}button,input{font:inherit}
+button{padding:.5em 1.2em;color:#fff;background:#D83830;border:3px solid #484838;border-radius:12px 5px;box-shadow:3px 3px 0 #1B2440}button:disabled{opacity:.5}
+#etat{margin-top:1em;white-space:pre-wrap}</style><main><h1>Envoyer un fichier à Claude</h1>
+<p>Choisis le fichier (par exemple dans <b>backups/apps</b>), puis touche « Envoyer ». Il va dans ton dépôt privé, nulle part ailleurs.</p>
+<p><input type="file" id="f"></p><p><button id="b">Envoyer</button></p><div id="etat"></div></main>
+<script>
+var f=document.getElementById("f"),b=document.getElementById("b"),e=document.getElementById("etat");
+b.onclick=function(){var x=f.files&&f.files[0];if(!x){e.textContent="Choisis d'abord un fichier.";return;}
+ if(x.size>70e6){e.textContent="Trop gros ("+Math.round(x.size/1e6)+" Mo, 70 au plus) : dis-le à Claude.";return;}
+ b.disabled=true;e.textContent="Lecture de « "+x.name+" » ("+(x.size/1e6).toFixed(1)+" Mo)…";
+ var r=new FileReader();r.onerror=function(){e.textContent="Impossible de lire ce fichier.";b.disabled=false;};
+ r.onload=function(){var t=String(r.result),k=t.indexOf(",");e.textContent="Envoi… (ça peut prendre une minute)";
+  var q=new XMLHttpRequest();q.open("POST","/api/fichier?nom="+encodeURIComponent(x.name));q.setRequestHeader("content-type","text/plain");
+  q.upload.onprogress=function(v){if(v.lengthComputable)e.textContent="Envoi… "+Math.round(v.loaded/v.total*100)+" %";};
+  q.onload=function(){var o={};try{o=JSON.parse(q.responseText)}catch(z){}e.textContent=o.ok?"C'est envoyé ! Tu peux le dire à Claude :\\n"+o.chemin:"Raté : "+(o.erreur||q.status);b.disabled=false;};
+  q.onerror=function(){e.textContent="L'envoi a échoué (connexion coupée ?). Réessaie.";b.disabled=false;};q.send(t.slice(k+1));};
+ r.readAsDataURL(x);};
+</script>`;
 const json = (o, statut = 200) => new Response(JSON.stringify(o), {status: statut, headers: {"content-type": "application/json; charset=utf-8", "cache-control": "no-store"}});
 const octets64url = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 const texte64url = s => new TextDecoder().decode(octets64url(s));
@@ -88,6 +112,21 @@ async function moi(qui, gh) {
   return {api: true, inscrit: true, ...donneesDuJoueur({joueur: qui.joueur, seances, autres, records, dresseur, lien: (lien || {}).lien, jour, recordsDeTous, dresseursDeTous})};
 }
 
+/* un fichier envoyé depuis la page /api/envoyer : le corps (du base64) passe tel quel vers GitHub, encadré par ce que le serveur choisit */
+async function envoyerFichier(request, env) {
+  const taille = +request.headers.get("content-length") || 0;
+  if (!request.body || taille > FICHIER_MAX) return json({erreur: taille ? "Fichier trop gros." : "Fichier vide."}, 413);
+  const nom = (new URL(request.url).searchParams.get("nom") || "fichier").normalize("NFKD").replace(/[^\w.+-]+/g, "_").slice(-80) || "fichier";
+  const chemin = `envois/${nomUnique()}-${nom}`, enc = new TextEncoder();
+  const tete = enc.encode(JSON.stringify({message: "pathetico : un fichier envoyé par Kiki", branch: BRANCHE_FICHIERS}).slice(0, -1) + ',"content":"'), fin = enc.encode('"}');
+  const {readable, writable} = new FixedLengthStream(tete.length + taille + fin.length);
+  (async () => { const w = writable.getWriter(); await w.write(tete); const r = request.body.getReader();
+    for (;;) { const {done, value} = await r.read(); if (done) break; await w.write(value); } await w.write(fin); await w.close(); })().catch(() => {});
+  const r = await fetch(`https://api.github.com/repos/${DEPOT}/contents/${chemin}`, {method: "PUT", body: readable,
+    headers: {"authorization": `Bearer ${env.GITHUB_TOKEN}`, "user-agent": "pathetico", "x-github-api-version": "2022-11-28", accept: "application/vnd.github+json", "content-type": "application/json"}});
+  return r.status === 201 || r.status === 200 ? json({ok: true, chemin: `${BRANCHE_FICHIERS} / ${chemin}`}) : json({erreur: "GitHub refuse (" + r.status + ")."}, 502);
+}
+
 export async function onRequest({request, env, params}) {
   const route = [].concat(params.chemin || []).join("/");
   if (!env.GITHUB_TOKEN) return json({erreur: "Le serveur n'est pas encore réglé (GITHUB_TOKEN)."}, 503);
@@ -96,6 +135,8 @@ export async function onRequest({request, env, params}) {
   const gh = github(env);
   try {
     const qui = await quiEst(adresse, env, gh);
+    if (route === "envoyer" && request.method === "GET") return qui.joueur === KIKI ? new Response(PAGE_ENVOI, {headers: {"content-type": "text/html; charset=utf-8", "cache-control": "no-store"}}) : json({erreur: "Réservé à Kiki."}, 403);
+    if (route === "fichier" && request.method === "POST") return qui.joueur === KIKI ? await envoyerFichier(request, env) : json({erreur: "Réservé à Kiki."}, 403);
     if (route === "moi" && request.method === "GET") return json(qui.inscrit ? await moi(qui, gh) : {api: true, inscrit: false});
     if (!qui.inscrit) return json({erreur: "Ton compte n'est pas encore inscrit à Poké Fit : relie d'abord ta montre dans l'appli."}, 403);
     if (route === "seance" && request.method === "POST") {
