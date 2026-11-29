@@ -104,6 +104,34 @@ au moins, appli ordinaire) a été envoyé par la page `/api/envoyer` de Patheti
 Idée retenue, pas encore faite (attend l'accord de Kiki) : une petite appli Android à nous sur l'écran du vélo, Pathetico en plein
 écran + le port série (cadence, niveau de résistance réglé d'après la pente et les vitesses), iConsole+ fermé pendant ce temps.
 
+**Le « faux Kinomap » (29/11, état au soir ; à reprendre dans une conversation neuve)** : `velo-ecran/` (appli Android, fabriquée
+par `.github/workflows/velo-ecran.yml`, téléchargement `…/releases/download/velo-essai/pathetico-faux-kinomap.apk`, nom de paquet
+`com.kinomap.training.embedded` : le vrai Kinomap est désinstallé). Ce qu'on sait :
+- **les droits administrateur sont libres** sur l'écran : `su 0 sh -c "…"` marche pour toute appli, sans rien demander ; SELinux
+  « Permissive ». `/dev/ttyS3` n'est qu'un lien vers **`/dev/ttyS1`** (UART MediaTek mt8365, `ST16650V2`) ; broche `uart_power` (478) haute ;
+  seuls iConsole+ (`com.iconsole.tft`) et notre appli ouvrent ce câble ;
+- **lire marche** : pendant une séance d'iConsole+, le vélo envoie `D1` (tours, cadence, cœur) et `D7 01 00` chaque seconde ; les
+  touches du guidon arrivent toujours (`E8`) ; hors séance, rien d'autre ;
+- **nos ordres n'ont jamais eu d'effet** (`B1` niveau, `EA 01 p` pente, `B0 03` FTMS), même ouverts avec la bibliothèque d'iConsole+
+  (`libFly_SerialPort2.so` prise sur le vélo, AppId = MD5(paquet + « speng2021 »)) ; pourtant ils partent bien (compteur `tx` de
+  `/proc/tty/driver/serial` : +33 octets pour 33 envoyés) et le vélo ne renvoie rien (`rx` inchangé). iConsole+ ne reçoit pas non
+  plus de réponse à ses questions de réglages (A1…A9) : ce silence-là est normal ;
+- **pièges qui ont faussé les essais** : toucher la tuile KINOMAP fait lâcher le câble à iConsole+ (`setSerialPortEnabled(false)`) :
+  ensuite ses séances n'affichent plus rien et ne durcissent plus, jusqu'au redémarrage du vélo ; et notre appli qui prend le câble
+  vole les réponses du vélo à iConsole+, dont la file d'ordres (un ordre à la fois, attend la réponse) reste bloquée. Depuis la v20,
+  l'appli ne prend le câble qu'au bouton « Prendre le câble » ; pour un essai, l'ouvrir **par ES Explorateur**, pas par la tuile ;
+- **l'outil d'observation** (`velo-ecran/app/src/main/jni/observe.c`, compilé à part dans le workflow, rangé en `libobserve.so`,
+  lancé en root par « Observer iConsole+ (75 s) ») s'accroche à iConsole+ (ptrace) et note chaque `write` / `read` / `ioctl` sur
+  le câble, dans `observe.txt` (joint au journal envoyé) ; v21 : détaché de l'appli, point d'étape toutes les 10 s. **Prochaine
+  étape : une observation réussie pendant une vraie séance où + et − durcissent**, puis comparer octet par octet avec nos envois ;
+- **le journal arrive sans photo** : « Envoyer le journal à Claude » ouvre `pathetico.pages.dev/api/envoyer#texte=…`, qui le dépose
+  dans la branche `fichiers` du dépôt privé (`envois/*-journal-velo.txt`) ;
+- ce que le code d'iConsole+ dit encore : `A7` porte « contrôle manuel » (octet 8) ; en contrôle manuel iConsole+ n'envoie jamais
+  `B1` ; en séance, une touche fait `setLoadLevel` → `B1` ; la page FTMS d'iConsole+ ignore les touches du guidon ; dans le mode FTMS,
+  le boîtier envoie `D8` (niveau voulu) et iConsole+ répond par `B1`.
+Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole+, la pente marche), l'écran du PC affiché sur le vélo
+(Moonlight / Sunshine, lanceur `velo-ecran/cast` sous l'icône télé de la page FTMS), vitesses à l'écran du jeu.
+
 Ce que fait le jeu (`jeu/capteurs.js`) :
 - il lit ce que le vélo dit savoir faire (Fitness Machine Feature 0x2ACC, plages de résistance 0x2AD6 et de puissance 0x2AD8),
   écoute les réponses du point de commande (0x2AD9) et les statuts (0x2ADA), lit fabricant et modèle (0x180A) ;
