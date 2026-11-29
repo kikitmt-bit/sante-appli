@@ -95,6 +95,18 @@ public class Essai extends Activity {
         bouton(boutons, "Copier le journal", new View.OnClickListener() { public void onClick(View v) { copier(); } });
         tout.addView(boutons);
 
+        // (v9) la pente (commande EA 01 p, celle d'iConsole+ sur la page FTMS) : sur ce vélo en « contrôle manuel », c'est elle qui durcit
+        LinearLayout pentes = new LinearLayout(this);
+        pentes.setOrientation(LinearLayout.HORIZONTAL);
+        bouton(pentes, "Pente −1", new View.OnClickListener() { public void onClick(View v) { changerPente(-1); } });
+        bouton(pentes, "Pente +1", new View.OnClickListener() { public void onClick(View v) { changerPente(+1); } });
+        bouton(pentes, "Pente +5", new View.OnClickListener() { public void onClick(View v) { changerPente(+5); } });
+        bouton(pentes, "Pente 0", new View.OnClickListener() { public void onClick(View v) { changerPente(-pente); } });
+        tPente = texte("PENTE : 0", 26, Color.rgb(0xF8, 0xC8, 0x38));
+        tPente.setGravity(Gravity.CENTER);
+        pentes.addView(tPente, new LinearLayout.LayoutParams(0, -2, 1.4f));
+        tout.addView(pentes);
+
         // (v4) les vrais réglages d'Android, qu'iConsole+ cache : une appli peut les ouvrir elle-même
         LinearLayout reglages = new LinearLayout(this);
         reglages.setOrientation(LinearLayout.HORIZONTAL);
@@ -306,6 +318,14 @@ public class Essai extends Activity {
         ui.postDelayed(new Runnable() { public void run() { envoyer(codeNiveau, niveau); } }, 150);
     }
 
+    int pente = 0;
+    TextView tPente;
+    void changerPente(int k) {
+        pente = Math.max(-20, Math.min(50, pente + k));
+        envoyer(0xEA, 1, pente & 0xFF);
+        tPente.setText("PENTE : " + pente);
+    }
+
     void changerNiveau(int k) {
         niveau = Math.max(1, Math.min(NIVEAU_MAX, niveau + k));
         envoyer(codeNiveau, niveau);
@@ -443,7 +463,11 @@ public class Essai extends Activity {
             case 0xD5: return "(ventilateur : " + u(t[3]) + ")";
             case 0xD6: return "(mode confirmé)";
             case 0xE8: return "(touche : " + u(t[3]) + ")";
-            case 0xA1: case 0xA3: case 0xA7: case 0xA8: case 0xA9: return "(réglages du vélo)";
+            case 0xA3: return "(niveau max du vélo : " + u(t[3]) + ")";
+            case 0xA7: return t.length > 9 ? "(CONTRÔLE MANUEL : " + (u(t[8]) == 1 ? "OUI, le vélo choisit lui-même sa résistance" : "non") + " · inclinaison " + (u(t[5]) == 1 ? "oui" : "non") + ")" : "(réglages)";
+            case 0xA8: return "(FTMS : " + (u(t[3]) == 1 ? "oui" : "non") + ")";
+            case 0xA9: return "(PENTE : " + (u(t[3]) == 1 ? "oui, le vélo suit une pente" : "non") + ")";
+            case 0xA1: return "(identité du vélo)";
             default: return "";
         }
     }
@@ -453,6 +477,7 @@ public class Essai extends Activity {
             case 0xB0: return d.length > 0 ? new String[]{"(arrêter)", "(démarrer)", "(pause)", "(Bluetooth allumé)", "(Bluetooth éteint)"}[Math.min(4, d[0])] : "";
             case 0xB1: case 0xB2: return "(niveau " + (d.length > 0 ? d[0] : "?") + ", code " + Integer.toHexString(cmd).toUpperCase(Locale.ROOT) + ")";
             case 0xB4: return "(mode " + (d.length > 0 ? d[0] : "?") + ")";
+            case 0xEA: return "(pente " + (d.length > 1 ? (byte) d[1] : "?") + ")";
             default: return "(question)";
         }
     }
