@@ -8,8 +8,8 @@
      GET  /api/envoyer      (29/11, Kiki seul) une page pour envoyer un fichier depuis un appareil sans PC (l'écran du vélo DKN : l'appli
      POST /api/fichier      iConsole+ à étudier) ; le fichier va dans la branche « fichiers » du dépôt privé (jamais data : chaque copie de data
                             le porterait), dossier envois/. Le navigateur l'encode en base64, le serveur le fait passer sans le lire (le temps
-                            de calcul de la formule gratuite est de 10 ms) : nom et branche choisis ici, jamais par la page. Au-delà de ~39 Mo, la page
-                            envoie des morceaux (« nom.partie1sur6 »…), à recoller dans l'ordre ; 800 Mo au plus.
+                            de calcul de la formule gratuite est de 10 ms) : nom et branche choisis ici, jamais par la page. Au-delà de ~15 Mo, la page
+                            envoie des morceaux (GitHub a refusé 39 Mo : 403) (« nom.partie1sur6 »…), à recoller dans l'ordre ; 800 Mo au plus.
    Qui parle : l'adresse vérifiée par Access (jeton signé, contrôlé ici) ; Kiki = PROPRIETAIRE_ID, un ami = son identifiant (sha256 de
    « sante:<adresse> », comme app.py) s'il est inscrit (data/joueurs.json). Chacun ne lit et n'écrit que son dossier ; des autres, seulement
    leurs records et leur carte du dresseur (le classement du jour), comme dans l'appli. Jamais aucune donnée de santé.
@@ -32,7 +32,7 @@ button{padding:.5em 1.2em;color:#fff;background:#D83830;border:3px solid #484838
 var f=document.getElementById("f"),b=document.getElementById("b"),e=document.getElementById("etat");
 b.onclick=function(){var x=f.files&&f.files[0];if(!x){e.textContent="Choisis d'abord un fichier.";return;}
  if(x.size>800e6){e.textContent="Trop gros ("+Math.round(x.size/1e6)+" Mo, 800 au plus) : dis-le à Claude.";return;}
- b.disabled=true;var morceau=786432,piece=morceau*50,n=Math.max(1,Math.ceil(x.size/piece)),k=0,faits=[];
+ b.disabled=true;var morceau=786432,piece=morceau*20,n=Math.max(1,Math.ceil(x.size/piece)),k=0,faits=[],essai=0;
  function rate(m){e.textContent="Impossible de lire ce fichier ("+m+"). Essaie de le choisir autrement (voir Claude).";b.disabled=false;}
  function unePiece(){var debut=k*piece,fin=Math.min(x.size,debut+piece),pos=debut,parts=[],nom=n>1?x.name+".partie"+(k+1)+"sur"+n:x.name;
   function suivant(){if(pos>=fin)return envoyer();e.textContent=(n>1?"Morceau "+(k+1)+" sur "+n+" · ":"")+"lecture… "+Math.round((pos-debut)/(fin-debut)*100)+" %";
@@ -42,8 +42,9 @@ b.onclick=function(){var x=f.files&&f.files[0];if(!x){e.textContent="Choisis d'a
   function envoyer(){var q=new XMLHttpRequest();q.open("POST","/api/fichier?nom="+encodeURIComponent(nom));q.setRequestHeader("content-type","text/plain");
    q.upload.onprogress=function(v){if(v.lengthComputable)e.textContent=(n>1?"Morceau "+(k+1)+" sur "+n+" · ":"")+"envoi… "+Math.round(v.loaded/v.total*100)+" %";};
    q.onload=function(){var o={};try{o=JSON.parse(q.responseText)}catch(z){}
-    if(!o.ok){e.textContent="Raté"+(n>1?" au morceau "+(k+1)+" sur "+n:"")+" : "+(o.erreur||q.status)+". Réessaie.";b.disabled=false;return;}
-    faits.push(o.chemin);k++;if(k<n)return unePiece();
+    if(!o.ok){if(essai<3){essai++;e.textContent="GitHub refuse"+(n>1?" le morceau "+(k+1):"")+" ("+(o.erreur||q.status)+") : nouvel essai "+essai+" sur 3 dans 15 s…";return setTimeout(envoyer,15000);}
+     e.textContent="Raté"+(n>1?" au morceau "+(k+1)+" sur "+n:"")+" : "+(o.erreur||q.status)+". Dis-le à Claude.";b.disabled=false;return;}
+    essai=0;faits.push(o.chemin);k++;if(k<n)return setTimeout(unePiece,3000);
     e.textContent="C'est envoyé ! Tu peux le dire à Claude :\\n"+faits.join("\\n");b.disabled=false;};
    q.onerror=function(){e.textContent="L'envoi a échoué (connexion coupée ?). Réessaie.";b.disabled=false;};q.send(new Blob(parts,{type:"text/plain"}));}
   suivant();}
