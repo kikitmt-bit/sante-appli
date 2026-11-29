@@ -1,0 +1,31 @@
+// Le lanceur de la « télé » de la page FTMS d'iConsole+ (29/11, idée de Kiki) : l'icône télé lance l'appli qui s'appelle
+// com.boqun.aircast (BQ Cast screen), sans rien vérifier d'autre, et le FTMS reste allumé. Cette mini-appli porte ce nom (l'autre doit
+// d'abord être désinstallée) et ouvre Pathetico dans Chrome, qui se relie en Bluetooth au boîtier du vélo.
+plugins {
+    id("com.android.application")
+}
+
+android {
+    namespace = "fr.kiki.pathetico.lanceur"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.boqun.aircast"
+        minSdk = 21
+        targetSdk = 28
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionName = "lanceur " + (System.getenv("GITHUB_RUN_NUMBER") ?: "local")
+    }
+    signingConfigs {
+        create("essai") {
+            storeFile = file("../app/essai.jks"); storePassword = "pathetico"; keyAlias = "essai"; keyPassword = "pathetico"
+        }
+    }
+    buildTypes {
+        getByName("debug") { signingConfig = signingConfigs.getByName("essai") }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+    }
+}

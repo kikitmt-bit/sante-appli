@@ -5,4 +5,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "pathetico-velo"
-include(":app")
+include(":app", ":cast")
