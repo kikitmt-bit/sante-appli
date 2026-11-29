@@ -168,7 +168,7 @@ public class Essai extends Activity {
         relireJournal();
         String version = "?";
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { }
-        noter("· APPLI OUVERTE (v25, " + version + ", programme " + android.os.Process.myPid() + ")");
+        noter("· APPLI OUVERTE (v26, " + version + ", programme " + android.os.Process.myPid() + ")");
         majChiffres();
         ui.post(new Runnable() { public void run() { majChiffres(); majCable(); ui.postDelayed(this, 1000); } });
         chercherPorts();

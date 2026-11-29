@@ -48,6 +48,7 @@ static struct { int tid, dedans, nr; long a0, a1, a2; } fils[MAXF];
 static int nfils = 0, pid, memfd = -1;
 static const char *motif = "/dev/tty";
 static struct timespec t0;
+static int enfant = 0;
 static long nfionread = 0, narrets = 0, nregs_rate = 0, ncable = 0, nautres = 0;
 
 static int trouver(int tid, int creer) {
@@ -162,7 +163,7 @@ int main(int argc, char **argv) {
     if (fork() > 0) _exit(0);          /* (v21) détaché de l'appli : Android peut l'arrêter sans arrêter l'observation */
     setsid();
     { time_t h = time(NULL); char t[64]; strftime(t, sizeof t, "%d/%m %H:%M:%S", localtime(&h));
-      printf("· observe v25, lancé le %s, programme %d, %d s, fichiers suivis : « %s »\n", t, pid, duree, motif); }
+      printf("· observe v26, lancé le %s, programme %d, %d s, fichiers suivis : « %s »\n", t, pid, duree, motif); }
     sortirDuGroupe();
     clock_gettime(CLOCK_MONOTONIC, &t0);
     struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = reveil;   /* sans SA_RESTART : l'alarme interrompt l'attente */
@@ -186,6 +187,21 @@ int main(int argc, char **argv) {
             dernier_point = ecoule;
             printf("· %d s : %ld arrêts sur un appel système vus, %ld sur le câble, %ld registres illisibles, %d fils suivis\n",
                    ecoule, narrets, ncable, nregs_rate, vivants());
+            /* (v26) à 30 s (la tablette est alors reliée) : le Bluetooth de l'écran, pour savoir qui fait le FTMS : Android
+               (iConsole+) ou le boîtier du vélo */
+            if (ecoule == 30 && enfant == 0) {
+                fflush(stdout);
+                enfant = fork();
+                if (enfant == 0) {
+                    execl("/system/bin/sh", "sh", "-c",
+                        "echo '· BLUETOOTH DE L ÉCRAN (dumpsys bluetooth_manager, à 30 s) :'; "
+                        "settings get global bluetooth_on | sed 's/^/BT> bluetooth_on = /'; "
+                        "dumpsys bluetooth_manager 2>&1 | head -45 | sed 's/^/BT> /'; "
+                        "dumpsys bluetooth_manager 2>&1 | grep -iE 'advertis|gatt|server|iconsole|connected|le scan|client|1826|ftms|app' | head -80 | sed 's/^/BT* /'; "
+                        "echo '· fin du Bluetooth de l écran'", (char *) NULL);
+                    _exit(1);
+                }
+            }
         }
         if (sonne) {   /* (v19) fini : on s'arrête tout net, le noyau décroche alors lui-même tous les fils du programme observé */
             printf("· fin de l'observation (%ld questions « combien d'octets à lire ? » non notées)\n", nfionread);
@@ -194,7 +210,8 @@ int main(int argc, char **argv) {
         }
         int st, tid = waitpid(-1, &st, __WALL);
         if (tid < 0) { if (errno == EINTR) continue; break; }
-        int i = trouver(tid, 1);                        /* un fil né pendant l'observation s'ajoute ici */
+        if (tid == enfant) continue;                    /* (v26) notre petit relevé du Bluetooth, pas un fil d'iConsole+ */
+        int i = trouver(tid, 1);                       /* un fil né pendant l'observation s'ajoute ici */
         if (WIFEXITED(st) || WIFSIGNALED(st)) { if (i >= 0) fils[i].tid = 0; continue; }
         if (!WIFSTOPPED(st)) continue;
         if (i < 0) { ptrace(PTRACE_DETACH, tid, 0, 0); continue; }
