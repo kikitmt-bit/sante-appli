@@ -30,8 +30,9 @@ jobs:
         working-directory: velo-ecran
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/pathetico-velo-essai.apk"
+          ./gradlew --no-daemon :app:assembleEssaiDebug :app:assembleKinoDebug :cast:assembleDebug
+          cp app/build/outputs/apk/essai/debug/app-essai-debug.apk "$RUNNER_TEMP/pathetico-velo-essai.apk"
+          cp app/build/outputs/apk/kino/debug/app-kino-debug.apk "$RUNNER_TEMP/pathetico-faux-kinomap.apk"
           cp cast/build/outputs/apk/debug/cast-debug.apk "$RUNNER_TEMP/pathetico-tele-ftms.apk"
           ls -la "$RUNNER_TEMP"/*.apk
       - name: La mettre en téléchargement
@@ -39,4 +40,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view velo-essai >/dev/null 2>&1 || gh release create velo-essai --title "Pathetico vélo (essai)" --notes "L'appli d'essai de l'écran du vélo DKN, refaite à chaque changement de velo-ecran/." --prerelease
-          gh release upload velo-essai "$RUNNER_TEMP/pathetico-velo-essai.apk" "$RUNNER_TEMP/pathetico-tele-ftms.apk" --clobber
+          gh release upload velo-essai "$RUNNER_TEMP/pathetico-velo-essai.apk" "$RUNNER_TEMP/pathetico-tele-ftms.apk" "$RUNNER_TEMP/pathetico-faux-kinomap.apk" --clobber

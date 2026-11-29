@@ -41,10 +41,11 @@ public class Essai extends Activity {
     int niveau = 4, niveauVelo = -1, cadence = 0, tours = -1, coeur = 0, trames = 0;
     long derniereD1 = 0, octets = 0;
     final StringBuilder bruts = new StringBuilder();
-    volatile boolean devant = false, rappele = false;
+    volatile boolean devant = false;
     String[] ports = {};
     int iPort = 0;
-    TextView tBruts;
+    TextView tBruts, tGuidon;
+    int appuis = 0;
     Button bPort;
     TextView tEtat, tCadence, tTours, tCoeur, tNiveau, tJournal;
 
@@ -64,6 +65,8 @@ public class Essai extends Activity {
         tBruts = texte("Octets reçus du vélo : 0", 16, Color.rgb(0x9F, 0xE8, 0xA8));
         tBruts.setTypeface(Typeface.MONOSPACE);
         tout.addView(tBruts);
+        tGuidon = texte("Guidon : aucun appui vu", 22, Color.rgb(0xF8, 0xC8, 0x38));
+        tout.addView(tGuidon);
 
         LinearLayout chiffres = new LinearLayout(this);
         chiffres.setOrientation(LinearLayout.HORIZONTAL);
@@ -129,20 +132,15 @@ public class Essai extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        devant = false;   // (v2) le port reste ouvert derrière : on peut aller toucher KINOMAP dans iConsole+ pour qu'il lâche le câble
+        devant = false;
     }
 
-    /* retour = l'appli passe derrière sans se fermer (« Lâcher le vélo » pour fermer), et (v3, Kiki : depuis Kinomap, le retour mène
-       toujours à iConsole+) elle revient d'elle-même devant au bout de 25 s : le temps d'aller toucher KINOMAP dans le menu Média */
+    /* (29/11, « faux Kinomap ») l'appli ne garde plus le câble quand elle n'est plus à l'écran : iConsole+ le reprend sans être gêné
+       (le 29/11, l'essai laissé ouvert derrière avait bloqué le FTMS jusqu'au redémarrage) */
     @Override
-    public void onBackPressed() {
-        moveTaskToBack(true);
-        noter("· derrière : retour devant dans 25 s (touche KINOMAP dans Média d'ici là)" + (parDessus() ? "" : " ; sans l'autorisation « par-dessus », Android risque de l'empêcher"));
-        ui.postDelayed(new Runnable() { public void run() {
-            if (devant) return;
-            noter("· 25 s passées : je reviens devant");
-            startActivity(new android.content.Intent(Essai.this, Essai.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
-        } }, 25000);
+    protected void onStop() {
+        super.onStop();
+        fermer();
     }
 
     @Override
@@ -188,9 +186,9 @@ public class Essai extends Activity {
             return;
         }
         fd = r;
-        etat("Port " + PORT + " ouvert à " + BAUDS + " bauds. Pédale : la cadence doit bouger. Sinon : « Démarrer » ; ou retour, puis KINOMAP dans iConsole+.");
+        etat("Port " + PORT + " ouvert à " + BAUDS + " bauds. Pédale : la cadence doit bouger. Sinon, touche « Démarrer ». Puis + et − du guidon.");
         noter("· port ouvert");
-        lecture = true; rappele = false;
+        lecture = true;
         new Thread(new Runnable() { public void run() { lire(); } }, "lecture du vélo").start();
         // comme l'appli du fabricant au démarrage : ce que le vélo sait faire, l'arrêt, le mode normal
         questions();
@@ -248,10 +246,6 @@ public class Essai extends Activity {
         final int cmd = t[1] & 0xFF;
         ui.post(new Runnable() { public void run() {
             trames++;
-            if (!devant && !rappele) {   // (v2) le vélo parle et l'appli est derrière (iConsole+ vient de lâcher le câble) : on revient devant
-                rappele = true;
-                startActivity(new android.content.Intent(Essai.this, Essai.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
-            }
             if (cmd == 0xD1 && t.length >= 12) {          // tours de pédale (3 octets), cadence (2), cœur (1)
                 tours = u(t[5]) << 16 | u(t[6]) << 8 | u(t[7]);
                 cadence = u(t[8]) << 8 | u(t[9]);
@@ -260,6 +254,10 @@ public class Essai extends Activity {
                 if (trames % 10 == 1) noter("← " + hex(t) + "  (tours " + tours + ", cadence " + cadence + ", cœur " + coeur + ")");
             } else {
                 if (cmd == 0xD2 || cmd == 0xA5 || cmd == 0xD8) niveauVelo = u(t[3]);
+                if (cmd == 0xE8 || cmd == 0xA5) {   // une touche du guidon (E8), ou le niveau changé par les boutons (A5)
+                    appuis++;
+                    tGuidon.setText("Guidon : " + appuis + " appui(s) · dernier : " + (cmd == 0xE8 ? "touche " + u(t[3]) : "niveau " + u(t[3]) + " (boutons)"));
+                }
                 noter("← " + hex(t) + "  " + nom(cmd, t));
             }
             majChiffres();

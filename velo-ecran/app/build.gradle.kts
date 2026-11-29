@@ -26,6 +26,15 @@ android {
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("essai") }
     }
+    // (29/11) deux versions de la même appli : l'essai, et le « faux Kinomap » qui porte le nom de l'appli Kinomap de l'écran : quand on
+    // touche la tuile KINOMAP dans le menu Média d'iConsole+, iConsole+ lâche le câble du vélo et lance l'appli de ce nom (le vrai
+    // Kinomap doit d'abord être désinstallé ; sa copie est sur le vélo, dans backups/apps)
+    buildFeatures { resValues = true }
+    flavorDimensions += "nom"
+    productFlavors {
+        create("essai") { dimension = "nom"; applicationId = "fr.kiki.pathetico.velo"; resValue("string", "nom_appli", "Pathetico vélo (essai)") }
+        create("kino") { dimension = "nom"; applicationId = "com.kinomap.training.embedded"; resValue("string", "nom_appli", "Pathetico vélo (tuile Kinomap)") }
+    }
     externalNativeBuild {
         ndkBuild { path = file("src/main/jni/Android.mk") }
     }
