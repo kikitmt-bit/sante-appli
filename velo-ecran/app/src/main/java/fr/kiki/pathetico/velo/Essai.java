@@ -137,6 +137,7 @@ public class Essai extends Activity {
         LinearLayout jl = new LinearLayout(this);
         jl.setOrientation(LinearLayout.HORIZONTAL);
         bouton(jl, "Envoyer le journal à Claude", new View.OnClickListener() { public void onClick(View v) { envoyerJournal(); } });
+        bouton(jl, "Prendre le câble", new View.OnClickListener() { public void onClick(View v) { ouvrir(); } });
         bouton(jl, "Observer iConsole+ (75 s)", new View.OnClickListener() { public void onClick(View v) { observer(); } });
         final ScrollView haut = new ScrollView(this);
         haut.addView(tout);
@@ -163,7 +164,9 @@ public class Essai extends Activity {
     protected void onResume() {
         super.onResume();
         devant = true;
-        ouvrir();
+        // (v20) plus d'ouverture du câble toute seule : notre appli volait les réponses du vélo à iConsole+, dont la file d'ordres
+        // restait bloquée jusqu'au redémarrage (29/11). Le câble ne s'ouvre plus qu'au bouton « Prendre le câble ».
+        etat("Notre appli ne touche pas au câble : iConsole+ marche normalement. « Prendre le câble » seulement pour un essai.");
         noter("· Android " + android.os.Build.VERSION.RELEASE + " (API " + android.os.Build.VERSION.SDK_INT + "), " + android.os.Build.MODEL
             + " · autorisation « par-dessus » : " + (parDessus() ? "oui" : "non"));
     }
