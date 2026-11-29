@@ -101,20 +101,18 @@ int main(int argc, char **argv) {
     closedir(d);
     printf("· observation de %d fils pendant %d s\n", nfils, duree);
     alarm(duree);
-    int fini = 0;
     while (vivants() > 0) {
-        if (sonne && !fini) {
-            fini = 1;
-            for (int i = 0; i < nfils; i++) if (fils[i].tid) ptrace(PTRACE_INTERRUPT, fils[i].tid, 0, 0);
-            alarm(5);                                   /* au pire, dans 5 s on s'arrête : le noyau décroche le reste */
-        } else if (sonne > 1) break;
+        if (sonne) {   /* (v19) fini : on s'arrête tout net, le noyau décroche alors lui-même tous les fils du programme observé */
+            printf("· fin de l'observation (%ld questions « combien d'octets à lire ? » non notées)\n", nfionread);
+            fflush(stdout);
+            _exit(0);
+        }
         int st, tid = waitpid(-1, &st, __WALL);
         if (tid < 0) { if (errno == EINTR) continue; break; }
         int i = trouver(tid, 1);                        /* un fil né pendant l'observation s'ajoute ici */
         if (WIFEXITED(st) || WIFSIGNALED(st)) { if (i >= 0) fils[i].tid = 0; continue; }
         if (!WIFSTOPPED(st)) continue;
         if (i < 0) { ptrace(PTRACE_DETACH, tid, 0, 0); continue; }
-        if (fini) { ptrace(PTRACE_DETACH, tid, 0, 0); fils[i].tid = 0; continue; }
         int sig = WSTOPSIG(st), ev = st >> 16;
         if (sig == (SIGTRAP | 0x80)) {
             struct regs_arm r;
