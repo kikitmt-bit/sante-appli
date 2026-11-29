@@ -42,7 +42,7 @@ struct regs_arm { unsigned long uregs[18]; };
 static struct { int tid, dedans, nr; long a0, a1, a2; } fils[MAXF];
 static int nfils = 0, pid, memfd = -1;
 static struct timespec t0;
-static long nfionread = 0;
+static long nfionread = 0, narrets = 0, nregs_rate = 0, ncable = 0;
 
 static int trouver(int tid, int creer) {
     for (int i = 0; i < nfils; i++) if (fils[i].tid == tid) return i;
@@ -78,7 +78,8 @@ static void accrocher(int tid) {
 }
 
 static volatile sig_atomic_t sonne = 0;
-static void reveil(int s) { (void) s; sonne++; }
+static int duree_totale = 0, ecoule = 0;
+static void reveil(int s) { (void) s; ecoule += 10; if (ecoule >= duree_totale) sonne++; else alarm(10); }
 
 static int vivants(void) { int n = 0; for (int i = 0; i < nfils; i++) if (fils[i].tid) n++; return n; }
 
@@ -87,6 +88,9 @@ int main(int argc, char **argv) {
     pid = atoi(argv[1]);
     int duree = atoi(argv[2]);
     setvbuf(stdout, NULL, _IOLBF, 0);
+    signal(SIGHUP, SIG_IGN);
+    if (fork() > 0) _exit(0);          /* (v21) détaché de l'appli : Android peut l'arrêter sans arrêter l'observation */
+    setsid();
     clock_gettime(CLOCK_MONOTONIC, &t0);
     struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = reveil;   /* sans SA_RESTART : l'alarme interrompt l'attente */
     sigaction(SIGALRM, &sa, NULL);
@@ -100,8 +104,15 @@ int main(int argc, char **argv) {
     while ((e = readdir(d))) if (e->d_name[0] != '.') accrocher(atoi(e->d_name));
     closedir(d);
     printf("· observation de %d fils pendant %d s\n", nfils, duree);
-    alarm(duree);
+    duree_totale = duree;
+    alarm(10);
+    int dernier_point = 0;
     while (vivants() > 0) {
+        if (ecoule != dernier_point) {
+            dernier_point = ecoule;
+            printf("· %d s : %ld arrêts sur un appel système vus, %ld sur le câble, %ld registres illisibles, %d fils suivis\n",
+                   ecoule, narrets, ncable, nregs_rate, vivants());
+        }
         if (sonne) {   /* (v19) fini : on s'arrête tout net, le noyau décroche alors lui-même tous les fils du programme observé */
             printf("· fin de l'observation (%ld questions « combien d'octets à lire ? » non notées)\n", nfionread);
             fflush(stdout);
@@ -115,12 +126,14 @@ int main(int argc, char **argv) {
         if (i < 0) { ptrace(PTRACE_DETACH, tid, 0, 0); continue; }
         int sig = WSTOPSIG(st), ev = st >> 16;
         if (sig == (SIGTRAP | 0x80)) {
+            narrets++;
             struct regs_arm r;
             if (ptrace(PTRACE_GETREGS, tid, 0, &r) == 0) {
                 if (!fils[i].dedans) {
                     fils[i].dedans = 1; fils[i].nr = r.uregs[7];
                     fils[i].a0 = r.uregs[0]; fils[i].a1 = r.uregs[1]; fils[i].a2 = r.uregs[2];
                     int nr = fils[i].nr;
+                    if ((nr == 4 || nr == 54 || nr == 3) && estCable(fils[i].a0)) ncable++;
                     if ((nr == 4 || nr == 54) && estCable(fils[i].a0)) {
                         if (nr == 4) { printf("%6ld ms  fil %d  ÉCRIT %ld octets :", ms(), tid, fils[i].a2); octets(fils[i].a1, fils[i].a2); printf("\n"); }
                         else if (fils[i].a1 == 0x541B) nfionread++;
@@ -133,6 +146,7 @@ int main(int argc, char **argv) {
                     else if (fils[i].nr == 4 && res < 0 && estCable(fils[i].a0)) printf("%6ld ms  fil %d  écriture refusée : %ld\n", ms(), tid, res);
                 }
             }
+            else nregs_rate++;
             ptrace(PTRACE_SYSCALL, tid, 0, 0);
         } else if (ev == PTRACE_EVENT_STOP || ev == 3 /* PTRACE_EVENT_CLONE */) {
             fils[i].dedans = 0;
