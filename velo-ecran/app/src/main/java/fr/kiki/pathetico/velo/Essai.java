@@ -468,15 +468,6 @@ public class Essai extends Activity {
                 r.close();
             } catch (Exception e) { sb.append("(illisible)\n"); }
         }
-        java.io.File fo = new java.io.File(getFilesDir(), "observe.txt");
-        if (fo.exists()) {
-            sb.append("\n— DERNIÈRE OBSERVATION D'ICONSOLE+ (" + new Date(fo.lastModified()) + ") —\n");
-            try {
-                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(fo));
-                String x; int n = 0; while ((x = r.readLine()) != null && n++ < 1500) sb.append(x).append('\n');
-                r.close();
-            } catch (Exception e) { sb.append("(illisible)\n"); }
-        }
         java.io.File f = new java.io.File(getFilesDir(), "espion.txt");
         if (f.exists()) {
             sb.append("\n— DERNIER ESPION —\n");
