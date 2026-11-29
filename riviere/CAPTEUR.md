@@ -145,6 +145,16 @@ allée au bout ou non). **« Essai de l'observation (15 s) »** : un fil de notr
 0,3 s, l'outil observe notre appli en ne suivant que ce fichier ; verdict RÉUSSI / RATÉ dans le journal. Marche à suivre : ouvrir
 l'appli par ES Explorateur → Essai (rester dessus) → si réussi, Observer iConsole+ → iConsole+, Média une seconde, séance, pédaler,
 + et − → revenir par ES Explorateur → Envoyer le journal.
+**1re observation réussie (30/11, 00 h 13, v22 ; journal `envois/20261129231454-…-journal-velo.txt`)** : l'outil est resté en vie,
+sorti du groupe de l'appli, 90 s au bout. Pendant une séance ordinaire avec + et − du guidon, **iConsole+ n'a écrit qu'une trame
+de tout le temps, avant la séance : `F0 B0 01 00 A1`** (B0 00) ; le vélo répond `D0 01 00`, puis `D0 01 01` quand on pédale,
+`D2 01 01` (niveau 1), `D9 03 01 00 00` (trois fois), puis chaque seconde `D1` + `D7 01 00`. **Chaque touche du guidon :
+`E8 01 01` (+) ou `E8 01 02` (−), et ~50 ms après, le vélo annonce lui-même son nouveau niveau `D2 01 nn`** (monté à 10, redescendu
+à 3). Fin de séance : `D0 01 00`. Donc **en séance ordinaire, c'est le boîtier du vélo qui change la résistance tout seul** ;
+iConsole+ ne fait que lire (`D2` = le niveau en cours, à lire dans notre jeu) : nos `B1` restaient sans effet parce que ce mode ne
+les écoute pas. `D1` : octets 3-4 = secondes de séance, 7-8 = un compteur lent (tours ou distance), 9-10 = cadence, 11 = cœur.
+**Prochaine observation (v23, 3 min)** : la page FTMS d'iConsole+, avec la pente changée depuis le téléphone (« Tester le vélo »),
+là où la résistance est pilotée par l'écran (la pente se sent) : on y verra l'ordre exact qu'iConsole+ envoie au vélo.
 Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole+, la pente marche), l'écran du PC affiché sur le vélo
 (Moonlight / Sunshine, lanceur `velo-ecran/cast` sous l'icône télé de la page FTMS), vitesses à l'écran du jeu.
 
