@@ -60,6 +60,30 @@ static int trouver(int tid, int creer) {
 static long ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (t.tv_sec - t0.tv_sec) * 1000 + (t.tv_nsec - t0.tv_nsec) / 1000000; }
 
 static char derniere[128] = "";
+static long nsys = 0;
+static int cibleDe(long fd, char *cible, int t) {
+    char lien[64];
+    snprintf(lien, sizeof lien, "/proc/%d/fd/%ld", pid, fd);
+    ssize_t n = readlink(lien, cible, t - 1);
+    if (n <= 0) return 0;
+    cible[n] = 0;
+    return 1;
+}
+/* un nom de fichier lu dans la mémoire du programme */
+static void chaine(unsigned long adr, char *ch, int t) {
+    ch[0] = 0;
+    if (memfd < 0) return;
+    ssize_t r = pread64(memfd, ch, t - 1, (off64_t) adr);
+    if (r <= 0) { ch[0] = 0; return; }
+    ch[r] = 0;
+    ch[strnlen(ch, t - 1)] = 0;
+}
+static int fichierSysteme(const char *c) {
+    if (strstr(c, "/sys/") || strstr(c, "bsk") || strstr(c, "blue") || strstr(c, "gpio")) return 1;
+    if (strncmp(c, "/dev/", 5) == 0 && !strstr(c, "tty") && !strstr(c, "binder") && !strstr(c, "ashmem") && !strstr(c, "null")
+        && !strstr(c, "random") && !strstr(c, "/ion") && !strstr(c, "mali") && !strstr(c, "__properties__") && !strstr(c, "pmsg")) return 1;
+    return 0;
+}
 static int estCable(long fd) {
     char lien[64], cible[128];
     snprintf(lien, sizeof lien, "/proc/%d/fd/%ld", pid, fd);
@@ -68,6 +92,18 @@ static int estCable(long fd) {
     cible[n] = 0;
     if (strstr(cible, motif) != NULL && strstr(cible, "ttyGS") == NULL) { strcpy(derniere, cible); return 1; }
     return 0;
+}
+
+/* ce qu'il écrit dans un réglage : souvent du texte (« 1 », « on ») ; on montre le texte et les octets */
+static void texte(unsigned long adr, long n) {
+    unsigned char b[64];
+    if (n > (long) sizeof b) n = sizeof b;
+    if (n <= 0 || memfd < 0) return;
+    ssize_t r = pread64(memfd, b, n, (off64_t) adr);
+    printf(" «");
+    for (ssize_t i = 0; i < r; i++) putchar(b[i] >= 32 && b[i] < 127 ? b[i] : '.');
+    printf("»");
+    for (ssize_t i = 0; i < r; i++) printf(" %02X", b[i]);
 }
 
 static void octets(unsigned long adr, long n) {
@@ -163,7 +199,7 @@ int main(int argc, char **argv) {
     if (fork() > 0) _exit(0);          /* (v21) détaché de l'appli : Android peut l'arrêter sans arrêter l'observation */
     setsid();
     { time_t h = time(NULL); char t[64]; strftime(t, sizeof t, "%d/%m %H:%M:%S", localtime(&h));
-      printf("· observe v26, lancé le %s, programme %d, %d s, fichiers suivis : « %s »\n", t, pid, duree, motif); }
+      printf("· observe v27, lancé le %s, programme %d, %d s, fichiers suivis : « %s »\n", t, pid, duree, motif); }
     sortirDuGroupe();
     clock_gettime(CLOCK_MONOTONIC, &t0);
     struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = reveil;   /* sans SA_RESTART : l'alarme interrompt l'attente */
@@ -225,6 +261,21 @@ int main(int argc, char **argv) {
                     fils[i].a0 = r.uregs[0]; fils[i].a1 = r.uregs[1]; fils[i].a2 = r.uregs[2];
                     int nr = fils[i].nr;
                     if ((nr == 4 || nr == 54 || nr == 3) && estCable(fils[i].a0)) ncable++;
+                    /* (v27) hors du câble : ce qu'iConsole+ ouvre et écrit dans les réglages du système (/sys, le boîtier
+                       « bsk », /dev hors câble) : la page FTMS allume le Bluetooth sans rien dire sur le câble */
+                    if ((nr == 5 || nr == 322) && nsys < 400) {
+                        char ch[160]; chaine(nr == 5 ? fils[i].a0 : fils[i].a1, ch, sizeof ch);
+                        if (fichierSysteme(ch)) { nsys++; printf("%6ld ms  fil %d  OUVRE %s\n", ms(), tid, ch); }
+                    }
+                    if (nr == 4 && nsys < 400 && !estCable(fils[i].a0)) {
+                        char ch[160];
+                        if (cibleDe(fils[i].a0, ch, sizeof ch) && fichierSysteme(ch)) {
+                            nsys++;
+                            printf("%6ld ms  fil %d  ÉCRIT DANS %s (%ld octets) :", ms(), tid, ch, fils[i].a2);
+                            texte(fils[i].a1, fils[i].a2);
+                            printf("\n");
+                        }
+                    }
                     if ((nr == 4 || nr == 54) && estCable(fils[i].a0)) {
                         if (nr == 4) { printf("%6ld ms  fil %d  ÉCRIT %ld octets :", ms(), tid, fils[i].a2); octets(fils[i].a1, fils[i].a2); printf("   [fd %ld = %s]\n", fils[i].a0, derniere); }
                         else if (fils[i].a1 == 0x541B) nfionread++;
