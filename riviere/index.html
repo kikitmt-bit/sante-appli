@@ -98,6 +98,14 @@ body.relief #bAuto { bottom: calc(3vh + env(safe-area-inset-bottom, 0px) + min(1
 #panneau .pave button { padding: 6px; font-size: 30px; background: #fff; color: #383828; box-shadow: 2px 2px 0 #1B2440; }
 #panneau .pave button:disabled { visibility: hidden; }
 #bFin { position: fixed; right: max(2.2vw, env(safe-area-inset-right, 0px)); bottom: calc(3vh + env(safe-area-inset-bottom, 0px) + min(4.4vh, 3.6vw) * 1.6 + 26px); font: inherit; font-size: min(4.4vh, 3.6vw); padding: .15em .8em; color: #fff; background: #D83830; border: 3px solid #484838; border-radius: 12px 5px; box-shadow: 3px 3px 0 #1B2440; cursor: pointer; }
+#hVitesses { position: fixed; right: max(2.2vw, env(safe-area-inset-right, 0px)); bottom: calc(3vh + env(safe-area-inset-bottom, 0px) + min(4.4vh, 3.6vw) * 3.4 + 40px); display: flex; align-items: center; gap: min(1.4vh, 1.1vw); font-size: min(4.4vh, 3.6vw); }
+#hVitesses button { font: inherit; font-size: 1.5em; line-height: 1; width: 1.7em; height: 1.5em; color: #383828; background: #F8F8E8; border: 3px solid #484838; border-radius: 12px 5px; box-shadow: 3px 3px 0 #1B2440; cursor: pointer; touch-action: manipulation; }
+#hVitesses button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #1B2440; }
+#hVitesses button:disabled { opacity: .4; }
+#hVitesses .vit { min-width: 2.6em; text-align: center; color: #fff; line-height: .92; -webkit-text-stroke: .16em #1B2440; paint-order: stroke fill; text-shadow: .06em .08em 0 #1B2440; }
+#hVitesses .vit small { display: block; font-size: .34em; color: #F8C838; letter-spacing: .06em; }
+#hVitesses .vit b { font-weight: normal; font-size: 1.3em; } #hVitesses .vit i { font-style: normal; font-size: .55em; }
+body.au-menu #hVitesses, body.edite #hVitesses { visibility: hidden; }
 #bSon { position: fixed; right: max(2.2vw, env(safe-area-inset-right, 0px)); top: calc(1.6vh + env(safe-area-inset-top, 0px) + min(22vh, 17vw)); font: inherit; font-size: min(3.2vh, 2.6vw); padding: .1em .7em; color: #383828; background: #F8F8E8; border: 2px solid #484838; border-radius: 10px 4px; box-shadow: 2px 2px 0 #1B2440; cursor: pointer; opacity: .85; }
 #bSon.off { background: #A8A890; }
 #bPlein { position: fixed; right: max(2.2vw, env(safe-area-inset-right, 0px)); top: calc(1.6vh + env(safe-area-inset-top, 0px) + min(22vh, 17vw) + min(3.2vh, 2.6vw) * 2.2); font: inherit; font-size: min(2.6vh, 2.1vw); padding: .05em .6em; color: #383828; background: #F8F8E8; border: 2px solid #484838; border-radius: 10px 4px; box-shadow: 2px 2px 0 #1B2440; cursor: pointer; opacity: .55; }
@@ -360,6 +368,7 @@ body.au-menu .hud, body.au-menu #carte, body.au-menu #profil, body.au-menu #bSon
 <div class="hud" id="hMontre" hidden></div>
 <button id="bAuto" hidden>Auto</button>
 <button id="bFin" hidden>■ Fin</button>
+<div id="hVitesses" hidden><button id="bVitMoins" title="Vitesse plus douce (touche -)">−</button><div class="vit"><small>VITESSES</small><b id="vVitesse">5</b><i>/9</i></div><button id="bVitPlus" title="Vitesse plus dure (touche +)">+</button></div>
 <button id="bSon">Son</button>
 <button id="bPlein">⛶ Plein écran</button>
 <button id="bSignal" title="Signaler un défaut du décor">⚑ Signaler</button>

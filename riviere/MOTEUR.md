@@ -615,7 +615,8 @@ La même zone, mais on roule sur la chaussée : `"velo": true` dans la zone, `"m
 - **Les étapes du parcours** (`cheminDeZone`) : `cote: "v"` la voie de droite (`decale` sinon un quart de la chaussée), `"p"` la piste cyclable, `"m"` le milieu ; `{v, de, a, s0, s1, u0, u1}` glisse d'un côté à l'autre.
   Virages : r 8 à 10 à gauche, 5 à 6 à droite ; une piste cyclable se prend et se quitte en tournant à droite à un carrefour (elle s'y évase).
 - **Ce qui est refusé** (`parcoursVelo`) : rouler à gauche (hors carrefours), passer sur un trottoir sans bateau, plus de 36 m de trottoir pour des travaux (10 sinon), entrer sur la piste cyclable ailleurs qu'à un carrefour,
-  quitter une route pour un chemin autrement que d'équerre ou bout à bout, plus de 130 m sans événement (`VIDE_VELO`).
+  quitter une route pour un chemin autrement que d'équerre ou bout à bout, plus de 130 m sans événement (`VIDE_VELO`), passer à moins de 0,55 m de la face d'un parapet de pont,
+  bout et dé compris (0,75 m dans un virage, où le cycliste penche : ⚑ de Kiki du 29/11).
 - **Les objets** : `contenu/objets/kanto-velo.js` (`plate_bande`, `barriere_chantier`, `cone_chantier`, `tranchee`, `tas_paves`, `panneau_route` : travaux, barree, deviation, cyclable, sens ; `panneau_ville`, `borne_bois`).
 - « La boucle des Cerisiers », le circuit d'essai, n'est plus dans le jeu (25/11) : son dessin est figé dans `tests/circuits/dessin-velo-cerisiers.json`, pour les tests. La caméra ne regarde jamais à plus de 11° du cycliste.
 

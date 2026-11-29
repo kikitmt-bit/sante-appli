@@ -280,8 +280,30 @@ async function perdu(app) {
 function penteTrainer(s) {
   let m = 0; for (let k = 0; k < 8; k++) m += PISTE.PENTE[idx(s + k)];
   let g = m / 8 * 100 * BT.difficulte; if (g < 0) g *= .5;
+  g += (BT.braquet - VITESSES.milieu) * VITESSES.pas;   // (29/11) la vitesse choisie : plus douce ou plus dure que la route
   return Math.round(clamp(g, -8, 20) * 10) * 10;
 }
+/* (29/11, Kiki sur son vélo DKN : « une côte à 4-5 %, c'est devenu très très dur, j'ai dû arrêter » ; il veut « passer les vitesses » : mouliner
+   et avancer peu, ou rester dur et avancer vite, « comme un vrai vélo ») les vitesses : 9 crans, le 5e = la pente de la route (× la dureté) ;
+   chaque cran en dessous ôte 1 % à la pente envoyée au vélo (plus doux à pédaler), chaque cran au-dessus en ajoute 1 %. La vitesse dans le jeu
+   ne triche pas : elle vient des watts que le vélo mesure et de la vraie pente (physiqueVelo). En moulinant, on force moins, donc moins de watts,
+   donc on monte doucement ; sur un grand braquet, on force plus, donc on va plus vite. Boutons − et + à l'écran (touches - et + au clavier) ;
+   chaque séance repart du 5e. Seulement avec un vélo piloté (BT.pilote). */
+const VITESSES = {n: 9, milieu: 5, pas: 1};
+BT.braquet = VITESSES.milieu;
+function changerVitesse(k) {
+  const b = clamp(BT.braquet + k, 1, VITESSES.n); if (b === BT.braquet) return;
+  BT.braquet = b; BT.envoi = 0; majVitesses(); noteBT("vitesse " + b + " sur " + VITESSES.n);
+}
+function majVitesses() {
+  const el = document.getElementById("hVitesses"); if (!el) return;
+  const voir = !!(S.mode && !S.pause && BT.appareil && BT.ctrl && BT.pilote); if (el.hidden === voir) el.hidden = !voir;
+  if (voir) { const v = document.getElementById("vVitesse"); if (v.textContent !== String(BT.braquet)) v.textContent = BT.braquet;
+    document.getElementById("bVitMoins").disabled = BT.braquet <= 1; document.getElementById("bVitPlus").disabled = BT.braquet >= VITESSES.n; }
+}
+(() => { const m = document.getElementById("bVitMoins"), p = document.getElementById("bVitPlus"); if (!m || !p) return;
+  for (const [b, k] of [[m, -1], [p, 1]]) b.addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); changerVitesse(k); });
+  addEventListener("keydown", e => { if (!S.mode || e.target.closest && e.target.closest("input")) return; if (e.key === "-") changerVitesse(-1); else if (e.key === "+" || e.key === "=") changerVitesse(1); }); })();
 
 /* le FAUX home trainer (16/11) : pour essayer tout le chemin sans appareil (menu, ou ?faux_trainer=200 dans l'adresse : les watts du faux cycliste).
    Il imite un vrai home trainer FTMS : une mesure par seconde (vitesse, cadence, puissance, niveau de résistance), il dit ce qu'il sait faire,

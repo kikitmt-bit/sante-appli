@@ -78,6 +78,12 @@ reste à 1) : inutile, on pilote par la pente. Le guidon : le niveau change pend
 **Bug corrigé** : la réponse du vélo arrive avant la fin de l'écriture, l'ordre suivant partait trop tôt (« GATT operation already in progress »)
 et la pente était refusée au branchement (on tombait sur la résistance, qui ne fait rien) : `commander` attend l'écriture et la réponse, et
 réessaie si le Bluetooth est occupé.
+**Première vraie séance (29/11, 4 min 35, circuit du jour)** : ça roule, mais une côte de 4-5 % (2-2,5 % envoyés au vélo, dureté 50 %)
+est devenue « très très dur », Kiki a dû s'arrêter. D'où **les vitesses** (`VITESSES`, `changerVitesse`, `BT.braquet` de capteurs.js) : 9 crans,
+le 5e = la pente de la route × la dureté, chaque cran ôte ou ajoute 1 % à la pente envoyée ; boutons − et + en bas à droite pendant la séance
+(touches - et +), seulement avec un vélo piloté ; chaque séance repart du 5e. La vitesse du jeu vient toujours des watts du vélo et de la vraie
+pente : en moulinant on force moins, on monte doucement ; sur un grand braquet, plus de watts, plus vite. Pas encore essayé sur le vrai vélo.
+Les + et − du guidon ne pilotent pas les vitesses (on ne sait pas encore si le vélo les annonce).
 
 Ce que fait le jeu (`jeu/capteurs.js`) :
 - il lit ce que le vélo dit savoir faire (Fitness Machine Feature 0x2ACC, plages de résistance 0x2AD6 et de puissance 0x2AD8),

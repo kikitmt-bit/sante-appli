@@ -267,6 +267,11 @@ function parcoursVelo(dire) {
     const v = V[rue[i]], q = Z.surVoieZ(v, x, z), e = Z.enVoie(v, q.s), co = Math.sin(a) * e.tx - Math.cos(a) * e.tz;
     if (Math.abs(co) < .9 || Z.noeuds.some(w => Math.hypot(w.x - x, w.z - z) < 22) || autour(i, j => sol[j] !== "chaussee") || raisonEn(i, 26)) continue;
     const u = q.u * Math.sign(co); if (u < .3 || u > v.l / 2 - .5) dire("Au mètre " + i + ", on ne tient pas la droite de « " + (v.nom || v.id) + " » (" + u.toFixed(1) + " m)."); }
+  // (29/11, ⚑ de Kiki, circuit du jour : au virage qui monte sur un pont, le cycliste, penché, traversait le bout du parapet) le parapet d'un pont
+  // dépasse du tablier (son « bout », et un dé de pierre) : le chemin passe à 0,55 m au moins de sa face, 0,75 m dans un virage (le cycliste penche)
+  for (const v of Z.PORTS) for (const p of v.ponts) { const bt = v.bout || (v.t > 0 ? 1.5 : 3), mur = v.hp - .2, s0 = p.a - bt - .6, s1 = p.b + bt + .6;
+    for (let i = 0; i < N; i++) { const x = T.X[i], z = T.Z[i]; if (Math.hypot(x - p.x, z - p.z) > p.r + bt + 6) continue; const q = Z.surVoieZ(v, x, z); if (q.s < s0 || q.s > s1) continue;
+      const e = Math.abs(Math.abs(q.u) - mur) - .15; if (e < (Math.abs(T.COURB[i] || 0) > .02 ? .75 : .55)) { dire("Au mètre " + i + ", le chemin passe à " + Math.max(0, e).toFixed(2) + " m du parapet du pont de « " + (v.nom || v.id) + " »."); break; } } }
 }
 function zoneControle() {
   const P = PLAN, Z = P.zone, D = Z.D, T = PISTE, o = [], VM = Z.rame ? VIDE_RAME : Z.velo ? VIDE_VELO : VIDE_MAX; const dire = t => { if (o.length < 30) o.push(t); }; let avant = null;

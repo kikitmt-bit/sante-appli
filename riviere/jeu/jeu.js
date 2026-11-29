@@ -44,6 +44,7 @@ function hud() {
   const titre = pieceEn(S.s).titre; if ($("vLieu").textContent !== titre) $("vLieu").textContent = titre;
   const watts = BT.appareil && BT.puissance !== null && performance.now() - BT.vu < 4000 ? BT.puissance : MACHINE.physique && S.auto && S.mode === "essai" ? 150 : null;
   if (($("hWatts").hidden = watts === null) === false) $("vWatts").textContent = Math.round(watts);
+  majVitesses();
   $("vSeg").textContent = texteSegment() || classement(); majProfil();
   if (!BOUCLE) { const n = S.tours.length; $("vTour").textContent = "Parcours " + (n + 1) + "  " + chrono(Math.max(0, S.t - S.tourT0)); $("vTours").textContent = (n ? "Dernier " + chrono(S.tours[n - 1]) : "") + (record ? (n ? " · " : "") + "Record " + chrono(record) : ""); }
   if (BOUCLE) {
