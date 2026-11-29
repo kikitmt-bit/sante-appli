@@ -45,7 +45,7 @@ public class Essai extends Activity {
     String[] ports = {};
     int iPort = 0;
     TextView tBruts, tGuidon;
-    int appuis = 0;
+    int appuis = 0, reponses = 0, codeNiveau = 0xB1;
     Button bPort;
     TextView tEtat, tCadence, tTours, tCoeur, tNiveau, tJournal;
 
@@ -83,6 +83,9 @@ public class Essai extends Activity {
         bouton(boutons, "Niveau +", new View.OnClickListener() { public void onClick(View v) { changerNiveau(+1); } });
         bouton(boutons, "Arrêter", new View.OnClickListener() { public void onClick(View v) { envoyer(0xB0, 0); } });
         bouton(boutons, "Demander l'état", new View.OnClickListener() { public void onClick(View v) { questions(); } });
+        final Button[] bCode = new Button[1];
+        bCode[0] = bouton(boutons, "Code niveau : B1", new View.OnClickListener() { public void onClick(View v) {
+            codeNiveau = codeNiveau == 0xB1 ? 0xB2 : 0xB1; bCode[0].setText("Code niveau : " + Integer.toHexString(codeNiveau).toUpperCase(Locale.ROOT)); } });
         bPort = bouton(boutons, "Port : " + PORT, new View.OnClickListener() { public void onClick(View v) { portSuivant(); } });
         bouton(boutons, "Lâcher le vélo", new View.OnClickListener() { public void onClick(View v) { fermer(); etat("Port fermé : iConsole+ peut le reprendre."); } });
         bouton(boutons, "Copier le journal", new View.OnClickListener() { public void onClick(View v) { copier(); } });
@@ -193,6 +196,10 @@ public class Essai extends Activity {
         // comme l'appli du fabricant au démarrage : ce que le vélo sait faire, l'arrêt, le mode normal
         questions();
         ui.postDelayed(new Runnable() { public void run() { envoyer(0xB0, 0); envoyer(0xB4, 0); } }, 700);
+        ui.postDelayed(new Runnable() { public void run() {
+            String b = reponses > 0 ? "OUI : le vélo a répondu " + reponses + " fois à nos questions." : "NON : le vélo n'a répondu à aucune de nos 7 questions.";
+            noter("· BILAN : " + b); etat("Port ouvert. " + b + " Pédale, « Démarrer », puis « Niveau + » : ça durcit ?");
+        } }, 2500);
     }
 
     void fermer() {
@@ -213,7 +220,7 @@ public class Essai extends Activity {
             for (int k = 0; k < n; k++) h.append(String.format(Locale.ROOT, "%02X ", tampon[k] & 0xFF));
             ui.post(new Runnable() { public void run() {
                 bruts.append(h); if (bruts.length() > 150) bruts.delete(0, bruts.length() - 150);
-                tBruts.setText("Octets reçus du vélo : " + octets + "   derniers : " + bruts);
+                tBruts.setText("Octets reçus : " + octets + " · réponses du vélo (hors touches) : " + reponses + "   derniers : " + bruts);
             } });
             recu.write(tampon, 0, n);
             decouper();
@@ -258,7 +265,8 @@ public class Essai extends Activity {
                     appuis++;
                     tGuidon.setText("Guidon : " + appuis + " appui(s) · dernier : " + (cmd == 0xE8 ? "touche " + u(t[3]) : "niveau " + u(t[3]) + " (boutons)"));
                 }
-                noter("← " + hex(t) + "  " + nom(cmd, t));
+                if (cmd != 0xE8) { reponses++; noter("← " + hex(t) + "  " + nom(cmd, t)); }
+                else if (appuis < 2) noter("← " + hex(t) + "  " + nom(cmd, t) + " (les suivantes sont seulement comptées)");
             }
             majChiffres();
         } });
@@ -287,12 +295,12 @@ public class Essai extends Activity {
 
     void demarrer() {
         envoyer(0xB0, 1);
-        ui.postDelayed(new Runnable() { public void run() { envoyer(0xB1, niveau); } }, 150);
+        ui.postDelayed(new Runnable() { public void run() { envoyer(codeNiveau, niveau); } }, 150);
     }
 
     void changerNiveau(int k) {
         niveau = Math.max(1, Math.min(NIVEAU_MAX, niveau + k));
-        envoyer(0xB1, niveau);
+        envoyer(codeNiveau, niveau);
         majChiffres();
     }
 
@@ -345,7 +353,7 @@ public class Essai extends Activity {
     static String nomEnvoi(int cmd, int[] d) {
         switch (cmd) {
             case 0xB0: return d.length > 0 ? new String[]{"(arrêter)", "(démarrer)", "(pause)", "(Bluetooth allumé)", "(Bluetooth éteint)"}[Math.min(4, d[0])] : "";
-            case 0xB1: return "(niveau " + (d.length > 0 ? d[0] : "?") + ")";
+            case 0xB1: case 0xB2: return "(niveau " + (d.length > 0 ? d[0] : "?") + ", code " + Integer.toHexString(cmd).toUpperCase(Locale.ROOT) + ")";
             case 0xB4: return "(mode " + (d.length > 0 ? d[0] : "?") + ")";
             default: return "(question)";
         }
