@@ -26,6 +26,7 @@ function rapportVT() {
     ["résistance", BT.resistance !== null ? BT.resistance : "—"], ["distance", BT.distance !== null ? BT.distance + " m" : "—"], ["cœur", BT.coeur || "—"]].map(([k, v]) => k + " " + v).join(" · "));
   for (const [nom, T] of Object.entries(BT.trames)) l.push("Trames « " + nom + " » : " + T.n + " · dernière [" + T.brut + "] → " + JSON.stringify(T.lu || {}) + (T.erreur ? " · ERREUR " + T.erreur : ""));
   l.push("Réponses du vélo aux ordres : " + BT.reponses);
+  if (VT.mesure && VT.mesure.length) l.push("Mesure pente → niveau (vitesse km/h, cadence) : " + VT.mesure.map(m => m[0] + "%→" + m[1] + " (" + m[2] + ", " + m[3] + ")").join(" · "));
   l.push("— Journal —"); l.push(...BT.journal);
   return l.join("\n");
 }
@@ -77,7 +78,12 @@ function ouvrirTestVelo() {
         <div><button data-o="main">Prendre la main</button><button data-o="go">Démarrer</button><button class="vt-doux" data-o="reset">Lui rendre la main</button></div>
         <div>Pente : <button data-p="0">0 %</button><button data-p="5">5 %</button><button data-p="10">10 %</button><button class="vt-doux" data-p="-3">−3 %</button></div>
         <div>Résistance : <button data-r="0">la plus douce</button><button data-r=".5">au milieu</button><button data-r="1">la plus dure</button></div>
-        <div>Puissance fixe : <button data-w="100">100 W</button><button data-w="150">150 W</button><button data-w="200">200 W</button></div></div>
+        <div>Puissance fixe : <button data-w="100">100 W</button><button data-w="150">150 W</button><button data-w="200">200 W</button></div>
+        <div>Résistance brute (un octet = le niveau) : <button class="vt-doux" data-b="4">4</button><button class="vt-doux" data-b="16">16</button><button class="vt-doux" data-b="32">32</button></div></div>
+      <div class="vt-boite"><h3>Les 32 niveaux et le guidon</h3>
+        <p><b>Mesure</b> : pédale tranquillement sans t'arrêter, touche « Mesurer » : pendant 2 minutes le jeu envoie des pentes de −1 % à 10 % et note le niveau que choisit le vélo. Ne touche pas au guidon pendant ce temps.</p>
+        <button id="vtMesurer">Mesurer</button> <span id="vtMesure"></span>
+        <p><b>Guidon</b> : ensuite, sans rien toucher à l'écran, appuie quelques fois sur <b>+</b> puis sur <b>−</b> du guidon en pédalant : chaque appui vu par le jeu s'écrit dans le journal (« le niveau a changé tout seul »).</p></div>
       <div class="vt-boite"><h3>Journal</h3><pre id="vtJournal"></pre>
         <p><button id="vtCopier">📋 Copier le rapport pour Claude</button></p><textarea id="vtTexte" hidden style="width:100%;height:160px"></textarea></div>`;
     document.body.appendChild(VT.el);
@@ -89,11 +95,30 @@ function ouvrirTestVelo() {
       if (o === "main") noteBT("prendre la main : " + await prendreLaMain()); else if (o === "go") await commander([0x07]); else { await commander([0x01]); BT.pilote = null; BT.ctrl = null; } majVT(); });
     VT.el.querySelectorAll("[data-p]").forEach(b => b.onclick = async () => { const r = await commander(ordrePente(+b.dataset.p * 100)); if (r === 1) { BT.pilote = "pente"; BT.ctrl = BT.ctrlC; } majVT(); });
     VT.el.querySelectorAll("[data-r]").forEach(b => b.onclick = async () => { const R = plageResistance(), r = await envoyerResistance(R.min + (R.max - R.min) * +b.dataset.r); if (r === 1 && BT.pilote !== "pente") { BT.pilote = "resistance"; BT.ctrl = BT.ctrlC; } majVT(); });
+    VT.el.querySelectorAll("[data-b]").forEach(b => b.onclick = async () => { await commander([0x04, +b.dataset.b]); majVT(); });
+    $("vtMesurer").onclick = () => mesurerNiveaux();
     VT.el.querySelectorAll("[data-w]").forEach(b => b.onclick = async () => { await commander(ordrePuissance(+b.dataset.w)); majVT(); });
     $("vtCopier").onclick = async () => { const txt = rapportVT(), ta = $("vtTexte"); ta.value = txt;
       try { await navigator.clipboard.writeText(txt); $("vtCopier").textContent = "✓ Copié : colle-le à Claude"; } catch (e) { ta.hidden = false; ta.select(); $("vtCopier").textContent = "Copie-le à la main (ci-dessous)"; } };
   }
   VT.el.hidden = false; clearInterval(VT.minuteur); VT.minuteur = setInterval(majVT, 500); majVT();
+}
+/* (29/11, Kiki : avoir accès aux 32 niveaux du vélo) la pente envoyée → le niveau que le vélo choisit, de −1 % à 10 % (fin vers le bas,
+   où un dixième de pour cent compte), 2,5 s par palier : de quoi faire correspondre chaque vitesse du jeu à un vrai niveau */
+async function mesurerNiveaux() {
+  if (!BT.ctrlC) { $("vtMesure").textContent = "Relie d'abord le vélo."; return; }
+  const paliers = []; for (let p = -1; p <= 6.01; p += .25) paliers.push(Math.round(p * 100) / 100); for (const p of [7, 8, 9, 10]) paliers.push(p);
+  VT.mesure = []; $("vtMesurer").disabled = true; noteBT("mesure des niveaux : " + paliers.length + " paliers");
+  for (let k = 0; k < paliers.length; k++) {
+    if (VT.el.hidden) break;
+    await commander(ordrePente(Math.round(paliers[k] * 100)), 1500);
+    await attendreMs(2500);
+    VT.mesure.push([paliers[k], BT.resistance, BT.vitesse !== null ? (BT.vitesse * 3.6).toFixed(1) : "—", BT.cadence !== null ? Math.round(BT.cadence) : "—"]);
+    $("vtMesure").textContent = (k + 1) + " / " + paliers.length + " · pente " + paliers[k] + " % → niveau " + BT.resistance;
+  }
+  await commander(ordrePente(0), 1500);
+  $("vtMesurer").disabled = false; $("vtMesure").textContent += " · fini : copie le rapport pour Claude";
+  noteBT("mesure finie : " + VT.mesure.map(m => m[0] + "→" + m[1]).join(" "));
 }
 // l'adresse demande le test (?test_velo=1) ; ou le jeu vient d'être rechargé pour avoir le droit au Bluetooth (capteurs.js, bluetoothBloque) : on rouvre le test
 (() => { let rouvrir = false; try { rouvrir = sessionStorage.getItem("riviere_bt_permis") === "1" && !sessionStorage.getItem("riviere_bt_rouvert"); if (rouvrir) sessionStorage.setItem("riviere_bt_rouvert", "1"); } catch (e) {}
