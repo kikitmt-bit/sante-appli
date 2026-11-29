@@ -67,6 +67,9 @@ public class Essai extends Activity {
         tout.addView(tBruts);
         tGuidon = texte("Guidon : aucun appui vu", 22, Color.rgb(0xF8, 0xC8, 0x38));
         tout.addView(tGuidon);
+        tCable = texte("Câble : …", 16, Color.rgb(0xF8, 0x9F, 0x90));
+        tCable.setTypeface(Typeface.MONOSPACE);
+        tout.addView(tCable);
 
         LinearLayout chiffres = new LinearLayout(this);
         chiffres.setOrientation(LinearLayout.HORIZONTAL);
@@ -87,6 +90,7 @@ public class Essai extends Activity {
         bCode[0] = bouton(boutons, "Code niveau : B1", new View.OnClickListener() { public void onClick(View v) {
             codeNiveau = codeNiveau == 0xB1 ? 0xB2 : 0xB1; bCode[0].setText("Code niveau : " + Integer.toHexString(codeNiveau).toUpperCase(Locale.ROOT)); } });
         bPort = bouton(boutons, "Port : " + PORT, new View.OnClickListener() { public void onClick(View v) { portSuivant(); } });
+        bouton(boutons, "Débloquer l'envoi", new View.OnClickListener() { public void onClick(View v) { if (fd >= 0) { Serie.debloquer(fd); noter("· file d'envoi vidée, envoi relancé"); questions(); } } });
         bouton(boutons, "Lâcher le vélo", new View.OnClickListener() { public void onClick(View v) { fermer(); etat("Port fermé : iConsole+ peut le reprendre."); } });
         bouton(boutons, "Copier le journal", new View.OnClickListener() { public void onClick(View v) { copier(); } });
         tout.addView(boutons);
@@ -108,7 +112,7 @@ public class Essai extends Activity {
         tout.addView(defile, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(tout);
         majChiffres();
-        ui.post(new Runnable() { public void run() { majChiffres(); ui.postDelayed(this, 1000); } });
+        ui.post(new Runnable() { public void run() { majChiffres(); majCable(); ui.postDelayed(this, 1000); } });
         chercherPorts();
     }
 
@@ -281,8 +285,10 @@ public class Essai extends Activity {
         for (int k = 0; k < t.length - 1; k++) somme += t[k];
         t[t.length - 1] = (byte) somme;
         if (fd < 0) { noter("! pas envoyé (port fermé) : " + hex(t)); return; }
+        long t0 = System.currentTimeMillis();
         int r = Serie.ecrire(fd, t);
-        noter("→ " + hex(t) + "  " + nomEnvoi(cmd, donnees) + (r < 0 ? "  ! écriture refusée, code " + r : ""));
+        long duree = System.currentTimeMillis() - t0;
+        noter("→ " + hex(t) + "  " + nomEnvoi(cmd, donnees) + (r < 0 ? "  ! écriture refusée, code " + r : "") + (duree > 100 ? "  ! bloqué " + duree + " ms" : ""));
     }
 
     void questions() {   // ce que l'appli du fabricant demande au démarrage (A1, A3, A7, A8, A9), puis l'état (A4) et le niveau (A5)
@@ -311,6 +317,17 @@ public class Essai extends Activity {
         tTours.setText(tours >= 0 ? String.valueOf(tours) : "—");
         tCoeur.setText(coeur > 0 ? String.valueOf(coeur) : "—");
         tNiveau.setText(niveau + " · " + (niveauVelo >= 0 ? niveauVelo : "?"));
+    }
+
+    TextView tCable;
+    void majCable() {
+        if (tCable == null) return;
+        int f = fd;
+        if (f < 0) { tCable.setText("Câble : fermé"); return; }
+        int q = Serie.enAttente(f), m = Serie.signaux(f);
+        tCable.setText("Câble : " + (q < 0 ? "file d'envoi illisible (" + q + ")" : q + " octet(s) coincés en attente d'envoi")
+            + (m < 0 ? " · signaux illisibles (" + m + ")" : " · « vas-y » du vélo (CTS) : " + ((m & 0x020) != 0 ? "oui" : "NON")
+            + " · DSR " + ((m & 0x100) != 0 ? "oui" : "non") + " · RTS " + ((m & 0x004) != 0 ? "oui" : "non") + " · DTR " + ((m & 0x002) != 0 ? "oui" : "non")));
     }
 
     void etat(final String s) { ui.post(new Runnable() { public void run() { tEtat.setText(s); } }); }

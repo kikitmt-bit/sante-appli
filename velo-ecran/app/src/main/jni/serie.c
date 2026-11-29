@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <errno.h>
+#include <sys/ioctl.h>
 
 static speed_t vitesse(int v) {
     switch (v) { case 9600: return B9600; case 19200: return B19200; case 57600: return B57600; case 115200: return B115200; default: return B38400; }
@@ -22,10 +23,15 @@ JNIEXPORT jint JNICALL Java_fr_kiki_pathetico_velo_Serie_ouvrir(JNIEnv *e, jclas
     cfsetispeed(&t, vitesse(v));
     cfsetospeed(&t, vitesse(v));
     t.c_cflag |= (CLOCAL | CREAD);
+    t.c_cflag &= ~CRTSCTS;      /* (v6) pas de contrôle de flux matériel : l'envoi n'attend plus un signal « vas-y » du vélo */
+    t.c_iflag &= ~(IXON | IXOFF | IXANY);
     t.c_cc[VMIN] = 0;
     t.c_cc[VTIME] = 1;          /* une lecture rend la main au bout de 0,1 s, même sans rien reçu */
     if (tcsetattr(fd, TCSANOW, &t) != 0) { close(fd); return -1001; }
     tcflush(fd, TCIOFLUSH);
+    tcflow(fd, TCOON);          /* (v6) relance l'envoi s'il était suspendu */
+    int m = TIOCM_RTS | TIOCM_DTR;
+    ioctl(fd, TIOCMBIS, &m);    /* (v6) signaux « prêt » levés */
     return fd;
 }
 
@@ -47,4 +53,22 @@ JNIEXPORT jint JNICALL Java_fr_kiki_pathetico_velo_Serie_ecrire(JNIEnv *e, jclas
 
 JNIEXPORT void JNICALL Java_fr_kiki_pathetico_velo_Serie_fermer(JNIEnv *e, jclass c, jint fd) {
     if (fd >= 0) close(fd);
+}
+
+/* (v6) combien d'octets attendent encore de partir sur le câble (TIOCOUTQ), ou -errno */
+JNIEXPORT jint JNICALL Java_fr_kiki_pathetico_velo_Serie_enAttente(JNIEnv *e, jclass c, jint fd) {
+    int n = 0;
+    return ioctl(fd, TIOCOUTQ, &n) == 0 ? n : -errno;
+}
+
+/* (v6) les signaux du câble (TIOCMGET) : bits TIOCM_CTS, TIOCM_DSR, TIOCM_CAR, TIOCM_RTS, TIOCM_DTR ; ou -errno */
+JNIEXPORT jint JNICALL Java_fr_kiki_pathetico_velo_Serie_signaux(JNIEnv *e, jclass c, jint fd) {
+    int m = 0;
+    return ioctl(fd, TIOCMGET, &m) == 0 ? m : -errno;
+}
+
+/* (v6) vide ce qui attend de partir, et relance l'envoi */
+JNIEXPORT void JNICALL Java_fr_kiki_pathetico_velo_Serie_debloquer(JNIEnv *e, jclass c, jint fd) {
+    tcflush(fd, TCOFLUSH);
+    tcflow(fd, TCOON);
 }

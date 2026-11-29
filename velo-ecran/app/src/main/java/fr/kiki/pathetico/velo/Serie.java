@@ -7,5 +7,8 @@ final class Serie {
     static native int lire(int fd, byte[] tampon);
     static native int ecrire(int fd, byte[] octets);
     static native void fermer(int fd);
+    static native int enAttente(int fd);
+    static native int signaux(int fd);
+    static native void debloquer(int fd);
     private Serie() {}
 }
