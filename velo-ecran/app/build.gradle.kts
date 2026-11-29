@@ -15,7 +15,7 @@ android {
         targetSdk = 28
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "essai " + (System.getenv("GITHUB_RUN_NUMBER") ?: "local")
-        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
+        ndk { abiFilters += listOf("armeabi-v7a") }   // (v12) en 32 bits, comme iConsole+ : sa bibliothèque du câble se charge alors dans notre appli
     }
     // une clé fixe (dans le dépôt, sans valeur : c'est une appli d'essai) : chaque nouvelle version s'installe par-dessus l'ancienne
     signingConfigs {

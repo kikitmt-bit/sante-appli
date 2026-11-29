@@ -116,6 +116,10 @@ public class Essai extends Activity {
         LinearLayout reglages = new LinearLayout(this);
         reglages.setOrientation(LinearLayout.HORIZONTAL);
         bouton(reglages, "Espionner iConsole+ (2 min)", new View.OnClickListener() { public void onClick(View v) { espionner(); } });
+        final Button[] bMode = new Button[1];
+        bMode[0] = bouton(reglages, "Ouverture : " + MODES[mode], new View.OnClickListener() { public void onClick(View v) {
+            fermer(); mode = (mode + 1) % MODES.length; bMode[0].setText("Ouverture : " + MODES[mode]); ouvrir(); } });
+        bouton(reglages, "Compteurs du câble", new View.OnClickListener() { public void onClick(View v) { compteurs(); } });
         bouton(reglages, "Revoir l'espion", new View.OnClickListener() { public void onClick(View v) { revoirEspion(); } });
         bouton(reglages, "Réglages Android", new View.OnClickListener() { public void onClick(View v) { ouvrirReglage(android.provider.Settings.ACTION_SETTINGS, null); } });
         bouton(reglages, "Autoriser « par-dessus »", new View.OnClickListener() { public void onClick(View v) {
@@ -217,13 +221,16 @@ public class Essai extends Activity {
     void ouvrir() {
         if (fd >= 0 || espion) return;
         int r;
-        try { r = Serie.ouvrir(PORT, BAUDS); } catch (Throwable t) { etat("La partie en C ne se charge pas : " + t); return; }
+        if (mode == 1) r = Serie.ouvrirEspion(PORT);          // sans toucher aux réglages laissés par iConsole+
+        else if (mode == 2) r = ouvrirCommeIConsole();        // avec la bibliothèque d'iConsole+
+        else try { r = Serie.ouvrir(PORT, BAUDS); } catch (Throwable t) { etat("La partie en C ne se charge pas : " + t); return; }
         if (r < 0) {
             etat("Impossible d'ouvrir " + PORT + " (code " + r + (r == -13 ? " : permission refusée" : r == -2 ? " : port introuvable" : "") + ").");
             noter("! ouverture refusée, code " + r);
             return;
         }
         fd = r;
+        noter("· OUVERTURE : " + MODES[mode]);
         etat("Port " + PORT + " ouvert à " + BAUDS + " bauds. Pédale : la cadence doit bouger. Sinon, touche « Démarrer ». Puis + et − du guidon.");
         noter("· port ouvert");
         lecture = true;
@@ -242,12 +249,13 @@ public class Essai extends Activity {
         int f = fd;
         fd = -1;
         if (f >= 0) { Serie.fermer(f); noter("· port fermé"); }
+        if (fdFly != null) { try { portFly.close(fdFly); } catch (Throwable t) { } fdFly = null; }
     }
 
     void lire() {
         byte[] tampon = new byte[256];
         while (lecture && fd >= 0) {
-            int n = Serie.lire(fd, tampon);
+            int n = Serie.lireAttente(fd, tampon, 100);
             if (n < 0) { noter("! lecture : code " + n); try { Thread.sleep(300); } catch (InterruptedException e) { return; } continue; }
             if (n == 0) continue;
             octets += n;
@@ -458,6 +466,51 @@ public class Essai extends Activity {
             android.net.Uri.parse("https://pathetico.pages.dev/api/envoyer#texte=" + h)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
         try { startActivity(new android.content.Intent(i).setPackage("com.android.chrome")); }
         catch (Exception e) { try { startActivity(i); } catch (Exception e2) { etat("Pas de navigateur pour envoyer le journal."); } }
+    }
+
+    /* ---------------- (v12) trois façons d'ouvrir le câble ----------------
+       Le vélo n'entend pas nos ordres, alors qu'il entend ceux d'iConsole+ sur le même câble : on essaie de l'ouvrir comme lui. */
+    static final String[] MODES = {"la nôtre", "brute (réglages d'iConsole+)", "bibliothèque d'iConsole+"};
+    int mode = 0;
+    fly.serialport.uart.SerialPort portFly;
+    java.io.FileDescriptor fdFly;
+
+    int ouvrirCommeIConsole() {
+        try {
+            String dossier = getPackageManager().getApplicationInfo("com.iconsole.tft", 0).nativeLibraryDir;
+            java.io.File so = new java.io.File(dossier, "libFly_SerialPort2.so");
+            noter("· bibliothèque d'iConsole+ : " + so + (so.canRead() ? "" : " (illisible)") + " · notre appli en " + (android.os.Process.is64Bit() ? "64" : "32") + " bits");
+            try { System.load(so.getAbsolutePath()); }
+            catch (Throwable t) {   // pas le droit de la charger d'où elle est : on la copie chez nous
+                noter("· chargement direct refusé (" + t.getMessage() + "), copie chez nous");
+                java.io.File copie = new java.io.File(getFilesDir(), "libFly_SerialPort2.so");
+                java.io.InputStream in = new java.io.FileInputStream(so);
+                java.io.OutputStream out = new java.io.FileOutputStream(copie);
+                byte[] b = new byte[8192]; int n; while ((n = in.read(b)) > 0) out.write(b, 0, n);
+                in.close(); out.close();
+                System.load(copie.getAbsolutePath());
+            }
+            String paquet = getPackageName();
+            byte[] h = java.security.MessageDigest.getInstance("MD5").digest((paquet + "speng2021").getBytes("UTF-8"));
+            StringBuilder id = new StringBuilder();
+            for (byte x : h) id.append(String.format(Locale.ROOT, "%02x", x & 0xFF));
+            portFly = new fly.serialport.uart.SerialPort(new fly.serialport.uart.DeviceInfo(id.toString(), paquet));
+            fdFly = portFly.open(PORT, BAUDS, 0);
+            if (fdFly == null) { noter("! la bibliothèque refuse d'ouvrir le câble"); return -1002; }
+            return android.os.ParcelFileDescriptor.dup(fdFly).detachFd();   // le même câble, vu comme un numéro : le reste de l'appli s'en sert
+        } catch (Throwable t) {
+            noter("! bibliothèque d'iConsole+ : " + t);
+            return -1003;
+        }
+    }
+
+    /* les compteurs du noyau pour chaque port série (octets envoyés « tx » et reçus « rx »), si Android nous laisse les lire */
+    void compteurs() {
+        try {
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader("/proc/tty/driver/serial"));
+            String x; while ((x = r.readLine()) != null) if (x.contains("tx:") || x.contains("rx:")) noter("· compteurs " + x.trim());
+            r.close();
+        } catch (Exception e) { noter("· compteurs du câble illisibles (" + e.getClass().getSimpleName() + ")"); }
     }
 
     TextView tCable;
