@@ -53,13 +53,16 @@ public class Essai extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // (v17) en haut : le titre et les boutons utiles ; au milieu, tout le reste, qui défile ; en bas, le journal
+        final LinearLayout racine = new LinearLayout(this);
+        racine.setOrientation(LinearLayout.VERTICAL);
+        racine.setBackgroundColor(Color.rgb(0x22, 0x31, 0x5A));
+        racine.setPadding(24, 16, 24, 16);
         LinearLayout tout = new LinearLayout(this);
         tout.setOrientation(LinearLayout.VERTICAL);
-        tout.setBackgroundColor(Color.rgb(0x22, 0x31, 0x5A));
-        tout.setPadding(24, 16, 24, 16);
 
-        TextView titre = texte("Pathetico · essai du vélo", 26, Color.rgb(0xF8, 0xC8, 0x38));
-        tout.addView(titre);
+        TextView titre = texte("Pathetico · essai du vélo", 22, Color.rgb(0xF8, 0xC8, 0x38));
+        racine.addView(titre);
         tEtat = texte("…", 18, Color.WHITE);
         tout.addView(tEtat);
         tBruts = texte("Octets reçus du vélo : 0", 16, Color.rgb(0x9F, 0xE8, 0xA8));
@@ -119,7 +122,6 @@ public class Essai extends Activity {
         final Button[] bMode = new Button[1];
         bMode[0] = bouton(reglages, "Ouverture : " + MODES[mode], new View.OnClickListener() { public void onClick(View v) {
             fermer(); mode = (mode + 1) % MODES.length; bMode[0].setText("Ouverture : " + MODES[mode]); ouvrir(); } });
-        bouton(reglages, "Observer iConsole+ (40 s)", new View.OnClickListener() { public void onClick(View v) { observer(); } });
         bouton(reglages, "Diagnostic", new View.OnClickListener() { public void onClick(View v) { diagnostic(); } });
         bouton(reglages, "Compteurs du câble", new View.OnClickListener() { public void onClick(View v) { compteurs(); } });
         bouton(reglages, "Revoir l'espion", new View.OnClickListener() { public void onClick(View v) { revoirEspion(); } });
@@ -135,19 +137,23 @@ public class Essai extends Activity {
         LinearLayout jl = new LinearLayout(this);
         jl.setOrientation(LinearLayout.HORIZONTAL);
         bouton(jl, "Envoyer le journal à Claude", new View.OnClickListener() { public void onClick(View v) { envoyerJournal(); } });
+        bouton(jl, "Observer iConsole+ (75 s)", new View.OnClickListener() { public void onClick(View v) { observer(); } });
+        final ScrollView haut = new ScrollView(this);
+        haut.addView(tout);
         final Button[] bGrand = new Button[1];
         bGrand[0] = bouton(jl, "Journal en grand", new View.OnClickListener() { public void onClick(View v) {
-            boolean grand = rangees.get(0).getVisibility() == View.VISIBLE;
-            for (View r : rangees) r.setVisibility(grand ? View.GONE : View.VISIBLE);
+            boolean grand = haut.getVisibility() == View.VISIBLE;
+            haut.setVisibility(grand ? View.GONE : View.VISIBLE);
             bGrand[0].setText(grand ? "Revoir les boutons" : "Journal en grand"); } });
-        tout.addView(jl);
+        racine.addView(jl);
+        racine.addView(haut, new LinearLayout.LayoutParams(-1, 0, 1.2f));
 
         ScrollView defile = new ScrollView(this);
         tJournal = texte("", 14, Color.rgb(0xC8, 0xD0, 0xE0));
         tJournal.setTypeface(Typeface.MONOSPACE);
         defile.addView(tJournal);
-        tout.addView(defile, new LinearLayout.LayoutParams(-1, 0, 1f));
-        setContentView(tout);
+        racine.addView(defile, new LinearLayout.LayoutParams(-1, 0, 1f));
+        setContentView(racine);
         majChiffres();
         ui.post(new Runnable() { public void run() { majChiffres(); majCable(); ui.postDelayed(this, 1000); } });
         chercherPorts();
@@ -429,6 +435,15 @@ public class Essai extends Activity {
     }
 
     void revoirEspion() {
+        java.io.File fo = new java.io.File(getFilesDir(), "observe.txt");
+        if (fo.exists()) {
+            sb.append("\n— DERNIÈRE OBSERVATION D'ICONSOLE+ (" + new Date(fo.lastModified()) + ") —\n");
+            try {
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(fo));
+                String x; int n = 0; while ((x = r.readLine()) != null && n++ < 1500) sb.append(x).append('\n');
+                r.close();
+            } catch (Exception e) { sb.append("(illisible)\n"); }
+        }
         java.io.File f = new java.io.File(getFilesDir(), "espion.txt");
         if (!f.exists()) { etat("Aucun espion enregistré pour l'instant."); return; }
         java.util.ArrayList<String> l = new java.util.ArrayList<>();
@@ -453,6 +468,15 @@ public class Essai extends Activity {
         java.util.ArrayList<String> l = new java.util.ArrayList<>(journal);
         java.util.Collections.reverse(l);
         for (String x : l) sb.append(x).append('\n');
+        java.io.File fo = new java.io.File(getFilesDir(), "observe.txt");
+        if (fo.exists()) {
+            sb.append("\n— DERNIÈRE OBSERVATION D'ICONSOLE+ (" + new Date(fo.lastModified()) + ") —\n");
+            try {
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(fo));
+                String x; int n = 0; while ((x = r.readLine()) != null && n++ < 1500) sb.append(x).append('\n');
+                r.close();
+            } catch (Exception e) { sb.append("(illisible)\n"); }
+        }
         java.io.File f = new java.io.File(getFilesDir(), "espion.txt");
         if (f.exists()) {
             sb.append("\n— DERNIER ESPION —\n");
@@ -544,7 +568,7 @@ public class Essai extends Activity {
         final String outil = getApplicationInfo().nativeLibraryDir + "/libobserve.so";
         final String sortie = new java.io.File(getFilesDir(), "observe.txt").getAbsolutePath();
         noter("· OBSERVATION : notre appli a lâché le câble. Dans les 10 s, va dans iConsole+ (bouton accueil), lance une séance, pédale et "
-            + "touche + et − du guidon plusieurs fois (puis, si tu as le temps, la page FTMS). Le journal partira tout seul dans 50 s.");
+            + "touche + et − du guidon plusieurs fois. Ouvre d'abord la page Média une seconde : iConsole+ y réécoute le câble. Puis reviens ici par Média → KINOMAP et envoie le journal.");
         etat("Observation lancée : va dans iConsole+, séance, pédale, + et − du guidon. Le journal partira tout seul.");
         new Thread(new Runnable() { public void run() {
             try {
@@ -553,8 +577,8 @@ public class Essai extends Activity {
                 q.waitFor();
                 if (p == null || p.trim().isEmpty()) { noter("! iConsole+ ne tourne pas"); return; }
                 p = p.trim().split(" ")[0];
-                Thread.sleep(8000);   // le temps d'aller dans iConsole+
-                Process o = Runtime.getRuntime().exec(new String[]{"su", "0", "sh", "-c", "chmod 755 " + outil + " 2>/dev/null; " + outil + " " + p + " 40 > " + sortie + " 2>&1"});
+                Thread.sleep(5000);   // le temps d'aller dans iConsole+
+                Process o = Runtime.getRuntime().exec(new String[]{"su", "0", "sh", "-c", "chmod 755 " + outil + " 2>/dev/null; " + outil + " " + p + " 75 > " + sortie + " 2>&1"});
                 o.waitFor();
                 java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(sortie));
                 String x; int n = 0;
