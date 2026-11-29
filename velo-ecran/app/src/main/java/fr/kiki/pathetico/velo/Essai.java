@@ -139,7 +139,7 @@ public class Essai extends Activity {
         bouton(jl, "Envoyer le journal à Claude", new View.OnClickListener() { public void onClick(View v) { envoyerJournal(); } });
         bouton(jl, "Prendre le câble", new View.OnClickListener() { public void onClick(View v) { ouvrir(); } });
         bouton(jl, "Essai de l'observation (15 s)", new View.OnClickListener() { public void onClick(View v) { essaiObservation(); } });
-        bouton(jl, "Observer iConsole+ (90 s)", new View.OnClickListener() { public void onClick(View v) { observer(); } });
+        bouton(jl, "Observer iConsole+ (3 min)", new View.OnClickListener() { public void onClick(View v) { observer(); } });
         final ScrollView haut = new ScrollView(this);
         haut.addView(tout);
         final Button[] bGrand = new Button[1];
@@ -563,16 +563,16 @@ public class Essai extends Activity {
     }
 
     /* (v22) observer iConsole+ : notre outil « observe » (dans l'appli, libobserve.so) regarde, avec les droits d'administrateur,
-       chaque octet qu'iConsole+ écrit et lit sur le câble pendant 90 s ; notre appli lâche le câble avant, pour ne rien lui voler.
+       chaque octet qu'iConsole+ écrit et lit sur le câble pendant 3 min ; notre appli lâche le câble avant, pour ne rien lui voler.
        L'outil part TOUT DE SUITE (v21 attendait 5 s dans l'appli : Android tuait l'appli passée derrière iConsole+ avant) et quitte
        le groupe de l'appli : il survit à sa mort. Rien ne part tout seul (ça ouvrait Chrome en pleine séance) : en revenant dans
        l'appli, son bilan s'écrit dans le journal, puis « Envoyer le journal à Claude ». */
-    static final int DUREE_OBSERVATION = 90;
+    static final int DUREE_OBSERVATION = 180;   // (v23) 3 min : le temps de relier le téléphone à la page FTMS
     void observer() {
         fermer();
-        etat("Observation lancée (90 s) : va dans iConsole+, séance, pédale, + et − du guidon. Reviens ici par ES Explorateur, puis « Envoyer le journal ».");
+        etat("Observation lancée (3 min) : va dans iConsole+ (séance, ou page FTMS avec la pente changée par le téléphone). Reviens ici par ES Explorateur, puis « Envoyer le journal ».");
         noter("· OBSERVATION : notre appli a lâché le câble. Va dans iConsole+ (bouton accueil), ouvre la page Média une seconde (iConsole+ y "
-            + "réécoute le câble), lance une séance, pédale et touche + et − du guidon plusieurs fois (ça doit durcir). Reviens ici par "
+            + "réécoute le câble), lance une séance (+ et − du guidon) ou la page FTMS (pente changée par le téléphone : « Tester le vélo »), pédale. Reviens ici par "
             + "ES Explorateur (pas par la tuile KINOMAP) et touche « Envoyer le journal à Claude ».");
         new Thread(new Runnable() { public void run() {
             java.util.ArrayList<String> ps = racine("pidof com.iconsole.tft; ps -A -o PID,NAME 2>/dev/null | grep -i iconsole");
