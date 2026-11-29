@@ -181,6 +181,11 @@ tablette se relie en Bluetooth. Puis `D8` (voulu) et `D2` (en cours) à chaque p
 30 s le Bluetooth de l'écran (`settings get global bluetooth_on`, `dumpsys bluetooth_manager`, lignes `BT>` et `BT*`), pour
 trancher : FTMS fait par Android (iConsole+) ou par le boîtier. Essai à faire aussi, sans rien : iConsole+ sur son accueil (pas la
 page FTMS), la tablette voit-elle `iConsole+0007` ?
+**Réponse de Kiki (30/11)** : non : sans la page FTMS, la tablette ne trouve pas `iConsole+0007`. C'est donc la page qui allume le
+Bluetooth, et pas par le câble (rien de neuf écrit à son ouverture). Soit Android le fait (iConsole+ annonce le vélo), soit iConsole+
+bascule un interrupteur ailleurs (réglages du boîtier `bsk_misc`, une broche). **v27** : en plus du relevé Bluetooth de la v26,
+l'observation note ce qu'iConsole+ ouvre et écrit dans `/sys`, `bsk`, `gpio`, `/dev` hors câble (lignes OUVRE et ÉCRIT DANS, texte
+et octets). Essai : observation lancée AVANT d'ouvrir la page FTMS, tablette reliée avant 30 s.
 Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole+, la pente marche), l'écran du PC affiché sur le vélo
 (Moonlight / Sunshine, lanceur `velo-ecran/cast` sous l'icône télé de la page FTMS), vitesses à l'écran du jeu.
 
