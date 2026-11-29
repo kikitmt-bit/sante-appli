@@ -129,6 +129,11 @@ par `.github/workflows/velo-ecran.yml`, téléchargement `…/releases/download/
 - ce que le code d'iConsole+ dit encore : `A7` porte « contrôle manuel » (octet 8) ; en contrôle manuel iConsole+ n'envoie jamais
   `B1` ; en séance, une touche fait `setLoadLevel` → `B1` ; la page FTMS d'iConsole+ ignore les touches du guidon ; dans le mode FTMS,
   le boîtier envoie `D8` (niveau voulu) et iConsole+ répond par `B1`.
+**Dernier essai du 29/11 (23 h 59, v21)** : aucune nouvelle observation (`observe.txt` resté celui de 23 h 00, qui ne contenait
+que « observation de 50 fils ») et le journal de l'appli perdu, parce que l'appli avait redémarré. À faire en premier dans la
+conversation suivante : garder le journal de l'appli dans un fichier (il survit au redémarrage) ; écrire dans le journal chaque étape
+de l'observation (pid trouvé, commande lancée, code de retour, premières lignes) ; vérifier sur une boucle d'essai que `observe`
+note bien les `read` et `write` d'un programme témoin (par exemple notre appli qui prend le câble) avant de le poser sur iConsole+.
 Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole+, la pente marche), l'écran du PC affiché sur le vélo
 (Moonlight / Sunshine, lanceur `velo-ecran/cast` sous l'icône télé de la page FTMS), vitesses à l'écran du jeu.
 
