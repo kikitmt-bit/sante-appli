@@ -134,6 +134,17 @@ que « observation de 50 fils ») et le journal de l'appli perdu, parce que l'ap
 conversation suivante : garder le journal de l'appli dans un fichier (il survit au redémarrage) ; écrire dans le journal chaque étape
 de l'observation (pid trouvé, commande lancée, code de retour, premières lignes) ; vérifier sur une boucle d'essai que `observe`
 note bien les `read` et `write` d'un programme témoin (par exemple notre appli qui prend le câble) avant de le poser sur iConsole+.
+**Fait le 30/11 (v22, pas encore essayé sur le vélo)** : cause trouvée : l'écran est en **Android 10** (`R5_LVDS_ICONSOLE`), peu de
+mémoire : notre appli passée derrière iConsole+ est tuée, et Android tue tout son groupe de processus (`/acct/uid_…/pid_…`), outil
+d'observation compris (d'où « 50 fils » puis plus rien à 23 h 00) ; à 23 h 59, l'appli attendait 5 s avant de lancer l'outil et
+mourait avant. Donc : `observe` quitte le groupe de l'appli dès son départ (`sortirDuGroupe` : `/acct`, `/dev/cpuctl`, `/dev/stune`,
+`oom_score_adj` −1000, avant / après notés), en-tête daté, 3e argument = un bout du nom du fichier à suivre ; l'appli le lance tout
+de suite (90 s), note chaque étape (pid, commande, code, premières lignes), n'ouvre plus Chrome toute seule ; journal gardé dans
+`journal.txt` et relu à l'ouverture ; en revenant dans l'appli, le bilan de la dernière observation s'écrit (écritures, lectures,
+allée au bout ou non). **« Essai de l'observation (15 s) »** : un fil de notre appli écrit puis relit `temoin.txt` toutes les
+0,3 s, l'outil observe notre appli en ne suivant que ce fichier ; verdict RÉUSSI / RATÉ dans le journal. Marche à suivre : ouvrir
+l'appli par ES Explorateur → Essai (rester dessus) → si réussi, Observer iConsole+ → iConsole+, Média une seconde, séance, pédaler,
++ et − → revenir par ES Explorateur → Envoyer le journal.
 Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole+, la pente marche), l'écran du PC affiché sur le vélo
 (Moonlight / Sunshine, lanceur `velo-ecran/cast` sous l'icône télé de la page FTMS), vitesses à l'écran du jeu.
 
