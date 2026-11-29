@@ -1,4 +1,7 @@
-/* (v16) « observe » : regarde, sans rien changer, ce qu'un programme (iConsole+) écrit et lit sur le câble du vélo (/dev/ttyS*).
+/* (v22) observe <pid> <secondes> [motif] : motif = un bout du nom du fichier à suivre (par défaut « /dev/tty », le câble ;
+   « temoin » pour l'essai sur notre propre appli). Dès son départ, il quitte le groupe de processus de l'appli (/acct) : sur cet
+   Android 10, quand l'appli passée derrière iConsole+ est tuée faute de mémoire, Android tue tout son groupe, lui compris (29/11).
+   (v16) « observe » : regarde, sans rien changer, ce qu'un programme (iConsole+) écrit et lit sur le câble du vélo (/dev/ttyS*).
    Lancé avec les droits d'administrateur par l'appli d'essai : observe <pid> <secondes>. Il s'accroche à tous les fils du programme
    (ptrace), note chaque write / read / ioctl sur le câble avec les octets, puis se décroche. S'il s'arrête en route, le noyau
    décroche tout seul le programme observé. Écrit pour Android en 32 bits (ARM), comme iConsole+. */
@@ -41,6 +44,7 @@ struct regs_arm { unsigned long uregs[18]; };
 #define MAXF 512
 static struct { int tid, dedans, nr; long a0, a1, a2; } fils[MAXF];
 static int nfils = 0, pid, memfd = -1;
+static const char *motif = "/dev/tty";
 static struct timespec t0;
 static long nfionread = 0, narrets = 0, nregs_rate = 0, ncable = 0;
 
@@ -58,7 +62,7 @@ static int estCable(long fd) {
     ssize_t n = readlink(lien, cible, sizeof cible - 1);
     if (n <= 0) return 0;
     cible[n] = 0;
-    return strstr(cible, "/dev/tty") != NULL && strstr(cible, "ttyGS") == NULL;
+    return strstr(cible, motif) != NULL && strstr(cible, "ttyGS") == NULL;
 }
 
 static void octets(unsigned long adr, long n) {
@@ -81,16 +85,47 @@ static volatile sig_atomic_t sonne = 0;
 static int duree_totale = 0, ecoule = 0;
 static void reveil(int s) { (void) s; ecoule += 10; if (ecoule >= duree_totale) sonne++; else alarm(10); }
 
+/* (v22) sortir du groupe de l'appli : y écrire notre numéro à la racine de chaque arbre de groupes, et ne plus être visé
+   quand la mémoire manque */
+static void ecrire(const char *f, const char *t) {
+    int d = open(f, O_WRONLY);
+    if (d < 0) { printf("· %s : %s\n", f, strerror(errno)); return; }
+    ssize_t n = write(d, t, strlen(t));
+    printf("· %s : %s\n", f, n > 0 ? "ok" : strerror(errno));
+    close(d);
+}
+static void groupes(const char *quand) {
+    FILE *g = fopen("/proc/self/cgroup", "r");
+    char l[256];
+    if (!g) return;
+    while (fgets(l, sizeof l, g)) if (strstr(l, "uid_") || strstr(l, "pid_")) printf("· groupe %s : %s", quand, l);
+    fclose(g);
+}
+static void sortirDuGroupe(void) {
+    char moi[16];
+    snprintf(moi, sizeof moi, "%d\n", getpid());
+    groupes("avant");
+    ecrire("/acct/cgroup.procs", moi);
+    ecrire("/dev/cpuctl/cgroup.procs", moi);
+    ecrire("/dev/stune/cgroup.procs", moi);
+    ecrire("/proc/self/oom_score_adj", "-1000\n");
+    groupes("après");
+}
+
 static int vivants(void) { int n = 0; for (int i = 0; i < nfils; i++) if (fils[i].tid) n++; return n; }
 
 int main(int argc, char **argv) {
-    if (argc < 3) { printf("usage : observe <pid> <secondes>\n"); return 1; }
+    if (argc < 3) { printf("usage : observe <pid> <secondes> [motif]\n"); return 1; }
     pid = atoi(argv[1]);
     int duree = atoi(argv[2]);
+    if (argc > 3) motif = argv[3];
     setvbuf(stdout, NULL, _IOLBF, 0);
     signal(SIGHUP, SIG_IGN);
     if (fork() > 0) _exit(0);          /* (v21) détaché de l'appli : Android peut l'arrêter sans arrêter l'observation */
     setsid();
+    { time_t h = time(NULL); char t[64]; strftime(t, sizeof t, "%d/%m %H:%M:%S", localtime(&h));
+      printf("· observe v22, lancé le %s, programme %d, %d s, fichiers suivis : « %s »\n", t, pid, duree, motif); }
+    sortirDuGroupe();
     clock_gettime(CLOCK_MONOTONIC, &t0);
     struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = reveil;   /* sans SA_RESTART : l'alarme interrompt l'attente */
     sigaction(SIGALRM, &sa, NULL);

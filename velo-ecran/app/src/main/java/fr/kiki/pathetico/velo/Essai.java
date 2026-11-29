@@ -138,7 +138,8 @@ public class Essai extends Activity {
         jl.setOrientation(LinearLayout.HORIZONTAL);
         bouton(jl, "Envoyer le journal à Claude", new View.OnClickListener() { public void onClick(View v) { envoyerJournal(); } });
         bouton(jl, "Prendre le câble", new View.OnClickListener() { public void onClick(View v) { ouvrir(); } });
-        bouton(jl, "Observer iConsole+ (75 s)", new View.OnClickListener() { public void onClick(View v) { observer(); } });
+        bouton(jl, "Essai de l'observation (15 s)", new View.OnClickListener() { public void onClick(View v) { essaiObservation(); } });
+        bouton(jl, "Observer iConsole+ (90 s)", new View.OnClickListener() { public void onClick(View v) { observer(); } });
         final ScrollView haut = new ScrollView(this);
         haut.addView(tout);
         final Button[] bGrand = new Button[1];
@@ -155,6 +156,10 @@ public class Essai extends Activity {
         defile.addView(tJournal);
         racine.addView(defile, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(racine);
+        relireJournal();
+        String version = "?";
+        try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { }
+        noter("· APPLI OUVERTE (v22, " + version + ", programme " + android.os.Process.myPid() + ")");
         majChiffres();
         ui.post(new Runnable() { public void run() { majChiffres(); majCable(); ui.postDelayed(this, 1000); } });
         chercherPorts();
@@ -167,6 +172,7 @@ public class Essai extends Activity {
         // (v20) plus d'ouverture du câble toute seule : notre appli volait les réponses du vélo à iConsole+, dont la file d'ordres
         // restait bloquée jusqu'au redémarrage (29/11). Le câble ne s'ouvre plus qu'au bouton « Prendre le câble ».
         etat("Notre appli ne touche pas au câble : iConsole+ marche normalement. « Prendre le câble » seulement pour un essai.");
+        new Thread(new Runnable() { public void run() { bilanObservation("observe.txt", "OBSERVATION D'ICONSOLE+", false); } }, "bilan").start();
         noter("· Android " + android.os.Build.VERSION.RELEASE + " (API " + android.os.Build.VERSION.SDK_INT + "), " + android.os.Build.MODEL
             + " · autorisation « par-dessus » : " + (parDessus() ? "oui" : "non"));
     }
@@ -556,36 +562,87 @@ public class Essai extends Activity {
         } }, "diagnostic").start();
     }
 
-    /* (v16) observer iConsole+ : notre outil « observe » (dans l'appli, libobserve.so) regarde, avec les droits d'administrateur,
-       chaque octet qu'iConsole+ écrit et lit sur le câble pendant 40 s ; notre appli lâche le câble avant, pour ne rien lui voler.
-       Pendant ce temps, Kiki fait durcir le vélo dans iConsole+ ; à la fin, le journal part tout seul à Claude. */
+    /* (v22) observer iConsole+ : notre outil « observe » (dans l'appli, libobserve.so) regarde, avec les droits d'administrateur,
+       chaque octet qu'iConsole+ écrit et lit sur le câble pendant 90 s ; notre appli lâche le câble avant, pour ne rien lui voler.
+       L'outil part TOUT DE SUITE (v21 attendait 5 s dans l'appli : Android tuait l'appli passée derrière iConsole+ avant) et quitte
+       le groupe de l'appli : il survit à sa mort. Rien ne part tout seul (ça ouvrait Chrome en pleine séance) : en revenant dans
+       l'appli, son bilan s'écrit dans le journal, puis « Envoyer le journal à Claude ». */
+    static final int DUREE_OBSERVATION = 90;
     void observer() {
         fermer();
-        final String outil = getApplicationInfo().nativeLibraryDir + "/libobserve.so";
-        final String sortie = new java.io.File(getFilesDir(), "observe.txt").getAbsolutePath();
-        noter("· OBSERVATION : notre appli a lâché le câble. Dans les 10 s, va dans iConsole+ (bouton accueil), lance une séance, pédale et "
-            + "touche + et − du guidon plusieurs fois. Ouvre d'abord la page Média une seconde : iConsole+ y réécoute le câble. Puis reviens ici par Média → KINOMAP et envoie le journal.");
-        etat("Observation lancée : va dans iConsole+, séance, pédale, + et − du guidon. Le journal partira tout seul.");
+        etat("Observation lancée (90 s) : va dans iConsole+, séance, pédale, + et − du guidon. Reviens ici par ES Explorateur, puis « Envoyer le journal ».");
+        noter("· OBSERVATION : notre appli a lâché le câble. Va dans iConsole+ (bouton accueil), ouvre la page Média une seconde (iConsole+ y "
+            + "réécoute le câble), lance une séance, pédale et touche + et − du guidon plusieurs fois (ça doit durcir). Reviens ici par "
+            + "ES Explorateur (pas par la tuile KINOMAP) et touche « Envoyer le journal à Claude ».");
         new Thread(new Runnable() { public void run() {
-            try {
-                Process q = Runtime.getRuntime().exec(new String[]{"su", "0", "sh", "-c", "pidof com.iconsole.tft"});
-                String p = new java.io.BufferedReader(new java.io.InputStreamReader(q.getInputStream())).readLine();
-                q.waitFor();
-                if (p == null || p.trim().isEmpty()) { noter("! iConsole+ ne tourne pas"); return; }
-                p = p.trim().split(" ")[0];
-                Thread.sleep(5000);   // le temps d'aller dans iConsole+
-                Process o = Runtime.getRuntime().exec(new String[]{"su", "0", "sh", "-c", "chmod 755 " + outil + " 2>/dev/null; " + outil + " " + p + " 75 > " + sortie + " 2>&1; chmod 644 " + sortie});
-                o.waitFor();
-                Process lec = Runtime.getRuntime().exec(new String[]{"su", "0", "cat", sortie});
-                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(lec.getInputStream()));
-                String x; int n = 0;
-                noter("· CE QU'ICONSOLE+ A ÉCRIT ET LU SUR LE CÂBLE (pid " + p + ") :");
-                while ((x = r.readLine()) != null && n++ < 500) noter("    " + x);
-                r.close();
-            } catch (Exception e) { noter("! observation : " + e); }
-            noter("· FIN DE L'OBSERVATION : le journal part tout seul à Claude");
-            ui.postDelayed(new Runnable() { public void run() { envoyerJournal(); } }, 800);
+            java.util.ArrayList<String> ps = racine("pidof com.iconsole.tft; ps -A -o PID,NAME 2>/dev/null | grep -i iconsole");
+            String p = ps.isEmpty() ? "" : ps.get(0).trim().split("\\s+")[0];
+            noter("· pid d'iConsole+ : « " + p + " » (ps : " + android.text.TextUtils.join(" | ", ps) + ")");
+            if (!p.matches("\\d+")) { noter("! iConsole+ ne tourne pas : ouvre-le une fois, puis recommence"); etat("iConsole+ ne tourne pas : ouvre-le une fois, puis recommence."); return; }
+            lancerObserve(p, DUREE_OBSERVATION, null, "observe.txt");
         } }, "observation").start();
+    }
+
+    /* (v22) lance l'outil et note chaque étape : la commande, son code de retour, ce qu'il a dit, les premières lignes du fichier */
+    void lancerObserve(String pid, int secondes, String motif, String nom) {
+        String outil = getApplicationInfo().nativeLibraryDir + "/libobserve.so";
+        String sortie = new java.io.File(getFilesDir(), nom).getAbsolutePath();
+        String cmd = "chmod 755 " + outil + " 2>/dev/null; " + outil + " " + pid + " " + secondes + (motif != null ? " " + motif : "")
+            + " > " + sortie + " 2>&1; echo \"code $?\"; sleep 1; chmod 644 " + sortie;
+        noter("· commande (root) : " + cmd);
+        java.util.ArrayList<String> r = racine(cmd);
+        noter("· l'outil a répondu : " + (r.isEmpty() ? "rien" : android.text.TextUtils.join(" | ", r)));
+        try { Thread.sleep(1500); } catch (InterruptedException e) { }
+        java.util.ArrayList<String> l = lireRoot(sortie);
+        noter("· premières lignes de " + nom + " (" + l.size() + " en tout) :");
+        for (int k = 0; k < Math.min(14, l.size()); k++) noter("    " + l.get(k));
+    }
+
+    /* une commande avec les droits d'administrateur, sa sortie (erreurs comprises) ligne par ligne */
+    static java.util.ArrayList<String> racine(String cmd) {
+        java.util.ArrayList<String> l = new java.util.ArrayList<>();
+        try {
+            Process q = Runtime.getRuntime().exec(new String[]{"su", "0", "sh", "-c", cmd + " 2>&1"});
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(q.getInputStream()));
+            String x; while ((x = r.readLine()) != null) l.add(x);
+            r.close(); q.waitFor();
+        } catch (Exception e) { l.add("(impossible : " + e + ")"); }
+        return l;
+    }
+
+    /* (v22) l'essai de l'outil, sans le vélo ni iConsole+ : un fil « témoin » de NOTRE appli écrit puis relit un petit fichier
+       (temoin.txt) toutes les 0,3 s ; l'outil observe notre appli pendant 12 s en ne suivant que ce fichier. Il doit voir une
+       quarantaine d'écritures et autant de lectures : alors on sait qu'il marche sur une appli Android comme iConsole+. */
+    volatile boolean temoin = false;
+    void essaiObservation() {
+        if (temoin) { noter("· l'essai tourne déjà"); return; }
+        temoin = true;
+        etat("Essai de l'observation (15 s) : ne touche à rien, reste ici.");
+        noter("· ESSAI DE L'OBSERVATION : notre appli écrit et relit temoin.txt, l'outil doit le voir (15 s, reste ici)");
+        final java.io.File f = new java.io.File(getFilesDir(), "temoin.txt");
+        final int[] faits = {0, 0};
+        new Thread(new Runnable() { public void run() {
+            long fin = System.currentTimeMillis() + 16000;
+            byte[] b = new byte[16];
+            while (temoin && System.currentTimeMillis() < fin) {
+                try {
+                    java.io.FileOutputStream o = new java.io.FileOutputStream(f); o.write(new byte[]{(byte) 0xF0, (byte) 0xB1, 0x01, 0x05, (byte) 0xA7}); o.close(); faits[0]++;
+                    java.io.FileInputStream i = new java.io.FileInputStream(f); if (i.read(b) > 0) faits[1]++; i.close();
+                    Thread.sleep(300);
+                } catch (Exception e) { }
+            }
+        } }, "témoin").start();
+        new Thread(new Runnable() { public void run() {
+            try { Thread.sleep(1000); } catch (InterruptedException e) { }
+            lancerObserve(String.valueOf(android.os.Process.myPid()), 12, "temoin", "observe-essai.txt");
+            try { Thread.sleep(13000); } catch (InterruptedException e) { }
+            temoin = false;
+            noter("· le témoin a fait " + faits[0] + " écritures et " + faits[1] + " lectures");
+            String b = bilanObservation("observe-essai.txt", "ESSAI DE L'OBSERVATION", true);
+            boolean ok = b != null && b.contains("allée au bout") && !b.contains("PAS allée") && !b.contains(" 0 écritures") && !b.contains(" 0 lectures");
+            noter("· VERDICT DE L'ESSAI : " + (ok ? "RÉUSSI, l'outil voit bien ce qu'une appli écrit et lit" : "RATÉ, l'outil ne voit pas tout"));
+            etat(ok ? "Essai réussi : l'outil marche. Tu peux lancer « Observer iConsole+ »." : "Essai raté : envoie le journal à Claude.");
+        } }, "essai de l'observation").start();
     }
 
     boolean lancer(String[] cmd, String comment) {
@@ -632,6 +689,19 @@ public class Essai extends Activity {
         if (ecrireFichier) {
             try { java.io.FileWriter w = new java.io.FileWriter(new java.io.File(getFilesDir(), "espion.txt"), true); w.write(l + "\n"); w.close(); } catch (Exception e) { }
         }
+        // (v22) le journal est aussi gardé dans un fichier : il survit quand Android tue l'appli passée derrière iConsole+
+        synchronized (FICHIER_JOURNAL) {
+            try {
+                java.io.File f = new java.io.File(getFilesDir(), FICHIER_JOURNAL);
+                java.io.FileWriter w = new java.io.FileWriter(f, true); w.write(l + "\n"); w.close();
+                if (f.length() > 400000) {   // trop long : on garde les 1 500 dernières lignes
+                    java.util.ArrayList<String> t = lignes(f);
+                    java.io.FileWriter w2 = new java.io.FileWriter(f, false);
+                    for (String x : t.subList(Math.max(0, t.size() - 1500), t.size())) w2.write(x + "\n");
+                    w2.close();
+                }
+            } catch (Exception e) { }
+        }
         ui.post(new Runnable() { public void run() {
             journal.addFirst(l);
             while (journal.size() > 600) journal.removeLast();
@@ -639,6 +709,65 @@ public class Essai extends Activity {
             for (String x : journal) sb.append(x).append('\n');
             tJournal.setText(sb);
         } });
+    }
+
+    static final String FICHIER_JOURNAL = "journal.txt";
+
+    static java.util.ArrayList<String> lignes(java.io.File f) {
+        java.util.ArrayList<String> l = new java.util.ArrayList<>();
+        try {
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f));
+            String x; while ((x = r.readLine()) != null) l.add(x);
+            r.close();
+        } catch (Exception e) { }
+        return l;
+    }
+
+    /* (v22) au démarrage : les 600 dernières lignes du journal gardé, avant tout le reste */
+    void relireJournal() {
+        java.util.ArrayList<String> l = lignes(new java.io.File(getFilesDir(), FICHIER_JOURNAL));
+        journal.clear();
+        for (String x : l.subList(Math.max(0, l.size() - 600), l.size())) journal.addFirst(x);
+        StringBuilder sb = new StringBuilder();
+        for (String x : journal) sb.append(x).append('\n');
+        tJournal.setText(sb);
+    }
+
+    /* (v22) lit un fichier écrit par l'administrateur (l'outil d'observation) */
+    static java.util.ArrayList<String> lireRoot(String chemin) {
+        java.util.ArrayList<String> l = new java.util.ArrayList<>();
+        try {
+            Process q = Runtime.getRuntime().exec(new String[]{"su", "0", "cat", chemin});
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(q.getInputStream()));
+            String x; while ((x = r.readLine()) != null) l.add(x);
+            r.close(); q.waitFor();
+        } catch (Exception e) { l.add("(illisible : " + e + ")"); }
+        return l;
+    }
+
+    /* (v22) le bilan d'une observation dans le journal : combien d'écritures, de lectures, si elle est allée au bout ; une seule fois
+       par fichier (sauf « toujours »), pour qu'en revenant dans l'appli on sache tout de suite si l'observation a marché */
+    String bilanObservation(String nom, String titre, boolean toujours) {
+        java.io.File f = new java.io.File(getFilesDir(), nom);
+        java.util.ArrayList<String> l = lireRoot(f.getAbsolutePath());
+        if (l.isEmpty()) return null;
+        long quand = f.lastModified();
+        android.content.SharedPreferences p = getSharedPreferences("observe", MODE_PRIVATE);
+        if (!toujours && p.getLong(nom, 0) == quand) return null;
+        p.edit().putLong(nom, quand).apply();
+        int ecrit = 0, lu = 0, ioctl = 0, points = 0; boolean fin = false;
+        for (String x : l) {
+            if (x.contains("ÉCRIT")) ecrit++;
+            else if (x.contains(" LU ")) lu++;
+            else if (x.contains("IOCTL")) ioctl++;
+            else if (x.startsWith("· ") && x.contains(" s : ")) points++;
+            if (x.contains("fin de l'observation")) fin = true;
+        }
+        String b = titre + " (" + new Date(quand) + ") : " + l.size() + " lignes, " + ecrit + " écritures, " + lu + " lectures, "
+            + ioctl + " ioctl, " + points + " points d'étape, " + (fin ? "allée au bout" : "PAS allée au bout (arrêtée en route, ou encore en cours)");
+        noter("· BILAN " + b);
+        for (int k = 0; k < Math.min(12, l.size()); k++) noter("    " + l.get(k));
+        return b;
     }
 
     void copier() {
