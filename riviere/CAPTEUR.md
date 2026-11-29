@@ -155,6 +155,16 @@ iConsole+ ne fait que lire (`D2` = le niveau en cours, à lire dans notre jeu) :
 les écoute pas. `D1` : octets 3-4 = secondes de séance, 7-8 = un compteur lent (tours ou distance), 9-10 = cadence, 11 = cœur.
 **Prochaine observation (v23, 3 min)** : la page FTMS d'iConsole+, avec la pente changée depuis le téléphone (« Tester le vélo »),
 là où la résistance est pilotée par l'écran (la pente se sent) : on y verra l'ordre exact qu'iConsole+ envoie au vélo.
+**2e observation (30/11, 00 h 26, v23, page FTMS + pente changée par le téléphone ; `envois/20261129232928-…`)** : en 3 min,
+**iConsole+ n'écrit qu'une trame : `F0 E0 01 02 D3`** (E0 02) ; le vélo répond `E6 02 00 01`, puis `D0 01 03` (état 3) et `D8 01 01`.
+Ensuite, à chaque pente changée par le téléphone, **le vélo envoie lui-même `D8 01 nn` (niveau voulu, par crans : 2, 3… 7) puis,
+~50 ms après, `D2 01 nn` (niveau en cours)**, jusqu'à 32 ; iConsole+ ne répond rien (aucun `B1`, contrairement à ce que laissait
+croire son code). **Donc le Bluetooth FTMS est celui du boîtier du vélo** (`iConsole+0007`, ChangYow SM4019) : c'est lui qui reçoit
+la pente et change sa résistance ; la page FTMS d'iConsole+ ne fait que l'allumer par `E0 02`. Conséquence pour le faux Kinomap :
+pas besoin de piloter la résistance par le câble, il suffit d'envoyer `E0 02` puis de jouer en Bluetooth FTMS (téléphone, PC, ou
+l'écran du vélo lui-même s'il peut s'y relier). **v24** : boutons « Mode Bluetooth du vélo (E0 02) », « E0 01 », « E0 00 » (prennent
+le câble au besoin). **Prochain essai** : iConsole+ hors de la page FTMS, notre appli envoie `E0 02` ; le téléphone voit-il
+`iConsole+0007`, et la pente durcit-elle (des `D8` / `D2` dans notre journal) ? Puis quelle valeur de `E0` en ressort.
 Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole+, la pente marche), l'écran du PC affiché sur le vélo
 (Moonlight / Sunshine, lanceur `velo-ecran/cast` sous l'icône télé de la page FTMS), vitesses à l'écran du jeu.
 
