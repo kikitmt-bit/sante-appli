@@ -34,63 +34,97 @@ function roueVelo(couleurs) {   // une roue, son axe sur z : un pneu étroit à 
   for (const sg of [-1, 1]) F.disque(0, 0, sg * .053, .05, .05, fonce(jante, .9), 0, Math.PI * 2, 8);
   return F.maille();
 }
-function gardeBoue(F, cx, cy, deg0, deg1, n, col) {   // un garde-boue : un arc au-dessus d'une roue, de l'angle deg0 (0 = vers l'arrière) à deg1
-  const r = ROUE + .04, l = PNEU + .008;
-  for (let k = 0; k < n; k++) { const a0 = (deg0 + (deg1 - deg0) * k / n) * Math.PI / 180, a1 = (deg0 + (deg1 - deg0) * (k + 1) / n) * Math.PI / 180, P = (a, z) => [cx - Math.cos(a) * r, cy + Math.sin(a) * r, z];
-    F.quad(P(a0, -l), P(a1, -l), P(a1, l), P(a0, l), k % 2 ? col : fonce(col, .9), [-Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2), 0]); }
+function gardeBoue(F, cx, cy, deg0, deg1, n, col, r = ROUE + .04, l = PNEU + .008) {   // un garde-boue : un arc au-dessus d'une roue, de l'angle deg0 (0 = vers l'arrière) à deg1, et ses deux petits rebords
+  for (let k = 0; k < n; k++) { const a0 = (deg0 + (deg1 - deg0) * k / n) * Math.PI / 180, a1 = (deg0 + (deg1 - deg0) * (k + 1) / n) * Math.PI / 180, P = (a, z, dr = 0) => [cx - Math.cos(a) * (r - dr), cy + Math.sin(a) * (r - dr), z];
+    const N = [-Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2), 0], ton = k % 2 ? col : fonce(col, .9);
+    F.quad(P(a0, -l), P(a1, -l), P(a1, l), P(a0, l), ton, N);
+    for (const s of [-1, 1]) F.quad(P(a0, s * l), P(a1, s * l), P(a1, s * l, .014), P(a0, s * l, .014), fonce(col, .8), [0, 0, s]); }
 }
-/* Le vélo (refait le 14/11, Kiki : « les pneus rentrent dans le cadre, c'est un peu fouillis »). Rien ne se traverse plus : la tête de
-   fourche est au-dessus du pneu avant, la fourche et les haubans passent de chaque côté du pneu, les garde-boue aussi. Moins de petites
-   pièces qui scintillent : des roues à bâtons au lieu de fins rayons, un carter blanc à la place de la chaîne, un panier plein en lattes.
-   Ce que cycliste.js attend n'a pas bougé : le pédalier en (-.02, .3), la selle, les poignées, le fond du panier, le pivot de l'avant en x = .43. */
-function construireVelo() {
+/* ---- dessiner le plan du vélo (moteur/cadre.js : le fabricant) ---- */
+const COULEURS_VELO = {cadre: "#D83830", gris: "#8A8E98", noir: "#2C2C34", blanc: "#F2F0EA", blanc2: "#DCD8CC", cuir: "#8A5432", poignee: "#7A4A2C", ressort: "#5C6068",
+  cable: "#34343C", chrome: "#C8CCD4", feu: "#FF3828", osier: "#D6A866", osier2: "#B8844A", osier3: "#8E5E32"};
+function couleurVelo(nom) { if (nom === "lumiere") return PAL.lumiere; if (nom === "cadre2") return fonce(hex(COULEURS_VELO.cadre), .8); if (nom === "noir2") return fonce(hex(COULEURS_VELO.noir), 1.35); return hex(COULEURS_VELO[nom] || "#FF00FF"); }
+/* un tube qui suit des points (une courbe douce) : des anneaux à facettes, sans torsion d'un anneau à l'autre, fermé aux deux bouts */
+function tubeVelo(F, pts, r, col, n = 6, o = [0, 0]) {
+  const Q = pts.map(p => [p[0] + o[0], p[1] + o[1], p[2]]), m = Q.length, T = Q.map((p, i) => VV.unit(VV.sub(Q[Math.min(m - 1, i + 1)], Q[Math.max(0, i - 1)])));
+  let N = VV.unit(VV.cross(T[0], Math.abs(T[0][1]) < .9 ? [0, 1, 0] : [1, 0, 0]));
+  const anneaux = Q.map((p, i) => { if (i) N = VV.unit(VV.sub(N, VV.mul(T[i], VV.dot(N, T[i])))); const B = VV.cross(T[i], N), n0 = N;
+    return Array.from({length: n}, (_, k) => { const a = k / n * Math.PI * 2, d = VV.add(VV.mul(n0, Math.cos(a)), VV.mul(B, Math.sin(a))); return {p: VV.add(p, VV.mul(d, r)), d}; }); });
+  for (let i = 0; i < m - 1; i++) for (let k = 0; k < n; k++) { const A = anneaux[i], B = anneaux[i + 1], k1 = (k + 1) % n;
+    F.quad(A[k].p, A[k1].p, B[k1].p, B[k].p, col, VV.unit(VV.add(A[k].d, A[k1].d))); }
+  for (const [i, s] of [[0, -1], [m - 1, 1]]) { const A = anneaux[i]; for (let k = 1; k < n - 1; k++) F.tri(A[0].p, A[k].p, A[k + 1].p, col, VV.mul(T[i], s)); }
+}
+function enveloppeVelo(pts) {   // l'enveloppe convexe de points du plan (x, y), dans l'ordre
+  const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), x = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), bas = [], haut = [];
+  for (const p of P) { while (bas.length > 1 && x(bas[bas.length - 2], bas[bas.length - 1], p) <= 0) bas.pop(); bas.push(p); }
+  for (const p of P.reverse()) { while (haut.length > 1 && x(haut[haut.length - 2], haut[haut.length - 1], p) <= 0) haut.pop(); haut.push(p); }
+  return bas.slice(0, -1).concat(haut.slice(0, -1));
+}
+/* une pièce du plan, dans la Forme de son groupe (o : le décalage de ce groupe) */
+function dessinerPieceVelo(F, e, o) {
+  const col = couleurVelo(e.col), X = x => x + o[0], Y = y => y + o[1];
+  if (e.f === "tube") return tubeVelo(F, e.pts, e.r, col, e.n || 6, o);
+  if (e.f === "boite") return F.boite(X(e.c[0]), Y(e.c[1]), e.c[2], e.l[0], e.l[1], e.l[2], col, {mat: e.mat, haut: e.haut ? couleurVelo(e.haut) : undefined});
+  if (e.f === "gardeBoue") return gardeBoue(F, X(e.c[0]), Y(e.c[1]), e.d0, e.d1, e.n, col, e.r, e.l);
+  if (e.f === "sonnette") { const c = col; F.dome(X(e.c[0]), Y(e.c[1]), e.c[2], e.r, e.r * .75, e.r, [fonce(c, .7), c, melange(c, [1, 1, 1], .35)], 8, true); F.cyl(X(e.c[0]), Y(e.c[1]) + e.r * .72, e.c[2], .007, .005, .012, 5, fonce(c, .8)); return; }
+  if (e.f === "carter") {   // une coque plate : sa face, son dos, son bord
+    const pts = [];
+    for (const [c, r, nb] of [[e.a, e.ra, 18], [e.b, e.rb, 10]]) for (let k = 0; k < nb; k++) { const a = k / nb * Math.PI * 2; pts.push([X(c[0]) + Math.cos(a) * r, Y(c[1]) + Math.sin(a) * r]); }
+    const H = enveloppeVelo(pts), bord = couleurVelo("blanc2");
+    for (const [z, s] of [[e.z1, 1], [e.z0, -1]]) F.poly(H.map(p => [p[0], p[1], z]), s > 0 ? col : bord, [0, 0, s]);
+    H.forEach((p, i) => { const q = H[(i + 1) % H.length], N = VV.unit([q[1] - p[1], p[0] - q[0], 0]); F.quad([p[0], p[1], e.z0], [q[0], q[1], e.z0], [q[0], q[1], e.z1], [p[0], p[1], e.z1], bord, N); });
+    F.disque(X(e.a[0]), Y(e.a[1]), e.z1 + .001, .045, .045, bord, 0, Math.PI * 2, 10);   // le bouchon du pédalier
+    return;
+  }
+  if (e.f === "selle") {   // la coque en cuir : large et ronde derrière, fine devant, le dessus un peu bombé ; son bord plus sombre, une plaque de métal derrière
+    const L = e.x1 - e.x0, w = e.larg / 2, cont = [];
+    for (let k = 0; k <= 6; k++) { const a = Math.PI / 2 + k / 6 * Math.PI; cont.push([e.x0 + .07 + Math.cos(a) * .07, Math.sin(a) * w]); }   // l'arrière arrondi
+    cont.push([e.x0 + L * .45, -w * .92], [e.x0 + L * .7, -e.nez * 1.1], [e.x1 - .015, -e.nez / 2], [e.x1, 0], [e.x1 - .015, e.nez / 2], [e.x0 + L * .7, e.nez * 1.1], [e.x0 + L * .45, w * .92]);
+    const cuir = col, bord = fonce(col, .72), dessus = melange(col, [1, .85, .7], .12), y0 = Y(e.y0), y1 = Y(e.y1), ym = y1 - .014;
+    const top = cont.map(p => [X(p[0]), y1, p[1] * .9]), mid = cont.map(p => [X(p[0]), ym, p[1]]), bas = cont.map(p => [X(p[0]), y0, p[1] * .94]);
+    F.poly(top, dessus, [0, 1, 0]);
+    for (let i = 0; i < cont.length; i++) { const j = (i + 1) % cont.length, N = VV.unit([cont[j][1] - cont[i][1], .5, cont[i][0] - cont[j][0]]);
+      F.quad(top[i], top[j], mid[j], mid[i], cuir, [N[0], .6, N[2]]); F.quad(mid[i], mid[j], bas[j], bas[i], bord, [N[0], -.2, N[2]]); }
+    F.poly(bas, fonce(col, .55), [0, -1, 0]);
+    F.boite(X(e.x0) + .012, y0 - .006, 0, .016, .03, w * 1.5, couleurVelo("gris"));   // la plaque arrière
+    return;
+  }
+  if (e.f === "panier") {   // l'osier : quatre côtés tressés (rangées décalées de deux tons), un fond, quatre montants, un rebord roulé
+    const [cx, cy, cz] = e.c, x0 = X(cx) - e.l / 2, x1 = X(cx) + e.l / 2, z0 = cz - e.p / 2, z1 = cz + e.p / 2, y0 = Y(cy), y1 = Y(cy) + e.h, ev = e.ev, nr = 8;
+    const coin = (cxn, czn, t) => [cxn < 0 ? x0 - ev * t : x1 + ev * t, y0 + e.h * t, czn < 0 ? z0 - ev * t : z1 + ev * t];   // un coin du panier, à la hauteur t (0 = le fond, 1 = le bord)
+    const tons = [col, couleurVelo("osier2")], C = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (let f = 0; f < 4; f++) { const a = C[f], b = C[(f + 1) % 4], nb = Math.round((f % 2 ? e.p : e.l) / .036), N = VV.unit([(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2]);
+      for (let r = 0; r < nr; r++) { const A0 = coin(a[0], a[1], r / nr), B0 = coin(b[0], b[1], r / nr), A1 = coin(a[0], a[1], (r + 1) / nr), B1 = coin(b[0], b[1], (r + 1) / nr);
+        for (let k = 0; k < nb; k++) { const t0 = k / nb, t1 = (k + 1) / nb; F.quad(VV.lerp(A0, B0, t0), VV.lerp(A0, B0, t1), VV.lerp(A1, B1, t1), VV.lerp(A1, B1, t0), tons[(k + r) % 2], N); } } }
+    F.poly(C.map(([a, b]) => coin(a, b, .02)), couleurVelo("osier2"), [0, 1, 0]); F.poly(C.map(([a, b]) => coin(a, b, 0)), couleurVelo("osier3"), [0, -1, 0]);
+    const brun = couleurVelo("osier3");
+    for (const [a, b] of C) tubeVelo(F, [coin(a, b, 0), coin(a, b, 1)], .011, brun, 5);
+    const bord = []; for (let f = 0; f < 4; f++) { const a = C[f], b = C[(f + 1) % 4], A = coin(a[0], a[1], 1), B = coin(b[0], b[1], 1); bord.push(VV.lerp(A, B, .06), VV.lerp(A, B, .94)); }
+    bord.push(bord[0]); tubeVelo(F, bord, .016, brun, 6);
+    return;
+  }
+}
+/* Le vélo de ville (29/11, Kiki : « on dirait un prototype », les haubans ne touchaient rien) : tout vient du plan de cadre.js (planVelo) ;
+   chaque groupe (cadre, avant qui braque, pédalier qui tourne) dessine ses pièces. Ce que le dresseur lit (cycliste.js, dresseur.js) est
+   dans VELO.accroches et n'a pas bougé : le dessus de la selle à .955, le pédalier en (-.02, .3), les pédales à .135, les poignées en
+   (-.08, .99, ±.26) dans le repère de l'avant, le pivot en x = .43, le fond du panier en (.15, .805). */
+function construireVelo(sorte = "ville") {
   const g = new THREE.Group(); g.rotation.order = "YXZ"; g.visible = false; g.scale.setScalar(ECH_VELO); scene.add(g); VELO.g = g;
-  const cadre = hex("#D83830"), cadre2 = fonce(cadre, .8), gris = hex("#8A8E98"), noir = hex("#2C2C34"), blanc = hex("#F2F0EA"), blanc2 = hex("#DCD8CC"), roues = [hex("#34343C"), hex("#ECEAE2"), hex("#B4B8C0")];
-  const AR = [-.52, ROUE, 0], PB = [-.02, .3, 0], SEL = [-.2, .84, 0], DIR = [.385, .9, 0], DIRB = [.43, .72, 0], AV = .56, LARGE = PNEU + .03;   // LARGE : où passent la fourche et les haubans, de chaque côté du pneu
-  // le cadre, la selle, le garde-boue et son feu, le carter
-  const F = new Forme();
-  tube(F, PB, SEL, .028, cadre); tube(F, SEL, DIR, .026, cadre); tube(F, PB, DIRB, .032, cadre); tube(F, DIRB, DIR, .036, cadre2);
-  for (const z of [-1, 1]) { tube(F, [PB[0], PB[1], z * .045], [AR[0], AR[1], z * LARGE], .016, cadre2); tube(F, [SEL[0] - .01, SEL[1] - .1, z * .05], [AR[0], AR[1], z * LARGE], .014, cadre2); }
-  tube(F, [AR[0], AR[1], -LARGE - .012], [AR[0], AR[1], LARGE + .012], .014, gris, 4);   // l'axe arrière
-  tube(F, SEL, [SEL[0] - .02, SEL[1] + .07, 0], .018, gris);
-  F.boite(-.22, .9, 0, .3, .055, .15, noir, {haut: fonce(noir, 1.35)});   // la selle
-  gardeBoue(F, AR[0], AR[1], 20, 168, 9, cadre);
-  F.matiere(4).boite(AR[0] - ROUE - .045, AR[1] + .085, 0, .04, .07, .07, hex("#FF3828")).matiere(2);   // le feu arrière (il brille toujours)
-  // le carter de la chaîne : un disque blanc devant le plateau, une barre jusqu'au moyeu arrière, un petit disque au bout
-  F.disque(PB[0], PB[1], .075, .118, .118, blanc, 0, Math.PI * 2, 12); F.disque(PB[0], PB[1], -.02, .1, .1, gris, 0, Math.PI * 2, 10);
-  F.boite((PB[0] + AR[0]) / 2, PB[1] - .05, .069, AR[0] * -1 + PB[0], .1, .012, blanc, {haut: blanc2}); F.disque(AR[0], PB[1], .075, .05, .05, blanc, 0, Math.PI * 2, 8);
-  F.disque(PB[0], PB[1], .0765, .035, .035, gris, 0, Math.PI * 2, 8);
+  const plan = VELO.plan = planVelo(sorte), A_ = plan.accroches, piv = A_.pivot, PB = plan.points.boitier, roues = [hex("#34343C"), hex("#ECEAE2"), hex("#B4B8C0")];
+  VELO.accroches = A_;
+  const F = new Forme(), A = new Forme(), P = new Forme(), dec = {cadre: [0, 0], avant: [-piv, 0], pedalier: [-PB[0], -PB[1]]}, forme = {cadre: F, avant: A, pedalier: P};
+  for (const e of plan.elements) dessinerPieceVelo(forme[e.g], e, dec[e.g]);
   g.add(F.maille());
-  // la roue arrière
-  VELO.roueAr = roueVelo(roues); VELO.roueAr.position.set(AR[0], AR[1], 0); g.add(VELO.roueAr);
-  // le pédalier : deux manivelles opposées, deux pédales (le milieu d'une pédale à 13,5 cm du cadre : là où cycliste.js pose le pied)
-  const P = new Forme();
-  for (const s of [-1, 1]) { tube(P, [0, 0, s * .092], [0, -s * .17, s * .092], .016, gris, 4); P.boite(0, -s * .17 - .015, s * .135, .1, .03, .09, noir); }
+  VELO.roueAr = roueVelo(roues); VELO.roueAr.position.set(plan.points.axeAr[0], plan.points.axeAr[1], 0); g.add(VELO.roueAr);
   VELO.pedalier = P.maille(); VELO.pedalier.position.set(PB[0], PB[1], 0); g.add(VELO.pedalier);
-  // l'avant, qui braque autour de la douille : fourche, roue et son garde-boue, potence, guidon et poignées, phare, panier
-  const av = new THREE.Group(); av.position.set(DIRB[0], 0, 0); g.add(av); VELO.avant = av;
-  const A = new Forme(), x0 = -DIRB[0], FR = [AV + x0, ROUE, 0], GX = -.08, GY = .99;   // (GX, GY) : le guidon
-  tube(A, [0, DIRB[1], -LARGE - .01], [0, DIRB[1], LARGE + .01], .02, gris, 4);   // la tête de fourche, au-dessus du pneu
-  for (const z of [-1, 1]) tube(A, [0, DIRB[1], z * LARGE], [FR[0], FR[1], z * LARGE], .016, gris);
-  tube(A, [FR[0], FR[1], -LARGE - .012], [FR[0], FR[1], LARGE + .012], .013, gris, 4);   // l'axe avant
-  gardeBoue(A, FR[0], FR[1], 55, 150, 6, cadre);
-  tube(A, [DIR[0] + x0, DIR[1], 0], [GX, GY, 0], .02, gris);   // la potence
-  tube(A, [GX, GY, -.3], [GX, GY, .3], .017, gris);
-  for (const z of [-1, 1]) tube(A, [GX, GY, z * .2], [GX, GY, z * .32], .026, noir);   // les poignées
-  A.matiere(7).boite(.07, DIRB[1] - .02, 0, .07, .08, .08, PAL.lumiere).matiere(2);   // le phare (allumé la nuit), sur la tête de fourche
-  // le panier : un fond, quatre côtés en lattes de deux blancs (sans jour : rien ne scintille, et ton Pokémon dépasse du bord), un rebord
-  const bx = .15, by = .8, l = .3, h = .2, p = .34, nl = 5;
-  A.boite(bx, by, 0, l, .02, p, blanc2);
-  for (let k = 0; k < nl; k++) { const ton = k % 2 ? blanc : blanc2, x = bx - l / 2 + (k + .5) * l / nl, z = -p / 2 + (k + .5) * p / nl;
-    for (const sg of [-1, 1]) { A.boite(x, by + .02, sg * p / 2, l / nl, h, .02, ton); A.boite(bx + sg * l / 2, by + .02, z, .02, h, p / nl, ton); } }
-  for (const sg of [-1, 1]) { A.boite(bx, by + .02 + h, sg * p / 2, l + .04, .025, .04, blanc); A.boite(bx + sg * l / 2, by + .02 + h, 0, .04, .025, p + .04, blanc); }
-  tube(A, [.02, DIRB[1], 0], [bx - .04, by, 0], .014, gris, 4);   // le support du panier
-  for (const z of [-1, 1]) tube(A, [GX, GY, z * .1], [bx - l / 2, by + h * .8, z * .1], .011, gris, 4);
+  const av = new THREE.Group(); av.position.set(piv, 0, 0); g.add(av); VELO.avant = av;
   av.add(A.maille());
-  VELO.roueAv = roueVelo(roues); VELO.roueAv.position.set(FR[0], FR[1], 0); av.add(VELO.roueAv);
+  VELO.roueAv = roueVelo(roues); VELO.roueAv.position.set(plan.points.axeAv[0] - piv, plan.points.axeAv[1], 0); av.add(VELO.roueAv);
   VELO.pieces = g.children.slice();   // les pièces du vélo (le cycliste viendra s'ajouter au groupe)
+  VELO.phare = plan.points.phare;
   MONDE.lumieres.push(VELO.lampe = {x: 0, y: -999, z: 0, c: PAL.lumiere, t: 3, toujours: false});   // la lumière du phare, qui suit le vélo
 }
+if (typeof window !== "undefined") window.__veloControle = () => controlerVelo(VELO.plan || planVelo());
 
 /* chaque image : le vélo suit la monture (monture.js), le Pokémon s'assoit dessus */
 function animerVelo(t, dt, S, p, y, N) {
@@ -123,7 +157,7 @@ function animerVelo(t, dt, S, p, y, N) {
   VELO.roueAr.rotation.z = -VELO.roue; VELO.roueAv.rotation.z = -VELO.roue; VELO.pedalier.rotation.z = -c; VELO.avant.rotation.y = -VELO.braq + balance * .06;
   g.updateMatrixWorld();
   // le phare
-  const ph = g.localToWorld(VELO.pos.set(.62, 1, 0)); Object.assign(VELO.lampe, {x: ph.x, y: ph.y, z: ph.z});
+  const ph = g.localToWorld(VELO.pos.set(VELO.phare[0] + .1, VELO.phare[1], 0)); Object.assign(VELO.lampe, {x: ph.x, y: ph.y, z: ph.z});
   // ton dresseur sur la selle (cycliste.js : il pédale, tient le guidon, se met en danseuse…), ton Pokémon dans le panier
   const e = {c, v, roule, libre, balance, vibre};
   if (typeof animerCycliste !== "function") return;   // une page assemblée pendant une mise à jour de l'appli (12/11) : le vélo seul, plutôt qu'un plantage
