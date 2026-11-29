@@ -462,11 +462,13 @@ public class Essai extends Activity {
         java.io.File fo = new java.io.File(getFilesDir(), "observe.txt");
         if (fo.exists()) {
             sb.append("\n— DERNIÈRE OBSERVATION D'ICONSOLE+ (" + new Date(fo.lastModified()) + ") —\n");
-            try {
-                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(fo));
+            try {   // (v18) le fichier est écrit par l'administrateur : on le lit par lui
+                Process q = Runtime.getRuntime().exec(new String[]{"su", "0", "sh", "-c", "cat " + fo.getAbsolutePath() + "; chmod 644 " + fo.getAbsolutePath()});
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(q.getInputStream()));
                 String x; int n = 0; while ((x = r.readLine()) != null && n++ < 1500) sb.append(x).append('\n');
-                r.close();
-            } catch (Exception e) { sb.append("(illisible)\n"); }
+                r.close(); q.waitFor();
+                if (n == 0) sb.append("(vide)\n");
+            } catch (Exception e) { sb.append("(illisible : " + e + ")\n"); }
         }
         java.io.File f = new java.io.File(getFilesDir(), "espion.txt");
         if (f.exists()) {
@@ -569,9 +571,10 @@ public class Essai extends Activity {
                 if (p == null || p.trim().isEmpty()) { noter("! iConsole+ ne tourne pas"); return; }
                 p = p.trim().split(" ")[0];
                 Thread.sleep(5000);   // le temps d'aller dans iConsole+
-                Process o = Runtime.getRuntime().exec(new String[]{"su", "0", "sh", "-c", "chmod 755 " + outil + " 2>/dev/null; " + outil + " " + p + " 75 > " + sortie + " 2>&1"});
+                Process o = Runtime.getRuntime().exec(new String[]{"su", "0", "sh", "-c", "chmod 755 " + outil + " 2>/dev/null; " + outil + " " + p + " 75 > " + sortie + " 2>&1; chmod 644 " + sortie});
                 o.waitFor();
-                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(sortie));
+                Process lec = Runtime.getRuntime().exec(new String[]{"su", "0", "cat", sortie});
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(lec.getInputStream()));
                 String x; int n = 0;
                 noter("· CE QU'ICONSOLE+ A ÉCRIT ET LU SUR LE CÂBLE (pid " + p + ") :");
                 while ((x = r.readLine()) != null && n++ < 500) noter("    " + x);
