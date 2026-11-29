@@ -99,6 +99,7 @@ public class Essai extends Activity {
         LinearLayout reglages = new LinearLayout(this);
         reglages.setOrientation(LinearLayout.HORIZONTAL);
         bouton(reglages, "Espionner iConsole+ (2 min)", new View.OnClickListener() { public void onClick(View v) { espionner(); } });
+        bouton(reglages, "Revoir l'espion", new View.OnClickListener() { public void onClick(View v) { revoirEspion(); } });
         bouton(reglages, "Réglages Android", new View.OnClickListener() { public void onClick(View v) { ouvrirReglage(android.provider.Settings.ACTION_SETTINGS, null); } });
         bouton(reglages, "Autoriser « par-dessus »", new View.OnClickListener() { public void onClick(View v) {
             ouvrirReglage("android.settings.action.MANAGE_OVERLAY_PERMISSION", android.net.Uri.parse("package:" + getPackageName())); } });
@@ -324,8 +325,9 @@ public class Essai extends Activity {
        Notre appli lâche le câble, puis le rouvre sans toucher à ses réglages, et écoute pendant 2 minutes ce que le vélo dit,
        même quand elle n'est plus à l'écran : pendant ce temps, iConsole+ marche normalement (page FTMS, séance, boutons).
        On voit alors si le vélo répond à iConsole+, et l'état du signal CTS pendant qu'iConsole+ lui parle. */
-    volatile boolean espion = false;
-    volatile int fdEspion = -1;
+    static volatile boolean espion = false;
+    static volatile int fdEspion = -1;
+    static volatile boolean ecrireFichier = false;
 
     void espionner() {
         if (espion) { noter("· l'espion tourne déjà"); return; }
@@ -334,6 +336,8 @@ public class Essai extends Activity {
         if (r < 0) { noter("! espion : ouverture refusée, code " + r); return; }
         fdEspion = r;
         espion = true;
+        new java.io.File(getFilesDir(), "espion.txt").delete();
+        ecrireFichier = true;
         int[] g = Serie.reglages(r);
         if (g != null) noter("· RÉGLAGES LAISSÉS PAR ICONSOLE+ : contrôle de flux CTS/RTS " + ((g[0] & 0x80000000) != 0 ? "OUI" : "non")
             + " · 2 bits de stop " + ((g[0] & 0x40) != 0 ? "oui" : "non") + " · parité " + ((g[0] & 0x100) != 0 ? "oui" : "non")
@@ -371,8 +375,25 @@ public class Essai extends Activity {
             espion = false;
             if (f >= 0) Serie.fermer(f);
             noter("· FIN DE L'ESPION : " + (octets - n0) + " octet(s) entendus, " + reponses + " réponse(s) du vélo, CTS oui " + (tTotal > 0 ? 100 * tCts / tTotal : 0) + " % du temps.");
+            ecrireFichier = false;
             etat("Espion terminé. Prends une photo du journal.");
         } }, "espion").start();
+    }
+
+    void revoirEspion() {
+        java.io.File f = new java.io.File(getFilesDir(), "espion.txt");
+        if (!f.exists()) { etat("Aucun espion enregistré pour l'instant."); return; }
+        java.util.ArrayList<String> l = new java.util.ArrayList<>();
+        try {
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f));
+            String x; while ((x = r.readLine()) != null) l.add(x);
+            r.close();
+        } catch (Exception e) { etat("Lecture impossible : " + e); return; }
+        journal.clear();
+        StringBuilder sb = new StringBuilder("— CE QU'A NOTÉ L'ESPION (" + l.size() + " lignes, de la première à la dernière) —\n");
+        for (String x : l) sb.append(x).append('\n');
+        tJournal.setText(sb);
+        etat("Voici le journal de l'espion" + (espion ? " (il écoute encore)." : ". Prends-le en photo, en faisant défiler s'il est long."));
     }
 
     TextView tCable;
@@ -391,6 +412,9 @@ public class Essai extends Activity {
 
     void noter(final String s) {
         final String l = new SimpleDateFormat("HH:mm:ss", Locale.FRANCE).format(new Date()) + "  " + s;
+        if (ecrireFichier) {
+            try { java.io.FileWriter w = new java.io.FileWriter(new java.io.File(getFilesDir(), "espion.txt"), true); w.write(l + "\n"); w.close(); } catch (Exception e) { }
+        }
         ui.post(new Runnable() { public void run() {
             journal.addFirst(l);
             while (journal.size() > 150) journal.removeLast();
