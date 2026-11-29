@@ -29,7 +29,7 @@ import java.util.Locale;
  * L'appli du fabricant (iConsole+) doit être fermée : un seul programme à la fois doit parler au vélo.
  */
 public class Essai extends Activity {
-    static final String PORT = "/dev/ttyS3";
+    static String PORT = "/dev/ttyS3";
     static final int BAUDS = 38400;
     static final int NIVEAU_MAX = 32;
 
@@ -39,7 +39,13 @@ public class Essai extends Activity {
     volatile int fd = -1;
     volatile boolean lecture = false;
     int niveau = 4, niveauVelo = -1, cadence = 0, tours = -1, coeur = 0, trames = 0;
-    long derniereD1 = 0;
+    long derniereD1 = 0, octets = 0;
+    final StringBuilder bruts = new StringBuilder();
+    volatile boolean devant = false, rappele = false;
+    String[] ports = {};
+    int iPort = 0;
+    TextView tBruts;
+    Button bPort;
     TextView tEtat, tCadence, tTours, tCoeur, tNiveau, tJournal;
 
     @Override
@@ -55,6 +61,9 @@ public class Essai extends Activity {
         tout.addView(titre);
         tEtat = texte("…", 18, Color.WHITE);
         tout.addView(tEtat);
+        tBruts = texte("Octets reçus du vélo : 0", 16, Color.rgb(0x9F, 0xE8, 0xA8));
+        tBruts.setTypeface(Typeface.MONOSPACE);
+        tout.addView(tBruts);
 
         LinearLayout chiffres = new LinearLayout(this);
         chiffres.setOrientation(LinearLayout.HORIZONTAL);
@@ -71,6 +80,8 @@ public class Essai extends Activity {
         bouton(boutons, "Niveau +", new View.OnClickListener() { public void onClick(View v) { changerNiveau(+1); } });
         bouton(boutons, "Arrêter", new View.OnClickListener() { public void onClick(View v) { envoyer(0xB0, 0); } });
         bouton(boutons, "Demander l'état", new View.OnClickListener() { public void onClick(View v) { questions(); } });
+        bPort = bouton(boutons, "Port : " + PORT, new View.OnClickListener() { public void onClick(View v) { portSuivant(); } });
+        bouton(boutons, "Lâcher le vélo", new View.OnClickListener() { public void onClick(View v) { fermer(); etat("Port fermé : iConsole+ peut le reprendre."); } });
         bouton(boutons, "Copier le journal", new View.OnClickListener() { public void onClick(View v) { copier(); } });
         tout.addView(boutons);
 
@@ -81,19 +92,56 @@ public class Essai extends Activity {
         tout.addView(defile, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(tout);
         majChiffres();
-        ui.post(new Runnable() { public void run() { majChiffres(); ui.postDelayed(this, 1000); } });   // la cadence s'efface si le vélo se tait
+        ui.post(new Runnable() { public void run() { majChiffres(); ui.postDelayed(this, 1000); } });
+        chercherPorts();   // la cadence s'efface si le vélo se tait
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        devant = true;
         ouvrir();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        fermer();   // le port n'est jamais gardé quand l'appli n'est plus à l'écran : iConsole+ peut le reprendre
+        devant = false;   // (v2) le port reste ouvert derrière : on peut aller toucher KINOMAP dans iConsole+ pour qu'il lâche le câble
+    }
+
+    @Override
+    public void onBackPressed() { moveTaskToBack(true); }   // retour = l'appli passe derrière sans se fermer (« Lâcher le vélo » pour fermer)
+
+    @Override
+    protected void onDestroy() { fermer(); super.onDestroy(); }
+
+    /* les ports série qui existent sur cet écran, et si l'appli a le droit d'y lire et d'y écrire */
+    void chercherPorts() {
+        java.util.ArrayList<String> l = new java.util.ArrayList<>();
+        java.io.File[] f = new java.io.File("/dev").listFiles();
+        StringBuilder sb = new StringBuilder();
+        if (f != null) for (java.io.File x : f) {
+            String n = x.getName();
+            if (n.startsWith("ttyS") || n.startsWith("ttyUSB") || n.startsWith("ttyACM") || n.startsWith("ttyMT") || n.startsWith("ttyHS") || n.startsWith("ttyAMA") || n.startsWith("ttyFIQ") || n.startsWith("ttyGS")) {
+                l.add(x.getPath());
+                sb.append(n).append(x.canRead() && x.canWrite() ? "" : " (interdit)").append("  ");
+            }
+        }
+        java.util.Collections.sort(l);
+        if (!l.contains(PORT)) l.add(0, PORT);
+        ports = l.toArray(new String[0]);
+        iPort = l.indexOf(PORT);
+        noter("· ports de l'écran : " + (sb.length() > 0 ? sb : "aucun visible"));
+    }
+
+    void portSuivant() {
+        if (ports.length == 0) return;
+        fermer();
+        iPort = (iPort + 1) % ports.length;
+        PORT = ports[iPort];
+        bPort.setText("Port : " + PORT);
+        octets = 0; bruts.setLength(0);
+        ouvrir();
     }
 
     /* ---------------- le port ---------------- */
@@ -107,9 +155,9 @@ public class Essai extends Activity {
             return;
         }
         fd = r;
-        etat("Port " + PORT + " ouvert à " + BAUDS + " bauds. Pédale : la cadence doit bouger. Sinon, touche « Démarrer ».");
+        etat("Port " + PORT + " ouvert à " + BAUDS + " bauds. Pédale : la cadence doit bouger. Sinon : « Démarrer » ; ou retour, puis KINOMAP dans iConsole+.");
         noter("· port ouvert");
-        lecture = true;
+        lecture = true; rappele = false;
         new Thread(new Runnable() { public void run() { lire(); } }, "lecture du vélo").start();
         // comme l'appli du fabricant au démarrage : ce que le vélo sait faire, l'arrêt, le mode normal
         questions();
@@ -129,6 +177,13 @@ public class Essai extends Activity {
             int n = Serie.lire(fd, tampon);
             if (n < 0) { noter("! lecture : code " + n); try { Thread.sleep(300); } catch (InterruptedException e) { return; } continue; }
             if (n == 0) continue;
+            octets += n;
+            final StringBuilder h = new StringBuilder();
+            for (int k = 0; k < n; k++) h.append(String.format(Locale.ROOT, "%02X ", tampon[k] & 0xFF));
+            ui.post(new Runnable() { public void run() {
+                bruts.append(h); if (bruts.length() > 150) bruts.delete(0, bruts.length() - 150);
+                tBruts.setText("Octets reçus du vélo : " + octets + "   derniers : " + bruts);
+            } });
             recu.write(tampon, 0, n);
             decouper();
         }
@@ -160,6 +215,10 @@ public class Essai extends Activity {
         final int cmd = t[1] & 0xFF;
         ui.post(new Runnable() { public void run() {
             trames++;
+            if (!devant && !rappele) {   // (v2) le vélo parle et l'appli est derrière (iConsole+ vient de lâcher le câble) : on revient devant
+                rappele = true;
+                startActivity(new android.content.Intent(Essai.this, Essai.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+            }
             if (cmd == 0xD1 && t.length >= 12) {          // tours de pédale (3 octets), cadence (2), cœur (1)
                 tours = u(t[5]) << 16 | u(t[6]) << 8 | u(t[7]);
                 cadence = u(t[8]) << 8 | u(t[9]);
@@ -291,12 +350,13 @@ public class Essai extends Activity {
         return v;
     }
 
-    void bouton(LinearLayout ligne, String s, View.OnClickListener l) {
+    Button bouton(LinearLayout ligne, String s, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(s);
-        b.setTextSize(18);
+        b.setTextSize(15);
         b.setAllCaps(false);
         b.setOnClickListener(l);
         ligne.addView(b, new LinearLayout.LayoutParams(0, -2, 1f));
+        return b;
     }
 }
