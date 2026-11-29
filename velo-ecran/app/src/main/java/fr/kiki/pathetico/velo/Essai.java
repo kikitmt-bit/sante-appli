@@ -512,15 +512,27 @@ public class Essai extends Activity {
         + "for p in /proc/[0-9]*; do if ls -l $p/fd 2>/dev/null | grep -q ttyS3; then echo \"ttyS3 ouvert par $(cat $p/cmdline | tr '\\0' ' ') (pid ${p#/proc/})\"; fi; done; "
         + "dmesg 2>&1 | grep -iE 'ttyS3|serial|uart|rs485' | tail -8; getprop ro.build.fingerprint";
 
+    /* (v14) on sait que « su 0 » marche sans rien demander (diagnostic du 29/11) : diagnostic poussé, toujours en lecture seule,
+       sauf nos propres questions au vélo, envoyées entre deux relevés des compteurs pour voir si elles partent bien sur ttyS1 */
+    static final String DIAG_A = "ls -l /dev/ttyS* /dev/ttyMT* /dev/ttyGS* 2>/dev/null; "
+        + "for p in /proc/[0-9]*; do l=$(ls -l $p/fd 2>/dev/null | grep -E 'tty(S|MT|USB)' | sed 's/.*-> //' | tr '\\n' ' '); "
+        + "[ -n \"$l\" ] && echo \"ouvert par $(cat $p/cmdline | tr '\\0' ' ') (pid ${p#/proc/}) : $l\"; done; "
+        + "stty -a -F /dev/ttyS1 2>&1 | head -4; "
+        + "grep -iE '478|uart|bsk|power' /sys/kernel/debug/gpio 2>&1 | head -12; ls /sys/class/gpio 2>&1 | tr '\\n' ' '; echo; "
+        + "cat /sys/class/gpio/gpio478/direction /sys/class/gpio/gpio478/value 2>&1; "
+        + "find /sys /proc/device-tree -iname '*uart_power*' -o -iname '*bsk*' 2>/dev/null | head -12; "
+        + "dmesg 2>&1 | grep -iE 'bsk|uart_power|ttyS1|ttyMT1' | head -20; getprop | grep -iE 'bsk|uart|tty|serial|mcu' | head -12; "
+        + "echo COMPTEURS AVANT; grep -E 'tx:' /proc/tty/driver/serial";
+    static final String DIAG_B = "echo COMPTEURS APRÈS; grep -E 'tx:' /proc/tty/driver/serial";
+
     void diagnostic() {
-        noter("· DIAGNOSTIC : un instant…");
+        noter("· DIAGNOSTIC POUSSÉ : un instant…");
         new Thread(new Runnable() { public void run() {
-            boolean root = false;
-            for (String su : new String[]{"su", "/system/xbin/su", "/system/bin/su"}) {
-                if (lancer(new String[]{su, "-c", DIAG}, "root (" + su + " -c)")) { root = true; break; }
-                if (lancer(new String[]{su, "0", "sh", "-c", DIAG}, "root (" + su + " 0)")) { root = true; break; }   // le su d'Android d'origine
-            }
-            if (!root) lancer(new String[]{"sh", "-c", DIAG}, "sans root");
+            lancer(new String[]{"su", "0", "sh", "-c", DIAG_A}, "root");
+            noter("· envoi de nos questions et de « FTMS allumé » au vélo, puis nouveau relevé");
+            ui.post(new Runnable() { public void run() { questions(); envoyer(0xB0, 3); } });
+            try { Thread.sleep(2500); } catch (InterruptedException e) { }
+            lancer(new String[]{"su", "0", "sh", "-c", DIAG_B}, "root");
             noter("· FIN DU DIAGNOSTIC");
         } }, "diagnostic").start();
     }
