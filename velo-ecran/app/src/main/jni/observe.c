@@ -19,6 +19,8 @@
 #include <sys/wait.h>
 #include <sys/types.h>
 #include <sys/syscall.h>
+#include <sys/ioctl.h>
+#include <termios.h>
 
 /* les registres d'un fil ARM 32 bits (struct pt_regs du noyau : r0…r15, cpsr, r0 d'origine) */
 struct regs_arm { unsigned long uregs[18]; };
@@ -46,7 +48,7 @@ static struct { int tid, dedans, nr; long a0, a1, a2; } fils[MAXF];
 static int nfils = 0, pid, memfd = -1;
 static const char *motif = "/dev/tty";
 static struct timespec t0;
-static long nfionread = 0, narrets = 0, nregs_rate = 0, ncable = 0;
+static long nfionread = 0, narrets = 0, nregs_rate = 0, ncable = 0, nautres = 0;
 
 static int trouver(int tid, int creer) {
     for (int i = 0; i < nfils; i++) if (fils[i].tid == tid) return i;
@@ -56,13 +58,15 @@ static int trouver(int tid, int creer) {
 
 static long ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (t.tv_sec - t0.tv_sec) * 1000 + (t.tv_nsec - t0.tv_nsec) / 1000000; }
 
+static char derniere[128] = "";
 static int estCable(long fd) {
     char lien[64], cible[128];
     snprintf(lien, sizeof lien, "/proc/%d/fd/%ld", pid, fd);
     ssize_t n = readlink(lien, cible, sizeof cible - 1);
     if (n <= 0) return 0;
     cible[n] = 0;
-    return strstr(cible, motif) != NULL && strstr(cible, "ttyGS") == NULL;
+    if (strstr(cible, motif) != NULL && strstr(cible, "ttyGS") == NULL) { strcpy(derniere, cible); return 1; }
+    return 0;
 }
 
 static void octets(unsigned long adr, long n) {
@@ -112,6 +116,40 @@ static void sortirDuGroupe(void) {
     groupes("après");
 }
 
+/* (v25) ce que le programme tient ouvert dans /dev, et pour chaque câble ses réglages : vitesse, cflag, mode RS485 (une ligne
+   à deux sens qui demande de basculer une broche pour parler), signaux. On l'ouvre en lecture seule, sans rien changer. */
+static void decrireCables(void) {
+    char chemin[64], lien[96], cible[128];
+    snprintf(chemin, sizeof chemin, "/proc/%d/fd", pid);
+    DIR *d = opendir(chemin);
+    if (!d) return;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        if (e->d_name[0] == '.') continue;
+        snprintf(lien, sizeof lien, "%s/%s", chemin, e->d_name);
+        ssize_t n = readlink(lien, cible, sizeof cible - 1);
+        if (n <= 0) continue;
+        cible[n] = 0;
+        if (strncmp(cible, "/dev/", 5) != 0) continue;
+        if (strstr(cible, "binder") || strstr(cible, "ashmem") || strstr(cible, "null") || strstr(cible, "random") || strstr(cible, "/ion")
+            || strstr(cible, "kgsl") || strstr(cible, "mali") || strstr(cible, "/dri") || strstr(cible, "pmsg") || strstr(cible, "__properties__")) continue;
+        printf("· le programme tient fd %s = %s\n", e->d_name, cible);
+        if (!strstr(cible, "tty")) continue;
+        int f = open(cible, O_RDONLY | O_NOCTTY | O_NONBLOCK);
+        if (f < 0) { printf("    (ouverture pour lire ses réglages : %s)\n", strerror(errno)); continue; }
+        struct termios t;
+        if (tcgetattr(f, &t) == 0) printf("    vitesse %u · cflag %x iflag %x oflag %x lflag %x · VMIN %d VTIME %d\n",
+            (unsigned) cfgetospeed(&t), (unsigned) t.c_cflag, (unsigned) t.c_iflag, (unsigned) t.c_oflag, (unsigned) t.c_lflag, t.c_cc[VMIN], t.c_cc[VTIME]);
+        unsigned int rs[8]; memset(rs, 0, sizeof rs);
+        if (ioctl(f, 0x542E /* TIOCGRS485 */, rs) == 0) printf("    RS485 : drapeaux %x (allumé %s), délais %u / %u ms\n", rs[0], (rs[0] & 1) ? "OUI" : "non", rs[1], rs[2]);
+        else printf("    RS485 : %s\n", strerror(errno));
+        int m = 0;
+        if (ioctl(f, TIOCMGET, &m) == 0) printf("    signaux %x (RTS %d DTR %d CTS %d DSR %d)\n", m, !!(m & TIOCM_RTS), !!(m & TIOCM_DTR), !!(m & TIOCM_CTS), !!(m & TIOCM_DSR));
+        close(f);
+    }
+    closedir(d);
+}
+
 static int vivants(void) { int n = 0; for (int i = 0; i < nfils; i++) if (fils[i].tid) n++; return n; }
 
 int main(int argc, char **argv) {
@@ -124,7 +162,7 @@ int main(int argc, char **argv) {
     if (fork() > 0) _exit(0);          /* (v21) détaché de l'appli : Android peut l'arrêter sans arrêter l'observation */
     setsid();
     { time_t h = time(NULL); char t[64]; strftime(t, sizeof t, "%d/%m %H:%M:%S", localtime(&h));
-      printf("· observe v22, lancé le %s, programme %d, %d s, fichiers suivis : « %s »\n", t, pid, duree, motif); }
+      printf("· observe v25, lancé le %s, programme %d, %d s, fichiers suivis : « %s »\n", t, pid, duree, motif); }
     sortirDuGroupe();
     clock_gettime(CLOCK_MONOTONIC, &t0);
     struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = reveil;   /* sans SA_RESTART : l'alarme interrompt l'attente */
@@ -132,6 +170,7 @@ int main(int argc, char **argv) {
     char chemin[64];
     snprintf(chemin, sizeof chemin, "/proc/%d/mem", pid);
     memfd = open(chemin, O_RDONLY);
+    decrireCables();
     snprintf(chemin, sizeof chemin, "/proc/%d/task", pid);
     DIR *d = opendir(chemin);
     if (!d) { printf("! programme %d introuvable\n", pid); return 1; }
@@ -170,14 +209,31 @@ int main(int argc, char **argv) {
                     int nr = fils[i].nr;
                     if ((nr == 4 || nr == 54 || nr == 3) && estCable(fils[i].a0)) ncable++;
                     if ((nr == 4 || nr == 54) && estCable(fils[i].a0)) {
-                        if (nr == 4) { printf("%6ld ms  fil %d  ÉCRIT %ld octets :", ms(), tid, fils[i].a2); octets(fils[i].a1, fils[i].a2); printf("\n"); }
+                        if (nr == 4) { printf("%6ld ms  fil %d  ÉCRIT %ld octets :", ms(), tid, fils[i].a2); octets(fils[i].a1, fils[i].a2); printf("   [fd %ld = %s]\n", fils[i].a0, derniere); }
                         else if (fils[i].a1 == 0x541B) nfionread++;
                         else printf("%6ld ms  fil %d  IOCTL 0x%lx arg 0x%lx\n", ms(), tid, fils[i].a1, fils[i].a2);
+                    }
+                    /* (v25) tous les autres appels sur le câble : on ne notait que read, write et ioctl ; un ordre envoyé autrement
+                       (writev, pwrite64…) passait inaperçu */
+                    else if ((nr == 146 || nr == 181 || nr == 145 || nr == 180 || nr == 6 || nr == 55 || nr == 118 || nr == 148)
+                             && nautres < 300 && estCable(fils[i].a0)) {
+                        nautres++;
+                        if (nr == 181) { printf("%6ld ms  fil %d  ÉCRIT (pwrite64) %ld octets :", ms(), tid, fils[i].a2); octets(fils[i].a1, fils[i].a2); printf("\n"); }
+                        else if (nr == 146) {   /* writev : a1 = tableau de {adresse, longueur} (32 bits), a2 = combien */
+                            printf("%6ld ms  fil %d  ÉCRIT (writev, %ld morceaux) :", ms(), tid, fils[i].a2);
+                            for (long k = 0; k < fils[i].a2 && k < 8; k++) {
+                                unsigned int iov[2];
+                                if (pread64(memfd, iov, sizeof iov, (off64_t) (fils[i].a1 + 8 * k)) == sizeof iov) octets(iov[0], iov[1]);
+                            }
+                            printf("\n");
+                        }
+                        else printf("%6ld ms  fil %d  APPEL n° %d sur le câble (arg 0x%lx 0x%lx)\n", ms(), tid, nr, fils[i].a1, fils[i].a2);
                     }
                 } else {
                     fils[i].dedans = 0;
                     long res = r.uregs[0];
-                    if (fils[i].nr == 3 && res > 0 && estCable(fils[i].a0)) { printf("%6ld ms  fil %d  LU %ld octets :", ms(), tid, res); octets(fils[i].a1, res); printf("\n"); }
+                    if (fils[i].nr == 180 && res > 0 && estCable(fils[i].a0)) { printf("%6ld ms  fil %d  LU (pread64) %ld octets :", ms(), tid, res); octets(fils[i].a1, res); printf("\n"); }
+                    else if (fils[i].nr == 3 && res > 0 && estCable(fils[i].a0)) { printf("%6ld ms  fil %d  LU %ld octets :", ms(), tid, res); octets(fils[i].a1, res); printf("   [fd %ld = %s]\n", fils[i].a0, derniere); }
                     else if (fils[i].nr == 4 && res < 0 && estCable(fils[i].a0)) printf("%6ld ms  fil %d  écriture refusée : %ld\n", ms(), tid, res);
                 }
             }
