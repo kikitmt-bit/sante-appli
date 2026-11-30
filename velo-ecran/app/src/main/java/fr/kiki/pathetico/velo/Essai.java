@@ -75,6 +75,10 @@ public class Essai extends Activity {
         bouton(ftms, "Essai sans iConsole+ (90 s)", new View.OnClickListener() { public void onClick(View v) { essaiSansIConsole(); } });
         bouton(ftms, "Rendre la main à iConsole+", new View.OnClickListener() { public void onClick(View v) { reveillerIConsole(); } });
         bouton(ftms, "Lire iConsole+ (diagnostic 4)", new View.OnClickListener() { public void onClick(View v) { diagnostic4(); } });
+        // (v31) la télé de la page FTMS ouvre l'appli « com.boqun.aircast » (BQ Cast screen) : pour que notre lanceur s'installe à sa
+        // place, il faut d'abord la retirer (Android refuse deux applis du même nom). Une copie est gardée pour la remettre.
+        bouton(ftms, "Libérer la télé du FTMS", new View.OnClickListener() { public void onClick(View v) { libererTele(); } });
+        bouton(ftms, "Remettre BQ Cast d'origine", new View.OnClickListener() { public void onClick(View v) { remettreTele(); } });
         tout.addView(ftms);
         rangees.add(ftms);
         tBruts = texte("Octets reçus du vélo : 0", 16, Color.rgb(0x9F, 0xE8, 0xA8));
@@ -171,7 +175,7 @@ public class Essai extends Activity {
         relireJournal();
         String version = "?";
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { }
-        noter("· APPLI OUVERTE (v30, " + version + ", programme " + android.os.Process.myPid() + ")");
+        noter("· APPLI OUVERTE (v31, " + version + ", programme " + android.os.Process.myPid() + ")");
         majChiffres();
         ui.post(new Runnable() { public void run() { majChiffres(); majCable(); ui.postDelayed(this, 1000); } });
         chercherPorts();
@@ -642,6 +646,33 @@ public class Essai extends Activity {
             noter("· FIN DU DIAGNOSTIC 4 : le journal part tout seul à Claude");
             ui.postDelayed(new Runnable() { public void run() { envoyerJournal(); } }, 800);
         } }, "diagnostic 4").start();
+    }
+
+    static final String COPIE_CAST = "/sdcard/Download/bq-cast-origine.apk";
+    void libererTele() {
+        noter("· LIBÉRER LA TÉLÉ DU FTMS : copie de BQ Cast, puis on la retire (rien n'est retiré si la copie échoue, ou si c'est une appli du système)");
+        new Thread(new Runnable() { public void run() {
+            lancer(new String[]{"su", "0", "sh", "-c",
+                "P=$(pm path com.boqun.aircast | head -1 | cut -d: -f2); echo \"appli : $P\"; "
+                + "[ -z \"$P\" ] && { echo 'BQ Cast n est pas (ou plus) installée : la télé est libre'; exit 0; }; "
+                + "dumpsys package com.boqun.aircast | grep -E 'versionName|pkgFlags|codePath' | head -4; "
+                + "cp \"$P\" " + COPIE_CAST + " && echo \"copie gardée : " + COPIE_CAST + " ($(wc -c < " + COPIE_CAST + ") octets)\" || { echo 'copie impossible : on ne retire rien'; exit 1; }; "
+                + "case \"$P\" in /system/*|/vendor/*|/product/*) echo 'BQ Cast est une appli du système : impossible de la remplacer, on n y touche pas'; exit 1;; esac; "
+                + "pm uninstall com.boqun.aircast; echo \"retirée : $?\" 2>&1"}, "télé");
+            noter("· Installe maintenant pathetico-tele-ftms.apk : la télé du FTMS ouvrira notre lanceur");
+            etat("La télé est libre : installe maintenant pathetico-tele-ftms.apk.");
+        } }, "télé").start();
+    }
+
+    void remettreTele() {
+        noter("· REMETTRE BQ CAST D'ORIGINE : on retire notre lanceur, puis on remet BQ Cast");
+        new Thread(new Runnable() { public void run() {
+            lancer(new String[]{"su", "0", "sh", "-c",
+                "[ -f " + COPIE_CAST + " ] || { echo 'pas de copie de BQ Cast : rien à remettre'; exit 1; }; "
+                + "pm uninstall com.boqun.aircast 2>&1; cp " + COPIE_CAST + " /data/local/tmp/bq.apk; pm install -r /data/local/tmp/bq.apk 2>&1; rm /data/local/tmp/bq.apk; "
+                + "pm path com.boqun.aircast"}, "remettre la télé");
+            etat("BQ Cast d'origine remise (si le journal dit « package: … »).");
+        } }, "télé").start();
     }
 
     void diagnostic() {
