@@ -5,7 +5,7 @@
 //   Cycling Power           un capteur de puissance seul (pédalier, home trainer simple)
 //   Cycling Speed & Cadence un capteur de cadence
 //   Heart Rate              une ceinture cardio (elle remplace le cœur de la montre)
-// Un home trainer qui se pilote (FTMS) reçoit la PENTE du circuit : ça durcit dans les côtes, comme sur Zwift (« difficulte » : 50 % par défaut).
+// Un home trainer qui se pilote (FTMS) reçoit la PENTE du circuit : ça durcit dans les côtes, comme sur Zwift (« difficulte » : 100 % par défaut depuis les vitesses du 30/11).
 // Avec une puissance (des watts), la vitesse vient de la physique : ton poids, la pente, l'air. Une côte ralentit pour de vrai,
 // et le décor ne triche plus avec la pente (MACHINE.physique). Sans capteur, en essai : « Auto » pédale à 150 watts.
 // ÉCRIT SANS APPAREIL SOUS LA MAIN (12/11) : à essayer sur un vrai home trainer. La lecture des trames se contrôle sans appareil : window.__trames().
@@ -13,7 +13,7 @@
 // la pente (simulation), seulement un niveau de résistance (32 niveaux), ou rien du tout. Alors on lui demande ce qu'il sait faire (Fitness
 // Machine Feature), on écoute ses réponses (il dit oui, non, ou « pas permis »), on essaie la pente, sinon la résistance, sinon on lit
 // seulement (BT.pilote = "pente", "resistance" ou null). Tout se voit et s'essaie dans « Tester le vélo » (jeu/velo_test.js, ?test_velo=1).
-const BT = {appareil: null, faux: false, rebranche: false, file: null, nom: "", etat: "", puissance: null, cadence: null, vitesse: null, coeur: 0, vu: 0, ctrl: null, pente: null, envoi: 0, coups: null, v: 0, difficulte: clamp(+lireReglage("riviere_difficulte", .5), 0, 1),
+const BT = {appareil: null, faux: false, rebranche: false, file: null, nom: "", etat: "", puissance: null, cadence: null, vitesse: null, coeur: 0, vu: 0, ctrl: null, pente: null, envoi: 0, coups: null, v: 0, difficulte: clamp(+lireReglage("riviere_durete", 1), 0, 1),
   pilote: null, ftms: null, resistance: null, distance: null, wattsVus: false, cible: null, dernierOrdre: 0, journal: [], trames: {}, lus: [], infos: {}, bloque: false, reponses: 0, resEnc: null};
 const RESULTATS = {0: "pas de réponse", 1: "d'accord", 2: "il ne sait pas faire", 3: "valeur refusée", 4: "il n'a pas réussi", 5: "pas permis (il faut prendre la main)", "-1": "écriture impossible"};
 const OPS = {0x00: "prendre la main", 0x01: "remise à zéro", 0x04: "résistance", 0x05: "puissance", 0x07: "démarrer", 0x08: "arrêter", 0x11: "pente"};
@@ -155,7 +155,7 @@ function commander(octets, attente = 2500) {
   BT.file = p.catch(() => {}); return p;
 }
 /* les ordres, octet par octet (norme FTMS) */
-const ordrePente = centiemes => { const b = new DataView(new ArrayBuffer(7)); b.setUint8(0, 0x11); b.setInt16(1, 0, true); b.setInt16(3, centiemes, true); b.setUint8(5, 50); b.setUint8(6, 51); return Array.from(new Uint8Array(b.buffer)); };   // vent 0, pente, roulement 0,005, air 0,51
+const ordrePente = (centiemes, nu) => { const b = new DataView(new ArrayBuffer(7)); b.setUint8(0, 0x11); b.setInt16(1, 0, true); b.setInt16(3, centiemes, true); b.setUint8(5, nu ? 0 : 50); b.setUint8(6, nu ? 0 : 51); return Array.from(new Uint8Array(b.buffer)); };   // vent 0, pente, roulement 0,005, air 0,51 ; (30/11) nu : sans frottements, les vitesses (jambesMaj) calculent tout
 const ordrePuissance = w => [0x05, w & 255, (w >> 8) & 255];
 // la résistance : la norme dit un octet (en dixièmes), certains appareils en attendent deux ; on essaie l'un, puis l'autre s'il refuse la valeur
 const ordreResistance = (dixiemes, enc) => enc === "s16" ? [0x04, dixiemes & 255, (dixiemes >> 8) & 255] : [0x04, clamp(dixiemes, 0, 255)];
@@ -275,31 +275,114 @@ async function perdu(app) {
   BT.rebranche = false; BT.appareil = null; BT.etat = BT.nom + " ne répond plus : relie-le de nouveau (Réglages, Capteur Bluetooth).";
   return false;
 }
-/* la pente envoyée au home trainer (en centièmes de pour cent, par crans de 0,1 %) : la moyenne des 8 prochains mètres (il met une seconde à durcir),
-   × la dureté choisie au menu (« Dureté des pentes », 50 % par défaut : comme Zwift), les descentes à moitié (un home trainer ne pousse pas), entre −8 et +20 % */
+/* la pente envoyée à un home trainer SANS cadence connue (on ne peut pas simuler de vitesses) : la moyenne des 8 prochains mètres (il met une seconde
+   à durcir), × la dureté choisie au menu, les descentes à moitié (un home trainer ne pousse pas), entre −8 et +20 % */
 function penteTrainer(s) {
   let m = 0; for (let k = 0; k < 8; k++) m += PISTE.PENTE[idx(s + k)];
   let g = m / 8 * 100 * BT.difficulte; if (g < 0) g *= .5;
-  g += (BT.braquet - VITESSES.milieu) * VITESSES.pas;   // (29/11) la vitesse choisie : plus douce ou plus dure que la route
   return Math.round(clamp(g, -8, 20) * 10) * 10;
 }
-/* (29/11, Kiki sur son vélo DKN : « une côte à 4-5 %, c'est devenu très très dur, j'ai dû arrêter » ; il veut « passer les vitesses » : mouliner
-   et avancer peu, ou rester dur et avancer vite, « comme un vrai vélo ») les vitesses : 9 crans, le 5e = la pente de la route (× la dureté) ;
-   chaque cran en dessous ôte 1 % à la pente envoyée au vélo (plus doux à pédaler), chaque cran au-dessus en ajoute 1 %. La vitesse dans le jeu
-   ne triche pas : elle vient des watts que le vélo mesure et de la vraie pente (physiqueVelo). En moulinant, on force moins, donc moins de watts,
-   donc on monte doucement ; sur un grand braquet, on force plus, donc on va plus vite. Boutons − et + à l'écran (touches - et + au clavier) ;
-   chaque séance repart du 5e. Seulement avec un vélo piloté (BT.pilote). */
-const VITESSES = {n: 9, milieu: 5, pas: 1};
-BT.braquet = VITESSES.milieu;
+/* ============ (30/11, Kiki : « que ce soit réaliste, de bonnes sensations, un intérêt à passer les vitesses ») LA BOÎTE DE VITESSES ============
+   Son vélo DKN transforme la pente qu'on lui envoie en résistance comme s'il roulait toujours sur UN gros braquet (sa vitesse vient de la seule
+   cadence) : une côte à 4-5 % = 300 W, il a dû s'arrêter. Désormais, comme un vrai vélo :
+   - 12 vitesses, une seule rangée, les mêmes pour les trois vélos (ville, VTT, course = des dessins ; Kiki : sinon on prendrait toujours le même) :
+     de 1,5 m par tour de pédale (une côte à 10 % vers 6 km/h) à 9 m (45-50 km/h en descente), ~17 % d'écart entre deux ; chaque séance part de la 5e ;
+   - LA VITESSE SUIT TES JAMBES : ta cadence × la vitesse engagée, en une demi-seconde (la chaîne d'un vrai vélo ; avant, elle venait des watts par
+     la physique et mettait ~10 s à démarrer) ; en roue libre (tu ne pédales plus, ou tes jambes tournent moins vite que la roue), la pente et
+     l'air seuls ; garde-fou : si tes watts ne suffisent pas pour cette vitesse (le vélo ne peut pas durcir davantage, ou il n'a pas encore suivi),
+     ce sont eux qui décident, par la physique (JAMBES.garde) ;
+   - LA RÉSISTANCE VISE LES WATTS de la route : ceux qu'il faudrait pour ta vitesse engagée, sur la pente (× la dureté), avec ton poids et l'air ;
+     on les obtient en réglant la pente envoyée au vélo (le seul ordre qu'il écoute) : une estimation d'après sa propre vitesse (JAMBES.boitier)
+     corrigée en continu par l'écart entre les watts mesurés et les watts visés (JAMBES.gain, appris et gardé sur l'appareil). La barre « 50 % »
+     de sa page FTMS n'y change donc rien (Kiki : la laisser à 50 %) ;
+   - chaque seconde est notée (JAMBES.lignes) : « Envoyer le rapport du vélo » à la fin de la séance, pour régler tout ça d'après ses sensations.
+   Seulement avec un vélo piloté qui donne sa cadence ; sinon comme avant (watts → physique). Mode d'emploi : riviere/CAPTEUR.md, « Les vitesses ». */
+const BOITE = {n: 12, depart: 5, min: 1.5, max: 9};   // mètres parcourus par tour de pédale, de la plus facile à la plus dure
+const developpement = k => BOITE.min * Math.pow(BOITE.max / BOITE.min, (k - 1) / (BOITE.n - 1));
+const JAMBES = {actif: false, engage: false, garde: false, vj: 0, pr: 0, pf: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, gain: clamp(+lireReglage("riviere_velo_gain", 1) || 1, .3, 4),
+  boitier: 75, lignes: [], tLigne: -1, envoye: null};
+BT.braquet = BOITE.depart;
+const forceRoute = (v, pente) => (MACHINE.masse || 85) * 9.81 * (pente + .005) + .5 * 1.2 * .32 * v * v;   // newtons (mêmes chiffres que physiqueVelo)
+const puissanceRoute = (v, pente) => Math.max(0, forceRoute(v, pente) * v);
+function penteRessentie(s) { let m = 0; for (let k = 0; k < 6; k++) m += PISTE.PENTE[idx(s + k)]; m /= 6; return m > 0 ? m * BT.difficulte : m; }
+const pedalageReel = () => JAMBES.actif ? {cad: BT.cadence || 0, engage: JAMBES.engage} : null;   // pour le dessin (velo.js, cycliste_sprite.js) : les pédales à ta vraie cadence
 function changerVitesse(k) {
-  const b = clamp(BT.braquet + k, 1, VITESSES.n); if (b === BT.braquet) return;
-  BT.braquet = b; BT.envoi = 0; majVitesses(); noteBT("vitesse " + b + " sur " + VITESSES.n);
+  const n = BT.pilote && BT.cadence !== null ? BOITE.n : 0, b = clamp(BT.braquet + k, 1, n || 1); if (!n || b === BT.braquet) return;
+  BT.braquet = b; BT.envoi = 0; majVitesses(); noteBT("vitesse " + b + " sur " + BOITE.n + " (" + developpement(b).toFixed(2) + " m par tour)");
 }
 function majVitesses() {
   const el = document.getElementById("hVitesses"); if (!el) return;
-  const voir = !!(S.mode && !S.pause && BT.appareil && BT.ctrl && BT.pilote); if (el.hidden === voir) el.hidden = !voir;
-  if (voir) { const v = document.getElementById("vVitesse"); if (v.textContent !== String(BT.braquet)) v.textContent = BT.braquet;
-    document.getElementById("bVitMoins").disabled = BT.braquet <= 1; document.getElementById("bVitPlus").disabled = BT.braquet >= VITESSES.n; }
+  const voir = !!(S.mode && !S.pause && BT.appareil && BT.ctrl && BT.pilote && BT.cadence !== null); if (el.hidden === voir) el.hidden = !voir;
+  if (!voir) return;
+  const v = document.getElementById("vVitesse"); if (v.textContent !== String(BT.braquet)) v.textContent = BT.braquet;
+  const m = document.getElementById("bVitMoins"), p = document.getElementById("bVitPlus"); m.disabled = BT.braquet <= 1; p.disabled = BT.braquet >= BOITE.n;
+  const pg = document.getElementById("vPignons");
+  if (pg && pg.dataset.b !== String(BT.braquet)) { pg.dataset.b = BT.braquet; if (!pg.children.length) pg.innerHTML = "<span></span>".repeat(BOITE.n); [...pg.children].forEach((c, i) => { c.style.height = (100 - i * 5.5) + "%"; c.className = i + 1 === BT.braquet ? "on" : ""; }); }
+  // un conseil discret : tu tournes trop lentement (passe plus facile) ou trop vite (passe plus dur)
+  const c = BT.cadence || 0, lent = JAMBES.engage && c > 0 && c < 55 && BT.braquet > 1, vite = JAMBES.engage && c > 102 && BT.braquet < BOITE.n;
+  m.classList.toggle("conseil", lent); p.classList.toggle("conseil", vite);
+}
+/* chaque image, à vélo avec la cadence : la vitesse suit les jambes ; rend la pente à envoyer au vélo (en centièmes de %) */
+function jambesMaj(dt, pente) {
+  const J = JAMBES, cad = BT.cadence || 0, vj = cad / 60 * developpement(BT.braquet), pr = J.pr = penteRessentie(S.s);
+  if (BT.wattsVus && BT.puissance !== null) J.pf += (BT.puissance - J.pf) * clamp(dt / 2, 0, 1);   // les watts mesurés, lissés sur 2 s
+  J.tPed = cad > 15 ? J.tPed + dt : 0; J.vj = vj;
+  const roue = physiqueVelo(BT.v, 0, pente, dt);   // ce que ferait le vélo en roue libre
+  J.engage = cad > 15 && vj > roue;
+  const besoin = puissanceRoute(vj, pr);
+  if (J.engage && BT.wattsVus && J.tPed > 4) { if (!J.garde && J.pf < .6 * besoin && besoin > 80) J.garde = true; else if (J.garde && J.pf > .8 * besoin) J.garde = false; } else J.garde = false;
+  if (!J.engage) BT.v = roue;
+  else if (J.garde) BT.v = Math.min(vj, physiqueVelo(BT.v, J.pf, pr, dt));   // trop dur pour ce que le vélo te fait sentir : tes watts décident
+  else {   // la chaîne : la vitesse rejoint tes jambes, sans accélérer plus que tes watts ne le permettent (au moins 1,5 m/s², sinon le départ traîne)
+    const v = BT.v, aMax = Math.max(1.5, (1.5 * J.pf / Math.max(v, 2) - forceRoute(v, pr)) / (MACHINE.masse || 85));
+    BT.v = Math.min(vj, v + Math.min((vj - v) / .5, aMax) * dt);
+  }
+  // la résistance : viser les watts de la route (sur une trop grosse vitesse, dur mais pas un mur : 1,5 fois tes watts + 50 au plus)
+  const vise = J.engage ? (J.garde ? Math.min(besoin, J.pf * 1.5 + 50) : besoin) : 0;
+  J.pc += (vise - J.pc) * clamp(dt / 1.5, 0, 1); J.pcL += (J.pc - J.pcL) * clamp(dt / 4, 0, 1); J.cadL += (cad - J.cadL) * clamp(dt / 4, 0, 1);
+  const stable = Math.abs(J.pc - J.pcL) < .15 * J.pc && Math.abs(cad - J.cadL) < 8;   // n'apprendre que sur un effort régulier (pas pendant un changement)
+  if (J.engage && !J.garde && stable && BT.wattsVus && J.tPed > 5 && J.pc > 40) {
+    const err = clamp((J.pc - J.pf) / Math.max(J.pc, 60), -1, 1);
+    if (Math.abs(err) > .08 && !(BT.pente >= 3000 && err > 0) && !(BT.pente <= -1000 && err < 0)) J.gain = clamp(J.gain * Math.exp(err * dt * .25), .3, 4);
+  }
+  const vb = BT.vitesse > .5 ? BT.vitesse : Math.max(1, cad / 60 * 5);   // la vitesse que le vélo croit avoir (d'après ta cadence)
+  const p = J.pc / (J.boitier * 9.81 * vb) * 100 * J.gain;   // la pente qui lui fait produire ces watts (son calcul, sans frottements : ordrePente)
+  journalJambes(pente, p);
+  return Math.round(clamp(p, -10, 30) * 10) * 10;
+}
+/* le journal du calibrage : une ligne par seconde de séance */
+function journalJambes(pente, p) {
+  const J = JAMBES, t = Math.floor(S.t); if (!S.lance || t === J.tLigne) return; J.tLigne = t;
+  const r = x => Math.round(x), d = x => Math.round(x * 10) / 10;
+  J.lignes.push([t, d(BT.cadence || 0), BT.braquet, d(BT.v * 3.6), d(pente * 100), d(J.pr * 100), r(J.pc), r(BT.puissance || 0), r(J.pf), BT.resistance === null ? "" : BT.resistance,
+    BT.pente === null ? "" : d(BT.pente / 100), d(p), Math.round(J.gain * 100) / 100, J.engage ? 1 : 0, J.garde ? 1 : 0, d((BT.vitesse || 0) * 3.6)].join(";"));
+  if (J.lignes.length > 4000) J.lignes.shift();
+  if (t % 30 === 0) ecrireReglage("riviere_velo_gain", Math.round(J.gain * 100) / 100);
+}
+function rapportVelo() {
+  const J = JAMBES, L = J.lignes.map(l => l.split(";").map(Number)); if (L.length < 20) return null;
+  const parVit = {}, eng = L.filter(l => l[13]); L.forEach(l => parVit[l[2]] = (parVit[l[2]] || 0) + 1);
+  const ecart = eng.length ? Math.round(eng.reduce((a, l) => a + Math.abs(l[7] - l[6]) / Math.max(l[6], 60), 0) / eng.length * 100) : 0;
+  const niv = L.map(l => l[9]).filter(x => x > 0);
+  return ["RAPPORT DU VÉLO (calibrage des vitesses) · " + new Date().toLocaleString("fr-FR"), "appareil : " + (BT.nom || "?") + " · circuit : " + NIVEAU.id + " · " + fmt(S.t),
+    "masse " + (MACHINE.masse || 85) + " kg · dureté des pentes " + Math.round(BT.difficulte * 100) + " % · boîte " + BOITE.n + " vitesses de " + BOITE.min + " à " + BOITE.max + " m · gain appris " + J.gain.toFixed(2),
+    "temps par vitesse (s) : " + Object.keys(parVit).sort((a, b) => a - b).map(k => k + "=" + parVit[k]).join(" "),
+    "écart moyen watts mesurés / visés (en pédalant) : " + ecart + " % · garde-fou " + L.filter(l => l[14]).length + " s · niveau " + (niv.length ? Math.min(...niv) + " à " + Math.max(...niv) : "?"),
+    "", "t;cadence;vitesse;kmh;pente;pente_ressentie;watts_vises;watts;watts_lisses;niveau;pente_envoyee;pente_calculee;gain;engage;garde;kmh_velo", ...J.lignes].join("\n");
+}
+/* à la fin de la séance : le rapport part au dépôt privé (Pathetico sur Cloudflare, Kiki seul) ou se copie */
+function boutonRapportVelo() { return JAMBES.lignes.length >= 20 ? `<button class="sec" id="fRapportVelo">📤 Envoyer le rapport du vélo</button>` : ""; }
+function relierRapportVelo(p) {
+  const b = p.querySelector("#fRapportVelo"); if (!b) return;
+  b.onclick = async () => {
+    const txt = rapportVelo(); if (!txt) return; ecrireLS("riviere_rapport_velo", txt); b.disabled = true; b.textContent = "Envoi…";
+    if (D.api) try {
+      const r = await fetch("/api/fichier?nom=rapport-velo.txt", {method: "POST", headers: {"content-type": "text/plain"}, body: btoa(unescape(encodeURIComponent(txt))), credentials: "same-origin"});
+      const o = await r.json().catch(() => ({}));
+      if (o.ok) { b.textContent = "✓ Rapport envoyé à Claude"; return; }
+    } catch (e) {}
+    try { await navigator.clipboard.writeText(txt); b.textContent = "Rapport copié : colle-le à Claude"; } catch (e) { b.textContent = "Envoi raté (gardé sur la tablette)"; b.disabled = false; }
+  };
 }
 (() => { const m = document.getElementById("bVitMoins"), p = document.getElementById("bVitPlus"); if (!m || !p) return;
   for (const [b, k] of [[m, -1], [p, 1]]) b.addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); changerVitesse(k); });
@@ -318,7 +401,7 @@ function majVitesses() {
 function fauxHomeTrainer() {
   const mode = PARAMS.get("faux_pente");
   const F = {watts: clamp(+PARAMS.get("faux_trainer") || 200, 50, 600), pente: 0, v: 0, cadence: 0, commandes: [], connecte: false, refuse: false, velo: null, main: false,
-    sansPente: mode === "0", muet: mode === "muet", niveau: 80};   // niveau : la résistance en dixièmes (8 sur 32)
+    sansPente: mode === "0", muet: mode === "muet", niveau: 10, cadPref: 85, pedale: true, crr: .005, cw: .51, durete: .5};   // niveau : la résistance en dixièmes (1 sur 32)
   const evs = {}, carac = (valeur) => { const ls = []; return {addEventListener: (t, f) => ls.push(f), startNotifications: async () => {}, readValue: async () => { if (!valeur) throw new Error("absent"); return valeur; },
     writeValue: async b => commande(new DataView(b.buffer ? b.buffer : b)), emettre: dv => ls.forEach(f => f({target: {value: dv}}))}; };
   const feature = new DataView(new ArrayBuffer(8)); feature.setUint32(0, 1 << 1 | 1 << 2 | 1 << 7 | 1 << 14, true); feature.setUint32(4, 1 << 2 | 1 << 3 | (F.sansPente ? 0 : 1 << 13), true);
@@ -334,17 +417,27 @@ function fauxHomeTrainer() {
     const op = d.getUint8(0); let r = 1;
     if (op === 0x00) F.main = true;
     else if (!F.main) r = 5;
-    else if (op === 0x11) { if (F.sansPente) r = 2; else F.pente = d.getInt16(3, true) / 100; }
+    else if (op === 0x11) { if (F.sansPente) r = 2; else { F.pente = d.getInt16(3, true) / 100; F.crr = d.getUint8(5) / 10000; F.cw = d.getUint8(6) / 100; } }
     else if (op === 0x04) { const v = d.byteLength >= 3 ? d.getInt16(1, true) : d.getUint8(1); if (v < 10 || v > 320) r = 3; else F.niveau = v; }
     F.commandes.push({t: Math.round(performance.now()), op, r, pente: op === 0x11 ? F.pente : null, niveau: op === 0x04 ? F.niveau : null}); if (F.commandes.length > 300) F.commandes.shift();
     repondre(op, r);
   }
   F.bouton = k => { F.niveau = clamp(F.niveau + 10 * k, 10, 320); };
+  F.cadence = 0; F.stop = () => { F.pedale = false; }; F.pedaler = c => { F.pedale = true; if (c) F.cadPref = c; };   // __faux.stop(), __faux.pedaler(70)
+  // (30/11) il imite le vélo DKN de Kiki : sa vitesse vient de la seule cadence (un gros braquet fixe, 5 m par tour) ; la pente reçue devient un niveau
+  // (sa barre « 50 % » la divise par deux), qu'il rejoint en 1-2 s ; ses watts = cadence × niveau (une table, comme iConsole+) ; son cycliste veut
+  // tourner à 85 tr/min mais ne tient pas plus que ses watts (faux_trainer=200) : trop dur, il tourne moins vite
   setInterval(() => {
     if (!F.connecte) return;
-    const g = F.sansPente ? (F.niveau - 80) / 2400 : F.pente / 100, w = F.watts * clamp(1 + g * 3, .6, 1.6); F.cadence = clamp(88 - g * 150, 55, 95);
-    for (let k = 0; k < 10; k++) F.v = physiqueVelo(F.v, w, g, .1);   // sa vitesse à lui, d'après la pente (ou la résistance) qu'il a reçue
-    const b = new DataView(new ArrayBuffer(10)); b.setUint16(0, 0x64, true); b.setUint16(2, Math.round(F.v * 360), true); b.setUint16(4, Math.round(F.cadence * 2), true);
+    const vb = F.cadence / 60 * 5;
+    if (!F.sansPente) {
+      const Pb = Math.max(0, 75 * 9.81 * (F.pente / 100 * F.durete + F.crr) * vb + F.cw * vb * vb * vb), cible = clamp((Pb / Math.max(F.cadence, 20) - .8) / .12 + 1, 1, 32) * 10;
+      F.niveau = clamp(F.niveau + clamp(cible - F.niveau, -40, 40), 10, 320);
+    }
+    const k = .8 + .12 * (F.niveau / 10 - 1), voulue = F.pedale ? Math.max(Math.min(F.cadPref, F.watts / k), 35) : 0;
+    F.cadence += (voulue - F.cadence) * .6; if (F.cadence < 3) F.cadence = 0;
+    const w = F.cadence * k;
+    const b = new DataView(new ArrayBuffer(10)); b.setUint16(0, 0x64, true); b.setUint16(2, Math.round(F.cadence / 60 * 5 * 360), true); b.setUint16(4, Math.round(F.cadence * 2), true);
     b.setInt16(6, Math.round(F.niveau / 10), true); b.setInt16(8, Math.round(w), true);
     F.velo.emettre(b);
   }, 1000);
@@ -365,15 +458,18 @@ function capteursMaj(dt) {
   let watts = null, vitesse = null;
   if (frais) { watts = BT.wattsVus ? BT.puissance : null; vitesse = BT.vitesse; }   // (28/11) des watts toujours à 0 (un vélo qui ne les mesure pas) : on prend sa vitesse
   else if (MACHINE.physique && S.mode === "essai" && S.auto) watts = 150;   // l'essai sans capteur : 150 watts, pour voir la pente jouer
-  if (MACHINE.physique && watts !== null) { BT.v = physiqueVelo(BT.v, watts, pente, Math.min(dt, .1)); vitesseCapteur(BT.v); if (watts > 0 && !S.lance) demarrerChrono(); }
+  JAMBES.actif = !!(MACHINE.physique && frais && BT.pilote && BT.ctrl && BT.cadence !== null);   // (30/11) les vitesses : la vitesse suit les jambes
+  let penteJ = null;
+  if (JAMBES.actif) { penteJ = jambesMaj(Math.min(dt, .1), pente); vitesseCapteur(BT.v); if (BT.v > .3 && !S.lance) demarrerChrono(); }
+  else if (MACHINE.physique && watts !== null) { BT.v = physiqueVelo(BT.v, watts, pente, Math.min(dt, .1)); vitesseCapteur(BT.v); if (watts > 0 && !S.lance) demarrerChrono(); }
   else if (MACHINE.continu && vitesse !== null) { BT.v = vitesse; vitesseCapteur(vitesse); if (vitesse > .3 && !S.lance) demarrerChrono(); }
   else { S.capteur = false; BT.v = S.v; }
   // la pente, envoyée au vélo au plus une fois par seconde, si elle a changé d'un cran (FTMS : simulation, opération 0x11 ; vent 0, roulement 0,005, air 0,51) ;
   // (28/11) un vélo qui ne prend pas la pente reçoit un niveau de résistance : un quart de sa plage à plat, la moitié vers 5 % (× la dureté), au plus une fois toutes les 2 s
   if (BT.ctrl && BT.pilote && frais && !BT.enCours && (BT.envoi -= dt) <= 0) {   // (jamais deux ordres en attente : un vélo qui ne répond pas ne s'engorge pas)
-    const p = penteTrainer(S.s);
-    if (BT.pilote === "pente") { BT.envoi = 1; if (p !== BT.pente) { BT.pente = p; commander(ordrePente(p), 1500); } }
-    else { BT.envoi = 2; BT.pente = p; const R = plageResistance(), cible = R.min + (R.max - R.min) * clamp(.25 + p / 100 * .05, 0, 1);
+    const p = penteJ !== null ? penteJ : penteTrainer(S.s);
+    if (BT.pilote === "pente") { BT.envoi = 1; if (p !== BT.pente) { BT.pente = p; commander(ordrePente(p, penteJ !== null), 1500); } }
+    else { BT.envoi = 2; BT.pente = p; const R = plageResistance(), cible = R.min + (R.max - R.min) * clamp(penteJ !== null ? JAMBES.pc * JAMBES.gain / 350 : .25 + p / 100 * .05, 0, 1);
       if (BT.cible === null || Math.abs(cible - BT.cible) >= R.pas * .99) envoyerResistance(cible); }
   }
 }

@@ -38,7 +38,7 @@ function passerLaLigne() {
 }
 
 function hud() {
-  $("vTemps").textContent = fmt(S.t); $("vCad").textContent = Math.round(cadence());
+  $("vTemps").textContent = fmt(S.t); $("vCad").textContent = Math.round(cadence()); { const c = cadence(), e = $("vCad").style, coul = JAMBES.actif && c > 5 ? (c >= 70 && c <= 95 ? "#78E890" : c < 55 ? "#F8A048" : "") : ""; if ($("vCad").dataset.c !== coul) { $("vCad").dataset.c = coul; e.color = coul; } }   // (30/11) à vélo : la cadence en vert entre 70 et 95, orange sous 55
   $("vVit").textContent = MACHINE.affiche === "kmh" ? (S.vL * 3.6).toFixed(1) : S.vL > .6 ? fmt(500 / S.vL) : "-:--";
   $("vDist").textContent = Math.round(S.dist); if (MACHINE.pas) $("vPas").textContent = S.nb * MACHINE.pas; $("vCoeur").textContent = MONTRE.h && performance.now() - MONTRE.vu < 15000 ? MONTRE.h : "--"; majCarte();
   const titre = pieceEn(S.s).titre; if ($("vLieu").textContent !== titre) $("vLieu").textContent = titre;

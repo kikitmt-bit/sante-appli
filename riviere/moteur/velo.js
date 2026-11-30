@@ -201,19 +201,20 @@ function animerVelo(t, dt, S, p, y, N) {
   const g = VELO.g, i = idx(S.s), v = Math.max(0, S.vd || 0), k = PISTE.COURB[idx(S.s + 3)], pente = PISTE.PENTE[i], k1 = clamp(dt * 4, 0, 1), surf = surfaceEn(S.s);
   g.visible = true;
   // pédaler ou non : roue libre dans une descente rapide, rien à l'arrêt ; en danseuse dans les côtes les plus rudes
-  const roule = v > .25, libre = pente < -.035 && v > 5;
+  const pr = typeof pedalageReel === "function" ? pedalageReel() : null;   // (30/11) un vrai vélo donne sa cadence : les pédales tournent à TA cadence, et s'arrêtent quand tu t'arrêtes
+  const roule = v > .25, libre = pr ? roule && !pr.engage : pente < -.035 && v > 5;
   VELO.danse = roule && !S.enAir && pente > (VELO.danse ? .085 : .10);   // (18/11, Kiki) assis dans les côtes, debout seulement dans les plus rudes (dès 10 %, jusqu'à 8,5 %)
   const debout = VELO.danse;
   VELO.roue += v / ((VELO.rayon || ROUE) * ECH_VELO) * dt;
   const braquet = 1 + clamp(pente / .08, 0, 1) * .9;   // dans une côte, un petit braquet : les pédales tournent plus vite pour la même vitesse
-  if (roule && !libre) VELO.pedale += v / ((typeof MACHINE !== "undefined" && MACHINE.tourVu) || TOUR_PEDALE) * braquet * Math.PI * 2 * dt;   // au marcheur elliptique : un tour de jambes de la machine = un tour de pédale
+  if (roule && !libre) VELO.pedale += pr ? pr.cad / 60 * Math.PI * 2 * dt : v / ((typeof MACHINE !== "undefined" && MACHINE.tourVu) || TOUR_PEDALE) * braquet * Math.PI * 2 * dt;   // au marcheur elliptique : un tour de jambes de la machine = un tour de pédale
   else {   // en roue libre, les pédales se mettent à plat ; à l'arrêt, la pédale gauche remonte devant, prête à repartir (cycliste.js : le pied droit à terre)
     const c0 = VELO.pedale, cible = libre ? Math.round((c0 - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2 : Math.round((c0 - 1) / (Math.PI * 2)) * Math.PI * 2 + 1;
     VELO.pedale += (cible - c0) * clamp(dt * 3, 0, 1);
   }
-  VELO.cadence = roule && !libre ? v / TOUR_PEDALE * braquet * 60 : 0;   // tours de pédale par minute (sans capteur de cadence, c'est elle qui s'affiche)
+  VELO.cadence = roule && !libre ? (pr ? pr.cad : v / TOUR_PEDALE * braquet * 60) : 0;   // tours de pédale par minute (sans capteur de cadence, c'est elle qui s'affiche)
   VELO.debout += ((debout ? 1 : 0) - VELO.debout) * clamp(dt * 3, 0, 1);
-  VELO.groupe = (VELO.groupe || 0) + (((libre && v > 9) ? 1 : 0) - (VELO.groupe || 0)) * clamp(dt * 3, 0, 1);   // en roue libre rapide : il se ramasse sur le vélo
+  VELO.groupe = (VELO.groupe || 0) + (((libre && v > 9 && (!pr || pente < -.02)) ? 1 : 0) - (VELO.groupe || 0)) * clamp(dt * 3, 0, 1);   // en roue libre rapide : il se ramasse sur le vélo
   const c = VELO.pedale, balance = Math.sin(c) * VELO.debout;
   // pencher dans le virage (comme un vrai vélo : selon la vitesse et la courbe), braquer, se cabrer dans les sauts
   const incl = roule ? clamp(Math.atan(v * v * k / 9.8) * 1.5, -.42, .42) : .12;

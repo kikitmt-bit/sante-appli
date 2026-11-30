@@ -18,7 +18,7 @@ const MACHINES = {
   // L'elliptique du parc n'affiche rien : 1,3 m par tour de pédale (deux pas de 65 cm), soit environ 4,3 km/h à 55 tours/min. Estimé vers le bas (Kiki, 11/11).
   // Le vélo (home trainer) : une machine CONTINUE. Sa vitesse vient d'un capteur Bluetooth (jeu/capteurs.js) : des watts et la physique (poids, pente, air),
   // ou la vitesse que donne l'appareil. En essai, un toucher = un tour de pédale (6 m), « Auto » = 150 watts. masse : toi et le vélo (kg).
-  velo: {nom: "Vélo", monture: "cycliste", geste: "tour", gestes: "TOURS", metres: 6, tau: 2.2, lisse: .5, allure: 1, cadence: 60, v0: 2.5, v1: 9.5, affiche: "kmh", enregistre: true, capteurRequis: true, continu: true, physique: true, masse: clamp(+lireReglage("riviere_masse", 85) || 85, 40, 160)},
+  velo: {nom: "Vélo", monture: "cycliste", geste: "tour", gestes: "TOURS", metres: 6, tau: 2.2, lisse: .25, allure: 1, cadence: 60, v0: 2.5, v1: 9.5, affiche: "kmh", enregistre: true, capteurRequis: true, continu: true, physique: true, masse: clamp(+lireReglage("riviere_masse", 85) || 85, 40, 160)},
   // « elliptique » = la machine du parc de Kiki : un SKIEUR DE FOND (air walker), les pieds restent à plat et glissent d'avant en arrière, les bras
   // poussent les poignées (12/11, Kiki : ce n'est pas un elliptique). La clé reste "elliptique" : c'est le sujet de la montre et la clé des records.
   // Ce qu'on y voit, au choix du menu (gardé sur la machine ; ?monture= pour essayer) : ton Pokémon qui trottine (16/11, par défaut :

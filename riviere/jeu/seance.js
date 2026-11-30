@@ -49,8 +49,9 @@ function commencer(mode) {
   fermerMenu();
   Object.assign(S, {mode, s: PARAMS.has("s") ? +PARAMS.get("s") : BOUCLE ? LONG - ELAN : 6, v: 0, v1: 0, v2: 0, vL: 0, vn: 0, t: 0, dist: 0, nb: 0, mG: 0, coupsT: [], cad: [], tour: 0, tourT0: 0, tours: [],
     lance: false, pause: false, capteurVu: false, debutMur: 0, t0: performance.now(), pauseTot: 0, auto: mode === "essai" && PARAMS.get("auto") !== "0", prochain: .6});
+  BT.braquet = BOITE.depart; BT.v = 0; Object.assign(JAMBES, {lignes: [], tLigne: -1, pf: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, garde: false});   // (30/11) chaque séance part de la 5e vitesse, journal neuf
   M.y = null; CAM.y = null; sonDemarrer(); eveiller();
-  S.capteur = false; BT.v = 0; BT.coups = null; BT.braquet = VITESSES.milieu; RIVAUX.t0 = null; for (const r of RIVAUX.liste) r.vr = 0; SEG.actif = null; SEG.faits = []; SEG.dernier = null;
+  S.capteur = false; BT.v = 0; BT.coups = null; BT.braquet = BOITE.depart; RIVAUX.t0 = null; for (const r of RIVAUX.liste) r.vr = 0; SEG.actif = null; SEG.faits = []; SEG.dernier = null;
   fermerPanneau(); majAuto(); majBoutons(); fantomeChoisi(); fourchesDepart(); filmDepart();
   if (mode === "essai") annoncer("ESSAI : TOUCHE L'ÉCRAN");
 }
@@ -77,7 +78,8 @@ function resume(b) {
 function finEssai() {
   const essai = S.mode === "essai";
   const p = panneau(`<h1>${essai ? "Fin de l'essai" : "Fin de la séance"}</h1>${resume(bilanDe())}${NIVEAU.brouillon ? blocGarder("f") : ""}<p class="petit">${essai ? "Un essai n'est jamais enregistré." : MACHINE.capteurRequis ? "Aucun capteur Bluetooth n'a donné ta vitesse : sans lui, je ne sais pas ce que tu as vraiment fait, cette séance ne comptera nulle part." : "Les séances de cette machine ne sont pas encore enregistrées dans l'appli : celle-ci ne comptera nulle part."}</p>
-    <div class="choix"><button class="${NIVEAU.brouillon ? "sec" : "rouge"}" id="fMenu">${NIVEAU.brouillon ? "" : "▶ "}${essai ? "Retour au menu" : "Terminer (rien n'est gardé)"}</button><button class="sec" id="fReprendre">Reprendre</button>${filmRevoirBouton()}</div>`);
+    <div class="choix"><button class="${NIVEAU.brouillon ? "sec" : "rouge"}" id="fMenu">${NIVEAU.brouillon ? "" : "▶ "}${essai ? "Retour au menu" : "Terminer (rien n'est gardé)"}</button><button class="sec" id="fReprendre">Reprendre</button>${filmRevoirBouton()}${boutonRapportVelo()}</div>`);
+  relierRapportVelo(p);
   if (p.querySelector("#fFilm")) p.querySelector("#fFilm").onclick = () => { fermerPanneau(); filmJouer(finEssai); };
   p.querySelector("#fMenu").onclick = () => { ecrireLS(ENCOURS, null); ouvrirMenu(); };
   p.querySelector("#fReprendre").onclick = reprendre;
@@ -101,8 +103,9 @@ function ouvrirFin(b, recuperee, deja) {   // deja : ce qui était entré avant 
     <p class="alerte" id="fErreur"></p>
     <div class="choix">
       <button class="rouge" id="fGarder">▶ Enregistrer la séance</button>
-      ${recuperee ? "" : `<button class="sec" id="fReprendre">Reprendre</button>${filmRevoirBouton()}`}
+      ${recuperee ? "" : `<button class="sec" id="fReprendre">Reprendre</button>${filmRevoirBouton()}`}${boutonRapportVelo()}
     </div>`);
+  relierRapportVelo(p);
   if (!recuperee && p.querySelector("#fFilm")) p.querySelector("#fFilm").onclick = () => { const c = Object.assign({}, champs); fermerPanneau(); filmJouer(() => ouvrirFin(b, false, c)); };
   const maj = () => p.querySelectorAll(".saisie label").forEach(l => { const c = l.dataset.c; l.classList.toggle("actif", c === actif); l.querySelector("span").textContent = champs[c] || (c === "dist" ? "—" : c === "kcal" ? "—" : "--"); });
   p.querySelectorAll(".saisie label").forEach(l => l.onclick = () => { actif = l.dataset.c; maj(); });
