@@ -149,5 +149,10 @@ Hier, le plafond du modèle n'était pas le vrai problème : c'est la méthode (
 un essai trop lent à faire). L'atelier ADB et une conversation par étape comptent plus que l'effort.
 
 ## État des étapes
+- Tâche n° 1, le banc d'essai : **fait (30/11 au soir)**. Le Bluetooth (0,1 s) et le boîtier (0,5 s, le niveau change d'un seul coup) sont
+  rapides ; le retard vient surtout du jeu : **une pente de 0 % sans frottements est ignorée par le vélo** (résistance figée jusqu'à 20 s :
+  les « ordres pas appliqués » du 3e essai), lissage de 0,8 s, pas d'anticipation. Recommandation : corriger le 0 %, anticiper la route de
+  1,5 s, retirer le lissage, vitesse = ordre immédiat, la pente plutôt que les watts (détail : `riviere/CAPTEUR.md`, « Le banc d'essai »).
+- Tâche n° 2, le réglage de la réactivité : à faire (d'après la recommandation ci-dessus).
 - Étape 0 : à faire.
 - Étapes 1 à 6 : à faire.

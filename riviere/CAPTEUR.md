@@ -291,6 +291,47 @@ le jeu envoie un ordre toutes les 12-15 s (pentes « sans frottements » 0→8�
 (`envois/*-banc-velo.txt`) donne pour chaque ordre la réponse, le délai jusqu'au changement de niveau, le niveau atteint, les watts et la
 cadence. Ensuite seulement : choisir entre piloter par la pente ou par les watts, régler l'anticipation du terrain (viser la pente qui sera
 sous les roues dans le délai mesuré du vélo, idée de Kiki), puis un tour de circuit. Pendant le banc, le jeu n'envoie rien d'autre (`BT.banc`).
+**Le banc d'essai (30/11, 22 h 11, 4 min 47, `envois/20261130211606-…-banc-velo.txt` ; analyse : tâche n° 1)** : 22 ordres, tous acceptés.
+Kiki n'a pas pu tenir 70 tr/min : à 6-8 % le vélo est au niveau 32, il est tombé à 30-40 tr/min et n'a pas pu remonter (les consignes du banc
+étaient trop dures : à 70 tr/min, 6 % demande déjà plus que le niveau 32). Les délais n'en dépendent pas ; les mesures restent bonnes.
+Attention, le résumé en tête du rapport est faux (cadence et niveau moyens divisés par deux, « undefined ») : le vélo envoie deux trames par
+seconde (vélo, puis « elliptique » sans cadence ni niveau) et le résumé les mélange ; l'analyse a été refaite sur les seules trames du vélo.
+- **Bluetooth** : réponse « d'accord » en 70 à 150 ms (85 ms en général). Négligeable.
+- **Le boîtier** : il envoie une trame par seconde (intervalle 0,90 à 1,09 s). Le nouveau niveau est déjà dans **la première trame qui suit
+  l'ordre** (0,2 à 0,9 s, 0,5 s en moyenne), **d'un seul coup, jamais cran par cran** : 1 → 32 (pente 8 %), 4 → 17 (4 %), 32 → 10 (2 %).
+  Les crans « 2, 3… 7 » des observations du 30/11 venaient du jeu qui envoyait des pentes peu à peu, et du calcul du boîtier (ci-dessous).
+- **Les watts ne sont pas mesurés** : c'est une table du boîtier (niveau de la seconde d'avant × cadence), donc une seconde de retard sur le
+  niveau. Repères : niveau 1 = 76 W à 70 tr/min (impossible plus facile) ; niveau 32 = 307 W à 67 tr/min, 130 W à 41, 77 W à 31.
+- **Ce que le boîtier fait d'une pente** : une force constante, comme sur un vrai vélo à un seul braquet (sa vitesse = cadence × 0,373 km/h,
+  donc ~6,2 m par tour de pédale ; pente 2 % ≈ 100 W et 4 % ≈ 200 W à 69 tr/min, ce que donne 75 kg × g × pente × sa vitesse). Il recalcule
+  son niveau chaque seconde : **quand on ralentit dans une côte, le niveau monte tout seul** (4 % : 17 à 69 tr/min, 29 à 55 tr/min). Au-delà
+  d'environ 5 % (sans frottements) à 70 tr/min, il plafonne au niveau 32.
+- **LA cause des résistances « gelées » : une pente de 0 % sans frottements est ignorée.** Le vélo répond « d'accord » et ne change rien :
+  3 fois sur 3 au banc (resté 32 pendant 36 s malgré deux « 0 % », resté 7 pendant 12 s). Rejoué sur le 3e essai : 110 s sur 519 avec
+  « 0 % » envoyé, et 11 fois le niveau est resté figé (29 pendant 20 s, 32 pendant 4 s en descente, 16 pendant 5 s, 5 pendant 14 s…) : ce sont
+  exactement les « ordres pas appliqués » qu'on avait mis sur le compte de deux ordres par seconde. Les pentes non nulles, elles, ont toutes
+  été appliquées. (Aux 1er et 2e essais, chaque « 0 % » est arrivé alors que le niveau était déjà à 1 : rien à en tirer. Le « 0 % » avec
+  frottements, ordre `11 00 00 00 00 32 33`, n'a jamais été mis à l'épreuve.)
+- **Piloter par les watts (FTMS 0x05)** : le boîtier règle son niveau chaque seconde d'après la cadence ; il tient les watts à ±10 % quand
+  c'est possible (100 W : 99 à 116 W), mais met 5 à 14 s à se poser, oscille (150 W : niveaux 32, 30, 26, 27, 31) et reste au maximum dès qu'on
+  pédale trop lentement pour les atteindre (100 W à 30 tr/min : niveau 32 pendant 12 s). Plus lent et moins naturel que la pente : **à écarter**.
+- **D'où vient le délai ressenti** : (a) **le jeu**, surtout : le bug du « 0 % » (jusqu'à 20 s de résistance figée), le lissage de 0,8 s de
+  la résistance visée (`J.pc`, 2,4 s pour 95 %), le créneau d'un ordre par seconde (0,5 s en moyenne), et aucune anticipation de la route ;
+  (b) le Bluetooth : 0,1 s ; (c) le boîtier : 0,5 s en moyenne (1 s au plus), pas de crans ; (d) le moteur des aimants : pas mesurable par le
+  Bluetooth (le niveau annoncé est la consigne, les watts une table) ; estimé à ~0,5-1 s, à confirmer à la sensation.
+**Recommandation pour la tâche n° 2 (réglage de la réactivité)**, dans l'ordre :
+1. ne jamais envoyer une pente nulle sans frottements : au moins ±1 centième de % (ou un roulement non nul) ; le vérifier dans la 1re minute
+   (8 %, puis « 0 % » corrigé : niveau 1 en moins d'1 s) ;
+2. **anticiper la route de 1,5 s** (un seul chiffre, indépendant du chemin FTMS ou autre : 0,1 s Bluetooth + 0,5 s boîtier + ~0,75 s aimants,
+   arrondi) : envoyer la pente qui sera sous les roues dans 1,5 s (~10 m à 25 km/h) ; à affiner à la sensation entre 1 et 2 s ;
+3. retirer le lissage de 0,8 s sur les changements de route (l'anticipation le remplace ; au plus 0,3 s si ça fait des à-coups) ;
+4. passer une vitesse = un saut de pente envoyé tout de suite, sans attendre le créneau d'une seconde (le boîtier l'applique d'un coup) ;
+   la règle « un ordre par seconde » reposait sur le mauvais diagnostic : à revoir une fois le « 0 % » corrigé (le boîtier ne relit qu'une
+   fois par seconde : plus de 2 ordres par seconde ne sert à rien) ;
+5. **piloter par la pente, pas par les watts** ;
+6. en option : calculer les watts dans le jeu avec la table du boîtier et le niveau demandé, plutôt que d'attendre ceux du vélo (−1 s sur la
+   vitesse à l'écran).
+Un 2e banc n'est utile que pour la sensation des aimants ; s'il est refait : pentes de 0 à 4 % seulement, à la cadence habituelle de Kiki.
 
 **Le cœur de la montre à vélo (30/11, mis de côté par Kiki, à reprendre plus tard)** : le jeu écoute déjà la montre dès l'ouverture
 (`montre.js`, sujet `pokefit/velo/<lien>`), mais l'appli « Capteurs » n'a que Rameur et Marcheur elliptique : au vélo, rien n'arrive.
