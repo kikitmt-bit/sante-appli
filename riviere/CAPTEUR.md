@@ -229,10 +229,10 @@ et « Remettre BQ Cast d'origine ». Reste à installer Moonlight sur le vélo e
 Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole+, la pente marche), l'écran du PC affiché sur le vélo
 (Moonlight / Sunshine, lanceur `velo-ecran/cast` sous l'icône télé de la page FTMS), vitesses à l'écran du jeu.
 
-## Les vitesses (30/11 ; 1er essai de Kiki le matin, refait l'après-midi)
+## Les vitesses (30/11 ; essais de Kiki le matin et à midi, refait deux fois)
 Pourquoi : le DKN transforme la pente reçue en résistance comme s'il roulait toujours sur un gros braquet (sa vitesse = la seule cadence) ;
 une côte à 4-5 % demandait ~300 W. Ce que fait le jeu (`jeu/capteurs.js`, « LA BOÎTE DE VITESSES », `jambesMaj`) :
-- **12 vitesses** (`BOITE` : de 1,5 à 10 m par tour de pédale, ~19 % d'écart, départ sur la 5e), les mêmes pour ville, VTT et course
+- **14 vitesses** (`BOITE` : de 1,5 à 11,5 m par tour de pédale, l'écart des vitesses virtuelles de Zwift, ~17 % entre deux, départ sur la 5e), les mêmes pour ville, VTT et course
   (des dessins, décision de Kiki) ; − et + à l'écran, touches −/+, flèches, Page préc./suiv. ; petits pignons sous le numéro ; − clignote
   en jaune sous 50 tr/min, + au-dessus de 100 ou quand on mouline dans le vide ; la cadence en vert entre 60 et 90 (Kiki pédale à 60-70) ;
 - **la vitesse vient des vrais watts** par la physique (poids, pente, air) : l'élan existe ; **la chaîne** : les watts ne poussent que si
@@ -253,7 +253,16 @@ arrêtées un tiers du temps (le jeu croyait à une roue libre), vitesse collée
 pendant que la côte durcissait (le « fossé » entre 4 et 6 %), mur au niveau 32 en passant plusieurs vitesses vers le haut. Tout refait
 l'après-midi et vérifié en rejouant sa séance seconde par seconde (cadence, vitesses, pentes) sur un faux vélo réglé d'après le rapport.
 Le faux vélo du jeu (`fauxHomeTrainer`) imite le DKN : `__faux.pedaler(70)`, `__faux.stop()`.
-À régler d'après le prochain rapport (15-20 min) : `BOITE`, `RESSORT`, la dureté.
+**Le 2e essai (30/11 midi, 7 min, `envois/20261130105422-…`)** : un peu mieux ; surtout, **le vélo ment quand on s'arrête** : il répète
+exactement sa dernière cadence et ses derniers watts pendant 6-7 s, puis tombe à 0 (deux fois : 67 tr/min 70 W, 58 tr/min 243 W) ; d'où
+« 7 secondes avant que le personnage s'arrête » et la côte qui « freine en retard ». Désormais (`repetitionVelo`) : dès 3 mesures identiques,
+le jeu durcit un peu 3 s (`JAMBES.ping`, au moins vers le niveau 4, +25 %) ; watts toujours identiques alors que la résistance a bougé de
+2 crans = arrêt (`BT.figee` : cadence et watts à 0 pour le jeu). Rejoué sur ses deux arrêts : repéré en 4 s sur le plat, 3 s dans la côte,
+aucun faux arrêt, ~9 petits tests en 7 min. Changement de vitesse : la nouvelle résistance tout de suite (`JAMBES.saut`), pente envoyée
+toutes les 0,5 s ; reste le temps du vélo (~1 s). Ses sorties à vélo dans les données de la montre (479 depuis 2024, 10-25 min, cœur moyen
+130-135) n'ont ni distance ni vitesse : rien pour caler les vitesses. Le rapport porte désormais aussi `arret_repere`, `test`,
+`distance_velo` et la trame brute du vélo (pour trouver un signe d'arrêt plus rapide).
+À régler d'après le prochain rapport : `BOITE`, `RESSORT`, la dureté, le petit test (gêne-t-il ?).
 
 **Le cœur de la montre à vélo (30/11, mis de côté par Kiki, à reprendre plus tard)** : le jeu écoute déjà la montre dès l'ouverture
 (`montre.js`, sujet `pokefit/velo/<lien>`), mais l'appli « Capteurs » n'a que Rameur et Marcheur elliptique : au vélo, rien n'arrive.
