@@ -157,6 +157,9 @@ un essai trop lent à faire). L'atelier ADB et une conversation par étape compt
   anticipée de 1,5 s (`DELAI_VELO`, `?delai_velo=`), lissage 0,3 s, watts remis au niveau en cours (sa table), faux vélo refait d'après le
   banc, « ⚡ L'essai éclair (1 min) » dans Tester le vélo. Essai de Kiki : l'essai éclair, puis un tour de circuit (rapport envoyé tout seul).
   1er essai éclair (30/11, 22 h 56) raté : le vélo ignore aussi les pentes négatives, et un ordre reçu roue arrêtée le laisse au niveau 1 ;
-  corrigé le soir même (0,1 % au moins, pente renvoyée quand on repart et toutes les 3 s) ; à réessayer.
+  corrigé le soir même (0,1 % au moins, pente renvoyée quand on repart et toutes les 3 s) ; 2e essai éclair réussi ; une seconde au moins
+  entre deux ordres. **Tour de circuit (1/12) : « de loin la meilleure version »** ; ses deux remarques corrigées (descentes à moitié pour la
+  dureté, l'élan qui porte au lieu du mur en fin de descente) ; à réessayer sur un tour avec des descentes. Kiki donne carte blanche sur les
+  délais et la physique (sensations réalistes, agréables, fluides) : régler d'après les rapports, sans lui redemander.
 - Étape 0 : à faire.
 - Étapes 1 à 6 : à faire.

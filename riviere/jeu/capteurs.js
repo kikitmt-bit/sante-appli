@@ -334,7 +334,7 @@ function penteTrainer(s) {
 const BOITE = {n: 14, depart: 5, min: 1.5, max: 11.5};   // (30/11) l'écart des vitesses virtuelles de Zwift ; Kiki pédale à 60-75 : la 14e fait ~52 km/h à 75 tr/min   // mètres parcourus par tour de pédale, de la plus facile à la plus dure
 const developpement = k => BOITE.min * Math.pow(BOITE.max / BOITE.min, (k - 1) / (BOITE.n - 1));
 const JAMBES = {actif: false, engage: false, accroche: 0, saut: false, vj: 0, pr: 0, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, gain: clamp(+lireReglage("riviere_velo_gain", 1) || 1, .3, 4),
-  boitier: 75, lignes: [], tLigne: -1, envoye: null};
+  boitier: 75, lignes: [], tLigne: -1, envoye: null, pref: 120, elan: false};
 BT.braquet = BOITE.depart;
 const forceRoute = (v, pente) => (MACHINE.masse || 85) * 9.81 * (pente + .005) + .5 * 1.2 * .32 * v * v;   // newtons (mêmes chiffres que physiqueVelo)
 const puissanceRoute = (v, pente) => Math.max(0, forceRoute(v, pente) * v);
@@ -369,6 +369,20 @@ function majVitesses() {
      tes jambes vont BEAUCOUP plus vite que la roue (au démarrage : on appuie pour lancer le vélo ; presque rien quand on passe une vitesse) ;
      au démarrage, un petit coup de pouce (1 m/s² au moins tant que la roue est loin derrière les jambes : le vélo met 1-2 s à dire tes watts) ;
    - plus de garde-fou (il coupait la vitesse pendant que la côte durcissait : le « fossé »). */
+/* (1/12, après le tour de circuit de Kiki, « de loin la meilleure version ») deux réglages de la dureté seulement (la vitesse garde la vraie route) :
+   - LES DESCENTES À MOITIÉ : en 14e dans une descente, la gravité valait l'air, le jeu ne demandait rien (niveau 1, ~85 W) et ce vélo à table de
+     watts ne laisse pas mettre plus de watts sans résistance : impossible d'appuyer. À moitié : de quoi pousser ; en plus petite vitesse, roue libre ;
+   - L'ÉLAN : resté en 14e en bas d'une descente, tenir 50 km/h sur le plat demandait 600 à 850 W (niveau 32, « un mur », 8-10 s). En vrai, l'élan
+     porte : on pédale à son effort habituel pendant que le vélo ralentit. Tant que tu vas plus vite que ce que ton effort habituel (tes watts en
+     prise des 30 dernières secondes, JAMBES.pref) tiendrait sur cette route, la dureté ne dépasse jamais cet effort ; le vélo ralentit tout seul
+     jusqu'à cette vitesse, où les deux se rejoignent (aucun à-coup). */
+const DESCENTE_DURETE = .5;
+function vitesseTenue(w, pente) {   // la vitesse (m/s) que tiennent w watts sur cette pente (mêmes chiffres que forceRoute)
+  const a = (MACHINE.masse || 85) * 9.81 * (pente + .005), b = .5 * 1.2 * .32;
+  let lo = a < 0 ? Math.sqrt(-a / b) : 0, hi = 30;
+  for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if ((a + b * m * m) * m < w) lo = m; else hi = m; }
+  return lo;
+}
 const RESSORT = 60;   // newtons, quand les jambes tournent deux fois plus vite que la roue (au carré de l'écart : presque rien pour une vitesse passée)
 function jambesMaj(dt, pente) {
   const J = JAMBES, cad = BT.cadence || 0, vj = cad / 60 * developpement(BT.braquet), pr = J.pr = penteRessentie(S.s), v = BT.v;
@@ -377,13 +391,19 @@ function jambesMaj(dt, pente) {
   const acc = cad > 15 ? clamp((vj - .97 * v) / (.03 * v + .3), 0, 1) : 0; J.accroche = acc; J.engage = acc > .5;
   const pw = J.tPed > 0 && J.tPed < 3 ? Math.max(J.pw, 40) : J.pw;   // les 3 premières secondes, le vélo n'a pas encore dit tes watts : un petit élan
   BT.v = physiqueVelo(v, pw * acc, pr, dt);
-  if (acc > 0 && v < .8 * vj) BT.v = Math.max(BT.v, v + dt);   // le coup de pouce du démarrage
+  if (acc > 0 && v < .8 * vj && v < 5) BT.v = Math.max(BT.v, v + dt);   // le coup de pouce du démarrage (1/12 : seulement sous 18 km/h ; plus haut, en tournant vite les jambes en 14e, il tenait 44 km/h avec 120 W)
   // la résistance : la force de la route × tes jambes, plus le ressort de la chaîne ; elle ne tombe qu'en vraie roue libre (bande plus large
   // que celle des watts : sinon elle ferait des vagues autour du point où jambes et roue vont à la même vitesse)
   const ecart = vj > v ? (vj - v) / vj : 0, tient = cad > 15 ? clamp((vj - .85 * v) / (.1 * v + .3), 0, 1) : 0;
   const pa = J.pa = penteRessentie(S.s + (S.vd || 0) * DELAI_VELO);   // la route dans DELAI_VELO secondes (la physique, elle, reste sur la route d'ici)
-  const force = Math.max(0, forceRoute(v, pa)) + RESSORT * ecart * ecart * clamp(1 - v / 5, 0, 1);   // (30/11, 3e essai) le ressort ne sert qu'à démarrer : nul dès 18 km/h (en descente, il durcissait)
-  const vise = force * vj * tient;
+  const pd = pa < 0 ? pa * DESCENTE_DURETE : pa;   // (1/12) les descentes à moitié, pour la dureté seulement
+  if (acc > .9 && BT.wattsVus && J.tPed > 5 && BT.puissance > 0) J.pref = clamp(J.pref + (BT.puissance - J.pref) * clamp(dt / 30, 0, 1), 80, 350);   // ton effort habituel, en prise
+  const force = Math.max(0, forceRoute(v, pd)) + RESSORT * ecart * ecart * clamp(1 - v / 5, 0, 1);   // (30/11, 3e essai) le ressort ne sert qu'à démarrer : nul dès 18 km/h (en descente, il durcissait)
+  let vise = force * vj * tient;
+  // (1/12) l'élan te porte : pas plus dur que ton effort habituel, tant que tu pédales avec la roue ; en relançant (les jambes 3 à 15 % plus vite
+  // que la roue : accélérer, ça se paie), on revient peu à peu à la vraie dureté (un passage tout ou rien faisait des sauts au niveau 32)
+  const haut = J.pref * tient; J.elan = false;
+  if (vise > haut && v > vitesseTenue(J.pref, pd)) { const relance = clamp((vj / Math.max(v, .1) - 1.03) / .12, 0, 1); vise = haut + (vise - haut) * relance; J.elan = relance < 1; }
   // (30/11, 4e essai) ne JAMAIS geler la résistance quand on le croit arrêté : on peinait en 1re dans une côte, le vélo répétait la cadence, le jeu
   // n'envoyait plus « plus facile » et la résistance restait énorme jusqu'à ce que le vélo dise 0 (plus de 10 s bloqué)
   // (30/11, banc d'essai) lissage ramené de 0,8 à 0,3 s : l'anticipation de la route le remplace (le boîtier ne relit qu'une fois par seconde)
@@ -405,7 +425,7 @@ function journalJambes(pente, p) {
   const r = x => Math.round(x), d = x => Math.round(x * 10) / 10;
   J.lignes.push([t, d(BT.cadence || 0), BT.braquet, d(BT.v * 3.6), d(pente * 100), d(J.pr * 100), r(J.pc), r(BT.puissance || 0), r(J.pf), BT.resistance === null ? "" : BT.resistance,
     BT.pente === null ? "" : d(BT.pente / 100), d(p), Math.round(J.gain * 100) / 100, J.engage ? 1 : 0, Math.round(J.accroche * 100) / 100, d((BT.vitesse || 0) * 3.6),
-    BT.figee ? 1 : 0, BT.nRep || 0, BT.distance === null ? "" : BT.distance, (BT.brutVelo || "").replace(/ /g, ""), d((J.pa || 0) * 100)].join(";"));
+    BT.figee ? 1 : 0, BT.nRep || 0, BT.distance === null ? "" : BT.distance, (BT.brutVelo || "").replace(/ /g, ""), d((J.pa || 0) * 100), r(J.pref), J.elan ? 1 : 0].join(";"));
   if (J.lignes.length > 4000) J.lignes.shift();
   if (t % 30 === 0) ecrireReglage("riviere_velo_gain", Math.round(J.gain * 100) / 100);
   if (t % 60 === 0 && J.lignes.length >= 20) try { localStorage.setItem("riviere_rapport_velo", rapportVelo()); } catch (e) {}   // une copie de secours
@@ -420,7 +440,7 @@ function rapportVelo() {
     "temps par vitesse (s) : " + Object.keys(parVit).sort((a, b) => a - b).map(k => k + "=" + parVit[k]).join(" "),
     "ordres au vélo : " + STATS_ORDRES.envoyes + " envoyés, " + STATS_ORDRES.ok + " d'accord, " + STATS_ORDRES.refus + " refusés, " + STATS_ORDRES.sansReponse + " sans réponse, " + STATS_ORDRES.echecs + " ratés, " + STATS_ORDRES.relances + " relances (niveau coincé)",
     "écart moyen watts mesurés / visés (en pédalant) : " + ecart + " % · roue libre en pédalant " + L.filter(l => l[1] > 15 && l[14] < .5).length + " s · niveau " + (niv.length ? Math.min(...niv) + " à " + Math.max(...niv) : "?"),
-    "", "JOURNAL DU BLUETOOTH (les 300 dernières lignes)", ...BT.journal, "", "t;cadence;vitesse;kmh;pente;pente_ressentie;watts_vises;watts;watts_lisses;niveau;pente_envoyee;pente_calculee;gain;engage;accroche;kmh_velo;arret_repere;repetitions;distance_velo;trame;pente_anticipee", ...J.lignes].join("\n");
+    "", "JOURNAL DU BLUETOOTH (les 300 dernières lignes)", ...BT.journal, "", "t;cadence;vitesse;kmh;pente;pente_ressentie;watts_vises;watts;watts_lisses;niveau;pente_envoyee;pente_calculee;gain;engage;accroche;kmh_velo;arret_repere;repetitions;distance_velo;trame;pente_anticipee;effort_habituel;elan", ...J.lignes].join("\n");
 }
 /* à la fin de la séance : le rapport part au dépôt privé (Pathetico sur Cloudflare, page `/api/fichier`, Kiki seul), sinon il se copie.
    (30/11, 4e essai : Kiki a oublié de toucher le bouton, le rapport était perdu) il part désormais TOUT SEUL quand la séance est enregistrée ou

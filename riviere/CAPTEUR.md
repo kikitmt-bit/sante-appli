@@ -377,6 +377,17 @@ sans résistance on ne peut pas mettre plus de watts : impossible de « bombarde
 50 km/h sur le plat ou une petite montée, tenir cette vitesse demande 600 à 850 W, le jeu demande donc le niveau 32 pendant 8-10 s ; puis, en
 rétrogradant, les jambes tournent moins vite que la roue : roue libre (niveau 1) pendant 10-12 s, même dans une côte à 4 %. En vrai, l'élan
 porte : on peut pédaler à son effort habituel pendant que le vélo ralentit, sans mur.
+**Corrigé (1/12, nuit ; Kiki : « carte blanche, je veux des sensations réalistes, agréables, cohérentes, fluides »)**, dureté seulement, la
+vitesse garde la vraie route (`jambesMaj`) :
+- **les descentes à moitié** (`DESCENTE_DURETE` 0,5) : en 14e dans une descente, de quoi appuyer ; en plus petite vitesse, roue libre ;
+- **l'élan** : `JAMBES.pref` = ton effort habituel (tes watts en prise, moyenne sur 30 s, entre 80 et 350 W) ; tant que tu vas plus vite que ce
+  qu'il tiendrait sur cette route (`vitesseTenue`) et que tu pédales avec la roue, la dureté ne le dépasse pas ; les jambes 3 à 15 % plus vite
+  que la roue (tu relances) : retour progressif à la vraie dureté ; colonnes `effort_habituel` et `elan` à la fin des lignes du rapport ;
+- **le coup de pouce du démarrage seulement sous 18 km/h** : plus haut, tourner les jambes vite en 14e tenait 44 km/h avec 120 W.
+Vérifié sur le faux vélo (son cycliste réglé pour pédaler avec la roue, comme Kiki), fin de la descente de « La boucle des Quais » en 14e :
+descente à 140-155 W (niveau 9-11, avant : niveau 1, 85 W) ; puis sur le plat 200-250 W quelques secondes au plus (avant : 650-850 W, niveau 32
+pendant 8-10 s) et le vélo ralentit en douceur de 47 à 34 km/h à ~155 W ; pas de saut au niveau 32 (un premier essai tout ou rien en faisait).
+Pas encore essayé sur le vrai vélo : un tour de circuit avec des descentes.
 
 **Le cœur de la montre à vélo (30/11, mis de côté par Kiki, à reprendre plus tard)** : le jeu écoute déjà la montre dès l'ouverture
 (`montre.js`, sujet `pokefit/velo/<lien>`), mais l'appli « Capteurs » n'a que Rameur et Marcheur elliptique : au vélo, rien n'arrive.
