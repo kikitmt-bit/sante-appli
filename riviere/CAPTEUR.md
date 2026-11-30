@@ -186,6 +186,16 @@ Bluetooth, et pas par le câble (rien de neuf écrit à son ouverture). Soit And
 bascule un interrupteur ailleurs (réglages du boîtier `bsk_misc`, une broche). **v27** : en plus du relevé Bluetooth de la v26,
 l'observation note ce qu'iConsole+ ouvre et écrit dans `/sys`, `bsk`, `gpio`, `/dev` hors câble (lignes OUVRE et ÉCRIT DANS, texte
 et octets). Essai : observation lancée AVANT d'ouvrir la page FTMS, tablette reliée avant 30 s.
+**4e observation (30/11, 01 h 00, v27 ; `envois/20261130000338-…`)** : **l'écran ne fait pas le Bluetooth** : Android allumé mais
+« 0 BLE apps registered », aucun service annoncé, aucun serveur GATT, rien de relié ; pourtant la tablette s'est reliée (`D0 01 03`,
+28 `D8`). **Le FTMS est donc celui du boîtier du vélo.** iConsole+ n'a rien ouvert ni écrit dans `/sys`, `bsk`, `gpio` : sa seule
+action, en ouvrant la page FTMS, est **`B0 00` sur le câble** (`E0 02` à la 2e observation). Le boîtier allume donc son Bluetooth sur
+un ordre du câble. Reste à comprendre pourquoi il ne nous entend pas : iConsole+ lit le câble sans arrêt (VMIN 1) et prend les
+réponses avant nous ; nous envoyions toujours nos 7 questions `A1`…`A5` d'abord (iConsole+ ne les envoie jamais en route).
+**v28** : « Essai sans iConsole+ (90 s) » : iConsole+ **gelé** (`kill -STOP`, il ne lit plus, réveillé par `kill -CONT` à 90 s ou par
+« Rendre la main à iConsole+ » ; si l'appli meurt avant, il reste gelé jusqu'au redémarrage du vélo), le câble pris **sans nos
+questions**, `B0 00` seul, à 40 s `E0 02` ; pendant ce temps la tablette cherche le vélo.
+
 Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole+, la pente marche), l'écran du PC affiché sur le vélo
 (Moonlight / Sunshine, lanceur `velo-ecran/cast` sous l'icône télé de la page FTMS), vitesses à l'écran du jeu.
 
