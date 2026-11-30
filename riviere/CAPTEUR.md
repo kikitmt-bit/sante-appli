@@ -195,6 +195,14 @@ réponses avant nous ; nous envoyions toujours nos 7 questions `A1`…`A5` d'abo
 **v28** : « Essai sans iConsole+ (90 s) » : iConsole+ **gelé** (`kill -STOP`, il ne lit plus, réveillé par `kill -CONT` à 90 s ou par
 « Rendre la main à iConsole+ » ; si l'appli meurt avant, il reste gelé jusqu'au redémarrage du vélo), le câble pris **sans nos
 questions**, `B0 00` seul, à 40 s `E0 02` ; pendant ce temps la tablette cherche le vélo.
+**Essai sans iConsole+ (30/11, 01 h 13, v28 ; `envois/20261130001515-…`)** : raté. iConsole+ bien gelé (`State: T (stopped)`),
+câble ouvert sans nos questions, `B0 00` puis `E0 02` : **aucun octet reçu** (0 trame), la tablette n'a jamais trouvé le vélo
+(Kiki a surveillé les 90 s). Ce n'est donc ni iConsole+ qui prend nos réponses, ni nos questions : **le vélo n'entend pas ce que nous
+écrivons**, alors que les mêmes octets, sur le même câble, aux mêmes réglages (notre `cfmakeraw` 38 400 = les siens), écrits par
+iConsole+, ont une réponse en 30 ms. Il reste un interrupteur qu'iConsole+ actionne et que nous ne voyons pas : sa bibliothèque
+`libFly_SerialPort2.so` (et `setSerialPortEnabled`, qui coupe tout jusqu'au redémarrage quand il est mis à faux). **v29** :
+« Lire iConsole+ (diagnostic 4) », lecture seule : textes de ses bibliothèques et de son code (`oat/arm/*.vdex`) qui parlent de
+câble, `/sys`, `gpio`, `enable`…, qui tient quel câble (ttyS0, ttyS2…), réglages du boîtier `bsk_misc` ; le journal part tout seul.
 
 Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole+, la pente marche), l'écran du PC affiché sur le vélo
 (Moonlight / Sunshine, lanceur `velo-ecran/cast` sous l'icône télé de la page FTMS), vitesses à l'écran du jeu.
