@@ -203,6 +203,13 @@ iConsole+, ont une réponse en 30 ms. Il reste un interrupteur qu'iConsole+ acti
 `libFly_SerialPort2.so` (et `setSerialPortEnabled`, qui coupe tout jusqu'au redémarrage quand il est mis à faux). **v29** :
 « Lire iConsole+ (diagnostic 4) », lecture seule : textes de ses bibliothèques et de son code (`oat/arm/*.vdex`) qui parlent de
 câble, `/sys`, `gpio`, `enable`…, qui tient quel câble (ttyS0, ttyS2…), réglages du boîtier `bsk_misc` ; le journal part tout seul.
+**Diagnostic 4 (30/11, 01 h 22 ; `envois/20261130002252-…`)** : `libFly_SerialPort2.so` ne fait que 9 Ko (« Opening serial port %s
+with flags 0x%x », « Configuring serial port », un `ioctl`, la clé `speng2021`) : aucun interrupteur caché. Seul iConsole+ tient un
+câble : **`/dev/ttyS1`**. iConsole+ a aussi `libusb-lib.so` (`USBDEVFS_RESET`) et un `setFunctionEnable` qui crée ou efface un fichier
+(sens inconnu). Boîtier : `bsk_uart_power = 1`, `bsk_usb2Hub_power = 1`, version `bsk_r5_LVDS.v1.14`. **Doute** : depuis le début,
+notre appli ouvrait **`/dev/ttyS3`**, notée « lien vers ttyS1 » sans preuve sûre ; si c'est une autre ligne, tout s'explique.
+**v30** : port par défaut `/dev/ttyS1` ; l'essai sans iConsole+ note `ls -l /dev/ttyS*` et nos descripteurs, envoie `B0 00` sur
+`/dev/ttyS1`, à 30 s rouvre avec la bibliothèque d'iConsole+ et refait `B0 00`, à 60 s `E0 02`.
 
 Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole+, la pente marche), l'écran du PC affiché sur le vélo
 (Moonlight / Sunshine, lanceur `velo-ecran/cast` sous l'icône télé de la page FTMS), vitesses à l'écran du jeu.
