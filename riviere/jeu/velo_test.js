@@ -80,6 +80,9 @@ function ouvrirTestVelo() {
         <div>Résistance : <button data-r="0">la plus douce</button><button data-r=".5">au milieu</button><button data-r="1">la plus dure</button></div>
         <div>Puissance fixe : <button data-w="100">100 W</button><button data-w="150">150 W</button><button data-w="200">200 W</button></div>
         <div>Résistance brute (un octet = le niveau) : <button class="vt-doux" data-b="4">4</button><button class="vt-doux" data-b="16">16</button><button class="vt-doux" data-b="32">32</button></div></div>
+      <div class="vt-boite"><h3>⚡ L'essai éclair (1 min)</h3>
+        <p>Pour vérifier le réglage du 30/11. Vélo relié, page FTMS ouverte : touche « Lancer l'essai éclair » et <b>pédale à ton rythme habituel pendant 1 minute</b>, sans toucher au guidon. Le vélo durcit un peu (3 %), revient à plat, redurcit, puis descend (−1 %) : à chaque retour à plat ou en descente, il doit redevenir léger en 1 à 2 secondes. Le rapport part tout seul.</p>
+        <button id="vtEclair">Lancer l'essai éclair</button> <span id="vtEclairEtat"></span></div>
       <div class="vt-boite"><h3>🧪 Le banc d'essai (5 min)</h3>
         <p>Pour mesurer ton vélo avant de régler le jeu. Vérifie que le vélo est relié et que la page FTMS est ouverte sur son écran, puis touche « Lancer le banc d'essai » et <b>pédale régulièrement vers 70 tr/min pendant 5 minutes, sans t'arrêter et sans toucher au guidon ni à l'écran</b>. Le jeu envoie tout seul des pentes de −2 à 8 %, puis des watts à produire (100 à 200 W), et note tout. Le rapport part tout seul à la fin.</p>
         <button id="vtBanc">Lancer le banc d'essai</button> <span id="vtBancEtat"></span>
@@ -102,6 +105,7 @@ function ouvrirTestVelo() {
     VT.el.querySelectorAll("[data-b]").forEach(b => b.onclick = async () => { await commander([0x04, +b.dataset.b]); majVT(); });
     $("vtMesurer").onclick = () => mesurerNiveaux();
     $("vtBanc").onclick = () => bancVelo();
+    $("vtEclair").onclick = () => essaiEclair();
     $("vtDernier").onclick = async () => { let txt = null; try { txt = localStorage.getItem("riviere_rapport_velo"); if (txt && txt[0] === '"') txt = JSON.parse(txt); } catch (e) {}
       if (!txt) { $("vtDernierEtat").textContent = "Aucun rapport gardé sur cet appareil."; return; }
       $("vtDernierEtat").textContent = "Envoi…"; const r = await envoyerTexteClaude(txt, "rapport-velo.txt");
@@ -167,7 +171,7 @@ async function bancVelo() {
 }
 function bancTrame(o) { if (BANC_VELO.actif) BANC_VELO.trames.push([Math.round(performance.now() - BANC_VELO.t0), o.cadence, o.puissance, o.resistance, o.vitesse === undefined ? "" : Math.round(o.vitesse * 36) / 10, BT.brutVelo || ""]); }
 function rapportBanc() {
-  const T = BANC_VELO.trames, O = BANC_VELO.ordres, l = ["BANC D'ESSAI DU VÉLO · " + new Date().toLocaleString("fr-FR"), "appareil : " + (BT.nom || "?") + " · " + T.length + " trames · " + O.length + " ordres", ""];
+  const T = BANC_VELO.trames.filter(x => x[3] !== undefined && x[3] !== null), O = BANC_VELO.ordres, l = ["BANC D'ESSAI DU VÉLO · " + new Date().toLocaleString("fr-FR"), "appareil : " + (BT.nom || "?") + " · " + T.length + " trames · " + O.length + " ordres", ""];
   l.push("ORDRE → RÉPONSE, puis le niveau : délai jusqu'au premier changement, niveau 5 s après, watts moyens des 5 dernières secondes, cadence");
   O.forEach(([t, sorte, val, r, rep], i) => {
     const fin = i + 1 < O.length ? O[i + 1][0] : t + 15000, avant = T.filter(x => x[0] < t).slice(-1)[0], n0 = avant ? avant[3] : null;
@@ -178,6 +182,34 @@ function rapportBanc() {
   });
   l.push("", "TRAMES (ms ; cadence ; watts ; niveau ; km/h ; trame brute)", ...T.map(x => x.join(";")), "", "JOURNAL DU BLUETOOTH", ...BT.journal);
   return l.join("\n");
+}
+/* (30/11, tâche n° 2) L'ESSAI ÉCLAIR : vérifie en 1 minute ce que le banc d'essai a appris. Son vélo DKN ignorait une pente de 0 % pile (le jeu
+   envoie désormais 0,1 %) ; et une descente (−1 %) ? Pentes « sans frottements », comme le jeu. Kiki pédale à son rythme ; une ligne par seconde. */
+async function essaiEclair() {
+  if (BANC_VELO.actif) return;
+  if (!BT.ctrlC) { $("vtEclairEtat").textContent = "Relie d'abord le vélo (et prends la main)."; return; }
+  const etapes = [["dur", 300, 12], ["plat", 0, 12], ["dur", 300, 12], ["descente", -100, 12], ["plat", 0, 8]];
+  BANC_VELO.actif = true; BT.banc = true; $("vtEclair").disabled = true;
+  if (BT.pilote !== "pente" && BT.pilote !== "resistance") noteBT("prendre la main : " + await prendreLaMain());
+  const l = ["ESSAI ÉCLAIR DU VÉLO · " + new Date().toLocaleString("fr-FR"), "appareil : " + (BT.nom || "?") + " · une ligne par seconde : étape ; pente demandée ; niveau ; cadence ; watts", ""], bilan = [];
+  for (const [nom, c, duree] of etapes) {
+    if (VT.el.hidden) break;
+    const r = await commander(ordrePente(c, true), 2500), n0 = BT.resistance; let leger = null;
+    l.push("→ " + nom + " " + c / 100 + " % (envoyé " + (c || 10) / 100 + " %) : réponse " + (RESULTATS[r] || r) + " · niveau avant " + n0);
+    for (let k = 1; k <= duree; k++) { if (VT.el.hidden) break; await attendreMs(1000);
+      l.push(nom + ";" + c / 100 + ";" + BT.resistance + ";" + Math.round(BT.cadence || 0) + ";" + (BT.puissance || 0));
+      if (leger === null && c <= 0 && BT.resistance !== null && BT.resistance <= 3) leger = k;
+      $("vtEclairEtat").textContent = nom + " · niveau " + BT.resistance + " · " + Math.round(BT.cadence || 0) + " tr/min"; }
+    if (c <= 0 && n0 > 3) bilan.push(nom + " depuis le niveau " + n0 + " : " + (leger ? "léger en " + leger + " s ✓" : "RESTÉ DUR (" + BT.resistance + ") ✗"));
+  }
+  BANC_VELO.actif = false; BT.banc = false; $("vtEclair").disabled = false;
+  const ok = bilan.length && bilan.every(b => b.endsWith("✓"));
+  l.splice(2, 0, "VERDICT : " + (bilan.length ? (ok ? "RÉUSSI" : "RATÉ") : "rien à juger (le vélo n'a pas durci : pédale un peu plus vite)") + (bilan.length ? " · " + bilan.join(" · ") : ""));
+  l.push("", "JOURNAL DU BLUETOOTH", ...BT.journal.slice(-60));
+  const txt = l.join("\n"); try { localStorage.setItem("riviere_eclair_velo", txt); } catch (e) {}
+  $("vtEclairEtat").textContent = (bilan.length ? (ok ? "✓ Réussi" : "✗ Raté") : "Rien à juger") + " · envoi du rapport…";
+  const e = await envoyerTexteClaude(txt, "eclair-velo.txt");
+  $("vtEclairEtat").textContent = (bilan.length ? (ok ? "✓ Réussi : " : "✗ Raté : ") + bilan.join(" · ") : "Rien à juger") + (e === "envoye" ? " · rapport envoyé à Claude" : e === "copie" ? " · rapport copié" : " · envoi raté");
 }
 // l'adresse demande le test (?test_velo=1) ; ou le jeu vient d'être rechargé pour avoir le droit au Bluetooth (capteurs.js, bluetoothBloque) : on rouvre le test
 (() => { let rouvrir = false; try { rouvrir = sessionStorage.getItem("riviere_bt_permis") === "1" && !sessionStorage.getItem("riviere_bt_rouvert"); if (rouvrir) sessionStorage.setItem("riviere_bt_rouvert", "1"); } catch (e) {}

@@ -332,6 +332,25 @@ seconde (vélo, puis « elliptique » sans cadence ni niveau) et le résumé les
 6. en option : calculer les watts dans le jeu avec la table du boîtier et le niveau demandé, plutôt que d'attendre ceux du vélo (−1 s sur la
    vitesse à l'écran).
 Un 2e banc n'est utile que pour la sensation des aimants ; s'il est refait : pentes de 0 à 4 % seulement, à la cadence habituelle de Kiki.
+**La tâche n° 2, le réglage de la réactivité (30/11, nuit ; faite dans la même conversation, à la demande de Kiki)** (`jeu/capteurs.js`) :
+- **jamais de 0 % pile** : `ordrePente` envoie 0,1 % à la place (tous les ordres de pente, jeu, test et banc) ;
+- **la route anticipée** : la résistance vise la pente qui sera sous les roues dans `DELAI_VELO` = 1,5 s (`J.pa`, à la vitesse du décor
+  `S.vd`) ; la physique de la vitesse reste sur la route d'ici (`J.pr`) ; à essayer entre 1 et 2 s : `?delai_velo=1.2` dans l'adresse ;
+  colonne `pente_anticipee` à la fin des lignes du rapport, « anticipation 1.5 s » dans son en-tête ;
+- **lissage de la résistance visée ramené de 0,8 à 0,3 s** ; passer une vitesse reste un ordre immédiat (`J.saut`, `BT.envoi = 0`) ;
+  la règle d'un ordre par seconde est gardée pour la route (le boîtier ne relit qu'une fois par seconde) ;
+- **les watts remis au niveau en cours** (`wattsAJour`, `tableNiveau`, `BT.nivW`) : sa table, W = (0,040 + 0,00482 × niveau) × cadence^1,75
+  (1 % près sur les 290 trames du banc), donne le rapport entre l'ancien et le nouveau niveau ; seulement pour `iConsole+` et le faux vélo ;
+  la vitesse du jeu réagit une seconde plus tôt à un changement de résistance ;
+- **le faux vélo refait d'après le banc** (`fauxHomeTrainer`) : 6,2 m par tour, force constante, niveau d'un seul coup, la même table de watts
+  avec le niveau de la seconde d'avant, 0 % pile sans frottements ignoré, l'air ignoré, cadence qui varie d'un demi-tour (sinon le jeu croyait
+  à un arrêt) ;
+- **« ⚡ L'essai éclair (1 min) »** dans Tester le vélo (`essaiEclair` de velo_test.js) : 3 %, plat, 3 %, −1 %, plat ; verdict RÉUSSI / RATÉ
+  (redevenu léger, niveau ≤ 3, après le plat et après la descente) ; rapport envoyé tout seul (`envois/*-eclair-velo.txt`) ;
+- le résumé du banc ne compte plus que les trames du vélo (`rapportBanc`).
+Vérifié sur le faux vélo (le panneau de Claude, boucle du jeu entraînée à la main) : essai éclair réussi (léger en 1 s) ; sur une bosse de
+« La boucle des Quais », la pente anticipée monte 1,5 s avant la route d'ici, le niveau suit, les watts arrivent avec le niveau ; sur le plat
+et en descente, 0,1 % envoyé. **Pas encore essayé sur le vrai vélo** : d'abord l'essai éclair (1 min), puis un tour de circuit.
 
 **Le cœur de la montre à vélo (30/11, mis de côté par Kiki, à reprendre plus tard)** : le jeu écoute déjà la montre dès l'ouverture
 (`montre.js`, sujet `pokefit/velo/<lien>`), mais l'appli « Capteurs » n'a que Rameur et Marcheur elliptique : au vélo, rien n'arrive.
