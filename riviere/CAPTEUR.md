@@ -229,29 +229,39 @@ et « Remettre BQ Cast d'origine ». Reste à installer Moonlight sur le vélo e
 Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole+, la pente marche), l'écran du PC affiché sur le vélo
 (Moonlight / Sunshine, lanceur `velo-ecran/cast` sous l'icône télé de la page FTMS), vitesses à l'écran du jeu.
 
-## Les vitesses (30/11, à essayer par Kiki sur la tablette)
+## Les vitesses (30/11 ; 1er essai de Kiki le matin, refait l'après-midi)
 Pourquoi : le DKN transforme la pente reçue en résistance comme s'il roulait toujours sur un gros braquet (sa vitesse = la seule cadence) ;
-une côte à 4-5 % demandait ~300 W. Ce que fait le jeu maintenant (`jeu/capteurs.js`, « LA BOÎTE DE VITESSES ») :
-- **12 vitesses** (`BOITE` : de 1,5 à 9 m par tour de pédale, ~17 % d'écart, départ sur la 5e), les mêmes pour ville, VTT et course
-  (des dessins, décision de Kiki) ; − et + à l'écran, touches −/+, flèches, Page préc./suiv. ; petits pignons sous le numéro ; le bouton
-  − (ou +) clignote en jaune quand on tourne sous 55 (ou au-dessus de 102) tr/min ; la cadence en vert entre 70 et 95 ;
-- **la vitesse suit les jambes** (`jambesMaj`) : cadence × développement, sans accélérer plus que les watts ne le permettent (1,5 m/s² au
-  moins) ; roue libre (cadence < 15, ou jambes moins vites que la roue) = la pente et l'air seuls ; garde-fou `JAMBES.garde` : watts lissés
-  < 60 % de ceux qu'il faut, les watts décident par la physique (sortie au-dessus de 80 %) ;
-- **la résistance vise les watts de la route** pour la vitesse engagée (pente × « Dureté des pentes », 100 % par défaut, clé
-  `riviere_durete`) ; sur une trop grosse vitesse, au plus 1,5 × les watts + 50 ; la pente envoyée = watts visés ÷ (75 kg × g × vitesse du
-  vélo) × `JAMBES.gain`, sans frottements (`ordrePente(p, true)`) ; `gain` s'apprend sur un effort régulier (écart watts mesurés / visés)
-  et se garde sur l'appareil (`riviere_velo_gain`). La barre « 50 % » de la page FTMS : la laisser, le gain compense ;
-- **les pédales du dessin à la vraie cadence** (`pedalageReel`, velo.js, cycliste_sprite.js) ; roue libre = pédales arrêtées ;
-- **le rapport** : une ligne par seconde (`JAMBES.lignes`), « 📤 Envoyer le rapport du vélo » à la fin de la séance ou de l'essai :
-  Pathetico sur Cloudflare = branche `fichiers` du dépôt privé (`envois/*-rapport-velo.txt`, `/api/fichier`), sinon copié ;
-  colonnes : t, cadence, vitesse, km/h, pente, pente ressentie, watts visés, watts, watts lissés, niveau, pente envoyée, pente
-  calculée, gain, engagé, garde-fou, km/h du vélo.
-- Le faux vélo imite le DKN (vitesse = cadence × 5 m, pente → niveau divisée par 2, watts = cadence × niveau, cycliste plafonné à
-  `faux_trainer` watts) ; `__faux.pedaler(70)`, `__faux.stop()`. Simulation (30/11) : départ 0 → 14 km/h en 4 s ; côte à 5 % sur la 1re
-  vitesse = 7,6 km/h et ~100 W à 85 tr/min (sur la 3e : 10,6 km/h, 140-150 W) ; sur la 8e, ça devient très dur et on ralentit ; descente
-  à −4 % sur la 12e : 48 km/h ; gain appris ≈ 2 (le faux vélo divise la pente par deux).
-À régler d'après le premier rapport : `BOITE`, vitesse de réaction (`J.pc` 1,5 s, apprentissage 0,25), `JAMBES.boitier` (75 kg).
+une côte à 4-5 % demandait ~300 W. Ce que fait le jeu (`jeu/capteurs.js`, « LA BOÎTE DE VITESSES », `jambesMaj`) :
+- **12 vitesses** (`BOITE` : de 1,5 à 10 m par tour de pédale, ~19 % d'écart, départ sur la 5e), les mêmes pour ville, VTT et course
+  (des dessins, décision de Kiki) ; − et + à l'écran, touches −/+, flèches, Page préc./suiv. ; petits pignons sous le numéro ; − clignote
+  en jaune sous 50 tr/min, + au-dessus de 100 ou quand on mouline dans le vide ; la cadence en vert entre 60 et 90 (Kiki pédale à 60-70) ;
+- **la vitesse vient des vrais watts** par la physique (poids, pente, air) : l'élan existe ; **la chaîne** : les watts ne poussent que si
+  les jambes (cadence × développement) vont au moins aussi vite que la roue (`JAMBES.accroche`) ; sinon roue libre ; coup de pouce au
+  démarrage (1 m/s² tant que la roue est à moins de 80 % des jambes) ;
+- **la résistance** = force de la route (pente × « Dureté des pentes », 100 % par défaut, clé `riviere_durete`) × vitesse des jambes, plus
+  un ressort au carré de l'écart jambes / roue (`RESSORT` 60 N : on appuie pour démarrer, presque rien quand on passe une vitesse) ;
+  la pente envoyée = watts visés ÷ (75 kg × g × vitesse du vélo) × `JAMBES.gain`, sans frottements (`ordrePente(p, true)`) ; `gain`
+  appris sur un effort régulier, gardé sur l'appareil (`riviere_velo_gain`). La barre « 50 % » de sa page FTMS : la laisser ;
+- **les pédales du dessin à la vraie cadence** dès qu'il pédale (`pedalageReel`), arrêtées seulement quand il s'arrête ;
+- **la caméra à vélo** (camera.js, `CAM.u`) : ~4,4 m derrière et champ serré lentement, ~7,5 m et champ ouvert vers 45 km/h ;
+- **le rapport** : une ligne par seconde (`JAMBES.lignes`), « 📤 Envoyer le rapport du vélo » à la fin : branche `fichiers` du dépôt privé
+  (`envois/*-rapport-velo.txt`) ; colonnes : t, cadence, vitesse, km/h, pente, pente ressentie, watts visés, watts, watts lissés, niveau,
+  pente envoyée, pente calculée, gain, engagé, accroche, km/h du vélo.
+**Le 1er essai (30/11 matin, 7 min, `envois/20261130092651-…`)** : le vélo suit bien les watts visés (gain appris 0,94 : il calcule presque
+comme on l'avait deviné) ; niveau 1 = ~70 W à 65-70 tr/min (impossible plus facile) ; Kiki pédale à 60-70 ; défauts vus : pédales du dessin
+arrêtées un tiers du temps (le jeu croyait à une roue libre), vitesse collée à la cadence (pas d'élan), garde-fou qui coupait la vitesse
+pendant que la côte durcissait (le « fossé » entre 4 et 6 %), mur au niveau 32 en passant plusieurs vitesses vers le haut. Tout refait
+l'après-midi et vérifié en rejouant sa séance seconde par seconde (cadence, vitesses, pentes) sur un faux vélo réglé d'après le rapport.
+Le faux vélo du jeu (`fauxHomeTrainer`) imite le DKN : `__faux.pedaler(70)`, `__faux.stop()`.
+À régler d'après le prochain rapport (15-20 min) : `BOITE`, `RESSORT`, la dureté.
+
+**Le cœur de la montre à vélo (30/11, mis de côté par Kiki, à reprendre plus tard)** : le jeu écoute déjà la montre dès l'ouverture
+(`montre.js`, sujet `pokefit/velo/<lien>`), mais l'appli « Capteurs » n'a que Rameur et Marcheur elliptique : au vélo, rien n'arrive.
+Observation de Kiki pendant sa séance du 30/11 : au bout d'un moment, la montre (Fitbit) a proposé d'elle-même « vélo d'appartement »
+(détection d'activité) ; il ne l'a pas validée, et c'est à partir de là que son cœur a semblé mesuré plus souvent. Piste : quand Pathetico
+démarre (ou que le vélo se relie), faire démarrer une activité sur la montre, même sans l'enregistrer dans Fitbit, pour que le cœur soit
+mesuré en continu, puis l'envoyer au jeu (un mode « Vélo » de Capteurs qui n'envoie que le cœur ; le jeu affiche « Montre reliée · ♥ »
+au menu). Une montre Wear OS ne peut pas envoyer son cœur à une page web sans une appli lancée dessus.
 
 Ce que fait le jeu (`jeu/capteurs.js`) :
 - il lit ce que le vélo dit savoir faire (Fitness Machine Feature 0x2ACC, plages de résistance 0x2AD6 et de puissance 0x2AD8),

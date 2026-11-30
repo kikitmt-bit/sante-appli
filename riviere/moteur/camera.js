@@ -44,6 +44,10 @@ function cadrer(dt, S, T) {   // S : l'état du jeu (s, vn, fige) ; T : le temps
   // à vélo : un peu plus haut, pour voir le vélo, ses roues et ses pédales (12/11) ; (29/11, Kiki : « s'inspirer de Zwift ») droit derrière lui,
   // un peu plus loin et plus haut, la route se voit au-dessus de lui : avant, la caméra était à 1,05 m sur sa droite, de trois-quarts
   const velo = typeof VELO !== "undefined" && VELO.g && VELO.g.visible, lat = 0;
+  // (30/11, Kiki : « moins on va vite, plus la caméra est proche ; plus on va vite, plus elle s'écarte, de façon légère ») à vélo (3D ou en pixels) :
+  // de ~4,4 m derrière et un champ serré à l'arrêt et en côte, jusqu'à ~7,5 m et un champ ouvert vers 45 km/h, en douceur (1,4 s, deux fois)
+  const cyc = velo || (typeof cycActif === "function" && cycActif());
+  if (cyc) { const uc = clamp(((S.v2 || 0) - 2.5) / 10, 0, 1); if (CAM.u === undefined || kz === 1) { CAM.u = CAM.u1 = uc; } else { CAM.u1 += (uc - CAM.u1) * kz; CAM.u += (CAM.u1 - CAM.u) * kz; } }
   // le gabarit (14/11) : chaque Pokémon nage à sa vraie taille ; pour un grand, la caméra recule et monte (elle se rapproche d'un petit), sans à-coup.
   // Sous une voûte, elle ne monte pas plus haut que 2,9 m : elle reste dans le tunnel.
   const P = PISTE, i = idx(S.s), gab = velo ? 1 : GABARIT.f, kg = CAM.g === null || S.fige || !(dt > 0) ? 1 : 1 - Math.exp(-dt / .9);
@@ -51,11 +55,11 @@ function cadrer(dt, S, T) {   // S : l'état du jeu (s, vn, fige) ; T : le temps
   CAM.g += (gab - CAM.g) * kg;
   // (18/11) une monture peut demander une caméra plus près, plus basse, et juste dans son axe (CAM.fr, CAM.fh, CAM.fl : monture.js) ; sinon comme avant
   const fr = velo ? 1 : CAM.fr || 1, fh = velo ? 1 : CAM.fh || 1, fl = velo || CAM.fl === null || CAM.fl === undefined ? null : CAM.fl;
-  const g = CAM.g, recul = (5.5 + S.vn * .8 + dz * .7) * g * fr + P.CAMR[i] - (velo ? .7 : 0), c = pose(S.s - recul, (fl === null ? M.d * .6 : M.d * fl) + lat), d = pose(S.s + (velo ? 7 : 10 * g * (fl === null ? 1 : .85)), (fl === null ? M.d * .3 : M.d * fl) - lat * .1);
+  const g = CAM.g, recul = (cyc ? (4.4 + CAM.u * 3.1) * (velo ? 1 : g) : (5.5 + S.vn * .8 + dz * .7) * g) * fr + P.CAMR[i], c = pose(S.s - recul, (fl === null ? M.d * .6 : M.d * fl) + lat), d = pose(S.s + (velo ? 7 : 10 * g * (fl === null ? 1 : .85)), (fl === null ? M.d * .3 : M.d * fl) - lat * .1);
   const voute = g > 1.05 && (P.TUN[i] || P.TUN[idx(S.s + 16)] || P.TUN[idx(S.s - recul)]);
   CAM.h += ((voute ? Math.min(1.95 * g * fh, 2.9) : 1.95 * g * fh) - CAM.h) * kg;
   const plaf = typeof ZONE !== "undefined" && ZONE && ZONE.rame ? plafondRame(S.s - recul) : 99;   // (étape 15, lot 3) sous un pont, sous des maisons : la caméra se baisse
-  const yc = Math.min(c.y + CAM.h + (velo ? .8 : 0) + dz * .15 + P.CAMH[i], c.y + plaf - .35), yl = d.y - (d.y - c.y) * (1 - PENTE_VUE) + (velo ? -.25 : .8 * g * (fl === null ? 1 : .7)), net = CAM.y === null || S.fige || !(dt > 0), k = net ? 1 : 1 - Math.exp(-dt / .16);
+  const yc = Math.min(c.y + CAM.h + (velo ? .8 : 0) + (cyc ? CAM.u * .35 : dz * .15) + P.CAMH[i], c.y + plaf - .35), yl = d.y - (d.y - c.y) * (1 - PENTE_VUE) + (velo ? -.25 : .8 * g * (fl === null ? 1 : .7)), net = CAM.y === null || S.fige || !(dt > 0), k = net ? 1 : 1 - Math.exp(-dt / .16);
   if (CAM.y === null) { CAM.y = yc; CAM.ly = yl; }
   CAM.y += (yc - CAM.y) * k; CAM.ly += (yl - CAM.ly) * k;
   CAM.saut += ((M.y === null ? 0 : M.y - at(S.s).y) * .55 - CAM.saut) * k;   // un saut : la caméra le suit à moitié
@@ -69,7 +73,7 @@ function cadrer(dt, S, T) {   // S : l'état du jeu (s, vn, fige) ; T : le temps
   const roulis = clamp(-P.COURB[idx(S.s + 3)] * 1.5, -.11, .11) * (.35 + .65 * Math.min(1, S.vn));   // elle se penche dans le virage, d'autant plus qu'on va vite
   CAM.roulis += (roulis - CAM.roulis) * (net ? 1 : 1 - Math.exp(-dt / .35));
   camera.rotateZ(CAM.roulis * (1 - vit) * (CAM.roulisF === undefined ? 1 : CAM.roulisF));
-  let fov = lerp(58 + S.vn * 9 + dz * 7, 46, vit);   // plus on va vite, plus le champ s'ouvre : le décor file sur les côtés
+  let fov = lerp(cyc ? 54 + CAM.u * 14 : 58 + S.vn * 9 + dz * 7, 46, vit);   // plus on va vite, plus le champ s'ouvre : le décor file sur les côtés
   if (camera.aspect < 1) fov = Math.min(92, 2 * Math.atan(Math.tan(fov * Math.PI / 360) / camera.aspect) * 180 / Math.PI);   // en portrait : on garde la largeur de vue
   if (Math.abs(fov - camera.fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
