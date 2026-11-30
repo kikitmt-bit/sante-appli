@@ -49,7 +49,7 @@ function commencer(mode) {
   fermerMenu();
   Object.assign(S, {mode, s: PARAMS.has("s") ? +PARAMS.get("s") : BOUCLE ? LONG - ELAN : 6, v: 0, v1: 0, v2: 0, vL: 0, vn: 0, t: 0, dist: 0, nb: 0, mG: 0, coupsT: [], cad: [], tour: 0, tourT0: 0, tours: [],
     lance: false, pause: false, capteurVu: false, debutMur: 0, t0: performance.now(), pauseTot: 0, auto: mode === "essai" && PARAMS.get("auto") !== "0", prochain: .6});
-  BT.braquet = BOITE.depart; BT.v = 0; Object.assign(JAMBES, {lignes: [], tLigne: -1, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, accroche: 0, saut: false}); BT.nRep = 0; BT.figee = false; Object.keys(STATS_ORDRES).forEach(k => STATS_ORDRES[k] = 0);   // (30/11) chaque séance part de la 5e vitesse, journal neuf
+  BT.braquet = BOITE.depart; BT.v = 0; Object.assign(JAMBES, {lignes: [], tLigne: -1, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, accroche: 0, saut: false, envoye: null}); BT.nRep = 0; BT.figee = false; Object.keys(STATS_ORDRES).forEach(k => STATS_ORDRES[k] = 0);   // (30/11) chaque séance part de la 5e vitesse, journal neuf
   M.y = null; CAM.y = null; sonDemarrer(); eveiller();
   S.capteur = false; BT.v = 0; BT.coups = null; BT.braquet = BOITE.depart; RIVAUX.t0 = null; for (const r of RIVAUX.liste) r.vr = 0; SEG.actif = null; SEG.faits = []; SEG.dernier = null;
   fermerPanneau(); majAuto(); majBoutons(); fantomeChoisi(); fourchesDepart(); filmDepart();
@@ -134,6 +134,7 @@ function garder(b, saisi) {
   const deja = (lireLS(ATTENTE, []) || []).filter(a => a.seance && a.seance.id !== s.id);
   const recs = recordsAEnvoyer();   // tes records battus pendant que le serveur ne les avait pas : ils partent avec la séance (records.js)
   if (!ecrireLS(ATTENTE, [...deja, {seance: s, ...(recs ? {records: recs} : {})}])) return "Impossible de garder la séance sur cette machine (plus de place ?).";
+  if (typeof envoyerRapportAuto === "function") envoyerRapportAuto();   // (30/11) le rapport du vélo part tout seul
   ecrireLS(ENCOURS, null);
   if (D.api) {   // Pathetico sur Cloudflare (29/11) : la séance part tout de suite au petit serveur, qui la dépose pour Poké Fit
     const p = panneau(`<h1>Séance gardée !</h1>${resume(b)}<p id="gEnvoi">${D.inscrit ? "Je l'envoie…" : D.horsLigne ? "Le serveur n'a pas répondu au démarrage : elle reste sur cette machine et partira au prochain lancement." : "Ton compte n'est pas encore inscrit à Poké Fit : elle reste sur cette machine."}</p>

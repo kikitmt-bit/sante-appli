@@ -278,7 +278,19 @@ d'un coup très dure, grosse résistance en descente, la 1re et la 4e vitesse pa
 - la pente se voyait mal : **à vélo, la pente en grand sous la vitesse et celle qui arrive dans les 60 m** (`majPenteVelo` de parcours.js,
   « ▲ 3 %  → ▲ 6 % », `body.pente-haut`) ;
 - la 1re vitesse ne peut pas être plus légère que le niveau 1 du vélo (~75 W à 70 tr/min).
-À régler d'après le prochain rapport : `BOITE`, `RESSORT`, la dureté ; vérifier dans le journal que le vélo applique bien les ordres.
+**Le 4e essai (30/11, ~14 h, 6 min 34)** : très mauvais (« de pire en pire », Kiki en vient à regretter l'achat) ; rapport oublié, perdu
+(la séance et 6 signalements sont arrivés, sans les données du vélo). Bloqué en 1re dans une petite côte, impossible de pédaler 10 s et plus :
+**ma faute** : quand le jeu croyait Kiki arrêté (cadence répétée), il n'envoyait plus d'ordre et gelait la résistance ; en peinant, la cadence
+se répète, le « plus facile » ne partait plus, jusqu'à ce que le vélo dise 0. Corrigé : on ne gèle jamais la résistance. Le rapport part
+désormais **tout seul** à la fin (`envoyerRapportAuto`), une copie de secours est gardée chaque minute (« Envoyer le dernier rapport de séance »
+dans Tester le vélo).
+**Changement de méthode (30/11, décidé avec Kiki)** : plus de réglages à l'aveugle sur des tours de circuit. D'abord **le banc d'essai**
+(Tester le vélo → « Lancer le banc d'essai », `bancVelo` de velo_test.js, ~5 min) : Kiki pédale régulièrement ~70 tr/min sans rien toucher ;
+le jeu envoie un ordre toutes les 12-15 s (pentes « sans frottements » 0→8→−2 par paliers, grands sauts 0↔8, puis **watts à produire** 100 à
+200 W : FTMS 0x05, le vélo règle lui-même sa résistance) et note chaque trame et chaque ordre à la milliseconde ; le rapport
+(`envois/*-banc-velo.txt`) donne pour chaque ordre la réponse, le délai jusqu'au changement de niveau, le niveau atteint, les watts et la
+cadence. Ensuite seulement : choisir entre piloter par la pente ou par les watts, régler l'anticipation du terrain (viser la pente qui sera
+sous les roues dans le délai mesuré du vélo, idée de Kiki), puis un tour de circuit. Pendant le banc, le jeu n'envoie rien d'autre (`BT.banc`).
 
 **Le cœur de la montre à vélo (30/11, mis de côté par Kiki, à reprendre plus tard)** : le jeu écoute déjà la montre dès l'ouverture
 (`montre.js`, sujet `pokefit/velo/<lien>`), mais l'appli « Capteurs » n'a que Rameur et Marcheur elliptique : au vélo, rien n'arrive.

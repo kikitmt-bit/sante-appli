@@ -108,6 +108,7 @@ function repetitionVelo(o) {
 }
 function mesureBT(o) {
   BT.vu = performance.now();
+  if (typeof bancTrame === "function") bancTrame(o);   // (30/11) le banc d'essai du vélo (velo_test.js) note chaque trame telle quelle
   if (repetitionVelo(o)) { o = Object.assign({}, o, {cadence: 0, puissance: 0}); if (!BT.figeeVue) { BT.figeeVue = true; noteBT("le vélo répète ses chiffres : tu as arrêté de pédaler"); } } else BT.figeeVue = false;
   if (o.puissance !== undefined) { BT.puissance = Math.max(0, o.puissance); if (o.puissance > 0) BT.wattsVus = true; }
   if (o.distance !== undefined) BT.distance = o.distance;
@@ -361,8 +362,9 @@ function jambesMaj(dt, pente) {
   const ecart = vj > v ? (vj - v) / vj : 0, tient = cad > 15 ? clamp((vj - .85 * v) / (.1 * v + .3), 0, 1) : 0;
   const force = Math.max(0, forceRoute(v, pr)) + RESSORT * ecart * ecart * clamp(1 - v / 5, 0, 1);   // (30/11, 3e essai) le ressort ne sert qu'à démarrer : nul dès 18 km/h (en descente, il durcissait)
   const vise = force * vj * tient;
-  if (BT.figee) {}   // (30/11) le vélo répète ses chiffres : on ne touche pas à la résistance (une fausse alerte ne se sent pas ; à l'arrêt, elle ne compte pas)
-  else if (J.saut) { J.pc = vise; J.saut = false; } else J.pc += (vise - J.pc) * clamp(dt / .8, 0, 1);   // une vitesse passée : la nouvelle résistance tout de suite
+  // (30/11, 4e essai) ne JAMAIS geler la résistance quand on le croit arrêté : on peinait en 1re dans une côte, le vélo répétait la cadence, le jeu
+  // n'envoyait plus « plus facile » et la résistance restait énorme jusqu'à ce que le vélo dise 0 (plus de 10 s bloqué)
+  if (J.saut) { J.pc = vise; J.saut = false; } else J.pc += (vise - J.pc) * clamp(dt / .8, 0, 1);   // une vitesse passée : la nouvelle résistance tout de suite
   J.pcL += (J.pc - J.pcL) * clamp(dt / 4, 0, 1); J.cadL += (cad - J.cadL) * clamp(dt / 4, 0, 1);
   const stable = Math.abs(J.pc - J.pcL) < .15 * J.pc && Math.abs(cad - J.cadL) < 8 && Math.abs(vj - v) < .1 * v + .3;   // n'apprendre que sur un effort régulier
   if (acc > .9 && stable && BT.wattsVus && J.tPed > 5 && J.pc > 40) {
@@ -383,6 +385,7 @@ function journalJambes(pente, p) {
     BT.figee ? 1 : 0, BT.nRep || 0, BT.distance === null ? "" : BT.distance, (BT.brutVelo || "").replace(/ /g, "")].join(";"));
   if (J.lignes.length > 4000) J.lignes.shift();
   if (t % 30 === 0) ecrireReglage("riviere_velo_gain", Math.round(J.gain * 100) / 100);
+  if (t % 60 === 0 && J.lignes.length >= 20) try { localStorage.setItem("riviere_rapport_velo", rapportVelo()); } catch (e) {}   // une copie de secours
 }
 function rapportVelo() {
   const J = JAMBES, L = J.lignes.map(l => l.split(";").map(Number)); if (L.length < 20) return null;
@@ -396,18 +399,29 @@ function rapportVelo() {
     "écart moyen watts mesurés / visés (en pédalant) : " + ecart + " % · roue libre en pédalant " + L.filter(l => l[1] > 15 && l[14] < .5).length + " s · niveau " + (niv.length ? Math.min(...niv) + " à " + Math.max(...niv) : "?"),
     "", "JOURNAL DU BLUETOOTH (les 300 dernières lignes)", ...BT.journal, "", "t;cadence;vitesse;kmh;pente;pente_ressentie;watts_vises;watts;watts_lisses;niveau;pente_envoyee;pente_calculee;gain;engage;accroche;kmh_velo;arret_repere;repetitions;distance_velo;trame", ...J.lignes].join("\n");
 }
-/* à la fin de la séance : le rapport part au dépôt privé (Pathetico sur Cloudflare, Kiki seul) ou se copie */
+/* à la fin de la séance : le rapport part au dépôt privé (Pathetico sur Cloudflare, page `/api/fichier`, Kiki seul), sinon il se copie.
+   (30/11, 4e essai : Kiki a oublié de toucher le bouton, le rapport était perdu) il part désormais TOUT SEUL quand la séance est enregistrée ou
+   l'essai fini (`envoyerRapportAuto`), et une copie est gardée sur l'appareil chaque minute (« Envoyer le dernier rapport » dans Tester le vélo). */
+async function envoyerTexteClaude(txt, nom) {
+  if (D.api) try {
+    const r = await fetch("/api/fichier?nom=" + encodeURIComponent(nom), {method: "POST", headers: {"content-type": "text/plain"}, body: btoa(unescape(encodeURIComponent(txt))), credentials: "same-origin"});
+    const o = await r.json().catch(() => ({})); if (o.ok) return "envoye";
+  } catch (e) {}
+  try { await navigator.clipboard.writeText(txt); return "copie"; } catch (e) { return "rate"; }
+}
+function envoyerRapportAuto() {
+  if (JAMBES.lignes.length < 20 || JAMBES.envoye === JAMBES.lignes.length) return; const txt = rapportVelo(); if (!txt) return;
+  JAMBES.envoye = JAMBES.lignes.length; try { localStorage.setItem("riviere_rapport_velo", txt); } catch (e) {}
+  if (D.api) envoyerTexteClaude(txt, "rapport-velo.txt").then(r => noteBT("rapport du vélo : " + r));
+}
 function boutonRapportVelo() { return JAMBES.lignes.length >= 20 ? `<button class="sec" id="fRapportVelo">📤 Envoyer le rapport du vélo</button>` : ""; }
 function relierRapportVelo(p) {
   const b = p.querySelector("#fRapportVelo"); if (!b) return;
+  envoyerRapportAuto(); if (D.api) b.textContent = "✓ Rapport du vélo parti tout seul (renvoyer)";
   b.onclick = async () => {
-    const txt = rapportVelo(); if (!txt) return; ecrireLS("riviere_rapport_velo", txt); b.disabled = true; b.textContent = "Envoi…";
-    if (D.api) try {
-      const r = await fetch("/api/fichier?nom=rapport-velo.txt", {method: "POST", headers: {"content-type": "text/plain"}, body: btoa(unescape(encodeURIComponent(txt))), credentials: "same-origin"});
-      const o = await r.json().catch(() => ({}));
-      if (o.ok) { b.textContent = "✓ Rapport envoyé à Claude"; return; }
-    } catch (e) {}
-    try { await navigator.clipboard.writeText(txt); b.textContent = "Rapport copié : colle-le à Claude"; } catch (e) { b.textContent = "Envoi raté (gardé sur la tablette)"; b.disabled = false; }
+    const txt = rapportVelo(); if (!txt) return; b.disabled = true; b.textContent = "Envoi…";
+    const r = await envoyerTexteClaude(txt, "rapport-velo.txt");
+    b.textContent = r === "envoye" ? "✓ Rapport envoyé à Claude" : r === "copie" ? "Rapport copié : colle-le à Claude" : "Envoi raté (gardé sur la tablette)"; b.disabled = r === "rate" ? false : true;
   };
 }
 (() => { const m = document.getElementById("bVitMoins"), p = document.getElementById("bVitPlus"); if (!m || !p) return;
@@ -443,7 +457,8 @@ function fauxHomeTrainer() {
     const op = d.getUint8(0); let r = 1;
     if (op === 0x00) F.main = true;
     else if (!F.main) r = 5;
-    else if (op === 0x11) { if (F.sansPente) r = 2; else { F.pente = d.getInt16(3, true) / 100; F.crr = d.getUint8(5) / 10000; F.cw = d.getUint8(6) / 100; } }
+    else if (op === 0x11) { if (F.sansPente) r = 2; else { F.pente = d.getInt16(3, true) / 100; F.crr = d.getUint8(5) / 10000; F.cw = d.getUint8(6) / 100; F.erg = null; } }
+    else if (op === 0x05) F.erg = d.getInt16(1, true);   // (30/11) des watts à produire : il règle lui-même son niveau
     else if (op === 0x04) { const v = d.byteLength >= 3 ? d.getInt16(1, true) : d.getUint8(1); if (v < 10 || v > 320) r = 3; else F.niveau = v; }
     F.commandes.push({t: Math.round(performance.now()), op, r, pente: op === 0x11 ? F.pente : null, niveau: op === 0x04 ? F.niveau : null}); if (F.commandes.length > 300) F.commandes.shift();
     repondre(op, r);
@@ -456,7 +471,8 @@ function fauxHomeTrainer() {
   setInterval(() => {
     if (!F.connecte) return;
     const vb = F.cadence / 60 * 5;
-    if (!F.sansPente) {
+    if (F.erg) F.niveau = clamp(F.niveau + clamp(clamp((F.erg / Math.max(F.cadence, 20) - .8) / .12 + 1, 1, 32) * 10 - F.niveau, -40, 40), 10, 320);
+    else if (!F.sansPente) {
       const Pb = Math.max(0, 75 * 9.81 * (F.pente / 100 * F.durete + F.crr) * vb + F.cw * vb * vb * vb), cible = clamp((Pb / Math.max(F.cadence, 20) - .8) / .12 + 1, 1, 32) * 10;
       F.niveau = clamp(F.niveau + clamp(cible - F.niveau, -40, 40), 10, 320);
     }
@@ -493,7 +509,7 @@ function capteursMaj(dt) {
   else { S.capteur = false; BT.v = S.v; }
   // la pente, envoyée au vélo au plus une fois par seconde, si elle a changé d'un cran (FTMS : simulation, opération 0x11 ; vent 0, roulement 0,005, air 0,51) ;
   // (28/11) un vélo qui ne prend pas la pente reçoit un niveau de résistance : un quart de sa plage à plat, la moitié vers 5 % (× la dureté), au plus une fois toutes les 2 s
-  if (BT.ctrl && BT.pilote && frais && !BT.enCours && (BT.envoi -= dt) <= 0) {   // (jamais deux ordres en attente : un vélo qui ne répond pas ne s'engorge pas)
+  if (BT.ctrl && BT.pilote && frais && !BT.enCours && !BT.banc && (BT.envoi -= dt) <= 0) {   // (jamais deux ordres en attente : un vélo qui ne répond pas ne s'engorge pas)
     const p = penteJ !== null ? penteJ : penteTrainer(S.s);
     // (30/11, 3e essai : à deux ordres par seconde, son vélo n'appliquait plus certains ordres et gardait jusqu'à 21 s une résistance fausse)
     // un ordre par seconde au plus ; seulement si ça change d'au moins 0,2 % ; un refus = on renvoie ; un niveau qui ne bouge plus alors que la
@@ -503,7 +519,7 @@ function capteursMaj(dt) {
       const coince = penteJ !== null && BT.pente !== null && BT.penteNiv !== null && BT.penteNiv !== undefined && maint - (BT.tNiv || 0) > 3 && maint - (BT.tRelance || 0) > 2
         && Math.abs(p - BT.penteNiv) >= 150 && ((p > BT.penteNiv && BT.resistance < 32) || (p < BT.penteNiv && BT.resistance > 1));
       if (coince) { BT.tRelance = maint; STATS_ORDRES.relances++; noteBT("le niveau ne bouge plus (" + BT.resistance + ") : je renvoie la pente"); }
-      if (!(penteJ !== null && BT.figee) && (coince || BT.pente === null || Math.abs(p - BT.pente) >= (penteJ !== null ? 20 : 1))) { BT.pente = p; commander(ordrePente(p, penteJ !== null), 1500).then(r => { if (r !== 1 && BT.pente === p) BT.pente = null; }); }
+      if ((coince || BT.pente === null || Math.abs(p - BT.pente) >= (penteJ !== null ? 20 : 1))) { BT.pente = p; commander(ordrePente(p, penteJ !== null), 1500).then(r => { if (r !== 1 && BT.pente === p) BT.pente = null; }); }
     }
     else { BT.envoi = 2; BT.pente = p; const R = plageResistance(), cible = R.min + (R.max - R.min) * clamp(penteJ !== null ? JAMBES.pc * JAMBES.gain / 350 : .25 + p / 100 * .05, 0, 1);
       if (BT.cible === null || Math.abs(cible - BT.cible) >= R.pas * .99) envoyerResistance(cible); }

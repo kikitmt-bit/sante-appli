@@ -91,7 +91,7 @@ def _js(o):
     return json.dumps(o, ensure_ascii=False).replace("</", "<\\/")
 
 
-_COMMENTAIRE = re.compile(r"^[ \t]*(?://.*|/\*(?:(?!\*/).)*\*/[ \t]*)\n", re.M)
+_COMMENTAIRE = re.compile(r"^[ \t]*(?://[^\n]*|/\*(?s:(?:(?!\*/).)*)\*/[ \t]*)\n", re.M)   # (30/11) aussi les commentaires /* … */ sur plusieurs lignes (la page touchait ses 2 500 Ko)
 
 
 def _module(dossier, nom):
