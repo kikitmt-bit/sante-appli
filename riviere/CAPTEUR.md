@@ -368,6 +368,15 @@ le renvoi toutes les 3 s le rattrape, au pire 3 s de retard). **Corrigé le soir
 de pente, de résistance ou de watts attend qu'une seconde soit passée depuis le précédent (`BT.tReglage`) ; une vitesse passée juste après un
 ordre de la route se sent donc au pire 1 s plus tard (au lieu de 3) ; le faux vélo perd un ordre arrivé moins de 0,9 s après le précédent.
 Vérifié sur le faux vélo (deux ordres coup sur coup : le second part 1,0 s après et il est appliqué). Prochain essai : un tour de circuit.
+**Le tour de circuit (1/12, 0 h 01, 5 min, `envois/20261130230119-…-rapport-velo.txt`) : « de loin la meilleure version de la journée »**
+(Kiki : réaliste, agréable, bonnes sensations de vitesse en descente, côtes à la bonne vitesse). 170 ordres, 170 « d'accord », aucun perdu ;
+le niveau suit la pente envoyée dans la seconde ; une vitesse passée se sent ~1 s après. Écart d'1 s entre deux ordres gardé (rien à gagner
+en dessous tant que le boîtier ne relit qu'une fois par seconde). **Ses deux remarques** : (1) **en 14e dans une descente, pédales trop molles** :
+la route (−5 %, 48 km/h) ne demande aucune force (la gravité vaut l'air), donc niveau 1, ~85 W à 78 tr/min, et avec ce vélo à table de watts,
+sans résistance on ne peut pas mettre plus de watts : impossible de « bombarder » ; (2) **le mur en fin de descente** (resté en 14e) : à
+50 km/h sur le plat ou une petite montée, tenir cette vitesse demande 600 à 850 W, le jeu demande donc le niveau 32 pendant 8-10 s ; puis, en
+rétrogradant, les jambes tournent moins vite que la roue : roue libre (niveau 1) pendant 10-12 s, même dans une côte à 4 %. En vrai, l'élan
+porte : on peut pédaler à son effort habituel pendant que le vélo ralentit, sans mur.
 
 **Le cœur de la montre à vélo (30/11, mis de côté par Kiki, à reprendre plus tard)** : le jeu écoute déjà la montre dès l'ouverture
 (`montre.js`, sujet `pokefit/velo/<lien>`), mais l'appli « Capteurs » n'a que Rameur et Marcheur elliptique : au vélo, rien n'arrive.
