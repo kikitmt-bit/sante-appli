@@ -168,7 +168,12 @@ function commander(octets, attente = 2500) {
   const op = octets[0], bytes = new Uint8Array(octets); BT.enCours = (BT.enCours || 0) + 1;
   // (29/11, vélo DKN) sa réponse arrive avant que l'écriture soit finie : l'ordre suivant partait trop tôt (« GATT operation already in progress »,
   // la pente refusée au branchement). On attend donc l'écriture ET la réponse ; et si le Bluetooth est encore occupé, on réessaie (3 fois, 250 ms).
-  const p = (BT.file || Promise.resolve()).then(() => new Promise(fin => {
+  // (30/11, 2e essai éclair) deux ordres de réglage à moins d'une seconde l'un de l'autre : le second peut être perdu (2 fois sur 4, il n'a été
+  // appliqué qu'au renvoi 3 s plus tard). Un ordre de pente, de résistance ou de watts attend donc qu'une seconde soit passée depuis le précédent
+  // (une vitesse passée juste après un ordre de la route : 1 s au pire, au lieu de 3)
+  const reglage = op === 0x11 || op === 0x04 || op === 0x05;
+  const p = (BT.file || Promise.resolve()).then(() => reglage ? attendreMs(Math.max(0, 1000 - (performance.now() - (BT.tReglage || 0)))) : null).then(() => new Promise(fin => {
+    if (reglage) BT.tReglage = performance.now();
     let rep = null, ecrit = false, fini = false;
     const finir = r => { if (fini) return; fini = true; clearTimeout(t); fin(r); };
     const a = {op, fin: r => { rep = r; if (ecrit) finir(r); }}; ATTENTES.push(a); BT.dernierOrdre = performance.now();
@@ -475,7 +480,8 @@ function fauxHomeTrainer() {
     const op = d.getUint8(0); let r = 1;
     if (op === 0x00) F.main = true;
     else if (!F.main) r = 5;
-    else if (op === 0x11) { if (F.sansPente) r = 2; else if (d.getInt16(3, true) / 10000 + d.getUint8(5) / 10000 > 0) { F.pente = d.getInt16(3, true) / 100; F.crr = d.getUint8(5) / 10000; F.cw = d.getUint8(6) / 100; F.erg = null; F.colle = false; } }   // (30/11) comme le DKN : une pente qui ne freine pas (0 % ou moins, sans frottements) = « d'accord », et rien ne change
+    else if (op === 0x11) { const tot = performance.now() - (F.tPente || 0) < 900; F.tPente = performance.now();   // (essai éclair) un 2e ordre à moins d'1 s : « d'accord », perdu
+      if (F.sansPente) r = 2; else if (!tot && d.getInt16(3, true) / 10000 + d.getUint8(5) / 10000 > 0) { F.pente = d.getInt16(3, true) / 100; F.crr = d.getUint8(5) / 10000; F.cw = d.getUint8(6) / 100; F.erg = null; F.colle = false; } }   // (30/11) comme le DKN : une pente qui ne freine pas (0 % ou moins, sans frottements) = « d'accord », et rien ne change
     else if (op === 0x05) F.erg = d.getInt16(1, true);   // (30/11) des watts à produire : il règle lui-même son niveau
     else if (op === 0x04) { const v = d.byteLength >= 3 ? d.getInt16(1, true) : d.getUint8(1); if (v < 10 || v > 320) r = 3; else F.niveau = v; }
     F.commandes.push({t: Math.round(performance.now()), op, r, pente: op === 0x11 ? F.pente : null, niveau: op === 0x04 ? F.niveau : null}); if (F.commandes.length > 300) F.commandes.shift();

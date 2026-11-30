@@ -364,7 +364,10 @@ vélo : roue arrêtée puis on pédale, le niveau suit en ~1 s. Pas encore rées
 **2e essai éclair (30/11, 23 h 09, `envois/20261130221010-…`) : RÉUSSI** (durci en 1 s et 4 s, léger en 1 s et 4 s). Les deux « 4 s » : le
 1er ordre de l'étape n'a rien fait, la même pente renvoyée 3 s plus tard a marché ; les deux fois, un renvoi de l'étape d'avant était parti
 juste avant (< 1 s) : **deux ordres trop rapprochés, le second peut être perdu** (soupçon, à confirmer sur le rapport du tour de circuit ;
-le renvoi toutes les 3 s le rattrape, au pire 3 s de retard). Prochain essai : un tour de circuit.
+le renvoi toutes les 3 s le rattrape, au pire 3 s de retard). **Corrigé le soir même (Kiki : « fais-la »)** : dans `commander`, un ordre
+de pente, de résistance ou de watts attend qu'une seconde soit passée depuis le précédent (`BT.tReglage`) ; une vitesse passée juste après un
+ordre de la route se sent donc au pire 1 s plus tard (au lieu de 3) ; le faux vélo perd un ordre arrivé moins de 0,9 s après le précédent.
+Vérifié sur le faux vélo (deux ordres coup sur coup : le second part 1,0 s après et il est appliqué). Prochain essai : un tour de circuit.
 
 **Le cœur de la montre à vélo (30/11, mis de côté par Kiki, à reprendre plus tard)** : le jeu écoute déjà la montre dès l'ouverture
 (`montre.js`, sujet `pokefit/velo/<lien>`), mais l'appli « Capteurs » n'a que Rameur et Marcheur elliptique : au vélo, rien n'arrive.
