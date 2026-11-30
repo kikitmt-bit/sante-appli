@@ -210,6 +210,13 @@ câble : **`/dev/ttyS1`**. iConsole+ a aussi `libusb-lib.so` (`USBDEVFS_RESET`) 
 notre appli ouvrait **`/dev/ttyS3`**, notée « lien vers ttyS1 » sans preuve sûre ; si c'est une autre ligne, tout s'explique.
 **v30** : port par défaut `/dev/ttyS1` ; l'essai sans iConsole+ note `ls -l /dev/ttyS*` et nos descripteurs, envoie `B0 00` sur
 `/dev/ttyS1`, à 30 s rouvre avec la bibliothèque d'iConsole+ et refait `B0 00`, à 60 s `E0 02`.
+**Essai v30 (30/11, 01 h 29 ; `envois/20261130003133-…`)** : raté. `/dev/ttyS3` est bien un lien vers `/dev/ttyS1` (le doute est
+levé : nous étions sur le bon câble). iConsole+ gelé, `/dev/ttyS1` ouvert par nous puis par sa bibliothèque, `B0 00`, `E0 02` :
+aucun octet en retour, pas de Bluetooth. **Le câble reste fermé pour nous, sans explication** (mêmes octets, même câble, mêmes
+réglages, même bibliothèque, iConsole+ arrêté). Piste mise de côté. **Autre chemin, sans câble** : le Bluetooth FTMS est celui du
+boîtier, allumé par la page FTMS ; si la page peut passer derrière sans l'éteindre, **le jeu tourne dans Chrome sur l'écran du vélo**
+et se relie au boîtier en Bluetooth, comme la tablette. Essai à faire : page FTMS, puis bouton accueil, Chrome, Pathetico, « Relier
+le vélo » (Android 10 : la localisation doit être allumée pour chercher en Bluetooth).
 
 Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole+, la pente marche), l'écran du PC affiché sur le vélo
 (Moonlight / Sunshine, lanceur `velo-ecran/cast` sous l'icône télé de la page FTMS), vitesses à l'écran du jeu.
