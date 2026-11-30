@@ -79,8 +79,9 @@ la résistance resterait pilotée par le Bluetooth FTMS (la pente). Pourquoi : l
 watts 6-7 s quand on s'arrête (le jeu le repère en 3-4 s par un petit test de résistance, `repetitionVelo` de `jeu/capteurs.js`).
 Ce que donne le câble, une trame `D1` par seconde : un compteur (tours de pédale ou distance, à confirmer), la cadence, le cœur des poignées ;
 `D2` le niveau ; `E8` les boutons du guidon, à l'instant de l'appui. Pas les watts (iConsole+ les tire d'une table cadence × niveau).
-- D'abord : regarder la trame brute Bluetooth du prochain rapport (colonne `trame`) : si un champ (distance, temps…) s'arrête net, on gagne
-  la même chose sans rien construire.
+- Regardé (3e essai, 30/11) : dans la trame Bluetooth, à l'arrêt, seules la cadence et la vitesse se figent ; la distance continue d'avancer,
+  les watts suivent le niveau : aucun signe plus rapide. Le Bluetooth seul plafonne à ~3-4 s (5 cadences identiques) : **le câble devient le
+  seul moyen d'un arrêt quasi immédiat**, à tester en priorité à l'étape 2.
 - Sinon : à l'étape 2 (le même tuyau que les boutons), vérifier avec `observe` si `D1` se fige aussi à l'arrêt et si son compteur compte les
   tours ; si non, l'arrêt se voit en 1-2 s. Transport vers le jeu : direct si le jeu tourne sur l'écran du vélo (étape 1), sinon un relais
   (MQTT comme la montre ; une page https ne peut pas parler à `ws://` sur le réseau local).
