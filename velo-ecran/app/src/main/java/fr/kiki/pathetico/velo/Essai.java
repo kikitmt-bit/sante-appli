@@ -72,6 +72,8 @@ public class Essai extends Activity {
         bouton(ftms, "Mode Bluetooth du vélo (E0 02)", new View.OnClickListener() { public void onClick(View v) { modeVelo(2); } });
         bouton(ftms, "E0 01", new View.OnClickListener() { public void onClick(View v) { modeVelo(1); } });
         bouton(ftms, "E0 00", new View.OnClickListener() { public void onClick(View v) { modeVelo(0); } });
+        bouton(ftms, "Essai sans iConsole+ (90 s)", new View.OnClickListener() { public void onClick(View v) { essaiSansIConsole(); } });
+        bouton(ftms, "Rendre la main à iConsole+", new View.OnClickListener() { public void onClick(View v) { reveillerIConsole(); } });
         tout.addView(ftms);
         rangees.add(ftms);
         tBruts = texte("Octets reçus du vélo : 0", 16, Color.rgb(0x9F, 0xE8, 0xA8));
@@ -168,7 +170,7 @@ public class Essai extends Activity {
         relireJournal();
         String version = "?";
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { }
-        noter("· APPLI OUVERTE (v27, " + version + ", programme " + android.os.Process.myPid() + ")");
+        noter("· APPLI OUVERTE (v28, " + version + ", programme " + android.os.Process.myPid() + ")");
         majChiffres();
         ui.post(new Runnable() { public void run() { majChiffres(); majCable(); ui.postDelayed(this, 1000); } });
         chercherPorts();
@@ -261,6 +263,7 @@ public class Essai extends Activity {
         noter("· port ouvert");
         lecture = true;
         new Thread(new Runnable() { public void run() { lire(); } }, "lecture du vélo").start();
+        if (sansQuestions) { noter("· (sans nos 7 questions)"); return; }   // (v28)
         // comme l'appli du fabricant au démarrage : ce que le vélo sait faire, l'arrêt, le mode normal
         questions();
         // (v10) plus d'« arrêter » ni de « mode 0 » à l'ouverture : ils pouvaient couper la séance lancée par iConsole+ (le vélo ne parle qu'en séance)
@@ -363,6 +366,47 @@ public class Essai extends Activity {
         if (fd < 0) return;
         noter("· MODE DU VÉLO " + v + (v == 2 ? " : ensuite, relie le téléphone (« Tester le vélo ») et change la pente : D8 et D2 doivent arriver ici, et ça doit durcir" : ""));
         ui.postDelayed(new Runnable() { public void run() { envoyer(0xE0, v); } }, 900);
+    }
+
+    /* (v28) l'essai qui tranche. Les observations du 30/11 : le Bluetooth FTMS est celui du boîtier du vélo (l'écran n'annonce rien),
+       et la page FTMS d'iConsole+ ne fait qu'une chose en s'ouvrant : un B0 00 (ou un E0 02) sur le câble. Nous, le vélo ne nous a
+       jamais répondu ; mais iConsole+ lit le câble en continu et prend les réponses avant nous. Donc : on GÈLE iConsole+ (kill -STOP,
+       il ne lit plus, rien n'est perdu), on prend le câble sans nos 7 questions, B0 00 seul ; à 40 s E0 02 ; pendant ce temps la
+       tablette cherche le vélo ; à 90 s on lâche le câble et iConsole+ repart (kill -CONT). */
+    boolean sansQuestions = false;
+    volatile String pidGele = null;
+    void essaiSansIConsole() {
+        if (pidGele != null) { noter("· l'essai tourne déjà"); return; }
+        new Thread(new Runnable() { public void run() {
+            java.util.ArrayList<String> p = racine("pidof com.iconsole.tft");
+            final String pid = p.isEmpty() ? "" : p.get(0).trim().split("\\s+")[0];
+            if (!pid.matches("\\d+")) { noter("! iConsole+ ne tourne pas"); return; }
+            noter("· ESSAI SANS ICONSOLE+ : iConsole+ (pid " + pid + ") gelé, il ne lit plus le câble : " + android.text.TextUtils.join(" | ", racine("kill -STOP " + pid + "; echo gel $?; grep State /proc/" + pid + "/status")));
+            pidGele = pid;
+            etat("iConsole+ gelé. Cherche le vélo avec la tablette pendant 90 s (« Relier le vélo »), puis pédale et change la pente.");
+            final int r0 = reponses;
+            ui.post(new Runnable() { public void run() {
+                fermer(); sansQuestions = true; mode = 0; ouvrir(); sansQuestions = false;
+                ui.postDelayed(new Runnable() { public void run() { envoyer(0xB0, 0); } }, 500);
+                ui.postDelayed(new Runnable() { public void run() {
+                    noter("· après B0 00 : " + (reponses - r0) + " réponse(s) du vélo"); } }, 2500);
+                ui.postDelayed(new Runnable() { public void run() { noter("· 40 s : rien de mieux ? on essaie E0 02"); envoyer(0xE0, 2); } }, 40000);
+                ui.postDelayed(new Runnable() { public void run() {
+                    noter("· FIN DE L'ESSAI : " + (reponses - r0) + " réponse(s) du vélo en tout, " + trames + " trames, niveau du vélo " + niveauVelo);
+                    reveillerIConsole(); } }, 90000);
+            } });
+        } }, "essai sans iConsole+").start();
+    }
+
+    void reveillerIConsole() {
+        fermer();
+        final String pid = pidGele;
+        pidGele = null;
+        new Thread(new Runnable() { public void run() {
+            java.util.ArrayList<String> p = racine("for x in " + (pid != null ? pid : "") + " $(pidof com.iconsole.tft); do kill -CONT $x; done; echo réveil $?");
+            noter("· iConsole+ réveillé, câble lâché : " + android.text.TextUtils.join(" | ", p));
+            etat("Fini : iConsole+ a repris la main. Envoie le journal à Claude.");
+        } }, "réveil").start();
     }
 
     void questions() {   // ce que l'appli du fabricant demande au démarrage (A1, A3, A7, A8, A9), puis l'état (A4) et le niveau (A5)
