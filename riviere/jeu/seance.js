@@ -49,7 +49,7 @@ function commencer(mode) {
   fermerMenu();
   Object.assign(S, {mode, s: PARAMS.has("s") ? +PARAMS.get("s") : BOUCLE ? LONG - ELAN : 6, v: 0, v1: 0, v2: 0, vL: 0, vn: 0, t: 0, dist: 0, nb: 0, mG: 0, coupsT: [], cad: [], tour: 0, tourT0: 0, tours: [],
     lance: false, pause: false, capteurVu: false, debutMur: 0, t0: performance.now(), pauseTot: 0, auto: mode === "essai" && PARAMS.get("auto") !== "0", prochain: .6});
-  BT.braquet = BOITE.depart; BT.v = 0; Object.assign(JAMBES, {lignes: [], tLigne: -1, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, accroche: 0, ping: 0, saut: false}); BT.nRep = 0; BT.figee = false;   // (30/11) chaque séance part de la 5e vitesse, journal neuf
+  BT.braquet = BOITE.depart; BT.v = 0; Object.assign(JAMBES, {lignes: [], tLigne: -1, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, accroche: 0, saut: false}); BT.nRep = 0; BT.figee = false; Object.keys(STATS_ORDRES).forEach(k => STATS_ORDRES[k] = 0);   // (30/11) chaque séance part de la 5e vitesse, journal neuf
   M.y = null; CAM.y = null; sonDemarrer(); eveiller();
   S.capteur = false; BT.v = 0; BT.coups = null; BT.braquet = BOITE.depart; RIVAUX.t0 = null; for (const r of RIVAUX.liste) r.vr = 0; SEG.actif = null; SEG.faits = []; SEG.dernier = null;
   fermerPanneau(); majAuto(); majBoutons(); fantomeChoisi(); fourchesDepart(); filmDepart();

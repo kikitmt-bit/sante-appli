@@ -18,7 +18,8 @@ const BT = {appareil: null, faux: false, rebranche: false, file: null, nom: "", 
 const RESULTATS = {0: "pas de réponse", 1: "d'accord", 2: "il ne sait pas faire", 3: "valeur refusée", 4: "il n'a pas réussi", 5: "pas permis (il faut prendre la main)", "-1": "écriture impossible"};
 const OPS = {0x00: "prendre la main", 0x01: "remise à zéro", 0x04: "résistance", 0x05: "puissance", 0x07: "démarrer", 0x08: "arrêter", 0x11: "pente"};
 const hexDV = d => Array.from({length: d.byteLength}, (_, k) => d.getUint8(k).toString(16).padStart(2, "0")).join(" ");
-function noteBT(txt) { const h = new Date(), z = x => String(x).padStart(2, "0"); BT.journal.push(z(h.getHours()) + ":" + z(h.getMinutes()) + ":" + z(h.getSeconds()) + "  " + txt); if (BT.journal.length > 80) BT.journal.shift(); }
+function noteBT(txt) { const h = new Date(), z = x => String(x).padStart(2, "0"); BT.journal.push(z(h.getHours()) + ":" + z(h.getMinutes()) + ":" + z(h.getSeconds()) + "  " + txt); if (BT.journal.length > 300) BT.journal.shift(); }
+const STATS_ORDRES = {envoyes: 0, ok: 0, refus: 0, sansReponse: 0, echecs: 0, relances: 0};   // (30/11) pour le rapport du vélo
 /* le Bluetooth est-il permis dans ce cadre ? (l'appli Streamlit dit au navigateur ce qu'un cadre a le droit de faire ; le Bluetooth n'est pas dans sa liste) */
 function btBloque() { try { const fp = document.featurePolicy; return !!fp && fp.features().includes("bluetooth") && !fp.allowsFeature("bluetooth"); } catch (e) { return false; } }
 const BT_OK = (() => { try { return !!navigator.bluetooth; } catch (e) { return false; } })();
@@ -92,17 +93,17 @@ const lireCoeur = d => ({coeur: d.getUint8(0) & 1 ? U16(d, 1) : d.getUint8(1)});
 
 /* une mesure arrive : on garde ce qu'elle apporte ; un rameur connecté compte ses coups lui-même */
 /* (30/11, 2e essai de Kiki : « 7 secondes entre le moment où j'arrête de pédaler et le personnage qui s'arrête ») son vélo, quand on arrête de
-   pédaler, répète EXACTEMENT sa dernière cadence et ses derniers watts pendant 6-7 s, puis tombe à 0. En pédalant pour de vrai, des mesures
-   identiques arrivent aussi (jusqu'à 5 de suite à la résistance 1, où les watts ne dépendent que de la cadence). Alors, dès 3 mesures identiques,
-   le jeu durcit un peu pendant 3 s pour voir (JAMBES.ping, jambesMaj) : si tu pédales, tes watts bougent ; s'ils restent identiques alors que la
-   résistance a changé de 2 crans ou plus, tu as arrêté. BT.figee : cadence et watts à 0 pour le jeu, jusqu'à ce qu'une mesure change. */
+   pédaler, répète EXACTEMENT sa dernière cadence (et sa vitesse, qui en vient) pendant 6-7 s, puis tombe à 0 ; ses watts, eux, suivent encore le
+   niveau de résistance (sa table cadence × niveau : trames brutes du 3e essai). En pédalant pour de vrai, la même cadence (au demi-tour près)
+   revient au plus 4-5 fois de suite (3 séances : 11 fois 4 ou 5 de suite en 22 min, 0 fois 6, hors arrêts). Donc : 5 mesures identiques = arrêt
+   (BT.figee : cadence et watts à 0 pour le jeu, jusqu'à ce qu'une mesure change), repéré ~4-5 s après l'arrêt. Plus vite : il faudra le câble
+   (riviere/VELO-PLAN.md, « le système hybride »). Le « petit test de résistance » d'avant est retiré : inutile (les watts bougent aussi à
+   l'arrêt) et il durcissait au hasard. */
 function repetitionVelo(o) {
-  if (o.cadence === undefined || o.puissance === undefined) return false;
-  const cle = o.cadence + "/" + o.puissance + "/" + (o.vitesse === undefined ? "" : o.vitesse.toFixed(3));
-  const niv = o.resistance === undefined ? BT.resistance : o.resistance;
+  if (o.cadence === undefined) return false;
+  const cle = o.cadence + "/" + (o.vitesse === undefined ? "" : o.vitesse.toFixed(3));
   BT.nRep = o.cadence > 0 && cle === BT.cleVelo ? (BT.nRep || 0) + 1 : 0; BT.cleVelo = cle;
-  if (!BT.nRep) BT.nivRep = niv;
-  BT.figee = BT.nRep >= 3 && niv !== null && BT.nivRep !== null && Math.abs(niv - BT.nivRep) >= 2;
+  BT.figee = BT.nRep >= 4;
   return BT.figee;
 }
 function mesureBT(o) {
@@ -112,6 +113,7 @@ function mesureBT(o) {
   if (o.distance !== undefined) BT.distance = o.distance;
   if (o.resistance !== undefined) {   // le niveau a bougé sans qu'on l'ait demandé : un bouton + ou − du guidon (on le note, pour le test)
     if (BT.resistance !== null && o.resistance !== BT.resistance && performance.now() - BT.dernierOrdre > 3000) noteBT("le niveau de résistance a changé tout seul : " + BT.resistance + " → " + o.resistance + " (bouton du guidon ?)");
+    if (o.resistance !== BT.resistance) { BT.tNiv = BT.h || 0; BT.penteNiv = BT.pente; }
     BT.resistance = o.resistance;
   }
   if (o.cadence !== undefined) BT.cadence = o.cadence;
@@ -167,7 +169,8 @@ function commander(octets, attente = 2500) {
         const i = ATTENTES.indexOf(a); if (i >= 0) ATTENTES.splice(i, 1); noteBT("→ " + (OPS[op] || "ordre " + op) + " : écriture impossible (" + m + ")"); finir(-1); });
     ecrire(0);
   }));
-  p.then(() => { BT.enCours--; }, () => { BT.enCours--; });
+  STATS_ORDRES.envoyes++;
+  p.then(r => { BT.enCours--; if (r === 1) STATS_ORDRES.ok++; else if (r === 0) STATS_ORDRES.sansReponse++; else if (r === -1) STATS_ORDRES.echecs++; else STATS_ORDRES.refus++; }, () => { BT.enCours--; STATS_ORDRES.echecs++; });
   BT.file = p.catch(() => {}); return p;
 }
 /* les ordres, octet par octet (norme FTMS) */
@@ -312,7 +315,7 @@ function penteTrainer(s) {
    Seulement avec un vélo piloté qui donne sa cadence ; sinon comme avant (watts → physique). Mode d'emploi : riviere/CAPTEUR.md, « Les vitesses ». */
 const BOITE = {n: 14, depart: 5, min: 1.5, max: 11.5};   // (30/11) l'écart des vitesses virtuelles de Zwift ; Kiki pédale à 60-75 : la 14e fait ~52 km/h à 75 tr/min   // mètres parcourus par tour de pédale, de la plus facile à la plus dure
 const developpement = k => BOITE.min * Math.pow(BOITE.max / BOITE.min, (k - 1) / (BOITE.n - 1));
-const JAMBES = {actif: false, engage: false, accroche: 0, saut: false, ping: 0, vj: 0, pr: 0, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, gain: clamp(+lireReglage("riviere_velo_gain", 1) || 1, .3, 4),
+const JAMBES = {actif: false, engage: false, accroche: 0, saut: false, vj: 0, pr: 0, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, gain: clamp(+lireReglage("riviere_velo_gain", 1) || 1, .3, 4),
   boitier: 75, lignes: [], tLigne: -1, envoye: null};
 BT.braquet = BOITE.depart;
 const forceRoute = (v, pente) => (MACHINE.masse || 85) * 9.81 * (pente + .005) + .5 * 1.2 * .32 * v * v;   // newtons (mêmes chiffres que physiqueVelo)
@@ -356,9 +359,10 @@ function jambesMaj(dt, pente) {
   // la résistance : la force de la route × tes jambes, plus le ressort de la chaîne ; elle ne tombe qu'en vraie roue libre (bande plus large
   // que celle des watts : sinon elle ferait des vagues autour du point où jambes et roue vont à la même vitesse)
   const ecart = vj > v ? (vj - v) / vj : 0, tient = cad > 15 ? clamp((vj - .85 * v) / (.1 * v + .3), 0, 1) : 0;
-  const force = Math.max(0, forceRoute(v, pr)) + RESSORT * ecart * ecart;
+  const force = Math.max(0, forceRoute(v, pr)) + RESSORT * ecart * ecart * clamp(1 - v / 5, 0, 1);   // (30/11, 3e essai) le ressort ne sert qu'à démarrer : nul dès 18 km/h (en descente, il durcissait)
   const vise = force * vj * tient;
-  if (J.saut) { J.pc = vise; J.saut = false; } else J.pc += (vise - J.pc) * clamp(dt / .8, 0, 1);   // une vitesse passée : la nouvelle résistance tout de suite
+  if (BT.figee) {}   // (30/11) le vélo répète ses chiffres : on ne touche pas à la résistance (une fausse alerte ne se sent pas ; à l'arrêt, elle ne compte pas)
+  else if (J.saut) { J.pc = vise; J.saut = false; } else J.pc += (vise - J.pc) * clamp(dt / .8, 0, 1);   // une vitesse passée : la nouvelle résistance tout de suite
   J.pcL += (J.pc - J.pcL) * clamp(dt / 4, 0, 1); J.cadL += (cad - J.cadL) * clamp(dt / 4, 0, 1);
   const stable = Math.abs(J.pc - J.pcL) < .15 * J.pc && Math.abs(cad - J.cadL) < 8 && Math.abs(vj - v) < .1 * v + .3;   // n'apprendre que sur un effort régulier
   if (acc > .9 && stable && BT.wattsVus && J.tPed > 5 && J.pc > 40) {
@@ -366,10 +370,7 @@ function jambesMaj(dt, pente) {
     if (Math.abs(err) > .08 && !(BT.pente >= 3000 && err > 0) && !(BT.pente <= -1000 && err < 0)) J.gain = clamp(J.gain * Math.exp(err * dt * .25), .3, 4);
   }
   const vb = BT.vitesse > .5 ? BT.vitesse : Math.max(1, cad / 60 * 5);   // la vitesse que le vélo croit avoir (d'après ta cadence)
-  // le petit test (voir repetitionVelo) : 3 mesures identiques : on durcit de quelques crans pendant 3 s (au moins vers le niveau 4, +25 %)
-  if (J.ping > 0) J.ping -= dt; else if ((BT.nRep || 0) >= 2 && !BT.figee && cad > 15) J.ping = 3;
-  const pv = J.pc + (J.ping > 0 ? Math.max(25, .25 * J.pc, cad * (1.06 + .12 * 3) - J.pc) : 0);   // cad × (1,06 + 0,12 × 3) : les watts du niveau 4 (table du DKN)
-  const p = pv / (J.boitier * 9.81 * vb) * 100 * J.gain;   // la pente qui lui fait produire ces watts (son calcul, sans frottements : ordrePente)
+  const p = J.pc / (J.boitier * 9.81 * vb) * 100 * J.gain;   // la pente qui lui fait produire ces watts (son calcul, sans frottements : ordrePente)
   journalJambes(pente, p);
   return Math.round(clamp(p, -10, 30) * 10) * 10;
 }
@@ -379,7 +380,7 @@ function journalJambes(pente, p) {
   const r = x => Math.round(x), d = x => Math.round(x * 10) / 10;
   J.lignes.push([t, d(BT.cadence || 0), BT.braquet, d(BT.v * 3.6), d(pente * 100), d(J.pr * 100), r(J.pc), r(BT.puissance || 0), r(J.pf), BT.resistance === null ? "" : BT.resistance,
     BT.pente === null ? "" : d(BT.pente / 100), d(p), Math.round(J.gain * 100) / 100, J.engage ? 1 : 0, Math.round(J.accroche * 100) / 100, d((BT.vitesse || 0) * 3.6),
-    BT.figee ? 1 : 0, J.ping > 0 ? 1 : 0, BT.distance === null ? "" : BT.distance, (BT.brutVelo || "").replace(/ /g, "")].join(";"));
+    BT.figee ? 1 : 0, BT.nRep || 0, BT.distance === null ? "" : BT.distance, (BT.brutVelo || "").replace(/ /g, "")].join(";"));
   if (J.lignes.length > 4000) J.lignes.shift();
   if (t % 30 === 0) ecrireReglage("riviere_velo_gain", Math.round(J.gain * 100) / 100);
 }
@@ -391,8 +392,9 @@ function rapportVelo() {
   return ["RAPPORT DU VÉLO (calibrage des vitesses) · " + new Date().toLocaleString("fr-FR"), "appareil : " + (BT.nom || "?") + " · circuit : " + NIVEAU.id + " · " + fmt(S.t),
     "masse " + (MACHINE.masse || 85) + " kg · dureté des pentes " + Math.round(BT.difficulte * 100) + " % · boîte " + BOITE.n + " vitesses de " + BOITE.min + " à " + BOITE.max + " m · gain appris " + J.gain.toFixed(2),
     "temps par vitesse (s) : " + Object.keys(parVit).sort((a, b) => a - b).map(k => k + "=" + parVit[k]).join(" "),
+    "ordres au vélo : " + STATS_ORDRES.envoyes + " envoyés, " + STATS_ORDRES.ok + " d'accord, " + STATS_ORDRES.refus + " refusés, " + STATS_ORDRES.sansReponse + " sans réponse, " + STATS_ORDRES.echecs + " ratés, " + STATS_ORDRES.relances + " relances (niveau coincé)",
     "écart moyen watts mesurés / visés (en pédalant) : " + ecart + " % · roue libre en pédalant " + L.filter(l => l[1] > 15 && l[14] < .5).length + " s · niveau " + (niv.length ? Math.min(...niv) + " à " + Math.max(...niv) : "?"),
-    "", "t;cadence;vitesse;kmh;pente;pente_ressentie;watts_vises;watts;watts_lisses;niveau;pente_envoyee;pente_calculee;gain;engage;accroche;kmh_velo;arret_repere;test;distance_velo;trame", ...J.lignes].join("\n");
+    "", "JOURNAL DU BLUETOOTH (les 300 dernières lignes)", ...BT.journal, "", "t;cadence;vitesse;kmh;pente;pente_ressentie;watts_vises;watts;watts_lisses;niveau;pente_envoyee;pente_calculee;gain;engage;accroche;kmh_velo;arret_repere;repetitions;distance_velo;trame", ...J.lignes].join("\n");
 }
 /* à la fin de la séance : le rapport part au dépôt privé (Pathetico sur Cloudflare, Kiki seul) ou se copie */
 function boutonRapportVelo() { return JAMBES.lignes.length >= 20 ? `<button class="sec" id="fRapportVelo">📤 Envoyer le rapport du vélo</button>` : ""; }
@@ -478,6 +480,7 @@ function physiqueVelo(v, watts, pente, dt) {
 /* chaque image : ce que les capteurs disent devient la vitesse du jeu (vrais mètres par seconde) */
 function capteursMaj(dt) {
   if (!S.mode || S.pause) return;
+  BT.h = (BT.h || 0) + dt;   // l'horloge des capteurs (secondes de jeu)
   const frais = BT.appareil && performance.now() - BT.vu < 4000, pente = PISTE.PENTE[idx(S.s)];
   let watts = null, vitesse = null;
   if (frais) { watts = BT.wattsVus ? BT.puissance : null; vitesse = BT.vitesse; }   // (28/11) des watts toujours à 0 (un vélo qui ne les mesure pas) : on prend sa vitesse
@@ -492,7 +495,16 @@ function capteursMaj(dt) {
   // (28/11) un vélo qui ne prend pas la pente reçoit un niveau de résistance : un quart de sa plage à plat, la moitié vers 5 % (× la dureté), au plus une fois toutes les 2 s
   if (BT.ctrl && BT.pilote && frais && !BT.enCours && (BT.envoi -= dt) <= 0) {   // (jamais deux ordres en attente : un vélo qui ne répond pas ne s'engorge pas)
     const p = penteJ !== null ? penteJ : penteTrainer(S.s);
-    if (BT.pilote === "pente") { BT.envoi = penteJ !== null ? .5 : 1; if (p !== BT.pente) { BT.pente = p; commander(ordrePente(p, penteJ !== null), 1500); } }
+    // (30/11, 3e essai : à deux ordres par seconde, son vélo n'appliquait plus certains ordres et gardait jusqu'à 21 s une résistance fausse)
+    // un ordre par seconde au plus ; seulement si ça change d'au moins 0,2 % ; un refus = on renvoie ; un niveau qui ne bouge plus alors que la
+    // pente demandée a changé de 1,5 % (et qu'il n'est pas au bout de sa plage) = on renvoie, toutes les 2 s au plus
+    if (BT.pilote === "pente") {
+      BT.envoi = 1; const maint = BT.h;
+      const coince = penteJ !== null && BT.pente !== null && BT.penteNiv !== null && BT.penteNiv !== undefined && maint - (BT.tNiv || 0) > 3 && maint - (BT.tRelance || 0) > 2
+        && Math.abs(p - BT.penteNiv) >= 150 && ((p > BT.penteNiv && BT.resistance < 32) || (p < BT.penteNiv && BT.resistance > 1));
+      if (coince) { BT.tRelance = maint; STATS_ORDRES.relances++; noteBT("le niveau ne bouge plus (" + BT.resistance + ") : je renvoie la pente"); }
+      if (!(penteJ !== null && BT.figee) && (coince || BT.pente === null || Math.abs(p - BT.pente) >= (penteJ !== null ? 20 : 1))) { BT.pente = p; commander(ordrePente(p, penteJ !== null), 1500).then(r => { if (r !== 1 && BT.pente === p) BT.pente = null; }); }
+    }
     else { BT.envoi = 2; BT.pente = p; const R = plageResistance(), cible = R.min + (R.max - R.min) * clamp(penteJ !== null ? JAMBES.pc * JAMBES.gain / 350 : .25 + p / 100 * .05, 0, 1);
       if (BT.cible === null || Math.abs(cible - BT.cible) >= R.pas * .99) envoyerResistance(cible); }
   }

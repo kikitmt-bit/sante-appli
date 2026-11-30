@@ -262,7 +262,23 @@ aucun faux arrêt, ~9 petits tests en 7 min. Changement de vitesse : la nouvelle
 toutes les 0,5 s ; reste le temps du vélo (~1 s). Ses sorties à vélo dans les données de la montre (479 depuis 2024, 10-25 min, cœur moyen
 130-135) n'ont ni distance ni vitesse : rien pour caler les vitesses. Le rapport porte désormais aussi `arret_repere`, `test`,
 `distance_velo` et la trame brute du vélo (pour trouver un signe d'arrêt plus rapide).
-À régler d'après le prochain rapport : `BOITE`, `RESSORT`, la dureté, le petit test (gêne-t-il ?).
+**Le 3e essai (30/11 début d'après-midi, 8 min 38, `envois/20261130114830-…`)** : « ressenti bizarre », côte régulière d'abord facile puis
+d'un coup très dure, grosse résistance en descente, la 1re et la 4e vitesse pareilles, un arrêt vu vite et l'autre pas. Causes :
+- **à deux ordres par seconde, le vélo n'appliquait plus certains ordres** : il gardait sa résistance (niveau 29 pendant 21 s, 32 pendant 5 s
+  en descente, 16 pendant 5 s juste après le passage en 1re) ; avec un ordre par seconde (1er et 2e essais), presque jamais. Désormais :
+  un ordre par seconde au plus, seulement si la pente change de 0,2 % ; un refus ou pas de réponse = renvoi ; niveau qui ne bouge plus 3 s
+  alors que la pente demandée a changé de 1,5 % (hors bouts de plage) = renvoi toutes les 2 s (`STATS_ORDRES.relances`) ; le rapport donne
+  le compte des ordres et les 300 dernières lignes du journal du Bluetooth. Simulé avec un vélo qui ignore la moitié des ordres : résistance
+  fausse 3 à 10 s sur 110 (57 s sans la relance) ;
+- **les trames brutes montrent qu'à l'arrêt seules la cadence et la vitesse se figent** ; les watts suivent encore le niveau (table cadence
+  × niveau) : le « petit test » ne pouvait pas marcher et durcissait au hasard (retiré). Arrêt = 5 fois la même cadence au demi-tour près
+  (`repetitionVelo`) : repéré en 3-4 s ; fausse alerte possible (~2 en 7 min, 1 s : dessin et vitesse seulement, la résistance n'est pas
+  touchée tant que `BT.figee`) ; la distance du vélo continue d'avancer à l'arrêt (aucun signe) ; plus vite = le câble (VELO-PLAN.md) ;
+- le ressort du démarrage durcissait les descentes : nul dès 18 km/h ;
+- la pente se voyait mal : **à vélo, la pente en grand sous la vitesse et celle qui arrive dans les 60 m** (`majPenteVelo` de parcours.js,
+  « ▲ 3 %  → ▲ 6 % », `body.pente-haut`) ;
+- la 1re vitesse ne peut pas être plus légère que le niveau 1 du vélo (~75 W à 70 tr/min).
+À régler d'après le prochain rapport : `BOITE`, `RESSORT`, la dureté ; vérifier dans le journal que le vélo applique bien les ordres.
 
 **Le cœur de la montre à vélo (30/11, mis de côté par Kiki, à reprendre plus tard)** : le jeu écoute déjà la montre dès l'ouverture
 (`montre.js`, sujet `pokefit/velo/<lien>`), mais l'appli « Capteurs » n'a que Rameur et Marcheur elliptique : au vélo, rien n'arrive.

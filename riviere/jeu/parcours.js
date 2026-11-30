@@ -39,7 +39,7 @@ function arrivee() {   // au bout d'un parcours ouvert
 const PROFIL = {fond: null, l: 0, h: 0, ok: false, min: 0, max: 0};
 function construireProfil() {
   const cv = $("profil"), P = PISTE; let haut = 0; for (let i = 0; i < P.N; i++) haut = Math.max(haut, P.Y[i]);
-  PROFIL.ok = haut >= 1.5; cv.hidden = !PROFIL.ok; $("hPente").hidden = !PROFIL.ok; document.body.classList.toggle("relief", PROFIL.ok);
+  PROFIL.ok = haut >= 1.5; cv.hidden = !PROFIL.ok; $("hPente").hidden = !PROFIL.ok && !MACHINE.physique; document.body.classList.toggle("pente-haut", !!MACHINE.physique); document.body.classList.toggle("relief", PROFIL.ok);
   if (!PROFIL.ok) return;
   const l = Math.round(cv.clientWidth * devicePixelRatio), h = Math.round(cv.clientHeight * devicePixelRatio); if (!l || !h) return;
   cv.width = l; cv.height = h; PROFIL.l = l; PROFIL.h = h; PROFIL.max = Math.max(haut, 4);
@@ -51,7 +51,17 @@ function construireProfil() {
   c.strokeStyle = "#1B2440"; c.lineWidth = Math.max(2, h * .05); c.lineJoin = "round"; c.beginPath(); for (let i = 0; i < P.N; i++) { if (i) c.lineTo(X(i), Y(P.Y[i])); else c.moveTo(X(i), Y(P.Y[i])); } c.stroke();
   PROFIL.fond = f; PROFIL.X = X; PROFIL.Y = Y;
 }
+/* (30/11, Kiki : « très dur de se rendre compte de l'inclinaison ») à vélo : la pente toujours, en grand sous la vitesse, et celle qui arrive
+   dans les 60 m si elle change d'au moins 2 points (« ▲ 3 %  → ▲ 6 % ») : pour changer de vitesse avant la côte */
+function majPenteVelo() {
+  const el = $("hPente");
+  const moy = (a, b) => { let m = 0; for (let k = a; k < b; k++) m += PISTE.PENTE[idx(S.s + k)]; return m / (b - a) * 100; }, ici = moy(0, 8), fmtP = x => Math.abs(x) < .8 ? "plat" : (x > 0 ? "▲ " : "▼ ") + Math.abs(x).toFixed(0) + " %";
+  let suite = null; for (let d = 15; d <= 60; d += 5) { const q = moy(d, d + 12); if (Math.abs(q - ici) >= 2) { suite = q; break; } }
+  const txt = fmtP(ici) + (suite === null ? "" : "  → " + fmtP(suite)), coul = ici > 1.5 ? "#FF8A8A" : ici < -1.5 ? "#8CE0A0" : "#F8F8E8";
+  if (el.textContent !== txt) el.textContent = txt; if (el.dataset.c !== coul) { el.dataset.c = coul; el.style.color = coul; }
+}
 function majProfil() {
+  if (MACHINE.physique && S.mode) majPenteVelo();
   if (!PROFIL.ok) return;
   const cv = $("profil"); if (!PROFIL.fond || Math.abs(Math.round(cv.clientWidth * devicePixelRatio) - PROFIL.l) > 2) construireProfil(); if (!PROFIL.fond) return;
   const c = cv.getContext("2d"), {l, h} = PROFIL; c.clearRect(0, 0, l, h); c.drawImage(PROFIL.fond, 0, 0);
@@ -60,5 +70,6 @@ function majProfil() {
   if (FANTOME.sG !== null && FANTOME.sG !== undefined) point(FANTOME.sG, "#CFE2FF", h * .055);
   point(S.s, "#FFFFFF", h * .085);
   const p = PISTE.PENTE[idx(S.s + 2)] * 100, el = $("hPente");
+  if (MACHINE.physique) return;   // à vélo : majPenteVelo
   el.textContent = Math.abs(p) < 1.5 ? "" : (p > 0 ? "▲ " : "▼ ") + Math.abs(p).toFixed(0) + " %"; el.style.color = p > 0 ? "#FF8A8A" : "#8CE0A0";
 }

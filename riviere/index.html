@@ -21,6 +21,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #22315A; pad
 #hTour #vSeg { font-size: .72em; color: #8CE0A0; }
 #profil { position: fixed; left: calc(max(1.5vw, env(safe-area-inset-left, 0px)) + min(30vh, 24vw) + 1.5vw); bottom: calc(2vh + env(safe-area-inset-bottom, 0px)); width: min(30vw, 420px); height: min(10vh, 9vw); pointer-events: none; }
 body.relief #hMontre { max-width: 30vw; text-align: right; }
+body.pente-haut #hPente { left: 50%; right: auto; transform: translateX(-50%); top: calc(19vh + env(safe-area-inset-top, 0px)); bottom: auto; font-size: min(6vh, 4.6vw); background: rgba(27, 36, 64, .55); padding: .05em .55em; border-radius: 12px 5px; }
 #hPente { left: calc(max(1.5vw, env(safe-area-inset-left, 0px)) + min(30vh, 24vw) + 1.5vw + min(30vw, 420px) + 1vw); bottom: calc(3.4vh + env(safe-area-inset-bottom, 0px)); font-size: min(4.4vh, 3.6vw); white-space: nowrap; }
 body.relief #bAuto { bottom: calc(3vh + env(safe-area-inset-bottom, 0px) + min(10vh, 9vw)); }
 #annonce { left: 50%; top: 30vh; transform: translateX(-50%); font-size: min(11vh, 8.5vw); color: #F8C838; white-space: nowrap; opacity: 0; }
