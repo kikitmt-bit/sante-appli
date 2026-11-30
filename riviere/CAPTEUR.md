@@ -217,6 +217,14 @@ réglages, même bibliothèque, iConsole+ arrêté). Piste mise de côté. **Aut
 boîtier, allumé par la page FTMS ; si la page peut passer derrière sans l'éteindre, **le jeu tourne dans Chrome sur l'écran du vélo**
 et se relie au boîtier en Bluetooth, comme la tablette. Essai à faire : page FTMS, puis bouton accueil, Chrome, Pathetico, « Relier
 le vélo » (Android 10 : la localisation doit être allumée pour chercher en Bluetooth).
+**Décidé avec Kiki (30/11, nuit)** : pas de bouton accueil sur l'écran (quitter la page FTMS coupe le Bluetooth), mais l'icône
+télé de la page FTMS ouvre une autre appli en gardant le FTMS allumé. **Le plan** : page FTMS démarrée → icône télé → notre lanceur
+(`pathetico-tele-ftms.apk`) → l'écran du PC sur le vélo (le jeu tourne sur le PC, relié au vélo en Bluetooth FTMS : dureté,
+watts, cadence) ; plus tard, les boutons + et − du guidon par l'observation (elle voit ce qu'iConsole+ reçoit sans rien lui
+prendre), envoyés au jeu comme les gestes de la montre. Le lanceur ne s'installait pas (« application non installée ») : il porte le
+nom de BQ Cast screen (`com.boqun.aircast`), qu'il faut d'abord retirer. **v31** : « Libérer la télé du FTMS » (copie de BQ Cast dans
+`/sdcard/Download/bq-cast-origine.apk`, puis `pm uninstall` ; rien n'est retiré si la copie échoue ou si c'est une appli du système)
+et « Remettre BQ Cast d'origine ». Reste à installer Moonlight sur le vélo et Sunshine sur le PC (PC en ARM : à vérifier).
 
 Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole+, la pente marche), l'écran du PC affiché sur le vélo
 (Moonlight / Sunshine, lanceur `velo-ecran/cast` sous l'icône télé de la page FTMS), vitesses à l'écran du jeu.
