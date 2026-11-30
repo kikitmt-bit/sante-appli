@@ -29,7 +29,7 @@ import java.util.Locale;
  * L'appli du fabricant (iConsole+) doit être fermée : un seul programme à la fois doit parler au vélo.
  */
 public class Essai extends Activity {
-    static String PORT = "/dev/ttyS3";
+    static String PORT = "/dev/ttyS1";   // (v30) le câble que tient iConsole+ (avant : /dev/ttyS3)
     static final int BAUDS = 38400;
     static final int NIVEAU_MAX = 32;
 
@@ -171,7 +171,7 @@ public class Essai extends Activity {
         relireJournal();
         String version = "?";
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { }
-        noter("· APPLI OUVERTE (v29, " + version + ", programme " + android.os.Process.myPid() + ")");
+        noter("· APPLI OUVERTE (v30, " + version + ", programme " + android.os.Process.myPid() + ")");
         majChiffres();
         ui.post(new Runnable() { public void run() { majChiffres(); majCable(); ui.postDelayed(this, 1000); } });
         chercherPorts();
@@ -386,12 +386,22 @@ public class Essai extends Activity {
             pidGele = pid;
             etat("iConsole+ gelé. Cherche le vélo avec la tablette pendant 90 s (« Relier le vélo »), puis pédale et change la pente.");
             final int r0 = reponses;
+            // (v30) le câble d'iConsole+ lui-même, /dev/ttyS1 (jusqu'ici nous ouvrions /dev/ttyS3, peut-être une autre ligne)
+            noter("· les câbles : " + android.text.TextUtils.join(" | ", racine("ls -l /dev/ttyS*; ls -l /proc/" + pid + "/fd | grep tty")));
             ui.post(new Runnable() { public void run() {
-                fermer(); sansQuestions = true; mode = 0; ouvrir(); sansQuestions = false;
+                fermer(); sansQuestions = true; mode = 0; PORT = "/dev/ttyS1"; bPort.setText("Port : " + PORT); ouvrir(); sansQuestions = false;
+                noter("· notre câble : " + android.text.TextUtils.join(" | ", racine("ls -l /proc/" + android.os.Process.myPid() + "/fd | grep tty")));
                 ui.postDelayed(new Runnable() { public void run() { envoyer(0xB0, 0); } }, 500);
                 ui.postDelayed(new Runnable() { public void run() {
-                    noter("· après B0 00 : " + (reponses - r0) + " réponse(s) du vélo"); } }, 2500);
-                ui.postDelayed(new Runnable() { public void run() { noter("· 40 s : rien de mieux ? on essaie E0 02"); envoyer(0xE0, 2); } }, 40000);
+                    noter("· après B0 00 sur /dev/ttyS1 : " + (reponses - r0) + " réponse(s) du vélo"); } }, 2500);
+                ui.postDelayed(new Runnable() { public void run() {   // 30 s : avec la bibliothèque d'iConsole+, sur /dev/ttyS1
+                    noter("· 30 s : on rouvre /dev/ttyS1 avec la bibliothèque d'iConsole+, puis B0 00");
+                    fermer(); sansQuestions = true; mode = 2; ouvrir(); sansQuestions = false; mode = 0;
+                    ui.postDelayed(new Runnable() { public void run() { envoyer(0xB0, 0); } }, 500);
+                    ui.postDelayed(new Runnable() { public void run() {
+                        noter("· après B0 00 (bibliothèque d'iConsole+) : " + (reponses - r0) + " réponse(s) du vélo en tout"); } }, 2500);
+                } }, 30000);
+                ui.postDelayed(new Runnable() { public void run() { noter("· 60 s : on essaie E0 02"); envoyer(0xE0, 2); } }, 60000);
                 ui.postDelayed(new Runnable() { public void run() {
                     noter("· FIN DE L'ESSAI : " + (reponses - r0) + " réponse(s) du vélo en tout, " + trames + " trames, niveau du vélo " + niveauVelo);
                     reveillerIConsole(); } }, 90000);
