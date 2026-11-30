@@ -70,6 +70,22 @@ Le détail de ce qu'on a observé est dans `riviere/CAPTEUR.md`, « Le vélo DKN
 | C. Écrire sur le câble (ou faire écrire iConsole+ à notre place) | indépendance totale d'iConsole+ | 10 h perdues, inexpliqué, inutile tant que le FTMS marche | **abandonné** (recherche seulement si un jour indispensable) |
 | D. Remplacer iConsole+ | | impossible sans le câble en écriture | non |
 
+## Ce que Kiki veut avant tout (30/11, après ses essais) : réactivité et réalisme
+Quand il arrête de pédaler, ça s'arrête tout de suite ; les pentes se sentent ; une vitesse passée se ressent immédiatement.
+
+## Idée à évaluer, carte blanche de Kiki (30/11) : le système hybride câble + Bluetooth
+Les chiffres viendraient du câble (lu par notre appli sur l'écran du vélo, sans gêner iConsole+, comme l'outil d'observation `observe`),
+la résistance resterait pilotée par le Bluetooth FTMS (la pente). Pourquoi : le vélo, en Bluetooth, répète sa dernière cadence et ses derniers
+watts 6-7 s quand on s'arrête (le jeu le repère en 3-4 s par un petit test de résistance, `repetitionVelo` de `jeu/capteurs.js`).
+Ce que donne le câble, une trame `D1` par seconde : un compteur (tours de pédale ou distance, à confirmer), la cadence, le cœur des poignées ;
+`D2` le niveau ; `E8` les boutons du guidon, à l'instant de l'appui. Pas les watts (iConsole+ les tire d'une table cadence × niveau).
+- D'abord : regarder la trame brute Bluetooth du prochain rapport (colonne `trame`) : si un champ (distance, temps…) s'arrête net, on gagne
+  la même chose sans rien construire.
+- Sinon : à l'étape 2 (le même tuyau que les boutons), vérifier avec `observe` si `D1` se fige aussi à l'arrêt et si son compteur compte les
+  tours ; si non, l'arrêt se voit en 1-2 s. Transport vers le jeu : direct si le jeu tourne sur l'écran du vélo (étape 1), sinon un relais
+  (MQTT comme la montre ; une page https ne peut pas parler à `ws://` sur le réseau local).
+- Ne garder que si c'est nettement plus réactif ; ne jamais repartir sur l'écriture par le câble.
+
 ## Le plan d'attaque
 Une **conversation neuve par étape**, avec ce fichier. Règle d'arrêt : 3 essais ratés sur la même idée → on s'arrête, on relit
 ce fichier, on choisit une autre branche. Chaque essai dit avant : l'hypothèse, ce qu'on fait si c'est réussi, si c'est raté.
