@@ -74,6 +74,7 @@ public class Essai extends Activity {
         bouton(ftms, "E0 00", new View.OnClickListener() { public void onClick(View v) { modeVelo(0); } });
         bouton(ftms, "Essai sans iConsole+ (90 s)", new View.OnClickListener() { public void onClick(View v) { essaiSansIConsole(); } });
         bouton(ftms, "Rendre la main à iConsole+", new View.OnClickListener() { public void onClick(View v) { reveillerIConsole(); } });
+        bouton(ftms, "Lire iConsole+ (diagnostic 4)", new View.OnClickListener() { public void onClick(View v) { diagnostic4(); } });
         tout.addView(ftms);
         rangees.add(ftms);
         tBruts = texte("Octets reçus du vélo : 0", 16, Color.rgb(0x9F, 0xE8, 0xA8));
@@ -170,7 +171,7 @@ public class Essai extends Activity {
         relireJournal();
         String version = "?";
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { }
-        noter("· APPLI OUVERTE (v28, " + version + ", programme " + android.os.Process.myPid() + ")");
+        noter("· APPLI OUVERTE (v29, " + version + ", programme " + android.os.Process.myPid() + ")");
         majChiffres();
         ui.post(new Runnable() { public void run() { majChiffres(); majCable(); ui.postDelayed(this, 1000); } });
         chercherPorts();
@@ -613,6 +614,25 @@ public class Essai extends Activity {
         + "pm list packages 2>/dev/null | grep -iE 'bsk|boqun|changyow|iconsole|ftms|mcu|fly' ; "
         + "ps -A 2>/dev/null | grep -iE 'bsk|boqun|changyow|iconsole|ftms|mcu|serial|uart' ; "
         + "logcat -d -v time 2>/dev/null | grep -iE 'BikeService|BoQun|ConfigInfo|ftms|serial' | tail -25";
+
+    /* (v29) diagnostic 4, en lecture seule : ce qu'iConsole+ et sa bibliothèque du câble contiennent comme textes (fichiers, réglages,
+       interrupteurs qu'ils touchent : le vélo l'entend, pas nous, avec les mêmes octets sur le même câble), et qui tient les autres câbles */
+    static final String DIAG4 = "P=$(pm path com.iconsole.tft | head -1 | cut -d: -f2); D=$(dirname $P); echo \"appli : $D\"; ls $D $D/lib/arm $D/oat/arm 2>&1 | tr '\\n' ' '; echo; "
+        + "for f in $D/lib/arm/*.so; do echo \"== $(basename $f) ($(wc -c < $f) octets)\"; strings -n 5 $f | grep -iE 'tty|/sys|/dev|/proc|gpio|ioctl|enable|power|uart|bsk|cmode|serial|speng|%s|%d' | sort -u | head -60; done; "
+        + "V=$(ls $D/oat/arm/*.vdex 2>/dev/null | head -1); echo \"== code d'iConsole+ : $V\"; [ -n \"$V\" ] && strings -n 6 $V | grep -iE 'ttyS|/sys/|/dev/|gpio|uart|setSerial|SerialPort|bsk_|cmode|power_|_en$|enable|echo |persist\\.|sys\\.' | sort -u | head -170; "
+        + "echo '== qui tient quel câble'; for p in /proc/[0-9]*; do l=$(ls -l $p/fd 2>/dev/null | grep -oE '/dev/(ttyS|ttyMT|ttyUSB|ttyACM|hidraw|ttyGS)[0-9]*' | sort -u | tr '\\n' ' '); [ -n \"$l\" ] && echo \"$l <- $(cat $p/cmdline | tr '\\0' ' ' | head -c 80) (${p#/proc/})\"; done; "
+        + "echo '== réglages'; getprop | grep -iE 'serial|uart|bsk|fly|iconsole|kinomap|ftms|bike' | head -20; "
+        + "B=/sys/devices/platform/soc/soc:bsk_misc; for f in $B/*; do [ -f $f ] && echo \"$(basename $f) = $(cat $f 2>&1 | head -c 80)\"; done";
+
+    void diagnostic4() {
+        noter("· DIAGNOSTIC 4 (lecture seule) : un instant…");
+        etat("Diagnostic 4 en cours (lecture seule)… Le journal partira tout seul.");
+        new Thread(new Runnable() { public void run() {
+            lancer(new String[]{"su", "0", "sh", "-c", DIAG4 + " 2>&1"}, "4");
+            noter("· FIN DU DIAGNOSTIC 4 : le journal part tout seul à Claude");
+            ui.postDelayed(new Runnable() { public void run() { envoyerJournal(); } }, 800);
+        } }, "diagnostic 4").start();
+    }
 
     void diagnostic() {
         noter("· DIAGNOSTIC 3 : un instant…");
