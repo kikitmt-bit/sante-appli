@@ -361,6 +361,10 @@ Corrigé (30/11, tard) : `ordrePente` envoie **0,1 % au moins** (plus jamais 0 n
 **renvoie la pente quand on se remet à pédaler, et toutes les 3 s au plus** même si elle n'a pas changé (`BT.tOrdre`, `BT.cadAvant`) ;
 l'essai éclair fait pareil et juge aussi les côtes (« durci en N s ») ; le faux vélo imite ces deux défauts (`F.colle`). Vérifié sur le faux
 vélo : roue arrêtée puis on pédale, le niveau suit en ~1 s. Pas encore réessayé sur le vrai.
+**2e essai éclair (30/11, 23 h 09, `envois/20261130221010-…`) : RÉUSSI** (durci en 1 s et 4 s, léger en 1 s et 4 s). Les deux « 4 s » : le
+1er ordre de l'étape n'a rien fait, la même pente renvoyée 3 s plus tard a marché ; les deux fois, un renvoi de l'étape d'avant était parti
+juste avant (< 1 s) : **deux ordres trop rapprochés, le second peut être perdu** (soupçon, à confirmer sur le rapport du tour de circuit ;
+le renvoi toutes les 3 s le rattrape, au pire 3 s de retard). Prochain essai : un tour de circuit.
 
 **Le cœur de la montre à vélo (30/11, mis de côté par Kiki, à reprendre plus tard)** : le jeu écoute déjà la montre dès l'ouverture
 (`montre.js`, sujet `pokefit/velo/<lien>`), mais l'appli « Capteurs » n'a que Rameur et Marcheur elliptique : au vélo, rien n'arrive.
