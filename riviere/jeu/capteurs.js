@@ -185,8 +185,9 @@ function commander(octets, attente = 2500) {
 }
 /* les ordres, octet par octet (norme FTMS) */
 // (30/11, banc d'essai) son vélo DKN IGNORE une pente de 0 % pile (sans frottements) : il dit « d'accord » et garde sa résistance (figée jusqu'à
-// 20 s au 3e essai). Jamais 0 pile : 0,1 % à la place (~5 W de plus, toujours le niveau 1)
-const ordrePente = (centiemes, nu) => { if (!centiemes) centiemes = 10; const b = new DataView(new ArrayBuffer(7)); b.setUint8(0, 0x11); b.setInt16(1, 0, true); b.setInt16(3, centiemes, true); b.setUint8(5, nu ? 0 : 50); b.setUint8(6, nu ? 0 : 51); return Array.from(new Uint8Array(b.buffer)); };   // vent 0, pente, roulement 0,005, air 0,51 ; (30/11) nu : sans frottements, les vitesses (jambesMaj) calculent tout
+// 20 s au 3e essai) ; l'essai éclair : une descente (−1 %) aussi (resté au niveau 13). Jamais 0 ni moins : 0,1 % au moins (~5 W, le niveau 1,
+// le plus léger qu'il ait : une descente n'y perd rien)
+const ordrePente = (centiemes, nu) => { if (!(centiemes >= 10)) centiemes = 10; const b = new DataView(new ArrayBuffer(7)); b.setUint8(0, 0x11); b.setInt16(1, 0, true); b.setInt16(3, centiemes, true); b.setUint8(5, nu ? 0 : 50); b.setUint8(6, nu ? 0 : 51); return Array.from(new Uint8Array(b.buffer)); };   // vent 0, pente, roulement 0,005, air 0,51 ; (30/11) nu : sans frottements, les vitesses (jambesMaj) calculent tout
 const ordrePuissance = w => [0x05, w & 255, (w >> 8) & 255];
 // la résistance : la norme dit un octet (en dixièmes), certains appareils en attendent deux ; on essaie l'un, puis l'autre s'il refuse la valeur
 const ordreResistance = (dixiemes, enc) => enc === "s16" ? [0x04, dixiemes & 255, (dixiemes >> 8) & 255] : [0x04, clamp(dixiemes, 0, 255)];
@@ -474,7 +475,7 @@ function fauxHomeTrainer() {
     const op = d.getUint8(0); let r = 1;
     if (op === 0x00) F.main = true;
     else if (!F.main) r = 5;
-    else if (op === 0x11) { if (F.sansPente) r = 2; else if (d.getInt16(3, true) || d.getUint8(5) || d.getUint8(6)) { F.pente = d.getInt16(3, true) / 100; F.crr = d.getUint8(5) / 10000; F.cw = d.getUint8(6) / 100; F.erg = null; } }   // (30/11) comme le DKN : 0 % pile sans frottements = « d'accord », et rien ne change
+    else if (op === 0x11) { if (F.sansPente) r = 2; else if (d.getInt16(3, true) / 10000 + d.getUint8(5) / 10000 > 0) { F.pente = d.getInt16(3, true) / 100; F.crr = d.getUint8(5) / 10000; F.cw = d.getUint8(6) / 100; F.erg = null; F.colle = false; } }   // (30/11) comme le DKN : une pente qui ne freine pas (0 % ou moins, sans frottements) = « d'accord », et rien ne change
     else if (op === 0x05) F.erg = d.getInt16(1, true);   // (30/11) des watts à produire : il règle lui-même son niveau
     else if (op === 0x04) { const v = d.byteLength >= 3 ? d.getInt16(1, true) : d.getUint8(1); if (v < 10 || v > 320) r = 3; else F.niveau = v; }
     F.commandes.push({t: Math.round(performance.now()), op, r, pente: op === 0x11 ? F.pente : null, niveau: op === 0x04 ? F.niveau : null}); if (F.commandes.length > 300) F.commandes.shift();
@@ -492,7 +493,7 @@ function fauxHomeTrainer() {
     const vb = F.cadence / 60 * 6.22;
     F.nivW = F.niveau;
     if (F.erg) F.niveau = clamp(F.niveau + clamp(niveauPour(F.erg, F.cadence) - F.niveau, -40, 40), 10, 320);
-    else if (!F.sansPente) F.niveau = niveauPour(Math.max(0, 75 * 9.81 * (F.pente / 100 + F.crr) * vb), F.cadence);   // l'air (cw) : le vrai l'ignore (niveau 1 à plat au banc)
+    else if (!F.sansPente && !F.colle) F.colle = (F.niveau = niveauPour(Math.max(0, 75 * 9.81 * (F.pente / 100 + F.crr) * vb), F.cadence)) === 10;   // l'air (cw) : le vrai l'ignore (niveau 1 à plat au banc) ; (essai éclair) arrivé au niveau 1, il n'en bouge plus jusqu'au prochain ordre
     const voulue = F.pedale ? Math.max(Math.min(F.cadPref, Math.pow(F.watts / K(F.niveau), 1 / 1.75)), 35) : 0;
     F.cadence += (voulue - F.cadence) * .6; if (F.cadence < 3) F.cadence = 0;
     const cad = F.cadence > 0 ? F.cadence + (Math.random() - .5) * 2 : 0, w = K(F.nivW) * Math.pow(cad, 1.75);   // un vrai cycliste ne tient jamais la même cadence au demi-tour près (sinon le jeu croit à un arrêt)
@@ -536,7 +537,10 @@ function capteursMaj(dt) {
       const coince = penteJ !== null && BT.pente !== null && BT.penteNiv !== null && BT.penteNiv !== undefined && maint - (BT.tNiv || 0) > 3 && maint - (BT.tRelance || 0) > 2
         && Math.abs(p - BT.penteNiv) >= 150 && ((p > BT.penteNiv && BT.resistance < 32) || (p < BT.penteNiv && BT.resistance > 1));
       if (coince) { BT.tRelance = maint; STATS_ORDRES.relances++; noteBT("le niveau ne bouge plus (" + BT.resistance + ") : je renvoie la pente"); }
-      if ((coince || BT.pente === null || Math.abs(p - BT.pente) >= (penteJ !== null ? 20 : 1))) { BT.pente = p; commander(ordrePente(p, penteJ !== null), 1500).then(r => { if (r !== 1 && BT.pente === p) BT.pente = null; }); }
+      // (30/11, essai éclair) un ordre reçu pendant que la roue est arrêtée, ou un vélo redescendu au niveau 1, ne suit plus la cadence : resté au
+      // niveau 1 en pédalant à 70 tr/min sur 3 % ; d'où un renvoi de la même pente quand on se remet à pédaler, et toutes les 3 s au plus
+      const repart = (BT.cadence || 0) > 15 && !(BT.cadAvant > 15); BT.cadAvant = BT.cadence || 0;
+      if ((coince || repart || BT.pente === null || maint - (BT.tOrdre || 0) >= 3 || Math.abs(p - BT.pente) >= (penteJ !== null ? 20 : 1))) { BT.pente = p; BT.tOrdre = maint; commander(ordrePente(p, penteJ !== null), 1500).then(r => { if (r !== 1 && BT.pente === p) BT.pente = null; }); }
     }
     else { BT.envoi = 2; BT.pente = p; const R = plageResistance(), cible = R.min + (R.max - R.min) * clamp(penteJ !== null ? JAMBES.pc * JAMBES.gain / 350 : .25 + p / 100 * .05, 0, 1);
       if (BT.cible === null || Math.abs(cible - BT.cible) >= R.pas * .99) envoyerResistance(cible); }

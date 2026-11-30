@@ -351,6 +351,16 @@ Un 2e banc n'est utile que pour la sensation des aimants ; s'il est refait : pen
 Vérifié sur le faux vélo (le panneau de Claude, boucle du jeu entraînée à la main) : essai éclair réussi (léger en 1 s) ; sur une bosse de
 « La boucle des Quais », la pente anticipée monte 1,5 s avant la route d'ici, le niveau suit, les watts arrivent avec le niveau ; sur le plat
 et en descente, 0,1 % envoyé. **Pas encore essayé sur le vrai vélo** : d'abord l'essai éclair (1 min), puis un tour de circuit.
+**1er essai éclair sur le vrai vélo (30/11, 22 h 56, `envois/20261130215710-…-eclair-velo.txt`) : RATÉ, deux défauts de plus du boîtier.**
+Le 0,1 % marche (du niveau 13 au niveau 1 en 1 s). Mais : (1) **une pente négative est ignorée aussi** (−1 % : resté au niveau 13, figé,
+12 s) : le boîtier ne fait rien d'une pente qui ne freine pas ; (2) **un ordre reçu roue arrêtée ne suit plus la cadence** : 3 % envoyés
+pendant que Kiki ne pédalait pas encore, niveau 1, et resté au niveau 1 en pédalant à 70 tr/min ; même chose au banc (redescendu au niveau 1
+à 51 tr/min sous 2 %, il n'en est plus remonté en accélérant) : **arrivé au niveau 1, il n'en bouge plus jusqu'au prochain ordre**. Le jeu, lui,
+n'envoie jamais de pente négative à vélo (la résistance visée est toujours ≥ 0), mais le 2e défaut pouvait le bloquer au départ ou après un plat.
+Corrigé (30/11, tard) : `ordrePente` envoie **0,1 % au moins** (plus jamais 0 ni moins ; le niveau 1 est le plus léger qu'il ait) ; le jeu
+**renvoie la pente quand on se remet à pédaler, et toutes les 3 s au plus** même si elle n'a pas changé (`BT.tOrdre`, `BT.cadAvant`) ;
+l'essai éclair fait pareil et juge aussi les côtes (« durci en N s ») ; le faux vélo imite ces deux défauts (`F.colle`). Vérifié sur le faux
+vélo : roue arrêtée puis on pédale, le niveau suit en ~1 s. Pas encore réessayé sur le vrai.
 
 **Le cœur de la montre à vélo (30/11, mis de côté par Kiki, à reprendre plus tard)** : le jeu écoute déjà la montre dès l'ouverture
 (`montre.js`, sujet `pokefit/velo/<lien>`), mais l'appli « Capteurs » n'a que Rameur et Marcheur elliptique : au vélo, rien n'arrive.

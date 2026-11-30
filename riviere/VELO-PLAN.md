@@ -156,5 +156,7 @@ un essai trop lent à faire). L'atelier ADB et une conversation par étape compt
 - Tâche n° 2, le réglage de la réactivité : **fait (30/11, nuit), pas encore essayé sur le vrai vélo** : jamais de 0 % pile (0,1 %), route
   anticipée de 1,5 s (`DELAI_VELO`, `?delai_velo=`), lissage 0,3 s, watts remis au niveau en cours (sa table), faux vélo refait d'après le
   banc, « ⚡ L'essai éclair (1 min) » dans Tester le vélo. Essai de Kiki : l'essai éclair, puis un tour de circuit (rapport envoyé tout seul).
+  1er essai éclair (30/11, 22 h 56) raté : le vélo ignore aussi les pentes négatives, et un ordre reçu roue arrêtée le laisse au niveau 1 ;
+  corrigé le soir même (0,1 % au moins, pente renvoyée quand on repart et toutes les 3 s) ; à réessayer.
 - Étape 0 : à faire.
 - Étapes 1 à 6 : à faire.
