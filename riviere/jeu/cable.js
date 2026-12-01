@@ -8,7 +8,7 @@
 // change. Chrome demande une fois « … souhaite accéder à d'autres applis et services sur cet appareil » : Autoriser.
 // Essai sans vélo : &faux_trainer=200&faux_cable=1, puis __faux.stop() / __faux.pedaler(70) dans la console.
 const CABLE = {voulu: false, es: null, vu: 0, tours: null, tTour: 0, periode: null, arret: true, cad: 0, etat: "", essais: 0, faux: false,
-  arrets: [], enCours: null, nTrames: 0};
+  arrets: [], enCours: null, nTrames: 0, hist: []};
 const CABLE_ADRESSE = "http://127.0.0.1:8781/flux";
 (() => { try {
   if (PARAMS.get("cable") === "1") localStorage.setItem("riviere_cable", "1");
@@ -23,7 +23,10 @@ const cableActif = () => performance.now() - CABLE.vu < 2500;
 
 /* le seuil : pas de nouveau tour depuis 1,5 tour à la cadence du moment (1,2 s au moins). Une trame par seconde : à 55-70 tr/min, l'arrêt se
    voit à la 2e trame sans tour, ~1 à 2 s après le dernier coup de pédale (le Bluetooth : ~4 s par la répétition, 6-7 s pour dire 0) */
-const seuilArret = () => Math.max(1.2, 1.5 * (CABLE.periode || 1));
+// (1/12, essai de Kiki à 80-85 tr/min : câble 2,0 s, Bluetooth 4,0 s, Bluetooth à 0 6-7 s, 4 arrêts sur 4, aucun faux arrêt) au-dessus de 75 tr/min
+// (moins de 0,8 s par tour), chaque trame (une par seconde, à 3 % près) compte au moins un tour tant qu'on tourne à plus de 62 tr/min : une seule
+// trame sans tour = l'arrêt, ~1 s après le dernier tour
+const seuilArret = () => CABLE.periode && CABLE.periode < .8 ? .9 : Math.max(1.2, 1.5 * (CABLE.periode || 1));
 
 function cableTrame(m) {
   const ici = performance.now(); CABLE.vu = ici; CABLE.nTrames++;
@@ -32,10 +35,13 @@ function cableTrame(m) {
   const dn = m.tours - CABLE.tours;
   if (dn < 0 || dn > 20) { CABLE.tours = m.tours; return; }   // compteur remis à zéro (nouvelle séance du boîtier) : on repart de là
   if (dn > 0) {
-    if (!CABLE.arret) { const per = (ici - CABLE.tTour) / 1000 / dn; if (per > .2 && per < 5) CABLE.periode = CABLE.periode ? CABLE.periode * .6 + per * .4 : per; }
+    // le temps d'un tour : sur les ~4 dernières secondes (temps écoulé ÷ tours comptés ; une moyenne trame par trame se trompait : 1, 1, ½…)
+    CABLE.hist.push([ici, m.tours]); while (CABLE.hist.length > 5) CABLE.hist.shift();
+    const h0 = CABLE.hist[0], h1 = CABLE.hist[CABLE.hist.length - 1];
+    if (!CABLE.arret && h1[1] > h0[1]) { const per = (h1[0] - h0[0]) / 1000 / (h1[1] - h0[1]); if (per > .2 && per < 5) CABLE.periode = per; }
     CABLE.tours = m.tours; CABLE.tTour = ici;
     if (CABLE.arret) {   // il repart : tout de suite, sans attendre que le Bluetooth sorte de sa répétition
-      CABLE.arret = false; CABLE.periode = null;
+      CABLE.arret = false; CABLE.periode = null; CABLE.hist = [[ici, m.tours]];
       if (CABLE.enCours) finirArret();
       noteBT("câble : tu pédales");
       if (!(BT.cadence > 15)) { BT.cadence = CABLE.cad > 15 ? CABLE.cad : 50; BT.nRep = 0; }
