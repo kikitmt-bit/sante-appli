@@ -89,6 +89,13 @@ Ce que donne le câble, une trame `D1` par seconde : un compteur (tours de péda
   Bluetooth). Le câble donne donc l'arrêt en 1 s, une trame `D1` par seconde, sans rien prendre à iConsole+. Le jeu tournant sur
   l'écran du vélo (étape 1), le transport peut être direct (notre appli → le jeu).
 - Ne garder que si c'est nettement plus réactif ; ne jamais repartir sur l'écriture par le câble.
+- **Fait et gardé (1/12, étape 2)** : `velo-ecran/app/src/main/jni/cable.c` (`libcable.so` de l'appli d'essai, lancé en administrateur par le
+  lanceur de l'icône télé à chaque ouverture) lit ce qu'iConsole+ reçoit (ptrace, comme `observe`, mais ne garde accroché que le fil qui lit
+  le câble) et sert les trames au jeu sur `http://127.0.0.1:8781/flux` (Server-Sent Events) ; `riviere/jeu/cable.js` (seulement avec
+  `&cable=1`, que le lanceur ajoute, gardé ensuite sur l'appareil) : le câble décide « tu pédales / tu t'es arrêté » et passe avant la
+  cadence répétée du Bluetooth. **Essai de Kiki, 4 arrêts sur 4 à 80-85 tr/min : câble 2,0 s après le dernier tour, Bluetooth 4,0 s, Bluetooth
+  à 0 en 6-7 s, aucun faux arrêt** ; puis, au-dessus de 75 tr/min, une seule trame sans tour suffit : **1 s** (essayé sur le faux vélo,
+  pas encore par Kiki) ; sous 75 tr/min, 2 s. Mesure en direct : Tester le vélo → « Arrêts mesurés ».
 
 ## Le plan d'attaque
 Une **conversation neuve par étape**, avec ce fichier. Règle d'arrêt : 3 essais ratés sur la même idée → on s'arrête, on relit
@@ -191,4 +198,12 @@ un essai trop lent à faire). L'atelier ADB et une conversation par étape compt
   observation lançable par ADB (`am start -S -n fr.kiki.pathetico.velo/.Essai --ei observer 1200`, v33, relue par
   `run-as fr.kiki.pathetico.velo cat files/observe.txt`). En allumant le FTMS, iConsole+ écrit `B0 01 04`, `B0 01 00`, `B0 01 03`.
   Prochaine : décider avec Kiki ce que deviennent les boutons (étape 2), ou passer à l'étape 3 (l'accueil du vélo).
-- Étapes 2 à 6 : à faire.
+- Étape 2 : **faite (1/12), refaite en « l'arrêt par le câble »** (les boutons du guidon : décidé avec Kiki, − et + de l'écran du jeu, puis une
+  télécommande Bluetooth au guidon que le jeu comprend déjà ; rien à coder). L'arrêt du pédalage se voit en 1 à 2 s au lieu de 4 (voir « le
+  système hybride » plus haut). **Pièges** : (1) Chrome demande une fois « pathetico.pages.dev souhaite accéder à d'autres applis et services
+  sur cet appareil » et **refuse tant qu'une appli dessine par-dessus** : le petit rond flèche d'iConsole+ ; le masquer le temps de toucher
+  « Autoriser » (`adb shell appops set com.iconsole.tft SYSTEM_ALERT_WINDOW ignore`, puis `… default`), fait le 1/12, Chrome s'en
+  souvient ; (2) si la page s'ouvre avant l'autorisation, le jeu réessaie seul toutes les 3 s ; (3) une redirection `adb reverse` sur la
+  porte 8781 empêche le programme du câble de démarrer. Journal du câble : `adb shell cat /data/local/tmp/cable.txt` ; flux :
+  `adb forward tcp:8781 tcp:8781` puis `curl -N http://127.0.0.1:8781/flux`.
+- Étapes 3 à 6 : à faire. Prochaine : l'étape 3 (l'écran d'accueil du vélo).
