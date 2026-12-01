@@ -866,6 +866,9 @@ objets propres à la région dans `contenu/objets/<nom>.js`. Les niveaux choisis
     filtré) et la bascule s'efface vue de côté (× cosinus de l'angle de la caméra). Ombre et trace du pneu (`OMBRE_U`, comme le vélo 3D),
     poussière de la roue arrière (`trace` de la monture). Ton Pokémon (celui du circuit) court à côté, à sa vraie taille, un peu devant à ta
     gauche, saute de joie à chaque tour. Le fantôme : le même cycliste en transparence, 1,8 m à droite (`fantomeCyclisteSprite`).
+  - **(1/12, Kiki : « on va prendre que le modèle tout en 3D ») : toujours « Tout en 3D »**, le choix du menu est caché (visible avec
+    `?essais=1`), le réglage gardé sur la machine n'est plus lu ; les deux autres ne restent que par l'adresse (`?cycliste=sprite|mixte`).
+    Ce qui suit est l'historique.
   - **Trois façons de voir ton cycliste** (17/11, Kiki) : menu « Ton cycliste » (`riviere_cycliste`, `?cycliste=sprite|mixte|3d`, `CYC.choisir`,
     tout de suite) : **Tout en pixels** (par défaut), **Vélo 3D, dresseur en pixels** (`mixte` : le vélo 3D de velo.js avec son panier et
     ton Pokémon dedans, et ton dresseur en pixels dessus : planche `cycliste_seul.png` + `.json`, `atelier_velo.py --seul`, le dresseur sans
@@ -974,7 +977,7 @@ garde un peu de marge.
 pixelisé non)** :
 - **le héros net** (`NET`, `herosAPart` de rendu.js ; `?net=0|1`) : le monde reste en gros pixels, mais le vélo, son dresseur (3D ou sprite)
   et le Pokémon qui court à côté sont rangés dans la couche 2 et redessinés par-dessus à la finesse de l'écran (image k fois plus grande,
-  k entier : 360 × 3 = 1 080 sur le vélo) ; le monde y écrit sa profondeur en s'agrandissant (`gl_FragDepthEXT` dans `POST`), donc ce qui est
+  k entier : 360 × 2 = 720 sur le vélo ; × 3 coûtait 2,5 images/s avec le dresseur 3D) ; le monde y écrit sa profondeur en s'agrandissant (`gl_FragDepthEXT` dans `POST`), donc ce qui est
   devant le héros le cache bien. Pas de contour sombre autour du héros. Coût non mesurable sur le vélo. Le nageur (dans l'eau) n'y passe pas ;
 - **plus d'à-coups au premier passage** : les morceaux du monde partaient vers la carte graphique la première fois qu'ils entraient dans le
   champ (244 → 458 formes envoyées en 75 s de route, des chutes à 7 images/s pendant 1 à 3 s) ; maintenant tout part au chargement
@@ -987,6 +990,14 @@ Mesuré sur le vélo, tour complet au banc (`?banc=20`, circuit du jour vélo) :
 l'écran léger), le pire 1 % à 19. Une fois, un arrêt de 3 s où tout le jeu ralentissait d'un coup (le son, le HUD, tout) : la machine était
 prise ailleurs, pas notre dessin. La construction reste à ~57 s (le terrain 16 s, la ville 29 s, le décor 9 s ; temps réparti sur tout le
 moteur, pas un point chaud) : le prochain chantier serait de garder un monde déjà construit sur la machine.
+
+**Troisième passe (1/12, Kiki : « on va prendre que le modèle tout en 3D », carte blanche sur le chargement)** : le cycliste est toujours
+« Tout en 3D » (voir plus bas). Mesuré sur le vélo avec lui : sa peau recalculée à chaque image coûte ~4 ms (5,4 avant : `Math.hypot`
+remplacé par `Math.sqrt` dans `drPeau`), le héros net à × 2 ; tour complet au banc : 28 images/s, 6,7 % d'images en retard (le sprite
+d'avant : 3,5 %) ; une course de 80 s : 28,4 en moyenne. Chargement : la construction rend la main au menu toutes les 150 ms au lieu de 40
+(`TRANCHE` de depart.js) et les shaders ne sont plus vérifiés un à un (`renderer.debug.checkShaderErrors`) : 52,8 s au lieu de 57-61.
+Attention pour mesurer : écran du vélo en veille = Chrome ne dessine plus et construit plus lentement (82 s) ; le rallumer
+(`adb shell input keyevent KEYCODE_WAKEUP`) et remettre Chrome devant.
 
 ## Le rendu plus réaliste (18/11, Kiki : « mi-pixel, mi un peu plus réaliste », à essayer)
 

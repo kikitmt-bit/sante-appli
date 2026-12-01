@@ -22,7 +22,7 @@ function sommetSol(F, x, z, h, hx, hz, gi, gc, gk, ge) {   // un sommet du sol :
   const N = nrm([-hx, 1, -hz]), c = couleurSol(gi, gc, gk === 2 ? 3 : Math.max(ge, 0), N[1], x, z); F.v(x, h, z, N[0], N[1], N[2], c, c[3]);
 }
 async function construireTerrain(cede) {   // cede (17/11) : rendre la main toutes les 40 ms (le menu reste vivant pendant que le monde se construit derrière) ; le résultat est le même
-  let tc = performance.now(); const souffle = async () => { if (cede && performance.now() - tc > 40) { await cede(); tc = performance.now(); } };
+  let tc = performance.now(); const souffle = async () => { if (cede && performance.now() - tc > TRANCHE) { await cede(); tc = performance.now(); } };
   const P = PISTE, C = BOUCLE ? 3 : 2.5, M = 185, T = 24; let xa = 1e9, xb = -1e9, za = 1e9, zb = -1e9;
   for (let i = 0; i < P.M; i++) { xa = Math.min(xa, P.X[i]); xb = Math.max(xb, P.X[i]); za = Math.min(za, P.Z[i]); zb = Math.max(zb, P.Z[i]); }
   const x0 = Math.floor((xa - M) / C) * C, z0 = Math.floor((za - M) / C) * C, nx = Math.ceil((xb + M - x0) / C) + 1, nz = Math.ceil((zb + M - z0) / C) + 1, n = nx * nz;

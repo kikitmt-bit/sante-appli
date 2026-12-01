@@ -17,6 +17,7 @@ function tailleImage() {
 const CONTOUR = PARAMS.get("contour") !== "0";
 const canvas = $("c"), renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: "high-performance"});
 renderer.setPixelRatio(1); renderer.info.autoReset = false;
+if (LEGER) renderer.debug.checkShaderErrors = false;   // (1/12) l'écran léger : la vérification de chaque shader forçait la carte graphique à finir de le préparer tout de suite (~1 s au chargement sur le vélo)
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1.6, .5, 420);   // au-delà de la brume, rien n'est dessiné
 const BRUME = hex(BIOME.brume), B0 = 60, B1 = 400;
 scene.fog = new THREE.Fog(new THREE.Color(...BRUME), B0, B1);   // pour les sprites ; le reste a sa brume dans son matériau
@@ -232,7 +233,7 @@ POST.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), POST.mat));
 function tailleEcran() {
   const [W, H, asp] = tailleImage(); HAUT = H; PANACHE_U.uHpx.value = H; NET.w = W; NET.h = H;
   const court = Math.min(innerWidth, innerHeight) * (devicePixelRatio || 1);
-  NET.k = NET.actif ? clamp(Math.round(court / Math.min(W, H)), 1, Math.max(1, Math.floor(1100 / Math.min(W, H)))) : 1;   // l'écran du vélo : 360 × 3 = 1 080
+  NET.k = NET.actif ? clamp(Math.round(court / Math.min(W, H)), 1, Math.max(1, Math.floor(760 / Math.min(W, H)))) : 1;   // l'écran du vélo : 360 × 2 = 720 (× 3 = 1 080 coûtait 2,5 images/s avec le dresseur 3D)
   renderer.setSize(W * NET.k, H * NET.k, false); camera.aspect = asp; camera.updateProjectionMatrix();
   if (CONTOUR) { if (cible) { cible.depthTexture.dispose(); cible.dispose(); }
     cible = new THREE.WebGLRenderTarget(W, H, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter});

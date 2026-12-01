@@ -73,6 +73,8 @@ const LEGER = (() => {
     const x = gl && gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext();
     return /Mali-(G31|G51|G52|G57 MC[12]|G68 MC[12]|T\d)|PowerVR|Adreno ?\(TM\) ?[345]\d\d/i.test(r); } catch (e) { return false; }
 })();
+// la construction rend la main au menu toutes les TRANCHE ms (17/11) ; sur l'écran léger, moins souvent : chaque pause coûte une image du menu
+const TRANCHE = LEGER ? 150 : 40;
 const EFFETS_NOMS = ["eau", "vent", "foret", "ombres"];
 const EFFETS = (() => {
   const o = {}, tous = v => { for (const k of EFFETS_NOMS) o[k] = v; };

@@ -11,7 +11,8 @@
 // Le sprite prend l'image vue de la caméra (directions.js : angleVue), penche dans les virages comme un vrai vélo (la bascule s'efface vu de
 // côté), se met en danseuse dans les côtes, se ramasse en roue libre dans les descentes rapides, pose le pied à terre à l'arrêt.
 const MODES_CYCLISTE = ["sprite", "mixte", "3d"];
-const CYC = {mode: (m => MODES_CYCLISTE.includes(m) ? m : "sprite")(PARAMS.get("cycliste") || lireReglage("riviere_cycliste", "sprite")),
+// (1/12, Kiki : « on va prendre que le modèle tout en 3D ») toujours le 3D ; les deux autres restent seulement pour l'adresse (?cycliste=sprite|mixte)
+const CYC = {mode: (m => MODES_CYCLISTE.includes(m) ? m : "3d")(PARAMS.get("cycliste")),
   ph: 0, rf: 0, incl: 0, immobile: 0, etat: "assis", image: 0, joie: 0, tour: 0};
 const CYC_PL = {velo: {data: () => typeof CYCLISTE_SPRITE !== "undefined" ? CYCLISTE_SPRITE : null}, seul: {data: () => typeof CYCLISTE_SEUL !== "undefined" ? CYCLISTE_SEUL : null}};
 const plOk = pl => { const d = pl.data(); return !!(d && d.png && d.fiche); };

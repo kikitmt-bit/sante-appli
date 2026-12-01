@@ -433,7 +433,7 @@ function drPeau(t = 0) {
   }
   for (let t = 0; t < Q.n; t += 3) {
     const j = t * 3, ux = pos[j + 3] - pos[j], uy = pos[j + 4] - pos[j + 1], uz = pos[j + 5] - pos[j + 2], vx = pos[j + 6] - pos[j], vy = pos[j + 7] - pos[j + 1], vz = pos[j + 8] - pos[j + 2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;   // (1/12) sqrt plutôt que Math.hypot, bien plus lent : la peau est refaite à chaque image (5 ms sur l'écran du vélo) nx /= l; ny /= l; nz /= l;
     for (let k = 0; k < 9; k += 3) {
       const i = t + k / 3, a = Q.nl[i * 3], b = Q.nl[i * 3 + 1], c = Q.nl[i * 3 + 2];
       if (a || b || c) { const m = E[Q.b0[i]]; nor[j + k] = m[0] * a + m[4] * b + m[8] * c; nor[j + k + 1] = m[1] * a + m[5] * b + m[9] * c; nor[j + k + 2] = m[2] * a + m[6] * b + m[10] * c; }   // lisse (os rigide)
