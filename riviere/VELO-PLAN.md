@@ -44,14 +44,13 @@ Le détail de ce qu'on a observé est dans `riviere/CAPTEUR.md`, « Le vélo DKN
 | Le câble, en écriture | **rien ne marche pour nous** (mêmes octets, même câble, mêmes réglages, iConsole+ gelé) | sûr, sans explication |
 | Pathetico dans Chrome sur l'écran | ~30 images/s (essai sans vélo) | sûr |
 
-## Ce qu'on ne sait pas encore (et qui décide de tout)
-1. Notre lanceur, installé à la place de BQ Cast, s'ouvre-t-il par l'icône télé ? (si iConsole+ appelle une page précise de
-   BQ Cast, il faudra lui donner le même nom de page : facile).
-2. Le FTMS reste-t-il allumé quand **Chrome** passe devant (et qu'Android manque de mémoire) ?
-3. **Chrome sur l'écran du vélo trouve-t-il `iConsole+0007`** quand la page FTMS est derrière ? (localisation allumée, version
-   de Chrome à noter)
-4. Sur la page FTMS, les boutons du guidon arrivent-ils par le câble (`E8`) ? Le boîtier change-t-il aussi la résistance tout
-   seul (il se battrait avec la pente du jeu) ? Aucune des observations du 30/11 sur la page FTMS n'a eu d'appui sur un bouton.
+## Ce qu'on ne savait pas (réponses de l'étape 1, 1/12)
+1. Notre lanceur s'ouvre-t-il par l'icône télé ? → **oui** (iConsole+ demande « l'appli principale de `com.boqun.aircast` »).
+2. Le FTMS reste-t-il allumé quand **Chrome** passe devant ? → **oui** : 4 h 30 d'affilée, iConsole+ jamais tué (priorité 200).
+3. **Chrome sur l'écran du vélo trouve-t-il `iConsole+0007`** ? → **oui** (Chrome 158, Android 10), et il pilote la pente :
+   essai éclair réussi sur l'écran du vélo (durci en 1 s, léger en 1 s).
+4. Sur la page FTMS, les boutons du guidon arrivent-ils par le câble ? → **non** : ni `E8`, ni `D2`, ni rien en Bluetooth, et
+   Kiki ne sent rien. **Sur la page FTMS, le boîtier ignore ses boutons** (il ne se battra donc jamais avec la pente du jeu).
 
 ## Le bilan d'hier (29-30/11)
 - 31 versions de l'appli d'essai en ~10 h. À 18 h 12, **le bon chemin existait déjà** (le lanceur sous l'icône télé qui ouvre
@@ -85,6 +84,10 @@ Ce que donne le câble, une trame `D1` par seconde : un compteur (tours de péda
 - Sinon : à l'étape 2 (le même tuyau que les boutons), vérifier avec `observe` si `D1` se fige aussi à l'arrêt et si son compteur compte les
   tours ; si non, l'arrêt se voit en 1-2 s. Transport vers le jeu : direct si le jeu tourne sur l'écran du vélo (étape 1), sinon un relais
   (MQTT comme la montre ; une page https ne peut pas parler à `ws://` sur le réseau local).
+- **Regardé (1/12, page FTMS, observation pendant l'arrêt de Kiki)** : dans `D1`, le compteur (5e octet après la longueur) **compte
+  les tours de pédale et se fige dès l'arrêt (en 1 s)**, alors que l'octet de cadence répète sa dernière valeur ~7 s (comme le
+  Bluetooth). Le câble donne donc l'arrêt en 1 s, une trame `D1` par seconde, sans rien prendre à iConsole+. Le jeu tournant sur
+  l'écran du vélo (étape 1), le transport peut être direct (notre appli → le jeu).
 - Ne garder que si c'est nettement plus réactif ; ne jamais repartir sur l'écriture par le câble.
 
 ## Le plan d'attaque
@@ -114,7 +117,10 @@ Arbre de décision :
 - rien ne marche sur l'écran → chemin B (Moonlight), en vérifiant d'abord Sunshine sur le PC.
 
 ### Étape 2 — Les boutons du guidon dans le jeu (Opus 5.5, effort élevé)
-Un petit service administrateur dans notre appli : il observe ce qu'iConsole+ reçoit (comme `observe`), et à chaque `E8`
+**À repenser (1/12)** : sur la page FTMS, les boutons n'envoient rien (étape 1). Ce qui suit ne marche donc pas tel quel.
+Pistes : une petite télécommande Bluetooth fixée au guidon (le jeu comprend déjà −/+, flèches, Page préc./suiv.), ou les
+boutons − et + de l'écran du jeu ; à décider avec Kiki. Le câble reste utile pour l'arrêt rapide (voir l'idée hybride).
+Ancien texte : un petit service administrateur dans notre appli : il observe ce qu'iConsole+ reçoit (comme `observe`), et à chaque `E8`
 appuie sur une touche dans Chrome (le jeu comprend déjà −/+, flèches et Page préc./suiv. pour les vitesses). D'abord avec
 `input keyevent` (simple, mesurer le délai), un clavier virtuel (`uinput`) si c'est trop lent. Si le boîtier change aussi la
 résistance sur la page FTMS : le jeu renvoie sa pente aussitôt (à mesurer à l'étape 1).
@@ -166,4 +172,20 @@ un essai trop lent à faire). L'atelier ADB et une conversation par étape compt
   (`velo-ecran/fabriquer.sh`, plus de GitHub). Découverte : **ADB par le Wi-Fi est ouvert par le fabricant à chaque démarrage**
   (rien à refaire après un redémarrage) ; pas de droits administrateur depuis le PC (`su` refuse ADB) : ils passent par notre appli.
   Marche à suivre : `velo-ecran/ADB.md`.
-- Étapes 1 à 6 : à faire.
+- Étape 1, l'essai décisif : **fait (1/12)**. Le chemin A marche sur l'écran du vélo : page FTMS → icône télé → notre lanceur →
+  « Tester le vélo » ou Pathetico dans Chrome → « Relier mon vélo » en un toucher → `iConsole+0007` → **essai éclair réussi**
+  (Kiki sur le vélo : durci en 1 s, léger en 1 s, en côte, à plat et en descente). **Les boutons + et − du guidon n'envoient rien
+  sur la page FTMS** (ni câble ni Bluetooth, Kiki ne sent rien) : l'étape 2 est à repenser. **Piège** : après une mise en veille du
+  vélo, le FTMS est éteint et le bouton ON ne répond plus : ressortir de la page FTMS (flèche) et y revenir, puis ON (à
+  automatiser à l'étape 5). Détail de l'étape : BQ Cast sauvegardé (`C:\Users\kikit\Android\velo-sauvegarde\`
+  et `/sdcard/Download/bq-cast-origine.apk` du vélo) puis retiré ; iConsole+ ouvre « l'appli principale de `com.boqun.aircast` »
+  (pas de nom de page à imiter) ; **notre lanceur s'ouvre par l'icône télé** (targetSdk 34 : à 28, Google Play Protect bloquait
+  l'installation) ; **Chrome 158 du vélo trouve `iConsole+0007` et pilote la pente**, page FTMS derrière ; bug corrigé : le plein écran
+  du premier toucher prenait le geste et « Relier » échouait (`jeu.js`) ; 20 à 33 images/s ; iConsole+ protégé par Android (service
+  au premier plan, priorité 200), jamais tué ; **relié 4 h 30 d'affilée** (1 h 27 → 5 h 58, décroché quand Kiki a endormi le vélo) ;
+  câble observé 20 min sur la page FTMS sans pédaler : un `B5` écrit et un `D1` + `D7` lus par seconde, rien d'autre. Outils :
+  Chrome du vélo pilotable depuis le PC (`adb forward tcp:9222 localabstract:chrome_devtools_remote`, protocole DevTools),
+  observation lançable par ADB (`am start -S -n fr.kiki.pathetico.velo/.Essai --ei observer 1200`, v33, relue par
+  `run-as fr.kiki.pathetico.velo cat files/observe.txt`). En allumant le FTMS, iConsole+ écrit `B0 01 04`, `B0 01 00`, `B0 01 03`.
+  Prochaine : décider avec Kiki ce que deviennent les boutons (étape 2), ou passer à l'étape 3 (l'accueil du vélo).
+- Étapes 2 à 6 : à faire.
