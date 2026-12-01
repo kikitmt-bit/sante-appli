@@ -966,6 +966,9 @@ Résultat sur le vélo (même course de 75 s, faux vélo, circuit du jour) : ava
 86 ms ; après, 28 en moyenne, collé à 29-30 presque tout le temps, plus bas 21, plus lente 35-52 ms. Les petits creux qui restent tombent
 quand un Pokémon de la faune est téléchargé en approchant, ou qu'un objet neuf est dessiné pour la première fois (shader à compiler).
 Le seul ralentissement sans remède ici : la construction du monde, ~55 s sur cet écran.
+Le vent et l'eau qui coule restent allumés : mesurés sur le vélo (1/12, 4 courses en alternance, sans limite de 30, image et vue de
+l'écran léger), 32,5 images/s en moyenne avec, 33 sans : l'écart est dans le bruit. Sans limite, l'écran léger fait ~32-33 : la limite à 30
+garde un peu de marge.
 
 ## Le rendu plus réaliste (18/11, Kiki : « mi-pixel, mi un peu plus réaliste », à essayer)
 
