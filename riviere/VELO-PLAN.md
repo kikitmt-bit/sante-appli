@@ -213,5 +213,8 @@ un essai trop lent à faire). L'atelier ADB et une conversation par étape compt
   (Mali-G52 MC2) qui freine, par la quantité de monde à dessiner. **L'écran léger** (`LEGER`, reconnu tout seul, `?leger=0|1`) : 30 images/s
   visées, sans ombres portées ni forêt en masse, image un cran moins fine, brume à 260 m, HUD 10 fois/s. Même course : avant 26 en moyenne
   (19 à 32, à-coups de 86 ms), après 28, collé à 29-30. Reste lent : la construction du monde (~55 s). Détail : `riviere/MOTEUR.md`,
-  « L'écran léger ». Pas encore vu par Kiki sur le vélo.
+  « L'écran léger ». Vu par Kiki (2 tours, 1/12) : 30 images/s stables, ça va ; décor pixelisé acceptable, personnage trop pixelisé.
+  Deuxième passe le même jour : le héros redessiné net par-dessus le monde, plus d'à-coups au premier passage (tout envoyé à la carte
+  graphique au chargement, faune comprise), détail de la ville simplifié plus tôt ; banc d'un tour : 28,1 images/s, 3,5 % en retard.
+  Reste : la construction (~57 s).
 - Étapes 3 à 6 : à faire. Prochaine : l'étape 3 (l'écran d'accueil du vélo).

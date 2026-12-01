@@ -207,8 +207,12 @@ function animerLointain(t) { for (const a of CIEL.animes) a.maj(a.maille, t); }
 
 /* ---- la petite image, et le contour sombre autour des formes proches ---- */
 let cible = null;
+/* (1/12) le héros net : sur l'écran léger (depart.js), le monde reste dessiné en gros pixels, mais ton dresseur, son vélo et ton Pokémon sont
+   redessinés par-dessus à la finesse de l'écran (une image k fois plus grande, k entier : chaque gros pixel du monde = k × k pixels de l'écran).
+   Le monde y écrit sa profondeur en s'agrandissant (gl_FragDepth) : le héros passe derrière ce qui est devant lui. ?net=1 l'impose, ?net=0 l'enlève. */
+const NET = {actif: CONTOUR && (PARAMS.get("net") === "1" || LEGER && PARAMS.get("net") !== "0"), k: 1, w: 0, h: 0};
 const POST = {scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
-  mat: new THREE.ShaderMaterial({depthTest: false, depthWrite: false, uniforms: {tC: {value: null}, tD: {value: null}, uPx: {value: new THREE.Vector2()}, uN: {value: camera.near}, uF: {value: camera.far}},
+  mat: new THREE.ShaderMaterial({depthTest: NET.actif, depthWrite: NET.actif, depthFunc: THREE.AlwaysDepth, extensions: {fragDepth: NET.actif}, uniforms: {tC: {value: null}, tD: {value: null}, uPx: {value: new THREE.Vector2()}, uN: {value: camera.near}, uF: {value: camera.far}},
     vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
     fragmentShader: `uniform sampler2D tC, tD; uniform vec2 uPx; uniform float uN, uF; varying vec2 vUv;
       float lin(vec2 uv) { float z = texture2D(tD, uv).x * 2. - 1.; return 2. * uN * uF / (uF + uN - z * (uF - uN)); }
@@ -223,10 +227,13 @@ const POST = {scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1,
         c = mix(vec3(dot(c, vec3(.299, .587, .114))), c, 1.1); c = clamp(c, 0., 1.); c = mix(c, c * c * (3. - 2. * c), .25);
         c *= 1. - .2 * smoothstep(.42, .78, length((vUv - .5) * vec2(1.25, 1.)));
         gl_FragColor = vec4(c, 1.); }` : "gl_FragColor = vec4(mix(c, c * .5, bord * .85), 1.); }"}`})};
+if (NET.actif) POST.mat.fragmentShader = POST.mat.fragmentShader.replace(/}\s*$/, " gl_FragDepthEXT = texture2D(tD, vUv).x; }");   // le héros net : la profondeur du monde, agrandie
 POST.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), POST.mat));
 function tailleEcran() {
-  const [W, H, asp] = tailleImage(); HAUT = H; PANACHE_U.uHpx.value = H;
-  renderer.setSize(W, H, false); camera.aspect = asp; camera.updateProjectionMatrix();
+  const [W, H, asp] = tailleImage(); HAUT = H; PANACHE_U.uHpx.value = H; NET.w = W; NET.h = H;
+  const court = Math.min(innerWidth, innerHeight) * (devicePixelRatio || 1);
+  NET.k = NET.actif ? clamp(Math.round(court / Math.min(W, H)), 1, Math.max(1, Math.floor(1100 / Math.min(W, H)))) : 1;   // l'écran du vélo : 360 × 3 = 1 080
+  renderer.setSize(W * NET.k, H * NET.k, false); camera.aspect = asp; camera.updateProjectionMatrix();
   if (CONTOUR) { if (cible) { cible.depthTexture.dispose(); cible.dispose(); }
     cible = new THREE.WebGLRenderTarget(W, H, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter});
     cible.depthTexture = new THREE.DepthTexture(W, H); cible.depthTexture.type = THREE.UnsignedIntType;
@@ -235,11 +242,31 @@ function tailleEcran() {
 addEventListener("resize", tailleEcran); tailleEcran();
 /* (étape 13, lot 3) une longue ville tirée au sort : un maillage qui ne se voit que de près (max), ou de loin à la place d'un autre (min). Vide sur tous les autres circuits. */
 const LOIN = [];
-function voirLoin(m, min, max) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); LOIN.push({m, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, r: g.boundingSphere.radius, min, max}); }
+const LOIN_K = LEGER ? .65 : 1;   // (1/12) l'écran léger : le détail d'une longue ville bascule vers sa version simple plus tôt (85 m au lieu de 130)
+function voirLoin(m, min, max) { min *= LOIN_K; max *= LOIN_K; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); LOIN.push({m, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, r: g.boundingSphere.radius, min, max}); }
 function majLoin() { for (const q of LOIN) { const d = Math.max(0, Math.hypot(camera.position.x - q.x, camera.position.z - q.z) - q.r); q.m.visible = d >= q.min && d < q.max; } }
 function dessiner() { if (LOIN.length) majLoin();   // d'abord le ciel (sa propre caméra, qui ne fait que tourner), puis le monde par-dessus
   renderer.info.reset(); renderer.autoClear = false;
   CIEL.cam.quaternion.copy(camera.quaternion); CIEL.cam.fov = camera.fov; CIEL.cam.aspect = camera.aspect; CIEL.cam.updateProjectionMatrix(); CIEL.m.position.y = CIEL.y - camera.position.y; CIEL.loin.position.y = -camera.position.y;
   renderer.setRenderTarget(CONTOUR ? cible : null); renderer.clear(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); renderer.clearDepth(); renderer.render(scene, camera);
   if (CONTOUR) { renderer.setRenderTarget(null); renderer.clear(); renderer.render(POST.scene, POST.cam); }
+  if (NET.actif) { herosAPart(); const au = scene.autoUpdate; scene.autoUpdate = false; camera.layers.set(2); renderer.render(scene, camera); camera.layers.set(0); scene.autoUpdate = au; }   // le héros, net, par-dessus
+}
+/* (1/12) l'écran léger : tout le monde envoyé une fois à la carte graphique pendant le chargement (formes, images, shaders). Sinon chaque morceau part
+   la première fois qu'il entre dans le champ, et sur l'écran du vélo un gros morceau de décor coûtait une à trois secondes à 7-20 images/s.
+   Une image du monde entier, sans rien cacher ni rien couper, dans une cible de 4 × 4 pixels ; puis tout est remis comme avant. */
+function toutEnvoyer() {
+  const etat = []; scene.traverse(o => { etat.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+  const t = new THREE.WebGLRenderTarget(4, 4), m = camera.layers.mask, au = renderer.autoClear; camera.layers.enableAll();
+  renderer.setRenderTarget(t); renderer.render(scene, camera); renderer.setRenderTarget(null); camera.layers.mask = m; renderer.autoClear = au; t.dispose();
+  for (const [o, v, f] of etat) { o.visible = v; o.frustumCulled = f; }
+}
+/* ce qui est « toi » : le vélo et son dresseur, le dresseur en sprite, ton Pokémon qui court à côté (pas dans l'eau : le nageur se mêle à la surface).
+   Rangés dans la couche 2 : le monde (couche 0) ne les dessine plus, la passe du héros ne dessine qu'eux. */
+function herosAPart() {
+  const R = [];
+  if (typeof VELO !== "undefined" && VELO.g) R.push(VELO.g);
+  if (typeof CYC_PL !== "undefined") for (const k in CYC_PL) if (CYC_PL[k].m) R.push(CYC_PL[k].m);
+  if (typeof nageur !== "undefined" && nageur && nageur.m && !(typeof Nageur !== "undefined" && nageur instanceof Nageur)) R.push(nageur.m);
+  for (const r of R) r.traverse(o => { if (o.layers.mask !== 4) o.layers.set(2); });
 }

@@ -118,12 +118,12 @@ function boucle(now) {
   FPS.n++; FPS.t += vraiDt; if (ecoule < .5) FPS.pire = Math.max(FPS.pire, ecoule * 1000);   // (la page cachée puis revenue ne compte pas comme un à-coup)
   if (FPS.t >= 1) {
     FPS.v = Math.round(FPS.n / FPS.t); const pire = Math.round(FPS.pire); FPS.n = 0; FPS.t = 0; FPS.pire = 0; regler(FPS.v);
-    const [w, h] = tailleImage(); if (w !== canvas.width || h !== canvas.height) tailleEcran();
+    const [w, h] = tailleImage(); if (w !== NET.w || h !== NET.h) tailleEcran();
     /* (18/11, Kiki) les images par seconde toujours à l'écran en jeu, pour voir si les 60 tiennent : vert = 58 et plus sans à-coup,
        orange = un peu en dessous ou une image qui a traîné (plus de 25 ms), rouge = sous 45 ; « pire » = l'image la plus lente de la seconde */
     const v = $("vFps"), cible = IMAGES_MAX;
     v.className = "hud " + (FPS.v >= cible - 2 && pire <= 25 ? "ok" : FPS.v >= cible * .75 ? "moyen" : "mal");
-    v.innerHTML = FPS.v + " <small>i/s · pire " + pire + " ms</small>" + (PARAMS.has("perf") ? "<small><br>" + canvas.width + " × " + HAUT + " · " + renderer.info.render.triangles + " triangles · " + renderer.info.render.calls + " objets</small>" : "");
+    v.innerHTML = FPS.v + " <small>i/s · pire " + pire + " ms</small>" + (PARAMS.has("perf") ? "<small><br>" + NET.w + " × " + HAUT + (NET.k > 1 ? " · héros ×" + NET.k : "") + " · " + renderer.info.render.triangles + " triangles · " + renderer.info.render.calls + " objets</small>" : "");
   }
 }
 
@@ -192,6 +192,7 @@ async function batirMonde() {
   else { await etape(() => construireTerrain(vers(.5)), .5); await etape(construireRives, .58); await etape(() => { construirePiste(); return construirePlan(vers(.6)); }, .6); await etape(() => construireDecor(vers(.88)), .88); }
   await etape(() => { construireMassif(); construirePonts(); construireTunnels(); construireLointain(); construireAmbiance(); }, .91);
   await etape(construireSprites, .98); await etape(() => { construireFaune(); construireRencontres(); construireFourches(); construireOmbres(); }, .99);
+  if (LEGER) { herosAPart(); toutEnvoyer(); }   // (1/12) l'écran léger : formes, images et shaders envoyés à la carte graphique au chargement (rendu.js)
   window.__pret = CHANTIER.ms = Math.round(performance.now() - t0); if (VUE.mode !== "jeu") window.__vue(VUE.mode);
   const v = verifier(); if (!v.ok) console.warn("Niveau à revoir :\n" + v.erreurs.join("\n"));
   $("hTour").hidden = false; construireProfil(); await preparerRivaux(); $("lVit").textContent = MACHINE.affiche === "kmh" ? "VITESSE" : "ALLURE"; $("uVit").textContent = MACHINE.affiche === "kmh" ? "km/h" : "/500 m";

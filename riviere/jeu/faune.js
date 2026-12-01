@@ -112,6 +112,8 @@ const Q_cote = (b, s) => { const a = at(s); return (b.a.x - a.x) * Math.cos(a.h)
 function construireFaune() {
   FAUNE_VIE.groupes = (MONDE.faune || []).map(f => ({d: f.d, s: f.s, long: f.long || 0, centre: f.centre, tics: f.d.tics || [], ph: Math.random() * 6.28, betes: f.acts.map(a => new Bete(a)), pret: false, t: 0, actif: false}));
   for (const g of FAUNE_VIE.groupes) g.betes.forEach(b => b.remettre());
+  // (1/12) l'écran léger : toutes les images dès la construction (en approchant, leur arrivée faisait tomber l'écran du vélo à 12-20 images/s)
+  if (LEGER) for (const g of FAUNE_VIE.groupes) { g.pret = true; const J = JEUX[g.d.jeu] || JEUX.regarde, noms = J.anims.concat(g.tics); for (const b of g.betes) b.charger(noms); }
 }
 function animerFaune(t, S, dt) {
   const nuit = typeof AMB !== "undefined" && AMB.nuit > .5;

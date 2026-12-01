@@ -970,6 +970,24 @@ Le vent et l'eau qui coule restent allumés : mesurés sur le vélo (1/12, 4 cou
 l'écran léger), 32,5 images/s en moyenne avec, 33 sans : l'écart est dans le bruit. Sans limite, l'écran léger fait ~32-33 : la limite à 30
 garde un peu de marge.
 
+**Deuxième passe (1/12, après les deux tours de Kiki : « 30 images/s stables, ça peut être OK », le décor pixelisé passe, le personnage trop
+pixelisé non)** :
+- **le héros net** (`NET`, `herosAPart` de rendu.js ; `?net=0|1`) : le monde reste en gros pixels, mais le vélo, son dresseur (3D ou sprite)
+  et le Pokémon qui court à côté sont rangés dans la couche 2 et redessinés par-dessus à la finesse de l'écran (image k fois plus grande,
+  k entier : 360 × 3 = 1 080 sur le vélo) ; le monde y écrit sa profondeur en s'agrandissant (`gl_FragDepthEXT` dans `POST`), donc ce qui est
+  devant le héros le cache bien. Pas de contour sombre autour du héros. Coût non mesurable sur le vélo. Le nageur (dans l'eau) n'y passe pas ;
+- **plus d'à-coups au premier passage** : les morceaux du monde partaient vers la carte graphique la première fois qu'ils entraient dans le
+  champ (244 → 458 formes envoyées en 75 s de route, des chutes à 7 images/s pendant 1 à 3 s) ; maintenant tout part au chargement
+  (`toutEnvoyer` : une image de tout le monde, rien de caché, dans une cible de 4 × 4), les images des Pokémon aussi (`initTexture` des
+  `Pantin`), et la faune est chargée en entier au départ (`construireFaune`) au lieu de 240 m avant chaque scène ;
+- **le détail d'une longue ville bascule plus tôt vers sa version simple** (`LOIN_K` = 0,65 : `VU_DE` et le sol fin à ~85 m au lieu de 130) ;
+- le terrain n'est plus calculé au-delà de 320 m de la piste (440 ailleurs ; `VU_LOIN` lui-même ne change pas : la note des circuits en dépend).
+
+Mesuré sur le vélo, tour complet au banc (`?banc=20`, circuit du jour vélo) : 28,1 images/s, 3,5 % d'images en retard (70 % ce matin sans
+l'écran léger), le pire 1 % à 19. Une fois, un arrêt de 3 s où tout le jeu ralentissait d'un coup (le son, le HUD, tout) : la machine était
+prise ailleurs, pas notre dessin. La construction reste à ~57 s (le terrain 16 s, la ville 29 s, le décor 9 s ; temps réparti sur tout le
+moteur, pas un point chaud) : le prochain chantier serait de garder un monde déjà construit sur la machine.
+
 ## Le rendu plus réaliste (18/11, Kiki : « mi-pixel, mi un peu plus réaliste », à essayer)
 
 Trois interrupteurs, **éteints par défaut**, chacun à part : `REEL.lumiere`, `REEL.reflets`, `REEL.matieres` (`depart.js`). Le décor reste celui
