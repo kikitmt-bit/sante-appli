@@ -13,8 +13,8 @@ android {
         applicationId = "fr.kiki.pathetico.velo"
         minSdk = 21
         targetSdk = 28
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "essai " + (System.getenv("GITHUB_RUN_NUMBER") ?: "local")
+        versionCode = (System.getenv("VERSION_CODE") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()   // VERSION_CODE : fabriquer.sh (le PC)
+        versionName = System.getenv("VERSION_NAME") ?: ("essai " + (System.getenv("GITHUB_RUN_NUMBER") ?: "local"))
         ndk { abiFilters += listOf("armeabi-v7a") }   // (v12) en 32 bits, comme iConsole+ : sa bibliothèque du câble se charge alors dans notre appli
     }
     // une clé fixe (dans le dépôt, sans valeur : c'est une appli d'essai) : chaque nouvelle version s'installe par-dessus l'ancienne

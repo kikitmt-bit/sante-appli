@@ -161,5 +161,9 @@ un essai trop lent à faire). L'atelier ADB et une conversation par étape compt
   entre deux ordres. **Tour de circuit (1/12) : « de loin la meilleure version »** ; ses deux remarques corrigées (descentes à moitié pour la
   dureté, l'élan qui porte au lieu du mur en fin de descente) ; à réessayer sur un tour avec des descentes. Kiki donne carte blanche sur les
   délais et la physique (sensations réalistes, agréables, fluides) : régler d'après les rapports, sans lui redemander.
-- Étape 0 : à faire.
+- Étape 0, l'atelier : **fait (1/12)**. Claude se branche à l'écran du vélo depuis le PC (`adb connect 192.168.0.42:5555`), liste ses
+  applis, fait des captures, lance une appli, voit et touche l'écran (scrcpy), installe l'appli d'essai qu'il fabrique sur le PC
+  (`velo-ecran/fabriquer.sh`, plus de GitHub). Découverte : **ADB par le Wi-Fi est ouvert par le fabricant à chaque démarrage**
+  (rien à refaire après un redémarrage) ; pas de droits administrateur depuis le PC (`su` refuse ADB) : ils passent par notre appli.
+  Marche à suivre : `velo-ecran/ADB.md`.
 - Étapes 1 à 6 : à faire.

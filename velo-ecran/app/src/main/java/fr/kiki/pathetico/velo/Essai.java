@@ -63,6 +63,16 @@ public class Essai extends Activity {
 
         TextView titre = texte("Pathetico · essai du vélo", 22, Color.rgb(0xF8, 0xC8, 0x38));
         racine.addView(titre);
+        // (v32, 1/12, étape 0 du plan : l'atelier) ADB par le Wi-Fi : Claude se branche à l'écran depuis le PC (adb connect <ip>:5555),
+        // installe, lance, regarde lui-même. Toujours visible en haut ; « Fermer ADB » le coupe. Réseau de la maison seulement.
+        LinearLayout adb = new LinearLayout(this);
+        adb.setOrientation(LinearLayout.HORIZONTAL);
+        bouton(adb, "Ouvrir ADB par le Wi-Fi", new View.OnClickListener() { public void onClick(View v) { adbWifi(true); } });
+        bouton(adb, "Fermer ADB", new View.OnClickListener() { public void onClick(View v) { adbWifi(false); } });
+        tAdb = texte("ADB : …", 20, Color.rgb(0x9F, 0xE8, 0xA8));
+        adb.addView(tAdb, new LinearLayout.LayoutParams(0, -2, 2f));
+        racine.addView(adb);
+        majAdb();
         tEtat = texte("…", 18, Color.WHITE);
         tout.addView(tEtat);
         // (v24) l'observation du 30/11 : sur la page FTMS, iConsole+ n'écrit que E0 02 au vélo, puis c'est le boîtier qui reçoit la
@@ -175,7 +185,7 @@ public class Essai extends Activity {
         relireJournal();
         String version = "?";
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { }
-        noter("· APPLI OUVERTE (v31, " + version + ", programme " + android.os.Process.myPid() + ")");
+        noter("· APPLI OUVERTE (v32," + version + ", programme " + android.os.Process.myPid() + ")");
         majChiffres();
         ui.post(new Runnable() { public void run() { majChiffres(); majCable(); ui.postDelayed(this, 1000); } });
         chercherPorts();
@@ -185,6 +195,7 @@ public class Essai extends Activity {
     protected void onResume() {
         super.onResume();
         devant = true;
+        majAdb();
         // (v20) plus d'ouverture du câble toute seule : notre appli volait les réponses du vélo à iConsole+, dont la file d'ordres
         // restait bloquée jusqu'au redémarrage (29/11). Le câble ne s'ouvre plus qu'au bouton « Prendre le câble ».
         etat("Notre appli ne touche pas au câble : iConsole+ marche normalement. « Prendre le câble » seulement pour un essai.");
@@ -718,6 +729,47 @@ public class Essai extends Activity {
         java.util.ArrayList<String> l = lireRoot(sortie);
         noter("· premières lignes de " + nom + " (" + l.size() + " en tout) :");
         for (int k = 0; k < Math.min(14, l.size()); k++) noter("    " + l.get(k));
+    }
+
+    /* (v32) ADB par le Wi-Fi, porte 5555 : allumé avec les droits d'administrateur, éteint par le même chemin */
+    TextView tAdb;
+    void adbWifi(final boolean ouvrir) {
+        tAdb.setText(ouvrir ? "ADB : ouverture…" : "ADB : fermeture…");
+        new Thread(new Runnable() { public void run() {
+            String cmd = ouvrir
+                ? "settings put global adb_enabled 1; setprop service.adb.tcp.port 5555; stop adbd; start adbd"
+                : "setprop service.adb.tcp.port -1; stop adbd; start adbd";
+            java.util.ArrayList<String> r = racine(cmd);
+            noter("· ADB " + (ouvrir ? "OUVERT" : "FERMÉ") + " : " + (r.isEmpty() ? "ok" : android.text.TextUtils.join(" | ", r)));
+            try { Thread.sleep(1500); } catch (InterruptedException e) { }
+            majAdb();
+        } }, "adb").start();
+    }
+
+    /* l'adresse de l'écran sur le Wi-Fi et l'état d'ADB, à lire par Kiki pour Claude */
+    void majAdb() {
+        new Thread(new Runnable() { public void run() {
+            String ip = "pas de Wi-Fi";
+            try {
+                for (java.net.NetworkInterface n : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
+                    if (!n.isUp() || n.isLoopback()) continue;
+                    for (java.net.InetAddress a : java.util.Collections.list(n.getInetAddresses()))
+                        if (a instanceof java.net.Inet4Address && !a.isLoopbackAddress()) ip = a.getHostAddress();
+                }
+            } catch (Exception e) {   // sans le droit « Internet », Android refuse cette liste (1/12) : on la lit par ip, en administrateur
+                ip = "?";
+                for (String l : racine("ip -4 addr show wlan0")) {
+                    l = l.trim();
+                    if (l.startsWith("inet ")) ip = l.substring(5).split("/")[0];
+                }
+            }
+            java.util.ArrayList<String> p = racine("getprop service.adb.tcp.port; getprop init.svc.adbd");
+            String port = p.size() > 0 ? p.get(0).trim() : "";
+            String svc = p.size() > 1 ? p.get(1).trim() : "?";
+            final String s = "5555".equals(port) && "running".equals(svc)
+                ? "ADB OUVERT · adresse : " + ip + ":5555" : "ADB fermé · adresse : " + ip;
+            ui.post(new Runnable() { public void run() { tAdb.setText(s); } });
+        } }, "adb-etat").start();
     }
 
     /* une commande avec les droits d'administrateur, sa sortie (erreurs comprises) ligne par ligne */
