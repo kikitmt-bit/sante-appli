@@ -1,0 +1,110 @@
+/* ============ le câble du vélo DKN : l'arrêt du pédalage vu en ~1-2 s (1/12, étape 2 du plan du vélo, riviere/VELO-PLAN.md) ============ */
+// Quand on arrête de pédaler, le Bluetooth du vélo répète sa dernière cadence 6-7 s (le jeu le devinait en ~4 s : repetitionVelo). Sur le câble,
+// le boîtier envoie chaque seconde une trame D1 dont le compteur de TOURS DE PÉDALE se fige au dernier tour. Sur l'écran du vélo, notre petit
+// programme (velo-ecran/app/src/main/jni/cable.c, lancé par le lanceur de l'icône télé) lit ce qu'iConsole+ reçoit et le sert ici :
+// http://127.0.0.1:8781/flux. Le Bluetooth garde tout le reste (watts, vitesse, niveau, la pente envoyée) ; le câble ne dit que « tu pédales »
+// ou « tu t'es arrêté », et ce qu'il dit passe avant la cadence répétée du Bluetooth.
+// Seulement sur l'écran du vélo : le lanceur ajoute &cable=1 à l'adresse (gardé ensuite sur cet appareil : riviere_cable) ; ailleurs, rien ne
+// change. Chrome demande une fois « … souhaite accéder à d'autres applis et services sur cet appareil » : Autoriser.
+// Essai sans vélo : &faux_trainer=200&faux_cable=1, puis __faux.stop() / __faux.pedaler(70) dans la console.
+const CABLE = {voulu: false, es: null, vu: 0, tours: null, tTour: 0, periode: null, arret: true, cad: 0, etat: "", essais: 0, faux: false,
+  arrets: [], enCours: null, nTrames: 0};
+const CABLE_ADRESSE = "http://127.0.0.1:8781/flux";
+(() => { try {
+  if (PARAMS.get("cable") === "1") localStorage.setItem("riviere_cable", "1");
+  if (PARAMS.get("cable") === "0") localStorage.removeItem("riviere_cable");
+  CABLE.voulu = localStorage.getItem("riviere_cable") === "1";
+} catch (e) { CABLE.voulu = PARAMS.get("cable") === "1"; }
+  CABLE.faux = PARAMS.get("faux_cable") === "1";
+})();
+
+/* frais = une trame D1 il y a moins de 2,5 s : alors le câble décide (sinon, comme avant : le Bluetooth seul) */
+const cableActif = () => performance.now() - CABLE.vu < 2500;
+
+/* le seuil : pas de nouveau tour depuis 1,5 tour à la cadence du moment (1,2 s au moins). Une trame par seconde : à 55-70 tr/min, l'arrêt se
+   voit à la 2e trame sans tour, ~1 à 2 s après le dernier coup de pédale (le Bluetooth : ~4 s par la répétition, 6-7 s pour dire 0) */
+const seuilArret = () => Math.max(1.2, 1.5 * (CABLE.periode || 1));
+
+function cableTrame(m) {
+  const ici = performance.now(); CABLE.vu = ici; CABLE.nTrames++;
+  if (m.cad !== undefined) CABLE.cad = m.cad;
+  if (CABLE.tours === null) { CABLE.tours = m.tours; CABLE.tTour = ici; return; }
+  const dn = m.tours - CABLE.tours;
+  if (dn < 0 || dn > 20) { CABLE.tours = m.tours; return; }   // compteur remis à zéro (nouvelle séance du boîtier) : on repart de là
+  if (dn > 0) {
+    if (!CABLE.arret) { const per = (ici - CABLE.tTour) / 1000 / dn; if (per > .2 && per < 5) CABLE.periode = CABLE.periode ? CABLE.periode * .6 + per * .4 : per; }
+    CABLE.tours = m.tours; CABLE.tTour = ici;
+    if (CABLE.arret) {   // il repart : tout de suite, sans attendre que le Bluetooth sorte de sa répétition
+      CABLE.arret = false; CABLE.periode = null;
+      if (CABLE.enCours) finirArret();
+      noteBT("câble : tu pédales");
+      if (!(BT.cadence > 15)) { BT.cadence = CABLE.cad > 15 ? CABLE.cad : 50; BT.nRep = 0; }
+    }
+    return;
+  }
+  if (!CABLE.arret && (ici - CABLE.tTour) / 1000 > seuilArret()) {
+    CABLE.arret = true;
+    const d = (ici - CABLE.tTour) / 1000;
+    CABLE.enCours = {t0: CABLE.tTour, cable: d, bt: null, zero: null, cadAvant: Math.round(BT.cadence || 0)};
+    noteBT("câble : tu as arrêté de pédaler (dernier tour il y a " + d.toFixed(1) + " s)");
+    BT.cadence = 0; BT.puissance = 0;   // le jeu le sait tout de suite, sans attendre la prochaine trame du Bluetooth
+  }
+}
+/* chaque trame du Bluetooth : on note quand le Bluetooth seul aurait vu l'arrêt (la mesure de « Tester le vélo »), puis le câble corrige */
+function cableTrameBT(o, rep) {
+  const A = CABLE.enCours; if (!A) return;
+  const d = (performance.now() - A.t0) / 1000;
+  if (rep && A.bt === null) A.bt = d;
+  if (o.cadence === 0 && A.zero === null) { A.zero = d; finirArret(); }
+  else if (d > 15) finirArret();
+}
+function finirArret() {
+  const A = CABLE.enCours; CABLE.enCours = null; if (!A) return;
+  CABLE.arrets.push(A); if (CABLE.arrets.length > 20) CABLE.arrets.shift();
+  noteBT("arrêt vu : câble " + A.cable.toFixed(1) + " s · Bluetooth (répétition) " + (A.bt === null ? "—" : A.bt.toFixed(1) + " s") + " · Bluetooth à 0 " + (A.zero === null ? "—" : A.zero.toFixed(1) + " s") + " (après le dernier tour)");
+}
+function cableCorrige(o) {
+  if (CABLE.arret) return Object.assign({}, o, {cadence: 0, puissance: 0});
+  // il pédale, mais le Bluetooth dit encore 0 (il repart) : une cadence d'après le câble, des watts d'après la table du vélo
+  if (o.cadence !== undefined && !(o.cadence > 0)) {
+    const cad = CABLE.cad > 15 ? CABLE.cad : CABLE.periode ? 60 / CABLE.periode : 50, niv = BT.resistance || 1;
+    o = Object.assign({}, o, {cadence: cad});
+    if (!(o.puissance > 0)) o.puissance = Math.round(tableNiveau(niv) * Math.pow(cad, 1.75));
+  }
+  return o;
+}
+function texteArrets() {
+  const a = CABLE.arrets.slice(-5);
+  if (!a.length) return "aucun arrêt mesuré";
+  return a.map(x => "câble " + x.cable.toFixed(1) + " s / Bluetooth " + (x.bt === null ? "—" : x.bt.toFixed(1) + " s") + " / à 0 " + (x.zero === null ? "—" : x.zero.toFixed(1) + " s")).join(" · ");
+}
+function etatCable() {
+  if (!CABLE.voulu && !CABLE.faux) return "pas sur l'écran du vélo";
+  if (cableActif()) return (CABLE.arret ? "arrêté" : "tu pédales") + " · " + CABLE.nTrames + " trames · tours " + CABLE.tours + (CABLE.periode ? " · " + Math.round(60 / CABLE.periode) + " tr/min" : "");
+  return CABLE.etat || "pas de nouvelles du câble";
+}
+
+/* la liaison : EventSource se rebranche tout seul ; on suit son état pour le dire */
+function brancherCable() {
+  if (CABLE.faux) return fauxCable();
+  if (!CABLE.voulu || CABLE.es || typeof EventSource === "undefined") return;
+  let es;
+  try { es = CABLE.es = new EventSource(CABLE_ADRESSE); } catch (e) { CABLE.etat = "impossible : " + e; return; }
+  CABLE.etat = "je cherche le câble…";
+  es.onopen = () => { CABLE.etat = "relié au câble"; noteBT("câble : relié (" + CABLE_ADRESSE + ")"); };
+  es.onerror = () => { if (++CABLE.essais === 1 || CABLE.essais % 20 === 0) noteBT("câble : pas de réponse (le programme du câble tourne-t-il ? permission de Chrome ?)");
+    CABLE.etat = "pas de réponse du câble (ouvre Pathetico par l'icône télé, et Autoriser dans Chrome)"; };
+  es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m.k === "d1") cableTrame(m);
+    else if (m.k === "etat") { CABLE.etat = "câble : " + m.msg; noteBT("câble : " + m.msg); }
+    else if (m.k === "e8") noteBT("câble : bouton " + (m.b === 1 ? "+" : "−") + " du guidon"); };
+}
+/* le faux câble : les tours de pédale du faux vélo (__faux), une trame par seconde, comme le vrai */
+function fauxCable() {
+  let tours = 0, frac = 0;
+  setInterval(() => { const F = window.__faux; if (!F || !F.connecte) return;
+    frac += (F.cadence || 0) / 60; const n = Math.floor(frac); frac -= n; tours += n;
+    cableTrame({k: "d1", tours, cad: Math.round(F.cadence || 0)}); }, 1000);
+  CABLE.etat = "faux câble";
+}
+setTimeout(brancherCable, 0);

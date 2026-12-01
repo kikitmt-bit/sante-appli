@@ -117,7 +117,10 @@ function wattsAJour(w, niv) {
 function mesureBT(o) {
   BT.vu = performance.now();
   if (typeof bancTrame === "function") bancTrame(o);   // (30/11) le banc d'essai du vélo (velo_test.js) note chaque trame telle quelle
-  if (repetitionVelo(o)) { o = Object.assign({}, o, {cadence: 0, puissance: 0}); if (!BT.figeeVue) { BT.figeeVue = true; noteBT("le vélo répète ses chiffres : tu as arrêté de pédaler"); } } else BT.figeeVue = false;
+  // (1/12, étape 2 du plan du vélo) sur l'écran du vélo, le câble dit plus tôt si tu pédales (jeu/cable.js) : il passe avant la répétition
+  const rep = repetitionVelo(o); cableTrameBT(o, rep);
+  if (cableActif()) o = cableCorrige(o);
+  else if (rep) { o = Object.assign({}, o, {cadence: 0, puissance: 0}); if (!BT.figeeVue) { BT.figeeVue = true; noteBT("le vélo répète ses chiffres : tu as arrêté de pédaler"); } } else BT.figeeVue = false;
   if (o.resistance !== undefined) BT.nivW = BT.resistance === null ? o.resistance : BT.resistance;   // le niveau de la seconde d'avant : celui de ses watts
   if (o.puissance !== undefined) { BT.puissance = Math.max(0, wattsAJour(o.puissance, o.resistance !== undefined ? o.resistance : BT.resistance)); if (o.puissance > 0) BT.wattsVus = true; }
   if (o.distance !== undefined) BT.distance = o.distance;

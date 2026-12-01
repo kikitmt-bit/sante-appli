@@ -166,6 +166,7 @@ public class Essai extends Activity {
         bouton(jl, "Prendre le câble", new View.OnClickListener() { public void onClick(View v) { ouvrir(); } });
         bouton(jl, "Essai de l'observation (15 s)", new View.OnClickListener() { public void onClick(View v) { essaiObservation(); } });
         bouton(jl, "Observer iConsole+ (3 min)", new View.OnClickListener() { public void onClick(View v) { observer(); } });
+        bouton(jl, "Câble pour le jeu", new View.OnClickListener() { public void onClick(View v) { lancerCable(); } });
         final ScrollView haut = new ScrollView(this);
         haut.addView(tout);
         final Button[] bGrand = new Button[1];
@@ -193,6 +194,19 @@ public class Essai extends Activity {
         // d'iConsole+ part toute seule, pour la durée demandée en secondes ; Claude relit files/observe.txt par ADB
         int obs = getIntent().getIntExtra("observer", 0);
         if (obs > 0) { getIntent().removeExtra("observer"); observer(Math.min(obs, 3600)); }
+        // (1/12, étape 2) « am start … --ez cable true » : le câble pour le jeu (libcable.so) part tout de suite
+        if (getIntent().getBooleanExtra("cable", false)) { getIntent().removeExtra("cable"); lancerCable(); }
+    }
+
+    /* (1/12, étape 2 du plan du vélo) le câble pour le jeu : libcable.so (jni/cable.c), en administrateur, détaché de l'appli ; il lit
+       ce qu'iConsole+ reçoit du vélo (tours de pédale) et le sert au jeu sur http://127.0.0.1:8781/flux. D'habitude c'est le lanceur de
+       l'icône télé qui le lance ; un 2e lancement ne fait rien (il tourne déjà). Son journal : /data/local/tmp/cable.txt. */
+    void lancerCable() {
+        new Thread(new Runnable() { public void run() {
+            String outil = getApplicationInfo().nativeLibraryDir + "/libcable.so";
+            java.util.ArrayList<String> r = racine("chmod 755 " + outil + "; " + outil);
+            noter("· câble pour le jeu : " + (r.isEmpty() ? "?" : android.text.TextUtils.join(" | ", r)));
+        } }, "cable").start();
     }
 
     @Override

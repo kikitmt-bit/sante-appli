@@ -26,6 +26,7 @@ function rapportVT() {
     ["résistance", BT.resistance !== null ? BT.resistance : "—"], ["distance", BT.distance !== null ? BT.distance + " m" : "—"], ["cœur", BT.coeur || "—"]].map(([k, v]) => k + " " + v).join(" · "));
   for (const [nom, T] of Object.entries(BT.trames)) l.push("Trames « " + nom + " » : " + T.n + " · dernière [" + T.brut + "] → " + JSON.stringify(T.lu || {}) + (T.erreur ? " · ERREUR " + T.erreur : ""));
   l.push("Réponses du vélo aux ordres : " + BT.reponses);
+  l.push("Câble : " + etatCable() + " · arrêts (après le dernier tour) : " + texteArrets());
   if (VT.mesure && VT.mesure.length) l.push("Mesure pente → niveau (vitesse km/h, cadence) : " + VT.mesure.map(m => m[0] + "%→" + m[1] + " (" + m[2] + ", " + m[3] + ")").join(" · "));
   l.push("— Journal —"); l.push(...BT.journal);
   return l.join("\n");
@@ -41,7 +42,8 @@ function majVT() {
     ligneVT("Vitesse", frais(BT.vitesse !== null ? (BT.vitesse * 3.6).toFixed(1) + " km/h" : "—"), 1), ligneVT("Cadence", frais(BT.cadence !== null ? Math.round(BT.cadence) + " tr/min" : "—"), 1),
     ligneVT("Puissance", frais(BT.puissance !== null ? BT.puissance + " W" : "—"), 1), ligneVT("Niveau de résistance", frais(BT.resistance !== null ? BT.resistance : "—"), 1),
     ligneVT("Distance du vélo", BT.distance !== null ? BT.distance + " m" : "—"), ligneVT("Cœur", BT.coeur ? BT.coeur + " bpm" : "—"),
-    ligneVT("Le jeu pilote", escVT(PILOTES[BT.pilote] || PILOTES.null))].join("");
+    ligneVT("Le jeu pilote", escVT(PILOTES[BT.pilote] || PILOTES.null)),
+    ligneVT("Câble du vélo", escVT(etatCable()), 1), ligneVT("Arrêts mesurés", escVT(texteArrets()))].join("");
   $("vtSait").innerHTML = !BT.appareil ? "<p>Relie le vélo d'abord.</p>" : [
     ligneVT("Qui", escVT(BT.nom + (BT.faux ? " (faux, pour essayer)" : "") + (Object.keys(BT.infos).length ? " · " + Object.values(BT.infos).join(" · ") : ""))),
     ligneVT("Ce qu'on lit", escVT(BT.lus.join(", ") || "rien")),
@@ -80,6 +82,8 @@ function ouvrirTestVelo() {
         <div>Résistance : <button data-r="0">la plus douce</button><button data-r=".5">au milieu</button><button data-r="1">la plus dure</button></div>
         <div>Puissance fixe : <button data-w="100">100 W</button><button data-w="150">150 W</button><button data-w="200">200 W</button></div>
         <div>Résistance brute (un octet = le niveau) : <button class="vt-doux" data-b="4">4</button><button class="vt-doux" data-b="16">16</button><button class="vt-doux" data-b="32">32</button></div></div>
+      <div class="vt-boite"><h3>⏱ L'arrêt (2 min)</h3>
+        <p>Sur l'écran du vélo seulement (ouvert par l'icône télé de la page FTMS). Vélo relié : pédale 15 secondes à ton rythme, <b>arrête-toi net</b>, attends 10 secondes sans bouger les pédales, et recommence 4 fois. La ligne « Arrêts mesurés » plus haut dit en combien de temps le câble a vu chaque arrêt, et le Bluetooth seul.</p></div>
       <div class="vt-boite"><h3>⚡ L'essai éclair (1 min)</h3>
         <p>Pour vérifier le réglage du 30/11. Vélo relié, page FTMS ouverte : touche « Lancer l'essai éclair » et <b>commence à pédaler avant de toucher le bouton, puis pédale à ton rythme habituel pendant 1 minute</b>, sans toucher au guidon. Le vélo durcit un peu (3 %), revient à plat, redurcit, puis descend (−1 %) : à chaque retour à plat ou en descente, il doit redevenir léger en 1 à 2 secondes. Le rapport part tout seul.</p>
         <button id="vtEclair">Lancer l'essai éclair</button> <span id="vtEclairEtat"></span></div>

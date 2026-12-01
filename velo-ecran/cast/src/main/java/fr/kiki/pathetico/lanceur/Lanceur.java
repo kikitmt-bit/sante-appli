@@ -18,7 +18,7 @@ import android.widget.TextView;
  * D'autres applis s'ajoutent ici (APPLIS).
  */
 public class Lanceur extends Activity {
-    static final String PATHETICO = "https://pathetico.pages.dev/?machine=velo";
+    static final String PATHETICO = "https://pathetico.pages.dev/?machine=velo&cable=1";   // (1/12, étape 2) cable=1 : le jeu écoute le câble (jeu/cable.js)
     static final String[][] APPLIS = {{"L'écran du PC", "com.limelight"}};
 
     TextView message;
@@ -60,6 +60,26 @@ public class Lanceur extends Activity {
         message.setPadding(0, 16, 0, 0);
         tout.addView(message);
         setContentView(tout);
+        cable();
+    }
+
+    /* (1/12, étape 2 du plan du vélo) le câble pour le jeu : le programme libcable.so de l'appli d'essai (fr.kiki.pathetico.velo), en
+       administrateur ; il lit les tours de pédale qu'iConsole+ reçoit du vélo et les sert au jeu (http://127.0.0.1:8781/flux) : le jeu
+       voit l'arrêt du pédalage en ~1 s au lieu de 4. Lancé à chaque ouverture ; s'il tourne déjà, il ne fait rien. */
+    void cable() {
+        new Thread(new Runnable() { public void run() {
+            String r = "";
+            try {
+                Process q = Runtime.getRuntime().exec(new String[]{"su", "0", "sh", "-c",
+                    "for f in /data/app/fr.kiki.pathetico.velo*/lib/arm/libcable.so /data/app/*/fr.kiki.pathetico.velo*/lib/arm/libcable.so; do "
+                    + "[ -f \"$f\" ] && { chmod 755 \"$f\"; \"$f\"; exit; }; done; echo introuvable"});
+                java.io.BufferedReader b = new java.io.BufferedReader(new java.io.InputStreamReader(q.getInputStream()));
+                String x; while ((x = b.readLine()) != null) r += x;
+                b.close(); q.waitFor();
+            } catch (Exception e) { r = "impossible"; }
+            final String m = r.contains("lancé") || r.contains("déjà") ? "Câble du vélo : prêt pour le jeu." : "Câble du vélo : " + r;
+            runOnUiThread(new Runnable() { public void run() { if (message.getText().length() == 0) message.setText(m); } });
+        } }, "cable").start();
     }
 
     void lancer(String paquet, String nom) {
