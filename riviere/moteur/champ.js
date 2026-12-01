@@ -124,7 +124,7 @@ function creuser(x, z) {   // de combien le sol descend ici, à cause d'un ravin
     c = Math.max(c, r.creux * lisse(.04, .34, u) * (1 - lisse(.66, .96, u)) * (1 - lisse(55, 130, v))); }
   return c;
 }
-function finir(x, z) {  // après le vote : les bosses, puis les ravins, puis le lointain (des collines dans le circuit, la mer ou des collines dehors)
+function finir(x, z, bord) {  // après le vote : les bosses, puis les ravins, puis le lointain (des collines dans le circuit, la mer ou des collines dehors)
   const e = Q.e; let h = V.h;
   if (RAVINS.length) h -= creuser(x, z);
   if (V.a) h += V.a * lisse(4, 34, e) * (fbm(x / 46 + 3, z / 46 + 7) - .42) * 2;
@@ -136,11 +136,11 @@ function finir(x, z) {  // après le vote : les bosses, puis les ravins, puis le
     else h = lerp(h, -3, lisse(120, 170, e));
   }
   if (MASSIF) { const m = massifEn(x, z); if (m > h) h = lerp(h, m, lisse(8, 40, e)); }
-  if (typeof PLAN !== "undefined" && PLAN) { const t = PLAN.bord(x, z); h = lerp(PLAN.zone ? PLAN.sol(x, z) - .26 : -.26, h, lisse(-14, 40, t)); }   // (24/11) sous une ville dessinée (plan.js), le terrain ne dépasse jamais ; il remonte en collines autour
+  if (typeof PLAN !== "undefined" && PLAN) { const t = bord === undefined ? PLAN.bord(x, z) : bord; h = lerp(PLAN.zone ? PLAN.sol(x, z) - .26 : -.26, h, lisse(-14, 40, t)); }   // (24/11) sous une ville dessinée (plan.js), le terrain ne dépasse jamais ; il remonte en collines autour
   return h;
 }
 const DEDANS = new Map(); function dedansLoin(x, z) { const a = Math.floor(x / 32), b = Math.floor(z / 32), k = a * 8192 + b; let v = DEDANS.get(k); if (v === undefined) { v = dedans(a * 32 + 16, b * 32 + 16); DEDANS.set(k, v); } return v; }   // (à plus de 100 m de la piste : toute la case de 32 m est du même côté)
-function hSol(x, z) { voter(x, z); return finir(x, z); }   // le sol, sans creuser le lit de la piste (pour les rives)
+function hSol(x, z, bord) { voter(x, z); return finir(x, z, bord); }   // bord : PLAN.bord(x, z) s'il est déjà calculé (terrain.js)   // le sol, sans creuser le lit de la piste (pour les rives)
 function hauteur(x, z) {  // la hauteur du sol en un point du monde (dans la piste : son lit ; au-dessus d'un tunnel : le dessus de la montagne)
   if (typeof PLAN !== "undefined" && PLAN && PLAN.bord(x, z) < -14) { pres(x, z); return PLAN.haut(x, z); }
   voter(x, z);

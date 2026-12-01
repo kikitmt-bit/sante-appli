@@ -999,6 +999,20 @@ d'avant : 3,5 %) ; une course de 80 s : 28,4 en moyenne. Chargement : la constru
 Attention pour mesurer : écran du vélo en veille = Chrome ne dessine plus et construit plus lentement (82 s) ; le rallumer
 (`adb shell input keyevent KEYCODE_WAKEUP`) et remettre Chrome devant.
 
+**Le chargement mesuré de près (1/12, profil sur le vélo, temps compris ce que chaque fonction appelle)** : sur ~60 s, le sol de la ville
+(`construireZone`) 27,5 s, le terrain 14,2 s (`celluleSol` → `hSol` : le vote de la piste et `PLAN.bord`), le décor 7,7 s, l'envoi à la
+carte graphique 8,7 s (surtout l'attente qu'elle ait tout avalé). Trois économies **sans rien changer au monde** (empreinte de toute la
+géométrie de 6 circuits, avant / après : identique au bit près ; vichy-lac, rame-ile, velo-quais, ville-bois, circuit du jour vélo, avec et
+sans écran léger) : le terrain ne fait plus voter la piste au fond d'une ville (`PLAN.bord` < -30 m : aucun triangle n'y est dessiné, la place
+sur la piste reste exacte pour la taille des mailles) et ne calcule plus `PLAN.bord` deux fois (`hSol(x, z, bord)`) ; le sol de la ville garde
+la pente (`normale`) et la hauteur de la chaussée (`chaussee`) de chaque point exact au lieu de les refaire pour chaque triangle qui le
+partage. Sur le vélo : terrain 14,1 → 12,2 s, ville 27,3 → 25,6 s ; chargement 47 à 54 s selon l'essai.
+**Calculer la nuit, sur GitHub, ce que le vélo calcule** (l'idée du 1/12) : mesuré, ça ne vaut pas le chantier pour l'instant. Ce qui coûte
+vraiment, ce sont les maillages (le sol de la ville : 1,3 million de sommets, ~50 Mo : intransportable) ; ce qui se transporterait (les votes
+du sol, ~10 s) demanderait un fichier de plusieurs Mo par circuit, une nouvelle route dans Pathetico et un contrôle bit à bit, pour passer de
+~50 à ~40 s. La vraie piste pour ne plus attendre : partir pendant que la suite se construit (comme les longues routes par tronçons), à faire
+pour les villes.
+
 ## Le rendu plus réaliste (18/11, Kiki : « mi-pixel, mi un peu plus réaliste », à essayer)
 
 Trois interrupteurs, **éteints par défaut**, chacun à part : `REEL.lumiere`, `REEL.reflets`, `REEL.matieres` (`depart.js`). Le décor reste celui
