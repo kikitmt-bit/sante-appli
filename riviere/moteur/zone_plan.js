@@ -46,7 +46,7 @@ function planDeZone() {
 }
 
 /* ---- ce qui est posé : les boutiques, les maisons, les clôtures, la rue, les jardins. Tout est essayé à sa place le long de la courbe ; ce qui ne tient pas n'est pas posé. ---- */
-function remplirZone() {
+function* remplirZonePas() {   // (1/12) par morceaux (un « yield » entre deux) : le menu se redessine pendant ce long calcul ; remplirZone() le fait d'un coup, le résultat est le même
   const P = PLAN; if (!P || P.rempli) return; P.rempli = true;
   const Z = P.zone, V = Z.voies, D = Z.D, R = hasard(P.graine * 7121 + 13), tire = (a, b) => a + (b - a) * R(), choix = l => l[Math.floor(R() * l.length)];
   const poser = (o, x, z, lacet, q = {}) => { const b = Object.assign({o, x, z, lacet}, q); P.objets.push(b); return b; };
@@ -70,9 +70,11 @@ function remplirZone() {
   for (const v of V) for (const sg of [-1, 1]) { let a = null; for (let s = 0; s <= v.L + 1; s += 1) { const on = s <= v.L && styleEn(v, sg, s) === "boutiques"; if (on && a === null) a = s; if (!on && a !== null) { if (s - a > 12) FILES.push({v, sg, a, b: Math.min(s, v.L)}); a = null; } } }
   for (const f of FILES) { f.e = 2.6; Z.parvis.push({k: f.v.k, sg: f.sg, s0: f.a, s1: f.b, e: 2.6}); }
   for (const p of Z.places) for (const i of p.boutiques || []) { const A = p.pts[i], B = p.pts[(i + 1) % p.pts.length], l = Math.hypot(B.x - A.x, B.z - A.z), tx = (B.x - A.x) / l, tz = (B.z - A.z) / l; FILES.push({v: {k: -1, l: 0, t: 0, h: 0, L: l, n: 2, P: [[A.x, A.z], [B.x, B.z]], S: [0, l], TX: [tx, tx], TZ: [tz, tz]}, sg: ((A.x + B.x) / 2 - p.cx) * -tz + ((A.z + B.z) / 2 - p.cz) * tx > 0 ? 1 : -1, a: 1.2, b: l - .6, e: .1}); }   // (lot 3) les façades d'une place : un côté droit, sans trottoir
+  yield;
   // 1. les repères de la zone ("objets" : une fontaine, un kiosque…), à leur place exacte
   for (const q of Z.donnees.objets || []) { poser(q.o, q.x, q.z, q.lacet || 0, Object.assign({dur: true}, q)); if (q.r) prendre(boite(q.x, q.z, 0, q.r * 2, q.r * 2)); }
   if (Z.rame) bordsRame(poser, prendre, boite, R, {tient, chemin, occupe: (x, z, d) => boitesDe(x, z, d)});   // (étape 15, lot 3) les maisons les pieds dans l'eau, les jardins qui y descendent (zone_rame.js)
+  yield;
   // 2. les boutiques, côte à côte
   for (const f of FILES) { const n = Math.max(1, Math.round((f.b - f.a) / 9)), w = (f.b - f.a) / n;
     for (let k = 0; k < n; k++) {
@@ -84,6 +86,7 @@ function remplirZone() {
       if (!im && (nom === "Café" || nom === "Pâtisserie")) for (const g of [-1, 1]) { const [x, z] = pt(g * 1.9, 1.45); poser("terrasse", x, z, L, {r: 1, libre: true}); }
       else if (!im && (nom === "Primeur" || nom === "Épicerie")) { const [x, z] = pt(-1.4, 1.3); poser("etal", x, z, L, {r: 1.2, libre: true}); }
       else if (!im && nom === "Fleuriste") for (const g of [-1, 1]) { const [x, z] = pt(g * 2.4, .9); poser("massif", x, z, 0, {r: .9, r0: .6, libre: true}); } } }
+  yield;
   // 3. les maisons et les résidences : on avance le long de la courbe, chacune essayée à plusieurs reculs
   for (const v of V) for (const sg of [-1, 1]) {
     for (let s = 5; s < v.L - 4;) {
@@ -99,6 +102,7 @@ function remplirZone() {
       while (e1 < 18) { const [x, z] = pt(px, e1); if (P.distDur(x, z) < .05) break; e1 += .1; }
       if (e1 < 18) { const [dx1, dz1] = pt(px, e1 + .15); chemin(dx0, dz0, dx1, dz1, res ? 2 : 1.4); Z.champs(dx1, dz1); if (D.k === v.k) M.sp = Z.place(v.k, dx1, dz1).s; }
       P.maisons.push(M); s = sc + w / 2; } }
+  yield;
   // 4. les clôtures : le long du trottoir, d'un coin à l'autre, ouvertes devant chaque porte
   for (const v of V) { if (v.sol !== "chaussee" || !v.t) continue; for (const sg of [-1, 1]) {
     const MS = P.maisons.filter(m => m.v === v && m.sg === sg); let debut = null;
@@ -109,6 +113,7 @@ function remplirZone() {
       const B = bord(v, sg, c, .5), l = Math.hypot(B.x - A.x, B.z - A.z), n = bord(v, sg, (s + c) / 2, .5), genre = m ? m.genre : styleEn(v, sg, s) === "haie" ? "haie" : styleEn(v, sg, s) === "cloture" ? "cloture_bois" : ["barriere", "haie"][Math.floor(s / 34 + v.k * 3 + sg) & 1], h = genre === "haie";
       if (der && l > .5) der.fin = genre !== "cloture_bois"; if (l > .5) der = poser(genre, (A.x + B.x) / 2, (A.z + B.z) / 2, Math.atan2(-(B.z - A.z), B.x - A.x), {long: l + (h ? .06 : 0), h: h ? (m ? m.hh : .7) : genre === "muret" ? .6 : undefined, l, p: h ? .75 : .4, dur: true, haie: true, incline: h}); s = c; } if (der) der.fin = true; };
     for (let s = 0; s <= v.L; s += .5) { const on = bonne(s); if (on && debut === null) debut = s; if ((!on || s + .5 > v.L) && debut !== null) { run(debut, s - .25); debut = null; } } } }
+  yield;
   // 4 bis (lot 3). une ruelle entre ses murs (une haie haute par endroits) ; un escalier entre deux murets à main courante ; le garde-corps d'un belvédère
   for (const v of V) { if (v.sol !== "paves") continue; for (const sg of [-1, 1]) { let ton = Math.floor(R() * 4), genre = R() < (sg < 0 ? .7 : .94) ? "mur_ruelle" : "haie", reste = tire(14, 26), dep = 0;
     const ok = s => { if (styleEn(v, sg, s) !== "mur") return false; const q = bord(v, sg, s, .34); return P.distDur(q.x, q.z) > .28; };
@@ -118,6 +123,7 @@ function remplirZone() {
       poser(g, (A.x + B.x) / 2, (A.z + B.z) / 2, L, {long: l + .04, l, p: .4, dur: true, haie: true, h: rampe ? .5 : mur ? 2.05 : 1.5, rampe, ton, lampe, porte: mur && !rampe && l > 2 && R() < .07, lierre: mur && !rampe && R() < .3, incline: !mur}); s = c; } } }
   for (const p of Z.places) for (const i of p.garde || []) { const A = p.pts[i], B = p.pts[(i + 1) % p.pts.length], l = Math.hypot(B.x - A.x, B.z - A.z), ux = (B.x - A.x) / l, uz = (B.z - A.z) / l, ex = p.cx - (A.x + B.x) / 2, ez = p.cz - (A.z + B.z) / 2, d = Math.hypot(ex, ez), nx = ex / d, nz = ez / d, g = p.garde, n = p.pts.length, a0 = g.includes((i + n - 1) % n) ? .35 : 1.4, a1 = l - (g.includes((i + 1) % n) ? .35 : 1.4), m = Math.max(1, Math.round((a1 - a0) / 2.6));
     for (let k = 0; k < m; k++) { const s = a0 + (k + .5) * (a1 - a0) / m; poser("garde_corps", A.x + ux * s + nx * .35, A.z + uz * s + nz * .35, Math.atan2(-uz, ux), {long: (a1 - a0) / m + .02, l: (a1 - a0) / m, p: .3, dur: true, haie: true}); } }
+  yield;
   // 4 ter (étape 14). la campagne : les clôtures le long d'un chemin ("cloture" : des prés, "haie" : entre deux jardins), les potagers, le verger
   for (const v of V) { const rte = v.sol === "chaussee" && !v.t, pl = rte ? .5 : 0; if (v.sol !== "terre" && !rte) continue; for (const sg of [-1, 1]) {   // (étape 15) rte : une route de campagne, ses clôtures derrière l'accotement
     const ok = (s, st) => { if (styleEn(v, sg, s) !== st) return false; const e = pl + (st === "haie" ? .85 : 1.1), q = bord(v, sg, s, e), d = P.distDur(q.x, q.z); return d > e - .25 - pl && !boitesDe(q.x, q.z, .5); };
@@ -132,6 +138,7 @@ function remplirZone() {
     if (a.genre === "champ") { const vi = a.culture === "vignes", pz = vi ? 2.3 : a.culture === "ble" ? 1.15 : 1.7, px = vi ? 2.5 : 3; for (let x = -G; x < G; x += px) for (let z = -G; z < G; z += pz) { const q = tournee(a, x, z); if (Z.distPlace(a, q.x, q.z) > -1) continue; const d = P.distDur(q.x, q.z); if (d < 1.7 || d > (Z.rame ? 40 : 22) || boitesDe(q.x, q.z, 2) || VUES.some(v => Math.hypot(v.x - q.x, v.z - q.z) < v.r)) continue; pres(q.x, q.z); if (Math.hypot(q.x - PISTE.X[Q.i], q.z - PISTE.Z[Q.i]) > (Z.rame ? 38 : 24)) continue; poser("rang_" + a.culture, q.x, q.z, q.lacet, {l: px, p: .6, libre: true, long: px + .02}); } }
     if (a.genre === "lande") for (let k = 0; k < 1500; k++) { const x = t2(a.x0, a.x1), z = t2(a.z0, a.z1), n = fbm(x / 8 + 4, z / 8), w = R2(); if (Z.distPlace(a, x, z) > -1 || n < .42) continue; const d = P.distDur(x, z); if (d < .8 || d > 30 || boitesDe(x, z, 1)) continue; poser(w < .93 ? "bruyere" : w < .97 ? "rocher_mousse" : "jeune_pousse", x, z, w * 60, {r: .7, ech: .7 + R2() * .6, libre: true}); }
     if (a.genre === "pre") for (let k = 0; k < 26; k++) { const x = t2(a.x0, a.x1), z = t2(a.z0, a.z1); if (Z.distPlace(a, x, z) > -5 || P.distDur(x, z) < 5) continue; { const top = Z.aireEn(x, z); if (!top || top.genre !== "pre") continue; } if (k % 7 === 0) poser("meule", x, z, t2(0, 6), {r: 1.6}); else if (k % 5 === 1 && sauvages("pre").length) poser("pokemon", x, z, 0, {num: choix(sauvages("pre")), r: .8}); } }
+  yield;
   // 5. la rue : réverbères d'un côté puis de l'autre, voitures garées, boîtes aux lettres
   for (const v of V) { if (v.sol !== "chaussee" || !v.t) continue; let k = 0;
     if (v.piste) { let m = 0; for (let s = 4; s < v.L - 3; s += 2.9, m++) for (const sg of [-1, 1]) { const e = v.l / 2 + .2 + (v.piste.b - .2) / 2, q = Z.enVoie(v, s, sg * e), dans = d => { const w = Z.enVoie(v, s + d, sg * e); return P.nature(w.x, w.z) === "bande" && Z.ecart(v.k) < v.piste.b + .1; }, L = Math.atan2(-q.tz, q.tx), g = (m + (sg > 0 ? 0 : 2)) % 4; if (!dans(-1.5) || !dans(1.5)) continue;   // (étape 15) la bande : un arbre, un massif long, un réverbère, un massif long…
@@ -140,12 +147,14 @@ function remplirZone() {
     if (v.voitures !== false && v.l >= 6) { const sg = v.k % 2 ? 1 : -1; for (let s = 10; s < v.L - 8; s += 6.4) { if (R() < .5 || P.rampe(v.k, s) > -5.5 || v.ponts && Z.surPont(v, s, 9) || (Z.donnees.vides || []).some(w => w.v === v.id && s > w.s0 - 4 && s < w.s1 + 4)) continue; const q = Z.enVoie(v, s, sg * (v.l / 2 - 1.1)); Z.champs(q.x, q.z); if (D.k !== v.k || Math.abs(D.f + 1.1) > .15) continue; if (Z.velo && (!degage(q.x, q.z, 2.3) || P.passages.some(p => Math.hypot(p.x - q.x, p.z - q.z) < 7))) continue; const dir = sg > 0 ? 1 : -1; poser("voiture", q.x, q.z, Math.atan2(-q.tz * dir, q.tx * dir), {l: 4.6, p: 1.9, boiteX: true, dur: true, incline: true}); } } }
   for (const m of P.maisons) { if (m.sp === undefined || m.pr > 8) continue; const q = bord(m.v, m.sg, m.sp + (m.larg + .35) * (R() < .5 ? -1 : 1), .55); if (P.distDur(q.x, q.z) > .3) poser("boite_lettres", q.x, q.z, q.lacet, {r: .3, libre: true}); }
   if (Z.eaux.length) habillerEaux(poser, R, degage); if (Z.rame) { rampesRame(poser); bergesRame(poser, R); }
+  yield;
   // 6. les jardins et les bois : par essais, jamais sur du dur, ni dans une maison ; plus serrés loin des rues
   const S = new Map(), semer = (x, z, r) => { const k = cle(Math.floor(x / 6), Math.floor(z / 6)); if (!S.has(k)) S.set(k, []); S.get(k).push([x, z, r]); };
   const libreA = (x, z, r) => { const cx = Math.floor(x / 6), cz = Math.floor(z / 6); for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const q of S.get(cle(cx + a, cz + c)) || []) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + r) return false; return true; };
   const boitesPres = (x, z, d) => autour(x, z, b => distBoite(b, x, z) < d);
   const chemins = (x, z, d) => P.sols.some(s => { if (Math.abs(s.x0 - x) > 20 || Math.abs(s.z0 - z) > 20) return false; const ux = s.x1 - s.x0, uz = s.z1 - s.z0, t = clamp(((x - s.x0) * ux + (z - s.z0) * uz) / (ux * ux + uz * uz || 1), 0, 1); return Math.hypot(x - s.x0 - ux * t, z - s.z0 - uz * t) < s.w / 2 + d; });
   for (const q of P.objets) if (q.r && !q.haie) semer(q.x, q.z, q.r);
+  yield;
   // (lot 3) un jardin : ses portails, les bancs et les réverbères le long de son allée, un kiosque, des massifs, des bosquets
   for (const j of JD) for (const v of V) { if (v.sol !== "sable" || v.nom !== j.nom) continue; const pt = (s, u) => Z.enVoie(v, s, u), dur = (x, z) => P.distDur(x, z);
     for (const bout of [0, 1]) { let s = bout ? v.L : 0; const pas = bout ? -.25 : .25; while (s >= 0 && s <= v.L) { const q = pt(s, 0); if (Z.champs(q.x, q.z).t > .55) break; s += pas; } const q = pt(s, 0), nx = bout ? q.tx : -q.tx, nz = bout ? q.tz : -q.tz; if (bout) j.s1 = s; else j.s0 = s;
@@ -156,8 +165,10 @@ function remplirZone() {
   for (const m of P.maisons) { if (m.pr > 8) continue; for (const dx of [-.36, .12, .4]) { if (R() < .35) continue;
     const e = m.pr / 2 + m.e * tire(.42, .62), x = m.x + Math.cos(m.L) * dx * m.l + Math.sin(m.L) * e, z = m.z - Math.sin(m.L) * dx * m.l + Math.cos(m.L) * e, t = R(); if (P.distDur(x, z) < 1.2 || chemins(x, z, 1) || boitesPres(x, z, .9) || !libreA(x, z, 1.1)) continue; semer(x, z, 1.1);
     if (t < .55) poser(t < .3 ? "massif" : "buisson", x, z, 0, {r: 1.1}); else if (degage(x, z, 3.3)) poser("arbre_rue", x, z, R() * 6, {esp: t < .8 ? "pommier" : "cerisier", r: .5, couronne: 1.6, ech: .62}); } }
+  yield;
   // (24/11, Kiki : « un gros arbre qui flotte, sans tronc ») les silhouettes de forêt n'ont pas de tronc : jamais à moins de 40 m du chemin, et un peu enfoncées
-  for (let x = Z.xa + 20; x < Z.xb - 20; x += 4.6) for (let z = Z.za + 20; z < Z.zb - 20; z += 4.6) {
+  let nPas = 0;   // (1/12) une pause toutes les 1 500 cases de ces deux balayages (sur le vélo, chacun durait ~1 s d'un seul tenant)
+  for (let x = Z.xa + 20; x < Z.xb - 20; x += 4.6) for (let z = Z.za + 20; z < Z.zb - 20; z += 4.6) { if (++nPas % 1500 === 0) yield;
     const X = x + tire(-1.9, 1.9), Y = z + tire(-1.9, 1.9), u = R(), v = R(), w = R(), bz = Z.bord(X, Y); if (bz > 6 || dansVue(X, Y) || dansJardin(X, Y)) continue; const d = Math.min(P.distDur(X, Y), bz + Z.MARGE); pres(X, Y); const proche = Math.hypot(X - PISTE.X[Q.i], Y - PISTE.Z[Q.i]);
     // (étape 14) un bois : de vrais troncs près du chemin, des silhouettes loin ; un pré, un verger : presque rien
     const ai = Z.aireEn(X, Y, 3), g = ai && ai.genre; if (g && g !== "foret") { if (g !== "pre" || u > .012 || d < 6 || proche < 8 || !libreA(X, Y, 3)) continue; semer(X, Y, 3); poser("arbre_rue", X, Y, v * 6.28, {r: .6, couronne: 2.5}); continue; }
@@ -166,21 +177,24 @@ function remplirZone() {
     const dense = Z.aires.length && proche > 115 ? 0 : d > 24 && proche > 40 ? (NIVEAU.files ? .2 : Z.aires.length ? .5 : .72) : d > 13 ? (proche > 40 ? .3 : .2) : .13; if (d < 2.6 || u > dense || boitesPres(X, Y, 2.1) || chemins(X, Y, 1.2)) continue;
     const loin = proche > 40 && d > 13, r = loin && d > 24 ? 1.9 : 2.5; if (!libreA(X, Y, r) || proche < 4.8) continue; semer(X, Y, r);
     if (loin) poser(Z.aires.length ? "masse_bois" : "arbre_masse", X, Y, v * 6.28, {r: 1.6, couronne: 2, pres: true, ech: .85 + w * .4, masse: true, dy: -.5}); else poser("arbre_rue", X, Y, v * 6.28, {r: .6, couronne: 2.5, dur: d < 6}); }
+  yield;
   // (étape 14) le sous-bois, seulement le long du chemin : fougères en nappes, jeunes pousses, rochers moussus, un tronc couché de temps en temps
   const PRES = new Set(); if (Z.aires.length) for (let i = 0; i < PISTE.N; i += 4) { const cx = Math.floor(PISTE.X[i] / 16), cz = Math.floor(PISTE.Z[i] / 16); for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) PRES.add(cle(cx + a, cz + c)); }
-  if (Z.aires.length) for (let x = Z.xa + 20; x < Z.xb - 20; x += 1.7) for (let z = Z.za + 20; z < Z.zb - 20; z += 1.7) { if (!PRES.has(cle(Math.floor(x / 16), Math.floor(z / 16)))) continue; const u = R(), v = R(), w = R(), X = x + (v - .5) * 1.5, Y = z + (w - .5) * 1.5; if (u > .5) continue; pres(X, Y); const proche = Math.hypot(X - PISTE.X[Q.i], Y - PISTE.Z[Q.i]); if (proche > 15 || proche < 1.7) continue;
+  if (Z.aires.length) for (let x = Z.xa + 20; x < Z.xb - 20; x += 1.7) for (let z = Z.za + 20; z < Z.zb - 20; z += 1.7) { if (++nPas % 1500 === 0) yield; if (!PRES.has(cle(Math.floor(x / 16), Math.floor(z / 16)))) continue; const u = R(), v = R(), w = R(), X = x + (v - .5) * 1.5, Y = z + (w - .5) * 1.5; if (u > .5) continue; pres(X, Y); const proche = Math.hypot(X - PISTE.X[Q.i], Y - PISTE.Z[Q.i]); if (proche > 15 || proche < 1.7) continue;
     const a = Z.aireEn(X, Y, 3); if (!a || a.genre !== "foret") continue; const d = P.distDur(X, Y), nappe = fbm(X / 11 + 2, Y / 11 + 8); if (d < .55 || boitesPres(X, Y, .8)) continue;
     if (u < .006 && d > 1.2 && proche > 3.4 && libreA(X, Y, 1.7)) { semer(X, Y, 1.7); poser(w < .5 ? "tronc_couche" : "rocher_mousse", X, Y, v * 6.28, {r: 1.1, dur: d < 6, voir: proche < 6}); }
     else if (nappe > .5 && u < (nappe - .5) * 4.2 && libreA(X, Y, .62)) { semer(X, Y, .62); poser("fougere", X, Y, v * 6.28, {r: .5, ech: .7 + w * .6, libre: true}); }
     else if (u > .436 && u < .466 && d > 1.5 && proche > 2.6 && libreA(X, Y, 1.75)) { semer(X, Y, 1.75); poser("arbre_bois", X, Y, v * 6.28, {esp: a.esp, r: .45, couronne: 2.4, ech: .84 + w * .3, dur: d < 6, bois: true}); }
     else if (u > .466 && u < .486 && proche > 2.6 && libreA(X, Y, .95)) { semer(X, Y, .95); poser("buisson_bois", X, Y, v * 6.28, {r: .7, ech: .7 + w * .6, libre: true}); }
     else if (u > .488 && libreA(X, Y, 1)) { semer(X, Y, 1); poser("jeune_pousse", X, Y, v * 6.28, {r: .4, libre: true}); } }
+  yield;
   // 7. les passants et les Pokémon : près du chemin, jamais dessus
   const gens = (NIVEAU.peuple || []).filter(q => q.o === "habitant").map(q => q.nom), nums = (NIVEAU.peuple || []).filter(q => q.o === "pokemon").map(q => q.num); let kg = 0, dernier = -99;
   for (let i = 12; i < PISTE.N - 6; i++) { if (i - dernier < 26) continue; const a = PISTE.H[i], sg = R() < .5 ? -1 : 1; let saut = 0;
     for (const sd of [sg, -sg]) { const e = Z.velo ? tire(2.9, 4.8) : tire(2.1, 4.6), x = PISTE.X[i] + Math.cos(a) * e * sd, z = PISTE.Z[i] + Math.sin(a) * e * sd, n = P.nature(x, z); if (!degage(x, z, 1.5) || Z.eaux.length && (Z.champs(x, z).w < (n === "jardin" ? 2.4 : 1) || D.w < 9 && D.o < 7) || P.surPassage(x, z, 3) || !libreA(x, z, .9) || boitesPres(x, z, .7)) continue;
       if ((n === "trottoir" || n === "place") && gens.length && (!Z.velo || [[.6, 0], [-.6, 0], [0, .6], [0, -.6]].every(([u, w]) => P.nature(x + u, z + w) === n))) poser("habitant", x, z, 0, {nom: gens[kg++ % gens.length], r: .3, voir: true}); else if (n === "jardin" && nums.length && P.distDur(x, z) > .9) { const a = Z.aireEn(x, z), S = a ? sauvages(a.genre === "pre" ? "verger" : a.genre) : nums; if (!S.length || P.objets.some(q => q.haie && Math.hypot(q.x - x, q.z - z) < 4 && distBoite(boiteObjet(q), x, z) < .6)) continue; poser("pokemon", x, z, 0, {num: S[kg++ % S.length], r: .4, voir: true}); if (a) saut = 20; } else continue;
       semer(x, z, .9); dernier = i + saut + Math.floor(tire(-6, 8)); break; } }
+  yield;
   // ce qui est loin du parcours ne se voit que de loin : les petits objets n'y sont pas, les arbres y sont de simples silhouettes
   P.objets = P.objets.filter(q => { pres(q.x, q.z); const d = Math.hypot(q.x - PISTE.X[Q.i], q.z - PISTE.Z[Q.i]);
     if (Z.rame) { if (["maison_pente", "immeuble_pente", "magasin_pente"].includes(q.o)) { if (d > 74) return false; } else if (q.haie && d > 42 || q.o === "boite_lettres" && d > 26) return false; }   // (lot 3) au ras de l'eau, on ne voit pas la rue derrière les maisons
@@ -189,6 +203,7 @@ function remplirZone() {
 }
 
 /* ---- (étape 15, lot 2) ce qui borde l'eau et ce qui flotte : les ponts, le garde-corps et la promenade d'un quai, les roseaux et les saules d'un talus, péniches et barques, Pokémon de rivière ---- */
+function remplirZone() { const g = remplirZonePas(); while (!g.next().done); }
 function habillerEaux(poser, R, degage) {
   const P = PLAN, Z = P.zone, D = Z.D, tire = (a, b) => a + (b - a) * R(), bateaux = [], nums = ((NIVEAU.sauvages || {}).eau || {}).nums || [], loinDe = (x, z) => { pres(x, z); return Math.hypot(x - PISTE.X[Q.i], z - PISTE.Z[Q.i]); };
   const ponts = []; for (const v of Z.PORTS) for (const p of v.ponts) { const e = Z.enVoie(v, (p.a + p.b) / 2), rue = v.t > 0; ponts.push({x: e.x, z: e.z, r: (p.b - p.a) / 2 + v.hp});

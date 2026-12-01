@@ -239,7 +239,7 @@ body.au-menu .hud, body.au-menu #carte, body.au-menu #profil, body.au-menu #bSon
 #menu .m-barre { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(72,72,56,.2); display: none; }
 #menu .m-carte.on .m-barre { display: block; }
 #menu .m-barre.fini { display: none !important; }
-#menu .m-barre u { display: block; height: 100%; width: 0; background: #D83830; }
+#menu .m-barre u { display: block; height: 100%; width: 100%; background: #D83830; transform: scaleX(0); transform-origin: 0 50%; }
 #menu .m-creer { align-self: start; height: var(--hgo); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; padding: 0 .8em; text-align: center; background: #DDE4F8; font-size: 1.2em; }
 #menu .m-creer b { font-weight: normal; }
 #menu .m-creer small { font-size: .62em; }
@@ -274,7 +274,7 @@ body.au-menu .hud, body.au-menu #carte, body.au-menu #profil, body.au-menu #bSon
 #menu .m-depart { flex: none; display: flex; flex-direction: column; gap: 6px; }
 #menu .m-boutons { display: flex; gap: 10px; }
 #menu .m-go { position: relative; overflow: hidden; flex: 1; height: var(--hgo); display: flex; flex-direction: column; justify-content: center; align-items: center; background: #7A3A36; color: #fff; text-align: center; padding: 0 .6em; font-size: clamp(26px, 4.6vh, 42px); }
-#menu .m-go .m-plein { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #D83830; }
+#menu .m-go .m-plein { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: #D83830; transform: scaleX(0); transform-origin: 0 50%; }
 #menu .m-go.pret { background: #D83830; }
 #menu .m-go b, #menu .m-go small { position: relative; font-weight: normal; }
 #menu .m-go b { white-space: nowrap; }

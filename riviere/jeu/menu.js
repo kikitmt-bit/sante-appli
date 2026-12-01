@@ -268,10 +268,14 @@ function portraitCompagnon(cv) {
 function majMenuDepart() {
   const g = $("mGo"); if (!g || !MENU.ouvert) return;
   const part = CHANTIER.part, pret = CHANTIER.pret;
-  g.querySelector(".m-plein").style.width = Math.round(part * 100) + "%"; g.classList.toggle("pret", pret);
+  glisser(g.querySelector(".m-plein"), pret, part); g.classList.toggle("pret", pret);
   $("mGoTxt").textContent = pret ? "" : CHANTIER.depart ? "Départ dès que c'est prêt… " + Math.round(part * 100) + " %" : "Je prépare le circuit… " + Math.round(part * 100) + " %";
-  const c = document.querySelector("#menu .m-carte.on .m-barre u"); if (c) { c.style.width = Math.round(part * 100) + "%"; c.parentNode.classList.toggle("fini", pret); }
+  const c = document.querySelector("#menu .m-carte.on .m-barre u"); if (c) { glisser(c, pret, part); c.parentNode.classList.toggle("fini", pret); }
 }
+/* (1/12, Kiki : « une barre qui avance de manière régulière, qui ne se bloque pas ») la barre suit CHANTIER.part, que jeu.js fait avancer avec le
+   temps écoulé à chaque pause de la construction (environ 7 fois par seconde) ; pas d'animation du navigateur : sur l'écran du vélo, une barre
+   animée en continu ralentissait la construction d'un tiers (48,7 s → 65 s) */
+function glisser(el, pret, part) { if (el) el.style.transform = "scaleX(" + (pret ? 1 : part).toFixed(4) + ")"; }
 CHANTIER.suivis.push(majMenuDepart);
 
 /* ---- les feuilles : un réglage à la fois, par-dessus le menu ---- */

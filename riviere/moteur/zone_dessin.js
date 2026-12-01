@@ -9,7 +9,8 @@ const MAT_ZONE = PLAN && PLAN.zone ? new THREE.ShaderMaterial({uniforms: Object.
 const MAT_ZONE_PEINT = MAT_ZONE ? Object.assign(MAT_ZONE.clone(), {uniforms: MAT_ZONE.uniforms, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6}) : null;
 
 async function construireZone(cede) {   // cede : rendre la main toutes les 40 ms (le menu reste vivant pendant que le monde se construit derrière) ; le résultat est le même
-  const P = PLAN, Z = P.zone, D = Z.D, V = Z.voies; let tc = performance.now(); remplirZone();
+  const P = PLAN, Z = P.zone, D = Z.D, V = Z.voies; let tc = performance.now();
+  { const g = remplirZonePas(); let r; do { r = g.next(); if (!r.done && cede && performance.now() - tc > TRANCHE) { await cede(); tc = performance.now(); } } while (!r.done); }   // (1/12) la ville se remplit par morceaux : le menu se redessine entre deux
   const longue = !!NIVEAU.sorte, EAUX = Z.eaux.length > 0, lots = [new Map(), new Map(), new Map(), new Map()], morceau = (q, x, z) => { const M = lots[q], k = Math.floor(x / 64) + "," + Math.floor(z / 64); if (!M.has(k)) M.set(k, {p: [], n: [], t: [], u: []}); return M.get(k); };
   // (1/12) la pente d'un point (4 mesures du sol) gardée au point exact (même x, même z) : un point de la trame sert à plusieurs triangles
   const normale0 = (x, z) => Z.rame && Math.abs(Z.rampeEn(x, z)) < 1.3 ? [0, 1, 0] : nrm([(Z.sol(x - .7, z) - Z.sol(x + .7, z)) / 1.4, 1, (Z.sol(x, z - .7) - Z.sol(x, z + .7)) / 1.4]), NM = new Map(), NX0 = new Map(), normale = !EAUX ? (x, z) => { let m = NX0.get(x); if (!m) NX0.set(x, m = new Map()); let n = m.get(z); if (!n) m.set(z, n = normale0(x, z)); return n; } : (x, z) => { const k = Math.round((x - Z.xa) * 64) * 1048576 + Math.round((z - Z.za) * 64); let n = NM.get(k); if (!n) NM.set(k, n = normale0(x, z)); return n; };   // (lot 2b) au bord de l'eau, une normale demande quatre hauteurs : chaque sommet n'est calculé qu'une fois

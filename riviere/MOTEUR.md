@@ -1013,6 +1013,21 @@ du sol, ~10 s) demanderait un fichier de plusieurs Mo par circuit, une nouvelle 
 ~50 à ~40 s. La vraie piste pour ne plus attendre : partir pendant que la suite se construit (comme les longues routes par tronçons), à faire
 pour les villes.
 
+**La barre de chargement (1/12, Kiki : « une barre qui avance de manière régulière, qui ne se bloque pas, même si ça prend entre 30 s et
+1 min »)** : avant, chaque étape avait une part fixe datant du 17/11 : sur le vélo, le sol de la ville (25 s, la moitié du temps) comptait
+pour 2 % (58 → 60 %), et l'envoi à la carte graphique (5 à 12 s d'un bloc) restait à 99 %. Maintenant (`batirMonde`, jeu.js) :
+- chaque étape compte pour le temps qu'elle a pris en moyenne aux deux derniers chargements de la même sorte de circuit sur l'appareil
+  (`riviere_chantier_<zone|autre|troncons>[_leger]`) ; la première fois, `CHANTIER_ATTENDU` (mesuré sur le vélo ; le PC : trois fois plus vite) ;
+- pendant une étape, la part suit le temps écoulé (au rythme du temps jusqu'à 90 % de l'étape, puis de plus en plus doucement, sans s'arrêter),
+  mise à jour à chaque pause de la construction (~7 fois par seconde) ; `CHANTIER.etapes` = [nom, ms] ;
+- les longs blocs sans pause sont coupés : `remplirZone` est devenue un générateur (`remplirZonePas`, une pause entre ses parties et toutes
+  les 1 500 cases de ses deux balayages ; `remplirZone()` le fait d'un coup pour le contrôle sans dessin), `toutEnvoyer` envoie par paquets
+  de 40 maillages, la vérification finale et les adversaires sont une étape (« fin ») ;
+- **pas d'animation du navigateur** sur la barre : une barre animée en continu (transition CSS) ralentissait la construction d'un tiers sur le
+  vélo (48,7 s → 65 s).
+Sur le vélo : environ 2 % de plus chaque seconde de 0 à 92 %, puis 100 % ; le plus long blocage pendant la barre : 1,6 s (il reste 2,7 s
+à l'ouverture de la page, avant le menu). Monde identique au bit près (6 circuits).
+
 ## Le rendu plus réaliste (18/11, Kiki : « mi-pixel, mi un peu plus réaliste », à essayer)
 
 Trois interrupteurs, **éteints par défaut**, chacun à part : `REEL.lumiere`, `REEL.reflets`, `REEL.matieres` (`depart.js`). Le décor reste celui

@@ -256,10 +256,15 @@ function dessiner() { if (LOIN.length) majLoin();   // d'abord le ciel (sa propr
 /* (1/12) l'écran léger : tout le monde envoyé une fois à la carte graphique pendant le chargement (formes, images, shaders). Sinon chaque morceau part
    la première fois qu'il entre dans le champ, et sur l'écran du vélo un gros morceau de décor coûtait une à trois secondes à 7-20 images/s.
    Une image du monde entier, sans rien cacher ni rien couper, dans une cible de 4 × 4 pixels ; puis tout est remis comme avant. */
-function toutEnvoyer() {
-  const etat = []; scene.traverse(o => { etat.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+async function toutEnvoyer(cede) {   // (1/12, deuxième passe) par paquets de 40 maillages, une pause entre deux : la barre du menu avance au lieu de rester figée 5 à 8 s
+  const etat = [], M = []; scene.traverse(o => { etat.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; if (o.isMesh || o.isPoints || o.isLine) M.push(o); });
   const t = new THREE.WebGLRenderTarget(4, 4), m = camera.layers.mask, au = renderer.autoClear; camera.layers.enableAll();
-  renderer.setRenderTarget(t); renderer.render(scene, camera); renderer.setRenderTarget(null); camera.layers.mask = m; renderer.autoClear = au; t.dispose();
+  for (let k = 0; k < M.length; k += 40) {
+    for (let i = 0; i < M.length; i++) M[i].visible = i >= k && i < k + 40;
+    renderer.setRenderTarget(t); renderer.render(scene, camera); renderer.setRenderTarget(null);
+    if (cede) await cede();
+  }
+  camera.layers.mask = m; renderer.autoClear = au; t.dispose();
   for (const [o, v, f] of etat) { o.visible = v; o.frustumCulled = f; }
 }
 /* ce qui est « toi » : le vélo et son dresseur, le dresseur en sprite, ton Pokémon qui court à côté (pas dans l'eau : le nageur se mêle à la surface).

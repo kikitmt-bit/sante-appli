@@ -180,22 +180,37 @@ window.__image = () => { animerMonture(T, 0, S); cadrer(0, S, T); tronconsMaj(tr
 // tout simple, sans le monde ; le circuit choisi se construit derrière, invisible, par petites étapes (le menu reste vivant entre deux), et le
 // bouton « Commencer » se remplit au fur et à mesure (CHANTIER.part, de 0 à 1). Toucher « Commencer » avant la fin : ça part dès que c'est prêt.
 // Les vues de contrôle (?s=, ?fige, ?vue=, ?banc=1) attendent le monde derrière l'écran de chargement, comme avant.
-const CHANTIER = {pret: false, part: 0, ensuite: [], suivis: [], depart: null, ms: 0, etapes: []};   // etapes : [part, ms] de chaque étape (pour régler les parts)
+const CHANTIER = {pret: false, part: 0, ensuite: [], suivis: [], depart: null, ms: 0, etapes: [], vise: null};   // etapes : [nom, ms] de chaque étape ; vise : l'étape en cours {a, b, t, ms, id} (menu.js : la barre glisse vers b)
 window.__chantier = CHANTIER;
 function quandMonde(f) { if (CHANTIER.pret) return f(); CHANTIER.ensuite.push(f); }   // ce qui touche au monde (changer de Pokémon, d'adversaires…) attend qu'il soit là
 const pause0 = () => new Promise(r => { CHANTIER.bloc = Math.max(CHANTIER.bloc || 0, performance.now() - (CHANTIER.repris || performance.now())); let fait = false; const ok = () => { if (!fait) { fait = true; CHANTIER.repris = performance.now(); r(); } }; requestAnimationFrame(() => setTimeout(ok, 0)); setTimeout(ok, 80); });   // laisser l'écran se redessiner (la barre avance)
+/* (1/12, Kiki : « une barre qui avance de manière régulière, qui ne se bloque pas, même si ça prend entre 30 s et 1 min ») la part de chaque étape
+   = le temps qu'elle a pris au dernier chargement de la même sorte de circuit sur cet appareil (riviere_chantier_<sorte>), sinon ce qui a été
+   mesuré sur l'écran du vélo (le PC : trois fois plus vite). Pendant une étape, la barre glisse seule vers sa fin (menu.js : une transition que le
+   navigateur anime même quand le calcul ne rend pas la main) ; à chaque pause, le pourcentage suit le temps écoulé. */
+const CHANTIER_ATTENDU = {   // secondes sur l'écran du vélo (1/12)
+  zone: {terrain: 12, rives: .2, plan: 26, decor: 8, divers: .3, sprites: .5, faune: .2, envoi: 6, fin: .6},
+  autre: {terrain: 7, rives: .5, plan: .1, decor: 1.5, divers: .4, sprites: .5, faune: .2, envoi: 3, fin: .6},
+  troncons: {troncons: 3, divers: .4, sprites: .5, faune: .2, envoi: 3, fin: .6}};
 async function batirMonde() {
-  const vers = but => async () => { CHANTIER.part += (but - CHANTIER.part) * .1; for (const s of CHANTIER.suivis) s(CHANTIER.part); await pause0(); };   // pendant une longue étape, la barre avance doucement vers sa fin
-  const t0 = performance.now(), etape = async (f, part) => { const a = performance.now(); await f(); CHANTIER.etapes.push([part, Math.round(performance.now() - a)]); CHANTIER.part = part; for (const s of CHANTIER.suivis) s(part); await pause0(); };
-  // les parts : le temps que prend chaque étape (mesuré le 17/11 : le terrain la moitié, le décor un quart, sur la Baie de Carmin comme sur Céladopole)
-  if (TRONCONS) await etape(tronconsDemarrer, .45);   // (16/11, lot 3) une longue route : seulement ce qui entoure le départ, le reste au fil de la route (moteur/troncons.js)
-  else { await etape(() => construireTerrain(vers(.5)), .5); await etape(construireRives, .58); await etape(() => { construirePiste(); return construirePlan(vers(.6)); }, .6); await etape(() => construireDecor(vers(.88)), .88); }
-  await etape(() => { construireMassif(); construirePonts(); construireTunnels(); construireLointain(); construireAmbiance(); }, .91);
-  await etape(construireSprites, .98); await etape(() => { construireFaune(); construireRencontres(); construireFourches(); construireOmbres(); }, .99);
-  if (LEGER) { herosAPart(); toutEnvoyer(); }   // (1/12) l'écran léger : formes, images et shaders envoyés à la carte graphique au chargement (rendu.js)
-  window.__pret = CHANTIER.ms = Math.round(performance.now() - t0); if (VUE.mode !== "jeu") window.__vue(VUE.mode);
-  const v = verifier(); if (!v.ok) console.warn("Niveau à revoir :\n" + v.erreurs.join("\n"));
-  $("hTour").hidden = false; construireProfil(); await preparerRivaux(); $("lVit").textContent = MACHINE.affiche === "kmh" ? "VITESSE" : "ALLURE"; $("uVit").textContent = MACHINE.affiche === "kmh" ? "km/h" : "/500 m";
+  const sorte = TRONCONS ? "troncons" : typeof PLAN !== "undefined" && PLAN && PLAN.zone ? "zone" : "autre", cle = "riviere_chantier_" + sorte + (LEGER ? "_leger" : "");
+  const noms = Object.keys(CHANTIER_ATTENDU[sorte]).filter(n => n !== "envoi" || LEGER), lu = lireReglage(cle, null), dur = {}, mes = {};
+  for (const n of noms) dur[n] = Math.max(60, lu && typeof lu[n] === "number" ? lu[n] : CHANTIER_ATTENDU[sorte][n] * 1000 / (LEGER ? 1 : 3));
+  const total = noms.reduce((t, n) => t + dur[n], 0); let fait = 0;
+  const signaler = p => { CHANTIER.part = Math.max(CHANTIER.part, Math.min(1, p)); for (const s of CHANTIER.suivis) s(CHANTIER.part); };
+  const avance = u => u < .9 ? u : .9 + .1 * (1 - Math.exp((.9 - u) / .3));   // au rythme du temps jusqu'à 90 % de l'étape, puis de plus en plus doucement, sans jamais s'arrêter ni la dépasser
+  const cede = async () => { const v = CHANTIER.vise; if (v) signaler(v.a + (v.b - v.a) * avance((performance.now() - v.t) / v.ms)); await pause0(); };   // pendant une longue étape : la part suit le temps écoulé
+  const t0 = performance.now(), etape = async (f, nom) => {
+    const a = fait / total, b = (fait + dur[nom]) / total, t = performance.now(); CHANTIER.vise = {a, b, t, ms: dur[nom], id: (CHANTIER.vise ? CHANTIER.vise.id : 0) + 1}; signaler(a);
+    await f(); const ms = Math.round(performance.now() - t); mes[nom] = lu && typeof lu[nom] === "number" ? Math.round((lu[nom] + ms) / 2) : ms; CHANTIER.etapes.push([nom, ms]); fait += dur[nom]; signaler(b); await pause0(); };   // (mes : la moyenne avec la fois d'avant ; l'envoi à la carte graphique varie du simple au triple)
+  if (TRONCONS) await etape(tronconsDemarrer, "troncons");   // (16/11, lot 3) une longue route : seulement ce qui entoure le départ, le reste au fil de la route (moteur/troncons.js)
+  else { await etape(() => construireTerrain(cede), "terrain"); await etape(construireRives, "rives"); await etape(() => { construirePiste(); return construirePlan(cede); }, "plan"); await etape(() => construireDecor(cede), "decor"); }
+  await etape(() => { construireMassif(); construirePonts(); construireTunnels(); construireLointain(); construireAmbiance(); }, "divers");
+  await etape(construireSprites, "sprites"); await etape(() => { construireFaune(); construireRencontres(); construireFourches(); construireOmbres(); }, "faune");
+  if (LEGER) await etape(async () => { herosAPart(); await toutEnvoyer(cede); }, "envoi");   // (1/12) l'écran léger : formes, images et shaders envoyés à la carte graphique au chargement, par paquets (rendu.js)
+  await etape(async () => { const v = verifier(); if (!v.ok) console.warn("Niveau à revoir :\n" + v.erreurs.join("\n")); $("hTour").hidden = false; construireProfil(); await preparerRivaux(); }, "fin");   // (la barre ne reste plus à 100 % pendant ces dernières choses)
+  ecrireReglage(cle, mes);
+  window.__pret = CHANTIER.ms = Math.round(performance.now() - t0); if (VUE.mode !== "jeu") window.__vue(VUE.mode); $("lVit").textContent = MACHINE.affiche === "kmh" ? "VITESSE" : "ALLURE"; $("uVit").textContent = MACHINE.affiche === "kmh" ? "km/h" : "/500 m";
   majAuto(); majSon(); requestAnimationFrame(boucle);
   CHANTIER.pret = true; CHANTIER.part = 1; for (const s of CHANTIER.suivis) s(1);
   for (const f of CHANTIER.ensuite.splice(0)) { try { await f(); } catch (e) { console.error(e); } }
