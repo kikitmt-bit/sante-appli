@@ -11,5 +11,5 @@ export JAVA_HOME='C:\Users\kikit\Android\jdk17' NDK_VERSION=26.3.11579264
 mkdir -p app/src/main/jniLibs/armeabi-v7a
 "$A/sdk/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/windows-x86_64/bin/armv7a-linux-androideabi21-clang.cmd" -O2 -Wall \
   -o app/src/main/jniLibs/armeabi-v7a/libobserve.so app/src/main/jni/observe.c
-"$A/gradle-8.9/bin/gradle.bat" --no-daemon -q :app:assembleEssaiDebug "$@"
-ls -la app/build/outputs/apk/essai/debug/*.apk
+"$A/gradle-8.9/bin/gradle.bat" --no-daemon -q :app:assembleEssaiDebug :cast:assembleDebug "$@"
+ls -la app/build/outputs/apk/essai/debug/*.apk cast/build/outputs/apk/debug/*.apk   # cast = le lanceur de l'icône télé (com.boqun.aircast)

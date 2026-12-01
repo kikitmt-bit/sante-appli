@@ -48,7 +48,9 @@ public class Lanceur extends Activity {
         tout.addView(sous);
 
         for (final String[] a : APPLIS) bouton(tout, a[0], new View.OnClickListener() { public void onClick(View v) { lancer(a[1], a[0]); } });
-        bouton(tout, "Pathetico sur le vélo (Chrome)", new View.OnClickListener() { public void onClick(View v) { chrome(); } });
+        bouton(tout, "Pathetico sur le vélo (Chrome)", new View.OnClickListener() { public void onClick(View v) { chrome(PATHETICO); } });
+        // (1/12, étape 1 du plan) « Tester le vélo » : chiffres en direct, ordres à la main, journal (jeu/velo_test.js)
+        bouton(tout, "Tester le vélo (Chrome)", new View.OnClickListener() { public void onClick(View v) { chrome(PATHETICO + "&test_velo=1"); } });
         bouton(tout, "Retour", new View.OnClickListener() { public void onClick(View v) { finish(); } });
 
         message = new TextView(this);
@@ -66,8 +68,8 @@ public class Lanceur extends Activity {
         startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
-    void chrome() {
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(PATHETICO)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    void chrome(String adresse) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(adresse)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try { startActivity(new Intent(i).setPackage("com.android.chrome")); }
         catch (Exception e) {
             try { startActivity(i); } catch (Exception e2) { message.setText("Pas de navigateur pour ouvrir Pathetico."); }

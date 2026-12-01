@@ -12,9 +12,9 @@ android {
     defaultConfig {
         applicationId = "com.boqun.aircast"
         minSdk = 21
-        targetSdk = 28
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "lanceur " + (System.getenv("GITHUB_RUN_NUMBER") ?: "local")
+        targetSdk = 34   // (1/12) à 28, Google Play Protect bloque l'installation sur l'écran du vélo (« conçue pour une version plus ancienne d'Android »)
+        versionCode = (System.getenv("VERSION_CODE") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()   // VERSION_CODE : fabriquer.sh (le PC)
+        versionName = "lanceur " + (System.getenv("VERSION_NAME") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "local")
     }
     signingConfigs {
         create("essai") {

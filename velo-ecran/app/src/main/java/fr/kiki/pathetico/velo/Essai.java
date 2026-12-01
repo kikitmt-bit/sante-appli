@@ -185,10 +185,14 @@ public class Essai extends Activity {
         relireJournal();
         String version = "?";
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { }
-        noter("· APPLI OUVERTE (v32," + version + ", programme " + android.os.Process.myPid() + ")");
+        noter("· APPLI OUVERTE (v33, " + version + ", programme " + android.os.Process.myPid() + ")");
         majChiffres();
         ui.post(new Runnable() { public void run() { majChiffres(); majCable(); ui.postDelayed(this, 1000); } });
         chercherPorts();
+        // (v33, 1/12, étape 1 du plan) lancée depuis le PC par ADB (« am start -S -n …/.Essai --ei observer 1200 ») : l'observation
+        // d'iConsole+ part toute seule, pour la durée demandée en secondes ; Claude relit files/observe.txt par ADB
+        int obs = getIntent().getIntExtra("observer", 0);
+        if (obs > 0) { getIntent().removeExtra("observer"); observer(Math.min(obs, 3600)); }
     }
 
     @Override
@@ -701,9 +705,10 @@ public class Essai extends Activity {
        le groupe de l'appli : il survit à sa mort. Rien ne part tout seul (ça ouvrait Chrome en pleine séance) : en revenant dans
        l'appli, son bilan s'écrit dans le journal, puis « Envoyer le journal à Claude ». */
     static final int DUREE_OBSERVATION = 180;   // (v23) 3 min : le temps de relier le téléphone à la page FTMS
-    void observer() {
+    void observer() { observer(DUREE_OBSERVATION); }
+    void observer(final int secondes) {
         fermer();
-        etat("Observation lancée (3 min) : va dans iConsole+ (séance, ou page FTMS avec la pente changée par le téléphone). Reviens ici par ES Explorateur, puis « Envoyer le journal ».");
+        etat("Observation lancée (" + (secondes / 60) + " min) : va dans iConsole+ (séance, ou page FTMS avec la pente changée par le téléphone). Reviens ici par ES Explorateur, puis « Envoyer le journal ».");
         noter("· OBSERVATION : notre appli a lâché le câble. Va dans iConsole+ (bouton accueil), ouvre la page Média une seconde (iConsole+ y "
             + "réécoute le câble), lance une séance (+ et − du guidon) ou la page FTMS (pente changée par le téléphone : « Tester le vélo »), pédale. Reviens ici par "
             + "ES Explorateur (pas par la tuile KINOMAP) et touche « Envoyer le journal à Claude ».");
@@ -712,7 +717,7 @@ public class Essai extends Activity {
             String p = ps.isEmpty() ? "" : ps.get(0).trim().split("\\s+")[0];
             noter("· pid d'iConsole+ : « " + p + " » (ps : " + android.text.TextUtils.join(" | ", ps) + ")");
             if (!p.matches("\\d+")) { noter("! iConsole+ ne tourne pas : ouvre-le une fois, puis recommence"); etat("iConsole+ ne tourne pas : ouvre-le une fois, puis recommence."); return; }
-            lancerObserve(p, DUREE_OBSERVATION, null, "observe.txt");
+            lancerObserve(p, secondes, null, "observe.txt");
         } }, "observation").start();
     }
 
