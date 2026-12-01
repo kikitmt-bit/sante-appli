@@ -51,5 +51,5 @@ contient l'APK, adresse `http://192.168.0.35:8790/<nom>.apk` dans le navigateur 
 
 L'écran n'a que 1,8 Go de mémoire (43 Mo libres avant, il débordait déjà sur le disque). Désactivées, pas effacées
 (`pm disable-user --user 0 <paquet>`) : Instagram (`com.instagram.android`), Facebook (`com.facebook.katana`), Prime Video
-(`com.amazon.avod.thirdpartyclient`), ES Explorateur (`com.estrongs.android.pop`), Android Auto (`com.google.android.projection.gearhead`).
-Après : 143 Mo libres, ~990 Mo disponibles. YouTube gardé. Les remettre : `pm enable <paquet>`.
+(`com.amazon.avod.thirdpartyclient`), ES Explorateur (`com.estrongs.android.pop`), Android Auto (`com.google.android.projection.gearhead`), puis YouTube (`com.google.android.youtube`, Kiki : il passera par
+Chrome ou son propre APK). Après : 190 Mo libres, ~1 Go disponible. Les remettre : `pm enable <paquet>`.
