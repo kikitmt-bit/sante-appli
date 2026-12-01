@@ -209,4 +209,9 @@ un essai trop lent à faire). L'atelier ADB et une conversation par étape compt
   Le rapport de séance (parti tout seul à la fin) porte le câble : ses arrêts mesurés et, chaque seconde, `cable_tours`, `cable_cadence`,
   `cable_arret`, `cable_age`. Séances du vélo envoyées par Pathetico : chemin vérifié le 1/12 (6 séances des 29-30/11 rangées, écran du vélo
   reconnu et inscrit).
+- **La fluidité sur l'écran du vélo (1/12, à côté du plan)** : mesurée sur place (Chrome du vélo par DevTools) : c'est la carte graphique
+  (Mali-G52 MC2) qui freine, par la quantité de monde à dessiner. **L'écran léger** (`LEGER`, reconnu tout seul, `?leger=0|1`) : 30 images/s
+  visées, sans ombres portées ni forêt en masse, image un cran moins fine, brume à 260 m, HUD 10 fois/s. Même course : avant 26 en moyenne
+  (19 à 32, à-coups de 86 ms), après 28, collé à 29-30. Reste lent : la construction du monde (~55 s). Détail : `riviere/MOTEUR.md`,
+  « L'écran léger ». Pas encore vu par Kiki sur le vélo.
 - Étapes 3 à 6 : à faire. Prochaine : l'étape 3 (l'écran d'accueil du vélo).

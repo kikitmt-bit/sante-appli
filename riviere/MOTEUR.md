@@ -944,6 +944,29 @@ vue ; ils reviennent quand tout va bien. Coût mesuré le 15/11 sur ce PC (image
 7,5 ms avec (mesures bruitées dans le panneau de Claude : le vrai verdict est `?banc=1` sur la tablette, avec puis sans).
 Essais : `?effets=0`, `?effets=ombres`, `?meteo=vent`, `?heure=soir` (ombres longues), `OMBRES.images` (cartes refaites), `MONDE.masse`.
 
+## L'écran léger (1/12, l'écran du vélo DKN)
+
+L'écran du vélo (MT8168, 4 petits cœurs, carte graphique Mali-G52 MC2, Chrome 158) faisait 20 à 33 images/s, la tablette 60. Mesuré sur
+place (Chrome du vélo piloté depuis le PC, `?banc=20`, circuit du jour vélo et « La boucle des Quais ») :
+- **la carte graphique freine, par la quantité de monde** : sans le monde, 56 images/s ; en couleur unie partout, 45 au plus ; une image
+  2,6 fois plus petite ne donne que +34 % ; ombres portées +4 images/s, forêt en masse +2, vue à 260 m +4, contour +1 ;
+- le processeur : ~25 ms par image sur 47, dont le dessin 12 ms (1 537 maillages, dont 1 325 morceaux immobiles du monde), le HUD 4,5 ms
+  (+ 3 mises en page complètes par image : `majCarte` et `majProfil` relisaient la largeur de leur canevas juste après les chiffres),
+  les ombres 2,5 ms ;
+- la construction du monde prend 50 à 67 s sur cet écran (10 s sur le PC).
+
+Alors **`LEGER`** (`moteur/depart.js`), reconnu tout seul d'après la carte graphique (Mali-G31/G51/G52, G57 et G68 à 1 ou 2 cœurs, Mali-T,
+PowerVR, Adreno 3xx à 5xx) ; `?leger=1`, `?leger=0`, ou `riviere_leger` = 1 ou 0 sur la machine : vise **30 images/s qui tiennent** (au lieu
+de 20 à 33 en dents de scie), sans ombres portées ni forêt en masse (les shaders ne les portent même pas ; `?effets=1` les remet pour
+comparer), une image d'un cran moins fine (`FINESSE.cran` = 1 : 360 pixels de haut en plein écran sur le vélo, 323 avec la barre de
+Chrome) et la brume à 260 m au lieu de 400 dès le départ (la qualité peut encore baisser), HUD récrit 10 fois par seconde. Pour tous :
+la carte et le profil ne relisent leur taille qu'une image sur 30 (plus de mise en page forcée).
+
+Résultat sur le vélo (même course de 75 s, faux vélo, circuit du jour) : avant, 26,4 images/s en moyenne, de 19 à 32, image la plus lente
+86 ms ; après, 28 en moyenne, collé à 29-30 presque tout le temps, plus bas 21, plus lente 35-52 ms. Les petits creux qui restent tombent
+quand un Pokémon de la faune est téléchargé en approchant, ou qu'un objet neuf est dessiné pour la première fois (shader à compiler).
+Le seul ralentissement sans remède ici : la construction du monde, ~55 s sur cet écran.
+
 ## Le rendu plus réaliste (18/11, Kiki : « mi-pixel, mi un peu plus réaliste », à essayer)
 
 Trois interrupteurs, **éteints par défaut**, chacun à part : `REEL.lumiere`, `REEL.reflets`, `REEL.matieres` (`depart.js`). Le décor reste celui
@@ -1082,6 +1105,7 @@ Le circuit du jour a une fourche deux jours sur cinq (`jour.options`, jamais dan
 | `?troncons=1`, `?troncons=0`, `?rayon=700`, `__troncons()`, `tronconsMaj(true)` | un parcours ouvert construit par tronçons (ou d'un bloc), un autre rayon, l'état des tronçons, tout finir tout de suite |
 | `?banc=1` | le banc de mesure : un tour tout seul, puis le verdict de la machine |
 | `?surface=terre`, `?machine=elliptique`, `?machine=velo`, `?eco=1` | le circuit sur la terre, une autre machine, 30 images par seconde |
+| `?leger=1`, `?leger=0` | l'écran léger (petite carte graphique, reconnu tout seul) : 30 images/s, sans ombres ni forêt en masse, image un cran moins fine, vue à 260 m, HUD 10 fois par seconde |
 | `?vitrine=1`, `?tenue=Peau,Casquette,Veste,Pantalon`, `?habits=casquette,sac,short` | à vélo : la caméra tourne autour du cycliste ; une autre tenue (noms de la carte du dresseur) ; des habits de la garde-robe |
 | `?dresseur=A\|B\|C`, `?essais=1`, `?regard=180` | à vélo 3D : une autre version du dresseur (B par défaut) ; les boutons des versions et la planche ; la caméra fixe autour du vélo |
 | `?heure=nuit&meteo=pluie`, `__ambiance(h, m)` | une ambiance |

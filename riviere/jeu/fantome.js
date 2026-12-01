@@ -64,7 +64,8 @@ function construireCarte() {
 }
 function majCarte() {
   const cv = $("carte"); if (!cv || cv.hidden) return;
-  if (!CARTE.fond || Math.abs(Math.round(cv.clientWidth * devicePixelRatio) - CARTE.taille) > 2) construireCarte(); if (!CARTE.fond) return;
+  // (1/12) la taille n'est relue qu'une fois sur 30 : la lire juste après que le HUD a changé ses chiffres forçait Chrome à refaire toute la mise en page, à chaque image
+  if (!CARTE.fond || (CARTE.vu = (CARTE.vu || 0) + 1) % 30 === 0 && Math.abs(Math.round(cv.clientWidth * devicePixelRatio) - CARTE.taille) > 2) construireCarte(); if (!CARTE.fond) return;
   const c = cv.getContext("2d"), px = CARTE.taille; c.clearRect(0, 0, px, px); c.drawImage(CARTE.fond, 0, 0); c.imageSmoothingEnabled = false;
   const icone = (s, alpha) => { const a = at(s), x = a.x * CARTE.k + CARTE.ox, z = a.z * CARTE.k + CARTE.oz, t = px * .16;
     if (nageur) { const pl = nageur.pl, b = pl.boite(0), w = b.x1 - b.x0, hh = b.y1 - b.y0, k = t / Math.max(w, hh); c.globalAlpha = alpha;

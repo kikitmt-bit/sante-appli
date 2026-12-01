@@ -61,6 +61,18 @@ function relancer() {
    Allumés partout, sauf là où quelqu'un dit non, dans cet ordre : la région ("effets": false, ou {"ombres": false}), le circuit (de même :
    kanto-1km dit false, il reste identique à l'œil), le choix du menu gardé sur la machine (riviere_effets = "0"), et enfin l'adresse :
    ?effets=0 (aucun), ?effets=1 (tous, même sur un circuit qui dit non : pour comparer), ?effets=eau,vent (seulement ceux-là). */
+/* ---- l'écran léger (1/12) : une petite carte graphique, comme l'écran du vélo DKN (Mali-G52 MC2 : 20 à 33 images/s, contre 60 sur la tablette).
+   Mesuré sur le vélo : c'est la quantité de monde à dessiner qui coûte (même en couleur unie, 45 images/s au plus), pas la taille de l'image.
+   Alors on vise 30 images/s qui tiennent (plus régulier que 20 à 33), sans ombres portées ni forêt en masse dès le départ, une vue un peu
+   plus courte et le HUD 10 fois par seconde (jeu.js). Reconnu tout seul ; l'adresse passe devant (?leger=1, ?leger=0), puis le réglage gardé
+   sur la machine (riviere_leger = 1 ou 0). */
+const LEGER = (() => {
+  const a = ARGS.get("leger"); if (a === "1" || a === "0") return a === "1";
+  const g = String(lireReglage("riviere_leger", "")); if (g === "1" || g === "0") return g === "1";
+  try { const gl = document.createElement("canvas").getContext("webgl"), e = gl && gl.getExtension("WEBGL_debug_renderer_info"), r = e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : "";
+    const x = gl && gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext();
+    return /Mali-(G31|G51|G52|G57 MC[12]|G68 MC[12]|T\d)|PowerVR|Adreno ?\(TM\) ?[345]\d\d/i.test(r); } catch (e) { return false; }
+})();
 const EFFETS_NOMS = ["eau", "vent", "foret", "ombres"];
 const EFFETS = (() => {
   const o = {}, tous = v => { for (const k of EFFETS_NOMS) o[k] = v; };
@@ -68,6 +80,7 @@ const EFFETS = (() => {
   tous(true); dire(BIOME.effets); dire(NIVEAU.effets);
   o.circuit = EFFETS_NOMS.some(k => o[k]);   // ce circuit en a-t-il ? (le menu le dit)
   if (lireReglage("riviere_effets", "1") === "0") tous(false);
+  if (LEGER) o.ombres = o.foret = false;   // l'écran léger : les deux effets les plus chers (une 2e passe de tout le décor ; des milliers d'arbres)
   const a = ARGS.get("effets");
   if (a === "0") tous(false); else if (a === "1") tous(true); else if (a) { const l = a.split(","); for (const k of EFFETS_NOMS) o[k] = l.includes(k); }
   return o;

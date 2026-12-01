@@ -63,7 +63,7 @@ function majPenteVelo() {
 function majProfil() {
   if (MACHINE.physique && S.mode) majPenteVelo();
   if (!PROFIL.ok) return;
-  const cv = $("profil"); if (!PROFIL.fond || Math.abs(Math.round(cv.clientWidth * devicePixelRatio) - PROFIL.l) > 2) construireProfil(); if (!PROFIL.fond) return;
+  const cv = $("profil"); if (!PROFIL.fond || (PROFIL.vu = (PROFIL.vu || 0) + 1) % 30 === 0 && Math.abs(Math.round(cv.clientWidth * devicePixelRatio) - PROFIL.l) > 2) construireProfil(); if (!PROFIL.fond) return;   // (1/12) la taille relue une fois sur 30 seulement (voir majCarte)
   const c = cv.getContext("2d"), {l, h} = PROFIL; c.clearRect(0, 0, l, h); c.drawImage(PROFIL.fond, 0, 0);
   const point = (s, couleur, r) => { const i = idx(s); c.fillStyle = "#1B2440"; c.beginPath(); c.arc(PROFIL.X(sLigne(i)), PROFIL.Y(PISTE.Y[i]), r + h * .035, 0, 7); c.fill(); c.fillStyle = couleur; c.beginPath(); c.arc(PROFIL.X(sLigne(i)), PROFIL.Y(PISTE.Y[i]), r, 0, 7); c.fill(); };
   for (const r of RIVAUX.liste) if (RIVAUX.t0 !== null) point(r.s, r.couleur, h * .05);

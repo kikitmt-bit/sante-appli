@@ -6,7 +6,7 @@
 // L'image fait exactement « l'écran divisé par un nombre entier » (2 sur la tablette : 800 pixels de haut ; 2 sur un téléphone en
 // paysage : 720) : tous les pixels ont la même taille à l'écran. Si la machine peine, on divise par un cran de plus (jeu.js). ?h= impose la hauteur.
 let HAUT = 432;
-const FINESSE = {cran: 0};   // crans de finesse retirés parce que la machine peine
+const FINESSE = {cran: LEGER ? 1 : 0};   // crans de finesse retirés parce que la machine peine (l'écran léger, depart.js, part d'un cran plus bas : 360 pixels de haut sur l'écran du vélo)
 function tailleImage() {
   const dpr = devicePixelRatio || 1, w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), asp = clamp(w / h, .4, 2.6), court = Math.min(w, h) * dpr;
   let petit;

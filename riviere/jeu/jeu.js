@@ -56,9 +56,10 @@ function hud() {
 
 /* ---- la qualité qui s'adapte : si la machine peine, une image un peu moins fine puis une vue un peu moins longue, tour à tour.
    Si baisser ne change rien (l'écran est bridé, par exemple en économie d'énergie), on remet et on n'insiste pas ; quand tout va bien, on remonte. ---- */
-const IMAGES_MAX = PARAMS.has("eco") ? 30 : 60;   // jamais plus (un téléphone à 120 images/s chaufferait pour rien) ; ?eco=1 : 30
+const IMAGES_MAX = PARAMS.has("eco") || LEGER ? 30 : 60;   // jamais plus (un téléphone à 120 images/s chaufferait pour rien) ; ?eco=1 ou l'écran léger (depart.js) : 30
 const QUALITE = {crans: [], bas: 0, haut: 0, essai: null, gel: 0, bloque: 0, vains: {}};   // vains : les effets qu'il n'a servi à rien de couper (on ne réessaie pas)
 function porter(b1) { VISION.b1 = b1; camera.far = b1 + 20; camera.updateProjectionMatrix(); POST.mat.uniforms.uF.value = camera.far; }   // voir moins loin (la brume se rapproche d'autant) : moins de décor à dessiner
+if (LEGER) porter(260);   // l'écran léger : la brume plus près dès le départ (+4 images/s sur le vélo) ; la qualité peut encore baisser jusqu'à 220
 function cran(nom, sens) { if (nom === "ombres") couperOmbres(sens > 0); else if (nom === "foret") { for (const m of MONDE.foret) m.visible = sens < 0; OMBRES.cle = ""; } else if (nom === "finesse") { FINESSE.cran += sens; tailleEcran(); } else porter(VISION.b1 * (sens > 0 ? .82 : 1 / .82)); }
 function regler(ips) {   // une fois par seconde
   const q = QUALITE;
@@ -81,7 +82,7 @@ function regler(ips) {   // une fois par seconde
   } else if (q.haut >= 20 && q.crans.length && !q.bloque) { const nom = q.crans.pop(); cran(nom, -1); q.essai = {nom, sens: -1, attente: 3}; q.haut = 0; }
 }
 
-let T = 0, dernier = performance.now(); const FPS = {n: 0, t: 0, v: 0, pire: 0};
+let T = 0, dernier = performance.now(), hudT = 0; const FPS = {n: 0, t: 0, v: 0, pire: 0};   // hudT : l'écran léger récrit le HUD 10 fois par seconde (sur le vélo, ~4 ms par image de gagnées, plus la mise en page)
 function boucle(now) {
   requestAnimationFrame(boucle);
   if (MENU.ouvert && !FILM.actif && !(BANC && !BANC.fini)) { dernier = now; return; }   // (17/11) le menu cache tout : rien à dessiner derrière
@@ -112,7 +113,7 @@ function boucle(now) {
   if (!FILM.actif) { effortMaj(vraiDt); fourchesMaj(); animerFantome(T); animerRivaux(T, vraiDt); }
   rencontresMaj(T, da); animerGouttes(da); animerDecor(T); animerLointain(T); raretesMaj(da, S);   // (17/11) un avion, une montgolfière… très rarement (raretes.js)
   sonMaj(S.s, !!tunnel);
-  effetsMaj(T, AMB.m, AMB.nuit); dessiner(); if (!FILM.actif) hud();
+  effetsMaj(T, AMB.m, AMB.nuit); dessiner(); if (!FILM.actif && (!LEGER || now - hudT > 95)) { hudT = now; hud(); }
   if (BANC && !BANC.fini) bancImage(ecoule);
   FPS.n++; FPS.t += vraiDt; if (ecoule < .5) FPS.pire = Math.max(FPS.pire, ecoule * 1000);   // (la page cachée puis revenue ne compte pas comme un à-coup)
   if (FPS.t >= 1) {
