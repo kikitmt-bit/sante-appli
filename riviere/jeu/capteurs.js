@@ -428,7 +428,9 @@ function journalJambes(pente, p) {
   const r = x => Math.round(x), d = x => Math.round(x * 10) / 10;
   J.lignes.push([t, d(BT.cadence || 0), BT.braquet, d(BT.v * 3.6), d(pente * 100), d(J.pr * 100), r(J.pc), r(BT.puissance || 0), r(J.pf), BT.resistance === null ? "" : BT.resistance,
     BT.pente === null ? "" : d(BT.pente / 100), d(p), Math.round(J.gain * 100) / 100, J.engage ? 1 : 0, Math.round(J.accroche * 100) / 100, d((BT.vitesse || 0) * 3.6),
-    BT.figee ? 1 : 0, BT.nRep || 0, BT.distance === null ? "" : BT.distance, (BT.brutVelo || "").replace(/ /g, ""), d((J.pa || 0) * 100), r(J.pref), J.elan ? 1 : 0].join(";"));
+    BT.figee ? 1 : 0, BT.nRep || 0, BT.distance === null ? "" : BT.distance, (BT.brutVelo || "").replace(/ /g, ""), d((J.pa || 0) * 100), r(J.pref), J.elan ? 1 : 0,
+    // (1/12, étape 2) le câble à côté du Bluetooth : ses tours de pédale, sa cadence, arrêté ou non, l'âge de sa dernière trame (vide hors de l'écran du vélo)
+    CABLE.tours === null ? "" : CABLE.tours, CABLE.tours === null ? "" : CABLE.cad, CABLE.tours === null ? "" : (CABLE.arret ? 1 : 0), CABLE.vu ? d((performance.now() - CABLE.vu) / 1000) : ""].join(";"));
   if (J.lignes.length > 4000) J.lignes.shift();
   if (t % 30 === 0) ecrireReglage("riviere_velo_gain", Math.round(J.gain * 100) / 100);
   if (t % 60 === 0 && J.lignes.length >= 20) try { localStorage.setItem("riviere_rapport_velo", rapportVelo()); } catch (e) {}   // une copie de secours
@@ -443,7 +445,8 @@ function rapportVelo() {
     "temps par vitesse (s) : " + Object.keys(parVit).sort((a, b) => a - b).map(k => k + "=" + parVit[k]).join(" "),
     "ordres au vélo : " + STATS_ORDRES.envoyes + " envoyés, " + STATS_ORDRES.ok + " d'accord, " + STATS_ORDRES.refus + " refusés, " + STATS_ORDRES.sansReponse + " sans réponse, " + STATS_ORDRES.echecs + " ratés, " + STATS_ORDRES.relances + " relances (niveau coincé)",
     "écart moyen watts mesurés / visés (en pédalant) : " + ecart + " % · roue libre en pédalant " + L.filter(l => l[1] > 15 && l[14] < .5).length + " s · niveau " + (niv.length ? Math.min(...niv) + " à " + Math.max(...niv) : "?"),
-    "", "JOURNAL DU BLUETOOTH (les 300 dernières lignes)", ...BT.journal, "", "t;cadence;vitesse;kmh;pente;pente_ressentie;watts_vises;watts;watts_lisses;niveau;pente_envoyee;pente_calculee;gain;engage;accroche;kmh_velo;arret_repere;repetitions;distance_velo;trame;pente_anticipee;effort_habituel;elan", ...J.lignes].join("\n");
+    "câble du vélo : " + etatCable() + " · arrêts (après le dernier tour) : " + (CABLE.arrets.length ? CABLE.arrets.map(x => "câble " + x.cable.toFixed(1) + " / BT " + (x.bt === null ? "—" : x.bt.toFixed(1)) + " / 0 " + (x.zero === null ? "—" : x.zero.toFixed(1)) + " (" + x.cadAvant + " tr/min)").join(" · ") : "aucun"),
+    "", "JOURNAL DU BLUETOOTH (les 300 dernières lignes)", ...BT.journal, "", "t;cadence;vitesse;kmh;pente;pente_ressentie;watts_vises;watts;watts_lisses;niveau;pente_envoyee;pente_calculee;gain;engage;accroche;kmh_velo;arret_repere;repetitions;distance_velo;trame;pente_anticipee;effort_habituel;elan;cable_tours;cable_cadence;cable_arret;cable_age", ...J.lignes].join("\n");
 }
 /* à la fin de la séance : le rapport part au dépôt privé (Pathetico sur Cloudflare, page `/api/fichier`, Kiki seul), sinon il se copie.
    (30/11, 4e essai : Kiki a oublié de toucher le bouton, le rapport était perdu) il part désormais TOUT SEUL quand la séance est enregistrée ou

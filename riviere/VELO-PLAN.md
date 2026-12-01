@@ -206,4 +206,7 @@ un essai trop lent à faire). L'atelier ADB et une conversation par étape compt
   souvient ; (2) si la page s'ouvre avant l'autorisation, le jeu réessaie seul toutes les 3 s ; (3) une redirection `adb reverse` sur la
   porte 8781 empêche le programme du câble de démarrer. Journal du câble : `adb shell cat /data/local/tmp/cable.txt` ; flux :
   `adb forward tcp:8781 tcp:8781` puis `curl -N http://127.0.0.1:8781/flux`.
+  Le rapport de séance (parti tout seul à la fin) porte le câble : ses arrêts mesurés et, chaque seconde, `cable_tours`, `cable_cadence`,
+  `cable_arret`, `cable_age`. Séances du vélo envoyées par Pathetico : chemin vérifié le 1/12 (6 séances des 29-30/11 rangées, écran du vélo
+  reconnu et inscrit).
 - Étapes 3 à 6 : à faire. Prochaine : l'étape 3 (l'écran d'accueil du vélo).
