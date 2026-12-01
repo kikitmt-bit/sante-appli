@@ -1,7 +1,9 @@
 """Captures de référence de La Rivière : chaque circuit à 10 endroits figés, dans un Chrome sans fenêtre.
     python riviere/outils/captures.py ref            -> écrit les images de référence dans riviere/outils/captures/ref/ (HORS dépôt : .gitignore)
     python riviere/outils/captures.py compare        -> refait les images, les compare aux références, dit ce qui a changé (images dans .../neuf/ et .../diff/)
-    options : --niveau <nom> (un seul circuit), --tolerance 1.5 (% de pixels qui peuvent différer avant l'alerte)
+    options : --niveau <nom> (un ou plusieurs circuits, séparés par des virgules ; « jour-velo-AAAA-MM-JJ » : le circuit du jour de riviere/outils/jour-essai.json),
+              --tolerance 1.5 (% de pixels qui peuvent différer avant l'alerte),
+              --leger (1/12 : l'écran léger, image de 1280 × 720 dont le monde en 640 × 360 et le héros net ; dossiers ref-leger, neuf-leger)
 Le décor est semé par le niveau : à code identique, les images sont identiques (l'eau et le ciel étant figés par ?fige=1)."""
 import argparse
 import subprocess
@@ -51,7 +53,7 @@ def port_libre():
         return s.getsockname()[1]
 
 
-def prendre(dossier, noms):
+def prendre(dossier, noms, leger=False):
     from playwright.sync_api import sync_playwright
     dossier.mkdir(parents=True, exist_ok=True)
     PORT = port_libre()
@@ -65,9 +67,9 @@ def prendre(dossier, noms):
                 time.sleep(.3)
         with sync_playwright() as p:
             nav = p.chromium.launch(channel="chrome", headless=True, args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-            pg = nav.new_page(viewport={"width": LARG, "height": HAUT})
+            pg = nav.new_page(viewport={"width": 1280, "height": 720} if leger else {"width": LARG, "height": HAUT})
             for nom in noms:
-                url = f"http://localhost:{PORT}/?niveau={nom}&s=0&fige=1&h=432"
+                url = f"http://localhost:{PORT}/?niveau={nom}&s=0&fige=1" + ("&leger=1&machine=velo" if leger else "&h=432") + ("&jour=1" if nom.startswith("jour-") else "")
                 pg.goto(url, timeout=120000)
                 pg.wait_for_function("window.__pret !== undefined", timeout=60000)
                 long_ = pg.evaluate("LONG")
@@ -81,9 +83,9 @@ def prendre(dossier, noms):
         srv.terminate()
 
 
-def comparer(tol):
+def comparer(tol, suffixe=""):
     from PIL import Image, ImageChops
-    ref, neuf, diff = DOSSIER / "ref", DOSSIER / "neuf", DOSSIER / "diff"
+    ref, neuf, diff = DOSSIER / ("ref" + suffixe), DOSSIER / ("neuf" + suffixe), DOSSIER / ("diff" + suffixe)
     diff.mkdir(parents=True, exist_ok=True)
     mauvais = 0
     for f in sorted(ref.glob("*.png")):
@@ -93,6 +95,8 @@ def comparer(tol):
         a, b = Image.open(f).convert("RGB"), Image.open(g).convert("RGB")
         d = ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v > 24 else 0)
         pct = 100 * sum(d.histogram()[255:]) / (d.width * d.height)
+        exact = 100 * sum(ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v else 0).histogram()[255:]) / (d.width * d.height)
+        print(f"        {f.name} : {exact:.3f} % de pixels pas exactement pareils, {pct:.3f} % nettement différents")
         if pct > tol:
             mauvais += 1
             d.save(diff / f.name)
@@ -106,10 +110,12 @@ if __name__ == "__main__":
     ap.add_argument("quoi", choices=["ref", "compare"])
     ap.add_argument("--niveau")
     ap.add_argument("--tolerance", type=float, default=1.5)
+    ap.add_argument("--leger", action="store_true")
     a = ap.parse_args()
-    noms = [a.niveau] if a.niveau else niveaux()
+    noms = a.niveau.split(",") if a.niveau else niveaux()
+    suf = "-leger" if a.leger else ""
     if a.quoi == "ref":
-        prendre(DOSSIER / "ref", noms)
+        prendre(DOSSIER / ("ref" + suf), noms, a.leger)
     else:
-        prendre(DOSSIER / "neuf", noms)
-        sys.exit(1 if comparer(a.tolerance) else 0)
+        prendre(DOSSIER / ("neuf" + suf), noms, a.leger)
+        sys.exit(1 if comparer(a.tolerance, suf) else 0)

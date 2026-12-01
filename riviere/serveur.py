@@ -24,6 +24,15 @@ def lien_local():
 
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        if urlparse(self.path).path == "/mesures.js":  # les instruments de mesure (riviere/outils/mesures.js) : fetch("/mesures.js").then(r => r.text()).then(t => (0, eval)(t))
+            octets = (Path(__file__).resolve().parent / "outils" / "mesures.js").read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(octets)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(octets)
+            return
         if urlparse(self.path).path != "/":
             self.send_error(404)
             return

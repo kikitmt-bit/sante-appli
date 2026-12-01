@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent
-MOTEUR = ["depart", "outils", "zone", "piste", "plan", "zone_plan", "zone_rame", "champ", "effets", "rendu", "forme", "terrain", "surfaces", "plan_dessin", "zone_dessin", "tunnel", "decor", "faune", "sprites", "troncons", "cadre", "velo", "cycliste", "monture", "camera", "son", "ambiance"]
+MOTEUR = ["depart", "outils", "zone", "piste", "plan", "zone_plan", "zone_rame", "champ", "effets", "rendu", "forme", "terrain", "surfaces", "plan_dessin", "zone_dessin", "tunnel", "decor", "faune", "sprites", "troncons", "immobile", "cadre", "velo", "cycliste", "monture", "camera", "son", "ambiance"]
 RECETTES = ["objets", "surfaces", "montures", "evenements", "lointains"]
 JEU = ["allure", "records", "effort", "rencontres", "faune", "fourches", "jeu", "montre", "capteurs", "cable", "seance", "menu", "velo_test", "fantome", "rivaux", "film", "raretes", "parcours", "note", "villes", "nature", "velo_villes", "quais", "iles", "lacs", "generateur", "editeur", "signaler", "banc"]
 PURS = ["depart", "outils", "zone", "piste", "plan", "zone_plan", "zone_rame", "champ", "forme", "decor", "faune"]  # les modules du moteur qui ne dessinent rien : ils se contrôlent sans navigateur (tests/test_riviere.py)

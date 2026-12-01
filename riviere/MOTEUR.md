@@ -1028,6 +1028,53 @@ pour 2 % (58 → 60 %), et l'envoi à la carte graphique (5 à 12 s d'un bloc) r
 Sur le vélo : environ 2 % de plus chaque seconde de 0 à 92 %, puis 100 % ; le plus long blocage pendant la barre : 1,6 s (il reste 2,7 s
 à l'ouverture de la page, avant le menu). Monde identique au bit près (6 circuits).
 
+**Ce qui freinait vraiment (1/12 au soir, étapes 2 et 3 du bilan, mesures sur le vélo en plein écran)** :
+- **Les instruments** (rien dans le jeu) : `riviere/outils/mesures.js`, servi par le serveur d'essai à `/mesures.js` et exécuté dans la page
+  (`__empreinteMonde()` : l'empreinte de tout le monde immobile, triangle par triangle, chaque attribut et sa façon d'être dessiné, quelle que
+  soit la façon dont il est rangé ; `__dessins()`, `__parcours(50)` : dessins et sommets par sorte ; `__essais([...])` : des variantes du rendu
+  dans la vraie boucle, en alternance ; `__occlusion()` : ce qui, dans le champ, est entièrement caché) ; `velo-ecran/cdp.py` (le Chrome du
+  vélo piloté depuis le PC : ouvrir, eval, fichier, trace, profil) ; `velo-ecran/banc.sh` (un tour au banc, en plein écran) ; `?ips=60` (sans la
+  limite de 30) ; `captures.py --leger` ; la charge de la carte graphique : `adb shell cat /proc/mali/utilization`, sa fréquence :
+  `/proc/gpufreq/gpufreq_var_dump`.
+- **Deux idées fausses** : les « 1 537 dessins par image » sont en fait ~1 250 morceaux dans la scène, dont 70 à 150 dessinés par image : le
+  nombre de dessins n'est pas le frein. Les « 18 ms de coût fixe » sans le monde : le plafond de l'écran (60 images/s) et la carte graphique qui
+  baisse sa fréquence quand elle a peu à faire (450 MHz au lieu de 800). Vrai coût fixe : ~3-4 ms pour que Chrome affiche la toile (hors de
+  notre portée), ~2,5 ms pour le contour, moins d'1 ms pour le ciel et le héros.
+- **Le vrai frein : les sommets.** La carte graphique est à 99 % ; le monde lui arrivait en triangles « en vrac » (chaque coin calculé à part,
+  même là où quatre à six triangles se touchent avec les mêmes valeurs) : 3,1 millions de sommets pour le circuit du jour vélo, ~340 000
+  dessinés par image en moyenne, 480 000 au départ. Preuves : un shader réduit à rien, même géométrie, +20 images/s ; une image plus petite,
+  +2,5 seulement ; la lumière des lanternes, rien.
+- **La chaleur** : l'écran bride sa carte graphique à 560 MHz quand le processeur atteint 55 °C (`mtktscpu`) : après ~10 min sans limite, 34
+  images/s au départ au lieu de 46. Moins de travail par image, c'est aussi moins de chaleur : la limite à 30 garde la marge pour une longue
+  séance. Pour mesurer : laisser refroidir sous 42 °C entre deux bancs (`/sys/class/thermal/thermal_zone0/temp`).
+
+Fait (pour tous les appareils, l'image est la même) :
+1. **Les sommets partagés et le monde immobile** (`moteur/immobile.js`, étape « immobile » de `batirMonde`) : chaque maillage du monde qui ne
+   bougera plus (`MONDE_FIXE` : terrain, rives, piste, sol de la ville, décor, forêt, eau, ponts, tunnels) garde ses triangles exacts mais ne
+   porte plus qu'une fois chaque coin identique au bit près en tout (un index) : 3,17 → 1,12 million de sommets ; et il ne fait plus recalculer sa
+   place à chaque image (`matrixAutoUpdate`, la scène aussi). 3,3 s de plus au chargement sur le vélo, mais l'envoi à la carte graphique passe de
+   ~6 à 1,4 s (0,7 s sur le PC). Ce qu'on ajoute à la scène plus tard (un tronçon, une voiture qui passe) n'y passe pas.
+2. **Le contour à la finesse du monde** (`POST.petit`, `POST.copie`, `cible2` de rendu.js, avec le héros net seulement) : calculé en 640 × 360
+   au lieu de chaque pixel de l'écran, puis agrandi par une copie qui pose la profondeur du monde pour le héros. Au pixel près.
+3. **La passe du héros** ne fait plus parcourir à three.js les ~1 250 morceaux du monde (`scene.children` = le héros, le temps de cette passe).
+4. Au passage : une ligne de `drPeau` (dresseur.js) était restée derrière un commentaire (la normale du triangle pas ramenée à 1 ; sans effet à
+   l'écran, le shader le refait).
+
+Résultats sur le vélo, banc d'un tour en plein écran sans limite, circuit du jour vélo du 1/12 : **avant 42,7 images/s, 30,7 % d'images en
+retard, le pire 1 % à 19 ; après 54,5, 6,3 %, 29** ; au départ (l'endroit le plus lourd) 34-35 → 46-50. Chargement 54,1 → 55,7 s. **Avec la limite à 30 (le vrai jeu) : 28,9 images/s, 0,6 % d'images en retard, le pire 1 % à 29** (avant : 6,7 % avec le cycliste 3D). « La boucle des Quais » sans limite : 51,8, 11,2 % en retard. Monde
+identique : empreinte de `__empreinteMonde` avant / après identique sur 10 essais (vichy-lac, rame-ile, velo-quais, ville-bois, circuit du jour
+vélo ; avec et sans écran léger) ; images de l'écran léger (circuit du jour, 10 vues) identiques au pixel près, sauf la pluie et le compteur.
+
+Pas fait, mesuré (à reprendre si l'étape 4, le décor proche plus net, manque de marge) :
+- **la visibilité calculée d'avance** : au départ, 56 des 94 morceaux dans le champ sont entièrement cachés (98 000 sommets sur 401 000) ; les
+  retirer tous : 49,5 → 56 images/s, ~2,4 ms au mieux (une visibilité d'avance, avec ses marges, en gagnerait peut-être la moitié). C'est le
+  chantier qui risque le plus de faire surgir un objet ; l'objectif est atteint sans ;
+- **regrouper les morceaux par carrés** : inutile pour la carte graphique ; pour le processeur, three.js parcourt encore les ~1 250 morceaux
+  (~2,5 ms par image) ; des groupes de carrés écartés d'un coup quand ils sont hors du champ le réduiraient sans rien changer à l'image ;
+- **le processeur** : à ~50 images/s il est occupé à ~76 % ; le plus cher, la peau du dresseur (`drPeau`, ~4,8 ms par image), puis ce parcours.
+  À 30 images/s, il reste large ;
+- **les versions simplifiées au loin** : pas nécessaires.
+
 ## Le rendu plus réaliste (18/11, Kiki : « mi-pixel, mi un peu plus réaliste », à essayer)
 
 Trois interrupteurs, **éteints par défaut**, chacun à part : `REEL.lumiere`, `REEL.reflets`, `REEL.matieres` (`depart.js`). Le décor reste celui
@@ -1166,6 +1213,7 @@ Le circuit du jour a une fourche deux jours sur cinq (`jour.options`, jamais dan
 | `?troncons=1`, `?troncons=0`, `?rayon=700`, `__troncons()`, `tronconsMaj(true)` | un parcours ouvert construit par tronçons (ou d'un bloc), un autre rayon, l'état des tronçons, tout finir tout de suite |
 | `?banc=1` | le banc de mesure : un tour tout seul, puis le verdict de la machine |
 | `?surface=terre`, `?machine=elliptique`, `?machine=velo`, `?eco=1` | le circuit sur la terre, une autre machine, 30 images par seconde |
+| `?ips=60`, `fetch("/mesures.js").then(r => r.text()).then(t => (0, eval)(t))` (serveur d'essai), `python riviere/outils/captures.py ref\|compare --leger --niveau velo-quais,jour-velo-AAAA-MM-JJ` | sans la limite d'images de l'écran léger ; les instruments de mesure (`riviere/outils/mesures.js` : `__empreinteMonde()` avant / après un chantier du rendu, `__dessins()`, `__essais([...])`, `__occlusion()`) ; les captures en écran léger (héros net), circuit du jour compris. Sur le vélo : `velo-ecran/cdp.py`, `velo-ecran/banc.sh` (voir « L'écran léger ») |
 | `?leger=1`, `?leger=0` | l'écran léger (petite carte graphique, reconnu tout seul) : 30 images/s, sans ombres ni forêt en masse, image un cran moins fine, vue à 260 m, HUD 10 fois par seconde |
 | `?vitrine=1`, `?tenue=Peau,Casquette,Veste,Pantalon`, `?habits=casquette,sac,short` | à vélo : la caméra tourne autour du cycliste ; une autre tenue (noms de la carte du dresseur) ; des habits de la garde-robe |
 | `?dresseur=A\|B\|C`, `?essais=1`, `?regard=180` | à vélo 3D : une autre version du dresseur (B par défaut) ; les boutons des versions et la planche ; la caméra fixe autour du vélo |
@@ -1196,5 +1244,8 @@ avec des temps qui avancent de 16,7 ms.
   doit donner le même monde d'un bloc : signature de la piste, du sol et du décor inchangée sur les 8 circuits (16/11), images comparées.
 - **Les effets du rendu restent des options** (`EFFETS`) : tout ce qu'ils ajoutent est derrière `EFFETS.<nom>`, et `kanto-1km` n'en a aucun.
   Sans effets, le monde est celui d'avant au bit près (contrôlé : `test_effets` ; images : `captures.py compare --niveau kanto-1km`).
+- **Le monde immobile** (`moteur/immobile.js`, 1/12) : un maillage nommé dans `MONDE_FIXE` (terrain, decor, plan, piste…) ne doit plus bouger
+  ni changer de sommets après le chargement (ses coins sont partagés par un index, sa place est figée) ; un objet qui bouge prend un autre nom.
+  Après un chantier du rendu : `__empreinteMonde()` (riviere/outils/mesures.js) avant / après, identique.
 - Une instruction par ligne quand c'est possible, et **jamais de code derrière un commentaire de fin de ligne** (contrôlé).
 - Dépôt public : aucune donnée, aucun jeton. Les sprites sont lus en ligne (CC BY-NC), jamais copiés ici.

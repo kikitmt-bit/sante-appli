@@ -217,4 +217,12 @@ un essai trop lent à faire). L'atelier ADB et une conversation par étape compt
   Deuxième passe le même jour : le héros redessiné net par-dessus le monde, plus d'à-coups au premier passage (tout envoyé à la carte
   graphique au chargement, faune comprise), détail de la ville simplifié plus tôt ; banc d'un tour : 28,1 images/s, 3,5 % en retard.
   Reste : la construction (~57 s).
+  **Deuxième chantier (1/12 au soir, étapes 2 et 3 du bilan, accord de Kiki)** : mesuré sur place que le frein était la carte graphique, par le
+  nombre de **sommets** (le monde en triangles « en vrac » : 3,1 millions), pas le nombre de dessins (70 à 150 par image) ni un coût fixe (les
+  « 18 ms » venaient du plafond de l'écran et de la carte graphique qui ralentit quand elle a peu à faire). Fait : sommets partagés et monde
+  immobile (`moteur/immobile.js` : 3,17 → 1,12 million), contour calculé en 640 × 360, passe du héros allégée ; monde identique au bit près.
+  **Banc d'un tour sans limite, plein écran : 42,7 → 54,5 images/s, images en retard 30,7 → 6,3 %** ; au départ 34 → 46-50. Avec la limite à 30 : 28,9 images/s, 0,6 % en retard (avant 6,7 %). Découvert : l'écran
+  bride sa carte graphique (800 → 560 MHz) quand il atteint 55 °C : la limite à 30 images/s et un monde plus léger le gardent plus frais.
+  Pas fait (mesuré, pas nécessaire) : visibilité calculée d'avance (~2,4 ms au mieux au départ), versions simplifiées au loin. Outils :
+  `velo-ecran/cdp.py`, `velo-ecran/banc.sh`, `riviere/outils/mesures.js`. Détail : `riviere/MOTEUR.md`, « L'écran léger ».
 - Étapes 3 à 6 : à faire. Prochaine : l'étape 3 (l'écran d'accueil du vélo).

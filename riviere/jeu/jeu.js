@@ -56,7 +56,7 @@ function hud() {
 
 /* ---- la qualité qui s'adapte : si la machine peine, une image un peu moins fine puis une vue un peu moins longue, tour à tour.
    Si baisser ne change rien (l'écran est bridé, par exemple en économie d'énergie), on remet et on n'insiste pas ; quand tout va bien, on remonte. ---- */
-const IMAGES_MAX = PARAMS.has("eco") || LEGER ? 30 : 60;   // jamais plus (un téléphone à 120 images/s chaufferait pour rien) ; ?eco=1 ou l'écran léger (depart.js) : 30
+const IMAGES_MAX = +PARAMS.get("ips") || (PARAMS.has("eco") || LEGER ? 30 : 60);   // jamais plus (un téléphone à 120 images/s chaufferait pour rien) ; ?eco=1 ou l'écran léger (depart.js) : 30 ; ?ips=60 : sans la limite de l'écran léger (pour mesurer)
 const QUALITE = {crans: [], bas: 0, haut: 0, essai: null, gel: 0, bloque: 0, vains: {}};   // vains : les effets qu'il n'a servi à rien de couper (on ne réessaie pas)
 function porter(b1) { VISION.b1 = b1; camera.far = b1 + 20; camera.updateProjectionMatrix(); POST.mat.uniforms.uF.value = camera.far; }   // voir moins loin (la brume se rapproche d'autant) : moins de décor à dessiner
 if (LEGER) porter(260);   // l'écran léger : la brume plus près dès le départ (+4 images/s sur le vélo) ; la qualité peut encore baisser jusqu'à 220
@@ -189,9 +189,9 @@ const pause0 = () => new Promise(r => { CHANTIER.bloc = Math.max(CHANTIER.bloc |
    mesuré sur l'écran du vélo (le PC : trois fois plus vite). Pendant une étape, la barre glisse seule vers sa fin (menu.js : une transition que le
    navigateur anime même quand le calcul ne rend pas la main) ; à chaque pause, le pourcentage suit le temps écoulé. */
 const CHANTIER_ATTENDU = {   // secondes sur l'écran du vélo (1/12)
-  zone: {terrain: 12, rives: .2, plan: 26, decor: 8, divers: .3, sprites: .5, faune: .2, envoi: 6, fin: .6},
-  autre: {terrain: 7, rives: .5, plan: .1, decor: 1.5, divers: .4, sprites: .5, faune: .2, envoi: 3, fin: .6},
-  troncons: {troncons: 3, divers: .4, sprites: .5, faune: .2, envoi: 3, fin: .6}};
+  zone: {terrain: 12, rives: .2, plan: 26, decor: 8, divers: .3, sprites: .5, faune: .2, immobile: 1.5, envoi: 6, fin: .6},
+  autre: {terrain: 7, rives: .5, plan: .1, decor: 1.5, divers: .4, sprites: .5, faune: .2, immobile: .8, envoi: 3, fin: .6},
+  troncons: {troncons: 3, divers: .4, sprites: .5, faune: .2, immobile: .3, envoi: 3, fin: .6}};
 async function batirMonde() {
   const sorte = TRONCONS ? "troncons" : typeof PLAN !== "undefined" && PLAN && PLAN.zone ? "zone" : "autre", cle = "riviere_chantier_" + sorte + (LEGER ? "_leger" : "");
   const noms = Object.keys(CHANTIER_ATTENDU[sorte]).filter(n => n !== "envoi" || LEGER), lu = lireReglage(cle, null), dur = {}, mes = {};
@@ -207,6 +207,7 @@ async function batirMonde() {
   else { await etape(() => construireTerrain(cede), "terrain"); await etape(construireRives, "rives"); await etape(() => { construirePiste(); return construirePlan(cede); }, "plan"); await etape(() => construireDecor(cede), "decor"); }
   await etape(() => { construireMassif(); construirePonts(); construireTunnels(); construireLointain(); construireAmbiance(); }, "divers");
   await etape(construireSprites, "sprites"); await etape(() => { construireFaune(); construireRencontres(); construireFourches(); construireOmbres(); }, "faune");
+  await etape(() => mondeImmobile(cede), "immobile");   // (1/12) les sommets partagés et les places figées : le même monde, moins de travail à chaque image (moteur/immobile.js)
   if (LEGER) await etape(async () => { herosAPart(); await toutEnvoyer(cede); }, "envoi");   // (1/12) l'écran léger : formes, images et shaders envoyés à la carte graphique au chargement, par paquets (rendu.js)
   await etape(async () => { const v = verifier(); if (!v.ok) console.warn("Niveau à revoir :\n" + v.erreurs.join("\n")); $("hTour").hidden = false; construireProfil(); await preparerRivaux(); }, "fin");   // (la barre ne reste plus à 100 % pendant ces dernières choses)
   ecrireReglage(cle, mes);

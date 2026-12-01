@@ -228,8 +228,21 @@ const POST = {scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1,
         c = mix(vec3(dot(c, vec3(.299, .587, .114))), c, 1.1); c = clamp(c, 0., 1.); c = mix(c, c * c * (3. - 2. * c), .25);
         c *= 1. - .2 * smoothstep(.42, .78, length((vUv - .5) * vec2(1.25, 1.)));
         gl_FragColor = vec4(c, 1.); }` : "gl_FragColor = vec4(mix(c, c * .5, bord * .85), 1.); }"}`})};
-if (NET.actif) POST.mat.fragmentShader = POST.mat.fragmentShader.replace(/}\s*$/, " gl_FragDepthEXT = texture2D(tD, vUv).x; }");   // le héros net : la profondeur du monde, agrandie
-POST.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), POST.mat));
+/* (1/12, deuxième chantier de fluidité) avec le héros net, le contour se calcule à la finesse du monde (640 × 360 sur le vélo) et non plus pour
+   chaque pixel de l'écran (quatre fois de trop : les quatre pixels d'un gros pixel lisaient les mêmes texels) ; une copie l'agrandit et pose la
+   profondeur du monde pour le héros. Même image au pixel près (le bord assombri du rendu plus réaliste se fait dans la copie, à la finesse de
+   l'écran comme avant) ; ~2 ms de moins par image sur l'écran du vélo. */
+const POST_FS = POST.mat.fragmentShader, VIGNETTE = /\n\s*c \*= 1\. - \.2 \* smoothstep\(\.42, \.78[^;]*;/;
+if (NET.actif) {
+  POST.petit = new THREE.ShaderMaterial({depthTest: false, depthWrite: false, uniforms: POST.mat.uniforms, vertexShader: POST.mat.vertexShader, fragmentShader: POST_FS.replace(VIGNETTE, "")});
+  POST.copie = new THREE.ShaderMaterial({depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth, extensions: {fragDepth: true}, uniforms: {tC: {value: null}, tD: POST.mat.uniforms.tD}, vertexShader: POST.mat.vertexShader,
+    fragmentShader: `uniform sampler2D tC, tD; varying vec2 vUv; void main() { vec3 c = texture2D(tC, vUv).rgb;${REEL.lumiere ? " c *= 1. - .2 * smoothstep(.42, .78, length((vUv - .5) * vec2(1.25, 1.)));" : ""} gl_FragColor = vec4(c, 1.); gl_FragDepthEXT = texture2D(tD, vUv).x; }`});
+  POST.mat.fragmentShader = POST_FS.replace(/}\s*$/, " gl_FragDepthEXT = texture2D(tD, vUv).x; }");   // (le héros net sur un écran où le monde a déjà sa pleine finesse : le contour et la profondeur d'un coup, comme avant)
+}
+const QUAD = new THREE.PlaneGeometry(2, 2);
+POST.scene.add(new THREE.Mesh(QUAD, POST.mat));
+if (POST.petit) { POST.scenePetit = new THREE.Scene(); POST.scenePetit.add(new THREE.Mesh(QUAD, POST.petit)); POST.sceneCopie = new THREE.Scene(); POST.sceneCopie.add(new THREE.Mesh(QUAD, POST.copie)); }
+let cible2 = null;   // le contour à la finesse du monde, avant d'être agrandi (le héros net seulement)
 function tailleEcran() {
   const [W, H, asp] = tailleImage(); HAUT = H; PANACHE_U.uHpx.value = H; NET.w = W; NET.h = H;
   const court = Math.min(innerWidth, innerHeight) * (devicePixelRatio || 1);
@@ -238,7 +251,9 @@ function tailleEcran() {
   if (CONTOUR) { if (cible) { cible.depthTexture.dispose(); cible.dispose(); }
     cible = new THREE.WebGLRenderTarget(W, H, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter});
     cible.depthTexture = new THREE.DepthTexture(W, H); cible.depthTexture.type = THREE.UnsignedIntType;
-    POST.mat.uniforms.tC.value = cible.texture; POST.mat.uniforms.tD.value = cible.depthTexture; POST.mat.uniforms.uPx.value.set(1 / W, 1 / H); }
+    POST.mat.uniforms.tC.value = cible.texture; POST.mat.uniforms.tD.value = cible.depthTexture; POST.mat.uniforms.uPx.value.set(1 / W, 1 / H);
+    if (cible2) { cible2.dispose(); cible2 = null; }
+    if (POST.petit && NET.k > 1) { cible2 = new THREE.WebGLRenderTarget(W, H, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false}); POST.copie.uniforms.tC.value = cible2.texture; } }
 }
 addEventListener("resize", tailleEcran); tailleEcran();
 /* (étape 13, lot 3) une longue ville tirée au sort : un maillage qui ne se voit que de près (max), ou de loin à la place d'un autre (min). Vide sur tous les autres circuits. */
@@ -250,8 +265,13 @@ function dessiner() { if (LOIN.length) majLoin();   // d'abord le ciel (sa propr
   renderer.info.reset(); renderer.autoClear = false;
   CIEL.cam.quaternion.copy(camera.quaternion); CIEL.cam.fov = camera.fov; CIEL.cam.aspect = camera.aspect; CIEL.cam.updateProjectionMatrix(); CIEL.m.position.y = CIEL.y - camera.position.y; CIEL.loin.position.y = -camera.position.y;
   renderer.setRenderTarget(CONTOUR ? cible : null); renderer.clear(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); renderer.clearDepth(); renderer.render(scene, camera);
-  if (CONTOUR) { renderer.setRenderTarget(null); renderer.clear(); renderer.render(POST.scene, POST.cam); }
-  if (NET.actif) { herosAPart(); const au = scene.autoUpdate; scene.autoUpdate = false; camera.layers.set(2); renderer.render(scene, camera); camera.layers.set(0); scene.autoUpdate = au; }   // le héros, net, par-dessus
+  if (CONTOUR) {
+    if (cible2) { renderer.setRenderTarget(cible2); renderer.render(POST.scenePetit, POST.cam); renderer.setRenderTarget(null); renderer.clear(); renderer.render(POST.sceneCopie, POST.cam); }   // (1/12) le contour en petit, puis agrandi avec la profondeur du monde
+    else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(POST.scene, POST.cam); } }
+  if (NET.actif) {   // le héros, net, par-dessus
+    const R = herosAPart(), enfants = scene.children, seuls = R.length > 0 && R.every(r => r.parent === scene), au = scene.autoUpdate; scene.autoUpdate = false; camera.layers.set(2);
+    if (seuls) scene.children = R;   // (1/12) three.js ne parcourt plus les ~1 250 morceaux du monde pour trouver le héros (le même dessin : seuls eux sont dans la couche 2)
+    try { renderer.render(scene, camera); } finally { scene.children = enfants; camera.layers.set(0); scene.autoUpdate = au; } }
 }
 /* (1/12) l'écran léger : tout le monde envoyé une fois à la carte graphique pendant le chargement (formes, images, shaders). Sinon chaque morceau part
    la première fois qu'il entre dans le champ, et sur l'écran du vélo un gros morceau de décor coûtait une à trois secondes à 7-20 images/s.
@@ -275,4 +295,5 @@ function herosAPart() {
   if (typeof CYC_PL !== "undefined") for (const k in CYC_PL) if (CYC_PL[k].m) R.push(CYC_PL[k].m);
   if (typeof nageur !== "undefined" && nageur && nageur.m && !(typeof Nageur !== "undefined" && nageur instanceof Nageur)) R.push(nageur.m);
   for (const r of R) r.traverse(o => { if (o.layers.mask !== 4) o.layers.set(2); });
+  return R;
 }
