@@ -118,8 +118,11 @@ Arbre de décision :
 
 ### Étape 2 — Les boutons du guidon dans le jeu (Opus 5.5, effort élevé)
 **À repenser (1/12)** : sur la page FTMS, les boutons n'envoient rien (étape 1). Ce qui suit ne marche donc pas tel quel.
-Pistes : une petite télécommande Bluetooth fixée au guidon (le jeu comprend déjà −/+, flèches, Page préc./suiv.), ou les
-boutons − et + de l'écran du jeu ; à décider avec Kiki. Le câble reste utile pour l'arrêt rapide (voir l'idée hybride).
+**Décidé avec Kiki (1/12)** : pour l'instant, les boutons − et + de l'écran du jeu (rien à faire) ; plus tard, quand Kiki l'aura
+achetée, une petite télécommande Bluetooth fixée au guidon (type « tourne-page » qui envoie flèches ou Page préc./suiv., que le
+jeu comprend déjà) ; à terme les deux, au choix selon le jeu et la position des mains. Les boutons du vélo ne marchent qu'en
+séance ordinaire d'iConsole+ (`E8`), jamais avec le FTMS allumé, et la pente ne passe que par le FTMS : on ne peut pas avoir les
+deux. Le câble reste utile pour l'arrêt rapide (voir l'idée hybride).
 Ancien texte : un petit service administrateur dans notre appli : il observe ce qu'iConsole+ reçoit (comme `observe`), et à chaque `E8`
 appuie sur une touche dans Chrome (le jeu comprend déjà −/+, flèches et Page préc./suiv. pour les vitesses). D'abord avec
 `input keyevent` (simple, mesurer le délai), un clavier virtuel (`uinput`) si c'est trop lent. Si le boîtier change aussi la
