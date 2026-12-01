@@ -46,3 +46,10 @@ Même clé d'essai que l'ancienne version GitHub ; le numéro de version grandit
 il passe donc par-dessus. Le workflow GitHub (`velo-ecran.yml`) ne se lance plus qu'à la main.
 Si un jour il faut que Kiki installe à la main (ADB perdu) : `python -m http.server 8790 --bind 192.168.0.35` dans un dossier qui
 contient l'APK, adresse `http://192.168.0.35:8790/<nom>.apk` dans le navigateur du vélo, puis ES Explorateur → Téléchargements.
+
+## Applis désactivées pour la fluidité (1/12, accord de Kiki)
+
+L'écran n'a que 1,8 Go de mémoire (43 Mo libres avant, il débordait déjà sur le disque). Désactivées, pas effacées
+(`pm disable-user --user 0 <paquet>`) : Instagram (`com.instagram.android`), Facebook (`com.facebook.katana`), Prime Video
+(`com.amazon.avod.thirdpartyclient`), ES Explorateur (`com.estrongs.android.pop`), Android Auto (`com.google.android.projection.gearhead`).
+Après : 143 Mo libres, ~990 Mo disponibles. YouTube gardé. Les remettre : `pm enable <paquet>`.
