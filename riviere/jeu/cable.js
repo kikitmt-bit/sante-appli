@@ -93,7 +93,9 @@ function brancherCable() {
   CABLE.etat = "je cherche le câble…";
   es.onopen = () => { CABLE.etat = "relié au câble"; noteBT("câble : relié (" + CABLE_ADRESSE + ")"); };
   es.onerror = () => { if (++CABLE.essais === 1 || CABLE.essais % 20 === 0) noteBT("câble : pas de réponse (le programme du câble tourne-t-il ? permission de Chrome ?)");
-    CABLE.etat = "pas de réponse du câble (ouvre Pathetico par l'icône télé, et Autoriser dans Chrome)"; };
+    CABLE.etat = "pas de réponse du câble (ouvre Pathetico par l'icône télé, et Autoriser dans Chrome)";
+    // (1/12, 1er essai de Kiki) refusé avant qu'il touche « Autoriser » : EventSource abandonne pour de bon (fermé) ; on réessaie toutes les 3 s
+    if (es.readyState === 2) { es.close(); if (CABLE.es === es) CABLE.es = null; setTimeout(brancherCable, 3000); } };
   es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
     if (m.k === "d1") cableTrame(m);
     else if (m.k === "etat") { CABLE.etat = "câble : " + m.msg; noteBT("câble : " + m.msg); }
