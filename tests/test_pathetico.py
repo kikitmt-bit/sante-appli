@@ -73,5 +73,27 @@ class LaBoiteSeRange(unittest.TestCase):
         self.assertEqual((faites, restees, effaces), (0, 1, []))
 
 
+class LaPageDuHasard(unittest.TestCase):
+    """(2/12) /hasard.html : le petit test de la carte graphique à ouvrir sur la tablette ; aucune donnée, jamais indexée."""
+    def test_la_page_est_fabriquee_sans_rien_de_personnel(self):
+        import tempfile
+        sys.path.insert(0, str(RACINE / "riviere" / "outils"))
+        import pathetico
+        with tempfile.TemporaryDirectory() as t:
+            pathetico.fabriquer(t)
+            h = (Path(t) / "hasard.html").read_text(encoding="utf-8")
+        self.assertIn("noindex", h)
+        self.assertNotIn("__TEST__", h)                      # le test est bien dedans
+        self.assertIn("WEBGL_debug_renderer_info", h)
+        for interdit in ("fetch(", "XMLHttpRequest", "localStorage", "sendBeacon", "__MOI"):   # il ne lit, n'envoie et n'enregistre rien
+            self.assertNotIn(interdit, h)
+        if NODE:                                              # le JavaScript de la page se lit
+            js = h[h.index("<script>") + 8:h.rindex("</script>")]
+            f = Path(tempfile.mkdtemp()) / "p.js"
+            f.write_text("(function(){" + js + "})", encoding="utf-8")
+            r = subprocess.run([NODE, "--check", str(f)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test du hasard</title>
+<style>
+  :root { --fond: #F4F1E6; --carte: #FFFFFF; --encre: #2B2B22; --doux: #66665A; --bord: #CFCBB8; --ok: #1F7A3A; --mal: #B3261E; --moyen: #9A6A00; }
+  @media (prefers-color-scheme: dark) { :root { --fond: #1B2036; --carte: #252B45; --encre: #ECEAF4; --doux: #A4A8C2; --bord: #3A4166; --ok: #5FD38B; --mal: #FF8A80; --moyen: #F2C14E; } }
+  body { margin: 0; padding: 20px 16px 40px; background: var(--fond); color: var(--encre); font: 18px/1.45 system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  p { margin: 8px 0; }
+  .doux { color: var(--doux); font-size: 15px; }
+  .carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 14px 16px; margin: 16px 0; }
+  #verdict { font-size: 22px; font-weight: 700; }
+  .ok { color: var(--ok); } .mal { color: var(--mal); } .moyen { color: var(--moyen); }
+  table { width: 100%; border-collapse: collapse; font-size: 16px; }
+  th, td { text-align: right; padding: 5px 4px; border-bottom: 1px solid var(--bord); }
+  th:first-child, td:first-child { text-align: left; }
+  pre { white-space: pre-wrap; word-break: break-word; font-size: 14px; margin: 8px 0 0; }
+  button { font: inherit; padding: 10px 18px; border-radius: 10px; border: 1px solid var(--bord); background: var(--carte); color: var(--encre); }
+</style>
+</head>
+<body>
+<main>
+<h1>Test du hasard</h1>
+<p class="doux">Ce test vérifie une seule chose sur cet appareil : que la carte graphique sait faire un bon hasard <b>loin du départ</b> du circuit. L'eau, les chemins et les routes du jeu en dépendent. Il ne lit, n'envoie et n'enregistre rien.</p>
+<div class="carte"><div id="verdict">Calcul…</div><p id="detail" class="doux"></p></div>
+<div class="carte">
+  <table id="tab"><thead><tr><th>Distance (cases)</th><th>Valeurs différentes</th><th>Cailloux clairs</th><th>Cailloux sombres</th></tr></thead><tbody></tbody></table>
+  <p class="doux">Un bon hasard : 256 valeurs différentes, environ 1,2 % de cailloux clairs et 1,5 % de sombres, à toute distance.</p>
+</div>
+<div class="carte"><b>À me donner si besoin :</b><pre id="copie"></pre><p><button id="bCopier">Copier</button></p></div>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let R = null, brut = "";
+  try { brut = (/*__TEST__*/); R = JSON.parse(brut); } catch (e) { $("verdict").textContent = "Le test n'a pas pu tourner : " + (typeof brut === "string" && brut ? brut : (e && e.message || e)); return; }
+  if (!R || !R.R) { $("verdict").textContent = "Le test n'a pas pu tourner : pas de réponse"; return; }
+  const lignes = Object.entries(R.R).map(([k, v]) => ({d: +k.replace(/\D+/g, ""), v}));
+  const etat = v => v.differentes < 50 ? "constant" : (v.differentes >= 200 && v.sur_985_pct >= .5 && v.sous_012_pct <= 3) ? "bon" : "deforme";
+  for (const l of lignes) { const e = etat(l.v), tr = document.createElement("tr");
+    tr.innerHTML = "<td>" + l.d + "</td><td class='" + (e === "bon" ? "ok" : e === "constant" ? "mal" : "moyen") + "'>" + l.v.differentes + "</td><td>" + l.v.sous_012_pct + " %</td><td>" + l.v.sur_985_pct + " %</td>"; $("tab").tBodies[0].appendChild(tr); }
+  const pas = lignes.find(l => etat(l.v) !== "bon"), gravite = pas ? etat(pas.v) : "bon", gpu = R.gpu || "?";
+  const v = $("verdict");
+  if (gravite === "bon") { v.className = "ok"; v.textContent = "✅ Rien à corriger sur cet appareil"; $("detail").textContent = "Le hasard reste bon jusqu'à " + lignes[lignes.length - 1].d + " cases du départ."; }
+  else if (gravite === "constant") { v.className = "mal"; v.textContent = "❌ Défaut : le hasard devient constant"; $("detail").textContent = "À partir de " + pas.d + " cases du départ, le hasard ne donne plus qu'une seule valeur : l'eau, les chemins et les routes du jeu y sont dégradés. À corriger, comme sur l'écran du vélo."; }
+  else { v.className = "moyen"; v.textContent = "⚠️ Hasard déformé"; $("detail").textContent = "À partir de " + pas.d + " cases du départ, le hasard est moins bien réparti que prévu (plus de cailloux clairs, plus aucun sombre). Peu visible, mais à regarder."; }
+  const resume = "hasard : " + (gravite === "bon" ? "BON" : gravite === "constant" ? "CONSTANT" : "DÉFORMÉ") + (pas ? " dès " + pas.d + " cases" : "") + " | " + gpu + " | " + lignes.map(l => l.d + ":" + l.v.differentes).join(" ");
+  $("copie").textContent = resume;
+  $("bCopier").onclick = () => { try { navigator.clipboard.writeText(resume).then(() => { $("bCopier").textContent = "Copié"; }, () => { $("bCopier").textContent = "Sélectionne le texte et copie-le"; }); } catch (e) { $("bCopier").textContent = "Sélectionne le texte et copie-le"; } };
+})();
+</script>
+</body>
+</html>

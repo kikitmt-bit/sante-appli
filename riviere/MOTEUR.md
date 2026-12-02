@@ -1114,6 +1114,10 @@ Pas fait, mesuré (à reprendre si l'étape 4, le décor proche plus net, manque
   tous les matériaux). Le ciel (étoiles : petits nombres) et la fumée gardent le sinus. **À vérifier sur la tablette si on veut être sûr
   qu'elle n'a pas le même défaut** : ouvrir une page qui exécute `hasard_gpu.js` (aucune donnée) ; si une seule valeur sort à 2 000 cases ou plus,
   mettre `LEGER` à vrai pour `H21_GLSL` aussi là-bas.
+  **La page de test est en ligne** : `https://pathetico.pages.dev/hasard.html` (fabriquée par `pathetico.py` avec le petit test, `riviere/outils/hasard.html` ;
+  aucune donnée, jamais indexée, derrière la même connexion que le jeu) : à ouvrir sur la tablette, elle dit en français si le hasard y est bon, déformé
+  ou constant, et donne une ligne à copier. Résultats connus : vélo (Mali-G52) **constant dès 2 000 cases** ; ce PC (Adreno 685, D3D11) **déformé dès 500
+  cases** (jusqu'à 14 valeurs distinctes à 20 000 : plus de cailloux clairs, aucun sombre), donc le sol et l'eau du PC sont un peu dégradés aussi.
 - **4b : la finesse** : `FINESSE.cran` part de 0 sur l'écran léger aussi (`rendu.js`) : **monde en 540 pixels de haut en plein écran** (1,5 fois plus fin
   qu'avant), **héros net à 1080** (`NET.k` = 2 : le plafond de 760 pixels passe à 1 100 dès que le monde fait 480 ou plus ; à 360 il reste à 760,
   héros à 720) : le monde fait pile ×2 sur l'écran, le cycliste ×1. Le régulateur (`regler`, jeu.js), seulement sur l'écran léger : la finesse

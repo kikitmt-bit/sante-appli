@@ -29,9 +29,19 @@ CHARGEUR = """<script>
 </script>"""
 
 
+def page_hasard():
+    """(2/12) /hasard.html : un petit test du hasard de la carte graphique (riviere/outils/hasard_gpu.js dans riviere/outils/hasard.html), à ouvrir sur
+    la tablette ou le téléphone. Aucune donnée dedans ni à l'envoi ; même protection que la page du jeu (Access), jamais indexée."""
+    modele = (RACINE / "riviere" / "outils" / "hasard.html").read_text(encoding="utf-8")
+    test = (RACINE / "riviere" / "outils" / "hasard_gpu.js").read_text(encoding="utf-8")
+    assert "/*__TEST__*/" in modele and "</script" not in test
+    return modele.replace("/*__TEST__*/", test)
+
+
 def fabriquer(dossier=RACINE / "riviere" / "cloudflare" / "dist"):
     d = Path(dossier)
     d.mkdir(parents=True, exist_ok=True)
+    (d / "hasard.html").write_text(page_hasard(), encoding="utf-8")
     html = riviere_page.page({"lien": None, "kiki": False, "params": {}, "records": {}, "dernieres": {}, "dresseur": {}}, fusion=True)
     html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + NOINDEX, 1)
     i = html.rindex(DEBUT_JEU)  # le dernier script : les données et tout le code du jeu
