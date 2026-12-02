@@ -18,8 +18,12 @@ SQUELETTE = {"Root", "pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "h
 
 # triangles par version (nom du maillage) ; le reste du budget (coureur + vélo) est dans PERSONNAGE.md
 # (2/12, Kiki : au plus 5 coureurs à l'écran) le coureur de près 15 000 triangles : 5 × ~1 ms mesuré sur l'écran du vélo
+# le vélo (2/12, étape 3) : 1 200 / 450 triangles au loin suffisent (le coût est dans les coureurs proches)
 BUDGET = {"coureur": {"proche": 15000, "loin30": 2600, "loin100": 600},
-          "velo": {"proche": 8000, "loin30": 600, "loin100": 200}}
+          "velo": {"proche": 8000, "loin30": 1500, "loin100": 500}}
+# le squelette du vélo : os mobiles + os d'accroche du coureur (velo/atelier/velo.py)
+SQUELETTE_VELO = {"velo", "direction", "roue_av", "roue_ar", "pedalier", "pedale_l", "pedale_r", "appui_l", "appui_r", "selle",
+                  "cocotte_l", "cocotte_r", "cintre_l", "cintre_r", "bas_l", "bas_r"}
 OS_MAX, FICHIER_MAX_KO = 64, 700
 
 COMPOSANTES = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -83,7 +87,7 @@ def controler(chemin, sorte="coureur"):
         noms_os |= {gltf["nodes"][j].get("name", "?") for j in s["joints"]}
     dire(bool(skins), f"squelette présent ({len(skins)})")
     dire(len(noms_os) <= OS_MAX, f"os : {len(noms_os)} (≤ {OS_MAX})")
-    inconnus = noms_os - SQUELETTE
+    inconnus = noms_os - (SQUELETTE_VELO if sorte == "velo" else SQUELETTE)
     dire(not inconnus, "noms des os du squelette commun" + (f" (inconnus : {', '.join(sorted(inconnus))})" if inconnus else ""))
 
     budget = BUDGET.get(sorte, {})
@@ -119,6 +123,10 @@ def controler(chemin, sorte="coureur"):
             if max(lum) > 1.0001:
                 dire(False, f"{nom} : couleur au-delà de 1")
 
+    if sorte == "velo":
+        manquants = SQUELETTE_VELO - noms_os
+        dire(not manquants, "os du vélo et accroches du coureur" + (f" (manquent : {', '.join(sorted(manquants))})" if manquants else ""))
+        dire(abs(haut_min) < 0.01, f"roues au sol : {haut_min * 100:+.1f} cm")
     if sorte in ("coureur", "habit"):
         hauteur = haut_max - haut_min
         dire(1.4 <= hauteur <= 2.1, f"taille : {hauteur:.2f} m (entre 1,40 et 2,10)")

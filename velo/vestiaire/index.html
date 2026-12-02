@@ -24,10 +24,12 @@
 <div id="boutons"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="../jeu/coureur.js"></script>
 <script>
 /* Le vestiaire du nouveau jeu de vélo (velo/PERSONNAGE.md, étape 1) : le coureur sur un podium, dans la lumière « Grand Air »
    (riviere/VELO-DA.md, scène 1 « petit matin »), qu'on fait tourner du doigt. three.js r128, modèle .glb de velo/atelier/.
-   Adresse (serveur d'essai : python riviere/serveur.py) : /velo/vestiaire/?modele=coureur_brut&propre=1&ips=60&banc=20&anim=pedaler&version=loin30&tour=1 */
+   Adresse (serveur d'essai : python riviere/serveur.py) : /velo/vestiaire/?modele=grimpeur&velo=velo_route&propre=1&ips=60&banc=20&anim=velo|attente&version=loin30&tour=1 */
 "use strict";
 const P = new URLSearchParams(location.search);
 const MODELE = P.get("modele") || "grimpeur", IPS = +(P.get("ips") || 30), BANC = +(P.get("banc") || 0);
@@ -77,7 +79,7 @@ const MAT_DECOR = new THREE.MeshBasicMaterial({ vertexColors: true });
   scene.add(new THREE.Mesh(cuire(g, hex("#8FA45A"), .0035), MAT_DECOR));
 })();
 // le podium : une pierre claire à facettes
-const podium = new THREE.Mesh(cuire(new THREE.CylinderGeometry(.62, .7, .14, 14).translate(0, .07, 0), hex("#D8CBB5")), MAT_DECOR);
+const podium = new THREE.Mesh(cuire(new THREE.CylinderGeometry(1.02, 1.1, .14, 18).translate(0, .07, 0), hex("#D8CBB5")), MAT_DECOR);
 scene.add(podium);
 // le lointain : trois couronnes de montagnes, de plus en plus pâles
 (function () {
@@ -99,7 +101,7 @@ scene.add(podium);
   });
 })();
 // l'ombre douce sous le coureur
-const ombre = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+const ombre = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
   transparent: true, depthWrite: false,
   vertexShader: `varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
   fragmentShader: `precision mediump float; varying vec2 vU; void main() { float d = length(vU - .5) * 2.; gl_FragColor = vec4(.16, .12, .1, .42 * smoothstep(1., .15, d)); }`,
@@ -111,85 +113,16 @@ scene.add(new THREE.HemisphereLight(OMBRE_CIEL.clone().lerp(CIEL_HAUT, .3), OMBR
 const soleil = new THREE.DirectionalLight(SOLEIL, .78); soleil.position.copy(SOL_DIR).multiplyScalar(10); scene.add(soleil);
 const contre = new THREE.DirectionalLight(hex("#FFD9B0"), .22); contre.position.set(.6, .4, -1); scene.add(contre);   // un liseré chaud derrière
 
-/* ---------- le coureur ---------- */
+/* ---------- le coureur et son vélo (le module du jeu : velo/jeu/coureur.js) ---------- */
 const support = new THREE.Group(); support.position.y = .14; scene.add(support);   // ce qui tourne au doigt
-let coureur = null, os = {}, mixer = null, clips = {}, version = P.get("version") || "proche", mode = "attente", triangles = 0;
-const MAT_COUREUR = new THREE.MeshLambertMaterial({ vertexColors: true, skinning: true });
-if (!PLANCHE) new THREE.GLTFLoader().load(`../modeles/${MODELE}.glb`, g => {
-  coureur = g.scene; support.add(coureur);
-  coureur.traverse(o => { if (o.isBone) os[o.name] = o; if (o.isSkinnedMesh) { o.material = MAT_COUREUR; o.frustumCulled = false; } });
-  mixer = new THREE.AnimationMixer(coureur);
-  for (const c of g.animations) clips[c.name] = mixer.clipAction(c);
-  choisirVersion(version); choisirMode(P.get("anim") || "attente");
-  window.__pret = "ok";
-}, undefined, e => { document.getElementById("hud").textContent = "modèle introuvable : " + MODELE; window.__pret = "erreur"; });
-
-function choisirVersion(v) {
-  version = v; triangles = 0;
-  coureur.traverse(o => { if (o.isSkinnedMesh) { o.visible = o.name === v; if (o.visible) triangles = o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3; } });
-  boutons();
-}
-function choisirMode(m) {
-  mode = m; for (const k in clips) clips[k].stop();
-  coureur.traverse(o => { if (o.isSkinnedMesh) o.skeleton.pose(); });
-  if (m === "attente" && clips.attente) clips.attente.play();
-  fantome.visible = m === "pedaler";
-  boutons();
-}
-
-/* ---------- le jeu plie les os lui-même : pédaler sur un vélo invisible (cinématique inverse) ---------- */
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qw = new THREE.Quaternion();
-const pos = o => o.getWorldPosition(new THREE.Vector3());
-function aligner(os_, enfant, cible) {   // tourne un os pour que la direction os → enfant vise la cible (monde)
-  os_.getWorldPosition(_a); enfant.getWorldPosition(_b);
-  const d0 = _b.sub(_a).normalize(), d1 = cible.clone().sub(_a).normalize();
-  _q.setFromUnitVectors(d0, d1); os_.getWorldQuaternion(_qw); os_.parent.getWorldQuaternion(_qp);
-  os_.quaternion.copy(_qp.invert().multiply(_q.multiply(_qw))); os_.updateMatrixWorld(true);
-}
-function tournerMonde(os_, axe, angle) {
-  _q.setFromAxisAngle(axe, angle); os_.getWorldQuaternion(_qw); os_.parent.getWorldQuaternion(_qp);
-  os_.quaternion.copy(_qp.invert().multiply(_q.multiply(_qw))); os_.updateMatrixWorld(true);
-}
-function deuxOs(haut, milieu, bout, cible, pole) {   // la jambe ou le bras : où mettre le genou (le coude) pour que le bout touche la cible
-  const H = pos(haut), K = pos(milieu), F = pos(bout), L1 = H.distanceTo(K), L2 = K.distanceTo(F);
-  const v = cible.clone().sub(H), d = Math.min(v.length(), (L1 + L2) * .999), dir = v.normalize();
-  const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
-  const p = pole.clone().sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
-  aligner(haut, milieu, H.add(dir.clone().multiplyScalar(a)).add(p.multiplyScalar(h)));
-  aligner(milieu, bout, pos(haut).add(dir.multiplyScalar(d)));   // (approché : le bout sur la droite hanche → cible)
-}
-// le fantôme du vélo : pédalier, manivelles, selle, cintre (repère du support : +Z devant, +X à gauche du coureur)
-const fantome = new THREE.Group(); support.add(fantome); fantome.visible = false;
-const MAT_FANT = new THREE.MeshLambertMaterial({ color: 0x2A3550 });
-const PEDALIER = new THREE.Vector3(0, .32, .2), MANIV = .172, SELLE = new THREE.Vector3(0, 1.02, -.04), CINTRE = new THREE.Vector3(0, .97, .62);
-const manivelles = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(.02, .02, MANIV).translate(0, 0, MANIV / 2), MAT_FANT); fantome.add(m); return m; });
-const pedales = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(.09, .015, .07), MAT_FANT); fantome.add(m); return m; });
-const plateau = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .01, 24).rotateZ(Math.PI / 2), MAT_FANT); plateau.position.copy(PEDALIER).x -= .06; fantome.add(plateau);
-const selle = new THREE.Mesh(new THREE.BoxGeometry(.13, .04, .27), MAT_FANT); selle.position.copy(SELLE); fantome.add(selle);
-const cintre = new THREE.Mesh(new THREE.CylinderGeometry(.013, .013, .42, 8).rotateZ(Math.PI / 2), MAT_FANT); cintre.position.copy(CINTRE); fantome.add(cintre);
-function pedaler(t) {
-  coureur.traverse(o => { if (o.isSkinnedMesh) o.skeleton.pose(); });
-  coureur.position.set(0, 0, 0); coureur.updateMatrixWorld(true);
-  const S = (v) => support.localToWorld(v.clone());
-  const bassin = os.pelvis, hanche = pos(os.thigh_l), assise = S(SELLE.clone().add(new THREE.Vector3(0, .09, -.02)));
-  coureur.position.copy(support.worldToLocal(assise.clone())).sub(support.worldToLocal(hanche.clone())).setX(0); coureur.updateMatrixWorld(true);
-  const cote = support.localToWorld(new THREE.Vector3(1, 0, 0)).sub(support.getWorldPosition(new THREE.Vector3())).normalize();
-  const devant = support.localToWorld(new THREE.Vector3(0, 0, 1)).sub(support.getWorldPosition(new THREE.Vector3())).normalize();
-  // le buste penché (~45°), les vertèbres se partagent le geste, la tête se relève pour regarder la route
-  tournerMonde(bassin, cote, .66); tournerMonde(os.spine_01, cote, .15); tournerMonde(os.spine_02, cote, .12); tournerMonde(os.spine_03, cote, .08);
-  tournerMonde(os.neck_01, cote, -.42); tournerMonde(os.head, cote, -.45);
-  const ang = t * 85 / 60 * Math.PI * 2;
-  [["l", 0], ["r", Math.PI]].forEach(([c, dec], i) => {
-    const a = ang + dec, px = c === "l" ? .1 : -.1;
-    const ped = PEDALIER.clone().add(new THREE.Vector3(px, -Math.cos(a) * MANIV, Math.sin(a) * MANIV));
-    manivelles[i].position.copy(PEDALIER).setX(px * .75); manivelles[i].rotation.x = -a + Math.PI / 2 + Math.PI; pedales[i].position.copy(ped);
-    const cheville = S(ped.clone().add(new THREE.Vector3(0, .085, -.07 - .02 * Math.sin(a))));
-    deuxOs(os["thigh_" + c], os["calf_" + c], os["foot_" + c], cheville, devant.clone().add(new THREE.Vector3(0, .25, 0)));
-    aligner(os["foot_" + c], os["ball_" + c], S(ped.clone().add(new THREE.Vector3(0, .03, .05))));
-    const main = S(CINTRE.clone().add(new THREE.Vector3(c === "l" ? .2 : -.2, .0, .02)));
-    deuxOs(os["upperarm_" + c], os["lowerarm_" + c], os["hand_" + c], main, cote.clone().multiplyScalar(c === "l" ? 1 : -1).add(new THREE.Vector3(0, -.6, 0)));
-  });
-}
+let E = null, version = P.get("version") || "proche", mode = { pedaler: "velo" }[P.get("anim")] || P.get("anim") || "attente", triangles = 0;
+const MAT_COUREUR = Coureur.MATERIAU;
+if (!PLANCHE) Coureur.equipage({ coureur: MODELE, velo: P.get("velo") || "velo_route" }).then(e => {
+  E = e; support.add(e.groupe); choisirVersion(version); choisirMode(mode); window.__pret = "ok";
+}).catch(() => { document.getElementById("hud").textContent = "modèle introuvable : " + MODELE; window.__pret = "erreur"; });
+function compter(racine) { let n = 0; racine.traverse(o => { if (o.isSkinnedMesh && o.visible) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); return n; }
+function choisirVersion(v) { version = v; E.version(v); triangles = compter(E.groupe); boutons(); }
+function choisirMode(m) { mode = m; boutons(); }
 
 /* ---------- le doigt : tourner (avec de l'élan), deux doigts ou double toucher pour le visage ---------- */
 let yaw = .35, vit = 0, zoom = 0, zoomVise = 0, doigts = new Map(), dernierToucher = 0, repos = 0, pinch0 = 0, zoom0 = 0;
@@ -211,9 +144,8 @@ addEventListener("pointerup", () => { const d = document.documentElement; if (!d
 function boutons() {
   const B = document.getElementById("boutons"); B.innerHTML = "";
   const ajouter = (txt, on, f) => { const b = document.createElement("button"); b.textContent = txt; if (on) b.className = "on"; b.onclick = e => { e.stopPropagation(); f(); }; B.appendChild(b); };
-  ajouter("Attente", mode === "attente", () => choisirMode("attente"));
-  ajouter("Pédaler (calculé)", mode === "pedaler", () => choisirMode("pedaler"));
-  ajouter("Pose de référence", mode === "repos", () => choisirMode("repos"));
+  ajouter("À pied", mode === "attente", () => choisirMode("attente"));
+  ajouter("Sur son vélo", mode === "velo", () => choisirMode("velo"));
   [["proche", "De près"], ["loin30", "Version 30 m"], ["loin100", "Version 100 m"]].forEach(([v, t]) => ajouter(t, version === v, () => choisirVersion(v)));
 }
 
@@ -230,10 +162,7 @@ function boucle(now) {
   if (!doigts.size) { yaw += vit * dt; vit *= Math.pow(.06, dt); repos += dt; if (repos > 4 || P.get("tour")) yaw += dt * .35 * Math.min(1, (repos - 4) / 2 + (P.get("tour") ? 1 : 0)); }
   support.rotation.y = yaw;
   zoom += (zoomVise - zoom) * (1 - Math.pow(.02, dt));
-  if (coureur) {
-    if (mixer) mixer.update(dt);
-    if (mode === "pedaler") pedaler(t);
-  }
+  if (E) { if (mode === "velo") E.poser(dt, { cadence: 82, vitesse: 7 }); else E.aPied(dt); }
   const visee = new THREE.Vector3(0, 1.08 + zoom * .66, 0), dist = 4.6 - zoom * 3.45;
   camera.position.set(0, visee.y + .12 - zoom * .14, dist); camera.lookAt(visee);
   renderer.render(scene, camera);
@@ -244,52 +173,63 @@ function boucle(now) {
         retard_pct: +(100 * I.filter(v => v > 1000 / Math.min(IPS, 58) * 1.5).length / n).toFixed(1), triangles: renderer.info.render.triangles,
         ecran: [renderer.domElement.width, renderer.domElement.height] }; } }
   if (now - tHud > 500) { tHud = now; const m = inter.reduce((a, b) => a + b, 0) / inter.length;
-    hud.innerHTML = `${(1000 / m).toFixed(0)} images/s<br>coureur ${triangles} triangles<br>image ${(renderer.info.render.triangles / 1000).toFixed(1)} k triangles`; }
+    hud.innerHTML = `${(1000 / m).toFixed(0)} images/s<br>coureur et vélo ${triangles} triangles<br>image ${(renderer.info.render.triangles / 1000).toFixed(1)} k triangles`; }
 }
-/* ---------- la planche (étape 2 du plan) : les coureurs côte à côte, sous les mêmes angles ----------
-   ?planche=corps : une ligne par coureur (face, trois-quarts, profil, dos, visage, sur le vélo vu de la caméra du jeu)
-   ?planche=visages : les visages en grand (face, trois-quarts) */
+/* ---------- les planches : les coureurs (ou le vélo) sous les mêmes angles, côte à côte ----------
+   ?planche=corps&modeles=a,b,c : une ligne par coureur (face, trois-quarts, profil, dos, visage, sur le vélo vu de la caméra du jeu)
+   ?planche=visages&modeles=a,b,c : les visages en grand (face, trois-quarts)
+   ?planche=velo : le vélo seul (côté transmission, trois-quarts avant, dos, le pédalier) puis le coureur dessus */
 const NOMS_PLANCHE = { grimpeur: "Le grimpeur", rouleur: "Le rouleur", baroudeur: "Le baroudeur" };
 const VUES = PLANCHE === "visages" ? [["Le visage", .12, 1], ["Trois-quarts", .62, 1]]
-  : [["De face", 0, 0], ["Trois-quarts", .65, 0], ["Profil", Math.PI / 2, 0], ["De dos", Math.PI, 0], ["Le visage", .35, 1], ["Sur le vélo, vu du jeu", Math.PI, "velo"]];
+  : PLANCHE === "velo" ? [["Côté transmission", Math.PI / 2, "v"], ["Trois-quarts avant", .65, "v"], ["De dos", Math.PI, "v"], ["Le pédalier", Math.PI / 2 + .35, "pd"],
+      ["Le coureur dessus", Math.PI / 2, "e"], ["Trois-quarts avant", .65, "e"], ["De dos, vu du jeu", Math.PI, "jeu"], ["De face", 0, "e"]]
+  : [["De face", 0, 0], ["Trois-quarts", .65, 0], ["Profil", Math.PI / 2, 0], ["De dos", Math.PI, 0], ["Le visage", .35, 1], ["Sur le vélo, vu du jeu", Math.PI, "jeu"]];
 let PL = null;
 if (PLANCHE) {
   for (const id of ["boutons", "astuce", "titre", "hud"]) document.getElementById(id).style.display = "none";
   const noms = (P.get("modeles") || MODELE).split(","), chargeur = new THREE.GLTFLoader();
-  Promise.all(noms.map(n => new Promise(ok => chargeur.load(`../modeles/${n}.glb`, g => ok({ n, g }))))).then(L => {
-    PL = L.map(({ n, g }) => {
-      const s = g.scene, bones = {};
-      s.traverse(o => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) { o.material = MAT_COUREUR; o.frustumCulled = false; o.visible = o.name === (P.get("version") || "proche"); } });
+  const charger1 = n => new Promise(ok => chargeur.load("../modeles/" + n + ".glb", g => ok(g)));
+  Promise.all(noms.map(n => Promise.all([charger1(n), Coureur.equipage({ coureur: n, velo: P.get("velo") || "velo_route" })]).then(([g, e]) => ({ n, g, e }))))
+  .then(L => {
+    PL = L.map(({ n, g, e }) => {
+      const s = g.scene;
+      s.traverse(o => { if (o.isSkinnedMesh) { o.material = MAT_COUREUR; o.frustumCulled = false; o.visible = o.name === (P.get("version") || "proche"); } });
       const mx = new THREE.AnimationMixer(s); mx.clipAction(g.animations[0]).play();
-      s.visible = false; support.add(s); return { n, s, bones, mx };
+      s.visible = false; support.add(s); e.groupe.visible = false; support.add(e.groupe); e.version(P.get("version") || "proche"); e.angle = 1.1;
+      return { n, s, mx, e };
     });
-    const lignes = PLANCHE === "visages" ? VUES.length : PL.length, cols = PLANCHE === "visages" ? PL.length : VUES.length;
+    const grille = dimensions();
     const etiq = (txt, css) => { const d = document.createElement("div"); d.textContent = txt;
       d.style.cssText = "position:fixed;color:#fff;font:600 15px system-ui;text-shadow:0 1px 3px #000a;pointer-events:none;" + css; document.body.appendChild(d); };
-    for (let c = 0; c < cols; c++) for (let l = 0; l < lignes; l++) {
-      const m = PLANCHE === "visages" ? PL[c] : PL[l], v = PLANCHE === "visages" ? VUES[l] : VUES[c];
-      etiq((c === 0 || PLANCHE === "visages" ? (NOMS_PLANCHE[m.n] || m.n) + " · " : "") + v[0],
-        `left:${(c / cols * 100).toFixed(2)}%;top:calc(${(l / lignes * 100).toFixed(2)}% + 6px);margin-left:8px;font-size:${PLANCHE === "visages" ? 18 : 12}px`);
-    }
+    grille.cases.forEach(({ c, l, m, v }) => etiq(((c === 0 || PLANCHE === "visages") && PLANCHE !== "velo" ? (NOMS_PLANCHE[m.n] || m.n) + " · " : "") + v[0],
+      "left:" + (c / grille.cols * 100).toFixed(2) + "%;top:calc(" + (l / grille.lignes * 100).toFixed(2) + "% + 6px);margin-left:8px;font-size:" + (PLANCHE === "corps" ? 12 : 18) + "px"));
     window.__planche = PL; window.__pret = "ok";
   });
 }
+function dimensions() {
+  if (PLANCHE === "velo") return { lignes: 2, cols: 4, cases: VUES.map((v, i) => ({ c: i % 4, l: Math.floor(i / 4), m: PL[0], v })) };
+  const lignes = PLANCHE === "visages" ? VUES.length : PL.length, cols = PLANCHE === "visages" ? PL.length : VUES.length, cases = [];
+  for (let c = 0; c < cols; c++) for (let l = 0; l < lignes; l++) cases.push({ c, l, m: PLANCHE === "visages" ? PL[c] : PL[l], v: PLANCHE === "visages" ? VUES[l] : VUES[c] });
+  return { lignes, cols, cases };
+}
 function dessinerPlanche() {
-  const W = innerWidth, H = innerHeight, lignes = PLANCHE === "visages" ? VUES.length : PL.length, cols = PLANCHE === "visages" ? PL.length : VUES.length;
+  const W = innerWidth, H = innerHeight, g = dimensions();
   renderer.setScissorTest(true);
-  for (let c = 0; c < cols; c++) for (let l = 0; l < lignes; l++) {
-    const m = PLANCHE === "visages" ? PL[c] : PL[l], [_, yawV, z] = PLANCHE === "visages" ? VUES[l] : VUES[c];
-    const w = W / cols, h = H / lignes, x = c * w, y = H - (l + 1) * h;
-    for (const k of PL) k.s.visible = k === m;
-    m.s.traverse(o => { if (o.isSkinnedMesh) o.skeleton.pose(); }); m.s.position.set(0, 0, 0); m.mx.setTime(0); m.mx.setTime(1.2); m.s.updateMatrixWorld(true);   // (deux fois : le mélangeur de three.js ne réécrit pas un os si la valeur n'a pas changé depuis la dernière fois)
+  for (const { c, l, m, v } of g.cases) {
+    const yawV = v[1], z = v[2], w = W / g.cols, h = H / g.lignes, x = c * w, y = H - (l + 1) * h;
+    for (const k of PL) { k.s.visible = false; k.e.groupe.visible = false; }
     support.rotation.y = yawV; support.updateMatrixWorld(true);
-    camera.aspect = w / h;
-    if (z === "velo") {   // pédaler (calculé), vu de derrière comme dans le jeu
-      coureur = m.s; os = m.bones; fantome.visible = true; pedaler(.37);
-      camera.fov = 52; camera.position.set(0, .14 + 1.75, 4.4); camera.lookAt(0, .14 + .95, 0);
+    camera.aspect = w / h; camera.fov = 32;
+    if (z === "v" || z === "pd" || z === "e" || z === "jeu") {   // le vélo seul, ou le coureur dessus
+      m.e.groupe.visible = true; m.e.coureur.visible = z !== "v" && z !== "pd"; m.e.poser(0, { cadence: 0, vitesse: 0 });
+      if (z === "jeu") { camera.fov = 52; camera.position.set(0, .14 + 1.75, 4.4); camera.lookAt(0, .14 + .95, 0); }
+      else if (z === "pd") { camera.position.set(0, .14 + .42, 1.25); camera.lookAt(0, .14 + .3, 0); }
+      else { const hy = z === "e" ? .9 : .62; camera.position.set(0, .14 + hy + .1, z === "e" ? 4.4 : 3.6); camera.lookAt(0, .14 + hy, 0); }
     } else {
-      fantome.visible = false; const visee = new THREE.Vector3(0, z ? 1.73 : 1.04, 0);
-      camera.fov = 32; camera.position.set(0, visee.y + (z ? -.02 : .12), z ? 1.05 : 4.9); camera.lookAt(visee);
+      m.s.visible = true;
+      m.s.traverse(o => { if (o.isSkinnedMesh) o.skeleton.pose(); }); m.mx.setTime(0); m.mx.setTime(1.2); m.s.updateMatrixWorld(true);   // (deux fois : le mélangeur de three.js ne réécrit pas un os si la valeur n'a pas changé)
+      const visee = new THREE.Vector3(0, z ? 1.73 : 1.04, 0);
+      camera.position.set(0, visee.y + (z ? -.02 : .12), z ? 1.05 : 4.9); camera.lookAt(visee);
     }
     camera.updateProjectionMatrix();
     renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.render(scene, camera);

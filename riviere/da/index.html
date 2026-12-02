@@ -676,16 +676,22 @@ if (PELOTON) {
         const c = THREE.SkeletonUtils.clone(g.scene);
         c.traverse(o => { if (o.isSkinnedMesh) { o.material = mat; o.frustumCulled = false; o.visible = o.name === version; } });
         const mx = new THREE.AnimationMixer(c), a = mx.clipAction(g.animations[0]); a.play(); a.time = i * .7;
-        monde.add(c); PELO.push({ c, mx, d: 3.5 + (i >> 1) * 1.6, lat: (i & 1 ? -.45 : -1.95) + (i % 3) * .1 });
+        monde.add(c); PELO.push({ c, mx, d: 3.5 + (i >> 1) * (P.get("velo") ? 2.4 : 1.6), lat: (i & 1 ? -.45 : -1.95) + (i % 3) * .1 });
       }
-      window.__pret = "ok";
+      if (!P.get("velo")) { window.__pret = "ok"; return; }
+      // (étape 3) &velo=1 : chaque coureur sur son vélo, qui pédale (velo/jeu/coureur.js : cinématique inverse à chaque image)
+      for (const k of PELO) monde.remove(k.c);
+      charger("/velo/jeu/coureur.js").then(() => Promise.all(PELO.map(() => Coureur.equipage({ coureur: P.get("modele") || "grimpeur", velo: P.get("velo_modele") || "velo_route" }))))
+        .then(L => { L.forEach((e, i) => { PELO[i].e = e; e.version(P.get("version") === "auto" ? "proche" : (P.get("version") || "proche")); e.angle = i * 1.7; monde.add(e.groupe); });
+          window.__pret = "ok"; });
     }));
 }
 function placerPeloton(dt) {
-  for (const k of PELO) { const p = surRoute(dist + k.d), cap = Math.atan2(-p.tz, p.tx);
-    k.c.position.set(p.x - p.tz * k.lat, p.y, p.z + p.tx * k.lat); k.c.rotation.y = cap + Math.PI / 2; k.mx.update(dt);
-    if (P.get("version") === "auto") { const d = k.c.position.distanceTo(camera.position), v = d < 12 ? "proche" : d < 40 ? "loin30" : "loin100";   // la règle du jeu : la version selon la distance
-      if (k.v !== v) { k.v = v; k.c.traverse(o => { if (o.isSkinnedMesh) o.visible = o.name === v; }); } } }
+  for (const k of PELO) { const p = surRoute(dist + k.d), cap = Math.atan2(-p.tz, p.tx), o = k.e ? k.e.groupe : k.c;
+    o.position.set(p.x - p.tz * k.lat, p.y, p.z + p.tx * k.lat); o.rotation.y = cap + Math.PI / 2;
+    if (k.e) k.e.poser(dt, { cadence: 88, vitesse: vit }); else k.mx.update(dt);
+    if (P.get("version") === "auto") { const d = o.position.distanceTo(camera.position), v = d < 12 ? "proche" : d < 40 ? "loin30" : "loin100";   // la règle du jeu : la version selon la distance
+      if (k.v !== v) { k.v = v; if (k.e) k.e.version(v); else k.c.traverse(n => { if (n.isSkinnedMesh) n.visible = n.name === v; }); } } }
 }
 avancer(1 / 30); dessiner();
 if (!PELOTON) window.__pret = "ok";

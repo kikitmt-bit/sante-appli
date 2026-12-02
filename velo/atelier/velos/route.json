@@ -1,0 +1,22 @@
+{
+  "nom": "Le vélo de route",
+  "pitch": "cadre carbone bleu nuit à filet blanc, jantes hautes, guidoline blanche, freins sur jante, bidon blanc à bouchon rouge",
+  "taille_coureur": 1.77,
+  "couleurs": {
+    "cadre": "#1E2B48",
+    "filet": "#F2F2EE",
+    "fourche": "#1E2B48",
+    "composants": "#1C1D22",
+    "metal": "#A3A8B0",
+    "chaine": "#6E737B",
+    "pneu": "#1B1B1E",
+    "jante": "#232428",
+    "rayons": "#3A3C42",
+    "guidoline": "#EDECE6",
+    "selle": "#18181C",
+    "bidon": "#F1F0EA",
+    "bouchon": "#E5473A",
+    "ecran": "#8FA6B8"
+  },
+  "jante_hauteur": 0.045
+}

@@ -178,6 +178,25 @@ traverse), un coureur habillé reste un seul dessin.
   fois (après `skeleton.pose()`, refaire `setTime(0)` puis `setTime(t)`) ; le Python du PC (paquet Windows) ne voit pas
   `%APPDATA%\Blender Foundation` : copier d'abord ailleurs les fichiers à lire hors de Blender.
 
+### Étape 3 : le vélo de route et le coureur dessus (2/12)
+- **Fabriquer** : `blender.exe -b --python velo/atelier/velo.py -- velo/atelier/velos/route.json velo/modeles/velo_route.glb` (~10 s ;
+  entièrement par le code : chaque pièce est une section balayée le long d'un chemin, `tube()` ; géométrie d'un vrai vélo de route
+  réglée sur `taille_coureur` : pédalier à 27 cm du sol, bases 41 cm, selle à 72,5 cm du pédalier, angles 73,5° / 73°, potence 90 mm,
+  cintre de 42 cm, roues 700 × 25, jantes de 45 mm, freins sur jante, 50/34 et 11 pignons, bidon). Les couleurs sont dans la fiche.
+  `python velo/atelier/douane.py velo/modeles/velo_route.glb --sorte velo`.
+- **Le squelette du vélo** (un seul maillage par version, os rigides) : `velo` (racine, au sol sous le pédalier), `direction` (le long de
+  l'axe de direction), `roue_av`, `roue_ar`, `pedalier`, `pedale_l/r` ; et les **accroches du coureur** (os sans sommet) : `selle`,
+  `cocotte_l/r`, `cintre_l/r`, `bas_l/r`, `appui_l/r` (le dessus des pédales). Repère : comme le coureur (regarde vers +Z dans le jeu).
+- **Le module du jeu** `velo/jeu/coureur.js` (`Coureur.equipage({ coureur, velo })` → `e.groupe`, `e.poser(dt, { cadence, vitesse })`,
+  `e.aPied(dt)`, `e.version(v)`) : roues et pédalier qui tournent (axe du côté calculé une fois dans le repère du parent), pédales à
+  plat qui basculent un peu au fil du tour, hanches 9 cm au-dessus de la selle, buste penché juste assez pour que les poignets tombent
+  derrière les cocottes (angle cherché une fois par dichotomie), bassin qui roule, tête relevée, pieds sur les pédales (talon plus bas en
+  haut du tour), coudes souples. Chargé par le vestiaire et par le peloton de la DA (`&velo=1`).
+- **Pièges vus** : le poste de pilotage était 10 cm trop long (selle → cocottes 80 cm) : le coureur se couchait ; un calcul fait au
+  premier affichage, avant que les positions soient à jour, se trompe (toujours `groupe.updateWorldMatrix(true, true)` d'abord) ;
+  `getWorldPosition` recalcule toute la chaîne des parents à chaque lecture : lire `matrixWorld` (le processeur du vélo passait de 93
+  à 72 %) ; `skeleton.pose()` inverse chaque matrice (et une fois par version) : garder la pose de repos et la recopier.
+
 ## Les règles
 - Une conversation par étape ; vidéo et mesure sur le vrai vélo, jamais seulement sur le PC.
 - Règle d'arrêt : 3 essais ratés sur une idée → on la note ici et on en parle à Kiki.
@@ -210,6 +229,15 @@ traverse), un coureur habillé reste un seul dessin.
   609 Ko) : vestiaire **29,0 images/s à 30** (0,2 % en retard) ; col de la DA + **5 grimpeurs proches** (le pire cas de Kiki) : **46,0
   sans plafond** (21,7 ms, ~12 ms libres : la marge de 30 % y est) et **29,0 à 30** (0,5 % en retard) ; image vérifiée
   (`velo/planches/peloton-5-grimpeurs.jpg`). Prochaine : l'étape 3, le vélo de route.
+- **Étape 3 faite (2/12)** : le vélo de route (`velo/modeles/velo_route.glb`, 6 196 triangles de près, 325 Ko, admis par la douane)
+  et le coureur posé dessus par le jeu (`velo/jeu/coureur.js`, premier morceau du jeu lui-même), vus dans le vestiaire (« À pied » : le
+  vélo garé à côté sur le podium ; « Sur son vélo ») et dans le col de la DA (`/da/?scene=2&peloton=5&velo=1`). Mesuré sur l'écran du
+  vélo : vestiaire à vélo **29,1 images/s à 30** (0,2 % en retard) ; col + **5 coureurs à vélo, tous de près** : **29,0 à 30** (0,2 %
+  en retard), **40,3 sans plafond** (24,8 ms : ~8,5 ms libres, 26 % de marge, juste sous les 30 % visés ; c'était 38,6 avant
+  l'allègement du calcul des poses : le processeur passait de 93 à 72 %). Planche et vidéos (hors dépôt) :
+  `velo/planches/velo-route-planche.jpg`, `velo-route-vestiaire.mp4`, `velo-route-peloton.mp4`. Pas encore vu par Kiki.
+  Pour plus tard : des rayons « flous » quand la roue tourne vite (phase vitesse), plusieurs cadres et couleurs à gagner (même fiche,
+  `velo/atelier/velos/`), gagner encore du temps de calcul si le peloton grossit (poses calculées sans remises à jour intermédiaires).
 
 ### Mesures de l'étape 1 (écran du vélo, 1920 × 1080, écran frais < 42 °C au départ, banc de 20 s)
 | Page | Sans plafond | À 30 images/s |
