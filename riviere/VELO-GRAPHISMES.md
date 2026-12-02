@@ -6,6 +6,15 @@ marcheur elliptique (qui restent Pokémon).
 À côté : `riviere/VELO-PLAN.md` (brancher le vélo : FTMS, câble, accueil) et `riviere/MOTEUR.md`, « L'écran léger » (ce qui est déjà fait
 pour la fluidité, mesures et outils).
 
+## Décision de Kiki (2/12, après la phase 0) : un nouveau jeu de vélo, pensé pour ce vélo
+**On repart de la DA « Grand Air » (`riviere/VELO-DA.md`, `riviere/da/`) et on recrée tout**, au lieu d'adapter l'ancien jeu (pensé pour le
+rameur et la tablette). Pensé vélo dès le départ, comme Zwift : sensation de vitesse, pentes qu'on sent, d'autres cyclistes qui doublent,
+jouer contre un ami en réseau, un monde vivant, et surtout **des circuits générés depuis un vrai tracé GPS** (OpenStreetMap + altitude),
+décorés tout seuls et fidèlement. **Le temps n'est pas un critère** (2 semaines, 1 mois…) : on vise un résultat exceptionnel qui tourne sur
+l'écran du vélo, toujours construit pour sa puissance (budget de `VELO-DA.md`). **On commence par le personnage** : un beau coureur en 3D
+avec du caractère, des animations fidèles, visible à 360° dans un menu, habillable (casques, tenues, chaussures, gants, vestes… à gagner).
+Les phases 1 à 8 ci-dessous concernaient l'ancien rendu : remplacées par le plan du nouveau jeu (à écrire au démarrage, avec l'accord de Kiki).
+
 ## Pour démarrer une phase (n'importe quel compte)
 1. Ouvrir une **conversation neuve** dans le dossier `sante-appli` (Claude Code, PC de Kiki).
 2. Choisir le **modèle et l'effort** de la phase (tableau ci-dessous) dans le sélecteur de l'appli, AVANT d'écrire le message.
