@@ -191,6 +191,9 @@
   const parNom = nom => [...parMat.keys()].filter(m => parMat.get(m).noms.has(nom));
   const hashDe = ms => () => new Map(ms.map(m => [m, Object.assign(m.clone(), {uniforms: m.uniforms, fragmentShader: m.fragmentShader.replace(/float h21\(vec2 p\) \{[^}]*\}/, HOSKINS)})]));
   M.e_hash = hashDe(parNom("eau")); M.r_hash = hashDe(parNom("piste")); M.m_hash = hashDe([MAT_MONDE]);
+  const SINUS = "float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }";
+  const sinusDe = ms => new Map(ms.map(m => [m, Object.assign(m.clone(), {uniforms: m.uniforms, fragmentShader: m.fragmentShader.replace(/float h21\(vec2 p\) \{[^}]*\}/, SINUS)})]));
+  M.ancien_hasard = () => new Map([...sinusDe(parNom("eau")), ...sinusDe(parNom("piste")), ...sinusDe(parNom("bande")), ...sinusDe([MAT_MONDE])]);   // le hasard par sinus d'avant le 2/12, dans la même page (pour comparer au nouveau, au même instant)
   M.e_ancien = () => new Map(parNom("eau").map(m => [m, m.clone()]));   // (le même, recompilé : sert de témoin)
   const EN = {finesse: [() => { FINESSE.cran++; tailleEcran(); }, () => { FINESSE.cran--; tailleEcran(); }]};
   for (const k in M) EN[k] = [() => { EN[k].fin = remplacer(M[k]()); }, () => EN[k].fin()];

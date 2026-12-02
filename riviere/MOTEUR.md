@@ -1091,8 +1091,8 @@ Pas fait, mesuré (à reprendre si l'étape 4, le décor proche plus net, manque
   gardé : 38,6 → 57 images/s (≥ 9 ms en 540). Dedans : le **bruit procédural** (une dizaine de hasards par pixel, chacun un sinus ; un « bruit
   lissé » = quatre hasards) pèse ~7 ms (sans bruit : → 53), dont ~2,7 ms pour les seuls sinus (un hasard sans sinus : +1 image/s seulement, le
   lissage reste). Ailleurs sur le tour (rues, quais) l'original est déjà à 52-56 en 540 : seul le départ est lourd.
-- **4a : le bruit lu dans une texture** (`BRUIT_PLAN`, `BRUIT_PLAN_FS`, `BRUIT_PLAN_U` de plan_dessin.js, **écran léger seulement** : le texte des
-  shaders du PC et de la tablette est le même qu'avant, contrôlé par empreinte de texte ; leur monde, par `__empreinteMonde`). Une texture de
+- **4a : le bruit lu dans une texture** (`BRUIT_PLAN`, `BRUIT_PLAN_FS`, `BRUIT_PLAN_U` de plan_dessin.js, **écran léger seulement** : le texte du
+  sol de la ville du PC et de la tablette est le même qu'avant, contrôlé par empreinte de texte ; leur monde, par `__empreinteMonde`). Une texture de
   hasard de 256 × 256 (R8, répétée, 64 Ko) : `h21(cellule)` = une lecture, `vb(p)` = une lecture filtrée par la carte graphique (même lissage
   « smoothstep »). 38 → 48 images/s au départ (≈ 5 ms). Le grain a le même aspect, les cases tirent d'autres valeurs.
   **Découverte (à connaître)** : l'ancien hasard `fract(sin(…) × 43758)` est **dégradé en nombres 32 bits** sur les coordonnées du monde :
@@ -1108,14 +1108,16 @@ Pas fait, mesuré (à reprendre si l'étape 4, le décor proche plus net, manque
   centaines de mètres de l'origine ou du départ de la rivière. **L'eau** sortait en mosaïque chargée de carreaux clairs (chaque case passait le test
   « hasard < seuil » : reflets, filets de courant et flocons partout) au lieu d'une eau bleue calme aux rides et reflets clairsemés, aux ronds de
   pluie et à la ligne d'écume propre du bord ; les routes y perdaient leurs graviers, les chutes d'eau et les mares de `MAT_MONDE` leurs étincelles.
-  **Corrigé sur l'écran léger seulement** (`H21_GLSL` de rendu.js, utilisé par `MAT_MONDE`, l'eau, la route et la bande de rue de surfaces.js) : un
+  **Corrigé sur tous les appareils (décidé avec Kiki le 2/12, après des images avant / après sur le PC)** (`H21_GLSL` de rendu.js, utilisé par `MAT_MONDE`, l'eau, la route et la bande de rue de surfaces.js) : un
   hasard sans sinus (Hoskins : produits et parties fractionnaires, juste jusqu'à ~1e5), qui garde un hasard différent pour une entrée décalée
-  d'une fraction (les reflets s'allument par phases) ; le texte des shaders du PC et de la tablette est identique à avant (empreinte de texte de
-  tous les matériaux). Le ciel (étoiles : petits nombres) et la fumée gardent le sinus, ainsi que **le nageur du rameur** (`NAGEUR_FS` de
+  d'une fraction (les reflets s'allument par phases). **Le sol de la ville (`MAT_ZONE`) et le ciel gardent exactement leur texte d'avant sur PC et tablette** (empreintes
+  de texte 5185d422 et 49012871) ; sur le vélo le sol a sa texture. Le ciel (étoiles : petits nombres) et la fumée gardent le sinus, ainsi que **le nageur du rameur** (`NAGEUR_FS` de
   sprites.js : l'argument `floor(uT*6)*311,7` dépasse ~500 000 après ~4,5 minutes de séance sur un Mali) : pas corrigés, à reprendre si un rameur
-  joue un jour sur l'écran du vélo. **À vérifier sur la tablette si on veut être sûr
-  qu'elle n'a pas le même défaut** : ouvrir une page qui exécute `hasard_gpu.js` (aucune donnée) ; si une seule valeur sort à 2 000 cases ou plus,
-  mettre `LEGER` à vrai pour `H21_GLSL` aussi là-bas.
+  joue un jour sur l'écran du vélo. **La tablette de Kiki est ce PC** (Xiaomi Book S, Adreno 685, D3D11) : le test donne « déformé dès 500 cases, pratiquement constant dès 10 000 cases »
+  (14 valeurs distinctes à 20 000). Vu sur ce PC, avant / après (`riviere/outils/planches/pc-hasard-*.png`, hors dépôt) : l'eau d'un circuit en ville loin du
+  départ se couvrait de traits blancs en courbes et de petits rectangles (une version atténuée de la mosaïque du vélo), elle est maintenant calme ; l'eau du
+  lac du rameur, la campagne et les chemins : identiques à l'œil, seule la place des petits reflets et des cailloux change. Mesure propre, dans la même page
+  au même instant (`ancien_hasard` de mesures.js) : sol 0,15 à 1,7 % de pixels différents (le bruit de mesure), eau de la digue 10,8 %.
   **La page de test est en ligne** : `https://pathetico.pages.dev/hasard.html` (fabriquée par `pathetico.py` avec le petit test, `riviere/outils/hasard.html` ;
   aucune donnée, jamais indexée, derrière la même connexion que le jeu) : à ouvrir sur la tablette, elle dit en français si le hasard y est bon, déformé
   ou constant, et donne une ligne à copier. Résultats connus : vélo (Mali-G52) **constant dès 2 000 cases** ; ce PC = la tablette (Adreno 685, D3D11)
@@ -1151,7 +1153,7 @@ Pas fait, mesuré (à reprendre si l'étape 4, le décor proche plus net, manque
   retient le pire état (voir plus haut). (4) `velo-ecran/cdp.py` n'agit plus que dans un onglet d'essai (`localhost:8780`) : sans lui, il refuse
   (code 1) ; plus jamais l'onglet « pathetico » du vrai jeu ni le premier venu. (5) `ouvrir.sh` et `banc.sh` n'attendent plus sans fin une
   température vide (adb muet) : 25 min au plus, puis un message. Banc d'un tour après coup (circuit du jour vélo du 1/12, écran frais, 30 images/s) :
-  **29 images/s, 0,4 % en retard, pire 1 % à 29, 51,6 °C en fin de tour** ; shaders du PC et de la tablette identiques (empreintes de texte).
+  **29 images/s, 0,4 % en retard, pire 1 % à 29, 51,6 °C en fin de tour** ; sol de la ville et ciel du PC et de la tablette identiques (empreintes de texte) ; l'eau, les routes et le décor y ont le hasard sans sinus depuis le 2/12 (après l'accord de Kiki).
   **Piège** : une page `&fige=1` laissée ouverte dessine toujours et chauffe l'écran (53,7 °C) : la garer (`ouvrir.sh --garer`) après des captures.
 
 ## Le rendu plus réaliste (18/11, Kiki : « mi-pixel, mi un peu plus réaliste », à essayer)

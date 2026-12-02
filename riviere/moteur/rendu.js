@@ -38,12 +38,14 @@ const DETAIL = (() => { const N = 64, c = toile(N, N), x = c.getContext("2d"), i
     d[k] = r * 255; d[k + 1] = g * 255; d[k + 2] = b * 255; d[k + 3] = 255; }
   x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; })();
 
-/* (2/12) le hasard des shaders du monde. La carte graphique du vélo (Mali-G52) renvoie 0 pour tout sinus dont l'argument dépasse ~500 000
-   (riviere/outils/hasard_gpu.js) : un hasard par sinus y est donc constant dès ~2 000 cases de l'origine, et l'eau, les routes, les chutes d'eau
-   perdaient leurs reflets, leurs graviers, leurs flocons (l'eau sortait en mosaïque de carreaux clairs). Sur l'écran léger : un hasard sans sinus
-   (Hoskins : des produits et des parties fractionnaires, juste jusqu'à ~1e5) ; ailleurs : celui d'avant, au caractère près (le texte des shaders
-   du PC et de la tablette ne change pas). Le sol de la ville a le sien, une texture (plan_dessin.js : BRUIT_PLAN). */
-const H21_GLSL = LEGER ? "float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }" : "float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }";
+/* (2/12) le hasard des shaders du monde (le décor, l'eau, les routes, les bandes de rue). Le hasard par sinus `fract(sin(dot(p, …)) × 43758)` est dégradé en
+   nombres 32 bits dès que l'argument du sinus grandit (riviere/outils/hasard_gpu.js) : sur la carte graphique du vélo (Mali-G52) il vaut 0 partout au-delà de
+   ~2 000 cases de l'origine (l'eau sortait en mosaïque de carreaux clairs, les routes sans graviers) ; sur le PC et la tablette de Kiki (Adreno 685, D3D11) il se
+   déforme dès ~500 cases et n'a plus que quelques valeurs vers 10 000 (l'eau d'un circuit en ville, loin du départ, se couvrait de traits blancs). Sur TOUS les
+   appareils : un hasard sans sinus (Hoskins : des produits et des parties fractionnaires, juste jusqu'à ~1e5, un hasard différent pour une entrée décalée d'une
+   fraction). Le sol de la ville a le sien (plan_dessin.js : une texture de hasard sur l'écran léger, l'ancien sinus ailleurs : la différence y est invisible) ;
+   le ciel (étoiles : petits nombres), la fumée et le nageur du rameur gardent le sinus. */
+const H21_GLSL = "float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }";
 /* ---- le rendu plus réaliste (REEL de depart.js, 18/11) : deux bouts de shader partagés, vides quand l'interrupteur est éteint ----
    BRUIT_GLSL : un bruit doux (des taches) ; LUMIERE_GLSL : la lumière douce, le ciel bleu d'en haut et le soleil chaud (lumiere(normale, ombre)).
    Une face à plat au soleil reçoit la même lumière qu'avant (~1) : la route, qui n'a pas d'éclairage, ne jure pas avec l'herbe d'à côté. */
