@@ -130,6 +130,14 @@ Pièges vus en route : `pointerdown` ne suffit pas pour le plein écran sur un �
 attendre le refroidissement avec une scène encore ouverte (elle dessine et chauffe : garer d'abord, `velo-ecran/ouvrir.sh --garer`) ; le
 Chrome sans fenêtre du PC rend parfois noir après une dizaine de pages d'affilée (rien à voir avec la page : la refaire seule).
 
+## Retour de Kiki sur les images et vidéos (2/12)
+Aimé : la lumière, les arrière-plans, le passage du premier plan au lointain (le col : l'herbe puis la montagne petit à petit), la route.
+Pas aimé : les parapets en marches d'escalier (un bloc posé tous les 2 m au lieu d'un mur continu qui suit la pente), les arbres (feuillage
+qui ne touche pas le tronc), les maisons vides, un monde triste, sans animation ni décor, le cycliste pas beau (torse « tonneau ») et animé
+bizarrement, surtout en danseuse. Il veut savoir si c'est un prototype ou la direction, et la vision pour la suite avant de continuer.
+Ce qui est la direction : la lumière, l'air, les trois plans, la route, la technique (budget). Ce qui était des bouche-trous : les objets,
+les arbres, les maisons, le cycliste et son animation, l'absence de vie.
+
 ## Ce qui n'est pas encore fait / à décider
 - Brancher « Grand Air » dans le vrai mode vélo (un circuit) : c'est le vrai travail des phases suivantes ; la page d'essai prouve le
   style et le budget, elle ne remplace pas le moteur (`riviere/moteur`).
