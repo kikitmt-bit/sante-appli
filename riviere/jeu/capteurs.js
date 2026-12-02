@@ -325,8 +325,10 @@ function penteTrainer(s) {
 /* ============ (30/11, Kiki : « que ce soit réaliste, de bonnes sensations, un intérêt à passer les vitesses ») LA BOÎTE DE VITESSES ============
    Son vélo DKN transforme la pente qu'on lui envoie en résistance comme s'il roulait toujours sur UN gros braquet (sa vitesse vient de la seule
    cadence) : une côte à 4-5 % = 300 W, il a dû s'arrêter. Désormais, comme un vrai vélo :
-   - 14 vitesses (12 au 1er essai), une seule rangée, les mêmes pour les trois vélos (ville, VTT, course = des dessins ; Kiki : sinon on prendrait toujours le même) :
-     de 1,5 m par tour de pédale (une côte à 10 % vers 6 km/h) à 14 m (~63 km/h à 75 tr/min ; 11,5 m jusqu'au 2/12), ~19 % d'écart entre deux ; chaque séance part de la 5e ;
+   - 16 vitesses (12 au 1er essai, 14 jusqu'au 2/12), une seule rangée, les mêmes pour les trois vélos (ville, VTT, course = des dessins ; Kiki : sinon on prendrait toujours le même) :
+     (2/12, Kiki : « la 1 la plus douce possible, en moulinette, la dernière dure, et cohérent entre les deux ») de 1 m par tour de pédale (vraie
+     moulinette : une côte à 10 % vers 4 km/h) à 14 m (~63 km/h à 75 tr/min), le même écart entre deux (~19 %) ; chaque séance part de la 7e
+     (2,9 m, presque l'ancienne 5e). Avant le 2/12 : 14 vitesses de 1,5 à 11,5 m ;
    - LA VITESSE VIENT DE TES WATTS, la vitesse engagée fait la chaîne (30/11 au soir, refait après le 1er essai : voir jambesMaj) ;
    - LA RÉSISTANCE VISE DES WATTS : la force de la route (pente × la dureté, ton poids, l'air) × ta vitesse de jambes sur la vitesse engagée ;
      on les obtient en réglant la pente envoyée au vélo (le seul ordre qu'il écoute) : une estimation d'après sa propre vitesse (JAMBES.boitier)
@@ -334,7 +336,7 @@ function penteTrainer(s) {
      de sa page FTMS n'y change donc rien (Kiki : la laisser à 50 %) ;
    - chaque seconde est notée (JAMBES.lignes) : « Envoyer le rapport du vélo » à la fin de la séance, pour régler tout ça d'après ses sensations.
    Seulement avec un vélo piloté qui donne sa cadence ; sinon comme avant (watts → physique). Mode d'emploi : riviere/CAPTEUR.md, « Les vitesses ». */
-const BOITE = {n: 14, depart: 5, min: 1.5, max: 14};   // (2/12, Kiki : « en 14e sur le plat ou en descente, encore trop facile ») la 14e passe de 11,5 à 14 m : ~63 km/h à 75 tr/min, ~19 % d'écart entre deux, la 1re ne change pas   // mètres parcourus par tour de pédale, de la plus facile à la plus dure
+const BOITE = {n: 16, depart: 7, min: 1, max: 14};   // mètres parcourus par tour de pédale, de la plus facile à la plus dure (voir plus haut)
 const developpement = k => BOITE.min * Math.pow(BOITE.max / BOITE.min, (k - 1) / (BOITE.n - 1));
 const JAMBES = {actif: false, engage: false, accroche: 0, saut: false, vj: 0, pr: 0, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, gain: clamp(+lireReglage("riviere_velo_gain", 1) || 1, .3, 4),
   boitier: 75, lignes: [], tLigne: -1, envoye: null, pref: 120, elan: false};
@@ -355,7 +357,7 @@ function majVitesses() {
   const el = document.getElementById("hVitesses"); if (!el) return;
   const voir = !!(S.mode && !S.pause && BT.appareil && BT.ctrl && BT.pilote && BT.cadence !== null); if (el.hidden === voir) el.hidden = !voir;
   if (!voir) return;
-  const v = document.getElementById("vVitesse"); if (v.textContent !== String(BT.braquet)) v.textContent = BT.braquet;
+  const v = document.getElementById("vVitesse"); if (v.textContent !== String(BT.braquet)) v.textContent = BT.braquet; const sur = document.getElementById("vSur"); if (sur && sur.textContent !== "/" + BOITE.n) sur.textContent = "/" + BOITE.n;
   const m = document.getElementById("bVitMoins"), p = document.getElementById("bVitPlus"); m.disabled = BT.braquet <= 1; p.disabled = BT.braquet >= BOITE.n;
   const pg = document.getElementById("vPignons");
   if (pg && pg.dataset.b !== String(BT.braquet)) { pg.dataset.b = BT.braquet; if (!pg.children.length) pg.innerHTML = "<span></span>".repeat(BOITE.n); [...pg.children].forEach((c, i) => { c.style.height = (100 - i * 70 / (BOITE.n - 1)) + "%"; c.className = i + 1 === BT.braquet ? "on" : ""; }); }
