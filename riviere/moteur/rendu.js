@@ -234,7 +234,7 @@ const POST = {scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1,
         c = mix(vec3(dot(c, vec3(.299, .587, .114))), c, 1.1); c = clamp(c, 0., 1.); c = mix(c, c * c * (3. - 2. * c), .25);
         c *= 1. - .2 * smoothstep(.42, .78, length((vUv - .5) * vec2(1.25, 1.)));
         gl_FragColor = vec4(c, 1.); }` : "gl_FragColor = vec4(mix(c, c * .5, bord * .85), 1.); }"}`})};
-/* (1/12, deuxième chantier de fluidité) avec le héros net, le contour se calcule à la finesse du monde (640 × 360 sur le vélo) et non plus pour
+/* (1/12, deuxième chantier de fluidité) avec le héros net, le contour se calcule à la finesse du monde (960 × 540 sur le vélo depuis l'étape 4, 640 × 360 après un cran de finesse en moins) et non plus pour
    chaque pixel de l'écran (quatre fois de trop : les quatre pixels d'un gros pixel lisaient les mêmes texels) ; une copie l'agrandit et pose la
    profondeur du monde pour le héros. Même image au pixel près (le bord assombri du rendu plus réaliste se fait dans la copie, à la finesse de
    l'écran comme avant) ; ~2 ms de moins par image sur l'écran du vélo. */
@@ -299,6 +299,7 @@ async function toutEnvoyer(cede) {   // (1/12, deuxième passe) par paquets de 4
 function herosAPart() {
   const R = [];
   if (typeof VELO !== "undefined" && VELO.g) R.push(VELO.g);
+  if (typeof FANTOME_VELO !== "undefined" && FANTOME_VELO.g) R.push(FANTOME_VELO.g);   // (2/12) copie de VELO.g, donc dans la couche 2 : sans lui ici, le fantôme à vélo n'était plus dessiné nulle part sur l'écran léger
   if (typeof CYC_PL !== "undefined") for (const k in CYC_PL) if (CYC_PL[k].m) R.push(CYC_PL[k].m);
   if (typeof nageur !== "undefined" && nageur && nageur.m && !(typeof Nageur !== "undefined" && nageur instanceof Nageur)) R.push(nageur.m);
   for (const r of R) r.traverse(o => { if (o.layers.mask !== 4) o.layers.set(2); });

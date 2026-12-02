@@ -2,7 +2,7 @@
    Un petit programme à part (une toile de 128 × 128, aucun lien avec le jeu) calcule h21(case) = fract(sin(dot(case, (127.1, 311.7))) × 43758.5453)
    pour 16 384 cases voisines, à plusieurs distances de l'origine (en cases entières), puis dit si les valeurs sont bien réparties : un bon hasard donne
    une moyenne de 0,5, un écart de ~0,29, 1,2 % de valeurs sous 0,012 et 1,5 % au-dessus de 0,985 (les seuils que le sol, l'eau, les routes utilisent
-   pour leurs cailloux, reflets et flocons), et une entropie de ~7 bits sur 64 classes (6,0 = parfait). « différentes » = combien de valeurs distinctes. */
+   pour leurs cailloux, reflets et flocons), et une entropie proche de 6 bits sur 64 classes (6 bits au plus, 6,0 = parfait). « différentes » = combien de valeurs distinctes. */
 (() => {
   const c = document.createElement("canvas"); c.width = c.height = 128;
   const g = c.getContext("webgl2", {antialias: false, preserveDrawingBuffer: true}); if (!g) return "pas de WebGL2";

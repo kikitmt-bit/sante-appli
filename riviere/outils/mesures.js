@@ -194,6 +194,7 @@
   M.e_ancien = () => new Map(parNom("eau").map(m => [m, m.clone()]));   // (le même, recompilé : sert de témoin)
   const EN = {finesse: [() => { FINESSE.cran++; tailleEcran(); }, () => { FINESSE.cran--; tailleEcran(); }]};
   for (const k in M) EN[k] = [() => { EN[k].fin = remplacer(M[k]()); }, () => EN[k].fin()];
+  EN.robuste = [() => { for (const n of ["z_tex", "e_hash", "r_hash", "m_hash"]) EN[n][0](); }, () => { for (const n of ["m_hash", "r_hash", "e_hash", "z_tex"]) EN[n][1](); }];   // tous les hasards du monde sans sinus (le sol de la ville en texture, le reste en Hoskins) : ce que donnerait la correction sur une carte graphique qui n'est pas celle du vélo
   EN.avant4 = [() => { EN.z_ancien[0](); __finesse(360, 2); }, () => { EN.z_ancien[1](); __finesse(0); }];   // le rendu d'avant l'étape 4 du vélo : monde en 360, héros à 720, hasard par sinus
   window.__essai = async (nom, s = 8) => { const e = EN[nom]; if (e) e[0](); else dessiner = V[nom]; try { await new Promise(r => setTimeout(r, 1500)); return await __images(s); } finally { if (e) e[1](); else dessiner = D0; } };
   /* l'image du jeu (sans le HUD) telle que la carte graphique la dessine, en PNG : on redessine dans la même tâche, donc elle est bien là */

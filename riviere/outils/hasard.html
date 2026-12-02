@@ -35,21 +35,39 @@
 <div class="carte"><b>À me donner si besoin :</b><pre id="copie"></pre><p><button id="bCopier">Copier</button></p></div>
 </main>
 <script>
+/*verdict*/
+/* (2/12) le verdict : le PIRE état (constant > déformé > bon) et où chacun commence. lignes = [{d, v: {differentes, sous_012_pct, sur_985_pct}}],
+   dans l'ordre des distances ; un pourcentage absent ne compte pas (tests/test_pathetico.py lit ce bloc avec node). */
+function etatHasard(v) {
+  if (v.differentes < 50) return "constant";
+  const ok = (x, f) => x === undefined || x === null || f(x);
+  return v.differentes >= 200 && ok(v.sur_985_pct, x => x >= .5) && ok(v.sous_012_pct, x => x <= 3) ? "bon" : "deforme";
+}
+function verdictHasard(lignes) {
+  const rang = {bon: 0, deforme: 1, constant: 2}, E = lignes.map(l => etatHasard(l.v));
+  const pire = E.reduce((a, e) => rang[e] > rang[a] ? e : a, "bon");
+  const des = n => { const i = E.findIndex(e => rang[e] >= n); return i < 0 ? null : lignes[i].d; };
+  const deforme = des(1), constant = des(2);
+  const morceaux = [];
+  if (deforme !== null && deforme !== constant) morceaux.push("déformé dès " + deforme + " cases");
+  if (constant !== null) morceaux.push((deforme !== constant ? "pratiquement constant" : "constant") + " dès " + constant + " cases");
+  return {pire, deforme, constant, etats: E, texte: morceaux.join(", ")};
+}
+/*fin verdict*/
 (() => {
   const $ = id => document.getElementById(id);
   let R = null, brut = "";
   try { brut = (/*__TEST__*/); R = JSON.parse(brut); } catch (e) { $("verdict").textContent = "Le test n'a pas pu tourner : " + (typeof brut === "string" && brut ? brut : (e && e.message || e)); return; }
   if (!R || !R.R) { $("verdict").textContent = "Le test n'a pas pu tourner : pas de réponse"; return; }
-  const lignes = Object.entries(R.R).map(([k, v]) => ({d: +k.replace(/\D+/g, ""), v}));
-  const etat = v => v.differentes < 50 ? "constant" : (v.differentes >= 200 && v.sur_985_pct >= .5 && v.sous_012_pct <= 3) ? "bon" : "deforme";
-  for (const l of lignes) { const e = etat(l.v), tr = document.createElement("tr");
-    tr.innerHTML = "<td>" + l.d + "</td><td class='" + (e === "bon" ? "ok" : e === "constant" ? "mal" : "moyen") + "'>" + l.v.differentes + "</td><td>" + l.v.sous_012_pct + " %</td><td>" + l.v.sur_985_pct + " %</td>"; $("tab").tBodies[0].appendChild(tr); }
-  const pas = lignes.find(l => etat(l.v) !== "bon"), gravite = pas ? etat(pas.v) : "bon", gpu = R.gpu || "?";
+  const lignes = Object.entries(R.R).map(([k, v]) => ({d: +k.replace(/\D+/g, ""), v})).sort((a, b) => a.d - b.d);
+  const V = verdictHasard(lignes), gravite = V.pire, gpu = R.gpu || "?";
+  lignes.forEach((l, i) => { const e = V.etats[i], tr = document.createElement("tr");
+    tr.innerHTML = "<td>" + l.d + "</td><td class='" + (e === "bon" ? "ok" : e === "constant" ? "mal" : "moyen") + "'>" + l.v.differentes + "</td><td>" + l.v.sous_012_pct + " %</td><td>" + l.v.sur_985_pct + " %</td>"; $("tab").tBodies[0].appendChild(tr); });
   const v = $("verdict");
   if (gravite === "bon") { v.className = "ok"; v.textContent = "✅ Rien à corriger sur cet appareil"; $("detail").textContent = "Le hasard reste bon jusqu'à " + lignes[lignes.length - 1].d + " cases du départ."; }
-  else if (gravite === "constant") { v.className = "mal"; v.textContent = "❌ Défaut : le hasard devient constant"; $("detail").textContent = "À partir de " + pas.d + " cases du départ, le hasard ne donne plus qu'une seule valeur : l'eau, les chemins et les routes du jeu y sont dégradés. À corriger, comme sur l'écran du vélo."; }
-  else { v.className = "moyen"; v.textContent = "⚠️ Hasard déformé"; $("detail").textContent = "À partir de " + pas.d + " cases du départ, le hasard est moins bien réparti que prévu (plus de cailloux clairs, plus aucun sombre). Peu visible, mais à regarder."; }
-  const resume = "hasard : " + (gravite === "bon" ? "BON" : gravite === "constant" ? "CONSTANT" : "DÉFORMÉ") + (pas ? " dès " + pas.d + " cases" : "") + " | " + gpu + " | " + lignes.map(l => l.d + ":" + l.v.differentes).join(" ");
+  else if (gravite === "constant") { v.className = "mal"; v.textContent = "❌ Défaut : le hasard devient constant"; $("detail").textContent = (V.deforme !== V.constant ? "Dès " + V.deforme + " cases du départ, le hasard est déformé (plus de cailloux clairs, plus aucun sombre) ; à" : "À") + " partir de " + V.constant + " cases, il ne donne presque plus qu'une seule valeur : sur un grand circuit, l'eau, les chemins et les routes du jeu sont dégradés loin du départ. À corriger, comme sur l'écran du vélo."; }
+  else { v.className = "moyen"; v.textContent = "⚠️ Hasard déformé"; $("detail").textContent = "À partir de " + V.deforme + " cases du départ, le hasard est moins bien réparti que prévu (plus de cailloux clairs, plus aucun sombre) : le sol et l'eau peuvent en souffrir loin du départ."; }
+  const resume = "hasard : " + (gravite === "bon" ? "BON" : gravite === "constant" ? "CONSTANT" : "DÉFORMÉ") + (V.texte ? " (" + V.texte + ")" : "") + " | " + gpu + " | " + lignes.map(l => l.d + ":" + l.v.differentes).join(" ");
   $("copie").textContent = resume;
   $("bCopier").onclick = () => { try { navigator.clipboard.writeText(resume).then(() => { $("bCopier").textContent = "Copié"; }, () => { $("bCopier").textContent = "Sélectionne le texte et copie-le"; }); } catch (e) { $("bCopier").textContent = "Sélectionne le texte et copie-le"; } };
 })();

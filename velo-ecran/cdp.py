@@ -1,5 +1,5 @@
 """Piloter le Chrome de l'écran du vélo depuis le PC (protocole DevTools, par ADB). Pour mesurer sans Kiki (1/12).
-    python velo-ecran/cdp.py ouvrir "http://localhost:8780/?niveau=velo-quais&banc=20"   -> ouvre (ou recharge) l'onglet du jeu
+    python velo-ecran/cdp.py ouvrir "http://localhost:8780/?niveau=velo-quais&banc=20"   -> recharge l'onglet d'essai (jamais le vrai jeu)
     python velo-ecran/cdp.py eval "window.__banc"                                       -> évalue dans l'onglet du jeu (attend une promesse)
     python velo-ecran/cdp.py fichier riviere/outils/mesures.js                          -> y exécute un fichier
     python velo-ecran/cdp.py trace 6 sortie.json                                        -> trace Chrome de 6 s, puis le bilan par fil
@@ -43,12 +43,15 @@ def onglets():
 
 
 def onglet_jeu():
+    """L'onglet du serveur d'essai du PC (localhost:8780), sinon sa page garée « /mesures.js » (rien n'y dessine).
+    (2/12) JAMAIS un autre onglet : l'onglet « pathetico » est le vrai jeu de Kiki (peut-être une séance en cours). Sans onglet d'essai : on refuse."""
     L = onglets()
-    for cle in ("localhost:8780/?", "localhost:8780/", "pathetico"):   # le serveur d'essai d'abord, puis sa page garée « /mesures.js » (rien n'y dessine), puis le vrai jeu (qu'on ne touche qu'à défaut)
+    for cle in ("localhost:8780/?", "localhost:8780/"):
         for o in L:
             if cle in o.get("url", ""):
                 return o
-    return L[0] if L else None
+    raise SystemExit("cdp.py : aucun onglet d'essai (localhost:8780) sur l'écran du vélo ; ouvre-en un d'abord (sh velo-ecran/ouvrir.sh …). "
+                     "Rien n'est fait : on ne touche jamais à un autre onglet (le vrai jeu de Kiki).")
 
 
 class Cdp:
@@ -72,10 +75,10 @@ class Cdp:
 
 
 async def avec_onglet(fn, url=None):
-    o = onglet_jeu()
-    ws_url = o["webSocketDebuggerUrl"] if o else None
+    o = onglet_jeu()   # (2/12) refuse (code 1) s'il n'y a aucun onglet d'essai
+    ws_url = o.get("webSocketDebuggerUrl")
     if not ws_url:
-        raise SystemExit("aucun onglet")
+        raise SystemExit("cdp.py : l'onglet d'essai n'accepte pas DevTools (déjà ouvert dans un autre outil ?)")
     async with websockets.connect(ws_url, max_size=2 ** 30, ping_interval=None) as ws:
         c = Cdp(ws)
         t = asyncio.create_task(c.lire())
@@ -167,8 +170,10 @@ def main():
         print(n, "onglet(s) fermé(s)")
     elif quoi == "ouvrir":
         url = sys.argv[2]
-        o = onglet_jeu()
-        if not o or not ("localhost:8780/?" in o.get("url", "") or "pathetico" in o.get("url", "")):   # pas encore d'onglet du jeu : Chrome l'ouvre (l'intention d'Android ; /json/new est refusé sur Android)
+        if not url.startswith("http://localhost:8780/"):
+            raise SystemExit("cdp.py ouvrir : seulement une page du serveur d'essai (http://localhost:8780/…)")
+        o = onglet_jeu()   # (2/12) refuse sans onglet d'essai
+        if "localhost:8780/?" not in o.get("url", ""):   # seulement la page garée : Chrome ouvre l'onglet du jeu d'essai (l'intention d'Android ; /json/new est refusé sur Android)
             adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "'" + url + "'", "com.android.chrome")
             print("ouvert (nouvel onglet)")
             return

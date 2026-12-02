@@ -11,9 +11,12 @@ $A -s $V shell input keyevent KEYCODE_WAKEUP
 if [ "$1" = "--garer" ]; then   # une page fixe au premier plan (rien ne dessine : l'écran refroidit), puis les anciens onglets de test se ferment
   $A -s $V shell am start -a android.intent.action.VIEW -d "'http://localhost:8780/mesures.js'" com.android.chrome > /dev/null; sleep 3
   python "$ICI/cdp.py" fermer dernier; exit 0; fi
-until [ "$($A -s $V shell cat /sys/class/thermal/thermal_zone0/temp | tr -d '\r')" -lt 42000 ]; do sleep 10; done
+temp() { $A -s $V shell cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null | tr -d '\r'; }
+frais() { for i in $(seq 1 150); do t=$(temp); case "$t" in ''|*[!0-9]*) ;; *) [ "$t" -lt 42000 ] && return 0;; esac; sleep 10; done   # (2/12) 25 min au plus ; une température vide (adb muet) ne compte pas
+  echo "l'écran du vélo n'est pas descendu sous 42 °C en 25 min (dernière lecture : '${t}') : adb répond-il ? (adb connect $V)"; exit 1; }
+frais
 $A -s $V shell am start -a android.intent.action.VIEW -d "'http://localhost:8780/?$1'" com.android.chrome > /dev/null; sleep 3
 python "$ICI/cdp.py" fermer dernier > /dev/null
 sleep 3; $A -s $V shell input tap 1700 900
-for i in $(seq 1 60); do r=$(timeout 20 python "$ICI/cdp.py" eval "String(window.__pret || '')"); [ "$r" != '""' ] && break; sleep 5; done
+for i in $(seq 1 60); do r=$(timeout 20 python "$ICI/cdp.py" eval "String(window.__pret || '')"); [ -n "$r" ] && [ "$r" != '""' ] && break; sleep 5; done
 echo "pret $r"

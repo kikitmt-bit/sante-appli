@@ -5,9 +5,11 @@
 export MSYS_NO_PATHCONV=1
 A=/c/Users/kikit/Android/sdk/platform-tools/adb.exe; V=192.168.0.42:5555
 ICI=$(dirname "$0")
-temp() { $A -s $V shell cat /sys/class/thermal/thermal_zone0/temp | tr -d '\r'; }
+temp() { $A -s $V shell cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null | tr -d '\r'; }
+frais() { for i in $(seq 1 150); do t=$(temp); case "$t" in ''|*[!0-9]*) ;; *) [ "$t" -lt 42000 ] && return 0;; esac; sleep 10; done   # (2/12) 25 min au plus ; une température vide (adb muet) ne compte pas
+  echo "l'écran du vélo n'est pas descendu sous 42 °C en 25 min (dernière lecture : '${t}') : adb répond-il ? (adb connect $V)"; exit 1; }
 $A -s $V shell input keyevent KEYCODE_WAKEUP
-[ "$3" = "chaud" ] || until [ "$(temp)" -lt 42000 ]; do sleep 10; done   # frais : sinon le banc ment (« chaud » : pour mesurer exprès sur un écran qui a déjà chauffé)
+[ "$3" = "chaud" ] || frais   # frais : sinon le banc ment (« chaud » : pour mesurer exprès sur un écran qui a déjà chauffé)
 $A -s $V shell am start -a android.intent.action.VIEW -d "'http://localhost:8780/?$1&banc=20&ips=${2:-60}'" com.android.chrome > /dev/null; sleep 3
 python "$ICI/cdp.py" fermer dernier > /dev/null   # (jamais fermer le dernier onglet de test avant d'en avoir ouvert un autre : voir ouvrir.sh)
 sleep 3; $A -s $V shell input tap 1700 900; sleep 2

@@ -67,7 +67,8 @@ function regler(ips) {   // une fois par seconde
   if (q.essai) {
     if (--q.essai.attente > 0) return;
     const e = q.essai; q.essai = null;
-    if (e.sens > 0) { if (ips < e.avant * 1.12) { cran(e.nom, -1); q.crans.pop(); if (e.nom === "ombres" || e.nom === "foret") { q.vains[e.nom] = 1; q.gel = 3; } else q.gel = 90; } }                // baisser n'a rien changé : on remet, et on n'essaie plus pendant 90 s
+    if (e.sens > 0) { if (ips < (LEGER ? Math.min(e.avant * 1.12, IMAGES_MAX * .93) : e.avant * 1.12)) {   // (2/12) l'écran léger, bridé à 30 : une baisse déclenchée à 26 qui ramène à 28-29 a réussi (avant, il fallait 30 pile et elle était défaite)
+      cran(e.nom, -1); q.crans.pop(); if (e.nom === "ombres" || e.nom === "foret") { q.vains[e.nom] = 1; q.gel = 3; } else q.gel = 90; } }                // baisser n'a rien changé : on remet, et on n'essaie plus pendant 90 s
     else if (ips < IMAGES_MAX * .87) { cran(e.nom, 1); q.crans.push(e.nom); q.bloque = 180; }                    // remonter était trop : on redescend
     return;
   }

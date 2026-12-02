@@ -94,6 +94,24 @@ class LaPageDuHasard(unittest.TestCase):
             r = subprocess.run([NODE, "--check", str(f)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
 
+    @unittest.skipUnless(NODE, "node absent")
+    def test_le_verdict_retient_le_pire(self):
+        """(2/12) le verdict de la page : le pire état, et où chacun commence (les lignes « distance:valeurs différentes » à copier)."""
+        h = (RACINE / "riviere" / "outils" / "hasard.html").read_text(encoding="utf-8")
+        bloc = h[h.index("/*verdict*/"):h.index("/*fin verdict*/")]
+        cas = {"0:256 100:251 500:196 1000:142 2000:83 5000:50 10000:28 20000:14": ("constant", 500, 10000),   # ce PC / la tablette (Adreno 685)
+               "0:256 100:256 500:256 1000:256 2000:1 5000:1 10000:1 20000:1": ("constant", 2000, 2000),      # l'écran du vélo (Mali-G52)
+               "0:256 500:256 20000:256": ("bon", None, None),
+               "0:256 500:180 20000:150": ("deforme", 500, None)}
+        script = bloc + ";let t='';process.stdin.on('data',c=>t+=c);process.stdin.on('end',()=>console.log(JSON.stringify(JSON.parse(t).map(s=>" \
+            "verdictHasard(s.split(' ').map(x=>{const [d,n]=x.split(':');return {d:+d,v:{differentes:+n}};}))))));"
+        r = subprocess.run([NODE, "-e", script], input=json.dumps(list(cas)), capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for (ligne, (pire, deforme, constant)), V in zip(cas.items(), json.loads(r.stdout)):
+            self.assertEqual((V["pire"], V["deforme"], V["constant"]), (pire, deforme, constant), ligne)
+        self.assertEqual(json.loads(r.stdout)[0]["texte"], "déformé dès 500 cases, pratiquement constant dès 10000 cases")
+        self.assertEqual(json.loads(r.stdout)[1]["texte"], "constant dès 2000 cases")
+
 
 if __name__ == "__main__":
     unittest.main()

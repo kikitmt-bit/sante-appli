@@ -1054,8 +1054,8 @@ Fait (pour tous les appareils, l'image est la même) :
    porte plus qu'une fois chaque coin identique au bit près en tout (un index) : 3,17 → 1,12 million de sommets ; et il ne fait plus recalculer sa
    place à chaque image (`matrixAutoUpdate`, la scène aussi). 3,3 s de plus au chargement sur le vélo, mais l'envoi à la carte graphique passe de
    ~6 à 1,4 s (0,7 s sur le PC). Ce qu'on ajoute à la scène plus tard (un tronçon, une voiture qui passe) n'y passe pas.
-2. **Le contour à la finesse du monde** (`POST.petit`, `POST.copie`, `cible2` de rendu.js, avec le héros net seulement) : calculé en 640 × 360
-   au lieu de chaque pixel de l'écran, puis agrandi par une copie qui pose la profondeur du monde pour le héros. Au pixel près.
+2. **Le contour à la finesse du monde** (`POST.petit`, `POST.copie`, `cible2` de rendu.js, avec le héros net seulement) : calculé à la finesse
+   du monde (960 × 540 en plein écran sur le vélo depuis l'étape 4, 640 × 360 après un cran de finesse en moins) au lieu de chaque pixel de l'écran, puis agrandi par une copie qui pose la profondeur du monde pour le héros. Au pixel près.
 3. **La passe du héros** ne fait plus parcourir à three.js les ~1 250 morceaux du monde (`scene.children` = le héros, le temps de cette passe).
 4. Au passage : une ligne de `drPeau` (dresseur.js) était restée derrière un commentaire (la normale du triangle pas ramenée à 1 ; sans effet à
    l'écran, le shader le refait).
@@ -1111,13 +1111,19 @@ Pas fait, mesuré (à reprendre si l'étape 4, le décor proche plus net, manque
   **Corrigé sur l'écran léger seulement** (`H21_GLSL` de rendu.js, utilisé par `MAT_MONDE`, l'eau, la route et la bande de rue de surfaces.js) : un
   hasard sans sinus (Hoskins : produits et parties fractionnaires, juste jusqu'à ~1e5), qui garde un hasard différent pour une entrée décalée
   d'une fraction (les reflets s'allument par phases) ; le texte des shaders du PC et de la tablette est identique à avant (empreinte de texte de
-  tous les matériaux). Le ciel (étoiles : petits nombres) et la fumée gardent le sinus. **À vérifier sur la tablette si on veut être sûr
+  tous les matériaux). Le ciel (étoiles : petits nombres) et la fumée gardent le sinus, ainsi que **le nageur du rameur** (`NAGEUR_FS` de
+  sprites.js : l'argument `floor(uT*6)*311,7` dépasse ~500 000 après ~4,5 minutes de séance sur un Mali) : pas corrigés, à reprendre si un rameur
+  joue un jour sur l'écran du vélo. **À vérifier sur la tablette si on veut être sûr
   qu'elle n'a pas le même défaut** : ouvrir une page qui exécute `hasard_gpu.js` (aucune donnée) ; si une seule valeur sort à 2 000 cases ou plus,
   mettre `LEGER` à vrai pour `H21_GLSL` aussi là-bas.
   **La page de test est en ligne** : `https://pathetico.pages.dev/hasard.html` (fabriquée par `pathetico.py` avec le petit test, `riviere/outils/hasard.html` ;
   aucune donnée, jamais indexée, derrière la même connexion que le jeu) : à ouvrir sur la tablette, elle dit en français si le hasard y est bon, déformé
-  ou constant, et donne une ligne à copier. Résultats connus : vélo (Mali-G52) **constant dès 2 000 cases** ; ce PC (Adreno 685, D3D11) **déformé dès 500
-  cases** (jusqu'à 14 valeurs distinctes à 20 000 : plus de cailloux clairs, aucun sombre), donc le sol et l'eau du PC sont un peu dégradés aussi.
+  ou constant, et donne une ligne à copier. Résultats connus : vélo (Mali-G52) **constant dès 2 000 cases** ; ce PC = la tablette (Adreno 685, D3D11)
+  **déformé dès 500 cases et pratiquement constant dès 10 000 cases** (196 valeurs distinctes à 500, 28 à 10 000, 14 à 20 000 : plus de cailloux
+  clairs, aucun sombre) : sur un grand circuit, le sol et l'eau peuvent être dégradés loin du départ, là aussi. Le PC / la tablette gardent le
+  hasard par sinus pour l'instant (leur rendu ne change pas sans l'avis de Kiki, images avant / après à l'appui : variante `robuste` de
+  `riviere/outils/mesures.js`). (2/12, relecture) la page retient le pire état et dit où chacun commence (avant : le premier défaut trouvé seulement,
+  « déformé » pour ce PC) ; `tests/test_pathetico.py` contrôle son verdict avec node.
 - **4b : la finesse** : `FINESSE.cran` part de 0 sur l'écran léger aussi (`rendu.js`) : **monde en 540 pixels de haut en plein écran** (1,5 fois plus fin
   qu'avant), **héros net à 1080** (`NET.k` = 2 : le plafond de 760 pixels passe à 1 100 dès que le monde fait 480 ou plus ; à 360 il reste à 760,
   héros à 720) : le monde fait pile ×2 sur l'écran, le cycliste ×1. Le régulateur (`regler`, jeu.js), seulement sur l'écran léger : la finesse
@@ -1137,6 +1143,16 @@ Pas fait, mesuré (à reprendre si l'étape 4, le décor proche plus net, manque
   (les scripts ferment les leurs, jamais le dernier avant d'en ouvrir un autre : Chrome remonterait un onglet du vrai jeu, qui chauffe l'écran) ;
   un onglet resté derrière ne dessine plus rien (le banc ne finit jamais) ; l'écran à plus de 55 °C fausse tout.
   Avant / après de l'étape 4, vu sur le vélo : `riviere/outils/planches/velo-etape4-zoom.png` et `-vues.png` (hors dépôt).
+- **Relecture du 2/12 (Opus), corrigé** : (1) **le fantôme à vélo n'était plus dessiné sur l'écran léger** : copie de `VELO.g`, il est dans la couche 2,
+  mais la passe du héros ne dessinait que `herosAPart()` ; il y est ajouté (`FANTOME_VELO.g`). Avant / après sur le vélo :
+  `riviere/outils/planches/velo-fantome-avant.png` et `-apres.png` (hors dépôt). (2) **Le régulateur** défaisait à tort une baisse de finesse : bridé à
+  30, il fallait remonter à 30 pile (26 × 1,12) ; sur l'écran léger seulement, une baisse a réussi dès `min(avant × 1,12, 0,93 × 30)` = 27,9
+  (simulé : 26, 26, 26 puis 29 garde la baisse ; rien qui change la défait toujours ; hors écran léger, identique). (3) La page `/hasard.html`
+  retient le pire état (voir plus haut). (4) `velo-ecran/cdp.py` n'agit plus que dans un onglet d'essai (`localhost:8780`) : sans lui, il refuse
+  (code 1) ; plus jamais l'onglet « pathetico » du vrai jeu ni le premier venu. (5) `ouvrir.sh` et `banc.sh` n'attendent plus sans fin une
+  température vide (adb muet) : 25 min au plus, puis un message. Banc d'un tour après coup (circuit du jour vélo du 1/12, écran frais, 30 images/s) :
+  **29 images/s, 0,4 % en retard, pire 1 % à 29, 51,6 °C en fin de tour** ; shaders du PC et de la tablette identiques (empreintes de texte).
+  **Piège** : une page `&fige=1` laissée ouverte dessine toujours et chauffe l'écran (53,7 °C) : la garer (`ouvrir.sh --garer`) après des captures.
 
 ## Le rendu plus réaliste (18/11, Kiki : « mi-pixel, mi un peu plus réaliste », à essayer)
 

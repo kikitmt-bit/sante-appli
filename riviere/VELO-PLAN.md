@@ -220,7 +220,7 @@ un essai trop lent à faire). L'atelier ADB et une conversation par étape compt
   **Deuxième chantier (1/12 au soir, étapes 2 et 3 du bilan, accord de Kiki)** : mesuré sur place que le frein était la carte graphique, par le
   nombre de **sommets** (le monde en triangles « en vrac » : 3,1 millions), pas le nombre de dessins (70 à 150 par image) ni un coût fixe (les
   « 18 ms » venaient du plafond de l'écran et de la carte graphique qui ralentit quand elle a peu à faire). Fait : sommets partagés et monde
-  immobile (`moteur/immobile.js` : 3,17 → 1,12 million), contour calculé en 640 × 360, passe du héros allégée ; monde identique au bit près.
+  immobile (`moteur/immobile.js` : 3,17 → 1,12 million), contour calculé à la finesse du monde (960 × 540 depuis l'étape 4, 640 × 360 après un cran de moins), passe du héros allégée ; monde identique au bit près.
   **Banc d'un tour sans limite, plein écran : 42,7 → 54,5 images/s, images en retard 30,7 → 6,3 %** ; au départ 34 → 46-50. Avec la limite à 30 : 28,9 images/s, 0,6 % en retard (avant 6,7 %). Découvert : l'écran
   bride sa carte graphique (800 → 560 MHz) quand il atteint 55 °C : la limite à 30 images/s et un monde plus léger le gardent plus frais.
   Pas fait (mesuré, pas nécessaire) : visibilité calculée d'avance (~2,4 ms au mieux au départ), versions simplifiées au loin. Outils :
@@ -232,4 +232,10 @@ un essai trop lent à faire). L'atelier ADB et une conversation par étape compt
   dégradé** : le chemin de terre de la digue sortait lisse et beige-gris ; il est maintenant brun, grenu, aux bords effilochés (comme sur PC).
   Le régulateur baisse la finesse à 360 (héros 720) sous 26,4 images/s pendant 3 s. Avant / après : `riviere/outils/planches/velo-etape4-*.png`
   (hors dépôt). **Suite, le même jour : l'eau.** La carte graphique du vélo renvoie 0 pour tout sinus d'argument > ~500 000 (`riviere/outils/hasard_gpu.js`) : le hasard par sinus est constant dès ~2 000 cases ; l'eau sortait en mosaïque de carreaux clairs, les routes sans graviers. Un hasard sans sinus (`H21_GLSL`, rendu.js) sur l'écran léger : eau calme, rides et reflets clairsemés, écume propre (PC et tablette : shaders identiques). Pas fait : le monde en 720 (34 images/s au pire endroit). Détail : `riviere/MOTEUR.md`.
+  **Relecture du 2/12 (Opus), cinq défauts corrigés** : le fantôme à vélo n'était plus dessiné sur l'écran du vélo (rétabli, images avant / après
+  `riviere/outils/planches/velo-fantome-*.png`) ; le régulateur défaisait à tort une baisse de finesse (il fallait 30 pile) ; `/hasard.html` dit
+  le pire état et où chacun commence (ce PC = la tablette : déformé dès 500 cases, pratiquement constant dès 10 000) ; `velo-ecran/cdp.py` ne
+  touche plus jamais l'onglet du vrai jeu ; `ouvrir.sh` et `banc.sh` n'attendent plus sans fin. Banc d'un tour ensuite : 29 images/s, 0,4 % en
+  retard, 51,6 °C. **Question pour Kiki** : corriger aussi le hasard sur le PC et la tablette (sol et eau dégradés loin du départ sur un grand
+  circuit) ? À décider sur des images avant / après (variante `robuste` de `riviere/outils/mesures.js`).
 - Étapes 3 à 6 : à faire. Prochaine : l'étape 3 (l'écran d'accueil du vélo).
