@@ -46,6 +46,39 @@ const DETAIL = (() => { const N = 64, c = toile(N, N), x = c.getContext("2d"), i
    fraction). Le sol de la ville a le sien (plan_dessin.js : une texture de hasard sur l'écran léger, l'ancien sinus ailleurs : la différence y est invisible) ;
    le ciel (étoiles : petits nombres), la fumée et le nageur du rameur gardent le sinus. */
 const H21_GLSL = "float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }";
+/* (2/12, phase 1 du plan graphique, lot 5) l'étalonnage des couleurs par une table (une « LUT » 3D de 16 × 16 × 16 couleurs, lue avec lissage : une lecture
+   par pixel). Le monde est étalonné une fois, à sa finesse, dans la passe du contour ; le héros (dessiné ensuite à la finesse de l'écran) l'est dans
+   ses propres matériaux, pendant sa passe seulement (uEtal = 1). Une passe finale sur tout l'écran aurait coûté +4,2 ms sur le vélo. La table neutre
+   rend l'image au bit près (16 cases : chaque valeur k × 17 / 255 est exacte sur 8 bits). Les ambiances sont des essais à montrer à Kiki : le choix
+   final viendra de la direction artistique (phase 0). ?lut=neutre|chaud|frais|cine, seulement avec le héros net (l'écran léger) et WebGL 2. */
+function etalonner(r, g, b, o) {
+  r *= o.balance[0]; g *= o.balance[1]; b *= o.balance[2];
+  let l = .2126 * r + .7152 * g + .0722 * b; r = l + (r - l) * o.sat; g = l + (g - l) * o.sat; b = l + (b - l) * o.sat;
+  const s = c => { c = clamp(c, 0, 1); return c + o.courbe * (c * c * (3 - 2 * c) - c); }; r = s(r); g = s(g); b = s(b);   // un peu de contraste (en S)
+  l = clamp(.2126 * r + .7152 * g + .0722 * b, 0, 1); const ws = (1 - l) * (1 - l), wl = l * l;   // les ombres et les lumières teintées chacune de leur côté
+  return [r + o.ombres[0] * ws + o.lumieres[0] * wl, g + o.ombres[1] * ws + o.lumieres[1] * wl, b + o.ombres[2] * ws + o.lumieres[2] * wl];
+}
+const TABLES_ETAL = {
+  neutre: (r, g, b) => [r, g, b],
+  chaud: (r, g, b) => etalonner(r, g, b, {balance: [1.045, 1, .92], sat: 1.1, courbe: .15, ombres: [.025, .012, -.005], lumieres: [.015, .005, -.02]}),   // une fin d'après-midi dorée
+  frais: (r, g, b) => etalonner(r, g, b, {balance: [.97, 1, 1.05], sat: .95, courbe: .1, ombres: [-.01, .005, .03], lumieres: [0, .005, .01]}),            // un matin clair
+  cine: (r, g, b) => etalonner(r, g, b, {balance: [1, 1, 1], sat: 1.05, courbe: .3, ombres: [-.03, .01, .035], lumieres: [.04, .012, -.035]})};              // des couleurs de film (ombres bleutées, lumières orangées)
+const ETAL = (() => { const a = PARAMS.get("lut"); return a && TABLES_ETAL[a] && CONTOUR && renderer.capabilities.isWebGL2 && (PARAMS.get("net") === "1" || LEGER && PARAMS.get("net") !== "0") ? a : null; })();
+const ETAL_U = {uLut: {value: null}, uEtal: {value: 0}, uEtalP: {value: 1}};   // uEtal : le héros (1 pendant sa passe) ; uEtalP : le monde (toujours 1 ; 0 pour comparer, mesures.js)
+const ETAL_TABLES = {};
+function tableEtal(nom) {   // la table d'une ambiance (gardée) : 16 × 16 × 16 couleurs, RGBA 8 bits
+  if (ETAL_TABLES[nom]) return ETAL_TABLES[nom];
+  const N = 16, d = new Uint8Array(N * N * N * 4), f = TABLES_ETAL[nom];
+  for (let b = 0; b < N; b++) for (let g = 0; g < N; g++) for (let r = 0; r < N; r++) { const k = ((b * N + g) * N + r) * 4, c = f(r / 15, g / 15, b / 15), e = [r, g, b];   // l'écart à la couleur d'origine, + 128 : la table neutre est une valeur constante (128), que la lecture lissée rend exactement
+    for (let q = 0; q < 3; q++) d[k + q] = clamp(Math.round(clamp(c[q], 0, 1) * 255) - e[q] * 17 + 128, 0, 255); d[k + 3] = 255; }
+  const t = new THREE.DataTexture3D(d, N, N, N); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  return (ETAL_TABLES[nom] = t);
+}
+if (ETAL) ETAL_U.uLut.value = tableEtal(ETAL);
+const ETAL_GLSL = "precision highp sampler3D; uniform sampler3D uLut; uniform float uEtal, uEtalP; vec3 etal(vec3 c) { c = clamp(c, 0., 1.); return floor(c * 255. + texture(uLut, c * (15. / 16.) + .5 / 16.).rgb * 255. - 127.5) / 255.; }";   // (la table garde l'écart, pas la couleur : la lecture lissée en 3D de la carte du vélo perdait un cran sur 1,5 % des pixels quand elle devait rendre la couleur elle-même ; faite à la main, 8 lectures, +3 ms)
+/* un shader dont la couleur finale passe par la table : son main devient main0, un nouveau main l'appelle puis étalonne si son interrupteur est à 1
+   (le monde, dans la passe du contour : uEtalP ; le héros, pendant sa passe : uEtal) */
+const envelopper = (fs, monde) => fs.replace(/void\s+main\s*\(\s*\)/, "void main0()") + "\n" + ETAL_GLSL + "\nvoid main() { main0(); if (" + (monde ? "uEtalP" : "uEtal") + " > .5) gl_FragColor.rgb = etal(gl_FragColor.rgb); }";
 /* ---- le rendu plus réaliste (REEL de depart.js, 18/11) : deux bouts de shader partagés, vides quand l'interrupteur est éteint ----
    BRUIT_GLSL : un bruit doux (des taches) ; LUMIERE_GLSL : la lumière douce, le ciel bleu d'en haut et le soleil chaud (lumiere(normale, ombre)).
    Une face à plat au soleil reçoit la même lumière qu'avant (~1) : la route, qui n'a pas d'éclairage, ne jure pas avec l'herbe d'à côté. */
@@ -71,7 +104,7 @@ const MATIERES_GLSL = `
    3 fenêtre (éclairée la nuit, pas toutes) · 7 lampe (allumée la nuit) · 4 lumineux (cristal, lave : brille toujours)
    5 chute d'eau (l'écume dévale) · 6 eau calme (une mare : des reflets) */
 /* (effets.js : le vent plie les feuillages dans le shader de sommets ; les ombres portées baissent la lumière, sauf à l'abri d'une grotte : MAT_ABRI) */
-const MONDE_U = Object.assign({uDetail: {value: DETAIL}, uSoleil: {value: SOLEIL}, uLp: {value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, -999, 0, 1))}, uLc: {value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3())}}, COMMUNS, EFFETS.vent ? VENT_U : null, EFFETS.ombres ? PORTEE_U : null);
+const MONDE_U = Object.assign({uDetail: {value: DETAIL}, uSoleil: {value: SOLEIL}, uLp: {value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, -999, 0, 1))}, uLc: {value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3())}}, COMMUNS, EFFETS.vent ? VENT_U : null, EFFETS.ombres ? PORTEE_U : null, ETAL ? ETAL_U : null);
 const mondeFS = ombres => `${ombres ? PORTEE_FS : ""}
     uniform sampler2D uDetail; uniform vec3 uSoleil, uBrume, uTeinte, uLueur; uniform float uB0, uB1, uSombre, uT, uNuit, uNeige; uniform vec4 uLp[6]; uniform vec3 uLc[6]; varying vec3 vC, vN, vW; varying float vM, vZ;
     ${H21_GLSL}${BRUIT_GLSL}${LUMIERE_GLSL}
@@ -108,8 +141,8 @@ const mondeFS = ombres => `${ombres ? PORTEE_FS : ""}
       gl_FragColor = vec4(mix(c * uSombre * uTeinte + vC * eclaire(n) * det, uBrume, brume), 1.); }`;
 const MONDE_VS = `attribute float mat; varying vec3 vC, vN, vW; varying float vM, vZ; ${VENT_VS}
     void main() { vC = color; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.); ${VENT_VS_MAIN} vW = w.xyz; vM = mat; vec4 mv = viewMatrix * w; vZ = -mv.z; gl_Position = projectionMatrix * mv; }`;
-const MAT_MONDE = new THREE.ShaderMaterial({vertexColors: true, side: THREE.DoubleSide, uniforms: MONDE_U, vertexShader: MONDE_VS, fragmentShader: mondeFS(EFFETS.ombres)});
-const MAT_ABRI = EFFETS.ombres ? new THREE.ShaderMaterial({vertexColors: true, side: THREE.DoubleSide, uniforms: MONDE_U, vertexShader: MONDE_VS, fragmentShader: mondeFS(false)}) : MAT_MONDE;   // le même, sans ombres portées : l'intérieur des grottes
+const MAT_MONDE = new THREE.ShaderMaterial({vertexColors: true, side: THREE.DoubleSide, uniforms: MONDE_U, vertexShader: MONDE_VS, fragmentShader: ETAL ? envelopper(mondeFS(EFFETS.ombres)) : mondeFS(EFFETS.ombres)});   // (lot 5) étalonné seulement pendant la passe du héros
+const MAT_ABRI = EFFETS.ombres ? new THREE.ShaderMaterial({vertexColors: true, side: THREE.DoubleSide, uniforms: MONDE_U, vertexShader: MONDE_VS, fragmentShader: ETAL ? envelopper(mondeFS(false)) : mondeFS(false)}) : MAT_MONDE;   // le même, sans ombres portées : l'intérieur des grottes
 /* les six lumières les plus proches de la caméra (allumées : toujours, ou la nuit), à chaque image */
 const LUM_PROCHES = [];
 function lumieresProches() {
@@ -272,6 +305,7 @@ if (NET.actif) {
   POST.copie = new THREE.ShaderMaterial({depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth, extensions: {fragDepth: true}, uniforms: {tC: {value: null}, tD: POST.mat.uniforms.tD, uP2: {value: new THREE.Vector2()}, uNet: {value: 1}}, vertexShader: POST.mat.vertexShader,
     fragmentShader: `uniform sampler2D tC, tD; varying vec2 vUv;${NETTETE ? RCAS_GLSL : ""} void main() { vec3 c = ${NETTETE ? "rcas(vUv)" : "texture2D(tC, vUv).rgb"};${REEL.lumiere ? " c *= 1. - .2 * smoothstep(.42, .78, length((vUv - .5) * vec2(1.25, 1.)));" : ""} gl_FragColor = vec4(c, 1.); gl_FragDepthEXT = texture2D(tD, vUv).x; }`});
   POST.mat.fragmentShader = POST_FS.replace(/}\s*$/, " gl_FragDepthEXT = texture2D(tD, vUv).x; }");   // (le héros net sur un écran où le monde a déjà sa pleine finesse : le contour et la profondeur d'un coup, comme avant)
+  if (ETAL) { Object.assign(POST.mat.uniforms, ETAL_U); POST.petit.fragmentShader = envelopper(POST.petit.fragmentShader, true); POST.mat.fragmentShader = envelopper(POST.mat.fragmentShader, true); }   // (lot 5) le monde étalonné à sa finesse
 }
 const QUAD = new THREE.PlaneGeometry(2, 2);
 POST.scene.add(new THREE.Mesh(QUAD, POST.mat));
@@ -308,7 +342,22 @@ function dessiner() { if (LOIN.length) majLoin();   // d'abord le ciel (sa propr
   if (NET.actif) {   // le héros, net, par-dessus
     const R = herosAPart(), enfants = scene.children, seuls = R.length > 0 && R.every(r => r.parent === scene), au = scene.autoUpdate; scene.autoUpdate = false; camera.layers.set(2);
     if (seuls) scene.children = R;   // (1/12) three.js ne parcourt plus les ~1 250 morceaux du monde pour trouver le héros (le même dessin : seuls eux sont dans la couche 2)
-    try { renderer.render(scene, camera); } finally { scene.children = enfants; camera.layers.set(0); scene.autoUpdate = au; } }
+    const E = ETAL ? etalHeros(R) : null;
+    try { renderer.render(scene, camera); } finally { scene.children = enfants; camera.layers.set(0); scene.autoUpdate = au; if (E) { ETAL_U.uEtal.value = 0; for (const u of E) u.value = 0; } } }
+}
+/* (lot 5) le héros étalonné pendant sa passe : uEtal = 1 le temps de la passe (le monde, qui partage son matériau, dessiné avant, ne l'est pas deux fois).
+   Un matériau du héros qui ne sait pas encore s'étalonner l'apprend une fois (son shader enveloppé) ; une copie de MAT_MONDE a son propre uEtal. */
+const ETAL_FAITS = new WeakSet(), ETAL_COPIES = [];
+function etalHeros(R) {
+  ETAL_U.uEtal.value = 1; ETAL_COPIES.length = 0;
+  for (const r of R) r.traverse(o => { if (!o.material) return;
+    for (const m of [].concat(o.material)) {
+      if (!ETAL_FAITS.has(m)) { ETAL_FAITS.add(m);
+        if (m.isShaderMaterial) { if (!m.uniforms.uEtal) { m.uniforms.uEtal = ETAL_U.uEtal; m.uniforms.uEtalP = ETAL_U.uEtalP; m.uniforms.uLut = ETAL_U.uLut; m.fragmentShader = envelopper(m.fragmentShader); m.needsUpdate = true; } }
+        else { const f0 = m.onBeforeCompile; m.onBeforeCompile = (s, rr) => { if (f0) f0.call(m, s, rr); s.uniforms.uEtal = ETAL_U.uEtal; s.uniforms.uEtalP = ETAL_U.uEtalP; s.uniforms.uLut = ETAL_U.uLut; s.fragmentShader = envelopper(s.fragmentShader); };
+          const k0 = m.customProgramCacheKey; m.customProgramCacheKey = () => (k0 ? k0.call(m) : "") + "|etal"; m.needsUpdate = true; } }
+      const u = m.uniforms && m.uniforms.uEtal; if (u && u !== ETAL_U.uEtal) { u.value = 1; ETAL_COPIES.push(u); } } });
+  return ETAL_COPIES;
 }
 /* (1/12) l'écran léger : tout le monde envoyé une fois à la carte graphique pendant le chargement (formes, images, shaders). Sinon chaque morceau part
    la première fois qu'il entre dans le champ, et sur l'écran du vélo un gros morceau de décor coûtait une à trois secondes à 7-20 images/s.
