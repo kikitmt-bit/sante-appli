@@ -1,0 +1,147 @@
+# Le nouveau jeu de vélo : le personnage (plan du 2/12)
+
+Premier chantier du nouveau jeu de vélo décidé par Kiki le 2/12 (`riviere/VELO-GRAPHISMES.md`, « Décision de Kiki ») : un jeu pensé pour
+l'écran du vélo DKN (Mali-G52, Chrome, three.js r128), dans la lumière « Grand Air » (`riviere/VELO-DA.md`).
+Le dossier **`velo/` est le nouveau jeu**, à part de `riviere/` (Pathetico : rameur, marcheur et ancien mode vélo, inchangés) et de
+`velo-ecran/` (l'appli Android de l'écran du vélo). Les autres chantiers du jeu (le monde par tronçons depuis un tracé GPS, les autres
+cyclistes, le réseau) auront leur plan plus tard.
+
+## Pour démarrer une étape (n'importe quel compte)
+1. Conversation neuve dans `sante-appli` ; le modèle et l'effort du tableau choisis AVANT le premier message.
+2. Écrire « Vélo personnage : étape N ». Claude lit ce plan, rappelle l'étape en trois lignes (but, mesure, ce qu'on fait si c'est raté)
+   et attend l'accord de Kiki.
+3. Chaque étape finit par une vidéo prise sur l'écran du vélo et une mesure ; puis mettre à jour « État des étapes » ici, le paragraphe du
+   vélo de `CLAUDE.md` et le cerveau.
+
+| Étape | En bref | Modèle | Effort |
+|---|---|---|---|
+| 1 | L'atelier (Blender → glTF → three.js, la douane) et le vestiaire à 360°, avec un mannequin d'essai | Opus 5.5 | élevé |
+| 2 | Le corps et le visage | Opus 5.5 | très élevé |
+| 3 | Le vélo de route | Opus 5.5 | élevé |
+| 4 | Les animations | Opus 5.5 | très élevé |
+| 5 | La garde-robe | Opus 5.5 | élevé |
+| — | Une retouche (une couleur, un réglage) | Sonnet 5.5 | moyen |
+| — | Une étape bloquée deux fois | Opus 5.5 | maximal |
+
+## Ce que veut Kiki
+- Un **beau coureur en 3D, avec du caractère**, des **animations fidèles** à un vrai cycliste, qu'on regarde tourner à 360° dans un menu
+  (le vestiaire), **habillable** (casque, lunettes, maillot, cuissard ou pantalon, veste, gants, chaussettes, chaussures), les habits à gagner.
+- La qualité d'abord, le temps n'est pas un critère ; mais toujours 30 images/s sur l'écran du vélo, avec de la place pour le monde et
+  pour les autres cyclistes.
+- Ses refus passés, à ne pas refaire : le cycliste en tubes du prototype (« torse tonneau », danseuse bizarre) ; le dresseur à facettes
+  de Pathetico (« horrible, terrifiant » de face) ; un vélo vu de profil qui « dérape ». Ce qu'il a aimé : le dresseur B (proportions
+  justes, peau lisse, il respire, il regarde) et la lumière Grand Air.
+
+## Ce qu'on garde du prototype Grand Air, ce qu'on jette
+Gardé : la lumière (soleil et ciel de l'heure), le coureur dessiné net à la finesse de l'écran par-dessus le monde, l'éclairage par sommet
+(Lambert), l'ombre douce au sol, la mesure (`&banc=20`) et le budget du monde. Jeté : tout le coureur et le vélo en tubes
+(`riviere/da/index.html`, partie « le coureur » et `poserCycliste`).
+
+## La base du corps : MakeHuman (décidé le 2/12, Kiki : « le plus facile pour toi, ce qui débloque le plus »)
+La règle du 29/11 (« fait par le code, pas de modèle téléchargé ») ne vaut plus pour ce jeu. On part de **MakeHuman**, un générateur de
+corps humains libre, branché à Blender par son module **MPFB** :
+- **Licence** : ses fichiers (corps, visages, squelettes, peaux, cheveux, habits du pack système) sont **CC0** depuis 2020 : on peut tout
+  modifier, mettre nos modèles dans le dépôt public et dans le jeu, sans payer ni citer personne ([licence](https://static.makehumancommunity.org/about/license.html)).
+  Le module MPFB (le programme) est GPL : il reste sur le PC, il n'est jamais copié dans le dépôt ni dans le jeu.
+- **Ce que ça débloque** : une anatomie juste ; des centaines de réglages du corps (taille, muscle, poids, longueur des jambes…) et du
+  visage (nez, mâchoire, yeux, sourcils…) pour un coureur avec du caractère, **et réglable** (voir étape 2) ; un squelette déjà posé, avec
+  les poids de la peau déjà faits (le plus difficile à réussir par script) ; des versions allégées du corps ; et des **surfaces d'aide
+  collées au corps** (le « collant ») qui donneront des habits de cycliste moulants et justes (étape 5).
+- **Ce qu'on refait nous-mêmes** : le style (peau lissée, couleurs dans les sommets au lieu de ses images de peau), les proportions de
+  cycliste, les retouches du visage, les cheveux en volumes pleins (les siens sont des mèches transparentes), tous les habits et le vélo.
+- **Téléchargé une fois, gardé sur le PC** (pas dans le dépôt) : le module MPFB (version 2.0.x, suivi pour Blender 5) et le « pack
+  système » (267 Mo, CC0) dans `C:\Users\kikit\Android\makehuman\` ; une copie gardée car le site de MakeHuman a annoncé la fin de ses
+  services communautaires (21/10/2026). Nos modèles finis (.glb) sont dans le dépôt : le jeu n'a jamais besoin de MakeHuman.
+
+## Les choix techniques
+- **Blender piloté par script** (Claude écrit, Kiki ne touche à rien) : `velo/atelier/*.py`, lancés par
+  `blender.exe -b --factory-startup --python …` (`PROCEDURES.md` du cerveau, « Blender ») ; chaque modèle se refait d'une seule commande :
+  rien n'est fait à la main, rien ne se perd.
+- **Un seul squelette pour tout** (celui de MakeHuman pour les jeux, allégé au besoin : bassin, vertèbres, cou, tête, clavicules, bras,
+  avant-bras, mains et doigts pour serrer le guidon, cuisses, jambes, pieds, orteils) : le corps et chaque habit s'y accrochent ; on
+  change de tenue sans toucher aux animations.
+- **Corps et habits fusionnés au chargement** en un seul maillage (un seul dessin par coureur) ; la peau cachée sous un habit est retirée
+  (chaque habit dit quelles zones du corps il couvre) : rien ne passe au travers.
+- **Couleurs dans les sommets**, aucune image, aucune transparence. **L'ombre des creux est cuite** par Blender dans ces couleurs (sous le
+  casque, sous les bras, dans les plis) : du relief qui ne coûte rien. Chaque habit porte des « canaux » de couleur (principale, secondaire,
+  bande, détail) : une couleur gagnée = la même forme repeinte au chargement, pas un nouveau modèle.
+- **Peau lisse, habits nets** : visage, bras et jambes lissés (la leçon du dresseur B) ; coutures et plis des habits, casque et vélo en
+  facettes franches, comme le monde.
+- **Export glTF (.glb)** lu par three.js r128 (`GLTFLoader`), éclairé par sommet avec le soleil et le ciel de la scène.
+- **Plusieurs versions de chaque modèle**, faites par l'atelier : proche (le héros), à 30 m, à 100 m (les autres cyclistes du peloton).
+- **La douane** (`velo/atelier/douane.py`, Python seul, sans Blender) : avant d'entrer dans le jeu, chaque .glb est contrôlé : triangles,
+  os, 4 os par sommet au plus, couleurs présentes, ni image ni transparence, taille en mètres et pieds au sol, noms des os du squelette
+  commun, poids du fichier ; refusé sinon. Puis un passage dans le vestiaire, sur le vélo.
+
+## Le budget (à confirmer par la mesure de l'étape 1)
+| | Budget |
+|---|---|
+| Coureur habillé, version proche | ≤ 12 000 triangles, ≤ 64 os, 1 dessin |
+| Vélo, version proche | ≤ 8 000 triangles, 1 dessin |
+| Versions à 30 m / 100 m (coureur + vélo) | ≤ 3 000 / ≤ 800 triangles |
+| Coût sur l'écran du vélo | le héros ≤ 2 ms par image ; 12 autres coureurs ≤ 4 ms |
+| Fichier | ≤ 600 Ko le coureur habillé |
+| Ce que le monde garde | ≥ 10 ms libres à 30 images/s (`riviere/VELO-DA.md`) |
+
+## Les étapes
+
+### Étape 1 — L'atelier et le vestiaire, avec un premier corps brut
+**But** : prouver toute la chaîne avant de faire beau. On installe MakeHuman dans le Blender du PC, puis un script fabrique **un premier
+corps brut** (un homme sportif, sans retouche ni habit : on ne juge pas encore sa beauté) avec son squelette, ses poids, ses couleurs dans
+les sommets, l'ombre des creux et une animation d'attente (il respire, regarde autour) ; exporté en .glb, contrôlé par la douane, affiché
+dans **le vestiaire** : le coureur sur un petit podium dans la lumière Grand Air ; il tourne au doigt (avec de l'élan), deux doigts ou un
+double toucher pour s'approcher du visage, un bouton pour changer d'animation. On vérifie aussi que le jeu sait plier ses os lui-même (ce
+qui servira aux pieds sur les pédales) et qu'on sait l'alléger pour les coureurs lointains.
+**Fichiers** : `velo/atelier/` (scripts Blender, douane), `velo/modeles/` (.glb), `velo/vestiaire/index.html`, servi par
+`python riviere/serveur.py` à `/velo/…` ; images et vidéos hors dépôt (`velo/planches/`, ignoré).
+**Mesure** : sur l'écran du vélo, en 1080, écran frais (< 42 °C) : le vestiaire à 30 images/s (et sans plafond) ; **le pire cas du
+peloton** : la scène la plus lourde de la DA (le col) avec le corps et 12 copies proches autour, à 30 images/s avec 30 % de marge ;
+vidéo `adb shell screenrecord`.
+**Si c'est raté** : si MPFB ne marche pas dans ce Blender, on lit nous-mêmes les fichiers de MakeHuman (corps, réglages, squelette et
+poids sont de simples fichiers texte) ; l'export réglé, et en dernier recours notre propre petit format ; si le peloton coûte trop :
+2 os par sommet au lieu de 4, versions allégées plus tôt, coureurs lointains figés en quelques poses. Règle d'arrêt : 3 essais ratés sur
+une idée → on en reparle.
+
+### Étape 2 — Le corps et le visage
+**But** : un coureur beau, avec du caractère, aux proportions d'un vrai cycliste (jambes affûtées, buste fin, épaules étroites, bras fins :
+fini le tonneau) ; un visage lisible de loin comme de près (crâne, nez, mâchoire, sourcils, yeux, barbe ou non).
+**Méthode** : les réglages de MakeHuman, puis nos retouches dans Blender ; trois propositions sur une planche (face, trois-quarts,
+profil, dos, visage en grand, et sur le vélo à la taille du jeu), Kiki choisit, puis on affine, comme pour le dresseur B.
+**Le coureur est réglable** (2/12 : MakeHuman le donne presque gratuitement) : peau, carrure, visage, cheveux, barbe, comme la carte du
+dresseur, avec un beau coureur par défaut ; Kiki peut le faire à son image, et un ami au sien quand on roulera à deux.
+**Mesure** : douane, coût du héros sur le vélo, planche.
+
+### Étape 3 — Le vélo de route
+Un vrai vélo de course détaillé : cadre et fourche, cintre et cocottes, leviers, dérailleurs et chaîne, cassette, plateaux, manivelles,
+pédales automatiques, roues à jantes hautes (rayons « flous » sans transparence), pneus, selle, porte-bidon et bidon, compteur. Points
+d'accroche nommés pour le coureur (selle, cintre, pédales, axe du pédalier). Plusieurs cadres et couleurs à gagner (même méthode que les
+habits). **Mesure** : douane, planche, le coureur dessus dans le vestiaire.
+
+### Étape 4 — Les animations
+Fidèles à de vrais cyclistes, d'après les chiffres de la biomécanique du cyclisme (angles du genou, de la hanche, de la cheville et du
+buste au long du coup de pédale) et des photos de coureurs pour les poses ; rien de copié, pas de film de Kiki.
+- Les jambes **calculées à chaque image** (les pieds suivent les pédales à n'importe quelle cadence, la cheville joue) ; le haut du corps
+  en **mouvements faits dans Blender**, mélangés par-dessus (respiration, épaules, tête qui regarde, mains qui changent de place).
+- En course : pédalage assis (selon la cadence et l'effort), danseuse (le vélo balance, le corps reste au-dessus du pédalier), roue
+  libre, relance, virage (le corps penche avec le vélo), arrêt pied à terre et départ.
+- Au vestiaire : s'étirer, boire, regarder sa montre, ajuster son casque, attendre.
+**Mesure** : vidéos sur le vélo, de dos (la vue du jeu), de côté, de face ; Kiki juge.
+
+### Étape 5 — La garde-robe
+Les emplacements : casque, lunettes, maillot, cuissard ou pantalon, veste, gants, chaussettes, chaussures (plus tard peut-être casquette,
+manchettes). Plusieurs modèles par emplacement, plusieurs couleurs par modèle. Maillot, cuissard et gants partent du « collant » de
+MakeHuman (ils suivent le corps quel que soit le réglage), le reste est modelé par nos scripts. Le vestiaire devient le menu « Ton coureur » : on essaie,
+ce qui n'est pas encore gagné reste en silhouette. Comment on les gagne : à décider avec Kiki quand le jeu aura ses séances et ses défis
+(prévu dès maintenant : chaque habit a un identifiant et une condition). **Mesure** : toutes les combinaisons passent la douane (rien ne
+traverse), un coureur habillé reste un seul dessin.
+
+## Les règles
+- Une conversation par étape ; vidéo et mesure sur le vrai vélo, jamais seulement sur le PC.
+- Règle d'arrêt : 3 essais ratés sur une idée → on la note ici et on en parle à Kiki.
+- Un écran neuf ou un changement visible : l'image d'abord, puis l'accord de Kiki.
+- Mesurer frais (< 42 °C ; `velo-ecran/ouvrir.sh --garer` avant d'attendre) ; ne jamais toucher l'onglet du vrai jeu.
+- Rien de payant (Blender et three.js sont gratuits). Le PC est presque plein (~8 Go libres) : aucun gros téléchargement sans le dire.
+
+## État des étapes
+- Plan écrit le 2/12 ; même jour, Kiki : partir de MakeHuman si c'est le plus pertinent → base MakeHuman décidée, coureur réglable.
+  En attente de son feu vert pour l'étape 1.
