@@ -256,11 +256,21 @@ const FXAA_GLSL = `vec3 fxaa(vec2 uv) { vec3 L = vec3(.299, .587, .114), m = tex
       vec3 a = .5 * (texture2D(tC, uv + d * (1. / 3. - .5)).rgb + texture2D(tC, uv + d * (2. / 3. - .5)).rgb);
       vec3 b = a * .5 + .25 * (texture2D(tC, uv - d * .5).rgb + texture2D(tC, uv + d * .5).rgb); float lb = dot(b, L);
       return lb < lo || lb > hi ? a : b; }`;
+/* (2/12, phase 1, lot 4) l'agrandissement net, en option (?nettete=1, avec le héros net) : le monde agrandi avec lissage (au lieu de gros pixels de 2 × 2)
+   puis la netteté RCAS de FSR 1 (AMD, licence MIT) à la finesse de l'écran : cinq lectures ; chaque voisin est rapproché du centre autant que son
+   entourage le permet, sans halo. La plus belle image (nette comme le cycliste), mais +4,8 ms par image sur le vélo (21,6 → 26,5 sans plafond, au
+   départ) : à décider par Kiki sur images (riviere/outils/planches/velo-nettete-*.png). Mesurés : le lissage seul, gratuit mais flou ; la netteté
+   à la finesse du monde, +2 ms, le grain de la route trop dur. */
+const NETTETE = NET.actif && PARAMS.get("nettete") === "1";
+const RCAS_GLSL = `uniform vec2 uP2; uniform float uNet;
+    vec3 rcas(vec2 uv) { vec3 b = texture2D(tC, uv - vec2(0., uP2.y)).rgb, d = texture2D(tC, uv - vec2(uP2.x, 0.)).rgb, e = texture2D(tC, uv).rgb, f = texture2D(tC, uv + vec2(uP2.x, 0.)).rgb, h = texture2D(tC, uv + vec2(0., uP2.y)).rgb;
+      vec3 mn = min(min(b, d), min(f, h)), mx = max(max(b, d), max(f, h)), lo = max(-mn / (4. * mx + 1e-4), (1. - mx) / (4. * mn - 4. - 1e-4));
+      float l = max(-.1875, min(max(lo.r, max(lo.g, lo.b)), 0.)) * uNet; return (l * (b + d + f + h) + e) / (4. * l + 1.); }`;
 if (NET.actif) {
   POST.petit = new THREE.ShaderMaterial({depthTest: false, depthWrite: false, uniforms: POST.mat.uniforms, vertexShader: POST.mat.vertexShader,
     fragmentShader: AA ? POST_FS.replace(VIGNETTE, "").replace("varying vec2 vUv;", "varying vec2 vUv;\n      " + FXAA_GLSL).replace("vec3 c = texture2D(tC, vUv).rgb;", "vec3 c = fxaa(vUv);") : POST_FS.replace(VIGNETTE, "")});
-  POST.copie = new THREE.ShaderMaterial({depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth, extensions: {fragDepth: true}, uniforms: {tC: {value: null}, tD: POST.mat.uniforms.tD}, vertexShader: POST.mat.vertexShader,
-    fragmentShader: `uniform sampler2D tC, tD; varying vec2 vUv; void main() { vec3 c = texture2D(tC, vUv).rgb;${REEL.lumiere ? " c *= 1. - .2 * smoothstep(.42, .78, length((vUv - .5) * vec2(1.25, 1.)));" : ""} gl_FragColor = vec4(c, 1.); gl_FragDepthEXT = texture2D(tD, vUv).x; }`});
+  POST.copie = new THREE.ShaderMaterial({depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth, extensions: {fragDepth: true}, uniforms: {tC: {value: null}, tD: POST.mat.uniforms.tD, uP2: {value: new THREE.Vector2()}, uNet: {value: 1}}, vertexShader: POST.mat.vertexShader,
+    fragmentShader: `uniform sampler2D tC, tD; varying vec2 vUv;${NETTETE ? RCAS_GLSL : ""} void main() { vec3 c = ${NETTETE ? "rcas(vUv)" : "texture2D(tC, vUv).rgb"};${REEL.lumiere ? " c *= 1. - .2 * smoothstep(.42, .78, length((vUv - .5) * vec2(1.25, 1.)));" : ""} gl_FragColor = vec4(c, 1.); gl_FragDepthEXT = texture2D(tD, vUv).x; }`});
   POST.mat.fragmentShader = POST_FS.replace(/}\s*$/, " gl_FragDepthEXT = texture2D(tD, vUv).x; }");   // (le héros net sur un écran où le monde a déjà sa pleine finesse : le contour et la profondeur d'un coup, comme avant)
 }
 const QUAD = new THREE.PlaneGeometry(2, 2);
@@ -279,7 +289,8 @@ function tailleEcran() {
     cible.depthTexture = new THREE.DepthTexture(W, H); cible.depthTexture.type = THREE.UnsignedIntType;
     POST.mat.uniforms.tC.value = cible.texture; POST.mat.uniforms.tD.value = cible.depthTexture; POST.mat.uniforms.uPx.value.set(1 / W, 1 / H);
     if (cible2) { cible2.dispose(); cible2 = null; }
-    if (POST.petit && NET.k > 1) { cible2 = new THREE.WebGLRenderTarget(W, H, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false}); POST.copie.uniforms.tC.value = cible2.texture; } }
+    if (POST.petit && NET.k > 1) { const f = NETTETE ? THREE.LinearFilter : THREE.NearestFilter;   // (lot 4) l'agrandissement net lit entre deux pixels du monde
+      cible2 = new THREE.WebGLRenderTarget(W, H, {minFilter: f, magFilter: f, depthBuffer: false}); POST.copie.uniforms.tC.value = cible2.texture; POST.copie.uniforms.uP2.value.set(1 / (W * NET.k), 1 / (H * NET.k)); } }
 }
 addEventListener("resize", tailleEcran); tailleEcran();
 /* (étape 13, lot 3) une longue ville tirée au sort : un maillage qui ne se voit que de près (max), ou de loin à la place d'un autre (min). Vide sur tous les autres circuits. */

@@ -248,6 +248,54 @@
       cible = m; POST.mat.uniforms.tC.value = m.texture; POST.mat.uniforms.tD.value = m.depthTexture; fs0 = POST.petit.fragmentShader;
       POST.petit.fragmentShader = fs0.replace("varying vec2 vUv;", "varying vec2 vUv;\n" + FXAA_GLSL).replace("vec3 c = texture2D(tC, vUv).rgb;", "vec3 c = fxaa(vUv);"); POST.petit.needsUpdate = true; },
     () => { cible = c0; POST.mat.uniforms.tC.value = c0.texture; POST.mat.uniforms.tD.value = c0.depthTexture; POST.petit.fragmentShader = fs0; POST.petit.needsUpdate = true; }]; }
+  /* (lot 4) l'agrandissement : « lisse » = le monde agrandi avec lissage (au lieu de gros pixels) ; « nette » = lissage puis la netteté RCAS de FSR 1
+     (AMD, licence MIT) à la finesse de l'écran : cinq lectures, chaque voisin rapproché du centre d'autant que le permet son entourage (pas de halo) */
+  const RCAS_GLSL = `vec3 rcas(vec2 uv) { vec3 b = texture2D(tC, uv - vec2(0., uP2.y)).rgb, d = texture2D(tC, uv - vec2(uP2.x, 0.)).rgb, e = texture2D(tC, uv).rgb, f = texture2D(tC, uv + vec2(uP2.x, 0.)).rgb, h = texture2D(tC, uv + vec2(0., uP2.y)).rgb;
+      vec3 mn = min(min(b, d), min(f, h)), mx = max(max(b, d), max(f, h)), lo = max(-mn / (4. * mx + 1e-4), (1. - mx) / (4. * mn - 4. - 1e-4));
+      float l = max(-.1875, min(max(lo.r, max(lo.g, lo.b)), 0.)) * uNet; return (l * (b + d + f + h) + e) / (4. * l + 1.); }`;
+  const agrandir = net => { let c0 = null, m = null, fs0 = null; return [() => { c0 = cible2; if (!c0) return; if (!m || m.width !== c0.width || m.height !== c0.height) m = new THREE.WebGLRenderTarget(c0.width, c0.height, {minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false});
+      cible2 = m; const U = POST.copie.uniforms; U.tC.value = m.texture; U.uP2 = {value: new THREE.Vector2(1 / (c0.width * NET.k), 1 / (c0.height * NET.k))}; U.uNet = {value: net}; fs0 = POST.copie.fragmentShader;
+      if (net) { POST.copie.fragmentShader = fs0.replace("varying vec2 vUv;", "uniform vec2 uP2; uniform float uNet; varying vec2 vUv;\n" + RCAS_GLSL).replace("vec3 c = texture2D(tC, vUv).rgb;", "vec3 c = rcas(vUv);"); POST.copie.needsUpdate = true; } },
+    () => { if (!c0) return; cible2 = c0; POST.copie.uniforms.tC.value = c0.texture; if (net) { POST.copie.fragmentShader = fs0; POST.copie.needsUpdate = true; } }]; };
+  EN.lisse = agrandir(0); EN.nette = agrandir(1); EN.nette8 = agrandir(.87);   // (8 : « sharpness » 0,2 de FSR, la valeur conseillée)
+  /* « nette540 » : la netteté calculée à la finesse du monde (une passe de plus, quatre fois moins de pixels), puis l'agrandissement lissé */
+  { const RC = new THREE.ShaderMaterial({depthTest: false, depthWrite: false, uniforms: {tC: {value: null}, uP2: {value: new THREE.Vector2()}, uNet: {value: 1}}, vertexShader: POST.mat.vertexShader,
+      fragmentShader: "uniform sampler2D tC; uniform vec2 uP2; uniform float uNet; varying vec2 vUv;\n" + RCAS_GLSL + "\nvoid main() { gl_FragColor = vec4(rcas(vUv), 1.); }"}), sRC = new THREE.Scene(); sRC.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), RC));
+    let c3 = null;
+    V.nette540 = () => { if (!cible2) return D0(); if (!c3 || c3.width !== cible2.width) c3 = new THREE.WebGLRenderTarget(cible2.width, cible2.height, {minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false});
+      if (LOIN.length) majLoin(); renderer.info.reset(); renderer.autoClear = false; ciel();
+      renderer.setRenderTarget(cible); renderer.clear(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); renderer.clearDepth(); renderer.render(scene, camera);
+      renderer.setRenderTarget(cible2); renderer.render(POST.scenePetit, POST.cam);
+      RC.uniforms.tC.value = cible2.texture; RC.uniforms.uP2.value.set(1 / cible2.width, 1 / cible2.height); renderer.setRenderTarget(c3); renderer.render(sRC, POST.cam);
+      const t0 = POST.copie.uniforms.tC.value; POST.copie.uniforms.tC.value = c3.texture; renderer.setRenderTarget(null); renderer.clear(); renderer.render(POST.sceneCopie, POST.cam); POST.copie.uniforms.tC.value = t0;
+      heros(); };
+    EN.nette540 = [() => { dessiner = V.nette540; }, () => { dessiner = D0; }]; }
+  /* (lot 5) une passe finale sur toute l'image (le monde agrandi, puis le héros, dans une cible de la taille de l'écran, puis copiée à l'écran) :
+     ce que coûterait d'étalonner toute l'image d'un coup ; « final_lut » : la même copie, avec la lecture d'une table de couleurs 3D (16³, neutre) */
+  { const T = {c: null}, mk = lut => new THREE.ShaderMaterial({depthTest: false, depthWrite: false, uniforms: {tC: {value: null}, tL: {value: null}}, vertexShader: POST.mat.vertexShader,
+      fragmentShader: lut ? "precision highp sampler3D; uniform sampler2D tC; uniform sampler3D tL; varying vec2 vUv; void main() { vec3 c = texture2D(tC, vUv).rgb; gl_FragColor = vec4(texture(tL, c * (15. / 16.) + .5 / 16.).rgb, 1.); }"
+        : "uniform sampler2D tC; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(tC, vUv).rgb, 1.); }"});
+    const MF = {a: mk(false), b: mk(true)}, sF = new THREE.Scene(), qF = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), MF.a); sF.add(qF);
+    const N = 16, d = new Uint8Array(N * N * N * 4); for (let b = 0; b < N; b++) for (let g = 0; g < N; g++) for (let r = 0; r < N; r++) { const k = ((b * N + g) * N + r) * 4; d[k] = r * 17; d[k + 1] = g * 17; d[k + 2] = b * 17; d[k + 3] = 255; }
+    const L3 = new THREE.DataTexture3D(d, N, N, N); L3.format = THREE.RGBAFormat; L3.minFilter = L3.magFilter = THREE.LinearFilter; L3.unpackAlignment = 1; L3.needsUpdate = true; MF.b.uniforms.tL.value = L3;
+    const fin = lut => () => { if (!cible2) return D0(); if (!T.c || T.c.width !== canvas.width || T.c.height !== canvas.height) T.c = new THREE.WebGLRenderTarget(canvas.width, canvas.height, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter});
+      if (LOIN.length) majLoin(); renderer.info.reset(); renderer.autoClear = false; ciel();
+      renderer.setRenderTarget(cible); renderer.clear(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); renderer.clearDepth(); renderer.render(scene, camera);
+      renderer.setRenderTarget(cible2); renderer.render(POST.scenePetit, POST.cam);
+      renderer.setRenderTarget(T.c); renderer.clear(); renderer.render(POST.sceneCopie, POST.cam); heros();
+      qF.material = lut ? MF.b : MF.a; qF.material.uniforms.tC.value = T.c.texture; renderer.setRenderTarget(null); renderer.render(sF, POST.cam); };
+    V.final = fin(false); V.final_lut = fin(true);
+    EN.final = [() => { dessiner = V.final; }, () => { dessiner = D0; }]; EN.final_lut = [() => { dessiner = V.final_lut; }, () => { dessiner = D0; }]; }
+  /* (lot 5) dans une page chargée avec ?lut=… : « sans_etal » = ni le monde ni le héros étalonnés (pour comparer au même instant) ; « lut_<nom> » = une
+     autre ambiance, en direct (la table remplacée) */
+  if (typeof ETAL_U !== "undefined" && ETAL) {
+    const H0 = etalHeros; EN.sans_etal = [() => { ETAL_U.uEtalP.value = 0; etalHeros = () => []; }, () => { ETAL_U.uEtalP.value = 1; etalHeros = H0; }];
+    const MANUEL = "vec3 etal(vec3 c) { vec3 p = clamp(c, 0., 1.) * 15., f = fract(p); ivec3 a = ivec3(p - f), b = min(a + 1, 15);"
+      + " vec3 x00 = mix(texelFetch(uLut, a, 0).rgb, texelFetch(uLut, ivec3(b.x, a.y, a.z), 0).rgb, f.x), x10 = mix(texelFetch(uLut, ivec3(a.x, b.y, a.z), 0).rgb, texelFetch(uLut, ivec3(b.x, b.y, a.z), 0).rgb, f.x),"
+      + " x01 = mix(texelFetch(uLut, ivec3(a.x, a.y, b.z), 0).rgb, texelFetch(uLut, ivec3(b.x, a.y, b.z), 0).rgb, f.x), x11 = mix(texelFetch(uLut, ivec3(a.x, b.y, b.z), 0).rgb, texelFetch(uLut, b, 0).rgb, f.x);"
+      + " return floor(mix(mix(x00, x10, f.y), mix(x01, x11, f.y), f.z) * 255. + .5) / 255.; }";
+    { let fs0 = null; EN.etal_manuel = [() => { fs0 = POST.petit.fragmentShader; POST.petit.fragmentShader = fs0.replace(/vec3 etal\(vec3 c\) \{[^\n]*?\}/, MANUEL); POST.petit.needsUpdate = true; }, () => { POST.petit.fragmentShader = fs0; POST.petit.needsUpdate = true; }]; }
+    for (const nom of Object.keys(TABLES_ETAL)) { let t0 = null; EN["lut_" + nom] = [() => { t0 = ETAL_U.uLut.value; ETAL_U.uLut.value = tableEtal(nom); }, () => { ETAL_U.uLut.value = t0; }]; } }
   EN.sansciel = [() => { CIEL.m.visible = false; }, () => { CIEL.m.visible = true; }];   // (le ciel a son propre render : avec le MSAA de three.js, une résolution de plus)
   window.__chronos = async (noms, n = 15, tours = 3) => { const px = new Uint8Array(4), fin = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), r = {};
     for (let k = 0; k < tours; k++) for (const nom of noms) { const E = avec(nom); for (const e of E) e[0]();
