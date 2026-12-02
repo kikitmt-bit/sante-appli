@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pathetico Vélo · DA</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; left: 14px; bottom: 12px; font: 600 15px/1.35 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px #000a; pointer-events: none; }
+  #hud small { font-weight: 400; opacity: .8; }
+  #suiv { position: fixed; right: 16px; top: 14px; font: 600 17px system-ui, sans-serif; color: #fff; background: #0006; border: 1px solid #fff8; border-radius: 22px; padding: 10px 18px; }
+  .propre #hud, .propre #suiv { display: none; }
+</style>
+</head>
+<body>
+<div id="hud"></div>
+<button id="suiv">Scène suivante ›</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>if (!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
+<script>
+"use strict";
+/* ===== Pathetico Vélo : les 3 scènes d'essai de la direction artistique (phase 0 du plan graphique, 2/12) =====
+   Page à part, sans le jeu : une boucle courte par scène, le cycliste roule tout seul. La DA est décrite dans riviere/VELO-DA.md.
+   Les règles techniques qu'elle applique (toutes mesurées sur l'écran du vélo, Mali-G52) :
+   - le monde ne calcule presque rien par pixel : la lumière est cuite dans la couleur des sommets à la construction, la brume (perspective
+     atmosphérique, lueur côté soleil, brume basse) est calculée par sommet ; le pixel ne fait qu'une lecture de couleur ;
+   - pas une seule texture dans le monde, pas de sinus dans les shaders (hasard H21, sans sinus) ;
+   - le monde dessiné à la finesse de l'écran (1080 ; ?monde=540 possible) dans une cible, puis une passe qui fait l'étalonnage et le vignetage ; le cycliste par-dessus ;
+   - peu de géométrie : formes simples à facettes, des tuiles de 256 m qui sortent du champ, rien au-delà de la brume.
+   Adresse : /da/?scene=1|2|3 ; &propre=1 (sans texte) ; &ips=60 (sans plafond) ; &banc=20 (mesure de 20 s → window.__banc) ;
+   &t=<mètres> (départ sur la boucle) ; &fige=1 (cycliste immobile sur place, pour les captures) ; &monde=540 (hauteur du monde). */
+
+const P = new URLSearchParams(location.search);
+const NUM = Math.min(3, Math.max(1, +(P.get("scene") || 1)));
+const IPS = +(P.get("ips") || 30);
+const H_MONDE = +(P.get("monde") || 1080);   // (2/12, mesuré sur le vélo) le monde à la pleine finesse de l'écran tient les 30 images/s ; ?monde=540 pour l'ancien réglage
+const BANC = +(P.get("banc") || 0);
+const CHARGE = Math.max(1, +(P.get("charge") || 1));
+const FIGE = P.get("fige") === "1";
+const VUE = P.get("vue") || "";   // "cote" : la caméra à côté du coureur (pour voir le pédalage)
+if (P.get("propre") === "1") document.body.classList.add("propre");
+
+/* ---------- hasard (sans sinus) ---------- */
+let SEED = 1;
+function h2(x, y) { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(SEED, 2246822519)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function bruit(x, y) { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = h2(xi, yi), b = h2(xi + 1, yi), c = h2(xi, yi + 1), d = h2(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+function fbm(x, y, o = 4) { let s = 0, a = .5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * bruit(x * f + i * 17.3, y * f - i * 9.1); n += a; a *= .5; f *= 2.03; } return s / n; }
+let RS = 7; function rnd() { RS = (RS + 0x6D2B79F5) | 0; let t = Math.imul(RS ^ (RS >>> 15), 1 | RS); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
+const hex = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
+const mixc = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+const mulc = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+
+/* ---------- les trois scènes : palette, lumière, relief, peuplement ---------- */
+const SCENES = {
+  1: { nom: "Le bocage au petit matin", lieu: "Allier, 8 h, fin d'été", graine: 11,
+    ciel: [0x6E8CC6, 0xF3CFA6], soleilCoul: 0xFFE3B4, soleil: [118, 9], lueur: .95,
+    brume: 0xC9C0CF, densite: .0015, brumeBasse: [0xF2E2D2, 300, .06, .45],
+    amb: [0x9FB0D8, 0x6B5A48], soleilK: .85, ambK: .62,
+    etal: { gain: [1.04, 1.0, .96], lift: [.03, .015, .04], sat: 1.06, vig: .55 },
+    lointain: [[1250, 60, 0xA9A6C4], [2300, 150, 0x9C9DC0], [4200, 330, 0xB7B4CF]],
+    rayon: 270, formes: [[.13, 2, .7], [.07, 3, 2.1]], route: 0x5D5F66, verge: 0x7D9B4E },
+  2: { nom: "Le col à midi", lieu: "Alpes, 1 600 m, 13 h", graine: 23,
+    ciel: [0x2D69C4, 0xA7CBEA], soleilCoul: 0xFFF6E2, soleil: [200, 58], lueur: .35,
+    brume: 0xAFC6DF, densite: .0008, brumeBasse: null,
+    amb: [0x9DBBE6, 0x6E6450], soleilK: .9, ambK: .58,
+    etal: { gain: [1.0, 1.01, 1.03], lift: [.0, .01, .03], sat: 1.1, vig: .45 },
+    lointain: [[1300, 330, 0x7D90B0], [2400, 700, 0x8EA2C2], [4300, 1250, 0xAABBD6]], neige: true,
+    rayon: 280, formes: [[.16, 2, .3], [.06, 3, 1.4]], route: 0x4E5158, verge: 0x8EA85A },
+  3: { nom: "La corniche au coucher", lieu: "Estérel, 20 h, juillet", graine: 37,
+    ciel: [0x343873, 0xFF9D62], soleilCoul: 0xFFC98A, soleil: [-70, 6], lueur: 1.25,
+    brume: 0xD99887, densite: .0019, brumeBasse: null,
+    amb: [0xD0A6A6, 0x8A5A48], soleilK: 1.2, ambK: .8,
+    etal: { gain: [1.03, .98, .97], lift: [.035, .01, .05], sat: 1.08, vig: .6 },
+    lointain: [[1250, 120, 0x8A6782], [2300, 260, 0x9C7592], [4100, 420, 0xB98EA2]], mer: true,
+    rayon: 270, formes: [[.14, 2, 1.9], [.08, 3, .4]], route: 0x6A6266, verge: 0x7C8446 },
+};
+const S = SCENES[NUM];
+SEED = S.graine; RS = S.graine * 97;
+const az = S.soleil[0] * Math.PI / 180, el = S.soleil[1] * Math.PI / 180;
+const SOL = new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), -Math.cos(el) * Math.sin(az)).normalize();
+const C = { sun: hex(S.soleilCoul), ambH: hex(S.amb[0]), ambB: hex(S.amb[1]) };
+
+/* La lumière cuite : couleur de base × (ciel/sol selon l'orientation + soleil), × l'occlusion (le bas des objets plus sombre). */
+function cuire(base, nx, ny, nz, ao) {
+  const d = Math.max(0, nx * SOL.x + ny * SOL.y + nz * SOL.z), h = ny * .5 + .5;
+  const o = [];
+  for (let k = 0; k < 3; k++) o.push(Math.min(1.25, base[k] * ((C.ambB[k] + (C.ambH[k] - C.ambB[k]) * h) * S.ambK + C.sun[k] * d * S.soleilK) * ao));
+  return o;
+}
+
+/* ---------- la boucle de route ---------- */
+const R0 = S.rayon;
+function rayonA(phi) { let r = 1; for (const [a, k, p] of S.formes) r += a * Math.cos(k * phi + p); return R0 * r; }
+const ROUTE = [];   // un point par mètre : x, z, y, tx, tz
+(function () {
+  const brut = []; const N = 4000;
+  for (let i = 0; i <= N; i++) { const phi = i / N * Math.PI * 2, r = rayonA(phi); brut.push([r * Math.cos(phi), r * Math.sin(phi)]); }
+  let acc = 0, cible = 0; const L = [];
+  for (let i = 1; i < brut.length; i++) {
+    const a = brut[i - 1], b = brut[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    while (cible <= acc + d) { const t = (cible - acc) / d; L.push([mix(a[0], b[0], t), mix(a[1], b[1], t)]); cible += 1; }
+    acc += d;
+  }
+  for (let i = 0; i < L.length; i++) { const p = L[i], q = L[(i + 1) % L.length], o = L[(i - 1 + L.length) % L.length]; const tx = q[0] - o[0], tz = q[1] - o[1], n = Math.hypot(tx, tz);
+    ROUTE.push({ x: p[0], z: p[1], y: 0, tx: tx / n, tz: tz / n }); }
+})();
+const NR = ROUTE.length;
+
+/* ---------- le relief ---------- */
+function relief(x, z) {
+  const r = Math.hypot(x, z);
+  if (NUM === 1) return 26 * fbm(x / 380, z / 380, 4) + 9 * fbm(x / 110, z / 110, 3) + 70 * sst(560, 1000, r) * (.6 + .8 * fbm(x / 300, z / 300, 2));
+  if (NUM === 2) return .11 * z + 55 * fbm(x / 420, z / 420, 4) + 14 * fbm(x / 90, z / 90, 3) + 230 * sst(520, 1050, r) * (.4 + fbm(x / 260, z / 260, 3));
+  // la corniche : des collines rouges qui tombent dans la mer au nord de la boucle
+  const phi = Math.atan2(z, x), dehors = r - rayonA(phi), nord = sst(-.25, .45, z / Math.max(r, 1));
+  const terre = 34 + 26 * fbm(x / 300, z / 300, 4) + 8 * fbm(x / 70, z / 70, 3) + 260 * sst(480, 1050, r) * (1 - nord) * (.5 + fbm(x / 240, z / 240, 3));
+  const falaise = sst(7 + 14 * fbm(x / 60, z / 60, 2), 42, dehors) * nord;
+  return terre - (terre + 22) * falaise;
+}
+// l'altitude de la route : le relief lissé le long de la boucle (pentes de vraie route)
+(function () {
+  let h = ROUTE.map(p => relief(p.x, p.z));
+  if (NUM === 3) h = h.map(v => Math.max(v, 28));
+  for (let passe = 0; passe < 4; passe++) { const w = 70, out = new Array(NR); let s = 0;
+    for (let i = -w; i <= w; i++) s += h[(i + NR) % NR];
+    for (let i = 0; i < NR; i++) { out[i] = s / (2 * w + 1); s += h[(i + w + 1) % NR] - h[(i - w + NR) % NR]; } h = out; }
+  ROUTE.forEach((p, i) => p.y = h[i]);
+})();
+// la route la plus proche (grille de 12 m)
+const GR = 12, grille = new Map();
+ROUTE.forEach((p, i) => { const k = Math.floor(p.x / GR) + "," + Math.floor(p.z / GR); (grille.get(k) || grille.set(k, []).get(k)).push(i); });
+function proche(x, z, portee = 4) {
+  const cx = Math.floor(x / GR), cz = Math.floor(z / GR); let best = 1e9, bi = -1;
+  for (let a = -portee; a <= portee; a++) for (let b = -portee; b <= portee; b++) { const L = grille.get((cx + a) + "," + (cz + b)); if (!L) continue;
+    for (const i of L) { const p = ROUTE[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) { best = d; bi = i; } } }
+  return bi < 0 ? { d: 1e9, i: -1, y: 0 } : { d: Math.sqrt(best), i: bi, y: ROUTE[bi].y };
+}
+const ADOU = NUM === 2 ? 46 : NUM === 3 ? 16 : 32;
+function sol(x, z) {   // le terrain, adouci autour de la route (talus)
+  const h = relief(x, z), r = proche(x, z);
+  if (r.d > ADOU + 2) return h;
+  return mix(r.y - .8, h, sst(5, ADOU, r.d));
+}
+
+/* ---------- le moteur de la page ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+renderer.debug.checkShaderErrors = false;
+const DPR = Math.min(window.devicePixelRatio || 1, 1080 / Math.max(1, Math.min(innerWidth, innerHeight)) * 1.0001, 2);
+renderer.setPixelRatio(DPR);
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, .4, 6500);
+const monde = new THREE.Scene(), heros = new THREE.Scene();
+const rt = new THREE.WebGLRenderTarget(16, 16, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, stencilBuffer: false });
+function taille() {
+  renderer.setSize(innerWidth, innerHeight);
+  const h = Math.min(H_MONDE, Math.round(innerHeight * DPR)), w = Math.round(h * innerWidth / innerHeight);
+  rt.setSize(w, h); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+}
+addEventListener("resize", taille); taille();
+
+const v3 = c => new THREE.Vector3(c[0], c[1], c[2]);
+// le matériau du monde : la couleur cuite + la brume par sommet ; le pixel ne fait rien d'autre
+function materiauMonde(densite) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uSol: { value: SOL }, uBrume: { value: v3(hex(S.brume)) }, uLueur: { value: v3(C.sun) }, uK: { value: S.lueur }, uD: { value: densite },
+      uBasse: { value: v3(hex(S.brumeBasse ? S.brumeBasse[0] : 0)) }, uBH: { value: S.brumeBasse ? S.brumeBasse[1] : -1e4 }, uBK: { value: S.brumeBasse ? S.brumeBasse[2] : 1 }, uBF: { value: S.brumeBasse ? S.brumeBasse[3] : 0 } },
+    vertexShader: `attribute vec3 teinte; uniform vec3 uSol, uBrume, uLueur, uBasse; uniform float uK, uD, uBH, uBK, uBF; varying vec3 vC;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.); vec3 d = w.xyz - cameraPosition; float L = length(d);
+        float f = 1. - exp(-L * uD);
+        float g = pow(max(dot(d / L, uSol), 0.), 5.) * uK;
+        vec3 b = mix(uBrume, uLueur, min(g, 1.));
+        float basse = uBF * exp(-max(w.y - uBH, 0.) * uBK) * smoothstep(15., 260., L);
+        vC = mix(mix(teinte, b, f), uBasse, min(basse, .85));
+        gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `precision mediump float; varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.); }`,
+  });
+}
+const MAT = materiauMonde(S.densite), MAT_LOIN = materiauMonde(S.densite * .17);
+
+/* Les sacs : des triangles en vrac, rangés par tuile de 256 m (chaque tuile sort du champ toute seule). */
+const TUILE = 256, sacs = new Map();
+function sac(x, z) { const k = Math.floor(x / TUILE) + "," + Math.floor(z / TUILE); let s = sacs.get(k); if (!s) sacs.set(k, s = { p: [], c: [] }); return s; }
+// les modèles : des pièces (géométrie three sans index, couleur), posées en vrac avec la lumière cuite par facette
+function modele(pieces) {
+  const L = []; let hmax = 0;
+  for (const [g, coul, ao = 1] of pieces) { const geo = g.index ? g.toNonIndexed() : g; const a = geo.attributes.position.array; for (let i = 1; i < a.length; i += 3) hmax = Math.max(hmax, a[i]); L.push({ a: Float32Array.from(a), c: hex(coul), ao }); }
+  return { pieces: L, h: hmax };
+}
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+let NB_OBJ = 0;
+function poser(mod, x, y, z, rot = 0, ech = 1, teinte = 1, sx = 1, sz = 1, penche = 0) {
+  const s = sac(x, z); NB_OBJ++;
+  _m.compose(_v.set(x, y, z), _q.setFromEuler(_e.set(penche, rot, 0)), _s.set(ech * sx, ech, ech * sz));
+  const e = _m.elements, aoH = mod.h * .45;
+  for (const pc of mod.pieces) {
+    const a = pc.a, tint = mulc(pc.c, teinte);
+    for (let i = 0; i < a.length; i += 9) {
+      const P3 = [];
+      for (let j = 0; j < 9; j += 3) { const px = a[i + j], py = a[i + j + 1], pz = a[i + j + 2];
+        P3.push([e[0] * px + e[4] * py + e[8] * pz + e[12], e[1] * px + e[5] * py + e[9] * pz + e[13], e[2] * px + e[6] * py + e[10] * pz + e[14], py]); }
+      const ux = P3[1][0] - P3[0][0], uy = P3[1][1] - P3[0][1], uz = P3[1][2] - P3[0][2], vx = P3[2][0] - P3[0][0], vy = P3[2][1] - P3[0][1], vz = P3[2][2] - P3[0][2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const n = Math.hypot(nx, ny, nz) || 1; nx /= n; ny /= n; nz /= n;
+      for (const q of P3) { const ao = pc.ao < 1 ? mix(pc.ao, 1, sst(0, aoH, q[3])) : 1; const c = cuire(tint, nx, ny, nz, ao);
+        s.p.push(q[0], q[1], q[2]); s.c.push(c[0], c[1], c[2]); }
+    }
+  }
+}
+function tri(s, A, B, Cc, cA, cB, cC) { s.p.push(...A, ...B, ...Cc); s.c.push(...cA, ...cB, ...cC); }
+
+// les géométries de base (petites, à facettes)
+const G = {
+  cone: (r, h, n = 6, y = 0) => new THREE.ConeGeometry(r, h, n, 1).translate(0, y + h / 2, 0),
+  cyl: (r1, r2, h, n = 5, y = 0) => new THREE.CylinderGeometry(r2, r1, h, n, 1).translate(0, y + h / 2, 0),
+  boule: (r, y, sx = 1, sy = 1, sz = 1, dx = 0, dz = 0) => new THREE.IcosahedronGeometry(r, 0).scale(sx, sy, sz).translate(dx, y, dz),
+  boite: (w, h, d, y = 0, dx = 0, dz = 0) => new THREE.BoxGeometry(w, h, d).translate(dx, y + h / 2, dz),
+  toit: (w, h, d, y) => { const g = new THREE.CylinderGeometry(.0001, .70711, 1, 4, 1).rotateY(Math.PI / 4); g.scale(w, h, d * 1.0).translate(0, y + h / 2, 0); return g; },
+  prisme: (w, h, d, y) => { const g = new THREE.CylinderGeometry(1, 1, d, 3, 1).rotateX(-Math.PI / 2); g.scale(w * .58, h * .66, 1).translate(0, y + h * .33, 0); return g; },
+};
+const M = {
+  chene: modele([[G.cyl(.32, .22, 3.2, 5), 0x5B4A3C, .55], [G.boule(3.1, 4.8, 1.1, .85, 1), 0x4F7A3C, .7], [G.boule(2.4, 6.2, 1, .8, 1, 1.2, .6), 0x5C8843, .8], [G.boule(2.2, 5.6, 1, .85, 1, -1.3, -.5), 0x46703A, .75]]),
+  buisson: modele([[G.boule(1.6, 1.1, 1.25, .8, 1), 0x4C7438, .55]]),
+  platane: modele([[G.cyl(.34, .26, 5.5, 5), 0xA9A68C, .6], [G.boule(3.4, 8.2, 1.1, .8, 1.1), 0x5E8A3E, .8], [G.boule(2.6, 9.6, 1, .8, 1, .9, -1), 0x6C9846, .85], [G.boule(2.4, 7.4, 1, .8, 1, -1.5, .8), 0x547F39, .75]]),
+  sapin: modele([[G.cyl(.25, .2, 1.4, 5), 0x4B3A2E, .5], [G.cone(2.3, 4.2, 7, 1.0), 0x2F5636, .55], [G.cone(1.8, 3.6, 7, 3.4), 0x386240, .75], [G.cone(1.2, 3.0, 7, 5.6), 0x3F6C45, .9]]),
+  meleze: modele([[G.cyl(.22, .16, 1.6, 5), 0x5A4232, .5], [G.cone(1.6, 7.5, 6, 1.2), 0x6F8B45, .7]]),
+  parasol: modele([[G.cyl(.3, .22, 6.2, 5), 0x6E4D3C, .6], [G.boule(3.8, 7.4, 1.25, .38, 1.2), 0x3F5E34, .85], [G.boule(2.6, 7.9, 1.1, .34, 1, 1.4, .8), 0x4A6B3A, .9]]),
+  cypres: modele([[G.cyl(.18, .14, .8, 5), 0x4B3A2E, .5], [G.boule(1, 4.2, 1, 4.3, 1), 0x2E482D, .6]]),
+  garrigue: modele([[G.boule(1.1, .55, 1.3, .6, 1.1), 0x66763F, .6]]),
+  rocher: modele([[new THREE.DodecahedronGeometry(1, 0).scale(1.4, .8, 1.1).translate(0, .3, 0), 0x8C857C, .7]]),
+  rocherRouge: modele([[new THREE.DodecahedronGeometry(1, 0).scale(1.5, .9, 1.2).translate(0, .3, 0), 0xA9503A, .7]]),
+  maison: modele([[G.boite(7, 5, 9), 0xE6D6BE, .8], [G.prisme(7.8, 3.2, 9.6, 5), 0x5F5D66, 1], [G.boite(.7, 1.6, .7, 6.6, 1.6, 2.4), 0xB9A68C, 1]]),
+  ferme: modele([[G.boite(12, 5.5, 8), 0xD8C3A2, .8], [G.prisme(13, 3.6, 8.8, 5.5), 0xA4593A, 1]]),
+  grange: modele([[G.boite(14, 6, 10), 0x8A6A52, .8], [G.prisme(15, 3.4, 11, 6), 0x6B6E75, 1]]),
+  eglise: modele([[G.boite(8, 9, 18), 0xD2C5AC, .8], [G.prisme(8.6, 4, 18.6, 9), 0x55545C, 1], [G.boite(4.4, 15, 4.4, 0, 0, -10), 0xCDBFA6, .8], [G.toit(4.8, 9, 4.8, 15).translate(0, 0, -10), 0x4A4A52, 1]]),
+  villa: modele([[G.boite(10, 6, 8), 0xF0E0CC, .8], [G.toit(11.4, 2.2, 9.4, 6), 0xC0603F, 1], [G.boite(5, 3.2, 4, 0, 6, 2), 0xEBD6BF, .8]]),
+  chalet: modele([[G.boite(8, 4, 7), 0xD8CFC0, .8], [G.boite(8.1, 2.4, 7.1, 4), 0x7A5238, 1], [G.prisme(9.6, 3.2, 9, 6.4), 0x5D5A5E, 1]]),
+  poteau: modele([[G.cyl(.13, .1, 7.5, 4), 0x6A5442, .8]]),
+  borne: modele([[G.boite(.42, .62, .22), 0xF2F0EA, .8], [G.cyl(.21, .21, .22, 6, .62).rotateX(Math.PI / 2).translate(0, 0, 0), 0xE7C230, 1]]),
+  jalon: modele([[G.boite(.09, .9, .09), 0xF2F2F2, 1], [G.boite(.091, .9, .091, .9), 0xD8352A, 1], [G.boite(.09, .5, .09, 1.8), 0xF2F2F2, 1]]),
+  muret: modele([[G.boite(1, .75, .5), 0xB9AE9B, .8], [G.boite(1.04, .12, .56, .75), 0xCFC5B2, 1]]),
+  glissiere: modele([[G.boite(.12, .75, .12, 0, -1.9), 0x9B9FA4, 1], [G.boite(4, .32, .07, .48), 0xC9CDD2, 1]]),
+};
+
+/* ---------- le terrain (tuiles, sommets partagés : des dégradés doux) ---------- */
+const PAS = 8, DEMI = 1024, NG = DEMI * 2 / PAS + 1;
+const HT = new Float32Array(NG * NG), DR = new Float32Array(NG * NG);
+for (let j = 0; j < NG; j++) for (let i = 0; i < NG; i++) { const x = -DEMI + i * PAS, z = -DEMI + j * PAS, r = proche(x, z); DR[j * NG + i] = r.d;
+  HT[j * NG + i] = r.d > ADOU + 2 ? relief(x, z) : mix(r.y - .8, relief(x, z), sst(5, ADOU, r.d)); }
+const hAt = (i, j) => HT[Math.min(NG - 1, Math.max(0, j)) * NG + Math.min(NG - 1, Math.max(0, i))];
+function hTerrain(x, z) {   // l'altitude du maillage (comme il est dessiné)
+  const fx = (x + DEMI) / PAS, fz = (z + DEMI) / PAS, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+  return u + v < 1 ? hAt(i, j) + (hAt(i + 1, j) - hAt(i, j)) * u + (hAt(i, j + 1) - hAt(i, j)) * v
+                   : hAt(i + 1, j + 1) + (hAt(i, j + 1) - hAt(i + 1, j + 1)) * (1 - u) + (hAt(i + 1, j) - hAt(i + 1, j + 1)) * (1 - v);
+}
+// la couleur du sol, par scène
+const champs = [0x8DA956, 0xC9A957, 0x7E9B4C, 0x9A7A5A, 0xA3B25E, 0xD5B866, 0x6F9047].map(hex);
+function couleurSol(x, z, y, ny, d) {
+  const n1 = fbm(x / 40, z / 40, 2), n2 = bruit(x / 9, z / 9);
+  if (NUM === 1) {
+    const ca = .42, cu = Math.cos(ca), su = Math.sin(ca), u = x * cu - z * su, w = x * su + z * cu;
+    const ci = Math.floor(u / 95 + .3 * bruit(w / 80, 3)), cj = Math.floor(w / 70 + .3 * bruit(u / 80, 5));
+    let c = champs[Math.floor(h2(ci, cj) * champs.length)];
+    c = mulc(c, .9 + .2 * n1 + .06 * n2);
+    if (y > 55) c = mixc(c, hex(0x6E8F4A), sst(55, 90, y));
+    return mixc(c, hex(S.verge), sst(14, 4, d));
+  }
+  if (NUM === 2) {
+    let c = mixc(hex(0x7E9A4E), hex(0xA3B565), n1);
+    c = mixc(c, mixc(hex(0x8B847C), hex(0xA79F94), n2), sst(.86, .72, ny));    // la roche dans les pentes raides
+    c = mixc(c, hex(0x9C9A7E), sst(260, 380, y) * .5);
+    c = mixc(c, hex(0xF2F5FA), sst(420, 520, y + 40 * n1) * sst(.6, .8, ny));   // la neige en haut
+    return mixc(c, hex(S.verge), sst(14, 4, d));
+  }
+  let c = mixc(hex(0x62763C), hex(0x8C8E4A), n1);
+  c = mixc(c, mixc(hex(0xA44B34), hex(0xC0623F), n2), Math.max(sst(.88, .7, ny), sst(14, 4, y)));   // la roche rouge (pentes, bord de mer)
+  if (y < 1) c = mixc(c, hex(0x5B3B34), sst(1, -6, y));
+  return mixc(c, hex(S.verge), sst(14, 4, d));
+}
+(function () {
+  const NT = (NG - 1) / 32;
+  for (let tj = 0; tj < NT; tj++) for (let ti = 0; ti < NT; ti++) {
+    const pos = [], col = [], idx = [];
+    for (let j = 0; j <= 32; j++) for (let i = 0; i <= 32; i++) {
+      const gi = ti * 32 + i, gj = tj * 32 + j, x = -DEMI + gi * PAS, z = -DEMI + gj * PAS, y = hAt(gi, gj);
+      const nx = hAt(gi - 1, gj) - hAt(gi + 1, gj), nz = hAt(gi, gj - 1) - hAt(gi, gj + 1), ny = 2 * PAS, n = Math.hypot(nx, ny, nz);
+      pos.push(x, y, z);
+      const c = cuire(couleurSol(x, z, y, ny / n, DR[gj * NG + gi]), nx / n, ny / n, nz / n, 1);
+      col.push(c[0], c[1], c[2]);
+    }
+    for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) { const a = j * 33 + i; idx.push(a, a + 33, a + 1, a + 1, a + 33, a + 34); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    g.computeBoundingSphere(); monde.add(new THREE.Mesh(g, MAT));
+  }
+})();
+
+/* ---------- la route (bandes de 2 m, découpées par 100 m ; marquage français : rive continue, axe 3 m / 10 m) ---------- */
+(function () {
+  const prof = [[-6, -1.4, "v"], [-4.2, -.18, "v"], [-3.7, -.02, "g"], [-3.15, .03, "a"], [3.15, .03, "a"], [3.7, -.02, "g"], [4.2, -.18, "v"], [6, -1.4, "v"]];
+  const coul = { a: hex(S.route), g: mulc(hex(S.route), 1.35), v: hex(S.verge) };
+  const ligne = hex(0xEDEDE4);
+  for (let i0 = 0; i0 < NR; i0 += 2) {
+    const i1 = (i0 + 2) % NR, A = ROUTE[i0], B = ROUTE[i1], s = sac(A.x, A.z);
+    const nA = [-A.tz, A.tx], nB = [-B.tz, B.tx];
+    const tache = .94 + .08 * h2(i0 >> 3, 77);
+    for (let k = 0; k < prof.length - 1; k++) {
+      const [o0, h0, t0] = prof[k], [o1, h1] = prof[k + 1];
+      const pA0 = [A.x + nA[0] * o0, A.y + h0, A.z + nA[1] * o0], pA1 = [A.x + nA[0] * o1, A.y + h1, A.z + nA[1] * o1];
+      const pB0 = [B.x + nB[0] * o0, B.y + h0, B.z + nB[1] * o0], pB1 = [B.x + nB[0] * o1, B.y + h1, B.z + nB[1] * o1];
+      const pente = (h1 - h0) / (o1 - o0), ny = 1 / Math.hypot(1, pente);
+      const c = cuire(mulc(coul[t0], t0 === "a" ? tache : 1), -pente * ny * nA[0], ny, -pente * ny * nA[1], 1);
+      tri(s, pA0, pA1, pB0, c, c, c); tri(s, pA1, pB1, pB0, c, c, c);
+    }
+    const lc = cuire(ligne, 0, 1, 0, 1);
+    const bande = (o, w) => { const q = [[A, nA], [B, nB]].map(([p, n]) => [[p.x + n[0] * (o - w), p.y + .06, p.z + n[1] * (o - w)], [p.x + n[0] * (o + w), p.y + .06, p.z + n[1] * (o + w)]]);
+      tri(s, q[0][0], q[0][1], q[1][0], lc, lc, lc); tri(s, q[0][1], q[1][1], q[1][0], lc, lc, lc); };
+    bande(-2.95, .075); bande(2.95, .075);
+    if (i0 % 13 < 3) bande(0, .06);
+  }
+})();
+
+/* ---------- le peuplement ---------- */
+function libre(x, z, marge) { const r = proche(x, z, 3); return r.d > marge; }
+function planter(mod, x, z, ech, teinte, rot = rnd() * 6.28) { poser(mod, x, hTerrain(x, z) - .15, z, rot, ech, teinte); }
+// le long de la route : côté c (−1 gauche, +1 droite), à « o » mètres du bord
+function bord(i, o) { const p = ROUTE[i % NR]; return { x: p.x - p.tz * o, z: p.z + p.tx * o, y: p.y, rot: Math.atan2(-p.tz, p.tx) }; }
+function semis(n, rmax, f) { for (let k = 0; k < n; k++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * rmax, x = Math.cos(a) * r, z = Math.sin(a) * r; f(x, z); } }
+
+if (NUM === 1) {
+  // les haies du bocage : sur les bords des champs, pas partout
+  const ca = .42, cu = Math.cos(ca), su = Math.sin(ca);
+  for (let ci = -10; ci <= 10; ci++) for (let cj = -14; cj <= 14; cj++) {
+    for (const sens of [0, 1]) { if (h2(ci * 3 + sens, cj * 7) > .5) continue;
+      const L = sens ? 95 : 70;
+      for (let t = 0; t < L; t += 5.5) {
+        const u = sens ? ci * 95 + t : ci * 95, w = sens ? cj * 70 : cj * 70 + t;
+        const x = u * cu + w * su + (rnd() - .5) * 1.5, z = -u * su + w * cu + (rnd() - .5) * 1.5;
+        if (Math.hypot(x, z) > 820 || !libre(x, z, 9)) continue;
+        if (rnd() < .1) planter(M.chene, x, z, .8 + rnd() * .5, .9 + rnd() * .2); else planter(M.buisson, x, z, .8 + rnd() * .6, .85 + rnd() * .3);
+      }
+    }
+  }
+  semis(140, 900, (x, z) => { if (libre(x, z, 14)) planter(M.chene, x, z, .9 + rnd() * .6, .85 + rnd() * .3); });
+  // un bosquet sur la colline
+  for (let k = 0; k < 260; k++) { const x = -520 + (rnd() - .5) * 260, z = -380 + (rnd() - .5) * 200; if (libre(x, z, 12)) planter(M.chene, x, z, .8 + rnd() * .5, .8 + rnd() * .3); }
+  // l'alignement de platanes (une portion de la boucle) et les poteaux du téléphone de l'autre côté
+  for (let i = 300; i < 820; i += 14) for (const c of [-1, 1]) { const b = bord(i, c * 7.4); poser(M.platane, b.x, hTerrain(b.x, b.z) - .2, b.z, rnd() * 6, .85 + rnd() * .3, .9 + rnd() * .2); }
+  for (let i = 900; i < NR + 200; i += 45) { const b = bord(i, 6.8); poser(M.poteau, b.x, hTerrain(b.x, b.z) - .3, b.z, 0, 1, 1); }
+  // le village : église et maisons serrées au bord de la route
+  const iv = 1080; const b0 = bord(iv, 22); poser(M.eglise, b0.x, hTerrain(b0.x, b0.z) - .5, b0.z, b0.rot + Math.PI / 2, 1, 1);
+  for (let k = 0; k < 16; k++) { const c = k % 2 ? 1 : -1, b = bord(iv - 90 + k * 13, c * (12 + rnd() * 6)); if (!libre(b.x, b.z, 8)) continue;
+    poser(rnd() < .3 ? M.ferme : M.maison, b.x, hTerrain(b.x, b.z) - .4, b.z, b.rot + (c > 0 ? 0 : Math.PI), .9 + rnd() * .25, .92 + rnd() * .14); }
+  semis(10, 700, (x, z) => { if (libre(x, z, 25)) poser(rnd() < .5 ? M.ferme : M.grange, x, hTerrain(x, z) - .4, z, rnd() * 6, 1, .9 + rnd() * .15); });
+  for (let i = 0; i < NR; i += 400) { const b = bord(i, -4.9); poser(M.borne, b.x, b.y - .1, b.z, b.rot, 1, 1); }
+}
+if (NUM === 2) {
+  // la forêt sous la limite des arbres, les mélèzes au-dessus, les rochers, le chalet
+  semis(5200, 1000, (x, z) => { const y = hTerrain(x, z), n = fbm(x / 160, z / 160, 2); if (y > 250 + 40 * n || n < .38 || !libre(x, z, 9)) return;
+    const h1 = hTerrain(x + 4, z), h2_ = hTerrain(x, z + 4); if (Math.hypot(h1 - y, h2_ - y) > 5) return;
+    planter(y > 170 + 40 * n ? M.meleze : M.sapin, x, z, .8 + rnd() * .6, .85 + rnd() * .3); });
+  semis(260, 900, (x, z) => { if (libre(x, z, 8)) planter(M.rocher, x, z, 1 + rnd() * 2.5, .85 + rnd() * .3); });
+  // parapet côté vide, jalons à neige de l'autre côté
+  for (let i = 0; i < NR; i += 2) { const g = bord(i, -9), d = bord(i, 9), vide = hTerrain(g.x, g.z) < hTerrain(d.x, d.z) ? -1 : 1;
+    if (i % 2 === 0) { const b = bord(i, vide * 4.6); poser(M.muret, b.x, b.y - .2, b.z, b.rot, 1, .95 + .1 * h2(i, 3), 2.02, 1); }
+    if (i % 30 === 0) { const b = bord(i, -vide * 4.5); poser(M.jalon, b.x, b.y - .2, b.z, 0, 1, 1); } }
+  for (let k = 0; k < 4; k++) { const b = bord(500 + k * 23, 16 + k * 3); poser(M.chalet, b.x, hTerrain(b.x, b.z) - .5, b.z, b.rot + 1.57, 1, 1); }
+  for (let i = 0; i < NR; i += 400) { const b = bord(i, -4.9); poser(M.borne, b.x, b.y - .1, b.z, b.rot, 1, 1); }
+}
+if (NUM === 3) {
+  semis(4200, 950, (x, z) => { const y = hTerrain(x, z); if (y < 6 || !libre(x, z, 8)) return; const n = fbm(x / 120, z / 120, 2);
+    if (n > .5) planter(M.parasol, x, z, .8 + rnd() * .5, .85 + rnd() * .3, rnd() * 6);
+    else if (n > .3) planter(M.garrigue, x, z, .8 + rnd() * .7, .85 + rnd() * .3); });
+  semis(420, 900, (x, z) => { if (hTerrain(x, z) > 2 && libre(x, z, 7)) planter(M.rocherRouge, x, z, 1 + rnd() * 3, .85 + rnd() * .3); });
+  // glissière côté mer, villas et cyprès côté terre
+  for (let i = 0; i < NR; i += 4) { const g = bord(i, -14), d = bord(i, 14), mer = hTerrain(g.x, g.z) < hTerrain(d.x, d.z) ? -1 : 1, b = bord(i, mer * 4.4);
+    if (Math.min(hTerrain(g.x, g.z), hTerrain(d.x, d.z)) < 10) poser(M.glissiere, b.x, b.y - .1, b.z, b.rot, 1, 1); }
+  for (let k = 0; k < 9; k++) { const i = 200 + k * 170, g = bord(i, -40), d = bord(i, 40), terre = hTerrain(g.x, g.z) > hTerrain(d.x, d.z) ? -1 : 1, b = bord(i, terre * (22 + rnd() * 10));
+    poser(M.villa, b.x, hTerrain(b.x, b.z) - .6, b.z, b.rot, 1, .95 + rnd() * .08);
+    for (let c = 0; c < 4; c++) { const q = bord(i - 12 + c * 6, terre * 11); planter(M.cypres, q.x, q.z, .9 + rnd() * .3, .9 + rnd() * .2); } }
+  for (let i = 0; i < NR; i += 400) { const b = bord(i, -4.9); poser(M.borne, b.x, b.y - .1, b.z, b.rot, 1, 1); }
+}
+for (const [, s] of sacs) { if (!s.p.length) continue;
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(s.c, 3)); g.computeBoundingSphere();
+  monde.add(new THREE.Mesh(g, MAT)); }
+
+/* ---------- le lointain : trois couronnes de relief, de plus en plus pâles (la perspective atmosphérique) ---------- */
+(function () {
+  const brume = hex(S.brume);
+  S.lointain.forEach(([R, haut, coul], k) => {
+    const pos = [], col = [], N = 300, base = hex(coul);
+    for (let i = 0; i <= N; i++) {
+      const a = i / N * Math.PI * 2, x = Math.cos(a), z = Math.sin(a);
+      let couvre = 1; if (S.mer) couvre = sst(.5, -.05, z);
+      const crete = Math.pow(fbm(x * 1.6 + k * 5, z * 1.6 + k * 3.3, 4), 1.6) * 2.2;   // sur le cercle : pas de marche à la couture
+      const h = (40 + haut * crete) * couvre - 60 * (1 - couvre) + (NUM === 2 ? 1600 * .0 : 0);
+      const yh = h + (NUM === 2 ? 180 : 0), yb = -80;
+      pos.push(x * R, yh, z * R, x * R, yb, z * R);
+      let ch = mixc(base, hex(0xFFFFFF), .08 * (2 - k));
+      if (S.neige && crete > .55) ch = mixc(ch, hex(0xF4F8FF), sst(.55, 1.1, crete) * (1 - k * .2));
+      const lu = Math.max(0, x * SOL.x + z * SOL.z) * (S.lueur * .25);
+      ch = mixc(ch, hex(S.soleilCoul), lu);
+      col.push(...ch, ...mixc(base, brume, .55));
+    }
+    const idx = []; for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, MAT_LOIN); m.frustumCulled = false; monde.add(m);
+  });
+  // quelques nuages plats, éclairés par en dessous au coucher
+  const nuages = [];
+  for (let k = 0; k < 16; k++) { const a = rnd() * 6.283, R = 2400 + rnd() * 1800, y = (NUM === 3 ? 420 : 700) + rnd() * 500;
+    const base = NUM === 3 ? hex(0xF7B08A) : hex(0xF6F4F2), dessous = NUM === 3 ? hex(0xC86A7A) : hex(0xC9CCDA);
+    for (let b = 0; b < 4; b++) { const g = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(); const p = g.attributes.position.array, sx = 160 + rnd() * 200, sy = 22 + rnd() * 18, sz = 70 + rnd() * 60, dx = (b - 1.5) * sx * .6;
+      for (let i = 0; i < p.length; i += 3) { const yy = p[i + 1]; nuages.push([Math.cos(a) * R + p[i] * sx + dx * -Math.sin(a), y + yy * sy, Math.sin(a) * R + p[i + 2] * sz + dx * Math.cos(a), mixc(dessous, base, sst(-.6, .7, yy))]); } } }
+  if (nuages.length) { const pos = [], col = []; for (const q of nuages) { pos.push(q[0], q[1], q[2]); col.push(...q[3]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(col, 3));
+    const m = new THREE.Mesh(g, materiauMonde(S.densite * .06)); m.frustumCulled = false; monde.add(m); }
+})();
+
+/* ---------- le ciel (un dégradé et le soleil : le seul calcul par pixel du fond) ---------- */
+const ciel = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false,
+  uniforms: { uH: { value: v3(hex(S.ciel[0])) }, uB: { value: v3(hex(S.ciel[1])) }, uS: { value: v3(C.sun) }, uSol: { value: SOL }, uK: { value: S.lueur }, uBr: { value: v3(hex(S.brume)) } },
+  vertexShader: `varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }`,
+  fragmentShader: `precision mediump float; uniform vec3 uH, uB, uS, uSol, uBr; uniform float uK; varying vec3 vD;
+    void main() { vec3 d = normalize(vD); float y = d.y;
+      vec3 c = mix(uB, uH, smoothstep(.0, .55, y)); c = mix(c, uBr, smoothstep(.06, -.03, y));
+      float s = max(dot(d, uSol), 0.);
+      c += uS * (pow(s, 8.) * .35 * uK + pow(s, 90.) * .5 + smoothstep(.9994, .9997, s) * 1.2);
+      gl_FragColor = vec4(c, 1.); }`,
+}));
+ciel.renderOrder = -1; ciel.frustumCulled = false; monde.add(ciel);
+
+/* ---------- la mer (scène 3) : un seul plan, scintillement du soleil par pixel (hasard H21, sans sinus) ---------- */
+if (S.mer) {
+  const mer = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms: { uSol: { value: SOL }, uT: { value: 0 }, uP: { value: v3(hex(0x1B4F80)) }, uL: { value: v3(hex(0x6F78B4)) }, uS: { value: v3(C.sun) }, uBr: { value: v3(hex(S.brume)) }, uD: { value: S.densite * .3 } },
+    vertexShader: `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `precision highp float; uniform vec3 uSol, uP, uL, uS, uBr; uniform float uT, uD; varying vec3 vW;
+      float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+      void main() { vec3 d = vW - cameraPosition; float L = length(d); d /= L;
+        float fr = pow(1. - max(-d.y, 0.), 5.) * .7;
+        vec3 c = mix(uP, uL, fr);
+        vec2 q = vW.xz * vec2(.45, 1.3); vec2 cel = floor(q + vec2(0., uT * 1.3));
+        float h = h21(cel + floor(uT * 2.) * 13.);
+        vec3 r = reflect(d, vec3(0., 1., 0.)); float s = max(dot(r, uSol), 0.);
+        float route = pow(s, 14.); c += uS * (route * .7 + step(.93 - route * .25, h) * pow(s, 12.) * 1.2 * smoothstep(1400., 80., L));   // un chemin de lumière, quelques éclats dedans (pas de neige de télé)
+        c = mix(c, mix(uBr, uS, pow(max(dot(d, uSol), 0.), 5.) * .8), 1. - exp(-L * uD));
+        gl_FragColor = vec4(c, 1.); }`,
+  }));
+  mer.position.y = 0; mer.frustumCulled = false; monde.add(mer);
+  SCENES.mer = mer;
+}
+
+/* ---------- l'ombre du cycliste (une tache douce, dans le monde) ---------- */
+const ombre = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  vertexShader: `varying vec2 vU; void main() { vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  fragmentShader: `precision mediump float; varying vec2 vU; void main() { float a = smoothstep(1., .2, length(vU)); gl_FragColor = vec4(0.05, 0.04, 0.08, a * .42); }`,
+}));
+ombre.scale.set(2.0, 1, .7); monde.add(ombre);
+
+/* =========================================================================================================
+   LE CYCLISTE : un coureur sur route, à facettes, net à la taille de l'écran. Chaque membre est posé à chaque
+   image par cinématique inverse (deux os) : les pieds suivent les pédales et la cheville joue (« ankling »),
+   les mains tiennent les cocottes, coudes souples ; le bassin roule d'un côté à l'autre à chaque coup de
+   pédale, le dos respire, la tête reste stable. En côte : en danseuse (debout, le vélo balance sous lui).
+   ========================================================================================================= */
+const COUL = { maillot: 0xE5473A, bande: 0xF4F1EA, cuissard: 0x1B1D26, peau: 0xD9A07A, casque: 0xF3F3F0, casque2: 0xE5473A, lunettes: 0x15151C,
+  chaussure: 0xF2F2F2, gant: 0x24262E, cadre: 0x1E2B48, cadre2: 0xF2F2F2, pneu: 0x17171A, jante: 0x3A3C44, metal: 0xA9ADB5, selle: 0x1A1A20 };
+const matC = {}; for (const k in COUL) matC[k] = new THREE.MeshLambertMaterial({ color: COUL[k] });
+function facettes(g) { if (g.index) g = g.toNonIndexed(); g.computeVertexNormals(); return g; }
+const velo = new THREE.Group(); heros.add(velo);
+// les segments : un cylindre de hauteur 1 posé entre deux points
+function seg(r1, r2, mat, n = 6) { const m = new THREE.Mesh(facettes(new THREE.CylinderGeometry(r2, r1, 1, n, 1).translate(0, .5, 0)), mat); velo.add(m); return m; }
+const _Y = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
+function entre(m, A, B) { _d.subVectors(B, A); const L = _d.length(); m.position.copy(A); m.quaternion.setFromUnitVectors(_Y, _d.multiplyScalar(1 / L)); m.scale.set(1, L, 1); }
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+// géométrie du vélo (repère : x vers l'avant, y en haut, z à droite ; origine au sol sous le pédalier)
+const RR = .34, ARR = V(-.41, RR), AV = V(.6, RR), PED = V(0, .27), SELLE = V(-.2, .965), DOUILLE = V(.5, .86), COCOTTE = V(.54, .955);
+function tube(A, B, r, mat) { const m = seg(r, r, mat, 6); entre(m, A, B); return m; }
+for (const z of [-.06, .06]) { tube(V(ARR.x, ARR.y, z), V(PED.x, PED.y, z * .4), .012, matC.cadre); tube(V(ARR.x, ARR.y, z), V(-.15, .78, z * .3), .011, matC.cadre); }
+tube(PED, V(-.15, .78), .019, matC.cadre); tube(V(-.15, .78), SELLE.clone().add(V(.005, -.04)), .012, matC.metal);
+tube(PED, DOUILLE.clone().add(V(-.015, -.07)), .023, matC.cadre); tube(V(-.15, .78), DOUILLE, .017, matC.cadre2);
+tube(DOUILLE.clone().add(V(-.01, -.08)), DOUILLE.clone().add(V(.012, .04)), .022, matC.cadre);
+for (const z of [-.05, .05]) tube(V(DOUILLE.x - .01, DOUILLE.y - .08, z * .4), V(AV.x, AV.y, z), .012, matC.cadre);
+tube(V(DOUILLE.x + .012, .9), V(.6, .93), .014, matC.metal);   // la potence
+const cintre = []; for (const z of [-.2, .2]) { cintre.push(tube(V(.6, .93, z * .9), V(.6, .93, 0), .012, matC.metal)); tube(V(.6, .93, z), V(.66, .9, z), .012, matC.gant); tube(V(.66, .9, z), V(.63, .8, z), .012, matC.gant); }
+tube(V(.6, .93, -.2), V(.6, .93, .2), .012, matC.metal);
+const selle = new THREE.Mesh(facettes(new THREE.BoxGeometry(.27, .035, .1).translate(.0, 0, 0)), matC.selle); selle.position.copy(SELLE); selle.scale.set(1, 1, 1); velo.add(selle);
+const nez = new THREE.Mesh(facettes(new THREE.BoxGeometry(.1, .03, .05)), matC.selle); nez.position.copy(SELLE).add(V(.15, -.005)); velo.add(nez);
+// les roues : pneu, jante haute, rayons flous (un disque pâle) et moyeu
+function roue(c) { const g = new THREE.Group(); g.position.copy(c);
+  g.add(new THREE.Mesh(facettes(new THREE.TorusGeometry(RR - .013, .014, 4, 28)), matC.pneu));
+  g.add(new THREE.Mesh(facettes(new THREE.TorusGeometry(RR - .05, .022, 3, 28)), matC.jante));
+  const voile = new THREE.Mesh(new THREE.CircleGeometry(RR - .07, 20), new THREE.MeshBasicMaterial({ color: 0x9A9DA6, transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false })); g.add(voile);
+  const rayons = new THREE.Group(); for (let k = 0; k < 6; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(.004, RR * 1.8, .004), matC.metal); r.rotation.z = k * Math.PI / 6; rayons.add(r); } g.add(rayons);
+  g.add(new THREE.Mesh(facettes(new THREE.CylinderGeometry(.025, .025, .1, 6).rotateX(Math.PI / 2)), matC.metal)); velo.add(g); return g; }
+const rAr = roue(ARR), rAv = roue(AV);
+const plateau = new THREE.Mesh(facettes(new THREE.CylinderGeometry(.1, .1, .008, 14).rotateX(Math.PI / 2)), matC.metal); plateau.position.copy(PED).add(V(0, 0, .07)); velo.add(plateau);
+const manivelles = [seg(.014, .014, matC.metal, 4), seg(.014, .014, matC.metal, 4)];
+const pedales = [new THREE.Mesh(facettes(new THREE.BoxGeometry(.09, .016, .08)), matC.metal), new THREE.Mesh(facettes(new THREE.BoxGeometry(.09, .016, .08)), matC.metal)]; pedales.forEach(p => velo.add(p));
+// le coureur
+const cuisse = [seg(.072, .05, matC.cuissard, 7), seg(.072, .05, matC.cuissard, 7)];
+const tibia = [seg(.047, .034, matC.peau, 7), seg(.047, .034, matC.peau, 7)];
+const genou = [0, 1].map(() => { const m = new THREE.Mesh(facettes(new THREE.IcosahedronGeometry(.05, 0)), matC.peau); velo.add(m); return m; });
+const chaussure = [0, 1].map(() => { const m = new THREE.Mesh(facettes(new THREE.BoxGeometry(1, .07, .085).translate(.5, .02, 0)), matC.chaussure); velo.add(m); return m; });
+const chaussette = [seg(.036, .036, matC.chaussure, 6), seg(.036, .036, matC.chaussure, 6)];
+const bassin = new THREE.Mesh(facettes(new THREE.IcosahedronGeometry(.13, 1).scale(1.05, .8, 1.15)), matC.cuissard); velo.add(bassin);
+const dos = seg(.15, .17, matC.maillot, 8);
+const bande = seg(.172, .172, matC.bande, 8);
+const epaules = new THREE.Mesh(facettes(new THREE.IcosahedronGeometry(.16, 1).scale(.9, .75, 1.25)), matC.maillot); velo.add(epaules);
+const bras = [seg(.05, .042, matC.maillot, 6), seg(.05, .042, matC.maillot, 6)];
+const avbras = [seg(.038, .03, matC.peau, 6), seg(.038, .03, matC.peau, 6)];
+const coude = [0, 1].map(() => { const m = new THREE.Mesh(facettes(new THREE.IcosahedronGeometry(.04, 0)), matC.peau); velo.add(m); return m; });
+const mains = [0, 1].map(() => { const m = new THREE.Mesh(facettes(new THREE.IcosahedronGeometry(.042, 0).scale(1.2, .9, 1)), matC.gant); velo.add(m); return m; });
+const cou = seg(.05, .05, matC.peau, 6);
+const tete = new THREE.Group(); velo.add(tete);
+tete.add(new THREE.Mesh(facettes(new THREE.IcosahedronGeometry(.105, 1).scale(1.05, 1.08, .95)), matC.peau));
+const casque = new THREE.Mesh(facettes(new THREE.SphereGeometry(.128, 9, 5, 0, Math.PI * 2, 0, Math.PI * .55).scale(1.3, .9, 1.0).translate(-.02, .02, 0)), matC.casque); tete.add(casque);
+const crete = new THREE.Mesh(facettes(new THREE.BoxGeometry(.24, .02, .035).translate(-.03, .125, 0)), matC.casque2); tete.add(crete);
+const lunettes = new THREE.Mesh(facettes(new THREE.BoxGeometry(.05, .045, .2).translate(.09, .0, 0)), matC.lunettes); tete.add(lunettes);
+// les lumières du cycliste : celles de la scène
+heros.add(new THREE.HemisphereLight(new THREE.Color(...C.ambH), new THREE.Color(...C.ambB), S.ambK * 1.15));
+const lum = new THREE.DirectionalLight(new THREE.Color(...C.sun), S.soleilK * .95); lum.position.copy(SOL).multiplyScalar(10); heros.add(lum);
+
+// cinématique inverse à deux os : A (racine), B (bout), longueurs, et la direction du pli (pole)
+const _u = new THREE.Vector3(), _w = new THREE.Vector3();
+function ik(A, B, l1, l2, pole, out) {
+  _u.subVectors(B, A); let d = _u.length(); const dm = (l1 + l2) * .999; if (d > dm) d = dm; _u.normalize();
+  const ca = Math.min(1, Math.max(-1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))), sa = Math.sqrt(1 - ca * ca);
+  _w.copy(pole).addScaledVector(_u, -pole.dot(_u)).normalize();
+  return out.copy(A).addScaledVector(_u, l1 * ca).addScaledVector(_w, l1 * sa);
+}
+const ANIM = { theta: 0, danse: 0, roule: 0, souffle: 0 };
+const _H = [V(0, 0), V(0, 0)], _K = V(0, 0), _A = V(0, 0), _T = V(0, 0), _Pd = V(0, 0), _S = V(0, 0), _E = V(0, 0), _Hd = V(0, 0), _tmp = V(0, 0);
+function poserCycliste(dt, cadence, danse) {
+  const th = ANIM.theta += cadence / 60 * 2 * Math.PI * dt;
+  ANIM.danse += (danse - ANIM.danse) * Math.min(1, dt * 2.5); const ds = ANIM.danse;
+  ANIM.souffle += dt * (1.1 + ds);
+  const roule = ds * .13 * Math.sin(th) + (1 - ds) * .012 * Math.sin(th);   // le vélo balance sous lui en danseuse
+  ANIM.roule = roule;
+  // le bassin : assis, il roule un peu ; debout, il monte et avance au-dessus du pédalier
+  const hip = V(-.2 + ds * .2, 1.035 + ds * .17 + .006 * Math.cos(2 * th) * (1 - ds) + .03 * ds * Math.cos(2 * th), (1 - ds) * .012 * Math.sin(th));
+  hip.z += Math.sin(roule) * hip.y * ds;   // debout, le corps reste droit pendant que le vélo penche
+  const souffle = .006 * Math.sin(ANIM.souffle * 2.4);
+  const epC = V(.24 + ds * .07, 1.41 + ds * .1 + souffle, hip.z * .6);
+  for (let c = 0; c < 2; c++) {
+    const s = c ? 1 : -1, a = th + c * Math.PI;
+    _Pd.set(PED.x + .17 * Math.sin(a), PED.y + .17 * Math.cos(a), s * .135);
+    entre(manivelles[c], V(PED.x, PED.y, s * .1), _Pd); pedales[c].position.copy(_Pd); pedales[c].position.z += s * .02;
+    // la cheville : talon bas en haut du coup, pointe basse en remontant
+    const phi = .22 + .2 * Math.sin(a - 1.1) + ds * .15;
+    const fx = Math.cos(phi), fy = -Math.sin(phi);
+    _A.set(_Pd.x - .055 * fx + .075 * Math.sin(phi), _Pd.y - .055 * fy + .075 * Math.cos(phi), s * .125);
+    _T.set(_Pd.x + .11 * fx, _Pd.y + .11 * fy, s * .125);
+    _H[c].set(hip.x, hip.y, hip.z + s * .095);
+    ik(_H[c], _A, .45, .45, _tmp.set(1, .1, s * (.12 + .05 * Math.sin(a))), _K);
+    entre(cuisse[c], _H[c], _K); entre(tibia[c], _K, _A); genou[c].position.copy(_K);
+    entre(chaussette[c], _A, V(_A.x + (_K.x - _A.x) * .12, _A.y + (_K.y - _A.y) * .12, _A.z));
+    const heel = V(_A.x - .05 * fx, _A.y - .05 * fy - .03, _A.z);
+    chaussure[c].position.copy(heel); chaussure[c].rotation.set(0, 0, Math.atan2(_T.y - heel.y, _T.x - heel.x)); chaussure[c].scale.set(_T.distanceTo(heel) + .02, 1, 1);
+    // les bras : les mains aux cocottes, les coudes souples en dehors
+    _S.set(epC.x, epC.y - .02, epC.z + s * .17); _Hd.set(COCOTTE.x, COCOTTE.y, s * .2);
+    ik(_S, _Hd, .29, .3, _tmp.set(-.35, -1, s * .9), _E);
+    entre(bras[c], _S, _E); entre(avbras[c], _E, _Hd); coude[c].position.copy(_E); mains[c].position.copy(_Hd);
+  }
+  const bc = V(hip.x + .02, hip.y + .01, hip.z); bassin.position.copy(bc);
+  bassin.rotation.set(-roule * (1 - ds) * 6, 0, -.35 + ds * .4);
+  entre(dos, bc, epC); entre(bande, V(bc.x + (epC.x - bc.x) * .52, bc.y + (epC.y - bc.y) * .52, bc.z), V(bc.x + (epC.x - bc.x) * .6, bc.y + (epC.y - bc.y) * .6, bc.z));
+  epaules.position.copy(epC); epaules.rotation.set(-hip.z * 4, 0, -.5 + ds * .3);
+  const tc = V(epC.x + .13, epC.y + .15 - ds * .02, epC.z * .5); entre(cou, epC, tc);
+  tete.position.copy(tc); tete.rotation.set(-roule * .8, 0, .25 - ds * .1);
+}
+
+/* ---------- le déplacement : la vitesse suit la pente, la caméra suit de près ---------- */
+let dist = +(P.get("t") || 0) % NR, vit = 8.5;
+function surRoute(s) {
+  s = ((s % NR) + NR) % NR;
+  const i = Math.floor(s), f = s - i, A = ROUTE[i % NR], B = ROUTE[(i + 1) % NR];
+  return { x: mix(A.x, B.x, f), z: mix(A.z, B.z, f), y: mix(A.y, B.y, f), tx: mix(A.tx, B.tx, f), tz: mix(A.tz, B.tz, f) };
+}
+function penteA(s) { const a = surRoute(s - 6), b = surRoute(s + 6); return (b.y - a.y) / 12; }
+const camPos = new THREE.Vector3(), camVise = new THREE.Vector3(); let camInit = false;
+const LAT = -1.2;   // le coureur roule à droite (sur sa voie)
+let vire = 0;
+function avancer(dt) {
+  const pente = penteA(dist);
+  const cible = FIGE ? 0 : Math.min(15, Math.max(3.6, 9 - pente * 70));
+  vit += (cible - vit) * Math.min(1, dt * .8);
+  dist = (dist + vit * dt) % NR;
+  const p = surRoute(dist), q = surRoute(dist + 8);
+  const cap = Math.atan2(-p.tz, p.tx), pitch = Math.atan(pente);
+  const capQ = Math.atan2(-(q.z - p.z), q.x - p.x); let dv = capQ - cap; dv = Math.atan2(Math.sin(dv), Math.cos(dv));
+  vire += (dv - vire) * Math.min(1, dt * 2);
+  const x = p.x - p.tz * LAT, z = p.z + p.tx * LAT;
+  const danse = pente > .055 ? 1 : 0, cadence = FIGE ? 0 : (danse ? 66 : 88);
+  if (!FIGE || !camInit) poserCycliste(dt, cadence, danse);
+  velo.position.set(x, p.y + .03, z);
+  velo.rotation.set(ANIM.roule - vire * vit * .045, cap, pitch, "YZX");
+  const tour = vit * dt / RR; rAr.rotation.z -= tour; rAv.rotation.z -= tour; rAv.rotation.y = vire * .6;
+  ombre.position.set(x - SOL.x * .5, p.y + .08, z - SOL.z * .5); ombre.rotation.y = cap;
+  // la caméra : derrière, un peu haute, avec un léger retard (elle « respire » avec la route)
+  const recul = 4.4, haut = 1.75;
+  const vx = x - Math.cos(cap) * recul, vz = z + Math.sin(cap) * recul, vy = Math.max(p.y + haut, hTerrain(vx, vz) + 1.2);
+  const ax = x + Math.cos(cap) * 7, az = z - Math.sin(cap) * 7, ay = p.y + .95 + pente * 7;
+  if (!camInit) { camPos.set(vx, vy, vz); camVise.set(ax, ay, az); camInit = true; }
+  const k = Math.min(1, dt * 4.5); camPos.x += (vx - camPos.x) * k; camPos.y += (vy - camPos.y) * k; camPos.z += (vz - camPos.z) * k;
+  camVise.x += (ax - camVise.x) * k * 1.4; camVise.y += (ay - camVise.y) * k * 1.4; camVise.z += (az - camVise.z) * k * 1.4;
+  camera.position.copy(camPos); camera.lookAt(camVise);
+  if (VUE === "haut") { camera.up.set(0, 0, 1); camera.position.set(0, 2200, 0); camera.lookAt(0, 0, 0); for (const m of [MAT, MAT_LOIN]) m.uniforms.uD.value = 0; if (SCENES.mer) SCENES.mer.material.uniforms.uD.value = 0; }   // le nord (+z) en haut, sans brume
+  if (VUE === "cote") { const lx = -Math.sin(cap), lz = -Math.cos(cap);   // à la droite du coureur, à hauteur de pédalier
+    camera.position.set(x + lx * 3.1 + Math.cos(cap) * .5, p.y + 1.05, z + lz * 3.1 - Math.sin(cap) * .5); camera.lookAt(x + Math.cos(cap) * .15, p.y + .72, z - Math.sin(cap) * .15); }
+  ciel.position.copy(camera.position);
+  return { pente };
+}
+
+/* ---------- l'image : le monde en 540 dans une cible, agrandi + étalonné + vignette, puis le cycliste net ---------- */
+const passe = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  depthTest: false, depthWrite: false,
+  uniforms: { t: { value: rt.texture }, uG: { value: v3(S.etal.gain) }, uL: { value: v3(S.etal.lift) }, uSat: { value: S.etal.sat }, uV: { value: S.etal.vig } },
+  vertexShader: `varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+  fragmentShader: `precision mediump float; uniform sampler2D t; uniform vec3 uG, uL; uniform float uSat, uV; varying vec2 vU;
+    void main() { vec3 c = texture2D(t, vU).rgb; float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, uSat);
+      c = c * uG + uL * (1. - c); vec2 q = vU - .5; c *= 1. - uV * dot(q, q); gl_FragColor = vec4(c, 1.); }`,
+}));
+passe.frustumCulled = false; const ecran = new THREE.Scene(); ecran.add(passe); const camEcran = new THREE.Camera();
+renderer.autoClear = false;
+let triangles = 0;
+function dessiner() {
+  renderer.setRenderTarget(rt); for (let k = 0; k < CHARGE; k++) { renderer.clear(); renderer.render(monde, camera); }   // ?charge=2 : le monde dessiné deux fois (mesurer la marge quand l'écran plafonne)
+  triangles = renderer.info.render.triangles;
+  renderer.setRenderTarget(null); renderer.clear(); renderer.render(ecran, camEcran);
+  renderer.clearDepth(); renderer.render(heros, camera);
+}
+
+/* ---------- la boucle, le plafond d'images, la mesure ---------- */
+const hud = document.getElementById("hud");
+document.getElementById("suiv").onclick = e => { e.stopPropagation(); P.set("scene", NUM % 3 + 1); location.search = P.toString(); };
+addEventListener("pointerup", () => {   // (pas « pointerdown » : sur un écran tactile, Chrome ne l'accepte pas pour le plein écran)
+  const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: "hide" }).catch(() => {}); });
+let last = performance.now(), prec = 0, nImg = 0, tHud = 0; const inter = [];
+let bancT0 = 0; const bancDebut = performance.now() + 4000;
+function boucle(now) {
+  requestAnimationFrame(boucle);
+  if (IPS < 59 && now - prec < 1000 / IPS - 4) return;
+  const dt = Math.min(.1, (now - last) / 1000); inter.push(now - last); if (inter.length > 60) inter.shift(); last = now; prec = now;
+  avancer(dt);
+  if (SCENES.mer) SCENES.mer.material.uniforms.uT.value = now / 1000;
+  dessiner(); nImg++;
+  if (BANC && now > bancDebut) {
+    if (!bancT0) { bancT0 = now; window.__bancI = []; } else window.__bancI.push(dt * 1000);
+    if (now - bancT0 > BANC * 1000 && !window.__banc) { const I = window.__bancI.slice().sort((a, b) => a - b), n = I.length, moy = I.reduce((a, b) => a + b, 0) / n;
+      window.__banc = { scene: NUM, ips: +(1000 / moy).toFixed(1), ms_moy: +moy.toFixed(1), p95: +I[Math.floor(n * .95)].toFixed(1), retard_pct: +(100 * I.filter(v => v > 1000 / Math.min(IPS, 58) * 1.5).length / n).toFixed(1),
+        triangles, monde: [rt.width, rt.height], ecran: [renderer.domElement.width, renderer.domElement.height] }; } }
+  if (now - tHud > 500) { tHud = now; const m = inter.reduce((a, b) => a + b, 0) / inter.length;
+    hud.innerHTML = `${S.nom} <small>· ${S.lieu}</small><br><small>${(1000 / m).toFixed(0)} images/s · ${(triangles / 1000).toFixed(0)} k triangles · ${NB_OBJ} objets</small>`; }
+}
+avancer(1 / 30); dessiner();
+window.__pret = "ok";
+requestAnimationFrame(boucle);
+</script>
+</body>
+</html>

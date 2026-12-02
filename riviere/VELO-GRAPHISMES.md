@@ -119,8 +119,14 @@ règle pas le frein de la carte graphique) : un essai limité dans le temps seul
 - Sonnet 5.5 effort moyen pour les retouches ; effort maximal seulement si un lot bloque deux fois.
 
 ## État des phases
-- Phase 0 : à faire. Kiki a choisi sur images (2/12) : l'ambiance « ciné » (allumée) et l'agrandissement net (trop cher aujourd'hui : à rallumer dès
-  que les phases 2 et 3 libèrent ~5 ms ; c'est un premier objectif chiffré pour elles).
+- **Phase 0 : faite (2/12), en attente de l'avis de Kiki sur les images et les vidéos.** La DA « Grand Air » : `riviere/VELO-DA.md` (palette par heure,
+  règles, budget chiffré, cycliste, GPS) ; 3 scènes d'essai jouées sur le vélo : `riviere/da/index.html` (`/da/?scene=1|2|3`). Choix de Kiki : plus de
+  Pokémon à vélo, un cycliste stylisé (plus de dresseur) aux belles animations, un minimum réaliste pour des circuits tirés d'un tracé GPS.
+  **La découverte** : lumière cuite dans les sommets + brume par sommet + pixel qui ne calcule rien = le monde coûte < 8 ms sur le vélo, **même à la
+  pleine finesse de l'écran** (scène la plus lourde, 1080 : 57,6 images/s sans plafond ; à 30 : 29,1 et 0,2 % en retard). Conséquence pour la suite :
+  le plan des phases 1 à 4 (gagner des millisecondes sur l'ancien rendu) compte moins que **refaire le mode vélo dans ce style** ; à décider avec Kiki.
+  Avant la phase 0, Kiki avait choisi sur images (2/12) l'ambiance « ciné » (allumée) et l'agrandissement net (trop cher dans l'ancien rendu ;
+  sans objet si le monde est dessiné à la finesse de l'écran).
 - **Phase 1 : faite (2/12)**. Détail et mesures : `riviere/MOTEUR.md`, « L'écran léger », « Phase 1 du plan graphique du vélo ».
   **La découverte** : depuis le monde en 540 (étape 4), au départ du circuit, ce sont **les pixels** qui fixent le rythme de la carte graphique, plus
   les sommets (elle fait les deux en parallèle : l'image prend le temps du plus lent). Monde en 360 : 23,8 → 17,7 ms ; couleurs du monde simplifiées :
