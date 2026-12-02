@@ -326,7 +326,7 @@ function penteTrainer(s) {
    Son vélo DKN transforme la pente qu'on lui envoie en résistance comme s'il roulait toujours sur UN gros braquet (sa vitesse vient de la seule
    cadence) : une côte à 4-5 % = 300 W, il a dû s'arrêter. Désormais, comme un vrai vélo :
    - 14 vitesses (12 au 1er essai), une seule rangée, les mêmes pour les trois vélos (ville, VTT, course = des dessins ; Kiki : sinon on prendrait toujours le même) :
-     de 1,5 m par tour de pédale (une côte à 10 % vers 6 km/h) à 11,5 m (~52 km/h à 75 tr/min), ~17 % d'écart entre deux ; chaque séance part de la 5e ;
+     de 1,5 m par tour de pédale (une côte à 10 % vers 6 km/h) à 14 m (~63 km/h à 75 tr/min ; 11,5 m jusqu'au 2/12), ~19 % d'écart entre deux ; chaque séance part de la 5e ;
    - LA VITESSE VIENT DE TES WATTS, la vitesse engagée fait la chaîne (30/11 au soir, refait après le 1er essai : voir jambesMaj) ;
    - LA RÉSISTANCE VISE DES WATTS : la force de la route (pente × la dureté, ton poids, l'air) × ta vitesse de jambes sur la vitesse engagée ;
      on les obtient en réglant la pente envoyée au vélo (le seul ordre qu'il écoute) : une estimation d'après sa propre vitesse (JAMBES.boitier)
@@ -334,7 +334,7 @@ function penteTrainer(s) {
      de sa page FTMS n'y change donc rien (Kiki : la laisser à 50 %) ;
    - chaque seconde est notée (JAMBES.lignes) : « Envoyer le rapport du vélo » à la fin de la séance, pour régler tout ça d'après ses sensations.
    Seulement avec un vélo piloté qui donne sa cadence ; sinon comme avant (watts → physique). Mode d'emploi : riviere/CAPTEUR.md, « Les vitesses ». */
-const BOITE = {n: 14, depart: 5, min: 1.5, max: 11.5};   // (30/11) l'écart des vitesses virtuelles de Zwift ; Kiki pédale à 60-75 : la 14e fait ~52 km/h à 75 tr/min   // mètres parcourus par tour de pédale, de la plus facile à la plus dure
+const BOITE = {n: 14, depart: 5, min: 1.5, max: 14};   // (2/12, Kiki : « en 14e sur le plat ou en descente, encore trop facile ») la 14e passe de 11,5 à 14 m : ~63 km/h à 75 tr/min, ~19 % d'écart entre deux, la 1re ne change pas   // mètres parcourus par tour de pédale, de la plus facile à la plus dure
 const developpement = k => BOITE.min * Math.pow(BOITE.max / BOITE.min, (k - 1) / (BOITE.n - 1));
 const JAMBES = {actif: false, engage: false, accroche: 0, saut: false, vj: 0, pr: 0, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, gain: clamp(+lireReglage("riviere_velo_gain", 1) || 1, .3, 4),
   boitier: 75, lignes: [], tLigne: -1, envoye: null, pref: 120, elan: false};
@@ -379,7 +379,7 @@ function majVitesses() {
      porte : on pédale à son effort habituel pendant que le vélo ralentit. Tant que tu vas plus vite que ce que ton effort habituel (tes watts en
      prise des 30 dernières secondes, JAMBES.pref) tiendrait sur cette route, la dureté ne dépasse jamais cet effort ; le vélo ralentit tout seul
      jusqu'à cette vitesse, où les deux se rejoignent (aucun à-coup). */
-const DESCENTE_DURETE = .5;
+const DESCENTE_DURETE = .3;   // (2/12, Kiki : 14e trop facile en descente) à 30 % au lieu de la moitié
 function vitesseTenue(w, pente) {   // la vitesse (m/s) que tiennent w watts sur cette pente (mêmes chiffres que forceRoute)
   const a = (MACHINE.masse || 85) * 9.81 * (pente + .005), b = .5 * 1.2 * .32;
   let lo = a < 0 ? Math.sqrt(-a / b) : 0, hi = 30;

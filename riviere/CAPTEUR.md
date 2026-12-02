@@ -232,7 +232,7 @@ Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole
 ## Les vitesses (30/11 ; essais de Kiki le matin et à midi, refait deux fois)
 Pourquoi : le DKN transforme la pente reçue en résistance comme s'il roulait toujours sur un gros braquet (sa vitesse = la seule cadence) ;
 une côte à 4-5 % demandait ~300 W. Ce que fait le jeu (`jeu/capteurs.js`, « LA BOÎTE DE VITESSES », `jambesMaj`) :
-- **14 vitesses** (`BOITE` : de 1,5 à 11,5 m par tour de pédale, l'écart des vitesses virtuelles de Zwift, ~17 % entre deux, départ sur la 5e), les mêmes pour ville, VTT et course
+- **14 vitesses** (`BOITE` : de 1,5 à 14 m par tour de pédale depuis le 2/12 (11,5 m avant : la 14e trop facile sur le plat et en descente, Kiki ; descentes comptées à 30 % pour la dureté au lieu de la moitié), ~19 % entre deux, départ sur la 5e), les mêmes pour ville, VTT et course
   (des dessins, décision de Kiki) ; − et + à l'écran, touches −/+, flèches, Page préc./suiv. ; petits pignons sous le numéro ; − clignote
   en jaune sous 50 tr/min, + au-dessus de 100 ou quand on mouline dans le vide ; la cadence en vert entre 60 et 90 (Kiki pédale à 60-70) ;
 - **la vitesse vient des vrais watts** par la physique (poids, pente, air) : l'élan existe ; **la chaîne** : les watts ne poussent que si
