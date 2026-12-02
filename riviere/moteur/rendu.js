@@ -241,8 +241,24 @@ const POST = {scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1,
    profondeur du monde pour le héros. Même image au pixel près (le bord assombri du rendu plus réaliste se fait dans la copie, à la finesse de
    l'écran comme avant) ; ~2 ms de moins par image sur l'écran du vélo. */
 const POST_FS = POST.mat.fragmentShader, VIGNETTE = /\n\s*c \*= 1\. - \.2 \* smoothstep\(\.42, \.78[^;]*;/;
+/* (2/12, phase 1 du plan graphique, lot 3) les bords lissés sur l'écran léger : un anticrénelage par calcul (FXAA, la version courte de Timothy Lottes,
+   domaine public) dans la passe du contour, à la finesse du monde. Cinq lectures trouvent un bord et sa direction, quatre de plus le long du bord ;
+   la cible du monde est lue avec lissage (aux centres des pixels, la même valeur : le contour et la copie ne changent pas). Le héros net n'y passe pas.
+   Mesuré sur le vélo : +1,6 ms par image (20,2 → 21,8 sans plafond, au départ du circuit du jour). Le MSAA (4 ou 2 échantillons par pixel) a été
+   essayé d'abord : +23 ms, puis +10,8 ms avec une seule résolution par image (Chrome ne donne pas au jeu la résolution dans la mémoire de la carte) :
+   refusé. ?aa=0 | 1 (seulement avec le héros net, donc l'écran léger). */
+const AA = NET.actif && PARAMS.get("aa") !== "0";
+const FXAA_GLSL = `vec3 fxaa(vec2 uv) { vec3 L = vec3(.299, .587, .114), m = texture2D(tC, uv).rgb;
+      float nw = dot(texture2D(tC, uv - uPx).rgb, L), ne = dot(texture2D(tC, uv + vec2(uPx.x, -uPx.y)).rgb, L), sw = dot(texture2D(tC, uv + vec2(-uPx.x, uPx.y)).rgb, L), se = dot(texture2D(tC, uv + uPx).rgb, L), lm = dot(m, L);
+      float lo = min(lm, min(min(nw, ne), min(sw, se))), hi = max(lm, max(max(nw, ne), max(sw, se))); if (hi - lo < max(.0312, hi * .125)) return m;   // pas de bord : le pixel tel quel
+      vec2 d = vec2(-((nw + ne) - (sw + se)), (nw + sw) - (ne + se)); float r = max((nw + ne + sw + se) * .03125, 1. / 128.);
+      d = clamp(d / (min(abs(d.x), abs(d.y)) + r), -8., 8.) * uPx;
+      vec3 a = .5 * (texture2D(tC, uv + d * (1. / 3. - .5)).rgb + texture2D(tC, uv + d * (2. / 3. - .5)).rgb);
+      vec3 b = a * .5 + .25 * (texture2D(tC, uv - d * .5).rgb + texture2D(tC, uv + d * .5).rgb); float lb = dot(b, L);
+      return lb < lo || lb > hi ? a : b; }`;
 if (NET.actif) {
-  POST.petit = new THREE.ShaderMaterial({depthTest: false, depthWrite: false, uniforms: POST.mat.uniforms, vertexShader: POST.mat.vertexShader, fragmentShader: POST_FS.replace(VIGNETTE, "")});
+  POST.petit = new THREE.ShaderMaterial({depthTest: false, depthWrite: false, uniforms: POST.mat.uniforms, vertexShader: POST.mat.vertexShader,
+    fragmentShader: AA ? POST_FS.replace(VIGNETTE, "").replace("varying vec2 vUv;", "varying vec2 vUv;\n      " + FXAA_GLSL).replace("vec3 c = texture2D(tC, vUv).rgb;", "vec3 c = fxaa(vUv);") : POST_FS.replace(VIGNETTE, "")});
   POST.copie = new THREE.ShaderMaterial({depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth, extensions: {fragDepth: true}, uniforms: {tC: {value: null}, tD: POST.mat.uniforms.tD}, vertexShader: POST.mat.vertexShader,
     fragmentShader: `uniform sampler2D tC, tD; varying vec2 vUv; void main() { vec3 c = texture2D(tC, vUv).rgb;${REEL.lumiere ? " c *= 1. - .2 * smoothstep(.42, .78, length((vUv - .5) * vec2(1.25, 1.)));" : ""} gl_FragColor = vec4(c, 1.); gl_FragDepthEXT = texture2D(tD, vUv).x; }`});
   POST.mat.fragmentShader = POST_FS.replace(/}\s*$/, " gl_FragDepthEXT = texture2D(tD, vUv).x; }");   // (le héros net sur un écran où le monde a déjà sa pleine finesse : le contour et la profondeur d'un coup, comme avant)
@@ -258,7 +274,8 @@ function tailleEcran() {
   NET.k = NET.actif ? clamp(Math.round(court / petitCote), 1, Math.max(1, Math.floor((petitCote >= 480 ? 1100 : 760) / petitCote))) : 1;   // l'écran du vélo : 540 × 2 = 1 080 (le monde à 540) ; si la finesse du monde baisse à 360, le héros reste à 720 (× 3 = 1 080 coûtait 2,5 images/s avec le dresseur 3D)
   renderer.setSize(W * NET.k, H * NET.k, false); camera.aspect = asp; camera.updateProjectionMatrix();
   if (CONTOUR) { if (cible) { cible.depthTexture.dispose(); cible.dispose(); }
-    cible = new THREE.WebGLRenderTarget(W, H, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter});
+    const lisse = AA && NET.k > 1 ? THREE.LinearFilter : THREE.NearestFilter;   // (lot 3) le FXAA lit entre deux pixels
+    cible = new THREE.WebGLRenderTarget(W, H, {minFilter: lisse, magFilter: lisse});
     cible.depthTexture = new THREE.DepthTexture(W, H); cible.depthTexture.type = THREE.UnsignedIntType;
     POST.mat.uniforms.tC.value = cible.texture; POST.mat.uniforms.tD.value = cible.depthTexture; POST.mat.uniforms.uPx.value.set(1 / W, 1 / H);
     if (cible2) { cible2.dispose(); cible2 = null; }
