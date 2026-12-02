@@ -678,6 +678,7 @@ if (P.get("heros") === "coureur") {
   const charger = src => new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
   const ex = "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/";
   (window.THREE.GLTFLoader ? Promise.resolve() : charger(ex + "loaders/GLTFLoader.js")).then(() => window.THREE.SkeletonUtils ? 0 : charger(ex + "utils/SkeletonUtils.js"))
+    .then(() => window.THREE.BufferGeometryUtils ? 0 : charger(ex + "utils/BufferGeometryUtils.js"))
     .then(() => window.Coureur ? 0 : charger("/velo/jeu/coureur.js"))
     .then(() => Coureur.equipage({ coureur: P.get("modele") || "grimpeur", velo: P.get("velo_modele") || "velo_route" }))
     .then(e => { HE = e; eclairerMonde(); monde.add(e.groupe); velo.visible = false; if (!PELOTON) window.__pret = "ok"; });
@@ -699,7 +700,8 @@ if (PELOTON) {
       if (!P.get("velo")) { window.__pret = "ok"; return; }
       // (étape 3) &velo=1 : chaque coureur sur son vélo, qui pédale (velo/jeu/coureur.js : cinématique inverse à chaque image)
       for (const k of PELO) monde.remove(k.c);
-      charger("/velo/jeu/coureur.js").then(() => Promise.all(PELO.map(() => Coureur.equipage({ coureur: P.get("modele") || "grimpeur", velo: P.get("velo_modele") || "velo_route" }))))
+      (window.THREE.BufferGeometryUtils ? Promise.resolve() : charger(ex + "utils/BufferGeometryUtils.js")).then(() => window.Coureur ? 0 : charger("/velo/jeu/coureur.js"))
+        .then(() => Promise.all(PELO.map((_, i) => Coureur.equipage({ coureur: P.get("modele") || "grimpeur", velo: P.get("velo_modele") || "velo_route", tenue: Coureur.tenueAuHasard(i + 1) }))))
         .then(L => { L.forEach((e, i) => { PELO[i].e = e; e.version(P.get("version") === "auto" ? "proche" : (P.get("version") || "proche")); e.angle = i * 1.7; monde.add(e.groupe); });
           window.__pret = "ok"; });
     }));

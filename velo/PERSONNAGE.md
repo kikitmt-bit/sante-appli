@@ -224,6 +224,38 @@ de film d'animation à jouer, donc les mouvements suivent toujours la vraie cade
   de Claude tourne à ~1 image/s, les fondus y semblent lents : pour vérifier une pose, simuler quelques secondes d'un coup (`e.poser`
   en boucle) puis regarder.
 
+### Étape 5 : la garde-robe (2/12)
+- **Fabriquer** : `blender.exe -b --python velo/atelier/coureur.py -- velo/atelier/coureurs/grimpeur.json velo/modeles/grimpeur.glb
+  --garde-robe velo/modeles/grimpeur_habits.glb` (~45 s ; `velo/atelier/habits.py`). Le corps n'a plus de tenue peinte (un
+  sous-vêtement sombre au bassin seulement) mais un **numéro de zone par sommet** (« _zone » : tête, cou, torse, bassin, cuisses, genou,
+  mollets, cheville, pied, épaule, bras, coude, avant-bras, poignet, main, doigts, cheveux, yeux ; d'après l'os qui le porte et sa place
+  le long de l'os). `python velo/atelier/douane.py velo/modeles/grimpeur_habits.glb --sorte habit`.
+- **Les habits moulants** (maillots, cuissards, vestes, mitaines, chaussettes, chaussures) sont **une copie de la peau** sur leurs zones,
+  un peu plus large que ce qu'ils cachent, poussée vers l'extérieur (chaussettes 2 mm < cuissard 3 < maillot 5 < veste 11 < chaussures
+  7) : ils épousent le corps et suivent ses os. **Casque** (coquille posée sur le crâne, allongée derrière, sangle sous le menton) et
+  **lunettes** (deux verres, deux branches) sont modelés par le code et portés par l'os de la tête.
+- **Les couleurs** : « _canal » par sommet (0 principal, 1 secondaire, 2 liseré, 3 fixe : fermeture, semelle, verres) et « _ombre »
+  (l'ombre des creux) ; le jeu repeint chaque habit dans n'importe quel coloris. Motifs : classique (bande de poitrine, liseré aux
+  manches et au col, fermeture), bicolore, flancs, uni, bande (le long de la jambe), fermeture (vestes), haut (chaussettes), chaussure
+  (semelle, sangles), casque (trois aérations).
+- **Le catalogue du jeu** (`CATALOGUE` de `velo/jeu/coureur.js` ; ses zones cachées doivent rester celles de `HABITS` de habits.py) :
+  casque Route / Aéro, lunettes Sport, maillot Classique / Bicolore / Flancs / Manches longues, veste Gilet / Coupe-vent (facultative),
+  cuissard Court / Bande / Corsaire / Collant long, gants Mitaines, chaussettes Basses / Hautes, chaussures Route ; 2 à 4 coloris chacun ;
+  `gagne` (déjà à soi) ou non (« Bientôt à gagner », conditions à décider avec Kiki quand le jeu aura ses séances). Maillot et cuissard
+  sont obligatoires.
+- **Habiller** (`e.habiller(tenue)`, tenue = `{ casque: [id, coloris] | null, … }`, un 3e élément vrai = essayé en silhouette) : la peau
+  entièrement sous un habit n'est pas dessinée (près des bords elle reste, sous l'habit : aucun trou), le maillot sous une veste non
+  plus, puis le corps et les habits portés sont **fusionnés en un seul maillage** (un seul dessin par coureur ; os remis en ordre par
+  leurs noms). De loin (30 m, 100 m), pas d'habits : la peau est repeinte de la couleur de l'habit qui la couvre. `Coureur.tenueAuHasard(n)`
+  habille le peloton (toujours la même tenue pour un même numéro).
+- **Le vestiaire** : bouton « Garde-robe » (« Ton coureur » : emplacements, modèles avec cadenas, coloris, nombre de triangles), la tenue
+  gardée sur l'appareil (`velo_tenue_<coureur>`, seulement ce qui est gagné) ; `?garde=1` l'ouvre, `?tout=1` déverrouille tout (essais) ;
+  `?planche=tenues` : 4 tenues côte à côte (de trois-quarts, de dos, à vélo).
+- **Pièges vus** : three.js r128 ne ramène pas entre 0 et 1 une valeur rangée en entier « normalisé » (`getX`) : le faire à la main
+  avant de fusionner ; Blender écrit les attributs « _canal » en majuscules (three.js les met en minuscules) ; un liseré sur un bord
+  allégé fait des dents de scie (le bas du maillot et le rebord du casque restent unis) ; le Python du PC lit mal un fichier dont une
+  chaîne contient une apostrophe dans un « heredoc » de Bash : écrire les petits scripts dans un fichier.
+
 ## Les règles
 - Une conversation par étape ; vidéo et mesure sur le vrai vélo, jamais seulement sur le PC.
 - Règle d'arrêt : 3 essais ratés sur une idée → on la note ici et on en parle à Kiki.
@@ -275,6 +307,17 @@ de film d'animation à jouer, donc les mouvements suivent toujours la vraie cade
   `mouvements-col.mp4` (vu du jeu, avec un arrêt pied à terre puis le départ), planches `mouvements-*.jpg`. Pas encore vu par Kiki.
   Pour plus tard : boire en roulant (le bidon du vélo à la main), ajuster son casque (quand il en aura un, étape 5), la vitesse et la
   cadence lues sur le vrai vélo (le jeu).
+- **Étape 5 faite (2/12)** : la garde-robe (mode d'emploi plus haut, « Étape 5 ») : 17 habits fabriqués dans Blender à partir de la peau
+  du grimpeur (4 maillots, 4 bas, 2 vestes, mitaines, 2 chaussettes, chaussures) ou par le code (2 casques, lunettes), 2 à 4 coloris
+  chacun, essayés au vestiaire (« Garde-robe », cadenas et silhouette pour ce qui n'est pas gagné) ; le coureur habillé reste **un seul
+  dessin**, la peau cachée sous les habits n'est pas dessinée ; tenue la plus lourde 14 710 triangles (≤ 15 000) ; le peloton du col
+  porte des tenues tirées au sort. Admis par la douane (habits 908 Ko). Mesuré sur l'écran du vélo : vestiaire **29,1 images/s à 30**
+  (aucune image en retard) ; col, **le grimpeur + 4 coureurs, tous habillés** : **29,1 à 30** (aucune en retard), **42,7 sans
+  plafond** (23,4 ms : la marge de 30 % y est). Planche et vidéos (hors dépôt) : `velo/planches/garde-robe-tenues.jpg`,
+  `garde-robe-menu.mp4`, `garde-robe-col.mp4`. Pas encore vu par Kiki. **Les 5 étapes du plan sont faites.**
+  Pour plus tard : comment on gagne les habits (avec Kiki, quand le jeu aura ses séances et ses défis), des motifs plus fins (les
+  couleurs dans les sommets donnent des bords en escalier sur un habit allégé), d'autres modèles (casquette, manchettes, chaussures
+  VTT), la garde-robe du rouleur et du baroudeur (même commande, leur fiche).
 
 ### Mesures de l'étape 1 (écran du vélo, 1920 × 1080, écran frais < 42 °C au départ, banc de 20 s)
 | Page | Sans plafond | À 30 images/s |

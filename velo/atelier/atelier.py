@@ -209,7 +209,7 @@ def exporter_glb(chemin, objets, armature):
         export_active_vertex_color_when_no_material=True,
         export_skins=True, export_animations=True, export_animation_mode="ACTIONS", export_morph=False,
         export_optimize_animation_size=True, export_optimize_animation_keep_anim_armature=False,
-        export_apply=False, export_yup=True, export_extras=False)
+        export_apply=False, export_yup=True, export_extras=False, export_attributes=True)   # (étape 5) « _zone », « _canal », « _ombre »
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------

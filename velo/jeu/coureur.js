@@ -93,8 +93,58 @@ window.Coureur = (function () {
     } },
   };
 
+  /* ---------- la garde-robe (étape 5 du plan) ----------
+     Les habits sont dans <coureur>_habits.glb (velo/atelier/habits.py, même squelette que le corps). Habiller = cacher la peau des zones
+     couvertes (attribut « _zone » du corps), repeindre chaque habit dans son coloris (« _canal » 0 principal, 1 secondaire, 2 liseré,
+     3 fixe ; × « _ombre »), puis fusionner le corps et les habits portés en UN seul maillage (un seul dessin par coureur). Les versions
+     lointaines (30 m, 100 m) ne portent pas d'habits : leur peau est repeinte de la couleur principale de l'habit qui la couvre.
+     Ce qui n'est pas encore gagné s'essaie en silhouette (tout sombre). Les zones cachées doivent rester celles de habits.py. */
+  const ZONES = ["tete", "cou", "torse", "bassin", "cuisse1", "cuisse2", "genou", "mollet", "mollet2", "cheville", "pied",
+    "epaule", "bras", "coude", "avbras", "poignet", "main", "doigts", "cheveux", "oeil"];
+  const PLACES = [["casque", "Casque"], ["lunettes", "Lunettes"], ["maillot", "Maillot"], ["veste", "Veste"], ["cuissard", "Cuissard"],
+    ["gants", "Gants"], ["chaussettes", "Chaussettes"], ["chaussures", "Chaussures"]];
+  const OBLIGATOIRE = { maillot: true, cuissard: true };   // on ne roule pas sans
+  const A_GAGNER = "Bientôt à gagner (conditions à décider)";
+  // coloris : [principal, secondaire, liseré, fixe]
+  const CATALOGUE = {
+    casque_route: { place: "casque", nom: "Route", gagne: true, cache: ["cheveux"], coloris: [["#F4F1EA", "#2A2A30", "#E5473A", "#15151A"], ["#1B1D26", "#E5473A", "#E5473A", "#15151A"], ["#E5473A", "#F4F1EA", "#F4F1EA", "#15151A"], ["#F2C94C", "#1B1D26", "#1B1D26", "#15151A"]] },
+    casque_aero: { place: "casque", nom: "Aéro", gagne: false, cache: ["cheveux"], coloris: [["#1E2B48", "#F4F1EA", "#F4F1EA", "#15151A"], ["#F4F1EA", "#1E2B48", "#E5473A", "#15151A"], ["#2E8B57", "#F4F1EA", "#F4F1EA", "#15151A"]] },
+    lunettes_sport: { place: "lunettes", nom: "Sport", gagne: true, cache: [], coloris: [["#F4F1EA", "#3F5A7A", "#E5473A", "#2A3A4E"], ["#15151A", "#C9842E", "#E5473A", "#15151A"], ["#E5473A", "#5B3F7A", "#F4F1EA", "#15151A"]] },
+    maillot_classique: { place: "maillot", nom: "Classique", gagne: true, cache: ["torse", "epaule"], coloris: [["#E5473A", "#F4F1EA", "#F4F1EA", "#2A2A30"], ["#1E2B48", "#F2C94C", "#F2C94C", "#15151A"], ["#2E8B57", "#F4F1EA", "#F4F1EA", "#15151A"], ["#1B1D26", "#F28C28", "#F28C28", "#F28C28"]] },
+    maillot_bicolore: { place: "maillot", nom: "Bicolore", gagne: false, cache: ["torse", "epaule"], coloris: [["#1E2B48", "#F2C94C", "#F4F1EA", "#15151A"], ["#F4F1EA", "#E5473A", "#E5473A", "#15151A"], ["#5B3F7A", "#7FC8D8", "#F4F1EA", "#15151A"]] },
+    maillot_flancs: { place: "maillot", nom: "Flancs", gagne: false, cache: ["torse", "epaule", "bras"], coloris: [["#F4F1EA", "#2E8B57", "#2E8B57", "#15151A"], ["#F4F1EA", "#1E2B48", "#E5473A", "#15151A"], ["#1B1D26", "#E5473A", "#E5473A", "#F4F1EA"]] },
+    maillot_long: { place: "maillot", nom: "Manches longues", gagne: false, cache: ["torse", "epaule", "bras", "coude", "avbras"], coloris: [["#2F3E5C", "#E5473A", "#E5473A", "#15151A"], ["#1B1D26", "#F4F1EA", "#F4F1EA", "#F4F1EA"], ["#8B1E2D", "#F2C94C", "#F2C94C", "#15151A"]] },
+    gilet: { place: "veste", nom: "Gilet", gagne: false, cache: [], couvre: ["torse"], coloris: [["#F2E94E", "#2A2A30", "#2A2A30", "#2A2A30"], ["#F28C28", "#1B1D26", "#1B1D26", "#1B1D26"], ["#1B1D26", "#F4F1EA", "#F4F1EA", "#F4F1EA"]] },
+    coupe_vent: { place: "veste", nom: "Coupe-vent", gagne: false, cache: [], couvre: ["torse", "epaule", "bras", "coude", "avbras"], coloris: [["#3C6E91", "#20303F", "#F4F1EA", "#20303F"], ["#E5473A", "#1B1D26", "#F4F1EA", "#1B1D26"], ["#3F4A3C", "#1B1D26", "#F2C94C", "#1B1D26"]] },
+    cuissard_court: { place: "cuissard", nom: "Court", gagne: true, cache: ["bassin", "cuisse1", "cuisse2"], coloris: [["#1B1D26", "#3A3D48", "#E5473A", "#1B1D26"], ["#1E2B48", "#3A3D48", "#F2C94C", "#1E2B48"], ["#3A3D48", "#1B1D26", "#F4F1EA", "#1B1D26"]] },
+    cuissard_bande: { place: "cuissard", nom: "Bande", gagne: false, cache: ["bassin", "cuisse1", "cuisse2"], coloris: [["#1B1D26", "#E5473A", "#E5473A", "#1B1D26"], ["#1B1D26", "#F2C94C", "#F2C94C", "#1B1D26"], ["#1E2B48", "#F4F1EA", "#F4F1EA", "#1E2B48"]] },
+    corsaire: { place: "cuissard", nom: "Corsaire", gagne: false, cache: ["bassin", "cuisse1", "cuisse2", "genou", "mollet"], coloris: [["#1B1D26", "#3A3D48", "#F4F1EA", "#1B1D26"], ["#1E2B48", "#3A3D48", "#E5473A", "#1E2B48"]] },
+    collant: { place: "cuissard", nom: "Collant long", gagne: false, cache: ["bassin", "cuisse1", "cuisse2", "genou", "mollet", "mollet2"], coloris: [["#1B1D26", "#3A3D48", "#F4F1EA", "#1B1D26"], ["#1B1D26", "#E5473A", "#E5473A", "#1B1D26"]] },
+    mitaines: { place: "gants", nom: "Mitaines", gagne: true, cache: ["main"], coloris: [["#1B1D26", "#3A3D48", "#E5473A", "#1B1D26"], ["#F4F1EA", "#3A3D48", "#E5473A", "#1B1D26"], ["#E5473A", "#1B1D26", "#F4F1EA", "#1B1D26"]] },
+    chaussettes_basses: { place: "chaussettes", nom: "Basses", gagne: true, cache: ["cheville", "pied"], coloris: [["#F4F1EA", "#E5473A", "#E5473A", "#F4F1EA"], ["#1B1D26", "#F4F1EA", "#F4F1EA", "#1B1D26"], ["#F2C94C", "#1B1D26", "#1B1D26", "#F2C94C"]] },
+    chaussettes_hautes: { place: "chaussettes", nom: "Hautes", gagne: false, cache: ["mollet2", "cheville", "pied"], coloris: [["#1B1D26", "#F4F1EA", "#F4F1EA", "#1B1D26"], ["#F4F1EA", "#1E2B48", "#1E2B48", "#F4F1EA"]] },
+    chaussures_route: { place: "chaussures", nom: "Route", gagne: true, cache: ["pied"], coloris: [["#F4F1EA", "#1B1D26", "#E5473A", "#15151A"], ["#1B1D26", "#3A3D48", "#E5473A", "#15151A"], ["#E5473A", "#F4F1EA", "#F4F1EA", "#15151A"]] },
+  };
+  const TENUE_DEFAUT = { casque: ["casque_route", 0], lunettes: ["lunettes_sport", 0], maillot: ["maillot_classique", 0], veste: null,
+    cuissard: ["cuissard_court", 0], gants: ["mitaines", 0], chaussettes: ["chaussettes_basses", 0], chaussures: ["chaussures_route", 0] };
+  const ORDRE_LOIN = ["veste", "maillot", "gants", "cuissard", "chaussures", "chaussettes", "casque"];   // qui recouvre qui, de loin
+  const SILHOUETTE = ["#1A1B20", "#1A1B20", "#1A1B20", "#1A1B20"];
+  const couleurs3 = hexs => hexs.map(h => new THREE.Color(h));
+
+  // une valeur d'attribut, ramenée entre 0 et 1 si elle est rangée en entier « normalisé » (three.js r128 ne le fait pas dans getX)
+  const DIV = { Uint8Array: 255, Uint16Array: 65535, Int8Array: 127, Int16Array: 32767 };
+  function lireComp(a, i, k) { const v = [a.getX(i), a.getY(i), a.getZ(i), a.getW(i)][k]; return a.normalized ? v / (DIV[a.array.constructor.name] || 1) : v; }
+  function enFloat(g) {   // mêmes formats pour tous (fusion) : couleurs (3 composantes) et poids en flottants, os en entiers 16 bits
+    const garder = { position: 3, normal: 3, color: 3, skinIndex: 4, skinWeight: 4 }, out = new THREE.BufferGeometry();
+    for (const n in garder) { const a = g.attributes[n]; if (!a) continue; const it = garder[n], v = new Float32Array(a.count * it);
+      for (let i = 0; i < a.count; i++) for (let k = 0; k < it; k++) v[i * it + k] = lireComp(a, i, k);
+      out.setAttribute(n, n === "skinIndex" ? new THREE.BufferAttribute(Uint16Array.from(v), it) : new THREE.BufferAttribute(v, it)); }
+    out.setIndex(new THREE.BufferAttribute(Uint32Array.from(g.index.array), 1));
+    return out;
+  }
+
   class Equipage {
-    constructor(gC, gV) {
+    constructor(gC, gV, gH) {
       this.groupe = new THREE.Group();     // posé par le jeu : place sur la route, cap, pente
       this.pivot = new THREE.Group();      // l'inclinaison (virage, pied à terre), autour de la ligne des roues au sol
       this.groupe.add(this.pivot);
@@ -102,7 +152,7 @@ window.Coureur = (function () {
       this.coureur = THREE.SkeletonUtils.clone(gC.scene);
       this.pivot.add(this.velo, this.coureur);
       for (const r of [this.velo, this.coureur]) r.traverse(n => { if (n.isSkinnedMesh) { n.material = MATERIAU; n.frustumCulled = false; } });
-      this.os = osDe(this.coureur); this.vo = osDe(this.velo);
+      this.os = osDe(this.coureur); this.vo = osDe(this.velo); this.gH = gH || null;
       this.mixer = new THREE.AnimationMixer(this.coureur);
       this.clips = {}; for (const c of gC.animations) this.clips[c.name] = this.mixer.clipAction(c);
       this.angle = 0; this.t = 0; this.mode = null; this.penches = {};
@@ -130,6 +180,61 @@ window.Coureur = (function () {
     version(v) {   // « proche », « loin30 », « loin100 »
       this.v = v;
       for (const r of [this.velo, this.coureur]) r.traverse(n => { if (n.isSkinnedMesh) n.visible = n.name === v; });
+    }
+    _maillage(nom) { let m = null; this.coureur.traverse(n => { if (n.isSkinnedMesh && n.name === nom) m = n; }); return m; }
+    /* tenue = { casque: [id, coloris] | null, lunettes: …, maillot: …, veste: …, cuissard: …, gants: …, chaussettes: …, chaussures: … } ;
+       un 3e élément vrai = essayé en silhouette (pas encore gagné) */
+    habiller(tenue) {
+      if (!this.gH) return;
+      this.tenue = tenue;
+      const corps = this._maillage("proche");
+      if (!this.geoCorps) { this.geoCorps = corps.geometry; this.baseCorps = enFloat(this.geoCorps); }
+      const cache = new Set(), morceaux = [], v = tenue.veste && CATALOGUE[tenue.veste[0]];
+      const sousVeste = new Set(((v && v.couvre) || []).map(z => ZONES.indexOf(z)));   // ce que la veste recouvre du maillot
+      for (const [place] of PLACES) { const t = tenue[place], it = t && CATALOGUE[t[0]]; if (!it) continue;
+        for (const z of it.cache) cache.add(ZONES.indexOf(z));
+        const g = this._habit(t[0], it, t[1] || 0, !!t[2], place === "maillot" ? sousVeste : null); if (g) morceaux.push(g); }
+      // le corps : les triangles entièrement sous un habit disparaissent (près des bords, la peau reste sous l'habit : aucun trou)
+      const zo = this.geoCorps.attributes._zone, idx = this.geoCorps.index.array, garde = [], dans = i => cache.has(Math.round(zo.getX(i)));
+      for (let i = 0; i < idx.length; i += 3) if (!(dans(idx[i]) && dans(idx[i + 1]) && dans(idx[i + 2]))) garde.push(idx[i], idx[i + 1], idx[i + 2]);
+      const g = this.baseCorps.clone(); g.setIndex(new THREE.BufferAttribute(Uint32Array.from(garde), 1));
+      const fus = THREE.BufferGeometryUtils.mergeBufferGeometries([g].concat(morceaux));
+      if (this.geoFusion) this.geoFusion.dispose();
+      corps.geometry = this.geoFusion = fus;
+      this.triangles = fus.index.count / 3;
+      this._peindreLoin(tenue);
+    }
+    _habit(id, it, ci, silhouette, masque) {
+      let m = null; this.gH.scene.traverse(n => { if (n.isSkinnedMesh && n.name === "h_" + id) m = n; });
+      if (!m) return null;
+      const g0 = m.geometry, g = enFloat(g0), col = couleurs3(silhouette ? SILHOUETTE : (it.coloris[ci] || it.coloris[0]));
+      if (masque && masque.size && g0.attributes._zone) {   // le maillot sous la veste : ses triangles entièrement recouverts ne sont pas dessinés
+        const zo = g0.attributes._zone, idx = g.index.array, garde = [], dans = i => masque.has(Math.round(zo.getX(i)));
+        for (let i = 0; i < idx.length; i += 3) if (!(dans(idx[i]) && dans(idx[i + 1]) && dans(idx[i + 2]))) garde.push(idx[i], idx[i + 1], idx[i + 2]);
+        g.setIndex(new THREE.BufferAttribute(Uint32Array.from(garde), 1)); }
+      const ca = g0.attributes._canal, om = g0.attributes._ombre, c = g.attributes.color;
+      for (let i = 0; i < c.count; i++) { const k = ca ? Math.max(0, Math.min(3, Math.round(ca.getX(i)))) : 0, o = om ? om.getX(i) : 1;
+        c.setXYZ(i, col[k].r * o, col[k].g * o, col[k].b * o); }
+      // même squelette que le corps, mais l'ordre des os peut différer d'un fichier à l'autre : on passe par leurs noms
+      const corps = this._maillage("proche"), noms = corps.skeleton.bones.map(b => b.name), carte = m.skeleton.bones.map(b => Math.max(0, noms.indexOf(b.name)));
+      const si = g.attributes.skinIndex.array; for (let i = 0; i < si.length; i++) si[i] = carte[si[i]];
+      return g;
+    }
+    _peindreLoin(tenue) {   // de loin : la peau repeinte de la couleur principale de l'habit qui la couvre
+      for (const nom of ["loin30", "loin100"]) {
+        const m = this._maillage(nom); if (!m || !m.geometry.attributes._zone) continue;
+        if (!m.userData.propre) { m.geometry = m.geometry.clone(); m.userData.propre = true;
+          const c0 = m.geometry.attributes.color; m.userData.coul = new Float32Array(c0.count * 3);
+          for (let i = 0; i < c0.count; i++) for (let k = 0; k < 3; k++) m.userData.coul[i * 3 + k] = lireComp(c0, i, k);
+          m.geometry.setAttribute("color", new THREE.BufferAttribute(Float32Array.from(m.userData.coul), 3)); }
+        const zo = m.geometry.attributes._zone, c = m.geometry.attributes.color, base = m.userData.coul, parZone = {};
+        for (const place of ORDRE_LOIN) { const t = tenue[place], it = t && CATALOGUE[t[0]]; if (!it) continue;
+          const coul = new THREE.Color((t[2] ? SILHOUETTE : (it.coloris[t[1] || 0] || it.coloris[0]))[0]);
+          for (const z of it.cache) if (!(z in parZone)) parZone[z] = coul; }
+        for (let i = 0; i < c.count; i++) { const z = ZONES[Math.round(zo.getX(i))], k = parZone[z], l = Math.min(1, .3 + base[i * 3 + 1] * 1.1);
+          if (k) c.setXYZ(i, k.r * l, k.g * l, k.b * l); else c.setXYZ(i, base[i * 3], base[i * 3 + 1], base[i * 3 + 2]); }
+        c.needsUpdate = true;
+      }
     }
     _tourner(n, angle) { const t = this.tourne[n]; if (t) this.vo[n].quaternion.copy(_q.setFromAxisAngle(t.axe, angle)).multiply(t.repos); }
     _axes() { const G = this.groupe.matrixWorld;
@@ -292,8 +397,18 @@ window.Coureur = (function () {
   }
 
   async function equipage(o = {}) {
-    const [gC, gV] = await Promise.all([charger(o.coureur || "grimpeur"), charger(o.velo || "velo_route")]);
-    return new Equipage(gC, gV);
+    const [gC, gV, gH] = await Promise.all([charger(o.coureur || "grimpeur"), charger(o.velo || "velo_route"),
+      o.habits === false ? null : charger((o.coureur || "grimpeur") + "_habits").catch(() => null)]);
+    const e = new Equipage(gC, gV, gH);
+    if (gH && window.THREE.BufferGeometryUtils) e.habiller(o.tenue || TENUE_DEFAUT);
+    return e;
   }
-  return { equipage, aligner, tournerMonde, deuxOs, MATERIAU, GESTES };
+  function tenueAuHasard(n) {   // une tenue tirée au sort (les coureurs du peloton), même tirage pour un même numéro
+    let s = (n * 7919 + 13) % 2147483647; const h = () => (s = (s * 16807) % 2147483647) / 2147483647, t = {};
+    for (const [place] of PLACES) { const ids = Object.keys(CATALOGUE).filter(k => CATALOGUE[k].place === place);
+      if (!OBLIGATOIRE[place] && (place === "veste" ? h() < .75 : place === "gants" ? h() < .4 : h() < .08)) { t[place] = null; continue; }
+      const id = ids[Math.floor(h() * ids.length)]; t[place] = [id, Math.floor(h() * CATALOGUE[id].coloris.length)]; }
+    return t;
+  }
+  return { equipage, aligner, tournerMonde, deuxOs, MATERIAU, GESTES, CATALOGUE, PLACES, TENUE_DEFAUT, OBLIGATOIRE, A_GAGNER, tenueAuHasard };
 })();

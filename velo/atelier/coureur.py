@@ -6,7 +6,7 @@
 mètres, sa carrure (réglages « macros » de MakeHuman), les détails du corps et du visage (« cibles » : nom de cible MakeHuman → poids,
 sans « l- / r- » pour les deux côtés), son teint, ses yeux, ses sourcils, sa coupe, sa barbe. Tout est peint dans les sommets : la peau
 d'après l'image de peau de MakeHuman ramenée au teint de la fiche, les sourcils et les cils « imprimés » sur la peau, la barbe par zone,
-la tenue d'essai (maillot rouge à bande blanche, cuissard noir) par zones du squelette ; puis l'ombre des creux. Trois versions sur le même
+les zones du corps (« _zone », pour la garde-robe : habits.py, option --garde-robe) ; puis l'ombre des creux. Trois versions sur le même
 squelette : « proche » (visage épargné par l'allègement), « loin30 », « loin100 ».
 """
 import json
@@ -67,6 +67,11 @@ def tete_de(nom):
     return rig.matrix_world @ os_[nom].head_local
 Z_GENOU, Z_HANCHE, Z_TAILLE, Z_POITRINE = tete_de("calf_l").z, tete_de("thigh_l").z, tete_de("spine_01").z, tete_de("spine_03").z
 Z_COU = tete_de("neck_01").z
+# (étape 5) les repères pour fabriquer les habits (casque, lunettes, fermeture)
+_OG, _OD, _LEV = A.centre_groupe(corps, "joint-l-eye"), A.centre_groupe(corps, "joint-r-eye"), A.centre_groupe(corps, "lips")
+REPERES = {"y_dos": tete_de("spine_03").y, "z_taille": Z_TAILLE, "z_yeux": (_OG.z + _OD.z) / 2, "y_yeux": (_OG.y + _OD.y) / 2, "x_yeux": abs(_OG.x),
+           "y_oreille": Y_OREILLE, "x_oreille": X_OREILLE, "y_menton": _LEV.y + .01, "z_menton": _LEV.z - .05,
+           "centre_tete": Vector((0, Y_OREILLE, (_OG.z + _OD.z) / 2 + .03))}
 
 A.garder_le_corps(corps)
 
@@ -122,27 +127,13 @@ n2 = A.projeter(corps, visage, cils, A.lire_image(texture("eyelashes", "eyelashe
 print("IMPRIME sourcils", n1, "cils", n2)
 
 
-# ---------- la tenue d'essai, peinte par zones du squelette ----------
-MAILLOT, BANDE, CUISSARD = hx("#E5473A"), hx("#F4F1EA"), hx("#1B1D26")
+# ---------- (étape 5) les zones du corps, pour la garde-robe ; plus de tenue peinte : seul un sous-vêtement sombre au bassin ----------
+import habits as H  # noqa: E402
+ZONES = H.zones(corps, rig)
 cols = A.couleurs(corps)
-for v in corps.data.vertices:
-    p = corps.matrix_world @ v.co
-    w = A.poids(corps, v)
-    bras = sum(x for n, x in w.items() if n.startswith(("upperarm", "lowerarm", "hand", "index", "middle", "pinky", "ring", "thumb")))
-    if bras > 0.5:
-        c = "l" if p.x > 0 else "r"
-        e, k = tete_de("upperarm_" + c), tete_de("lowerarm_" + c)
-        if (p - e).dot(k - e) / (k - e).length_squared < 0.5:
-            cols[v.index] = MAILLOT
-        continue
-    if w.get("head", 0) + w.get("neck_01", 0) > 0.5 or p.z > Z_COU + 0.02 or p.z < Z_GENOU + 0.42 * (Z_HANCHE - Z_GENOU):
-        continue
-    if p.z < Z_TAILLE + 0.02:
-        cols[v.index] = CUISSARD
-    elif abs(p.z - (Z_POITRINE + 0.03)) < 0.035:
-        cols[v.index] = BANDE
-    else:
-        cols[v.index] = MAILLOT
+for i, z in enumerate(ZONES):
+    if int(z) == H.Z["bassin"]:
+        cols[i] = hx("#2A2A30")
 A.ecrire_couleurs(corps, cols)
 
 # la version fine peinte sert de modèle de couleurs aux versions allégées
@@ -204,6 +195,14 @@ if cheveux:
 for o in [corps, yeux, yeux_bas, moyen, bas] + ([cheveux, cheveux30] if cheveux else []):
     A.sans_matiere(o)
 
+H.transferer_attribut(source, corps, "_zone")
+H.transferer_attribut(source, moyen, "_zone")
+H.transferer_attribut(source, bas, "_zone")
+for o in (yeux, yeux_bas):
+    H.poser_attribut(o, "_zone", [H.Z["oeil"]] * len(o.data.vertices))
+if cheveux:
+    for o in (cheveux, cheveux30):
+        H.poser_attribut(o, "_zone", [H.Z["cheveux"]] * len(o.data.vertices))
 A.joindre(corps, [yeux] + ([cheveux] if cheveux else []))
 A.joindre(moyen, [yeux_bas] + ([cheveux30] if cheveux else []))
 corps.name, moyen.name, bas.name = "proche", "loin30", "loin100"
@@ -218,3 +217,8 @@ for o in (corps, moyen, bas):
 A.animer_attente(rig)
 A.exporter_glb(SORTIE, [corps, moyen, bas], rig)
 print("COUREUR", F["nom"], {o.name: A.triangles(o) for o in (corps, moyen, bas)}, "->", SORTIE)
+if "--garde-robe" in ARGS:   # (étape 5) la garde-robe de ce corps, dans un .glb à part
+    bpy.context.collection.objects.link(source)
+    source.hide_render = True
+    sortie_h = os.path.abspath(ARGS[ARGS.index("--garde-robe") + 1])
+    print("HABITS", H.fabriquer(source, rig, REPERES, sortie_h, [moyen, bas, source]), "->", sortie_h)

@@ -25,6 +25,9 @@ BUDGET = {"coureur": {"proche": 15000, "loin30": 2600, "loin100": 600},
 SQUELETTE_VELO = {"velo", "direction", "roue_av", "roue_ar", "pedalier", "pedale_l", "pedale_r", "appui_l", "appui_r", "selle",
                   "cocotte_l", "cocotte_r", "cintre_l", "cintre_r", "bas_l", "bas_r"}
 OS_MAX, FICHIER_MAX_KO = 64, 700
+# (étape 5) la garde-robe : un fichier pour tous les habits d'un coureur ; chaque habit ≤ 2 500 triangles, avec ses canaux de couleur
+# (« _canal ») et son ombre (« _ombre ») ; la tenue la plus lourde, corps compris, se mesure au vestiaire (≤ 15 000)
+HABIT_MAX, FICHIER_HABITS_KO = 2500, 1200
 
 COMPOSANTES = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 FORMATS = {5120: "b", 5121: "B", 5122: "h", 5123: "H", 5125: "I", 5126: "f"}
@@ -74,7 +77,8 @@ def controler(chemin, sorte="coureur"):
             refus.append(texte)
 
     ko = octets / 1024
-    dire(ko <= FICHIER_MAX_KO, f"fichier : {ko:.0f} Ko (≤ {FICHIER_MAX_KO})")
+    limite = FICHIER_HABITS_KO if sorte == "habit" else FICHIER_MAX_KO
+    dire(ko <= limite, f"fichier : {ko:.0f} Ko (≤ {limite})")
     dire(not gltf.get("images") and not gltf.get("textures"), "aucune image")
     opaque = all(m.get("alphaMode", "OPAQUE") == "OPAQUE" for m in gltf.get("materials", []))
     dire(opaque, "aucune transparence")
@@ -113,7 +117,11 @@ def controler(chemin, sorte="coureur"):
             haut_min, haut_max = min(haut_min, pa["min"][1]), max(haut_max, pa["max"][1])
             if "COLOR_0" in at:
                 couleurs += valeurs(gltf, binaire, at["COLOR_0"])
-        maxi = budget.get(nom)
+        maxi = HABIT_MAX if sorte == "habit" else budget.get(nom)
+        if sorte == "habit":
+            for attendu in ("_canal", "_ombre"):
+                if not all(attendu in {k.lower() for k in p["attributes"]} for p in m["primitives"]):   # (Blender les écrit en majuscules)
+                    dire(False, f"{nom} : il manque {attendu}")
         dire(maxi is None or tri <= maxi, f"{nom} : {tri} triangles" + (f" (≤ {maxi})" if maxi else " (version sans budget)") + f", {sommets} sommets")
         if couleurs:
             lum = [0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] for c in couleurs]
@@ -127,7 +135,7 @@ def controler(chemin, sorte="coureur"):
         manquants = SQUELETTE_VELO - noms_os
         dire(not manquants, "os du vélo et accroches du coureur" + (f" (manquent : {', '.join(sorted(manquants))})" if manquants else ""))
         dire(abs(haut_min) < 0.01, f"roues au sol : {haut_min * 100:+.1f} cm")
-    if sorte in ("coureur", "habit"):
+    if sorte == "coureur":
         hauteur = haut_max - haut_min
         dire(1.4 <= hauteur <= 2.1, f"taille : {hauteur:.2f} m (entre 1,40 et 2,10)")
         dire(abs(haut_min) < 0.03, f"pieds au sol : {haut_min * 100:+.1f} cm")

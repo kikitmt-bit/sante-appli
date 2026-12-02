@@ -15,16 +15,32 @@
   #boutons button.on { background: #E5473A; color: #fff; }
   #astuce { position: fixed; left: 0; right: 0; bottom: 66px; text-align: center; color: #fff; text-shadow: 0 1px 3px #0007; font-size: 14px; transition: opacity 1s; }
   body.propre #titre, body.propre #hud, body.propre #boutons, body.propre #astuce { display: none; }
+  #garde { position: fixed; right: 12px; top: 56px; width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 140px); overflow: auto; display: none;
+    background: #fffffff0; border-radius: 16px; padding: 12px; box-shadow: 0 6px 24px #0003; color: #23242b; font-size: 14px; }
+  #garde.ouvert { display: block; }
+  #garde h3 { margin: 4px 2px 8px; font-size: 16px; }
+  #garde .places, #garde .modeles, #garde .coloris { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  #garde .places button { border: 0; border-radius: 999px; padding: 7px 11px; background: #eceae4; color: #23242b; font-size: 13px; }
+  #garde .places button.on { background: #23242b; color: #fff; }
+  #garde .modeles button { border: 2px solid transparent; border-radius: 12px; padding: 9px 12px; background: #f4f2ec; color: #23242b; font-size: 14px; }
+  #garde .modeles button.on { border-color: #E5473A; }
+  #garde .modeles button.ferme { color: #8a8a90; }
+  #garde .coloris button { width: 38px; height: 38px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #0002; padding: 0; }
+  #garde .coloris button.on { box-shadow: 0 0 0 3px #E5473A; }
+  #garde .note { color: #6a6a72; font-size: 13px; margin: 0 2px 8px; }
+  body.propre #garde { display: none !important; }
 </style>
 </head>
 <body>
-<div id="titre">Le vestiaire<small>premier corps brut · étape 1</small></div>
+<div id="titre">Le vestiaire<small>ton coureur · le grimpeur</small></div>
 <div id="hud"></div>
 <div id="astuce">Fais-le tourner du doigt · deux doigts ou double toucher pour le visage</div>
 <div id="boutons"></div>
+<div id="garde"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
 <script src="../jeu/coureur.js"></script>
 <script>
 /* Le vestiaire du nouveau jeu de vélo (velo/PERSONNAGE.md, étape 1) : le coureur sur un podium, dans la lumière « Grand Air »
@@ -118,11 +134,39 @@ const support = new THREE.Group(); support.position.y = .14; scene.add(support);
 let E = null, version = P.get("version") || "proche", mode = { pedaler: "velo" }[P.get("anim")] || P.get("anim") || "attente", triangles = 0;
 const MAT_COUREUR = Coureur.MATERIAU;
 if (!PLANCHE) Coureur.equipage({ coureur: MODELE, velo: P.get("velo") || "velo_route" }).then(e => {
-  E = e; support.add(e.groupe); E.auto = demo; choisirVersion(version); choisirMode(mode); window.__pret = "ok";
+  E = e; support.add(e.groupe); E.auto = demo; E.habiller(tenue); choisirVersion(version); choisirMode(mode); garde(); window.__pret = "ok";
 }).catch(() => { document.getElementById("hud").textContent = "modèle introuvable : " + MODELE; window.__pret = "erreur"; });
 function compter(racine) { let n = 0; racine.traverse(o => { if (o.isSkinnedMesh && o.visible) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); return n; }
 function choisirVersion(v) { version = v; E.version(v); triangles = compter(E.groupe); boutons(); }
 function choisirMode(m) { mode = m; if (E) E.auto = demo; boutons(); }
+/* ---------- (étape 5) la garde-robe : « Ton coureur » ----------
+   un emplacement, ses modèles (cadenas = pas encore gagné : il s'essaie en silhouette), ses coloris ; ?tout=1 : tout est gagné (essais) */
+const TOUT = !!P.get("tout");
+const gagne = id => TOUT || Coureur.CATALOGUE[id].gagne;
+let tenue = (() => { try { const s = JSON.parse(localStorage.getItem("velo_tenue_" + MODELE) || "null"); if (s) return s; } catch (e) {} return JSON.parse(JSON.stringify(Coureur.TENUE_DEFAUT)); })();
+let placeOuverte = "maillot", gardeOuverte = !!P.get("garde");
+function garderTenue() { try { const s = {}; for (const k in tenue) s[k] = tenue[k] && !tenue[k][2] ? tenue[k] : null;
+  localStorage.setItem("velo_tenue_" + MODELE, JSON.stringify(s)); } catch (e) {} }
+function habiller() { if (!E) return; E.habiller(tenue); triangles = compter(E.groupe); garderTenue(); garde(); }
+function garde() {
+  const G = document.getElementById("garde"); G.className = gardeOuverte ? "ouvert" : ""; if (!gardeOuverte || !E) return;
+  const C = Coureur.CATALOGUE, t = tenue[placeOuverte], ids = Object.keys(C).filter(k => C[k].place === placeOuverte);
+  let h = "<h3>Ton coureur</h3><div class='places'>" + Coureur.PLACES.map(([k, n]) => `<button data-place="${k}" class="${k === placeOuverte ? "on" : ""}">${n}</button>`).join("") + "</div>";
+  h += "<div class='modeles'>" + (Coureur.OBLIGATOIRE[placeOuverte] ? "" : `<button data-modele="" class="${!t ? "on" : ""}">Sans</button>`)
+    + ids.map(k => `<button data-modele="${k}" class="${t && t[0] === k ? "on" : ""} ${gagne(k) ? "" : "ferme"}">${gagne(k) ? "" : "🔒 "}${C[k].nom}</button>`).join("") + "</div>";
+  if (t) {
+    const it = C[t[0]];
+    if (!gagne(t[0])) h += `<div class="note">🔒 ${Coureur.A_GAGNER}. Essayé en silhouette.</div>`;
+    else h += "<div class='coloris'>" + it.coloris.map((c, i) => `<button data-coloris="${i}" class="${(t[1] || 0) === i ? "on" : ""}" style="background:linear-gradient(135deg, ${c[0]} 58%, ${c[1]} 58%)"></button>`).join("") + "</div>";
+  }
+  h += `<div class="note">${Math.round(triangles)} triangles (coureur habillé et vélo)</div>`;
+  G.innerHTML = h;
+  G.querySelectorAll("[data-place]").forEach(b => b.onclick = e => { e.stopPropagation(); placeOuverte = b.dataset.place; garde(); });
+  G.querySelectorAll("[data-modele]").forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.modele;
+    tenue[placeOuverte] = k ? [k, 0, !gagne(k)] : null; habiller(); });
+  G.querySelectorAll("[data-coloris]").forEach(b => b.onclick = e => { e.stopPropagation(); tenue[placeOuverte][1] = +b.dataset.coloris; habiller(); });
+}
+document.getElementById("garde").addEventListener("pointerdown", e => e.stopPropagation());
 // (étape 4) les situations à vélo, pour voir chaque mouvement ; « Démo » les enchaîne (et, à pied, il fait ses gestes de lui-même)
 const SITUATIONS = {
   tranquille: { nom: "Tranquille", o: { cadence: 82, vitesse: 7, effort: .3 } },
@@ -165,6 +209,7 @@ function boutons() {
   const ajouter = (txt, on, f) => { const b = document.createElement("button"); b.textContent = txt; if (on) b.className = "on"; b.onclick = e => { e.stopPropagation(); f(); }; B.appendChild(b); };
   ajouter("À pied", mode === "attente", () => choisirMode("attente"));
   ajouter("Sur son vélo", mode === "velo", () => choisirMode("velo"));
+  ajouter("Garde-robe", gardeOuverte, () => { gardeOuverte = !gardeOuverte; garde(); boutons(); });
   ajouter("Démo", demo, () => { demo = !demo; tSit = 0; if (E) E.auto = demo; boutons(); });
   if (mode === "velo") for (const k in SITUATIONS) ajouter(SITUATIONS[k].nom, !demo && situation === k, () => choisirSituation(k));
   else for (const [k, n] of [["montre", "Sa montre"], ["boire", "Boire"], ["etirer", "S'étirer"]]) ajouter(n, E && E.geste && E.geste.nom === k, () => { demo = false; E.auto = false; E.jouer(k); boutons(); });
@@ -207,7 +252,14 @@ const VUES = PLANCHE === "visages" ? [["Le visage", .12, 1], ["Trois-quarts", .6
       ["Le coureur dessus", Math.PI / 2, "e"], ["Trois-quarts avant", .65, "e"], ["De dos, vu du jeu", Math.PI, "jeu"], ["De face", 0, "e"]]
   : [["De face", 0, 0], ["Trois-quarts", .65, 0], ["Profil", Math.PI / 2, 0], ["De dos", Math.PI, 0], ["Le visage", .35, 1], ["Sur le vélo, vu du jeu", Math.PI, "jeu"]];
 let PL = null;
-if (PLANCHE) {
+if (PLANCHE === "tenues") {
+  for (const id of ["boutons", "astuce", "titre", "hud"]) document.getElementById(id).style.display = "none";
+  const tenues = [Coureur.TENUE_DEFAUT, Coureur.tenueAuHasard(3), Coureur.tenueAuHasard(8), Coureur.tenueAuHasard(21)];
+  Promise.all(tenues.map(tn => Coureur.equipage({ coureur: MODELE, tenue: tn }))).then(L => {
+    PL = L.map(e => { e.groupe.visible = false; support.add(e.groupe); e.aPied(.05); return { e }; });
+    window.__planche = PL; window.__pret = "ok";
+  });
+} else if (PLANCHE) {
   for (const id of ["boutons", "astuce", "titre", "hud"]) document.getElementById(id).style.display = "none";
   const noms = (P.get("modeles") || MODELE).split(","), chargeur = new THREE.GLTFLoader();
   const charger1 = n => new Promise(ok => chargeur.load("../modeles/" + n + ".glb", g => ok(g)));
@@ -234,7 +286,21 @@ function dimensions() {
   for (let c = 0; c < cols; c++) for (let l = 0; l < lignes; l++) cases.push({ c, l, m: PLANCHE === "visages" ? PL[c] : PL[l], v: PLANCHE === "visages" ? VUES[l] : VUES[c] });
   return { lignes, cols, cases };
 }
+function dessinerTenues() {
+  const W = innerWidth, H = innerHeight, cols = PL.length, lignes = 3;
+  renderer.setScissorTest(true);
+  for (let c = 0; c < cols; c++) for (let l = 0; l < lignes; l++) {
+    const w = W / cols, h = H / lignes, x = c * w, y = H - (l + 1) * h, e = PL[c].e;
+    for (const k of PL) k.e.groupe.visible = k.e === e;
+    support.rotation.y = [.55, Math.PI - .55, Math.PI / 2][l]; support.updateMatrixWorld(true);
+    if (l < 2) { e.mode = null; e.aPied(0); e.mixer.setTime(0); e.mixer.setTime(1.2); } else { e.poser(0, { cadence: 0, vitesse: 6, effort: .3 }); }
+    camera.aspect = w / h; camera.fov = 32; camera.position.set(0, .14 + 1.16, l < 2 ? 4.4 : 4.6); camera.lookAt(0, .14 + (l < 2 ? 1.0 : .85), 0); camera.updateProjectionMatrix();
+    renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.render(scene, camera);
+  }
+  renderer.setScissorTest(false);
+}
 function dessinerPlanche() {
+  if (PLANCHE === "tenues") return dessinerTenues();
   const W = innerWidth, H = innerHeight, g = dimensions();
   renderer.setScissorTest(true);
   for (const { c, l, m, v } of g.cases) {
