@@ -13,6 +13,14 @@ jouer contre un ami en réseau, un monde vivant, et surtout **des circuits gén�
 décorés tout seuls et fidèlement. **Le temps n'est pas un critère** (2 semaines, 1 mois…) : on vise un résultat exceptionnel qui tourne sur
 l'écran du vélo, toujours construit pour sa puissance (budget de `VELO-DA.md`). **On commence par le personnage** : un beau coureur en 3D
 avec du caractère, des animations fidèles, visible à 360° dans un menu, habillable (casques, tenues, chaussures, gants, vestes… à gagner).
+**Niveaux très longs (Kiki, 2/12)** : il faut pouvoir faire un circuit de 75 km ou plus (rares, mais possibles), sans limite. Piste : comme la
+route est une ligne connue d'avance, le monde est **construit par tronçons le long du chemin** (quelques kilomètres autour du coureur, le
+suivant fabriqué pendant qu'on roule, l'ancien jeté derrière), à partir de données préparées à l'avance (tracé, relief, décor posé) : la
+mémoire et la carte graphique ne voient jamais que les tronçons proches, quelle que soit la longueur du circuit.
+**Outil : Blender** (décision de Kiki : « on fait du bon boulot ») pour les modèles 3D (personnage, vélo, habits, objets), piloté par
+script par Claude, exporté en glTF pour three.js, chaque modèle passant la « douane » du budget (triangles, couleurs dans les sommets,
+pas de transparence, essai sur le vélo). Installé le 2/12 : Blender 5.2.5 LTS pour ARM, portable, `C:/Users/kikit/Android/blender-5.2.5-windows-arm64`
+(`blender.exe -b --factory-startup --python script.py -- …` : ~20 s pour démarrer). Pas de film de Kiki : les références viennent d'images de cyclistes.
 Les phases 1 à 8 ci-dessous concernaient l'ancien rendu : remplacées par le plan du nouveau jeu (à écrire au démarrage, avec l'accord de Kiki).
 
 ## Pour démarrer une phase (n'importe quel compte)
