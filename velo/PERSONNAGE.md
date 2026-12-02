@@ -135,6 +135,27 @@ ce qui n'est pas encore gagné reste en silhouette. Comment on les gagne : à d�
 (prévu dès maintenant : chaque habit a un identifiant et une condition). **Mesure** : toutes les combinaisons passent la douane (rien ne
 traverse), un coureur habillé reste un seul dessin.
 
+## L'atelier : mode d'emploi (étape 1, 2/12)
+- **Installé sur le PC** (hors dépôt) : MPFB 2.0.18 (extension de Blender, `extensions/user_default/mpfb` du profil de Blender 5.2 dans
+  `%APPDATA%\Blender Foundation`) et le pack système dans `extensions/.user/user_default/mpfb/data` ; les deux .zip d'origine gardés dans
+  `C:\Users\kikit\Android\makehuman\` (pour réinstaller : `blender.exe -b -c extension install-file -r user_default -e mpfb-2.0.18.zip`,
+  puis décompresser le pack dans ce dossier `data`).
+- **Fabriquer un modèle** : `blender.exe -b --python velo/atelier/coureur_brut.py -- velo/modeles/coureur_brut.glb` (~10 s ;
+  **sans** `--factory-startup`, qui désactiverait MPFB). `velo/atelier/atelier.py` = les gestes communs (régler le corps, ajouter un
+  asset ajusté et accroché au squelette, retirer les surfaces d'aide, alléger, peindre, cuire l'ombre des creux par Cycles, poser un os,
+  exporter). Piège : ne jamais retirer les « repères d'articulations » de MakeHuman avant d'ajouter le squelette (`detailed_helpers`) :
+  sans eux les os tombent n'importe où (genou à la cheville) et la peau se tord.
+- **La douane** : `python velo/atelier/douane.py velo/modeles/coureur_brut.glb` (→ ADMIS ou REFUSÉ, code de sortie 1).
+- **Le vestiaire** : `python riviere/serveur.py`, puis `/velo/vestiaire/` (`&propre=1` sans texte, `&tour=1` il tourne tout seul,
+  `&anim=attente|pedaler|repos`, `&version=proche|loin30|loin100`, `&ips=60` sans plafond, `&banc=20` → `window.__banc`,
+  `&modele=…`). Doigt : tourner (avec élan) ; deux doigts ou double toucher : le visage ; molette sur le PC.
+- **Le peloton** dans la scène du col de la DA : `/da/?scene=2&peloton=12` (`&version=`, `&modele=`).
+- **Sur l'écran du vélo** : `sh velo-ecran/ouvrir.sh "/velo/vestiaire/?propre=1&tour=1"` (une adresse qui commence par `/` ouvre
+  cette page) ; si le serveur d'essai du PC n'est pas sur la porte 8780 (l'aperçu de Claude prend 8783 quand 8780 est occupée) :
+  `adb reverse tcp:8780 tcp:8783` et `PORT_PC=8783` devant `velo-ecran/cdp.py` / `ouvrir.sh`.
+- Repères du corps de MakeHuman : au repos il a les **bras à 45°** (pas en T) ; dans Blender il regarde vers -Y, sa gauche en +X ; dans
+  le jeu (glTF) il regarde vers +Z. Le squelette « game_engine » : 53 os (dont 30 de doigts), noms à la Unreal (`thigh_l`, `calf_l`…).
+
 ## Les règles
 - Une conversation par étape ; vidéo et mesure sur le vrai vélo, jamais seulement sur le PC.
 - Règle d'arrêt : 3 essais ratés sur une idée → on la note ici et on en parle à Kiki.

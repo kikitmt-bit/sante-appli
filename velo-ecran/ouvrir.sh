@@ -15,7 +15,8 @@ temp() { $A -s $V shell cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null | 
 frais() { for i in $(seq 1 150); do t=$(temp); case "$t" in ''|*[!0-9]*) ;; *) [ "$t" -lt 42000 ] && return 0;; esac; sleep 10; done   # (2/12) 25 min au plus ; une température vide (adb muet) ne compte pas
   echo "l'écran du vélo n'est pas descendu sous 42 °C en 25 min (dernière lecture : '${t}') : adb répond-il ? (adb connect $V)"; exit 1; }
 frais
-$A -s $V shell am start -a android.intent.action.VIEW -d "'http://localhost:8780/?$1'" com.android.chrome > /dev/null; sleep 3
+case "$1" in /*) URL="http://localhost:8780$1";; *) URL="http://localhost:8780/?$1";; esac   # (2/12) une adresse qui commence par / : une autre page (le vestiaire : /velo/vestiaire/?…)
+$A -s $V shell am start -a android.intent.action.VIEW -d "'$URL'" com.android.chrome > /dev/null; sleep 3
 python "$ICI/cdp.py" fermer dernier > /dev/null
 sleep 3; $A -s $V shell input tap 1700 900
 for i in $(seq 1 60); do r=$(timeout 20 python "$ICI/cdp.py" eval "String(window.__pret || '')"); [ -n "$r" ] && [ "$r" != '""' ] && break; sleep 5; done

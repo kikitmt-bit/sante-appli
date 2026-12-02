@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Le vestiaire</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #F3CFA6; font-family: system-ui, sans-serif; touch-action: none; user-select: none; }
+  canvas { display: block; }
+  #titre { position: fixed; left: 18px; top: 14px; color: #fff; text-shadow: 0 1px 3px #0006; font-size: 22px; font-weight: 600; }
+  #titre small { display: block; font-size: 13px; font-weight: 400; opacity: .9; }
+  #hud { position: fixed; right: 14px; top: 12px; color: #fff; text-shadow: 0 1px 2px #0008; font: 12px/1.4 monospace; text-align: right; }
+  #boutons { position: fixed; left: 0; right: 0; bottom: 14px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 0 16px; }
+  #boutons button { border: 0; border-radius: 999px; padding: 10px 16px; font-size: 15px; background: #ffffffcc; color: #2a2a33; box-shadow: 0 2px 8px #0002; }
+  #boutons button.on { background: #E5473A; color: #fff; }
+  #astuce { position: fixed; left: 0; right: 0; bottom: 66px; text-align: center; color: #fff; text-shadow: 0 1px 3px #0007; font-size: 14px; transition: opacity 1s; }
+  body.propre #titre, body.propre #hud, body.propre #boutons, body.propre #astuce { display: none; }
+</style>
+</head>
+<body>
+<div id="titre">Le vestiaire<small>premier corps brut · étape 1</small></div>
+<div id="hud"></div>
+<div id="astuce">Fais-le tourner du doigt · deux doigts ou double toucher pour le visage</div>
+<div id="boutons"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+/* Le vestiaire du nouveau jeu de vélo (velo/PERSONNAGE.md, étape 1) : le coureur sur un podium, dans la lumière « Grand Air »
+   (riviere/VELO-DA.md, scène 1 « petit matin »), qu'on fait tourner du doigt. three.js r128, modèle .glb de velo/atelier/.
+   Adresse (serveur d'essai : python riviere/serveur.py) : /velo/vestiaire/?modele=coureur_brut&propre=1&ips=60&banc=20&anim=pedaler&version=loin30&tour=1 */
+"use strict";
+const P = new URLSearchParams(location.search);
+const MODELE = P.get("modele") || "coureur_brut", IPS = +(P.get("ips") || 30), BANC = +(P.get("banc") || 0);
+if (P.get("propre")) document.body.classList.add("propre");
+const hex = h => new THREE.Color(h);
+
+/* ---------- la lumière de l'heure : le petit matin de la DA ---------- */
+const CIEL_HAUT = hex("#6E8CC6"), CIEL_BAS = hex("#F3CFA6"), SOLEIL = hex("#FFE3B4"), AIR = hex("#C9C0CF");
+const OMBRE_CIEL = hex("#9FB0D8"), OMBRE_SOL = hex("#6B5A48");
+const SOL_DIR = new THREE.Vector3(-0.55, 0.5, 0.67).normalize();   // le soleil, devant-gauche et bas : il éclaire le visage
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 3000);
+function taille() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", taille); taille();
+
+// le ciel : un dégradé et le soleil (seul calcul par pixel du décor)
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(1500, 24, 12), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false,
+  uniforms: { h: { value: CIEL_HAUT }, b: { value: CIEL_BAS }, s: { value: SOLEIL }, d: { value: SOL_DIR } },
+  vertexShader: `varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  fragmentShader: `precision mediump float; uniform vec3 h, b, s, d; varying vec3 vD;
+    void main() { float y = max(vD.y, 0.); vec3 c = mix(b, h, pow(y, .55)); float g = max(dot(vD, d), 0.);
+      c += s * (pow(g, 60.) * .8 + pow(g, 6.) * .18); gl_FragColor = vec4(c, 1.); }`,
+})));
+
+// la lumière cuite dans les sommets du décor (comme le monde de la DA) : soleil + ciel + air selon la distance
+function cuire(geo, base, brume = 0) {
+  geo = geo.index ? geo.toNonIndexed() : geo; geo.computeVertexNormals();
+  const n = geo.attributes.normal, p = geo.attributes.position, c = new Float32Array(p.count * 3), col = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const ny = n.getY(i), sun = Math.max(0, n.getX(i) * SOL_DIR.x + ny * SOL_DIR.y + n.getZ(i) * SOL_DIR.z);
+    col.copy(base).multiply(new THREE.Color().copy(OMBRE_SOL).lerp(OMBRE_CIEL, ny * .5 + .5).multiplyScalar(.75)).add(new THREE.Color().copy(base).multiply(SOLEIL).multiplyScalar(sun * .8));
+    if (brume) { const d = Math.hypot(p.getX(i), p.getZ(i)); col.lerp(AIR, Math.min(.85, 1 - Math.exp(-d * brume))); }
+    c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b;
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(c, 3)); return geo;
+}
+const MAT_DECOR = new THREE.MeshBasicMaterial({ vertexColors: true });
+// le sol : un pré qui se perd dans l'air
+(function () {
+  const g = new THREE.CircleGeometry(900, 64, 0, Math.PI * 2).rotateX(-Math.PI / 2);
+  scene.add(new THREE.Mesh(cuire(g, hex("#8FA45A"), .0035), MAT_DECOR));
+})();
+// le podium : une pierre claire à facettes
+const podium = new THREE.Mesh(cuire(new THREE.CylinderGeometry(.62, .7, .14, 14).translate(0, .07, 0), hex("#D8CBB5")), MAT_DECOR);
+scene.add(podium);
+// le lointain : trois couronnes de montagnes, de plus en plus pâles
+(function () {
+  const couches = [[260, 38, .0016], [420, 70, .0011], [700, 120, .0007]];
+  couches.forEach(([r, h, b], k) => {
+    const n = 220, pos = [], col = [];
+    const pic = a => h * (.45 + .35 * Math.sin(a * 3 + k) + .2 * Math.sin(a * 11 + k * 2) + .12 * Math.sin(a * 23 + k * 5));
+    const loin = new THREE.Color("#6F8A6A").lerp(AIR, .35 + k * .22);
+    for (let i = 0; i < n; i++) {
+      const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2, h0 = pic(a0), h1 = pic(a1);
+      const A = [Math.cos(a0) * r, -5, Math.sin(a0) * r], B = [Math.cos(a1) * r, -5, Math.sin(a1) * r];
+      const C = [Math.cos(a1) * r, h1, Math.sin(a1) * r], D = [Math.cos(a0) * r, h0, Math.sin(a0) * r];
+      pos.push(...A, ...B, ...C, ...A, ...C, ...D);
+      const bas = loin.clone().lerp(AIR, .3), haut = loin;
+      for (const c of [bas, bas, haut, bas, haut, haut]) col.push(c.r, c.g, c.b);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  });
+})();
+// l'ombre douce sous le coureur
+const ombre = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  vertexShader: `varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  fragmentShader: `precision mediump float; varying vec2 vU; void main() { float d = length(vU - .5) * 2.; gl_FragColor = vec4(.16, .12, .1, .42 * smoothstep(1., .15, d)); }`,
+}));
+ombre.position.y = .142; scene.add(ombre);
+
+// les lumières du coureur (éclairé par sommet : Lambert)
+scene.add(new THREE.HemisphereLight(OMBRE_CIEL.clone().lerp(CIEL_HAUT, .3), OMBRE_SOL, .62));
+const soleil = new THREE.DirectionalLight(SOLEIL, .78); soleil.position.copy(SOL_DIR).multiplyScalar(10); scene.add(soleil);
+const contre = new THREE.DirectionalLight(hex("#FFD9B0"), .22); contre.position.set(.6, .4, -1); scene.add(contre);   // un liseré chaud derrière
+
+/* ---------- le coureur ---------- */
+const support = new THREE.Group(); support.position.y = .14; scene.add(support);   // ce qui tourne au doigt
+let coureur = null, os = {}, mixer = null, clips = {}, version = P.get("version") || "proche", mode = "attente", triangles = 0;
+const MAT_COUREUR = new THREE.MeshLambertMaterial({ vertexColors: true, skinning: true });
+new THREE.GLTFLoader().load(`../modeles/${MODELE}.glb`, g => {
+  coureur = g.scene; support.add(coureur);
+  coureur.traverse(o => { if (o.isBone) os[o.name] = o; if (o.isSkinnedMesh) { o.material = MAT_COUREUR; o.frustumCulled = false; } });
+  mixer = new THREE.AnimationMixer(coureur);
+  for (const c of g.animations) clips[c.name] = mixer.clipAction(c);
+  choisirVersion(version); choisirMode(P.get("anim") || "attente");
+  window.__pret = "ok";
+}, undefined, e => { document.getElementById("hud").textContent = "modèle introuvable : " + MODELE; window.__pret = "erreur"; });
+
+function choisirVersion(v) {
+  version = v; triangles = 0;
+  coureur.traverse(o => { if (o.isSkinnedMesh) { o.visible = o.name === v; if (o.visible) triangles = o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3; } });
+  boutons();
+}
+function choisirMode(m) {
+  mode = m; for (const k in clips) clips[k].stop();
+  coureur.traverse(o => { if (o.isSkinnedMesh) o.skeleton.pose(); });
+  if (m === "attente" && clips.attente) clips.attente.play();
+  fantome.visible = m === "pedaler";
+  boutons();
+}
+
+/* ---------- le jeu plie les os lui-même : pédaler sur un vélo invisible (cinématique inverse) ---------- */
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qw = new THREE.Quaternion();
+const pos = o => o.getWorldPosition(new THREE.Vector3());
+function aligner(os_, enfant, cible) {   // tourne un os pour que la direction os → enfant vise la cible (monde)
+  os_.getWorldPosition(_a); enfant.getWorldPosition(_b);
+  const d0 = _b.sub(_a).normalize(), d1 = cible.clone().sub(_a).normalize();
+  _q.setFromUnitVectors(d0, d1); os_.getWorldQuaternion(_qw); os_.parent.getWorldQuaternion(_qp);
+  os_.quaternion.copy(_qp.invert().multiply(_q.multiply(_qw))); os_.updateMatrixWorld(true);
+}
+function tournerMonde(os_, axe, angle) {
+  _q.setFromAxisAngle(axe, angle); os_.getWorldQuaternion(_qw); os_.parent.getWorldQuaternion(_qp);
+  os_.quaternion.copy(_qp.invert().multiply(_q.multiply(_qw))); os_.updateMatrixWorld(true);
+}
+function deuxOs(haut, milieu, bout, cible, pole) {   // la jambe ou le bras : où mettre le genou (le coude) pour que le bout touche la cible
+  const H = pos(haut), K = pos(milieu), F = pos(bout), L1 = H.distanceTo(K), L2 = K.distanceTo(F);
+  const v = cible.clone().sub(H), d = Math.min(v.length(), (L1 + L2) * .999), dir = v.normalize();
+  const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  const p = pole.clone().sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
+  aligner(haut, milieu, H.add(dir.clone().multiplyScalar(a)).add(p.multiplyScalar(h)));
+  aligner(milieu, bout, pos(haut).add(dir.multiplyScalar(d)));   // (approché : le bout sur la droite hanche → cible)
+}
+// le fantôme du vélo : pédalier, manivelles, selle, cintre (repère du support : +Z devant, +X à gauche du coureur)
+const fantome = new THREE.Group(); support.add(fantome); fantome.visible = false;
+const MAT_FANT = new THREE.MeshLambertMaterial({ color: 0x2A3550 });
+const PEDALIER = new THREE.Vector3(0, .32, .2), MANIV = .172, SELLE = new THREE.Vector3(0, 1.02, -.04), CINTRE = new THREE.Vector3(0, .97, .62);
+const manivelles = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(.02, .02, MANIV).translate(0, 0, MANIV / 2), MAT_FANT); fantome.add(m); return m; });
+const pedales = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(.09, .015, .07), MAT_FANT); fantome.add(m); return m; });
+const plateau = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .01, 24).rotateZ(Math.PI / 2), MAT_FANT); plateau.position.copy(PEDALIER).x -= .06; fantome.add(plateau);
+const selle = new THREE.Mesh(new THREE.BoxGeometry(.13, .04, .27), MAT_FANT); selle.position.copy(SELLE); fantome.add(selle);
+const cintre = new THREE.Mesh(new THREE.CylinderGeometry(.013, .013, .42, 8).rotateZ(Math.PI / 2), MAT_FANT); cintre.position.copy(CINTRE); fantome.add(cintre);
+function pedaler(t) {
+  coureur.traverse(o => { if (o.isSkinnedMesh) o.skeleton.pose(); });
+  coureur.position.set(0, 0, 0); coureur.updateMatrixWorld(true);
+  const S = (v) => support.localToWorld(v.clone());
+  const bassin = os.pelvis, hanche = pos(os.thigh_l), assise = S(SELLE.clone().add(new THREE.Vector3(0, .09, -.02)));
+  coureur.position.copy(support.worldToLocal(assise.clone())).sub(support.worldToLocal(hanche.clone())).setX(0); coureur.updateMatrixWorld(true);
+  const cote = support.localToWorld(new THREE.Vector3(1, 0, 0)).sub(support.getWorldPosition(new THREE.Vector3())).normalize();
+  const devant = support.localToWorld(new THREE.Vector3(0, 0, 1)).sub(support.getWorldPosition(new THREE.Vector3())).normalize();
+  // le buste penché (~45°), les vertèbres se partagent le geste, la tête se relève pour regarder la route
+  tournerMonde(bassin, cote, .66); tournerMonde(os.spine_01, cote, .15); tournerMonde(os.spine_02, cote, .12); tournerMonde(os.spine_03, cote, .08);
+  tournerMonde(os.neck_01, cote, -.42); tournerMonde(os.head, cote, -.45);
+  const ang = t * 85 / 60 * Math.PI * 2;
+  [["l", 0], ["r", Math.PI]].forEach(([c, dec], i) => {
+    const a = ang + dec, px = c === "l" ? .1 : -.1;
+    const ped = PEDALIER.clone().add(new THREE.Vector3(px, -Math.cos(a) * MANIV, Math.sin(a) * MANIV));
+    manivelles[i].position.copy(PEDALIER).setX(px * .75); manivelles[i].rotation.x = -a + Math.PI / 2 + Math.PI; pedales[i].position.copy(ped);
+    const cheville = S(ped.clone().add(new THREE.Vector3(0, .085, -.07 - .02 * Math.sin(a))));
+    deuxOs(os["thigh_" + c], os["calf_" + c], os["foot_" + c], cheville, devant.clone().add(new THREE.Vector3(0, .25, 0)));
+    aligner(os["foot_" + c], os["ball_" + c], S(ped.clone().add(new THREE.Vector3(0, .03, .05))));
+    const main = S(CINTRE.clone().add(new THREE.Vector3(c === "l" ? .2 : -.2, .0, .02)));
+    deuxOs(os["upperarm_" + c], os["lowerarm_" + c], os["hand_" + c], main, cote.clone().multiplyScalar(c === "l" ? 1 : -1).add(new THREE.Vector3(0, -.6, 0)));
+  });
+}
+
+/* ---------- le doigt : tourner (avec de l'élan), deux doigts ou double toucher pour le visage ---------- */
+let yaw = .35, vit = 0, zoom = 0, zoomVise = 0, doigts = new Map(), dernierToucher = 0, repos = 0, pinch0 = 0, zoom0 = 0;
+const el = renderer.domElement;
+el.addEventListener("pointerdown", e => { doigts.set(e.pointerId, { x: e.clientX, t: performance.now() }); repos = 0; vit = 0;
+  if (doigts.size === 2) { const [a, b] = [...doigts.values()]; pinch0 = Math.abs(a.x - b.x) + 1; zoom0 = zoomVise; }
+  const now = performance.now(); if (doigts.size === 1 && now - dernierToucher < 300) zoomVise = zoomVise > .5 ? 0 : 1; dernierToucher = now;
+  document.getElementById("astuce").style.opacity = 0; });
+el.addEventListener("pointermove", e => { const d = doigts.get(e.pointerId); if (!d) return;
+  if (doigts.size === 1) { const dx = e.clientX - d.x, dt = Math.max(1, performance.now() - d.t); yaw += dx * .008; vit = dx * .008 / dt * 1000; }
+  d.x = e.clientX; d.t = performance.now();
+  if (doigts.size === 2) { const [a, b] = [...doigts.values()]; zoomVise = Math.max(0, Math.min(1, zoom0 + (Math.abs(a.x - b.x) - pinch0) / 300)); } });
+const lacher = e => { doigts.delete(e.pointerId); };
+el.addEventListener("pointerup", lacher); el.addEventListener("pointercancel", lacher);
+el.addEventListener("wheel", e => { zoomVise = Math.max(0, Math.min(1, zoomVise - e.deltaY / 800)); });
+addEventListener("pointerup", () => { const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: "hide" }).catch(() => {}); });
+
+/* ---------- les boutons ---------- */
+function boutons() {
+  const B = document.getElementById("boutons"); B.innerHTML = "";
+  const ajouter = (txt, on, f) => { const b = document.createElement("button"); b.textContent = txt; if (on) b.className = "on"; b.onclick = e => { e.stopPropagation(); f(); }; B.appendChild(b); };
+  ajouter("Attente", mode === "attente", () => choisirMode("attente"));
+  ajouter("Pédaler (calculé)", mode === "pedaler", () => choisirMode("pedaler"));
+  ajouter("Pose de référence", mode === "repos", () => choisirMode("repos"));
+  [["proche", "De près"], ["loin30", "Version 30 m"], ["loin100", "Version 100 m"]].forEach(([v, t]) => ajouter(t, version === v, () => choisirVersion(v)));
+}
+
+/* ---------- la boucle, le plafond d'images, la mesure (comme riviere/da/index.html) ---------- */
+const hud = document.getElementById("hud"), horloge = new THREE.Clock();
+let last = performance.now(), prec = 0, tHud = 0, t = 0; const inter = [];
+let bancT0 = 0; const bancDebut = performance.now() + 4000;
+if (P.get("tour")) zoomVise = 0;
+function boucle(now) {
+  requestAnimationFrame(boucle);
+  if (IPS < 59 && now - prec < 1000 / IPS - 4) return;
+  const dt = Math.min(.1, (now - last) / 1000); inter.push(now - last); if (inter.length > 60) inter.shift(); last = now; prec = now; t += dt;
+  if (!doigts.size) { yaw += vit * dt; vit *= Math.pow(.06, dt); repos += dt; if (repos > 4 || P.get("tour")) yaw += dt * .35 * Math.min(1, (repos - 4) / 2 + (P.get("tour") ? 1 : 0)); }
+  support.rotation.y = yaw;
+  zoom += (zoomVise - zoom) * (1 - Math.pow(.02, dt));
+  if (coureur) {
+    if (mixer) mixer.update(dt);
+    if (mode === "pedaler") pedaler(t);
+  }
+  const visee = new THREE.Vector3(0, 1.08 + zoom * .66, 0), dist = 4.6 - zoom * 3.45;
+  camera.position.set(0, visee.y + .12 - zoom * .14, dist); camera.lookAt(visee);
+  renderer.render(scene, camera);
+  if (BANC && now > bancDebut) {
+    if (!bancT0) { bancT0 = now; window.__bancI = []; } else window.__bancI.push(dt * 1000);
+    if (now - bancT0 > BANC * 1000 && !window.__banc) { const I = window.__bancI.slice().sort((a, b) => a - b), n = I.length, moy = I.reduce((a, b) => a + b, 0) / n;
+      window.__banc = { page: "vestiaire", ips: +(1000 / moy).toFixed(1), ms_moy: +moy.toFixed(1), p95: +I[Math.floor(n * .95)].toFixed(1),
+        retard_pct: +(100 * I.filter(v => v > 1000 / Math.min(IPS, 58) * 1.5).length / n).toFixed(1), triangles: renderer.info.render.triangles,
+        ecran: [renderer.domElement.width, renderer.domElement.height] }; } }
+  if (now - tHud > 500) { tHud = now; const m = inter.reduce((a, b) => a + b, 0) / inter.length;
+    hud.innerHTML = `${(1000 / m).toFixed(0)} images/s<br>coureur ${triangles} triangles<br>image ${(renderer.info.render.triangles / 1000).toFixed(1)} k triangles`; }
+}
+requestAnimationFrame(boucle);
+</script>
+</body>
+</html>

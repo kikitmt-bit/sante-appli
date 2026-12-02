@@ -27,7 +27,7 @@ def adb(*a):
 
 def preparer():
     adb("forward", f"tcp:{PORT}", "localabstract:chrome_devtools_remote")
-    adb("reverse", "tcp:8780", "tcp:8780")
+    adb("reverse", "tcp:8780", "tcp:" + os.environ.get("PORT_PC", "8780"))   # (2/12) PORT_PC : le serveur d'essai du PC tourne sur une autre porte (l'aperçu de Claude prend 8783 quand 8780 est occupée)
 
 
 def onglets():

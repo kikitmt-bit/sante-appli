@@ -647,7 +647,7 @@ function boucle(now) {
   requestAnimationFrame(boucle);
   if (IPS < 59 && now - prec < 1000 / IPS - 4) return;
   const dt = Math.min(.1, (now - last) / 1000); inter.push(now - last); if (inter.length > 60) inter.shift(); last = now; prec = now;
-  avancer(dt);
+  avancer(dt); placerPeloton(dt);
   if (SCENES.mer) SCENES.mer.material.uniforms.uT.value = now / 1000;
   dessiner(); nImg++;
   if (BANC && now > bancDebut) {
@@ -658,8 +658,32 @@ function boucle(now) {
   if (now - tHud > 500) { tHud = now; const m = inter.reduce((a, b) => a + b, 0) / inter.length;
     hud.innerHTML = `${S.nom} <small>· ${S.lieu}</small><br><small>${(1000 / m).toFixed(0)} images/s · ${(triangles / 1000).toFixed(0)} k triangles · ${NB_OBJ} objets</small>`; }
 }
+/* ---------- (2/12, étape 1 du personnage, velo/PERSONNAGE.md) le pire cas du peloton : &peloton=12 pose 12 copies du coureur de
+   l'atelier (velo/modeles/<&modele=coureur_brut>.glb, version &version=proche|loin30|loin100) tout près devant, chacune animée ---------- */
+const PELOTON = +(P.get("peloton") || 0), PELO = [];
+if (PELOTON) {
+  const charger = src => new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
+  const ex = "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/";
+  charger(ex + "loaders/GLTFLoader.js").then(() => charger(ex + "utils/SkeletonUtils.js")).then(() =>
+    new THREE.GLTFLoader().load("/velo/modeles/" + (P.get("modele") || "coureur_brut") + ".glb", g => {
+      monde.add(new THREE.HemisphereLight(new THREE.Color(...C.ambH), new THREE.Color(...C.ambB), S.ambK * 1.15));
+      const l = new THREE.DirectionalLight(new THREE.Color(...C.sun), S.soleilK * .95); l.position.copy(SOL).multiplyScalar(10); monde.add(l);
+      const mat = new THREE.MeshLambertMaterial({ vertexColors: true, skinning: true }), version = P.get("version") || "proche";
+      for (let i = 0; i < PELOTON; i++) {
+        const c = THREE.SkeletonUtils.clone(g.scene);
+        c.traverse(o => { if (o.isSkinnedMesh) { o.material = mat; o.frustumCulled = false; o.visible = o.name === version; } });
+        const mx = new THREE.AnimationMixer(c), a = mx.clipAction(g.animations[0]); a.play(); a.time = i * .7;
+        monde.add(c); PELO.push({ c, mx, d: 3.5 + (i >> 1) * 1.6, lat: (i & 1 ? -.45 : -1.95) + (i % 3) * .1 });
+      }
+      window.__pret = "ok";
+    }));
+}
+function placerPeloton(dt) {
+  for (const k of PELO) { const p = surRoute(dist + k.d), cap = Math.atan2(-p.tz, p.tx);
+    k.c.position.set(p.x - p.tz * k.lat, p.y, p.z + p.tx * k.lat); k.c.rotation.y = cap + Math.PI / 2; k.mx.update(dt); }
+}
 avancer(1 / 30); dessiner();
-window.__pret = "ok";
+if (!PELOTON) window.__pret = "ok";
 requestAnimationFrame(boucle);
 </script>
 </body>

@@ -10,7 +10,8 @@ frais() { for i in $(seq 1 150); do t=$(temp); case "$t" in ''|*[!0-9]*) ;; *) [
   echo "l'écran du vélo n'est pas descendu sous 42 °C en 25 min (dernière lecture : '${t}') : adb répond-il ? (adb connect $V)"; exit 1; }
 $A -s $V shell input keyevent KEYCODE_WAKEUP
 [ "$3" = "chaud" ] || frais   # frais : sinon le banc ment (« chaud » : pour mesurer exprès sur un écran qui a déjà chauffé)
-$A -s $V shell am start -a android.intent.action.VIEW -d "'http://localhost:8780/?$1&banc=20&ips=${2:-60}'" com.android.chrome > /dev/null; sleep 3
+case "$1" in /*) URL="http://localhost:8780$1&banc=20&ips=${2:-60}";; *) URL="http://localhost:8780/?$1&banc=20&ips=${2:-60}";; esac   # (2/12) « /velo/vestiaire/?propre=1 » : une autre page
+$A -s $V shell am start -a android.intent.action.VIEW -d "'$URL'" com.android.chrome > /dev/null; sleep 3
 python "$ICI/cdp.py" fermer dernier > /dev/null   # (jamais fermer le dernier onglet de test avant d'en avoir ouvert un autre : voir ouvrir.sh)
 sleep 3; $A -s $V shell input tap 1700 900; sleep 2
 python "$ICI/cdp.py" eval "JSON.stringify({plein: !!document.fullscreenElement, image: [canvas.width, canvas.height]})"

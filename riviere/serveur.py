@@ -8,7 +8,7 @@ import importlib
 import os
 import sys
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import page  # noqa: E402
@@ -37,6 +37,23 @@ class H(http.server.BaseHTTPRequestHandler):
             octets = (Path(__file__).resolve().parent / "da" / "index.html").read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(octets)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(octets)
+            return
+        if urlparse(self.path).path.startswith("/velo/"):  # (2/12) le nouveau jeu de vélo (dossier velo/ : vestiaire, modèles), fichiers servis tels quels
+            racine = (Path(__file__).resolve().parent.parent / "velo").resolve()
+            f = (racine / unquote(urlparse(self.path).path[len("/velo/"):])).resolve()
+            if f.is_dir():
+                f = f / "index.html"
+            if racine not in f.parents or not f.is_file():
+                self.send_error(404)
+                return
+            octets = f.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+                                              ".glb": "model/gltf-binary", ".json": "application/json"}.get(f.suffix, "application/octet-stream"))
             self.send_header("Content-Length", str(len(octets)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
