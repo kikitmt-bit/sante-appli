@@ -23,7 +23,9 @@ const planFS = (trottoir, paves, ombrage) => `${PORTEE_FS}
   uniform float uB0, uB1, uSombre, uPluie; uniform vec3 uBrume, uTeinte, uSoleil;
   varying vec3 vW, vN; varying float vZ, vT; varying vec2 vU;
   ${BRUIT_PLAN_FS}
-  void main() { vec2 p = vW.xz; float pres = 1. - smoothstep(16., 70., vZ), jn = 1. - smoothstep(14., 34., vZ), mo = 1. - smoothstep(26., 80., vZ); vec3 c;
+  float PX;   // (2/12, ⚑ de Kiki : les graviers du chemin scintillaient devant le vélo) la taille d'un pixel au sol, en mètres : un motif plus fin
+  float fin(float k) { return 1. - smoothstep(.5, 1., k * PX); }   // qu'un pixel s'efface vers sa couleur moyenne au lieu de clignoter d'une image à l'autre (k : cases par mètre)
+  void main() { vec2 p = vW.xz; PX = length(fwidth(p)); float pres = 1. - smoothstep(16., 70., vZ), jn = 1. - smoothstep(14., 34., vZ), mo = 1. - smoothstep(26., 80., vZ); vec3 c;
     if (vT < .5) { c = vec3(.37, .375, .39) * (.92 + .16 * vb(p / 7. + 4.)) * (1. + (.1 * h21(floor(p * 5.)) - .05) * pres); if (vb(p / vec2(11., 3.) + 9.) > .8) c *= .92; }
     else if (vT < 1.5) ${trottoir}
     else if (vT < 2.5) { float b = floor(vU.x); c = vec3(.89, .87, .83) * (.96 + .05 * h21(vec2(b, 1.))); if (fract(vU.x) < .04) c = mix(c, vec3(.55, .54, .51), .5 * jn); }
@@ -35,12 +37,12 @@ const planFS = (trottoir, paves, ombrage) => `${PORTEE_FS}
     else if (vT < 8.5) c = vec3(.60, .59, .57) * (.95 + .08 * vb(p * 1.3));
     else if (vT > 15.5) { float r = floor(vU.y / .42), x = vU.x / 1.15 + .5 * mod(r, 2.) + h21(vec2(r, 3.)) * .3; vec2 f = vec2(fract(x), fract(vU.y / .42)); float h = h21(vec2(floor(x), r)); c = mix(vec3(.70, .655, .575), vec3(.62, .575, .50), h) * (.95 + .1 * vb(vU * 1.7)); if (f.x < .035 || f.y < .09) c = mix(c, vec3(.44, .41, .36), .75 * jn);
       c = mix(c, vec3(.36, .40, .30), .75 * (1. - smoothstep(.06, .62, vU.y + (vb(vU * vec2(1.4, .6) + 5.) - .5) * .5))); if (vU.y > 1.1 && vb(vU * vec2(.35, .12) + 9.) > .74) c *= .9; }   // des assises de pierre, une frange d'algues au ras de l'eau
-    else if (vT > 13.5 && vT < 14.5) { float d = abs(vU.y - .45) + (vb(p * 1.3 + 3.) - .5) * .3 + (h21(floor(p * 8.)) - .5) * .16; if (d > .3) discard; c = mix(vec3(.56, .72, .34), vec3(.50, .66, .31), step(.5, vb(p / 2.1))) * (1. + (.12 * h21(floor(p * 7.)) - .06) * pres); }
+    else if (vT > 13.5 && vT < 14.5) { float d = abs(vU.y - .45) + (vb(p * 1.3 + 3.) - .5) * .3 + (h21(floor(p * 8.)) - .5) * .16 * fin(8.); if (d > .3) discard; c = mix(vec3(.56, .72, .34), vec3(.50, .66, .31), step(.5, vb(p / 2.1))) * (1. + (.12 * h21(floor(p * 7.)) - .06) * pres * fin(7.)); }
     else if (vT > 11.5) { c = mix(vec3(.735, .475, .395), vec3(.70, .445, .37), step(.55, vb(p / 4. + 3.))) * (1. + (.09 * h21(floor(p * 6.)) - .045) * pres); if (vT > 12.5 && vT < 13.5) c *= .97; else if (vT < 12.5 && vU.y > -.11) c = mix(c, vec3(.93, .92, .88), .9); }
-    else if (vT > 9.5) { float n = vb(p / 1.3 + 3.), m = vb(p / 5. + 1.), g = h21(floor(p * 7.)), bord = vT > 10.5 ? -1. : vU.y + (vb(p * 1.1 + 8.) - .5) * .55 + (h21(floor(p * 8.)) - .5) * .34; if (bord > .1) discard;
-      c = mix(vec3(.745, .60, .425), vec3(.69, .545, .375), smoothstep(.4, .62, m)) * (.95 + .1 * n) * (1. + (.09 * g - .045) * pres); c = mix(c, vec3(.545, .425, .30), .42 * vU.x); c = mix(c, c * vec3(.86, .9, .78), smoothstep(-.5, .05, bord));
-      float cl = h21(floor(p * 13.) + 5.); if (cl > .985) c *= mix(1., .8, pres); else if (cl < .012) c = mix(c, vec3(.78, .72, .64), .6 * pres);   // des cailloux
-      float f = h21(floor(p * 11.) + 17.); if (vU.x > .5 && f > .955) c = mix(c, f > .978 ? vec3(.76, .48, .22) : vec3(.60, .55, .27), .7 * pres); }   // dans un bois : la terre plus sombre, des feuilles tombées
+    else if (vT > 9.5) { float n = vb(p / 1.3 + 3.), m = vb(p / 5. + 1.), g = h21(floor(p * 7.)), bord = vT > 10.5 ? -1. : vU.y + (vb(p * 1.1 + 8.) - .5) * .55 + (h21(floor(p * 8.)) - .5) * .34 * fin(8.); if (bord > .1) discard;
+      c = mix(vec3(.745, .60, .425), vec3(.69, .545, .375), smoothstep(.4, .62, m)) * (.95 + .1 * n) * (1. + (.09 * g - .045) * pres * fin(7.)); c = mix(c, vec3(.545, .425, .30), .42 * vU.x); c = mix(c, c * vec3(.86, .9, .78), smoothstep(-.5, .05, bord));
+      float cl = h21(floor(p * 13.) + 5.); if (cl > .985) c *= mix(1., .8, pres * fin(13.)); else if (cl < .012) c = mix(c, vec3(.78, .72, .64), .6 * pres * fin(13.));   // des cailloux
+      float f = h21(floor(p * 11.) + 17.); if (vU.x > .5 && f > .955) c = mix(c, f > .978 ? vec3(.76, .48, .22) : vec3(.60, .55, .27), .7 * pres * fin(11.)); }   // dans un bois : la terre plus sombre, des feuilles tombées
     else c = vec3(.44, .445, .455) * (.95 + .08 * vb(p / 5.)) * (1. + (.08 * h21(floor(p * 5.)) - .04) * pres);
     c *= vN.y > .5 ? ${ombrage} : vT > 15.5 ? .84 + .2 * max(0., dot(vN, uSoleil)) : .78 + .22 * max(0., dot(vN, uSoleil));
     ${EFFETS.ombres ? "c *= mix(vec3(1.), vec3(.64, .68, .76), ombreEn(vW, vec3(0., 1., 0.), vZ));" : ""}
@@ -48,7 +50,7 @@ const planFS = (trottoir, paves, ombrage) => `${PORTEE_FS}
     gl_FragColor = vec4(mix(c * uSombre * uTeinte, uBrume, smoothstep(uB0, uB1, vZ) * .94), 1.); }`;   // (étape 13) le même pour une ville libre (zone_dessin.js) : son trottoir uni, ses pentes prennent la lumière
 const PLAN_DALLES = "{ vec2 g = p / 1.25, f = fract(g); float hp = h21(floor(g) + 31.); c = mix(vec3(.824, .804, .761), vec3(.788, .769, .725), mix(.38, step(.62, hp), mo)) * (.97 + .05 * mix(.5, hp, mo)); if (f.x < .05 || f.y < .05) c = mix(c, vec3(.671, .651, .608), .85 * jn); }";   // le trottoir d'une ville à angles droits : de grandes dalles
 const PLAN_FS = planFS(PLAN_DALLES, "p * vec2(1.5, 1.9)", "1.");
-const MAT_PLAN = PLAN ? new THREE.ShaderMaterial({uniforms: Object.assign({uSoleil: {value: SOLEIL}}, COMMUNS, EFFETS.ombres ? PORTEE_U : null, BRUIT_PLAN_U), vertexShader: PLAN_VS, fragmentShader: PLAN_FS, side: THREE.DoubleSide}) : null;
+const MAT_PLAN = PLAN ? new THREE.ShaderMaterial({uniforms: Object.assign({uSoleil: {value: SOLEIL}}, COMMUNS, EFFETS.ombres ? PORTEE_U : null, BRUIT_PLAN_U), vertexShader: PLAN_VS, fragmentShader: PLAN_FS, side: THREE.DoubleSide, extensions: {derivatives: true}}) : null;
 
 /* la piste posée sur un plan ne se dessine pas : seulement l'ombre du coureur sous ses pattes (le même calcul que celle de la terre : surfaces.js) */
 if (PLAN) SURFACES.libre = {liquide: false, monture: "coureur", poussiere: "#D0CBC0", materiau: new THREE.ShaderMaterial({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, side: THREE.DoubleSide,
