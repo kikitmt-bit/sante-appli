@@ -1099,9 +1099,21 @@ Pas fait, mesuré (à reprendre si l'étape 4, le décor proche plus net, manque
   sur le PC (SwiftShader), 2 à 6 % de « petits cailloux clairs » au lieu de 1,2 % voulus et aucun caillou sombre ; **sur la carte graphique du vélo,
   le chemin de terre de la digue sortait lisse, beige-gris, sans grain et à bords nets** (sol de `vT` 10-11 : bords effilochés et cailloux
   perdus). Le hasard-texture donne les bonnes proportions partout : le chemin est maintenant brun, grenu, aux bords effilochés, comme sur PC et
-  tablette ; l'asphalte et les trottoirs de la ville se ressemblent avant / après. **D'autres shaders utilisent le même hasard par sinus**
-  (`surfaces.js` : pistes, eau ; `h21` des fenêtres de `MAT_MONDE` ; `sprites.js` ; `ambiance.js`) : sur le vélo ils sont peut-être dégradés
-  eux aussi, et plus chers qu'il ne faut ; à regarder si un sol ou une eau y paraît trop lisse.
+  tablette ; l'asphalte et les trottoirs de la ville se ressemblent avant / après.
+- **Le défaut, mesuré (2/12, `riviere/outils/hasard_gpu.js`, un petit programme de test qui tourne sur n'importe quelle carte graphique)** : **la
+  carte graphique du vélo (Mali-G52 MC2) renvoie 0 pour tout sinus dont l'argument dépasse ~500 000** : le hasard par sinus y est parfait près de
+  l'origine (1,7 % sous 0,012, 1,4 % au-dessus de 0,985, 256 valeurs distinctes jusqu'à 1 000 cases), puis **une seule valeur, 0, à partir de
+  2 000 cases** (l'argument vaut 127,1 x + 311,7 z). Le monde de nos circuits fait plusieurs centaines de mètres et les shaders indexent des cases
+  de 20 cm à 1,5 m, parfois le long de la rivière (jusqu'à 6 000 cases) : tout ce qui en dépend était dégradé sur le vélo au-delà de quelques
+  centaines de mètres de l'origine ou du départ de la rivière. **L'eau** sortait en mosaïque chargée de carreaux clairs (chaque case passait le test
+  « hasard < seuil » : reflets, filets de courant et flocons partout) au lieu d'une eau bleue calme aux rides et reflets clairsemés, aux ronds de
+  pluie et à la ligne d'écume propre du bord ; les routes y perdaient leurs graviers, les chutes d'eau et les mares de `MAT_MONDE` leurs étincelles.
+  **Corrigé sur l'écran léger seulement** (`H21_GLSL` de rendu.js, utilisé par `MAT_MONDE`, l'eau, la route et la bande de rue de surfaces.js) : un
+  hasard sans sinus (Hoskins : produits et parties fractionnaires, juste jusqu'à ~1e5), qui garde un hasard différent pour une entrée décalée
+  d'une fraction (les reflets s'allument par phases) ; le texte des shaders du PC et de la tablette est identique à avant (empreinte de texte de
+  tous les matériaux). Le ciel (étoiles : petits nombres) et la fumée gardent le sinus. **À vérifier sur la tablette si on veut être sûr
+  qu'elle n'a pas le même défaut** : ouvrir une page qui exécute `hasard_gpu.js` (aucune donnée) ; si une seule valeur sort à 2 000 cases ou plus,
+  mettre `LEGER` à vrai pour `H21_GLSL` aussi là-bas.
 - **4b : la finesse** : `FINESSE.cran` part de 0 sur l'écran léger aussi (`rendu.js`) : **monde en 540 pixels de haut en plein écran** (1,5 fois plus fin
   qu'avant), **héros net à 1080** (`NET.k` = 2 : le plafond de 760 pixels passe à 1 100 dès que le monde fait 480 ou plus ; à 360 il reste à 760,
   héros à 720) : le monde fait pile ×2 sur l'écran, le cycliste ×1. Le régulateur (`regler`, jeu.js), seulement sur l'écran léger : la finesse

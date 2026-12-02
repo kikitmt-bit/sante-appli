@@ -67,7 +67,7 @@ const EAU_FS = `${PORTEE_FS} ${EFFETS.eau ? "varying vec3 vFlot;" : ""} ${ABRI_P
   #ifdef PARSOMMET
   varying vec3 vC1, vC2, vCl, vRe, vEcu; varying float vLuit;
   #endif
-  float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }${BRUIT_GLSL}
+  ${H21_GLSL}${BRUIT_GLSL}
   float lelong(float a, float b) { float d = a - b; return uLong > 0. ? mod(d + uLong * .5, uLong) - uLong * .5 : d; }   // de b à a le long de la piste (une boucle se referme)
   void main() {
   #ifdef PARSOMMET
@@ -133,7 +133,7 @@ const OMBRE_U = {uOmbre: {value: new THREE.Vector3(0, 0, 0)}};   // l'ombre de t
 const ROUTE_FS = `${PORTEE_FS} ${ABRI_PISTE ? "varying float vAbri;" : ""}
   uniform float uT, uB0, uB1, uSombre, uMode, uPluie, uVoie; uniform vec3 uC1, uC2, uBordC, uLigne, uBrume, uTeinte, uOmbre; uniform vec4 uNag;
   varying vec3 vW; varying float vZ, vBord, vPente, vVoie; varying vec2 vSU, vEc;
-  float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }${BRUIT_GLSL}
+  ${H21_GLSL}${BRUIT_GLSL}
   void main() { vec2 p = vW.xz; float prox = 1. - smoothstep(45., 150., vZ);
     vec2 q = floor(p * 3.) / 3.;
     float n = sin(q.x * .9 + sin(q.y * .7) * 2.) * sin(q.y * 1.1 + q.x * .3);
@@ -197,7 +197,7 @@ SURFACES.trottoir = {materiau: matRoute(...(TERRES.trottoir || ["#D2CDC2", "#C9C
 const BANDE_FS = `${PORTEE_FS} ${ABRI_PISTE ? "varying float vAbri;" : ""}
   uniform float uB0, uB1, uSombre, uPluie; uniform vec3 uBrume, uTeinte;
   varying vec3 vW; varying float vZ, vBord, vPente, vVoie; varying vec2 vSU, vEc;
-  float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  ${H21_GLSL}
   float vb(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
   vec3 dalles(vec2 q, float jn) { vec2 g = q / vec2(1.2, 1.3), f = fract(g); float hp = h21(floor(g) + 31.);
     vec3 c = mix(vec3(.824, .804, .761), vec3(.788, .769, .725), step(.62, hp)) * (.97 + .05 * hp);

@@ -44,7 +44,7 @@ def onglets():
 
 def onglet_jeu():
     L = onglets()
-    for cle in ("localhost:8780/?", "pathetico"):   # le serveur d'essai d'abord (pas la page garée « /mesures.js »), puis le vrai jeu
+    for cle in ("localhost:8780/?", "localhost:8780/", "pathetico"):   # le serveur d'essai d'abord, puis sa page garée « /mesures.js » (rien n'y dessine), puis le vrai jeu (qu'on ne touche qu'à défaut)
         for o in L:
             if cle in o.get("url", ""):
                 return o

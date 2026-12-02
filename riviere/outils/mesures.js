@@ -186,6 +186,12 @@
       if (POST.petit && k > 1) { cible2 = new THREE.WebGLRenderTarget(NET.w, NET.h, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false}); POST.copie.uniforms.tC.value = cible2.texture; } }
     return [NET.w, NET.h, NET.k, canvas.width, canvas.height];
   };
+  /* le hasard sans sinus (Hoskins : que des produits et des parties fractionnaires, juste jusqu'à ~1e5) sur d'autres matériaux : l'eau, la route, le monde */
+  const HOSKINS = "float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }";
+  const parNom = nom => [...parMat.keys()].filter(m => parMat.get(m).noms.has(nom));
+  const hashDe = ms => () => new Map(ms.map(m => [m, Object.assign(m.clone(), {uniforms: m.uniforms, fragmentShader: m.fragmentShader.replace(/float h21\(vec2 p\) \{[^}]*\}/, HOSKINS)})]));
+  M.e_hash = hashDe(parNom("eau")); M.r_hash = hashDe(parNom("piste")); M.m_hash = hashDe([MAT_MONDE]);
+  M.e_ancien = () => new Map(parNom("eau").map(m => [m, m.clone()]));   // (le même, recompilé : sert de témoin)
   const EN = {finesse: [() => { FINESSE.cran++; tailleEcran(); }, () => { FINESSE.cran--; tailleEcran(); }]};
   for (const k in M) EN[k] = [() => { EN[k].fin = remplacer(M[k]()); }, () => EN[k].fin()];
   EN.avant4 = [() => { EN.z_ancien[0](); __finesse(360, 2); }, () => { EN.z_ancien[1](); __finesse(0); }];   // le rendu d'avant l'étape 4 du vélo : monde en 360, héros à 720, hasard par sinus

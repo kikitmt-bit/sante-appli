@@ -38,6 +38,12 @@ const DETAIL = (() => { const N = 64, c = toile(N, N), x = c.getContext("2d"), i
     d[k] = r * 255; d[k + 1] = g * 255; d[k + 2] = b * 255; d[k + 3] = 255; }
   x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; })();
 
+/* (2/12) le hasard des shaders du monde. La carte graphique du vélo (Mali-G52) renvoie 0 pour tout sinus dont l'argument dépasse ~500 000
+   (riviere/outils/hasard_gpu.js) : un hasard par sinus y est donc constant dès ~2 000 cases de l'origine, et l'eau, les routes, les chutes d'eau
+   perdaient leurs reflets, leurs graviers, leurs flocons (l'eau sortait en mosaïque de carreaux clairs). Sur l'écran léger : un hasard sans sinus
+   (Hoskins : des produits et des parties fractionnaires, juste jusqu'à ~1e5) ; ailleurs : celui d'avant, au caractère près (le texte des shaders
+   du PC et de la tablette ne change pas). Le sol de la ville a le sien, une texture (plan_dessin.js : BRUIT_PLAN). */
+const H21_GLSL = LEGER ? "float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }" : "float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }";
 /* ---- le rendu plus réaliste (REEL de depart.js, 18/11) : deux bouts de shader partagés, vides quand l'interrupteur est éteint ----
    BRUIT_GLSL : un bruit doux (des taches) ; LUMIERE_GLSL : la lumière douce, le ciel bleu d'en haut et le soleil chaud (lumiere(normale, ombre)).
    Une face à plat au soleil reçoit la même lumière qu'avant (~1) : la route, qui n'a pas d'éclairage, ne jure pas avec l'herbe d'à côté. */
@@ -66,7 +72,7 @@ const MATIERES_GLSL = `
 const MONDE_U = Object.assign({uDetail: {value: DETAIL}, uSoleil: {value: SOLEIL}, uLp: {value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, -999, 0, 1))}, uLc: {value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3())}}, COMMUNS, EFFETS.vent ? VENT_U : null, EFFETS.ombres ? PORTEE_U : null);
 const mondeFS = ombres => `${ombres ? PORTEE_FS : ""}
     uniform sampler2D uDetail; uniform vec3 uSoleil, uBrume, uTeinte, uLueur; uniform float uB0, uB1, uSombre, uT, uNuit, uNeige; uniform vec4 uLp[6]; uniform vec3 uLc[6]; varying vec3 vC, vN, vW; varying float vM, vZ;
-    float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }${BRUIT_GLSL}${LUMIERE_GLSL}
+    ${H21_GLSL}${BRUIT_GLSL}${LUMIERE_GLSL}
     vec3 eclaire(vec3 n) {   // les lumières proches (cristaux, lanternes, lampadaires la nuit) éclairent ce qui les entoure, en paliers
       vec3 l = vec3(0.); for (int i = 0; i < 6; i++) { vec3 d = uLp[i].xyz - vW; float r = length(d), a = 1. - r / uLp[i].w; if (a <= 0.) continue;
         a = a * a * (.4 + .6 * max(dot(n, d / max(r, .001)), 0.)); l += uLc[i] * floor(a * 6. + .5) / 6.; }

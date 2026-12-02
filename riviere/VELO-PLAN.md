@@ -231,5 +231,5 @@ un essai trop lent à faire). L'atelier ADB et une conversation par étape compt
   seulement ; PC et tablette inchangés : shaders identiques). **Au passage : sur la carte graphique du vélo, l'ancien hasard par sinus était
   dégradé** : le chemin de terre de la digue sortait lisse et beige-gris ; il est maintenant brun, grenu, aux bords effilochés (comme sur PC).
   Le régulateur baisse la finesse à 360 (héros 720) sous 26,4 images/s pendant 3 s. Avant / après : `riviere/outils/planches/velo-etape4-*.png`
-  (hors dépôt). Pas fait : le monde en 720 (34 images/s au pire endroit), le hasard par sinus des autres shaders. Détail : `riviere/MOTEUR.md`.
+  (hors dépôt). **Suite, le même jour : l'eau.** La carte graphique du vélo renvoie 0 pour tout sinus d'argument > ~500 000 (`riviere/outils/hasard_gpu.js`) : le hasard par sinus est constant dès ~2 000 cases ; l'eau sortait en mosaïque de carreaux clairs, les routes sans graviers. Un hasard sans sinus (`H21_GLSL`, rendu.js) sur l'écran léger : eau calme, rides et reflets clairsemés, écume propre (PC et tablette : shaders identiques). Pas fait : le monde en 720 (34 images/s au pire endroit). Détail : `riviere/MOTEUR.md`.
 - Étapes 3 à 6 : à faire. Prochaine : l'étape 3 (l'écran d'accueil du vélo).
