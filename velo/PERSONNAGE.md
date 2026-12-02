@@ -197,6 +197,33 @@ traverse), un coureur habillé reste un seul dessin.
   `getWorldPosition` recalcule toute la chaîne des parents à chaque lecture : lire `matrixWorld` (le processeur du vélo passait de 93
   à 72 %) ; `skeleton.pose()` inverse chaque matrice (et une fois par version) : garder la pose de repos et la recopier.
 
+### Étape 4 : les mouvements (2/12)
+Tout est calculé par le jeu à chaque image (`velo/jeu/coureur.js`), d'après la biomécanique du cyclisme (aucune image copiée) : pas
+de film d'animation à jouer, donc les mouvements suivent toujours la vraie cadence, la vraie pente et le vrai vélo.
+- **`e.poser(dt, o)`**, `o` = `{ cadence (tr/min ; 0 = roue libre), vitesse (m/s ; ~0 = pied à terre), pente (0,08 = 8 %), effort
+  (0 à 1, sinon tiré de la pente), virage (inclinaison voulue en radians, + = à gauche), mains ("cocottes" | "haut" | "bas", sinon
+  choisies seules), danse (sinon décidée seule) }`. Chaque état se fond dans le suivant en ~0,3 s.
+  - **Assis** : hanches 9 cm au-dessus de la selle, buste penché juste assez (poignets derrière les cocottes à 92 % de la longueur des
+    bras), cheville qui joue, bassin qui roule ; avec l'effort, le souffle s'accélère et les épaules roulent.
+  - **Danseuse** (pente > 6 % ou effort > 0,92) : hanches à peine au-dessus de la selle et 27 cm devant (au-dessus du pédalier), coudes
+    plus pliés (78 %), le vélo balance de ±8,5° sous le coureur, du côté opposé à la jambe qui pousse ; cadence ~68.
+  - **Roue libre** (cadence < 8) : pédales qui se mettent à plat, mains en bas du cintre, buste plus bas.
+  - **Mains** : en bas du cintre en descente et au-delà de 13 m/s, en haut du cintre dans les côtes assis (pente > 4,5 %), sinon cocottes.
+  - **Virage** : le vélo et le coureur penchent ensemble autour de la ligne des roues (`e.pivot`), la tête garde l'horizon.
+  - **Arrêt** (vitesse < 0,35 m/s) : pied gauche posé à plat à côté du vélo, vélo penché de 9° à gauche, debout devant la selle,
+    pédale droite en haut devant pour repartir ; le départ défait tout cela.
+  - **Coup d'œil** : de temps en temps (toutes les 9 à 25 s), il regarde derrière son épaule gauche.
+- **À pied, `e.aPied(dt)`** : l'animation « attente » (faite dans Blender) + des gestes calculés par-dessus, `e.jouer("montre" |
+  "boire" | "etirer")` ; `e.auto = true` : il les enchaîne seul (un toutes les ~5 s). Le bidon de « boire » est un petit objet du jeu.
+- **Vestiaire** : boutons À pied / Sur son vélo / Démo, les situations (Tranquille, À fond, Danseuse, Roue libre, Virages, Arrêt) et les
+  gestes ; `?anim=velo&situation=danseuse`, `?demo=1`. **Col de la DA** : `&heros=coureur` met le grimpeur à la place du cycliste en
+  tubes (danseuse dans les côtes, roue libre dans les descentes, il penche dans les virages) ; `window.__arret = true` l'arrête.
+- **Pièges vus** : en danseuse, des hanches 20 cm au-dessus de la selle tendaient trop les jambes et couchaient le buste (vrai : à
+  peine plus haut que la selle, mais bien devant) ; un os que l'animation d'attente ne touche pas (`spine_02`) gardait d'une image à
+  l'autre la rotation d'un geste et s'y empilait (l'étirement pliait le coureur en deux) : remis au repos à chaque image ; le panneau
+  de Claude tourne à ~1 image/s, les fondus y semblent lents : pour vérifier une pose, simuler quelques secondes d'un coup (`e.poser`
+  en boucle) puis regarder.
+
 ## Les règles
 - Une conversation par étape ; vidéo et mesure sur le vrai vélo, jamais seulement sur le PC.
 - Règle d'arrêt : 3 essais ratés sur une idée → on la note ici et on en parle à Kiki.
@@ -238,6 +265,16 @@ traverse), un coureur habillé reste un seul dessin.
   `velo/planches/velo-route-planche.jpg`, `velo-route-vestiaire.mp4`, `velo-route-peloton.mp4`. Pas encore vu par Kiki.
   Pour plus tard : des rayons « flous » quand la roue tourne vite (phase vitesse), plusieurs cadres et couleurs à gagner (même fiche,
   `velo/atelier/velos/`), gagner encore du temps de calcul si le peloton grossit (poses calculées sans remises à jour intermédiaires).
+- **Étape 4 faite (2/12)** : les mouvements (mode d'emploi plus haut, « Étape 4 ») : assis selon l'effort, danseuse (le vélo balance
+  sous lui), roue libre (pédales à plat, mains en bas), mains qui changent de place, virages (il penche avec le vélo), arrêt pied à
+  terre et départ, coup d'œil derrière l'épaule ; au vestiaire, regarder sa montre, boire au bidon, s'étirer, enchaînés seuls. Le
+  grimpeur roule dans le col de la DA à la place du cycliste en tubes (`&heros=coureur`). Mesuré sur l'écran du vélo : vestiaire en
+  démo **29,1 images/s à 30** (aucune image en retard) ; col, **le grimpeur + 4 coureurs à vélo** (le maximum de Kiki) : **29,0 à 30**
+  (0,3 % en retard), **43,0 sans plafond** (23,2 ms : 10 ms libres, la marge de 30 % y est). Films (hors dépôt) :
+  `velo/planches/mouvements-velo.mp4` (toutes les situations, de trois-quarts), `mouvements-vestiaire.mp4` (les gestes),
+  `mouvements-col.mp4` (vu du jeu, avec un arrêt pied à terre puis le départ), planches `mouvements-*.jpg`. Pas encore vu par Kiki.
+  Pour plus tard : boire en roulant (le bidon du vélo à la main), ajuster son casque (quand il en aura un, étape 5), la vitesse et la
+  cadence lues sur le vrai vélo (le jeu).
 
 ### Mesures de l'étape 1 (écran du vélo, 1920 × 1080, écran frais < 42 °C au départ, banc de 20 s)
 | Page | Sans plafond | À 30 images/s |

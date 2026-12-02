@@ -29,7 +29,7 @@
 <script>
 /* Le vestiaire du nouveau jeu de vélo (velo/PERSONNAGE.md, étape 1) : le coureur sur un podium, dans la lumière « Grand Air »
    (riviere/VELO-DA.md, scène 1 « petit matin »), qu'on fait tourner du doigt. three.js r128, modèle .glb de velo/atelier/.
-   Adresse (serveur d'essai : python riviere/serveur.py) : /velo/vestiaire/?modele=grimpeur&velo=velo_route&propre=1&ips=60&banc=20&anim=velo|attente&version=loin30&tour=1 */
+   Adresse (serveur d'essai : python riviere/serveur.py) : /velo/vestiaire/?modele=grimpeur&velo=velo_route&propre=1&ips=60&banc=20&anim=velo|attente&situation=danseuse&demo=1&version=loin30&tour=1 */
 "use strict";
 const P = new URLSearchParams(location.search);
 const MODELE = P.get("modele") || "grimpeur", IPS = +(P.get("ips") || 30), BANC = +(P.get("banc") || 0);
@@ -118,11 +118,30 @@ const support = new THREE.Group(); support.position.y = .14; scene.add(support);
 let E = null, version = P.get("version") || "proche", mode = { pedaler: "velo" }[P.get("anim")] || P.get("anim") || "attente", triangles = 0;
 const MAT_COUREUR = Coureur.MATERIAU;
 if (!PLANCHE) Coureur.equipage({ coureur: MODELE, velo: P.get("velo") || "velo_route" }).then(e => {
-  E = e; support.add(e.groupe); choisirVersion(version); choisirMode(mode); window.__pret = "ok";
+  E = e; support.add(e.groupe); E.auto = demo; choisirVersion(version); choisirMode(mode); window.__pret = "ok";
 }).catch(() => { document.getElementById("hud").textContent = "modèle introuvable : " + MODELE; window.__pret = "erreur"; });
 function compter(racine) { let n = 0; racine.traverse(o => { if (o.isSkinnedMesh && o.visible) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); return n; }
 function choisirVersion(v) { version = v; E.version(v); triangles = compter(E.groupe); boutons(); }
-function choisirMode(m) { mode = m; boutons(); }
+function choisirMode(m) { mode = m; if (E) E.auto = demo; boutons(); }
+// (étape 4) les situations à vélo, pour voir chaque mouvement ; « Démo » les enchaîne (et, à pied, il fait ses gestes de lui-même)
+const SITUATIONS = {
+  tranquille: { nom: "Tranquille", o: { cadence: 82, vitesse: 7, effort: .3 } },
+  effort: { nom: "À fond", o: { cadence: 96, vitesse: 11, effort: .88 } },
+  danseuse: { nom: "Danseuse", o: { cadence: 70, vitesse: 4.5, pente: .08, effort: .95 } },
+  libre: { nom: "Roue libre", o: { cadence: 0, vitesse: 14, pente: -.05 } },
+  virage: { nom: "Virages", o: { cadence: 85, vitesse: 9 } },
+  arret: { nom: "Arrêt", o: { cadence: 0, vitesse: 0 } },
+};
+const DEMO = ["tranquille", "effort", "danseuse", "libre", "virage", "arret", "tranquille"];
+let situation = P.get("situation") || "tranquille", demo = !!P.get("demo"), tSit = 0;
+function choisirSituation(k) { situation = k; demo = false; tSit = 0; if (E) E.auto = false; boutons(); }
+function parametres(dt) {
+  tSit += dt;
+  if (demo && tSit > 5) { tSit = 0; situation = DEMO[(DEMO.indexOf(situation) + 1) % DEMO.length]; boutons(); }
+  const o = Object.assign({}, SITUATIONS[situation].o);
+  if (situation === "virage") o.virage = .32 * Math.sin(tSit * 1.1);
+  return o;
+}
 
 /* ---------- le doigt : tourner (avec de l'élan), deux doigts ou double toucher pour le visage ---------- */
 let yaw = .35, vit = 0, zoom = 0, zoomVise = 0, doigts = new Map(), dernierToucher = 0, repos = 0, pinch0 = 0, zoom0 = 0;
@@ -146,6 +165,9 @@ function boutons() {
   const ajouter = (txt, on, f) => { const b = document.createElement("button"); b.textContent = txt; if (on) b.className = "on"; b.onclick = e => { e.stopPropagation(); f(); }; B.appendChild(b); };
   ajouter("À pied", mode === "attente", () => choisirMode("attente"));
   ajouter("Sur son vélo", mode === "velo", () => choisirMode("velo"));
+  ajouter("Démo", demo, () => { demo = !demo; tSit = 0; if (E) E.auto = demo; boutons(); });
+  if (mode === "velo") for (const k in SITUATIONS) ajouter(SITUATIONS[k].nom, !demo && situation === k, () => choisirSituation(k));
+  else for (const [k, n] of [["montre", "Sa montre"], ["boire", "Boire"], ["etirer", "S'étirer"]]) ajouter(n, E && E.geste && E.geste.nom === k, () => { demo = false; E.auto = false; E.jouer(k); boutons(); });
   [["proche", "De près"], ["loin30", "Version 30 m"], ["loin100", "Version 100 m"]].forEach(([v, t]) => ajouter(t, version === v, () => choisirVersion(v)));
 }
 
@@ -162,7 +184,7 @@ function boucle(now) {
   if (!doigts.size) { yaw += vit * dt; vit *= Math.pow(.06, dt); repos += dt; if (repos > 4 || P.get("tour")) yaw += dt * .35 * Math.min(1, (repos - 4) / 2 + (P.get("tour") ? 1 : 0)); }
   support.rotation.y = yaw;
   zoom += (zoomVise - zoom) * (1 - Math.pow(.02, dt));
-  if (E) { if (mode === "velo") E.poser(dt, { cadence: 82, vitesse: 7 }); else E.aPied(dt); }
+  if (E) { if (mode === "velo") E.poser(dt, parametres(dt)); else E.aPied(dt); }
   const visee = new THREE.Vector3(0, 1.08 + zoom * .66, 0), dist = 4.6 - zoom * 3.45;
   camera.position.set(0, visee.y + .12 - zoom * .14, dist); camera.lookAt(visee);
   renderer.render(scene, camera);
