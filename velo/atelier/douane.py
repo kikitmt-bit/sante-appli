@@ -17,9 +17,10 @@ SQUELETTE = {"Root", "pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "h
              *(f"{d}_0{i}_{c}" for c in "lr" for d in ("index", "middle", "pinky", "ring", "thumb") for i in (1, 2, 3))}
 
 # triangles par version (nom du maillage) ; le reste du budget (coureur + vélo) est dans PERSONNAGE.md
-BUDGET = {"coureur": {"proche": 12000, "loin30": 2400, "loin100": 600},
+# (2/12, Kiki : au plus 5 coureurs à l'écran) le coureur de près 15 000 triangles : 5 × ~1 ms mesuré sur l'écran du vélo
+BUDGET = {"coureur": {"proche": 15000, "loin30": 2600, "loin100": 600},
           "velo": {"proche": 8000, "loin30": 600, "loin100": 200}}
-OS_MAX, FICHIER_MAX_KO = 64, 600
+OS_MAX, FICHIER_MAX_KO = 64, 700
 
 COMPOSANTES = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 FORMATS = {5120: "b", 5121: "B", 5122: "h", 5123: "H", 5125: "I", 5126: "f"}

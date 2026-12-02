@@ -31,6 +31,7 @@
 "use strict";
 const P = new URLSearchParams(location.search);
 const MODELE = P.get("modele") || "coureur_brut", IPS = +(P.get("ips") || 30), BANC = +(P.get("banc") || 0);
+const PLANCHE = P.get("planche");   // (étape 2) ?planche=corps|visages&modeles=grimpeur,rouleur,baroudeur : les coureurs côte à côte
 if (P.get("propre")) document.body.classList.add("propre");
 const hex = h => new THREE.Color(h);
 
@@ -114,7 +115,7 @@ const contre = new THREE.DirectionalLight(hex("#FFD9B0"), .22); contre.position.
 const support = new THREE.Group(); support.position.y = .14; scene.add(support);   // ce qui tourne au doigt
 let coureur = null, os = {}, mixer = null, clips = {}, version = P.get("version") || "proche", mode = "attente", triangles = 0;
 const MAT_COUREUR = new THREE.MeshLambertMaterial({ vertexColors: true, skinning: true });
-new THREE.GLTFLoader().load(`../modeles/${MODELE}.glb`, g => {
+if (!PLANCHE) new THREE.GLTFLoader().load(`../modeles/${MODELE}.glb`, g => {
   coureur = g.scene; support.add(coureur);
   coureur.traverse(o => { if (o.isBone) os[o.name] = o; if (o.isSkinnedMesh) { o.material = MAT_COUREUR; o.frustumCulled = false; } });
   mixer = new THREE.AnimationMixer(coureur);
@@ -223,6 +224,7 @@ let bancT0 = 0; const bancDebut = performance.now() + 4000;
 if (P.get("tour")) zoomVise = 0;
 function boucle(now) {
   requestAnimationFrame(boucle);
+  if (PLANCHE) { if (window.__planche) dessinerPlanche(); return; }
   if (IPS < 59 && now - prec < 1000 / IPS - 4) return;
   const dt = Math.min(.1, (now - last) / 1000); inter.push(now - last); if (inter.length > 60) inter.shift(); last = now; prec = now; t += dt;
   if (!doigts.size) { yaw += vit * dt; vit *= Math.pow(.06, dt); repos += dt; if (repos > 4 || P.get("tour")) yaw += dt * .35 * Math.min(1, (repos - 4) / 2 + (P.get("tour") ? 1 : 0)); }
@@ -244,6 +246,57 @@ function boucle(now) {
   if (now - tHud > 500) { tHud = now; const m = inter.reduce((a, b) => a + b, 0) / inter.length;
     hud.innerHTML = `${(1000 / m).toFixed(0)} images/s<br>coureur ${triangles} triangles<br>image ${(renderer.info.render.triangles / 1000).toFixed(1)} k triangles`; }
 }
+/* ---------- la planche (étape 2 du plan) : les coureurs côte à côte, sous les mêmes angles ----------
+   ?planche=corps : une ligne par coureur (face, trois-quarts, profil, dos, visage, sur le vélo vu de la caméra du jeu)
+   ?planche=visages : les visages en grand (face, trois-quarts) */
+const NOMS_PLANCHE = { grimpeur: "Le grimpeur", rouleur: "Le rouleur", baroudeur: "Le baroudeur" };
+const VUES = PLANCHE === "visages" ? [["Le visage", .12, 1], ["Trois-quarts", .62, 1]]
+  : [["De face", 0, 0], ["Trois-quarts", .65, 0], ["Profil", Math.PI / 2, 0], ["De dos", Math.PI, 0], ["Le visage", .35, 1], ["Sur le vélo, vu du jeu", Math.PI, "velo"]];
+let PL = null;
+if (PLANCHE) {
+  for (const id of ["boutons", "astuce", "titre", "hud"]) document.getElementById(id).style.display = "none";
+  const noms = (P.get("modeles") || MODELE).split(","), chargeur = new THREE.GLTFLoader();
+  Promise.all(noms.map(n => new Promise(ok => chargeur.load(`../modeles/${n}.glb`, g => ok({ n, g }))))).then(L => {
+    PL = L.map(({ n, g }) => {
+      const s = g.scene, bones = {};
+      s.traverse(o => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) { o.material = MAT_COUREUR; o.frustumCulled = false; o.visible = o.name === (P.get("version") || "proche"); } });
+      const mx = new THREE.AnimationMixer(s); mx.clipAction(g.animations[0]).play();
+      s.visible = false; support.add(s); return { n, s, bones, mx };
+    });
+    const lignes = PLANCHE === "visages" ? VUES.length : PL.length, cols = PLANCHE === "visages" ? PL.length : VUES.length;
+    const etiq = (txt, css) => { const d = document.createElement("div"); d.textContent = txt;
+      d.style.cssText = "position:fixed;color:#fff;font:600 15px system-ui;text-shadow:0 1px 3px #000a;pointer-events:none;" + css; document.body.appendChild(d); };
+    for (let c = 0; c < cols; c++) for (let l = 0; l < lignes; l++) {
+      const m = PLANCHE === "visages" ? PL[c] : PL[l], v = PLANCHE === "visages" ? VUES[l] : VUES[c];
+      etiq((c === 0 || PLANCHE === "visages" ? (NOMS_PLANCHE[m.n] || m.n) + " · " : "") + v[0],
+        `left:${(c / cols * 100).toFixed(2)}%;top:calc(${(l / lignes * 100).toFixed(2)}% + 6px);margin-left:8px;font-size:${PLANCHE === "visages" ? 18 : 12}px`);
+    }
+    window.__planche = PL; window.__pret = "ok";
+  });
+}
+function dessinerPlanche() {
+  const W = innerWidth, H = innerHeight, lignes = PLANCHE === "visages" ? VUES.length : PL.length, cols = PLANCHE === "visages" ? PL.length : VUES.length;
+  renderer.setScissorTest(true);
+  for (let c = 0; c < cols; c++) for (let l = 0; l < lignes; l++) {
+    const m = PLANCHE === "visages" ? PL[c] : PL[l], [_, yawV, z] = PLANCHE === "visages" ? VUES[l] : VUES[c];
+    const w = W / cols, h = H / lignes, x = c * w, y = H - (l + 1) * h;
+    for (const k of PL) k.s.visible = k === m;
+    m.s.traverse(o => { if (o.isSkinnedMesh) o.skeleton.pose(); }); m.s.position.set(0, 0, 0); m.mx.setTime(0); m.mx.setTime(1.2); m.s.updateMatrixWorld(true);   // (deux fois : le mélangeur de three.js ne réécrit pas un os si la valeur n'a pas changé depuis la dernière fois)
+    support.rotation.y = yawV; support.updateMatrixWorld(true);
+    camera.aspect = w / h;
+    if (z === "velo") {   // pédaler (calculé), vu de derrière comme dans le jeu
+      coureur = m.s; os = m.bones; fantome.visible = true; pedaler(.37);
+      camera.fov = 52; camera.position.set(0, .14 + 1.75, 4.4); camera.lookAt(0, .14 + .95, 0);
+    } else {
+      fantome.visible = false; const visee = new THREE.Vector3(0, z ? 1.73 : 1.04, 0);
+      camera.fov = 32; camera.position.set(0, visee.y + (z ? -.02 : .12), z ? 1.05 : 4.9); camera.lookAt(visee);
+    }
+    camera.updateProjectionMatrix();
+    renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.render(scene, camera);
+  }
+  renderer.setScissorTest(false);
+}
+
 requestAnimationFrame(boucle);
 </script>
 </body>

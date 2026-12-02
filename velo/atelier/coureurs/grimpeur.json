@@ -1,0 +1,19 @@
+{
+  "nom": "Le grimpeur",
+  "pitch": "léger et nerveux : sec, pommettes marquées, nez droit, cheveux courts châtains, barbe de trois jours",
+  "taille": 1.77,
+  "macros": {"gender": 1.0, "age": 0.52, "muscle": 0.64, "weight": 0.2, "proportions": 0.9,
+             "race": {"caucasian": 0.85, "african": 0.05, "asian": 0.1}},
+  "cibles": {
+    "upperleg-muscle-incr": 0.35, "lowerleg-muscle-incr": 0.5, "upperarm-muscle-decr": 0.25, "upperarm-fat-decr": 0.4,
+    "torso-muscle-pectoral-decr": 0.3, "stomach-pregnant-decr": 0.4, "measure-neck-circ-decr": 0.2,
+    "head-oval": 0.4, "cheek-bones-incr": 0.6, "cheek-volume-decr": 0.5, "chin-prominent-incr": 0.35, "chin-width-decr": 0.2,
+    "nose-scale-vert-incr": 0.25, "nose-hump-incr": 0.25, "nose-point-width-decr": 0.3,
+    "eyebrows-angle-down": 0.2, "mouth-lowerlip-volume-decr": 0.2
+  },
+  "peau": {"image": "young_caucasian_male", "teint": "#E2B08C", "variation": 0.7},
+  "yeux": "#5C6A3C",
+  "sourcils": "eyebrow005",
+  "cheveux": {"modele": "short02", "couleur": "#4A3221", "ras": 0.85},
+  "barbe": {"force": 0.24, "couleur": "#4A3224", "favoris": 0.2}
+}

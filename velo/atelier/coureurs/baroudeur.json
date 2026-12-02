@@ -1,0 +1,18 @@
+{
+  "nom": "Le baroudeur",
+  "pitch": "souriant et aventurier : visage rond, cheveux bouclés courts, rasé de près, peau foncée",
+  "taille": 1.80,
+  "macros": {"gender": 1.0, "age": 0.62, "muscle": 0.7, "weight": 0.28, "proportions": 0.85,
+             "race": {"caucasian": 0.15, "african": 0.75, "asian": 0.1}},
+  "cibles": {
+    "upperleg-muscle-incr": 0.4, "lowerleg-muscle-incr": 0.45, "upperarm-fat-decr": 0.3, "stomach-pregnant-decr": 0.3,
+    "head-round": 0.35, "cheek-volume-incr": 0.2, "mouth-angles-up": 0.45, "mouth-laugh-lines-in": 0.3,
+    "nose-flaring-incr": 0.2, "eyebrows-angle-up": 0.25, "chin-prominent-incr": 0.15
+  },
+  "peau": {"image": "young_african_male", "teint": "#8C5B3E", "variation": 0.65},
+  "yeux": "#3A2618",
+  "sourcils": "eyebrow001",
+  "couleur_sourcils": "#1A1411",
+  "cheveux": {"modele": "short01", "couleur": "#1C1714", "ras": 0.9},
+  "barbe": {"force": 0.0}
+}

@@ -76,11 +76,11 @@ corps humains libre, branché à Blender par son module **MPFB** :
 ## Le budget (à confirmer par la mesure de l'étape 1)
 | | Budget |
 |---|---|
-| Coureur habillé, version proche | ≤ 12 000 triangles, ≤ 64 os, 1 dessin |
+| Coureur habillé, version proche | ≤ 15 000 triangles, ≤ 64 os, 1 dessin (2/12 : 12 000 → 15 000, Kiki : au plus 5 coureurs à l'écran) |
 | Vélo, version proche | ≤ 8 000 triangles, 1 dessin |
-| Versions à 30 m / 100 m (coureur + vélo) | ≤ 3 000 / ≤ 800 triangles |
-| Coût sur l'écran du vélo | le héros ≤ 2 ms par image ; 12 autres coureurs ≤ 4 ms |
-| Fichier | ≤ 600 Ko le coureur habillé |
+| Versions à 30 m / 100 m | coureur ≤ 2 600 / ≤ 600 triangles ; vélo ≤ 600 / ≤ 200 |
+| Coût sur l'écran du vélo | le héros ≤ 2 ms par image ; **au plus 5 coureurs à l'écran** (Kiki, 2/12 : seul ou avec son ami, doublés de temps en temps par 1 à 3 vélos), ≤ 5 ms en tout |
+| Fichier | ≤ 700 Ko le coureur habillé (ses trois versions et ses animations) |
 | Ce que le monde garde | ≥ 10 ms libres à 30 images/s (`riviere/VELO-DA.md`) |
 
 ## Les étapes
@@ -156,6 +156,28 @@ traverse), un coureur habillé reste un seul dessin.
 - Repères du corps de MakeHuman : au repos il a les **bras à 45°** (pas en T) ; dans Blender il regarde vers -Y, sa gauche en +X ; dans
   le jeu (glTF) il regarde vers +Z. Le squelette « game_engine » : 53 os (dont 30 de doigts), noms à la Unreal (`thigh_l`, `calf_l`…).
 
+### Étape 2 : un coureur d'après sa fiche (2/12)
+- **La fiche** (`velo/atelier/coureurs/<nom>.json`) : `taille` en mètres (le réglage « height » est trouvé par dichotomie :
+  `reglage_taille`), `macros` (genre, âge : 0,5 = 25 ans, 0,62 ≈ 41 ans ; muscle, poids, proportions, origines), `cibles` (nom de cible
+  MakeHuman → poids ; sans « l- / r- », les deux côtés : `upperleg-muscle-incr`, `cheek-bones-incr`, `head-square`, `chin-width-incr`,
+  `mouth-angles-up`…, la liste est dans `mpfb/data/targets/`), `peau` (image de peau de MakeHuman + `teint` + `variation`), `yeux`,
+  `sourcils` (eyebrow001 à 012), `cheveux` (`modele` = coupe courte de MakeHuman, ou rien : crâne rasé ; `couleur`, `ras`), `barbe`
+  (`force` 0 à 1, `couleur`, `favoris`).
+- **Fabriquer** : `blender.exe -b --python velo/atelier/coureur.py -- velo/atelier/coureurs/grimpeur.json velo/modeles/grimpeur.glb` (~40 s).
+  Tout est peint dans les sommets à pleine finesse : la peau (l'image de MakeHuman ramenée au teint de la fiche : lèvres et joues gardées),
+  le cuir chevelu, la barbe (zone autour des lèvres, bords fondus, jamais le nez), les sourcils et les cils « imprimés » depuis leurs
+  images (`projeter`), la tenue d'essai ; puis allégé **zone par zone** (`alleger_zones` : le visage à 5 000 triangles, le corps au
+  reste) et recopié sur les versions allégées (`transferer_couleurs`) ; les coupes de MakeHuman sont gardées pleines (sans leur
+  transparence) aux reflets de leur image.
+- **La planche** : `/velo/vestiaire/?planche=corps&modeles=grimpeur,rouleur,baroudeur` (face, trois-quarts, profil, dos, visage, sur le
+  vélo vu du jeu) ou `?planche=visages` ; images prises sur l'écran du vélo (`adb exec-out screencap`) : `velo/planches/coureurs-corps.jpg`,
+  `coureurs-visages.jpg` (hors dépôt).
+- **Pièges vus** : le « joint-mouth » de MakeHuman est la charnière de la mâchoire (plus haut que les lèvres : la barbe montait jusqu'aux
+  yeux) → repère = le groupe `lips` ; le groupe de sommets du DECIMATE est un **masque** (poids 1 = peut être allégé, 0 = intact ; son
+  facteur ne change rien) ; le mélangeur d'animation de three.js ne réécrit pas un os si sa valeur n'a pas changé depuis la dernière
+  fois (après `skeleton.pose()`, refaire `setTime(0)` puis `setTime(t)`) ; le Python du PC (paquet Windows) ne voit pas
+  `%APPDATA%\Blender Foundation` : copier d'abord ailleurs les fichiers à lire hors de Blender.
+
 ## Les règles
 - Une conversation par étape ; vidéo et mesure sur le vrai vélo, jamais seulement sur le PC.
 - Règle d'arrêt : 3 essais ratés sur une idée → on la note ici et on en parle à Kiki.
@@ -171,6 +193,14 @@ traverse), un coureur habillé reste un seul dessin.
   11 pistes), 509 Ko, admis par la douane ; le vestiaire (il tourne au doigt, visage, trois versions) ; « Pédaler (calculé) » : le jeu
   pose jambes et bras sur un vélo invisible (cinématique inverse) : la preuve qu'on pourra caler les pieds sur les pédales (étape 4).
   Vidéos et planches (hors dépôt) : `velo/planches/velo-vestiaire.mp4`, `velo-peloton.mp4`, `planche-vestiaire.jpg`, `planche-peloton.jpg`.
+  Vu par Kiki (2/12) : « ça marche » ; ses précisions : **au plus 5 coureurs à l'écran** (seul ou avec son ami, doublés de temps en temps
+  par 1 à 3 vélos) → budget du coureur de près porté à 15 000 triangles ; **1,80 m** plutôt que 1,90 m (fait à l'étape 2 : la taille est
+  dans la fiche).
+- **Étape 2 commencée (2/12)** : la fabrique d'après une fiche, trois propositions (taille 1,77 à 1,82 m, 14 600 triangles de près, admis
+  par la douane), planches prises sur l'écran du vélo. **Le grimpeur** (sec, pommettes marquées, cheveux châtains, barbe de trois
+  jours, 1,77 m), **le rouleur** (mâchoire carrée, crâne rasé, barbe courte, 1,82 m), **le baroudeur** (visage rond, souriant, cheveux
+  bouclés, peau foncée, 1,80 m). En attente du choix de Kiki ; ensuite : affiner le choisi (visage, mains, pieds), régler le bord du
+  maillot (les taches de peau au col disparaîtront avec les vrais habits de l'étape 5), et mesurer sur le vélo.
 
 ### Mesures de l'étape 1 (écran du vélo, 1920 × 1080, écran frais < 42 °C au départ, banc de 20 s)
 | Page | Sans plafond | À 30 images/s |
