@@ -49,8 +49,8 @@ const H21_GLSL = "float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 +
 /* (2/12, phase 1 du plan graphique, lot 5) l'étalonnage des couleurs par une table (une « LUT » 3D de 16 × 16 × 16 couleurs, lue avec lissage : une lecture
    par pixel). Le monde est étalonné une fois, à sa finesse, dans la passe du contour ; le héros (dessiné ensuite à la finesse de l'écran) l'est dans
    ses propres matériaux, pendant sa passe seulement (uEtal = 1). Une passe finale sur tout l'écran aurait coûté +4,2 ms sur le vélo. La table neutre
-   rend l'image au bit près (16 cases : chaque valeur k × 17 / 255 est exacte sur 8 bits). Les ambiances sont des essais à montrer à Kiki : le choix
-   final viendra de la direction artistique (phase 0). ?lut=neutre|chaud|frais|cine, seulement avec le héros net (l'écran léger) et WebGL 2. */
+   rend l'image au bit près (16 cases : chaque valeur k × 17 / 255 est exacte sur 8 bits). (2/12, Kiki, sur images) l'écran léger
+   prend « ciné » par défaut ; ?lut=neutre|chaud|frais|cine pour une autre, ?lut=0 pour aucune ; seulement avec le héros net et WebGL 2. */
 function etalonner(r, g, b, o) {
   r *= o.balance[0]; g *= o.balance[1]; b *= o.balance[2];
   let l = .2126 * r + .7152 * g + .0722 * b; r = l + (r - l) * o.sat; g = l + (g - l) * o.sat; b = l + (b - l) * o.sat;
@@ -63,7 +63,7 @@ const TABLES_ETAL = {
   chaud: (r, g, b) => etalonner(r, g, b, {balance: [1.045, 1, .92], sat: 1.1, courbe: .15, ombres: [.025, .012, -.005], lumieres: [.015, .005, -.02]}),   // une fin d'après-midi dorée
   frais: (r, g, b) => etalonner(r, g, b, {balance: [.97, 1, 1.05], sat: .95, courbe: .1, ombres: [-.01, .005, .03], lumieres: [0, .005, .01]}),            // un matin clair
   cine: (r, g, b) => etalonner(r, g, b, {balance: [1, 1, 1], sat: 1.05, courbe: .3, ombres: [-.03, .01, .035], lumieres: [.04, .012, -.035]})};              // des couleurs de film (ombres bleutées, lumières orangées)
-const ETAL = (() => { const a = PARAMS.get("lut"); return a && TABLES_ETAL[a] && CONTOUR && renderer.capabilities.isWebGL2 && (PARAMS.get("net") === "1" || LEGER && PARAMS.get("net") !== "0") ? a : null; })();
+const ETAL = (() => { const a = PARAMS.get("lut") || (LEGER ? "cine" : null); return a && TABLES_ETAL[a] && CONTOUR && renderer.capabilities.isWebGL2 && (PARAMS.get("net") === "1" || LEGER && PARAMS.get("net") !== "0") ? a : null; })();
 const ETAL_U = {uLut: {value: null}, uEtal: {value: 0}, uEtalP: {value: 1}};   // uEtal : le héros (1 pendant sa passe) ; uEtalP : le monde (toujours 1 ; 0 pour comparer, mesures.js)
 const ETAL_TABLES = {};
 function tableEtal(nom) {   // la table d'une ambiance (gardée) : 16 × 16 × 16 couleurs, RGBA 8 bits
@@ -292,8 +292,11 @@ const FXAA_GLSL = `vec3 fxaa(vec2 uv) { vec3 L = vec3(.299, .587, .114), m = tex
 /* (2/12, phase 1, lot 4) l'agrandissement net, en option (?nettete=1, avec le héros net) : le monde agrandi avec lissage (au lieu de gros pixels de 2 × 2)
    puis la netteté RCAS de FSR 1 (AMD, licence MIT) à la finesse de l'écran : cinq lectures ; chaque voisin est rapproché du centre autant que son
    entourage le permet, sans halo. La plus belle image (nette comme le cycliste), mais +4,8 ms par image sur le vélo (21,6 → 26,5 sans plafond, au
-   départ) : à décider par Kiki sur images (riviere/outils/planches/velo-nettete-*.png). Mesurés : le lissage seul, gratuit mais flou ; la netteté
-   à la finesse du monde, +2 ms, le grain de la route trop dur. */
+   départ) ; choisie par Kiki sur images le 2/12, mais trop chère en roulant : au banc d'un tour à 30 images/s, 27,7 images/s et 9,2 % d'images en retard
+   (0,6 % sans elle), et dans le jeu le régulateur aurait baissé la finesse de tout le décor. Laissée éteinte jusqu'à ce que les phases 2 et 3 du plan
+   libèrent ~5 ms. Mesurés et écartés : le lissage seul, gratuit mais flou ; la netteté à la finesse du monde, en passe à part (+2 ms, grain de la route
+   trop dur) ou dans la passe du contour (presque gratuite mais l'image reste celle du lissage seul) ; ne plus écrire la profondeur hors du héros :
+   −0,6 ms seulement. */
 const NETTETE = NET.actif && PARAMS.get("nettete") === "1";
 const RCAS_GLSL = `uniform vec2 uP2; uniform float uNet;
     vec3 rcas(vec2 uv) { vec3 b = texture2D(tC, uv - vec2(0., uP2.y)).rgb, d = texture2D(tC, uv - vec2(uP2.x, 0.)).rgb, e = texture2D(tC, uv).rgb, f = texture2D(tC, uv + vec2(uP2.x, 0.)).rgb, h = texture2D(tC, uv + vec2(0., uP2.y)).rgb;

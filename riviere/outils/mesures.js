@@ -296,6 +296,13 @@
       + " return floor(mix(mix(x00, x10, f.y), mix(x01, x11, f.y), f.z) * 255. + .5) / 255.; }";
     { let fs0 = null; EN.etal_manuel = [() => { fs0 = POST.petit.fragmentShader; POST.petit.fragmentShader = fs0.replace(/vec3 etal\(vec3 c\) \{[^\n]*?\}/, MANUEL); POST.petit.needsUpdate = true; }, () => { POST.petit.fragmentShader = fs0; POST.petit.needsUpdate = true; }]; }
     for (const nom of Object.keys(TABLES_ETAL)) { let t0 = null; EN["lut_" + nom] = [() => { t0 = ETAL_U.uLut.value; ETAL_U.uLut.value = tableEtal(nom); }, () => { ETAL_U.uLut.value = t0; }]; } }
+  /* la force de la netteté économique (moteur/rendu.js, NETTETE = "eco") : à 1, à 0 (sans), en direct */
+  if (POST.mat.uniforms.uNet) { const f = v => { let v0 = 0; return [() => { v0 = POST.mat.uniforms.uNet.value; POST.mat.uniforms.uNet.value = v; }, () => { POST.mat.uniforms.uNet.value = v0; }]; }; EN.net1 = f(1); EN.net0 = f(0); EN.net03 = f(.3); }
+  /* ce que coûte l'écriture de la profondeur du monde sur tout l'écran par la copie agrandie (le héros n'en a besoin que dans son rectangle) :
+     « copie_sans_prof » = la même copie sans écrire la profondeur (le héros passe alors devant tout : pour mesurer seulement) */
+  if (POST.copie) { let fs0 = null, dt0, dw0, ex0; EN.copie_sans_prof = [() => { fs0 = POST.copie.fragmentShader; dt0 = POST.copie.depthTest; dw0 = POST.copie.depthWrite; ex0 = POST.copie.extensions;
+      POST.copie.fragmentShader = fs0.replace(/gl_FragDepthEXT[^;]*;/, ""); POST.copie.depthTest = POST.copie.depthWrite = false; POST.copie.extensions = {}; POST.copie.needsUpdate = true; },
+    () => { POST.copie.fragmentShader = fs0; POST.copie.depthTest = dt0; POST.copie.depthWrite = dw0; POST.copie.extensions = ex0; POST.copie.needsUpdate = true; }]; }
   EN.sansciel = [() => { CIEL.m.visible = false; }, () => { CIEL.m.visible = true; }];   // (le ciel a son propre render : avec le MSAA de three.js, une résolution de plus)
   window.__chronos = async (noms, n = 15, tours = 3) => { const px = new Uint8Array(4), fin = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), r = {};
     for (let k = 0; k < tours; k++) for (const nom of noms) { const E = avec(nom); for (const e of E) e[0]();

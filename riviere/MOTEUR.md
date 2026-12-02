@@ -1183,14 +1183,19 @@ ne se voit donc que s'il allège aussi la mémoire lue.
 4. **L'agrandissement net** (`NETTETE`, `?nettete=1`, éteint) : le monde lissé à l'agrandissement puis la netteté RCAS de FSR 1 (AMD, licence MIT)
    à la finesse de l'écran : la plus belle image (sans gros pixels, nette comme le cycliste) mais **+4,8 ms** (cinq lectures pour 2 millions de pixels).
    Mesurés et écartés : le lissage seul (gratuit mais flou) ; la netteté à la finesse du monde (+2 ms, une passe de plus, le grain de la route trop dur).
-   À décider par Kiki : `riviere/outils/planches/velo-nettete-depart.png` et `-bois.png` (hors dépôt).
+   Images : `riviere/outils/planches/velo-nettete-depart.png` et `-bois.png` (hors dépôt). **Choisie par Kiki (2/12), puis laissée éteinte après le
+   banc** : avec elle, un tour à 30 images/s donne 27,7 images/s et **9,2 % d'images en retard** (0,6 % sans elle) ; dans le jeu, le régulateur aurait
+   baissé la finesse de tout le décor. Essayés pour la payer : la netteté dans la passe du contour (presque gratuite, mais l'image reste celle du lissage
+   seul ; à pleine force, le grain de la route durcit) ; ne plus écrire la profondeur du monde hors du héros dans la copie agrandie (−0,6 ms seulement).
+   À rallumer quand les phases 2 et 3 auront libéré ~5 ms.
 5. **L'étalonnage par table de couleurs** (`ETAL`, `?lut=neutre|chaud|frais|cine`, éteint ; écran léger et WebGL 2) : une table 3D de 16³ ; le monde
    étalonné à sa finesse dans la passe du contour, le héros dans ses propres matériaux pendant sa passe (`etalHeros`, `uEtal` = 1 le temps de la passe ;
    un matériau qui ne sait pas s'étalonner apprend une fois : son `main` devient `main0`). **+0,8 ms**. Une passe finale sur tout l'écran : +2,3 ms, +4,2
    avec la table : écartée. **La table garde l'écart à la couleur d'origine (+ 128), pas la couleur** : la lecture lissée en 3D de la Mali-G52 perd un cran
    sur 1,5 % des pixels quand les trois couleurs varient ensemble (mesuré : exacte quand une seule varie) ; une table neutre est une valeur constante, rendue
    exactement : **image identique au bit près** (vérifié sur le vélo). (Le lissage fait à la main, 8 lectures : exact aussi, mais +3,9 ms.) Trois ambiances à
-   montrer à Kiki : `riviere/outils/planches/velo-etalonnage-*.png` (hors dépôt) ; le choix final viendra de la phase 0.
+   montrer à Kiki : `riviere/outils/planches/velo-etalonnage-*.png` (hors dépôt). **Kiki a choisi « ciné » (2/12)** : allumée par défaut sur l'écran
+   léger (`?lut=0` pour aucune). Banc d'un tour : à 30 images/s, 28,9 images/s et 1,1 % d'images en retard (0,6 % sans elle) ; sans plafond 38,7.
 **Le bilan en roulant (bancs d'un tour complet, circuit du jour vélo du 2/12, plein écran, écran refroidi sous 42 °C avant chacun ; deux fois chacun
 pour les deux extrêmes, les chiffres se répètent à 0,2 près)** :
 
