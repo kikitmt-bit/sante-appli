@@ -165,4 +165,29 @@ traverse), un coureur habillé reste un seul dessin.
 
 ## État des étapes
 - Plan écrit le 2/12 ; même jour, Kiki : partir de MakeHuman si c'est le plus pertinent → base MakeHuman décidée, coureur réglable.
-  En attente de son feu vert pour l'étape 1.
+- **Étape 1 faite (2/12)**, pas encore vue par Kiki. L'atelier marche de bout en bout : MakeHuman dans Blender par script (~10 s par
+  modèle), un corps brut (homme sportif, 1,90 m : un peu grand, à régler à l'étape 2) en trois versions (proche 11 670, loin30 2 368,
+  loin100 581 triangles), maillot rouge à bande et cuissard peints dans les sommets, ombre des creux cuite, animation « attente » (6 s,
+  11 pistes), 509 Ko, admis par la douane ; le vestiaire (il tourne au doigt, visage, trois versions) ; « Pédaler (calculé) » : le jeu
+  pose jambes et bras sur un vélo invisible (cinématique inverse) : la preuve qu'on pourra caler les pieds sur les pédales (étape 4).
+  Vidéos et planches (hors dépôt) : `velo/planches/velo-vestiaire.mp4`, `velo-peloton.mp4`, `planche-vestiaire.jpg`, `planche-peloton.jpg`.
+
+### Mesures de l'étape 1 (écran du vélo, 1920 × 1080, écran frais < 42 °C au départ, banc de 20 s)
+| Page | Sans plafond | À 30 images/s |
+|---|---|---|
+| Vestiaire (le coureur proche, 13 600 triangles à l'image) | 58,1 (le plafond de l'écran) | **29,1, 0,2 % en retard** |
+| Col de la DA seul (154 000 triangles) | 58 (même dessiné deux fois) | — |
+| Col + **12 coureurs proches** (le pire cas, 282 000 triangles) | **37,5** (26,7 ms ; carte graphique à 99-100 %) | **28,7, 1,6 % en retard** |
+| Col + 12 coureurs, **version selon la distance** (proche à moins de 12 m, sinon 30 m) | **46,9** (21,3 ms) | — |
+| Col + 12 proches, os en uniformes (`&os=uniformes`) | 39,0 | — |
+Ce que ça dit : le héros coûte peu (~0,75 ms) ; **chaque coureur proche coûte ~0,75 ms** à la carte graphique (ses sommets : peau
+calculée et éclairée sommet par sommet ; la carte du vélo est lente sur les sommets, comme pour le décor en phase 1). Le pire cas de
+12 coureurs proches tient les 30 images/s mais sans la marge de 30 % (~7 ms libres au lieu de 10) ; **avec la règle du jeu (version
+proche seulement à moins de 12 m), la marge y est (12 ms libres)**. Règle retenue : version proche à moins de 12 m (au plus 4 coureurs),
+loin30 jusqu'à 40 m, loin100 au-delà. L'animation allégée (11 pistes au lieu de 159) ne change rien à la vitesse ; elle reste (fichier
+plus léger). Pistes pour plus tard si le peloton grossit : un shader de peau plus léger (une lumière, 2 os par sommet), la version
+proche allégée.
+**Piège vu (2/12)** : forcer les os en uniformes après la création du moteur (`renderer.capabilities.floatVertexTextures = false`) rend
+les coureurs **invisibles** (three.js r128 compile pour l'image des os mais ne la donne plus) et le banc affiche alors un faux 57,9 :
+toujours regarder l'image, pas seulement le chiffre. La bonne façon (le contexte créé par nous, `&os=uniformes` de `riviere/da/index.html`)
+ne rapporte que 1,5 image/s : pas retenue.

@@ -147,7 +147,10 @@ function sol(x, z) {   // le terrain, adouci autour de la route (talus)
 }
 
 /* ---------- le moteur de la page ---------- */
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+const renderer = (() => {   // (2/12) &os=uniformes : les os des coureurs passés au shader en uniformes (three.js le décide à sa création, d'après les images lisibles par les sommets)
+  const cv = document.createElement("canvas"), gl = cv.getContext("webgl2", { antialias: false, powerPreference: "high-performance" }) || cv.getContext("webgl", { antialias: false, powerPreference: "high-performance" });
+  if (P.get("os") === "uniformes") { const gp = gl.getParameter.bind(gl); gl.getParameter = q => q === gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS ? 0 : gp(q); }
+  const r = new THREE.WebGLRenderer({ canvas: cv, context: gl }); delete gl.getParameter; return r; })();
 renderer.debug.checkShaderErrors = false;
 const DPR = Math.min(window.devicePixelRatio || 1, 1080 / Math.max(1, Math.min(innerWidth, innerHeight)) * 1.0001, 2);
 renderer.setPixelRatio(DPR);
@@ -680,7 +683,9 @@ if (PELOTON) {
 }
 function placerPeloton(dt) {
   for (const k of PELO) { const p = surRoute(dist + k.d), cap = Math.atan2(-p.tz, p.tx);
-    k.c.position.set(p.x - p.tz * k.lat, p.y, p.z + p.tx * k.lat); k.c.rotation.y = cap + Math.PI / 2; k.mx.update(dt); }
+    k.c.position.set(p.x - p.tz * k.lat, p.y, p.z + p.tx * k.lat); k.c.rotation.y = cap + Math.PI / 2; k.mx.update(dt);
+    if (P.get("version") === "auto") { const d = k.c.position.distanceTo(camera.position), v = d < 12 ? "proche" : d < 40 ? "loin30" : "loin100";   // la règle du jeu : la version selon la distance
+      if (k.v !== v) { k.v = v; k.c.traverse(o => { if (o.isSkinnedMesh) o.visible = o.name === v; }); } } }
 }
 avancer(1 / 30); dessiner();
 if (!PELOTON) window.__pret = "ok";
