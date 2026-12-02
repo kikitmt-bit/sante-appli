@@ -119,6 +119,29 @@ règle pas le frein de la carte graphique) : un essai limité dans le temps seul
 - Sonnet 5.5 effort moyen pour les retouches ; effort maximal seulement si un lot bloque deux fois.
 
 ## État des phases
-- Phase 0 : à faire.
-- Phase 1 : en cours (2/12).
+- Phase 0 : à faire. À y trancher aussi (sur images de la phase 1) : l'agrandissement net et l'ambiance des couleurs.
+- **Phase 1 : faite (2/12)**. Détail et mesures : `riviere/MOTEUR.md`, « L'écran léger », « Phase 1 du plan graphique du vélo ».
+  **La découverte** : depuis le monde en 540 (étape 4), au départ du circuit, ce sont **les pixels** qui fixent le rythme de la carte graphique, plus
+  les sommets (elle fait les deux en parallèle : l'image prend le temps du plus lent). Monde en 360 : 23,8 → 17,7 ms ; couleurs du monde simplifiées :
+  → 18,2 ms. Pour la suite : tout ce qui coûte par pixel compte double (phases 3 à 5).
+
+  | Lot | Résultat sur le vélo (ms par image sans plafond, au départ) | Décision |
+  |---|---|---|
+  | 1. Triangles rangés (Tipsify) | 13 % de coins en moins en théorie, **rien** sur le vélo (la carte calcule chaque coin distinct une fois) | éteint (`?ordre=1`) |
+  | 2. Positions sur 16 bits (grille de 1/512 m, sans fente) | à l'arrêt 23,9 → 20,5 au départ ; **en roulant, presque rien** (banc 42,4 → 42,8 images/s) ; normales et couleurs sur 8/16 bits : rien | gardé (`?compact=0` pour l'ôter) |
+  | 3. MSAA 4× / 2× | +23 ms, +10,8 avec une seule résolution : Chrome n'offre pas la résolution dans la carte | refusé |
+  | 3 bis. FXAA (bords lissés, à la finesse du monde) | **+1,6** ; banc 42,4 → 39,8 images/s sans plafond ; à 30 : 0,3 → 0,6 % d'images en retard | **gardé** (`?aa=0` pour l'ôter) |
+  | 4. Agrandissement net (lissage + RCAS de FSR 1) | +4,8 (la plus belle image) ; lissage seul gratuit mais flou ; netteté en 540 +2 et grain trop dur | option `?nettete=1`, **à décider par Kiki** |
+  | 5. Étalonnage par table (LUT 16³) | **+0,8** ; table neutre identique au bit près (la table garde l'écart, pas la couleur) | option `?lut=chaud\|frais\|cine`, **à décider par Kiki** |
+  | 6. Cadence régulière | déjà régulière : 99,4 % des images à 2 battements pile (34,4 ms : l'écran tourne à ~58 Hz) | rien à changer |
+
+  Images pour Kiki (hors dépôt) : `riviere/outils/planches/velo-aa-avant-apres.png`, `velo-nettete-depart.png`, `velo-nettete-bois.png`,
+  `velo-etalonnage-8.png` (départ), `-800.png` (bois), `-1500.png`, `-2600.png`.
+  **Bilan en roulant (banc d'un tour)** : sans plafond 42,4 → 39,9 images/s (le FXAA coûte, les positions 16 bits ne rendent presque rien en roulant) ;
+  à 30 images/s, le vrai jeu : 29,0 → 28,6, 0,3 → 0,6 % d'images en retard, ~51 °C. Donc **la phase 1 n'a pas donné de marge** : elle apporte les
+  bords lissés, deux options d'image à choisir, et des outils de mesure. La marge viendra des phases 2 et 3 (moins à dessiner par pixel et au loin).
+  Leçon : le temps d'une image à l'arrêt ne prédit pas le jeu en roulant ; toujours confirmer par un banc d'un tour, deux fois. **Ce qui demande Kiki sur le vélo** : voir les bords lissés en vrai (gardés), choisir l'agrandissement net
+  (oui / non) et une ambiance de couleurs (ou aucune), sentir que la fluidité n'a pas bougé. Rien n'est encore poussé en ligne.
+  Idée notée pour plus tard (phase 2 ou 4) : le décor à facettes porte 1,4 sommet par triangle (chaque face a ses coins à elle) ; des normales tirées
+  de la position dans le shader permettraient de partager les coins d'un cube (24 → 8), mais le frein est aujourd'hui aux pixels.
 - Phases 2 à 8 : à faire.

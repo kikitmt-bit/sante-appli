@@ -86,7 +86,8 @@ function rangerGeometrie(g) {
 
 /* (2/12, phase 1 du plan graphique, lot 2) les positions sur 16 bits. La carte graphique du vélo lit la place de chaque coin de chaque dessin, même
    ceux qui finissent hors de l'écran (sa première passe ne calcule que les places) : en nombres entiers de 2 octets au lieu de 3 nombres de 4, elle
-   lit moins de mémoire. MESURÉ SUR LE VÉLO (2/12, au départ du circuit du jour, l'endroit le plus lourd) : 23,1 → 20,0 ms par image sans plafond.
+   lit moins de mémoire. MESURÉ SUR LE VÉLO (2/12) : à l'arrêt, au départ du circuit du jour (l'endroit le plus lourd), 23,9 → 20,5 ms par image sans
+   plafond (−1,7 ms en moyenne sur 7 endroits) ; mais en roulant, un tour au banc : 42,4 → 42,8 images/s seulement (gardé : image identique à l'œil).
    (Les normales et les couleurs sur 8 ou 16 bits, et l'ordre des triangles : rien, mesuré : elles ne sont lues que pour ce qui se voit.)
    Chaque coordonnée est arrondie sur une grille commune de 1/512 m (2 mm ; l'écart, 1 mm au plus, ne se voit pas : à 2 m de la caméra, un pixel du
    monde fait 3,6 mm) ; la matrice du morceau rend la place (× 1/512, + son origine : des nombres exacts) : deux morceaux voisins arrondissent un coin

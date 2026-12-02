@@ -1156,6 +1156,66 @@ Pas fait, mesuré (à reprendre si l'étape 4, le décor proche plus net, manque
   **29 images/s, 0,4 % en retard, pire 1 % à 29, 51,6 °C en fin de tour** ; sol de la ville et ciel du PC et de la tablette identiques (empreintes de texte) ; l'eau, les routes et le décor y ont le hasard sans sinus depuis le 2/12 (après l'accord de Kiki).
   **Piège** : une page `&fige=1` laissée ouverte dessine toujours et chauffe l'écran (53,7 °C) : la garer (`ouvrir.sh --garer`) après des captures.
 
+**Phase 1 du plan graphique du vélo (2/12, `riviere/VELO-GRAPHISMES.md`) : les gains techniques « gratuits », un lot par technique, chacun mesuré
+sur le vélo** (circuit du jour vélo du 2/12, au départ = l'endroit le plus lourd, temps d'une image sans la limite de l'écran par `__chronos` de
+mesures.js, variantes en alternance dans la même page ; images comparées dans la même page par `capture.py`, ou d'un chargement à l'autre par
+`__garder` / `__ecarts`, caméra gardée avec l'image). **Découverte qui explique tout le reste** : depuis l'étape 4 (monde en 540), au départ, ce sont
+**les pixels** qui fixent le rythme, plus les sommets : sur cette carte, le calcul des sommets et celui des pixels se font en parallèle, l'image prend
+le temps du plus lent (monde en 360 : 23,8 → 17,7 ms ; couleurs du monde simplifiées : → 18,2 ; contour retiré : → 21). Ce qui allège les sommets
+ne se voit donc que s'il allège aussi la mémoire lue.
+1. **Triangles rangés pour la mémoire de sommets** (`rangerTriangles`, méthode Tipsify, puis sommets dans l'ordre d'usage ; `moteur/immobile.js`) :
+   la file simulée de 16 coins recalcule 13 % de coins en moins (1,27 → 1,11 par triangle), image identique (même empreinte), **mais rien sur le vélo**
+   (41,8 → 41,9 images/s ; 47,5 → 47,6 ailleurs ; même allégé en pixels, rien) : la Mali-G52 calcule chaque coin distinct d'un dessin une fois,
+   quel que soit l'ordre. **Éteint** (1,9 s de chargement pour rien) ; `?ordre=1` le rallume.
+2. **Les positions sur 16 bits** (`positions16`, `COMPACT`, `?compact=0|1`, écran léger seulement) : à l'arrêt, **23,9 → 20,5 ms par image au départ**,
+   −1,7 ms en moyenne sur 7 endroits du tour ; **mais en roulant (banc d'un tour), presque rien** : 42,3 / 42,5 → 42,8 images/s (voir le bilan plus bas). Chaque
+   coordonnée arrondie sur une grille commune de 1/512 m (1 mm d'écart au plus ; à 2 m de la caméra, un pixel du monde fait 3,6 mm) ; la matrice du
+   morceau rend la place (× 1/512 + son origine, des nombres exacts) : deux morceaux voisins arrondissent un coin commun au bit près, pas de fente
+   (vérifié sur le vélo : seuls des pixels isolés au bord des objets bougent, < 1 %). 1 319 géométries, tous les morceaux de moins de 128 m (le fond
+   lointain d'une ville, 1,3 km, garde ses nombres à virgule) ; seulement les matériaux qui prennent la place par la matrice sans en tirer la normale
+   telle quelle (`sansEchelle` : le monde normalise la sienne ; le sol de la ville et la route ne s'en servent pas). Chargement inchangé.
+   **Normales et couleurs sur 8 ou 16 bits : aucun gain** (elles ne sont lues que pour ce qui se voit) : pas faites. **Piège** : une couleur à
+   4 composantes change le programme de three.js (couleur avec transparence) et des objets disparaissaient : un faux +29 % au premier essai.
+3. **Bords lissés** : le MSAA de three.js (cible multiéchantillonnée puis résolue) : **+23 ms**, +10,8 ms avec une seule résolution par image (le ciel
+   retiré) ; Chrome n'offre pas au jeu la résolution dans la mémoire de la carte (`EXT_multisampled_render_to_texture`) : **refusé**. À la place,
+   **FXAA** (la version courte de Timothy Lottes, domaine public) dans la passe du contour, à la finesse du monde (`AA`, `?aa=0|1`, avec le héros net) :
+   **+1,6 ms**, bords des toits, voitures, marquages et haies lissés, le cycliste intact. Gardé, allumé.
+4. **L'agrandissement net** (`NETTETE`, `?nettete=1`, éteint) : le monde lissé à l'agrandissement puis la netteté RCAS de FSR 1 (AMD, licence MIT)
+   à la finesse de l'écran : la plus belle image (sans gros pixels, nette comme le cycliste) mais **+4,8 ms** (cinq lectures pour 2 millions de pixels).
+   Mesurés et écartés : le lissage seul (gratuit mais flou) ; la netteté à la finesse du monde (+2 ms, une passe de plus, le grain de la route trop dur).
+   À décider par Kiki : `riviere/outils/planches/velo-nettete-depart.png` et `-bois.png` (hors dépôt).
+5. **L'étalonnage par table de couleurs** (`ETAL`, `?lut=neutre|chaud|frais|cine`, éteint ; écran léger et WebGL 2) : une table 3D de 16³ ; le monde
+   étalonné à sa finesse dans la passe du contour, le héros dans ses propres matériaux pendant sa passe (`etalHeros`, `uEtal` = 1 le temps de la passe ;
+   un matériau qui ne sait pas s'étalonner apprend une fois : son `main` devient `main0`). **+0,8 ms**. Une passe finale sur tout l'écran : +2,3 ms, +4,2
+   avec la table : écartée. **La table garde l'écart à la couleur d'origine (+ 128), pas la couleur** : la lecture lissée en 3D de la Mali-G52 perd un cran
+   sur 1,5 % des pixels quand les trois couleurs varient ensemble (mesuré : exacte quand une seule varie) ; une table neutre est une valeur constante, rendue
+   exactement : **image identique au bit près** (vérifié sur le vélo). (Le lissage fait à la main, 8 lectures : exact aussi, mais +3,9 ms.) Trois ambiances à
+   montrer à Kiki : `riviere/outils/planches/velo-etalonnage-*.png` (hors dépôt) ; le choix final viendra de la phase 0.
+**Le bilan en roulant (bancs d'un tour complet, circuit du jour vélo du 2/12, plein écran, écran refroidi sous 42 °C avant chacun ; deux fois chacun
+pour les deux extrêmes, les chiffres se répètent à 0,2 près)** :
+
+| | sans plafond (images/s) | en retard sans plafond | à 30 images/s (le vrai jeu) | ms par image à l'arrêt (moyenne de 7 endroits) |
+|---|---|---|---|---|
+| avant la phase 1 (`?compact=0&aa=0`) | 42,3 / 42,5 | 32 % | 29,0 ; 0,3 % en retard ; 50,6 °C | 22,3 |
+| positions 16 bits seules | 42,8 | 31 % | | 20,6 |
+| FXAA seul | 39,8 | 39 % | | 23,7 |
+| **après (réglages par défaut)** | **39,9 / 39,9** | 38 % | **28,6 ; 0,6 % en retard ; 51,0 °C** | 21,8 |
+
+Sommets : 1,59 million dans le monde immobile, inchangé (seule leur taille en mémoire baisse : 6,3 Mo de positions en moins). **Leçon de mesure** : le
+temps d'une image à l'arrêt (`__chronos`, dix images de la même vue d'affilée) ne prédit pas le jeu en roulant : les positions 16 bits gagnent 1,7 ms à
+l'arrêt et presque rien en roulant (sans doute parce qu'en roulant, la carte ne recouvre plus aussi bien le travail des sommets d'une image avec celui
+des pixels de la précédente) ; le coût d'un calcul par pixel (FXAA), lui, se retrouve tel quel. Toujours confirmer par un banc d'un tour, deux fois.
+Gardés quand même : les positions 16 bits (image identique à l'œil, un peu de marge aux endroits lourds, mémoire) et le FXAA (le coût ne se voit pas à
+30 images/s : 0,3 → 0,6 % d'images en retard ; ôtable par `?aa=0` si Kiki ne voit pas la différence).
+6. **La cadence** : mesurée avant de toucher (un tour au banc à 30 images/s, écarts entre deux images de `BANC.ft`) : **déjà régulière**. L'écran du
+   vélo tourne à ~58 Hz (un battement = 17,2 ms) : une image toutes les deux = 34,4 ms, et 99,4 % des écarts y tombent (médiane 34,4 ; 1 % le plus court
+   34,3 ; 1 % le plus long 34,5) ; les 0,6 % restants sautent un battement (52 ms), isolés, ou par séries d'une image sur trois dans un passage lourd.
+   Le jeu avance déjà chaque image du vrai temps écoulé entre deux battements (l'heure de `requestAnimationFrame`) : interpoler n'apporterait rien.
+   Rien changé. Au départ d'un banc, un arrêt de 0,4 à 1,4 s une fois sur deux (pas toujours, rien dans la trace quand il ne vient pas) : sans doute
+   l'onglet d'essai précédent que `banc.sh` vient de fermer (sa mémoire rendue par la carte graphique), pas le jeu ; à surveiller dans une vraie séance.
+   Profil du processeur pendant le banc : ~18 ms par image, dont la peau du dresseur ~3,8 ms, `updateMatrixWorld` ~1,5 ms, le tri du champ
+   (`intersectsObject`, ~1 250 morceaux) ~1,3 ms : les séries de retards dans les passages lourds viendraient de là (regrouper par carrés, phase 3).
+
 ## Le rendu plus réaliste (18/11, Kiki : « mi-pixel, mi un peu plus réaliste », à essayer)
 
 Trois interrupteurs, **éteints par défaut**, chacun à part : `REEL.lumiere`, `REEL.reflets`, `REEL.matieres` (`depart.js`). Le décor reste celui
