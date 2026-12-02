@@ -30,7 +30,7 @@
    Adresse (serveur d'essai : python riviere/serveur.py) : /velo/vestiaire/?modele=coureur_brut&propre=1&ips=60&banc=20&anim=pedaler&version=loin30&tour=1 */
 "use strict";
 const P = new URLSearchParams(location.search);
-const MODELE = P.get("modele") || "coureur_brut", IPS = +(P.get("ips") || 30), BANC = +(P.get("banc") || 0);
+const MODELE = P.get("modele") || "grimpeur", IPS = +(P.get("ips") || 30), BANC = +(P.get("banc") || 0);
 const PLANCHE = P.get("planche");   // (étape 2) ?planche=corps|visages&modeles=grimpeur,rouleur,baroudeur : les coureurs côte à côte
 if (P.get("propre")) document.body.classList.add("propre");
 const hex = h => new THREE.Color(h);

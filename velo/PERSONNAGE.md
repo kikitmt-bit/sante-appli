@@ -201,6 +201,15 @@ traverse), un coureur habillé reste un seul dessin.
   jours, 1,77 m), **le rouleur** (mâchoire carrée, crâne rasé, barbe courte, 1,82 m), **le baroudeur** (visage rond, souriant, cheveux
   bouclés, peau foncée, 1,80 m). En attente du choix de Kiki ; ensuite : affiner le choisi (visage, mains, pieds), régler le bord du
   maillot (les taches de peau au col disparaîtront avec les vrais habits de l'étape 5), et mesurer sur le vélo.
+- **Choix de Kiki (2/12) : le grimpeur**, le plus réussi (« pas extraordinaire », « on le verra très peu de face », ne pas s'attarder) ;
+  sa barbe de trois jours retirée (la barbe peinte : « absolument horrible »). C'est le coureur par défaut du vestiaire et du peloton
+  d'essai. **À améliorer plus tard** (Kiki : « on les améliorera ») : les barbes (jamais plus peintes en aplat : de la vraie matière, ou
+  rien), les coiffures (« pas foufou » : à modeler nous-mêmes, pleines, plus nettes), une variante du rouleur blanc et sans barbe (il
+  l'aimait bien), le bord du maillot (étape 5). Les fiches du rouleur et du baroudeur restent pour le coureur réglable.
+- **Étape 2 close (2/12)**, mesurée sur l'écran du vélo (1080, écran frais, banc de 20 s) avec le grimpeur (14 581 triangles de près,
+  609 Ko) : vestiaire **29,0 images/s à 30** (0,2 % en retard) ; col de la DA + **5 grimpeurs proches** (le pire cas de Kiki) : **46,0
+  sans plafond** (21,7 ms, ~12 ms libres : la marge de 30 % y est) et **29,0 à 30** (0,5 % en retard) ; image vérifiée
+  (`velo/planches/peloton-5-grimpeurs.jpg`). Prochaine : l'étape 3, le vélo de route.
 
 ### Mesures de l'étape 1 (écran du vélo, 1920 × 1080, écran frais < 42 °C au départ, banc de 20 s)
 | Page | Sans plafond | À 30 images/s |

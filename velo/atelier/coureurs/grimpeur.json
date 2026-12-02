@@ -1,6 +1,6 @@
 {
   "nom": "Le grimpeur",
-  "pitch": "léger et nerveux : sec, pommettes marquées, nez droit, cheveux courts châtains, barbe de trois jours",
+  "pitch": "léger et nerveux : sec, pommettes marquées, nez droit, cheveux courts châtains, rasé de près (2/12 : la barbe peinte retirée, Kiki)",
   "taille": 1.77,
   "macros": {"gender": 1.0, "age": 0.52, "muscle": 0.64, "weight": 0.2, "proportions": 0.9,
              "race": {"caucasian": 0.85, "african": 0.05, "asian": 0.1}},
@@ -15,5 +15,5 @@
   "yeux": "#5C6A3C",
   "sourcils": "eyebrow005",
   "cheveux": {"modele": "short02", "couleur": "#4A3221", "ras": 0.85},
-  "barbe": {"force": 0.24, "couleur": "#4A3224", "favoris": 0.2}
+  "barbe": {"force": 0.0}
 }
