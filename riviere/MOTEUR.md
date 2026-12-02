@@ -1075,6 +1075,53 @@ Pas fait, mesuré (à reprendre si l'étape 4, le décor proche plus net, manque
   À 30 images/s, il reste large ;
 - **les versions simplifiées au loin** : pas nécessaires.
 
+**Étape 4 : le décor proche aussi net que le cycliste (2/12, accord de Kiki : « 4a puis 4b »)** :
+- **Ce que coûte un monde plus fin** (vélo, point le plus lourd, la digue du circuit du jour, sans limite d'images ; le monde et le héros net) :
+
+  | monde / héros | avant 4a | avec 4a (bruit-texture) |
+  |---|---|---|
+  | 360 / 720 (l'ancien réglage) | 49,7 | 55,5 |
+  | 540 / 540 | 38,9 | 49 |
+  | **540 / 1080 (retenu : ×2 exact sur l'écran de 1080)** | 32,5 | **40,5** |
+  | 720 / 720 | 25,1 | 34 |
+
+  Le monde en 720 est trop juste (29 ms au pire endroit pour un budget de 33 ; une carte graphique qui chauffe passe sous 30) ; 1080 : 13 images/s.
+- **Où part le temps (4a)** : pas dans les valeurs passées de chaque sommet (un fragment réduit à elles seules : −0 à +3 images/s ; `mediump` +2),
+  ni dans la lumière (rien) : **dans le calcul de couleur du sol de la ville** (`planFS`, plan_dessin.js : `MAT_ZONE`). Rendu trivial, tout le reste
+  gardé : 38,6 → 57 images/s (≥ 9 ms en 540). Dedans : le **bruit procédural** (une dizaine de hasards par pixel, chacun un sinus ; un « bruit
+  lissé » = quatre hasards) pèse ~7 ms (sans bruit : → 53), dont ~2,7 ms pour les seuls sinus (un hasard sans sinus : +1 image/s seulement, le
+  lissage reste). Ailleurs sur le tour (rues, quais) l'original est déjà à 52-56 en 540 : seul le départ est lourd.
+- **4a : le bruit lu dans une texture** (`BRUIT_PLAN`, `BRUIT_PLAN_FS`, `BRUIT_PLAN_U` de plan_dessin.js, **écran léger seulement** : le texte des
+  shaders du PC et de la tablette est le même qu'avant, contrôlé par empreinte de texte ; leur monde, par `__empreinteMonde`). Une texture de
+  hasard de 256 × 256 (R8, répétée, 64 Ko) : `h21(cellule)` = une lecture, `vb(p)` = une lecture filtrée par la carte graphique (même lissage
+  « smoothstep »). 38 → 48 images/s au départ (≈ 5 ms). Le grain a le même aspect, les cases tirent d'autres valeurs.
+  **Découverte (à connaître)** : l'ancien hasard `fract(sin(…) × 43758)` est **dégradé en nombres 32 bits** sur les coordonnées du monde :
+  sur le PC (SwiftShader), 2 à 6 % de « petits cailloux clairs » au lieu de 1,2 % voulus et aucun caillou sombre ; **sur la carte graphique du vélo,
+  le chemin de terre de la digue sortait lisse, beige-gris, sans grain et à bords nets** (sol de `vT` 10-11 : bords effilochés et cailloux
+  perdus). Le hasard-texture donne les bonnes proportions partout : le chemin est maintenant brun, grenu, aux bords effilochés, comme sur PC et
+  tablette ; l'asphalte et les trottoirs de la ville se ressemblent avant / après. **D'autres shaders utilisent le même hasard par sinus**
+  (`surfaces.js` : pistes, eau ; `h21` des fenêtres de `MAT_MONDE` ; `sprites.js` ; `ambiance.js`) : sur le vélo ils sont peut-être dégradés
+  eux aussi, et plus chers qu'il ne faut ; à regarder si un sol ou une eau y paraît trop lisse.
+- **4b : la finesse** : `FINESSE.cran` part de 0 sur l'écran léger aussi (`rendu.js`) : **monde en 540 pixels de haut en plein écran** (1,5 fois plus fin
+  qu'avant), **héros net à 1080** (`NET.k` = 2 : le plafond de 760 pixels passe à 1 100 dès que le monde fait 480 ou plus ; à 360 il reste à 760,
+  héros à 720) : le monde fait pile ×2 sur l'écran, le cycliste ×1. Le régulateur (`regler`, jeu.js), seulement sur l'écran léger : la finesse
+  baisse d'un cran (540 → 360, héros 720 : l'ancien réglage) sous 26,4 images/s (0,88 × 30) pendant 3 secondes (avant : 22,5 pendant 2) ;
+  les autres crans (vue, forêt) comme avant. `?h=720` impose une autre hauteur de monde, sans régulateur.
+- **Résultats sur le vélo** (circuit du jour vélo du 2/12, plein écran, de l'écran frais à moins de 42 °C) : **à 30 images/s (le vrai jeu) : 29,0
+  images/s, 0,5 % d'images en retard, le pire 1 % à 29, le régulateur n'a pas bougé, 48,6 °C en fin de tour** ; deux tours de plus à chaud :
+  0,5 % puis 0,3 % en retard, 49,5 puis 49,8 °C (sous les 55 °C où l'écran bride). Sans limite : 45,9 images/s (54,5 avant, avec le monde en 360).
+  Chargement 55 à 60 s (comme avant). Sans limite, l'écran monte à ~58 °C en un tour et bride sa carte graphique ; à 30 images/s il reste vers 50 °C.
+- **Pas fait** : le monde en 720 (34 images/s au pire endroit : trop juste) ; une profondeur du héros écrite seulement dans son rectangle (la copie du
+  contour agrandi écrit la profondeur sur tout l'écran : 4 ms de plus avec le héros à 1080 qu'à 540 ; un « scissor » les rendrait en partie) ;
+  la visibilité calculée d'avance ; le hasard par sinus des autres shaders.
+- **Outils (écran du vélo)** : `velo-ecran/ouvrir.sh "<adresse>"` (frais, plein écran, monde prêt ; `--garer` pour le laisser refroidir),
+  `velo-ecran/banc.sh "<adresse>" [ips] [chaud]`, `velo-ecran/capture.py <dossier> <mètre> <variante…>` (la toile du jeu, sans le HUD, dessinée et
+  lue dans la même tâche : le seul moyen d'avoir deux images comparables ; `adb screencap` bouge entre deux prises), `__capture`, `__variante`,
+  `__essais`, `z_ancien`, `avant4` de mesures.js, `captures.py --leger --h 360`. **Pièges** : chaque ouverture ajoute un onglet au Chrome du vélo
+  (les scripts ferment les leurs, jamais le dernier avant d'en ouvrir un autre : Chrome remonterait un onglet du vrai jeu, qui chauffe l'écran) ;
+  un onglet resté derrière ne dessine plus rien (le banc ne finit jamais) ; l'écran à plus de 55 °C fausse tout.
+  Avant / après de l'étape 4, vu sur le vélo : `riviere/outils/planches/velo-etape4-zoom.png` et `-vues.png` (hors dépôt).
+
 ## Le rendu plus réaliste (18/11, Kiki : « mi-pixel, mi un peu plus réaliste », à essayer)
 
 Trois interrupteurs, **éteints par défaut**, chacun à part : `REEL.lumiere`, `REEL.reflets`, `REEL.matieres` (`depart.js`). Le décor reste celui

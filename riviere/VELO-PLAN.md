@@ -225,4 +225,11 @@ un essai trop lent à faire). L'atelier ADB et une conversation par étape compt
   bride sa carte graphique (800 → 560 MHz) quand il atteint 55 °C : la limite à 30 images/s et un monde plus léger le gardent plus frais.
   Pas fait (mesuré, pas nécessaire) : visibilité calculée d'avance (~2,4 ms au mieux au départ), versions simplifiées au loin. Outils :
   `velo-ecran/cdp.py`, `velo-ecran/banc.sh`, `riviere/outils/mesures.js`. Détail : `riviere/MOTEUR.md`, « L'écran léger ».
+  **Étape 4 faite (2/12) : le décor proche plus net** : monde en 540 de haut (1,5 fois plus fin), cycliste net à 1080 (×2 exact sur l'écran),
+  sans perdre les 30 images/s (29,0 en moyenne, 0,5 % en retard, deux tours à chaud : 0,3 à 0,5 %, 50 °C). Ce qui l'a permis : le frein du sol
+  de la ville était son **bruit procédural** (une dizaine de sinus par pixel) : lu maintenant dans une petite texture de hasard (écran léger
+  seulement ; PC et tablette inchangés : shaders identiques). **Au passage : sur la carte graphique du vélo, l'ancien hasard par sinus était
+  dégradé** : le chemin de terre de la digue sortait lisse et beige-gris ; il est maintenant brun, grenu, aux bords effilochés (comme sur PC).
+  Le régulateur baisse la finesse à 360 (héros 720) sous 26,4 images/s pendant 3 s. Avant / après : `riviere/outils/planches/velo-etape4-*.png`
+  (hors dépôt). Pas fait : le monde en 720 (34 images/s au pire endroit), le hasard par sinus des autres shaders. Détail : `riviere/MOTEUR.md`.
 - Étapes 3 à 6 : à faire. Prochaine : l'étape 3 (l'écran d'accueil du vélo).

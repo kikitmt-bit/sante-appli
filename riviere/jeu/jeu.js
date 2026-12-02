@@ -72,9 +72,9 @@ function regler(ips) {   // une fois par seconde
     return;
   }
   if (q.gel > 0) q.gel--; if (q.bloque > 0) q.bloque--;
-  q.bas = ips < IMAGES_MAX * .75 && ips > 8 ? q.bas + 1 : 0; q.haut = ips >= IMAGES_MAX * .95 ? q.haut + 1 : 0;
+  q.bas = ips < IMAGES_MAX * (LEGER ? .88 : .75) && ips > 8 ? q.bas + 1 : 0; q.haut = ips >= IMAGES_MAX * .95 ? q.haut + 1 : 0;   // (1/12, étape 4 du vélo) l'écran léger vise 30 qui tiennent : sous 26,4 pendant 3 secondes, la finesse baisse (l'écran qui chauffe bride sa carte graphique)
   const effets = (OMBRES.cible ? ["ombres"] : []).concat((MONDE.foret || []).length ? ["foret"] : []), manque = effets.find(k => !q.crans.includes(k) && !q.vains[k]), autres = q.crans.filter(k => k !== "ombres" && k !== "foret").length;   // d'abord les effets (étape 9 du plan) : les ombres, puis la forêt en masse
-  if (q.bas >= 2 && !q.gel && (manque || autres < 6)) {
+  if (q.bas >= (LEGER ? 3 : 2) && !q.gel && (manque || autres < 6)) {
     let nom = manque || (autres % 2 ? "vue" : "finesse");
     if (!manque) { if (nom === "vue" && VISION.b1 <= 220) nom = "finesse"; if (nom === "finesse" && HAUT <= 380) nom = VISION.b1 > 220 ? "vue" : null; }
     q.bas = 0; if (!nom) return;

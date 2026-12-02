@@ -3,7 +3,8 @@
     python riviere/outils/captures.py compare        -> refait les images, les compare aux références, dit ce qui a changé (images dans .../neuf/ et .../diff/)
     options : --niveau <nom> (un ou plusieurs circuits, séparés par des virgules ; « jour-velo-AAAA-MM-JJ » : le circuit du jour de riviere/outils/jour-essai.json),
               --tolerance 1.5 (% de pixels qui peuvent différer avant l'alerte),
-              --leger (1/12 : l'écran léger, image de 1280 × 720 dont le monde en 640 × 360 et le héros net ; dossiers ref-leger, neuf-leger)
+              --leger (1/12 : l'écran léger comme sur le vélo : fenêtre de 960 × 540 en densité 2 = 1920 × 1080 ; dossiers ref-leger, neuf-leger),
+              --h 360 (impose la hauteur de l'image du monde : « avant » l'étape 4 du vélo, quand le monde était en 360)
 Le décor est semé par le niveau : à code identique, les images sont identiques (l'eau et le ciel étant figés par ?fige=1)."""
 import argparse
 import subprocess
@@ -53,7 +54,7 @@ def port_libre():
         return s.getsockname()[1]
 
 
-def prendre(dossier, noms, leger=False):
+def prendre(dossier, noms, leger=False, h=0):
     from playwright.sync_api import sync_playwright
     dossier.mkdir(parents=True, exist_ok=True)
     PORT = port_libre()
@@ -67,9 +68,9 @@ def prendre(dossier, noms, leger=False):
                 time.sleep(.3)
         with sync_playwright() as p:
             nav = p.chromium.launch(channel="chrome", headless=True, args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-            pg = nav.new_page(viewport={"width": 1280, "height": 720} if leger else {"width": LARG, "height": HAUT})
+            pg = nav.new_page(viewport={"width": 960, "height": 540}, device_scale_factor=2) if leger else nav.new_page(viewport={"width": LARG, "height": HAUT})
             for nom in noms:
-                url = f"http://localhost:{PORT}/?niveau={nom}&s=0&fige=1" + ("&leger=1&machine=velo" if leger else "&h=432") + ("&jour=1" if nom.startswith("jour-") else "")
+                url = f"http://localhost:{PORT}/?niveau={nom}&s=0&fige=1" + (("&leger=1&machine=velo" + (f"&h={h}" if h else "")) if leger else "&h=432") + ("&jour=1" if nom.startswith("jour-") else "")
                 pg.goto(url, timeout=120000)
                 pg.wait_for_function("window.__pret !== undefined", timeout=60000)
                 long_ = pg.evaluate("LONG")
@@ -111,11 +112,12 @@ if __name__ == "__main__":
     ap.add_argument("--niveau")
     ap.add_argument("--tolerance", type=float, default=1.5)
     ap.add_argument("--leger", action="store_true")
+    ap.add_argument("--h", type=int, default=0)
     a = ap.parse_args()
     noms = a.niveau.split(",") if a.niveau else niveaux()
     suf = "-leger" if a.leger else ""
     if a.quoi == "ref":
-        prendre(DOSSIER / ("ref" + suf), noms, a.leger)
+        prendre(DOSSIER / ("ref" + suf), noms, a.leger, a.h)
     else:
-        prendre(DOSSIER / ("neuf" + suf), noms, a.leger)
+        prendre(DOSSIER / ("neuf" + suf), noms, a.leger, a.h)
         sys.exit(1 if comparer(a.tolerance, suf) else 0)

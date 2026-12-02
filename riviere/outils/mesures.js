@@ -153,9 +153,47 @@
   [...parMat.keys()].forEach((m, i) => { M["uni_m" + i] = () => new Map([[m, matUni]]); });
   M.varyings = () => new Map([[MAT_MONDE, Object.assign(MAT_MONDE.clone(), {uniforms: MAT_MONDE.uniforms, fragmentShader: MAT_MONDE.fragmentShader.replace(/void main\(\)\s*\{[\s\S]*$/, "void main() { gl_FragColor = vec4(vC + vN * .001 + vW * .0001 + vM * .001 + vZ * .0001, 1.); }")})]]);
   M.mediump = () => new Map([...mats].map(m => [m, Object.assign(m.clone(), {uniforms: m.uniforms, fragmentShader: "precision mediump float;\n" + m.fragmentShader})]));
+  /* quelles valeurs par sommet coûtent : le monde avec un fragment qui n'en lit que certaines (le pilote jette les autres), ou sans le vent */
+  const fsDe = corps => () => new Map([[MAT_MONDE, Object.assign(MAT_MONDE.clone(), {uniforms: MAT_MONDE.uniforms, fragmentShader: MAT_MONDE.fragmentShader.replace(/void main\(\)\s*\{[\s\S]*$/, "void main() { gl_FragColor = vec4(" + corps + ", 1.); }")})]]);
+  M.f_c = fsDe("vC"); M.f_c_n = fsDe("vC + vN * .001"); M.f_c_w = fsDe("vC + vW * .0001"); M.f_c_m = fsDe("vC + vM * .001"); M.f_c_z = fsDe("vC + vZ * .0001");
+  M.sans_vent = () => new Map([[MAT_MONDE, Object.assign(MAT_MONDE.clone(), {uniforms: MAT_MONDE.uniforms, vertexShader: MAT_MONDE.vertexShader.replace(/if \(aVent\.x > 0\.\)[\s\S]*?\* \.12; \}/, "")})]]);
+  M.vs_court = () => new Map([[MAT_MONDE, Object.assign(MAT_MONDE.clone(), {uniforms: MAT_MONDE.uniforms, vertexShader: "attribute float mat; varying vec3 vC, vN, vW; varying float vM, vZ; void main() { vC = color; vN = normal; vW = position; vM = mat; vZ = 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: MAT_MONDE.fragmentShader.replace(/void main\(\)\s*\{[\s\S]*$/, "void main() { gl_FragColor = vec4(vC + vN * .001 + vW * .0001 + vM * .001 + vZ * .0001, 1.); }")})]]);
+  const zones = [...parMat.keys()].filter(m => parMat.get(m).noms.has("plan") || parMat.get(m).noms.has("plan-mur"));   // le sol d'une ville libre (MAT_ZONE et sa version peinte)
+  M.uni_zone = () => new Map(zones.map(m => [m, matUni]));
+  M.zone_fs = () => new Map(zones.map(m => [m, Object.assign(m.clone(), {uniforms: m.uniforms, fragmentShader: m.fragmentShader.replace(/void main\(\)\s*\{[\s\S]*$/, "void main() { gl_FragColor = vec4(vW * .0001 + vN * .001 + vec3(vZ * .0001 + vT * .001, vU * .001), 1.); }")})]));
+  const zoneFS = f => () => new Map(zones.map(m => [m, Object.assign(m.clone(), {uniforms: m.uniforms, fragmentShader: f(m.fragmentShader)})]));
+  M.z_const = zoneFS(s => s.replace(/vec3 c;\s*if \(vT < \.5\)[\s\S]*?\n\s*c \*= vN\.y/, "vec3 c; c = vec3(.5);\n    c *= vN.y"));   // la couleur du sol d'un seul coup : il ne reste que la lumière et la brume
+  M.z_bruit0 = zoneFS(s => s.replace(/float h21\(vec2 p\) \{[^}]*\}/, "float h21(vec2 p) { return .5; }").replace(/float vb\(vec2 p\) \{[^\n]*\}/, "float vb(vec2 p) { return .5; }"));   // sans aucun bruit
+  M.z_sinus = zoneFS(s => s.replace(/float h21\(vec2 p\) \{[^}]*\}/, "float h21(vec2 p) { return fract(dot(p, vec2(.3183, .7071)) * 1.618); }"));   // un hasard sans sinus
+  M.z_route = zoneFS(s => s.replace(/(vec3 c;\s*)if \(vT < \.5\)([\s\S]*?)\n\s*else if \(vT < 1\.5\)[\s\S]*?\n\s*c \*= vN\.y/, "$1if (vT < .5)$2\n    c *= vN.y"));   // seulement la chaussée (le reste : gris)
+  /* un bruit moins cher pour le sol : un hasard sans sinus, ou une petite texture d'aléa (une lecture au lieu de quatre hasards) */
+  const brTex = (() => { const N = 256, d = new Uint8Array(N * N), R = hasard(77); for (let i = 0; i < d.length; i++) d[i] = Math.floor(R() * 256);
+    const t = new THREE.DataTexture(d, N, N, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; })();
+  for (const m of zones) if (!m.uniforms.uBr) m.uniforms.uBr = {value: brTex};   // (sur l'écran léger le jeu a déjà la sienne : moteur/plan_dessin.js, BRUIT_PLAN)
+  const cher = "float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }";
+  const ANCIEN = cher + "\n  float vb(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }";
+  M.z_ancien = zoneFS(s => s.replace(/uniform sampler2D uBr;\s*float h21\(vec2 p\) \{[^}]*\}\s*float vb\(vec2 p\) \{[^\n]*\}/, ANCIEN));   // le hasard par sinus d'avant l'étape 4 (pour comparer les images sur la carte graphique du vélo)
+  M.z_hash = zoneFS(s => s.replace(/float h21\(vec2 p\) \{[^}]*\}/, "float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }"));
+  M.z_tex = zoneFS(s => s.replace(/float h21\(vec2 p\) \{[^}]*\}/, "uniform sampler2D uBr; float h21(vec2 p) { return texture2D(uBr, (p + .5) / 256.).r; }")
+    .replace(/float vb\(vec2 p\) \{[^\n]*\}/, "float vb(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return texture2D(uBr, (i + f + .5) / 256.).r; }"));
+  window.__zonesFS = () => zones[0].fragmentShader;
+  /* une finesse précise : la hauteur du monde (h) et le grossissement du héros net (k) ; sans arguments : celle du jeu */
+  window.__finesse = (h, k) => {
+    if (h) PARAMS.set("h", h); else PARAMS.delete("h");
+    tailleEcran();
+    if (k && k !== NET.k) { NET.k = k; renderer.setSize(NET.w * k, NET.h * k, false);
+      if (cible2) { cible2.dispose(); cible2 = null; }
+      if (POST.petit && k > 1) { cible2 = new THREE.WebGLRenderTarget(NET.w, NET.h, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false}); POST.copie.uniforms.tC.value = cible2.texture; } }
+    return [NET.w, NET.h, NET.k, canvas.width, canvas.height];
+  };
   const EN = {finesse: [() => { FINESSE.cran++; tailleEcran(); }, () => { FINESSE.cran--; tailleEcran(); }]};
   for (const k in M) EN[k] = [() => { EN[k].fin = remplacer(M[k]()); }, () => EN[k].fin()];
+  EN.avant4 = [() => { EN.z_ancien[0](); __finesse(360, 2); }, () => { EN.z_ancien[1](); __finesse(0); }];   // le rendu d'avant l'étape 4 du vélo : monde en 360, héros à 720, hasard par sinus
   window.__essai = async (nom, s = 8) => { const e = EN[nom]; if (e) e[0](); else dessiner = V[nom]; try { await new Promise(r => setTimeout(r, 1500)); return await __images(s); } finally { if (e) e[1](); else dessiner = D0; } };
+  /* l'image du jeu (sans le HUD) telle que la carte graphique la dessine, en PNG : on redessine dans la même tâche, donc elle est bien là */
+  window.__capture = (nom, pos) => { if (pos !== undefined) { __aller(pos); window.__image(); } if (nom) EN[nom][0](); window.__image(); dessiner(); const u = canvas.toDataURL("image/png"); if (nom) EN[nom][1](); return u; };
+  window.__variante = nom => { EN[nom][0](); return nom; };   // allumer une variante (pour une capture d'écran) ; __varianteFin(nom) la remet
+  window.__varianteFin = nom => { EN[nom][1](); return nom; };
   window.__essais = async (noms, s = 8, tours = 2) => { const r = {}; for (let k = 0; k < tours; k++) for (const n of noms) (r[n] = r[n] || []).push((await __essai(n, s)).ips); return r; };
   /* le long du circuit, tous les pas mètres : les dessins et les sommets de chaque sorte (une image chacun, caméra posée) */
   window.__parcours = async (pas = 50) => {

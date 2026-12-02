@@ -44,7 +44,7 @@ def onglets():
 
 def onglet_jeu():
     L = onglets()
-    for cle in ("localhost:8780", "pathetico"):   # le serveur d'essai d'abord, puis le vrai jeu
+    for cle in ("localhost:8780/?", "pathetico"):   # le serveur d'essai d'abord (pas la page garée « /mesures.js »), puis le vrai jeu
         for o in L:
             if cle in o.get("url", ""):
                 return o
@@ -158,10 +158,17 @@ def main():
     os.environ.setdefault("MSYS_NO_PATHCONV", "1")
     preparer()
     quoi = sys.argv[1]
-    if quoi == "ouvrir":
+    if quoi == "fermer":   # les onglets de test (le serveur d'essai du PC) : chaque ouverture en empile un ; « fermer dernier » garde le plus récent (celui qu'on vient d'ouvrir, au premier plan)
+        L = sorted((o for o in onglets() if "localhost:8780" in o.get("url", "")), key=lambda o: int(o["id"]) if o["id"].isdigit() else 0)
+        n = 0
+        for o in (L[:-1] if sys.argv[2:] == ["dernier"] else L):
+            urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/close/{o['id']}", timeout=10).read()
+            n += 1
+        print(n, "onglet(s) fermé(s)")
+    elif quoi == "ouvrir":
         url = sys.argv[2]
         o = onglet_jeu()
-        if not o or not ("localhost:8780" in o.get("url", "") or "pathetico" in o.get("url", "")):   # pas encore d'onglet du jeu : Chrome l'ouvre (l'intention d'Android ; /json/new est refusé sur Android)
+        if not o or not ("localhost:8780/?" in o.get("url", "") or "pathetico" in o.get("url", "")):   # pas encore d'onglet du jeu : Chrome l'ouvre (l'intention d'Android ; /json/new est refusé sur Android)
             adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "'" + url + "'", "com.android.chrome")
             print("ouvert (nouvel onglet)")
             return

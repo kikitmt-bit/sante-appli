@@ -6,7 +6,7 @@
 // L'image fait exactement « l'écran divisé par un nombre entier » (2 sur la tablette : 800 pixels de haut ; 2 sur un téléphone en
 // paysage : 720) : tous les pixels ont la même taille à l'écran. Si la machine peine, on divise par un cran de plus (jeu.js). ?h= impose la hauteur.
 let HAUT = 432;
-const FINESSE = {cran: LEGER ? 1 : 0};   // crans de finesse retirés parce que la machine peine (l'écran léger, depart.js, part d'un cran plus bas : 360 pixels de haut sur l'écran du vélo)
+const FINESSE = {cran: 0};   // crans de finesse retirés parce que la machine peine (jeu.js). (1/12, étape 4 du vélo) l'écran léger part lui aussi de la pleine finesse : 540 pixels de haut en plein écran sur le vélo (360 avant, avec le héros à 720 ; maintenant le héros est à 1080, le monde à ×2 exact) ; un cran de moins = 360
 function tailleImage() {
   const dpr = devicePixelRatio || 1, w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), asp = clamp(w / h, .4, 2.6), court = Math.min(w, h) * dpr;
   let petit;
@@ -246,7 +246,8 @@ let cible2 = null;   // le contour à la finesse du monde, avant d'être agrandi
 function tailleEcran() {
   const [W, H, asp] = tailleImage(); HAUT = H; PANACHE_U.uHpx.value = H; NET.w = W; NET.h = H;
   const court = Math.min(innerWidth, innerHeight) * (devicePixelRatio || 1);
-  NET.k = NET.actif ? clamp(Math.round(court / Math.min(W, H)), 1, Math.max(1, Math.floor(760 / Math.min(W, H)))) : 1;   // l'écran du vélo : 360 × 2 = 720 (× 3 = 1 080 coûtait 2,5 images/s avec le dresseur 3D)
+  const petitCote = Math.min(W, H);
+  NET.k = NET.actif ? clamp(Math.round(court / petitCote), 1, Math.max(1, Math.floor((petitCote >= 480 ? 1100 : 760) / petitCote))) : 1;   // l'écran du vélo : 540 × 2 = 1 080 (le monde à 540) ; si la finesse du monde baisse à 360, le héros reste à 720 (× 3 = 1 080 coûtait 2,5 images/s avec le dresseur 3D)
   renderer.setSize(W * NET.k, H * NET.k, false); camera.aspect = asp; camera.updateProjectionMatrix();
   if (CONTOUR) { if (cible) { cible.depthTexture.dispose(); cible.dispose(); }
     cible = new THREE.WebGLRenderTarget(W, H, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter});

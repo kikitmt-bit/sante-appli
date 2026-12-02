@@ -7,11 +7,22 @@ const PLAN_VS = `attribute float aT; attribute vec2 aU; varying vec3 vW, vN; var
 //      6 une place pavée · 7 la peinture · 8 la pierre (bassin, béton) · 9 le plateau d'un carrefour · 10 un chemin de terre (aU : 1 dans un bois, la distance à son bord) · 11 le même, de loin
 //      16 le mur d'un quai (aU : le long, la hauteur au-dessus de l'eau)
 //      12 une piste cyclable (aU : s, la distance à son bord) · 13 la même, peinte en travers d'une rue · 14 l'herbe au milieu d'un chemin carrossable · 15 une piste cyclable, de loin
+/* (1/12, étape 4 du vélo) le hasard du sol. Chaque pixel du sol de la ville demande une dizaine de bruits, chacun quatre hasards par sinus : sur l'écran du
+   vélo, ~9 ms par image en 960 × 540 (mesuré : le reste du calcul de couleur ne pèse rien). Sur l'écran léger seulement (PC et tablette gardent exactement
+   leur sol d'avant), les mêmes bruits sont lus dans une petite texture de hasard (256 × 256, répétée) : un hasard = une lecture, un bruit lissé = une
+   lecture filtrée par la carte graphique (même lissage). Le grain a le même aspect, les cases tirent d'autres valeurs. 5 ms de moins au pire endroit. */
+const BRUIT_PLAN = LEGER ? (() => { const N = 256, d = new Uint8Array(N * N), R = hasard(77); for (let i = 0; i < d.length; i++) d[i] = Math.floor(R() * 256);
+  const t = new THREE.DataTexture(d, N, N, renderer.capabilities.isWebGL2 ? THREE.RedFormat : THREE.LuminanceFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; })() : null;
+const BRUIT_PLAN_U = LEGER ? {uBr: {value: BRUIT_PLAN}} : null;
+const BRUIT_PLAN_FS = LEGER ? `uniform sampler2D uBr;
+  float h21(vec2 p) { return texture2D(uBr, (p + .5) / 256.).r; }
+  float vb(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return texture2D(uBr, (i + f + .5) / 256.).r; }`
+  : `float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vb(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }`;
 const planFS = (trottoir, paves, ombrage) => `${PORTEE_FS}
   uniform float uB0, uB1, uSombre, uPluie; uniform vec3 uBrume, uTeinte, uSoleil;
   varying vec3 vW, vN; varying float vZ, vT; varying vec2 vU;
-  float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float vb(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
+  ${BRUIT_PLAN_FS}
   void main() { vec2 p = vW.xz; float pres = 1. - smoothstep(16., 70., vZ), jn = 1. - smoothstep(14., 34., vZ), mo = 1. - smoothstep(26., 80., vZ); vec3 c;
     if (vT < .5) { c = vec3(.37, .375, .39) * (.92 + .16 * vb(p / 7. + 4.)) * (1. + (.1 * h21(floor(p * 5.)) - .05) * pres); if (vb(p / vec2(11., 3.) + 9.) > .8) c *= .92; }
     else if (vT < 1.5) ${trottoir}
@@ -37,7 +48,7 @@ const planFS = (trottoir, paves, ombrage) => `${PORTEE_FS}
     gl_FragColor = vec4(mix(c * uSombre * uTeinte, uBrume, smoothstep(uB0, uB1, vZ) * .94), 1.); }`;   // (étape 13) le même pour une ville libre (zone_dessin.js) : son trottoir uni, ses pentes prennent la lumière
 const PLAN_DALLES = "{ vec2 g = p / 1.25, f = fract(g); float hp = h21(floor(g) + 31.); c = mix(vec3(.824, .804, .761), vec3(.788, .769, .725), mix(.38, step(.62, hp), mo)) * (.97 + .05 * mix(.5, hp, mo)); if (f.x < .05 || f.y < .05) c = mix(c, vec3(.671, .651, .608), .85 * jn); }";   // le trottoir d'une ville à angles droits : de grandes dalles
 const PLAN_FS = planFS(PLAN_DALLES, "p * vec2(1.5, 1.9)", "1.");
-const MAT_PLAN = PLAN ? new THREE.ShaderMaterial({uniforms: Object.assign({uSoleil: {value: SOLEIL}}, COMMUNS, EFFETS.ombres ? PORTEE_U : null), vertexShader: PLAN_VS, fragmentShader: PLAN_FS, side: THREE.DoubleSide}) : null;
+const MAT_PLAN = PLAN ? new THREE.ShaderMaterial({uniforms: Object.assign({uSoleil: {value: SOLEIL}}, COMMUNS, EFFETS.ombres ? PORTEE_U : null, BRUIT_PLAN_U), vertexShader: PLAN_VS, fragmentShader: PLAN_FS, side: THREE.DoubleSide}) : null;
 
 /* la piste posée sur un plan ne se dessine pas : seulement l'ombre du coureur sous ses pattes (le même calcul que celle de la terre : surfaces.js) */
 if (PLAN) SURFACES.libre = {liquide: false, monture: "coureur", poussiere: "#D0CBC0", materiau: new THREE.ShaderMaterial({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, side: THREE.DoubleSide,
