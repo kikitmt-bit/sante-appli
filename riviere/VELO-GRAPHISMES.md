@@ -131,7 +131,7 @@ règle pas le frein de la carte graphique) : un essai limité dans le temps seul
   | 1. Triangles rangés (Tipsify) | 13 % de coins en moins en théorie, **rien** sur le vélo (la carte calcule chaque coin distinct une fois) | éteint (`?ordre=1`) |
   | 2. Positions sur 16 bits (grille de 1/512 m, sans fente) | à l'arrêt 23,9 → 20,5 au départ ; **en roulant, presque rien** (banc 42,4 → 42,8 images/s) ; normales et couleurs sur 8/16 bits : rien | gardé (`?compact=0` pour l'ôter) |
   | 3. MSAA 4× / 2× | +23 ms, +10,8 avec une seule résolution : Chrome n'offre pas la résolution dans la carte | refusé |
-  | 3 bis. FXAA (bords lissés, à la finesse du monde) | **+1,6** ; banc 42,4 → 39,8 images/s sans plafond ; à 30 : 0,3 → 0,6 % d'images en retard | **gardé** (`?aa=0` pour l'ôter) |
+  | 3 bis. FXAA (bords lissés, à la finesse du monde) | **+1,6** ; banc 42,4 → 39,8 images/s sans plafond ; à 30 : 0,3 → 0,6 % d'images en retard | gardé, puis **éteint après le tour de Kiki** (personnages en pixels « en aquarelle », voiture floue au loin ; `?aa=1`) |
   | 4. Agrandissement net (lissage + RCAS de FSR 1) | +4,8 (la plus belle image) ; en roulant à 30 : 9,2 % d'images en retard ; versions économiques : l'image du simple lissage | **choisi par Kiki, laissé éteint** (trop cher aujourd'hui ; `?nettete=1`) |
   | 5. Étalonnage par table (LUT 16³) | **+0,8** ; table neutre identique au bit près (la table garde l'écart, pas la couleur) ; en roulant à 30 : 1,1 % d'images en retard | **« ciné » choisie par Kiki, allumée** (`?lut=0` pour aucune) |
   | 6. Cadence régulière | déjà régulière : 99,4 % des images à 2 battements pile (34,4 ms : l'écran tourne à ~58 Hz) | rien à changer |
@@ -143,7 +143,8 @@ règle pas le frein de la carte graphique) : un essai limité dans le temps seul
   bords lissés, deux options d'image à choisir, et des outils de mesure. La marge viendra des phases 2 et 3 (moins à dessiner par pixel et au loin).
   Leçon : le temps d'une image à l'arrêt ne prédit pas le jeu en roulant ; toujours confirmer par un banc d'un tour, deux fois.
   **Avec les choix de Kiki (FXAA, positions 16 bits, « ciné »)** : à 30 images/s, 28,9 images/s et 1,1 % d'images en retard (avant la phase 1 : 29,0
-  et 0,3 %). **Ce qui demande Kiki sur le vélo** : voir les bords lissés et « ciné » en vrai, sentir que la fluidité n'a pas bougé.
+  et 0,3 %). **Tour de Kiki (2/12)** : fluidité correcte ; FXAA éteint (personnages en pixels « en aquarelle », voiture floue au loin) ; reste pour la
+  phase 0 : le chemin de terre net à nos pieds et flou au second plan (effacement des graviers fins, `fin()` de plan_dessin.js), une rupture à éviter.
   Idée notée pour plus tard (phase 2 ou 4) : le décor à facettes porte 1,4 sommet par triangle (chaque face a ses coins à elle) ; des normales tirées
   de la position dans le shader permettraient de partager les coins d'un cube (24 → 8), mais le frein est aujourd'hui aux pixels.
 - Phases 2 à 8 : à faire.

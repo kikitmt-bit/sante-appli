@@ -1179,7 +1179,10 @@ ne se voit donc que s'il allège aussi la mémoire lue.
 3. **Bords lissés** : le MSAA de three.js (cible multiéchantillonnée puis résolue) : **+23 ms**, +10,8 ms avec une seule résolution par image (le ciel
    retiré) ; Chrome n'offre pas au jeu la résolution dans la mémoire de la carte (`EXT_multisampled_render_to_texture`) : **refusé**. À la place,
    **FXAA** (la version courte de Timothy Lottes, domaine public) dans la passe du contour, à la finesse du monde (`AA`, `?aa=0|1`, avec le héros net) :
-   **+1,6 ms**, bords des toits, voitures, marquages et haies lissés, le cycliste intact. Gardé, allumé.
+   **+1,6 ms**, bords des toits, voitures, marquages et haies lissés, le cycliste intact. **Éteint après le tour de Kiki (2/12)** : il bave les
+   personnages en pixels (les villageois « en aquarelle ») et les petits objets au loin (une voiture floue) ; `?aa=1` le rallume. Le chemin de terre flou au
+   second plan (son signalement du même tour) n'est pas lui : c'est l'effacement des graviers plus fins qu'un pixel (`fin()` de plan_dessin.js), à revoir
+   avec la direction artistique (phase 0).
 4. **L'agrandissement net** (`NETTETE`, `?nettete=1`, éteint) : le monde lissé à l'agrandissement puis la netteté RCAS de FSR 1 (AMD, licence MIT)
    à la finesse de l'écran : la plus belle image (sans gros pixels, nette comme le cycliste) mais **+4,8 ms** (cinq lectures pour 2 millions de pixels).
    Mesurés et écartés : le lissage seul (gratuit mais flou) ; la netteté à la finesse du monde (+2 ms, une passe de plus, le grain de la route trop dur).

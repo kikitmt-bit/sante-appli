@@ -279,8 +279,9 @@ const POST_FS = POST.mat.fragmentShader, VIGNETTE = /\n\s*c \*= 1\. - \.2 \* smo
    la cible du monde est lue avec lissage (aux centres des pixels, la même valeur : le contour et la copie ne changent pas). Le héros net n'y passe pas.
    Mesuré sur le vélo : +1,6 ms par image (20,2 → 21,8 sans plafond, au départ du circuit du jour). Le MSAA (4 ou 2 échantillons par pixel) a été
    essayé d'abord : +23 ms, puis +10,8 ms avec une seule résolution par image (Chrome ne donne pas au jeu la résolution dans la mémoire de la carte) :
-   refusé. ?aa=0 | 1 (seulement avec le héros net, donc l'écran léger). */
-const AA = NET.actif && PARAMS.get("aa") !== "0";
+   refusé. ?aa=1 (seulement avec le héros net, donc l'écran léger). ÉTEINT par défaut depuis le tour de Kiki (2/12) : il bave les personnages en pixels
+   (les villageois « en aquarelle ») et les petits objets au loin (une voiture floue) ; il coûtait aussi 1,5 ms en roulant. */
+const AA = NET.actif && PARAMS.get("aa") === "1";
 const FXAA_GLSL = `vec3 fxaa(vec2 uv) { vec3 L = vec3(.299, .587, .114), m = texture2D(tC, uv).rgb;
       float nw = dot(texture2D(tC, uv - uPx).rgb, L), ne = dot(texture2D(tC, uv + vec2(uPx.x, -uPx.y)).rgb, L), sw = dot(texture2D(tC, uv + vec2(-uPx.x, uPx.y)).rgb, L), se = dot(texture2D(tC, uv + uPx).rgb, L), lm = dot(m, L);
       float lo = min(lm, min(min(nw, ne), min(sw, se))), hi = max(lm, max(max(nw, ne), max(sw, se))); if (hi - lo < max(.0312, hi * .125)) return m;   // pas de bord : le pixel tel quel
