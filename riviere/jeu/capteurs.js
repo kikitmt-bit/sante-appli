@@ -382,7 +382,10 @@ function jambesMaj(dt, pente) {
   const bande = Math.max(.12, .035 * v);
   const acc = J.accroche = cad > 15 ? clamp((vj - v + bande) / bande, 0, 1) : 0;
   J.engage = acc > .5;
-  BT.v = physiqueVelo(v, J.pw * acc, pente, dt, abri);
+  // Certains appareils pilotés donnent seulement cadence et vitesse. En attendant des watts,
+  // estimer la puissance de la charge courante ; la roue libre coupe aussi cette estimation.
+  const puissance = BT.wattsVus ? J.pw : (cad > 15 ? Math.max(35, J.pc) : 0);
+  BT.v = physiqueVelo(v, puissance * acc, pente, dt, abri);
 
   const pa = J.pa = penteRessentie(S.s + (S.vd || 0) * DELAI_VELO);
   const prise = cad > 15 ? clamp((vj - .94 * v) / Math.max(.12, .06 * v), 0, 1) : 0;
