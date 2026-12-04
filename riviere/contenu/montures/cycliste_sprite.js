@@ -74,12 +74,13 @@ function pedalerSprite(N, t, dt, S, p, sol, bond, k) {
   const pl = CYC_PL.velo; construirePlanche(pl); if (!pl.m) return;
   const i = idx(S.s), v = Math.max(0, S.vd || 0), pente = PISTE.PENTE[i], kv = PISTE.COURB[idx(S.s + 3)];
   const pr = typeof pedalageReel === "function" ? pedalageReel() : null;   // (30/11) un vrai vélo donne sa cadence : les jambes suivent la tienne, roue libre quand tu t'arrêtes
-  const roule = v > .25, libre = pr ? roule && !pr.engage : pente < -.035 && v > 5;
+  const roule = v > .25 || !!(pr && pr.engage), libre = pr ? roule && !pr.engage : pente < -.035 && v > 5;
   // (18/11, Kiki : toujours en danseuse dans le Ventoux) assis dans les côtes ; debout seulement dans les plus rudes (dès 10 %, jusqu'à ce que ça redescende sous 8,5 %)
   CYC.danse = roule && !S.enAir && pente > (CYC.danse ? .085 : .10);
   const debout = CYC.danse;
   const braquet = 1 + clamp(pente / .08, 0, 1) * .9;   // dans une côte, un petit braquet : les jambes tournent plus vite pour la même vitesse (comme velo.js)
   if (dt > 0 && roule && !libre) CYC.ph += pr ? pr.cad / 60 * dt : v / ((typeof MACHINE !== "undefined" && MACHINE.tourVu) || TOUR_PEDALE) * braquet * dt;
+  if (pr && dt > 0) noterAnimationCable(roule && !libre);
   VELO.cadence = roule && !libre ? (pr ? pr.cad : v / TOUR_PEDALE * braquet * 60) : 0;   // sans capteur de cadence, c'est elle qui s'affiche (jeu.js)
   CYC.immobile = roule ? 0 : CYC.immobile + (dt || 0);
   const etat = !roule && (CYC.immobile > .5 || S.fige || !S.mode) ? "arret" : libre && v > 7 && (!pr || pente < -.02) ? "ramasse" : debout ? "danseuse" : "assis";

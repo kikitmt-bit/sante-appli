@@ -354,7 +354,7 @@ function penteRessentie(s) { let m = 0; for (let k = 0; k < 6; k++) m += PISTE.P
 const pedalageReel = () => JAMBES.actif ? {cad: BT.cadence || 0, engage: (BT.cadence || 0) > 12} : null;   // (30/11) dès que tu pédales, il pédale (même si la roue va plus vite que tes jambes)   // pour le dessin (velo.js, cycliste_sprite.js) : les pédales à ta vraie cadence
 function changerVitesse(k) {
   const n = (veloParCable() || BT.pilote) && BT.cadence !== null ? BOITE.n : 0, b = clamp(BT.braquet + k, 1, n || 1); if (!n || b === BT.braquet) return;
-  BT.braquet = b; BT.envoi = 0; JAMBES.saut = true; majVitesses(); noteBT("vitesse " + b + " sur " + BOITE.n + " (" + developpement(b).toFixed(2) + " m par tour)");
+  BT.braquet = b; BT.envoi = 0; JAMBES.saut = true; majVitesses(); noteBT("séance " + S.t.toFixed(2) + " s · vitesse " + b + " sur " + BOITE.n + " (" + developpement(b).toFixed(2) + " m par tour)");
 }
 function majVitesses() {
   const el = document.getElementById("hVitesses"); if (!el) return;
@@ -399,13 +399,18 @@ function jambesMaj(dt, pente) {
   J.elan = v > 5 && forceRoute(v, pa, abri) * v > J.pref;
   const charge = J.elan ? Math.min(chargeRoute, J.pref) + Math.max(0, chargeRoute - J.pref) * clamp(relance / .18, 0, 1) : chargeRoute;
   // En descente, couple d'appui réservé aux longs braquets ; il disparaît en roue libre.
-  const couple = 24 * clamp((dev - 7) / (13.8 - 7), 0, 4 / 3) * clamp(-pa / .035, 0, 1);
+  const descente = clamp(-pa / .035, 0, 1);
+  const couple = (BT.braquet > 13 ? 24 + 4.5 * (BT.braquet - 13) : 24 * clamp((dev - 7) / 6.8, 0, 1)) * descente;
   // Les frottements du DKN au niveau 1 dépassent souvent la puissance de route à petite vitesse.
   // Donner un appui distinct aux rapports intermédiaires quand la chaîne reprend.
   const coupleBase = 10.1 + 1.05 * (BT.braquet - 1);
   const vise = prise * Math.max(charge + 18 * relance * vj, Math.max(coupleBase, couple) * cad * 2 * Math.PI / 60);
+  // En descente, réserver les derniers crans aux deux grands rapports quand la charge sature.
+  const reserve = BT.braquet < 14 ? 4 : BT.braquet === 14 ? 2 : 0;
+  const plafond = tableNiveau(32 - reserve) * Math.pow(cad, 1.75);
+  J.vise = veloParCable() && reserve > 0 ? vise - descente * Math.max(0, vise - plafond) : vise;
   J.saut = false;
-  J.pc += (vise - J.pc) * (1 - Math.exp(-dt / (vise > J.pc ? .65 : .22)));
+  J.pc += (J.vise - J.pc) * (1 - Math.exp(-dt / (J.vise > J.pc ? .65 : .22)));
   J.pcL += (J.pc - J.pcL) * clamp(dt / 4, 0, 1); J.cadL += (cad - J.cadL) * clamp(dt / 4, 0, 1);
   const stable = Math.abs(J.pc - J.pcL) < .15 * J.pc && Math.abs(cad - J.cadL) < 8 && Math.abs(vj - v) < .1 * v + .3;   // n'apprendre que sur un effort régulier
   if (acc > .9 && stable && BT.wattsVus && J.tPed > 5 && J.pc > 40) {
@@ -421,11 +426,12 @@ function jambesMaj(dt, pente) {
 function journalJambes(pente, p) {
   const J = JAMBES, t = Math.floor(S.t); if (!S.lance || t === J.tLigne) return; J.tLigne = t;
   const r = x => Math.round(x), d = x => Math.round(x * 10) / 10;
+  const c = veloParCable() ? COMMANDE_CABLE : null;
   J.lignes.push([t, d(BT.cadence || 0), BT.braquet, d(BT.v * 3.6), d(pente * 100), d(J.pr * 100), r(J.pc), r(BT.puissance || 0), r(J.pf), BT.resistance === null ? "" : BT.resistance,
     BT.pente === null ? "" : d(BT.pente / 100), d(p), Math.round(J.gain * 100) / 100, J.engage ? 1 : 0, Math.round(J.accroche * 100) / 100, d((BT.vitesse || 0) * 3.6),
     BT.figee ? 1 : 0, BT.nRep || 0, BT.distance === null ? "" : BT.distance, (BT.brutVelo || "").replace(/ /g, ""), d((J.pa || 0) * 100), r(J.pref), J.elan ? 1 : 0,
     // (1/12, étape 2) le câble à côté du Bluetooth : ses tours de pédale, sa cadence, arrêté ou non, l'âge de sa dernière trame (vide hors de l'écran du vélo)
-    CABLE.tours === null ? "" : CABLE.tours, CABLE.tours === null ? "" : CABLE.cad, CABLE.tours === null ? "" : (CABLE.arret ? 1 : 0), CABLE.vu ? d((performance.now() - CABLE.vu) / 1000) : ""].join(";"));
+    CABLE.tours === null ? "" : CABLE.tours, CABLE.tours === null ? "" : CABLE.cad, CABLE.tours === null ? "" : (CABLE.arret ? 1 : 0), CABLE.vu ? d((performance.now() - CABLE.vu) / 1000) : "", r(J.vise), c?.demande, c?.accepte, c?.confirme, c?.tConfirme != null ? r(performance.now() - c.tConfirme) : ""].join(";"));
   if (J.lignes.length > 4000) J.lignes.shift();
   if (t % 30 === 0) ecrireReglage("riviere_velo_gain", Math.round(J.gain * 100) / 100);
   if (t % 60 === 0 && J.lignes.length >= 20) try { localStorage.setItem("riviere_rapport_velo", rapportVelo()); } catch (e) {}   // une copie de secours
@@ -438,10 +444,11 @@ function rapportVelo() {
   return ["RAPPORT DU VÉLO (calibrage des vitesses) · " + new Date().toLocaleString("fr-FR"), "appareil : " + (BT.nom || "?") + " · circuit : " + NIVEAU.id + " · " + fmt(S.t),
     "masse " + (MACHINE.masse || 85) + " kg · dureté des pentes " + Math.round(BT.difficulte * 100) + " % · boîte " + BOITE.n + " vitesses de " + BOITE.min + " à " + BOITE.max + " m · gain appris " + J.gain.toFixed(2) + " · anticipation " + DELAI_VELO + " s",
     "temps par vitesse (s) : " + Object.keys(parVit).sort((a, b) => a - b).map(k => k + "=" + parVit[k]).join(" "),
-    "ordres au vélo : " + STATS_ORDRES.envoyes + " envoyés, " + STATS_ORDRES.ok + " d'accord, " + STATS_ORDRES.refus + " refusés, " + STATS_ORDRES.sansReponse + " sans réponse, " + STATS_ORDRES.echecs + " ratés, " + STATS_ORDRES.relances + " relances (niveau coincé)",
-    "écart moyen watts mesurés / visés (en pédalant) : " + ecart + " % · roue libre en pédalant " + L.filter(l => l[1] > 15 && l[14] < .5).length + " s · niveau " + (niv.length ? Math.min(...niv) + " à " + Math.max(...niv) : "?"),
-    "câble du vélo : " + etatCable() + " · arrêts (après le dernier tour) : " + (CABLE.arrets.length ? CABLE.arrets.map(x => "câble " + x.cable.toFixed(1) + " / BT " + (x.bt === null ? "—" : x.bt.toFixed(1)) + " / 0 " + (x.zero === null ? "—" : x.zero.toFixed(1)) + " (" + x.cadAvant + " tr/min)").join(" · ") : "aucun"),
-    "", "JOURNAL DU BLUETOOTH (les 300 dernières lignes)", ...BT.journal, "", "t;cadence;vitesse;kmh;pente;pente_ressentie;watts_vises;watts;watts_lisses;niveau;pente_envoyee;pente_calculee;gain;engage;accroche;kmh_velo;arret_repere;repetitions;distance_velo;trame;pente_anticipee;effort_habituel;elan;cable_tours;cable_cadence;cable_arret;cable_age", ...J.lignes].join("\n");
+    "ordres Bluetooth : " + STATS_ORDRES.envoyes + " envoyés, " + STATS_ORDRES.ok + " d'accord, " + STATS_ORDRES.refus + " refusés, " + STATS_ORDRES.sansReponse + " sans réponse, " + STATS_ORDRES.echecs + " ratés, " + STATS_ORDRES.relances + " relances (niveau coincé)",
+    (veloParCable() ? "écart watts estimés / visés (en pédalant) : " : "écart watts mesurés / visés (en pédalant) : ") + ecart + " % · roue libre en pédalant " + L.filter(l => l[1] > 15 && l[14] < .5).length + " s · niveau " + (niv.length ? Math.min(...niv) + " à " + Math.max(...niv) : "?"),
+    "Charge cible avant lissage, watts_vises après lissage. En filaire, watts estimés et niveau issu du service. D2 = dernier niveau signalé par le vélo, avec son âge en ms (vide si absent).",
+    "câble du vélo : " + etatCable() + " · arrêts (après le dernier tour) : " + (CABLE.arrets.length || CABLE.enCours ? CABLE.arrets.concat(CABLE.enCours || []).map(x => "câble " + x.cable.toFixed(1) + " / BT " + (x.bt === null ? "—" : x.bt.toFixed(1)) + " / 0 " + (x.zero === null ? "—" : x.zero.toFixed(1)) + " (" + x.cadAvant + " tr/min)").join(" · ") : "aucun"),
+    "", "JOURNAL VÉLO (les 300 dernières lignes)", ...BT.journal, "", "t;cadence;vitesse;kmh;pente;pente_ressentie;watts_vises;watts;watts_lisses;niveau;pente_envoyee;pente_calculee;gain;engage;accroche;kmh_velo;arret_repere;repetitions;distance_velo;trame;pente_anticipee;effort_habituel;elan;cable_tours;cable_cadence;cable_arret;cable_age;charge_cible_W;cran_demande;cran_accepte_service;dernier_cran_D2;age_D2_ms", ...J.lignes].join("\n");
 }
 /* à la fin de la séance : le rapport part au dépôt privé (Pathetico sur Cloudflare, page `/api/fichier`, Kiki seul), sinon il se copie.
    (30/11, 4e essai : Kiki a oublié de toucher le bouton, le rapport était perdu) il part désormais TOUT SEUL quand la séance est enregistrée ou
