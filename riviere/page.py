@@ -88,7 +88,7 @@ def _pokemon(o, trouves):
 
 
 def _js(o):
-    return json.dumps(o, ensure_ascii=False).replace("</", "<\\/")
+    return json.dumps(o, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
 
 _COMMENTAIRE = re.compile(r"^[ \t]*(?://[^\n]*|/\*(?s:(?:(?!\*/).)*)\*/[ \t]*)\n", re.M)   # (30/11) aussi les commentaires /* … */ sur plusieurs lignes (la page touchait ses 2 500 Ko)
