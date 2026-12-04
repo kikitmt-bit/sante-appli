@@ -50,6 +50,9 @@ def fabriquer(dossier=RACINE / "riviere" / "cloudflare" / "dist"):
     assert NOINDEX in html and html.count('id="jeuSource"') == 1, "la page n'a pas la forme attendue"
     (d / "index.html").write_text(html, encoding="utf-8")
     (d / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")
+    liens = d / ".well-known"
+    liens.mkdir(exist_ok=True)
+    (liens / "assetlinks.json").write_bytes((RACINE / "riviere" / ".well-known" / "assetlinks.json").read_bytes())
     (d / "_headers").write_text("/*\n  X-Robots-Tag: noindex, nofollow\n  Permissions-Policy: bluetooth=(self)\n", encoding="utf-8")
     return d / "index.html"
 

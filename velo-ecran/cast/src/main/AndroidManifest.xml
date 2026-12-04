@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="com.android.chrome" />
+        <package android:name="com.iconsole.tft" />
+        <package android:name="com.limelight" />
+    </queries>
     <application android:label="Menu perso" android:allowBackup="false">
         <activity android:name=".Lanceur" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
             <intent-filter>
@@ -12,6 +17,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pathetico-velo" android:host="menu" />
             </intent-filter>
         </activity>
         <service android:name=".MenuTile" android:label="Menu perso" android:icon="@android:drawable/ic_menu_view" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">

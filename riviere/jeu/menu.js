@@ -184,7 +184,7 @@ function ouvrirMenu() {
   MENU.sur = 0; MENU.jet = 0;
   el.innerHTML = `<header class="m-tete"><div class="m-nom">Pathetico</div>
       <nav class="m-machines"${choisie ? "" : " hidden"}>${MACHINES_MENU.map(([k, t, ic]) => `<button class="m-machine${choisie && k === MACHINE_NOM ? " on" : ""}" data-machine="${k}"><i>${ic}</i><b>${t}</b></button>`).join("")}</nav>
-      ${boutonPlein("m-rond")}<button class="m-rond" id="mRegl" title="Réglages">⚙</button></header>
+      ${menuPersoVelo ? `<a class="m-menu-perso" href="intent://menu#Intent;scheme=pathetico-velo;package=com.boqun.aircast;end">← Menu perso</a>` : boutonPlein("m-rond")}<button class="m-rond" id="mRegl" title="Réglages">⚙</button></header>
     ${!choisie ? `<div class="m-accueil"><h1>Quelle machine aujourd'hui ?</h1><div class="m-grandes">${MACHINES_MENU.map(([k, t, ic, s]) => `<button class="m-machine grande" data-machine="${k}"><i>${ic}</i><b>${t}</b><small>${s}</small></button>`).join("")}</div>
       <p class="m-petit">Ses circuits apparaîtront ensuite. Tu pourras en changer à tout moment, en haut.</p></div>` : `
     <div class="m-corps">
@@ -354,7 +354,9 @@ function majTuiles() { const t = document.querySelector("#menu .m-tuiles"); if (
 
 /* le plein écran, toujours à portée (17/11, Kiki : « un endroit un peu caché mais accessible tout le temps ») : un petit bouton à côté de ⚙ au menu,
    et dans le haut de l'éditeur ; il passe en plein écran ou en sort (jeu.js : pleinEcran) */
-const boutonPlein = cls => (PLEIN.doc.fullscreenEnabled || PLEIN.doc.webkitFullscreenEnabled) ? `<button class="${cls} b-plein" title="Plein écran">${enPlein() ? "🗗" : "⛶"}</button>` : "";
+const menuPersoVelo = new URLSearchParams(location.search).get("menu_perso") === "1";
+if (menuPersoVelo) document.getElementById("bPlein").hidden = true;
+const boutonPlein = cls => !menuPersoVelo && (PLEIN.doc.fullscreenEnabled || PLEIN.doc.webkitFullscreenEnabled) ? `<button class="${cls} b-plein" title="Plein écran">${enPlein() ? "🗗" : "⛶"}</button>` : "";
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".b-plein"); if (!b) return; e.stopPropagation(); const oui = !enPlein(); pasEnPlein(!oui); pleinEcran(oui); }, true);
 for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) PLEIN.doc.addEventListener(ev, () => document.querySelectorAll(".b-plein").forEach(b => b.textContent = enPlein() ? "🗗" : "⛶"));
 /* changer de circuit ou de machine : gardé pour les prochaines fois, et la page repart avec (le menu revient aussitôt) */
