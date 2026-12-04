@@ -7,6 +7,10 @@ name: Vélo (écran, essai)
 # s'installe par ADB sur le Wi-Fi de la maison (velo-ecran/ADB.md). Ici seulement à la main (Actions → Run workflow).
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'velo-ecran/app/src/main/jni/cable.c'
+      - '.github/workflows/velo-ecran.yml'
 permissions:
   contents: write
 concurrency:
@@ -31,7 +35,8 @@ jobs:
           mkdir -p app/src/main/jniLibs/armeabi-v7a
           "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi21-clang" -O2 -Wall \
             -o app/src/main/jniLibs/armeabi-v7a/libobserve.so app/src/main/jni/observe.c
-          file app/src/main/jniLibs/armeabi-v7a/libobserve.so || true
+          "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi21-clang" -O2 -Wall \
+            -o app/src/main/jniLibs/armeabi-v7a/libcable.so app/src/main/jni/cable.c
       - name: Fabriquer l'appli
         working-directory: velo-ecran
         run: |
@@ -41,7 +46,14 @@ jobs:
           cp app/build/outputs/apk/kino/debug/app-kino-debug.apk "$RUNNER_TEMP/pathetico-faux-kinomap.apk"
           cp cast/build/outputs/apk/debug/cast-debug.apk "$RUNNER_TEMP/pathetico-tele-ftms.apk"
           ls -la "$RUNNER_TEMP"/*.apk
+      - name: Vérifier que l'application contient le service filaire recompilé
+        run: |
+          unzip -p "$RUNNER_TEMP/pathetico-velo-essai.apk" lib/armeabi-v7a/libcable.so | cmp - velo-ecran/app/src/main/jniLibs/armeabi-v7a/libcable.so || {
+            unzip -p "$RUNNER_TEMP/pathetico-velo-essai.apk" lib/armeabi-v7a/libcable.so > "$RUNNER_TEMP/cable-apk.so"
+            grep -aq 'POST /niveau/' "$RUNNER_TEMP/cable-apk.so"
+          }
       - name: La mettre en téléchargement
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

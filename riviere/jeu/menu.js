@@ -323,6 +323,7 @@ function ouvrirFeuille(quoi) {
   } else if (quoi === "reglages") {
     const velo = MACHINE_NOM === "velo";
     f.innerHTML = `${fermer}<h2>Réglages</h2>
+      ${velo && CABLE.voulu ? `<p class="m-petit">${veloParCable() ? (cableActif() ? "Vélo relié par câble" : "Câble prêt · démarre une séance rapide iConsole+ pour pédaler") : "Connexion au câble du vélo…"} · ${escM(COMMANDE_CABLE.erreur || "Appairage Bluetooth facultatif")}</p>` : ""}
       <div class="m-sous">Capteur Bluetooth <em>home trainer, rameur ou elliptique connecté, ceinture cardio</em></div>
       <div class="m-opts"><button class="m-opt" id="mBT" ${BT_OK ? "" : "disabled"}>Relier un capteur</button>${velo ? `<button class="m-opt" id="mFaux">Faux home trainer<small>pour essayer : ne compte jamais</small></button><button class="m-opt" id="mTestVelo">🔧 Tester le vélo<small>ce qu'il envoie, ce qu'il accepte</small></button>` : ""}<button class="m-opt" id="mOnglet" ${BT.bloque ? "" : "hidden"}>Ouvrir le jeu dans son onglet<small>l'appli interdit le Bluetooth ici</small></button></div>
       <p class="m-petit" id="mBTetat">${BT_OK ? escM(BT.etat || "Rien de relié.") : "Ce navigateur ne parle pas Bluetooth (Chrome ou Edge le font)."}</p>
