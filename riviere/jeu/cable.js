@@ -21,12 +21,8 @@ const CABLE_ADRESSE = "http://127.0.0.1:8781/flux";
 /* frais = une trame D1 il y a moins de 2,5 s : alors le câble décide (sinon, comme avant : le Bluetooth seul) */
 const cableActif = () => CABLE.nTrames > 0 && performance.now() - CABLE.vu < 2500;
 
-/* le seuil : pas de nouveau tour depuis 1,5 tour à la cadence du moment (1,2 s au moins). Une trame par seconde : à 55-70 tr/min, l'arrêt se
-   voit à la 2e trame sans tour, ~1 à 2 s après le dernier coup de pédale (le Bluetooth : ~4 s par la répétition, 6-7 s pour dire 0) */
-// (1/12, essai de Kiki à 80-85 tr/min : câble 2,0 s, Bluetooth 4,0 s, Bluetooth à 0 6-7 s, 4 arrêts sur 4, aucun faux arrêt) au-dessus de 75 tr/min
-// (moins de 0,8 s par tour), chaque trame (une par seconde, à 3 % près) compte au moins un tour tant qu'on tourne à plus de 62 tr/min : une seule
-// trame sans tour = l'arrêt, ~1 s après le dernier tour
-const seuilArret = () => CABLE.periode && CABLE.periode < .8 ? .9 : Math.max(1.2, 1.5 * (CABLE.periode || 1));
+/* À faible cadence, une trame sans nouveau tour peut être normale. */
+const seuilArret = () => Math.max(1.2, 1.5 * (CABLE.periode || 1));
 
 function cableTrame(m) {
   const ici = performance.now(); CABLE.vu = ici; CABLE.nTrames++;
@@ -48,9 +44,11 @@ function cableTrame(m) {
     }
     return;
   }
-  if (!CABLE.arret && (ici - CABLE.tTour) / 1000 > seuilArret()) {
+  const d = (ici - CABLE.tTour) / 1000;
+  // À cadence soutenue, le premier relevé sans tour suffit après un tour attendu et 50 ms de marge.
+  const tourAttendu = CABLE.cad >= 65 && d >= 60 / CABLE.cad + .05;
+  if (!CABLE.arret && (m.cad === 0 || tourAttendu || d > seuilArret())) {
     CABLE.arret = true;
-    const d = (ici - CABLE.tTour) / 1000;
     CABLE.enCours = {t0: CABLE.tTour, cable: d, bt: null, zero: null, cadAvant: Math.round(BT.cadence || 0)};
     noteBT("câble : tu as arrêté de pédaler (dernier tour il y a " + d.toFixed(1) + " s)");
     BT.cadence = 0; BT.puissance = 0;   // le jeu le sait tout de suite, sans attendre la prochaine trame du Bluetooth
