@@ -350,12 +350,12 @@ const DELAI_VELO = clamp(+(PARAMS.get("delai_velo") || 1.5) || 1.5, 0, 4);
 function penteRessentie(s) { let m = 0; for (let k = 0; k < 6; k++) m += PISTE.PENTE[idx(s + k)]; m /= 6; return m > 0 ? m * BT.difficulte : m; }
 const pedalageReel = () => JAMBES.actif ? {cad: BT.cadence || 0, engage: (BT.cadence || 0) > 12} : null;   // (30/11) dès que tu pédales, il pédale (même si la roue va plus vite que tes jambes)   // pour le dessin (velo.js, cycliste_sprite.js) : les pédales à ta vraie cadence
 function changerVitesse(k) {
-  const n = BT.pilote && BT.cadence !== null ? BOITE.n : 0, b = clamp(BT.braquet + k, 1, n || 1); if (!n || b === BT.braquet) return;
+  const n = (veloParCable() || BT.pilote) && BT.cadence !== null ? BOITE.n : 0, b = clamp(BT.braquet + k, 1, n || 1); if (!n || b === BT.braquet) return;
   BT.braquet = b; BT.envoi = 0; JAMBES.saut = true; majVitesses(); noteBT("vitesse " + b + " sur " + BOITE.n + " (" + developpement(b).toFixed(2) + " m par tour)");
 }
 function majVitesses() {
   const el = document.getElementById("hVitesses"); if (!el) return;
-  const voir = !!(S.mode && !S.pause && BT.appareil && BT.ctrl && BT.pilote && BT.cadence !== null); if (el.hidden === voir) el.hidden = !voir;
+  const voir = !!(S.mode && !S.pause && (veloParCable() || (BT.appareil && BT.ctrl && BT.pilote)) && BT.cadence !== null); if (el.hidden === voir) el.hidden = !voir;
   if (!voir) return;
   const v = document.getElementById("vVitesse"); if (v.textContent !== String(BT.braquet)) v.textContent = BT.braquet; const sur = document.getElementById("vSur"); if (sur && sur.textContent !== "/" + BOITE.n) sur.textContent = "/" + BOITE.n;
   const m = document.getElementById("bVitMoins"), p = document.getElementById("bVitPlus"); m.disabled = BT.braquet <= 1; p.disabled = BT.braquet >= BOITE.n;
@@ -549,11 +549,11 @@ function physiqueVelo(v, watts, pente, dt) {
 function capteursMaj(dt) {
   if (!S.mode || S.pause) return;
   BT.h = (BT.h || 0) + dt;   // l'horloge des capteurs (secondes de jeu)
-  const frais = BT.appareil && performance.now() - BT.vu < 4000, pente = PISTE.PENTE[idx(S.s)];
+  const filaire = veloParCable(), frais = filaire ? cableActif() : BT.appareil && performance.now() - BT.vu < 4000, pente = PISTE.PENTE[idx(S.s)];
   let watts = null, vitesse = null;
   if (frais) { watts = BT.wattsVus ? BT.puissance : null; vitesse = BT.vitesse; }   // (28/11) des watts toujours à 0 (un vélo qui ne les mesure pas) : on prend sa vitesse
   else if (MACHINE.physique && S.mode === "essai" && S.auto) watts = 150;   // l'essai sans capteur : 150 watts, pour voir la pente jouer
-  JAMBES.actif = !!(MACHINE.physique && frais && BT.pilote && BT.ctrl && BT.cadence !== null);   // (30/11) les vitesses : la vitesse suit les jambes
+  JAMBES.actif = !!(MACHINE.physique && frais && (filaire || (BT.pilote && BT.ctrl)) && BT.cadence !== null);   // (30/11) les vitesses : la vitesse suit les jambes
   let penteJ = null;
   if (JAMBES.actif) { penteJ = jambesMaj(Math.min(dt, .1), pente); vitesseCapteur(BT.v); if (BT.v > .3 && !S.lance) demarrerChrono(); }
   else if (MACHINE.physique && watts !== null) { BT.v = physiqueVelo(BT.v, watts, pente, Math.min(dt, .1)); vitesseCapteur(BT.v); if (watts > 0 && !S.lance) demarrerChrono(); }
@@ -561,6 +561,7 @@ function capteursMaj(dt) {
   else { S.capteur = false; BT.v = S.v; }
   // la pente, envoyée au vélo au plus une fois par seconde, si elle a changé d'un cran (FTMS : simulation, opération 0x11 ; vent 0, roulement 0,005, air 0,51) ;
   // (28/11) un vélo qui ne prend pas la pente reçoit un niveau de résistance : un quart de sa plage à plat, la moitié vers 5 % (× la dureté), au plus une fois toutes les 2 s
+  if (filaire && JAMBES.actif && !document.hidden) appliquerChargeCable(JAMBES.pc, BT.cadence);
   if (BT.ctrl && BT.pilote && frais && !BT.enCours && !BT.banc && (BT.envoi -= dt) <= 0) {   // (jamais deux ordres en attente : un vélo qui ne répond pas ne s'engorge pas)
     const p = penteJ !== null ? penteJ : penteTrainer(S.s);
     // (30/11, 3e essai : à deux ordres par seconde, son vélo n'appliquait plus certains ordres et gardait jusqu'à 21 s une résistance fausse)
