@@ -323,8 +323,8 @@ function penteTrainer(s) {
   return Math.round(clamp(g, -8, 20) * 10) * 10;
 }
 /* Développement en mètres par tour : grands écarts aux extrémités, rapports rapprochés en croisière. */
-const DEVELOPPEMENTS = [1.05, 1.35, 1.73, 2.17, 2.65, 3.18, 3.75, 4.38, 5.08, 5.88, 6.8, 7.9, 9.35, 11.3, 13.8];
-const BOITE = {n: DEVELOPPEMENTS.length, depart: 6, min: DEVELOPPEMENTS[0], max: DEVELOPPEMENTS[DEVELOPPEMENTS.length - 1]};
+const DEVELOPPEMENTS = [1.73, 2.17, 2.65, 3.18, 3.75, 4.38, 5.08, 5.88, 6.8, 7.9, 9.35, 11.3, 13.8, 16, 18.5];
+const BOITE = {n: DEVELOPPEMENTS.length, depart: 4, min: DEVELOPPEMENTS[0], max: DEVELOPPEMENTS[DEVELOPPEMENTS.length - 1]};
 const developpement = k => DEVELOPPEMENTS[k - 1];
 const JAMBES = {actif: false, engage: false, accroche: 0, saut: false, vj: 0, pr: 0, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, gain: clamp(+lireReglage("riviere_velo_gain", 1) || 1, .3, 4),
   boitier: 75, lignes: [], tLigne: -1, envoye: null, pref: 120, elan: false};
@@ -385,7 +385,8 @@ function jambesMaj(dt, pente) {
   // Certains appareils pilotés donnent seulement cadence et vitesse. En attendant des watts,
   // estimer la puissance de la charge courante ; la roue libre coupe aussi cette estimation.
   const puissance = BT.wattsVus ? J.pw : (cad > 15 ? Math.max(35, J.pc) : 0);
-  BT.v = physiqueVelo(v, puissance * acc, pente, dt, abri);
+  // Avant le premier coup de pédale, le vélo reste à l'arrêt, même en descente.
+  BT.v = S.lance || cad > 15 ? physiqueVelo(v, puissance * acc, pente, dt, abri) : 0;
 
   const pa = J.pa = penteRessentie(S.s + (S.vd || 0) * DELAI_VELO);
   const prise = cad > 15 ? clamp((vj - .94 * v) / Math.max(.12, .06 * v), 0, 1) : 0;
@@ -398,10 +399,10 @@ function jambesMaj(dt, pente) {
   J.elan = v > 5 && forceRoute(v, pa, abri) * v > J.pref;
   const charge = J.elan ? Math.min(chargeRoute, J.pref) + Math.max(0, chargeRoute - J.pref) * clamp(relance / .18, 0, 1) : chargeRoute;
   // En descente, couple d'appui réservé aux longs braquets ; il disparaît en roue libre.
-  const couple = 24 * clamp((dev - 7) / (BOITE.max - 7), 0, 1) * clamp(-pa / .035, 0, 1);
+  const couple = 24 * clamp((dev - 7) / (13.8 - 7), 0, 4 / 3) * clamp(-pa / .035, 0, 1);
   // Les frottements du DKN au niveau 1 dépassent souvent la puissance de route à petite vitesse.
   // Donner un appui distinct aux rapports intermédiaires quand la chaîne reprend.
-  const coupleBase = 8 + 1.05 * (BT.braquet - 1);
+  const coupleBase = 10.1 + 1.05 * (BT.braquet - 1);
   const vise = prise * Math.max(charge + 18 * relance * vj, Math.max(coupleBase, couple) * cad * 2 * Math.PI / 60);
   J.saut = false;
   J.pc += (vise - J.pc) * (1 - Math.exp(-dt / (vise > J.pc ? .65 : .22)));
@@ -548,7 +549,7 @@ function capteursMaj(dt) {
   JAMBES.actif = !!(MACHINE.physique && frais && (filaire || (BT.pilote && BT.ctrl)) && BT.cadence !== null);   // (30/11) les vitesses : la vitesse suit les jambes
   let penteJ = null;
   if (JAMBES.actif) { penteJ = jambesMaj(Math.min(dt, .1), pente); vitesseCapteur(BT.v); if (BT.v > .3 && !S.lance) demarrerChrono(); }
-  else if (MACHINE.physique && watts !== null) { BT.v = physiqueVelo(BT.v, watts, pente, Math.min(dt, .1), aspirationVelo()); vitesseCapteur(BT.v); if (watts > 0 && !S.lance) demarrerChrono(); }
+  else if (MACHINE.physique && watts !== null) { BT.v = S.lance || watts > 0 ? physiqueVelo(BT.v, watts, pente, Math.min(dt, .1), aspirationVelo()) : 0; vitesseCapteur(BT.v); if (watts > 0 && !S.lance) demarrerChrono(); }
   else if (MACHINE.continu && vitesse !== null) { BT.v = vitesse; vitesseCapteur(vitesse); if (vitesse > .3 && !S.lance) demarrerChrono(); }
   else { S.capteur = false; BT.v = S.v; }
   // la pente, envoyée au vélo au plus une fois par seconde, si elle a changé d'un cran (FTMS : simulation, opération 0x11 ; vent 0, roulement 0,005, air 0,51) ;
