@@ -32,6 +32,7 @@ public class Lanceur extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (b != null) { lecteur = b.getParcelable("lecteur"); exportId = b.getLong("export"); }
         LinearLayout tout = new LinearLayout(this);
         tout.setOrientation(LinearLayout.VERTICAL);
         tout.setGravity(Gravity.CENTER);
@@ -55,8 +56,10 @@ public class Lanceur extends Activity {
 
         for (final String[] a : APPLIS) bouton(tout, a[0], new View.OnClickListener() { public void onClick(View v) { lancer(a[1], a[0]); } });
         bouton(tout, "Pathetico sur le vélo (Chrome)", new View.OnClickListener() { public void onClick(View v) { jeuPleinEcran(); } });
+        bouton(tout, "Vélo + vidéo", v -> choisirVideo());
+        bouton(tout, "Mes séances vidéo", v -> historique());
         // (1/12, étape 1 du plan) « Tester le vélo » : chiffres en direct, ordres à la main, journal (jeu/velo_test.js)
-        bouton(tout, "Tester le vélo (Chrome)", new View.OnClickListener() { public void onClick(View v) { chrome(PATHETICO + "&test_velo=1"); } });
+        bouton(tout, "Tester le vélo (Chrome)", v -> { if (quitterModeVideo()) chrome(PATHETICO + "&test_velo=1"); });
         bouton(tout, "Aller au menu d’origine", v -> menuOrigine());
         if (!(this instanceof Accueil)) bouton(tout, "Retour", v -> finish());
 
@@ -66,7 +69,10 @@ public class Lanceur extends Activity {
         message.setGravity(Gravity.CENTER);
         message.setPadding(0, 16, 0, 0);
         tout.addView(message);
-        setContentView(tout);
+        android.widget.ScrollView page = new android.widget.ScrollView(this);
+        page.setFillViewport(true);
+        page.addView(tout);
+        setContentView(page);
         cable();
     }
 
@@ -89,6 +95,89 @@ public class Lanceur extends Activity {
         } }, "cable").start();
     }
 
+    private Intent lecteur;
+    private long exportId;
+
+    private void choisirVideo() {
+        new android.app.AlertDialog.Builder(this).setTitle("Vélo + vidéo")
+            .setItems(new String[]{"Kodi", "Autre application installée"}, (dlg, i) -> {
+                if (i == 0) {
+                    Intent kodi = getPackageManager().getLaunchIntentForPackage("org.xbmc.kodi");
+                    if (kodi == null) { message.setText("Installe Kodi sur la console pour le lancer."); return; }
+                    ouvrirVideo(kodi);
+                } else {
+                    java.util.TreeMap<String, Intent> choix = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+                    for (String cat : new String[]{Intent.CATEGORY_LAUNCHER, Intent.CATEGORY_LEANBACK_LAUNCHER}) {
+                        Intent recherche = new Intent(Intent.ACTION_MAIN).addCategory(cat);
+                        for (android.content.pm.ResolveInfo app : getPackageManager().queryIntentActivities(recherche, 0)) {
+                            String pkg = app.activityInfo.packageName;
+                            if (!pkg.equals(getPackageName())) choix.put(app.loadLabel(getPackageManager()) + " · " + pkg,
+                                new Intent(recherche).setClassName(pkg, app.activityInfo.name));
+                        }
+                    }
+                    String[] noms = choix.keySet().toArray(new String[0]);
+                    new android.app.AlertDialog.Builder(this).setTitle("Choisir un lecteur").setItems(noms,
+                        (d, n) -> ouvrirVideo(choix.get(noms[n]))).show();
+                }
+            }).show();
+    }
+
+    private void ouvrirVideo(Intent i) {
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
+            lecteur = i;
+            try { startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName())), 81); }
+            catch (ActivityNotFoundException e) { message.setText("Autorise Menu perso à apparaître par-dessus les autres applications dans les réglages Android."); }
+            return;
+        }
+        Intent bandeau = new Intent(this, Bandeau.class);
+        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(bandeau); else startService(bandeau);
+        try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (ActivityNotFoundException e) { message.setText("Ce lecteur est indisponible."); }
+    }
+
+    private void historique() {
+        try (Seances db = new Seances(this);
+             android.database.Cursor c = db.getReadableDatabase().rawQuery("SELECT id,debut,duree,metres,fin FROM sorties ORDER BY id DESC", null)) {
+            java.util.ArrayList<String> noms = new java.util.ArrayList<>();
+            java.util.ArrayList<Long> ids = new java.util.ArrayList<>();
+            while (c.moveToNext()) {
+                ids.add(c.getLong(0));
+                noms.add(android.text.format.DateFormat.format("dd/MM HH:mm", c.getLong(1)) + "   " +
+                    Seances.duree(c.getLong(2)) + String.format(java.util.Locale.FRANCE, "   %.2f km", c.getDouble(3)/1000) +
+                    (c.isNull(4) ? " · en cours" : ""));
+            }
+            android.app.AlertDialog.Builder d = new android.app.AlertDialog.Builder(this).setTitle("Séances vélo + vidéo");
+            if (ids.isEmpty()) d.setMessage("Tes séances enregistrées apparaîtront ici.");
+            else d.setItems(noms.toArray(new String[0]), (dlg, n) -> {
+                exportId = ids.get(n);
+                Intent fichier = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("text/csv").putExtra(Intent.EXTRA_TITLE, "velo-video-" + exportId + ".csv");
+                try { startActivityForResult(fichier, 82); }
+                catch (ActivityNotFoundException e) { message.setText("Aucun sélecteur de fichiers disponible sur la console."); }
+            });
+            d.setNegativeButton("Fermer", null).show();
+        }
+    }
+
+    @Override protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b); b.putParcelable("lecteur", lecteur); b.putLong("export", exportId);
+    }
+
+    @Override protected void onActivityResult(int req, int result, Intent data) {
+        super.onActivityResult(req, result, data);
+        if (req == 81 && lecteur != null) {
+            Intent i = lecteur; lecteur = null;
+            if (android.provider.Settings.canDrawOverlays(this)) ouvrirVideo(i);
+            else message.setText("Le mode vidéo nécessite l’autorisation du bandeau.");
+        }
+        if (req == 82 && result == RESULT_OK && data != null && data.getData() != null) {
+            try (Seances db = new Seances(this); java.io.OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+                db.exporter(exportId, out); message.setText("Séance exportée.");
+            } catch (Exception e) { message.setText("Export impossible. La séance reste sur le vélo."); }
+        }
+    }
+
     void lancer(String paquet, String nom) {
         Intent i = getPackageManager().getLaunchIntentForPackage(paquet);
         if (i == null) { message.setText("« " + nom + " » n'est pas encore installé sur l'écran du vélo."); return; }
@@ -96,6 +185,7 @@ public class Lanceur extends Activity {
     }
 
     private void menuOrigine() {
+        if (!quitterModeVideo()) return;
         Intent destination = new Intent(Intent.ACTION_MAIN)
                 .setClassName("com.iconsole.tft", "com.iconsole.tft.bike.ui.main.BikeActivity");
         try {
@@ -105,7 +195,13 @@ public class Lanceur extends Activity {
         }
     }
 
+    private boolean quitterModeVideo() {
+        if (Bandeau.enSeance) { message.setText("Termine la séance vidéo depuis la pastille avant de changer de mode."); return false; }
+        stopService(new Intent(this, Bandeau.class)); return true;
+    }
+
     private void jeuPleinEcran() {
+        if (!quitterModeVideo()) return;
         if (chromeConnection != null) return;
         chromeConnection = new CustomTabsServiceConnection() {
             @Override
