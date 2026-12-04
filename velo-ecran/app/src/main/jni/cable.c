@@ -61,8 +61,8 @@ static void journal(const char *f, ...) {
 
 /* ---------- le petit serveur (un processus à part ; il reçoit les lignes par un tuyau) ---------- */
 /* La séance rapide iConsole+ configure déjà ttyS1. Une écriture ne doit ni reconfigurer ni lire le port. */
-static int reglerNiveau(int niveau) {
-    unsigned char trame[] = {0xf0, 0xb1, 1, (unsigned char)niveau, (unsigned char)(0xa2 + niveau)};
+static int commandeVelo(unsigned char commande, int niveau) {
+    unsigned char trame[] = {0xf0, commande, 1, (unsigned char)niveau, (unsigned char)(0xf0 + commande + 1 + niveau)};
     int fd = open("/dev/ttyS1", O_WRONLY | O_NOCTTY | O_NONBLOCK);
     if (fd < 0) return 0;
     ssize_t n;
@@ -76,6 +76,8 @@ static void serveur(int ecoute, int tuyau) {
     int cl[MAXC]; for (int i = 0; i < MAXC; i++) cl[i] = -1;
     char dernier_etat[512] = "", lu[4096]; int nlu = 0;
     long dernier_envoi = maintenant(), dernier_ordre = 0;
+    long derniere_d1 = 0, demande_seance = 0, tentative = 0;
+    int seance_propre = 0;
     signal(SIGPIPE, SIG_IGN);
     for (;;) {
         struct pollfd p[2 + MAXC]; int n = 0;
@@ -83,16 +85,18 @@ static void serveur(int ecoute, int tuyau) {
         p[n].fd = tuyau; p[n++].events = POLLIN;
         for (int i = 0; i < MAXC; i++) if (cl[i] >= 0) { p[n].fd = cl[i]; p[n++].events = POLLIN; }
         poll(p, n, 1000);
-        if (dernier_ordre && maintenant() - dernier_ordre > 4500 && reglerNiveau(1)) dernier_ordre = 0;
-        if (p[1].revents & (POLLHUP | POLLERR)) { if (dernier_ordre) reglerNiveau(1); _exit(0); }   /* le programme principal est parti : on part aussi */
+        if (dernier_ordre && maintenant() - dernier_ordre > 4500 && commandeVelo(0xb1, 1)) dernier_ordre = 0;
+        if (seance_propre && maintenant() - demande_seance > 6000 && commandeVelo(0xb0, 0)) seance_propre = 0;
+        if (p[1].revents & (POLLHUP | POLLERR)) { if (dernier_ordre) commandeVelo(0xb1, 1); if (seance_propre) commandeVelo(0xb0, 0); _exit(0); }   /* le programme principal est parti : on part aussi */
         /* une ligne du programme principal → à tous les abonnés */
         if (p[1].revents & POLLIN) {
             ssize_t r = read(tuyau, lu + nlu, sizeof lu - 1 - nlu);
-            if (r <= 0) { if (dernier_ordre) reglerNiveau(1); _exit(0); }
+            if (r <= 0) { if (dernier_ordre) commandeVelo(0xb1, 1); if (seance_propre) commandeVelo(0xb0, 0); _exit(0); }
             nlu += r;
             char *deb = lu, *fin;
             while ((fin = memchr(deb, '\n', lu + nlu - deb))) {
                 *fin = 0;
+                if (strstr(deb, "\"k\":\"d1\"")) derniere_d1 = maintenant();
                 if (strstr(deb, "\"etat\"")) snprintf(dernier_etat, sizeof dernier_etat, "%s", deb);
                 char m[600]; int lm = snprintf(m, sizeof m, "data: %s\n\n", deb);
                 for (int i = 0; i < MAXC; i++) if (cl[i] >= 0 && send(cl[i], m, lm, MSG_NOSIGNAL | MSG_DONTWAIT) != lm) { close(cl[i]); cl[i] = -1; }
@@ -116,7 +120,7 @@ static void serveur(int ecoute, int tuyau) {
                 if (strncmp(q, "OPTIONS", 7) == 0) {   /* la question préalable de Chrome (réseau local) */
                     int l = snprintf(r, sizeof r, "HTTP/1.1 204 No Content\r\n%sContent-Length: 0\r\nConnection: close\r\n\r\n", ent);
                     send(c, r, l, MSG_NOSIGNAL); close(c);
-                } else if (strncmp(q, "POST /niveau/", 13) == 0) {
+                } else if (strncmp(q, "POST /niveau/", 13) == 0 || strncmp(q, "POST /seance HTTP/1.", 20) == 0) {
                     char *fin;
                     long niveau = strtol(q + 13, &fin, 10);
                     /* On ne consulte que les en-têtes reçus en entier. */
@@ -124,10 +128,18 @@ static void serveur(int ecoute, int tuyau) {
                     if (separation) separation[2] = 0;
                     int autorise = separation && strcasestr(q, "\r\nOrigin: https://pathetico.pages.dev\r\n");
                     const char *statut = "403 Forbidden";
-                    if (autorise) {
+                    if (autorise && strncmp(q, "POST /seance ", 13) == 0) {
+                        demande_seance = maintenant();
+                        statut = "204 No Content";
+                        if ((!derniere_d1 || demande_seance - derniere_d1 > 3500) && (!tentative || demande_seance - tentative > 5000)) {
+                            tentative = demande_seance;
+                            if (commandeVelo(0xb0, 1)) seance_propre = 1;
+                            else statut = "503 Service Unavailable";
+                        }
+                    } else if (autorise) {
                         statut = "400 Bad Request";
                         if (fin > q + 13 && strncmp(fin, " HTTP/1.", 8) == 0 && niveau >= 1 && niveau <= 32) {
-                            int ok = reglerNiveau((int)niveau);
+                            int ok = commandeVelo(0xb1, (int)niveau);
                             if (ok) dernier_ordre = niveau == 1 ? 0 : maintenant();
                             statut = ok ? "204 No Content" : "503 Service Unavailable";
                         }
@@ -135,7 +147,7 @@ static void serveur(int ecoute, int tuyau) {
                     int l = snprintf(r, sizeof r, "HTTP/1.1 %s\r\n%sContent-Length: 0\r\nConnection: close\r\n\r\n", statut, ent);
                     send(c, r, l, MSG_NOSIGNAL); close(c);
                 } else if (strncmp(q, "GET /flux", 9) == 0) {
-                    int l = snprintf(r, sizeof r, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\n%sConnection: keep-alive\r\n\r\nretry: 2000\n\ndata: {\"k\":\"pilote\",\"version\":1}\n\n", ent);
+                    int l = snprintf(r, sizeof r, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\n%sConnection: keep-alive\r\n\r\nretry: 2000\n\ndata: {\"k\":\"pilote\",\"version\":2}\n\n", ent);
                     send(c, r, l, MSG_NOSIGNAL);
                     if (dernier_etat[0]) { char m[600]; int lm = snprintf(m, sizeof m, "data: %s\n\n", dernier_etat); send(c, m, lm, MSG_NOSIGNAL); }
                     int place = -1; for (int i = 0; i < MAXC; i++) if (cl[i] < 0) { place = i; break; }
@@ -229,7 +241,10 @@ static void trame(const unsigned char *t, int n) {
         if (nTrames == 1) journal("1re trame D1 : le jeu reçoit les tours de pédale");
     } else if (cmd == 0xD2 && l >= 1) envoyer("{\"k\":\"d2\",\"niv\":%d}", d[0]);
     else if (cmd == 0xD8 && l >= 1) envoyer("{\"k\":\"d8\",\"niv\":%d}", d[0]);
-    else if (cmd == 0xE8 && l >= 2) envoyer("{\"k\":\"e8\",\"b\":%d}", d[1]);
+    else if (cmd == 0xE8 && l >= 1) {
+        int bouton = l == 1 ? d[0] : d[1];
+        if (bouton == 1 || bouton == 2) envoyer("{\"k\":\"e8\",\"b\":%d}", bouton);
+    }
     (void) n;
 }
 static void octetsLus(const unsigned char *b, int n) {
