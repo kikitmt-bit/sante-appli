@@ -10,6 +10,7 @@
    Messages (une ligne JSON par événement) : {"k":"d1","s":secondes,"tours":n,"cad":tr/min,"coeur":bpm}, {"k":"d2","niv":n} (niveau
    en cours), {"k":"d8","niv":n} (niveau voulu), {"k":"e8","b":1|2} (bouton + / −), {"k":"etat","msg":"…"}. */
 #define _GNU_SOURCE
+#include <termios.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
@@ -300,7 +301,35 @@ int main(int argc, char **argv) {
             if (memfd >= 0) { close(memfd); memfd = -1; }
             nfils = 0; ntamp = 0;
             pid = chercherIconsole();
-            if (!pid) { etat("iConsole+ ne tourne pas"); for (int k = 0; k < 5 && !(pid = chercherIconsole()); k++) sleep(2); if (!pid) continue; }
+            if (!pid) {
+                int fd = open("/dev/ttyS1", O_RDWR | O_NOCTTY | O_NONBLOCK);
+                struct termios options;
+                if (fd < 0 || tcgetattr(fd, &options) != 0) {
+                    if (fd >= 0) close(fd);
+                    etat("Port série du vélo indisponible"); sleep(2); continue;
+                }
+                cfmakeraw(&options);
+                cfsetispeed(&options, B38400); cfsetospeed(&options, B38400);
+                options.c_cflag |= CLOCAL | CREAD;
+                if (tcsetattr(fd, TCSANOW, &options) != 0) { close(fd); sleep(2); continue; }
+                etat("Câble direct prêt");
+                long prochain_controle = maintenant() + 500;
+                for (;;) {
+                    struct pollfd port = {fd, POLLIN, 0};
+                    if (poll(&port, 1, 500) > 0) {
+                        if (port.revents & (POLLERR | POLLHUP | POLLNVAL)) break;
+                        unsigned char octets[256];
+                        ssize_t n = read(fd, octets, sizeof octets);
+                        if (n > 0) octetsLus(octets, (int)n);
+                        else if (n == 0 || (errno != EINTR && errno != EAGAIN)) break;
+                    }
+                    if (maintenant() >= prochain_controle) {
+                        if (chercherIconsole()) break;
+                        prochain_controle = maintenant() + 500;
+                    }
+                }
+                close(fd); continue;
+            }
             char ch[64]; snprintf(ch, sizeof ch, "/proc/%d/mem", pid); memfd = open(ch, O_RDONLY);
             int n = toutAccrocher();
             char m[128]; snprintf(m, sizeof m, "accroché à iConsole+ (programme %d, %d fils)", pid, n); etat(m);
