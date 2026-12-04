@@ -74,6 +74,7 @@ public class Lanceur extends Activity {
         page.addView(tout);
         setContentView(page);
         cable();
+        retourVideo(getIntent());
     }
 
     /* (1/12, étape 2 du plan du vélo) le câble pour le jeu : le programme libcable.so de l'appli d'essai (fr.kiki.pathetico.velo), en
@@ -138,14 +139,14 @@ public class Lanceur extends Activity {
 
     private void historique() {
         try (Seances db = new Seances(this);
-             android.database.Cursor c = db.getReadableDatabase().rawQuery("SELECT id,debut,duree,metres,fin FROM sorties ORDER BY id DESC", null)) {
+             android.database.Cursor c = db.getReadableDatabase().rawQuery("SELECT id,debut,duree,metres,fin,ticket,envoyee FROM sorties ORDER BY id DESC", null)) {
             java.util.ArrayList<String> noms = new java.util.ArrayList<>();
             java.util.ArrayList<Long> ids = new java.util.ArrayList<>();
             while (c.moveToNext()) {
                 ids.add(c.getLong(0));
                 noms.add(android.text.format.DateFormat.format("dd/MM HH:mm", c.getLong(1)) + "   " +
                     Seances.duree(c.getLong(2)) + String.format(java.util.Locale.FRANCE, "   %.2f km", c.getDouble(3)/1000) +
-                    (c.isNull(4) ? " · en cours" : ""));
+                    (c.isNull(4) ? " · en cours" : c.isNull(5) || c.getDouble(3)<=0 ? " · locale" : c.getInt(6)==1 ? " · envoyée" : " · à envoyer"));
             }
             android.app.AlertDialog.Builder d = new android.app.AlertDialog.Builder(this).setTitle("Séances vélo + vidéo");
             if (ids.isEmpty()) d.setMessage("Tes séances enregistrées apparaîtront ici.");
@@ -156,6 +157,7 @@ public class Lanceur extends Activity {
                 try { startActivityForResult(fichier, 82); }
                 catch (ActivityNotFoundException e) { message.setText("Aucun sélecteur de fichiers disponible sur la console."); }
             });
+            if (db.transfert(false)!=null) d.setNeutralButton("Envoyer à Pathetico",(dlg,n)->transmettreVideo(false));
             d.setNegativeButton("Fermer", null).show();
         }
     }
@@ -200,9 +202,28 @@ public class Lanceur extends Activity {
         stopService(new Intent(this, Bandeau.class)); return true;
     }
 
+    private boolean transmettreVideo(boolean jouer) {
+        try (Seances db = new Seances(this)) {
+            Uri url = db.transfert(jouer);
+            if (url == null) return false;
+            chrome(url.toString()); return true;
+        }
+    }
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent); setIntent(intent); retourVideo(intent);
+    }
+    private void retourVideo(Intent intent) {
+        Uri u = intent == null ? null : intent.getData();
+        if (u == null || !"pathetico-velo".equals(u.getScheme()) || !"menu".equals(u.getHost()) || !"/recu".equals(u.getPath())) return;
+        try (Seances db = new Seances(this)) {
+            if (!db.acquitter(u.getQueryParameter("lots"))) return;
+        }
+        setIntent(new Intent()); message.setText("Séances vidéo reçues par Pathetico.");
+        if ("jeu".equals(u.getQueryParameter("suite"))) jeuPleinEcran();
+    }
     private void jeuPleinEcran() {
         if (!quitterModeVideo()) return;
-        if (chromeConnection != null) return;
+        if (chromeConnection != null || transmettreVideo(true)) return;
         chromeConnection = new CustomTabsServiceConnection() {
             @Override
             public void onCustomTabsServiceConnected(ComponentName name, CustomTabsClient client) {

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Séances vélo · Pathetico</title>
+<style>body{font:18px system-ui;background:#17243a;color:white;margin:7vh auto;padding:20px;max-width:34em}button,a{font:inherit;padding:.7em 1em;background:#ffcc65;border:0;border-radius:.6em;color:#242841;text-decoration:none}p{line-height:1.5}[hidden]{display:none}</style>
+<h1>Séances vélo + vidéo</h1><p id="resume"></p><button id="envoyer" hidden>Enregistrer dans Pathetico</button> <a id="retour" hidden>Retour au menu</a><p id="etat" role="status"></p>
+<script>
+"use strict";
+const suite = new URLSearchParams(location.search).get("suite")==="jeu" ? "jeu" : "menu";
+const resume=document.querySelector("#resume"), envoyer=document.querySelector("#envoyer"), retour=document.querySelector("#retour"), etat=document.querySelector("#etat");
+function dateLocale(ms) {
+    const d=new Date(ms), offset=-d.getTimezoneOffset(), z=n=>String(Math.floor(Math.abs(n))).padStart(2,"0");
+    return new Date(ms+offset*60000).toISOString().slice(0,19)+(offset<0?"-":"+")+z(offset/60)+":"+z(offset%60);
+}
+function enveloppe([ticket,debut,ms,metres,actif,coeur]) {
+    const duree=Math.max(1,Math.round(ms/1000)), coups=Math.round(metres/6.22);
+    return {seance:{id:"video-"+ticket.replace(/-/g,""),version:1,machine:"velo",source:"capteur",debut:dateLocale(debut),
+        fin:dateLocale(debut+ms),duree_s:duree,actif_s:Math.min(duree,Math.round(actif/1000)),coups,cadence:Math.round(coups*600/duree)/10,
+        capteur:coeur>0?{coeur_moyen:coeur}:{},estime:{distance:Math.round(metres)},saisi:{},jeu:{mode:"video",dist:Math.round(metres),tours:0}}};
+}
+try {
+    const lot=JSON.parse(decodeURIComponent(location.hash.slice(1)));
+    if (!Array.isArray(lot)||!lot.length||lot.length>20||!lot.every(l=>Array.isArray(l)&&l.length===6&&
+        /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(l[0])&&l.slice(1,4).every(x=>Number.isFinite(x)&&x>0)&&l.slice(4).every(x=>Number.isFinite(x)&&x>=0))) throw Error();
+    const seances=lot.map(enveloppe);
+    resume.textContent=lot.map(([,debut,ms,m])=>new Date(debut).toLocaleString("fr-FR")+" · "+Math.floor(ms/60000)+" min "+Math.floor(ms/1000%60)+" s · ≈ "+Math.round(m)+" m").join(" / ");
+    envoyer.hidden=false;
+    envoyer.onclick=async()=>{
+        envoyer.disabled=true; etat.textContent="Envoi…";
+        try {
+            const r=await fetch("/api/seance",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(seances)});
+            const ack=r.ok && await r.json();
+            if(!ack || !Array.isArray(ack.ids) || !seances.every(x=>ack.ids.includes(x.seance.id))) throw Error();
+            envoyer.hidden=true; etat.textContent="Pathetico a reçu la sortie. Le classement dans Poké Fit peut prendre quelques minutes.";
+            retour.href="intent://menu/recu?lots="+lot.map(l=>l[0]).join(",")+"&suite="+suite+"#Intent;scheme=pathetico-velo;package=com.boqun.aircast;end";
+            retour.textContent=suite==="jeu"?"Ouvrir Pathetico":"Retour au menu"; retour.hidden=false;
+        } catch(e){ etat.textContent="Envoi non confirmé. Vérifie la connexion et ton compte Pathetico, puis réessaie. La copie reste sur le vélo."; envoyer.disabled=false; }
+    };
+} catch(e){etat.textContent="Ouvre cette page depuis le Menu perso du vélo.";}
+</script></html>

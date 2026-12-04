@@ -29,7 +29,8 @@ public class Bandeau extends Service {
     private WindowManager wm;
     private WindowManager.LayoutParams pos;
     private LinearLayout vue;
-    private TextView pastille, stats;
+    private ImageView pastille;
+    private TextView stats;
     private Seances db;
     private boolean deploye;
     private long debut, dernierTour;
@@ -65,7 +66,7 @@ public class Bandeau extends Service {
         commandes.scheduleWithFixedDelay(this::piloter,0,1200,TimeUnit.MILLISECONDS);
         ui.post(horloge);
     }
-    @Override public int onStartCommand(Intent i,int flags,int startId) { return START_NOT_STICKY; }
+    @Override public int onStartCommand(Intent i,int flags,int startId) { return ouvert ? START_STICKY : START_NOT_STICKY; }
     private int dp(int v) { return Math.round(v*getResources().getDisplayMetrics().density); }
     private TextView texte(String s) {
         TextView t = new TextView(this); t.setTextColor(Color.WHITE); t.setTextSize(16); t.setText(s);
@@ -74,10 +75,11 @@ public class Bandeau extends Service {
     private void action(LinearLayout l,String label,Runnable r) {
         Button b = new Button(this); b.setAllCaps(false); b.setText(label); b.setOnClickListener(v->r.run()); l.addView(b);
     }
-    private void afficher() {
-        vue.removeAllViews();
-        pastille = texte(id == 0 ? "Vélo" : "● REC"); vue.addView(pastille);
-        pastille.setMinHeight(dp(40)); pastille.setGravity(Gravity.CENTER); pastille.setContentDescription("Ouvrir ou replier le bandeau vélo");
+    private void creerPastille() {
+        pastille = new ImageView(this);
+        pastille.setImageResource(R.drawable.velo_discret);
+        pastille.setScaleType(ImageView.ScaleType.CENTER);
+        vue.addView(pastille,new LinearLayout.LayoutParams(dp(44),dp(44)));
         pastille.setOnClickListener(v->{ deploye=!deploye; afficher(); borner(); });
         pastille.setOnTouchListener(new View.OnTouchListener() {
             float x,y; int px,py; boolean bouge;
@@ -93,19 +95,27 @@ public class Bandeau extends Service {
                 }
             }
         });
+    }
+    private void afficher() {
+        if (pastille==null) creerPastille();
+        while (vue.getChildCount()>1) vue.removeViewAt(vue.getChildCount()-1);
+        vue.setBackgroundColor(deploye ? Color.argb(195,20,27,35) : Color.TRANSPARENT);
+        pastille.setColorFilter(id == 0 ? 0xCFFFFFFF : id < 0 ? 0xFFFFCE73 : 0xFF80DE99);
+        pastille.setContentDescription(id == 0 ? "Ouvrir le vélo" : id < 0 ? "Essai en cours" : "Séance en cours");
         stats=null;
         if (!deploye) return;
         stats=texte(""); vue.addView(stats);
         LinearLayout commandesVue=new LinearLayout(this); vue.addView(commandesVue);
         if (id==0) {
-            action(commandesVue,"Démarrer",()->{
-                id=db.commencer(); enSeance=true; debut=SystemClock.elapsedRealtime(); metres=0; tours=-1;
-                confirme=0; voulu=1; niveauManuel=false; erreur=""; vu=0; cad=0; coeur=0; afficher(); borner();
-            });
-            action(commandesVue,"Fermer",this::stopSelf);
+            action(commandesVue,"Essai",()->demarrer(false));
+            action(commandesVue,"Séance réelle",()->demarrer(true));
         } else {
             action(commandesVue,"−",()->regler(-1)); action(commandesVue,"+",()->regler(1));
-            action(commandesVue,"Terminer",()->{ terminer(); afficher(); borner(); Toast.makeText(this,"Séance enregistrée dans Mes séances vidéo.",Toast.LENGTH_SHORT).show(); });
+            action(commandesVue,"Terminer",()->{
+                String bilan = id < 0 ? "Essai terminé." : metres > 0 ? "Sortie gardée pour Pathetico." : "Aucun tour de pédale mesuré.";
+                terminer(); deploye=false; afficher(); borner();
+                Toast.makeText(this,bilan,Toast.LENGTH_SHORT).show();
+            });
         }
         actualiser();
     }
@@ -129,9 +139,14 @@ public class Bandeau extends Service {
         stats.setText(Seances.duree(SystemClock.elapsedRealtime()-debut)+String.format(Locale.FRANCE,"   %.2f km est.\n",metres/1000)+mesures+
             "\nRésistance "+(confirme>0?Integer.toString(confirme):"—")+(niveauManuel?"   cible "+voulu:"")+(erreur.isEmpty()?"":"\n"+erreur));
     }
+    private void demarrer(boolean reelle){
+        id=reelle ? db.commencer() : -1; enSeance=true; debut=SystemClock.elapsedRealtime();
+        metres=0; tours=-1; confirme=0; voulu=1; niveauManuel=false; erreur=""; vu=0; cad=0; coeur=0;
+        afficher(); borner();
+    }
     private void terminer(){
         if(id==0)return;
-        db.terminer(id,SystemClock.elapsedRealtime()-debut,metres); id=0; enSeance=false; niveauManuel=false;
+        if(id>0) db.terminer(id,SystemClock.elapsedRealtime()-debut,metres); id=0; enSeance=false; niveauManuel=false;
     }
     private HttpURLConnection connexion(String chemin) throws IOException {
         HttpURLConnection c=(HttpURLConnection)new URL("http://127.0.0.1:8781/"+chemin).openConnection();
@@ -178,8 +193,9 @@ public class Bandeau extends Service {
                 if(dn>0 && dn<=20) metres+=dn*METRES_PAR_TOUR;
                 if(dn!=0) dernierTour=t;
                 cad=dn==0 && (rpm==0 || t-dernierTour >= (rpm>=65?60000.0/rpm+50:Math.max(1200,90000.0/Math.max(1,rpm)))) ? 0:rpm;
+                long actifMs=dn>=0 && dn<=20 && cad>0 ? Math.max(0,t-vu) : 0;
                 tours=n; coeur=m.optInt("coeur"); vu=t;
-                db.mesure(id,Math.max(0,t-debut),tours,cad,coeur,confirme,metres); break;
+                if(id>0) db.mesure(id,Math.max(0,t-debut),tours,cad,coeur,confirme,metres,actifMs); break;
             case "d2":
                 int niv=m.optInt("niv"); if(niv>=1 && niv<=32) confirme=niv; break;
             case "e8":
