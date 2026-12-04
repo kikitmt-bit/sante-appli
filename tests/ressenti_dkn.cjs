@@ -1,0 +1,101 @@
+// Depuis la racine du dépôt : node tests/ressenti_dkn.cjs
+const fs = require("node:fs");
+const assert = require("node:assert/strict");
+const lire = p => fs.readFileSync(p, "utf8");
+const jeu = lire("riviere/jeu/capteurs.js") + "\n" + lire("riviere/jeu/cable.js");
+const sprite = lire("riviere/contenu/montures/cycliste_sprite.js").match(/function pedalerSprite[\s\S]*?\n}/)[0];
+
+async function simuler() {
+  let t = 0, pente = -.06, flux;
+  const intervalles = [], ordres = [];
+  const S = {mode: "essai", lance: true, s: 0, t: 0, vd: 10};
+  const monde = {
+    S, AbortController, MACHINE: {physique: true, masse: 85}, MACHINE_NOM: "velo", RIVAUX: {t0: null},
+    PISTE: {get PENTE() { return [pente]; }, COURB: [0]}, idx: () => 0,
+    performance: {now: () => t}, document: {getElementById: () => null, hidden: false},
+    window: {}, localStorage: {getItem: () => null, setItem() {}}, PARAMS: new URLSearchParams(),
+    clamp: (x, a, b) => Math.max(a, Math.min(b, x)), lireReglage: (_, d) => d, ecrireReglage() {},
+    setInterval: f => intervalles.push(f), setTimeout() {}, clearTimeout() {},
+    EventSource: class { constructor() { flux = this; } },
+    fetch: async url => { ordres.push([t, Number(url.split("/").pop())]); return {status: 204}; },
+    vitesseCapteur() {}, demarrerChrono() { S.lance = true; }, fmt: String, NIVEAU: {id: "simulation"},
+    CYC_PL: {velo: {m: {}}}, CYC: {ph: 0, immobile: 0, rf: 0, incl: 0}, VELO: {}, ROUE: .4,
+    OMBRE_U: {uOmbre: {value: {set() {}}}}, M: {d: 0, y: 0}, GABARIT: {}, construirePlanche() {}, poserCyclisteSprite() {}
+  };
+  const api = new Function(...Object.keys(monde), jeu + "\n" + sprite +
+    "\nreturn {CABLE, BT, JAMBES, COMMANDE_CABLE, brancherCable, fauxHomeTrainer, fauxCable, capteursMaj, pedalerSprite, rapportVelo, jambesMaj, appliquerChargeCable};")(...Object.values(monde));
+  const {CABLE, BT, JAMBES, COMMANDE_CABLE: commande} = api;
+  CABLE.voulu = true;
+  api.brancherCable();
+  const emettre = message => flux.onmessage({data: JSON.stringify(message)});
+  emettre({k: "pilote", version: 2});
+  api.fauxHomeTrainer();
+  const velo = monde.window.__faux;
+  velo.connecte = true;
+  let cadenceFigee;
+  api.fauxCable(m => emettre({...m, cad: cadenceFigee ?? m.cad}));
+  const trame = intervalles.at(-1);
+  async function seconde(cadence) {
+    velo.cadence = cadence;
+    t += 988;
+    trame();
+    const phase = monde.CYC.ph;
+    t += 12; // première image simulée après la D1
+    S.t = t / 1000;
+    api.capteursMaj(.012);
+    api.pedalerSprite(null, S.t, .012, S, null, 0, 0, 0);
+    await Promise.resolve();
+    return monde.CYC.ph !== phase;
+  }
+
+  for (const cadence of [55, 65, 80]) {
+    for (let j = 0; j < 30; j++) {
+      const tourne = await seconde(cadence);
+      if (j > 2) assert.ok(tourne);
+    }
+    cadenceFigee = cadence;
+    if (cadence === 55) assert.ok(await seconde(0));
+    assert.equal(await seconde(0), false);
+    assert.ok(BT.v > 0);
+    cadenceFigee = undefined;
+    const reprise = await seconde(cadence) || await seconde(cadence);
+    assert.ok(reprise);
+  }
+  for (const cadence of [80, 70, 65, 64, 55, 48, 40, 30, 25]) {
+    for (let j = 0; j < 20; j++) assert.ok(await seconde(cadence));
+  }
+  assert.equal(await seconde(0), false);
+  S.vd = 0;
+  assert.ok(await seconde(80));
+  emettre({k: "d8", niv: 30});
+  assert.equal(commande.confirme, null);
+  emettre({k: "d2", niv: 17});
+  await seconde(80);
+  const rapport = api.rapportVelo();
+  assert.ok(rapport.includes("arrêt : D1 → animation 12 ms"));
+  assert.ok(rapport.includes("reprise : D1 → animation 12 ms"));
+  assert.equal(JAMBES.lignes.at(-1).split(";").at(-2), "17");
+
+  async function stabiliser(k, v) {
+    BT.braquet = k;
+    for (let i = 0; i < 650; i++) {
+      BT.v = v;
+      S.t = t / 1000;
+      api.jambesMaj(.02, pente);
+      await api.appliquerChargeCable(JAMBES.pc, BT.cadence);
+      t += 20;
+    }
+    return commande.niveau;
+  }
+  BT.cadence = 65;
+  for (const v of [7, 14]) {
+    const niveaux = [];
+    for (const k of [13, 14, 15]) niveaux.push(await stabiliser(k, v));
+    assert.ok(niveaux[0] < niveaux[1] && niveaux[1] < niveaux[2], niveaux.join(" / "));
+  }
+  pente = .06;
+  await stabiliser(10, 5);
+  await stabiliser(6, 5);
+  for (let i = 1; i < ordres.length; i++) assert.ok(ordres[i][1] - ordres[i - 1][1] <= 4);
+}
+simuler().catch(e => { console.error(e); process.exitCode = 1; });

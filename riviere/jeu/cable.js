@@ -22,14 +22,16 @@ const CABLE_ADRESSE = "http://127.0.0.1:8781/flux";
 const cableActif = () => CABLE.nTrames > 0 && performance.now() - CABLE.vu < 2500;
 
 /* À faible cadence, une trame sans nouveau tour peut être normale. */
-const seuilArret = () => Math.max(1.2, 1.5 * (CABLE.periode || 1));
+const seuilArret = () => Math.max(1.2, 1.5 * (CABLE.periode || 1), CABLE.cad > 0 ? 1.5 * 60 / CABLE.cad : 0);
 
 function cableTrame(m) {
-  const ici = performance.now(); CABLE.vu = ici; CABLE.nTrames++;
+  const ici = performance.now(), intervalle = ici - CABLE.vu;
+  if (intervalle >= 2500) { CABLE.tours = null; CABLE.periode = null; CABLE.hist = []; CABLE.arret = true; CABLE.transition = null; }
+  CABLE.vu = ici; CABLE.nTrames++;
   if (m.cad !== undefined) CABLE.cad = m.cad;
   if (CABLE.tours === null) { CABLE.tours = m.tours; CABLE.tTour = ici; return; }
   const dn = m.tours - CABLE.tours;
-  if (dn < 0 || dn > 20) { CABLE.tours = m.tours; return; }   // compteur remis à zéro (nouvelle séance du boîtier) : on repart de là
+  if (dn < 0 || dn > 20) { CABLE.tours = m.tours; CABLE.tTour = ici; CABLE.periode = null; CABLE.hist = []; CABLE.arret = true; CABLE.transition = null; return; }   // compteur remis à zéro (nouvelle séance du boîtier) : on repart de là
   if (dn > 0) {
     // le temps d'un tour : sur les ~4 dernières secondes (temps écoulé ÷ tours comptés ; une moyenne trame par trame se trompait : 1, 1, ½…)
     CABLE.hist.push([ici, m.tours]); while (CABLE.hist.length > 5) CABLE.hist.shift();
@@ -37,22 +39,29 @@ function cableTrame(m) {
     if (!CABLE.arret && h1[1] > h0[1]) { const per = (h1[0] - h0[0]) / 1000 / (h1[1] - h0[1]); if (per > .2 && per < 5) CABLE.periode = per; }
     CABLE.tours = m.tours; CABLE.tTour = ici;
     if (CABLE.arret) {   // il repart : tout de suite, sans attendre que le Bluetooth sorte de sa répétition
-      CABLE.arret = false; CABLE.periode = null; CABLE.hist = [[ici, m.tours]];
+      CABLE.arret = false; CABLE.transition = {t: ici, pedale: true}; CABLE.periode = null; CABLE.hist = [[ici, m.tours]];
       if (CABLE.enCours) finirArret();
-      noteBT("câble : tu pédales");
+      noteBT("câble : premier tour de reprise · intervalle D1 " + Math.round(intervalle) + " ms");
       if (!(BT.cadence > 15)) { BT.cadence = CABLE.cad > 15 ? CABLE.cad : 50; BT.nRep = 0; }
     }
     return;
   }
   const d = (ici - CABLE.tTour) / 1000;
   // À cadence soutenue, le premier relevé sans tour suffit après un tour attendu et 50 ms de marge.
-  const tourAttendu = CABLE.cad >= 65 && d >= 60 / CABLE.cad + .05;
+  const tourAttendu = CABLE.cad >= 65 && intervalle / 1000 >= 60 / CABLE.cad + .05;
   if (!CABLE.arret && (m.cad === 0 || tourAttendu || d > seuilArret())) {
-    CABLE.arret = true;
+    CABLE.arret = true; CABLE.transition = {t: ici, pedale: false};
     CABLE.enCours = {t0: CABLE.tTour, cable: d, bt: null, zero: null, cadAvant: Math.round(BT.cadence || 0)};
     noteBT("câble : tu as arrêté de pédaler (dernier tour il y a " + d.toFixed(1) + " s)");
     BT.cadence = 0; BT.puissance = 0;   // le jeu le sait tout de suite, sans attendre la prochaine trame du Bluetooth
   }
+}
+// Première mise à jour effective des pédales après la décision D1 (horloge Chrome).
+function noterAnimationCable(pedale) {
+  const tr = CABLE.transition;
+  if (!tr || tr.pedale !== pedale || !cableActif()) return;
+  CABLE.transition = null;
+  noteBT((pedale ? "reprise" : "arrêt") + " : D1 → animation " + Math.round(performance.now() - tr.t) + " ms");
 }
 /* chaque trame du Bluetooth : on note quand le Bluetooth seul aurait vu l'arrêt (la mesure de « Tester le vélo »), puis le câble corrige */
 function cableTrameBT(o, rep) {
@@ -89,30 +98,36 @@ function etatCable() {
 }
 
 /* la liaison : EventSource se rebranche tout seul ; on suit son état pour le dire */
-const COMMANDE_CABLE = {disponible: false, niveau: 1, enCours: false, prochain: 0, erreur: ""};
+const COMMANDE_CABLE = {disponible: false, niveau: 1, enCours: false, prochain: 0, demande: null, accepte: null, confirme: null, tConfirme: null, dernierSucces: -Infinity, erreur: ""};
 function veloParCable() {
   return MACHINE_NOM === "velo" && CABLE.voulu && !CABLE.faux && !BT.appareil && COMMANDE_CABLE.disponible;
 }
 
 async function appliquerChargeCable(watts, cadence) {
   const c = COMMANDE_CABLE, ici = performance.now();
-  if (c.enCours || ici < c.prochain) return;
   // Inverse de la table du DKN utilisée pour les watts estimés.
   const coefficient = cadence > 15 ? watts / Math.pow(cadence, 1.75) : 0;
   const demande = clamp(1 + (coefficient - tableNiveau(1)) / (tableNiveau(2) - tableNiveau(1)), 1, 32);
   // Petite hystérésis entre crans. Une montée en charge est graduelle ; rétrograder soulage immédiatement.
-  const niveau = Math.abs(demande - c.niveau) < .65 ? c.niveau : Math.min(c.niveau + 4, Math.round(demande));
-  if (!Number.isFinite(niveau)) return;
+  const niveau = Math.abs(demande - c.niveau) < .65 ? c.niveau : clamp(Math.round(demande), cadence > 15 ? Math.max(1, c.niveau - 8) : 1, c.niveau + 4);
+  if (!Number.isFinite(niveau) || c.enCours || ici < c.prochain) return;
+  // Le service revient au cran 1 après 4,5 s de silence. Garder sa veille active sans
+  // consommer chaque créneau de commande pour renvoyer un cran déjà accepté.
+  if (niveau === c.accepte && ici - c.dernierSucces < 1800) return;
+  const changement = niveau !== c.accepte;
+  c.demande = niveau;
+  if (changement) noteBT("ordre câble " + niveau + " · séance " + S.t.toFixed(2) + " s");
   c.enCours = true;
   const controle = new AbortController(), delai = setTimeout(() => controle.abort(), 1800);
   try {
     const reponse = await fetch("http://127.0.0.1:8781/niveau/" + niveau, {method: "POST", signal: controle.signal});
     if (reponse.status !== 204) throw Error("HTTP " + reponse.status);
-    c.niveau = niveau; c.erreur = ""; BT.resistance = niveau;
+    c.niveau = niveau; c.accepte = niveau; BT.resistance = niveau; c.dernierSucces = performance.now(); c.erreur = "";
+    if (changement) noteBT("ordre " + niveau + " accepté par le service en " + Math.round(c.dernierSucces - ici) + " ms");
   } catch (e) {
     c.erreur = "Commande câble en échec"; noteBT(c.erreur + " : " + e);
   } finally {
-    clearTimeout(delai); c.prochain = performance.now() + 650; c.enCours = false;
+    clearTimeout(delai); c.prochain = performance.now() + (c.erreur ? 650 : 500); c.enCours = false;
   }
 }
 
@@ -137,7 +152,7 @@ function brancherCable() {
   try { es = CABLE.es = new EventSource(CABLE_ADRESSE); } catch (e) { CABLE.etat = "impossible : " + e; return; }
   CABLE.etat = "je cherche le câble…";
   es.onopen = () => { CABLE.etat = "relié au câble"; noteBT("câble : relié (" + CABLE_ADRESSE + ")"); };
-  es.onerror = () => { COMMANDE_CABLE.disponible = false; if (++CABLE.essais === 1 || CABLE.essais % 20 === 0) noteBT("câble : pas de réponse (le programme du câble tourne-t-il ? permission de Chrome ?)");
+  es.onerror = () => { COMMANDE_CABLE.disponible = false; COMMANDE_CABLE.confirme = null; COMMANDE_CABLE.tConfirme = null; COMMANDE_CABLE.accepte = null; if (++CABLE.essais === 1 || CABLE.essais % 20 === 0) noteBT("câble : pas de réponse (le programme du câble tourne-t-il ? permission de Chrome ?)");
     CABLE.etat = "pas de réponse du câble (ouvre Pathetico par l'icône télé, et Autoriser dans Chrome)";
     // (1/12, 1er essai de Kiki) refusé avant qu'il touche « Autoriser » : EventSource abandonne pour de bon (fermé) ; on réessaie toutes les 3 s
     if (es.readyState === 2) { es.close(); if (CABLE.es === es) CABLE.es = null; setTimeout(brancherCable, 3000); } };
@@ -146,10 +161,14 @@ function brancherCable() {
       COMMANDE_CABLE.disponible = m.version === 1 || m.version === 2;
       COMMANDE_CABLE.seance = m.version === 2;
     }
+    else if (m.k === "d2" && Number.isInteger(m.niv) && m.niv >= 1 && m.niv <= 32) {
+      if (m.niv !== COMMANDE_CABLE.confirme) noteBT("niveau D2 " + m.niv + " · séance " + S.t.toFixed(2) + " s");
+      COMMANDE_CABLE.confirme = m.niv; COMMANDE_CABLE.tConfirme = performance.now();
+    }
     else if (m.k === "d1") {
       cableTrame(m);
       if (veloParCable()) {
-        BT.vu = CABLE.vu; BT.cadence = CABLE.arret ? 0 : CABLE.cad;
+        BT.vu = CABLE.vu; BT.cadence = CABLE.arret ? 0 : CABLE.cad || (CABLE.periode ? 60 / CABLE.periode : 50);
         BT.puissance = Math.round(tableNiveau(COMMANDE_CABLE.niveau) * Math.pow(BT.cadence, 1.75));
         BT.wattsVus = true;
         if (m.coeur > 0) { BT.coeur = m.coeur; MONTRE.h = m.coeur; MONTRE.vu = BT.vu; }
@@ -160,11 +179,11 @@ function brancherCable() {
     else if (m.k === "e8") noteBT("câble : bouton " + (m.b === 1 ? "+" : "−") + " du guidon"); };
 }
 /* le faux câble : les tours de pédale du faux vélo (__faux), une trame par seconde, comme le vrai */
-function fauxCable() {
+function fauxCable(recevoir = cableTrame) {
   let tours = 0, frac = 0;
   setInterval(() => { const F = window.__faux; if (!F || !F.connecte) return;
     frac += (F.cadence || 0) / 60; const n = Math.floor(frac); frac -= n; tours += n;
-    cableTrame({k: "d1", tours, cad: Math.round(F.cadence || 0)}); }, 1000);
+    recevoir({k: "d1", tours, cad: Math.round(F.cadence || 0)}); }, 1000);
   CABLE.etat = "faux câble";
 }
 setTimeout(brancherCable, 0);
