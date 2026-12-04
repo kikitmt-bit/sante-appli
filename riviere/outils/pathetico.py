@@ -42,6 +42,7 @@ def fabriquer(dossier=RACINE / "riviere" / "cloudflare" / "dist"):
     d = Path(dossier)
     d.mkdir(parents=True, exist_ok=True)
     (d / "hasard.html").write_text(page_hasard(), encoding="utf-8")
+    (d / "velo-video.html").write_bytes((RACINE / "riviere/outils/velo-video.html").read_bytes())
     html = riviere_page.page({"lien": None, "kiki": False, "params": {}, "records": {}, "dernieres": {}, "dresseur": {}}, fusion=True)
     html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + NOINDEX, 1)
     i = html.rindex(DEBUT_JEU)  # le dernier script : les données et tout le code du jeu
