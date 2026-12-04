@@ -101,7 +101,9 @@ async function appliquerChargeCable(watts, cadence) {
   if (c.enCours || ici < c.prochain) return;
   // Inverse de la table du DKN utilisée pour les watts estimés.
   const coefficient = cadence > 15 ? watts / Math.pow(cadence, 1.75) : 0;
-  const niveau = clamp(Math.round(1 + (coefficient - tableNiveau(1)) / (tableNiveau(2) - tableNiveau(1))), 1, 32);
+  const demande = clamp(1 + (coefficient - tableNiveau(1)) / (tableNiveau(2) - tableNiveau(1)), 1, 32);
+  // Petite hystérésis entre crans. Une montée en charge est graduelle ; rétrograder soulage immédiatement.
+  const niveau = Math.abs(demande - c.niveau) < .65 ? c.niveau : Math.min(c.niveau + 4, Math.round(demande));
   if (!Number.isFinite(niveau)) return;
   c.enCours = true;
   const controle = new AbortController(), delai = setTimeout(() => controle.abort(), 1800);

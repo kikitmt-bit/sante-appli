@@ -322,26 +322,29 @@ function penteTrainer(s) {
   let g = m / 8 * 100 * BT.difficulte; if (g < 0) g *= .5;
   return Math.round(clamp(g, -8, 20) * 10) * 10;
 }
-/* ============ (30/11, Kiki : « que ce soit réaliste, de bonnes sensations, un intérêt à passer les vitesses ») LA BOÎTE DE VITESSES ============
-   Son vélo DKN transforme la pente qu'on lui envoie en résistance comme s'il roulait toujours sur UN gros braquet (sa vitesse vient de la seule
-   cadence) : une côte à 4-5 % = 300 W, il a dû s'arrêter. Désormais, comme un vrai vélo :
-   - 16 vitesses (12 au 1er essai, 14 jusqu'au 2/12), une seule rangée, les mêmes pour les trois vélos (ville, VTT, course = des dessins ; Kiki : sinon on prendrait toujours le même) :
-     (2/12, Kiki : « la 1 la plus douce possible, en moulinette, la dernière dure, et cohérent entre les deux ») de 1 m par tour de pédale (vraie
-     moulinette : une côte à 10 % vers 4 km/h) à 14 m (~63 km/h à 75 tr/min), le même écart entre deux (~19 %) ; chaque séance part de la 7e
-     (2,9 m, presque l'ancienne 5e). Avant le 2/12 : 14 vitesses de 1,5 à 11,5 m ;
-   - LA VITESSE VIENT DE TES WATTS, la vitesse engagée fait la chaîne (30/11 au soir, refait après le 1er essai : voir jambesMaj) ;
-   - LA RÉSISTANCE VISE DES WATTS : la force de la route (pente × la dureté, ton poids, l'air) × ta vitesse de jambes sur la vitesse engagée ;
-     on les obtient en réglant la pente envoyée au vélo (le seul ordre qu'il écoute) : une estimation d'après sa propre vitesse (JAMBES.boitier)
-     corrigée en continu par l'écart entre les watts mesurés et les watts visés (JAMBES.gain, appris et gardé sur l'appareil). La barre « 50 % »
-     de sa page FTMS n'y change donc rien (Kiki : la laisser à 50 %) ;
-   - chaque seconde est notée (JAMBES.lignes) : « Envoyer le rapport du vélo » à la fin de la séance, pour régler tout ça d'après ses sensations.
-   Seulement avec un vélo piloté qui donne sa cadence ; sinon comme avant (watts → physique). Mode d'emploi : riviere/CAPTEUR.md, « Les vitesses ». */
-const BOITE = {n: 16, depart: 7, min: 1, max: 14};   // mètres parcourus par tour de pédale, de la plus facile à la plus dure (voir plus haut)
-const developpement = k => BOITE.min * Math.pow(BOITE.max / BOITE.min, (k - 1) / (BOITE.n - 1));
+/* Développement en mètres par tour : grands écarts aux extrémités, rapports rapprochés en croisière. */
+const DEVELOPPEMENTS = [1.05, 1.35, 1.73, 2.17, 2.65, 3.18, 3.75, 4.38, 5.08, 5.88, 6.8, 7.9, 9.35, 11.3, 13.8];
+const BOITE = {n: DEVELOPPEMENTS.length, depart: 6, min: DEVELOPPEMENTS[0], max: DEVELOPPEMENTS[DEVELOPPEMENTS.length - 1]};
+const developpement = k => DEVELOPPEMENTS[k - 1];
 const JAMBES = {actif: false, engage: false, accroche: 0, saut: false, vj: 0, pr: 0, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, gain: clamp(+lireReglage("riviere_velo_gain", 1) || 1, .3, 4),
   boitier: 75, lignes: [], tLigne: -1, envoye: null, pref: 120, elan: false};
 BT.braquet = BOITE.depart;
-const forceRoute = (v, pente) => (MACHINE.masse || 85) * 9.81 * (pente + .005) + .5 * 1.2 * .32 * v * v;   // newtons (mêmes chiffres que physiqueVelo)
+function aspirationVelo() {
+  if (RIVAUX.t0 === null || !RIVAUX.liste.length) return 0;
+  if (PISTE.NF && FOURCHES.liste.some(f => VOIES.prise[f.nf] && ecart(S.s, f.v.a) >= 0 && ecart(f.v.b, S.s) >= 0)) return 0;
+  const position = (BOUCLE ? Math.max(0, S.tour - 1) * TOUR_VRAI : 0) + vrai(S.s);
+  let abri = 0;
+  for (const rival of RIVAUX.liste) {
+    if (!BOUCLE && rival.vr >= TOUR_VRAI) continue;
+    const distance = (rival.vr - position) / MACHINE.allure;
+    if (distance > 0 && distance < 10) abri = Math.max(abri, .28 * Math.min(1, distance) * (1 - distance / 10));
+  }
+  return abri;
+}
+function forceRoute(v, pente, abri = 0) {
+  const poidsNormal = (MACHINE.masse || 85) * 9.81 / Math.sqrt(1 + pente * pente);
+  return poidsNormal * (pente + .005) + .5 * 1.2 * .32 * (1 - abri) * v * v;
+}
 const puissanceRoute = (v, pente) => Math.max(0, forceRoute(v, pente) * v);
 /* (30/11, banc d'essai) LE DÉLAI DU VÉLO : entre l'ordre et la résistance sous les pieds, ~1,5 s (Bluetooth 0,1 s, boîtier 0,5 s en moyenne,
    aimants ~0,5-1 s) : la résistance vise la pente qui sera sous les roues dans ce délai. Un seul chiffre, quel que soit le chemin (FTMS ou autre) ;
@@ -365,54 +368,40 @@ function majVitesses() {
   const c = BT.cadence || 0, lent = JAMBES.engage && c > 15 && c < 50 && BT.braquet > 1, vite = BT.braquet < BOITE.n && c > 15 && (c > 100 || (JAMBES.accroche < .3 && BT.v > 3));   // (30/11) Kiki pédale entre 60 et 70 ; « plus dur » aussi quand on mouline dans le vide
   m.classList.toggle("conseil", lent); p.classList.toggle("conseil", vite);
 }
-/* chaque image, à vélo avec la cadence ; rend la pente à envoyer au vélo (en centièmes de %).
-   (30/11, après le 1er essai de Kiki : le dessin s'arrêtait de pédaler, pas d'élan, un « fossé » entre 4 et 6 % ; refait) :
-   - la vitesse vient de tes VRAIS watts, par la physique (poids, pente, air) : l'élan existe, on garde sa lancée au pied d'une côte ;
-   - la chaîne : tes watts ne poussent que si tes jambes tournent au moins aussi vite que la roue sur la vitesse engagée (JAMBES.accroche, de 0 à 1) ;
-     sur une trop petite vitesse, on mouline dans le vide et on ne va pas plus vite ;
-   - la résistance = la force de la route à ta vitesse × la vitesse engagée (la force sur les pédales d'un vrai vélo), plus un « ressort » quand
-     tes jambes vont BEAUCOUP plus vite que la roue (au démarrage : on appuie pour lancer le vélo ; presque rien quand on passe une vitesse) ;
-     au démarrage, un petit coup de pouce (1 m/s² au moins tant que la roue est loin derrière les jambes : le vélo met 1-2 s à dire tes watts) ;
-   - plus de garde-fou (il coupait la vitesse pendant que la côte durcissait : le « fossé »). */
-/* (1/12, après le tour de circuit de Kiki, « de loin la meilleure version ») deux réglages de la dureté seulement (la vitesse garde la vraie route) :
-   - LES DESCENTES À MOITIÉ : en 14e dans une descente, la gravité valait l'air, le jeu ne demandait rien (niveau 1, ~85 W) et ce vélo à table de
-     watts ne laisse pas mettre plus de watts sans résistance : impossible d'appuyer. À moitié : de quoi pousser ; en plus petite vitesse, roue libre ;
-   - L'ÉLAN : resté en 14e en bas d'une descente, tenir 50 km/h sur le plat demandait 600 à 850 W (niveau 32, « un mur », 8-10 s). En vrai, l'élan
-     porte : on pédale à son effort habituel pendant que le vélo ralentit. Tant que tu vas plus vite que ce que ton effort habituel (tes watts en
-     prise des 30 dernières secondes, JAMBES.pref) tiendrait sur cette route, la dureté ne dépasse jamais cet effort ; le vélo ralentit tout seul
-     jusqu'à cette vitesse, où les deux se rejoignent (aucun à-coup). */
-const DESCENTE_DURETE = .3;   // (2/12, Kiki : 14e trop facile en descente) à 30 % au lieu de la moitié
-function vitesseTenue(w, pente) {   // la vitesse (m/s) que tiennent w watts sur cette pente (mêmes chiffres que forceRoute)
-  const a = (MACHINE.masse || 85) * 9.81 * (pente + .005), b = .5 * 1.2 * .32;
-  let lo = a < 0 ? Math.sqrt(-a / b) : 0, hi = 30;
-  for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if ((a + b * m * m) * m < w) lo = m; else hi = m; }
-  return lo;
-}
-const RESSORT = 60;   // newtons, quand les jambes tournent deux fois plus vite que la roue (au carré de l'écart : presque rien pour une vitesse passée)
+/* La roue conserve son élan. L'embrayage de roue libre transmet progressivement les watts
+   quand le développement et la cadence rattrapent la roue. La difficulté agit aux pédales. */
 function jambesMaj(dt, pente) {
-  const J = JAMBES, cad = BT.cadence || 0, vj = cad / 60 * developpement(BT.braquet), pr = J.pr = penteRessentie(S.s), v = BT.v;
-  if (BT.wattsVus && BT.puissance !== null) { J.pf += (BT.puissance - J.pf) * clamp(dt / 2, 0, 1); J.pw += (BT.puissance - J.pw) * clamp(dt / .7, 0, 1); }
-  J.tPed = cad > 15 ? J.tPed + dt : 0; J.vj = vj;
-  const acc = cad > 15 ? clamp((vj - .97 * v) / (.03 * v + .3), 0, 1) : 0; J.accroche = acc; J.engage = acc > .5;
-  const pw = J.tPed > 0 && J.tPed < 3 ? Math.max(J.pw, 40) : J.pw;   // les 3 premières secondes, le vélo n'a pas encore dit tes watts : un petit élan
-  BT.v = physiqueVelo(v, pw * acc, pr, dt);
-  if (acc > 0 && v < .8 * vj && v < 5) BT.v = Math.max(BT.v, v + dt);   // le coup de pouce du démarrage (1/12 : seulement sous 18 km/h ; plus haut, en tournant vite les jambes en 14e, il tenait 44 km/h avec 120 W)
-  // la résistance : la force de la route × tes jambes, plus le ressort de la chaîne ; elle ne tombe qu'en vraie roue libre (bande plus large
-  // que celle des watts : sinon elle ferait des vagues autour du point où jambes et roue vont à la même vitesse)
-  const ecart = vj > v ? (vj - v) / vj : 0, tient = cad > 15 ? clamp((vj - .85 * v) / (.1 * v + .3), 0, 1) : 0;
-  const pa = J.pa = penteRessentie(S.s + (S.vd || 0) * DELAI_VELO);   // la route dans DELAI_VELO secondes (la physique, elle, reste sur la route d'ici)
-  const pd = pa < 0 ? pa * DESCENTE_DURETE : pa;   // (1/12) les descentes à moitié, pour la dureté seulement
-  if (acc > .9 && BT.wattsVus && J.tPed > 5 && BT.puissance > 0) J.pref = clamp(J.pref + (BT.puissance - J.pref) * clamp(dt / 30, 0, 1), 80, 350);   // ton effort habituel, en prise
-  const force = Math.max(0, forceRoute(v, pd)) + RESSORT * ecart * ecart * clamp(1 - v / 5, 0, 1);   // (30/11, 3e essai) le ressort ne sert qu'à démarrer : nul dès 18 km/h (en descente, il durcissait)
-  let vise = force * vj * tient;
-  // (1/12) l'élan te porte : pas plus dur que ton effort habituel, tant que tu pédales avec la roue ; en relançant (les jambes 3 à 15 % plus vite
-  // que la roue : accélérer, ça se paie), on revient peu à peu à la vraie dureté (un passage tout ou rien faisait des sauts au niveau 32)
-  const haut = J.pref * tient; J.elan = false;
-  if (vise > haut && v > vitesseTenue(J.pref, pd)) { const relance = clamp((vj / Math.max(v, .1) - 1.03) / .12, 0, 1); vise = haut + (vise - haut) * relance; J.elan = relance < 1; }
-  // (30/11, 4e essai) ne JAMAIS geler la résistance quand on le croit arrêté : on peinait en 1re dans une côte, le vélo répétait la cadence, le jeu
-  // n'envoyait plus « plus facile » et la résistance restait énorme jusqu'à ce que le vélo dise 0 (plus de 10 s bloqué)
-  // (30/11, banc d'essai) lissage ramené de 0,8 à 0,3 s : l'anticipation de la route le remplace (le boîtier ne relit qu'une fois par seconde)
-  if (J.saut) { J.pc = vise; J.saut = false; } else J.pc += (vise - J.pc) * clamp(dt / .3, 0, 1);   // une vitesse passée : la nouvelle résistance tout de suite
+  const J = JAMBES, cad = BT.cadence || 0, dev = developpement(BT.braquet), v = BT.v;
+  const vj = J.vj = cad * dev / 60, abri = aspirationVelo();
+  J.pr = penteRessentie(S.s);
+  if (BT.wattsVus && BT.puissance !== null) {
+    J.pf += (BT.puissance - J.pf) * clamp(dt / 2, 0, 1);
+    J.pw += (BT.puissance - J.pw) * clamp(dt / .7, 0, 1);
+  }
+  J.tPed = cad > 15 ? J.tPed + dt : 0;
+  const bande = Math.max(.12, .035 * v);
+  const acc = J.accroche = cad > 15 ? clamp((vj - v + bande) / bande, 0, 1) : 0;
+  J.engage = acc > .5;
+  BT.v = physiqueVelo(v, J.pw * acc, pente, dt, abri);
+
+  const pa = J.pa = penteRessentie(S.s + (S.vd || 0) * DELAI_VELO);
+  const prise = cad > 15 ? clamp((vj - .94 * v) / Math.max(.12, .06 * v), 0, 1) : 0;
+  const relance = clamp((vj - v) / Math.max(2, v), 0, 1);
+  const route = Math.max(0, forceRoute(v, pa, abri));
+  // Quand l'élan porte le cycliste, une relance progressive évite le mur en sortie de descente.
+  if (acc > .9 && BT.wattsVus && J.tPed > 5 && BT.puissance > 0)
+    J.pref += (clamp(BT.puissance, 80, 350) - J.pref) * clamp(dt / 30, 0, 1);
+  const chargeRoute = route * vj;
+  J.elan = v > 5 && forceRoute(v, pa, abri) * v > J.pref;
+  const charge = J.elan ? Math.min(chargeRoute, J.pref) + Math.max(0, chargeRoute - J.pref) * clamp(relance / .18, 0, 1) : chargeRoute;
+  // En descente, couple d'appui réservé aux longs braquets ; il disparaît en roue libre.
+  const couple = 24 * clamp((dev - 7) / (BOITE.max - 7), 0, 1) * clamp(-pa / .035, 0, 1);
+  // Les frottements du DKN au niveau 1 dépassent souvent la puissance de route à petite vitesse.
+  // Donner un appui distinct aux rapports intermédiaires quand la chaîne reprend.
+  const coupleBase = 8 + 1.05 * (BT.braquet - 1);
+  const vise = prise * Math.max(charge + 18 * relance * vj, Math.max(coupleBase, couple) * cad * 2 * Math.PI / 60);
+  J.saut = false;
+  J.pc += (vise - J.pc) * (1 - Math.exp(-dt / (vise > J.pc ? .65 : .22)));
   J.pcL += (J.pc - J.pcL) * clamp(dt / 4, 0, 1); J.cadL += (cad - J.cadL) * clamp(dt / 4, 0, 1);
   const stable = Math.abs(J.pc - J.pcL) < .15 * J.pc && Math.abs(cad - J.cadL) < 8 && Math.abs(vj - v) < .1 * v + .3;   // n'apprendre que sur un effort régulier
   if (acc > .9 && stable && BT.wattsVus && J.tPed > 5 && J.pc > 40) {
@@ -540,9 +529,9 @@ function fauxHomeTrainer() {
 }
 
 /* la physique d'un vélo : des watts, un poids, une pente, de l'air → une vitesse (m/s). Elle s'intègre : l'élan existe, une côte se sent */
-function physiqueVelo(v, watts, pente, dt) {
-  const m = MACHINE.masse || 85, g = 9.81, crr = .005, cda = .32, rho = 1.2;
-  const force = watts / Math.max(v, 1.2) - m * g * (pente + crr) - .5 * rho * cda * v * v;
+function physiqueVelo(v, watts, pente, dt, abri = 0) {
+  const m = MACHINE.masse || 85;
+  const force = .97 * watts / Math.max(v, 1.2) - forceRoute(v, pente, abri);
   return clamp(v + force / m * dt, 0, 25);
 }
 /* chaque image : ce que les capteurs disent devient la vitesse du jeu (vrais mètres par seconde) */
@@ -556,7 +545,7 @@ function capteursMaj(dt) {
   JAMBES.actif = !!(MACHINE.physique && frais && (filaire || (BT.pilote && BT.ctrl)) && BT.cadence !== null);   // (30/11) les vitesses : la vitesse suit les jambes
   let penteJ = null;
   if (JAMBES.actif) { penteJ = jambesMaj(Math.min(dt, .1), pente); vitesseCapteur(BT.v); if (BT.v > .3 && !S.lance) demarrerChrono(); }
-  else if (MACHINE.physique && watts !== null) { BT.v = physiqueVelo(BT.v, watts, pente, Math.min(dt, .1)); vitesseCapteur(BT.v); if (watts > 0 && !S.lance) demarrerChrono(); }
+  else if (MACHINE.physique && watts !== null) { BT.v = physiqueVelo(BT.v, watts, pente, Math.min(dt, .1), aspirationVelo()); vitesseCapteur(BT.v); if (watts > 0 && !S.lance) demarrerChrono(); }
   else if (MACHINE.continu && vitesse !== null) { BT.v = vitesse; vitesseCapteur(vitesse); if (vitesse > .3 && !S.lance) demarrerChrono(); }
   else { S.capteur = false; BT.v = S.v; }
   // la pente, envoyée au vélo au plus une fois par seconde, si elle a changé d'un cran (FTMS : simulation, opération 0x11 ; vent 0, roulement 0,005, air 0,51) ;
