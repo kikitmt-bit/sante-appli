@@ -116,6 +116,20 @@ async function appliquerChargeCable(watts, cadence) {
   }
 }
 
+// Une séance filaire ne reste active que pendant un parcours visible.
+let attenteSeance = false;
+setInterval(async () => {
+  if (attenteSeance || !COMMANDE_CABLE.seance || !veloParCable() || !S.mode || S.pause || document.hidden) return;
+  attenteSeance = true;
+  const controle = new AbortController();
+  const delai = setTimeout(() => controle.abort(), 1800);
+  try {
+    const r = await fetch("http://127.0.0.1:8781/seance", {method: "POST", signal: controle.signal});
+    if (!r.ok) CABLE.etat = "Séance câble indisponible";
+  } catch (e) { CABLE.etat = "Séance câble interrompue"; }
+  finally { clearTimeout(delai); attenteSeance = false; }
+}, 1500);
+
 function brancherCable() {
   if (CABLE.faux) return fauxCable();
   if (!CABLE.voulu || CABLE.es || typeof EventSource === "undefined") return;
@@ -128,7 +142,10 @@ function brancherCable() {
     // (1/12, 1er essai de Kiki) refusé avant qu'il touche « Autoriser » : EventSource abandonne pour de bon (fermé) ; on réessaie toutes les 3 s
     if (es.readyState === 2) { es.close(); if (CABLE.es === es) CABLE.es = null; setTimeout(brancherCable, 3000); } };
   es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
-    if (m.k === "pilote" && m.version === 1) COMMANDE_CABLE.disponible = true;
+    if (m.k === "pilote") {
+      COMMANDE_CABLE.disponible = m.version === 1 || m.version === 2;
+      COMMANDE_CABLE.seance = m.version === 2;
+    }
     else if (m.k === "d1") {
       cableTrame(m);
       if (veloParCable()) {
@@ -139,7 +156,7 @@ function brancherCable() {
       }
     }
     else if (m.k === "etat") { CABLE.etat = "câble : " + m.msg; noteBT("câble : " + m.msg); }
-    else if (m.k === "e8" && veloParCable() && S.mode && !S.pause && (m.b === 1 || m.b === 2)) changerVitesse(m.b === 1 ? 1 : -1);
+    else if (m.k === "e8" && veloParCable() && S.mode && !S.pause && !document.hidden && (m.b === 1 || m.b === 2)) changerVitesse(m.b === 1 ? 1 : -1);
     else if (m.k === "e8") noteBT("câble : bouton " + (m.b === 1 ? "+" : "−") + " du guidon"); };
 }
 /* le faux câble : les tours de pédale du faux vélo (__faux), une trame par seconde, comme le vrai */

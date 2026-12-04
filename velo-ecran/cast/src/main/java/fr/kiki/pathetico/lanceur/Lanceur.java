@@ -33,14 +33,14 @@ public class Lanceur extends Activity {
         tout.setPadding(48, 32, 48, 32);
 
         TextView titre = new TextView(this);
-        titre.setText("Pathetico");
+        titre.setText("Menu perso");
         titre.setTextSize(40);
         titre.setTextColor(Color.rgb(0xF8, 0xC8, 0x38));
         titre.setGravity(Gravity.CENTER);
         tout.addView(titre);
 
         TextView sous = new TextView(this);
-        sous.setText("Le Bluetooth du vélo reste allumé. Que veux-tu ouvrir ?");
+        sous.setText("Que veux-tu ouvrir ?");
         sous.setTextSize(20);
         sous.setTextColor(Color.WHITE);
         sous.setGravity(Gravity.CENTER);
