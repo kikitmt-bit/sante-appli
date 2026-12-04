@@ -1,26 +1,32 @@
 package fr.kiki.pathetico.lanceur;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/**
- * Touché depuis l'icône télé de la page FTMS d'iConsole+ (le FTMS reste allumé) : un petit menu.
- *  - « L'écran du PC » : Moonlight (com.limelight), qui affiche l'écran du PC où tourne le jeu (Sunshine sur le PC) ;
- *  - « Pathetico sur le vélo » : le jeu dans Chrome, sur l'écran du vélo lui-même (Chrome se relie en Bluetooth au boîtier du vélo).
- * D'autres applis s'ajoutent ici (APPLIS).
- */
+import androidx.browser.customtabs.CustomTabsClient;
+import androidx.browser.customtabs.CustomTabsServiceConnection;
+import androidx.browser.customtabs.CustomTabsSession;
+import androidx.browser.trusted.TrustedWebActivityDisplayMode;
+import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
+
+/** Menu de la console du vélo. */
 public class Lanceur extends Activity {
     static final String PATHETICO = "https://pathetico.pages.dev/?machine=velo&cable=1";   // (1/12, étape 2) cable=1 : le jeu écoute le câble (jeu/cable.js)
     static final String[][] APPLIS = {{"L'écran du PC", "com.limelight"}};
 
+    private static final String CHROME = "com.android.chrome";
+    private CustomTabsServiceConnection chromeConnection;
     TextView message;
 
     @Override
@@ -48,10 +54,11 @@ public class Lanceur extends Activity {
         tout.addView(sous);
 
         for (final String[] a : APPLIS) bouton(tout, a[0], new View.OnClickListener() { public void onClick(View v) { lancer(a[1], a[0]); } });
-        bouton(tout, "Pathetico sur le vélo (Chrome)", new View.OnClickListener() { public void onClick(View v) { chrome(PATHETICO); } });
+        bouton(tout, "Pathetico sur le vélo (Chrome)", new View.OnClickListener() { public void onClick(View v) { jeuPleinEcran(); } });
         // (1/12, étape 1 du plan) « Tester le vélo » : chiffres en direct, ordres à la main, journal (jeu/velo_test.js)
         bouton(tout, "Tester le vélo (Chrome)", new View.OnClickListener() { public void onClick(View v) { chrome(PATHETICO + "&test_velo=1"); } });
-        bouton(tout, "Retour", new View.OnClickListener() { public void onClick(View v) { finish(); } });
+        bouton(tout, "Aller au menu d’origine", v -> menuOrigine());
+        if (!(this instanceof Accueil)) bouton(tout, "Retour", v -> finish());
 
         message = new TextView(this);
         message.setTextSize(18);
@@ -86,6 +93,63 @@ public class Lanceur extends Activity {
         Intent i = getPackageManager().getLaunchIntentForPackage(paquet);
         if (i == null) { message.setText("« " + nom + " » n'est pas encore installé sur l'écran du vélo."); return; }
         startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    private void menuOrigine() {
+        Intent destination = new Intent(Intent.ACTION_MAIN)
+                .setClassName("com.iconsole.tft", "com.iconsole.tft.bike.ui.main.BikeActivity");
+        try {
+            startActivity(destination.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (ActivityNotFoundException e) {
+            message.setText("Le menu iConsole+ est indisponible.");
+        }
+    }
+
+    private void jeuPleinEcran() {
+        if (chromeConnection != null) return;
+        chromeConnection = new CustomTabsServiceConnection() {
+            @Override
+            public void onCustomTabsServiceConnected(ComponentName name, CustomTabsClient client) {
+                try {
+                    client.warmup(0);
+                    CustomTabsSession session = client.newSession(null);
+                    if (session == null) {
+                        chrome(PATHETICO + "&menu_perso=1");
+                        return;
+                    }
+                    new TrustedWebActivityIntentBuilder(Uri.parse(PATHETICO + "&menu_perso=1"))
+                            .setDisplayMode(new TrustedWebActivityDisplayMode.ImmersiveMode(
+                                    true, WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT))
+                            .build(session)
+                            .launchTrustedWebActivity(Lanceur.this);
+                } catch (ActivityNotFoundException e) {
+                    chrome(PATHETICO + "&menu_perso=1");
+                } finally {
+                    deconnecterChrome();
+                }
+            }
+
+            @Override
+            public void onServiceDisconnected(ComponentName name) {
+                deconnecterChrome();
+            }
+        };
+        if (!CustomTabsClient.bindCustomTabsService(this, CHROME, chromeConnection)) {
+            chromeConnection = null;
+            chrome(PATHETICO + "&menu_perso=1");
+        }
+    }
+
+    private void deconnecterChrome() {
+        if (chromeConnection == null) return;
+        unbindService(chromeConnection);
+        chromeConnection = null;
+    }
+
+    @Override
+    protected void onDestroy() {
+        deconnecterChrome();
+        super.onDestroy();
     }
 
     void chrome(String adresse) {

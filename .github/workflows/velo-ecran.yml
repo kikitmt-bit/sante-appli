@@ -4,9 +4,13 @@
 # Aucune donnée ni aucun secret dans cette appli : seulement le code de ce dépôt.
 name: Vélo (écran, essai)
 # (1/12, étape 0 du plan) plus fabriquée à chaque changement : l'appli se fabrique sur le PC (velo-ecran/fabriquer.sh) et
-# s'installe par ADB sur le Wi-Fi de la maison (velo-ecran/ADB.md). Ici seulement à la main (Actions → Run workflow).
+# s'installe par ADB sur le Wi-Fi de la maison (velo-ecran/ADB.md). Le lanceur est aussi vérifié à chaque modification sur main.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'velo-ecran/cast/**'
   pull_request:
     paths:
       - 'velo-ecran/app/src/main/jni/cable.c'
@@ -52,6 +56,12 @@ jobs:
             unzip -p "$RUNNER_TEMP/pathetico-velo-essai.apk" lib/armeabi-v7a/libcable.so > "$RUNNER_TEMP/cable-apk.so"
             grep -aq 'POST /niveau/' "$RUNNER_TEMP/cable-apk.so"
           }
+      - name: Conserver le lanceur compilé
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pathetico-menu-perso
+          path: ${{ runner.temp }}/pathetico-tele-ftms.apk
       - name: La mettre en téléchargement
         if: github.event_name == 'workflow_dispatch'
         env:

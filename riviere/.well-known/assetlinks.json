@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.boqun.aircast",
+      "sha256_cert_fingerprints": [
+        "90:F0:0D:15:04:7E:DF:14:D8:EF:D1:B6:72:7E:29:D9:10:FE:F1:B2:02:93:FA:72:27:92:04:E0:A2:28:31:BF"
+      ]
+    }
+  }
+]
