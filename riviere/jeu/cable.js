@@ -19,7 +19,7 @@ const CABLE_ADRESSE = "http://127.0.0.1:8781/flux";
 })();
 
 /* frais = une trame D1 il y a moins de 2,5 s : alors le câble décide (sinon, comme avant : le Bluetooth seul) */
-const cableActif = () => performance.now() - CABLE.vu < 2500;
+const cableActif = () => CABLE.nTrames > 0 && performance.now() - CABLE.vu < 2500;
 
 /* le seuil : pas de nouveau tour depuis 1,5 tour à la cadence du moment (1,2 s au moins). Une trame par seconde : à 55-70 tr/min, l'arrêt se
    voit à la 2e trame sans tour, ~1 à 2 s après le dernier coup de pédale (le Bluetooth : ~4 s par la répétition, 6-7 s pour dire 0) */
@@ -91,6 +91,31 @@ function etatCable() {
 }
 
 /* la liaison : EventSource se rebranche tout seul ; on suit son état pour le dire */
+const COMMANDE_CABLE = {disponible: false, niveau: 1, enCours: false, prochain: 0, erreur: ""};
+function veloParCable() {
+  return MACHINE_NOM === "velo" && CABLE.voulu && !CABLE.faux && !BT.appareil && COMMANDE_CABLE.disponible;
+}
+
+async function appliquerChargeCable(watts, cadence) {
+  const c = COMMANDE_CABLE, ici = performance.now();
+  if (c.enCours || ici < c.prochain) return;
+  // Inverse de la table du DKN utilisée pour les watts estimés.
+  const coefficient = cadence > 15 ? watts / Math.pow(cadence, 1.75) : 0;
+  const niveau = clamp(Math.round(1 + (coefficient - tableNiveau(1)) / (tableNiveau(2) - tableNiveau(1))), 1, 32);
+  if (!Number.isFinite(niveau)) return;
+  c.enCours = true;
+  const controle = new AbortController(), delai = setTimeout(() => controle.abort(), 1800);
+  try {
+    const reponse = await fetch("http://127.0.0.1:8781/niveau/" + niveau, {method: "POST", signal: controle.signal});
+    if (reponse.status !== 204) throw Error("HTTP " + reponse.status);
+    c.niveau = niveau; c.erreur = ""; BT.resistance = niveau;
+  } catch (e) {
+    c.erreur = "Commande câble en échec"; noteBT(c.erreur + " : " + e);
+  } finally {
+    clearTimeout(delai); c.prochain = performance.now() + 650; c.enCours = false;
+  }
+}
+
 function brancherCable() {
   if (CABLE.faux) return fauxCable();
   if (!CABLE.voulu || CABLE.es || typeof EventSource === "undefined") return;
@@ -98,13 +123,23 @@ function brancherCable() {
   try { es = CABLE.es = new EventSource(CABLE_ADRESSE); } catch (e) { CABLE.etat = "impossible : " + e; return; }
   CABLE.etat = "je cherche le câble…";
   es.onopen = () => { CABLE.etat = "relié au câble"; noteBT("câble : relié (" + CABLE_ADRESSE + ")"); };
-  es.onerror = () => { if (++CABLE.essais === 1 || CABLE.essais % 20 === 0) noteBT("câble : pas de réponse (le programme du câble tourne-t-il ? permission de Chrome ?)");
+  es.onerror = () => { COMMANDE_CABLE.disponible = false; if (++CABLE.essais === 1 || CABLE.essais % 20 === 0) noteBT("câble : pas de réponse (le programme du câble tourne-t-il ? permission de Chrome ?)");
     CABLE.etat = "pas de réponse du câble (ouvre Pathetico par l'icône télé, et Autoriser dans Chrome)";
     // (1/12, 1er essai de Kiki) refusé avant qu'il touche « Autoriser » : EventSource abandonne pour de bon (fermé) ; on réessaie toutes les 3 s
     if (es.readyState === 2) { es.close(); if (CABLE.es === es) CABLE.es = null; setTimeout(brancherCable, 3000); } };
   es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
-    if (m.k === "d1") cableTrame(m);
+    if (m.k === "pilote" && m.version === 1) COMMANDE_CABLE.disponible = true;
+    else if (m.k === "d1") {
+      cableTrame(m);
+      if (veloParCable()) {
+        BT.vu = CABLE.vu; BT.cadence = CABLE.arret ? 0 : CABLE.cad;
+        BT.puissance = Math.round(tableNiveau(COMMANDE_CABLE.niveau) * Math.pow(BT.cadence, 1.75));
+        BT.wattsVus = true;
+        if (m.coeur > 0) { BT.coeur = m.coeur; MONTRE.h = m.coeur; MONTRE.vu = BT.vu; }
+      }
+    }
     else if (m.k === "etat") { CABLE.etat = "câble : " + m.msg; noteBT("câble : " + m.msg); }
+    else if (m.k === "e8" && veloParCable() && S.mode && !S.pause && (m.b === 1 || m.b === 2)) changerVitesse(m.b === 1 ? 1 : -1);
     else if (m.k === "e8") noteBT("câble : bouton " + (m.b === 1 ? "+" : "−") + " du guidon"); };
 }
 /* le faux câble : les tours de pédale du faux vélo (__faux), une trame par seconde, comme le vrai */
