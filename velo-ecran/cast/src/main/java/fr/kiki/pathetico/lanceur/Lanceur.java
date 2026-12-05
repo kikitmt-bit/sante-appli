@@ -60,6 +60,11 @@ public class Lanceur extends Activity {
             Intent kodi=getPackageManager().getLaunchIntentForPackage("org.xbmc.kodi");
             if(kodi!=null) ouvrirVideo(kodi); else message.setText("Kodi est introuvable sur la console.");
         });
+        bouton(tout, "YouTube Premium", v -> {
+            Intent smartTube = new Intent(Intent.ACTION_MAIN).setClassName("org.smarttube.stable",
+                    "com.liskovsoft.smartyoutubetv2.tv.ui.main.SplashActivity");
+            ouvrirVideo(smartTube);
+        });
         bouton(tout, "Autres applications", v -> choisirVideo());
         bouton(tout, "Historique des sorties", v -> historique());
         // (1/12, étape 1 du plan) « Tester le vélo » : chiffres en direct, ordres à la main, journal (jeu/velo_test.js)
