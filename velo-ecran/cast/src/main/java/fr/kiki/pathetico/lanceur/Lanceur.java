@@ -23,7 +23,6 @@ import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
 /** Menu de la console du vélo. */
 public class Lanceur extends Activity {
     static final String PATHETICO = "https://pathetico.pages.dev/?machine=velo&cable=1";   // (1/12, étape 2) cable=1 : le jeu écoute le câble (jeu/cable.js)
-    static final String[][] APPLIS = {{"L'écran du PC", "com.limelight"}};
 
     private static final String CHROME = "com.android.chrome";
     private CustomTabsServiceConnection chromeConnection;
@@ -35,43 +34,27 @@ public class Lanceur extends Activity {
         if (b != null) { lecteur = b.getParcelable("lecteur"); exportId = b.getLong("export"); }
         LinearLayout tout = new LinearLayout(this);
         tout.setOrientation(LinearLayout.VERTICAL);
-        tout.setGravity(Gravity.CENTER);
-        tout.setBackgroundColor(Color.rgb(0x22, 0x31, 0x5A));
-        tout.setPadding(48, 32, 48, 32);
-
-        TextView titre = new TextView(this);
-        titre.setText("Menu perso");
-        titre.setTextSize(40);
-        titre.setTextColor(Color.rgb(0xF8, 0xC8, 0x38));
-        titre.setGravity(Gravity.CENTER);
-        tout.addView(titre);
-
-        TextView sous = new TextView(this);
-        sous.setText("Que veux-tu ouvrir ?");
-        sous.setTextSize(20);
-        sous.setTextColor(Color.WHITE);
-        sous.setGravity(Gravity.CENTER);
-        sous.setPadding(0, 8, 0, 24);
-        tout.addView(sous);
-
-        for (final String[] a : APPLIS) bouton(tout, a[0], new View.OnClickListener() { public void onClick(View v) { lancer(a[1], a[0]); } });
-        bouton(tout, "Pathetico sur le vélo (Chrome)", new View.OnClickListener() { public void onClick(View v) { jeuPleinEcran(); } });
-        bouton(tout, "Kodi", v -> {
-            Intent kodi=getPackageManager().getLaunchIntentForPackage("org.xbmc.kodi");
-            if(kodi!=null) ouvrirVideo(kodi); else message.setText("Kodi est introuvable sur la console.");
-        });
-        bouton(tout, "YouTube Premium", v -> {
-            Intent smartTube = new Intent(Intent.ACTION_MAIN).setClassName("org.smarttube.stable",
-                    "com.liskovsoft.smartyoutubetv2.tv.ui.main.SplashActivity");
-            ouvrirVideo(smartTube);
-        });
-        bouton(tout, "Autres applications", v -> choisirVideo());
-        bouton(tout, "Historique des sorties", v -> historique());
-        // (1/12, étape 1 du plan) « Tester le vélo » : chiffres en direct, ordres à la main, journal (jeu/velo_test.js)
-        bouton(tout, "Tester le vélo (Chrome)", v -> { if (quitterModeVideo()) chrome(PATHETICO + "&test_velo=1"); });
-        bouton(tout, "Aller au menu d’origine", v -> menuOrigine());
-        if (!(this instanceof Accueil)) bouton(tout, "Retour", v -> finish());
-
+        tout.setBackgroundColor(0xff101a22);
+        tout.setPadding(dp(20),dp(12),dp(20),dp(12));
+        section(tout,"Ma console");
+        LinearLayout jeux=rangee(tout);
+        tuile(jeux,"Streamer le PC",0xff12615d,v->streamer());
+        tuile(jeux,"Pathetico",0xff244c70,v->jeuPleinEcran());
+        section(tout,"Vidéo + vélo");
+        LinearLayout videos=rangee(tout);
+        tuile(videos,"Kodi",0xff255778,v->video("org.xbmc.kodi","Kodi"));
+        tuile(videos,"YouTube Premium",0xff873746,v->video("org.smarttube.stable","SmartTube"));
+        LinearLayout suite=rangee(tout);
+        tuile(suite,"Stremio",0xff534579,v->video("com.stremio.one","Stremio"));
+        tuile(suite,"S0undTV",0xff654580,v->video("com.s0und.s0undtv","S0undTV"));
+        section(tout,"Console");
+        LinearLayout outils=rangee(tout);
+        tuile(outils,"Historique",0xff34434f,v->historique());
+        tuile(outils,"Autres applis",0xff34434f,v->choisirVideo());
+        LinearLayout reglages=rangee(tout);
+        tuile(reglages,"Tester le vélo",0xff34434f,v->{if(quitterModeVideo()) chrome(PATHETICO+"&test_velo=1");});
+        tuile(reglages,"Menu d’origine",0xff34434f,v->menuOrigine());
+        if (!(this instanceof Accueil)) tuile(rangee(tout),"Retour",0xff34434f,v->finish());
         message = new TextView(this);
         message.setTextSize(18);
         message.setTextColor(Color.rgb(0xF8, 0x9F, 0x90));
@@ -286,14 +269,91 @@ public class Lanceur extends Activity {
         }
     }
 
-    void bouton(LinearLayout ou, String texte, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(texte);
-        b.setTextSize(24);
-        b.setAllCaps(false);
-        b.setOnClickListener(l);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.setMargins(0, 10, 0, 10);
-        ou.addView(b, p);
+    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    private LinearLayout rangee(LinearLayout parent){
+        LinearLayout ligne=new LinearLayout(this); parent.addView(ligne); return ligne;
+    }
+    private void section(LinearLayout parent,String nom){
+        TextView titre=new TextView(this); titre.setText(nom); titre.setTextSize(21);
+        titre.setTextColor(Color.WHITE); titre.setPadding(dp(5),dp(7),0,dp(3)); parent.addView(titre);
+    }
+    private void tuile(LinearLayout ligne,String nom,int couleur,View.OnClickListener action){
+        Button b=new Button(this); b.setText(nom); b.setAllCaps(false); b.setTextSize(17); b.setTextColor(Color.WHITE);
+        android.graphics.drawable.GradientDrawable fond=new android.graphics.drawable.GradientDrawable();
+        fond.setColor(couleur); fond.setCornerRadius(dp(12));
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x55ffffff),fond,null));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1); p.setMargins(dp(4),dp(3),dp(4),dp(3));
+        b.setMinHeight(dp(52)); ligne.addView(b,p); b.setOnClickListener(action);
+    }
+    private void video(String paquet,String nom){
+        Intent i=getPackageManager().getLaunchIntentForPackage(paquet);
+        if(i==null)i=getPackageManager().getLeanbackLaunchIntentForPackage(paquet);
+        if(i==null)message.setText(nom+" est introuvable."); else ouvrirVideo(i);
+    }
+    private static final java.util.concurrent.atomic.AtomicBoolean connexionPC=new java.util.concurrent.atomic.AtomicBoolean();
+    private void streamer(){
+        Intent moon=getPackageManager().getLaunchIntentForPackage("com.limelight");
+        if(moon==null){message.setText("Installe Moonlight pour afficher le PC.");return;}
+        if(!quitterModeVideo() || !connexionPC.compareAndSet(false,true))return;
+        message.setText("Ouverture du mode FTMS…");
+        new Thread(()->{
+            try {
+                commandesRoot("am","start","-n","com.iconsole.tft/com.iconsole.tft.bike.ui.main.BikeActivity");
+                org.w3c.dom.Element page=attendre("FTMS","mTvNo");
+                if(!page.getAttribute("resource-id").endsWith("/mTvNo")) toucher(page);
+                attendre(null,"mTvNo");
+                org.w3c.dom.Element media=chercher(lireEcran(),null,"media");
+                if(media==null){toucher(attendre(null,"mTvNo")); media=attendre(null,"media");}
+                toucher(media);
+                boolean arrive=false;
+                for(int i=0;i<6 && !arrive;i++){
+                    org.w3c.dom.NodeList nodes=lireEcran();
+                    for(int j=0;j<nodes.getLength();j++)
+                        if(getPackageName().equals(((org.w3c.dom.Element)nodes.item(j)).getAttribute("package"))){arrive=true;break;}
+                }
+                if(!arrive)throw new Exception("La tuile TV n’a pas ouvert le lanceur.");
+                commandesRoot("am","start","-n",moon.getComponent().flattenToString());
+            }catch(Exception e){
+                runOnUiThread(()->android.widget.Toast.makeText(this,"Streaming : "+e.getMessage(),android.widget.Toast.LENGTH_LONG).show());
+            }finally{connexionPC.set(false);}
+        },"connexion-ftms").start();
+    }
+    private String commandesRoot(String... commande) throws Exception{
+        java.util.ArrayList<String> args=new java.util.ArrayList<>();
+        java.util.Collections.addAll(args,"su","0"); java.util.Collections.addAll(args,commande);
+        Process p=new ProcessBuilder(args).redirectErrorStream(true).start();
+        try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))){
+            StringBuilder out=new StringBuilder(); String ligne;
+            while((ligne=in.readLine())!=null)out.append(ligne).append('\n');
+            if(p.waitFor()!=0)throw new Exception("Commande console indisponible.");
+            return out.toString();
+        }finally{p.destroy();}
+    }
+    private org.w3c.dom.NodeList lireEcran() throws Exception{
+        commandesRoot("uiautomator","dump","/data/local/tmp/menu-perso-ftms.xml");
+        String dump=commandesRoot("cat","/data/local/tmp/menu-perso-ftms.xml");
+        int a=dump.indexOf("<hierarchy"), b=dump.lastIndexOf("</hierarchy>");
+        if(a<0 || b<a)return new org.w3c.dom.NodeList(){public int getLength(){return 0;} public org.w3c.dom.Node item(int i){return null;}};
+        return javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(
+            new org.xml.sax.InputSource(new java.io.StringReader(dump.substring(a,b+12)))).getElementsByTagName("node");
+    }
+    private org.w3c.dom.Element chercher(org.w3c.dom.NodeList nodes,String texte,String id){
+        for(int i=0;i<nodes.getLength();i++){
+            org.w3c.dom.Element e=(org.w3c.dom.Element)nodes.item(i);
+            if(!"com.iconsole.tft".equals(e.getAttribute("package")))continue;
+            if(("com.iconsole.tft:id/"+id).equals(e.getAttribute("resource-id")) ||
+                    (texte!=null && texte.equalsIgnoreCase(e.getAttribute("text"))))return e;
+        }
+        return null;
+    }
+    private org.w3c.dom.Element attendre(String texte,String id)throws Exception{
+        for(int i=0;i<6;i++){org.w3c.dom.Element e=chercher(lireEcran(),texte,id); if(e!=null)return e;}
+        throw new Exception("Commande iConsole+ introuvable : "+(texte==null?id:texte));
+    }
+    private void toucher(org.w3c.dom.Element e)throws Exception{
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile("[0-9]+").matcher(e.getAttribute("bounds"));
+        int[] v=new int[4]; for(int i=0;i<4;i++){if(!m.find())throw new Exception("Bouton invisible.");v[i]=Integer.parseInt(m.group());}
+        if(v[2]<=v[0] || v[3]<=v[1])throw new Exception("Bouton invisible.");
+        commandesRoot("input","tap",String.valueOf((v[0]+v[2])/2),String.valueOf((v[1]+v[3])/2));
     }
 }
