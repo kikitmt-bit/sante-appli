@@ -6,6 +6,14 @@ Le dossier **`velo/` est le nouveau jeu**, à part de `riviere/` (Pathetico : ra
 `velo-ecran/` (l'appli Android de l'écran du vélo). Les autres chantiers du jeu (le monde par tronçons depuis un tracé GPS, les autres
 cyclistes, le réseau) auront leur plan plus tard.
 
+## Échappée Belle — commandes du vélo DKN et menu Android (5 décembre 2026)
+
+Kiki confirme sur son vélo deux fonctions déjà opérationnelles : au redémarrage, la console arrive directement sur le **Menu perso** ; dans **Patético Vélo**, les boutons physiques des poignées passent les rapports. Cette intégration filaire constitue la référence pour **Échappée Belle** (`velo/`). Le branchement du nouveau jeu reste à réaliser et à essayer sur la console.
+
+- **Accueil et lancement.** Voir [Lanceur.java](../velo-ecran/cast/src/main/java/fr/kiki/pathetico/lanceur/Lanceur.java) et le [manifeste Android](../velo-ecran/cast/src/main/AndroidManifest.xml). Le menu lance Patético dans Chrome en mode filaire et propose « Aller au menu d’origine » pour ouvrir iConsole+. Le paquet du menu personnalisé est `com.boqun.aircast`. Le retour depuis une page du jeu utilise `intent://menu#Intent;scheme=pathetico-velo;package=com.boqun.aircast;end`. Pour le pilote, ajouter une entrée Échappée Belle avec sa propre URL quand elle existe ; conserver l’entrée Patético.
+- **Guidon et pédalage.** [Le client filaire de Patético](../riviere/jeu/cable.js) montre le protocole effectivement utilisé : flux d’événements sur `http://127.0.0.1:8781/flux`, événement `k === "e8"` avec `b === 1` pour monter d’un rapport et `b === 2` pour descendre. Le jeu traite ces appuis pendant une séance active, visible et hors pause. Reprendre cette logique dans le nouveau jeu en la reliant à ses propres rapports. Le service local fournit aussi le pédalage et accepte les commandes de résistance ; un appui change le rapport virtuel, distinct du niveau matériel. Le parcours filaire fonctionne sans activer FTMS ou appairer le vélo en Bluetooth.
+- **Essai sur le vélo.** Redémarrer jusqu’au Menu perso, ouvrir le pilote, pédaler, appuyer une fois sur chaque poignée et vérifier un seul changement dans le bon sens par appui. Vérifier ensuite la pause, le retour au Menu perso et l’ouverture de l’accueil d’origine. Consigner la version essayée et le résultat dans le dépôt.
+
 ## Pour démarrer une étape (n'importe quel compte)
 1. Conversation neuve dans `sante-appli` ; le modèle et l'effort du tableau choisis AVANT le premier message.
 2. Écrire « Vélo personnage : étape N ». Claude lit ce plan, rappelle l'étape en trois lignes (but, mesure, ce qu'on fait si c'est raté)
