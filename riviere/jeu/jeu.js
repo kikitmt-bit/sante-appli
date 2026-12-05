@@ -96,13 +96,20 @@ function boucle(now) {
     if (S.lance || S.mode === "essai") S.t = (now - S.t0 - S.pauseTot) / 1000;   // le temps = la vraie horloge depuis le premier geste, moins les pauses
     if (S.auto && !MACHINE.physique && S.t >= S.prochain) { coup(.5 + Math.random() * .35); S.prochain = S.t + 60 / (MACHINE.cadence * (1 + .12 * Math.sin(S.t * .05))); }
     capteursMaj(vraiDt);   // un capteur de vitesse ou de puissance (home trainer) : c'est lui qui donne S.v
-    const e = Math.exp(-vraiDt / TAU), f = 1 - Math.exp(-vraiDt / LISSE); if (!S.capteur) S.v *= e; S.v1 += (S.v - S.v1) * f; S.v2 += (S.v1 - S.v2) * f;
+    if (JAMBES.actif) {
+      // La vitesse de la roue intègre déjà l'inertie, y compris en roue libre.
+      S.v1 = S.v2 = S.v;
+    } else {
+      const f = 1 - Math.exp(-vraiDt / LISSE);
+      if (!S.capteur) S.v *= Math.exp(-vraiDt / TAU);
+      S.v1 += (S.v - S.v1) * f; S.v2 += (S.v1 - S.v2) * f;
+    }
     const pas = S.v2 * vraiDt, A = VISUEL ? allureVue(idx(S.s), S.v2) : (MACHINE.physique ? PISTE.ALL0 : PISTE.ALL)[idx(S.s)] * MACHINE.allure; S.s += pas * A; S.dist += pas; S.vd = S.v2 * A;   // une machine qui ressent la pente pour de vrai : le décor ne triche plus avec elle
     parcoursMaj(); if (S.lance) filmNoter();
   } else S.vd = 0;
   const da = FILM.actif ? dt * FILM.rate : dt; if (FILM.actif) { T += da - dt; COMMUNS.uT.value = T; }   // le ralenti du film : les animations aussi
   S.croisiere = (MACHINE.physique ? 7.5 : MACHINE.cadence * M_COUP / 60) * MACHINE.allure * ALLURE;   // pour le zoom de la caméra : la vitesse du décor à l'allure habituelle
-  S.elan = Math.max(0, S.elan - dt * 2.5); S.vL = lerp(S.vL, S.v2, clamp(dt / 1.2, 0, 1)); S.vn = clamp((S.vL - MACHINE.v0) / (MACHINE.v1 - MACHINE.v0), 0, 1.2);
+  S.elan = Math.max(0, S.elan - dt * 2.5); S.vL = JAMBES.actif && S.mode && !S.pause && !FILM.actif && !(BANC && !BANC.fini) ? S.v2 : lerp(S.vL, S.v2, clamp(dt / 1.2, 0, 1)); S.vn = clamp((S.vL - MACHINE.v0) / (MACHINE.v1 - MACHINE.v0), 0, 1.2);
   S.phi = S.coupT === undefined || !S.mode ? 9 : (T - S.coupT) / clamp(60 / (cadence() || MACHINE.cadence || 24), 1.2, 4);   // où on en est du geste : 0 = il vient de partir, 1 = le suivant est attendu (monture.js : la nage suit tes coups)
   if (BOUCLE) { if (S.s >= LONG) { S.s -= LONG; if (!BANC) passerLaLigne(); } }
   else {
