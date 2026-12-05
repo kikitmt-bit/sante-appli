@@ -4,16 +4,19 @@
 *{box-sizing:border-box}body{margin:0;background:#f5f0df;color:#243e32;font:17px/1.45 system-ui,sans-serif}main{max-width:940px;margin:auto;padding:clamp(18px,4vw,52px)}h1,h2{font-family:Georgia,serif;margin:.2em 0}h1{font-size:clamp(36px,7vw,68px);letter-spacing:-.05em}canvas{display:block;width:100%;height:auto;background:#e6dfc9;border-radius:16px}section{padding:18px 0;border-bottom:1px solid #b9b7a2}button{font:inherit;font-weight:650;border:1px solid #365443;background:#fff9e8;color:#234633;padding:10px 16px;border-radius:8px;cursor:pointer;margin:4px 5px 4px 0}button:hover,button:focus-visible{background:#dceacb}button:disabled{opacity:.65;cursor:default}small{display:block}#pieces{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(185px,1fr))}article{background:#fff9ea;padding:16px;border-radius:10px}article h3{margin:0}#message{min-height:1.5em}</style>
 <main><small>Échappée Belle / La Ferraille</small><h1>Le garage du Mulet</h1><canvas width="900" height="320" role="img" aria-label="Vélo de récupération vert sur le pied d’atelier"></canvas>
 <section><h2>Retour du pont</h2><p>Termine une sortie pour choisir une pièce. Réussis la cible en roue libre pour gagner le phare de la mécano.</p><button id="ride">Simuler une sortie terminée</button><button id="challenge">Simuler une sortie avec défi réussi</button><div id="message" role="status"></div></section>
-<section><h2>Mon établi</h2><p id="credit"></p><div id="pieces"></div></section></main>
+<section><h2>Mon établi</h2><p id="credit"></p><div id="pieces"></div></section><section><h2>Le carnet du club</h2><p id="budget"></p><label>Destination de la sortie <select id="destination"></select></label>
+<p><label><input type="checkbox" id="duo"> Simuler une sortie entre amis · destinations libres</label></p>
+<div id="voyages"></div><h3>Mes cartes-souvenirs</h3><div id="cartes"></div></section></main>
 <script>
 const key='echappee-belle.garage.v1';
 const parts={pneus:'Pneus crème',ruban:'Guidoline corail',phare:'Phare jaune'};
-function initial(){return {credits:0,owned:[],equipped:[]}}
+function initial(){return {credits:0,owned:[],equipped:[],budget:0,voyages:[],cartes:{}}}
 function read(){
   const raw=localStorage.getItem(key);
   if(!raw)return initial();
   const p=JSON.parse(raw);
   if(!Number.isSafeInteger(p.credits)||p.credits<0||!Array.isArray(p.owned)||!Array.isArray(p.equipped))throw Error();
+  p.voyages=p.voyages||[];p.cartes=p.cartes||{};p.budget=p.budget||0;
   return p;
 }
 let profile=initial(), writable=true;
@@ -27,7 +30,34 @@ function update(change,message){
   }catch{writable=false;status.textContent='Sauvegarde inaccessible. Vérifie le stockage du navigateur.'}
   render();
 }
+const routes={allier:['Allier','Le pont au petit matin'],japon:['Japon','Le chemin des rizières'],perou:['Pérou','Les lacets du col'],louisiane:['Louisiane','La levée au crépuscule']};
+const tarif=2;
+function voyage(p,id){
+  if(!routes[id]||id==='allier'||p.voyages.includes(id)||p.budget<tarif)return;
+  p.budget-=tarif;p.voyages.push(id);
+}
+function carnet(){
+  const duo=document.querySelector('#duo').checked, select=document.querySelector('#destination'), chosen=select.value;
+  select.replaceChildren();
+  const voyages=document.querySelector('#voyages'),cartes=document.querySelector('#cartes');
+  voyages.replaceChildren();cartes.replaceChildren();
+  document.querySelector('#budget').textContent='Budget du club · '+profile.budget+' billet(s). Une sortie rapporte un billet. Deux billets ouvrent une destination solo à vie.';
+  for(const [id,[region,titre]] of Object.entries(routes)){
+    const ouvert=id==='allier'||profile.voyages.includes(id);
+    if(ouvert||duo){const o=document.createElement('option');o.value=id;o.textContent=region;select.append(o)}
+    if(!ouvert){const b=document.createElement('button');b.textContent='Organiser le voyage · '+region;b.disabled=!writable||profile.budget<tarif;b.onclick=()=>update(p=>voyage(p,id),'Carnet du club mis à jour.');voyages.append(b)}
+    if(profile.cartes[id]){const a=document.createElement('article'),h=document.createElement('h3'),d=document.createElement('small');h.textContent=titre;d.textContent=region+' · première sortie le '+profile.cartes[id];a.append(h,d);cartes.append(a)}
+  }
+  select.value=(duo||profile.voyages.includes(chosen))&&routes[chosen]?chosen:'allier';
+  if(!Object.keys(profile.cartes).length)cartes.textContent='Ta première carte t’attend au pont.';
+  document.querySelector('#challenge').disabled=!writable||select.value!=='allier';
+}
 function finish(p,challenge){
+  const id=document.querySelector('#destination').value||'allier';
+  if(!routes[id]||(id!=='allier'&&!p.voyages.includes(id)&&!document.querySelector('#duo').checked))return;
+  p.budget++;
+  if(!p.cartes[id])p.cartes[id]=new Date().toLocaleDateString('fr-FR');
+  challenge=challenge&&id==='allier';
   const missing=['pneus','ruban'].filter(id=>!p.owned.includes(id)).length;
   p.credits=Math.min(missing,p.credits+1);
   if(challenge&&!p.owned.includes('phare')){p.owned.push('phare');p.equipped.push('phare')}
@@ -73,9 +103,12 @@ function render(){
     card.append(title,action);list.append(card);
   }
   for(const id of ['ride','challenge'])document.getElementById(id).disabled=!writable;
+  carnet();
 }
 document.querySelector('#ride').onclick=()=>update(p=>finish(p,false),'Sortie enregistrée.');
 document.querySelector('#challenge').onclick=()=>update(p=>finish(p,true),'Défi du pont réussi. Le phare est dans ta collection.');
+document.querySelector('#duo').onchange=carnet;
+document.querySelector('#destination').onchange=carnet;
 if(!writable)status.textContent='Sauvegarde inaccessible. Vérifie le stockage du navigateur.';
 render();
 </script></html>
