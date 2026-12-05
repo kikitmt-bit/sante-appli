@@ -34,6 +34,16 @@ final class Seances extends SQLiteOpenHelper {
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
     }
+    void supprimer(long id) {
+        SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try {
+            String[] args={Long.toString(id)};
+            db.delete("mesures","sortie=?",args);
+            db.delete("sorties","id=?",args);
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
     void terminer(long id, long ms, double metres) {
         getWritableDatabase().execSQL("UPDATE sorties SET fin=?,duree=?,metres=? WHERE id=?",
                 new Object[]{System.currentTimeMillis(),ms,metres,id});
