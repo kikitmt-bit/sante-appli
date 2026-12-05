@@ -346,11 +346,20 @@ function forceRoute(v, pente, abri = 0) {
   return poidsNormal * (pente + .005) + .5 * 1.2 * .32 * (1 - abri) * v * v;
 }
 const puissanceRoute = (v, pente) => Math.max(0, forceRoute(v, pente) * v);
-/* (30/11, banc d'essai) LE DÉLAI DU VÉLO : entre l'ordre et la résistance sous les pieds, ~1,5 s (Bluetooth 0,1 s, boîtier 0,5 s en moyenne,
-   aimants ~0,5-1 s) : la résistance vise la pente qui sera sous les roues dans ce délai. Un seul chiffre, quel que soit le chemin (FTMS ou autre) ;
-   à affiner à la sensation entre 1 et 2 s : ?delai_velo=1.2 dans l'adresse */
-const DELAI_VELO = clamp(+(PARAMS.get("delai_velo") || 1.5) || 1.5, 0, 4);
-function penteRessentie(s) { let m = 0; for (let k = 0; k < 6; k++) m += PISTE.PENTE[idx(s + k)]; m /= 6; return m > 0 ? m * BT.difficulte : m; }
+// Le câble démarre sur la pente sous la roue. Le réglage historique reste disponible pour FTMS.
+function lireDelaiVelo(nom, defaut) {
+  const brut = PARAMS.get(nom);
+  if (brut === null || brut.trim() === "") return defaut;
+  const secondes = Number(brut);
+  return Number.isFinite(secondes) ? clamp(secondes, 0, 4) : defaut;
+}
+const DELAI_VELO = lireDelaiVelo("delai_velo", 1.5);
+const DELAI_CABLE = lireDelaiVelo("delai_cable", 0);
+const delaiResistance = () => veloParCable() ? DELAI_CABLE : DELAI_VELO;
+function penteRessentie(s) {
+  const pente = PISTE.PENTE[idx(s)];
+  return pente > 0 ? pente * BT.difficulte : pente;
+}
 const pedalageReel = () => JAMBES.actif ? {cad: BT.cadence || 0, engage: (BT.cadence || 0) > 12} : null;   // (30/11) dès que tu pédales, il pédale (même si la roue va plus vite que tes jambes)   // pour le dessin (velo.js, cycliste_sprite.js) : les pédales à ta vraie cadence
 function changerVitesse(k) {
   const n = (veloParCable() || BT.pilote) && BT.cadence !== null ? BOITE.n : 0, b = clamp(BT.braquet + k, 1, n || 1); if (!n || b === BT.braquet) return;
@@ -388,7 +397,7 @@ function jambesMaj(dt, pente) {
   // Avant le premier coup de pédale, le vélo reste à l'arrêt, même en descente.
   BT.v = S.lance || cad > 15 ? physiqueVelo(v, puissance * acc, pente, dt, abri) : 0;
 
-  const pa = J.pa = penteRessentie(S.s + (S.vd || 0) * DELAI_VELO);
+  const pa = J.pa = penteRessentie(S.s + (S.vd || 0) * delaiResistance());
   const prise = cad > 15 ? clamp((vj - .94 * v) / Math.max(.12, .06 * v), 0, 1) : 0;
   const relance = clamp((vj - v) / Math.max(2, v), 0, 1);
   const route = Math.max(0, forceRoute(v, pa, abri));
@@ -442,7 +451,7 @@ function rapportVelo() {
   const ecart = eng.length ? Math.round(eng.reduce((a, l) => a + Math.abs(l[7] - l[6]) / Math.max(l[6], 60), 0) / eng.length * 100) : 0;
   const niv = L.map(l => l[9]).filter(x => x > 0);
   return ["RAPPORT DU VÉLO (calibrage des vitesses) · " + new Date().toLocaleString("fr-FR"), "appareil : " + (BT.nom || "?") + " · circuit : " + NIVEAU.id + " · " + fmt(S.t),
-    "masse " + (MACHINE.masse || 85) + " kg · dureté des pentes " + Math.round(BT.difficulte * 100) + " % · boîte " + BOITE.n + " vitesses de " + BOITE.min + " à " + BOITE.max + " m · gain appris " + J.gain.toFixed(2) + " · anticipation " + DELAI_VELO + " s",
+    "masse " + (MACHINE.masse || 85) + " kg · dureté des pentes " + Math.round(BT.difficulte * 100) + " % · boîte " + BOITE.n + " vitesses de " + BOITE.min + " à " + BOITE.max + " m · gain appris " + J.gain.toFixed(2) + " · anticipation " + delaiResistance() + " s",
     "temps par vitesse (s) : " + Object.keys(parVit).sort((a, b) => a - b).map(k => k + "=" + parVit[k]).join(" "),
     "ordres Bluetooth : " + STATS_ORDRES.envoyes + " envoyés, " + STATS_ORDRES.ok + " d'accord, " + STATS_ORDRES.refus + " refusés, " + STATS_ORDRES.sansReponse + " sans réponse, " + STATS_ORDRES.echecs + " ratés, " + STATS_ORDRES.relances + " relances (niveau coincé)",
     (veloParCable() ? "écart watts estimés / visés (en pédalant) : " : "écart watts mesurés / visés (en pédalant) : ") + ecart + " % · roue libre en pédalant " + L.filter(l => l[1] > 15 && l[14] < .5).length + " s · niveau " + (niv.length ? Math.min(...niv) + " à " + Math.max(...niv) : "?"),
