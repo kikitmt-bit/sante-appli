@@ -56,8 +56,12 @@ public class Lanceur extends Activity {
 
         for (final String[] a : APPLIS) bouton(tout, a[0], new View.OnClickListener() { public void onClick(View v) { lancer(a[1], a[0]); } });
         bouton(tout, "Pathetico sur le vélo (Chrome)", new View.OnClickListener() { public void onClick(View v) { jeuPleinEcran(); } });
-        bouton(tout, "Vélo + vidéo", v -> choisirVideo());
-        bouton(tout, "Mes séances vidéo", v -> historique());
+        bouton(tout, "Kodi", v -> {
+            Intent kodi=getPackageManager().getLaunchIntentForPackage("org.xbmc.kodi");
+            if(kodi!=null) ouvrirVideo(kodi); else message.setText("Kodi est introuvable sur la console.");
+        });
+        bouton(tout, "Autres applications", v -> choisirVideo());
+        bouton(tout, "Historique des sorties", v -> historique());
         // (1/12, étape 1 du plan) « Tester le vélo » : chiffres en direct, ordres à la main, journal (jeu/velo_test.js)
         bouton(tout, "Tester le vélo (Chrome)", v -> { if (quitterModeVideo()) chrome(PATHETICO + "&test_velo=1"); });
         bouton(tout, "Aller au menu d’origine", v -> menuOrigine());
@@ -283,7 +287,7 @@ public class Lanceur extends Activity {
         b.setTextSize(24);
         b.setAllCaps(false);
         b.setOnClickListener(l);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(720, -2);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.setMargins(0, 10, 0, 10);
         ou.addView(b, p);
     }
