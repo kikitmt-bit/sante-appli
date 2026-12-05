@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Le garage du Mulet · Échappée Belle</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f0df;color:#243e32;font:17px/1.45 system-ui,sans-serif}main{max-width:940px;margin:auto;padding:clamp(18px,4vw,52px)}h1,h2{font-family:Georgia,serif;margin:.2em 0}h1{font-size:clamp(36px,7vw,68px);letter-spacing:-.05em}canvas{display:block;width:100%;height:auto;background:#e6dfc9;border-radius:16px}section{padding:18px 0;border-bottom:1px solid #b9b7a2}button{font:inherit;font-weight:650;border:1px solid #365443;background:#fff9e8;color:#234633;padding:10px 16px;border-radius:8px;cursor:pointer;margin:4px 5px 4px 0}button:hover,button:focus-visible{background:#dceacb}button:disabled{opacity:.65;cursor:default}small{display:block}#pieces{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(185px,1fr))}article{background:#fff9ea;padding:16px;border-radius:10px}article h3{margin:0}#message{min-height:1.5em}</style>
+<main><small>Échappée Belle / La Ferraille</small><h1>Le garage du Mulet</h1><canvas width="900" height="320" role="img" aria-label="Vélo de récupération vert sur le pied d’atelier"></canvas>
+<section><h2>Retour du pont</h2><p>Termine une sortie pour choisir une pièce. Réussis la cible en roue libre pour gagner le phare de la mécano.</p><button id="ride">Simuler une sortie terminée</button><button id="challenge">Simuler une sortie avec défi réussi</button><div id="message" role="status"></div></section>
+<section><h2>Mon établi</h2><p id="credit"></p><div id="pieces"></div></section></main>
+<script>
+const key='echappee-belle.garage.v1';
+const parts={pneus:'Pneus crème',ruban:'Guidoline corail',phare:'Phare jaune'};
+function initial(){return {credits:0,owned:[],equipped:[]}}
+function read(){
+  const raw=localStorage.getItem(key);
+  if(!raw)return initial();
+  const p=JSON.parse(raw);
+  if(!Number.isSafeInteger(p.credits)||p.credits<0||!Array.isArray(p.owned)||!Array.isArray(p.equipped))throw Error();
+  return p;
+}
+let profile=initial(), writable=true;
+try{profile=read()}catch{writable=false}
+const status=document.querySelector('#message');
+function update(change,message){
+  if(!writable)return;
+  try{
+    const next=read();change(next);localStorage.setItem(key,JSON.stringify(next));profile=next;
+    status.textContent=message;
+  }catch{writable=false;status.textContent='Sauvegarde inaccessible. Vérifie le stockage du navigateur.'}
+  render();
+}
+function finish(p,challenge){
+  const missing=['pneus','ruban'].filter(id=>!p.owned.includes(id)).length;
+  p.credits=Math.min(missing,p.credits+1);
+  if(challenge&&!p.owned.includes('phare')){p.owned.push('phare');p.equipped.push('phare')}
+}
+function select(p,id){
+  if(!p.owned.includes(id)){
+    if(id==='phare'||p.credits<1)return;
+    p.credits--;p.owned.push(id);p.equipped.push(id);return;
+  }
+  if(p.equipped.includes(id))p.equipped=p.equipped.filter(item=>item!==id);else p.equipped.push(id);
+}
+function bike(){
+  const ctx=document.querySelector('canvas').getContext('2d');
+  const on=id=>profile.equipped.includes(id);
+  function line(points,color,width){
+    ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';
+    points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
+  }
+  function circle(x,y,r,color,fill=false){
+    ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);if(fill){ctx.fillStyle=color;ctx.fill()}else{ctx.strokeStyle=color;ctx.stroke()}
+  }
+  ctx.clearRect(0,0,900,320);line([[75,286],[825,286]],'#bdb59d',2);
+  for(const x of [275,608]){
+    for(let i=0;i<16;i++){const a=i*Math.PI/8;line([[x,202],[x+80*Math.cos(a),202+80*Math.sin(a)]],'#999783',1.5)}
+    ctx.lineWidth=12;circle(x,202,80,on('pneus')?'#fff0b8':'#363b34');ctx.lineWidth=2;circle(x,202,74,'#696d61');
+  }
+  const green='#526f53';
+  line([[275,202],[361,103],[404,213],[275,202]],green,8);line([[361,103],[542,91],[404,213]],green,11);
+  line([[542,91],[548,110],[608,202]],green,8);line([[361,103],[350,78]],'#555b4f',7);
+  line([[326,77],[369,75]],'#73543d',12);line([[542,91],[533,65],[570,61]],'#667369',7);
+  line([[564,61],[589,63],[596,73],[592,85],[578,88]],on('ruban')?'#e36a51':'#654e3e',9);
+  ctx.lineWidth=4;circle(404,213,18,'#4d5249');line([[381,193],[429,232],[442,232]],'#55594c',6);
+  if(on('phare')){line([[548,101],[570,98]],'#475348',5);circle(572,96,11,'#eeb947',true);circle(577,94,5,'#fff6aa',true)}
+}
+function render(){
+  bike();document.querySelector('#credit').textContent=profile.credits?'Choix de pièce disponibles : '+profile.credits:'Chaque pièce équipée se voit sur ton Mulet.';
+  const list=document.querySelector('#pieces');list.replaceChildren();
+  for(const [id,name] of Object.entries(parts)){
+    const owned=profile.owned.includes(id), equipped=profile.equipped.includes(id);
+    const card=document.createElement('article'),title=document.createElement('h3'),action=document.createElement('button');
+    title.textContent=name;action.textContent=equipped?'Retirer':owned?'Équiper':id==='phare'?'Défi du pont requis':profile.credits?'Choisir et monter':'Sortie requise';
+    action.disabled=!writable||(!owned&&(id==='phare'||!profile.credits));action.onclick=()=>update(p=>select(p,id),name+' · établi mis à jour.');
+    card.append(title,action);list.append(card);
+  }
+  for(const id of ['ride','challenge'])document.getElementById(id).disabled=!writable;
+}
+document.querySelector('#ride').onclick=()=>update(p=>finish(p,false),'Sortie enregistrée.');
+document.querySelector('#challenge').onclick=()=>update(p=>finish(p,true),'Défi du pont réussi. Le phare est dans ta collection.');
+if(!writable)status.textContent='Sauvegarde inaccessible. Vérifie le stockage du navigateur.';
+render();
+</script></html>
