@@ -121,7 +121,13 @@ function boucle(now) {
   if (!FILM.actif) { effortMaj(vraiDt); fourchesMaj(); animerFantome(T); animerRivaux(T, vraiDt); }
   rencontresMaj(T, da); animerGouttes(da); animerDecor(T); animerLointain(T); raretesMaj(da, S);   // (17/11) un avion, une montgolfière… très rarement (raretes.js)
   sonMaj(S.s, !!tunnel);
-  effetsMaj(T, AMB.m, AMB.nuit); dessiner(); if (!FILM.actif && (!LEGER || now - hudT > 95)) { hudT = now; hud(); }
+  effetsMaj(T, AMB.m, AMB.nuit); dessiner();
+  if (CHANTIER.clic != null && S.mode && !MENU.ouvert && !S.pause && !FILM.actif) {
+    CHANTIER.jouableMs = Math.round(performance.now() - CHANTIER.clic);
+    performance.mark("pathetico-jouable");
+    CHANTIER.clic = null;
+  }
+  if (!FILM.actif && (!LEGER || now - hudT > 95)) { hudT = now; hud(); }
   if (BANC && !BANC.fini) bancImage(ecoule);
   FPS.n++; FPS.t += vraiDt; if (ecoule < .5) FPS.pire = Math.max(FPS.pire, ecoule * 1000);   // (la page cachée puis revenue ne compte pas comme un à-coup)
   if (FPS.t >= 1) {
@@ -201,6 +207,7 @@ const CHANTIER_ATTENDU = {   // secondes sur l'écran du vélo (1/12)
   autre: {terrain: 7, rives: .5, plan: .1, decor: 1.5, divers: .4, sprites: .5, faune: .2, immobile: .8, envoi: 3, fin: .6},
   troncons: {troncons: 3, divers: .4, sprites: .5, faune: .2, immobile: .3, envoi: 3, fin: .6}};
 async function batirMonde() {
+  prechargerSolLivre();
   const sorte = TRONCONS ? "troncons" : typeof PLAN !== "undefined" && PLAN && PLAN.zone ? "zone" : "autre", cle = "riviere_chantier_" + sorte + (LEGER ? "_leger" : "");
   const noms = Object.keys(CHANTIER_ATTENDU[sorte]).filter(n => n !== "envoi" || LEGER), lu = lireReglage(cle, null), dur = {}, mes = {};
   for (const n of noms) dur[n] = Math.max(60, lu && typeof lu[n] === "number" ? lu[n] : CHANTIER_ATTENDU[sorte][n] * 1000 / (LEGER ? 1 : 3));
@@ -217,7 +224,10 @@ async function batirMonde() {
   await etape(construireSprites, "sprites"); await etape(() => { construireFaune(); construireRencontres(); construireFourches(); construireOmbres(); }, "faune");
   await etape(() => mondeImmobile(cede), "immobile");   // (1/12) les sommets partagés et les places figées : le même monde, moins de travail à chaque image (moteur/immobile.js)
   if (LEGER) await etape(async () => { herosAPart(); await toutEnvoyer(cede); }, "envoi");   // (1/12) l'écran léger : formes, images et shaders envoyés à la carte graphique au chargement, par paquets (rendu.js)
-  await etape(async () => { const v = verifier(); if (!v.ok) console.warn("Niveau à revoir :\n" + v.erreurs.join("\n")); $("hTour").hidden = false; construireProfil(); await preparerRivaux(); }, "fin");   // (la barre ne reste plus à 100 % pendant ces dernières choses)
+  await etape(async () => { const v = verifier(); if (!v.ok) console.warn("Niveau à revoir :\n" + v.erreurs.join("\n")); $("hTour").hidden = false; construireProfil();
+    const images = preparerRivaux();
+    if (MACHINE_NOM === "velo" && !BANC && VUE.mode === "jeu" && !PARAMS.has("s") && !PARAMS.has("fige")) images.catch(console.warn);
+    else await images; }, "fin");   // (la barre ne reste plus à 100 % pendant ces dernières choses)
   ecrireReglage(cle, mes);
   window.__pret = CHANTIER.ms = Math.round(performance.now() - t0); if (VUE.mode !== "jeu") window.__vue(VUE.mode); $("lVit").textContent = MACHINE.affiche === "kmh" ? "VITESSE" : "ALLURE"; $("uVit").textContent = MACHINE.affiche === "kmh" ? "km/h" : "/500 m";
   majAuto(); majSon(); requestAnimationFrame(boucle);
@@ -226,7 +236,8 @@ async function batirMonde() {
   if (CHANTIER.depart) { const m = CHANTIER.depart; CHANTIER.depart = null; commencer(m); }   // « Commencer » touché pendant la construction
 }
 (async () => {
-  try { await Promise.race([document.fonts.load('20px "Jersey 15"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
+  // La police peut arriver pendant la construction du parcours.
+  if (document.fonts) document.fonts.load('20px "Jersey 15"').catch(() => {});
   if (BANC || PARAMS.has("s") || PARAMS.has("fige") || VUE.mode !== "jeu") {   // les vues de contrôle : le monde d'abord, puis tout de suite la course
     await batirMonde(); $("charge").hidden = true;
     if (BANC) lancerBanc(); else commencer(PARAMS.get("auto") === "0" ? "vraie" : "essai");

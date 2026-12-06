@@ -366,16 +366,33 @@ function etalHeros(R) {
 /* (1/12) l'écran léger : tout le monde envoyé une fois à la carte graphique pendant le chargement (formes, images, shaders). Sinon chaque morceau part
    la première fois qu'il entre dans le champ, et sur l'écran du vélo un gros morceau de décor coûtait une à trois secondes à 7-20 images/s.
    Une image du monde entier, sans rien cacher ni rien couper, dans une cible de 4 × 4 pixels ; puis tout est remis comme avant. */
-async function toutEnvoyer(cede) {   // (1/12, deuxième passe) par paquets de 40 maillages, une pause entre deux : la barre du menu avance au lieu de rester figée 5 à 8 s
-  const etat = [], M = []; scene.traverse(o => { etat.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; if (o.isMesh || o.isPoints || o.isLine) M.push(o); });
-  const t = new THREE.WebGLRenderTarget(4, 4), m = camera.layers.mask, au = renderer.autoClear; camera.layers.enableAll();
-  for (let k = 0; k < M.length; k += 40) {
-    for (let i = 0; i < M.length; i++) M[i].visible = i >= k && i < k + 40;
-    renderer.setRenderTarget(t); renderer.render(scene, camera); renderer.setRenderTarget(null);
-    if (cede) await cede();
+async function toutEnvoyer(cede) {
+  const etat = [], maillages = [];
+  scene.traverse(o => {
+    etat.push([o, o.visible, o.frustumCulled]);
+    const dessin = o.isMesh || o.isPoints || o.isLine;
+    o.visible = !dessin; o.frustumCulled = false;
+    if (dessin) maillages.push(o);
+  });
+  const cible = new THREE.WebGLRenderTarget(4, 4), ancienneCible = renderer.getRenderTarget();
+  const masque = camera.layers.mask;
+  try {
+    camera.layers.enableAll(); renderer.setRenderTarget(cible);
+    let pause = performance.now();
+    for (let k = 0; k < maillages.length; k += 40) {
+      const fin = Math.min(k + 40, maillages.length);
+      for (let i = k; i < fin; i++) maillages[i].visible = true;
+      renderer.render(scene, camera);
+      for (let i = k; i < fin; i++) maillages[i].visible = false;
+      if (cede && performance.now() - pause >= 35) {
+        renderer.setRenderTarget(ancienneCible);
+        await cede(); renderer.setRenderTarget(cible); pause = performance.now();
+      }
+    }
+  } finally {
+    camera.layers.mask = masque; renderer.setRenderTarget(ancienneCible); cible.dispose();
+    for (const [o, visible, culling] of etat) { o.visible = visible; o.frustumCulled = culling; }
   }
-  camera.layers.mask = m; renderer.autoClear = au; t.dispose();
-  for (const [o, v, f] of etat) { o.visible = v; o.frustumCulled = f; }
 }
 /* ce qui est « toi » : le vélo et son dresseur, le dresseur en sprite, ton Pokémon qui court à côté (pas dans l'eau : le nageur se mêle à la surface).
    Rangés dans la couche 2 : le monde (couche 0) ne les dessine plus, la passe du héros ne dessine qu'eux. */

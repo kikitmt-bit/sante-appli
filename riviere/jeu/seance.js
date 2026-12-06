@@ -45,6 +45,7 @@ setInterval(majMenuMontre, 1000);
 
 /* départ : on remet tout à zéro, avant la ligne */
 function commencer(mode) {
+  if (MACHINE_NOM === "velo" && CHANTIER.clic == null) CHANTIER.clic = performance.now();
   if (!CHANTIER.pret) { CHANTIER.depart = mode; majMenuDepart(); return; }   // (17/11) le monde n'est pas fini : on part dès qu'il l'est
   fermerMenu();
   Object.assign(S, {mode, s: PARAMS.has("s") ? +PARAMS.get("s") : BOUCLE ? LONG - ELAN : 6, v: 0, v1: 0, v2: 0, vL: 0, vn: 0, t: 0, dist: 0, nb: 0, mG: 0, coupsT: [], cad: [], tour: 0, tourT0: 0, tours: [],

@@ -5,12 +5,13 @@ const RB = 12, STATIONS = [0, .02, .4, 1.2, 3, 6, 10, LARGE_RIVE];   // le ruban
 
 /* une cellule de la grille du sol : sa hauteur, le mètre de piste le plus proche (GI), sa distance au bord (GE), son côté (GC), sa nature (GK) :
    1 = le lit de la piste à ciel ouvert, 2 = le dessus d'un tunnel, 3 = les flancs d'un tunnel, 0 = le reste. Partagée avec les tronçons (troncons.js). */
-function celluleSol(x, z, k, HH, GI, GE, GC, GK) {
-  if (typeof ZONE !== "undefined" && ZONE && ZONE.eaux.length && ZONE.bord(x, z) < -26) { HH[k] = ZONE.sol(x, z) - .26; GI[k] = 0; GE[k] = 50; GC[k] = 0; GK[k] = 0; return; }   // (25/11) loin sous une ville au bord de l'eau : jamais dessiné, inutile de faire voter la piste
+function celluleSol(x, z, k, HH, GI, GE, GC, GK, sousPlan) {
+  const bord = typeof PLAN !== "undefined" && PLAN ? PLAN.bord(x, z) : undefined;
+  if (sousPlan) sousPlan[k] = bord < -8 ? 2 : 1;
+  if (typeof ZONE !== "undefined" && ZONE && ZONE.eaux.length && bord < -26) { HH[k] = ZONE.sol(x, z) - .26; GI[k] = 0; GE[k] = 50; GC[k] = 0; GK[k] = 0; return; }   // (25/11) loin sous une ville au bord de l'eau : jamais dessiné, inutile de faire voter la piste
   // (1/12) au fond d'une ville dessinée (à plus de 30 m de son bord, vers l'intérieur) : aucun triangle du terrain n'est dessiné (construireTerrain les
   // saute à moins de -8 m) et aucun voisin dessiné ne lit cette hauteur ; on ne fait donc pas voter la piste (un tiers du chargement sur le vélo).
   // La place sur la piste (GI, GE, GC) reste exacte : la taille des mailles d'un carreau en dépend. Le monde dessiné est identique au bit près.
-  const bord = typeof PLAN !== "undefined" && PLAN ? PLAN.bord(x, z) : undefined;   // (calculée une seule fois : finir, champ.js, en a besoin aussi)
   if (bord < -30) { pres(x, z); HH[k] = -9; GI[k] = Q.i; GE[k] = Q.e; GC[k] = Q.d > 0 ? 1 : 0; GK[k] = 0; return; }
   const P = PISTE, h = hSol(x, z, bord), e = Q.e, pi = Q.i, cote = Q.d > 0 ? 1 : 0, tun = P.TUN[pi], culee = Q.bout === 2;
   GI[k] = pi; GE[k] = e; GC[k] = cote;
@@ -40,14 +41,32 @@ async function construireTerrain(cede) {   // cede (17/11) : rendre la main tout
     for (let i = 0; i < P.M && d > VU + demi; i += 4) d = Math.min(d, Math.hypot(P.X[i] - cx, P.Z[i] - cz));
     LOINT[b * ntx + a] = d > VU + demi + 4 ? 1 : 0;
   }
+  const sousPlan = typeof PLAN !== "undefined" && PLAN ? new Uint8Array(n) : null;
   for (let j = 0; j < nz; j++) { for (let i = 0; i < nx; i++) {
     if (LOINT[Math.floor(j / T) * ntx + Math.floor(i / T)]) { const k = j * nx + i; HH[k] = -9; GE[k] = 999; continue; }   // jamais vu : sous la « mer », rien n'est dessiné
-    celluleSol(x0 + i * C, z0 + j * C, j * nx + i, HH, GI, GE, GC, GK);
+    celluleSol(x0 + i * C, z0 + j * C, j * nx + i, HH, GI, GE, GC, GK, sousPlan);
   } await souffle(); }
+  function sousVille(k) {
+    if (!sousPlan[k]) sousPlan[k] = PLAN.bord(x0 + (k % nx) * C, z0 + Math.floor(k / nx) * C) < -8 ? 2 : 1;
+    return sousPlan[k] === 2;
+  }
   for (let tj = 0; tj < nz - 1; tj += T) for (let ti = 0; ti < nx - 1; ti += T) {
     await souffle();
     const F = new Forme();
+    // Les triangles voisins partagent position, normale et couleur. Réutiliser le premier
+    // sommet dessiné dans ce carreau sans modifier l'ordre des triangles.
+    const premiers = new Uint16Array((T + 1) ** 2);
     const som = (i, j) => {
+      const local = (j - tj) * (T + 1) + i - ti;
+      if (premiers[local]) {
+        const v = premiers[local] - 1, q = v * 3;
+        F.p.push(F.p[q], F.p[q + 1], F.p[q + 2]);
+        F.n.push(F.n[q], F.n[q + 1], F.n[q + 2]);
+        F.c.push(F.c[q], F.c[q + 1], F.c[q + 2]);
+        F.m.push(F.m[v]);
+        return;
+      }
+      premiers[local] = F.m.length + 1;
       const k = j * nx + i, hx = (HH[j * nx + Math.min(nx - 1, i + 1)] - HH[j * nx + Math.max(0, i - 1)]) / (2 * C), hz = (HH[Math.min(nz - 1, j + 1) * nx + i] - HH[Math.max(0, j - 1) * nx + i]) / (2 * C);
       sommetSol(F, x0 + i * C, z0 + j * C, HH[k], hx, hz, GI[k], GC[k], GK[k], GE[k]);
     };
@@ -59,7 +78,7 @@ async function construireTerrain(cede) {   // cede (17/11) : rendre la main tout
       for (const [p, q, r] of [[a, c, b], [b, c, d]]) {
         if (HH[p] < -.3 && HH[q] < -.3 && HH[r] < -.3) continue;   // sous la mer : rien à dessiner
         if (GK[p] === 1 && GK[q] === 1 && GK[r] === 1) continue;   // sous la piste : rien à dessiner
-        if (typeof PLAN !== "undefined" && PLAN && [p, q, r].every(k => PLAN.bord(x0 + (k % nx) * C, z0 + Math.floor(k / nx) * C) < -8)) continue;   // sous une ville dessinée (plan.js)
+        if (sousPlan && sousVille(p) && sousVille(q) && sousVille(r)) continue;   // sous une ville dessinée (plan.js)
         const k1 = GK[p] === 1 || GK[q] === 1 || GK[r] === 1, k2 = GK[p] >= 2 || GK[q] >= 2 || GK[r] >= 2; if (k1 && k2) continue;   // à cheval sur l'entrée d'un tunnel : la façade prend le relais
         for (const k of [p, q, r]) som(k % nx, Math.floor(k / nx));
       }

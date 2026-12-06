@@ -12,12 +12,15 @@ async function preparerRivaux() {
   RIVAUX.liste = []; RIVAUX.t0 = null;
   const nums = (BIOME.rivaux || {})[SURFACES[surfaceEn(0)] && SURFACES[surfaceEn(0)].liquide ? "eau" : "terre"] || [], base = record ? TOUR_M / record : MACHINE.cadence * M_COUP / 60 * .92;
   const facteurs = RIVAUX_NIVEAUX[RIVAUX.choix] || [];
+  const images = [];
   for (let k = 0; k < facteurs.length && k < nums.length; k++) {
     const r = {num: nums[k], v: base * facteurs[k], vr: 0, s: 0, d: [-2.3, 2.5, -3.6][k % 3], couleur: COULEURS_RIVAUX[k % 3], pantin: null, ph: k * 1.7};
     RIVAUX.liste.push(r);
-    const pl = await planche(String(r.num).padStart(4, "0") + "/Walk");
-    if (pl && RIVAUX.liste.includes(r)) { r.pantin = new Pantin(pl, 4, 1, hauteurVraie(pl, r.num)); r.pantin.m.visible = false; }
+    images.push(planche(String(r.num).padStart(4, "0") + "/Walk").then(pl => {
+      if (pl && RIVAUX.liste.includes(r)) { r.pantin = new Pantin(pl, 4, 1, hauteurVraie(pl, r.num)); r.pantin.m.visible = false; }
+    }));
   }
+  await Promise.all(images);
 }
 /* (18/11, Kiki : « mon Caninos est plus petit que celui des adversaires ») chacun à sa VRAIE taille, comme ton Pokémon (trotteur, nageur) :
    celle du Pokédex (TAILLES_PKM), rapportée au corps dessiné sur la première image (une marche qui bondit a une planche plus haute que lui).
