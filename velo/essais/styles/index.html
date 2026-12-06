@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Échappée Belle · trois styles</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; font-family: system-ui, sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #choix { position: fixed; right: 14px; top: 12px; display: flex; gap: 8px; }
+  #choix button { border: 0; border-radius: 999px; padding: 10px 16px; font: 600 16px system-ui, sans-serif; background: #ffffffd0; color: #23242b; box-shadow: 0 2px 8px #0003; }
+  #choix button.on { background: #23242b; color: #fff; }
+  #nom { position: fixed; left: 16px; bottom: 14px; color: #fff; text-shadow: 0 1px 3px #000a; font: 600 17px/1.35 system-ui, sans-serif; pointer-events: none; }
+  #nom small { display: block; font-weight: 400; font-size: 13px; opacity: .85; }
+  .propre #choix, .propre #nom { display: none; }
+</style>
+</head>
+<body>
+<div id="choix"></div>
+<div id="nom"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>if (!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script src="../../jeu/coureur.js"></script>
+<script>
+"use strict";
+window.__t0 = performance.now();
+/* ===== Échappée Belle : le comparatif des trois styles (chantier 1, 5/12) =====
+   Le même virage, le même pont sur l'Allier, la même heure (8 h, fin d'été), le même coureur (le grimpeur, sans barbe) et le même
+   mouvement ; seul le traitement change, du monde ET du coureur :
+     A · Grand Air      le rendu de riviere/da (lumière douce cuite dans les sommets, brume par sommet), soigné : le témoin ;
+     B · Affiche        affiche de voyage : palette resserrée, ombres colorées, lumière en deux tons, silhouettes fortes, grand motif de maillot ;
+     C · Illustration   aplats francs à trois valeurs, ombres outremer, contour encré du coureur, ciel en bandes.
+   Même technique que Grand Air (VELO-DA.md) : lumière cuite par sommet, brume par sommet, le pixel du monde ne lit qu'une couleur ; seuls
+   le ciel, la rivière et la passe finale calculent par pixel ; aucun sinus dans les shaders (piège de la Mali-G52).
+   Adresse (python riviere/serveur.py) : /velo/essais/styles/?style=A|B|C ; &vue=face (le coureur de face) ; &boucle=0 (toute la route) ;
+   &propre=1 (sans boutons) ; &ips=60 ; &banc=20 (→ window.__banc) ; &fige=1&t=<mètres> (image fixe) ; &monde=540 ; &vue=haut. */
+
+const P = new URLSearchParams(location.search);
+const STYLE = (P.get("style") || "B").toUpperCase();
+const IPS = +(P.get("ips") || 30), BANC = +(P.get("banc") || 0), FIGE = P.get("fige") === "1", VUE = P.get("vue") || "";
+const H_MONDE = +(P.get("monde") || 1080), BOUCLE = P.get("boucle") !== "0";
+if (P.get("propre") === "1") document.body.classList.add("propre");
+
+/* ---------- hasard (sans sinus) et petits outils ---------- */
+let SEED = 5;
+function h2(x, y) { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(SEED, 2246822519)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function bruit(x, y) { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = h2(xi, yi), b = h2(xi + 1, yi), c = h2(xi, yi + 1), d = h2(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+function fbm(x, y, o = 4) { let s = 0, a = .5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * bruit(x * f + i * 17.3, y * f - i * 9.1); n += a; a *= .5; f *= 2.03; } return s / n; }
+let RS = 91; function rnd() { RS = (RS + 0x6D2B79F5) | 0; let t = Math.imul(RS ^ (RS >>> 15), 1 | RS); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
+const hex = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
+const mixc = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+const mulc = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const lum = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+const v3 = c => new THREE.Vector3(c[0], c[1], c[2]);
+
+/* =====================================================================================================
+   LES TROIS STYLES : tout ce qui change d'une variante à l'autre est ici (palette, lumière, ciel, eau, étalonnage, coureur).
+   ===================================================================================================== */
+const STYLES = {
+  A: { nom: "A · Grand Air", desc: "le rendu actuel, soigné : lumière douce, dégradés, brume dorée",
+    lumiere: "douce", ciel: [0x6E8CC6, 0xF3CFA6], soleil: 0xFFE3B4, lueur: .95, bandes: 0, disque: 1,
+    brume: 0xC9C0CF, densite: .0016, basse: [0xF2E2D2, 2.5, .22, .5], amb: [0x9FB0D8, 0x6B5A48], sunK: .85, ambK: .62, ombre: 0x6B6A8C,
+    etal: { gain: [1.04, 1.0, .96], lift: [.03, .015, .04], sat: 1.06, vig: .55, contraste: 1, grain: 0 },
+    eau: { mode: 0, prof: 0x3E5F73, clair: 0x9DB4C8 },
+    pal: { herbe: 0x7E9B4C, herbe2: 0x93AE5A, pre: 0xA9B262, sable: 0xD8C29A, galet: 0xB4A88F, terre: 0x8A7558, verge: 0x7D9B4E,
+      route: 0x5D5F66, gravier: 0x8A8A88, ligne: 0xEDEDE4, trottoir: 0xB7B1A6, pierre: 0xD6CBB6, pierre2: 0xC2B49A, pierreS: 0xA89C86,
+      crepi1: 0xE9D9BE, crepi2: 0xE6C9A2, crepi3: 0xEFDCD0, crepi4: 0xD9D2C0, tuile: 0xA65A3E, tuile2: 0x8E4E3A, ardoise: 0x5F5D66,
+      volet1: 0x6F8FA8, volet2: 0x8FAE8A, volet3: 0xC9B48A, vitre: 0x3C4A5C, cadre: 0xF1EDE4, porte: 0x6B4A38,
+      tronc: 0xA9A68C, tronc2: 0xC9C3A6, platane: 0x5E8A3E, platane2: 0x6C9846, peuplier: 0x5A7E3A, peuplier2: 0x6E8F44, saule: 0x8FA36A, buisson: 0x4C7438,
+      fer: 0x2F3A36, store1: 0xC8463A, store2: 0xF4EEE2, fleur1: 0xD8433A, fleur2: 0xE884A8, table: 0x3A5A48, bois: 0x8A6A4E,
+      loin1: 0x9CA2C2, loin2: 0x8E95BC, loin3: 0xB2B0CC, ville: 0xD2C4B2, villeT: 0x9A6A58 },
+    coureur: { mode: 0, motif: 0, tenue: null } },
+
+  B: { nom: "B · Affiche de voyage", desc: "palette resserrée, ombres lilas, lumière en deux tons, grand motif de maillot",
+    lumiere: "affiche", ciel: [0x86AFD0, 0xF7D9AE], soleil: 0xFFE6B8, lueur: .8, bandes: 0, disque: 1.1,
+    brume: 0xD9CFD8, densite: .0016, basse: [0xF6E6D0, 2.5, .2, .55], amb: [0xA9B6DA, 0x7A6A5A], sunK: .9, ambK: .62, ombre: 0x6C6AAE,
+    etal: { gain: [1.03, 1.0, .97], lift: [.025, .015, .025], sat: 1.06, vig: .38, contraste: 1.06, grain: .022 },
+    eau: { mode: 1, prof: 0x2F6B80, clair: 0x8CC0CC },
+    pal: { herbe: 0x8FA86A, herbe2: 0x8FA86A, pre: 0xB9B06A, sable: 0xE8CFA0, galet: 0xE8CFA0, terre: 0xB98A5E, verge: 0x8FA86A,
+      route: 0x5F6274, gravier: 0x9C98A0, ligne: 0xF4ECDC, trottoir: 0xD8CBB4, pierre: 0xEAD9BC, pierre2: 0xD9A879, pierreS: 0xC9B79A,
+      crepi1: 0xF2E3C6, crepi2: 0xEFC28A, crepi3: 0xF1BFA2, crepi4: 0xF2E3C6, tuile: 0xC8643E, tuile2: 0xC8643E, ardoise: 0x4E5878,
+      volet1: 0x3F7E8E, volet2: 0x7FA27A, volet3: 0x3F7E8E, vitre: 0x2E4060, cadre: 0xF6ECDA, porte: 0x3F7E8E,
+      tronc: 0xD8CCA8, tronc2: 0xB8B08C, platane: 0x5E8E5A, platane2: 0x7EA866, peuplier: 0x3F6B5A, peuplier2: 0x58806A, saule: 0x9DB07E, buisson: 0x4E7A5C,
+      fer: 0x2E3E4E, store1: 0xC8463A, store2: 0xF6ECDA, fleur1: 0xE0533E, fleur2: 0xF09AA6, table: 0x3F7E8E, bois: 0xA87A54,
+      loin1: 0x8A8FC4, loin2: 0xA2A2CE, loin3: 0xC4BED8, ville: 0xF0DCC4, villeT: 0xC88866 },
+    coureur: { mode: 1, motif: 1, maillot: ["#F2E6CC", "#2F4E8C", "#D2452E", "#22263A"], m1: "#2F4E8C", m2: "#D2452E", m3: "#F2E6CC", casque: ["#2F4E8C", "#F2E6CC", "#D2452E", "#15151A"] } },
+
+  C: { nom: "C · Illustration audacieuse", desc: "aplats à trois valeurs, ombres outremer, contour encré, ciel en bandes",
+    lumiere: "aplat", ciel: [0x3F6FC4, 0xFFC98A], soleil: 0xFFF0C8, lueur: 1.1, bandes: 6, disque: 1.25,
+    brume: 0xE8C9B4, densite: .0019, basse: [0xFFE7C8, 2.5, .2, .45], amb: [0x8FA2DA, 0x5A4A50], sunK: .95, ambK: .6, ombre: 0x2C3478,
+    etal: { gain: [1.02, 1.0, .98], lift: [.0, .0, .03], sat: 1.12, vig: .5, contraste: 1.12, grain: 0 },
+    eau: { mode: 2, prof: 0x1C5E86, clair: 0x7FD0D8 },
+    pal: { herbe: 0x6FA244, herbe2: 0x6FA244, pre: 0xC8B848, sable: 0xF2C878, galet: 0xF2C878, terre: 0xC07040, verge: 0x6FA244,
+      route: 0x4C5068, gravier: 0x8A8496, ligne: 0xFFF6E0, trottoir: 0xE2CDA8, pierre: 0xF4DDB0, pierre2: 0xE89A5A, pierreS: 0xD8B884,
+      crepi1: 0xFFF0D2, crepi2: 0xF6B850, crepi3: 0xF49A7A, crepi4: 0xFFF0D2, tuile: 0xD8452E, tuile2: 0xD8452E, ardoise: 0x3A4470,
+      volet1: 0x1F8A8A, volet2: 0x4EA05A, volet3: 0xF6B850, vitre: 0x1E2C5C, cadre: 0xFFF6E0, porte: 0x1F8A8A,
+      tronc: 0xE8D8A8, tronc2: 0xB8A878, platane: 0x3E9A4C, platane2: 0x7CC050, peuplier: 0x1F6E5A, peuplier2: 0x2F8A62, saule: 0xA8C060, buisson: 0x2E7A4C,
+      fer: 0x1E2440, store1: 0xE03A2E, store2: 0xFFF6E0, fleur1: 0xF0402E, fleur2: 0xFF8AB0, table: 0x1F8A8A, bois: 0xB8783E,
+      loin1: 0x6A66B8, loin2: 0x8E86C8, loin3: 0xB8A8D8, ville: 0xFFE2C0, villeT: 0xE07A50 },
+    coureur: { mode: 2, motif: 2, contour: .011, maillot: ["#F6C343", "#1F2F78", "#FFF6E0", "#15151A"], m1: "#1F2F78", m2: "#FFF6E0", m3: "#F6C343", casque: ["#FFF6E0", "#1F2F78", "#F0402E", "#15151A"] } },
+};
+/* D · B en cel shading (5/12, idée de Kiki) : la palette et la lumière de B, mais tranchées en deux tons nets, et des traits encrés
+   sur TOUT le monde (une passe d'image qui lit la profondeur : les bords des formes et les arêtes vives, effacés au loin), le coureur comme en C. */
+STYLES.D = Object.assign({}, STYLES.B, { nom: "D · B en cel shading", desc: "la lumière de B en deux tons nets, traits encrés sur tout le monde",
+  cel: true, encre: { coul: 0x1E1A2A, seuil: [.02, .055], bord: [.07, .18], loin: [140, 520], loinArete: [30, 95], force: .9, ep: 1.5 },
+  etal: { gain: [1.03, 1.0, .97], lift: [.015, .008, .02], sat: 1.12, vig: .34, contraste: 1.08, grain: .018 },
+  coureur: Object.assign({}, STYLES.B.coureur, { mode: 2, contour: .011, encre: 0x1E1A2A }) });
+/* E · BD pop (5/12, d'après des images de jeux en cel shading que Kiki aime : on reprend des ingrédients, pas un jeu) : ciel turquoise franc, couleurs saturées,
+   ombres indigo tranchées, gros traits encrés, trame de points dans les ombres, traits de vitesse façon manga, léger décalage des couleurs sur les bords. */
+STYLES.E = Object.assign({}, STYLES.B, { nom: "E · BD pop", desc: "couleurs franches, gros traits, trame dans les ombres, traits de vitesse",
+  lumiere: "affiche", cel: true, ciel: [0x1FC2D4, 0xDDF7F0], soleil: 0xFFF4D8, lueur: .22, bandes: 0, disque: .9,
+  brume: 0xC4EEEA, densite: .0010, basse: [0xE4FAF4, 2.5, .15, .3], amb: [0x9FD8E8, 0x3A4A6A], sunK: 1.0, ambK: .55, ombre: 0x2B2E78,
+  etal: { gain: [1, 1, 1], lift: [0, 0, .01], sat: 1.16, vig: .22, contraste: 1.08, grain: 0 },
+  eau: { mode: 2, prof: 0x1A6FD8, clair: 0x52BDF2 },
+  encre: { coul: 0x16131F, seuil: [.018, .05], bord: [.06, .16], loin: [180, 700], loinArete: [35, 110], force: 1, ep: 2 },
+  pop: { trame: 1, vitesse: 1, decalage: 1 },
+  pal: Object.assign({}, STYLES.B.pal, { herbe: 0x479A3A, herbe2: 0x479A3A, pre: 0x8DB846, verge: 0x479A3A, sable: 0xF4D58A, galet: 0xF4D58A, terre: 0xC07848,
+    route: 0x8E8EA6, gravier: 0x7E7A92, ligne: 0xFFD23A, trottoir: 0xD6D2E2, pierre: 0x9C94A8, pierre2: 0x7A7290, pierreS: 0x655E78,
+    crepi1: 0xFFF4DE, crepi2: 0xFFD07A, crepi3: 0xFF9E8A, crepi4: 0xBFE8F0, tuile: 0xE8402E, tuile2: 0xE8402E, ardoise: 0x3A3F7A,
+    volet1: 0x1FA6B8, volet2: 0x58B040, volet3: 0xFFD23A, vitre: 0x2A3A8A, porte: 0x1FA6B8, platane: 0x4E9E3A, platane2: 0x7CC84E, peuplier: 0x2E7A4E, peuplier2: 0x3E9A5A,
+    saule: 0x9CCB5A, buisson: 0x3A8A44, store1: 0xFF3D5A, fleur1: 0xFF3D5A, fleur2: 0xFF8AD0, table: 0x1FA6B8,
+    loin1: 0x3FA88A, loin2: 0x5FBFA6, loin3: 0x9ADCCB, ville: 0xFFEAD0, villeT: 0xE8603E }),
+  coureur: Object.assign({}, STYLES.C.coureur, { contour: .014, encre: 0x16131F }) });
+const S = STYLES[STYLE] || STYLES.B;
+const PAL = {}; for (const k in S.pal) PAL[k] = hex(S.pal[k]);
+const coul = c => typeof c === "string" ? PAL[c] : hex(c);
+
+// le soleil de 8 h : à l'est (+x), un peu au sud (+z), bas (11°) ; le nord est vers −z
+const SOL = (() => { const a = 22 * Math.PI / 180, e = 11 * Math.PI / 180; return new THREE.Vector3(Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)).normalize(); })();
+const C = { sun: hex(S.soleil), ambH: hex(S.amb[0]), ambB: hex(S.amb[1]), omb: hex(S.ombre), ciel: hex(S.ciel[1]) };
+
+/* La lumière cuite dans les sommets, selon le style. d = le soleil sur la face, h = la face tournée vers le ciel, ao = l'occlusion. */
+function cuire(base, nx, ny, nz, ao) {
+  const d = Math.max(0, nx * SOL.x + ny * SOL.y + nz * SOL.z), h = ny * .5 + .5;
+  const o = [0, 0, 0];
+  if (S.lumiere === "douce") {
+    for (let k = 0; k < 3; k++) o[k] = Math.min(1.25, base[k] * ((C.ambB[k] + (C.ambH[k] - C.ambB[k]) * h) * S.ambK + C.sun[k] * d * S.sunK) * ao);
+    return o;
+  }
+  if (S.lumiere === "affiche") {   // deux tons : l'ombre colorée (lilas), la lumière chaude ; un passage court ; le haut des formes un peu levé par le ciel
+    const t = S.cel ? sst(.13, .19, d) * sst(.72, .78, ao) : sst(.05, .3, d) * sst(.55, .9, ao);   // D : le passage net du cel shading
+    for (let k = 0; k < 3; k++) {
+      const ombre = mix(base[k] * .62, C.omb[k], .3) * (.93 + .07 * h);
+      const lumi = base[k] * mix(1, C.sun[k], .55) * 1.06;
+      o[k] = Math.min(1.2, mix(ombre, lumi, t) + C.ciel[k] * .05 * Math.max(0, ny));
+    }
+    return o;
+  }
+  // « aplat » : trois valeurs franches, ombre outremer
+  const v = ao < .7 ? 0 : d < .12 ? 0 : d < .42 ? 1 : 2;
+  for (let k = 0; k < 3; k++) {
+    const ombre = mix(base[k] * .48, C.omb[k], .4), mi = base[k] * mix(.9, C.sun[k], .3), lumi = base[k] * mix(1.08, C.sun[k] * 1.1, .4);
+    o[k] = Math.min(1.25, v === 0 ? ombre : v === 1 ? mi : lumi);
+  }
+  return o;
+}
+
+/* =====================================================================================================
+   LA GÉOGRAPHIE (commune aux trois styles ; reprise telle quelle pour le pilote « Le Pont de l'Allier »)
+   L'Allier coule vers le nord (−z) entre x = −80 et x = +80. On roule sur la rive ouest (x = −132), vers le nord, au sortir d'un bourg ;
+   à gauche les façades au soleil, à droite les platanes du quai et la ripisylve qui cachent la rivière ; au bout de la rue, le Café du
+   Pont ; la route tourne à droite (rayon 40 m) et le pont de pierre se découvre, de trois quarts, dans la lumière ; on le traverse vers
+   l'est, face au soleil, vers la ville de l'autre rive.
+   ===================================================================================================== */
+const X_ROUTE = -132, Z_VIRAGE = -240, R_VIRAGE = 40, Z_PONT = -280, X_PONT = 92, DEMI_PONT = 4.6, EAU = .35;
+const deckY = x => 5.2 + 1.0 * (1 - (x / X_PONT) ** 2);
+const ROUTE = [];
+(function () {
+  const brut = [];
+  for (let z = 170; z > Z_VIRAGE; z -= .5) brut.push([X_ROUTE, z]);
+  for (let k = 0; k <= 120; k++) { const t = Math.PI + k / 120 * Math.PI / 2; brut.push([X_ROUTE + R_VIRAGE + R_VIRAGE * Math.cos(t), Z_VIRAGE + R_VIRAGE * Math.sin(t)]); }
+  for (let x = -X_PONT + .5; x < 420; x += .5) brut.push([x, Z_PONT]);
+  let acc = 0, cible = 0; const L = [];
+  for (let i = 1; i < brut.length; i++) { const a = brut[i - 1], b = brut[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    while (cible <= acc + d) { const t = (cible - acc) / d; L.push([mix(a[0], b[0], t), mix(a[1], b[1], t)]); cible += 1; } acc += d; }
+  for (let i = 0; i < L.length; i++) { const p = L[i], q = L[Math.min(L.length - 1, i + 1)], o = L[Math.max(0, i - 1)]; const tx = q[0] - o[0], tz = q[1] - o[1], n = Math.hypot(tx, tz);
+    ROUTE.push({ x: p[0], z: p[1], y: 0, tx: tx / n, tz: tz / n, pont: Math.abs(p[1] - Z_PONT) < .01 && Math.abs(p[0]) <= X_PONT }); }
+  // l'altitude : la rive à 3,7 m, la montée vers le pont dans le virage, le dos d'âne du pont, la descente sur l'autre rive
+  const iDeb = ROUTE.findIndex(p => p.pont), iFin = ROUTE.length - 1 - [...ROUTE].reverse().findIndex(p => p.pont);
+  ROUTE.forEach((p, i) => { p.y = p.pont ? deckY(p.x) : i < iDeb ? mix(3.7, 5.2, sst(iDeb - 85, iDeb, i)) : mix(5.2, 3.9, sst(iFin, iFin + 60, i)); });
+  ROUTE.iDeb = iDeb; ROUTE.iFin = iFin;
+})();
+const NR = ROUTE.length;
+const S_PONT = ROUTE.iDeb;                       // le mètre où l'on monte sur le pont
+const S_VIRAGE = ROUTE.findIndex(p => p.z <= Z_VIRAGE);
+// la séquence comparée : 45 m avant le virage, le virage, les premiers mètres du pont (≈ 13 s à 32 km/h)
+const CLIP = [S_VIRAGE - 45, S_PONT + 18];
+
+const GR = 12, grille = new Map();
+ROUTE.forEach((p, i) => { if (p.pont) return; const k = Math.floor(p.x / GR) + "," + Math.floor(p.z / GR); (grille.get(k) || grille.set(k, []).get(k)).push(i); });
+function proche(x, z, portee = 3) {   // la route la plus proche (le pont ne compte pas : il ne vote pas pour le terrain)
+  const cx = Math.floor(x / GR), cz = Math.floor(z / GR); let best = 1e9, bi = -1;
+  for (let a = -portee; a <= portee; a++) for (let b = -portee; b <= portee; b++) { const L = grille.get((cx + a) + "," + (cz + b)); if (!L) continue;
+    for (const i of L) { const p = ROUTE[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) { best = d; bi = i; } } }
+  return bi < 0 ? { d: 1e9, i: -1, y: 0 } : { d: Math.sqrt(best), i: bi, y: ROUTE[bi].y };
+}
+function relief(x, z) {
+  const ax = Math.abs(x);
+  if (ax < 74) return -1.4 + .4 * bruit(x / 20, z / 30);
+  const berge = mix(-1.4, 3.4, sst(74, 89, ax + 2 * (bruit(z / 40, x > 0 ? 3 : 7) - .5)));
+  if (ax < 89) return berge;
+  const ouest = x < 0;
+  let h = 3.4 + 1.6 * fbm(x / 140, z / 140, 3) - .8;
+  h += ouest ? 26 * sst(330, 900, -x) * (.5 + fbm(x / 260, z / 260, 3)) : 80 * sst(420, 1100, x) * (.4 + fbm(x / 300, z / 300, 3));
+  return Math.max(berge, h);
+}
+const ADOU = 18;
+function hSol(x, z) { const h = relief(x, z), r = proche(x, z); if (r.d > ADOU + 2) return h; return mix(r.y - .3, h, sst(5.5, ADOU, r.d)); }
+
+/* ---------- le moteur de la page ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+renderer.debug.checkShaderErrors = false;
+const DPR = Math.min(window.devicePixelRatio || 1, 1080 / Math.max(1, Math.min(innerWidth, innerHeight)) * 1.0001, 2);
+renderer.setPixelRatio(DPR); renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+const canvas = renderer.domElement;
+const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, .3, 6500);
+const monde = new THREE.Scene();
+const rt = new THREE.WebGLRenderTarget(16, 16, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, stencilBuffer: false });
+if (S.encre) { rt.depthTexture = new THREE.DepthTexture(); rt.depthTexture.type = THREE.UnsignedIntType; }   // D : la passe d'image lit la profondeur pour encrer
+function taille() { renderer.setSize(innerWidth, innerHeight);
+  const h = Math.min(H_MONDE, Math.round(innerHeight * DPR)), w = Math.round(h * innerWidth / innerHeight);
+  rt.setSize(w, h); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", taille); taille();
+
+function materiauMonde(densite) {
+  const b = S.basse;
+  return new THREE.ShaderMaterial({
+    uniforms: { uSol: { value: SOL }, uBrume: { value: v3(hex(S.brume)) }, uLueur: { value: v3(C.sun) }, uK: { value: S.lueur }, uD: { value: densite },
+      uBasse: { value: v3(hex(b[0])) }, uBH: { value: b[1] }, uBK: { value: b[2] }, uBF: { value: b[3] } },
+    vertexShader: `attribute vec3 teinte; uniform vec3 uSol, uBrume, uLueur, uBasse; uniform float uK, uD, uBH, uBK, uBF; varying vec3 vC;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.); vec3 d = w.xyz - cameraPosition; float L = length(d);
+        float f = 1. - exp(-L * uD);
+        float g = pow(max(dot(d / L, uSol), 0.), 5.) * uK;
+        vec3 b = mix(uBrume, uLueur, min(g, 1.));
+        float basse = uBF * exp(-max(w.y - uBH, 0.) * uBK) * smoothstep(20., 300., L);
+        vC = mix(mix(teinte, b, f), uBasse, min(basse, .8));
+        gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `precision mediump float; varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.); }`,
+  });
+}
+const MAT = materiauMonde(S.densite), MAT_LOIN = materiauMonde(S.densite * .16);
+
+/* Les sacs : triangles en vrac, rangés par tuile de 128 m, la lumière cuite par facette. */
+const TUILE = 128, sacs = new Map();
+function sac(x, z) { const k = Math.floor(x / TUILE) + "," + Math.floor(z / TUILE); let s = sacs.get(k); if (!s) sacs.set(k, s = { p: [], c: [] }); return s; }
+let NB_TRI = 0;
+function face(A, B, Cc, base, ao = 1, plein = false) {   // un triangle (A, B, C dans le sens direct vu de dehors) ; plein = couleur sans lumière (une vitre allumée)
+  const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = Cc[0] - A[0], vy = Cc[1] - A[1], vz = Cc[2] - A[2];
+  let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const n = Math.hypot(nx, ny, nz) || 1; nx /= n; ny /= n; nz /= n;
+  const c = plein ? base : cuire(base, nx, ny, nz, ao), s = sac((A[0] + B[0] + Cc[0]) / 3, (A[2] + B[2] + Cc[2]) / 3);
+  s.p.push(...A, ...B, ...Cc); s.c.push(...c, ...c, ...c); NB_TRI++;
+}
+const quad = (A, B, Cc, D, base, ao, plein) => { face(A, B, Cc, base, ao, plein); face(A, Cc, D, base, ao, plein); };   // A B C D dans le sens direct
+
+/* Une boîte orientée : centre au sol (x, y, z), largeur w (le long de son x local), hauteur h, profondeur d, tournée de rot autour de y. */
+function boite(x, y, z, w, h, d, rot, col, o = {}) {
+  const c = Math.cos(rot), s = Math.sin(rot), P3 = (lx, ly, lz) => [x + lx * c + lz * s, y + ly, z - lx * s + lz * c];
+  const a = w / 2, e = d / 2, base = coul(col), ao = o.ao || 1;
+  const v = [P3(-a, 0, -e), P3(a, 0, -e), P3(a, 0, e), P3(-a, 0, e), P3(-a, h, -e), P3(a, h, -e), P3(a, h, e), P3(-a, h, e)];
+  const F = [[3, 2, 6, 7], [1, 0, 4, 5], [2, 1, 5, 6], [0, 3, 7, 4], [7, 6, 5, 4]];
+  if (o.dessous) F.push([0, 1, 2, 3]);
+  for (const f of F) quad(v[f[0]], v[f[1]], v[f[2]], v[f[3]], base, ao, o.plein);
+}
+/* Un toit à deux pans, faîtage le long du z local. */
+function toit(x, y, z, w, h, d, rot, col, deb = .5) {
+  const c = Math.cos(rot), s = Math.sin(rot), P3 = (lx, ly, lz) => [x + lx * c + lz * s, y + ly, z - lx * s + lz * c];
+  const a = w / 2 + deb, e = d / 2 + deb * .6, base = coul(col);
+  const g0 = P3(-a, -deb * .35, -e), g1 = P3(-a, -deb * .35, e), d0 = P3(a, -deb * .35, -e), d1 = P3(a, -deb * .35, e), f0 = P3(0, h, -e), f1 = P3(0, h, e);
+  quad(g0, g1, f1, f0, base); quad(d1, d0, f0, f1, base);
+  const m = coul("crepi1"), pg0 = P3(-w / 2, 0, -d / 2), pd0 = P3(w / 2, 0, -d / 2), pf0 = P3(0, h, -d / 2), pg1 = P3(-w / 2, 0, d / 2), pd1 = P3(w / 2, 0, d / 2), pf1 = P3(0, h, d / 2);
+  face(pd0, pg0, pf0, m); face(pg1, pd1, pf1, m);   // les pignons
+  quad(g1, g0, d0, d1, mulc(base, .55));   // le dessous du débord
+}
+
+/* Les modèles en pièces (géométries three à facettes) posés en vrac. tache : une tache de couleur par facette (l'écorce du platane). */
+function modele(pieces) {
+  const L = []; let hmax = 0;
+  for (const [g, col, ao = 1, tache = 0] of pieces) { const geo = g.index ? g.toNonIndexed() : g; const a = geo.attributes.position.array; for (let i = 1; i < a.length; i += 3) hmax = Math.max(hmax, a[i]); L.push({ a: Float32Array.from(a), col, ao, tache }); }
+  return { pieces: L, h: hmax };
+}
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+let NB_OBJ = 0;
+function poser(mod, x, y, z, rot = 0, ech = 1, teinte = 1, sx = 1, sz = 1) {
+  NB_OBJ++;
+  _m.compose(_v.set(x, y, z), _q.setFromEuler(_e.set(0, rot, 0)), _s.set(ech * sx, ech, ech * sz));
+  const e = _m.elements, aoH = mod.h * .4;
+  for (const pc of mod.pieces) {
+    const a = pc.a, base = mulc(coul(pc.col), teinte), b2 = pc.tache ? coul(pc.tache) : null;
+    for (let i = 0; i < a.length; i += 9) {
+      const P3 = [];
+      for (let j = 0; j < 9; j += 3) { const px = a[i + j], py = a[i + j + 1], pz = a[i + j + 2];
+        P3.push([e[0] * px + e[4] * py + e[8] * pz + e[12], e[1] * px + e[5] * py + e[9] * pz + e[13], e[2] * px + e[6] * py + e[10] * pz + e[14], py]); }
+      const bc = b2 && h2(i, NB_OBJ) < .45 ? b2 : base;
+      const ux = P3[1][0] - P3[0][0], uy = P3[1][1] - P3[0][1], uz = P3[1][2] - P3[0][2], vx = P3[2][0] - P3[0][0], vy = P3[2][1] - P3[0][1], vz = P3[2][2] - P3[0][2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const n = Math.hypot(nx, ny, nz) || 1; nx /= n; ny /= n; nz /= n;
+      const s = sac(P3[0][0], P3[0][2]);
+      const yM = (P3[0][3] + P3[1][3] + P3[2][3]) / 3, ao = pc.ao < 1 ? mix(pc.ao, 1, sst(0, aoH, yM)) : 1;   // une couleur par facette : des aplats nets
+      const c = cuire(bc, nx, ny, nz, ao);
+      for (const q of P3) { s.p.push(q[0], q[1], q[2]); s.c.push(c[0], c[1], c[2]); }
+      NB_TRI++;
+    }
+  }
+}
+const G = {
+  cyl: (r1, r2, h, n = 6, y = 0) => new THREE.CylinderGeometry(r2, r1, h, n, 1).translate(0, y + h / 2, 0),
+  boule: (r, y, sx = 1, sy = 1, sz = 1, dx = 0, dz = 0, det = 1) => new THREE.IcosahedronGeometry(r, det).scale(sx, sy, sz).translate(dx, y, dz),
+  entre: (A, B, r1, r2, n = 6) => {   // un cylindre d'un point à l'autre (une branche)
+    const d = new THREE.Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2]), L = d.length();
+    const g = new THREE.CylinderGeometry(r2, r1, L, n, 1).translate(0, L / 2, 0);
+    g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()))); return g.translate(A[0], A[1], A[2]); },
+  fuseau: (r, h, y, n = 7) => { const pts = []; for (let k = 0; k <= 8; k++) { const t = k / 8; pts.push(new THREE.Vector2(r * Math.pow(Math.sin(Math.PI * Math.min(.98, t * .92 + .04)), .75) * (1 - .25 * t), y + h * t)); }
+    pts.push(new THREE.Vector2(0.001, y + h * 1.02)); return new THREE.LatheGeometry(pts, n); },
+};
+
+/* ---------- les arbres : deux familles bien assemblées (le feuillage touche toujours les branches, les branches sortent du tronc) ---------- */
+function platane(v) {   // tronc clair tacheté, trois maîtresses branches qui sortent à 3,4 m, houppier en grappe posé sur leurs bouts
+  const L = [[G.cyl(.4, .3, 3.6, 7), "tronc", .55, "tronc2"]];
+  const bouts = [];
+  for (let k = 0; k < 3; k++) { const a = k * 2.1 + v * 1.3, B = [Math.cos(a) * 1.7, 5.5 + .4 * (k % 2), Math.sin(a) * 1.7];
+    L.push([G.entre([0, 3.1, 0], B, .26, .16, 5), "tronc", .75, "tronc2"]); bouts.push(B); }   // chaque branche finit DANS une boule de feuillage
+  L.push([G.boule(3.6, 8.0, 1.15, .8, 1.1, 0, 0), "platane", .9]);
+  for (const [i, B] of bouts.entries()) L.push([G.boule(2.7 + .3 * (i % 2), B[1] + .6, 1.1, .85, 1.1, B[0] * 1.3, B[2] * 1.3), i % 2 ? "platane2" : "platane", .8]);
+  for (let k = 0; k < 3; k++) { const a = k * 2.1 + v * 1.3 + 1.05; L.push([G.boule(2.3, 5.9, 1.15, .72, 1.1, Math.cos(a) * 2.5, Math.sin(a) * 2.5), "platane", .7]); }
+  return modele(L);
+}
+function peuplier(v) {   // peuplier d'Italie : le bas du tronc visible, une flamme élancée et deux bosses qui cassent la symétrie
+  return modele([[G.cyl(.24, .18, 2.4, 6), "tronc2", .6], [G.fuseau(1.75, 15.5, 1.6, 7), "peuplier", .75],
+    [G.boule(1.2, 6 + v * 2, .9, 2.4, .9, .7, .2), "peuplier2", .8], [G.boule(1.0, 10 + v * 1.5, .8, 2.2, .8, -.55, -.3), "peuplier2", .85]]);
+}
+function saule(v) {   // le saule du bord de l'eau : une boule argentée qui retombe, posée sur un tronc court et penché
+  return modele([[G.entre([0, 0, 0], [.6, 2.2, .2], .32, .24, 6), "tronc", .55], [G.boule(3.1, 4.2, 1.2, .85, 1.1, .6, .2), "saule", .8],
+    [G.boule(2.3, 3.0, 1.2, .9, 1.1, 1.9 + v, .8), "saule", .7], [G.boule(2.2, 3.2, 1.1, .9, 1.2, -.8, -1.4), "saule", .7]]);
+}
+const M = {
+  platanes: [0, 1, 2].map(platane), peupliers: [0, 1].map(peuplier), saules: [0, 1].map(saule),
+  buisson: modele([[G.boule(1.5, 1.0, 1.3, .8, 1.1), "buisson", .6], [G.boule(1.1, 1.5, 1.1, .8, 1, .9, .4), "buisson", .7]]),
+  lampadaire: modele([[G.cyl(.09, .06, 3.6, 6), "fer", 1], [G.cyl(.16, .16, .25, 6), "fer", 1], [G.cyl(.05, .05, .7, 4, 3.55).rotateZ(.0), "fer", 1],
+    [G.cyl(.16, .22, .42, 6, 3.95), "vitre", 1], [G.cyl(.26, .02, .22, 6, 4.36), "fer", 1]]),
+  borne: modele([[new THREE.BoxGeometry(.42, .62, .22).translate(0, .31, 0), "cadre", .8], [new THREE.CylinderGeometry(.21, .21, .22, 6).rotateX(Math.PI / 2).translate(0, .62, 0), "fleur1", 1]]),
+  banc: modele([[new THREE.BoxGeometry(1.8, .08, .45).translate(0, .45, 0), "bois", 1], [new THREE.BoxGeometry(1.8, .4, .06).translate(0, .75, -.22), "bois", 1],
+    [new THREE.BoxGeometry(.08, .45, .4).translate(-.8, .22, 0), "fer", 1], [new THREE.BoxGeometry(.08, .45, .4).translate(.8, .22, 0), "fer", 1]]),
+  table: modele([[G.cyl(.04, .04, .72, 5), "fer", 1], [G.cyl(.35, .35, .04, 10, .72), "table", 1]]),
+  chaise: modele([[new THREE.BoxGeometry(.42, .05, .42).translate(0, .45, 0), "table", 1], [new THREE.BoxGeometry(.42, .45, .04).translate(0, .7, -.2), "table", 1],
+    [G.cyl(.02, .02, .45, 4).translate(-.18, 0, -.18), "fer", 1], [G.cyl(.02, .02, .45, 4).translate(.18, 0, .18), "fer", 1]]),
+  pot: modele([[G.cyl(.22, .28, .4, 6), "terre", 1], [G.boule(.36, .55, 1, .8, 1, 0, 0, 0), "fleur1", 1], [G.boule(.25, .6, 1, .8, 1, .2, .1, 0), "buisson", 1]]),
+  borneRive: modele([[G.cyl(.18, .14, .7, 6), "pierreS", .8]]),
+};
+
+/* ---------- le terrain (maillage de 6 m aux sommets partagés) ---------- */
+const X0 = -720, X1 = 720, Z0 = -1000, Z1 = 360, PAS = 6, NX = Math.round((X1 - X0) / PAS) + 1, NZ = Math.round((Z1 - Z0) / PAS) + 1;
+const HT = new Float32Array(NX * NZ), DR = new Float32Array(NX * NZ);
+for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X0 + i * PAS, z = Z0 + j * PAS, r = proche(x, z); DR[j * NX + i] = r.d;
+  HT[j * NX + i] = r.d > ADOU + 2 ? relief(x, z) : mix(r.y - .3, relief(x, z), sst(5.5, ADOU, r.d)); }
+const hAt = (i, j) => HT[Math.min(NZ - 1, Math.max(0, j)) * NX + Math.min(NX - 1, Math.max(0, i))];
+function hTerrain(x, z) { const fx = (x - X0) / PAS, fz = (z - Z0) / PAS, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+  return u + v < 1 ? hAt(i, j) + (hAt(i + 1, j) - hAt(i, j)) * u + (hAt(i, j + 1) - hAt(i, j)) * v
+                   : hAt(i + 1, j + 1) + (hAt(i, j + 1) - hAt(i + 1, j + 1)) * (1 - u) + (hAt(i + 1, j) - hAt(i + 1, j + 1)) * (1 - v); }
+function couleurSol(x, z, y, ny, d) {
+  const n1 = fbm(x / 45, z / 45, 2), n2 = bruit(x / 11, z / 11);
+  const doux = S.lumiere === "douce";
+  let c = doux ? mixc(PAL.herbe, PAL.herbe2, n1) : (n1 > .55 ? PAL.herbe2 : PAL.herbe);
+  if (Math.abs(x) > 140 && fbm(x / 120 + 4, z / 120, 2) > .56) c = PAL.pre;                                   // des prés fauchés au loin
+  if (doux) c = mulc(c, .93 + .1 * n2);
+  if (y < 1.6) c = doux ? mixc(c, PAL.sable, sst(1.6, .6, y)) : (y < 1.1 ? PAL.sable : c);                // la grève de sable au bord de l'eau
+  if (y < 1.6 && ny < .9) c = doux ? mixc(c, PAL.terre, .5) : PAL.terre;                                   // la berge raide
+  if (d < 5.2) c = PAL.verge;
+  return c;
+}
+(function () {
+  const N = 24;
+  for (let tj = 0; tj < NZ - 1; tj += N) for (let ti = 0; ti < NX - 1; ti += N) {
+    const pos = [], col = [], idx = [], nI = Math.min(N, NX - 1 - ti), nJ = Math.min(N, NZ - 1 - tj);
+    for (let j = 0; j <= nJ; j++) for (let i = 0; i <= nI; i++) {
+      const gi = ti + i, gj = tj + j, x = X0 + gi * PAS, z = Z0 + gj * PAS, y = hAt(gi, gj);
+      const nx = hAt(gi - 1, gj) - hAt(gi + 1, gj), nz = hAt(gi, gj - 1) - hAt(gi, gj + 1), ny = 2 * PAS, n = Math.hypot(nx, ny, nz);
+      pos.push(x, y, z);
+      const c = cuire(couleurSol(x, z, y, ny / n, DR[gj * NX + gi]), nx / n, ny / n, nz / n, 1);
+      col.push(c[0], c[1], c[2]);
+    }
+    for (let j = 0; j < nJ; j++) for (let i = 0; i < nI; i++) { const a = j * (nI + 1) + i; idx.push(a, a + nI + 1, a + 1, a + 1, a + nI + 1, a + nI + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    g.computeBoundingSphere(); monde.add(new THREE.Mesh(g, MAT));
+  }
+})();
+
+/* ---------- la route de la rive (bandes de 2 m ; marquage français : rives continues, axe 3 m / 10 m) ---------- */
+(function () {
+  const prof = [[-6.5, -1.2, "verge"], [-4.4, -.16, "verge"], [-3.7, -.03, "gravier"], [-3.15, .03, "route"], [3.15, .03, "route"], [3.7, -.03, "gravier"], [4.4, -.16, "verge"], [6.5, -1.2, "verge"]];
+  const lc = coul("ligne");
+  for (let i0 = 0; i0 < NR - 2; i0 += 2) {
+    const A = ROUTE[i0], B = ROUTE[i0 + 2]; if (A.pont && B.pont) continue;
+    const nA = [-A.tz, A.tx], nB = [-B.tz, B.tx], tache = S.lumiere === "douce" ? .95 + .07 * h2(i0 >> 3, 77) : 1;
+    for (let k = 0; k < prof.length - 1; k++) {
+      const [o0, h0, t0] = prof[k], [o1, h1] = prof[k + 1];
+      const pA0 = [A.x + nA[0] * o0, A.y + h0, A.z + nA[1] * o0], pA1 = [A.x + nA[0] * o1, A.y + h1, A.z + nA[1] * o1];
+      const pB0 = [B.x + nB[0] * o0, B.y + h0, B.z + nB[1] * o0], pB1 = [B.x + nB[0] * o1, B.y + h1, B.z + nB[1] * o1];
+      quad(pA0, pA1, pB1, pB0, mulc(coul(t0), t0 === "route" ? tache : 1));
+    }
+    const bande = (o, w) => { const q = [[A, nA], [B, nB]].map(([p, n]) => [[p.x + n[0] * (o - w), p.y + .06, p.z + n[1] * (o - w)], [p.x + n[0] * (o + w), p.y + .06, p.z + n[1] * (o + w)]]);
+      quad(q[0][0], q[0][1], q[1][1], q[1][0], lc); };
+    bande(-2.95, .075); bande(2.95, .075);
+    if (A.z > Z_VIRAGE + 4 && A.z < 165) { const t = [[A, nA], [B, nB]].map(([p, n]) => [[p.x + n[0] * -9.6, p.y + .14, p.z + n[1] * -9.6], [p.x + n[0] * -6.4, p.y + .14, p.z + n[1] * -6.4]]);   // le trottoir du bourg, devant les façades
+      quad(t[0][0], t[0][1], t[1][1], t[1][0], coul("trottoir"));
+      quad([t[0][1][0], A.y - .5, t[0][1][2]], [t[1][1][0], B.y - .5, t[1][1][2]], t[1][1], t[0][1], coul("pierreS")); }   // la bordure
+    if (i0 % 13 < 3) bande(0, .06);
+  }
+})();
+
+/* ---------- le pont de pierre : sept arches, piles à avant-becs, voussoirs, bandeau, parapet continu qui suit le dos d'âne ---------- */
+(function () {
+  const NA = 7, PILE = 3.4, XA = 84, SPRING = 1.0, FLECHE = 4.0;
+  const portee = (2 * XA - (NA - 1) * PILE) / NA, arches = [];
+  for (let k = 0; k < NA; k++) { const x0 = -XA + k * (portee + PILE); arches.push([x0, x0 + portee]); }
+  const archeDe = x => arches.find(([a, b]) => x > a && x < b);
+  const bas = x => { if (Math.abs(x) >= XA) return -2; const a = archeDe(x); if (!a) return SPRING; const u = (x - (a[0] + a[1]) / 2) / ((a[1] - a[0]) / 2); return SPRING + FLECHE * Math.sqrt(Math.max(0, 1 - u * u)); };
+  const haut = x => deckY(x) - .35;   // le dessus du mur, sous le bandeau
+  // les abscisses : tous les 0,6 m, plus les bords exacts des arches (doublés pour un bord net)
+  const xs = []; for (let x = -X_PONT; x <= X_PONT; x += .6) xs.push(x);
+  for (const [a, b] of arches) xs.push(a, b); xs.push(-XA, XA); xs.sort((p, q) => p - q);
+  const pierre = coul("pierre"), voussoir = coul("pierre2"), pierreS = coul("pierreS");
+  for (const zf of [Z_PONT + DEMI_PONT, Z_PONT - DEMI_PONT]) {   // la face sud (vers nous), puis la face nord
+    const sud = zf > Z_PONT, P3 = (x, y) => [x, y, zf];
+    for (let i = 0; i < xs.length - 1; i++) {
+      const xa = xs[i], xb = xs[i + 1]; if (xb - xa < 1e-4) continue; const xm = (xa + xb) / 2;
+      let ba = bas(xa + 1e-3), bb = bas(xb - 1e-3); const ta = haut(xa), tb = haut(xb);
+      const dansArche = !!archeDe(xm);
+      if (dansArche) {   // l'anneau de voussoirs : une bande claire de 0,8 m au-dessus de l'intrados, en blocs alternés
+        const k = Math.floor((xm + 200) / 1.3), vc = S.lumiere === "douce" ? mulc(voussoir, k % 2 ? 1 : .94) : (k % 2 ? voussoir : mixc(voussoir, pierre, .45));
+        const pa = [P3(xa, ba), P3(xb, bb), P3(xb, bb + .8), P3(xa, ba + .8)];
+        if (sud) quad(pa[0], pa[1], pa[2], pa[3], vc); else quad(pa[1], pa[0], pa[3], pa[2], vc);
+        ba += .8; bb += .8;
+      }
+      const pa = [P3(xa, ba), P3(xb, bb), P3(xb, tb), P3(xa, ta)];
+      const c = S.lumiere === "douce" ? mulc(pierre, .96 + .06 * h2(Math.floor(xm / 2.3), 3)) : pierre;
+      if (sud) quad(pa[0], pa[1], pa[2], pa[3], c); else quad(pa[1], pa[0], pa[3], pa[2], c);
+    }
+  }
+  // l'intrados (le dessous des voûtes)
+  for (const [a, b] of arches) for (let x = a; x < b - .01; x += .6) { const x2 = Math.min(b, x + .6), y1 = bas(x + 1e-3), y2 = bas(x2 - 1e-3);
+    quad([x, y1, Z_PONT - DEMI_PONT], [x2, y2, Z_PONT - DEMI_PONT], [x2, y2, Z_PONT + DEMI_PONT], [x, y1, Z_PONT + DEMI_PONT], mulc(pierreS, .9), .8); }
+  // les piles et leurs avant-becs (en amont, au sud, l'eau arrive vers nous : la rivière coule vers le nord)
+  for (let k = 1; k < NA; k++) { const xc = arches[k][0] - PILE / 2;
+    boite(xc, -2, Z_PONT, PILE, SPRING + 2, DEMI_PONT * 2, 0, "pierre");
+    for (const sens of [1, -1]) {   // l'avant-bec : un prisme triangulaire, coiffé d'un chapeau de pierre en pyramide
+      const z0 = Z_PONT + sens * DEMI_PONT, yH = SPRING + .9, F3 = (A, B, Cc, col) => sens > 0 ? face(A, B, Cc, col) : face(A, Cc, B, col);
+      const Q4 = (A, B, Cc, D, col) => { F3(A, B, Cc, col); F3(A, Cc, D, col); };
+      const g0 = [xc - PILE / 2, -2, z0], d0 = [xc + PILE / 2, -2, z0], p0 = [xc, -2, z0 + sens * 2.6];
+      const g1 = [xc - PILE / 2, yH, z0], d1 = [xc + PILE / 2, yH, z0], p1 = [xc, yH, z0 + sens * 2.6], som = [xc, yH + 1.3, z0];
+      Q4(g0, p0, p1, g1, pierre); Q4(p0, d0, d1, p1, pierre); F3(g1, p1, som, pierreS); F3(p1, d1, som, pierreS); } }
+  // le bandeau (une moulure qui court sous le parapet) et le parapet continu, avec sa couvertine
+  const long = (zc, z0, z1, y0f, y1f, col, dessus) => { for (let i = 0; i < xs.length - 1; i += 1) { const xa = xs[i], xb = xs[i + 1]; if (xb - xa < 1e-4) continue;
+      const a0 = y0f(xa), a1 = y1f(xa), b0 = y0f(xb), b1 = y1f(xb);
+      quad([xa, a0, z1], [xb, b0, z1], [xb, b1, z1], [xa, a1, z1], col); quad([xb, b0, z0], [xa, a0, z0], [xa, a1, z0], [xb, b1, z0], col);
+      if (dessus) quad([xa, a1, z1], [xb, b1, z1], [xb, b1, z0], [xa, a1, z0], col); } };
+  for (const s of [1, -1]) { const zf = Z_PONT + s * DEMI_PONT, o = (a, b) => s > 0 ? [Z_PONT + s * a, Z_PONT + s * b] : [Z_PONT + s * b, Z_PONT + s * a];
+    const [b0, b1] = o(DEMI_PONT - .3, DEMI_PONT + .22); long(0, b0, b1, x => haut(x) - .05, x => haut(x) + .3, coul("pierre2"), true);
+    const [p0, p1] = o(DEMI_PONT - .48, DEMI_PONT); long(0, p0, p1, x => deckY(x) + .1, x => deckY(x) + 1.05, pierre, false);
+    const [c0, c1] = o(DEMI_PONT - .56, DEMI_PONT + .08); long(0, c0, c1, x => deckY(x) + 1.05, x => deckY(x) + 1.2, coul("pierreS"), true);
+    for (let k = 1; k < NA; k++) { const xc = arches[k][0] - PILE / 2;   // les refuges au-dessus des piles, et leur lampadaire
+      boite(xc, deckY(xc) - .4, zf + s * .25, 2.4, 1.65, .5, 0, "pierre");
+      poser(M.lampadaire, xc, deckY(xc) + 1.25, zf - s * .25, 0, 1, 1); }
+    for (const xe of [-X_PONT - .5, X_PONT + .5]) boite(xe, deckY(xe) - .3, zf - s * .2, 1.0, 1.9, .9, 0, "pierre2");   // les piliers des deux bouts
+  }
+  // le tablier : chaussée, trottoirs ; et les culées qui descendent dans la berge
+  for (let i = 0; i < xs.length - 1; i++) { const xa = xs[i], xb = xs[i + 1]; if (xb - xa < 1e-4) continue; const ya = deckY(xa), yb = deckY(xb);
+    quad([xa, ya, Z_PONT + 3.15], [xb, yb, Z_PONT + 3.15], [xb, yb, Z_PONT - 3.15], [xa, ya, Z_PONT - 3.15], coul("route"));
+    for (const s of [1, -1]) { const z0 = Z_PONT + s * 3.15, z1 = Z_PONT + s * (DEMI_PONT - .45), y = .16;
+      const A = [xa, ya + y, z0], B = [xb, yb + y, z0], Cc = [xb, yb + y, z1], D = [xa, ya + y, z1];
+      if (s > 0) quad(A, D, Cc, B, coul("trottoir")); else quad(A, B, Cc, D, coul("trottoir"));
+      if (s < 0) quad([xb, yb, z0], [xb, yb + y, z0], [xa, ya + y, z0], [xa, ya, z0], coul("trottoir")); else quad([xa, ya, z0], [xa, ya + y, z0], [xb, yb + y, z0], [xb, yb, z0], coul("trottoir")); }
+    if (Math.floor((xa + 200) / 3) % 4 === 0) quad([xa, ya + .05, Z_PONT + .06], [xb, yb + .05, Z_PONT + .06], [xb, yb + .05, Z_PONT - .06], [xa, ya + .05, Z_PONT - .06], coul("ligne")); }
+  for (const s of [-1, 1]) boite(s * (XA + 4.5), -2.5, Z_PONT, 9.5, deckY(XA) + 2.2, DEMI_PONT * 2 + .6, 0, "pierre");
+})();
+
+/* ---------- les maisons du bourg : des façades habitées (fenêtres encadrées, volets, appuis fleuris, porte, une lampe allumée) ---------- */
+function maison(x, z, w, d, etages, rot, o = {}) {
+  const hEt = 3.0, h = etages * hEt + .4, c = Math.cos(rot), s = Math.sin(rot), y = hTerrain(x, z) - .4;
+  boite(x, y, z, w, h + .4, d, rot, o.crepi || "crepi1", { ao: .82 });
+  boite(x, y, z, w + .1, .55, d + .1, rot, "pierreS");   // le soubassement
+  toit(x, y + h + .4, z, d, 2.6 + d * .12, w, rot + Math.PI / 2, o.toit || "tuile", .45);
+  boite(x + (-w * .25) * c, y + h + .4, z - (-w * .25) * s, .7, 2.9 + d * .12, .7, rot, "crepi4");   // la cheminée
+  // la façade (vers +x local tourné : on dessine sur la face « devant » = +z local de la boîte, tournée vers la route)
+  const F = (lx, ly, dz = 0) => [x + lx * c + (d / 2 + .02 + dz) * s, y + ly, z - lx * s + (d / 2 + .02 + dz) * c];
+  const plaque = (lx0, ly0, lx1, ly1, col, dz = 0, plein = false) => quad(F(lx0, ly0, dz), F(lx1, ly0, dz), F(lx1, ly1, dz), F(lx0, ly1, dz), coul(col), 1, plein);
+  const relief = (lx0, ly0, lx1, ly1, ep, col) => {   // une petite boîte collée à la façade (appui, linteau, bac à fleurs)
+    const lxm = (lx0 + lx1) / 2; boite(x + lxm * c + (d / 2 + ep / 2) * s, y + ly0, z - lxm * s + (d / 2 + ep / 2) * c, lx1 - lx0, ly1 - ly0, ep, rot, col); };
+  const nf = Math.max(2, Math.round(w / 3.2)), pasF = w / nf;
+  const volet = o.volet || "volet1";
+  for (let e = 0; e < etages; e++) for (let k = 0; k < nf; k++) {
+    const lx = -w / 2 + pasF * (k + .5), ly = e * hEt + .9 + .55;
+    if (e === 0 && k === (o.porte != null ? o.porte : Math.floor(nf / 2))) {   // la porte
+      plaque(lx - .55, .55, lx + .55, 2.65, "cadre", .01); plaque(lx - .45, .55, lx + .45, 2.55, o.couleurPorte || "porte", .03);
+      relief(lx - .7, 2.65, lx + .7, 2.85, .18, "pierre"); continue; }
+    if (o.vitrine && e === 0) {   // la vitrine du café
+      plaque(lx - 1.2, .7, lx + 1.2, 2.6, "cadre", .01); plaque(lx - 1.05, .82, lx + 1.05, 2.5, "vitre", .03);
+      plaque(lx - .95, .9, lx + .95, 1.4, "crepi2", .035, true); continue; }
+    const ouvert = h2(k * 7 + e, Math.floor(x)) < .75, allume = o.lampe === e * 10 + k;
+    plaque(lx - .65, ly - .1, lx + .65, ly + 1.75, "cadre", .01);
+    plaque(lx - .52, ly, lx + .52, ly + 1.62, allume ? [1, .86, .55] : "vitre", .03, allume);
+    if (!allume) plaque(lx - .52, ly + .9, lx + .52, ly + 1.62, "store2", .035);   // le rideau, à moitié tiré
+    plaque(lx - .03, ly, lx + .03, ly + 1.62, "cadre", .04);   // le meneau
+    if (ouvert) { plaque(lx - 1.28, ly - .05, lx - .68, ly + 1.7, volet, .05); plaque(lx + .68, ly - .05, lx + 1.28, ly + 1.7, volet, .05); }
+    relief(lx - .75, ly - .22, lx + .75, ly - .1, .22, "pierre");   // l'appui
+    if ((e > 0 || o.fleurs) && h2(k, e + Math.floor(z)) < .65) { relief(lx - .55, ly - .1, lx + .55, ly + .12, .26, "terre");
+      for (let f = 0; f < 5; f++) { const fx = lx - .45 + f * .225; relief(fx - .1, ly + .1, fx + .1, ly + .3, .24, f % 2 ? "fleur1" : (h2(f, k) < .5 ? "fleur2" : "buisson")); } }
+  }
+  return { F, y };
+}
+// la rangée de maisons à gauche de la rue (façades tournées vers l'est : au soleil du matin)
+(function () {
+  const crepis = ["crepi1", "crepi2", "crepi3", "crepi4", "crepi2", "crepi1", "crepi3"], volets = ["volet1", "volet2", "volet3"];
+  let z = 150, n = 0;
+  while (z > -205) { const w = 8 + h2(n, 1) * 5, et = 1 + (h2(n, 2) < .55 ? 1 : 0) + (h2(n, 9) < .15 ? 1 : 0), d = 9 + h2(n, 3) * 3;
+    if (h2(n, 4) < .14 && z < 100) { z -= 7; n++; continue; }   // une cour, un jardin
+    maison(X_ROUTE - 9.5 - d / 2, z - w / 2, w, d, et, Math.PI / 2, { crepi: crepis[n % 7], volet: volets[n % 3], fleurs: n % 2 === 0, lampe: n === 6 ? 11 : -1, toit: h2(n, 5) < .2 ? "ardoise" : h2(n, 6) < .5 ? "tuile" : "tuile2" });
+    z -= w + .2; n++; }
+  // le Café du Pont, au bout de la rue, là où elle tourne : store rayé, terrasse, tables, pots de fleurs
+  const cx = X_ROUTE - 13, cz = Z_PONT + 4, rotC = .64;   // la façade tournée vers le sud-est : vers qui arrive par la rue, et vers le soleil
+  const caf = maison(cx, cz, 13, 10, 2, rotC, { crepi: "crepi2", volet: "volet1", vitrine: true, porte: 1, fleurs: true, couleurPorte: "volet1", toit: "tuile" });
+  const c = Math.cos(rotC), s = Math.sin(rotC);
+  for (let k = 0; k < 9; k++) { const lx0 = -6 + k * 1.35, lx1 = lx0 + 1.35, A = caf.F(lx0, 3.0, 0), B = caf.F(lx1, 3.0, 0), Cc = caf.F(lx1, 2.45, 2.2), D = caf.F(lx0, 2.45, 2.2);
+    quad(D, Cc, B, A, coul(k % 2 ? "store1" : "store2")); quad(A, B, Cc, D, mulc(coul(k % 2 ? "store1" : "store2"), .7)); }
+  for (let k = 0; k < 3; k++) { const lx = -4 + k * 3.5, px = cx + lx * c + 8.2 * s, pz = cz - lx * s + 8.2 * c, py = hTerrain(px, pz) - .1;
+    poser(M.table, px, py, pz); poser(M.chaise, px + .55, py, pz + .2, 1.2); poser(M.chaise, px - .5, py, pz - .3, 4.0); }
+  for (const lx of [-6.8, 6.8]) { const px = cx + lx * c + 6 * s, pz = cz - lx * s + 6 * c; poser(M.pot, px, hTerrain(px, pz) - .05, pz, 0, 1.3); }
+  // l'enseigne : une petite image peinte (le seul objet texturé du décor)
+  const cv = document.createElement("canvas"); cv.width = 512; cv.height = 96; const g = cv.getContext("2d");
+  g.fillStyle = S.pal.store1 ? "#" + S.pal.vitre.toString(16).padStart(6, "0") : "#333"; g.fillRect(0, 0, 512, 96);
+  g.fillStyle = "#" + S.pal.cadre.toString(16).padStart(6, "0"); g.font = "bold 58px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("CAFÉ DU PONT", 256, 52);
+  const tx = new THREE.CanvasTexture(cv); tx.anisotropy = 4;
+  const ens = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), new THREE.MeshBasicMaterial({ map: tx, color: new THREE.Color(...mulc([1, 1, 1], S.lumiere === "douce" ? .95 : 1)) }));
+  const pe = caf.F(0, 3.55, .06); ens.position.set(pe[0], pe[1], pe[2]); ens.rotation.y = rotC; monde.add(ens);
+})();
+
+/* ---------- le peuplement : platanes du quai, ripisylve (peupliers, saules, buissons) qui cache la rivière jusqu'au virage ---------- */
+(function () {
+  for (let z = 120, k = 0; z > Z_VIRAGE + 26; z -= 12, k++) poser(M.platanes[k % 3], X_ROUTE + 7.2, hTerrain(X_ROUTE + 7.2, z) - .2, z, k * 1.7, .92 + .16 * h2(k, 8));
+  // la ripisylve, dense jusqu'à 6 m avant le virage, puis la rive se dégage (le pré, le banc, le pont)
+  for (let z = 150; z > Z_VIRAGE + 30; z -= 6.5) for (let r = 0; r < 3; r++) {
+    const x = -118 + r * 9 + (rnd() - .5) * 4, zz = z + (rnd() - .5) * 4, y = hTerrain(x, zz) - .2;
+    if (r === 1 || rnd() < .35) poser(M.peupliers[Math.floor(rnd() * 2)], x, y, zz, rnd() * 6, .85 + rnd() * .35);
+    else poser(M.saules[Math.floor(rnd() * 2)], x, y, zz, rnd() * 6, .8 + rnd() * .4); }
+  for (let z = 150; z > Z_VIRAGE + 28; z -= 3.4) { const x = -123 + rnd() * 16, zz = z + (rnd() - .5) * 2; poser(M.buisson, x, hTerrain(x, zz) - .2, zz, rnd() * 6, .9 + rnd() * .7); }
+  // la rive dégagée près du pont : un banc tourné vers l'eau, deux platanes, des bornes
+  poser(M.banc, -108, hTerrain(-108, -262), -262, Math.PI / 2 + .4, 1);
+  poser(M.platanes[1], -113, hTerrain(-113, -252) - .2, -252, 1, .85);
+  for (let k = 0; k < 6; k++) { const x = -91 - k * 1.8, z = Z_PONT + 7; poser(M.borneRive, x, hTerrain(x, z) - .1, z); }
+  poser(M.borne, X_ROUTE - 4.9, 3.6, 40, Math.PI / 2, 1);
+  // la rive est : la ripisylve et un quai planté
+  for (let z = 80; z > -800; z -= 7) { const x = 98 + rnd() * 18; if (Math.abs(z - Z_PONT) < 14) continue; poser(rnd() < .5 ? M.peupliers[Math.floor(rnd() * 2)] : M.saules[Math.floor(rnd() * 2)], x, hTerrain(x, z) - .2, z, rnd() * 6, .85 + rnd() * .4); }
+  for (let x = 108; x < 380; x += 11) for (const s of [-1, 1]) poser(M.platanes[Math.floor(x) % 3], x, hTerrain(x, Z_PONT + s * 7.5) - .2, Z_PONT + s * 7.5, x, .95);
+  // l'aval (au nord), loin : des peupliers en rangs, la silhouette des vallées de l'Allier
+  for (let k = 0; k < 160; k++) { const x = (rnd() < .5 ? -1 : 1) * (95 + rnd() * 420), z = -330 - rnd() * 600; if (proche(x, z).d < 12) continue;
+    poser(rnd() < .6 ? M.peupliers[Math.floor(rnd() * 2)] : M.platanes[Math.floor(rnd() * 3)], x, hTerrain(x, z) - .2, z, rnd() * 6, .9 + rnd() * .4); }
+  // derrière le bourg, des jardins et des haies
+  for (let k = 0; k < 120; k++) { const x = -175 - rnd() * 300, z = 160 - rnd() * 520; if (proche(x, z).d < 22) continue; poser(rnd() < .7 ? M.buisson : M.platanes[Math.floor(rnd() * 3)], x, hTerrain(x, z) - .2, z, rnd() * 6, .8 + rnd() * .6); }
+})();
+// la ville de l'autre rive : des toits serrés et un clocher, qui se découpent dans la lumière
+(function () {
+  for (let k = 0; k < 70; k++) { const x = 130 + rnd() * 330, z = Z_PONT - 30 - rnd() * 260; if (proche(x, z).d < 14) continue;
+    const w = 7 + rnd() * 6, d = 8 + rnd() * 4, h = 6 + Math.floor(rnd() * 3) * 3, y = hTerrain(x, z) - .4, r = rnd() < .5 ? 0 : Math.PI / 2;
+    boite(x, y, z, w, h, d, r, rnd() < .5 ? "ville" : "crepi2", { ao: .85 }); toit(x, y + h, z, d, 2.8, w, r + Math.PI / 2, rnd() < .7 ? "villeT" : "ardoise", .3); }
+  const ex = 240, ez = Z_PONT - 120, ey = hTerrain(ex, ez) - .5;
+  boite(ex, ey, ez, 12, 13, 26, 0, "ville"); toit(ex, ey + 13, ez, 12, 5, 26, 0, "ardoise", .3);
+  boite(ex, ey, ez + 15, 6, 26, 6, 0, "ville");
+  const fl = modele([[new THREE.ConeGeometry(4.2, 14, 8).translate(0, 7, 0), "ardoise", 1]]); poser(fl, ex, ey + 26, ez + 15, Math.PI / 8);
+})();
+for (const [, s] of sacs) { if (!s.p.length) continue;
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(s.c, 3)); g.computeBoundingSphere();
+  monde.add(new THREE.Mesh(g, MAT)); }
+
+/* ---------- le lointain : trois couronnes de relief (la Montagne bourbonnaise à l'est), de plus en plus pâles ---------- */
+(function () {
+  [[1300, 70, "loin1"], [2400, 190, "loin2"], [4300, 380, "loin3"]].forEach(([R, hautM, nom], k) => {
+    const pos = [], col = [], N = 300, base = coul(nom), brume = hex(S.brume);
+    for (let i = 0; i <= N; i++) {
+      const a = i / N * Math.PI * 2, x = Math.cos(a), z = Math.sin(a);
+      const est = .45 + .55 * sst(-.3, .8, x);
+      const crete = Math.pow(fbm(x * 1.7 + k * 5, z * 1.7 + k * 3.3, 4), 1.5) * 2.2 * est;
+      pos.push(x * R, 30 + hautM * crete, z * R, x * R, -80, z * R);
+      let ch = S.lumiere === "douce" ? mixc(base, [1, 1, 1], .08 * (2 - k)) : base;
+      ch = mixc(ch, hex(S.soleil), Math.max(0, x * SOL.x + z * SOL.z) * S.lueur * .22);
+      col.push(...ch, ...(S.lumiere === "douce" ? mixc(base, brume, .55) : ch));
+    }
+    const idx = []; for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, MAT_LOIN); m.frustumCulled = false; monde.add(m);
+  });
+  const nuages = [];   // quelques nuages plats, dorés par en dessous
+  for (let k = 0; k < 14; k++) { const a = rnd() * 6.283, R = 2400 + rnd() * 1600, y = 650 + rnd() * 450, base = hex(0xFBF5EC), dessous = S.pop ? hex(0xA8D4EE) : mixc(hex(S.soleil), hex(S.ombre), .35);
+    for (let b = 0; b < 4; b++) { const g = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(); const p = g.attributes.position.array, sx = 150 + rnd() * 200, sy = 20 + rnd() * 16, sz = 70 + rnd() * 60, dx = (b - 1.5) * sx * .6;
+      for (let i = 0; i < p.length; i += 3) { const yy = p[i + 1]; nuages.push([Math.cos(a) * R + p[i] * sx + dx * -Math.sin(a), y + yy * sy, Math.sin(a) * R + p[i + 2] * sz + dx * Math.cos(a), S.lumiere === "aplat" ? (yy > -.15 ? base : dessous) : mixc(dessous, base, sst(-.6, .6, yy))]); } } }
+  const pos = [], col = []; for (const q of nuages) { pos.push(q[0], q[1], q[2]); col.push(...q[3]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(col, 3));
+  const m = new THREE.Mesh(g, materiauMonde(S.densite * .05)); m.frustumCulled = false; monde.add(m);
+})();
+
+/* ---------- le ciel : un dégradé (en bandes pour C) et un soleil ---------- */
+const ciel = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false,
+  uniforms: { uH: { value: v3(hex(S.ciel[0])) }, uB: { value: v3(hex(S.ciel[1])) }, uS: { value: v3(C.sun) }, uSol: { value: SOL }, uK: { value: S.lueur }, uBr: { value: v3(hex(S.brume)) }, uN: { value: S.bandes }, uDisque: { value: S.disque } },
+  vertexShader: `varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }`,
+  fragmentShader: `precision mediump float; uniform vec3 uH, uB, uS, uSol, uBr; uniform float uK, uN, uDisque; varying vec3 vD;
+    void main() { vec3 d = normalize(vD); float y = d.y; float t = smoothstep(.0, .55, y);
+      if (uN > 0.) t = floor(t * uN + .5) / uN;
+      vec3 c = mix(uB, uH, t); c = mix(c, uBr, smoothstep(.06, -.03, y));
+      float s = max(dot(d, uSol), 0.);
+      float halo = pow(s, 8.) * .35 * uK;
+      if (uN > 0.) halo = (step(.975, s) * .12 + step(.994, s) * .18) * uK;
+      float r = .9996 - .00025 * (uDisque - 1.);
+      c += uS * (halo + pow(s, 90.) * .4 * min(uK * 2., 1.) + smoothstep(r - .0003, r, s) * 1.2);
+      gl_FragColor = vec4(c, 1.); }`,
+}));
+ciel.renderOrder = -1; ciel.frustumCulled = false; monde.add(ciel);
+
+/* ---------- l'Allier : un plan, la lumière du ciel et un chemin de soleil par pixel (hasard sans sinus) ; trois manières ---------- */
+const eau = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  uniforms: { uSol: { value: SOL }, uT: { value: 0 }, uP: { value: v3(hex(S.eau.prof)) }, uL: { value: v3(hex(S.eau.clair)) }, uS: { value: v3(C.sun) }, uBr: { value: v3(hex(S.brume)) }, uD: { value: S.densite }, uM: { value: S.eau.mode } },
+  vertexShader: `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `precision highp float; uniform vec3 uSol, uP, uL, uS, uBr; uniform float uT, uD, uM; varying vec3 vW;
+    float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+    void main() { vec3 d = vW - cameraPosition; float L = length(d); d /= L;
+      float fr = pow(1. - max(-d.y, 0.), 4.);
+      vec3 r = reflect(d, vec3(0., 1., 0.)); float s = max(dot(r, uSol), 0.);
+      vec2 q = vW.xz * vec2(1.4, .22); vec2 cel = floor(q + vec2(0., -uT * .35));   // des rides allongées dans le courant (vers le nord)
+      float h = h21(cel + floor(uT * 1.5) * 7.);
+      float bord = smoothstep(80., 70., abs(vW.x));
+      vec3 c;
+      if (uM < .5) { c = mix(uP, uL, fr * .8);
+        c += uS * (pow(s, 12.) * .6 + step(.92 - pow(s, 10.) * .3, h) * pow(s, 6.) * .9 * smoothstep(900., 60., L));
+      } else if (uM < 1.5) { c = mix(uP, uL, step(.35, fr) * .55 + step(.75, fr) * .3);   // B : trois tons, des traits clairs, un chemin de soleil en tirets
+        c = mix(c, uL * 1.08, step(.965, h) * smoothstep(500., 40., L) * .8);
+        c = mix(c, uS * 1.05, step(.55, pow(s, 6.)) * step(.5, h));
+      } else { c = mix(uP, uL, step(.5, fr));   // C : deux aplats, des tirets blancs francs, le soleil en éclats
+        c = mix(c, vec3(1.), step(.955, h) * smoothstep(420., 30., L));
+        c = mix(c, uS * 1.15, step(.5, pow(s, 5.)) * step(.42, h)); }
+      c = mix(c * .82, c, bord);
+      c = mix(c, mix(uBr, uS, pow(max(dot(d, uSol), 0.), 5.) * .8), 1. - exp(-L * uD * .8));
+      gl_FragColor = vec4(c, 1.); }`,
+}));
+eau.scale.set(170, 1, 2000); eau.position.set(0, EAU, -300); eau.frustumCulled = false; monde.add(eau);
+
+/* ---------- la vie : une yole du club d'aviron qui descend la rivière, des hirondelles ---------- */
+const yole = new THREE.Group(); (function () {
+  const m = (geo, c) => { const g = geo.toNonIndexed(); g.computeVertexNormals(); const n = g.attributes.position.count, col = new Float32Array(n * 3), k = cuire(coul(c), 0, 1, 0, 1);
+    for (let i = 0; i < n; i++) col.set(k, i * 3); g.setAttribute("teinte", new THREE.BufferAttribute(col, 3)); return new THREE.Mesh(g, MAT); };
+  yole.add(m(new THREE.BoxGeometry(.4, .18, 8).scale(1, 1, 1), "cadre"));
+  for (let k = 0; k < 2; k++) { const r = m(new THREE.BoxGeometry(.36, .55, .3).translate(0, .4, 0), k ? "store1" : "volet1"); r.position.z = -1 + k * 2; yole.add(r);
+    for (const s of [-1, 1]) { const ra = m(new THREE.BoxGeometry(3.2, .04, .06), "fer"); ra.position.set(s * 1.5, .2, -1 + k * 2); yole.add(ra); } }
+  yole.position.set(25, EAU + .05, -140); monde.add(yole);
+})();
+const oiseaux = (() => { const N = 9, g = new THREE.BufferGeometry(), p = new Float32Array(N * 9), c = new Float32Array(N * 9).fill(.18);
+  g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("teinte", new THREE.BufferAttribute(c, 3));
+  const m = new THREE.Mesh(g, materiauMonde(S.densite * .3)); m.frustumCulled = false; monde.add(m); return { N, g, p, d: [...Array(N)].map(() => [rnd() * 30, rnd() * 10, rnd() * 6.28]) }; })();
+function animerVie(t) {
+  yole.position.z = -60 - ((t * 3.2) % 420); yole.position.x = 25 + 6 * Math.cos(t * .05);
+  const { N, p, d } = oiseaux;
+  for (let k = 0; k < N; k++) { const [ox, oy, ph] = d[k], a = t * .35 + ph * .2, cx = -40 + Math.cos(a) * 55 + ox, cz = -250 + Math.sin(a * 1.3) * 45, cy = 22 + oy + 2 * Math.cos(t * 1.7 + ph);
+    const ail = .7 * Math.cos(t * 9 + ph), dx = -Math.sin(a), dz = Math.cos(a * 1.3);
+    p.set([cx - dz * .9, cy + ail, cz + dx * .9, cx + dx * .5, cy, cz + dz * .5, cx + dz * .9, cy + ail, cz - dx * .9], k * 9); }
+  oiseaux.g.attributes.position.needsUpdate = true;
+}
+
+/* ---------- l'ombre du coureur : une tache douce ---------- */
+const ombre = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, uniforms: { uC: { value: v3(mulc(hex(S.ombre), STYLE === "A" ? .3 : .55)) }, uA: { value: STYLE === "C" || S.cel ? (S.pop ? .62 : .5) : .42 }, uDur: { value: STYLE === "C" || S.cel ? 1 : 0 } },
+  vertexShader: `varying vec2 vU; void main() { vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  fragmentShader: `precision mediump float; uniform vec3 uC; uniform float uA, uDur, uLong; varying vec2 vU; void main() {
+    float l = uLong > .5 ? abs(vU.x) / mix(.35, 1., smoothstep(-1., .7, vU.y)) : length(vU);   // la longue ombre du soleil bas : effilée vers le bout
+    float a = mix(smoothstep(1., .2, l), step(l, .75), uDur);
+    if (uLong > .5) a *= smoothstep(-1., .55, vU.y) * smoothstep(1., .8, vU.y);
+    gl_FragColor = vec4(uC, a * uA); }`,
+}));
+ombre.material.uniforms.uLong = { value: 0 };
+ombre.scale.set(.62, 1, 1.9); monde.add(ombre);   // sous les roues
+const ombreLongue = new THREE.Mesh(ombre.geometry, ombre.material.clone()); ombreLongue.material.uniforms.uLong.value = 1;
+ombreLongue.material.uniforms.uA.value *= .85;
+const SOL_H = new THREE.Vector2(-SOL.x, -SOL.z).normalize(), L_OMB = Math.min(9, 1.6 / Math.tan(Math.asin(SOL.y)));
+ombreLongue.scale.set(.75, 1, L_OMB); ombreLongue.rotation.y = Math.atan2(SOL_H.x, SOL_H.y); monde.add(ombreLongue);
+
+/* =====================================================================================================
+   LE COUREUR : le grimpeur et son vélo (velo/jeu/coureur.js), éclairés par sommet ; le style modifie leur matériau :
+   A Lambert ; B lumière en deux tons, ombre lilas, peau douce, grand motif sur le maillot ; C trois valeurs franches et contour encré.
+   ===================================================================================================== */
+monde.add(new THREE.HemisphereLight(new THREE.Color(...C.ambH), new THREE.Color(...C.ambB), S.ambK * 1.15));
+const lumSoleil = new THREE.DirectionalLight(new THREE.Color(...C.sun), S.sunK * .95); lumSoleil.position.copy(SOL).multiplyScalar(10); monde.add(lumSoleil);
+const RC = S.coureur;
+if (RC.mode > 0 || RC.motif > 0) {
+  const sunL = Math.PI * S.sunK * .95 * (C.sun[0] + C.sun[1] + C.sun[2]) / 3;
+  const U = { uMode: { value: RC.mode }, uSunL: { value: sunL }, uOmbre: { value: v3(mixc(mulc([1, 1, 1], RC.mode === 2 ? .5 : .66), hex(S.ombre), RC.mode === 2 ? .45 : .35)) },
+    uLit: { value: v3(mixc([1.06, 1.06, 1.06], C.sun, RC.mode === 2 ? .45 : .5)) }, uMid: { value: v3(mixc([.9, .9, .9], C.sun, .3)) },
+    uMotif: { value: RC.motif }, uM1: { value: new THREE.Color(RC.m1 || "#000") }, uM2: { value: new THREE.Color(RC.m2 || "#000") }, uM3: { value: new THREE.Color(RC.m3 || "#000") } };
+  Coureur.MATERIAU.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float motif; varying float vMotif; varying vec3 vRest;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position; vMotif = motif;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+      uniform float uMode, uSunL, uMotif; uniform vec3 uOmbre, uLit, uMid, uM1, uM2, uM3; varying float vMotif; varying vec3 vRest;
+      vec4 motifDe(vec3 p) {   // le grand motif du maillot, dessiné dans la pose de repos (il suit le corps)
+        if (uMotif < .5) return vec4(0.);
+        if (uMotif < 1.5) {   // B : une large bande bleue à la poitrine et dans le dos, un filet rouge dessous
+          if (p.y > 1.245 && p.y < 1.37) return vec4(uM1, 1.);
+          if (p.y > 1.2 && p.y < 1.222) return vec4(uM2, 1.);
+          return vec4(0.); }
+        float s = p.y + abs(p.x) * .9;   // C : un grand chevron, la pointe vers le bas, liseré clair
+        if (s > 1.36) return vec4(uM1, 1.);
+        if (s > 1.32) return vec4(uM2, 1.);
+        return vec4(0.); }`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        if (vMotif > .5) { vec4 m = motifDe(vRest); float ao = clamp(dot(vColor.rgb, vec3(1.)) / max(dot(uM3, vec3(1.)), .01), 0., 1.2); diffuseColor.rgb = mix(diffuseColor.rgb, m.rgb * ao, m.a); }`);
+    const avant = "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;";
+    window.__shaderCoureur = sh.fragmentShader.includes(avant) ? "ok" : "ligne introuvable";
+    sh.fragmentShader = sh.fragmentShader.replace(avant, `vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
+      if (uMode > .5) { float d = dot(vLightFront, vec3(.3333)) / uSunL; vec3 b = diffuseColor.rgb;
+        if (uMode < 1.5) outgoingLight = mix(b * uOmbre, b * uLit, smoothstep(.1, .5, d));   // B : deux tons, passage doux (la peau)
+        else outgoingLight = d < .16 ? b * uOmbre : d < .5 ? b * uMid : b * uLit; }`);   // C : trois valeurs
+  };
+}
+let HE = null;
+(function () {
+  const tenue = JSON.parse(JSON.stringify(Coureur.TENUE_DEFAUT));
+  if (RC.maillot) { const m = Coureur.CATALOGUE.maillot_classique; m.coloris.push(RC.maillot); tenue.maillot = ["maillot_classique", m.coloris.length - 1];
+    const k = Coureur.CATALOGUE.casque_route; k.coloris.push(RC.casque); tenue.casque = ["casque_route", k.coloris.length - 1]; }
+  Coureur.equipage({ coureur: "grimpeur", velo: "velo_route", tenue }).then(e => {
+    HE = e; monde.add(e.groupe);
+    // tout ce qui est dessiné avec ce matériau doit porter « motif » (sinon WebGL lit le tampon d'un autre maillage et refuse de dessiner le vélo)
+    e.groupe.traverse(n => { if (n.isMesh && n.geometry && !n.geometry.attributes.motif) n.geometry.setAttribute("motif", new THREE.BufferAttribute(new Float32Array(n.geometry.attributes.position.count), 1)); });
+    if (RC.contour) {   // C : le contour encré (la coque retournée, poussée le long des normales, même squelette)
+      const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, skinning: true, uniforms: { uW: { value: RC.contour }, uC: { value: v3(RC.encre ? hex(RC.encre) : mulc(hex(S.ombre), .45)) } },
+        vertexShader: `#include <common>
+          #include <skinning_pars_vertex>
+          uniform float uW;
+          void main() {
+            #include <skinbase_vertex>
+            #include <begin_vertex>
+            transformed += normalize(normal) * uW;
+            #include <skinning_vertex>
+            #include <project_vertex>
+          }`,
+        fragmentShader: `precision mediump float; uniform vec3 uC; void main() { gl_FragColor = vec4(uC, 1.); }` });
+      const L = []; e.groupe.traverse(n => { if (n.isSkinnedMesh && n.name === "proche") L.push(n); });
+      for (const n of L) { const o = new THREE.SkinnedMesh(n.geometry, mat); o.bind(n.skeleton, n.bindMatrix); o.frustumCulled = false; o.name = "contour"; n.parent.add(o); }
+    }
+    window.__pret = "ok";
+  }).catch(err => { window.__pret = "erreur : " + err; });
+})();
+
+/* ---------- le déplacement : 32 km/h, la caméra du jeu derrière le coureur ---------- */
+let dist = P.get("t") != null ? +P.get("t") : CLIP[0], vit = 8.8;
+function surRoute(s) { s = Math.max(0, Math.min(NR - 1.001, s)); const i = Math.floor(s), f = s - i, A = ROUTE[i], B = ROUTE[i + 1];
+  return { x: mix(A.x, B.x, f), z: mix(A.z, B.z, f), y: mix(A.y, B.y, f), tx: mix(A.tx, B.tx, f), tz: mix(A.tz, B.tz, f) }; }
+const penteA = s => { const a = surRoute(s - 6), b = surRoute(s + 6); return (b.y - a.y) / 12; };
+const camPos = new THREE.Vector3(), camVise = new THREE.Vector3(); let camInit = false, vire = 0, tVie = 0;
+const LAT = -1.2;
+function avancer(dt) {
+  const pente = penteA(dist);
+  vit += ((FIGE ? 0 : 8.8 - pente * 40) - vit) * Math.min(1, dt * .8);
+  dist += vit * dt;
+  if (BOUCLE && dist > CLIP[1]) { dist = CLIP[0]; camInit = false; vit = 8.8; }
+  if (dist > NR - 30) dist = 20;
+  const p = surRoute(dist), q = surRoute(dist + 8);
+  const cap = Math.atan2(-p.tz, p.tx), pitch = Math.atan(pente);
+  const capQ = Math.atan2(-(q.z - p.z), q.x - p.x); let dv = capQ - cap; dv = Math.atan2(Math.sin(dv), Math.cos(dv));
+  vire += (dv - vire) * Math.min(1, dt * 2);
+  const x = p.x - p.tz * LAT, z = p.z + p.tx * LAT;
+  if (HE) { HE.groupe.position.set(x, p.y + .005, z); HE.groupe.rotation.set(-pitch, cap + Math.PI / 2, 0, "YXZ");
+    HE.poser(FIGE ? 0 : dt, { cadence: FIGE ? 60 : 84, vitesse: FIGE ? 6 : vit, pente, virage: Math.max(-.45, Math.min(.45, -vire * vit * .045)) }); }
+  ombre.position.set(x, p.y + .07, z); ombre.rotation.y = cap;
+  ombreLongue.position.set(x + SOL_H.x * L_OMB * .5, p.y + .065, z + SOL_H.y * L_OMB * .5);
+  if (VUE === "face") {   // le coureur de face, la caméra recule devant lui (le visage, le maillot)
+    const vx = x + Math.cos(cap) * 3.0 - Math.sin(cap) * .35, vz = z - Math.sin(cap) * 3.0 - Math.cos(cap) * .35;
+    camera.position.set(vx, p.y + 1.45, vz); camera.lookAt(x, p.y + 1.15, z); camInit = true;
+  } else if (VUE === "haut") { camera.position.set(-40, 420, -150); camera.lookAt(-40, 0, -260); MAT.uniforms.uD.value = 0;
+  } else {
+    const recul = 4.4, haut = 1.75;
+    const vx = x - Math.cos(cap) * recul, vz = z + Math.sin(cap) * recul, vy = Math.max(p.y + haut, hTerrain(vx, vz) + 1.2);
+    const ax = x + Math.cos(cap) * 7, az = z - Math.sin(cap) * 7, ay = p.y + .95 + pente * 7;
+    if (!camInit) { camPos.set(vx, vy, vz); camVise.set(ax, ay, az); camInit = true; }
+    const k = Math.min(1, dt * 4.5); camPos.x += (vx - camPos.x) * k; camPos.y += (vy - camPos.y) * k; camPos.z += (vz - camPos.z) * k;
+    camVise.x += (ax - camVise.x) * k * 1.4; camVise.y += (ay - camVise.y) * k * 1.4; camVise.z += (az - camVise.z) * k * 1.4;
+    camera.position.copy(camPos); camera.lookAt(camVise);
+  }
+  ciel.position.copy(camera.position);
+}
+
+/* ---------- l'image : le monde (et le coureur) à la finesse de l'écran dans une cible, puis une passe : étalonnage, contraste, grain, vignette ---------- */
+const passe = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  depthTest: false, depthWrite: false,
+  uniforms: { tD: { value: rt.depthTexture || null }, uEnc: { value: S.encre ? 1 : 0 }, uInk: { value: v3(hex(S.encre ? S.encre.coul : 0)) },
+    uSeuil: { value: new THREE.Vector2(...(S.encre ? S.encre.seuil : [1, 2])) }, uLoin: { value: new THREE.Vector2(...(S.encre ? S.encre.loin : [1, 2])) }, uForce: { value: S.encre ? S.encre.force : 0 }, uBord: { value: new THREE.Vector2(...(S.encre ? S.encre.bord : [1, 2])) }, uEp: { value: S.encre ? S.encre.ep : 1 }, uLoinA: { value: new THREE.Vector2(...(S.encre ? S.encre.loinArete : [1, 2])) },
+    uNF: { value: new THREE.Vector2(camera.near, camera.far) },
+    uPop: { value: new THREE.Vector3(...(S.pop ? [S.pop.trame, S.pop.vitesse, S.pop.decalage] : [0, 0, 0])) }, uVit: { value: 0 }, uTemps: { value: 0 },
+    t: { value: rt.texture }, uG: { value: v3(S.etal.gain) }, uL: { value: v3(S.etal.lift) }, uSat: { value: S.etal.sat }, uV: { value: S.etal.vig }, uK: { value: S.etal.contraste }, uGr: { value: S.etal.grain }, uR: { value: new THREE.Vector2(1, 1) } },
+  vertexShader: `varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+  fragmentShader: `precision highp float; uniform sampler2D t, tD; uniform vec3 uG, uL, uInk; uniform float uSat, uV, uK, uGr, uEnc, uForce, uEp; uniform vec2 uR, uSeuil, uLoin, uNF, uBord, uLoinA; uniform vec3 uPop; uniform float uVit, uTemps; varying vec2 vU;
+    float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+    float w(vec2 u) { return (uNF.y - texture2D(tD, u).x * (uNF.y - uNF.x)) / (uNF.x * uNF.y); }   // 1/distance : droit sur un plan, donc nul en dérivée seconde sauf aux bords et aux arêtes
+    void main() { vec3 c = texture2D(t, vU).rgb; vec2 q0 = vU - .5;
+      if (uPop.z > .5) { vec2 o = q0 * dot(q0, q0) * .012; c.r = texture2D(t, vU + o).r; c.b = texture2D(t, vU - o).b; }   // E : les couleurs se décalent un peu sur les bords
+      if (uEnc > .5) { vec2 e = uEp / uR; float w0 = w(vU), wE = w(vU + vec2(e.x, 0.)), wW = w(vU - vec2(e.x, 0.)), wN = w(vU + vec2(0., e.y)), wS = w(vU - vec2(0., e.y));
+        float iw = 1. / max(w0, 1e-6);
+        float arete = (abs(wE + wW - 2. * w0) + abs(wN + wS - 2. * w0)) * iw;   // une arête vive (dérivée seconde)
+        float bord = 1. - min(min(wE, wW), min(wN, wS)) * iw;                         // le bord d'une forme devant un fond plus loin (le côté proche seulement)
+        float a = max(smoothstep(uSeuil.x, uSeuil.y, arete) * (1. - smoothstep(uLoinA.x, uLoinA.y, iw)), smoothstep(uBord.x, uBord.y, bord) * (1. - smoothstep(uLoin.x, uLoin.y, iw)));   // les arêtes s'effacent tôt (le sol au loin), les contours tard
+        c = mix(c, uInk, a * uForce); } float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, uSat);
+      c = (c - .5) * uK + .5;
+      c = c * uG + uL * (1. - c); vec2 q = vU - .5;
+      if (uPop.x > .5) { float l = dot(c, vec3(.2126, .7152, .0722)); vec2 g = gl_FragCoord.xy / 5.5; g = vec2(g.x + g.y, g.x - g.y) * .7071;   // E : la trame de points dans les ombres
+        float rr = length(fract(g) - .5), rp = .52 * smoothstep(.46, .16, l); c *= 1. - .2 * step(rr, rp); }
+      if (uPop.y > .5) { vec2 v = vec2((vU.x - .5) * uR.x / uR.y, vU.y - .56); float ang = atan(v.y, v.x) * 36.; float sg = floor(ang * 1.7);   // E : les traits de vitesse (manga), au-delà de 30 km/h
+        float hh = h21(vec2(sg, floor(uTemps * 14.))), fin = abs(fract(ang * 1.7) - .5);
+        float k = smoothstep(7.5, 11.5, uVit) * step(.9, hh) * smoothstep(.5, .95, length(v)) * smoothstep(.2, .05, fin);
+        c = mix(c, vec3(1.), k * .55); }
+      c *= 1. - uV * dot(q, q);
+      if (uGr > 0.) c += (h21(floor(vU * uR * .5)) - .5) * uGr;   // le grain du papier (un point de 2 pixels)
+      gl_FragColor = vec4(c, 1.); }`,
+}));
+passe.frustumCulled = false; const ecran = new THREE.Scene(); ecran.add(passe); const camEcran = new THREE.Camera();
+renderer.autoClear = false;
+let triangles = 0;
+function dessiner() {
+  renderer.setRenderTarget(rt); renderer.clear(); renderer.render(monde, camera); triangles = renderer.info.render.triangles;
+  passe.material.uniforms.uR.value.set(rt.width, rt.height); passe.material.uniforms.uVit.value = FIGE ? 9.6 : vit; passe.material.uniforms.uTemps.value = tVie;
+  renderer.setRenderTarget(null); renderer.clear(); renderer.render(ecran, camEcran);
+}
+
+/* ---------- l'interface : A B C, la face ---------- */
+const choix = document.getElementById("choix");
+for (const k of ["A", "B", "C", "D", "E"]) { const b = document.createElement("button"); b.textContent = k; if (k === STYLE) b.className = "on";
+  b.onclick = e => { e.stopPropagation(); P.set("style", k); location.search = P.toString(); }; choix.appendChild(b); }
+{ const b = document.createElement("button"); b.textContent = VUE === "face" ? "De dos" : "De face"; b.onclick = e => { e.stopPropagation(); if (VUE === "face") P.delete("vue"); else P.set("vue", "face"); location.search = P.toString(); }; choix.appendChild(b); }
+const nomEl = document.getElementById("nom");
+addEventListener("pointerup", () => { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: "hide" }).catch(() => {}); });
+
+let last = performance.now(), prec = 0, tHud = 0; const inter = [];
+let bancT0 = 0; const bancDebut = performance.now() + 4000;
+function boucle(now) {
+  requestAnimationFrame(boucle);
+  if (IPS < 59 && now - prec < 1000 / IPS - 4) return;
+  const dt = Math.min(.1, (now - last) / 1000); inter.push(now - last); if (inter.length > 60) inter.shift(); last = now; prec = now;
+  if (!FIGE) tVie += dt;
+  avancer(dt); animerVie(tVie);
+  eau.material.uniforms.uT.value = tVie;
+  dessiner();
+  if (BANC && now > bancDebut && HE) {
+    if (!bancT0) { bancT0 = now; window.__bancI = []; } else window.__bancI.push(dt * 1000);
+    if (now - bancT0 > BANC * 1000 && !window.__banc) { const I = window.__bancI.slice().sort((a, b) => a - b), n = I.length, moy = I.reduce((a, b) => a + b, 0) / n;
+      window.__banc = { style: STYLE, ips: +(1000 / moy).toFixed(1), ms_moy: +moy.toFixed(1), p95: +I[Math.floor(n * .95)].toFixed(1), retard_pct: +(100 * I.filter(v => v > 1000 / Math.min(IPS, 58) * 1.5).length / n).toFixed(1),
+        triangles, monde: [rt.width, rt.height] }; } }
+  if (now - tHud > 500) { tHud = now; const m = inter.reduce((a, b) => a + b, 0) / inter.length;
+    nomEl.innerHTML = `${S.nom}<small>${S.desc} · ${(1000 / m).toFixed(0)} images/s · ${(triangles / 1000).toFixed(0)} k triangles</small>`; }
+}
+window.__infos = () => ({ style: STYLE, triangles_construits: NB_TRI, objets: NB_OBJ, clip: CLIP, route: NR, shader: window.__shaderCoureur, construction_ms: Math.round(performance.now() - window.__t0) });
+avancer(1 / 30); dessiner();
+requestAnimationFrame(boucle);
+</script>
+
+</body>
+</html>

@@ -1,0 +1,168 @@
+/* velo/jeu/gabarit.js — les gabarits du coureur figurine (5/12, Kiki : « que ce soit propre, quoi qu'il arrive »).
+
+   Toutes les têtes ont LA MÊME forme, et tous les torses aussi. On connaît donc leur surface exactement, et chaque objet est
+   construit À PARTIR d'elle, jamais posé au jugé :
+   - un point de la tête se demande par longitude / latitude (degrés ; lon 0 = devant, + = vers sa gauche ; lat 90 = le sommet),
+     un point du torse par angle (radians, 0 = devant) et hauteur ; on reçoit la position, la normale et l'os ;
+   - « eps » = la distance à la peau, le long de la normale : un casque à eps 3 cm ne peut pas rentrer dans la tête ;
+   - une NAPPE est un morceau de surface posé sur un gabarit, entre deux bords qui suivent la forme (le bord d'un casque, d'une
+     barbe, d'une veste…) ; ses bords sont refermés jusqu'à la peau (ou jusqu'à « fond ») : jamais de fente ni de bord dans le vide ;
+   - un BALAYAGE (ruban, tube) suit un chemin de points de surface : sangles, branches de lunettes, cornes, grille.
+   Les formes : la tête = une super-ellipsoïde (un cube aux bords très arrondis, un peu plus étroit vers le menton) ; le torse =
+   des sections en super-ellipse le long de la hauteur. Repère du coureur au repos (pose en A) : x = sa gauche, y = haut, z = devant. */
+"use strict";
+window.Gabarit = (function () {
+  const PI = Math.PI, D = PI / 180, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+  const cl = (x, a, b) => Math.max(a, Math.min(b, x));
+  const lis = (a, b, x) => { const t = cl((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  // une courbe par points [[x, y], …] (x croissants), lissée entre les points
+  const courbe = pts => x => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + (y1 - y0) * lis(x0, x1, x); } return pts[pts.length - 1][1]; };
+
+  /* ===================== la tête ===================== */
+  const TETE = { C: V(0, 1.722, .045), a: .125, b: .145, c: .136, m: 4, rond: 1.6, menton: .14 };
+  // l'exposant selon la direction : 4 (carré, « jeu vidéo ») pour le visage et la mâchoire, plus rond vers le sommet du crâne
+  // (les casques et les cheveux y sont plus beaux) ; il ne dépend que de la direction, donc G reste croissant le long d'un rayon
+  const expo = (x, y, z) => { const r = Math.sqrt(x * x + y * y + z * z) || 1; return TETE.m - TETE.rond * lis(.09, .87, y / r); };
+  function G(x, y, z) {   // 1 sur la peau, < 1 dedans ; ~ la distance au centre rapportée à la taille
+    const s = 1 - TETE.menton * cl(-y / TETE.b, 0, 1), m = expo(x, y, z);
+    return Math.pow(Math.pow(Math.abs(x / (TETE.a * s)), m) + Math.pow(Math.abs(y / TETE.b), m) + Math.pow(Math.abs(z / (TETE.c * s)), m), 1 / m);
+  }
+  const formeTete = p => G(p.x - TETE.C.x, p.y - TETE.C.y, p.z - TETE.C.z);
+  function normaleTete(p) { const h = 1e-4, x = p.x - TETE.C.x, y = p.y - TETE.C.y, z = p.z - TETE.C.z;
+    return V(G(x + h, y, z) - G(x - h, y, z), G(x, y + h, z) - G(x, y - h, z), G(x, y, z + h) - G(x, y, z - h)).normalize(); }
+  function jusquALaPeau(o, d) { let lo = 0, hi = .45; for (let k = 0; k < 28; k++) { const t = (lo + hi) / 2; if (formeTete(o.clone().addScaledVector(d, t)) < 1) lo = t; else hi = t; } return o.clone().addScaledVector(d, (lo + hi) / 2); }
+  function tete(lon, lat, eps = 0) {
+    const L = lon * D, B = cl(lat, -90, 90) * D, d = V(Math.sin(L) * Math.cos(B), Math.sin(B), Math.cos(L) * Math.cos(B));
+    const p = jusquALaPeau(TETE.C, d), n = normaleTete(p); return { p: p.addScaledVector(n, eps), n, os: "head" };
+  }
+  // la distance (m) d'un point à la peau de la tête, approchée (négative dedans)
+  const distTete = p => (formeTete(p) - 1) * .135;
+
+  /* ===================== les coques (casques, bonnets…) =====================
+     Une coque a SA forme, jamais celle de la tête : une super-ellipsoïde d'exposant m (2 = ellipsoïde, demi-sphère du viking),
+     de proportions A : B : Cz, centrée sur la tête (+ decal), étirée par mult(lon, lat) (la pointe d'un casque aéro). Elle est
+     agrandie JUSTE ASSEZ pour contenir les points donnés (la tête, les cheveux, une marge) : elle ne peut pas rentrer dedans.
+     f(lon, lat, eps) → {p, n, os} comme la tête ; eps <= DESSOUS donne le point d'en dessous (dessous(lon, lat)) : un rebord
+     de nappe avec fond: DESSOUS descend donc jusqu'aux cheveux ou à la peau (l'épaisseur du casque, sans fente). */
+  const DESSOUS = -1;
+  const dirDe = (lon, lat) => { const L = lon * D, B = cl(lat, -90, 90) * D; return V(Math.sin(L) * Math.cos(B), Math.sin(B), Math.cos(L) * Math.cos(B)); };
+  const angles = q => { const r = q.length() || 1; return [Math.atan2(q.x, q.z) / D, Math.asin(cl(q.y / r, -1, 1)) / D]; };
+  function coque(o, pts, dessous) {
+    const Cs = TETE.C.clone().add(o.decal || V()), m = o.m || 2, A = o.A || 1, B = o.B || 1, Cz = o.Cz || 1, mult = o.mult || (() => 1);
+    const g = q => Math.pow(Math.pow(Math.abs(q.x / A), m) + Math.pow(Math.abs(q.y / B), m) + Math.pow(Math.abs(q.z / Cz), m), 1 / m);
+    let k = 0; for (const p of pts) { const q = p.clone().sub(Cs), [lo, la] = angles(q); k = Math.max(k, g(q) / mult(lo, la)); }
+    const point = (lon, lat) => { const d = dirDe(lon, lat); return Cs.clone().addScaledVector(d, k * mult(lon, lat) / g(d)); };
+    const f = (lon, lat, eps = 0) => {
+      if (eps <= DESSOUS + 1e-6) return dessous(lon, lat);
+      const p = point(lon, lat), h = .4, la = cl(lat, -89.5, 89.5);
+      const n = point(lon + h, la).sub(point(lon - h, la)).cross(point(lon, la + h).sub(point(lon, la - h))).normalize();
+      if (n.dot(p.clone().sub(Cs)) < 0) n.negate();
+      return { p: p.addScaledVector(n, eps), n, os: "head" };
+    };
+    f.k = k; f.centre = Cs; f.point = point; return f;
+  }
+
+  /* ===================== le torse ===================== */
+  // [hauteur, demi-largeur, demi-profondeur, décalage devant] du cou au bas du bassin
+  const SECTIONS = [[1.525, .062, .056, .01], [1.505, .1, .074, .006], [1.465, .172, .108, .003], [1.41, .196, .122, .005], [1.3, .186, .127, .006],
+    [1.2, .17, .122, .005], [1.1, .158, .115, 0], [1.03, .162, .116, -.004], [.95, .172, .119, 0], [.87, .158, .11, 0], [.83, .07, .05, 0]];
+  const MT = 2.7, TORSE = { haut: 1.525, bas: .83 };
+  function section(y) {
+    const S = SECTIONS; if (y >= S[0][0]) return S[0].slice(1); if (y <= S[S.length - 1][0]) return S[S.length - 1].slice(1);
+    for (let i = 1; i < S.length; i++) if (y >= S[i][0]) { const t = (y - S[i][0]) / (S[i - 1][0] - S[i][0]); return [1, 2, 3].map(k => S[i][k] + (S[i - 1][k] - S[i][k]) * t); }
+  }
+  function torse0(u, y) { const [rx, rz, dz] = section(y), s = Math.sin(u), c = Math.cos(u);
+    const r = Math.pow(Math.pow(Math.abs(s / rx), MT) + Math.pow(Math.abs(c / rz), MT), -1 / MT); return V(r * s, y, dz + r * c); }
+  const osTorse = y => y < 1.03 ? "pelvis" : y < 1.1 ? "spine_01" : y < 1.17 ? "spine_02" : "spine_03";
+  function torse(u, y, eps = 0) {
+    const h = 1e-3, p = torse0(u, y), du = torse0(u + h, y).sub(torse0(u - h, y)), dv = torse0(u, y + h).sub(torse0(u, y - h)), n = du.cross(dv).normalize();
+    if (n.dot(V(p.x, 0, p.z - section(y)[2])) < 0) n.negate();
+    return { p: p.addScaledVector(n, eps), n, os: osTorse(y) };
+  }
+  // la distance (m) au torse, approchée (négative dedans), pour les contrôles
+  function distTorse(p) { if (p.y > TORSE.haut || p.y < TORSE.bas) return 1; const [rx, rz, dz] = section(p.y), x = p.x, z = p.z - dz;
+    const g = Math.pow(Math.pow(Math.abs(x / rx), MT) + Math.pow(Math.abs(z / rz), MT), 1 / MT); return (g - 1) * Math.min(rx, rz); }
+  // u (radians) pour une demi-largeur en mètres, au milieu du devant (ou du dos) : l'arc vaut à peu près le rayon × l'angle
+  const angleDe = (m, y) => m / section(y)[1];
+
+  /* ===================== la nappe ===================== */
+  /* f(u, v, eps) → {p, n, os} : un gabarit (tete, torse, ou une fonction à soi) ;
+     o = { u0, u1, nu, haut, bas, nv, eps, col, boucle, bords, fond, colBord, lisse (ombré en douceur, d'après la normale du gabarit) } — haut / bas : nombre ou fonction de u ;
+     eps(u, v) et col(u, v, i, j) : nombre / texte ou fonction (i, j = la case : on peint par case, donc à bords nets) ;
+     bords = { haut, bas, gauche, droite } (true : un rebord jusqu'à « fond », 0 = la peau ; par défaut, tous les bords ouverts). */
+  function nappe(f, o) {
+    const nu = o.nu, nv = o.nv, E = typeof o.eps === "function" ? o.eps : () => o.eps ?? 0, C = typeof o.col === "function" ? o.col : () => o.col;
+    const H = typeof o.haut === "function" ? o.haut : () => o.haut, B = typeof o.bas === "function" ? o.bas : () => o.bas, F = typeof o.fond === "function" ? o.fond : () => o.fond ?? 0;
+    const bords = Object.assign({ haut: true, bas: true, gauche: !o.boucle, droite: !o.boucle }, o.bords || {});
+    const ni = o.boucle ? nu : nu + 1, U = i => o.u0 + (o.u1 - o.u0) * i / nu, Vv = (i, j) => { const u = U(i); return H(u) + (B(u) - H(u)) * j / nv; };
+    const P = [], P0 = [];
+    for (let i = 0; i < ni; i++) { P.push([]); P0.push([]); for (let j = 0; j <= nv; j++) { const u = U(i), v = Vv(i, j); P[i].push(f(u, v, E(u, v))); P0[i].push(f(u, v, F(u, v))); } }
+    const I = i => o.boucle ? ((i % nu) + nu) % nu : i;
+    const geo = new Fabrique();
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+      const a = P[I(i)][j], b = P[I(i + 1)][j], c = P[I(i + 1)][j + 1], d = P[I(i)][j + 1];
+      const col = C((U(i) + U(i + 1)) / 2, (Vv(i, j) + Vv(i, j + 1) + Vv(i + 1, j) + Vv(i + 1, j + 1)) / 4, i, j), ref = V().add(a.n).add(b.n).add(c.n).add(d.n);
+      geo.quad(a, b, c, d, col, ref, o.lisse);
+    }
+    const colBord = (i, j) => o.colBord || C(U(Math.min(i, nu - 1)) , Vv(Math.min(i, nu - 1), Math.min(j, nv - 1)), Math.min(i, nu - 1), Math.min(j, nv - 1));
+    const mur = (s1, s2, q1, q2, col, dedans) => { const m = V().add(s1.p).add(s2.p).multiplyScalar(.5), ref = m.clone().sub(dedans); geo.quad(s1, s2, q2, q1, col, ref); };
+    if (bords.bas) for (let i = 0; i < nu; i++) mur(P[I(i)][nv], P[I(i + 1)][nv], P0[I(i)][nv], P0[I(i + 1)][nv], colBord(i, nv - 1), V().add(P[I(i)][nv - 1].p).add(P[I(i + 1)][nv - 1].p).multiplyScalar(.5));
+    if (bords.haut) for (let i = 0; i < nu; i++) mur(P[I(i)][0], P[I(i + 1)][0], P0[I(i)][0], P0[I(i + 1)][0], colBord(i, 0), V().add(P[I(i)][1].p).add(P[I(i + 1)][1].p).multiplyScalar(.5));
+    if (!o.boucle) {
+      if (bords.gauche) for (let j = 0; j < nv; j++) mur(P[0][j], P[0][j + 1], P0[0][j], P0[0][j + 1], colBord(0, j), V().add(P[1][j].p).add(P[1][j + 1].p).multiplyScalar(.5));
+      if (bords.droite) for (let j = 0; j < nv; j++) mur(P[nu][j], P[nu][j + 1], P0[nu][j], P0[nu][j + 1], colBord(nu - 1, j), V().add(P[nu - 1][j].p).add(P[nu - 1][j + 1].p).multiplyScalar(.5));
+    }
+    return geo.fin();
+  }
+
+  /* le balayage : un contour [[a, b], …] (a le long du côté, b le long de la normale) promené le long de points {p, n, os} ;
+     ech(k) = l'échelle du contour au point k ; les deux bouts fermés ; lisse : ombré en douceur (un tube rond, la grille du casque de foot). */
+  function balayer(pts, contour, col, ech = () => 1, lisse = false) {
+    const geo = new Fabrique(), N = pts.length, M = contour.length, S = [];
+    for (let k = 0; k < N; k++) {
+      const t = pts[Math.min(N - 1, k + 1)].p.clone().sub(pts[Math.max(0, k - 1)].p).normalize();
+      const n = pts[k].n.clone().addScaledVector(t, -pts[k].n.dot(t)).normalize(), c = t.clone().cross(n).normalize(), e = ech(k);
+      S.push(contour.map(([a, b]) => ({ p: pts[k].p.clone().addScaledVector(c, a * e).addScaledVector(n, b * e), n: lisse ? c.clone().multiplyScalar(a).addScaledVector(n, b).normalize() : n, os: pts[k].os })));
+    }
+    for (let k = 0; k < N - 1; k++) for (let m = 0; m < M; m++) {
+      const a = S[k][m], b = S[k][(m + 1) % M], c = S[k + 1][(m + 1) % M], d = S[k + 1][m];
+      const mil = V().add(pts[k].p).add(pts[k + 1].p).multiplyScalar(.5), ref = V().add(a.p).add(b.p).add(c.p).add(d.p).multiplyScalar(.25).sub(mil);
+      geo.quad(a, b, c, d, typeof col === "function" ? col(k) : col, ref, lisse);
+    }
+    for (const [k, sens] of [[0, -1], [N - 1, 1]]) {   // les bouts
+      const t = pts[Math.min(N - 1, k + 1)].p.clone().sub(pts[Math.max(0, k - 1)].p).normalize().multiplyScalar(sens), cen = { p: pts[k].p, n: t, os: pts[k].os };
+      for (let m = 0; m < M; m++) geo.tri(cen, { p: S[k][m].p, n: t, os: S[k][m].os }, { p: S[k][(m + 1) % M].p, n: t, os: S[k][(m + 1) % M].os }, typeof col === "function" ? col(k) : col, t, lisse);
+    }
+    return geo.fin();
+  }
+  const RUBAN = (l, e) => [[-l / 2, -e / 2], [l / 2, -e / 2], [l / 2, e / 2], [-l / 2, e / 2]];
+  const ROND = (r, n = 6) => Array.from({ length: n }, (_, k) => [r * Math.cos((k + .5) / n * PI * 2), r * Math.sin((k + .5) / n * PI * 2)]);
+  // un chemin sur un gabarit : des points-clés [u, v, eps] reliés (pas = sous-divisions par segment)
+  function chemin(f, cles, pas = 4) {
+    const out = [];
+    for (let i = 0; i < cles.length - 1; i++) for (let k = 0; k < pas; k++) { const t = k / pas, A = cles[i], B = cles[i + 1]; out.push(f(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t)); }
+    const Z = cles[cles.length - 1]; out.push(f(Z[0], Z[1], Z[2])); return out;
+  }
+
+  // un repère posé sur la surface : z = la normale, y au plus près de « haut »
+  function repere(s, haut = V(0, 1, 0)) {
+    const z = s.n.clone().normalize(), x = haut.clone().cross(z).normalize(), y = z.clone().cross(x).normalize();
+    return new THREE.Matrix4().makeBasis(x, y, z).setPosition(s.p);
+  }
+
+  /* la fabrique : des triangles orientés vers « ref » (dehors), une couleur et un os par sommet */
+  function Fabrique() { this.pos = []; this.cols = []; this.os = []; this.nor = []; this.lisse = false; }
+  Fabrique.prototype.tri = function (a, b, c, col, ref, lisse) {
+    const nn = V().subVectors(b.p, a.p).cross(V().subVectors(c.p, a.p)); if (nn.lengthSq() < 1e-14) return;
+    if (ref && nn.dot(ref) < 0) { const t = b; b = c; c = t; nn.negate(); }
+    nn.normalize(); if (lisse) this.lisse = true;
+    for (const s of [a, b, c]) { this.pos.push(s.p.x, s.p.y, s.p.z); this.cols.push(col); this.os.push(s.os); const n = lisse ? s.n : nn; this.nor.push(n.x, n.y, n.z); }
+  };
+  Fabrique.prototype.quad = function (a, b, c, d, col, ref, lisse) { this.tri(a, b, c, col, ref, lisse); this.tri(a, c, d, col, ref, lisse); };
+  Fabrique.prototype.fin = function () {
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
+    g.userData.couleurs = this.cols; g.userData.os = this.os; if (this.lisse) g.userData.normales = this.nor; return g;
+  };
+
+  return { TETE, TORSE, DESSOUS, coque, dirDe, angles, tete, torse, section, angleDe, formeTete, distTete, distTorse, normaleTete, nappe, balayer, chemin, repere, RUBAN, ROND, courbe, lis, cl, D };
+})();

@@ -14,6 +14,19 @@ Kiki confirme sur son vélo deux fonctions déjà opérationnelles : au redémar
 - **Guidon et pédalage.** [Le client filaire de Patético](../riviere/jeu/cable.js) montre le protocole effectivement utilisé : flux d’événements sur `http://127.0.0.1:8781/flux`, événement `k === "e8"` avec `b === 1` pour monter d’un rapport et `b === 2` pour descendre. Le jeu traite ces appuis pendant une séance active, visible et hors pause. Reprendre cette logique dans le nouveau jeu en la reliant à ses propres rapports. Le service local fournit aussi le pédalage et accepte les commandes de résistance ; un appui change le rapport virtuel, distinct du niveau matériel. Le parcours filaire fonctionne sans activer FTMS ou appairer le vélo en Bluetooth.
 - **Essai sur le vélo.** Redémarrer jusqu’au Menu perso, ouvrir le pilote, pédaler, appuyer une fois sur chaque poignée et vérifier un seul changement dans le bon sens par appui. Vérifier ensuite la pause, le retour au Menu perso et l’ouverture de l’accueil d’origine. Consigner la version essayée et le résultat dans le dépôt.
 
+## Échappée Belle — le style « BD pop » et la figurine (5 décembre 2026)
+
+Kiki a choisi le style E « BD pop » (cel shading, encre « épaisse + BD ») et un coureur fait par le code, entièrement personnalisable.
+Le coureur MakeHuman ci-dessous reste le squelette et les animations (`coureur.js`), plus le corps affiché.
+- `velo/jeu/pop.js` : le style commun (encre, palette, `coureurPop`). `velo/jeu/kit.js` : le catalogue d'objets du décor faits par le code.
+  `velo/jeu/velopop.js` : le vélo par pièces (cadre, roues, selle, guidon, compteur, valves, bidon…).
+- `velo/jeu/gabarit.js` : le gabarit commun de tête (super-ellipsoïde) et de corps ; `coque` = la forme propre d'un couvre-chef, ajustée
+  pour contenir tête et cheveux. **Règle : tout nouvel objet se décrit sur le gabarit, jamais en coordonnées libres.**
+- `velo/jeu/figurine.js` : `Figurine.habiller(e, fiche)` (yeux, bouches, coiffures, barbes, couvre-chefs dont le casque de foot US,
+  lunettes, hauts, bas, chaussures, gants, extras), `auHasard(graine)`, `controler(e)` (aucune pièce dans la peau ni dans le vide).
+- Pages d'essai : `velo/essais/styles/`, `velo/essais/catalogue/`, `velo/essais/perso/` (`&f_<pièce>=`, `&hasard=N`).
+- Coureur de près : 15 000 triangles au plus (casque de foot avec visière : 14 640).
+
 ## Pour démarrer une étape (n'importe quel compte)
 1. Conversation neuve dans `sante-appli` ; le modèle et l'effort du tableau choisis AVANT le premier message.
 2. Écrire « Vélo personnage : étape N ». Claude lit ce plan, rappelle l'étape en trois lignes (but, mesure, ce qu'on fait si c'est raté)

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Échappée Belle · le vélo et le coureur à ta façon</title>
+<!-- (5/12) Essai : le coureur « figurine » (velo/jeu/figurine.js) sur le vélo BD pop (velo/jeu/velopop.js), chaque pièce au choix.
+     Adresse : coureur &f_coiffure=afro&f_tete=foot&f_haut=foot&f_couleurs=E8483C,F2F0E8,1C1C22… (sans « # »), &hasard=N (un coureur tiré au sort),
+     &corps=ancien (l'ancien coureur réaliste, pour comparer) ; vélo &roues=etoile&guidon=chopper&selle=licorne&c_cadre=8A5CD0 ;
+     &fige=1&propre=1 ; caméra &angle=40&dist=1.2&cy=1.5&haut=.1 -->
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; font-family: system-ui, sans-serif; user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #panneau { position: fixed; left: 10px; top: 10px; bottom: 10px; width: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .ligne b { display: block; color: #fff; font: 800 13px system-ui; text-shadow: 0 0 3px #16131F, 0 0 6px #16131F; margin: 2px 0; }
+  .ligne button { border: 2px solid #16131F; border-radius: 999px; padding: 4px 9px; margin: 0 3px 3px 0; font: 700 12px system-ui; background: #FFF6E6; color: #16131F; box-shadow: 2px 2px 0 #16131F; }
+  .ligne button.on { background: #FFD23A; }
+  .ligne .pastille { width: 22px; height: 22px; padding: 0; }
+  .ligne button.gros { padding: 7px 12px; font-size: 14px; background: #FFD23A; }
+  .titre { color: #FFD23A; font: 900 17px system-ui; text-shadow: 0 0 3px #16131F, 0 0 6px #16131F; margin-top: 6px; }
+  .propre #panneau { display: none; }
+</style>
+</head>
+<body>
+<div id="panneau"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>if (!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script src="../../jeu/coureur.js"></script>
+<script src="../../jeu/pop.js"></script>
+<script src="../../jeu/kit.js"></script>
+<script src="../../jeu/velopop.js"></script>
+<script src="../../jeu/gabarit.js"></script>
+<script src="../../jeu/figurine.js"></script>
+<script>
+"use strict";
+const P = new URLSearchParams(location.search), FIGE = P.has("fige");
+if (P.has("propre")) document.body.classList.add("propre");
+const ANCIEN = P.get("corps") === "ancien";   // pour comparer : l'ancien coureur réaliste, encre épaisse + BD
+const fiche = JSON.parse(JSON.stringify(VeloPop.FICHE_DEFAUT));
+for (const k in VeloPop.PIECES) if (P.get(k)) fiche[k] = VeloPop.PIECES[k].plusieurs ? P.get(k).split(",").filter(Boolean) : P.get(k);
+for (const k in fiche.couleurs) if (P.get("c_" + k)) fiche.couleurs[k] = "#" + P.get("c_" + k);
+// la fiche du coureur figurine : &f_coiffure=afro&f_tete=foot… ; couleurs sans « # » ; &hasard=N tire un coureur au hasard
+let fig = P.has("hasard") ? Figurine.auHasard(+P.get("hasard") || 1) : JSON.parse(JSON.stringify(Figurine.FICHE_DEFAUT));
+for (const k in Figurine.FICHE_DEFAUT) { const v = P.get("f_" + k); if (v == null) continue;
+  fig[k] = Array.isArray(Figurine.FICHE_DEFAUT[k]) ? v.split(",").filter(Boolean).map(x => /^[0-9A-Fa-f]{6}$/.test(x) ? "#" + x : x) : /^[0-9A-Fa-f]{6}$/.test(v) ? "#" + v : k === "numero" ? +v : v; }
+
+const RD = Pop.rendu({ hMonde: +(P.get("monde") || 1080), champ: 40, pres: .1 });
+const { camera, scene } = RD;
+scene.add(Pop.ciel());
+Pop.lointain(scene, { couronnes: [[1230, 70, 0x5A9E86], [2400, 190, 0x7EB6A4]] });
+{ const PA = Pop.PAL; scene.add(Pop.nappe(-40, -40, 40, 40, 1, () => 0, (x, z) => Pop.mixc(PA.pre, PA.herbe, Pop.sst(.4, .46, Pop.fbm(x * .1, z * .1, 3))))); }
+Pop.finir(scene);
+const CP = ANCIEN ? Pop.coureurPop({ m1: "#16131F", m2: "#FFF6E6", motif: 2 }) : Pop.coureurPop({ motif: 0, contour: 0, poids: 1, tete: 1, mains: 1 });
+CP.lumiere(scene);
+const omb = Pop.ombreNette(1.9, .7, .55); omb.position.set(0, .05, 0); omb.rotation.y = Math.PI / 2; scene.add(omb);
+
+let EQ = null;
+Coureur.equipage({ coureur: "grimpeur", velo: VeloPop.fabriquer(fiche, CP), tenue: JSON.parse(JSON.stringify(Coureur.TENUE_DEFAUT)) }).then(e => {
+  CP.preparer(e); scene.add(e.groupe); EQ = e;
+  if (!ANCIEN) Figurine.habiller(e, fig);
+  window.__pret = "ok"; window.__triangles = { velo: e.velo.userData.triangles || 0, coureur: e.figurine ? e.figurine.userData.triangles : 0 };
+}).catch(err => { window.__pret = "erreur : " + err; console.error(err); });
+
+/* le panneau : le coureur (sans recharger), puis le vélo (la page se recharge avec la nouvelle adresse) */
+const pan = document.getElementById("panneau");
+function titre(t) { const h = document.createElement("div"); h.className = "titre"; h.textContent = t; pan.appendChild(h); }
+function ligne(titreL, choix, actif, agir, plusieurs) {
+  const d = document.createElement("div"); d.className = "ligne"; d.innerHTML = `<b>${titreL}</b>`;
+  for (const [v, nom] of Object.entries(choix)) { const b = document.createElement("button"); b.textContent = nom;
+    if (plusieurs ? actif.includes(v) : actif === v) b.className = "on"; b.onclick = () => agir(v); d.appendChild(b); }
+  pan.appendChild(d); return d;
+}
+function pastilles(titreL, couleurs, agir) { const d = document.createElement("div"); d.className = "ligne"; d.innerHTML = `<b>${titreL}</b>`;
+  for (const c of couleurs) { const b = document.createElement("button"); b.className = "pastille"; b.style.background = c; b.onclick = () => agir(c); d.appendChild(b); } pan.appendChild(d); }
+function adresseCoureur() { for (const k in fig) { const v = fig[k], d = Figurine.FICHE_DEFAUT[k], txt = Array.isArray(v) ? v.map(x => String(x).replace("#", "")).join(",") : String(v).replace("#", "");
+    if (JSON.stringify(v) === JSON.stringify(d)) P.delete("f_" + k); else P.set("f_" + k, txt); } P.delete("hasard"); history.replaceState(null, "", "?" + P.toString()); }
+function changer(k, v) {
+  const def = Figurine.PIECES[k]; if (def && def.plusieurs) { const s = new Set(fig[k]); s.has(v) ? s.delete(v) : s.add(v); fig[k] = [...s]; } else fig[k] = v;
+  if (EQ && !ANCIEN) Figurine.habiller(EQ, fig); adresseCoureur(); dessinerPanneau();
+}
+function dessinerPanneau() {
+  pan.innerHTML = "";
+  titre("Le coureur");
+  ligne("Comparer", { figurine: "Figurine (neuf)", ancien: "Ancien" }, ANCIEN ? "ancien" : "figurine", v => { if (v === "ancien") P.set("corps", "ancien"); else P.delete("corps"); location.search = P.toString(); });
+  { const d = document.createElement("div"); d.className = "ligne"; const b = document.createElement("button"); b.textContent = "🎲 Un coureur au hasard"; b.className = "gros";
+    b.onclick = () => { fig = Figurine.auHasard(Math.floor(Math.random() * 1e6)); if (EQ && !ANCIEN) Figurine.habiller(EQ, fig); adresseCoureur(); dessinerPanneau(); }; d.appendChild(b); pan.appendChild(d); }
+  if (ANCIEN) { titre("Le vélo"); } else {
+    for (const k of ["yeux", "bouche", "coiffure", "barbe", "tete", "lunettes", "haut", "motif", "bas", "chaussettes", "chaussures", "gants", "extras"]) { const p = Figurine.PIECES[k]; ligne(p.nom, p.choix, fig[k], v => changer(k, v), p.plusieurs); }
+    pastilles("Peau", Figurine.PIECES.peau.couleurs, c => changer("peau", c));
+    pastilles("Cheveux", Figurine.PIECES.cheveux.couleurs, c => changer("cheveux", c));
+    pastilles("Yeux", Figurine.PIECES.iris.couleurs, c => changer("iris", c));
+    pastilles("Couleur du haut", Figurine.COULEURS, c => { fig.couleurs = [c, fig.couleurs[1], fig.couleurs[2]]; changer("couleurs", fig.couleurs); });
+    pastilles("Deuxième couleur", Figurine.COULEURS, c => { fig.couleurs = [fig.couleurs[0], c, fig.couleurs[2]]; changer("couleurs", fig.couleurs); });
+    pastilles("Casque, bonnet", Figurine.COULEURS, c => changer("tete_couleur", c));
+    pastilles("Gants", Figurine.COULEURS, c => changer("gants_couleur", c));
+    pastilles("Chaussettes", Figurine.COULEURS, c => changer("chaussettes_couleur", c));
+    pastilles("Chaussures", Figurine.COULEURS, c => changer("chaussures_couleur", c));
+    titre("Le vélo");
+  }
+  for (const k in VeloPop.PIECES) { const p = VeloPop.PIECES[k];
+    ligne(p.nom, p.choix, fiche[k], v => { if (p.plusieurs) { const s = new Set(fiche[k]); s.has(v) ? s.delete(v) : s.add(v); P.set(k, [...s].join(",")); } else P.set(k, v); location.search = P.toString(); }, p.plusieurs); }
+  pastilles("Couleur du cadre", VeloPop.COULEURS, c => { P.set("c_cadre", c.slice(1)); location.search = P.toString(); });
+}
+dessinerPanneau();
+
+/* la caméra tourne autour du coureur ; glisser pour tourner */
+const VUE = { az: (+(P.get("angle") ?? 50)) * Math.PI / 180, haut: +(P.get("haut") ?? .18), dist: +(P.get("dist") || 3.4), cy: +(P.get("cy") || .95) };
+let auto = !FIGE && !P.has("angle"), prev = null;
+addEventListener("pointerdown", e => { prev = [e.clientX, e.clientY]; auto = false; });
+addEventListener("pointermove", e => { if (!prev) return; VUE.az -= (e.clientX - prev[0]) * .008; VUE.haut = Math.max(0, Math.min(1.2, VUE.haut + (e.clientY - prev[1]) * .004)); prev = [e.clientX, e.clientY]; });
+addEventListener("pointerup", () => prev = null);
+addEventListener("wheel", e => { VUE.dist *= Math.exp(e.deltaY * .001); }, { passive: true });
+let last = performance.now(), t = 0;
+function boucle(now) {
+  requestAnimationFrame(boucle);
+  const dt = Math.min(.1, (now - last) / 1000); last = now; if (!FIGE) t += dt;
+  if (auto) VUE.az += dt * .25;
+  const c = Math.cos(VUE.haut); camera.position.set(Math.sin(VUE.az) * c * VUE.dist, VUE.cy + Math.sin(VUE.haut) * VUE.dist, Math.cos(VUE.az) * c * VUE.dist); camera.lookAt(0, VUE.cy, 0);
+  if (EQ) { EQ.poser(FIGE ? 0 : dt, { cadence: FIGE ? 60 : 78, vitesse: 6, pente: 0, virage: 0 }); if (ANCIEN) CP.finir(EQ); }
+  RD.dessiner(0, t);
+}
+requestAnimationFrame(boucle);
+</script>
+</body>
+</html>

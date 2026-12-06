@@ -198,6 +198,7 @@ window.Coureur = (function () {
       const zo = this.geoCorps.attributes._zone, idx = this.geoCorps.index.array, garde = [], dans = i => cache.has(Math.round(zo.getX(i)));
       for (let i = 0; i < idx.length; i += 3) if (!(dans(idx[i]) && dans(idx[i + 1]) && dans(idx[i + 2]))) garde.push(idx[i], idx[i + 1], idx[i + 2]);
       const g = this.baseCorps.clone(); g.setIndex(new THREE.BufferAttribute(Uint32Array.from(garde), 1));
+      g.setAttribute("motif", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));   // (5/12) la peau ne porte pas de motif
       const fus = THREE.BufferGeometryUtils.mergeBufferGeometries([g].concat(morceaux));
       if (this.geoFusion) this.geoFusion.dispose();
       corps.geometry = this.geoFusion = fus;
@@ -212,9 +213,10 @@ window.Coureur = (function () {
         const zo = g0.attributes._zone, idx = g.index.array, garde = [], dans = i => masque.has(Math.round(zo.getX(i)));
         for (let i = 0; i < idx.length; i += 3) if (!(dans(idx[i]) && dans(idx[i + 1]) && dans(idx[i + 2]))) garde.push(idx[i], idx[i + 1], idx[i + 2]);
         g.setIndex(new THREE.BufferAttribute(Uint32Array.from(garde), 1)); }
-      const ca = g0.attributes._canal, om = g0.attributes._ombre, c = g.attributes.color;
+      const ca = g0.attributes._canal, om = g0.attributes._ombre, c = g.attributes.color, mot = new Float32Array(c.count);
       for (let i = 0; i < c.count; i++) { const k = ca ? Math.max(0, Math.min(3, Math.round(ca.getX(i)))) : 0, o = om ? om.getX(i) : 1;
-        c.setXYZ(i, col[k].r * o, col[k].g * o, col[k].b * o); }
+        c.setXYZ(i, col[k].r * o, col[k].g * o, col[k].b * o); if (it.place === "maillot" && k === 0) mot[i] = 1; }
+      g.setAttribute("motif", new THREE.BufferAttribute(mot, 1));   // (5/12) 1 = le fond du maillot, où un style peut peindre un grand motif (velo/essais/styles)
       // même squelette que le corps, mais l'ordre des os peut différer d'un fichier à l'autre : on passe par leurs noms
       const corps = this._maillage("proche"), noms = corps.skeleton.bones.map(b => b.name), carte = m.skeleton.bones.map(b => Math.max(0, noms.indexOf(b.name)));
       const si = g.attributes.skinIndex.array; for (let i = 0; i < si.length; i++) si[i] = carte[si[i]];
@@ -397,7 +399,7 @@ window.Coureur = (function () {
   }
 
   async function equipage(o = {}) {
-    const [gC, gV, gH] = await Promise.all([charger(o.coureur || "grimpeur"), charger(o.velo || "velo_route"),
+    const [gC, gV, gH] = await Promise.all([charger(o.coureur || "grimpeur"), (o.velo && typeof o.velo === "object" ? Promise.resolve(o.velo) : charger(o.velo || "velo_route")),
       o.habits === false ? null : charger((o.coureur || "grimpeur") + "_habits").catch(() => null)]);
     const e = new Equipage(gC, gV, gH);
     if (gH && window.THREE.BufferGeometryUtils) e.habiller(o.tenue || TENUE_DEFAUT);

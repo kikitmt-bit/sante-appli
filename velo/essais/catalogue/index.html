@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Échappée Belle · le catalogue</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; font-family: system-ui, sans-serif; user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #familles { position: fixed; left: 12px; top: 12px; right: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+  #familles button { border: 3px solid #16131F; border-radius: 999px; padding: 8px 15px; font: 800 16px system-ui, sans-serif; background: #FFF6E6; color: #16131F; box-shadow: 3px 3px 0 #16131F; }
+  #familles button.on { background: #FFD23A; }
+  #etiquettes { position: fixed; inset: 0; pointer-events: none; }
+  .et { position: absolute; transform: translate(-50%, -100%); background: #FFF6E6; color: #16131F; border: 2px solid #16131F; border-radius: 9px; padding: 2px 8px;
+    font: 700 13px/1.25 system-ui, sans-serif; white-space: nowrap; box-shadow: 2px 2px 0 #16131F; pointer-events: auto; cursor: pointer; }
+  .et b { color: #E8402E; margin-right: 4px; }
+  #info { position: fixed; left: 14px; bottom: 12px; color: #fff; font: 700 15px/1.35 system-ui, sans-serif; text-shadow: 0 0 3px #16131F, 0 0 6px #16131F; pointer-events: none; }
+  #info small { display: block; font-weight: 500; font-size: 12px; opacity: .9; }
+  .propre #familles, .propre #info { display: none; }
+  .sans-noms #etiquettes { display: none; }
+</style>
+</head>
+<body>
+<div id="etiquettes"></div>
+<div id="familles"></div>
+<div id="info"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>if (!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script src="../../jeu/coureur.js"></script>
+<script src="../../jeu/pop.js"></script>
+<script src="../../jeu/kit.js"></script>
+<script src="../../jeu/velopop.js"></script>
+<script>
+"use strict";
+/* Le catalogue d'Échappée Belle (lot 1 de « La Promenade ») : tous les objets du kit dans le style BD pop, famille par famille,
+   pour les valider avant de les poser sur un parcours.
+   Adresse : ?famille=maisons|arbres|nature|cote|vie|velos ; &objet=N (la caméra sur l'objet N) ; &angle=-30 (degrés autour) ; &fige=1 (immobile) ;
+   &propre=1 (sans boutons) ; &noms=0 (sans étiquettes) ; &vitesse=10 (m/s : montre les traits de vitesse) ; &banc=20 (→ window.__banc) ; &ips=60 ; &monde=540 ; &coureurs=5 (famille des vélos : 5 coureurs, pour mesurer un peloton).
+   Glisser = tourner autour ; molette ou deux doigts = s'approcher ; toucher une étiquette = aller voir l'objet. */
+const P = new URLSearchParams(location.search);
+const FAMILLE = P.get("famille") || "maisons", FIGE = P.get("fige") === "1", IPS = +(P.get("ips") || 30), BANC = +(P.get("banc") || 0);
+const VIT = +(P.get("vitesse") || 0);
+if (P.get("propre") === "1") document.body.classList.add("propre");
+if (P.get("noms") === "0") document.body.classList.add("sans-noms");
+window.__t0 = performance.now();
+const { G, modele, poser, h2, rnd, semer } = Pop;
+semer(17);
+
+/* ---------- les familles : chaque objet = un nom, sa place (larg × prof), son sol, et ce qu'on pose ---------- */
+const R = Math.PI;
+const m = (fn, o = {}) => { const it = Object.assign({ faire: (x, z) => { const md = fn(); it.haut = it.haut || md.h * (o.ech || 1); poser(md, x, 0, z, o.rot || 0, o.ech || 1); } }, o); return it; };
+const boutique = (fn, o) => { const it = Object.assign({ faire: (x, z) => { const b = fn(); it.haut = Math.max(b.base.h, b.deco.h); poser(b.base, x, 0, z); poser(b.deco, x, 0, z); } }, o); return it; };
+const plusieurs = (fn, n, pas, o = {}) => { const it = Object.assign({ faire: (x, z) => { for (let i = 0; i < n; i++) { const md = fn(i); it.haut = Math.max(it.haut || 0, md.h * (o.ech || 1)); poser(md, x + (i - (n - 1) / 2) * pas, 0, z + (i % 2) * (o.decal || 0), (o.tourne || 0) * i, o.ech || 1); } } }, o); return it; };
+const ANIMS = [];   // ce qui bouge : (t) => {}
+function bassin(x, z, w, d, courant) {   // de l'eau et sa berge (une bande de terre, puis de sable), aux coins arrondis comme l'eau
+  const r0 = Math.min(w, d) * .38;
+  for (const [k, col] of [[1.7, "sable2"], [.9, "terre"]]) { const W = w / 2 + k, D = d / 2 + k, r = r0 + k, y = .02 + (1.7 - k) * .006, P = [];
+    for (let i = 0; i < 4; i++) { const cx = (i === 0 || i === 3 ? 1 : -1) * (W - r), cz = (i < 2 ? 1 : -1) * (D - r);
+      for (let j = 0; j <= 6; j++) { const a = (i * 90 + j * 15) * Math.PI / 180; P.push([x + cx + Math.cos(a) * r, y, z + cz + Math.sin(a) * r]); } }
+    for (let i = 0; i < P.length; i++) Pop.face([x, y, z], P[(i + 1) % P.length], P[i], col); }
+  scene.add(Pop.eau(x, .045, z, w, d, courant));
+}
+
+const FAMILLES = {
+  maisons: { titre: "Maisons et boutiques", rang: 44, ecart: 12, haut: .5, items: [
+    m(() => Kit.maison({ W: 4.6, D: 6, etages: 4, mur: "mur_rose", toit: "pentu", toitCol: "tuile", volet: "volet", fleurs: "fleur_j" }), { nom: "La haute et étroite", larg: 6, prof: 8, sol: "pave" }),
+    m(() => Kit.maison({ W: 6.4, D: 6.5, etages: 3, mur: "mur_lilas", toit: "deux", toitCol: "ardoise", volet: "volet3", guingois: .07 }), { nom: "De guingois", larg: 9, prof: 8, sol: "pave" }),
+    m(() => Kit.maison({ W: 6.6, D: 6.5, etages: 3, mur: "mur_creme", colombage: true, encorbellement: true, toit: "pentu", toitCol: "tuile2", volet: "volet4", fleurs: "fleur_r" }), { nom: "À colombages", larg: 9, prof: 8, sol: "pave" }),
+    m(() => Kit.tourRonde({ mur: "mur_pierre", toit: "toit_bleu" }), { nom: "La tour ronde", larg: 8, prof: 8, sol: "pave" }),
+    m(() => Kit.maison({ W: 8, D: 6.5, etages: 2, mur: "mur_menthe", toit: "vague", toitCol: "toit_bleu", toitCol2: "turquoise", volet: "volet4", cheminee: false, jardin: true }), { nom: "Le toit en vague", larg: 11, prof: 11, sol: "herbe" }),
+    m(() => Kit.maison({ W: 7.5, D: 7, etages: 2, mur: "mur_pierre", toit: "mansarde", toitCol: "ardoise", volet: "volet2", balcon: true }), { nom: "La mansarde", larg: 10, prof: 9, sol: "pave" }),
+    m(() => Kit.maison({ W: 7, D: 7, etages: 3, mur: "mur_ciel", toit: "plat", volet: "volet3", balcon: true, fleurs: "fleur_m" }), { nom: "Le toit-terrasse", larg: 9, prof: 9, sol: "pave" }),
+    m(() => Kit.maison({ W: 6, D: 6, etages: 2, mur: "mur_jaune", socle: "mur_brique", toit: "deux", toitCol: "toit_vert", volet: "volet", jardin: true }), { nom: "La petite jaune", larg: 9, prof: 11, sol: "herbe" }),
+    boutique(Kit.boulangerie, { nom: "La boulangerie", larg: 11, prof: 11, sol: "pave" }),
+    boutique(Kit.velociste, { nom: "Le vélociste", larg: 10, prof: 11, sol: "pave" }),
+    boutique(Kit.guinguette, { nom: "La guinguette", larg: 13, prof: 14, sol: "pave" }),
+    { nom: "Le mobilier", larg: 14, prof: 6, haut: 4.5, sol: "pave", faire: (x, z) => { poser(Kit.lampadaire(), x - 6, 0, z); poser(Kit.banc(), x - 3.6, 0, z); poser(Kit.boiteLettres(), x - 1.6, 0, z);
+      poser(Kit.fontaine(), x + 1.6, 0, z); poser(Kit.panneauVillage(), x + 5, 0, z); } },
+  ] },
+  arbres: { titre: "Arbres et plantes", rang: 40, ecart: 10, haut: .48, items: [
+    m(() => Kit.chene(0), { nom: "Le chêne", larg: 10, prof: 10 }),
+    m(() => Kit.erable(1), { nom: "L'érable d'automne", larg: 10, prof: 10 }),
+    m(() => Kit.pinParasol(0), { nom: "Le pin parasol", larg: 10, prof: 8 }),
+    m(() => Kit.sapin(0), { nom: "Le sapin", larg: 6, prof: 6 }),
+    m(() => Kit.cypres(0), { nom: "Le cyprès", larg: 4, prof: 4 }),
+    m(() => Kit.olivier(0), { nom: "L'olivier", larg: 7, prof: 7 }),
+    m(() => Kit.saulePleureur(0), { nom: "Le saule pleureur", larg: 9, prof: 9 }),
+    m(() => Kit.pinMer(0), { nom: "Le pin du bord de mer", larg: 9, prof: 5, sol: "sable" }),
+    m(() => Kit.palmier(0), { nom: "Le palmier", larg: 8, prof: 8, sol: "sable" }),
+    m(() => Kit.platane(0), { nom: "Le platane (lot 1)", larg: 10, prof: 10 }),
+    m(() => Kit.automne(1), { nom: "L'arbre d'automne (lot 1)", larg: 10, prof: 10 }),
+    m(() => Kit.peuplier(0), { nom: "Le peuplier (lot 1)", larg: 5, prof: 5 }),
+    m(() => Kit.pommier(0), { nom: "Le pommier (lot 1)", larg: 6, prof: 6 }),
+    m(() => Kit.bouleau(0), { nom: "Le bouleau (lot 1)", larg: 4, prof: 4 }),
+    { nom: "Les topiaires", larg: 5, prof: 3, haut: 4.5, sol: "pave", faire: (x, z) => { poser(Kit.topiaire(0), x - 1.2, 0, z); poser(Kit.topiaire(1), x + 1.2, 0, z); } },
+    plusieurs(v => Kit.buisson(v), 3, 2.6, { nom: "Les buissons", larg: 9, prof: 4 }),
+    m(() => Kit.haie(7), { nom: "La haie", larg: 9, prof: 3 }),
+    plusieurs(v => Kit.massif(v), 3, 2.6, { nom: "Les massifs", larg: 9, prof: 3, sol: "pave" }),
+    m(() => Kit.tournesols(0), { nom: "Les tournesols", larg: 5, prof: 4 }),
+    plusieurs(() => Kit.botteFoin(), 3, 2.2, { nom: "Le foin", larg: 8, prof: 4, tourne: .8, decal: 1 }),
+  ] },
+  nature: { titre: "Roches, eau et montagne", rang: 70, ecart: 8, haut: .22, items: [
+    plusieurs(v => Kit.rocher(v), 3, 3.4, { nom: "Les rochers", larg: 11, prof: 5, ech: 1.4, tourne: 1.3 }),
+    { nom: "La falaise en orgues et sa cascade", larg: 24, prof: 14, haut: 14, faire: (x, z) => { poser(Kit.orgues(0), x, 0, z - 3); poser(Kit.cascade(9), x, 0, z + 1.2);
+      bassin(x, z + 5.5, 16, 7, [0, 1]); poser(Kit.roseaux(1), x - 7, 0, z + 5); poser(Kit.nenuphars(2), x + 3, .07, z + 6.5); } },
+    { nom: "L'étang", larg: 16, prof: 12, haut: 3, faire: (x, z) => { bassin(x, z, 13, 9); poser(Kit.nenuphars(0), x - 2, .07, z); poser(Kit.nenuphars(4), x + 3, .07, z + 2);
+      poser(Kit.roseaux(0), x - 6.5, 0, z - 3); poser(Kit.roseaux(3), x + 6.5, 0, z + 2); poser(Kit.rocher(4), x + 5, 0, z - 4.5, 0, .8);
+      const can = Pop.maillage(Kit.canard()); scene.add(can); ANIMS.push(t => { const a = t * .25; can.position.set(x + Math.cos(a) * 3.5, .05, z + Math.sin(a) * 2.2); can.rotation.y = -a; }); } },
+    { nom: "La montagne", larg: 30, prof: 4, haut: 40, vue: { cz: -230, dist: 320, cy: 30, haut: .08 }, faire: (x, z) => { poser(Kit.montagne(0), x + 20, -4, z - 230, .3, .9); poser(Kit.montagne(2), x - 70, -4, z - 280, 1.1, .75); } },
+  ] },
+  cote: { titre: "La côte", rang: 44, ecart: 8, haut: .45, items: [
+    m(() => Kit.phare(), { nom: "Le phare", larg: 10, prof: 9, sol: "sable" }),
+    plusieurs(v => Kit.cabine(v), 4, 2.6, { nom: "Les cabines de plage", larg: 12, prof: 4, sol: "sable" }),
+    plusieurs(v => Kit.parasol(v), 3, 3.4, { nom: "Les parasols", larg: 11, prof: 5, sol: "sable" }),
+    { nom: "La péniche", larg: 22, prof: 12, haut: 4, faire: (x, z) => { bassin(x, z, 26, 11, [1, 0]);
+      const pe = Pop.maillage(Kit.peniche(16)); pe.rotation.y = R / 2; scene.add(pe); ANIMS.push(t => { pe.position.set(x, .2 + Math.sin(t * 1.1) * .06, z); pe.rotation.z = Math.sin(t * .8) * .015; }); } },
+    { nom: "Les barques", larg: 12, prof: 10, haut: 2.5, faire: (x, z) => { bassin(x, z, 12, 9);
+      for (let i = 0; i < 3; i++) { const b = Pop.maillage(Kit.barque(i)); scene.add(b); ANIMS.push(t => { b.position.set(x - 3.5 + i * 3.5, .15 + Math.sin(t * 1.3 + i * 2) * .05, z + (i % 2 ? 1.5 : -1.5)); b.rotation.set(Math.sin(t + i) * .04, i * .6, 0); }); } } },
+  ] },
+  vie: { titre: "Les bêtes et ce qui bouge", rang: 34, ecart: 6, haut: .3, recul: .62, items: [
+    plusieurs(v => Kit.vache(v), 2, 3.5, { nom: "Les vaches", larg: 9, prof: 5, sol: "herbe", tourne: 2.4 }),
+    plusieurs(v => Kit.mouton(v), 3, 2.2, { nom: "Les moutons", larg: 8, prof: 4, sol: "herbe", tourne: 1.9, decal: 1 }),
+    { nom: "Le chien et les chats", larg: 5, prof: 3, haut: 1.1, faire: (x, z) => { poser(Kit.chien(), x - 1.2, 0, z, .5); poser(Kit.chat(0), x + .9, 0, z - .4, -.5); poser(Kit.chat(1), x + 1.6, 0, z + .5, -.9); } },
+    { nom: "Les canards", larg: 4, prof: 3, haut: .7, sol: "herbe", faire: (x, z) => { poser(Kit.canard(), x - .8, 0, z, .6); poser(Kit.canard(), x + .5, 0, z + .4, -.4); poser(Kit.canard(), x + .2, 0, z - .7, 2.2); } },
+    { nom: "Les mouettes", larg: 8, prof: 6, haut: 11, faire: (x, z) => { for (let i = 0; i < 3; i++) { const g = Pop.maillage(Kit.mouette()); scene.add(g);
+      ANIMS.push(t => { const a = t * .5 + i * 2.1, r = 4 + i; g.position.set(x + Math.cos(a) * r, 7 + i * 1.3 + Math.sin(t * 2 + i) * .3, z + Math.sin(a) * r); g.rotation.set(0, -a, .35 + Math.sin(t * 6 + i) * .15); }); } } },
+    { nom: "Le moulin", larg: 10, prof: 9, haut: 13, sol: "herbe", faire: (x, z) => { const M = Kit.moulin(); poser(M.tour, x, 0, z); const a = Pop.maillage(M.ailes); a.position.set(x, M.hautAiles, z + 3.0); scene.add(a);
+      ANIMS.push(t => { a.rotation.z = -t * .9; }); } },
+    { nom: "La montgolfière", larg: 12, prof: 12, haut: 31, faire: (x, z) => { const b = Pop.maillage(Kit.montgolfiere()); scene.add(b); ANIMS.push(t => { b.position.set(x + Math.sin(t * .13) * 2, 12 + Math.sin(t * .4) * 1.2, z); b.rotation.y = t * .05; }); } },
+  ] },
+  velos: { titre: "Les coureurs et les vélos", rang: 24, ecart: 3, haut: .16, recul: .42, items: [
+    { nom: "Grimpeur, tenue pop", larg: 3, prof: 3, coureur: { tenue: 0 } },
+    { nom: "Tête +15 %, mains +20 %", larg: 3, prof: 3, coureur: { tenue: 1, tete: 1.15, mains: 1.2 } },
+    { nom: "À pied", larg: 3, prof: 3, coureur: { tenue: 2, pied: true } },
+    { nom: "Grimpeur, autre tenue", larg: 3, prof: 3, coureur: { tenue: 3 } },
+    m(() => Kit.hollandais("turquoise"), { nom: "Le hollandais", larg: 4, prof: 3, rot: R / 2, ech: 1.15 }),
+    m(() => Kit.hollandais("rose"), { nom: "Le hollandais rose", larg: 4, prof: 3, rot: R / 2, ech: 1.15 }),
+    m(() => Kit.cargo(), { nom: "Le cargo et son chien", larg: 5, prof: 3, rot: R / 2, ech: 1.15 }),
+    m(() => Kit.tandem(), { nom: "Le tandem", larg: 5, prof: 3, rot: R / 2, ech: 1.15 }),
+  ] },
+};
+const FAM = FAMILLES[FAMILLE] || FAMILLES.maisons;
+{ const NC = +(P.get("coureurs") || 0);   // &coureurs=N : N coureurs à vélo dans la famille des vélos (pour mesurer un peloton sur le vélo)
+  if (NC && FAM === FAMILLES.velos) { const autres = FAM.items.filter(it => !it.coureur); FAM.items = [];
+    for (let i = 0; i < NC; i++) FAM.items.push({ nom: "Coureur " + (i + 1), larg: 3, prof: 3, coureur: { tenue: [0, 1, 3][i % 3] } }); FAM.items.push(...autres); } }
+
+/* ---------- le rendu ---------- */
+const RD = Pop.rendu({ hMonde: +(P.get("monde") || 1080), champ: 46, pres: .3 });
+const { camera, scene } = RD;
+scene.add(Pop.ciel());
+Pop.lointain(scene, { couronnes: [[1230, 70, 0x5A9E86], [2400, 190, 0x7EB6A4], [4300, 380, 0xA8D2C8]] });
+
+/* ---------- la disposition : des rangées centrées, de la plus proche à la plus lointaine ---------- */
+const PLACES = []; {
+  const rangs = []; let cur = [], lg = 0;
+  for (const it of FAM.items) { const w = it.larg + 3; if (cur.length && lg + w > FAM.rang) { rangs.push(cur); cur = []; lg = 0; } cur.push(it); lg += w; }
+  if (cur.length) rangs.push(cur);
+  let z = 0;
+  for (const rg of rangs) { const prof = Math.max(...rg.map(i => i.prof)), lgR = rg.reduce((s, i) => s + i.larg + 3, 0); let x = -lgR / 2;
+    for (const it of rg) { PLACES.push({ it, x: x + (it.larg + 3) / 2, z: z - prof / 2 }); x += it.larg + 3; }
+    z -= prof + (FAM.ecart || 7); }
+  const z0 = -z / 2; for (const p of PLACES) p.z += z0 - 3.5;   // centré sur l'origine
+}
+
+/* ---------- le sol : l'herbe en taches franches, un pavé sous les maisons, du sable sur la côte ---------- */
+function sol() {
+  const PA = Pop.PAL, herbe = (x, z) => { const t = Pop.fbm(x * .03, z * .03, 3); return Pop.mixc(Pop.mixc(PA.pre, PA.herbe, Pop.sst(.36, .42, t)), PA.herbe2, Pop.sst(.55, .61, t)); };
+  scene.add(Pop.nappe(-160, -200, 160, 120, 2, () => 0, herbe));
+  scene.add(Pop.nappe(-1240, -1240, 1240, 1240, 40, () => 0, herbe, (x, z) => !(x > -160 && x < 160 && z > -200 && z < 120) && Math.hypot(x, z) < 1250));   // le loin, à la même hauteur, troué sous le proche
+  for (const p of PLACES) { const s = p.it.sol; if (!s || s === "herbe") continue;
+    const col = s === "pave" ? "trottoir" : "sable", w = p.it.larg + 1.2, d = p.it.prof + 1.2, y = .03;
+    Pop.quad([p.x - w / 2, y, p.z + d / 2], [p.x + w / 2, y, p.z + d / 2], [p.x + w / 2, y, p.z - d / 2], [p.x - w / 2, y, p.z - d / 2], col, 1, false);
+    if (s === "pave") { const b = .25; Pop.quad([p.x - w / 2, y + .01, p.z + d / 2 + b], [p.x + w / 2, y + .01, p.z + d / 2 + b], [p.x + w / 2, y + .01, p.z + d / 2], [p.x - w / 2, y + .01, p.z + d / 2], "bordure"); } }
+}
+sol();
+for (const p of PLACES) if (p.it.faire) p.it.faire(p.x, p.z);
+const NB = Pop.finir(scene);
+
+/* ---------- les coureurs (velos) : le grimpeur en cel shading et contour épais, des tenues pop ---------- */
+const COUREURS = [];
+const TENUES_POP = [
+  { maillot: ["#1FB8C8", "#FFD23A", "#FFF6E6", "#16131F"], casque: ["#FFD23A", "#16131F", "#1FB8C8", "#15151A"], cuissard: ["#16131F", "#2A2A3A", "#1FB8C8", "#16131F"] },
+  { maillot: ["#FF7AB0", "#8A5AE0", "#FFF6E6", "#16131F"], casque: ["#FFF6E6", "#FF7AB0", "#8A5AE0", "#15151A"], cuissard: ["#8A5AE0", "#2A2A3A", "#FF7AB0", "#16131F"] },
+  { maillot: ["#E8402E", "#FFF6E6", "#FFD23A", "#16131F"], casque: ["#E8402E", "#FFF6E6", "#FFF6E6", "#15151A"], cuissard: ["#16131F", "#2A2A3A", "#E8402E", "#16131F"] },
+  { maillot: ["#2E9A6A", "#FF8A2E", "#FFF6E6", "#16131F"], casque: ["#FF8A2E", "#16131F", "#2E9A6A", "#15151A"], cuissard: ["#2F6ED0", "#2A2A3A", "#FF8A2E", "#16131F"] },
+];
+const enPop = PLACES.filter(p => p.it.coureur);
+const FICHES = [{}, { roues: "branches5", pneus: "couleur", couleurs: { cadre: "#3A63C8", pneu: "#F2C230" } }, { roues: "pleine", couleurs: { cadre: "#F2C230" } }, { cadre: "ville", roues: "etoile", couleurs: { cadre: "#2B9A5E" } }];   // les vélos BD pop (velopop.js)
+let CP = null;
+if (enPop.length) {
+  CP = Pop.coureurPop({ m1: "#16131F", m2: "#FFF6E6", motif: 2 });
+  CP.lumiere(scene);
+  const C = Coureur.CATALOGUE;
+  for (const p of enPop) {
+    const o = p.it.coureur, T = TENUES_POP[o.tenue % TENUES_POP.length], tenue = JSON.parse(JSON.stringify(Coureur.TENUE_DEFAUT));
+    for (const [place, id] of [["maillot", "maillot_classique"], ["casque", "casque_route"], ["cuissard", "cuissard_court"]]) { C[id].coloris.push(T[place]); tenue[place] = [id, C[id].coloris.length - 1]; }
+    Coureur.equipage({ coureur: "grimpeur", velo: VeloPop.fabriquer(FICHES[o.tenue % FICHES.length], CP), tenue }).then(e => {
+      CP.preparer(e); scene.add(e.groupe); e.groupe.position.set(p.x, 0, p.z); e.groupe.rotation.y = o.pied ? .4 : -R / 2 + .5;
+      if (o.pied) e.auto = true;
+      const omb = Pop.ombreNette(1.9, .7, .55); omb.position.set(p.x, .05, p.z); omb.rotation.y = e.groupe.rotation.y + R / 2; scene.add(omb);
+      COUREURS.push({ e, o });
+      if (COUREURS.length === enPop.length) window.__pret = "ok";
+    }).catch(err => { window.__pret = "erreur : " + err; });
+  }
+} else window.__pret = "ok";
+function animerCoureurs(dt) {
+  for (const { e, o } of COUREURS) {
+    if (o.pied) e.aPied(dt); else e.poser(dt, { cadence: FIGE ? 60 : 78, vitesse: 6, pente: 0, virage: 0 });
+    CP.finir(e);
+    if (o.tete) e.os.head.scale.setScalar(o.tete);
+    if (o.mains) { e.os.hand_l.scale.setScalar(o.mains); e.os.hand_r.scale.setScalar(o.mains); }
+  }
+}
+
+/* ---------- la caméra : tourne doucement autour ; glisser, approcher, viser un objet ---------- */
+const bornes = PLACES.reduce((b, p) => ({ x0: Math.min(b.x0, p.x - p.it.larg / 2), x1: Math.max(b.x1, p.x + p.it.larg / 2), z0: Math.min(b.z0, p.z - p.it.prof / 2), z1: Math.max(b.z1, p.z + p.it.prof / 2) }), { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 });
+const largeur = bornes.x1 - bornes.x0, profondeur = bornes.z1 - bornes.z0;
+const VUE = { cx: (bornes.x0 + bornes.x1) / 2, cz: (bornes.z0 + bornes.z1) / 2 + (bornes.z1 - bornes.z0) * .18, cy: FAMILLE === "velos" ? 1 : 3.5,
+  dist: ((largeur * .8 + profondeur * .55) * (FAM.recul || .72)) * (innerWidth < innerHeight ? 1.7 : 1) + 4, az: (+(P.get("angle") || 0)) * R / 180, haut: FAM.haut || .42 };
+const BASE = Object.assign({}, VUE);
+let auto = !FIGE && P.get("angle") == null;
+function viser(i) { const p = PLACES[i]; if (!p) return; const h = p.it.coureur ? 1.9 : (p.it.haut || p.it.prof);
+  Object.assign(VUE, { cx: p.x, cz: p.z, cy: h * .45, dist: Math.max(p.it.larg * .95, h * 1.7) + 2, haut: p.it.coureur ? .12 : .28 });
+  if (p.it.vue) Object.assign(VUE, p.it.vue, { cz: p.z + (p.it.vue.cz || 0) }); }
+if (P.get("objet")) viser(+P.get("objet") - 1);
+let tire = null, pinch = 0;
+const ptrs = new Map();
+addEventListener("pointerdown", e => { ptrs.set(e.pointerId, [e.clientX, e.clientY]); tire = [e.clientX, e.clientY]; auto = false; });
+addEventListener("pointermove", e => { if (!ptrs.has(e.pointerId)) return; const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) VUE.dist *= pinch / d; pinch = d; return; }
+  VUE.az -= (e.clientX - prev[0]) * .006; VUE.haut = Math.max(.05, Math.min(1.2, VUE.haut + (e.clientY - prev[1]) * .004)); });
+addEventListener("pointerup", e => { ptrs.delete(e.pointerId); pinch = 0; });
+addEventListener("wheel", e => { VUE.dist *= Math.exp(e.deltaY * .001); auto = false; }, { passive: true });
+addEventListener("dblclick", () => Object.assign(VUE, BASE, { az: VUE.az }));
+function placerCamera(t) {
+  if (auto) VUE.az = Math.sin(t * .07) * .55;
+  const c = Math.cos(VUE.haut), y = VUE.cy + Math.sin(VUE.haut) * VUE.dist;
+  camera.position.set(VUE.cx + Math.sin(VUE.az) * c * VUE.dist, y, VUE.cz + Math.cos(VUE.az) * c * VUE.dist);
+  camera.lookAt(VUE.cx, VUE.cy, VUE.cz);
+}
+
+/* ---------- les étiquettes (numéro et nom, pour en parler) et les boutons ---------- */
+const etEl = document.getElementById("etiquettes"), ETS = PLACES.map((p, i) => { const d = document.createElement("div"); d.className = "et"; d.innerHTML = `<b>${i + 1}</b>${p.it.nom}`;
+  d.onclick = () => { auto = false; viser(i); }; etEl.appendChild(d); return d; });
+const _v = new THREE.Vector3();
+function etiquettes() { PLACES.forEach((p, i) => { const h = p.it.coureur ? 2.3 : p.it.nom === "La montagne" ? 8 : (p.it.haut || p.it.prof) + 1;
+  _v.set(p.x, h, p.z).project(camera); const d = ETS[i]; if (_v.z > 1) { d.style.display = "none"; return; } d.style.display = "";
+  d.style.left = ((_v.x + 1) / 2 * innerWidth).toFixed(0) + "px"; d.style.top = ((1 - _v.y) / 2 * innerHeight).toFixed(0) + "px"; }); }
+const fam = document.getElementById("familles");
+for (const k in FAMILLES) { const b = document.createElement("button"); b.textContent = FAMILLES[k].titre; if (k === FAMILLE) b.className = "on";
+  b.onclick = () => { P.set("famille", k); P.delete("objet"); location.search = P.toString(); }; fam.appendChild(b); }
+const infoEl = document.getElementById("info");
+
+/* ---------- la boucle ---------- */
+let last = performance.now(), prec = 0, tVie = 0, tHud = 0; const inter = [];
+let bancT0 = 0; const bancDebut = performance.now() + 4000;
+function boucle(now) {
+  requestAnimationFrame(boucle);
+  if (IPS < 59 && now - prec < 1000 / IPS - 4) return;
+  const dt = Math.min(.1, (now - last) / 1000); inter.push(now - last); if (inter.length > 60) inter.shift(); last = now; prec = now;
+  if (!FIGE) tVie += dt;
+  placerCamera(tVie);
+  for (const f of ANIMS) f(FIGE ? 3 : tVie);
+  animerCoureurs(FIGE ? 0 : dt);
+  RD.dessiner(VIT, tVie);
+  etiquettes();
+  if (BANC && now > bancDebut && window.__pret === "ok") {
+    if (!bancT0) { bancT0 = now; window.__bancI = []; } else window.__bancI.push(dt * 1000);
+    if (now - bancT0 > BANC * 1000 && !window.__banc) { const I = window.__bancI.slice().sort((a, b) => a - b), n = I.length, moy = I.reduce((a, b) => a + b, 0) / n;
+      window.__banc = { page: "catalogue", famille: FAMILLE, ips: +(1000 / moy).toFixed(1), ms_moy: +moy.toFixed(1), p95: +I[Math.floor(n * .95)].toFixed(1),
+        retard_pct: +(100 * I.filter(v => v > 1000 / Math.min(IPS, 58) * 1.5).length / n).toFixed(1), triangles: RD.etat.triangles, monde: [RD.rt.width, RD.rt.height] }; } }
+  if (now - tHud > 500) { tHud = now; const mo = inter.reduce((a, b) => a + b, 0) / inter.length;
+    infoEl.innerHTML = `${FAM.titre} · ${PLACES.length} objets<small>${(1000 / mo).toFixed(0)} images/s · ${(RD.etat.triangles / 1000).toFixed(0)} k triangles dessinés · glisser pour tourner, toucher un nom pour s'approcher</small>`; }
+}
+window.__infos = () => ({ famille: FAMILLE, objets: PLACES.length, construits: NB, construction_ms: Math.round(performance.now() - window.__t0) });
+placerCamera(0); RD.dessiner(VIT, 0);
+requestAnimationFrame(boucle);
+</script>
+</body>
+</html>
