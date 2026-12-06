@@ -182,9 +182,15 @@ window.Pop = (function () {
   }
   let MAT = null;
   /* Vide les sacs dans la scène : un maillage par tuile (le moteur ne dessine que les tuiles devant la caméra). */
-  function finir(scene, o = {}) {   // o.partager : sommets partagés (identiques au bit près : même place, même couleur), moins de sommets pour la carte graphique
-    MAT = MAT || materiauMonde(); const tuiles = [];
-    for (const [k, s] of sacs) { if (!s.p.length) continue;
+  /* (6/12) finir et nappe existent aussi « en pas » (finirEnPas, nappeEnPas) : même résultat, mais ils rendent la main de temps en temps
+     (pause(fraction) attendue) pour qu'une barre de chargement avance pendant les longs calculs (sur le vélo, ~10 s chacun) */
+  const vider = gen => { let r; do r = gen.next(); while (!r.done); return r.value; };
+  async function enPas(gen, pause) { let r; while (!(r = gen.next()).done) await pause(r.value); return r.value; }
+  function finir(scene, o = {}) { return vider(finirG(scene, o)); }
+  function finirEnPas(scene, o, pause) { return enPas(finirG(scene, o), pause); }
+  function* finirG(scene, o = {}) {   // o.partager : sommets partagés (identiques au bit près : même place, même couleur), moins de sommets pour la carte graphique
+    MAT = MAT || materiauMonde(); const tuiles = [], nS = sacs.size; let iS = 0;
+    for (const [k, s] of sacs) { iS++; if (!s.p.length) continue; yield iS / nS;
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(s.c, 3)); g.setAttribute("encre", new THREE.Float32BufferAttribute(s.e, 1)); g.computeBoundingSphere();
       const gg = o.partager && THREE.BufferGeometryUtils ? THREE.BufferGeometryUtils.mergeVertices(g, 1e-5) : g; if (gg !== g) { gg.computeBoundingSphere(); g.dispose(); }
       const m = new THREE.Mesh(gg, MAT); m.userData.tuile = k; scene.add(m); tuiles.push(m); }
@@ -200,9 +206,11 @@ window.Pop = (function () {
 
   /* Une nappe de sol (grille) : une hauteur et une couleur par sommet, la lumière cuite au sommet. Les taches d'herbe y sont douces
      (la couleur glisse d'un sommet à l'autre) au lieu de marches d'escalier. hauteur(x, z) → y ; couleur(x, z) → [r, g, b]. */
-  function nappe(x0, z0, x1, z1, pas, hauteur = () => 0, couleur = () => PAL.herbe, garder = null, encre = .5) {   // garder(x, z) : false = pas de case ici (un trou)
+  function nappe(...a) { return vider(nappeG(...a)); }
+  function nappeEnPas(pause, ...a) { return enPas(nappeG(...a), pause); }
+  function* nappeG(x0, z0, x1, z1, pas, hauteur = () => 0, couleur = () => PAL.herbe, garder = null, encre = .5) {   // garder(x, z) : false = pas de case ici (un trou)
     const nx = Math.ceil((x1 - x0) / pas), nz = Math.ceil((z1 - z0) / pas), pos = [], col = [], idx = [];
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = x0 + i * pas, z = z0 + j * pas, y = hauteur(x, z), e = pas * .5;
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { if (i === 0 && j) yield j / (nz + 1); const x = x0 + i * pas, z = z0 + j * pas, y = hauteur(x, z), e = pas * .5;
       const gx = (hauteur(x + e, z) - hauteur(x - e, z)) / (2 * e), gz = (hauteur(x, z + e) - hauteur(x, z - e)) / (2 * e), n = Math.hypot(gx, 1, gz);
       pos.push(x, y, z); col.push(...cuire(couleur(x, z), -gx / n, 1 / n, -gz / n, 1)); }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { if (garder && !garder(x0 + (i + .5) * pas, z0 + (j + .5) * pas)) continue; const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
@@ -415,6 +423,6 @@ window.Pop = (function () {
       fragmentShader: `precision mediump float; uniform vec3 uC; uniform float uA; varying vec2 vU; void main() { gl_FragColor = vec4(uC, step(length(vU), .75) * uA); }` }));
   }
 
-  return { S, PAL, PAL_HEX, coul, SOL: () => SOL, soleil, cuire, face, quad, modele, poser, G, dehors, finir, maillage, nappe, materiauMonde, ciel, lointain, eau, rendu, coureurPop, ombreNette,
+  return { S, PAL, PAL_HEX, coul, SOL: () => SOL, soleil, cuire, face, quad, modele, poser, G, dehors, finir, finirEnPas, maillage, nappe, nappeEnPas, materiauMonde, ciel, lointain, eau, rendu, coureurPop, ombreNette,
     h2, bruit, fbm, rnd, semer, sst, mix, hex, mixc, mulc, v3, stats: () => ({ triangles: NB_TRI, objets: NB_OBJ }) };
 })();

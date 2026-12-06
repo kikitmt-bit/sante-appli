@@ -72,6 +72,11 @@ window.Route = (function () {
     const g = Pop.nappe(b.x0 - m, b.z0 - m, b.x1 + m, b.z1 + m, pas, R.hSol, (x, z) => couleur(x, z, R.proche(x, z, 2)), null, o.encre == null ? .5 : o.encre);
     scene.add(g); return g;
   }
+  async function solEnPas(R, scene, couleur, o = {}, pause) {   // (6/12) le même, en rendant la main (barre de chargement)
+    const m = o.marge || 260, pas = o.pas || 6, b = R.bornes;
+    const g = await Pop.nappeEnPas(pause, b.x0 - m, b.z0 - m, b.x1 + m, b.z1 + m, pas, R.hSol, (x, z) => couleur(x, z, R.proche(x, z, 2)), null, o.encre == null ? .5 : o.encre);
+    scene.add(g); return g;
+  }
 
   /* la chaussée : bandes de 2 m ; profil en travers (bas-côté, accotement de gravier, enrobé), rives blanches continues, axe jaune en tirets ;
      o.profil(s) peut changer le décor d'un tronçon (« ville » : trottoirs et bordures) */
@@ -95,5 +100,5 @@ window.Route = (function () {
     }
   }
 
-  return { construire, sol, chaussee, courbe };
+  return { construire, sol, solEnPas, chaussee, courbe };
 })();

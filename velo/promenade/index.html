@@ -40,10 +40,19 @@
   #voile .chiffres div { font: 900 4.6vh system-ui; } #voile .chiffres small { display: block; font: 700 2vh system-ui; color: #6A6478; }
   #voile button { margin-top: 1.5vh; border: .45vh solid #16131F; border-radius: 999px; padding: 1.4vh 4vh; font: 900 3vh system-ui; background: #FFD23A; color: #16131F; box-shadow: .6vh .6vh 0 #16131F; }
   #annonce { position: fixed; left: 50%; top: 24vh; transform: translateX(-50%); font: 900 6.5vh system-ui; color: #FFD23A; text-shadow: 0 0 3px #16131F, 0 0 6px #16131F, 3px 3px 0 #16131F; pointer-events: none; opacity: 0; transition: opacity .5s; white-space: nowrap; }
+  #charge { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #8FD3E8; }
+  #charge .carte { background: #FFF6E6; border: .5vh solid #16131F; border-radius: 2.5vh; box-shadow: 1vh 1vh 0 #16131F; padding: 3.5vh 5vh; text-align: center; color: #16131F; width: 52vw; }
+  #charge h1 { margin: 0 0 2.4vh; font: 900 6vh system-ui; color: #E8483C; letter-spacing: .05em; }
+  #charge .barre { height: 3.4vh; border: .45vh solid #16131F; border-radius: 999px; background: #FFFFFF; overflow: hidden; }
+  #charge .barre i { display: block; height: 100%; width: 0; background: #FFD23A; border-right: .45vh solid #16131F; }
+  #charge p { margin: 1.6vh 0 0; font: 700 2.8vh system-ui; color: #6A6478; }
+  body:not(.charge) #charge { display: none; }
+  .charge .hud, .charge #profil, .charge #rapports, .charge #source, .charge #voile, .charge #annonce { visibility: hidden; }
   .propre .hud, .propre #profil, .propre #rapports, .propre #source, .propre #voile, .propre #annonce { display: none !important; }
 </style>
 </head>
-<body>
+<body class="charge">
+<div id="charge"><div class="carte"><h1>La Promenade</h1><div class="barre"><i id="chargeBarre"></i></div><p id="chargeTxt">On prépare la route…</p></div></div>
 <div class="hud" id="hVit">0<small>km/h</small></div>
 <div class="hud" id="hInfos"></div>
 <div class="hud" id="hDist"></div>
@@ -67,10 +76,52 @@
 <script src="../jeu/figurine.js"></script>
 <script src="../jeu/route.js"></script>
 <script src="../jeu/pedales.js"></script>
-<script>
-"use strict";
+<script type="module">
 window.__t0 = performance.now();
 const P = new URLSearchParams(location.search);
+/* (6/12) quitter la Promenade libère tout (1er essai de Kiki : revenu au menu, Pathetico ne se construisait plus, la Promenade restait en mémoire
+   derrière) : cachée, la page est remplacée par une page vide « endormie » (&endormi=1), qui ne construit rien ; revenir dessus la relance */
+if (P.get("endormi") === "1") {
+  document.getElementById("chargeTxt").textContent = "Touche l'écran pour reprendre";
+  const reprendre = () => { P.delete("endormi"); location.replace(location.pathname + "?" + P.toString()); };
+  addEventListener("pointerdown", reprendre, { once: true });
+  addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(reprendre, 300); });
+  if (!document.hidden) setTimeout(reprendre, 300);
+  await new Promise(() => {});   // rien d'autre ne se construit
+}
+let tCachee = 0;
+function endormir() { if (!document.hidden) return; P.set("endormi", "1"); location.replace(location.pathname + "?" + P.toString()); }
+addEventListener("visibilitychange", () => {
+  clearTimeout(tCachee); if (!document.hidden || BANC_OU_FIGE()) return;
+  // pas encore partie (ou finie) : tout de suite ; en pleine course, 30 s de grâce (un coup d'œil ailleurs ne la perd pas)
+  tCachee = setTimeout(endormir, window.__enCourse && window.__enCourse() ? 30000 : 1500);
+});
+function BANC_OU_FIGE() { return P.get("fige") === "1" || !!P.get("banc") || P.get("garder") === "1"; }
+/* (6/12) la barre de chargement (1er essai de Kiki : une minute d'écran noir) : la construction rend la main entre ses étapes ; chaque étape
+   pèse ce qu'elle a duré la dernière fois sur cet appareil (eb_chantier_promenade), la barre ne bouge qu'entre deux étapes (jamais d'animation
+   continue : sur le vélo, elle ralentissait la construction de Pathetico d'un tiers) */
+const CHANTIER = (() => { try { return JSON.parse(localStorage.getItem("eb_chantier_promenade")) || {}; } catch (e) { return {}; } })();
+const ETAPES = ["route", "ciel", "sol", "chaussee", "campagne", "village", "etang", "bois", "col", "allee", "loin", "tuiles", "coureur", "dessin"];
+const POIDS_DEF = { route: 2, ciel: 1, sol: 10, chaussee: 3, campagne: 6, village: 10, etang: 3, bois: 6, col: 5, allee: 4, loin: 6, tuiles: 12, coureur: 6, dessin: 14 };
+const TEXTES = { route: "On trace la route…", ciel: "On peint le ciel…", sol: "On sème les prés…", chaussee: "On goudronne…", campagne: "Les vaches arrivent…",
+  village: "On bâtit le village…", etang: "On remplit l'étang…", bois: "On plante le bois…", col: "Les tournesols poussent…", allee: "On aligne les platanes…",
+  loin: "On dessine l'horizon…", tuiles: "On range le décor…", coureur: "Ton coureur s'habille…", dessin: "Premier coup de pinceau…" };
+const poidsDe = e => CHANTIER[e] > 0 ? CHANTIER[e] : POIDS_DEF[e] * 100, TOTAL = ETAPES.reduce((a, e) => a + poidsDe(e), 0);
+const DUREES = {}; let tEtape = performance.now(), faits = 0;
+const barre = document.getElementById("chargeBarre"), barreTxt = document.getElementById("chargeTxt");
+async function etape(e) {   // e vient de finir : on le note, la barre avance, et on laisse l'écran se redessiner
+  const n = performance.now(); DUREES[e] = Math.round(n - tEtape); faits += poidsDe(e);
+  const i = ETAPES.indexOf(e) + 1; barre.style.width = Math.min(100, 100 * faits / TOTAL).toFixed(1) + "%"; if (ETAPES[i]) barreTxt.textContent = TEXTES[ETAPES[i]];
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); tEtape = performance.now();
+}
+function enCours(e) {   // pendant une longue étape : la barre avance avec elle, l'écran se redessine toutes les ~0,25 s
+  let tP = performance.now();
+  return async f => { const n = performance.now(); if (n - tP < 250) return;
+    barre.style.width = Math.min(100, 100 * (faits + poidsDe(e) * f) / TOTAL).toFixed(1) + "%";
+    const a = performance.now(); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); tEtape += performance.now() - a; tP = performance.now(); };
+}
+barreTxt.textContent = TEXTES.route;
+await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); tEtape = performance.now();
 if (P.get("propre") === "1") document.body.classList.add("propre");
 if (P.get("menu_perso") === "1") document.body.classList.add("menu-perso");   // ouverte par le Menu perso de l'écran du vélo : un lien pour y revenir
 const FIGE = P.get("fige") === "1", IPS = +(P.get("ips") || 30), BANC = +(P.get("banc") || 0), VUE = P.get("vue") || "";
@@ -97,6 +148,7 @@ const ROUTE = Route.construire({ relief, lissage: 40, penteMax: .06, largeur: 3,
   points: [[0, 640], [12, 560], [-18, 480], [-58, 400], [-48, 320], [0, 250], [55, 185], [80, 110], [70, 30], [36, -40], [-14, -100], [-50, -170], [-36, -250],
            [28, -305], [120, -320], [200, -284], [244, -206], [232, -120], [262, -42], [320, 16], [378, 84], [398, 172], [372, 250], [306, 300], [240, 330], [168, 350], [96, 356]] });
 const L = ROUTE.longueur;
+await etape("route");
 // les tronçons (en mètres depuis le départ) : chacun son décor
 const Z = {
   depart: [0, 70], campagne: [70, 420], village: [420, 800], etang: [800, 1000], bois: [1000, 1200], col: [1200, 1560], allee: [1560, 1940], arrivee: [1940, L],
@@ -109,9 +161,10 @@ const RD = Pop.rendu({ hMonde: H_MONDE, champ: 50, pres: .2, ecranMonde: SUR_VEL
 const { camera, scene } = RD;
 scene.add(Pop.ciel());
 Pop.lointain(scene, { couronnes: [[1350, 80, 0x5A9E86], [2500, 200, 0x7EB6A4], [4300, 380, 0xA8D2C8]] });
+await etape("ciel");
 
 /* le sol : près de la route sa couleur dépend du tronçon (trottoirs du village, prés fauchés, champs de tournesols…) */
-Route.sol(ROUTE, scene, (x, z, r) => {
+await Route.solEnPas(ROUTE, scene, (x, z, r) => {
   const n = fbm(x / 40, z / 40, 2), s = r.i, d = r.d;
   let c = mixc(PAL.herbe, PAL.herbe2, sst(.42, .58, n));
   if (fbm(x / 130 + 7, z / 130, 2) > .58) c = mixc(c, PAL.pre, .8);                            // des prés fauchés
@@ -121,8 +174,10 @@ Route.sol(ROUTE, scene, (x, z, r) => {
     if (dans(s, "village") && d < 16) c = mixc(PAL.gravier, PAL.sable2, .4);                                     // la place et les cours du village
   }
   return c;
-}, { pas: 6, marge: 300 });
+}, { pas: 6, marge: 300 }, enCours("sol"));
+await etape("sol");
 Route.chaussee(ROUTE, { profil: s => dans(s, "village") ? "ville" : "campagne" });
+await etape("chaussee");
 
 /* ================= le décor : posé le long de la route, sans jamais toucher la chaussée ni un autre objet ================= */
 const OCC = new Map(), OC = 2;
@@ -173,6 +228,8 @@ for (let s = Z.campagne[0]; s < Z.campagne[1]; s += 7) {
 }
 placer(250, -1, 46, (x, y, z, rot) => { const M = Kit.moulin(); poser(M.tour, x, y, z, rot); const a = Pop.maillage(M.ailes); a.position.set(x + Math.sin(rot) * 3, y + M.hautAiles, z + Math.cos(rot) * 3); a.rotation.y = rot; scene.add(a); ANIMS.push(t => { a.rotation.z = -t * .9; }); }, 6);
 
+await etape("campagne");
+
 /* le village : maisons de chaque côté, façade vers la route, la boulangerie, le vélociste, la guinguette, lampadaires et bancs sur le trottoir */
 const MAISONS = [
   () => Kit.maison({ W: 4.6, D: 6, etages: 4, mur: "mur_rose", toit: "pentu", toitCol: "tuile", volet: "volet", fleurs: "fleur_j" }),
@@ -195,6 +252,8 @@ for (let s = Z.village[0] + 12; s < Z.village[1] - 8; s += 26) { const cote = (s
   placer(s + 9, -cote, ROUTE.W + 2.4, objet(() => choisir([Kit.banc, Kit.boiteLettres])()), .7, { marge: -.6 }); }
 placer(660, -1, ROUTE.W + 7, objet(() => Kit.fontaine()), 2, { marge: 0 });
 
+await etape("village");
+
 /* l'étang : l'eau, sa berge, des roseaux, des nénuphars, des canards qui tournent, un saule */
 (function () {
   const s = 900, p = ROUTE.at(s), d = 28, x = p.x + p.tz * d, z = p.z - p.tx * d, y = ROUTE.hSol(x, z) - .25;   // à gauche de la route
@@ -211,12 +270,16 @@ placer(660, -1, ROUTE.W + 7, objet(() => Kit.fontaine()), 2, { marge: 0 });
 })();
 for (let s = Z.etang[0]; s < Z.etang[1]; s += 9) placer(s, rnd() < .7 ? 1 : -1, 10 + rnd() * 20, objet(() => choisir([Kit.saulePleureur, Kit.peuplier, Kit.bouleau, Kit.buisson])(Math.floor(rnd() * 3))), 3.4);
 
+await etape("etang");
+
 /* le bois : chênes, érables d'automne, sapins et bouleaux serrés des deux côtés, des rochers moussus */
 for (let s = Z.bois[0]; s < Z.bois[1]; s += 2.6) for (const cote of [-1, 1]) {
   const t = rnd(), d = ROUTE.W + 5 + rnd() * 26;
   if (t < .7) placer(s, cote, d, objet(() => choisir([Kit.chene, Kit.erable, Kit.sapin, Kit.bouleau, Kit.automne])(Math.floor(rnd() * 3)), .85 + rnd() * .3), 3);
   else if (t < .8) placer(s, cote, d, objet(() => Kit.rocher(Math.floor(rnd() * 5), "mousse")), 1.6, { face: false, rot: rnd() * 6 });
 }
+
+await etape("bois");
 
 /* la montée du col : les tournesols, des cyprès et des oliviers, des rochers ; la montgolfière au-dessus */
 for (let s = Z.col[0]; s < Z.col[1]; s += 5) {
@@ -229,16 +292,22 @@ for (let s = Z.col[0]; s < Z.col[1]; s += 5) {
 { const p = ROUTE.at(1420); const b = Pop.maillage(Kit.montgolfiere()); scene.add(b); ANIMS.push(t => { b.position.set(p.x + 60 + Math.sin(t * .05) * 20, p.y + 34 + Math.sin(t * .3) * 2, p.z - 40); b.rotation.y = t * .04; }); }
 placer(1380, 1, 40, objet(() => Kit.moulin().tour), 6);
 
+await etape("col");
+
 /* l'allée de platanes jusqu'à l'arrivée, des massifs fleuris, des champs moissonnés et leurs bottes */
 for (let s = Z.allee[0]; s < Z.allee[1]; s += 11) for (const cote of [-1, 1]) placer(s + (cote > 0 ? 5 : 0), cote, ROUTE.W + 3.6, objet(() => Kit.platane(Math.floor(rnd() * 3))), 1.2, { marge: .3 });
 for (let s = Z.allee[0]; s < Z.allee[1]; s += 9) { const cote = rnd() < .5 ? -1 : 1; if (rnd() < .5) placer(s, cote, 14 + rnd() * 25, objet(() => Kit.botteFoin()), 1.3, { face: false, rot: rnd() * 6 }); }
 for (let s = Z.arrivee[0] - 30; s < Math.min(L, ARRIVEE + 30); s += 7) placer(s, s % 2 ? 1 : -1, ROUTE.W + 3, objet(() => Kit.massif(Math.floor(rnd() * 4))), 1.3, { marge: .3 });
 
+await etape("allee");
+
 /* plus loin : des bosquets et des haies sur toute la campagne, pour que le paysage ne s'arrête jamais à la route */
 for (let s = 30; s < L; s += 14) for (const cote of [-1, 1]) if (!dans(s, "village")) placer(s, cote, 45 + rnd() * 110, objet(() => choisir([Kit.chene, Kit.platane, Kit.peuplier, Kit.sapin, Kit.erable, Kit.pommier])(Math.floor(rnd() * 3)), 1 + rnd() * .3), 4, { marge: 4 });
 Pop.poser(Kit.montagne(0), 900, -6, -1100, .3, 1.4); Pop.poser(Kit.montagne(2), 560, -6, -1250, 1.1, 1.2); Pop.poser(Kit.montagne(1), -500, -6, -1150, 2, 1.1);
+await etape("loin");
 const PARTAGE = P.get("partage") ? P.get("partage") === "1" : true;
-const NB = Pop.finir(scene, { partager: PARTAGE });
+const NB = await Pop.finirEnPas(scene, { partager: PARTAGE }, enCours("tuiles"));
+await etape("tuiles");
 // sur l'écran du vélo, les tuiles de décor au-delà de VUE mètres ne sont pas dessinées (&vue_m=… ; 0 = tout)
 const VUE_M = +(P.get("vue_m") || (SUR_VELO ? 420 : 0));
 function cacherLoin() { if (!VUE_M) return; const c = camera.position;
@@ -255,9 +324,11 @@ const CP = Pop.coureurPop({ motif: 0, contour: 0, poids: 1, tete: 1, mains: 1 })
 CP.lumiere(scene);
 const OMB = Pop.ombreNette(1.9, .7, .55); scene.add(OMB);
 let EQ = null;
-Coureur.equipage({ coureur: "grimpeur", velo: VeloPop.fabriquer(ficheVelo, CP), tenue: JSON.parse(JSON.stringify(Coureur.TENUE_DEFAUT)) }).then(e => {
+await Coureur.equipage({ coureur: "grimpeur", velo: VeloPop.fabriquer(ficheVelo, CP), tenue: JSON.parse(JSON.stringify(Coureur.TENUE_DEFAUT)) }).then(e => {
   CP.preparer(e); Figurine.habiller(e, fig); scene.add(e.groupe); EQ = e; window.__pret = "ok";
+  Pedales.E.actif = true;   // la séance du câble s'ouvre dès maintenant : le boîtier n'envoie les tours de pédale qu'une fois elle ouverte
 }).catch(err => { window.__pret = "erreur : " + err; console.error(err); });
+await etape("coureur");
 
 /* ================= la course ================= */
 const J = { s: +(P.get("s") || 0), t: 0, lancee: false, fini: false, tFin: 0, sommeW: 0, nW: 0, voie: 1.55, virage: 0, cap: 0 };
@@ -355,6 +426,14 @@ function boucle(now) {
 }
 window.__infos = () => ({ longueur: Math.round(L), denivele: Math.round(ROUTE.denivele), objets: NB_POSES, construits: { triangles: NB.triangles, objets: NB.objets, tuiles: NB.tuiles.length }, construction_ms: Math.round(performance.now() - window.__t0), pret: window.__pret });
 window.__aller = s => { J.s = s; };
+window.__enCourse = () => J.lancee && !J.fini;
+// le premier dessin (la carte graphique prépare ses programmes : plusieurs secondes sur le vélo) se fait encore sous la barre
+placerCamera(1, ROUTE.at(J.s).x, ROUTE.at(J.s).y, ROUTE.at(J.s).z); cacherLoin(); RD.dessiner(0, 0);
+await etape("dessin");
+try { localStorage.setItem("eb_chantier_promenade", JSON.stringify(DUREES)); } catch (e) {}
+window.__chantier = { durees: DUREES, total_ms: Math.round(performance.now() - window.__t0) };
+document.body.classList.remove("charge");
+last = performance.now();
 requestAnimationFrame(boucle);
 </script>
 </body>

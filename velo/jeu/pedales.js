@@ -79,8 +79,10 @@ window.Pedales = (function () {
     finally { clearTimeout(t); C.prochain = performance.now() + (err ? 650 : 500); C.enCours = false; }
   }
   let attente = false;
-  setInterval(async () => {   // la séance du service : seulement pendant qu'on roule, page visible
-    if (E.source !== "cable" || attente || !C.seance || !E.lance || E.pause || document.hidden) return;
+  // la séance du service : le boîtier n'envoie les tours de pédale (d1) qu'une fois sa séance ouverte (B0 01, cable.c) ; on la demande donc dès que
+  // le jeu est prêt (E.actif, posé par la page), pas au premier coup de pédale (6/12, 1er essai de Kiki : « je pédale, ça ne démarre jamais »)
+  setInterval(async () => {
+    if (E.source !== "cable" || attente || !C.seance || !E.actif || E.pause || document.hidden) return;
     attente = true; const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 1800);
     try { await fetch(ADRESSE + "/seance", { method: "POST", signal: ctl.signal }); } catch (e) {} finally { clearTimeout(t); attente = false; }
   }, 1500);
