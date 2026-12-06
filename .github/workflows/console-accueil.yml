@@ -1,0 +1,25 @@
+name: Menu de la console
+on:
+  push:
+    branches: [console-accueil-et-sorties]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle -p velo-ecran :cast:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: menu-console
+          path: velo-ecran/cast/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
