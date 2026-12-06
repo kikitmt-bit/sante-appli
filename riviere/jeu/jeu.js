@@ -84,9 +84,24 @@ function regler(ips) {   // une fois par seconde
 }
 
 let T = 0, dernier = performance.now(), hudT = 0; const FPS = {n: 0, t: 0, v: 0, pire: 0};   // hudT : l'écran léger récrit le HUD 10 fois par seconde (sur le vélo, ~4 ms par image de gagnées, plus la mise en page)
+// Intervalles entre images de jeu pendant la première minute active du vélo.
+function mesurerImagesDepart(now) {
+  const m = CHANTIER.imagesDepart;
+  if (!m || m.ms >= 60000) return;
+  if (!S.mode || S.pause || MENU.ouvert || FILM.actif || document.hidden) { m.precedente = null; return; }
+  if (m.precedente !== null) {
+    const dt = now - m.precedente;
+    m.ms += dt; m.n++; m.max = Math.max(m.max, dt);
+    if (dt > 50) m.lentes++;
+  }
+  m.precedente = now;
+}
+document.addEventListener("visibilitychange", () => {
+  if (CHANTIER.imagesDepart) CHANTIER.imagesDepart.precedente = null;
+});
 function boucle(now) {
   requestAnimationFrame(boucle);
-  if (MENU.ouvert && !FILM.actif && !(BANC && !BANC.fini)) { dernier = now; return; }   // (17/11) le menu cache tout : rien à dessiner derrière
+  if (MENU.ouvert && !FILM.actif && !(BANC && !BANC.fini)) { mesurerImagesDepart(now); dernier = now; return; }   // (17/11) le menu cache tout : rien à dessiner derrière
   if (now - dernier < 1000 / IMAGES_MAX - 1.2) return;   // pas plus de 60 images par seconde
   const ecoule = (now - dernier) / 1000, vraiDt = clamp(ecoule, 0, 1), dt = Math.min(vraiDt, .05); dernier = now; if (!S.fige) T += dt; COMMUNS.uT.value = T;   // ?fige=1 fige aussi le temps des animations (les captures de référence en ont besoin)
   //   // le temps, la cadence et la distance suivent la vraie horloge, même si la machine rame (les animations, elles, sont bornées)
@@ -121,12 +136,14 @@ function boucle(now) {
   if (!FILM.actif) { effortMaj(vraiDt); fourchesMaj(); animerFantome(T); animerRivaux(T, vraiDt); }
   rencontresMaj(T, da); animerGouttes(da); animerDecor(T); animerLointain(T); raretesMaj(da, S);   // (17/11) un avion, une montgolfière… très rarement (raretes.js)
   sonMaj(S.s, !!tunnel);
-  effetsMaj(T, AMB.m, AMB.nuit); dessiner();
+  effetsMaj(T, AMB.m, AMB.nuit); if (SOL_EN_ATTENTE.length && CHANTIER.clic == null) avancerSol(camera.position.x, camera.position.z); dessiner();
   if (CHANTIER.clic != null && S.mode && !MENU.ouvert && !S.pause && !FILM.actif) {
     CHANTIER.jouableMs = Math.round(performance.now() - CHANTIER.clic);
     performance.mark("pathetico-jouable");
     CHANTIER.clic = null;
+    CHANTIER.imagesDepart = {ms: 0, n: 0, lentes: 0, max: 0, precedente: null};
   }
+  mesurerImagesDepart(performance.now());
   if (!FILM.actif && (!LEGER || now - hudT > 95)) { hudT = now; hud(); }
   if (BANC && !BANC.fini) bancImage(ecoule);
   FPS.n++; FPS.t += vraiDt; if (ecoule < .5) FPS.pire = Math.max(FPS.pire, ecoule * 1000);   // (la page cachée puis revenue ne compte pas comme un à-coup)

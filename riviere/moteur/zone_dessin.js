@@ -10,10 +10,15 @@ const MAT_ZONE_PEINT = MAT_ZONE ? Object.assign(MAT_ZONE.clone(), {uniforms: MAT
 
 // Une seule zone vélo en cache. La clé couvre la recette du moteur, le niveau et le biome.
 // Les tampons graphiques sont locaux à l'appareil. La logique du parcours est reconstruite à chaque départ.
-async function ouvrirCacheZone() {
-  const cle = await cleSolZone();
+async function ouvrirCacheZone(type) {
+  let cle = await cleSolZone();
+  if (type === "terrain") {
+    const donnees = JSON.stringify([cle, LIEUX, [...PARAMS.entries()]]);
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(donnees));
+    cle = Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, "0")).join("");
+  }
   const db = await new Promise((resolve, reject) => {
-    const req = indexedDB.open("pathetico-sol-velo", 1);
+    const req = indexedDB.open(type === "terrain" ? "pathetico-grille-velo" : "pathetico-sol-velo", 1);
     req.onupgradeneeded = () => req.result.createObjectStore("zone");
     req.onerror = () => reject(req.error);
     req.onsuccess = () => resolve(req.result);
@@ -22,10 +27,10 @@ async function ouvrirCacheZone() {
   return {db, cle};
 }
 
-async function lireCacheZone() {
+async function lireCacheZone(type = "zone") {
   let expire = false, horloge, cache;
   const lecture = async () => {
-    cache = await ouvrirCacheZone();
+    cache = await ouvrirCacheZone(type);
     if (expire) { cache.db.close(); return null; }
     const contenu = await new Promise((resolve, reject) => {
       const req = cache.db.transaction("zone").objectStore("zone").get(cache.cle);
@@ -42,16 +47,33 @@ async function lireCacheZone() {
   finally { clearTimeout(horloge); }
 }
 
-function garderCacheZone(cache, contenu) {
+function garderCacheZone(cache, contenu, octets) {
+  let tx;
   try {
-    let octets = 0;
-    for (const lot of contenu) for (const m of lot) for (const [, , valeurs] of m.attributs) octets += valeurs.byteLength;
+    if (octets === undefined) {
+      octets = 0;
+      for (const lot of contenu) for (const m of lot) for (const [, , valeurs] of m.attributs) octets += valeurs.byteLength;
+    }
     if (octets > 96 * 1024 * 1024) return;
-    const tx = cache.db.transaction("zone", "readwrite"), depot = tx.objectStore("zone");
-    depot.clear();
-    depot.put(contenu, cache.cle);
-    // Le remplacement est atomique : une erreur de quota annule aussi clear().
-  } catch { /* Quota ou stockage indisponible : le parcours est déjà construit. */ }
+    tx = cache.db.transaction("zone", "readwrite");
+    const depot = tx.objectStore("zone");
+    // L'index et les données sont écrits dans la même transaction, y compris entre onglets.
+    const lecture = depot.get("index-parcours");
+    lecture.onsuccess = () => {
+      try {
+        const index = Array.isArray(lecture.result) ? lecture.result.filter(e => e.cle !== cache.cle) : [];
+        if (!Array.isArray(lecture.result)) depot.clear(); // migration du cache à un seul parcours
+        index.push({cle: cache.cle, octets});
+        let total = index.reduce((somme, e) => somme + e.octets, 0);
+        while (index.length > 3 || total > 96 * 1024 * 1024) {
+          const ancien = index.shift();
+          depot.delete(ancien.cle); total -= ancien.octets;
+        }
+        depot.put(contenu, cache.cle);
+        depot.put(index, "index-parcours");
+      } catch { tx.abort(); }
+    };
+  } catch { if (tx) { try { tx.abort(); } catch {} } }
   finally { cache.db.close(); }
 }
 
@@ -112,13 +134,19 @@ async function construireZone(cede) {   // cede : rendre la main toutes les 40 m
   if (!parties && rapide) parties = await solLivre();
   if (!parties) parties = paquetsSolZone(await calculerSolZone(cede), !!NIVEAU.sorte);
   const matieres = [MAT_ZONE, MAT_ZONE_PEINT, MAT_MONDE];
-  function poser(lot) {
-    for (const {nom, mat, distance, attributs} of lot) {
+  const depart = departProgressif() ? at(S.s) : null;
+  function poserMaille({nom, mat, distance, attributs}, differe) {
       const g = new THREE.BufferGeometry();
       for (const [cle, taille, valeurs] of attributs) g.setAttribute(cle, new THREE.BufferAttribute(valeurs, taille));
       const m = new THREE.Mesh(g, matieres[mat]); m.name = nom;
       if (distance) voirLoin(m, 0, distance);
+      if (differe) figerMailleDifferee(m);
       scene.add(m);
+  }
+  function poser(lot) {
+    for (const m of lot) {
+      if (!depart || !m.cercle) poserMaille(m, false);
+      else tuileAuDepart(depart, ...m.cercle, m.distance ? m.distance * LOIN_K : 520, differe => poserMaille(m, differe));
     }
   }
   poser(parties[0]);
