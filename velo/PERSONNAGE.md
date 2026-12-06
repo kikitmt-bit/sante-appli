@@ -26,6 +26,13 @@ Le coureur MakeHuman ci-dessous reste le squelette et les animations (`coureur.j
   lunettes, hauts, bas, chaussures, gants, extras), `auHasard(graine)`, `controler(e)` (aucune pièce dans la peau ni dans le vide).
 - Pages d'essai : `velo/essais/styles/`, `velo/essais/catalogue/`, `velo/essais/perso/` (`&f_<pièce>=`, `&hasard=N`).
 - Coureur de près : 15 000 triangles au plus (casque de foot avec visière : 14 640).
+- **Mesuré sur l'écran du vélo (6/12)**, page `velo/essais/catalogue/?famille=velos&coureurs=5&figurine=1&lourd=1&monde=540&ecran=monde`
+  (5 figurines en casque et maillot de foot US avec visière, 5 vélos BD pop) : **29,0 images/s à 30, 0,4 % d'images en retard ; 57,4 sans plafond**
+  (avant : 25 images/s, 31 % en retard). Même résultat avec un monde en 720. Trois corrections, l'image reste identique au pixel près :
+  - `Pop.rendu({ ecranMonde: true })` : l'écran a la finesse du monde. La passe d'encre et d'étalonnage était calculée sur les 2 millions de pixels de l'écran : 28,6 → 46,8 images/s sans coureur. **À utiliser sur l'écran du vélo.**
+  - Figurine : sommets partagés (`mergeVertices`, 43 700 → 28 300 par coureur).
+  - Figurine : matériau « rigide » (`rigide()` de figurine.js), qui lit une seule matrice d'os par sommet au lieu de quatre. C'est le plus gros gain.
+  - Piège : un banc arrêté par Claude peut continuer en arrière-plan et mélanger les mesures. Vérifier `ps` et l'adresse de chaque résultat.
 
 ## Pour démarrer une étape (n'importe quel compte)
 1. Conversation neuve dans `sante-appli` ; le modèle et l'effort du tableau choisis AVANT le premier message.

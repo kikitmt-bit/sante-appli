@@ -285,7 +285,8 @@ window.Pop = (function () {
     const H_MONDE = o.hMonde || 1080;
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
     renderer.debug.checkShaderErrors = false;
-    const DPR = Math.min(window.devicePixelRatio || 1, 1080 / Math.max(1, Math.min(innerWidth, innerHeight)) * 1.0001, 2);
+    // (6/12) o.ecranMonde : l'écran a la finesse du monde (l'encre et l'étalonnage ne sont plus calculés sur les 2 millions de pixels de l'écran du vélo, le navigateur agrandit l'image)
+    const DPR = o.ecranMonde ? Math.min(H_MONDE, 1080) / Math.max(1, innerHeight) : Math.min(window.devicePixelRatio || 1, 1080 / Math.max(1, Math.min(innerWidth, innerHeight)) * 1.0001, 2);
     renderer.setPixelRatio(DPR); renderer.setSize(innerWidth, innerHeight);
     (o.parent || document.body).appendChild(renderer.domElement);
     const camera = new THREE.PerspectiveCamera(o.champ || 52, innerWidth / innerHeight, o.pres || .3, 6500);
@@ -303,9 +304,9 @@ window.Pop = (function () {
         uSeuil: { value: new THREE.Vector2(...E.seuil) }, uBord: { value: new THREE.Vector2(...E.bord) }, uLoin: { value: new THREE.Vector2(...E.loin) }, uLoinA: { value: new THREE.Vector2(...E.loinArete) },
         uForce: { value: E.force }, uEp: { value: E.ep }, uNF: { value: new THREE.Vector2(camera.near, camera.far) },
         uPop: { value: new THREE.Vector3(F.trame, F.vitesse, F.decalage) }, uVit: { value: 0 }, uTemps: { value: 0 },
-        uG: { value: v3(S.etal.gain) }, uL: { value: v3(S.etal.lift) }, uSat: { value: S.etal.sat }, uV: { value: S.etal.vig }, uK: { value: S.etal.contraste }, uR: { value: new THREE.Vector2(1, 1) } },
+        uG: { value: v3(S.etal.gain) }, uL: { value: v3(S.etal.lift) }, uSat: { value: S.etal.sat }, uV: { value: S.etal.vig }, uK: { value: S.etal.contraste }, uR: { value: new THREE.Vector2(1, 1) }, uEcH: { value: 1080 } },
       vertexShader: `varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
-      fragmentShader: `precision highp float; uniform sampler2D t, tD; uniform vec3 uG, uL, uInk, uPop; uniform float uSat, uV, uK, uForce, uEp, uVit, uTemps; uniform vec2 uR, uSeuil, uLoin, uNF, uBord, uLoinA; varying vec2 vU;
+      fragmentShader: `precision highp float; uniform sampler2D t, tD; uniform vec3 uG, uL, uInk, uPop; uniform float uSat, uV, uK, uForce, uEp, uVit, uTemps, uEcH; uniform vec2 uR, uSeuil, uLoin, uNF, uBord, uLoinA; varying vec2 vU;
         float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
         float w(vec2 u) { return (uNF.y - texture2D(tD, u).x * (uNF.y - uNF.x)) / (uNF.x * uNF.y); }   // 1/distance : droit sur un plan
         void main() { vec4 c4 = texture2D(t, vU); vec3 c = c4.rgb; vec2 q = vU - .5;
@@ -321,7 +322,7 @@ window.Pop = (function () {
           float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, uSat);
           c = (c - .5) * uK + .5;
           c = c * uG + uL * (1. - c);
-          if (uPop.x > .5) { float l2 = dot(c, vec3(.2126, .7152, .0722)); vec2 g = gl_FragCoord.xy / 5.5; g = vec2(g.x + g.y, g.x - g.y) * .7071;   // la trame dans les ombres
+          if (uPop.x > .5) { float l2 = dot(c, vec3(.2126, .7152, .0722)); vec2 g = gl_FragCoord.xy / (5.5 * uEcH / 1080.);   // (6/12) la même taille de points à l'écran, quelle que soit la finesse de l'écran g = vec2(g.x + g.y, g.x - g.y) * .7071;   // la trame dans les ombres
             float rr = length(fract(g) - .5), rp = .52 * smoothstep(.46, .16, l2); c *= 1. - .2 * step(rr, rp); }
           if (uPop.y > .5) { vec2 v = vec2((vU.x - .5) * uR.x / uR.y, vU.y - .56); float ang = atan(v.y, v.x) * 36.; float sg = floor(ang * 1.7);   // les traits de vitesse (manga)
             float hh = h21(vec2(sg, floor(uTemps * 14.))), fin = abs(fract(ang * 1.7) - .5);
@@ -336,7 +337,7 @@ window.Pop = (function () {
     function dessiner(vitesse = 0, temps = 0) {
       for (const m of EAUX) m.material.uniforms.uT.value = temps;
       renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); etat.triangles = renderer.info.render.triangles;
-      const U = passe.material.uniforms; U.uR.value.set(rt.width, rt.height); U.uVit.value = vitesse; U.uTemps.value = temps;
+      const U = passe.material.uniforms; U.uR.value.set(rt.width, rt.height); U.uEcH.value = renderer.domElement.height * 1080 / Math.max(1, Math.round(innerHeight * Math.min(window.devicePixelRatio || 1, 1080 / Math.max(1, Math.min(innerWidth, innerHeight)) * 1.0001, 2))); U.uVit.value = vitesse; U.uTemps.value = temps;
       renderer.setRenderTarget(null); renderer.clear(); renderer.render(ecran, camEcran);
     }
     return { renderer, camera, scene, rt, passe, dessiner, etat, canvas: renderer.domElement };

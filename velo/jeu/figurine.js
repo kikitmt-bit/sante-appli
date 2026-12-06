@@ -102,10 +102,26 @@ window.Figurine = (function () {
       if (g.userData.normales) g.setAttribute("normal", new THREE.Float32BufferAttribute(g.userData.normales, 3)); else g.computeVertexNormals();
       geos.push(g);
     }
-    const geo = THREE.BufferGeometryUtils.mergeBufferGeometries(geos);
-    const m = new THREE.SkinnedMesh(geo, materiau); m.name = "figurine"; m.frustumCulled = false; m.userData.triangles = geo.attributes.position.count / 3;
+    // (6/12) sommets partagés : deux sommets identiques (position, normale, couleur, os) n'en font qu'un ; l'image ne change pas, la carte graphique du vélo
+    // (Mali-G52, freinée par le nombre de sommets) en traite ~2 fois moins
+    const geo = THREE.BufferGeometryUtils.mergeVertices(THREE.BufferGeometryUtils.mergeBufferGeometries(geos), 1e-6);
+    const m = new THREE.SkinnedMesh(geo, rigide(materiau)); m.name = "figurine"; m.frustumCulled = false; m.userData.triangles = geo.index.count / 3;
     return m;
   };
+  /* (6/12) le matériau « rigide » : chaque sommet de la figurine suit un seul os (poids 1), donc le dessin ne lit qu'une matrice d'os au lieu de quatre.
+     Même rendu que le matériau du coureur (son cel shading compris), à partir de lui. */
+  const RIGIDES = new Map();
+  function rigide(base) {
+    const cle = base.onBeforeCompile; if (RIGIDES.has(cle)) return RIGIDES.get(cle);
+    const m = base.clone(); m.skinning = true;
+    m.onBeforeCompile = (sh, r) => { if (cle) cle(sh, r);
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <skinbase_vertex>", "mat4 osX = getBoneMatrix( skinIndex.x ); mat4 skinOs = bindMatrixInverse * osX * bindMatrix;")
+        .replace("#include <skinnormal_vertex>", "objectNormal = ( skinOs * vec4( objectNormal, 0.0 ) ).xyz;")
+        .replace("#include <skinning_vertex>", "transformed = ( skinOs * vec4( transformed, 1.0 ) ).xyz;"); };
+    m.customProgramCacheKey = () => "figurine-rigide";
+    RIGIDES.set(cle, m); return m;
+  }
   /* ---------- le corps et ses habits, posés sur les gabarits (velo/jeu/gabarit.js) ---------- */
   const Gb = window.Gabarit, T = Gb.tete, TO = Gb.torse, nappe = Gb.nappe, balayer = Gb.balayer, chemin = Gb.chemin, repere = Gb.repere, courbe = Gb.courbe, lis = Gb.lis;
   const assombrir = (h, k = .72) => "#" + new THREE.Color(h).multiplyScalar(k).getHexString();

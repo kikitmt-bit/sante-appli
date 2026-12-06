@@ -33,6 +33,8 @@
 <script src="../../jeu/pop.js"></script>
 <script src="../../jeu/kit.js"></script>
 <script src="../../jeu/velopop.js"></script>
+<script src="../../jeu/gabarit.js"></script>
+<script src="../../jeu/figurine.js"></script>
 <script>
 "use strict";
 /* Le catalogue d'Échappée Belle (lot 1 de « La Promenade ») : tous les objets du kit dans le style BD pop, famille par famille,
@@ -148,7 +150,7 @@ const FAM = FAMILLES[FAMILLE] || FAMILLES.maisons;
     for (let i = 0; i < NC; i++) FAM.items.push({ nom: "Coureur " + (i + 1), larg: 3, prof: 3, coureur: { tenue: [0, 1, 3][i % 3] } }); FAM.items.push(...autres); } }
 
 /* ---------- le rendu ---------- */
-const RD = Pop.rendu({ hMonde: +(P.get("monde") || 1080), champ: 46, pres: .3 });
+const RD = Pop.rendu({ hMonde: +(P.get("monde") || 1080), champ: 46, pres: .3, ecranMonde: P.get("ecran") === "monde" });   // &ecran=monde : l'écran à la finesse du monde
 const { camera, scene } = RD;
 scene.add(Pop.ciel());
 Pop.lointain(scene, { couronnes: [[1230, 70, 0x5A9E86], [2400, 190, 0x7EB6A4], [4300, 380, 0xA8D2C8]] });
@@ -191,14 +193,17 @@ const enPop = PLACES.filter(p => p.it.coureur);
 const FICHES = [{}, { roues: "branches5", pneus: "couleur", couleurs: { cadre: "#3A63C8", pneu: "#F2C230" } }, { roues: "pleine", couleurs: { cadre: "#F2C230" } }, { cadre: "ville", roues: "etoile", couleurs: { cadre: "#2B9A5E" } }];   // les vélos BD pop (velopop.js)
 let CP = null;
 if (enPop.length) {
-  CP = Pop.coureurPop({ m1: "#16131F", m2: "#FFF6E6", motif: 2 });
+  const FIG = P.get("figurine") === "1", LOURD = P.get("lourd") === "1";   // &figurine=1 : les coureurs figurines (au hasard) ; &lourd=1 : tous en casque et maillot de foot US avec visière (le pire cas)
+  CP = FIG ? Pop.coureurPop({ motif: 0, contour: 0, poids: 1, tete: 1, mains: 1 }) : Pop.coureurPop({ m1: "#16131F", m2: "#FFF6E6", motif: 2 });
   CP.lumiere(scene);
   const C = Coureur.CATALOGUE;
   for (const p of enPop) {
     const o = p.it.coureur, T = TENUES_POP[o.tenue % TENUES_POP.length], tenue = JSON.parse(JSON.stringify(Coureur.TENUE_DEFAUT));
     for (const [place, id] of [["maillot", "maillot_classique"], ["casque", "casque_route"], ["cuissard", "cuissard_court"]]) { C[id].coloris.push(T[place]); tenue[place] = [id, C[id].coloris.length - 1]; }
     Coureur.equipage({ coureur: "grimpeur", velo: VeloPop.fabriquer(FICHES[o.tenue % FICHES.length], CP), tenue }).then(e => {
-      CP.preparer(e); scene.add(e.groupe); e.groupe.position.set(p.x, 0, p.z); e.groupe.rotation.y = o.pied ? .4 : -R / 2 + .5;
+      CP.preparer(e);
+      if (FIG) { const f = Figurine.auHasard(enPop.indexOf(p) + 1); if (LOURD) { f.tete = "foot"; f.haut = "foot"; f.lunettes = "sport"; } Figurine.habiller(e, f); }
+      scene.add(e.groupe); e.groupe.position.set(p.x, 0, p.z); e.groupe.rotation.y = o.pied ? .4 : -R / 2 + .5;
       if (o.pied) e.auto = true;
       const omb = Pop.ombreNette(1.9, .7, .55); omb.position.set(p.x, .05, p.z); omb.rotation.y = e.groupe.rotation.y + R / 2; scene.add(omb);
       COUREURS.push({ e, o });
