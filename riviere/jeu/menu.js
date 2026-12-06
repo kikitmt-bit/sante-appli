@@ -164,13 +164,13 @@ function blocApercu() {
 function vignettes() {
   const h = PARAMS.get("heure") || lireReglage("riviere_heure", "circuit") || "circuit", m = PARAMS.get("meteo") || lireReglage("riviere_meteo", "circuit") || "circuit";
   const amb = (h === "circuit" && m === "circuit" ? "Celle du circuit" : libelle(HEURES_MENU, h) + " · " + libelle(METEOS_MENU, m).toLowerCase());
-  const comp = MACHINE.monture === "cycliste" ? {nom: "Ton dresseur à vélo", sous: {sprite: "Tout en pixels", mixte: "Vélo 3D", "3d": "Tout en 3D"}[CYC.mode] || ""}
+  const comp = MACHINE.monture === "cycliste" ? {nom: SANS_POKEMON ? "Ton cycliste" : "Ton dresseur à vélo", sous: {sprite: "Tout en pixels", mixte: "Vélo 3D", "3d": "Tout en 3D"}[CYC.mode] || ""}
     : MACHINE_NOM === "elliptique" ? {nom: (ficheTrotteur(trotteurVoulu()) || {}).nom || "Ton Pokémon", sous: "trottine"}
     : DISCIPLINE === "eau" ? {nom: (ficheNageur(nageurVoulu()) || {nom: "Ton Pokémon"}).nom, sous: "nage avec toi"} : {nom: "Ton Pokémon", sous: ""};
-  const fan = {record: "Fantôme : ton record", seance: "Fantôme : la séance", aucun: "Sans fantôme"}[FANTOME.choix], riv = {aucun: "sans adversaire", tranquilles: "adversaires tranquilles", coriaces: "adversaires coriaces"}[RIVAUX.choix];
+  const fan = {record: "Fantôme : ton record", seance: "Fantôme : la séance", aucun: "Sans fantôme"}[FANTOME.choix], riv = {aucun: "sans adversaire", tranquilles: "adversaires tranquilles", coriaces: "adversaires coriaces"}[SANS_POKEMON ? "aucun" : RIVAUX.choix];
   return `<div class="m-tuiles">
     <button class="m-tuile" data-f="ambiance"><canvas class="m-ciel"></canvas><span><small>AMBIANCE</small>${escM(amb)}</span></button>
-    <button class="m-tuile" data-f="compagnon"><canvas class="m-portrait" width="56" height="56"></canvas><span><small>COMPAGNON</small>${escM(comp.nom)}<em>${escM(comp.sous)}</em></span></button>
+    <button class="m-tuile" data-f="compagnon"><canvas class="m-portrait" width="56" height="56"></canvas><span><small>${MACHINE.monture === "cycliste" && SANS_POKEMON ? "TON VÉLO" : "COMPAGNON"}</small>${escM(comp.nom)}<em>${escM(comp.sous)}</em></span></button>
     <button class="m-tuile" data-f="course"><i class="m-pictos">👻</i><span><small>LA COURSE</small>${escM(fan)}<em>${escM(riv)}</em></span></button></div>`;
 }
 function ouvrirMenu() {
@@ -298,11 +298,11 @@ function ouvrirFeuille(quoi) {
   } else if (quoi === "compagnon") {
     const ell = MACHINE_NOM === "elliptique", cyc = MACHINE.monture === "cycliste", eau = DISCIPLINE === "eau" && MACHINE_NOM === "rameur";
     const grille = (liste, choisi, attr) => `<div class="m-pokes">${liste.map(n => `<button class="m-poke${n.num === choisi ? " on" : ""}" data-${attr}="${n.num}"><canvas width="56" height="56"></canvas><b>${escM(n.nom)}</b><small>${metresNageur(n)}</small></button>`).join("")}</div>`;
-    f.innerHTML = `${fermer}<h2>Ton compagnon</h2>
+    f.innerHTML = `${fermer}<h2>${cyc && SANS_POKEMON ? "Ton vélo" : "Ton compagnon"}</h2>
       ${ell ? `<div class="m-sous">Ce que tu vois</div><div class="m-opts">${choixBoutons([["trotteur", "Ton Pokémon trottine", "6,5 km/h à ton allure habituelle"], ["cycliste", "À vélo", "15 km/h à ton allure habituelle"]], MACHINE.monture, "monture")}</div><p class="m-petit">Les chiffres restent tes vrais mètres. Chaque façon a ses records.</p>` : ""}
       ${ell && !cyc && TROTTEURS.liste.length ? `<div class="m-sous">Qui trottine</div>${grille(TROTTEURS.liste, trotteurVoulu(), "trotteur")}` : ""}
       ${cyc && cycSprite() && PARAMS.has("essais") ? `<div class="m-sous">Ton cycliste</div><div class="m-opts">${choixBoutons([["sprite", "Tout en pixels"], ["mixte", "Vélo 3D", "ton dresseur en pixels dessus"], ["3d", "Tout en 3D"]], CYC.mode, "cycliste")}</div><p class="m-petit">Aux couleurs de ta carte du dresseur. Les records ne changent pas.</p>` : ""}
-      ${cyc && typeof SORTES_VELO !== "undefined" ? `<div class="m-sous">Ton vélo <em>sur le vélo 3D</em></div><div class="m-opts">${choixBoutons([["ville", "Vélo de ville", "ton Pokémon dans le panier"], ["vtt", "VTT", "ton Pokémon court à côté"], ["course", "Vélo de course", "ton Pokémon court devant"]], sorteVelo(), "velo")}</div><p class="m-petit">Seul le dessin change : mêmes chiffres, mêmes records.</p>` : ""}
+      ${cyc && typeof SORTES_VELO !== "undefined" ? `<div class="m-sous">Ton vélo <em>sur le vélo 3D</em></div><div class="m-opts">${choixBoutons([["ville", "Vélo de ville", SANS_POKEMON ? "avec son panier" : "ton Pokémon dans le panier"], ["vtt", "VTT", SANS_POKEMON ? "" : "ton Pokémon court à côté"], ["course", "Vélo de course", SANS_POKEMON ? "" : "ton Pokémon court devant"]], sorteVelo(), "velo")}</div><p class="m-petit">Seul le dessin change : mêmes chiffres, mêmes records.</p>` : ""}
       ${eau && NAGEURS.liste.length ? `<div class="m-sous">Qui nage avec toi <em>chacun à sa vraie taille</em></div>${grille(NAGEURS.liste, nageurVoulu(), "nageur")}` : ""}
       ${!ell && !cyc && !eau ? `<p class="m-petit">Sur ce circuit, c'est le Pokémon du circuit qui t'accompagne.</p>` : ""}`;
     f.querySelectorAll("canvas[width]").forEach(c => { const b = c.parentNode; portraitNageur(c, +(b.dataset.nageur || b.dataset.trotteur)); });
@@ -315,7 +315,7 @@ function ouvrirFeuille(quoi) {
   } else if (quoi === "course") {
     f.innerHTML = `${fermer}<h2>La course</h2>
       <div class="m-sous">Ton fantôme <em>ton meilleur tour, en transparence</em></div><div class="m-opts">${choixBoutons([["record", "Mon record"], ["seance", "Le meilleur tour de la séance"], ["aucun", "Aucun"]], FANTOME.choix, "fa")}</div><p class="m-petit" id="mFantome"></p>
-      <div class="m-sous">Des adversaires <em>des Pokémon qui tiennent une allure réglée sur la tienne</em></div><div class="m-opts">${choixBoutons([["aucun", "Aucun"], ["tranquilles", "Tranquilles"], ["coriaces", "Coriaces"]], RIVAUX.choix, "r")}</div>`;
+      ${SANS_POKEMON ? "" : `<div class="m-sous">Des adversaires <em>des Pokémon qui tiennent une allure réglée sur la tienne</em></div><div class="m-opts">${choixBoutons([["aucun", "Aucun"], ["tranquilles", "Tranquilles"], ["coriaces", "Coriaces"]], RIVAUX.choix, "r")}</div>`}`;
     const un = (sel, g) => f.querySelectorAll(sel).forEach(b => b.onclick = () => { f.querySelectorAll(sel).forEach(x => x.classList.toggle("on", x === b)); g(b); majTuiles(); });
     un("[data-fa]", b => { choisirFantome(b.dataset.fa); majTexteFantome(); });
     un("[data-r]", b => { if (CHANTIER.pret) choisirRivaux(b.dataset.r); else { RIVAUX.choix = RIVAUX_NIVEAUX[b.dataset.r] ? b.dataset.r : "aucun"; ecrireReglage("riviere_rivaux", RIVAUX.choix); } });
@@ -328,6 +328,7 @@ function ouvrirFeuille(quoi) {
       <div class="m-opts"><button class="m-opt" id="mBT" ${BT_OK ? "" : "disabled"}>Relier un capteur</button>${velo ? `<button class="m-opt" id="mFaux">Faux home trainer<small>pour essayer : ne compte jamais</small></button><button class="m-opt" id="mTestVelo">🔧 Tester le vélo<small>ce qu'il envoie, ce qu'il accepte</small></button>` : ""}<button class="m-opt" id="mOnglet" ${BT.bloque ? "" : "hidden"}>Ouvrir le jeu dans son onglet<small>l'appli interdit le Bluetooth ici</small></button></div>
       <p class="m-petit" id="mBTetat">${BT_OK ? escM(BT.etat || "Rien de relié.") : "Ce navigateur ne parle pas Bluetooth (Chrome ou Edge le font)."}</p>
       ${velo ? `<div class="m-sous">Dureté des pentes <em>100 % = la vraie pente (avec les vitesses, c'est le plus réaliste)</em></div><div class="m-opts">${choixBoutons([["0", "0 %"], ["0.25", "25 %"], ["0.5", "50 %"], ["0.75", "75 %"], ["1", "100 %"]], String(BT.difficulte), "dur")}</div>` : ""}
+      <div class="m-sous">Les images par seconde <em>en haut à droite pendant la course : vert = fluide, orange = juste, rouge = ça rame</em></div><div class="m-opts">${choixBoutons([["1", "Les afficher"], ["0", "Les cacher"]], IPS_ECRAN.voir ? "1" : "0", "ips")}</div>
       <div class="m-sous">Le son <em>de petits bruitages, jamais de musique</em></div><div class="m-opts">${choixBoutons([["1", "Bruitages"], ["0", "Coupé"]], SON.actif ? "1" : "0", "son")}</div>
       <div class="m-sous">Les effets du décor <em>l'eau qui coule, le vent dans les arbres, les forêts au loin, les ombres</em></div>
       <div class="m-opts">${choixBoutons([["1", "Avec"], ["0", "Sans", "seulement pour un très vieil ordinateur"]], lireReglage("riviere_effets", "1") === "0" ? "0" : "1", "x")}</div>
@@ -336,6 +337,7 @@ function ouvrirFeuille(quoi) {
     f.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { if (b.dataset.x === (lireReglage("riviere_effets", "1") === "0" ? "0" : "1")) return; ecrireReglage("riviere_effets", b.dataset.x); b.textContent = "Je refais le monde…"; relancer(); });
     for (const [k] of REEL_CHOIX) f.querySelectorAll(`[data-reel-${k}]`).forEach(b => b.onclick = () => { const oui = b.getAttribute("data-reel-" + k) === "1"; if (oui === REEL[k]) return;
       const l = REEL_NOMS.filter(n => n === k ? oui : REEL[n]); ecrireReglage("riviere_reel", l.join(",")); b.textContent = "Je refais le monde…"; relancer(); });
+    f.querySelectorAll("[data-ips]").forEach(b => b.onclick = () => { IPS_ECRAN.voir = b.dataset.ips === "1"; ecrireReglage("riviere_ips_ecran", IPS_ECRAN.voir ? 1 : 0); majIpsEcran(); f.querySelectorAll("[data-ips]").forEach(x => x.classList.toggle("on", x === b)); });
     f.querySelectorAll("[data-son]").forEach(b => b.onclick = () => { if ((b.dataset.son === "1") !== SON.actif) sonBasculer(); f.querySelectorAll("[data-son]").forEach(x => x.classList.toggle("on", x === b)); majSon(); });
     f.querySelectorAll("[data-dur]").forEach(b => b.onclick = () => { BT.difficulte = +b.dataset.dur; BT.pente = null; ecrireReglage("riviere_durete", BT.difficulte); f.querySelectorAll("[data-dur]").forEach(x => x.classList.toggle("on", x === b)); });
     const faux = $("mFaux"); if (faux) faux.onclick = async () => { await relierCapteur(true); const el = $("mBTetat"); if (el) el.textContent = BT.etat; majMenuMontre(); };

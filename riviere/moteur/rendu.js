@@ -264,7 +264,7 @@ const POST = {scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1,
         // franc par rapport à la pente de la surface elle-même : le sol vu de loin, rasant, change déjà vite d'un pixel à l'autre, et une petite
         // marche entre deux morceaux du sol (le ruban des rives et la grille) n'est pas le bord d'une forme
         float m = max(max(a - z - 6. * max(z - b, 0.), b - z - 6. * max(z - a, 0.)), max(u - z - 6. * max(z - d, 0.), d - z - 6. * max(z - u, 0.)));
-        float bord = step(z * .1 + .3, m) * (1. - smoothstep(55., 120., z));
+        float bord = step(z * .1 + .3, m) * (1. - smoothstep(22., 110., z));   // (7/12, plan Pathetico lot 1) l'encre s'efface doucement dès 22 m (avant : franche jusqu'à 55 m) : pas de gros traits sur le second plan
         ${REEL.lumiere ? `c = clamp(mix(c, c * .55, bord * .6), 0., 1.);   // (rendu plus réaliste) un contour plus léger, des couleurs un peu plus riches et contrastées, le bord de l'image un peu plus sombre
         c = mix(vec3(dot(c, vec3(.299, .587, .114))), c, 1.1); c = clamp(c, 0., 1.); c = mix(c, c * c * (3. - 2. * c), .25);
         c *= 1. - .2 * smoothstep(.42, .78, length((vUv - .5) * vec2(1.25, 1.)));

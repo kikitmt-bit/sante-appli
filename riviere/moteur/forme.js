@@ -9,10 +9,20 @@ const ICO = (() => {  // deux boules à facettes : 20 faces (au loin, les rocher
   for (const [a, b, c] of F) { const ab = m(a, b), bc = m(b, c), ca = m(c, a); F2.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]); }
   return [{V, F}, {V: V2, F: F2}]; })();
 
+/* (7/12) l'aire d'un polygone du plan, et celle de la partie commune de deux polygones (le second découpé en éventail, comme il est dessiné) */
+const aireP = P => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
+function recouvrement(A, B) {
+  const couper = (P, a, b) => { const o = [], c = p => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], cp = c(p), cq = c(q); if (cp >= 0) o.push(p); if ((cp >= 0) !== (cq >= 0)) { const t = cp / (cp - cq); o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } } return o; };
+  let total = 0;
+  for (let i = 1; i < B.length - 1; i++) { let T = [B[0], B[i], B[i + 1]]; if ((T[1][0] - T[0][0]) * (T[2][1] - T[0][1]) - (T[2][0] - T[0][0]) * (T[1][1] - T[0][1]) < 0) T = [T[0], T[2], T[1]];
+    let P = A; for (let k = 0; k < 3 && P.length; k++) P = couper(P, T[k], T[(k + 1) % 3]); if (P.length > 2) total += aireP(P); }
+  return total;
+}
 class Forme {
   constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.md = 2; this.w = null; this.poser(0, 0, 0, 0, 1); }
   matiere(m = 2) { this.md = m; return this; }   // la matière de ce qui suit (rendu.js : 2 uni, 3 fenêtre, 7 lampe, 4 lumineux, 5 chute d'eau, 6 eau calme) ; sans argument : retour à l'uni
-  poser(x, y, z, lacet = 0, ech = 1) { this.ox = x; this.oy = y; this.oz = z; this.lacet = lacet; this.cs = Math.cos(lacet); this.sn = Math.sin(lacet); this.k = ech; this.vk = 0; this.va = 0; return this; }
+  poser(x, y, z, lacet = 0, ech = 1) { this.ox = x; this.oy = y; this.oz = z; this.lacet = lacet; this.cs = Math.cos(lacet); this.sn = Math.sin(lacet); this.k = ech; this.vk = 0; this.va = 0; this.faces = new Map(); return this; }
   /* le vent (effets.js) : ce qui suit plie, de rien à la hauteur y0 jusqu'à « force » mètres à la hauteur y1 (dans le repère de l'objet) ; sans argument : ce qui suit ne bouge plus.
      Chaque objet a sa phase : sa place le long du vent (les rafales traversent une forêt comme une vague) et un tirage. Éteint (EFFETS.vent) : ne fait rien. */
   vent(force = 0, y0 = 0, y1 = 1) {
@@ -23,14 +33,46 @@ class Forme {
   monde(x, z) { return [this.ox + (x * this.cs + z * this.sn) * this.k, this.oz + (-x * this.sn + z * this.cs) * this.k]; }   // un point du plan de l'objet, dans le monde
   v(x, y, z, nx, ny, nz, col, mat) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(col[0], col[1], col[2]); this.m.push(mat); if (this.w) this.w.push(this.va, this.va ? this.vph : 0); }   // un sommet, dans le monde
   l(P, N, col, mat) { const {cs, sn, k} = this; if (this.vk) this.va = this.vk * k * Math.pow(clamp((P[1] - this.vy0) / this.vh, 0, 1), 1.5); this.v(this.ox + (P[0] * cs + P[2] * sn) * k, this.oy + P[1] * k, this.oz + (-P[0] * sn + P[2] * cs) * k, N[0] * cs + N[2] * sn, N[1], -N[0] * sn + N[2] * cs, col, mat); }   // un sommet, dans le repère de l'objet
-  tri(a, b, c, col, N, mat = this.md) { this.l(a, N, col, mat); this.l(b, N, col, mat); this.l(c, N, col, mat); }
+  tri(a, b, c, col, N, mat = this.md) { const i0 = this.p.length; this.l(a, N, col, mat); this.l(b, N, col, mat); this.l(c, N, col, mat); if (!this.groupe) this.ranger([a, b, c], N, i0, 3); }   // (un triangle seul : rangé ; ceux d'un quad ou d'un polygone le sont ensemble)
   quad(a, b, c, d, col, N, mat = this.md) {
     if (mat === 3) mat = 3.02 + .4 * h2(Math.round((a[0] + c[0]) * 3.1 + this.ox * .7), Math.round((a[1] + c[1]) * 2.3 + (a[2] + c[2]) * 1.7 + this.oz * .7));   // une fenêtre : son propre tirage (allumée ou non la nuit, et à quelle heure), le même pour toute la vitre
-    this.tri(a, b, c, col, N, mat); this.tri(a, c, d, col, N, mat); }
+    const i0 = this.p.length; this.groupe = true; this.tri(a, b, c, col, N, mat); this.tri(a, c, d, col, N, mat); this.groupe = false; this.ranger([a, b, c, d], N, i0); }
+  /* (7/12, Kiki : volets, balcons et vitres qui scintillent en roulant ; plan Pathetico, lot 1) deux faces d'un même objet dans le même plan se battent
+     à l'écran (le monde est dessiné des deux côtés). La douane (outils/douane.py) en trouvait des centaines : le dos d'un appui de fenêtre ou d'une dalle
+     de balcon collé contre le mur, le dessous d'une boîte posée sur une autre, une plaque peinte pile sur une façade. Chaque rectangle droit (dans le
+     repère de l'objet) est rangé ; s'il tombe dans le plan d'un autre (à 6 mm près) et le recouvre :
+       - dos à dos, l'un contenant l'autre : le plus petit est caché par le plus grand, il n'est plus dessiné (ses six sommets ramenés en un point :
+         le nombre de sommets ne change pas) ;
+       - sinon, le plus petit avance de 1,2 cm du côté où il regarde (un détail peint sur une façade passe devant ; le dos d'une boîte qui
+         dépasse du mur rentre dedans). Les faces penchées (toits, ponts, cylindres) ne sont pas touchées. */
+  ranger(Q, N, i0, nv = 6) {
+    const F = this.faces; if (!F || Q.length < 3) return;
+    let n = [0, 0, 0]; for (let t = 0; t < Q.length; t++) { const a = Q[t], b = Q[(t + 1) % Q.length]; n[0] += (a[1] - b[1]) * (a[2] + b[2]); n[1] += (a[2] - b[2]) * (a[0] + b[0]); n[2] += (a[0] - b[0]) * (a[1] + b[1]); }   // (Newell)
+    const l = Math.hypot(n[0], n[1], n[2]); if (l < 2e-5) return; n = [n[0] / l, n[1] / l, n[2] / l];
+    const m = Math.abs(n[0]) > Math.abs(n[1]) ? (Math.abs(n[0]) > Math.abs(n[2]) ? 0 : 2) : (Math.abs(n[1]) > Math.abs(n[2]) ? 1 : 2); if (n[m] < 0) n = [-n[0], -n[1], -n[2]];
+    const d = n[0] * Q[0][0] + n[1] * Q[0][1] + n[2] * Q[0][2]; for (const q of Q) if (Math.abs(n[0] * q[0] + n[1] * q[1] + n[2] * q[2] - d) > .002) return;   // pas plane
+    const e1 = m === 1 ? [1, 0, 0] : [0, 1, 0], U0 = [e1[1] * n[2] - e1[2] * n[1], e1[2] * n[0] - e1[0] * n[2], e1[0] * n[1] - e1[1] * n[0]], lu = Math.hypot(U0[0], U0[1], U0[2]), U = [U0[0] / lu, U0[1] / lu, U0[2] / lu], V = [n[1] * U[2] - n[2] * U[1], n[2] * U[0] - n[0] * U[2], n[0] * U[1] - n[1] * U[0]];
+    const sN = N[0] * n[0] + N[1] * n[1] + N[2] * n[2], r = {n, d, U, V, Q, s: sN < 0 ? -1 : 1, i0, nv}; r.P = Q.map(q => [q[0] * U[0] + q[1] * U[1] + q[2] * U[2], q[0] * V[0] + q[1] * V[1] + q[2] * V[2]]); r.A = aireP(r.P);
+    if (r.A < 1e-5) return;
+    const cn = m + ",", cd = Math.round(d * 100);   // (rangé par axe dominant et par centimètre ; l'orientation exacte se compare ensuite)
+    for (const k of [cd - 1, cd, cd + 1]) for (const e of F.get(cn + k) || []) {
+      if (e.mort || Math.abs(e.n[0] * n[0] + e.n[1] * n[1] + e.n[2] * n[2]) < .9998 || Math.abs(e.d - r.d) > .006 || Q.some(q => Math.abs(e.n[0] * q[0] + e.n[1] * q[1] + e.n[2] * q[2] - e.d) > .006) || e.Q.some(q => Math.abs(n[0] * q[0] + n[1] * q[1] + n[2] * q[2] - r.d) > .006)) continue;   // chaque coin de l'un à moins de 6 mm du plan de l'autre (et réciproquement)
+      const Pr = Q.map(q => [q[0] * e.U[0] + q[1] * e.U[1] + q[2] * e.U[2], q[0] * e.V[0] + q[1] * e.V[1] + q[2] * e.V[2]]), ov = recouvrement(Pr, e.P); if (ov < 1e-4) continue;
+      const rDansE = ov > r.A * .98, eDansR = ov > e.A * .98;
+      if (e.s !== r.s && rDansE) { this.effacer(i0, nv); return; }
+      if (e.s !== r.s && eDansR) { this.effacer(e.i0, e.nv); e.mort = true; continue; }
+      // sinon le plus petit avance de 1,2 cm du côté où il regarde : un détail peint sur le mur passe devant ; un dos qui dépasse rentre dans le mur
+      const pousser = f => { const k = .012 * f.s; f.d += k; f.Q = f.Q.map(q => [q[0] + f.n[0] * k, q[1] + f.n[1] * k, q[2] + f.n[2] * k]); };
+      if (r.A <= e.A) { this.avancer(i0, nv); pousser(r); } else { this.avancer(e.i0, e.nv); pousser(e); }
+    }
+    const k = cn + Math.round(r.d * 100); (F.get(k) || F.set(k, []).get(k)).push(r);
+  }
+  effacer(i0, nv = 6) { const p = this.p; for (let j = 3; j < nv * 3; j += 3) { p[i0 + j] = p[i0]; p[i0 + j + 1] = p[i0 + 1]; p[i0 + j + 2] = p[i0 + 2]; } }
+  avancer(i0, nv = 6) { const p = this.p, n = this.n, e = .012 * this.k; for (let j = 0; j < nv * 3; j += 3) { p[i0 + j] += n[i0] * e; p[i0 + j + 1] += n[i0 + 1] * e; p[i0 + j + 2] += n[i0 + 2] * e; } }
   poly(pts, col, vers, mat = this.md) {  // un polygone plat ; « vers » : de quel côté il regarde, à peu près
     const a = pts[0], b = pts[1], c = pts[2], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     let N = nrm([u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]); if (N[0] * vers[0] + N[1] * vers[1] + N[2] * vers[2] < 0) N = [-N[0], -N[1], -N[2]];
-    for (let i = 1; i < pts.length - 1; i++) this.tri(pts[0], pts[i], pts[i + 1], col, N, mat); }
+    const i0 = this.p.length; this.groupe = true; for (let i = 1; i < pts.length - 1; i++) this.tri(pts[0], pts[i], pts[i + 1], col, N, mat); this.groupe = false; this.ranger(pts, N, i0, (pts.length - 2) * 3); }
   boite(x, y, z, lx, ly, lz, col, o = {}) {  // centre (x, z), base à la hauteur y
     const a = x - lx / 2, b = x + lx / 2, c = z - lz / 2, d = z + lz / 2, e = y, f = y + ly, m = o.mat === undefined ? this.md : o.mat;
     this.quad([a, e, d], [b, e, d], [b, f, d], [a, f, d], o.devant || col, [0, 0, 1], m); this.quad([b, e, c], [a, e, c], [a, f, c], [b, f, c], col, [0, 0, -1], m);
@@ -69,7 +111,8 @@ class Forme {
     if (fond) for (let i = 1; i < n - 1; i++) { const p = k => [x + Math.cos(k / n * Math.PI * 2) * r1, y, z + Math.sin(k / n * Math.PI * 2) * r1]; this.tri(p(0), p(i), p(i + 1), fond, [0, -1, 0]); }
     for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1), n0 = nrm([c0, pente, s0]), n1 = nrm([c1, pente, s1]);
       const A = [x + c0 * r1, y, z + s0 * r1], B = [x + c1 * r1, y, z + s1 * r1], C = [x + c1 * r2, y + h, z + s1 * r2], D = [x + c0 * r2, y + h, z + s0 * r2];
-      this.l(A, n0, col, this.md); this.l(B, n1, col, this.md); this.l(C, n1, col2, this.md); if (r2 > 0) { this.l(A, n0, col, this.md); this.l(C, n1, col2, this.md); this.l(D, n0, col2, this.md); } }
+      const i0 = this.p.length; this.l(A, n0, col, this.md); this.l(B, n1, col, this.md); this.l(C, n1, col2, this.md); if (r2 > 0) { this.l(A, n0, col, this.md); this.l(C, n1, col2, this.md); this.l(D, n0, col2, this.md); }
+      this.ranger(r2 > 0 ? [A, B, C, D] : [A, B, C], nrm([(c0 + c1) / 2, pente, (s0 + s1) / 2]), i0, r2 > 0 ? 6 : 3); }
     if (r2 > 0) for (let i = 1; i < n - 1; i++) { const p = k => [x + Math.cos(k / n * Math.PI * 2) * r2, y + h, z + Math.sin(k / n * Math.PI * 2) * r2]; this.tri(p(0), p(i), p(i + 1), col2, [0, 1, 0]); } }
   pointe(x, y, z, ax, ay, az, r, h, n, col, col2) {  // un cône penché (stalactite, cristal, épine) : sa base en (x, y, z), sa pointe à h le long de l'axe (ax, ay, az)
     const A = nrm([ax, ay, az]), ref = Math.abs(A[1]) < .9 ? [0, 1, 0] : [1, 0, 0], U = nrm([A[1] * ref[2] - A[2] * ref[1], A[2] * ref[0] - A[0] * ref[2], A[0] * ref[1] - A[1] * ref[0]]), W = [A[1] * U[2] - A[2] * U[1], A[2] * U[0] - A[0] * U[2], A[0] * U[1] - A[1] * U[0]];

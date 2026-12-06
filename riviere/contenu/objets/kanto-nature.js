@@ -20,11 +20,11 @@ Object.assign(OBJETS, {
     const y = bas - F.oy + .06;
     F.rond(0, y - .02, 0, r * 1.25 + .35, r + .35, vase, n, rayons);
     F.matiere(6).rond(0, y, 0, r * 1.25, r, PAL.eau_mare, n, rayons).matiere(2);
-    for (let k = 0; k < 4; k++) { const a = R() * 6.28, q = .2 + R() * .55, x = Math.cos(a) * r * q, z = Math.sin(a) * r * q * .8, t = .26 + R() * .22; F.rond(x, y + .03, z, t, t, PAL.nenuphar[k % 2], 7); if (k % 2) F.rond(x + .05, y + .06, z, .1, .1, PAL.fleurs.blanc, 5); }
+    for (let k = 0; k < 4; k++) { const a = R() * 6.28, q = .2 + R() * .55, x = Math.cos(a) * r * q, z = Math.sin(a) * r * q * .8, t = .26 + R() * .22; F.rond(x, y + .03 + k * .012, z, t, t, PAL.nenuphar[k % 2], 7); if (k % 2) F.rond(x + .05, y + .1, z, .1, .1, PAL.fleurs.blanc, 5); }   // (chaque feuille 1,2 cm au-dessus de la précédente : deux feuilles qui se chevauchent ne scintillent plus)
     for (let k = 0; k < 5; k++) { const a = R() * 6.28, x = Math.cos(a) * r * 1.2, z = Math.sin(a) * r * .95, h = .5 + R() * .5; F.boite(x, y - .2, z, .06, h + .2, .06, PAL.herbes[1]); if (k % 2) F.boite(x, y + h - .1, z, .11, .26, .11, PAL.tronc[1]); } },
   nenuphars(F, o, R) {  // sur l'eau (cote "c", e = l'écart au milieu) : un tapis de nénuphars
     const n = o.n || 8, l = o.large || 5;
-    for (let k = 0; k < n; k++) { const x = (R() - .5) * l, z = (R() - .5) * 2.6, t = .3 + R() * .32; F.rond(x, .05, z, t, t, PAL.nenuphar[k % 2], 7); if (k % 3 === 0) F.rond(x + .06, .08, z + .04, .12, .12, k % 2 ? PAL.fleurs.blanc : [1, .72, .82], 5); } },
+    for (let k = 0; k < n; k++) { const x = (R() - .5) * l, z = (R() - .5) * 2.6, t = .3 + R() * .32; F.rond(x, .05 + k * .012, z, t, t, PAL.nenuphar[k % 2], 7); if (k % 3 === 0) F.rond(x + .06, .07 + n * .012 + k * .004, z + .04, .12, .12, k % 2 ? PAL.fleurs.blanc : [1, .72, .82], 5); } },
   palmier(F, o, R) {  // un palmier : un tronc qui penche, de longues palmes qui retombent
     const t = PAL.tronc, p = PAL.palmes, H = 4.4 + R() * 1.6, penche = (R() - .5) * 1.8, n = 4; let x = 0, y = -.3;
     F.ombre(penche * .5, 0, 2.2, 2); F.vent(.34, .5, H + .6);   // le tronc plie au vent, de plus en plus vers le haut, et les palmes avec lui (effets.js)

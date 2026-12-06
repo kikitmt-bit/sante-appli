@@ -68,9 +68,9 @@ function majCarte() {
   if (!CARTE.fond || (CARTE.vu = (CARTE.vu || 0) + 1) % 30 === 0 && Math.abs(Math.round(cv.clientWidth * devicePixelRatio) - CARTE.taille) > 2) construireCarte(); if (!CARTE.fond) return;
   const c = cv.getContext("2d"), px = CARTE.taille; c.clearRect(0, 0, px, px); c.drawImage(CARTE.fond, 0, 0); c.imageSmoothingEnabled = false;
   const icone = (s, alpha) => { const a = at(s), x = a.x * CARTE.k + CARTE.ox, z = a.z * CARTE.k + CARTE.oz, t = px * .16;
-    if (nageur) { const pl = nageur.pl, b = pl.boite(0), w = b.x1 - b.x0, hh = b.y1 - b.y0, k = t / Math.max(w, hh); c.globalAlpha = alpha;
+    if (nageur && !SANS_POKEMON) { const pl = nageur.pl, b = pl.boite(0), w = b.x1 - b.x0, hh = b.y1 - b.y0, k = t / Math.max(w, hh); c.globalAlpha = alpha;
       c.drawImage(pl.tex.image, b.x0, b.y0, w, hh, x - w * k / 2, z - hh * k / 2, w * k, hh * k); c.globalAlpha = 1; }
-    else { c.globalAlpha = alpha; c.fillStyle = "#F8C838"; c.beginPath(); c.arc(x, z, px * .04, 0, 7); c.fill(); c.globalAlpha = 1; } };
+    else { c.globalAlpha = alpha; c.fillStyle = "#1B2440"; c.beginPath(); c.arc(x, z, px * .052, 0, 7); c.fill(); c.fillStyle = "#F8C838"; c.beginPath(); c.arc(x, z, px * .04, 0, 7); c.fill(); c.globalAlpha = 1; } };   // (sans Pokémon : un rond jaune bordé de nuit)
   if (RIVAUX.t0 !== null) for (const r of RIVAUX.liste) { const a = PISTE.NF ? surVoie(0, () => at(r.s)) : at(r.s), x = a.x * CARTE.k + CARTE.ox, z = a.z * CARTE.k + CARTE.oz; c.fillStyle = "#1B2440"; c.beginPath(); c.arc(x, z, px * .034, 0, 7); c.fill(); c.fillStyle = r.couleur; c.beginPath(); c.arc(x, z, px * .024, 0, 7); c.fill(); }
   if (FANTOME.sG !== null && FANTOME.sG !== undefined) { if (PISTE.NF) surVoie(voiesFantome(), () => icone(FANTOME.sG, .45)); else icone(FANTOME.sG, .45); }
   icone(S.s, 1);

@@ -77,6 +77,6 @@ function raretesMaj(dt, S) {
   if (RARE.essai && RARETES[RARE.essai]) { RARE.prochainEssai -= dt; if (RARE.prochainEssai <= 0) { RARE.prochainEssai = 40; lancerRare(RARE.essai); } return; }
   if (!S.mode || S.pause || S.fige || FILM.actif || !(S.dist > 0)) { RARE.d0 = S.dist; return; }
   const dm = S.dist - (RARE.d0 === undefined ? S.dist : RARE.d0); RARE.d0 = S.dist; if (!(dm > 0) || dm > 50) return;
-  for (const [nom, R0] of Object.entries(RARETES)) if (R0.quand(AMB.m, AMB.nuit || 0) && Math.random() < dm / (R0.km * 1000)) { lancerRare(nom); break; }
+  for (const [nom, R0] of Object.entries(RARETES)) if (!(SANS_POKEMON && (nom === "roucool" || nom === "legendaire")) && R0.quand(AMB.m, AMB.nuit || 0) && Math.random() < dm / (R0.km * 1000)) { lancerRare(nom); break; }
 }
 window.__rare = nom => lancerRare(nom || "avion");

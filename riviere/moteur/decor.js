@@ -44,7 +44,7 @@ const MONDE = {etiquettes: [], animes: [], sprites: [], evenements: [], poses: [
 const kMonde = MONDE => ({
   etiquette(F, texte, x, y, z, l, h, res) { const [X, Z] = F.monde(x, z); MONDE.etiquettes.push({texte, x: X, y: F.oy + y * F.k, z: Z, lacet: F.lacet, l: l * F.k, h: h * F.k, res}); },   // res : pixels par mètre (28 si rien : une petite plaque qu'on veut lire de près en demande plus)
   anime(F, x, y, z, recette, vitesse) { const [X, Z] = F.monde(x, z), P = new Forme(); recette(P); MONDE.animes.push({forme: P, x: X, y: F.oy + y * F.k, z: Z, lacet: F.lacet, vitesse}); },
-  sprite(F, cle, o) { MONDE.sprites.push({cle, x: F.ox, y: F.oy, z: F.oz, lacet: F.lacet, taille: o.taille || 1, vole: (o.haut || 0) > 1.5 && !o.pose, bouge: o.bouge || null, s: o._s, cote: o._cote, e: o._e, v: o._v}); },
+  sprite(F, cle, o) { if (typeof SANS_POKEMON !== "undefined" && SANS_POKEMON) return; MONDE.sprites.push({cle, x: F.ox, y: F.oy, z: F.oz, lacet: F.lacet, taille: o.taille || 1, vole: (o.haut || 0) > 1.5 && !o.pose, bouge: o.bouge || null, s: o._s, cote: o._cote, e: o._e, v: o._v}); },
   son(F, x, y, z, fort = .08, portee = 80) { const [X, Z] = F.monde(x, z); MONDE.sons.push({x: X, y: F.oy + y * F.k, z: Z, fort, portee}); },   // un bruit d'eau qui s'entend selon la distance (une cascade)
   lumiere(F, x, y, z, couleur, taille = 3, toujours = false) { const [X, Z] = F.monde(x, z); MONDE.lumieres.push({x: X, y: F.oy + y * F.k, z: Z, c: couleur, t: taille * F.k, toujours}); },   // une lueur : la nuit (une lampe, une fenêtre), ou toujours (un cristal, de la lave)
 });
@@ -125,7 +125,7 @@ function* poserDecorPas(Z) {
       // il tomberait sur un autre bout de la route : on ne le pose pas, mais sa recette tourne quand même, à blanc, pour que le hasard du reste du décor ne bouge pas
       recette(new Forme().poser(q.x, y, q.z, lacet, ech).matiere(2), oo, R, kMonde({etiquettes: [], animes: [], sprites: [], evenements: [], poses: [], lumieres: [], sons: []})); MD.ecartes = (MD.ecartes || 0) + 1; return;
     }
-    recette(forme(s).poser(q.x, yPose, q.z, lacet, ech).matiere(2), oo, R, K); if (EVENEMENTS[nom]) MD.evenements.push({s: BOUCLE ? sLigne(idx(s)) : s, type: EVENEMENTS[nom], vo: P.VO[idx(s)]});   // un tronc, des rondins : ton Pokémon saute ou plonge
+    recette(forme(s).poser(q.x, yPose, q.z, lacet, ech).matiere(2), oo, R, K); if (EVENEMENTS[nom] && !(nom === "ronflex" && typeof SANS_POKEMON !== "undefined" && SANS_POKEMON)) MD.evenements.push({s: BOUCLE ? sLigne(idx(s)) : s, type: EVENEMENTS[nom], vo: P.VO[idx(s)]});   // un tronc, des rondins : ton Pokémon saute ou plonge
     prendre(q.x, q.z, r0); if (EMPRISE[nom]) for (const [X, Z2, r] of emprise(nom, oo, q, lacet, ech)) prendre(X, Z2, r); poses.push({nom, s, cote, e, v: P.NF ? VOIES.prise.slice() : null, flotte});   // (11/11 : ces deux appels étaient avalés par le commentaire ci-dessus : aucun contrôle de place, aucun Pokémon caché derrière un arbre)
   }
   const poserCache = (...args) => { exacts = true; try { poser(...args); } finally { exacts = false; } };   // (collé à son arbre, exprès : lui non plus ne regarde pas la place)

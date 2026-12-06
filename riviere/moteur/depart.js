@@ -33,6 +33,10 @@ const ARGS = (() => { const a = new URLSearchParams(location.search); for (const
 const MACHINE_MENU = (() => { try { return sessionStorage.getItem("riviere_machine_menu"); } catch (e) { return null; } })();
 const MACHINE_CHOISIE = !!(MACHINE_MENU || ARGS.get("machine") || lireReglage("riviere_machine", null));   // sinon le menu demande d'abord la machine
 const MACHINE_VOULUE = MACHINE_MENU || ARGS.get("machine") || lireReglage("riviere_machine", null) || D.machine || "rameur";
+/* (7/12, Kiki : plan Pathetico, lot 1) plus aucun Pokémon à vélo : ni faune, ni Pokémon du décor, ni habitants des jeux, ni Ronflex, ni compagnon,
+   ni adversaires Pokémon, ni raretés Pokémon. Le reste du monde est le même (rien n'est retiré des plans : les contrôles ne changent pas).
+   ?pokemon=1 pour les revoir à vélo, ?pokemon=0 pour les retirer partout */
+const SANS_POKEMON = ARGS.get("pokemon") === "1" ? false : ARGS.get("pokemon") === "0" || MACHINE_VOULUE === "velo";
 const DISC_VOULUE = MACHINE_VOULUE === "rameur" ? "eau" : "terre";
 const pourMachine = (n, m = MACHINE_VOULUE) => !n || !Array.isArray(n.machines) || n.machines.includes(m);   // (18/11) "machines" : un circuit fait pour certaines machines seulement (le footing : le marcheur elliptique)
 const VIDE = {id: "vide", vide: true, cache: true, nom: "", biome: DISC_VOULUE === "eau" ? "kanto" : "kanto-routes", lieux: "kanto", discipline: DISC_VOULUE, surface: DISC_VOULUE === "eau" ? "eau" : "goudron", graine: 1, pieces: [{nom: "", long: 200, virage: 0, large: 8, g: DISC_VOULUE === "eau" ? "pre" : "bas_cote", d: DISC_VOULUE === "eau" ? "pre" : "bas_cote"}]};

@@ -1349,6 +1349,15 @@ Le circuit du jour a une fourche deux jours sur cinq (`jour.options`, jamais dan
   l'adresse, `&riviere=essai`) ; un circuit caché n'est jamais choisi par défaut. Les circuits faits à l'essai dans l'éditeur ont été effacés une fois
   (`riviere_menu_v2`) ; ceux qu'on garde ensuite apparaissent au menu avec ✏️.
 
+## Les faces superposées (7/12, plan Pathetico, lot 1)
+Deux faces d'un même objet dans le même plan se battent à l'écran : c'est ce qui faisait scintiller volets, balcons, vitres et
+carrosseries en roulant. `Forme` les règle à la construction (`ranger`, appelé par `quad`, `poly`, `tri` et les côtés de `cyl`) :
+chaque face plane est rangée par plan ; si une face neuve est dans le même plan qu'une face déjà posée (à 6 mm près, chaque coin)
+et la recouvre, alors une face dos à dos entièrement cachée par l'autre est effacée (ses sommets ramenés en un point), sinon la
+plus petite avance de 1,2 cm du côté où elle regarde (un détail peint sur un mur passe devant). Deux faces dos à dos qui se
+recouvrent en partie (deux bûches empilées, un parapet posé sur le tablier) ne se voient pas : la douane ne les compte pas.
+Une recette n'a donc plus à décaler ses détails à la main, mais un objet neuf se passe à la douane (`outils/douane.py`).
+
 ## Vérifier sans Kiki
 
 | Outil | Ce qu'il dit |
@@ -1375,6 +1384,8 @@ Le circuit du jour a une fourche deux jours sur cinq (`jour.options`, jamais dan
 | `python riviere/outils/planche.py [circuit…]` | **la planche** d'un circuit (une image dans `riviere/outils/planches/`, hors dépôt) : sa note et ses 7 critères, une vue au milieu de chaque paysage et juste avant chaque moment fort (cadre rouge), la frise du tour (paysages à leur durée, repères dessus, moments forts dessous) ; tout vient de `noterCircuit`. ~2 min par circuit. Un circuit tiré par le générateur : `generer.py … --ecrire <nom>` puis `planche.py <nom>` |
 | `?cadre=1` (serveur d'essai) | la page dans un cadre, comme dans l'appli |
 | `?jour=1` (serveur d'essai) | le circuit du jour de `riviere/outils/jour-essai.json` (`circuit_du_jour.py --sortie …`), avec un faux ami au classement ; `python riviere/outils/circuit_du_jour.py --jour AAAA-MM-JJ` = le bilan d'un jour |
+| `python riviere/outils/douane.py [circuits…]` (7/12) | **la douane du décor** : pour chaque sorte d'objet posé (6 exemplaires au plus), les faces du même objet dans le même plan qui se recouvrent sans être dessinées pareil (elles scintillent en roulant) et les objets qui flottent ; sans circuit : les circuits du jour à vélo des 4 prochains jours. `riviere/douane.js` remplace `controle.js` dans le moteur sans dessin ; `?douane_detail=<objet>` écrit les paires. À passer avant de montrer un objet ou un circuit neuf |
+| `?pokemon=0`, `?pokemon=1` (7/12) | sans Pokémon (par défaut à vélo, `SANS_POKEMON`), avec |
 | `?records=1` (serveur d'essai) | la page reçoit les records de `riviere/outils/records-essai.json` (comme ceux du serveur ; fichier gardé sur ce PC) ; `EMPREINTE`, `CLE_CIRCUIT`, `recordsAEnvoyer()` |
 
 Dans l'appli, ces options se mettent dans l'adresse : `?ecran=rameur&riviere=essai&banc=1`.

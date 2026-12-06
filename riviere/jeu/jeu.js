@@ -152,12 +152,16 @@ function boucle(now) {
     const [w, h] = tailleImage(); if (w !== NET.w || h !== NET.h) tailleEcran();
     /* (18/11, Kiki) les images par seconde toujours à l'écran en jeu, pour voir si les 60 tiennent : vert = 58 et plus sans à-coup,
        orange = un peu en dessous ou une image qui a traîné (plus de 25 ms), rouge = sous 45 ; « pire » = l'image la plus lente de la seconde */
-    const v = $("vFps"), cible = IMAGES_MAX;
+    const v = $("vFps"), cible = IMAGES_MAX; majIpsEcran();
     v.className = "hud " + (FPS.v >= cible - 2 && pire <= 25 ? "ok" : FPS.v >= cible * .75 ? "moyen" : "mal");
     v.innerHTML = FPS.v + " <small>i/s · pire " + pire + " ms</small>" + (PARAMS.has("perf") ? "<small><br>" + NET.w + " × " + HAUT + (NET.k > 1 ? " · héros ×" + NET.k : "") + " · " + renderer.info.render.triangles + " triangles · " + renderer.info.render.calls + " objets</small>" : "");
   }
 }
 
+/* (7/12, Kiki : « afficher les FPS, qu'on se rende compte ») les images par seconde : affichées par défaut, ⚙ Réglages → « Les images par seconde » pour les cacher */
+const IPS_ECRAN = {voir: lireReglage("riviere_ips_ecran", 1) !== 0};
+function majIpsEcran() { const v = $("vFps"); if (v) v.style.display = IPS_ECRAN.voir || PARAMS.has("perf") ? "" : "none"; }
+if (SANS_POKEMON && $("credit")) $("credit").style.display = "none";   // (7/12) sans Pokémon, plus rien à créditer
 /* les commandes : toucher l'écran ou la barre d'espace = un geste (en essai seulement) ; « Auto » avance tout seul */
 function majAuto() { $("bAuto").classList.toggle("on", S.auto); }
 $("bAuto").addEventListener("pointerdown", e => { e.stopPropagation(); S.auto = !S.auto; S.prochain = S.t + .3; majAuto(); });

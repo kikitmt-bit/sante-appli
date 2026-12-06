@@ -1,0 +1,229 @@
+# Pathetico : le plan (7 décembre 2026)
+
+Kiki, après le 3e essai d'Échappée Belle (« rien n'est beau, rien n'est bien ») : **on met Échappée Belle de côté** et on améliore
+Pathetico, en y apportant ce qu'Échappée Belle avait de meilleur. Ce plan prime sur `riviere/VELO-GRAPHISMES.md` (phases 2 à 8) et
+sur `velo/PLAN-BEAUTE.md`. Rien d'Échappée Belle n'est effacé (`velo/`).
+
+Pour démarrer un lot : « Pathetico : lot N ». Claude relit ce fichier, propose le plan court du lot, attend l'accord de Kiki, et note
+l'état ici à la fin.
+
+## Ce que Kiki a dit (7/12)
+- **Plus aucun Pokémon dans Pathetico.** Le style des personnages ne colle pas avec celui du cycliste.
+- **La ligne de départ et d'arrivée** : l'arche est énorme et moche. À la place, un damier en filigrane, transparent.
+- **La nuit** : autour des lampadaires, des points bizarres.
+- **La ville est convenue** : des cubes avec une fenêtre, pas d'architecture, pas de vie, on n'y croit pas.
+- **On se lasse vite** : c'est toujours la même ville, le même style, les mêmes enchaînements. Par exemple, à la fin d'une forêt,
+  il y a souvent une descente, puis les barrières, puis on rejoint la route principale.
+- **Il veut de la variété** : du relief, un pont d'où l'on voit la ville en contrebas, une montagne qu'on attaque, un tunnel ou une
+  grotte, un train qui passe à côté…
+- **Le point fort d'Échappée Belle** : le personnage habillable et le vélo qu'on change pièce par pièce. Prendre le meilleur des
+  deux mondes.
+- **Voir les images par seconde** à l'écran, pour savoir à quel point c'est fluide ou non.
+
+## Ce que je retiens d'Échappée Belle (pour ne pas recommencer)
+1. **Rien ne se montre sans avoir été contrôlé de près.** Les haies et les moutons qui flottaient, les balcons qui scintillaient,
+   les bancs sans pieds, l'ombre ridicule : tout ça se voyait sur une capture rapprochée. Il faut un contrôle automatique et une
+   inspection, avant que Kiki voie quoi que ce soit.
+2. **On garde ce que Pathetico a déjà appris** : jamais de faces superposées, des objets posés au sol (`PIED_OBJET`), jamais de hasard
+   par sinus sur le vélo, le monde construit pendant le chargement, les mesures sur le vrai vélo.
+3. **Le personnage était bien, parce qu'il a eu du temps** (5 étapes). Le monde doit avoir le même soin, objet par objet.
+
+## Les règles qui ne bougent pas
+- 30 images/s qui tiennent sur l'écran du vélo, et une mesure sur le vrai vélo à chaque lot.
+- Sur le PC/tablette : rien ne change sans images avant / après.
+- **Un objet neuf passe la douane avant d'entrer dans le jeu** (voir le lot 1) : posé au sol, aucune face superposée, encre stable
+  d'une image à l'autre, vu de près et de loin.
+- On ajoute du contenu, on ne casse pas le moteur : la piste, le terrain, la ville libre, les tronçons et le câble restent.
+- Le dépôt est public : jamais de donnée perso, et jamais d'image ou de musique qui ne soit pas à nous.
+
+## Les lots, dans l'ordre conseillé
+
+### Lot 1 — Les corrections visibles tout de suite, et les garde-fous (Opus 5.5, effort élevé)
+- **Le compteur d'images par seconde** : ⚙ Réglages → « Afficher les images/s ». Il existe déjà (`jeu.js`), mais seulement par
+  l'adresse ; il passe dans les réglages, gardé sur l'appareil.
+- **La ligne de départ et d'arrivée** : plus d'arche. À la place, un damier peint au sol, en transparence, et une fine bande en
+  filigrane au-dessus de la route.
+- **Les lampadaires la nuit** : le halo en points tramés devient une lueur douce et ronde, avec une flaque de lumière nette au sol.
+- **Les Pokémon retirés du mode vélo** : faune, Ronflex, compagnon, Pokémon du décor, raretés du ciel. En attendant le lot 5, les
+  coins de faune restent vides plutôt que mal remplis.
+- **La douane du décor** (`riviere/outils/douane.py`, sur le modèle de celle du personnage). Pour chaque recette d'objet :
+  - est-ce qu'il touche le sol ?
+  - a-t-il des faces superposées (les balcons et les volets qui scintillent) ?
+  - quelle est sa taille, et combien de triangles ?
+  Puis une **chasse au scintillement** : deux captures à une demi-seconde d'écart, caméra immobile, et on compare les pixels
+  (fenêtres, balcons, contours au loin). Tout ce qui clignote sort en rouge.
+- **L'encre au loin** : le contour s'affine avec la distance, au lieu de garder les gros traits sur les collines du fond.
+
+### Lot 2 — Ton coureur et ton vélo, ceux d'Échappée Belle (Opus 5.5, effort élevé)
+Je recommande de **reprendre ce qui est fait**, plutôt que de le refaire :
+- la figurine habillable (`velo/jeu/figurine.js`) ;
+- le vélo par pièces (`velo/jeu/velopop.js`) ;
+- les animations (`velo/jeu/coureur.js`).
+
+Ils sont faits avec le même three.js que Pathetico, et déjà mesurés sur le vélo (5 coureurs à 29 images/s).
+
+Ce qu'il faut faire :
+- **les éclairer comme le monde de Pathetico** (même soleil, même heure, même nuit), pour qu'ils ne fassent pas « collés » ;
+- **une vraie ombre sous le vélo** : une ombre douce aux contours du vélo et du coureur, jamais une forme inventée ;
+- **le vestiaire dans le menu** : la garde-robe et l'atelier du vélo (cadre, roues, pneus, selle, guidon, compteur, valves, petits
+  plus, couleurs) ;
+- **les points noirs relevés par Kiki sur le vélo** : la selle reliée à sa tige et visible (plus de noir sur noir), un vélo net, la
+  caméra bien dans l'axe.
+
+Le dresseur B, le vélo de ville, le VTT et le vélo de course de Pathetico restent dans le code, mais ne se montrent plus.
+
+À décider avec Kiki plus tard : comment on gagne les habits et les pièces (kilomètres, défis, cols, jours d'affilée…).
+
+### Lot 3 — Une architecture qui a de la gueule (Opus 5.5, effort très élevé)
+Aujourd'hui, un bâtiment est un cube percé de fenêtres. À la place, **un kit de façades** : un bâtiment s'assemble par étages, et
+chaque étage tire ses pièces dans le style de la ville.
+- **Les pièces** :
+  - un soubassement (vitrine, porche, porte cochère, arcades) ;
+  - des étages (fenêtres à encadrement, volets, balcons à garde-corps, jardinières, bow-windows) ;
+  - une corniche ;
+  - des toits variés : à deux pans, à quatre pans, mansardés, en terrasse, à pignon, avec lucarnes, cheminées et antennes ;
+  - les détails : enseignes, stores, gouttières, linge, climatiseurs, plaques de rue.
+- **Les styles de ville**, au moins six :
+  - le bourg de pierre ;
+  - le village provençal (crépi ocre, tuiles rondes, volets pastel) ;
+  - les colombages de l'Est ;
+  - les immeubles haussmanniens (balcons filants, toits de zinc) ;
+  - le chalet de montagne ;
+  - le port breton (granit, ardoise).
+  Plus tard : la ville moderne et la zone d'activités.
+- **Les lieux qui font une ville** : église et clocher, mairie et son drapeau, halle du marché, fontaine, café en terrasse, gare, pont
+  de pierre, square avec kiosque, monument.
+- **Les fenêtres vivantes** : de faux intérieurs (une lampe, un rideau) qui s'allument le soir, sans ajouter de géométrie.
+
+Chaque pièce passe la douane. Un bâtiment de la rue ne coûte pas plus qu'aujourd'hui : on fusionne les pièces, et une version simple
+sert au loin.
+
+### Lot 4 — La diversité des parcours : de vrais grands moments (Opus 5.5, effort très élevé)
+Aujourd'hui, un circuit à vélo = une ville + une campagne, avec des raccords qui se répètent. À la place, **un parcours est un
+enchaînement de grands moments**, tirés dans un grand catalogue, avec des règles pour ne jamais se répéter, ni dans la sortie, ni
+d'un jour à l'autre (la mémoire des derniers circuits est gardée sur l'appareil).
+
+Le catalogue de départ, une trentaine de grands moments :
+- **le relief** :
+  - le col en lacets ;
+  - la montée en forêt ;
+  - le belvédère d'où l'on voit la ville en contrebas ;
+  - la descente vers la vallée ;
+  - les gorges ;
+  - la crête ;
+- **les ouvrages** :
+  - le viaduc au-dessus de la vallée ;
+  - le pont suspendu ;
+  - le tunnel dans la montagne ;
+  - la galerie à arcades au bord d'une falaise ;
+  - le barrage ;
+- **l'eau** :
+  - le tour d'un lac ;
+  - le bord de mer et sa falaise ;
+  - le port ;
+  - la rivière qu'on longe ;
+  - le gué ;
+- **la campagne** :
+  - les vignes en terrasses ;
+  - les champs de lavande, de colza, de tournesols, de blé ;
+  - le verger ;
+  - la ferme et sa cour ;
+  - la forêt dense ;
+  - la lande ;
+- **ce qui passe** :
+  - **la voie ferrée qu'on longe, avec un train qui passe** ;
+  - le passage à niveau ;
+  - l'autoroute qu'on enjambe ;
+  - l'aérodrome et son petit avion ;
+- **la ville** :
+  - l'entrée par le faubourg ;
+  - la grand-rue ;
+  - la place du marché ;
+  - le village perché qu'on voit de loin, puis qu'on atteint ;
+  - le château.
+
+Chaque grand moment arrive avec son relief, son décor, ce qu'on voit au loin, et son raccord avec le suivant. Les raccords sont
+nombreux et tirés au sort (fini « descente, barrière, route principale » à chaque fois).
+
+Le circuit du jour et le générateur à vélo (« Créer un circuit ») piochent dans ce catalogue. Réglages : longueur, relief, ville ou
+nature, et des cases (« avec un col », « avec la mer », « avec un train »…).
+
+### Lot 5 — La vie (Opus 5.5, effort très élevé)
+Tout le monde est fait dans la même langue que ton coureur : **les figurines**. Plus aucun décalage de style.
+- **Les habitants** : le boulanger sur le pas de sa porte, des gens en terrasse, des promeneurs avec leur chien, des enfants qui
+  applaudissent dans les côtes, des jardiniers, des pêcheurs au bord de l'eau. Ils sont animés (ils marchent, se retournent sur ton
+  passage, font coucou). Au loin, ils sont simplifiés.
+- **Les autres cyclistes** : un groupe qui roule devant, quelqu'un qu'on double, un cycliste qui te dépasse dans une descente.
+- **Les bêtes, refaites avec le même soin** : vaches qui broutent et lèvent la tête, moutons, chevaux au pré, chien qui court le long
+  de la clôture, poules dans la cour de ferme, canards sur l'étang, oiseaux qui s'envolent, chat sur un muret.
+- **Ce qui roule** : les voitures (le garage existe déjà), un tracteur, un bus, le train du lot 4, un vélo garé contre un mur.
+- **Ce qui bouge tout seul** : la fumée des cheminées, les drapeaux, le linge, les fontaines, les éoliennes.
+
+On remplit les places laissées par la faune Pokémon (une rencontre tous les 100 à 200 m), avec la même règle : une scène qui va avec
+l'endroit, gardée seulement si on la voit en arrivant.
+
+### Lot 6 — Le jeu, sans Pokémon (Opus 5.5, effort élevé)
+- **Les défis d'effort** remplacent Ronflex et gardent l'esprit des fourches que Kiki aime :
+  - « Le train arrive ! » : sprinter pour passer le passage à niveau avant la barrière, sinon on attend qu'il passe ;
+  - « Le troupeau traverse ! » ;
+  - un tracteur à doubler dans une côte ;
+  - la fourche : la route, ou le chemin des vignes.
+- **Des sprints et des cols chronométrés** : banderoles légères, maillot à pois au sommet, records à battre.
+- **Des rivaux à ton allure**, dans la roue desquels on peut se mettre. **L'aspiration se sent pour de vrai**, par le câble qui
+  pilote la résistance.
+- **Le film de fin** (déjà fait) rejoue ces moments avec ton coureur.
+
+### Lot 7 — Les ambiances et le départ (Opus 5.5, effort élevé)
+- Les heures et la météo existent déjà. On les enrichit et on les rend plus belles :
+  - le matin doré ;
+  - la brume qui se lève ;
+  - la fin d'après-midi ;
+  - le coucher de soleil, avec les fenêtres qui s'allument ;
+  - l'orage puis l'arc-en-ciel.
+- **Un départ mis en scène** : un plan qui plonge du ciel sur ton coureur, quelques habitants, et le compte à rebours.
+- Plus tard : les saisons (printemps fleuri, automne roux, hiver sous la neige).
+
+### Lot 8 — Le rameur et le marcheur elliptique, sans Pokémon (Opus 5.5, effort élevé)
+Les mêmes figurines :
+- au rameur, ton personnage dans un skiff ou un kayak (qu'on change comme le vélo) ;
+- au marcheur, ton personnage qui court.
+Les décors des lots 3 à 5 servent aussi sur l'eau et à pied.
+
+## Le tableau
+
+| Lot | Ce que Kiki verra | Modèle | Effort |
+|---|---|---|---|
+| 1 | Images/s à l'écran, damier au lieu de l'arche, lampadaires propres, plus de Pokémon à vélo, plus de scintillement | Opus 5.5 | élevé |
+| 2 | Son coureur habillable et son vélo à pièces dans Pathetico | Opus 5.5 | élevé |
+| 3 | Des villes qui ont une architecture, six styles | Opus 5.5 | très élevé |
+| 4 | Des parcours faits de grands moments : cols, viaducs, tunnels, train, mer… | Opus 5.5 | très élevé |
+| 5 | La vie : habitants, cyclistes, bêtes, train, voitures | Opus 5.5 | très élevé |
+| 6 | Le jeu : défis d'effort, sprints, cols, rivaux, aspiration | Opus 5.5 | élevé |
+| 7 | Les ambiances et le départ en plan du ciel | Opus 5.5 | élevé |
+| 8 | Le rameur et le marcheur sans Pokémon | Opus 5.5 | élevé |
+| — | Petites retouches | Sonnet 5.5 | moyen |
+
+Ordre conseillé : **1, puis 2**. C'est rapide, et Kiki voit tout de suite la différence, avec un personnage qui lui plaît. **Ensuite 3
+et 4 ensemble sur un circuit d'essai.** C'est là que se joue « je ne me lasse pas ». Puis 5, 6, 7, et 8 pour finir.
+
+## État
+- 7/12 : plan écrit, en attente de l'avis de Kiki.
+- 7/12 : Kiki : « Oui, lot 1 ». **Lot 1 fait (pas encore publié ni vu sur le vélo)** :
+  - **images par seconde** : ⚙ Réglages → « Les images par seconde » : Les afficher / Les cacher (`riviere_ips_ecran`, `IPS_ECRAN`,
+    `majIpsEcran` de jeu.js) ; affichées par défaut, comme avant ;
+  - **départ** : sur une route, plus d'arche, deux rangées de carrés blancs de 50 cm peints en travers de la voie (`damierDepart` de
+    `contenu/objets/kanto.js`) ; sur l'eau, l'arche reste (pas de sol où peindre). La bande en filigrane au-dessus de la route n'est
+    pas faite (le damier suffit, à revoir avec Kiki) ;
+  - **lampadaires la nuit** : une lueur douce et ronde, qui ne palpite plus (halo de `ambiance.js`) ; la flaque au sol n'est pas faite ;
+  - **sans Pokémon à vélo** : `SANS_POKEMON` (depart.js, vrai à vélo ; `?pokemon=0|1`) : plus de Pokémon ni d'habitants de Rouge
+    Feu dans le décor, plus de faune, de Ronflex, de raretés du ciel, d'adversaires Pokémon ni de compagnon (panier vide), plan
+    du circuit avec un rond jaune, plus de crédit Pokémon en bas, menu « Ton cycliste » / « Ton vélo » ; le dresseur reste
+    jusqu'au lot 2 ;
+  - **la douane du décor** (`python riviere/outils/douane.py [circuits]`, sans circuit : ceux du jour à vélo) : faces du même
+    objet dans le même plan qui se recouvrent et se battent, objets qui flottent. Le moteur corrige tout seul à la construction
+    (`ranger` de `moteur/forme.js`) : une face cachée derrière une autre est effacée, une petite face posée sur une grande avance
+    de 1,2 cm. Résultat : velo-quais 1 382 → 9, ville-bois 0, rame-ile 20 (sous-face des ponts de pierre, petits morceaux), 3
+    circuits du jour à vélo : 0 ; nénuphars et porte d'écluse corrigés dans leur recette ; aucun objet ne flotte. Coût : +0,7 à
+    1,1 s de construction du décor sur ce PC (à mesurer sur le vélo). La comparaison de captures pixel par pixel n'est pas faite ;
+  - **encre au loin** : le contour s'efface entre 22 et 110 m (avant : 55 et 120), sur tous les appareils ;
+  - **page plus légère** : `page.py` retire aussi les commentaires en bout de ligne (2 502 → 2 399 Ko, budget 2 500).

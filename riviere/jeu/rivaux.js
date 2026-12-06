@@ -11,7 +11,7 @@ async function preparerRivaux() {
   for (const r of RIVAUX.liste) if (r.pantin) { scene.remove(r.pantin.m); const i = TEINTES.indexOf(r.pantin.m.material); if (i >= 0) TEINTES.splice(i, 1); }
   RIVAUX.liste = []; RIVAUX.t0 = null;
   const nums = (BIOME.rivaux || {})[SURFACES[surfaceEn(0)] && SURFACES[surfaceEn(0)].liquide ? "eau" : "terre"] || [], base = record ? TOUR_M / record : MACHINE.cadence * M_COUP / 60 * .92;
-  const facteurs = RIVAUX_NIVEAUX[RIVAUX.choix] || [];
+  const facteurs = SANS_POKEMON ? [] : RIVAUX_NIVEAUX[RIVAUX.choix] || [];   // (7/12) à vélo, plus d'adversaires Pokémon (des cyclistes viendront : plan Pathetico, lots 5-6)
   const images = [];
   for (let k = 0; k < facteurs.length && k < nums.length; k++) {
     const r = {num: nums[k], v: base * facteurs[k], vr: 0, s: 0, d: [-2.3, 2.5, -3.6][k % 3], couleur: COULEURS_RIVAUX[k % 3], pantin: null, ph: k * 1.7};

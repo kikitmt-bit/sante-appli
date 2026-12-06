@@ -316,6 +316,7 @@ function animerCycliste(t, dt, S, e) {   // e : ce que velo.js sait (c pédalier
 /* ---- ton Pokémon, dans le panier ---- */
 function animerPanier(t, dt, S, N, e) {
   if (!N) return;
+  if (SANS_POKEMON) { N.m.visible = false; return; }   // (7/12) plus de Pokémon dans le panier
   // ce qu'il fait : il regarde la route ; de temps en temps il se retourne vers toi ; à l'arrêt il te regarde ; il saute de joie à fond et à chaque tour
   if (S.tour !== CY.tour) { if (S.tour > CY.tour) CY.joie = 2.6; CY.tour = S.tour; }
   CY.joie = Math.max(0, CY.joie - dt); CY.prochainRegard -= dt;
@@ -354,7 +355,8 @@ function copierCycliste(sG, pantin, t) {
   const p = pose(sG, 1.8), i = idx(sG), k = PISTE.COURB[idx(sG + 3)];
   G.g.position.set(p.x, p.y, p.z); G.g.rotation.set(clamp(k * 22, -.3, .3), Math.PI / 2 - at(sG).h, Math.atan(PISTE.PENTE[i]));
   G.g.updateMatrixWorld();
-  if (pantin) {   // son Pokémon (le fantôme du tien), dans le panier du fantôme
+  if (pantin && SANS_POKEMON) pantin.m.visible = false;
+  else if (pantin) {   // son Pokémon (le fantôme du tien), dans le panier du fantôme
     const a = G.avant.rotation.y, cs = Math.cos(a), sn = Math.sin(a); cy_p.set(.43 + .15 * cs, .805, -.15 * sn); G.g.localToWorld(cy_p);
     pantin.m.position.copy(cy_p); pantin.regarder(); pantin.rangee(4); pantin.image(0);
     const h = .4, l = Math.min(h * pantin.l / pantin.h, .44); pantin.m.scale.set(l, l * pantin.h / pantin.l, 1);

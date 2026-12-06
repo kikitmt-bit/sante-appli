@@ -93,11 +93,12 @@ def _js(o):
 
 
 _COMMENTAIRE = re.compile(r"^[ \t]*(?://[^\n]*|/\*(?s:(?:(?!\*/).)*)\*/[ \t]*)\n", re.M)   # (30/11) aussi les commentaires /* … */ sur plusieurs lignes (la page touchait ses 2 500 Ko)
+_FIN_DE_LIGNE = re.compile(r'(?<=[;{},)\]])[ \t]{2,}//[^\n`"]*$', re.M)   # (7/12) et les commentaires en bout de ligne, après « ; », « { », « } », « , », « ) » ou « ] » et deux espaces au moins, sans guillemet ni accent grave (jamais au milieu d'une chaîne) : ~100 Ko
 
 
 def _module(dossier, nom):
     """Un module, sans ses lignes de commentaire seules (25/11 : 120 Ko de moins dans la page ; le code, lui, ne bouge pas d'un caractère)."""
-    return f"/* ----- {dossier}/{nom}.js ----- */\n" + _COMMENTAIRE.sub("", (RACINE / dossier / f"{nom}.js").read_text(encoding="utf-8"))
+    return f"/* ----- {dossier}/{nom}.js ----- */\n" + _FIN_DE_LIGNE.sub("", _COMMENTAIRE.sub("", (RACINE / dossier / f"{nom}.js").read_text(encoding="utf-8")))
 
 
 def recettes():

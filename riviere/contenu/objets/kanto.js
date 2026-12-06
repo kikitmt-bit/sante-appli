@@ -5,6 +5,21 @@ Object.assign(RAYON, {arbre_masse: 1.7, arbre: 2.3, arbre_loin: 3.1, buisson: 1,
 const BLANC = [1, 1, 1];
 Object.assign(EVENEMENTS, {tronc: "saut", rondins: "plongee"});   // ces objets font réagir ton Pokémon quand il arrive dessus
 /* (17/11, Kiki : dans les côtes, les barrières s'enfonçaient dans le sol puis flottaient) ce qui suit le sol, poteau par poteau */
+/* (7/12, Kiki : « l'arche énorme, très moche » ; plan Pathetico, lot 1) la ligne sur la terre : un damier peint sur la route, d'un bord à l'autre de la voie
+   (la voie de la zone la plus proche ; sinon o.large mètres de chaque côté), deux rangées de carrés blancs ; entre eux, la route elle-même. Posé 6 cm
+   au-dessus du sol (comme les ombres et les chemins : tapis de forme.js), jamais à fleur : il ne peut pas se battre avec la route */
+function damierDepart(F, o) {
+  let v = null, q = null;
+  if (typeof ZONE !== "undefined" && ZONE) for (const w of ZONE.voies) { const r = ZONE.surVoieZ(w, F.ox, F.oz); if (r && (!q || r.d < q.d)) { q = r; v = w; } }
+  if (v && q.d > v.l / 2 + .5) v = null;
+  const pt = (a, u) => { if (v) { const p = ZONE.enVoie(v, q.s + a, u); return [p.x, p.z]; } return F.monde(a, u); };
+  const demi = v ? v.l / 2 - .25 : (o.large || 3), c = .5, n = Math.max(2, Math.round(2 * demi / c)), cu = 2 * demi / n, col = [.96, .96, .93];
+  F.va = 0;
+  for (let j = 0; j < 2; j++) for (let k = 0; k < n; k++) { if ((k + j) % 2) continue;
+    const a0 = (j - 1) * c, a1 = a0 + c, u0 = -demi + k * cu, u1 = u0 + cu;
+    const P = [[a0, u0], [a1, u0], [a1, u1], [a0, u1]].map(([a, u]) => { const [X, Z] = pt(a, u); return [X, hauteur(X, Z) + .06, Z]; });
+    for (const i of [0, 1, 2, 0, 2, 3]) F.v(P[i][0], P[i][1], P[i][2], 0, 1, 0, col, 2); }
+}
 function solLocal(F, x, z = 0) { const [wx, wz] = F.monde(x, z); return (hauteur(wx, wz) - F.oy) / F.k; }   // la hauteur du sol sous un point de l'objet (dans son repère)
 function lisseEnPente(F, x0, y0, x1, y1, z, h, e, col, haut) {   // une lisse de x0 à x1, sa base à y0 puis y1 (elle suit la pente) ; h de haut, e d'épaisseur
   const c = z - e / 2, d = z + e / 2, A = (x, y, zz) => [x, y, zz];
@@ -109,6 +124,7 @@ Object.assign(OBJETS, {
     const b = PAL.tronc, L = (o.eau || 12) + 1.5, n = Math.round(L / 2.2);
     for (let k = 0; k < n; k++) { const z = -L / 2 + L * (k + .5) / n; F.boite(0, -.25, z, .7, .62, L / n - .12, k % 2 ? b[0] : b[1], {haut: PAL.planche}); F.boite(0, .3, z, .16, .5, .16, PAL.fleurs.rouge, {haut: BLANC}); } },
   ligne(F, o) {  // la ligne de départ et d'arrivée : deux mâts, une banderole à damier au-dessus de l'eau
+    if ((o.eau || 12) < 1) return damierDepart(F, o);   // (7/12) sur la terre : un damier peint sur la route, plus d'arche
     const d = (o.eau || 12) / 2 + 1.2, c = .7, n = Math.round(d * 2 / c), noir = PAL.cadre;
     for (const z of [-d, d]) { F.cyl(0, -1, z, .3, .24, 8.2, 7, PAL.blanc, BLANC); F.boule(0, 7.3, z, .5, .5, .5, [PAL.fleurs.rouge, PAL.fleurs.rouge, PAL.fleurs.rouge], 0); }
     for (let k = 0; k < n; k++) for (let j = 0; j < 2; j++) { const z0 = -d + 2 * d * k / n, z1 = -d + 2 * d * (k + 1) / n; F.quad([0, 5.2 + j * c, z0], [0, 5.2 + j * c, z1], [0, 5.2 + (j + 1) * c, z1], [0, 5.2 + (j + 1) * c, z0], (k + j) % 2 ? noir : BLANC, [0, 1, 0]); } },

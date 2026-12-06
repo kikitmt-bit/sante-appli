@@ -250,6 +250,7 @@ function animerCompagnonVelo(t, dt, S, N, e) {
   const C = compagnonACote();
   if (!C) return animerPanier(t, dt, S, N, e);
   if (!N) return;
+  if (SANS_POKEMON) { N.m.visible = false; return; }   // (7/12) plus de Pokémon qui court à côté
   if (S.tour !== CMP_VELO.tour) { if (S.tour > CMP_VELO.tour) CMP_VELO.joie = 2.6; CMP_VELO.tour = S.tour; }
   CMP_VELO.joie = Math.max(0, CMP_VELO.joie - (dt || 0));
   N.image(e.roule ? N.pl.image(t * (.9 + (S.vn || 0) * 1.1)) : 0);
