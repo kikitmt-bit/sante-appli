@@ -71,7 +71,7 @@ window.Pop = (function () {
   };
   // le soleil de 8 h : à l'est (+x), un peu au sud (+z), bas (11°) ; le nord est vers −z
   let SOL = new THREE.Vector3();
-  function soleil(azimutDeg = 22, hauteurDeg = 11) { const a = azimutDeg * Math.PI / 180, e = hauteurDeg * Math.PI / 180; SOL.set(Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)).normalize(); return SOL; }
+  function soleil(azimutDeg = 22, hauteurDeg = 24) { const a = azimutDeg * Math.PI / 180, e = hauteurDeg * Math.PI / 180; SOL.set(Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)).normalize(); return SOL; }
   soleil();
   const C = { sun: hex(S.soleil), omb: hex(S.ombre), ciel: hex(S.ciel[1]) };
 
@@ -167,20 +167,47 @@ window.Pop = (function () {
     return g; }
 
   /* ---------- les matériaux du monde : la couleur cuite + la brume par sommet (le pixel ne fait que lire) ---------- */
-  function materiauMonde(densite = S.densite) {
-    const b = S.basse;
+  /* (6/12, étape A du plan beauté) les ombres portées : le soleil ne bouge pas pendant une partie, donc l'ombre de tout le parcours
+     est calculée UNE fois au chargement (rendu.cuireOmbres : une image de profondeur vue du soleil) ; chaque pixel du monde n'y fait
+     que cinq lectures. Les uniformes sont partagés par tous les maillages du monde (MAT). */
+  const OMBRE = { uOT: { value: null }, uOM: { value: new THREE.Matrix4() }, uOn: { value: 0 }, uOP: { value: .3 }, uOTx: { value: new THREE.Vector2(1, 1) },
+    uTO: { value: new THREE.Vector3(.6, .63, .78) } };
+  function materiauMonde(densite = S.densite, ombres = false) {
+    const b = S.basse, O = ombres ? OMBRE : { uOT: { value: null }, uOM: { value: new THREE.Matrix4() }, uOn: { value: 0 }, uOP: { value: 0 }, uOTx: { value: new THREE.Vector2(1, 1) }, uTO: { value: new THREE.Vector3(1, 1, 1) } };
     return new THREE.ShaderMaterial({
-      uniforms: { uSol: { value: SOL }, uBrume: { value: v3(hex(S.brume)) }, uLueur: { value: v3(C.sun) }, uK: { value: S.lueur }, uD: { value: densite },
-        uBasse: { value: v3(hex(b[0])) }, uBH: { value: b[1] }, uBK: { value: b[2] }, uBF: { value: b[3] } },
-      vertexShader: `attribute vec3 teinte; attribute float encre; uniform vec3 uSol, uBrume, uLueur, uBasse; uniform float uK, uD, uBH, uBK, uBF; varying vec3 vC; varying float vE;
+      extensions: { derivatives: true },
+      uniforms: Object.assign({ uSol: { value: SOL }, uBrume: { value: v3(hex(S.brume)) }, uLueur: { value: v3(C.sun) }, uK: { value: S.lueur }, uD: { value: densite },
+        uBasse: { value: v3(hex(b[0])) }, uBH: { value: b[1] }, uBK: { value: b[2] }, uBF: { value: b[3] } }, O),
+      vertexShader: `attribute vec3 teinte; attribute float encre; uniform vec3 uSol, uBrume, uLueur; uniform float uK, uD, uBH, uBK, uBF;
+        varying vec3 vT, vB, vW; varying float vF, vBa, vE;
         void main() { vec4 w = modelMatrix * vec4(position, 1.); vec3 d = w.xyz - cameraPosition; float L = length(d);
-          float f = 1. - exp(-L * uD);
-          float g = pow(max(dot(d / L, uSol), 0.), 5.) * uK;
-          vec3 b = mix(uBrume, uLueur, min(g, 1.));
-          float basse = uBF * exp(-max(w.y - uBH, 0.) * uBK) * smoothstep(20., 300., L);
-          vC = mix(mix(teinte, b, f), uBasse, min(basse, .8)); vE = encre;
+          vF = 1. - exp(-L * uD);
+          float s = max(dot(d / L, uSol), 0.), g = (pow(s, 5.) + .35 * pow(s, 2.)) * uK;   // l'air se dore du côté du soleil
+          vB = mix(uBrume, uLueur, min(g, 1.));
+          vBa = uBF * exp(-max(w.y - uBH, 0.) * uBK) * smoothstep(20., 300., L);
+          vT = teinte; vE = encre; vW = w.xyz;
           gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `precision mediump float; varying vec3 vC; varying float vE; void main() { gl_FragColor = vec4(vC, vE); }`,
+      fragmentShader: `precision highp float; precision highp sampler2D;
+        uniform sampler2D uOT; uniform mat4 uOM; uniform float uOn, uOP; uniform vec2 uOTx; uniform vec3 uTO, uSol, uBasse;
+        varying vec3 vT, vB, vW; varying float vF, vBa, vE;
+        float cache(vec2 u, float z) { return step(texture2D(uOT, u).x, z); }
+        void main() { vec3 c = vT;
+          if (uOn > .5) {
+            vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(n, cameraPosition - vW) < 0.) n = -n;
+            float k = smoothstep(.1, .19, dot(n, uSol));   // les faces déjà à l'ombre du soleil le sont dans leur couleur cuite
+            if (k > 0.) {
+              vec3 q = (uOM * vec4(vW + n * uOP, 1.)).xyz * .5 + .5;
+              if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. && q.z < 1.) {
+                // le bord interpolé entre les quatre points voisins de l'image (plus d'escalier de près), puis resserré : net comme une ombre de BD
+                float z = q.z - .00015; vec2 t = q.xy / uOTx - .5, f = fract(t), u0 = (floor(t) + .5) * uOTx;
+                float o = mix(mix(cache(u0, z), cache(u0 + vec2(uOTx.x, 0.), z), f.x), mix(cache(u0 + vec2(0., uOTx.y), z), cache(u0 + uOTx, z), f.x), f.y);
+                o = smoothstep(.3, .7, o) * k;
+                float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(c, (l + (c - l) * 1.18) * uTO, o);
+              }
+            }
+          }
+          c = mix(c, vB, vF); c = mix(c, uBasse, min(vBa, .8));
+          gl_FragColor = vec4(c, vE); }`,
     });
   }
   let MAT = null;
@@ -192,7 +219,7 @@ window.Pop = (function () {
   function finir(scene, o = {}) { return vider(finirG(scene, o)); }
   function finirEnPas(scene, o, pause) { return enPas(finirG(scene, o), pause); }
   function* finirG(scene, o = {}) {   // o.partager : sommets partagés (identiques au bit près : même place, même couleur), moins de sommets pour la carte graphique
-    MAT = MAT || materiauMonde(); const tuiles = [], nS = sacs.size; let iS = 0;
+    MAT = MAT || materiauMonde(S.densite, true); const tuiles = [], nS = sacs.size; let iS = 0;
     for (const [k, s] of sacs) { iS++; if (!s.p.length) continue; yield iS / nS;
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(s.c, 3)); g.setAttribute("encre", new THREE.Float32BufferAttribute(s.e, 1)); g.computeBoundingSphere();
       const gg = o.partager && THREE.BufferGeometryUtils ? THREE.BufferGeometryUtils.mergeVertices(g, 1e-5) : g; if (gg !== g) { gg.computeBoundingSphere(); g.dispose(); }
@@ -204,7 +231,7 @@ window.Pop = (function () {
     const pos = [], col = [], enc = [];
     const ancien = sacs; sacs = new Map(); poser(mod, 0, 0, 0); for (const [, s] of sacs) { pos.push(...s.p); col.push(...s.c); enc.push(...s.e); } sacs = ancien;
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(col, 3)); g.setAttribute("encre", new THREE.Float32BufferAttribute(enc, 1)); g.computeBoundingSphere();
-    MAT = MAT || materiauMonde(); return new THREE.Mesh(g, MAT);
+    MAT = MAT || materiauMonde(S.densite, true); const m = new THREE.Mesh(g, MAT); m.userData.bouge = true; return m;   // il bouge : il reçoit les ombres sans en faire
   }
 
   /* Une nappe de sol (grille) : une hauteur et une couleur par sommet, la lumière cuite au sommet. Les taches d'herbe y sont douces
@@ -218,7 +245,7 @@ window.Pop = (function () {
       pos.push(x, y, z); col.push(...cuire(couleur(x, z), -gx / n, 1 / n, -gz / n, 1)); }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { if (garder && !garder(x0 + (i + .5) * pas, z0 + (j + .5) * pas)) continue; const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(col, 3)); g.setAttribute("encre", new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3).fill(encre), 1)); g.setIndex(idx); g.computeBoundingSphere();
-    NB_TRI += nx * nz * 2; MAT = MAT || materiauMonde(); return new THREE.Mesh(g, MAT);
+    NB_TRI += nx * nz * 2; MAT = MAT || materiauMonde(S.densite, true); return new THREE.Mesh(g, MAT);
   }
 
   /* ---------- le ciel ---------- */
@@ -253,8 +280,9 @@ window.Pop = (function () {
         for (let i = 0; i < p.length; i += 3) { const yy = p[i + 1]; nuages.push(Math.cos(a) * R + p[i] * sx + dx * -Math.sin(a), y + yy * sy, Math.sin(a) * R + p[i + 2] * sz + dx * Math.cos(a), ...mixc(dessous, base, sst(-.6, .6, yy))); } } }
     const pos = [], col = []; for (let i = 0; i < nuages.length; i += 6) { pos.push(nuages[i], nuages[i + 1], nuages[i + 2]); col.push(nuages[i + 3], nuages[i + 4], nuages[i + 5]); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(col, 3));
-    const m = new THREE.Mesh(g, materiauMonde(S.densite * .05)); m.frustumCulled = false; scene.add(m);
+    const m = new THREE.Mesh(g, materiauMonde(S.densite * .05)); m.frustumCulled = false; scene.add(m); NUAGES.push(m);
   }
+  const NUAGES = [];
 
   /* ---------- l'eau (refaite le 5/12 après l'avis de Kiki : plus de carrés ni de tirets blancs) : le ciel qui s'y reflète en dégradé
      doux, des rides arrondies et allongées qui dérivent avec le courant (bruit lissé, sans sinus pour la Mali), le soleil en reflets
@@ -370,15 +398,43 @@ window.Pop = (function () {
     lisse.frustumCulled = false; const ecran2 = new THREE.Scene(); ecran2.add(lisse); const FINIR = AA || SS > 1;
     renderer.autoClear = false;
     const etat = { triangles: 0 };
+    /* (6/12) l'image des ombres, vue du soleil, sur tout le parcours : o.res = la finesse au sol (m), o.max = la plus grande image */
+    function cuireOmbres(o = {}) {
+      const res = o.res || .22, MAXT = Math.min(o.max || 4096, renderer.capabilities.maxTextureSize || 4096), porteurs = [];
+      scene.traverse(m => { if (m.isMesh && MAT && m.material === MAT && !m.userData.bouge) porteurs.push(m); });
+      if (!porteurs.length) return null;
+      const box = new THREE.Box3(), b = new THREE.Box3();
+      for (const m of porteurs) { m.updateMatrixWorld(); if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); box.union(b.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld)); }
+      if (o.bornes) { box.min.x = Math.max(box.min.x, o.bornes.x0); box.max.x = Math.min(box.max.x, o.bornes.x1); box.min.z = Math.max(box.min.z, o.bornes.z0); box.max.z = Math.min(box.max.z, o.bornes.z1); }   // seulement autour de la route : plus fin
+      const ctr = box.getCenter(new THREE.Vector3()), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 10);
+      cam.position.copy(ctr).addScaledVector(SOL, 4000); cam.up.set(0, 1, 0); cam.lookAt(ctr); cam.updateMatrixWorld();
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; const v = new THREE.Vector3();
+      for (let i = 0; i < 8; i++) { v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(cam.matrixWorldInverse);
+        x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); }
+      Object.assign(cam, { left: x0, right: x1, bottom: y0, top: y1, near: -z1 - 2, far: -z0 + 2 }); cam.updateProjectionMatrix();
+      const el = Math.max(.12, SOL.y), W = Math.min(MAXT, Math.ceil((x1 - x0) / res)), H = Math.min(MAXT, Math.ceil((y1 - y0) / (res * el)));
+      const rtO = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: false });
+      rtO.depthTexture = new THREE.DepthTexture(W, H); rtO.depthTexture.type = THREE.UnsignedIntType;
+      const vus = []; scene.traverse(m => { if (m === scene) return; vus.push([m, m.visible]); m.visible = !(m.isMesh || m.isPoints || m.isLine || m.isSprite) || porteurs.includes(m); });
+      for (const m of porteurs) { let p = m; while (p) { p.visible = true; p = p.parent; } }
+      const surcharge = scene.overrideMaterial; scene.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false });
+      renderer.setRenderTarget(rtO); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null);
+      scene.overrideMaterial.dispose(); scene.overrideMaterial = surcharge; for (const [m, vis] of vus) m.visible = vis;
+      const tex = Math.max((x1 - x0) / W, (y1 - y0) / (H * el));   // la taille d'un point de l'image au sol, en mètres
+      OMBRE.uOT.value = rtO.depthTexture; OMBRE.uOM.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); OMBRE.uOTx.value.set(1 / W, 1 / H);
+      OMBRE.uOP.value = Math.max(.12, tex * 1.6); OMBRE.uOn.value = o.eteindre ? 0 : 1;
+      return { largeur: W, hauteur: H, point_m: +tex.toFixed(3), porteurs: porteurs.length };
+    }
     function dessiner(vitesse = 0, temps = 0) {
       for (const m of EAUX) m.material.uniforms.uT.value = temps;
+      for (const m of NUAGES) m.rotation.y = temps * .0012;   // les nuages passent, lentement
       renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); etat.triangles = renderer.info.render.triangles;
       const U = passe.material.uniforms; U.uR.value.set(rt.width, rt.height); U.uEp.value = E.ep * Math.max(1, rt.height / 1080); U.uEcH.value = renderer.domElement.height * 1080 / Math.max(1, Math.round(innerHeight * Math.min(window.devicePixelRatio || 1, 1080 / Math.max(1, Math.min(innerWidth, innerHeight)) * 1.0001, 2))); U.uVit.value = vitesse; U.uTemps.value = temps;
       if (FINIR) { renderer.setRenderTarget(rt2); renderer.clear(); renderer.render(ecran, camEcran);
         lisse.material.uniforms.uR.value.set(rt2.width, rt2.height); renderer.setRenderTarget(null); renderer.clear(); renderer.render(ecran2, camEcran); }
       else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(ecran, camEcran); }
     }
-    return { renderer, camera, scene, rt, passe, dessiner, etat, canvas: renderer.domElement };
+    return { renderer, camera, scene, rt, passe, dessiner, cuireOmbres, ombres: OMBRE, etat, canvas: renderer.domElement };
   }
 
   /* ---------- le coureur : cel shading à trois valeurs, grand motif sur le maillot, contour épais ----------
@@ -445,6 +501,29 @@ window.Pop = (function () {
   }
 
   /* ---------- une ombre au sol, nette (pour ce qui bouge : coureur, bêtes) ---------- */
+  /* (6/12, étape A) l'ombre portée du coureur, dans le même sens et de la même teinte que les ombres du décor : une ellipse sous le vélo,
+     et le corps allongé à l'opposé du soleil ; elle multiplie le sol (comme l'ombre cuite) et ne fonce pas un sol déjà à l'ombre. */
+  function ombreCoureur(o = {}) {
+    const H = o.haut || 1.55, lg = Math.min(6, H / Math.max(.15, Math.tan(Math.asin(SOL.y))));
+    const sx = -SOL.x, sz = -SOL.z, n = Math.hypot(sx, sz) || 1;
+    const U = Object.assign({ uDir: { value: new THREE.Vector2(0, 1) }, uS: { value: new THREE.Vector2(sx / n * lg, sz / n * lg) } }, OMBRE);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, uniforms: U,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor,
+      vertexShader: `varying vec2 vP; varying vec3 vW; void main() { vP = position.xz; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `precision highp float; precision highp sampler2D; uniform vec2 uDir, uS; uniform vec3 uTO; uniform sampler2D uOT; uniform mat4 uOM; uniform float uOn; varying vec2 vP; varying vec3 vW;
+        void main() { vec2 r = uDir, q = vec2(-r.y, r.x);
+          float a = length(vec2(dot(vP, r) / .95, dot(vP, q) / .3));                       // le vélo
+          float t = clamp(dot(vP, uS) / dot(uS, uS), 0., 1.); vec2 c = vP - uS * t;
+          float lv = abs(dot(normalize(uS), q)), wd = mix(.2, .36, lv) * (1. - .45 * t);   // le corps (plus large vu de côté), la tête au bout
+          float b = length(c) / wd;
+          float k = 1. - smoothstep(.85, 1., min(a, b));
+          if (uOn > .5) { vec3 p = (uOM * vec4(vW, 1.)).xyz * .5 + .5; if (p.x > 0. && p.x < 1. && p.y > 0. && p.y < 1. && texture2D(uOT, p.xy).x < p.z - .0004) k = 0.; }
+          gl_FragColor = vec4(mix(vec3(1.), uTO * .95, k), 1.); }` }));
+    m.renderOrder = 2; m.frustumCulled = false;
+    m.maj = (x, y, z, dx, dz) => { m.position.set(x, y + .03, z); const l = Math.hypot(dx, dz) || 1; U.uDir.value.set(dx / l, dz / l); };
+    return m;
+  }
   function ombreNette(l = 1.9, w = .62, a = .62) {
     return new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).scale(w, 1, l), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: { uC: { value: v3(mulc(hex(S.ombre), .55)) }, uA: { value: a } },
@@ -452,6 +531,6 @@ window.Pop = (function () {
       fragmentShader: `precision mediump float; uniform vec3 uC; uniform float uA; varying vec2 vU; void main() { gl_FragColor = vec4(uC, step(length(vU), .75) * uA); }` }));
   }
 
-  return { S, PAL, PAL_HEX, coul, SOL: () => SOL, soleil, cuire, face, quad, modele, poser, G, dehors, finir, finirEnPas, maillage, nappe, nappeEnPas, materiauMonde, ciel, lointain, eau, rendu, coureurPop, ombreNette,
+  return { S, PAL, PAL_HEX, coul, SOL: () => SOL, soleil, cuire, face, quad, modele, poser, G, dehors, finir, finirEnPas, maillage, nappe, nappeEnPas, materiauMonde, ciel, lointain, eau, rendu, coureurPop, ombreNette, ombreCoureur,
     h2, bruit, fbm, rnd, semer, sst, mix, hex, mixc, mulc, v3, stats: () => ({ triangles: NB_TRI, objets: NB_OBJ }) };
 })();

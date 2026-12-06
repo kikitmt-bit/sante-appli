@@ -322,7 +322,7 @@ for (const k in Figurine.FICHE_DEFAUT) { const v = P.get("f_" + k); if (v == nul
   fig[k] = Array.isArray(Figurine.FICHE_DEFAUT[k]) ? v.split(",").filter(Boolean).map(x => /^[0-9A-Fa-f]{6}$/.test(x) ? "#" + x : x) : /^[0-9A-Fa-f]{6}$/.test(v) ? "#" + v : k === "numero" ? +v : v; }
 const CP = Pop.coureurPop({ motif: 0, contour: 0, poids: 1, tete: 1, mains: 1 });
 CP.lumiere(scene);
-const OMB = Pop.ombreNette(1.9, .7, .55); scene.add(OMB);
+const OMB = Pop.ombreCoureur({ haut: 1.55 }); scene.add(OMB);   // (6/12) dans le sens du soleil, comme les ombres du décor
 let EQ = null;
 await Coureur.equipage({ coureur: "grimpeur", velo: VeloPop.fabriquer(ficheVelo, CP), tenue: JSON.parse(JSON.stringify(Coureur.TENUE_DEFAUT)) }).then(e => {
   CP.preparer(e); Figurine.habiller(e, fig); scene.add(e.groupe); EQ = e; window.__pret = "ok";
@@ -366,6 +366,7 @@ function dessinerProfil() {
 /* la caméra : derrière le coureur, un peu au-dessus, elle recule avec la vitesse et regarde où va la route */
 const CAM = { cap: null, d: 5.2, pos: new THREE.Vector3(), vise: new THREE.Vector3() };
 function placerCamera(dt, x, y, z) {
+  if (VUE === "haut" && P.get("haut_y")) { const hy = +P.get("haut_y"); camera.position.set(x, y + hy, z + .01); camera.lookAt(x, y, z); return; }   // &haut_y=40 : vu du ciel, au-dessus du coureur
   if (VUE === "haut") { const b = ROUTE.bornes; camera.position.set((b.x0 + b.x1) / 2, 1500, (b.z0 + b.z1) / 2 + 1); camera.far = 6500; camera.lookAt((b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2); camera.updateProjectionMatrix(); return; }
   const loin = ROUTE.at(Math.min(L, J.s + 9)), cible = Math.atan2(loin.x - x, loin.z - z);
   if (CAM.cap === null) CAM.cap = cible; let d = cible - CAM.cap; while (d > R2) d -= 2 * R2; while (d < -R2) d += 2 * R2; CAM.cap += d * Math.min(1, dt / .45);
@@ -401,7 +402,7 @@ function boucle(now) {
     const pencher = Math.max(-.45, Math.min(.45, Math.atan(v * v * p.courbure / 9.81)));
     EQ.poser(FIGE ? 0 : dt, { cadence: FIGE ? 82 : Pedales.E.cadence, vitesse: v, pente: p.pente, virage: pencher, effort: FIGE ? .5 : Pedales.E.effort });
     CP.finir(EQ);
-    OMB.position.set(x, y + .02, z); OMB.rotation.y = g.rotation.y + R2 / 2;
+    OMB.maj(x, y, z, p.tx, p.tz);
   }
   placerCamera(FIGE ? 1 : dt, x, y, z);
   for (const f of ANIMS) f(FIGE ? 3 : tVie);
@@ -428,6 +429,8 @@ window.__infos = () => ({ longueur: Math.round(L), denivele: Math.round(ROUTE.de
 window.__aller = s => { J.s = s; };
 window.__enCourse = () => J.lancee && !J.fini;
 // le premier dessin (la carte graphique prépare ses programmes : plusieurs secondes sur le vélo) se fait encore sous la barre
+// (6/12, plan beauté, étape A) les ombres portées de tout le parcours, calculées une fois (&ombres=0 : sans ; &ombres_res=0.22 : finesse au sol en m)
+window.__ombres = P.get("ombres") === "0" ? null : RD.cuireOmbres({ res: +(P.get("ombres_res") || .22), bornes: { x0: ROUTE.bornes.x0 - 90, z0: ROUTE.bornes.z0 - 90, x1: ROUTE.bornes.x1 + 90, z1: ROUTE.bornes.z1 + 90 } });
 placerCamera(1, ROUTE.at(J.s).x, ROUTE.at(J.s).y, ROUTE.at(J.s).z); cacherLoin(); RD.dessiner(0, 0);
 await etape("dessin");
 try { localStorage.setItem("eb_chantier_promenade", JSON.stringify(DUREES)); } catch (e) {}
