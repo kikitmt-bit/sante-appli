@@ -137,5 +137,14 @@ function paquetsSolZone({lots, HB, HL}, longue) {
   }
   for (const F of HB.values()) herbe(F, "plan-herbe", longue ? 135 : 0);
   herbe(HL, "plan-loin", 0);
+  for (const lot of parties) for (const m of lot) {
+    const points = m.attributs[0][2];
+    let xa = Infinity, xb = -Infinity, za = Infinity, zb = -Infinity;
+    for (let i = 0; i < points.length; i += 3) {
+      xa = Math.min(xa, points[i]); xb = Math.max(xb, points[i]);
+      za = Math.min(za, points[i + 2]); zb = Math.max(zb, points[i + 2]);
+    }
+    m.cercle = [(xa + xb) / 2, (za + zb) / 2, Math.hypot(xb - xa, zb - za) / 2];
+  }
   return parties;
 }

@@ -1,3 +1,32 @@
+// Les tâches lointaines sont traitées après le départ, en priorité dans la direction de la caméra.
+const SOL_EN_ATTENTE = [];
+function departProgressif() {
+  return LEGER && typeof MACHINE_NOM !== "undefined" && MACHINE_NOM === "velo" &&
+    typeof VUE !== "undefined" && VUE.mode === "jeu" && !BANC && !PARAMS.has("s") && !PARAMS.has("fige");
+}
+function ecartTuile(t, x, z) {
+  return Math.hypot(t.x - x, t.z - z) - t.r - t.portee;
+}
+function tuileAuDepart(depart, x, z, r, portee, construire) {
+  const t = {x, z, r, portee, construire};
+  if (depart && ecartTuile(t, depart.x, depart.z) > 65) SOL_EN_ATTENTE.push(t);
+  else construire();
+}
+function avancerSol(x, z) {
+  const fin = performance.now() + 2;
+  while (SOL_EN_ATTENTE.length) {
+    let meilleur = 0, marge = Infinity;
+    for (let i = 0; i < SOL_EN_ATTENTE.length; i++) {
+      const d = ecartTuile(SOL_EN_ATTENTE[i], x, z);
+      if (d < marge) { meilleur = i; marge = d; }
+    }
+    if (marge > 0 && performance.now() >= fin) return;
+    const t = SOL_EN_ATTENTE[meilleur];
+    SOL_EN_ATTENTE[meilleur] = SOL_EN_ATTENTE[SOL_EN_ATTENTE.length - 1];
+    SOL_EN_ATTENTE.pop();
+    t.construire(true);
+  }
+}
 /* ============ le terrain : les maillages du sol, d'après le champ ============ */
 // Près de la piste, un ruban précis suit chaque rive (bord net, quai droit, falaise) ; au-delà, une grille de 2,5 à 3 m.
 // Le monde est une île (ou des terres) : loin de la piste, le sol redescend dans la mer ou ondule en collines (champ.js).
@@ -50,8 +79,7 @@ async function construireTerrain(cede) {   // cede (17/11) : rendre la main tout
     if (!sousPlan[k]) sousPlan[k] = PLAN.bord(x0 + (k % nx) * C, z0 + Math.floor(k / nx) * C) < -8 ? 2 : 1;
     return sousPlan[k] === 2;
   }
-  for (let tj = 0; tj < nz - 1; tj += T) for (let ti = 0; ti < nx - 1; ti += T) {
-    await souffle();
+  function construireCarreau(ti, tj, differe) {
     const F = new Forme();
     // Les triangles voisins partagent position, normale et couleur. Réutiliser le premier
     // sommet dessiné dans ce carreau sans modifier l'ordre des triangles.
@@ -83,7 +111,13 @@ async function construireTerrain(cede) {   // cede (17/11) : rendre la main tout
         for (const k of [p, q, r]) som(k % nx, Math.floor(k / nx));
       }
     }
-    const m = F.maille(); if (m) { m.name = "terrain"; scene.add(m); }
+    const m = F.maille(); if (m) { m.name = "terrain"; if (differe) figerMailleDifferee(m); scene.add(m); }
+  }
+  const depart = departProgressif() ? at(S.s) : null;
+  for (let tj = 0; tj < nz - 1; tj += T) for (let ti = 0; ti < nx - 1; ti += T) {
+    await souffle();
+    tuileAuDepart(depart, x0 + (ti + T / 2) * C, z0 + (tj + T / 2) * C, demi, 520,
+      differe => construireCarreau(ti, tj, differe));
   }
 }
 

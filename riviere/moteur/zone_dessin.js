@@ -112,13 +112,19 @@ async function construireZone(cede) {   // cede : rendre la main toutes les 40 m
   if (!parties && rapide) parties = await solLivre();
   if (!parties) parties = paquetsSolZone(await calculerSolZone(cede), !!NIVEAU.sorte);
   const matieres = [MAT_ZONE, MAT_ZONE_PEINT, MAT_MONDE];
-  function poser(lot) {
-    for (const {nom, mat, distance, attributs} of lot) {
+  const depart = departProgressif() ? at(S.s) : null;
+  function poserMaille({nom, mat, distance, attributs}, differe) {
       const g = new THREE.BufferGeometry();
       for (const [cle, taille, valeurs] of attributs) g.setAttribute(cle, new THREE.BufferAttribute(valeurs, taille));
       const m = new THREE.Mesh(g, matieres[mat]); m.name = nom;
       if (distance) voirLoin(m, 0, distance);
+      if (differe) figerMailleDifferee(m);
       scene.add(m);
+  }
+  function poser(lot) {
+    for (const m of lot) {
+      if (!depart || !m.cercle) poserMaille(m, false);
+      else tuileAuDepart(depart, ...m.cercle, m.distance ? m.distance * LOIN_K : 520, differe => poserMaille(m, differe));
     }
   }
   poser(parties[0]);

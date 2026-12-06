@@ -121,7 +121,7 @@ function boucle(now) {
   if (!FILM.actif) { effortMaj(vraiDt); fourchesMaj(); animerFantome(T); animerRivaux(T, vraiDt); }
   rencontresMaj(T, da); animerGouttes(da); animerDecor(T); animerLointain(T); raretesMaj(da, S);   // (17/11) un avion, une montgolfière… très rarement (raretes.js)
   sonMaj(S.s, !!tunnel);
-  effetsMaj(T, AMB.m, AMB.nuit); dessiner();
+  effetsMaj(T, AMB.m, AMB.nuit); if (SOL_EN_ATTENTE.length && CHANTIER.clic == null) avancerSol(camera.position.x, camera.position.z); dessiner();
   if (CHANTIER.clic != null && S.mode && !MENU.ouvert && !S.pause && !FILM.actif) {
     CHANTIER.jouableMs = Math.round(performance.now() - CHANTIER.clic);
     performance.mark("pathetico-jouable");

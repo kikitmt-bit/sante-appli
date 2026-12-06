@@ -116,22 +116,32 @@ function positions16(g) {
 
 /* après la construction (jeu.js, batirMonde) ; cede : rendre la main de temps en temps (la barre de chargement avance) */
 const IMMOBILE = {avant: 0, apres: 0, mailles: 0, ranges: 0, compactes: 0, octets: 0};
+function figerMaille(o, faits, petits) {
+  o.updateMatrix(); o.matrixAutoUpdate = false;
+  let h = faits.get(o.geometry);
+  if (h === undefined) { const n = o.geometry.attributes.position ? o.geometry.attributes.position.count : 0; h = partagerSommets(o.geometry); faits.set(o.geometry, h); IMMOBILE.avant += n; IMMOBILE.apres += h ? h.attributes.position.count : n;
+    if (h && ORDRE && h.index.count >= 300) { const t = performance.now(); rangerGeometrie(h); IMMOBILE.ranges++; IMMOBILE.ms = (IMMOBILE.ms || 0) + performance.now() - t; } }
+  if (h) { o.geometry = h; IMMOBILE.mailles++; }
+  if (COMPACT && sansEchelle(o.material)) {   // (lot 2) les positions sur 16 bits
+    let p = petits.get(o.geometry);
+    if (p === undefined) { p = positions16(o.geometry); petits.set(o.geometry, p); if (p) { IMMOBILE.compactes++; IMMOBILE.octets += p.attributes.position.count * 4; } }
+    if (p) { o.geometry = p; o.matrix.multiply(p.deq); o.matrixWorldNeedsUpdate = true; }
+  }
+}
+function figerMailleDifferee(o) {
+  // Chaque carreau nouvellement construit possède sa propre géométrie.
+  const originale = o.geometry, faits = new Map(), petits = new Map();
+  figerMaille(o, faits, petits);
+  const anciennes = new Set([originale, ...faits.values()]);
+  for (const g of anciennes) if (g && g !== o.geometry) g.dispose();
+}
 async function mondeImmobile(cede) {
   const L = [], faits = new Map(), petits = new Map(); let tc = performance.now();
   scene.traverse(o => { if (o.isMesh && MONDE_FIXE.test(o.name)) L.push(o); });
   scene.updateMatrix(); scene.matrixAutoUpdate = false;   // la scène elle-même ne bouge jamais : sinon elle forçait chaque enfant à refaire sa place à chaque image
   const anciennes = new Set(L.map(o => o.geometry));
   for (const o of L) {
-    o.updateMatrix(); o.matrixAutoUpdate = false;
-    let h = faits.get(o.geometry);
-    if (h === undefined) { const n = o.geometry.attributes.position ? o.geometry.attributes.position.count : 0; h = partagerSommets(o.geometry); faits.set(o.geometry, h); IMMOBILE.avant += n; IMMOBILE.apres += h ? h.attributes.position.count : n;
-      if (h && ORDRE && h.index.count >= 300) { const t = performance.now(); rangerGeometrie(h); IMMOBILE.ranges++; IMMOBILE.ms = (IMMOBILE.ms || 0) + performance.now() - t; } }
-    if (h) { o.geometry = h; IMMOBILE.mailles++; }
-    if (COMPACT && sansEchelle(o.material)) {   // (lot 2) les positions sur 16 bits
-      let p = petits.get(o.geometry);
-      if (p === undefined) { p = positions16(o.geometry); petits.set(o.geometry, p); if (p) { IMMOBILE.compactes++; IMMOBILE.octets += p.attributes.position.count * 4; } }
-      if (p) { o.geometry = p; o.matrix.multiply(p.deq); o.matrixWorldNeedsUpdate = true; }
-    }
+    figerMaille(o, faits, petits);
     if (cede && performance.now() - tc > TRANCHE) { await cede(); tc = performance.now(); }
   }
   const servent = new Set(); scene.traverse(o => { if (o.geometry) servent.add(o.geometry); });
