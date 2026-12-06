@@ -182,12 +182,13 @@ window.Pop = (function () {
   }
   let MAT = null;
   /* Vide les sacs dans la scène : un maillage par tuile (le moteur ne dessine que les tuiles devant la caméra). */
-  function finir(scene) {
-    MAT = MAT || materiauMonde();
-    for (const [, s] of sacs) { if (!s.p.length) continue;
+  function finir(scene, o = {}) {   // o.partager : sommets partagés (identiques au bit près : même place, même couleur), moins de sommets pour la carte graphique
+    MAT = MAT || materiauMonde(); const tuiles = [];
+    for (const [k, s] of sacs) { if (!s.p.length) continue;
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(s.c, 3)); g.setAttribute("encre", new THREE.Float32BufferAttribute(s.e, 1)); g.computeBoundingSphere();
-      scene.add(new THREE.Mesh(g, MAT)); }
-    const n = { triangles: NB_TRI, objets: NB_OBJ }; sacs = new Map(); return n;
+      const gg = o.partager && THREE.BufferGeometryUtils ? THREE.BufferGeometryUtils.mergeVertices(g, 1e-5) : g; if (gg !== g) { gg.computeBoundingSphere(); g.dispose(); }
+      const m = new THREE.Mesh(gg, MAT); m.userData.tuile = k; scene.add(m); tuiles.push(m); }
+    const n = { triangles: NB_TRI, objets: NB_OBJ, tuiles }; sacs = new Map(); return n;
   }
   /* Un maillage à part (qui bouge : une éolienne, un bateau), même lumière cuite, même brume. */
   function maillage(mod) {

@@ -34,6 +34,37 @@ Le coureur MakeHuman ci-dessous reste le squelette et les animations (`coureur.j
   - Figurine : matériau « rigide » (`rigide()` de figurine.js), qui lit une seule matrice d'os par sommet au lieu de quatre. C'est le plus gros gain.
   - Piège : un banc arrêté par Claude peut continuer en arrière-plan et mélanger les mesures. Vérifier `ps` et l'adresse de chaque résultat.
 
+## Échappée Belle — La Promenade, lot 1 (6 décembre 2026)
+
+Le premier parcours jouable : `velo/promenade/` (servi par `python riviere/serveur.py`, `http://localhost:8780/velo/promenade/`).
+- 2 km jusqu'à l'arche d'arrivée (2,17 km de route), ~33 m de montée : départ, campagne (prés, vaches, moutons, moulin), village
+  (maisons des deux côtés, boulangerie, vélociste, guinguette, fontaine), étang (canards qui tournent), bois, col des tournesols
+  (montgolfière), allée de platanes, arrivée. Le coureur figurine (`f_…`, `&hasard=N`), un vélo BD pop.
+- `velo/jeu/route.js` : une route par points de passage (courbe douce), profil lissé et pente bornée (`penteMax`), sol raccordé à la route,
+  chaussée en bandes (campagne ou rue à trottoirs). `Route.at(s)` : position, direction, pente, courbure au mètre s.
+- `velo/jeu/pedales.js` : les pédales. Câble du DKN (`&cable=1`, gardé sur l'appareil) : même protocole que Pathetico (tours de pédale,
+  niveau 1-32 envoyé, boutons + et − du guidon = rapports). Sinon un faux vélo au clavier (A = pédaler, ↑ ↓ cadence, ← → rapports).
+  La physique est celle de Pathetico (15 rapports, élan, roue libre, dureté par la force de la route).
+- Le décor se pose par `placer()` : distance vraie à la route, grille d'occupation de 2 m (la chaussée n'y est pas : en biais, ses cases
+  mangeaient les bas-côtés), l'objet tourné vers la route.
+- Adresse : `&s=` (départ au mètre s), `&auto=1`, `&fige=1`, `&propre=1`, `&vue=haut`, `&banc=20` (→ `window.__banc`), `&monde=`,
+  `&leger=0|1`, `&partage=0|1`, `&vue_m=` ; `window.__infos()`, `__aller(s)`.
+- L'écran du vélo est reconnu à sa carte graphique (monde en 540, `ecranMonde`).
+- **Mesuré sur l'écran du vélo (6/12, banc de 20 s, `&auto=1`)** :
+
+  | Endroit | Avant | Après |
+  |---|---|---|
+  | Village, à 30 images/s | 25,0 · 27,5 % en retard · 381 000 triangles | **28,8 · 1,7 % en retard** · 308 000 |
+  | Village, sans plafond | — | **58,1** |
+  | Départ, col (à 30) | — | 28,8 et 28,9 · 1,2 et 0,9 % en retard |
+  | Bois, allée (à 30, avant les deux corrections) | 28,7 et 28,8 · 2,1 et 1,6 % | — |
+
+  Deux corrections, image identique :
+  - `Pop.finir(scene, { partager: true })` : sommets partagés dans les tuiles du décor (le plus gros gain) ;
+  - sur le vélo, les tuiles de décor à plus de 420 m ne sont pas dessinées (`&vue_m=`).
+- Pas encore fait : la séance n'est pas enregistrée ; pas d'entrée dans le Menu perso du vélo ; pas en ligne ; pas essayé en pédalant pour de vrai
+  avec le câble ; le vestiaire (choisir ses habits dans le jeu) viendra ensuite.
+
 ## Pour démarrer une étape (n'importe quel compte)
 1. Conversation neuve dans `sante-appli` ; le modèle et l'effort du tableau choisis AVANT le premier message.
 2. Écrire « Vélo personnage : étape N ». Claude lit ce plan, rappelle l'étape en trois lignes (but, mesure, ce qu'on fait si c'est raté)

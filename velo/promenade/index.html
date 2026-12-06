@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Échappée Belle · la Promenade</title>
+<!-- (6/12) La Promenade, lot 1 : le premier bout de jeu jouable. 2 km de route : la campagne, un village, l'étang et le bois, la montée
+     vers le col des tournesols, l'allée de platanes, l'arrivée. Ton coureur figurine sur son vélo BD pop, la pente et les watts du vrai vélo.
+     Sur l'écran du vélo : &cable=1 (gardé ensuite). Sur le PC : le faux vélo au clavier (A : pédaler ; ↑ ↓ : cadence ; ← → : rapports).
+     Adresse : coureur &f_<pièce>=… ou &hasard=N (comme velo/essais/perso/) ; vélo &roues=…&c_cadre=… ; &s=<mètres> (partir de là) ; &auto=1 (pédaler
+     tout seul) ; &monde=540|720|1080 ; &ips=30|60 ; &banc=20 (→ window.__banc) ; &fige=1 (image fixe) ; &vue=haut (le plan vu du ciel) ; &propre=1. -->
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; font-family: system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .hud { position: fixed; color: #FFF6E6; font-weight: 900; text-shadow: 0 0 2px #16131F, 0 0 4px #16131F, 2px 2px 0 #16131F; pointer-events: none; font-variant-numeric: tabular-nums; }
+  #hVit { left: 3vh; top: 2.5vh; font-size: 9vh; line-height: .9; }
+  #hVit small { font-size: 3vh; margin-left: .6vh; }
+  #hInfos { left: 3.2vh; top: 12.5vh; font-size: 3.1vh; line-height: 1.35; }
+  #hInfos b { color: #FFD23A; }
+  #hDist { right: 3vh; top: 2.5vh; text-align: right; font-size: 5vh; line-height: 1; }
+  #hDist small { display: block; font-size: 2.6vh; color: #FFD23A; margin-top: .6vh; }
+  #hPente { right: 3vh; top: 12vh; font-size: 4vh; text-align: right; }
+  #hPente.monte { color: #FFB04A; } #hPente.descend { color: #9FE0FF; }
+  #profil { position: fixed; left: 50%; transform: translateX(-50%); bottom: 2.2vh; width: 46vw; height: 6vh; pointer-events: none; }
+  #rapports { position: fixed; right: 2.4vh; bottom: 2.4vh; display: flex; align-items: center; gap: 1.2vh; }
+  #rapports button { width: 8.5vh; height: 8.5vh; border-radius: 50%; border: .45vh solid #16131F; background: #FFF6E6; color: #16131F; font: 900 4.6vh system-ui; box-shadow: .5vh .5vh 0 #16131F; padding: 0; }
+  #rapports button:active { transform: translate(.4vh, .4vh); box-shadow: .1vh .1vh 0 #16131F; }
+  #rapports .num { color: #FFF6E6; font: 900 6vh system-ui; text-shadow: 0 0 2px #16131F, 0 0 4px #16131F, 2px 2px 0 #16131F; min-width: 7vh; text-align: center; line-height: 1; }
+  #rapports .num small { display: block; font-size: 2.2vh; color: #FFD23A; }
+  #source { position: fixed; left: 3vh; bottom: 2vh; color: #FFF6E6; font: 700 2vh system-ui; text-shadow: 0 0 3px #16131F; pointer-events: none; opacity: .85; }
+  #voile { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  #voile .carte { background: #FFF6E6; border: .5vh solid #16131F; border-radius: 2.5vh; box-shadow: 1vh 1vh 0 #16131F; padding: 3vh 4.5vh; text-align: center; color: #16131F; max-width: 70vw; pointer-events: auto; }
+  #voile h1 { margin: 0 0 1vh; font: 900 6vh system-ui; color: #E8483C; letter-spacing: .05em; }
+  #voile p { margin: .6vh 0; font: 700 2.8vh system-ui; }
+  #voile .chiffres { display: flex; gap: 4vh; justify-content: center; margin: 2vh 0; }
+  #voile .chiffres div { font: 900 4.6vh system-ui; } #voile .chiffres small { display: block; font: 700 2vh system-ui; color: #6A6478; }
+  #voile button { margin-top: 1.5vh; border: .45vh solid #16131F; border-radius: 999px; padding: 1.4vh 4vh; font: 900 3vh system-ui; background: #FFD23A; color: #16131F; box-shadow: .6vh .6vh 0 #16131F; }
+  #annonce { position: fixed; left: 50%; top: 24vh; transform: translateX(-50%); font: 900 6.5vh system-ui; color: #FFD23A; text-shadow: 0 0 3px #16131F, 0 0 6px #16131F, 3px 3px 0 #16131F; pointer-events: none; opacity: 0; transition: opacity .5s; white-space: nowrap; }
+  .propre .hud, .propre #profil, .propre #rapports, .propre #source, .propre #voile, .propre #annonce { display: none !important; }
+</style>
+</head>
+<body>
+<div class="hud" id="hVit">0<small>km/h</small></div>
+<div class="hud" id="hInfos"></div>
+<div class="hud" id="hDist"></div>
+<div class="hud" id="hPente"></div>
+<canvas id="profil"></canvas>
+<div id="rapports"><button id="bMoins">−</button><div class="num" id="vRapport">5<small>/15</small></div><button id="bPlus">+</button></div>
+<div id="source"></div>
+<div id="annonce"></div>
+<div id="voile"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>if (!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script src="../jeu/coureur.js"></script>
+<script src="../jeu/pop.js"></script>
+<script src="../jeu/kit.js"></script>
+<script src="../jeu/velopop.js"></script>
+<script src="../jeu/gabarit.js"></script>
+<script src="../jeu/figurine.js"></script>
+<script src="../jeu/route.js"></script>
+<script src="../jeu/pedales.js"></script>
+<script>
+"use strict";
+window.__t0 = performance.now();
+const P = new URLSearchParams(location.search);
+if (P.get("propre") === "1") document.body.classList.add("propre");
+const FIGE = P.get("fige") === "1", IPS = +(P.get("ips") || 30), BANC = +(P.get("banc") || 0), VUE = P.get("vue") || "";
+// l'écran du vélo (DKN, Mali-G52) : reconnu à sa carte graphique ou au câble ; il dessine le monde à 540 de haut (&leger=0|1 passe devant)
+const SUR_VELO = P.get("leger") ? P.get("leger") === "1" : Pedales.E.source === "cable" || (() => {
+  try { const gl = document.createElement("canvas").getContext("webgl"), e = gl && gl.getExtension("WEBGL_debug_renderer_info"), r = e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : "";
+    const x = gl && gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext();
+    return /Mali-(G31|G51|G52|G57 MC[12]|G68 MC[12]|T\d)|PowerVR|Adreno ?\(TM\) ?[345]\d\d/i.test(r); } catch (e) { return false; } })();
+const H_MONDE = +(P.get("monde") || (SUR_VELO ? 540 : 1080));
+const { G, modele, poser, h2, rnd, semer, sst, mix, mixc, mulc, fbm, bruit, PAL } = Pop;
+const R2 = Math.PI;
+semer(23);
+
+/* ================= le parcours : 2 km, du sud vers le nord puis la boucle de l'est ================= */
+const ARRIVEE = 2000;
+const relief = (x, z) => {
+  let h = 16 * fbm(x / 300 + 3, z / 300 - 2, 3) - 8;
+  h += 20 * Math.exp(-(((x - 235) / 150) ** 2 + ((z + 200) / 170) ** 2));    // la colline du col des tournesols
+  h -= 8 * Math.exp(-(((x + 10) / 110) ** 2 + ((z + 160) / 90) ** 2));       // le creux de l'étang
+  h = mix(h, 2, Math.exp(-(((x - 45) / 120) ** 2 + ((z - 70) / 170) ** 2)));  // le village, presque à plat
+  return h;
+};
+const ROUTE = Route.construire({ relief, lissage: 40, penteMax: .06, largeur: 3,
+  points: [[0, 640], [12, 560], [-18, 480], [-58, 400], [-48, 320], [0, 250], [55, 185], [80, 110], [70, 30], [36, -40], [-14, -100], [-50, -170], [-36, -250],
+           [28, -305], [120, -320], [200, -284], [244, -206], [232, -120], [262, -42], [320, 16], [378, 84], [398, 172], [372, 250], [306, 300], [240, 330], [168, 350], [96, 356]] });
+const L = ROUTE.longueur;
+// les tronçons (en mètres depuis le départ) : chacun son décor
+const Z = {
+  depart: [0, 70], campagne: [70, 420], village: [420, 800], etang: [800, 1000], bois: [1000, 1200], col: [1200, 1560], allee: [1560, 1940], arrivee: [1940, L],
+};
+const dans = (s, z) => s >= Z[z][0] && s < Z[z][1];
+const tronconDe = s => Object.keys(Z).find(k => dans(s, k)) || "arrivee";
+
+/* ================= le rendu ================= */
+const RD = Pop.rendu({ hMonde: H_MONDE, champ: 50, pres: .2, ecranMonde: SUR_VELO || P.get("ecran") === "monde" });
+const { camera, scene } = RD;
+scene.add(Pop.ciel());
+Pop.lointain(scene, { couronnes: [[1350, 80, 0x5A9E86], [2500, 200, 0x7EB6A4], [4300, 380, 0xA8D2C8]] });
+
+/* le sol : près de la route sa couleur dépend du tronçon (trottoirs du village, prés fauchés, champs de tournesols…) */
+Route.sol(ROUTE, scene, (x, z, r) => {
+  const n = fbm(x / 40, z / 40, 2), s = r.i, d = r.d;
+  let c = mixc(PAL.herbe, PAL.herbe2, sst(.42, .58, n));
+  if (fbm(x / 130 + 7, z / 130, 2) > .58) c = mixc(c, PAL.pre, .8);                            // des prés fauchés
+  if (s >= 0 && d < 60) {
+    if (dans(s, "col") && d > 9 && fbm(x / 60, z / 60 + 4, 2) > .45) c = PAL.prairie;          // les champs autour des tournesols
+    if (dans(s, "allee") && d > 12 && d < 50 && fbm(x / 50 + 2, z / 50, 2) > .5) c = PAL.foin;  // les champs moissonnés de l'allée
+    if (dans(s, "village") && d < 16) c = mixc(PAL.gravier, PAL.sable2, .4);                                     // la place et les cours du village
+  }
+  return c;
+}, { pas: 6, marge: 300 });
+Route.chaussee(ROUTE, { profil: s => dans(s, "village") ? "ville" : "campagne" });
+
+/* ================= le décor : posé le long de la route, sans jamais toucher la chaussée ni un autre objet ================= */
+const OCC = new Map(), OC = 2;
+const libre = (x, z, r) => { for (let a = Math.floor((x - r) / OC); a <= Math.floor((x + r) / OC); a++) for (let b = Math.floor((z - r) / OC); b <= Math.floor((z + r) / OC); b++) if (OCC.has(a + "," + b)) return false; return true; };
+const occuper = (x, z, r) => { for (let a = Math.floor((x - r) / OC); a <= Math.floor((x + r) / OC); a++) for (let b = Math.floor((z - r) / OC); b <= Math.floor((z + r) / OC); b++) OCC.set(a + "," + b, 1); };
+// réserver la chaussée et ses bas-côtés
+// la chaussée n'est pas dans la grille (en biais, ses cases de 2 m mangeaient les bas-côtés) : placer() mesure la vraie distance à la route
+const ANIMS = [];
+let NB_POSES = 0;
+/* placer(s, côté (+1 droite, −1 gauche), distance au centre, ce qu'on pose, rayon occupé) ; face : l'objet se tourne vers la route */
+function placer(s, cote, d, faire, r, o = {}) {
+  const p = ROUTE.at(s), x = p.x + -p.tz * d * cote, z = p.z + p.tx * d * cote;
+  const pr = ROUTE.proche(x, z, 3); if (pr.d < ROUTE.W + r + (o.marge == null ? 1.2 : o.marge)) return false;
+  if (!libre(x, z, r)) return false;
+  let y = Infinity; for (const [dx, dz] of [[0, 0], [r * .6, 0], [-r * .6, 0], [0, r * .6], [0, -r * .6]]) y = Math.min(y, ROUTE.hSol(x + dx, z + dz));
+  const face = Math.atan2(pr.i >= 0 ? ROUTE.X[pr.i] - x : 0, pr.i >= 0 ? ROUTE.Z[pr.i] - z : 1);
+  faire(x, y - (o.enfonce || .05), z, o.face === false ? (o.rot || 0) : face + (o.rot || 0));
+  occuper(x, z, r); NB_POSES++; return true;
+}
+const objet = (fn, ech = 1) => (x, y, z, rot) => poser(fn(), x, y, z, rot, ech);
+const boutique = fn => (x, y, z, rot) => { const b = fn(); poser(b.base, x, y, z, rot); poser(b.deco, x, y, z, rot); };
+const anime = (fn, maj) => (x, y, z, rot) => { const m = Pop.maillage(fn()); m.position.set(x, y, z); m.rotation.y = rot; scene.add(m); ANIMS.push(t => maj(m, t, x, y, z)); };
+const choisir = L2 => L2[Math.floor(rnd() * L2.length)];
+
+/* l'arche du départ et de l'arrivée : deux piliers, une banderole à damier */
+function arche(s, rouge) {
+  const p = ROUTE.at(s), rot = Math.atan2(p.tx, p.tz), c = rouge ? "rouge" : "bleu", Lp = [], W = ROUTE.W + 1.6;
+  for (const sx of [-1, 1]) { Lp.push([G.boite(.5, 5.2, .5, sx * W, 0, 0), c]); Lp.push([G.boite(.8, .3, .8, sx * W, 0, 0), "noir"]); }
+  Lp.push([G.boite(2 * W + .5, 1.1, .35, 0, 4.4, 0), "blanc"]);
+  for (let k = 0; k < 14; k++) for (let j = 0; j < 2; j++) if ((k + j) % 2) Lp.push([G.boite((2 * W + .5) / 14, .55, .4, -W - .25 + (k + .5) * (2 * W + .5) / 14, 4.4 + j * .55, 0), "noir"]);
+  Lp.push([G.boite(2 * W + 1.2, .25, .5, 0, 5.5, 0), c]);
+  poser(modele(Lp), p.x, p.y, p.z, rot);
+}
+arche(18, false); arche(ARRIVEE, true);
+// les drapeaux et les spectateurs (des chiens et des chats sur le bas-côté pour l'instant) au départ et à l'arrivée
+for (const s0 of [8, ARRIVEE - 40]) for (let k = 0; k < 6; k++) placer(s0 + k * 9, k % 2 ? 1 : -1, ROUTE.W + 2.8, objet(() => Kit.lampadaire()), .6, { marge: .4 });
+
+/* la campagne : prés, vaches et moutons, bottes de foin, haies, pommiers, un moulin sur la butte */
+for (let s = Z.campagne[0]; s < Z.campagne[1]; s += 7) {
+  const cote = rnd() < .5 ? -1 : 1, t = rnd();
+  if (t < .16) placer(s, cote, 9 + rnd() * 6, objet(() => Kit.haie(6 + Math.floor(rnd() * 4))), 3, { rot: R2 / 2 });
+  else if (t < .32) placer(s, cote, 12 + rnd() * 18, objet(() => Kit.pommier(Math.floor(rnd() * 3))), 3);
+  else if (t < .46) placer(s, cote, 16 + rnd() * 22, objet(() => Kit.vache(Math.floor(rnd() * 4))), 1.8, { face: false, rot: rnd() * 6.28 });
+  else if (t < .58) placer(s, cote, 14 + rnd() * 20, objet(() => Kit.mouton(Math.floor(rnd() * 4))), 1.2, { face: false, rot: rnd() * 6.28 });
+  else if (t < .68) placer(s, cote, 12 + rnd() * 14, objet(() => Kit.botteFoin()), 1.3, { face: false, rot: rnd() * 6.28 });
+  else if (t < .84) placer(s, cote, 18 + rnd() * 30, objet(() => choisir([Kit.chene, Kit.platane, Kit.erable])(Math.floor(rnd() * 3))), 4);
+  else if (t < .9) placer(s, cote, 10 + rnd() * 6, objet(() => Kit.buisson(Math.floor(rnd() * 4))), 1.4);
+}
+placer(250, -1, 46, (x, y, z, rot) => { const M = Kit.moulin(); poser(M.tour, x, y, z, rot); const a = Pop.maillage(M.ailes); a.position.set(x + Math.sin(rot) * 3, y + M.hautAiles, z + Math.cos(rot) * 3); a.rotation.y = rot; scene.add(a); ANIMS.push(t => { a.rotation.z = -t * .9; }); }, 6);
+
+/* le village : maisons de chaque côté, façade vers la route, la boulangerie, le vélociste, la guinguette, lampadaires et bancs sur le trottoir */
+const MAISONS = [
+  () => Kit.maison({ W: 4.6, D: 6, etages: 4, mur: "mur_rose", toit: "pentu", toitCol: "tuile", volet: "volet", fleurs: "fleur_j" }),
+  () => Kit.maison({ W: 6.4, D: 6.5, etages: 3, mur: "mur_lilas", toit: "deux", toitCol: "ardoise", volet: "volet3", guingois: .07 }),
+  () => Kit.maison({ W: 6.6, D: 6.5, etages: 3, mur: "mur_creme", colombage: true, encorbellement: true, toit: "pentu", toitCol: "tuile2", volet: "volet4", fleurs: "fleur_r" }),
+  () => Kit.maison({ W: 7.5, D: 7, etages: 2, mur: "mur_pierre", toit: "mansarde", toitCol: "ardoise", volet: "volet2", balcon: true }),
+  () => Kit.maison({ W: 7, D: 7, etages: 3, mur: "mur_ciel", toit: "plat", volet: "volet3", balcon: true, fleurs: "fleur_m" }),
+  () => Kit.maison({ W: 6, D: 6, etages: 2, mur: "mur_jaune", socle: "mur_brique", toit: "deux", toitCol: "toit_vert", volet: "volet" }),
+  () => Kit.maison({ W: 8, D: 6.5, etages: 2, mur: "mur_menthe", toit: "vague", toitCol: "toit_bleu", toitCol2: "turquoise", volet: "volet4", cheminee: false }),
+  () => Kit.maison({ W: 5.6, D: 6.4, etages: 3, mur: "mur_saumon", toit: "pentu", toitCol: "tuile", volet: "volet2", fleurs: "fleur_r" }),
+];
+placer(Z.village[0] + 6, 1, ROUTE.W + 2.2, objet(() => Kit.panneauVillage()), .6, { marge: .3, rot: R2 / 2 });
+placer(Z.village[1] - 6, -1, ROUTE.W + 2.2, objet(() => Kit.panneauVillage()), .6, { marge: .3, rot: R2 / 2 });
+const BOUTIQUES = { 520: [1, Kit.boulangerie], 610: [-1, Kit.velociste], 700: [1, Kit.guinguette] };
+for (const s in BOUTIQUES) placer(+s, BOUTIQUES[s][0], ROUTE.W + 12, boutique(BOUTIQUES[s][1]), 6.2, { marge: 0 });
+for (const cote of [-1, 1]) { let k = 0;
+  for (let s = Z.village[0] + 16; s < Z.village[1] - 12; s += 8.5) if (placer(s, cote, ROUTE.W + 9.6 + rnd() * 1.2, objet(MAISONS[(k + (cote > 0 ? 3 : 0)) % MAISONS.length]), 4.2, { marge: 0 })) k++; }
+for (let s = Z.village[0] + 12; s < Z.village[1] - 8; s += 26) { const cote = (s / 26 | 0) % 2 ? 1 : -1;
+  placer(s, cote, ROUTE.W + 1.2, objet(() => Kit.lampadaire()), .4, { marge: -.6 });
+  placer(s + 9, -cote, ROUTE.W + 2.4, objet(() => choisir([Kit.banc, Kit.boiteLettres])()), .7, { marge: -.6 }); }
+placer(660, -1, ROUTE.W + 7, objet(() => Kit.fontaine()), 2, { marge: 0 });
+
+/* l'étang : l'eau, sa berge, des roseaux, des nénuphars, des canards qui tournent, un saule */
+(function () {
+  const s = 900, p = ROUTE.at(s), d = 28, x = p.x + p.tz * d, z = p.z - p.tx * d, y = ROUTE.hSol(x, z) - .25;   // à gauche de la route
+  const w = 26, dd = 18;
+  for (const [k, col] of [[2.2, "sable2"], [1.1, "terre"]]) { const W = w / 2 + k, D = dd / 2 + k, r = Math.min(W, D) * .7, P = [];
+    for (let i = 0; i < 4; i++) { const cx = (i === 0 || i === 3 ? 1 : -1) * (W - r), cz = (i < 2 ? 1 : -1) * (D - r);
+      for (let j = 0; j <= 6; j++) { const a = (i * 90 + j * 15) * Math.PI / 180; P.push([x + cx + Math.cos(a) * r, y + .02 + (2.2 - k) * .01, z + cz + Math.sin(a) * r]); } }
+    for (let i = 0; i < P.length; i++) Pop.face([x, y + .02, z], P[(i + 1) % P.length], P[i], col); }
+  scene.add(Pop.eau(x, y + .07, z, w, dd));
+  occuper(x, z, 15);
+  poser(Kit.roseaux(1), x - 10, y, z + 6); poser(Kit.roseaux(3), x + 11, y, z - 5); poser(Kit.nenuphars(2), x + 3, y + .09, z + 3); poser(Kit.nenuphars(0), x - 4, y + .09, z - 2);
+  poser(Kit.saulePleureur(0), x + 16, ROUTE.hSol(x + 16, z + 9), z + 9);
+  for (let i = 0; i < 3; i++) { const c = Pop.maillage(Kit.canard()); scene.add(c); ANIMS.push(t => { const a = t * .22 + i * 2.1; c.position.set(x + Math.cos(a) * (5 + i), y + .1, z + Math.sin(a) * (3.5 + i * .6)); c.rotation.y = -a; }); }
+})();
+for (let s = Z.etang[0]; s < Z.etang[1]; s += 9) placer(s, rnd() < .7 ? 1 : -1, 10 + rnd() * 20, objet(() => choisir([Kit.saulePleureur, Kit.peuplier, Kit.bouleau, Kit.buisson])(Math.floor(rnd() * 3))), 3.4);
+
+/* le bois : chênes, érables d'automne, sapins et bouleaux serrés des deux côtés, des rochers moussus */
+for (let s = Z.bois[0]; s < Z.bois[1]; s += 2.6) for (const cote of [-1, 1]) {
+  const t = rnd(), d = ROUTE.W + 5 + rnd() * 26;
+  if (t < .7) placer(s, cote, d, objet(() => choisir([Kit.chene, Kit.erable, Kit.sapin, Kit.bouleau, Kit.automne])(Math.floor(rnd() * 3)), .85 + rnd() * .3), 3);
+  else if (t < .8) placer(s, cote, d, objet(() => Kit.rocher(Math.floor(rnd() * 5), "mousse")), 1.6, { face: false, rot: rnd() * 6 });
+}
+
+/* la montée du col : les tournesols, des cyprès et des oliviers, des rochers ; la montgolfière au-dessus */
+for (let s = Z.col[0]; s < Z.col[1]; s += 5) {
+  const cote = rnd() < .5 ? -1 : 1, t = rnd();
+  if (t < .45) placer(s, cote, 9 + rnd() * 26, objet(() => Kit.tournesols(Math.floor(rnd() * 4))), 2.2, { face: false, rot: rnd() * .4 });
+  else if (t < .6) placer(s, cote, ROUTE.W + 4 + rnd() * 3, objet(() => Kit.cypres(Math.floor(rnd() * 3))), 1.2);
+  else if (t < .72) placer(s, cote, 12 + rnd() * 25, objet(() => Kit.olivier(Math.floor(rnd() * 3))), 3);
+  else if (t < .8) placer(s, cote, 9 + rnd() * 14, objet(() => Kit.rocher(Math.floor(rnd() * 5))), 1.4, { face: false, rot: rnd() * 6 });
+}
+{ const p = ROUTE.at(1420); const b = Pop.maillage(Kit.montgolfiere()); scene.add(b); ANIMS.push(t => { b.position.set(p.x + 60 + Math.sin(t * .05) * 20, p.y + 34 + Math.sin(t * .3) * 2, p.z - 40); b.rotation.y = t * .04; }); }
+placer(1380, 1, 40, objet(() => Kit.moulin().tour), 6);
+
+/* l'allée de platanes jusqu'à l'arrivée, des massifs fleuris, des champs moissonnés et leurs bottes */
+for (let s = Z.allee[0]; s < Z.allee[1]; s += 11) for (const cote of [-1, 1]) placer(s + (cote > 0 ? 5 : 0), cote, ROUTE.W + 3.6, objet(() => Kit.platane(Math.floor(rnd() * 3))), 1.2, { marge: .3 });
+for (let s = Z.allee[0]; s < Z.allee[1]; s += 9) { const cote = rnd() < .5 ? -1 : 1; if (rnd() < .5) placer(s, cote, 14 + rnd() * 25, objet(() => Kit.botteFoin()), 1.3, { face: false, rot: rnd() * 6 }); }
+for (let s = Z.arrivee[0] - 30; s < Math.min(L, ARRIVEE + 30); s += 7) placer(s, s % 2 ? 1 : -1, ROUTE.W + 3, objet(() => Kit.massif(Math.floor(rnd() * 4))), 1.3, { marge: .3 });
+
+/* plus loin : des bosquets et des haies sur toute la campagne, pour que le paysage ne s'arrête jamais à la route */
+for (let s = 30; s < L; s += 14) for (const cote of [-1, 1]) if (!dans(s, "village")) placer(s, cote, 45 + rnd() * 110, objet(() => choisir([Kit.chene, Kit.platane, Kit.peuplier, Kit.sapin, Kit.erable, Kit.pommier])(Math.floor(rnd() * 3)), 1 + rnd() * .3), 4, { marge: 4 });
+Pop.poser(Kit.montagne(0), 900, -6, -1100, .3, 1.4); Pop.poser(Kit.montagne(2), 560, -6, -1250, 1.1, 1.2); Pop.poser(Kit.montagne(1), -500, -6, -1150, 2, 1.1);
+const PARTAGE = P.get("partage") ? P.get("partage") === "1" : true;
+const NB = Pop.finir(scene, { partager: PARTAGE });
+// sur l'écran du vélo, les tuiles de décor au-delà de VUE mètres ne sont pas dessinées (&vue_m=… ; 0 = tout)
+const VUE_M = +(P.get("vue_m") || (SUR_VELO ? 420 : 0));
+function cacherLoin() { if (!VUE_M) return; const c = camera.position;
+  for (const m of NB.tuiles) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - c.x, b.center.z - c.z) - b.radius < VUE_M; } }
+
+/* ================= le coureur ================= */
+const ficheVelo = JSON.parse(JSON.stringify(VeloPop.FICHE_DEFAUT));
+for (const k in VeloPop.PIECES) if (P.get(k)) ficheVelo[k] = VeloPop.PIECES[k].plusieurs ? P.get(k).split(",").filter(Boolean) : P.get(k);
+for (const k in ficheVelo.couleurs) if (P.get("c_" + k)) ficheVelo.couleurs[k] = "#" + P.get("c_" + k);
+let fig = P.has("hasard") ? Figurine.auHasard(+P.get("hasard") || 1) : JSON.parse(JSON.stringify(Figurine.FICHE_DEFAUT));
+for (const k in Figurine.FICHE_DEFAUT) { const v = P.get("f_" + k); if (v == null) continue;
+  fig[k] = Array.isArray(Figurine.FICHE_DEFAUT[k]) ? v.split(",").filter(Boolean).map(x => /^[0-9A-Fa-f]{6}$/.test(x) ? "#" + x : x) : /^[0-9A-Fa-f]{6}$/.test(v) ? "#" + v : k === "numero" ? +v : v; }
+const CP = Pop.coureurPop({ motif: 0, contour: 0, poids: 1, tete: 1, mains: 1 });
+CP.lumiere(scene);
+const OMB = Pop.ombreNette(1.9, .7, .55); scene.add(OMB);
+let EQ = null;
+Coureur.equipage({ coureur: "grimpeur", velo: VeloPop.fabriquer(ficheVelo, CP), tenue: JSON.parse(JSON.stringify(Coureur.TENUE_DEFAUT)) }).then(e => {
+  CP.preparer(e); Figurine.habiller(e, fig); scene.add(e.groupe); EQ = e; window.__pret = "ok";
+}).catch(err => { window.__pret = "erreur : " + err; console.error(err); });
+
+/* ================= la course ================= */
+const J = { s: +(P.get("s") || 0), t: 0, lancee: false, fini: false, tFin: 0, sommeW: 0, nW: 0, voie: 1.55, virage: 0, cap: 0 };
+if (P.get("auto") === "1") Pedales.faux.auto = true;
+const ANNONCES = { campagne: "La campagne", village: "Le village", etang: "L'étang", bois: "Le bois", col: "La montée du col", allee: "L'allée des platanes" };
+let tronconVu = tronconDe(J.s), tAnnonce = 0;
+function annoncer(txt) { const a = document.getElementById("annonce"); a.textContent = txt; a.style.opacity = 1; tAnnonce = 2.6; }
+
+/* le voile : au départ « Pédale pour partir », à l'arrivée les chiffres */
+const voile = document.getElementById("voile");
+function montrerDepart() { voile.innerHTML = `<div class="carte"><h1>La Promenade</h1><p>2 km · la campagne, un village, l'étang, le bois, le col des tournesols</p><p><b>Pédale pour partir</b></p>${SUR_VELO ? "" : "<p style='font-size:2.2vh;color:#6A6478'>Essai au clavier : A pour pédaler, ↑ ↓ la cadence, ← → les rapports</p>"}</div>`; }
+function montrerArrivee() {
+  const t = J.tFin, mn = Math.floor(t / 60), sc = Math.round(t % 60), moy = ARRIVEE / t * 3.6, w = J.nW ? J.sommeW / J.nW : 0;
+  voile.innerHTML = `<div class="carte"><h1>Arrivée !</h1><div class="chiffres"><div>${mn}:${String(sc).padStart(2, "0")}<small>temps</small></div><div>${moy.toFixed(1).replace(".", ",")}<small>km/h de moyenne</small></div><div>${Math.round(w)}<small>watts de moyenne</small></div><div>${Math.round(ROUTE.denivele)}<small>m de montée</small></div></div><button id="bEncore">Recommencer</button></div>`;
+  document.getElementById("bEncore").onclick = () => { J.s = 0; J.t = 0; J.lancee = false; J.fini = false; J.sommeW = 0; J.nW = 0; Pedales.remettre(); tronconVu = "depart"; montrerDepart(); };
+}
+montrerDepart();
+document.getElementById("bMoins").onclick = () => Pedales.changerRapport(-1);
+document.getElementById("bPlus").onclick = () => Pedales.changerRapport(1);
+addEventListener("pointerdown", () => { if (!document.fullscreenElement && document.documentElement.requestFullscreen && !FIGE) document.documentElement.requestFullscreen().catch(() => {}); }, { once: true });
+
+/* le petit profil du parcours, en bas au milieu */
+const prof = document.getElementById("profil"), pc = prof.getContext("2d");
+function dessinerProfil() {
+  const w = prof.width = prof.clientWidth * (devicePixelRatio || 1), h = prof.height = prof.clientHeight * (devicePixelRatio || 1);
+  let y0 = Infinity, y1 = -Infinity; for (let i = 0; i <= ARRIVEE; i++) { y0 = Math.min(y0, ROUTE.Y[i]); y1 = Math.max(y1, ROUTE.Y[i]); }
+  const X = s => s / ARRIVEE * w, Y = y => h * .92 - (y - y0) / Math.max(10, y1 - y0) * h * .8;
+  pc.clearRect(0, 0, w, h); pc.beginPath(); pc.moveTo(0, h);
+  for (let s = 0; s <= ARRIVEE; s += 10) pc.lineTo(X(s), Y(ROUTE.Y[s])); pc.lineTo(w, h); pc.closePath();
+  pc.fillStyle = "#FFF6E6cc"; pc.fill(); pc.lineWidth = 3 * (devicePixelRatio || 1); pc.strokeStyle = "#16131F"; pc.stroke();
+  const s = Math.min(J.s, ARRIVEE); pc.fillStyle = "#E8483C"; pc.beginPath(); pc.arc(X(s), Y(ROUTE.Y[Math.floor(s)]), 5 * (devicePixelRatio || 1), 0, 7); pc.fill(); pc.stroke();
+}
+
+/* la caméra : derrière le coureur, un peu au-dessus, elle recule avec la vitesse et regarde où va la route */
+const CAM = { cap: null, d: 5.2, pos: new THREE.Vector3(), vise: new THREE.Vector3() };
+function placerCamera(dt, x, y, z) {
+  if (VUE === "haut") { const b = ROUTE.bornes; camera.position.set((b.x0 + b.x1) / 2, 1500, (b.z0 + b.z1) / 2 + 1); camera.far = 6500; camera.lookAt((b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2); camera.updateProjectionMatrix(); return; }
+  const loin = ROUTE.at(Math.min(L, J.s + 9)), cible = Math.atan2(loin.x - x, loin.z - z);
+  if (CAM.cap === null) CAM.cap = cible; let d = cible - CAM.cap; while (d > R2) d -= 2 * R2; while (d < -R2) d += 2 * R2; CAM.cap += d * Math.min(1, dt / .45);
+  CAM.d += (5 + Pedales.E.v * .13 - CAM.d) * Math.min(1, dt / 1.2);
+  const cx = x - Math.sin(CAM.cap) * CAM.d, cz = z - Math.cos(CAM.cap) * CAM.d, cy = Math.max(y + 2.05, ROUTE.hSol(cx, cz) + 1.2);
+  camera.position.set(cx, cy, cz);
+  camera.lookAt(x + Math.sin(CAM.cap) * 6, y + 1.05, z + Math.cos(CAM.cap) * 6);
+}
+
+/* ================= la boucle ================= */
+const hVit = document.getElementById("hVit"), hInfos = document.getElementById("hInfos"), hDist = document.getElementById("hDist"), hPente = document.getElementById("hPente"),
+  vRapport = document.getElementById("vRapport"), srcEl = document.getElementById("source");
+let last = performance.now(), prec = 0, tVie = 0, tHud = 0, bancT0 = 0; const bancDebut = performance.now() + 5000;
+function boucle(now) {
+  requestAnimationFrame(boucle);
+  if (IPS < 59 && now - prec < 1000 / IPS - 4) return;
+  const dt = Math.min(.1, (now - last) / 1000); last = now; prec = now;
+  if (!FIGE) tVie += dt;
+  const p0 = ROUTE.at(J.s);
+  const v = FIGE ? 9 : Pedales.maj(dt, p0.pente);
+  if (!FIGE && !J.fini) {
+    J.s = Math.min(L - 1, J.s + v * dt);
+    if (Pedales.E.lance && !J.lancee) { J.lancee = true; voile.innerHTML = ""; }
+    if (J.lancee) { J.t += dt; J.sommeW += Pedales.E.watts * dt; J.nW += dt; }
+    if (J.s >= ARRIVEE && J.lancee) { J.fini = true; J.tFin = J.t; montrerArrivee(); }
+    const tr = tronconDe(J.s); if (tr !== tronconVu) { tronconVu = tr; if (ANNONCES[tr]) annoncer(ANNONCES[tr]); }
+  } else if (J.fini) J.s = Math.min(L - 1, J.s + v * dt);
+  if (tAnnonce > 0 && (tAnnonce -= dt) <= 0) document.getElementById("annonce").style.opacity = 0;
+  // le coureur : sur la voie de droite, tourné dans le sens de la route, penché dans les virages
+  const p = ROUTE.at(J.s), voie = J.voie, x = p.x - p.tz * voie, z = p.z + p.tx * voie, y = p.y + .035;
+  if (EQ) {
+    const g = EQ.groupe; g.position.set(x, y, z); g.rotation.y = Math.atan2(p.tx, p.tz);
+    const pencher = Math.max(-.45, Math.min(.45, Math.atan(v * v * p.courbure / 9.81)));
+    EQ.poser(FIGE ? 0 : dt, { cadence: FIGE ? 82 : Pedales.E.cadence, vitesse: v, pente: p.pente, virage: pencher, effort: FIGE ? .5 : Pedales.E.effort });
+    CP.finir(EQ);
+    OMB.position.set(x, y + .02, z); OMB.rotation.y = g.rotation.y + R2 / 2;
+  }
+  placerCamera(FIGE ? 1 : dt, x, y, z);
+  for (const f of ANIMS) f(FIGE ? 3 : tVie);
+  cacherLoin(); RD.dessiner(v * 3.6 > 30 ? v : 0, tVie);
+  // l'affichage : 10 fois par seconde
+  if (now - tHud > 100) { tHud = now; const E = Pedales.E, pente = p.pente * 100;
+    hVit.innerHTML = `${(v * 3.6).toFixed(0)}<small>km/h</small>`;
+    hInfos.innerHTML = `<b>${Math.round(E.watts)}</b> W · <b>${Math.round(E.cadence)}</b> tr/min${E.coeur ? ` · <b>${E.coeur}</b> ♥` : ""}`;
+    const reste = Math.max(0, ARRIVEE - J.s), mn = Math.floor(J.t / 60), sc = Math.floor(J.t % 60);
+    hDist.innerHTML = `${(Math.min(J.s, ARRIVEE) / 1000).toFixed(2).replace(".", ",")} km<small>${mn}:${String(sc).padStart(2, "0")} · encore ${reste >= 1000 ? (reste / 1000).toFixed(1).replace(".", ",") + " km" : Math.round(reste) + " m"}</small>`;
+    hPente.textContent = (pente >= 0 ? "↗ " : "↘ ") + Math.abs(pente).toFixed(1).replace(".", ",") + " %"; hPente.className = "hud " + (pente > 1.5 ? "monte" : pente < -1.5 ? "descend" : "");
+    vRapport.innerHTML = `${E.braquet}<small>/${E.nRapports}</small>`;
+    srcEl.textContent = Pedales.texteSource() + (SUR_VELO ? ` · niveau ${E.niveau}` : "");
+    dessinerProfil();
+  }
+  if (BANC && now > bancDebut && window.__pret === "ok") {
+    if (!bancT0) { bancT0 = now; window.__bancI = []; } else window.__bancI.push(dt * 1000);
+    if (now - bancT0 > BANC * 1000 && !window.__banc) { const I = window.__bancI.slice().sort((a, b) => a - b), n = I.length, moy = I.reduce((a, b) => a + b, 0) / n;
+      window.__banc = { page: "promenade", s: Math.round(J.s), ips: +(1000 / moy).toFixed(1), ms_moy: +moy.toFixed(1), p95: +I[Math.floor(n * .95)].toFixed(1),
+        retard_pct: +(100 * I.filter(t => t > 1000 / Math.min(IPS, 58) * 1.5).length / n).toFixed(1), triangles: RD.etat.triangles, monde: [RD.rt.width, RD.rt.height] }; } }
+}
+window.__infos = () => ({ longueur: Math.round(L), denivele: Math.round(ROUTE.denivele), objets: NB_POSES, construits: { triangles: NB.triangles, objets: NB.objets, tuiles: NB.tuiles.length }, construction_ms: Math.round(performance.now() - window.__t0), pret: window.__pret });
+window.__aller = s => { J.s = s; };
+requestAnimationFrame(boucle);
+</script>
+</body>
+</html>
