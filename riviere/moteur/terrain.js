@@ -1,8 +1,8 @@
 // Les tâches lointaines sont traitées après le départ, en priorité dans la direction de la caméra.
 const SOL_EN_ATTENTE = [];
-function departProgressif() {
+function departProgressif() {   // (6/12) PARAMS.has("banc") et pas BANC : appelée avant que jeu/banc.js ait déclaré BANC (« Cannot access 'BANC' before initialization » sur le vélo)
   return LEGER && typeof MACHINE_NOM !== "undefined" && MACHINE_NOM === "velo" &&
-    typeof VUE !== "undefined" && VUE.mode === "jeu" && !BANC && !PARAMS.has("s") && !PARAMS.has("fige");
+    typeof VUE !== "undefined" && VUE.mode === "jeu" && !PARAMS.has("banc") && !PARAMS.has("s") && !PARAMS.has("fige");
 }
 function ecartTuile(t, x, z) {
   return Math.hypot(t.x - x, t.z - z) - t.r - t.portee;

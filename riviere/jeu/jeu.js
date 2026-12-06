@@ -255,6 +255,7 @@ async function batirMonde() {
 (async () => {
   // La police peut arriver pendant la construction du parcours.
   if (document.fonts) document.fonts.load('20px "Jersey 15"').catch(() => {});
+  await null;   // (6/12) laisser la page finir de se déclarer : BANC (jeu/banc.js) vient après ce fichier (« Cannot access 'BANC' before initialization » depuis eb59a1b)
   if (BANC || PARAMS.has("s") || PARAMS.has("fige") || VUE.mode !== "jeu") {   // les vues de contrôle : le monde d'abord, puis tout de suite la course
     await batirMonde(); $("charge").hidden = true;
     if (BANC) lancerBanc(); else commencer(PARAMS.get("auto") === "0" ? "vraie" : "essai");
