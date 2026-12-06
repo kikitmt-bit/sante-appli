@@ -61,20 +61,34 @@ async function construireTerrain(cede) {   // cede (17/11) : rendre la main tout
   const P = PISTE, C = BOUCLE ? 3 : 2.5, M = 185, T = 24; let xa = 1e9, xb = -1e9, za = 1e9, zb = -1e9;
   for (let i = 0; i < P.M; i++) { xa = Math.min(xa, P.X[i]); xb = Math.max(xb, P.X[i]); za = Math.min(za, P.Z[i]); zb = Math.max(zb, P.Z[i]); }
   const x0 = Math.floor((xa - M) / C) * C, z0 = Math.floor((za - M) / C) * C, nx = Math.ceil((xb + M - x0) / C) + 1, nz = Math.ceil((zb + M - z0) / C) + 1, n = nx * nz;
-  const HH = new Float32Array(n), GI = new Int32Array(n), GE = new Float32Array(n), GC = new Uint8Array(n), GK = new Uint8Array(n);
-  // (16/11, étape 8 : une vraie route de 5 km tient dans un rectangle de 2 à 4 km de côté, presque vide) les carreaux de la grille à plus de
-  // VU_LOIN m de toute la piste ne sont jamais vus (la caméra ne voit pas plus loin) : ni vote ni triangle. Sur un circuit de 2 km, aucun ou presque.
-  const ntx = Math.ceil(nx / T), ntz = Math.ceil(nz / T), LOINT = new Uint8Array(ntx * ntz), demi = T * C * .71, VU = LEGER ? 320 : VU_LOIN;   // (1/12) l'écran léger ne voit pas plus loin que 280 m
-  for (let b = 0; b < ntz; b++) for (let a = 0; a < ntx; a++) {
-    const cx = x0 + (a + .5) * T * C, cz = z0 + (b + .5) * T * C; let d = Infinity;
-    for (let i = 0; i < P.M && d > VU + demi; i += 4) d = Math.min(d, Math.hypot(P.X[i] - cx, P.Z[i] - cz));
-    LOINT[b * ntx + a] = d > VU + demi + 4 ? 1 : 0;
+  const cache = departProgressif() && typeof VERSION_MAILLES !== "undefined" && PLAN && PLAN.zone ? await lireCacheZone("terrain") : null;
+  const copie = cache && cache.contenu;
+  const avecPlan = typeof PLAN !== "undefined" && !!PLAN;
+  const hit = copie && copie.nx === nx && copie.nz === nz && copie.x0 === x0 && copie.z0 === z0 && copie.C === C
+    && [[copie.HH, Float32Array], [copie.GI, Int32Array], [copie.GE, Float32Array], [copie.GC, Uint8Array], [copie.GK, Uint8Array]]
+      .every(([v, type]) => v instanceof type && v.length === n)
+    && (!avecPlan || (copie.sousPlan instanceof Uint8Array && copie.sousPlan.length === n));
+  const {HH, GI, GE, GC, GK, sousPlan} = hit ? copie : {
+    HH: new Float32Array(n), GI: new Int32Array(n), GE: new Float32Array(n),
+    GC: new Uint8Array(n), GK: new Uint8Array(n), sousPlan: avecPlan ? new Uint8Array(n) : null
+  };
+  if (hit) cache.db.close();
+  const demi = T * C * .71;
+  if (!hit) {
+    // (16/11, étape 8 : une vraie route de 5 km tient dans un rectangle de 2 à 4 km de côté, presque vide) les carreaux de la grille à plus de
+    // VU_LOIN m de toute la piste ne sont jamais vus (la caméra ne voit pas plus loin) : ni vote ni triangle. Sur un circuit de 2 km, aucun ou presque.
+    const ntx = Math.ceil(nx / T), ntz = Math.ceil(nz / T), LOINT = new Uint8Array(ntx * ntz), VU = LEGER ? 320 : VU_LOIN;   // (1/12) l'écran léger ne voit pas plus loin que 280 m
+    for (let b = 0; b < ntz; b++) for (let a = 0; a < ntx; a++) {
+      const cx = x0 + (a + .5) * T * C, cz = z0 + (b + .5) * T * C; let d = Infinity;
+      for (let i = 0; i < P.M && d > VU + demi; i += 4) d = Math.min(d, Math.hypot(P.X[i] - cx, P.Z[i] - cz));
+      LOINT[b * ntx + a] = d > VU + demi + 4 ? 1 : 0;
+    }
+    for (let j = 0; j < nz; j++) { for (let i = 0; i < nx; i++) {
+      if (LOINT[Math.floor(j / T) * ntx + Math.floor(i / T)]) { const k = j * nx + i; HH[k] = -9; GE[k] = 999; continue; }   // jamais vu : sous la « mer », rien n'est dessiné
+      celluleSol(x0 + i * C, z0 + j * C, j * nx + i, HH, GI, GE, GC, GK, sousPlan);
+    } await souffle(); }
+    if (cache) garderCacheZone(cache, {nx, nz, x0, z0, C, HH, GI, GE, GC, GK, sousPlan}, n * (avecPlan ? 16 : 15));
   }
-  const sousPlan = typeof PLAN !== "undefined" && PLAN ? new Uint8Array(n) : null;
-  for (let j = 0; j < nz; j++) { for (let i = 0; i < nx; i++) {
-    if (LOINT[Math.floor(j / T) * ntx + Math.floor(i / T)]) { const k = j * nx + i; HH[k] = -9; GE[k] = 999; continue; }   // jamais vu : sous la « mer », rien n'est dessiné
-    celluleSol(x0 + i * C, z0 + j * C, j * nx + i, HH, GI, GE, GC, GK, sousPlan);
-  } await souffle(); }
   function sousVille(k) {
     if (!sousPlan[k]) sousPlan[k] = PLAN.bord(x0 + (k % nx) * C, z0 + Math.floor(k / nx) * C) < -8 ? 2 : 1;
     return sousPlan[k] === 2;
