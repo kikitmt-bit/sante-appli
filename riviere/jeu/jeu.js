@@ -96,13 +96,20 @@ function boucle(now) {
     if (S.lance || S.mode === "essai") S.t = (now - S.t0 - S.pauseTot) / 1000;   // le temps = la vraie horloge depuis le premier geste, moins les pauses
     if (S.auto && !MACHINE.physique && S.t >= S.prochain) { coup(.5 + Math.random() * .35); S.prochain = S.t + 60 / (MACHINE.cadence * (1 + .12 * Math.sin(S.t * .05))); }
     capteursMaj(vraiDt);   // un capteur de vitesse ou de puissance (home trainer) : c'est lui qui donne S.v
-    const e = Math.exp(-vraiDt / TAU), f = 1 - Math.exp(-vraiDt / LISSE); if (!S.capteur) S.v *= e; S.v1 += (S.v - S.v1) * f; S.v2 += (S.v1 - S.v2) * f;
+    if (JAMBES.actif) {
+      // La vitesse de la roue intègre déjà l'inertie, y compris en roue libre.
+      S.v1 = S.v2 = S.v;
+    } else {
+      const f = 1 - Math.exp(-vraiDt / LISSE);
+      if (!S.capteur) S.v *= Math.exp(-vraiDt / TAU);
+      S.v1 += (S.v - S.v1) * f; S.v2 += (S.v1 - S.v2) * f;
+    }
     const pas = S.v2 * vraiDt, A = VISUEL ? allureVue(idx(S.s), S.v2) : (MACHINE.physique ? PISTE.ALL0 : PISTE.ALL)[idx(S.s)] * MACHINE.allure; S.s += pas * A; S.dist += pas; S.vd = S.v2 * A;   // une machine qui ressent la pente pour de vrai : le décor ne triche plus avec elle
     parcoursMaj(); if (S.lance) filmNoter();
   } else S.vd = 0;
   const da = FILM.actif ? dt * FILM.rate : dt; if (FILM.actif) { T += da - dt; COMMUNS.uT.value = T; }   // le ralenti du film : les animations aussi
   S.croisiere = (MACHINE.physique ? 7.5 : MACHINE.cadence * M_COUP / 60) * MACHINE.allure * ALLURE;   // pour le zoom de la caméra : la vitesse du décor à l'allure habituelle
-  S.elan = Math.max(0, S.elan - dt * 2.5); S.vL = lerp(S.vL, S.v2, clamp(dt / 1.2, 0, 1)); S.vn = clamp((S.vL - MACHINE.v0) / (MACHINE.v1 - MACHINE.v0), 0, 1.2);
+  S.elan = Math.max(0, S.elan - dt * 2.5); S.vL = JAMBES.actif && S.mode && !S.pause && !FILM.actif && !(BANC && !BANC.fini) ? S.v2 : lerp(S.vL, S.v2, clamp(dt / 1.2, 0, 1)); S.vn = clamp((S.vL - MACHINE.v0) / (MACHINE.v1 - MACHINE.v0), 0, 1.2);
   S.phi = S.coupT === undefined || !S.mode ? 9 : (T - S.coupT) / clamp(60 / (cadence() || MACHINE.cadence || 24), 1.2, 4);   // où on en est du geste : 0 = il vient de partir, 1 = le suivant est attendu (monture.js : la nage suit tes coups)
   if (BOUCLE) { if (S.s >= LONG) { S.s -= LONG; if (!BANC) passerLaLigne(); } }
   else {
@@ -114,7 +121,13 @@ function boucle(now) {
   if (!FILM.actif) { effortMaj(vraiDt); fourchesMaj(); animerFantome(T); animerRivaux(T, vraiDt); }
   rencontresMaj(T, da); animerGouttes(da); animerDecor(T); animerLointain(T); raretesMaj(da, S);   // (17/11) un avion, une montgolfière… très rarement (raretes.js)
   sonMaj(S.s, !!tunnel);
-  effetsMaj(T, AMB.m, AMB.nuit); dessiner(); if (!FILM.actif && (!LEGER || now - hudT > 95)) { hudT = now; hud(); }
+  effetsMaj(T, AMB.m, AMB.nuit); dessiner();
+  if (CHANTIER.clic != null && S.mode && !MENU.ouvert && !S.pause && !FILM.actif) {
+    CHANTIER.jouableMs = Math.round(performance.now() - CHANTIER.clic);
+    performance.mark("pathetico-jouable");
+    CHANTIER.clic = null;
+  }
+  if (!FILM.actif && (!LEGER || now - hudT > 95)) { hudT = now; hud(); }
   if (BANC && !BANC.fini) bancImage(ecoule);
   FPS.n++; FPS.t += vraiDt; if (ecoule < .5) FPS.pire = Math.max(FPS.pire, ecoule * 1000);   // (la page cachée puis revenue ne compte pas comme un à-coup)
   if (FPS.t >= 1) {
@@ -194,6 +207,7 @@ const CHANTIER_ATTENDU = {   // secondes sur l'écran du vélo (1/12)
   autre: {terrain: 7, rives: .5, plan: .1, decor: 1.5, divers: .4, sprites: .5, faune: .2, immobile: .8, envoi: 3, fin: .6},
   troncons: {troncons: 3, divers: .4, sprites: .5, faune: .2, immobile: .3, envoi: 3, fin: .6}};
 async function batirMonde() {
+  prechargerSolLivre();
   const sorte = TRONCONS ? "troncons" : typeof PLAN !== "undefined" && PLAN && PLAN.zone ? "zone" : "autre", cle = "riviere_chantier_" + sorte + (LEGER ? "_leger" : "");
   const noms = Object.keys(CHANTIER_ATTENDU[sorte]).filter(n => n !== "envoi" || LEGER), lu = lireReglage(cle, null), dur = {}, mes = {};
   for (const n of noms) dur[n] = Math.max(60, lu && typeof lu[n] === "number" ? lu[n] : CHANTIER_ATTENDU[sorte][n] * 1000 / (LEGER ? 1 : 3));
@@ -210,7 +224,10 @@ async function batirMonde() {
   await etape(construireSprites, "sprites"); await etape(() => { construireFaune(); construireRencontres(); construireFourches(); construireOmbres(); }, "faune");
   await etape(() => mondeImmobile(cede), "immobile");   // (1/12) les sommets partagés et les places figées : le même monde, moins de travail à chaque image (moteur/immobile.js)
   if (LEGER) await etape(async () => { herosAPart(); await toutEnvoyer(cede); }, "envoi");   // (1/12) l'écran léger : formes, images et shaders envoyés à la carte graphique au chargement, par paquets (rendu.js)
-  await etape(async () => { const v = verifier(); if (!v.ok) console.warn("Niveau à revoir :\n" + v.erreurs.join("\n")); $("hTour").hidden = false; construireProfil(); await preparerRivaux(); }, "fin");   // (la barre ne reste plus à 100 % pendant ces dernières choses)
+  await etape(async () => { const v = verifier(); if (!v.ok) console.warn("Niveau à revoir :\n" + v.erreurs.join("\n")); $("hTour").hidden = false; construireProfil();
+    const images = preparerRivaux();
+    if (MACHINE_NOM === "velo" && !BANC && VUE.mode === "jeu" && !PARAMS.has("s") && !PARAMS.has("fige")) images.catch(console.warn);
+    else await images; }, "fin");   // (la barre ne reste plus à 100 % pendant ces dernières choses)
   ecrireReglage(cle, mes);
   window.__pret = CHANTIER.ms = Math.round(performance.now() - t0); if (VUE.mode !== "jeu") window.__vue(VUE.mode); $("lVit").textContent = MACHINE.affiche === "kmh" ? "VITESSE" : "ALLURE"; $("uVit").textContent = MACHINE.affiche === "kmh" ? "km/h" : "/500 m";
   majAuto(); majSon(); requestAnimationFrame(boucle);
@@ -219,7 +236,8 @@ async function batirMonde() {
   if (CHANTIER.depart) { const m = CHANTIER.depart; CHANTIER.depart = null; commencer(m); }   // « Commencer » touché pendant la construction
 }
 (async () => {
-  try { await Promise.race([document.fonts.load('20px "Jersey 15"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
+  // La police peut arriver pendant la construction du parcours.
+  if (document.fonts) document.fonts.load('20px "Jersey 15"').catch(() => {});
   if (BANC || PARAMS.has("s") || PARAMS.has("fige") || VUE.mode !== "jeu") {   // les vues de contrôle : le monde d'abord, puis tout de suite la course
     await batirMonde(); $("charge").hidden = true;
     if (BANC) lancerBanc(); else commencer(PARAMS.get("auto") === "0" ? "vraie" : "essai");

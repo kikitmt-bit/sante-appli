@@ -8,6 +8,7 @@ Le rangement (voir MOTEUR.md) :
             et objets/, surfaces/, montures/, evenements/ (des recettes : tous les .js de ces dossiers sont ramassés).
   jeu/      la séance, le menu, l'affichage, le fantôme, la montre. L'ordre de JEU compte."""
 import base64
+import hashlib
 import json
 import re
 import tempfile
@@ -16,7 +17,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent
-MOTEUR = ["depart", "outils", "zone", "piste", "plan", "zone_plan", "zone_rame", "champ", "effets", "rendu", "forme", "terrain", "surfaces", "plan_dessin", "zone_dessin", "tunnel", "decor", "faune", "sprites", "troncons", "immobile", "cadre", "velo", "cycliste", "monture", "camera", "son", "ambiance"]
+MOTEUR = ["depart", "outils", "zone", "piste", "plan", "zone_plan", "zone_rame", "champ", "effets", "rendu", "forme", "terrain", "surfaces", "plan_dessin", "zone_mailles", "zone_dessin", "tunnel", "decor", "faune", "sprites", "troncons", "immobile", "cadre", "velo", "cycliste", "monture", "camera", "son", "ambiance"]
 RECETTES = ["objets", "surfaces", "montures", "evenements", "lointains"]
 JEU = ["allure", "records", "effort", "rencontres", "faune", "fourches", "jeu", "montre", "capteurs", "cable", "seance", "menu", "velo_test", "fantome", "rivaux", "film", "raretes", "parcours", "note", "villes", "nature", "velo_villes", "quais", "iles", "lacs", "generateur", "editeur", "signaler", "banc"]
 PURS = ["depart", "outils", "zone", "piste", "plan", "zone_plan", "zone_rame", "champ", "forme", "decor", "faune"]  # les modules du moteur qui ne dessinent rien : ils se contrôlent sans navigateur (tests/test_riviere.py)
@@ -210,6 +211,9 @@ def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=Fa
     lot = {f"{n:04d}/{a}": p for n, a in sorted(b for b in besoins if b[0] != "h") if (p := planche(n, a, cache))}
     lot.update({"h/" + nom: p for h, nom in sorted(b for b in besoins if b[0] == "h") if (p := habitant(nom, cache))})
     js = "\n".join([_module("moteur", m) for m in MOTEUR] + [recettes()] + [source_piste_page()] + [_module("jeu", m) for m in JEU])
+    version = hashlib.sha256(js.encode("utf-8")).hexdigest()[:24]
+    inclus = [nom for nom, n in niveaux.items() if (n.get("zone") or {}).get("velo")] if fusion else []
+    js = f'const VERSION_MAILLES = "{version}", SOLS_INCLUS = {_js(inclus)};\n' + js
     html = (RACINE / "index.html").read_text(encoding="utf-8")
     for cle, val in (("__DONNEES__", donnees_js(donnees, niveaux, biomes, lieux, lot, niveau, fusion=fusion)), ("__MODULES__", js)):
         html = html.replace(cle, val)

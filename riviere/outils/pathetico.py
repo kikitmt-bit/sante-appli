@@ -8,6 +8,7 @@ lien de la montre, records, dernières séances, couleurs du dresseur, circuit d
 il démarre quand même, sans tes données). Le code du jeu est donc gardé en texte (script « text/plain ») et lancé par un petit chargeur.
 La tâche GitHub `.github/workflows/pathetico.yml` fabrique et publie (avec le serveur) à chaque envoi qui touche riviere/.
 """
+import subprocess
 import sys
 from pathlib import Path
 
@@ -54,10 +55,11 @@ def fabriquer(dossier=RACINE / "riviere" / "cloudflare" / "dist"):
     liens = d / ".well-known"
     liens.mkdir(exist_ok=True)
     (liens / "assetlinks.json").write_bytes((RACINE / "riviere" / ".well-known" / "assetlinks.json").read_bytes())
-    (d / "_headers").write_text("/*\n  X-Robots-Tag: noindex, nofollow\n  Permissions-Policy: bluetooth=(self)\n", encoding="utf-8")
+    (d / "_headers").write_text("/*\n  X-Robots-Tag: noindex, nofollow\n  Permissions-Policy: bluetooth=(self)\n/sols/*\n  Cache-Control: public, max-age=31536000, immutable\n", encoding="utf-8")
     return d / "index.html"
 
 
 if __name__ == "__main__":
     f = fabriquer(sys.argv[1]) if len(sys.argv) > 1 else fabriquer()
+    subprocess.run(["node", str(RACINE / "riviere/outils/preparer_sols.cjs"), str(f.parent)], check=True)
     print(f"{f} : {f.stat().st_size // 1024} Ko")

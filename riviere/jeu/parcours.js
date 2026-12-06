@@ -55,7 +55,7 @@ function construireProfil() {
    dans les 60 m si elle change d'au moins 2 points (« ▲ 3 %  → ▲ 6 % ») : pour changer de vitesse avant la côte */
 function majPenteVelo() {
   const el = $("hPente");
-  const moy = (a, b) => { let m = 0; for (let k = a; k < b; k++) m += PISTE.PENTE[idx(S.s + k)]; return m / (b - a) * 100; }, ici = moy(0, 8), fmtP = x => Math.abs(x) < .8 ? "plat" : (x > 0 ? "▲ " : "▼ ") + Math.abs(x).toFixed(0) + " %";
+  const moy = (a, b) => { let m = 0; for (let k = a; k < b; k++) m += PISTE.PENTE[idx(S.s + k)]; return m / (b - a) * 100; }, ici = PISTE.PENTE[idx(S.s)] * 100, fmtP = x => Math.abs(x) < .8 ? "plat" : (x > 0 ? "▲ " : "▼ ") + Math.abs(x).toFixed(0) + " %";
   let suite = null; for (let d = 15; d <= 60; d += 5) { const q = moy(d, d + 12); if (Math.abs(q - ici) >= 2) { suite = q; break; } }
   const txt = fmtP(ici) + (suite === null ? "" : "  → " + fmtP(suite)), coul = ici > 1.5 ? "#FF8A8A" : ici < -1.5 ? "#8CE0A0" : "#F8F8E8";
   if (el.textContent !== txt) el.textContent = txt; if (el.dataset.c !== coul) { el.dataset.c = coul; el.style.color = coul; }
