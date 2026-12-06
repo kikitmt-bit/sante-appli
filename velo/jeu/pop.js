@@ -321,8 +321,9 @@ window.Pop = (function () {
         uPop: { value: new THREE.Vector3(F.trame, F.vitesse, F.decalage) }, uVit: { value: 0 }, uTemps: { value: 0 },
         uG: { value: v3(S.etal.gain) }, uL: { value: v3(S.etal.lift) }, uSat: { value: S.etal.sat }, uV: { value: S.etal.vig }, uK: { value: S.etal.contraste }, uR: { value: new THREE.Vector2(1, 1) }, uEcH: { value: 1080 } },
       vertexShader: `varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
-      fragmentShader: `precision highp float; uniform sampler2D t, tD; uniform vec3 uG, uL, uInk, uPop; uniform float uSat, uV, uK, uForce, uEp, uVit, uTemps, uEcH; uniform vec2 uR, uSeuil, uLoin, uNF, uBord, uLoinA; varying vec2 vU;
+      fragmentShader: `precision highp float; precision highp sampler2D; uniform sampler2D t, tD; uniform vec3 uG, uL, uInk, uPop; uniform float uSat, uV, uK, uForce, uEp, uVit, uTemps, uEcH; uniform vec2 uR, uSeuil, uLoin, uNF, uBord, uLoinA; varying vec2 vU;
         float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+        // (6/12) « precision highp sampler2D » : sans elle, la carte du vélo (Mali) lit la profondeur en demi-précision : stries dans l'herbe, points sur les bas-côtés, contours qui changent en roulant
         float w(vec2 u) { return (uNF.y - texture2D(tD, u).x * (uNF.y - uNF.x)) / (uNF.x * uNF.y); }   // 1/distance : droit sur un plan
         void main() { vec4 c4 = texture2D(t, vU); vec3 c = c4.rgb; vec2 q = vU - .5;
           if (uPop.z > .5) { vec2 o = q * dot(q, q) * .012; c.r = texture2D(t, vU + o).r; c.b = texture2D(t, vU - o).b; }   // le léger décalage des couleurs sur les bords
@@ -332,7 +333,7 @@ window.Pop = (function () {
           float arete = (abs(wE + wW - 2. * w0) + abs(wN + wS - 2. * w0)) * iw;
           float bord = 1. - min(min(wE, wW), min(wN, wS)) * iw;
           float devant = max(max(wE, wW), max(wN, wS)) * iw - 1.;   // un voisin bien plus proche : ce pixel est le fond, le trait appartient à l'objet devant
-          float a = max(smoothstep(uSeuil.x, uSeuil.y * 1.8, arete) * (1. - smoothstep(uLoinA.x, uLoinA.y, iw)) * (1. - smoothstep(uBord.x, uBord.y, devant)), smoothstep(uBord.x, uBord.y, bord) * (1. - smoothstep(uLoin.x, uLoin.y, iw)));
+          float a = max(smoothstep(uSeuil.x, uSeuil.y * 1.8, arete) * step(.75, c4.a) * (1. - smoothstep(uLoinA.x, uLoinA.y, iw)) * (1. - smoothstep(uBord.x, uBord.y, devant)), smoothstep(uBord.x, uBord.y, bord) * (1. - smoothstep(uLoin.x, uLoin.y, iw)));
           c = mix(c, uInk, a * uForce * c4.a);
           float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, uSat);
           c = (c - .5) * uK + .5;

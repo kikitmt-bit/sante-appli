@@ -157,7 +157,7 @@ const dans = (s, z) => s >= Z[z][0] && s < Z[z][1];
 const tronconDe = s => Object.keys(Z).find(k => dans(s, k)) || "arrivee";
 
 /* ================= le rendu ================= */
-const RD = Pop.rendu({ hMonde: H_MONDE, champ: 50, pres: .2, ecranMonde: P.get("ecran") === "monde", ss: +(P.get("ss") || 1), aa: P.get("aa") !== "0" });   // &ss=2 : le plus net (sur-échantillonné) ; &aa=0 : sans lissage
+const RD = Pop.rendu({ hMonde: H_MONDE, champ: 50, pres: .5, ecranMonde: P.get("ecran") === "monde", ss: +(P.get("ss") || 1), aa: P.get("aa") !== "0" });   // &ss=2 : le plus net (sur-échantillonné) ; &aa=0 : sans lissage
 const { camera, scene } = RD;
 scene.add(Pop.ciel());
 Pop.lointain(scene, { couronnes: [[1350, 80, 0x5A9E86], [2500, 200, 0x7EB6A4], [4300, 380, 0xA8D2C8]] });
