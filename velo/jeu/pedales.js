@@ -22,7 +22,10 @@ window.Pedales = (function () {
 
   const DEV = [1.73, 2.17, 2.65, 3.18, 3.75, 4.38, 5.08, 5.88, 6.8, 7.9, 9.35, 11.3, 13.8, 16, 18.5];
   const tableNiveau = n => .040 + .00482 * n;   // watts = table × cadence^1,75 (le DKN, mesuré au banc)
-  const E = { source: CABLE_VOULU ? "cable" : "faux", etat: "", cadence: 0, watts: 0, v: 0, braquet: 5, nRapports: DEV.length, masse: 85, niveau: 1, coeur: 0,
+  // la dureté des pentes (comme « Dureté des pentes » de Pathetico) : les montées × durete pour la résistance, de 0 à 1 (&durete=, gardée : eb_durete)
+  let DURETE = 1; try { const d = PARAMS.get("durete"); if (d !== null && d !== "") localStorage.setItem("eb_durete", d); const g = localStorage.getItem("eb_durete"); if (g !== null) DURETE = clamp(+g, 0, 1); } catch (e) {}
+  if (!Number.isFinite(DURETE)) DURETE = 1;
+  const E = { source: CABLE_VOULU ? "cable" : "faux", etat: "", cadence: 0, watts: 0, v: 0, braquet: 4, durete: DURETE, conseil: 0, nRapports: DEV.length, masse: 85, niveau: 1, coeur: 0,
     pedale: false, lance: false, accroche: 0, effort: 0, pref: 120, pw: 0, pc: 0, pente: 0 };
 
   /* ---------- les rapports ---------- */
@@ -108,7 +111,7 @@ window.Pedales = (function () {
   function maj(dt, pente) {
     dt = Math.min(dt, .1); E.pente = pente;
     let cad = 0, niveau = 1;
-    if (E.source === "cable") { brancherCable(); const frais = cableFrais(); cad = frais && !C.arret ? (C.cad || (C.periode ? 60 / C.periode : 50)) : 0; niveau = E.niveau; E.relie = frais; }
+    if (E.source === "cable") { brancherCable(); const frais = cableFrais(); cad = frais && !C.arret ? (C.cad > 15 ? C.cad : C.periode ? 60 / C.periode : 50) : 0; niveau = E.niveau; E.relie = frais; }   // il repart : tout de suite, sans attendre la cadence du boîtier
     else { fauxMaj(dt); cad = F.cad; niveau = F.niveau; E.relie = true; }
     E.cadence = cad; E.pedale = cad > 15;
     const watts = cad > 15 ? tableNiveau(niveau) * Math.pow(cad, 1.75) : 0;
@@ -119,7 +122,7 @@ window.Pedales = (function () {
     if (cad > 15) E.lance = true;
     E.v = E.lance ? physique(v, E.pw * acc, pente, dt) : 0;   // avant le premier coup de pédale, on reste à l'arrêt, même en descente
     // la résistance à demander : ce que la route oppose, à la vitesse des jambes
-    const pa = pente;
+    const pa = pente > 0 ? pente * E.durete : pente;   // la pente ressentie aux pédales (la vitesse, elle, suit la vraie pente)
     const prise = cad > 15 ? clamp((vj - .94 * v) / Math.max(.12, .06 * v), 0, 1) : 0;
     const relance = clamp((vj - v) / Math.max(2, v), 0, 1), route = Math.max(0, forceRoute(v, pa));
     if (acc > .9 && E.pw > 0) E.pref += (clamp(E.pw, 80, 350) - E.pref) * clamp(dt / 30, 0, 1);
@@ -133,14 +136,17 @@ window.Pedales = (function () {
     E.pc += (vise - E.pc) * (1 - Math.exp(-dt / (vise > E.pc ? .65 : .22)));
     E.effort = clamp(E.pw / Math.max(120, E.pref * 1.25), 0, 1.2);
     // le niveau qui donne ces watts à cette cadence (petite hystérésis ; on monte de 4 crans au plus à la fois, on redescend vite)
-    if (cad > 15) {
-      const coef = E.pc / Math.pow(cad, 1.75), demande = clamp(1 + (coef - tableNiveau(1)) / (tableNiveau(2) - tableNiveau(1)), 1, 32);
+    // à l'arrêt, le niveau 1 (comme Pathetico : on repart en douceur)
+    {
+      const coef = cad > 15 ? E.pc / Math.pow(cad, 1.75) : 0, demande = clamp(1 + (coef - tableNiveau(1)) / (tableNiveau(2) - tableNiveau(1)), 1, 32);
       const cur = E.source === "cable" ? (C.accepte || E.niveau) : (F.file.length ? F.file[F.file.length - 1][1] : F.niveau);
-      const n = Math.abs(demande - cur) < .65 ? cur : clamp(Math.round(demande), Math.max(1, cur - 8), cur + 4);
-      if (E.source === "cable") envoyerNiveau(n);
+      const n = Math.abs(demande - cur) < .65 ? cur : clamp(Math.round(demande), cad > 15 ? Math.max(1, cur - 8) : 1, cur + 4);
+      if (E.source === "cable") { if (cableFrais() && !document.hidden) envoyerNiveau(n); }
       else if (n !== cur && (!F.dernier || performance.now() - F.dernier > 500)) { F.dernier = performance.now(); F.file.push([performance.now() + 500, n]); }
     }
     E.niveau = E.source === "cable" ? E.niveau : F.niveau;
+    // un conseil discret (Pathetico, majVitesses) : −1 = passe plus facile (tu tournes sous 50), +1 = plus dur (au-delà de 100, ou tu moulines dans le vide)
+    E.conseil = acc > .5 && cad > 15 && cad < 50 && E.braquet > 1 ? -1 : E.braquet < DEV.length && cad > 15 && (cad > 100 || (acc < .3 && v > 3)) ? 1 : 0;
     return E.v;
   }
 
@@ -150,5 +156,5 @@ window.Pedales = (function () {
   }
 
   return { E, maj, changerRapport, DEV, tableNiveau, forceRoute, texteSource, ecouter: f => auditeurs.push(f), faux: F,
-    pause(b) { E.pause = !!b; }, remettre() { E.v = 0; E.lance = false; E.pw = 0; E.pc = 0; } };
+    pause(b) { E.pause = !!b; }, remettre() { E.v = 0; E.lance = false; E.pw = 0; E.pc = 0; E.braquet = 4; } };
 })();

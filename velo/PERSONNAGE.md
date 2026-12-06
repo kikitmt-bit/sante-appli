@@ -62,8 +62,13 @@ Le premier parcours jouable : `velo/promenade/` (servi par `python riviere/serve
   Deux corrections, image identique :
   - `Pop.finir(scene, { partager: true })` : sommets partagés dans les tuiles du décor (le plus gros gain) ;
   - sur le vélo, les tuiles de décor à plus de 420 m ne sont pas dessinées (`&vue_m=`).
-- Pas encore fait : la séance n'est pas enregistrée ; pas d'entrée dans le Menu perso du vélo ; pas en ligne ; pas essayé en pédalant pour de vrai
-  avec le câble ; le vestiaire (choisir ses habits dans le jeu) viendra ensuite.
+- **Dans le Menu perso (6/12)** : bouton « Échappée Belle : la Promenade » (`Lanceur.java`, `pleinEcran`) → `https://pathetico.pages.dev/velo/promenade/?cable=1&menu_perso=1`,
+  en plein écran, avec un lien « ← Menu perso ». La Promenade est publiée avec Pathetico (`echappee_belle()` de `riviere/outils/pathetico.py`, sous `/velo/`, même protection).
+- **Le pilotage repris de Pathetico (6/12, réglé par ChatGPT)** : 15 rapports, départ sur le 4e ; niveau demandé = l'inverse de la table du DKN
+  (petite hystérésis, +4 crans au plus, retour rapide), niveau 1 à l'arrêt ; reprise vue au premier tour de pédale ; appui en descente
+  réservé aux grands rapports ; l'élan qui porte ; « dureté des pentes » (`&durete=0..1`, montées seulement) ; le bouton à toucher clignote
+  (sous 50 tr/min : plus facile ; au-delà de 100 ou en roue libre : plus dur).
+- Pas encore fait : la séance n'est pas enregistrée ; pas essayé en pédalant pour de vrai avec le câble ; le vestiaire viendra ensuite.
 
 ## Pour démarrer une étape (n'importe quel compte)
 1. Conversation neuve dans `sante-appli` ; le modèle et l'effort du tableau choisis AVANT le premier message.

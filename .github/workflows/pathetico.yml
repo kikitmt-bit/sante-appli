@@ -9,7 +9,7 @@ name: Pathetico (Cloudflare)
 on:
   push:
     branches: [main]
-    paths: ["riviere/**", "pokedex.py", ".github/workflows/pathetico.yml"]
+    paths: ["riviere/**", "velo/jeu/**", "velo/promenade/**", "velo/modeles/grimpeur*.glb", "pokedex.py", ".github/workflows/pathetico.yml"]
   workflow_dispatch:
 
 concurrency: pathetico

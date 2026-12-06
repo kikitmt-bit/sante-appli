@@ -24,9 +24,13 @@
   #profil { position: fixed; left: 50%; transform: translateX(-50%); bottom: 2.2vh; width: 46vw; height: 6vh; pointer-events: none; }
   #rapports { position: fixed; right: 2.4vh; bottom: 2.4vh; display: flex; align-items: center; gap: 1.2vh; }
   #rapports button { width: 8.5vh; height: 8.5vh; border-radius: 50%; border: .45vh solid #16131F; background: #FFF6E6; color: #16131F; font: 900 4.6vh system-ui; box-shadow: .5vh .5vh 0 #16131F; padding: 0; }
+  #rapports button.conseil { background: #FFD23A; animation: conseil 1s ease-in-out infinite alternate; }
+  @keyframes conseil { from { transform: scale(1); } to { transform: scale(1.08); } }
   #rapports button:active { transform: translate(.4vh, .4vh); box-shadow: .1vh .1vh 0 #16131F; }
   #rapports .num { color: #FFF6E6; font: 900 6vh system-ui; text-shadow: 0 0 2px #16131F, 0 0 4px #16131F, 2px 2px 0 #16131F; min-width: 7vh; text-align: center; line-height: 1; }
   #rapports .num small { display: block; font-size: 2.2vh; color: #FFD23A; }
+  #menuPerso { position: fixed; left: 2.4vh; top: 12vh; display: none; padding: 1vh 2vh; border-radius: 3vh; border: .4vh solid #16131F; background: #FFF6E6; color: #16131F; font: 900 2.6vh system-ui; text-decoration: none; box-shadow: .4vh .4vh 0 #16131F; }
+  .menu-perso #menuPerso { display: block; }
   #source { position: fixed; left: 3vh; bottom: 2vh; color: #FFF6E6; font: 700 2vh system-ui; text-shadow: 0 0 3px #16131F; pointer-events: none; opacity: .85; }
   #voile { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
   #voile .carte { background: #FFF6E6; border: .5vh solid #16131F; border-radius: 2.5vh; box-shadow: 1vh 1vh 0 #16131F; padding: 3vh 4.5vh; text-align: center; color: #16131F; max-width: 70vw; pointer-events: auto; }
@@ -45,8 +49,9 @@
 <div class="hud" id="hDist"></div>
 <div class="hud" id="hPente"></div>
 <canvas id="profil"></canvas>
-<div id="rapports"><button id="bMoins">−</button><div class="num" id="vRapport">5<small>/15</small></div><button id="bPlus">+</button></div>
+<div id="rapports"><button id="bMoins">−</button><div class="num" id="vRapport">4<small>/15</small></div><button id="bPlus">+</button></div>
 <div id="source"></div>
+<a id="menuPerso" href="intent://menu#Intent;scheme=pathetico-velo;package=com.boqun.aircast;end">← Menu perso</a>
 <div id="annonce"></div>
 <div id="voile"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -67,6 +72,7 @@
 window.__t0 = performance.now();
 const P = new URLSearchParams(location.search);
 if (P.get("propre") === "1") document.body.classList.add("propre");
+if (P.get("menu_perso") === "1") document.body.classList.add("menu-perso");   // ouverte par le Menu perso de l'écran du vélo : un lien pour y revenir
 const FIGE = P.get("fige") === "1", IPS = +(P.get("ips") || 30), BANC = +(P.get("banc") || 0), VUE = P.get("vue") || "";
 // l'écran du vélo (DKN, Mali-G52) : reconnu à sa carte graphique ou au câble ; il dessine le monde à 540 de haut (&leger=0|1 passe devant)
 const SUR_VELO = P.get("leger") ? P.get("leger") === "1" : Pedales.E.source === "cable" || (() => {
@@ -269,8 +275,9 @@ function montrerArrivee() {
   document.getElementById("bEncore").onclick = () => { J.s = 0; J.t = 0; J.lancee = false; J.fini = false; J.sommeW = 0; J.nW = 0; Pedales.remettre(); tronconVu = "depart"; montrerDepart(); };
 }
 montrerDepart();
-document.getElementById("bMoins").onclick = () => Pedales.changerRapport(-1);
-document.getElementById("bPlus").onclick = () => Pedales.changerRapport(1);
+const bMoins = document.getElementById("bMoins"), bPlus = document.getElementById("bPlus");
+bMoins.onclick = () => Pedales.changerRapport(-1);
+bPlus.onclick = () => Pedales.changerRapport(1);
 addEventListener("pointerdown", () => { if (!document.fullscreenElement && document.documentElement.requestFullscreen && !FIGE) document.documentElement.requestFullscreen().catch(() => {}); }, { once: true });
 
 /* le petit profil du parcours, en bas au milieu */
@@ -336,6 +343,7 @@ function boucle(now) {
     hDist.innerHTML = `${(Math.min(J.s, ARRIVEE) / 1000).toFixed(2).replace(".", ",")} km<small>${mn}:${String(sc).padStart(2, "0")} · encore ${reste >= 1000 ? (reste / 1000).toFixed(1).replace(".", ",") + " km" : Math.round(reste) + " m"}</small>`;
     hPente.textContent = (pente >= 0 ? "↗ " : "↘ ") + Math.abs(pente).toFixed(1).replace(".", ",") + " %"; hPente.className = "hud " + (pente > 1.5 ? "monte" : pente < -1.5 ? "descend" : "");
     vRapport.innerHTML = `${E.braquet}<small>/${E.nRapports}</small>`;
+    bMoins.classList.toggle("conseil", E.conseil < 0); bPlus.classList.toggle("conseil", E.conseil > 0);   // le bouton à toucher clignote doucement
     srcEl.textContent = Pedales.texteSource() + (SUR_VELO ? ` · niveau ${E.niveau}` : "");
     dessinerProfil();
   }

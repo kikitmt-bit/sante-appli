@@ -23,6 +23,8 @@ import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
 /** Menu de la console du vélo. */
 public class Lanceur extends Activity {
     static final String PATHETICO = "https://pathetico.pages.dev/?machine=velo&cable=1";   // (1/12, étape 2) cable=1 : le jeu écoute le câble (jeu/cable.js)
+    // (6/12) Échappée Belle, le nouveau jeu de vélo : la Promenade, publiée avec Pathetico (riviere/outils/pathetico.py), le câble écouté
+    static final String ECHAPPEE = "https://pathetico.pages.dev/velo/promenade/?cable=1";
     static final String[][] APPLIS = {{"L'écran du PC", "com.limelight"}};
 
     private static final String CHROME = "com.android.chrome";
@@ -55,6 +57,7 @@ public class Lanceur extends Activity {
         tout.addView(sous);
 
         for (final String[] a : APPLIS) bouton(tout, a[0], new View.OnClickListener() { public void onClick(View v) { lancer(a[1], a[0]); } });
+        bouton(tout, "Échappée Belle : la Promenade", v -> { if (quitterModeVideo()) pleinEcran(ECHAPPEE + "&menu_perso=1"); });
         bouton(tout, "Pathetico sur le vélo (Chrome)", new View.OnClickListener() { public void onClick(View v) { jeuPleinEcran(); } });
         bouton(tout, "Vélo + vidéo", v -> choisirVideo());
         bouton(tout, "Mes séances vidéo", v -> historique());
@@ -224,6 +227,11 @@ public class Lanceur extends Activity {
     private void jeuPleinEcran() {
         if (!quitterModeVideo()) return;
         if (chromeConnection != null || transmettreVideo(true)) return;
+        pleinEcran(PATHETICO + "&menu_perso=1");
+    }
+    /* une page en plein écran dans Chrome (activité web de confiance, mode immersif), sinon un onglet ordinaire */
+    private void pleinEcran(final String adresse) {
+        if (chromeConnection != null) return;
         chromeConnection = new CustomTabsServiceConnection() {
             @Override
             public void onCustomTabsServiceConnected(ComponentName name, CustomTabsClient client) {
@@ -231,16 +239,16 @@ public class Lanceur extends Activity {
                     client.warmup(0);
                     CustomTabsSession session = client.newSession(null);
                     if (session == null) {
-                        chrome(PATHETICO + "&menu_perso=1");
+                        chrome(adresse);
                         return;
                     }
-                    new TrustedWebActivityIntentBuilder(Uri.parse(PATHETICO + "&menu_perso=1"))
+                    new TrustedWebActivityIntentBuilder(Uri.parse(adresse))
                             .setDisplayMode(new TrustedWebActivityDisplayMode.ImmersiveMode(
                                     true, WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT))
                             .build(session)
                             .launchTrustedWebActivity(Lanceur.this);
                 } catch (ActivityNotFoundException e) {
-                    chrome(PATHETICO + "&menu_perso=1");
+                    chrome(adresse);
                 } finally {
                     deconnecterChrome();
                 }
@@ -253,7 +261,7 @@ public class Lanceur extends Activity {
         };
         if (!CustomTabsClient.bindCustomTabsService(this, CHROME, chromeConnection)) {
             chromeConnection = null;
-            chrome(PATHETICO + "&menu_perso=1");
+            chrome(adresse);
         }
     }
 

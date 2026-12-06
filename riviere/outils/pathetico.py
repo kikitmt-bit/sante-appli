@@ -39,10 +39,25 @@ def page_hasard():
     return modele.replace("/*__TEST__*/", test)
 
 
+def echappee_belle(d):
+    """(6/12) Échappée Belle, le nouveau jeu de vélo (velo/) : la Promenade et ce qu'elle charge, sous /velo/ (même protection Access, jamais
+    indexée). Le Menu perso de l'écran du vélo l'ouvre par https://pathetico.pages.dev/velo/promenade/?cable=1. Aucune donnée dedans."""
+    v = d / "velo"
+    (v / "promenade").mkdir(parents=True, exist_ok=True); (v / "jeu").mkdir(exist_ok=True); (v / "modeles").mkdir(exist_ok=True)
+    html = (RACINE / "velo/promenade/index.html").read_text(encoding="utf-8")
+    assert '<meta charset="utf-8">' in html
+    (v / "promenade" / "index.html").write_text(html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + NOINDEX, 1), encoding="utf-8")
+    for f in (RACINE / "velo/jeu").glob("*.js"):
+        (v / "jeu" / f.name).write_bytes(f.read_bytes())
+    for nom in ("grimpeur.glb", "grimpeur_habits.glb"):
+        (v / "modeles" / nom).write_bytes((RACINE / "velo/modeles" / nom).read_bytes())
+
+
 def fabriquer(dossier=RACINE / "riviere" / "cloudflare" / "dist"):
     d = Path(dossier)
     d.mkdir(parents=True, exist_ok=True)
     (d / "hasard.html").write_text(page_hasard(), encoding="utf-8")
+    echappee_belle(d)
     (d / "velo-video.html").write_bytes((RACINE / "riviere/outils/velo-video.html").read_bytes())
     html = riviere_page.page({"lien": None, "kiki": False, "params": {}, "records": {}, "dernieres": {}, "dresseur": {}}, fusion=True)
     html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + NOINDEX, 1)
