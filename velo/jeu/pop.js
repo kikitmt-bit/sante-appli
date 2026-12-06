@@ -67,7 +67,7 @@ window.Pop = (function () {
     etal: { gain: [1, 1, 1], lift: [0, 0, .01], sat: 1.04, vig: .2, contraste: 1.05 },
     eau: { prof: 0x1A6FD8, clair: 0x52BDF2 },
     encre: { coul: 0x16131F, seuil: [.018, .05], bord: [.06, .16], loin: [180, 700], loinArete: [35, 110], force: 1, ep: 2 },
-    effets: { trame: 1, vitesse: 1, decalage: 1 },
+    effets: { trame: 0, vitesse: 0, decalage: 0 },   // (6/12, Kiki : « flou, bavé, tout clignote ») éteints : la trame faisait des moirés, les traits de vitesse changeaient 14 fois par seconde, le décalage des couleurs bavait
   };
   // le soleil de 8 h : à l'est (+x), un peu au sud (+z), bas (11°) ; le nord est vers −z
   let SOL = new THREE.Vector3();
@@ -78,9 +78,12 @@ window.Pop = (function () {
   /* La lumière cuite : deux tons nets. d = le soleil sur la face, h = la face tournée vers le ciel, ao = l'occlusion (le bas des choses). */
   function cuire(base, nx, ny, nz, ao) {
     const d = Math.max(0, nx * SOL.x + ny * SOL.y + nz * SOL.z), h = ny * .5 + .5, t = sst(.13, .19, d) * sst(.72, .78, ao), o = [0, 0, 0];
+    // (6/12, Kiki : « plus de belle lumière ») l'ombre garde la couleur de l'objet, bleutée par le ciel et plus saturée (avant : un gris violacé) ; le soleil est plus chaud
+    const lb = .2126 * base[0] + .7152 * base[1] + .0722 * base[2], TO = [.9, .95, 1.1];
     for (let k = 0; k < 3; k++) {
-      const ombre = mix(base[k] * .62, C.omb[k], .3) * (.93 + .07 * h), lumi = base[k] * mix(1, C.sun[k], .55) * 1.06;
-      o[k] = Math.min(1.2, mix(ombre, lumi, t) + C.ciel[k] * .05 * Math.max(0, ny));
+      const sat = lb + (base[k] - lb) * 1.22;
+      const ombre = mix(sat * .64 * TO[k], C.omb[k], .12) * (.9 + .12 * h), lumi = base[k] * mix(1, C.sun[k], .7) * 1.1;
+      o[k] = Math.max(0, Math.min(1.2, mix(ombre, lumi, t) + C.ciel[k] * .06 * Math.max(0, ny)));
     }
     return o;
   }
@@ -292,6 +295,8 @@ window.Pop = (function () {
   /* ---------- le rendu : le monde dans une cible (couleur + profondeur), puis la passe d'image ---------- */
   function rendu(o = {}) {
     const H_MONDE = o.hMonde || 1080;
+    // (6/12) la netteté d'abord : o.ss = sur-échantillonnage (2 : le monde dessiné deux fois plus fin puis réduit, le plus net) ; o.aa = lissage FXAA des bords (oui par défaut)
+    const SS = o.ss >= 1.9 ? 2 : 1, AA = o.aa !== false;
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
     renderer.debug.checkShaderErrors = false;
     // (6/12) o.ecranMonde : l'écran a la finesse du monde (l'encre et l'étalonnage ne sont plus calculés sur les 2 millions de pixels de l'écran du vélo, le navigateur agrandit l'image)
@@ -302,9 +307,10 @@ window.Pop = (function () {
     const scene = new THREE.Scene();
     const rt = new THREE.WebGLRenderTarget(16, 16, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, stencilBuffer: false });
     rt.depthTexture = new THREE.DepthTexture(); rt.depthTexture.type = THREE.UnsignedIntType;
+    const rt2 = new THREE.WebGLRenderTarget(16, 16, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false });
     function taille() { renderer.setSize(innerWidth, innerHeight);
-      const h = Math.min(H_MONDE, Math.round(innerHeight * DPR)), w = Math.round(h * innerWidth / innerHeight);
-      rt.setSize(w, h); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+      const h = Math.min(H_MONDE, Math.round(innerHeight * DPR)) * SS, w = Math.round(h * innerWidth / innerHeight);
+      rt.setSize(w, h); rt2.setSize(w, h); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
     addEventListener("resize", taille); taille();
     const E = S.encre, F = Object.assign({}, S.effets, o.effets || {});
     const passe = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -326,7 +332,7 @@ window.Pop = (function () {
           float arete = (abs(wE + wW - 2. * w0) + abs(wN + wS - 2. * w0)) * iw;
           float bord = 1. - min(min(wE, wW), min(wN, wS)) * iw;
           float devant = max(max(wE, wW), max(wN, wS)) * iw - 1.;   // un voisin bien plus proche : ce pixel est le fond, le trait appartient à l'objet devant
-          float a = max(smoothstep(uSeuil.x, uSeuil.y, arete) * (1. - smoothstep(uLoinA.x, uLoinA.y, iw)) * (1. - smoothstep(uBord.x, uBord.y, devant)), smoothstep(uBord.x, uBord.y, bord) * (1. - smoothstep(uLoin.x, uLoin.y, iw)));
+          float a = max(smoothstep(uSeuil.x, uSeuil.y * 1.8, arete) * (1. - smoothstep(uLoinA.x, uLoinA.y, iw)) * (1. - smoothstep(uBord.x, uBord.y, devant)), smoothstep(uBord.x, uBord.y, bord) * (1. - smoothstep(uLoin.x, uLoin.y, iw)));
           c = mix(c, uInk, a * uForce * c4.a);
           float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, uSat);
           c = (c - .5) * uK + .5;
@@ -341,13 +347,35 @@ window.Pop = (function () {
           gl_FragColor = vec4(c, 1.); }`,
     }));
     passe.frustumCulled = false; const ecran = new THREE.Scene(); ecran.add(passe); const camEcran = new THREE.Camera();
+    // (6/12) la dernière passe : FXAA (les bords et les traits lissés, plus d'escaliers qui sautent d'un pixel à l'autre en roulant) ; avec ss = 2, la réduction suffit
+    const lisse = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      depthTest: false, depthWrite: false, uniforms: { t: { value: rt2.texture }, uR: { value: new THREE.Vector2(1, 1) }, uFx: { value: SS > 1 ? 0 : 1 } },
+      vertexShader: `varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+      fragmentShader: `precision highp float; uniform sampler2D t; uniform vec2 uR; uniform float uFx; varying vec2 vU;
+        float lu(vec3 c) { return dot(c, vec3(.299, .587, .114)); }
+        void main() { vec4 cM = texture2D(t, vU); if (uFx < .5) { gl_FragColor = cM; return; }
+          vec2 px = 1. / uR;
+          float lNW = lu(texture2D(t, vU + vec2(-1., -1.) * px).rgb), lNE = lu(texture2D(t, vU + vec2(1., -1.) * px).rgb),
+                lSW = lu(texture2D(t, vU + vec2(-1., 1.) * px).rgb), lSE = lu(texture2D(t, vU + vec2(1., 1.) * px).rgb), lM = lu(cM.rgb);
+          float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE))), lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+          if (lMax - lMin < max(.0312, lMax * .125)) { gl_FragColor = cM; return; }
+          vec2 d = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+          float r = max((lNW + lNE + lSW + lSE) * .03125, 1. / 128.), m = 1. / (min(abs(d.x), abs(d.y)) + r);
+          d = clamp(d * m, vec2(-8.), vec2(8.)) * px;
+          vec3 a = .5 * (texture2D(t, vU + d * (1. / 3. - .5)).rgb + texture2D(t, vU + d * (2. / 3. - .5)).rgb);
+          vec3 b = a * .5 + .25 * (texture2D(t, vU - d * .5).rgb + texture2D(t, vU + d * .5).rgb);
+          float lb = lu(b); gl_FragColor = vec4((lb < lMin || lb > lMax) ? a : b, 1.); }`,
+    }));
+    lisse.frustumCulled = false; const ecran2 = new THREE.Scene(); ecran2.add(lisse); const FINIR = AA || SS > 1;
     renderer.autoClear = false;
     const etat = { triangles: 0 };
     function dessiner(vitesse = 0, temps = 0) {
       for (const m of EAUX) m.material.uniforms.uT.value = temps;
       renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); etat.triangles = renderer.info.render.triangles;
-      const U = passe.material.uniforms; U.uR.value.set(rt.width, rt.height); U.uEcH.value = renderer.domElement.height * 1080 / Math.max(1, Math.round(innerHeight * Math.min(window.devicePixelRatio || 1, 1080 / Math.max(1, Math.min(innerWidth, innerHeight)) * 1.0001, 2))); U.uVit.value = vitesse; U.uTemps.value = temps;
-      renderer.setRenderTarget(null); renderer.clear(); renderer.render(ecran, camEcran);
+      const U = passe.material.uniforms; U.uR.value.set(rt.width, rt.height); U.uEp.value = E.ep * Math.max(1, rt.height / 1080); U.uEcH.value = renderer.domElement.height * 1080 / Math.max(1, Math.round(innerHeight * Math.min(window.devicePixelRatio || 1, 1080 / Math.max(1, Math.min(innerWidth, innerHeight)) * 1.0001, 2))); U.uVit.value = vitesse; U.uTemps.value = temps;
+      if (FINIR) { renderer.setRenderTarget(rt2); renderer.clear(); renderer.render(ecran, camEcran);
+        lisse.material.uniforms.uR.value.set(rt2.width, rt2.height); renderer.setRenderTarget(null); renderer.clear(); renderer.render(ecran2, camEcran); }
+      else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(ecran, camEcran); }
     }
     return { renderer, camera, scene, rt, passe, dessiner, etat, canvas: renderer.domElement };
   }
