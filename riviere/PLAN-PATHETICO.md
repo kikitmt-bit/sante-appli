@@ -134,6 +134,47 @@ le cadre, la position, le guidon, la largeur des pneus, et tout s'emboîte)**, m
 - **reste** : mesure sur l'écran du vélo ; mains encore un peu « pavés » de près ; deux pièces lourdes ensemble (casque de football
   + cape) dépassent encore 15 000.
 
+### Lot 2c — Le cycliste vivant et le vélo fin (Opus 5.5)
+Kiki, 8/12 : des gestes réalistes calculés à chaque image, et un vélo et un coureur plus fins, sans rien casser.
+
+**Fait (8/12, branche `pathetico-2c-vivant`, partie de `pathetico-1b-cycliste` ; pas encore fusionnée, publiée ni vue sur le vélo)**,
+dans `velo/jeu/coureur.js`, `figurine.js`, `velopop.js` (le vestiaire n'a pas bougé : mêmes identifiants, mêmes choix gardés, même
+interface) et un petit branchement dans `riviere/contenu/montures/figurine.js` :
+- **les gestes** (`Equipage.poser`) :
+  - la cheville travaille : talon bas pendant la poussée, pointe basse en remontant, un peu plus en danseuse ; la pédale suit la
+    semelle (une seule courbe pour le pied et la pédale) ;
+  - dans un virage, le vélo penche et le coureur un peu moins (le buste se redresse d'un quart, la tête garde l'horizon) ;
+    Pathetico passe maintenant l'inclinaison au coureur (`virage`) au lieu de tout pencher d'un bloc ;
+  - les mains changent de prise seules, après 1,2 s de la même envie (pas de va-et-vient) : en haut du cintre dans les côtes, en
+    bas en descente rapide et au-dessus de ~49 km/h, sur les cocottes sinon ; avant un virage serré (Pathetico regarde 8 à 20 m
+    devant : `virageProche`), l'index et le majeur s'allongent vers les leviers de frein, et la main quitte le haut du cintre ;
+  - de temps en temps (60 à 150 s), il boit au bidon : la main droite le prend dans son porte-bidon, le porte aux lèvres, tête en
+    arrière, le remet ; seulement sur le plat, à allure régulière, en ligne droite, et seulement si le vélo a un bidon ; après une
+    côte (20 s de montée puis 3 s de plat), il s'étire : redressé, mains en haut, le bras gauche au ciel, la nuque qui roule ; si la
+    route change, le geste s'abrège (`GESTES_VELO`, `gestesAuto`, `e.jouer("boire" | "etirer")`) ;
+  - l'effort monte dans les épaules (haussées, avancées), la tête marque chaque coup de pédale quand ça force ; en danseuse les
+    épaules roulent à l'opposé du vélo ;
+  - la fourche suspendue du tout-terrain s'enfonce (2,5 cm au plus, ressort amorti) aux réceptions (`VELO.choc`) et sur les pavés
+    et la terre (`cahots`), l'avant du vélo s'abaisse d'autant ;
+  - à grande vitesse, les bâtons et les rayons des roues laissent place à un voile translucide (dès ~25 km/h, plein vers 47 km/h).
+- **le vélo plus fin** (`velopop.js`) : la chaîne tourne avec le pédalier (de vrais maillons qui avancent ; `VeloPop.lienChaine`
+  pour un vélo cloné), cassette de pignons, dérailleur arrière (chape et galets) et avant, leviers de frein sur les quatre guidons,
+  étriers sur jante (pneus fins) ou disques et étriers (pneus mixtes et larges, tout-terrain), gaines de câbles jusqu'aux freins et
+  au dérailleur ; pédales automatiques avec des chaussures de vélo, pédales plates à picots sinon (le vélo porte les deux,
+  `Figurine.habiller` choisit) ; le té de la fourche du tout-terrain ne touche plus le pneu (douille plus courte) ;
+- **le coureur plus fin** (`figurine.js`) : mollet galbé qui s'affine en tendon d'Achille, rotule, index à part (il se tend vers le
+  frein), pavés des mains plus légers pour rester sous le budget ;
+- **contrôles** : 0 contact tube / pneu / plateau sur les 144 vélos (avec freins, câbles et transmission), `Figurine.controler` à 0 ;
+  tests `test_pathetico`, `test_velo` bons ;
+- **banc** : vues `transmission`, `chaine`, `freins`, `freinar`, `pedalier(d)`, `jambe(dos)`, caméra libre `?vues=cam&cam=px,py,pz,cx,cy,cz,fov` ;
+  réglages `virage`, `frein`, `vitesse`, `fourche`, `geste` + `gt` ; planches `2c-*` et GIF `tour2c-*` ; `__tousContacts()` ;
+  images dans `velo/planches/banc/2c-avant/` et `2c-apres/` (hors dépôt) ;
+- **coût** : coureur par défaut 13 784 → **13 768** triangles (la pièce la plus lourde, le casque de football : 14 952 → 14 936, toujours sous 15 000) ; vélo par défaut 8 708 → **11 304** (chaîne 224, freins, câbles, dérailleurs, cassette, disques ; le plus lourd : 11 220 → 13 864) ; la chaîne se recalcule à chaque image (~56 maillons, rien de mesurable sur ce PC) ;
+- **pas encore** : vu par Kiki, regardé en roulant dans Pathetico à pleine vitesse (le panneau de Claude tournait à ~1 image/s :
+  chargé, sans erreur, posé), mesuré sur l'écran du vélo.
+- **pour plus tard (rien fait)** : taille des roues réglable (BMX), lumières la nuit, garde-boue et sacoches, versions allégées au
+  loin, vélos spéciaux (cargo, tandem) après « rouler à deux ».
+
 ### Lot 3 — Une architecture qui a de la gueule (Opus 5.5, effort très élevé)
 Aujourd'hui, un bâtiment est un cube percé de fenêtres. À la place, **un kit de façades** : un bâtiment s'assemble par étages, et
 chaque étage tire ses pièces dans le style de la ville.

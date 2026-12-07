@@ -39,7 +39,7 @@ window.Coureur = (function () {
   /* (8/12, lot 2b) les mains serrent le guidon : chaque doigt se replie en trois phalanges autour de la barre (vers la paume, d'après
      le haut du vélo), le pouce passe dessous. Appelé après que la main vise sa prise : la pose de repos est remise à chaque image. */
   const SERRE = [[1, 1.0], [2, 1.1], [3, .55]], _qd = new THREE.Quaternion();
-  function serrer(os, vo, c, s, haut) {
+  function serrer(os, vo, c, s, haut, frein = 0) {
     if (!os["index_01_" + c]) return;
     const main = os["hand_" + c], sgc = c === "l" ? -1 : 1;
     const ax = pos(os["middle_01_" + c]).sub(pos(main)).normalize(), L = () => pos(os["index_01_" + c]).sub(pos(os["pinky_01_" + c])).normalize();
@@ -52,7 +52,10 @@ window.Coureur = (function () {
       const B = ax.clone().cross(L()).multiplyScalar(sgc).normalize(), ang = Math.atan2(B.clone().cross(D).dot(ax), B.dot(D)); tournerMonde(main, ax, ang); } }
     // 2. les doigts se replient vers la paume (à l'opposé du dos), en trois phalanges ; le pouce passe dessous
     const Lm = L(), B = ax.clone().cross(Lm).multiplyScalar(sgc).normalize(), sg = Math.sign(Lm.clone().cross(ax).dot(B)) || 1;
-    for (const d of ["index", "middle", "ring", "pinky"]) for (const [k, a] of SERRE) { const o = os[d + "_0" + k + "_" + c]; if (o) tournerMonde(o, Lm, -sg * a); }
+    for (const d of ["index", "middle", "ring", "pinky"]) for (const [k, a] of SERRE) { const o = os[d + "_0" + k + "_" + c];
+      // (lot 2c) avant un virage serré : l'index et le majeur s'allongent vers le levier de frein (moins repliés, sauf la dernière phalange)
+      const f = d === "index" ? frein : d === "middle" ? frein * .8 : 0, ak = a * (1 - f * (k === 1 ? .75 : k === 2 ? .55 : .2));
+      if (o) tournerMonde(o, Lm, -sg * ak); }
     const t1 = os["thumb_01_" + c];
     if (t1 && os["thumb_03_" + c]) { const t = pos(os["thumb_03_" + c]).sub(pos(t1)); tournerMonde(t1, ax, (ax.clone().cross(t).dot(B) > 0 ? -1 : 1) * .6); }
   }
@@ -110,6 +113,37 @@ window.Coureur = (function () {
           A.cote.clone().multiplyScalar(s).add(A.devant.clone().multiplyScalar(-.3)));
       }
       tournerMonde(e.os.head, A.cote, -.12 * w);
+    } },
+  };
+
+  /* (lot 2c) les gestes sur le vélo, de temps en temps et seulement quand la route s'y prête : boire au bidon (sur le plat, à allure
+     régulière, en ligne droite) et s'étirer (après une côte). Ils s'appliquent après la pose (jambes, bras) et la retouchent. */
+  const GESTES_VELO = {
+    boire: { duree: 4.4, faire(e, t, w, A) {   // la main droite va chercher le bidon dans son porte-bidon, boit, le remet
+      const b = e._bidonVelo; if (!b) return;
+      const tenu = t > .72 && t < 3.58, leve = ent((t - .75) / .8) * (1 - ent((t - 2.8) / .8)), wb = ent(t / .7) * (1 - ent((t - 3.6) / .8));
+      const M = b.mesh.parent.matrixWorld, centre = b.centre.clone().applyMatrix4(M), axe = b.axe.clone().transformDirection(M);
+      const prise = centre.clone().addScaledVector(axe, .02).addScaledVector(A.haut, .055).addScaledVector(A.cote, -.035);
+      const bouche = pos(e.os.head).addScaledVector(A.devant, .1).addScaledVector(A.haut, -.045);
+      const cible = prise.lerp(bouche.clone().addScaledVector(A.devant, .07).addScaledVector(A.haut, -.02), leve);   // le poignet devant la bouche, le bidon cul en l'air
+      e._bras("r", cible, wb, A.cote.clone().multiplyScalar(-1).addScaledVector(A.haut, -.5).addScaledVector(A.devant, -.3));
+      const tete = ent((t - 1.6) / .5) * (1 - ent((t - 2.8) / .5));
+      tournerMonde(e.os.neck_01, A.cote, -.22 * tete); tournerMonde(e.os.head, A.cote, -.28 * tete);
+      // le bidon suit la paume (sa matrice posée à la main, remise à zéro quand il retourne dans son porte-bidon)
+      const m = b.mesh;
+      if (tenu) { const paume = pos(e.os.hand_r).lerp(pos(e.os.middle_01_r), .7), D = axe.clone().lerp(bouche.clone().sub(paume).normalize(), leve).normalize();
+        paume.lerp(bouche.clone().addScaledVector(D, -.085), .55 * leve);   // à la bouche, le bidon glisse dans la main : le bouchon aux lèvres
+        const inv = new THREE.Matrix4().copy(m.parent.matrixWorld).invert(), pl = paume.applyMatrix4(inv), Dl = D.transformDirection(inv);
+        const q = new THREE.Quaternion().setFromUnitVectors(b.axe, Dl);
+        m.matrixAutoUpdate = false; m.matrix.makeTranslation(-b.centre.x, -b.centre.y, -b.centre.z).premultiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).premultiply(new THREE.Matrix4().makeTranslation(pl.x, pl.y, pl.z));
+        m.updateMatrixWorld(true); }
+      else e._rangerBidon();
+    } },
+    etirer: { duree: 4.6, mains: "haut", redresse: .12, faire(e, t, w, A) {   // redressé, le dos qui s'étire, le bras gauche au ciel, la nuque qui roule
+      tournerMonde(e.os.spine_02, A.cote, -.1 * w);
+      const bras = ent((t - 1.2) / .6) * (1 - ent((t - 3.1) / .6));
+      e._bras("l", pos(e.os.head).addScaledVector(A.haut, .45).addScaledVector(A.cote, .12).addScaledVector(A.devant, .04), bras, A.cote.clone().addScaledVector(A.devant, -.3));
+      tournerMonde(e.os.head, A.devant, .2 * Math.sin(Math.max(0, t - .8) * 2.2) * w);
     } },
   };
 
@@ -176,7 +210,10 @@ window.Coureur = (function () {
       this.mixer = new THREE.AnimationMixer(this.coureur);
       this.clips = {}; for (const c of gC.animations) this.clips[c.name] = this.mixer.clipAction(c);
       this.angle = 0; this.t = 0; this.mode = null; this.penches = {};
-      this.s = { danse: 0, libre: 0, pied: 0, incline: 0, effort: .5, cocottes: 1, haut: 0, bas: 0, regard: 0 };
+      this.s = { danse: 0, libre: 0, pied: 0, incline: 0, effort: .5, cocottes: 1, haut: 0, bas: 0, regard: 0, frein: 0 };
+      // (lot 2c) la prise du guidon décidée seule (avec un temps de réflexion), les gestes de temps en temps, la fourche, le flou des roues
+      this.prise = "cocottes"; this.priseT = 0; this.gestesAuto = true; this.prochainGeste = 60 + hasard() * 90; this.cote = 0; this.plat = 0; this.dist = 0;
+      this.fz = 0; this.fv = 0;
       this.prochainRegard = 6 + hasard() * 12; this.regardT = -1;
       this.geste = null; this.auto = false; this.attente = 0; this.suite = 0;
       this.version("proche");
@@ -184,6 +221,15 @@ window.Coureur = (function () {
       this.tourne = {};
       this.reposC = memoriser(this.coureur); this.reposV = memoriser(this.velo);
       figer(this.velo, this.reposV);
+      // (lot 2c) la chaîne, les rayons et leur voile, le bidon, la fourche suspendue (userData copié par SkeletonUtils : sans fonctions)
+      this.rayons = []; this.voiles = [];
+      this.velo.traverse(n => { if (!n.isMesh) return;
+        if (n.name === "chaine" && window.VeloPop && VeloPop.lienChaine) this.majChaine = VeloPop.lienChaine(n);
+        if (n.userData.tag === "rayons") this.rayons.push(n);
+        if (n.userData.voile) { n.material = n.material.clone(); this.voiles.push(n); }
+        if (n.userData.bidon) { const b = n.userData.bidon, v3 = o => new THREE.Vector3(o.x, o.y, o.z); this._bidonVelo = { mesh: n, centre: v3(b.centre), axe: v3(b.axe).normalize() }; } });
+      const fb = this.vo.fourche_bas;
+      if (fb && fb.userData.course) { const a = fb.userData.axe; this.fourche = { os: fb, axe: new THREE.Vector3(a.x, a.y, a.z).normalize(), course: fb.userData.course, repos: fb.position.clone() }; }
       const qv = this.velo.getWorldQuaternion(Q()).invert();
       for (const n of ["roue_av", "roue_ar", "pedalier", "pedale_l", "pedale_r"]) {
         const b = this.vo[n]; if (!b) continue;
@@ -283,13 +329,20 @@ window.Coureur = (function () {
       const qg = this.groupe.getWorldQuaternion(Q()).invert();
       this.bidon.quaternion.setFromUnitVectors(V().set(0, 1, 0), dir.applyQuaternion(qg));
     }
-    jouer(nom) { if (GESTES[nom]) { this.geste = { nom, t: 0 }; this.attente = 0; } }
+    jouer(nom) { if (GESTES[nom] || GESTES_VELO[nom]) { this._rangerBidon(); this.geste = { nom, t: 0 }; this.attente = 0; } }
+    _rangerBidon() { const b = this._bidonVelo; if (b && !b.mesh.matrixAutoUpdate) { b.mesh.matrixAutoUpdate = true; b.mesh.updateMatrix(); b.mesh.updateMatrixWorld(true); } }
+    // (lot 2c) un geste sur le vélo peut-il partir maintenant ? boire : sur le plat, régulier, en ligne droite ; s'étirer : juste après une côte
+    _gestePossible(nom, o, vitesse, pente) {
+      const s = this.s, calme = s.danse < .05 && s.pied < .05 && Math.abs(s.incline) < .05 && (o.virageProche || 0) < .1;
+      if (nom === "boire") return calme && !!this._bidonVelo && this._bidonVelo.mesh.visible && Math.abs(pente) < .02 && vitesse > 4 && vitesse < 13;
+      return calme && vitesse > 2.5 && pente < .02;
+    }
 
     /* à pied, le vélo garé à sa droite ; e.auto = true : il fait ses gestes de lui-même */
     aPied(dt) {
       if (this.mode !== "pied") { this.mode = "pied"; this.coureur.position.set(0, 0, 0); figer(this.coureur, this.reposC);
         for (const k in this.clips) this.clips[k].stop(); if (this.clips.attente) this.clips.attente.play();
-        this.pivot.rotation.set(0, 0, 0); this.velo.position.set(-.58, 0, .1); this.velo.rotation.set(0, -.12, -.05); this.geste = null; }
+        this.pivot.rotation.set(0, 0, 0); this.velo.position.set(-.58, 0, .1); this.velo.rotation.set(0, -.12, -.05); this.geste = null; this._rangerBidon(); }
       if (!this.libres) { const anim = new Set(); for (const k in this.clips) for (const tr of this.clips[k].getClip().tracks) anim.add(tr.name.split(".")[0]);
         this.libres = this.reposC.filter(([n]) => !anim.has(n.name)); }
       for (const [n, p, q, s] of this.libres) { n.position.copy(p); n.quaternion.copy(q); n.scale.copy(s); }   // ce que l'animation ne touche pas : remis au repos (sinon un geste s'y empile d'image en image)
@@ -317,12 +370,30 @@ window.Coureur = (function () {
       const s = this.s, vitesse = o.vitesse == null ? 9 : o.vitesse, pente = o.pente || 0;
       if (this.mode !== "velo") { this.mode = "velo"; for (const k in this.clips) this.clips[k].stop(); this.velo.position.set(0, 0, 0); this.velo.rotation.set(0, 0, 0);
         this.geste = null; if (this.bidon) this.bidon.visible = false; }
-      this.t += dt;
+      this.t += dt; this.dist += vitesse * dt;
+      // (lot 2c) les gestes de temps en temps : boire (60 à 150 s), s'étirer après une côte (20 s de montée, puis 3 s de plat)
+      if (pente > .05) { this.cote += dt; this.plat = 0; } else if (pente < .02) this.plat += dt;
+      if (this.geste && !GESTES_VELO[this.geste.nom]) this.geste = null;
+      if (this.gestesAuto && !this.geste) {
+        if (this.cote >= 20 && this.plat > 3) { this.cote = 0; if (this._gestePossible("etirer", o, vitesse, pente)) this.jouer("etirer"); }
+        else if (this.plat > 3 && this.cote < 20) this.cote = Math.max(0, this.cote - dt);
+        if (!this.geste && this.t > this.prochainGeste) { if (this._gestePossible("boire", o, vitesse, pente)) { this.jouer("boire"); this.prochainGeste = this.t + 60 + hasard() * 90; } else this.prochainGeste = this.t + 5; }
+      }
+      const GV = this.geste && GESTES_VELO[this.geste.nom];
+      if (GV && this.geste.t < 3.6 && !this._gestePossible(this.geste.nom, o, vitesse, this.geste.nom === "boire" ? 0 : Math.min(pente, 0))) this.geste.vite = true;   // la route change : on abrège
       // ce que la situation demande, puis des passages en douceur
       const arret = vitesse < .35, libre = !arret && o.cadence != null && o.cadence < 8;
       const effort = o.effort != null ? o.effort : Math.min(1, Math.max(0, .45 + pente * 7));
       const danse = arret || libre ? 0 : (o.danse != null ? +o.danse : (pente > .06 || effort > .92) ? 1 : 0);
-      const mains = o.mains || (arret ? "cocottes" : libre || vitesse > 13 ? "bas" : danse ? "cocottes" : pente > .045 ? "haut" : "cocottes");
+      // (lot 2c) la prise : en bas du cintre en descente rapide et à grande vitesse, en haut dans les côtes assis, sur les cocottes sinon (et
+      // avant un virage serré, où il faut les freins : jamais en haut) ; elle ne change qu'après 1,2 s de la même envie (pas de va-et-vient)
+      const frein = Math.max(0, Math.min(1, ((o.virageProche || 0) - .12) / .15));
+      let veut = arret || danse ? "cocottes" : (libre && vitesse > 9) || vitesse > 13.5 || (pente < -.03 && vitesse > 9) ? "bas" : pente > .045 ? "haut" : "cocottes";
+      if (frein > .3 && veut === "haut") veut = "cocottes";
+      if (GV && GV.mains) veut = GV.mains;
+      if (veut !== this.prise) { this.priseT += dt; if (this.priseT > 1.2 || arret || (GV && GV.mains)) { this.prise = veut; this.priseT = 0; } } else this.priseT = 0;
+      const mains = o.mains || this.prise;
+      s.frein = lisser(s.frein, frein, dt, .25);
       s.danse = lisser(s.danse, danse, dt, .3); s.libre = lisser(s.libre, libre ? 1 : 0, dt, .3); s.pied = lisser(s.pied, arret ? 1 : 0, dt, .3);
       for (const m of MAINS) s[m] = lisser(s[m], m === mains ? 1 : 0, dt, .3);
       s.effort = lisser(s.effort, effort, dt, 1); s.incline = lisser(s.incline, o.virage || 0, dt, .2);
@@ -334,10 +405,28 @@ window.Coureur = (function () {
       } else this.angle += (o.cadence == null ? (danse ? 68 : 88) : o.cadence) / 60 * 2 * Math.PI * dt;
       const R = .336; this.roule = (this.roule || 0) + vitesse * dt / R;
       this._tourner("roue_av", this.roule); this._tourner("roue_ar", this.roule); this._tourner("pedalier", this.angle);
-      const cheville = th => .32 * Math.sin(th + .6) - .05;
-      this._tourner("pedale_l", -this.angle + cheville(this.angle) * (1 - s.libre)); this._tourner("pedale_r", -this.angle + cheville(this.angle + Math.PI) * (1 - s.libre));
+      /* (lot 2c) la cheville travaille : talon bas pendant la poussée (vers 100° après le point haut), pointe basse en remontant (vers 280°),
+         un peu plus pointe basse en danseuse, à peu près à plat en roue libre ; la pédale suit la semelle */
+      const pointe = th => (.30 - .2 * Math.cos(th - Math.PI - 1.75)) * (1 - s.libre) + .12 * s.libre + .1 * s.danse;
+      this.inclPied = th => .2 + pointe(th);
+      this._tourner("pedale_l", -this.angle + this.inclPied(this.angle) - .44); this._tourner("pedale_r", -this.angle + this.inclPied(this.angle + Math.PI) - .44);
+      if (this.majChaine) this.majChaine(this.angle * .108);   // la chaîne avance avec le plateau (rayon .108)
+      // les rayons s'effacent dans un voile à grande vitesse (comme l'œil les voit)
+      const flou = ent((vitesse - 7) / 6);
+      if (this.rayons.length) { const cache = this.rayons[0].visible ? flou > .55 : flou > .45; for (const r of this.rayons) r.visible = !cache; }
+      for (const v of this.voiles) { v.visible = flou > .02; const a = (this.rayons.length ? .5 : .6) * flou;
+        if (v.material.uniforms && v.material.uniforms.uAlpha) v.material.uniforms.uAlpha.value = a; else v.material.opacity = a; }
+      // la fourche suspendue : un ressort amorti, qui s'enfonce aux réceptions (o.choc) et sur les cahots (o.cahots), un peu sous le poids
+      if (this.fourche) { const F = this.fourche, C = F.course;
+        if (o.fourche != null) { this.fz = o.fourche * C; this.fv = 0; }
+        else { const bruit = (Math.sin(this.dist * 7.3) * Math.sin(this.dist * 3.1 + 1) + .6 * Math.sin(this.dist * 13.7 + 2)) * (o.cahots || 0);
+          const cible = C * Math.max(0, Math.min(1, .18 + .15 * s.danse + .9 * (o.choc || 0) + .35 * bruit)), K = 191, Cd = 15.2, n = Math.max(1, Math.ceil(dt / .01)), h = dt / n;
+          for (let i = 0; i < n; i++) { this.fv += (K * (cible - this.fz) - Cd * this.fv) * h; this.fz = Math.max(0, Math.min(C, this.fz + this.fv * h)); } }
+        F.os.position.copy(F.repos).addScaledVector(F.axe, this.fz);
+        const a = this.fz * .96 / .99; this.velo.rotation.x = a; this.velo.position.y = -.41 * a;   // l'avant s'abaisse d'autant (autour de la roue arrière)
+      }
       // le vélo balance sous le danseur (du côté opposé à la jambe qui pousse) ; le tout penche dans les virages et à l'arrêt
-      this.velo.rotation.z = -.15 * s.danse * Math.sin(this.angle);
+      this.velo.rotation.z = -.15 * s.danse * Math.sin(this.angle);   // (lot 2c) dans un virage, le coureur penche un peu moins que le vélo (le buste, plus bas)
       this.pivot.rotation.z = -(s.incline + .15 * s.pied);
       this.groupe.updateWorldMatrix(true, true);
 
@@ -376,15 +465,22 @@ window.Coureur = (function () {
       let lean = 0;
       for (const e in poidsH) if (poidsH[e] > .001) for (const m of MAINS) if (s[m] > .001) lean += poidsH[e] * s[m] * penche(e, m);
       lean /= (s.cocottes + s.haut + s.bas);
+      if (GV && GV.redresse) lean *= 1 - GV.redresse * ent(this.geste.t / .8) * ent((GV.duree - this.geste.t) / .8);
       placer(hanches);
       // le souffle (plus vite et plus fort avec l'effort), les épaules qui roulent avec le pédalage quand ça force
       const souffle = Math.sin(this.t * 2 * Math.PI * (.3 + .45 * s.effort)) * (.01 + .018 * s.effort);
       pencher(lean + souffle);
       tournerMonde(os.pelvis, devant, Math.sin(this.angle) * .035 * (1 - s.danse) * (1 - s.libre) * (1 - s.pied));
       tournerMonde(os.spine_02, devant, Math.sin(this.angle) * (.025 + .05 * s.effort) * (1 - s.libre) * (1 - s.pied) + .05 * s.danse * Math.sin(this.angle));
+      // (lot 2c) dans un virage, le buste se redresse un peu (le vélo penche davantage que le coureur)
+      if (Math.abs(s.incline) > 1e-4) { tournerMonde(os.spine_01, devant, .1 * s.incline); tournerMonde(os.spine_02, devant, .08 * s.incline); tournerMonde(os.spine_03, devant, .07 * s.incline); }
+      // (lot 2c) l'effort monte dans les épaules (haussées, avancées) ; en danseuse elles roulent à l'opposé du vélo
+      const ef = s.effort * (1 - s.libre) * (1 - s.pied), hausse = .07 * ef * ef + .04 * s.danse, avance = .05 * ef + .06 * s.danse;
+      if (os.clavicle_l && os.clavicle_r) { tournerMonde(os.clavicle_l, devant, hausse); tournerMonde(os.clavicle_r, devant, -hausse); tournerMonde(os.clavicle_l, haut, -avance); tournerMonde(os.clavicle_r, haut, avance); }
+      if (s.danse > .01) tournerMonde(os.spine_03, haut, .06 * s.danse * Math.sin(this.angle));
       // la tête : relevée vers la route, l'horizon gardé dans les virages ; de temps en temps un coup d'œil derrière l'épaule gauche
-      tournerMonde(os.neck_01, cote, -lean * .38); tournerMonde(os.head, cote, -lean * .42 + .04 + .06 * s.effort);
-      tournerMonde(os.head, devant, s.incline * .6);
+      tournerMonde(os.neck_01, cote, -lean * .38); tournerMonde(os.head, cote, -lean * .42 + .04 + .06 * s.effort + .025 * ef * Math.sin(2 * this.angle));   // (lot 2c) la tête marque chaque coup de pédale quand ça force
+      tournerMonde(os.head, devant, s.incline * .35 - .05 * s.danse * Math.sin(this.angle));
       if (!arret && this.t > this.prochainRegard && this.regardT < 0) this.regardT = 0;
       if (this.regardT >= 0) { this.regardT += dt; const r = ent(this.regardT / .45) * ent((1.7 - this.regardT) / .45);
         tournerMonde(os.spine_03, haut, .25 * r); tournerMonde(os.neck_01, haut, .45 * r); tournerMonde(os.head, haut, .35 * r);
@@ -393,7 +489,7 @@ window.Coureur = (function () {
       const solPied = s.pied > .01 ? ent((s.pied - .15) / .7) : 0;
       for (const c of ["l", "r"]) {
         const appui = pos(vo["appui_" + c]);
-        const th = this.angle + (c === "r" ? Math.PI : 0), incl = (.42 + .22 * Math.sin(th + .9)) * (1 - s.libre) + .3 * s.libre;
+        const th = this.angle + (c === "r" ? Math.PI : 0), incl = this.inclPied(th);
         let chev = appui.clone().add(haut.clone().multiplyScalar(Math.sin(incl) * this.pied + .02)).add(devant.clone().multiplyScalar(-Math.cos(incl) * this.pied));
         let bout = appui.clone().add(haut.clone().multiplyScalar(.02));
         if (c === "l" && solPied > 0) {   // le pied gauche posé au sol, à plat, à côté du vélo
@@ -414,8 +510,12 @@ window.Coureur = (function () {
           : m === "haut" ? pos(vo["cintre_" + c]).add(devant.clone().multiplyScalar(.06)).add(haut.clone().multiplyScalar(-.03))
           : pos(vo["bas_" + c]).add(devant.clone().multiplyScalar(.07))).multiplyScalar(s[m]));
         if (os["middle_01_" + c]) aligner(os["hand_" + c], os["middle_01_" + c], prise.multiplyScalar(1 / (s.cocottes + s.haut + s.bas)));
-        serrer(os, vo, c, s, haut);
+        serrer(os, vo, c, s, haut, s.frein * (1 - s.haut));
       }
+      if (GV) { const g = this.geste; g.t += dt * (g.vite ? 3 : 1);
+        const w = ent(g.t / .6) * ent((GV.duree - g.t) / .6), ax = { cote, devant, haut };
+        GV.faire(this, g.t, w, ax);
+        if (g.t >= GV.duree) { this.geste = null; this._rangerBidon(); } }
     }
   }
 

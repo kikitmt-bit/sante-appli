@@ -326,7 +326,7 @@ window.Figurine = (function () {
         : longG ? [[0, rc, rc, peau], [.62, rc - (rc - rd) * .62, rc - (rc - rd) * .62, peau], [.62, rd + .01, rd + .01, colG], [1, rd + .006, rd + .006, colG]]
         : [[0, rc, rc, peau], [1, rd, rd, peau]];
       A.mettre(fuseau(co, po, F, anneauxA), null, "lowerarm_" + c);
-      main(A, f, c, s, po, M1, M3, P("index_01_" + c), P("pinky_01_" + c), P("thumb_01_" + c), P("thumb_03_" + c), P("middle_02_" + c));
+      main(A, f, c, s, po, M1, M3, P("index_01_" + c), P("pinky_01_" + c), P("thumb_01_" + c), P("thumb_03_" + c), P("middle_02_" + c), e.os["index_02_" + c] ? P("index_02_" + c) : null);
     }
 
     /* les jambes */
@@ -348,17 +348,24 @@ window.Figurine = (function () {
       if (bas !== "cuissard") { const a0 = anneauxC[0], a1 = anneauxC[1], t = bas === "short" ? .3 : bas === "pantalon" ? .22 : .13, rr0 = a0[1] + (a1[1] - a0[1]) * t / a1[0];
         anneauxC = [[0, .072, .072, a0[3]], [t, rr0, rr0, a0[3]], ...anneauxC.slice(1)]; }
       A.mettre(fuseau(hi, ge, F, anneauxC, 10, [false, true]), null, "thigh_" + c); A.mettre(en(boule(.072, 2), hi.x, hi.y, hi.z), anneauxC[0][3], "thigh_" + c);
+      // (lot 2c) la rotule : une bosse douce devant le genou (elle suit la cuisse : devant l'articulation quand le genou plie)
+      if (bas !== "pantalon") A.mettre(garderLisse(new THREE.SphereGeometry(1, 7, 5).scale(.028, .032, .018).translate(ge.x, ge.y + .012, ge.z + .05)), anneauxC[anneauxC.length - 1][3], "thigh_" + c);
       const sock = f.chaussettes, colS = f.chaussettes_couleur, ts = sock === "hautes" ? .45 : sock === "basses" ? .78 : 2, mol = t => t < .3 ? rg + (rm - rg) * (t / .3) : rm - (rm - rcv) * ((t - .3) / .7);
       const peauM = bas === "tutu" ? "#F6E6EE" : peau;
       let anneauxM = [];
       if (bas === "pantalon") anneauxM = [[0, rg + .02, rg + .02, colBas], [.92, rcv + .028, rcv + .028, colBas], [.92, rcv + .01, rcv + .01, colS], [1, rcv + .008, rcv + .008, colS]];
       else if (f.chaussures === "bottes") anneauxM = [[0, rg, rg, peauM], [.4, mol(.4), mol(.4), peauM], [.4, mol(.4) + .016, mol(.4) + .016, "#5A3A24"], [.47, mol(.47) + .016, mol(.47) + .016, "#4A2E1C"], [1, rcv + .02, rcv + .02, "#6A4428"]];
       else {
-        const Tt = [0, .3, .6, 1].filter(t => t < ts);
-        for (const t of Tt) anneauxM.push([t, mol(t), mol(t), peauM]);
-        if (ts <= 1) { anneauxM.push([ts, mol(ts), mol(ts), peauM], [ts, mol(ts) + .006, mol(ts) + .006, colS], [Math.min(1, ts + .06), mol(ts + .06) + .006, mol(ts + .06) + .006, sock === "hautes" ? f.couleurs[0] : colS]);
-          if (ts + .06 < 1) anneauxM.push([ts + .06, mol(ts + .06) + .005, mol(ts + .06) + .005, colS], [1, rcv + .005, rcv + .005, colS]); }
-        else anneauxM.push([1, rcv, rcv, peauM]);
+        /* (lot 2c) le mollet galbé : il gonfle vers l'arrière sous le genou, puis s'affine en tendon d'Achille au-dessus du talon
+           (plat d'avant en arrière, tiré vers l'arrière) ; la chaussette suit le même galbe */
+        const G = [[0, .062, .062, 0], [.12, .066, .068, -.006], [.27, .068, .074, -.013], [.43, .062, .064, -.01], [.6, .052, .048, -.006], [.8, .041, .034, -.006], [1, .042, .04, -.002]];
+        const galbe = t => { let i = 0; while (i < G.length - 2 && G[i + 1][0] < t) i++; const [t0, x0, z0, d0] = G[i], [t1, x1, z1, d1] = G[i + 1], k = Math.max(0, Math.min(1, (t - t0) / (t1 - t0)));
+          return [x0 + (x1 - x0) * k, z0 + (z1 - z0) * k, d0 + (d1 - d0) * k]; };
+        const an = (t, plus, col) => { const [x, z, d] = galbe(t); return [t, x + plus, z + plus, col, d]; };
+        for (const [t] of G) if (t < ts) anneauxM.push(an(t, 0, peauM));
+        if (ts <= 1) { const t2 = Math.min(1, ts + .06);
+          anneauxM.push(an(ts, 0, peauM), an(ts, .006, colS), an(t2, .006, sock === "hautes" ? f.couleurs[0] : colS));
+          if (ts + .06 < 1) { anneauxM.push(an(ts + .06, .005, colS)); for (const [t] of G) if (t > ts + .06) anneauxM.push(an(t, .005, colS)); } }
       }
       A.mettre(fuseau(ge, ch.clone().add(V(0, .02, 0)), F, anneauxM), null, "calf_" + c);
       chaussure(A, f, c, s, ch, bo);
@@ -372,6 +379,7 @@ window.Figurine = (function () {
     const m = A.maillage(corps.skeleton, Coureur.MATERIAU);
     m.bind(corps.skeleton, corps.bindMatrix); m.position.copy(corps.position); m.quaternion.copy(corps.quaternion); m.scale.copy(corps.scale);
     corps.parent.add(m); e.figurine = m; e.fiche = f; e.atelier = A;
+    if (e.velo) e.velo.traverse(n => { const p = n.userData && n.userData.tag; if (p === "auto" || p === "plate") n.visible = (p === "auto") === (f.chaussures === "velo"); });   // (lot 2c)
     for (const [n, p, q, s] of garde) { n.position.copy(p); n.quaternion.copy(q); n.scale.copy(s); }
     e.groupe.updateMatrixWorld(true);
     return m;
@@ -393,7 +401,7 @@ window.Figurine = (function () {
 
 
   /* ---------- la main : un gant (paume, bloc des doigts, pouce), qui suit les os des doigts ---------- */
-  function main(A, f, c, s, po, M1, M3, I1, P1, T1, T3, M2) {
+  function main(A, f, c, s, po, M1, M3, I1, P1, T1, T3, M2, I2) {
     const d = M1.clone().sub(po), lat = I1.clone().sub(P1).normalize(), ax = d.clone().normalize(), nrm = ax.clone().cross(lat).normalize();
     const cadre = (C, X, Y, Z) => new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(C);
     const gant = f.gants, peau = f.peau, colG = f.gants_couleur, X = lat.clone().cross(nrm).normalize().multiplyScalar(-1);   // X ≈ en travers, Y = le long, Z = dos de la main
@@ -404,14 +412,20 @@ window.Figurine = (function () {
       return;
     }
     const cPaume = gant === "aucun" ? peau : colG, cDoigts = gant === "longs" ? colG : peau;
-    A.mettre(placer(pave(.098, d.length() + .035, .048, .018), cadre(po.clone().addScaledVector(ax, d.length() * .55), Xmain, Ymain, dos)), cPaume, "hand_" + c);
+    A.mettre(placer(pave(.098, d.length() + .035, .048, .018, 2), cadre(po.clone().addScaledVector(ax, d.length() * .55), Xmain, Ymain, dos)), cPaume, "hand_" + c);
     if (gant === "mitaines") A.mettre(placer(pave(.06, .02, .01, .004), cadre(po.clone().addScaledVector(ax, d.length() * .45).addScaledVector(dos, .025), Xmain, Ymain, dos)), eclaircir(colG, .25), "hand_" + c);   // le scratch du dos
     const dd = M3.clone().sub(M1).normalize(), Xd = dd.clone().cross(dos).normalize(), dosD = Xd.clone().cross(dd).normalize();
     // les doigts en deux morceaux (8/12) : la première phalange suit middle_01, le reste middle_02 ; ils se replient sur le guidon (Coureur : serrer)
     const l1 = M2.clone().sub(M1).dot(dd), d1 = l1 + .016, d2 = .1 - l1 + .004;
-    A.mettre(placer(pave(.094, d1, .04, .016), cadre(M1.clone().addScaledVector(dd, -.005 + d1 / 2), Xd, dd, dosD)), cDoigts, "middle_01_" + c);
-    A.mettre(placer(pave(.09, d2, .036, .015), cadre(M1.clone().addScaledVector(dd, l1 - .006 + d2 / 2), Xd, dd, dosD)), cDoigts, "middle_02_" + c);
-    if (gant === "mitaines") A.mettre(placer(pave(.098, .026, .044, .01), cadre(M1.clone().addScaledVector(dd, .005), Xd, dd, dosD)), colG, "middle_01_" + c);   // le bout de mitaine
+    /* (lot 2c, « des blocs ») l'index à part, sur ses os (il se tend vers le levier de frein), les trois autres doigts ensemble ; un petit jour
+       entre les deux. sI : le côté de l'index dans le repère des doigts */
+    const sI = Math.sign(Xd.dot(lat)) || 1, oI = sI * .035, oR = -sI * .013, os1 = I2 ? "index_01_" + c : "middle_01_" + c, os2 = I2 ? "index_02_" + c : "middle_02_" + c;
+    A.mettre(placer(pave(.066, d1, .04, .016, 2), cadre(M1.clone().addScaledVector(dd, -.005 + d1 / 2).addScaledVector(Xd, oR), Xd, dd, dosD)), cDoigts, "middle_01_" + c);
+    A.mettre(placer(pave(.064, d2, .036, .015, 2), cadre(M1.clone().addScaledVector(dd, l1 - .006 + d2 / 2).addScaledVector(Xd, oR), Xd, dd, dosD)), cDoigts, "middle_02_" + c);
+    A.mettre(placer(pave(.024, d1, .036, .011, 2), cadre(M1.clone().addScaledVector(dd, -.005 + d1 / 2).addScaledVector(Xd, oI), Xd, dd, dosD)), cDoigts, os1);
+    A.mettre(placer(pave(.022, d2 - .006, .032, .01, 2), cadre(M1.clone().addScaledVector(dd, l1 - .006 + (d2 - .006) / 2).addScaledVector(Xd, oI), Xd, dd, dosD)), cDoigts, os2);
+    if (gant === "mitaines") { A.mettre(placer(pave(.07, .026, .044, .01, 2), cadre(M1.clone().addScaledVector(dd, .005).addScaledVector(Xd, oR), Xd, dd, dosD)), colG, "middle_01_" + c);   // le bout de mitaine
+      A.mettre(placer(pave(.028, .026, .04, .009, 2), cadre(M1.clone().addScaledVector(dd, .005).addScaledVector(Xd, oI), Xd, dd, dosD)), colG, os1); }
     const tb = T3.clone().sub(T1).normalize();
     A.mettre(fuseau(T1, T3.clone().addScaledVector(tb, .02), dos, [[0, .022, .022, gant === "aucun" ? peau : gant === "longs" ? colG : peau], [1, .019, .019, gant === "longs" ? colG : peau]], 6), null, "thumb_01_" + c);
   }

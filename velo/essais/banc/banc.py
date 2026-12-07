@@ -80,6 +80,32 @@ def velos():
     return p
 
 
+# le lot 2c (8/12) : les gestes et la finesse, sur les mêmes vues avant / après
+def vivant():
+    p = [("2c-vues", f"vues={VUES},transmission&case=440x440&cols=4"),
+         ("2c-detail", "vues=chaine,freins,freinar,pedalier,jambe,jambedos,main,mainext&case=360x360&cols=4"),
+         ("2c-virage", "vues=jeu,dos,face,tq&case=360x360&cols=4&virage=.38"),
+         ("2c-vitesse", "vues=veloprofil,jeu,tq,dos&case=360x360&cols=4&vitesse=13"),
+         ("2c-fourche0", "vues=veloprofil,veloav,profil,freins&case=360x360&cols=4&cadre=vtt&largeur=vtt&fourche=0"),
+         ("2c-fourche1", "vues=veloprofil,veloav,profil,freins&case=360x360&cols=4&cadre=vtt&largeur=vtt&fourche=1"),
+         ("2c-boire", "vues=dos,tq,profil,face&case=360x360&cols=4&geste=boire&gt=2.2"),
+         ("2c-etirer", "vues=dos,tq,profil,face&case=360x360&cols=4&geste=etirer&gt=2.4"),
+         ("2c-danse", "vues=dos,face,tq,profil&case=360x360&cols=4&pose=danse&phase=60&effort=.95"),
+         ("2c-effort", "vues=dos,face,tq,profil&case=360x360&cols=4&effort=1&pente=.07"),
+         ("2c-pedales-plates", "vues=pedalier,pedalierd,pied,piedar&case=360x360&cols=4&f_chaussures=baskets"),
+         ("2c-pedales-auto", "vues=pedalier,pedalierd,pied,piedar&case=360x360&cols=4")]
+    for c in CADRES:
+        for l in LARGEURS:
+            p.append((f"2c-cadre-{c}-{l}", f"vues=veloprofil,transmission,freins,freinar&case=300x300&cols=4&cadre={c}&largeur={l}&titre_veloprofil={c}+{l}"))
+    for g in GUIDONS:
+        for po in POSITIONS:
+            p.append((f"2c-guidon-{g}-{po}", f"vues=cockpitnu,mainsface,mainext,maindessus&case=300x300&cols=4&guidon={g}&position={po}&frein=.4&titre_cockpitnu={g}+{po}"))
+    for pose in ("assis", "danse"):
+        for ph in range(0, 360, 30):
+            p.append((f"tour2c-{pose}-{ph:03d}", f"vues=pedalier,dos,tq&case=320x320&cols=3&pose={pose}&phase={ph}"))
+    return p
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("etiquette")
@@ -94,7 +120,7 @@ def main():
     with sync_playwright() as pw:
         nav = pw.chromium.launch(channel="chrome", headless=True, args=["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist"])
         pg = nav.new_page(viewport={"width": 1400, "height": 1000})
-        for nom, q in planches() + catalogue() + velos():
+        for nom, q in planches() + catalogue() + velos() + vivant():
             if seul and not any(nom.startswith(s) for s in seul):
                 continue
             pg.goto(f"http://127.0.0.1:{a.port}/velo/essais/banc/?{q}")
@@ -106,7 +132,7 @@ def main():
             Image.open(io.BytesIO(png)).save(sortie / f"{nom}.png")
             m = pg.evaluate("window.__mesures")
             mesures[nom] = m
-            print(nom, m["coureur_tri"], m["coureur_som"], m["velo_tri"], len(m["defauts"]) and m["defauts"][:3])
+            print(nom, m["coureur_tri"], m["coureur_som"], m["velo_tri"], len(m["defauts"]) and m["defauts"][:3], (m.get("contacts") or [])[:2] or "")
         nav.close()
     (sortie / "mesures.json").write_text(json.dumps(mesures, ensure_ascii=False, indent=1), encoding="utf-8")
     for k in CATALOGUE:  # une planche par pièce : une rangée par choix
@@ -125,10 +151,19 @@ def main():
             for i, im in enumerate(imgs):
                 out.paste(im, (0, i * h))
             out.save(sortie / f"planche-{nom}.png")
-    for pose in ("assis", "danse"):  # le tour de pédale : une planche et un GIF
-        imgs = [Image.open(f) for f in sorted(sortie.glob(f"tour-{pose}-*.png"))]
+    for t in ("tour", "tour2c"):
+        for pose in ("assis", "danse"):  # le tour de pédale : une planche et un GIF
+            imgs = [Image.open(f) for f in sorted(sortie.glob(f"{t}-{pose}-*.png"))]
+            if imgs:
+                imgs[0].save(sortie / f"{t}-{pose}.gif", save_all=True, append_images=imgs[1:], duration=90, loop=0)
+    for nom, motif in (("2c-cadres", "2c-cadre-"), ("2c-guidons", "2c-guidon-")):
+        imgs = [Image.open(f) for f in sorted(sortie.glob(motif + "*.png"))]
         if imgs:
-            imgs[0].save(sortie / f"tour-{pose}.gif", save_all=True, append_images=imgs[1:], duration=90, loop=0)
+            w, h = imgs[0].size
+            out = Image.new("RGB", (w, h * len(imgs)))
+            for i, im in enumerate(imgs):
+                out.paste(im, (0, i * h))
+            out.save(sortie / f"planche-{nom}.png")
     print("->", sortie)
 
 

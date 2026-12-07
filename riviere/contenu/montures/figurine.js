@@ -43,10 +43,17 @@ const MAT_COUREUR = typeof THREE === "undefined" ? null : new THREE.ShaderMateri
       vN = mat3(modelMatrix) * objectNormal; vec4 w = modelMatrix * vec4(transformed, 1.); vW = w.xyz; vM = mat; vec4 mv = viewMatrix * w; vZ = -mv.z; gl_Position = projectionMatrix * mv; }`,
   fragmentShader: ETAL ? envelopper(mondeFS(EFFETS.ombres)) : mondeFS(EFFETS.ombres)});
 function matUni(g) { if (g && !g.attributes.mat) g.setAttribute("mat", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(2), 1)); }
+/* (lot 2c) le voile des roues rapides : le matériau du monde, transparent (coureur.js règle uAlpha selon la vitesse) */
+let MAT_VOILE = null;
+function matVoile() {
+  if (!MAT_VOILE) { const fs = MAT_MONDE.fragmentShader.replace(/void\s+main\s*\(\s*\)(?![\s\S]*void\s+main\s*\(\s*\))/, "void mainV()") + "\nuniform float uAlpha;\nvoid main() { mainV(); gl_FragColor.a = uAlpha; }";
+    MAT_VOILE = new THREE.ShaderMaterial({vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: Object.assign({}, MONDE_U, {uAlpha: {value: 0}}), vertexShader: MONDE_VS, fragmentShader: fs}); }
+  return MAT_VOILE;
+}
 function eclairerCoureur(e) {
   e.groupe.traverse(o => { if (!o.isMesh || !o.geometry) return;
     if (o.isSkinnedMesh) { if (o === e.figurine) { matUni(o.geometry); o.material = MAT_COUREUR; } return; }
-    matUni(o.geometry); o.material = MAT_MONDE; });
+    matUni(o.geometry); o.material = o.userData.voile ? matVoile() : MAT_MONDE; });
 }
 async function chargerCoureur() {
   if (COUREUR.etat) return; COUREUR.etat = "charge"; const t0 = performance.now();
@@ -84,12 +91,15 @@ function poserCoureur(t, dt, S, e) {
   if (typeof DR !== "undefined" && DR.m) DR.m.visible = false;
   if (typeof CY !== "undefined" && CY.g) CY.g.visible = false;
   g.visible = V.visible;
-  // même place, même cap, même pente ; l'inclinaison des virages (le vélo balance sous le danseur et penche à l'arrêt tout seul : coureur.js)
-  COUREUR.roll += ((e.roule ? VELO.incl : 0) - COUREUR.roll) * clamp(dt * 4, 0, 1);
+  // même place, même cap, même pente ; (lot 2c) l'inclinaison des virages passe par coureur.js (le vélo penche, le coureur un peu moins ; le vélo
+  // balance sous le danseur et penche à l'arrêt tout seul)
   g.position.copy(V.position);
-  g.rotation.set(-VELO.tangage, V.rotation.y + Math.PI / 2, COUREUR.roll);
-  const i = idx(S.s), pente = PISTE.PENTE[i] || 0;
-  E.poser(dt, {cadence: e.roule && !e.libre ? Math.max(8, VELO.cadence || 0) : 0, vitesse: e.roule ? Math.max(.5, e.v) : 0, pente, danse: !!VELO.danse, virage: 0});
+  g.rotation.set(-VELO.tangage, V.rotation.y + Math.PI / 2, 0);
+  const i = idx(S.s), pente = PISTE.PENTE[i] || 0, v = Math.max(0, S.vd || 0), sf = surfaceEn(S.s);
+  // (lot 2c) le virage qui arrive (8 à 20 m devant) : s'il demande de pencher bien plus qu'à présent, les doigts vont aux freins ; les cahots du sol
+  let proche = 0; if (e.roule && v > 6) for (const d of [8, 14, 20]) proche = Math.max(proche, Math.atan(v * v * Math.abs(PISTE.COURB[idx(S.s + d)] || 0) / 9.8) * 1.5);
+  E.poser(dt, {cadence: e.roule && !e.libre ? Math.max(8, VELO.cadence || 0) : 0, vitesse: e.roule ? Math.max(.5, e.v) : 0, pente, danse: !!VELO.danse,
+    virage: e.roule ? -VELO.incl : 0, virageProche: proche - Math.abs(VELO.incl) * .5, choc: VELO.choc || 0, cahots: sf === "paves" ? .6 : sf === "terre" ? .45 : .08});
   g.updateMatrixWorld(true);
   if (OMBRE_U && PARAMS.get("ombre") !== "0") OMBRE_U.uOmbre.value.x = 0;   // plus l'ellipse du vélo de Pathetico (surfaces.js) : sa vraie ombre à la place
   ombreCoureur(g);
@@ -133,11 +143,11 @@ function ombreCoureur(g) {
   // la silhouette : le coureur seul, en blanc sur noir
   const ancienne = renderer.getRenderTarget(), auto = renderer.autoClear, fond = renderer.getClearColor(new THREE.Color()).getHex(), alpha = renderer.getClearAlpha();
   const enfants = scene.children, au = scene.autoUpdate, ov = scene.overrideMaterial, masque = OMBRE_C.cam.layers.mask;
-  const mats = []; g.traverse(o => { if (o.isMesh && o.visible) { mats.push([o, o.material]); o.material = o.isSkinnedMesh ? OMBRE_C.noir : OMBRE_C.noirR; } });
+  const mats = [], voiles = []; g.traverse(o => { if (o.isMesh && o.visible) { if (o.userData.voile) { voiles.push(o); o.visible = false; return; } mats.push([o, o.material]); o.material = o.isSkinnedMesh ? OMBRE_C.noir : OMBRE_C.noirR; } });   // (lot 2c) le voile des roues ne fait pas d'ombre
   OMBRE_C.cam.layers.enableAll(); scene.children = [g]; scene.autoUpdate = false;
   try { renderer.setRenderTarget(OMBRE_C.cible); renderer.setClearColor(0x000000, 1); renderer.autoClear = true; renderer.clear(); renderer.render(scene, OMBRE_C.cam); }
   finally { scene.children = enfants; scene.autoUpdate = au; scene.overrideMaterial = ov; OMBRE_C.cam.layers.mask = masque;
-    for (const [o, m] of mats) o.material = m; renderer.setRenderTarget(ancienne); renderer.setClearColor(fond, alpha); renderer.autoClear = auto; }
+    for (const [o, m] of mats) o.material = m; for (const o of voiles) o.visible = true; renderer.setRenderTarget(ancienne); renderer.setClearColor(fond, alpha); renderer.autoClear = auto; }
 }
 /* le fantôme : une copie de ton coureur et de ton vélo (mêmes os, même pose à chaque image), en transparence, à la place du fantôme du vélo
    de Pathetico (cycliste.js : copierCycliste le place, 1,8 m à ta droite) */

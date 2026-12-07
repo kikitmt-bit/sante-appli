@@ -85,6 +85,15 @@ const U = .4, VUE = {
   gpsbas: { p: [.85, .8, .62], c: [0, .9, .48], fov: 20 },
   gpshaut: { p: [.18, 1.3, .1], c: [0, .88, .5], fov: 20, nu: true },
   gpsface: { p: [.42, 1.0, 1.25], c: [0, .88, .5], fov: 18, nu: true },
+  // (lot 2c) la transmission (côté droit), les freins, le pédalier, la jambe
+  transmission: { p: [-2.5, .62, .05], c: [0, .45, .05], fov: 32, nu: true },
+  chaine: { p: [-.75, .45, -.15], c: [0, .3, -.28], fov: 32, nu: true },
+  freins: { p: [.75, .95, 1.55], c: [0, .62, .52], fov: 24, nu: true },
+  freinar: { p: [.6, .8, -1.15], c: [0, .55, -.38], fov: 24, nu: true },
+  pedalier: { p: [1.15, .42, .12], c: [0, .3, .05], fov: 34 },
+  pedalierd: { p: [-1.15, .42, .12], c: [0, .3, .05], fov: 34 },
+  jambe: { os: "calf_l", p: [.85, -.12, .1], c: [0, -.2, 0], fov: 30 },
+  jambedos: { os: "calf_l", p: [.35, -.05, -.85], c: [0, -.2, 0], fov: 30 },
 };
 
 const legende = document.getElementById("leg");
@@ -95,16 +104,21 @@ function poser(e) {
   const b = e.vo.direction; if (!b.userData.repos) b.userData.repos = b.quaternion.clone();
   const ax = new THREE.Vector3(0, Math.sin(73 * Math.PI / 180), -Math.cos(73 * Math.PI / 180)).normalize();
   b.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(ax, braque)).multiply(b.userData.repos);
-  const o = { cadence: pose === "libre" ? 0 : 80, vitesse: pose === "arret" ? 0 : 8, pente: 0, effort: .55, danse: pose === "danse", virage: 0 };
-  e.prochainRegard = 1e9;
+  const num = (k, d) => P.has(k) ? +P.get(k) : d;
+  const o = { cadence: pose === "libre" ? 0 : 80, vitesse: num("vitesse", pose === "arret" ? 0 : 8), pente: num("pente", 0), effort: num("effort", .55), danse: pose === "danse",
+    virage: num("virage", 0), virageProche: num("frein", 0), choc: 0, fourche: P.has("fourche") ? +P.get("fourche") : undefined, mains: P.get("mains") || undefined };
+  e.prochainRegard = 1e9; e.gestesAuto = false;     // (lot 2c) rien ne part tout seul sur le banc
   for (let i = 0; i < 90; i++) e.poser(.05, o);     // les lissages se posent
-  e.t = 0; e.angle = phase; e.poser(1e-5, o);       // l'angle exact du pédalier, sans souffle
+  if (P.get("geste")) { e.angle = phase; e.jouer(P.get("geste")); for (let t = 0, T = num("gt", 1.5); t < T - 1e-6; t += .05) e.poser(.05, o); }   // un geste, arrêté à l'instant gt
+  else { e.t = 0; e.angle = phase; e.poser(1e-5, o); }   // l'angle exact du pédalier, sans souffle
   e.groupe.updateMatrixWorld(true);
 }
 function dessiner() {
   legende.innerHTML = "";
   VUES.forEach((n, k) => {
-    const v = VUE[n] || VUE.dos, x = (k % COLS) * CW, y = Math.floor(k / COLS) * CH, yGL = (LIGNES - 1 - Math.floor(k / COLS)) * CH;
+    let v = VUE[n] || VUE.dos;
+    if (n === "cam" && P.get("cam")) { const a = P.get("cam").split(",").map(Number); v = { p: a.slice(0, 3), c: a.slice(3, 6), fov: a[6] || 30, nu: P.has("nu") }; }   // une caméra libre (contrôle)
+    const x = (k % COLS) * CW, y = Math.floor(k / COLS) * CH, yGL = (LIGNES - 1 - Math.floor(k / COLS)) * CH;
     renderer.setViewport(x, yGL, CW, CH); renderer.setScissor(x, yGL, CW, CH);
     const o = v.os ? new THREE.Vector3().setFromMatrixPosition(EQ.os[v.os].matrixWorld) : new THREE.Vector3();
     if (v.os === "head") o.y += .1;
@@ -129,11 +143,17 @@ Coureur.equipage({ coureur: "grimpeur", velo: VeloPop.fabriquer(fv), habits: fal
   else poser(e);
   dessiner();
   const g = e.figurine.geometry; let tv = 0, sv = 0;
-  e.velo.traverse(o => { if (o.isMesh) { tv += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; sv += o.geometry.attributes.position.count; } });
+  e.velo.traverse(o => { if (o.isMesh && o.visible) { tv += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; sv += o.geometry.attributes.position.count; } });
   window.__mesures = { coureur_tri: g.index.count / 3, coureur_som: g.attributes.position.count, velo_tri: Math.round(tv), velo_som: sv, defauts: Figurine.controler(e), contacts: (e.velo.userData && e.velo.userData.contacts) || (e.velo.scene && e.velo.scene.userData.contacts) || null };
   window.__pret = "ok";
 }).catch(err => { window.__pret = "erreur : " + err; console.error(err); });
 window.__refaire = () => { poser(EQ); dessiner(); };
+// (lot 2c) toutes les combinaisons du vélo (cadre × largeur × guidon × position, tous les petits plus) : les contacts, sans dessiner
+window.__tousContacts = () => { const out = [], P2 = VeloPop.PIECES;
+  for (const cadre in P2.cadre.choix) for (const largeur in P2.largeur.choix) for (const guidon in P2.guidon.choix) for (const position in P2.position.choix) {
+    const r = VeloPop.fabriquer(Object.assign({}, fv, { cadre, largeur, guidon, position, extras: Object.keys(P2.extras.choix) })).scene;
+    out.push({ cadre, largeur, guidon, position, n: r.userData.contacts.length, contacts: r.userData.contacts.slice(0, 3), tri: r.userData.triangles }); }
+  return out; };
 </script>
 </body>
 </html>
