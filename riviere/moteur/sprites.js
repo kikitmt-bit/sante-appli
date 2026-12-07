@@ -16,10 +16,13 @@ async function plancheEnLigne(cle) {
       dur: [...a.querySelectorAll("Duration")].map(d => +d.textContent), m: TAILLES_PKM[String(+num)]};
   } catch (e) { return null; }
 }
+let LOT_A_PART = null;   // (7/12) sur Cloudflare, les planches sont dans un fichier à part (LOT_URL, page.py) : lu une fois, seulement si un Pokémon en a besoin
+function lotAPart() { const u = typeof LOT_URL !== "undefined" && LOT_URL; if (!u) return Promise.resolve(LOT);
+  return LOT_A_PART || (LOT_A_PART = fetch(u).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(o => Object.assign(LOT, o))); }
 function planche(cle) {
   if (PLANCHES[cle]) return PLANCHES[cle];
   return PLANCHES[cle] = new Promise(async ok => { setTimeout(() => ok(null), 12000);   // une image en ligne qui ne vient pas ne bloque jamais le départ (12/11)
-    const L = LOT[cle] || await plancheEnLigne(cle); if (!L) return ok(null); const im = new Image(); if (L.png.slice(0, 5) !== "data:") im.crossOrigin = "anonymous";
+    const L = LOT[cle] || (await lotAPart())[cle] || await plancheEnLigne(cle); if (!L) return ok(null); const im = new Image(); if (L.png.slice(0, 5) !== "data:") im.crossOrigin = "anonymous";
     im.onload = () => { try { const c = toile(im.width, im.height, x => x.drawImage(im, 0, 0)), cx = c.getContext("2d"), img = cx.getImageData(0, 0, im.width, im.height), d = img.data;
       const cols = Math.max(1, Math.floor(im.width / L.fw)), rows = Math.max(1, Math.floor(im.height / L.fh)), boites = {};
       const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
@@ -91,6 +94,7 @@ const NAGEUR = {num: 0, fiche: null};
 const ficheNageur = num => (NAGEURS.liste || []).find(f => f.num === +num) || null;
 const nageurVoulu = () => +PARAMS.get("nageur") || +lireReglage("riviere_nageur", 0) || NAGEURS.defaut || NIVEAU.nageur || 7;   // ?nageur=131, sinon le choix du menu, sinon Carapuce
 async function changerNageur(num) {   // sur l'eau : le Pokémon choisi, à sa vraie taille ; sur la terre : celui du circuit, comme avant
+  if (SANS_POKEMON) return false;   // (7/12) sans Pokémon (à vélo) : pas de compagnon, et le fichier des planches n'est jamais téléchargé
   if (typeof trotteurActif === "function" && trotteurActif() && await changerTrotteur()) return true;   // au marcheur elliptique : le trotteur choisi (contenu/montures/trotteur.js)
   const eau = DISCIPLINE === "eau", n = eau ? +num || NIVEAU.nageur || 7 : NIVEAU.nageur || 7, pl = await planche(String(n).padStart(4, "0") + "/Walk"); if (!pl) return false;
   if (nageur) retirerPantin(nageur);

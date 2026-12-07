@@ -181,8 +181,47 @@ public class Lanceur extends Activity {
         startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
+    /* (7/12, Kiki) le mode vélo : tant qu'on est dans le Menu perso, les applis du menu d'origine (et Play Store, l'assistant d'installation,
+       le vieux navigateur) sont désactivées : ~200 Mo de mémoire rendus au jeu (l'écran n'a que 1,8 Go). « Menu d'origine » les rallume avant
+       d'ouvrir iConsole+ ; elles sont recoupées au retour dans le Menu perso. Jamais effacées : « pm enable <paquet> » les remet.
+       Spotify, Kodi, SmartTube, Stremio, S0undTV, Moonlight, Chrome et iConsole+ ne sont jamais touchés. */
+    static final String[] COUPEES = {"com.android.vending", "com.google.android.setupwizard", "com.google.android.partnersetup", "com.android.browser",
+        "com.netflix.mediaclient", "com.twitter.android", "com.kinomap.training.embedded", "com.boqun.appstore",
+        "com.google.android.youtube", "com.instagram.android", "com.facebook.katana", "com.amazon.avod.thirdpartyclient"};
+    private static final java.util.concurrent.atomic.AtomicBoolean modeEnCours = new java.util.concurrent.atomic.AtomicBoolean();
+
+    @Override protected void onResume() { super.onResume(); modeVelo(true, null); }
+
+    void modeVelo(final boolean couper, final Runnable ensuite) {
+        final java.util.ArrayList<String> a = new java.util.ArrayList<>();
+        for (String p : COUPEES) {
+            try {
+                int e = getPackageManager().getApplicationEnabledSetting(p);
+                boolean coupee = e == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER || e == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+                if (coupee != couper) a.add(p);
+            } catch (IllegalArgumentException pasInstallee) {}
+        }
+        if (a.isEmpty()) { if (ensuite != null) ensuite.run(); return; }
+        if (!modeEnCours.compareAndSet(false, true)) { if (ensuite != null) message.postDelayed(() -> modeVelo(couper, ensuite), 1500); return; }   // un changement déjà en cours : on attend qu'il finisse
+        if (!couper) message.setText("Je rallume les applis du menu d'origine…");
+        new Thread(() -> {
+            StringBuilder c = new StringBuilder();
+            for (String p : a) c.append(couper ? "pm disable-user --user 0 " : "pm enable ").append(p).append(" >/dev/null 2>&1; ");
+            String m;
+            try { commandesRoot("sh", "-c", c.append("true").toString()); m = couper ? "Mode vélo : " + a.size() + " applis du menu d'origine en pause (mémoire libérée)." : ""; }
+            catch (Exception e) { m = "Mode vélo indisponible : " + e.getMessage(); }
+            modeEnCours.set(false);
+            final String fin = m;
+            runOnUiThread(() -> { if (fin.length() > 0) message.setText(fin); if (ensuite != null) ensuite.run(); });
+        }, "mode-velo").start();
+    }
+
     private void menuOrigine() {
         if (!quitterModeVideo()) return;
+        modeVelo(false, this::ouvrirMenuOrigine);
+    }
+
+    private void ouvrirMenuOrigine() {
         Intent destination = new Intent(Intent.ACTION_MAIN)
                 .setClassName("com.iconsole.tft", "com.iconsole.tft.bike.ui.main.BikeActivity");
         try {

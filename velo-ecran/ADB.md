@@ -53,3 +53,16 @@ L'écran n'a que 1,8 Go de mémoire (43 Mo libres avant, il débordait déjà su
 (`pm disable-user --user 0 <paquet>`) : Instagram (`com.instagram.android`), Facebook (`com.facebook.katana`), Prime Video
 (`com.amazon.avod.thirdpartyclient`), ES Explorateur (`com.estrongs.android.pop`), Android Auto (`com.google.android.projection.gearhead`), puis YouTube (`com.google.android.youtube`, Kiki : il passera par
 Chrome ou son propre APK). Après : 190 Mo libres, ~1 Go disponible. Les remettre : `pm enable <paquet>`.
+
+## Le mode vélo du Menu perso (7/12, accord de Kiki)
+
+Le Menu perso (`Lanceur.java`, `COUPEES`, `modeVelo`) désactive à chaque retour à l'écran (onResume) Play Store, l'assistant
+d'installation, `partnersetup`, le vieux navigateur, Netflix, Twitter, Kinomap, la boutique Boqun, YouTube, Instagram, Facebook et
+Prime Video. « Menu d'origine » les rallume avant d'ouvrir iConsole+ ; ils sont recoupés au retour dans le Menu perso. Spotify, Kodi,
+SmartTube, Stremio, S0undTV, Moonlight, Chrome, iConsole+ et les services Google ne sont jamais touchés. Restent coupés en permanence,
+comme avant : ES Explorateur, Android Auto, NFC. Mesuré le 7/12 vers 1 h, Pathetico ouvert : avant, 470 Mo disponibles, 47 Mo
+libres et 283 Mo compressés ; après (Chrome relancé, jeu au menu, circuit prêt), 821 Mo disponibles, 485 Mo libres, 312 Mo
+compressés. Play Store en tâche de fond (166 Mo) ne revient plus. Une partie de l'écart vient de Chrome relancé : le vrai verdict,
+c'est le rapport du vélo (temps jusqu'au menu, mémoire du jeu) sur les prochaines séances.
+Attention : « Menu d'origine » laisse iConsole+ ouvert, qui peut prendre le port du câble ; en revenant au Menu perso pour jouer, le
+fermer s'il gêne (`am force-stop com.iconsole.tft`).

@@ -174,6 +174,7 @@ function vignettes() {
     <button class="m-tuile" data-f="course"><i class="m-pictos">👻</i><span><small>LA COURSE</small>${escM(fan)}<em>${escM(riv)}</em></span></button></div>`;
 }
 function ouvrirMenu() {
+  if (CHANTIER.menuMs == null) CHANTIER.menuMs = Math.round(performance.now());   // (7/12) depuis l'ouverture de la page jusqu'au menu (rapport du vélo)
   S.mode = null; S.pause = false; majBoutons(); fermerPanneau(); MENU.ouvert = true; document.body.classList.add("au-menu");
   if (lireReglage("riviere_menu_v2", null) === null) { ecrireReglage("riviere_menu_v2", 1); ecrireReglage("riviere_circuits", null); for (const k of Object.keys(CIRCUITS_PERSO)) delete CIRCUITS_PERSO[k]; }   // (17/11, Kiki) les circuits faits à l'essai sont effacés une fois
   const el = $("menu"), choisie = MACHINE_CHOISIE || !!lireReglage("riviere_machine", null);

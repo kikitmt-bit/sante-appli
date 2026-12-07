@@ -227,3 +227,13 @@ et 4 ensemble sur un circuit d'essai.** C'est là que se joue « je ne me lasse 
     1,1 s de construction du décor sur ce PC (à mesurer sur le vélo). La comparaison de captures pixel par pixel n'est pas faite ;
   - **encre au loin** : le contour s'efface entre 22 et 110 m (avant : 55 et 120), sur tous les appareils ;
   - **page plus légère** : `page.py` retire aussi les commentaires en bout de ligne (2 502 → 2 399 Ko, budget 2 500).
+- 7/12 (nuit), Kiki : « Oui, 1 à 4 », après sa question sur les 2 500 Ko (une alarme posée par Claude le 14/11, pas une limite) :
+  1. **le mode vélo du Menu perso** : 12 applis du menu d'origine désactivées tant qu'on est dans le Menu perso, rallumées par « Menu
+     d'origine » (`velo-ecran/ADB.md`, « Le mode vélo ») ; installé sur le vélo et essayé (aller-retour) ;
+  2. **les planches des Pokémon hors de la page** sur Cloudflare (`page(…, planches_a_part=)`, `planches-<empreinte>.json`, `LOT_URL`,
+     `lotAPart` de sprites.js) : la page passe de ~2,4 Mo à 1 731 Ko ; le fichier n'est lu que si un Pokémon en a besoin (rameur,
+     marcheur), jamais à vélo (`changerNageur` ne fait rien sans Pokémon) ; l'alarme du test passe à 2 000 Ko ;
+  3. **le rapport du vélo** dit en plus le temps pour recevoir et lire la page, l'heure du menu et la mémoire du jeu
+     (`pageEtMemoire` de capteurs.js ; le temps entre « Commencer » et la première image jouable y était déjà) ;
+  4. **la veille** : 5 minutes sans pédaler ni toucher, et le jeu arrête de dessiner (séance mise en pause, écran autorisé à
+     s'éteindre) ; un coup de pédale ou un toucher le réveille (`REPOS`, `veilleMaj` de jeu.js, `?veille=2`, `?veille=0`).

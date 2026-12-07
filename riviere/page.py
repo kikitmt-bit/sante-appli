@@ -196,8 +196,10 @@ def source_piste_page():
             + "\n".join(f"const {nom} = SOURCES_({_js(mods)});" for nom, mods in SOURCES.items()))
 
 
-def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=False):
-    """`donnees` : ce que la page reçoit de l'appli (lien de la montre, mètres par coup, dernière séance, machine…)."""
+def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=False, planches_a_part=None):
+    """`donnees` : ce que la page reçoit de l'appli (lien de la montre, mètres par coup, dernière séance, machine…).
+    `planches_a_part` (7/12, Pathetico sur Cloudflare) : un dossier où écrire les planches des Pokémon dans un fichier à part
+    (planches-<empreinte>.json, ~940 Ko), lu par la page seulement si un Pokémon en a besoin ; à vélo, jamais."""
     cache = Path(cache or Path(tempfile.gettempdir()) / "riviere-sprites")
     cache.mkdir(parents=True, exist_ok=True)
     niveaux, biomes, lieux = tout()
@@ -214,7 +216,13 @@ def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=Fa
     js = "\n".join([_module("moteur", m) for m in MOTEUR] + [recettes()] + [source_piste_page()] + [_module("jeu", m) for m in JEU])
     version = hashlib.sha256(js.encode("utf-8")).hexdigest()[:24]
     inclus = [nom for nom, n in niveaux.items() if (n.get("zone") or {}).get("velo")] if fusion else []
-    js = f'const VERSION_MAILLES = "{version}", SOLS_INCLUS = {_js(inclus)};\n' + js
+    lot_url = None
+    if planches_a_part:
+        texte = json.dumps(lot, ensure_ascii=False, separators=(",", ":"))
+        lot_url = f"planches-{hashlib.sha256(texte.encode('utf-8')).hexdigest()[:16]}.json"
+        (Path(planches_a_part) / lot_url).write_text(texte, encoding="utf-8")
+        lot = {}
+    js = f'const VERSION_MAILLES = "{version}", SOLS_INCLUS = {_js(inclus)}, LOT_URL = {_js(lot_url)};\n' + js
     html = (RACINE / "index.html").read_text(encoding="utf-8")
     for cle, val in (("__DONNEES__", donnees_js(donnees, niveaux, biomes, lieux, lot, niveau, fusion=fusion)), ("__MODULES__", js)):
         html = html.replace(cle, val)

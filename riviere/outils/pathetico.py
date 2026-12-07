@@ -59,7 +59,7 @@ def fabriquer(dossier=RACINE / "riviere" / "cloudflare" / "dist"):
     (d / "hasard.html").write_text(page_hasard(), encoding="utf-8")
     echappee_belle(d)
     (d / "velo-video.html").write_bytes((RACINE / "riviere/outils/velo-video.html").read_bytes())
-    html = riviere_page.page({"lien": None, "kiki": False, "params": {}, "records": {}, "dernieres": {}, "dresseur": {}}, fusion=True)
+    html = riviere_page.page({"lien": None, "kiki": False, "params": {}, "records": {}, "dernieres": {}, "dresseur": {}}, fusion=True, planches_a_part=d)
     html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + NOINDEX, 1)
     i = html.rindex(DEBUT_JEU)  # le dernier script : les données et tout le code du jeu
     fin = html.index("</script>", i) + len("</script>")
@@ -70,7 +70,7 @@ def fabriquer(dossier=RACINE / "riviere" / "cloudflare" / "dist"):
     liens = d / ".well-known"
     liens.mkdir(exist_ok=True)
     (liens / "assetlinks.json").write_bytes((RACINE / "riviere" / ".well-known" / "assetlinks.json").read_bytes())
-    (d / "_headers").write_text("/*\n  X-Robots-Tag: noindex, nofollow\n  Permissions-Policy: bluetooth=(self)\n/sols/*\n  Cache-Control: public, max-age=31536000, immutable\n", encoding="utf-8")
+    (d / "_headers").write_text("/*\n  X-Robots-Tag: noindex, nofollow\n  Permissions-Policy: bluetooth=(self)\n/sols/*\n  Cache-Control: public, max-age=31536000, immutable\n/planches-*\n  Cache-Control: public, max-age=31536000, immutable\n", encoding="utf-8")
     return d / "index.html"
 
 

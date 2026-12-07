@@ -1386,6 +1386,7 @@ Une recette n'a donc plus à décaler ses détails à la main, mais un objet neu
 | `?jour=1` (serveur d'essai) | le circuit du jour de `riviere/outils/jour-essai.json` (`circuit_du_jour.py --sortie …`), avec un faux ami au classement ; `python riviere/outils/circuit_du_jour.py --jour AAAA-MM-JJ` = le bilan d'un jour |
 | `python riviere/outils/douane.py [circuits…]` (7/12) | **la douane du décor** : pour chaque sorte d'objet posé (6 exemplaires au plus), les faces du même objet dans le même plan qui se recouvrent sans être dessinées pareil (elles scintillent en roulant) et les objets qui flottent ; sans circuit : les circuits du jour à vélo des 4 prochains jours. `riviere/douane.js` remplace `controle.js` dans le moteur sans dessin ; `?douane_detail=<objet>` écrit les paires. À passer avant de montrer un objet ou un circuit neuf |
 | `?pokemon=0`, `?pokemon=1` (7/12) | sans Pokémon (par défaut à vélo, `SANS_POKEMON`), avec |
+| `?veille=2`, `?veille=0` (7/12) | la veille au bout de 2 minutes sans pédaler ni toucher (5 par défaut), jamais |
 | `?records=1` (serveur d'essai) | la page reçoit les records de `riviere/outils/records-essai.json` (comme ceux du serveur ; fichier gardé sur ce PC) ; `EMPREINTE`, `CLE_CIRCUIT`, `recordsAEnvoyer()` |
 
 Dans l'appli, ces options se mettent dans l'adresse : `?ecran=rameur&riviere=essai&banc=1`.

@@ -102,6 +102,7 @@ document.addEventListener("visibilitychange", () => {
 function boucle(now) {
   requestAnimationFrame(boucle);
   if (MENU.ouvert && !FILM.actif && !(BANC && !BANC.fini)) { mesurerImagesDepart(now); dernier = now; return; }   // (17/11) le menu cache tout : rien à dessiner derrière
+  if (veilleMaj(now)) { dernier = now; return; }   // (7/12) en veille : plus rien à dessiner ni à calculer
   if (now - dernier < 1000 / IMAGES_MAX - 1.2) return;   // pas plus de 60 images par seconde
   const ecoule = (now - dernier) / 1000, vraiDt = clamp(ecoule, 0, 1), dt = Math.min(vraiDt, .05); dernier = now; if (!S.fige) T += dt; COMMUNS.uT.value = T;   // ?fige=1 fige aussi le temps des animations (les captures de référence en ont besoin)
   //   // le temps, la cadence et la distance suivent la vraie horloge, même si la machine rame (les animations, elles, sont bornées)
@@ -161,7 +162,24 @@ function boucle(now) {
 /* (7/12, Kiki : « afficher les FPS, qu'on se rende compte ») les images par seconde : affichées par défaut, ⚙ Réglages → « Les images par seconde » pour les cacher */
 const IPS_ECRAN = {voir: lireReglage("riviere_ips_ecran", 1) !== 0};
 function majIpsEcran() { const v = $("vFps"); if (v) v.style.display = IPS_ECRAN.voir || PARAMS.has("perf") ? "" : "none"; }
-if (SANS_POKEMON && $("credit")) $("credit").style.display = "none";   // (7/12) sans Pokémon, plus rien à créditer
+if (SANS_POKEMON && $("credit")) $("credit").style.display = "none";
+/* (7/12, plan Pathetico) la veille : 5 minutes sans pédaler ni toucher l'écran, et le jeu arrête de dessiner (une séance laissée ouverte chauffait
+   l'écran du vélo pendant des heures, et sa carte graphique ralentit dès 55 °C). Une séance en cours se met en pause. Un coup de pédale (câble ou
+   Bluetooth), un toucher ou une touche le réveillent. ?veille=2 : au bout de 2 minutes ; ?veille=0 : jamais. */
+const REPOS = {t: performance.now(), on: false, pause: false, ms: (PARAMS.has("veille") ? +PARAMS.get("veille") : 5) * 60000};
+function pedaleEnCe() { return (typeof CABLE !== "undefined" && CABLE.nTrames > 0 && performance.now() - CABLE.tTour < 3000) || (typeof BT !== "undefined" && BT.cadence > 0) || S.v > .3 || !!S.auto; }
+function sortirVeille() { REPOS.t = performance.now(); if (!REPOS.on) return; REPOS.on = false; const e = $("veille"); if (e) e.style.display = "none"; if (REPOS.pause && S.pause) reprendre(); REPOS.pause = false; eveiller(); }
+function veilleMaj(now) {
+  if (!REPOS.ms || FILM.actif || (BANC && !BANC.fini) || pedaleEnCe()) { sortirVeille(); return false; }
+  if (!REPOS.on && now - REPOS.t > REPOS.ms) {
+    REPOS.on = true; if (S.mode && S.lance && !S.pause) { mettrePause(); REPOS.pause = true; } try { if (VEILLE.verrou) VEILLE.verrou.release(); } catch (e) {}   // l'écran peut s'éteindre
+    let e = $("veille"); if (!e) { e = document.createElement("div"); e.id = "veille"; e.style.cssText = "position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6em;background:rgba(14,20,40,.92);color:#F8F4E8;font:inherit;font-size:clamp(18px,3vw,30px);text-align:center";
+      e.innerHTML = "<b>En veille</b><span style='font-size:.6em;opacity:.8'>Pédale ou touche l'écran pour reprendre</span>"; document.body.appendChild(e); }
+    e.style.display = "flex";
+  }
+  return REPOS.on;
+}
+for (const ev of ["pointerdown", "keydown", "wheel"]) addEventListener(ev, sortirVeille, {passive: true, capture: true});   // (7/12) sans Pokémon, plus rien à créditer
 /* les commandes : toucher l'écran ou la barre d'espace = un geste (en essai seulement) ; « Auto » avance tout seul */
 function majAuto() { $("bAuto").classList.toggle("on", S.auto); }
 $("bAuto").addEventListener("pointerdown", e => { e.stopPropagation(); S.auto = !S.auto; S.prochain = S.t + .3; majAuto(); });

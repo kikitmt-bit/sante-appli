@@ -445,6 +445,11 @@ function journalJambes(pente, p) {
   if (t % 30 === 0) ecrireReglage("riviere_velo_gain", Math.round(J.gain * 100) / 100);
   if (t % 60 === 0 && J.lignes.length >= 20) try { localStorage.setItem("riviere_rapport_velo", rapportVelo()); } catch (e) {}   // une copie de secours
 }
+function pageEtMemoire() {   // (7/12) la page (téléchargée puis lue) et la mémoire de l'appareil, pour juger du poids de la page et des applis coupées
+  const n = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null, m = performance.memory, Mo = x => Math.round(x / 1048576);
+  return "Page : " + (n ? Math.round(n.responseEnd) + " ms pour la recevoir (" + Math.round((n.transferSize || 0) / 1024) + " Ko transférés), " + Math.round(n.domContentLoadedEventEnd) + " ms pour la lire" : "?")
+    + " · menu à " + (CHANTIER.menuMs != null ? CHANTIER.menuMs + " ms" : "?") + " · mémoire JS " + (m ? Mo(m.usedJSHeapSize) + " / " + Mo(m.jsHeapSizeLimit) + " Mo" : "?") + (navigator.deviceMemory ? " · appareil ~" + navigator.deviceMemory + " Go" : "");
+}
 function rapportVelo() {
   const J = JAMBES, L = J.lignes.map(l => l.split(";").map(Number)); if (L.length < 20) return null;
   const parVit = {}, eng = L.filter(l => l[13]); L.forEach(l => parVit[l[2]] = (parVit[l[2]] || 0) + 1);
@@ -453,6 +458,7 @@ function rapportVelo() {
   return ["RAPPORT DU VÉLO (calibrage des vitesses) · " + new Date().toLocaleString("fr-FR"), "appareil : " + (BT.nom || "?") + " · circuit : " + NIVEAU.id + " · " + fmt(S.t),
     "masse " + (MACHINE.masse || 85) + " kg · dureté des pentes " + Math.round(BT.difficulte * 100) + " % · boîte " + BOITE.n + " vitesses de " + BOITE.min + " à " + BOITE.max + " m · gain appris " + J.gain.toFixed(2) + " · anticipation " + delaiResistance() + " s",
     "Départ : " + (Number.isFinite(CHANTIER.jouableMs) ? CHANTIER.jouableMs + " ms entre Jouer et la première image jouable" : "non mesuré") + " · construction : " + CHANTIER.ms + " ms · étapes : " + CHANTIER.etapes.map(([nom, ms]) => nom + " " + ms + " ms").join(", "),
+    pageEtMemoire(),
     ...(CHANTIER.imagesDepart?.n ? ["Fluidité sur " + (CHANTIER.imagesDepart.ms / 1000).toFixed(1) + " s actives : " + CHANTIER.imagesDepart.n + " intervalles, " + CHANTIER.imagesDepart.lentes + " au-dessus de 50 ms, pire " + Math.round(CHANTIER.imagesDepart.max) + " ms."] : []),
     "temps par vitesse (s) : " + Object.keys(parVit).sort((a, b) => a - b).map(k => k + "=" + parVit[k]).join(" "),
     "ordres Bluetooth : " + STATS_ORDRES.envoyes + " envoyés, " + STATS_ORDRES.ok + " d'accord, " + STATS_ORDRES.refus + " refusés, " + STATS_ORDRES.sansReponse + " sans réponse, " + STATS_ORDRES.echecs + " ratés, " + STATS_ORDRES.relances + " relances (niveau coincé)",

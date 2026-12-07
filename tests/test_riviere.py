@@ -360,7 +360,7 @@ class Moteur(unittest.TestCase):
     # construction ×5 sur la vitrine, en novembre) ; on s'en rend compte avant que la tablette rame.
     BUDGET_TRIANGLES = 220000
     BUDGET_SECONDES = 8
-    BUDGET_PAGE_KO = 2500  # (24/11, étape 13, lot 3) le générateur de villes libres : 30 Ko de plus, le vieux tirage à angles droits en moins ; avant : 2460, (24/11, étape 13) la ville libre : 70 Ko de plus (zone.js, zone_plan.js et leur copie pour le générateur, le dessin, le circuit d'essai) ; avant : 2360, les villes dessinées : 110 Ko de plus (le module, sa copie pour le générateur, deux circuits, des passants) ; avant : 2190
+    BUDGET_PAGE_KO = 2000  # (7/12) la page de Pathetico, les planches des Pokémon à part (page.py, planches_a_part) : 1 731 Ko ; une alarme posée par Claude, pas une limite technique (Cloudflare accepte 25 Mo) : elle prévient quand la page grossit. Avant : 2500, la page complète, pour (24/11, étape 13, lot 3) le générateur de villes libres : 30 Ko de plus, le vieux tirage à angles droits en moins ; avant : 2460, (24/11, étape 13) la ville libre : 70 Ko de plus (zone.js, zone_plan.js et leur copie pour le générateur, le dessin, le circuit d'essai) ; avant : 2360, les villes dessinées : 110 Ko de plus (le module, sa copie pour le générateur, deux circuits, des passants) ; avant : 2190
                             #  +40 Ko la nuit : le décor OpenStreetMap du Ventoux entier, 480 objets réels, et la région kanto-reel ;
                             #  18/11 : +60 Ko pour le lac d'Allier à Vichy, son rivage mètre par mètre, ses 200 objets réels et la région vichy ;
                             #  18/11 au soir : +10 Ko pour le footing de Jadielle, ses rives et l'escalier ;
@@ -379,7 +379,8 @@ class Moteur(unittest.TestCase):
             self.assertLess(b["triangles"], self.BUDGET_TRIANGLES * km, f"{nom} : trop de triangles ({b['triangles']})")
             if b["troncons"]:   # une longue route, construite par tronçons : ce qui compte, c'est ce qu'on voit d'un coup (un kilomètre)
                 self.assertLess(b["troncons"]["fenetre"], self.BUDGET_TRIANGLES, f"{nom} : trop de triangles dans un kilomètre ({b['troncons']['fenetre']})")
-        ko = len(page.page(niveau=NIVEAUX[0]).encode("utf-8")) // 1024
+        with tempfile.TemporaryDirectory() as d:
+            ko = len(page.page(niveau=NIVEAUX[0], planches_a_part=d).encode("utf-8")) // 1024
         self.assertLess(ko, self.BUDGET_PAGE_KO, f"la page pèse {ko} Ko")
 
 
