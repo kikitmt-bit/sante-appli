@@ -100,7 +100,34 @@ direction artistique part du coureur. À faire avant le lot 3 (et avant la chart
   reconnaissent de dos, même casquées ; vraies lunettes de vélo enveloppantes ; casque de route à longues fentes dans un rebord et
   molette de serrage derrière ; oreilles arrondies, sourcils décidés ;
 - **coût** : coureur par défaut 10 981 → 13 836 triangles (sous les 15 000) ; contrôle de la figurine : 0 défaut sur toutes les vues.
-- **reste** : épaules en boules trop carrées ; casque aéro qui mange le visage (pas retouché) ; mesure sur l'écran du vélo à faire.
+- ~~reste : épaules, casque aéro~~ : faits à la 2e passe ci-dessous ; mesure sur l'écran du vélo à faire.
+
+**2e passe (8/12, Kiki : « le vestiaire, le personnage et le vélo, un des points les plus importants » ; un seul vélo dont on change
+le cadre, la position, le guidon, la largeur des pneus, et tout s'emboîte)**, même branche :
+- **le coureur** : épaules en vrai deltoïde lisse ; casque aéro qui dégage le visage (coque plus étroite, bosse pour les oreilles,
+  visière qui descend sur les côtés) ; chaussures d'une seule forme galbée (vélo à molette et cale, baskets à semelle épaisse,
+  bottes) ; short et pantalon qui ne débordent plus aux hanches ; tutu qui reste à plat quand il se penche ; sac à dos au milieu du dos ;
+  cape d'une couleur qui tranche sur le maillot ;
+- **les mains serrent le guidon** (`serrer` de `coureur.js`) : les doigts en deux morceaux se replient en trois phalanges, le pouce
+  passe dessous, et la main tourne sur elle-même selon la prise : chaque prise du vélo dit où regarde le dos de la main
+  (`userData.dos`, `dosMains` de velopop.js : dessus sur un guidon plat, dehors sur des cocottes ou des cornes) ;
+- **le vélo modulable** (`velopop.js`, deux nouvelles pièces, le vestiaire les montre tout seul) :
+  - « Position » (Allongée, Sportive = le vélo d'avant, Droite) : bagues et potence (`cockpit`) ; le coureur s'y penche tout seul ;
+    le chopper ne bouge qu'à moitié ;
+  - « Largeur des pneus » (Fins, Mixtes, Larges) : le pneu grossit vers l'intérieur (même diamètre, le coureur ne bouge pas), la
+    jante rétrécit, les crampons passent sur trois rangs ; la fourche, les bases et les haubans s'écartent juste assez
+    (`degager` : ils contournent la vraie forme du pneu), les bases s'allongent et le plateau s'écarte pour ne jamais se toucher ;
+  - un cadre « Tout-terrain » : tube horizontal plongeant, tubes plus gros, fourche suspendue (fourreaux clairs, jambes sombres) ;
+  - sonnette, trompe et rubans posés sur la vraie ligne de chaque guidon (`guidonLigne`, `barreEn`), rubans au bout du guidon ;
+    panier devant le compteur, jamais sur le pneu ni sous les mains ; fanion qui penche en arrière (il coupait le dos du coureur) ;
+  - **le contrôle** (`contacts`, `userData.contacts`, `__mesures.contacts` du banc) : aucun tube ne touche un pneu ni le plateau,
+    sur les 144 vélos (4 cadres × 3 largeurs × 4 guidons × 3 positions, tous les petits plus) ; il a trouvé que le col de cygne
+    traversait la roue avant de 2 à 3 cm et que les bases frôlaient le pneu : corrigés ;
+- **banc** : planches `planche-velo-cadres`, `-guidons`, `-extras`, `-danse` (vues `veloprofil`, `pneuar`, `veloav`, `cockpitnu`,
+  `mainsface`, `profilg`, `mainav`, `mainext`) ; 0 défaut du coureur sur tout le banc ;
+- **coût** : coureur par défaut 14 548 triangles, vélo par défaut 8 708 (6 772 avant : bases qui contournent, serrage de potence,
+  pattes) ; au-dessus des 15 000 : casque de football (16 564), costume (15 576), cape (15 280), sac (15 208), baskets (15 060) ;
+- **reste** : mesure sur l'écran du vélo ; alléger ces cinq pièces ; mains encore un peu « pavés » de près.
 
 ### Lot 3 — Une architecture qui a de la gueule (Opus 5.5, effort très élevé)
 Aujourd'hui, un bâtiment est un cube percé de fenêtres. À la place, **un kit de façades** : un bâtiment s'assemble par étages, et

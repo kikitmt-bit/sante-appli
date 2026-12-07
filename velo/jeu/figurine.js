@@ -326,7 +326,7 @@ window.Figurine = (function () {
         : longG ? [[0, rc, rc, peau], [.62, rc - (rc - rd) * .62, rc - (rc - rd) * .62, peau], [.62, rd + .01, rd + .01, colG], [1, rd + .006, rd + .006, colG]]
         : [[0, rc, rc, peau], [1, rd, rd, peau]];
       A.mettre(fuseau(co, po, F, anneauxA), null, "lowerarm_" + c);
-      main(A, f, c, s, po, M1, M3, P("index_01_" + c), P("pinky_01_" + c), P("thumb_01_" + c), P("thumb_03_" + c));
+      main(A, f, c, s, po, M1, M3, P("index_01_" + c), P("pinky_01_" + c), P("thumb_01_" + c), P("thumb_03_" + c), P("middle_02_" + c));
     }
 
     /* les jambes */
@@ -393,7 +393,7 @@ window.Figurine = (function () {
 
 
   /* ---------- la main : un gant (paume, bloc des doigts, pouce), qui suit les os des doigts ---------- */
-  function main(A, f, c, s, po, M1, M3, I1, P1, T1, T3) {
+  function main(A, f, c, s, po, M1, M3, I1, P1, T1, T3, M2) {
     const d = M1.clone().sub(po), lat = I1.clone().sub(P1).normalize(), ax = d.clone().normalize(), nrm = ax.clone().cross(lat).normalize();
     const cadre = (C, X, Y, Z) => new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(C);
     const gant = f.gants, peau = f.peau, colG = f.gants_couleur, X = lat.clone().cross(nrm).normalize().multiplyScalar(-1);   // X ≈ en travers, Y = le long, Z = dos de la main
@@ -407,7 +407,10 @@ window.Figurine = (function () {
     A.mettre(placer(pave(.098, d.length() + .035, .048, .018), cadre(po.clone().addScaledVector(ax, d.length() * .55), Xmain, Ymain, dos)), cPaume, "hand_" + c);
     if (gant === "mitaines") A.mettre(placer(pave(.06, .02, .01, .004), cadre(po.clone().addScaledVector(ax, d.length() * .45).addScaledVector(dos, .025), Xmain, Ymain, dos)), eclaircir(colG, .25), "hand_" + c);   // le scratch du dos
     const dd = M3.clone().sub(M1).normalize(), Xd = dd.clone().cross(dos).normalize(), dosD = Xd.clone().cross(dd).normalize();
-    A.mettre(placer(pave(.094, .1, .04, .016), cadre(M1.clone().addScaledVector(dd, .045), Xd, dd, dosD)), cDoigts, "middle_01_" + c);
+    // les doigts en deux morceaux (8/12) : la première phalange suit middle_01, le reste middle_02 ; ils se replient sur le guidon (Coureur : serrer)
+    const l1 = M2.clone().sub(M1).dot(dd), d1 = l1 + .016, d2 = .1 - l1 + .004;
+    A.mettre(placer(pave(.094, d1, .04, .016), cadre(M1.clone().addScaledVector(dd, -.005 + d1 / 2), Xd, dd, dosD)), cDoigts, "middle_01_" + c);
+    A.mettre(placer(pave(.09, d2, .036, .015), cadre(M1.clone().addScaledVector(dd, l1 - .006 + d2 / 2), Xd, dd, dosD)), cDoigts, "middle_02_" + c);
     if (gant === "mitaines") A.mettre(placer(pave(.098, .026, .044, .01), cadre(M1.clone().addScaledVector(dd, .005), Xd, dd, dosD)), colG, "middle_01_" + c);   // le bout de mitaine
     const tb = T3.clone().sub(T1).normalize();
     A.mettre(fuseau(T1, T3.clone().addScaledVector(tb, .02), dos, [[0, .022, .022, gant === "aucun" ? peau : gant === "longs" ? colG : peau], [1, .019, .019, gant === "longs" ? colG : peau]], 6), null, "thumb_01_" + c);
@@ -735,7 +738,7 @@ window.Figurine = (function () {
     const pts = h.aContenir(BORD.foot, .013, [...h.oreilles, ...[56, 64, 75, 90, 110].flatMap(l => [[l, -28, .03], [-l, -28, .03], [l, -42, .03], [-l, -42, .03], [l, -52, .028], [-l, -52, .028]])]);
     const S = Gb.coque({ m: 2.2, A: 1, B: .97, Cz: 1.14, decal: V(0, .008, -.012), mult: (lon, lat) => 1 + .05 * lis(110, 180, Math.abs(lon)) * lis(4, 36, -lat) }, pts, h.dessous);
     const bord = courbe([[0, 17], [34, 16], [46, 10], [52, -8], [56, -30], [61, -48], [76, -56], [115, -46], [180, -35]]);
-    h.dome(S, bord, { col: cF, colBord: mousse, nv: 16 });
+    h.dome(S, bord, { col: cF, colBord: mousse, nv: 11, nu: 40 });
     const surS = (lon, lat, e) => S(lon, lat, e);
     // un ovale posé sur la coque (aérations, pressions…)
     const ovaleS = (lc, bc, rw, rh, eps, col, nom) => { const hh = u => rh * Math.sqrt(Math.max(0, 1 - Math.pow((u - lc) / rw, 2)));

@@ -63,6 +63,23 @@ def catalogue():
     return p
 
 
+# le vélo modulable (8/12) : chaque cadre avec chaque largeur de pneus, chaque guidon dans chaque position (avec le coureur), les petits plus
+CADRES, LARGEURS, GUIDONS, POSITIONS = ["route", "ville", "bmx", "vtt"], ["route", "chemin", "vtt"], ["cintre", "plat", "cornes", "chopper"], ["course", "sport", "droite"]
+
+
+def velos():
+    p = []
+    for c in CADRES:
+        for l in LARGEURS:
+            p.append((f"velo-cadre-{c}-{l}", f"vues=veloprofil,pneuar,veloav&case=300x300&cols=3&cadre={c}&largeur={l}&pneus=crampons&titre_veloprofil={c}+{l}"))
+    for g in GUIDONS:
+        for po in POSITIONS:
+            p.append((f"velo-guidon-{g}-{po}", f"vues=profilg,mainsface,cockpitnu,maindessus&case=300x300&cols=4&guidon={g}&position={po}&extras=bidon,sonnette,klaxon,rubans&titre_profilg={g}+{po}"))
+        p.append((f"velo-extras-{g}", f"vues=tq,cockpitnu,veloprofil,dos&case=300x300&cols=4&guidon={g}&extras=bidon,sonnette,klaxon,rubans,panier,fanion&titre_tq={g}"))
+        p.append((f"velo-danse-{g}", f"vues=profilg,mainsface,dos,tq&case=300x300&cols=4&guidon={g}&pose=danse&phase=60&titre_profilg={g}+danse"))
+    return p
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("etiquette")
@@ -77,7 +94,7 @@ def main():
     with sync_playwright() as pw:
         nav = pw.chromium.launch(channel="chrome", headless=True, args=["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist"])
         pg = nav.new_page(viewport={"width": 1400, "height": 1000})
-        for nom, q in planches() + catalogue():
+        for nom, q in planches() + catalogue() + velos():
             if seul and not any(nom.startswith(s) for s in seul):
                 continue
             pg.goto(f"http://127.0.0.1:{a.port}/velo/essais/banc/?{q}")
@@ -100,6 +117,14 @@ def main():
             for i, im in enumerate(imgs):
                 out.paste(im, (0, i * h))
             out.save(sortie / f"catalogue-{k}.png")
+    for nom, motif in (("velo-cadres", "velo-cadre-"), ("velo-guidons", "velo-guidon-"), ("velo-extras", "velo-extras-"), ("velo-danse", "velo-danse-")):   # une planche par famille
+        imgs = [Image.open(f) for f in sorted(sortie.glob(motif + "*.png"))]
+        if imgs:
+            w, h = imgs[0].size
+            out = Image.new("RGB", (w, h * len(imgs)))
+            for i, im in enumerate(imgs):
+                out.paste(im, (0, i * h))
+            out.save(sortie / f"planche-{nom}.png")
     for pose in ("assis", "danse"):  # le tour de pédale : une planche et un GIF
         imgs = [Image.open(f) for f in sorted(sortie.glob(f"tour-{pose}-*.png"))]
         if imgs:

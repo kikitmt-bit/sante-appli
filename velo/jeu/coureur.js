@@ -36,6 +36,26 @@ window.Coureur = (function () {
     _q.setFromAxisAngle(axe, angle); quat(os, _qw); quat(os.parent, _qp);
     os.quaternion.copy(_qp.invert().multiply(_q.multiply(_qw))); os.updateMatrixWorld(true);
   }
+  /* (8/12, lot 2b) les mains serrent le guidon : chaque doigt se replie en trois phalanges autour de la barre (vers la paume, d'après
+     le haut du vélo), le pouce passe dessous. Appelé après que la main vise sa prise : la pose de repos est remise à chaque image. */
+  const SERRE = [[1, 1.0], [2, 1.1], [3, .55]], _qd = new THREE.Quaternion();
+  function serrer(os, vo, c, s, haut) {
+    if (!os["index_01_" + c]) return;
+    const main = os["hand_" + c], sgc = c === "l" ? -1 : 1;
+    const ax = pos(os["middle_01_" + c]).sub(pos(main)).normalize(), L = () => pos(os["index_01_" + c]).sub(pos(os["pinky_01_" + c])).normalize();
+    // 1. la main tourne sur elle-même pour que son dos regarde où le guidon le veut (dessus pour une barre, dehors sur les cocottes) :
+    //    chaque prise du vélo porte ce « dos » (userData.dos, repère du vélo, il tourne avec le guidon) ; sans lui, la main ne tourne pas
+    const D = new THREE.Vector3(); let n = 0;
+    for (const m of MAINS) { const b = vo[(m === "cocottes" ? "cocotte" : m === "haut" ? "cintre" : "bas") + "_" + c], w = s[m];
+      if (w > .001 && b && b.userData.dos) { D.addScaledVector(new THREE.Vector3(...b.userData.dos).applyQuaternion(quat(b, _qd)), w); n += w; } }
+    if (n > 0) { D.addScaledVector(ax, -D.dot(ax)); if (D.lengthSq() > 1e-6) { D.normalize();
+      const B = ax.clone().cross(L()).multiplyScalar(sgc).normalize(), ang = Math.atan2(B.clone().cross(D).dot(ax), B.dot(D)); tournerMonde(main, ax, ang); } }
+    // 2. les doigts se replient vers la paume (à l'opposé du dos), en trois phalanges ; le pouce passe dessous
+    const Lm = L(), B = ax.clone().cross(Lm).multiplyScalar(sgc).normalize(), sg = Math.sign(Lm.clone().cross(ax).dot(B)) || 1;
+    for (const d of ["index", "middle", "ring", "pinky"]) for (const [k, a] of SERRE) { const o = os[d + "_0" + k + "_" + c]; if (o) tournerMonde(o, Lm, -sg * a); }
+    const t1 = os["thumb_01_" + c];
+    if (t1 && os["thumb_03_" + c]) { const t = pos(os["thumb_03_" + c]).sub(pos(t1)); tournerMonde(t1, ax, (ax.clone().cross(t).dot(B) > 0 ? -1 : 1) * .6); }
+  }
   function deuxOs(haut, milieu, bout, cible, pole) {   // la jambe ou le bras : le genou (coude) placé pour que le bout touche la cible
     const H = pos(haut), L1 = H.distanceTo(pos(milieu)), L2 = pos(milieu).distanceTo(pos(bout));
     const v = cible.clone().sub(H), d = Math.min(v.length(), (L1 + L2) * .999), dir = v.normalize();
@@ -394,6 +414,7 @@ window.Coureur = (function () {
           : m === "haut" ? pos(vo["cintre_" + c]).add(devant.clone().multiplyScalar(.06)).add(haut.clone().multiplyScalar(-.03))
           : pos(vo["bas_" + c]).add(devant.clone().multiplyScalar(.07))).multiplyScalar(s[m]));
         if (os["middle_01_" + c]) aligner(os["hand_" + c], os["middle_01_" + c], prise.multiplyScalar(1 / (s.cocottes + s.haut + s.bas)));
+        serrer(os, vo, c, s, haut);
       }
     }
   }
