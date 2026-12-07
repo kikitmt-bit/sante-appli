@@ -25,6 +25,8 @@ Sur six changements de cadre, les compteurs du renderer passent de 43 à 143 gé
 
 À pose et caméra fixes, l'empreinte de l'image complète vaut `695b751a` avant et après. Sur la branche, le dessin synchronisé prend 12,3 ms en médiane à la qualité retenue, 2,4 ms à demi-résolution avec MSAA et 2,9 ms à pleine résolution sans MSAA. Dans un habillage de 223 ms, la soudure des sommets en prend 131.
 
+**Contrôle avec le circuit entièrement prêt avant d'ouvrir.** Sur ce PC, main tourne alors déjà à 60 FPS en rotation (p95 de 18,2 ms). La branche tourne au plafond du mode léger, 30 FPS (p95 de 33,7 ms). Aucun des deux parcours ne dépasse 50 ms pendant la rotation. Ce contrôle situe les fortes saccades reproduites sur PC pendant la préparation du circuit. L'ouverture passe de 533 à 525 ms dans ce cas. Les médianes avant/après sont de 257/228 ms pour la couleur, 240/220 ms pour le haut et 250/284 ms pour le cadre. Le gain sur le cadre dépend donc de l'état de la route à l'ouverture.
+
 ## Première référence conservée sur PC (`0d12082`)
 
 Edge Windows, onglet au premier plan, circuit « La boucle des Quais », paramètres `?machine=velo&leger=1`, vitre WebGL de 461 × 285 pixels, ratio 1 et MSAA 4 échantillons. Page générée avec les dépendances disponibles localement et un compte d'essai. Ouverture dès que le coureur est prêt, pendant la préparation du circuit. Une série par version. Les intervalles sont mesurés à la fin des appels de rendu de la vitrine. Les délais vont du clic à la soumission de la première image contenant la bonne tenue et le bon cadre. La présentation physique par la dalle reste à mesurer.
