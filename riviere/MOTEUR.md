@@ -1375,7 +1375,8 @@ Une recette n'a donc plus à décaler ses détails à la main, mais un objet neu
   dans la passe du héros net (`herosAPart`, seulement si `NET.actif`, sinon il disparaîtrait de la passe du monde).
 - **L'ombre** : `ombreCoureur` dessine la silhouette (coureur + vélo, en blanc) vue du soleil dans une image de 128 × 128
   (caméra orthographique de 3,6 m), posée au sol sur un plan transparent, adoucie (flou 3 × 3) ; force comme `effets.js` (nuit,
-  couvert, pluie, brume, abri) ; l'ellipse de monture.js est éteinte (`OMBRE_U.uOmbre.x = 0`). `?ombre=0` = plus d'ombre.
+  couvert, pluie, brume, abri) ; l'ellipse de monture.js est éteinte (`OMBRE_U.uOmbre.x = 0`). **Éteinte depuis le lot 2e** (Kiki, 8/12 :
+  rien d'autre n'a d'ombre, et chaque image compte sur le vélo) : plus aucune ombre sous le coureur ; `?ombre=1` la rend (`OMBRE_ACTIVE`).
 - **Le fantôme** : `fantomeCoureur`, une copie (SkeletonUtils) en blanc bleuté translucide, qui recopie la pose du coureur à
   chaque image et la place de `FANTOME_VELO.g`.
 - **Le vestiaire** (`jeu/vestiaire.js`) : la vignette du compagnon du menu devient « Ton coureur » ; « Le coureur » (pièces de

@@ -4,7 +4,7 @@
    d'œil…). Ces fichiers ne sont pas dans la page : ils sont chargés à part (/velo/jeu/, et le squelette /velo/modeles/grimpeur.glb), pendant
    que le monde se construit. Tant qu'ils ne sont pas là (ou s'ils ne viennent pas), l'ancien dresseur roule à sa place.
    Ils sont éclairés comme le monde : le même matériau (MAT_MONDE de rendu.js, « uni » : la lumière en paliers, la brume, la nuit), et une
-   version qui suit les os pour le corps. Leur ombre : la vraie silhouette du vélo et du coureur, vue du soleil (ombreCoureur, plus bas).
+   version qui suit les os pour le corps. Leur ombre (la vraie silhouette vue du soleil, ombreCoureur) est éteinte depuis le lot 2e (?ombre=1).
    Ta fiche (habits, vélo) : gardée sur l'appareil (pathetico_coureur, pathetico_velo), choisie au vestiaire du menu (jeu/vestiaire.js).
    ?coureur=0 : l'ancien dresseur. */
 const COUREUR = {etat: "", e: null, g: null, ombre: null, roll: 0, fichier: null, essai: 0};
@@ -107,8 +107,10 @@ function poserCoureur(t, dt, S, e) {
     braquet: J.braquet, nBraquets: J.n, fete: J.fete, salut: J.salut, regard: J.regard,
     virage: e.roule ? -VELO.incl : 0, virageProche: proche - Math.abs(VELO.incl) * .5, choc: VELO.choc || 0, cahots: sf === "paves" ? .6 : sf === "terre" ? .45 : .08});
   g.updateMatrixWorld(true);
-  if (OMBRE_U && PARAMS.get("ombre") !== "0") OMBRE_U.uOmbre.value.x = 0;   // plus l'ellipse du vélo de Pathetico (surfaces.js) : sa vraie ombre à la place
-  ombreCoureur(g);
+  // (lot 2e, Kiki, 8/12 : « tous les autres éléments n'ont pas d'ombre, ça fait bizarre », et il était à 25 images/s au lieu de 29) : plus
+  // aucune ombre sous le coureur, ni sa vraie silhouette ni l'ellipse de surfaces.js ; ?ombre=1 la rend (pour comparer)
+  if (OMBRE_U) OMBRE_U.uOmbre.value.x = 0;
+  if (OMBRE_ACTIVE) ombreCoureur(g);
 }
 /* (lot 2d) ce que le coureur sait de TOI : la vitesse engagée (avec le vrai vélo : la tienne ; sans : celle d'un cycliste qui garde ~85 tr/min),
    l'effort (avec les watts : comparés à ton effort habituel, JAMBES.pref ; sans : la pente et les relances), la danseuse (avec les watts : quand tu
@@ -149,9 +151,8 @@ function coureurSuitTes(dt, S, e, v, pente) {
 }
 /* l'ombre (7/12, Kiki : « jamais une forme inventée ») : la vraie silhouette, rendue vue du soleil dans une petite image (128 × 128, ~3,6 m de
    côté), posée au sol sous le coureur, adoucie. Sans soleil (nuit, grotte) : rien. */
-const OMBRE_C = {cam: null, cible: null, plan: null, mat: null, noir: null, taille: 3.6};
+const OMBRE_C = {cam: null, cible: null, plan: null, mat: null, noir: null, taille: 3.6}, OMBRE_ACTIVE = PARAMS.get("ombre") === "1";
 function ombreCoureur(g) {
-  if (PARAMS.get("ombre") === "0") return;
   if (!OMBRE_C.cible) {
     OMBRE_C.cible = new THREE.WebGLRenderTarget(128, 128, {minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true});
     OMBRE_C.cam = new THREE.OrthographicCamera(-OMBRE_C.taille / 2, OMBRE_C.taille / 2, OMBRE_C.taille / 2, -OMBRE_C.taille / 2, .1, 20);

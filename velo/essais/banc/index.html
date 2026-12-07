@@ -121,7 +121,7 @@ function dessiner() {
   legende.innerHTML = "";
   VUES.forEach((n, k) => {
     let v = VUE[n] || VUE.dos;
-    if (n === "cam" && P.get("cam")) { const a = P.get("cam").split(",").map(Number); v = { p: a.slice(0, 3), c: a.slice(3, 6), fov: a[6] || 30, nu: P.has("nu") }; }   // une caméra libre (contrôle)
+    if (/^cam\d*$/.test(n) && P.get(n)) { const a = P.get(n).split(",").map(Number); v = { p: a.slice(0, 3), c: a.slice(3, 6), fov: a[6] || 30, nu: P.has("nu") }; }   // une caméra libre (contrôle)
     const x = (k % COLS) * CW, y = Math.floor(k / COLS) * CH, yGL = (LIGNES - 1 - Math.floor(k / COLS)) * CH;
     renderer.setViewport(x, yGL, CW, CH); renderer.setScissor(x, yGL, CW, CH);
     const o = v.os ? new THREE.Vector3().setFromMatrixPosition(EQ.os[v.os].matrixWorld) : new THREE.Vector3();

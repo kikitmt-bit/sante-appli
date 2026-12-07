@@ -24,9 +24,9 @@ window.Figurine = (function () {
     yeux: { nom: "Yeux", choix: { points: "Points", ovales: "Ovales", grands: "Grands yeux BD", mi: "Mi-clos" } },
     iris: { nom: "Couleur des yeux", couleurs: ["#3A2A1E", "#3A78C8", "#3E9A5A", "#8A5A2E", "#7A4AC8"] },
     bouche: { nom: "Bouche", choix: { sourire: "Sourire", dents: "Grand sourire", o: "Oh !", neutre: "Sérieux" } },
-    coiffure: { nom: "Coiffure", choix: { rase: "Rasé", courte: "Courte", meche: "Mèche", crete: "Crête", queue: "Queue de cheval", afro: "Afro", longue: "Longue" } },
+    coiffure: { nom: "Coiffure", choix: { rase: "Rasé", courte: "Courte", meche: "Mèche", crete: "Crête", queue: "Queue de cheval", afro: "Afro", longue: "Carré" } },   // (lot 2e) l'identifiant « longue » est gardé (choix sur l'appareil) : c'est maintenant un carré
     cheveux: { nom: "Cheveux", couleurs: ["#2A1E18", "#6A4228", "#B87A3A", "#E8C060", "#C8442E", "#E8E4DC", "#3A7AE0", "#E85AA0"] },
-    barbe: { nom: "Barbe", choix: { aucune: "Aucune", courte: "Courte", moustache: "Moustache", longue: "Longue" } },
+    barbe: { nom: "Barbe", choix: { aucune: "Aucune", courte: "Courte", moustache: "Moustache", longue: "Carré" } },   // (lot 2e) l'identifiant « longue » est gardé (choix sur l'appareil) : c'est maintenant un carré
     tete: { nom: "Sur la tête", choix: { route: "Casque de route", aero: "Casque aéro", foot: "Casque de foot US", casquette: "Casquette", bonnet: "Bonnet à pompon", viking: "Viking", couronne: "Couronne", aucun: "Rien" } },
     lunettes: { nom: "Lunettes", choix: { aucune: "Aucune", sport: "De sport", rondes: "Rondes", etoiles: "Étoiles" } },
     haut: { nom: "Haut", choix: { maillot: "Maillot", long: "Manches longues", foot: "Maillot de foot US", hawai: "Chemise hawaïenne", costume: "Costume" } },
@@ -522,7 +522,9 @@ window.Figurine = (function () {
      oreilles lon ±90 lat -2, ligne des cheveux lat 31 devant. Les cheveux ont une épaisseur en chaque point ; tout ce qui va sur la
      tête se pose AU-DESSUS (casque, couronne), d'où « eps » = l'épaisseur des cheveux dessous + une marge. */
   const LIGNE = { normale: courbe([[0, 31], [40, 26], [70, 17], [95, 14.5], [120, -8], [150, -30], [180, -38]]),
-    longue: courbe([[0, 31], [40, 26], [70, 15], [92, -40], [180, -52]]),
+    // (lot 2e, Kiki : les cheveux longs « buggés sur l'arrière », ils touchaient les vêtements) : un carré, coupé net à la mâchoire sur
+    // les côtés et à la nuque derrière ; il couvre les oreilles et ne descend jamais jusqu'au col
+    longue: courbe([[0, 31], [40, 26], [66, 14], [80, -18], [100, -27], [140, -34], [180, -37]]),
     afro: courbe([[0, 31], [40, 26], [70, 12], [92, -10], [130, -30], [180, -40]]),
     // (7/12, lot 2b) deux coiffures qui se reconnaissent de dos, même sous un casque : la courte dégagée (pattes devant l'oreille,
     // tour d'oreille net, nuque courte et fine) ; la mèche longue (elle couvre la nuque jusqu'au col et dépasse du casque en épis)
@@ -553,7 +555,9 @@ window.Figurine = (function () {
         return .014 + .012 * lis(20, 75, lat) + 1.6 * meches(lon, lat) + .045 * Math.exp(-Math.pow((lon - 22) / 34, 2)) * lis(22, 40, lat) * (1 - lis(62, 90, lat))
           + (.016 + .01 * epis(lon, 24)) * lis(105, 160, a) * (1 - lis(-34, 2, lat)); }   // la nuque : les cheveux longs s'écartent en épis
       case "afro": { const l = LIGNE.afro(Math.abs(lon)); return .012 + (.068 + .02 * lis(10, 70, lat)) * Math.pow(lis(l, l + 34, lat), .7); }
-      default: return .012 + .01 * lis(20, 75, lat) + meches(lon, lat);   // courte, queue, longue
+      case "longue": { const a = Math.abs(lon);   // le carré : du volume en bas, arrondi vers l'intérieur juste au bord (une coupe au bol)
+        return .013 + .008 * lis(20, 75, lat) + meches(lon, lat) + .016 * lis(55, 95, a) * (1 - lis(-25, 15, lat)); }
+      default: return .012 + .01 * lis(20, 75, lat) + meches(lon, lat);   // courte, queue
     }
   }
   // des mèches peignées vers l'arrière : de petites crêtes qui partent du front (le cel shading les fait lire)
@@ -629,11 +633,6 @@ window.Figurine = (function () {
       const pts = Array.from({ length: 8 }, (_, k) => ({ p: B(k / 7), n: V(1, 0, 0), os: "head" }));
       mettre(balayer(pts, Gb.ROND(.036, 7), cc, k => [1, 1.15, 1.2, 1.1, .95, .75, .5, .25][k]), "queue", { enfonce: true });
       mettre(balayer([{ p: B(.07), n: V(1, 0, 0), os: "head" }, { p: B(.15), n: V(1, 0, 0), os: "head" }], Gb.ROND(.044, 7), f.couleurs[0]), "elastique", { enfonce: true });
-    }
-    if (cv.longue) {   // les cheveux longs : un rideau épais qui tombe de la nuque, du bas de la calotte
-      const fR = (lon, t, ep) => { const top = T(lon, -48, epsCheveux(cv, lon, -48) - .004), h = V(top.n.x, 0, top.n.z).normalize();
-        return { p: top.p.clone().add(V(0, -.15 * t, 0)).addScaledVector(h, .025 * t + ep), n: h, os: "head" }; };
-      plaque(A, fR, { u0: 95, u1: 265, nu: 14, haut: 0, bas: 1, nv: 3, ep: .007, col: cc }, "rideau", "libre");
     }
     couvreChef(A, f, cv);
     lunettes(A, f);

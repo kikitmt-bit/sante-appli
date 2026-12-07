@@ -210,6 +210,33 @@ Kiki, 8/12, après le lot 2c : « tu peux enchaîner les 4 chantiers » (mesure 
   le maillot et l'écrasement des pneus sont discrets ; certaines tenues lourdes ensemble (chemise hawaïenne + casque viking + cape +
   short) dépassent 15 000 triangles de près (déjà avant ce lot) ; rien mesuré sur l'écran du vélo.
 
+### Lot 2e — Moins mais mieux : selles, carré, ni câbles ni ombre (Opus 5.5)
+Kiki, 8/12, après son essai sur le vélo (lots 2c et 2d dans `main`) : câbles de frein invisibles, coûteux et pas beaux ; selles
+« pas très belles et buggées » (pas la forme d'une selle, le coureur rentre dedans, ressorts à côté ; les fantaisies buggées) ; cheveux
+longs buggés derrière, ils touchent les vêtements ; l'ombre du vélo fait bizarre (rien d'autre n'a d'ombre) ; 25 images/s au lieu de 29.
+
+**Fait (8/12, branche `pathetico-2e`, partie de `main` ; pas fusionnée)** :
+- **plus de câbles** (`velopop.js`) : ni frein ni dérailleur ; leviers, freins et dérailleurs restent ;
+- **plus d'ombre sous le coureur** (`contenu/montures/figurine.js`) : ni sa silhouette vue du soleil (une passe de dessin en moins à
+  chaque image) ni l'ellipse de surfaces.js ; `?ombre=1` la rend pour comparer (`OMBRE_ACTIVE`) ;
+- **deux selles refaites, les autres retirées** : une vraie coque tirée d'un plan vu de dessus (`coque` : largeur, dessus, dessous le
+  long de la selle, bouts arrondis et fermés), le dessus à la couleur choisie, le dessous noir, et le dessus de l'assise à la même
+  hauteur pour toutes (`SELLE_DESSUS`), avancée de 3 cm (l'arrière ne dépasse plus des fesses) : la **selle de course** (longue,
+  fine, l'arrière un peu relevé, le nez étroit, deux rails sur le chariot) et la **selle à ressorts** (large, épaisse, deux ressorts en
+  spirale SOUS l'arrière, un fil d'acier du nez aux ressorts) ; la banane et la licorne retirées (une selle retirée gardée sur un
+  appareil devient la selle de course ; le vestiaire n'a pas bougé, il lit la liste) ;
+- **les cheveux longs deviennent un carré** (`figurine.js`, même identifiant `longue`, nommé « Carré ») : coupé à la mâchoire sur les
+  côtés et à la nuque derrière, du volume en bas, les oreilles couvertes ; il ne descend plus jusqu'au col ; sous un casque, il dépasse
+  sous le bord ;
+- **banc** : plusieurs caméras libres (`cam`, `cam2`, `cam3`…), planches `2e-selle-course(-noire)(-assis)`, `2e-selle-confort(-assis)`,
+  `2e-carre(-casque)` dans `velo/planches/banc/2e-apres/` (hors dépôt) ;
+- **contrôles** : 0 défaut sur toutes les pièces du coureur, 0 contact sur les 144 vélos, vu dans Pathetico (vestiaire : deux selles ;
+  course : pas d'ombre, aucune erreur) ; tests `test_pathetico`, `test_velo`, `test_regles` bons ;
+- **coût** : vélo par défaut 11 632 → **10 724** triangles (sans câbles, selle plus fine malgré sa vraie forme) ; avec la selle à ressorts
+  11 640 ; au-delà de 12 m 9 680 (avant 9 388 : les câbles étaient déjà cachés de loin, la vraie selle coûte un peu plus que l'ancien
+  ovale) ; le carré 11 168 triangles sans casque (avant, cheveux longs : 11 404) ; plus de passe d'ombre ;
+- **pas encore** : mesuré sur l'écran du vélo (images/s), vu par Kiki.
+
 ### Lot 3 — Une architecture qui a de la gueule (Opus 5.5, effort très élevé)
 Aujourd'hui, un bâtiment est un cube percé de fenêtres. À la place, **un kit de façades** : un bâtiment s'assemble par étages, et
 chaque étage tire ses pièces dans le style de la ville.

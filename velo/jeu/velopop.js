@@ -58,7 +58,7 @@ window.VeloPop = (function () {
     roues: { nom: "Roues", choix: { batons3: "Trois bâtons", branches5: "Cinq branches", pleine: "Lenticulaires", rayons: "Rayons", etoile: "Étoile" } },
     pneus: { nom: "Pneus", choix: { noir: "Noirs", creme: "Flancs crème", couleur: "De couleur", crampons: "À crampons" } },
     largeur: { nom: "Largeur des pneus", choix: { route: "Fins (route)", chemin: "Mixtes (chemin)", vtt: "Larges (VTT)" } },
-    selle: { nom: "Selle", choix: { course: "Course", confort: "À ressorts", banane: "Banane", licorne: "Licorne" } },
+    selle: { nom: "Selle", choix: { course: "Course", confort: "À ressorts" } },   // (lot 2e) la banane et la licorne retirées (Kiki : « buggées »)
     guidon: { nom: "Guidon", choix: { cintre: "Cintre de route", plat: "Plat", cornes: "Cornes de vache", chopper: "Chopper" } },
     position: { nom: "Position", choix: { course: "Allongée", sport: "Sportive", droite: "Droite" } },
     compteur: { nom: "Compteur", choix: { aucun: "Aucun", gps: "GPS", rond: "À aiguille", banane: "Une banane" } },
@@ -149,20 +149,45 @@ window.VeloPop = (function () {
     L.push([tubeG(st, P(...long(SELLE, D_SELLE, -.012)), .015), "#B9BFC8", "fort"]);
     L.push([boiteG(P(...long(SELLE, D_SELLE, -.012)), .05, .022, .07), "#3A3C44", "fort"]);   // le chariot : il serre les rails de la selle
   }
+  /* (lot 2e, Kiki, 8/12 : « elles n'ont pas la forme de selle », le coureur rentrait dedans, les ressorts étaient à côté) : une vraie coque,
+     tirée d'un plan vu de dessus (largeur, dessus, dessous le long de la selle, bouts arrondis) ; le dessus à la couleur de la selle, le
+     dessous en noir ; le dessus de l'assise toujours à la même hauteur (SELLE_DESSUS), quelle que soit la selle : le coureur ne bouge pas */
+  const SELLE_DESSUS = .026, SOUS_SELLE = "#2A2C33", RAILS = "#B9BFC8";
+  const fil = (L, pts, r) => { for (let i = 0; i < pts.length - 1; i++) L.push([tubeG(pts[i], pts[i + 1], r, r, 5), RAILS, "fort"]); };   // un fil d'acier (sans rotules : trop chères pour un fil si fin)
+  const interp = (T, V, t) => { let k = 0; while (k < T.length - 2 && t > T[k + 1]) k++; const a = (t - T[k]) / (T[k + 1] - T[k]); return V[k] + (V[k + 1] - V[k]) * Math.max(0, Math.min(1, a)); };
+  function coque(L, S0, plan, C) {
+    const { u0, u1, T, w, yt, yb, eb = .07, ef = .07 } = plan, N = 16, nt = 8, nb = 3, M = nt + nb, ell = x => Math.sqrt(Math.max(0, x * (2 - x)));
+    const ring = [];
+    for (let k = 0; k <= N; k++) {
+      const t = (1 - Math.cos(PI * k / N)) / 2, u = u0 + (u1 - u0) * t, W = k === 0 || k === N ? 0 : interp(T, w, t) * ell(Math.min(1, t / eb)) * ell(Math.min(1, (1 - t) / ef));   // les deux bouts fermés (largeur nulle : pas de fente)
+      const ht = interp(T, yt, t), hb = interp(T, yb, t), R = [];
+      for (let i = 0; i <= nt; i++) { const th = PI * i / nt; R.push(V3(W * Math.cos(th), hb + (ht - hb) * Math.pow(Math.sin(th), .35), u)); }
+      for (let i = 1; i < nb; i++) { const x = -W + 2 * W * i / nb; R.push(V3(x, hb + .004 * (W ? 1 - (x / W) ** 2 : 1), u)); }
+      ring.push(R.map(q => q.add(S0)));
+    }
+    const haut = [], bas = [];
+    for (let k = 0; k < N; k++) for (let i = 0; i < M; i++) {
+      const A = ring[k][i], B = ring[k][(i + 1) % M], Cc = ring[k + 1][(i + 1) % M], D = ring[k + 1][i];
+      (i < nt ? haut : bas).push(A, B, Cc, A, Cc, D);
+    }
+    const geo = pts => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pts.flatMap(q => [q.x, q.y, q.z]), 3)); return g; };
+    L.push([geo(haut), C, "fort"], [geo(bas), SOUS_SELLE, "fort"]);
+  }
   function selle(L, f, c) {
-    const S0 = P(SELLE[0], SELLE[1]), C = c.selle;
-    if (f.selle === "confort") {   // large, à ressorts
-      L.push([bouleG(S0.clone().add(V3(0, .02, -.02)), .12, 1.1, .32, 1.05, 2), C, "fort"], [bouleG(S0.clone().add(V3(0, .02, .1)), .06, .9, .3, 1.4, 1), C, "fort"]);
-      for (const s of [1, -1]) for (let k = 0; k < 4; k++) L.push([anneauG(S0.clone().add(V3(s * .06, -.025 - k * .018, -.07)), .018, .005, 8, 3).rotateY(PI / 2), "#B8BCC4", "fin"]);
-    } else if (f.selle === "banane") {   // la selle banane des vélos d'enfants, avec son dosseret
-      L.push([bouleG(S0.clone().add(V3(0, .02, -.08)), .2, .38, .2, 1, 2), C, "fort"], [tubeG(S0.clone().add(V3(0, 0, -.25)), S0.clone().add(V3(0, .3, -.33)), .012), "#C9CED6", "fin"],
-        [bouleG(S0.clone().add(V3(0, .3, -.33)), .02), "#C9CED6", "fin"]);
-    } else if (f.selle === "licorne") {   // une selle-licorne : la tête devant, la crinière, la corne dorée
-      L.push([bouleG(S0.clone().add(V3(0, .02, 0)), .14, .5, .25, 1, 2), "#FFFFFF", "fort"], [bouleG(S0.clone().add(V3(0, .1, .15)), .065, .8, 1, 1.3, 1), "#FFFFFF", "fort"],
-        [new THREE.ConeGeometry(.018, .11, 6).rotateX(.6).translate(S0.x, S0.y + .18, S0.z + .2), "#F2C230", "fort"]);
-      for (let k = 0; k < 4; k++) L.push([bouleG(S0.clone().add(V3(0, .1 - k * .02, .08 - k * .05)), .028, 1, 1, 1, 0), ["#E9579B", "#8A5CD0", "#2FA8B8", "#F2C230"][k], "fort"]);
-    } else {   // la selle de course : longue, fine
-      L.push([bouleG(S0.clone().add(V3(0, .012, .0)), .14, .44, .14, 1, 2), C, "fort"]);
+    const S0 = P(SELLE[0] + .03, SELLE[1]), C = c.selle, Y = SELLE_DESSUS, D = (u, v, x) => S0.clone().add(V3(x, v, u));   // avancée de 3 cm : l'arrière ne dépasse plus des fesses
+    if (f.selle === "confort") {   // la selle de ville : large, épaisse, deux ressorts en spirale sous l'arrière, un cadre en fil d'acier
+      coque(L, S0, { u0: -.125, u1: .125, T: [0, .15, .35, .55, .75, 1], w: [.092, .1, .088, .056, .036, .03], yt: [Y + .007, Y + .005, Y + .001, Y, Y, Y - .002], yb: [Y - .03, Y - .032, Y - .03, Y - .026, Y - .022, Y - .016], eb: .12, ef: .12  }, C);
+      const yBas = -.05, uR = -.072;
+      for (const s of [1, -1]) {
+        const xr = s * .052, pts = [], tours = 3.5, n = 28, h0 = Y - .03;
+        for (let k = 0; k <= n; k++) { const a = 2 * PI * tours * k / n; pts.push(D(uR + .013 * Math.sin(a), h0 + (yBas - h0) * k / n, xr + .013 * Math.cos(a))); }
+        for (let k = 0; k < n; k++) L.push([tubeG(pts[k], pts[k + 1], .0024, .0024, 4), RAILS, "fort"]);
+        fil(L, [D(.1, Y - .02, s * .012), D(.04, -.012, s * .022), D(-.02, -.02, s * .036), D(uR, yBas, xr)], .003);   // le fil d'acier, du nez aux ressorts, serré par le chariot
+      }
+      L.push([tubeG(D(uR, yBas, .052), D(uR, yBas, -.052), .003, .003, 5), RAILS, "fort"]);   // la barre qui tient le bas des ressorts
+    } else {   // la selle de course : longue, fine, l'arrière un peu relevé, le nez étroit, deux rails dessous
+      coque(L, S0, { u0: -.115, u1: .155, T: [0, .1, .25, .45, .6, .8, 1], w: [.068, .07, .064, .04, .026, .021, .017], yt: [Y + .008, Y + .004, Y, Y - .002, Y - .002, Y - .002, Y - .004], yb: [Y - .03, Y - .032, Y - .03, Y - .026, Y - .022, Y - .02, Y - .016], eb: .07, ef: .08  }, C);
+      for (const s of [1, -1]) fil(L, [D(-.085, Y - .028, s * .028), D(-.05, -.008, s * .022), D(.06, -.006, s * .018), D(.13, Y - .018, s * .007)], .0032);
     }
   }
   /* la ligne du guidon, d'un côté (s = 1 : à gauche du coureur), du milieu vers le bout : elle sert à le dessiner, à poser la sonnette,
@@ -449,48 +474,8 @@ window.VeloPop = (function () {
     }
     return fin;
   }
-  // une gaine : une courbe douce par ces points, qui contourne les pneus, en tubes fins sans rotules
-  function gaine(L, pts, n = 12) { const c0 = courbe(pts, n), q = degager(c0, .003, .006) || c0;
-    for (let i = 0; i < q.length - 1; i++) L.push([tubeG(q[i], q[i + 1], .0028, .0028, 4), "#1C1C22", "fin", "detail"]); }   // (lot 2d) « detail » : caché de loin
-  /* les câbles : du levier droit au frein avant, du levier gauche au frein arrière, et du levier droit au dérailleur ; ce qui est sur le guidon
-     (os « direction ») passe devant la douille puis le cadre prend le relais (le long du tube horizontal, ou du tube oblique et des bases) */
-  function cables(Lv, Ld, f, lev, fin, der) {
-    nom("cables");
-    const hh = P(...HT_HAUT), av = V3(0, -Math.cos(73 * PI / 180) * 0 + 0, 0), u = hh.z, w = hh.y;
-    const devantDouille = x => P(u + .05, w - .03, x), stJ = f.cadre === "vtt" ? long(BB, D_SELLE, .42) : ST_HAUT, rT = f.cadre === "bmx" ? .034 : f.cadre === "vtt" ? .031 : .027;
-    const sortie = s => { const a = lev[s]; return f.guidon === "cintre" ? [a, a.clone().add(V3(0, -.03, .05))] : [a, a.clone().add(V3(0, .025, .03))]; };
-    // l'avant : tout sur le guidon (la direction)
-    const fa = fin.av, ac = angleUV(AV, long(HB, D_DIR, .016));
-    if (disques(f)) gaine(Ld, [...sortie(-1), devantDouille(-.012), P(...long(HB, D_DIR, .03), .02).add(V3(0, 0, .05)), P(...AV).addScaledVector(dUV(ac), .26).add(V3(EC.fAxe + .022, 0, 0)), P(...AV).addScaledVector(dUV(ac), .15).add(V3(EC.fAxe + .02, 0, 0)), fa], 16);
-    else gaine(Ld, [...sortie(-1), devantDouille(-.012), P(...long(HB, D_DIR, .02), 0).add(V3(0, .02, .06)), fa], 12);
-    // l'arrière : sur le guidon jusqu'au côté gauche de la douille, puis le long du cadre
-    gaine(Ld, [...sortie(1), devantDouille(.02), P(u + .01, w - .045, .03)], 8);
-    const D0 = long(HT_HAUT, D_DIR, .11), ARp = P(...AR), stp = long(stJ, D_SELLE, -.04);
-    let chemin;
-    if (f.cadre !== "ville") {   // sous le tube horizontal, puis le long du hauban gauche
-      const t0 = P(...long(HT_HAUT, D_DIR, .05)), t1 = P(...stJ), dn = V3(0, -(rT * .9 + .006), 0);
-      chemin = [P(u + .01, w - .045, .03), t0.clone().add(dn).add(V3(.01, 0, 0)), t0.clone().lerp(t1, .5).add(dn).add(V3(.008, 0, 0)), t1.clone().add(dn).add(V3(.012, 0, -.03))];
-      const hx = t => EC.axeAr + (.016 - EC.axeAr) * t, hp = t => P(...stp).lerp(ARp, t).add(V3(0, 0, .0));
-      if (disques(f)) chemin.push(...[.8, .55, .25].map(t => hp(1 - t).add(V3(hx(1 - t) + .02, 0, 0))), fin.ar);
-      else chemin.push(hp(1 - .55).add(V3(hx(.45) + .02, 0, 0)), fin.ar);
-    } else {   // le col de cygne : le long du grand tube jusqu'au boîtier, puis la base gauche (et le hauban pour l'étrier)
-      const g = courbe([P(...long(HT_HAUT, D_DIR, .03)), P(.262, .58), P(.17, .34), P(.07, .27), P(BB[0] + .02, BB[1] + .01)], 7);
-      chemin = [P(u + .01, w - .045, .03), ...g.slice(1).map(p => p.clone().add(V3(.034, .004, 0))), P(BB[0] - .05, BB[1] + .03, .045)];
-      const bx = t => .025 + (EC.axeAr - .025) * t, bp = t => P(...BB).lerp(ARp, t);
-      chemin.push(...[.35, .65, .85].map(t => bp(t).add(V3(bx(t) + .02, .025, 0))));
-      const aS = angleUV(AR, stp), lS = Math.hypot(stp[0] - AR[0], stp[1] - AR[1]), surH = d => ARp.clone().addScaledVector(dUV(aS), d).add(V3(EC.axeAr + (.016 - EC.axeAr) * d / lS + .02, 0, 0));
-      if (disques(f)) chemin.push(fin.ar); else chemin.push(surH(.12), surH(.24), surH(R + .075), fin.ar);
-    }
-    gaine(Lv, chemin, 26);
-    // le dérailleur : sous le tube oblique, sous le boîtier, sur la base droite
-    if (der) {
-      gaine(Ld, [...sortie(-1).map(p => p.clone().add(V3(0, -.01, 0))), devantDouille(-.03), P(u + .01, w - .05, -.03)], 8);
-      const bas = f.cadre === "ville" ? courbe([P(...long(HT_HAUT, D_DIR, .12)), P(.24, .48), P(.15, .29), P(BB[0] + .05, BB[1] - .01)], 6) : [P(...D0), P(...D0).lerp(P(...BB), .5), P(...BB)];
-      const dn = V3(0, -(rT + .006), .0), bx = t => -(.025 + (EC.axeAr - .025) * t), bp = t => P(...BB).lerp(ARp, t);
-      gaine(Lv, [P(u + .01, w - .05, -.03), ...bas.slice(0, -1).map(p => p.clone().add(dn).add(V3(-.006, 0, 0))), P(BB[0] + .03, BB[1] - .052, -.012), P(BB[0] - .03, BB[1] - .04, -.03),
-        ...[.3, .6, .85].map(t => bp(t).add(V3(bx(t) - .006, .024, 0))), der], 26);
-    }
-  }
+  /* (lot 2e, Kiki, 8/12) plus de câbles de frein ni de dérailleur : « on les voit quasiment pas, ça prend des ressources pour rien, ce sera
+     plus joli sans » ; les leviers, les freins et les dérailleurs restent */
   /* la transmission : le dérailleur (sauf le petit costaud), le dérailleur avant (route, tout-terrain), et le tracé de la chaîne
      (le plateau, le pignon, les deux galets) ; rend { tracé, fin du câble du dérailleur } */
   function transmission(Lv, f) {
@@ -607,6 +592,7 @@ window.VeloPop = (function () {
   /* ---------- l'assemblage : os, accroches, maillages ---------- */
   function fabriquer(fiche = {}, CP) {
     const f = Object.assign({}, FICHE_DEFAUT, fiche), c = Object.assign({}, FICHE_DEFAUT.couleurs, fiche.couleurs || {});
+    if (!PIECES.selle.choix[f.selle]) f.selle = FICHE_DEFAUT.selle;   // (lot 2e) une selle retirée (banane, licorne) gardée sur l'appareil : la selle de course
     EC = ecarts(f); AR = arDe(EC.bases); CK = cockpit(f); HB = long(HT_HAUT, D_DIR, douille(f)); BIDON = null;   // la géométrie qui dépend de la fiche (pneus, position, cadre)
     const racine = new THREE.Group(), os = {};
     const bone = (nom, posMonde, parent) => { const b = new THREE.Bone(); b.name = nom; b.userData.monde = posMonde.clone();
@@ -622,8 +608,7 @@ window.VeloPop = (function () {
     const notes = []; NOTE = notes;   // les tubes du cadre et du guidon sont notés pour le contrôle (pas les roues ni le pédalier)
     cadre(parOs.velo, f, c); nom("selle"); selle(parOs.velo, f, c);
     const acc = direction(parOs.direction, f, c, parOs.fourche_bas); nom("compteur"); compteur(parOs.direction, f, c); extras(parOs.velo, parOs.direction, f, c);
-    const fins = freins(parOs.velo, parOs.direction, parOs.fourche_bas, f, c), tr = transmission(parOs.velo, f);
-    cables(parOs.velo, parOs.direction, f, acc.lev, fins, tr.der);
+    freins(parOs.velo, parOs.direction, parOs.fourche_bas, f, c); const tr = transmission(parOs.velo, f);
     NOTE = null;
     for (const [s, k] of [[1, "l"], [-1, "r"]]) { const a = acc(s), dm = dosMains(f, s);
       for (const m of ["cocotte", "cintre", "bas"]) bone(m + "_" + k, P(a[m][0], a[m][1], a[m][2]), dir).userData.dos = dm[m]; }

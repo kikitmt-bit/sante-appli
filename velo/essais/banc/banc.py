@@ -131,6 +131,18 @@ def vivant2d():
     return p
 
 
+def vivant2e():
+    """(lot 2e) les deux selles refaites (de près, sans le coureur, et le coureur assis dessus), le carré (avec et sans casque)"""
+    p = []
+    for se, c in (("course", ""), ("course", "&c_selle=1C1C22"), ("confort", "&c_selle=8A4B2A")):
+        nom = f"2e-selle-{se}" + ("-noire" if c.endswith("1C1C22") else "")
+        p.append((nom, f"vues=cam,cam2,cam3&cam=1.3,1.45,-1.3,0,.97,-.17,13&cam2=1.6,1.2,.9,0,.97,-.17,13&cam3=.001,2.6,-.06,0,.95,-.17,16&case=360x360&cols=3&nu=1&selle={se}{c}"))
+        p.append((nom + "-assis", f"vues=cam,cam2,tq&cam=6,1.0,-.15,0,1.0,-.15,4.5&cam2=0,1.0,-6,0,1.0,-.15,4.5&case=360x360&cols=3&selle={se}{c}"))
+    p += [("2e-carre", "vues=tete,tetecote,tetedos,jeu&case=300x300&cols=4&f_coiffure=longue&f_tete=aucun"),
+          ("2e-carre-casque", "vues=tete,tetecote,tetedos,jeu&case=300x300&cols=4&f_coiffure=longue&f_tete=route")]
+    return p
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("etiquette")
@@ -145,7 +157,7 @@ def main():
     with sync_playwright() as pw:
         nav = pw.chromium.launch(channel="chrome", headless=True, args=["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist"])
         pg = nav.new_page(viewport={"width": 1400, "height": 1000})
-        for nom, q in planches() + catalogue() + velos() + vivant() + vivant2d():
+        for nom, q in planches() + catalogue() + velos() + vivant() + vivant2d() + vivant2e():
             if seul and not any(nom.startswith(s) for s in seul):
                 continue
             pg.goto(f"http://127.0.0.1:{a.port}/velo/essais/banc/?{q}")
