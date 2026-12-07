@@ -30,7 +30,7 @@ window.Figurine = (function () {
     tete: { nom: "Sur la tête", choix: { route: "Casque de route", aero: "Casque aéro", foot: "Casque de foot US", casquette: "Casquette", bonnet: "Bonnet à pompon", viking: "Viking", couronne: "Couronne", aucun: "Rien" } },
     lunettes: { nom: "Lunettes", choix: { aucune: "Aucune", sport: "De sport", rondes: "Rondes", etoiles: "Étoiles" } },
     haut: { nom: "Haut", choix: { maillot: "Maillot", long: "Manches longues", foot: "Maillot de foot US", hawai: "Chemise hawaïenne", costume: "Costume" } },
-    motif: { nom: "Motif", choix: { uni: "Uni", bandes: "Bande", flancs: "Flancs", bicolore: "Bicolore", pois: "Pois" } },
+    motif: { nom: "Motif", choix: { uni: "Uni", bandes: "Bande", flancs: "Flancs", bicolore: "Bicolore", pois: "Pois", echarpe: "Écharpe" } },
     bas: { nom: "Bas", choix: { cuissard: "Cuissard", short: "Short de plage", pantalon: "Pantalon", tutu: "Tutu" } },
     chaussettes: { nom: "Chaussettes", choix: { basses: "Basses", hautes: "Hautes", aucune: "Sans" } },
     chaussures: { nom: "Chaussures", choix: { velo: "Vélo", baskets: "Baskets montantes", bottes: "Bottes", clown: "Clown" } },
@@ -39,7 +39,7 @@ window.Figurine = (function () {
   };
   const COULEURS = ["#E8483C", "#F2C230", "#2FA8B8", "#3A63C8", "#1E2B48", "#2B9A5E", "#E9579B", "#8A5CD0", "#F2F0E8", "#1C1C22", "#F08A2C", "#7FD34E"];
   const FICHE_DEFAUT = { peau: "#EDBB94", yeux: "ovales", iris: "#3A2A1E", bouche: "sourire", coiffure: "courte", cheveux: "#6A4228", barbe: "aucune",
-    tete: "route", tete_couleur: "#F2F0E8", lunettes: "sport", haut: "maillot", motif: "flancs", couleurs: ["#E8483C", "#F2F0E8", "#1C1C22"], numero: 23,
+    tete: "route", tete_couleur: "#F2F0E8", lunettes: "sport", haut: "maillot", motif: "echarpe", couleurs: ["#E8483C", "#F2F0E8", "#1C1C22"], numero: 23,
     bas: "cuissard", bas_couleurs: ["#1C1C22", "#E8483C"], chaussettes: "basses", chaussettes_couleur: "#F2F0E8", chaussures: "velo", chaussures_couleur: "#F2F0E8",
     gants: "mitaines", gants_couleur: "#1C1C22", extras: [] };
 
@@ -95,8 +95,12 @@ window.Figurine = (function () {
     for (const [g0, col, nomOs] of this.pieces) {
       let g = g0.index ? g0.toNonIndexed() : g0.clone(); g.userData = g0.userData; for (const k of Object.keys(g.attributes)) if (k !== "position") g.deleteAttribute(k);
       const n = g.attributes.position.count, c = new Float32Array(n * 3), si = new Float32Array(n * 4), sw = new Float32Array(n * 4);
-      const parSommet = g.userData.couleurs, parOs = g.userData.os, coul = new THREE.Color();
-      for (let i = 0; i < n; i++) { coul.set(parSommet ? parSommet[i] : col); c[i * 3] = coul.r; c[i * 3 + 1] = coul.g; c[i * 3 + 2] = coul.b; si[i * 4] = idx[parOs ? parOs[i] : nomOs] ?? 0; sw[i * 4] = 1; }
+      const parSommet = g.userData.couleurs, parOs = g.userData.os, os2 = g.userData.os2, w2 = g.userData.w2, coul = new THREE.Color();
+      // nomOs : un nom d'os, ou un point de gabarit { os, os2, w2 } (une pièce posée d'un bloc sur le torse suit les deux os du point)
+      const bloc = nomOs && typeof nomOs === "object" ? nomOs : { os: nomOs, os2: null, w2: 0 };
+      for (let i = 0; i < n; i++) { coul.set(parSommet ? parSommet[i] : col); c[i * 3] = coul.r; c[i * 3 + 1] = coul.g; c[i * 3 + 2] = coul.b;
+        const a = parOs ? parOs[i] : bloc.os, b = parOs ? (os2 && os2[i]) : bloc.os2, w = parOs ? (w2 ? w2[i] : 0) : bloc.w2 || 0;
+        si[i * 4] = idx[a] ?? 0; sw[i * 4] = 1 - (b ? w : 0); if (b && w > 0) { si[i * 4 + 1] = idx[b] ?? 0; sw[i * 4 + 1] = w; } }
       g.setAttribute("color", new THREE.BufferAttribute(c, 3)); g.setAttribute("skinIndex", new THREE.BufferAttribute(si, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4));
       g.setAttribute("motif", new THREE.BufferAttribute(new Float32Array(n), 1));
       if (g.userData.normales) g.setAttribute("normal", new THREE.Float32BufferAttribute(g.userData.normales, 3)); else g.computeVertexNormals();
@@ -109,6 +113,7 @@ window.Figurine = (function () {
     return m;
   };
   /* (6/12) le matériau « rigide » : chaque sommet de la figurine suit un seul os (poids 1), donc le dessin ne lit qu'une matrice d'os au lieu de quatre.
+     (7/12, lot 2b) deux au plus : le torse plie entre deux os du dos (Gabarit.osTorse) ; ailleurs le second poids vaut 0.
      Même rendu que le matériau du coureur (son cel shading compris), à partir de lui. */
   const RIGIDES = new Map();
   function rigide(base) {
@@ -116,10 +121,10 @@ window.Figurine = (function () {
     const m = base.clone(); m.skinning = true;
     m.onBeforeCompile = (sh, r) => { if (cle) cle(sh, r);
       sh.vertexShader = sh.vertexShader
-        .replace("#include <skinbase_vertex>", "mat4 osX = getBoneMatrix( skinIndex.x ); mat4 skinOs = bindMatrixInverse * osX * bindMatrix;")
+        .replace("#include <skinbase_vertex>", "mat4 osX = getBoneMatrix( skinIndex.x ) * skinWeight.x + getBoneMatrix( skinIndex.y ) * skinWeight.y; mat4 skinOs = bindMatrixInverse * osX * bindMatrix;")
         .replace("#include <skinnormal_vertex>", "objectNormal = ( skinOs * vec4( objectNormal, 0.0 ) ).xyz;")
         .replace("#include <skinning_vertex>", "transformed = ( skinOs * vec4( transformed, 1.0 ) ).xyz;"); };
-    m.customProgramCacheKey = () => "figurine-rigide";
+    m.customProgramCacheKey = () => "figurine-rigide2";
     RIGIDES.set(cle, m); return m;
   }
   /* ---------- le corps et ses habits, posés sur les gabarits (velo/jeu/gabarit.js) ---------- */
@@ -131,6 +136,15 @@ window.Figurine = (function () {
   const VH = u => 1.525 - .1 * Math.max(0, 1 - Math.abs(u) / .55);   // l'encolure en V de la chemise hawaïenne
   const VC = u => 1.525 - .3 * Math.max(0, 1 - Math.abs(u) / .5);    // celle de la veste du costume
   const TOUR = { u0: -PI, u1: PI, nu: 24, boucle: true };
+  /* (7/12, lot 2b) le maillot de vélo : son bas descend plus bas derrière (penché, il couvre le haut du cuissard, comme un vrai maillot),
+     terminé par une bande élastique ; trois poches dans le bas du dos, leur liseré ; l'écharpe = une bande en biais, de l'épaule gauche à
+     la hanche droite, devant comme derrière (elle se lit de loin, de dos). */
+  const angle0 = u => Math.atan2(Math.sin(u), Math.cos(u));
+  const OURLET = u => .978 - .046 * lis(PI * .42, PI * .92, Math.abs(angle0(u))), HOURLET = .03;
+  const ECHARPE = u => 1.245 + .155 * Math.sin(u), LECH = .058;
+  const POCHES = { bas: OURLET(PI) + HOURLET + .004, haut: 1.1, dU: .335 };   // dU : la demi-largeur d'une poche (radians, ~5 cm)
+  const cycliste = f => f.haut === "maillot" || f.haut === "long";
+  const dansPoche = (u, y) => { const a = Math.abs(angle0(u - PI)); return y >= POCHES.bas && y <= POCHES.haut && a <= POCHES.dU * 3.1; };
 
   // l'épaisseur des habits sur le torse en un point (pour y poser un dossard, un nœud, des bretelles… exactement dessus)
   function couche(f, u, y) {
@@ -139,7 +153,10 @@ window.Figurine = (function () {
     if (h === "foot" && y >= 1.33) e = .04;
     if (h === "hawai" && y >= .975 && y <= VH(u)) e = y > VH(u) - .03 ? .018 : .011;
     if (h === "costume" && y >= .93 && y <= VC(u)) e = y > VC(u) - .045 ? .019 : .013;
-    if ((h === "maillot" || h === "long" || h === "foot") && y >= .985 && y <= 1.01) e = Math.max(e, .006);
+    if (h === "foot" && y >= .985 && y <= 1.01) e = Math.max(e, .006);
+    if (cycliste(f)) { if (y >= OURLET(u) && y <= OURLET(u) + HOURLET) e = Math.max(e, .0065);
+      if (f.motif === "echarpe" && Math.abs(y - ECHARPE(u)) <= LECH) e = Math.max(e, .0035);
+      if (dansPoche(u, y)) e = Math.max(e, .011); }
     if (f.bas === "short" && y < 1 && y > .86) e = Math.max(e, .02);
     return e;
   }
@@ -152,14 +169,14 @@ window.Figurine = (function () {
   // une plaque épaisse (les deux faces et leurs bords) : visière, cape, cheveux longs
   function plaque(A, f, o, nom, sur) {
     A.mettre(nappe(f, Object.assign({}, o, { eps: o.ep, fond: -o.ep })), null, null, meta(nom, sur));
-    const inv = (u, v, e) => { const s = f(u, v, -e); return { p: s.p, n: s.n.clone().negate(), os: s.os }; };
+    const inv = (u, v, e) => { const s = f(u, v, -e); return { p: s.p, n: s.n.clone().negate(), os: s.os, os2: s.os2, w2: s.w2 }; };
     A.mettre(nappe(inv, Object.assign({}, o, { eps: o.ep, bords: { haut: false, bas: false, gauche: false, droite: false } })), null, null, meta(nom, sur, { appui: "libre" }));
   }
   function peintureTorse(f) {
     const [c1, c2, c3] = f.couleurs, bas = f.bas, [b1, b2] = f.bas_couleurs, haut = f.haut;
     const colBas = bas === "tutu" ? "#F6E6EE" : bas === "pantalon" && haut === "costume" ? "#25252E" : b1;
     return (u, y, i, j) => {
-      if (y < 1) return colBas;
+      if (cycliste(f) ? y < OURLET(u) + .0125 : y < 1) return colBas;   // (un maillot de vélo : la limite tombe sous sa bande élastique)
       if (haut === "costume") return "#F6F2EA";                                     // la chemise blanche sous la veste
       if (haut === "hawai") return Math.abs(u) < .7 && y > 1.3 ? f.peau : c1;       // le torse dans l'encolure
       const cote = Math.abs(Math.sin(u)) > .72;
@@ -191,11 +208,24 @@ window.Figurine = (function () {
     /* le torse : une seule surface du cou au bassin ; chaque rangée suit l'os du dos à sa hauteur (il plie sans trou) */
     A.mettre(nappe(TO, Object.assign({ haut: Gb.TORSE.haut, bas: Gb.TORSE.bas, nv: 28, eps: 0, col: peintureTorse(f), lisse: true }, TOUR)), null, null, meta("torse", "torse", { appui: "libre" }));
     const tour = (y0, y1, eps, col, nom, o = {}) => A.mettre(nappe(TO, Object.assign({ haut: y0, bas: y1, nv: 1, eps, col }, TOUR, o)), null, null, meta(nom, "torse"));
-    if (haut === "maillot" || haut === "long" || haut === "foot") tour(1.01, .985, .006, c1, "ourlet");
+    if (haut === "foot") tour(1.01, .985, .006, c1, "ourlet");
+    if (cycliste(f)) {
+      const peint = peintureTorse(f), liser = c2 !== c1 ? c2 : f.couleurs[2];
+      // la bande élastique du bas : épaisse en bas, elle rejoint le maillot en haut (aucune marche sur le dessus)
+      A.mettre(nappe(TO, Object.assign({}, TOUR, { nu: 48, haut: u => OURLET(u) + HOURLET, bas: OURLET, nv: 5, col: (u, y, i, j) => peint(u, OURLET(u) + .02, i, j),
+        eps: (u, y) => { const d = y - OURLET(u); return d < .026 ? .0065 - .0035 * d / .026 : .003 - .0025 * (d - .026) / .004; }, bords: { haut: false, bas: true }, lisse: true })), null, null, meta("ourlet", "torse"));
+      if (f.motif === "echarpe") A.mettre(nappe(TO, Object.assign({}, TOUR, { nu: 48, haut: u => ECHARPE(u) + LECH, bas: u => ECHARPE(u) - LECH, nv: 8, eps: .0035,
+        col: (u, y) => Math.abs(y - ECHARPE(u)) > LECH - .015 ? f.couleurs[2] : c2, lisse: true })), null, null, meta("echarpe", "torse"));
+      // les trois poches : un peu bombées vers le bas, le liseré en haut
+      for (const k of [-1, 0, 1]) { const uc = PI + k * POCHES.dU * 2.08;
+        A.mettre(nappe(TO, { u0: uc - POCHES.dU, u1: uc + POCHES.dU, nu: 4, haut: POCHES.haut, bas: POCHES.bas, nv: 4, lisse: true,
+          eps: (u, y) => .0045 + .0065 * lis(POCHES.haut, POCHES.bas + .02, y) * (1 - Math.pow((angle0(u - uc)) / POCHES.dU, 2)),
+          col: (u, y, i, j) => j === 0 ? liser : peint(u, y, i, j) }), null, null, meta("poche", "torse")); }
+    }
     if (haut === "maillot" || haut === "long") {
       tour(1.525, 1.505, .008, c2, "col");
       A.mettre(nappe(TO, { u0: -.025, u1: .025, nu: 1, haut: 1.505, bas: 1.29, nv: 8, eps: .003, col: "#C9CED6" }), null, null, meta("fermeture", "torse"));
-      const s = TO(0, 1.488, .009); A.mettre(placer(pave(.018, .03, .012, .005), repere(s)), "#C9CED6", s.os, meta("tirette", "torse"));
+      const s = TO(0, 1.488, .009); A.mettre(placer(pave(.018, .03, .012, .005), repere(s)), "#C9CED6", s, meta("tirette", "torse"));
     }
     if (haut === "foot") {   // les épaulières (une coque sur le haut du torse, deux sur les épaules), le numéro devant et derrière
       A.mettre(nappe(TO, Object.assign({ haut: Gb.TORSE.haut, bas: 1.33, nv: 6, eps: .04, col: (u, y, i, j) => j === 5 ? c2 : c1 }, TOUR)), null, null, meta("epaulieres", "torse"));
@@ -209,7 +239,7 @@ window.Figurine = (function () {
         return di === 0 && dj === 0 ? "#F2C230" : Math.abs(di) + Math.abs(dj) === 1 ? "#F6F2EA" : c1; };
       A.mettre(nappe(TO, Object.assign({}, TOUR, { nu: 48, haut: VH, bas: .975, nv: 20, eps: .011, col: fleur })), null, null, meta("chemise", "torse"));
       A.mettre(nappe(TO, Object.assign({}, TOUR, { nu: 48, haut: VH, bas: u => VH(u) - .03, nv: 1, eps: .018, col: eclaircir(c1, .3) })), null, null, meta("col", "torse"));
-      for (const y of [1.36, 1.27, 1.18, 1.09]) { const s = TO(0, y, .015); A.mettre(en(boule(.008, 0), s.p.x, s.p.y, s.p.z), "#F6F2EA", s.os, meta("bouton", "torse", { enfonce: true })); }
+      for (const y of [1.36, 1.27, 1.18, 1.09]) { const s = TO(0, y, .015); A.mettre(en(boule(.008, 0), s.p.x, s.p.y, s.p.z), "#F6F2EA", s, meta("bouton", "torse", { enfonce: true })); }
     }
     if (haut === "costume") {
       A.mettre(nappe(TO, Object.assign({}, TOUR, { nu: 48, haut: VC, bas: .93, nv: 24, eps: .013, col: "#25252E" })), null, null, meta("veste", "torse"));
@@ -220,33 +250,33 @@ window.Figurine = (function () {
         A.mettre(nappe((s, y, ep) => TO(s * Gb.angleDe(larg(y), y), y, ep), { u0: -1, u1: 1, nu: 4, haut: 1.48, bas: 1.25, nv: 10, eps: .004, col: "#C8202E" }), null, null, meta("cravate", "torse"));
         A.mettre(nappe((s, y, ep) => TO(s * Gb.angleDe(.015, y), y, ep), { u0: -1, u1: 1, nu: 3, haut: 1.503, bas: 1.478, nv: 2, eps: .009, col: "#A8101E" }), null, null, meta("noeud-cravate", "torse"));
       }
-      for (const y of [1.16, 1.08]) { const s = TO(0, y, .016); A.mettre(en(boule(.009, 0), s.p.x, s.p.y, s.p.z), "#101014", s.os, meta("bouton", "torse", { enfonce: true })); }
+      for (const y of [1.16, 1.08]) { const s = TO(0, y, .016); A.mettre(en(boule(.009, 0), s.p.x, s.p.y, s.p.z), "#101014", s, meta("bouton", "torse", { enfonce: true })); }
     }
     if (bas === "short") A.mettre(nappe(TO, Object.assign({ haut: 1, bas: .86, nv: 4, eps: .02, col: b1 }, TOUR)), null, null, meta("short", "torse"));
     if (f.extras.has("noeud")) {   // le nœud papillon, posé sur ce que porte le cou
       const L = Math.max(couche(f, 0, 1.49), haut === "foot" ? .04 : 0), s = TO(0, 1.49, L + .008), M = repere(s);
-      for (const k of [-1, 1]) A.mettre(placer(pave(.05, .036, .016, .008), new THREE.Matrix4().makeRotationZ(k * .3).setPosition(k * .027, 0, 0).premultiply(M)), "#C8202E", s.os, meta("noeud", "torse"));
-      A.mettre(placer(pave(.022, .026, .02, .008), M), "#A0101E", s.os, meta("noeud", "torse"));
+      for (const k of [-1, 1]) A.mettre(placer(pave(.05, .036, .016, .008), new THREE.Matrix4().makeRotationZ(k * .3).setPosition(k * .027, 0, 0).premultiply(M)), "#C8202E", s, meta("noeud", "torse"));
+      A.mettre(placer(pave(.022, .026, .02, .008), M), "#A0101E", s, meta("noeud", "torse"));
     }
     if (f.extras.has("dossard") && haut !== "foot") {   // le dossard épinglé dans le dos, exactement sur le haut
       const L = Math.max(couche(f, PI, 1.2), couche(f, PI, 1.27)), dU = Gb.angleDe(.085, 1.2);
       A.mettre(nappe(TO, { u0: PI - dU, u1: PI + dU, nu: 6, haut: 1.275, bas: 1.125, nv: 4, eps: L + .004, fond: L, col: "#F6F2EA" }), null, null, meta("dossard", "torse"));
       chiffresTorse(A, String(f.numero), 1.2, .075, L + .006, "#1C1C22", false, L + .004);
-      for (const [du, dy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { const s = TO(PI + du * (dU - .1), 1.2 + dy * .058, L + .006); A.mettre(en(boule(.006, 0), s.p.x, s.p.y, s.p.z), "#C9CED6", s.os, meta("epingle", "torse", { enfonce: true })); }
+      for (const [du, dy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { const s = TO(PI + du * (dU - .1), 1.2 + dy * .058, L + .006); A.mettre(en(boule(.006, 0), s.p.x, s.p.y, s.p.z), "#C9CED6", s, meta("epingle", "torse", { enfonce: true })); }
     }
     if (f.extras.has("sac") && !f.extras.has("cape")) {   // (la cape passe avant le sac : on ne porte pas les deux)   // le petit sac à dos et ses bretelles, qui passent sur les épaules
       const s = TO(PI, 1.28, couche(f, PI, 1.28)), M = repere(s);
-      A.mettre(placer(pave(.22, .26, .1, .04).translate(0, 0, .05), M), "#F08A2C", s.os, meta("sac", "torse"));
-      A.mettre(placer(pave(.16, .1, .03, .014).translate(0, -.05, .108), M), "#E06A1C", s.os, meta("poche", "libre"));
+      A.mettre(placer(pave(.22, .26, .1, .04).translate(0, 0, .05), M), "#F08A2C", s, meta("sac", "torse"));
+      A.mettre(placer(pave(.16, .1, .03, .014).translate(0, -.05, .108), M), "#E06A1C", s, meta("poche", "libre"));
       for (const k of [1, -1]) A.mettre(balayer(surHabits(f, [[k * .55, 1.17], [k * .55, 1.46], [k * 1.5, 1.492], [k * 2.6, 1.46], [k * 2.6, 1.3]], 5), Gb.RUBAN(.034, .006), "#1C1C22"), null, null, meta("bretelle", "torse"));
     }
     if (f.extras.has("cape")) {   // la cape : accrochée sous les épaules, elle descend le long du dos ; deux cordons et leurs agrafes
       const fC = (s, t, ep) => { const u = PI - s * (1.15 + .3 * t), y = 1.47 - .44 * t, r = TO(u, y, couche(f, u, y) + (f.extras.has("dossard") ? .014 : .008) + .03 * t * t + ep);
-        return { p: r.p, n: r.n, os: r.os }; };
+        return { p: r.p, n: r.n, os: r.os, os2: r.os2, w2: r.w2 }; };
       plaque(A, fC, { u0: -1, u1: 1, nu: 10, haut: 0, bas: 1, nv: 8, ep: .004, col: "#C8283A", colBord: "#A81E2E" }, "cape", "libre");
       for (const k of [1, -1]) {
         A.mettre(balayer(surHabits(f, [[k * (PI - 1.15), 1.47], [k * 1.2, 1.49], [k * .62, 1.48]], 4), Gb.ROND(.005, 5), "#F2C230"), null, null, meta("cordon", "torse"));
-        const s = TO(k * .62, 1.48, couche(f, k * .62, 1.48) + .012); A.mettre(en(boule(.014, 1), s.p.x, s.p.y, s.p.z), "#F2C230", s.os, meta("agrafe", "torse", { enfonce: true }));
+        const s = TO(k * .62, 1.48, couche(f, k * .62, 1.48) + .012); A.mettre(en(boule(.014, 1), s.p.x, s.p.y, s.p.z), "#F2C230", s, meta("agrafe", "torse", { enfonce: true }));
       }
     }
 
@@ -280,12 +310,17 @@ window.Figurine = (function () {
       const hi = P("thigh_" + c), ge = P("calf_" + c), ch = P("foot_" + c), bo = P("ball_" + c);
       const rh = .088, rg = .062, rm = .066, rcv = .042;
       let anneauxC;
-      if (bas === "cuissard") anneauxC = [[0, rh + .006, rh + .006, b1], [.64, rh + .006 - (rh - rg) * .64, rh + .006 - (rh - rg) * .64, b1], [.64, rh + .011 - (rh - rg) * .64, rh + .011 - (rh - rg) * .64, b2],
-        [.72, rh + .011 - (rh - rg) * .72, rh + .011 - (rh - rg) * .72, b2], [.72, rh - (rh - rg) * .72, rh - (rh - rg) * .72, peau], [1, rg, rg, peau]];
+      /* (7/12, lot 2b) le cuissard : une bande de la 2e couleur sur le côté de la cuisse, jusqu'à la bande élastique du bas (fine) */
+      const dehors = s > 0 ? 7 : 2, bandeC = k => k === dehors ? b2 : b1, rr = t => rh + .006 - (rh - rg) * t;
+      if (bas === "cuissard") anneauxC = [[0, .07, .07, b1], [.13, rr(.13), rr(.13), bandeC], [.4, rr(.4), rr(.4), bandeC], [.665, rr(.665), rr(.665), b1], [.665, rr(.665) + .004, rr(.665) + .004, b2],
+        [.705, rr(.705) + .004, rr(.705) + .004, b2], [.705, rh - (rh - rg) * .705, rh - (rh - rg) * .705, peau], [1, rg, rg, peau]];
       else if (bas === "short") { const k = t => rh + .03 + .004 * t / .5 - (rh - rg) * t; anneauxC = [[0, k(0), k(0), b1], [.42, k(.42), k(.42), b1], [.42, k(.42) + .003, k(.42) + .003, b2], [.5, k(.5) + .003, k(.5) + .003, b2], [.5, rh - (rh - rg) * .5, rh - (rh - rg) * .5, peau], [1, rg, rg, peau]]; }
       else if (bas === "pantalon") anneauxC = [[0, rh + .015, rh + .015, colBas], [1, rg + .02, rg + .02, colBas]];
       else anneauxC = [[0, rh + .004, rh + .004, "#F6E6EE"], [1, rg + .003, rg + .003, "#F6E6EE"]];   // le tutu : un collant clair dessous
-      A.mettre(fuseau(hi, ge, F, anneauxC), null, "thigh_" + c);
+      // le cuissard : le haut de la cuisse est une boule centrée sur la hanche, cachée dans le bassin (elle tourne sur elle-même : le bas du dos
+      // ne bouge pas quand on pédale), puis la cuisse s'élargit
+      if (bas === "cuissard") { A.mettre(fuseau(hi, ge, F, anneauxC, 10, [false, true]), null, "thigh_" + c); A.mettre(en(boule(.07, 2), hi.x, hi.y, hi.z), b1, "thigh_" + c); }
+      else A.mettre(fuseau(hi, ge, F, anneauxC), null, "thigh_" + c);
       const sock = f.chaussettes, colS = f.chaussettes_couleur, ts = sock === "hautes" ? .45 : sock === "basses" ? .78 : 2, mol = t => t < .3 ? rg + (rm - rg) * (t / .3) : rm - (rm - rcv) * ((t - .3) / .7);
       const peauM = bas === "tutu" ? "#F6E6EE" : peau;
       let anneauxM = [];

@@ -65,22 +65,34 @@ window.Gabarit = (function () {
   /* ===================== le torse ===================== */
   // [hauteur, demi-largeur, demi-profondeur, décalage devant] du cou au bas du bassin
   const SECTIONS = [[1.525, .062, .056, .01], [1.505, .1, .074, .006], [1.465, .172, .108, .003], [1.41, .196, .122, .005], [1.3, .186, .127, .006],
-    [1.2, .17, .122, .005], [1.1, .158, .115, 0], [1.03, .162, .116, -.004], [.95, .172, .119, 0], [.87, .158, .11, 0], [.83, .07, .05, 0]];
+    [1.2, .17, .122, .005], [1.1, .158, .115, 0], [1.03, .162, .116, -.004], [.95, .182, .121, 0], [.87, .17, .114, 0], [.83, .07, .05, 0]];
   const MT = 2.7, TORSE = { haut: 1.525, bas: .83 };
   function section(y) {
     const S = SECTIONS; if (y >= S[0][0]) return S[0].slice(1); if (y <= S[S.length - 1][0]) return S[S.length - 1].slice(1);
     for (let i = 1; i < S.length; i++) if (y >= S[i][0]) { const t = (y - S[i][0]) / (S[i - 1][0] - S[i][0]); return [1, 2, 3].map(k => S[i][k] + (S[i - 1][k] - S[i][k]) * t); }
   }
-  function torse0(u, y) { const [rx, rz, dz] = section(y), s = Math.sin(u), c = Math.cos(u);
+  /* (7/12, lot 2b) les fessiers : le bas du dos s'arrondit vers l'arrière (le haut des cuisses s'y cache quand on pédale) */
+  const fesses = y => .2 * Math.max(0, 1 - Math.abs(y - .9) / .085);
+  function torse0(u, y) { const [rx, rz0, dz] = section(y), s = Math.sin(u), c = Math.cos(u), rz = c < 0 ? rz0 * (1 + fesses(y) * Math.pow(-c, 1.5)) : rz0;
     const r = Math.pow(Math.pow(Math.abs(s / rx), MT) + Math.pow(Math.abs(c / rz), MT), -1 / MT); return V(r * s, y, dz + r * c); }
-  const osTorse = y => y < 1.03 ? "pelvis" : y < 1.1 ? "spine_01" : y < 1.17 ? "spine_02" : "spine_03";
+  /* (7/12, lot 2b, Kiki : « la chemise traverse le pantalon ») : avant, chaque rangée du torse suivait UN os du dos ; penché, le bassin tourne
+     bien plus que le dos (pencher() de coureur.js), et les rangées se croisaient à la jointure (le ventre passait dans le cuissard, le dos
+     s'ouvrait en marches). Maintenant chaque point suit deux os voisins, en douceur d'un milieu d'os au suivant : le torse plie comme un dos.
+     os = l'os qui pèse le plus (pour une pièce posée tout d'un bloc), os2 et w2 = le second et son poids. */
+  const MILIEUX = [["pelvis", 1.0], ["spine_01", 1.075], ["spine_02", 1.136], ["spine_03", 1.23]];
+  function osTorse(y) {
+    const M = MILIEUX; if (y <= M[0][1]) return { os: M[0][0], os2: null, w2: 0 };
+    for (let i = 0; i < M.length - 1; i++) if (y < M[i + 1][1]) { const t = lis(M[i][1], M[i + 1][1], y);
+      return t < .5 ? { os: M[i][0], os2: M[i + 1][0], w2: t } : { os: M[i + 1][0], os2: M[i][0], w2: 1 - t }; }
+    return { os: M[M.length - 1][0], os2: null, w2: 0 };
+  }
   function torse(u, y, eps = 0) {
     const h = 1e-3, p = torse0(u, y), du = torse0(u + h, y).sub(torse0(u - h, y)), dv = torse0(u, y + h).sub(torse0(u, y - h)), n = du.cross(dv).normalize();
     if (n.dot(V(p.x, 0, p.z - section(y)[2])) < 0) n.negate();
-    return { p: p.addScaledVector(n, eps), n, os: osTorse(y) };
+    return Object.assign({ p: p.addScaledVector(n, eps), n }, osTorse(y));
   }
   // la distance (m) au torse, approchée (négative dedans), pour les contrôles
-  function distTorse(p) { if (p.y > TORSE.haut || p.y < TORSE.bas) return 1; const [rx, rz, dz] = section(p.y), x = p.x, z = p.z - dz;
+  function distTorse(p) { if (p.y > TORSE.haut || p.y < TORSE.bas) return 1; const [rx, rz0, dz] = section(p.y), x = p.x, z = p.z - dz, rz = z < 0 ? rz0 * (1 + fesses(p.y) * Math.pow(Math.min(1, -z / Math.hypot(x, z) || 0), 1.5)) : rz0;
     const g = Math.pow(Math.pow(Math.abs(x / rx), MT) + Math.pow(Math.abs(z / rz), MT), 1 / MT); return (g - 1) * Math.min(rx, rz); }
   // u (radians) pour une demi-largeur en mètres, au milieu du devant (ou du dos) : l'arc vaut à peu près le rayon × l'angle
   const angleDe = (m, y) => m / section(y)[1];
@@ -122,7 +134,7 @@ window.Gabarit = (function () {
     for (let k = 0; k < N; k++) {
       const t = pts[Math.min(N - 1, k + 1)].p.clone().sub(pts[Math.max(0, k - 1)].p).normalize();
       const n = pts[k].n.clone().addScaledVector(t, -pts[k].n.dot(t)).normalize(), c = t.clone().cross(n).normalize(), e = ech(k);
-      S.push(contour.map(([a, b]) => ({ p: pts[k].p.clone().addScaledVector(c, a * e).addScaledVector(n, b * e), n: lisse ? c.clone().multiplyScalar(a).addScaledVector(n, b).normalize() : n, os: pts[k].os })));
+      S.push(contour.map(([a, b]) => ({ p: pts[k].p.clone().addScaledVector(c, a * e).addScaledVector(n, b * e), n: lisse ? c.clone().multiplyScalar(a).addScaledVector(n, b).normalize() : n, os: pts[k].os, os2: pts[k].os2, w2: pts[k].w2 })));
     }
     for (let k = 0; k < N - 1; k++) for (let m = 0; m < M; m++) {
       const a = S[k][m], b = S[k][(m + 1) % M], c = S[k + 1][(m + 1) % M], d = S[k + 1][m];
@@ -130,8 +142,8 @@ window.Gabarit = (function () {
       geo.quad(a, b, c, d, typeof col === "function" ? col(k) : col, ref, lisse);
     }
     for (const [k, sens] of [[0, -1], [N - 1, 1]]) {   // les bouts
-      const t = pts[Math.min(N - 1, k + 1)].p.clone().sub(pts[Math.max(0, k - 1)].p).normalize().multiplyScalar(sens), cen = { p: pts[k].p, n: t, os: pts[k].os };
-      for (let m = 0; m < M; m++) geo.tri(cen, { p: S[k][m].p, n: t, os: S[k][m].os }, { p: S[k][(m + 1) % M].p, n: t, os: S[k][(m + 1) % M].os }, typeof col === "function" ? col(k) : col, t, lisse);
+      const t = pts[Math.min(N - 1, k + 1)].p.clone().sub(pts[Math.max(0, k - 1)].p).normalize().multiplyScalar(sens), cen = { p: pts[k].p, n: t, os: pts[k].os, os2: pts[k].os2, w2: pts[k].w2 };
+      for (let m = 0; m < M; m++) geo.tri(cen, Object.assign({}, S[k][m], { n: t }), Object.assign({}, S[k][(m + 1) % M], { n: t }), typeof col === "function" ? col(k) : col, t, lisse);
     }
     return geo.fin();
   }
@@ -151,18 +163,18 @@ window.Gabarit = (function () {
   }
 
   /* la fabrique : des triangles orientés vers « ref » (dehors), une couleur et un os par sommet */
-  function Fabrique() { this.pos = []; this.cols = []; this.os = []; this.nor = []; this.lisse = false; }
+  function Fabrique() { this.pos = []; this.cols = []; this.os = []; this.os2 = []; this.w2 = []; this.nor = []; this.lisse = false; }
   Fabrique.prototype.tri = function (a, b, c, col, ref, lisse) {
     const nn = V().subVectors(b.p, a.p).cross(V().subVectors(c.p, a.p)); if (nn.lengthSq() < 1e-14) return;
     if (ref && nn.dot(ref) < 0) { const t = b; b = c; c = t; nn.negate(); }
     nn.normalize(); if (lisse) this.lisse = true;
-    for (const s of [a, b, c]) { this.pos.push(s.p.x, s.p.y, s.p.z); this.cols.push(col); this.os.push(s.os); const n = lisse ? s.n : nn; this.nor.push(n.x, n.y, n.z); }
+    for (const s of [a, b, c]) { this.pos.push(s.p.x, s.p.y, s.p.z); this.cols.push(col); this.os.push(s.os); this.os2.push(s.os2 || null); this.w2.push(s.w2 || 0); const n = lisse ? s.n : nn; this.nor.push(n.x, n.y, n.z); }
   };
   Fabrique.prototype.quad = function (a, b, c, d, col, ref, lisse) { this.tri(a, b, c, col, ref, lisse); this.tri(a, c, d, col, ref, lisse); };
   Fabrique.prototype.fin = function () {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
-    g.userData.couleurs = this.cols; g.userData.os = this.os; if (this.lisse) g.userData.normales = this.nor; return g;
+    g.userData.couleurs = this.cols; g.userData.os = this.os; if (this.w2.some(w => w > 0)) { g.userData.os2 = this.os2; g.userData.w2 = this.w2; } if (this.lisse) g.userData.normales = this.nor; return g;
   };
 
-  return { TETE, TORSE, DESSOUS, coque, dirDe, angles, tete, torse, section, angleDe, formeTete, distTete, distTorse, normaleTete, nappe, balayer, chemin, repere, RUBAN, ROND, courbe, lis, cl, D };
+  return { osTorse, TETE, TORSE, DESSOUS, coque, dirDe, angles, tete, torse, section, angleDe, formeTete, distTete, distTorse, normaleTete, nappe, balayer, chemin, repere, RUBAN, ROND, courbe, lis, cl, D };
 })();
