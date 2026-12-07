@@ -127,7 +127,12 @@ le cadre, la position, le guidon, la largeur des pneus, et tout s'emboîte)**, m
   `mainsface`, `profilg`, `mainav`, `mainext`) ; 0 défaut du coureur sur tout le banc ;
 - **coût** : coureur par défaut 14 548 triangles, vélo par défaut 8 708 (6 772 avant : bases qui contournent, serrage de potence,
   pattes) ; au-dessus des 15 000 : casque de football (16 564), costume (15 576), cape (15 280), sac (15 208), baskets (15 060) ;
-- **reste** : mesure sur l'écran du vélo ; alléger ces cinq pièces ; mains encore un peu « pavés » de près.
+- **allègement (8/12, Kiki : « alléger les pièces »)** : même dessin, moins de triangles : cheveux en 7 rangées au lieu de 10
+  (mêmes 72 colonnes : sinon la frange de la mèche se hache), écharpe du maillot, chaussures (10 côtés), veste du costume, grille,
+  bande, logo et bagues du casque de football ; coureur par défaut 14 548 → **13 784**, toutes les pièces sous 15 000 (la plus
+  lourde : casque de football, 14 952) ; avant / après : `velo/planches/banc/comparaison/7-allegement.png` ;
+- **reste** : mesure sur l'écran du vélo ; mains encore un peu « pavés » de près ; deux pièces lourdes ensemble (casque de football
+  + cape) dépassent encore 15 000.
 
 ### Lot 3 — Une architecture qui a de la gueule (Opus 5.5, effort très élevé)
 Aujourd'hui, un bâtiment est un cube percé de fenêtres. À la place, **un kit de façades** : un bâtiment s'assemble par étages, et
