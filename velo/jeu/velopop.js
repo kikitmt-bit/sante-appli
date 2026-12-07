@@ -172,11 +172,45 @@ window.VeloPop = (function () {
     for (const s of [1, -1]) L.push([tubeG(V3(s * .07, 0, 0), V3(s * .085, s > 0 ? -MANIV : MANIV, 0), .016, .011, 6), "#25262B", "fort"]);
   }
   const pedale = (L, s) => L.push([boiteG(V3(s * .03, 0, 0), .07, .02, .09), "#25262B", "fort"], [tubeG(V3(-s * .015, 0, 0), V3(s * .01, 0, 0), .006), "#C9CED6", "fin"]);
+  /* le compteur (7/12, lot 2b, Kiki : « le GPS donne l'impression de flotter ») : posé sur un vrai support « devant la potence » : deux colliers
+     serrés sur le cintre de part et d'autre de la potence, deux bras qui avancent vers une platine, le boîtier quart de tour, puis le
+     compteur, un peu relevé vers le coureur. Tout est accroché à l'os « direction » : il tourne avec le guidon. Le même support sert au
+     compteur à aiguille et à la banane. */
+  function barreDe(f) {   // le milieu du cintre (là où serre la potence) et son rayon, selon le guidon
+    const [u0, v0] = CINTRE;
+    if (f.guidon === "plat") return { u: u0 - .01, v: v0 + .02, r: .014 };
+    if (f.guidon === "chopper") return { u: u0 - .02, v: v0 + .021, r: .014 };
+    if (f.guidon === "cornes") return { u: u0, v: v0, r: .015 };
+    return { u: u0, v: v0, r: .016 };
+  }
   function compteur(L, f, c) {
-    const [u0, v0] = CINTRE, g = f.guidon === "chopper" ? V3(0, v0 + .06, u0 + .02) : V3(0, v0 + .035, u0 + .05);
-    if (f.compteur === "gps") L.push([boiteG(g, .055, .016, .085), "#25262B", "fort"], [boiteG(g.clone().add(V3(0, .009, .004)), .044, .004, .06), "#8FD0E0", "fort"]);
-    else if (f.compteur === "rond") L.push([disqueG(g.clone().add(V3(0, .02, 0)), .04, .03, 14).rotateZ(0).rotateX(0), "#C9CED6", "fort"], [bouleG(g.clone().add(V3(0, .02, .016)), .032, 1, 1, .2, 1), "#F2F0E8", "fort"]);
-    else if (f.compteur === "banane") L.push([new THREE.TorusGeometry(.07, .022, 6, 10, PI * .8).rotateY(PI / 2).rotateX(-.4).translate(g.x, g.y + .03, g.z), "#F4D34A", "fort"]);
+    if (f.compteur === "aucun") return;
+    const B = barreDe(f), noir = "#25262B", gris = "#3A3C44", ecran = "#8FD0E0", RELEVE = -.2;
+    const cx = .036, av = .066, hb = .011;   // les colliers à ±3,6 cm (la potence fait 3,6 cm), la platine 6,6 cm devant le cintre
+    for (const s of [1, -1]) {
+      L.push([new THREE.TorusGeometry(B.r + .004, .0042, 5, 12).rotateY(PI / 2).translate(s * cx, B.v, B.u), gris, "fort"]);   // le collier
+      L.push([boiteG(V3(s * cx, B.v + B.r + .002, B.u + .004), .012, .006, .014), gris, "fort"]);                                // sa vis, dessus
+      L.push([tubeG(V3(s * cx, B.v + .002, B.u + B.r + .002), V3(s * .014, B.v + hb - .004, B.u + av - .006), .0055, .0055, 6), gris, "fort"]);   // le bras
+    }
+    L.push([boiteG(V3(0, B.v + hb - .004, B.u + av), .042, .01, .022), gris, "fort"]);                                           // la platine
+    const pied = V3(0, B.v + hb + .004, B.u + av + .004);
+    const poser = (g, h) => g.rotateX(RELEVE).translate(pied.x, pied.y + h, pied.z);   // un objet posé sur la platine, relevé vers le coureur
+    L.push([poser(new THREE.CylinderGeometry(.016, .016, .006, 12), .0), noir, "fort"]);                                        // le boîtier quart de tour
+    if (f.compteur === "gps") {
+      L.push([poser(new THREE.BoxGeometry(.052, .017, .084), .011), noir, "fort"]);                                             // le boîtier
+      L.push([poser(new THREE.BoxGeometry(.043, .004, .064).translate(0, .0, .004), .0205), ecran, "fort"]);                    // l'écran
+      for (const [z, w] of [[-.014, .03], [.004, .022], [.02, .03]]) L.push([poser(new THREE.BoxGeometry(w, .002, .006).translate(0, 0, z), .0226), "#2E5E70", "fin"]);   // ses chiffres
+      L.push([poser(new THREE.BoxGeometry(.012, .005, .006).translate(0, 0, -.038), .019), "#E8483C", "fin"]);                  // le bouton
+    } else if (f.compteur === "rond") {   // le compteur à aiguille : son cadran regarde le coureur
+      L.push([poser(new THREE.CylinderGeometry(.036, .033, .022, 16), .014), "#C9CED6", "fort"]);
+      L.push([poser(new THREE.CylinderGeometry(.03, .03, .004, 16), .0245), "#F2F0E8", "fort"]);
+      for (let k = 0; k < 8; k++) { const a = -PI * .75 + k / 7 * PI * 1.5; L.push([poser(new THREE.BoxGeometry(.003, .002, .007).translate(Math.sin(a) * .023, 0, -Math.cos(a) * .023), .027), "#1C1C22", "fin"]); }
+      L.push([poser(new THREE.BoxGeometry(.003, .002, .024).translate(.006, 0, -.008).rotateY(-.5), .0275), "#D8283C", "fin"]);   // l'aiguille
+    } else if (f.compteur === "banane") {   // une banane, couchée en travers sur la platine, tenue par un élastique
+      const g = new THREE.TorusGeometry(.07, .02, 6, 12, PI * .8).rotateZ(PI * .1).translate(0, -.07, 0).rotateX(PI / 2);
+      L.push([poser(g, .016), "#F4D34A", "fort"], [poser(new THREE.TorusGeometry(.022, .004, 4, 10).rotateY(PI / 2), .016), "#1C1C22", "fin"]);
+      L.push([poser(new THREE.CylinderGeometry(.006, .008, .02, 6).rotateZ(PI / 2).translate(-.072, 0, -.02), .016), "#6A4A22", "fin"]);
+    }
   }
   // un bidon le long du segment a → b (rayon du tube rT), du côté de « vers » ; le bouchon au bout tB (fraction de a vers b)
   function bidonSur(L, a, b, rT, vers, t0, tB, c) {
