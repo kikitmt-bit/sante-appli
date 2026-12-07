@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Banc du coureur (Pathetico, lot 2b)</title>
+<!-- (7/12) Le banc de captures du coureur : toujours les mêmes vues, la même lumière, la même pose, pour comparer avant / après.
+     Rien n'y bouge tout seul : la pose est calculée une fois (pédalier à l'angle demandé), puis chaque vue est dessinée dans sa case.
+     Adresse : ?vues=jeu,dos,tq,profil,face,tete,tetedos,gps,gpshaut&pose=assis|danse|libre&phase=90&braque=0&case=480x480
+       coureur : &f_coiffure=meche&f_tete=aucun… (comme velo/essais/perso) ; vélo : &guidon=chopper&compteur=rond…
+     window.__pret = "ok" quand tout est dessiné ; window.__mesures = triangles et sommets du coureur et du vélo.
+     Le script : python velo/essais/banc/banc.py (riviere/serveur.py doit tourner). -->
+<style>html, body { margin: 0; background: #20242c; } canvas { display: block; } #leg { position: fixed; left: 0; top: 0; pointer-events: none; }
+  .l { position: absolute; font: 700 13px system-ui; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; padding: 3px 6px; }</style>
+</head>
+<body>
+<div id="leg"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>if (!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script src="../../jeu/coureur.js"></script>
+<script src="../../jeu/velopop.js"></script>
+<script src="../../jeu/gabarit.js"></script>
+<script src="../../jeu/figurine.js"></script>
+<script>
+"use strict";
+const P = new URLSearchParams(location.search);
+const hex = v => /^[0-9A-Fa-f]{6}$/.test(v) ? "#" + v : v;
+const fv = JSON.parse(JSON.stringify(VeloPop.FICHE_DEFAUT));
+for (const k in VeloPop.PIECES) if (P.get(k) != null) fv[k] = VeloPop.PIECES[k].plusieurs ? P.get(k).split(",").filter(Boolean) : P.get(k);
+for (const k in fv.couleurs) if (P.get("c_" + k)) fv.couleurs[k] = "#" + P.get("c_" + k);
+const fc = JSON.parse(JSON.stringify(Figurine.FICHE_DEFAUT));
+for (const k in Figurine.FICHE_DEFAUT) { const v = P.get("f_" + k); if (v == null) continue;
+  fc[k] = Array.isArray(Figurine.FICHE_DEFAUT[k]) ? v.split(",").filter(Boolean).map(hex) : k === "numero" ? +v : hex(v); }
+
+const [CW, CH] = (P.get("case") || "420x420").split("x").map(Number);
+const VUES = (P.get("vues") || "jeu,dos,tq,profil,face,tete").split(",");
+const COLS = +(P.get("cols") || Math.min(VUES.length, 4)), LIGNES = Math.ceil(VUES.length / COLS);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(COLS * CW, LIGNES * CH); renderer.setScissorTest(true);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color("#9CC8E4");
+// la lumière : fixe (un ciel, un soleil haut à gauche et un peu derrière, comme le matin de Pathetico)
+scene.add(new THREE.HemisphereLight(0xEAF4FF, 0x6A7A58, .75));
+const sol = new THREE.DirectionalLight(0xFFF2DC, .85); sol.position.set(3, 6, -2.5); scene.add(sol);
+const sol2 = new THREE.DirectionalLight(0xFFFFFF, .25); sol2.position.set(-3, 2, 4); scene.add(sol2);
+{ const g = new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2); scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x8A9A7A })));
+  const r = new THREE.PlaneGeometry(3.2, 60).rotateX(-Math.PI / 2).translate(0, .002, 0); scene.add(new THREE.Mesh(r, new THREE.MeshLambertMaterial({ color: 0x6E6E74 }))); }
+const camera = new THREE.PerspectiveCamera(35, CW / CH, .02, 200);
+
+// les vues : [position de la caméra, point visé, champ] dans le repère du vélo (x = la gauche du coureur, y = haut, z = l'avant)
+const U = .4, VUE = {
+  jeu: { p: [0, 2.75 + U * .35, -(4.4 + U * 3.1)], c: [0, -.25, 7], fov: 54 + U * 14, jeu: { w: 1280, h: 720 } },
+  jeuhd: { p: [0, 2.75 + U * .35, -(4.4 + U * 3.1)], c: [0, -.25, 7], fov: 54 + U * 14, jeu: { w: 1920, h: 1080 } },
+  dos: { p: [0, 1.45, -2.3], c: [0, 1.0, .25], fov: 35 },
+  tqar: { p: [1.55, 1.35, -1.75], c: [0, .95, .25], fov: 35 },
+  tq: { p: [1.7, 1.3, 1.5], c: [0, .95, .2], fov: 35 },
+  profil: { p: [2.5, 1.0, .2], c: [0, .9, .2], fov: 35 },
+  face: { p: [0, 1.35, 2.6], c: [0, 1.0, .3], fov: 35 },
+  tete: { os: "head", p: [.55, .05, .95], c: [0, 0, .04], fov: 30 },
+  tetecote: { os: "head", p: [1.15, 0, .04], c: [0, 0, .04], fov: 28 },
+  tetedos: { os: "head", p: [.45, .3, -1.0], c: [0, 0, 0], fov: 28 },
+  tetedesus: { os: "head", p: [.0, .1, .62], c: [0, .0, 0], fov: 28 },
+  bassin: { os: "pelvis", p: [.85, .3, -.9], c: [0, .05, 0], fov: 32 },
+  bassincote: { os: "pelvis", p: [1.4, .1, .05], c: [0, .05, .05], fov: 30 },
+  gps: { p: [.95, .93, .5], c: [0, .88, .5], fov: 15, nu: true },
+  gpsbas: { p: [.85, .8, .62], c: [0, .9, .48], fov: 20 },
+  gpshaut: { p: [.18, 1.3, .1], c: [0, .88, .5], fov: 20, nu: true },
+  gpsface: { p: [.42, 1.0, 1.25], c: [0, .88, .5], fov: 18, nu: true },
+};
+
+const legende = document.getElementById("leg");
+let EQ = null;
+function poser(e) {
+  const pose = P.get("pose") || "assis", phase = (+(P.get("phase") || 90)) * Math.PI / 180, braque = (+(P.get("braque") || 0)) * Math.PI / 180;
+  // le guidon tourné : autour de l'axe de la douille
+  const b = e.vo.direction; if (!b.userData.repos) b.userData.repos = b.quaternion.clone();
+  const ax = new THREE.Vector3(0, Math.sin(73 * Math.PI / 180), -Math.cos(73 * Math.PI / 180)).normalize();
+  b.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(ax, braque)).multiply(b.userData.repos);
+  const o = { cadence: pose === "libre" ? 0 : 80, vitesse: pose === "arret" ? 0 : 8, pente: 0, effort: .55, danse: pose === "danse", virage: 0 };
+  e.prochainRegard = 1e9;
+  for (let i = 0; i < 90; i++) e.poser(.05, o);     // les lissages se posent
+  e.t = 0; e.angle = phase; e.poser(1e-5, o);       // l'angle exact du pédalier, sans souffle
+  e.groupe.updateMatrixWorld(true);
+}
+function dessiner() {
+  legende.innerHTML = "";
+  VUES.forEach((n, k) => {
+    const v = VUE[n] || VUE.dos, x = (k % COLS) * CW, y = Math.floor(k / COLS) * CH, yGL = (LIGNES - 1 - Math.floor(k / COLS)) * CH;
+    renderer.setViewport(x, yGL, CW, CH); renderer.setScissor(x, yGL, CW, CH);
+    const o = v.os ? new THREE.Vector3().setFromMatrixPosition(EQ.os[v.os].matrixWorld) : new THREE.Vector3();
+    if (v.os === "head") o.y += .1;
+    camera.position.set(o.x + v.p[0], o.y + v.p[1], o.z + v.p[2]); camera.lookAt(o.x + v.c[0], o.y + v.c[1], o.z + v.c[2]); camera.fov = v.fov;
+    if (v.jeu) {   // la vue du jeu : l'écran de 1280 × 720, recadré sur le coureur sans agrandir
+      const JEU = v.jeu; camera.aspect = JEU.w / JEU.h; camera.clearViewOffset(); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      const t = new THREE.Vector3(0, .85, .1).project(camera);
+      const cx = (t.x * .5 + .5) * JEU.w, cy = (1 - (t.y * .5 + .5)) * JEU.h;
+      camera.setViewOffset(JEU.w, JEU.h, Math.round(cx - CW / 2), Math.round(cy - CH / 2), CW, CH);
+    } else { camera.clearViewOffset(); camera.aspect = CW / CH; }
+    camera.updateProjectionMatrix();
+    if (EQ && EQ.figurine) EQ.figurine.visible = !v.nu;
+    renderer.render(scene, camera);
+    const d = document.createElement("div"); d.className = "l"; d.style.left = x + "px"; d.style.top = y + "px"; d.textContent = P.get("titre_" + n) || n; legende.appendChild(d);
+  });
+}
+Coureur.equipage({ coureur: "grimpeur", velo: VeloPop.fabriquer(fv), habits: false }).then(e => {
+  EQ = e; Figurine.habiller(e, fc); scene.add(e.groupe);
+  if (P.has("repos")) { e.groupe.updateMatrixWorld(true); let corps = null; e.coureur.traverse(n => { if (n.isSkinnedMesh && n.name === "proche") corps = n; });
+    const inv = new THREE.Matrix4().copy(corps.matrixWorld).invert(); window.__os = {};
+    for (const n of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "thigh_l", "calf_l", "clavicle_l", "upperarm_l"]) window.__os[n] = new THREE.Vector3().setFromMatrixPosition(e.os[n].matrixWorld).applyMatrix4(inv).toArray().map(x => +x.toFixed(3)); }
+  else poser(e);
+  dessiner();
+  const g = e.figurine.geometry; let tv = 0, sv = 0;
+  e.velo.traverse(o => { if (o.isMesh) { tv += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; sv += o.geometry.attributes.position.count; } });
+  window.__mesures = { coureur_tri: g.index.count / 3, coureur_som: g.attributes.position.count, velo_tri: Math.round(tv), velo_som: sv, defauts: Figurine.controler(e) };
+  window.__pret = "ok";
+}).catch(err => { window.__pret = "erreur : " + err; console.error(err); });
+window.__refaire = () => { poser(EQ); dessiner(); };
+</script>
+</body>
+</html>

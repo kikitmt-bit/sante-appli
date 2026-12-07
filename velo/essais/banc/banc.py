@@ -1,0 +1,81 @@
+"""Le banc de captures du coureur (Pathetico, lot 2b, 7/12) : toujours les mêmes vues, pour comparer avant / après.
+    python velo/essais/banc/banc.py <étiquette> [--port 8781] [--seul nom,nom]
+Écrit les planches dans velo/planches/banc/<étiquette>/ (hors dépôt) : une image par planche, plus mesures.json (triangles, sommets, défauts
+du contrôle de la figurine). riviere/serveur.py doit tourner sur le port donné.
+Les planches : chaque vue fixe du coureur, les guidons (le compteur de près), les têtes (coiffures × casque × lunettes), et un tour de
+pédale assis puis en danseuse (une image tous les 30°, et un GIF)."""
+import argparse
+import io
+import json
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+ICI = Path(__file__).resolve().parent
+RACINE = ICI.parent.parent.parent
+
+TETES = [  # coiffure, casque, lunettes, cheveux
+    ("courte", "aucun", "aucune", "6A4228"), ("meche", "aucun", "aucune", "2A1E18"), ("queue", "aucun", "aucune", "B87A3A"),
+    ("courte", "route", "sport", "6A4228"), ("meche", "route", "sport", "2A1E18"), ("queue", "route", "aucune", "B87A3A"),
+    ("meche", "route", "rondes", "2A1E18"), ("courte", "aero", "aucune", "6A4228"),
+]
+VUES = "jeu,dos,tqar,tq,profil,face"
+
+
+def planches():
+    p = []
+    p.append(("vues", f"vues={VUES}&case=440x440&cols=3"))
+    p.append(("vues-danse", f"vues={VUES}&case=440x440&cols=3&pose=danse&phase=60"))
+    p.append(("bassin", "vues=bassin,bassincote,dos&case=440x440&cols=3"))
+    p.append(("bassin-danse", "vues=bassin,bassincote,dos&case=440x440&cols=3&pose=danse&phase=60"))
+    for g in ("cintre", "plat", "cornes", "chopper"):
+        for c in ("gps", "rond", "banane"):
+            p.append((f"guidon-{g}-{c}", f"vues=gps,gpsbas,gpshaut,gpsface&case=320x320&cols=4&guidon={g}&compteur={c}"))
+        p.append((f"guidon-{g}-braque", f"vues=gps,gpsbas,gpshaut,gpsface&case=320x320&cols=4&guidon={g}&compteur=gps&braque=25"))
+    for i, (co, te, lu, ch) in enumerate(TETES):
+        p.append((f"tete-{i}-{co}-{te}-{lu}", f"vues=tete,tetecote,tetedos,jeu&case=300x300&cols=4&f_coiffure={co}&f_tete={te}&f_lunettes={lu}&f_cheveux={ch}"))
+    for pose in ("assis", "danse"):
+        for ph in range(0, 360, 30):
+            p.append((f"tour-{pose}-{ph:03d}", f"vues=dos,bassincote,tq&case=320x320&cols=3&pose={pose}&phase={ph}"))
+    return p
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("etiquette")
+    ap.add_argument("--port", type=int, default=8781)
+    ap.add_argument("--seul", default="")
+    a = ap.parse_args()
+    from playwright.sync_api import sync_playwright
+    sortie = RACINE / "velo" / "planches" / "banc" / a.etiquette
+    sortie.mkdir(parents=True, exist_ok=True)
+    seul = [s for s in a.seul.split(",") if s]
+    mesures = {}
+    with sync_playwright() as pw:
+        nav = pw.chromium.launch(channel="chrome", headless=True, args=["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist"])
+        pg = nav.new_page(viewport={"width": 1400, "height": 1000})
+        for nom, q in planches():
+            if seul and not any(nom.startswith(s) for s in seul):
+                continue
+            pg.goto(f"http://127.0.0.1:{a.port}/velo/essais/banc/?{q}")
+            pg.wait_for_function("window.__pret", timeout=60000)
+            if pg.evaluate("window.__pret") != "ok":
+                print(nom, pg.evaluate("window.__pret"))
+                continue
+            png = pg.locator("canvas").screenshot()
+            Image.open(io.BytesIO(png)).save(sortie / f"{nom}.png")
+            m = pg.evaluate("window.__mesures")
+            mesures[nom] = m
+            print(nom, m["coureur_tri"], m["coureur_som"], m["velo_tri"], len(m["defauts"]) and m["defauts"][:3])
+        nav.close()
+    (sortie / "mesures.json").write_text(json.dumps(mesures, ensure_ascii=False, indent=1), encoding="utf-8")
+    for pose in ("assis", "danse"):  # le tour de pédale : une planche et un GIF
+        imgs = [Image.open(f) for f in sorted(sortie.glob(f"tour-{pose}-*.png"))]
+        if imgs:
+            imgs[0].save(sortie / f"tour-{pose}.gif", save_all=True, append_images=imgs[1:], duration=90, loop=0)
+    print("->", sortie)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
