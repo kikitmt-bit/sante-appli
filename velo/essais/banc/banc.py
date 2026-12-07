@@ -41,6 +41,28 @@ def planches():
     return p
 
 
+# le catalogue : chaque choix de chaque pièce du coureur, une à une sur la fiche par défaut (une planche par pièce)
+CATALOGUE = {
+    "haut": ["maillot", "long", "foot", "hawai", "costume"], "motif": ["uni", "bandes", "flancs", "bicolore", "pois", "echarpe"],
+    "bas": ["cuissard", "short", "pantalon", "tutu"], "chaussettes": ["basses", "hautes", "aucune"], "chaussures": ["velo", "baskets", "bottes", "clown"],
+    "gants": ["mitaines", "longs", "aucun", "boxe"], "extras": ["dossard", "cape", "sac", "noeud"],
+    "tete": ["route", "aero", "foot", "casquette", "bonnet", "viking", "couronne", "aucun"], "lunettes": ["aucune", "sport", "rondes", "etoiles"],
+    "coiffure": ["rase", "courte", "meche", "crete", "queue", "afro", "longue"], "barbe": ["aucune", "courte", "moustache", "longue"],
+    "yeux": ["points", "ovales", "grands", "mi"], "bouche": ["sourire", "dents", "o", "neutre"],
+}
+VUES_CAT = {"tete": "tete,tetecote,tetedos,jeu", "lunettes": "tete,tetecote,tetedos,jeu", "coiffure": "tete,tetecote,tetedos,jeu", "barbe": "tete,tetecote,tetedos,jeu",
+            "yeux": "tete,tetecote,tetedos,jeu", "bouche": "tete,tetecote,tetedos,jeu"}
+
+
+def catalogue():
+    p = []
+    for k, choix in CATALOGUE.items():
+        for v in choix:
+            extra = "&f_tete=aucun" if k in ("coiffure",) else ""
+            p.append((f"cat-{k}-{v}", f"vues={VUES_CAT.get(k, 'dos,tqar,tq,profil')}&case=300x300&cols=4&f_{k}={v}{extra}&titre_dos={v}&titre_tete={v}"))
+    return p
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("etiquette")
@@ -55,7 +77,7 @@ def main():
     with sync_playwright() as pw:
         nav = pw.chromium.launch(channel="chrome", headless=True, args=["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist"])
         pg = nav.new_page(viewport={"width": 1400, "height": 1000})
-        for nom, q in planches():
+        for nom, q in planches() + catalogue():
             if seul and not any(nom.startswith(s) for s in seul):
                 continue
             pg.goto(f"http://127.0.0.1:{a.port}/velo/essais/banc/?{q}")
@@ -70,6 +92,14 @@ def main():
             print(nom, m["coureur_tri"], m["coureur_som"], m["velo_tri"], len(m["defauts"]) and m["defauts"][:3])
         nav.close()
     (sortie / "mesures.json").write_text(json.dumps(mesures, ensure_ascii=False, indent=1), encoding="utf-8")
+    for k in CATALOGUE:  # une planche par pièce : une rangée par choix
+        imgs = [Image.open(sortie / f"cat-{k}-{v}.png") for v in CATALOGUE[k] if (sortie / f"cat-{k}-{v}.png").exists()]
+        if imgs:
+            w, h = imgs[0].size
+            out = Image.new("RGB", (w, h * len(imgs)))
+            for i, im in enumerate(imgs):
+                out.paste(im, (0, i * h))
+            out.save(sortie / f"catalogue-{k}.png")
     for pose in ("assis", "danse"):  # le tour de pédale : une planche et un GIF
         imgs = [Image.open(f) for f in sorted(sortie.glob(f"tour-{pose}-*.png"))]
         if imgs:
