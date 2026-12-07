@@ -106,11 +106,15 @@ function poser(e) {
   b.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(ax, braque)).multiply(b.userData.repos);
   const num = (k, d) => P.has(k) ? +P.get(k) : d;
   const o = { cadence: pose === "libre" ? 0 : 80, vitesse: num("vitesse", pose === "arret" ? 0 : 8), pente: num("pente", 0), effort: num("effort", .55), danse: pose === "danse",
-    virage: num("virage", 0), virageProche: num("frein", 0), choc: 0, fourche: P.has("fourche") ? +P.get("fourche") : undefined, mains: P.get("mains") || undefined };
+    virage: num("virage", 0), virageProche: num("frein", 0), choc: 0, fourche: P.has("fourche") ? +P.get("fourche") : undefined, mains: P.get("mains") || undefined,
+    // (lot 2d) la vitesse engagée (sur 15), la fatigue, le sprint, le vent sur le tissu
+    braquet: P.has("braquet") ? +P.get("braquet") : undefined, nBraquets: 15, fatigue: P.has("fatigue") ? +P.get("fatigue") : undefined, sprint: P.get("sprint") === "1",
+    vent: P.has("vent") ? +P.get("vent") : undefined };
   e.prochainRegard = 1e9; e.gestesAuto = false;     // (lot 2c) rien ne part tout seul sur le banc
+  if (P.has("detail")) e.detail(+P.get("detail"));  // (lot 2d) le niveau de détail du loin
   for (let i = 0; i < 90; i++) e.poser(.05, o);     // les lissages se posent
   if (P.get("geste")) { e.angle = phase; e.jouer(P.get("geste")); for (let t = 0, T = num("gt", 1.5); t < T - 1e-6; t += .05) e.poser(.05, o); }   // un geste, arrêté à l'instant gt
-  else { e.t = 0; e.angle = phase; e.poser(1e-5, o); }   // l'angle exact du pédalier, sans souffle
+  else { e.t = 0; e.angle = phase; e.phS = 0; if (P.get("regard")) { e.regardT = .85; e.regardSg = P.get("regard") === "d" ? -1 : 1; } e.poser(1e-5, o); }   // l'angle exact du pédalier, sans souffle
   e.groupe.updateMatrixWorld(true);
 }
 function dessiner() {
@@ -130,7 +134,7 @@ function dessiner() {
       camera.setViewOffset(JEU.w, JEU.h, Math.round(cx - CW / 2), Math.round(cy - CH / 2), CW, CH);
     } else { camera.clearViewOffset(); camera.aspect = CW / CH; }
     camera.updateProjectionMatrix();
-    if (EQ && EQ.figurine) EQ.figurine.visible = !v.nu;
+    if (EQ && EQ.figurine) { EQ.figurine.visible = !v.nu && EQ.niveau !== 2; if (EQ.figurineLoin) EQ.figurineLoin.visible = !v.nu && EQ.niveau === 2; }
     renderer.render(scene, camera);
     const d = document.createElement("div"); d.className = "l"; d.style.left = x + "px"; d.style.top = y + "px"; d.textContent = P.get("titre_" + n) || n; legende.appendChild(d);
   });
@@ -144,7 +148,7 @@ Coureur.equipage({ coureur: "grimpeur", velo: VeloPop.fabriquer(fv), habits: fal
   dessiner();
   const g = e.figurine.geometry; let tv = 0, sv = 0;
   e.velo.traverse(o => { if (o.isMesh && o.visible) { tv += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; sv += o.geometry.attributes.position.count; } });
-  window.__mesures = { coureur_tri: g.index.count / 3, coureur_som: g.attributes.position.count, velo_tri: Math.round(tv), velo_som: sv, defauts: Figurine.controler(e), contacts: (e.velo.userData && e.velo.userData.contacts) || (e.velo.scene && e.velo.scene.userData.contacts) || null };
+  window.__mesures = { loin_tri: e.figurineLoin ? e.figurineLoin.geometry.index.count / 3 : null, coureur_tri: g.index.count / 3, coureur_som: g.attributes.position.count, velo_tri: Math.round(tv), velo_som: sv, defauts: Figurine.controler(e), contacts: (e.velo.userData && e.velo.userData.contacts) || (e.velo.scene && e.velo.scene.userData.contacts) || null };
   window.__pret = "ok";
 }).catch(err => { window.__pret = "erreur : " + err; console.error(err); });
 window.__refaire = () => { poser(EQ); dessiner(); };

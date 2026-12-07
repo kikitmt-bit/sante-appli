@@ -106,6 +106,31 @@ def vivant():
     return p
 
 
+def vivant2d():
+    """(lot 2d) les vitesses (la chaîne sur 4 rapports), la fatigue, le sprint, le regard, le salut, la fête, l'arrêt, le loin, la cape au vent, les pneus"""
+    p = []
+    for b in (1, 7, 8, 15):
+        p.append((f"2d-braquet-{b:02d}", f"vues=cam,transmission&cam=-.16,.3,-1.0,-.05,.27,-.4,13&case=360x360&cols=2&braquet={b}&titre_cam=vitesse+{b}"))
+    p += [("2d-fatigue0", "vues=profil,dos,tq,face&case=360x360&cols=4&fatigue=0"),
+          ("2d-fatigue1", "vues=profil,dos,tq,face&case=360x360&cols=4&fatigue=1"),
+          ("2d-sprint", "vues=dos,face,tq,profil&case=360x360&cols=4&pose=danse&sprint=1&phase=60&effort=1"),
+          ("2d-regard", "vues=dos,tq,face,jeu&case=360x360&cols=4&regard=d"),
+          ("2d-salut", "vues=dos,tq,face,jeu&case=360x360&cols=4&geste=salut&gt=1.0"),
+          ("2d-fete", "vues=dos,tq,face,jeu&case=360x360&cols=4&geste=fete&gt=1.2"),
+          ("2d-feterecord", "vues=dos,tq,face,jeu&case=360x360&cols=4&geste=feteRecord&gt=1.6"),
+          ("2d-arret", "vues=dos,tq,face,profil&case=360x360&cols=4&pose=arret"),
+          ("2d-loin0", "vues=profil,face,tq,jeu&case=360x360&cols=4&detail=0"),
+          ("2d-loin1", "vues=profil,face,tq,jeu&case=360x360&cols=4&detail=1"),
+          ("2d-loin2", "vues=profil,face,tq,jeu&case=360x360&cols=4&detail=2"),
+          ("2d-loin2-catalogue", "vues=profil,face,tq,dos&case=300x300&cols=4&detail=2&f_haut=hawai&f_bas=short&f_tete=viking&f_extras=cape"),
+          ("2d-cape0", "vues=profil,dos,tq,tqar&case=360x360&cols=4&f_extras=cape&vent=0"),
+          ("2d-cape1", "vues=profil,dos,tq,tqar&case=360x360&cols=4&f_extras=cape&vent=1"),
+          ("2d-maillot1", "vues=dos,tqar,profil&case=360x360&cols=3&vent=1"),
+          ("2d-pneus", "vues=cam&cam=.55,.06,-.41,0,.04,-.41,18&case=420x420&cols=1&cadre=vtt&largeur=vtt"),
+          ("2d-pneus-route", "vues=cam&cam=.55,.06,-.41,0,.04,-.41,18&case=420x420&cols=1")]
+    return p
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("etiquette")
@@ -120,7 +145,7 @@ def main():
     with sync_playwright() as pw:
         nav = pw.chromium.launch(channel="chrome", headless=True, args=["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist"])
         pg = nav.new_page(viewport={"width": 1400, "height": 1000})
-        for nom, q in planches() + catalogue() + velos() + vivant():
+        for nom, q in planches() + catalogue() + velos() + vivant() + vivant2d():
             if seul and not any(nom.startswith(s) for s in seul):
                 continue
             pg.goto(f"http://127.0.0.1:{a.port}/velo/essais/banc/?{q}")
@@ -156,7 +181,7 @@ def main():
             imgs = [Image.open(f) for f in sorted(sortie.glob(f"{t}-{pose}-*.png"))]
             if imgs:
                 imgs[0].save(sortie / f"{t}-{pose}.gif", save_all=True, append_images=imgs[1:], duration=90, loop=0)
-    for nom, motif in (("2c-cadres", "2c-cadre-"), ("2c-guidons", "2c-guidon-")):
+    for nom, motif in (("2c-cadres", "2c-cadre-"), ("2c-guidons", "2c-guidon-"), ("2d-vitesses", "2d-braquet-")):
         imgs = [Image.open(f) for f in sorted(sortie.glob(motif + "*.png"))]
         if imgs:
             w, h = imgs[0].size

@@ -51,8 +51,11 @@ function matVoile() {
   return MAT_VOILE;
 }
 function eclairerCoureur(e) {
+  // (lot 2d) le tissu qui flotte (maillot, cape) : le même code que la figurine d'Échappée Belle, ajouté une fois au matériau du coureur
+  if (window.Figurine && Figurine.flotter && !MAT_COUREUR.userData.flotte) { MAT_COUREUR.userData.flotte = true; MAT_COUREUR.vertexShader = Figurine.flotter(MAT_COUREUR.vertexShader);
+    MAT_COUREUR.uniforms = Object.assign({}, MONDE_U, {uVent: Figurine.FLOTTE_U.uVent, uTF: Figurine.FLOTTE_U.uTF}); MAT_COUREUR.needsUpdate = true; }
   e.groupe.traverse(o => { if (!o.isMesh || !o.geometry) return;
-    if (o.isSkinnedMesh) { if (o === e.figurine) { matUni(o.geometry); o.material = MAT_COUREUR; } return; }
+    if (o.isSkinnedMesh) { if (o === e.figurine || o === e.figurineLoin) { matUni(o.geometry); o.material = MAT_COUREUR; } return; }
     matUni(o.geometry); o.material = o.userData.voile ? matVoile() : MAT_MONDE; });
 }
 async function chargerCoureur() {
@@ -79,7 +82,7 @@ async function fabriquerCoureur() {
   if (NET.actif) herosAPart();   // (la couche du héros net : seulement s'il y a une passe du héros, sinon le monde ne le dessinerait plus)
   return e;
 }
-function jeterCoureur(e) { e.groupe.traverse(o => { if (o.isMesh && o.geometry && o === e.figurine) o.geometry.dispose(); }); }
+function jeterCoureur(e) { e.groupe.traverse(o => { if (o.isMesh && o.geometry && (o === e.figurine || o === e.figurineLoin)) o.geometry.dispose(); }); }
 if (typeof window !== "undefined") window.__coureur = () => ({etat: COUREUR.etat, ms: COUREUR.ms, erreur: COUREUR.erreur, triangles: COUREUR.e && COUREUR.e.figurine && COUREUR.e.figurine.geometry.index ? COUREUR.e.figurine.geometry.index.count / 3 : 0});
 
 /* chaque image (velo.js → cyclisteSurVelo) : le coureur à la place du vélo de Pathetico, qui reste là, invisible (la monture, la caméra,
@@ -98,11 +101,51 @@ function poserCoureur(t, dt, S, e) {
   const i = idx(S.s), pente = PISTE.PENTE[i] || 0, v = Math.max(0, S.vd || 0), sf = surfaceEn(S.s);
   // (lot 2c) le virage qui arrive (8 à 20 m devant) : s'il demande de pencher bien plus qu'à présent, les doigts vont aux freins ; les cahots du sol
   let proche = 0; if (e.roule && v > 6) for (const d of [8, 14, 20]) proche = Math.max(proche, Math.atan(v * v * Math.abs(PISTE.COURB[idx(S.s + d)] || 0) / 9.8) * 1.5);
-  E.poser(dt, {cadence: e.roule && !e.libre ? Math.max(8, VELO.cadence || 0) : 0, vitesse: e.roule ? Math.max(.5, e.v) : 0, pente, danse: !!VELO.danse,
+  const J = coureurSuitTes(dt, S, e, v, pente);
+  E.detail(camera.position.distanceTo(g.position) > 30 ? 2 : camera.position.distanceTo(g.position) > 12 ? 1 : 0);   // (lot 2d) toi : presque toujours tout
+  E.poser(dt, {cadence: e.roule && !e.libre ? Math.max(8, VELO.cadence || 0) : 0, vitesse: e.roule ? Math.max(.5, e.v) : 0, pente, danse: J.danse, effort: J.effort, sprint: J.sprint,
+    braquet: J.braquet, nBraquets: J.n, fete: J.fete, salut: J.salut, regard: J.regard,
     virage: e.roule ? -VELO.incl : 0, virageProche: proche - Math.abs(VELO.incl) * .5, choc: VELO.choc || 0, cahots: sf === "paves" ? .6 : sf === "terre" ? .45 : .08});
   g.updateMatrixWorld(true);
   if (OMBRE_U && PARAMS.get("ombre") !== "0") OMBRE_U.uOmbre.value.x = 0;   // plus l'ellipse du vélo de Pathetico (surfaces.js) : sa vraie ombre à la place
   ombreCoureur(g);
+}
+/* (lot 2d) ce que le coureur sait de TOI : la vitesse engagée (avec le vrai vélo : la tienne ; sans : celle d'un cycliste qui garde ~85 tr/min),
+   l'effort (avec les watts : comparés à ton effort habituel, JAMBES.pref ; sans : la pente et les relances), la danseuse (avec les watts : quand tu
+   forces fort en côte, ou un sprint sur le plat ; sans : la pente, ou une forte relance), la fête au passage de la ligne (S.fete), le fantôme qui
+   revient par-derrière (un coup d'œil) ou que tu doubles (un signe de la main). */
+const _cl = (x, a, b) => Math.max(a, Math.min(b, x));
+function coureurSuitTes(dt, S, e, v, pente) {
+  const C = COUREUR, r = {danse: !!VELO.danse, effort: undefined, sprint: false, braquet: undefined, n: 0, fete: null, salut: null, regard: null};
+  const vrai = typeof JAMBES !== "undefined" && JAMBES.actif && typeof BT !== "undefined";
+  const acc = dt > 0 ? (v - (C.vPrec == null ? v : C.vPrec)) / dt : 0; C.vPrec = v; C.accL = (C.accL || 0) + (_cl(acc, -6, 6) - (C.accL || 0)) * _cl(dt * 2, 0, 1);
+  if (typeof BOITE !== "undefined" && typeof DEVELOPPEMENTS !== "undefined") {
+    r.n = BOITE.n;
+    if (vrai) r.braquet = BT.braquet;
+    else { const dev = v * 60 / 85; let k = 1; for (let j = 2; j <= r.n; j++) if (Math.abs(DEVELOPPEMENTS[j - 1] - dev) < Math.abs(DEVELOPPEMENTS[k - 1] - dev)) k = j;
+      if (k !== C.bqVise) { C.bqVise = k; C.bqT = 0; } C.bqT = (C.bqT || 0) + dt; if (C.bq == null || (C.bqT > .8 && e.roule)) C.bq = k; r.braquet = C.bq; }
+  }
+  if (vrai && BT.wattsVus) {
+    const q = (BT.puissance || 0) / Math.max(60, JAMBES.pref || 120); C.rL = C.rL == null ? q : C.rL + (q - C.rL) * _cl(dt * 1.5, 0, 1);
+    r.effort = _cl(.15 + .35 * C.rL, 0, 1);
+    const seuil = pente > .04 ? (C.danseW ? 1.3 : 1.55) : (C.danseW ? 1.9 : 2.3); C.danseW = e.roule && !e.libre && C.rL > seuil;
+    r.danse = C.danseW; r.sprint = C.danseW && pente < .04;
+  } else {
+    r.effort = _cl(.45 + pente * 7 + C.accL * .2, 0, 1);
+    C.sprintS = e.roule && !e.libre && v > 6 && pente < .04 && C.accL > (C.sprintS ? .5 : 1.1); r.sprint = C.sprintS; r.danse = r.danse || r.sprint;
+  }
+  if (C.feteVue === undefined) C.feteVue = S.fete || null;
+  if (S.fete && S.fete !== C.feteVue) { C.feteVue = S.fete; if (e.roule) r.fete = S.fete.record ? "record" : "tour"; }
+  const G = typeof FANTOME_VELO !== "undefined" && FANTOME_VELO.g, t = (C.horloge = (C.horloge || 0) + dt);
+  if (G && G.visible && COUREUR.g) {
+    const ry = COUREUR.g.rotation.y, dx = G.position.x - COUREUR.g.position.x, dz = G.position.z - COUREUR.g.position.z;
+    const av = dx * Math.sin(ry) + dz * Math.cos(ry), lat = dx * Math.cos(ry) - dz * Math.sin(ry), prec = C.avPrec; C.avPrec = av;
+    if (prec != null && Math.abs(lat) < 5) {
+      if (av > -15 && av < -2.5 && av > prec + .01 * dt && t > (C.regardApres || 0)) { r.regard = lat > 0 ? "g" : "d"; C.regardApres = t + 20; }
+      if (prec > 0 && av <= 0 && e.roule && t > (C.salutApres || 0)) { r.salut = lat > 0 ? "g" : "d"; C.salutApres = t + 30; }
+    }
+  } else C.avPrec = null;
+  return r;
 }
 /* l'ombre (7/12, Kiki : « jamais une forme inventée ») : la vraie silhouette, rendue vue du soleil dans une petite image (128 × 128, ~3,6 m de
    côté), posée au sol sous le coureur, adoucie. Sans soleil (nuit, grotte) : rien. */
@@ -166,6 +209,12 @@ function fantomeCoureur() {
     scene.add(F.g);
   }
   for (let i = 1; i < F.src.length; i++) { const a = F.src[i], b = F.dst[i]; if (!b) continue; b.visible = a.visible; b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale); }
+  // (lot 2d) le fantôme a son propre niveau de détail (il peut être loin) : au-delà de 12 m, ni chaîne, ni câbles, ni dérailleurs, ni rayons
+  // (le voile) ; au-delà de 30 m, la figurine allégée
+  const dF = camera.position.distanceTo(G.position);
+  if (dF > 12) for (const b of F.dst) { if (!b.isMesh) continue; const tg = b.userData.tag;
+    if (b.name === "chaine" || tg === "detail" || tg === "chape" || tg === "chapeAv" || tg === "rayons") b.visible = false; else if (b.userData.voile) b.visible = true;
+    else if (b.name === "figurine") b.visible = dF <= 30; else if (b.name === "figurine_loin") b.visible = dF > 30; }
   for (const o of G.children) o.visible = false;   // le vélo de Pathetico du fantôme (et son ancien dresseur) : cachés
   F.g.visible = true; F.g.rotation.order = "YZX";
   F.g.position.copy(G.position); F.g.rotation.set(-G.rotation.z, G.rotation.y + Math.PI / 2, G.rotation.x);

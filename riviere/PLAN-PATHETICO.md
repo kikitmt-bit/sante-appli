@@ -175,6 +175,41 @@ interface) et un petit branchement dans `riviere/contenu/montures/figurine.js` :
 - **pour plus tard (rien fait)** : taille des roues réglable (BMX), lumières la nuit, garde-boue et sacoches, versions allégées au
   loin, vélos spéciaux (cargo, tandem) après « rouler à deux ».
 
+### Lot 2d — Les vitesses, le fantôme, le coureur au loin, le vent (Opus 5.5)
+Kiki, 8/12, après le lot 2c : « tu peux enchaîner les 4 chantiers » (mesure sur l'écran du vélo plus tard).
+
+**Fait (8/12, même branche `pathetico-2c-vivant` ; pas fusionnée, publiée ni vue sur le vélo)**, dans `velo/jeu/coureur.js`,
+`figurine.js`, `velopop.js`, le banc, et `riviere/contenu/montures/figurine.js` (`coureurSuitTes`) ; le vestiaire n'a pas bougé :
+1. **Les vitesses qu'on voit** : 8 pignons, et deux plateaux sur les vélos de route et tout-terrain (un seul en ville et en BMX) ;
+   la vitesse du jeu (`BT.braquet` sur 15, ou devinée d'après la vitesse sans vrai vélo) choisit plateau et pignon (`rapport`) ;
+   quand on change, la chape du dérailleur glisse, la chaîne glisse d'un pignon à l'autre (on calcule le trajet de la chaîne pour
+   chaque combinaison et on passe en douceur de l'un à l'autre) ; le plateau d'abord, puis les pignons un par un, et seulement en
+   pédalant. Cadence des jambes lissée (0,45 s). **Danseuse et sprint d'après les watts** comparés à ton effort habituel
+   (`JAMBES.pref`, moyenne sur ~0,7 s) : en côte (plus de 4 %), danseuse au-delà de 1,55 fois (il se rassoit sous 1,3) ; sur le
+   plat, sprint au-delà de 2,3 fois (fin sous 1,9) ; sans vrai vélo, d'après la pente et une grosse accélération ; sprint = mains
+   en bas, vélo qui balance plus fort, tête basse. **La fatigue** monte quand l'effort reste haut (environ 2 min), redescend au calme ou à
+   l'arrêt : buste qui s'affaisse, épaules basses, tête qui tombe, bassin qui roule plus, souffle plus ample.
+2. **Le fantôme et les grands moments** : quand ton fantôme revient de 2,5 à 15 m derrière toi, il jette un coup d'œil par-dessus
+   l'épaule de son côté (toutes les 20 s au plus) ; quand tu le doubles, un petit salut de la main (toutes les 30 s au plus) ; au
+   passage de la ligne, le bras gauche levé, les deux bras sur un record (`S.fete`, gestes `fete` et `feteRecord`, `salut`) ; à
+   l'arrêt, pied à terre et il regarde autour de lui après 2,5 s ; au départ, 1,1 s debout sur les pédales pour relancer.
+3. **Le coureur au loin plus léger** (prépare « rouler à deux ») : de 12 à 30 m, plus de chaîne, câbles, cassette ni dérailleurs, et
+   les roues en voile ; au-delà de 30 m, une figurine simplifiée (`figurineLoin`, même squelette, mêmes gestes : 4 657 triangles au
+   lieu de 13 768) ; le fantôme aussi (`e.detail(n)`).
+4. **Le vent et les pneus** : la cape, la cravate et le bas du dos du maillot ondulent avec la vitesse (dans le shader, rien à
+   calculer en plus : attribut « flotte » ; aussi dans Pathetico, éclairé par le monde) ; les pneus s'écrasent un peu sous le poids
+   (4 mm pour les fins, 1 cm pour les larges, le vélo descend d'autant). La poussière existait déjà dans Pathetico (rien ajouté).
+- **banc** : planches `2d-braquet-01|07|08|15` (planche `2d-vitesses`), `2d-fatigue0|1`, `2d-sprint`, `2d-regard`, `2d-salut`,
+  `2d-fete`, `2d-feterecord`, `2d-arret`, `2d-loin0|1|2`, `2d-cape0|1`, `2d-maillot1`, `2d-pneus`, `2d-pneus-route` ; réglages
+  `braquet`, `fatigue`, `sprint`, `vent`, `detail`, `regard=d|g` ; images dans `velo/planches/banc/2d-apres/` (hors dépôt).
+- **vérifié dans Pathetico** (velo-quais, Auto) : jambes à la cadence du jeu (63 à 70 tr/min), passage du grand au petit plateau puis
+  des pignons quand ça accélère, fête du record, aucune erreur.
+- **coût** : coureur par défaut inchangé (13 768 triangles de près, 4 657 au loin) ; vélo par défaut 11 304 → **11 632** (3 pignons
+  et un plateau de plus), **9 388** au-delà de 12 m ; la chaîne passe d'un trajet à l'autre à chaque image (rien de mesurable sur ce PC).
+- **défauts connus** : en ville (un plateau, 8 pignons pour 15 vitesses), certains changements ne bougent pas la chaîne ; le vent dans
+  le maillot et l'écrasement des pneus sont discrets ; certaines tenues lourdes ensemble (chemise hawaïenne + casque viking + cape +
+  short) dépassent 15 000 triangles de près (déjà avant ce lot) ; rien mesuré sur l'écran du vélo.
+
 ### Lot 3 — Une architecture qui a de la gueule (Opus 5.5, effort très élevé)
 Aujourd'hui, un bâtiment est un cube percé de fenêtres. À la place, **un kit de façades** : un bâtiment s'assemble par étages, et
 chaque étage tire ses pièces dans le style de la ville.

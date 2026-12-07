@@ -104,11 +104,19 @@ window.Figurine = (function () {
   /* ---------- l'atelier : des pièces [géométrie, couleur, os, fiche] puis un seul maillage accroché au squelette ----------
      Une pièce faite sur un gabarit porte sa couleur et son os PAR SOMMET (le torse plie avec chaque os du dos). La fiche
      { nom, sur: "tete" | "torse" | "libre", enfonce, appui } sert au contrôle (Figurine.controler). */
+  /* (lot 2d) le tissu qui flotte avec la vitesse : chaque sommet porte « flotte » (0 = collé au corps ; jusqu'à 0,3 = le bas du dos du maillot,
+     qui ondule de quelques millimètres ; au-delà = ce qui pend librement, la cape, la cravate : ça ondule et ça se soulève vers l'arrière).
+     Le vent (uVent, 0 à 1) et le temps (uTF) sont réglés par Coureur.poser ; le même code dans le matériau du jeu (Pathetico) */
+  const FLOTTE_U = window.FLOTTE_U = window.FLOTTE_U || { uVent: { value: 0 }, uTF: { value: 0 } };
+  const FLOTTE_TETE = "attribute float flotte;\nuniform float uVent, uTF;\n";
+  const FLOTTE_DEC = "\nif (flotte > 0.) { float wF = flotte * uVent, oF = sin(uTF * 13. + position.y * 26. + position.x * 9.) * .6 + sin(uTF * 21. + position.y * 47. - position.x * 5.) * .4, lF = max(0., flotte - .3) / .7 * uVent;"
+    + " transformed += objectNormal * oF * wF * .012; transformed.z -= lF * (.1 + .015 * oF); transformed.y += lF * .03; }\n";
+  const flotter = vs => FLOTTE_TETE + vs.replace("#include <begin_vertex>", "#include <begin_vertex>" + FLOTTE_DEC);
   function Atelier(os) { this.os = os; this.pieces = []; }
   Atelier.prototype.mettre = function (g, col, nomOs, fiche) { this.pieces.push([g, col, nomOs, fiche]); return this; };
   Atelier.prototype.maillage = function (squelette, materiau) {
     const geos = [], idx = {}; squelette.bones.forEach((b, i) => idx[b.name] = i);
-    for (const [g0, col, nomOs] of this.pieces) {
+    for (const [g0, col, nomOs, fiche] of this.pieces) {
       let g = g0.index ? g0.toNonIndexed() : g0.clone(); g.userData = g0.userData; for (const k of Object.keys(g.attributes)) if (k !== "position") g.deleteAttribute(k);
       const n = g.attributes.position.count, c = new Float32Array(n * 3), si = new Float32Array(n * 4), sw = new Float32Array(n * 4);
       const parSommet = g.userData.couleurs, parOs = g.userData.os, os2 = g.userData.os2, w2 = g.userData.w2, coul = new THREE.Color();
@@ -119,6 +127,7 @@ window.Figurine = (function () {
         si[i * 4] = idx[a] ?? 0; sw[i * 4] = 1 - (b ? w : 0); if (b && w > 0) { si[i * 4 + 1] = idx[b] ?? 0; sw[i * 4 + 1] = w; } }
       g.setAttribute("color", new THREE.BufferAttribute(c, 3)); g.setAttribute("skinIndex", new THREE.BufferAttribute(si, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4));
       g.setAttribute("motif", new THREE.BufferAttribute(new Float32Array(n), 1));
+      g.setAttribute("flotte", new THREE.BufferAttribute(flotteDe(g, fiche && fiche.nom), 1));   // (lot 2d)
       if (g.userData.normales) g.setAttribute("normal", new THREE.Float32BufferAttribute(g.userData.normales, 3)); else g.computeVertexNormals();
       geos.push(g);
     }
@@ -128,6 +137,35 @@ window.Figurine = (function () {
     const m = new THREE.SkinnedMesh(geo, rigide(materiau)); m.name = "figurine"; m.frustumCulled = false; m.userData.triangles = geo.index.count / 3;
     return m;
   };
+  // (lot 2d) le poids du vent sur chaque sommet d'une pièce, d'après son nom : la cape et la cravate pendent (de 0 en haut à 1 en bas),
+  // le bas du dos du maillot ondule à peine ; le reste ne bouge pas
+  function flotteDe(g, nom) {
+    const p = g.attributes.position, n = p.count, out = new Float32Array(n);
+    if (!["cape", "cravate", "torse", "ourlet"].includes(nom)) return out;
+    let y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < n; i++) { y0 = Math.min(y0, p.getY(i)); y1 = Math.max(y1, p.getY(i)); z0 = Math.min(z0, p.getZ(i)); z1 = Math.max(z1, p.getZ(i)); }
+    const hy = Math.max(1e-6, y1 - y0), zc = (z0 + z1) / 2, hz = Math.max(1e-6, (z1 - z0) / 2);
+    for (let i = 0; i < n; i++) { const bas = (y1 - p.getY(i)) / hy;
+      if (nom === "cape") out[i] = .3 + .7 * bas; else if (nom === "cravate") out[i] = .3 + .4 * bas;
+      else out[i] = .3 * Math.max(0, Math.min(1, (zc - p.getZ(i)) / hz)) * Math.max(0, Math.min(1, (bas - .4) / .6)); }
+    return out;
+  }
+  /* (lot 2d) la figurine allégée, pour le loin (au-delà de ~30 m) : les sommets proches (même os, même couleur, même case de 3,6 cm) n'en font qu'un, à leur
+     position moyenne ; les triangles qui s'écrasent disparaissent. Faite une fois à l'habillage, pour n'importe quelle tenue. */
+  function alleger(g, cell) {
+    const P = g.attributes.position, SI = g.attributes.skinIndex, C = g.attributes.color, n = P.count, cles = new Map(), rep = new Int32Array(n), som = [];
+    const q = i => C ? Math.round(C.getX(i) * 12) * 169 + Math.round(C.getY(i) * 12) * 13 + Math.round(C.getZ(i) * 12) : 0;   // une couleur ne bave jamais sur sa voisine
+    for (let i = 0; i < n; i++) { const k = SI.getX(i) + ":" + q(i) + ":" + Math.floor(P.getX(i) / cell) + ":" + Math.floor(P.getY(i) / cell) + ":" + Math.floor(P.getZ(i) / cell);
+      let j = cles.get(k); if (j === undefined) { j = som.length; cles.set(k, j); som.push([i, 0, 0, 0, 0]); }
+      const s = som[j]; s[1] += P.getX(i); s[2] += P.getY(i); s[3] += P.getZ(i); s[4]++; rep[i] = j; }
+    const m = som.length, out = new THREE.BufferGeometry();
+    for (const nom in g.attributes) { const a = g.attributes[nom], it = a.itemSize, arr = new a.array.constructor(m * it);
+      for (let j = 0; j < m; j++) { const i = som[j][0]; for (let k = 0; k < it; k++) arr[j * it + k] = a.array[i * it + k]; }
+      out.setAttribute(nom, new THREE.BufferAttribute(arr, it, a.normalized)); }
+    const pa = out.attributes.position.array; for (let j = 0; j < m; j++) { const s = som[j]; pa[j * 3] = s[1] / s[4]; pa[j * 3 + 1] = s[2] / s[4]; pa[j * 3 + 2] = s[3] / s[4]; }
+    const ix = g.index.array, garde = [];
+    for (let t = 0; t < ix.length; t += 3) { const a = rep[ix[t]], b = rep[ix[t + 1]], c = rep[ix[t + 2]]; if (a !== b && b !== c && a !== c) garde.push(a, b, c); }
+    out.setIndex(garde); return out;
+  }
   /* (6/12) le matériau « rigide » : chaque sommet de la figurine suit un seul os (poids 1), donc le dessin ne lit qu'une matrice d'os au lieu de quatre.
      (7/12, lot 2b) deux au plus : le torse plie entre deux os du dos (Gabarit.osTorse) ; ailleurs le second poids vaut 0.
      Même rendu que le matériau du coureur (son cel shading compris), à partir de lui. */
@@ -139,8 +177,9 @@ window.Figurine = (function () {
       sh.vertexShader = sh.vertexShader
         .replace("#include <skinbase_vertex>", "mat4 osX = getBoneMatrix( skinIndex.x ) * skinWeight.x + getBoneMatrix( skinIndex.y ) * skinWeight.y; mat4 skinOs = bindMatrixInverse * osX * bindMatrix;")
         .replace("#include <skinnormal_vertex>", "objectNormal = ( skinOs * vec4( objectNormal, 0.0 ) ).xyz;")
-        .replace("#include <skinning_vertex>", "transformed = ( skinOs * vec4( transformed, 1.0 ) ).xyz;"); };
-    m.customProgramCacheKey = () => "figurine-rigide2";
+        .replace("#include <skinning_vertex>", "transformed = ( skinOs * vec4( transformed, 1.0 ) ).xyz;");
+      sh.vertexShader = flotter(sh.vertexShader); sh.uniforms.uVent = FLOTTE_U.uVent; sh.uniforms.uTF = FLOTTE_U.uTF; };   // (lot 2d) le tissu qui flotte
+    m.customProgramCacheKey = () => "figurine-rigide3";
     RIGIDES.set(cle, m); return m;
   }
   /* ---------- le corps et ses habits, posés sur les gabarits (velo/jeu/gabarit.js) ---------- */
@@ -215,6 +254,7 @@ window.Figurine = (function () {
     e.groupe.updateMatrixWorld(true);
     let corps = null; e.coureur.traverse(n => { if (n.isSkinnedMesh && n.name === "proche") corps = n; });
     if (e.figurine) { e.figurine.parent.remove(e.figurine); e.figurine.geometry.dispose(); }
+    if (e.figurineLoin) { e.figurineLoin.parent.remove(e.figurineLoin); e.figurineLoin.geometry.dispose(); e.figurineLoin = null; }
     e.coureur.traverse(n => { if ((n.isSkinnedMesh && n.name !== "figurine") || n.name === "contour") n.visible = false; });
     e.version = function (v) { this.v = v; };   // une seule version : la figurine est déjà légère
     const inv = new THREE.Matrix4().copy(corps.matrixWorld).invert(), P = nom => V().setFromMatrixPosition(e.os[nom].matrixWorld).applyMatrix4(inv);
@@ -379,6 +419,10 @@ window.Figurine = (function () {
     const m = A.maillage(corps.skeleton, Coureur.MATERIAU);
     m.bind(corps.skeleton, corps.bindMatrix); m.position.copy(corps.position); m.quaternion.copy(corps.quaternion); m.scale.copy(corps.scale);
     corps.parent.add(m); e.figurine = m; e.fiche = f; e.atelier = A;
+    // (lot 2d) la version allégée, pour le loin : même squelette, même matériau, cachée tant que le jeu ne la demande pas (Coureur : detail(2))
+    const ml = new THREE.SkinnedMesh(alleger(m.geometry, .036), m.material); ml.name = "figurine_loin"; ml.frustumCulled = false;
+    ml.bind(corps.skeleton, corps.bindMatrix); ml.position.copy(m.position); ml.quaternion.copy(m.quaternion); ml.scale.copy(m.scale);
+    ml.userData.triangles = ml.geometry.index.count / 3; ml.visible = e.niveau === 2; m.visible = e.niveau !== 2; corps.parent.add(ml); e.figurineLoin = ml;
     if (e.velo) e.velo.traverse(n => { const p = n.userData && n.userData.tag; if (p === "auto" || p === "plate") n.visible = (p === "auto") === (f.chaussures === "velo"); });   // (lot 2c)
     for (const [n, p, q, s] of garde) { n.position.copy(p); n.quaternion.copy(q); n.scale.copy(s); }
     e.groupe.updateMatrixWorld(true);
@@ -911,5 +955,5 @@ window.Figurine = (function () {
       chaussettes: un(PIECES.chaussettes.choix), chaussettes_couleur: coul(COULEURS), chaussures: r() < .7 ? "velo" : un(PIECES.chaussures.choix), chaussures_couleur: coul(COULEURS), gants: un(PIECES.gants.choix), gants_couleur: coul(COULEURS),
       extras: r() < .3 ? [un(PIECES.extras.choix)] : [] };
   }
-  return { habiller, controler, PIECES, COULEURS, FICHE_DEFAUT, auHasard, couvert, coiffureVue };
+  return { habiller, controler, PIECES, COULEURS, FICHE_DEFAUT, auHasard, couvert, coiffureVue, flotter, FLOTTE_U };
 })();

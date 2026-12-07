@@ -87,6 +87,17 @@ window.Coureur = (function () {
   let graine = 7;
   const hasard = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647; };
   const MAINS = ["cocottes", "haut", "bas"];
+  /* (lot 2d) la vitesse engagée (1 = la plus facile, n = la plus dure) → [plateau, pignon] du vélo (pignon 0 = le plus petit, dehors) :
+     deux plateaux : le petit pour les premières vitesses (du plus grand pignon au 2e plus petit), puis le grand (du plus grand au plus petit) :
+     chaque appui sur + ou − fait bouger la chaîne ; un seul plateau : les vitesses réparties sur les pignons */
+  function rapport(b, n, I) {
+    b = Math.max(1, Math.min(n, Math.round(b)));
+    if (I.nR === 2 && n > I.nP) { const ns = n - I.nP;
+      if (b <= ns) return [0, I.nP - 1 - Math.round((b - 1) * (I.nP - 2) / Math.max(1, ns - 1))];
+      return [1, I.nP - 1 - (b - ns - 1)]; }
+    return [I.nR - 1, Math.round((n - b) / Math.max(1, n - 1) * (I.nP - 1))];
+  }
+  const PRIO = { boire: 1, etirer: 1, salut: 2, fete: 3, feteRecord: 3 };
 
   // les gestes du vestiaire (à pied) : durée, et ce qu'ils font à l'instant t avec un poids w (0 → 1 → 0)
   const GESTES = {
@@ -138,6 +149,26 @@ window.Coureur = (function () {
         m.matrixAutoUpdate = false; m.matrix.makeTranslation(-b.centre.x, -b.centre.y, -b.centre.z).premultiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).premultiply(new THREE.Matrix4().makeTranslation(pl.x, pl.y, pl.z));
         m.updateMatrixWorld(true); }
       else e._rangerBidon();
+    } },
+    // (lot 2d) un petit signe de la main au fantôme qu'on double (la main de son côté lâche le guidon, la tête se tourne vers lui)
+    salut: { duree: 2.2, lache: true, faire(e, t, w, A) {
+      const c = e.salutCote || "r", sg = c === "l" ? 1 : -1, leve = ent((t - .1) / .45) * (1 - ent((t - 1.55) / .45));
+      const cible = pos(e.os["upperarm_" + c]).addScaledVector(A.cote, sg * .3).addScaledVector(A.devant, .2).addScaledVector(A.haut, .1);
+      e._bras(c, cible, leve, A.cote.clone().multiplyScalar(sg).addScaledVector(A.haut, -.6));
+      tournerMonde(e.os["hand_" + c], A.devant, sg * .45 * Math.sin(Math.max(0, t - .45) * 11) * leve);
+      tournerMonde(e.os.neck_01, A.haut, sg * .32 * leve); tournerMonde(e.os.head, A.haut, sg * .28 * leve);
+    } },
+    // (lot 2d) au passage de la ligne : le bras gauche levé, poing serré ; sur un record, les deux bras au ciel, redressé, qui secouent de joie
+    fete: { duree: 2.8, redresse: .35, faire(e, t, w, A) {
+      const leve = ent((t - .15) / .5) * (1 - ent((t - 2.2) / .5));
+      e._bras("l", pos(e.os.head).addScaledVector(A.haut, .4).addScaledVector(A.cote, .2).addScaledVector(A.devant, .12 + .03 * Math.sin(t * 8)), leve, A.cote.clone().addScaledVector(A.devant, -.4));
+      tournerMonde(e.os.head, A.cote, -.1 * leve);
+    } },
+    feteRecord: { duree: 3.4, redresse: .75, lache: "deux", faire(e, t, w, A) {
+      const leve = ent((t - .2) / .55) * (1 - ent((t - 2.8) / .5)), sec = .035 * Math.sin(t * 9) * leve;
+      for (const c of ["l", "r"]) { const sg = c === "l" ? 1 : -1;
+        e._bras(c, pos(e.os.head).addScaledVector(A.haut, .42 + sec * sg).addScaledVector(A.cote, sg * .26).addScaledVector(A.devant, .06), leve, A.cote.clone().multiplyScalar(sg).addScaledVector(A.devant, -.4)); }
+      tournerMonde(e.os.neck_01, A.cote, -.12 * leve); tournerMonde(e.os.head, A.cote, -.16 * leve);
     } },
     etirer: { duree: 4.6, mains: "haut", redresse: .12, faire(e, t, w, A) {   // redressé, le dos qui s'étire, le bras gauche au ciel, la nuque qui roule
       tournerMonde(e.os.spine_02, A.cote, -.1 * w);
@@ -210,7 +241,9 @@ window.Coureur = (function () {
       this.mixer = new THREE.AnimationMixer(this.coureur);
       this.clips = {}; for (const c of gC.animations) this.clips[c.name] = this.mixer.clipAction(c);
       this.angle = 0; this.t = 0; this.mode = null; this.penches = {};
-      this.s = { danse: 0, libre: 0, pied: 0, incline: 0, effort: .5, cocottes: 1, haut: 0, bas: 0, regard: 0, frein: 0 };
+      this.s = { danse: 0, libre: 0, pied: 0, incline: 0, effort: .5, cocottes: 1, haut: 0, bas: 0, regard: 0, frein: 0, sprint: 0 };
+      // (lot 2d) la cadence lissée, la fatigue, le départ en danseuse, l'arrêt, le souffle (sa phase), les regards de côté, le niveau de détail
+      this.cad = 88; this.fatigue = 0; this.departT = 0; this.arretT = 0; this.phS = 0; this.regardSg = 1; this.niveau = 0; this.salutCote = "r";
       // (lot 2c) la prise du guidon décidée seule (avec un temps de réflexion), les gestes de temps en temps, la fourche, le flou des roues
       this.prise = "cocottes"; this.priseT = 0; this.gestesAuto = true; this.prochainGeste = 60 + hasard() * 90; this.cote = 0; this.plat = 0; this.dist = 0;
       this.fz = 0; this.fv = 0;
@@ -222,12 +255,19 @@ window.Coureur = (function () {
       this.reposC = memoriser(this.coureur); this.reposV = memoriser(this.velo);
       figer(this.velo, this.reposV);
       // (lot 2c) la chaîne, les rayons et leur voile, le bidon, la fourche suspendue (userData copié par SkeletonUtils : sans fonctions)
-      this.rayons = []; this.voiles = [];
+      this.rayons = []; this.voiles = []; this.details = []; this.pneus = []; this.dChaine = 0; this.vit = null;
       this.velo.traverse(n => { if (!n.isMesh) return;
-        if (n.name === "chaine" && window.VeloPop && VeloPop.lienChaine) this.majChaine = VeloPop.lienChaine(n);
+        if (n.name === "chaine" && window.VeloPop && VeloPop.lienChaine) { this.majChaine = VeloPop.lienChaine(n); this.infoChaine = n.userData.chaine || null; this.details.push(n); }
+        // (lot 2d) la chape du dérailleur (elle suit le pignon), celle du dérailleur avant (le plateau), les petits détails cachés de loin, les pneus
+        const tg = n.userData.tag;
+        if (tg === "chape") this.chape = n; if (tg === "chapeAv") this.chapeAv = n;
+        if (tg === "detail" || tg === "chape" || tg === "chapeAv") this.details.push(n);
+        if (tg === "pneu" && n.userData.R) { n.geometry = n.geometry.clone(); this.pneus.push({ m: n, base: Float32Array.from(n.geometry.attributes.position.array), R: n.userData.R, e: n.userData.ecrase || .004, roue: n.parent.name }); }
         if (n.userData.tag === "rayons") this.rayons.push(n);
         if (n.userData.voile) { n.material = n.material.clone(); this.voiles.push(n); }
         if (n.userData.bidon) { const b = n.userData.bidon, v3 = o => new THREE.Vector3(o.x, o.y, o.z); this._bidonVelo = { mesh: n, centre: v3(b.centre), axe: v3(b.axe).normalize() }; } });
+      this.ecrase = this.pneus.reduce((m, p) => Math.max(m, p.e), 0);   // (lot 2d) le pneu s'écrase : tout le vélo descend d'autant (la jante, pas le pneu)
+      if (this.infoChaine) { const I = this.infoChaine; this.vit = { r: Math.floor(I.def / I.nP), p: I.def % I.nP }; }
       const fb = this.vo.fourche_bas;
       if (fb && fb.userData.course) { const a = fb.userData.axe; this.fourche = { os: fb, axe: new THREE.Vector3(a.x, a.y, a.z).normalize(), course: fb.userData.course, repos: fb.position.clone() }; }
       const qv = this.velo.getWorldQuaternion(Q()).invert();
@@ -330,6 +370,13 @@ window.Coureur = (function () {
       this.bidon.quaternion.setFromUnitVectors(V().set(0, 1, 0), dir.applyQuaternion(qg));
     }
     jouer(nom) { if (GESTES[nom] || GESTES_VELO[nom]) { this._rangerBidon(); this.geste = { nom, t: 0 }; this.attente = 0; } }
+    /* (lot 2d) le niveau de détail selon la distance à la caméra : 0 = tout (moins de ~12 m) ; 1 = sans chaîne, câbles, dérailleurs, cassette,
+       rayons (un voile à la place), doigts au repos ; 2 = en plus la figurine allégée (au-delà de ~30 m). Rien d'autre ne change. */
+    detail(n) {
+      if (n === this.niveau) return; this.niveau = n;
+      for (const m of this.details) m.visible = n === 0;
+      if (this.figurineLoin && this.figurine) { this.figurineLoin.visible = n === 2; this.figurine.visible = n !== 2; }
+    }
     _rangerBidon() { const b = this._bidonVelo; if (b && !b.mesh.matrixAutoUpdate) { b.mesh.matrixAutoUpdate = true; b.mesh.updateMatrix(); b.mesh.updateMatrixWorld(true); } }
     // (lot 2c) un geste sur le vélo peut-il partir maintenant ? boire : sur le plat, régulier, en ligne droite ; s'étirer : juste après une côte
     _gestePossible(nom, o, vitesse, pente) {
@@ -379,16 +426,24 @@ window.Coureur = (function () {
         else if (this.plat > 3 && this.cote < 20) this.cote = Math.max(0, this.cote - dt);
         if (!this.geste && this.t > this.prochainGeste) { if (this._gestePossible("boire", o, vitesse, pente)) { this.jouer("boire"); this.prochainGeste = this.t + 60 + hasard() * 90; } else this.prochainGeste = this.t + 5; }
       }
+      // (lot 2d) ce que le jeu demande : fêter le passage de la ligne, saluer le fantôme qu'on double, regarder derrière quand il revient
+      const veutG = o.fete === "record" ? "feteRecord" : o.fete ? "fete" : o.salut && !(vitesse < .35) ? "salut" : null;
+      if (veutG && (!this.geste || (PRIO[veutG] || 0) > (PRIO[this.geste.nom] || 0))) { if (veutG === "salut") this.salutCote = o.salut === "g" ? "l" : "r"; this.jouer(veutG); }
+      if (o.regard && this.regardT < 0) { this.regardT = 0; this.regardSg = o.regard === "d" ? -1 : 1; }
       const GV = this.geste && GESTES_VELO[this.geste.nom];
-      if (GV && this.geste.t < 3.6 && !this._gestePossible(this.geste.nom, o, vitesse, this.geste.nom === "boire" ? 0 : Math.min(pente, 0))) this.geste.vite = true;   // la route change : on abrège
+      if (GV && PRIO[this.geste.nom] === 1 && this.geste.t < 3.6 && !this._gestePossible(this.geste.nom, o, vitesse, this.geste.nom === "boire" ? 0 : Math.min(pente, 0))) this.geste.vite = true;   // la route change : on abrège
       // ce que la situation demande, puis des passages en douceur
       const arret = vitesse < .35, libre = !arret && o.cadence != null && o.cadence < 8;
+      // (lot 2d) le départ : après un arrêt, le premier coup de pédale se donne debout (environ une seconde), puis il se rassoit
+      if (arret) this.arretT += dt; else { if (this.arretT > .6) this.departT = 1.1; this.arretT = 0; }
+      this.departT = Math.max(0, this.departT - dt);
       const effort = o.effort != null ? o.effort : Math.min(1, Math.max(0, .45 + pente * 7));
-      const danse = arret || libre ? 0 : (o.danse != null ? +o.danse : (pente > .06 || effort > .92) ? 1 : 0);
+      const danse = arret || libre ? 0 : (o.danse != null ? +o.danse : (pente > .06 || effort > .92) ? 1 : 0) || (this.departT > 0 ? 1 : 0);
+      const sprint = !!o.sprint && danse && !arret;
       // (lot 2c) la prise : en bas du cintre en descente rapide et à grande vitesse, en haut dans les côtes assis, sur les cocottes sinon (et
       // avant un virage serré, où il faut les freins : jamais en haut) ; elle ne change qu'après 1,2 s de la même envie (pas de va-et-vient)
       const frein = Math.max(0, Math.min(1, ((o.virageProche || 0) - .12) / .15));
-      let veut = arret || danse ? "cocottes" : (libre && vitesse > 9) || vitesse > 13.5 || (pente < -.03 && vitesse > 9) ? "bas" : pente > .045 ? "haut" : "cocottes";
+      let veut = sprint ? "bas" : arret || danse ? "cocottes" : (libre && vitesse > 9) || vitesse > 13.5 || (pente < -.03 && vitesse > 9) ? "bas" : pente > .045 ? "haut" : "cocottes";
       if (frein > .3 && veut === "haut") veut = "cocottes";
       if (GV && GV.mains) veut = GV.mains;
       if (veut !== this.prise) { this.priseT += dt; if (this.priseT > 1.2 || arret || (GV && GV.mains)) { this.prise = veut; this.priseT = 0; } } else this.priseT = 0;
@@ -396,13 +451,20 @@ window.Coureur = (function () {
       s.frein = lisser(s.frein, frein, dt, .25);
       s.danse = lisser(s.danse, danse, dt, .3); s.libre = lisser(s.libre, libre ? 1 : 0, dt, .3); s.pied = lisser(s.pied, arret ? 1 : 0, dt, .3);
       for (const m of MAINS) s[m] = lisser(s[m], m === mains ? 1 : 0, dt, .3);
-      s.effort = lisser(s.effort, effort, dt, 1); s.incline = lisser(s.incline, o.virage || 0, dt, .2);
+      s.effort = lisser(s.effort, effort, dt, 1); s.incline = lisser(s.incline, o.virage || 0, dt, .2); s.sprint = lisser(s.sprint, sprint ? 1 : 0, dt, .3);
+      // (lot 2d) la fatigue : elle monte quand l'effort dépasse l'habitude, redescend quand il récupère (roue libre, arrêt, allure tranquille)
+      if (o.fatigue != null) this.fatigue = o.fatigue;
+      else if (!arret) { const e2 = s.effort * (1 - s.libre); this.fatigue = Math.max(0, Math.min(1, this.fatigue + (e2 > .62 ? (e2 - .62) / 110 : -(.62 - e2) / 70) * dt)); }
+      else this.fatigue = Math.max(0, this.fatigue - dt / 50);
+      const fat = this.fatigue;
+      if (window.FLOTTE_U) { window.FLOTTE_U.uVent.value = o.vent != null ? o.vent : Math.max(0, Math.min(1, (vitesse - 2) / 12)); window.FLOTTE_U.uTF.value = (window.FLOTTE_U.uTF.value + dt) % 600; }
       // le pédalier : il tourne, ou il se range (à plat en roue libre, pédale droite en haut devant à l'arrêt)
-      if (libre || arret) {
+      const a0 = this.angle;
+      if (libre || arret) { this.cad = lisser(this.cad, 45, dt, .6);
         const per = arret ? 2 * Math.PI : Math.PI, cible = arret ? A_ARRET : A_PLAT;
         let d = (((cible - this.angle) % per) + per) % per; if (d > per / 2) d -= per;
         this.angle += d * (1 - Math.exp(-dt / .25));
-      } else this.angle += (o.cadence == null ? (danse ? 68 : 88) : o.cadence) / 60 * 2 * Math.PI * dt;
+      } else { this.cad = lisser(this.cad, o.cadence == null ? (danse ? 68 : 88) : o.cadence, dt, .45); this.angle += this.cad / 60 * 2 * Math.PI * dt; }   // (lot 2d) la cadence du vélo arrive par à-coups (une fois par seconde) : les jambes changent de rythme en douceur
       const R = .336; this.roule = (this.roule || 0) + vitesse * dt / R;
       this._tourner("roue_av", this.roule); this._tourner("roue_ar", this.roule); this._tourner("pedalier", this.angle);
       /* (lot 2c) la cheville travaille : talon bas pendant la poussée (vers 100° après le point haut), pointe basse en remontant (vers 280°),
@@ -410,23 +472,50 @@ window.Coureur = (function () {
       const pointe = th => (.30 - .2 * Math.cos(th - Math.PI - 1.75)) * (1 - s.libre) + .12 * s.libre + .1 * s.danse;
       this.inclPied = th => .2 + pointe(th);
       this._tourner("pedale_l", -this.angle + this.inclPied(this.angle) - .44); this._tourner("pedale_r", -this.angle + this.inclPied(this.angle + Math.PI) - .44);
-      if (this.majChaine) this.majChaine(this.angle * .108);   // la chaîne avance avec le plateau (rayon .108)
+      // (lot 2d) les vitesses : quand la vitesse engagée change (et seulement en pédalant), la chape du dérailleur glisse et la chaîne passe de
+      // pignon en pignon (~0,1 s chacun) ; un changement de plateau d'abord (~0,35 s). La chaîne avance avec le plateau où elle est.
+      if (this.majChaine && this.niveau === 0) {
+        const I = this.infoChaine, V = this.vit; let ia = null, ib = null, tt = 0, Rr = .108;
+        if (I && V && I.nP > 1) {
+          let cr = Math.floor(I.def / I.nP), cp = I.def % I.nP;
+          if (o.braquet != null && o.nBraquets > 1) [cr, cp] = rapport(o.braquet, o.nBraquets, I);
+          if (!arret && !libre) { if (Math.abs(V.r - cr) > 1e-4) V.r += Math.sign(cr - V.r) * Math.min(Math.abs(cr - V.r), dt / .35);
+            else { V.r = cr; if (Math.abs(V.p - cp) > 1e-4) V.p += Math.sign(cp - V.p) * Math.min(Math.abs(cp - V.p), dt / .09); else V.p = cp; } }
+          if (o.passage != null) { V.r = cr; V.p = cp; }
+          const r0 = Math.min(I.nR - 1, Math.floor(V.r + 1e-6)), fr = V.r - r0, p0 = Math.min(I.nP - 1, Math.floor(V.p + 1e-6)), fp = V.p - p0;
+          const r1 = Math.min(I.nR - 1, r0 + 1), p1 = Math.min(I.nP - 1, p0 + 1);
+          if (fr > 1e-4) { const pr = Math.round(V.p); ia = r0 * I.nP + pr; ib = r1 * I.nP + pr; tt = fr; } else { ia = r0 * I.nP + p0; ib = r0 * I.nP + p1; tt = fp; }
+          Rr = I.rr[r0] + (I.rr[r1] - I.rr[r0]) * fr;
+          if (this.chape) this.chape.position.x = I.xs[p0] + (I.xs[p1] - I.xs[p0]) * fp - I.xs[I.def % I.nP];
+          if (this.chapeAv) this.chapeAv.position.x = I.xr[r0] + (I.xr[r1] - I.xr[r0]) * fr - I.xr[I.nR - 1];
+        }
+        this.dChaine += (this.angle - a0) * Rr;
+        this.majChaine(this.dChaine, ia, ib, tt);
+      }
+      // (lot 2d) les pneus s'écrasent un peu au sol (4 mm sur la route, 1 cm en VTT) : les sommets sous la ligne d'écrasement y sont ramenés
+      if (this.niveau === 0) for (const p of this.pneus) { const t = this.tourne[p.roue]; if (!t) continue;
+        const d = V().set(0, -1, 0).applyQuaternion(_q.setFromAxisAngle(t.axe, -this.roule)).applyQuaternion(_qp.copy(t.repos).invert());
+        const B = p.base, arr = p.m.geometry.attributes.position.array, lim = p.R - p.e;
+        for (let i = 0; i < arr.length; i += 3) { const pr = B[i] * d.x + B[i + 1] * d.y + B[i + 2] * d.z, k = pr > lim ? pr - lim : 0;
+          arr[i] = B[i] - d.x * k; arr[i + 1] = B[i + 1] - d.y * k; arr[i + 2] = B[i + 2] - d.z * k; }
+        p.m.geometry.attributes.position.needsUpdate = true; }
       // les rayons s'effacent dans un voile à grande vitesse (comme l'œil les voit)
-      const flou = ent((vitesse - 7) / 6);
-      if (this.rayons.length) { const cache = this.rayons[0].visible ? flou > .55 : flou > .45; for (const r of this.rayons) r.visible = !cache; }
+      const loin = this.niveau > 0, flou = loin ? .8 : ent((vitesse - 7) / 6);   // (lot 2d) de loin : le voile seul
+      if (this.rayons.length) { const cache = loin || (this.rayons[0].visible ? flou > .55 : flou > .45); for (const r of this.rayons) r.visible = !cache; }
       for (const v of this.voiles) { v.visible = flou > .02; const a = (this.rayons.length ? .5 : .6) * flou;
         if (v.material.uniforms && v.material.uniforms.uAlpha) v.material.uniforms.uAlpha.value = a; else v.material.opacity = a; }
       // la fourche suspendue : un ressort amorti, qui s'enfonce aux réceptions (o.choc) et sur les cahots (o.cahots), un peu sous le poids
+      const sq = this.niveau === 0 ? this.ecrase : 0; this.velo.position.y = -sq;
       if (this.fourche) { const F = this.fourche, C = F.course;
         if (o.fourche != null) { this.fz = o.fourche * C; this.fv = 0; }
         else { const bruit = (Math.sin(this.dist * 7.3) * Math.sin(this.dist * 3.1 + 1) + .6 * Math.sin(this.dist * 13.7 + 2)) * (o.cahots || 0);
           const cible = C * Math.max(0, Math.min(1, .18 + .15 * s.danse + .9 * (o.choc || 0) + .35 * bruit)), K = 191, Cd = 15.2, n = Math.max(1, Math.ceil(dt / .01)), h = dt / n;
           for (let i = 0; i < n; i++) { this.fv += (K * (cible - this.fz) - Cd * this.fv) * h; this.fz = Math.max(0, Math.min(C, this.fz + this.fv * h)); } }
         F.os.position.copy(F.repos).addScaledVector(F.axe, this.fz);
-        const a = this.fz * .96 / .99; this.velo.rotation.x = a; this.velo.position.y = -.41 * a;   // l'avant s'abaisse d'autant (autour de la roue arrière)
+        const a = this.fz * .96 / .99; this.velo.rotation.x = a; this.velo.position.y = -.41 * a - sq;   // l'avant s'abaisse d'autant (autour de la roue arrière)
       }
       // le vélo balance sous le danseur (du côté opposé à la jambe qui pousse) ; le tout penche dans les virages et à l'arrêt
-      this.velo.rotation.z = -.15 * s.danse * Math.sin(this.angle);   // (lot 2c) dans un virage, le coureur penche un peu moins que le vélo (le buste, plus bas)
+      this.velo.rotation.z = -(.15 + .1 * s.sprint) * s.danse * Math.sin(this.angle);   // (lot 2d) au sprint, le vélo balance plus fort   // (lot 2c) dans un virage, le coureur penche un peu moins que le vélo (le buste, plus bas)
       this.pivot.rotation.z = -(s.incline + .15 * s.pied);
       this.groupe.updateWorldMatrix(true, true);
 
@@ -465,26 +554,32 @@ window.Coureur = (function () {
       let lean = 0;
       for (const e in poidsH) if (poidsH[e] > .001) for (const m of MAINS) if (s[m] > .001) lean += poidsH[e] * s[m] * penche(e, m);
       lean /= (s.cocottes + s.haut + s.bas);
+      lean += (.1 * fat + .12 * s.sprint) * (1 - s.pied);   // (lot 2d) fatigué, il se tasse ; au sprint, il plonge sur le guidon
       if (GV && GV.redresse) lean *= 1 - GV.redresse * ent(this.geste.t / .8) * ent((GV.duree - this.geste.t) / .8);
       placer(hanches);
-      // le souffle (plus vite et plus fort avec l'effort), les épaules qui roulent avec le pédalage quand ça force
-      const souffle = Math.sin(this.t * 2 * Math.PI * (.3 + .45 * s.effort)) * (.01 + .018 * s.effort);
+      // le souffle (plus vite et plus fort avec l'effort, et quand il est fatigué), les épaules qui roulent avec le pédalage quand ça force
+      this.phS = (this.phS + 2 * Math.PI * (.3 + .45 * s.effort + .3 * fat) * dt) % (2 * Math.PI);   // (lot 2d) la phase avance : le rythme peut changer sans à-coup
+      const souffle = Math.sin(this.phS) * (.01 + .018 * s.effort + .022 * fat);
       pencher(lean + souffle);
-      tournerMonde(os.pelvis, devant, Math.sin(this.angle) * .035 * (1 - s.danse) * (1 - s.libre) * (1 - s.pied));
-      tournerMonde(os.spine_02, devant, Math.sin(this.angle) * (.025 + .05 * s.effort) * (1 - s.libre) * (1 - s.pied) + .05 * s.danse * Math.sin(this.angle));
+      const roule = (1 + fat) * (1 - s.libre) * (1 - s.pied);   // (lot 2d) fatigué, il se dandine davantage
+      tournerMonde(os.pelvis, devant, Math.sin(this.angle) * .035 * (1 - s.danse) * roule);
+      tournerMonde(os.spine_02, devant, Math.sin(this.angle) * (.025 + .05 * s.effort) * roule + .05 * s.danse * Math.sin(this.angle));
       // (lot 2c) dans un virage, le buste se redresse un peu (le vélo penche davantage que le coureur)
       if (Math.abs(s.incline) > 1e-4) { tournerMonde(os.spine_01, devant, .1 * s.incline); tournerMonde(os.spine_02, devant, .08 * s.incline); tournerMonde(os.spine_03, devant, .07 * s.incline); }
       // (lot 2c) l'effort monte dans les épaules (haussées, avancées) ; en danseuse elles roulent à l'opposé du vélo
-      const ef = s.effort * (1 - s.libre) * (1 - s.pied), hausse = .07 * ef * ef + .04 * s.danse, avance = .05 * ef + .06 * s.danse;
+      const ef = s.effort * (1 - s.libre) * (1 - s.pied), hausse = (.07 * ef * ef + .04 * s.danse) * (1 - .6 * fat), avance = .05 * ef + .06 * s.danse;
       if (os.clavicle_l && os.clavicle_r) { tournerMonde(os.clavicle_l, devant, hausse); tournerMonde(os.clavicle_r, devant, -hausse); tournerMonde(os.clavicle_l, haut, -avance); tournerMonde(os.clavicle_r, haut, avance); }
       if (s.danse > .01) tournerMonde(os.spine_03, haut, .06 * s.danse * Math.sin(this.angle));
       // la tête : relevée vers la route, l'horizon gardé dans les virages ; de temps en temps un coup d'œil derrière l'épaule gauche
-      tournerMonde(os.neck_01, cote, -lean * .38); tournerMonde(os.head, cote, -lean * .42 + .04 + .06 * s.effort + .025 * ef * Math.sin(2 * this.angle));   // (lot 2c) la tête marque chaque coup de pédale quand ça force
+      tournerMonde(os.neck_01, cote, -lean * .38); tournerMonde(os.head, cote, -lean * .42 + .04 + .06 * s.effort + .025 * ef * Math.sin(2 * this.angle) + .2 * fat - .06 * s.sprint);   // (lot 2d) fatigué, la tête tombe   // (lot 2c) la tête marque chaque coup de pédale quand ça force
       tournerMonde(os.head, devant, s.incline * .35 - .05 * s.danse * Math.sin(this.angle));
       if (!arret && this.t > this.prochainRegard && this.regardT < 0) this.regardT = 0;
-      if (this.regardT >= 0) { this.regardT += dt; const r = ent(this.regardT / .45) * ent((1.7 - this.regardT) / .45);
+      if (this.regardT >= 0) { this.regardT += dt; const r = ent(this.regardT / .45) * ent((1.7 - this.regardT) / .45) * this.regardSg;
         tournerMonde(os.spine_03, haut, .25 * r); tournerMonde(os.neck_01, haut, .45 * r); tournerMonde(os.head, haut, .35 * r);
-        if (this.regardT > 1.7) { this.regardT = -1; this.prochainRegard = this.t + 9 + hasard() * 16; } }
+        if (this.regardT > 1.7) { this.regardT = -1; this.regardSg = 1; this.prochainRegard = this.t + 9 + hasard() * 16; } }
+      // (lot 2d) arrêté depuis un moment : il regarde autour de lui, lentement
+      if (arret && this.arretT > 2.5) { const r = ent((this.arretT - 2.5) / .8), y = Math.sin((this.arretT - 2.5) * .55) * .5 * r;
+        tournerMonde(os.neck_01, haut, y * .5); tournerMonde(os.head, haut, y * .5); }
       // les jambes : la plante du pied sur la pédale (la cheville derrière et au-dessus) ; à l'arrêt le pied gauche à terre
       const solPied = s.pied > .01 ? ent((s.pied - .15) / .7) : 0;
       for (const c of ["l", "r"]) {
@@ -510,7 +605,8 @@ window.Coureur = (function () {
           : m === "haut" ? pos(vo["cintre_" + c]).add(devant.clone().multiplyScalar(.06)).add(haut.clone().multiplyScalar(-.03))
           : pos(vo["bas_" + c]).add(devant.clone().multiplyScalar(.07))).multiplyScalar(s[m]));
         if (os["middle_01_" + c]) aligner(os["hand_" + c], os["middle_01_" + c], prise.multiplyScalar(1 / (s.cocottes + s.haut + s.bas)));
-        serrer(os, vo, c, s, haut, s.frein * (1 - s.haut));
+        const lache = GV && GV.lache && (GV.lache === "deux" || (c === "l") === (this.salutCote === "l")) && this.geste.t > .25 && this.geste.t < GV.duree - .35;
+        if (this.niveau === 0 && !lache) serrer(os, vo, c, s, haut, s.frein * (1 - s.haut));
       }
       if (GV) { const g = this.geste; g.t += dt * (g.vite ? 3 : 1);
         const w = ent(g.t / .6) * ent((GV.duree - g.t) / .6), ax = { cote, devant, haut };
