@@ -53,6 +53,22 @@ class H(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(octets)
             return
+        if urlparse(self.path).path.startswith("/monde/"):  # (7/12) le nouveau monde de Pathetico : les scènes d'essai (riviere/monde/, PLAN-MONDE.md)
+            racine = (Path(__file__).resolve().parent / "monde").resolve()
+            f = (racine / unquote(urlparse(self.path).path[len("/monde/"):])).resolve()
+            if f.is_dir():
+                f = f / "index.html"
+            if racine not in f.parents or not f.is_file():
+                self.send_error(404)
+                return
+            octets = f.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json"}.get(f.suffix, "application/octet-stream"))
+            self.send_header("Content-Length", str(len(octets)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(octets)
+            return
         if urlparse(self.path).path.startswith("/velo/"):  # (2/12) le nouveau jeu de vélo (dossier velo/ : vestiaire, modèles), fichiers servis tels quels
             racine = (Path(__file__).resolve().parent.parent / "velo").resolve()
             f = (racine / unquote(urlparse(self.path).path[len("/velo/"):])).resolve()

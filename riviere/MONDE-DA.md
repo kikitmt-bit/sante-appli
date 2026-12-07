@@ -1,0 +1,102 @@
+# Pathetico, le nouveau monde : la direction artistique (phase 0a, 7 décembre 2026)
+
+Kiki a demandé un monde beau, avec une ambiance, une ville à l'architecture variée, des grands moments, de la diversité et du
+vivant. Ce fichier décrit les scènes d'essai de la phase 0a, ce qu'elles montrent, et ce qu'elles coûtent sur l'écran du vélo.
+La suite (le choix technique, le budget, l'outil qui refuse un niveau hors budget) viendra en phase 0b, dans `riviere/PLAN-MONDE.md`.
+
+## Les références de Kiki, et ce qu'on en garde
+Ses références : Sea of Thieves, Expédition 33, le film Drive, Your Name et la Nouvelle-Orléans. On en garde les ingrédients,
+jamais les objets ni les images :
+- **Sea of Thieves** : un grand ciel turquoise, des nuages francs, des couleurs vives, un style qu'on reconnaît tout de suite ;
+- **Your Name** : des lieux ordinaires (une rue, un escalier, un quai) rendus beaux par la lumière dorée et les grands nuages ;
+- **Expédition 33** : le premier plan dans l'ombre, un fond lumineux et voilé, des rayons dans la brume ;
+- **Drive** : la nuit, la rue mouillée, des néons magenta et cyan, des reflets étirés ;
+- **la Nouvelle-Orléans** : des façades colorées, des galeries en fer forgé à chaque étage, des stores rayés, un bateau à aubes,
+  un marché couvert, la ville au bord de l'eau.
+
+Le fil commun : **le ciel et la lumière font la beauté, le lieu reste ordinaire**. Ça tombe bien : sur le vélo, c'est ce qui
+coûte le moins (le ciel est une image, la lumière est cuite à la construction, la brume est calculée par sommet), alors que la
+géométrie coûte cher.
+
+## Le coin d'essai
+Page `riviere/monde/essais/index.html`, servie par `python riviere/serveur.py 8780` à `/monde/essais/`. C'est une boucle de 1 176 m :
+1. **la place** : façades à galeries, une fontaine, des rangées de platanes sur du gravier, des bancs, un petit marché couvert sous
+   des toiles rayées, une terrasse de café ;
+2. **la rue qui descend** : à gauche, le mur d'une terrasse et **l'escalier de pierre** face à la rue, avec sa rampe rouge (le
+   clin d'œil à Your Name) ; à droite, des façades et des boutiques ;
+3. **le quai** : une rangée de façades colorées face à l'eau, des platanes, des magnolias et des réverbères ; le mur du quai et un
+   escalier vers l'eau ; un **bateau à aubes** amarré ; un **pont de pierre** à trois arches ;
+4. **l'embranchement** : la route continue tout droit, bordée de peupliers ; on la quitte pour le **chemin de halage** (terre), sous
+   les saules, au bord de la rivière ;
+5. **la campagne** : des champs en bandes séparés par des haies, des rangs de lavande, une ferme et sa grange, un verger, et le
+   **grand chêne** au sommet, dans une prairie de fleurs roses ;
+6. **le retour** : une petite route entre un muret de pierre sèche et une haie, qui domine la ville ; le clocher de l'église ; les
+   maisons de pierre ; puis la rue qui ramène à la place.
+
+Le coureur est celui du jeu (lots 2 à 2e, figurine habillable, vélo par pièces, gestes de `velo/jeu/coureur.js`) : il ne change pas,
+c'est le monde qui s'adapte à lui. Il roule à droite de la chaussée : à sa gauche, la place d'un deuxième vélo.
+
+## Les quatre ambiances
+`?amb=1|2|3|4` (bouton « Ambiance suivante » en haut à droite). Le monde est exactement le même dans les quatre : seuls le ciel, le
+soleil, les ombres, la brume, l'étalonnage et les lumières de la nuit changent.
+1. **Plein jour** (Sea of Thieves) : soleil haut, ombres bleutées, nuages de dessin animé.
+2. **Fin d'après-midi** (Your Name) : soleil bas et doré, façades chaudes, grands nuages, l'éclat du soleil.
+3. **L'heure dorée dans la brume** (Expédition 33) : le soleil presque à l'horizon, devant soi sur le chemin de halage ; rayons,
+   brume basse, poussières dorées qui flottent ; le premier plan en silhouette.
+4. **La nuit** (Drive, la Nouvelle-Orléans) : fenêtres allumées (tirées une fois pour toutes, jamais de clignotement), lumière des
+   réverbères cuite dans le sol et les façades, halos, néons magenta et cyan sur les enseignes, reflets étirés sur la rue et sur la
+   rivière, guirlandes du bateau, étoiles, horloge du clocher éclairée.
+
+Ces ambiances peuvent devenir les heures et la météo d'un même monde. Ce que Kiki choisit surtout ici, c'est **le style des formes
+et des matières**, et **l'ambiance par défaut**.
+
+## Comment c'est fait (et pourquoi ça tient sur le vélo)
+C'est le moteur « Grand Air » (`riviere/VELO-DA.md`), étendu :
+- **la lumière cuite** dans la couleur des sommets, à la construction : ciel, sol, soleil, **ombres portées** (une grille de hauteurs
+  au mètre, un rayon vers le soleil pour chaque sommet, trois rayons voisins pour un bord doux, jamais en escalier) et **pied des
+  murs assombri** ; la nuit, la lumière des réverbères est cuite de la même façon. En jeu, le pixel du monde ne fait qu'une lecture
+  de couleur ;
+- **la brume** par sommet (lueur du côté du soleil, brume basse) ;
+- **le ciel** est une seule grande image peinte au chargement : dégradé, étoiles, et des nuages peints un par un (une silhouette
+  aux bords doux au ventre plat, puis la lumière posée dessus du côté du soleil) ; ils glissent très lentement ;
+- **l'eau** : couleur du fond et reflet du ciel selon l'angle, petites rides qui suivent le courant (hasard sans sinus), chemin du
+  soleil ;
+- **le fer forgé** des galeries est une petite image transparente (lissée de loin : jamais de scintillement) ;
+- **les effets** (halos, reflets de la nuit, éclat du soleil, rayons, poussières) sont des surfaces additives sans aucun hasard
+  d'une image à l'autre ;
+- le monde est dessiné **à la pleine finesse de l'écran** (1920 × 1080 sur le vélo), puis une passe étalonne (saturation, gain,
+  noirs, teinte des ombres et des lumières, vignette) ;
+- le coureur est éclairé par des lumières three.js réglées sur l'ambiance (la nuit, les deux réverbères les plus proches).
+
+Règles respectées : aucun sinus dans un shader, rien qui change au hasard d'une image à l'autre, `precision highp` dans l'eau et
+le ciel, aucune image qui ne soit pas faite par le code.
+
+Adresse : `&propre=1` (sans texte), `&fige=1` (coureur arrêté), `&t=<mètres>` (départ sur la boucle), `&ips=60` (sans plafond),
+`&banc=20` ou `&banc=tour` (mesure → `window.__banc`), `&vue=haut|cote|libre&cam=x,y,z,vx,vy,vz`, `&formes=genereuses` (bâtiments
+un peu de guingois), `&monde=720` (hauteur du monde).
+
+## Mesures sur l'écran du vélo (Mali-G52)
+Un tour complet (1 176 m, ~150 s), plafond de 30 images/s, écran chaud :
+
+| Ambiance | Tour 1 | Tour 2 | Triangles à l'écran | Dessins |
+|---|---|---|---|---|
+| 1 Plein jour | 29,1 images/s, 0,1 % en retard | 29,1 images/s, 0 % | 122 000 à 153 000 | 61 à 68 |
+| 2 Fin d'après-midi | 29,1 images/s, 0,1 % | 29,1 images/s, 0 % | ~152 000 | 69 |
+| 3 Brume dorée | 29,1 images/s, 0 % | 29,1 images/s, 0,1 % | ~153 000 | 70 |
+| 4 Nuit | 29,1 images/s, 0 % | 29,1 images/s, 0,1 % | 152 000 à 154 000 | 69 à 70 |
+
+Écran à 42-45 °C pendant les huit tours, monde à 1920 × 1080 (la pleine finesse de l'écran). Un tout premier tour (plein jour,
+écran froid) : 29,0 images/s, 0,2 %. L'objectif (30 images/s tenues, moins de 1 % en retard) est atteint dans les quatre ambiances.
+
+**La marge** : sans plafond (`&ips=60`), un tour de nuit fait 55,5 images/s (18 ms par image en moyenne) et un tour dans la brume
+55 images/s, écran à 55 °C. Il reste donc près de la moitié du temps d'une image pour enrichir le monde (plus de maisons, du vivant,
+d'autres cyclistes), ou pour rallumer des effets mis de côté (la netteté RCAS de `VELO-DA.md`, qui demandait ~5 ms).
+
+## Ce qui reste pour la phase 0b
+- le budget par tuile (triangles, dessins), mesuré sur ces scènes, et l'outil qui refuse un niveau hors budget ;
+- finesse contre richesse : ce qu'on gagne à baisser la finesse, ce qu'on peut ajouter à la place ;
+- le choix technique, puis `riviere/PLAN-MONDE.md`.
+
+## État
+- 7/12 : phase 0a, les quatre scènes faites, contrôlées sur le PC, mesurées sur le vélo (voir le tableau), en attente du choix de
+  Kiki. Branche `pathetico-monde` (worktree `.claude/worktrees/pathetico-monde`), pas dans `main`, rien en ligne.
