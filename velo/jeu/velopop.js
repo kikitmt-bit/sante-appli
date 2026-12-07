@@ -36,7 +36,7 @@ window.VeloPop = (function () {
   };
   const COULEURS = ["#E8483C", "#F2C230", "#2FA8B8", "#3A63C8", "#1E2B48", "#2B9A5E", "#E9579B", "#8A5CD0", "#F2F0E8", "#1C1C22", "#F08A2C", "#7FD34E"];
   const FICHE_DEFAUT = { cadre: "route", roues: "batons3", pneus: "creme", selle: "course", guidon: "cintre", compteur: "gps", valves: "simple",
-    extras: ["bidon"], couleurs: { cadre: "#E8483C", cadre2: "#F2F0E8", jante: "#1C1C22", selle: "#1C1C22", guidoline: "#F2F0E8", pneu: "#F2C230" } };
+    extras: ["bidon"], couleurs: { cadre: "#E8483C", cadre2: "#F2F0E8", jante: "#1C1C22", selle: "#F2F0E8", guidoline: "#F2F0E8", pneu: "#F2C230" } };
 
   /* ---------- outils : des géométries peintes (couleur par sommet), posées puis fusionnées par os et par matériau ---------- */
   const couleur = h => new THREE.Color(h);
@@ -86,8 +86,9 @@ window.VeloPop = (function () {
       L.push([tubeG(P(AR[0], AR[1], s * .06), P(BB[0], BB[1], s * .025), .016, .018), C1, "fort"]);                     // bases
       L.push([tubeG(P(AR[0], AR[1], s * .06), P(...long(ST_HAUT, D_SELLE, -.04), s * .016), .013, .015), C1, "fort"]); // haubans
     }
-    // la tige de selle
-    L.push([tubeG(st, P(...long(SELLE, D_SELLE, -.04)), .015), "#2A2B30", "fort"]);
+    // la tige de selle (7/12, Kiki : « jour entre la selle et la tige, noir sur noir ») : en alu clair, jusque dans le chariot, sous la selle
+    L.push([tubeG(st, P(...long(SELLE, D_SELLE, -.012)), .015), "#B9BFC8", "fort"]);
+    L.push([boiteG(P(...long(SELLE, D_SELLE, -.012)), .05, .022, .07), "#3A3C44", "fort"]);   // le chariot : il serre les rails de la selle
   }
   function selle(L, f, c) {
     const S0 = P(SELLE[0], SELLE[1]), C = c.selle;

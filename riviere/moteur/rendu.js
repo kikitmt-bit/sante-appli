@@ -399,6 +399,7 @@ async function toutEnvoyer(cede) {
 function herosAPart() {
   const R = [];
   if (typeof VELO !== "undefined" && VELO.g) R.push(VELO.g);
+  if (typeof COUREUR !== "undefined" && COUREUR.g) R.push(COUREUR.g);   // (7/12, lot 2) ton coureur d'Échappée Belle (contenu/montures/figurine.js)
   if (typeof FANTOME_VELO !== "undefined" && FANTOME_VELO.g) R.push(FANTOME_VELO.g);   // (2/12) copie de VELO.g, donc dans la couche 2 : sans lui ici, le fantôme à vélo n'était plus dessiné nulle part sur l'écran léger
   if (typeof CYC_PL !== "undefined") for (const k in CYC_PL) if (CYC_PL[k].m) R.push(CYC_PL[k].m);
   if (typeof nageur !== "undefined" && nageur && nageur.m && !(typeof Nageur !== "undefined" && nageur instanceof Nageur)) R.push(nageur.m);

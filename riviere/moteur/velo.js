@@ -256,4 +256,4 @@ function animerCompagnonVelo(t, dt, S, N, e) {
   N.image(e.roule ? N.pl.image(t * (.9 + (S.vn || 0) * 1.1)) : 0);
   poserCompagnonACote(N, S.s + C.avance, M.d + C.ecart, t, e.roule, CMP_VELO.joie > 0 && e.roule);
 }
-function cacherVelo() { if (VELO.g) { VELO.g.visible = false; VELO.lampe.y = -999; } if (typeof cacherFantomeVelo === "function") cacherFantomeVelo(); if (typeof nageur !== "undefined" && nageur && nageur.m.rotation.z) { nageur.m.rotation.z = 0; nageur.m.scale.set(nageur.l, nageur.h, 1); } }
+function cacherVelo() { if (VELO.g) { VELO.g.visible = false; VELO.lampe.y = -999; } if (typeof cacherCoureur === "function") cacherCoureur(); if (typeof cacherFantomeVelo === "function") cacherFantomeVelo(); if (typeof nageur !== "undefined" && nageur && nageur.m.rotation.z) { nageur.m.rotation.z = 0; nageur.m.scale.set(nageur.l, nageur.h, 1); } }

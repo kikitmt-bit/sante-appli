@@ -74,6 +74,17 @@ Le dresseur B, le vélo de ville, le VTT et le vélo de course de Pathetico rest
 
 À décider avec Kiki plus tard : comment on gagne les habits et les pièces (kilomètres, défis, cols, jours d'affilée…).
 
+### Lot 2b — Un coureur plus beau (Opus 5.5, effort élevé)
+Kiki, 7/12, en lançant le lot 2 : « le rendre un peu plus réaliste, un peu plus beau, un peu moins prototype », parce que toute la
+direction artistique part du coureur. À faire avant le lot 3 (et avant la charte du monde) :
+- regarder le coureur d'Échappée Belle dans Pathetico, de près, en roulant, de dos (la vue du jeu) et de trois-quarts (vestiaire,
+  film de fin), et lister ce qui fait « prototype » : proportions, plis des habits, mains, chaussures, casque, cheveux, la façon
+  dont il est assis, les gestes ;
+- le corriger dans l'atelier (`velo/atelier/`, Blender par script) et dans `velo/jeu/coureur.js` (la pose), jamais à la main ;
+- le vélo aussi s'il fait jouet (épaisseurs, jonctions, roues) ;
+- montrer à Kiki des images avant / après sur le même plan, et mesurer sur l'écran du vélo (un coureur proche : 15 000 triangles
+  au plus, 30 images/s qui tiennent).
+
 ### Lot 3 — Une architecture qui a de la gueule (Opus 5.5, effort très élevé)
 Aujourd'hui, un bâtiment est un cube percé de fenêtres. À la place, **un kit de façades** : un bâtiment s'assemble par étages, et
 chaque étage tire ses pièces dans le style de la ville.
@@ -195,6 +206,7 @@ Les décors des lots 3 à 5 servent aussi sur l'eau et à pied.
 |---|---|---|---|
 | 1 | Images/s à l'écran, damier au lieu de l'arche, lampadaires propres, plus de Pokémon à vélo, plus de scintillement | Opus 5.5 | élevé |
 | 2 | Son coureur habillable et son vélo à pièces dans Pathetico | Opus 5.5 | élevé |
+| 2b | Un coureur plus réaliste, plus beau, moins prototype | Opus 5.5 | élevé |
 | 3 | Des villes qui ont une architecture, six styles | Opus 5.5 | très élevé |
 | 4 | Des parcours faits de grands moments : cols, viaducs, tunnels, train, mer… | Opus 5.5 | très élevé |
 | 5 | La vie : habitants, cyclistes, bêtes, train, voitures | Opus 5.5 | très élevé |
@@ -237,3 +249,19 @@ et 4 ensemble sur un circuit d'essai.** C'est là que se joue « je ne me lasse 
      (`pageEtMemoire` de capteurs.js ; le temps entre « Commencer » et la première image jouable y était déjà) ;
   4. **la veille** : 5 minutes sans pédaler ni toucher, et le jeu arrête de dessiner (séance mise en pause, écran autorisé à
      s'éteindre) ; un coup de pédale ou un toucher le réveille (`REPOS`, `veilleMaj` de jeu.js, `?veille=2`, `?veille=0`).
+- 7/12, Kiki : « Oui, tu peux faire le lot 2 ». **Lot 2 fait (pas encore publié ni vu sur le vélo)** :
+  - **le coureur d'Échappée Belle à vélo** (`contenu/montures/figurine.js`) : le grimpeur, sa figurine habillable et le vélo par
+    pièces (`velo/jeu/coureur.js`, `figurine.js`, `velopop.js`, lus à `/velo/jeu/`, copiés dans la page Cloudflare par
+    `pathetico.py`) remplacent le dresseur B et ses vélos (restés dans le code, cachés) ; chargés pendant la construction du monde
+    (0,6 à 2,4 s sur ce PC, ~11 000 triangles), sinon l'ancien cycliste ; posé à chaque image par `e.poser` (cadence, vitesse,
+    pente, danseuse) ; `?coureur=0` = l'ancien ;
+  - **éclairé comme le monde** : même matière que le décor (soleil, heure, nuit, brume, ambiance « ciné »), peau des os comprise ;
+  - **une vraie ombre** : la silhouette du coureur et du vélo vue du soleil (128 × 128, adoucie), posée au sol, plus forte au
+    soleil, effacée la nuit, par temps couvert et à l'abri ; plus d'ellipse ; `?ombre=0` ;
+  - **le fantôme** : la copie du coureur en blanc translucide ;
+  - **le vestiaire** (`jeu/vestiaire.js`) : au menu, la vignette « Ton coureur » ouvre « Le coureur » / « Le vélo », chaque pièce
+    et chaque couleur, « 🎲 Au hasard », aperçu qui tourne au doigt ; gardé sur l'appareil (`pathetico_coureur`,
+    `pathetico_velo`) ; tout est ouvert pour l'instant (comment on gagne les pièces : à décider avec Kiki) ;
+  - **les points de Kiki** : selle claire par défaut et tige de selle argentée avec son chariot (plus de noir sur noir), vélo net
+    (passe du héros sur l'écran léger), caméra du jeu dans l'axe (celle du 30/11, inchangée) ;
+  - pas encore : la fluidité sur l'écran du vélo, un vrai tour en roulant (danseuse en côte, virages) regardé de près.

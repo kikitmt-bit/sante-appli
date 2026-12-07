@@ -164,13 +164,15 @@ function blocApercu() {
 function vignettes() {
   const h = PARAMS.get("heure") || lireReglage("riviere_heure", "circuit") || "circuit", m = PARAMS.get("meteo") || lireReglage("riviere_meteo", "circuit") || "circuit";
   const amb = (h === "circuit" && m === "circuit" ? "Celle du circuit" : libelle(HEURES_MENU, h) + " · " + libelle(METEOS_MENU, m).toLowerCase());
-  const comp = MACHINE.monture === "cycliste" ? {nom: SANS_POKEMON ? "Ton cycliste" : "Ton dresseur à vélo", sous: {sprite: "Tout en pixels", mixte: "Vélo 3D", "3d": "Tout en 3D"}[CYC.mode] || ""}
+  const vest = typeof vestiaireDispo === "function" && vestiaireDispo();   // (7/12, lot 2) à vélo : ton coureur d'Échappée Belle et son vestiaire
+  const comp = vest ? {nom: "Le vestiaire", sous: "tes habits, ton vélo"}
+    : MACHINE.monture === "cycliste" ? {nom: SANS_POKEMON ? "Ton cycliste" : "Ton dresseur à vélo", sous: {sprite: "Tout en pixels", mixte: "Vélo 3D", "3d": "Tout en 3D"}[CYC.mode] || ""}
     : MACHINE_NOM === "elliptique" ? {nom: (ficheTrotteur(trotteurVoulu()) || {}).nom || "Ton Pokémon", sous: "trottine"}
     : DISCIPLINE === "eau" ? {nom: (ficheNageur(nageurVoulu()) || {nom: "Ton Pokémon"}).nom, sous: "nage avec toi"} : {nom: "Ton Pokémon", sous: ""};
   const fan = {record: "Fantôme : ton record", seance: "Fantôme : la séance", aucun: "Sans fantôme"}[FANTOME.choix], riv = {aucun: "sans adversaire", tranquilles: "adversaires tranquilles", coriaces: "adversaires coriaces"}[SANS_POKEMON ? "aucun" : RIVAUX.choix];
   return `<div class="m-tuiles">
     <button class="m-tuile" data-f="ambiance"><canvas class="m-ciel"></canvas><span><small>AMBIANCE</small>${escM(amb)}</span></button>
-    <button class="m-tuile" data-f="compagnon"><canvas class="m-portrait" width="56" height="56"></canvas><span><small>${MACHINE.monture === "cycliste" && SANS_POKEMON ? "TON VÉLO" : "COMPAGNON"}</small>${escM(comp.nom)}<em>${escM(comp.sous)}</em></span></button>
+    <button class="m-tuile" data-f="compagnon"><canvas class="m-portrait" width="56" height="56"></canvas><span><small>${vest ? "TON COUREUR" : MACHINE.monture === "cycliste" && SANS_POKEMON ? "TON VÉLO" : "COMPAGNON"}</small>${escM(comp.nom)}<em>${escM(comp.sous)}</em></span></button>
     <button class="m-tuile" data-f="course"><i class="m-pictos">👻</i><span><small>LA COURSE</small>${escM(fan)}<em>${escM(riv)}</em></span></button></div>`;
 }
 function ouvrirMenu() {
@@ -261,6 +263,7 @@ function portraitCycliste(cv) {   // le dresseur à vélo, de trois quarts (la p
   im.src = d.png;
 }
 function portraitCompagnon(cv) {
+  if (typeof vestiaireDispo === "function" && vestiaireDispo()) return portraitMaillot(cv);
   if (MACHINE.monture === "cycliste") return portraitCycliste(cv);
   if (MACHINE_NOM === "elliptique") return portraitNageur(cv, trotteurVoulu());
   portraitNageur(cv, DISCIPLINE === "eau" ? nageurVoulu() : NIVEAU.nageur || 7);
@@ -282,6 +285,7 @@ CHANTIER.suivis.push(majMenuDepart);
 /* ---- les feuilles : un réglage à la fois, par-dessus le menu ---- */
 const choixBoutons = (liste, choisi, attr) => liste.map(([k, t, s]) => `<button class="m-opt${choisi === k ? " on" : ""}" data-${attr}="${k}">${t}${s ? `<small>${s}</small>` : ""}</button>`).join("");
 function ouvrirFeuille(quoi) {
+  if (quoi === "compagnon" && typeof vestiaireDispo === "function" && vestiaireDispo()) { ouvrirVestiaire(); return; }   // (7/12, lot 2) le vestiaire (jeu/vestiaire.js)
   const v = $("mVoile"), f = $("mFeuille"); if (!v) return; MENU.feuille = quoi;
   const fermer = `<button class="m-rond m-fermer" id="mFermer">✕</button>`;
   if (quoi === "ambiance") {

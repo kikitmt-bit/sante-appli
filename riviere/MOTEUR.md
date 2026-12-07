@@ -1358,6 +1358,32 @@ plus petite avance de 1,2 cm du côté où elle regarde (un détail peint sur un
 recouvrent en partie (deux bûches empilées, un parapet posé sur le tablier) ne se voient pas : la douane ne les compte pas.
 Une recette n'a donc plus à décaler ses détails à la main, mais un objet neuf se passe à la douane (`outils/douane.py`).
 
+## Le coureur d'Échappée Belle à vélo (7/12, plan Pathetico, lot 2)
+À vélo sans Pokémon (`SANS_POKEMON`), c'est le grimpeur d'Échappée Belle qui roule : `contenu/montures/figurine.js`.
+- **D'où il vient** : `velo/jeu/coureur.js` (le corps, le squelette, `Coureur.equipage`, `e.poser`), `velo/jeu/figurine.js`
+  (les habits par pièces, `habiller`), `velo/jeu/velopop.js` (le vélo par pièces, `VeloPop.fabriquer`) et
+  `velo/modeles/grimpeur.glb`, lus à `/velo/jeu/` (`?eb=` pour une autre adresse ; le serveur d'essai sert `velo/`, et
+  `outils/pathetico.py` les copie dans la page Cloudflare), avec GLTFLoader, SkeletonUtils et BufferGeometryUtils de three r128
+  (jsdelivr). Chargés pendant la construction du monde (`chargerCoureur`, `COUREUR.etat` : charge, modele, pret, echec ;
+  `__coureur()` dans la console). En cas d'échec, l'ancien cycliste revient tout seul. `?coureur=0` = l'ancien cycliste.
+- **Où il se pose** : `cyclisteSurVelo` est enveloppé ; à chaque image `poserCoureur` cache le vélo et le dresseur d'avant
+  (`VELO.pieces`, `DR.m`, `CY.g`), recopie la place de `VELO.g` (le groupe « coureur » en ordre YZX, z vers l'avant), penche
+  dans les virages comme `VELO.incl` et appelle `e.poser` (cadence, vitesse, pente de la piste, danseuse). Le dresseur B et les
+  vélos ville / VTT / course restent dans le code, cachés.
+- **La lumière** : la figurine a `MAT_COUREUR` (le shader du monde, `mondeFS`, avec la peau des os), les pièces rigides
+  `MAT_MONDE` (`mat` = 2, les objets « unis ») : même soleil, heure, nuit, brume, ambiance. Sur l'écran léger, le coureur passe
+  dans la passe du héros net (`herosAPart`, seulement si `NET.actif`, sinon il disparaîtrait de la passe du monde).
+- **L'ombre** : `ombreCoureur` dessine la silhouette (coureur + vélo, en blanc) vue du soleil dans une image de 128 × 128
+  (caméra orthographique de 3,6 m), posée au sol sur un plan transparent, adoucie (flou 3 × 3) ; force comme `effets.js` (nuit,
+  couvert, pluie, brume, abri) ; l'ellipse de monture.js est éteinte (`OMBRE_U.uOmbre.x = 0`). `?ombre=0` = plus d'ombre.
+- **Le fantôme** : `fantomeCoureur`, une copie (SkeletonUtils) en blanc bleuté translucide, qui recopie la pose du coureur à
+  chaque image et la place de `FANTOME_VELO.g`.
+- **Le vestiaire** (`jeu/vestiaire.js`) : la vignette du compagnon du menu devient « Ton coureur » ; « Le coureur » (pièces de
+  `Figurine.PIECES`, couleurs), « Le vélo » (`VeloPop.PIECES`, couleurs), « 🎲 Au hasard », aperçu à part (son propre
+  WebGLRenderer, rendu à la fermeture) qui tourne au doigt. Gardé sur l'appareil : `pathetico_coureur`, `pathetico_velo` (fiches
+  complétées par les valeurs par défaut) ; à la fermeture, s'il y a eu un changement, `fabriquerCoureur` refait le coureur.
+  Tout est ouvert : comment on gagne les pièces reste à décider avec Kiki.
+
 ## Vérifier sans Kiki
 
 | Outil | Ce qu'il dit |
