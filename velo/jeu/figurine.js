@@ -420,21 +420,35 @@ window.Figurine = (function () {
      tête se pose AU-DESSUS (casque, couronne), d'où « eps » = l'épaisseur des cheveux dessous + une marge. */
   const LIGNE = { normale: courbe([[0, 31], [40, 26], [70, 17], [95, 14.5], [120, -8], [150, -30], [180, -38]]),
     longue: courbe([[0, 31], [40, 26], [70, 15], [92, -40], [180, -52]]),
-    afro: courbe([[0, 31], [40, 26], [70, 12], [92, -10], [130, -30], [180, -40]]) };
+    afro: courbe([[0, 31], [40, 26], [70, 12], [92, -10], [130, -30], [180, -40]]),
+    // (7/12, lot 2b) deux coiffures qui se reconnaissent de dos, même sous un casque : la courte dégagée (pattes devant l'oreille,
+    // tour d'oreille net, nuque courte et fine) ; la mèche longue (elle couvre la nuque jusqu'au col et dépasse du casque en épis)
+    courte: courbe([[0, 30], [40, 27], [60, 22], [66, -9], [77, -10], [81, 15], [100, 15], [125, -4], [155, -15], [180, -18]]),
+    meche: courbe([[0, 31], [40, 26], [60, 20], [66, -6], [77, -7], [81, 14], [100, 10], [125, -22], [155, -40], [180, -46]]) };
   const couvert = f => !["aucun", "couronne"].includes(f.tete);
   // la coiffure telle qu'on la voit : sous un couvre-chef, les cheveux sont plaqués (une couche fine), seuls dépassent queue et cheveux longs
   function coiffureVue(f) {
     const c = f.coiffure, longue = c === "longue", queue = c === "queue";
-    if (!couvert(f)) return { sorte: c, longue, queue };
-    return { sorte: c === "rase" || c === "crete" ? "rase" : "plaque", longue, queue };
+    if (!couvert(f)) return { sorte: c, c, longue, queue, tete: f.tete };
+    return { sorte: c === "rase" || c === "crete" ? "rase" : "plaque", c, longue, queue, tete: f.tete };
   }
-  const ligneDe = cv => cv.longue ? LIGNE.longue : cv.sorte === "afro" ? LIGNE.afro : LIGNE.normale;
+  const ligneDe = cv => cv.longue ? LIGNE.longue : cv.sorte === "afro" ? LIGNE.afro : cv.sorte === "rase" ? LIGNE.normale : cv.c === "courte" ? LIGNE.courte : cv.c === "meche" ? LIGNE.meche : LIGNE.normale;
+  // des épis : des pointes régulières le long de la tête (1 au sommet de chaque épi, 0 entre deux)
+  const epis = (lon, n) => Math.pow(.5 + .5 * Math.cos(lon * Gb.D * n), 2);
+  // la nuque de la courte : les cheveux s'affinent vers le bas de l'arrière (une coupe dégradée)
+  const degrade = (lon, lat) => 1 - .6 * lis(105, 165, Math.abs(lon)) * (1 - lis(-14, 14, lat));
+  // la mèche sous un couvre-chef : sous le bord, les cheveux ressortent en épis (sur les côtés et derrière)
+  function sousLeBord(cv, lon, lat) { const b = (BORD[cv.tete] || BORD.route)(Math.abs(lon)), a = Math.abs(lon);
+    return (.012 + .009 * epis(lon, 24)) * lis(b - 3, b - 13, lat) * lis(55, 95, a); }
   function epsCheveux(cv, lon, lat) {
     if (lat < ligneDe(cv)(Math.abs(lon)) - .05) return 0;
     switch (cv.sorte) {
       case "rase": case "crete": return .003;
-      case "plaque": return .012;
-      case "meche": return .012 + .01 * lis(20, 75, lat) + meches(lon, lat) + .035 * Math.exp(-Math.pow((lon - 18) / 28, 2)) * lis(24, 42, lat) * (1 - lis(58, 88, lat));
+      case "plaque": return cv.c === "meche" ? .012 + sousLeBord(cv, lon, lat) : cv.c === "courte" ? .01 * degrade(lon, lat) : .012;
+      case "courte": return (.009 + .009 * lis(20, 75, lat) + .6 * meches(lon, lat) + .008 * Math.exp(-Math.pow(lon / 40, 2)) * lis(28, 40, lat) * (1 - lis(60, 85, lat))) * degrade(lon, lat);
+      case "meche": { const a = Math.abs(lon);
+        return .014 + .012 * lis(20, 75, lat) + 1.6 * meches(lon, lat) + .045 * Math.exp(-Math.pow((lon - 22) / 34, 2)) * lis(22, 40, lat) * (1 - lis(62, 90, lat))
+          + (.016 + .01 * epis(lon, 24)) * lis(105, 160, a) * (1 - lis(-34, 2, lat)); }   // la nuque : les cheveux longs s'écartent en épis
       case "afro": { const l = LIGNE.afro(Math.abs(lon)); return .012 + (.068 + .02 * lis(10, 70, lat)) * Math.pow(lis(l, l + 34, lat), .7); }
       default: return .012 + .01 * lis(20, 75, lat) + meches(lon, lat);   // courte, queue, longue
     }
@@ -458,9 +472,12 @@ window.Figurine = (function () {
     const Tv = (lon, lat, e) => { const t = T(lon, lat, e); if (t.n.y < 0) t.n = V(t.n.x, t.n.y * .3, t.n.z).normalize(); return t; };
     mettre(nappe(Tv, { u0: -180, u1: 180, nu: 32, boucle: true, haut: 90, bas: -90, nv: 16, eps: 0, col: peau, lisse: true }), "tete", { appui: "libre" });
     // les oreilles (sous les cheveux longs, on ne les voit pas)
-    if (!cv.longue && cv.sorte !== "afro") for (const s of [-1, 1]) A.mettre(placer(pave(.05, .074, .028, .012), repere(T(s * 90, -2, .006))), assombrir(peau, .92), "head", M("oreille", { enfonce: true }));
+    if (!cv.longue && cv.sorte !== "afro") for (const s of [-1, 1]) {   // l'oreille : un ovale arrondi, un creux plus sombre
+      const r = T(s * 90, -2, .006);
+      A.mettre(placer(boule(1, 1, .025, .037, .014), repere(r)), assombrir(peau, .93), "head", M("oreille", { enfonce: true }));
+      A.mettre(placer(boule(1, 1, .012, .021, .006).translate(-s * .003, -.002, .011), repere(r)), assombrir(peau, .8), "head", M("oreille", { enfonce: true })); }
     // le nez
-    A.mettre(placer(pave(.034, .044, .03, .012), repere(T(0, -11, .007))), assombrir(peau, .93), "head", M("nez", { enfonce: true }));
+    A.mettre(placer(pave(.029, .044, .03, .012), repere(T(0, -11, .007))), assombrir(peau, .93), "head", M("nez", { enfonce: true }));
     // les yeux et les sourcils
     const grands = f.yeux === "grands";
     for (const s of [1, -1]) {
@@ -470,7 +487,9 @@ window.Figurine = (function () {
       else if (grands) { ovale(lc, bc + 1, 9, 14, .003, "#FFFFFF", "oeil"); ovale(lc - s * 1, bc, 6.2, 9.5, .005, f.iris, "iris"); ovale(lc - s * 1, bc, 3.2, 5.2, .007, sombre, "pupille"); ovale(lc + s * .8, bc + 3.6, 1.5, 2.2, .009, "#FFFFFF", "reflet"); }
       else { ovale(lc, bc, 6.5, 10, .003, "#FFFFFF", "oeil"); ovale(lc - s * 1.2, bc - 1, 3.4, 6.2, .005, sombre, "pupille"); ovale(lc - s * .2, bc + 1.8, 1.2, 1.7, .007, "#FFFFFF", "reflet"); }
       const hs = grands ? 19.5 : 16.5;
-      bande(lc - 8, lc + 8, u => hs - .06 * (u - lc) * s, u => hs - 3 - .06 * (u - lc) * s, .004, assombrir(cc, .85), "sourcil", 4);
+      // les sourcils : décidés (le bout intérieur plus bas, puis à plat vers l'extérieur), un peu plus épais
+      const hb = u => hs + .14 * (u - lc) * s - .02 * Math.pow(u - lc, 2);
+      bande(lc - 8, lc + 8, hb, u => hb(u) - 3.4, .004, assombrir(cc, .85), "sourcil", 4);
     }
     // la bouche
     const levre = "#5A2A2A";
@@ -488,10 +507,11 @@ window.Figurine = (function () {
 
     // les cheveux : une calotte jusqu'à la ligne des cheveux, d'épaisseur variable (mèche, afro…)
     const colC = cv.sorte === "rase" || cv.sorte === "crete" ? melange(cc, peau, .3) : cc, ligne = ligneDe(cv);
-    const frange = ["courte", "meche", "queue", "longue"].includes(cv.sorte);
+    // la frange : la courte a une ligne nette ; la mèche une longue mèche qui retombe sur le front, de son côté gauche (aussi sous un casque)
+    const frange = ["queue", "longue"].includes(cv.sorte), meche = cv.c === "meche" && cv.sorte !== "rase";
     const dent = u => { const x = ((u / 15) % 1 + 1) % 1; return 1 - Math.abs(x * 2 - 1); };   // 1, 0, 1, 0… d'une colonne à l'autre
-    const basC = u => ligne(Math.abs(u)) - (frange ? 4.5 * dent(u) * (1 - lis(46, 72, Math.abs(u))) : 0);
-    mettre(nappe(T, { u0: -180, u1: 180, nu: 48, boucle: true, haut: 90, bas: basC, nv: 10, col: colC,
+    const basC = u => ligne(Math.abs(u)) - (frange ? 4.5 * dent(u) * (1 - lis(46, 72, Math.abs(u))) : 0) - (meche ? (cv.sorte === "plaque" ? 8 : 10.5) * Math.exp(-Math.pow((u - 24) / 15, 2)) + 2.5 * dent(u * 1.5) * (1 - lis(30, 60, Math.abs(u))) : 0);
+    mettre(nappe(T, { u0: -180, u1: 180, nu: 72, boucle: true, haut: 90, bas: basC, nv: 10, col: colC,
       eps: (u, lat) => { const l = ligne(Math.abs(u)); return lat < l ? Math.max(.004, epsCheveux(cv, u, l) * (.35 + .65 * lis(basC(u), l, lat))) : epsCheveux(cv, u, lat); } }), "cheveux");
     if (cv.sorte === "crete") {   // la crête : une bande du front à la nuque, des pointes plantées dedans
       mettre(nappe(T, { u0: -9, u1: 9, nu: 2, haut: 89, bas: 22, nv: 6, eps: .02, col: cc }), "crete");
@@ -590,9 +610,18 @@ window.Figurine = (function () {
       dome(S, bord, { col: (u, lat) => lat < bord(Math.abs(u)) + 4.5 ? c1 === hc ? c2 : c1 : hc, colBord: "#2A2A30" });
       // les aérations : des fentes allongées d'avant en arrière, en colonnes symétriques (repère tourné : u = vers le côté, v = de l'avant au sommet à l'arrière)
       const fV = (v, u, e) => { const U = u * Gb.D, Vr = v * Gb.D, d = V(Math.sin(U), Math.cos(U) * Math.sin(Vr), Math.cos(U) * Math.cos(Vr)), [lo, la] = Gb.angles(d); return S(lo, la, e); };
-      for (const [uc, v0, v1] of [[0, 40, 66], [0, 84, 118], [17, 34, 60], [17, 76, 112], [17, 128, 146], [34, 42, 66], [34, 80, 112], [50, 58, 96]])
-        for (const s of uc ? [-1, 1] : [1]) mettre(nappe(fV, { u0: v0, u1: v1, nu: 6, haut: v => s * uc + 4 * Math.sqrt(Math.sin(PI * (v - v0) / (v1 - v0))), bas: v => s * uc - 4 * Math.sqrt(Math.sin(PI * (v - v0) / (v1 - v0))), nv: 1, eps: .0015, col: "#1C1C22" }), "aeration", { appui: "libre" });
+      // (7/12, lot 2b, avant : des taches noires) de longues fentes de l'avant à l'arrière, chacune dans un rebord plus sombre que la
+      // coque : de dos, on lit les rainures d'un vrai casque de route
+      const nuance = assombrir(hc, .76), fond = "#22252D", sans = { haut: false, bas: false, gauche: false, droite: false };
+      for (const [uc, v0, v1] of [[0, 38, 74], [0, 88, 138], [0, 150, 170], [16, 38, 72], [16, 84, 132], [16, 146, 166], [32, 46, 80], [32, 92, 132], [32, 142, 160], [48, 62, 102], [48, 114, 140]])
+        for (const s of uc ? [-1, 1] : [1]) for (const [w, e, col, nom] of [[4, .0012, nuance, "rebord"], [2.5, .0024, fond, "aeration"]]) {
+          const lg = v => w * Math.sqrt(Math.sin(PI * (v - v0) / (v1 - v0)));
+          mettre(nappe(fV, { u0: v0 - (w - 2.5) * .8, u1: v1 + (w - 2.5) * .8, nu: 5, haut: v => s * uc + lg(Math.min(v1, Math.max(v0, v))), bas: v => s * uc - lg(Math.min(v1, Math.max(v0, v))), nv: 1, eps: e, col, bords: sans }), nom, { appui: "libre" }); }
       sangles(S, bord, 62, 120);
+      // derrière, sous la coque : le serrage (une bande et sa molette) posé sur la nuque
+      const eN = (lon, lat) => epsCheveux(cv, lon, lat) + .004;
+      mettre(balayer(chemin(T, [[-128, -6, eN(-128, -6)], [-155, -12, eN(-155, -12)], [180, -14, eN(180, -14)], [155, -12, eN(155, -12)], [128, -6, eN(128, -6)]], 3), Gb.RUBAN(.009, .003), "#1C1C22"), "serrage");
+      A.mettre(placer(new THREE.CylinderGeometry(.015, .015, .008, 10).rotateX(PI / 2), repere(T(180, -14, eN(180, -14) + .004))), "#2A2A30", "head", M("molette", { enfonce: true }));
 
     } else if (sorte === "aero") {   // le casque aéro : une goutte qui file vers l'arrière, les oreilles couvertes, une visière qui prolonge la coque
       const S = Gb.coque({ m: 2.2, A: 1, B: .9, Cz: 1.12, decal: V(0, .004, -.01), mult: (lon, lat) => 1 + .72 * lis(95, 180, Math.abs(lon)) * Math.exp(-Math.pow((lat - 2) / 30, 2)) },
@@ -761,9 +790,14 @@ window.Figurine = (function () {
     const sorte = f.lunettes, M = (nom, o) => meta(nom, "tete", o), mettre = (g, nom, o) => A.mettre(g, null, null, M(nom, o));
     if (sorte === "aucune" || f.tete === "aero" || f.tete === "foot") return;   // l'aéro a sa visière, le foot sa grille   // le casque aéro a sa visière
     const branche = (cles, col, larg = .011) => mettre(balayer(cles.map(c => c.p ? c : T(c[0], c[1], c[2])), Gb.RUBAN(larg, .006), col), "branche");
-    if (sorte === "sport") {   // un écran qui épouse le visage, son cadre en haut
-      mettre(nappe(T, { u0: -80, u1: 80, nu: 20, haut: 16, bas: -9, nv: 3, eps: .03, col: (u, lat, i, j) => j === 0 ? "#1C1C22" : "#3A9ADA" }), "ecran");
-      for (const s of [-1, 1]) branche(chemin(T, [[s * 80, 8, .026], [s * 90, 15, .016], [s * 104, 12, .004]], 3), "#1C1C22");
+    if (sorte === "sport") {   // (7/12, lot 2b, avant : un bandeau de ski) de vraies lunettes de vélo : un écran qui enveloppe, échancré
+      // sur le nez, plus haut aux tempes, verre miroir dégradé, demi-monture en haut, plaquettes sur le nez, branches au-dessus des oreilles
+      const haut = u => 15 - 3 * lis(40, 80, Math.abs(u)), bas = u => courbe([[0, 5], [8, 1], [22, -9], [44, -8], [62, -3], [78, 4]])(Math.abs(u));
+      const ep = (u, lat) => .018 + .004 * (1 - lis(0, 30, Math.abs(u))) - .009 * lis(50, 78, Math.abs(u));
+      mettre(nappe(T, { u0: -78, u1: 78, nu: 26, haut, bas, nv: 3, eps: ep, col: (u, lat, i, j) => ["#22344A", "#2F6FA8", "#55B8E0"][j], colBord: "#22344A" }), "ecran");
+      mettre(nappe(T, { u0: -79, u1: 79, nu: 26, haut: u => haut(u) + .6, bas: u => haut(u) - 2, nv: 1, eps: (u, lat) => ep(u, lat) + .003, col: "#1C1C22" }), "monture");
+      for (const s of [-1, 1]) mettre(nappe(T, { u0: s > 0 ? 3 : -9, u1: s > 0 ? 9 : -3, nu: 2, haut: 3, bas: -3, nv: 1, eps: .016, col: "#1C1C22" }), "plaquette");
+      for (const s of [-1, 1]) branche(chemin(T, [[s * 78, 11, ep(78, 11)], [s * 90, 14, .014], [s * 106, 11, .004]], 3), "#1C1C22", .009);
       return;
     }
     const R = sorte === "rondes" ? .034 : .03, col = sorte === "rondes" ? "#2A2A30" : "#E9579B", eG = .016, verres = [];
