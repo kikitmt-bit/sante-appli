@@ -246,7 +246,7 @@ function garderBrouillon(nom) {
   ecrireReglage(ED_CLE, n);   // l'éditeur repartira de lui (le retoucher le remplace)
   choisirCircuit(n.id);
 }
-function fermerMenu() { MENU.ouvert = false; document.body.classList.remove("au-menu"); const el = $("menu"); el.hidden = true; el.innerHTML = ""; }
+function fermerMenu() { if (typeof libererVestiaire === "function") libererVestiaire(); MENU.ouvert = false; document.body.classList.remove("au-menu"); const el = $("menu"); el.hidden = true; el.innerHTML = ""; }
 function majVignettes() {
   const el = $("menu"), c = el.querySelector(".m-ciel"); if (c) peindreCiel(c, PARAMS.get("heure") || lireReglage("riviere_heure", "circuit") || "circuit", meteoVignette(PARAMS.get("meteo") || lireReglage("riviere_meteo", "circuit") || "circuit"));
   const p = el.querySelector(".m-portrait"); if (p) portraitCompagnon(p);

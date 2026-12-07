@@ -4,8 +4,8 @@
    gants, petits plus, et leurs couleurs) et le vélo (cadre, roues, pneus, selle, guidon, compteur, valves, petits plus, couleurs).
    Les choix viennent du catalogue d'Échappée Belle (Figurine.PIECES, VeloPop.PIECES) ; ils sont gardés sur l'appareil (pathetico_coureur,
    pathetico_velo) et le coureur du jeu est refait en fermant. Tout est ouvert pour l'instant : comment on gagne les habits et les pièces
-   sera décidé avec Kiki. L'aperçu a son propre petit moteur 3D, défait en fermant (rien ne reste en mémoire). */
-const VEST = {el: null, r: null, scene: null, cam: null, e: null, g: null, onglet: "coureur", angle: .7, auto: true, raf: 0, fc: null, fv: null, gen: 0, refaitVelo: false, change: false, t: 0, glisse: null};
+   sera décidé avec Kiki. L'aperçu a son propre petit moteur 3D, en pause entre deux visites, libéré en quittant le menu. */
+const VEST = {el: null, r: null, scene: null, cam: null, e: null, onglet: "coureur", angle: .7, auto: true, raf: 0, fc: null, fv: null, veloAffiche: null, tenueAffichee: null, charge: null, maj: false, change: false, glisse: null, reprise: 0};
 function vestiaireDispo() { return typeof coureurVoulu === "function" && coureurVoulu() && MACHINE.monture === "cycliste" && COUREUR.etat !== "echec"; }
 /* les couleurs, rangées sous la pièce qu'elles peignent : [clé, index ou null, nom] */
 const VEST_COULEURS = {
@@ -46,27 +46,46 @@ async function ouvrirVestiaire() {
     <div class="v-panneau"><div class="v-haut"><button data-o="coureur">Le coureur</button><button data-o="velo">Le vélo</button><button class="v-hasard">🎲 Au hasard</button><button class="v-ok">✓ C'est parti</button></div>
     <div class="v-liste"></div></div>`;
   document.body.appendChild(el);
+  if (!CHANTIER.pret) CHANTIER.attenteVestiaire = new Promise(ok => { VEST.rendreChantier = ok; });
   el.querySelectorAll("[data-o]").forEach(b => b.onclick = () => { VEST.onglet = b.dataset.o; dessinerVestiaire(); });
   el.querySelector(".v-ok").onclick = fermerVestiaire;
   el.querySelector(".v-hasard").onclick = () => vestiaireHasard();
-  el.querySelector(".v-liste").onclick = e => { const b = e.target.closest("button[data-k]"); if (b) vestiaireChoisir(b.dataset); };
+  el.querySelector(".v-liste").onclick = e => { const b = e.target.closest("button[data-k]"); if (b) vestiaireChoisir(b); };
   // le coureur attend ses fichiers (chargés au démarrage de la page, figurine.js)
   for (let i = 0; i < 300 && COUREUR.etat !== "pret" && COUREUR.etat !== "echec" && VEST.el === el; i++) await new Promise(r => setTimeout(r, 100));
   if (VEST.el !== el) return;
   if (COUREUR.etat !== "pret" || !window.Figurine) { el.querySelector(".v-attente").textContent = "Le vestiaire n'a pas pu se charger (réseau ?)."; return; }
   VEST.fc = ficheCoureur(); VEST.fv = ficheVeloEB(); VEST.change = false;
   dessinerVestiaire();
-  apercuVestiaire();
+  try { apercuVestiaire(); } catch (err) { erreurVestiaire(err); }
 }
 function fermerVestiaire() {
   const el = VEST.el; if (!el) return;
-  cancelAnimationFrame(VEST.raf); VEST.raf = 0; VEST.gen++;
-  if (VEST.e && VEST.e.figurine) VEST.e.figurine.geometry.dispose();
-  if (VEST.r) { VEST.r.dispose(); if (VEST.r.forceContextLoss) VEST.r.forceContextLoss(); }
-  Object.assign(VEST, {el: null, r: null, scene: null, cam: null, e: null, g: null});
+  cancelAnimationFrame(VEST.raf); clearTimeout(VEST.reprise);
+  if (VEST.r) {
+    const cv = VEST.r.domElement;
+    cv.onpointerdown = cv.onpointermove = cv.onpointerup = cv.onpointercancel = null;
+    cv.remove();
+  }
+  Object.assign(VEST, {el: null, fc: null, fv: null, charge: null, raf: 0, glisse: null, auto: true});
+  if (VEST.rendreChantier) {
+    CHANTIER.attenteVestiaire = null; VEST.rendreChantier(); VEST.rendreChantier = null;
+  }
   el.remove();
-  if (VEST.change) { VEST.change = false; if (COUREUR.etat === "pret") fabriquerCoureur().catch(err => console.warn("coureur pas refait :", err)); }
+  if (VEST.change) { VEST.change = false; actualiserCoureurDeRoute(); }
   if (typeof majTuiles === "function") majTuiles();
+}
+async function actualiserCoureurDeRoute() {
+  VEST.routeDemandee = true;
+  if (VEST.routeEnCours) return;
+  VEST.routeEnCours = true;
+  try {
+    while (VEST.routeDemandee) {
+      VEST.routeDemandee = false;
+      try { await fabriquerCoureur(); }
+      catch (err) { console.warn("coureur pas refait :", err); }
+    }
+  } finally { VEST.routeEnCours = false; }
 }
 /* la liste de ce qui se choisit, pour l'onglet ouvert */
 function dessinerVestiaire() {
@@ -87,15 +106,19 @@ function dessinerVestiaire() {
   h += `<p class="v-petit">Tout est ouvert pour l'instant ; plus tard, des habits et des pièces se gagneront en roulant. Les records ne changent pas.</p>`;
   const L = el.querySelector(".v-liste"), y = L.scrollTop; L.innerHTML = h; L.scrollTop = y;
 }
-function vestiaireChoisir(d) {
+function vestiaireChoisir(b) {
+  const d = b.dataset;
   const velo = VEST.onglet === "velo", f = velo ? VEST.fv : VEST.fc, P = velo ? VeloPop.PIECES : Figurine.PIECES, k = d.k;
+  const multiple = P[k] && P[k].plusieurs;
+  if (!multiple && b.classList.contains("on")) return;
   if (k.startsWith("vc:")) f.couleurs[k.slice(3)] = d.c;
   else if (d.c != null) { if (d.i != null) f[k][+d.i] = d.c; else f[k] = d.c; }
   else if (P[k] && P[k].plusieurs) { const s = new Set(f[k] || []); s.has(d.v) ? s.delete(d.v) : s.add(d.v); f[k] = [...s]; }
   else f[k] = d.v;
   ecrireReglage(velo ? "pathetico_velo" : "pathetico_coureur", f);
-  VEST.change = true; if (velo) VEST.refaitVelo = true;
-  dessinerVestiaire(); refaireApercu();
+  if (!multiple) for (const voisin of b.parentElement.querySelectorAll(".on")) voisin.classList.remove("on");
+  b.classList.toggle("on", !multiple || f[k].includes(d.v));
+  VEST.change = VEST.maj = true;
 }
 function vestiaireHasard() {
   if (!VEST.fc) return;
@@ -104,13 +127,12 @@ function vestiaireHasard() {
     for (const k in P) if (!P[k].plusieurs) f[k] = un(P[k].choix);
     f.extras = Object.keys(P.extras.choix).filter(() => Math.random() < .3);
     for (const [ck] of VEST_VELO_COUL) f.couleurs[ck] = r(VeloPop.COULEURS);
-    ecrireReglage("pathetico_velo", f); VEST.refaitVelo = true;
+    ecrireReglage("pathetico_velo", f);
   } else { VEST.fc = Object.assign(VEST.fc, Figurine.auHasard(1 + Math.floor(Math.random() * 99999))); ecrireReglage("pathetico_coureur", VEST.fc); }
-  VEST.change = true; dessinerVestiaire(); refaireApercu();
+  VEST.change = VEST.maj = true; dessinerVestiaire();
 }
 /* l'aperçu : un podium dans la lumière du matin, le coureur qui pédale doucement */
-function apercuVestiaire() {
-  const el = VEST.el, cv = el.querySelector("canvas");
+function creerPodium(cv) {
   const r = VEST.r = new THREE.WebGLRenderer({canvas: cv, antialias: true});
   r.setPixelRatio(Math.min(devicePixelRatio || 1, LEGER ? 1 : 1.5)); r.setClearColor(0x8FC4E4, 1);
   const sc = VEST.scene = new THREE.Scene(); sc.fog = new THREE.Fog(0x8FC4E4, 8, 22);
@@ -120,37 +142,91 @@ function apercuVestiaire() {
   const pelouse = new THREE.Mesh(new THREE.CircleGeometry(12, 40).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: 0x6E9A56})); pelouse.position.y = -.121; sc.add(pelouse);
   const ombre = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2).scale(.45, 1, 1.05), new THREE.MeshBasicMaterial({color: 0x1B2440, transparent: true, opacity: .22, depthWrite: false})); ombre.position.y = .003; sc.add(ombre);
   VEST.cam = new THREE.PerspectiveCamera(30, 1, .1, 60);
+}
+function apercuVestiaire() {
+  const el = VEST.el;
+  if (!VEST.r) creerPodium(el.querySelector("canvas"));
+  else el.querySelector("canvas").replaceWith(VEST.r.domElement);
+  const r = VEST.r, cv = r.domElement;
   // tourner au doigt (et la rotation automatique reprend 4 s après)
-  cv.onpointerdown = e => { VEST.glisse = {x: e.clientX, a: VEST.angle}; VEST.auto = false; cv.setPointerCapture(e.pointerId); };
+  cv.onpointerdown = e => { clearTimeout(VEST.reprise); VEST.glisse = {x: e.clientX, a: VEST.angle}; VEST.auto = false; cv.setPointerCapture(e.pointerId); };
   cv.onpointermove = e => { if (VEST.glisse) VEST.angle = VEST.glisse.a + (e.clientX - VEST.glisse.x) * .012; };
   cv.onpointerup = cv.onpointercancel = () => { VEST.glisse = null; clearTimeout(VEST.reprise); VEST.reprise = setTimeout(() => { VEST.auto = true; }, 4000); };
-  refaireApercu(true);
-  let avant = performance.now();
+  VEST.maj = true;
+  if (VEST.e) VEST.e.groupe.visible = VEST.veloAffiche === JSON.stringify(VEST.fv) && VEST.tenueAffichee === JSON.stringify(VEST.fc);
+  let avant = -Infinity, largeur = 0, hauteur = 0;
   const boucle = now => {
-    if (!VEST.r) return; VEST.raf = requestAnimationFrame(boucle);
-    const dt = Math.min(.05, (now - avant) / 1000); avant = now; VEST.t += dt;
+    if (VEST.el !== el) return;
+    VEST.raf = requestAnimationFrame(boucle);
+    if (VEST.maj && !VEST.charge) refaireApercu();
+    if (!VEST.e || !VEST.e.groupe.visible || now - avant < 1000 / IMAGES_MAX - 1.2) return;
+    const dt = Math.min(.1, (now - avant) / 1000); avant = now;
     const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
-    if (cv.width !== Math.round(w * r.getPixelRatio()) || cv.height !== Math.round(h * r.getPixelRatio())) { r.setSize(w, h, false); VEST.cam.aspect = w / h; VEST.cam.updateProjectionMatrix(); }
+    if (w !== largeur || h !== hauteur) { largeur = w; hauteur = h; r.setSize(w, h, false); VEST.cam.aspect = w / h; VEST.cam.updateProjectionMatrix(); }
     if (VEST.auto) VEST.angle += dt * .32;
     const d = h > w ? 4.6 : 3.7; VEST.cam.position.set(Math.sin(VEST.angle) * d, 1.35, Math.cos(VEST.angle) * d); VEST.cam.lookAt(0, .82, 0);
     if (VEST.e) VEST.e.poser(dt, {cadence: 62, vitesse: 5.5, pente: 0, effort: .35, virage: 0});
-    r.render(sc, VEST.cam);
+    r.render(VEST.scene, VEST.cam);
   };
   VEST.raf = requestAnimationFrame(boucle);
 }
-async function refaireApercu(neuf) {
-  const gen = ++VEST.gen; if (!VEST.scene) return;
+// Un seul aperçu pendant le menu. Ses géométries de vélo viennent de VeloPop.fabriquer.
+function jeterVeloVestiaire(velo) {
+  velo.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+}
+function jeterEquipageVestiaire(e) {
+  if (!e) return;
+  if (e.groupe.parent) e.groupe.parent.remove(e.groupe);
+  jeterVeloVestiaire(e.velo);
+  if (e.figurine) e.figurine.geometry.dispose();
+  if (e.figurineLoin) e.figurineLoin.geometry.dispose();
+  if (e.bidon) e.bidon.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+  const squelettes = new Set();
+  e.coureur.traverse(o => { if (o.isSkinnedMesh) squelettes.add(o.skeleton); });
+  for (const squelette of squelettes) squelette.dispose();
+  // Les géométries du GLB et le matériau de la figurine sont partagés avec la route.
+}
+function libererVestiaire() {
+  if (VEST.el) fermerVestiaire();
+  if (!VEST.r) return;
+  jeterEquipageVestiaire(VEST.e);
+  VEST.scene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+  VEST.r.dispose(); VEST.r.forceContextLoss();
+  Object.assign(VEST, {r: null, e: null, scene: null, cam: null, veloAffiche: null, tenueAffichee: null});
+}
+function erreurVestiaire(err) {
+  console.warn("vestiaire :", err);
+  if (!VEST.el) return;
+  let a = VEST.el.querySelector(".v-attente");
+  if (!a) { a = document.createElement("div"); a.className = "v-attente"; VEST.el.querySelector(".v-scene").appendChild(a); }
+  a.textContent = "Aperçu indisponible. Essaie une autre pièce ou rouvre le vestiaire.";
+}
+async function refaireApercu() {
+  const el = VEST.el, velo = JSON.stringify(VEST.fv);
+  VEST.maj = false;
+  let nouveau = null;
   try {
-    if (neuf || VEST.refaitVelo || !VEST.e) {
-      VEST.refaitVelo = false;
-      const e = await Coureur.equipage({coureur: "grimpeur", velo: VeloPop.fabriquer(VEST.fv), habits: false});
-      if (gen !== VEST.gen || !VEST.scene) { if (e.figurine) e.figurine.geometry.dispose(); return; }
-      Figurine.habiller(e, VEST.fc);
-      if (VEST.g) { VEST.scene.remove(VEST.g); if (VEST.e && VEST.e.figurine) VEST.e.figurine.geometry.dispose(); }
-      VEST.e = e; VEST.g = e.groupe; VEST.scene.add(e.groupe);
-    } else Figurine.habiller(VEST.e, VEST.fc);
-    const a = VEST.el && VEST.el.querySelector(".v-attente"); if (a) a.remove();
-  } catch (err) { console.warn("vestiaire :", err); }
+    if (!VEST.e || VEST.veloAffiche !== velo) {
+      VEST.charge = el;
+      const modele = VeloPop.fabriquer(VEST.fv);
+      try { nouveau = await Coureur.equipage({coureur: "grimpeur", velo: modele, habits: false}); }
+      catch (err) { jeterVeloVestiaire(modele.scene); throw err; }
+      if (VEST.el !== el || velo !== JSON.stringify(VEST.fv)) return;
+    }
+    const tenue = JSON.stringify(VEST.fc);
+    if (nouveau || tenue !== VEST.tenueAffichee) Figurine.habiller(nouveau || VEST.e, VEST.fc);
+    if (nouveau) {
+      jeterEquipageVestiaire(VEST.e);
+      VEST.scene.add(nouveau.groupe); VEST.e = nouveau; nouveau = null;
+    }
+    VEST.e.groupe.visible = true;
+    VEST.veloAffiche = velo; VEST.tenueAffichee = tenue; VEST.maj = false;
+    const a = el.querySelector(".v-attente"); if (a) a.remove();
+  } catch (err) { if (VEST.el === el) erreurVestiaire(err); }
+  finally {
+    jeterEquipageVestiaire(nouveau);
+    if (VEST.charge === el) VEST.charge = null;
+  }
 }
 /* la vignette du menu : ton maillot, à tes couleurs (dessiné en gros pixels, comme le reste du menu) */
 function portraitMaillot(cv) {

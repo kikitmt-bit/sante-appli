@@ -236,7 +236,19 @@ window.__image = () => { animerMonture(T, 0, S); cadrer(0, S, T); tronconsMaj(tr
 const CHANTIER = {pret: false, part: 0, ensuite: [], suivis: [], depart: null, ms: 0, etapes: [], vise: null};   // etapes : [nom, ms] de chaque étape ; vise : l'étape en cours {a, b, t, ms, id} (menu.js : la barre glisse vers b)
 window.__chantier = CHANTIER;
 function quandMonde(f) { if (CHANTIER.pret) return f(); CHANTIER.ensuite.push(f); }   // ce qui touche au monde (changer de Pokémon, d'adversaires…) attend qu'il soit là
-const pause0 = () => new Promise(r => { CHANTIER.bloc = Math.max(CHANTIER.bloc || 0, performance.now() - (CHANTIER.repris || performance.now())); let fait = false; const ok = () => { if (!fait) { fait = true; CHANTIER.repris = performance.now(); r(); } }; requestAnimationFrame(() => setTimeout(ok, 0)); setTimeout(ok, 80); });   // laisser l'écran se redessiner (la barre avance)
+const pauseImageChantier = () => new Promise(r => { CHANTIER.bloc = Math.max(CHANTIER.bloc || 0, performance.now() - (CHANTIER.repris || performance.now())); let fait = false; const ok = () => { if (!fait) { fait = true; CHANTIER.repris = performance.now(); r(); } }; requestAnimationFrame(() => setTimeout(ok, 0)); setTimeout(ok, 80); });   // laisser l'écran se redessiner (la barre avance)
+// Entre deux lots de travail, laisser tout le budget d’image au vestiaire.
+async function attendreVestiaire() {
+  while (CHANTIER.attenteVestiaire) {
+    const debut = performance.now();
+    await CHANTIER.attenteVestiaire;
+    const ms = performance.now() - debut;
+    CHANTIER.suspendu += ms;
+    if (CHANTIER.vise) CHANTIER.vise.t += ms;
+    CHANTIER.repris = performance.now();
+  }
+}
+async function pause0() { await pauseImageChantier(); await attendreVestiaire(); }
 /* (1/12, Kiki : « une barre qui avance de manière régulière, qui ne se bloque pas, même si ça prend entre 30 s et 1 min ») la part de chaque étape
    = le temps qu'elle a pris au dernier chargement de la même sorte de circuit sur cet appareil (riviere_chantier_<sorte>), sinon ce qui a été
    mesuré sur l'écran du vélo (le PC : trois fois plus vite). Pendant une étape, la barre glisse seule vers sa fin (menu.js : une transition que le
@@ -246,6 +258,7 @@ const CHANTIER_ATTENDU = {   // secondes sur l'écran du vélo (1/12)
   autre: {terrain: 7, rives: .5, plan: .1, decor: 1.5, divers: .4, sprites: .5, faune: .2, immobile: .8, envoi: 3, fin: .6},
   troncons: {troncons: 3, divers: .4, sprites: .5, faune: .2, immobile: .3, envoi: 3, fin: .6}};
 async function batirMonde() {
+  CHANTIER.suspendu = 0; await attendreVestiaire();
   prechargerSolLivre();
   const sorte = TRONCONS ? "troncons" : typeof PLAN !== "undefined" && PLAN && PLAN.zone ? "zone" : "autre", cle = "riviere_chantier_" + sorte + (LEGER ? "_leger" : "");
   const noms = Object.keys(CHANTIER_ATTENDU[sorte]).filter(n => n !== "envoi" || LEGER), lu = lireReglage(cle, null), dur = {}, mes = {};
@@ -254,9 +267,9 @@ async function batirMonde() {
   const signaler = p => { CHANTIER.part = Math.max(CHANTIER.part, Math.min(1, p)); for (const s of CHANTIER.suivis) s(CHANTIER.part); };
   const avance = u => u < .9 ? u : .9 + .1 * (1 - Math.exp((.9 - u) / .3));   // au rythme du temps jusqu'à 90 % de l'étape, puis de plus en plus doucement, sans jamais s'arrêter ni la dépasser
   const cede = async () => { const v = CHANTIER.vise; if (v) signaler(v.a + (v.b - v.a) * avance((performance.now() - v.t) / v.ms)); await pause0(); };   // pendant une longue étape : la part suit le temps écoulé
-  const t0 = performance.now(), etape = async (f, nom) => {
+  const pauseInitiale = CHANTIER.suspendu, t0 = performance.now(), etape = async (f, nom) => {
     const a = fait / total, b = (fait + dur[nom]) / total, t = performance.now(); CHANTIER.vise = {a, b, t, ms: dur[nom], id: (CHANTIER.vise ? CHANTIER.vise.id : 0) + 1}; signaler(a);
-    await f(); const ms = Math.round(performance.now() - t); mes[nom] = lu && typeof lu[nom] === "number" ? Math.round((lu[nom] + ms) / 2) : ms; CHANTIER.etapes.push([nom, ms]); fait += dur[nom]; signaler(b); await pause0(); };   // (mes : la moyenne avec la fois d'avant ; l'envoi à la carte graphique varie du simple au triple)
+    await f(); const ms = Math.round(performance.now() - CHANTIER.vise.t); mes[nom] = lu && typeof lu[nom] === "number" ? Math.round((lu[nom] + ms) / 2) : ms; CHANTIER.etapes.push([nom, ms]); fait += dur[nom]; signaler(b); await pause0(); };   // (mes : la moyenne avec la fois d'avant ; l'envoi à la carte graphique varie du simple au triple)
   if (TRONCONS) await etape(tronconsDemarrer, "troncons");   // (16/11, lot 3) une longue route : seulement ce qui entoure le départ, le reste au fil de la route (moteur/troncons.js)
   else { await etape(() => construireTerrain(cede), "terrain"); await etape(construireRives, "rives"); await etape(() => { construirePiste(); return construirePlan(cede); }, "plan"); await etape(() => construireDecor(cede), "decor"); }
   await etape(() => { construireMassif(); construirePonts(); construireTunnels(); construireLointain(); construireAmbiance(); }, "divers");
@@ -268,7 +281,7 @@ async function batirMonde() {
     if (MACHINE_NOM === "velo" && !BANC && VUE.mode === "jeu" && !PARAMS.has("s") && !PARAMS.has("fige")) images.catch(console.warn);
     else await images; }, "fin");   // (la barre ne reste plus à 100 % pendant ces dernières choses)
   ecrireReglage(cle, mes);
-  window.__pret = CHANTIER.ms = Math.round(performance.now() - t0); if (VUE.mode !== "jeu") window.__vue(VUE.mode); $("lVit").textContent = MACHINE.affiche === "kmh" ? "VITESSE" : "ALLURE"; $("uVit").textContent = MACHINE.affiche === "kmh" ? "km/h" : "/500 m";
+  window.__pret = CHANTIER.ms = Math.round(performance.now() - t0 - (CHANTIER.suspendu - pauseInitiale)); if (VUE.mode !== "jeu") window.__vue(VUE.mode); $("lVit").textContent = MACHINE.affiche === "kmh" ? "VITESSE" : "ALLURE"; $("uVit").textContent = MACHINE.affiche === "kmh" ? "km/h" : "/500 m";
   majAuto(); majSon(); requestAnimationFrame(boucle);
   CHANTIER.pret = true; CHANTIER.part = 1; for (const s of CHANTIER.suivis) s(1);
   for (const f of CHANTIER.ensuite.splice(0)) { try { await f(); } catch (e) { console.error(e); } }
