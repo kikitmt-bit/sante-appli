@@ -5,6 +5,8 @@
      POST /api/seance       une séance finie : déposée telle quelle dans la boîte du joueur (data/riviere/a_ranger/ de son dossier) ; le calcul
                             de la montre (montre.py, lancé toutes les quelques minutes) la range comme celles de l'appli (seances_rameur.ranger)
      POST /api/signalement  les défauts signalés (bouton ⚑) : data/riviere/signalements/ de son dossier
+     GET  /api/redzone      (7/12, Kiki seul) la Red Zone à vélo : le résumé des pronos NFL de la semaine (data/redzone.json, écrit par
+                            redzone.py) : pronos de chacun, classement d'avant la semaine, Match of the Week, lanterne
      GET  /api/envoyer      (29/11, Kiki seul) une page pour envoyer un fichier depuis un appareil sans PC (l'écran du vélo DKN : l'appli
      POST /api/fichier      iConsole+ à étudier) ; le fichier va dans la branche « fichiers » du dépôt privé (jamais data : chaque copie de data
                             le porterait), dossier envois/. Le navigateur l'encode en base64, le serveur le fait passer sans le lire (le temps
@@ -160,6 +162,7 @@ export async function onRequest({request, env, params}) {
     const qui = await quiEst(adresse, env, gh);
     if (route === "envoyer" && request.method === "GET") return qui.joueur === KIKI ? new Response(PAGE_ENVOI, {headers: {"content-type": "text/html; charset=utf-8", "cache-control": "no-store"}}) : json({erreur: "Réservé à Kiki."}, 403);
     if (route === "fichier" && request.method === "POST") return qui.joueur === KIKI ? await envoyerFichier(request, env) : json({erreur: "Réservé à Kiki."}, 403);
+    if (route === "redzone" && request.method === "GET") return qui.joueur === KIKI ? json(await gh.lire("data/redzone.json") || {erreur: "Pas encore de résumé des pronos."}) : json({erreur: "Réservé à Kiki."}, 403);
     if (route === "moi" && request.method === "GET") return json(qui.inscrit ? await moi(qui, gh) : {api: true, inscrit: false});
     if (!qui.inscrit) return json({erreur: "Ton compte n'est pas encore inscrit à Poké Fit : relie d'abord ta montre dans l'appli."}, 403);
     if (route === "seance" && request.method === "POST") {

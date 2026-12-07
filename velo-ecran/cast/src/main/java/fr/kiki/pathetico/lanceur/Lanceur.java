@@ -45,6 +45,7 @@ public class Lanceur extends Activity {
         tuile(jeux,"Échappée Belle",0xffb8462f,v->{if(quitterModeVideo()) pleinEcran(ECHAPPEE+"&menu_perso=1");});
         section(tout,"Vidéo + vélo");
         LinearLayout videos=rangee(tout);
+        tuile(videos,"Red Zone NFL",0xff9a2a2a,v->redZone(null));
         tuile(videos,"Kodi",0xff255778,v->video("org.xbmc.kodi","Kodi"));
         tuile(videos,"YouTube Premium",0xff873746,v->video("org.smarttube.stable","SmartTube"));
         LinearLayout suite=rangee(tout);
@@ -119,6 +120,7 @@ public class Lanceur extends Activity {
     }
 
     private void ouvrirVideo(Intent i) {
+        if (RedZone.actif) { message.setText("Termine d'abord la Red Zone : tuile Red Zone NFL, puis « ■ Fin »."); return; }
         if (android.os.Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
             lecteur = i;
             try { startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -190,7 +192,30 @@ public class Lanceur extends Activity {
         "com.google.android.youtube", "com.instagram.android", "com.facebook.katana", "com.amazon.avod.thirdpartyclient"};
     private static final java.util.concurrent.atomic.AtomicBoolean modeEnCours = new java.util.concurrent.atomic.AtomicBoolean();
 
-    @Override protected void onResume() { super.onResume(); modeVelo(true, null); }
+    @Override protected void onResume() {
+        super.onResume(); modeVelo(true, null);
+        if (RedZone.actif && android.os.SystemClock.elapsedRealtime() - redZoneDemandee > 3000) startService(new Intent(this, RedZone.class).putExtra(RedZone.ACTION, RedZone.CACHER));   // le menu devant : la Red Zone se cache (la séance continue)
+    }
+
+    /* (7/12, Kiki) la Red Zone à vélo : Kodi, et par-dessus la page Red Zone de Pathetico (RedZone.java). Une deuxième fois : elle se remontre. */
+    private long redZoneDemandee;   // le menu repasse un instant devant après un lien : il ne recache pas ce qu'on vient de montrer
+    private void redZone(String essai) {
+        redZoneDemandee = android.os.SystemClock.elapsedRealtime();
+        if (Bandeau.enSeance) { message.setText("Termine la séance vidéo depuis la pastille avant la Red Zone."); return; }
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
+            message.setText("Autorise d'abord Menu perso à apparaître par-dessus les autres applications.");
+            try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException e) {}
+            return;
+        }
+        Intent kodi = getPackageManager().getLaunchIntentForPackage("org.xbmc.kodi");
+        if (kodi == null) kodi = getPackageManager().getLeanbackLaunchIntentForPackage("org.xbmc.kodi");
+        if (kodi == null) { message.setText("Kodi est introuvable."); return; }
+        stopService(new Intent(this, Bandeau.class));   // un seul pilote du câble à la fois
+        Intent rz = new Intent(this, RedZone.class).putExtra(RedZone.ACTION, RedZone.MONTRER);
+        if (essai != null) rz.putExtra("adresse", essai);
+        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(rz); else startService(rz);
+        try { startActivity(kodi.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (ActivityNotFoundException e) { message.setText("Kodi est indisponible."); }
+    }
 
     void modeVelo(final boolean couper, final Runnable ensuite) {
         final java.util.ArrayList<String> a = new java.util.ArrayList<>();
@@ -233,6 +258,7 @@ public class Lanceur extends Activity {
 
     private boolean quitterModeVideo() {
         if (Bandeau.enSeance) { message.setText("Termine la séance vidéo depuis la pastille avant de changer de mode."); return false; }
+        if (RedZone.actif) { message.setText("Termine d'abord la Red Zone : tuile Red Zone NFL, puis « ■ Fin »."); return false; }
         stopService(new Intent(this, Bandeau.class)); return true;
     }
 
@@ -248,20 +274,58 @@ public class Lanceur extends Activity {
     }
     private void retourVideo(Intent intent) {
         Uri u = intent == null ? null : intent.getData();
-        if (u == null || !"pathetico-velo".equals(u.getScheme()) || !"menu".equals(u.getHost()) || !"/recu".equals(u.getPath())) return;
+        if (u == null || !"pathetico-velo".equals(u.getScheme())) return;
+        if ("video".equals(u.getHost())) { setIntent(new Intent()); videoPendantJeu(u.getQueryParameter("app")); return; }
+        if ("redzone".equals(u.getHost())) {   // la tuile Red Zone NFL, ou un essai depuis le PC (?adresse=http://localhost:8780/redzone/?demo=1)
+            setIntent(new Intent()); String essai = u.getQueryParameter("adresse");
+            redZone(essai != null && essai.startsWith("http://localhost:") ? essai : null); return;
+        }
+        if ("menu".equals(u.getHost()) && (u.getPath() == null || u.getPath().isEmpty() || "/".equals(u.getPath()))) {
+            setIntent(new Intent()); new Thread(Pip::fermerJeux, "fermer-jeu").start(); return;   // « ← Menu perso » du jeu : on le quitte, comme avant
+        }
+        if (!"menu".equals(u.getHost()) || !"/recu".equals(u.getPath())) return;
         try (Seances db = new Seances(this)) {
             if (!db.acquitter(u.getQueryParameter("lots"))) return;
         }
         setIntent(new Intent()); message.setText("Séances vidéo reçues par Pathetico.");
         if ("jeu".equals(u.getQueryParameter("suite"))) jeuPleinEcran();
     }
+    /* (7/12, Kiki) la vidéo en petite fenêtre, demandée par le bouton 📺 du jeu : on ouvre l'appli, un bouton « Retour au jeu »
+       flotte par-dessus (RetourJeu) ; il réduit la vidéo en haut et ramène le jeu, qui a attendu derrière. */
+    private void videoPendantJeu(String app) {
+        String paquet = "stremio".equals(app) ? "com.stremio.one" : "org.smarttube.stable";
+        Intent i = getPackageManager().getLaunchIntentForPackage(paquet);
+        if (i == null) i = getPackageManager().getLeanbackLaunchIntentForPackage(paquet);
+        if (i == null) { message.setText("L'appli vidéo est introuvable sur l'écran du vélo."); return; }
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
+            message.setText("Autorise Menu perso à apparaître par-dessus les autres applications, puis réessaie."); return;
+        }
+        Intent bouton = new Intent(this, RetourJeu.class).putExtra(RetourJeu.PAQUET, paquet);
+        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(bouton); else startService(bouton);
+        startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
     private void jeuPleinEcran() {
         if (!quitterModeVideo()) return;
         if (chromeConnection != null || transmettreVideo(true)) return;
+        // (7/12) le jeu vit dans sa propre tâche : la touche accueil le met de côté au lieu de le fermer ; « Pathetico » le ramène tel quel
+        if ("pathetico".equals(getSharedPreferences("jeu", MODE_PRIVATE).getString("jeu", ""))) {
+            new Thread(() -> {
+                Pip.Tache t = Pip.premiere(Pip.JEU);
+                if (t != null && Pip.devant(this, t)) return;
+                runOnUiThread(() -> pleinEcran(PATHETICO + "&menu_perso=1"));
+            }, "jeu-devant").start();
+            return;
+        }
         pleinEcran(PATHETICO + "&menu_perso=1");
     }
-    /* une page en plein écran dans Chrome (activité web de confiance, mode immersif), sinon un onglet ordinaire */
+    /* une page en plein écran dans Chrome (activité web de confiance, mode immersif), sinon un onglet ordinaire ; (7/12) dans sa propre
+       tâche (avant : dans celle du menu, et la touche accueil la fermait), après avoir fermé l'autre jeu resté derrière */
     private void pleinEcran(final String adresse) {
+        if (chromeConnection != null) return;
+        getSharedPreferences("jeu", MODE_PRIVATE).edit().putString("jeu", adresse.startsWith(PATHETICO) ? "pathetico" : "autre").apply();
+        new Thread(() -> { Pip.fermerJeux(); runOnUiThread(() -> ouvrirPleinEcran(adresse)); }, "fermer-jeu").start();
+    }
+    private void ouvrirPleinEcran(final String adresse) {
         if (chromeConnection != null) return;
         chromeConnection = new CustomTabsServiceConnection() {
             @Override
@@ -273,11 +337,12 @@ public class Lanceur extends Activity {
                         chrome(adresse);
                         return;
                     }
-                    new TrustedWebActivityIntentBuilder(Uri.parse(adresse))
+                    androidx.browser.trusted.TrustedWebActivityIntent twa = new TrustedWebActivityIntentBuilder(Uri.parse(adresse))
                             .setDisplayMode(new TrustedWebActivityDisplayMode.ImmersiveMode(
                                     true, WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT))
-                            .build(session)
-                            .launchTrustedWebActivity(Lanceur.this);
+                            .build(session);
+                    twa.getIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    twa.launchTrustedWebActivity(Lanceur.this);
                 } catch (ActivityNotFoundException e) {
                     chrome(adresse);
                 } finally {

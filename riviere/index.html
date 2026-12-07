@@ -9,28 +9,31 @@
 :root { color-scheme: dark; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #22315A; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); box-sizing: border-box; font-family: "Jersey 15", monospace; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 #c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+/* (7/12, Kiki, carte blanche) l'écran de course : à gauche le temps et la distance, à droite la vitesse, la cadence et la pente, le haut du
+   milieu libre (la vidéo en petite fenêtre s'y pose), le profil du tour sur toute la largeur en bas, plus de plan du circuit */
+:root { --hm: max(2.2vw, env(safe-area-inset-left, 0px)); --hmd: max(2.2vw, env(safe-area-inset-right, 0px)); --ht: calc(1.6vh + env(safe-area-inset-top, 0px));
+  --hg: min(9vh, 7vw); --hp: min(11vh, 8vw); --hbas: calc(1.2vh + env(safe-area-inset-bottom, 0px) + var(--hp) + 1.6vh); --hbt: calc(var(--ht) + var(--hg) * 3.35); }
 .hud { position: fixed; color: #fff; line-height: .92; pointer-events: none; -webkit-text-stroke: .16em #1B2440; paint-order: stroke fill; text-shadow: .06em .08em 0 #1B2440; }
 .hud small { display: block; font-size: .34em; color: #F8C838; letter-spacing: .06em; }
 .hud .fixe { display: inline-block; min-width: 1.7em; text-align: right; }
 .hud .unite { font-size: .4em; margin-left: .2em; }
-#hTemps { left: max(2.2vw, env(safe-area-inset-left, 0px)); top: calc(1.6vh + env(safe-area-inset-top, 0px)); font-size: min(9vh, 7vw); }
-#hMilieu { left: 50%; top: calc(1.6vh + env(safe-area-inset-top, 0px)); transform: translateX(-50%); font-size: min(11vh, 8.4vw); display: flex; gap: .7em; white-space: nowrap; }
-#hDist { right: max(2.2vw, env(safe-area-inset-right, 0px)); top: calc(1.6vh + env(safe-area-inset-top, 0px)); font-size: min(9vh, 7vw); text-align: right; }
-#hTour { left: max(2.2vw, env(safe-area-inset-left, 0px)); top: calc(1.6vh + env(safe-area-inset-top, 0px) + min(13vh, 10vw)); font-size: min(4.6vh, 3.6vw); line-height: 1.15; }
+#hTemps { left: var(--hm); top: var(--ht); font-size: var(--hg); }
+#hMilieu { right: var(--hmd); top: var(--ht); font-size: calc(var(--hg) * .6); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .1em .7em; white-space: nowrap; text-align: right; }
+#hMilieu > div:nth-child(2) { order: -1; flex-basis: 100%; font-size: 1.67em; }   /* la vitesse (ou l'allure) en grand, cadence et watts dessous */
+#hDist { left: var(--hm); top: calc(var(--ht) + var(--hg) * 1.28); font-size: calc(var(--hg) * .6); display: flex; gap: .7em; white-space: nowrap; }
+#hTour { left: var(--hm); top: calc(var(--ht) + var(--hg) * 2.15); font-size: min(4.2vh, 3.3vw); line-height: 1.15; }
 #hTour #vTours { font-size: .72em; color: #F8C838; }
 #hTour #vSeg { font-size: .72em; color: #8CE0A0; }
-#profil { position: fixed; left: calc(max(1.5vw, env(safe-area-inset-left, 0px)) + min(30vh, 24vw) + 1.5vw); bottom: calc(2vh + env(safe-area-inset-bottom, 0px)); width: min(30vw, 420px); height: min(10vh, 9vw); pointer-events: none; }
-body.relief #hMontre { max-width: 30vw; text-align: right; }
-body.pente-haut #hPente { left: 50%; right: auto; transform: translateX(-50%); top: calc(19vh + env(safe-area-inset-top, 0px)); bottom: auto; font-size: min(6vh, 4.6vw); background: rgba(27, 36, 64, .55); padding: .05em .55em; border-radius: 12px 5px; }
-#hPente { left: calc(max(1.5vw, env(safe-area-inset-left, 0px)) + min(30vh, 24vw) + 1.5vw + min(30vw, 420px) + 1vw); bottom: calc(3.4vh + env(safe-area-inset-bottom, 0px)); font-size: min(4.4vh, 3.6vw); white-space: nowrap; }
-body.relief #bAuto { bottom: calc(3vh + env(safe-area-inset-bottom, 0px) + min(10vh, 9vw)); }
-#annonce { left: 50%; top: 30vh; transform: translateX(-50%); font-size: min(11vh, 8.5vw); color: #F8C838; white-space: nowrap; opacity: 0; }
+#profil { position: fixed; left: var(--hm); bottom: calc(1.2vh + env(safe-area-inset-bottom, 0px)); width: calc(100vw - var(--hm) - var(--hmd)); height: var(--hp); pointer-events: none; }
+#hPente { right: var(--hmd); top: calc(var(--ht) + var(--hg) * 2.12); font-size: min(5.6vh, 4.3vw); white-space: nowrap; background: rgba(27, 36, 64, .55); padding: .05em .5em; border-radius: 12px 5px; }
+#hPente:empty { display: none; }
+#annonce { left: 50%; top: 40vh; transform: translateX(-50%); font-size: min(11vh, 8.5vw); color: #F8C838; white-space: nowrap; opacity: 0; }
 #annonce.vu { animation: annonce 2.6s ease-out; }
 @keyframes annonce { 0% { opacity: 0; transform: translateX(-50%) scale(.7); } 12% { opacity: 1; transform: translateX(-50%) scale(1.06); } 20% { transform: translateX(-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
-#carte { position: fixed; left: max(1.5vw, env(safe-area-inset-left, 0px)); bottom: calc(2vh + env(safe-area-inset-bottom, 0px)); width: min(30vh, 24vw); height: min(30vh, 24vw); pointer-events: none; image-rendering: pixelated; }
-#hLieu { left: max(2.2vw, env(safe-area-inset-left, 0px)); bottom: calc(2vh + env(safe-area-inset-bottom, 0px) + min(30vh, 24vw)); font-size: min(4.4vh, 3.6vw); }
-#hDist .coeur, #hDist .pas { display: block; margin-top: .12em; }
-#hDist .pas[hidden] { display: none; }   /* (18/11) les pas : au marcheur elliptique seulement, 2 par aller-retour */
+#carte { display: none; }   /* (7/12) plus de plan du circuit : le profil du bas dit où tu en es, le fantôme et les adversaires compris */
+#hLieu { left: var(--hm); bottom: calc(var(--hbas) + min(3.6vh, 2.9vw) * 1.3); font-size: min(4.4vh, 3.6vw); }
+#hDist > div { display: block; }
+#hDist [hidden] { display: none; }   /* (18/11) les pas : au marcheur elliptique seulement, 2 par aller-retour */
 #vCoeur { color: #FF8A8A; }
 #panneau .fantomes { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 #panneau .fantomes small { flex-basis: 100%; font-size: 15px; color: #686850; letter-spacing: .05em; }
@@ -43,13 +46,13 @@ body.relief #bAuto { bottom: calc(3vh + env(safe-area-inset-bottom, 0px) + min(1
 #panneau details.pli summary::before { content: "▶ "; font-size: .7em; }
 #panneau details.pli[open] summary::before { content: "▼ "; }
 #panneau details.pli summary::-webkit-details-marker { display: none; }
-#vFps { right: max(2.2vw, env(safe-area-inset-right, 0px)); top: calc(1.6vh + env(safe-area-inset-top, 0px) + min(22vh, 17vw) + min(3.2vh, 2.6vw) * 2.2 + min(2.6vh, 2.1vw) * 2.4); font-size: min(3.6vh, 2.9vw); text-align: right; white-space: nowrap; -webkit-text-stroke-width: .12em; }
+#vFps { right: var(--hmd); top: calc(var(--hbt) + min(3.2vh, 2.6vw) * 6.2); font-size: min(3.6vh, 2.9vw); text-align: right; white-space: nowrap; -webkit-text-stroke-width: .12em; }
 #vFps small { display: inline; font-size: .62em; }
 #vFps.ok { color: #8CE0A0; } #vFps.moyen { color: #F8C838; } #vFps.mal { color: #FF8A8A; }
 #credit { position: fixed; right: 84px; bottom: calc(1vh + env(safe-area-inset-bottom, 0px)); font-size: 13px; color: #fff; opacity: .75; text-shadow: 1px 1px 0 #1B2440; pointer-events: none; }
-#bAuto { position: fixed; left: 50%; bottom: calc(3vh + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); font: inherit; font-size: min(4.4vh, 3.6vw); padding: .15em .9em; color: #383828; background: #F8F8E8; border: 3px solid #484838; border-radius: 12px 5px; box-shadow: 3px 3px 0 #1B2440; cursor: pointer; }
+#bAuto { position: fixed; left: 50%; bottom: var(--hbas); transform: translateX(-50%); font: inherit; font-size: min(4.4vh, 3.6vw); padding: .15em .9em; color: #383828; background: #F8F8E8; border: 3px solid #484838; border-radius: 12px 5px; box-shadow: 3px 3px 0 #1B2440; cursor: pointer; }
 #bAuto.on { background: #F8C838; }
-#hMontre { right: max(2.2vw, env(safe-area-inset-right, 0px)); bottom: calc(3vh + env(safe-area-inset-bottom, 0px) + 18px); font-size: min(3.6vh, 2.9vw); color: #F8F8E8; opacity: .85; }
+#hMontre { left: var(--hm); bottom: var(--hbas); max-width: 40vw; font-size: min(3.6vh, 2.9vw); color: #F8F8E8; opacity: .85; }
 #hMontre.la { color: #48C868; opacity: 1; }
 #panneau { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(27,36,64,.45); overflow-y: auto; padding: 2vh 16px; box-sizing: border-box; }
 #panneau .boite { width: min(560px, 100%); background: #F8F8E8; color: #383828; border: 3px solid #484838; border-radius: 12px 5px; box-shadow: 3px 3px 0 #1B2440; padding: 14px 20px 18px; font-size: 24px; line-height: 1.1; }
@@ -98,8 +101,8 @@ body.relief #bAuto { bottom: calc(3vh + env(safe-area-inset-bottom, 0px) + min(1
 #panneau .pave { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
 #panneau .pave button { padding: 6px; font-size: 30px; background: #fff; color: #383828; box-shadow: 2px 2px 0 #1B2440; }
 #panneau .pave button:disabled { visibility: hidden; }
-#bFin { position: fixed; right: max(2.2vw, env(safe-area-inset-right, 0px)); bottom: calc(3vh + env(safe-area-inset-bottom, 0px) + min(4.4vh, 3.6vw) * .5 + 16px); font: inherit; font-size: min(4.4vh, 3.6vw); padding: .15em .8em; color: #fff; background: #D83830; border: 3px solid #484838; border-radius: 12px 5px; box-shadow: 3px 3px 0 #1B2440; cursor: pointer; }
-#hVitesses { position: fixed; right: max(2.2vw, env(safe-area-inset-right, 0px)); bottom: calc(3vh + env(safe-area-inset-bottom, 0px) + min(4.4vh, 3.6vw) * 2 + 33px); display: flex; align-items: center; gap: min(1.4vh, 1.1vw); font-size: min(4.4vh, 3.6vw); }
+#bFin { position: fixed; right: var(--hmd); bottom: var(--hbas); font: inherit; font-size: min(4.4vh, 3.6vw); padding: .15em .8em; color: #fff; background: #D83830; border: 3px solid #484838; border-radius: 12px 5px; box-shadow: 3px 3px 0 #1B2440; cursor: pointer; }
+#hVitesses { position: fixed; right: var(--hmd); bottom: calc(var(--hbas) + min(4.4vh, 3.6vw) * 1.6 + 14px); display: flex; align-items: center; gap: min(1.4vh, 1.1vw); font-size: min(4.4vh, 3.6vw); }
 #hVitesses button { font: inherit; font-size: 1.5em; line-height: 1; width: 1.7em; height: 1.5em; color: #383828; background: #F8F8E8; border: 3px solid #484838; border-radius: 12px 5px; box-shadow: 3px 3px 0 #1B2440; cursor: pointer; touch-action: manipulation; }
 #hVitesses button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #1B2440; }
 #hVitesses button:disabled { opacity: .4; }
@@ -112,10 +115,18 @@ body.relief #bAuto { bottom: calc(3vh + env(safe-area-inset-bottom, 0px) + min(1
 #hVitesses .vit small { display: block; font-size: .34em; color: #F8C838; letter-spacing: .06em; }
 #hVitesses .vit b { font-weight: normal; font-size: 1.7em; } #hVitesses .vit i { font-style: normal; font-size: .55em; }
 body.au-menu #hVitesses, body.edite #hVitesses { visibility: hidden; }
-#bSon { position: fixed; right: max(2.2vw, env(safe-area-inset-right, 0px)); top: calc(1.6vh + env(safe-area-inset-top, 0px) + min(22vh, 17vw)); font: inherit; font-size: min(3.2vh, 2.6vw); padding: .1em .7em; color: #383828; background: #F8F8E8; border: 2px solid #484838; border-radius: 10px 4px; box-shadow: 2px 2px 0 #1B2440; cursor: pointer; opacity: .85; }
+#bSon { position: fixed; right: var(--hmd); top: var(--hbt); font: inherit; font-size: min(3.2vh, 2.6vw); padding: .1em .7em; color: #383828; background: #F8F8E8; border: 2px solid #484838; border-radius: 10px 4px; box-shadow: 2px 2px 0 #1B2440; cursor: pointer; opacity: .85; }
 #bSon.off { background: #A8A890; }
-#bPlein { position: fixed; right: max(2.2vw, env(safe-area-inset-right, 0px)); top: calc(1.6vh + env(safe-area-inset-top, 0px) + min(22vh, 17vw) + min(3.2vh, 2.6vw) * 2.2); font: inherit; font-size: min(2.6vh, 2.1vw); padding: .05em .6em; color: #383828; background: #F8F8E8; border: 2px solid #484838; border-radius: 10px 4px; box-shadow: 2px 2px 0 #1B2440; cursor: pointer; opacity: .55; }
-#bSignal { position: fixed; right: max(2.2vw, env(safe-area-inset-right, 0px)); top: calc(1.6vh + env(safe-area-inset-top, 0px) + min(22vh, 17vw) + min(3.2vh, 2.6vw) * 6.4); font: inherit; font-size: min(2.6vh, 2.1vw); padding: .05em .6em; color: #383828; background: #F8F8E8; border: 2px solid #484838; border-radius: 10px 4px; box-shadow: 2px 2px 0 #1B2440; cursor: pointer; opacity: .55; }
+#bPlein { position: fixed; right: var(--hmd); top: calc(var(--hbt) + min(3.2vh, 2.6vw) * 2.2); font: inherit; font-size: min(2.6vh, 2.1vw); padding: .05em .6em; color: #383828; background: #F8F8E8; border: 2px solid #484838; border-radius: 10px 4px; box-shadow: 2px 2px 0 #1B2440; cursor: pointer; opacity: .55; }
+#bSignal { position: fixed; right: var(--hmd); top: calc(var(--hbt) + min(3.2vh, 2.6vw) * 4.4); font: inherit; font-size: min(2.6vh, 2.1vw); padding: .05em .6em; color: #383828; background: #F8F8E8; border: 2px solid #484838; border-radius: 10px 4px; box-shadow: 2px 2px 0 #1B2440; cursor: pointer; opacity: .55; }
+/* (7/12, Kiki) sur l'écran du vélo : une vidéo en petite fenêtre en haut (le Menu perso ouvre l'appli puis la réduit) ; à la place du plein écran, inutile là-bas */
+#bVideo { position: fixed; right: var(--hmd); top: calc(var(--hbt) + min(3.2vh, 2.6vw) * 2.2); font: inherit; font-size: min(3.2vh, 2.6vw); padding: .1em .7em; color: #383828; background: #F8F8E8; border: 2px solid #484838; border-radius: 10px 4px; box-shadow: 2px 2px 0 #1B2440; cursor: pointer; opacity: .85; }
+#pVideo { position: fixed; inset: 0; background: rgba(16, 22, 40, .55); display: flex; align-items: center; justify-content: center; z-index: 6; }
+#pVideo[hidden] { display: none; }
+#pVideo .pv { background: #F8F8E8; color: #383828; border: 3px solid #484838; border-radius: 14px 6px; box-shadow: 4px 4px 0 #1B2440; padding: 22px 28px; text-align: center; font-size: 26px; max-width: 760px; }
+#pVideo .pv b { font-weight: normal; color: #C03028; font-size: 34px; } #pVideo .pv p { margin: 8px 0 18px; font-size: 22px; color: #686850; }
+#pVideo .pv a, #pVideo .pv button { display: inline-block; font: inherit; font-size: 30px; margin: 6px 10px; padding: 10px 28px; border: 2px solid #484838; border-radius: 10px 4px; box-shadow: 2px 2px 0 #1B2440; text-decoration: none; cursor: pointer; }
+#pVideo .pv a { background: #D83830; color: #fff; } #pVideo .pv button { background: #F8F8E8; color: #383828; font-size: 22px; }
 #hPret { left: 50%; top: 34vh; transform: translateX(-50%); font-size: min(7vh, 5.4vw); text-align: center; white-space: nowrap; }
 @media (max-width: 520px) { #panneau .machines { grid-template-columns: 1fr; } #panneau button.machine b { font-size: 26px; } #panneau .chiffres { grid-template-columns: repeat(2, 1fr); } #panneau h1 { font-size: 32px; } }
 /* l'éditeur de circuits (refait le 17/11 : un accueil, puis l'atelier ; « Essayer » en grand) */
@@ -201,14 +212,14 @@ body.au-menu #hVitesses, body.edite #hVitesses { visibility: hidden; }
 #editeur .ed-obj b { flex: 1.4; font-weight: normal; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #editeur .ed-obj input[type=number] { flex: 0 0 3.6em; }
 #editeur textarea { width: 100%; box-sizing: border-box; font-family: monospace; font-size: 12px; }
-body.edite .hud, body.edite #carte, body.edite #profil, body.edite #bSon, body.edite #bPlein, body.edite #bSignal, body.edite #credit { display: none; }
+body.edite .hud, body.edite #carte, body.edite #profil, body.edite #bSon, body.edite #bPlein, body.edite #bSignal, body.edite #bVideo, body.edite #credit { display: none; }
 @media (max-width: 760px), (orientation: portrait) { #editeur .ed-tete { font-size: 22px; flex-wrap: wrap; } #editeur .ed-essayer { font-size: 22px; padding: 4px 14px; } #editeur .ed-acc { grid-template-columns: 1fr; } #editeur .ed-deux { grid-template-columns: 1fr; } #editeur .ed-corps { flex-direction: column; overflow-y: auto; } #editeur .ed-gauche { flex: none; height: 46vh; } #edCote { flex: none; overflow: visible; max-width: none; min-width: 0; } }
 /* le menu (17/11) : un seul écran, sans défiler ; derrière, rien n'est dessiné (jeu/menu.js) */
 #menu { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; gap: 1.2vh; box-sizing: border-box; overflow: hidden; color: #383828; font-size: clamp(16px, 2.3vh, 22px); line-height: 1.08;
   padding: max(1.4vh, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(1.4vh, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   background: repeating-linear-gradient(180deg, #22315A 0 7px, #25355F 7px 14px); }
 #charge { background: repeating-linear-gradient(180deg, #22315A 0 7px, #25355F 7px 14px); font-size: 26px; color: #8C9AC8; }
-body.au-menu .hud, body.au-menu #carte, body.au-menu #profil, body.au-menu #bSon, body.au-menu #bPlein, body.au-menu #bSignal, body.au-menu #credit, body.au-menu #c { visibility: hidden; }
+body.au-menu .hud, body.au-menu #carte, body.au-menu #profil, body.au-menu #bSon, body.au-menu #bPlein, body.au-menu #bSignal, body.au-menu #bVideo, body.au-menu #credit, body.au-menu #c { visibility: hidden; }
 #menu button { font: inherit; color: inherit; cursor: pointer; border: 3px solid #484838; border-radius: 12px 5px; box-shadow: 3px 3px 0 #1B2440; background: #F8F8E8; text-align: left; }
 #menu button:disabled { opacity: .45; cursor: default; }
 #menu button:not(:disabled):active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #1B2440; }
@@ -364,20 +375,21 @@ body.au-menu .hud, body.au-menu #carte, body.au-menu #profil, body.au-menu #bSon
 <canvas id="c"></canvas>
 <div class="hud" id="hTemps"><small>TEMPS</small><span id="vTemps">0:00</span></div>
 <div class="hud" id="hMilieu"><div><small>CADENCE</small><span class="fixe" id="vCad">0</span><span class="unite">/min</span></div><div><small id="lVit">ALLURE</small><span class="fixe" id="vVit" style="min-width:2.1em">-:--</span><span class="unite" id="uVit">/500 m</span></div><div id="hWatts" hidden><small>PUISSANCE</small><span class="fixe" id="vWatts">0</span><span class="unite">W</span></div></div>
-<div class="hud" id="hDist"><small>DISTANCE</small><span class="fixe" id="vDist" style="min-width:2.2em">0</span><span class="unite">m</span><span class="pas" id="hPas" hidden><small>PAS</small><span class="fixe" id="vPas" style="min-width:2.2em">0</span></span><span class="coeur"><small>CŒUR</small><span class="fixe" id="vCoeur">--</span><span class="unite">♥</span></span></div>
+<div class="hud" id="hDist"><div><small>DISTANCE</small><span class="fixe" id="vDist" style="min-width:2.2em">0</span><span class="unite">m</span></div><div class="pas" id="hPas" hidden><small>PAS</small><span class="fixe" id="vPas" style="min-width:2.2em">0</span></div><div class="coeur"><small>CŒUR</small><span class="fixe" id="vCoeur">--</span><span class="unite">♥</span></div></div>
 <div class="hud" id="hTour" hidden><div id="vTour"></div><div id="vTours"></div><div id="vSeg"></div></div>
 <canvas id="profil" hidden></canvas>
 <div class="hud" id="hPente" hidden></div>
 <div class="hud" id="annonce"></div>
-<canvas id="carte"></canvas>
+<canvas id="carte" hidden></canvas>
 <div class="hud" id="hLieu"><span id="vLieu"></span></div>
 <div class="hud" id="vFps"></div>
 <div class="hud" id="hMontre" hidden></div>
 <button id="bAuto" hidden>Auto</button>
 <button id="bFin" hidden>■ Fin</button>
-<div id="hVitesses" hidden><button id="bVitMoins" title="Vitesse plus douce (touche -)">−</button><div class="vit"><small>VITESSE</small><b id="vVitesse">6</b><i id="vSur">/15</i><span class="pignons" id="vPignons"></span></div><button id="bVitPlus" title="Vitesse plus dure (touche +)">+</button></div>
+<div id="hVitesses" hidden><button id="bVitMoins" title="Vitesse plus douce (touche -)">−</button><div class="vit"><small>RAPPORT</small><b id="vVitesse">6</b><i id="vSur">/15</i><span class="pignons" id="vPignons"></span></div><button id="bVitPlus" title="Vitesse plus dure (touche +)">+</button></div>
 <button id="bSon">Son</button>
 <button id="bPlein">⛶ Plein écran</button>
+<button id="bVideo" hidden>📺 Vidéo</button>
 <button id="bSignal" title="Signaler un défaut du décor">⚑ Signaler</button>
 <div class="hud" id="hPret" hidden>PRÊT ?<small>le chrono part à ton premier coup de rame</small></div>
 <div id="credit">Pokémon : Donjon Mystère (Chunsoft), via PMD SpriteCollab · habitants : Pokémon Rouge Feu</div>

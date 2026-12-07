@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Red Zone · Pathetico</title>
+<link href="https://fonts.googleapis.com/css2?family=Jersey+15&display=swap" rel="stylesheet">
+<!-- (7/12, Kiki) La Red Zone à vélo : cette page est posée en transparence par-dessus Kodi (le multiplex NFL du dimanche soir) par le lanceur
+     de l'écran du vélo (velo-ecran/cast : RedZone.java). En haut, le profil de la route en 2D : chaque touchdown ou field goal d'une équipe que tu
+     n'as pas pronostiquée fait une côte, de la tienne une descente, et le vélo la fait sentir (le câble, comme Pathetico) ; à gauche tes chiffres
+     de vélo, à droite tes pronos et le classement en direct. Les scores viennent d'ESPN (toutes les 10 s), les pronos de bada-bing-nfl
+     (/api/redzone, résumé écrit par redzone.py). Le décalage (boutons du lanceur, par 10 s) retarde tout ce qui vient d'ESPN pour coller à l'image.
+     Essai sur le PC : /redzone/?demo=1&fond=1 (faux matchs, faux vélo à 80 tr/min, image de fond). -->
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font-family: "Jersey 15", system-ui, sans-serif; font-size-adjust: .52; color: #fff; }
+body.fond { background: linear-gradient(180deg, #3a6f3a 0%, #2e5d2e 55%, #24461f 100%); }
+body.fond::before { content: ""; position: fixed; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 9.5vw, rgba(255,255,255,.35) 9.5vw 9.8vw); }
+.hud { color: #fff; line-height: .92; -webkit-text-stroke: .16em #1B2440; paint-order: stroke fill; text-shadow: .06em .08em 0 #1B2440; white-space: nowrap; }
+.hud small { display: block; font-size: .36em; color: #F8C838; letter-spacing: .06em; }
+.hud .u { font-size: .42em; margin-left: .15em; }
+.panneau { position: fixed; top: calc(var(--bande) + 1.4vh); background: rgba(20, 28, 48, .58); border-radius: 14px 6px; padding: 1vh 1.2vw; }
+:root { --bande: 17vh; }
+#bande { position: fixed; left: 0; top: 0; width: 100vw; height: var(--bande); pointer-events: none; }
+#velo { left: 1.2vw; display: grid; grid-template-columns: auto auto; gap: .9vh 1.6vw; font-size: 5.4vh; }
+#velo .grand { grid-column: 1 / -1; font-size: 1.55em; }
+#pronos { right: 1.2vw; font-size: 4.2vh; min-width: 17vw; }
+#pronos .tete { display: flex; gap: 1.4vw; justify-content: space-between; }
+#pronos .tete > div { text-align: right; }
+#pronos .pts { font-size: 1.45em; }
+#pronos .bilan { margin: .5vh 0 .8vh; font-size: .78em; display: flex; gap: .9vw; }
+#pronos .ok { color: #8CE0A0; } #pronos .ko { color: #FF8A8A; } #pronos .att { color: #F8F8E8; opacity: .8; }
+#classement { font-size: .74em; line-height: 1.12; }
+#classement div { display: grid; grid-template-columns: 1.4em 1fr auto auto; gap: .5em; }
+#classement .moi { color: #F8C838; }
+#classement .sem { font-size: .78em; color: #CFE2FF; align-self: center; }
+#annonce { position: fixed; left: 50%; top: calc(var(--bande) + 4vh); transform: translateX(-50%); font-size: 8vh; text-align: center; opacity: 0; transition: opacity .4s; }
+#annonce.vu { opacity: 1; }
+#annonce small { font-size: .45em; color: #F8F8E8; }
+#etat { position: fixed; left: 1.2vw; bottom: 1.2vh; font-size: 2.6vh; opacity: .75; }
+#etat:empty { display: none; }
+#essai { position: fixed; right: 1vw; bottom: 1vh; display: flex; gap: .6vw; }
+#essai button { font: inherit; font-size: 3vh; padding: .1em .6em; border-radius: 10px 4px; border: 2px solid #484838; background: #F8F8E8; color: #383828; }
+#essai[hidden] { display: none; }
+</style>
+<body>
+<canvas id="bande"></canvas>
+<div class="panneau hud" id="velo">
+  <div class="grand"><small>VITESSE</small><span id="vVit">0,0</span><span class="u">km/h</span></div>
+  <div><small>TEMPS</small><span id="vTemps">0:00</span></div>
+  <div><small>DISTANCE</small><span id="vDist">0,00</span><span class="u">km</span></div>
+  <div><small>CADENCE</small><span id="vCad">0</span><span class="u">/min</span></div>
+  <div><small>PUISSANCE</small><span id="vW">0</span><span class="u">W</span></div>
+  <div><small>RAPPORT</small><span id="vRap">4</span><span class="u" id="vRapSur">/15</span></div>
+  <div><small>CŒUR</small><span id="vCoeur">--</span><span class="u">♥</span></div>
+</div>
+<div class="panneau hud" id="pronos">
+  <div class="tete"><div style="text-align:left"><small id="lSem">CETTE SEMAINE</small><span class="pts" id="vPts">–</span><span class="u">pts</span></div><div><small>CLASSEMENT</small><span class="pts" id="vRang">–</span></div></div>
+  <div class="bilan" id="vBilan"></div>
+  <div id="classement"></div>
+</div>
+<div class="hud" id="annonce"></div>
+<div class="hud" id="etat"></div>
+<div id="essai" hidden><button data-d="-10">−10 s</button><button data-d="10">+10 s</button><button data-r="1">Rapport +</button><button data-r="-1">Rapport −</button><button id="bFin">Fin</button></div>
+<script>
+"use strict";
+const PARAMS = new URLSearchParams(location.search), DEMO = PARAMS.has("demo");
+if (PARAMS.has("fond")) document.body.classList.add("fond");
+const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const nombre = (x, d = 0) => x.toLocaleString("fr-FR", {minimumFractionDigits: d, maximumFractionDigits: d});
+const chrono = t => { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0"); };
+const ANDROID = window.Android || null;   // l'interface du lanceur (RedZone.java) : fini()
+const lire = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+/* ================= la route : du plat, une côte ou une descente à chaque point marqué ================= */
+// Taille des pentes (Kiki : un touchdown = une côte, un field goal = une côte plus petite ; pour ton équipe, une descente)
+const PENTES = {TD: {contre: [.06, 420], pour: [-.05, 380]}, FG: {contre: [.04, 240], pour: [-.03, 220]}, SAFETY: {contre: [.03, 160], pour: [-.025, 150]}};
+const AVANCE = 170;   // la pente commence 170 m devant toi (~20 s à 30 km/h) : le temps de la voir venir et de changer de rapport
+const RAMPE = 30;     // la pente s'installe et s'en va sur 30 m (pas de marche)
+const ROUTE = {segs: [], pas: 5, h: [0], fin: 0};   // segs : {s0, L, g, ev}, h : l'altitude tous les 5 m (refaite à partir d'un nouveau segment)
+function penteEn(s) {
+  let g = 0;
+  for (const z of ROUTE.segs) { if (s < z.s0 || s > z.s0 + z.L) continue; const u = s - z.s0, w = Math.min(1, u / RAMPE, (z.L - u) / RAMPE); g += z.g * (w * w * (3 - 2 * w)); }
+  return g;
+}
+function altitude(s) {
+  const P = ROUTE.pas, i = Math.max(0, s / P), n = Math.floor(i);
+  while (ROUTE.h.length <= n + 1) { const k = ROUTE.h.length; ROUTE.h.push(ROUTE.h[k - 1] + penteEn((k - .5) * P) * P); }
+  return ROUTE.h[n] + (ROUTE.h[n + 1] - ROUTE.h[n]) * (i - n);
+}
+function ajouterPente(ev) {
+  const t = PENTES[ev.type] || PENTES.FG, [g, L] = ev.pour === null ? [0, 120] : t[ev.pour ? "pour" : "contre"];
+  const s0 = Math.max(V.s + AVANCE, ROUTE.fin + 25), z = {s0, L, g, ev};
+  ROUTE.segs.push(z); ROUTE.fin = s0 + L;
+  ROUTE.h.length = Math.min(ROUTE.h.length, Math.max(1, Math.floor(s0 / ROUTE.pas)));   // l'altitude se recalcule à partir de là
+  while (ROUTE.segs.length > 60) ROUTE.segs.shift();
+}
+
+/* ================= le vélo : le câble de l'écran du vélo (comme Pathetico, riviere/jeu/cable.js et capteurs.js) ================= */
+// Même boîte de 15 vitesses, même route, mêmes jambes que Pathetico à vélo (jambesMaj, réglé avec Kiki le 1/12 : « de loin la meilleure
+// version ») ; ici sans fantôme ni aspiration. À changer ensemble si Pathetico change.
+const DEV = [1.73, 2.17, 2.65, 3.18, 3.75, 4.38, 5.08, 5.88, 6.8, 7.9, 9.35, 11.3, 13.8, 16, 18.5], NV = DEV.length, MASSE = 85;
+const tableNiveau = n => .040 + .00482 * n;
+const forceRoute = (v, p) => MASSE * 9.81 / Math.sqrt(1 + p * p) * (p + .005) + .5 * 1.2 * .32 * v * v;
+const V = {s: 0, v: 0, b: 4, pw: 0, pc: 0, pref: 120, tPed: 0, t: 0, actif: 0, lance: false, coeur: 0, tours0: null, toursFin: 0, cadSomme: 0, debut: null};
+const CABLE = {es: null, vu: 0, tours: null, tTour: 0, periode: null, arret: true, cad: 0, pilote: false, seance: false, niveau: 1, accepte: null, enCours: false, prochain: 0, dernier: -1e9, hist: []};
+const FAUX = DEMO || PARAMS.has("faux") ? +(PARAMS.get("faux") || 80) : 0;
+function cadence() {
+  if (FAUX) return FAUX;
+  if (!(CABLE.vu && performance.now() - CABLE.vu < 2500) || CABLE.arret) return 0;
+  return CABLE.cad > 15 ? CABLE.cad : CABLE.periode ? 60 / CABLE.periode : 50;
+}
+function trameD1(m) {
+  const ici = performance.now(), intervalle = ici - CABLE.vu;
+  if (intervalle >= 2500) { CABLE.tours = null; CABLE.periode = null; CABLE.hist = []; CABLE.arret = true; }
+  CABLE.vu = ici; if (m.cad !== undefined) CABLE.cad = m.cad; if (m.coeur > 0) V.coeur = m.coeur;
+  if (CABLE.tours === null) { CABLE.tours = m.tours; CABLE.tTour = ici; return; }
+  const dn = m.tours - CABLE.tours;
+  if (dn < 0 || dn > 20) { CABLE.tours = m.tours; CABLE.tTour = ici; CABLE.periode = null; CABLE.hist = []; CABLE.arret = true; return; }
+  if (dn > 0) {
+    V.toursFin += dn;
+    CABLE.hist.push([ici, m.tours]); while (CABLE.hist.length > 5) CABLE.hist.shift();
+    const a = CABLE.hist[0], b = CABLE.hist[CABLE.hist.length - 1];
+    if (!CABLE.arret && b[1] > a[1]) { const per = (b[0] - a[0]) / 1000 / (b[1] - a[1]); if (per > .2 && per < 5) CABLE.periode = per; }
+    CABLE.tours = m.tours; CABLE.tTour = ici;
+    if (CABLE.arret) { CABLE.arret = false; CABLE.periode = null; CABLE.hist = [[ici, m.tours]]; }
+    return;
+  }
+  const d = (ici - CABLE.tTour) / 1000, seuil = Math.max(1.2, 1.5 * (CABLE.periode || 1), CABLE.cad > 0 ? 1.5 * 60 / CABLE.cad : 0);
+  if (!CABLE.arret && (m.cad === 0 || (CABLE.cad >= 65 && intervalle / 1000 >= 60 / CABLE.cad + .05) || d > seuil)) CABLE.arret = true;
+}
+function brancherCable() {
+  if (FAUX || CABLE.es || typeof EventSource === "undefined") return;
+  const es = CABLE.es = new EventSource("http://127.0.0.1:8781/flux");
+  es.onerror = () => { CABLE.pilote = false; CABLE.accepte = null; if (es.readyState === 2) { es.close(); CABLE.es = null; setTimeout(brancherCable, 3000); } };
+  es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m.k === "pilote") { CABLE.pilote = m.version === 1 || m.version === 2; CABLE.seance = m.version === 2; }
+    else if (m.k === "d1") trameD1(m);
+    else if (m.k === "e8" && (m.b === 1 || m.b === 2)) changerRapport(m.b === 1 ? 1 : -1); };
+}
+function changerRapport(k) { V.b = clamp(V.b + k, 1, NV); majVelo(true); }
+async function envoyerNiveau(watts, cad) {   // la charge voulue -> le cran du vélo (inverse de sa table), comme appliquerChargeCable de Pathetico
+  const c = CABLE, ici = performance.now();
+  const coef = cad > 15 ? watts / Math.pow(cad, 1.75) : 0, demande = clamp(1 + (coef - tableNiveau(1)) / (tableNiveau(2) - tableNiveau(1)), 1, 32);
+  const niveau = Math.abs(demande - c.niveau) < .65 ? c.niveau : clamp(Math.round(demande), cad > 15 ? Math.max(1, c.niveau - 8) : 1, c.niveau + 4);
+  if (FAUX) { c.niveau = niveau; return; }
+  if (!c.pilote || c.enCours || ici < c.prochain || (niveau === c.accepte && ici - c.dernier < 1800)) return;
+  c.enCours = true; const ctl = new AbortController(), minuteur = setTimeout(() => ctl.abort(), 1800); let rate = false;
+  try { const r = await fetch("http://127.0.0.1:8781/niveau/" + niveau, {method: "POST", signal: ctl.signal}); if (r.status !== 204) throw Error(r.status); c.niveau = c.accepte = niveau; c.dernier = performance.now(); }
+  catch (e) { rate = true; } finally { clearTimeout(minuteur); c.prochain = performance.now() + (rate ? 650 : 500); c.enCours = false; }
+}
+setInterval(() => { if (CABLE.seance && CABLE.pilote && !FAUX) fetch("http://127.0.0.1:8781/seance", {method: "POST"}).catch(() => {}); }, 1500);   // garde la séance du câble ouverte
+function velo(dt) {   // jambesMaj de Pathetico, pour le câble
+  const cad = cadence(), b = V.b, dev = DEV[b - 1], v = V.v, vj = cad * dev / 60, pente = penteEn(V.s);
+  const watts = tableNiveau(CABLE.niveau) * Math.pow(cad, 1.75);
+  V.pw += (watts - V.pw) * clamp(dt / .7, 0, 1);
+  V.tPed = cad > 15 ? V.tPed + dt : 0;
+  const bande = Math.max(.12, .035 * v), acc = cad > 15 ? clamp((vj - v + bande) / bande, 0, 1) : 0;
+  if (cad > 15 && !V.lance) { V.lance = true; V.debut = Date.now(); }
+  V.v = V.lance ? clamp(v + (.97 * V.pw * acc / Math.max(v, 1.2) - forceRoute(v, pente)) / MASSE * dt, 0, 25) : 0;
+  const prise = cad > 15 ? clamp((vj - .94 * v) / Math.max(.12, .06 * v), 0, 1) : 0, relance = clamp((vj - v) / Math.max(2, v), 0, 1);
+  if (acc > .9 && V.tPed > 5 && watts > 0) V.pref += (clamp(watts, 80, 350) - V.pref) * clamp(dt / 30, 0, 1);
+  const chargeRoute = Math.max(0, forceRoute(v, pente)) * vj, elan = v > 5 && forceRoute(v, pente) * v > V.pref;
+  const charge = elan ? Math.min(chargeRoute, V.pref) + Math.max(0, chargeRoute - V.pref) * clamp(relance / .18, 0, 1) : chargeRoute;
+  const descente = clamp(-pente / .035, 0, 1), couple = (b > 13 ? 24 + 4.5 * (b - 13) : 24 * clamp((dev - 7) / 6.8, 0, 1)) * descente;
+  let vise = prise * Math.max(charge + 18 * relance * vj, Math.max(10.1 + 1.05 * (b - 1), couple) * cad * 2 * Math.PI / 60);
+  const reserve = b < 14 ? 4 : b === 14 ? 2 : 0; if (reserve) vise -= descente * Math.max(0, vise - tableNiveau(32 - reserve) * Math.pow(cad, 1.75));
+  V.pc += (vise - V.pc) * (1 - Math.exp(-dt / (vise > V.pc ? .65 : .22)));
+  if (cad > 0 || V.v > 0) envoyerNiveau(V.pc, cad);
+  if (V.lance) { V.t += dt; if (cad > 15) { V.actif += dt; V.cadSomme += cad * dt; } }
+  V.s += V.v * dt;
+  if (FAUX) V.toursFin += cad / 60 * dt;
+}
+let rapportVu = 0;
+function majVelo(rapport) {
+  const cad = cadence();
+  $("vVit").textContent = nombre(V.v * 3.6, 1); $("vTemps").textContent = chrono(V.t); $("vDist").textContent = nombre(V.s / 1000, 2);
+  $("vCad").textContent = Math.round(cad); $("vW").textContent = Math.round(cad ? V.pw : 0); $("vRap").textContent = V.b; $("vRapSur").textContent = "/" + NV;
+  $("vCoeur").textContent = V.coeur > 0 ? V.coeur : "--";
+  if (rapport) rapportVu = performance.now();
+  $("vRap").style.color = performance.now() - rapportVu < 1200 ? "#F8C838" : "";
+}
+
+/* ================= les matchs : ESPN, toutes les 10 s, et ce qu'on en voit après le décalage ================= */
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard";
+const M = {releves: [], vu: -1, scores: null, matchs: {}, decalage: clamp(+lire("rz_decalage", 0) || 0, 0, 600), evenements: [], logos: {}};
+function lireMatchs(j) {
+  const o = {};
+  for (const e of j.events || []) {
+    const c = (e.competitions || [])[0]; if (!c) continue;
+    const dom = c.competitors.find(x => x.homeAway === "home"), ext = c.competitors.find(x => x.homeAway === "away"); if (!dom || !ext) continue;
+    const etat = (e.status && e.status.type && e.status.type.state) || "pre";   // pre, in, post
+    o[e.id] = {id: e.id, etat, dom: equipe(dom), ext: equipe(ext)};
+  }
+  return o;
+}
+const equipe = x => ({nom: x.team.displayName, court: x.team.shortDisplayName || x.team.name, abbr: x.team.abbreviation, logo: x.team.logo, score: +x.score || 0});
+async function interrogerEspn() {
+  try { const j = DEMO ? demoScoreboard() : await (await fetch(ESPN + "?_=" + Math.floor(Date.now() / 10000), {cache: "no-store"})).json();
+    M.releves.push({t: Date.now(), matchs: lireMatchs(j)}); etat("");
+    while (M.releves.length > 400) { M.releves.shift(); M.vu--; } }
+  catch (e) { etat("ESPN ne répond pas : je réessaie…"); }
+}
+/* les relevés deviennent visibles après le décalage ; chaque point marqué entre deux relevés vus devient une pente */
+function avancerMatchs() {
+  const limite = Date.now() - M.decalage * 1000;
+  while (M.vu + 1 < M.releves.length && M.releves[M.vu + 1].t <= limite) {
+    const avant = M.vu >= 0 ? M.releves[M.vu].matchs : null; M.vu++;
+    const apres = M.releves[M.vu].matchs; M.scores = apres;
+    if (avant) for (const id in apres) { const a = avant[id], b = apres[id]; if (a) for (const cote of ["dom", "ext"]) marque(id, b[cote], b[cote].score - a[cote].score, M.releves[M.vu].t); }
+    majPronos();
+  }
+}
+function marque(id, eq, delta, t) {
+  if (delta <= 0) return;
+  const dernier = M.evenements.filter(e => e.match === id && e.abbr === eq.abbr).pop();
+  const apresTd = dernier && dernier.type === "TD" && t - dernier.t < 4 * 60e3;
+  const types = delta >= 9 ? ["TD", "FG"] : delta >= 6 ? ["TD"] : delta >= 3 ? ["FG"] : (delta <= 2 && apresTd) ? [] : delta === 2 ? ["SAFETY"] : [];   // 1 ou 2 juste après un touchdown : la transformation
+  for (const type of types) {
+    const ev = {match: id, type, abbr: eq.abbr, nom: eq.nom, court: eq.court, logo: eq.logo, t, pour: pourMoi(id, eq.nom)};
+    M.evenements.push(ev); ajouterPente(ev); annoncer(ev);
+  }
+}
+function pourMoi(id, nom) {
+  const p = PRONOS.donnees && PRONOS.donnees.pronos[PRONOS.donnees.joueur]; const x = p && p[id];
+  return x ? x[0] === nom : null;
+}
+function logo(url) { if (!url) return null; if (!M.logos[url]) { const i = new Image(); i.crossOrigin = "anonymous"; i.src = url; M.logos[url] = i; } return M.logos[url]; }
+function decaler(d) { M.decalage = clamp(M.decalage + d, 0, 600); ecrire("rz_decalage", M.decalage); afficherDecalage(); }
+function afficherDecalage() { annoncerTexte("DÉCALAGE " + (M.decalage ? "+" + M.decalage + " s" : "0 s"), M.decalage ? "les scores d'ESPN arrivent " + M.decalage + " s plus tard" : "les scores d'ESPN tout de suite", "#F8F8E8"); }
+
+/* ================= les pronos : les points de chacun en direct (règles de bada-bing-nfl, voir redzone.py) ================= */
+const PRONOS = {donnees: null, lu: 0};
+async function chargerPronos() {
+  try {
+    const d = DEMO ? demoPronos() : await (await fetch("/api/redzone", {credentials: "same-origin", cache: "no-store"})).json();
+    if (d && d.pronos) { PRONOS.donnees = d; PRONOS.lu = Date.now(); majPronos(); }
+    else etat(d && d.erreur ? "Pronos : " + d.erreur : "Pronos indisponibles");
+  } catch (e) { etat("Pronos indisponibles (connexion ?)"); }
+}
+function majPronos() {
+  const d = PRONOS.donnees; if (!d) return;
+  $("lSem").textContent = (d.semaine || "").replace(/^Week /, "SEMAINE ").toUpperCase();
+  const S = M.scores || {}, mult = d.playoffs ? d.playoff_mult : 1, points = {}, bilan = {ok: 0, ko: 0, tete: 0, dos: 0, avenir: 0};
+  for (const p of d.joueurs) {
+    const choix = d.pronos[p] || {}, entrees = Object.entries(choix);
+    let cible = null;
+    if (d.lanterne.includes(p) && entrees.length) cible = entrees.reduce((a, b) => b[1][1] > a[1][1] ? b : a)[0];   // la plus grosse cote jouée
+    let total = 0;
+    for (const [id, [eq, cote]] of entrees) {
+      const m = S[id]; let etatM = m ? m.etat : "pre", gagnant = null;
+      if (m && etatM !== "pre") gagnant = m.dom.score > m.ext.score ? m.dom.nom : m.ext.score > m.dom.score ? m.ext.nom : null;
+      const gagne = gagnant !== null && gagnant === eq;
+      if (gagne) total += cote * (id === d.motw ? d.motw_mult : 1) * (id === cible ? d.lanterne_mult : 1) * mult;
+      if (p === d.joueur) { if (etatM === "pre") bilan.avenir++; else if (etatM === "post") bilan[gagne ? "ok" : "ko"]++; else bilan[gagne ? "tete" : "dos"]++; }
+    }
+    points[p] = total;
+  }
+  const rang = d.joueurs.map(p => ({p, sem: points[p], tot: (d.avant[p] || 0) + points[p]})).sort((a, b) => b.tot - a.tot);
+  const moi = rang.findIndex(r => r.p === d.joueur);
+  $("vPts").textContent = moi >= 0 ? nombre(rang[moi].sem, 1) : "–";
+  $("vRang").textContent = moi >= 0 ? (moi + 1) + (moi ? "e" : "er") : "–";
+  $("vBilan").innerHTML = `<span class="ok">✓ ${bilan.ok}</span><span class="ko">✗ ${bilan.ko}</span>` + (bilan.tete + bilan.dos ? `<span class="ok">▲ ${bilan.tete} en tête</span><span class="ko">▼ ${bilan.dos}</span>` : "") + (bilan.avenir ? `<span class="att">${bilan.avenir} à venir</span>` : "");
+  $("classement").innerHTML = rang.map((r, i) => `<div class="${r.p === d.joueur ? "moi" : ""}"><span>${i + 1}.</span><span>${r.p.replace(/[<&]/g, "")}</span><span class="sem">+${nombre(r.sem, 1)}</span><span>${nombre(r.tot, 1)}</span></div>`).join("");
+}
+
+/* ================= l'annonce au milieu (quelques secondes) ================= */
+let annonceFin = 0;
+function annoncerTexte(titre, sous, couleur) {
+  const a = $("annonce"); a.innerHTML = `<span style="color:${couleur}">${titre}</span><small>${sous}</small>`; a.classList.add("vu"); annonceFin = performance.now() + 4000;
+}
+function annoncer(ev) {
+  const quoi = ev.type === "TD" ? "TOUCHDOWN" : ev.type === "FG" ? "FIELD GOAL" : "SAFETY";
+  annoncerTexte(quoi + " · " + ev.court.toUpperCase(), ev.pour === true ? "ton équipe : une descente arrive" : ev.pour === false ? "pas ton équipe : une côte arrive" : "pas de prono sur ce match", ev.pour === true ? "#8CE0A0" : ev.pour === false ? "#FF8A8A" : "#F8F8E8");
+}
+function etat(t) { $("etat").textContent = t; }
+
+/* ================= le dessin de la bande du haut ================= */
+const cv = $("bande"), ctx = cv.getContext("2d");
+function dessiner() {
+  const dpr = devicePixelRatio || 1, l = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+  if (cv.width !== l || cv.height !== h) { cv.width = l; cv.height = h; }
+  ctx.clearRect(0, 0, l, h);
+  const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "rgba(16,24,40,.78)"); g.addColorStop(1, "rgba(16,24,40,.42)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, l, h);
+  const DERRIERE = 140, DEVANT = 760, x = d => (d + DERRIERE) / (DERRIERE + DEVANT) * l, h0 = altitude(V.s), base = h * .7, k = h * .55 / 22;   // 22 m de dénivelé = la moitié de la bande
+  const y = s => clamp(base - (altitude(s) - h0) * k, h * .2, h * .97);
+  // le sol : couleur de la pente (rouge en côte, vert en descente)
+  const pas = 4;
+  for (let d = -DERRIERE; d < DEVANT; d += pas) {
+    const s = V.s + d, p = penteEn(s + pas / 2);
+    ctx.fillStyle = p > .008 ? `rgba(232,92,80,${.55 + Math.min(.35, p * 5)})` : p < -.008 ? `rgba(92,200,120,${.55 + Math.min(.35, -p * 5)})` : "rgba(124,140,170,.6)";
+    ctx.beginPath(); ctx.moveTo(x(d), h); ctx.lineTo(x(d), y(s)); ctx.lineTo(x(d + pas) + .7, y(s + pas)); ctx.lineTo(x(d + pas) + .7, h); ctx.fill();
+  }
+  ctx.strokeStyle = "#1B2440"; ctx.lineWidth = Math.max(3, h * .035); ctx.lineJoin = "round"; ctx.beginPath();
+  for (let d = -DERRIERE; d <= DEVANT; d += pas) { const s = V.s + d; d === -DERRIERE ? ctx.moveTo(x(d), y(s)) : ctx.lineTo(x(d), y(s)); }
+  ctx.stroke(); ctx.strokeStyle = "rgba(248,248,232,.9)"; ctx.lineWidth = Math.max(1.5, h * .014); ctx.stroke();
+  // une borne tous les 100 m
+  ctx.fillStyle = "rgba(248,248,232,.55)";
+  for (let s = Math.ceil((V.s - DERRIERE) / 100) * 100; s < V.s + DEVANT; s += 100) ctx.fillRect(x(s - V.s) - 1, y(s) + 4 * dpr, 2 * dpr, 8 * dpr);
+  // les panneaux : au pied de chaque pente, l'équipe qui l'a faite
+  ctx.font = `${Math.round(h * .2)}px "Jersey 15", system-ui`; ctx.textBaseline = "middle";
+  const rangs = [];   // la fin de chaque rangée de panneaux : deux pentes proches, deux rangées (jamais un panneau sur un autre)
+  for (const z of ROUTE.segs) {
+    const d = z.s0 - V.s; if (d < -DERRIERE - 400 || d > DEVANT) continue;
+    const xx = x(d), ev = z.ev, coul = ev.pour === true ? "#8CE0A0" : ev.pour === false ? "#FF8A8A" : "#F8F8E8";
+    ctx.strokeStyle = coul; ctx.lineWidth = 2 * dpr; ctx.setLineDash([5 * dpr, 4 * dpr]); ctx.beginPath(); ctx.moveTo(xx, y(z.s0)); ctx.lineTo(xx, h * .3); ctx.stroke(); ctx.setLineDash([]);
+    const txt = (ev.type === "TD" ? "TD" : ev.type === "FG" ? "FG" : "SAFETY") + " · " + ev.court + (z.g ? "  " + (z.g > 0 ? "▲ " : "▼ ") + Math.round(Math.abs(z.g) * 100) + " %" : "");
+    const im = logo(ev.logo), taille = h * .24, w = ctx.measureText(txt).width, px = xx + 4 * dpr, larg = taille + w + 16 * dpr;
+    let r = rangs.findIndex(f => f < px); if (r < 0) r = rangs.length; rangs[r] = px + larg + 6 * dpr;
+    const py = h * (.16 + .3 * Math.min(r, 1));
+    ctx.fillStyle = "rgba(16,24,40,.82)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px - 3 * dpr, py - taille * .62, taille + w + 16 * dpr, taille * 1.24, 6 * dpr) : ctx.rect(px - 3 * dpr, py - taille * .62, taille + w + 16 * dpr, taille * 1.24); ctx.fill();
+    if (im && im.complete && im.naturalWidth) ctx.drawImage(im, px, py - taille / 2, taille, taille);
+    ctx.fillStyle = coul; ctx.fillText(txt, px + taille + 7 * dpr, py + 1);
+  }
+  // toi
+  const xm = x(0), ym = y(V.s);
+  ctx.fillStyle = "#1B2440"; ctx.beginPath(); ctx.arc(xm, ym, h * .085, 0, 7); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(xm, ym, h * .06, 0, 7); ctx.fill();
+  // la pente sous la roue, et le décalage s'il y en a un
+  const p = penteEn(V.s) * 100, txtP = Math.abs(p) < .8 ? "plat" : (p > 0 ? "▲ " : "▼ ") + Math.abs(p).toFixed(0) + " %";
+  ctx.font = `${Math.round(h * .26)}px "Jersey 15", system-ui`; ctx.textBaseline = "top"; ctx.lineWidth = h * .05; ctx.strokeStyle = "#1B2440";
+  ctx.strokeText(txtP, l * .012, h * .06); ctx.fillStyle = p > 1.5 ? "#FF8A8A" : p < -1.5 ? "#8CE0A0" : "#F8F8E8"; ctx.fillText(txtP, l * .012, h * .06);
+  if (M.decalage) { const t = "décalage +" + M.decalage + " s"; ctx.font = `${Math.round(h * .15)}px "Jersey 15", system-ui`; ctx.fillStyle = "rgba(248,248,232,.7)"; ctx.fillText(t, l * .012, h * .37); }
+}
+
+/* ================= la séance : enregistrée comme une sortie à vélo dans Pathetico (comme velo-video.html) ================= */
+function dateLocale(ms) {
+  const d = new Date(ms), o = -d.getTimezoneOffset(), z = n => String(Math.floor(Math.abs(n))).padStart(2, "0");
+  return new Date(ms + o * 60000).toISOString().slice(0, 19) + (o < 0 ? "-" : "+") + z(o / 60) + ":" + z(o % 60);
+}
+function seance() {
+  if (!V.debut || V.t < 60) return null;
+  const duree = Math.round(V.t), coups = Math.round(V.toursFin);
+  return {seance: {id: "redzone-" + V.debut.toString(36), version: 1, machine: "velo", source: "capteur", debut: dateLocale(V.debut), fin: dateLocale(V.debut + duree * 1000),
+    duree_s: duree, actif_s: Math.round(V.actif), coups, cadence: V.actif ? Math.round(V.cadSomme / V.actif * 10) / 10 : 0,
+    capteur: V.coeur > 0 ? {coeur_moyen: V.coeur} : {}, estime: {distance: Math.round(V.s)}, saisi: {}, jeu: {mode: "redzone", dist: Math.round(V.s), tours: 0, semaine: PRONOS.donnees && PRONOS.donnees.semaine}}};
+}
+setInterval(() => { const s = seance(); if (s && !DEMO) ecrire("rz_encours", s); }, 10000);   // une copie, si l'écran s'éteint en route
+async function envoyer(liste) {
+  const r = await fetch("/api/seance", {method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json"}, body: JSON.stringify(liste)});
+  const ack = r.ok && await r.json();
+  if (!ack || !Array.isArray(ack.ids) || !liste.every(x => ack.ids.includes(x.seance.id))) throw Error("non confirmé");
+}
+async function finir() {
+  const s = seance();
+  if (s && !DEMO) {
+    annoncerTexte("J'ENREGISTRE TA SORTIE…", chrono(V.t) + " · " + nombre(V.s / 1000, 2) + " km", "#F8C838");
+    try { await envoyer([s]); localStorage.removeItem("rz_encours"); annoncerTexte("SORTIE ENREGISTRÉE", chrono(V.t) + " · " + nombre(V.s / 1000, 2) + " km", "#8CE0A0"); }
+    catch (e) { annoncerTexte("PAS ENVOYÉE", "elle partira à ta prochaine Red Zone", "#FF8A8A"); }
+    await new Promise(r => setTimeout(r, 1800));
+  }
+  if (ANDROID && ANDROID.fini) ANDROID.fini();
+}
+(async () => { const reste = lire("rz_encours", null); if (reste && !DEMO) try { await envoyer([reste]); localStorage.removeItem("rz_encours"); } catch (e) {} })();
+window.RZ = {decaler, finir, rapport: changerRapport};   // appelé par le lanceur (RedZone.java)
+
+/* ================= l'essai sur le PC : faux matchs, faux pronos ================= */
+const DEMO_EQUIPES = [["Baltimore Ravens", "Ravens", "BAL"], ["Pittsburgh Steelers", "Steelers", "PIT"], ["Kansas City Chiefs", "Chiefs", "KC"], ["Buffalo Bills", "Bills", "BUF"],
+  ["Detroit Lions", "Lions", "DET"], ["Green Bay Packers", "Packers", "GB"], ["Philadelphia Eagles", "Eagles", "PHI"], ["Dallas Cowboys", "Cowboys", "DAL"],
+  ["Miami Dolphins", "Dolphins", "MIA"], ["New York Jets", "Jets", "NYJ"], ["Seattle Seahawks", "Seahawks", "SEA"], ["Los Angeles Rams", "Rams", "LAR"]];
+const DEMO_M = DEMO ? Array.from({length: 6}, (_, i) => ({id: "d" + i, dom: DEMO_EQUIPES[2 * i], ext: DEMO_EQUIPES[2 * i + 1], sd: 0, se: 0})) : [];
+let demoT = 0;
+function demoScoreboard() {
+  if (demoT++ && Math.random() < .55) { const m = DEMO_M[Math.floor(Math.random() * DEMO_M.length)], r = Math.random(), pts = r < .55 ? 7 : r < .9 ? 3 : 6; if (Math.random() < .5) m.sd += pts; else m.se += pts; }
+  const eq = (e, s) => ({team: {displayName: e[0], shortDisplayName: e[1], abbreviation: e[2], logo: "https://a.espncdn.com/i/teamlogos/nfl/500/scoreboard/" + e[2].toLowerCase() + ".png"}, score: String(s), homeAway: ""});
+  return {events: DEMO_M.map(m => ({id: m.id, status: {type: {state: "in"}}, competitions: [{competitors: [Object.assign(eq(m.dom, m.sd), {homeAway: "home"}), Object.assign(eq(m.ext, m.se), {homeAway: "away"})]}]}))};
+}
+function demoPronos() {
+  const joueurs = ["Toi", "Alex", "Sam", "Lou", "Max", "Jo"], pronos = {};
+  joueurs.forEach((p, k) => { pronos[p] = {}; DEMO_M.forEach((m, i) => { pronos[p][m.id] = [((i + k) % 3 ? m.dom : m.ext)[0], 1.4 + ((i * 7 + k * 3) % 10) / 4]; }); });
+  return {version: 1, semaine: "Week 14", playoffs: false, joueur: "Toi", joueurs, motw: "d2", motw_mult: 2, playoff_mult: 2, lanterne_mult: 2, lanterne: ["Jo"],
+    avant: {Toi: 194.1, Alex: 206.6, Sam: 204.5, Lou: 196.3, Max: 182.5, Jo: 180.2}, pronos};
+}
+if (DEMO || PARAMS.has("essai")) {
+  $("essai").hidden = false;
+  $("essai").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.d) decaler(+b.dataset.d); else if (b.dataset.r) changerRapport(+b.dataset.r); else if (b.id === "bFin") finir(); });
+}
+
+/* ================= la boucle ================= */
+let avant = performance.now(), hud = 0;
+function image(ici) {
+  const dt = Math.min(.25, (ici - avant) / 1000); avant = ici;
+  velo(dt); avancerMatchs(); dessiner();
+  if ((hud += dt) > .25) { hud = 0; majVelo(false); }
+  if (annonceFin && ici > annonceFin) { $("annonce").classList.remove("vu"); annonceFin = 0; }
+  requestAnimationFrame(image);
+}
+brancherCable(); chargerPronos(); interrogerEspn();
+setInterval(interrogerEspn, DEMO ? 5000 : 10000); setInterval(chargerPronos, 5 * 60e3);
+requestAnimationFrame(image);
+</script>
+</body></html>

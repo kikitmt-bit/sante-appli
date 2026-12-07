@@ -363,6 +363,27 @@ function majTuiles() { const t = document.querySelector("#menu .m-tuiles"); if (
    et dans le haut de l'éditeur ; il passe en plein écran ou en sort (jeu.js : pleinEcran) */
 const menuPersoVelo = new URLSearchParams(location.search).get("menu_perso") === "1";
 if (menuPersoVelo) document.getElementById("bPlein").hidden = true;
+/* (7/12, Kiki : « au bout d'un moment je m'ennuie un peu, je rajoute une vidéo ») sur l'écran du vélo seulement : 📺 → le Menu perso ouvre
+   SmartTube ou Stremio ; un bouton « Retour au jeu » flotte par-dessus, il réduit la vidéo en haut de l'écran et ramène le jeu, qui attend
+   derrière (velo-ecran/cast : Pip.java, RetourJeu.java). S0undTV et Kodi refusent la petite fenêtre (essai du 7/12). */
+if (menuPersoVelo) {
+  const b = document.getElementById("bVideo"), lien = app => `intent://video?app=${app}#Intent;scheme=pathetico-velo;package=com.boqun.aircast;end`;
+  b.hidden = false;
+  b.addEventListener("pointerdown", e => e.stopPropagation());
+  b.addEventListener("click", e => {
+    e.stopPropagation();
+    let p = document.getElementById("pVideo");
+    if (!p) {
+      p = document.createElement("div"); p.id = "pVideo";
+      p.innerHTML = `<div class="pv"><b>Une vidéo en petite fenêtre</b><p>Choisis ta vidéo et lance-la, puis touche « Retour au jeu » en haut de l'écran.</p>`
+        + `<a href="${lien("smarttube")}">YouTube</a><a href="${lien("stremio")}">Stremio</a><br><button>Annuler</button></div>`;
+      p.addEventListener("pointerdown", e => e.stopPropagation());
+      p.addEventListener("click", e => { e.stopPropagation(); if (e.target === p || e.target.closest("a, button")) p.hidden = true; });
+      document.body.appendChild(p);
+    }
+    p.hidden = false;
+  });
+}
 const boutonPlein = cls => !menuPersoVelo && (PLEIN.doc.fullscreenEnabled || PLEIN.doc.webkitFullscreenEnabled) ? `<button class="${cls} b-plein" title="Plein écran">${enPlein() ? "🗗" : "⛶"}</button>` : "";
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".b-plein"); if (!b) return; e.stopPropagation(); const oui = !enPlein(); pasEnPlein(!oui); pleinEcran(oui); }, true);
 for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) PLEIN.doc.addEventListener(ev, () => document.querySelectorAll(".b-plein").forEach(b => b.textContent = enPlein() ? "🗗" : "⛶"));

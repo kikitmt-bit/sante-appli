@@ -29,6 +29,12 @@ jobs:
       - run: python montre.py github
         env:
           SANTE_TOKEN: ${{ secrets.SANTE_TOKEN }}
+      - name: La Red Zone à vélo (le résumé des pronos de la semaine, data/redzone.json)
+        if: always()
+        continue-on-error: true
+        run: python redzone.py github
+        env:
+          SANTE_TOKEN: ${{ secrets.SANTE_TOKEN }}
   amis:
     runs-on: ubuntu-latest
     timeout-minutes: 2

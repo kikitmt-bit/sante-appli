@@ -66,3 +66,40 @@ compressés. Play Store en tâche de fond (166 Mo) ne revient plus. Une partie d
 c'est le rapport du vélo (temps jusqu'au menu, mémoire du jeu) sur les prochaines séances.
 Attention : « Menu d'origine » laisse iConsole+ ouvert, qui peut prendre le port du câble ; en revenant au Menu perso pour jouer, le
 fermer s'il gêne (`am force-stop com.iconsole.tft`).
+
+## La vidéo en petite fenêtre pendant Pathetico (7/12, Kiki)
+
+- En course, bouton **📺 Vidéo** (seulement avec le Menu perso, `menuPersoVelo` de `riviere/jeu/menu.js`) : YouTube (= SmartTube,
+  `org.smarttube.stable`) ou Stremio (`com.stremio.one`), par le lien `pathetico-velo://video?app=youtube|stremio` du lanceur.
+- Le lanceur ouvre l'appli et pose par-dessus « ↩ Retour au jeu, la vidéo en haut » / « ✕ » (`RetourJeu`, autorisation
+  « par-dessus les autres applis »). Le bouton force la petite fenêtre (`su 0 am stack move-top-activity-to-pinned-stack`), ramène le
+  jeu (`moveTaskToFront`, réessayé : Android bloque tout changement d'appli 5 s après la touche accueil), puis pose la fenêtre en haut au centre
+  (`am stack resize`, 640,14 → 1280,374, 16:9, entre le temps et la vitesse de l'écran de course : `Pip.COIN`, `Pip.placer`) : **seulement une fois le jeu devant**, sinon Android la renvoie en bas à droite sur « Fin ».
+- S0undTV et Kodi refusent la petite fenêtre (ils ne la déclarent pas) : pour Twitch, plus tard, la vidéo dans la page du jeu.
+- Le jeu plein écran du lanceur s'ouvre dans sa propre tâche (`FLAG_ACTIVITY_NEW_TASK`) : la touche accueil ne le ferme plus, la
+  tuile Pathetico le ramène tel quel ; « ← Menu perso » du jeu le ferme toujours.
+- Mesuré : course de velo-quais à 30 i/s, 28 avec ou sans vidéo (écran chaud) ; pendant le choix de la vidéo le jeu est caché et
+  ne compte pas les mètres.
+
+## La Red Zone NFL par-dessus Kodi (7/12, Kiki)
+
+- Tuile **Red Zone NFL** du Menu perso (section Vidéo + vélo), ou le lien `pathetico-velo://redzone` : Kodi s'ouvre, et par-dessus,
+  en transparence, la page `https://pathetico.pages.dev/redzone/` (`riviere/redzone/index.html`) dans une fenêtre du lanceur qui ne
+  prend aucun toucher (`RedZone.java`, autorisation « par-dessus les autres applis »). Seuls trois boutons en bas à droite se
+  touchent : **−10 s / +10 s** (retarde les scores d'ESPN pour coller à l'image de la télé, 0 à 10 min, gardé : `rz_decalage`) et
+  **■ Fin** (deux touchers : la sortie part dans Pathetico, puis retour au Menu perso).
+- La page : en haut le profil de la route (un TD d'une équipe que tu n'as pas prise = une côte de 6 %, un field goal 4 %, un safety
+  3 % ; ton équipe qui marque = une descente ; chaque pente porte son étiquette, ex. « TD · Ravens ») ; à gauche tes chiffres de vélo
+  (même physique que Pathetico, le câble pilote la résistance, + et − du guidon = rapports) ; à droite tes points de la semaine, ton
+  rang, tes pronos gagnés / perdus / en tête / menés / à venir, et le classement en direct (règles de bada-bing-nfl : cote, Match of
+  the Week, lanterne, play-offs).
+- Les pronos : `redzone.py` (tâche montre.yml, chaque heure) tire de `kikitmt-bit/bada-bing-nfl` un résumé de quelques Ko
+  (`data/redzone.json`, dépôt privé), servi à Kiki seul par `GET /api/redzone` (Worker Cloudflare). Les scores : ESPN, toutes les 10 s.
+- Le Menu perso revenu devant cache la Red Zone (la sortie continue) ; la tuile la remontre. Pendant la Red Zone, le mode vidéo
+  (Bandeau) est arrêté : un seul pilote du câble à la fois ; les tuiles vidéo et « Menu d'origine » refusent tant qu'elle tourne.
+- La première fois, Cloudflare Access demande de se connecter (code par mail) : la fenêtre devient pleine et touchable le temps de
+  la connexion (elle dure un mois).
+- Essai depuis le PC : `python riviere/serveur.py`, `adb reverse tcp:8780 tcp:8780`, puis
+  `adb shell am start -a android.intent.action.VIEW -d "'pathetico-velo://redzone?adresse=http%3A%2F%2Flocalhost%3A8780%2Fredzone%2F%3Fdemo%3D1'"`
+  (`?demo=1` : faux matchs, faux joueurs ; sans : vrais scores, et le résumé local `riviere/outils/redzone-essai.json`, jamais dans le
+  dépôt). Mesuré le 7/12 : transparente par-dessus Kodi, reliée au câble, ~180 Mo pour le lanceur.

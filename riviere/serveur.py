@@ -33,6 +33,17 @@ class H(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(octets)
             return
+        if urlparse(self.path).path in ("/redzone", "/redzone/", "/api/redzone"):  # (7/12) la Red Zone à vélo (riviere/redzone/index.html) ; son résumé des pronos d'essai : outils/redzone-essai.json (hors dépôt)
+            api = urlparse(self.path).path == "/api/redzone"
+            f = Path(__file__).resolve().parent / ("outils/redzone-essai.json" if api else "redzone/index.html")
+            octets = f.read_bytes() if f.exists() else b'{"erreur": "pas de outils/redzone-essai.json"}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8" if api else "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(octets)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(octets)
+            return
         if urlparse(self.path).path in ("/da", "/da/"):  # (2/12) les scènes d'essai de la direction artistique du vélo (riviere/da/index.html, VELO-DA.md)
             octets = (Path(__file__).resolve().parent / "da" / "index.html").read_bytes()
             self.send_response(200)
