@@ -85,6 +85,23 @@ direction artistique part du coureur. À faire avant le lot 3 (et avant la chart
 - montrer à Kiki des images avant / après sur le même plan, et mesurer sur l'écran du vélo (un coureur proche : 15 000 triangles
   au plus, 30 images/s qui tiennent).
 
+**Fait (7/12, « chantier 1B », branche `pathetico-1b-cycliste`, pas encore fusionnée ni vue sur le vélo)**, dans `velo/jeu/figurine.js`,
+`gabarit.js`, `velopop.js` (le vestiaire n'a pas bougé : mêmes identifiants, mêmes choix gardés) :
+- **le banc de captures** `velo/essais/banc/` (`python velo/essais/banc/banc.py <étiquette>`, riviere/serveur.py lancé) : mêmes vues,
+  même lumière, même pose à chaque fois (vue du jeu à la vraie taille, dos, trois-quarts, profil, face, bassin, têtes, compteurs sur
+  les quatre guidons et guidon tourné, un tour de pédale assis et en danseuse en GIF) ; images dans `velo/planches/banc/` (hors dépôt) ;
+- **maillot et cuissard** : le torse suit deux os à la fois (fini les marches et le maillot qui traverse le cuissard quand il se
+  penche) ; maillot à ourlet plus bas derrière qui couvre le haut du cuissard, bande élastique, trois poches dans le dos, nouveau
+  motif « Écharpe » (motif par défaut), cuissard à bande sur le côté et petit élastique en bas, fesses et hanches plus pleines ;
+- **le compteur** sur un vrai support : deux colliers sur le cintre, deux bras, une platine, le boîtier quart de tour, le compteur
+  relevé vers le coureur ; il tourne avec le guidon, sur les quatre guidons (chopper compris) ; le compteur à aiguille regarde enfin
+  le coureur, la banane est tenue par un élastique ;
+- **la tête** : coiffure courte (nuque dégagée, pattes) et mèche (longue, couvre la nuque, dépasse du casque en épis) qui se
+  reconnaissent de dos, même casquées ; vraies lunettes de vélo enveloppantes ; casque de route à longues fentes dans un rebord et
+  molette de serrage derrière ; oreilles arrondies, sourcils décidés ;
+- **coût** : coureur par défaut 10 981 → 13 836 triangles (sous les 15 000) ; contrôle de la figurine : 0 défaut sur toutes les vues.
+- **reste** : épaules en boules trop carrées ; casque aéro qui mange le visage (pas retouché) ; mesure sur l'écran du vélo à faire.
+
 ### Lot 3 — Une architecture qui a de la gueule (Opus 5.5, effort très élevé)
 Aujourd'hui, un bâtiment est un cube percé de fenêtres. À la place, **un kit de façades** : un bâtiment s'assemble par étages, et
 chaque étage tire ses pièces dans le style de la ville.
