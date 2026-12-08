@@ -170,6 +170,13 @@ Planches (PC) : `riviere/outils/planches/monde-1-sol3-planche.jpg`, `monde-1-sol
 `?sol_pix=a,b`), sans dérivée au pixel ; coût sur le PC +0,3 à 0,45 ms au-dessus du sol uni (B : +0,8 à 1,1). Prochaine idée de Kiki :
 le même grain sur le cycliste.
 
+## Le coureur cuit et son grain (9/12)
+Kiki : le cycliste « pas forcément très bien intégré au reste de la DA », le même grain de pixels que le sol C sur lui. Sur la page du vélo, le
+coureur et son vélo sont éclairés par la formule de la lumière cuite du monde, à chaque sommet (ciel bleuté, rebond chaud, soleil doré, haut
+adouci), reçoivent l'ombre des maisons et des arbres (l'image d'ombre relue au sommet), la brume et l'étalonnage ; au pixel, le grain : le
+motif DETAIL lu sans lissage, fixé au corps (sa pose de repos : il ne glisse pas quand il pédale), cases de 3 cm, ± 8 %, effacé de 12 à 25 m.
+`?perso=0` : l'ancien, `?grain_t=0.05&grain_c=0.55` : le grain franc. Planche : `riviere/outils/planches/monde-1-coureur-planche.jpg`.
+
 ## La phase 0b (faite le 8/12)
 Le budget, l'outil qui refuse un niveau trop lourd (`riviere/outils/budget.py`), la finesse contre la richesse et le choix technique
 sont dans `riviere/PLAN-MONDE.md`.

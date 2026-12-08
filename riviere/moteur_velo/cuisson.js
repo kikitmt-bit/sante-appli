@@ -326,3 +326,45 @@ function cuireMaille(o) {
   const sol = (zone && m !== MAT_ZONE_PEINT && o.name !== "plan-mur") || o.name === "terrain" || o.name === "plan-herbe";
   return {g: h2, m: m === MAT_ZONE_PEINT ? (BO ? MAT_CUIT_SOL_PEINT_BORD : MAT_CUIT_SOL_PEINT) : sol ? (BO ? MAT_CUIT_SOL_BORD : MAT_CUIT_SOL) : (BO ? MAT_CUIT_BORD : MAT_CUIT)};
 }
+
+/* ============ (9/12, phase 1, étape 2) LE COUREUR CUIT : éclairé comme le monde, et son grain de pixels ============
+   Avant, le coureur et les pièces du vélo passaient par l'ancien matériau du monde (MAT_MONDE, MAT_COUREUR de figurine.js), tout calculé à
+   chaque pixel (la lumière en paliers, six lampes, le motif, puis l'étalonnage par-dessus : ~2,4 ms sur le vélo pour l'étalonnage seul). Ici, tout
+   est calculé à chaque SOMMET, avec la formule de la lumière cuite du monde (le même ciel bleuté, le même rebond chaud, le même soleil doré de fin
+   d'après-midi, le même haut adouci), l'ombre des maisons et des arbres relue dans l'image d'ombre (le coureur passe à l'ombre d'une façade comme
+   le sol), la brume, l'étalonnage et le vignetage. Le pixel ne fait qu'une lecture : le grain de pixels (Kiki, 9/12 : « reproduire ça sur le
+   personnage principal », comme le sol C) : le motif de touffes de l'ancien Pathetico (DETAIL, lu sans lissage), cases de 3 cm (?grain_t=, en
+   mètres), ± 8 % (?grain_c=, 0 : sans), fixé au corps (sa pose de repos, pas l'écran : il ne glisse pas), effacé au loin (12 à 25 m : jamais plus
+   fin qu'un pixel). ?perso=0 : l'ancien matériau. */
+const COUREUR_CUIT = CUIT.actif && PARAMS.get("perso") !== "0" ? (() => {
+  const K = CUIT, v3 = a => ({value: new THREE.Vector3(...a)}), cas = +(PARAMS.get("grain_t") || .03);
+  const U = Object.assign({}, CUIT_U, {uPR: v3(K.rebond.map(v => v * K.cielK * K.expo)), uPD: v3(K.ciel.map((v, c) => (v - K.rebond[c]) * K.cielK * K.expo)),
+    uPS: v3(K.soleil.map(v => v * K.soleilK * K.expo)), uSoleil: {value: SOLEIL}, uGr: {value: DETAIL}, uGrC: {value: PARAMS.has("grain_c") ? +PARAMS.get("grain_c") : .3}, uGrT: {value: 1 / (64 * cas)}});
+  const VS = peau => `#include <common>
+    ${peau ? "#include <skinning_pars_vertex>" : ""}
+    uniform vec3 uPR, uPD, uPS, uSoleil, uBrume, uSolB, uLueurB; uniform float uB0, uB1, uSombre, uLK; uniform sampler2D uOmbre; uniform vec4 uOm, uOg; uniform vec2 uOh, uOk;
+    varying vec3 vC, vP; varying float vA, vK;
+    ${BRUME_DIR_GLSL}
+    ${ETAL_GA_GLSL}
+    ${VIG_SOMMET_GLSL}
+    float dans(vec2 c, float y) { vec4 t = texture2D(uOmbre, c); return clamp(y - dot(t.rg, uOk) + .5, 0., 1.) * clamp(dot(t.ba, uOk) - y + .5, 0., 1.); }
+    void main() {
+      #include <beginnormal_vertex>
+      ${peau ? "#include <skinbase_vertex>\n#include <skinnormal_vertex>" : ""}
+      #include <begin_vertex>
+      ${peau ? "#include <skinning_vertex>" : ""}
+      vec3 n = normalize(mat3(modelMatrix) * objectNormal); vec4 w = modelMatrix * vec4(transformed, 1.); vec4 mv = viewMatrix * w;
+      float d = max(dot(n, uSoleil), 0.), sh = 1.;
+      if (uOg.x > 0. && d > 0.) { vec2 g = vec2((w.x * uOm.x + w.z * uOm.y - uOm.z) * uOg.x - .5, (w.z * uOm.x - w.x * uOm.y - uOm.w) * uOg.x - .5), i = floor(g), f = g - i, dd = uOg.zy, c = (i.yx + .5) * dd;
+        float y = (w.y + .25 - uOh.x) * 2.7778;
+        sh = 1. - mix(mix(dans(c, y), dans(c + vec2(dd.x, 0.), y), f.y), mix(dans(c + vec2(0., dd.y), y), dans(c + dd, y), f.y), f.x); }
+      vec3 v = color * (uPR + uPD * (n.y * .5 + .5) + uPS * d * sh);
+      v = mix(v, 1. - .22 * exp(-(v - .78) / .22), step(.78, v));   // le haut adouci, comme le monde (cuitDoux)
+      float z = -mv.z; vC = etalGA(mix(v * uSombre, brumeDir(w.xyz - cameraPosition), smoothstep(uB0, uB1, z)));
+      gl_Position = projectionMatrix * mv; vC *= vigSommet(gl_Position);
+      vP = position; vA = step(abs(normal.z), abs(normal.x)); vK = clamp(1.92 - z * .077, 0., 1.); }`;
+  const FS = `precision mediump float; uniform sampler2D uGr; uniform float uGrC, uGrT; varying vec3 vC, vP; varying float vA, vK;
+    void main() { float t = texture2D(uGr, (vA > .5 ? vP.zy : vP.xy) * uGrT).r; gl_FragColor = vec4(vC * (1. + (t - .5) * uGrC * vK), 1.); }`;
+  const m = peau => new THREE.ShaderMaterial({vertexColors: true, skinning: peau, side: THREE.DoubleSide, uniforms: U, vertexShader: VS(peau), fragmentShader: FS});
+  return {peau: m(true), rigide: m(false), U};
+})() : null;

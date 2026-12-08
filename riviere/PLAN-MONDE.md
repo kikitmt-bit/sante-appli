@@ -314,3 +314,25 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
   fin du lot 2-3).
 - **Idée de Kiki (9/12) : le même grain de pixels sur le cycliste**, encore « pas très bien intégré au reste de la DA ». Faite pendant
   l'étape 2, avec son étalonnage calculé une fois (ses couleurs cuites à ses sommets), montrée sur images à côté de l'actuel.
+- 9/12 : **2) fait sur le PC, pas encore mesuré sur le vélo** :
+  - **le coureur cuit** (`COUREUR_CUIT` de `moteur_velo/cuisson.js`, branché par `eclairerCoureur` de `contenu/montures/figurine.js`
+    seulement sur la page du vélo ; `?perso=0` : l'ancien) : le corps et les pièces du vélo quittent l'ancien matériau du monde (tout au
+    pixel : paliers, six lampes, motif, puis l'étalonnage) pour la lumière cuite du monde calculée à chaque sommet (même ciel, même
+    rebond, même soleil de fin d'après-midi, même haut adouci), **l'ombre des maisons et des arbres relue dans l'image d'ombre** (il
+    passe à l'ombre d'un platane comme le sol ; avant, il restait au soleil), la brume, l'étalonnage et le vignetage ; le pixel ne lit
+    que **le grain de pixels** demandé par Kiki (le motif `DETAIL` sans lissage, fixé au corps, cases de 3 cm, ± 8 %, effacé de 12 à 25 m ;
+    `?grain_t=` en mètres, `?grain_c=` la force, 0 = sans). Planche : `riviere/outils/planches/monde-1-coureur-planche.jpg` (hors dépôt :
+    l'ancien Pathetico, le coureur d'avant, cuit sans grain, grain fin 3 cm, grain franc 5 cm). Sur le PC le coût ne bouge pas (sa carte
+    graphique dessine les pixels bien plus vite que celle du vélo ; vérifié : la mesure « ?etal_sans=coureur » du 8/12 ne retirait bien
+    que le coureur et son vélo) ; le gain attendu est sur le vélo (l'étalonnage du coureur au pixel y coûtait ~2,4 ms) ;
+  - **l'eau étalonnée au sommet** (`moteur_velo/eau.js`, `?eau_etal=pixel` : l'ancienne façon) : ses tons (fond, reflet du ciel, rides,
+    éclat du soleil, écume, brume) étalonnés et vignettés à chaque sommet, le pixel ne fait que les mêler ; image identique sur le PC
+    (écart seulement sur un trait près de la berge au loin) ; sur le PC −0,05 à −0,08 ms ; sur le vélo, l'étalonnage de l'eau au pixel
+    coûtait ~2,3 ms ;
+  - les endroits les plus lourds du tour du bourg sur le PC : la place du marché (0-40 m, 5,1-5,6 ms) et le pont de bois (440 m, 4,8) ;
+    le halage (330 m) était le pire sur le vélo à cause du sol B. **La mesure courte sur le vélo** (à demander à Kiki quand le vélo est
+    libre, ~6 min) : 20, 160, 330 et 440 m, 20 s chacun sans plafond, l'ancien réglage (`?sol=aplats&perso=0&eau_etal=pixel`) puis le
+    nouveau ; ensuite onglets fermés, Menu perso, `adb forward/reverse --remove-all`.
+  - **3) proposé à Kiki** : pour essayer « Le tour du bourg » en roulant, une adresse d'essai à part sur Cloudflare (l'aperçu gratuit de
+    la branche, protégé par la même connexion), une tuile dans le Menu perso ; le vrai Pathetico ne change pas. À faire seulement avec son
+    accord (rien en ligne sans lui).

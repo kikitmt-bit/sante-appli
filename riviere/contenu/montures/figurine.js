@@ -54,9 +54,13 @@ function eclairerCoureur(e) {
   // (lot 2d) le tissu qui flotte (maillot, cape) : le même code que la figurine d'Échappée Belle, ajouté une fois au matériau du coureur
   if (window.Figurine && Figurine.flotter && !MAT_COUREUR.userData.flotte) { MAT_COUREUR.userData.flotte = true; MAT_COUREUR.vertexShader = Figurine.flotter(MAT_COUREUR.vertexShader);
     MAT_COUREUR.uniforms = Object.assign({}, MONDE_U, {uVent: Figurine.FLOTTE_U.uVent, uTF: Figurine.FLOTTE_U.uTF}); MAT_COUREUR.needsUpdate = true; }
+  // (9/12) sur la page du vélo : le coureur cuit (moteur_velo/cuisson.js : éclairé comme le monde, tout au sommet, et son grain de pixels)
+  const CC = typeof COUREUR_CUIT !== "undefined" ? COUREUR_CUIT : null;
+  if (CC && window.Figurine && Figurine.flotter && !CC.peau.userData.flotte) { CC.peau.userData.flotte = true; CC.peau.vertexShader = Figurine.flotter(CC.peau.vertexShader);
+    CC.peau.uniforms = Object.assign({}, CC.U, {uVent: Figurine.FLOTTE_U.uVent, uTF: Figurine.FLOTTE_U.uTF}); CC.peau.needsUpdate = true; }
   e.groupe.traverse(o => { if (!o.isMesh || !o.geometry) return;
-    if (o.isSkinnedMesh) { if (o === e.figurine || o === e.figurineLoin) { matUni(o.geometry); o.material = MAT_COUREUR; } return; }
-    matUni(o.geometry); o.material = o.userData.voile ? matVoile() : MAT_MONDE; });
+    if (o.isSkinnedMesh) { if (o === e.figurine || o === e.figurineLoin) { matUni(o.geometry); o.material = CC ? CC.peau : MAT_COUREUR; } return; }
+    matUni(o.geometry); o.material = o.userData.voile ? matVoile() : CC ? CC.rigide : MAT_MONDE; });
 }
 async function chargerCoureur() {
   if (COUREUR.etat) return; COUREUR.etat = "charge"; const t0 = performance.now();
