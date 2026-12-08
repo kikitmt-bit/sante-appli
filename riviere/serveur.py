@@ -44,6 +44,15 @@ class H(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(octets)
             return
+        if urlparse(self.path).path in ("/nba", "/nba/"):  # (8/12) le résumé de la nuit NBA à vélo (riviere/nba/index.html)
+            octets = (Path(__file__).resolve().parent / "nba" / "index.html").read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(octets)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(octets)
+            return
         if urlparse(self.path).path in ("/da", "/da/"):  # (2/12) les scènes d'essai de la direction artistique du vélo (riviere/da/index.html, VELO-DA.md)
             octets = (Path(__file__).resolve().parent / "da" / "index.html").read_bytes()
             self.send_response(200)

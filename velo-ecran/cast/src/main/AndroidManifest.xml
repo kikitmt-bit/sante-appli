@@ -32,8 +32,14 @@
                 <data android:scheme="pathetico-velo" android:host="menu" />
                 <data android:scheme="pathetico-velo" android:host="video" />
                 <data android:scheme="pathetico-velo" android:host="redzone" />
+                <data android:scheme="pathetico-velo" android:host="nba" />
             </intent-filter>
         </activity>
+        <activity android:name=".NbaNuit" android:exported="false" android:launchMode="singleTask" android:taskAffinity="fr.kiki.pathetico.nba"
+            android:excludeFromRecents="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen" />
+        <service android:name=".Ecoute" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
         <service android:name=".Bandeau" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started wired bike session above a video player" />
         </service>

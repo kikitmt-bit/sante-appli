@@ -71,11 +71,13 @@ final class Pip {
     }
 
     /** Réduit l'appli vidéo dans un coin. Faux si elle ne peut pas (pas encore de vidéo lancée, ou appli qui refuse). */
-    static boolean reduire(String paquet) {
+    static boolean reduire(String paquet) { return reduire(paquet, COIN); }
+    /** (8/12) Pareil, aux bornes données (le résumé NBA : 1200 × 675 centré en haut). */
+    static boolean reduire(String paquet, String[] b) {
         Tache t = premiere(paquet + "/");
         if (t == null) return false;
         try {
-            racine("am", "stack", "move-top-activity-to-pinned-stack", "" + t.pile, COIN[0], COIN[1], COIN[2], COIN[3]);
+            racine("am", "stack", "move-top-activity-to-pinned-stack", "" + t.pile, b[0], b[1], b[2], b[3]);
         } catch (Exception e) { return false; }
         return true;
     }
@@ -83,7 +85,8 @@ final class Pip {
     /** Pose la petite fenêtre dans notre coin. Android la met d'abord en bas à droite, sur « Fin » et les vitesses du jeu, et l'y
         renvoie encore quand le jeu repasse devant (essais du 7/12 : elle annonce un instant nos bornes puis repart) : à appeler une fois
         le jeu devant ; on vérifie pendant ~3 s et on la replace si besoin. */
-    static void placer(String paquet) {
+    static void placer(String paquet) { placer(paquet, COIN); }
+    static void placer(String paquet, String[] COIN) {
         String voulu = "[" + COIN[0] + "," + COIN[1] + "]";
         int bons = 0;
         for (int essai = 0; essai < 8 && bons < 2; essai++) {

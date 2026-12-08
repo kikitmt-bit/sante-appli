@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Résumé NBA à vélo · Pathetico</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:wght@600;700;800;900&family=Doto:wght@700;900&display=swap">
+<!-- (8/12, Kiki) Le résumé de la nuit NBA à vélo. Le lanceur de l'écran du vélo (velo-ecran/cast : NbaNuit.java) ouvre cette page en plein
+     écran, puis la vidéo « NBA's Nightly Recap » dans SmartTube, réduite en petite fenêtre de 1200 × 675 centrée en haut (de 360,0 à
+     1560,675 en pixels de l'écran) : la page laisse cette place vide. Autour, l'habillage de Nocturne (le site NBA de Kiki, bada-bing-nba) :
+     à gauche le plan de la soirée, à droite le match en cours, ses meilleurs joueurs et ses tirs ; en bas à gauche la route (le vélo la fait
+     sentir par le câble, comme Pathetico et la Red Zone), en bas à droite le déroulé du match.
+     Les données : les chapitres et le score lu à l'écran seconde par seconde (v2/nuit/<nuit>.json, préparé par le téléphone de Nocturne),
+     les déroulés d'ESPN. La position de la vidéo : le lanceur la lit dans la session multimédia de SmartTube (NB.temps). Sans spoil : un match
+     n'a de score que pendant son passage, ou s'il a été regardé jusqu'au bout ; la route ne se voit que 10 s devant.
+     Essais sur le PC : /nba/?nuit=20261206 (la vidéo YouTube dans le trou du milieu), /nba/?nuit=20261206&demo=1&t=60&x=4 (sans vidéo,
+     horloge 4 fois plus rapide, faux vélo à 80 tr/min). -->
+<style>
+:root { --k: .5; --night: #05060c; --panel: #0b0d18; --panel2: #111427; --ink: #eef0f7; --ink2: #a3a8c3; --ink3: #5d6280; --line: rgba(255,255,255,.08);
+  --amber: #ffb02e; --moon: #f3c552; --live: #ff3b4e; --cool: #4fd1e8; --disp: "Barlow Condensed", "Arial Narrow", sans-serif; --body: "Barlow", Arial, sans-serif; --led: "Doto", "Courier New", monospace; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); color: var(--ink); font-family: var(--body); }
+#scene { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: scale(var(--k)); transform-origin: 0 0;
+  background: radial-gradient(110% 70% at 50% 110%, rgba(60,40,120,.3), transparent 60%), var(--night); }
+.tuile { position: absolute; background: linear-gradient(180deg, var(--panel2), var(--panel)); padding: 14px 16px;
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.kick { font: 800 19px/1 var(--disp); letter-spacing: .2em; text-transform: uppercase; color: var(--amber); display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.kick::before { content: ""; width: 26px; height: 2px; background: var(--amber); box-shadow: 0 0 8px var(--amber); flex: none; }
+.kick .d { margin-left: auto; color: var(--ink2); letter-spacing: .08em; font-weight: 700; }
+.led { font: 900 1em/1 var(--led); color: var(--amber); font-variant-numeric: tabular-nums; text-shadow: 0 0 10px rgba(255,176,46,.45); }
+.led.off { color: #4a3a1a; text-shadow: none; }
+.vide { color: var(--ink3); font: 600 22px var(--disp); letter-spacing: .06em; text-align: center; margin-top: 30px; }
+.lg { display: inline-grid; place-items: center; width: 38px; height: 38px; flex: none; }
+.lg img { width: 100%; height: 100%; object-fit: contain; }
+.lg span { display: none; font: 800 14px var(--disp); }
+.lg.noimg span { display: block; }
+
+/* la vidéo (la petite fenêtre de SmartTube se pose ici ; sur le PC, le lecteur YouTube) */
+#video { position: absolute; left: 360px; top: 0; width: 1200px; height: 675px; background: #000; display: grid; place-items: center; }
+#video p { font: 700 30px var(--disp); letter-spacing: .1em; color: var(--ink3); text-transform: uppercase; text-align: center; }
+#video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+/* à gauche : le plan de la soirée */
+#plan { left: 10px; top: 10px; width: 340px; height: 655px; display: flex; flex-direction: column; gap: 8px; }
+#planListe { flex: 1; display: flex; flex-direction: column; gap: 5px; min-height: 0; overflow: hidden; }
+.pi { flex: 1 1 0; min-height: 0; max-height: 92px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 4px 10px; border: 0; color: inherit; text-align: left;
+  background: rgba(255,255,255,.035); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); font: inherit; }
+.pi.cur { background: linear-gradient(90deg, color-mix(in srgb, var(--ca, #333) 45%, transparent), color-mix(in srgb, var(--cb, #333) 45%, transparent)); box-shadow: inset 0 0 0 2px var(--amber); }
+.pi.next, .pi.skip { opacity: .62; }
+.pi .ligne { display: flex; align-items: center; gap: 8px; font: 800 22px/1 var(--disp); letter-spacing: .04em; }
+.pi .ligne.m { gap: 6px; } .pi .ligne.m .lg { width: 30px; height: 30px; } .pi .ligne.m b { flex: none; width: 46px; } .pi .ligne.m b.d { text-align: right; }
+.pi .ligne.m .led { min-width: 1.6em; text-align: center; } .pi .ligne.m .sep { flex: 1; text-align: center; color: var(--ink3); }
+.pi .ligne.m .gagne { color: #fff; } .pi .ligne.m .perd { opacity: .55; }
+.pi .ligne b { flex: 1; font-weight: 800; }
+.pi .ligne .led { font-size: 24px; min-width: 2.2em; text-align: right; }
+.pi .ligne.w b { color: #fff; }
+.pi .h { font: 700 14px/1 var(--disp); letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); display: flex; gap: 6px; align-items: center; }
+.pi.cur .h { color: #fff; }
+.pi .h i { width: 8px; height: 8px; border-radius: 50%; background: var(--live); box-shadow: 0 0 8px var(--live); animation: clign 1s infinite; }
+.pi.x .ligne { font-size: 21px; }
+.pi.x .ligne span.ico { width: 38px; text-align: center; color: var(--moon); font-size: 22px; }
+@keyframes clign { 50% { opacity: .25; } }
+#commandes { display: flex; gap: 8px; }
+#commandes button { flex: 1; height: 52px; border: 0; font: 800 22px var(--disp); letter-spacing: .08em; text-transform: uppercase; color: #fff; background: #2a3150;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+#commandes #bFin { background: #c8323a; }
+
+/* à droite : le match en cours, ses joueurs, ses tirs */
+#match { left: 1570px; top: 10px; width: 340px; height: 262px; }
+#joueurs { left: 1570px; top: 282px; width: 340px; height: 178px; }
+#tirs { left: 1570px; top: 470px; width: 340px; height: 195px; }
+.eq { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 4px 8px; background: color-mix(in srgb, var(--tc) 30%, transparent);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.eq b { flex: 1; font: 800 26px/1 var(--disp); letter-spacing: .03em; text-transform: uppercase; }
+.eq .led { font-size: 34px; }
+.stats { display: grid; grid-template-columns: 1fr auto 1fr; gap: 1px 10px; margin-top: 8px; font: 700 18px/1.15 var(--disp); }
+.stats span:nth-child(3n+1) { text-align: right; } .stats span:nth-child(3n+2) { color: var(--ink2); text-align: center; letter-spacing: .08em; font-size: 15px; text-transform: uppercase; align-self: center; }
+.stats .mieux { color: var(--amber); }
+.jr { display: grid; grid-template-columns: 6px 1fr auto; gap: 8px; align-items: baseline; margin-top: 6px; font: 700 20px/1.1 var(--disp); }
+.jr i { align-self: stretch; background: var(--tc); }
+.jr small { color: var(--ink2); font-size: 16px; letter-spacing: .04em; }
+.jr .led { font-size: 22px; }
+.terrain { width: 100%; height: 140px; margin-top: 6px; }
+.terrain .ln { fill: none; stroke: rgba(255,255,255,.22); stroke-width: .35; }
+.terrain .ms { stroke-width: .45; fill: none; opacity: .75; }
+.leg { display: flex; justify-content: space-between; font: 700 15px var(--disp); letter-spacing: .1em; color: var(--ink2); margin-top: 2px; }
+.leg span::before { content: "●"; color: var(--tc); margin-right: 5px; }
+.carte { display: grid; grid-template-columns: 96px 1fr; gap: 12px; margin-top: 10px; align-items: center; }
+.carte .ph { width: 96px; height: 96px; background: color-mix(in srgb, var(--tc) 40%, #111); overflow: hidden; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+.carte .ph img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.carte b { display: block; font: 800 28px/1 var(--disp); text-transform: uppercase; }
+.carte small { color: var(--ink2); font: 600 17px var(--disp); }
+.cases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+.cases div { background: rgba(255,255,255,.04); padding: 6px 4px; text-align: center; }
+.cases b { display: block; font: 900 28px/1 var(--led); color: var(--amber); }
+.cases small { font: 700 13px var(--disp); letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); }
+.tops { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 12px; }
+.tops span { height: 44px; display: grid; place-items: center; font: 900 24px var(--led); background: rgba(255,255,255,.04); color: var(--ink3); }
+.tops span.on { color: var(--amber); background: rgba(255,176,46,.12); }
+.tops span.cur { box-shadow: inset 0 0 0 2px var(--amber); }
+
+/* en bas à gauche : la route ; en bas à droite : le déroulé */
+#route { left: 10px; top: 675px; width: 945px; height: 395px; padding: 12px 16px 0; display: flex; flex-direction: column; }
+#deroule { left: 965px; top: 675px; width: 945px; height: 395px; display: flex; flex-direction: column; }
+#chiffres { display: flex; gap: 22px; align-items: baseline; margin: 8px 0 6px; font: 700 15px var(--disp); letter-spacing: .14em; color: var(--ink2); text-transform: uppercase; }
+#chiffres div { display: flex; flex-direction: column; gap: 2px; }
+#chiffres b { font: 900 34px/1 var(--led); color: #fff; letter-spacing: 0; }
+#chiffres b.grand { font-size: 44px; color: var(--amber); }
+#chiffres b.chaud { color: var(--amber); }
+#chiffres .u { font-size: .42em; color: var(--ink2); margin-left: 3px; font-family: var(--disp); letter-spacing: .06em; }
+#toile { flex: 1; width: 100%; min-height: 0; display: block; }
+.film { position: relative; flex: 1; min-height: 0; margin-top: 10px; }
+.film svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.film .g { stroke: rgba(255,255,255,.08); stroke-width: 2; } .film .z { stroke: rgba(255,255,255,.3); stroke-width: 2; stroke-dasharray: 6 6; }
+.film .l { fill: none; stroke: #fff; stroke-width: 3; vector-effect: non-scaling-stroke; }
+.point { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,.25), 0 0 14px #fff; }
+.qs { display: grid; gap: 4px; margin-top: 6px; }
+.q { text-align: center; font: 700 16px var(--disp); letter-spacing: .1em; color: var(--ink2); background: rgba(255,255,255,.03); padding: 3px 0; }
+.q b { font: 900 20px var(--led); color: var(--ink); margin: 0 4px; } .q b.w { color: var(--amber); }
+.q.cur { color: #fff; box-shadow: inset 0 -2px 0 var(--amber); }
+.tend { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.tend div { background: rgba(255,255,255,.04); padding: 6px 10px; }
+.tend small { display: block; font: 700 14px var(--disp); letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); }
+.tend b { font: 800 24px var(--disp); }
+.films { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; gap: 8px; flex: 1; margin-top: 10px; min-height: 0; }
+.mf { background: rgba(255,255,255,.03); padding: 6px 8px; display: flex; flex-direction: column; min-height: 0; }
+.mf .t { display: flex; justify-content: space-between; font: 800 17px var(--disp); letter-spacing: .05em; }
+.mf .t .led { font-size: 17px; }
+.mf svg { flex: 1; width: 100%; min-height: 0; }
+#etat { position: absolute; left: 372px; top: 640px; font: 700 17px var(--disp); letter-spacing: .08em; color: var(--ink2); z-index: 2; }
+#etat:empty { display: none; }
+</style>
+<body>
+<div id="scene">
+  <div id="video"><p>La vidéo s'ouvre ici…</p></div>
+  <div class="tuile" id="plan">
+    <div class="kick" id="planTitre">La nuit<span class="d"></span></div>
+    <div id="planListe"><div class="vide">Chargement de la nuit…</div></div>
+    <div id="commandes"><button id="bPause">⏯ Pause</button><button id="bFin">■ Fin</button></div>
+  </div>
+  <div class="tuile" id="match"></div>
+  <div class="tuile" id="joueurs"></div>
+  <div class="tuile" id="tirs"></div>
+  <div class="tuile" id="route">
+    <div class="kick">La route<span class="d" id="paniers">0 panier</span></div>
+    <div id="chiffres">
+      <div>Vitesse<b class="grand"><span id="vVit">0,0</span><span class="u">km/h</span></b></div>
+      <div>Cadence<b><span id="vCad">0</span><span class="u">/min</span></b></div>
+      <div>Watts<b><span id="vW">0</span></b></div>
+      <div>Cœur<b><span id="vCoeur">--</span></b></div>
+      <div>Rapport<b><span id="vRap">4</span><span class="u" id="vRapSur">/15</span></b></div>
+      <div>Temps<b><span id="vTemps">0:00</span></b></div>
+      <div>Distance<b><span id="vDist">0,00</span><span class="u">km</span></b></div>
+    </div>
+    <canvas id="toile"></canvas>
+  </div>
+  <div class="tuile" id="deroule"><div class="kick">Le déroulé du match</div><div class="vide">Il se dessine pendant chaque match.</div></div>
+  <div id="etat"></div>
+</div>
+<script>
+"use strict";
+const Q = new URLSearchParams(location.search), DEMO = Q.has("demo"), ANDROID = window.Android || null;
+const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const nombre = (x, d = 0) => x.toLocaleString("fr-FR", {minimumFractionDigits: d, maximumFractionDigits: d});
+const chrono = t => { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0"); };
+const esc = s => String(s == null ? "" : s).replace(/[<&>"]/g, c => ({"<": "&lt;", "&": "&amp;", ">": "&gt;", '"': "&quot;"}[c]));
+const lire = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+function ajuster() { document.documentElement.style.setProperty("--k", Math.min(innerWidth / 1920, innerHeight / 1080)); }
+addEventListener("resize", ajuster); ajuster();
+function etat(t) { $("etat").textContent = t || ""; }
+
+/* ================= les équipes (les couleurs de Nocturne, docs/app.js de bada-bing-nba) ================= */
+const TEAMS = {
+  1:["ATL","Atlanta","Hawks","#E03A3E","atl"], 2:["BOS","Boston","Celtics","#007A33","bos"], 3:["NOP","New Orleans","Pelicans","#B4975A","no"], 4:["CHI","Chicago","Bulls","#CE1141","chi"],
+  5:["CLE","Cleveland","Cavaliers","#860038","cle"], 6:["DAL","Dallas","Mavericks","#0064B1","dal"], 7:["DEN","Denver","Nuggets","#FEC524","den"], 8:["DET","Detroit","Pistons","#C8102E","det"],
+  9:["GSW","Golden State","Warriors","#FFC72C","gs"], 10:["HOU","Houston","Rockets","#CE1141","hou"], 11:["IND","Indiana","Pacers","#FDBB30","ind"], 12:["LAC","Los Angeles","Clippers","#1D428A","lac"],
+  13:["LAL","Los Angeles","Lakers","#702F8A","lal"], 14:["MIA","Miami","Heat","#98002E","mia"], 15:["MIL","Milwaukee","Bucks","#00713C","mil"], 16:["MIN","Minnesota","Timberwolves","#236192","min"],
+  17:["BKN","Brooklyn","Nets","#8d9096","bkn"], 18:["NYK","New York","Knicks","#F58426","ny"], 19:["ORL","Orlando","Magic","#0077C0","orl"], 20:["PHI","Philadelphie","76ers","#006BB6","phi"],
+  21:["PHX","Phoenix","Suns","#E56020","phx"], 22:["POR","Portland","Trail Blazers","#E03A3E","por"], 23:["SAC","Sacramento","Kings","#5A2D81","sac"], 24:["SAS","San Antonio","Spurs","#8a9199","sa"],
+  25:["OKC","Oklahoma City","Thunder","#007AC1","okc"], 26:["UTA","Utah","Jazz","#3E5EA9","utah"], 27:["WAS","Washington","Wizards","#E31837","wsh"], 28:["TOR","Toronto","Raptors","#CE1141","tor"],
+  29:["MEM","Memphis","Grizzlies","#5D76A9","mem"], 30:["CHA","Charlotte","Hornets","#00788C","cha"]};
+const ALT = {1: "#C1D32F", 2: "#BA9653", 3: "#C8102E", 4: "#D9D9D9", 5: "#FDBB30", 6: "#B8C4CA", 7: "#1D428A", 8: "#1D42BA", 9: "#1D428A", 10: "#C4CED4", 11: "#BEC0C2", 12: "#C8102E",
+  13: "#FDB927", 14: "#F9A01B", 15: "#EEE1C6", 16: "#78BE20", 17: "#F2F2F2", 18: "#006BB6", 19: "#C4CED4", 20: "#ED174C", 21: "#F9AD1B", 22: "#BAC3C9", 23: "#9EA2A2", 24: "#E8E8E8",
+  25: "#EF3B24", 26: "#F9A01B", 27: "#C4CED4", 28: "#A1A1A4", 29: "#FFBB22", 30: "#A1A1A4"};
+function colorGap(c1, c2) { const v = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), [r1, g1, b1] = v(c1), [r2, g2, b2] = v(c2), rm = (r1 + r2) / 2;
+  return Math.sqrt((2 + rm / 256) * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + (2 + (255 - rm) / 256) * (b1 - b2) ** 2); }
+function vsColor(a, h) { const ca = (TEAMS[a] || [])[3] || "#555", ch = (TEAMS[h] || [])[3] || "#555"; if (colorGap(ca, ch) >= 170) return ca; const alt = ALT[a]; return alt && colorGap(alt, ch) >= 170 ? alt : "#E8E8E8"; }
+function team(id) { const t = TEAMS[id] || ["NBA", "", "Équipe", "#555", null]; return {id, tri: t[0], city: t[1], name: t[2], color: t[3], logo: t[4]}; }
+function equipes(D) { return {A: {...team(D.away), color: vsColor(D.away, D.home)}, H: team(D.home)}; }
+const logoHTML = t => `<span class="lg ${t.logo ? "" : "noimg"}">${t.logo ? `<img src="https://a.espncdn.com/i/teamlogos/nba/500/${t.logo}.png" alt="" onerror="this.parentNode.classList.add('noimg');this.remove()">` : ""}<span>${t.tri}</span></span>`;
+const photo = aid => /^\d+$/.test(aid || "") ? `https://a.espncdn.com/i/headshots/nba/players/full/${aid}.png` : "";
+
+/* ================= le déroulé ESPN et le moment du match (repris de docs/chrono.js de Nocturne) ================= */
+const secOf = d => { let m = /^(\d+):(\d+)/.exec(d || ""); if (m) return +m[1] * 60 + +m[2]; m = /^(\d+(?:\.\d)?)$/.exec(d || ""); return m ? +m[1] : 0; };
+function parsePlays(j) {
+  const names = {};
+  try { for (const side of j.boxscore.players || []) for (const a of side.statistics[0].athletes || []) if (a.athlete) names[String(a.athlete.id)] = {n: a.athlete.shortName || a.athlete.displayName, t: +side.team.id}; } catch (e) {}
+  const ids = {}; try { for (const c of j.header.competitions[0].competitors) ids[c.homeAway] = +c.team.id; } catch (e) {}
+  const plays = (j.plays || []).map(p => {
+    const tt = (p.type && p.type.text) || "", tx = p.text || "", pa = (p.participants || []).map(x => x.athlete ? String(x.athlete.id) : "");
+    let sx = null, sy = null;
+    if (p.shootingPlay && p.coordinate && !/free throw/i.test(tt)) { let {x, y} = p.coordinate; if (y > 47) { y = 94 - y; x = 50 - x; } y += 5.25; if (x >= 0 && x <= 50 && y >= 0 && y <= 47) { sx = x; sy = y; } }
+    return {sx, sy, per: p.period ? p.period.number : 1, sec: secOf(p.clock && p.clock.displayValue), tid: p.team ? +p.team.id : 0, hs: +p.homeScore || 0, as: +p.awayScore || 0, tt,
+      shoot: !!p.shootingPlay, made: !!p.scoringPlay, ft: /free throw/i.test(tt), three: p.pointsAttempted ? p.pointsAttempted === 3 : /three point/i.test(tx),
+      a0: pa[0] || "", a1: pa[1] || "", ast: /assists?\)/i.test(tx), blk: /\bblocks\b/i.test(tx)};
+  });
+  const D = {names, plays, home: ids.home, away: ids.away};
+  // le score dans le temps de jeu, à chaque panier : [secondes de jeu, domicile, visiteurs, équipe de la série (1 domicile, -1 visiteurs), points de la série, début de la série]
+  D.tl = [[0, 0, 0, 0, 0, 0]]; let hs = 0, as = 0, rT = 0, rP = 0, r0 = 0;
+  for (const p of plays) if (p.hs !== hs || p.as !== as) {
+    const el = elapsed(p.per, p.sec), who = p.hs > hs ? 1 : -1, pts = (p.hs - hs) + (p.as - as);
+    if (p.hs > hs && p.as > as) { rT = 0; rP = 0; r0 = el; } else if (who === rT) rP += pts; else { rT = who; rP = pts; r0 = el; }
+    hs = p.hs; as = p.as; D.tl.push([el, hs, as, rT, rP, r0]);
+  }
+  return D;
+}
+const elapsed = (per, sec) => per <= 4 ? (per - 1) * 720 + 720 - sec : 2880 + (per - 5) * 300 + 300 - sec;
+const fromEl = el => el < 2880 ? {per: Math.min(4, Math.floor(el / 720) + 1), sec: 720 - (el - (Math.min(4, Math.floor(el / 720) + 1) - 1) * 720)}
+  : {per: 5 + Math.floor((el - 2880) / 300), sec: 300 - (el - 2880 - Math.floor((el - 2880) / 300) * 300)};
+const nPer = D => D.plays.reduce((n, p) => Math.max(n, p.per), 4);
+const finalAt = D => ({per: nPer(D), sec: -1, fin: true});
+const avant = (p, at) => p.per > at.per || (p.per === at.per && p.sec <= at.sec);   // l'action n'est pas encore passée
+function momentAt(map, t) {
+  let lo = 0, hi = map.length - 1, i = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (map[m][0] <= t) { i = m; lo = m + 1; } else hi = m - 1; }
+  if (i < 0) return null;
+  const p = map[i], q = map[i + 1]; let sec = p[2];
+  if (q && q[1] === p[1]) { const dt = q[0] - p[0], ds = p[2] - q[2]; if (dt > 0 && dt <= 4.5 && ds > 0 && ds <= dt * 1.3 + .5) sec = p[2] - Math.min(ds, (t - p[0]) * ds / dt); }
+  return {per: p[1], sec, sc: p.length >= 5 ? [p[3], p[4]] : null};
+}
+function realEnd(n, per, sec) { if (per > 4 && sec >= 300 - 3.55) { per--; sec = -.01; } if (per > n) per = n; return [per, sec]; }
+function cleanMap(pts, D) {
+  if (!D || !pts.some(p => p[1] > 4)) return pts;
+  const n = nPer(D), P = pts.map(p => { const [per, sec] = realEnd(n, p[1], p[2]); return [p[0], per, sec, ...p.slice(3)]; });
+  const el = P.map(p => elapsed(p[1], p[2])), best = [], prev = []; let top = -1;
+  for (let i = 0; i < P.length; i++) { best[i] = 1; prev[i] = -1; for (let j = 0; j < i; j++) if (el[j] <= el[i] + .001 && best[j] + 1 > best[i]) { best[i] = best[j] + 1; prev[i] = j; } if (top < 0 || best[i] > best[top]) top = i; }
+  const out = []; for (let i = top; i >= 0; i = prev[i]) out.push(P[i]); return out.reverse();
+}
+function clampAt(D, at, sc) {
+  if (!D || !at) return at;
+  if (!sc) { const [per, sec] = realEnd(nPer(D), at.per, at.sec); return per === at.per ? at : {...at, per, sec}; }
+  const P = D.plays; let i0 = -1;
+  if (sc[0] + sc[1] > 0) {
+    i0 = P.findIndex(p => p.as === sc[0] && p.hs === sc[1]);
+    if (i0 < 0) { let best = 4; P.forEach((p, i) => { const d = Math.abs(p.as - sc[0]) + Math.abs(p.hs - sc[1]); if (d < best) { best = d; i0 = i; } }); if (i0 < 0) return clampAt(D, at, null); sc = [P[i0].as, P[i0].hs]; }
+  }
+  const lo = i0 >= 0 ? elapsed(P[i0].per, P[i0].sec) + .01 : 0; let hi = Infinity;
+  for (let i = i0 + 1; i < P.length; i++) if (P[i].as !== sc[0] || P[i].hs !== sc[1]) { hi = elapsed(P[i].per, P[i].sec) - .3; break; }
+  const el = elapsed(at.per, at.sec), e2 = Math.min(Math.max(el, lo), hi);
+  return clampAt(D, Math.abs(e2 - el) < .001 ? at : fromEl(e2), null);
+}
+function statsAt(D, at) {
+  const T = {}, P = {};
+  for (const t of [D.home, D.away]) T[t] = {fg: 0, fga: 0, tp: 0, tpa: 0, ftm: 0, fta: 0, reb: 0, ast: 0, to: 0, blk: 0};
+  const pl = id => P[id] || (P[id] = {pts: 0, reb: 0, ast: 0, blk: 0, fg: 0, fga: 0, tp: 0, tpa: 0});
+  for (const p of D.plays) {
+    if (avant(p, at)) break;
+    const t = T[p.tid]; if (!t) continue;
+    if (p.shoot) {
+      if (p.ft) { t.fta++; if (p.made) t.ftm++; } else { t.fga++; if (p.made) t.fg++; if (p.three) { t.tpa++; if (p.made) t.tp++; } }
+      if (p.a0) { const q = pl(p.a0); if (!p.ft) { q.fga++; if (p.made) q.fg++; if (p.three) { q.tpa++; if (p.made) q.tp++; } } if (p.made) q.pts += p.ft ? 1 : p.three ? 3 : 2; }
+      if (p.made && p.ast && p.a1) { pl(p.a1).ast++; t.ast++; }
+      if (!p.made && p.blk && p.a1) pl(p.a1).blk++;
+    } else if (/rebound/i.test(p.tt)) { if (p.a0) { t.reb++; pl(p.a0).reb++; } }
+    else if (/turnover/i.test(p.tt)) t.to++;
+  }
+  return {T, P};
+}
+function flow(D, at) {
+  const pts = [[0, 0]], qEnd = {}; let hs = 0, as = 0, maxH = 0, maxA = 0, leads = 0, lastLead = 0, runT = 0, runP = 0, bestT = 0, bestP = 0, lastX = 0, leadH = 0, leadA = 0;
+  for (const p of D.plays) {
+    if (avant(p, at)) break;
+    if (p.hs !== hs || p.as !== as) {
+      const d = p.hs - p.as, gain = (p.hs - hs) + (p.as - as), who = p.hs > hs ? D.home : D.away;
+      if (gain > 0) { if (who === runT) runP += gain; else { runT = who; runP = gain; } }
+      if (runP > bestP) { bestP = runP; bestT = runT; }
+      const x = elapsed(p.per, p.sec), d0 = hs - as; if (d0 > 0) leadH += x - lastX; else if (d0 < 0) leadA += x - lastX; lastX = x;
+      const sg = Math.sign(d); if (sg && lastLead && sg !== lastLead) leads++; if (sg) lastLead = sg;
+      maxH = Math.max(maxH, d); maxA = Math.max(maxA, -d); hs = p.hs; as = p.as; pts.push([x, d]);
+    }
+    qEnd[p.per] = [as, hs];
+  }
+  const now = at.sec < 0 ? elapsed(at.per, 0) : elapsed(at.per, at.sec); pts.push([now, hs - as]);
+  if (hs > as) leadH += now - lastX; else if (as > hs) leadA += now - lastX;
+  return {pts, qEnd, hs, as, maxH, maxA, leads, runT, runP, bestT, bestP, leadH, leadA, now};
+}
+const clockTxt = (per, s) => { if (s <= -1) return "Final"; const sec = Math.max(0, s); return `${per > 4 ? "Prol." + (per > 5 ? per - 4 : "") : "Q" + per} · ${sec >= 60 ? Math.floor(sec / 60) + ":" + String(Math.floor(sec % 60)).padStart(2, "0") : sec.toFixed(1)}`; };
+
+/* ================= la nuit : chapitres (v2/nuit/<nuit>.json) et déroulés ESPN ================= */
+const RAW = "https://raw.githubusercontent.com/kikitmt-bit/bada-bing-nba/data/v2/nuit/";
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=";
+const N = {cle: null, json: null, ch: [], D: {}, vus: new Set(), pret: false};
+function cleNuit() {
+  if (Q.get("nuit")) return Q.get("nuit");
+  const ny = new Date(new Date().toLocaleString("en-US", {timeZone: "America/New_York"})); ny.setDate(ny.getDate() - 1);
+  return "" + ny.getFullYear() + String(ny.getMonth() + 1).padStart(2, "0") + String(ny.getDate()).padStart(2, "0");
+}
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+function titreNuit(cle) { const d = new Date(+cle.slice(0, 4), +cle.slice(4, 6) - 1, +cle.slice(6, 8)), e = new Date(d); e.setDate(d.getDate() + 1); return `nuit du ${d.getDate()} au ${e.getDate()} ${MOIS[e.getMonth()]}`; }
+async function chargerNuit() {
+  N.cle = cleNuit();
+  try { N.json = await (await fetch(RAW + N.cle + ".json?t=" + Math.floor(Date.now() / 60000), {cache: "no-store"})).json(); }
+  catch (e) { $("planListe").innerHTML = `<div class="vide">Le résumé de la ${titreNuit(N.cle)} n'est pas encore prêt.</div>`; etat(""); return; }
+  N.ch = N.json.ch || [];
+  $("planTitre").innerHTML = `La nuit<span class="d">${titreNuit(N.cle).replace("nuit du ", "")}</span>`;
+  N.vus = new Set(lire("nb_vus_" + N.cle, []));
+  construireRoute();   // une première route, d'après les chapitres seuls
+  const gids = [...new Set(N.ch.filter(c => c.gid).map(c => c.gid))];
+  await Promise.all(gids.map(async gid => { for (let k = 0; k < 3 && !N.D[gid]; k++) try { N.D[gid] = parsePlays(await (await fetch(ESPN + gid)).json()); } catch (e) { await new Promise(r => setTimeout(r, 1500)); } }));
+  for (const c of N.ch) if (c.pts && c.gid && N.D[c.gid]) c.map = cleanMap(c.pts, N.D[c.gid]);
+  construireRoute(); N.pret = true; RENDU.cle = null;
+  if (!ANDROID && !DEMO) brancherYouTube(N.json.v);
+}
+
+/* ================= où en est la vidéo ================= */
+// Sur le vélo : le lanceur (NbaNuit.java) lit la session multimédia de SmartTube et appelle NB.temps(position, enLecture) deux fois par seconde.
+// Sur le PC : le lecteur YouTube intégré (postMessage). En démo : une horloge (?t= départ, ?x= vitesse).
+const T = {pos: +(Q.get("t") || 0), joue: DEMO, at: performance.now(), x: +(Q.get("x") || 1)};
+const maintenant = () => T.pos + (T.joue ? Math.min(3, (performance.now() - T.at) / 1000) * (DEMO ? T.x : 1) : 0);
+function recaler(p, joue) { T.pos = p; T.joue = !!joue; T.at = performance.now(); }
+function aller(t) {   // sauter à un chapitre
+  t = Math.max(0, t);
+  if (ANDROID && ANDROID.aller) ANDROID.aller(t);
+  else if (YT.f) ytCmd("seekTo", [t, true]);
+  recaler(t, T.joue);
+}
+function pause() {
+  const joue = !T.joue;
+  if (ANDROID && ANDROID.lecture) ANDROID.lecture(joue);
+  else if (YT.f) ytCmd(joue ? "playVideo" : "pauseVideo");
+  recaler(maintenant(), joue);
+}
+const YT = {f: null};
+function brancherYouTube(v) {
+  if (!v) return;
+  const f = YT.f = document.createElement("iframe");
+  f.allow = "autoplay; fullscreen"; f.src = `https://www.youtube.com/embed/${v}?autoplay=1&rel=0&hl=fr&enablejsapi=1&start=${Math.floor(T.pos)}&origin=${encodeURIComponent(location.origin)}`;
+  $("video").appendChild(f);
+  setInterval(() => f.contentWindow && f.contentWindow.postMessage(JSON.stringify({event: "listening", id: 1, channel: "widget"}), "*"), 1000);
+}
+function ytCmd(func, args) { if (YT.f && YT.f.contentWindow) YT.f.contentWindow.postMessage(JSON.stringify({event: "command", func, args: args || [], id: 1, channel: "widget"}), "*"); }
+addEventListener("message", e => {
+  let host = ""; try { host = new URL(e.origin).hostname; } catch (x) { return; }
+  if (!/(^|\.)youtube\.com$/.test(host)) return;
+  let m; try { m = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch (x) { return; }
+  const info = m && m.info; if (!info || typeof info !== "object") return;
+  if (typeof info.playerState === "number") T.ytEtat = info.playerState;
+  if (typeof info.currentTime === "number") recaler(info.currentTime, T.ytEtat === 1);
+  else if (typeof info.playerState === "number") recaler(maintenant(), info.playerState === 1);
+});
+
+/* ================= les chapitres à l'instant t (sans spoil) ================= */
+function chapAt(c, t) {
+  const D = N.D[c.gid]; if (!D) return null;
+  if (!c.map || !c.map.length) {   // pas encore lu par le téléphone : le match étalé sur son chapitre (le score suit à peu près)
+    const f = clamp((t - c.s - 8) / Math.max(1, c.e - c.s - 13), 0, 1), tot = elapsed(nPer(D), 0);
+    return f >= 1 ? finalAt(D) : fromEl(Math.max(0, f * tot - .01));
+  }
+  const m = momentAt(c.map, t); if (!m) return null;
+  const last = c.pts[c.pts.length - 1];
+  if (t >= last[0] + 2 && (last[1] > 4 || (last[1] === 4 && last[2] < 60))) return finalAt(D);
+  const at = clampAt(D, m, m.sc); return at ? {...at, sc: m.sc} : at;
+}
+function etatNuit(t) {
+  return N.ch.map((c, i) => {
+    let st = t >= c.e - .5 ? "past" : t >= c.s ? "cur" : "next";
+    if (st === "cur" && t >= c.e - 8 && !N.vus.has(i)) { N.vus.add(i); ecrire("nb_vus_" + N.cle, [...N.vus]); }
+    if (st === "past" && !N.vus.has(i)) st = "skip";
+    return {c, i, st, at: st === "cur" && c.k === "match" ? chapAt(c, t) : null};
+  });
+}
+function scoreDe(x) {   // [visiteurs, domicile, étiquette] d'un match dans le plan
+  const D = N.D[x.c.gid]; if (!D) return [null, null, x.st === "cur" ? "En cours" : ""];
+  if (x.st === "past") { const f = flow(D, finalAt(D)); return [f.as, f.hs, nPer(D) > 4 ? "Final · prol." : "Final"]; }
+  if (x.st === "skip") return [null, null, "Pas encore vu"];
+  if (x.st === "cur") { if (!x.at) return [null, null, "Ça commence"]; const F = flow(D, x.at), sc = x.at.sc || [F.as, F.hs]; return [sc[0], sc[1], x.at.fin ? (x.at.per > 4 ? "Final · prol." : "Final") : clockTxt(x.at.per, x.at.sec)]; }
+  return [null, null, ""];
+}
+const titreChap = t => /east.*standings/i.test(t) ? "Classement de l'Est" : /west.*standings/i.test(t) ? "Classement de l'Ouest" : /standings/i.test(t) ? "Le classement" : /player of the/i.test(t) ? "Le joueur de la nuit" : /top.*plays/i.test(t) ? "Les plus belles actions" : t;
+
+/* ================= le dessin des tuiles (4 fois par seconde, seulement si quelque chose a changé) ================= */
+const RENDU = {cle: null};
+function dessinerTuiles() {
+  if (!N.ch.length) return;
+  const t = maintenant(), L = etatNuit(t), cur = L.find(x => x.st === "cur");
+  const topN = cur && cur.c.k === "top" ? (cur.c.plays || []).filter(a => t >= a.s).length : 0;
+  const cle = L.map(x => x.st[0] + (x.at ? (x.at.fin ? "F" : "") + x.at.per + ":" + Math.floor(x.at.sec) + ":" + (x.at.sc || []).join("-") : "")).join("|") + "|" + topN + "|" + N.pret;
+  if (cle === RENDU.cle) return;
+  RENDU.cle = cle;
+  // le plan
+  const nM = L.filter(x => x.c.k === "match").length, vus = L.filter(x => x.c.k === "match" && x.st === "past").length;
+  $("planTitre").querySelector(".d").textContent = `${vus} / ${nM} vus`;
+  $("planListe").innerHTML = L.map(x => {
+    const c = x.c;
+    if (c.k === "match") {
+      const D = N.D[c.gid];
+      if (!D) return `<button class="pi ${x.st}" data-aller="${c.s}"><div class="ligne"><b>${esc(c.t)}</b></div></button>`;
+      const {A, H} = equipes(D), [sa, sh, lab] = scoreDe(x), w = sa === null ? "" : sa > sh ? "a" : sh > sa ? "h" : "";
+      const cl = cote => w ? (w === cote ? "gagne" : "perd") : "", sc = v => `<span class="led ${v === null ? "off" : ""}">${v === null ? "??" : v}</span>`;
+      return `<button class="pi ${x.st}" data-aller="${c.s}" style="--ca:${A.color};--cb:${H.color}"><span class="h">${x.st === "cur" ? "<i></i>" : ""}${esc(lab || "Match " + (L.filter(y => y.c.k === "match").indexOf(x) + 1))}</span>
+        <div class="ligne m"><span class="${cl("a")}">${logoHTML(A)}</span><b class="${cl("a")}">${A.tri}</b>${sc(sa)}<span class="sep">–</span>${sc(sh)}<b class="d ${cl("h")}">${H.tri}</b><span class="${cl("h")}">${logoHTML(H)}</span></div></button>`;
+    }
+    const ico = c.k === "potn" ? "★" : c.k === "top" ? "🔥" : "☰";
+    const nom = c.k === "potn" && (x.st === "past" || x.st === "cur") && c.n ? "Joueur de la nuit · " + c.n : titreChap(c.t);
+    return `<button class="pi x ${x.st}" data-aller="${c.s}"><div class="ligne"><span class="ico">${ico}</span><b>${esc(nom)}</b></div></button>`;
+  }).join("");
+  // à droite et en bas
+  if (cur && cur.c.k === "match" && N.D[cur.c.gid]) tuilesMatch(cur, L);
+  else if (cur && cur.c.k === "potn") tuilesJoueurNuit(cur.c, L);
+  else if (cur && cur.c.k === "top") tuilesTop(cur.c, t, L);
+  else tuilesAttente(L, cur);
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-aller]"); if (b) { aller(+b.dataset.aller + .5); RENDU.cle = null; } });
+
+function tuilesMatch(x, L) {
+  const c = x.c, D = N.D[c.gid], at = x.at || {per: 1, sec: 720}, {A, H} = equipes(D), F = flow(D, at), S = statsAt(D, at);
+  const sc = at.sc || [F.as, F.hs], num = L.filter(y => y.c.k === "match").indexOf(x) + 1, nM = L.filter(y => y.c.k === "match").length;
+  const a = S.T[D.away], h = S.T[D.home], pc = (m, n) => n ? Math.round(100 * m / n) + " %" : "–";
+  const ligneStat = (lab, va, vh, na, nh) => `<span class="${na > nh ? "mieux" : ""}">${va}</span><span>${lab}</span><span class="${nh > na ? "mieux" : ""}">${vh}</span>`;
+  $("match").innerHTML = `<div class="kick">Match ${num}/${nM}<span class="d">${x.at ? clockTxt(at.per, at.sec) : "Q1 · 12:00"}</span></div>
+    <div class="eq" style="--tc:${A.color}">${logoHTML(A)}<b>${A.name}</b><span class="led">${sc[0]}</span></div>
+    <div class="eq" style="--tc:${H.color}">${logoHTML(H)}<b>${H.name}</b><span class="led">${sc[1]}</span></div>
+    <div class="stats">${ligneStat("Tirs", pc(a.fg, a.fga), pc(h.fg, h.fga), a.fga ? a.fg / a.fga : 0, h.fga ? h.fg / h.fga : 0)}${ligneStat("À 3 pts", a.tp + "/" + a.tpa, h.tp + "/" + h.tpa, a.tp, h.tp)}
+      ${ligneStat("Rebonds", a.reb, h.reb, a.reb, h.reb)}${ligneStat("Passes", a.ast, h.ast, a.ast, h.ast)}${ligneStat("Pertes", a.to, h.to, -a.to, -h.to)}</div>`;
+  const meilleurs = tid => Object.entries(S.P).filter(([id]) => D.names[id] && D.names[id].t === tid).sort((p, q) => q[1].pts - p[1].pts).slice(0, 2);
+  const jr = (E, [id, s]) => `<div class="jr" style="--tc:${E.color}"><i></i><span>${esc(D.names[id].n)} <small>${s.reb} rb · ${s.ast} pd</small></span><span class="led">${s.pts}</span></div>`;
+  const jA = meilleurs(D.away), jH = meilleurs(D.home);
+  $("joueurs").innerHTML = `<div class="kick">Meilleurs joueurs<span class="d">pts</span></div>` + (jA.length + jH.length ? jA.map(j => jr(A, j)).join("") + jH.map(j => jr(H, j)).join("") : `<div class="vide">Personne n'a encore marqué.</div>`);
+  $("tirs").innerHTML = `<div class="kick">Les tirs</div>${terrain(D, at, A, H)}<div class="leg"><span style="--tc:${A.color}">◀ ${A.tri}</span><span style="--tc:${H.color}">${H.tri} ▶</span></div>`;
+  $("deroule").innerHTML = `<div class="kick">Le déroulé du match<span class="d">${A.tri} ${sc[0]} – ${sc[1]} ${H.tri}</span></div>` + film(D, at, F, A, H);
+}
+const DEMI = `<rect x="0" y="17" width="19" height="16"/><circle cx="19" cy="25" r="6"/><path d="M0 3H14A23.75 23.75 0 0 1 14 47H0"/><path d="M4 22V28"/><circle cx="5.25" cy="25" r=".75"/>`;
+function terrain(D, at, A, H) {
+  const pts = [];
+  for (const p of D.plays) {
+    if (avant(p, at)) break;
+    if (!p.shoot || p.ft || p.sx == null || (p.tid !== D.home && p.tid !== D.away)) continue;
+    const dom = p.tid === D.home, X = dom ? 94 - p.sy : p.sy, Y = dom ? p.sx : 50 - p.sx, col = dom ? H.color : A.color;
+    pts.push(p.made ? `<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="1.1" fill="${col}"/>` : `<path d="M${(X - .8).toFixed(1)} ${(Y - .8).toFixed(1)}l1.6 1.6m0-1.6l-1.6 1.6" stroke="${col}" class="ms"/>`);
+  }
+  return `<svg class="terrain" viewBox="-1 -1 96 52" preserveAspectRatio="xMidYMid meet"><g class="ln"><rect x="0" y="0" width="94" height="50"/><path d="M47 0V50"/><circle cx="47" cy="25" r="6"/>${DEMI}<g transform="matrix(-1 0 0 1 94 0)">${DEMI}</g></g>${pts.join("")}</svg>`;
+}
+function film(D, at, F, A, H) {
+  const nq = Math.max(4, at.per), span = 2880 + (nq - 4) * 300, W = 1000, Hh = 200, mid = 100, amp = Math.max(8, ...F.pts.map(p => Math.abs(p[1]))) * 1.12;
+  const X = x => (x / span * W).toFixed(1), Y = d => (mid - d / amp * (mid - 6)).toFixed(1);
+  const ligne = F.pts.map((p, i) => (i ? "L" : "M") + X(p[0]) + " " + Y(p[1])).join(" "), aire = ligne + ` L${X(F.now)} ${mid} L0 ${mid} Z`;
+  const grille = Array.from({length: nq - 1}, (_, i) => i < 3 ? (i + 1) * 720 : 2880 + (i - 3) * 300).map(x => `<line x1="${X(x)}" x2="${X(x)}" y1="0" y2="${Hh}" class="g"/>`).join("");
+  const q = k => {
+    const lab = k <= 4 ? "Q" + k : "Prol." + (k > 5 ? k - 4 : "");
+    if ((k < at.per || (k === at.per && at.sec < 0)) && F.qEnd[k]) { const pr = k > 1 && F.qEnd[k - 1] ? F.qEnd[k - 1] : [0, 0], va = F.qEnd[k][0] - pr[0], vh = F.qEnd[k][1] - pr[1];
+      return `<div class="q">${lab}<b class="${va > vh ? "w" : ""}">${va}</b>–<b class="${vh > va ? "w" : ""}">${vh}</b></div>`; }
+    return `<div class="q ${k === at.per ? "cur" : ""}">${lab}${k === at.per ? " · en cours" : ""}</div>`;
+  };
+  const d = F.hs - F.as, pct = (v, tot) => tot > 0 ? Math.round(100 * v / tot) + " %" : "–";
+  return `<div class="film"><svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"><defs><clipPath id="cH"><rect width="${W}" height="${mid}"/></clipPath><clipPath id="cA"><rect y="${mid}" width="${W}" height="${mid}"/></clipPath></defs>
+      ${grille}<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" class="z"/><path d="${aire}" fill="${H.color}" opacity=".55" clip-path="url(#cH)"/><path d="${aire}" fill="${A.color}" opacity=".55" clip-path="url(#cA)"/><path d="${ligne}" class="l"/></svg>
+      <i class="point" style="left:${(F.now / span * 100).toFixed(2)}%;top:${(Y(d) / Hh * 100).toFixed(2)}%"></i></div>
+    <div class="qs" style="grid-template-columns:repeat(${nq},1fr)">${Array.from({length: nq}, (_, i) => q(i + 1)).join("")}</div>
+    <div class="tend"><div><small>Écart</small><b>${d ? `+${Math.abs(d)} ${(d > 0 ? H : A).tri}` : "Égalité"}</b></div>
+      <div><small>Série en cours</small><b>${F.runP >= 4 ? `${F.runP}-0 ${team(F.runT).tri}` : "—"}</b></div>
+      <div><small>Plus gros run</small><b>${F.bestP >= 4 ? `${F.bestP}-0 ${team(F.bestT).tri}` : "—"}</b></div>
+      <div><small>Temps en tête</small><b>${F.now > 0 ? `${A.tri} ${pct(F.leadA, F.now)}` : "—"}</b></div></div>`;
+}
+function filmsDeLaNuit(L) {   // les matchs déjà vus jusqu'au bout, en petit (jamais ceux qu'on n'a pas vus)
+  const M = L.filter(x => x.c.k === "match");
+  return `<div class="films">${M.map(x => {
+    const D = N.D[x.c.gid]; if (!D) return `<div class="mf"></div>`;
+    const {A, H} = equipes(D);
+    if (x.st !== "past") return `<div class="mf"><div class="t"><span>${A.tri} – ${H.tri}</span><span class="led off">??</span></div></div>`;
+    const F = flow(D, finalAt(D)), span = elapsed(nPer(D), 0), amp = Math.max(8, ...F.pts.map(p => Math.abs(p[1]))) * 1.1;
+    const l = F.pts.map((p, i) => (i ? "L" : "M") + (p[0] / span * 100).toFixed(1) + " " + (25 - p[1] / amp * 23).toFixed(1)).join(" ");
+    return `<div class="mf"><div class="t"><span>${A.tri} – ${H.tri}</span><span class="led">${F.as}-${F.hs}</span></div><svg viewBox="0 0 100 50" preserveAspectRatio="none">
+      <path d="${l} L100 25 L0 25Z" fill="${H.color}" opacity=".5"/><line x1="0" x2="100" y1="25" y2="25" stroke="rgba(255,255,255,.3)" stroke-width=".6"/><path d="${l}" fill="none" stroke="#fff" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg></div>`;
+  }).join("")}</div>`;
+}
+function tuilesJoueurNuit(c, L) {
+  const D = N.D[c.gid], tid = D && D.names[c.aid] ? D.names[c.aid].t : 0, E = D ? (tid === D.away ? equipes(D).A : team(tid)) : team(0);
+  const s = D ? statsAt(D, finalAt(D)).P[c.aid] || {} : {};
+  $("match").innerHTML = `<div class="kick">Le joueur de la nuit</div><div class="carte" style="--tc:${E.color}"><div class="ph">${photo(c.aid) ? `<img src="${photo(c.aid)}" alt="" onerror="this.remove()">` : ""}</div>
+    <div><b>${esc(c.n || "?")}</b><small>${E.city} ${E.name}</small></div></div>`;
+  $("joueurs").innerHTML = `<div class="kick">Son match</div><div class="cases">${[[s.pts, "Points"], [s.reb, "Rebonds"], [s.ast, "Passes"], [`${s.fg || 0}/${s.fga || 0}`, "Tirs"], [`${s.tp || 0}/${s.tpa || 0}`, "À 3 pts"], [s.blk, "Contres"]]
+    .map(([v, l]) => `<div><b>${v || 0}</b><small>${l}</small></div>`).join("")}</div>`;
+  const tirs = D ? D.plays.filter(p => p.shoot && !p.ft && p.a0 === c.aid && p.sx != null) : [];
+  $("tirs").innerHTML = `<div class="kick">Ses tirs<span class="d">${tirs.filter(p => p.made).length}/${tirs.length}</span></div><svg class="terrain" viewBox="-1 -1 52 34" preserveAspectRatio="xMidYMid meet">
+    <g class="ln"><rect x="0" y="0" width="50" height="32"/><rect x="17" y="0" width="16" height="19"/><circle cx="25" cy="19" r="6"/><path d="M3 0V14A23.75 23.75 0 0 0 47 14V0"/><circle cx="25" cy="5.25" r=".75"/></g>
+    ${tirs.map(p => { const x = p.sx.toFixed(1), y = Math.min(p.sy, 31.2).toFixed(1); return p.made ? `<circle cx="${x}" cy="${y}" r="1.15" fill="${E.color}"/>` : `<path d="M${x - .8} ${y - .8}l1.6 1.6m0-1.6l-1.6 1.6" stroke="#bbb" class="ms"/>`; }).join("")}</svg>`;
+  $("deroule").innerHTML = `<div class="kick">Les matchs de la nuit</div>` + filmsDeLaNuit(L);
+}
+function tuilesTop(c, t, L) {
+  const plays = c.plays || [], n = plays.filter(a => t >= a.s).length, rang = n ? (plays[n - 1].r || plays.length - n + 1) : null;
+  $("match").innerHTML = `<div class="kick">Le top ${plays.length || ""} de la nuit</div><div class="vide" style="font-size:64px;color:var(--amber);margin-top:20px">${rang ? "N° " + rang : "…"}</div>`;
+  $("joueurs").innerHTML = `<div class="kick">Le classement</div><div class="tops">${plays.map((a, i) => `<span class="${i < n ? "on" : ""} ${i === n - 1 ? "cur" : ""}">${a.r || plays.length - i}</span>`).join("")}</div>`;
+  $("tirs").innerHTML = `<div class="kick">Les tirs</div><div class="vide">Profite du spectacle.</div>`;
+  $("deroule").innerHTML = `<div class="kick">Les matchs de la nuit</div>` + filmsDeLaNuit(L);
+}
+function tuilesAttente(L, cur) {
+  const vus = L.filter(x => x.c.k === "match" && x.st === "past").length, nM = L.filter(x => x.c.k === "match").length;
+  $("match").innerHTML = `<div class="kick">${cur ? esc(titreChap(cur.c.t)) : "La nuit"}</div><div class="vide">${vus ? `${vus} match${vus > 1 ? "s" : ""} vu${vus > 1 ? "s" : ""} sur ${nM}` : `${nM} matchs au programme`}</div>`;
+  $("joueurs").innerHTML = `<div class="kick">Meilleurs joueurs</div><div class="vide">Pendant chaque match.</div>`;
+  $("tirs").innerHTML = `<div class="kick">Les tirs</div><div class="vide">Pendant chaque match.</div>`;
+  $("deroule").innerHTML = `<div class="kick">Les matchs de la nuit</div>` + filmsDeLaNuit(L);
+}
+
+/* ================= la route : calculée d'après la vidéo, montrée 10 s devant ================= */
+// La pente suit la vidéo seconde par seconde (pas les mètres parcourus) : un match serré fait monter (davantage en fin de match), un match
+// plié fait descendre ; une série de 8-0 ou plus = une rampe, le money time (4e quart-temps, 2 min 30, écart de 6 au plus) et la prolongation
+// = le col ; le joueur de la nuit = une montée régulière ; chaque belle action du top = une bosse ; les classements = la récup. Les titres en
+// début de chapitre = du plat. Lissé sur ~5 s (jamais de marche), entre -4 % et +6,5 %, et pas plus de la moitié du temps en côte.
+const PAS = .5, VIT_NOM = 7;   // un point tous les 0,5 s de vidéo ; l'altitude dessinée à ~25 km/h
+const ROUTE = {g: [], h: [], tags: [], cols: [], dur: 0};
+function construireRoute() {
+  const dur = ROUTE.dur = Math.max(60, (N.json && N.json.d) || 0, ...N.ch.map(c => c.e)), n = Math.ceil(dur / PAS) + 40;
+  const g = new Array(n).fill(0), tags = [], idx = t => clamp(Math.round(t / PAS), 0, n - 1);
+  const mettre = (t0, t1, f) => { for (let i = idx(t0); i < idx(t1); i++) g[i] = f(i * PAS, g[i]); };
+  for (const c of N.ch) {
+    const D = c.gid && N.D[c.gid];
+    if (c.k === "match") {
+      if (!D) { mettre(c.s + 6, c.e - 4, t => .012 * Math.sin((t - c.s) / 9)); continue; }   // déroulé pas encore là : de petites bosses
+      let prevD = 0, money = false, prol = false, plie = false, rampe = -1, serieVue = -1;
+      for (let t = c.s + 6; t < c.e - 4; t += PAS) {
+        const at = chapAt(c, t) || {per: 1, sec: 720}, el = at.sec < 0 ? elapsed(at.per, 0) : elapsed(at.per, at.sec);
+        let k = 0; while (k + 1 < D.tl.length && D.tl[k + 1][0] <= el) k++;
+        const [, hs, as, rT, rP, r0] = D.tl[k], d = hs - as, proche = clamp(1 - Math.abs(d) / 18, 0, 1), fin = clamp(el / 2880, 0, 1.1);
+        if (rP >= 8 && r0 !== serieVue && rampe < t - 20) {   // une série de 8-0 ou plus vient de passer à l'écran
+          serieVue = r0; rampe = t; tags.push({t, txt: `Série ${rP}-0`, k: "cote"});   // ni l'équipe ni la suite : on la voit 10 s avant
+        }
+        let v = -.012 + .046 * proche * (.5 + .5 * fin);
+        if (rampe >= 0 && t - rampe < 14) v += .026 * clamp((t - rampe) / 2, 0, 1);
+        if (at.per >= 4 && at.sec >= 0 && at.sec <= 150 && Math.abs(d) <= 6 && el < 2880.5) { v = Math.max(v, .052); if (!money) { money = true; tags.push({t, txt: "Money time", k: "col"}); } }
+        if (at.per >= 5 && at.sec >= 0) { v = Math.max(v, .056); if (!prol) { prol = true; tags.push({t, txt: "Prolongation", k: "col"}); } }
+        if (Math.abs(d) >= 18 && !plie && el > 1440) { plie = true; tags.push({t, txt: "Match plié", k: "recup"}); }
+        if (plie && !money && !prol) v = Math.min(v, -.028);   // le match est plié : on se laisse descendre
+        if (d && prevD && Math.sign(d) !== Math.sign(prevD)) v += .012;
+        if (d) prevD = d;
+        g[idx(t)] = v;
+      }
+    } else if (c.k === "potn") { mettre(c.s + 3, c.e - 3, () => .036); tags.push({t: c.s + 3, txt: "Joueur de la nuit", k: "mvp"}); }
+    else if (c.k === "top") {
+      for (const a of c.plays || []) {
+        const r = a.r || 5, fort = Math.min(7, (a.e - a.s) * .5);
+        mettre(a.s, a.s + fort, () => r <= 3 ? .062 : .046); mettre(a.s + fort, a.e, () => -.016);
+        tags.push({t: a.s, txt: "Action n° " + r, k: r <= 3 ? "mvp" : "cote"});
+      }
+    } else { mettre(c.s + 2, c.e, () => -.024); tags.push({t: c.s + 2, txt: "Récup", k: "recup"}); }
+  }
+  // lissage (deux passes de 5 s), plafond du temps en côte, bornes
+  let s = g;
+  for (let pass = 0; pass < 2; pass++) { const o = new Array(n).fill(0), w = 5; for (let i = 0; i < n; i++) { let a = 0, m = 0; for (let j = i - w; j <= i + w; j++) if (j >= 0 && j < n) { a += s[j]; m++; } o[i] = a / m; } s = o; }
+  const cote = s.filter(v => v > .015).length / n; if (cote > .5) s = s.map(v => v > 0 ? v * (.5 / cote) : v);
+  ROUTE.g = s.map(v => clamp(v, -.04, .065));
+  ROUTE.h = [0]; for (let i = 1; i < n; i++) ROUTE.h.push(ROUTE.h[i - 1] + ROUTE.g[i] * VIT_NOM * PAS);
+  ROUTE.tags = tags.sort((a, b) => a.t - b.t);
+  // les côtes (au moins 8 s au-dessus de 2,5 %) : chacune franchie en pédalant = un panier
+  ROUTE.cols = []; let d0 = -1, gmax = 0;
+  for (let i = 0; i <= n; i++) { const v = i < n ? ROUTE.g[i] : 0; if (v >= .025) { if (d0 < 0) { d0 = i; gmax = 0; } gmax = Math.max(gmax, v); } else if (d0 >= 0) { if ((i - d0) * PAS >= 8) ROUTE.cols.push({t0: d0 * PAS, t1: i * PAS, gmax}); d0 = -1; } }
+  PANIERS.faits = new Set([...PANIERS.faits].filter(k => k < ROUTE.cols.length));
+}
+const pente = t => { const n = ROUTE.g.length; if (!n) return 0; const i = clamp(t / PAS, 0, n - 1), k = Math.floor(i), f = i - k; return ROUTE.g[k] * (1 - f) + (ROUTE.g[Math.min(n - 1, k + 1)] || 0) * f; };
+const alt = t => { const n = ROUTE.h.length; if (!n) return 0; const i = clamp(t / PAS, 0, n - 1), k = Math.floor(i), f = i - k; return ROUTE.h[k] * (1 - f) + (ROUTE.h[Math.min(n - 1, k + 1)] || 0) * f; };
+
+/* les paniers : une côte franchie en pédalant (cadence > 40 la plupart du temps) = 2 points, 3 si elle passait 5 % */
+const PANIERS = {faits: new Set(), pts: 0, n: 0, pedal: {}, anim: null};
+function suivrePaniers(t, dt) {
+  ROUTE.cols.forEach((c, k) => {
+    if (t >= c.t0 && t < c.t1 && T.joue) { const p = PANIERS.pedal[k] || (PANIERS.pedal[k] = [0, 0]); p[1] += dt; if (cadence() > 40) p[0] += dt; }
+    if (t >= c.t1 && t < c.t1 + 3 && !PANIERS.faits.has(k)) {
+      PANIERS.faits.add(k); const p = PANIERS.pedal[k];
+      if (p && p[1] > 4 && p[0] / p[1] > .6) { const v = c.gmax >= .05 ? 3 : 2; PANIERS.n++; PANIERS.pts += v; PANIERS.anim = {t0: performance.now(), v}; }
+      $("paniers").textContent = PANIERS.n ? `${PANIERS.n} panier${PANIERS.n > 1 ? "s" : ""} · ${PANIERS.pts} pts` : "0 panier";
+    }
+  });
+}
+
+/* le dessin : la nuit, le parquet, le ballon qui roule, sa lumière qui éclaire 10 s de route ; au-delà, le noir */
+const cv = $("toile"), ctx = cv.getContext("2d"), ETOILES = Array.from({length: 60}, (_, i) => [((i * 7919) % 1000) / 1000, ((i * 104729) % 1000) / 1000 * .55, (i % 3) + 1]);
+let rotBallon = 0;
+function dessinerRoute(dt) {
+  const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+  const dpr = 1; if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const t = maintenant(), DEVANT = 10, k = W * .6 / DEVANT, x0 = W * .3, x = u => x0 + (u - t) * k, base = H * .64, ky = H * .36 / 3.2, h0 = alt(t);
+  const y = u => clamp(base - (alt(u) - h0) * ky, H * .2, H * .94);
+  ctx.clearRect(0, 0, W, H); ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
+  // le ciel de nuit
+  const ciel = ctx.createLinearGradient(0, 0, 0, H); ciel.addColorStop(0, "#070a18"); ciel.addColorStop(1, "#151a33"); ctx.fillStyle = ciel; ctx.fillRect(0, 0, W, H);
+  for (const [ex, ey, r] of ETOILES) { ctx.fillStyle = `rgba(255,255,255,${.15 + .12 * r})`; ctx.fillRect(((ex * W - t * 3) % W + W) % W, ey * H, r * .9, r * .9); }
+  // le sol : le parquet (lames qui défilent), jusqu'à 10 s devant ; au-delà rien que la nuit
+  const fin = t + DEVANT, debut = t - x0 / k;
+  ctx.save(); ctx.beginPath(); ctx.moveTo(x(debut), H);
+  for (let u = debut; u <= fin; u += .25) ctx.lineTo(x(u), y(u));
+  ctx.lineTo(x(fin), H); ctx.closePath(); ctx.clip();
+  const bois = ctx.createLinearGradient(0, base - 40, 0, H); bois.addColorStop(0, "#c98a45"); bois.addColorStop(.25, "#9b6330"); bois.addColorStop(1, "#3a2410"); ctx.fillStyle = bois; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(40,20,5,.35)"; ctx.lineWidth = 2;
+  for (let u = Math.floor(debut); u <= fin; u += .5) { const xx = x(u); ctx.beginPath(); ctx.moveTo(xx, y(u) + 6); ctx.lineTo(xx - 10, H); ctx.stroke(); }
+  ctx.restore();
+  // la ligne du sol, couleur de la pente
+  ctx.lineWidth = 6; ctx.lineCap = "round";
+  for (let u = debut; u < fin; u += .25) { const p = pente(u + .125); ctx.strokeStyle = p > .015 ? "#ffb02e" : p < -.008 ? "#4fd1e8" : "#f3efe6"; ctx.beginPath(); ctx.moveTo(x(u), y(u)); ctx.lineTo(x(u + .25) + .5, y(u + .25)); ctx.stroke(); }
+  // au-delà des 10 s : le noir, une ligne de points qui s'éteint, et un « ? »
+  const xf = x(fin), yf = y(fin), noir = ctx.createLinearGradient(xf - 60, 0, W, 0); noir.addColorStop(0, "rgba(5,6,12,0)"); noir.addColorStop(.25, "rgba(5,6,12,.92)"); noir.addColorStop(1, "rgba(5,6,12,1)");
+  ctx.fillStyle = noir; ctx.fillRect(xf - 60, 0, W - xf + 60, H);
+  ctx.fillStyle = "rgba(243,239,230,.35)"; for (let xx = xf + 12; xx < W - 10; xx += 16) ctx.fillRect(xx, yf - 2, 6, 4);
+  ctx.font = "800 54px 'Barlow Condensed'"; ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.textAlign = "center"; ctx.fillText("?", (xf + W) / 2, yf - 26);
+  // la lumière du ballon sur les 10 s devant
+  const lum = ctx.createRadialGradient(x0 + W * .18, y(t + 3) - 30, 10, x0 + W * .18, y(t + 3) - 30, W * .38); lum.addColorStop(0, "rgba(255,214,140,.13)"); lum.addColorStop(1, "rgba(255,214,140,0)");
+  ctx.fillStyle = lum; ctx.fillRect(0, 0, xf, H);
+  // un panier de basket au sommet de chaque côte : le passer en pédalant, c'est marquer
+  for (const c of ROUTE.cols) {
+    if (c.t1 < debut - 1 || c.t1 > fin) continue;
+    const xx = x(c.t1), yy = y(c.t1), fait = PANIERS.faits.has(ROUTE.cols.indexOf(c));
+    ctx.strokeStyle = "#cfd3e6"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(xx + 14, yy); ctx.lineTo(xx + 14, yy - 92); ctx.lineTo(xx + 2, yy - 92); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fillRect(xx - 2, yy - 116, 6, 40);
+    ctx.strokeStyle = fait ? "#ffb02e" : "#ff6a2a"; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(xx - 18, yy - 86, 17, 4, 0, 0, 7); ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = 1.5;
+    for (let i = 0; i <= 4; i++) { const a = xx - 33 + i * 7.5; ctx.beginPath(); ctx.moveTo(a, yy - 85); ctx.lineTo(xx - 18 + (a - xx + 18) * .55, yy - 62); ctx.stroke(); }
+    ctx.font = "800 17px 'Barlow Condensed'"; ctx.textAlign = "center"; ctx.fillStyle = c.gmax >= .05 ? "#ffb02e" : "#cfd3e6"; ctx.fillText(c.gmax >= .05 ? "+3" : "+2", xx - 18, yy - 128); ctx.textAlign = "left";
+  }
+  // les panneaux, à leur moment (seulement dans la partie éclairée)
+  ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = "800 22px 'Barlow Condensed'";
+  let rangee = [];
+  for (const g of ROUTE.tags) {
+    if (g.t < t - 1.5 || g.t > fin) continue;   // un panneau dépassé disparaît
+    const xx = x(g.t), yy = y(g.t), coul = g.k === "recup" ? "#4fd1e8" : g.k === "mvp" ? "#f3c552" : g.k === "col" ? "#ff5a5f" : "#ffb02e";
+    const txt = g.txt.toUpperCase(), w = ctx.measureText(txt).width + 22; let r = rangee.findIndex(f => f < xx); if (r < 0) r = rangee.length; rangee[r] = xx + w + 8;
+    const py = 112 + 40 * Math.min(r, 2);   // sous la pente affichée en haut à gauche
+    const lx = Math.min(xx, W - 206 - w);     // jamais sous l'horloge des tirs
+    ctx.strokeStyle = coul; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(xx, yy - 6); ctx.lineTo(xx, py + 14); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(11,13,24,.92)"; ctx.beginPath(); ctx.moveTo(lx + 8, py - 16); ctx.lineTo(lx + w, py - 16); ctx.lineTo(lx + w, py + 8); ctx.lineTo(lx + w - 8, py + 16); ctx.lineTo(lx, py + 16); ctx.lineTo(lx, py - 8); ctx.fill();
+    ctx.fillStyle = coul; ctx.fillRect(lx, py - 16, 4, 32); ctx.fillText(txt, lx + 13, py + 1);
+  }
+  // le ballon : il roule à ta vitesse
+  const yb = y(t), R = 26; rotBallon += V.v * dt / (R / 9);
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.ellipse(x0, yb + 2, R * .9, 5, 0, 0, 7); ctx.fill();
+  if (V.v > 7) { ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { const ly = yb - R - 14 + i * 12, l = 18 + (V.v - 7) * 4 + i * 6; ctx.beginPath(); ctx.moveTo(x0 - R - 8, ly); ctx.lineTo(x0 - R - 8 - l, ly); ctx.stroke(); } }
+  ctx.save(); ctx.translate(x0, yb - R); ctx.rotate(rotBallon);
+  const bal = ctx.createRadialGradient(-8, -10, 4, 0, 0, R); bal.addColorStop(0, "#ffa04a"); bal.addColorStop(1, "#c4511b"); ctx.fillStyle = bal; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#2a1206"; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(-R, 0); ctx.lineTo(R, 0); ctx.moveTo(0, -R); ctx.lineTo(0, R); ctx.stroke();
+  ctx.beginPath(); ctx.arc(-R * 1.2, 0, R * .85, -.75, .75); ctx.stroke(); ctx.beginPath(); ctx.arc(R * 1.2, 0, R * .85, Math.PI - .75, Math.PI + .75); ctx.stroke();
+  ctx.restore();
+  // la pente sous le ballon (en haut à gauche)
+  const p = pente(t) * 100, txtP = Math.abs(p) < .8 ? "PLAT" : (p > 0 ? "▲ " : "▼ ") + Math.abs(p).toFixed(0) + " %";
+  ctx.font = "900 44px Doto"; ctx.textBaseline = "top"; ctx.fillStyle = p > 1.5 ? "#ffb02e" : p < -1 ? "#4fd1e8" : "#f3efe6"; ctx.fillText(txtP, 14, 10);
+  if (!T.joue && N.ch.length) { ctx.font = "800 26px 'Barlow Condensed'"; ctx.fillStyle = "#f3efe6"; ctx.fillText("⏸ VIDÉO EN PAUSE", 14, 62); }
+  horlogeDesTirs(t, W);
+  // un panier : « SWISH ! » qui monte du ballon
+  if (PANIERS.anim) {
+    const a = (performance.now() - PANIERS.anim.t0) / 1800;
+    if (a >= 1) PANIERS.anim = null;
+    else { ctx.globalAlpha = 1 - a; ctx.font = "900 46px 'Barlow Condensed'"; ctx.textAlign = "center"; ctx.fillStyle = "#ffb02e"; ctx.fillText(`SWISH ! +${PANIERS.anim.v}`, x0, yb - R * 2 - 30 - a * 70); ctx.globalAlpha = 1; ctx.textAlign = "left"; }
+  }
+}
+/* l'horloge des tirs (en haut à droite) : le compte à rebours jusqu'au prochain changement de route, comme les 24 secondes d'une arène */
+function horlogeDesTirs(t, W) {
+  let quand = null, vers = 0, quoi = "";
+  const g0 = pente(t);
+  for (const g of ROUTE.tags) if (g.t > t + .3 && g.t <= t + 10) { quand = g.t; quoi = g.txt; vers = pente(g.t + 4); break; }
+  for (let u = t + .5; u <= t + 10; u += .5) { const v = pente(u); if (Math.abs(v - g0) > .018) { if (quand === null || u < quand - 1) { quand = u; vers = pente(u + 3); quoi = Math.abs(vers) < .008 ? "Replat" : vers > g0 ? (vers > .045 ? "Ça grimpe" : "Ça monte") : vers < -.008 ? "Ça descend" : "Ça se calme"; } break; } }
+  const bx = W - 196, by = 10;
+  ctx.fillStyle = "#000"; ctx.fillRect(bx, by, 182, 104); ctx.strokeStyle = "#3a2a10"; ctx.lineWidth = 3; ctx.strokeRect(bx, by, 182, 104);
+  const s = quand === null ? null : Math.max(0, Math.ceil(quand - t)), urgent = s !== null && s <= 3;
+  ctx.textAlign = "center"; ctx.font = "900 62px Doto"; ctx.fillStyle = s === null ? "#3d2a08" : urgent && Math.floor(performance.now() / 250) % 2 ? "#ff3b4e" : "#ffb02e";
+  ctx.fillText(s === null ? "--" : String(s).padStart(2, "0"), bx + 56, by + 14);
+  ctx.font = "800 22px 'Barlow Condensed'"; ctx.fillStyle = vers > .015 ? "#ffb02e" : vers < -.008 ? "#4fd1e8" : "#f3efe6";
+  ctx.fillText(s === null ? "" : (vers > .008 ? "▲ " : vers < -.008 ? "▼ " : "▬ ") + Math.abs(Math.round(vers * 100)) + " %", bx + 140, by + 34);
+  ctx.font = "700 17px 'Barlow Condensed'"; ctx.fillStyle = "#a3a8c3"; ctx.fillText((s === null ? "Route dégagée" : quoi).toUpperCase().slice(0, 20), bx + 91, by + 80);
+  ctx.textAlign = "left";
+}
+
+/* ================= le vélo : le câble de l'écran du vélo (même physique que la Red Zone et Pathetico) ================= */
+const DEV = [1.73, 2.17, 2.65, 3.18, 3.75, 4.38, 5.08, 5.88, 6.8, 7.9, 9.35, 11.3, 13.8, 16, 18.5], NV = DEV.length, MASSE = 85;
+const tableNiveau = n => .040 + .00482 * n;
+const forceRoute = (v, p) => MASSE * 9.81 / Math.sqrt(1 + p * p) * (p + .005) + .5 * 1.2 * .32 * v * v;
+const V = {s: 0, v: 0, b: 4, pw: 0, pc: 0, pref: 120, tPed: 0, t: 0, actif: 0, lance: false, coeur: 0, toursFin: 0, cadSomme: 0, debut: null};
+const CABLE = {es: null, vu: 0, tours: null, tTour: 0, periode: null, arret: true, cad: 0, pilote: false, seance: false, niveau: 1, accepte: null, enCours: false, prochain: 0, dernier: -1e9, hist: []};
+const FAUX = DEMO || Q.has("faux") ? +(Q.get("faux") || 80) : 0;
+const DELAI_VELO = 1.5;   // le vélo met ~1,5 s à durcir (banc du 30/11) : on lui demande la pente qui arrive
+function cadence() {
+  if (FAUX) return FAUX;
+  if (!(CABLE.vu && performance.now() - CABLE.vu < 2500) || CABLE.arret) return 0;
+  return CABLE.cad > 15 ? CABLE.cad : CABLE.periode ? 60 / CABLE.periode : 50;
+}
+function trameD1(m) {
+  const ici = performance.now(), intervalle = ici - CABLE.vu;
+  if (intervalle >= 2500) { CABLE.tours = null; CABLE.periode = null; CABLE.hist = []; CABLE.arret = true; }
+  CABLE.vu = ici; if (m.cad !== undefined) CABLE.cad = m.cad; if (m.coeur > 0) V.coeur = m.coeur;
+  if (CABLE.tours === null) { CABLE.tours = m.tours; CABLE.tTour = ici; return; }
+  const dn = m.tours - CABLE.tours;
+  if (dn < 0 || dn > 20) { CABLE.tours = m.tours; CABLE.tTour = ici; CABLE.periode = null; CABLE.hist = []; CABLE.arret = true; return; }
+  if (dn > 0) {
+    V.toursFin += dn; CABLE.hist.push([ici, m.tours]); while (CABLE.hist.length > 5) CABLE.hist.shift();
+    const a = CABLE.hist[0], b = CABLE.hist[CABLE.hist.length - 1];
+    if (!CABLE.arret && b[1] > a[1]) { const per = (b[0] - a[0]) / 1000 / (b[1] - a[1]); if (per > .2 && per < 5) CABLE.periode = per; }
+    CABLE.tours = m.tours; CABLE.tTour = ici;
+    if (CABLE.arret) { CABLE.arret = false; CABLE.periode = null; CABLE.hist = [[ici, m.tours]]; }
+    return;
+  }
+  const d = (ici - CABLE.tTour) / 1000, seuil = Math.max(1.2, 1.5 * (CABLE.periode || 1), CABLE.cad > 0 ? 1.5 * 60 / CABLE.cad : 0);
+  if (!CABLE.arret && (m.cad === 0 || (CABLE.cad >= 65 && intervalle / 1000 >= 60 / CABLE.cad + .05) || d > seuil)) CABLE.arret = true;
+}
+function brancherCable() {
+  if (FAUX || CABLE.es || typeof EventSource === "undefined") return;
+  const es = CABLE.es = new EventSource("http://127.0.0.1:8781/flux");
+  es.onerror = () => { CABLE.pilote = false; CABLE.accepte = null; if (es.readyState === 2) { es.close(); CABLE.es = null; setTimeout(brancherCable, 3000); } };
+  es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m.k === "pilote") { CABLE.pilote = m.version === 1 || m.version === 2; CABLE.seance = m.version === 2; }
+    else if (m.k === "d1") trameD1(m);
+    else if (m.k === "e8" && (m.b === 1 || m.b === 2)) changerRapport(m.b === 1 ? 1 : -1); };
+}
+function changerRapport(k) { V.b = clamp(V.b + k, 1, NV); majVelo(true); }
+async function envoyerNiveau(watts, cad) {
+  const c = CABLE, ici = performance.now();
+  const coef = cad > 15 ? watts / Math.pow(cad, 1.75) : 0, demande = clamp(1 + (coef - tableNiveau(1)) / (tableNiveau(2) - tableNiveau(1)), 1, 32);
+  const niveau = Math.abs(demande - c.niveau) < .65 ? c.niveau : clamp(Math.round(demande), cad > 15 ? Math.max(1, c.niveau - 8) : 1, c.niveau + 4);
+  if (FAUX) { c.niveau = niveau; return; }
+  if (!c.pilote || c.enCours || ici < c.prochain || (niveau === c.accepte && ici - c.dernier < 1800)) return;
+  c.enCours = true; const ctl = new AbortController(), minuteur = setTimeout(() => ctl.abort(), 1800); let rate = false;
+  try { const r = await fetch("http://127.0.0.1:8781/niveau/" + niveau, {method: "POST", signal: ctl.signal}); if (r.status !== 204) throw Error(r.status); c.niveau = c.accepte = niveau; c.dernier = performance.now(); }
+  catch (e) { rate = true; } finally { clearTimeout(minuteur); c.prochain = performance.now() + (rate ? 650 : 500); c.enCours = false; }
+}
+setInterval(() => { if (CABLE.seance && CABLE.pilote && !FAUX) fetch("http://127.0.0.1:8781/seance", {method: "POST"}).catch(() => {}); }, 1500);
+function velo(dt) {   // jambesMaj de Pathetico (comme la Red Zone), la pente prise dans la vidéo
+  const t = maintenant(), cad = cadence(), b = V.b, dev = DEV[b - 1], v = V.v, vj = cad * dev / 60, p = pente(t), pv = pente(t + DELAI_VELO);
+  const watts = tableNiveau(CABLE.niveau) * Math.pow(cad, 1.75);
+  V.pw += (watts - V.pw) * clamp(dt / .7, 0, 1);
+  V.tPed = cad > 15 ? V.tPed + dt : 0;
+  const bande = Math.max(.12, .035 * v), acc = cad > 15 ? clamp((vj - v + bande) / bande, 0, 1) : 0;
+  if (cad > 15 && !V.lance) { V.lance = true; V.debut = Date.now(); }
+  V.v = V.lance ? clamp(v + (.97 * V.pw * acc / Math.max(v, 1.2) - forceRoute(v, p)) / MASSE * dt, 0, 25) : 0;
+  const prise = cad > 15 ? clamp((vj - .94 * v) / Math.max(.12, .06 * v), 0, 1) : 0, relance = clamp((vj - v) / Math.max(2, v), 0, 1);
+  if (acc > .9 && V.tPed > 5 && watts > 0) V.pref += (clamp(watts, 80, 350) - V.pref) * clamp(dt / 30, 0, 1);
+  const chargeRoute = Math.max(0, forceRoute(v, pv)) * vj, elan = v > 5 && forceRoute(v, pv) * v > V.pref;
+  const charge = elan ? Math.min(chargeRoute, V.pref) + Math.max(0, chargeRoute - V.pref) * clamp(relance / .18, 0, 1) : chargeRoute;
+  const descente = clamp(-pv / .035, 0, 1), couple = (b > 13 ? 24 + 4.5 * (b - 13) : 24 * clamp((dev - 7) / 6.8, 0, 1)) * descente;
+  let vise = prise * Math.max(charge + 18 * relance * vj, Math.max(10.1 + 1.05 * (b - 1), couple) * cad * 2 * Math.PI / 60);
+  const reserve = b < 14 ? 4 : b === 14 ? 2 : 0; if (reserve) vise -= descente * Math.max(0, vise - tableNiveau(32 - reserve) * Math.pow(cad, 1.75));
+  V.pc += (vise - V.pc) * (1 - Math.exp(-dt / (vise > V.pc ? .65 : .22)));
+  if (cad > 0 || V.v > 0) envoyerNiveau(V.pc, cad);
+  if (V.lance) { V.t += dt; if (cad > 15) { V.actif += dt; V.cadSomme += cad * dt; } }
+  V.s += V.v * dt;
+  if (FAUX) V.toursFin += cad / 60 * dt;
+}
+let rapportVu = 0;
+function majVelo(rapport) {
+  const cad = cadence();
+  $("vVit").textContent = nombre(V.v * 3.6, 1); $("vTemps").textContent = chrono(V.t); $("vDist").textContent = nombre(V.s / 1000, 2);
+  $("vCad").textContent = Math.round(cad); $("vW").textContent = Math.round(cad ? V.pw : 0); $("vRap").textContent = V.b; $("vRapSur").textContent = "/" + NV;
+  $("vCoeur").textContent = V.coeur > 0 ? V.coeur : "--";
+  if (rapport) rapportVu = performance.now();
+  $("vRap").parentNode.classList.toggle("chaud", performance.now() - rapportVu < 1200);
+}
+
+/* ================= la séance : enregistrée comme une sortie à vélo dans Pathetico (comme la Red Zone) ================= */
+function dateLocale(ms) { const d = new Date(ms), o = -d.getTimezoneOffset(), z = n => String(Math.floor(Math.abs(n))).padStart(2, "0"); return new Date(ms + o * 60000).toISOString().slice(0, 19) + (o < 0 ? "-" : "+") + z(o / 60) + ":" + z(o % 60); }
+function seance() {
+  if (!V.debut || V.t < 60) return null;
+  const duree = Math.round(V.t);
+  return {seance: {id: "nba-" + V.debut.toString(36), version: 1, machine: "velo", source: "capteur", debut: dateLocale(V.debut), fin: dateLocale(V.debut + duree * 1000),
+    duree_s: duree, actif_s: Math.round(V.actif), coups: Math.round(V.toursFin), cadence: V.actif ? Math.round(V.cadSomme / V.actif * 10) / 10 : 0,
+    capteur: V.coeur > 0 ? {coeur_moyen: V.coeur} : {}, estime: {distance: Math.round(V.s)}, saisi: {}, jeu: {mode: "nba", dist: Math.round(V.s), tours: 0, nuit: N.cle, paniers: PANIERS.n, points: PANIERS.pts}}};
+}
+setInterval(() => { const s = seance(); if (s && !DEMO) ecrire("nb_encours", s); }, 10000);
+async function envoyer(liste) {
+  const r = await fetch("/api/seance", {method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json"}, body: JSON.stringify(liste)});
+  const ack = r.ok && await r.json();
+  if (!ack || !Array.isArray(ack.ids) || !liste.every(x => ack.ids.includes(x.seance.id))) throw Error("non confirmé");
+}
+async function finir() {
+  const s = seance();
+  if (s && !DEMO) {
+    etat("J'enregistre ta sortie…");
+    try { await envoyer([s]); localStorage.removeItem("nb_encours"); etat(`Sortie enregistrée : ${chrono(V.t)} · ${nombre(V.s / 1000, 2)} km`); }
+    catch (e) { etat("Pas envoyée : elle partira la prochaine fois."); }
+    await new Promise(r => setTimeout(r, 1800));
+  }
+  if (ANDROID && ANDROID.fini) ANDROID.fini();
+}
+(async () => { const reste = lire("nb_encours", null); if (reste && !DEMO) try { await envoyer([reste]); localStorage.removeItem("nb_encours"); } catch (e) {} })();
+let finDemandee = 0;
+$("bFin").addEventListener("click", () => {
+  if (performance.now() - finDemandee > 3000) { finDemandee = performance.now(); $("bFin").textContent = "Sûr ? ■"; setTimeout(() => $("bFin").textContent = "■ Fin", 3000); return; }
+  $("bFin").textContent = "…"; finir();
+});
+$("bPause").addEventListener("click", pause);
+window.NB = {temps: recaler, finir, rapport: changerRapport, etat: t => etat(t)};   // appelé par le lanceur (NbaNuit.java)
+
+/* ================= la boucle ================= */
+let tPrec = performance.now(), tick = 0;
+function image(ici) {
+  const dt = Math.min(.25, (ici - tPrec) / 1000); tPrec = ici;
+  if (DEMO && T.joue) { T.pos += dt * T.x; T.at = ici; }
+  velo(dt); suivrePaniers(maintenant(), dt * (DEMO ? T.x : 1)); dessinerRoute(dt);
+  if ((tick += dt) > .25) { tick = 0; majVelo(false); dessinerTuiles(); $("bPause").textContent = T.joue ? "⏸ Pause" : "▶ Lecture"; }
+  requestAnimationFrame(image);
+}
+if (ANDROID) $("video").innerHTML = "<p>La vidéo s'ouvre ici…</p>"; else if (DEMO) $("video").innerHTML = "<p>Démo : pas de vidéo</p>";
+brancherCable(); chargerNuit(); requestAnimationFrame(image);
+</script>
+</body></html>

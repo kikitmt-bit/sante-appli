@@ -49,6 +49,8 @@ public class Lanceur extends Activity {
         tuile(videos,"Kodi",0xff255778,v->video("org.xbmc.kodi","Kodi"));
         tuile(videos,"YouTube Premium",0xff873746,v->video("org.smarttube.stable","SmartTube"));
         LinearLayout suite=rangee(tout);
+        nba=tuile(suite,"Résumé NBA",0xff1d428a,v->resumeNba(null));
+        nba.setEnabled(false); nba.setAlpha(.45f);
         tuile(suite,"Stremio",0xff534579,v->video("com.stremio.one","Stremio"));
         tuile(suite,"S0undTV",0xff654580,v->video("com.s0und.s0undtv","S0undTV"));
         section(tout,"Console");
@@ -121,6 +123,7 @@ public class Lanceur extends Activity {
 
     private void ouvrirVideo(Intent i) {
         if (RedZone.actif) { message.setText("Termine d'abord la Red Zone : tuile Red Zone NFL, puis « ■ Fin »."); return; }
+        if (NbaNuit.actif) { message.setText("Termine d'abord le résumé NBA : tuile Résumé NBA, puis « ■ Fin »."); return; }
         if (android.os.Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
             lecteur = i;
             try { startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -193,8 +196,38 @@ public class Lanceur extends Activity {
     private static final java.util.concurrent.atomic.AtomicBoolean modeEnCours = new java.util.concurrent.atomic.AtomicBoolean();
 
     @Override protected void onResume() {
-        super.onResume(); modeVelo(true, null);
+        super.onResume(); modeVelo(true, null); majNba();
         if (RedZone.actif && android.os.SystemClock.elapsedRealtime() - redZoneDemandee > 3000) startService(new Intent(this, RedZone.class).putExtra(RedZone.ACTION, RedZone.CACHER));   // le menu devant : la Red Zone se cache (la séance continue)
+    }
+
+    /* (8/12, Kiki) le résumé de la nuit NBA (NbaNuit) : la tuile est grisée tant que Nocturne n'a pas fini d'analyser la vidéo de la nuit
+       (« Résumé + », publié souvent en cours de matinée) ; elle s'allume dès qu'il est là, et dit « Reprendre » pendant une séance. */
+    private Button nba;
+    private String[] nuitNba;   // {vidéo, analysée, titre} de la nuit, lus sur le dépôt public de Nocturne
+    private String cleNba;
+    private long nbaLu;
+    private void majNba() {
+        if (NbaNuit.actif) { nba.setText("Reprendre le résumé NBA"); nba.setEnabled(true); nba.setAlpha(1f); return; }
+        final String cle = NbaNuit.cleNuit();
+        if (cle.equals(cleNba) && nuitNba != null && "1".equals(nuitNba[1])) { montrerNba(cle); return; }
+        if (android.os.SystemClock.elapsedRealtime() - nbaLu < 60000 && cle.equals(cleNba)) { montrerNba(cle); return; }
+        nbaLu = android.os.SystemClock.elapsedRealtime();
+        new Thread(() -> { String[] n = NbaNuit.lireNuit(cle); runOnUiThread(() -> { cleNba = cle; nuitNba = n; montrerNba(cle); }); }, "nba-nuit").start();
+    }
+    private void montrerNba(String cle) {
+        boolean pret = nuitNba != null && "1".equals(nuitNba[1]);
+        nba.setText(pret ? "Résumé NBA · " + NbaNuit.titre(cle).replace("nuit du ", "") : "Résumé NBA · pas encore là");
+        nba.setEnabled(pret); nba.setAlpha(pret ? 1f : .45f);
+    }
+    private void resumeNba(String essai) { resumeNba(essai, null); }
+    private void resumeNba(String essai, String nuit) {
+        Intent i = new Intent(this, NbaNuit.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (NbaNuit.actif) { startActivity(i); return; }   // la séance en cours repasse devant
+        if (!quitterModeVideo()) return;   // aussi : un seul pilote du câble à la fois (le bandeau s'arrête)
+        if (nuit != null) i.putExtra("nuit", nuit);
+        else if (nuitNba != null) i.putExtra("nuit", cleNba).putExtra("video", nuitNba[0]);
+        if (essai != null) i.putExtra("adresse", essai);
+        startActivity(i);
     }
 
     /* (7/12, Kiki) la Red Zone à vélo : Kodi, et par-dessus la page Red Zone de Pathetico (RedZone.java). Une deuxième fois : elle se remontre. */
@@ -202,6 +235,7 @@ public class Lanceur extends Activity {
     private void redZone(String essai) {
         redZoneDemandee = android.os.SystemClock.elapsedRealtime();
         if (Bandeau.enSeance) { message.setText("Termine la séance vidéo depuis la pastille avant la Red Zone."); return; }
+        if (NbaNuit.actif) { message.setText("Termine d'abord le résumé NBA : tuile Résumé NBA, puis « ■ Fin »."); return; }
         if (android.os.Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
             message.setText("Autorise d'abord Menu perso à apparaître par-dessus les autres applications.");
             try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException e) {}
@@ -258,6 +292,7 @@ public class Lanceur extends Activity {
 
     private boolean quitterModeVideo() {
         if (Bandeau.enSeance) { message.setText("Termine la séance vidéo depuis la pastille avant de changer de mode."); return false; }
+        if (NbaNuit.actif) { message.setText("Termine d'abord le résumé NBA : tuile Résumé NBA, puis « ■ Fin »."); return false; }
         if (RedZone.actif) { message.setText("Termine d'abord la Red Zone : tuile Red Zone NFL, puis « ■ Fin »."); return false; }
         stopService(new Intent(this, Bandeau.class)); return true;
     }
@@ -279,6 +314,10 @@ public class Lanceur extends Activity {
         if ("redzone".equals(u.getHost())) {   // la tuile Red Zone NFL, ou un essai depuis le PC (?adresse=http://localhost:8780/redzone/?demo=1)
             setIntent(new Intent()); String essai = u.getQueryParameter("adresse");
             redZone(essai != null && essai.startsWith("http://localhost:") ? essai : null); return;
+        }
+        if ("nba".equals(u.getHost())) {   // essai depuis le PC : pathetico-velo://nba?nuit=20261206&adresse=http://localhost:8780/nba/
+            setIntent(new Intent()); String essai = u.getQueryParameter("adresse");
+            resumeNba(essai != null && essai.startsWith("http://localhost:") ? essai : null, u.getQueryParameter("nuit")); return;
         }
         if ("menu".equals(u.getHost()) && (u.getPath() == null || u.getPath().isEmpty() || "/".equals(u.getPath()))) {
             setIntent(new Intent()); new Thread(Pip::fermerJeux, "fermer-jeu").start(); return;   // « ← Menu perso » du jeu : on le quitte, comme avant
@@ -389,13 +428,13 @@ public class Lanceur extends Activity {
         TextView titre=new TextView(this); titre.setText(nom); titre.setTextSize(21);
         titre.setTextColor(Color.WHITE); titre.setPadding(dp(5),dp(7),0,dp(3)); parent.addView(titre);
     }
-    private void tuile(LinearLayout ligne,String nom,int couleur,View.OnClickListener action){
+    private Button tuile(LinearLayout ligne,String nom,int couleur,View.OnClickListener action){
         Button b=new Button(this); b.setText(nom); b.setAllCaps(false); b.setTextSize(17); b.setTextColor(Color.WHITE);
         android.graphics.drawable.GradientDrawable fond=new android.graphics.drawable.GradientDrawable();
         fond.setColor(couleur); fond.setCornerRadius(dp(12));
         b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x55ffffff),fond,null));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1); p.setMargins(dp(4),dp(3),dp(4),dp(3));
-        b.setMinHeight(dp(52)); ligne.addView(b,p); b.setOnClickListener(action);
+        b.setMinHeight(dp(52)); ligne.addView(b,p); b.setOnClickListener(action); return b;
     }
     private void video(String paquet,String nom){
         Intent i=getPackageManager().getLaunchIntentForPackage(paquet);

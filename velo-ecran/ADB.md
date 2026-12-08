@@ -103,3 +103,23 @@ fermer s'il gêne (`am force-stop com.iconsole.tft`).
   `adb shell am start -a android.intent.action.VIEW -d "'pathetico-velo://redzone?adresse=http%3A%2F%2Flocalhost%3A8780%2Fredzone%2F%3Fdemo%3D1'"`
   (`?demo=1` : faux matchs, faux joueurs ; sans : vrais scores, et le résumé local `riviere/outils/redzone-essai.json`, jamais dans le
   dépôt). Mesuré le 7/12 : transparente par-dessus Kodi, reliée au câble, ~180 Mo pour le lanceur.
+
+## Le résumé de la nuit NBA à vélo (8/12, Kiki)
+- **Tuile « Résumé NBA »** du Menu perso (rangée de Stremio) : grisée (« pas encore là ») tant que Nocturne n'a pas fini d'analyser la vidéo
+  de la nuit (`fait` de `v2/nuit/<nuit>.json`, dépôt public bada-bing-nba, branche data ; nuit = date de New York d'hier) ; elle s'allume
+  dès que c'est fait (relu à chaque retour au menu, une fois par minute au plus), et dit « Reprendre le résumé NBA » pendant une séance.
+- **`NbaNuit.java`** : la page `https://pathetico.pages.dev/nba/?nuit=…` (`riviere/nba/index.html`) en plein écran, puis SmartTube sur la
+  vidéo (`VIEW https://www.youtube.com/watch?v=…&t=…s`, reprise où on l'avait laissée), réduite en petite fenêtre **360,0 → 1560,675**
+  (1200 × 675, `Pip.reduire/placer(paquet, NbaNuit.FENETRE)`), replacée à chaque retour devant. La vidéo n'est lancée qu'une fois la page
+  de Pathetico chargée (jamais pendant la connexion d'Access, qu'elle cacherait).
+- **La position de la vidéo** : la session multimédia de SmartTube (`MediaSessionManager`), permise par l'écouteur de notifications vide
+  `Ecoute.java`, que le lanceur s'autorise lui-même (`su cmd notification allow_listener com.boqun.aircast/fr.kiki.pathetico.lanceur.Ecoute`) ;
+  repli : `dumpsys media_session` (position + (maintenant − updated) × speed). Envoyée deux fois par seconde à la page (`NB.temps(s, joue)`).
+  La page commande la vidéo par `Android.aller(s)` (seekTo), `Android.lecture(bool)` (play/pause ; repli : touches 126 et 127), `Android.fini()`.
+- **Fin** : « ■ Fin » de la page (deux touchers) enregistre la sortie (`/api/seance`, `jeu.mode: "nba"`, paniers marqués), ferme la petite
+  fenêtre (`am stack remove`) et revient au Menu perso. La touche retour ne fait rien. Un seul pilote du câble : le bandeau s'arrête avant.
+- **Essai depuis le PC** : `adb reverse tcp:8780 tcp:<port du serveur riviere>`, puis
+  `adb shell "am start -a android.intent.action.VIEW -d 'pathetico-velo://nba?nuit=20261206&adresse=http://localhost:8780/nba/'"`.
+  Sur le PC seul : `/nba/?nuit=20261206` (le lecteur YouTube dans le trou) ou `&demo=1&t=60&x=4` (sans vidéo, faux vélo).
+- Essayé le 8/12 sur le vélo (nuit du 6 au 7) : fenêtre en place, page synchronisée, saut à un chapitre, pause et fin qui marchent. Pas
+  encore une vraie séance en pédalant.

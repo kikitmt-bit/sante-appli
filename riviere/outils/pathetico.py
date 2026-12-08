@@ -61,6 +61,8 @@ def fabriquer(dossier=RACINE / "riviere" / "cloudflare" / "dist"):
     (d / "velo-video.html").write_bytes((RACINE / "riviere/outils/velo-video.html").read_bytes())
     (d / "redzone").mkdir(exist_ok=True)
     (d / "redzone" / "index.html").write_bytes((RACINE / "riviere/redzone/index.html").read_bytes())   # (7/12) la Red Zone à vélo, posée par-dessus Kodi
+    (d / "nba").mkdir(exist_ok=True)
+    (d / "nba" / "index.html").write_bytes((RACINE / "riviere/nba/index.html").read_bytes())   # (8/12) le résumé de la nuit NBA à vélo, autour de SmartTube
     html = riviere_page.page({"lien": None, "kiki": False, "params": {}, "records": {}, "dernieres": {}, "dresseur": {}}, fusion=True, planches_a_part=d)
     html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + NOINDEX, 1)
     i = html.rindex(DEBUT_JEU)  # le dernier script : les données et tout le code du jeu
