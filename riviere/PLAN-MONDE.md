@@ -168,6 +168,49 @@ recalculées 30 fois par seconde.)
    images/s tenues et < 1 % en retard sur un tour chaud** ;
 8. `budget.py` sur le vrai jeu, deux tours chauds sur le vélo, `inspecter.py`, la douane, puis seulement montrer à Kiki.
 
+**Phase 1, étapes 1 et 2 faites (8/12)** :
+1. **La page du vélo à part** : `page.page(..., velo=True)` (serveur d'essai : `?jeu=velo`, circuit `velo-quais` par défaut). Le vélo
+   prend les fichiers du dossier `riviere/moteur_velo/` à la place de ceux de `moteur/` qui ont le même nom (aujourd'hui `rendu.js`,
+   `forme.js`, `terrain.js`, `zone_dessin.js`, `immobile.js`), plus les siens (`cuisson.js`, juste après `immobile.js` :
+   `VELO_EN_PLUS` de `page.py`). Interdit d'y copier un fichier que le moteur sans dessin relit (outils, zone, piste, plan, zone_plan,
+   zone_rame, champ : `page.py` refuse). Le rameur, le marcheur et le jeu en ligne (`pathetico.py`) n'ont pas changé : **le jeu en
+   ligne ne prend pas encore la page du vélo** (à décider avec Kiki quand on publiera).
+2. **La lumière cuite** (`moteur_velo/cuisson.js`, `?cuit=0` = l'ancien rendu pour comparer) : à la fin du chargement (étape
+   « immobile »), avant de figer le monde :
+   - **la grille des ombres** : une grille tournée vers le soleil, des cases de 75 cm (`?cuit_case=`), sur la piste et 70 m autour ;
+     chaque case note de quelle hauteur à quelle hauteur quelque chose y bouche le soleil (maisons, arbres, ponts, murs, forêt :
+     `FAIT_OMBRE`), puis un seul balayage depuis le soleil en tire, pour chaque case, la tranche de hauteur qui est à l'ombre ; gardée
+     comme une petite image (2,6 millions de cases) ;
+   - **chaque sommet du monde fixe** (formes, sol de la ville, terrain) reçoit deux couleurs déjà éclairées, au soleil et à l'ombre :
+     le ciel (plus clair vers le haut), le rebond chaud du sol, le soleil doré de la fin d'après-midi (32°, 18° de haut), le creux au
+     pied des murs et des objets posés ; le sol de la ville prend ses couleurs dans le même hasard doux que son shader (sans le grain fin,
+     plus petit qu'un sommet) ; le bord ondulé des chemins de terre est gardé par sommet (`aBord`) ;
+   - **en jeu**, un seul matériau (`MAT_CUIT`) : près de la caméra (moins de 45 à 70 m), chaque pixel relit l'ombre dans l'image
+     (bords nets, même au milieu d'un grand triangle) ; plus loin, l'ombre du sommet ; la brume par sommet. Ni contour, ni monde en 540,
+     ni passe du héros : **le monde est dessiné à la pleine finesse de l'écran (1920 × 1080)**, le coureur avec lui. Plus d'ombres
+     « en galette » sous les objets (`ombre()` de forme.js ne fait rien). Aucun sinus, rien au hasard d'une image à l'autre.
+   - **La fluidité** (à l'arrêt, sans plafond, au bois de la Garenne, l'endroit le plus lourd) : 34 à 36 images/s, l'ancien rendu 33 à 35
+     (en 960 × 540 avec contour) : la pleine finesse ne coûte rien de plus. La première version de l'ombre au pixel en coûtait 13 ms
+     (27 images/s) : refaite plus légère (`CUIT_FS`). Pas encore mesurée sur un tour entier (étape 8).
+   - Pas encore : le ciel, l'eau et l'étalonnage de `/monde/essais/` (étape 4) ; l'eau, la piste et ce qui bouge gardent leurs
+     matériaux d'avant ; le coureur n'a pas d'ombre portée (comme depuis le lot 2e).
+
+**Le chargement sur le vélo, mesuré le 8/12** (« La boucle des Quais », le vrai menu, monde construit derrière, secondes) :
+
+| | Terrain | Ville (plan) | Décor | Immobile (dont cuisson) | Envoi | **Total** |
+|---|---|---|---|---|---|---|
+| Sans lumière cuite, 1er chargement | 12,7 | 6,8 | 13,2 | 2,9 | 1,0 | **37,0** |
+| Sans lumière cuite, ensuite | 1,3 | 9,2 | 13,8 | 2,8 | 0,9 | **30,2** |
+| Avec, 1er chargement | 12,7 | 6,8 | 12,5 | 7,1 (4,4) | 0,9 | **40,3** |
+| Avec, ensuite | 1,4 | 9,1 | 13,5 | 7,0 (4,1) | 0,8 | **34,0** |
+
+La cuisson coûte ~4 s sur le vélo : la grille des ombres 1,6 à 1,7 s (4 millions de points posés), le sol sous la grille 0,2 s, le
+balayage 0,5 s, les 913 000 sommets 1,9 s (sur le PC : 0,9 s en tout). « Ensuite » = le terrain relu dans le cache de l'appareil (il
+ne sert que si l'adresse est la même). **Les 30 s ne sont pas tenus (34 s)**, mais la lumière cuite n'en est pas la cause principale :
+le décor (13 à 14 s) et la ville (7 à 9 s) d'aujourd'hui pèsent le plus, et ce sont eux que les étapes 5 et 6 refont. Pistes si besoin :
+la cuisson des sommets dans un fil à part (Web Worker), la grille à 1 m au loin, garder le monde cuit d'un jour à l'autre sur l'appareil.
+Un des quatre premiers chargements a pris 68 s (le premier après le changement de page ; cause pas trouvée) : à surveiller.
+
 ### Phase 2 — Le kit et les grands moments, avec une vitrine (Opus 5.5, effort très élevé)
 Les pièces d'architecture (styles de ville : le bourg de pierre, les galeries en fer, le port…), les lieux qui font une ville (place,
 marché, église, café, pont), la campagne (champs, haies, vergers, ferme, grand arbre), et les grands moments (le belvédère, l'escalier,
@@ -187,3 +230,6 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
 - 8/12 : phase 0b faite (mesures, budget, `budget.py`, choix technique). Kiki a validé le choix technique et dit « Oui, phase 1 » ; 
   8/12 (soir) : Kiki décide de séparer le jeu de vélo des autres et accepte le plan court revu (ci-dessus), en effort « extra » ;
   il reprend dans une nouvelle conversation (« Pathetico monde : phase 1 »). Branche `pathetico-monde`, pas dans `main`, rien en ligne.
+- 8/12 (phase 1) : étapes 1 et 2 faites (la page du vélo à part, la lumière cuite sur `velo-quais`, le chargement mesuré : 34 s
+  ensuite, 40 s la première fois, dont ~4 s de cuisson). **Arrêt pour montrer à Kiki** (images avant / après prises sur l'écran du
+  vélo : `riviere/outils/planches/monde-1-cuit-*.jpg`, hors dépôt). Ensuite : l'étape 3 (nuages et eau « en aplats », Kiki choisit).
