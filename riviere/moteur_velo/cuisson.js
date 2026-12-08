@@ -19,7 +19,11 @@ const FAIT_OMBRE = /^(decor|decor-abri|decor-net|foret|ponts|tunnels|plan-mur|cr
    sommet, le bas et le haut de la tranche lus par un seul produit (uOk), un bord en ligne droite au lieu d'une courbe. Avec des courbes et
    le décodage dans le pixel : 27 images/s au bois de la Garenne sans plafond ; ainsi : 34 à 36 (l'ancien rendu : 33 à 35, sans l'ombre au pixel : 41). */
 const CUIT_U = Object.assign({uOmbre: {value: null}, uOm: {value: new THREE.Vector4()}, uOg: {value: new THREE.Vector4()}, uOh: {value: new THREE.Vector2()}, uOk: {value: new THREE.Vector2()}}, COMMUNS, EFFETS.vent ? VENT_U : null);
-const CUIT_PX = +(PARAMS.get("cuit_px") || 45);   // jusqu'où (m) chaque pixel relit l'ombre exacte (au-delà : celle des sommets)
+const CUIT_PX = +(PARAMS.get("cuit_px") || 45);
+/* (9/12, alléger) l'ombre relue au pixel seulement là où elle peut changer : à la cuisson, chaque triangle regarde les cases de l'image d'ombre
+   qu'il touche ; toutes au soleil (ou toutes à l'ombre franche) à sa hauteur : son ombre « de loin », celle des sommets, est déjà la bonne, le pixel
+   ne relit rien. Un triangle à cheval sur un bord d'ombre (et ce que le vent fait bouger) la relit comme avant : l'image est la même. ?ombre_tri=0 */
+const OMBRE_TRI = PARAMS.get("ombre_tri") !== "0";   // jusqu'où (m) chaque pixel relit l'ombre exacte (au-delà : celle des sommets)
 /* (8/12, phase 1, étape 6 : à l'essai, ?sol=aplats ; Kiki choisit sur images) LES MATIÈRES DU SOL « EN APLATS », dans l'esprit de l'eau et des
    nuages qu'il a choisis : l'herbe, la terre, la chaussée et le trottoir reçoivent des taches nettes de 2 ou 3 tons (une tache plus claire et plus
    jaune, une plus sombre et plus bleue pour l'herbe ; plus discrètes pour la chaussée et le trottoir), bords francs lissés sur un pixel (aa) ;
@@ -82,7 +86,7 @@ const SOL_APLATS_GLSL = SOL_PIXELS ? `uniform sampler2D uSolT; varying vec4 vM; 
 /* (étape 4) l'étalonnage de la scène d'essai est appliqué au sommet (etalGA de rendu.js) : vO et vS sortent déjà étalonnés. */
 const ETAL_CUIT = PARAMS.get("etal_cuit") === "0" ? "" : "etalGA";   // (mesure) ?etal_cuit=0 : le monde cuit sans l'étalonnage
 const CUIT_VS = `${VENT_VS} attribute vec4 aOmbre, aSoleil; uniform vec3 uBrume, uSolB, uLueurB; uniform float uB0, uB1, uSombre, uLK; uniform vec4 uOm, uOg; uniform vec2 uOh;
-  varying vec3 vO, vS; varying float vSh, vP, vY; varying vec2 vG;
+  varying vec3 vO, vS; varying float vSh, vP, vY, vE; varying vec2 vG;
   #ifdef BORD
   attribute vec2 aBord; varying vec2 vB;
   #endif
@@ -98,14 +102,14 @@ const CUIT_VS = `${VENT_VS} attribute vec4 aOmbre, aSoleil; uniform vec3 uBrume,
   #endif
     vec4 w = modelMatrix * vec4(position, 1.); ${VENT_VS_MAIN} vec4 mv = viewMatrix * w; float f = smoothstep(uB0, uB1, -mv.z); vec3 b = brumeDir(w.xyz - cameraPosition);   // (grand air) la brume dorée vers le soleil, pleine là où le monde s'arrête
     vO = ${ETAL_CUIT}(mix(aOmbre.rgb * uSombre, b, f)); vS = ${ETAL_CUIT}(mix(aSoleil.rgb * uSombre, b, f)); vSh = aOmbre.a; ${CUIT_PX > 0 ? `vP = 1. - smoothstep(${CUIT_PX.toFixed(1)}, ${(CUIT_PX * 1.55).toFixed(1)}, -mv.z);` : "vP = 0.;"}
-    vG = vec2((w.x * uOm.x + w.z * uOm.y - uOm.z) * uOg.x + aSoleil.a * .75 - .5, (w.z * uOm.x - w.x * uOm.y - uOm.w) * uOg.x - .5); vY = (w.y + .25 - uOh.x) * 2.7778;
+    float aS = floor(aSoleil.a * 3. + .5); vE = ${OMBRE_TRI ? "mod(aS, 2.)" : "1."}; vG = vec2((w.x * uOm.x + w.z * uOm.y - uOm.z) * uOg.x + step(1.5, aS) * .75 - .5, (w.z * uOm.x - w.x * uOm.y - uOm.w) * uOg.x - .5); vY = (w.y + .25 - uOh.x) * 2.7778;
   #ifdef SOL
     vW = vec4(w.xyz, -mv.z);
     { vec3 k = vS / max(max(vS.r, vS.g), max(vS.b, .001)); float h = clamp((k.g - k.r) * 10., 0., 1.) * clamp((k.g - k.b) * 4., 0., 1.), t = clamp((k.r - k.b - .25) * 5., 0., 1.) * (1. - h);
       vM = vec4(vec3(h, t, 1. - h - t) * aPlat, 0.); }
   #endif
     gl_Position = projectionMatrix * mv; float vg = vigSommet(gl_Position); vO *= vg; vS *= vg; }`;   // (le vignetage, au sommet : rendu.js)
-const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 uOg; uniform vec2 uOk; varying vec3 vO, vS; varying float vSh, vP, vY; varying vec2 vG;
+const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 uOg; uniform vec2 uOk; varying vec3 vO, vS; varying float vSh, vP, vY, vE; varying vec2 vG;
   #ifdef BORD
   varying vec2 vB;
   #endif
@@ -128,7 +132,7 @@ const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 u
   #endif` : "if (max(vB.x, vB.y) > .1) discard;"}
   #endif
     float sh = vSh;
-    if (vP > 0.) { vec2 i = floor(vG), f = vG - i, d = uOg.zy, c = (i.yx + .5) * d;
+    if (vP > 0. && vE > 0.) { vec2 i = floor(vG), f = vG - i, d = uOg.zy, c = (i.yx + .5) * d;
       float s = mix(mix(dans(c), dans(c + vec2(d.x, 0.)), f.y), mix(dans(c + vec2(0., d.y)), dans(c + d), f.y), f.x);
       sh = mix(sh, 1. - s, vP); }
     vec3 c = mix(vO, vS, sh);
@@ -293,6 +297,7 @@ function cuireMaille(o) {
   const S = SOLEIL, OM = new Uint8Array(n * 4), SO = new Uint8Array(n * 4), cs = CUISSON.cs || 1, B = _BASE;
   const PL = SOL_APLATS && (m === MAT_ZONE_PEINT || (zone && o.name !== "plan-mur") || o.name === "terrain" || o.name === "plan-herbe") ? new Uint8Array(n) : null;   // (sol en aplats) le « à plat » de chaque sommet
   let BO = null;
+  const C = CUISSON, TRI = OMBRE_TRI && C.IMG, AV = g.attributes.aVent && EFFETS.vent ? g.attributes.aVent : null, UU = TRI ? new Float32Array(n * 3) : null, DD = TRI ? new Uint8Array(n) : null;
   for (let i = 0; i < n; i++) {
     const x0 = A[i * 3], y0 = A[i * 3 + 1], z0 = A[i * 3 + 2];
     const x = e[0] * x0 + e[4] * y0 + e[8] * z0 + e[12], y = e[1] * x0 + e[5] * y0 + e[9] * z0 + e[13], z = e[2] * x0 + e[6] * y0 + e[10] * z0 + e[14];
@@ -312,8 +317,27 @@ function cuireMaille(o) {
     for (let c = 0; c < 3; c++) { const amb = (RB[c] + DC[c] * h) * ao, sol = SK[c] * d * ao;
       let v = B[c] * amb; OM[o4 + c] = (v <= .78 ? v : 1 - .22 * Math.exp(-(v - .78) / .22)) * 255 + .5;
       v = B[c] * (amb + sol); SO[o4 + c] = (v <= .78 ? v : 1 - .22 * Math.exp(-(v - .78) / .22)) * 255 + .5; }
-    OM[o4 + 3] = Math.round(sh * 255); SO[o4 + 3] = mur && d > 0 ? 255 : 0;
+    OM[o4 + 3] = Math.round(sh * 255); SO[o4 + 3] = mur && d > 0 ? 2 : 0;
+    if (TRI) { UU[i * 3] = (x * C.DX + z * C.DZ - C.u0) / C.cs + (mur && d > 0 ? .75 : 0) - .5; UU[i * 3 + 1] = (-x * C.DZ + z * C.DX - C.w0) / C.cs - .5; UU[i * 3 + 2] = y + .25; DD[i] = d > 0 ? 1 : 0; }
   }
+  // (9/12) les sommets des triangles où l'ombre peut changer (voir OMBRE_TRI) : bit 1 de aSoleil.a (0, 1, 2, 3 → × 85) ; sans OMBRE_TRI, partout
+  { const E = new Uint8Array(n); if (!TRI) E.fill(1); else { const I = g.index ? g.index.array : null, nt = I ? I.length : n, IM = C.IMG, VA = AV ? AV.array : null, VS = AV ? AV.itemSize : 0, NW = C.NW, NU = C.NU, h0 = C.h0, dh = C.dh;
+      for (let t = 0; t + 2 < nt; t += 3) { const a = I ? I[t] : t, b = I ? I[t + 1] : t + 1, c = I ? I[t + 2] : t + 2;
+        if (!(DD[a] | DD[b] | DD[c])) continue;   // tourné à l'opposé du soleil : l'ombre n'y change rien
+        // ce que le vent fait bouger : la case élargie de son plus grand balancement (2 × 1,18 × aVent.x de côté, 0,28 × aVent.x vers le bas : effets.js)
+        const v = VA ? Math.max(VA[a * VS], VA[b * VS], VA[c * VS], 0) : 0, mu = v * 2.36 / C.cs + .01;
+        const u0 = Math.floor(Math.min(UU[a * 3], UU[b * 3], UU[c * 3]) - mu), u1 = Math.floor(Math.max(UU[a * 3], UU[b * 3], UU[c * 3]) + mu) + 1;
+        const w0 = Math.floor(Math.min(UU[a * 3 + 1], UU[b * 3 + 1], UU[c * 3 + 1]) - mu), w1 = Math.floor(Math.max(UU[a * 3 + 1], UU[b * 3 + 1], UU[c * 3 + 1]) + mu) + 1;
+        const ya = Math.min(UU[a * 3 + 2], UU[b * 3 + 2], UU[c * 3 + 2]) - v * .29, yb = Math.max(UU[a * 3 + 2], UU[b * 3 + 2], UU[c * 3 + 2]);
+        let var_ = u0 < 0 || w0 < 0 || u1 >= NU || w1 >= NW || (u1 - u0) * (w1 - w0) > 4096, etat = -1;
+        for (let iu = u0; iu <= u1 && !var_; iu++) for (let iw = w0; iw <= w1; iw++) { const k = (iu * NW + iw) * 4, lo = h0 + (IM[k] * 256 + IM[k + 1]) * dh, hi = h0 + (IM[k + 2] * 256 + IM[k + 3]) * dh;
+          const e = hi < lo || yb < lo - .18 || ya > hi + .18 ? 0 : ya >= lo + .18 && yb <= hi - .18 ? 1 : 2;
+          if (e === 2 || (etat >= 0 && e !== etat)) { var_ = true; break; } etat = e; }
+        // l'ombre des sommets doit déjà valoir partout ce que donne l'image (un sommet tourné à l'opposé du soleil garde 1, même à l'ombre)
+        if (!var_ && etat >= 0) { const s = etat ? 0 : 255; if (OM[a * 4 + 3] !== s || OM[b * 4 + 3] !== s || OM[c * 4 + 3] !== s) var_ = true; }
+        if (var_) E[a] = E[b] = E[c] = 1; }
+      C.triVar = (C.triVar || 0) + E.reduce((s, v) => s + v, 0); C.triTot = (C.triTot || 0) + n; }
+    for (let i = 0; i < n; i++) SO[i * 4 + 3] = (SO[i * 4 + 3] + E[i]) * 85; }
   const h2 = new THREE.BufferGeometry(); h2.setAttribute("position", P); h2.setAttribute("aOmbre", new THREE.BufferAttribute(OM, 4, true)); h2.setAttribute("aSoleil", new THREE.BufferAttribute(SO, 4, true));
   if (g.attributes.aVent) h2.setAttribute("aVent", g.attributes.aVent);
   if (BO) h2.setAttribute("aBord", new THREE.BufferAttribute(BO, 2));

@@ -340,6 +340,21 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
     (viser ~36, soit ~5 ms de moins à ces deux endroits). Pistes : ce qu'il y a à l'écran au halage et au pont (les saules, l'eau qui
     remplit l'écran, le sol C de près), mesurées sur le PC morceau par morceau avant de revenir sur le vélo. Serveur d'essai sur une autre
     porte que 8780 (`PORT_PC=8790`, un ancien serveur occupait 8780) ; ensuite onglets fermés, Menu perso, `adb forward/reverse --remove-all`.
+  - **Alléger le halage et le pont (9/12, Kiki : « je te fais confiance », alléger d'abord)** : quatre économies, **même image** (comparée pixel
+    à pixel aux mêmes endroits ; seuls les bords des nuages bougent de moins d'un pixel), mesurées sur le PC en image doublée (3840 × 2160, pour
+    qu'il soit limité par ses pixels comme le vélo ; le PC à 1080 ne voit presque rien) :
+    - **le ciel cuit** (`CUIT_CIEL` de `moteur_velo/rendu.js`, `?ciel=calcul` : l'ancien) : le fond du ciel (dégradé, brume du bas, lueur et disque
+      du soleil) peint une fois par la carte graphique dans une image (2048 × 512, de −6° à 70°), la direction de chaque pixel venue des sommets
+      de la sphère : deux lectures par pixel au lieu d'atan, asin et deux puissances ; ciel seul : 2,4 → 1,7 ms ;
+    - **le ciel après le monde** (`CIEL_APRES`, `?ciel_apres=0`) : chaque matériau du monde marque ses pixels (stencil), puis le ciel ne se peint
+      que sur les pixels restés vides (avant : tout l'écran, puis recouvert aux deux tiers) ;
+    - **l'eau** (`?eau_bruit=calcul` : l'ancienne) : ses rides lues dans une image de bruit cuite au chargement (512 × 512, une lecture au lieu
+      de 16 hasards), un seul `fwidth` au lieu de quatre ; eau seule au pont −0,8 ms ;
+    - **l'ombre au pixel seulement où elle peut changer** (`OMBRE_TRI` de `cuisson.js`, `?ombre_tri=0`) : à la cuisson, chaque triangle regarde
+      les cases de l'image d'ombre qu'il touche (élargies du balancement du vent pour les arbres) ; toutes au soleil, ou toutes à l'ombre et ses
+      sommets aussi : le pixel ne relit rien ; 47 % des sommets en profitent ; vérifié sur 486 000 points pris dans les triangles : 0 écart ;
+    - en tout, image doublée sur le PC : place 14,9 → 12,8 ms, quai 14,3 → 12,4, halage 13,2 → 10,8, pont 14,9 → 13,0.
+    **Pas encore mesuré sur le vélo** (la mesure courte, quand Kiki dit qu'il est libre).
   - **3) proposé à Kiki** : pour essayer « Le tour du bourg » en roulant, une adresse d'essai à part sur Cloudflare (l'aperçu gratuit de
     la branche, protégé par la même connexion), une tuile dans le Menu perso ; le vrai Pathetico ne change pas. À faire seulement avec son
     accord (rien en ligne sans lui).

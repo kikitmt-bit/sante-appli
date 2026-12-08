@@ -283,7 +283,37 @@ function cielGrandAir() {
         if (uv.y > 0. && uv.y < 1.) { vec4 n = texture2D(uN, uv); float k = smoothstep(0., .04, uv.y) * smoothstep(1., .9, uv.y) * uNa; c = c * (1. - n.a * k) + n.rgb * k; }
         gl_FragColor = vec4(c * vigGA() * vVigGA, 1.); }`});
   mat.userData.etal = true;   // (étape 4) déjà étalonné : ses couleurs une fois, ses nuages dans leur fil (il couvre tout l'écran : l'étalonnage au pixel y coûtait cher sur le vélo)
-  const m = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), mat); m.frustumCulled = false; m.renderOrder = -1;
+  /* (9/12, phase 1, alléger) le ciel cuit : il couvre tout l'écran, et chaque pixel y cherchait sa direction (atan, asin) et l'éclat du soleil (deux
+     puissances) : ~3 ms sur 13 sur le PC en image doublée. Le fond (le dégradé, la brume du bas, la lueur et le disque du soleil) est peint une fois par
+     la carte graphique dans une image (2048 × 512, de -6° à 70° de hauteur ; refaite si la brume ou la lueur change) ; la direction de chaque pixel
+     vient des sommets de la sphère (sa hauteur et son azimut, exacts aux sommets, mêlés entre eux) : le pixel ne fait que deux lectures, le fond et
+     les nuages (la même image qu'avant, aux mêmes coordonnées). ?ciel=calcul : l'ancien. */
+  const CUIT_CIEL = PARAMS.get("ciel") !== "calcul", EL0 = -6 * Math.PI / 180, EL1 = 70 * Math.PI / 180;
+  let cuireCiel = null;
+  if (CUIT_CIEL) {
+    const rt = new THREE.WebGLRenderTarget(2048, 512, {minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false});
+    rt.texture.wrapS = THREE.RepeatWrapping; rt.texture.wrapT = THREE.ClampToEdgeWrapping; rt.texture.generateMipmaps = false;
+    const cuisson = new THREE.ShaderMaterial({uniforms: U, depthTest: false, depthWrite: false,
+      vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0., 1.); }",
+      fragmentShader: `precision highp float; uniform vec3 uH, uB, uS, uSG, uSolB, uBr; uniform float uK; varying vec2 vU;
+        void main() { float az = vU.x * 6.2831853, el = mix(${EL0.toFixed(7)}, ${EL1.toFixed(7)}, vU.y), ce = cos(el); vec3 d = vec3(cos(az) * ce, sin(el), -sin(az) * ce); float y = d.y;
+          vec3 c = mix(uB, uH, smoothstep(0., .62, y)); c = mix(c, uBr, smoothstep(.07, -.03, y));
+          float s = max(dot(d, uSolB), 0.);
+          c += uS * uSG * (pow(s, 8.) * .3 * uK + pow(s, 120.) * .55 + smoothstep(.99955, .9997, s) * 1.6);
+          gl_FragColor = vec4(c, 1.); }`});
+    const scC = new THREE.Scene(), camC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); scC.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), cuisson));
+    let sig = ""; const S = [U.uBr, U.uS, U.uH, U.uB, U.uSolB];
+    cuireCiel = () => { const k = S.map(u => u.value.x.toFixed(4) + "," + u.value.y.toFixed(4) + "," + u.value.z.toFixed(4)).join("/"); if (k === sig) return; sig = k;
+      const r0 = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(scC, camC); renderer.setRenderTarget(r0); };
+    U.uF = {value: rt.texture};
+    mat.vertexShader = `varying vec2 vT; varying float vVigGA; ${VIG_SOMMET_GLSL} void main() { vT = vec2(uv.x + .5, (uv.y - .5) * 3.14159265); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); vVigGA = vigSommet(gl_Position); }`;
+    mat.fragmentShader = `precision highp float; uniform float uEl, uNa; uniform sampler2D uN, uF; varying vec2 vT; varying float vVigGA; ${VIG_GA_GLSL}
+      void main() { vec3 c = texture2D(uF, vec2(vT.x, (vT.y - ${EL0.toFixed(7)}) * ${(1 / (EL1 - EL0)).toFixed(7)})).rgb;
+        vec2 uv = vec2(vT.x, vT.y / uEl);
+        if (uv.y > 0. && uv.y < 1.) { vec4 n = texture2D(uN, uv); float k = smoothstep(0., .04, uv.y) * smoothstep(1., .9, uv.y) * uNa; c = c * (1. - n.a * k) + n.rgb * k; }
+        gl_FragColor = vec4(c * vigGA() * vVigGA, 1.); }`;
+  }
+  const m = new THREE.Mesh(new THREE.SphereGeometry(3000, CUIT_CIEL ? 64 : 32, CUIT_CIEL ? 32 : 16), mat); m.frustumCulled = false; m.renderOrder = -1;
   const sc = new THREE.Scene(), loin = new THREE.Group(), couronnes = new THREE.Group(); sc.add(m); sc.add(couronnes); sc.add(loin);
   // les trois couronnes de collines, de plus en plus pâles ; leur pied se fond dans la brume (là où le monde s'arrête, il n'y a plus que la brume)
   const {fbm} = bruitsGA(GA.graine), sol = SOLEIL, matC = new THREE.ShaderMaterial({uniforms: Object.assign({uBrume: COMMUNS.uBrume, uSolB: COMMUNS.uSolB, uLueurB: COMMUNS.uLueurB, uLK: COMMUNS.uLK}, GA.etal ? {uEG: COMMUNS.uEG, uEL: COMMUNS.uEL, uEO: COMMUNS.uEO, uELu: COMMUNS.uELu, uESat: COMMUNS.uESat, uVig: COMMUNS.uVig, uVR: COMMUNS.uVR} : {}),
@@ -317,7 +347,7 @@ function cielGrandAir() {
     w.onmessage = e => { poser(e.data); w.terminate(); }; w.onerror = () => { w.terminate(); surPlace(); }; w.postMessage(o); }
   catch (e) { surPlace(); }
   renderer.setClearColor(new THREE.Color(...GA.ciel[0]));
-  return {m, U, loin, couronnes, flare, y: 0, scene: sc, cam: new THREE.PerspectiveCamera(52, 1.6, 10, 4000), jour: {haut: GA.ciel[0], bas: GA.ciel[1]}, animes: [], centre: true};
+  return {m, U, loin, couronnes, flare, cuire: cuireCiel, y: 0, scene: sc, cam: new THREE.PerspectiveCamera(52, 1.6, 10, 4000), jour: {haut: GA.ciel[0], bas: GA.ciel[1]}, animes: [], centre: true};
 }
 const CIEL_GA = {ms: null, pret: 0, base: (() => { let b = Infinity; const Y = (typeof PISTE !== "undefined" && PISTE.Y) || []; for (let i = 0; i < Y.length; i++) if (Y[i] < b) b = Y[i]; return isFinite(b) ? b : 0; })()};   // (grand air) le temps de calcul des nuages, le moment où ils sont arrivés (le fondu en part), la hauteur du pied des couronnes
 const CIEL = GA ? cielGrandAir() : (() => { const W = 2048, H = 512, HOR = Math.round(H * .952), T2 = Math.PI * 2;
@@ -490,6 +520,17 @@ let ETAL_GA_N = 0; const _BRG = [0, 0, 0];
 /* (8/12, étape 4) l'ordre de dessin : les objets d'abord, puis le sol de la ville, son sol au loin, et le terrain naturel en dernier ; ce qui est
    caché derrière n'est plus calculé du tout (la carte graphique rejette le pixel avant de le peindre). Le terrain était peint sous tout le sol de la
    ville puis recouvert : 3,8 couches par pixel au halage, 2,35 ainsi (mesuré sur le PC) ; image identique. ?ordre_sol=0 : l'ordre d'avant */
+/* (9/12, phase 1, alléger) le ciel APRÈS le monde, seulement là où le monde n'a rien dessiné : chaque matériau du monde marque ses pixels (le
+   « stencil », un repère par pixel), puis le ciel (la sphère, les collines, le lointain, l'éclat du soleil) ne se peint que sur les pixels restés
+   vides ; avant, il était peint sur tout l'écran puis recouvert (au halage, aux deux tiers). Même image, sauf derrière ce qui est transparent devant
+   le ciel (rare : une feuille qui vole) : la couleur du haut du ciel au lieu du ciel. ?ciel_apres=0 : l'ancien ordre. */
+const CIEL_APRES = !!GA && !CONTOUR && PARAMS.get("ciel_apres") !== "0", _STENCIL = new WeakSet();
+function stencilCiel() {
+  const marquer = (sc, ciel) => sc.traverse(o => { const ms = o.material; if (!ms) return; for (const m of [].concat(ms)) { if (_STENCIL.has(m)) continue; _STENCIL.add(m);
+    m.stencilWrite = true; m.stencilFail = m.stencilZFail = THREE.KeepStencilOp;
+    if (ciel) { m.stencilFunc = THREE.EqualStencilFunc; m.stencilRef = 0; m.stencilFuncMask = 0xff; m.stencilWriteMask = 0; m.stencilZPass = THREE.KeepStencilOp; }
+    else { m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilRef = 1; m.stencilWriteMask = 0xff; m.stencilZPass = THREE.ReplaceStencilOp; } } });
+  marquer(CIEL.scene, true); marquer(scene, false); }
 const ORDRE_SOL = PARAMS.get("ordre_sol") === "0" ? null : {plan: 1, "plan-herbe": 1, "plan-loin": 2, terrain: 3};
 let ORDRE_N = 0; const ordonnerSol = () => { if (ORDRE_SOL) scene.traverse(o => { const k = ORDRE_SOL[o.name]; if (k !== undefined && o.renderOrder === 0) o.renderOrder = k; }); };
 let cible2 = null;   // le contour à la finesse du monde, avant d'être agrandi (le héros net seulement)
@@ -521,7 +562,9 @@ function dessiner() { if (LOIN.length) majLoin();   // d'abord le ciel (sa propr
   if (GA) { CIEL.couronnes.position.y = CIEL_GA.base - camera.position.y; CIEL.U.uNa.value = CIEL_GA.pret ? Math.min(1, (performance.now() - CIEL_GA.pret) / 2000) : 0; }   // (grand air) les collines au pied du circuit ; les nuages arrivent en fondu
   if (GA && GA.etal) { const b = COMMUNS.uBrume.value; _BRG[0] = b.x; _BRG[1] = b.y; _BRG[2] = b.z; etalPx(_BRG, GA.etal); CIEL.U.uBr.value.set(_BRG[0], _BRG[1], _BRG[2]); if (ETAL_GA_N++ % 30 === 0) etalGATout(); }   // (étape 4) un matériau arrivé depuis (le fantôme, une tenue) apprend l'étalonnage avant de servir
   if (ORDRE_N++ % 30 === 0) ordonnerSol();   // (un morceau arrivé depuis, les longues routes)
-  renderer.setRenderTarget(CONTOUR ? cible : null); renderer.clear(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); renderer.clearDepth(); renderer.render(scene, camera);
+  if (CIEL.cuire && CIEL.m.visible) CIEL.cuire();
+  if (CIEL_APRES) { if (ORDRE_N % 10 === 1) stencilCiel(); renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); }
+  else { renderer.setRenderTarget(CONTOUR ? cible : null); renderer.clear(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); renderer.clearDepth(); renderer.render(scene, camera); }
   if (VIG && !CONTOUR) renderer.render(VIG.sc, POST.cam);   // (grand air) le vignetage
   if (CONTOUR) {
     if (cible2) { renderer.setRenderTarget(cible2); renderer.render(POST.scenePetit, POST.cam); renderer.setRenderTarget(null); renderer.clear(); renderer.render(POST.sceneCopie, POST.cam); }   // (1/12) le contour en petit, puis agrandi avec la profondeur du monde
