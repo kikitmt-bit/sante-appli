@@ -92,11 +92,30 @@ Un tour complet (1 176 m, ~150 s), plafond de 30 images/s, écran chaud :
 55 images/s, écran à 55 °C. Il reste donc près de la moitié du temps d'une image pour enrichir le monde (plus de maisons, du vivant,
 d'autres cyclistes), ou pour rallumer des effets mis de côté (la netteté RCAS de `VELO-DA.md`, qui demandait ~5 ms).
 
+## Le choix de Kiki (8/12)
+Il juge l'ambiance générale (couleurs, ombres, lumière, reflets), pas l'architecture ni le décor, qui restent à refaire :
+- **fin d'après-midi = le style de référence** : « le meilleur compromis entre couleur, ombre, lumière » ;
+- plein jour : couleurs trop saturées, trop vives ;
+- brume dorée : beaucoup trop exagérée (« un coucher de soleil comme ça, on le voit deux fois par an ») ; à garder au plus comme
+  une rareté, jamais par défaut ;
+- la nuit : sympa de temps en temps, surtout sur des parcours urbains ou avec une lampe, si la lumière est bien réglée ;
+- **les nuages** de la fin d'après-midi : « vraiment pas beaux ». La cause : ils étaient faits de ronds empilés (des boules de
+  coton). **Refaits le 8/12** : calculés point par point au chargement (rien en jeu), une couche vue d'en dessous que la perspective
+  resserre vers l'horizon (des nuages étirés, comme peints), et de grands cumulus posés au-dessus des crêtes (ventre plat, sommet en
+  bourgeons, bleutés dessous, dorés dessus, liseré lumineux du côté du soleil). Le bruit suit le tour du ciel (cos, sin de
+  l'azimut) : aucune couture.
+  Sur le vélo : en jeu, rien ne change (29,1 images/s, 0 % en retard sur deux tours) ; **le calcul coûte 5,1 s au chargement** (0,8 s
+  sur le PC). À alléger en phase 0b : le faire pendant que le monde se construit, à plus basse finesse pour la couche haute (elle
+  est floue de toute façon), ou une fois pour toutes par jour d'ambiance. Planche : `riviere/outils/planches/monde-0a-nuages.jpg`.
+
+Pour la suite : toute ambiance nouvelle part de la fin d'après-midi (saturation 1,15, soleil doré à ~18°, ombres bleutées) ; une
+heure plus franche ou plus dorée ne s'en écarte que d'un cran.
+
 ## Ce qui reste pour la phase 0b
 - le budget par tuile (triangles, dessins), mesuré sur ces scènes, et l'outil qui refuse un niveau hors budget ;
 - finesse contre richesse : ce qu'on gagne à baisser la finesse, ce qu'on peut ajouter à la place ;
 - le choix technique, puis `riviere/PLAN-MONDE.md`.
 
 ## État
-- 7/12 : phase 0a, les quatre scènes faites, contrôlées sur le PC, mesurées sur le vélo (voir le tableau), en attente du choix de
-  Kiki. Branche `pathetico-monde` (worktree `.claude/worktrees/pathetico-monde`), pas dans `main`, rien en ligne.
+- 7/12 : phase 0a, les quatre scènes faites, contrôlées sur le PC, mesurées sur le vélo (voir le tableau).
+- 8/12 : Kiki choisit la fin d'après-midi ; nuages refaits (voir plus haut). Prochaine étape : la phase 0b. Branche `pathetico-monde` (worktree `.claude/worktrees/pathetico-monde`), pas dans `main`, rien en ligne.

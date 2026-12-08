@@ -76,25 +76,25 @@ const AMBIANCES = {
     ciel: [0x1C74CC, 0xA6E6F0], soleil: [118, 50], soleilCoul: 0xFFF1D4, soleilK: .8, amb: [0x9CCDF2, 0xB09068], ambK: .74,
     brume: 0xB6DDEC, densite: .0010, lueur: .3,
     etal: { gain: [1.03, 1.01, .98], lift: [0, .008, .025], sat: 1.2, vig: .32, ombre: [-.025, .0, .045], lumiere: [.03, .012, -.02] },
-    nuages: { n: 30, lit: 0xFFFFFF, ombre: 0x9CB6D8, bord: 0xFFF8EC, alt: 1500, taille: 1.0, haut: .85, elmax: 42 },
+    nuages: { couv: .52, tours: .8, n: 30, lit: 0xFFFFFF, ombre: 0x9CB6D8, bord: 0xFFF8EC, alt: 1500, taille: 1.0, haut: .85, elmax: 42 },
     eau: [0x1A6C9E, 0x74CCDA], couronnes: [0x6FA3BC, 0x8AB7CC, 0xAACDDD] },
   2: { nom: "Fin d'après-midi", ref: "l'esprit Your Name : grands nuages, lumière dorée, lieux ordinaires sublimés", graine: 9,
     ciel: [0x1A49AE, 0xD8EEF7], soleil: [32, 18], soleilCoul: 0xFFD99A, soleilK: 1.12, amb: [0x8AACE6, 0x9A7A5A], ambK: .66,
     brume: 0xC9DEEC, densite: .0009, lueur: .75,
     etal: { gain: [1.05, 1.0, .96], lift: [0, .01, .04], sat: 1.15, vig: .42, ombre: [-.03, .0, .055], lumiere: [.05, .02, -.03] },
-    nuages: { n: 24, lit: 0xFFF4DE, ombre: 0x7C91C8, bord: 0xFFCB82, alt: 1800, taille: 1.45, haut: 1.7, elmax: 42 },
+    nuages: { couv: .5, tours: 1.25, n: 24, lit: 0xFFF4DE, ombre: 0x8395C8, bord: 0xFFC37A, alt: 1800, taille: 1.45, haut: 1.7, elmax: 42 },
     eau: [0x18589A, 0x96CCEA], couronnes: [0x5D7DA8, 0x7A97BF, 0xA3B9D8], flare: true },
   3: { nom: "L'heure dorée dans la brume", ref: "l'esprit Expédition 33 : premier plan dans l'ombre, fond lumineux et voilé", graine: 13,
     ciel: [0x66749F, 0xFFD6A2], soleil: [4, 7], soleilCoul: 0xFFC67E, soleilK: 1.3, amb: [0x8D8CB8, 0x58443A], ambK: .5,
     brume: 0xDDB797, densite: .0040, lueur: 1.6, brumeBasse: [0xF6D8B4, 3.2, .22, .5],
     etal: { gain: [1.06, .99, .9], lift: [.04, .02, .03], sat: .98, vig: .62, ombre: [0, -.012, .035], lumiere: [.06, .02, -.045] },
-    nuages: { n: 16, lit: 0xFFE4BC, ombre: 0xA48EA8, bord: 0xFFC27A, alt: 1200, taille: 1.1, haut: .6, elmax: 42 },
+    nuages: { couv: .58, tours: .45, n: 16, lit: 0xFFE4BC, ombre: 0xA48EA8, bord: 0xFFC27A, alt: 1200, taille: 1.1, haut: .6, elmax: 42 },
     eau: [0x485676, 0xEDC092], couronnes: [0x9C8AA2, 0xB79CA8, 0xD4B4AA], flare: true, rayons: true, poussiere: true },
   4: { nom: "La nuit", ref: "l'esprit Drive et la Nouvelle-Orléans : fenêtres allumées, rue mouillée, la ville au bord de l'eau", graine: 17, nuit: true,
     ciel: [0x040919, 0x3A2358], soleil: [150, 38], soleilCoul: 0x9CC4EA, soleilK: .3, amb: [0x2C4F7E, 0x141A28], ambK: .52,
     brume: 0x1B2648, densite: .0026, lueur: .15,
     etal: { gain: [1.0, 1.0, 1.04], lift: [0, .018, .05], sat: 1.15, vig: .72, ombre: [-.02, .02, .06], lumiere: [.06, 0, .025] },
-    nuages: { n: 12, lit: 0x5C4E88, ombre: 0x1C1838, bord: 0x8E5C9C, alt: 1500, taille: 1.0, haut: .7, elmax: 84 },
+    nuages: { couv: .55, tours: .5, n: 12, lit: 0x5C4E88, ombre: 0x1C1838, bord: 0x8E5C9C, alt: 1500, taille: 1.0, haut: .7, elmax: 84 },
     eau: [0x060C1C, 0x223258], couronnes: [0x141C38, 0x1A2244, 0x242E58], lampes: 0xFFC27A, neons: [0xFF3DA8, 0x34E8E2] },
 };
 const A = AMBIANCES[NUM];
@@ -956,43 +956,65 @@ const TEX_CIEL = (() => {
     for (let k = 0; k < 1700; k++) { const az = rnd() * 6.283, el = Math.asin(rnd()) * .98; if (el < .1) continue; const px = (az / (2 * Math.PI)) * W, py = H - el / ELMAX * H, r = .7 + rnd() * rnd() * 1.6, a = .25 + rnd() * .7;
       x.fillStyle = `rgba(${220 + rnd() * 35 | 0},${225 + rnd() * 30 | 0},255,${a})`; x.beginPath(); x.ellipse(px, py, r / Math.max(.2, Math.cos(el)), r, 0, 0, 7); x.fill(); }
   }
-  const nuages = [];
-  for (let k = 0; k < NUA.n; k++) { const D = 2400 * Math.pow(9, rnd()), az = rnd() * 6.283; nuages.push({ D, az, alt: NUA.alt * (.75 + rnd() * .5), S: (700 + rnd() * 1100) * NUA.taille }); }
-  nuages.sort((a, b) => b.D - a.D);
+  // Les nuages, calculés point par point une fois au chargement (rien en jeu) :
+  //  - une couche de nuages vue d'en dessous (un plan à l'altitude 1 : la perspective les resserre vers l'horizon), éclairée du côté du soleil ;
+  //  - de grands cumulus posés sur l'horizon : ventre plat, sommet découpé en bourgeons, ombre bleutée en bas, lumière dorée en haut et
+  //    un liseré lumineux du côté du soleil (l'esprit des ciels de Your Name), voilés par la brume de l'horizon.
+  const CW = 3072, CH = NUIT ? 1536 : 768, cc = document.createElement("canvas"); cc.width = CW; cc.height = CH;
+  const cx2 = cc.getContext("2d"), im = cx2.createImageData(CW, CH), px = im.data;
   const hor = hex(A.ciel[1]), lit = hex(NUA.lit), omb = hex(NUA.ombre), bordC = hex(NUA.bord);
-  const css = (c, a) => `rgba(${Math.round(clamp(c[0], 0, 1) * 255)},${Math.round(clamp(c[1], 0, 1) * 255)},${Math.round(clamp(c[2], 0, 1) * 255)},${a})`;
-  // chaque nuage est peint à part : d'abord sa silhouette (des bouffées pleines aux bords doux, le ventre plat), puis la lumière posée
-  // dessus du côté du soleil (bouffées décalées, coupées à la silhouette) : des formes franches à la Sea of Thieves, jamais des bulles
-  const plat = (g, c, a) => { g.addColorStop(0, css(c, a)); g.addColorStop(.62, css(c, a)); g.addColorStop(1, css(c, 0)); };
-  for (const n of nuages) {
-    const Hc = n.S * NUA.haut * (.45 + rnd() * .5), puffs = [];
-    const m = Math.round((30 + rnd() * 30) * Math.max(1, NUA.haut * 1.4)), gros = 1 + .45 * Math.max(0, NUA.haut - 1);   // les grands nuages : plus de bouffées, plus grosses (jamais des boules isolées)
-    for (let i = 0; i < m; i++) { const u = rnd() * 2 - 1, dome = Math.pow(Math.max(0, 1 - u * u), .7), py = Math.pow(rnd(), 1.3) * Hc * dome, r = n.S * (.07 + .11 * rnd()) * gros * (1 - .4 * py / Hc) * (.6 + .6 * dome);
-      puffs.push({ px: u * n.S * .5, py: py + r * .35, pz: (rnd() - .5) * n.S * .35, r }); }
-    const rel = sAz - n.az, sx = Math.sin(rel) * Math.cos(sEl), sy = Math.sin(sEl);   // le soleil dans le repère du nuage
-    const brume = sst(3000, 22000, n.D) * .75, ombC = mixc(omb, hor, brume * .9), litC = mixc(lit, hor, brume * .7);
-    const P = []; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-    for (const p of puffs) { const az = n.az + p.px / n.D, el = Math.atan((n.alt + p.py) / (n.D + p.pz)); if (el > ELMAX * .86) continue;
-      const a = p.r / n.D, rx = a / Math.max(.15, Math.cos(el)) * pxA, ry = a * pxE, cx = az / (2 * Math.PI) * W, cy = H - el / ELMAX * H;
-      P.push({ cx, cy, rx, ry, haut: clamp(p.py / Hc, 0, 1), nx: p.px / (n.S * .5), pz: p.pz });
-      x0 = Math.min(x0, cx - rx); x1 = Math.max(x1, cx + rx); y0 = Math.min(y0, cy - ry); y1 = Math.max(y1, cy + ry); }
-    if (!P.length) continue;
-    const pad = 4, ow = Math.ceil(x1 - x0) + 2 * pad, oh = Math.ceil(y1 - y0) + 2 * pad; if (ow < 3 || oh < 3 || ow > W) continue;
-    const oc = document.createElement("canvas"); oc.width = ow; oc.height = oh; const o = oc.getContext("2d");
-    const ox = -x0 + pad, oy = -y0 + pad, base = H - Math.atan(n.alt / n.D) / ELMAX * H + oy;
-    const disque = (q, k, dx, dy, c, a) => { o.save(); o.translate(q.cx + ox + dx * q.rx, q.cy + oy + dy * q.ry); o.scale(q.rx * k, q.ry * k);
-      const g = o.createRadialGradient(0, 0, 0, 0, 0, 1); plat(g, c, a); o.fillStyle = g; o.beginPath(); o.arc(0, 0, 1, 0, 7); o.fill(); o.restore(); };
-    P.sort((a, b) => b.pz - a.pz); for (const q of P) disque(q, 1, 0, 0, ombC, 1);
-    // le ventre plat : la silhouette est coupée net (avec un bord doux de quelques pixels) sous la base
-    o.globalCompositeOperation = "destination-out"; const gb = o.createLinearGradient(0, base - 1, 0, base + 3); gb.addColorStop(0, "rgba(0,0,0,0)"); gb.addColorStop(1, "rgba(0,0,0,1)"); o.fillStyle = gb; o.fillRect(0, base - 1, ow, oh);
-    o.globalCompositeOperation = "source-atop";
-    const dX = sx * .32, dY = -(.22 + sy * .25);   // vers le soleil, et toujours un peu vers le haut (la lumière vient d'en haut)
-    P.sort((a, b) => a.haut - b.haut);
-    for (const q of P) { const l = clamp(.25 + .5 * q.haut + .35 * q.nx * Math.sign(sx || 1) * Math.min(1, Math.abs(sx) * 2), 0, 1); disque(q, .86, dX, dY, mixc(ombC, litC, .45 + .55 * l), 1); }
-    for (const q of P) if (q.haut > .35) disque(q, .62, dX * 1.6, dY * 1.6, litC, .85);
-    o.globalCompositeOperation = "source-over";
-    for (const off of [0, -W, W]) { const X = ((x0 - pad) % W + W) % W + off; if (X + ow < 0 || X > W) continue; x.globalAlpha = 1 - brume * .35; x.drawImage(oc, X, y0 - pad); x.globalAlpha = 1; }
+  const sDx = Math.cos(sAz), sDz = Math.sin(sAz), couv = NUA.couv, tours = NUA.tours, eld = ELMAX * 180 / Math.PI;
+  const S0 = A.graine * 13.7, AMAS = new Float32Array(CW), BASE = new Float32Array(CW);
+  for (let i = 0; i < CW; i++) { const a2 = (i + .5) / CW * 2 * Math.PI, c2 = Math.cos(a2), s2 = Math.sin(a2); AMAS[i] = Math.pow(Math.max(0, fbm(c2 * 1.25 + S0, s2 * 1.25 + 3.3, 3) - .44) * 4.4, 1.5); BASE[i] = 4.2 + 2.2 * bruit(c2 * 5 + 40, s2 * 5); }
+  const t0c = performance.now();
+  for (let j = 0; j < CH; j++) {
+    const el = (1 - (j + .5) / CH) * ELMAX, eD = el * 180 / Math.PI, te = Math.tan(Math.max(el, .004));
+    const voile = sst(14, .5, eD) * .78;   // la brume de l'horizon
+    for (let i = 0; i < CW; i++) {
+      const u = (i + .5) / CW, az = u * 2 * Math.PI, ca = Math.cos(az), sa = Math.sin(az);
+      const prox = Math.max(0, Math.cos(az - sAz)) * Math.max(0, 1 - Math.abs(el - sEl) * 1.6);   // près du soleil
+      let r = 0, g = 0, b = 0, a = 0;
+      // 1. la couche vue d'en dessous
+      if (eD > 1.2) {
+        const d = 1 / te, X = d * ca * 1.15 + S0, Z = d * sa * 1.15;
+        const n = fbm(X, Z, eD > 8 ? 5 : 4), dens = sst(couv, couv + .16, n) * sst(2.5, 11, eD);
+        if (dens > .002) {
+          const n2 = fbm(X + sDx * .09, Z + sDz * .09, 4), l = clamp(.55 + (n - n2) * 5.5, 0, 1);
+          let c = mixc(omb, lit, .25 + .65 * l);
+          c = mixc(c, bordC, clamp((1 - dens) * 1.4, 0, 1) * (.35 + .65 * prox));   // les bords fins s'allument (surtout vers le soleil)
+          c = mixc(c, hor, voile * .8);
+          r = c[0]; g = c[1]; b = c[2]; a = dens * (1 - voile * .4);
+        }
+      }
+      // 2. les cumulus de l'horizon
+      if (eD < 34) {
+        const amas = AMAS[i];   // où ils se forment, et leur hauteur
+        const haut = amas * 13 * tours;
+        if (haut > .4) {
+          const base = BASE[i];
+          // le sommet en bourgeons : des bosses arrondies (1 - |bruit|) de plusieurs tailles, plus hautes au milieu de l'amas
+          const q1 = fbm(ca * 9 + eD * .18 + 11, sa * 9 - eD * .12, 2), q2 = bruit(ca * 26 + eD * .5 + 3, sa * 26 - eD * .4);
+          const bord = base + haut * (.55 + .45 * (1 - Math.abs(2 * q1 - 1))) + (1 - Math.abs(2 * q2 - 1)) * Math.min(2.2, haut * .35) - Math.min(1.5, haut * .2);
+          const dedans = sst(base - .05, base + .25, eD) * sst(bord + .35, bord - .35, eD);
+          if (dedans > .002) {
+            const t = clamp((eD - base) / Math.max(.5, bord - base), 0, 1), bou = fbm(ca * 30 + eD * .6, sa * 30 - eD * .5, 3);
+            const cote = Math.cos(az - sAz) * .5 + .5;   // le côté tourné vers le soleil
+            let lu = clamp(.15 + .75 * Math.pow(t, .8) * (.75 + .5 * cote) + (bou - .5) * .55, 0, 1);
+            let c = mixc(omb, lit, lu);
+            const crete = sst(1.6, .1, bord - eD) * (.3 + .7 * cote);
+            c = mixc(c, bordC, crete * .7 + prox * .35);
+            c = mixc(c, hor, voile * (1 - t * .35));
+            const aa = dedans * (1 - voile * .25);
+            const an = aa + a * (1 - aa); r = (c[0] * aa + r * a * (1 - aa)) / an; g = (c[1] * aa + g * a * (1 - aa)) / an; b = (c[2] * aa + b * a * (1 - aa)) / an; a = an;
+          }
+        }
+      }
+      const k = (j * CW + i) * 4; const ia = a > 1e-4 ? 1 : 0;
+      px[k] = clamp(r, 0, 1) * 255 * ia; px[k + 1] = clamp(g, 0, 1) * 255 * ia; px[k + 2] = clamp(b, 0, 1) * 255 * ia; px[k + 3] = clamp(a, 0, 1) * 255;
+    }
   }
+  cx2.putImageData(im, 0, 0); window.__ms_nuages = Math.round(performance.now() - t0c);
+  x.drawImage(cc, 0, 0, W, H);
   const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; return t;
 })();
 const ciel = new THREE.Mesh(new THREE.SphereGeometry(5000, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
