@@ -6,22 +6,29 @@
 // L'image fait exactement « l'écran divisé par un nombre entier » (2 sur la tablette : 800 pixels de haut ; 2 sur un téléphone en
 // paysage : 720) : tous les pixels ont la même taille à l'écran. Si la machine peine, on divise par un cran de plus (jeu.js). ?h= impose la hauteur.
 let HAUT = 432;
+/* (8/12, Pathetico monde, phase 1) LA LUMIÈRE CUITE (moteur_velo/cuisson.js) : la lumière et les ombres calculées une fois au chargement et peintes
+   sur chaque sommet ; le monde dessiné à la pleine finesse de l'écran, sans contour ni passe du héros. L'ambiance de référence de Kiki : la fin
+   d'après-midi (MONDE-DA.md) : soleil doré à 18°, ciel bleuté dans les ombres. ?cuit=0 : le rendu d'avant (pour comparer) ; ?soleil=az,él (degrés). */
+const CUIT = (() => { const s = (PARAMS.get("soleil") || "").split(",").map(Number), az = (isFinite(s[0]) && s[0] ? s[0] : 32) * Math.PI / 180, el = (isFinite(s[1]) && s[1] ? s[1] : 18) * Math.PI / 180;
+  return {actif: PARAMS.get("cuit") !== "0", sol: new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), -Math.cos(el) * Math.sin(az)).normalize(),
+    soleil: hex("#FFD99A"), soleilK: 1.12, ciel: hex("#8AACE6"), rebond: hex("#9A7A5A"), cielK: .66, expo: +(PARAMS.get("expo") || 1.15)}; })();
 const FINESSE = {cran: 0};   // crans de finesse retirés parce que la machine peine (jeu.js). (1/12, étape 4 du vélo) l'écran léger part lui aussi de la pleine finesse : 540 pixels de haut en plein écran sur le vélo (360 avant, avec le héros à 720 ; maintenant le héros est à 1080, le monde à ×2 exact) ; un cran de moins = 360
 function tailleImage() {
   const dpr = devicePixelRatio || 1, w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), asp = clamp(w / h, .4, 2.6), court = Math.min(w, h) * dpr;
   let petit;
   if (+PARAMS.get("h")) petit = clamp(+PARAMS.get("h"), 240, 1080);
+  else if (CUIT.actif) petit = Math.round(court);   // (8/12) la lumière cuite : toujours la pleine finesse de l'écran (Kiki : la netteté avant la fluidité)
   else { let n = Math.max(1, Math.ceil(court / 800)) + (asp < 1 ? 1 : 0); while (n > 1 && court / n < 400) n--; petit = Math.max(300, Math.round(court / (n + FINESSE.cran))); }
   return asp >= 1 ? [Math.round(petit * asp), petit, asp] : [petit, Math.round(petit / asp), asp];   // en portrait, le petit côté est la largeur
 }
-const CONTOUR = PARAMS.get("contour") !== "0";
+const CONTOUR = CUIT.actif ? PARAMS.get("contour") === "1" : PARAMS.get("contour") !== "0";   // (8/12) la lumière cuite : pas de contour
 const canvas = $("c"), renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: "high-performance"});
 renderer.setPixelRatio(1); renderer.info.autoReset = false;
 if (LEGER) renderer.debug.checkShaderErrors = false;   // (1/12) l'écran léger : la vérification de chaque shader forçait la carte graphique à finir de le préparer tout de suite (~1 s au chargement sur le vélo)
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1.6, .5, 420);   // au-delà de la brume, rien n'est dessiné
 const BRUME = hex(BIOME.brume), B0 = 60, B1 = 400;
 scene.fog = new THREE.Fog(new THREE.Color(...BRUME), B0, B1);   // pour les sprites ; le reste a sa brume dans son matériau
-const SOLEIL = new THREE.Vector3(.42, .76, .5).normalize();
+const SOLEIL = CUIT.actif ? CUIT.sol.clone() : new THREE.Vector3(.42, .76, .5).normalize();
 const VISION = {b0: B0, b1: B1};   // jusqu'où on voit : jeu.js la réduit si la machine peine, ambiance.js y ajoute la brume du temps qu'il fait
 // Les réglages partagés par TOUS les matériaux. ambiance.js les fait vivre : l'heure (uTeinte, uNuit), le temps (uPluie, uNeige, la brume), le lieu (uSombre).
 const COMMUNS = {uBrume: {value: new THREE.Vector3(...BRUME)}, uB0: {value: B0}, uB1: {value: B1}, uSombre: {value: 1}, uT: {value: 0}, uTeinte: {value: new THREE.Vector3(1, 1, 1)},
@@ -253,6 +260,7 @@ let cible = null;
    redessinés par-dessus à la finesse de l'écran (une image k fois plus grande, k entier : chaque gros pixel du monde = k × k pixels de l'écran).
    Le monde y écrit sa profondeur en s'agrandissant (gl_FragDepth) : le héros passe derrière ce qui est devant lui. ?net=1 l'impose, ?net=0 l'enlève. */
 const NET = {actif: CONTOUR && (PARAMS.get("net") === "1" || LEGER && PARAMS.get("net") !== "0"), k: 1, w: 0, h: 0};
+if (!NET.actif) camera.layers.enable(2);   // (8/12) sans passe du héros (la lumière cuite), le héros est dessiné avec le monde
 const POST = {scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
   mat: new THREE.ShaderMaterial({depthTest: NET.actif, depthWrite: NET.actif, depthFunc: THREE.AlwaysDepth, extensions: {fragDepth: NET.actif}, uniforms: {tC: {value: null}, tD: {value: null}, uPx: {value: new THREE.Vector2()}, uN: {value: camera.near}, uF: {value: camera.far}},
     vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",

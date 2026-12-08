@@ -122,6 +122,7 @@ function figerMaille(o, faits, petits) {
   if (h === undefined) { const n = o.geometry.attributes.position ? o.geometry.attributes.position.count : 0; h = partagerSommets(o.geometry); faits.set(o.geometry, h); IMMOBILE.avant += n; IMMOBILE.apres += h ? h.attributes.position.count : n;
     if (h && ORDRE && h.index.count >= 300) { const t = performance.now(); rangerGeometrie(h); IMMOBILE.ranges++; IMMOBILE.ms = (IMMOBILE.ms || 0) + performance.now() - t; } }
   if (h) { o.geometry = h; IMMOBILE.mailles++; }
+  if (CUIT.actif) { const c = cuireMaille(o); if (c) { o.geometry = c.g; o.material = c.m; } }   // (8/12) la lumière cuite (cuisson.js), avant les positions sur 16 bits
   if (COMPACT && sansEchelle(o.material)) {   // (lot 2) les positions sur 16 bits
     let p = petits.get(o.geometry);
     if (p === undefined) { p = positions16(o.geometry); petits.set(o.geometry, p); if (p) { IMMOBILE.compactes++; IMMOBILE.octets += p.attributes.position.count * 4; } }
@@ -140,10 +141,13 @@ async function mondeImmobile(cede) {
   scene.traverse(o => { if (o.isMesh && MONDE_FIXE.test(o.name)) L.push(o); });
   scene.updateMatrix(); scene.matrixAutoUpdate = false;   // la scène elle-même ne bouge jamais : sinon elle forçait chaque enfant à refaire sa place à chaque image
   const anciennes = new Set(L.map(o => o.geometry));
+  if (CUIT.actif) { await cuissonPreparer(L, cede); tc = performance.now(); }   // (8/12) la grille et les ombres, d'après tout le monde construit
+  const tq = performance.now();
   for (const o of L) {
     figerMaille(o, faits, petits);
     if (cede && performance.now() - tc > TRANCHE) { await cede(); tc = performance.now(); }
   }
+  if (CUIT.actif) { CUISSON.ms.sommets = Math.round(performance.now() - tq); cuissonFinir(); }
   const servent = new Set(); scene.traverse(o => { if (o.geometry) servent.add(o.geometry); });
   for (const g of [...anciennes, ...faits.values(), ...petits.keys()]) if (g && !servent.has(g)) g.dispose();   // celles qui ne sont plus à personne (elles n'étaient pas encore dans la carte graphique, sauf sur un appareil où le monde a déjà été dessiné)
 }

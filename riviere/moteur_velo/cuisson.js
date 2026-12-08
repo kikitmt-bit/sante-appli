@@ -1,0 +1,212 @@
+/* ============ la lumière cuite (8/12, Pathetico monde, phase 1 : la page du vélo seulement) ============ */
+// Une fois le monde construit (jeu.js, étape « immobile », juste avant qu'il soit figé), sur l'idée de la scène d'essai (/monde/essais/) :
+// 1. LA GRILLE : tout ce qui fait de l'ombre (décor, forêt, ponts, murs) est couché dans une grille au mètre tournée dans l'axe du soleil : pour
+//    chaque case, le plus bas et le plus haut de ce qui l'occupe ; et la hauteur du sol (le plus bas de ce qui en fait partie).
+// 2. LES OMBRES, en un seul passage : en partant du côté du soleil, chaque case reçoit la tranche de hauteurs qui y est à l'ombre (celle de la
+//    case d'avant, plus ce qui occupe la case d'avant, descendue de la pente du rayon ; ce qui passe sous le sol est oublié). Un point est à l'ombre
+//    si sa hauteur est dans la tranche. Le soleil bas d'une fin d'après-midi ne coûte pas plus cher qu'un soleil haut (pas de rayon à suivre).
+// 3. LA COULEUR de chaque sommet : sa couleur × (le ciel et le rebond du sol selon son orientation + le soleil × l'ombre) × le pied des murs,
+//    un peu adoucie en haut (les façades au soleil ne brûlent pas). La normale et la matière ne servent plus : elles quittent la carte graphique.
+// En jeu, le pixel ne fait plus qu'une lecture (MAT_CUIT : la couleur du sommet, avec la brume calculée au sommet).
+const _NEUTRE = new THREE.Matrix4();
+const CUISSON = {pret: false, ms: {}, sommets: 0, mailles: 0, retires: 0, cases: 0, cs: 1};
+const FAIT_OMBRE = /^(decor|decor-abri|decor-net|foret|ponts|tunnels|plan-mur|cratere)$/;   // ce qui fait de l'ombre ; le reste du monde fixe est du sol
+/* L'image d'ombre (la grille des tranches d'ombre, 4 octets par case : le bas et le haut de la tranche sur 16 bits chacun, à partir de CUISSON.h0).
+   Chaque sommet porte deux couleurs cuites, à l'ombre (aOmbre) et au soleil (aSoleil), et son ombre « de loin » (aOmbre.a : 1 = au soleil).
+   Près de la caméra (moins de 45 à 70 m), chaque pixel relit l'ombre exacte dans l'image (les 4 cases autour, mêlées) : des bords nets, même au
+   milieu d'un grand triangle. Plus loin, l'ombre des sommets suffit (rien ne scintille : l'image d'ombre n'est jamais lue en petit). */
+const CUIT_U = Object.assign({uOmbre: {value: null}, uOm: {value: new THREE.Vector4()}, uOg: {value: new THREE.Vector4()}, uOh: {value: new THREE.Vector2()}}, COMMUNS, EFFETS.vent ? VENT_U : null);
+const CUIT_VS = `${VENT_VS} attribute vec4 aOmbre, aSoleil; uniform vec3 uBrume; uniform float uB0, uB1, uSombre; uniform vec4 uOm, uOg;
+  varying vec3 vO, vS; varying float vSh, vP, vY; varying vec2 vG;
+  void main() { vec4 w = modelMatrix * vec4(position, 1.); ${VENT_VS_MAIN} vec4 mv = viewMatrix * w; float f = smoothstep(uB0, uB1, -mv.z) * .94;
+    vO = mix(aOmbre.rgb * uSombre, uBrume, f); vS = mix(aSoleil.rgb * uSombre, uBrume, f); vSh = aOmbre.a; vP = 1. - smoothstep(45., 70., -mv.z);
+    vG = vec2((w.x * uOm.x + w.z * uOm.y - uOm.z) * uOg.x + aSoleil.a * .75 - .5, (w.z * uOm.x - w.x * uOm.y - uOm.w) * uOg.x - .5); vY = w.y + .25;
+    gl_Position = projectionMatrix * mv; }`;
+const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 uOg; uniform vec2 uOh; varying vec3 vO, vS; varying float vSh, vP, vY; varying vec2 vG;
+  float dans(float iu, float iw) { vec4 t = texture2D(uOmbre, vec2((iw + .5) * uOg.z, (iu + .5) * uOg.y)) * 255.;
+    float lo = uOh.x + (t.r * 256. + t.g) * uOh.y, hi = uOh.x + (t.b * 256. + t.a) * uOh.y;
+    return smoothstep(lo - .18, lo + .18, vY) * (1. - smoothstep(hi - .18, hi + .18, vY)); }
+  void main() { float sh = vSh;
+    if (vP > 0.) { vec2 i = floor(vG), f = vG - i;
+      float s = mix(mix(dans(i.x, i.y), dans(i.x, i.y + 1.), f.y), mix(dans(i.x + 1., i.y), dans(i.x + 1., i.y + 1.), f.y), f.x);
+      sh = mix(sh, 1. - s, vP); }
+    gl_FragColor = vec4(mix(vO, vS, sh), 1.); }`;
+const MAT_CUIT = new THREE.ShaderMaterial({side: THREE.DoubleSide, uniforms: CUIT_U, vertexShader: CUIT_VS, fragmentShader: CUIT_FS});
+const MAT_CUIT_PEINT = Object.assign(MAT_CUIT.clone(), {uniforms: CUIT_U, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6});   // la peinture au sol, posée sur la chaussée (comme MAT_ZONE_PEINT)
+
+/* le hasard du sol de la ville, en JavaScript (les grandes taches du shader de plan_dessin.js ; le grain fin, plus petit qu'un sommet, s'en va) */
+function cuitH(x, y) { let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
+function cuitVb(x, y) { const xi = Math.floor(x), yi = Math.floor(y); let fx = x - xi, fy = y - yi; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+  const a = cuitH(xi, yi), b = cuitH(xi + 1, yi), c = cuitH(xi, yi + 1), d = cuitH(xi + 1, yi + 1); return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; }
+const _mel = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const _sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/* la couleur d'un sommet du sol de la ville (aT, aU : voir plan_dessin.js) ; null : ce coin ne se voit pas (le bord irrégulier d'un chemin) */
+function couleurZone(t, ux, uy, x, z) {
+  let c, k = 1;
+  if (t < .5) { c = [.37, .375, .39]; k = (.92 + .16 * cuitVb(x / 7 + 4, z / 7 + 4)) * (cuitVb(x / 11 + 9, z / 3 + 9) > .8 ? .92 : 1); }
+  else if (t < 1.5) { c = cuitVb(x / 8 + 2, z / 8 + 2) > .56 ? [.785, .765, .722] : [.815, .796, .755]; k = .972 + .056 * cuitVb(x / 1.9 + 5, z / 1.9 + 5); }
+  else if (t < 2.5) c = [.877, .857, .818];
+  else if (t < 3.5) c = [.55, .54, .51];
+  else if (t < 4.5) { c = cuitVb(x / 6, z / 6) > .56 ? [.80, .68, .49] : [.85, .735, .545]; k = .95 + .1 * cuitVb(x / 1.7 + 3, z / 1.7 + 3); }
+  else if (t < 5.5) c = [.62, .52, .36];
+  else if (t < 6.5) { c = _mel([.72, .68, .6125], [.53, .5, .45], .14); k = .96 + .08 * cuitVb(x / 9, z / 9); }   // une place pavée : la pierre et ses joints mêlés
+  else if (t < 7.5) c = [.93, .92, .88];
+  else if (t < 8.5) { c = [.60, .59, .57]; k = .95 + .08 * cuitVb(x * 1.3, z * 1.3); }
+  else if (t > 15.5) { c = _mel([.66, .615, .5375], [.44, .41, .36], .09);   // le mur d'un quai, et sa frange d'algues au ras de l'eau
+    c = _mel(c, [.36, .40, .30], .75 * (1 - _sst(.06, .62, uy + (cuitVb(ux * 1.4 + 5, uy * .6 + 5) - .5) * .5))); }
+  else if (t > 13.5 && t < 14.5) { if (Math.abs(uy - .45) + (cuitVb(x * 1.3 + 3, z * 1.3 + 3) - .5) * .3 > .3) return null; c = cuitVb(x / 2.1, z / 2.1) > .5 ? [.50, .66, .31] : [.56, .72, .34]; }
+  else if (t > 11.5) { c = cuitVb(x / 4 + 3, z / 4 + 3) > .55 ? [.70, .445, .37] : [.735, .475, .395]; if (t > 12.5 && t < 13.5) k = .97; }   // (le liseré blanc du bord : au sommet, il bavait en dégradé rose)
+  else if (t > 9.5) { const bord = t > 10.5 ? -1 : uy + (cuitVb(x * 1.1 + 8, z * 1.1 + 8) - .5) * .55; if (bord > .1) return null;
+    c = _mel([.745, .60, .425], [.69, .545, .375], _sst(.4, .62, cuitVb(x / 5 + 1, z / 5 + 1))); k = .95 + .1 * cuitVb(x / 1.3 + 3, z / 1.3 + 3);
+    c = _mel(c, [.545, .425, .30], .42 * ux); const f = _sst(-.5, .05, bord); c = [c[0] * (1 - .14 * f), c[1] * (1 - .1 * f), c[2] * (1 - .22 * f)]; }
+  else { c = [.44, .445, .455]; k = .95 + .08 * cuitVb(x / 5, z / 5); }
+  return [c[0] * k, c[1] * k, c[2] * k];
+}
+
+/* 1 et 2 : la grille et les ombres (L : les maillages du monde fixe, avant qu'ils soient figés). La grille couvre la piste et 70 m autour
+   (au-delà, l'ombre ne compte plus : on est dans la brume), plus, du côté du soleil, de quoi y faire tomber l'ombre de ce qui est plus loin. */
+async function cuissonPreparer(L, cede) {
+  const t0 = performance.now(), S = SOLEIL, hs = Math.hypot(S.x, S.z) || 1, DX = S.x / hs, DZ = S.z / hs, TAN = Math.max(S.y / hs, .02);
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let i = 0; i < PISTE.N; i++) { x0 = Math.min(x0, PISTE.X[i]); x1 = Math.max(x1, PISTE.X[i]); z0 = Math.min(z0, PISTE.Z[i]); z1 = Math.max(z1, PISTE.Z[i]); }
+  const R = 70; let ymin = Infinity, ymax = -Infinity;
+  const bb = new THREE.Box3(), b = new THREE.Box3();
+  for (const o of L) { o.updateWorldMatrix(true, false); if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+    if (b.max.x < x0 - R - 120 || b.min.x > x1 + R + 120 || b.max.z < z0 - R - 120 || b.min.z > z1 + R + 120) continue; ymin = Math.min(ymin, b.min.y); ymax = Math.max(ymax, b.max.y); if (FAIT_OMBRE.test(o.name)) bb.union(b); }
+  if (bb.isEmpty()) { CUISSON.pret = true; return; }
+  const marge = Math.min(110, Math.max(0, bb.max.y - Math.max(ymin, bb.min.y)) / TAN + 4);
+  let u0 = Infinity, u1 = -Infinity, w0 = Infinity, w1 = -Infinity;
+  for (const x of [x0 - R, x1 + R]) for (const z of [z0 - R, z1 + R]) { const u = x * DX + z * DZ, w = -x * DZ + z * DX; u0 = Math.min(u0, u); u1 = Math.max(u1, u); w0 = Math.min(w0, w); w1 = Math.max(w1, w); }
+  u1 += marge;   // du côté du soleil : ce qui fait de l'ombre sur la piste depuis plus loin
+  let cs = +(PARAMS.get("cuit_case") || .75); while ((u1 - u0) * (w1 - w0) / (cs * cs) > 2.6e6 || (u1 - u0) / cs > 4000 || (w1 - w0) / cs > 4000) cs *= 1.15;
+  const NU = Math.ceil((u1 - u0) / cs) + 2, NW = Math.ceil((w1 - w0) / cs) + 2, N = NU * NW;
+  const OB = new Float32Array(N).fill(1e9), OT = new Float32Array(N).fill(-1e9);
+  const CG = 4, GU = Math.ceil(NU * cs / CG) + 1, GW = Math.ceil(NW * cs / CG) + 1, G = new Float32Array(GU * GW).fill(1e9);   // le sol : le plus bas, par cases de 4 m
+  const pas = cs * .7, X = new Float32Array(9);
+  let tc = performance.now(), points = 0, tsol = 0;
+  for (const o of L) { const tm = performance.now();
+    const g = o.geometry, P = g.attributes.position; if (!P || P.itemSize !== 3 || !(P.array instanceof Float32Array)) continue;
+    o.updateWorldMatrix(true, false);
+    const ombre = FAIT_OMBRE.test(o.name), A = P.array, I = g.index ? g.index.array : null, e = o.matrixWorld.elements;
+    if (!ombre && o.matrixWorld.equals(_NEUTRE)) {   // le sol, déjà en coordonnées du monde
+      for (let v = 0; v < P.count * 3; v += 9) { const wx = A[v], wy = A[v + 1], wz = A[v + 2];
+        const iu = Math.floor((wx * DX + wz * DZ - u0) / CG), iw = Math.floor((-wx * DZ + wz * DX - w0) / CG); if (iu < 0 || iw < 0 || iu >= GU || iw >= GW) continue; const k = iu * GW + iw; if (wy < G[k]) G[k] = wy; }
+      tsol += performance.now() - tm; continue; }
+    if (!ombre) {   // le sol : un sommet sur trois (chaque coin y est six fois), dans la grille de 4 m
+      for (let v = 0; v < P.count * 3; v += 9) { const x = A[v], y = A[v + 1], z = A[v + 2], wx = e[0] * x + e[4] * y + e[8] * z + e[12], wy = e[1] * x + e[5] * y + e[9] * z + e[13], wz = e[2] * x + e[6] * y + e[10] * z + e[14];
+        const iu = Math.floor((wx * DX + wz * DZ - u0) / CG), iw = Math.floor((-wx * DZ + wz * DX - w0) / CG); if (iu < 0 || iw < 0 || iu >= GU || iw >= GW) continue; const k = iu * GW + iw; if (wy < G[k]) G[k] = wy; }
+      tsol += performance.now() - tm; continue; }
+    const n = I ? I.length : P.count;
+    for (let t = 0; t + 2 < n; t += 3) {   // ce qui fait de l'ombre : chaque triangle, des points tous les demi-côtés de case ; leur case garde le plus bas et le plus haut
+      for (let c = 0; c < 3; c++) { const v = (I ? I[t + c] : t + c) * 3, x = A[v], y = A[v + 1], z = A[v + 2];
+        const wx = e[0] * x + e[4] * y + e[8] * z + e[12], wy = e[1] * x + e[5] * y + e[9] * z + e[13], wz = e[2] * x + e[6] * y + e[10] * z + e[14];
+        X[c * 3] = (wx * DX + wz * DZ - u0) / cs; X[c * 3 + 1] = (-wx * DZ + wz * DX - w0) / cs; X[c * 3 + 2] = wy; }
+      if (Math.max(X[0], X[3], X[6]) < 0 || Math.min(X[0], X[3], X[6]) >= NU || Math.max(X[1], X[4], X[7]) < 0 || Math.min(X[1], X[4], X[7]) >= NW) continue;
+      const lab = Math.sqrt((X[3] - X[0]) ** 2 + (X[4] - X[1]) ** 2) * cs, lac = Math.sqrt((X[6] - X[0]) ** 2 + (X[7] - X[1]) ** 2) * cs, lbc = Math.sqrt((X[6] - X[3]) ** 2 + (X[7] - X[4]) ** 2) * cs;
+      if (lab < pas && lac < pas && lbc < pas) {   // un petit triangle (presque tous) : ses trois coins
+        for (let c = 0; c < 9; c += 3) { const iu = Math.floor(X[c]), iw = Math.floor(X[c + 1]); if (iu < 0 || iw < 0 || iu >= NU || iw >= NW) continue; const k = iu * NW + iw, py = X[c + 2]; if (py < OB[k]) OB[k] = py; if (py > OT[k]) OT[k] = py; }
+        points += 3; continue; }
+      // depuis le coin dont les deux côtés font le moins de points (un mur vertical : une rangée le long du mur, pas un carré)
+      let o0 = 0, m1 = Math.ceil(lab / pas), m2 = Math.ceil(lac / pas);
+      if (Math.ceil(lab / pas) * Math.ceil(lbc / pas) < m1 * m2) { o0 = 3; m1 = Math.ceil(lab / pas); m2 = Math.ceil(lbc / pas); }
+      if (Math.ceil(lac / pas) * Math.ceil(lbc / pas) < m1 * m2) { o0 = 6; m1 = Math.ceil(lac / pas); m2 = Math.ceil(lbc / pas); }
+      const o1 = o0 === 0 ? 3 : 0, o2 = o0 === 6 ? 3 : 6; m1 = Math.min(400, Math.max(1, m1)); m2 = Math.min(400, Math.max(1, m2));
+      for (let i = 0; i <= m1; i++) { const a = i / m1; for (let j = 0, jm = Math.floor(m2 * (1 - a) + 1e-6); j <= jm; j++) { const c2 = j / m2;
+        const iu = Math.floor(X[o0] + (X[o1] - X[o0]) * a + (X[o2] - X[o0]) * c2), iw = Math.floor(X[o0 + 1] + (X[o1 + 1] - X[o0 + 1]) * a + (X[o2 + 1] - X[o0 + 1]) * c2); if (iu < 0 || iw < 0 || iu >= NU || iw >= NW) continue;
+        const py = X[o0 + 2] + (X[o1 + 2] - X[o0 + 2]) * a + (X[o2 + 2] - X[o0 + 2]) * c2, k = iu * NW + iw; if (py < OB[k]) OB[k] = py; if (py > OT[k]) OT[k] = py; points++; } }
+    }
+    if (cede && performance.now() - tc > TRANCHE) { await cede(); tc = performance.now(); }
+  }
+  const t1 = performance.now();
+  // les tranches d'ombre, depuis le côté du soleil, rangées sur 16 bits (h0 + valeur × dh) dans l'image d'ombre ; une case sans ombre : le bas au plus haut, le haut au plus bas
+  const h0 = Math.min(ymin, bb.min.y) - 2, dh = (Math.max(ymax, bb.max.y) + 2 - h0) / 65535, IMG = new Uint8Array(N * 4);
+  for (let k = 0; k < N; k++) { IMG[k * 4] = 255; IMG[k * 4 + 1] = 255; }
+  let LO = new Float32Array(NW).fill(1e9), HI = new Float32Array(NW).fill(-1e9), LO2 = new Float32Array(NW), HI2 = new Float32Array(NW);
+  const chute = cs * TAN; let gmin = 1e9; for (let k = 0; k < G.length; k++) if (G[k] < gmin) gmin = G[k];   // un sol pas encore construit (loin du départ) : le plus bas connu
+  for (let iu = NU - 2; iu >= 0; iu--) {
+    const r1 = (iu + 1) * NW, gr = Math.floor(iu * cs / CG) * GW;
+    for (let iw = 0; iw < NW; iw++) { let lo = Math.min(LO[iw], OB[r1 + iw]), hi = Math.max(HI[iw], OT[r1 + iw]); LO2[iw] = 1e9; HI2[iw] = -1e9; if (hi < lo) continue;
+      lo -= chute; hi -= chute; const gk = G[gr + Math.floor(iw * cs / CG)], plancher = (gk < 1e8 ? gk : gmin < 1e8 ? gmin : -1e9) - .5; if (hi < plancher) continue; if (lo < plancher) lo = plancher;
+      LO2[iw] = lo; HI2[iw] = hi; const k = (iu * NW + iw) * 4, a = Math.max(0, Math.min(65535, Math.round((lo - h0) / dh))), c = Math.max(0, Math.min(65535, Math.round((hi - h0) / dh)));
+      IMG[k] = a >> 8; IMG[k + 1] = a & 255; IMG[k + 2] = c >> 8; IMG[k + 3] = c & 255; }
+    let s = LO; LO = LO2; LO2 = s; s = HI; HI = HI2; HI2 = s;
+  }
+  const tex = new THREE.DataTexture(IMG, NW, NU, THREE.RGBAFormat); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  CUIT_U.uOmbre.value = tex; CUIT_U.uOm.value.set(DX, DZ, u0, w0); CUIT_U.uOg.value.set(1 / cs, 1 / NU, 1 / NW, 0); CUIT_U.uOh.value.set(h0, dh);
+  Object.assign(CUISSON, {pret: true, cases: N, points, cs, NU, NW, u0, w0, DX, DZ, OB, OT, G, CG, GU, GW, IMG, h0, dh});
+  CUISSON.ms.grille = Math.round(t1 - t0); CUISSON.ms.sol = Math.round(tsol); CUISSON.ms.ombres = Math.round(performance.now() - t1);
+}
+/* 1 = au soleil, 0 = à l'ombre : le même calcul que le pixel (les quatre cases autour, mêlées) ; pousse : en cases, vers le soleil (un mur ne se fait pas d'ombre) */
+function cuitSoleil(x, y, z, pousse) {
+  const C = CUISSON, I = C.IMG; if (!I) return 1;
+  const u = (x * C.DX + z * C.DZ - C.u0) / C.cs + pousse - .5, w = (-x * C.DZ + z * C.DX - C.w0) / C.cs - .5, iu = Math.floor(u), iw = Math.floor(w), fu = u - iu, fw = w - iw, yy = y + .25;
+  if (iu < 0 || iw < 0 || iu + 1 >= C.NU || iw + 1 >= C.NW) return 1;
+  const h0 = C.h0, dh = C.dh, l = C.NW * 4, k0 = (iu * C.NW + iw) * 4; let s = 0;
+  for (let q = 0; q < 4; q++) { const k = k0 + (q & 1 ? 4 : 0) + (q & 2 ? l : 0), lo = h0 + (I[k] * 256 + I[k + 1]) * dh, hi = h0 + (I[k + 2] * 256 + I[k + 3]) * dh;
+    if (hi < lo || yy < lo - .18 || yy > hi + .18) continue;
+    let a = (yy - lo + .18) / .36; a = a >= 1 ? 1 : a * a * (3 - 2 * a); let b = (yy - hi + .18) / .36; b = b <= 0 ? 0 : b >= 1 ? 1 : b * b * (3 - 2 * b);
+    s += (q & 2 ? fu : 1 - fu) * (q & 1 ? fw : 1 - fw) * a * (1 - b); }
+  return 1 - s;
+}
+const _AUT_U = [], _AUT_W = [];
+for (let a = 0; a < 8; a++) { _AUT_U.push(Math.cos(a * Math.PI / 4) * 1.1); _AUT_W.push(Math.sin(a * Math.PI / 4) * 1.1); }
+/* le sol tout contre un mur s'assombrit un peu (le pied des façades, des murets, des troncs) */
+function cuitContact(x, y, z) {
+  const C = CUISSON, OT = C.OT, OB = C.OB; if (!OT) return 1;
+  const u = (x * C.DX + z * C.DZ - C.u0) / C.cs, w = (-x * C.DZ + z * C.DX - C.w0) / C.cs, NU = C.NU, NW = C.NW, ic = 1 / C.cs; let n = 0;
+  for (let a = 0; a < 8; a++) { const iu = Math.floor(u + _AUT_U[a] * ic), iw = Math.floor(w + _AUT_W[a] * ic); if (iu < 0 || iw < 0 || iu >= NU || iw >= NW) continue;
+    const k = iu * NW + iw; if (OT[k] > y + .7 && OB[k] < y + 1.2) n++; }
+  return 1 - Math.min(.26, n * .06);
+}
+function cuitSol(x, z) { const C = CUISSON; if (!C.G) return -1e9; const iu = Math.floor((x * C.DX + z * C.DZ - C.u0) / C.CG), iw = Math.floor((-x * C.DZ + z * C.DX - C.w0) / C.CG);
+  if (iu < 0 || iw < 0 || iu >= C.GU || iw >= C.GW) return -1e9; const g = C.G[iu * C.GW + iw]; return g < 1e8 ? g : -1e9; }
+function cuissonFinir() { CUISSON.OB = CUISSON.OT = null; }   // la grille des occupants ne sert plus (la mémoire du vélo) ; l'image d'ombre reste (les morceaux construits plus tard)
+const cuitDoux = v => v <= .78 ? v : 1 - .22 * Math.exp(-(v - .78) / .22);   // le haut adouci : une façade blanche au soleil reste une façade, pas une tache blanche
+
+/* 3 : un maillage du monde fixe, cuit → {g, m} (sa nouvelle géométrie et MAT_CUIT), ou null s'il garde son matériau (l'eau, la piste…) */
+const _BASE = new Float32Array(3);
+function cuireMaille(o) {
+  const m = o.material, zone = typeof MAT_ZONE !== "undefined" && MAT_ZONE && (m === MAT_ZONE || m === MAT_ZONE_PEINT);
+  if (!(m === MAT_MONDE || m === MAT_ABRI || zone)) return null;
+  const g = o.geometry, P = g.attributes.position, Nn = g.attributes.normal;
+  if (!P || !Nn || P.itemSize !== 3 || !(P.array instanceof Float32Array)) return null;
+  const n = P.count, A = P.array, NA = Nn.array, Co = g.attributes.color ? g.attributes.color.array : null, Ma = g.attributes.mat ? g.attributes.mat.array : null;
+  const T = zone && g.attributes.aT ? g.attributes.aT.array : null, U = zone && g.attributes.aU ? g.attributes.aU.array : null;
+  if (!zone && !Co) return null;
+  o.updateWorldMatrix(true, false); const e = o.matrixWorld.elements;
+  const t0 = performance.now(), K = CUIT, RB = K.rebond.map(v => v * K.cielK * K.expo), DC = K.ciel.map((v, c) => (v - K.rebond[c]) * K.cielK * K.expo), SK = K.soleil.map(v => v * K.soleilK * K.expo);
+  const S = SOLEIL, OM = new Uint8Array(n * 4), SO = new Uint8Array(n * 4), cs = CUISSON.cs || 1, B = _BASE;
+  let retire = null;
+  for (let i = 0; i < n; i++) {
+    const x0 = A[i * 3], y0 = A[i * 3 + 1], z0 = A[i * 3 + 2];
+    const x = e[0] * x0 + e[4] * y0 + e[8] * z0 + e[12], y = e[1] * x0 + e[5] * y0 + e[9] * z0 + e[13], z = e[2] * x0 + e[6] * y0 + e[10] * z0 + e[14];
+    let nx = e[0] * NA[i * 3] + e[4] * NA[i * 3 + 1] + e[8] * NA[i * 3 + 2], ny = e[1] * NA[i * 3] + e[5] * NA[i * 3 + 1] + e[9] * NA[i * 3 + 2], nz = e[2] * NA[i * 3] + e[6] * NA[i * 3 + 1] + e[10] * NA[i * 3 + 2];
+    const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+    if (zone) { const c = couleurZone(T ? T[i] : 0, U ? U[i * 2] : 0, U ? U[i * 2 + 1] : 0, x, z); if (c) { B[0] = c[0]; B[1] = c[1]; B[2] = c[2]; } else { (retire || (retire = new Uint8Array(n)))[i] = 1; B[0] = B[1] = B[2] = .5; } }
+    else { B[0] = Co[i * 3]; B[1] = Co[i * 3 + 1]; B[2] = Co[i * 3 + 2]; }
+    const mv = Ma ? Ma[i] : 2, o4 = i * 4;
+    if (mv > 3.5 && mv < 4.5) { for (let c = 0; c < 3; c++) OM[o4 + c] = SO[o4 + c] = Math.round(Math.min(1, B[c]) * 255); OM[o4 + 3] = 255; continue; }   // ce qui brille de soi-même (cristal, lave)
+    const d = Math.max(0, nx * S.x + ny * S.y + nz * S.z), h = ny * .5 + .5, mur = Math.abs(ny) < .7;
+    const sh = d > 0 ? cuitSoleil(x, y, z, mur ? .75 : 0) : 1;
+    let ao = 1;
+    if (ny > .5) ao = cuitContact(x, y, z);
+    else if (Math.abs(ny) < .5) { const sol = cuitSol(x, z); if (sol > -1e8) ao = .8 + .2 * _sst(0, 1.2, y - sol); }   // le pied d'un mur
+    for (let c = 0; c < 3; c++) { const amb = (RB[c] + DC[c] * h) * ao, sol = SK[c] * d * ao;
+      let v = B[c] * amb; OM[o4 + c] = (v <= .78 ? v : 1 - .22 * Math.exp(-(v - .78) / .22)) * 255 + .5;
+      v = B[c] * (amb + sol); SO[o4 + c] = (v <= .78 ? v : 1 - .22 * Math.exp(-(v - .78) / .22)) * 255 + .5; }
+    OM[o4 + 3] = Math.round(sh * 255); SO[o4 + 3] = mur && d > 0 ? 255 : 0;
+  }
+  const h2 = new THREE.BufferGeometry(); h2.setAttribute("position", P); h2.setAttribute("aOmbre", new THREE.BufferAttribute(OM, 4, true)); h2.setAttribute("aSoleil", new THREE.BufferAttribute(SO, 4, true));
+  if (g.attributes.aVent) h2.setAttribute("aVent", g.attributes.aVent);
+  let I = g.index ? g.index.array : null;
+  if (retire) {   // les coins du bord d'un chemin qui ne se voient pas : un triangle part si deux de ses coins sont dehors
+    const nt = I ? I.length : n, garde = [];
+    for (let t = 0; t + 2 < nt; t += 3) { const a = I ? I[t] : t, b = I ? I[t + 1] : t + 1, c = I ? I[t + 2] : t + 2; if (retire[a] + retire[b] + retire[c] <= 1) garde.push(a, b, c); else CUISSON.retires++; }
+    I = n < 65536 ? new Uint16Array(garde) : new Uint32Array(garde);
+  }
+  if (I) h2.setIndex(new THREE.BufferAttribute(I, 1));
+  for (const gr of g.groups) h2.addGroup(gr.start, gr.count, gr.materialIndex);
+  if (g.boundingSphere) h2.boundingSphere = g.boundingSphere.clone(); if (g.boundingBox) h2.boundingBox = g.boundingBox.clone();
+  CUISSON.sommets += n; CUISSON.mailles++; CUISSON.ms.cuire = (CUISSON.ms.cuire || 0) + performance.now() - t0;
+  return {g: h2, m: m === MAT_ZONE_PEINT ? MAT_CUIT_PEINT : MAT_CUIT};
+}
