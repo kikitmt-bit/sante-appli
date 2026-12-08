@@ -143,6 +143,18 @@ scène d'essai, mais dans le jeu, avec le menu, les records, le fantôme, le vé
 - le temps de chargement mesuré sur le vélo, étape par étape ;
 - avant de montrer : un tour complet deux fois sur le vélo, machine chaude (30 images/s, < 1 % en retard), `inspecter.py`, la douane.
 
+**Le plan court proposé à Kiki (8/12)**, à reprendre tel quel :
+1. le circuit de 500 m (outil de la ville libre, sur le modèle de `outils/zones/velo_quais.py`) : la place et son marché, la rue qui
+   descend et l'escalier, le quai et ses façades, le pont de pierre, un bout de chemin au bord de l'eau et de campagne ; deux de front ;
+2. l'interrupteur `CUIT` (vélo, `?cuit=0|1`) : grille d'occupation avant le terrain, lumière et ombres cuites (Formes, sol de la ville,
+   terrain), un seul matériau, ni contour ni monde en 540 ni passe du héros ;
+3. le ciel, l'eau, l'étalonnage et les effets de `/monde/essais/`, fin d'après-midi par défaut ;
+4. les premières recettes du kit (façades à galeries, boutiques, quai, pont de pierre, platanes, réverbères, escalier) ;
+5. les autres cyclistes à ~1,3 ms (version simple au loin, gestes moins souvent), mesurés avec 3 cyclistes autour ;
+6. `budget.py` sur le vrai jeu, chargement mesuré étape par étape sur le vélo (< 30 s), rameur et marcheur identiques ;
+7. l'essai nuages et eau « en aplats » contre la version actuelle, sur images de l'écran du vélo ;
+8. deux tours chauds sur le vélo, `inspecter.py`, la douane, puis seulement montrer à Kiki.
+
 ### Phase 2 — Le kit et les grands moments, avec une vitrine (Opus 5.5, effort très élevé)
 Les pièces d'architecture (styles de ville : le bourg de pierre, les galeries en fer, le port…), les lieux qui font une ville (place,
 marché, église, café, pont), la campagne (champs, haies, vergers, ferme, grand arbre), et les grands moments (le belvédère, l'escalier,
@@ -159,5 +171,5 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
 
 ## État
 - 7-8/12 : phase 0a faite (`MONDE-DA.md`) ; Kiki choisit la fin d'après-midi ; règle « le monde reste du côté du coureur ».
-- 8/12 : phase 0b faite (mesures, budget, `budget.py`, choix technique). **En attente : l'accord de Kiki sur le choix technique**, puis
-  « Pathetico monde : phase 1 ». Branche `pathetico-monde`, pas dans `main`, rien en ligne.
+- 8/12 : phase 0b faite (mesures, budget, `budget.py`, choix technique). Kiki a validé le choix technique et dit « Oui, phase 1 » ; le plan court de la phase 1 (ci-dessus) attend son dernier « oui » :
+  il reprend avec son deuxième compte (« Pathetico monde : phase 1 »). Branche `pathetico-monde`, pas dans `main`, rien en ligne.
