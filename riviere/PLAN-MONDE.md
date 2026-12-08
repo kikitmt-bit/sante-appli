@@ -365,8 +365,9 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
     toujours au départ : `force`, le circuit choisi au menu n'est jamais gardé, sinon il passerait au vrai Pathetico, même adresse) avec son
     sol pré-calculé (`preparer_sols.cjs` lit la version de la page du vélo et prend les fichiers de `moteur_velo/`) ; vérifiée sur le PC
     (`pathetico_essai.py`, `/monde/?machine=velo&leger=1` : le sol arrive de `/monde/sols/`, le vrai Pathetico garde son circuit). Côté
-    `main`, prêt sur la branche locale `monde-essai-main` (worktree `.claude/worktrees/monde-essai-main`, rien d'envoyé) : la tâche
+    `main`, sur `main` : la tâche
     `pathetico.yml` fabrique `/monde/` depuis `origin/pathetico-monde` (sans jamais bloquer la publication ; republier :
     `gh workflow run pathetico.yml --ref main`), tuile « Tour du bourg (essai) » du Menu perso
-    (`https://pathetico.pages.dev/monde/?machine=velo&cable=1&menu_perso=1`), appli fabriquée. **Reste, avec l'accord de Kiki** : envoyer la
-    branche et `main`, puis installer le Menu perso sur le vélo (vélo libre).
+    (`https://pathetico.pages.dev/monde/?machine=velo&cable=1&menu_perso=1`), appli fabriquée. **Fait avec l'accord de Kiki (9/12)** : branche
+    envoyée, `main` 111405d (publication réussie, `/monde/` et son sol en ligne), Menu perso installé sur le vélo (tuile vue à l'écran).
+    Reste : le tour de Kiki en roulant. La page d'essai n'est refaite que par `gh workflow run pathetico.yml --ref main` (ou un envoi sur `main`).
