@@ -370,7 +370,7 @@ const COUREUR_CUIT = CUIT.actif && PARAMS.get("perso") !== "0" ? (() => {
   const VS = peau => `#include <common>
     ${peau ? "#include <skinning_pars_vertex>" : ""}
     uniform vec3 uPR, uPD, uPS, uSoleil, uBrume, uSolB, uLueurB; uniform float uB0, uB1, uSombre, uLK; uniform sampler2D uOmbre; uniform vec4 uOm, uOg; uniform vec2 uOh, uOk;
-    varying vec3 vC, vP; varying float vA, vK;
+    varying vec3 vC, vP; varying float vA, vK;${DA_LIGNE ? " varying vec3 vO; varying float vD;" : ""}
     ${BRUME_DIR_GLSL}
     ${ETAL_GA_GLSL}
     ${VIG_SOMMET_GLSL}
@@ -385,12 +385,20 @@ const COUREUR_CUIT = CUIT.actif && PARAMS.get("perso") !== "0" ? (() => {
       if (uOg.x > 0. && d > 0.) { vec2 g = vec2((w.x * uOm.x + w.z * uOm.y - uOm.z) * uOg.x - .5, (w.z * uOm.x - w.x * uOm.y - uOm.w) * uOg.x - .5), i = floor(g), f = g - i, dd = uOg.zy, c = (i.yx + .5) * dd;
         float y = (w.y + .25 - uOh.x) * 2.7778;
         sh = 1. - mix(mix(dans(c, y), dans(c + vec2(dd.x, 0.), y), f.y), mix(dans(c + vec2(0., dd.y), y), dans(c + dd, y), f.y), f.x); }
-      vec3 v = color * (uPR + uPD * (n.y * .5 + .5) + uPS * d * sh);
+      float z = -mv.z;
+      ${DA_LIGNE ? `/* (9/12) la ligne claire : deux aplats par couleur, au soleil et à l'ombre, la limite décidée au pixel (vD) ; le ciel ne dégrade plus du haut vers le bas */
+      vec3 v = color * (uPR + uPD * .72 + uPS * .5), o = color * (uPR * 1.15 + uPD * .72);
+      v = mix(v, 1. - .22 * exp(-(v - .78) / .22), step(.78, v)); vD = d * sh;
+      vec3 b = brumeDir(w.xyz - cameraPosition); float f = smoothstep(uB0, uB1, z);
+      vC = etalGA(mix(v * uSombre, b, f)); vO = etalGA(mix(o * uSombre, b, f));
+      gl_Position = projectionMatrix * mv; float g = vigSommet(gl_Position); vC *= g; vO *= g;` : `vec3 v = color * (uPR + uPD * (n.y * .5 + .5) + uPS * d * sh);
       v = mix(v, 1. - .22 * exp(-(v - .78) / .22), step(.78, v));   // le haut adouci, comme le monde (cuitDoux)
-      float z = -mv.z; vC = etalGA(mix(v * uSombre, brumeDir(w.xyz - cameraPosition), smoothstep(uB0, uB1, z)));
-      gl_Position = projectionMatrix * mv; vC *= vigSommet(gl_Position);
+      vC = etalGA(mix(v * uSombre, brumeDir(w.xyz - cameraPosition), smoothstep(uB0, uB1, z)));
+      gl_Position = projectionMatrix * mv; vC *= vigSommet(gl_Position);`}
       vP = position; vA = step(abs(normal.z), abs(normal.x)); vK = clamp(1.92 - z * .077, 0., 1.); }`;
-  const FS = `precision mediump float; uniform sampler2D uGr; uniform float uGrC, uGrT; varying vec3 vC, vP; varying float vA, vK;
+  /* (9/12) avec la ligne claire, l'alpha du coureur vaut 0,5 : la passe d'encre (DA_GLSL de rendu.js) le reconnaît et lui donne son propre trait */
+  const FS = DA_LIGNE ? `precision mediump float; varying vec3 vC, vP, vO; varying float vA, vK, vD;
+    void main() { gl_FragColor = vec4(mix(vO, vC, smoothstep(.16, .24, vD)), .5); }` : `precision mediump float; uniform sampler2D uGr; uniform float uGrC, uGrT; varying vec3 vC, vP; varying float vA, vK;
     void main() { float t = texture2D(uGr, (vA > .5 ? vP.zy : vP.xy) * uGrT).r; gl_FragColor = vec4(vC * (1. + (t - .5) * uGrC * vK), 1.); }`;
   const m = peau => new THREE.ShaderMaterial({vertexColors: true, skinning: peau, side: THREE.DoubleSide, uniforms: U, vertexShader: VS(peau), fragmentShader: FS});
   return {peau: m(true), rigide: m(false), U};

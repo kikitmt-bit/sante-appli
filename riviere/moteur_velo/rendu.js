@@ -447,7 +447,7 @@ let cible = null;
 /* (1/12) le héros net : sur l'écran léger (depart.js), le monde reste dessiné en gros pixels, mais ton dresseur, son vélo et ton Pokémon sont
    redessinés par-dessus à la finesse de l'écran (une image k fois plus grande, k entier : chaque gros pixel du monde = k × k pixels de l'écran).
    Le monde y écrit sa profondeur en s'agrandissant (gl_FragDepth) : le héros passe derrière ce qui est devant lui. ?net=1 l'impose, ?net=0 l'enlève. */
-const NET = {actif: CONTOUR && (PARAMS.get("net") === "1" || LEGER && PARAMS.get("net") !== "0"), k: 1, w: 0, h: 0};
+const NET = {actif: CONTOUR && !DA && (PARAMS.get("net") === "1" || LEGER && PARAMS.get("net") !== "0"), k: 1, w: 0, h: 0};
 if (!NET.actif) camera.layers.enable(2);   // (8/12) sans passe du héros (la lumière cuite), le héros est dessiné avec le monde
 const POST = {scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
   mat: new THREE.ShaderMaterial({depthTest: NET.actif, depthWrite: NET.actif, depthFunc: THREE.AlwaysDepth, extensions: {fragDepth: NET.actif}, uniforms: {tC: {value: null}, tD: {value: null}, uPx: {value: new THREE.Vector2()}, uN: {value: camera.near}, uF: {value: camera.far}},
@@ -491,16 +491,25 @@ const DA_GLSL = {
       return vec2(sil, pli) * (1. - smoothstep(25., 120., z)); }`,
   /* ligne claire : couleurs franches et claires (la dominante bleue retirée), deux tons par couleur (lumière, ombre) avec la teinte gardée, encre noire
      épaisse aux silhouettes, aux plis et aux changements nets de couleur (les fenêtres, les colombages), ciel en trois aplats */
-  ligne: `void main() { vec3 c = col(vUv); bool ciel = texture2D(tD, vUv).x > .9999;
+  ligne: `float heros(vec2 uv) { return step(texture2D(tC, uv).a, .75); }
+    void main() { vec4 c4 = texture2D(tC, vUv); vec3 c = c4.rgb; bool ciel = texture2D(tD, vUv).x > .9999; float h = step(c4.a, .75), z = lin(vUv);
       c *= vec3(1.06, 1.02, .9); c = pow(clamp(c, 0., 1.), vec3(.85)) * 1.05;
       float l = max(lum(c), 1e-3); vec3 t = c / l; t = mix(vec3(1.), t, mix(.9, 1.15, smoothstep(.05, .25, l)));   // (9/12) les sombres restent sombres (le cuissard noir, les pneus), sans prendre de couleur
-      if (!ciel) { float q = l * 4., k = (floor(q) + smoothstep(.4, .6, fract(q))) / 4.; l = mix(l, max(k, .03), .7); }   // des paliers doux : chaque couleur en deux ou trois tons
+      if (h > .5) {}   // le coureur a déjà ses deux aplats (cuisson.js)
+      else if (!ciel) { float q = l * 4., k = (floor(q) + smoothstep(.4, .6, fract(q))) / 4.; l = mix(l, max(k, .03), .7); }   // des paliers doux : chaque couleur en deux ou trois tons
       else { float q = l * 3.; l = (floor(q) + smoothstep(.45, .55, fract(q))) / 3. + .12; }
       c = clamp(t * l, 0., 1.);
       vec2 e = ciel ? vec2(0.) : bords(vUv, uPx * 2.2);
       vec3 dx = col(vUv + vec2(uPx.x * 1.5, 0.)) - col(vUv - vec2(uPx.x * 1.5, 0.)), dy = col(vUv + vec2(0., uPx.y * 1.5)) - col(vUv - vec2(0., uPx.y * 1.5));
-      float tr = ciel ? 0. : smoothstep(.34, .48, length(dx) + length(dy)) * (1. - smoothstep(10., 32., lin(vUv)));   // le trait entre deux couleurs seulement de près : au loin, les roseaux et les tournesols faisaient des gribouillis noirs
+      float tr = ciel || h > .5 ? 0. : smoothstep(.34, .48, length(dx) + length(dy)) * (1. - smoothstep(10., 32., z));   // le trait entre deux couleurs seulement de près : au loin, les roseaux et les tournesols faisaient des gribouillis noirs
       float encre = max(max(e.x, e.y), tr * .85);
+      /* (9/12) le héros : un contour épais tout autour (on cherche, sur un petit cercle, un pixel du coureur devant soi, ou du décor derrière soi), et
+         des traits intérieurs plus fins que ceux du décor (un bras devant le maillot, la jambe devant le cadre) */
+      for (int i = 0; i < 8; i++) { float a = float(i) * .7854; vec2 o = vec2(cos(a), sin(a)) * uPx * 2.6; float hn = heros(vUv + o);
+        if (hn != h) { float zn = lin(vUv + o); if (h < .5 ? zn < z - .15 : zn > z + .15) encre = 1.; } }   // la profondeur relue seulement au bord du coureur
+      if (h > .5) { vec2 o = uPx * 1.3; float a = lin(vUv + vec2(o.x, 0.)), b = lin(vUv - vec2(o.x, 0.)), u = lin(vUv + vec2(0., o.y)), d = lin(vUv - vec2(0., o.y));
+        float m = max(max(a - z - 3. * max(z - b, 0.), b - z - 3. * max(z - a, 0.)), max(u - z - 3. * max(z - d, 0.), d - z - 3. * max(z - u, 0.)));
+        encre = max(step(.035 + z * .008, m), e.y); }
       gl_FragColor = vec4(mix(c, vec3(.07, .06, .09), encre), 1.); }`,
   /* peinte : un filtre de Kuwahara (quatre carrés autour du pixel, on garde la moyenne du plus calme : les surfaces deviennent des touches de
      pinceau, les bords restent nets), lumière dorée et ombres bleu-violet bien marquées, plus de contraste, un trait brun léger aux silhouettes */

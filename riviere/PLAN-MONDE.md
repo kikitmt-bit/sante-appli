@@ -403,3 +403,11 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
     toute l'image, ~19 lectures par pixel : à mesurer, à alléger si besoin). Planche `riviere/outils/planches/monde-ligne-claire-planche.jpg`.
     Reste vu sur les images : les rangs de blé et les roseaux encrés en gribouillis au second plan, des taches sur la route en dégradé (pont de
     bois), et surtout **le cycliste et le vélo à porter au niveau de la DA** (prochain chantier).
+    **Le cycliste en héros de BD (9/12)** : le coureur cuit marque ses pixels (alpha 0,5, `COUREUR_CUIT` de cuisson.js) ; la passe d'encre lui
+    donne un contour épais tout autour (8 lectures sur un petit cercle, la profondeur relue seulement à son bord) et des traits intérieurs plus fins
+    que le décor (un bras devant le maillot) ; sur lui, pas de paliers de la passe ni de trait entre deux couleurs : il a ses propres aplats, au
+    soleil et à l'ombre, la limite décidée au pixel (le ciel ne le dégrade plus de haut en bas). Avec une DA, plus de passe du héros (sur l'écran
+    léger du vélo, il aurait été dessiné après l'encre, donc sans trait). Coût sur le PC, ligne claire entière : +1,7 à 2 ms par image par
+    rapport à sans DA ; **sur le vélo pas mesuré : c'est le risque** (une passe de ~25 lectures par pixel à 1920 × 1080 sur la Mali). Planche
+    `riviere/outils/planches/monde-ligne-claire-heros.jpg` (aujourd'hui, ligne claire d'avant, ligne claire + héros). Pas encore regardé : la
+    danseuse, l'arrêt pied à terre, le fantôme (voile transparent, sans son trait).
