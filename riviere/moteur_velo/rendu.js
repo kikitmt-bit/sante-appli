@@ -41,9 +41,45 @@ const VISION = {b0: B0, b1: B1};   // jusqu'où on voit : jeu.js la réduit si l
 // Les réglages partagés par TOUS les matériaux. ambiance.js les fait vivre : l'heure (uTeinte, uNuit), le temps (uPluie, uNeige, la brume), le lieu (uSombre).
 const COMMUNS = {uBrume: {value: new THREE.Vector3(...BRUME)}, uB0: {value: B0}, uB1: {value: B1}, uSombre: {value: 1}, uT: {value: 0}, uTeinte: {value: new THREE.Vector3(1, 1, 1)},
   uNuit: {value: 0}, uPluie: {value: 0}, uNeige: {value: 0}, uLueur: {value: new THREE.Vector3(1, .92, .6)},
-  uSolB: {value: SOLEIL}, uLueurB: {value: new THREE.Vector3(...CUIT.soleil)}, uLK: {value: GA ? GA.lueur : 0}};   // (grand air) la brume dorée du côté du soleil : BRUME_DIR_GLSL
+  uSolB: {value: SOLEIL}, uLueurB: {value: new THREE.Vector3(...CUIT.soleil)}, uLK: {value: GA ? GA.lueur : 0},
+  ...(GA && GA.etal ? {uEG: {value: new THREE.Vector3(...GA.etal.gain)}, uEL: {value: new THREE.Vector3(...GA.etal.lift)}, uEO: {value: new THREE.Vector3(...GA.etal.ombre)}, uELu: {value: new THREE.Vector3(...GA.etal.lumiere)}, uESat: {value: GA.etal.sat}, uVig: {value: ["0", "voile"].includes(PARAMS.get("vig")) ? 0 : GA.etal.vig}, uVR: {value: new THREE.Vector2(1, 1)}} : {})};   // (grand air) la brume dorée du côté du soleil : BRUME_DIR_GLSL
 /* (grand air) la couleur de la brume dans une direction : dorée vers le soleil (comme brumer() de la scène d'essai) */
 const BRUME_DIR_GLSL = "vec3 brumeDir(vec3 d) { float g = pow(max(dot(normalize(d), uSolB), 0.), 5.) * uLK; return mix(uBrume, uLueurB, min(g, 1.)); }";
+/* (8/12, phase 1, étape 4) L'ÉTALONNAGE de la scène d'essai (saturation, gain, noirs, teinte des ombres et des lumières), SANS PASSE À PART : sur le vélo,
+   dessiner le monde dans une image puis la recopier étalonnée coûtait ~3 ms (au bois, sans plafond : 31 images/s au lieu de 35). La même formule est donc
+   appliquée dans chaque matériau : au sommet pour le monde cuit (cuisson.js), au pixel pour le ciel, l'eau, le coureur et le reste (etalGATout : le shader
+   enveloppé une fois, avant qu'il serve) ; ce qui s'ajoute à la lumière (halos, éclat) n'est pas touché. Le vignetage : un voile posé sur l'écran, qui
+   multiplie (pas d'image à relire). ?etal=0 : sans. */
+const ETAL_GA_GLSL = GA && GA.etal ? `uniform vec3 uEG, uEL, uEO, uELu; uniform float uESat;
+  vec3 etalGA(vec3 c) { float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, uESat); c = c * uEG + uEL * (1. - c);
+    return c + uEO * (1. - smoothstep(0., .55, l)) + uELu * smoothstep(.45, 1., l); }` : "vec3 etalGA(vec3 c) { return c; }";
+/* la même formule en JS, pour ce qui s'étalonne une fois pour toutes (les couleurs du ciel, ses nuages : rien à calculer par pixel) ; E = GA.etal */
+function etalPx(c, E, o) { o = o || c; const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const l = .2126 * c[0] + .7152 * c[1] + .0722 * c[2], so = 1 - sst(0, .55, l), lu = sst(.45, 1, l);
+  for (let k = 0; k < 3; k++) { let v = l + (c[k] - l) * E.sat; v = v * E.gain[k] + E.lift[k] * (1 - v); o[k] = v + E.ombre[k] * so + E.lumiere[k] * lu; } return o; }
+const etalGAJS = c => GA && GA.etal ? etalPx(c, GA.etal, [0, 0, 0]) : c.slice();
+/* (étape 4) le vignetage, calculé à chaque sommet (vigSommet : sa place sur l'écran, de -0,5 à 0,5 ; un sommet hors de l'écran ou derrière la caméra
+   prend la valeur du bord) puis mêlé d'un coin à l'autre du triangle : il ne coûte plus rien au pixel. Sur le vélo (1920 × 1080, une carte graphique
+   à un seul cœur), chaque opération faite à chaque pixel coûte ~0,15 ms : un voile posé sur l'écran coûtait ~3 ms, le même calcul au pixel dans
+   chaque matériau ~5 ms (29-30 images/s au bois au lieu de 34-35). Pour comparer : ?vig=pixel (au pixel, uVR = 1 / la taille de l'image), ?vig=voile,
+   ?vig=0 (sans). */
+const VIG_MODE = !(GA && GA.etal) ? "0" : ["0", "voile", "pixel"].includes(PARAMS.get("vig")) ? PARAMS.get("vig") : "sommet";
+const VIG_GA_GLSL = VIG_MODE === "pixel" ? "uniform float uVig; uniform vec2 uVR; float vigGA() { vec2 q = gl_FragCoord.xy * uVR - .5; return 1. - uVig * dot(q, q); }" : "float vigGA() { return 1.; }";
+const VIG_SOMMET_GLSL = VIG_MODE === "sommet" ? "uniform float uVig; float vigSommet(vec4 p) { vec2 q = clamp(p.xy / max(p.w, 1e-3), -1., 1.) * .5; return 1. - uVig * dot(q, q); }" : "float vigSommet(vec4 p) { return 1.; }";
+const ETAL_GA_FAITS = new WeakSet();
+function etalGAMateriau(m) {
+  if (ETAL_GA_FAITS.has(m)) return; ETAL_GA_FAITS.add(m); if (m.userData && m.userData.etal) return;   // (déjà étalonné à sa façon : le ciel)
+  if (!(GA && GA.etal) || m.blending === THREE.AdditiveBlending || m.blending === THREE.MultiplyBlending || m.blending === THREE.CustomBlending || m.colorWrite === false) return;
+  const U = {uEG: COMMUNS.uEG, uEL: COMMUNS.uEL, uEO: COMMUNS.uEO, uELu: COMMUNS.uELu, uESat: COMMUNS.uESat, uVig: COMMUNS.uVig, uVR: COMMUNS.uVR};
+  const som = VIG_MODE === "sommet", main0 = t => t.replace(/void\s+main\s*\(\s*\)/, "void main0()");
+  const env = fs => main0(fs) + "\n" + ETAL_GA_GLSL + "\n" + VIG_GA_GLSL + (som ? "\nvarying float vVigGA;" : "") + "\nvoid main() { main0(); gl_FragColor.rgb = etalGA(gl_FragColor.rgb) * " + (som ? "vVigGA" : "vigGA()") + "; }";
+  const envV = vs => som ? main0(vs) + "\n" + VIG_SOMMET_GLSL + "\nvarying float vVigGA; void main() { main0(); vVigGA = vigSommet(gl_Position); }" : vs;
+  if (m.isShaderMaterial) { if (/etalGA/.test(m.vertexShader + m.fragmentShader)) return; Object.assign(m.uniforms, U); m.fragmentShader = env(m.fragmentShader); m.vertexShader = envV(m.vertexShader); m.needsUpdate = true; return; }
+  const f0 = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { if (f0) f0.call(m, s, r); Object.assign(s.uniforms, U); s.fragmentShader = env(s.fragmentShader); s.vertexShader = envV(s.vertexShader); };
+  const k0 = m.customProgramCacheKey; m.customProgramCacheKey = () => (k0 ? k0.call(m) : "") + "|etalGA"; m.needsUpdate = true; }
+/* (mesure) ?etal_sans=eau,piste,coureur : sans l'étalonnage au pixel sur ces objets (coureur = la figurine et les pièces du vélo) */
+const ETAL_SANS = (PARAMS.get("etal_sans") || "").split(",").filter(Boolean), etalSans = o => ETAL_SANS.some(n => n === "coureur" ? /^(figurine|piece_|chaine|proche|loin)/.test(o.name) : o.name === n);
+function etalGATout() { if (!(GA && GA.etal) || PARAMS.get("etal_px") === "0") return; for (const sc of [scene, CIEL.scene]) sc.traverse(o => { if (ETAL_SANS.length && etalSans(o)) return; if (o.material) for (const m of [].concat(o.material)) etalGAMateriau(m); }); }
 const TEINTES = [];   // les matériaux simples (sprites, panneaux) : ambiance.js leur donne la teinte de l'heure
 
 /* le motif de pixels : rouge = touffes (sols), vert = strates (parois), bleu = pavés */
@@ -232,27 +268,29 @@ function nuagesGA(o) {
   return px;
 }
 function cielGrandAir() {
-  const U = {uH: {value: new THREE.Vector3(...GA.ciel[0])}, uB: {value: new THREE.Vector3(...GA.ciel[1])}, uS: COMMUNS.uLueurB, uSolB: COMMUNS.uSolB, uK: {value: GA.lueur}, uBr: COMMUNS.uBrume,
+  const U = {uH: {value: new THREE.Vector3(...etalGAJS(GA.ciel[0]))}, uB: {value: new THREE.Vector3(...etalGAJS(GA.ciel[1]))}, uS: COMMUNS.uLueurB, uSolB: COMMUNS.uSolB, uK: {value: GA.lueur}, uBr: GA.etal ? {value: new THREE.Vector3()} : COMMUNS.uBrume,
+    uSG: {value: new THREE.Vector3(...(GA.etal ? GA.etal.gain : [1, 1, 1]))}, ...(GA.etal ? {uVig: COMMUNS.uVig, uVR: COMMUNS.uVR} : {}),
     uN: {value: new THREE.DataTexture(new Uint8Array(4), 1, 1)}, uEl: {value: GA.nuages.elmax * Math.PI / 180}, uNa: {value: 0},
     uHaut: {value: new THREE.Vector3()}, uBas: {value: new THREE.Vector3()}, uGris: {value: new THREE.Vector3()}, uCouvert: {value: 0}, uSolC: {value: new THREE.Vector3(...CUIT.soleil)}};   // (les cinq derniers : pour qui lirait encore l'ancien ciel)
   const mat = new THREE.ShaderMaterial({uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: false,
-    vertexShader: "varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-    fragmentShader: `precision highp float; uniform vec3 uH, uB, uS, uSolB, uBr; uniform float uK, uEl, uNa; uniform sampler2D uN; varying vec3 vD;
+    vertexShader: `varying vec3 vD; varying float vVigGA; ${VIG_SOMMET_GLSL} void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); vVigGA = vigSommet(gl_Position); }`,
+    fragmentShader: `precision highp float; uniform vec3 uH, uB, uS, uSG, uSolB, uBr; uniform float uK, uEl, uNa; uniform sampler2D uN; varying vec3 vD; varying float vVigGA; ${VIG_GA_GLSL}
       void main() { vec3 d = normalize(vD); float y = d.y;
         vec3 c = mix(uB, uH, smoothstep(0., .62, y)); c = mix(c, uBr, smoothstep(.07, -.03, y));
         float s = max(dot(d, uSolB), 0.);
-        c += uS * (pow(s, 8.) * .3 * uK + pow(s, 120.) * .55 + smoothstep(.99955, .9997, s) * 1.6);
+        c += uS * uSG * (pow(s, 8.) * .3 * uK + pow(s, 120.) * .55 + smoothstep(.99955, .9997, s) * 1.6);
         vec2 uv = vec2(fract(atan(-d.z, d.x) / 6.2831853), asin(clamp(y, -1., 1.)) / uEl);
         if (uv.y > 0. && uv.y < 1.) { vec4 n = texture2D(uN, uv); float k = smoothstep(0., .04, uv.y) * smoothstep(1., .9, uv.y) * uNa; c = c * (1. - n.a * k) + n.rgb * k; }
-        gl_FragColor = vec4(c, 1.); }`});
+        gl_FragColor = vec4(c * vigGA() * vVigGA, 1.); }`});
+  mat.userData.etal = true;   // (étape 4) déjà étalonné : ses couleurs une fois, ses nuages dans leur fil (il couvre tout l'écran : l'étalonnage au pixel y coûtait cher sur le vélo)
   const m = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), mat); m.frustumCulled = false; m.renderOrder = -1;
   const sc = new THREE.Scene(), loin = new THREE.Group(), couronnes = new THREE.Group(); sc.add(m); sc.add(couronnes); sc.add(loin);
   // les trois couronnes de collines, de plus en plus pâles ; leur pied se fond dans la brume (là où le monde s'arrête, il n'y a plus que la brume)
-  const {fbm} = bruitsGA(GA.graine), sol = SOLEIL, matC = new THREE.ShaderMaterial({uniforms: {uBrume: COMMUNS.uBrume, uSolB: COMMUNS.uSolB, uLueurB: COMMUNS.uLueurB, uLK: COMMUNS.uLK},
-    vertexShader: `attribute vec3 teinte; attribute float aBas; uniform vec3 uBrume, uSolB, uLueurB; uniform float uLK; varying vec3 vC; ${BRUME_DIR_GLSL}
+  const {fbm} = bruitsGA(GA.graine), sol = SOLEIL, matC = new THREE.ShaderMaterial({uniforms: Object.assign({uBrume: COMMUNS.uBrume, uSolB: COMMUNS.uSolB, uLueurB: COMMUNS.uLueurB, uLK: COMMUNS.uLK}, GA.etal ? {uEG: COMMUNS.uEG, uEL: COMMUNS.uEL, uEO: COMMUNS.uEO, uELu: COMMUNS.uELu, uESat: COMMUNS.uESat, uVig: COMMUNS.uVig, uVR: COMMUNS.uVR} : {}),
+    vertexShader: `attribute vec3 teinte; attribute float aBas; uniform vec3 uBrume, uSolB, uLueurB; uniform float uLK; varying vec3 vC; ${BRUME_DIR_GLSL} ${ETAL_GA_GLSL} ${VIG_SOMMET_GLSL}
       void main() { vec4 w = modelMatrix * vec4(position, 1.); vec3 d = w.xyz - cameraPosition; float f = 1. - exp(-length(d) * .000153);
-        vC = mix(teinte, brumeDir(d), max(f, aBas)); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: "precision mediump float; varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.); }"});
+        vC = etalGA(mix(teinte, brumeDir(d), max(f, aBas))); gl_Position = projectionMatrix * viewMatrix * w; vC *= vigSommet(gl_Position); }`,
+    fragmentShader: `precision highp float; varying vec3 vC; ${VIG_GA_GLSL} void main() { gl_FragColor = vec4(vC * vigGA(), 1.); }`});
   GA.couronnes.forEach((base, k) => { const R = [1700, 2500, 3600][k], haut = [120, 240, 420][k], pos = [], col = [], bas = [], N = 300;
     for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), crete = Math.pow(fbm(x * 1.7 + k * 5, z * 1.7 + k * 3.3, 4), 1.5) * 2.1;
       pos.push(x * R, 20 + haut * crete, z * R, x * R, -60, z * R);
@@ -270,11 +308,12 @@ function cielGrandAir() {
   flare.position.copy(sol).multiplyScalar(2900); flare.lookAt(0, 0, 0); flare.scale.setScalar(990); flare.renderOrder = 4; flare.frustumCulled = false; sc.add(flare);
   // les nuages : dans un Worker si possible
   const NW = 4096, NH = 768, o = {w: NW, h: NH, elmax: GA.nuages.elmax, graine: GA.graine, hor: GA.ciel[1], lit: GA.nuages.lit, ombre: GA.nuages.ombre, bord: GA.nuages.bord,
-    couv: GA.nuages.couv, tours: GA.nuages.tours, sAz: Math.atan2(-sol.z, sol.x), sEl: Math.asin(sol.y)}, t0 = performance.now();
+    couv: GA.nuages.couv, tours: GA.nuages.tours, sAz: Math.atan2(-sol.z, sol.x), sEl: Math.asin(sol.y), etal: GA.etal}, t0 = performance.now();
   const poser = px => { const t = new THREE.DataTexture(px, NW, NH, THREE.RGBAFormat); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
     U.uN.value = t; CIEL_GA.ms = Math.round(performance.now() - t0); CIEL_GA.pret = performance.now(); };
-  const surPlace = () => poser(nuagesGA(Object.assign({bruits: bruitsGA}, o)));
-  try { const w = new Worker(URL.createObjectURL(new Blob([`const bruitsGA = ${bruitsGA.toString()};\nconst nuagesGA = ${nuagesGA.toString()};\nonmessage = e => { const px = nuagesGA(Object.assign({bruits: bruitsGA}, e.data)); postMessage(px, [px.buffer]); };`], {type: "text/javascript"})));
+  const etalNuages = (px, E) => { if (!E) return px; const c = [0, 0, 0]; for (let k = 0; k < px.length; k += 4) { const a = px[k + 3] / 255; if (a <= 0) continue; c[0] = px[k] / 255 / a; c[1] = px[k + 1] / 255 / a; c[2] = px[k + 2] / 255 / a; etalPx(c, E); for (let q = 0; q < 3; q++) px[k + q] = Math.min(1, Math.max(0, c[q])) * a * 255; } return px; };
+  const surPlace = () => poser(etalNuages(nuagesGA(Object.assign({bruits: bruitsGA}, o)), o.etal));
+  try { const w = new Worker(URL.createObjectURL(new Blob([`const bruitsGA = ${bruitsGA.toString()};\nconst nuagesGA = ${nuagesGA.toString()};\n${etalPx.toString()}\nconst etalNuages = ${etalNuages.toString()};\nonmessage = e => { const px = etalNuages(nuagesGA(Object.assign({bruits: bruitsGA}, e.data)), e.data.etal); postMessage(px, [px.buffer]); };`], {type: "text/javascript"})));
     w.onmessage = e => { poser(e.data); w.terminate(); }; w.onerror = () => { w.terminate(); surPlace(); }; w.postMessage(o); }
   catch (e) { surPlace(); }
   renderer.setClearColor(new THREE.Color(...GA.ciel[0]));
@@ -442,22 +481,25 @@ POST.scene.add(new THREE.Mesh(QUAD, POST.mat));
 if (POST.petit) { POST.scenePetit = new THREE.Scene(); POST.scenePetit.add(new THREE.Mesh(QUAD, POST.petit)); POST.sceneCopie = new THREE.Scene(); POST.sceneCopie.add(new THREE.Mesh(QUAD, POST.copie)); }
 /* (grand air) l'étalonnage de toute l'image, celui de la scène d'essai (gain, relevé des noirs, saturation, ombres bleutées, lumières dorées, vignette) :
    le monde, le ciel et le coureur sont dessinés dans une image à la finesse de l'écran, puis recopiés à l'écran par cette passe. ?etal=0 : sans elle. */
-const GRADE = GA && GA.etal ? (() => { const E = GA.etal, v = a => ({value: new THREE.Vector3(...a)});
-  const rt = new THREE.WebGLRenderTarget(16, 16, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: false});
-  const mat = new THREE.ShaderMaterial({depthTest: false, depthWrite: false, uniforms: {t: {value: rt.texture}, uG: v(E.gain), uL: v(E.lift), uSat: {value: E.sat}, uV: {value: E.vig}, uO: v(E.ombre), uLu: v(E.lumiere)},
-    vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0., 1.); }",
-    fragmentShader: `precision mediump float; uniform sampler2D t; uniform vec3 uG, uL, uO, uLu; uniform float uSat, uV; varying vec2 vU;
-      void main() { vec3 c = texture2D(t, vU).rgb; float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, uSat);
-        c = c * uG + uL * (1. - c); c += uO * (1. - smoothstep(.0, .55, l)) + uLu * smoothstep(.45, 1., l);
-        vec2 q = vU - .5; c *= 1. - uV * dot(q, q); gl_FragColor = vec4(c, 1.); }`});
-  const sc = new THREE.Scene(), m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); m.frustumCulled = false; sc.add(m); return {rt, sc}; })() : null;
+const VIG = GA && GA.etal && PARAMS.get("vig") === "voile" ? (() => {   // (étape 4, pour comparer : ?vig=voile) l'ancien vignetage : un voile qui multiplie l'image déjà dessinée ; il est maintenant dans les matériaux (vigGA)
+  const mat = new THREE.ShaderMaterial({depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
+    uniforms: {uV: {value: GA.etal.vig}}, vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0., 1.); }",
+    fragmentShader: "precision mediump float; uniform float uV; varying vec2 vU; void main() { vec2 q = vU - .5; gl_FragColor = vec4(vec3(1. - uV * dot(q, q)), 1.); }"});
+  const sc = new THREE.Scene(), m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); m.frustumCulled = false; sc.add(m); return {sc}; })() : null;
+let ETAL_GA_N = 0; const _BRG = [0, 0, 0];
+/* (8/12, étape 4) l'ordre de dessin : les objets d'abord, puis le sol de la ville, son sol au loin, et le terrain naturel en dernier ; ce qui est
+   caché derrière n'est plus calculé du tout (la carte graphique rejette le pixel avant de le peindre). Le terrain était peint sous tout le sol de la
+   ville puis recouvert : 3,8 couches par pixel au halage, 2,35 ainsi (mesuré sur le PC) ; image identique. ?ordre_sol=0 : l'ordre d'avant */
+const ORDRE_SOL = PARAMS.get("ordre_sol") === "0" ? null : {plan: 1, "plan-herbe": 1, "plan-loin": 2, terrain: 3};
+let ORDRE_N = 0; const ordonnerSol = () => { if (ORDRE_SOL) scene.traverse(o => { const k = ORDRE_SOL[o.name]; if (k !== undefined && o.renderOrder === 0) o.renderOrder = k; }); };
 let cible2 = null;   // le contour à la finesse du monde, avant d'être agrandi (le héros net seulement)
 function tailleEcran() {
   const [W, H, asp] = tailleImage(); HAUT = H; PANACHE_U.uHpx.value = H; NET.w = W; NET.h = H;
   const court = Math.min(innerWidth, innerHeight) * (devicePixelRatio || 1);
   const petitCote = Math.min(W, H);
   NET.k = NET.actif ? clamp(Math.round(court / petitCote), 1, Math.max(1, Math.floor((petitCote >= 480 ? 1100 : 760) / petitCote))) : 1;   // l'écran du vélo : 540 × 2 = 1 080 (le monde à 540) ; si la finesse du monde baisse à 360, le héros reste à 720 (× 3 = 1 080 coûtait 2,5 images/s avec le dresseur 3D)
-  renderer.setSize(W * NET.k, H * NET.k, false); camera.aspect = asp; camera.updateProjectionMatrix(); if (GRADE) GRADE.rt.setSize(W * NET.k, H * NET.k);
+  renderer.setSize(W * NET.k, H * NET.k, false); camera.aspect = asp; camera.updateProjectionMatrix();
+  if (COMMUNS.uVR) COMMUNS.uVR.value.set(1 / (CONTOUR ? W : W * NET.k), 1 / (CONTOUR ? H : H * NET.k));   // (étape 4) le vignetage : la taille de l'image où l'on dessine
   if (CONTOUR) { if (cible) { cible.depthTexture.dispose(); cible.dispose(); }
     const lisse = AA && NET.k > 1 ? THREE.LinearFilter : THREE.NearestFilter;   // (lot 3) le FXAA lit entre deux pixels
     cible = new THREE.WebGLRenderTarget(W, H, {minFilter: lisse, magFilter: lisse});
@@ -477,8 +519,10 @@ function dessiner() { if (LOIN.length) majLoin();   // d'abord le ciel (sa propr
   renderer.info.reset(); renderer.autoClear = false;
   CIEL.cam.quaternion.copy(camera.quaternion); CIEL.cam.fov = camera.fov; CIEL.cam.aspect = camera.aspect; CIEL.cam.updateProjectionMatrix(); CIEL.m.position.y = CIEL.centre ? 0 : CIEL.y - camera.position.y; CIEL.loin.position.y = -camera.position.y;
   if (GA) { CIEL.couronnes.position.y = CIEL_GA.base - camera.position.y; CIEL.U.uNa.value = CIEL_GA.pret ? Math.min(1, (performance.now() - CIEL_GA.pret) / 2000) : 0; }   // (grand air) les collines au pied du circuit ; les nuages arrivent en fondu
-  renderer.setRenderTarget(CONTOUR ? cible : GRADE ? GRADE.rt : null); renderer.clear(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); renderer.clearDepth(); renderer.render(scene, camera);
-  if (GRADE && !CONTOUR) { renderer.setRenderTarget(null); renderer.clear(); renderer.render(GRADE.sc, POST.cam); }   // (grand air) l'étalonnage de toute l'image
+  if (GA && GA.etal) { const b = COMMUNS.uBrume.value; _BRG[0] = b.x; _BRG[1] = b.y; _BRG[2] = b.z; etalPx(_BRG, GA.etal); CIEL.U.uBr.value.set(_BRG[0], _BRG[1], _BRG[2]); if (ETAL_GA_N++ % 30 === 0) etalGATout(); }   // (étape 4) un matériau arrivé depuis (le fantôme, une tenue) apprend l'étalonnage avant de servir
+  if (ORDRE_N++ % 30 === 0) ordonnerSol();   // (un morceau arrivé depuis, les longues routes)
+  renderer.setRenderTarget(CONTOUR ? cible : null); renderer.clear(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); renderer.clearDepth(); renderer.render(scene, camera);
+  if (VIG && !CONTOUR) renderer.render(VIG.sc, POST.cam);   // (grand air) le vignetage
   if (CONTOUR) {
     if (cible2) { renderer.setRenderTarget(cible2); renderer.render(POST.scenePetit, POST.cam); renderer.setRenderTarget(null); renderer.clear(); renderer.render(POST.sceneCopie, POST.cam); }   // (1/12) le contour en petit, puis agrandi avec la profondeur du monde
     else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(POST.scene, POST.cam); } }
@@ -506,6 +550,7 @@ function etalHeros(R) {
    la première fois qu'il entre dans le champ, et sur l'écran du vélo un gros morceau de décor coûtait une à trois secondes à 7-20 images/s.
    Une image du monde entier, sans rien cacher ni rien couper, dans une cible de 4 × 4 pixels ; puis tout est remis comme avant. */
 async function toutEnvoyer(cede) {
+  etalGATout();   // (étape 4) l'étalonnage dans les shaders avant qu'ils partent à la carte graphique
   const etat = [], maillages = [];
   scene.traverse(o => {
     etat.push([o, o.visible, o.frustumCulled]);

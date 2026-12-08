@@ -1,0 +1,630 @@
+{
+ "id": "velo-bourg",
+ "nom": "Le tour du bourg",
+ "graine": 8,
+ "sorte": "velo",
+ "machines": [
+  "velo"
+ ],
+ "allure": 1,
+ "elan": 40,
+ "note": "(8/12, Pathetico monde, phase 1, étape 5) les 500 m parfaits : la place, la rue qui descend, le quai, le pont de pierre, le halage, les champs. python riviere/outils/zone.py velo-bourg en fait le niveau.",
+ "depart": [
+  0,
+  0.12
+ ],
+ "etapes": [
+  {
+   "v": "haute",
+   "cote": "v",
+   "de": 0,
+   "a": 1,
+   "nom": "La rue Haute",
+   "r": 6,
+   "noms": {}
+  },
+  {
+   "v": "descente",
+   "cote": "v",
+   "de": 0,
+   "a": 1,
+   "nom": "La rue qui descend",
+   "r": 6
+  },
+  {
+   "v": "quai",
+   "cote": "v",
+   "de": 0,
+   "a": 1,
+   "nom": "Le quai des Façades",
+   "r": 9
+  },
+  {
+   "v": "pont",
+   "cote": "v",
+   "de": 0,
+   "a": 2,
+   "nom": "Le pont de pierre",
+   "r": 6
+  },
+  {
+   "v": "halage",
+   "cote": "m",
+   "de": 0,
+   "a": 2,
+   "nom": "Le chemin de halage",
+   "r": 6
+  },
+  {
+   "v": "retour",
+   "cote": "v",
+   "decale": 0.95,
+   "de": 0,
+   "a": 3,
+   "nom": "La route des champs",
+   "r": 6
+  }
+ ],
+ "zone": {
+  "velo": true,
+  "rc": 6,
+  "marge": 82,
+  "voies": [
+   {
+    "id": "haute",
+    "nom": "La rue Haute",
+    "l": 6.2,
+    "t": 2.4,
+    "voitures": false,
+    "pts": [
+     {
+      "x": -130,
+      "z": -95,
+      "y": 8.6
+     },
+     {
+      "x": 40,
+      "z": -95,
+      "y": 8.6
+     }
+    ],
+    "g": [
+     {
+      "a": 0,
+      "b": 30,
+      "style": "maisons"
+     },
+     {
+      "a": 30,
+      "b": 106,
+      "style": "rien"
+     },
+     {
+      "style": "boutiques"
+     }
+    ],
+    "d": [
+     {
+      "a": 0,
+      "b": 16,
+      "style": "cloture"
+     },
+     {
+      "a": 24,
+      "b": 100,
+      "style": "maisons"
+     },
+     {
+      "style": "boutiques"
+     }
+    ]
+   },
+   {
+    "id": "descente",
+    "nom": "La rue qui descend",
+    "l": 5.4,
+    "t": 2.4,
+    "voitures": false,
+    "pts": [
+     {
+      "x": -20,
+      "z": -95,
+      "y": 8.6
+     },
+     {
+      "x": -20,
+      "z": -24.5,
+      "y": 3.9
+     }
+    ],
+    "g": [
+     {
+      "style": "maisons"
+     }
+    ],
+    "d": [
+     {
+      "a": 6,
+      "b": 38,
+      "style": "boutiques"
+     },
+     {
+      "style": "maisons"
+     }
+    ]
+   },
+   {
+    "id": "quai",
+    "nom": "Le quai des Façades",
+    "l": 6.2,
+    "t": 2.4,
+    "voitures": false,
+    "pts": [
+     {
+      "x": -70,
+      "z": -24.5,
+      "y": 3.9
+     },
+     {
+      "x": -20,
+      "z": -24.5,
+      "y": 3.9
+     },
+     {
+      "x": 60,
+      "z": -24.5,
+      "y": 3.9
+     },
+     {
+      "x": 150,
+      "z": -24.5,
+      "y": 3.9
+     }
+    ],
+    "g": [
+     {
+      "a": 0,
+      "b": 42,
+      "style": "galeries"
+     },
+     {
+      "a": 56,
+      "b": 156,
+      "style": "galeries"
+     },
+     {
+      "style": "maisons"
+     }
+    ],
+    "d": "rien"
+   },
+   {
+    "id": "pont",
+    "nom": "Le pont de pierre",
+    "l": 5.4,
+    "t": 0,
+    "voitures": false,
+    "arches": 3,
+    "pts": [
+     {
+      "x": 60,
+      "z": -24.5,
+      "y": 3.9
+     },
+     {
+      "x": 60,
+      "z": 0,
+      "y": 4.85
+     },
+     {
+      "x": 60,
+      "z": 48,
+      "y": 3.3
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "halage",
+    "nom": "Le chemin de halage",
+    "sol": "terre",
+    "l": 2.6,
+    "pts": [
+     {
+      "x": 60,
+      "z": 22
+     },
+     {
+      "x": -25,
+      "z": 22,
+      "y": 3.6
+     },
+     {
+      "x": -110,
+      "z": 22
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "a": 40,
+      "b": 100,
+      "style": "cloture"
+     },
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "retour",
+    "nom": "La route des champs",
+    "l": 4.6,
+    "t": 0,
+    "pont": "bois",
+    "bout": 1.9,
+    "pts": [
+     {
+      "x": -110,
+      "z": 48,
+      "y": 3.4
+     },
+     {
+      "x": -110,
+      "z": 0,
+      "y": 4.1
+     },
+     {
+      "x": -110,
+      "z": -40,
+      "y": 5.6
+     },
+     {
+      "x": -110,
+      "z": -95,
+      "y": 8.6
+     }
+    ],
+    "g": [
+     {
+      "a": 60,
+      "b": 120,
+      "style": "cloture"
+     },
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "a": 64,
+      "b": 112,
+      "style": "cloture"
+     },
+     {
+      "style": "rien"
+     }
+    ]
+   }
+  ],
+  "eaux": [
+   {
+    "id": "riviere",
+    "nom": "La rivière",
+    "y": 2.0,
+    "pts": [
+     {
+      "x": -230,
+      "z": 0,
+      "l": 26
+     },
+     {
+      "x": 230,
+      "z": 0,
+      "l": 26
+     }
+    ],
+    "g": [
+     {
+      "a": 158,
+      "b": 386,
+      "style": "quai",
+      "prom": 6,
+      "ea": 2.5,
+      "pierre": 0.9,
+      "garde": "fer",
+      "arbres": "platane"
+     }
+    ]
+   }
+  ],
+  "places": [
+   {
+    "nom": "La place du Marché",
+    "y": 8.6,
+    "pts": [
+     {
+      "x": -96,
+      "z": -100.5,
+      "r": 1
+     },
+     {
+      "x": -34,
+      "z": -100.5,
+      "r": 1
+     },
+     {
+      "x": -34,
+      "z": -135,
+      "r": 1
+     },
+     {
+      "x": -96,
+      "z": -135,
+      "r": 1
+     }
+    ],
+    "boutiques": [
+     1,
+     2,
+     3
+    ]
+   }
+  ],
+  "nature": [
+   {
+    "genre": "foret",
+    "nom": "Le bois d'amont",
+    "esp": "hetre",
+    "pts": [
+     {
+      "x": -260,
+      "z": -40,
+      "r": 6
+     },
+     {
+      "x": -190,
+      "z": -60,
+      "r": 6
+     },
+     {
+      "x": -180,
+      "z": 110,
+      "r": 6
+     },
+     {
+      "x": -260,
+      "z": 110,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "foret",
+    "nom": "Le bois d'aval",
+    "esp": "chene",
+    "pts": [
+     {
+      "x": 180,
+      "z": 40,
+      "r": 6
+     },
+     {
+      "x": 260,
+      "z": 40,
+      "r": 6
+     },
+     {
+      "x": 260,
+      "z": 120,
+      "r": 6
+     },
+     {
+      "x": 180,
+      "z": 120,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "pre",
+    "nom": "Les prés du halage",
+    "pts": [
+     {
+      "x": -160,
+      "z": 32,
+      "r": 6
+     },
+     {
+      "x": 40,
+      "z": 32,
+      "r": 6
+     },
+     {
+      "x": 40,
+      "z": 120,
+      "r": 6
+     },
+     {
+      "x": -160,
+      "z": 120,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "verger",
+    "nom": "Le verger",
+    "esp": "pommier",
+    "cote": 0,
+    "pts": [
+     {
+      "x": 74,
+      "z": 34,
+      "r": 6
+     },
+     {
+      "x": 170,
+      "z": 34,
+      "r": 6
+     },
+     {
+      "x": 170,
+      "z": 110,
+      "r": 6
+     },
+     {
+      "x": 74,
+      "z": 110,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "champ",
+    "culture": "ble",
+    "nom": "Les blés",
+    "cote": 0,
+    "pts": [
+     {
+      "x": -200,
+      "z": -20,
+      "r": 6
+     },
+     {
+      "x": -118,
+      "z": -20,
+      "r": 6
+     },
+     {
+      "x": -118,
+      "z": -120,
+      "r": 6
+     },
+     {
+      "x": -200,
+      "z": -120,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "champ",
+    "culture": "tournesols",
+    "nom": "Les tournesols",
+    "cote": 0,
+    "pts": [
+     {
+      "x": -102,
+      "z": -30,
+      "r": 6
+     },
+     {
+      "x": -66,
+      "z": -30,
+      "r": 6
+     },
+     {
+      "x": -66,
+      "z": -84,
+      "r": 6
+     },
+     {
+      "x": -102,
+      "z": -84,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "pre",
+    "nom": "Le pré du bourg",
+    "pts": [
+     {
+      "x": -200,
+      "z": -125,
+      "r": 6
+     },
+     {
+      "x": -60,
+      "z": -150,
+      "r": 6
+     },
+     {
+      "x": -60,
+      "z": -200,
+      "r": 6
+     },
+     {
+      "x": -200,
+      "z": -200,
+      "r": 6
+     }
+    ]
+   }
+  ],
+  "objets": [
+   {
+    "o": "fontaine",
+    "x": -65,
+    "z": -117,
+    "r": 2.2,
+    "voir": true
+   },
+   {
+    "o": "panneau_ville",
+    "x": -105.8,
+    "z": -52,
+    "lacet": 3.1416,
+    "texte": "LE BOURG",
+    "r": 0.9,
+    "voir": true
+   },
+   {
+    "o": "banc",
+    "x": -40,
+    "z": -16.4,
+    "lacet": 3.1416,
+    "r": 0.8,
+    "voir": true
+   },
+   {
+    "o": "banc",
+    "x": 110,
+    "z": -16.4,
+    "lacet": 3.1416,
+    "r": 0.8,
+    "voir": true
+   },
+   {
+    "o": "table_bois",
+    "x": -60,
+    "z": 29,
+    "lacet": 0,
+    "r": 1.3,
+    "voir": true
+   },
+   {
+    "o": "meule",
+    "x": -150,
+    "z": -70,
+    "lacet": 0.4,
+    "r": 1.6,
+    "voir": true
+   }
+  ]
+ }
+}

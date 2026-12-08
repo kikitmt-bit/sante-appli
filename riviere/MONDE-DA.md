@@ -130,6 +130,33 @@ Mesuré sur le vélo (vue face au soleil, l'eau remplit l'écran, sans plafond, 
 (~2 ms de plus par image : les dérivées `fwidth`) ; nuages en aplats calculés en 4,7 s au chargement au lieu de 5,2 s.
 Images prises sur l'écran du vélo : `riviere/outils/planches/monde-1-aplats-planche.jpg` et `monde-1-aplats-{1,2,3}-{A,B}.jpg` (hors dépôt).
 
+## Le sol « en aplats » et les façades à galeries (phase 1, étape 6, 8/12)
+Demandé par Kiki après avoir choisi les nuages et l'eau en aplats (« pour les textures de la route, du trottoir, surtout de l'herbe, à
+voir pour rendre le truc beaucoup moins lisse »). **À l'essai, Kiki choisit sur images** : `?sol=aplats` sur la page du vélo (sans
+rien : le sol uni d'aujourd'hui). Dans le matériau du monde cuit (`moteur_velo/cuisson.js`, `SOL_APLATS_GLSL`), seulement sur le sol
+(sol de la ville, herbe, terrain, chemins de terre peints dessus) ; la matière se reconnaît à sa couleur :
+- **l'herbe** : de grandes taches plus claires (dorées) et plus sombres (bleutées), au bord découpé de près ; tout près, des touffes
+  sombres et des brins clairs ;
+- **la terre** : des creux sombres et des bosses claires ;
+- **la chaussée et le trottoir** : à peine (deux tons très proches).
+Bords francs lissés sur un pixel, rien qui bouge ; le hasard est **une image cuite au chargement, déjà mêlée** (`SOL_BRUIT` :
+512 × 512, elle couvre 96 m et se raccorde sur ses bords ; un bruit doux par canal, chacun de deux tailles de taches : rouge l'herbe,
+vert la terre, bleu la chaussée, alpha les touffes), **lue une seule fois par pixel**, avec une seule dérivée pour les quatre bords ; au
+loin, sa version réduite en donne la moyenne : rien ne scintille. La matière (herbe, terre, gris) et le « à plat » sont décidés à chaque
+sommet (`vM`, `aPlat`) ; l'effacement au loin au pixel (un grand triangle d'herbe vu de près a parfois tous ses sommets au loin : les
+touffes disparaissaient). Les touffes s'effacent vers 12-40 m, toutes les taches vers 30-110 m. Historique sur le vélo (halage, sans
+plafond, 37 images/s sans le sol en aplats) : hasard tiré au pixel, 10 ; trois lectures d'image, 21 ; matière au sommet, 25 ; une
+lecture, 28,8. **Coût mesuré sur le vélo** (images comptées sur 2 × 20 s, sans plafond, chaud) : au halage 37,2-37,9 → 28,6-29,0
+images/s (~8 ms : l'herbe remplit l'écran), sur le quai 44,3 → 35,8 (~5 ms). Si Kiki choisit B : à alléger encore (l'herbe seule, les
+touffes seulement de près).
+
+**La façade à galeries** (`contenu/objets/monde-bourg.js`, `facade_galerie`, style de rue `"galeries"` de `moteur/zone_plan.js`, en
+file comme les boutiques) : les ingrédients de la Nouvelle-Orléans, jamais une copie : une maison de ville de 2 ou 3 niveaux d'une
+couleur franche (la palette de la scène d'essai, jamais deux voisines pareilles), des bandeaux clairs, de hautes portes-fenêtres à
+volets, au rez-de-chaussée une boutique (vitrine, enseigne) deux fois sur trois, sinon une porte ; devant les étages une galerie de fer
+forgé (dalle, rambarde à barreaux, côtés, colonnettes jusqu'à l'auvent, poteaux jusqu'au parvis), des fougères qui pendent ; toit plat
+ou à deux pans de tuiles, une cheminée. ~700 triangles. La douane : 0 face superposée, 0 objet qui flotte.
+
 ## La phase 0b (faite le 8/12)
 Le budget, l'outil qui refuse un niveau trop lourd (`riviere/outils/budget.py`), la finesse contre la richesse et le choix technique
 sont dans `riviere/PLAN-MONDE.md`.

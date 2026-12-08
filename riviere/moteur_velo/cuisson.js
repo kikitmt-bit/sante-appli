@@ -20,24 +20,76 @@ const FAIT_OMBRE = /^(decor|decor-abri|decor-net|foret|ponts|tunnels|plan-mur|cr
    le décodage dans le pixel : 27 images/s au bois de la Garenne sans plafond ; ainsi : 34 à 36 (l'ancien rendu : 33 à 35, sans l'ombre au pixel : 41). */
 const CUIT_U = Object.assign({uOmbre: {value: null}, uOm: {value: new THREE.Vector4()}, uOg: {value: new THREE.Vector4()}, uOh: {value: new THREE.Vector2()}, uOk: {value: new THREE.Vector2()}}, COMMUNS, EFFETS.vent ? VENT_U : null);
 const CUIT_PX = +(PARAMS.get("cuit_px") || 45);   // jusqu'où (m) chaque pixel relit l'ombre exacte (au-delà : celle des sommets)
+/* (8/12, phase 1, étape 6 : à l'essai, ?sol=aplats ; Kiki choisit sur images) LES MATIÈRES DU SOL « EN APLATS », dans l'esprit de l'eau et des
+   nuages qu'il a choisis : l'herbe, la terre, la chaussée et le trottoir reçoivent des taches nettes de 2 ou 3 tons (une tache plus claire et plus
+   jaune, une plus sombre et plus bleue pour l'herbe ; plus discrètes pour la chaussée et le trottoir), bords francs lissés sur un pixel (aa) ;
+   la matière est reconnue à la couleur du sol lui-même (vert, brun, gris), seulement là où le sol est à plat. Les taches s'effacent au loin
+   (jamais plus fines qu'un pixel : rien ne scintille). Aucun sinus, rien au hasard d'une image à l'autre (le hasard est fixé au sol). */
+const SOL_APLATS = CUIT.actif && PARAMS.get("sol") === "aplats";
+/* le hasard du sol, cuit une fois au chargement, déjà mêlé : une seule lecture par pixel. Le premier essai tirait son hasard au pixel (une trentaine
+   de tirages : 10 images/s sur le vélo au lieu de 34), le deuxième lisait trois images (25) ; sur l'écran du vélo, chaque opération faite à
+   chaque pixel coûte ~0,15 ms. Une image de 512 × 512 qui couvre 96 m et se raccorde sur ses bords, un bruit doux par canal, chacun de deux
+   tailles de taches mêlées : rouge l'herbe (cases de 3 m et 1,2 m), vert la terre (1,9 m et 1 m), bleu la chaussée et le trottoir (2,4 m et
+   1,2 m), alpha les touffes et les brins (75 cm). Au loin, sa version réduite (mipmaps) en donne la moyenne : rien ne scintille. */
+const SOL_BRUIT = SOL_APLATS ? (() => { const N = 512, R = hasard(97), sst = t => t * t * (3 - 2 * t);
+  const bruit = C => { const g = Float32Array.from({length: C * C}, () => R()), o = new Float32Array(N * N), k = N / C;
+    for (let y = 0; y < N; y++) { const fy = y / k, iy = Math.floor(fy), ty = sst(fy - iy), y0 = iy * C, y1 = ((iy + 1) % C) * C;
+      for (let x = 0; x < N; x++) { const fx = x / k, ix = Math.floor(fx), tx = sst(fx - ix), x1 = (ix + 1) % C;
+        o[y * N + x] = (g[y0 + ix] * (1 - tx) + g[y0 + x1] * tx) * (1 - ty) + (g[y1 + ix] * (1 - tx) + g[y1 + x1] * tx) * ty; } } return o; };
+  const d = new Uint8Array(N * N * 4);
+  [[[32, .62], [80, .38]], [[50, .7], [100, .3]], [[40, .65], [80, .35]], [[128, 1]]].forEach((oc, c) => { const s = new Float32Array(N * N);
+    for (const [C, w] of oc) { const b = bruit(C); for (let i = 0; i < s.length; i++) s[i] += b[i] * w; }
+    for (let i = 0; i < s.length; i++) d[i * 4 + c] = Math.round(s[i] * 255); });
+  const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  CUIT_U.uSolT = {value: t}; return t; })() : null;
+/* le pixel : une lecture, les bords (une seule dérivée pour les quatre canaux), puis seulement les taches de la matière présente, en
+   demi-précision ; la matière (herbe, terre, gris) et le « à plat » arrivent du sommet (vM ; l'effacement au loin non : un grand triangle d'herbe
+   vu de près peut avoir tous ses sommets au loin) ; la lecture et la dérivée d'abord, sans condition (une dérivée prise dans un « si » n'est pas fiable) */
+const SOL_APLATS_GLSL = `uniform sampler2D uSolT; varying vec4 vM;
+  vec3 solAplats(vec3 c) {
+    mediump vec4 T = texture2D(uSolT, vW.xz * .0104167), iw = .5 / max(fwidth(T), .002);
+    mediump float d = vW.w, fin = clamp((40. - d) * .0357, 0., 1.); mediump vec3 w = vM.xyz * clamp((110. - d) * .0125, 0., 1.), f = vec3(1.);
+    if (w.x > .004) { mediump vec3 h = mix(vec3(1.), vec3(1.07, 1.06, .86), clamp((T.r - .63) * iw.r + .5, 0., 1.)) * mix(vec3(1.), vec3(.86, .93, 1.), clamp((.37 - T.r) * iw.r + .5, 0., 1.))
+        * mix(vec3(1.), vec3(.88, .92, .95), clamp((T.a - .7) * iw.a + .5, 0., 1.) * fin) * mix(vec3(1.), vec3(1.08, 1.08, .9), clamp((.27 - T.a) * iw.a + .5, 0., 1.) * fin);
+      f += (h - 1.) * w.x; }
+    if (w.y > .004) f += (mix(1., 1.08, clamp((T.g - .62) * iw.g + .5, 0., 1.)) * mix(1., .84, clamp((.33 - T.g) * iw.g + .5, 0., 1.)) - 1.) * w.y;
+    if (w.z > .004) f += (mix(1., 1.045, clamp((T.b - .66) * iw.b + .5, 0., 1.)) * mix(1., .93, clamp((.32 - T.b) * iw.b + .5, 0., 1.)) - 1.) * w.z;
+    return c * f; }`;
+/* (étape 4) l'étalonnage de la scène d'essai est appliqué au sommet (etalGA de rendu.js) : vO et vS sortent déjà étalonnés. */
+const ETAL_CUIT = PARAMS.get("etal_cuit") === "0" ? "" : "etalGA";   // (mesure) ?etal_cuit=0 : le monde cuit sans l'étalonnage
 const CUIT_VS = `${VENT_VS} attribute vec4 aOmbre, aSoleil; uniform vec3 uBrume, uSolB, uLueurB; uniform float uB0, uB1, uSombre, uLK; uniform vec4 uOm, uOg; uniform vec2 uOh;
   varying vec3 vO, vS; varying float vSh, vP, vY; varying vec2 vG;
   #ifdef BORD
   attribute vec2 aBord; varying vec2 vB;
   #endif
+  #ifdef SOL
+  attribute float aPlat; varying vec4 vW, vM;
+  #endif
   ${BRUME_DIR_GLSL}
+  ${ETAL_GA_GLSL}
+  ${VIG_SOMMET_GLSL}
   void main() {
   #ifdef BORD
     vB = aBord;
   #endif
     vec4 w = modelMatrix * vec4(position, 1.); ${VENT_VS_MAIN} vec4 mv = viewMatrix * w; float f = smoothstep(uB0, uB1, -mv.z); vec3 b = brumeDir(w.xyz - cameraPosition);   // (grand air) la brume dorée vers le soleil, pleine là où le monde s'arrête
-    vO = mix(aOmbre.rgb * uSombre, b, f); vS = mix(aSoleil.rgb * uSombre, b, f); vSh = aOmbre.a; ${CUIT_PX > 0 ? `vP = 1. - smoothstep(${CUIT_PX.toFixed(1)}, ${(CUIT_PX * 1.55).toFixed(1)}, -mv.z);` : "vP = 0.;"}
+    vO = ${ETAL_CUIT}(mix(aOmbre.rgb * uSombre, b, f)); vS = ${ETAL_CUIT}(mix(aSoleil.rgb * uSombre, b, f)); vSh = aOmbre.a; ${CUIT_PX > 0 ? `vP = 1. - smoothstep(${CUIT_PX.toFixed(1)}, ${(CUIT_PX * 1.55).toFixed(1)}, -mv.z);` : "vP = 0.;"}
     vG = vec2((w.x * uOm.x + w.z * uOm.y - uOm.z) * uOg.x + aSoleil.a * .75 - .5, (w.z * uOm.x - w.x * uOm.y - uOm.w) * uOg.x - .5); vY = (w.y + .25 - uOh.x) * 2.7778;
-    gl_Position = projectionMatrix * mv; }`;
+  #ifdef SOL
+    vW = vec4(w.xyz, -mv.z);
+    { vec3 k = vS / max(max(vS.r, vS.g), max(vS.b, .001)); float h = clamp((k.g - k.r) * 10., 0., 1.) * clamp((k.g - k.b) * 4., 0., 1.), t = clamp((k.r - k.b - .25) * 5., 0., 1.) * (1. - h);
+      vM = vec4(vec3(h, t, 1. - h - t) * aPlat, 0.); }
+  #endif
+    gl_Position = projectionMatrix * mv; float vg = vigSommet(gl_Position); vO *= vg; vS *= vg; }`;   // (le vignetage, au sommet : rendu.js)
 const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 uOg; uniform vec2 uOk; varying vec3 vO, vS; varying float vSh, vP, vY; varying vec2 vG;
   #ifdef BORD
   varying vec2 vB;
   #endif
+  #ifdef SOL
+  varying vec4 vW;
+  ${SOL_APLATS_GLSL}
+  #endif
+  ${VIG_GA_GLSL}
   float dans(vec2 c) { vec4 t = texture2D(uOmbre, c); return clamp(vY - dot(t.rg, uOk) + .5, 0., 1.) * clamp(dot(t.ba, uOk) - vY + .5, 0., 1.); }
   void main() {
   #ifdef BORD
@@ -47,13 +99,21 @@ const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 u
     if (vP > 0.) { vec2 i = floor(vG), f = vG - i, d = uOg.zy, c = (i.yx + .5) * d;
       float s = mix(mix(dans(c), dans(c + vec2(d.x, 0.)), f.y), mix(dans(c + vec2(0., d.y)), dans(c + d), f.y), f.x);
       sh = mix(sh, 1. - s, vP); }
-    gl_FragColor = vec4(mix(vO, vS, sh), 1.); }`;
+    vec3 c = mix(vO, vS, sh);
+  #ifdef SOL
+    c = solAplats(c);
+  #endif
+    gl_FragColor = vec4(c * vigGA(), 1.); }`;
 const MAT_CUIT = new THREE.ShaderMaterial({side: THREE.DoubleSide, uniforms: CUIT_U, vertexShader: CUIT_VS, fragmentShader: CUIT_FS});
 const MAT_CUIT_PEINT = Object.assign(MAT_CUIT.clone(), {uniforms: CUIT_U, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6});   // la peinture au sol, posée sur la chaussée (comme MAT_ZONE_PEINT)
 /* le bord irrégulier d'un chemin de terre ou d'une bande d'herbe : chaque sommet porte sa distance au bord (aBord, ondulée par un hasard
    doux), mêlée d'un coin à l'autre, et le pixel au-delà ne se dessine pas : un bord qui ondule, jamais en dents de scie */
 const MAT_CUIT_BORD = new THREE.ShaderMaterial({side: THREE.DoubleSide, defines: {BORD: ""}, uniforms: CUIT_U, vertexShader: CUIT_VS, fragmentShader: CUIT_FS});
 const MAT_CUIT_PEINT_BORD = Object.assign(MAT_CUIT_BORD.clone(), {uniforms: CUIT_U, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6});
+const MAT_CUIT_SOL = SOL_APLATS ? new THREE.ShaderMaterial({side: THREE.DoubleSide, defines: {SOL: ""}, extensions: {derivatives: true}, uniforms: CUIT_U, vertexShader: CUIT_VS, fragmentShader: CUIT_FS}) : MAT_CUIT;
+const MAT_CUIT_SOL_BORD = SOL_APLATS ? new THREE.ShaderMaterial({side: THREE.DoubleSide, defines: {SOL: "", BORD: ""}, extensions: {derivatives: true}, uniforms: CUIT_U, vertexShader: CUIT_VS, fragmentShader: CUIT_FS}) : MAT_CUIT_BORD;
+const MAT_CUIT_SOL_PEINT = SOL_APLATS ? Object.assign(MAT_CUIT_SOL.clone(), {uniforms: CUIT_U, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6}) : MAT_CUIT_PEINT;   // les chemins de terre sont peints sur l'herbe
+const MAT_CUIT_SOL_PEINT_BORD = SOL_APLATS ? Object.assign(MAT_CUIT_SOL_BORD.clone(), {uniforms: CUIT_U, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6}) : MAT_CUIT_PEINT_BORD;
 
 /* le hasard du sol de la ville, en JavaScript (les grandes taches du shader de plan_dessin.js ; le grain fin, plus petit qu'un sommet, s'en va) */
 function cuitH(x, y) { let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
@@ -199,12 +259,14 @@ function cuireMaille(o) {
   o.updateWorldMatrix(true, false); const e = o.matrixWorld.elements;
   const t0 = performance.now(), K = CUIT, RB = K.rebond.map(v => v * K.cielK * K.expo), DC = K.ciel.map((v, c) => (v - K.rebond[c]) * K.cielK * K.expo), SK = K.soleil.map(v => v * K.soleilK * K.expo);
   const S = SOLEIL, OM = new Uint8Array(n * 4), SO = new Uint8Array(n * 4), cs = CUISSON.cs || 1, B = _BASE;
+  const PL = SOL_APLATS && (m === MAT_ZONE_PEINT || (zone && o.name !== "plan-mur") || o.name === "terrain" || o.name === "plan-herbe") ? new Uint8Array(n) : null;   // (sol en aplats) le « à plat » de chaque sommet
   let BO = null;
   for (let i = 0; i < n; i++) {
     const x0 = A[i * 3], y0 = A[i * 3 + 1], z0 = A[i * 3 + 2];
     const x = e[0] * x0 + e[4] * y0 + e[8] * z0 + e[12], y = e[1] * x0 + e[5] * y0 + e[9] * z0 + e[13], z = e[2] * x0 + e[6] * y0 + e[10] * z0 + e[14];
     let nx = e[0] * NA[i * 3] + e[4] * NA[i * 3 + 1] + e[8] * NA[i * 3 + 2], ny = e[1] * NA[i * 3] + e[5] * NA[i * 3 + 1] + e[9] * NA[i * 3 + 2], nz = e[2] * NA[i * 3] + e[6] * NA[i * 3 + 1] + e[10] * NA[i * 3 + 2];
     const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+    if (PL) PL[i] = Math.round(_sst(.75, .9, Math.abs(ny)) * 255);
     if (zone) { const c = couleurZone(T ? T[i] : 0, U ? U[i * 2] : 0, U ? U[i * 2 + 1] : 0, x, z); B[0] = c[0]; B[1] = c[1]; B[2] = c[2];
       if (CUIT_BORD[0] > -.9) { if (!BO) BO = new Float32Array(n * 2).fill(-1); BO[i * 2] = CUIT_BORD[0]; BO[i * 2 + 1] = CUIT_BORD[1]; } }
     else { B[0] = Co[i * 3]; B[1] = Co[i * 3 + 1]; B[2] = Co[i * 3 + 2]; }
@@ -223,10 +285,12 @@ function cuireMaille(o) {
   const h2 = new THREE.BufferGeometry(); h2.setAttribute("position", P); h2.setAttribute("aOmbre", new THREE.BufferAttribute(OM, 4, true)); h2.setAttribute("aSoleil", new THREE.BufferAttribute(SO, 4, true));
   if (g.attributes.aVent) h2.setAttribute("aVent", g.attributes.aVent);
   if (BO) h2.setAttribute("aBord", new THREE.BufferAttribute(BO, 2));
+  if (PL) h2.setAttribute("aPlat", new THREE.BufferAttribute(PL, 1, true));
   if (g.index) h2.setIndex(g.index);
   for (const gr of g.groups) h2.addGroup(gr.start, gr.count, gr.materialIndex);
   if (g.boundingSphere) h2.boundingSphere = g.boundingSphere.clone(); if (g.boundingBox) h2.boundingBox = g.boundingBox.clone();
   CUISSON.sommets += n; CUISSON.mailles++; CUISSON.ms.cuire = (CUISSON.ms.cuire || 0) + performance.now() - t0;
   if (BO) CUISSON.bords++;
-  return {g: h2, m: m === MAT_ZONE_PEINT ? (BO ? MAT_CUIT_PEINT_BORD : MAT_CUIT_PEINT) : (BO ? MAT_CUIT_BORD : MAT_CUIT)};
+  const sol = (zone && m !== MAT_ZONE_PEINT && o.name !== "plan-mur") || o.name === "terrain" || o.name === "plan-herbe";
+  return {g: h2, m: m === MAT_ZONE_PEINT ? (BO ? MAT_CUIT_SOL_PEINT_BORD : MAT_CUIT_SOL_PEINT) : sol ? (BO ? MAT_CUIT_SOL_BORD : MAT_CUIT_SOL) : (BO ? MAT_CUIT_BORD : MAT_CUIT)};
 }

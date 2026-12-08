@@ -2,7 +2,7 @@
 La page est assemblée à chaque chargement (on retouche un fichier, on recharge). ?niveau=<nom> choisit le niveau (sinon : essai).
 ?pur=1 : le contrôle sans dessin (le même que les contrôles automatiques), son bilan s'affiche dans la page.
 ?records=1 : la page reçoit les records de riviere/outils/records-essai.json (comme ceux du serveur ; fichier gardé sur ce PC seulement).
-?jeu=velo : (8/12, Pathetico monde) la page du jeu de vélo, à part (moteur_velo/, page.page(..., velo=True)) ; circuit par défaut : velo-quais.
+?jeu=velo : (8/12, Pathetico monde) la page du jeu de vélo, à part (moteur_velo/, page.page(..., velo=True)) ; circuit par défaut : velo-bourg (« Le tour du bourg », les 500 m de la phase 1 ; velo-quais : &niveau=velo-quais).
 ?jour=1 : la page reçoit le circuit du jour de riviere/outils/jour-essai.json (python riviere/outils/circuit_du_jour.py --sortie riviere/outils/jour-essai.json), avec un faux ami au classement."""
 import http.server
 import importlib
@@ -93,7 +93,7 @@ class H(http.server.BaseHTTPRequestHandler):
         importlib.reload(page)
         q = parse_qs(urlparse(self.path).query)
         velo = (q.get("jeu") or [""])[0] == "velo"
-        niveau = (q.get("niveau") or ["velo-quais" if velo else "vichy-lac"])[0]
+        niveau = (q.get("niveau") or ["velo-bourg" if velo else "vichy-lac"])[0]
         try:
             if q.get("pur"):
                 js = page.controle(niveau).split("\n", 2)[2]  # sans les faux « window » et « document » : ici, il y a un vrai navigateur

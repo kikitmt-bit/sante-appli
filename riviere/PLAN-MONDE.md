@@ -214,6 +214,39 @@ le décor (13 à 14 s) et la ville (7 à 9 s) d'aujourd'hui pèsent le plus, et 
 la cuisson des sommets dans un fil à part (Web Worker), la grille à 1 m au loin, garder le monde cuit d'un jour à l'autre sur l'appareil.
 Un des quatre premiers chargements a pris 68 s (le premier après le changement de page ; cause pas trouvée) : à surveiller.
 
+**Phase 1, étapes 4 à 6 (8/12)** :
+4. **Le grand air sur la page du vélo** (version B, choisie par Kiki) : le ciel peint une fois (nuages en aplats calculés dans un fil
+   à part), les couronnes de relief, la lueur dorée vers le soleil dans la brume, l'éclat du soleil, l'eau en aplats
+   (`moteur_velo/eau.js`), l'ambiance fixée à la fin d'après-midi (`moteur_velo/ambiance.js`) ; **l'étalonnage de l'essai sans passe à
+   part** : dessiner le monde dans une image puis la recopier étalonnée coûtait ~3 ms sur le vélo (au bois, sans plafond : 30-32
+   images/s au lieu de 33-37) ; la même formule est maintenant appliquée là où elle coûte le moins : au sommet pour le monde cuit et
+   les couronnes, une fois pour toutes pour le ciel (ses couleurs au chargement, ses nuages dans leur fil ; il couvre tout l'écran : au
+   pixel il coûtait ~4 images/s au bois), au pixel seulement pour l'eau, le coureur et les petits matériaux (`etalGA`, `etalPx`,
+   `etalGATout` de `moteur_velo/rendu.js`) ; le vignetage, lui, est calculé **à chaque sommet** (`vigSommet` : sa place sur l'écran,
+   mêlée d'un coin à l'autre du triangle) : le voile posé sur tout l'écran coûtait ~3 ms, le même calcul au pixel dans chaque matériau
+   ~5 ms ; écart avec le calcul au pixel : 1 à 2 niveaux de couleur sur 255. Mêmes couleurs que la passe (contrôlé sur le PC, image par
+   image). Pour mesurer : `?etal=0` (rien), `?etal_cuit=0` (pas sur le monde cuit), `?etal_px=0` (pas au pixel), `?etal_sans=eau,coureur,…`
+   (pas sur ces objets), `?vig=0` (sans vignetage), `?vig=pixel`, `?vig=voile` (les anciens). **Leçon de l'écran du vélo** (une carte
+   graphique à un seul cœur, 1920 × 1080) : chaque opération faite à chaque pixel coûte ~0,15 ms ; ce qui peut l'être se calcule au
+   sommet ou une fois pour toutes. **L'ordre de dessin du sol** (`ORDRE_SOL` : le sol de la ville, puis l'herbe, le sol lointain, le
+   terrain dessous ; `?ordre_sol=0` pour comparer) : +1 à 2 images/s (la carte graphique du vélo écarte déjà seule une partie des pixels
+   cachés). **Fluidité au bois sur le vélo** (images comptées sur 2 × 20 s, sans plafond, chaud) : 31,0-31,6 images/s, 36,3-36,4 sans
+   l'étalonnage (`?etal=0`) : il coûte encore ~4,5 ms, trop (le budget est de 25 ms par image) ; **à alléger avant l'étape 7**.
+   Piège : un commentaire `//` dans le texte d'un shader avale la fin de sa ligne (tout le monde était dessiné à l'ombre).
+5. **« Le tour du bourg »** (`velo-bourg`, 548 m de décor en boucle, dessin : `riviere/outils/zones/velo_bourg.py`, puis
+   `python riviere/outils/zone.py velo-bourg` ; ouvert par défaut par `?jeu=velo` du serveur d'essai) : la rue Haute et la place du
+   Marché (fontaine, boutiques), la rue qui descend vers la rivière, le quai des Façades (galeries, promenade et platanes au bord de
+   l'eau), le pont de pierre à trois arches, le chemin de halage sous les saules, le pont de bois, la route des champs (blés,
+   tournesols, meule, panneau « LE BOURG »). Hauteur 3,6 à 8,5 m, pente la plus forte 8,8 %, 36 m au plus sans rien, 137 000
+   triangles de décor, 1 174 objets, 888 arbres au loin ; chaussées de 5,4 à 6,2 m (deux de front). Pas encore : l'escalier (une rue
+   en escalier ne se prend pas à vélo : il sera posé à côté), la halle couverte du marché, l'église.
+6. **Le kit, premier lot, et le sol en aplats** : la façade à galeries (`contenu/objets/monde-bourg.js`, style de rue `"galeries"`,
+   voir `MONDE-DA.md`) ; le quai, le pont de pierre, les platanes et les réverbères sont ceux qui existaient (à refaire s'ils détonnent) ;
+   **le sol en aplats à l'essai** (`?sol=aplats`, voir `MONDE-DA.md`), coût sur le vélo (sans plafond) : au halage 37,2 → 28,8 images/s
+   (~8 ms, l'herbe remplit l'écran), sur le quai 44,3 → 35,8 (~5 ms) ; à alléger encore si Kiki le choisit. **Kiki choisit sur images** (A : le sol
+   uni, B : en aplats) : `riviere/outils/planches/monde-1-sol-planche.jpg`, `monde-1-bourg-planche.jpg`, `monde-1-bourg-*-{A,B}.jpg`
+   (hors dépôt, prises sur l'écran du vélo).
+
 ### Phase 2 — Le kit et les grands moments, avec une vitrine (Opus 5.5, effort très élevé)
 Les pièces d'architecture (styles de ville : le bourg de pierre, les galeries en fer, le port…), les lieux qui font une ville (place,
 marché, église, café, pont), la campagne (champs, haies, vergers, ferme, grand arbre), et les grands moments (le belvédère, l'escalier,
@@ -250,3 +283,10 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
   leur fil, ralentissent le terrain de ~2 s), 68,6 s le premier après le changement de page (le même cas inexpliqué qu'avant). **Reste** :
   la fluidité au bois avec et sans étalonnage et les images sur l'écran du vélo (mesure interrompue par la limite d'utilisation), les tests,
   l'herbe très saturée à revoir ; puis les étapes 5 à 8.
+- 8/12 (phase 1, suite) : **étapes 4, 5 et 6 (premier lot) faites**. Étape 4 : l'étalonnage et le vignetage placés là où ils coûtent le
+  moins (sommet, une fois pour toutes, pixel seulement pour l'eau, le coureur et les petits matériaux), l'ordre de dessin du sol ; au
+  bois, sans plafond, 31 images/s (36 sans étalonnage) : **encore ~4,5 ms de trop, à trouver avant l'étape 7**. Étape 5 : « Le tour du
+  bourg » (`velo-bourg`). Étape 6 : la façade à galeries, et le sol en aplats à l'essai (allégé de 10 à 29 images/s au halage, il coûte
+  encore 5 à 8 ms). **Arrêt : Kiki choisit le sol A (uni) ou B (en aplats)** sur `riviere/outils/planches/monde-1-sol-planche.jpg` et
+  `monde-1-bourg-planche.jpg` (hors dépôt, prises sur l'écran du vélo). Ensuite : alléger l'étalonnage (et le sol B s'il est choisi),
+  puis l'étape 7 (les autres cyclistes à ~1,3 ms) et l'étape 8 (le tour entier mesuré deux fois).

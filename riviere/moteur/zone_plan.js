@@ -1,7 +1,7 @@
 /* ============ la zone, habillée : les passages piétons, les parcelles le long des courbes, et le contrôle du parcours (moteur/zone.js dit où sont les rues) ============ */
 // Mêmes réponses que plan.js (nature, haut, bord, objets…) : champ.js, decor.js, terrain.js et forme.js ne savent pas laquelle des deux villes ils ont.
 // Ce fichier vient après la piste : c'est elle qui dit où l'on traverse. Il ne dessine rien (aucun appel à three.js).
-// Le bord d'une voie (g, d : sa gauche, sa droite) : "maisons" (défaut d'une rue), "serre" (les mêmes, côte à côte, tout près du trottoir), "boutiques", "residences", "haie", "rien",
+// Le bord d'une voie (g, d : sa gauche, sa droite) : "maisons" (défaut d'une rue), "serre" (les mêmes, côte à côte, tout près du trottoir), "boutiques", "galeries" (8/12 : des façades à galeries, en file), "residences", "haie", "rien",
 // "mur" (défaut d'une ruelle), ou une liste [{a: de ce mètre, b: à celui-ci, style}] ; ce qui n'est pas dit prend le style par défaut.
 // (lot 3) d'une voie : marches: {a, b} (un escalier, de ce mètre à celui-ci) ; d'une place : boutiques: [les côtés bordés de boutiques], garde: [ceux qui ont un garde-corps] (côté i : du point i
 // au suivant) ; de la zone : jardins: [{nom, pts, x, z}] (arbres, bancs, kiosque, un portail là où une allée y entre), vues: [{x, z, r}] (rien de haut là : on regarde au loin).
@@ -63,11 +63,11 @@ function* remplirZonePas() {   // (1/12) par morceaux (un « yield » entre deux
   // un point du bord d'une voie : sg = -1 à gauche, 1 à droite ; e mètres derrière le trottoir ; (nx, nz) : vers la rue
   const bord = (v, sg, s, e) => { const q = Z.enVoie(v, s, sg * (v.h + e)), nx = sg * q.tz, nz = -sg * q.tx; return {x: q.x, z: q.z, nx, nz, lacet: Math.atan2(nx, nz)}; };
   const styleEn = (v, sg, s) => { const b = sg < 0 ? v.g : v.d, def = v.sol === "chaussee" ? (v.t ? "maisons" : "rien") : v.sol === "paves" ? "mur" : v.sol === "terre" || v.sol === "cyclable" ? "rien" : "arbres"; if (!b) return def; if (typeof b === "string") return b; const q = b.find(a => s >= (a.a || 0) && s < (a.b === undefined ? 1e9 : a.b)); return q ? q.style : def; };
-  const noms = ["Boulangerie", "Librairie", "Fleuriste", "Café", "Épicerie", "Coiffeur", "Pharmacie", "Cycles", "Pâtisserie", "Primeur", "Presse", "Cordonnier"]; let kEns = Math.floor(R() * 12);
+  const noms = ["Boulangerie", "Librairie", "Fleuriste", "Café", "Épicerie", "Coiffeur", "Pharmacie", "Cycles", "Pâtisserie", "Primeur", "Presse", "Cordonnier"]; let kEns = Math.floor(R() * 12); let kGal = 0;
   const chemin = (x0, z0, x1, z1, w, nature = "trottoir") => P.sols.push({x0, z0, x1, z1, w, nature});
   // 0. les parvis : le trottoir élargi devant chaque file de boutiques (avant tout le reste : il compte dans les distances)
   const FILES = [];
-  for (const v of V) for (const sg of [-1, 1]) { let a = null; for (let s = 0; s <= v.L + 1; s += 1) { const on = s <= v.L && styleEn(v, sg, s) === "boutiques"; if (on && a === null) a = s; if (!on && a !== null) { if (s - a > 12) FILES.push({v, sg, a, b: Math.min(s, v.L)}); a = null; } } }
+  for (const v of V) for (const sg of [-1, 1]) { let a = null, st0 = null; for (let s = 0; s <= v.L + 1; s += 1) { const st = s <= v.L ? styleEn(v, sg, s) : null, on = st === "boutiques" || st === "galeries"; if (on && a === null) { a = s; st0 = st; } if (a !== null && (!on || st !== st0)) { if (s - a > 12) FILES.push({v, sg, a, b: Math.min(s, v.L), gal: st0 === "galeries"}); a = on ? s : null; st0 = on ? st : null; } } }   // (8/12, Pathetico monde) "galeries" : les façades à galeries (contenu/objets/monde-bourg.js), en file comme les boutiques
   for (const f of FILES) { f.e = 2.6; Z.parvis.push({k: f.v.k, sg: f.sg, s0: f.a, s1: f.b, e: 2.6}); }
   for (const p of Z.places) for (const i of p.boutiques || []) { const A = p.pts[i], B = p.pts[(i + 1) % p.pts.length], l = Math.hypot(B.x - A.x, B.z - A.z), tx = (B.x - A.x) / l, tz = (B.z - A.z) / l; FILES.push({v: {k: -1, l: 0, t: 0, h: 0, L: l, n: 2, P: [[A.x, A.z], [B.x, B.z]], S: [0, l], TX: [tx, tx], TZ: [tz, tz]}, sg: ((A.x + B.x) / 2 - p.cx) * -tz + ((A.z + B.z) / 2 - p.cz) * tx > 0 ? 1 : -1, a: 1.2, b: l - .6, e: .1}); }   // (lot 3) les façades d'une place : un côté droit, sans trottoir
   yield;
@@ -81,6 +81,9 @@ function* remplirZonePas() {   // (1/12) par morceaux (un « yield » entre deux
       const s = f.a + (k + .5) * w, A = bord(f.v, f.sg, s - w / 2, f.e), B = bord(f.v, f.sg, s + w / 2, f.e), mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, q = bord(f.v, f.sg, s, f.e), L = q.lacet, pr = 6;
       const angle = Math.acos(clamp(A.nx * B.nx + A.nz * B.nz, -1, 1)), creux = (B.nx - A.nx) * (B.x - A.x) + (B.nz - A.nz) * (B.z - A.z) < 0;   // creux : la façade est au creux de la courbe, les fonds s'écartent ; sinon ils se serrent
       const l = Math.hypot(B.x - A.x, B.z - A.z) - .08 - (creux ? 0 : 2 * pr * Math.tan(angle / 2)), b = boite(mx - q.nx * pr / 2, mz - q.nz * pr / 2, L, l, pr); if (l < 5.2 || !tient(b, -.2, -.15)) continue; prendre(b);
+      if (f.gal) { const kg = kGal++, bout = kg % 3 !== 1, nom = bout ? noms[kEns++ % noms.length] : undefined;   // (8/12) une façade à galeries : deux sur trois ont une boutique ; jamais deux voisines de la même couleur
+        poser("facade_galerie", b.x, b.z, L, {l, p: pr, ton: (kg * 3 + 1) % 10, boutique: bout, enseigne: nom, dur: true, voir: true, pignon: !!NIVEAU.sorte});
+        continue; }
       const im = l > 7.4 && R() < .2 && !Z.rame, nom = noms[kEns++ % noms.length]; poser(im ? "immeuble_pente" : "magasin_pente", b.x, b.z, L, {varie: im, l, p: pr, enseigne: im ? undefined : nom, dur: true, voir: !im, pignon: !!NIVEAU.sorte && !im, dos: !!NIVEAU.sorte && im});
       const pt = (dx, e) => [mx + Math.cos(L) * dx + q.nx * e, mz - Math.sin(L) * dx + q.nz * e];
       if (!im && (nom === "Café" || nom === "Pâtisserie")) for (const g of [-1, 1]) { const [x, z] = pt(g * 1.9, 1.45); poser("terrasse", x, z, L, {r: 1, libre: true}); }
@@ -106,7 +109,7 @@ function* remplirZonePas() {   // (1/12) par morceaux (un « yield » entre deux
   // 4. les clôtures : le long du trottoir, d'un coin à l'autre, ouvertes devant chaque porte
   for (const v of V) { if (v.sol !== "chaussee" || !v.t) continue; for (const sg of [-1, 1]) {
     const MS = P.maisons.filter(m => m.v === v && m.sg === sg); let debut = null;
-    const bonne = s => { const st = styleEn(v, sg, s); if (st === "boutiques" || st === "rien" || Z.rame && Z.surPont(v, s, 27)) return false; const q = bord(v, sg, s, .5), d = P.distDur(q.x, q.z); return d > .34 && d < .75 && !MS.some(m => m.sp !== undefined && Math.abs(s - m.sp) < m.larg); };
+    const bonne = s => { const st = styleEn(v, sg, s); if (st === "boutiques" || st === "galeries" || st === "rien" || Z.rame && Z.surPont(v, s, 27)) return false; const q = bord(v, sg, s, .5), d = P.distDur(q.x, q.z); return d > .34 && d < .75 && !MS.some(m => m.sp !== undefined && Math.abs(s - m.sp) < m.larg); };
     const run = (a, b) => { let der = null; if (b - a < 3.4) return; for (let s = a; s < b - .4;) {
       let c = Math.min(b, s + .5); const A = bord(v, sg, s, .5), m = MS.find(q => s >= q.sa && s < q.sb), fin = m ? Math.min(b, Math.max(m.sb, s + .6)) : b;
       for (;;) { const n = Math.min(fin, c + .5); if (n <= c || n - s > 3.2) break; const B = bord(v, sg, n, .5), M = bord(v, sg, (s + n) / 2, .5); if (Math.hypot((A.x + B.x) / 2 - M.x, (A.z + B.z) / 2 - M.z) > .06) break; c = n; }
