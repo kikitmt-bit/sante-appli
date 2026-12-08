@@ -2,6 +2,7 @@
 La page est assemblée à chaque chargement (on retouche un fichier, on recharge). ?niveau=<nom> choisit le niveau (sinon : essai).
 ?pur=1 : le contrôle sans dessin (le même que les contrôles automatiques), son bilan s'affiche dans la page.
 ?records=1 : la page reçoit les records de riviere/outils/records-essai.json (comme ceux du serveur ; fichier gardé sur ce PC seulement).
+?jeu=velo : (8/12, Pathetico monde) la page du jeu de vélo, à part (moteur_velo/, page.page(..., velo=True)) ; circuit par défaut : velo-quais.
 ?jour=1 : la page reçoit le circuit du jour de riviere/outils/jour-essai.json (python riviere/outils/circuit_du_jour.py --sortie riviere/outils/jour-essai.json), avec un faux ami au classement."""
 import http.server
 import importlib
@@ -91,7 +92,8 @@ class H(http.server.BaseHTTPRequestHandler):
             return
         importlib.reload(page)
         q = parse_qs(urlparse(self.path).query)
-        niveau = (q.get("niveau") or ["vichy-lac"])[0]
+        velo = (q.get("jeu") or [""])[0] == "velo"
+        niveau = (q.get("niveau") or ["velo-quais" if velo else "vichy-lac"])[0]
         try:
             if q.get("pur"):
                 js = page.controle(niveau).split("\n", 2)[2]  # sans les faux « window » et « document » : ici, il y a un vrai navigateur
@@ -107,7 +109,7 @@ class H(http.server.BaseHTTPRequestHandler):
                     fichier = __import__("json").loads(fj.read_text(encoding="utf-8"))
                     donnees["jour"] = J.pour_le_jeu(fichier, J.classement(fichier, {"kiki": records, "ami": {"records": {"x": {"machine": "rameur", "niveau": (fichier.get("rameur") or {}).get("id"), "tour": {"t": 612.4}}}}},
                                                                          {"kiki": {"nom": "Kiki"}, "ami": {"nom": "Un ami"}}, "kiki"))
-                octets = page.page(donnees=donnees, niveau=niveau).encode("utf-8")
+                octets = page.page(donnees=donnees, niveau=niveau, velo=velo).encode("utf-8")
                 if q.get("cadre"):  # comme dans l'appli : la page dans un cadre (pour essayer le changement de circuit sans rechargement de l'appli)
                     import html as _html
                     octets = ("<!doctype html><meta charset='utf-8'><body style='margin:0'><iframe style='border:0;width:100vw;height:100vh' srcdoc=\"" + _html.escape(octets.decode("utf-8"), quote=True) + "\"></iframe>").encode("utf-8")

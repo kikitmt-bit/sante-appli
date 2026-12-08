@@ -6,7 +6,10 @@ Le rangement (voir MOTEUR.md) :
   moteur/   le cœur : il ne connaît ni Pokémon, ni montre, ni séance. L'ordre de MOTEUR compte.
   contenu/  ce qu'on ajoute sans toucher au cœur : niveaux/, biomes/ (régions), lieux/ (des fichiers de données),
             et objets/, surfaces/, montures/, evenements/ (des recettes : tous les .js de ces dossiers sont ramassés).
-  jeu/      la séance, le menu, l'affichage, le fantôme, la montre. L'ordre de JEU compte."""
+  jeu/      la séance, le menu, l'affichage, le fantôme, la montre. L'ordre de JEU compte.
+  moteur_velo/  (8/12, Pathetico monde) le jeu de vélo a sa propre page (page(..., velo=True)) : ses copies des fichiers du moteur qu'il
+            transforme (la lumière cuite) remplacent celles de moteur/, et ses modules à lui s'ajoutent (MOTEUR_VELO) ; le rameur et le
+            marcheur elliptique gardent moteur/ et ne bougent pas."""
 import base64
 import hashlib
 import json
@@ -20,6 +23,9 @@ RACINE = Path(__file__).resolve().parent
 MOTEUR = ["depart", "outils", "zone", "piste", "plan", "zone_plan", "zone_rame", "champ", "effets", "rendu", "forme", "terrain", "surfaces", "plan_dessin", "zone_mailles", "zone_dessin", "tunnel", "decor", "faune", "sprites", "troncons", "immobile", "cadre", "velo", "cycliste", "monture", "camera", "son", "ambiance"]
 RECETTES = ["objets", "surfaces", "montures", "evenements", "lointains"]
 JEU = ["allure", "records", "effort", "rencontres", "faune", "fourches", "jeu", "montre", "capteurs", "cable", "seance", "menu", "vestiaire", "velo_test", "fantome", "rivaux", "film", "raretes", "parcours", "note", "villes", "nature", "velo_villes", "quais", "iles", "lacs", "generateur", "editeur", "signaler", "banc"]
+# (8/12) la page du vélo : les modules de moteur_velo/ prennent la place de ceux de moteur/ du même nom ; ceux qui n'existent que là
+# s'ajoutent juste après le module nommé ici (nom -> après quel module de MOTEUR). Jamais un module de SOURCES (l'éditeur les relit dans moteur/).
+VELO_EN_PLUS = {}
 PURS = ["depart", "outils", "zone", "piste", "plan", "zone_plan", "zone_rame", "champ", "forme", "decor", "faune"]  # les modules du moteur qui ne dessinent rien : ils se contrôlent sans navigateur (tests/test_riviere.py)
 PMD = "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/sprite/"
 GENS = "https://raw.githubusercontent.com/pret/pokefirered/ce6406d8c2eaf46d543c8a2606de0c3cb1951982/graphics/object_events/pics/people/"  # les habitants : sprites de Rouge Feu
@@ -196,10 +202,26 @@ def source_piste_page():
             + "\n".join(f"const {nom} = SOURCES_({_js(mods)});" for nom, mods in SOURCES.items()))
 
 
-def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=False, planches_a_part=None):
+def moteur(velo=False):
+    """Le code du moteur, dans l'ordre de MOTEUR ; pour le vélo, ses copies et ses modules à lui (moteur_velo/)."""
+    if not velo:
+        return [_module("moteur", m) for m in MOTEUR]
+    copies = {f.stem for f in (RACINE / "moteur_velo").glob("*.js")}
+    interdits = copies & {m for mods in SOURCES.values() for m in mods}
+    if interdits:
+        raise ValueError(f"moteur_velo/ ne doit pas copier {sorted(interdits)} : l'éditeur relit ces modules dans moteur/")
+    sortie = []
+    for m in MOTEUR:
+        sortie.append(_module("moteur_velo", m) if m in copies else _module("moteur", m))
+        sortie += [_module("moteur_velo", n) for n, apres in VELO_EN_PLUS.items() if apres == m]
+    return sortie
+
+
+def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=False, planches_a_part=None, velo=False):
     """`donnees` : ce que la page reçoit de l'appli (lien de la montre, mètres par coup, dernière séance, machine…).
     `planches_a_part` (7/12, Pathetico sur Cloudflare) : un dossier où écrire les planches des Pokémon dans un fichier à part
-    (planches-<empreinte>.json, ~940 Ko), lu par la page seulement si un Pokémon en a besoin ; à vélo, jamais."""
+    (planches-<empreinte>.json, ~940 Ko), lu par la page seulement si un Pokémon en a besoin ; à vélo, jamais.
+    `velo` (8/12) : la page du jeu de vélo (moteur_velo/, la machine vélo d'office)."""
     cache = Path(cache or Path(tempfile.gettempdir()) / "riviere-sprites")
     cache.mkdir(parents=True, exist_ok=True)
     niveaux, biomes, lieux = tout()
@@ -213,7 +235,9 @@ def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=Fa
         _pokemon(o, besoins)
     lot = {f"{n:04d}/{a}": p for n, a in sorted(b for b in besoins if b[0] != "h") if (p := planche(n, a, cache))}
     lot.update({"h/" + nom: p for h, nom in sorted(b for b in besoins if b[0] == "h") if (p := habitant(nom, cache))})
-    js = "\n".join([_module("moteur", m) for m in MOTEUR] + [recettes()] + [source_piste_page()] + [_module("jeu", m) for m in JEU])
+    if velo:
+        donnees = {**(donnees or {}), "params": {"machine": "velo", **((donnees or {}).get("params") or {})}}
+    js = "\n".join(moteur(velo) + [recettes()] + [source_piste_page()] + [_module("jeu", m) for m in JEU])
     version = hashlib.sha256(js.encode("utf-8")).hexdigest()[:24]
     inclus = [nom for nom, n in niveaux.items() if (n.get("zone") or {}).get("velo")] if fusion else []
     lot_url = None
@@ -222,7 +246,7 @@ def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=Fa
         lot_url = f"planches-{hashlib.sha256(texte.encode('utf-8')).hexdigest()[:16]}.json"
         (Path(planches_a_part) / lot_url).write_text(texte, encoding="utf-8")
         lot = {}
-    js = f'const VERSION_MAILLES = "{version}", SOLS_INCLUS = {_js(inclus)}, LOT_URL = {_js(lot_url)};\n' + js
+    js = f'const JEU_VELO = {"true" if velo else "false"}, VERSION_MAILLES = "{version}", SOLS_INCLUS = {_js(inclus)}, LOT_URL = {_js(lot_url)};\n' + js
     html = (RACINE / "index.html").read_text(encoding="utf-8")
     for cle, val in (("__DONNEES__", donnees_js(donnees, niveaux, biomes, lieux, lot, niveau, fusion=fusion)), ("__MODULES__", js)):
         html = html.replace(cle, val)

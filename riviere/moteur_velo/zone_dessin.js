@@ -1,0 +1,194 @@
+/* ============ la zone, dessinée : le sol d'une ville libre, d'un seul tenant (moteur/zone.js dit où sont les rues, zone_plan.js ce qu'on y pose) ============ */
+// Le sol est une trame de petits triangles (50 cm aux coins des rues, 1 m près d'elles, 4 m dans l'herbe), coupés exactement là où la distance à une rue change de signe : la bordure,
+// le bord du trottoir, celui d'une allée. Chaque coupe tombe sur une arête partagée par deux triangles : aucune fente possible, quelle que soit la courbe.
+// La bordure et les pavés d'une ruelle suivent leur rue (s le long, u en travers) ; le goudron, le trottoir et les pavés d'une place, le monde.
+// (24/11, Kiki : « dans un virage, on voit le raccord du quadrillage », et entre le trottoir et les allées des maisons) Le trottoir n'a donc plus de dalles :
+// un enrobé clair, sans direction, avec un grain et de grandes taches ; le même, au même endroit du monde, pour les allées des maisons. Aucun raccord possible.
+const ZONE_TROTTOIR = "{ float l = vb(p / 8. + 2.), m = vb(p / 1.9 + 5.), g = h21(floor(p * 7.)); c = mix(vec3(.815, .796, .755), vec3(.785, .765, .722), step(.56, l)) * (.972 + .056 * m) * (1. + (.075 * g - .037) * pres); if (h21(floor(p * 3.5) + 7.) > .955) c *= mix(1., .935, pres); }";
+const MAT_ZONE = PLAN && PLAN.zone ? new THREE.ShaderMaterial({uniforms: Object.assign({uSoleil: {value: SOLEIL}}, COMMUNS, EFFETS.ombres ? PORTEE_U : null, BRUIT_PLAN_U), vertexShader: PLAN_VS, fragmentShader: planFS(ZONE_TROTTOIR, "vU * vec2(1.5, 1.9)", "clamp(1. + .9 * (dot(vN, uSoleil) - uSoleil.y), .8, 1.14)"), side: THREE.DoubleSide, extensions: {derivatives: true}}) : null;
+const MAT_ZONE_PEINT = MAT_ZONE ? Object.assign(MAT_ZONE.clone(), {uniforms: MAT_ZONE.uniforms, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6}) : null;
+
+// Une seule zone vélo en cache. La clé couvre la recette du moteur, le niveau et le biome.
+// Les tampons graphiques sont locaux à l'appareil. La logique du parcours est reconstruite à chaque départ.
+async function ouvrirCacheZone(type) {
+  let cle = await cleSolZone();
+  if (type === "terrain") {
+    const donnees = JSON.stringify([cle, LIEUX, [...PARAMS.entries()]]);
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(donnees));
+    cle = Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, "0")).join("");
+  }
+  const db = await new Promise((resolve, reject) => {
+    const req = indexedDB.open(type === "terrain" ? "pathetico-grille-velo" : "pathetico-sol-velo", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("zone");
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => resolve(req.result);
+  });
+  db.onversionchange = () => db.close();
+  return {db, cle};
+}
+
+async function lireCacheZone(type = "zone") {
+  let expire = false, horloge, cache;
+  const lecture = async () => {
+    cache = await ouvrirCacheZone(type);
+    if (expire) { cache.db.close(); return null; }
+    const contenu = await new Promise((resolve, reject) => {
+      const req = cache.db.transaction("zone").objectStore("zone").get(cache.cle);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return {db: cache.db, cle: cache.cle, contenu};
+  };
+  try {
+    return await Promise.race([lecture(), new Promise(resolve => {
+      horloge = setTimeout(() => { expire = true; if (cache) cache.db.close(); resolve(null); }, 4000);
+    })]);
+  } catch { if (cache) cache.db.close(); return null; }
+  finally { clearTimeout(horloge); }
+}
+
+function garderCacheZone(cache, contenu, octets) {
+  let tx;
+  try {
+    if (octets === undefined) {
+      octets = 0;
+      for (const lot of contenu) for (const m of lot) for (const [, , valeurs] of m.attributs) octets += valeurs.byteLength;
+    }
+    if (octets > 96 * 1024 * 1024) return;
+    tx = cache.db.transaction("zone", "readwrite");
+    const depot = tx.objectStore("zone");
+    // L'index et les données sont écrits dans la même transaction, y compris entre onglets.
+    const lecture = depot.get("index-parcours");
+    lecture.onsuccess = () => {
+      try {
+        const index = Array.isArray(lecture.result) ? lecture.result.filter(e => e.cle !== cache.cle) : [];
+        if (!Array.isArray(lecture.result)) depot.clear(); // migration du cache à un seul parcours
+        index.push({cle: cache.cle, octets});
+        let total = index.reduce((somme, e) => somme + e.octets, 0);
+        while (index.length > 3 || total > 96 * 1024 * 1024) {
+          const ancien = index.shift();
+          depot.delete(ancien.cle); total -= ancien.octets;
+        }
+        depot.put(contenu, cache.cle);
+        depot.put(index, "index-parcours");
+      } catch { tx.abort(); }
+    };
+  } catch { if (tx) { try { tx.abort(); } catch {} } }
+  finally { cache.db.close(); }
+}
+
+// Le fichier livré contient une courte description JSON suivie des attributs Float32 alignés.
+function ouvrirMaillesLivrees(buffer) {
+  const taille = new DataView(buffer).getUint32(0, true);
+  const index = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, taille)));
+  let offset = Math.ceil((4 + taille) / 4) * 4;
+  if (!Array.isArray(index) || index.length !== 2) throw Error("sol incomplet");
+  for (const lot of index) for (const m of lot) {
+    m.attributs = m.attributs.map(([nom, taille, n]) => {
+      const valeurs = new Float32Array(buffer, offset, n);
+      offset += 4 * n;
+      return [nom, taille, valeurs];
+    });
+  }
+  if (offset !== buffer.byteLength) throw Error("taille du sol incorrecte");
+  return index;
+}
+
+let lectureSolLocale, chargementSolLivre;
+function prechargerSolLivre() {
+  if (lectureSolLocale || typeof VERSION_MAILLES === "undefined" || !PLAN || !PLAN.zone || !PLAN.zone.velo || !LEGER || MACHINE_NOM !== "velo") return;
+  lectureSolLocale = lireCacheZone();
+  if (!SOLS_INCLUS.includes(NIVEAU.id) || typeof DecompressionStream === "undefined") return;
+  const controle = new AbortController();
+  const promesse = (async () => {
+    const local = await lectureSolLocale;
+    if (local && local.contenu) return null;
+    const cle = local ? local.cle : await cleSolZone();
+    const reponse = await fetch("./sols/" + cle + ".bin.gz", {signal: controle.signal});
+    if (!reponse.ok) return null;
+    const flux = reponse.body.pipeThrough(new DecompressionStream("gzip"));
+    return ouvrirMaillesLivrees(await new Response(flux).arrayBuffer());
+  })().catch(() => null);
+  chargementSolLivre = {controle, promesse};
+}
+
+async function solLivre() {
+  if (!chargementSolLivre) return null;
+  const {controle, promesse} = chargementSolLivre;
+  // Le téléchargement a déjà eu toute la construction du terrain pour avancer.
+  const limite = setTimeout(() => controle.abort(), 1800);
+  try { return await promesse; } finally { clearTimeout(limite); chargementSolLivre = null; }
+}
+
+async function construireZone(cede) {   // cede : rendre la main toutes les 40 ms (le menu reste vivant pendant que le monde se construit derrière) ; le résultat est le même
+  const Z = PLAN.zone; let tc = performance.now();
+  { const g = remplirZonePas(); let r; do { r = g.next(); if (!r.done && cede && performance.now() - tc > TRANCHE) { await cede(); tc = performance.now(); } } while (!r.done); }   // (1/12) la ville se remplit par morceaux : le menu se redessine entre deux
+  const EAUX = Z.eaux.length > 0;
+  const rapide = Z.velo && LEGER && typeof VERSION_MAILLES !== "undefined" && typeof MACHINE_NOM !== "undefined" && MACHINE_NOM === "velo";
+  const cache = rapide ? await (lectureSolLocale || lireCacheZone()) : null;
+  lectureSolLocale = null;
+  let parties = cache && cache.contenu;
+  if (parties && chargementSolLivre) {
+    chargementSolLivre.controle.abort(); chargementSolLivre = null;
+  }
+  if (!parties && rapide) parties = await solLivre();
+  if (!parties) parties = paquetsSolZone(await calculerSolZone(cede), !!NIVEAU.sorte);
+  const matieres = [MAT_ZONE, MAT_ZONE_PEINT, MAT_MONDE];
+  const depart = departProgressif() ? at(S.s) : null;
+  function poserMaille({nom, mat, distance, attributs}, differe) {
+      const g = new THREE.BufferGeometry();
+      for (const [cle, taille, valeurs] of attributs) g.setAttribute(cle, new THREE.BufferAttribute(valeurs, taille));
+      const m = new THREE.Mesh(g, matieres[mat]); m.name = nom;
+      if (distance) voirLoin(m, 0, distance);
+      if (differe) figerMailleDifferee(m);
+      scene.add(m);
+  }
+  function poser(lot) {
+    for (const m of lot) {
+      if (!depart || !m.cercle) poserMaille(m, false);
+      else tuileAuDepart(depart, ...m.cercle, m.distance ? m.distance * LOIN_K : 520, differe => poserMaille(m, differe));
+    }
+  }
+  poser(parties[0]);
+  if (EAUX) { if (Z.rame) construireEauxUnies(Z); else construireEaux(Z); }
+  poser(parties[1]);
+  if (cache) {
+    if (cache.contenu) cache.db.close(); else garderCacheZone(cache, parties);
+  }
+}
+
+/* ---- (étape 15, lot 2) l'eau d'une zone : un ruban sur toute sa longueur, avec la matière de l'eau du rameur (reflets, courant, écume au bord). Il passe sous les ponts et un peu sous les berges : c'est le sol qui le coupe. ---- */
+function construireEaux(Z) {
+  for (const v of Z.eaux) { const y = v.y, rive = (s, sg, h) => { let e = 0; while (e < 5) { const q = Z.enEau(v, s, sg * (h + e)); if (Z.sol(q.x, q.z) > y + .01) break; e += .25; } return e; };   // rive : de combien l'eau avance sur un talus
+    let a0 = 0; const n = Math.ceil(v.L / 3), G = Array.from({length: n + 1}, (_, i) => { const s = v.L * i / n, c = Z.enEau(v, s); return {s, c, g: c.h + rive(s, -1, c.h), d: c.h + rive(s, 1, c.h)}; });
+    for (; a0 < n; a0 += 20) { const pos = [], su = [], bord = [], ec = [], pente = [], voie = [], flot = [], abri = [], ind = []; let m = 0;
+      for (let i = a0; i <= Math.min(n, a0 + 20); i++, m++) { const {s, c, g, d} = G[i];
+        for (const [u, b] of [[-g - .9, -.9], [-g, 0], [-g + 1.2, 1.2], [-g + 4, 4], [0, Math.min(g, d)], [d - 4, 4], [d - 1.2, 1.2], [d, 0], [d + .9, -.9]]) { pos.push(c.x - c.tz * u, y, c.z + c.tx * u); su.push(s, u); bord.push(b); ec.push(1, 1); pente.push(0); voie.push(99); flot.push(.75, 0, 0); abri.push(0); } }
+      for (let i = 0; i + 1 < m; i++) for (let j = 0; j < 8; j++) { const a = i * 9 + j, b = a + 9; ind.push(a, a + 1, b, a + 1, b + 1, b); }
+      const o = new THREE.BufferGeometry(), at3 = (k, l, t) => o.setAttribute(k, new THREE.Float32BufferAttribute(l, t)); at3("position", pos, 3); at3("aSU", su, 2); at3("aBord", bord, 1); at3("aEc", ec, 2); at3("aPente", pente, 1); at3("aVoie", voie, 1); if (EFFETS.eau) at3("aFlot", flot, 3); if (ABRI_PISTE) at3("aAbri", abri, 1); o.setIndex(ind);
+      const e = new THREE.Mesh(o, MAT_EAU); e.name = "eau"; scene.add(e); }
+    // les deux bouts, ronds : loin de tout, dans les arbres
+    for (const [s, sg] of [[0, -1], [v.L, 1]]) { const c = Z.enEau(v, s), r = c.h + 2, pos = [c.x, y, c.z], su = [s, 0], bord = [r], ec = [1, 1], pente = [0], voie = [99], flot = [0, 0, 1], abri = [0], ind = []; for (let k = 0; k <= 14; k++) { const a = -Math.PI / 2 + Math.PI * k / 14, u = Math.sin(a) * r, w = Math.cos(a) * r * sg; pos.push(c.x + c.tx * w - c.tz * u, y, c.z + c.tz * w + c.tx * u); su.push(s + w, u); bord.push(1); ec.push(1, 1); pente.push(0); voie.push(99); flot.push(0, 0, 1); abri.push(0); if (k) ind.push(0, k, k + 1); }
+      const o = new THREE.BufferGeometry(), at3 = (k, l, t) => o.setAttribute(k, new THREE.Float32BufferAttribute(l, t)); at3("position", pos, 3); at3("aSU", su, 2); at3("aBord", bord, 1); at3("aEc", ec, 2); at3("aPente", pente, 1); at3("aVoie", voie, 1); if (EFFETS.eau) at3("aFlot", flot, 3); if (ABRI_PISTE) at3("aAbri", abri, 1); o.setIndex(ind); const e = new THREE.Mesh(o, MAT_EAU); e.name = "eau"; scene.add(e); } }
+}
+
+/* ---- (étape 15, lot 3, le rameur) l'eau d'une zone où l'on rame : UNE seule nappe pour toutes les eaux, une trame de 2 m posée sur leur réunion (jamais deux rubans l'un sur l'autre, jamais de couture à une jonction).
+   Chaque sommet sait à quel mètre du parcours il est (le sillage, les ronds des coups de rame), à quelle distance de la berge, dans quel sens file le courant, et s'il est sous un pont (l'eau y est sombre). ---- */
+function normaleRive(Z, x, z) { const e = .4, a = Z.eauEn(x - e, z).e, b = Z.eauEn(x + e, z).e, c = Z.eauEn(x, z - e).e, d = Z.eauEn(x, z + e).e; return nrm([a - b, 0, c - d]); }   // vers l'eau
+function construireEauxUnies(Z) {
+  const y = Z.eaux[0].y, PAS = 2, P = PISTE, E = BIOME.eau, base = [E.c1, E.c2, E.clair, E.reflet, E.ecume].map(hex), memo = new Map(), rives = new Map(), lots = new Map(), D = Z.D;
+  const rive = (k, s, u) => { const c = k + "," + Math.round(s / 2) + (u > 0 ? "d" : "g"); let e = rives.get(c); if (e !== undefined) return e; const v = Z.eaux[k], q0 = Z.enEau(v, s), sg = u > 0 ? 1 : -1; e = 0; while (e < 5) { const q = Z.enEau(v, s, sg * (q0.h + e)); if (Z.sol(q.x, q.z) > y + .01) break; e += .25; } rives.set(c, e); return e; };   // de combien l'eau avance sur un talus
+  const sommet = (i, j) => { const c = i * 65536 + j; let o = memo.get(c); if (o) return o; const x = Z.xa + i * PAS, z = Z.za + j * PAS, w = Z.eauEn(x, z), e = w.e, k = w.k, s = w.s, u = w.u, h = w.h; o = {x, z, e, k, s, u, h, vu: false};
+    if (k >= 0 && e < 8) { o.vu = e < .9 || Z.sol(x, z) < y + .05; { const v = Z.eaux[k], f = Z.enEau(v, s); o.bord = rive(k, s, u) - e; pres(x, z); o.p = sLigne(Q.i) + Q.av; o.pu = Q.d; const a = P.H[Q.i], co = f.tx * Math.sin(a) - f.tz * Math.cos(a), cv = v.courant === undefined ? .6 : v.courant; o.calme = lisse(10, 16, h); o.flot = cv * co * (1 - .8 * o.calme); o.ab = 0;
+      if (Z.PORTS.length) { Z.champs(x, z); o.ab = 1 - lisse(-.8, 1.4, D.o); } for (const q of PLAN.couverts || []) { const ex = x - q.x, ez = z - q.z, a1 = Math.abs(ex * q.dx + ez * q.dz) - q.l, a2 = Math.abs(ez * q.dx - ex * q.dz) - q.w; o.ab = Math.max(o.ab, 1 - lisse(-1, 1.5, Math.max(a1, a2))); } } }
+    memo.set(c, o); return o; };
+  const lot = (x, z) => { const c = Math.floor(x / 64) + "," + Math.floor(z / 64); if (!lots.has(c)) lots.set(c, {pos: [], su: [], bord: [], ec: [], pente: [], voie: [], flot: [], abri: [], C: [[], [], [], [], []], luit: []}); return lots.get(c); };
+  const tri = L => { if (!L.some(o => o.vu) || L.some(o => o.bord === undefined)) return; const A = L[0], M = lot((A.x + L[1].x + L[2].x) / 3, (A.z + L[1].z + L[2].z) / 3), pr = L.every(o => Math.abs(o.pu) < 26 && Math.hypot(o.x - A.x, o.z - A.z) < 9); let S, U;
+    if (pr) { S = L.map(o => A.p + (d => d > LONG / 2 ? d - LONG : d < -LONG / 2 ? d + LONG : d)(o.p - A.p)); U = L.map(o => o.pu); if (S.some((s, n) => Math.abs(s - A.p) > 7 || Math.abs(U[n] - A.pu) > 7)) { const a = P.H[Math.round(idx(A.p))] , sn = Math.sin(a), cs = Math.cos(a); S = L.map(o => A.p + (o.x - A.x) * sn - (o.z - A.z) * cs); U = L.map(o => A.pu + (o.x - A.x) * cs + (o.z - A.z) * sn); } }   // deux bouts du parcours se font face : le triangle garde le repère de son premier sommet
+    else { const f = Z.enEau(Z.eaux[A.k], A.s); S = L.map(o => -9000 - A.s + (o.x - A.x) * f.tx + (o.z - A.z) * f.tz); U = L.map(o => A.u - (o.x - A.x) * f.tz + (o.z - A.z) * f.tx); }   // loin du parcours : le fil de l'eau
+    L.forEach((o, n) => { const no = 1 - .5 * o.ab; M.pos.push(o.x, y, o.z); M.su.push(S[n], U[n]); M.bord.push(o.bord); M.ec.push(1, 1); M.pente.push(0); M.voie.push(0); M.flot.push(pr ? o.flot : .4, 0, o.calme); M.abri.push(o.ab > .6 ? 1 : 0); base.forEach((c, m) => M.C[m].push(c[0] * no, c[1] * no, c[2] * no)); M.luit.push(0); }); };
+  const i0 = new Set(); for (const v of Z.eaux) for (let n = 0; n < v.n; n += 2) { const r = Math.ceil((v.H[n] + 8) / PAS), ci = Math.round((v.P[n][0] - Z.xa) / PAS), cj = Math.round((v.P[n][1] - Z.za) / PAS); for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) i0.add((ci + a) * 65536 + cj + b); }
+  for (const c of i0) { const j = c % 65536, i = (c - j) / 65536; if (i < 0 || j < 0) continue; const a = sommet(i, j), b = sommet(i + 1, j), d = sommet(i + 1, j + 1), e = sommet(i, j + 1); tri([a, b, d]); tri([a, d, e]); }
+  for (const M of lots.values()) { const g = new THREE.BufferGeometry(), at = (k, l, t) => g.setAttribute(k, new THREE.Float32BufferAttribute(l, t)); at("position", M.pos, 3); at("aSU", M.su, 2); at("aBord", M.bord, 1); at("aEc", M.ec, 2); at("aPente", M.pente, 1); at("aVoie", M.voie, 1); if (EFFETS.eau) at("aFlot", M.flot, 3); if (ABRI_PISTE) at("aAbri", M.abri, 1);
+    ["aC1", "aC2", "aCl", "aRe", "aEcu"].forEach((k, n) => at(k, M.C[n], 3)); at("aLuit", M.luit, 1); const m = new THREE.Mesh(g, MAT_EAUX); m.name = "eau"; scene.add(m); }
+}

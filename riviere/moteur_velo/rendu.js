@@ -1,0 +1,408 @@
+/* ============ le rendu : une petite image nette, agrandie sans lissage ============ */
+// Tout le monde est dessiné dans une image de 720 pixels de haut au plus (un seul grain de pixel pour tout ; elle baisse toute seule
+// jusqu'à 432 si la machine peine : jeu.js), avec un contour sombre
+// autour des formes proches. Un seul matériau pour tout ce qui est solide : la couleur vient de chaque sommet, la lumière est
+// en paliers (comme un sprite), un fin motif de pixels habille les sols et les parois de près. Le ciel suit l'heure (ambiance.js).
+// L'image fait exactement « l'écran divisé par un nombre entier » (2 sur la tablette : 800 pixels de haut ; 2 sur un téléphone en
+// paysage : 720) : tous les pixels ont la même taille à l'écran. Si la machine peine, on divise par un cran de plus (jeu.js). ?h= impose la hauteur.
+let HAUT = 432;
+const FINESSE = {cran: 0};   // crans de finesse retirés parce que la machine peine (jeu.js). (1/12, étape 4 du vélo) l'écran léger part lui aussi de la pleine finesse : 540 pixels de haut en plein écran sur le vélo (360 avant, avec le héros à 720 ; maintenant le héros est à 1080, le monde à ×2 exact) ; un cran de moins = 360
+function tailleImage() {
+  const dpr = devicePixelRatio || 1, w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), asp = clamp(w / h, .4, 2.6), court = Math.min(w, h) * dpr;
+  let petit;
+  if (+PARAMS.get("h")) petit = clamp(+PARAMS.get("h"), 240, 1080);
+  else { let n = Math.max(1, Math.ceil(court / 800)) + (asp < 1 ? 1 : 0); while (n > 1 && court / n < 400) n--; petit = Math.max(300, Math.round(court / (n + FINESSE.cran))); }
+  return asp >= 1 ? [Math.round(petit * asp), petit, asp] : [petit, Math.round(petit / asp), asp];   // en portrait, le petit côté est la largeur
+}
+const CONTOUR = PARAMS.get("contour") !== "0";
+const canvas = $("c"), renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: "high-performance"});
+renderer.setPixelRatio(1); renderer.info.autoReset = false;
+if (LEGER) renderer.debug.checkShaderErrors = false;   // (1/12) l'écran léger : la vérification de chaque shader forçait la carte graphique à finir de le préparer tout de suite (~1 s au chargement sur le vélo)
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1.6, .5, 420);   // au-delà de la brume, rien n'est dessiné
+const BRUME = hex(BIOME.brume), B0 = 60, B1 = 400;
+scene.fog = new THREE.Fog(new THREE.Color(...BRUME), B0, B1);   // pour les sprites ; le reste a sa brume dans son matériau
+const SOLEIL = new THREE.Vector3(.42, .76, .5).normalize();
+const VISION = {b0: B0, b1: B1};   // jusqu'où on voit : jeu.js la réduit si la machine peine, ambiance.js y ajoute la brume du temps qu'il fait
+// Les réglages partagés par TOUS les matériaux. ambiance.js les fait vivre : l'heure (uTeinte, uNuit), le temps (uPluie, uNeige, la brume), le lieu (uSombre).
+const COMMUNS = {uBrume: {value: new THREE.Vector3(...BRUME)}, uB0: {value: B0}, uB1: {value: B1}, uSombre: {value: 1}, uT: {value: 0}, uTeinte: {value: new THREE.Vector3(1, 1, 1)},
+  uNuit: {value: 0}, uPluie: {value: 0}, uNeige: {value: 0}, uLueur: {value: new THREE.Vector3(1, .92, .6)}};
+const TEINTES = [];   // les matériaux simples (sprites, panneaux) : ambiance.js leur donne la teinte de l'heure
+
+/* le motif de pixels : rouge = touffes (sols), vert = strates (parois), bleu = pavés */
+const DETAIL = (() => { const N = 64, c = toile(N, N), x = c.getContext("2d"), im = x.createImageData(N, N), d = im.data, R = hasard(11), tour = (a, b) => ((a % b) + b) % b;
+  const bp = (X, Y) => { const xi = Math.floor(X), yi = Math.floor(Y), xf = X - xi, yf = Y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), g = (a, b) => h2(tour(a, 8), tour(b, 8)); return lerp(lerp(g(xi, yi), g(xi + 1, yi), u), lerp(g(xi, yi + 1), g(xi + 1, yi + 1), u), v); };
+  for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) { const k = (Y * N + X) * 4, n = bp(X / 8, Y / 8) * .7 + bp(X / 4 + 3, Y / 4 + 5) * .3;
+    let r = n > .63 ? .28 : n < .3 ? .72 : .5; if (R() < .035) r = .22; else if (R() < .03) r = .8;
+    const yy = Y + Math.round(1.5 * Math.sin(X / N * Math.PI * 4)), bande = Math.floor(tour(yy, N) / 8); let g = bande % 2 ? .4 : .56; if (tour(yy, 8) === 0) g = .16; else if (R() < .05) g -= .12; if (h2(Math.floor(X / 3) + bande * 7, bande) > .93 && tour(X, 3) === 0) g = .22;
+    const rang = Math.floor(Y / 8), xx = tour(X + (rang % 2) * 8, 16); let b = .5 + (h2(Math.floor(tour(X + (rang % 2) * 8, N) / 16), rang) - .5) * .22; if (xx === 0 || Y % 8 === 0) b = .2;
+    d[k] = r * 255; d[k + 1] = g * 255; d[k + 2] = b * 255; d[k + 3] = 255; }
+  x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; })();
+
+/* (2/12) le hasard des shaders du monde (le décor, l'eau, les routes, les bandes de rue). Le hasard par sinus `fract(sin(dot(p, …)) × 43758)` est dégradé en
+   nombres 32 bits dès que l'argument du sinus grandit (riviere/outils/hasard_gpu.js) : sur la carte graphique du vélo (Mali-G52) il vaut 0 partout au-delà de
+   ~2 000 cases de l'origine (l'eau sortait en mosaïque de carreaux clairs, les routes sans graviers) ; sur le PC et la tablette de Kiki (Adreno 685, D3D11) il se
+   déforme dès ~500 cases et n'a plus que quelques valeurs vers 10 000 (l'eau d'un circuit en ville, loin du départ, se couvrait de traits blancs). Sur TOUS les
+   appareils : un hasard sans sinus (Hoskins : des produits et des parties fractionnaires, juste jusqu'à ~1e5, un hasard différent pour une entrée décalée d'une
+   fraction). Le sol de la ville a le sien (plan_dessin.js : une texture de hasard sur l'écran léger, l'ancien sinus ailleurs : la différence y est invisible) ;
+   le ciel (étoiles : petits nombres), la fumée et le nageur du rameur gardent le sinus. */
+const H21_GLSL = "float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }";
+/* (2/12, phase 1 du plan graphique, lot 5) l'étalonnage des couleurs par une table (une « LUT » 3D de 16 × 16 × 16 couleurs, lue avec lissage : une lecture
+   par pixel). Le monde est étalonné une fois, à sa finesse, dans la passe du contour ; le héros (dessiné ensuite à la finesse de l'écran) l'est dans
+   ses propres matériaux, pendant sa passe seulement (uEtal = 1). Une passe finale sur tout l'écran aurait coûté +4,2 ms sur le vélo. La table neutre
+   rend l'image au bit près (16 cases : chaque valeur k × 17 / 255 est exacte sur 8 bits). (2/12, Kiki, sur images) l'écran léger
+   prend « ciné » par défaut ; ?lut=neutre|chaud|frais|cine pour une autre, ?lut=0 pour aucune ; seulement avec le héros net et WebGL 2. */
+function etalonner(r, g, b, o) {
+  r *= o.balance[0]; g *= o.balance[1]; b *= o.balance[2];
+  let l = .2126 * r + .7152 * g + .0722 * b; r = l + (r - l) * o.sat; g = l + (g - l) * o.sat; b = l + (b - l) * o.sat;
+  const s = c => { c = clamp(c, 0, 1); return c + o.courbe * (c * c * (3 - 2 * c) - c); }; r = s(r); g = s(g); b = s(b);   // un peu de contraste (en S)
+  l = clamp(.2126 * r + .7152 * g + .0722 * b, 0, 1); const ws = (1 - l) * (1 - l), wl = l * l;   // les ombres et les lumières teintées chacune de leur côté
+  return [r + o.ombres[0] * ws + o.lumieres[0] * wl, g + o.ombres[1] * ws + o.lumieres[1] * wl, b + o.ombres[2] * ws + o.lumieres[2] * wl];
+}
+const TABLES_ETAL = {
+  neutre: (r, g, b) => [r, g, b],
+  chaud: (r, g, b) => etalonner(r, g, b, {balance: [1.045, 1, .92], sat: 1.1, courbe: .15, ombres: [.025, .012, -.005], lumieres: [.015, .005, -.02]}),   // une fin d'après-midi dorée
+  frais: (r, g, b) => etalonner(r, g, b, {balance: [.97, 1, 1.05], sat: .95, courbe: .1, ombres: [-.01, .005, .03], lumieres: [0, .005, .01]}),            // un matin clair
+  cine: (r, g, b) => etalonner(r, g, b, {balance: [1, 1, 1], sat: 1.05, courbe: .3, ombres: [-.03, .01, .035], lumieres: [.04, .012, -.035]})};              // des couleurs de film (ombres bleutées, lumières orangées)
+const ETAL = (() => { const a = PARAMS.get("lut") || (LEGER ? "cine" : null); return a && TABLES_ETAL[a] && CONTOUR && renderer.capabilities.isWebGL2 && (PARAMS.get("net") === "1" || LEGER && PARAMS.get("net") !== "0") ? a : null; })();
+const ETAL_U = {uLut: {value: null}, uEtal: {value: 0}, uEtalP: {value: 1}};   // uEtal : le héros (1 pendant sa passe) ; uEtalP : le monde (toujours 1 ; 0 pour comparer, mesures.js)
+const ETAL_TABLES = {};
+function tableEtal(nom) {   // la table d'une ambiance (gardée) : 16 × 16 × 16 couleurs, RGBA 8 bits
+  if (ETAL_TABLES[nom]) return ETAL_TABLES[nom];
+  const N = 16, d = new Uint8Array(N * N * N * 4), f = TABLES_ETAL[nom];
+  for (let b = 0; b < N; b++) for (let g = 0; g < N; g++) for (let r = 0; r < N; r++) { const k = ((b * N + g) * N + r) * 4, c = f(r / 15, g / 15, b / 15), e = [r, g, b];   // l'écart à la couleur d'origine, + 128 : la table neutre est une valeur constante (128), que la lecture lissée rend exactement
+    for (let q = 0; q < 3; q++) d[k + q] = clamp(Math.round(clamp(c[q], 0, 1) * 255) - e[q] * 17 + 128, 0, 255); d[k + 3] = 255; }
+  const t = new THREE.DataTexture3D(d, N, N, N); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  return (ETAL_TABLES[nom] = t);
+}
+if (ETAL) ETAL_U.uLut.value = tableEtal(ETAL);
+const ETAL_GLSL = "precision highp sampler3D; uniform sampler3D uLut; uniform float uEtal, uEtalP; vec3 etal(vec3 c) { c = clamp(c, 0., 1.); return floor(c * 255. + texture(uLut, c * (15. / 16.) + .5 / 16.).rgb * 255. - 127.5) / 255.; }";   // (la table garde l'écart, pas la couleur : la lecture lissée en 3D de la carte du vélo perdait un cran sur 1,5 % des pixels quand elle devait rendre la couleur elle-même ; faite à la main, 8 lectures, +3 ms)
+/* un shader dont la couleur finale passe par la table : son main devient main0, un nouveau main l'appelle puis étalonne si son interrupteur est à 1
+   (le monde, dans la passe du contour : uEtalP ; le héros, pendant sa passe : uEtal) */
+const envelopper = (fs, monde) => fs.replace(/void\s+main\s*\(\s*\)/, "void main0()") + "\n" + ETAL_GLSL + "\nvoid main() { main0(); if (" + (monde ? "uEtalP" : "uEtal") + " > .5) gl_FragColor.rgb = etal(gl_FragColor.rgb); }";
+/* ---- le rendu plus réaliste (REEL de depart.js, 18/11) : deux bouts de shader partagés, vides quand l'interrupteur est éteint ----
+   BRUIT_GLSL : un bruit doux (des taches) ; LUMIERE_GLSL : la lumière douce, le ciel bleu d'en haut et le soleil chaud (lumiere(normale, ombre)).
+   Une face à plat au soleil reçoit la même lumière qu'avant (~1) : la route, qui n'a pas d'éclairage, ne jure pas avec l'herbe d'à côté. */
+const BRUIT_GLSL = REEL.matieres || REEL.reflets ? `float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }` : "";
+const LUMIERE_GLSL = REEL.lumiere ? `vec3 lumiere(vec3 n, float omb) { float dif = max(dot(n, uSoleil), 0.);
+      vec3 ciel = mix(vec3(.86, .88, .93), vec3(.94, .98, 1.07), n.y * .5 + .5);   // le ciel éclaire d'en haut, bleuté ; le sol renvoie un peu de lumière d'en bas
+      return ciel * (.6 + .08 * n.y) + vec3(1.07, 1., .88) * (.42 * dif * (1. - omb)); }` : "";
+
+// les matières : des taches de couleur et du grain sur les sols naturels (l'herbe, la terre, le sable : du plus frais au plus sec, de loin comme
+// de près), sur les parois (la roche par bancs) et les pavés (usés par endroits) ; le grain se pose par carrés de 17 cm (mi-pixel)
+const MATIERES_GLSL = `
+      vec3 mt = vec3(1.);   // (rendu plus réaliste) la couleur de la matière, par-dessus celle du sommet
+      if (vM < 1.5) { float pres = 1. - smoothstep(14., 60., vZ);
+        if (n.y >= .6) { vec2 w = vW.xz; float m1 = vn(w / 26. + 3.7), m2 = vn(w / 8.3 + 9.1), m3 = vn(w / 2.6 - 5.3), gr = h21(floor(w * 6.));
+          if (vM < .5) mt = mix(vec3(.88, 1.03, 1.), vec3(1.12, 1.03, .76), smoothstep(.3, .78, m1)) * (.9 + .2 * m2) * (1. + (.16 * m3 - .08 + .14 * gr - .07) * pres);
+          else mt = vec3((.95 + .1 * m2) * (1. + (.12 * gr - .06) * pres)); }
+        else { float lat = abs(n.x) > abs(n.z) ? vW.z : vW.x, r1 = vn(vec2(lat / 5.5, vW.y / 1.6)), r2 = vn(floor(vec2(lat, vW.y) * 6.) / 6. * vec2(1.3, 3.1));
+          mt = mix(vec3(.9, .92, .98), vec3(1.08, 1.02, .9), r1) * (1. + (.2 * r2 - .1) * pres); } }`;
+
+/* Le matériau de tout ce qui est solide. La matière de chaque sommet (attribut mat) choisit le rendu :
+   0 sol naturel (touffes, strates sur les parois) · 1 pavés · 2 uni (murs, toits, feuillages)
+   3 fenêtre (éclairée la nuit, pas toutes) · 7 lampe (allumée la nuit) · 4 lumineux (cristal, lave : brille toujours)
+   5 chute d'eau (l'écume dévale) · 6 eau calme (une mare : des reflets) */
+/* (effets.js : le vent plie les feuillages dans le shader de sommets ; les ombres portées baissent la lumière, sauf à l'abri d'une grotte : MAT_ABRI) */
+const MONDE_U = Object.assign({uDetail: {value: DETAIL}, uSoleil: {value: SOLEIL}, uLp: {value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, -999, 0, 1))}, uLc: {value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3())}}, COMMUNS, EFFETS.vent ? VENT_U : null, EFFETS.ombres ? PORTEE_U : null, ETAL ? ETAL_U : null);
+const mondeFS = ombres => `${ombres ? PORTEE_FS : ""}
+    uniform sampler2D uDetail; uniform vec3 uSoleil, uBrume, uTeinte, uLueur; uniform float uB0, uB1, uSombre, uT, uNuit, uNeige; uniform vec4 uLp[6]; uniform vec3 uLc[6]; varying vec3 vC, vN, vW; varying float vM, vZ;
+    ${H21_GLSL}${BRUIT_GLSL}${LUMIERE_GLSL}
+    vec3 eclaire(vec3 n) {   // les lumières proches (cristaux, lanternes, lampadaires la nuit) éclairent ce qui les entoure, en paliers
+      vec3 l = vec3(0.); for (int i = 0; i < 6; i++) { vec3 d = uLp[i].xyz - vW; float r = length(d), a = 1. - r / uLp[i].w; if (a <= 0.) continue;
+        a = a * a * (.4 + .6 * max(dot(n, d / max(r, .001)), 0.)); l += uLc[i] * floor(a * 6. + .5) / 6.; }
+      return l; }
+    void main() { vec3 n = normalize(vN); float brume = smoothstep(uB0, uB1, vZ) * .94; vec3 c;
+      float lum = .6 + .4 * (dot(n, uSoleil) * .5 + .5) + .04 * n.y;${REEL.lumiere ? "" : " lum = floor(lum * 7. + .5) / 7.;"}   // la lumière en paliers (rendu plus réaliste : douce)
+      ${ombres ? "float omb = ombreEn(vW, n, vZ) * smoothstep(.3, .55, n.y); lum = mix(lum, min(lum, .6), omb);   // à l'ombre : la lumière d'une face qui tourne le dos au soleil. (18/11, Kiki : « le haut des maisons, l'ombre, c'est dégueulasse ») seulement ce qui regarde le ciel : un mur, vu par le soleil de biais, se faisait des dents de scie sous son toit" : ""}${REEL.lumiere ? `
+      if (vM > 1.5) lum = floor((.8 + (lum - .8) * 1.2) * 7. + .5) / 7.;   // (rendu plus réaliste, 18/11, Kiki : les arbres devenaient des boules fades) les objets gardent leurs paliers, un peu plus marqués : des faces nettes` : ""}
+      if (vM > 6.5) { c = mix(vC * lum * uSombre * uTeinte, uLueur, uNuit); gl_FragColor = vec4(mix(c, uBrume, brume * (1. - .6 * uNuit)), 1.); return; }
+      if (vM > 3.5) {
+        if (vM < 4.5) { c = vC * (.9 + .1 * sin(uT * 2.3 + vW.x * .7 + vW.z * .9)); gl_FragColor = vec4(mix(c, uBrume, brume * .5), 1.); return; }
+        if (vM < 5.5) { float lat = abs(n.x) > abs(n.z) ? vW.z : vW.x, col = floor(lat * 4.);
+          float f = h21(vec2(col, floor(vW.y * 3. + uT * (8. + 5. * h21(vec2(col, 3.))))));
+          c = mix(vC, vec3(.95, .98, 1.), step(.58, f)); }
+        else { vec2 q = floor(vW.xz * 4.) / 4.; float o = sin(q.x * .9 + uT * .4) + sin(q.y * 1.1 - uT * .3); c = vC * (o > .7 ? 1.1 : 1.);
+          vec2 g = floor(vW.xz * vec2(1.2, 3.)); if (h21(g + floor(uT * .8 + h21(g) * 5.) * .013) > .94) c = mix(c, vec3(1.), .55); }
+        gl_FragColor = vec4(mix(c * uSombre * uTeinte, uBrume, brume), 1.); return; }
+      if (vM > 2.5) { float t = clamp((vM - 3.) / .42, 0., 1.), allume = step(t, uNuit * .64) * (.82 + .18 * fract(t * 7.3));   // chaque vitre entière : allumée ou non (deux sur trois au cœur de la nuit, de plus en plus au crépuscule)
+        c = mix(vC * lum * uSombre * uTeinte, uLueur, allume); gl_FragColor = vec4(mix(c, uBrume, brume * (1. - .6 * allume)), 1.); return; }
+      float det = 1.;${REEL.matieres ? MATIERES_GLSL : ""}
+      if (vM < 1.5) { float t;
+        if (n.y < .6 && vM > 1.2) t = texture2D(uDetail, vec2(abs(n.x) > abs(n.z) ? vW.z : vW.x, vW.y) / 3.).b;   // un mur maçonné (un tunnel) : des pierres
+        else if (n.y < .6) t = texture2D(uDetail, vec2(abs(n.x) > abs(n.z) ? vW.z : vW.x, vW.y) / 6.).g;
+        else if (vM > .5) t = texture2D(uDetail, vW.xz / 6.).b;   // (1 : des pavés ; 1,3 : un mur maçonné, seulement les tunnels)
+        else t = texture2D(uDetail, vW.xz / 6.).r;
+        det = mix(1., .72 + .56 * t, 1. - smoothstep(20., 70., vZ)); }
+      ${REEL.lumiere ? `if (vM < 1.5) c = vC${REEL.matieres ? " * mt" : ""} * lumiere(n, ${ombres ? "omb" : "0."}) * det;   // (rendu plus réaliste) le sol : le ciel bleuté et le soleil chaud, en douceur ; l'ombre y est déjà
+      else c = vC * lum * mix(vec3(.9, .95, 1.07), vec3(1.03, 1., .93), clamp((lum - .6) / .4, 0., 1.)) * det;   // les objets : leurs paliers, bleutés côté ombre, chauds côté soleil`
+        : `c = vC${REEL.matieres ? " * mt" : ""} * lum * det;${ombres ? " c *= mix(vec3(1.), vec3(.93, .97, 1.07), omb);   // … et un peu de bleu du ciel" : ""}`}
+      if (uNeige > 0. && n.y > .55 && h21(floor(vW.xz * 2.5)) < uNeige) c = vec3(.92, .95, 1.) * lum;   // la neige tient sur ce qui est à plat
+      gl_FragColor = vec4(mix(c * uSombre * uTeinte + vC * eclaire(n) * det, uBrume, brume), 1.); }`;
+const MONDE_VS = `attribute float mat; varying vec3 vC, vN, vW; varying float vM, vZ; ${VENT_VS}
+    void main() { vC = color; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.); ${VENT_VS_MAIN} vW = w.xyz; vM = mat; vec4 mv = viewMatrix * w; vZ = -mv.z; gl_Position = projectionMatrix * mv; }`;
+const MAT_MONDE = new THREE.ShaderMaterial({vertexColors: true, side: THREE.DoubleSide, uniforms: MONDE_U, vertexShader: MONDE_VS, fragmentShader: ETAL ? envelopper(mondeFS(EFFETS.ombres)) : mondeFS(EFFETS.ombres)});   // (lot 5) étalonné seulement pendant la passe du héros
+const MAT_ABRI = EFFETS.ombres ? new THREE.ShaderMaterial({vertexColors: true, side: THREE.DoubleSide, uniforms: MONDE_U, vertexShader: MONDE_VS, fragmentShader: ETAL ? envelopper(mondeFS(false)) : mondeFS(false)}) : MAT_MONDE;   // le même, sans ombres portées : l'intérieur des grottes
+/* les six lumières les plus proches de la caméra (allumées : toujours, ou la nuit), à chaque image */
+const LUM_PROCHES = [];
+function lumieresProches() {
+  const L = MONDE.lumieres || [], U = MAT_MONDE.uniforms, p = camera.position, nuit = COMMUNS.uNuit.value; LUM_PROCHES.length = 0;
+  for (const l of L) { const f = l.toujours ? 1 : clamp((nuit - .25) / .5, 0, 1); if (!f) continue; const d = Math.hypot(l.x - p.x, l.y - p.y, l.z - p.z), r = l.t * 1.8 + 2; if (d > r + 70) continue; LUM_PROCHES.push([d - r, l, f, r]); }
+  LUM_PROCHES.sort((a, b) => a[0] - b[0]);
+  for (let i = 0; i < 6; i++) { const e = LUM_PROCHES[i];
+    if (!e) { U.uLp.value[i].set(0, -999, 0, 1); U.uLc.value[i].set(0, 0, 0); continue; }
+    const [, l, f, r] = e, k = (l.toujours ? .55 : .5) * f; U.uLp.value[i].set(l.x, l.y, l.z, r); U.uLc.value[i].set(l.c[0] * k, l.c[1] * k, l.c[2] * k); }
+}
+
+/* ---- le ciel : un anneau qui fait tout le tour. Le dégradé, le soleil, la lune et les étoiles sont calculés (ils suivent l'heure) ;
+   les montagnes et les nuages sont peints une fois (les nuages défilent avec le vent) ---- */
+const CIEL = (() => { const W = 2048, H = 512, HOR = Math.round(H * .952), T2 = Math.PI * 2;
+  const peindre = dessin => { const c = toile(W, H), x = c.getContext("2d"), im = x.createImageData(W, H), d = im.data;
+    dessin((X, Y, col) => { if (Y < 0 || Y >= H) return; const k = (Y * W + ((X % W) + W) % W) * 4; d[k] = col[0] * 255; d[k + 1] = col[1] * 255; d[k + 2] = col[2] * 255; d[k + 3] = 255; });
+    x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; };
+  const m1 = hex(BIOME.ciel.montagnes[0]), m2 = hex(BIOME.ciel.montagnes[1]), s = (X, a, ph) => Math.sin(X / W * T2 * a + ph), relief = BIOME.ciel.relief === undefined ? 1 : BIOME.ciel.relief;
+  const paysage = peindre(px => { for (let X = 0; X < W; X++) { const loin = (16 + 34 * (.5 + .5 * (s(X, 3, 1) * .5 + s(X, 7, 2.2) * .3 + s(X, 15, .4) * .2))) * relief, presM = (6 + 14 * (.5 + .5 * (s(X, 5, 3) * .55 + s(X, 11, 1.3) * .3 + s(X, 23, 2) * .15))) * relief;
+    for (let e = 0; e < loin; e++) px(X, HOR - e, e < presM ? m2 : e > loin - 5 && loin > 40 ? [.96, .98, 1] : m1); } });
+  const nuages = peindre(px => { const R = hasard(4), blanc = [1, 1, 1], gris = [.8, .87, .95];
+    for (let k = 0; k < 30; k++) { const cx0 = R() * W, base = HOR - 70 - R() * 230, n = 3 + Math.floor(R() * 4), lobes = []; let lx = 0;
+      for (let j = 0; j < n; j++) { const r = 9 + R() * 16; lobes.push([lx, r, r * (.55 + R() * .3)]); lx += r * (.9 + R() * .5); }
+      for (let X = -30; X < lx + 30; X++) for (let Y = -34; Y <= 0; Y++) { let dans = false; for (const [ox, rx, ry] of lobes) if ((X - ox) ** 2 / (rx * rx) + (Y * Y) / (ry * ry) < 1) { dans = true; break; }
+        if (dans) px(Math.round(cx0 + X), Math.round(base + Y), Y > -3 ? gris : blanc); } } });
+  const haut = hex(BIOME.ciel.haut), bas = hex(BIOME.ciel.bas), v3 = c => ({value: new THREE.Vector3(...c)});
+  const U = {tP: {value: paysage}, tN: {value: nuages}, uHaut: v3(haut), uBas: v3(bas), uLoin: v3([1, 1, 1]), uNuage: v3([1, 1, 1]), uGris: v3([.62, .66, .72]), uCouvert: {value: 0}, uEtoiles: {value: 0}, uGraine: {value: ((NIVEAU.graine || 1) * 17.31) % 97}, uDens: {value: .0028 * (NIVEAU.etoiles || (.55 + .9 * h2(NIVEAU.graine || 1, 3)))},
+    uSol: v3([0, -1, 0]), uSolC: v3([1, .97, .8]), uLune: v3([0, -1, 0]), uDefile: {value: 0}, uEclair: {value: 0}, uT: COMMUNS.uT, uHor: {value: 1 - HOR / H}};
+  const mat = new THREE.ShaderMaterial({uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: false,
+    vertexShader: "varying vec2 vUv; varying vec3 vP; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
+    fragmentShader: `uniform sampler2D tP, tN; uniform vec3 uHaut, uBas, uLoin, uNuage, uGris, uSol, uSolC, uLune; uniform float uCouvert, uEtoiles, uDefile, uEclair, uT, uHor, uGraine, uDens; varying vec2 vUv; varying vec3 vP;
+      float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main() { float e = (vUv.y - uHor) / (1. - uHor); vec3 dir = normalize(vP), c = uBas;
+        if (e > 0.) { float u = pow(clamp(e / .8, 0., 1.), .7); c = mix(uBas, uHaut, ${REEL.lumiere ? "u" : "floor(u * 12. + .5) / 12."}); }   // le dégradé, en bandes (rendu plus réaliste : fondu)
+        c = mix(c, uGris, uCouvert * .82);
+        if (e > .02) {
+          if (uEtoiles > 0.) { float vis = uEtoiles * (1. - uCouvert) * smoothstep(.02, .12, e);   // des étoiles fixes, comme de vraies étoiles : chacune son éclat, aucune ne clignote
+            vec2 g = floor(vec2(vUv.x * 1400., vUv.y * 340.)); float h = h21(g + uGraine);
+            if (h > 1. - uDens) { float b = fract(h * 917.3); c = mix(c, mix(vec3(1., .97, .86), vec3(.86, .93, 1.), fract(h * 53.1)), vis * (.22 + .78 * b * b * b)); }
+            float gros = 0.;   // de rares étoiles plus brillantes : une petite croix
+            if (h21(g * .71 + uGraine + 11.) > .99935) gros = 1.;
+            else if (h21((g + vec2(1., 0.)) * .71 + uGraine + 11.) > .99935 || h21((g - vec2(1., 0.)) * .71 + uGraine + 11.) > .99935 || h21((g + vec2(0., 1.)) * .71 + uGraine + 11.) > .99935 || h21((g - vec2(0., 1.)) * .71 + uGraine + 11.) > .99935) gros = .4;
+            c = mix(c, vec3(1., .99, .94), vis * gros); }
+          float ds = dot(dir, uSol), k = 1. - uCouvert * .9;
+          if (ds > .9989) c = mix(c, uSolC, k); else if (ds > .9955) c = mix(c, uSolC, .32 * k); else if (ds > .986) c = mix(c, uSolC, .13 * k);${REEL.lumiere ? `
+          c += uSolC * (pow(max(ds, 0.), 60.) * .2 + pow(max(ds, 0.), 5.) * .07) * k;   // (rendu plus réaliste) le halo du soleil, large et doux` : ""}
+          float dl = dot(dir, uLune); if (dl > .9992 && dot(dir, normalize(uLune + vec3(.03, .012, .02))) < .9994) c = mix(c, vec3(.96, .97, .88), k); }
+        vec4 n1 = texture2D(tN, vec2(vUv.x + uT * uDefile, vUv.y)), n2 = texture2D(tN, vec2(vUv.x * 2. + uT * uDefile * 1.6 + .37, vUv.y * 1.35 - .28));
+        c = mix(c, n2.rgb * uNuage * .9, n2.a * smoothstep(.25, .8, uCouvert));
+        c = mix(c, n1.rgb * uNuage, n1.a);
+        vec4 p = texture2D(tP, vUv); c = mix(c, mix(p.rgb * uLoin, c, .3 * uCouvert), p.a);
+        gl_FragColor = vec4(c + uEclair * .35, 1.); }`});
+  const RAYON = 1700, HC = 1800, m = new THREE.Mesh(new THREE.CylinderGeometry(RAYON, RAYON, HC, 64, 1, true), mat);
+  m.frustumCulled = false; const sc = new THREE.Scene(), loin = new THREE.Group(); sc.add(m); sc.add(loin); renderer.setClearColor(new THREE.Color(...haut));
+  return {m, U, loin, y: HC / 2 - HC * (1 - HOR / H), scene: sc, cam: new THREE.PerspectiveCamera(52, 1.6, 10, 4000), jour: {haut, bas}, animes: []}; })();
+
+/* ---- le lointain : de grands repères au-delà du monde (un volcan, de hautes montagnes, une ville), toujours dans la même direction.
+   Un niveau les nomme : "lointain": [{"o": "volcan", "cap": 140, "taille": 1}] (cap : en degrés, 0 = droit devant au départ, 90 = à droite).
+   Les recettes sont dans contenu/lointains (LOINTAINS.volcan = (F, o, R, K) => …), en mètres, à 1 400 m de distance. ---- */
+// (le registre LOINTAINS est déclaré dans decor.js, avec les autres : le contrôle sans dessin charge les recettes sans ce fichier)
+const MAT_LOIN = new THREE.ShaderMaterial({vertexColors: true, side: THREE.DoubleSide, uniforms: {uSoleil: {value: SOLEIL}, uTeinte: COMMUNS.uTeinte, uVoile: COMMUNS.uBrume, uT: COMMUNS.uT},
+  vertexShader: "attribute float mat; varying vec3 vC, vN; varying float vM, vY; void main() { vC = color; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.); vY = w.y - modelMatrix[3].y; vM = mat; gl_Position = projectionMatrix * viewMatrix * w; }",
+  fragmentShader: `uniform vec3 uSoleil, uTeinte, uVoile; uniform float uT; varying vec3 vC, vN; varying float vM, vY;
+    void main() { float lum = .62 + .38 * (dot(normalize(vN), uSoleil) * .5 + .5); lum = floor(lum * 5. + .5) / 5.;
+      bool feu = vM > 3.5; vec3 c = feu ? vC * (.85 + .15 * sin(uT * 1.7 + vY * .03)) : vC * lum * uTeinte;
+      float v = mix(1., .34 + .3 * (1. - smoothstep(0., 300., vY)), smoothstep(-8., 40., vY));   // le pied se perd dans la brume de l'horizon
+      gl_FragColor = vec4(mix(c, uVoile, feu ? v * .35 : v), 1.); }`});
+/* un panache (la fumée d'un volcan, d'une cheminée d'usine) : des bouffées en pixels, un peu transparentes, qui montent, gonflent,
+   dérivent avec le vent et s'effacent ; une nouvelle part sans cesse. K.panache({x, y, z, haut, large, vent, duree, n, couleur}) */
+const PANACHE_U = {uT: COMMUNS.uT, uHpx: {value: 800}, uTeinte: COMMUNS.uTeinte, uVoile: COMMUNS.uBrume};
+function panache(g, o) {
+  const n = o.n || 16, pos = [], ph = [], gr = [];
+  for (let k = 0; k < n; k++) { pos.push(o.x || 0, o.y || 0, o.z || 0); ph.push(k / n); gr.push(h2(k + 1, 7)); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("aPh", new THREE.Float32BufferAttribute(ph, 1)); geo.setAttribute("aGr", new THREE.Float32BufferAttribute(gr, 1));
+  const v = x => ({value: x}), m = new THREE.Points(geo, new THREE.ShaderMaterial({transparent: true, depthWrite: false,
+    uniforms: Object.assign({uH: v(o.haut || 420), uL: v(o.large || 110), uV: v(o.vent || 150), uD: v(o.duree || 45), uC: v(new THREE.Vector3(...hex(o.couleur || "#B4AEB8")))}, PANACHE_U),
+    vertexShader: `attribute float aPh, aGr; uniform float uT, uHpx, uH, uL, uV, uD; varying float vA, vGr;
+      void main() { float age = fract(uT / uD + aPh);
+        vec3 p = position + vec3(uV * age * age + sin(aGr * 40. + age * 3.) * uL * .45 * age, uH * (age * .8 + .2 * sqrt(age)), cos(aGr * 30.) * uL * .3 * age);
+        vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
+        float taille = uL * (.4 + age * 1.5) * (.8 + .4 * aGr) * length(modelMatrix[0].xyz);
+        gl_PointSize = min(taille * projectionMatrix[1][1] * uHpx * .5 / -mv.z, 400.);
+        vA = smoothstep(0., .12, age) * (1. - smoothstep(.4, 1., age)); vGr = aGr; }`,
+    fragmentShader: `uniform vec3 uC, uTeinte, uVoile; varying float vA, vGr;
+      float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main() { vec2 q = (floor(gl_PointCoord * 16.) + .5) / 16.; float r = length(q - .5) * 2. + .22 * h21(floor(q * 5.) + vGr * 17.) - .11;   // un bord bosselé
+        float a = (1. - smoothstep(.55, .95, r)) * vA * .5; a = floor(a * 5. + .5) / 5.; if (a < .05) discard;   // la transparence en paliers, comme un sprite
+        vec3 c = uC * (.8 + .32 * (1. - q.y) + .06 * step(.5, h21(floor(q * 8.) + vGr)));
+        gl_FragColor = vec4(mix(c * uTeinte, uVoile, .28), a); }`}));
+  m.frustumCulled = false; g.add(m);
+}
+function construireLointain() {
+  const R = hasard((NIVEAU.graine || 1) * 31 + 5), liste = NIVEAU.lointain || BIOME.lointain || [];
+  for (const o of liste) {
+    const recette = LOINTAINS[o.o]; if (!recette) { console.warn("Repère lointain inconnu : " + o.o); continue; }
+    const cap = (o.cap || 0) * Math.PI / 180, dist = 1400 * (o.dist || 1), F = new Forme(), g = new THREE.Group();
+    recette(F, o, R, {anime(f) { f.groupe = g; CIEL.animes.push(f); }, panache(p) { panache(g, p); }});
+    const m = F.maille(MAT_LOIN); if (!m) continue;
+    m.frustumCulled = false; g.add(m); g.position.set(Math.sin(cap) * dist, o.y || 0, -Math.cos(cap) * dist); g.rotation.y = -cap; g.scale.setScalar(o.taille || 1); CIEL.loin.add(g);
+  }
+  for (const a of CIEL.animes) if (a.forme) { a.maille = a.forme.maille(MAT_LOIN); a.maille.frustumCulled = false; a.groupe.add(a.maille); }
+}
+function animerLointain(t) { for (const a of CIEL.animes) a.maj(a.maille, t); }
+
+/* ---- la petite image, et le contour sombre autour des formes proches ---- */
+let cible = null;
+/* (1/12) le héros net : sur l'écran léger (depart.js), le monde reste dessiné en gros pixels, mais ton dresseur, son vélo et ton Pokémon sont
+   redessinés par-dessus à la finesse de l'écran (une image k fois plus grande, k entier : chaque gros pixel du monde = k × k pixels de l'écran).
+   Le monde y écrit sa profondeur en s'agrandissant (gl_FragDepth) : le héros passe derrière ce qui est devant lui. ?net=1 l'impose, ?net=0 l'enlève. */
+const NET = {actif: CONTOUR && (PARAMS.get("net") === "1" || LEGER && PARAMS.get("net") !== "0"), k: 1, w: 0, h: 0};
+const POST = {scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
+  mat: new THREE.ShaderMaterial({depthTest: NET.actif, depthWrite: NET.actif, depthFunc: THREE.AlwaysDepth, extensions: {fragDepth: NET.actif}, uniforms: {tC: {value: null}, tD: {value: null}, uPx: {value: new THREE.Vector2()}, uN: {value: camera.near}, uF: {value: camera.far}},
+    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
+    fragmentShader: `uniform sampler2D tC, tD; uniform vec2 uPx; uniform float uN, uF; varying vec2 vUv;
+      float lin(vec2 uv) { float z = texture2D(tD, uv).x * 2. - 1.; return 2. * uN * uF / (uF + uN - z * (uF - uN)); }
+      void main() { vec3 c = texture2D(tC, vUv).rgb; float z = lin(vUv);
+        float a = lin(vUv + vec2(uPx.x, 0.)), b = lin(vUv - vec2(uPx.x, 0.)), u = lin(vUv + vec2(0., uPx.y)), d = lin(vUv - vec2(0., uPx.y));
+        // (18/11, Kiki : des traits noirs sur l'herbe au loin, qui s'effacent en approchant) un saut de profondeur ne fait un contour que s'il est
+        // franc par rapport à la pente de la surface elle-même : le sol vu de loin, rasant, change déjà vite d'un pixel à l'autre, et une petite
+        // marche entre deux morceaux du sol (le ruban des rives et la grille) n'est pas le bord d'une forme
+        float m = max(max(a - z - 6. * max(z - b, 0.), b - z - 6. * max(z - a, 0.)), max(u - z - 6. * max(z - d, 0.), d - z - 6. * max(z - u, 0.)));
+        float bord = step(z * .1 + .3, m) * (1. - smoothstep(22., 110., z));   // (7/12, plan Pathetico lot 1) l'encre s'efface doucement dès 22 m (avant : franche jusqu'à 55 m) : pas de gros traits sur le second plan
+        ${REEL.lumiere ? `c = clamp(mix(c, c * .55, bord * .6), 0., 1.);   // (rendu plus réaliste) un contour plus léger, des couleurs un peu plus riches et contrastées, le bord de l'image un peu plus sombre
+        c = mix(vec3(dot(c, vec3(.299, .587, .114))), c, 1.1); c = clamp(c, 0., 1.); c = mix(c, c * c * (3. - 2. * c), .25);
+        c *= 1. - .2 * smoothstep(.42, .78, length((vUv - .5) * vec2(1.25, 1.)));
+        gl_FragColor = vec4(c, 1.); }` : "gl_FragColor = vec4(mix(c, c * .5, bord * .85), 1.); }"}`})};
+/* (1/12, deuxième chantier de fluidité) avec le héros net, le contour se calcule à la finesse du monde (960 × 540 sur le vélo depuis l'étape 4, 640 × 360 après un cran de finesse en moins) et non plus pour
+   chaque pixel de l'écran (quatre fois de trop : les quatre pixels d'un gros pixel lisaient les mêmes texels) ; une copie l'agrandit et pose la
+   profondeur du monde pour le héros. Même image au pixel près (le bord assombri du rendu plus réaliste se fait dans la copie, à la finesse de
+   l'écran comme avant) ; ~2 ms de moins par image sur l'écran du vélo. */
+const POST_FS = POST.mat.fragmentShader, VIGNETTE = /\n\s*c \*= 1\. - \.2 \* smoothstep\(\.42, \.78[^;]*;/;
+/* (2/12, phase 1 du plan graphique, lot 3) les bords lissés sur l'écran léger : un anticrénelage par calcul (FXAA, la version courte de Timothy Lottes,
+   domaine public) dans la passe du contour, à la finesse du monde. Cinq lectures trouvent un bord et sa direction, quatre de plus le long du bord ;
+   la cible du monde est lue avec lissage (aux centres des pixels, la même valeur : le contour et la copie ne changent pas). Le héros net n'y passe pas.
+   Mesuré sur le vélo : +1,6 ms par image (20,2 → 21,8 sans plafond, au départ du circuit du jour). Le MSAA (4 ou 2 échantillons par pixel) a été
+   essayé d'abord : +23 ms, puis +10,8 ms avec une seule résolution par image (Chrome ne donne pas au jeu la résolution dans la mémoire de la carte) :
+   refusé. ?aa=1 (seulement avec le héros net, donc l'écran léger). ÉTEINT par défaut depuis le tour de Kiki (2/12) : il bave les personnages en pixels
+   (les villageois « en aquarelle ») et les petits objets au loin (une voiture floue) ; il coûtait aussi 1,5 ms en roulant. */
+const AA = NET.actif && PARAMS.get("aa") === "1";
+const FXAA_GLSL = `vec3 fxaa(vec2 uv) { vec3 L = vec3(.299, .587, .114), m = texture2D(tC, uv).rgb;
+      float nw = dot(texture2D(tC, uv - uPx).rgb, L), ne = dot(texture2D(tC, uv + vec2(uPx.x, -uPx.y)).rgb, L), sw = dot(texture2D(tC, uv + vec2(-uPx.x, uPx.y)).rgb, L), se = dot(texture2D(tC, uv + uPx).rgb, L), lm = dot(m, L);
+      float lo = min(lm, min(min(nw, ne), min(sw, se))), hi = max(lm, max(max(nw, ne), max(sw, se))); if (hi - lo < max(.0312, hi * .125)) return m;   // pas de bord : le pixel tel quel
+      vec2 d = vec2(-((nw + ne) - (sw + se)), (nw + sw) - (ne + se)); float r = max((nw + ne + sw + se) * .03125, 1. / 128.);
+      d = clamp(d / (min(abs(d.x), abs(d.y)) + r), -8., 8.) * uPx;
+      vec3 a = .5 * (texture2D(tC, uv + d * (1. / 3. - .5)).rgb + texture2D(tC, uv + d * (2. / 3. - .5)).rgb);
+      vec3 b = a * .5 + .25 * (texture2D(tC, uv - d * .5).rgb + texture2D(tC, uv + d * .5).rgb); float lb = dot(b, L);
+      return lb < lo || lb > hi ? a : b; }`;
+/* (2/12, phase 1, lot 4) l'agrandissement net, en option (?nettete=1, avec le héros net) : le monde agrandi avec lissage (au lieu de gros pixels de 2 × 2)
+   puis la netteté RCAS de FSR 1 (AMD, licence MIT) à la finesse de l'écran : cinq lectures ; chaque voisin est rapproché du centre autant que son
+   entourage le permet, sans halo. La plus belle image (nette comme le cycliste), mais +4,8 ms par image sur le vélo (21,6 → 26,5 sans plafond, au
+   départ) ; choisie par Kiki sur images le 2/12, mais trop chère en roulant : au banc d'un tour à 30 images/s, 27,7 images/s et 9,2 % d'images en retard
+   (0,6 % sans elle), et dans le jeu le régulateur aurait baissé la finesse de tout le décor. Laissée éteinte jusqu'à ce que les phases 2 et 3 du plan
+   libèrent ~5 ms. Mesurés et écartés : le lissage seul, gratuit mais flou ; la netteté à la finesse du monde, en passe à part (+2 ms, grain de la route
+   trop dur) ou dans la passe du contour (presque gratuite mais l'image reste celle du lissage seul) ; ne plus écrire la profondeur hors du héros :
+   −0,6 ms seulement. */
+const NETTETE = NET.actif && PARAMS.get("nettete") === "1";
+const RCAS_GLSL = `uniform vec2 uP2; uniform float uNet;
+    vec3 rcas(vec2 uv) { vec3 b = texture2D(tC, uv - vec2(0., uP2.y)).rgb, d = texture2D(tC, uv - vec2(uP2.x, 0.)).rgb, e = texture2D(tC, uv).rgb, f = texture2D(tC, uv + vec2(uP2.x, 0.)).rgb, h = texture2D(tC, uv + vec2(0., uP2.y)).rgb;
+      vec3 mn = min(min(b, d), min(f, h)), mx = max(max(b, d), max(f, h)), lo = max(-mn / (4. * mx + 1e-4), (1. - mx) / (4. * mn - 4. - 1e-4));
+      float l = max(-.1875, min(max(lo.r, max(lo.g, lo.b)), 0.)) * uNet; return (l * (b + d + f + h) + e) / (4. * l + 1.); }`;
+if (NET.actif) {
+  POST.petit = new THREE.ShaderMaterial({depthTest: false, depthWrite: false, uniforms: POST.mat.uniforms, vertexShader: POST.mat.vertexShader,
+    fragmentShader: AA ? POST_FS.replace(VIGNETTE, "").replace("varying vec2 vUv;", "varying vec2 vUv;\n      " + FXAA_GLSL).replace("vec3 c = texture2D(tC, vUv).rgb;", "vec3 c = fxaa(vUv);") : POST_FS.replace(VIGNETTE, "")});
+  POST.copie = new THREE.ShaderMaterial({depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth, extensions: {fragDepth: true}, uniforms: {tC: {value: null}, tD: POST.mat.uniforms.tD, uP2: {value: new THREE.Vector2()}, uNet: {value: 1}}, vertexShader: POST.mat.vertexShader,
+    fragmentShader: `uniform sampler2D tC, tD; varying vec2 vUv;${NETTETE ? RCAS_GLSL : ""} void main() { vec3 c = ${NETTETE ? "rcas(vUv)" : "texture2D(tC, vUv).rgb"};${REEL.lumiere ? " c *= 1. - .2 * smoothstep(.42, .78, length((vUv - .5) * vec2(1.25, 1.)));" : ""} gl_FragColor = vec4(c, 1.); gl_FragDepthEXT = texture2D(tD, vUv).x; }`});
+  POST.mat.fragmentShader = POST_FS.replace(/}\s*$/, " gl_FragDepthEXT = texture2D(tD, vUv).x; }");   // (le héros net sur un écran où le monde a déjà sa pleine finesse : le contour et la profondeur d'un coup, comme avant)
+  if (ETAL) { Object.assign(POST.mat.uniforms, ETAL_U); POST.petit.fragmentShader = envelopper(POST.petit.fragmentShader, true); POST.mat.fragmentShader = envelopper(POST.mat.fragmentShader, true); }   // (lot 5) le monde étalonné à sa finesse
+}
+const QUAD = new THREE.PlaneGeometry(2, 2);
+POST.scene.add(new THREE.Mesh(QUAD, POST.mat));
+if (POST.petit) { POST.scenePetit = new THREE.Scene(); POST.scenePetit.add(new THREE.Mesh(QUAD, POST.petit)); POST.sceneCopie = new THREE.Scene(); POST.sceneCopie.add(new THREE.Mesh(QUAD, POST.copie)); }
+let cible2 = null;   // le contour à la finesse du monde, avant d'être agrandi (le héros net seulement)
+function tailleEcran() {
+  const [W, H, asp] = tailleImage(); HAUT = H; PANACHE_U.uHpx.value = H; NET.w = W; NET.h = H;
+  const court = Math.min(innerWidth, innerHeight) * (devicePixelRatio || 1);
+  const petitCote = Math.min(W, H);
+  NET.k = NET.actif ? clamp(Math.round(court / petitCote), 1, Math.max(1, Math.floor((petitCote >= 480 ? 1100 : 760) / petitCote))) : 1;   // l'écran du vélo : 540 × 2 = 1 080 (le monde à 540) ; si la finesse du monde baisse à 360, le héros reste à 720 (× 3 = 1 080 coûtait 2,5 images/s avec le dresseur 3D)
+  renderer.setSize(W * NET.k, H * NET.k, false); camera.aspect = asp; camera.updateProjectionMatrix();
+  if (CONTOUR) { if (cible) { cible.depthTexture.dispose(); cible.dispose(); }
+    const lisse = AA && NET.k > 1 ? THREE.LinearFilter : THREE.NearestFilter;   // (lot 3) le FXAA lit entre deux pixels
+    cible = new THREE.WebGLRenderTarget(W, H, {minFilter: lisse, magFilter: lisse});
+    cible.depthTexture = new THREE.DepthTexture(W, H); cible.depthTexture.type = THREE.UnsignedIntType;
+    POST.mat.uniforms.tC.value = cible.texture; POST.mat.uniforms.tD.value = cible.depthTexture; POST.mat.uniforms.uPx.value.set(1 / W, 1 / H);
+    if (cible2) { cible2.dispose(); cible2 = null; }
+    if (POST.petit && NET.k > 1) { const f = NETTETE ? THREE.LinearFilter : THREE.NearestFilter;   // (lot 4) l'agrandissement net lit entre deux pixels du monde
+      cible2 = new THREE.WebGLRenderTarget(W, H, {minFilter: f, magFilter: f, depthBuffer: false}); POST.copie.uniforms.tC.value = cible2.texture; POST.copie.uniforms.uP2.value.set(1 / (W * NET.k), 1 / (H * NET.k)); } }
+}
+addEventListener("resize", tailleEcran); tailleEcran();
+/* (étape 13, lot 3) une longue ville tirée au sort : un maillage qui ne se voit que de près (max), ou de loin à la place d'un autre (min). Vide sur tous les autres circuits. */
+const LOIN = [];
+const LOIN_K = LEGER ? .65 : 1;   // (1/12) l'écran léger : le détail d'une longue ville bascule vers sa version simple plus tôt (85 m au lieu de 130)
+function voirLoin(m, min, max) { min *= LOIN_K; max *= LOIN_K; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); LOIN.push({m, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, r: g.boundingSphere.radius, min, max}); }
+function majLoin() { for (const q of LOIN) { const d = Math.max(0, Math.hypot(camera.position.x - q.x, camera.position.z - q.z) - q.r); q.m.visible = d >= q.min && d < q.max; } }
+function dessiner() { if (LOIN.length) majLoin();   // d'abord le ciel (sa propre caméra, qui ne fait que tourner), puis le monde par-dessus
+  renderer.info.reset(); renderer.autoClear = false;
+  CIEL.cam.quaternion.copy(camera.quaternion); CIEL.cam.fov = camera.fov; CIEL.cam.aspect = camera.aspect; CIEL.cam.updateProjectionMatrix(); CIEL.m.position.y = CIEL.y - camera.position.y; CIEL.loin.position.y = -camera.position.y;
+  renderer.setRenderTarget(CONTOUR ? cible : null); renderer.clear(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); renderer.clearDepth(); renderer.render(scene, camera);
+  if (CONTOUR) {
+    if (cible2) { renderer.setRenderTarget(cible2); renderer.render(POST.scenePetit, POST.cam); renderer.setRenderTarget(null); renderer.clear(); renderer.render(POST.sceneCopie, POST.cam); }   // (1/12) le contour en petit, puis agrandi avec la profondeur du monde
+    else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(POST.scene, POST.cam); } }
+  if (NET.actif) {   // le héros, net, par-dessus
+    const R = herosAPart(), enfants = scene.children, seuls = R.length > 0 && R.every(r => r.parent === scene), au = scene.autoUpdate; scene.autoUpdate = false; camera.layers.set(2);
+    if (seuls) scene.children = R;   // (1/12) three.js ne parcourt plus les ~1 250 morceaux du monde pour trouver le héros (le même dessin : seuls eux sont dans la couche 2)
+    const E = ETAL ? etalHeros(R) : null;
+    try { renderer.render(scene, camera); } finally { scene.children = enfants; camera.layers.set(0); scene.autoUpdate = au; if (E) { ETAL_U.uEtal.value = 0; for (const u of E) u.value = 0; } } }
+}
+/* (lot 5) le héros étalonné pendant sa passe : uEtal = 1 le temps de la passe (le monde, qui partage son matériau, dessiné avant, ne l'est pas deux fois).
+   Un matériau du héros qui ne sait pas encore s'étalonner l'apprend une fois (son shader enveloppé) ; une copie de MAT_MONDE a son propre uEtal. */
+const ETAL_FAITS = new WeakSet(), ETAL_COPIES = [];
+function etalHeros(R) {
+  ETAL_U.uEtal.value = 1; ETAL_COPIES.length = 0;
+  for (const r of R) r.traverse(o => { if (!o.material) return;
+    for (const m of [].concat(o.material)) {
+      if (!ETAL_FAITS.has(m)) { ETAL_FAITS.add(m);
+        if (m.isShaderMaterial) { if (!m.uniforms.uEtal) { m.uniforms.uEtal = ETAL_U.uEtal; m.uniforms.uEtalP = ETAL_U.uEtalP; m.uniforms.uLut = ETAL_U.uLut; m.fragmentShader = envelopper(m.fragmentShader); m.needsUpdate = true; } }
+        else { const f0 = m.onBeforeCompile; m.onBeforeCompile = (s, rr) => { if (f0) f0.call(m, s, rr); s.uniforms.uEtal = ETAL_U.uEtal; s.uniforms.uEtalP = ETAL_U.uEtalP; s.uniforms.uLut = ETAL_U.uLut; s.fragmentShader = envelopper(s.fragmentShader); };
+          const k0 = m.customProgramCacheKey; m.customProgramCacheKey = () => (k0 ? k0.call(m) : "") + "|etal"; m.needsUpdate = true; } }
+      const u = m.uniforms && m.uniforms.uEtal; if (u && u !== ETAL_U.uEtal) { u.value = 1; ETAL_COPIES.push(u); } } });
+  return ETAL_COPIES;
+}
+/* (1/12) l'écran léger : tout le monde envoyé une fois à la carte graphique pendant le chargement (formes, images, shaders). Sinon chaque morceau part
+   la première fois qu'il entre dans le champ, et sur l'écran du vélo un gros morceau de décor coûtait une à trois secondes à 7-20 images/s.
+   Une image du monde entier, sans rien cacher ni rien couper, dans une cible de 4 × 4 pixels ; puis tout est remis comme avant. */
+async function toutEnvoyer(cede) {
+  const etat = [], maillages = [];
+  scene.traverse(o => {
+    etat.push([o, o.visible, o.frustumCulled]);
+    const dessin = o.isMesh || o.isPoints || o.isLine;
+    o.visible = !dessin; o.frustumCulled = false;
+    if (dessin) maillages.push(o);
+  });
+  const cible = new THREE.WebGLRenderTarget(4, 4), ancienneCible = renderer.getRenderTarget();
+  const masque = camera.layers.mask;
+  try {
+    camera.layers.enableAll(); renderer.setRenderTarget(cible);
+    let pause = performance.now();
+    for (let k = 0; k < maillages.length; k += 40) {
+      const fin = Math.min(k + 40, maillages.length);
+      for (let i = k; i < fin; i++) maillages[i].visible = true;
+      renderer.render(scene, camera);
+      for (let i = k; i < fin; i++) maillages[i].visible = false;
+      if (cede && performance.now() - pause >= 35) {
+        renderer.setRenderTarget(ancienneCible);
+        await cede(); renderer.setRenderTarget(cible); pause = performance.now();
+      }
+    }
+  } finally {
+    camera.layers.mask = masque; renderer.setRenderTarget(ancienneCible); cible.dispose();
+    for (const [o, visible, culling] of etat) { o.visible = visible; o.frustumCulled = culling; }
+  }
+}
+/* ce qui est « toi » : le vélo et son dresseur, le dresseur en sprite, ton Pokémon qui court à côté (pas dans l'eau : le nageur se mêle à la surface).
+   Rangés dans la couche 2 : le monde (couche 0) ne les dessine plus, la passe du héros ne dessine qu'eux. */
+function herosAPart() {
+  const R = [];
+  if (typeof VELO !== "undefined" && VELO.g) R.push(VELO.g);
+  if (typeof COUREUR !== "undefined" && COUREUR.g) R.push(COUREUR.g);   // (7/12, lot 2) ton coureur d'Échappée Belle (contenu/montures/figurine.js)
+  if (typeof FANTOME_VELO !== "undefined" && FANTOME_VELO.g) R.push(FANTOME_VELO.g);   // (2/12) copie de VELO.g, donc dans la couche 2 : sans lui ici, le fantôme à vélo n'était plus dessiné nulle part sur l'écran léger
+  if (typeof CYC_PL !== "undefined") for (const k in CYC_PL) if (CYC_PL[k].m) R.push(CYC_PL[k].m);
+  if (typeof nageur !== "undefined" && nageur && nageur.m && !(typeof Nageur !== "undefined" && nageur instanceof Nageur)) R.push(nageur.m);
+  for (const r of R) r.traverse(o => { if (o.layers.mask !== 4) o.layers.set(2); });
+  return R;
+}
