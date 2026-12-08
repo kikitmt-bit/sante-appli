@@ -25,13 +25,20 @@ const CUIT_PX = +(PARAMS.get("cuit_px") || 45);   // jusqu'où (m) chaque pixel 
    jaune, une plus sombre et plus bleue pour l'herbe ; plus discrètes pour la chaussée et le trottoir), bords francs lissés sur un pixel (aa) ;
    la matière est reconnue à la couleur du sol lui-même (vert, brun, gris), seulement là où le sol est à plat. Les taches s'effacent au loin
    (jamais plus fines qu'un pixel : rien ne scintille). Aucun sinus, rien au hasard d'une image à l'autre (le hasard est fixé au sol). */
-const SOL_APLATS = CUIT.actif && PARAMS.get("sol") !== "uni";   // (8/12, choix B de Kiki) le sol en aplats par défaut ; ?sol=uni pour comparer
-/* (9/12, Kiki : « certaines choses de la première version étaient mieux ») C, ?sol=pixels : le grain de pixels de l'ancien Pathetico remis dans le
+const SOL_APLATS = CUIT.actif && PARAMS.get("sol") !== "uni";   // le sol travaillé (B ou C) ; ?sol=uni : le sol uni (A)
+/* (9/12, Kiki : « certaines choses de la première version étaient mieux ») C, par défaut : le grain de pixels de l'ancien Pathetico remis dans le
    nouveau monde : son motif de touffes (DETAIL de rendu.js, canal rouge : 64 cases sur 6 m, 9,4 cm chacune, trois tons et des points, lu sans
    lissage) sur l'herbe et la terre, et un grain case par case (le canal bleu, ses pierres usées) sur la chaussée et le trottoir. Dans l'ancien, le
    monde dessiné en 540 de haut grossissait chaque case en vrai pixel ; ici, à la pleine finesse, une case plus fine qu'un pixel s'efface vers sa
    couleur moyenne (fwidth : rien ne scintille). Une lecture par pixel, pas de condition. */
-const SOL_PIXELS = SOL_APLATS && PARAMS.get("sol") === "pixels";
+const SOL_PIXELS = SOL_APLATS && PARAMS.get("sol") !== "aplats";   // (9/12, choix de Kiki : C par défaut, « une vraie identité au jeu ») ; ?sol=aplats : les taches (B)
+/* (C, 9/12) où le grain s'efface : une case de 9,4 cm devient plus fine qu'un pixel vers 12-25 m (le sol vu de biais, caméra à ~1,7 m, 1080 de
+   haut : mesuré par fwidth). La première version le calculait à chaque pixel (une dérivée et deux courbes) ; ici une droite de la distance, une
+   seule opération : plein jusqu'à 5,3 m, effacé à 17 m (mesuré sur le PC, deux images à 5 cm d'écart : il bouge moins que la version à dérivée,
+   à tous les endroits mesurés ; coût, avec ou sans la dérivée : +0,3 à 0,45 ms au-dessus du sol uni, B : +0,8 à 1,1). ?sol_pix=fwidth : la
+   version à dérivée ; ?sol_pix=a,b : la droite a - b × distance. */
+const SOL_PIX_K = PARAMS.get("sol_pix") === "fwidth" ? "(1. - smoothstep(20., 70., vW.w)) * (1. - smoothstep(.5, 1., length(fwidth(vW.xz)) * 10.67))"
+  : (k => `${k[0].toFixed(3)} - vW.w * ${k[1].toFixed(4)}`)((PARAMS.get("sol_pix") || "1.45,.085").split(",").map(Number));
 /* le hasard du sol, cuit une fois au chargement, déjà mêlé : une seule lecture par pixel. Le premier essai tirait son hasard au pixel (une trentaine
    de tirages : 10 images/s sur le vélo au lieu de 34), le deuxième lisait trois images (25) ; sur l'écran du vélo, chaque opération faite à
    chaque pixel coûte ~0,15 ms. Une image de 512 × 512 qui couvre 96 m et se raccorde sur ses bords, un bruit doux par canal, chacun de deux
@@ -60,7 +67,7 @@ const SOL_BRUIT = SOL_APLATS && !SOL_PIXELS ? (() => { const N = 512, R = hasard
    demi-précision ; la matière (herbe, terre, gris) et le « à plat » arrivent du sommet (vM ; l'effacement au loin non : un grand triangle d'herbe
    vu de près peut avoir tous ses sommets au loin) ; la lecture et la dérivée d'abord, sans condition (une dérivée prise dans un « si » n'est pas fiable) */
 const SOL_APLATS_GLSL = SOL_PIXELS ? `uniform sampler2D uSolT; varying vec4 vM; mediump vec4 T0; mediump float K0;
-  void solCase() { T0 = texture2D(uSolT, vW.xz * .1666667); K0 = (1. - smoothstep(20., 70., vW.w)) * (1. - smoothstep(.5, 1., length(fwidth(vW.xz)) * 10.67)); }
+  void solCase() { T0 = texture2D(uSolT, vW.xz * .1666667); K0 = clamp(${SOL_PIX_K}, 0., 1.); }
   vec3 solAplats(vec3 c) {   // (C) l'ancien : det = .72 + .56 × touffes, de près ; la terre : grain et cailloux ; la chaussée : un grain discret
     return c * (1. + dot(T0.rgb - .5, vec3(.56, .5, .25) * vM.xyz) * K0); }` : `uniform sampler2D uSolT; varying vec4 vM;
   vec3 solAplats(vec3 c) {

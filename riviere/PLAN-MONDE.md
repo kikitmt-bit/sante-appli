@@ -305,3 +305,12 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
   (1920 × 1080, 5 endroits du tour du bourg, l'ancien Pathetico en `leger=1` comme sur le vélo) :
   `riviere/outils/planches/monde-1-sol3-planche.jpg` et `monde-1-sol3-zoom.jpg` (hors dépôt ; images une à une dans `planches/sol3/`).
   **Arrêt : Kiki choisit A, B ou C** ; seule la version choisie sera mesurée.
+- 9/12 : **Kiki choisit C** (« les grains de pixels, ça donne une vraie identité au jeu », à condition de ne pas coûter plus) : **C par
+  défaut sur la page du vélo** (`?sol=aplats` : B, `?sol=uni` : A). Mesuré sur le PC (Adreno 685, la vraie carte graphique, 1920 × 1080,
+  le monde redessiné 40 fois puis relu, 4 endroits, médiane de 3-4) : au-dessus du sol uni, **B +0,8 à 1,1 ms, C +0,3 à 0,45 ms** (C
+  coûte moitié moins que B). L'effacement au loin calculé par une droite de la distance au lieu d'une dérivée à chaque pixel (les
+  dérivées coûtent cher sur le Mali) : plein jusqu'à 5,3 m, effacé à 17 m ; vérifié en comparant deux images à 5 cm d'écart : il bouge
+  moins que la version à dérivée partout. Sur le vélo, B coûtait 5 à 8 ms : C devrait coûter environ la moitié (à mesurer une fois, à la
+  fin du lot 2-3).
+- **Idée de Kiki (9/12) : le même grain de pixels sur le cycliste**, encore « pas très bien intégré au reste de la DA ». Faite pendant
+  l'étape 2, avec son étalonnage calculé une fois (ses couleurs cuites à ses sommets), montrée sur images à côté de l'actuel.

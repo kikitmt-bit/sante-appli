@@ -166,6 +166,9 @@ des chemins de terre en escalier de pixels (comme l'ancien). Dans l'ancien, le m
 vrai pixel ; ici, à la pleine finesse, une case plus fine qu'un pixel s'efface vers sa couleur moyenne (rien ne scintille), et tout
 s'efface entre 20 et 70 m. Une lecture d'image par pixel, sans condition (B en a une aussi, plus des conditions par matière).
 Planches (PC) : `riviere/outils/planches/monde-1-sol3-planche.jpg`, `monde-1-sol3-zoom.jpg` (hors dépôt).
+**Kiki choisit C (9/12) : par défaut sur la page du vélo.** L'effacement est une droite de la distance (plein jusqu'à 5,3 m, rien à 17 m :
+`?sol_pix=a,b`), sans dérivée au pixel ; coût sur le PC +0,3 à 0,45 ms au-dessus du sol uni (B : +0,8 à 1,1). Prochaine idée de Kiki :
+le même grain sur le cycliste.
 
 ## La phase 0b (faite le 8/12)
 Le budget, l'outil qui refuse un niveau trop lourd (`riviere/outils/budget.py`), la finesse contre la richesse et le choix technique
