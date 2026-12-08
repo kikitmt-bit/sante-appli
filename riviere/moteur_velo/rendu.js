@@ -29,7 +29,8 @@ function tailleImage() {
   else { let n = Math.max(1, Math.ceil(court / 800)) + (asp < 1 ? 1 : 0); while (n > 1 && court / n < 400) n--; petit = Math.max(300, Math.round(court / (n + FINESSE.cran))); }
   return asp >= 1 ? [Math.round(petit * asp), petit, asp] : [petit, Math.round(petit / asp), asp];   // en portrait, le petit côté est la largeur
 }
-const CONTOUR = CUIT.actif ? PARAMS.get("contour") === "1" : PARAMS.get("contour") !== "0";   // (8/12) la lumière cuite : pas de contour
+const DA = ["ligne", "peinte", "pixel", "aquarelle"].includes(PARAMS.get("da")) ? PARAMS.get("da") : null;   // (9/12) la DA à l'essai (plus bas, DA_GLSL)
+const CONTOUR = DA ? true : CUIT.actif ? PARAMS.get("contour") === "1" : PARAMS.get("contour") !== "0";   // (8/12) la lumière cuite : pas de contour
 const canvas = $("c"), renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: "high-performance"});
 renderer.setPixelRatio(1); renderer.info.autoReset = false;
 if (LEGER) renderer.debug.checkShaderErrors = false;   // (1/12) l'écran léger : la vérification de chaque shader forçait la carte graphique à finir de le préparer tout de suite (~1 s au chargement sur le vélo)
@@ -468,6 +469,91 @@ const POST = {scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1,
    chaque pixel de l'écran (quatre fois de trop : les quatre pixels d'un gros pixel lisaient les mêmes texels) ; une copie l'agrandit et pose la
    profondeur du monde pour le héros. Même image au pixel près (le bord assombri du rendu plus réaliste se fait dans la copie, à la finesse de
    l'écran comme avant) ; ~2 ms de moins par image sur l'écran du vélo. */
+/* (9/12, Pathetico monde : la DA à part de l'architecture) Kiki : « c'est exactement le même style sur les 3, juste l'architecture » ; il veut une DA
+   qui se reconnaisse et suive n'importe quel pays (Allemagne, France, Texas, Japon). Le pays = les recettes (contenu/objets/monde-style.js, ?archi=) ;
+   la DA = la FAÇON de dessiner, ici une passe sur toute l'image (couleur + profondeur), la même quel que soit le décor. À l'essai, sur le PC d'abord :
+   ?da=ligne (ligne claire, encre et aplats de BD), ?da=peinte (peinture à l'huile, touches de pinceau), ?da=pixel (pixel art en 3D, à mettre avec
+   &h=270), ?da=aquarelle (papier, couleurs qui s'accumulent au bord). Sans ?da : rien ne change. Coût sur le vélo pas encore mesuré. */
+const DA_GLSL = {
+  commun: `uniform sampler2D tC, tD; uniform vec2 uPx; uniform float uN, uF; varying vec2 vUv;
+    ${H21_GLSL}
+    float lin(vec2 uv) { float z = texture2D(tD, uv).x * 2. - 1.; return 2. * uN * uF / (uF + uN - z * (uF - uN)); }
+    vec3 col(vec2 uv) { return texture2D(tC, uv).rgb; }
+    float lum(vec3 c) { return dot(c, vec3(.299, .587, .114)); }
+    float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), f.x), f.y); }
+    /* les bords : silhouette (saut de profondeur) et pli (la pente de la surface qui change : 1/z est linéaire sur un plan) */
+    vec2 bords(vec2 uv, vec2 o) { float z = lin(uv), a = lin(uv + vec2(o.x, 0.)), b = lin(uv - vec2(o.x, 0.)), u = lin(uv + vec2(0., o.y)), d = lin(uv - vec2(0., o.y));
+      float m = max(max(a - z - 6. * max(z - b, 0.), b - z - 6. * max(z - a, 0.)), max(u - z - 6. * max(z - d, 0.), d - z - 6. * max(z - u, 0.)));
+      float sil = step(z * .06 + .15, m);
+      float iz = 1. / z, lap = (abs(1. / a + 1. / b - 2. * iz) + abs(1. / u + 1. / d - 2. * iz)) / iz;
+      float pli = step(.018, lap) * (1. - sil);
+      return vec2(sil, pli) * (1. - smoothstep(25., 120., z)); }`,
+  /* ligne claire : couleurs franches et claires (la dominante bleue retirée), deux tons par couleur (lumière, ombre) avec la teinte gardée, encre noire
+     épaisse aux silhouettes, aux plis et aux changements nets de couleur (les fenêtres, les colombages), ciel en trois aplats */
+  ligne: `void main() { vec3 c = col(vUv); bool ciel = texture2D(tD, vUv).x > .9999;
+      c *= vec3(1.08, 1.02, .88); c = pow(clamp(c, 0., 1.), vec3(.8)) * 1.08;
+      float l = max(lum(c), 1e-3); vec3 t = c / l; t = mix(vec3(1.), t, 1.25);
+      if (!ciel) { float k = smoothstep(.34, .38, l) * .3 + smoothstep(.68, .72, l) * .14; l = .44 + k; }
+      else { float q = l * 3.; l = (floor(q) + smoothstep(.45, .55, fract(q))) / 3. + .12; }
+      c = clamp(t * l, 0., 1.);
+      vec2 e = ciel ? vec2(0.) : bords(vUv, uPx * 2.2);
+      vec3 dx = col(vUv + vec2(uPx.x * 1.5, 0.)) - col(vUv - vec2(uPx.x * 1.5, 0.)), dy = col(vUv + vec2(0., uPx.y * 1.5)) - col(vUv - vec2(0., uPx.y * 1.5));
+      float tr = ciel ? 0. : smoothstep(.28, .4, length(dx) + length(dy)) * (1. - smoothstep(15., 60., lin(vUv)));
+      float encre = max(max(e.x, e.y), tr * .85);
+      gl_FragColor = vec4(mix(c, vec3(.07, .06, .09), encre), 1.); }`,
+  /* peinte : un filtre de Kuwahara (quatre carrés autour du pixel, on garde la moyenne du plus calme : les surfaces deviennent des touches de
+     pinceau, les bords restent nets), lumière dorée et ombres bleu-violet bien marquées, plus de contraste, un trait brun léger aux silhouettes */
+  peinte: `vec4 quart(vec2 uv, vec2 s) { vec3 m = vec3(0.), m2 = vec3(0.);
+      for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) { vec3 c = col(uv + vec2(float(i), float(j)) * s * uPx * 1.6); m += c; m2 += c * c; }
+      m /= 25.; m2 = m2 / 25. - m * m; return vec4(m, m2.r + m2.g + m2.b); }
+    void main() { bool ciel = texture2D(tD, vUv).x > .9999;
+      vec4 q = quart(vUv, vec2(-1., -1.)), r = quart(vUv, vec2(1., -1.)), s = quart(vUv, vec2(-1., 1.)), t = quart(vUv, vec2(1., 1.));
+      vec4 b = q; if (r.w < b.w) b = r; if (s.w < b.w) b = s; if (t.w < b.w) b = t;
+      vec3 c = b.rgb * vec3(1.06, 1., .9); float l = lum(c);
+      c = pow(clamp(c, 0., 1.), vec3(.82)); l = lum(c);
+      c = mix(c * vec3(.8, .78, 1.) + vec3(.02, 0., .05), c * vec3(1.22, 1.08, .84) + vec3(.05, .03, 0.), smoothstep(.2, .55, l));
+      c = mix(vec3(lum(c)), c, 1.3); c = (c - .5) * 1.12 + .5;
+      float g = vn(gl_FragCoord.xy * vec2(.08, .3) + vn(gl_FragCoord.xy * .02) * 6.);
+      c *= .94 + .12 * g;
+      vec2 e = ciel ? vec2(0.) : bords(vUv, uPx * 1.5);
+      gl_FragColor = vec4(mix(clamp(c, 0., 1.), vec3(.2, .1, .08), e.x * .6), 1.); }`,
+  /* pixel art : petite image agrandie en gros pixels (&h=270), chaque pixel ramené à la couleur la plus proche d'une palette de 24 couleurs faite
+     pour le jeu (terre, briques, herbes, ciel, toits), contour d'un pixel plus sombre */
+  pixel: `vec3 PAL[24];
+    void main() {
+      PAL[0] = vec3(.10, .09, .14); PAL[1] = vec3(.25, .20, .27); PAL[2] = vec3(.45, .38, .40); PAL[3] = vec3(.68, .62, .58);
+      PAL[4] = vec3(.90, .86, .76); PAL[5] = vec3(1., .98, .92); PAL[6] = vec3(.45, .22, .18); PAL[7] = vec3(.72, .30, .22);
+      PAL[8] = vec3(.93, .47, .30); PAL[9] = vec3(.98, .74, .42); PAL[10] = vec3(.62, .45, .28); PAL[11] = vec3(.82, .66, .45);
+      PAL[12] = vec3(.16, .32, .22); PAL[13] = vec3(.25, .52, .25); PAL[14] = vec3(.50, .72, .30); PAL[15] = vec3(.80, .86, .45);
+      PAL[16] = vec3(.16, .22, .42); PAL[17] = vec3(.24, .42, .68); PAL[18] = vec3(.42, .66, .86); PAL[19] = vec3(.72, .88, .96);
+      PAL[20] = vec3(.36, .36, .46); PAL[21] = vec3(.55, .56, .62); PAL[22] = vec3(.85, .30, .38); PAL[23] = vec3(.55, .36, .55);
+      vec3 c = col(vUv); bool ciel = texture2D(tD, vUv).x > .9999;
+      c *= vec3(1.06, 1.02, .9); c = pow(clamp(c, 0., 1.), vec3(.85));
+      vec2 p = mod(gl_FragCoord.xy, 2.); float bay = (p.x < .5 ? (p.y < .5 ? 0. : .75) : (p.y < .5 ? .5 : .25)) - .375;
+      if (ciel) c += bay * .06;
+      vec3 best = PAL[0]; float dm = 9.;
+      for (int i = 0; i < 24; i++) { vec3 d = (c - PAL[i]) * vec3(.9, 1.2, .7); float k = dot(d, d); if (k < dm) { dm = k; best = PAL[i]; } }
+      vec2 e = ciel ? vec2(0.) : bords(vUv, uPx);
+      if (max(e.x, e.y) > .5) best = best * .4 + vec3(.03, .02, .06);
+      gl_FragColor = vec4(best, 1.); }`,
+  /* aquarelle : couleurs claires et chaudes, le blanc du papier qui passe, le pigment qui s'accumule au bord des taches de couleur, le grain du
+     papier, des bords qui tremblent un peu, un trait de crayon léger aux silhouettes */
+  aquarelle: `void main() { bool ciel = texture2D(tD, vUv).x > .9999;
+      vec2 w = (vec2(vn(gl_FragCoord.xy * .045), vn(gl_FragCoord.xy * .045 + 17.)) - .5) * uPx * 6.;
+      vec2 uv = vUv + w;
+      vec3 c = (col(uv) * 4. + col(uv + vec2(uPx.x * 2., 0.)) + col(uv - vec2(uPx.x * 2., 0.)) + col(uv + vec2(0., uPx.y * 2.)) + col(uv - vec2(0., uPx.y * 2.))) / 8.;
+      vec3 dx = col(uv + vec2(uPx.x * 3., 0.)) - col(uv - vec2(uPx.x * 3., 0.)), dy = col(uv + vec2(0., uPx.y * 3.)) - col(uv - vec2(0., uPx.y * 3.));
+      float g = clamp(length(dx) + length(dy), 0., 1.);
+      c *= vec3(1.1, 1.03, .86); c = pow(clamp(c, 0., 1.), vec3(.7));
+      float l = lum(c); c = mix(vec3(l), c, 1.05); c = mix(c, vec3(1., .97, .9), .2);
+      c *= 1. - .42 * smoothstep(.05, .35, g);
+      float p = vn(gl_FragCoord.xy * .5) * .5 + vn(gl_FragCoord.xy * .13) * .35 + vn(gl_FragCoord.xy * .03) * .15;
+      c *= .92 + .11 * p - .1 * (1. - l) * vn(gl_FragCoord.xy * .9);
+      vec2 e = ciel ? vec2(0.) : bords(vUv, uPx * 1.2);
+      c = mix(c, vec3(.32, .26, .24), max(e.x * .55, e.y * .25));
+      gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }`};
+if (DA) POST.mat.fragmentShader = DA_GLSL.commun + "\n" + DA_GLSL[DA];
 const POST_FS = POST.mat.fragmentShader, VIGNETTE = /\n\s*c \*= 1\. - \.2 \* smoothstep\(\.42, \.78[^;]*;/;
 /* (2/12, phase 1 du plan graphique, lot 3) les bords lissés sur l'écran léger : un anticrénelage par calcul (FXAA, la version courte de Timothy Lottes,
    domaine public) dans la passe du contour, à la finesse du monde. Cinq lectures trouvent un bord et sa direction, quatre de plus le long du bord ;

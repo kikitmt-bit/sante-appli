@@ -384,3 +384,14 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
     rien sans `?archi=`). Triangles du niveau : 322 000 → 507 000 (conte) à 584 000 (sud), pas encore mesuré sur le vélo.
     Planches : `riviere/outils/planches/monde-styles-planche.jpg` et `monde-styles-facades.jpg` (hors dépôt). **Kiki choisit**
     (ou un mélange) ; ensuite : la vie (passants, animaux), le style étendu au quai et au reste, puis la fluidité mesurée en roulant.
+5.  **La DA à part du pays (9/12)**. Kiki, devant les trois styles : « exactement le même style sur les 3, juste l'architecture » ; il veut une DA
+    qui se reconnaisse et qu'on applique à n'importe quel pays (« un niveau en Allemagne, en France, au Texas, au Japon, et que la DA suive »).
+    Donc deux couches : **le pays** = ce qu'on dessine (recettes, `?archi=`, à étendre par pays) ; **la DA** = la façon de dessiner, la même
+    partout. Premier essai de DA par une passe sur toute l'image (couleur + profondeur, `DA_GLSL` de `moteur_velo/rendu.js`, `?da=`, sans : rien
+    ne change) : `ligne` (ligne claire de BD : aplats à deux tons, encre noire aux silhouettes, plis et fenêtres, couleurs claires), `peinte`
+    (touches de pinceau par un filtre de Kuwahara, lumière dorée et ombres bleu-violet), `pixel` (avec `&h=270` : gros pixels, palette de 24
+    couleurs faite pour le jeu, contour d'un pixel), `aquarelle` (papier, pigment au bord des taches, bords qui tremblent, trait de crayon).
+    Planche `riviere/outils/planches/monde-da-planche.jpg` (hors dépôt, place et halage, à côté d'aujourd'hui). Coût sur le vélo pas mesuré :
+    `ligne` et `pixel` légères, `aquarelle` moyenne, `peinte` trop chère telle quelle (100 lectures par pixel). **Kiki choisit une direction** ;
+    ensuite la DA ira aussi dans les matières (palette, lumière cuite, ciel) et pas seulement dans la passe, puis un deuxième pays pour vérifier
+    qu'elle suit.
