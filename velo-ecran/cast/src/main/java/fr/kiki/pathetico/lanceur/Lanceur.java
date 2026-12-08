@@ -25,6 +25,8 @@ public class Lanceur extends Activity {
     static final String PATHETICO = "https://pathetico.pages.dev/?machine=velo&cable=1";   // (1/12, étape 2) cable=1 : le jeu écoute le câble (jeu/cable.js)
     // (6/12) Échappée Belle, le nouveau jeu de vélo : la Promenade, publiée avec Pathetico (riviere/outils/pathetico.py), le câble écouté
     static final String ECHAPPEE = "https://pathetico.pages.dev/velo/promenade/?cable=1";
+    // (9/12) Pathetico monde, à l'essai : « Le tour du bourg » du nouveau monde (branche pathetico-monde), publié à part sous /monde/ ; le vrai Pathetico ne change pas
+    static final String MONDE = "https://pathetico.pages.dev/monde/?machine=velo&cable=1";
 
     private static final String CHROME = "com.android.chrome";
     private CustomTabsServiceConnection chromeConnection;
@@ -43,6 +45,7 @@ public class Lanceur extends Activity {
         tuile(jeux,"Streamer le PC",0xff12615d,v->streamer());
         tuile(jeux,"Pathetico",0xff244c70,v->jeuPleinEcran());
         tuile(jeux,"Échappée Belle",0xffb8462f,v->{if(quitterModeVideo()) pleinEcran(ECHAPPEE+"&menu_perso=1");});
+        tuile(jeux,"Tour du bourg (essai)",0xff3d6b3a,v->{if(quitterModeVideo()) pleinEcran(MONDE+"&menu_perso=1");});
         section(tout,"Vidéo + vélo");
         LinearLayout videos=rangee(tout);
         tuile(videos,"Red Zone NFL",0xff9a2a2a,v->redZone(null));

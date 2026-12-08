@@ -38,6 +38,16 @@ jobs:
       - name: Fabriquer la page
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         run: python riviere/outils/pathetico.py
+      # (9/12) Pathetico monde, à l'essai : « Le tour du bourg » fabriqué depuis la branche pathetico-monde, sous /monde/ (même protection Access).
+      # Le vrai Pathetico ne change pas ; si cette page rate, la publication continue sans elle. Republier après un envoi sur la branche :
+      # gh workflow run pathetico.yml --ref main
+      - name: La page d'essai du nouveau monde (/monde/)
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        continue-on-error: true
+        run: |
+          git fetch --depth=1 origin pathetico-monde
+          git worktree add "$RUNNER_TEMP/monde" FETCH_HEAD
+          cd "$RUNNER_TEMP/monde" && python riviere/outils/pathetico.py --monde "$GITHUB_WORKSPACE/riviere/cloudflare/dist/monde"
       - name: Créer le projet la première fois
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         working-directory: riviere/cloudflare
