@@ -29,7 +29,7 @@ function tailleImage() {
   else { let n = Math.max(1, Math.ceil(court / 800)) + (asp < 1 ? 1 : 0); while (n > 1 && court / n < 400) n--; petit = Math.max(300, Math.round(court / (n + FINESSE.cran))); }
   return asp >= 1 ? [Math.round(petit * asp), petit, asp] : [petit, Math.round(petit / asp), asp];   // en portrait, le petit côté est la largeur
 }
-const DA = ["ligne", "peinte", "pixel", "aquarelle"].includes(PARAMS.get("da")) ? PARAMS.get("da") : null;   // (9/12) la DA à l'essai (plus bas, DA_GLSL)
+const DA = (d => ["ligne", "peinte", "pixel", "aquarelle"].includes(d) ? d : null)(PARAMS.get("da") || (CUIT.actif ? "ligne" : ""));   // (9/12) la DA (plus bas, DA_GLSL) : Kiki choisit la ligne claire, par défaut avec la lumière cuite ; ?da=0 : sans
 const CONTOUR = DA ? true : CUIT.actif ? PARAMS.get("contour") === "1" : PARAMS.get("contour") !== "0";   // (8/12) la lumière cuite : pas de contour
 const canvas = $("c"), renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: "high-performance"});
 renderer.setPixelRatio(1); renderer.info.autoReset = false;
@@ -492,14 +492,14 @@ const DA_GLSL = {
   /* ligne claire : couleurs franches et claires (la dominante bleue retirée), deux tons par couleur (lumière, ombre) avec la teinte gardée, encre noire
      épaisse aux silhouettes, aux plis et aux changements nets de couleur (les fenêtres, les colombages), ciel en trois aplats */
   ligne: `void main() { vec3 c = col(vUv); bool ciel = texture2D(tD, vUv).x > .9999;
-      c *= vec3(1.08, 1.02, .88); c = pow(clamp(c, 0., 1.), vec3(.8)) * 1.08;
-      float l = max(lum(c), 1e-3); vec3 t = c / l; t = mix(vec3(1.), t, 1.25);
-      if (!ciel) { float k = smoothstep(.34, .38, l) * .3 + smoothstep(.68, .72, l) * .14; l = .44 + k; }
+      c *= vec3(1.06, 1.02, .9); c = pow(clamp(c, 0., 1.), vec3(.85)) * 1.05;
+      float l = max(lum(c), 1e-3); vec3 t = c / l; t = mix(vec3(1.), t, mix(.9, 1.15, smoothstep(.05, .25, l)));   // (9/12) les sombres restent sombres (le cuissard noir, les pneus), sans prendre de couleur
+      if (!ciel) { float q = l * 4., k = (floor(q) + smoothstep(.4, .6, fract(q))) / 4.; l = mix(l, max(k, .03), .7); }   // des paliers doux : chaque couleur en deux ou trois tons
       else { float q = l * 3.; l = (floor(q) + smoothstep(.45, .55, fract(q))) / 3. + .12; }
       c = clamp(t * l, 0., 1.);
       vec2 e = ciel ? vec2(0.) : bords(vUv, uPx * 2.2);
       vec3 dx = col(vUv + vec2(uPx.x * 1.5, 0.)) - col(vUv - vec2(uPx.x * 1.5, 0.)), dy = col(vUv + vec2(0., uPx.y * 1.5)) - col(vUv - vec2(0., uPx.y * 1.5));
-      float tr = ciel ? 0. : smoothstep(.28, .4, length(dx) + length(dy)) * (1. - smoothstep(15., 60., lin(vUv)));
+      float tr = ciel ? 0. : smoothstep(.34, .48, length(dx) + length(dy)) * (1. - smoothstep(10., 32., lin(vUv)));   // le trait entre deux couleurs seulement de près : au loin, les roseaux et les tournesols faisaient des gribouillis noirs
       float encre = max(max(e.x, e.y), tr * .85);
       gl_FragColor = vec4(mix(c, vec3(.07, .06, .09), encre), 1.); }`,
   /* peinte : un filtre de Kuwahara (quatre carrés autour du pixel, on garde la moyenne du plus calme : les surfaces deviennent des touches de

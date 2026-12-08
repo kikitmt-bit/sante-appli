@@ -395,3 +395,11 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
     `ligne` et `pixel` légères, `aquarelle` moyenne, `peinte` trop chère telle quelle (100 lectures par pixel). **Kiki choisit une direction** ;
     ensuite la DA ira aussi dans les matières (palette, lumière cuite, ciel) et pas seulement dans la passe, puis un deuxième pays pour vérifier
     qu'elle suit.
+    **Kiki choisit la ligne claire (9/12)** (« ça donne une cohérence à peu près à tout », à condition que le cycliste et le vélo soient d'une
+    qualité exceptionnelle ; l'herbe trop verte : plus tard). Fait : `?da=ligne` par défaut sur la page du vélo (`?da=0` : sans) ; les sombres
+    restent sombres (le cuissard et les pneus viraient au bleu vif), paliers doux de deux ou trois tons ; avec la ligne claire, le sol uni par
+    défaut (le bord en escalier du sol C s'encrait en dents de scie : `?sol=pixels` pour revenir) et le coureur sans grain (`?grain_c=`) ; le
+    trait entre deux couleurs seulement à moins de ~30 m. Coût sur le PC : +0,4 à +1 ms par image ; sur le vélo pas mesuré (une passe de plus sur
+    toute l'image, ~19 lectures par pixel : à mesurer, à alléger si besoin). Planche `riviere/outils/planches/monde-ligne-claire-planche.jpg`.
+    Reste vu sur les images : les rangs de blé et les roseaux encrés en gribouillis au second plan, des taches sur la route en dégradé (pont de
+    bois), et surtout **le cycliste et le vélo à porter au niveau de la DA** (prochain chantier).

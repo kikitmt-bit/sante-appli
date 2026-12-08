@@ -29,7 +29,10 @@ const OMBRE_TRI = PARAMS.get("ombre_tri") !== "0";   // jusqu'où (m) chaque pix
    jaune, une plus sombre et plus bleue pour l'herbe ; plus discrètes pour la chaussée et le trottoir), bords francs lissés sur un pixel (aa) ;
    la matière est reconnue à la couleur du sol lui-même (vert, brun, gris), seulement là où le sol est à plat. Les taches s'effacent au loin
    (jamais plus fines qu'un pixel : rien ne scintille). Aucun sinus, rien au hasard d'une image à l'autre (le hasard est fixé au sol). */
-const SOL_APLATS = CUIT.actif && PARAMS.get("sol") !== "uni";   // le sol travaillé (B ou C) ; ?sol=uni : le sol uni (A)
+/* (9/12) la ligne claire (DA_GLSL de rendu.js, choisie par Kiki) : le sol uni par défaut (le bord des chemins en escalier s'encrait en dents de scie
+   noires ; uni, il fait un beau trait net), et le coureur sans grain de pixels (des points d'encre sur les bras) ; ?sol=pixels, ?grain_c= pour revenir */
+const DA_LIGNE = CUIT.actif && (PARAMS.get("da") || "ligne") === "ligne";
+const SOL_APLATS = CUIT.actif && (PARAMS.get("sol") || (DA_LIGNE ? "uni" : "")) !== "uni";   // le sol travaillé (B ou C) ; ?sol=uni : le sol uni (A)
 /* (9/12, Kiki : « certaines choses de la première version étaient mieux ») C, par défaut : le grain de pixels de l'ancien Pathetico remis dans le
    nouveau monde : son motif de touffes (DETAIL de rendu.js, canal rouge : 64 cases sur 6 m, 9,4 cm chacune, trois tons et des points, lu sans
    lissage) sur l'herbe et la terre, et un grain case par case (le canal bleu, ses pierres usées) sur la chaussée et le trottoir. Dans l'ancien, le
@@ -363,7 +366,7 @@ function cuireMaille(o) {
 const COUREUR_CUIT = CUIT.actif && PARAMS.get("perso") !== "0" ? (() => {
   const K = CUIT, v3 = a => ({value: new THREE.Vector3(...a)}), cas = +(PARAMS.get("grain_t") || .03);
   const U = Object.assign({}, CUIT_U, {uPR: v3(K.rebond.map(v => v * K.cielK * K.expo)), uPD: v3(K.ciel.map((v, c) => (v - K.rebond[c]) * K.cielK * K.expo)),
-    uPS: v3(K.soleil.map(v => v * K.soleilK * K.expo)), uSoleil: {value: SOLEIL}, uGr: {value: DETAIL}, uGrC: {value: PARAMS.has("grain_c") ? +PARAMS.get("grain_c") : .3}, uGrT: {value: 1 / (64 * cas)}});
+    uPS: v3(K.soleil.map(v => v * K.soleilK * K.expo)), uSoleil: {value: SOLEIL}, uGr: {value: DETAIL}, uGrC: {value: PARAMS.has("grain_c") ? +PARAMS.get("grain_c") : DA_LIGNE ? 0 : .3}, uGrT: {value: 1 / (64 * cas)}});
   const VS = peau => `#include <common>
     ${peau ? "#include <skinning_pars_vertex>" : ""}
     uniform vec3 uPR, uPD, uPS, uSoleil, uBrume, uSolB, uLueurB; uniform float uB0, uB1, uSombre, uLK; uniform sampler2D uOmbre; uniform vec4 uOm, uOg; uniform vec2 uOh, uOk;
