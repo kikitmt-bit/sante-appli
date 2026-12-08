@@ -143,17 +143,30 @@ scène d'essai, mais dans le jeu, avec le menu, les records, le fantôme, le vé
 - le temps de chargement mesuré sur le vélo, étape par étape ;
 - avant de montrer : un tour complet deux fois sur le vélo, machine chaude (30 images/s, < 1 % en retard), `inspecter.py`, la douane.
 
-**Le plan court proposé à Kiki (8/12)**, à reprendre tel quel :
-1. le circuit de 500 m (outil de la ville libre, sur le modèle de `outils/zones/velo_quais.py`) : la place et son marché, la rue qui
+**La séparation des jeux (Kiki, 8/12, avant la phase 1).** Le jeu de vélo devient un jeu à part : il tourne sur l'écran du vélo,
+faible, alors que le rameur et le marcheur elliptique tournent sur le téléphone et le PC, puissants. Kiki : « on peut les séparer
+totalement si c'est plus utile ». Donc **ne plus se gêner pour garder le rameur et le marcheur identiques** : le vélo a sa propre
+page (sa propre liste de modules dans `page.py` ou un assembleur à lui) ; il reprend tels quels les fichiers qui ne changent pas (ville
+libre, piste, menu, records, fantôme, Bluetooth et câble, coureur), et **copie dans un dossier à lui** ceux qu'il doit transformer
+(rendu, forme, terrain, sol de la ville, ambiance…), au lieu d'y glisser un interrupteur `CUIT`. Le rameur et le marcheur gardent les
+anciens fichiers et ne bougent pas : plus besoin de contrôles avant / après pour eux. Claude choisit le découpage le plus simple.
+(« Cuit » veut dire : la lumière et les ombres calculées une fois au chargement et peintes sur chaque sommet, au lieu d'être
+recalculées 30 fois par seconde.)
+
+**Le plan court de la phase 1 (8/12, ordre revu avec Kiki : les risques d'abord ; effort « extra »)** :
+1. **la page du vélo à part** (voir ci-dessus), qui marche comme aujourd'hui sur « La boucle des Quais » (`velo-quais`) ;
+2. **la lumière cuite sur ce circuit existant** : grille d'occupation avant le terrain, lumière et ombres cuites dans les sommets
+   (formes, sol de la ville, terrain), un seul matériau, ni contour, ni monde en 540, ni passe du héros ; **et tout de suite le
+   temps de chargement mesuré sur le vélo, étape par étape** (< 30 s visés) : c'est le plus gros risque, à savoir avant le reste ;
+3. **l'essai nuages et eau « en aplats »** sur `/monde/essais/`, contre la version actuelle, sur images de l'écran du vélo : Kiki
+   choisit avant qu'on branche le ciel et l'eau (pour ne les brancher qu'une fois) ;
+4. le ciel, l'eau, l'étalonnage et les effets de `/monde/essais/` dans la page du vélo, fin d'après-midi par défaut, version choisie ;
+5. le circuit de 500 m (outil de la ville libre, sur le modèle de `outils/zones/velo_quais.py`) : la place et son marché, la rue qui
    descend et l'escalier, le quai et ses façades, le pont de pierre, un bout de chemin au bord de l'eau et de campagne ; deux de front ;
-2. l'interrupteur `CUIT` (vélo, `?cuit=0|1`) : grille d'occupation avant le terrain, lumière et ombres cuites (Formes, sol de la ville,
-   terrain), un seul matériau, ni contour ni monde en 540 ni passe du héros ;
-3. le ciel, l'eau, l'étalonnage et les effets de `/monde/essais/`, fin d'après-midi par défaut ;
-4. les premières recettes du kit (façades à galeries, boutiques, quai, pont de pierre, platanes, réverbères, escalier) ;
-5. les autres cyclistes à ~1,3 ms (version simple au loin, gestes moins souvent), mesurés avec 3 cyclistes autour ;
-6. `budget.py` sur le vrai jeu, chargement mesuré étape par étape sur le vélo (< 30 s), rameur et marcheur identiques ;
-7. l'essai nuages et eau « en aplats » contre la version actuelle, sur images de l'écran du vélo ;
-8. deux tours chauds sur le vélo, `inspecter.py`, la douane, puis seulement montrer à Kiki.
+6. les premières recettes du kit (façades à galeries, boutiques, quai, pont de pierre, platanes, réverbères, escalier) ;
+7. les autres cyclistes à ~1,3 ms (version simple au loin, gestes moins souvent) : **but chiffré : toi + 3 cyclistes autour, 30
+   images/s tenues et < 1 % en retard sur un tour chaud** ;
+8. `budget.py` sur le vrai jeu, deux tours chauds sur le vélo, `inspecter.py`, la douane, puis seulement montrer à Kiki.
 
 ### Phase 2 — Le kit et les grands moments, avec une vitrine (Opus 5.5, effort très élevé)
 Les pièces d'architecture (styles de ville : le bourg de pierre, les galeries en fer, le port…), les lieux qui font une ville (place,
@@ -171,5 +184,6 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
 
 ## État
 - 7-8/12 : phase 0a faite (`MONDE-DA.md`) ; Kiki choisit la fin d'après-midi ; règle « le monde reste du côté du coureur ».
-- 8/12 : phase 0b faite (mesures, budget, `budget.py`, choix technique). Kiki a validé le choix technique et dit « Oui, phase 1 » ; le plan court de la phase 1 (ci-dessus) attend son dernier « oui » :
-  il reprend avec son deuxième compte (« Pathetico monde : phase 1 »). Branche `pathetico-monde`, pas dans `main`, rien en ligne.
+- 8/12 : phase 0b faite (mesures, budget, `budget.py`, choix technique). Kiki a validé le choix technique et dit « Oui, phase 1 » ; 
+  8/12 (soir) : Kiki décide de séparer le jeu de vélo des autres et accepte le plan court revu (ci-dessus), en effort « extra » ;
+  il reprend dans une nouvelle conversation (« Pathetico monde : phase 1 »). Branche `pathetico-monde`, pas dans `main`, rien en ligne.
