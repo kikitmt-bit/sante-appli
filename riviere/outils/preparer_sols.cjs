@@ -23,10 +23,13 @@ function empaqueter(parties) {
 }
 async function fabriquer() {
   const html = fs.readFileSync(path.join(dest, "index.html"), "utf8");
-  const version = html.match(/const VERSION_MAILLES = "([0-9a-f]+)"/)[1];
+  const version = html.match(/VERSION_MAILLES = "([0-9a-f]+)"/)[1];
+  // La page du vélo (JEU_VELO) prend ses propres fichiers du moteur là où ils existent.
+  const velo = /JEU_VELO = true/.test(html);
   const niveaux = donnees("niveaux"), biomes = donnees("biomes"), lieux = donnees("lieux");
   const noms = ["depart", "outils", "zone", "piste", "plan", "zone_plan", "zone_rame", "champ", "forme", "decor", "zone_mailles"];
-  const modules = noms.map(n => fs.readFileSync(path.join(racine, "moteur", n + ".js"), "utf8")).join("\n");
+  const fichier = n => { const v = path.join(racine, "moteur_velo", n + ".js"); return velo && fs.existsSync(v) ? v : path.join(racine, "moteur", n + ".js"); };
+  const modules = noms.map(n => fs.readFileSync(fichier(n), "utf8")).join("\n");
   const calculer = new Function("NIVEAUX", "BIOMES", "LIEUX_TOUS", "NIVEAU_SERVI", "VERSION_MAILLES",
     '"use strict"; const D = {force:true}, location = {search:"?machine=velo&leger=1"};\n' + modules +
     '\nreturn (async () => { remplirZone(); const cle = await cleSolZone(); return {cle, parties: paquetsSolZone(await calculerSolZone(), !!NIVEAU.sorte)}; })();');

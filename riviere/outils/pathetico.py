@@ -53,6 +53,33 @@ def echappee_belle(d):
         (v / "modeles" / nom).write_bytes((RACINE / "velo/modeles" / nom).read_bytes())
 
 
+VIDE = {"lien": None, "kiki": False, "params": {}, "records": {}, "dernieres": {}, "dresseur": {}}
+
+
+def envelopper(html):
+    """jamais indexée ; le code du jeu gardé en texte, lancé par le chargeur une fois les données du joueur arrivées (lot 2)"""
+    html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + NOINDEX, 1)
+    i = html.rindex(DEBUT_JEU)  # le dernier script : les données et tout le code du jeu
+    fin = html.index("</script>", i) + len("</script>")
+    html = html[:i] + '<script type="text/plain" id="jeuSource">\n"use strict";\n' + html[i + len(DEBUT_JEU):fin] + "\n" + CHARGEUR + html[fin:]
+    assert NOINDEX in html and html.count('id="jeuSource"') == 1, "la page n'a pas la forme attendue"
+    return html
+
+
+def monde(dossier):
+    """(9/12, Pathetico monde, phase 1, point 3) la page du nouveau monde à vélo (page(..., velo=True), « Le tour du bourg » d'abord), À L'ESSAI,
+    sous /monde/ du même site (même protection Access, jamais indexée), pour que Kiki l'essaie en roulant sans toucher au vrai Pathetico.
+    Fabriquée depuis la branche pathetico-monde par la tâche de main (python riviere/outils/pathetico.py --monde <dist>/monde) ; ses records
+    et ses séances vont au même serveur (/api/), comme ceux du jeu. Le Menu perso l'ouvre par https://pathetico.pages.dev/monde/?cable=1."""
+    d = Path(dossier)
+    d.mkdir(parents=True, exist_ok=True)
+    # force : toujours « Le tour du bourg » au départ, et le circuit choisi au menu n'est pas gardé (sinon il passerait aussi au vrai Pathetico,
+    # même adresse, mêmes réglages sur l'appareil)
+    html = riviere_page.page(dict(VIDE, force=True), niveau="velo-bourg", fusion=True, planches_a_part=d, velo=True)
+    (d / "index.html").write_text(envelopper(html), encoding="utf-8")
+    return d / "index.html"
+
+
 def fabriquer(dossier=RACINE / "riviere" / "cloudflare" / "dist"):
     d = Path(dossier)
     d.mkdir(parents=True, exist_ok=True)
@@ -61,13 +88,8 @@ def fabriquer(dossier=RACINE / "riviere" / "cloudflare" / "dist"):
     (d / "velo-video.html").write_bytes((RACINE / "riviere/outils/velo-video.html").read_bytes())
     (d / "redzone").mkdir(exist_ok=True)
     (d / "redzone" / "index.html").write_bytes((RACINE / "riviere/redzone/index.html").read_bytes())   # (7/12) la Red Zone à vélo, posée par-dessus Kodi
-    html = riviere_page.page({"lien": None, "kiki": False, "params": {}, "records": {}, "dernieres": {}, "dresseur": {}}, fusion=True, planches_a_part=d)
-    html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + NOINDEX, 1)
-    i = html.rindex(DEBUT_JEU)  # le dernier script : les données et tout le code du jeu
-    fin = html.index("</script>", i) + len("</script>")
-    html = html[:i] + '<script type="text/plain" id="jeuSource">\n"use strict";\n' + html[i + len(DEBUT_JEU):fin] + "\n" + CHARGEUR + html[fin:]
-    assert NOINDEX in html and html.count('id="jeuSource"') == 1, "la page n'a pas la forme attendue"
-    (d / "index.html").write_text(html, encoding="utf-8")
+    html = riviere_page.page(VIDE, fusion=True, planches_a_part=d)
+    (d / "index.html").write_text(envelopper(html), encoding="utf-8")
     (d / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")
     liens = d / ".well-known"
     liens.mkdir(exist_ok=True)
@@ -77,6 +99,9 @@ def fabriquer(dossier=RACINE / "riviere" / "cloudflare" / "dist"):
 
 
 if __name__ == "__main__":
-    f = fabriquer(sys.argv[1]) if len(sys.argv) > 1 else fabriquer()
+    if sys.argv[1:2] == ["--monde"]:
+        f = monde(sys.argv[2])
+    else:
+        f = fabriquer(sys.argv[1]) if len(sys.argv) > 1 else fabriquer()
     subprocess.run(["node", str(RACINE / "riviere/outils/preparer_sols.cjs"), str(f.parent)], check=True)
     print(f"{f} : {f.stat().st_size // 1024} Ko")
