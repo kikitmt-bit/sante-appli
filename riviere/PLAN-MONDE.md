@@ -294,3 +294,14 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
   encore 5 à 8 ms). **Kiki choisit B (8/12 au soir : « je préfère le sol en aplats, mais s'il consomme beaucoup, je suis un peu embêté ») : le sol en aplats par défaut sur la page du vélo (`?sol=uni` pour comparer), à alléger** ; images sur `riviere/outils/planches/monde-1-sol-planche.jpg` et
   `monde-1-bourg-planche.jpg` (hors dépôt, prises sur l'écran du vélo). Ensuite : alléger l'étalonnage (et le sol B s'il est choisi),
   puis l'étape 7 (les autres cyclistes à ~1,3 ms) et l'étape 8 (le tour entier mesuré deux fois).
+- 9/12 (phase 1, suite ; **nouvelle méthode de Kiki** : mesurer surtout sur le PC ; sur le vélo, une seule mesure courte à la fin d'un
+  lot, quelques endroits fixes, 20 s chacun, annoncée avant avec sa durée, jamais quand il roule ; à la fin, onglets d'essai fermés,
+  retour au Menu perso, `adb forward/reverse --remove-all` ; montrer quelque chose à chaque arrêt, **toujours à côté de l'ancien
+  Pathetico**). Ordre : 1) trois sols sur images, il choisit ; 2) alléger jusqu'à 30 images/s partout avec marge (l'étalonnage de l'eau
+  et du coureur calculé une fois, le sol choisi) ; 3) lui permettre d'essayer « Le tour du bourg » en roulant ; 4) étapes 7 et 8.
+  **1) fait** : la version C, `?sol=pixels` (`SOL_PIXELS` de `moteur_velo/cuisson.js`, voir `MONDE-DA.md`) : le grain de l'ancien
+  Pathetico (les touffes de `DETAIL`, 9,4 cm la case, lues sans lissage ; grain et cailloux sur la terre ; bord des chemins en escalier
+  de pixels), dans la lumière du nouveau monde ; une seule lecture d'image par pixel, sans condition. Planches prises **sur le PC**
+  (1920 × 1080, 5 endroits du tour du bourg, l'ancien Pathetico en `leger=1` comme sur le vélo) :
+  `riviere/outils/planches/monde-1-sol3-planche.jpg` et `monde-1-sol3-zoom.jpg` (hors dépôt ; images une à une dans `planches/sol3/`).
+  **Arrêt : Kiki choisit A, B ou C** ; seule la version choisie sera mesurée.

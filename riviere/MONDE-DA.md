@@ -157,6 +157,16 @@ volets, au rez-de-chaussée une boutique (vitrine, enseigne) deux fois sur trois
 forgé (dalle, rambarde à barreaux, côtés, colonnettes jusqu'à l'auvent, poteaux jusqu'au parvis), des fougères qui pendent ; toit plat
 ou à deux pans de tuiles, une cheminée. ~700 triangles. La douane : 0 face superposée, 0 objet qui flotte.
 
+## Le sol C, « le grain de pixels » de l'ancien Pathetico (9/12)
+Kiki (8/12) : le sol à texture de pixels de la première version était peut-être mieux que les taches en aplats (« c'est bien, mais pas
+fou »). `?sol=pixels` sur la page du vélo (`SOL_PIXELS`, `moteur_velo/cuisson.js`) : une image de 64 × 64 cases sur 6 m (9,4 cm la case),
+lue sans lissage ; rouge = les touffes de l'herbe (le motif `DETAIL` de l'ancien, trois tons et des points, ± 14 % comme avant), vert = la
+terre (un grain case par case, des cailloux clairs et sombres), bleu = un grain discret sur la chaussée et le trottoir, alpha = le bord
+des chemins de terre en escalier de pixels (comme l'ancien). Dans l'ancien, le monde dessiné en 540 de haut grossissait chaque case en
+vrai pixel ; ici, à la pleine finesse, une case plus fine qu'un pixel s'efface vers sa couleur moyenne (rien ne scintille), et tout
+s'efface entre 20 et 70 m. Une lecture d'image par pixel, sans condition (B en a une aussi, plus des conditions par matière).
+Planches (PC) : `riviere/outils/planches/monde-1-sol3-planche.jpg`, `monde-1-sol3-zoom.jpg` (hors dépôt).
+
 ## La phase 0b (faite le 8/12)
 Le budget, l'outil qui refuse un niveau trop lourd (`riviere/outils/budget.py`), la finesse contre la richesse et le choix technique
 sont dans `riviere/PLAN-MONDE.md`.

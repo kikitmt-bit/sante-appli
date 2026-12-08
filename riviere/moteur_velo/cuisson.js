@@ -26,12 +26,26 @@ const CUIT_PX = +(PARAMS.get("cuit_px") || 45);   // jusqu'où (m) chaque pixel 
    la matière est reconnue à la couleur du sol lui-même (vert, brun, gris), seulement là où le sol est à plat. Les taches s'effacent au loin
    (jamais plus fines qu'un pixel : rien ne scintille). Aucun sinus, rien au hasard d'une image à l'autre (le hasard est fixé au sol). */
 const SOL_APLATS = CUIT.actif && PARAMS.get("sol") !== "uni";   // (8/12, choix B de Kiki) le sol en aplats par défaut ; ?sol=uni pour comparer
+/* (9/12, Kiki : « certaines choses de la première version étaient mieux ») C, ?sol=pixels : le grain de pixels de l'ancien Pathetico remis dans le
+   nouveau monde : son motif de touffes (DETAIL de rendu.js, canal rouge : 64 cases sur 6 m, 9,4 cm chacune, trois tons et des points, lu sans
+   lissage) sur l'herbe et la terre, et un grain case par case (le canal bleu, ses pierres usées) sur la chaussée et le trottoir. Dans l'ancien, le
+   monde dessiné en 540 de haut grossissait chaque case en vrai pixel ; ici, à la pleine finesse, une case plus fine qu'un pixel s'efface vers sa
+   couleur moyenne (fwidth : rien ne scintille). Une lecture par pixel, pas de condition. */
+const SOL_PIXELS = SOL_APLATS && PARAMS.get("sol") === "pixels";
 /* le hasard du sol, cuit une fois au chargement, déjà mêlé : une seule lecture par pixel. Le premier essai tirait son hasard au pixel (une trentaine
    de tirages : 10 images/s sur le vélo au lieu de 34), le deuxième lisait trois images (25) ; sur l'écran du vélo, chaque opération faite à
    chaque pixel coûte ~0,15 ms. Une image de 512 × 512 qui couvre 96 m et se raccorde sur ses bords, un bruit doux par canal, chacun de deux
    tailles de taches mêlées : rouge l'herbe (cases de 3 m et 1,2 m), vert la terre (1,9 m et 1 m), bleu la chaussée et le trottoir (2,4 m et
    1,2 m), alpha les touffes et les brins (75 cm). Au loin, sa version réduite (mipmaps) en donne la moyenne : rien ne scintille. */
-const SOL_BRUIT = SOL_APLATS ? (() => { const N = 512, R = hasard(97), sst = t => t * t * (3 - 2 * t);
+/* (C) l'image du grain, 64 × 64 cases sur 6 m, lue sans lissage : rouge = les touffes de l'herbe (le motif DETAIL de l'ancien), vert = la terre
+   (un grain case par case et des cailloux, comme le chemin de l'ancien : clairs et sombres), bleu = la chaussée (un grain discret), alpha = le
+   bord d'un chemin en escalier de pixels (l'ancien : `h21(floor(p * 8.))`) */
+if (SOL_PIXELS) { const N = 64, R = hasard(23), d = new Uint8Array(N * N * 4), src = DETAIL.image.getContext("2d").getImageData(0, 0, N, N).data;
+  for (let i = 0; i < N * N; i++) { const cl = R(); d[i * 4] = src[i * 4]; d[i * 4 + 1] = cl > .975 ? 40 : cl < .03 ? 235 : 104 + Math.floor(R() * 48);
+    d[i * 4 + 2] = 108 + Math.floor(R() * 40); d[i * 4 + 3] = Math.floor(R() * 256); }
+  const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  CUIT_U.uSolT = {value: t}; }
+const SOL_BRUIT = SOL_APLATS && !SOL_PIXELS ? (() => { const N = 512, R = hasard(97), sst = t => t * t * (3 - 2 * t);
   const bruit = C => { const g = Float32Array.from({length: C * C}, () => R()), o = new Float32Array(N * N), k = N / C;
     for (let y = 0; y < N; y++) { const fy = y / k, iy = Math.floor(fy), ty = sst(fy - iy), y0 = iy * C, y1 = ((iy + 1) % C) * C;
       for (let x = 0; x < N; x++) { const fx = x / k, ix = Math.floor(fx), tx = sst(fx - ix), x1 = (ix + 1) % C;
@@ -45,7 +59,10 @@ const SOL_BRUIT = SOL_APLATS ? (() => { const N = 512, R = hasard(97), sst = t =
 /* le pixel : une lecture, les bords (une seule dérivée pour les quatre canaux), puis seulement les taches de la matière présente, en
    demi-précision ; la matière (herbe, terre, gris) et le « à plat » arrivent du sommet (vM ; l'effacement au loin non : un grand triangle d'herbe
    vu de près peut avoir tous ses sommets au loin) ; la lecture et la dérivée d'abord, sans condition (une dérivée prise dans un « si » n'est pas fiable) */
-const SOL_APLATS_GLSL = `uniform sampler2D uSolT; varying vec4 vM;
+const SOL_APLATS_GLSL = SOL_PIXELS ? `uniform sampler2D uSolT; varying vec4 vM; mediump vec4 T0; mediump float K0;
+  void solCase() { T0 = texture2D(uSolT, vW.xz * .1666667); K0 = (1. - smoothstep(20., 70., vW.w)) * (1. - smoothstep(.5, 1., length(fwidth(vW.xz)) * 10.67)); }
+  vec3 solAplats(vec3 c) {   // (C) l'ancien : det = .72 + .56 × touffes, de près ; la terre : grain et cailloux ; la chaussée : un grain discret
+    return c * (1. + dot(T0.rgb - .5, vec3(.56, .5, .25) * vM.xyz) * K0); }` : `uniform sampler2D uSolT; varying vec4 vM;
   vec3 solAplats(vec3 c) {
     mediump vec4 T = texture2D(uSolT, vW.xz * .0104167), iw = .5 / max(fwidth(T), .002);
     mediump float d = vW.w, fin = clamp((40. - d) * .0357, 0., 1.); mediump vec3 w = vM.xyz * clamp((110. - d) * .0125, 0., 1.), f = vec3(1.);
@@ -91,9 +108,17 @@ const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 u
   #endif
   ${VIG_GA_GLSL}
   float dans(vec2 c) { vec4 t = texture2D(uOmbre, c); return clamp(vY - dot(t.rg, uOk) + .5, 0., 1.) * clamp(dot(t.ba, uOk) - vY + .5, 0., 1.); }
-  void main() {
+  void main() {${SOL_PIXELS ? `
+  #ifdef SOL
+    solCase();
+  #endif` : ""}
   #ifdef BORD
+    ${SOL_PIXELS ? `
+  #ifdef SOL
+    if (max(vB.x, vB.y) + (T0.a - .5) * .34 * K0 > .1) discard;   // (C) le bord en escalier de pixels de l'ancien
+  #else
     if (max(vB.x, vB.y) > .1) discard;
+  #endif` : "if (max(vB.x, vB.y) > .1) discard;"}
   #endif
     float sh = vSh;
     if (vP > 0.) { vec2 i = floor(vG), f = vG - i, d = uOg.zy, c = (i.yx + .5) * d;
