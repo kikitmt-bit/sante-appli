@@ -333,6 +333,13 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
     le halage (330 m) était le pire sur le vélo à cause du sol B. **La mesure courte sur le vélo** (à demander à Kiki quand le vélo est
     libre, ~6 min) : 20, 160, 330 et 440 m, 20 s chacun sans plafond, l'ancien réglage (`?sol=aplats&perso=0&eau_etal=pixel`) puis le
     nouveau ; ensuite onglets fermés, Menu perso, `adb forward/reverse --remove-all`.
+  - **mesuré sur le vélo (9/12, la mesure courte, ~6 min)** : sans plafond, caméra arrêtée, 20 s par endroit, l'ancien réglage (sol B,
+    coureur et eau d'avant) puis le nouveau (sol C, coureur cuit, eau au sommet) : place 36,5 → 39,6 images/s, quai 35,1 → 38,4,
+    halage 28,6 → 30,6, pont de bois 29,4 → 30,3 (écran à 49 °C puis 52-53 °C : le nouveau mesuré plus chaud, donc un peu désavantagé).
+    **Gagné : 1 à 3 images/s partout ; mais au halage et au pont de bois on est juste à 30 sans plafond : pas encore la marge voulue**
+    (viser ~36, soit ~5 ms de moins à ces deux endroits). Pistes : ce qu'il y a à l'écran au halage et au pont (les saules, l'eau qui
+    remplit l'écran, le sol C de près), mesurées sur le PC morceau par morceau avant de revenir sur le vélo. Serveur d'essai sur une autre
+    porte que 8780 (`PORT_PC=8790`, un ancien serveur occupait 8780) ; ensuite onglets fermés, Menu perso, `adb forward/reverse --remove-all`.
   - **3) proposé à Kiki** : pour essayer « Le tour du bourg » en roulant, une adresse d'essai à part sur Cloudflare (l'aperçu gratuit de
     la branche, protégé par la même connexion), une tuile dans le Menu perso ; le vrai Pathetico ne change pas. À faire seulement avec son
     accord (rien en ligne sans lui).
