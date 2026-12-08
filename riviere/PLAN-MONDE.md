@@ -231,7 +231,11 @@ Un des quatre premiers chargements a pris 68 s (le premier après le changement 
    sommet ou une fois pour toutes. **L'ordre de dessin du sol** (`ORDRE_SOL` : le sol de la ville, puis l'herbe, le sol lointain, le
    terrain dessous ; `?ordre_sol=0` pour comparer) : +1 à 2 images/s (la carte graphique du vélo écarte déjà seule une partie des pixels
    cachés). **Fluidité au bois sur le vélo** (images comptées sur 2 × 20 s, sans plafond, chaud) : 31,0-31,6 images/s, 36,3-36,4 sans
-   l'étalonnage (`?etal=0`) : il coûte encore ~4,5 ms, trop (le budget est de 25 ms par image) ; **à alléger avant l'étape 7**.
+   l'étalonnage (`?etal=0`) : il coûte encore ~4,5 ms, trop (le budget est de 25 ms par image) ; **à alléger avant l'étape 7**. Où il
+   part (même vue, même mesure) : sans l'étalonnage au pixel (`?etal_px=0`) 35,1 images/s (~3,5 ms), au sommet et dans le ciel il ne
+   coûte que ~0,7 ms ; sans lui sur l'eau seule 33,9 (~2,3 ms), sur le coureur seul 33,8 (~2,4 ms ; c'est pourtant un petit bout de
+   l'écran), sur les particules et les halos rien de mesurable. **La suite** : étalonner une fois pour toutes les quelques tons de l'eau
+   en aplats avant de les mêler, et les couleurs du coureur à ses sommets.
    Piège : un commentaire `//` dans le texte d'un shader avale la fin de sa ligne (tout le monde était dessiné à l'ombre).
 5. **« Le tour du bourg »** (`velo-bourg`, 548 m de décor en boucle, dessin : `riviere/outils/zones/velo_bourg.py`, puis
    `python riviere/outils/zone.py velo-bourg` ; ouvert par défaut par `?jeu=velo` du serveur d'essai) : la rue Haute et la place du
