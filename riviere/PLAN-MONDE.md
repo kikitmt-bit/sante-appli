@@ -371,3 +371,16 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
     (`https://pathetico.pages.dev/monde/?machine=velo&cable=1&menu_perso=1`), appli fabriquée. **Fait avec l'accord de Kiki (9/12)** : branche
     envoyée, `main` 111405d (publication réussie, `/monde/` et son sol en ligne), Menu perso installé sur le vélo (tuile vue à l'écran).
     Reste : le tour de Kiki en roulant. La page d'essai n'est refaite que par `gh workflow run pathetico.yml --ref main` (ou un envoi sur `main`).
+  - **4) Le tour de Kiki en roulant (9/12) et l'identité d'abord.** Son avis : bien moins flou, peu de scintillement (sauf des fenêtres à
+    gauche juste après la place : ⚑), mais 25 images/s en roulant en ville et au début (les mesures à l'arrêt disaient 37-42) ; surtout
+    « pas de charisme, pas d'identité, de la 3D de base : une maison, c'est un cube avec un toit », « pas envie de jouer dans ce niveau ».
+    Kiki : « l'identité d'abord ». Fait : **l'architecture en trois styles, à l'essai** (`contenu/objets/monde-style.js`, `?archi=`,
+    sans rien : comme avant), chacun d'après une de ses références : `conte` (Sea of Thieves : rez-de-chaussée de pierre, étages à
+    colombages qui avancent sur la rue et se décalent, grands pignons sur rue aux tuiles en rangées qui s'affaissent, cheminées tordues,
+    oriels, enseignes pendues, jardinières, linge), `belle` (Expédition 33 : pierre crème à refends, corniches, portes-fenêtres à
+    balcons de fer, toit de zinc à la Mansart et lucarnes, devantures peintes, stores rayés), `sud` (la Nouvelle-Orléans : planches à
+    clin de couleur, galeries sur poteaux au plafond bleu ciel, fougères suspendues, guirlandes d'ampoules, volets à persiennes) ; des
+    pigeons, des vélos garés, des pots ; une halle et trois étals sur la place (`halle_marche`, `etal_place` dans `velo_bourg.py`,
+    rien sans `?archi=`). Triangles du niveau : 322 000 → 507 000 (conte) à 584 000 (sud), pas encore mesuré sur le vélo.
+    Planches : `riviere/outils/planches/monde-styles-planche.jpg` et `monde-styles-facades.jpg` (hors dépôt). **Kiki choisit**
+    (ou un mélange) ; ensuite : la vie (passants, animaux), le style étendu au quai et au reste, puis la fluidité mesurée en roulant.

@@ -74,6 +74,11 @@ nature = [
 
 objets = [
     {"o": "fontaine", "x": -65, "z": Z_HAUT - 22, "r": 2.2, "voir": True},
+    # (9/12) la halle du marché et des étals sur la place : seulement avec ?archi= (l'architecture à l'essai, contenu/objets/monde-style.js)
+    {"o": "halle_marche", "x": -65, "z": Z_HAUT - 32.5, "lacet": 0, "lx": 15, "lz": 8, "r": 5, "voir": True},
+    {"o": "etal_place", "x": -84, "z": Z_HAUT - 13, "lacet": 3.1416, "r": 1.3, "voir": True},
+    {"o": "etal_place", "x": -77, "z": Z_HAUT - 13, "lacet": 3.1416, "r": 1.3, "voir": True},
+    {"o": "etal_place", "x": -53, "z": Z_HAUT - 13, "lacet": 3.1416, "r": 1.3, "voir": True},
     {"o": "panneau_ville", "x": X_BOIS + 4.2, "z": -52, "lacet": 3.1416, "texte": "LE BOURG", "r": .9, "voir": True},
     {"o": "banc", "x": -40, "z": -16.4, "lacet": 3.1416, "r": .8, "voir": True},
     {"o": "banc", "x": 110, "z": -16.4, "lacet": 3.1416, "r": .8, "voir": True},
