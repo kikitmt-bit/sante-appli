@@ -354,7 +354,10 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
       les cases de l'image d'ombre qu'il touche (élargies du balancement du vent pour les arbres) ; toutes au soleil, ou toutes à l'ombre et ses
       sommets aussi : le pixel ne relit rien ; 47 % des sommets en profitent ; vérifié sur 486 000 points pris dans les triangles : 0 écart ;
     - en tout, image doublée sur le PC : place 14,9 → 12,8 ms, quai 14,3 → 12,4, halage 13,2 → 10,8, pont 14,9 → 13,0.
-    **Pas encore mesuré sur le vélo** (la mesure courte, quand Kiki dit qu'il est libre).
+    **Mesuré sur le vélo (9/12, la mesure courte)** : sans plafond, caméra arrêtée, 20 s par endroit, avant (`?ciel=calcul&ciel_apres=0&
+    eau_bruit=calcul&ombre_tri=0`, écran à 47 °C) puis après (51 °C : désavantagé) : place 39,3 → 42,8 images/s, quai 37,4 → 39,6, **halage
+    30,9 → 37,5, pont de bois 30,3 → 37,3**. **La marge visée (~36 sans plafond) est atteinte partout** ; images en retard au 9e décile :
+    51-69 ms → 34-52 ms. Reste à le vérifier en roulant (un tour entier, étape 8) et à proposer l'essai en roulant à Kiki (point 3).
   - **3) proposé à Kiki** : pour essayer « Le tour du bourg » en roulant, une adresse d'essai à part sur Cloudflare (l'aperçu gratuit de
     la branche, protégé par la même connexion), une tuile dans le Menu perso ; le vrai Pathetico ne change pas. À faire seulement avec son
     accord (rien en ligne sans lui).
