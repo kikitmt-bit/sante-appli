@@ -132,8 +132,8 @@ Images prises sur l'écran du vélo : `riviere/outils/planches/monde-1-aplats-pl
 
 ## Le sol « en aplats » et les façades à galeries (phase 1, étape 6, 8/12)
 Demandé par Kiki après avoir choisi les nuages et l'eau en aplats (« pour les textures de la route, du trottoir, surtout de l'herbe, à
-voir pour rendre le truc beaucoup moins lisse »). **À l'essai, Kiki choisit sur images** : `?sol=aplats` sur la page du vélo (sans
-rien : le sol uni d'aujourd'hui). Dans le matériau du monde cuit (`moteur_velo/cuisson.js`, `SOL_APLATS_GLSL`), seulement sur le sol
+voir pour rendre le truc beaucoup moins lisse »). **Kiki a choisi B (8/12 au soir)** : par défaut sur la page du vélo
+(`?sol=uni` : le sol uni d'avant), à alléger (il gêne un peu Kiki s'il coûte trop). Dans le matériau du monde cuit (`moteur_velo/cuisson.js`, `SOL_APLATS_GLSL`), seulement sur le sol
 (sol de la ville, herbe, terrain, chemins de terre peints dessus) ; la matière se reconnaît à sa couleur :
 - **l'herbe** : de grandes taches plus claires (dorées) et plus sombres (bleutées), au bord découpé de près ; tout près, des touffes
   sombres et des brins clairs ;

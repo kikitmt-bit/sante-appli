@@ -291,6 +291,6 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
   moins (sommet, une fois pour toutes, pixel seulement pour l'eau, le coureur et les petits matériaux), l'ordre de dessin du sol ; au
   bois, sans plafond, 31 images/s (36 sans étalonnage) : **encore ~4,5 ms de trop, à trouver avant l'étape 7**. Étape 5 : « Le tour du
   bourg » (`velo-bourg`). Étape 6 : la façade à galeries, et le sol en aplats à l'essai (allégé de 10 à 29 images/s au halage, il coûte
-  encore 5 à 8 ms). **Arrêt : Kiki choisit le sol A (uni) ou B (en aplats)** sur `riviere/outils/planches/monde-1-sol-planche.jpg` et
+  encore 5 à 8 ms). **Kiki choisit B (8/12 au soir : « je préfère le sol en aplats, mais s'il consomme beaucoup, je suis un peu embêté ») : le sol en aplats par défaut sur la page du vélo (`?sol=uni` pour comparer), à alléger** ; images sur `riviere/outils/planches/monde-1-sol-planche.jpg` et
   `monde-1-bourg-planche.jpg` (hors dépôt, prises sur l'écran du vélo). Ensuite : alléger l'étalonnage (et le sol B s'il est choisi),
   puis l'étape 7 (les autres cyclistes à ~1,3 ms) et l'étape 8 (le tour entier mesuré deux fois).

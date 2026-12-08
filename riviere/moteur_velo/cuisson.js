@@ -25,7 +25,7 @@ const CUIT_PX = +(PARAMS.get("cuit_px") || 45);   // jusqu'où (m) chaque pixel 
    jaune, une plus sombre et plus bleue pour l'herbe ; plus discrètes pour la chaussée et le trottoir), bords francs lissés sur un pixel (aa) ;
    la matière est reconnue à la couleur du sol lui-même (vert, brun, gris), seulement là où le sol est à plat. Les taches s'effacent au loin
    (jamais plus fines qu'un pixel : rien ne scintille). Aucun sinus, rien au hasard d'une image à l'autre (le hasard est fixé au sol). */
-const SOL_APLATS = CUIT.actif && PARAMS.get("sol") === "aplats";
+const SOL_APLATS = CUIT.actif && PARAMS.get("sol") !== "uni";   // (8/12, choix B de Kiki) le sol en aplats par défaut ; ?sol=uni pour comparer
 /* le hasard du sol, cuit une fois au chargement, déjà mêlé : une seule lecture par pixel. Le premier essai tirait son hasard au pixel (une trentaine
    de tirages : 10 images/s sur le vélo au lieu de 34), le deuxième lisait trois images (25) ; sur l'écran du vélo, chaque opération faite à
    chaque pixel coûte ~0,15 ms. Une image de 512 × 512 qui couvre 96 m et se raccorde sur ses bords, un bruit doux par canal, chacun de deux
