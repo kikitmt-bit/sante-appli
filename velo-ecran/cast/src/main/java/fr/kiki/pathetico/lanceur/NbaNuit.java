@@ -47,7 +47,7 @@ public class NbaNuit extends Activity {
 
     /** La nuit à regarder : la date de New York d'aujourd'hui moins un jour (AAAAMMJJ), comme sur Nocturne. */
     static String cleNuit() {
-        return java.time.ZonedDateTime.now(java.time.ZoneId.of("America/New_York")).minusDays(1).format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
+        return java.time.ZonedDateTime.now(java.time.ZoneId.of("America/New_York")).minusDays(1).toLocalDate().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE);   // (8/12) sans toLocalDate, le décalage horaire s'ajoutait (« 20261207-0500 ») : la tuile restait grisée
     }
 
     /** Ce que Nocturne sait de la nuit : {vidéo, analyse finie, titre}. Null sans réseau ou sans résumé. Hors du fil de l'écran. */
