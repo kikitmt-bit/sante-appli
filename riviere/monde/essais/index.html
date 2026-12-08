@@ -51,6 +51,9 @@ let BANC = P.get("banc") || "";
 const FIGE = P.get("fige") === "1";
 const VUE = P.get("vue") || "";
 const GENEREUX = P.get("formes") === "genereuses";
+// (phase 1, étape 3, 8/12) l'essai « en aplats » demandé par Kiki (le monde reste du côté du coureur) : &nuages=aplats, &eau=aplats
+// (2 ou 3 tons nets, bords francs ; mêmes formes, même place, rien qui bouge au hasard) ; sans rien : la version actuelle
+const NUAGES_APLATS = P.get("nuages") === "aplats", EAU_APLATS = P.get("eau") === "aplats";
 // la mesure (phase 0b) : &mesure=1 range les triangles par morceau (terrain, route, objets, ouvrages, batiments, fer, arbres), pour les éteindre un par un
 // (window.__montrer("arbres,eau", false)) ; &sans=arbres,eau les éteint dès le départ ; &charge=N dessine le monde N fois par image ; &coureurs=N
 const MESURE = P.get("mesure") === "1" || !!P.get("sans"), CHARGE = Math.max(1, +(P.get("charge") || 1)), NB_COUREURS = Math.max(1, +(P.get("coureurs") || 1));
@@ -924,12 +927,16 @@ const MAT_FER = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
 for (const [, s] of sacsMotif) { if (!s.p.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(s.c, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(s.u, 2)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, MAT_FER); m.renderOrder = 2; piece(m, "fer"); }
 
 /* ---------- l'eau : la couleur du fond et du ciel (Fresnel), le chemin du soleil, de petites rides qui suivent le courant ---------- */
+/* &eau=aplats (essai du 8/12) : trois tons nets. Le fond, le reflet du ciel au loin (une limite franche qui ondule avec les rides), les rides
+   claires qui suivent le courant ; l'ombre du quai d'un trait ; le soleil en éclats nets. aa() : un bord net lissé sur un pixel (fwidth ; jamais
+   smoothstep(0., 0., x), indéfini : là où le soleil ne se reflète pas du tout, toute l'eau devenait couleur soleil). Pas d'accents dans le GLSL. */
 const EAU = new THREE.Mesh(new THREE.PlaneGeometry(4200, ZQ - ZS + 6, 1, 1).rotateX(-Math.PI / 2).translate(400, 0, (ZQ + ZS) / 2), new THREE.ShaderMaterial({
   uniforms: Object.assign({ uD: { value: A.densite * .9 }, uT: { value: 0 }, uP: { value: v3(hex(A.eau[0])) }, uL: { value: v3(hex(A.eau[1])) }, uS: { value: v3(C.sun) }, uCH: { value: v3(hex(A.ciel[0])) }, uCB: { value: v3(hex(A.ciel[1])) }, uN: { value: NUIT ? 1 : 0 } }, BRUME_U),
   vertexShader: `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: `precision highp float; uniform vec3 uP, uL, uS, uCH, uCB; uniform float uT, uN; varying vec3 vW; ${BRUME_GLSL}
     float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
     float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), f.x), f.y); }
+    ${EAU_APLATS ? "float aa(float k) { return clamp(k / max(fwidth(k), 1e-4) * .5 + .5, 0., 1.); }" : ""}
     void main() { vec3 d = vW - cameraPosition; float L = length(d); d /= L;
       float lo = smoothstep(260., 30., L);   // les rides s'effacent au loin (sinon elles fourmilleraient)
       vec2 q = vW.xz * vec2(.22, .55) + vec2(uT * .35, 0.);
@@ -941,7 +948,14 @@ const EAU = new THREE.Mesh(new THREE.PlaneGeometry(4200, ZQ - ZS + 6, 1, 1).rota
       c *= mix(.72, 1., smoothstep(-97., -101., vW.z));
       vec3 rf = reflect(d, normalize(vec3(r * .35, 1., r * .2))); float s = max(dot(rf, uSol), 0.);
       c += uS * (pow(s, 40.) * .9 + pow(s, 6.) * .12) * (1. - uN * .8);
-      gl_FragColor = vec4(brumer(c, vW), 1.); }` }));
+      ${EAU_APLATS ? `
+      float rr = vn(q) * .6 + vn(q * 2.3 + 7.1) * .4 - .5;
+      vec3 R = mix(uL, uCB, .55), fond = mix(uP, R, .2), loin = mix(uP, R, .48), clair = mix(R, vec3(1.), .2);
+      float kf = fr + rr * .15 - .55; c = mix(fond, loin, aa(kf));
+      float kr = rr - .2; c = mix(c, clair, aa(kr) * lo * .8);
+      float kq = vW.z + 99. + rr * 1.6; c *= mix(.74, 1., aa(-kq));
+      float ks = pow(s, 40.) + rr * .9 * lo - .62; c = mix(c, mix(clair, uS, .45), aa(ks) * (1. - uN * .8));` : ""}
+      gl_FragColor = vec4(brumer(c, vW), 1.); }`, extensions: { derivatives: true } }));
 EAU.material.uniforms.uD.value = A.densite * .9; piece(EAU, "eau");
 
 /* ---------- le lointain : trois couronnes de relief, de plus en plus pâles ---------- */
@@ -987,8 +1001,17 @@ const TEX_CIEL = (() => {
       // 1. la couche vue d'en dessous
       if (eD > 1.2) {
         const d = 1 / te, X = d * ca * 1.15 + S0, Z = d * sa * 1.15;
-        const n = fbm(X, Z, eD > 8 ? 5 : 4), dens = sst(couv, couv + .16, n) * sst(2.5, 11, eD);
-        if (dens > .002) {
+        const n = fbm(X, Z, NUAGES_APLATS ? 3 : eD > 8 ? 5 : 4), dens = sst(couv, couv + .16, n) * sst(2.5, 11, eD);
+        if (NUAGES_APLATS) {   // en aplats : un bord franc (le bruit franchit le seuil en ~1 pixel), trois tons : l'ombre, le corps, le liseré du côté du soleil
+          const plein = sst(couv + .045, couv + .06, n), dA = plein * sst(2.5, 11, eD);
+          if (dA > .002) {
+            const n2 = fbm(X + sDx * .09, Z + sDz * .09, 3), l = .55 + (n - n2) * 5.5;
+            let c = mixc(mixc(omb, lit, .5), lit, sst(.47, .53, l));   // le côté loin du soleil, puis le corps
+            c = mixc(c, mixc(lit, bordC, .5), sst(couv + .08, couv + .07, n) * sst(.47, .53, l + prox * .3) * (.45 + .55 * prox));   // le liseré : un trait au bord, côté soleil
+            c = mixc(c, hor, voile * .8);
+            r = c[0]; g = c[1]; b = c[2]; a = dA * (1 - voile * .4);
+          }
+        } else if (dens > .002) {
           const n2 = fbm(X + sDx * .09, Z + sDz * .09, 4), l = clamp(.55 + (n - n2) * 5.5, 0, 1);
           let c = mixc(omb, lit, .25 + .65 * l);
           c = mixc(c, bordC, clamp((1 - dens) * 1.4, 0, 1) * (.35 + .65 * prox));   // les bords fins s'allument (surtout vers le soleil)
@@ -1005,14 +1028,21 @@ const TEX_CIEL = (() => {
           // le sommet en bourgeons : des bosses arrondies (1 - |bruit|) de plusieurs tailles, plus hautes au milieu de l'amas
           const q1 = fbm(ca * 9 + eD * .18 + 11, sa * 9 - eD * .12, 2), q2 = bruit(ca * 26 + eD * .5 + 3, sa * 26 - eD * .4);
           const bord = base + haut * (.55 + .45 * (1 - Math.abs(2 * q1 - 1))) + (1 - Math.abs(2 * q2 - 1)) * Math.min(2.2, haut * .35) - Math.min(1.5, haut * .2);
-          const dedans = sst(base - .05, base + .25, eD) * sst(bord + .35, bord - .35, eD);
+          const dedans = NUAGES_APLATS ? sst(base - .02, base + .04, eD) * sst(bord + .05, bord - .05, eD) : sst(base - .05, base + .25, eD) * sst(bord + .35, bord - .35, eD);
           if (dedans > .002) {
             const t = clamp((eD - base) / Math.max(.5, bord - base), 0, 1), bou = fbm(ca * 30 + eD * .6, sa * 30 - eD * .5, 3);
             const cote = Math.cos(az - sAz) * .5 + .5;   // le côté tourné vers le soleil
             let lu = clamp(.15 + .75 * Math.pow(t, .8) * (.75 + .5 * cote) + (bou - .5) * .55, 0, 1);
-            let c = mixc(omb, lit, lu);
-            const crete = sst(1.6, .1, bord - eD) * (.3 + .7 * cote);
-            c = mixc(c, bordC, crete * .7 + prox * .35);
+            let c;
+            if (NUAGES_APLATS) {   // trois tons : le ventre dans l'ombre, le corps, le haut au soleil ; le liseré doré en haut, côté soleil, d'un trait
+              lu = clamp(lu - (bou - .5) * .35, 0, 1);   // (les bourgeons ne découpent plus les tons en taches)
+              c = mixc(mixc(omb, lit, .32), mixc(omb, lit, .72), sst(.38, .42, lu)); c = mixc(c, lit, sst(.7, .74, lu));
+              c = mixc(c, mixc(lit, bordC, .55), sst(.6, .68, sst(.7, .2, bord - eD) * (.2 + .8 * cote)) * .9 + prox * .12);
+            } else {
+              c = mixc(omb, lit, lu);
+              const crete = sst(1.6, .1, bord - eD) * (.3 + .7 * cote);
+              c = mixc(c, bordC, crete * .7 + prox * .35);
+            }
             c = mixc(c, hor, voile * (1 - t * .35));
             const aa = dedans * (1 - voile * .25);
             const an = aa + a * (1 - aa); r = (c[0] * aa + r * a * (1 - aa)) / an; g = (c[1] * aa + g * a * (1 - aa)) / an; b = (c[2] * aa + b * a * (1 - aa)) / an; a = an;

@@ -233,3 +233,10 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
 - 8/12 (phase 1) : étapes 1 et 2 faites (la page du vélo à part, la lumière cuite sur `velo-quais`, le chargement mesuré : 34 s
   ensuite, 40 s la première fois, dont ~4 s de cuisson). **Arrêt pour montrer à Kiki** (images avant / après prises sur l'écran du
   vélo : `riviere/outils/planches/monde-1-cuit-*.jpg`, hors dépôt). Ensuite : l'étape 3 (nuages et eau « en aplats », Kiki choisit).
+- 8/12 (phase 1) : Kiki dit « Oui, étape 3 ». **Étape 3 faite** : nuages et eau « en aplats » sur `/monde/essais/` (`&nuages=aplats`,
+  `&eau=aplats`, détails dans `MONDE-DA.md`), à côté de la version actuelle, pris sur l'écran du vélo (fin d'après-midi, trois vues :
+  le chemin de halage, la rivière vue du pont, la rivière face au soleil) : `riviere/outils/planches/monde-1-aplats-*.jpg` (hors dépôt).
+  Les nuages en aplats se calculent un peu plus vite au chargement (4,7 s au lieu de 5,2 s sur le vélo). L'eau en aplats coûte ~2 ms
+  de plus par image là où elle remplit l'écran (vue face au soleil, sans plafond, 20 s : 40,9 → 37,9 images/s ; sans conséquence à
+  30 images/s, il reste ~10 ms de marge). **Arrêt : Kiki choisit**
+  (A, B, ou les nuages de l'un et l'eau de l'autre) ; ensuite l'étape 4 branche la version choisie dans la page du vélo.

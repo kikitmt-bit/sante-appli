@@ -116,6 +116,20 @@ que le coureur ; à essayer en phase 1, à côté de la version actuelle : nuage
 Pour la suite : toute ambiance nouvelle part de la fin d'après-midi (saturation 1,15, soleil doré à ~18°, ombres bleutées) ; une
 heure plus franche ou plus dorée ne s'en écarte que d'un cran.
 
+## L'essai « en aplats » (phase 1, étape 3, 8/12)
+Demandé par Kiki pour que le monde reste du côté du coureur : `&nuages=aplats`, `&eau=aplats` sur `/monde/essais/` (sans rien : la
+version actuelle). Mêmes formes, même place, rien qui bouge au hasard :
+- **les nuages** : la même couche vue d'en dessous et les mêmes cumulus, mais un bord franc (le bruit franchit le seuil en un pixel) et
+  trois tons nets : l'ombre bleutée, le corps crème, un liseré doré d'un trait du côté du soleil ; le bruit de la couche à 3 octaves
+  (des formes plus simples), les bourgeons des cumulus ne découpent plus les tons en taches ;
+- **l'eau** : trois tons nets (le fond bleu, le reflet du ciel au loin avec une limite qui ondule, les rides claires qui suivent le
+  courant), l'ombre du quai d'un trait, le soleil en éclats découpés par les rides ; bords lissés sur un pixel (`aa()`, `fwidth`) ;
+  les rides et les éclats s'effacent au loin (sinon ils fourmilleraient).
+Piège : `smoothstep(0., 0., x)` est indéfini en GLSL : là où le soleil ne se reflétait pas du tout, toute l'eau devenait couleur soleil.
+Mesuré sur le vélo (vue face au soleil, l'eau remplit l'écran, sans plafond, 20 s) : version actuelle 40,9 images/s, aplats 37,9
+(~2 ms de plus par image : les dérivées `fwidth`) ; nuages en aplats calculés en 4,7 s au chargement au lieu de 5,2 s.
+Images prises sur l'écran du vélo : `riviere/outils/planches/monde-1-aplats-planche.jpg` et `monde-1-aplats-{1,2,3}-{A,B}.jpg` (hors dépôt).
+
 ## La phase 0b (faite le 8/12)
 Le budget, l'outil qui refuse un niveau trop lourd (`riviere/outils/budget.py`), la finesse contre la richesse et le choix technique
 sont dans `riviere/PLAN-MONDE.md`.
