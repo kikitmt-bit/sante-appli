@@ -40,16 +40,21 @@
    - le monde à la finesse de l'écran (1080), dans une cible, puis une passe qui étalonne (et rien d'autre).
    Adresse : /monde/essais/?amb=1|2|3|4 ; &propre=1 (sans texte) ; &fige=1 (coureur arrêté) ; &t=<mètres> (départ sur la boucle) ;
    &ips=60 (sans plafond) ; &banc=20 (20 s de mesure) ou &banc=tour (un tour complet) → window.__banc ; &vue=haut|cote ;
-   &formes=genereuses (bâtiments un peu de guingois) ; &monde=720 (hauteur du monde). */
+   &formes=genereuses (bâtiments un peu de guingois) ; &monde=720 (hauteur du monde).
+   La mesure (phase 0b, riviere/PLAN-MONDE.md) : &mesure=1, &sans=, &charge=N, &coureurs=N ; __montrer, __mesurer, __pieces, __releve. */
 
 const P = new URLSearchParams(location.search);
 const NUM = Math.min(4, Math.max(1, +(P.get("amb") || 1)));
 const IPS = +(P.get("ips") || 30);
 const H_MONDE = +(P.get("monde") || 1080);
-const BANC = P.get("banc") || "";
+let BANC = P.get("banc") || "";
 const FIGE = P.get("fige") === "1";
 const VUE = P.get("vue") || "";
 const GENEREUX = P.get("formes") === "genereuses";
+// la mesure (phase 0b) : &mesure=1 range les triangles par morceau (terrain, route, objets, ouvrages, batiments, fer, arbres), pour les éteindre un par un
+// (window.__montrer("arbres,eau", false)) ; &sans=arbres,eau les éteint dès le départ ; &charge=N dessine le monde N fois par image ; &coureurs=N
+const MESURE = P.get("mesure") === "1" || !!P.get("sans"), CHARGE = Math.max(1, +(P.get("charge") || 1)), NB_COUREURS = Math.max(1, +(P.get("coureurs") || 1));
+let CAT = "objets";
 if (P.get("propre") === "1") document.body.classList.add("propre");
 
 /* ---------- hasard (sans sinus) ---------- */
@@ -270,7 +275,7 @@ function cuire(base, nx, ny, nz, ao, x, y, z, recoit) {
 
 /* ---------- les sacs : des triangles en vrac, rangés par tuile de 128 m ---------- */
 const TUILE = 128, sacs = new Map(), sacsMotif = new Map();
-function sac(x, z, motif) { const M = motif ? sacsMotif : sacs, k = Math.floor(x / TUILE) + "," + Math.floor(z / TUILE); let s = M.get(k); if (!s) M.set(k, s = { p: [], c: [], u: [] }); return s; }
+function sac(x, z, motif) { const M = motif ? sacsMotif : sacs, k = (MESURE ? CAT + "|" : "") + Math.floor(x / TUILE) + "," + Math.floor(z / TUILE); let s = M.get(k); if (!s) M.set(k, s = { p: [], c: [], u: [], cat: CAT }); return s; }
 let NB_TRI = 0;
 /* un triangle du monde (sommets en coordonnées du monde) ; o = { ao: [min, haut, y0], emis, recoit, nh (normale voulue), nA/nB/nC (normales lisses), uv } */
 function tri3(A_, B_, C_, coul, o = {}) {
@@ -641,7 +646,7 @@ function couleurSol(x, z, y, ny) {
     }
     for (let j = 0; j < j1 - bj; j++) for (let i = 0; i < i1 - bi; i++) { const a = j * w + i; idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-    g.computeBoundingSphere(); window.__TERRAIN = (window.__TERRAIN || []).concat([g]);
+    g.computeBoundingSphere(); g.userData.cat = "terrain"; window.__TERRAIN = (window.__TERRAIN || []).concat([g]);
   }
   // le lointain proche : un maillage de 24 m, un peu plus bas (le maillage fin le recouvre)
   const P2 = 24, R2 = 1500, n2 = Math.round(2 * R2 / P2) + 1;
@@ -656,7 +661,7 @@ function couleurSol(x, z, y, ny) {
       pos.push(x, y, z); const c = cuire(couleurSol(x, z, y, ny / n), nx / n, ny / n, nz / n, 1, x, y, z, false); col.push(c[0], c[1], c[2]); }
     for (let j = 0; j < j1 - bj; j++) for (let i = 0; i < i1 - bi; i++) { const a = j * w + i; idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-    g.computeBoundingSphere(); window.__TERRAIN.push(g);
+    g.computeBoundingSphere(); g.userData.cat = "terrain"; window.__TERRAIN.push(g);
   }
 })();
 
@@ -691,11 +696,12 @@ function ruban(pts, ferme, filtre) {
     }
   }
 }
-ruban(ROUTE, true, (a, b) => a.sorte !== "place" && b.sorte !== "place");
+CAT = "route"; ruban(ROUTE, true, (a, b) => a.sorte !== "place" && b.sorte !== "place");
 // la route qui continue tout droit après le quai (l'embranchement : on la quitte pour le chemin de halage)
 { const pts = []; for (let x = 300; x <= 700; x += 2) { const z = -83 + 7 * sst(300, 350, x) + Math.max(0, x - 560) * .12; pts.push({ x, z, y: relief(x, z) * 0 + mix(2.57, sol(x, z) + .02, sst(300, 340, x)), tx: 1, tz: 0, A: 3.2, tg: 0, td: 0, th: 0, wa: 1, wt: 0, wp: 0, sorte: "lane" }); }
   for (let i = 1; i < pts.length - 1; i++) { const a = pts[i - 1], b = pts[i + 1], m = Math.hypot(b.x - a.x, b.z - a.z); pts[i].tx = (b.x - a.x) / m; pts[i].tz = (b.z - a.z) / m; }
   ruban(pts, false, (a, b) => { const q = proche((a.x + b.x) / 2, (a.z + b.z) / 2); return !(a.x > 400 && q.i >= 0 && q.d < ROUTE[q.i].A + 1.3); }); }
+CAT = "objets";
 // la place : une dalle de pierre au mètre (des ombres nettes), une bordure de pierre plus sombre, un anneau autour de la fontaine
 const FONTAINE = { x: 18, z: 32 };
 occDisque(FONTAINE.x, FONTAINE.z, 4.3, PLACE.y - 1, PLACE.y + .7); occDisque(FONTAINE.x, FONTAINE.z, 1.4, PLACE.y + 2, PLACE.y + 3.7);
@@ -712,7 +718,7 @@ for (let k = 0; k < 6; k += 2) occDisque(PLACE.x0 + 4, 22 + Math.floor(k / 2) * 
     pos.push(x, y, z); const k = cuire(c, 0, 1, 0, 1, x, y, z, true); col.push(k[0], k[1], k[2]); }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; idx.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-  g.computeBoundingSphere(); window.__TERRAIN.push(g); }
+  g.computeBoundingSphere(); g.userData.cat = "route"; window.__TERRAIN.push(g); }
 // la fontaine : un bassin octogonal, une vasque, un jet
 { const y = PLACE.y, M = repere(FONTAINE.x, y, FONTAINE.z, Math.PI / 8);
   geom(M, new THREE.CylinderGeometry(4.2, 4.3, .65, 8, 1).translate(0, .32, 0), PAL.pierre, { ao: [.8, .6, y] }); geom(M, new THREE.CylinderGeometry(3.85, 3.85, .1, 8, 1).translate(0, .52, 0), hex(A.eau[1]), {});
@@ -738,6 +744,7 @@ for (let k = 0; k < 6; k++) { const x = PLACE.x0 + 4 + (k % 2) * 4.2, z = 22 + M
       quad(M, [a, 2.32, 1.45], [b, 2.32, 1.45], [b, 2.08, 1.47], [a, 2.08, 1.47], tc[i % 2], {}, [0, 0, 1]); }
     if (k % 2) for (let c = 0; c < 3; c++) boite(repere(x + 2 + c * .2, y, z - 1 + c * .7, .3 * c), -.3, 0, -.22, .3, .32 + .3 * (c === 1), .22, hex("#B08A5A"), {}, "hargd"); });
 }
+CAT = "ouvrages";
 // --- le quai : le mur de pierre (coupé au pont), son couronnement, un escalier qui descend à l'eau, la pile du bout
 { const pierre = (x) => mulc(PAL.pierre2, .9 + .14 * h2(Math.floor(x / 5), 3));
   const mur = (xa, xb) => { for (let x = xa; x < xb; x += 5) { const x2 = Math.min(xb, x + 5), M = repere(0, 0, 0);
@@ -840,6 +847,7 @@ for (let k = 0; k < 6; k++) { const x = PLACE.x0 + 4 + (k % 2) * 4.2, z = 22 + M
   for (const sg of [-1, 1]) { const Mw = sg > 0 ? M : repere2(M, 0, 0, 0, Math.PI); garde(Mw, -L2 + 3.8, L2 - 3.8, 4.15, l2 - .12, .9); garde(Mw, -L2 + 5.8, L2 - 7.8, 6.55, l2 - .62, .9); }
   if (NUIT) for (let x = -L2 + 2; x <= L2 + 1; x += 2.2) { const y = 8.6 + 3.2 * Math.max(0, 1 - Math.abs(x - 2) / 16); OBJETS.push({ halo: [b.x + x, y, b.z, hex(x % 4.4 < 2.2 ? "#FFD07A" : "#FF8A5A"), .9], reflet: [b.x + x, 0, b.z - 1.2], refletEau: true }); }
 }
+CAT = "objets";
 // --- la campagne : les rangs de lavande, les bottes de foin, les murets et les haies du chemin du retour, les fleurs autour du chêne
 { const ca = -.35, cu = Math.cos(ca), su = Math.sin(ca), Mx = repere(0, 0, 0);
   for (let r = 0; r < 18; r++) { for (let s = 0; s < 56; s += 4) {   // les rangs : de longues bosses mauves, un sillon d'herbe entre
@@ -867,8 +875,9 @@ for (let k = 0; k < 6; k++) { const x = PLACE.x0 + 4 + (k % 2) * 4.2, z = 22 + M
 }
 
 // les bâtiments et les arbres, maintenant que toutes les ombres sont connues
-RS = 99; for (const b of BATS) dessinerBatiment(b);
-for (const t of ARBRES) dessinerArbre(t);
+RS = 99; CAT = "batiments"; for (const b of BATS) dessinerBatiment(b);
+CAT = "arbres"; for (const t of ARBRES) dessinerArbre(t);
+CAT = "objets";
 
 /* =========================================================================================
    LES MATÉRIAUX, LA SCÈNE
@@ -898,8 +907,9 @@ function materiauMonde(densite) {
     fragmentShader: `precision mediump float; varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.); }` });
 }
 const MAT = materiauMonde(A.densite), MAT_LOIN = materiauMonde(A.densite * .17);
-for (const g of window.__TERRAIN) monde.add(new THREE.Mesh(g, MAT));
-for (const [, s] of sacs) { if (!s.p.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(s.c, 3)); g.computeBoundingSphere(); monde.add(new THREE.Mesh(g, MAT)); }
+const PIECES = []; function piece(m, cat) { m.userData.cat = cat; PIECES.push(m); monde.add(m); return m; }
+for (const g of window.__TERRAIN) piece(new THREE.Mesh(g, MAT), g.userData.cat);
+for (const [, s] of sacs) { if (!s.p.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(s.c, 3)); g.computeBoundingSphere(); piece(new THREE.Mesh(g, MAT), s.cat); }
 // le fer forgé : une petite image faite ici (arceaux et volutes), lissée de loin (mipmaps) : jamais de scintillement
 const TEX_FER = (() => { const cv = document.createElement("canvas"); cv.width = 128; cv.height = 128; const x = cv.getContext("2d");
   x.strokeStyle = "#fff"; x.lineCap = "round"; x.lineWidth = 9; x.beginPath(); x.moveTo(0, 8); x.lineTo(128, 8); x.moveTo(0, 122); x.lineTo(128, 122); x.stroke();
@@ -911,7 +921,7 @@ const MAT_FER = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
   vertexShader: `attribute vec3 teinte; varying vec3 vC; varying vec2 vU; ${BRUME_GLSL}
     void main() { vec4 w = modelMatrix * vec4(position, 1.); vC = brumer(teinte, w.xyz); vU = uv; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: `precision mediump float; uniform sampler2D uT; varying vec3 vC; varying vec2 vU; void main() { float a = texture2D(uT, vU).r; gl_FragColor = vec4(vC, a * .96); }` });
-for (const [, s] of sacsMotif) { if (!s.p.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(s.c, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(s.u, 2)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, MAT_FER); m.renderOrder = 2; monde.add(m); }
+for (const [, s] of sacsMotif) { if (!s.p.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(s.c, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(s.u, 2)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, MAT_FER); m.renderOrder = 2; piece(m, "fer"); }
 
 /* ---------- l'eau : la couleur du fond et du ciel (Fresnel), le chemin du soleil, de petites rides qui suivent le courant ---------- */
 const EAU = new THREE.Mesh(new THREE.PlaneGeometry(4200, ZQ - ZS + 6, 1, 1).rotateX(-Math.PI / 2).translate(400, 0, (ZQ + ZS) / 2), new THREE.ShaderMaterial({
@@ -932,7 +942,7 @@ const EAU = new THREE.Mesh(new THREE.PlaneGeometry(4200, ZQ - ZS + 6, 1, 1).rota
       vec3 rf = reflect(d, normalize(vec3(r * .35, 1., r * .2))); float s = max(dot(rf, uSol), 0.);
       c += uS * (pow(s, 40.) * .9 + pow(s, 6.) * .12) * (1. - uN * .8);
       gl_FragColor = vec4(brumer(c, vW), 1.); }` }));
-EAU.material.uniforms.uD.value = A.densite * .9; monde.add(EAU);
+EAU.material.uniforms.uD.value = A.densite * .9; piece(EAU, "eau");
 
 /* ---------- le lointain : trois couronnes de relief, de plus en plus pâles ---------- */
 (function () {
@@ -943,7 +953,7 @@ EAU.material.uniforms.uD.value = A.densite * .9; monde.add(EAU);
       col.push(...ch, ...mixc(base, hex(A.brume), .55)); }
     const idx = []; for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, MAT_LOIN); m.frustumCulled = false; monde.add(m); });
+    const m = new THREE.Mesh(g, MAT_LOIN); m.frustumCulled = false; piece(m, "loin"); });
 })();
 
 /* ---------- le ciel : un dégradé, le soleil (ou la lune), et des nuages peints une fois dans une grande image (aucun calcul par nuage en jeu) ---------- */
@@ -1030,7 +1040,7 @@ const ciel = new THREE.Mesh(new THREE.SphereGeometry(5000, 32, 16), new THREE.Sh
       vec2 uv = vec2(fract(az / 6.2831853 + uDec), el / uEl);
       if (uv.y > 0. && uv.y < 1.) { vec4 n = texture2D(uN, uv); c = mix(c, n.rgb, n.a * smoothstep(0., .04, uv.y) * smoothstep(1., .9, uv.y)); }
       gl_FragColor = vec4(c, 1.); }` }));
-ciel.renderOrder = -1; ciel.frustumCulled = false; monde.add(ciel);
+ciel.renderOrder = -1; ciel.frustumCulled = false; piece(ciel, "ciel");
 
 /* ---------- les lumières additives : halos des lanternes, reflets étirés sur la rue mouillée et sur l'eau (nuit) ---------- */
 const ADD = { blending: THREE.AdditiveBlending, transparent: true, depthWrite: false };
@@ -1064,7 +1074,7 @@ if (NUIT) {
     R.push([b.x + h[0] * c + (h[2] + 2.2) * s, sol(b.x, b.z) + .03, b.z - h[0] * s + (h[2] + 2.2) * c, mulc(h[3], .7), .45, 5]); }
   // les lampadaires du quai se reflètent aussi dans la rivière
   for (const l of LAMPES) if (l.z < ZQ + 4) R.push([l.x, .03, ZQ - 1, l.c, 1.0, 26]);
-  monde.add(nuageDeHalos(H)); monde.add(nuageDeReflets(R));
+  piece(nuageDeHalos(H), "effets"); piece(nuageDeReflets(R), "effets");
 }
 // les lampadaires : leur lumière est cuite ; ici, la liste pour la lumière du coureur (la nuit)
 
@@ -1076,7 +1086,7 @@ if (A.flare) {
     fragmentShader: `precision mediump float; uniform vec3 uS; varying vec2 vU; void main() { float r = length(vU), ax = abs(vU.x), ay = abs(vU.y);
       float star = max(smoothstep(.035, 0., ay) * (1. - ax), smoothstep(.035, 0., ax) * (1. - ay)) * .55 + max(smoothstep(.02, 0., abs(vU.x - vU.y) * .7) , smoothstep(.02, 0., abs(vU.x + vU.y) * .7)) * (1. - r) * .25;
       float g = pow(max(1. - r, 0.), 3.) * .6; gl_FragColor = vec4(uS * (star * (1. - r) + g), 1.); }` }, ADD)));
-  FLARE.renderOrder = 4; FLARE.frustumCulled = false; monde.add(FLARE);
+  FLARE.renderOrder = 4; FLARE.frustumCulled = false; piece(FLARE, "effets");
 }
 if (A.rayons) {   // des rayons fixes autour du soleil, à 160 m : ce qui est plus près les coupe (les arbres, les maisons)
   RAYONS = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial(Object.assign({ uniforms: { uS: { value: v3(C.sun) } },
@@ -1086,7 +1096,7 @@ if (A.rayons) {   // des rayons fixes autour du soleil, à 160 m : ce qui est pl
       void main() { float r = length(vU); float a = atan(vU.y, vU.x) * 9.5493 + 30.; float i = floor(a), f = fract(a); f = f * f * (3. - 2. * f);
         float s = mix(h11(i), h11(i + 1.), f); s = smoothstep(.45, 1., s);
         float k = s * pow(max(1. - r, 0.), 1.6) * smoothstep(.0, .12, r) * .28; gl_FragColor = vec4(uS * k, 1.); }` }, ADD)));
-  RAYONS.renderOrder = 4; RAYONS.frustumCulled = false; monde.add(RAYONS);
+  RAYONS.renderOrder = 4; RAYONS.frustumCulled = false; piece(RAYONS, "effets");
 }
 if (A.poussiere) {   // des grains de poussière qui flottent dans la lumière (mouvement doux et régulier, jamais tiré au hasard d'une image à l'autre)
   const n = 260, p = new Float32Array(n * 3), ph = new Float32Array(n); for (let i = 0; i < n; i++) { p[i * 3] = rnd() * 40 - 20; p[i * 3 + 1] = rnd() * 8; p[i * 3 + 2] = rnd() * 40 - 20; ph[i] = rnd() * 100; }
@@ -1097,7 +1107,7 @@ if (A.poussiere) {   // des grains de poussière qui flottent dans la lumière (
         vec4 mv = viewMatrix * vec4(q, 1.); float L = -mv.z; vec3 d = normalize(q - cameraPosition);
         vA = pow(max(dot(d, uSol), 0.), 3.) * smoothstep(1., 4., L) * smoothstep(22., 10., L); gl_PointSize = uPx * 5. / max(L, 1.) * 6.; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `precision mediump float; uniform vec3 uS; varying float vA; void main() { float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(uS * vA * smoothstep(1., 0., r) * .8, 1.); }` }, ADD)));
-  POUSSIERE.frustumCulled = false; POUSSIERE.renderOrder = 4; monde.add(POUSSIERE);
+  POUSSIERE.frustumCulled = false; POUSSIERE.renderOrder = 4; piece(POUSSIERE, "effets");
 }
 
 /* =========================================================================================
@@ -1106,10 +1116,15 @@ if (A.poussiere) {   // des grains de poussière qui flottent dans la lumière (
 monde.add(new THREE.HemisphereLight(new THREE.Color(...C.ambH), new THREE.Color(...C.ambB), A.ambK * 1.12));
 const LUM = new THREE.DirectionalLight(new THREE.Color(...C.sun), A.soleilK * .95); LUM.position.copy(SOL).multiplyScalar(10); monde.add(LUM);
 const PL = NUIT ? [0, 1].map(() => { const l = new THREE.PointLight(new THREE.Color(...hex("#FFC27A")), 0, 16, 1.6); monde.add(l); return l; }) : [];
-let HE = null;
-Coureur.equipage({ coureur: "grimpeur", velo: VeloPop.fabriquer(JSON.parse(JSON.stringify(VeloPop.FICHE_DEFAUT))), habits: false }).then(e => {
-  HE = e; Figurine.habiller(e, JSON.parse(JSON.stringify(Figurine.FICHE_DEFAUT))); monde.add(e.groupe); window.__pret = "ok";
+let HE = null; const AUTRES = [];   // &coureurs=N : d'autres cyclistes à côté et devant (côte à côte, puis 8 m devant), pour mesurer leur coût
+const unCoureur = () => Coureur.equipage({ coureur: "grimpeur", velo: VeloPop.fabriquer(JSON.parse(JSON.stringify(VeloPop.FICHE_DEFAUT))), habits: false })
+  .then(e => { Figurine.habiller(e, JSON.parse(JSON.stringify(Figurine.FICHE_DEFAUT))); piece(e.groupe, "coureur"); return e; });
+unCoureur().then(async e => { HE = e;
+  for (let k = 1; k < NB_COUREURS; k++) AUTRES.push({ e: await unCoureur(), av: Math.floor(k / 2) * 8, lat: k % 2 ? .25 : LAT });
+  if (P.get("sans")) window.__montrer(P.get("sans"), false); window.__ms_pret = Math.round(performance.now()); window.__pret = "ok";
 }).catch(err => { window.__pret = "erreur : " + err; console.error(err); });
+window.__montrer = (liste, vu) => { const L = String(liste).split(","); let n = 0; for (const m of PIECES) if (L.includes(m.userData.cat) || L.includes("tout")) { m.visible = vu; n++; } return n; };
+window.__pieces = () => { const r = {}; for (const p of PIECES) { const c = p.userData.cat; r[c] = r[c] || { dessins: 0, triangles: 0 }; p.traverse(m => { const g = m.geometry; if (!g || !m.isMesh) return; r[c].dessins++; r[c].triangles += Math.round(g.index ? g.index.count / 3 : g.attributes.position.count / 3); }); } return r; };
 
 /* ---------- le déplacement : la vitesse suit la pente ; la caméra suit derrière ---------- */
 let dist = ((+(P.get("t") || 0)) % NR + NR) % NR, vit = 8.3, parcouru = 0;
@@ -1126,6 +1141,8 @@ function avancer(dt) {
   const x = p.x - p.tz * LAT, z = p.z + p.tx * LAT;
   if (HE) { HE.groupe.position.set(x, p.y + .005, z); HE.groupe.rotation.set(-pitch, cap + Math.PI / 2, 0, "YXZ");
     HE.poser(dt, { cadence: FIGE ? 0 : pente < -.035 ? 0 : (pente > .055 ? 68 : 86), vitesse: vit, pente, virage: clamp(vire * vit * .045, -.45, .45) }); }
+  for (const o of AUTRES) { const r = surRoute(dist + o.av), c2 = Math.atan2(-r.tz, r.tx); o.e.groupe.position.set(r.x - r.tz * o.lat, r.y + .005, r.z + r.tx * o.lat); o.e.groupe.rotation.set(-pitch, c2 + Math.PI / 2, 0, "YXZ");
+    o.e.poser(dt, { cadence: FIGE ? 0 : 84, vitesse: vit, pente, virage: 0 }); }
   const recul = 4.6, haut = 1.85;
   const vx = x - Math.cos(cap) * recul, vz = z + Math.sin(cap) * recul, vy = p.y + haut;
   const ax = x + Math.cos(cap) * 7, az = z - Math.sin(cap) * 7, ay = p.y + .95 + pente * 7;
@@ -1157,7 +1174,7 @@ passe.frustumCulled = false; const ecran = new THREE.Scene(); ecran.add(passe); 
 renderer.autoClear = false;
 let triangles = 0, appels = 0;
 function dessiner() {
-  renderer.setRenderTarget(rt); renderer.clear(); renderer.render(monde, camera); triangles = renderer.info.render.triangles; appels = renderer.info.render.calls;
+  renderer.setRenderTarget(rt); for (let k = 0; k < CHARGE; k++) { renderer.clear(); renderer.render(monde, camera); } triangles = renderer.info.render.triangles; appels = renderer.info.render.calls;
   renderer.setRenderTarget(null); renderer.clear(); renderer.render(ecran, camEcran);
 }
 
@@ -1166,7 +1183,8 @@ const hud = document.getElementById("hud");
 document.getElementById("suiv").onclick = ev => { ev.stopPropagation(); P.set("amb", NUM % 4 + 1); location.search = P.toString(); };
 addEventListener("pointerup", () => { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: "hide" }).catch(() => {}); });
 let last = performance.now(), prec = 0, tHud = 0; const inter = [];
-let bancT0 = 0, bancD0 = 0; const bancDebut = performance.now() + 4000;
+let bancT0 = 0, bancD0 = 0, bancDebut = performance.now() + 4000;
+window.__mesurer = (duree, attente = 1500) => { window.__banc = null; bancT0 = 0; BANC = String(duree); bancDebut = performance.now() + attente; };   // une nouvelle mesure sans recharger
 function boucle(now) {
   requestAnimationFrame(boucle);
   if (IPS < 59 && now - prec < 1000 / IPS - 4) return;
@@ -1180,11 +1198,17 @@ function boucle(now) {
     const fini = BANC === "tour" ? parcouru - bancD0 >= NR : now - bancT0 > (+BANC) * 1000;
     if (fini) { const I = window.__bancI.slice().sort((a, b) => a - b), n = I.length, moy = I.reduce((a, b) => a + b, 0) / n;
       window.__banc = { amb: NUM, ips: +(1000 / moy).toFixed(1), ms_moy: +moy.toFixed(1), p95: +I[Math.floor(n * .95)].toFixed(1), retard_pct: +(100 * I.filter(v => v > 1000 / Math.min(IPS, 58) * 1.5).length / n).toFixed(1),
-        triangles, appels, monde: [rt.width, rt.height], ecran: [renderer.domElement.width, renderer.domElement.height], images: n, duree_s: +((now - bancT0) / 1000).toFixed(1) }; } }
+        triangles, appels, charge: CHARGE, coureurs: 1 + AUTRES.length, monde: [rt.width, rt.height], ecran: [renderer.domElement.width, renderer.domElement.height], images: n, duree_s: +((now - bancT0) / 1000).toFixed(1) }; } }
   if (now - tHud > 500) { tHud = now; const m = inter.reduce((a, b) => a + b, 0) / inter.length;
     hud.innerHTML = `${A.nom} <small>· ${A.ref}</small><br><small>${(1000 / m).toFixed(0)} images/s · ${(triangles / 1000).toFixed(0)} k triangles · ${appels} dessins · ${dist.toFixed(0)} m / ${NR} m</small>`; }
 }
 window.__NR = NR; window.__tri = NB_TRI;
+/* le relevé du budget (phase 0b) : la caméra du jeu posée tous les `pas` mètres le long du parcours, une image dessinée à chaque fois ;
+   ce que la carte graphique reçoit vraiment (triangles et dessins après le tri de ce qui est hors champ). riviere/outils/budget.py le lit. */
+window.__releve = (pas = 10) => { const R = [], d0 = dist;
+  for (let s = 0; s < NR; s += pas) { dist = s; camInit = false; avancer(0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(monde, camera);
+    R.push([s, renderer.info.render.triangles, renderer.info.render.calls]); }
+  dist = d0; camInit = false; return R; };
 avancer(1 / 30); dessiner();
 requestAnimationFrame(boucle);
 </script>

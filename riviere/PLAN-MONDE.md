@@ -1,0 +1,163 @@
+# Pathetico, le nouveau monde : le plan (phase 0b, 8 décembre 2026)
+
+Kiki veut un monde beau à vélo : une belle lumière, une ambiance, une architecture variée, des grands moments, de la diversité et du
+vivant. Ce plan prend la suite des lots 3, 4 et 5 de `riviere/PLAN-PATHETICO.md` (architecture, grands moments, vie) et les remplace.
+La direction artistique est dans `riviere/MONDE-DA.md` (phase 0a, faite).
+
+Pour démarrer une phase : « Pathetico monde : phase N ». Claude relit ce fichier et `MONDE-DA.md`, propose le plan court de la phase,
+attend l'accord de Kiki, et note l'état ici à la fin. Une phase par conversation si besoin : à la fin de chaque phase, ce fichier et
+`CLAUDE.md` sont à jour, pour qu'une autre conversation reprenne sans rien perdre.
+
+## Ce qu'on garde, ce qui ne bouge pas
+- **On garde** : les routes, les trottoirs, les pistes cyclables, les chemins de terre, les embranchements, la ville libre (`zone.js`,
+  `zone_plan.js`), le lien avec le vélo (Bluetooth, câble, vitesses, banc d'essai), le menu, les records, le fantôme, le coureur et le
+  vélo des lots 2 à 2e, le vestiaire.
+- **Jamais de Pokémon à vélo.** Le rameur et le marcheur elliptique ne doivent pas casser.
+- **Plusieurs vélos** : deux vélos doivent pouvoir rouler côte à côte partout, triporteur compris ; un passage étroit reste court. Un
+  contrôle refuse un niveau qui ne respecte pas ces règles (phase 2). Le budget garde la place de 3 ou 4 cyclistes à l'écran.
+- **Le style (Kiki, 8/12)** : la fin d'après-midi est l'ambiance de référence ; le plein jour un cran moins saturé ; la brume dorée
+  rare ; la nuit de temps en temps, en ville. **Le monde reste du côté du coureur** : jamais plus réaliste que lui (tête un peu carrée,
+  mollets à facettes). Ni nuages photographiques ni eau trop parfaite.
+
+## Les règles de Kiki, pour chaque phase
+- Chaque phase est **mesurée sur le vrai vélo** (un tour complet, deux fois, machine chaude : 30 images/s tenues, moins de 1 %
+  d'images en retard) et **regardée image par image** (`riviere/outils/inspecter.py`, la douane du décor) avant de lui être montrée.
+- **La netteté passe avant la fluidité** : jamais d'effet qui clignote ou change au hasard d'une image à l'autre ; aucun sinus dans un
+  shader (la carte graphique du vélo, un Mali-G52, renvoie 0 pour un sinus d'un grand nombre).
+- **Branche à part** (`pathetico-monde`, worktree `.claude/worktrees/pathetico-monde`) ; on enregistre à la fin de chaque phase ; rien
+  en ligne ni dans `main` sans lui demander.
+- Dépôt public : jamais de donnée, de jeton, ni d'image qui ne soit pas à nous. Des références, on garde les ingrédients, jamais les
+  objets ni les images.
+
+## Ce que coûte le monde sur le vélo (phase 0b, mesuré le 8/12)
+Sur la scène d'essai de la phase 0a (`/monde/essais/`, fin d'après-midi), sur l'écran du vélo (Mali-G52, monde à 1920 × 1080).
+
+**La méthode.** Le vélo n'a pas de chronomètre de carte graphique, et ses images par seconde sont arrondies à la fréquence de son écran
+(~58 Hz : une image dure 17,2 ms, ou 34,4, jamais entre les deux). Alors on dessine le monde **10 fois par image** (`&charge=10`), caméra
+arrêtée (`&fige=1`), sans plafond (`&ips=60`), et on éteint les morceaux un par un sans recharger (`&mesure=1`, `__montrer`, `__mesurer`) ;
+ce qu'on gagne, divisé par 10, est le prix d'un morceau. Six endroits du tour (place, rue de l'escalier, quai, halage, chêne, retour),
+l'écran refroidi sous 44 °C entre deux. Essayé et refusé : chronométrer un seul dessin en relisant un pixel (31 ms au lieu de 3, et
+très bruité : entre deux dessins, la carte graphique ralentit).
+
+**Ce que coûte un dessin du monde** (ms par image, les six endroits) :
+
+| Morceau | Coût | Triangles | Dessins |
+|---|---|---|---|
+| Le terrain | 0,33 à 0,70 | 28 000 à 60 000 | 20 à 38 |
+| Les routes et la place | 0 à 0,15 | 14 000 à 47 000 | 3 à 13 |
+| Les bâtiments | 0 à 0,17 | 0 à 31 000 | 3 à 9 |
+| Le fer forgé | 0 à 0,17 | ~1 000 | 0 à 6 |
+| Les arbres | 0 à 0,39 | 8 000 à 61 000 | 2 à 19 |
+| Objets, ouvrages, eau, lointain, ciel, effets | dans le bruit (± 0,1) | | |
+| **Le cycliste** | **1,2** | 24 000 | 22 |
+| Tout le monde, cycliste compris | 2,8 à 3,9 | 119 000 à 259 000 | 66 à 128 |
+
+Ce qu'on en tire :
+- **le décor entier ne coûte que 1,5 à 2,7 ms** : la lumière cuite dans les sommets rend chaque pixel presque gratuit ;
+- **ce qui compte, c'est le nombre de dessins** (~0,02 ms chacun), presque pas le nombre de triangles (jusqu'à 330 000 mesurés) ;
+- **le cycliste est le morceau le plus cher** : 1,2 ms de carte graphique à lui seul (22 dessins, un squelette qui plie ses 24 000
+  triangles à chaque image), autant que tout le décor, **et 1,9 ms de processeur pour ses gestes** (pédalage, mains, corps : mesuré sur
+  le vélo, `avancer` passe de 2,2 ms avec 1 cycliste à 7,9 ms avec 4). Un cycliste complet = **~3 ms par image** ;
+- le reste d'une image (l'étalonnage plein écran, Chrome, le jeu) : ~13,5 ms, fixe ;
+- **la finesse coûte peu** : un monde en 1280 × 720 au lieu de 1920 × 1080 ne gagne pas de temps mesurable sur le dessin du monde, et ~2 ms
+  sur l'image entière. **On garde la pleine finesse** (la netteté d'abord, règle de Kiki) ; la richesse se paie en dessins, pas en pixels.
+- le chargement de la scène d'essai sur le vélo : 17 s, dont 5,1 s pour les nuages.
+
+**Vérifié sur de vrais tours** (deux tours complets chacun, plafond de 30) : avec 1 cycliste, 29,1 images/s, 0 à 0,1 % en retard
+(18 ms par image sans plafond) ; **avec 4 cyclistes complets, raté** : 28,3 images/s, 4,9 % puis 4,6 % d'images en retard (27 ms par
+image sans plafond, écran à 56 °C).
+
+## Le budget
+Une image du vélo = **13,5 ms fixes + 0,7 ms de fond + 0,02 ms par dessin du décor + ~2,9 ms par cycliste complet**. À 30 images/s, une
+image a 33,3 ms ; **le budget est de 25 ms écran frais**, pour encaisser la chaleur (vers 55 °C la carte graphique passe de 800 à 560 MHz)
+et une image plus lourde que les autres. Concrètement :
+- **le décor** : au plus ~300 dessins à l'écran (aujourd'hui 45 à 110) et au plus 400 000 triangles (au-delà, rien n'est mesuré). Il
+  reste beaucoup de place pour enrichir le monde, à condition de **fusionner** : un bâtiment, une rue, un bosquet = des triangles rangés
+  dans le même sac par tuile, jamais un dessin par objet ;
+- **les cyclistes** : ton coureur complet (~2,9 ms), et **chaque autre cycliste doit coûter au plus ~1,3 ms** pour que 3 ou 4 tiennent :
+  version simple dès quelques mètres (moins de dessins), gestes calculés moins souvent quand il est loin (une image sur deux ou trois),
+  pas de cinématique inverse fine au loin. C'est un travail à part entière (phase 1 pour la mesure, phase 4 pour la vie).
+
+Le chargement : **viser moins de 30 s** sur le vélo pour un niveau entier (Kiki : 30 s à 1 min, si la barre avance). Les nuages (5,1 s)
+se calculent pendant que le monde se construit, et une fois pour toutes par ambiance (gardés sur l'appareil).
+
+**L'outil qui refuse un niveau trop lourd** : `python riviere/outils/budget.py` (15 s sur le PC). Il pose la caméra du jeu tous les 10 m
+le long du parcours, dessine, lit ce que la carte graphique reçoit vraiment (triangles et dessins, après le tri de ce qui est hors
+champ : `window.__releve`), en déduit le temps sur le vélo, et refuse le niveau (code 1) au premier endroit hors budget, en disant où.
+Scène d'essai avec 1 cycliste : au pire 270 000 triangles et 93 dessins, 18,5 ms : accepté ; avec 4 cyclistes complets : ~26,5 ms,
+refusé (comme sur le vrai vélo). `--coureurs N` pour le nombre de cyclistes. Test : `tests/test_budget_monde.py`.
+
+**Refaire les mesures** quand le rendu change (shader, cycliste, étalonnage) : `&mesure=1&charge=10&fige=1&ips=60&t=<mètres>`, puis
+`__montrer("<morceau>", false); __mesurer(8)` → `window.__banc` (morceaux : terrain, route, objets, ouvrages, batiments, fer, arbres,
+eau, loin, ciel, effets, coureur) ; `&coureurs=N` ajoute des cyclistes (côte à côte, puis 8 m devant). Mettre à jour `MODELE` dans
+`budget.py` et le tableau ci-dessus.
+
+## Le choix technique (recommandé par Claude, à valider par Kiki)
+**Le monde cuit entre dans le vrai Pathetico** (et non l'inverse) : on garde tout ce qui décide *où* sont les choses, on change *comment*
+elles sont dessinées. Pourquoi : la ville libre (`zone.js`, `zone_plan.js`), la piste, le décor posé par règles, le menu, les records,
+le fantôme, le vélo et ses capteurs sont déjà là et marchent ; Kiki veut les garder. Une deuxième page de jeu (comme Échappée Belle) les
+referait en double et finirait mise de côté.
+
+Ce qui change, seulement à vélo d'abord (un interrupteur `CUIT` dans `moteur/depart.js`, `?cuit=0|1` pour comparer) :
+1. **La lumière cuite dans les sommets**, à la construction (comme la scène d'essai) : chaque `Forme` (forme.js) a déjà, par sommet, sa
+   position, sa normale et sa couleur ; à la fin d'une forme, la couleur reçoit le ciel, le sol, le soleil, l'ombre des creux et
+   l'**ombre portée** (une grille d'occupation au mètre, trois rayons vers le soleil). Le sol de la ville (`zone_dessin.js`) et le
+   terrain (`terrain.js`) pareil, avec des sommets au mètre près des bâtiments (ombres nettes).
+2. **Une étape de plus au chargement**, avant le terrain : la grille d'occupation, remplie d'après ce que la ville a posé
+   (`remplirZone` connaît déjà la place, la taille et la hauteur de chaque maison, mur, arbre). Le sol peut alors recevoir l'ombre des
+   maisons avant qu'elles ne soient dessinées.
+3. **Un matériau unique pour le monde** (`MAT_CUIT` : la couleur et la brume calculées par sommet ; le pixel ne fait qu'une lecture)
+   à la place de `MAT_MONDE` (motifs et lumière par pixel) ; le contour, la passe du héros net et le monde en 540 deviennent inutiles à
+   vélo (tout est à pleine finesse) ; l'étalonnage de la scène d'essai en fin d'image.
+4. **Le ciel, l'eau, les effets de la scène d'essai** (ciel peint une fois avec ses nuages, eau sans sinus, halos et reflets de nuit,
+   éclat du soleil) remplacent ceux d'`ambiance.js` à vélo ; les ambiances suivent le choix de Kiki (fin d'après-midi par défaut).
+5. **Le kit du nouveau monde** : de nouvelles recettes dans `contenu/objets/` (façades à galeries, boutiques, église, pont de pierre,
+   quai, bateau…), faites en `Forme` et rangées dans les sacs par tuile (un dessin par tuile et par matériau, jamais un par objet).
+6. **Le cycliste** est éclairé comme le monde (même soleil, même ambiance). **Les autres cyclistes** coûtent au plus ~1,3 ms chacun :
+   version simple (`figurineLoin` existe déjà dans Pathetico) et gestes calculés moins souvent quand ils sont loin.
+
+Le rameur et le marcheur elliptique ne passent pas par `CUIT` : rien ne change pour eux (contrôlé par images avant / après, et
+`__empreinteMonde`). Ils pourront l'adopter plus tard (le lot 8 de `PLAN-PATHETICO.md`).
+
+Le risque principal : **le temps de chargement** (la cuisson des ombres est un calcul par sommet ; aujourd'hui Pathetico met 47 à 54 s
+sur le vélo). La phase 1 le mesure dès le début ; si besoin, la grille d'ombre se calcule par tuile pendant qu'on roule déjà (comme les
+tronçons), ou à plus gros grain au loin.
+
+## Les phases
+### Phase 0a — La direction artistique sur images (faite le 7-8/12)
+Voir `MONDE-DA.md`. Kiki a choisi la fin d'après-midi.
+
+### Phase 0b — La mesure, le budget, l'outil, le choix technique (faite le 8/12)
+Ce fichier (« Ce que coûte le monde », « Le budget », « Le choix technique »), `riviere/outils/budget.py`, `tests/test_budget_monde.py`,
+les mesures de `/monde/essais/` (`&mesure=1`, `&charge=N`, `&coureurs=N`, `__montrer`, `__mesurer`, `__releve`, `__pieces`).
+
+### Phase 1 — Les 500 m parfaits (Opus 5.5, effort très élevé)
+Dans le vrai Pathetico, à vélo : l'interrupteur `CUIT` et ses six points ci-dessus, sur **un circuit de 500 m** dessiné pour l'occasion
+(`outils/zones/`, par `zone.py`) : un bout de ville (la place, une rue, le quai), un pont, un bout de campagne. But : aussi beau que la
+scène d'essai, mais dans le jeu, avec le menu, les records, le fantôme, le vélo relié.
+- `budget.py` passe sur le vrai jeu (le même `window.__releve` dans Pathetico) ;
+- **les autres cyclistes à ~1,3 ms** (version simple, gestes moins souvent au loin), mesurés sur le vélo avec 3 cyclistes autour de toi :
+  sans ça, deux vélos côte à côte ne tiennent pas dans le budget ;
+- **l'essai de style demandé par Kiki** : nuages et eau « en aplats » (2 ou 3 tons nets, bords francs), à côté de la version actuelle,
+  sur images, pour qu'il choisisse ;
+- le temps de chargement mesuré sur le vélo, étape par étape ;
+- avant de montrer : un tour complet deux fois sur le vélo, machine chaude (30 images/s, < 1 % en retard), `inspecter.py`, la douane.
+
+### Phase 2 — Le kit et les grands moments, avec une vitrine (Opus 5.5, effort très élevé)
+Les pièces d'architecture (styles de ville : le bourg de pierre, les galeries en fer, le port…), les lieux qui font une ville (place,
+marché, église, café, pont), la campagne (champs, haies, vergers, ferme, grand arbre), et les grands moments (le belvédère, l'escalier,
+le pont, le quai et son bateau, la descente vers la rivière…), chacun passé à la douane et au budget. **Le contrôle « deux de front »** :
+partout la place de deux vélos côte à côte (triporteur compris), un passage étroit reste court, sinon le niveau est refusé. Une vitrine :
+un circuit qui montre tout le kit.
+
+### Phase 3 — Le niveau entier, 3 à 5 km
+Un vrai parcours varié, puis le générateur (« Créer un circuit », le circuit du jour) qui pioche dans le kit, refusé s'il sort du budget.
+
+### Phase 4 — La vie
+Des habitants, d'autres cyclistes, des bêtes, ce qui roule, ce qui bouge (fumée, drapeaux, linge, fontaines), dans la même langue que
+le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : versions simples au loin).
+
+## État
+- 7-8/12 : phase 0a faite (`MONDE-DA.md`) ; Kiki choisit la fin d'après-midi ; règle « le monde reste du côté du coureur ».
+- 8/12 : phase 0b faite (mesures, budget, `budget.py`, choix technique). **En attente : l'accord de Kiki sur le choix technique**, puis
+  « Pathetico monde : phase 1 ». Branche `pathetico-monde`, pas dans `main`, rien en ligne.

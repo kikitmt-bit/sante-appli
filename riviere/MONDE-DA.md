@@ -108,14 +108,18 @@ Il juge l'ambiance générale (couleurs, ombres, lumière, reflets), pas l'archi
   sur le PC). À alléger en phase 0b : le faire pendant que le monde se construit, à plus basse finesse pour la couche haute (elle
   est floue de toute façon), ou une fois pour toutes par jour d'ambiance. Planche : `riviere/outils/planches/monde-0a-nuages.jpg`.
 
+**Règle de style (Kiki, 8/12) : le monde reste du côté du coureur.** Nuages validés « pour l'instant », mais il craint qu'ils
+soient trop réalistes : le coureur a une tête un peu carrée et des mollets à facettes, les graphismes resteront simples ; des vrais
+nuages et une eau trop parfaite créeraient un décalage (« la DA actuelle de Pathetico est plus cohérente »). Donc : jamais plus réaliste
+que le coureur ; à essayer en phase 1, à côté de la version actuelle : nuages et eau « en aplats » (2 ou 3 tons nets, bords francs).
+
 Pour la suite : toute ambiance nouvelle part de la fin d'après-midi (saturation 1,15, soleil doré à ~18°, ombres bleutées) ; une
 heure plus franche ou plus dorée ne s'en écarte que d'un cran.
 
-## Ce qui reste pour la phase 0b
-- le budget par tuile (triangles, dessins), mesuré sur ces scènes, et l'outil qui refuse un niveau hors budget ;
-- finesse contre richesse : ce qu'on gagne à baisser la finesse, ce qu'on peut ajouter à la place ;
-- le choix technique, puis `riviere/PLAN-MONDE.md`.
+## La phase 0b (faite le 8/12)
+Le budget, l'outil qui refuse un niveau trop lourd (`riviere/outils/budget.py`), la finesse contre la richesse et le choix technique
+sont dans `riviere/PLAN-MONDE.md`.
 
 ## État
 - 7/12 : phase 0a, les quatre scènes faites, contrôlées sur le PC, mesurées sur le vélo (voir le tableau).
-- 8/12 : Kiki choisit la fin d'après-midi ; nuages refaits (voir plus haut). Prochaine étape : la phase 0b. Branche `pathetico-monde` (worktree `.claude/worktrees/pathetico-monde`), pas dans `main`, rien en ligne.
+- 8/12 : Kiki choisit la fin d'après-midi ; nuages refaits (voir plus haut). Phase 0b faite le même jour : voir `PLAN-MONDE.md`. Branche `pathetico-monde` (worktree `.claude/worktrees/pathetico-monde`), pas dans `main`, rien en ligne.
