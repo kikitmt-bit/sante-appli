@@ -358,6 +358,15 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
     eau_bruit=calcul&ombre_tri=0`, écran à 47 °C) puis après (51 °C : désavantagé) : place 39,3 → 42,8 images/s, quai 37,4 → 39,6, **halage
     30,9 → 37,5, pont de bois 30,3 → 37,3**. **La marge visée (~36 sans plafond) est atteinte partout** ; images en retard au 9e décile :
     51-69 ms → 34-52 ms. Reste à le vérifier en roulant (un tour entier, étape 8) et à proposer l'essai en roulant à Kiki (point 3).
-  - **3) proposé à Kiki** : pour essayer « Le tour du bourg » en roulant, une adresse d'essai à part sur Cloudflare (l'aperçu gratuit de
+  - **3) l'essai en roulant, préparé (9/12, Kiki : « Oui, prépare-le »)** : pour essayer « Le tour du bourg » en roulant, une adresse d'essai à part sur Cloudflare (l'aperçu gratuit de
     la branche, protégé par la même connexion), une tuile dans le Menu perso ; le vrai Pathetico ne change pas. À faire seulement avec son
     accord (rien en ligne sans lui).
+    Fait : `python riviere/outils/pathetico.py --monde <dist>/monde` fabrique la page du vélo de cette branche (« Le tour du bourg »,
+    toujours au départ : `force`, le circuit choisi au menu n'est jamais gardé, sinon il passerait au vrai Pathetico, même adresse) avec son
+    sol pré-calculé (`preparer_sols.cjs` lit la version de la page du vélo et prend les fichiers de `moteur_velo/`) ; vérifiée sur le PC
+    (`pathetico_essai.py`, `/monde/?machine=velo&leger=1` : le sol arrive de `/monde/sols/`, le vrai Pathetico garde son circuit). Côté
+    `main`, prêt sur la branche locale `monde-essai-main` (worktree `.claude/worktrees/monde-essai-main`, rien d'envoyé) : la tâche
+    `pathetico.yml` fabrique `/monde/` depuis `origin/pathetico-monde` (sans jamais bloquer la publication ; republier :
+    `gh workflow run pathetico.yml --ref main`), tuile « Tour du bourg (essai) » du Menu perso
+    (`https://pathetico.pages.dev/monde/?machine=velo&cable=1&menu_perso=1`), appli fabriquée. **Reste, avec l'accord de Kiki** : envoyer la
+    branche et `main`, puis installer le Menu perso sur le vélo (vélo libre).
