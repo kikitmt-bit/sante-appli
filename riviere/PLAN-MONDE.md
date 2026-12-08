@@ -163,7 +163,10 @@ recalculées 30 fois par seconde.)
 4. le ciel, l'eau, l'étalonnage et les effets de `/monde/essais/` dans la page du vélo, fin d'après-midi par défaut, version choisie ;
 5. le circuit de 500 m (outil de la ville libre, sur le modèle de `outils/zones/velo_quais.py`) : la place et son marché, la rue qui
    descend et l'escalier, le quai et ses façades, le pont de pierre, un bout de chemin au bord de l'eau et de campagne ; deux de front ;
-6. les premières recettes du kit (façades à galeries, boutiques, quai, pont de pierre, platanes, réverbères, escalier) ;
+6. les premières recettes du kit (façades à galeries, boutiques, quai, pont de pierre, platanes, réverbères, escalier) ; **et les matières du sol « en aplats »** (Kiki, 8/12, après
+   avoir choisi les nuages et l'eau en aplats : « pour les textures de la route, du trottoir, surtout de l'herbe, à voir pour rendre le
+   truc beaucoup moins lisse ») : 2 ou 3 tons nets par matière, bords francs lissés sur un pixel, rien qui scintille au loin, à lui
+   montrer sur images avant de les garder ;
 7. les autres cyclistes à ~1,3 ms (version simple au loin, gestes moins souvent) : **but chiffré : toi + 3 cyclistes autour, 30
    images/s tenues et < 1 % en retard sur un tour chaud** ;
 8. `budget.py` sur le vrai jeu, deux tours chauds sur le vélo, `inspecter.py`, la douane, puis seulement montrer à Kiki.
@@ -240,3 +243,10 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
   de plus par image là où elle remplit l'écran (vue face au soleil, sans plafond, 20 s : 40,9 → 37,9 images/s ; sans conséquence à
   30 images/s, il reste ~10 ms de marge). **Arrêt : Kiki choisit**
   (A, B, ou les nuages de l'un et l'eau de l'autre) ; ensuite l'étape 4 branche la version choisie dans la page du vélo.
+- 8/12 (phase 1) : **Kiki choisit B** (nuages et eau en aplats ; plus tard les matières du sol aussi, étape 6). **Étape 4 branchée, pas finie** :
+  ciel peint une fois (nuages en aplats calculés dans un fil à part), couronnes de relief, lueur dorée vers le soleil dans la brume, éclat
+  du soleil, étalonnage de l'essai (`?etal=0` pour comparer), eau en aplats (`moteur_velo/eau.js`), ambiance fixée à la fin d'après-midi
+  (`moteur_velo/ambiance.js`). Vu sur le PC (aucune erreur). Chargement sur le vélo : 34,1 s ensuite (comme avant : les nuages, 7 s dans
+  leur fil, ralentissent le terrain de ~2 s), 68,6 s le premier après le changement de page (le même cas inexpliqué qu'avant). **Reste** :
+  la fluidité au bois avec et sans étalonnage et les images sur l'écran du vélo (mesure interrompue par la limite d'utilisation), les tests,
+  l'herbe très saturée à revoir ; puis les étapes 5 à 8.

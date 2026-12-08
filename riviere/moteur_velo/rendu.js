@@ -12,6 +12,14 @@ let HAUT = 432;
 const CUIT = (() => { const s = (PARAMS.get("soleil") || "").split(",").map(Number), az = (isFinite(s[0]) && s[0] ? s[0] : 32) * Math.PI / 180, el = (isFinite(s[1]) && s[1] ? s[1] : 18) * Math.PI / 180;
   return {actif: PARAMS.get("cuit") !== "0", sol: new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), -Math.cos(el) * Math.sin(az)).normalize(),
     soleil: hex("#FFD99A"), soleilK: 1.12, ciel: hex("#8AACE6"), rebond: hex("#9A7A5A"), cielK: .66, expo: +(PARAMS.get("expo") || 1.15)}; })();
+/* (8/12, Pathetico monde, phase 1, étape 4) LE GRAND AIR de la scène d'essai (monde/essais/, ambiance 2, « fin d'après-midi »), avec la lumière cuite :
+   le ciel en dégradé, les nuages en aplats (choisis par Kiki le 8/12 : « un vrai caractère, une vraie identité au jeu »), trois couronnes de collines
+   au loin, la brume dorée du côté du soleil, l'eau en aplats (moteur_velo/eau.js), l'éclat du soleil, puis l'étalonnage de toute l'image (une passe :
+   ?etal=0 pour l'enlever et mesurer). L'heure et le temps du menu ne changent rien tant que la lumière est cuite (moteur_velo/ambiance.js). */
+const GA = CUIT.actif ? {ciel: [hex("#1A49AE"), hex("#D8EEF7")], brume: hex("#C9DEEC"), lueur: .75, graine: 9,
+  nuages: {couv: .5, tours: 1.25, lit: hex("#FFF4DE"), ombre: hex("#8395C8"), bord: hex("#FFC37A"), elmax: 42},
+  eau: [hex("#18589A"), hex("#96CCEA")], couronnes: [hex("#5D7DA8"), hex("#7A97BF"), hex("#A3B9D8")],
+  etal: PARAMS.get("etal") === "0" ? null : {gain: [1.05, 1.0, .96], lift: [0, .01, .04], sat: 1.15, vig: .42, ombre: [-.03, .0, .055], lumiere: [.05, .02, -.03]}} : null;
 const FINESSE = {cran: 0};   // crans de finesse retirés parce que la machine peine (jeu.js). (1/12, étape 4 du vélo) l'écran léger part lui aussi de la pleine finesse : 540 pixels de haut en plein écran sur le vélo (360 avant, avec le héros à 720 ; maintenant le héros est à 1080, le monde à ×2 exact) ; un cran de moins = 360
 function tailleImage() {
   const dpr = devicePixelRatio || 1, w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), asp = clamp(w / h, .4, 2.6), court = Math.min(w, h) * dpr;
@@ -26,13 +34,16 @@ const canvas = $("c"), renderer = new THREE.WebGLRenderer({canvas, antialias: fa
 renderer.setPixelRatio(1); renderer.info.autoReset = false;
 if (LEGER) renderer.debug.checkShaderErrors = false;   // (1/12) l'écran léger : la vérification de chaque shader forçait la carte graphique à finir de le préparer tout de suite (~1 s au chargement sur le vélo)
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1.6, .5, 420);   // au-delà de la brume, rien n'est dessiné
-const BRUME = hex(BIOME.brume), B0 = 60, B1 = 400;
+const BRUME = GA ? GA.brume : hex(BIOME.brume), B0 = 60, B1 = 400;
 scene.fog = new THREE.Fog(new THREE.Color(...BRUME), B0, B1);   // pour les sprites ; le reste a sa brume dans son matériau
 const SOLEIL = CUIT.actif ? CUIT.sol.clone() : new THREE.Vector3(.42, .76, .5).normalize();
 const VISION = {b0: B0, b1: B1};   // jusqu'où on voit : jeu.js la réduit si la machine peine, ambiance.js y ajoute la brume du temps qu'il fait
 // Les réglages partagés par TOUS les matériaux. ambiance.js les fait vivre : l'heure (uTeinte, uNuit), le temps (uPluie, uNeige, la brume), le lieu (uSombre).
 const COMMUNS = {uBrume: {value: new THREE.Vector3(...BRUME)}, uB0: {value: B0}, uB1: {value: B1}, uSombre: {value: 1}, uT: {value: 0}, uTeinte: {value: new THREE.Vector3(1, 1, 1)},
-  uNuit: {value: 0}, uPluie: {value: 0}, uNeige: {value: 0}, uLueur: {value: new THREE.Vector3(1, .92, .6)}};
+  uNuit: {value: 0}, uPluie: {value: 0}, uNeige: {value: 0}, uLueur: {value: new THREE.Vector3(1, .92, .6)},
+  uSolB: {value: SOLEIL}, uLueurB: {value: new THREE.Vector3(...CUIT.soleil)}, uLK: {value: GA ? GA.lueur : 0}};   // (grand air) la brume dorée du côté du soleil : BRUME_DIR_GLSL
+/* (grand air) la couleur de la brume dans une direction : dorée vers le soleil (comme brumer() de la scène d'essai) */
+const BRUME_DIR_GLSL = "vec3 brumeDir(vec3 d) { float g = pow(max(dot(normalize(d), uSolB), 0.), 5.) * uLK; return mix(uBrume, uLueurB, min(g, 1.)); }";
 const TEINTES = [];   // les matériaux simples (sprites, panneaux) : ambiance.js leur donne la teinte de l'heure
 
 /* le motif de pixels : rouge = touffes (sols), vert = strates (parois), bleu = pavés */
@@ -161,9 +172,116 @@ function lumieresProches() {
     const [, l, f, r] = e, k = (l.toujours ? .55 : .5) * f; U.uLp.value[i].set(l.x, l.y, l.z, r); U.uLc.value[i].set(l.c[0] * k, l.c[1] * k, l.c[2] * k); }
 }
 
-/* ---- le ciel : un anneau qui fait tout le tour. Le dégradé, le soleil, la lune et les étoiles sont calculés (ils suivent l'heure) ;
-   les montagnes et les nuages sont peints une fois (les nuages défilent avec le vent) ---- */
-const CIEL = (() => { const W = 2048, H = 512, HOR = Math.round(H * .952), T2 = Math.PI * 2;
+/* ---- (grand air) le ciel de la scène d'essai : un dégradé, le soleil, des nuages en aplats peints une fois dans une grande image, trois couronnes
+   de collines au loin, l'éclat du soleil. Aucun sinus, rien qui bouge au hasard. Les nuages se calculent dans un fil à part (un Worker : ~6 s sur
+   le vélo, pendant que le monde se construit), puis apparaissent en fondu ; sans Worker, d'un coup sur le fil principal. ---- */
+function bruitsGA(graine) {   // le hasard de la scène d'essai (sans sinus) : le même bruit, la même graine, donc les mêmes nuages
+  const h2 = (x, y) => { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(graine, 2246822519)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const bruit = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const a = h2(xi, yi), b = h2(xi + 1, yi), c = h2(xi, yi + 1), d = h2(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+  const fbm = (x, y, o = 4) => { let s = 0, a = .5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * bruit(x * f + i * 17.3, y * f - i * 9.1); n += a; a *= .5; f *= 2.03; } return s / n; };
+  return {bruit, fbm};
+}
+/* les nuages en aplats (monde/essais/, &nuages=aplats), point par point : la couche vue d'en dessous (un bord franc, trois tons : l'ombre, le corps,
+   le liseré doré côté soleil) et les cumulus de l'horizon (le ventre dans l'ombre, le corps, le haut au soleil). Les lignes vont de l'horizon (0) vers
+   le haut ; couleurs prémultipliées par la transparence (pas de liseré sombre au bord quand l'image est lissée). Sans rien d'extérieur : elle tourne
+   telle quelle dans le Worker. */
+function nuagesGA(o) {
+  const {bruit, fbm} = o.bruits(o.graine), CW = o.w, CH = o.h, ELMAX = o.elmax * Math.PI / 180, px = new Uint8Array(CW * CH * 4);
+  const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const hor = o.hor, lit = o.lit, omb = o.ombre, bordC = o.bord, sAz = o.sAz, sEl = o.sEl, sDx = Math.cos(sAz), sDz = Math.sin(sAz), couv = o.couv, tours = o.tours;
+  const S0 = o.graine * 13.7, AMAS = new Float32Array(CW), BASE = new Float32Array(CW);
+  for (let i = 0; i < CW; i++) { const a2 = (i + .5) / CW * 2 * Math.PI, c2 = Math.cos(a2), s2 = Math.sin(a2); AMAS[i] = Math.pow(Math.max(0, fbm(c2 * 1.25 + S0, s2 * 1.25 + 3.3, 3) - .44) * 4.4, 1.5); BASE[i] = 4.2 + 2.2 * bruit(c2 * 5 + 40, s2 * 5); }
+  for (let j = 0; j < CH; j++) {
+    const el = (j + .5) / CH * ELMAX, eD = el * 180 / Math.PI, te = Math.tan(Math.max(el, .004)), voile = sst(14, .5, eD) * .78;   // la brume de l'horizon
+    for (let i = 0; i < CW; i++) {
+      const az = (i + .5) / CW * 2 * Math.PI, ca = Math.cos(az), sa = Math.sin(az);
+      const prox = Math.max(0, Math.cos(az - sAz)) * Math.max(0, 1 - Math.abs(el - sEl) * 1.6);   // près du soleil
+      let r = 0, g = 0, b = 0, a = 0;
+      if (eD > 1.2) {   // 1. la couche vue d'en dessous
+        const d = 1 / te, X = d * ca * 1.15 + S0, Z = d * sa * 1.15, n = fbm(X, Z, 3), dA = sst(couv + .045, couv + .06, n) * sst(2.5, 11, eD);
+        if (dA > .002) {
+          const n2 = fbm(X + sDx * .09, Z + sDz * .09, 3), l = .55 + (n - n2) * 5.5;
+          let c = mixc(mixc(omb, lit, .5), lit, sst(.47, .53, l));
+          c = mixc(c, mixc(lit, bordC, .5), sst(couv + .08, couv + .07, n) * sst(.47, .53, l + prox * .3) * (.45 + .55 * prox));
+          c = mixc(c, hor, voile * .8); r = c[0]; g = c[1]; b = c[2]; a = dA * (1 - voile * .4);
+        }
+      }
+      if (eD < 34) {   // 2. les cumulus de l'horizon
+        const haut = AMAS[i] * 13 * tours;
+        if (haut > .4) {
+          const base = BASE[i], q1 = fbm(ca * 9 + eD * .18 + 11, sa * 9 - eD * .12, 2), q2 = bruit(ca * 26 + eD * .5 + 3, sa * 26 - eD * .4);
+          const bord = base + haut * (.55 + .45 * (1 - Math.abs(2 * q1 - 1))) + (1 - Math.abs(2 * q2 - 1)) * Math.min(2.2, haut * .35) - Math.min(1.5, haut * .2);
+          const dedans = sst(base - .02, base + .04, eD) * sst(bord + .05, bord - .05, eD);
+          if (dedans > .002) {
+            const t = clamp((eD - base) / Math.max(.5, bord - base), 0, 1), bou = fbm(ca * 30 + eD * .6, sa * 30 - eD * .5, 3), cote = Math.cos(az - sAz) * .5 + .5;
+            const lu = clamp(clamp(.15 + .75 * Math.pow(t, .8) * (.75 + .5 * cote) + (bou - .5) * .55, 0, 1) - (bou - .5) * .35, 0, 1);
+            let c = mixc(mixc(omb, lit, .32), mixc(omb, lit, .72), sst(.38, .42, lu)); c = mixc(c, lit, sst(.7, .74, lu));
+            c = mixc(c, mixc(lit, bordC, .55), sst(.6, .68, sst(.7, .2, bord - eD) * (.2 + .8 * cote)) * .9 + prox * .12);
+            c = mixc(c, hor, voile * (1 - t * .35));
+            const aa = dedans * (1 - voile * .25), an = aa + a * (1 - aa);
+            r = (c[0] * aa + r * a * (1 - aa)) / an; g = (c[1] * aa + g * a * (1 - aa)) / an; b = (c[2] * aa + b * a * (1 - aa)) / an; a = an;
+          }
+        }
+      }
+      const k = (j * CW + i) * 4, A = clamp(a, 0, 1);
+      px[k] = clamp(r, 0, 1) * A * 255; px[k + 1] = clamp(g, 0, 1) * A * 255; px[k + 2] = clamp(b, 0, 1) * A * 255; px[k + 3] = A * 255;
+    }
+  }
+  return px;
+}
+function cielGrandAir() {
+  const U = {uH: {value: new THREE.Vector3(...GA.ciel[0])}, uB: {value: new THREE.Vector3(...GA.ciel[1])}, uS: COMMUNS.uLueurB, uSolB: COMMUNS.uSolB, uK: {value: GA.lueur}, uBr: COMMUNS.uBrume,
+    uN: {value: new THREE.DataTexture(new Uint8Array(4), 1, 1)}, uEl: {value: GA.nuages.elmax * Math.PI / 180}, uNa: {value: 0},
+    uHaut: {value: new THREE.Vector3()}, uBas: {value: new THREE.Vector3()}, uGris: {value: new THREE.Vector3()}, uCouvert: {value: 0}, uSolC: {value: new THREE.Vector3(...CUIT.soleil)}};   // (les cinq derniers : pour qui lirait encore l'ancien ciel)
+  const mat = new THREE.ShaderMaterial({uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: false,
+    vertexShader: "varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+    fragmentShader: `precision highp float; uniform vec3 uH, uB, uS, uSolB, uBr; uniform float uK, uEl, uNa; uniform sampler2D uN; varying vec3 vD;
+      void main() { vec3 d = normalize(vD); float y = d.y;
+        vec3 c = mix(uB, uH, smoothstep(0., .62, y)); c = mix(c, uBr, smoothstep(.07, -.03, y));
+        float s = max(dot(d, uSolB), 0.);
+        c += uS * (pow(s, 8.) * .3 * uK + pow(s, 120.) * .55 + smoothstep(.99955, .9997, s) * 1.6);
+        vec2 uv = vec2(fract(atan(-d.z, d.x) / 6.2831853), asin(clamp(y, -1., 1.)) / uEl);
+        if (uv.y > 0. && uv.y < 1.) { vec4 n = texture2D(uN, uv); float k = smoothstep(0., .04, uv.y) * smoothstep(1., .9, uv.y) * uNa; c = c * (1. - n.a * k) + n.rgb * k; }
+        gl_FragColor = vec4(c, 1.); }`});
+  const m = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), mat); m.frustumCulled = false; m.renderOrder = -1;
+  const sc = new THREE.Scene(), loin = new THREE.Group(), couronnes = new THREE.Group(); sc.add(m); sc.add(couronnes); sc.add(loin);
+  // les trois couronnes de collines, de plus en plus pâles ; leur pied se fond dans la brume (là où le monde s'arrête, il n'y a plus que la brume)
+  const {fbm} = bruitsGA(GA.graine), sol = SOLEIL, matC = new THREE.ShaderMaterial({uniforms: {uBrume: COMMUNS.uBrume, uSolB: COMMUNS.uSolB, uLueurB: COMMUNS.uLueurB, uLK: COMMUNS.uLK},
+    vertexShader: `attribute vec3 teinte; attribute float aBas; uniform vec3 uBrume, uSolB, uLueurB; uniform float uLK; varying vec3 vC; ${BRUME_DIR_GLSL}
+      void main() { vec4 w = modelMatrix * vec4(position, 1.); vec3 d = w.xyz - cameraPosition; float f = 1. - exp(-length(d) * .000153);
+        vC = mix(teinte, brumeDir(d), max(f, aBas)); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: "precision mediump float; varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.); }"});
+  GA.couronnes.forEach((base, k) => { const R = [1700, 2500, 3600][k], haut = [120, 240, 420][k], pos = [], col = [], bas = [], N = 300;
+    for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), crete = Math.pow(fbm(x * 1.7 + k * 5, z * 1.7 + k * 3.3, 4), 1.5) * 2.1;
+      pos.push(x * R, 20 + haut * crete, z * R, x * R, -60, z * R);
+      const ch = base.map((v, q) => { const b = v + (1 - v) * .06 * (2 - k); return b + (CUIT.soleil[q] - b) * Math.max(0, x * sol.x + z * sol.z) * GA.lueur * .22; });
+      col.push(...ch, ...ch); bas.push(0, 1); }
+    const idx = []; for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(col, 3)); g.setAttribute("aBas", new THREE.Float32BufferAttribute(bas, 1)); g.setIndex(idx);
+    const c = new THREE.Mesh(g, matC); c.frustumCulled = false; couronnes.add(c); });
+  // l'éclat du soleil : une étoile douce (le monde, dessiné par-dessus, la cache quand quelque chose passe devant)
+  const flare = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({uniforms: {uS: COMMUNS.uLueurB}, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false,
+    vertexShader: "varying vec2 vU; void main() { vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+    fragmentShader: `precision mediump float; uniform vec3 uS; varying vec2 vU; void main() { float r = length(vU), ax = abs(vU.x), ay = abs(vU.y);
+      float star = max(smoothstep(.035, 0., ay) * (1. - ax), smoothstep(.035, 0., ax) * (1. - ay)) * .55 + max(smoothstep(.02, 0., abs(vU.x - vU.y) * .7), smoothstep(.02, 0., abs(vU.x + vU.y) * .7)) * (1. - r) * .25;
+      float g = pow(max(1. - r, 0.), 3.) * .6; gl_FragColor = vec4(uS * (star * (1. - r) + g), 1.); }`}));
+  flare.position.copy(sol).multiplyScalar(2900); flare.lookAt(0, 0, 0); flare.scale.setScalar(990); flare.renderOrder = 4; flare.frustumCulled = false; sc.add(flare);
+  // les nuages : dans un Worker si possible
+  const NW = 4096, NH = 768, o = {w: NW, h: NH, elmax: GA.nuages.elmax, graine: GA.graine, hor: GA.ciel[1], lit: GA.nuages.lit, ombre: GA.nuages.ombre, bord: GA.nuages.bord,
+    couv: GA.nuages.couv, tours: GA.nuages.tours, sAz: Math.atan2(-sol.z, sol.x), sEl: Math.asin(sol.y)}, t0 = performance.now();
+  const poser = px => { const t = new THREE.DataTexture(px, NW, NH, THREE.RGBAFormat); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
+    U.uN.value = t; CIEL_GA.ms = Math.round(performance.now() - t0); CIEL_GA.pret = performance.now(); };
+  const surPlace = () => poser(nuagesGA(Object.assign({bruits: bruitsGA}, o)));
+  try { const w = new Worker(URL.createObjectURL(new Blob([`const bruitsGA = ${bruitsGA.toString()};\nconst nuagesGA = ${nuagesGA.toString()};\nonmessage = e => { const px = nuagesGA(Object.assign({bruits: bruitsGA}, e.data)); postMessage(px, [px.buffer]); };`], {type: "text/javascript"})));
+    w.onmessage = e => { poser(e.data); w.terminate(); }; w.onerror = () => { w.terminate(); surPlace(); }; w.postMessage(o); }
+  catch (e) { surPlace(); }
+  renderer.setClearColor(new THREE.Color(...GA.ciel[0]));
+  return {m, U, loin, couronnes, flare, y: 0, scene: sc, cam: new THREE.PerspectiveCamera(52, 1.6, 10, 4000), jour: {haut: GA.ciel[0], bas: GA.ciel[1]}, animes: [], centre: true};
+}
+const CIEL_GA = {ms: null, pret: 0, base: (() => { let b = Infinity; const Y = (typeof PISTE !== "undefined" && PISTE.Y) || []; for (let i = 0; i < Y.length; i++) if (Y[i] < b) b = Y[i]; return isFinite(b) ? b : 0; })()};   // (grand air) le temps de calcul des nuages, le moment où ils sont arrivés (le fondu en part), la hauteur du pied des couronnes
+const CIEL = GA ? cielGrandAir() : (() => { const W = 2048, H = 512, HOR = Math.round(H * .952), T2 = Math.PI * 2;
   const peindre = dessin => { const c = toile(W, H), x = c.getContext("2d"), im = x.createImageData(W, H), d = im.data;
     dessin((X, Y, col) => { if (Y < 0 || Y >= H) return; const k = (Y * W + ((X % W) + W) % W) * 4; d[k] = col[0] * 255; d[k + 1] = col[1] * 255; d[k + 2] = col[2] * 255; d[k + 3] = 255; });
     x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; };
@@ -322,13 +440,24 @@ if (NET.actif) {
 const QUAD = new THREE.PlaneGeometry(2, 2);
 POST.scene.add(new THREE.Mesh(QUAD, POST.mat));
 if (POST.petit) { POST.scenePetit = new THREE.Scene(); POST.scenePetit.add(new THREE.Mesh(QUAD, POST.petit)); POST.sceneCopie = new THREE.Scene(); POST.sceneCopie.add(new THREE.Mesh(QUAD, POST.copie)); }
+/* (grand air) l'étalonnage de toute l'image, celui de la scène d'essai (gain, relevé des noirs, saturation, ombres bleutées, lumières dorées, vignette) :
+   le monde, le ciel et le coureur sont dessinés dans une image à la finesse de l'écran, puis recopiés à l'écran par cette passe. ?etal=0 : sans elle. */
+const GRADE = GA && GA.etal ? (() => { const E = GA.etal, v = a => ({value: new THREE.Vector3(...a)});
+  const rt = new THREE.WebGLRenderTarget(16, 16, {minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: false});
+  const mat = new THREE.ShaderMaterial({depthTest: false, depthWrite: false, uniforms: {t: {value: rt.texture}, uG: v(E.gain), uL: v(E.lift), uSat: {value: E.sat}, uV: {value: E.vig}, uO: v(E.ombre), uLu: v(E.lumiere)},
+    vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0., 1.); }",
+    fragmentShader: `precision mediump float; uniform sampler2D t; uniform vec3 uG, uL, uO, uLu; uniform float uSat, uV; varying vec2 vU;
+      void main() { vec3 c = texture2D(t, vU).rgb; float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, uSat);
+        c = c * uG + uL * (1. - c); c += uO * (1. - smoothstep(.0, .55, l)) + uLu * smoothstep(.45, 1., l);
+        vec2 q = vU - .5; c *= 1. - uV * dot(q, q); gl_FragColor = vec4(c, 1.); }`});
+  const sc = new THREE.Scene(), m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); m.frustumCulled = false; sc.add(m); return {rt, sc}; })() : null;
 let cible2 = null;   // le contour à la finesse du monde, avant d'être agrandi (le héros net seulement)
 function tailleEcran() {
   const [W, H, asp] = tailleImage(); HAUT = H; PANACHE_U.uHpx.value = H; NET.w = W; NET.h = H;
   const court = Math.min(innerWidth, innerHeight) * (devicePixelRatio || 1);
   const petitCote = Math.min(W, H);
   NET.k = NET.actif ? clamp(Math.round(court / petitCote), 1, Math.max(1, Math.floor((petitCote >= 480 ? 1100 : 760) / petitCote))) : 1;   // l'écran du vélo : 540 × 2 = 1 080 (le monde à 540) ; si la finesse du monde baisse à 360, le héros reste à 720 (× 3 = 1 080 coûtait 2,5 images/s avec le dresseur 3D)
-  renderer.setSize(W * NET.k, H * NET.k, false); camera.aspect = asp; camera.updateProjectionMatrix();
+  renderer.setSize(W * NET.k, H * NET.k, false); camera.aspect = asp; camera.updateProjectionMatrix(); if (GRADE) GRADE.rt.setSize(W * NET.k, H * NET.k);
   if (CONTOUR) { if (cible) { cible.depthTexture.dispose(); cible.dispose(); }
     const lisse = AA && NET.k > 1 ? THREE.LinearFilter : THREE.NearestFilter;   // (lot 3) le FXAA lit entre deux pixels
     cible = new THREE.WebGLRenderTarget(W, H, {minFilter: lisse, magFilter: lisse});
@@ -346,8 +475,10 @@ function voirLoin(m, min, max) { min *= LOIN_K; max *= LOIN_K; const g = m.geome
 function majLoin() { for (const q of LOIN) { const d = Math.max(0, Math.hypot(camera.position.x - q.x, camera.position.z - q.z) - q.r); q.m.visible = d >= q.min && d < q.max; } }
 function dessiner() { if (LOIN.length) majLoin();   // d'abord le ciel (sa propre caméra, qui ne fait que tourner), puis le monde par-dessus
   renderer.info.reset(); renderer.autoClear = false;
-  CIEL.cam.quaternion.copy(camera.quaternion); CIEL.cam.fov = camera.fov; CIEL.cam.aspect = camera.aspect; CIEL.cam.updateProjectionMatrix(); CIEL.m.position.y = CIEL.y - camera.position.y; CIEL.loin.position.y = -camera.position.y;
-  renderer.setRenderTarget(CONTOUR ? cible : null); renderer.clear(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); renderer.clearDepth(); renderer.render(scene, camera);
+  CIEL.cam.quaternion.copy(camera.quaternion); CIEL.cam.fov = camera.fov; CIEL.cam.aspect = camera.aspect; CIEL.cam.updateProjectionMatrix(); CIEL.m.position.y = CIEL.centre ? 0 : CIEL.y - camera.position.y; CIEL.loin.position.y = -camera.position.y;
+  if (GA) { CIEL.couronnes.position.y = CIEL_GA.base - camera.position.y; CIEL.U.uNa.value = CIEL_GA.pret ? Math.min(1, (performance.now() - CIEL_GA.pret) / 2000) : 0; }   // (grand air) les collines au pied du circuit ; les nuages arrivent en fondu
+  renderer.setRenderTarget(CONTOUR ? cible : GRADE ? GRADE.rt : null); renderer.clear(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); renderer.clearDepth(); renderer.render(scene, camera);
+  if (GRADE && !CONTOUR) { renderer.setRenderTarget(null); renderer.clear(); renderer.render(GRADE.sc, POST.cam); }   // (grand air) l'étalonnage de toute l'image
   if (CONTOUR) {
     if (cible2) { renderer.setRenderTarget(cible2); renderer.render(POST.scenePetit, POST.cam); renderer.setRenderTarget(null); renderer.clear(); renderer.render(POST.sceneCopie, POST.cam); }   // (1/12) le contour en petit, puis agrandi avec la profondeur du monde
     else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(POST.scene, POST.cam); } }

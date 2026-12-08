@@ -20,17 +20,18 @@ const FAIT_OMBRE = /^(decor|decor-abri|decor-net|foret|ponts|tunnels|plan-mur|cr
    le décodage dans le pixel : 27 images/s au bois de la Garenne sans plafond ; ainsi : 34 à 36 (l'ancien rendu : 33 à 35, sans l'ombre au pixel : 41). */
 const CUIT_U = Object.assign({uOmbre: {value: null}, uOm: {value: new THREE.Vector4()}, uOg: {value: new THREE.Vector4()}, uOh: {value: new THREE.Vector2()}, uOk: {value: new THREE.Vector2()}}, COMMUNS, EFFETS.vent ? VENT_U : null);
 const CUIT_PX = +(PARAMS.get("cuit_px") || 45);   // jusqu'où (m) chaque pixel relit l'ombre exacte (au-delà : celle des sommets)
-const CUIT_VS = `${VENT_VS} attribute vec4 aOmbre, aSoleil; uniform vec3 uBrume; uniform float uB0, uB1, uSombre; uniform vec4 uOm, uOg; uniform vec2 uOh;
+const CUIT_VS = `${VENT_VS} attribute vec4 aOmbre, aSoleil; uniform vec3 uBrume, uSolB, uLueurB; uniform float uB0, uB1, uSombre, uLK; uniform vec4 uOm, uOg; uniform vec2 uOh;
   varying vec3 vO, vS; varying float vSh, vP, vY; varying vec2 vG;
   #ifdef BORD
   attribute vec2 aBord; varying vec2 vB;
   #endif
+  ${BRUME_DIR_GLSL}
   void main() {
   #ifdef BORD
     vB = aBord;
   #endif
-    vec4 w = modelMatrix * vec4(position, 1.); ${VENT_VS_MAIN} vec4 mv = viewMatrix * w; float f = smoothstep(uB0, uB1, -mv.z) * .94;
-    vO = mix(aOmbre.rgb * uSombre, uBrume, f); vS = mix(aSoleil.rgb * uSombre, uBrume, f); vSh = aOmbre.a; ${CUIT_PX > 0 ? `vP = 1. - smoothstep(${CUIT_PX.toFixed(1)}, ${(CUIT_PX * 1.55).toFixed(1)}, -mv.z);` : "vP = 0.;"}
+    vec4 w = modelMatrix * vec4(position, 1.); ${VENT_VS_MAIN} vec4 mv = viewMatrix * w; float f = smoothstep(uB0, uB1, -mv.z); vec3 b = brumeDir(w.xyz - cameraPosition);   // (grand air) la brume dorée vers le soleil, pleine là où le monde s'arrête
+    vO = mix(aOmbre.rgb * uSombre, b, f); vS = mix(aSoleil.rgb * uSombre, b, f); vSh = aOmbre.a; ${CUIT_PX > 0 ? `vP = 1. - smoothstep(${CUIT_PX.toFixed(1)}, ${(CUIT_PX * 1.55).toFixed(1)}, -mv.z);` : "vP = 0.;"}
     vG = vec2((w.x * uOm.x + w.z * uOm.y - uOm.z) * uOg.x + aSoleil.a * .75 - .5, (w.z * uOm.x - w.x * uOm.y - uOm.w) * uOg.x - .5); vY = (w.y + .25 - uOh.x) * 2.7778;
     gl_Position = projectionMatrix * mv; }`;
 const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 uOg; uniform vec2 uOk; varying vec3 vO, vS; varying float vSh, vP, vY; varying vec2 vG;
