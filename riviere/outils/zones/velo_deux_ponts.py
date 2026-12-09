@@ -11,7 +11,7 @@ import json
 import math
 from pathlib import Path
 
-Y_EAU = 2.0
+Y_EAU = 2.6   # (9/12, le monde nu, étape 5 : 2,0 avant) le halage à ~85 cm au-dessus de l'eau : une berge en pente douce, qu'on voit depuis le vélo
 
 
 def pt(x, z, y=None, r=None, **k):
@@ -240,7 +240,8 @@ etapes = [
 d = {"id": "velo-deux-ponts", "nom": "La boucle des deux ponts", "graine": 12, "sorte": "velo", "biome": "allier", "machines": ["velo"], "allure": 1, "elan": 40,
      "note": "(9/12, Pathetico monde) d'après le plan de conception de Kiki, resserré à ~1,2 km. python riviere/outils/zone.py velo-deux-ponts en fait le niveau.",
      "depart": [0, .3], "etapes": etapes,
-     "zone": {"velo": True, "rc": 6, "marge": 82, "voies": voies, "eaux": [eau], "places": places, "nature": nature, "objets": objets}}
+     "zone": {"velo": True, "rc": 6, "marge": 82, "voies": voies, "eaux": [eau], "places": places, "nature": nature, "objets": objets,
+              "relief": {"sauf": [[-165, -95, 95]]}}}   # (9/12, le monde nu, étape 4) fossés, talus, prés en pente, ondulations ; pas dans le bourg (zone.js)
 f = Path(__file__).resolve().parent / "velo-deux-ponts.json"
 f.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 print("écrit", f, len(objets), "objets")

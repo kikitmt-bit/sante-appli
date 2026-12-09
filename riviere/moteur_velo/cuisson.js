@@ -190,6 +190,16 @@ function couleurZone(t, ux, uy, x, z) {
     CUIT_BORD[0] = uy - .1 + (cuitVb(x / 1.6 + 8, z / 1.6 + 8) - .5) * .3;
     const g = cuitVb(x / 2.2 + 1, z / 2.2 + 5); c = ux > .5 ? _mel([.53, .54, .47], [.50, .58, .37], _sst(.3, .75, g)) : _mel([.37, .38, .40], [.41, .43, .39], _sst(.45, .85, g)); /* (Kiki, 9/12 : plus foncé, « comme la route ») */ k = .96 + .08 * cuitVb(x * 1.7 + 4, z * 1.7 + 2); }
   else if (t > 17.5 && t < 18.5) { c = ux < .55 ? (DA_CEL ? [.14, .165, .225] : [.32, .325, .34]) : (DA_CEL ? [.20, .225, .285] : [.41, .415, .425]); k = .96 + .08 * ((ux * 7.3) % 1); }   // une plaque de goudron reprise : plus sombre (neuve) ou plus claire (usée), un ton par plaque
+  else if (t > 20.5 && t < 21.5) {   /* (9/12, étape 5) la terre mouillée au ras de l'eau (zone_mailles.js) : uy = la hauteur au-dessus de l'eau ; coupée net, ondulée, de 10 à 40 cm de haut */
+    CUIT_BORD[0] = uy - .22 + (cuitVb(x / 2.3 + 4, z / 2.3 + 9) - .5) * .3; c = _mel([.38, .30, .22], [.46, .38, .28], _sst(.0, .2, uy)); k = .94 + .12 * cuitVb(x * 1.4 + 2, z * 1.4 + 6); }
+  else if (t > 18.5 && t < 20.5) {   /* (9/12, le monde nu, étape 3) un chemin de terre à lt (zone_mailles.js) : 19, l'herbe du milieu, du même vert que le pré autour ; 20, la terre, au bord net et ondulé */
+    const pre = typeof PLAN !== "undefined" && PLAN && PLAN.zone && PLAN.zone.tonHerbe ? PLAN.zone.tonHerbe(x, z) : [.50, .66, .31];
+    if (t < 19.5) { const m = (cuitVb(x * 1.3 + 3, z * 1.3 + 3) - .5) * .3; CUIT_BORD[0] = uy - .65 + m; CUIT_BORD[1] = .25 - uy + m; c = _mel(pre, [.62, .58, .40], .12 * cuitVb(x / 1.5, z / 1.5)); }
+    else { const bord = uy + (cuitVb(x * 1.1 + 8, z * 1.1 + 8) - .5) * .7; CUIT_BORD[0] = bord;
+      /* (Kiki, 9/12 : « plus marron, comme de la terre », et pas tous le même marron) : la teinte d'un chemin tirée de son numéro (ux), des taches plus sombres (la boue) */
+      const vk = Math.floor(ux / 2), bois = ux - vk * 2, T = [[.43, .32, .22], [.41, .32, .24], [.46, .34, .23], [.40, .32, .25], [.45, .36, .27], [.42, .30, .21], [.44, .35, .26]][vk % 7];
+      c = _mel(T, [T[0] * .82, T[1] * .8, T[2] * .8], _sst(.42, .66, cuitVb(x / 4.5 + 1, z / 4.5 + 1))); k = .95 + .1 * cuitVb(x / 1.3 + 3, z / 1.3 + 3); c = _mel(c, [.36, .27, .19], .42 * bois);
+      } }   /* (Kiki, 9/12 : plus beau « bien dessiné ») plus de dégradé vers le pré : un bord net et ondulé */
   else if (t > 15.5) { c = _mel([.66, .615, .5375], [.44, .41, .36], .09);   // le mur d'un quai, et sa frange d'algues au ras de l'eau
     c = _mel(c, [.36, .40, .30], .75 * (1 - _sst(.06, .62, uy + (cuitVb(ux * 1.4 + 5, uy * .6 + 5) - .5) * .5))); }
   else if (t > 13.5 && t < 14.5) { const m = (cuitVb(x * 1.3 + 3, z * 1.3 + 3) - .5) * .3; CUIT_BORD[0] = uy - .65 + m; CUIT_BORD[1] = .25 - uy + m; c = SOLS_PILOTE ? tonParcelle(x, z) : cuitVb(x / 2.1, z / 2.1) > .5 ? [.50, .66, .31] : [.56, .72, .34]; }
