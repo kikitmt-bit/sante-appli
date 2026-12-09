@@ -48,7 +48,7 @@ function commencer(mode) {
   if (MACHINE_NOM === "velo" && CHANTIER.clic == null) CHANTIER.clic = performance.now();
   if (!CHANTIER.pret) { CHANTIER.depart = mode; majMenuDepart(); return; }   // (17/11) le monde n'est pas fini : on part dès qu'il l'est
   fermerMenu();
-  Object.assign(S, {mode, s: PARAMS.has("s") ? +PARAMS.get("s") : BOUCLE ? LONG - ELAN : 6, v: 0, v1: 0, v2: 0, vL: 0, vn: 0, t: 0, dist: 0, nb: 0, mG: 0, coupsT: [], cad: [], tour: 0, tourT0: 0, tours: [],
+  Object.assign(S, {mode, s: PARAMS.has("s") ? +PARAMS.get("s") : BOUCLE ? LONG - ELAN : 6, v: 0, v1: 0, v2: 0, vL: 0, vn: 0, t: 0, dist: 0, nb: 0, mG: 0, coupsT: [], cad: [], wat: [], tour: 0, tourT0: 0, tours: [],
     lance: false, pause: false, capteurVu: false, debutMur: 0, t0: performance.now(), pauseTot: 0, auto: mode === "essai" && (MACHINE.physique ? PARAMS.get("auto") === "1" : PARAMS.get("auto") !== "0"), prochain: .6});
   BT.braquet = BOITE.depart; BT.v = 0; Object.assign(JAMBES, {lignes: [], tLigne: -1, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, accroche: 0, saut: false, envoye: null}); BT.nRep = 0; BT.figee = false; Object.keys(STATS_ORDRES).forEach(k => STATS_ORDRES[k] = 0);   // Chaque séance repart avec le braquet de départ et un journal neuf.
   M.y = null; CAM.y = null; sonDemarrer(); eveiller();
@@ -58,7 +58,7 @@ function commencer(mode) {
 }
 
 /* pendant la séance : on la garde sur la machine toutes les 10 s (un onglet fermé, une coupure : on la récupère au menu) */
-const bilanDe = () => ({machine: MACHINE_NOM, debutMur: S.debutMur, t: S.t, nb: S.nb, cad: (S.cad || []).slice(), dist: MACHINE.continu ? S.dist : Math.max(S.dist, S.mG || 0), tours: S.tours.slice(), segments: SEG.faits.slice(), capteur: !!S.capteurVu, maj: Date.now()});
+const bilanDe = () => ({machine: MACHINE_NOM, debutMur: S.debutMur, t: S.t, nb: S.nb, cad: (S.cad || []).slice(), wat: (S.wat || []).map(w => Math.round(w / 60)), dist: MACHINE.continu ? S.dist : Math.max(S.dist, S.mG || 0), tours: S.tours.slice(), segments: SEG.faits.slice(), capteur: !!S.capteurVu, maj: Date.now()});
 setInterval(() => { if (S.mode === "vraie" && S.lance && !S.pause && MACHINE.enregistre) ecrireLS(ENCOURS, bilanDe()); }, 10000);
 
 function mettrePause() { S.pause = true; S.pauseDebut = performance.now(); majBoutons(); }
@@ -127,7 +127,7 @@ function garder(b, saisi) {
   const duree = saisi.temps_s || Math.round(b.t), debut = b.debutMur || Date.now() - b.t * 1000, meilleur = b.tours.length ? Math.min(...b.tours) : null;
   const s = {id: isoLocal(debut).slice(0, 19).replace("T", "-").replace(/:/g, ""), version: 1, machine: MACHINE_NOM, source: MACHINE.capteurRequis ? "capteur" : "montre",
     debut: isoLocal(debut), fin: isoLocal(debut + duree * 1000), duree_s: duree, actif_s: Math.round(b.t), coups: b.nb, cadence: b.t > 20 && b.nb ? Math.round(b.nb / (b.t / 60) * 10) / 10 : null,
-    ...(b.cad && b.cad.length ? {par_min: {cad: b.cad}} : {}),
+    ...((b.cad && b.cad.length) || (b.wat && b.wat.length) ? {par_min: {...(b.cad && b.cad.length ? {cad: b.cad} : {}), ...(b.wat && b.wat.length ? {w: b.wat} : {})}} : {}),   // (9/12) w = tes watts moyens de chaque minute : à vélo, une minute à 120 W ou plus = une minute de sport dans Poké Fit
     saisi: {distance: saisi.distance, temps_s: saisi.temps_s, watts: null, kcal: saisi.kcal},
     ...(MACHINE.saisie ? {} : MACHINE.capteurRequis ? {capteur: {distance: Math.round(b.dist)}} : {estime: {distance: Math.round(b.dist)}}),
     jeu: {mode: "riviere", niveau: NIVEAU.id, tour_m: Math.round(TOUR_M), dist: Math.round(b.dist), tours: b.tours.length,

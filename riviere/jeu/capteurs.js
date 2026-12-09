@@ -570,6 +570,8 @@ function capteursMaj(dt) {
   let watts = null, vitesse = null;
   if (frais) { watts = BT.wattsVus ? BT.puissance : null; vitesse = BT.vitesse; }   // (28/11) des watts toujours à 0 (un vélo qui ne les mesure pas) : on prend sa vitesse
   else if (MACHINE.physique && S.mode === "essai" && S.auto) watts = 150;   // l'essai sans capteur : 150 watts, pour voir la pente jouer
+  // (9/12) tes watts minute par minute (vraie séance) : envoyés avec la séance, ils font compter le vélo comme du sport dans Poké Fit (seances_rameur.minutes_sport)
+  if (S.mode === "vraie" && S.lance && watts !== null) { S.wat = S.wat || []; const m = Math.floor(S.t / 60); while (S.wat.length <= m) S.wat.push(0); S.wat[m] += Math.max(0, watts) * dt; }
   JAMBES.actif = !!(MACHINE.physique && frais && (filaire || (BT.pilote && BT.ctrl)) && BT.cadence !== null);   // (30/11) les vitesses : la vitesse suit les jambes
   let penteJ = null;
   if (JAMBES.actif) { penteJ = jambesMaj(Math.min(dt, .1), pente); vitesseCapteur(BT.v); if (BT.v > .3 && !S.lance) demarrerChrono(); }

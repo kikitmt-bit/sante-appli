@@ -657,6 +657,7 @@ function velo(dt) {
   V.v = clamp(V.v + ((pedale ? V.pw / Math.max(V.v, 1.5) : -20) - force(V.v)) / MASSE * dt, 0, 22);   // sur le plat ; sans pédaler, ça ralentit franchement
   V.s += V.v * dt;
   if (V.lance) { V.t += dt; if (pedale) { V.actif += dt; V.cadSomme += cad * dt; V.dernier = Date.now(); } }
+  if (V.lance) { V.wat = V.wat || []; const m = Math.floor((V.t - dt) / 60); while (V.wat.length <= m) V.wat.push(0); V.wat[m] += (pedale ? watts : 0) * dt; }   // (9/12) tes watts de chaque minute : à 120 W ou plus, elle compte comme du sport dans Poké Fit
   // l'effort qui arrive dans 1,5 s, adouci sur ~1 s (un sprint arrive vite, mais jamais d'un coup)
   const cible = SORTES[sorteA(maintenant() + DELAI_VELO)].f * echauffement();
   V.f += (cible - V.f) * clamp(dt / 1, 0, 1);
@@ -678,7 +679,7 @@ function seance() {
   const duree = Math.round(V.actif), fin = Math.max(V.dernier || V.debut, V.debut + duree * 1000);
   return {seance: {id: "nba-" + V.debut.toString(36), version: 1, machine: "velo", source: "capteur", debut: dateLocale(V.debut), fin: dateLocale(fin),
     duree_s: duree, actif_s: Math.round(V.actif), coups: Math.round(V.toursFin), cadence: V.actif ? Math.round(V.cadSomme / V.actif * 10) / 10 : 0,
-    capteur: V.coeur > 0 ? {coeur_moyen: V.coeur} : {}, estime: {distance: Math.round(V.s)}, saisi: {}, jeu: {mode: "nba", effort: EFFORT, dist: Math.round(V.s), tours: 0, nuit: N.cle}}};
+    par_min: {w: (V.wat || []).map(x => Math.round(x / 60))}, capteur: V.coeur > 0 ? {coeur_moyen: V.coeur} : {}, estime: {distance: Math.round(V.s)}, saisi: {}, jeu: {mode: "nba", effort: EFFORT, dist: Math.round(V.s), tours: 0, nuit: N.cle}}};
 }
 setInterval(() => { const s = seance(); if (s && !DEMO) ecrire("nb_encours", s); }, 10000);
 async function envoyer(liste) {

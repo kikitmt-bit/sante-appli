@@ -75,11 +75,18 @@ def texte_details(s):
 # (missions.avec_coeur l'ajoute au sport du jour, sans compter deux fois le cœur haut de la séance). Seulement le rameur : les autres machines n'ont
 # pas de coups qui disent l'effort aussi bien.
 CADENCE_SPORT = 20
+# Le vélo aussi (Kiki, 9/12) : sur un vélo d'appartement le cœur monte moins (46 min le 8/12, 5 min à 132 bpm ou plus). Chaque minute à
+# WATTS_SPORT watts de moyenne ou plus (par_min.w, envoyé par Pathetico, la Red Zone et le résumé NBA) = une minute de sport. Réglé sur sa séance
+# du 8/12 : ~100 W au rythme tranquille, 150 à 200 W quand le cœur passait 132. Une séance sans watts par minute ne compte que par le cœur.
+WATTS_SPORT = 120
 
 
 def minutes_sport(s):
     """Les minutes de sport d'une séance de rameur : ses minutes à CADENCE_SPORT coups ou plus (par_min.cad, une case par minute depuis le premier
-    coup, pauses retirées) ; sans le détail minute par minute, tout son temps ramé si sa cadence moyenne y est, sinon rien."""
+    coup, pauses retirées) ; sans le détail minute par minute, tout son temps ramé si sa cadence moyenne y est, sinon rien. À vélo : ses minutes
+    à WATTS_SPORT watts ou plus (par_min.w)."""
+    if machine_de(s) == "velo":
+        return sum(1 for w in (s.get("par_min") or {}).get("w") or [] if (w or 0) >= WATTS_SPORT)
     if machine_de(s) != "rameur":
         return 0
     cad = (s.get("par_min") or {}).get("cad") or []

@@ -165,6 +165,7 @@ function velo(dt) {   // jambesMaj de Pathetico, pour le câble
   V.pc += (vise - V.pc) * (1 - Math.exp(-dt / (vise > V.pc ? .65 : .22)));
   if (cad > 0 || V.v > 0) envoyerNiveau(V.pc, cad);
   if (V.lance) { V.t += dt; if (cad > 15) { V.actif += dt; V.cadSomme += cad * dt; } }
+  if (V.lance) { V.wat = V.wat || []; const m = Math.floor((V.t - dt) / 60); while (V.wat.length <= m) V.wat.push(0); V.wat[m] += (cad > 15 ? watts : 0) * dt; }   // (9/12) tes watts de chaque minute : à 120 W ou plus, elle compte comme du sport dans Poké Fit
   V.s += V.v * dt;
   if (FAUX) V.toursFin += cad / 60 * dt;
 }
@@ -331,7 +332,7 @@ function seance() {
   const duree = Math.round(V.t), coups = Math.round(V.toursFin);
   return {seance: {id: "redzone-" + V.debut.toString(36), version: 1, machine: "velo", source: "capteur", debut: dateLocale(V.debut), fin: dateLocale(V.debut + duree * 1000),
     duree_s: duree, actif_s: Math.round(V.actif), coups, cadence: V.actif ? Math.round(V.cadSomme / V.actif * 10) / 10 : 0,
-    capteur: V.coeur > 0 ? {coeur_moyen: V.coeur} : {}, estime: {distance: Math.round(V.s)}, saisi: {}, jeu: {mode: "redzone", dist: Math.round(V.s), tours: 0, semaine: PRONOS.donnees && PRONOS.donnees.semaine}}};
+    par_min: {w: (V.wat || []).map(x => Math.round(x / 60))}, capteur: V.coeur > 0 ? {coeur_moyen: V.coeur} : {}, estime: {distance: Math.round(V.s)}, saisi: {}, jeu: {mode: "redzone", dist: Math.round(V.s), tours: 0, semaine: PRONOS.donnees && PRONOS.donnees.semaine}}};
 }
 setInterval(() => { const s = seance(); if (s && !DEMO) ecrire("rz_encours", s); }, 10000);   // une copie, si l'écran s'éteint en route
 async function envoyer(liste) {
