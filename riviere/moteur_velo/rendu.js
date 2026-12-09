@@ -9,9 +9,12 @@ let HAUT = 432;
 /* (8/12, Pathetico monde, phase 1) LA LUMIÈRE CUITE (moteur_velo/cuisson.js) : la lumière et les ombres calculées une fois au chargement et peintes
    sur chaque sommet ; le monde dessiné à la pleine finesse de l'écran, sans contour ni passe du héros. L'ambiance de référence de Kiki : la fin
    d'après-midi (MONDE-DA.md) : soleil doré à 18°, ciel bleuté dans les ombres. ?cuit=0 : le rendu d'avant (pour comparer) ; ?soleil=az,él (degrés). */
-const CUIT = (() => { const s = (PARAMS.get("soleil") || "").split(",").map(Number), az = (isFinite(s[0]) && s[0] ? s[0] : 32) * Math.PI / 180, el = (isFinite(s[1]) && s[1] ? s[1] : 18) * Math.PI / 180;
+/* (9/12, au soir, cel shading) le soleil de l'image cible : derrière nous et plus haut (212°, 28°) ; les façades et les trottoirs au soleil, le ciel
+   bleu devant (sans le halo doré, resté derrière) ; l'ancien (32°, 18°, on roulait face au soleil) avec une autre DA */
+const SOLEIL_CEL = PARAMS.get("cuit") !== "0" && (PARAMS.get("da") || "cel") === "cel";
+const CUIT = (() => { const s = (PARAMS.get("soleil") || "").split(",").map(Number), az = (isFinite(s[0]) && s[0] ? s[0] : SOLEIL_CEL ? 212 : 32) * Math.PI / 180, el = (isFinite(s[1]) && s[1] ? s[1] : SOLEIL_CEL ? 28 : 18) * Math.PI / 180;
   return {actif: PARAMS.get("cuit") !== "0", sol: new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), -Math.cos(el) * Math.sin(az)).normalize(),
-    soleil: hex("#FFD99A"), soleilK: 1.12, ciel: hex("#8AACE6"), rebond: hex("#9A7A5A"), cielK: .66, expo: +(PARAMS.get("expo") || 1.15)}; })();
+    soleil: hex(PARAMS.get("soleil_c") ? "#" + PARAMS.get("soleil_c") : SOLEIL_CEL ? "#FFE7C4" : "#FFD99A"), soleilK: SOLEIL_CEL ? 1.05 : 1.12, ciel: hex("#8AACE6"), rebond: hex("#9A7A5A"), cielK: .66, expo: +(PARAMS.get("expo") || 1.15)}; })();
 /* (8/12, Pathetico monde, phase 1, étape 4) LE GRAND AIR de la scène d'essai (monde/essais/, ambiance 2, « fin d'après-midi »), avec la lumière cuite :
    le ciel en dégradé, les nuages en aplats (choisis par Kiki le 8/12 : « un vrai caractère, une vraie identité au jeu »), trois couronnes de collines
    au loin, la brume dorée du côté du soleil, l'eau en aplats (moteur_velo/eau.js), l'éclat du soleil, puis l'étalonnage de toute l'image (une passe :

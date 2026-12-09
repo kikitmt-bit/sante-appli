@@ -170,8 +170,9 @@ const _sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))
 const CUIT_BORD = new Float32Array(2);
 function couleurZone(t, ux, uy, x, z) {
   let c, k = 1; CUIT_BORD[0] = CUIT_BORD[1] = -1;
-  if (t < .5) { c = [.37, .375, .39]; k = (.92 + .16 * cuitVb(x / 7 + 4, z / 7 + 4)) * (cuitVb(x / 11 + 9, z / 3 + 9) > .8 ? .92 : 1); }
-  else if (t < 1.5) { c = cuitVb(x / 8 + 2, z / 8 + 2) > .56 ? [.785, .765, .722] : [.815, .796, .755]; k = .972 + .056 * cuitVb(x / 1.9 + 5, z / 1.9 + 5); }
+  if (t < .5) { c = DA_CEL ? [.17, .2, .27] : [.37, .375, .39];   // (cel) la chaussée bleu nuit de la cible
+  k = (.92 + .16 * cuitVb(x / 7 + 4, z / 7 + 4)) * (cuitVb(x / 11 + 9, z / 3 + 9) > .8 ? .92 : 1); }
+  else if (t < 1.5) { c = cuitVb(x / 8 + 2, z / 8 + 2) > .56 ? (DA_CEL ? [.82, .735, .635] : [.785, .765, .722]) : (DA_CEL ? [.85, .765, .66] : [.815, .796, .755]); /* (cel) le trottoir crème */ k = .972 + .056 * cuitVb(x / 1.9 + 5, z / 1.9 + 5); }
   else if (t < 2.5) c = [.877, .857, .818];
   else if (t < 3.5) c = [.55, .54, .51];
   else if (t < 4.5) { c = cuitVb(x / 6, z / 6) > .56 ? [.80, .68, .49] : [.85, .735, .545]; k = .95 + .1 * cuitVb(x / 1.7 + 3, z / 1.7 + 3); }
