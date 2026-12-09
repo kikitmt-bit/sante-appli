@@ -22,6 +22,8 @@ function assiseDe(nom, x, z, y, ech) {   // {creux : de combien le sol descend s
 /* (19/11) le sol qu'un objet peint lui-même (la rue qui continue tout droit : kanto-footing.js) : SOL_PLAT[nom] = (o, s) => [[x, z], …], un polygone
    convexe dans le monde. Le ruban des rives (terrain.js) ne dessine pas son herbe dedans : sinon, un peu plus haute, elle recouvrait la rue. */
 const SOL_PLAT = {};
+/* (9/12, Pathetico monde : le monde nu) ?nu=1 : aucun objet posé (arbres, maisons, haies, poteaux, bêtes) sur une ville dessinée ; restent le sol, les routes, l'eau, les ponts, le relief lointain */
+const MONDE_NU = typeof PARAMS !== "undefined" && PARAMS.get("nu") === "1";
 let ZONES_SOL_ = null;
 function zonesSol() {
   if (ZONES_SOL_) return ZONES_SOL_;
