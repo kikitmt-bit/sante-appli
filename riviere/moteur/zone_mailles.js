@@ -20,7 +20,7 @@ async function calculerSolZone(cede) {
   const ton = (x, z) => { const T = tonsAire[genreEn(x, z)] || tons; return T[(bruit(x / 5.5 + 9, z / 5.5 + 2) > .56 ? 1 : 0) % T.length]; };   // (étape 14) l'herbe d'un pré, le sol d'un bois
   const avecMarches = V.some(v => v.marches), creux = (x, z) => avecMarches && P.enMarches(x, z, -.1) && Math.abs(D.u) < V[D.k].l / 2 + .42 ? .34 : 0;   // (lot 3) l'herbe ne dépasse pas des marches, au pied de leurs murets
   Z.tonHerbe = ton;   // (9/12, étape 3) le vert du pré, pour l'herbe du milieu d'un chemin (cuisson.js)
-  const herbe = L => { const F = forme(L[0].x, L[0].z); for (let i = 1; i + 1 < L.length; i++) for (const q of [L[0], L[i], L[i + 1]]) { const n = normale(q.x, q.z), c = ton(q.x, q.z), f = Z.donnees.relief ? Z.fosseEn(q.x, q.z) : 0; F.v(q.x, Z.sol(q.x, q.z) - creux(q.x, q.z), q.z, n[0], n[1], n[2], f > .02 ? [c[0] * (1 - .2 * f), c[1] * (1 - .13 * f), c[2] * (1 - .2 * f)] : c, 0); } };   // (9/12, étape 4) l'herbe du fond d'un fossé, un peu plus sombre
+  const herbe = L => { const F = forme(L[0].x, L[0].z); for (let i = 1; i + 1 < L.length; i++) for (const q of [L[0], L[i], L[i + 1]]) { const n = normale(q.x, q.z), c = ton(q.x, q.z), f = Z.fosseEn(q.x, q.z); F.v(q.x, Z.sol(q.x, q.z) - creux(q.x, q.z), q.z, n[0], n[1], n[2], f > .02 ? [c[0] * (1 - .2 * f), c[1] * (1 - .13 * f), c[2] * (1 - .2 * f)] : c, 0); } };   // (9/12, étape 4) l'herbe du fond d'un fossé, un peu plus sombre
   // couper un polygone convexe là où un champ vaut « val » : [le morceau dessous, le morceau dessus, les deux points de la coupe]
   const CHAMPS = ["x", "z", "f", "t", "p", "a", "c", "y", "b", "g", "w", "o", "m", "r"];
   const couper = (L, c, val) => {
@@ -117,7 +117,7 @@ async function calculerSolZone(cede) {
       for (let i = 0; i < 6; i++) tri(C, pts[i], pts[(i + 1) % 6], 18, null, [U, U, U], 1); } }
   /* (9/12, Pathetico monde : le monde nu, étape 5) au ras de l'eau, une bande de terre mouillée par-dessus l'herbe de la berge : chaque case d'un mètre qui
      touche la ligne de l'eau ; aU.y = la hauteur au-dessus de l'eau, le shader coupe la bande net et ondulée (cuisson.js, type 21). Seulement avec "relief". */
-  if (EAUX && Z.donnees.relief) for (let bz = Z.za; bz < Z.zb; bz += 4) for (let bx = Z.xa; bx < Z.xb; bx += 4) { const w = Z.eauEn(bx + 2, bz + 2); if (w.e > 9 || w.e < -9) continue; const wy = w.y;
+  if (EAUX && Z.donnees.relief && !(typeof PARAMS !== "undefined" && PARAMS.get("boue") === "0")) for (let bz = Z.za; bz < Z.zb; bz += 4) for (let bx = Z.xa; bx < Z.xb; bx += 4) { const w = Z.eauEn(bx + 2, bz + 2); if (w.e > 9 || w.e < -9) continue; const wy = w.y;
     for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const C = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => { const x = bx + i + a, z = bz + j + b, y = Z.sol(x, z); return [x, y + .01, z, y - wy]; });
       const hb = Math.min(...C.map(c => c[3])), hh = Math.max(...C.map(c => c[3])); if (hh < -.05 || hb > .45) continue; Z.champs(bx + i + .5, bz + j + .5); if (Math.min(D.f, D.c, D.r, D.t) < 1.5) continue;
       const U = C.map(c => [0, c[3]]), Pq = C.map(c => [c[0], c[1], c[2]]); tri(Pq[0], Pq[1], Pq[2], 21, null, [U[0], U[1], U[2]], 1); tri(Pq[0], Pq[2], Pq[3], 21, null, [U[0], U[2], U[3]], 1); } }
