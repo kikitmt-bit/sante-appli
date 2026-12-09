@@ -61,7 +61,7 @@ const GRIGNOTE = (v, x, z) => v.genre === "petite" ? .3 * bruit(x / 1.7 + v.k * 
   : .08 * bruit(x / 2.6 + v.k * 13.1, z / 2.6 + 5) + .03 * bruit(x / .9 + 2, z / .9 + v.k * 7.7);
 /* (Kiki, 9/12 : sur la petite route, des plaques grises détachées, « certaines carrées ») le bord d'une petite route ne descend plus sous 30 cm : il est continu */
 const ZONE_BD = () => typeof PARAMS !== "undefined" && PARAMS.get("monde") === "bd";   // (?monde=bd, decor.js)
-const ACCOT_GENRE = (v, x, z) => v.genre === "principale" && typeof PARAMS !== "undefined" && PARAMS.get("monde") === "bd" ? -.12 : v.genre === "petite" ? .3 + .3 * bruit(x / 7 + v.k * 3.1, z / 7 + 4) : .35 + .85 * bruit(x / 11 + 3, z / 11 + v.k * 2.3);
+const ACCOT_GENRE = (v, x, z) => v.genre === "petite" ? .3 + .3 * bruit(x / 7 + v.k * 3.1, z / 7 + 4) : .35 + .85 * bruit(x / 11 + 3, z / 11 + v.k * 2.3);
 const ZONE = (() => {
   const z0 = NIVEAU.zone; if (!z0) return null;
   const RAME = !!z0.rame, VEL = !!z0.velo || RAME, RJ = z0.rj || 5, RC = z0.rc || 3, RT = VEL ? Math.max(.4, RC - 3.5) : .4, MARGE_Z = z0.marge || 46;   // l'arrondi d'une bordure à un coin de rue ; ce que la zone garde autour de ses rues (parcelles, jardins, arbres)
@@ -179,7 +179,7 @@ const ZONE = (() => {
   const fosseEn = (x, z) => { if (!RELIEF) return 0; const em = fine(x, z).e; if (em < .8 || em > 3) return 0; let m = 1; for (const [cx, cz, r] of RELIEF.sauf || []) m = Math.min(m, lisse(r, r + 40, Math.hypot(x - cx, z - cz))); if (m > 0 && eaux.length) { eauEn(x, z); m *= lisse(10, 45, W.e); } return m * fosseA(x, z, em); };
   const RELIEF = VEL && z0.relief && !(typeof PARAMS !== "undefined" && PARAMS.get("relief") === "0") ? z0.relief : null, relief = (x, z, em) => { if (em < .85) return 0;
     let m = 1; for (const [cx, cz, r] of RELIEF.sauf || []) m = Math.min(m, lisse(r, r + 40, Math.hypot(x - cx, z - cz))); if (eaux.length) { eauEn(x, z); m *= lisse(10, 45, W.e); } if (m <= 0) return 0;
-    const n2 = bruit(x / 29 + 7, z / 29 + 19), fosse = -1 * fosseA(x, z, em), talus = (n2 - .5) * 4.4 * lisse(3.5, 10, em), loin = (fbm(x / 70 + 3, z / 70 + 8) - .5) * 7 * lisse(12, 50, em);
+    const n2 = bruit(x / 29 + 7, z / 29 + 19), fosse = ZONE_BD() ? 0 : -1 * fosseA(x, z, em),   /* (?monde=bd) pas de fossé : son fond à l'ombre faisait une tache floue */ talus = (n2 - .5) * 4.4 * lisse(3.5, 10, em), loin = (fbm(x / 70 + 3, z / 70 + 8) - .5) * (ZONE_BD() ? 13 : 7) * lisse(12, 50, em);   /* (?monde=bd) des vallons plus marqués, comme les images de ChatGPT */
     return m * (fosse + talus + loin); };
   const trame = (pas, avecRelief) => { const nx = Math.ceil((xb - xa) / pas) + 2, nz = Math.ceil((zb - za) / pas) + 2, H = new Float32Array(nx * nz).fill(NaN), E = new Float32Array(nx * nz), R = {y: 0, e: 0}; const n = (i, j) => { const k = j * nx + i; if (H[k] !== H[k]) { voter_(xa + i * pas, za + j * pas); const y = R0.y, em = R0.em; H[k] = y + (aires.length ? bosse(xa + i * pas, za + j * pas, em) : 0) + (avecRelief ? relief(xa + i * pas, za + j * pas, em) : 0); if (etangs.length) H[k] = aplat(xa + i * pas, za + j * pas, H[k], em); E[k] = em; } return k; };
     return (x, z) => { const u = clamp((x - xa) / pas, 0, nx - 1.001), w = clamp((z - za) / pas, 0, nz - 1.001), i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j, k0 = n(i, j), k1 = n(i + 1, j), k2 = n(i, j + 1), k3 = n(i + 1, j + 1), p = (1 - a) * (1 - b), q = a * (1 - b), r = (1 - a) * b, s = a * b; R.y = H[k0] * p + H[k1] * q + H[k2] * r + H[k3] * s; R.e = E[k0] * p + E[k1] * q + E[k2] * r + E[k3] * s; return R; }; };

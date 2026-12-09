@@ -84,6 +84,7 @@ if (GA) {
       if (h21(k) < rap * .26 && fract(r2.x) < .45 + .5 * h21(k + 3.) && fract(r2.y) > .2) c = mix(c, EC, .5 + .35 * h21(k + 9.));
       float chute = smoothstep(.3, .7, raide);
       if (chute > 0.) { vec2 t = floor(vec2(vSU.y * 3.5, vSU.x * .6 - sens * uT * 9.)); c = mix(c, mix(CL, EC, step(.4, h21(t))), chute); } }
+    ${PARAMS.get("monde") === "bd" ? "c = dot(c, vec3(.3, .59, .11)) > .6 ? vec3(.41, .55, .66) : vec3(.31, .45, .57);   /* (?monde=bd, les images de ChatGPT) l'eau bleu ardoise, ses rides en un seul ton plus clair */" : ""}
     ${EAU_SOMMET ? "gl_FragColor = vec4(mix(c, vBr, smoothstep(uB0, uB1, vZ) * (1. - .5 * LU)), 1.); }" : `c *= mix(uSombre * uTeinte, vec3(1.), LU);
     gl_FragColor = vec4(mix(c, brumeDir(vW - cameraPosition), smoothstep(uB0, uB1, vZ) * (1. - .5 * LU)), 1.); }`}`;
   const eaux = new Set([MAT_EAU, MAT_MER, MAT_EAUX]);

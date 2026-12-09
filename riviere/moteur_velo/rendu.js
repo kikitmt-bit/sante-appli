@@ -329,7 +329,7 @@ function cielGrandAir() {
   const {fbm} = bruitsGA(GA.graine), sol = SOLEIL, matC = new THREE.ShaderMaterial({uniforms: Object.assign({uBrume: COMMUNS.uBrume, uSolB: COMMUNS.uSolB, uLueurB: COMMUNS.uLueurB, uLK: COMMUNS.uLK}, GA.etal ? {uEG: COMMUNS.uEG, uEL: COMMUNS.uEL, uEO: COMMUNS.uEO, uELu: COMMUNS.uELu, uESat: COMMUNS.uESat, uVig: COMMUNS.uVig, uVR: COMMUNS.uVR} : {}),
     vertexShader: `attribute vec3 teinte; attribute float aBas; uniform vec3 uBrume, uSolB, uLueurB; uniform float uLK; varying vec3 vC; ${BRUME_DIR_GLSL} ${ETAL_GA_GLSL} ${VIG_SOMMET_GLSL}
       void main() { vec4 w = modelMatrix * vec4(position, 1.); vec3 d = w.xyz - cameraPosition; float f = 1. - exp(-length(d) * .000153);
-        vC = etalGA(mix(teinte, brumeDir(d), max(f, aBas))); gl_Position = projectionMatrix * viewMatrix * w; vC *= vigSommet(gl_Position); }`,
+        vC = etalGA(mix(teinte, brumeDir(d), ${PARAMS.get("monde") === "bd" ? "f * .85" : "max(f, aBas)"}));   /* (?monde=bd, les images de ChatGPT) des montagnes en aplats : plus de pied fondu dans la brume */ gl_Position = projectionMatrix * viewMatrix * w; vC *= vigSommet(gl_Position); }`,
     fragmentShader: `precision highp float; varying vec3 vC; ${VIG_GA_GLSL} void main() { gl_FragColor = vec4(vC * vigGA(), 1.); }`});
   GA.couronnes.forEach((base, k) => { const R = [1700, 2500, 3600][k], haut = [120, 240, 420][k], pos = [], col = [], bas = [], N = 300;
     for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), crete = Math.pow(fbm(x * 1.7 + k * 5, z * 1.7 + k * 3.3, 4), 1.5) * 2.1;

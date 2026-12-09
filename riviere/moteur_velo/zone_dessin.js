@@ -155,6 +155,44 @@ async function construireZone(cede) {   // cede : rendre la main toutes les 40 m
   if (cache) {
     if (cache.contenu) cache.db.close(); else garderCacheZone(cache, parties);
   }
+  if (PARAMS.get("monde") === "bd" && Z.velo && PARAMS.get("touffes") !== "0") touffesBD(Z);   /* PARAMS et non MONDE_BD : decor.js n'est pas encore lu */
+}
+
+/* ---- (9/12, ?monde=bd, d'après les images de ChatGPT) les petites touffes d'herbe, les roseaux et les galets du bord de l'eau, en 2D :
+   des aplats à deux tons, sans lumière ni trait (deux plans en croix pour une touffe, un petit dôme à facettes pour un galet).
+   Posés une fois pour toutes (hasard tiré du lieu), seulement dans l'herbe, par lots de 40 m que l'on ne dessine qu'à moins de 70 m. ---- */
+function touffesBD(Z) {
+  const lots = new Map(), h = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const lot = (x, z) => { const c = Math.floor(x / 40) + "," + Math.floor(z / 40); if (!lots.has(c)) lots.set(c, {p: [], c: []}); return lots.get(c); };
+  const tri = (L, a, b, c, k) => { L.p.push(...a, ...b, ...c); for (let n = 0; n < 3; n++) L.c.push(...k); };
+  const herbeLibre = (x, z) => { const D = Z.champs(x, z); return D.e > .9 && (D.w === undefined || D.w > 1.6) && D.c > .9 && D.f > 1.2; };
+  const solEn = (x, z) => Z.sol(x, z);
+  function touffe(x, z, y, taille, r, fonce, clair, n) {   // des brins en éventail, dans deux plans en croix
+    const L = lot(x, z);
+    for (const q of [r, r + Math.PI / 2]) { const cx = Math.cos(q), cz = Math.sin(q);
+      for (let i = 0; i < n; i++) { const u = (i / (n - 1) - .5), b0 = u * .3 * taille, w = .05 * taille, tip = u * 1.5 * taille + (h(x + i, z + q) - .5) * .15 * taille, ht = taille * (.35 + .5 * (1 - Math.abs(u) * 1.7)) * (.75 + .5 * h(z + i, x - q));
+        tri(L, [x + cx * (b0 - w), y, z + cz * (b0 - w)], [x + cx * (b0 + w), y, z + cz * (b0 + w)], [x + cx * tip, y + ht, z + cz * tip], Math.abs(u) < .2 ? clair : fonce); } } }
+  function galet(x, z, y, r, q) {   // un dôme bas à 7 facettes : le dessus clair, le flanc plus sombre
+    const L = lot(x, z), n = 7, sx = 1 + .4 * h(x, z), H = r * .55, cs = [.70, .69, .66], cf = [.52, .51, .50];
+    const pt = (k, f, yy) => { const a = q + k / n * Math.PI * 2; return [x + Math.cos(a) * r * f * sx, yy, z + Math.sin(a) * r * f]; };
+    for (let k = 0; k < n; k++) { const a0 = pt(k, 1, y - .02), a1 = pt(k + 1, 1, y - .02), b0 = pt(k, .62, y + H * .7), b1 = pt(k + 1, .62, y + H * .7);
+      tri(L, a0, a1, b1, cf); tri(L, a0, b1, b0, cf); tri(L, b0, b1, [x, y + H, z], cs); } }
+  const VERT = [[.27, .38, .21], [.31, .42, .22]], CLAIR = [[.55, .64, .33], [.60, .67, .36]];
+  // l'herbe : le long de chaque voie, de chaque côté, de 1 à 14 m du bord
+  for (const v of Z.voies) { if (!v.L) continue;
+    for (let s = 0; s < v.L; s += 1.1) for (const sg of [-1, 1]) { const r = h(s * .37 + v.k * 13.1, sg * 7.7);
+      if (r > .42) continue; const d = (v.l || 3) / 2 + .5 + 11 * h(s, v.k + sg) ** 2.6, P = Z.enVoie ? Z.enVoie(v, s, sg * d) : null; if (!P) continue;
+      if (!herbeLibre(P.x, P.z)) continue; const k = Math.floor(h(P.x, P.z) * 2);
+      touffe(P.x, P.z, solEn(P.x, P.z), .32 + .2 * h(P.z, P.x), h(P.x * 3, P.z) * 3, VERT[k], CLAIR[k], 9); } }
+  // le bord de l'eau : des roseaux par bouquets, des galets par petits tas
+  for (const v of Z.eaux) for (let s = 0; s < v.L; s += 1.8) for (const sg of [-1, 1]) { const r = h(s * .53 + 3, sg * 5.1), c = Z.enEau(v, s);
+    if (r < .3) { const u = sg * (c.h + (h(s, sg) - .6) * .7), P = Z.enEau(v, s, u), y = Math.max(solEn(P.x, P.z), v.y);
+      touffe(P.x, P.z, y, .9 + .6 * h(P.z, s), h(s, P.x) * 3, [.22, .36, .26], [.44, .57, .32], 7); }
+    else if (r > .9) { for (let i = 0; i < 2 + Math.floor(h(s, 9) * 3); i++) { const u = sg * (c.h + .15 + h(s + i, sg) * .9), P = Z.enEau(v, s + i * .45, u), y = Math.max(solEn(P.x, P.z), v.y);
+        galet(P.x, P.z, y, .16 + .18 * h(i, s), h(s, i) * 6); } } }
+  const mat = new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide});
+  for (const L of lots.values()) { if (!L.p.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(L.c, 3));
+    const m = new THREE.Mesh(g, mat); m.name = "touffes"; voirLoin(m, 0, 70); scene.add(m); }
 }
 
 /* ---- (étape 15, lot 2) l'eau d'une zone : un ruban sur toute sa longueur, avec la matière de l'eau du rameur (reflets, courant, écume au bord). Il passe sous les ponts et un peu sous les berges : c'est le sol qui le coupe. ---- */

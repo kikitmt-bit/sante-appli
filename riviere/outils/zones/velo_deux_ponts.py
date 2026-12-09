@@ -46,10 +46,10 @@ dept = voie("dept", "La départementale", [pt(25, -128, 5.0), pt(70, -134, 5.2, 
                                           pt(262, -92, 6.6, 50), pt(330, -112, 7.4, 30), pt(380, -160, 8.2)], l=6, t=0, voitures=False, genre="principale")
 ferme = voie("ferme", "La route de la ferme", [pt(180, -101, 6), pt(205, -66, 6.3, 20), pt(216, -16, 6.4, 8), pt(226, 24, 6.5)], l=4.2, t=0, voitures=False, genre="petite")
 # le chemin entre les haies : il quitte la petite route juste avant la cour et descend à la rivière
-chemin = voie("chemin", "Le chemin des haies", [pt(216, -16, 6.4), pt(165, 14, 5.6, 25), pt(106, 48, 4.6, 25), pt(64, 80, 3.9, 14), pt(46, 100, 3.5)], sol="terre", l=2.8, lt=2.0, traces=1.6)
+chemin = voie("chemin", "Le chemin des haies", [pt(216, -16, 6.4), pt(165, 14, 5.6, 25), pt(106, 48, 4.6, 25), pt(64, 80, 3.9, 14), pt(46, 100, 3.5)], sol="terre", l=3.0, lt=2.4, traces=1.6)
 # le halage, sur la rive est : en amont le lavoir (on n'y va pas), en aval le petit pont, et la piste de rive qui continue tout droit
 halage = voie("halage", "Le halage", [pt(48, -12, 3.4), pt(47, 46, 3.4, 30), pt(46, 100, 3.5, 30), pt(33, 160, 3.4, 30), pt(42, 232, 3.5, 20),
-                                      pt(54, 300, 3.5, 30), pt(70, 360, 3.6)], sol="terre", l=2.8, lt=2.0, traces=1.6)
+                                      pt(54, 300, 3.5, 30), pt(70, 360, 3.6)], sol="terre", l=3.0, lt=2.4, traces=1.6)
 # le retour : le petit pont de bois, puis la remontée par le bocage jusqu'à la place
 bocage = voie("bocage", "La route du bocage", [pt(42, 232, 3.5), pt(17, 232, 4.3), pt(-12, 232, 3.9, 20), pt(-60, 212, 5, 40), pt(-110, 172, 6.5, 50),
                                                pt(-148, 112, 8, 50), pt(-168, 45, 9.5, 50), pt(-165, -15, 10.5, 40), pt(-150, -74, 11.2)],
@@ -233,8 +233,8 @@ etapes = [
     {"v": "pont1", "cote": "v", "de": 0, "a": 2, "nom": "Le pont du bourg", "r": 6},
     {"v": "dept", "cote": "v", "de": 0, "a": 3, "nom": "La départementale", "r": 6},
     {"v": "ferme", "cote": "v", "de": 0, "a": 2, "nom": "La route de la ferme", "r": 8},
-    {"v": "chemin", "cote": "m", "decale": .68, "de": 0, "a": 4, "nom": "Le chemin des haies", "r": 6},
-    {"v": "halage", "cote": "m", "decale": .6, "de": 2, "a": 4, "nom": "Le halage", "r": 8},
+    {"v": "chemin", "cote": "m", "decale": .8, "de": 0, "a": 4, "nom": "Le chemin des haies", "r": 6},
+    {"v": "halage", "cote": "m", "decale": .72, "de": 2, "a": 4, "nom": "Le halage", "r": 8},
     {"v": "bocage", "cote": "v", "decale": .95, "de": 0, "a": 8, "nom": "Le petit pont", "r": 6, "noms": {3: "La route du bocage"}},
 ]
 d = {"id": "velo-deux-ponts", "nom": "La boucle des deux ponts", "graine": 12, "sorte": "velo", "biome": "allier", "machines": ["velo"], "allure": 1, "elan": 40,
