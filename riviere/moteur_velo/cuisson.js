@@ -374,13 +374,13 @@ const COUREUR_CUIT = CUIT.actif && PARAMS.get("perso") !== "0" ? (() => {
   const VS = peau => `#include <common>
     ${peau ? "#include <skinning_pars_vertex>" : ""}
     uniform vec3 uPR, uPD, uPS, uSoleil, uBrume, uSolB, uLueurB; uniform float uB0, uB1, uSombre, uLK; uniform sampler2D uOmbre; uniform vec4 uOm, uOg; uniform vec2 uOh, uOk;
-    varying vec3 vC, vP; varying float vA, vK;${DEUX_TONS ? " varying vec3 vO; varying float vD;" : ""}
+    varying vec3 vC, vP; varying float vA, vK;${DEUX_TONS ? " varying vec3 vO; varying float vD;" : ""}${DA_CEL ? " attribute vec3 nLisse;" : ""}
     ${BRUME_DIR_GLSL}
     ${ETAL_GA_GLSL}
     ${VIG_SOMMET_GLSL}
     float dans(vec2 c, float y) { vec4 t = texture2D(uOmbre, c); return clamp(y - dot(t.rg, uOk) + .5, 0., 1.) * clamp(dot(t.ba, uOk) - y + .5, 0., 1.); }
     void main() {
-      #include <beginnormal_vertex>
+      ${DA_CEL && peau ? "vec3 objectNormal = dot(nLisse, nLisse) > .5 ? nLisse : normal;   /* (cel) le corps : les normales lissées, la limite ombre / lumière en courbe, plus en facettes (le vélo garde les siennes : les tubes du guidon se zébraient) */" : "#include <beginnormal_vertex>"}
       ${peau ? "#include <skinbase_vertex>\n#include <skinnormal_vertex>" : ""}
       #include <begin_vertex>
       ${peau ? "#include <skinning_vertex>" : ""}
@@ -390,26 +390,109 @@ const COUREUR_CUIT = CUIT.actif && PARAMS.get("perso") !== "0" ? (() => {
         float y = (w.y + .25 - uOh.x) * 2.7778;
         sh = 1. - mix(mix(dans(c, y), dans(c + vec2(dd.x, 0.), y), f.y), mix(dans(c + vec2(0., dd.y), y), dans(c + dd, y), f.y), f.x); }
       float z = -mv.z;
-      ${DEUX_TONS ? `/* (9/12) la ligne claire : deux aplats par couleur, au soleil et à l'ombre, la limite décidée au pixel (vD) ; le ciel ne dégrade plus du haut vers le bas */
+      ${DA_CEL ? `/* (9/12, au soir, d'après l'image cible) LE CEL SHADING : au soleil, la vraie couleur de la pièce (le rouge du maillot, la peau), à peine
+         teintée par le soleil ; à l'ombre, la même plus sombre et bleutée ; ni étalonnage ni vignetage (le héros garde ses couleurs franches) ;
+         la brume au loin comme le monde */
+      vec3 sT = uPS / max(max(uPS.r, uPS.g), max(uPS.b, 1e-3));
+      vec3 v = color * mix(vec3(1.), sT, .15), o = color * vec3(.66, .69, .84); vD = d * sh;
+      float lv = dot(v, vec3(.3, .59, .11)); v += (1. - v) * vec3(.4, .4, .3) * lv * lv;   /* les couleurs claires (la peau) un peu plus lumineuses, comme la cible */
+      vec3 b = brumeDir(w.xyz - cameraPosition); float f = smoothstep(uB0, uB1, z);
+      vC = mix(v * uSombre, b, f); vO = mix(o * uSombre, b, f);
+      gl_Position = projectionMatrix * mv;` : DEUX_TONS ? `/* (9/12) la ligne claire : deux aplats par couleur, au soleil et à l'ombre, la limite décidée au pixel (vD) ; le ciel ne dégrade plus du haut vers le bas */
       vec3 v = color * (uPR + uPD * .72 + uPS * .5), o = color * (uPR * 1.15 + uPD * .72);
       v = mix(v, 1. - .22 * exp(-(v - .78) / .22), step(.78, v)); vD = d * sh;
       vec3 b = brumeDir(w.xyz - cameraPosition); float f = smoothstep(uB0, uB1, z);
       vC = etalGA(mix(v * uSombre, b, f)); vO = etalGA(mix(o * uSombre, b, f));
-      gl_Position = projectionMatrix * mv; float g = vigSommet(gl_Position); vC *= g; vO *= g;${DA_CEL ? `
-      /* (9/12, au soir) les tons de la cible : les couleurs claires (la peau) éclaircies vers un blanc chaud, les vives (le maillot) presque pas */
-      float lC = dot(vC, vec3(.3, .59, .11)), lO = dot(vO, vec3(.3, .59, .11));
-      vC = (vC + (1. - vC) * vec3(.8, .8, .5) * lC * lC) * .96; vO = (vO + (1. - vO) * vec3(.45, .45, .3) * lO * lO) * .97;` : ""}` : `vec3 v = color * (uPR + uPD * (n.y * .5 + .5) + uPS * d * sh);
+      gl_Position = projectionMatrix * mv; float g = vigSommet(gl_Position); vC *= g; vO *= g;` : `vec3 v = color * (uPR + uPD * (n.y * .5 + .5) + uPS * d * sh);
       v = mix(v, 1. - .22 * exp(-(v - .78) / .22), step(.78, v));   // le haut adouci, comme le monde (cuitDoux)
       vC = etalGA(mix(v * uSombre, brumeDir(w.xyz - cameraPosition), smoothstep(uB0, uB1, z)));
       gl_Position = projectionMatrix * mv; vC *= vigSommet(gl_Position);`}
       vP = position; vA = step(abs(normal.z), abs(normal.x)); vK = clamp(1.92 - z * .077, 0., 1.); }`;
   /* (9/12) avec la ligne claire, l'alpha du coureur vaut 0,5 : la passe d'encre (DA_GLSL de rendu.js) le reconnaît et lui donne son propre trait */
-  const FS = DEUX_TONS ? `precision mediump float; varying vec3 vC, vP, vO; varying float vA, vK, vD;
+  /* (cel) la limite ombre / lumière lissée sur un pixel (fwidth) : nette, jamais en escalier */
+  const FS = DA_CEL ? `precision mediump float; varying vec3 vC, vP, vO; varying float vA, vK, vD;
+    void main() { gl_FragColor = vec4(mix(vO, vC, clamp((vD - .2) / max(fwidth(vD), 1e-4) + .5, 0., 1.)), 1.); }`
+    : DEUX_TONS ? `precision mediump float; varying vec3 vC, vP, vO; varying float vA, vK, vD;
     void main() { gl_FragColor = vec4(mix(vO, vC, smoothstep(.16, .24, vD)), ${DA_LIGNE ? ".5" : "1."}); }` : `precision mediump float; uniform sampler2D uGr; uniform float uGrC, uGrT; varying vec3 vC, vP; varying float vA, vK;
     void main() { float t = texture2D(uGr, (vA > .5 ? vP.zy : vP.xy) * uGrT).r; gl_FragColor = vec4(vC * (1. + (t - .5) * uGrC * vK), 1.); }`;
-  const m = peau => new THREE.ShaderMaterial({vertexColors: true, skinning: peau, side: THREE.DoubleSide, uniforms: U, vertexShader: VS(peau), fragmentShader: FS});
+  const m = peau => new THREE.ShaderMaterial({vertexColors: true, skinning: peau, side: THREE.DoubleSide, extensions: {derivatives: true}, uniforms: U, vertexShader: VS(peau), fragmentShader: FS});
   return {peau: m(true), rigide: m(false), U};
 })() : null;
+
+/* (9/12, au soir, cel shading) préparer les pièces du coureur et de son vélo : les normales lissées (moyenne des normales d'un même point : la
+   lumière en courbe et une coque de trait qui ne se fend pas), les coutures du corps (plus bas) et la coque du trait (TRAIT) */
+const CEL_FAITS = new WeakMap();
+function cleSommet(P, i) { return Math.round(P.getX(i) * 2e3) + "," + Math.round(P.getY(i) * 2e3) + "," + Math.round(P.getZ(i) * 2e3); }
+function lisserNormales(g) {
+  if (g.attributes.nLisse) return;
+  if (!g.attributes.normal) g.computeVertexNormals();
+  const P = g.attributes.position, N = g.attributes.normal, n = P.count, cle = new Map(), somme = [], qui = new Int32Array(n);
+  for (let i = 0; i < n; i++) { const k = cleSommet(P, i); let j = cle.get(k); if (j === undefined) { j = somme.length; cle.set(k, j); somme.push([0, 0, 0]); } qui[i] = j;
+    const s = somme[j]; s[0] += N.getX(i); s[1] += N.getY(i); s[2] += N.getZ(i); }
+  const a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const s = somme[qui[i]], l = Math.hypot(s[0], s[1], s[2]) || 1; a[i * 3] = s[0] / l; a[i * 3 + 1] = s[1] / l; a[i * 3 + 2] = s[2] / l; }
+  g.setAttribute("nLisse", new THREE.BufferAttribute(a, 3));
+}
+/* les coutures : le bord de chaque habit (le col, le bout des manches, le bas du cuissard, les gants) et la limite entre deux couleurs du
+   corps (pas sur la tête : les yeux et les sourcils sont peints), chacune un ruban fin à largeur fixe à l'écran (?couture=, 1,3 px pour 1 080 de
+   haut), sur les mêmes os que le corps (et le tissu qui flotte), un peu devant lui en profondeur. Un seul dessin de plus. */
+const COUTURE_U = {uRes: {value: new THREE.Vector2(1920, 1080)}, uLarg: {value: +(PARAMS.get("couture") || 1.3)}, uVent: {value: 0}, uTF: {value: 0}};
+let MAT_COUTURE = null;
+const comp = (A, i, c) => A.array[i * A.itemSize + c];   // (r128 : pas de getComponent ; attributs simples, jamais entrelacés ici)
+function coutures(o) {
+  const g = o.geometry, P = g.attributes.position, C = g.attributes.color, I = g.index, n = P.count, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, FL = g.attributes.flotte;
+  if (!C || !SI) return;
+  const N = g.attributes.nLisse || g.attributes.normal, cles = new Array(n); for (let i = 0; i < n; i++) cles[i] = cleSommet(P, i);
+  const tete = new Set(); o.skeleton.bones.forEach((b, i) => { if (/head|neck|jaw|eye|tete|cou/i.test(b.name)) tete.add(i); });
+  const nt = (I ? I.count : n) / 3, id = j => I ? I.getX(j) : j, aretes = new Map();
+  for (let t = 0; t < nt; t++) for (let e = 0; e < 3; e++) { const ia = id(3 * t + e), ib = id(3 * t + (e + 1) % 3), a = cles[ia], b = cles[ib], k = a < b ? a + "|" + b : b + "|" + a;
+    let A = aretes.get(k); if (!A) aretes.set(k, A = {ia, ib, t: []}); A.t.push(id(3 * t)); }
+  const prin = i => { let m = 0, b = 0; for (let c = 0; c < 4; c++) { const w = comp(SW, i, c); if (w > m) { m = w; b = comp(SI, i, c); } } return b; };
+  const ecart = (i, j) => Math.max(Math.abs(C.getX(i) - C.getX(j)), Math.abs(C.getY(i) - C.getY(j)), Math.abs(C.getZ(i) - C.getZ(j)));
+  const garde = [];
+  for (const A of aretes.values()) {
+    if (A.t.length === 1) garde.push(A);
+    else if (A.t.length === 2 && ecart(A.t[0], A.t[1]) > .12 && !(tete.has(prin(A.ia)) && tete.has(prin(A.ib)))) garde.push(A);
+  }
+  if (!garde.length) return;
+  const m = garde.length * 4, pos = new Float32Array(m * 3), aut = new Float32Array(m * 3), cote = new Float32Array(m), si = new Float32Array(m * 4), sw = new Float32Array(m * 4),
+    si2 = new Float32Array(m * 4), sw2 = new Float32Array(m * 4), nn = new Float32Array(m * 3), nn2 = new Float32Array(m * 3), fl = new Float32Array(m), fl2 = new Float32Array(m), idx = [];
+  garde.forEach((A, k) => { for (let q = 0; q < 4; q++) { const v = 4 * k + q, ici = q < 2 ? A.ia : A.ib, la = q < 2 ? A.ib : A.ia;
+      for (let c = 0; c < 3; c++) { pos[v * 3 + c] = comp(P, ici, c); aut[v * 3 + c] = comp(P, la, c); nn[v * 3 + c] = comp(N, ici, c); nn2[v * 3 + c] = comp(N, la, c); }
+      for (let c = 0; c < 4; c++) { si[v * 4 + c] = comp(SI, ici, c); sw[v * 4 + c] = comp(SW, ici, c); si2[v * 4 + c] = comp(SI, la, c); sw2[v * 4 + c] = comp(SW, la, c); }
+      cote[v] = q % 2 ? 1 : -1; fl[v] = FL ? FL.getX(ici) : 0; fl2[v] = FL ? FL.getX(la) : 0; }
+    const v = 4 * k; idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); });
+  const r = new THREE.BufferGeometry(), at = (a, k) => new THREE.BufferAttribute(a, k);
+  r.setAttribute("position", at(pos, 3)); r.setAttribute("aAutre", at(aut, 3)); r.setAttribute("aCote", at(cote, 1)); r.setAttribute("skinIndex", at(si, 4)); r.setAttribute("skinWeight", at(sw, 4));
+  r.setAttribute("aSkI2", at(si2, 4)); r.setAttribute("aSkW2", at(sw2, 4)); r.setAttribute("aN", at(nn, 3)); r.setAttribute("aN2", at(nn2, 3)); r.setAttribute("aFl", at(fl, 1)); r.setAttribute("aFl2", at(fl2, 1));
+  r.setIndex(idx);
+  if (!MAT_COUTURE) {
+    if (window.Figurine && Figurine.FLOTTE_U) { COUTURE_U.uVent = Figurine.FLOTTE_U.uVent; COUTURE_U.uTF = Figurine.FLOTTE_U.uTF; }
+    MAT_COUTURE = new THREE.ShaderMaterial({skinning: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, uniforms: COUTURE_U,
+      vertexShader: `#include <common>
+      #include <skinning_pars_vertex>
+      attribute vec3 aAutre, aN, aN2; attribute float aCote, aFl, aFl2; attribute vec4 aSkI2, aSkW2; uniform vec2 uRes; uniform float uLarg, uVent, uTF;
+      vec3 flot(vec3 p, vec3 n, float f) { if (f <= 0.) return p; float wF = f * uVent, oF = sin(uTF * 13. + p.y * 26. + p.x * 9.) * .6 + sin(uTF * 21. + p.y * 47. - p.x * 5.) * .4, lF = max(0., f - .3) / .7 * uVent;
+        p += n * oF * wF * .012; p.z -= lF * (.1 + .015 * oF); p.y += lF * .03; return p; }
+      mat4 bm(vec4 i, vec4 w) { return w.x * getBoneMatrix(i.x) + w.y * getBoneMatrix(i.y) + w.z * getBoneMatrix(i.z) + w.w * getBoneMatrix(i.w); }
+      vec4 ecran(vec3 p, vec4 i, vec4 w) { vec4 s = bindMatrixInverse * bm(i, w) * bindMatrix * vec4(p, 1.); return projectionMatrix * modelViewMatrix * vec4(s.xyz, 1.); }
+      void main() {
+        vec4 a = ecran(flot(position, aN, aFl), skinIndex, skinWeight), b = ecran(flot(aAutre, aN2, aFl2), aSkI2, aSkW2);
+        vec2 d = (b.xy / b.w - a.xy / a.w) * uRes; float l = length(d); d = l > 1e-3 ? d / l : vec2(1., 0.);
+        float h = uLarg * .5 * uRes.y / 1080.;
+        a.xy += (vec2(-d.y, d.x) * aCote * h - d * h) * 2. / uRes * a.w;
+        gl_Position = a; }`,
+      fragmentShader: "void main() { gl_FragColor = vec4(.08, .06, .07, 1.); }"});
+  }
+  const c = new THREE.SkinnedMesh(r, MAT_COUTURE); c.bind(o.skeleton, o.bindMatrix); c.bindMode = o.bindMode;
+  c.userData.trait = true; c.name = "couture"; c.frustumCulled = false; c.layers.mask = o.layers.mask; o.add(c);
+}
+function preparerCel(groupe) {
+  if (!DA_CEL) return;
+  const corps = []; groupe.traverse(o => { if (!o.isMesh || !o.geometry || o.userData.trait) return; lisserNormales(o.geometry); if (o.isSkinnedMesh) corps.push(o); });
+  if (PARAMS.get("couture") !== "0") for (const o of corps) coutures(o);
+  if (TRAIT) TRAIT.poser(groupe);
+}
 
 /* (9/12, au soir) LE TRAIT DU COUREUR, en cel shading : une coque un peu plus grosse que lui, retournée (on n'en voit que l'envers, qui dépasse de
    sa silhouette), poussée à l'écran d'une largeur fixe en pixels (?trait=, 2 px pour 1 080 de haut). Elle fait le contour, et un trait fin là
@@ -435,18 +518,7 @@ const TRAIT = DA_CEL && COUREUR_CUIT && PARAMS.get("trait") !== "0" ? (() => {
       gl_Position = p; }`;
   const FS = "uniform vec3 uEncre; void main() { gl_FragColor = vec4(uEncre, 1.); }";
   const m = peau => new THREE.ShaderMaterial({skinning: peau, side: THREE.BackSide, uniforms: U, vertexShader: VS(peau), fragmentShader: FS});
-  const peau = m(true), rigide = m(false), lisses = new WeakMap();
-  function lisser(g) {
-    if (lisses.has(g)) return; lisses.set(g, 1);
-    if (!g.attributes.normal) g.computeVertexNormals();
-    const P = g.attributes.position, N = g.attributes.normal, n = P.count, cle = new Map(), somme = [], qui = new Int32Array(n);
-    for (let i = 0; i < n; i++) { const k = Math.round(P.getX(i) * 2e3) + "," + Math.round(P.getY(i) * 2e3) + "," + Math.round(P.getZ(i) * 2e3);
-      let j = cle.get(k); if (j === undefined) { j = somme.length; cle.set(k, j); somme.push([0, 0, 0]); } qui[i] = j;
-      const s = somme[j]; s[0] += N.getX(i); s[1] += N.getY(i); s[2] += N.getZ(i); }
-    const a = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const s = somme[qui[i]], l = Math.hypot(s[0], s[1], s[2]) || 1; a[i * 3] = s[0] / l; a[i * 3 + 1] = s[1] / l; a[i * 3 + 2] = s[2] / l; }
-    g.setAttribute("nLisse", new THREE.BufferAttribute(a, 3));
-  }
+  const peau = m(true), rigide = m(false);
   /* pose une coque sous chaque pièce du coureur et de son vélo (pas le voile des roues) ; rendu plus bas */
   function poser(groupe) {
     /* (9/12, Kiki : « le trait est net, parfois même simplifié ») pas de trait sur les petites pièces : la chaîne, la cassette, les chapes,
@@ -454,7 +526,6 @@ const TRAIT = DA_CEL && COUREUR_CUIT && PARAMS.get("trait") !== "0" ? (() => {
     const SANS = new Set(["detail", "chape", "chapeAv"]);
     const pieces = []; groupe.traverse(o => { if (o.isMesh && o.geometry && !o.userData.voile && !o.userData.trait && o.name !== "chaine" && !/^piece_fin/.test(o.name) && !SANS.has(o.userData.tag)) pieces.push(o); });
     for (const o of pieces) {
-      lisser(o.geometry);
       let c;
       if (o.isSkinnedMesh) { c = new THREE.SkinnedMesh(o.geometry, peau); c.bind(o.skeleton, o.bindMatrix); c.bindMode = o.bindMode; }
       else c = new THREE.Mesh(o.geometry, rigide);

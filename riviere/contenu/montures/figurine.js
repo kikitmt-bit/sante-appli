@@ -62,7 +62,7 @@ function eclairerCoureur(e) {
     if (o.isSkinnedMesh) { if (o === e.figurine || o === e.figurineLoin) { matUni(o.geometry); o.material = CC ? CC.peau : MAT_COUREUR; } return; }
     matUni(o.geometry); o.material = o.userData.voile ? matVoile() : CC ? CC.rigide : MAT_MONDE; });
   // (9/12, au soir) en cel shading : le trait fin du coureur et de son vélo (TRAIT de moteur_velo/cuisson.js)
-  if (typeof TRAIT !== "undefined" && TRAIT) TRAIT.poser(e.groupe);
+  if (typeof preparerCel !== "undefined") preparerCel(e.groupe);
 }
 async function chargerCoureur() {
   if (COUREUR.etat) return; COUREUR.etat = "charge"; const t0 = performance.now();
@@ -118,6 +118,7 @@ function poserCoureur(t, dt, S, e) {
   if (OMBRE_U) OMBRE_U.uOmbre.value.x = 0;
   if (OMBRE_ACTIVE) ombreCoureur(g);
   if (typeof TRAIT !== "undefined" && TRAIT) renderer.getDrawingBufferSize(TRAIT.U.uRes.value);
+  if (typeof COUTURE_U !== "undefined") renderer.getDrawingBufferSize(COUTURE_U.uRes.value);
 }
 /* (lot 2d) ce que le coureur sait de TOI : la vitesse engagée (avec le vrai vélo : la tienne ; sans : celle d'un cycliste qui garde ~85 tr/min),
    l'effort (avec les watts : comparés à ton effort habituel, JAMBES.pref ; sans : la pente et les relances), la danseuse (avec les watts : quand tu
