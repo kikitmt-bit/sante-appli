@@ -398,7 +398,7 @@ const COUREUR_CUIT = CUIT.actif && PARAMS.get("perso") !== "0" ? (() => {
       gl_Position = projectionMatrix * mv; float g = vigSommet(gl_Position); vC *= g; vO *= g;${DA_CEL ? `
       /* (9/12, au soir) les tons de la cible : les couleurs claires (la peau) éclaircies vers un blanc chaud, les vives (le maillot) presque pas */
       float lC = dot(vC, vec3(.3, .59, .11)), lO = dot(vO, vec3(.3, .59, .11));
-      vC = (vC + (1. - vC) * vec3(.6, .6, .35) * lC * lC) * .96; vO = (vO + (1. - vO) * vec3(.45, .45, .3) * lO * lO) * .97;` : ""}` : `vec3 v = color * (uPR + uPD * (n.y * .5 + .5) + uPS * d * sh);
+      vC = (vC + (1. - vC) * vec3(.8, .8, .5) * lC * lC) * .96; vO = (vO + (1. - vO) * vec3(.45, .45, .3) * lO * lO) * .97;` : ""}` : `vec3 v = color * (uPR + uPD * (n.y * .5 + .5) + uPS * d * sh);
       v = mix(v, 1. - .22 * exp(-(v - .78) / .22), step(.78, v));   // le haut adouci, comme le monde (cuitDoux)
       vC = etalGA(mix(v * uSombre, brumeDir(w.xyz - cameraPosition), smoothstep(uB0, uB1, z)));
       gl_Position = projectionMatrix * mv; vC *= vigSommet(gl_Position);`}
@@ -425,9 +425,13 @@ const TRAIT = DA_CEL && COUREUR_CUIT && PARAMS.get("trait") !== "0" ? (() => {
       ${peau ? "#include <skinbase_vertex>\n#include <skinnormal_vertex>" : ""}
       #include <begin_vertex>
       ${peau ? "#include <skinning_vertex>" : ""}
-      vec4 p = projectionMatrix * modelViewMatrix * vec4(transformed, 1.);
+      vec4 mv = modelViewMatrix * vec4(transformed, 1.), p = projectionMatrix * mv;
       vec3 nv = normalMatrix * objectNormal; vec2 d = nv.xy; float l = length(d);
       if (l > 1e-4) p.xy += d / l * uLarg * uRes.y / 1080. * 2. / uRes * p.w;
+      /* reculée de 4 cm en profondeur seulement (même place à l'écran) : une pièce collée à une autre (le flanc sur le pneu, la jante, deux
+         bouts du guidon, la manche sur l'épaule) ne la recouvre jamais ; seul ce qui est vraiment derrière (la route, le torse sous le bras)
+         laisse voir le trait */
+      vec4 q = projectionMatrix * vec4(mv.xy, mv.z - .04, 1.); p.z = q.z / q.w * p.w;
       gl_Position = p; }`;
   const FS = "uniform vec3 uEncre; void main() { gl_FragColor = vec4(uEncre, 1.); }";
   const m = peau => new THREE.ShaderMaterial({skinning: peau, side: THREE.BackSide, uniforms: U, vertexShader: VS(peau), fragmentShader: FS});
@@ -445,7 +449,10 @@ const TRAIT = DA_CEL && COUREUR_CUIT && PARAMS.get("trait") !== "0" ? (() => {
   }
   /* pose une coque sous chaque pièce du coureur et de son vélo (pas le voile des roues) ; rendu plus bas */
   function poser(groupe) {
-    const pieces = []; groupe.traverse(o => { if (o.isMesh && o.geometry && !o.userData.voile && !o.userData.trait) pieces.push(o); });
+    /* (9/12, Kiki : « le trait est net, parfois même simplifié ») pas de trait sur les petites pièces : la chaîne, la cassette, les chapes,
+       les pièces fines (valves, câbles, pédales) ; un trait ne mange jamais un petit élément */
+    const SANS = new Set(["detail", "chape", "chapeAv"]);
+    const pieces = []; groupe.traverse(o => { if (o.isMesh && o.geometry && !o.userData.voile && !o.userData.trait && o.name !== "chaine" && !/^piece_fin/.test(o.name) && !SANS.has(o.userData.tag)) pieces.push(o); });
     for (const o of pieces) {
       lisser(o.geometry);
       let c;

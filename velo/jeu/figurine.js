@@ -39,7 +39,7 @@ window.Figurine = (function () {
   };
   const COULEURS = ["#E8483C", "#F2C230", "#2FA8B8", "#3A63C8", "#1E2B48", "#2B9A5E", "#E9579B", "#8A5CD0", "#F2F0E8", "#1C1C22", "#F08A2C", "#7FD34E"];
   const FICHE_DEFAUT = { peau: "#EDBB94", yeux: "ovales", iris: "#3A2A1E", bouche: "sourire", coiffure: "courte", cheveux: "#6A4228", barbe: "aucune",
-    tete: "route", tete_couleur: "#F2F0E8", lunettes: "sport", haut: "maillot", motif: "echarpe", couleurs: ["#E8483C", "#F2F0E8", "#1C1C22"], numero: 23,
+    tete: "route", tete_couleur: "#F2F0E8", lunettes: "sport", haut: "maillot", motif: "uni", couleurs: ["#E8483C", "#F2F0E8", "#1C1C22"], numero: 23,
     bas: "cuissard", bas_couleurs: ["#1C1C22", "#E8483C"], chaussettes: "basses", chaussettes_couleur: "#F2F0E8", chaussures: "velo", chaussures_couleur: "#F2F0E8",
     gants: "mitaines", gants_couleur: "#1C1C22", extras: [] };
 
