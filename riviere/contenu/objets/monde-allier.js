@@ -13,14 +13,33 @@ const AL_F = {platane: [hex("#2C6A2C"), hex("#4A8C30"), hex("#7FB03C")], chene: 
 /* une couronne d'arbre : un cœur plein, puis des touffes posées sur un ellipsoïde (spirale régulière), chacune plus claire en haut : le bord découpé
    et les taches de lumière des planches de ChatGPT. (rx, ry, rz) : la couronne ; n : le nombre de touffes ; t : leur taille */
 function alCouronne(F, x, y, z, rx, ry, rz, n, t, f) {
+  if (VEGE) { const a = hv(F, 41) * 6.28, T = alTouffes(F, rx, ry, rz, Math.round(n * .55), Math.cos(a) * .6, Math.sin(a) * .6, t * 1.35, 50).map(([a, b, c, r]) => [x + a, y + b, z + c, r]); alCime(F, x, y - ry * .15, z, rx * 1.1, ry * 1.15, rz * 1.1, T, f); return; }
   F.dome(x, y, z, rx * .82, ry * .8, rz * .82, f, 8);
   for (let j = 0; j < n; j++) { const v = 1 - 1.55 * (j + .5) / n, c = Math.sqrt(Math.max(0, 1 - v * v)), a = j * 2.39996 + hv(F, 50) * 6.28;
     const px = x + Math.cos(a) * c * rx, py = y + v * ry, pz = z + Math.sin(a) * c * rz, k = t * (.85 + hv(F, j + 60) * .3);
     F.dome(px, py, pz, k, k * .82, k, v > .35 ? [f[1], f[2], melange(f[2], hex("#D8E07A"), .3)] : f, 8); } }
 Object.assign(RAYON, {allier_maison_brique: 5, allier_maison_volvic: 5, allier_ferme: 8, allier_grange: 6, allier_eglise: 8, allier_tabac: 5, allier_boulangerie: 5,
-  allier_lavoir: 4, allier_platane: 3, allier_chene: 4, allier_peuplier: 1.6, allier_vache: 1.3, allier_haie: 3, allier_poteau: .3, allier_croix: .8, allier_monument: 1.6, allier_fontaine: 1.5});
+  allier_lavoir: 4, allier_platane: 3, allier_chene: 4, allier_peuplier: 1.6, allier_vache: 1.3, allier_haie: 3, allier_poteau: .3, allier_croix: .8, allier_monument: 1.6, allier_fontaine: 1.5, allier_chene_a: 4, allier_portail: 2.6});
 
 /* un trait sur une façade (de A à B, d'épaisseur e) : un colombage, une diagonale de briques */
+/* (9/12, scène pilote, ?vege=1) la végétation qui suit la lumière du cycliste : une cime faite de grosses touffes, mais éclairée d'un seul bloc
+   (la normale de chaque sommet penche vers celle de la cime entière) et peinte en deux tons nets d'après le vrai soleil (le côté au soleil, le
+   côté à l'ombre ; le dessous un peu plus sombre). Sans ?vege=1 : rien ne change. */
+const VEGE = typeof PARAMS !== "undefined" && PARAMS.get("vege") === "1";
+function alSoleilLocal(F) { const S = typeof SOLEIL !== "undefined" ? SOLEIL : {x: .42, y: .76, z: .5}, c = F.cs, n = F.sn; return [S.x * c - S.z * n, S.y, S.x * n + S.z * c]; }
+function alCime(F, cx, cy, cz, rx, ry, rz, touffes, f, o = {}) {
+  const {V, F: FA} = ICO[0], sl = alSoleilLocal(F), m = o.m === undefined ? .7 : o.m, bas = o.bas === undefined ? -.55 : o.bas;
+  const mel = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], clair = mel(f[1], f[2], .38), ombre = mel(f[0], f[1], .45), dessous = f[0];
+  for (const [bx, by, bz, br] of touffes) for (const fc of FA) for (const i of fc) { const v = V[i], px = bx + v[0] * br, py = by + v[1] * br * .86, pz = bz + v[2] * br;
+    let nx = (px - cx) / rx, ny = (py - cy) / ry, nz = (pz - cz) / rz; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    const d = nx * sl[0] + ny * sl[1] + nz * sl[2], col = d > .08 ? clair : ny < bas ? dessous : ombre;
+    let qx = nx * m + v[0] * (1 - m), qy = ny * m + v[1] * (1 - m), qz = nz * m + v[2] * (1 - m); const q = Math.hypot(qx, qy, qz) || 1;
+    F.l([px, py, pz], [qx / q, qy / q, qz / q], col, F.md); } }
+// les touffes d'une cime : n boules sur un ellipsoïde décalé d'un côté (ax, az : vers où la cime penche), plus une au cœur
+function alTouffes(F, rx, ry, rz, n, ax, az, t, graine) { const T = [[ax * rx * .25, 0, az * rz * .25, Math.min(rx, rz) * .7]];
+  for (let j = 0; j < n; j++) { const v = 1 - 1.5 * (j + .5) / n, c = Math.sqrt(Math.max(0, 1 - v * v)), a = j * 2.39996 + hv(F, graine) * 6.28, cote = Math.cos(a) * ax + Math.sin(a) * az;
+    T.push([Math.cos(a) * c * rx * (1 + .18 * cote) + ax * rx * .2, v * ry, Math.sin(a) * c * rz * (1 + .18 * cote) + az * rz * .2, t * (.8 + hv(F, j + graine + 7) * .4) * (1 + .15 * cote)]); }
+  return T; }
 function alSeg(F, xa, ya, xb, yb, z, e, col) { const L = Math.hypot(xb - xa, yb - ya) || 1, nx = -(yb - ya) / L * e / 2, ny = (xb - xa) / L * e / 2;
   F.quad([xa + nx, ya + ny, z], [xa - nx, ya - ny, z], [xb - nx, yb - ny, z], [xb + nx, yb + ny, z], col, [0, 0, z >= 0 ? 1 : -1]); }
 function alSegX(F, za, ya, zb, yb, x, e, col) { const L = Math.hypot(zb - za, yb - ya) || 1, nz = -(yb - ya) / L * e / 2, ny = (zb - za) / L * e / 2;
@@ -254,4 +273,49 @@ Object.assign(OBJETS, {
   allier_fontaine(F) { const P = AL.pierre, P2 = AL.pierre2;
     F.cyl(0, -.2, 0, 1.55, 1.55, .8, 8, P2, P); F.cyl(0, .55, 0, 1.3, 1.3, .03, 8, AL.eau, AL.eau);
     F.boite(0, -.2, 0, .55, 2.1, .55, P); F.cyl(0, 1.9, 0, .4, .05, .45, 4, P2, P2); F.boite(0, 1.45, .35, .08, .08, .3, hex("#5A5550")); },
+});
+
+/* ============ (9/12, scène pilote, ?vege=1) le chêne asymétrique, la haie basse, et plus d'arbres « à étages » ============ */
+Object.assign(OBJETS, {
+  // LE CHÊNE ASYMÉTRIQUE : un tronc court et penché, trois maîtresses branches d'un côté plus que de l'autre, une cime large et basse qui penche
+  allier_chene_a(F, o) {
+    const k = (o.h ? o.h / 10 : .85 + hv(F, 1) * .35) * (o.ech || 1), a = hv(F, 2) * 6.28, ax = Math.cos(a), az = Math.sin(a), T = [hex("#5E4632"), hex("#735A40")];
+    const h = 2.2 * k, lx = ax * .35 * k, lz = az * .35 * k;
+    F.cyl(0, -.4, 0, .55 * k, .42 * k, h + .4, 7, T[0], T[1]);
+    for (const [da, dy, lg] of [[0, .85, 3.6], [2.2, .7, 2.6], [-2, .6, 2.4]]) { const b = a + da; F.pointe(lx * .5, h - .25, lz * .5, Math.cos(b), dy, Math.sin(b), .26 * k, lg * k, 5, T[0], T[1]); }
+    const rx = 4.6 * k, ry = 2.5 * k, rz = 4 * k, cy = h + 2.6 * k, f = AL_F.chene;
+    F.vent(.2, h, cy + ry);
+    alCime(F, lx * 2.2, cy, lz * 2.2, rx * 1.05, ry * 1.2, rz * 1.05, alTouffes(F, rx, ry, rz, 11, ax * .8, az * .8, 1.9 * k, 70).map(([x, y, z, r]) => [x + lx * 2.2, y + cy, z + lz * 2.2, r]), f);
+    F.vent();
+  },
+});
+if (VEGE) {
+  // la haie basse, taillée, éclairée d'un seul bloc
+  const haieAvant = OBJETS.allier_haie;
+  OBJETS.allier_haie = function (F, o) {
+    const l = o.l || 8, H = .95, f = [hex("#2A6128"), hex("#3A7A2C"), hex("#5E9634")], n = Math.max(2, Math.round(l / 1.6));
+    F.vent(.06, .3, 1.4); F.boite(0, -.2, 0, l, H + .2, 1.1, f[1], {haut: f[2]});
+    const T = []; for (let j = 0; j < n; j++) T.push([-l / 2 + (j + .5) * l / n, H - .05 + hv(F, j + 3) * .08, (hv(F, j + 9) - .5) * .15, Math.min(.75, l / n * .7)]);
+    alCime(F, 0, H - .5, 0, l / 2 + .6, .9, .9, T, f, {m: .8, bas: -.2}); F.vent(); };
+  // plus d'arbres « à étages » : là où le décor posait l'arbre de Kanto, le chêne asymétrique (un peu plus petit)
+  OBJETS.arbre = (F, o, R, K) => OBJETS.allier_chene_a(F, Object.assign({}, o, {ech: .72 * (o.ech || 1)}), R, K);
+  OBJETS.allier_chene = OBJETS.allier_chene_a;
+}
+
+/* (9/12, scène pilote, ?sols=1) LE PORTAIL DE PRÉ et son gravier : une barrière de bois à cinq lisses, ouverte, entre deux poteaux, et devant elle
+   une large plaque de gravier qui déborde de l'accotement (là où le tracteur tourne). Sans ?sols=1 : rien. */
+Object.assign(OBJETS, {
+  allier_portail(F, o) {
+    if (typeof SOLS_PILOTE === "undefined" || !SOLS_PILOTE) return;
+    const B = hex("#8C6A48"), B2 = hex("#A0805C"), G = [hex("#ADA48E"), hex("#9C937D")], l = o.l || 3.6;
+    for (let j = 0; j < 9; j++) { const z0 = .15 + j * .55, w = l / 2 + 1.9 - j * .18 + (hv(F, j + 20) - .5) * .9, dx = (hv(F, j + 30) - .5) * .6; F.tapis(-w + dx, z0, w + dx, z0 + .6, j % 3 ? G[0] : G[1], .72, 2); }
+    for (const sx of [-1, 1]) F.boite(sx * (l / 2 + .12), -.3, 0, .2, 1.55, .2, B);
+    // le battant, ouvert vers le pré (derrière, -z), tourné autour de son gond (x = -l/2) : des lattes plates, vues des deux côtés
+    const ou = 1.05, dx = Math.cos(ou), dz = -Math.sin(ou), hx = -l / 2 + .12, nx = dz, nz = -dx;
+    const latte = (a, b, ya, yb, e) => { const A = [hx + dx * a, ya, dz * a], Bq = [hx + dx * b, yb, dz * b], q = [[A[0], A[1], A[2]], [Bq[0], Bq[1], Bq[2]], [Bq[0], Bq[1] + e, Bq[2]], [A[0], A[1] + e, A[2]]];
+      F.quad(q[0], q[1], q[2], q[3], B2, [nx, 0, nz]); F.quad(q[1], q[0], q[3], q[2], B2, [-nx, 0, -nz]); };
+    for (let j = 0; j < 5; j++) latte(0, l - .2, .22 + j * .26, .22 + j * .26, .09);
+    for (const a of [.05, l - .3]) for (let y = .12; y < 1.4; y += .2) latte(a, a + .1, y, y, .2);
+    latte(.1, l - .35, .25, 1.2, .08);   // l'écharpe
+  },
 });

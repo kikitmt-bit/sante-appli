@@ -47,6 +47,10 @@ function profilZone(C, doux = [false, false]) {
 }
 const unionRonde = (a, b, r) => Math.max(r, Math.min(a, b)) - Math.hypot(Math.max(r - a, 0), Math.max(r - b, 0));   // deux distances réunies, l'angle rentrant arrondi (le coin d'un trottoir)
 
+/* (9/12, scène pilote de Pathetico, ?sols=1) l'accotement d'une route de campagne : de 20 cm à 1,4 m, il s'élargit et se resserre en douceur
+   (une onde de ~100 m) au lieu d'un ruban de 30 cm partout pareil ; sans ?sols=1 (et sans navigateur) : 30 cm, comme avant */
+const SOLS_PILOTE = typeof PARAMS !== "undefined" && PARAMS.get("sols") === "1";
+const ACCOT = SOLS_PILOTE ? (x, z) => .2 + 1.2 * Math.max(0, Math.sin(x * .061 + Math.sin(z * .043) * 2.1) * Math.sin(z * .057 + x * .021 + 1.3)) : () => .3;
 const ZONE = (() => {
   const z0 = NIVEAU.zone; if (!z0) return null;
   const RAME = !!z0.rame, VEL = !!z0.velo || RAME, RJ = z0.rj || 5, RC = z0.rc || 3, RT = VEL ? Math.max(.4, RC - 3.5) : .4, MARGE_Z = z0.marge || 46;   // l'arrondi d'une bordure à un coin de rue ; ce que la zone garde autour de ses rues (parcelles, jardins, arbres)
@@ -199,7 +203,7 @@ const ZONE = (() => {
       if (vu[k] !== tour) { vu[k] = tour; bD[k] = q; bI[k] = i; pris[np++] = k; } else if (q < bD[k]) { bD[k] = q; bI[k] = i; } }
     let f = 99, t = 99, p = 99, al = 99, ch = 99, cy = 99, e = 99, ko = -1, m = 0, kc = -1, kf = -1;
     for (let n = 0; n < np; n++) { const k = pris[n]; if (bD[k] > PORTEE_V * PORTEE_V) { vu[k] = 0; continue; } pris[m++] = k; const v = voies[k], d = v.net ? coupeNette(v, k, x, z) : Math.sqrt(bD[k]), dh = d - v.h; if (dh < e) { e = dh; ko = k; }
-      if (v.sol === "chaussee") { const h = VEL ? demi(v, k, x, z) : v.l / 2, p2 = VEL && kf >= 0 && paires.has(k * 512 + kf); f = unionRonde(f, d - h, p2 ? .05 : RC); t = unionRonde(t, v.finT ? trottoirFini(v, k, x, z, d) : d - h - v.t, p2 ? .05 : RT); kf = k; if (VEL && !v.t) { ch = unionRonde(ch, d - h - .3, kc >= 0 && paires.has(k * 512 + kc) ? .05 : 5); kc = k; } } else if (v.sol === "paves") p = unionRonde(p, d - v.l / 2, 1); else if (v.sol === "cyclable") cy = unionRonde(cy, d - v.l / 2, 3); else if (v.sol === "terre") { ch = unionRonde(ch, d - (VEL ? demi(v, k, x, z) : v.l / 2), VEL ? (kc >= 0 && paires.has(k * 512 + kc) ? .05 : 5) : 2); kc = k; } else al = unionRonde(al, d - v.l / 2, 2.5); }
+      if (v.sol === "chaussee") { const h = VEL ? demi(v, k, x, z) : v.l / 2, p2 = VEL && kf >= 0 && paires.has(k * 512 + kf); f = unionRonde(f, d - h, p2 ? .05 : RC); t = unionRonde(t, v.finT ? trottoirFini(v, k, x, z, d) : d - h - v.t, p2 ? .05 : RT); kf = k; if (VEL && !v.t) { ch = unionRonde(ch, d - h - ACCOT(x, z), kc >= 0 && paires.has(k * 512 + kc) ? .05 : 5); kc = k; } } else if (v.sol === "paves") p = unionRonde(p, d - v.l / 2, 1); else if (v.sol === "cyclable") cy = unionRonde(cy, d - v.l / 2, 3); else if (v.sol === "terre") { ch = unionRonde(ch, d - (VEL ? demi(v, k, x, z) : v.l / 2), VEL ? (kc >= 0 && paires.has(k * 512 + kc) ? .05 : 5) : 2); kc = k; } else al = unionRonde(al, d - v.l / 2, 2.5); }
     np = m;
     // (étape 15) les pistes cyclables : une bande plantée, puis la piste ; là où une rue coupe l'avenue, la bande s'arrête avant elle et la piste s'évase pour qu'on y tourne
     let y = cy < 7 && f < 7 ? unionRonde(cy, f, 4) : cy, bn = 99; if (VEL) for (let n = 0; n < np; n++) { const k = pris[n], v = voies[k]; if (!v.piste) continue; const eb = Math.sqrt(bD[k]) - v.l / 2; if (eb > 16) continue; let fo = 99; for (let j = 0; j < np; j++) { const o = voies[pris[j]]; if (pris[j] !== k && o.sol === "chaussee") fo = Math.min(fo, Math.sqrt(bD[pris[j]]) - o.l / 2); }

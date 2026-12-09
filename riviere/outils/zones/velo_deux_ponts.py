@@ -69,6 +69,10 @@ place_pts = [(-196, -80), (-122, -86), (-124, -134), (-192, -132)]
 places = [{"nom": "La place de l'Église", "y": 11.3, "pts": [pt(x, z, None, 1) for x, z in place_pts]}]
 
 nature = [
+    # (9/12) les parcelles autour de la fourche de la ferme (la scène pilote)
+    {"genre": "pre", "nom": "Le pré du carrefour", "pts": poly((118, -110), (176, -90), (197, -60), (203, -28), (160, -8), (110, -42))},
+    {"genre": "pre", "nom": "La pâture de la croix", "pts": poly((140, -130), (200, -110), (252, -104), (252, -150), (140, -150))},
+    {"genre": "pre", "nom": "Le pré de la ferme", "pts": poly((214, -82), (252, -96), (300, -90), (300, -62), (240, -62), (224, -32))},
     {"genre": "foret", "nom": "Le bois du coteau", "esp": "chene", "pts": poly((-330, -200), (-250, -250), (-200, -300), (-330, -320))},
     {"genre": "foret", "nom": "Le bois de la Sioule", "esp": "chene", "pts": poly((80, 300), (200, 280), (220, 420), (90, 420))},
     {"genre": "foret", "nom": "Le bois de l'est", "esp": "chene", "pts": poly((330, -60), (420, -80), (420, 60), (330, 60))},
@@ -163,6 +167,23 @@ for s in range(20, int(long_de(dept["pts"])) - 10, 32):
     o("allier_poteau", x, z, 0, .4)
 x, z, L = cote(dept, 158, 6.2)
 o("allier_croix", x, z, L, .9)
+# (9/12) LA SCÈNE PILOTE : la fourche de la ferme (?sols=1 : l'accotement variable, les parcelles en aplats, le gravier devant le portail ;
+# ?vege=1 : le chêne asymétrique, la haie basse, plus d'arbres à étages). Les parcelles et les objets sont là dans les deux cas.
+x, z, L = cote(dept, 128, 8.2)
+o("allier_portail", x, z, L, 2.6, l=3.6, p=1.2, vu=14)
+for s0, s1 in ((70, 122), (134, 150)):
+    s = s0
+    while s + 4 < s1:
+        if pres_coude(dept, s + 4, 9):
+            s += 8.6
+            continue
+        x, z, L = le_long(dept, s + 4, 6.6)
+        o("allier_haie", x, z, L, 3, l=7.6, p=1.6, vu=6 if s % 30 else 14)
+        s += 8.6
+x, z, L = cote(dept, 142, 17)
+o("allier_chene", x, z, 0, 1.5)
+x, z, L = cote(dept, 108, -15)
+o("allier_chene", x, z, 0, 1.5)
 # 4. LA FERME : la ferme et la grange autour de la cour, portes vers la cour ; des bottes de foin
 bati("allier_ferme", 248, 30, -math.pi / 2, 15, 7.2)
 bati("allier_grange", 222, 48, math.pi, 9, 7.2)

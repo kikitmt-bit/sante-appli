@@ -168,6 +168,12 @@ const _sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))
 /* la couleur d'un sommet du sol de la ville (aT, aU : voir plan_dessin.js) ; CUIT_BORD = deux distances au bord d'un chemin (l'une ou l'autre
    > .1 : dehors ; deux, car la bande d'herbe du milieu a deux bords et que la valeur est mêlée en ligne droite d'un coin à l'autre), -1 ailleurs */
 const CUIT_BORD = new Float32Array(2);
+/* (9/12, scène pilote, ?sols=1) l'herbe en grands aplats, un ton par parcelle (la nature du dessin : un pré, une pâture, un champ) au lieu des
+   petites taches partout pareilles ; hors de toute parcelle (les talus, les bords de route) un vert entre les deux */
+const TONS_PARCELLE = [[.43, .59, .27], [.64, .69, .35], [.53, .70, .33], [.56, .62, .31]], _parcelle = new Map();
+function tonParcelle(x, z) { const a = typeof ZONE !== "undefined" && ZONE && ZONE.aireEn ? ZONE.aireEn(x, z) : null; if (!a) return [.52, .67, .32];
+  let i = _parcelle.get(a); if (i === undefined) { let h = 7; for (const ch of a.nom || a.genre || "") h = (h * 31 + ch.charCodeAt(0)) % 9973; i = h % TONS_PARCELLE.length; _parcelle.set(a, i); }
+  return TONS_PARCELLE[i]; }
 function couleurZone(t, ux, uy, x, z) {
   let c, k = 1; CUIT_BORD[0] = CUIT_BORD[1] = -1;
   if (t < .5) { c = DA_CEL ? [.17, .2, .27] : [.37, .375, .39];   // (cel) la chaussée bleu nuit de la cible
@@ -182,7 +188,7 @@ function couleurZone(t, ux, uy, x, z) {
   else if (t < 8.5) { c = [.60, .59, .57]; k = .95 + .08 * cuitVb(x * 1.3, z * 1.3); }
   else if (t > 15.5) { c = _mel([.66, .615, .5375], [.44, .41, .36], .09);   // le mur d'un quai, et sa frange d'algues au ras de l'eau
     c = _mel(c, [.36, .40, .30], .75 * (1 - _sst(.06, .62, uy + (cuitVb(ux * 1.4 + 5, uy * .6 + 5) - .5) * .5))); }
-  else if (t > 13.5 && t < 14.5) { const m = (cuitVb(x * 1.3 + 3, z * 1.3 + 3) - .5) * .3; CUIT_BORD[0] = uy - .65 + m; CUIT_BORD[1] = .25 - uy + m; c = cuitVb(x / 2.1, z / 2.1) > .5 ? [.50, .66, .31] : [.56, .72, .34]; }
+  else if (t > 13.5 && t < 14.5) { const m = (cuitVb(x * 1.3 + 3, z * 1.3 + 3) - .5) * .3; CUIT_BORD[0] = uy - .65 + m; CUIT_BORD[1] = .25 - uy + m; c = SOLS_PILOTE ? tonParcelle(x, z) : cuitVb(x / 2.1, z / 2.1) > .5 ? [.50, .66, .31] : [.56, .72, .34]; }
   else if (t > 11.5) { c = cuitVb(x / 4 + 3, z / 4 + 3) > .55 ? [.70, .445, .37] : [.735, .475, .395]; if (t > 12.5 && t < 13.5) k = .97; }   // (le liseré blanc du bord : au sommet, il bavait en dégradé rose)
   else if (t > 9.5) { const bord = t > 10.5 ? -1 : uy + (cuitVb(x * 1.1 + 8, z * 1.1 + 8) - .5) * .55; CUIT_BORD[0] = bord;
     c = _mel([.745, .60, .425], [.69, .545, .375], _sst(.4, .62, cuitVb(x / 5 + 1, z / 5 + 1))); k = .95 + .1 * cuitVb(x / 1.3 + 3, z / 1.3 + 3);
