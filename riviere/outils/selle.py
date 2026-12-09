@@ -17,12 +17,13 @@ ap.add_argument("--niveau", default="velo-deux-ponts")
 ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "planches" / "selle"))
 ap.add_argument("--n", type=int, default=60)
 ap.add_argument("--port", type=int, default=0)
+ap.add_argument("--racine", default="", help="un autre dossier riviere (une version d'avant, tirée par git archive)")
 o = ap.parse_args()
 pts = [float(x) for x in o.points.split(",")]
 out = Path(o.out); out.mkdir(parents=True, exist_ok=True)
 
 port = o.port or port_libre()
-srv = None if o.port else subprocess.Popen([sys.executable, str(RACINE / "serveur.py"), str(port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = None if o.port else subprocess.Popen([sys.executable, str(Path(o.racine) / "serveur.py" if o.racine else RACINE / "serveur.py"), str(port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 try:
     url = f"http://localhost:{port}/?jeu=velo&niveau={o.niveau}&machine=velo&s={pts[0]}&fige=1{o.extra}"
     for _ in range(80):

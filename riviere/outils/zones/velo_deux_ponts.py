@@ -40,25 +40,25 @@ def voie(id, nom, pts, **k):
 # la rue du Bourg : du bourg voisin (ouest), le long de la place, puis elle descend au pont
 bourg = voie("bourg", "La rue du Bourg", [pt(-270, -52, 11.4), pt(-175, -72, 11.2, 30), pt(-118, -80, 11, 30), pt(-80, -102, 9.0, 30),
                                           pt(-56, -124, 6.5, 22), pt(-35, -128, 5.0)], l=6.2, t=2.4, voitures=False)
-pont1 = voie("pont1", "Le pont du bourg", [pt(-35, -128, 5.0), pt(-5, -128, 5.7), pt(25, -128, 5.0)], l=5.6, t=0, voitures=False, arches=3)
+pont1 = voie("pont1", "Le pont du bourg", [pt(-35, -128, 5.0), pt(-5, -128, 5.7), pt(25, -128, 5.0)], l=5.6, t=0, voitures=False, arches=3, genre="principale")
 # la départementale : au pied du coteau, elle file vers l'est (un autre village) ; la petite route de la ferme part en Y à droite
 dept = voie("dept", "La départementale", [pt(25, -128, 5.0), pt(70, -134, 5.2, 40), pt(130, -121, 5.6, 40), pt(180, -101, 6, 30),
-                                          pt(262, -92, 6.6, 50), pt(330, -112, 7.4, 30), pt(380, -160, 8.2)], l=6, t=0, voitures=False)
-ferme = voie("ferme", "La route de la ferme", [pt(180, -101, 6), pt(205, -66, 6.3, 20), pt(216, -16, 6.4, 8), pt(226, 24, 6.5)], l=4.2, t=0, voitures=False)
+                                          pt(262, -92, 6.6, 50), pt(330, -112, 7.4, 30), pt(380, -160, 8.2)], l=6, t=0, voitures=False, genre="principale")
+ferme = voie("ferme", "La route de la ferme", [pt(180, -101, 6), pt(205, -66, 6.3, 20), pt(216, -16, 6.4, 8), pt(226, 24, 6.5)], l=4.2, t=0, voitures=False, genre="petite")
 # le chemin entre les haies : il quitte la petite route juste avant la cour et descend à la rivière
-chemin = voie("chemin", "Le chemin des haies", [pt(216, -16, 6.4), pt(165, 14, 5.6, 25), pt(106, 48, 4.6, 25), pt(64, 80, 3.9, 14), pt(46, 100, 3.5)], sol="terre", l=2.8)
+chemin = voie("chemin", "Le chemin des haies", [pt(216, -16, 6.4), pt(165, 14, 5.6, 25), pt(106, 48, 4.6, 25), pt(64, 80, 3.9, 14), pt(46, 100, 3.5)], sol="terre", l=2.8, lt=2.0, traces=1.6)
 # le halage, sur la rive est : en amont le lavoir (on n'y va pas), en aval le petit pont, et la piste de rive qui continue tout droit
 halage = voie("halage", "Le halage", [pt(48, -12, 3.4), pt(47, 46, 3.4, 30), pt(46, 100, 3.5, 30), pt(33, 160, 3.4, 30), pt(42, 232, 3.5, 20),
-                                      pt(54, 300, 3.5, 30), pt(70, 360, 3.6)], sol="terre", l=2.8)
+                                      pt(54, 300, 3.5, 30), pt(70, 360, 3.6)], sol="terre", l=2.8, lt=2.0, traces=1.6)
 # le retour : le petit pont de bois, puis la remontée par le bocage jusqu'à la place
 bocage = voie("bocage", "La route du bocage", [pt(42, 232, 3.5), pt(17, 232, 4.3), pt(-12, 232, 3.9, 20), pt(-60, 212, 5, 40), pt(-110, 172, 6.5, 50),
                                                pt(-148, 112, 8, 50), pt(-168, 45, 9.5, 50), pt(-165, -15, 10.5, 40), pt(-150, -74, 11.2)],
-              l=4.6, t=0, voitures=False, pont="bois")
+              l=4.6, t=0, voitures=False, pont="bois", genre="petite")
 # ce qu'on voit sans le prendre
-voie("ruelle", "La ruelle", [pt(-225, -62, 11.3), pt(-218, -22, 10.9, 8), pt(-165, -15, 10.5)], l=3.4, t=0, voitures=False)
-voie("ecole", "Le chemin de l'école", [pt(-236, -59, 11.3), pt(-244, -150, 12.4, 25), pt(-240, -215, 13)], l=4.4, t=0, voitures=False)
-voie("jardins", "Le chemin des jardins", [pt(-80, -102, 9.0), pt(-74, -165, 9, 20), pt(-60, -215, 8.6)], sol="terre", l=2.6)
-voie("hameau", "La route du hameau", [pt(-110, 172, 6.5), pt(-170, 228, 7.4, 30), pt(-250, 250, 8.2)], l=4.2, t=0, voitures=False)
+voie("ruelle", "La ruelle", [pt(-225, -62, 11.3), pt(-218, -22, 10.9, 8), pt(-165, -15, 10.5)], l=3.4, t=0, voitures=False, genre="petite")
+voie("ecole", "Le chemin de l'école", [pt(-236, -59, 11.3), pt(-244, -150, 12.4, 25), pt(-240, -215, 13)], l=4.4, t=0, voitures=False, genre="petite")
+voie("jardins", "Le chemin des jardins", [pt(-80, -102, 9.0), pt(-74, -165, 9, 20), pt(-60, -215, 8.6)], sol="terre", l=2.6, lt=1.9, traces=1.5)
+voie("hameau", "La route du hameau", [pt(-110, 172, 6.5), pt(-170, 228, 7.4, 30), pt(-250, 250, 8.2)], l=4.2, t=0, voitures=False, genre="petite")
 
 # la rivière : un seul niveau d'eau pour les deux ponts et le lavoir
 eau = {"id": "riviere", "nom": "La Sioule", "y": Y_EAU,

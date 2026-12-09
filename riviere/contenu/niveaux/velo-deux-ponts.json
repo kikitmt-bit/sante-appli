@@ -148,6 +148,7 @@
     "t": 0,
     "voitures": false,
     "arches": 3,
+    "genre": "principale",
     "pts": [
      {
       "x": -37.548,
@@ -182,6 +183,7 @@
     "l": 6,
     "t": 0,
     "voitures": false,
+    "genre": "principale",
     "pts": [
      {
       "x": -29.209,
@@ -241,6 +243,7 @@
     "l": 4.2,
     "t": 0,
     "voitures": false,
+    "genre": "petite",
     "pts": [
      {
       "x": 19.072,
@@ -281,6 +284,8 @@
     "nom": "Le chemin des haies",
     "sol": "terre",
     "l": 2.8,
+    "lt": 2,
+    "traces": 1.6,
     "pts": [
      {
       "x": 108.251,
@@ -327,6 +332,8 @@
     "nom": "Le halage",
     "sol": "terre",
     "l": 2.8,
+    "lt": 2,
+    "traces": 1.6,
     "pts": [
      {
       "x": 88.862,
@@ -387,6 +394,7 @@
     "t": 0,
     "voitures": false,
     "pont": "bois",
+    "genre": "petite",
     "pts": [
      {
       "x": 329.66,
@@ -457,6 +465,7 @@
     "l": 3.4,
     "t": 0,
     "voitures": false,
+    "genre": "petite",
     "pts": [
      {
       "x": 1.404,
@@ -492,6 +501,7 @@
     "l": 4.4,
     "t": 0,
     "voitures": false,
+    "genre": "petite",
     "pts": [
      {
       "x": 2.846,
@@ -526,6 +536,8 @@
     "nom": "Le chemin des jardins",
     "sol": "terre",
     "l": 2.6,
+    "lt": 1.9,
+    "traces": 1.5,
     "pts": [
      {
       "x": -18.055,
@@ -561,6 +573,7 @@
     "l": 4.2,
     "t": 0,
     "voitures": false,
+    "genre": "petite",
     "pts": [
      {
       "x": 249.116,

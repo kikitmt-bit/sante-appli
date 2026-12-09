@@ -186,6 +186,10 @@ function couleurZone(t, ux, uy, x, z) {
   else if (t < 6.5) { c = _mel([.72, .68, .6125], [.53, .5, .45], .14); k = .96 + .08 * cuitVb(x / 9, z / 9); }   // une place pavée : la pierre et ses joints mêlés
   else if (t < 7.5) c = [.93, .92, .88];
   else if (t < 8.5) { c = [.60, .59, .57]; k = .95 + .08 * cuitVb(x * 1.3, z * 1.3); }
+  else if (t > 16.5 && t < 17.5) {   // (9/12, le monde nu) l'accotement (zone.js, ACCOT_GENRE) : un bord doucement effiloché, sans trous ; gravier gris sur la grande route, entre le gris et le vert sur une petite (ux = 1 : Kiki, « une couleur entre les deux »)
+    CUIT_BORD[0] = uy - .1 + (cuitVb(x / 1.6 + 8, z / 1.6 + 8) - .5) * .3;
+    const g = cuitVb(x / 2.2 + 1, z / 2.2 + 5); c = ux > .5 ? _mel([.53, .54, .47], [.50, .58, .37], _sst(.3, .75, g)) : _mel([.37, .38, .40], [.41, .43, .39], _sst(.45, .85, g)); /* (Kiki, 9/12 : plus foncé, « comme la route ») */ k = .96 + .08 * cuitVb(x * 1.7 + 4, z * 1.7 + 2); }
+  else if (t > 17.5 && t < 18.5) { c = ux < .55 ? (DA_CEL ? [.14, .165, .225] : [.32, .325, .34]) : (DA_CEL ? [.20, .225, .285] : [.41, .415, .425]); k = .96 + .08 * ((ux * 7.3) % 1); }   // une plaque de goudron reprise : plus sombre (neuve) ou plus claire (usée), un ton par plaque
   else if (t > 15.5) { c = _mel([.66, .615, .5375], [.44, .41, .36], .09);   // le mur d'un quai, et sa frange d'algues au ras de l'eau
     c = _mel(c, [.36, .40, .30], .75 * (1 - _sst(.06, .62, uy + (cuitVb(ux * 1.4 + 5, uy * .6 + 5) - .5) * .5))); }
   else if (t > 13.5 && t < 14.5) { const m = (cuitVb(x * 1.3 + 3, z * 1.3 + 3) - .5) * .3; CUIT_BORD[0] = uy - .65 + m; CUIT_BORD[1] = .25 - uy + m; c = SOLS_PILOTE ? tonParcelle(x, z) : cuitVb(x / 2.1, z / 2.1) > .5 ? [.50, .66, .31] : [.56, .72, .34]; }

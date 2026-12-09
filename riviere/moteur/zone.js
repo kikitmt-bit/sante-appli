@@ -51,6 +51,16 @@ const unionRonde = (a, b, r) => Math.max(r, Math.min(a, b)) - Math.hypot(Math.ma
    (une onde de ~100 m) au lieu d'un ruban de 30 cm partout pareil ; sans ?sols=1 (et sans navigateur) : 30 cm, comme avant */
 const SOLS_PILOTE = typeof PARAMS !== "undefined" && PARAMS.get("sols") === "1";
 const ACCOT = SOLS_PILOTE ? (x, z) => .2 + 1.2 * Math.max(0, Math.sin(x * .061 + Math.sin(z * .043) * 2.1) * Math.sin(z * .057 + x * .021 + 1.3)) : () => .3;
+/* (9/12, Pathetico monde : le monde nu, étape 2) le genre d'une route de campagne (une voie à "genre", sans trottoir ; les autres voies ne changent pas) :
+   "principale" : large, lisse, ligne pointillée (zone_mailles.js), un accotement de gravier de 35 cm à 1,2 m ; "petite" : la départementale, ses bords
+   grignotés (jusqu'à 40 cm de goudron en moins, par endroits), un accotement de 15 à 70 cm, plus d'herbe dedans, des plaques de goudron reprises.
+   Le gravier n'est plus de la terre (D.c le compte toujours, pour ce qu'on pose ; D.ct : la terre seule, D.r : le gravier seul). D'un chemin de terre :
+   lt = la largeur où l'on voit la terre (l reste celle du chemin pour le parcours) ; traces : deux traces de roues, l'herbe au milieu. */
+/* (Kiki, 9/12 : le bord de la grande route « parfait à 95 % » : seules les routes à trottoir sont droites) la principale perd au plus 11 cm, en ondulations lentes */
+const GRIGNOTE = (v, x, z) => v.genre === "petite" ? .3 * bruit(x / 1.7 + v.k * 13.1, z / 1.7 + 5) + .1 * bruit(x / 3.3 + 2, z / 3.3 + v.k * 7.7)
+  : .08 * bruit(x / 2.6 + v.k * 13.1, z / 2.6 + 5) + .03 * bruit(x / .9 + 2, z / .9 + v.k * 7.7);
+/* (Kiki, 9/12 : sur la petite route, des plaques grises détachées, « certaines carrées ») le bord d'une petite route ne descend plus sous 30 cm : il est continu */
+const ACCOT_GENRE = (v, x, z) => v.genre === "petite" ? .3 + .3 * bruit(x / 7 + v.k * 3.1, z / 7 + 4) : .35 + .85 * bruit(x / 11 + 3, z / 11 + v.k * 2.3);
 const ZONE = (() => {
   const z0 = NIVEAU.zone; if (!z0) return null;
   const RAME = !!z0.rame, VEL = !!z0.velo || RAME, RJ = z0.rj || 5, RC = z0.rc || 3, RT = VEL ? Math.max(.4, RC - 3.5) : .4, MARGE_Z = z0.marge || 46;   // l'arrondi d'une bordure à un coin de rue ; ce que la zone garde autour de ses rues (parcelles, jardins, arbres)
@@ -193,7 +203,7 @@ const ZONE = (() => {
     L = Int32Array.from(r); CAND.set(cle, L); return L; };
   const bD = new Float64Array(voies.length), bI = new Int32Array(voies.length), vu = new Int32Array(voies.length), pris = new Int32Array(voies.length); let tour = 0, np = 0;
   const parvis = [];   // (zone_plan.js) {k, sg, s0, s1, e} : le trottoir élargi de e mètres, d'un côté d'une voie, entre deux distances
-  const D = {f: 99, t: 99, p: 99, a: 99, c: 99, y: 99, b: 99, w: 99, o: 99, m: 99, k: -1, s: 0, u: 0, e: 99};
+  const D = {f: 99, t: 99, p: 99, a: 99, c: 99, ct: 99, r: 99, y: 99, b: 99, w: 99, o: 99, m: 99, k: -1, s: 0, u: 0, e: 99};
   const demi = (v, k, x, z) => { if (!v.evase) return v.l / 2; const i = bI[k], A = v.P[i], B = v.P[i + 1], ux = B[0] - A[0], uz = B[1] - A[1], w = clamp(((x - A[0]) * ux + (z - A[1]) * uz) / (ux * ux + uz * uz || 1), 0, 1), s = lerp(v.S[i], v.S[i + 1], w); let h = v.l / 2; for (const e of v.evase) h = Math.max(h, lerp(e.h, v.l / 2, lisse(0, e.l, Math.abs(s - e.s)))); return h; };
   const trottoirFini = (v, k, x, z, d) => { const i = bI[k]; let t = d - v.l / 2 - v.t; for (const w of [0, 1]) if (v.finT[w] && (w ? i > v.n - 12 : i < 10)) { const j = w ? v.n - 1 : 0, ex = x - v.P[j][0], ez = z - v.P[j][1], o = (ex * v.TX[j] + ez * v.TZ[j]) * (w ? 1 : -1), u = Math.abs(ez * v.TX[j] - ex * v.TZ[j]); if (o > -9) t = Math.max(t, o + Math.max(0, u - v.l / 2) * .8); } return t; };   // le trottoir s'arrête en biais, au bout de sa rue
   const coupeNette = (v, k, x, z) => { const d = Math.sqrt(bD[k]), i = bI[k]; for (const w of [0, 1]) if (v.net[w] && (w ? i > v.n - 4 : i < 2)) { const j = w ? v.n - 1 : 0, o = ((x - v.P[j][0]) * v.TX[j] + (z - v.P[j][1]) * v.TZ[j]) * (w ? 1 : -1); return Math.max(d, o + demi(v, k, x, z)); } return d; };   // au-delà du bout, la distance compte à partir de la coupe
@@ -201,9 +211,9 @@ const ZONE = (() => {
     tour++; np = 0; const L = carreV(x, z);
     for (let n = 0; n < L.length; n += 2) { const k = L[n], i = L[n + 1], P = voies[k].P, A = P[i], B = P[i + 1], ux = B[0] - A[0], uz = B[1] - A[1], ex = x - A[0], ez = z - A[1]; let t = (ex * ux + ez * uz) / (ux * ux + uz * uz || 1); t = t < 0 ? 0 : t > 1 ? 1 : t; const q = (ex - ux * t) ** 2 + (ez - uz * t) ** 2;
       if (vu[k] !== tour) { vu[k] = tour; bD[k] = q; bI[k] = i; pris[np++] = k; } else if (q < bD[k]) { bD[k] = q; bI[k] = i; } }
-    let f = 99, t = 99, p = 99, al = 99, ch = 99, cy = 99, e = 99, ko = -1, m = 0, kc = -1, kf = -1;
+    let f = 99, t = 99, p = 99, al = 99, ch = 99, cy = 99, e = 99, ko = -1, m = 0, kc = -1, kf = -1, gr = 99, ct = 99, kg = -1;
     for (let n = 0; n < np; n++) { const k = pris[n]; if (bD[k] > PORTEE_V * PORTEE_V) { vu[k] = 0; continue; } pris[m++] = k; const v = voies[k], d = v.net ? coupeNette(v, k, x, z) : Math.sqrt(bD[k]), dh = d - v.h; if (dh < e) { e = dh; ko = k; }
-      if (v.sol === "chaussee") { const h = VEL ? demi(v, k, x, z) : v.l / 2, p2 = VEL && kf >= 0 && paires.has(k * 512 + kf); f = unionRonde(f, d - h, p2 ? .05 : RC); t = unionRonde(t, v.finT ? trottoirFini(v, k, x, z, d) : d - h - v.t, p2 ? .05 : RT); kf = k; if (VEL && !v.t) { ch = unionRonde(ch, d - h - ACCOT(x, z), kc >= 0 && paires.has(k * 512 + kc) ? .05 : 5); kc = k; } } else if (v.sol === "paves") p = unionRonde(p, d - v.l / 2, 1); else if (v.sol === "cyclable") cy = unionRonde(cy, d - v.l / 2, 3); else if (v.sol === "terre") { ch = unionRonde(ch, d - (VEL ? demi(v, k, x, z) : v.l / 2), VEL ? (kc >= 0 && paires.has(k * 512 + kc) ? .05 : 5) : 2); kc = k; } else al = unionRonde(al, d - v.l / 2, 2.5); }
+      if (v.sol === "chaussee") { const h = (VEL ? demi(v, k, x, z) : v.l / 2) - (v.genre ? GRIGNOTE(v, x, z) : 0), p2 = VEL && kf >= 0 && paires.has(k * 512 + kf); f = unionRonde(f, d - h, p2 ? .05 : RC); t = unionRonde(t, v.finT ? trottoirFini(v, k, x, z, d) : d - h - v.t, p2 ? .05 : RT); kf = k; if (VEL && !v.t) { const a = d - h - (v.genre ? ACCOT_GENRE(v, x, z) : ACCOT(x, z)), r = kc >= 0 && paires.has(k * 512 + kc) ? .05 : 5; ch = unionRonde(ch, a, r); if (v.genre) { gr = unionRonde(gr, a, kg >= 0 && paires.has(k * 512 + kg) ? .05 : 5); kg = k; } else ct = unionRonde(ct, a, r); kc = k; } } else if (v.sol === "paves") p = unionRonde(p, d - v.l / 2, 1); else if (v.sol === "cyclable") cy = unionRonde(cy, d - v.l / 2, 3); else if (v.sol === "terre") { const a = d - (VEL ? demi(v, k, x, z) : v.l / 2) + (v.lt ? (v.l - v.lt) / 2 : 0), r = VEL ? (kc >= 0 && paires.has(k * 512 + kc) ? .05 : 5) : 2; ch = unionRonde(ch, a, r); ct = unionRonde(ct, a, r); kc = k; } else al = unionRonde(al, d - v.l / 2, 2.5); }
     np = m;
     // (étape 15) les pistes cyclables : une bande plantée, puis la piste ; là où une rue coupe l'avenue, la bande s'arrête avant elle et la piste s'évase pour qu'on y tourne
     let y = cy < 7 && f < 7 ? unionRonde(cy, f, 4) : cy, bn = 99; if (VEL) for (let n = 0; n < np; n++) { const k = pris[n], v = voies[k]; if (!v.piste) continue; const eb = Math.sqrt(bD[k]) - v.l / 2; if (eb > 16) continue; let fo = 99; for (let j = 0; j < np; j++) { const o = voies[pris[j]]; if (pris[j] !== k && o.sol === "chaussee") fo = Math.min(fo, Math.sqrt(bD[pris[j]]) - o.l / 2); }
@@ -214,7 +224,7 @@ const ZONE = (() => {
     if (eaux.length) { eauEn(x, z); let o = 99; if (W.e < 9 && PORTS.length) for (let n = 0; n < np; n++) { const v = voies[pris[n]]; if (v.ponts && surPont(v, v.S[bI[v.k]])) o = Math.min(o, Math.sqrt(bD[v.k]) - v.hp); }
       D.w = W.e; D.o = o; D.m = 99; const b = W.e < 22 && W.k >= 0 ? bergeEn(eaux[W.k], W.u, W.s) : null; if (W.e < 12 && W.q > 0) D.m = Math.max(W.e - (b && b.pierre || .55), (.8 - W.q) * 18, -o);
       { const t = RAME && b && b.bouts ? b.bouts.find(q => W.s >= q.a && W.s < q.b) || b : b; if (t && t.prom) al = unionRonde(al, Math.max(W.e - t.prom, (t.a || 0) + 5 - W.s, W.s - (t.b === undefined ? 1e6 : t.b) + 5), 1); } }
-    D.f = f; D.t = t; D.p = p; D.a = al; D.c = ch; D.y = y; D.b = bn; D.k = ko; D.e = e; return D;
+    D.f = f; D.t = t; D.p = p; D.a = al; D.c = ch; D.ct = ct; D.r = gr; D.y = y; D.b = bn; D.k = ko; D.e = e; return D;
   }
   /* la place d'un point le long de la voie k : D.s (la distance depuis son début), D.u (l'écart, + = à droite) ; à demander juste après champs(x, z) */
   const place = (k, x, z) => { const v = voies[k], ici = vu[k] === tour, q = surVoieZ(v, x, z, ici ? bI[k] - 3 : 0, ici ? bI[k] + 3 : v.n); D.s = q.s; D.u = q.u; return D; };
