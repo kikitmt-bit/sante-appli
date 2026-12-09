@@ -3,6 +3,7 @@
  "nom": "Le tour de l'Allier",
  "graine": 8,
  "sorte": "velo",
+ "biome": "allier",
  "machines": [
   "velo"
  ],

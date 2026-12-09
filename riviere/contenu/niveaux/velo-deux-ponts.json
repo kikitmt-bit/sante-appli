@@ -1,0 +1,2535 @@
+{
+ "biome": "allier",
+ "lieux": "kanto",
+ "discipline": "terre",
+ "surface": "libre",
+ "machines": [
+  "velo"
+ ],
+ "boucle": "droite",
+ "allure": 1,
+ "elan": 40,
+ "nageur": 25,
+ "loin": "terres",
+ "peuple": [
+  {
+   "o": "habitant",
+   "nom": "boy"
+  },
+  {
+   "o": "habitant",
+   "nom": "lass"
+  },
+  {
+   "o": "habitant",
+   "nom": "youngster"
+  },
+  {
+   "o": "habitant",
+   "nom": "woman_1"
+  },
+  {
+   "o": "habitant",
+   "nom": "cooltrainer_f"
+  },
+  {
+   "o": "habitant",
+   "nom": "gentleman"
+  },
+  {
+   "o": "habitant",
+   "nom": "picnicker"
+  },
+  {
+   "o": "habitant",
+   "nom": "bug_catcher"
+  },
+  {
+   "o": "habitant",
+   "nom": "beauty"
+  },
+  {
+   "o": "habitant",
+   "nom": "camper"
+  },
+  {
+   "o": "pokemon",
+   "num": 16
+  },
+  {
+   "o": "pokemon",
+   "num": 133
+  },
+  {
+   "o": "pokemon",
+   "num": 39
+  },
+  {
+   "o": "pokemon",
+   "num": 43
+  },
+  {
+   "o": "pokemon",
+   "num": 35
+  },
+  {
+   "o": "pokemon",
+   "num": 52
+  }
+ ],
+ "id": "velo-deux-ponts",
+ "nom": "La boucle des deux ponts",
+ "graine": 12,
+ "sorte": "velo",
+ "note": "(9/12, Pathetico monde) d'après le plan de conception de Kiki, resserré à ~1,2 km. python riviere/outils/zone.py velo-deux-ponts en fait le niveau.",
+ "zone": {
+  "graine": 12,
+  "velo": true,
+  "rc": 6,
+  "marge": 82,
+  "voies": [
+   {
+    "id": "bourg",
+    "nom": "La rue du Bourg",
+    "l": 6.2,
+    "t": 2.4,
+    "voitures": false,
+    "pts": [
+     {
+      "x": 5.052,
+      "z": 132.443,
+      "y": 11.4
+     },
+     {
+      "x": -1.55,
+      "z": 35.586,
+      "r": 30,
+      "y": 11.2
+     },
+     {
+      "x": -1.55,
+      "z": -21.973,
+      "r": 30,
+      "y": 11
+     },
+     {
+      "x": -18.055,
+      "z": -62.662,
+      "r": 30,
+      "y": 9
+     },
+     {
+      "x": -36.506,
+      "z": -89.487,
+      "r": 22,
+      "y": 6.5
+     },
+     {
+      "x": -37.548,
+      "z": -110.839,
+      "y": 5
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "pont1",
+    "nom": "Le pont du bourg",
+    "l": 5.6,
+    "t": 0,
+    "voitures": false,
+    "arches": 3,
+    "pts": [
+     {
+      "x": -37.548,
+      "z": -110.839,
+      "y": 5
+     },
+     {
+      "x": -33.378,
+      "z": -140.548,
+      "y": 5.7
+     },
+     {
+      "x": -29.209,
+      "z": -170.257,
+      "y": 5
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "dept",
+    "nom": "La départementale",
+    "l": 6,
+    "t": 0,
+    "voitures": false,
+    "pts": [
+     {
+      "x": -29.209,
+      "z": -170.257,
+      "y": 5
+     },
+     {
+      "x": -28.896,
+      "z": -215.654,
+      "r": 40,
+      "y": 5.2
+     },
+     {
+      "x": -7.683,
+      "z": -273.265,
+      "r": 40,
+      "y": 5.6
+     },
+     {
+      "x": 19.072,
+      "z": -319.999,
+      "r": 30,
+      "y": 6
+     },
+     {
+      "x": 39.382,
+      "z": -399.953,
+      "r": 50,
+      "y": 6.6
+     },
+     {
+      "x": 29.027,
+      "z": -470.072,
+      "r": 30,
+      "y": 7.4
+     },
+     {
+      "x": -11.557,
+      "z": -526.259,
+      "y": 8.2
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "ferme",
+    "nom": "La route de la ferme",
+    "l": 4.2,
+    "t": 0,
+    "voitures": false,
+    "pts": [
+     {
+      "x": 19.072,
+      "z": -319.999,
+      "y": 6
+     },
+     {
+      "x": 57.207,
+      "z": -339.892,
+      "r": 20,
+      "y": 6.3
+     },
+     {
+      "x": 108.251,
+      "z": -343.836,
+      "r": 8,
+      "y": 6.4
+     },
+     {
+      "x": 149.253,
+      "z": -348.179,
+      "y": 6.5
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "chemin",
+    "nom": "Le chemin des haies",
+    "sol": "terre",
+    "l": 2.8,
+    "pts": [
+     {
+      "x": 108.251,
+      "z": -343.836,
+      "y": 6.4
+     },
+     {
+      "x": 130.871,
+      "z": -289.161,
+      "r": 25,
+      "y": 5.6
+     },
+     {
+      "x": 156.341,
+      "z": -226.008,
+      "r": 25,
+      "y": 4.6
+     },
+     {
+      "x": 182.193,
+      "z": -179.968,
+      "r": 14,
+      "y": 3.9
+     },
+     {
+      "x": 199.497,
+      "z": -159.363,
+      "y": 3.5
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "halage",
+    "nom": "Le halage",
+    "sol": "terre",
+    "l": 2.8,
+    "pts": [
+     {
+      "x": 88.862,
+      "z": -176.911,
+      "y": 3.4
+     },
+     {
+      "x": 146.16,
+      "z": -167.859,
+      "r": 30,
+      "y": 3.4
+     },
+     {
+      "x": 199.497,
+      "z": -159.363,
+      "r": 30,
+      "y": 3.5
+     },
+     {
+      "x": 257.108,
+      "z": -138.15,
+      "r": 30,
+      "y": 3.4
+     },
+     {
+      "x": 329.66,
+      "z": -137.056,
+      "r": 20,
+      "y": 3.5
+     },
+     {
+      "x": 398.668,
+      "z": -139.488,
+      "r": 30,
+      "y": 3.5
+     },
+     {
+      "x": 460.309,
+      "z": -146.993,
+      "y": 3.6
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "bocage",
+    "nom": "La route du bocage",
+    "l": 4.6,
+    "t": 0,
+    "voitures": false,
+    "pont": "bois",
+    "pts": [
+     {
+      "x": 329.66,
+      "z": -137.056,
+      "y": 3.5
+     },
+     {
+      "x": 326.185,
+      "z": -112.298,
+      "y": 4.3
+     },
+     {
+      "x": 322.155,
+      "z": -83.58,
+      "r": 20,
+      "y": 3.9
+     },
+     {
+      "x": 295.677,
+      "z": -38.825,
+      "r": 40,
+      "y": 5
+     },
+     {
+      "x": 249.116,
+      "z": 5.13,
+      "r": 50,
+      "y": 6.5
+     },
+     {
+      "x": 184.417,
+      "z": 34.422,
+      "r": 50,
+      "y": 8
+     },
+     {
+      "x": 115.287,
+      "z": 44.915,
+      "r": 50,
+      "y": 9.5
+     },
+     {
+      "x": 56.287,
+      "z": 33.605,
+      "r": 40,
+      "y": 10.5
+     },
+     {
+      "x": -0.056,
+      "z": 10.55,
+      "y": 11.2
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "ruelle",
+    "nom": "La ruelle",
+    "l": 3.4,
+    "t": 0,
+    "voitures": false,
+    "pts": [
+     {
+      "x": 1.404,
+      "z": 86.49,
+      "y": 11.3
+     },
+     {
+      "x": 41.988,
+      "z": 85.118,
+      "r": 8,
+      "y": 10.9
+     },
+     {
+      "x": 56.287,
+      "z": 33.605,
+      "y": 10.5
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "ecole",
+    "nom": "Le chemin de l'école",
+    "l": 4.4,
+    "t": 0,
+    "voitures": false,
+    "pts": [
+     {
+      "x": 2.846,
+      "z": 97.8,
+      "y": 11.3
+     },
+     {
+      "x": -88.383,
+      "z": 93.075,
+      "r": 25,
+      "y": 12.4
+     },
+     {
+      "x": -152.196,
+      "z": 80.079,
+      "y": 13
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "jardins",
+    "nom": "Le chemin des jardins",
+    "sol": "terre",
+    "l": 2.6,
+    "pts": [
+     {
+      "x": -18.055,
+      "z": -62.662,
+      "y": 9
+     },
+     {
+      "x": -79.609,
+      "z": -77.36,
+      "r": 20,
+      "y": 9
+     },
+     {
+      "x": -127.178,
+      "z": -98.174,
+      "y": 8.6
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "hameau",
+    "nom": "La route du hameau",
+    "l": 4.2,
+    "t": 0,
+    "voitures": false,
+    "pts": [
+     {
+      "x": 249.116,
+      "z": 5.13,
+      "y": 6.5
+     },
+     {
+      "x": 296.233,
+      "z": 72.331,
+      "r": 30,
+      "y": 7.4
+     },
+     {
+      "x": 306.901,
+      "z": 154.612,
+      "y": 8.2
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   }
+  ],
+  "eaux": [
+   {
+    "id": "riviere",
+    "nom": "La Sioule",
+    "y": 2,
+    "pts": [
+     {
+      "x": -234.808,
+      "z": -158.721,
+      "l": 20
+     },
+     {
+      "x": -103.29,
+      "z": -160.458,
+      "l": 20
+     },
+     {
+      "x": -33.378,
+      "z": -140.548,
+      "l": 20
+     },
+     {
+      "x": 36.046,
+      "z": -145.951,
+      "l": 20
+     },
+     {
+      "x": 97.41,
+      "z": -151.476,
+      "l": 20
+     },
+     {
+      "x": 176.772,
+      "z": -141.347,
+      "l": 20
+     },
+     {
+      "x": 244.286,
+      "z": -118.744,
+      "l": 20
+     },
+     {
+      "x": 326.602,
+      "z": -115.269,
+      "l": 20
+     },
+     {
+      "x": 416.528,
+      "z": -122.844,
+      "l": 20
+     },
+     {
+      "x": 518.337,
+      "z": -128.751,
+      "l": 20
+     }
+    ]
+   }
+  ],
+  "places": [
+   {
+    "nom": "La place de l'Église",
+    "y": 11.3,
+    "pts": [
+     {
+      "x": -12.391,
+      "z": 55.27,
+      "r": 1
+     },
+     {
+      "x": -8.048,
+      "z": -18.846,
+      "r": 1
+     },
+     {
+      "x": -55.86,
+      "z": -23.537,
+      "r": 1
+     },
+     {
+      "x": -63.33,
+      "z": 44.081,
+      "r": 1
+     }
+    ]
+   }
+  ],
+  "nature": [
+   {
+    "genre": "foret",
+    "nom": "Le bois du coteau",
+    "esp": "chene",
+    "pts": [
+     {
+      "x": -149.851,
+      "z": 171.291,
+      "r": 6
+     },
+     {
+      "x": -188.246,
+      "z": 85.118,
+      "r": 6
+     },
+     {
+      "x": -230.812,
+      "z": 28.654,
+      "r": 6
+     },
+     {
+      "x": -268.686,
+      "z": 154.612,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "foret",
+    "nom": "Le bois de la Sioule",
+    "esp": "chene",
+    "pts": [
+     {
+      "x": 402.281,
+      "z": -165.236,
+      "r": 6
+     },
+     {
+      "x": 399.154,
+      "z": -286.851,
+      "r": 6
+     },
+     {
+      "x": 540.575,
+      "z": -287.198,
+      "r": 6
+     },
+     {
+      "x": 522.507,
+      "z": -158.46,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "foret",
+    "nom": "Le bois de l'est",
+    "esp": "chene",
+    "pts": [
+     {
+      "x": 80.523,
+      "z": -462.845,
+      "r": 6
+     },
+     {
+      "x": 73.226,
+      "z": -554.751,
+      "r": 6
+     },
+     {
+      "x": 211.867,
+      "z": -535.293,
+      "r": 6
+     },
+     {
+      "x": 199.358,
+      "z": -446.166,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "champ",
+    "culture": "ble",
+    "nom": "Les blés",
+    "cote": 0,
+    "pts": [
+     {
+      "x": -87.306,
+      "z": -274.342,
+      "r": 6
+     },
+     {
+      "x": -62.288,
+      "z": -452.595,
+      "r": 6
+     },
+     {
+      "x": 7.033,
+      "z": -442.865,
+      "r": 6
+     },
+     {
+      "x": -37.791,
+      "z": -267.392,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "champ",
+    "culture": "ble",
+    "nom": "Les blés de la ferme",
+    "cote": 0,
+    "pts": [
+     {
+      "x": 68.014,
+      "z": -373.719,
+      "r": 6
+     },
+     {
+      "x": 79.133,
+      "z": -452.942,
+      "r": 6
+     },
+     {
+      "x": 158.356,
+      "z": -441.823,
+      "r": 6
+     },
+     {
+      "x": 148.627,
+      "z": -372.502,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "pre",
+    "nom": "Le pré des charolaises",
+    "pts": [
+     {
+      "x": 159.26,
+      "z": -189.246,
+      "r": 6
+     },
+     {
+      "x": 134.728,
+      "z": -273.473,
+      "r": 6
+     },
+     {
+      "x": 181.29,
+      "z": -317.428,
+      "r": 6
+     },
+     {
+      "x": 243.661,
+      "z": -258.184,
+      "r": 6
+     },
+     {
+      "x": 222.639,
+      "z": -180.351,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "pre",
+    "nom": "Les prés du bocage",
+    "pts": [
+     {
+      "x": 94.769,
+      "z": 155.133,
+      "r": 6
+     },
+     {
+      "x": 108.668,
+      "z": 56.104,
+      "r": 6
+     },
+     {
+      "x": 275.454,
+      "z": 18.924,
+      "r": 6
+     },
+     {
+      "x": 312.634,
+      "z": 185.711,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "pre",
+    "nom": "La rive du bourg",
+    "pts": [
+     {
+      "x": 33.614,
+      "z": 15.276,
+      "r": 6
+     },
+     {
+      "x": 30.487,
+      "z": -106.339,
+      "r": 6
+     },
+     {
+      "x": 292.133,
+      "z": -99.911,
+      "r": 6
+     },
+     {
+      "x": 240.012,
+      "z": -16.344,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "verger",
+    "esp": "pommier",
+    "nom": "Le verger",
+    "cote": 0,
+    "pts": [
+     {
+      "x": -62.809,
+      "z": -89.139,
+      "r": 6
+     },
+     {
+      "x": -77.056,
+      "z": -131.531,
+      "r": 6
+     },
+     {
+      "x": -137.863,
+      "z": -129.967,
+      "r": 6
+     },
+     {
+      "x": -133.52,
+      "z": -88.966,
+      "r": 6
+     }
+    ]
+   }
+  ],
+  "objets": [
+   {
+    "o": "allier_maison_volvic",
+    "x": -4.375,
+    "z": 125.071,
+    "lacet": 1.639,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 13.2
+   },
+   {
+    "o": "allier_maison_brique",
+    "x": -4.921,
+    "z": 117.088,
+    "lacet": 1.639,
+    "r": 3.7,
+    "voir": true,
+    "l": 7.4,
+    "p": 6.4,
+    "dur": true,
+    "vu": 13.2
+   },
+   {
+    "o": "allier_maison_brique",
+    "x": 11.892,
+    "z": 101.908,
+    "lacet": -1.503,
+    "r": 3.7,
+    "voir": true,
+    "l": 7.4,
+    "p": 6.4,
+    "dur": true,
+    "vu": 13.2
+   },
+   {
+    "o": "allier_maison_volvic",
+    "x": 11.347,
+    "z": 93.924,
+    "lacet": -1.503,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 13.2
+   },
+   {
+    "o": "allier_maison_volvic",
+    "x": 9.718,
+    "z": 69.986,
+    "lacet": -1.503,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 13.2
+   },
+   {
+    "o": "allier_maison_brique",
+    "x": 9.172,
+    "z": 62.002,
+    "lacet": -1.503,
+    "r": 3.7,
+    "voir": true,
+    "l": 7.4,
+    "p": 6.4,
+    "dur": true,
+    "vu": 13.2
+   },
+   {
+    "o": "allier_maison_volvic",
+    "x": 8.081,
+    "z": 46.036,
+    "lacet": -1.503,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 13.2
+   },
+   {
+    "o": "allier_maison_brique",
+    "x": 7.535,
+    "z": 38.052,
+    "lacet": -1.503,
+    "r": 3.7,
+    "voir": true,
+    "l": 7.4,
+    "p": 6.4,
+    "dur": true,
+    "vu": 13.2
+   },
+   {
+    "o": "allier_maison_volvic",
+    "x": 7.352,
+    "z": -7.334,
+    "lacet": -1.571,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 13.2
+   },
+   {
+    "o": "allier_maison_volvic",
+    "x": -15.573,
+    "z": -32.858,
+    "lacet": 1.956,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 13.2
+   },
+   {
+    "o": "allier_eglise",
+    "x": -61.576,
+    "z": 9.994,
+    "lacet": 1.431,
+    "r": 4,
+    "voir": true,
+    "l": 8,
+    "p": 1.6,
+    "dur": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_tabac",
+    "x": -40.731,
+    "z": 55.735,
+    "lacet": 3.002,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 13.2
+   },
+   {
+    "o": "allier_boulangerie",
+    "x": -31.342,
+    "z": -25.549,
+    "lacet": -0.139,
+    "r": 3.6,
+    "voir": true,
+    "l": 7.2,
+    "p": 6.4,
+    "dur": true,
+    "vu": 13.2
+   },
+   {
+    "o": "allier_monument",
+    "x": -26.915,
+    "z": 14.859,
+    "lacet": 1.431,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_fontaine",
+    "x": -47.243,
+    "z": 30.182,
+    "lacet": 1.431,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "banc",
+    "x": -43.229,
+    "z": -5.607,
+    "lacet": -0.139,
+    "r": 0.8,
+    "voir": true
+   },
+   {
+    "o": "allier_platane",
+    "x": -22.885,
+    "z": 43.699,
+    "lacet": 1.431,
+    "r": 3.6,
+    "voir": true
+   },
+   {
+    "o": "allier_platane",
+    "x": -18.35,
+    "z": -10.194,
+    "lacet": 1.431,
+    "r": 3.6,
+    "voir": true
+   },
+   {
+    "o": "allier_platane",
+    "x": -54.574,
+    "z": 39.251,
+    "lacet": 1.431,
+    "r": 3.6,
+    "voir": true
+   },
+   {
+    "o": "allier_platane",
+    "x": -47.069,
+    "z": -14.224,
+    "lacet": 1.431,
+    "r": 3.6,
+    "voir": true
+   },
+   {
+    "o": "allier_maison_brique",
+    "x": -17.821,
+    "z": -38.424,
+    "lacet": 1.956,
+    "r": 3.7,
+    "voir": true,
+    "l": 7.4,
+    "p": 6.4,
+    "dur": true,
+    "vu": 13.2
+   },
+   {
+    "o": "allier_maison_volvic",
+    "x": -162.186,
+    "z": 100.893,
+    "lacet": 2.631,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 13.2
+   },
+   {
+    "o": "allier_poteau",
+    "x": -34.273,
+    "z": -190.295,
+    "lacet": 1.431,
+    "r": 0.4,
+    "voir": true
+   },
+   {
+    "o": "allier_poteau",
+    "x": -31.491,
+    "z": -223.642,
+    "lacet": 1.431,
+    "r": 0.4,
+    "voir": true
+   },
+   {
+    "o": "allier_poteau",
+    "x": -20.439,
+    "z": -253.677,
+    "lacet": 1.431,
+    "r": 0.4,
+    "voir": true
+   },
+   {
+    "o": "allier_poteau",
+    "x": -7.623,
+    "z": -283.839,
+    "lacet": 1.431,
+    "r": 0.4,
+    "voir": true
+   },
+   {
+    "o": "allier_poteau",
+    "x": 8.281,
+    "z": -311.608,
+    "lacet": 1.431,
+    "r": 0.4,
+    "voir": true
+   },
+   {
+    "o": "allier_poteau",
+    "x": 18.796,
+    "z": -340.042,
+    "lacet": 1.431,
+    "r": 0.4,
+    "voir": true
+   },
+   {
+    "o": "allier_poteau",
+    "x": 26.673,
+    "z": -371.059,
+    "lacet": 1.431,
+    "r": 0.4,
+    "voir": true
+   },
+   {
+    "o": "allier_poteau",
+    "x": 34.114,
+    "z": -400.046,
+    "lacet": 1.431,
+    "r": 0.4,
+    "voir": true
+   },
+   {
+    "o": "allier_poteau",
+    "x": 29.439,
+    "z": -431.703,
+    "lacet": 1.431,
+    "r": 0.4,
+    "voir": true
+   },
+   {
+    "o": "allier_poteau",
+    "x": 24.763,
+    "z": -463.36,
+    "lacet": 1.431,
+    "r": 0.4,
+    "voir": true
+   },
+   {
+    "o": "allier_poteau",
+    "x": 9.593,
+    "z": -488.088,
+    "lacet": 1.431,
+    "r": 0.4,
+    "voir": true
+   },
+   {
+    "o": "allier_poteau",
+    "x": -9.143,
+    "z": -514.034,
+    "lacet": 1.431,
+    "r": 0.4,
+    "voir": true
+   },
+   {
+    "o": "allier_croix",
+    "x": 23.144,
+    "z": -314.621,
+    "lacet": -2.091,
+    "r": 0.9,
+    "voir": true
+   },
+   {
+    "o": "allier_ferme",
+    "x": 158.252,
+    "z": -369.132,
+    "lacet": -0.139,
+    "r": 7.5,
+    "voir": true,
+    "l": 15,
+    "p": 7.2,
+    "dur": true,
+    "vu": 13.6
+   },
+   {
+    "o": "allier_grange",
+    "x": 172.464,
+    "z": -340.883,
+    "lacet": -1.71,
+    "r": 4.5,
+    "voir": true,
+    "l": 9,
+    "p": 7.2,
+    "dur": true,
+    "vu": 13.6
+   },
+   {
+    "o": "meule",
+    "x": 136.431,
+    "z": -386.332,
+    "lacet": 1.831,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_haie",
+    "x": 115.032,
+    "z": -335.816,
+    "lacet": -1.179,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 118.471,
+    "z": -327.507,
+    "lacet": -1.179,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 121.908,
+    "z": -319.189,
+    "lacet": -1.179,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 125.355,
+    "z": -310.869,
+    "lacet": -1.179,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 128.792,
+    "z": -302.55,
+    "lacet": -1.179,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 139.013,
+    "z": -277.527,
+    "lacet": -1.187,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 142.377,
+    "z": -269.188,
+    "lacet": -1.187,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 145.749,
+    "z": -260.839,
+    "lacet": -1.187,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 149.112,
+    "z": -252.49,
+    "lacet": -1.187,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 152.474,
+    "z": -244.142,
+    "lacet": -1.187,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 155.847,
+    "z": -235.802,
+    "lacet": -1.187,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 167.811,
+    "z": -212.109,
+    "lacet": -1.059,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 172.222,
+    "z": -204.26,
+    "lacet": -1.059,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 176.624,
+    "z": -196.412,
+    "lacet": -1.059,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 191.027,
+    "z": -174.417,
+    "lacet": -0.872,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 109.115,
+    "z": -333.374,
+    "lacet": -1.179,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 112.562,
+    "z": -325.054,
+    "lacet": -1.179,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 116,
+    "z": -316.736,
+    "lacet": -1.179,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 119.438,
+    "z": -308.427,
+    "lacet": -1.179,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 122.875,
+    "z": -300.109,
+    "lacet": -1.179,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 133.074,
+    "z": -275.139,
+    "lacet": -1.187,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 140.932,
+    "z": -255.658,
+    "lacet": -1.187,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 144.296,
+    "z": -247.319,
+    "lacet": -1.187,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 147.668,
+    "z": -238.97,
+    "lacet": -1.187,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 159.3,
+    "z": -214.213,
+    "lacet": -1.059,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 163.702,
+    "z": -206.365,
+    "lacet": -1.059,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 168.114,
+    "z": -198.515,
+    "lacet": -1.059,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 172.516,
+    "z": -190.667,
+    "lacet": -1.059,
+    "r": 3,
+    "voir": true,
+    "l": 7.6,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_vache",
+    "x": 180.073,
+    "z": -236.815,
+    "lacet": 2.031,
+    "r": 1.4,
+    "voir": true,
+    "broute": true
+   },
+   {
+    "o": "allier_vache",
+    "x": 193.625,
+    "z": -247.03,
+    "lacet": -2.452,
+    "r": 1.4,
+    "voir": true,
+    "broute": false
+   },
+   {
+    "o": "allier_vache",
+    "x": 203.441,
+    "z": -223.437,
+    "lacet": 1.031,
+    "r": 1.4,
+    "voir": true,
+    "broute": true
+   },
+   {
+    "o": "allier_vache",
+    "x": 173.645,
+    "z": -262.962,
+    "lacet": 2.631,
+    "r": 1.4,
+    "voir": true,
+    "broute": true
+   },
+   {
+    "o": "allier_vache",
+    "x": 186.502,
+    "z": -210.668,
+    "lacet": -1.452,
+    "r": 1.4,
+    "voir": true,
+    "broute": false
+   },
+   {
+    "o": "allier_vache",
+    "x": 190.584,
+    "z": -275.732,
+    "lacet": 1.631,
+    "r": 1.4,
+    "voir": true,
+    "broute": true
+   },
+   {
+    "o": "allier_chene",
+    "x": 210.408,
+    "z": -208.322,
+    "lacet": 1.431,
+    "r": 1.5,
+    "voir": true
+   },
+   {
+    "o": "allier_chene",
+    "x": 170.865,
+    "z": -300.715,
+    "lacet": 1.431,
+    "r": 1.5,
+    "voir": true
+   },
+   {
+    "o": "allier_chene",
+    "x": 230.109,
+    "z": -247.969,
+    "lacet": 1.431,
+    "r": 1.5,
+    "voir": true
+   },
+   {
+    "o": "allier_lavoir",
+    "x": 95.117,
+    "z": -163.915,
+    "lacet": -0.139,
+    "r": 4,
+    "voir": true,
+    "l": 7,
+    "p": 4.6,
+    "dur": true,
+    "vu": 14
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 107.757,
+    "z": -168.361,
+    "lacet": 1.431,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 121.587,
+    "z": -166.168,
+    "lacet": 1.431,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 162.079,
+    "z": -159.758,
+    "lacet": 1.431,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 176.884,
+    "z": -157.397,
+    "lacet": 1.431,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 223.852,
+    "z": -144.534,
+    "lacet": 1.431,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 235.115,
+    "z": -140.389,
+    "lacet": 1.431,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 283.615,
+    "z": -132.249,
+    "lacet": 1.431,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 297.612,
+    "z": -132.041,
+    "lacet": 1.431,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_haie",
+    "x": 315.422,
+    "z": -63.167,
+    "lacet": -2.105,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 309.821,
+    "z": -53.694,
+    "lacet": -2.105,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 286.471,
+    "z": -23.809,
+    "lacet": -2.385,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 278.474,
+    "z": -16.258,
+    "lacet": -2.385,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 270.476,
+    "z": -8.706,
+    "lacet": -2.385,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 228.269,
+    "z": 19.623,
+    "lacet": -2.716,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 165.384,
+    "z": 41.959,
+    "lacet": -2.991,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 154.509,
+    "z": 43.614,
+    "lacet": -2.991,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 143.633,
+    "z": 45.268,
+    "lacet": -2.991,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 132.759,
+    "z": 46.913,
+    "lacet": -2.991,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 94.755,
+    "z": 45.659,
+    "lacet": 2.952,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 83.948,
+    "z": 43.586,
+    "lacet": 2.952,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 73.149,
+    "z": 41.526,
+    "lacet": 2.952,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 297.314,
+    "z": -50.633,
+    "lacet": -2.105,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 283.069,
+    "z": -33.244,
+    "lacet": -2.385,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 275.072,
+    "z": -25.692,
+    "lacet": -2.385,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 267.065,
+    "z": -18.142,
+    "lacet": -2.385,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 259.067,
+    "z": -10.59,
+    "lacet": -2.385,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 229.935,
+    "z": 8.759,
+    "lacet": -2.716,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 193.498,
+    "z": 25.265,
+    "lacet": -2.716,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 156.091,
+    "z": 34.071,
+    "lacet": -2.991,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 145.216,
+    "z": 35.716,
+    "lacet": -2.991,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 134.341,
+    "z": 37.37,
+    "lacet": -2.991,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 99.426,
+    "z": 37.196,
+    "lacet": 2.952,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 88.629,
+    "z": 35.125,
+    "lacet": 2.952,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_haie",
+    "x": 77.822,
+    "z": 33.053,
+    "lacet": 2.952,
+    "r": 3,
+    "voir": true,
+    "l": 9,
+    "p": 1.8,
+    "vu": 6
+   },
+   {
+    "o": "allier_chene",
+    "x": 315.796,
+    "z": -57.127,
+    "lacet": 1.431,
+    "r": 1.5,
+    "voir": true
+   },
+   {
+    "o": "allier_chene",
+    "x": 258.194,
+    "z": -14.439,
+    "lacet": 1.431,
+    "r": 1.5,
+    "voir": true
+   },
+   {
+    "o": "allier_chene",
+    "x": 216.001,
+    "z": 28.898,
+    "lacet": 1.431,
+    "r": 1.5,
+    "voir": true
+   },
+   {
+    "o": "allier_chene",
+    "x": 134.823,
+    "z": 33.863,
+    "lacet": 1.431,
+    "r": 1.5,
+    "voir": true
+   },
+   {
+    "o": "allier_chene",
+    "x": 85.274,
+    "z": 47.307,
+    "lacet": 1.431,
+    "r": 1.5,
+    "voir": true
+   },
+   {
+    "o": "panneau_ville",
+    "x": 314.47,
+    "z": -78.832,
+    "lacet": 2.607,
+    "r": 0.9,
+    "voir": true,
+    "texte": "SAINT-AMANT"
+   },
+   {
+    "o": "allier_ferme",
+    "x": 319.34,
+    "z": 152.319,
+    "lacet": -2.024,
+    "r": 7.5,
+    "voir": true,
+    "l": 15,
+    "p": 7.2,
+    "dur": true,
+    "vu": 13.6
+   }
+  ]
+ },
+ "pieces": [
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 16.120580360496582,
+   "virage": 0,
+   "nom": "La place de l'Église",
+   "objets": [
+    {
+     "o": "ligne",
+     "cote": "c",
+     "a": 1,
+     "eau": 0.1
+    }
+   ]
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 12.158111750568176,
+   "virage": -22.079508404309653
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 34.785146261745574,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 6.851150320136839,
+   "virage": -12.441901684739895
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 23.035921128987344,
+   "virage": 0,
+   "nom": "La rue du Bourg"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 11.32370522043512,
+   "virage": 31.726186678786792
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 15.215228808887723,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 1.1293841444125843,
+   "virage": 10.784824153972426
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 28.499770605832843,
+   "virage": 0,
+   "nom": "Le pont du bourg"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 30.451172639589625,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 0.7954162239026465,
+   "virage": -7.595665430975759
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 37.35447415914141,
+   "virage": 0,
+   "nom": "La départementale"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 13.318155312203189,
+   "virage": 19.820106241272207
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 51.053117883219386,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 6.435072420074771,
+   "virage": 9.576688065748602
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 48.55135526857788,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 4.560245423356106,
+   "virage": 32.66035203776927
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 35.4342643437091,
+   "virage": 0,
+   "nom": "La route de la ferme"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 7.650048844943369,
+   "virage": 23.130106168030892
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 43.09002203173031,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 7.533837155418966,
+   "virage": 71.94284542405873
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 53.21088051552241,
+   "virage": 0,
+   "nom": "Le chemin des haies"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 1,
+   "virage": 0.5111957463027944
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 65.98991553973613,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 3.20712661692442,
+   "virage": -7.350192780553569
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 49.883684943613986,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 2.6166265278667358,
+   "virage": -10.708689757766761
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 23.46919001680025,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 4.1556052499952685,
+   "virage": -29.76233026839203
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 54.15198510683584,
+   "virage": 0,
+   "nom": "Le halage"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 10.13164974782903,
+   "virage": -19.35002566851294
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 59.69170771266229,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 10.171096202290919,
+   "virage": 97.12681423546823
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 17.58469702521917,
+   "virage": 0,
+   "nom": "Le petit pont"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 1,
+   "virage": -0.002134916686012642
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 24.4996355983177,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 7.520697827412413,
+   "virage": 22.619645380784196
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 42.3638866987124,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 10.932846825822812,
+   "virage": 16.041126278684914
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 50.03164891218002,
+   "virage": 0,
+   "nom": "La route du bocage"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 16.25906767549905,
+   "virage": 18.992374243092307
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 55.75187160863716,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 13.46349184792798,
+   "virage": 15.726835074313207
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 54.4316525490349,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 16.67848630034748,
+   "virage": 19.482301196262455
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 47.49749952517064,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 7.771294375049394,
+   "virage": 11.402365404458054
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 53.18442489193754,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 7.0943906365041105,
+   "virage": 67.7464402814692
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 5.519236733033447,
+   "virage": 0,
+   "nom": "La place de l'Église"
+  }
+ ]
+}

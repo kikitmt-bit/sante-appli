@@ -1,0 +1,6 @@
+{
+ "nom": "L'Allier",
+ "herite": "kanto-plan",
+ "note": "(9/12, Pathetico monde) le premier pays : la campagne du Bourbonnais. Comme kanto-plan, sans cerisiers ni arbres roux (les essences d'ici : chênes, frênes, bouleaux, saules au bord de l'eau).",
+ "especes": {"note": "les essences d'arbres de l'Allier, par bosquets de 60 m ; le saule : au bord de l'eau seulement", "bosquet": 60, "melange": 0.75, "liste": {"arbre": 10, "bouleau": 1.5, "pin": 0.5, "saule": 3, "pommier": 0, "cerisier": 0, "roux": 0}}
+}

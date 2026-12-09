@@ -147,7 +147,7 @@ etapes = [
     {"v": "halage", "cote": "m", "de": 0, "a": 2, "nom": "Le chemin des prés", "r": 6},
     {"v": "retour", "cote": "v", "decale": .95, "de": 0, "a": 3, "nom": "La route des peupliers", "r": 6},
 ]
-d = {"id": "velo-allier", "nom": "Le tour de l'Allier", "graine": 8, "sorte": "velo", "machines": ["velo"], "allure": 1, "elan": 40,
+d = {"id": "velo-allier", "nom": "Le tour de l'Allier", "graine": 8, "sorte": "velo", "biome": "allier", "machines": ["velo"], "allure": 1, "elan": 40,
      "note": "(9/12, Pathetico monde) le premier pays du cel shading, l'Allier, sur le tracé du Tour du bourg. python riviere/outils/zone.py velo-allier en fait le niveau.",
      "depart": [0, .12], "etapes": etapes,
      "zone": {"velo": True, "rc": 6, "marge": 82, "voies": voies, "eaux": [eau], "places": places, "nature": nature, "objets": objets}}
