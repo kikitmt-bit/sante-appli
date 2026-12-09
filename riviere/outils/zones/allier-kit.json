@@ -1,0 +1,517 @@
+{
+ "id": "allier-kit",
+ "nom": "Le banc du kit de l'Allier",
+ "graine": 9,
+ "sorte": "velo",
+ "machines": [
+  "velo"
+ ],
+ "allure": 1,
+ "elan": 40,
+ "cache": true,
+ "note": "(9/12, Pathetico monde) le banc du kit de l'Allier : python riviere/outils/zone.py allier-kit en fait le niveau.",
+ "depart": [
+  0,
+  0.1
+ ],
+ "etapes": [
+  {
+   "v": "sud",
+   "cote": "v",
+   "de": 0,
+   "a": 1,
+   "nom": "La route du sud",
+   "r": 6
+  },
+  {
+   "v": "est",
+   "cote": "v",
+   "de": 0,
+   "a": 1,
+   "nom": "La route de l'est",
+   "r": 6
+  },
+  {
+   "v": "nord",
+   "cote": "v",
+   "de": 0,
+   "a": 1,
+   "nom": "La route du nord",
+   "r": 6
+  },
+  {
+   "v": "ouest",
+   "cote": "v",
+   "de": 0,
+   "a": 1,
+   "nom": "La route de l'ouest",
+   "r": 6
+  }
+ ],
+ "zone": {
+  "velo": true,
+  "rc": 8,
+  "marge": 90,
+  "voies": [
+   {
+    "id": "sud",
+    "nom": "La route du sud",
+    "l": 5.2,
+    "t": 0,
+    "pts": [
+     {
+      "x": -150,
+      "z": 35,
+      "y": 3.0
+     },
+     {
+      "x": 150,
+      "z": 35,
+      "y": 3.0
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "est",
+    "nom": "La route de l'est",
+    "l": 5.2,
+    "t": 0,
+    "pts": [
+     {
+      "x": 150,
+      "z": 35,
+      "y": 3.0
+     },
+     {
+      "x": 150,
+      "z": -35,
+      "y": 3.0
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "nord",
+    "nom": "La route du nord",
+    "l": 5.2,
+    "t": 0,
+    "pts": [
+     {
+      "x": 150,
+      "z": -35,
+      "y": 3.0
+     },
+     {
+      "x": -150,
+      "z": -35,
+      "y": 3.0
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "ouest",
+    "nom": "La route de l'ouest",
+    "l": 5.2,
+    "t": 0,
+    "pts": [
+     {
+      "x": -150,
+      "z": -35,
+      "y": 3.0
+     },
+     {
+      "x": -150,
+      "z": 35,
+      "y": 3.0
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   }
+  ],
+  "eaux": [],
+  "places": [],
+  "nature": [
+   {
+    "genre": "pre",
+    "nom": "Les prés",
+    "pts": [
+     {
+      "x": -260,
+      "z": -140,
+      "r": 6
+     },
+     {
+      "x": 260,
+      "z": -140,
+      "r": 6
+     },
+     {
+      "x": 260,
+      "z": 140,
+      "r": 6
+     },
+     {
+      "x": -260,
+      "z": 140,
+      "r": 6
+     }
+    ]
+   }
+  ],
+  "objets": [
+   {
+    "o": "allier_maison_brique",
+    "x": -110,
+    "z": 49,
+    "lacet": 3.141592653589793,
+    "r": 6,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_maison_volvic",
+    "x": -55,
+    "z": 49,
+    "lacet": 3.141592653589793,
+    "r": 6,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_ferme",
+    "x": 0,
+    "z": 49,
+    "lacet": 3.141592653589793,
+    "r": 6,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_grange",
+    "x": 55,
+    "z": 49,
+    "lacet": 3.141592653589793,
+    "r": 6,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_eglise",
+    "x": 110,
+    "z": 49,
+    "lacet": 3.141592653589793,
+    "r": 6,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_tabac",
+    "x": -80,
+    "z": -48,
+    "lacet": 0,
+    "r": 6,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_boulangerie",
+    "x": -20,
+    "z": -48,
+    "lacet": 0,
+    "r": 6,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_lavoir",
+    "x": 40,
+    "z": -48,
+    "lacet": 0,
+    "r": 6,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_platane",
+    "x": -90,
+    "z": 0,
+    "lacet": 0,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_chene",
+    "x": -30,
+    "z": 0,
+    "lacet": 0,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 30,
+    "z": 0,
+    "lacet": 0,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_platane",
+    "x": 90,
+    "z": 0,
+    "lacet": 0,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_platane",
+    "x": -159,
+    "z": -20,
+    "lacet": 0,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_platane",
+    "x": 159,
+    "z": -20,
+    "lacet": 0,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_platane",
+    "x": -159,
+    "z": 20,
+    "lacet": 0,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_platane",
+    "x": 159,
+    "z": 20,
+    "lacet": 0,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_chene",
+    "x": -130,
+    "z": -47,
+    "lacet": 0,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_chene",
+    "x": 120,
+    "z": -47,
+    "lacet": 0,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_chene",
+    "x": 140,
+    "z": -47,
+    "lacet": 0,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_peuplier",
+    "x": -140,
+    "z": 45,
+    "lacet": 0,
+    "r": 2,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 135,
+    "z": 45,
+    "lacet": 0,
+    "r": 2,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_chene",
+    "x": -200,
+    "z": -90,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_peuplier",
+    "x": -150,
+    "z": -84,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_platane",
+    "x": -100,
+    "z": -78,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_chene",
+    "x": -50,
+    "z": -90,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 0,
+    "z": -84,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_platane",
+    "x": 50,
+    "z": -78,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_chene",
+    "x": 100,
+    "z": -90,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 150,
+    "z": -84,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_platane",
+    "x": 200,
+    "z": -78,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_chene",
+    "x": -200,
+    "z": 90,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_peuplier",
+    "x": -150,
+    "z": 96,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_platane",
+    "x": -100,
+    "z": 102,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_chene",
+    "x": -50,
+    "z": 90,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 0,
+    "z": 96,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_platane",
+    "x": 50,
+    "z": 102,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_chene",
+    "x": 100,
+    "z": 90,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 150,
+    "z": 96,
+    "lacet": 0,
+    "r": 4
+   },
+   {
+    "o": "allier_platane",
+    "x": 200,
+    "z": 102,
+    "lacet": 0,
+    "r": 4
+   }
+  ]
+ }
+}

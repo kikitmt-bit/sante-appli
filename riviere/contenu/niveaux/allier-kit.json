@@ -1,0 +1,640 @@
+{
+ "biome": "kanto-plan",
+ "lieux": "kanto",
+ "discipline": "terre",
+ "surface": "libre",
+ "machines": [
+  "velo"
+ ],
+ "boucle": "gauche",
+ "allure": 1,
+ "elan": 40,
+ "nageur": 25,
+ "loin": "terres",
+ "peuple": [
+  {
+   "o": "habitant",
+   "nom": "boy"
+  },
+  {
+   "o": "habitant",
+   "nom": "lass"
+  },
+  {
+   "o": "habitant",
+   "nom": "youngster"
+  },
+  {
+   "o": "habitant",
+   "nom": "woman_1"
+  },
+  {
+   "o": "habitant",
+   "nom": "cooltrainer_f"
+  },
+  {
+   "o": "habitant",
+   "nom": "gentleman"
+  },
+  {
+   "o": "habitant",
+   "nom": "picnicker"
+  },
+  {
+   "o": "habitant",
+   "nom": "bug_catcher"
+  },
+  {
+   "o": "habitant",
+   "nom": "beauty"
+  },
+  {
+   "o": "habitant",
+   "nom": "camper"
+  },
+  {
+   "o": "pokemon",
+   "num": 16
+  },
+  {
+   "o": "pokemon",
+   "num": 133
+  },
+  {
+   "o": "pokemon",
+   "num": 39
+  },
+  {
+   "o": "pokemon",
+   "num": 43
+  },
+  {
+   "o": "pokemon",
+   "num": 35
+  },
+  {
+   "o": "pokemon",
+   "num": 52
+  }
+ ],
+ "id": "allier-kit",
+ "nom": "Le banc du kit de l'Allier",
+ "graine": 9,
+ "sorte": "velo",
+ "cache": true,
+ "note": "(9/12, Pathetico monde) le banc du kit de l'Allier : python riviere/outils/zone.py allier-kit en fait le niveau.",
+ "zone": {
+  "graine": 9,
+  "velo": true,
+  "rc": 8,
+  "marge": 90,
+  "voies": [
+   {
+    "id": "sud",
+    "nom": "La route du sud",
+    "l": 5.2,
+    "t": 0,
+    "pts": [
+     {
+      "x": -1.3,
+      "z": 28.96,
+      "y": 3
+     },
+     {
+      "x": -1.3,
+      "z": -271.04,
+      "y": 3
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "est",
+    "nom": "La route de l'est",
+    "l": 5.2,
+    "t": 0,
+    "pts": [
+     {
+      "x": -1.3,
+      "z": -271.04,
+      "y": 3
+     },
+     {
+      "x": -71.3,
+      "z": -271.04,
+      "y": 3
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "nord",
+    "nom": "La route du nord",
+    "l": 5.2,
+    "t": 0,
+    "pts": [
+     {
+      "x": -71.3,
+      "z": -271.04,
+      "y": 3
+     },
+     {
+      "x": -71.3,
+      "z": 28.96,
+      "y": 3
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "ouest",
+    "nom": "La route de l'ouest",
+    "l": 5.2,
+    "t": 0,
+    "pts": [
+     {
+      "x": -71.3,
+      "z": 28.96,
+      "y": 3
+     },
+     {
+      "x": -1.3,
+      "z": 28.96,
+      "y": 3
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   }
+  ],
+  "eaux": [],
+  "places": [],
+  "nature": [
+   {
+    "genre": "pre",
+    "nom": "Les prés",
+    "pts": [
+     {
+      "x": -176.3,
+      "z": 138.96,
+      "r": 6
+     },
+     {
+      "x": -176.3,
+      "z": -381.04,
+      "r": 6
+     },
+     {
+      "x": 103.7,
+      "z": -381.04,
+      "r": 6
+     },
+     {
+      "x": 103.7,
+      "z": 138.96,
+      "r": 6
+     }
+    ]
+   }
+  ],
+  "objets": [
+   {
+    "o": "allier_maison_brique",
+    "x": 12.7,
+    "z": -11.04,
+    "lacet": -1.571,
+    "r": 6,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_maison_volvic",
+    "x": 12.7,
+    "z": -66.04,
+    "lacet": -1.571,
+    "r": 6,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_ferme",
+    "x": 12.7,
+    "z": -121.04,
+    "lacet": -1.571,
+    "r": 6,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_grange",
+    "x": 12.7,
+    "z": -176.04,
+    "lacet": -1.571,
+    "r": 6,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_eglise",
+    "x": 12.7,
+    "z": -231.04,
+    "lacet": -1.571,
+    "r": 6,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_tabac",
+    "x": -84.3,
+    "z": -41.04,
+    "lacet": 1.571,
+    "r": 6,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_boulangerie",
+    "x": -84.3,
+    "z": -101.04,
+    "lacet": 1.571,
+    "r": 6,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_lavoir",
+    "x": -84.3,
+    "z": -161.04,
+    "lacet": 1.571,
+    "r": 6,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_platane",
+    "x": -36.3,
+    "z": -31.04,
+    "lacet": 1.571,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_chene",
+    "x": -36.3,
+    "z": -91.04,
+    "lacet": 1.571,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_peuplier",
+    "x": -36.3,
+    "z": -151.04,
+    "lacet": 1.571,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_platane",
+    "x": -36.3,
+    "z": -211.04,
+    "lacet": 1.571,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_platane",
+    "x": -56.3,
+    "z": 37.96,
+    "lacet": 1.571,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_platane",
+    "x": -56.3,
+    "z": -280.04,
+    "lacet": 1.571,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_platane",
+    "x": -16.3,
+    "z": 37.96,
+    "lacet": 1.571,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_platane",
+    "x": -16.3,
+    "z": -280.04,
+    "lacet": 1.571,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_chene",
+    "x": -83.3,
+    "z": 8.96,
+    "lacet": 1.571,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_chene",
+    "x": -83.3,
+    "z": -241.04,
+    "lacet": 1.571,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_chene",
+    "x": -83.3,
+    "z": -261.04,
+    "lacet": 1.571,
+    "r": 4,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 8.7,
+    "z": 18.96,
+    "lacet": 1.571,
+    "r": 2,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 8.7,
+    "z": -256.04,
+    "lacet": 1.571,
+    "r": 2,
+    "voir": true,
+    "vu": 20
+   },
+   {
+    "o": "allier_chene",
+    "x": -126.3,
+    "z": 78.96,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_peuplier",
+    "x": -120.3,
+    "z": 28.96,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_platane",
+    "x": -114.3,
+    "z": -21.04,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_chene",
+    "x": -126.3,
+    "z": -71.04,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_peuplier",
+    "x": -120.3,
+    "z": -121.04,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_platane",
+    "x": -114.3,
+    "z": -171.04,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_chene",
+    "x": -126.3,
+    "z": -221.04,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_peuplier",
+    "x": -120.3,
+    "z": -271.04,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_platane",
+    "x": -114.3,
+    "z": -321.04,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_chene",
+    "x": 53.7,
+    "z": 78.96,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 59.7,
+    "z": 28.96,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_platane",
+    "x": 65.7,
+    "z": -21.04,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_chene",
+    "x": 53.7,
+    "z": -71.04,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 59.7,
+    "z": -121.04,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_platane",
+    "x": 65.7,
+    "z": -171.04,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_chene",
+    "x": 53.7,
+    "z": -221.04,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_peuplier",
+    "x": 59.7,
+    "z": -271.04,
+    "lacet": 1.571,
+    "r": 4
+   },
+   {
+    "o": "allier_platane",
+    "x": 65.7,
+    "z": -321.04,
+    "lacet": 1.571,
+    "r": 4
+   }
+  ]
+ },
+ "pieces": [
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 266.34,
+   "virage": 0,
+   "nom": "La route du sud",
+   "objets": [
+    {
+     "o": "ligne",
+     "cote": "c",
+     "a": 1,
+     "eau": 0.1
+    }
+   ]
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 9.42477796076938,
+   "virage": -90
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 60.599999999999994,
+   "virage": 0,
+   "nom": "La route de l'est"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 9.42477796076938,
+   "virage": -90
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 290.59999999999997,
+   "virage": 0,
+   "nom": "La route du nord"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 9.42477796076938,
+   "virage": -90
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 60.599999999999994,
+   "virage": 0,
+   "nom": "La route de l'ouest"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 9.42477796076938,
+   "virage": -90
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 24.26,
+   "virage": 0,
+   "nom": "La route du sud"
+  }
+ ]
+}

@@ -319,7 +319,9 @@ function cuireMaille(o) {
     const mv = Ma ? Ma[i] : 2, o4 = i * 4;
     if (mv > 3.5 && mv < 4.5) { for (let c = 0; c < 3; c++) OM[o4 + c] = SO[o4 + c] = Math.round(Math.min(1, B[c]) * 255); OM[o4 + 3] = 255; continue; }   // ce qui brille de soi-même (cristal, lave)
     const d = Math.max(0, nx * S.x + ny * S.y + nz * S.z), h = ny * .5 + .5, mur = Math.abs(ny) < .7;
-    const sh = d > 0 ? cuitSoleil(x, y, z, mur ? .75 : 0) : 1;
+    /* (9/12) le feuillage (ce que le vent fait bouger) : lu 2,6 cases plus près du soleil, sinon toute la couronne était dans sa propre ombre
+       (les arbres sortaient vert olive) ; son ombre portée sur le sol et les murs ne change pas */
+    const fol = AV && AV.array[i * AV.itemSize] > 0, sh = d > 0 ? cuitSoleil(x, y, z, fol ? 2.6 : mur ? .75 : 0) : 1;
     let ao = 1;
     if (ny > .5) ao = cuitContact(x, y, z);
     else if (Math.abs(ny) < .5) { const sol = cuitSol(x, z); if (sol > -1e8) ao = .8 + .2 * _sst(0, 1.2, y - sol); }   // le pied d'un mur
@@ -346,6 +348,7 @@ function cuireMaille(o) {
         if (!var_ && etat >= 0) { const s = etat ? 0 : 255; if (OM[a * 4 + 3] !== s || OM[b * 4 + 3] !== s || OM[c * 4 + 3] !== s) var_ = true; }
         if (var_) E[a] = E[b] = E[c] = 1; }
       C.triVar = (C.triVar || 0) + E.reduce((s, v) => s + v, 0); C.triTot = (C.triTot || 0) + n; }
+    if (AV) for (let i = 0; i < n; i++) if (AV.array[i * AV.itemSize] > 0) E[i] = 0;   // (9/12) le feuillage garde l'ombre de ses sommets (relue au pixel, elle retrouverait la couronne)
     for (let i = 0; i < n; i++) SO[i * 4 + 3] = (SO[i * 4 + 3] + E[i]) * 85; }
   const h2 = new THREE.BufferGeometry(); h2.setAttribute("position", P); h2.setAttribute("aOmbre", new THREE.BufferAttribute(OM, 4, true)); h2.setAttribute("aSoleil", new THREE.BufferAttribute(SO, 4, true));
   if (g.attributes.aVent) h2.setAttribute("aVent", g.attributes.aVent);
