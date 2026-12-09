@@ -233,8 +233,8 @@ etapes = [
     {"v": "pont1", "cote": "v", "de": 0, "a": 2, "nom": "Le pont du bourg", "r": 6},
     {"v": "dept", "cote": "v", "de": 0, "a": 3, "nom": "La départementale", "r": 6},
     {"v": "ferme", "cote": "v", "de": 0, "a": 2, "nom": "La route de la ferme", "r": 8},
-    {"v": "chemin", "cote": "m", "de": 0, "a": 4, "nom": "Le chemin des haies", "r": 6},
-    {"v": "halage", "cote": "m", "de": 2, "a": 4, "nom": "Le halage", "r": 8},
+    {"v": "chemin", "cote": "m", "decale": .68, "de": 0, "a": 4, "nom": "Le chemin des haies", "r": 6},
+    {"v": "halage", "cote": "m", "decale": .6, "de": 2, "a": 4, "nom": "Le halage", "r": 8},
     {"v": "bocage", "cote": "v", "decale": .95, "de": 0, "a": 8, "nom": "Le petit pont", "r": 6, "noms": {3: "La route du bocage"}},
 ]
 d = {"id": "velo-deux-ponts", "nom": "La boucle des deux ponts", "graine": 12, "sorte": "velo", "biome": "allier", "machines": ["velo"], "allure": 1, "elan": 40,

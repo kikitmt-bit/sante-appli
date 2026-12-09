@@ -2484,7 +2484,7 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 35.4342643437091,
+   "long": 35.434088298608295,
    "virage": 0,
    "nom": "La route de la ferme"
   },
@@ -2493,15 +2493,15 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 7.650048844943369,
-   "virage": 23.130106168030892
+   "long": 7.6503867831810055,
+   "virage": 23.13112793239779
   },
   {
    "large": 2,
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 43.09002203173031,
+   "long": 42.3747936694619,
    "virage": 0
   },
   {
@@ -2509,15 +2509,15 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 7.533837155418966,
-   "virage": 71.94284542405873
+   "long": 7.533649981802144,
+   "virage": 71.94105804767872
   },
   {
    "large": 2,
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 53.21088051552241,
+   "long": 53.42886827826747,
    "virage": 0,
    "nom": "Le chemin des haies"
   },
@@ -2527,14 +2527,14 @@
    "d": "plan",
    "surface": "libre",
    "long": 1,
-   "virage": 0.5111957463027944
+   "virage": 0.5119007868750929
   },
   {
    "large": 2,
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 65.98991553973613,
+   "long": 65.98634336615319,
    "virage": 0
   },
   {
@@ -2542,15 +2542,15 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 3.20712661692442,
-   "virage": -7.350192780553569
+   "long": 3.294002320804411,
+   "virage": -7.349393718395288
   },
   {
    "large": 2,
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 49.883684943613986,
+   "long": 49.883729271085826,
    "virage": 0
   },
   {
@@ -2558,15 +2558,15 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 2.6166265278667358,
-   "virage": -10.708689757766761
+   "long": 2.744014421420844,
+   "virage": -10.709839596079483
   },
   {
    "large": 2,
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 23.46919001680025,
+   "long": 23.489065663806393,
    "virage": 0
   },
   {
@@ -2574,15 +2574,15 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 4.1556052499952685,
-   "virage": -29.76233026839203
+   "long": 4.155569643830746,
+   "virage": -29.762075258023057
   },
   {
    "large": 2,
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 54.15198510683584,
+   "long": 54.47288204412243,
    "virage": 0,
    "nom": "Le halage"
   },
@@ -2591,15 +2591,15 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 10.13164974782903,
-   "virage": -19.35002566851294
+   "long": 10.333946074506091,
+   "virage": -19.349395287090967
   },
   {
    "large": 2,
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 59.69170771266229,
+   "long": 59.61663430595849,
    "virage": 0
   },
   {
@@ -2607,15 +2607,15 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 10.171096202290919,
-   "virage": 97.12681423546823
+   "long": 10.171068224470492,
+   "virage": 97.12654706696317
   },
   {
    "large": 2,
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 17.58469702521917,
+   "long": 16.979867831096268,
    "virage": 0,
    "nom": "Le petit pont"
   },
@@ -2625,14 +2625,14 @@
    "d": "plan",
    "surface": "libre",
    "long": 1,
-   "virage": -0.002134916686012642
+   "virage": -0.0023417923766584927
   },
   {
    "large": 2,
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 24.4996355983177,
+   "long": 24.49963559830595,
    "virage": 0
   },
   {

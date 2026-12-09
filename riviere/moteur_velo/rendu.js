@@ -58,7 +58,7 @@ const BRUME_DIR_GLSL = "vec3 brumeDir(vec3 d) { float g = pow(max(dot(normalize(
    par moindres carrés (polynôme du second degré par couleur) entre nos trois captures et leurs versions redessinées par ChatGPT
    (riviere/outils/planches/monde-cible-*) : l'herbe vert sauge, le chemin ocre, les arbres plus doux, les sombres relevés ; appliquée après
    l'étalonnage, au sommet pour le monde (presque rien à calculer), pas sur le cycliste (ses vraies couleurs), ni le ciel (réglé à la main) */
-const DA_CEL_R = CUIT.actif && (PARAMS.get("da") || "cel") === "cel" && PARAMS.get("cel_couleurs") !== "0";
+const DA_CEL_R = CUIT.actif && (PARAMS.get("da") || "cel") === "cel" && PARAMS.get("cel_couleurs") !== "0" && PARAMS.get("monde") !== "bd";   // (?monde=bd) la correction de couleur ne sait pas faire un vert franc (elle le ramène à l'olive) : sans elle
 const CEL_T_GLSL = "vec3 celT(vec3 c) { return clamp(vec3(-0.090,-0.056,-0.032) + mat3(vec3(0.328,-0.628,-0.801), vec3(1.991,2.366,1.251), vec3(0.079,0.275,1.175)) * c + mat3(vec3(-0.164,-0.361,-0.071), vec3(-1.735,-1.948,-0.616), vec3(0.498,0.224,-0.139)) * (c * c) + mat3(vec3(1.194,1.762,0.483), vec3(0.641,0.952,1.651), vec3(-2.266,-1.941,-2.098)) * vec3(c.r * c.g, c.r * c.b, c.g * c.b), 0., 1.); }";
 const ETAL_GA_GLSL = GA && GA.etal ? `uniform vec3 uEG, uEL, uEO, uELu; uniform float uESat; ${DA_CEL_R ? CEL_T_GLSL : ""}
   vec3 etalGA(vec3 c) { float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, uESat); c = c * uEG + uEL * (1. - c);

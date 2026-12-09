@@ -93,9 +93,9 @@ const SOL_APLATS_GLSL = SOL_PIXELS ? `uniform sampler2D uSolT; varying vec4 vM; 
 /* (étape 4) l'étalonnage de la scène d'essai est appliqué au sommet (etalGA de rendu.js) : vO et vS sortent déjà étalonnés. */
 const ETAL_CUIT = PARAMS.get("etal_cuit") === "0" ? "" : "etalGA";   // (mesure) ?etal_cuit=0 : le monde cuit sans l'étalonnage
 const CUIT_VS = `${VENT_VS} attribute vec4 aOmbre, aSoleil; uniform vec3 uBrume, uSolB, uLueurB; uniform float uB0, uB1, uSombre, uLK; uniform vec4 uOm, uOg; uniform vec2 uOh;
-  varying vec3 vO, vS; varying float vSh, vP, vY, vE; varying vec2 vG;
+  varying vec3 vO, vS; varying float vSh, vP, vY, vE; varying vec2 vG;${MONDE_BD ? ' varying vec3 vBr; varying float vF;' : ''}
   #ifdef BORD
-  attribute vec2 aBord; varying vec2 vB;
+  attribute vec2 aBord; varying vec2 vB;${MONDE_BD ? " varying vec2 vXZ;" : ""}
   #endif
   #ifdef SOL
   attribute float aPlat; varying vec4 vW, vM;
@@ -105,10 +105,10 @@ const CUIT_VS = `${VENT_VS} attribute vec4 aOmbre, aSoleil; uniform vec3 uBrume,
   ${VIG_SOMMET_GLSL}
   void main() {
   #ifdef BORD
-    vB = aBord;
+    vB = aBord;${MONDE_BD ? " vXZ = (modelMatrix * vec4(position, 1.)).xz;" : ""}
   #endif
     vec4 w = modelMatrix * vec4(position, 1.); ${VENT_VS_MAIN} vec4 mv = viewMatrix * w; float f = smoothstep(uB0, uB1, -mv.z); vec3 b = brumeDir(w.xyz - cameraPosition);   // (grand air) la brume dorée vers le soleil, pleine là où le monde s'arrête
-    vO = ${ETAL_CUIT}(mix(aOmbre.rgb * uSombre, b, f)); vS = ${ETAL_CUIT}(mix(aSoleil.rgb * uSombre, b, f)); vSh = aOmbre.a; ${CUIT_PX > 0 ? `vP = 1. - smoothstep(${CUIT_PX.toFixed(1)}, ${(CUIT_PX * 1.55).toFixed(1)}, -mv.z);` : "vP = 0.;"}
+    ${MONDE_BD ? `vO = ${ETAL_CUIT}(aOmbre.rgb * uSombre); vS = ${ETAL_CUIT}(aSoleil.rgb * uSombre); vBr = ${ETAL_CUIT}(mix(b, vec3(dot(b, vec3(.3, .59, .11))) * vec3(.94, .98, 1.06), .6)); vF = f;` : `vO = ${ETAL_CUIT}(mix(aOmbre.rgb * uSombre, b, f)); vS = ${ETAL_CUIT}(mix(aSoleil.rgb * uSombre, b, f));`} vSh = aOmbre.a; ${CUIT_PX > 0 ? `vP = 1. - smoothstep(${CUIT_PX.toFixed(1)}, ${(CUIT_PX * 1.55).toFixed(1)}, -mv.z);` : "vP = 0.;"}
     float aS = floor(aSoleil.a * 3. + .5); vE = ${OMBRE_TRI ? "mod(aS, 2.)" : "1."}; vG = vec2((w.x * uOm.x + w.z * uOm.y - uOm.z) * uOg.x + step(1.5, aS) * .75 - .5, (w.z * uOm.x - w.x * uOm.y - uOm.w) * uOg.x - .5); vY = (w.y + .25 - uOh.x) * 2.7778;
   #ifdef SOL
     vW = vec4(w.xyz, -mv.z);
@@ -116,9 +116,9 @@ const CUIT_VS = `${VENT_VS} attribute vec4 aOmbre, aSoleil; uniform vec3 uBrume,
       vM = vec4(vec3(h, t, 1. - h - t) * aPlat, 0.); }
   #endif
     gl_Position = projectionMatrix * mv; float vg = vigSommet(gl_Position); vO *= vg; vS *= vg; }`;   // (le vignetage, au sommet : rendu.js)
-const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 uOg; uniform vec2 uOk; varying vec3 vO, vS; varying float vSh, vP, vY, vE; varying vec2 vG;
+const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 uOg; uniform vec2 uOk; varying vec3 vO, vS; varying float vSh, vP, vY, vE; varying vec2 vG;${MONDE_BD ? ' varying vec3 vBr; varying float vF;' : ''}
   #ifdef BORD
-  varying vec2 vB;
+  varying vec2 vB;${MONDE_BD ? " varying vec2 vXZ;" : ""}
   #endif
   #ifdef SOL
   varying vec4 vW;
@@ -143,10 +143,19 @@ const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 u
       float s = mix(mix(dans(c), dans(c + vec2(d.x, 0.)), f.y), mix(dans(c + vec2(0., d.y)), dans(c + d), f.y), f.x);
       sh = mix(sh, 1. - s, vP);
       ${DA_CEL ? "sh = mix(sh, clamp((sh - .5) / max(fwidth(sh), 1e-3) + .5, 0., 1.), vP);   /* (cel) près de la caméra, l'ombre portée franche, son bord lissé sur un pixel (au loin, l'ombre au sommet reste douce : franche, elle suivait les grands triangles) */" : ""} }
+    ${MONDE_BD ? "sh = step(.5, sh);   /* (?monde=bd) au soleil ou à l'ombre, jamais entre les deux, même au loin sur un grand triangle */" : ""}
     vec3 c = mix(vO, vS, sh);
   #ifdef SOL
     c = solAplats(c);
   #endif
+  ${MONDE_BD ? `c = mix(c, vBr, vF < .3 ? 0. : vF < .62 ? .42 : vF < .88 ? .72 : 1.);   /* (?monde=bd) la brume par paliers nets, comme les plans d'un décor de BD : jamais un dégradé */
+  #ifdef BORD
+    { float b = vB.x, w = max(.05, fwidth(b) * 1.2), ink = smoothstep(.1 - w - fwidth(b), .1 - w, b) * step(-.9, b);
+      if (vB.y < -1.9 && vB.y > -3.1) ink = 0.;   /* l'accotement d'une petite route : son trait est celui de la terre posée dessus */
+      if (vB.y > -1.97 && vB.y < -1.1) { ink = 0.; float h = clamp((vB.y + 1.95) / .8, 0., 1.); vec2 g = vec2(vXZ.x + vXZ.y, vXZ.y - vXZ.x) * 2.83, f = fract(g) - .5; float d = length(f), aa = fwidth(g.x);   /* la trame de points d'une affiche : 25 cm, à 45° */
+        if (ink < .5 && (aa < .5 ? d < sqrt(h) * .76 : h > .5)) discard; }   /* au loin, plus fins qu'un pixel : un bord net à mi-chemin */
+      c = mix(c, vec3(.07, .07, .11), ink); }   /* (?monde=bd) le trait d'encre au bord d'un chemin, de l'accotement : 5 cm, jamais plus fin qu'un pixel et demi */
+  #endif` : ""}
     gl_FragColor = vec4(c * vigGA(), 1.); }`;
 const MAT_CUIT = new THREE.ShaderMaterial({side: THREE.DoubleSide, extensions: {derivatives: true}, uniforms: CUIT_U, vertexShader: CUIT_VS, fragmentShader: CUIT_FS});
 const MAT_CUIT_PEINT = Object.assign(MAT_CUIT.clone(), {uniforms: CUIT_U, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6});   // la peinture au sol, posée sur la chaussée (comme MAT_ZONE_PEINT)
@@ -174,6 +183,19 @@ const TONS_PARCELLE = [[.43, .59, .27], [.64, .69, .35], [.53, .70, .33], [.56, 
 function tonParcelle(x, z) { const a = typeof ZONE !== "undefined" && ZONE && ZONE.aireEn ? ZONE.aireEn(x, z) : null; if (!a) return [.52, .67, .32];
   let i = _parcelle.get(a); if (i === undefined) { let h = 7; for (const ch of a.nom || a.genre || "") h = (h * 31 + ch.charCodeAt(0)) % 9973; i = h % TONS_PARCELLE.length; _parcelle.set(a, i); }
   return TONS_PARCELLE[i]; }
+/* (?monde=bd) la couleur unie de chaque surface (les bords gardent leur forme : CUIT_BORD) */
+const _preBD = (x, z) => typeof PLAN !== "undefined" && PLAN && PLAN.zone && PLAN.zone.tonHerbe ? PLAN.zone.tonHerbe(x, z) : [.50, .66, .31];
+function bdPlat(t, ux, x, z) {
+  if (t < .5 || (t > 8.5 && t < 9.5)) return [.16, .19, .27];   // la chaussée
+  if (t > 16.5 && t < 17.5) return ux > .5 ? [.45, .47, .41] : [.40, .41, .44];   // l'accotement : gris-vert d'une petite route, gravier de la grande
+  if (t > 17.5 && t < 18.5) return ux < .55 ? [.12, .145, .21] : [.21, .24, .31];   // une plaque reprise
+  if ((t > 13.5 && t < 14.5) || (t > 18.5 && t < 19.5)) return _preBD(x, z);   // l'herbe du milieu d'un chemin
+  if (t > 19.5 && t < 20.5) { const vk = Math.floor(ux / 2); return [[.36, .26, .19], [.34, .25, .19], [.38, .27, .19], [.33, .25, .20], [.37, .28, .21], [.35, .25, .17], [.36, .27, .20]][vk % 7]; }
+  if (t > 20.5 && t < 21.5) return [.27, .21, .16];   // la terre mouillée
+  if (t > 9.5 && t < 10.5) return [.40, .29, .20];
+  return null; }
+/* (?monde=bd) des couleurs pétantes, « comme dans un jeu vidéo » : plus saturées, un peu plus claires */
+function bdVif(c) { const l = .3 * c[0] + .59 * c[1] + .11 * c[2], vert = c[1] > c[0] * 1.08 && c[1] > c[2]; const v = c.map(v => Math.max(0, l + (v - l) * (vert ? 1.45 : 1.08))); if (vert) { v[0] *= .84; v[2] *= 1.05; } return v.map(x => Math.min(x, .72)); }   // le vert un peu moins jaune (le soleil de fin d'après-midi le dore déjà)
 function couleurZone(t, ux, uy, x, z) {
   let c, k = 1; CUIT_BORD[0] = CUIT_BORD[1] = -1;
   if (t < .5) { c = DA_CEL ? [.17, .2, .27] : [.37, .375, .39];   // (cel) la chaussée bleu nuit de la cible
@@ -208,6 +230,19 @@ function couleurZone(t, ux, uy, x, z) {
     c = _mel([.745, .60, .425], [.69, .545, .375], _sst(.4, .62, cuitVb(x / 5 + 1, z / 5 + 1))); k = .95 + .1 * cuitVb(x / 1.3 + 3, z / 1.3 + 3);
     c = _mel(c, [.545, .425, .30], .42 * ux); const f = _sst(-.5, .05, bord); c = [c[0] * (1 - .14 * f), c[1] * (1 - .1 * f), c[2] * (1 - .22 * f)]; }
   else { c = [.44, .445, .455]; k = .95 + .08 * cuitVb(x / 5, z / 5); }
+  if (MONDE_BD) { const f = bdPlat(t, ux, x, z); if (f) c = f; k = 1;
+    /* (Kiki, 9/12) le trait est plus fin quand la voie est plus petite : il vient de vB.x seul (cuisson.js, CUIT_FS), on étire sa pente */
+    /* le contour d'un accotement et d'un chemin : le même bord ondulé (_bdN), le trait est celui de la terre (posée dessus), l'accotement 2 cm dedans, sous le trait */
+    const N = (cuitVb(x * 1.1 + 8, z * 1.1 + 8) - .5) * .55, Dz = typeof PLAN !== "undefined" && PLAN && PLAN.zone && PLAN.zone.champs && t > 9.5 && t < 20.5 ? PLAN.zone.champs(x, z) : null;
+    if (t > 16.5 && t < 17.5) { if (ux < .5) { CUIT_BORD[0] = uy - .1; CUIT_BORD[1] = -1; c = [.07, .07, .11]; } else { CUIT_BORD[0] = .1 + (uy + N + .01 - .1) * 1.5; CUIT_BORD[1] = -1; } }   // la grande route : une bande d'encre de 8 cm ; une petite : son gris et son trait, du même bord ondulé que la terre (au débouché d'un chemin, il tourne avec lui)
+    else if ((t > 9.5 && t < 10.5) || (t > 19.5 && t < 20.5)) {   // la terre : trait fin dehors ; près d'une route, elle s'efface en points sur l'accotement (CUIT_FS)
+      const princ = Dz && Dz.kr >= 0 && PLAN.zone.voies && PLAN.zone.voies[Dz.kr] && PLAN.zone.voies[Dz.kr].genre === "principale" && Dz.ar < Dz.ct;
+      if (t < 10.5 && princ) { CUIT_BORD[0] = 1; CUIT_BORD[1] = -1; }   // le long de la grande route : rien (sa bande d'encre)
+      else {   /* (Kiki, 9/12) la terre n'a plus de trait à elle : le contour est celui de l'accotement, posé sous tout le chemin (zone.js), qui tourne au débouché ;
+           la terre s'arrête juste dedans ; près de la route, 1 m de gris, puis elle arrive en points sur 1,6 m */
+        CUIT_BORD[0] = .1 + (uy + N + .03 - .1) * 1.5; const h = Dz ? 1 - Math.min(1, Math.max(0, (Dz.f - 1) / 1.6)) : 0; CUIT_BORD[1] = -1.95 + .8 * h; } }
+    else if (t > 18.5 && t < 19.5) { CUIT_BORD[0] = -.5; CUIT_BORD[1] = -1.95 + .8 * Math.min(1, ux); }   // son herbe du milieu (zone_mailles.js) : sans trait, ses bords en points (ux : 0 dedans, 1 au bord)
+  }   // (?monde=bd) un aplat par surface : aucune tache, aucun grain
   return [c[0] * k, c[1] * k, c[2] * k];
 }
 
@@ -334,8 +369,11 @@ function cuireMaille(o) {
     const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= nl; ny /= nl; nz /= nl;
     if (PL) PL[i] = Math.round(_sst(.75, .9, Math.abs(ny)) * 255);
     if (zone) { const c = couleurZone(T ? T[i] : 0, U ? U[i * 2] : 0, U ? U[i * 2 + 1] : 0, x, z); B[0] = c[0]; B[1] = c[1]; B[2] = c[2];
-      if (CUIT_BORD[0] > -.9) { if (!BO) BO = new Float32Array(n * 2).fill(-1); BO[i * 2] = CUIT_BORD[0]; BO[i * 2 + 1] = CUIT_BORD[1]; } }
-    else { B[0] = Co[i * 3]; B[1] = Co[i * 3 + 1]; B[2] = Co[i * 3 + 2]; }
+      if (CUIT_BORD[0] > -.9 || (MONDE_BD && CUIT_BORD[1] !== -1)) { if (!BO) BO = new Float32Array(n * 2).fill(-1); BO[i * 2] = CUIT_BORD[0]; BO[i * 2 + 1] = CUIT_BORD[1]; } }
+    else { B[0] = Co[i * 3]; B[1] = Co[i * 3 + 1]; B[2] = Co[i * 3 + 2];
+      if (MONDE_BD && (o.name === "terrain" || o.name === "plan-herbe")) { if (B[1] >= B[0] * .95 && B[1] > B[2]) { B[0] = .31; B[1] = .48; B[2] = .19; } else if (B[0] > B[2] * 1.4) { B[0] = .58; B[1] = .50; B[2] = .30; } }   // (?monde=bd) le sol au-delà du bourg : les mêmes aplats que le pré, plus de taches ni de fondus
+    }
+    
     const mv = Ma ? Ma[i] : 2, o4 = i * 4;
     if (mv > 3.5 && mv < 4.5) { for (let c = 0; c < 3; c++) OM[o4 + c] = SO[o4 + c] = Math.round(Math.min(1, B[c]) * 255); OM[o4 + 3] = 255; continue; }   // ce qui brille de soi-même (cristal, lave)
     const d = Math.max(0, nx * S.x + ny * S.y + nz * S.z), h = ny * .5 + .5, mur = Math.abs(ny) < .7;
@@ -343,6 +381,11 @@ function cuireMaille(o) {
        (les arbres sortaient vert olive) ; son ombre portée sur le sol et les murs ne change pas */
     const fol = AV && AV.array[i * AV.itemSize] > 0, sh = d > 0 ? cuitSoleil(x, y, z, fol ? 2.6 : mur ? .75 : 0) : 1;
     let ao = 1;
+    if (MONDE_BD) { const lit = d > .1 ? 1 : 0; for (let c = 0; c < 3; c++) { const amb = RB[c] + DC[c] * .75, sol = SK[c] * .55 * lit;   // (?monde=bd) deux tons : à l'ombre ou au soleil, jamais entre les deux (comme le maillot)
+        let v = B[c] * amb; OM[o4 + c] = (v <= .78 ? v : 1 - .22 * Math.exp(-(v - .78) / .22)) * 255 + .5; v = B[c] * (amb + sol); SO[o4 + c] = (v <= .78 ? v : 1 - .22 * Math.exp(-(v - .78) / .22)) * 255 + .5; }
+      OM[o4 + 3] = Math.round((lit ? sh : 0) * 255); SO[o4 + 3] = mur && d > 0 ? 2 : 0;
+      if (TRI) { UU[i * 3] = (x * C.DX + z * C.DZ - C.u0) / C.cs + (mur && d > 0 ? .75 : 0) - .5; UU[i * 3 + 1] = (-x * C.DZ + z * C.DX - C.w0) / C.cs - .5; UU[i * 3 + 2] = y + .25; DD[i] = d > 0 ? 1 : 0; }
+      continue; }
     if (ny > .5) ao = cuitContact(x, y, z);
     else if (Math.abs(ny) < .5) { const sol = cuitSol(x, z); if (sol > -1e8) ao = .8 + .2 * _sst(0, 1.2, y - sol); }   // le pied d'un mur
     for (let c = 0; c < 3; c++) { const amb = (RB[c] + DC[c] * h) * ao, sol = SK[c] * d * ao;

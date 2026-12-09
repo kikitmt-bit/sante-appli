@@ -24,6 +24,9 @@ function assiseDe(nom, x, z, y, ech) {   // {creux : de combien le sol descend s
 const SOL_PLAT = {};
 /* (9/12, Pathetico monde : le monde nu) ?nu=1 : aucun objet posé (arbres, maisons, haies, poteaux, bêtes) sur une ville dessinée ; restent le sol, les routes, l'eau, les ponts, le relief lointain */
 const MONDE_NU = typeof PARAMS !== "undefined" && PARAMS.get("nu") === "1";
+/* (9/12, Kiki : « on applique au décor exactement les règles du cycliste, et rien d'autre ») ?monde=bd : des aplats sans aucun dégradé, deux tons (soleil,
+   ombre), des couleurs franches, un trait d'encre entre la route et l'herbe et autour des chemins (moteur_velo/cuisson.js, zone_mailles.js) */
+const MONDE_BD = typeof PARAMS !== "undefined" && PARAMS.get("monde") === "bd";
 let ZONES_SOL_ = null;
 function zonesSol() {
   if (ZONES_SOL_) return ZONES_SOL_;
