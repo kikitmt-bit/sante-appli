@@ -18,7 +18,7 @@ function alCouronne(F, x, y, z, rx, ry, rz, n, t, f) {
     const px = x + Math.cos(a) * c * rx, py = y + v * ry, pz = z + Math.sin(a) * c * rz, k = t * (.85 + hv(F, j + 60) * .3);
     F.dome(px, py, pz, k, k * .82, k, v > .35 ? [f[1], f[2], melange(f[2], hex("#D8E07A"), .3)] : f, 8); } }
 Object.assign(RAYON, {allier_maison_brique: 5, allier_maison_volvic: 5, allier_ferme: 8, allier_grange: 6, allier_eglise: 8, allier_tabac: 5, allier_boulangerie: 5,
-  allier_lavoir: 4, allier_platane: 3, allier_chene: 4, allier_peuplier: 1.6});
+  allier_lavoir: 4, allier_platane: 3, allier_chene: 4, allier_peuplier: 1.6, allier_vache: 1.3, allier_haie: 3, allier_poteau: .3, allier_croix: .8, allier_monument: 1.6, allier_fontaine: 1.5});
 
 /* un trait sur une façade (de A à B, d'épaisseur e) : un colombage, une diagonale de briques */
 function alSeg(F, xa, ya, xb, yb, z, e, col) { const L = Math.hypot(xb - xa, yb - ya) || 1, nx = -(yb - ya) / L * e / 2, ny = (xb - xa) / L * e / 2;
@@ -215,4 +215,43 @@ Object.assign(OBJETS, {
     for (const [y, a] of [[5.2, .5], [7.6, 2.6], [9.6, 4.4]]) F.dome(Math.cos(a) * .7 * k, y * k, Math.sin(a) * .7 * k, .75 * k, 1.1 * k, .75 * k, [f[1], f[2], melange(f[2], hex("#E0E0A0"), .2)], 6, true);
     F.vent();
   },
+});
+
+/* ============ (9/12, lot 2) les petits objets et les bêtes de la campagne de l'Allier ============ */
+Object.assign(OBJETS, {
+  // LA VACHE CHAROLAISE : blanc crème, de gros volumes simples (le corps, le cou, la tête, quatre pattes), le mufle rose ; o.broute : la tête en bas
+  allier_vache(F, o) {
+    const C = hex("#EFE6D0"), C2 = hex("#E2D6BA"), M = hex("#E7A9A0"), S = hex("#6E5A48"), br = o.broute === undefined ? hv(F, 3) < .5 : o.broute;
+    F.boite(0, .75, 0, .78, .78, 1.8, C, {haut: C}); F.boite(0, .7, -.85, .72, .5, .3, C2);
+    for (const [x, z] of [[-.27, .66], [.27, .66], [-.27, -.66], [.27, -.66]]) { F.boite(x, 0, z, .17, .78, .19, C2); F.boite(x, 0, z, .18, .1, .2, S); }
+    const hy = br ? .32 : 1.25, hz = br ? 1.15 : 1.12;
+    F.boite(0, br ? .5 : 1.05, .95, .46, .42, .45, C);   // le cou
+    F.boite(0, hy, hz, .4, .44, .46, C); F.boite(0, hy - .02, hz + .27, .34, .24, .1, M);
+    for (const sx of [-1, 1]) F.boite(sx * .27, hy + .3, hz - .1, .18, .08, .08, C2);
+    F.boite(0, .9, -1.02, .06, .55, .06, C2);   // la queue
+  },
+  // LA HAIE DE BOCAGE : une bande de touffes rondes, plus claires en haut (o.l : sa longueur, le long de x)
+  allier_haie(F, o) {
+    const l = o.l || 8, n = Math.max(2, Math.round(l / 2.2)), f = [hex("#2A6128"), hex("#3A7A2C"), hex("#4E8E32")], H = 1.25;
+    F.vent(.08, .4, 1.8);
+    F.boite(0, -.2, 0, l, H + .2, 1.2, f[1], {haut: f[2]});   // le corps taillé : deux grands aplats, le flanc et le dessus
+    for (let k = 0; k < n; k++) { const x = -l / 2 + (k + .5) * l / n, r = l / n * .62; F.dome(x, H - .05, (hv(F, k + 9) - .5) * .2, r, .38 + hv(F, k + 5) * .2, .68, f, 12, true); }   // le dessus, à peine bombé
+    F.vent();
+  },
+  // LE POTEAU ÉLECTRIQUE EN BOIS : le fût, la traverse, trois isolateurs (pas de fils : ils clignoteraient au loin)
+  allier_poteau(F) { const B = hex("#7A5A3C"), I = hex("#E8E4DA");
+    F.cyl(0, -.3, 0, .13, .1, 8.3, 6, B, fonce(B, 1.1)); F.boite(0, 7.3, 0, 1.6, .14, .14, fonce(B, .9));
+    for (const x of [-.65, 0, .65]) F.cyl(x, 7.44, 0, .06, .05, .2, 5, I, I); },
+  // LA CROIX DE CHEMIN : un socle à degrés, un fût, la croix de pierre
+  allier_croix(F) { const P = hex("#B9AA90"), P2 = hex("#A3947A");
+    F.boite(0, -.2, 0, 1.3, .45, 1.3, P2); F.boite(0, .25, 0, .9, .45, .9, P); F.boite(0, .7, 0, .32, 2.2, .32, P); F.boite(0, 2.3, 0, 1.1, .28, .3, P); F.boite(0, 2.9, 0, .28, .3, .28, P); },
+  // LE MONUMENT AUX MORTS : un socle à degrés, un obélisque, une plaque sombre, une gerbe bleu-blanc-rouge
+  allier_monument(F) { const P = AL.pierre, P2 = AL.pierre2;
+    F.boite(0, -.2, 0, 2.6, .5, 2.6, P2); F.boite(0, .3, 0, 2, .45, 2, P); F.boite(0, .75, 0, 1.3, 1.6, 1.3, P);
+    F.cyl(0, 2.35, 0, .62, .25, 3.1, 4, P, melange(P, BLANC, .1)); F.plaque(-.4, 1.2, .4, 2.05, .66, hex("#5A5046"));
+    for (const [a, c] of [[0, "#2E4E9A"], [2.1, "#F2EEE6"], [4.2, "#C8302C"]]) F.dome(Math.cos(a) * .22, 1.05 + Math.sin(a) * .22, .7, .16, .16, .1, [hex(c), hex(c), hex(c)], 5); },
+  // LA FONTAINE DE VILLAGE : un bassin octogonal de pierre, son eau, la borne et son robinet
+  allier_fontaine(F) { const P = AL.pierre, P2 = AL.pierre2;
+    F.cyl(0, -.2, 0, 1.55, 1.55, .8, 8, P2, P); F.cyl(0, .55, 0, 1.3, 1.3, .03, 8, AL.eau, AL.eau);
+    F.boite(0, -.2, 0, .55, 2.1, .55, P); F.cyl(0, 1.9, 0, .4, .05, .45, 4, P2, P2); F.boite(0, 1.45, .35, .08, .08, .3, hex("#5A5550")); },
 });

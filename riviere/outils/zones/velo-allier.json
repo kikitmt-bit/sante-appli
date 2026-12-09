@@ -1,0 +1,1095 @@
+{
+ "id": "velo-allier",
+ "nom": "Le tour de l'Allier",
+ "graine": 8,
+ "sorte": "velo",
+ "machines": [
+  "velo"
+ ],
+ "allure": 1,
+ "elan": 40,
+ "note": "(9/12, Pathetico monde) le premier pays du cel shading, l'Allier, sur le tracé du Tour du bourg. python riviere/outils/zone.py velo-allier en fait le niveau.",
+ "depart": [
+  0,
+  0.12
+ ],
+ "etapes": [
+  {
+   "v": "haute",
+   "cote": "v",
+   "de": 0,
+   "a": 1,
+   "nom": "La Grand'Rue",
+   "r": 6,
+   "noms": {}
+  },
+  {
+   "v": "descente",
+   "cote": "v",
+   "de": 0,
+   "a": 1,
+   "nom": "La rue du Lavoir",
+   "r": 6
+  },
+  {
+   "v": "quai",
+   "cote": "v",
+   "de": 0,
+   "a": 1,
+   "nom": "Le quai de l'Allier",
+   "r": 9
+  },
+  {
+   "v": "pont",
+   "cote": "v",
+   "de": 0,
+   "a": 2,
+   "nom": "Le pont de pierre",
+   "r": 6
+  },
+  {
+   "v": "halage",
+   "cote": "m",
+   "de": 0,
+   "a": 2,
+   "nom": "Le chemin des prés",
+   "r": 6
+  },
+  {
+   "v": "retour",
+   "cote": "v",
+   "decale": 0.95,
+   "de": 0,
+   "a": 3,
+   "nom": "La route des peupliers",
+   "r": 6
+  }
+ ],
+ "zone": {
+  "velo": true,
+  "rc": 6,
+  "marge": 82,
+  "voies": [
+   {
+    "id": "haute",
+    "nom": "La Grand'Rue",
+    "l": 6.2,
+    "t": 2.4,
+    "voitures": false,
+    "pts": [
+     {
+      "x": -130,
+      "z": -95,
+      "y": 8.6
+     },
+     {
+      "x": 40,
+      "z": -95,
+      "y": 8.6
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "descente",
+    "nom": "La rue du Lavoir",
+    "l": 5.4,
+    "t": 2.4,
+    "voitures": false,
+    "pts": [
+     {
+      "x": -20,
+      "z": -95,
+      "y": 8.6
+     },
+     {
+      "x": -20,
+      "z": -24.5,
+      "y": 3.9
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "quai",
+    "nom": "Le quai de l'Allier",
+    "l": 6.2,
+    "t": 2.4,
+    "voitures": false,
+    "pts": [
+     {
+      "x": -70,
+      "z": -24.5,
+      "y": 3.9
+     },
+     {
+      "x": -20,
+      "z": -24.5,
+      "y": 3.9
+     },
+     {
+      "x": 60,
+      "z": -24.5,
+      "y": 3.9
+     },
+     {
+      "x": 150,
+      "z": -24.5,
+      "y": 3.9
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "pont",
+    "nom": "Le pont de pierre",
+    "l": 5.4,
+    "t": 0,
+    "voitures": false,
+    "arches": 3,
+    "pts": [
+     {
+      "x": 60,
+      "z": -24.5,
+      "y": 3.9
+     },
+     {
+      "x": 60,
+      "z": 0,
+      "y": 4.85
+     },
+     {
+      "x": 60,
+      "z": 48,
+      "y": 3.3
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "halage",
+    "nom": "Le chemin des prés",
+    "sol": "terre",
+    "l": 2.6,
+    "pts": [
+     {
+      "x": 60,
+      "z": 22
+     },
+     {
+      "x": -25,
+      "z": 22,
+      "y": 3.6
+     },
+     {
+      "x": -110,
+      "z": 22
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "retour",
+    "nom": "La route des peupliers",
+    "l": 4.6,
+    "t": 0,
+    "pont": "bois",
+    "bout": 1.9,
+    "pts": [
+     {
+      "x": -110,
+      "z": 48,
+      "y": 3.4
+     },
+     {
+      "x": -110,
+      "z": 0,
+      "y": 4.1
+     },
+     {
+      "x": -110,
+      "z": -40,
+      "y": 5.6
+     },
+     {
+      "x": -110,
+      "z": -95,
+      "y": 8.6
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   }
+  ],
+  "eaux": [
+   {
+    "id": "riviere",
+    "nom": "L'Allier",
+    "y": 2.0,
+    "pts": [
+     {
+      "x": -230,
+      "z": 0,
+      "l": 26
+     },
+     {
+      "x": 230,
+      "z": 0,
+      "l": 26
+     }
+    ],
+    "g": [
+     {
+      "a": 158,
+      "b": 386,
+      "style": "quai",
+      "prom": 6,
+      "ea": 2.5,
+      "pierre": 0.9,
+      "garde": "fer",
+      "arbres": "allier_platane"
+     }
+    ]
+   }
+  ],
+  "places": [
+   {
+    "nom": "La place de l'Église",
+    "y": 8.6,
+    "pts": [
+     {
+      "x": -96,
+      "z": -100.5,
+      "r": 1
+     },
+     {
+      "x": -34,
+      "z": -100.5,
+      "r": 1
+     },
+     {
+      "x": -34,
+      "z": -126,
+      "r": 1
+     },
+     {
+      "x": -96,
+      "z": -126,
+      "r": 1
+     }
+    ]
+   }
+  ],
+  "nature": [
+   {
+    "genre": "foret",
+    "nom": "Le bois d'amont",
+    "esp": "chene",
+    "pts": [
+     {
+      "x": -260,
+      "z": -40,
+      "r": 6
+     },
+     {
+      "x": -190,
+      "z": -60,
+      "r": 6
+     },
+     {
+      "x": -180,
+      "z": 110,
+      "r": 6
+     },
+     {
+      "x": -260,
+      "z": 110,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "foret",
+    "nom": "Le bois d'aval",
+    "esp": "chene",
+    "pts": [
+     {
+      "x": 180,
+      "z": 40,
+      "r": 6
+     },
+     {
+      "x": 260,
+      "z": 40,
+      "r": 6
+     },
+     {
+      "x": 260,
+      "z": 120,
+      "r": 6
+     },
+     {
+      "x": 180,
+      "z": 120,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "pre",
+    "nom": "Les prés de l'Allier",
+    "pts": [
+     {
+      "x": -160,
+      "z": 32,
+      "r": 6
+     },
+     {
+      "x": 170,
+      "z": 32,
+      "r": 6
+     },
+     {
+      "x": 170,
+      "z": 120,
+      "r": 6
+     },
+     {
+      "x": -160,
+      "z": 120,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "champ",
+    "culture": "ble",
+    "nom": "Les blés",
+    "cote": 0,
+    "pts": [
+     {
+      "x": -200,
+      "z": -20,
+      "r": 6
+     },
+     {
+      "x": -118,
+      "z": -20,
+      "r": 6
+     },
+     {
+      "x": -118,
+      "z": -120,
+      "r": 6
+     },
+     {
+      "x": -200,
+      "z": -120,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "pre",
+    "nom": "Le pré du bourg",
+    "pts": [
+     {
+      "x": -102,
+      "z": -30,
+      "r": 6
+     },
+     {
+      "x": -66,
+      "z": -30,
+      "r": 6
+     },
+     {
+      "x": -66,
+      "z": -84,
+      "r": 6
+     },
+     {
+      "x": -102,
+      "z": -84,
+      "r": 6
+     }
+    ]
+   },
+   {
+    "genre": "pre",
+    "nom": "Le pré du haut",
+    "pts": [
+     {
+      "x": -200,
+      "z": -125,
+      "r": 6
+     },
+     {
+      "x": -60,
+      "z": -150,
+      "r": 6
+     },
+     {
+      "x": -60,
+      "z": -200,
+      "r": 6
+     },
+     {
+      "x": -200,
+      "z": -200,
+      "r": 6
+     }
+    ]
+   }
+  ],
+  "objets": [
+   {
+    "o": "allier_maison_brique",
+    "x": -117,
+    "z": -104.0,
+    "lacet": 0.0,
+    "r": 3.7,
+    "voir": true,
+    "l": 7.4,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_maison_volvic",
+    "x": -10,
+    "z": -104.0,
+    "lacet": 0.0,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_maison_brique",
+    "x": 8,
+    "z": -104.0,
+    "lacet": 0.0,
+    "r": 3.7,
+    "voir": true,
+    "l": 7.4,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_maison_volvic",
+    "x": -92,
+    "z": -86.0,
+    "lacet": 3.1416,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_maison_brique",
+    "x": -66,
+    "z": -86.0,
+    "lacet": 3.1416,
+    "r": 3.7,
+    "voir": true,
+    "l": 7.4,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_maison_volvic",
+    "x": -40,
+    "z": -86.0,
+    "lacet": 3.1416,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_maison_brique",
+    "x": 4,
+    "z": -86.0,
+    "lacet": 3.1416,
+    "r": 3.7,
+    "voir": true,
+    "l": 7.4,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_eglise",
+    "x": -65,
+    "z": -127.2,
+    "lacet": 0.0,
+    "r": 4,
+    "voir": true,
+    "l": 8,
+    "p": 1.6,
+    "dur": true,
+    "vu": 18
+   },
+   {
+    "o": "allier_tabac",
+    "x": -99.4,
+    "z": -114,
+    "lacet": 1.5708,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_boulangerie",
+    "x": -30.6,
+    "z": -114,
+    "lacet": -1.5708,
+    "r": 3.6,
+    "voir": true,
+    "l": 7.2,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_monument",
+    "x": -65,
+    "z": -108,
+    "lacet": 0.0,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_fontaine",
+    "x": -80,
+    "z": -114,
+    "lacet": 0.0,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "banc",
+    "x": -50,
+    "z": -114,
+    "lacet": -1.5708,
+    "r": 0.8,
+    "voir": true
+   },
+   {
+    "o": "allier_platane",
+    "x": -89,
+    "z": -103.5,
+    "lacet": 0,
+    "r": 3.6,
+    "voir": true
+   },
+   {
+    "o": "allier_platane",
+    "x": -41,
+    "z": -103.5,
+    "lacet": 0,
+    "r": 3.6,
+    "voir": true
+   },
+   {
+    "o": "allier_platane",
+    "x": -89,
+    "z": -121,
+    "lacet": 0,
+    "r": 3.6,
+    "voir": true
+   },
+   {
+    "o": "allier_platane",
+    "x": -41,
+    "z": -121,
+    "lacet": 0,
+    "r": 3.6,
+    "voir": true
+   },
+   {
+    "o": "allier_maison_brique",
+    "x": -28.3,
+    "z": -70,
+    "lacet": 1.5708,
+    "r": 3.7,
+    "voir": true,
+    "l": 7.4,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_maison_volvic",
+    "x": -28.3,
+    "z": -48,
+    "lacet": 1.5708,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_maison_volvic",
+    "x": -11.7,
+    "z": -62,
+    "lacet": -1.5708,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_haie",
+    "x": -13.4,
+    "z": -42,
+    "lacet": -1.5708,
+    "r": 3,
+    "voir": true,
+    "l": 8,
+    "p": 1.8
+   },
+   {
+    "o": "allier_maison_volvic",
+    "x": -55,
+    "z": -33.5,
+    "lacet": 0.0,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_maison_brique",
+    "x": -37,
+    "z": -33.5,
+    "lacet": 0.0,
+    "r": 3.7,
+    "voir": true,
+    "l": 7.4,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_maison_brique",
+    "x": 4,
+    "z": -33.5,
+    "lacet": 0.0,
+    "r": 3.7,
+    "voir": true,
+    "l": 7.4,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_maison_volvic",
+    "x": 26,
+    "z": -33.5,
+    "lacet": 0.0,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_maison_brique",
+    "x": 88,
+    "z": -33.5,
+    "lacet": 0.0,
+    "r": 3.7,
+    "voir": true,
+    "l": 7.4,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "allier_maison_volvic",
+    "x": 112,
+    "z": -33.5,
+    "lacet": 0.0,
+    "r": 3.8,
+    "voir": true,
+    "l": 7.6,
+    "p": 6.4,
+    "dur": true,
+    "vu": 12.2
+   },
+   {
+    "o": "panneau_ville",
+    "x": -105.8,
+    "z": -52,
+    "lacet": 0.0,
+    "r": 0.9,
+    "voir": true,
+    "texte": "LES VERNES"
+   },
+   {
+    "o": "allier_lavoir",
+    "x": -60,
+    "z": 16.6,
+    "lacet": 3.1416,
+    "r": 3.5,
+    "voir": true,
+    "l": 7,
+    "p": 4.6,
+    "dur": true,
+    "vu": 11.3
+   },
+   {
+    "o": "allier_haie",
+    "x": -90.0,
+    "z": 26.2,
+    "lacet": 0.0,
+    "r": 12.0,
+    "voir": true,
+    "l": 24,
+    "p": 1.8
+   },
+   {
+    "o": "allier_haie",
+    "x": -35.0,
+    "z": 26.2,
+    "lacet": 0.0,
+    "r": 15.0,
+    "voir": true,
+    "l": 30,
+    "p": 1.8
+   },
+   {
+    "o": "allier_haie",
+    "x": 24.0,
+    "z": 26.2,
+    "lacet": 0.0,
+    "r": 16.0,
+    "voir": true,
+    "l": 32,
+    "p": 1.8
+   },
+   {
+    "o": "allier_vache",
+    "x": -88,
+    "z": 40,
+    "lacet": 0.6,
+    "r": 1.4,
+    "voir": true,
+    "broute": true
+   },
+   {
+    "o": "allier_vache",
+    "x": -72,
+    "z": 47,
+    "lacet": 2.4,
+    "r": 1.4,
+    "voir": true,
+    "broute": false
+   },
+   {
+    "o": "allier_vache",
+    "x": -60,
+    "z": 37,
+    "lacet": -0.4,
+    "r": 1.4,
+    "voir": true,
+    "broute": true
+   },
+   {
+    "o": "allier_vache",
+    "x": -31,
+    "z": 44,
+    "lacet": 1.2,
+    "r": 1.4,
+    "voir": true,
+    "broute": true
+   },
+   {
+    "o": "allier_vache",
+    "x": -8,
+    "z": 38,
+    "lacet": 3.4,
+    "r": 1.4,
+    "voir": true,
+    "broute": false
+   },
+   {
+    "o": "allier_vache",
+    "x": 18,
+    "z": 46,
+    "lacet": 0.2,
+    "r": 1.4,
+    "voir": true,
+    "broute": true
+   },
+   {
+    "o": "allier_vache",
+    "x": 30,
+    "z": 37,
+    "lacet": 2,
+    "r": 1.4,
+    "voir": true,
+    "broute": false
+   },
+   {
+    "o": "allier_chene",
+    "x": -95,
+    "z": 66,
+    "lacet": 0,
+    "r": 4.5,
+    "voir": true
+   },
+   {
+    "o": "allier_chene",
+    "x": -12,
+    "z": 30.5,
+    "lacet": 0,
+    "r": 4.5,
+    "voir": true
+   },
+   {
+    "o": "allier_chene",
+    "x": 44,
+    "z": 58,
+    "lacet": 0,
+    "r": 4.5,
+    "voir": true
+   },
+   {
+    "o": "allier_chene",
+    "x": -118,
+    "z": 58,
+    "lacet": 0,
+    "r": 4.5,
+    "voir": true
+   },
+   {
+    "o": "allier_ferme",
+    "x": -40,
+    "z": 76,
+    "lacet": 3.1416,
+    "r": 7.5,
+    "voir": true,
+    "l": 15,
+    "p": 7.2,
+    "dur": true,
+    "vu": 12.6
+   },
+   {
+    "o": "allier_grange",
+    "x": -12,
+    "z": 74,
+    "lacet": -1.5708,
+    "r": 4.5,
+    "voir": true,
+    "l": 9,
+    "p": 7.2,
+    "dur": true,
+    "vu": 12.6
+   },
+   {
+    "o": "meule",
+    "x": -4,
+    "z": 62,
+    "lacet": 0.4,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_peuplier",
+    "x": -115.5,
+    "z": 36,
+    "lacet": 0,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_peuplier",
+    "x": -115.5,
+    "z": 24,
+    "lacet": 0,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_peuplier",
+    "x": -115.5,
+    "z": -24,
+    "lacet": 0,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_peuplier",
+    "x": -115.5,
+    "z": -36,
+    "lacet": 0,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_peuplier",
+    "x": -115.5,
+    "z": -48,
+    "lacet": 0,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_peuplier",
+    "x": -115.5,
+    "z": -60,
+    "lacet": 0,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_peuplier",
+    "x": -115.5,
+    "z": -72,
+    "lacet": 0,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_peuplier",
+    "x": -115.5,
+    "z": -84,
+    "lacet": 0,
+    "r": 1.6,
+    "voir": true
+   },
+   {
+    "o": "allier_poteau",
+    "x": -105.5,
+    "z": 30,
+    "lacet": 0,
+    "r": 0.4,
+    "voir": true
+   },
+   {
+    "o": "allier_poteau",
+    "x": -105.5,
+    "z": -22,
+    "lacet": 0,
+    "r": 0.4,
+    "voir": true
+   },
+   {
+    "o": "allier_poteau",
+    "x": -105.5,
+    "z": -48,
+    "lacet": 0,
+    "r": 0.4,
+    "voir": true
+   },
+   {
+    "o": "allier_poteau",
+    "x": -105.5,
+    "z": -74,
+    "lacet": 0,
+    "r": 0.4,
+    "voir": true
+   },
+   {
+    "o": "allier_croix",
+    "x": -105,
+    "z": -80,
+    "lacet": -1.5708,
+    "r": 0.9,
+    "voir": true
+   },
+   {
+    "o": "allier_chene",
+    "x": 76,
+    "z": 36,
+    "lacet": 0,
+    "r": 4.5,
+    "voir": true
+   },
+   {
+    "o": "allier_haie",
+    "x": 74,
+    "z": 52,
+    "lacet": 1.5708,
+    "r": 3,
+    "voir": true,
+    "l": 10,
+    "p": 1.8
+   }
+  ]
+ }
+}
