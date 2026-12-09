@@ -116,7 +116,11 @@ fermer s'il gêne (`am force-stop com.iconsole.tft`).
   `Ecoute.java`, que le lanceur s'autorise lui-même (`su cmd notification allow_listener com.boqun.aircast/fr.kiki.pathetico.lanceur.Ecoute`) ;
   repli : `dumpsys media_session` (position + (maintenant − updated) × speed). Envoyée deux fois par seconde à la page (`NB.temps(s, joue)`).
   La page commande la vidéo par `Android.aller(s)` (seekTo), `Android.lecture(bool)` (play/pause ; repli : touches 126 et 127), `Android.fini()`.
-- **Fin** : « ■ Fin » de la page (deux touchers) enregistre la sortie (`/api/seance`, `jeu.mode: "nba"`, paniers marqués), ferme la petite
+- **L'effort (9/12)** : plus de route ni de vitesses. Tranquille / Normal / Costaud en haut de la tuile du bas à gauche (85, 115, 150 W,
+  gardé sur l'écran du vélo) ; la page règle la résistance toute seule (comme `/serie/`) d'après le genre de chapitre, jamais le score :
+  match 100 %, ses 30 dernières secondes 115 %, joueur de la nuit 110 %, top 5 du top 10 = sprints de 8 s à 130 % (92 % entre), le reste
+  80 % ; 2 min d'échauffement pédalées ; demandé 1,5 s d'avance, 3 crans au plus par ordre. Les boutons + et − du guidon sont libres.
+- **Fin** : « ■ Fin » de la page (deux touchers) enregistre la sortie (`/api/seance`, `jeu.mode: "nba"`, effort choisi, durée = temps pédalé), ferme la petite
   fenêtre (`am stack remove`) et revient au Menu perso. La touche retour ne fait rien. Un seul pilote du câble : le bandeau s'arrête avant.
 - **Essai depuis le PC** : `adb reverse tcp:8780 tcp:<port du serveur riviere>`, puis
   `adb shell "am start -a android.intent.action.VIEW -d 'pathetico-velo://nba?nuit=20261206&adresse=http://localhost:8780/nba/'"`.

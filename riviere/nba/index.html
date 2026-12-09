@@ -5,11 +5,11 @@
 <!-- (8/12, Kiki) Le résumé de la nuit NBA à vélo. Le lanceur de l'écran du vélo (velo-ecran/cast : NbaNuit.java) ouvre cette page en plein
      écran, puis la vidéo « NBA's Nightly Recap » dans SmartTube, réduite en petite fenêtre de 1200 × 675 centrée en haut (de 360,0 à
      1560,675 en pixels de l'écran) : la page laisse cette place vide. Autour, l'habillage de Nocturne (le site NBA de Kiki, bada-bing-nba) :
-     à gauche le plan de la soirée, à droite le match en cours, ses meilleurs joueurs et ses tirs ; en bas à gauche la route (le vélo la fait
-     sentir par le câble, comme Pathetico et la Red Zone), en bas à droite le déroulé du match.
+     à gauche le plan de la soirée, à droite le match en cours, ses meilleurs joueurs et ses tirs ; en bas à gauche l'effort (pas de vitesses :
+     la résistance se règle toute seule par le câble, d'après le genre de chapitre, comme le mode série), en bas à droite le déroulé du match.
      Les données : les chapitres et le score lu à l'écran seconde par seconde (v2/nuit/<nuit>.json, préparé par le téléphone de Nocturne),
      les déroulés d'ESPN. La position de la vidéo : le lanceur la lit dans la session multimédia de SmartTube (NB.temps). Sans spoil : un match
-     n'a de score que pendant son passage, ou s'il a été regardé jusqu'au bout ; la route ne se voit que 10 s devant.
+     n'a de score que pendant son passage, ou s'il a été regardé jusqu'au bout ; l'effort ne dépend jamais du score.
      Essais sur le PC : /nba/?nuit=20261206 (la vidéo YouTube dans le trou du milieu), /nba/?nuit=20261206&demo=1&t=60&x=4 (sans vidéo,
      horloge 4 fois plus rapide, faux vélo à 80 tr/min). -->
 <style>
@@ -96,14 +96,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night)
 .tops span.on { color: var(--amber); background: rgba(255,176,46,.12); }
 .tops span.cur { box-shadow: inset 0 0 0 2px var(--amber); }
 
-/* en bas à gauche : la route ; en bas à droite : le déroulé */
-#route { left: 10px; top: 675px; width: 945px; height: 395px; padding: 12px 16px 0; display: flex; flex-direction: column; }
+/* en bas à gauche : l'effort ; en bas à droite : le déroulé */
+#effortT { left: 10px; top: 675px; width: 945px; height: 395px; padding: 12px 16px 0; display: flex; flex-direction: column; }
 #deroule { left: 965px; top: 675px; width: 945px; height: 395px; display: flex; flex-direction: column; }
 #chiffres { display: flex; gap: 22px; align-items: baseline; margin: 8px 0 6px; font: 700 15px var(--disp); letter-spacing: .14em; color: var(--ink2); text-transform: uppercase; }
 #chiffres div { display: flex; flex-direction: column; gap: 2px; }
 #chiffres b { font: 900 34px/1 var(--led); color: #fff; letter-spacing: 0; }
 #chiffres b.grand { font-size: 44px; color: var(--amber); }
-#chiffres b.chaud { color: var(--amber); }
+#choixEffort { display: flex; gap: 6px; }
+#choixEffort button { font: 800 19px/1 var(--disp); letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); background: rgba(255,255,255,.06); border: 0; padding: 7px 14px;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+#choixEffort button.on { color: #10121e; background: var(--amber); }
 #chiffres .u { font-size: .42em; color: var(--ink2); margin-left: 3px; font-family: var(--disp); letter-spacing: .06em; }
 #toile { flex: 1; width: 100%; min-height: 0; display: block; }
 .film { position: relative; flex: 1; min-height: 0; margin-top: 10px; }
@@ -138,14 +141,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night)
   <div class="tuile" id="match"></div>
   <div class="tuile" id="joueurs"></div>
   <div class="tuile" id="tirs"></div>
-  <div class="tuile" id="route">
-    <div class="kick">La route<span class="d" id="paniers">0 panier</span></div>
+  <div class="tuile" id="effortT">
+    <div class="kick">L'effort<span class="d" id="choixEffort"><button data-e="tranquille">Tranquille</button><button data-e="normal">Normal</button><button data-e="costaud">Costaud</button></span></div>
     <div id="chiffres">
       <div>Vitesse<b class="grand"><span id="vVit">0,0</span><span class="u">km/h</span></b></div>
       <div>Cadence<b><span id="vCad">0</span><span class="u">/min</span></b></div>
       <div>Watts<b><span id="vW">0</span></b></div>
       <div>Cœur<b><span id="vCoeur">--</span></b></div>
-      <div>Rapport<b><span id="vRap">4</span><span class="u" id="vRapSur">/15</span></b></div>
       <div>Temps<b><span id="vTemps">0:00</span></b></div>
       <div>Distance<b><span id="vDist">0,00</span><span class="u">km</span></b></div>
     </div>
@@ -302,11 +304,11 @@ async function chargerNuit() {
   N.ch = N.json.ch || [];
   $("planTitre").innerHTML = `La nuit<span class="d">${titreNuit(N.cle).replace("nuit du ", "")}</span>`;
   N.vus = new Set(lire("nb_vus_" + N.cle, []));
-  construireRoute();   // une première route, d'après les chapitres seuls
+  construireProgramme();   // le programme ne dépend que des chapitres
   const gids = [...new Set(N.ch.filter(c => c.gid).map(c => c.gid))];
   await Promise.all(gids.map(async gid => { for (let k = 0; k < 3 && !N.D[gid]; k++) try { N.D[gid] = parsePlays(await (await fetch(ESPN + gid)).json()); } catch (e) { await new Promise(r => setTimeout(r, 1500)); } }));
   for (const c of N.ch) if (c.pts && c.gid && N.D[c.gid]) c.map = cleanMap(c.pts, N.D[c.gid]);
-  construireRoute(); N.pret = true; RENDU.cle = null;
+  N.pret = true; RENDU.cle = null;
   if (!ANDROID && !DEMO) brancherYouTube(N.json.v);
 }
 
@@ -499,178 +501,106 @@ function tuilesAttente(L, cur) {
   $("deroule").innerHTML = `<div class="kick">Les matchs de la nuit</div>` + filmsDeLaNuit(L);
 }
 
-/* ================= la route : calculée d'après la vidéo, montrée 10 s devant ================= */
-// La pente suit la vidéo seconde par seconde (pas les mètres parcourus) : un match serré fait monter (davantage en fin de match), un match
-// plié fait descendre ; une série de 8-0 ou plus = une rampe, le money time (4e quart-temps, 2 min 30, écart de 6 au plus) et la prolongation
-// = le col ; le joueur de la nuit = une montée régulière ; chaque belle action du top = une bosse ; les classements = la récup. Les titres en
-// début de chapitre = du plat. Lissé sur ~5 s (jamais de marche), entre -4 % et +6,5 %, et pas plus de la moitié du temps en côte.
-const PAS = .5, VIT_NOM = 7;   // un point tous les 0,5 s de vidéo ; l'altitude dessinée à ~25 km/h
-const ROUTE = {g: [], h: [], tags: [], cols: [], dur: 0};
-function construireRoute() {
-  const dur = ROUTE.dur = Math.max(60, (N.json && N.json.d) || 0, ...N.ch.map(c => c.e)), n = Math.ceil(dur / PAS) + 40;
-  const g = new Array(n).fill(0), tags = [], idx = t => clamp(Math.round(t / PAS), 0, n - 1);
-  const mettre = (t0, t1, f) => { for (let i = idx(t0); i < idx(t1); i++) g[i] = f(i * PAS, g[i]); };
+/* ================= l'effort : réglé tout seul d'après les chapitres de la vidéo (9/12, Kiki) ================= */
+// Plus de route ni de vitesses : comme le mode série (riviere/serie/), on choisit Tranquille, Normal ou Costaud (en haut de la tuile, gardé
+// sur l'écran du vélo) et la résistance se règle toute seule pour tenir des watts. L'effort suit le genre de chapitre, jamais le score (pas
+// de spoil, et un résumé de 1 à 2 min par match est trop court pour une route d'après le jeu) : un match = la croisière, ses 30 dernières
+// secondes = la fin de match (un peu plus dur), le joueur de la nuit = une montée, chaque action du top 5 = un sprint de 8 s, entre deux
+// actions on souffle, les classements et le reste = la récup. Les 2 premières minutes pédalées = l'échauffement. Les boutons + et − du
+// guidon sont laissés libres.
+const EFFORTS = {tranquille: {w: 85, nom: "Tranquille"}, normal: {w: 115, nom: "Normal"}, costaud: {w: 150, nom: "Costaud"}};
+let EFFORT = EFFORTS[Q.get("effort")] ? Q.get("effort") : EFFORTS[lire("nb_effort", "")] ? lire("nb_effort", "") : "normal";
+const SORTES = {
+  recup:   {f: .8,   nom: "Récup",             c: "#4fd1e8"},
+  souffle: {f: .92,  nom: "On souffle",        c: "#4fd1e8"},
+  match:   {f: 1,    nom: "Croisière",         c: "#f3efe6"},
+  mvp:     {f: 1.1,  nom: "Joueur de la nuit", c: "#f3c552"},
+  fin:     {f: 1.15, nom: "Fin de match",      c: "#ffb02e"},
+  sprint:  {f: 1.3,  nom: "Sprint",            c: "#ff5a5f"}};
+const ECHAUFFEMENT = 120;   // secondes pédalées : de 75 % à 100 %
+const PROG = {b: [], dur: 0};
+function construireProgramme() {
+  const dur = PROG.dur = Math.max(60, (N.json && N.json.d) || 0, ...N.ch.map(c => c.e)), b = [];
+  const poser = (t0, t1, k) => { if (t1 - t0 >= 1) b.push({t0, t1, k}); };
   for (const c of N.ch) {
-    const D = c.gid && N.D[c.gid];
-    if (c.k === "match") {
-      if (!D) { mettre(c.s + 6, c.e - 4, t => .012 * Math.sin((t - c.s) / 9)); continue; }   // déroulé pas encore là : de petites bosses
-      let prevD = 0, money = false, prol = false, plie = false, rampe = -1, serieVue = -1;
-      for (let t = c.s + 6; t < c.e - 4; t += PAS) {
-        const at = chapAt(c, t) || {per: 1, sec: 720}, el = at.sec < 0 ? elapsed(at.per, 0) : elapsed(at.per, at.sec);
-        let k = 0; while (k + 1 < D.tl.length && D.tl[k + 1][0] <= el) k++;
-        const [, hs, as, rT, rP, r0] = D.tl[k], d = hs - as, proche = clamp(1 - Math.abs(d) / 18, 0, 1), fin = clamp(el / 2880, 0, 1.1);
-        if (rP >= 8 && r0 !== serieVue && rampe < t - 20) {   // une série de 8-0 ou plus vient de passer à l'écran
-          serieVue = r0; rampe = t; tags.push({t, txt: `Série ${rP}-0`, k: "cote"});   // ni l'équipe ni la suite : on la voit 10 s avant
-        }
-        let v = -.012 + .046 * proche * (.5 + .5 * fin);
-        if (rampe >= 0 && t - rampe < 14) v += .026 * clamp((t - rampe) / 2, 0, 1);
-        if (at.per >= 4 && at.sec >= 0 && at.sec <= 150 && Math.abs(d) <= 6 && el < 2880.5) { v = Math.max(v, .052); if (!money) { money = true; tags.push({t, txt: "Money time", k: "col"}); } }
-        if (at.per >= 5 && at.sec >= 0) { v = Math.max(v, .056); if (!prol) { prol = true; tags.push({t, txt: "Prolongation", k: "col"}); } }
-        if (Math.abs(d) >= 18 && !plie && el > 1440) { plie = true; tags.push({t, txt: "Match plié", k: "recup"}); }
-        if (plie && !money && !prol) v = Math.min(v, -.028);   // le match est plié : on se laisse descendre
-        if (d && prevD && Math.sign(d) !== Math.sign(prevD)) v += .012;
-        if (d) prevD = d;
-        g[idx(t)] = v;
-      }
-    } else if (c.k === "potn") { mettre(c.s + 3, c.e - 3, () => .036); tags.push({t: c.s + 3, txt: "Joueur de la nuit", k: "mvp"}); }
+    if (c.k === "match") { const fin = Math.min(30, (c.e - c.s) * .25); poser(c.s, c.e - fin, "match"); poser(c.e - fin, c.e, "fin"); }
+    else if (c.k === "potn") poser(c.s, c.e, "mvp");
     else if (c.k === "top") {
-      for (const a of c.plays || []) {
-        const r = a.r || 5, fort = Math.min(7, (a.e - a.s) * .5);
-        mettre(a.s, a.s + fort, () => r <= 3 ? .062 : .046); mettre(a.s + fort, a.e, () => -.016);
-        tags.push({t: a.s, txt: "Action n° " + r, k: r <= 3 ? "mvp" : "cote"});
-      }
-    } else { mettre(c.s + 2, c.e, () => -.024); tags.push({t: c.s + 2, txt: "Récup", k: "recup"}); }
+      const P = (c.plays || []).filter(a => a.e > a.s).sort((x, y) => x.s - y.s); let t = c.s;
+      P.forEach((a, i) => {
+        if ((a.r || P.length - i) > 5) return;   // le top 10 compte à rebours : les 5 meilleures = les sprints
+        poser(t, a.s, "souffle"); const f = Math.min(a.s + 8, c.e); poser(a.s, f, "sprint"); t = f;
+      });
+      poser(t, c.e, "souffle");
+    } else poser(c.s, c.e, "recup");
   }
-  // lissage (deux passes de 5 s), plafond du temps en côte, bornes
-  let s = g;
-  for (let pass = 0; pass < 2; pass++) { const o = new Array(n).fill(0), w = 5; for (let i = 0; i < n; i++) { let a = 0, m = 0; for (let j = i - w; j <= i + w; j++) if (j >= 0 && j < n) { a += s[j]; m++; } o[i] = a / m; } s = o; }
-  const cote = s.filter(v => v > .015).length / n; if (cote > .5) s = s.map(v => v > 0 ? v * (.5 / cote) : v);
-  ROUTE.g = s.map(v => clamp(v, -.04, .065));
-  ROUTE.h = [0]; for (let i = 1; i < n; i++) ROUTE.h.push(ROUTE.h[i - 1] + ROUTE.g[i] * VIT_NOM * PAS);
-  ROUTE.tags = tags.sort((a, b) => a.t - b.t);
-  // les côtes (au moins 8 s au-dessus de 2,5 %) : chacune franchie en pédalant = un panier
-  ROUTE.cols = []; let d0 = -1, gmax = 0;
-  for (let i = 0; i <= n; i++) { const v = i < n ? ROUTE.g[i] : 0; if (v >= .025) { if (d0 < 0) { d0 = i; gmax = 0; } gmax = Math.max(gmax, v); } else if (d0 >= 0) { if ((i - d0) * PAS >= 8) ROUTE.cols.push({t0: d0 * PAS, t1: i * PAS, gmax}); d0 = -1; } }
-  PANIERS.faits = new Set([...PANIERS.faits].filter(k => k < ROUTE.cols.length));
+  b.sort((x, y) => x.t0 - y.t0);
+  const plein = []; let t = 0;   // les trous entre deux chapitres = la récup
+  for (const x of b) { if (x.t0 > t + .5) plein.push({t0: t, t1: x.t0, k: "recup"}); const t0 = Math.max(x.t0, t); if (x.t1 > t0) plein.push({t0, t1: x.t1, k: x.k}); t = Math.max(t, x.t1); }
+  if (t < dur) plein.push({t0: t, t1: dur + 600, k: "recup"});
+  PROG.b = plein;
 }
-const pente = t => { const n = ROUTE.g.length; if (!n) return 0; const i = clamp(t / PAS, 0, n - 1), k = Math.floor(i), f = i - k; return ROUTE.g[k] * (1 - f) + (ROUTE.g[Math.min(n - 1, k + 1)] || 0) * f; };
-const alt = t => { const n = ROUTE.h.length; if (!n) return 0; const i = clamp(t / PAS, 0, n - 1), k = Math.floor(i), f = i - k; return ROUTE.h[k] * (1 - f) + (ROUTE.h[Math.min(n - 1, k + 1)] || 0) * f; };
-
-/* les paniers : une côte franchie en pédalant (cadence > 40 la plupart du temps) = 2 points, 3 si elle passait 5 % */
-const PANIERS = {faits: new Set(), pts: 0, n: 0, pedal: {}, anim: null};
-function suivrePaniers(t, dt) {
-  ROUTE.cols.forEach((c, k) => {
-    if (t >= c.t0 && t < c.t1 && T.joue) { const p = PANIERS.pedal[k] || (PANIERS.pedal[k] = [0, 0]); p[1] += dt; if (cadence() > 40) p[0] += dt; }
-    if (t >= c.t1 && t < c.t1 + 3 && !PANIERS.faits.has(k)) {
-      PANIERS.faits.add(k); const p = PANIERS.pedal[k];
-      if (p && p[1] > 4 && p[0] / p[1] > .6) { const v = c.gmax >= .05 ? 3 : 2; PANIERS.n++; PANIERS.pts += v; PANIERS.anim = {t0: performance.now(), v}; }
-      $("paniers").textContent = PANIERS.n ? `${PANIERS.n} panier${PANIERS.n > 1 ? "s" : ""} · ${PANIERS.pts} pts` : "0 panier";
-    }
-  });
+const blocA = t => { for (const x of PROG.b) if (t < x.t1) return t >= x.t0 ? x : null; return null; };
+const sorteA = t => { const x = blocA(t); return x ? x.k : "recup"; };
+const echauffement = () => .75 + .25 * clamp(V.actif / ECHAUFFEMENT, 0, 1);
+function prochainChangement(t) {   // le bloc suivant d'une autre sorte, s'il arrive dans les 30 s
+  const k0 = sorteA(t);
+  for (const x of PROG.b) if (x.t0 > t + .3 && x.k !== k0 && SORTES[x.k].f !== SORTES[k0].f) return x.t0 - t <= 30 ? x : null;
+  return null;
+}
+function choisirEffort(k) {
+  if (!EFFORTS[k]) return; EFFORT = k; ecrire("nb_effort", k);
+  document.querySelectorAll("#choixEffort button").forEach(b => b.classList.toggle("on", b.dataset.e === k));
 }
 
-/* le dessin : la nuit, le parquet, le ballon qui roule, sa lumière qui éclaire 10 s de route ; au-delà, le noir */
-const cv = $("toile"), ctx = cv.getContext("2d"), ETOILES = Array.from({length: 60}, (_, i) => [((i * 7919) % 1000) / 1000, ((i * 104729) % 1000) / 1000 * .55, (i % 3) + 1]);
-let rotBallon = 0;
-function dessinerRoute(dt) {
+/* le dessin : le programme comme une séance de home trainer (des blocs, plus hauts quand c'est plus dur), 30 s derrière et 2 min devant */
+const cv = $("toile"), ctx = cv.getContext("2d");
+function dessinerProgramme() {
   const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
-  const dpr = 1; if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
-  const t = maintenant(), DEVANT = 10, k = W * .6 / DEVANT, x0 = W * .3, x = u => x0 + (u - t) * k, base = H * .64, ky = H * .36 / 3.2, h0 = alt(t);
-  const y = u => clamp(base - (alt(u) - h0) * ky, H * .2, H * .94);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const t = maintenant(), ARRIERE = 30, DEVANT = 120, k = W / (ARRIERE + DEVANT), x = u => (u - t + ARRIERE) * k, x0 = x(t);
+  const bas = H - 8, haut = 118, hf = f => bas - (bas - haut) * clamp((f - .6) / (1.35 - .6), 0, 1);
   ctx.clearRect(0, 0, W, H); ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
-  // le ciel de nuit
-  const ciel = ctx.createLinearGradient(0, 0, 0, H); ciel.addColorStop(0, "#070a18"); ciel.addColorStop(1, "#151a33"); ctx.fillStyle = ciel; ctx.fillRect(0, 0, W, H);
-  for (const [ex, ey, r] of ETOILES) { ctx.fillStyle = `rgba(255,255,255,${.15 + .12 * r})`; ctx.fillRect(((ex * W - t * 3) % W + W) % W, ey * H, r * .9, r * .9); }
-  // le sol : le parquet (lames qui défilent), jusqu'à 10 s devant ; au-delà rien que la nuit
-  const fin = t + DEVANT, debut = t - x0 / k;
-  ctx.save(); ctx.beginPath(); ctx.moveTo(x(debut), H);
-  for (let u = debut; u <= fin; u += .25) ctx.lineTo(x(u), y(u));
-  ctx.lineTo(x(fin), H); ctx.closePath(); ctx.clip();
-  const bois = ctx.createLinearGradient(0, base - 40, 0, H); bois.addColorStop(0, "#c98a45"); bois.addColorStop(.25, "#9b6330"); bois.addColorStop(1, "#3a2410"); ctx.fillStyle = bois; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = "rgba(40,20,5,.35)"; ctx.lineWidth = 2;
-  for (let u = Math.floor(debut); u <= fin; u += .5) { const xx = x(u); ctx.beginPath(); ctx.moveTo(xx, y(u) + 6); ctx.lineTo(xx - 10, H); ctx.stroke(); }
-  ctx.restore();
-  // la ligne du sol, couleur de la pente
-  ctx.lineWidth = 6; ctx.lineCap = "round";
-  for (let u = debut; u < fin; u += .25) { const p = pente(u + .125); ctx.strokeStyle = p > .015 ? "#ffb02e" : p < -.008 ? "#4fd1e8" : "#f3efe6"; ctx.beginPath(); ctx.moveTo(x(u), y(u)); ctx.lineTo(x(u + .25) + .5, y(u + .25)); ctx.stroke(); }
-  // au-delà des 10 s : le noir, une ligne de points qui s'éteint, et un « ? »
-  const xf = x(fin), yf = y(fin), noir = ctx.createLinearGradient(xf - 60, 0, W, 0); noir.addColorStop(0, "rgba(5,6,12,0)"); noir.addColorStop(.25, "rgba(5,6,12,.92)"); noir.addColorStop(1, "rgba(5,6,12,1)");
-  ctx.fillStyle = noir; ctx.fillRect(xf - 60, 0, W - xf + 60, H);
-  ctx.fillStyle = "rgba(243,239,230,.35)"; for (let xx = xf + 12; xx < W - 10; xx += 16) ctx.fillRect(xx, yf - 2, 6, 4);
-  ctx.font = "800 54px 'Barlow Condensed'"; ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.textAlign = "center"; ctx.fillText("?", (xf + W) / 2, yf - 26);
-  // la lumière du ballon sur les 10 s devant
-  const lum = ctx.createRadialGradient(x0 + W * .18, y(t + 3) - 30, 10, x0 + W * .18, y(t + 3) - 30, W * .38); lum.addColorStop(0, "rgba(255,214,140,.13)"); lum.addColorStop(1, "rgba(255,214,140,0)");
-  ctx.fillStyle = lum; ctx.fillRect(0, 0, xf, H);
-  // un panier de basket au sommet de chaque côte : le passer en pédalant, c'est marquer
-  for (const c of ROUTE.cols) {
-    if (c.t1 < debut - 1 || c.t1 > fin) continue;
-    const xx = x(c.t1), yy = y(c.t1), fait = PANIERS.faits.has(ROUTE.cols.indexOf(c));
-    ctx.strokeStyle = "#cfd3e6"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(xx + 14, yy); ctx.lineTo(xx + 14, yy - 92); ctx.lineTo(xx + 2, yy - 92); ctx.stroke();
-    ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fillRect(xx - 2, yy - 116, 6, 40);
-    ctx.strokeStyle = fait ? "#ffb02e" : "#ff6a2a"; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(xx - 18, yy - 86, 17, 4, 0, 0, 7); ctx.stroke();
-    ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = 1.5;
-    for (let i = 0; i <= 4; i++) { const a = xx - 33 + i * 7.5; ctx.beginPath(); ctx.moveTo(a, yy - 85); ctx.lineTo(xx - 18 + (a - xx + 18) * .55, yy - 62); ctx.stroke(); }
-    ctx.font = "800 17px 'Barlow Condensed'"; ctx.textAlign = "center"; ctx.fillStyle = c.gmax >= .05 ? "#ffb02e" : "#cfd3e6"; ctx.fillText(c.gmax >= .05 ? "+3" : "+2", xx - 18, yy - 128); ctx.textAlign = "left";
+  // les blocs
+  for (const b of PROG.b) {
+    if (b.t1 < t - ARRIERE || b.t0 > t + DEVANT) continue;
+    const S = SORTES[b.k], xa = Math.max(0, x(b.t0)), xb = Math.min(W, x(b.t1)), y = hf(S.f), passe = b.t1 <= t;
+    ctx.globalAlpha = passe ? .25 : 1;
+    ctx.fillStyle = S.c + "40"; ctx.fillRect(xa + 1, y, xb - xa - 2, bas - y);
+    ctx.fillStyle = S.c; ctx.fillRect(xa + 1, y, xb - xa - 2, 5);
+    if (!passe && b.t0 > t && xb - xa > 50) { ctx.font = "800 18px 'Barlow Condensed'"; ctx.fillStyle = S.c; ctx.fillText(S.nom.toUpperCase(), xa + 8, y - 8); }
+    ctx.globalAlpha = 1;
   }
-  // les panneaux, à leur moment (seulement dans la partie éclairée)
-  ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = "800 22px 'Barlow Condensed'";
-  let rangee = [];
-  for (const g of ROUTE.tags) {
-    if (g.t < t - 1.5 || g.t > fin) continue;   // un panneau dépassé disparaît
-    const xx = x(g.t), yy = y(g.t), coul = g.k === "recup" ? "#4fd1e8" : g.k === "mvp" ? "#f3c552" : g.k === "col" ? "#ff5a5f" : "#ffb02e";
-    const txt = g.txt.toUpperCase(), w = ctx.measureText(txt).width + 22; let r = rangee.findIndex(f => f < xx); if (r < 0) r = rangee.length; rangee[r] = xx + w + 8;
-    const py = 112 + 40 * Math.min(r, 2);   // sous la pente affichée en haut à gauche
-    const lx = Math.min(xx, W - 206 - w);     // jamais sous l'horloge des tirs
-    ctx.strokeStyle = coul; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(xx, yy - 6); ctx.lineTo(xx, py + 14); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = "rgba(11,13,24,.92)"; ctx.beginPath(); ctx.moveTo(lx + 8, py - 16); ctx.lineTo(lx + w, py - 16); ctx.lineTo(lx + w, py + 8); ctx.lineTo(lx + w - 8, py + 16); ctx.lineTo(lx, py + 16); ctx.lineTo(lx, py - 8); ctx.fill();
-    ctx.fillStyle = coul; ctx.fillRect(lx, py - 16, 4, 32); ctx.fillText(txt, lx + 13, py + 1);
-  }
-  // le ballon : il roule à ta vitesse
-  const yb = y(t), R = 26; rotBallon += V.v * dt / (R / 9);
-  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.ellipse(x0, yb + 2, R * .9, 5, 0, 0, 7); ctx.fill();
-  if (V.v > 7) { ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { const ly = yb - R - 14 + i * 12, l = 18 + (V.v - 7) * 4 + i * 6; ctx.beginPath(); ctx.moveTo(x0 - R - 8, ly); ctx.lineTo(x0 - R - 8 - l, ly); ctx.stroke(); } }
-  ctx.save(); ctx.translate(x0, yb - R); ctx.rotate(rotBallon);
-  const bal = ctx.createRadialGradient(-8, -10, 4, 0, 0, R); bal.addColorStop(0, "#ffa04a"); bal.addColorStop(1, "#c4511b"); ctx.fillStyle = bal; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
-  ctx.strokeStyle = "#2a1206"; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(-R, 0); ctx.lineTo(R, 0); ctx.moveTo(0, -R); ctx.lineTo(0, R); ctx.stroke();
-  ctx.beginPath(); ctx.arc(-R * 1.2, 0, R * .85, -.75, .75); ctx.stroke(); ctx.beginPath(); ctx.arc(R * 1.2, 0, R * .85, Math.PI - .75, Math.PI + .75); ctx.stroke();
-  ctx.restore();
-  // la pente sous le ballon (en haut à gauche)
-  const p = pente(t) * 100, txtP = Math.abs(p) < .8 ? "PLAT" : (p > 0 ? "▲ " : "▼ ") + Math.abs(p).toFixed(0) + " %";
-  ctx.font = "900 44px Doto"; ctx.textBaseline = "top"; ctx.fillStyle = p > 1.5 ? "#ffb02e" : p < -1 ? "#4fd1e8" : "#f3efe6"; ctx.fillText(txtP, 14, 10);
-  if (!T.joue && N.ch.length) { ctx.font = "800 26px 'Barlow Condensed'"; ctx.fillStyle = "#f3efe6"; ctx.fillText("⏸ VIDÉO EN PAUSE", 14, 62); }
-  horlogeDesTirs(t, W);
-  // un panier : « SWISH ! » qui monte du ballon
-  if (PANIERS.anim) {
-    const a = (performance.now() - PANIERS.anim.t0) / 1800;
-    if (a >= 1) PANIERS.anim = null;
-    else { ctx.globalAlpha = 1 - a; ctx.font = "900 46px 'Barlow Condensed'"; ctx.textAlign = "center"; ctx.fillStyle = "#ffb02e"; ctx.fillText(`SWISH ! +${PANIERS.anim.v}`, x0, yb - R * 2 - 30 - a * 70); ctx.globalAlpha = 1; ctx.textAlign = "left"; }
-  }
+  // maintenant : un trait, et ce que tu fais
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(0, haut - 6, x0, bas - haut + 6);
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, haut - 10); ctx.lineTo(x0, bas); ctx.stroke();
+  const S = SORTES[sorteA(t)], vise = Math.round(EFFORTS[EFFORT].w * S.f * echauffement());
+  ctx.textBaseline = "top"; ctx.font = "900 44px Doto"; ctx.fillStyle = S.c; ctx.fillText(S.nom.toUpperCase(), 14, 8);
+  ctx.font = "800 24px 'Barlow Condensed'"; ctx.fillStyle = "#a3a8c3";
+  const sous = !T.joue && N.ch.length ? "⏸ VIDÉO EN PAUSE" : V.lance ? `${vise} W visés${V.actif < ECHAUFFEMENT ? " · échauffement" : ""}` : "Pédale pour commencer";
+  ctx.fillText(sous, 16, 62);
+  horloge(t, W);
 }
-/* l'horloge des tirs (en haut à droite) : le compte à rebours jusqu'au prochain changement de route, comme les 24 secondes d'une arène */
-function horlogeDesTirs(t, W) {
-  let quand = null, vers = 0, quoi = "";
-  const g0 = pente(t);
-  for (const g of ROUTE.tags) if (g.t > t + .3 && g.t <= t + 10) { quand = g.t; quoi = g.txt; vers = pente(g.t + 4); break; }
-  for (let u = t + .5; u <= t + 10; u += .5) { const v = pente(u); if (Math.abs(v - g0) > .018) { if (quand === null || u < quand - 1) { quand = u; vers = pente(u + 3); quoi = Math.abs(vers) < .008 ? "Replat" : vers > g0 ? (vers > .045 ? "Ça grimpe" : "Ça monte") : vers < -.008 ? "Ça descend" : "Ça se calme"; } break; } }
-  const bx = W - 196, by = 10;
-  ctx.fillStyle = "#000"; ctx.fillRect(bx, by, 182, 104); ctx.strokeStyle = "#3a2a10"; ctx.lineWidth = 3; ctx.strokeRect(bx, by, 182, 104);
-  const s = quand === null ? null : Math.max(0, Math.ceil(quand - t)), urgent = s !== null && s <= 3;
-  ctx.textAlign = "center"; ctx.font = "900 62px Doto"; ctx.fillStyle = s === null ? "#3d2a08" : urgent && Math.floor(performance.now() / 250) % 2 ? "#ff3b4e" : "#ffb02e";
-  ctx.fillText(s === null ? "--" : String(s).padStart(2, "0"), bx + 56, by + 14);
-  ctx.font = "800 22px 'Barlow Condensed'"; ctx.fillStyle = vers > .015 ? "#ffb02e" : vers < -.008 ? "#4fd1e8" : "#f3efe6";
-  ctx.fillText(s === null ? "" : (vers > .008 ? "▲ " : vers < -.008 ? "▼ " : "▬ ") + Math.abs(Math.round(vers * 100)) + " %", bx + 140, by + 34);
-  ctx.font = "700 17px 'Barlow Condensed'"; ctx.fillStyle = "#a3a8c3"; ctx.fillText((s === null ? "Route dégagée" : quoi).toUpperCase().slice(0, 20), bx + 91, by + 80);
+/* l'horloge des tirs (en haut à droite) : le compte à rebours jusqu'au prochain changement d'effort, comme les 24 secondes d'une arène */
+function horloge(t, W) {
+  const x = prochainChangement(t), bx = W - 196, by = 8;
+  ctx.fillStyle = "#000"; ctx.fillRect(bx, by, 182, 100); ctx.strokeStyle = "#3a2a10"; ctx.lineWidth = 3; ctx.strokeRect(bx, by, 182, 100);
+  const s = x ? Math.max(0, Math.ceil(x.t0 - t)) : null, urgent = s !== null && s <= 3, S = x ? SORTES[x.k] : null, plus = x && S.f > SORTES[sorteA(t)].f;
+  ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.font = "900 62px Doto";
+  ctx.fillStyle = s === null ? "#3d2a08" : urgent && Math.floor(performance.now() / 250) % 2 ? "#ff3b4e" : "#ffb02e";
+  ctx.fillText(s === null ? "--" : String(s).padStart(2, "0"), bx + 56, by + 10);
+  if (x) { ctx.font = "900 34px 'Barlow Condensed'"; ctx.fillStyle = S.c; ctx.fillText(plus ? "▲" : "▼", bx + 142, by + 16); }
+  ctx.font = "700 17px 'Barlow Condensed'"; ctx.fillStyle = "#a3a8c3"; ctx.fillText((x ? S.nom : "Ça ne change pas").toUpperCase().slice(0, 20), bx + 91, by + 76);
   ctx.textAlign = "left";
 }
 
-/* ================= le vélo : le câble de l'écran du vélo (même physique que la Red Zone et Pathetico) ================= */
-const DEV = [1.73, 2.17, 2.65, 3.18, 3.75, 4.38, 5.08, 5.88, 6.8, 7.9, 9.35, 11.3, 13.8, 16, 18.5], NV = DEV.length, MASSE = 85;
-const tableNiveau = n => .040 + .00482 * n;
-const forceRoute = (v, p) => MASSE * 9.81 / Math.sqrt(1 + p * p) * (p + .005) + .5 * 1.2 * .32 * v * v;
-const V = {s: 0, v: 0, b: 4, pw: 0, pc: 0, pref: 120, tPed: 0, t: 0, actif: 0, lance: false, coeur: 0, toursFin: 0, cadSomme: 0, debut: null};
+/* ================= le vélo : le câble de l'écran du vélo (comme le mode série) ================= */
+const tableNiveau = n => .040 + .00482 * n;   // watts = table(niveau) × cadence^1,75 (mesuré au banc d'essai)
+const MASSE = 85, force = v => MASSE * 9.81 * .005 + .5 * 1.2 * .32 * v * v;   // un vélo de route sur le plat
+const V = {s: 0, v: 0, pw: 0, cadL: 0, f: .8, t: 0, actif: 0, lance: false, coeur: 0, toursFin: 0, cadSomme: 0, debut: null, dernier: null};
 const CABLE = {es: null, vu: 0, tours: null, tTour: 0, periode: null, arret: true, cad: 0, pilote: false, seance: false, niveau: 1, accepte: null, enCours: false, prochain: 0, dernier: -1e9, hist: []};
 const FAUX = DEMO || Q.has("faux") ? +(Q.get("faux") || 80) : 0;
-const DELAI_VELO = 1.5;   // le vélo met ~1,5 s à durcir (banc du 30/11) : on lui demande la pente qui arrive
+const DELAI_VELO = 1.5;   // le vélo met ~1,5 s à durcir (banc du 30/11) : on lui demande l'effort qui arrive
 function cadence() {
   if (FAUX) return FAUX;
   if (!(CABLE.vu && performance.now() - CABLE.vu < 2500) || CABLE.arret) return 0;
@@ -701,59 +631,54 @@ function brancherCable() {
   es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
     if (m.k === "pilote") { CABLE.pilote = m.version === 1 || m.version === 2; CABLE.seance = m.version === 2; }
     else if (m.k === "d1") trameD1(m);
-    else if (m.k === "e8" && (m.b === 1 || m.b === 2)) changerRapport(m.b === 1 ? 1 : -1); };
+    else if (m.k === "d2" && m.niv >= 1 && m.niv <= 32 && !CABLE.enCours) CABLE.niveau = m.niv; };   // le niveau que le vélo dit avoir pris
+  // les boutons + et − du guidon (« e8 ») sont laissés libres pour plus tard
 }
-function changerRapport(k) { V.b = clamp(V.b + k, 1, NV); majVelo(true); }
-async function envoyerNiveau(watts, cad) {
+setInterval(() => { if (CABLE.seance && CABLE.pilote && !FAUX) fetch("http://127.0.0.1:8781/seance", {method: "POST"}).catch(() => {}); }, 1500);   // garde la séance du câble ouverte
+/* Tenir les watts voulus : le niveau qui les donne à ta cadence, lissée sur ~8 s et bornée entre 55 et 95 tr/min (si tu ralentis beaucoup,
+   l'effort baisse avec toi au lieu de devenir un mur) ; jamais plus de 3 crans d'un coup (les sprints sont courts), une seconde entre deux ordres */
+async function envoyerNiveau(watts, cadRef) {
   const c = CABLE, ici = performance.now();
-  const coef = cad > 15 ? watts / Math.pow(cad, 1.75) : 0, demande = clamp(1 + (coef - tableNiveau(1)) / (tableNiveau(2) - tableNiveau(1)), 1, 32);
-  const niveau = Math.abs(demande - c.niveau) < .65 ? c.niveau : clamp(Math.round(demande), cad > 15 ? Math.max(1, c.niveau - 8) : 1, c.niveau + 4);
+  const demande = clamp(1 + (watts / Math.pow(cadRef, 1.75) - tableNiveau(1)) / (tableNiveau(2) - tableNiveau(1)), 1, 32);
+  if (Math.abs(demande - c.niveau) < .65) return;
+  const niveau = clamp(Math.round(demande), c.niveau - 3, c.niveau + 3);
   if (FAUX) { c.niveau = niveau; return; }
   if (!c.pilote || c.enCours || ici < c.prochain || (niveau === c.accepte && ici - c.dernier < 1800)) return;
   c.enCours = true; const ctl = new AbortController(), minuteur = setTimeout(() => ctl.abort(), 1800); let rate = false;
   try { const r = await fetch("http://127.0.0.1:8781/niveau/" + niveau, {method: "POST", signal: ctl.signal}); if (r.status !== 204) throw Error(r.status); c.niveau = c.accepte = niveau; c.dernier = performance.now(); }
-  catch (e) { rate = true; } finally { clearTimeout(minuteur); c.prochain = performance.now() + (rate ? 650 : 500); c.enCours = false; }
+  catch (e) { rate = true; } finally { clearTimeout(minuteur); c.prochain = performance.now() + (rate ? 1500 : 1000); c.enCours = false; }
 }
-setInterval(() => { if (CABLE.seance && CABLE.pilote && !FAUX) fetch("http://127.0.0.1:8781/seance", {method: "POST"}).catch(() => {}); }, 1500);
-function velo(dt) {   // jambesMaj de Pathetico (comme la Red Zone), la pente prise dans la vidéo
-  const t = maintenant(), cad = cadence(), b = V.b, dev = DEV[b - 1], v = V.v, vj = cad * dev / 60, p = pente(t), pv = pente(t + DELAI_VELO);
-  const watts = tableNiveau(CABLE.niveau) * Math.pow(cad, 1.75);
-  V.pw += (watts - V.pw) * clamp(dt / .7, 0, 1);
-  V.tPed = cad > 15 ? V.tPed + dt : 0;
-  const bande = Math.max(.12, .035 * v), acc = cad > 15 ? clamp((vj - v + bande) / bande, 0, 1) : 0;
-  if (cad > 15 && !V.lance) { V.lance = true; V.debut = Date.now(); }
-  V.v = V.lance ? clamp(v + (.97 * V.pw * acc / Math.max(v, 1.2) - forceRoute(v, p)) / MASSE * dt, 0, 25) : 0;
-  const prise = cad > 15 ? clamp((vj - .94 * v) / Math.max(.12, .06 * v), 0, 1) : 0, relance = clamp((vj - v) / Math.max(2, v), 0, 1);
-  if (acc > .9 && V.tPed > 5 && watts > 0) V.pref += (clamp(watts, 80, 350) - V.pref) * clamp(dt / 30, 0, 1);
-  const chargeRoute = Math.max(0, forceRoute(v, pv)) * vj, elan = v > 5 && forceRoute(v, pv) * v > V.pref;
-  const charge = elan ? Math.min(chargeRoute, V.pref) + Math.max(0, chargeRoute - V.pref) * clamp(relance / .18, 0, 1) : chargeRoute;
-  const descente = clamp(-pv / .035, 0, 1), couple = (b > 13 ? 24 + 4.5 * (b - 13) : 24 * clamp((dev - 7) / 6.8, 0, 1)) * descente;
-  let vise = prise * Math.max(charge + 18 * relance * vj, Math.max(10.1 + 1.05 * (b - 1), couple) * cad * 2 * Math.PI / 60);
-  const reserve = b < 14 ? 4 : b === 14 ? 2 : 0; if (reserve) vise -= descente * Math.max(0, vise - tableNiveau(32 - reserve) * Math.pow(cad, 1.75));
-  V.pc += (vise - V.pc) * (1 - Math.exp(-dt / (vise > V.pc ? .65 : .22)));
-  if (cad > 0 || V.v > 0) envoyerNiveau(V.pc, cad);
-  if (V.lance) { V.t += dt; if (cad > 15) { V.actif += dt; V.cadSomme += cad * dt; } }
+function velo(dt) {
+  const cad = cadence(), pedale = cad > 15;
+  if (pedale && !V.lance) { V.lance = true; V.debut = Date.now(); }
+  if (pedale) V.cadL = V.cadL < 15 ? cad : V.cadL + (cad - V.cadL) * clamp(dt / 8, 0, 1);   // à l'arrêt, on garde la dernière : la reprise part au bon niveau
+  const watts = pedale ? tableNiveau(CABLE.niveau) * Math.pow(cad, 1.75) : 0;
+  V.pw += (watts - V.pw) * clamp(dt / 1.5, 0, 1);
+  V.v = clamp(V.v + ((pedale ? V.pw / Math.max(V.v, 1.5) : -20) - force(V.v)) / MASSE * dt, 0, 22);   // sur le plat ; sans pédaler, ça ralentit franchement
   V.s += V.v * dt;
+  if (V.lance) { V.t += dt; if (pedale) { V.actif += dt; V.cadSomme += cad * dt; V.dernier = Date.now(); } }
+  // l'effort qui arrive dans 1,5 s, adouci sur ~1 s (un sprint arrive vite, mais jamais d'un coup)
+  const cible = SORTES[sorteA(maintenant() + DELAI_VELO)].f * echauffement();
+  V.f += (cible - V.f) * clamp(dt / 1, 0, 1);
+  if (pedale) envoyerNiveau(EFFORTS[EFFORT].w * V.f, clamp(V.cadL, 55, 95));
   if (FAUX) V.toursFin += cad / 60 * dt;
 }
-let rapportVu = 0;
-function majVelo(rapport) {
+function majVelo() {
   const cad = cadence();
-  $("vVit").textContent = nombre(V.v * 3.6, 1); $("vTemps").textContent = chrono(V.t); $("vDist").textContent = nombre(V.s / 1000, 2);
-  $("vCad").textContent = Math.round(cad); $("vW").textContent = Math.round(cad ? V.pw : 0); $("vRap").textContent = V.b; $("vRapSur").textContent = "/" + NV;
+  $("vVit").textContent = nombre(V.v * 3.6, 1); $("vTemps").textContent = chrono(V.actif); $("vDist").textContent = nombre(V.s / 1000, 2);
+  $("vCad").textContent = Math.round(cad); $("vW").textContent = Math.round(cad > 15 ? V.pw : 0);
   $("vCoeur").textContent = V.coeur > 0 ? V.coeur : "--";
-  if (rapport) rapportVu = performance.now();
-  $("vRap").parentNode.classList.toggle("chaud", performance.now() - rapportVu < 1200);
 }
 
 /* ================= la séance : enregistrée comme une sortie à vélo dans Pathetico (comme la Red Zone) ================= */
 function dateLocale(ms) { const d = new Date(ms), o = -d.getTimezoneOffset(), z = n => String(Math.floor(Math.abs(n))).padStart(2, "0"); return new Date(ms + o * 60000).toISOString().slice(0, 19) + (o < 0 ? "-" : "+") + z(o / 60) + ":" + z(o % 60); }
 function seance() {
-  if (!V.debut || V.t < 60) return null;
-  const duree = Math.round(V.t);
-  return {seance: {id: "nba-" + V.debut.toString(36), version: 1, machine: "velo", source: "capteur", debut: dateLocale(V.debut), fin: dateLocale(V.debut + duree * 1000),
+  if (!V.debut || V.actif < 60) return null;
+  // la durée qui compte = le temps pédalé (comme le mode série : une pause ne gonfle jamais les minutes de vélo de Poké Fit)
+  const duree = Math.round(V.actif), fin = Math.max(V.dernier || V.debut, V.debut + duree * 1000);
+  return {seance: {id: "nba-" + V.debut.toString(36), version: 1, machine: "velo", source: "capteur", debut: dateLocale(V.debut), fin: dateLocale(fin),
     duree_s: duree, actif_s: Math.round(V.actif), coups: Math.round(V.toursFin), cadence: V.actif ? Math.round(V.cadSomme / V.actif * 10) / 10 : 0,
-    capteur: V.coeur > 0 ? {coeur_moyen: V.coeur} : {}, estime: {distance: Math.round(V.s)}, saisi: {}, jeu: {mode: "nba", dist: Math.round(V.s), tours: 0, nuit: N.cle, paniers: PANIERS.n, points: PANIERS.pts}}};
+    capteur: V.coeur > 0 ? {coeur_moyen: V.coeur} : {}, estime: {distance: Math.round(V.s)}, saisi: {}, jeu: {mode: "nba", effort: EFFORT, dist: Math.round(V.s), tours: 0, nuit: N.cle}}};
 }
 setInterval(() => { const s = seance(); if (s && !DEMO) ecrire("nb_encours", s); }, 10000);
 async function envoyer(liste) {
@@ -765,7 +690,7 @@ async function finir() {
   const s = seance();
   if (s && !DEMO) {
     etat("J'enregistre ta sortie…");
-    try { await envoyer([s]); localStorage.removeItem("nb_encours"); etat(`Sortie enregistrée : ${chrono(V.t)} · ${nombre(V.s / 1000, 2)} km`); }
+    try { await envoyer([s]); localStorage.removeItem("nb_encours"); etat(`Sortie enregistrée : ${chrono(V.actif)} · ${nombre(V.s / 1000, 2)} km`); }
     catch (e) { etat("Pas envoyée : elle partira la prochaine fois."); }
     await new Promise(r => setTimeout(r, 1800));
   }
@@ -778,18 +703,19 @@ $("bFin").addEventListener("click", () => {
   $("bFin").textContent = "…"; finir();
 });
 $("bPause").addEventListener("click", pause);
-window.NB = {temps: recaler, finir, rapport: changerRapport, etat: t => etat(t)};   // appelé par le lanceur (NbaNuit.java)
+window.NB = {temps: recaler, finir, etat: t => etat(t)};   // appelé par le lanceur (NbaNuit.java)
 
 /* ================= la boucle ================= */
 let tPrec = performance.now(), tick = 0;
 function image(ici) {
   const dt = Math.min(.25, (ici - tPrec) / 1000); tPrec = ici;
   if (DEMO && T.joue) { T.pos += dt * T.x; T.at = ici; }
-  velo(dt); suivrePaniers(maintenant(), dt * (DEMO ? T.x : 1)); dessinerRoute(dt);
-  if ((tick += dt) > .25) { tick = 0; majVelo(false); dessinerTuiles(); $("bPause").textContent = T.joue ? "⏸ Pause" : "▶ Lecture"; }
+  velo(dt); dessinerProgramme();
+  if ((tick += dt) > .25) { tick = 0; majVelo(); dessinerTuiles(); $("bPause").textContent = T.joue ? "⏸ Pause" : "▶ Lecture"; }
   requestAnimationFrame(image);
 }
 if (ANDROID) $("video").innerHTML = "<p>La vidéo s'ouvre ici…</p>"; else if (DEMO) $("video").innerHTML = "<p>Démo : pas de vidéo</p>";
-brancherCable(); chargerNuit(); requestAnimationFrame(image);
+document.querySelectorAll("#choixEffort button").forEach(b => b.addEventListener("click", () => choisirEffort(b.dataset.e)));
+choisirEffort(EFFORT); brancherCable(); chargerNuit(); requestAnimationFrame(image);
 </script>
 </body></html>
