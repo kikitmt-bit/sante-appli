@@ -116,7 +116,7 @@ function poserCoureur(t, dt, S, e) {
   // (lot 2e, Kiki, 8/12 : « tous les autres éléments n'ont pas d'ombre, ça fait bizarre », et il était à 25 images/s au lieu de 29) : plus
   // aucune ombre sous le coureur, ni sa vraie silhouette ni l'ellipse de surfaces.js ; ?ombre=1 la rend (pour comparer)
   if (OMBRE_U) OMBRE_U.uOmbre.value.x = 0;
-  if (OMBRE_ACTIVE) ombreCoureur(g);
+  if (OMBRE_ACTIVE) ombreCoureur(g); else if (typeof DA_CEL !== "undefined" && DA_CEL && PARAMS.get("tache") !== "0") tacheCoureur(g);
   if (typeof TRAIT !== "undefined" && TRAIT) renderer.getDrawingBufferSize(TRAIT.U.uRes.value);
   if (typeof COUTURE_U !== "undefined") renderer.getDrawingBufferSize(COUTURE_U.uRes.value);
 }
@@ -159,8 +159,9 @@ function coureurSuitTes(dt, S, e, v, pente) {
 }
 /* l'ombre (7/12, Kiki : « jamais une forme inventée ») : la vraie silhouette, rendue vue du soleil dans une petite image (128 × 128, ~3,6 m de
    côté), posée au sol sous le coureur, adoucie. Sans soleil (nuit, grotte) : rien. */
-const OMBRE_C = {cam: null, cible: null, plan: null, mat: null, noir: null, taille: 3.6}, OMBRE_ACTIVE = PARAMS.get("ombre") === "1" || (typeof DA_CEL !== "undefined" && DA_CEL && PARAMS.get("ombre") !== "0");
-/* (9/12, au soir) en cel shading, l'ombre revient (la cible de ChatGPT la montre), nette et bleutée comme celles du décor ; ?ombre=0 : sans */
+const OMBRE_C = {cam: null, cible: null, plan: null, mat: null, noir: null, taille: 3.6}, OMBRE_ACTIVE = PARAMS.get("ombre") === "1";
+/* (9/12, au soir) avec ?ombre=1 en cel shading, nette et bleutée comme celles du décor. (9/12, la mesure sur le vélo : ~5 images/s ; Kiki : « on
+   peut faire un jeu joli sans ») plus d'ombre portée du coureur ; à la place, une tache sous le vélo (tacheCoureur), pour qu'il ne flotte pas */
 const OMBRE_NETTE = typeof DA_CEL !== "undefined" && DA_CEL;
 function ombreCoureur(g) {
   if (!OMBRE_C.cible) {
@@ -202,6 +203,22 @@ function ombreCoureur(g) {
   try { renderer.setRenderTarget(OMBRE_C.cible); renderer.setClearColor(0x000000, 1); renderer.autoClear = true; renderer.clear(); renderer.render(scene, OMBRE_C.cam); }
   finally { scene.children = enfants; scene.autoUpdate = au; scene.overrideMaterial = ov; OMBRE_C.cam.layers.mask = masque;
     for (const [o, m] of mats) o.material = m; for (const o of voiles) o.visible = true; renderer.setRenderTarget(ancienne); renderer.setClearColor(fond, alpha); renderer.autoClear = auto; }
+}
+/* (9/12) la tache sous le vélo : une ellipse bleu nuit posée à plat sous les roues (1,9 × 0,55 m), bord net lissé sur un pixel, un seul petit
+   dessin ; plus claire la nuit, sous la pluie, dans une grotte ; ?tache=0 : sans */
+const TACHE_C = {m: null};
+function tacheCoureur(g) {
+  if (!TACHE_C.m) {
+    const mat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, extensions: {derivatives: true},
+      uniforms: {uF: {value: .38}}, vertexShader: "varying vec2 vU; void main() { vU = position.xz * 2.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+      fragmentShader: "uniform float uF; varying vec2 vU; void main() { float d = length(vU), a = 1. - clamp((d - .82) / max(fwidth(d), 1e-3), 0., 1.); if (a < .01) discard; gl_FragColor = vec4(.08, .1, .16, a * uF * (1. - .35 * smoothstep(.2, .82, d))); }"});
+    TACHE_C.m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat); TACHE_C.m.frustumCulled = false; TACHE_C.m.name = "tache-coureur"; scene.add(TACHE_C.m);
+  }
+  const t = TACHE_C.m, nuit = COMMUNS.uNuit ? COMMUNS.uNuit.value : 0;
+  t.visible = g.visible; if (!t.visible) return;
+  t.material.uniforms.uF.value = .38 * clamp(1 - nuit * .6, .4, 1);
+  t.position.set(g.position.x, g.position.y + .02, g.position.z); t.rotation.order = "YZX"; t.rotation.set(g.rotation.x, g.rotation.y, 0);
+  t.scale.set(.55, 1, 1.9); t.updateMatrixWorld();
 }
 /* le fantôme : une copie de ton coureur et de ton vélo (mêmes os, même pose à chaque image), en transparence, à la place du fantôme du vélo
    de Pathetico (cycliste.js : copierCycliste le place, 1,8 m à ta droite) */

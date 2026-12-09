@@ -417,7 +417,7 @@ const COUREUR_CUIT = CUIT.actif && PARAMS.get("perso") !== "0" ? (() => {
     : DEUX_TONS ? `precision mediump float; varying vec3 vC, vP, vO; varying float vA, vK, vD;
     void main() { gl_FragColor = vec4(mix(vO, vC, smoothstep(.16, .24, vD)), ${DA_LIGNE ? ".5" : "1."}); }` : `precision mediump float; uniform sampler2D uGr; uniform float uGrC, uGrT; varying vec3 vC, vP; varying float vA, vK;
     void main() { float t = texture2D(uGr, (vA > .5 ? vP.zy : vP.xy) * uGrT).r; gl_FragColor = vec4(vC * (1. + (t - .5) * uGrC * vK), 1.); }`;
-  const m = peau => new THREE.ShaderMaterial({vertexColors: true, skinning: peau, side: THREE.DoubleSide, extensions: {derivatives: true}, uniforms: U, vertexShader: VS(peau), fragmentShader: FS});
+  const m = peau => new THREE.ShaderMaterial({vertexColors: true, skinning: peau, side: DA_CEL && PARAMS.get("faces") !== "2" ? THREE.FrontSide : THREE.DoubleSide, extensions: {derivatives: true}, uniforms: U, vertexShader: VS(peau), fragmentShader: FS});
   return {peau: m(true), rigide: m(false), U};
 })() : null;
 
@@ -525,11 +525,16 @@ const TRAIT = DA_CEL && COUREUR_CUIT && PARAMS.get("trait") !== "0" ? (() => {
   function poser(groupe) {
     /* (9/12, Kiki : « le trait est net, parfois même simplifié ») pas de trait sur les petites pièces : la chaîne, la cassette, les chapes,
        les pièces fines (valves, câbles, pédales) ; un trait ne mange jamais un petit élément */
-    const SANS = new Set(["detail", "chape", "chapeAv"]);
-    const pieces = []; groupe.traverse(o => { if (o.isMesh && o.geometry && !o.userData.voile && !o.userData.trait && o.name !== "chaine" && !/^piece_fin/.test(o.name) && !SANS.has(o.userData.tag)) pieces.push(o); });
+    /* (9/12, la mesure sur le vélo : chaque coque = la pièce dessinée une deuxième fois, ~5 images/s en tout) seulement ce qui fait la
+       silhouette : le corps, les deux pneus, le cadre, la fourche et le guidon ; et le contour du corps calculé sur sa version simplifiée
+       (figurine_loin, trois fois plus légère : un trait de 2 px efface de toute façon les détails fins) ; ?trait_tout=1 : une coque par pièce */
+    const TOUT = PARAMS.get("trait_tout") === "1", SANS = new Set(["detail", "chape", "chapeAv"]);
+    const silhouette = o => o.isSkinnedMesh ? /^figurine/.test(o.name) : o.userData.tag === "pneu" || (o.name === "piece_fort" && o.parent && /^(direction|velo)$/.test(o.parent.name));
+    const pieces = []; groupe.traverse(o => { if (o.isMesh && o.geometry && !o.userData.voile && !o.userData.trait && o.name !== "chaine" && !/^piece_fin/.test(o.name) && !SANS.has(o.userData.tag) && (TOUT || silhouette(o))) pieces.push(o); });
     for (const o of pieces) {
       let c;
-      if (o.isSkinnedMesh) { c = new THREE.SkinnedMesh(o.geometry, peau); c.bind(o.skeleton, o.bindMatrix); c.bindMode = o.bindMode; }
+      if (o.isSkinnedMesh) { const loin = !TOUT && o.name === "figurine" && o.parent && o.parent.children.find(n => n.name === "figurine_loin");
+        c = new THREE.SkinnedMesh(loin ? loin.geometry : o.geometry, peau); c.bind(o.skeleton, o.bindMatrix); c.bindMode = o.bindMode; }
       else c = new THREE.Mesh(o.geometry, rigide);
       c.userData.trait = true; c.name = "trait"; c.frustumCulled = false; c.renderOrder = o.renderOrder; c.layers.mask = o.layers.mask;
       o.add(c);
