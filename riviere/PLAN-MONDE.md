@@ -411,3 +411,16 @@ le coureur, dans le budget (un cycliste ou un habitant animé coûte cher : vers
     rapport à sans DA ; **sur le vélo pas mesuré : c'est le risque** (une passe de ~25 lectures par pixel à 1920 × 1080 sur la Mali). Planche
     `riviere/outils/planches/monde-ligne-claire-heros.jpg` (aujourd'hui, ligne claire d'avant, ligne claire + héros). Pas encore regardé : la
     danseuse, l'arrêt pied à terre, le fantôme (voile transparent, sans son trait).
+- **6. Une image cible, puis le cel shading (9/12, au soir)** : Kiki, découragé (« il n'y a aucune DA », la journée de filtres « a servi à
+    rien »), trois références de jeux en cel shading. **Méthode changée** : une image cible d'abord (trois captures propres du jeu redessinées par
+    ChatGPT avec une consigne écrite par Claude : `riviere/outils/planches/monde-cible-*.jpg`, `monde-cible-chatgpt-*.webp`,
+    `monde-cible-consigne.txt` ; planche `monde-cible-planche.jpg`), puis on s'en approche, le cycliste d'abord, puis tout le monde d'un coup
+    (mêmes règles partout), comparé à la cible, une mesure sur le vélo à la fin. Leçon : ChatGPT a gardé nos formes ; ce qui fait la cible, c'est
+    la lumière en deux tons francs, une palette adoucie (vert sauge, ardoise, crème), des ombres franches bleutées, un trait fin sur le cycliste
+    seul ; la ligne claire d'hier faisait l'inverse (couleurs saturées, encre partout). **Le cycliste en cel shading, par défaut sur la page du
+    vélo** (`DA_CEL` de cuisson.js ; `?da=ligne` l'ancienne, `?da=0` sans) : plus aucune passe sur l'image ; ses deux tons nets (soleil / ombre),
+    éclaircis vers un blanc chaud pour les couleurs claires ; **son trait fin** (`TRAIT` : une coque retournée sous chaque pièce du coureur et du
+    vélo, poussée de 2 px à l'écran pour 1 080 de haut, `?trait=`, normales lissées pour qu'elle ne se fende pas ; elle suit les os, la
+    visibilité et les détails au loin ; jamais dans l'ombre ni le fantôme) ; **son ombre revient**, nette et bleutée (`?ombre=0` sans). Coût sur
+    le PC (mesure bruitée) : +0,5 à 1 ms par image ; pas mesuré sur le vélo. Planches `monde-cel-1-cycliste.jpg` (avant, maintenant, cible) et
+    `-zoom.jpg`. Ensuite : le monde (deux tons francs, palette, ombres, plus de vignetage), comparé aux images 2 et 3.

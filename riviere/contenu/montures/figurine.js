@@ -58,9 +58,11 @@ function eclairerCoureur(e) {
   const CC = typeof COUREUR_CUIT !== "undefined" ? COUREUR_CUIT : null;
   if (CC && window.Figurine && Figurine.flotter && !CC.peau.userData.flotte) { CC.peau.userData.flotte = true; CC.peau.vertexShader = Figurine.flotter(CC.peau.vertexShader);
     CC.peau.uniforms = Object.assign({}, CC.U, {uVent: Figurine.FLOTTE_U.uVent, uTF: Figurine.FLOTTE_U.uTF}); CC.peau.needsUpdate = true; }
-  e.groupe.traverse(o => { if (!o.isMesh || !o.geometry) return;
+  e.groupe.traverse(o => { if (!o.isMesh || !o.geometry || o.userData.trait) return;
     if (o.isSkinnedMesh) { if (o === e.figurine || o === e.figurineLoin) { matUni(o.geometry); o.material = CC ? CC.peau : MAT_COUREUR; } return; }
     matUni(o.geometry); o.material = o.userData.voile ? matVoile() : CC ? CC.rigide : MAT_MONDE; });
+  // (9/12, au soir) en cel shading : le trait fin du coureur et de son vélo (TRAIT de moteur_velo/cuisson.js)
+  if (typeof TRAIT !== "undefined" && TRAIT) TRAIT.poser(e.groupe);
 }
 async function chargerCoureur() {
   if (COUREUR.etat) return; COUREUR.etat = "charge"; const t0 = performance.now();
@@ -115,6 +117,7 @@ function poserCoureur(t, dt, S, e) {
   // aucune ombre sous le coureur, ni sa vraie silhouette ni l'ellipse de surfaces.js ; ?ombre=1 la rend (pour comparer)
   if (OMBRE_U) OMBRE_U.uOmbre.value.x = 0;
   if (OMBRE_ACTIVE) ombreCoureur(g);
+  if (typeof TRAIT !== "undefined" && TRAIT) renderer.getDrawingBufferSize(TRAIT.U.uRes.value);
 }
 /* (lot 2d) ce que le coureur sait de TOI : la vitesse engagée (avec le vrai vélo : la tienne ; sans : celle d'un cycliste qui garde ~85 tr/min),
    l'effort (avec les watts : comparés à ton effort habituel, JAMBES.pref ; sans : la pente et les relances), la danseuse (avec les watts : quand tu
@@ -155,7 +158,9 @@ function coureurSuitTes(dt, S, e, v, pente) {
 }
 /* l'ombre (7/12, Kiki : « jamais une forme inventée ») : la vraie silhouette, rendue vue du soleil dans une petite image (128 × 128, ~3,6 m de
    côté), posée au sol sous le coureur, adoucie. Sans soleil (nuit, grotte) : rien. */
-const OMBRE_C = {cam: null, cible: null, plan: null, mat: null, noir: null, taille: 3.6}, OMBRE_ACTIVE = PARAMS.get("ombre") === "1";
+const OMBRE_C = {cam: null, cible: null, plan: null, mat: null, noir: null, taille: 3.6}, OMBRE_ACTIVE = PARAMS.get("ombre") === "1" || (typeof DA_CEL !== "undefined" && DA_CEL && PARAMS.get("ombre") !== "0");
+/* (9/12, au soir) en cel shading, l'ombre revient (la cible de ChatGPT la montre), nette et bleutée comme celles du décor ; ?ombre=0 : sans */
+const OMBRE_NETTE = typeof DA_CEL !== "undefined" && DA_CEL;
 function ombreCoureur(g) {
   if (!OMBRE_C.cible) {
     OMBRE_C.cible = new THREE.WebGLRenderTarget(128, 128, {minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true});
@@ -168,7 +173,7 @@ function ombreCoureur(g) {
       fragmentShader: `uniform sampler2D tO; uniform float uF, uP; varying vec2 vU;
         void main() { if (vU.x < 0. || vU.x > 1. || vU.y < 0. || vU.y > 1.) discard; float s = 0.;
           for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) s += texture2D(tO, vU + vec2(float(i), float(j)) * uP * 1.5).r;
-          s /= 9.; if (s < .01) discard; gl_FragColor = vec4(vec3(.08, .1, .16), s * uF); }`});
+          s /= 9.; ${OMBRE_NETTE ? "s = smoothstep(.3, .6, s); " : ""}if (s < .01) discard; gl_FragColor = vec4(vec3(.08, .1, .16), s * uF); }`});
     OMBRE_C.plan = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), OMBRE_C.mat); OMBRE_C.plan.frustumCulled = false; OMBRE_C.plan.name = "ombre-coureur";
     scene.add(OMBRE_C.plan);
   }
@@ -191,7 +196,7 @@ function ombreCoureur(g) {
   // la silhouette : le coureur seul, en blanc sur noir
   const ancienne = renderer.getRenderTarget(), auto = renderer.autoClear, fond = renderer.getClearColor(new THREE.Color()).getHex(), alpha = renderer.getClearAlpha();
   const enfants = scene.children, au = scene.autoUpdate, ov = scene.overrideMaterial, masque = OMBRE_C.cam.layers.mask;
-  const mats = [], voiles = []; g.traverse(o => { if (o.isMesh && o.visible) { if (o.userData.voile) { voiles.push(o); o.visible = false; return; } mats.push([o, o.material]); o.material = o.isSkinnedMesh ? OMBRE_C.noir : OMBRE_C.noirR; } });   // (lot 2c) le voile des roues ne fait pas d'ombre
+  const mats = [], voiles = []; g.traverse(o => { if (o.isMesh && o.visible) { if (o.userData.voile || o.userData.trait) { voiles.push(o); o.visible = false; return; } mats.push([o, o.material]); o.material = o.isSkinnedMesh ? OMBRE_C.noir : OMBRE_C.noirR; } });   // (lot 2c) le voile des roues ne fait pas d'ombre
   OMBRE_C.cam.layers.enableAll(); scene.children = [g]; scene.autoUpdate = false;
   try { renderer.setRenderTarget(OMBRE_C.cible); renderer.setClearColor(0x000000, 1); renderer.autoClear = true; renderer.clear(); renderer.render(scene, OMBRE_C.cam); }
   finally { scene.children = enfants; scene.autoUpdate = au; scene.overrideMaterial = ov; OMBRE_C.cam.layers.mask = masque;
@@ -213,7 +218,7 @@ function fantomeCoureur() {
     F.src = []; F.dst = []; COUREUR.g.traverse(o => F.src.push(o)); F.g.traverse(o => F.dst.push(o));
     scene.add(F.g);
   }
-  for (let i = 1; i < F.src.length; i++) { const a = F.src[i], b = F.dst[i]; if (!b) continue; b.visible = a.visible; b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale); }
+  for (let i = 1; i < F.src.length; i++) { const a = F.src[i], b = F.dst[i]; if (!b) continue; b.visible = a.visible && !a.userData.trait; b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale); }
   // (lot 2d) le fantôme a son propre niveau de détail (il peut être loin) : au-delà de 12 m, ni chaîne, ni câbles, ni dérailleurs, ni rayons
   // (le voile) ; au-delà de 30 m, la figurine allégée
   const dF = camera.position.distanceTo(G.position);

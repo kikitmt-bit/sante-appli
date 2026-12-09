@@ -29,7 +29,7 @@ function tailleImage() {
   else { let n = Math.max(1, Math.ceil(court / 800)) + (asp < 1 ? 1 : 0); while (n > 1 && court / n < 400) n--; petit = Math.max(300, Math.round(court / (n + FINESSE.cran))); }
   return asp >= 1 ? [Math.round(petit * asp), petit, asp] : [petit, Math.round(petit / asp), asp];   // en portrait, le petit côté est la largeur
 }
-const DA = (d => ["ligne", "peinte", "pixel", "aquarelle"].includes(d) ? d : null)(PARAMS.get("da") || (CUIT.actif ? "ligne" : ""));   // (9/12) la DA (plus bas, DA_GLSL) : Kiki choisit la ligne claire, par défaut avec la lumière cuite ; ?da=0 : sans
+const DA = (d => ["ligne", "peinte", "pixel", "aquarelle"].includes(d) ? d : null)(PARAMS.get("da") || (CUIT.actif ? "cel" : ""));   // (9/12) la DA (plus bas, DA_GLSL), une passe sur l'image ; par défaut avec la lumière cuite : le cel shading (DA_CEL de cuisson.js), sans passe ; ?da=ligne|peinte|pixel|aquarelle ; ?da=0 : sans
 const CONTOUR = DA ? true : CUIT.actif ? PARAMS.get("contour") === "1" : PARAMS.get("contour") !== "0";   // (8/12) la lumière cuite : pas de contour
 const canvas = $("c"), renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: "high-performance"});
 renderer.setPixelRatio(1); renderer.info.autoReset = false;
