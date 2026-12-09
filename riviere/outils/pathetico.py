@@ -76,7 +76,8 @@ def monde(dossier):
     # (9/12) « La boucle des deux ponts » au départ (« Le tour de l'Allier » et « Le tour du bourg » restent au menu, pour comparer)
     # force : toujours le même circuit au départ, et le circuit choisi au menu n'est pas gardé (sinon il passerait aussi au vrai Pathetico,
     # même adresse, mêmes réglages sur l'appareil)
-    html = riviere_page.page(dict(VIDE, force=True), niveau="velo-deux-ponts", fusion=True, planches_a_part=d, velo=True)
+    # (9/12, le monde nu) Kiki l'essaie d'abord sans décor : nu=1 par défaut (?nu=0 dans l'adresse le remet ; à retirer quand le décor revient)
+    html = riviere_page.page(dict(VIDE, force=True, params=dict(VIDE.get("params") or {}, nu="1")), niveau="velo-deux-ponts", fusion=True, planches_a_part=d, velo=True)
     (d / "index.html").write_text(envelopper(html), encoding="utf-8")
     return d / "index.html"
 
