@@ -123,3 +123,30 @@ fermer s'il gêne (`am force-stop com.iconsole.tft`).
   Sur le PC seul : `/nba/?nuit=20261206` (le lecteur YouTube dans le trou) ou `&demo=1&t=60&x=4` (sans vidéo, faux vélo).
 - Essayé le 8/12 sur le vélo (nuit du 6 au 7) : fenêtre en place, page synchronisée, saut à un chapitre, pause et fin qui marchent. Pas
   encore une vraie séance en pédalant.
+
+## Vélo + série : pédaler devant n'importe quel lecteur (9/12, Kiki)
+- **Tuiles Kodi, YouTube Premium, Stremio, S0undTV, Autres applis** du Menu perso : une petite question « Ta séance » (**Tranquille**,
+  **Normal**, **Costaud**, ou « Juste regarder, sans pédaler »), puis le lecteur s'ouvre avec, en haut de l'écran (en bas, il y a les
+  sous-titres), un fin bandeau en transparence : la page `https://pathetico.pages.dev/serie/` (`riviere/serie/index.html`) dans une
+  fenêtre du lanceur (`Serie.java`, 6 % de la hauteur de l'écran) qui ne prend aucun toucher. Il dit le temps pédalé, la vitesse, la
+  cadence, l'effort (5 barres) et les watts ; une flèche ▲ ou ▼ 15 s avant que ça monte ou descende ; il s'éclaire un instant à chaque
+  changement, sinon il reste à demi effacé.
+- **Pas de vitesses** : la page règle la résistance toute seule par le câble pour tenir des watts (85, 115 ou 150 W au cœur de la séance),
+  calculés à ta cadence lissée sur ~8 s et bornée entre 55 et 95 tr/min (si tu ralentis beaucoup, l'effort baisse avec toi ; jamais plus de
+  2 crans d'un coup, une seconde au moins entre deux ordres). **Le programme**, en minutes pédalées : 4 min d'échauffement (65 → 100 %),
+  puis des vagues de 10 min qui se répètent (4 min à 100 %, 3 min à 115 %, 3 min à 88 %, fondus de 30 s). Le vélo va par crans d'environ
+  9 % (un cran ≈ 10 W à 80 tr/min ; le cran 1 fait déjà ~96 W à 80 tr/min, d'où un « Tranquille » au plancher si on pédale vite).
+  **Les boutons + et − du guidon sont laissés libres** (pour plus tard).
+- **La fin** : le petit **■** tout à droite du bandeau, deux touchers (« Fin ? ■ ») : la sortie part dans Pathetico (`/api/seance`,
+  `machine: velo`, `jeu.mode: "serie"`, durée = le temps pédalé seulement), donc dans Poké Fit comme une séance de vélo ; le bandeau s'en
+  va, la vidéo continue. Moins d'une minute : rien. 10 min sans pédaler : la sortie s'enregistre toute seule. Copie gardée toutes les 10 s
+  (`serie_encours`), renvoyée au lancement suivant si l'envoi a raté.
+- Le Menu perso revenu devant cache le bandeau (la séance continue) ; une tuile vidéo le remontre sans reposer la question (on peut changer
+  de lecteur en route). Pendant une séance, Pathetico, la Red Zone, le résumé NBA et « Menu d'origine » refusent. L'ancienne pastille
+  « Vélo + vidéo » (`Bandeau.java`, réglage à la main) n'est plus lancée ; ses séances restent dans « Historique ».
+- **Essai depuis le PC** : `python riviere/serveur.py 8783`, `adb reverse tcp:8783 tcp:8783`, puis
+  `adb shell "am start -a android.intent.action.VIEW -d 'pathetico-velo://serie?effort=normal&app=com.stremio.one&adresse=http://localhost:8783/serie/'"`
+  (le câble ne prend les ordres de résistance que de pathetico.pages.dev : depuis le PC, le bandeau lit le vélo sans le régler). Sur le PC
+  seul : `/serie/?demo=1&fond=1&vite=30` (faux vélo, boutons de cadence, programme 30 fois plus vite).
+- Essayé le 9/12 sur le vélo, sans pédaler : bandeau en haut par-dessus Kodi et Stremio, câble relié, question de l'effort, ■ en deux
+  touchers, bandeau caché par le Menu perso. Pas encore une vraie séance en pédalant (résistance qui suit, sortie dans Poké Fit).

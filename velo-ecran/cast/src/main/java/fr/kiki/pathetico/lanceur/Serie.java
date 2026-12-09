@@ -1,0 +1,146 @@
+package fr.kiki.pathetico.lanceur;
+
+import android.annotation.SuppressLint;
+import android.app.*;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
+import android.os.*;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.Toast;
+
+/* (9/12, Kiki) Pédaler en regardant une série, sur n'importe quel lecteur (Stremio, Kodi, SmartTube, S0undTV…) : un fin bandeau en haut de
+   l'écran (en bas, il y a les sous-titres), la page https://pathetico.pages.dev/serie/ (riviere/serie/index.html) en transparence, qui ne
+   prend aucun toucher. Pas de vitesses : l'effort (Tranquille, Normal, Costaud) est choisi au lancement dans le Menu perso, la page règle la
+   résistance toute seule par le câble. Un seul petit bouton « ■ » à droite du bandeau : deux touchers, la sortie part dans Pathetico (donc
+   Poké Fit) et le bandeau s'en va ; la vidéo continue. La première fois, Cloudflare Access peut demander de se connecter : la fenêtre devient
+   pleine et touchable le temps de la connexion (comme la Red Zone). Le Menu perso cache le bandeau quand il revient devant (la séance
+   continue) ; une tuile vidéo le remontre. */
+public class Serie extends Service {
+    static final String ADRESSE = "https://pathetico.pages.dev/serie/";
+    static final String ACTION = "action", CACHER = "cacher", MONTRER = "montrer", EFFORT = "effort";
+    static final float HAUTEUR = .06f;   // la part de l'écran prise par le bandeau
+    static volatile boolean actif;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private WindowManager wm;
+    private WebView page;
+    private Button fin;
+    private WindowManager.LayoutParams posPage, posFin;
+    private boolean connexion, cachee;
+    private long finDemandee;
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    @Override public void onCreate() {
+        super.onCreate();
+        actif = true;
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        Notification.Builder n;
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(new NotificationChannel("velo_serie", "Vélo + série", NotificationManager.IMPORTANCE_LOW));
+            n = new Notification.Builder(this, "velo_serie");
+        } else n = new Notification.Builder(this);
+        startForeground(45, n.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("Vélo + série")
+            .setContentText("Tes chiffres de vélo en haut de la vidéo.").setOngoing(true).build());
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
+        page = new WebView(this);
+        WebSettings r = page.getSettings();
+        r.setJavaScriptEnabled(true); r.setDomStorageEnabled(true);
+        r.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);   // le câble du vélo : http://127.0.0.1:8781 depuis une page https
+        page.setBackgroundColor(Color.TRANSPARENT);
+        page.addJavascriptInterface(new Pont(), "Android");
+        page.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String url) {
+                android.webkit.CookieManager.getInstance().flush();   // la connexion d'Access, gardée pour la prochaine fois
+                String hote = url == null ? "" : String.valueOf(android.net.Uri.parse(url).getHost());
+                connexion(!(hote.equals("pathetico.pages.dev") || hote.equals("localhost") || hote.equals("127.0.0.1")));
+            }
+        });
+        posPage = new WindowManager.LayoutParams(-1, bande(), type, 0, PixelFormat.TRANSLUCENT);
+        posPage.gravity = Gravity.TOP | Gravity.LEFT;
+        drapeauxPage(false);
+        fin = new Button(this); fin.setText("■"); fin.setAllCaps(false); fin.setTextSize(13); fin.setTextColor(Color.WHITE);
+        GradientDrawable f = new GradientDrawable(); f.setColor(Color.argb(120, 12, 18, 30)); f.setCornerRadius(dp(8)); fin.setBackground(f);
+        fin.setPadding(dp(6), 0, dp(6), 0); fin.setMinWidth(dp(40)); fin.setMinimumWidth(dp(40)); fin.setMinHeight(0); fin.setMinimumHeight(0);
+        fin.setAlpha(.7f); fin.setOnClickListener(v -> demanderFin());
+        posFin = new WindowManager.LayoutParams(-2, Math.max(dp(30), bande() - dp(6)), type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
+        posFin.gravity = Gravity.RIGHT | Gravity.TOP; posFin.x = dp(8); posFin.y = dp(3);   // tout à droite du bandeau, loin des chiffres
+        try { wm.addView(page, posPage); wm.addView(fin, posFin); }
+        catch (RuntimeException e) {
+            Toast.makeText(this, "Autorise Menu perso à apparaître par-dessus les autres applications.", Toast.LENGTH_LONG).show(); stopSelf(); return;
+        }
+    }
+
+    @Override public int onStartCommand(Intent i, int flags, int startId) {
+        String a = i == null ? null : i.getStringExtra(ACTION);
+        if (CACHER.equals(a)) montrer(false);
+        else if (MONTRER.equals(a)) montrer(true);
+        if (page != null && page.getUrl() == null) {   // le premier lancement : la page, avec l'effort choisi
+            String effort = i == null ? null : i.getStringExtra(EFFORT);
+            String essai = i == null ? null : i.getStringExtra("adresse");   // essais : la page du PC
+            String base = essai != null ? essai : ADRESSE;
+            page.loadUrl(base + (base.contains("?") ? "&" : "?") + "effort=" + (effort == null ? "normal" : effort));
+        }
+        return START_NOT_STICKY;
+    }
+
+    private int bande() { return Math.max(dp(30), Math.round(getResources().getDisplayMetrics().heightPixels * HAUTEUR)); }
+
+    private void drapeauxPage(boolean touchable) {
+        posPage.flags = touchable ? WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+        posPage.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+        posPage.height = touchable ? -1 : bande();
+    }
+
+    private void connexion(boolean oui) {
+        if (oui == connexion || page == null) return;
+        connexion = oui;
+        drapeauxPage(oui);
+        page.setBackgroundColor(oui ? 0xff101a22 : Color.TRANSPARENT);
+        if (page.isAttachedToWindow()) wm.updateViewLayout(page, posPage);
+        if (oui) Toast.makeText(this, "Connecte-toi une fois à Pathetico (code par mail) : le bandeau s'affiche ensuite par-dessus la vidéo.", Toast.LENGTH_LONG).show();
+    }
+
+    private void montrer(boolean oui) {
+        if (page == null || cachee == !oui) return;
+        cachee = !oui;
+        int v = oui ? View.VISIBLE : View.GONE;
+        page.setVisibility(v); fin.setVisibility(v);   // caché, la page continue de tourner : la séance continue
+    }
+
+    private void demanderFin() {
+        long ici = SystemClock.elapsedRealtime();
+        if (ici - finDemandee > 4000) { finDemandee = ici; fin.setText("Fin ? ■"); fin.setAlpha(1f); ui.postDelayed(() -> { if (fin.isEnabled()) { fin.setText("■"); fin.setAlpha(.7f); } }, 4000); return; }
+        fin.setEnabled(false); fin.setText("…");
+        if (page != null) page.evaluateJavascript("window.SERIE && SERIE.finir()", null);
+        ui.postDelayed(this::stopSelf, 15000);   // au cas où la page ne répond plus
+    }
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    /** Ce que la page peut demander au lanceur. */
+    final class Pont {
+        @JavascriptInterface public void fini() { ui.post(Serie.this::stopSelf); }   // la vidéo continue, seul le bandeau s'en va
+    }
+
+    @Override public void onDestroy() {
+        actif = false;
+        ui.removeCallbacksAndMessages(null);
+        try { if (page != null) { wm.removeView(page); page.destroy(); } } catch (RuntimeException e) {}
+        try { if (fin != null) wm.removeView(fin); } catch (RuntimeException e) {}
+        page = null;
+        super.onDestroy();
+    }
+}

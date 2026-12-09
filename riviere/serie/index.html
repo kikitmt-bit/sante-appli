@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Vélo + série · Pathetico</title>
+<link href="https://fonts.googleapis.com/css2?family=Jersey+15&display=swap" rel="stylesheet">
+<!-- (9/12, Kiki) Pédaler en regardant une série : cette page est un fin bandeau posé en haut de l'écran du vélo, en transparence, par-dessus
+     n'importe quel lecteur (Stremio, Kodi, SmartTube, S0undTV…) par le lanceur (velo-ecran/cast : Serie.java). Il ne prend aucun toucher.
+     Pas de vitesses : on choisit au lancement Tranquille, Normal ou Costaud, et la résistance se règle toute seule pour tenir un effort en
+     watts, qui monte et descend doucement par vagues (« le programme »). Le bandeau dit le temps, la vitesse, le rythme et l'effort du moment,
+     et prévient 15 s avant que ça monte ou descende. La sortie est enregistrée dans Pathetico (donc Poké Fit) comme une sortie à vélo.
+     En haut, parce qu'en bas il y a les sous-titres. Les boutons du guidon sont laissés libres.
+     Essai sur le PC : /serie/?demo=1&fond=1 (faux vélo à 80 tr/min, faux écran vidéo derrière) ; &vite=20 : le programme 20 fois plus vite. -->
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font-family: "Jersey 15", system-ui, sans-serif; font-size-adjust: .52; color: #fff; }
+body.fond { height: 100vh; background: #0b0f14 linear-gradient(160deg, #3b4a5c, #12161d 70%); }
+body.fond::after { content: "les sous-titres de l'épisode s'affichent ici"; position: fixed; left: 0; right: 0; bottom: 8vh; text-align: center; font: 3.4vh system-ui; color: #fff; text-shadow: 0 2px 3px #000; }
+/* le bandeau remplit la hauteur de sa fenêtre (le lanceur lui donne ~6 % de l'écran) ; sur le PC, avec ?fond, on simule cette hauteur */
+#b { position: fixed; left: 50%; top: 0; transform: translateX(-50%); height: 100vh; box-sizing: border-box; padding: 0 .55em;
+     display: flex; align-items: center; gap: .75em; white-space: nowrap; font-size: 58vh; line-height: 1;
+     background: rgba(12, 18, 30, .5); border-radius: 0 0 .4em .4em; opacity: .62; transition: opacity 1.2s; }
+body.fond #b { height: 6vh; font-size: 3.5vh; }
+#b.vif { opacity: 1; }
+#b span { -webkit-text-stroke: .14em #0c121e; paint-order: stroke fill; }
+#b .u { font-size: .62em; color: #cfd8e6; margin-left: .12em; }
+#effort { display: inline-flex; align-items: flex-end; gap: .12em; height: .78em; margin-right: .35em; }
+#effort i { display: block; width: .2em; border-radius: .05em; background: rgba(255,255,255,.22); }
+#effort i.on { background: #F8C838; }
+#fleche { display: inline-block; min-width: .7em; }
+#fleche.haut { color: #FF9A8A; } #fleche.bas { color: #8CE0A0; }
+#msg { color: #F8F8E8; }
+#msg:empty { display: none; }
+#essai { position: fixed; right: 1vw; bottom: 1vh; display: flex; gap: .6vw; }
+#essai button { font: inherit; font-size: 3vh; padding: .1em .6em; border-radius: 10px 4px; border: 2px solid #484838; background: #F8F8E8; color: #383828; }
+#essai[hidden] { display: none; }
+</style>
+<body>
+<div id="b">
+  <span id="vTemps">0:00</span>
+  <span><span id="vVit">0,0</span><span class="u">km/h</span></span>
+  <span><span id="vCad">0</span><span class="u">tr/min</span></span>
+  <span><span id="effort"></span><span id="vW">0</span><span class="u">W</span><span id="fleche"></span></span>
+  <span id="msg"></span>
+</div>
+<div id="essai" hidden><button data-c="0">Arrêt</button><button data-c="60">60 tr/min</button><button data-c="80">80 tr/min</button><button data-c="100">100 tr/min</button><button id="bFin">Fin</button></div>
+<script>
+"use strict";
+const PARAMS = new URLSearchParams(location.search), DEMO = PARAMS.has("demo");
+if (PARAMS.has("fond")) document.body.classList.add("fond");
+const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const nombre = (x, d = 0) => x.toLocaleString("fr-FR", {minimumFractionDigits: d, maximumFractionDigits: d});
+const chrono = t => { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0"); };
+const ANDROID = window.Android || null;   // l'interface du lanceur (Serie.java) : fini()
+const lire = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+/* ================= l'effort : choisi au lancement, puis des vagues douces ================= */
+// Les watts visés au cœur de la séance (à régler d'après les sorties de Kiki ; la référence de Pathetico à vélo est 120 W)
+const EFFORTS = {tranquille: {w: 85, nom: "Tranquille"}, normal: {w: 115, nom: "Normal"}, costaud: {w: 150, nom: "Costaud"}};
+const EFFORT = EFFORTS[PARAMS.get("effort")] ? PARAMS.get("effort") : "normal", BASE = EFFORTS[EFFORT].w;
+const VITE = DEMO ? Math.max(1, +PARAMS.get("vite") || 1) : 1;   // essai : le programme plus vite
+/* Le programme, en minutes pédalées : 4 min d'échauffement (65 % → 100 %), puis des vagues de 10 min qui se répètent jusqu'à la fin de
+   l'épisode : 4 min à 100 %, 3 min un peu plus dur (115 %), 3 min de récupération (88 %). Chaque changement se fait en douceur sur 30 s. */
+const VAGUE = [[4, 1], [3, 1.15], [3, .88]], ECHAUFFEMENT = 4, FONDU = .5;
+function palier(m) {   // le niveau « en marches » à la minute m
+  if (m < ECHAUFFEMENT) return null;
+  let u = (m - ECHAUFFEMENT) % 10;
+  for (const [d, f] of VAGUE) { if (u < d) return f; u -= d; }
+  return VAGUE[VAGUE.length - 1][1];
+}
+function facteur(m) {
+  if (m < ECHAUFFEMENT) return .65 + .35 * m / ECHAUFFEMENT;
+  const a = palier(m), avant = palier(m - FONDU);   // les marches lissées : on va de la marche d'il y a 30 s à celle d'aujourd'hui
+  if (avant === null || avant === a) return a;
+  let u = (m - ECHAUFFEMENT) % 10, debut = 0;   // depuis combien de temps la marche a changé
+  for (const [d] of VAGUE) { if (u < debut + d) break; debut += d; }
+  const w = clamp((u - debut) / FONDU, 0, 1);
+  return avant + (a - avant) * w * w * (3 - 2 * w);
+}
+const barres = f => clamp(Math.round(1 + (f - .65) / .125), 1, 5);   // 65 % = 1 barre, 115 % = 5
+
+/* ================= le vélo : le câble de l'écran du vélo (comme la Red Zone et Pathetico, riviere/jeu/cable.js) ================= */
+const tableNiveau = n => .040 + .00482 * n;   // watts = table(niveau) × cadence^1,75 (mesuré au banc d'essai)
+const MASSE = 85, force = v => MASSE * 9.81 * .005 + .5 * 1.2 * .32 * v * v;   // un vélo de route sur le plat
+const V = {s: 0, v: 0, pw: 0, cadL: 0, t: 0, actif: 0, cadSomme: 0, coeur: 0, debut: null, dernier: null, toursFin: 0, lance: false};
+const CABLE = {es: null, vu: 0, tours: null, tTour: 0, periode: null, arret: true, cad: 0, pilote: false, seance: false, niveau: 1, accepte: null, enCours: false, prochain: 0, dernier: -1e9, hist: []};
+let FAUX = DEMO || PARAMS.has("faux") ? +(PARAMS.get("faux") || 80) : 0;
+function cadence() {
+  if (DEMO || PARAMS.has("faux")) return FAUX;
+  if (!(CABLE.vu && performance.now() - CABLE.vu < 2500) || CABLE.arret) return 0;
+  return CABLE.cad > 15 ? CABLE.cad : CABLE.periode ? 60 / CABLE.periode : 50;
+}
+function trameD1(m) {   // la même lecture que la Red Zone : le vélo répète ses chiffres quelques secondes après l'arrêt, les tours disent la vérité
+  const ici = performance.now(), intervalle = ici - CABLE.vu;
+  if (intervalle >= 2500) { CABLE.tours = null; CABLE.periode = null; CABLE.hist = []; CABLE.arret = true; }
+  CABLE.vu = ici; if (m.cad !== undefined) CABLE.cad = m.cad; if (m.coeur > 0) V.coeur = m.coeur;
+  if (CABLE.tours === null) { CABLE.tours = m.tours; CABLE.tTour = ici; return; }
+  const dn = m.tours - CABLE.tours;
+  if (dn < 0 || dn > 20) { CABLE.tours = m.tours; CABLE.tTour = ici; CABLE.periode = null; CABLE.hist = []; CABLE.arret = true; return; }
+  if (dn > 0) {
+    V.toursFin += dn;
+    CABLE.hist.push([ici, m.tours]); while (CABLE.hist.length > 5) CABLE.hist.shift();
+    const a = CABLE.hist[0], b = CABLE.hist[CABLE.hist.length - 1];
+    if (!CABLE.arret && b[1] > a[1]) { const per = (b[0] - a[0]) / 1000 / (b[1] - a[1]); if (per > .2 && per < 5) CABLE.periode = per; }
+    CABLE.tours = m.tours; CABLE.tTour = ici;
+    if (CABLE.arret) { CABLE.arret = false; CABLE.periode = null; CABLE.hist = [[ici, m.tours]]; }
+    return;
+  }
+  const d = (ici - CABLE.tTour) / 1000, seuil = Math.max(1.2, 1.5 * (CABLE.periode || 1), CABLE.cad > 0 ? 1.5 * 60 / CABLE.cad : 0);
+  if (!CABLE.arret && (m.cad === 0 || (CABLE.cad >= 65 && intervalle / 1000 >= 60 / CABLE.cad + .05) || d > seuil)) CABLE.arret = true;
+}
+function brancherCable() {
+  if (FAUX || CABLE.es || typeof EventSource === "undefined") return;
+  const es = CABLE.es = new EventSource("http://127.0.0.1:8781/flux");
+  es.onopen = () => { CABLE.ouvert = true; };   // branché : le vélo ne dit rien tant qu'on ne pédale pas, ce n'est pas une panne
+  es.onerror = () => { CABLE.ouvert = false; CABLE.pilote = false; CABLE.accepte = null; if (es.readyState === 2) { es.close(); CABLE.es = null; setTimeout(brancherCable, 3000); } };
+  es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m.k === "pilote") { CABLE.pilote = m.version === 1 || m.version === 2; CABLE.seance = m.version === 2; }
+    else if (m.k === "d1") trameD1(m);
+    else if (m.k === "d2" && m.niv >= 1 && m.niv <= 32 && !CABLE.enCours) CABLE.niveau = m.niv; };   // le niveau que le vélo dit avoir pris
+  // les boutons + et − du guidon (« e8 ») sont laissés libres pour plus tard
+}
+setInterval(() => { if (CABLE.seance && CABLE.pilote && !FAUX) fetch("http://127.0.0.1:8781/seance", {method: "POST"}).catch(() => {}); }, 1500);   // garde la séance du câble ouverte
+/* Tenir les watts voulus : le niveau qui les donne à ta cadence. La cadence prise en compte est lissée sur ~8 s et bornée entre 55 et
+   95 tr/min : si tu ralentis beaucoup, l'effort baisse avec toi au lieu de devenir un mur ; au-delà de 95, tu peux forcer plus. */
+async function envoyerNiveau(watts, cadRef) {
+  const c = CABLE, ici = performance.now();
+  const demande = clamp(1 + (watts / Math.pow(cadRef, 1.75) - tableNiveau(1)) / (tableNiveau(2) - tableNiveau(1)), 1, 32);
+  if (Math.abs(demande - c.niveau) < .65) return;
+  const niveau = clamp(Math.round(demande), c.niveau - 2, c.niveau + 2);   // jamais plus de 2 crans d'un coup
+  if (FAUX) { c.niveau = niveau; return; }
+  if (!c.pilote || c.enCours || ici < c.prochain || (niveau === c.accepte && ici - c.dernier < 1800)) return;
+  c.enCours = true; const ctl = new AbortController(), minuteur = setTimeout(() => ctl.abort(), 1800); let rate = false;
+  try { const r = await fetch("http://127.0.0.1:8781/niveau/" + niveau, {method: "POST", signal: ctl.signal}); if (r.status !== 204) throw Error(r.status); c.niveau = c.accepte = niveau; c.dernier = performance.now(); }
+  catch (e) { rate = true; } finally { clearTimeout(minuteur); c.prochain = performance.now() + (rate ? 1500 : 1200); c.enCours = false; }   // une seconde au moins entre deux ordres
+}
+const minutes = () => V.actif * VITE / 60;   // le programme avance quand tu pédales
+function velo(dt) {
+  const cad = cadence(), pedale = cad > 15;
+  if (pedale && !V.lance) { V.lance = true; V.debut = Date.now(); }
+  if (pedale) V.cadL = V.cadL < 15 ? cad : V.cadL + (cad - V.cadL) * clamp(dt / 8, 0, 1);   // à l'arrêt, on garde la dernière : la reprise part au bon niveau
+  const watts = pedale ? tableNiveau(CABLE.niveau) * Math.pow(cad, 1.75) : 0;
+  V.pw += (watts - V.pw) * clamp(dt / 1.5, 0, 1);
+  // la vitesse : la puissance contre l'air et le roulement, sur le plat ; à l'arrêt de pédalage, ça ralentit franchement (un vélo d'appartement)
+  V.v = clamp(V.v + ((pedale ? V.pw / Math.max(V.v, 1.5) : -20) - force(V.v)) / MASSE * dt, 0, 22);
+  V.s += V.v * dt;
+  if (V.lance) { V.t += dt; if (pedale) { V.actif += dt; V.cadSomme += cad * dt; V.dernier = Date.now(); } }
+  if (pedale) envoyerNiveau(BASE * facteur(minutes()), clamp(V.cadL, 55, 95));
+  if (FAUX) V.toursFin += cad / 60 * dt;
+}
+
+/* ================= le bandeau ================= */
+let vifJusque = 0, msgJusque = 0;
+function message(t, s = 6) { $("msg").textContent = t; msgJusque = performance.now() + s * 1000; vifJusque = Math.max(vifJusque, msgJusque); }
+function afficher() {
+  const cad = cadence(), m = minutes(), f = facteur(m), ici = performance.now();
+  $("vTemps").textContent = chrono(V.actif); $("vVit").textContent = nombre(V.v * 3.6, 1); $("vCad").textContent = Math.round(cad);
+  $("vW").textContent = Math.round(cad > 15 ? V.pw : 0);
+  const n = barres(f); $("effort").innerHTML = [1, 2, 3, 4, 5].map(k => `<i class="${k <= n ? "on" : ""}" style="height:${30 + 17.5 * k}%"></i>`).join("");
+  // 15 s avant un changement : une flèche, et le bandeau se montre un peu plus
+  const ensuite = facteur(m + 15 * VITE / 60) - f, fl = $("fleche");
+  const bientot = V.lance && cad > 15 && m >= ECHAUFFEMENT - 15 * VITE / 60 && Math.abs(ensuite) > .03;
+  fl.textContent = bientot ? (ensuite > 0 ? "▲" : "▼") : ""; fl.className = bientot ? (ensuite > 0 ? "haut" : "bas") : "";
+  if (bientot) vifJusque = Math.max(vifJusque, ici + 1000);
+  if (msgJusque && ici > msgJusque) { $("msg").textContent = ""; msgJusque = 0; }
+  if (!V.lance && !msgJusque) $("msg").textContent = FAUX || CABLE.ouvert || (CABLE.vu && ici - CABLE.vu < 4000) ? EFFORTS[EFFORT].nom + " · pédale pour commencer" : "J'attends le câble du vélo…";
+  if (V.lance && !msgJusque && cad <= 15) $("msg").textContent = "en pause";
+  else if (V.lance && !msgJusque && $("msg").textContent === "en pause") $("msg").textContent = "";
+  $("b").classList.toggle("vif", ici < vifJusque || !V.lance);
+}
+
+/* ================= la séance : enregistrée comme une sortie à vélo dans Pathetico (comme la Red Zone) ================= */
+function dateLocale(ms) {
+  const d = new Date(ms), o = -d.getTimezoneOffset(), z = n => String(Math.floor(Math.abs(n))).padStart(2, "0");
+  return new Date(ms + o * 60000).toISOString().slice(0, 19) + (o < 0 ? "-" : "+") + z(o / 60) + ":" + z(o % 60);
+}
+function seance() {
+  if (!V.debut || V.actif < 60) return null;
+  // la durée qui compte = le temps pédalé (une pause pour regarder la fin de l'épisode ne gonfle jamais les minutes de vélo de Poké Fit)
+  const duree = Math.round(V.actif), fin = Math.max(V.dernier || V.debut, V.debut + duree * 1000);
+  return {seance: {id: "serie-" + V.debut.toString(36), version: 1, machine: "velo", source: "capteur", debut: dateLocale(V.debut), fin: dateLocale(fin),
+    duree_s: duree, actif_s: duree, coups: Math.round(V.toursFin), cadence: V.actif ? Math.round(V.cadSomme / V.actif * 10) / 10 : 0,
+    capteur: V.coeur > 0 ? {coeur_moyen: V.coeur} : {}, estime: {distance: Math.round(V.s)}, saisi: {}, jeu: {mode: "serie", effort: EFFORT, dist: Math.round(V.s), tours: 0}}};
+}
+setInterval(() => { const s = seance(); if (s && !DEMO) ecrire("serie_encours", s); }, 10000);   // une copie, si l'écran s'éteint en route
+async function envoyer(liste) {
+  const r = await fetch("/api/seance", {method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json"}, body: JSON.stringify(liste)});
+  const ack = r.ok && await r.json();
+  if (!ack || !Array.isArray(ack.ids) || !liste.every(x => ack.ids.includes(x.seance.id))) throw Error("non confirmé");
+}
+let finie = false;
+async function finir() {
+  if (finie) return; finie = true;
+  const s = seance();
+  if (s && !DEMO) {
+    message("j'enregistre ta sortie…", 30);
+    try { await envoyer([s]); localStorage.removeItem("serie_encours"); message("✓ sortie enregistrée · " + chrono(V.actif) + " · " + nombre(V.s / 1000, 1) + " km", 30); }
+    catch (e) { message("pas envoyée : elle partira à ta prochaine séance", 30); }
+    await new Promise(r => setTimeout(r, 2500));
+  } else if (!s) { message(DEMO ? "essai : rien d'enregistré" : "moins d'une minute : rien d'enregistré", 30); await new Promise(r => setTimeout(r, 1800)); }
+  if (ANDROID && ANDROID.fini) ANDROID.fini();
+}
+(async () => { const reste = lire("serie_encours", null); if (reste && !DEMO) try { await envoyer([reste]); localStorage.removeItem("serie_encours"); } catch (e) {} })();   // une sortie restée en route
+// 10 min sans pédaler : la sortie s'enregistre toute seule et le bandeau s'en va (la vidéo continue)
+setInterval(() => { if (V.lance && !finie && V.dernier && Date.now() - V.dernier > 10 * 60e3) finir(); }, 15000);
+window.SERIE = {finir};   // appelé par le lanceur (Serie.java)
+
+/* ================= l'essai sur le PC ================= */
+if (DEMO || PARAMS.has("essai")) {
+  $("essai").hidden = false;
+  $("essai").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.c !== undefined) FAUX = +b.dataset.c; else if (b.id === "bFin") finir(); });
+}
+
+/* ================= la boucle (le bandeau n'a besoin que de 4 images par seconde : il laisse la machine à la vidéo) ================= */
+let avant = performance.now();
+setInterval(() => { const ici = performance.now(), dt = Math.min(1, (ici - avant) / 1000); avant = ici; velo(dt); afficher(); }, 250);
+brancherCable();
+</script>
+</body></html>

@@ -134,8 +134,28 @@ public class Lanceur extends Activity {
             catch (ActivityNotFoundException e) { message.setText("Autorise Menu perso à apparaître par-dessus les autres applications dans les réglages Android."); }
             return;
         }
-        Intent bandeau = new Intent(this, Bandeau.class);
-        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(bandeau); else startService(bandeau);
+        serieDemandee = android.os.SystemClock.elapsedRealtime();
+        if (Serie.actif) { lancerSerie(null, null); lancerLecteur(i); return; }   // une séance en cours : on change seulement de lecteur
+        final String[] cles = {"tranquille", "normal", "costaud", null};
+        new android.app.AlertDialog.Builder(this).setTitle("Ta séance")
+            .setItems(new String[]{"Tranquille", "Normal", "Costaud", "Juste regarder, sans pédaler"}, (dlg, n) -> {
+                serieDemandee = android.os.SystemClock.elapsedRealtime();
+                if (cles[n] != null) lancerSerie(cles[n], null);
+                lancerLecteur(i);
+            }).show();
+    }
+
+    /* (9/12, Kiki) vélo + série : le bandeau du haut (Serie.java) ; l'effort est choisi une fois au lancement, la résistance suit toute seule.
+       L'ancienne pastille (Bandeau.java, réglage à la main) n'est plus lancée ; ses séances restent dans l'historique. */
+    private long serieDemandee;   // le menu repasse un instant devant après un lien : il ne recache pas ce qu'on vient de montrer
+    private void lancerSerie(String effort, String essai) {
+        stopService(new Intent(this, Bandeau.class));   // un seul pilote du câble à la fois
+        Intent s = new Intent(this, Serie.class).putExtra(Serie.ACTION, Serie.MONTRER);
+        if (effort != null) s.putExtra(Serie.EFFORT, effort);
+        if (essai != null) s.putExtra("adresse", essai);
+        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(s); else startService(s);
+    }
+    private void lancerLecteur(Intent i) {
         try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         catch (ActivityNotFoundException e) { message.setText("Ce lecteur est indisponible."); }
     }
@@ -200,6 +220,7 @@ public class Lanceur extends Activity {
 
     @Override protected void onResume() {
         super.onResume(); modeVelo(true, null); majNba();
+        if (Serie.actif && android.os.SystemClock.elapsedRealtime() - serieDemandee > 3000) startService(new Intent(this, Serie.class).putExtra(Serie.ACTION, Serie.CACHER));   // la séance continue
         if (RedZone.actif && android.os.SystemClock.elapsedRealtime() - redZoneDemandee > 3000) startService(new Intent(this, RedZone.class).putExtra(RedZone.ACTION, RedZone.CACHER));   // le menu devant : la Red Zone se cache (la séance continue)
     }
 
@@ -238,6 +259,7 @@ public class Lanceur extends Activity {
     private void redZone(String essai) {
         redZoneDemandee = android.os.SystemClock.elapsedRealtime();
         if (Bandeau.enSeance) { message.setText("Termine la séance vidéo depuis la pastille avant la Red Zone."); return; }
+        if (Serie.actif) { message.setText(FIN_SERIE); return; }
         if (NbaNuit.actif) { message.setText("Termine d'abord le résumé NBA : tuile Résumé NBA, puis « ■ Fin »."); return; }
         if (android.os.Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
             message.setText("Autorise d'abord Menu perso à apparaître par-dessus les autres applications.");
@@ -293,7 +315,9 @@ public class Lanceur extends Activity {
         }
     }
 
+    static final String FIN_SERIE = "Termine d'abord ta séance vélo + vidéo : le petit ■ en haut à droite de la vidéo, deux touchers.";
     private boolean quitterModeVideo() {
+        if (Serie.actif) { message.setText(FIN_SERIE); return false; }
         if (Bandeau.enSeance) { message.setText("Termine la séance vidéo depuis la pastille avant de changer de mode."); return false; }
         if (NbaNuit.actif) { message.setText("Termine d'abord le résumé NBA : tuile Résumé NBA, puis « ■ Fin »."); return false; }
         if (RedZone.actif) { message.setText("Termine d'abord la Red Zone : tuile Red Zone NFL, puis « ■ Fin »."); return false; }
@@ -317,6 +341,16 @@ public class Lanceur extends Activity {
         if ("redzone".equals(u.getHost())) {   // la tuile Red Zone NFL, ou un essai depuis le PC (?adresse=http://localhost:8780/redzone/?demo=1)
             setIntent(new Intent()); String essai = u.getQueryParameter("adresse");
             redZone(essai != null && essai.startsWith("http://localhost:") ? essai : null); return;
+        }
+        if ("serie".equals(u.getHost())) {   // essai depuis le PC : pathetico-velo://serie?effort=normal&app=org.xbmc.kodi&adresse=http://localhost:8780/serie/
+            setIntent(new Intent()); String essai = u.getQueryParameter("adresse"), app = u.getQueryParameter("app");
+            serieDemandee = android.os.SystemClock.elapsedRealtime();
+            if (!Serie.actif) lancerSerie(u.getQueryParameter("effort") == null ? "normal" : u.getQueryParameter("effort"), essai != null && essai.startsWith("http://localhost:") ? essai : null);
+            else lancerSerie(null, null);
+            Intent lecteur = app == null ? null : getPackageManager().getLaunchIntentForPackage(app);
+            if (lecteur == null && app != null) lecteur = getPackageManager().getLeanbackLaunchIntentForPackage(app);
+            if (lecteur != null) lancerLecteur(lecteur);
+            return;
         }
         if ("nba".equals(u.getHost())) {   // essai depuis le PC : pathetico-velo://nba?nuit=20261206&adresse=http://localhost:8780/nba/
             setIntent(new Intent()); String essai = u.getQueryParameter("adresse");
