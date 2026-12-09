@@ -61,7 +61,7 @@ public class Lanceur extends Activity {
         tuile(outils,"Historique",0xff34434f,v->historique());
         tuile(outils,"Autres applis",0xff34434f,v->choisirVideo());
         LinearLayout reglages=rangee(tout);
-        tuile(reglages,"Tester le vélo",0xff34434f,v->{if(quitterModeVideo()) chrome(PATHETICO+"&test_velo=1");});
+        tuile(reglages,"Tester le vélo",0xff34434f,v->{if(quitterModeVideo()) pleinEcran(PATHETICO+"&test_velo=1&menu_perso=1");});   // (9/12, Kiki) dans la fenêtre plein écran du jeu : plus un nouvel onglet de Chrome à chaque fois
         tuile(reglages,"Menu d’origine",0xff34434f,v->menuOrigine());
         if (!(this instanceof Accueil)) tuile(rangee(tout),"Retour",0xff34434f,v->finish());
         message = new TextView(this);
@@ -398,7 +398,7 @@ public class Lanceur extends Activity {
        tâche (avant : dans celle du menu, et la touche accueil la fermait), après avoir fermé l'autre jeu resté derrière */
     private void pleinEcran(final String adresse) {
         if (chromeConnection != null) return;
-        getSharedPreferences("jeu", MODE_PRIVATE).edit().putString("jeu", adresse.startsWith(PATHETICO) ? "pathetico" : "autre").apply();
+        getSharedPreferences("jeu", MODE_PRIVATE).edit().putString("jeu", adresse.startsWith(PATHETICO) && !adresse.contains("test_velo") ? "pathetico" : "autre").apply();   // (le test du vélo n'est pas une partie : la tuile Pathetico ne le ramène pas)
         new Thread(() -> { Pip.fermerJeux(); runOnUiThread(() -> ouvrirPleinEcran(adresse)); }, "fermer-jeu").start();
     }
     private void ouvrirPleinEcran(final String adresse) {
