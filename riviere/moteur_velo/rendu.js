@@ -43,7 +43,7 @@ const VISION = {b0: B0, b1: B1};   // jusqu'où on voit : jeu.js la réduit si l
 const COMMUNS = {uBrume: {value: new THREE.Vector3(...BRUME)}, uB0: {value: B0}, uB1: {value: B1}, uSombre: {value: 1}, uT: {value: 0}, uTeinte: {value: new THREE.Vector3(1, 1, 1)},
   uNuit: {value: 0}, uPluie: {value: 0}, uNeige: {value: 0}, uLueur: {value: new THREE.Vector3(1, .92, .6)},
   uSolB: {value: SOLEIL}, uLueurB: {value: new THREE.Vector3(...CUIT.soleil)}, uLK: {value: GA ? GA.lueur : 0},
-  ...(GA && GA.etal ? {uEG: {value: new THREE.Vector3(...GA.etal.gain)}, uEL: {value: new THREE.Vector3(...GA.etal.lift)}, uEO: {value: new THREE.Vector3(...GA.etal.ombre)}, uELu: {value: new THREE.Vector3(...GA.etal.lumiere)}, uESat: {value: GA.etal.sat}, uVig: {value: ["0", "voile"].includes(PARAMS.get("vig")) ? 0 : GA.etal.vig}, uVR: {value: new THREE.Vector2(1, 1)}} : {})};   // (grand air) la brume dorée du côté du soleil : BRUME_DIR_GLSL
+  ...(GA && GA.etal ? {uEG: {value: new THREE.Vector3(...GA.etal.gain)}, uEL: {value: new THREE.Vector3(...GA.etal.lift)}, uEO: {value: new THREE.Vector3(...GA.etal.ombre)}, uELu: {value: new THREE.Vector3(...GA.etal.lumiere)}, uESat: {value: GA.etal.sat}, uVig: {value: ["0", "voile"].includes(PARAMS.get("vig")) || (CUIT.actif && (PARAMS.get("da") || "cel") === "cel" && !PARAMS.get("vig")) ? 0 : GA.etal.vig}, uVR: {value: new THREE.Vector2(1, 1)}} : {})};   // (grand air) la brume dorée du côté du soleil : BRUME_DIR_GLSL
 /* (grand air) la couleur de la brume dans une direction : dorée vers le soleil (comme brumer() de la scène d'essai) */
 const BRUME_DIR_GLSL = "vec3 brumeDir(vec3 d) { float g = pow(max(dot(normalize(d), uSolB), 0.), 5.) * uLK; return mix(uBrume, uLueurB, min(g, 1.)); }";
 /* (8/12, phase 1, étape 4) L'ÉTALONNAGE de la scène d'essai (saturation, gain, noirs, teinte des ombres et des lumières), SANS PASSE À PART : sur le vélo,
@@ -51,9 +51,15 @@ const BRUME_DIR_GLSL = "vec3 brumeDir(vec3 d) { float g = pow(max(dot(normalize(
    appliquée dans chaque matériau : au sommet pour le monde cuit (cuisson.js), au pixel pour le ciel, l'eau, le coureur et le reste (etalGATout : le shader
    enveloppé une fois, avant qu'il serve) ; ce qui s'ajoute à la lumière (halos, éclat) n'est pas touché. Le vignetage : un voile posé sur l'écran, qui
    multiplie (pas d'image à relire). ?etal=0 : sans. */
-const ETAL_GA_GLSL = GA && GA.etal ? `uniform vec3 uEG, uEL, uEO, uELu; uniform float uESat;
+/* (9/12, au soir) LES COULEURS DE L'IMAGE CIBLE (cel shading, par défaut sur la page du vélo ; ?da= autre chose : sans) : une correction ajustée
+   par moindres carrés (polynôme du second degré par couleur) entre nos trois captures et leurs versions redessinées par ChatGPT
+   (riviere/outils/planches/monde-cible-*) : l'herbe vert sauge, le chemin ocre, les arbres plus doux, les sombres relevés ; appliquée après
+   l'étalonnage, au sommet pour le monde (presque rien à calculer), pas sur le cycliste (ses vraies couleurs), ni le ciel (réglé à la main) */
+const DA_CEL_R = CUIT.actif && (PARAMS.get("da") || "cel") === "cel" && PARAMS.get("cel_couleurs") !== "0";
+const CEL_T_GLSL = "vec3 celT(vec3 c) { return clamp(vec3(-0.090,-0.056,-0.032) + mat3(vec3(0.328,-0.628,-0.801), vec3(1.991,2.366,1.251), vec3(0.079,0.275,1.175)) * c + mat3(vec3(-0.164,-0.361,-0.071), vec3(-1.735,-1.948,-0.616), vec3(0.498,0.224,-0.139)) * (c * c) + mat3(vec3(1.194,1.762,0.483), vec3(0.641,0.952,1.651), vec3(-2.266,-1.941,-2.098)) * vec3(c.r * c.g, c.r * c.b, c.g * c.b), 0., 1.); }";
+const ETAL_GA_GLSL = GA && GA.etal ? `uniform vec3 uEG, uEL, uEO, uELu; uniform float uESat; ${DA_CEL_R ? CEL_T_GLSL : ""}
   vec3 etalGA(vec3 c) { float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, uESat); c = c * uEG + uEL * (1. - c);
-    return c + uEO * (1. - smoothstep(0., .55, l)) + uELu * smoothstep(.45, 1., l); }` : "vec3 etalGA(vec3 c) { return c; }";
+    c = c + uEO * (1. - smoothstep(0., .55, l)) + uELu * smoothstep(.45, 1., l); return ${DA_CEL_R ? "celT(c)" : "c"}; }` : "vec3 etalGA(vec3 c) { return c; }";
 /* la même formule en JS, pour ce qui s'étalonne une fois pour toutes (les couleurs du ciel, ses nuages : rien à calculer par pixel) ; E = GA.etal */
 function etalPx(c, E, o) { o = o || c; const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const l = .2126 * c[0] + .7152 * c[1] + .0722 * c[2], so = 1 - sst(0, .55, l), lu = sst(.45, 1, l);

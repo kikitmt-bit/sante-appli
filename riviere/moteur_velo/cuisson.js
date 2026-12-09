@@ -141,17 +141,18 @@ const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 u
     float sh = vSh;
     if (vP > 0. && vE > 0.) { vec2 i = floor(vG), f = vG - i, d = uOg.zy, c = (i.yx + .5) * d;
       float s = mix(mix(dans(c), dans(c + vec2(d.x, 0.)), f.y), mix(dans(c + vec2(0., d.y)), dans(c + d), f.y), f.x);
-      sh = mix(sh, 1. - s, vP); }
+      sh = mix(sh, 1. - s, vP);
+      ${DA_CEL ? "sh = mix(sh, clamp((sh - .5) / max(fwidth(sh), 1e-3) + .5, 0., 1.), vP);   /* (cel) près de la caméra, l'ombre portée franche, son bord lissé sur un pixel (au loin, l'ombre au sommet reste douce : franche, elle suivait les grands triangles) */" : ""} }
     vec3 c = mix(vO, vS, sh);
   #ifdef SOL
     c = solAplats(c);
   #endif
     gl_FragColor = vec4(c * vigGA(), 1.); }`;
-const MAT_CUIT = new THREE.ShaderMaterial({side: THREE.DoubleSide, uniforms: CUIT_U, vertexShader: CUIT_VS, fragmentShader: CUIT_FS});
+const MAT_CUIT = new THREE.ShaderMaterial({side: THREE.DoubleSide, extensions: {derivatives: true}, uniforms: CUIT_U, vertexShader: CUIT_VS, fragmentShader: CUIT_FS});
 const MAT_CUIT_PEINT = Object.assign(MAT_CUIT.clone(), {uniforms: CUIT_U, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6});   // la peinture au sol, posée sur la chaussée (comme MAT_ZONE_PEINT)
 /* le bord irrégulier d'un chemin de terre ou d'une bande d'herbe : chaque sommet porte sa distance au bord (aBord, ondulée par un hasard
    doux), mêlée d'un coin à l'autre, et le pixel au-delà ne se dessine pas : un bord qui ondule, jamais en dents de scie */
-const MAT_CUIT_BORD = new THREE.ShaderMaterial({side: THREE.DoubleSide, defines: {BORD: ""}, uniforms: CUIT_U, vertexShader: CUIT_VS, fragmentShader: CUIT_FS});
+const MAT_CUIT_BORD = new THREE.ShaderMaterial({side: THREE.DoubleSide, defines: {BORD: ""}, extensions: {derivatives: true}, uniforms: CUIT_U, vertexShader: CUIT_VS, fragmentShader: CUIT_FS});
 const MAT_CUIT_PEINT_BORD = Object.assign(MAT_CUIT_BORD.clone(), {uniforms: CUIT_U, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6});
 const MAT_CUIT_SOL = SOL_APLATS ? new THREE.ShaderMaterial({side: THREE.DoubleSide, defines: {SOL: ""}, extensions: {derivatives: true}, uniforms: CUIT_U, vertexShader: CUIT_VS, fragmentShader: CUIT_FS}) : MAT_CUIT;
 const MAT_CUIT_SOL_BORD = SOL_APLATS ? new THREE.ShaderMaterial({side: THREE.DoubleSide, defines: {SOL: "", BORD: ""}, extensions: {derivatives: true}, uniforms: CUIT_U, vertexShader: CUIT_VS, fragmentShader: CUIT_FS}) : MAT_CUIT_BORD;
