@@ -85,6 +85,8 @@ async function fabriquerCoureur() {
   scene.add(g);
   if (COUREUR.e) jeterCoureur(COUREUR.e);
   COUREUR.e = e; COUREUR.g = g; COUREUR.etat = "pret";
+  if (FANTOME_C.g) { scene.remove(FANTOME_C.g); FANTOME_C.g = null; }
+  prechaufferCoureur();
   if (NET.actif) herosAPart();   // (la couche du héros net : seulement s'il y a une passe du héros, sinon le monde ne le dessinerait plus)
   return e;
 }
@@ -223,19 +225,34 @@ function tacheCoureur(g) {
 /* le fantôme : une copie de ton coureur et de ton vélo (mêmes os, même pose à chaque image), en transparence, à la place du fantôme du vélo
    de Pathetico (cycliste.js : copierCycliste le place, 1,8 m à ta droite) */
 const FANTOME_C = {g: null, src: [], dst: [], e: null};
+/* (9/12, Kiki : des à-coups au premier tour, presque plus au second) la copie du fantôme, faite une fois ; et, dès que le coureur est prêt, le
+   coureur et son fantôme dessinés une fois dans une image de 4 × 4 pixels : leurs matériaux et leurs os partent à la carte graphique au
+   chargement, pas au passage de la ligne (121 à 153 ms de blocage sur le PC, bien plus sur le vélo) */
+function construireFantome() {
+  const F = FANTOME_C;
+  const teinte = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.88, .94, 1.), .7);"); };
+  const m1 = new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, opacity: .42, depthWrite: false}), m2 = m1.clone(); m2.skinning = true;
+  m1.onBeforeCompile = m2.onBeforeCompile = teinte; m2.customProgramCacheKey = () => "fantome-os";
+  F.g = THREE.SkeletonUtils.clone(COUREUR.g); F.g.name = "fantome-coureur"; F.e = COUREUR.e;
+  F.g.traverse(o => { if (o.isMesh) { o.material = o.isSkinnedMesh ? m2 : m1; o.frustumCulled = false; } });
+  F.src = []; F.dst = []; COUREUR.g.traverse(o => F.src.push(o)); F.g.traverse(o => F.dst.push(o));
+  scene.add(F.g);
+}
+function prechaufferCoureur() {
+  if (!COUREUR.g) return;
+  try { construireFantome(); } catch (e) { console.warn(e); return; }
+  const F = FANTOME_C, groupes = [COUREUR.g, F.g], etat = [], cible = new THREE.WebGLRenderTarget(4, 4), ancienne = renderer.getRenderTarget(), enfants = scene.children, au = scene.autoUpdate, masque = camera.layers.mask;
+  for (const g of groupes) g.traverse(o => { etat.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+  try { camera.layers.enableAll(); scene.children = groupes; scene.autoUpdate = true; renderer.setRenderTarget(cible); renderer.render(scene, camera); }
+  catch (e) { console.warn(e); }
+  finally { scene.children = enfants; scene.autoUpdate = au; camera.layers.mask = masque; renderer.setRenderTarget(ancienne); cible.dispose();
+    for (const [o, v, c] of etat) { o.visible = v; o.frustumCulled = c; } F.g.visible = false; }
+}
 function fantomeCoureur() {
   const G = typeof FANTOME_VELO !== "undefined" && FANTOME_VELO.g, F = FANTOME_C;
   if (F.e !== COUREUR.e && F.g) { scene.remove(F.g); F.g = null; }   // le vestiaire a refait le coureur : la copie aussi
   if (!G || !G.visible || !COUREUR.g || !COUREUR.g.visible) { if (F.g) F.g.visible = false; return; }
-  if (!F.g) {
-    const teinte = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.88, .94, 1.), .7);"); };
-    const m1 = new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, opacity: .42, depthWrite: false}), m2 = m1.clone(); m2.skinning = true;
-    m1.onBeforeCompile = m2.onBeforeCompile = teinte; m2.customProgramCacheKey = () => "fantome-os";
-    F.g = THREE.SkeletonUtils.clone(COUREUR.g); F.g.name = "fantome-coureur"; F.e = COUREUR.e;
-    F.g.traverse(o => { if (o.isMesh) { o.material = o.isSkinnedMesh ? m2 : m1; o.frustumCulled = false; } });
-    F.src = []; F.dst = []; COUREUR.g.traverse(o => F.src.push(o)); F.g.traverse(o => F.dst.push(o));
-    scene.add(F.g);
-  }
+  if (!F.g) construireFantome();
   for (let i = 1; i < F.src.length; i++) { const a = F.src[i], b = F.dst[i]; if (!b) continue; b.visible = a.visible && !a.userData.trait; b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale); }
   // (lot 2d) le fantôme a son propre niveau de détail (il peut être loin) : au-delà de 12 m, ni chaîne, ni câbles, ni dérailleurs, ni rayons
   // (le voile) ; au-delà de 30 m, la figurine allégée

@@ -441,28 +441,36 @@ function journalJambes(pente, p) {
     BT.figee ? 1 : 0, BT.nRep || 0, BT.distance === null ? "" : BT.distance, (BT.brutVelo || "").replace(/ /g, ""), d((J.pa || 0) * 100), r(J.pref), J.elan ? 1 : 0,
     // (1/12, étape 2) le câble à côté du Bluetooth : ses tours de pédale, sa cadence, arrêté ou non, l'âge de sa dernière trame (vide hors de l'écran du vélo)
     CABLE.tours === null ? "" : CABLE.tours, CABLE.tours === null ? "" : CABLE.cad, CABLE.tours === null ? "" : (CABLE.arret ? 1 : 0), CABLE.vu ? d((performance.now() - CABLE.vu) / 1000) : "", r(J.vise), c?.demande, c?.accepte, c?.confirme, c?.tConfirme != null ? r(performance.now() - c.tConfirme) : ""].join(";"));
+  { const st = J.st || (J.st = {vit: {}, eSom: 0, eN: 0, nMin: Infinity, nMax: -Infinity, rl: 0}), pc = r(J.pc), pw = r(BT.puissance || 0);   // (9/12) les totaux du rapport, tenus au fil de l'eau
+    st.vit[BT.braquet] = (st.vit[BT.braquet] || 0) + 1; if (J.engage) { st.eSom += Math.abs(pw - pc) / Math.max(pc, 60); st.eN++; }
+    if (BT.resistance > 0) { st.nMin = Math.min(st.nMin, BT.resistance); st.nMax = Math.max(st.nMax, BT.resistance); } if ((BT.cadence || 0) > 15 && J.accroche < .5) st.rl++; }
   if (J.lignes.length > 4000) J.lignes.shift();
   if (t % 30 === 0) ecrireReglage("riviere_velo_gain", Math.round(J.gain * 100) / 100);
-  if (t % 60 === 0 && J.lignes.length >= 20) try { localStorage.setItem("riviere_rapport_velo", rapportVelo()); } catch (e) {}   // une copie de secours
+  /* une copie de secours, chaque minute ; (9/12, Kiki : des à-coups au premier tour) dans un moment creux entre deux images, et sans plus relire
+     tout le journal (60 ms d'un bloc sur le PC la première fois, et de plus en plus long au fil de la séance) */
+  if (t % 60 === 0 && J.lignes.length >= 20) { const copier = () => { try { localStorage.setItem("riviere_rapport_velo", rapportVelo()); } catch (e) {} };
+    if (window.requestIdleCallback) requestIdleCallback(copier, {timeout: 20000}); else setTimeout(copier, 0); }
 }
 function pageEtMemoire() {   // (7/12) la page (téléchargée puis lue) et la mémoire de l'appareil, pour juger du poids de la page et des applis coupées
   const n = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null, m = performance.memory, Mo = x => Math.round(x / 1048576);
   return "Page : " + (n ? Math.round(n.responseEnd) + " ms pour la recevoir (" + Math.round((n.transferSize || 0) / 1024) + " Ko transférés), " + Math.round(n.domContentLoadedEventEnd) + " ms pour la lire" : "?")
     + " · menu à " + (CHANTIER.menuMs != null ? CHANTIER.menuMs + " ms" : "?") + " · mémoire JS " + (m ? Mo(m.usedJSHeapSize) + " / " + Mo(m.jsHeapSizeLimit) + " Mo" : "?") + (navigator.deviceMemory ? " · appareil ~" + navigator.deviceMemory + " Go" : "");
 }
+/* (9/12) la date du rapport écrite à la main : toLocaleString chargeait les règles de la langue la première fois (~45 ms d'un bloc sur le PC,
+   en pleine course, à la première minute) */
+function dateRapport() { const d = new Date(), z = n => String(n).padStart(2, "0"); return z(d.getDate()) + "/" + z(d.getMonth() + 1) + "/" + d.getFullYear() + " " + z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()); }
 function rapportVelo() {
-  const J = JAMBES, L = J.lignes.map(l => l.split(";").map(Number)); if (L.length < 20) return null;
-  const parVit = {}, eng = L.filter(l => l[13]); L.forEach(l => parVit[l[2]] = (parVit[l[2]] || 0) + 1);
-  const ecart = eng.length ? Math.round(eng.reduce((a, l) => a + Math.abs(l[7] - l[6]) / Math.max(l[6], 60), 0) / eng.length * 100) : 0;
-  const niv = L.map(l => l[9]).filter(x => x > 0);
-  return ["RAPPORT DU VÉLO (calibrage des vitesses) · " + new Date().toLocaleString("fr-FR"), "appareil : " + (BT.nom || "?") + " · circuit : " + NIVEAU.id + " · " + fmt(S.t),
+  const J = JAMBES; if (J.lignes.length < 20) return null;
+  const st = J.st || {vit: {}, eSom: 0, eN: 0, nMin: Infinity, nMax: -Infinity, rl: 0};   // (9/12) les totaux tenus par journalJambes : plus de relecture de tout le journal
+  const parVit = st.vit, ecart = st.eN ? Math.round(st.eSom / st.eN * 100) : 0, niv = st.nMax >= st.nMin ? [st.nMin, st.nMax] : [];
+  return ["RAPPORT DU VÉLO (calibrage des vitesses) · " + dateRapport(), "appareil : " + (BT.nom || "?") + " · circuit : " + NIVEAU.id + " · " + fmt(S.t),
     "masse " + (MACHINE.masse || 85) + " kg · dureté des pentes " + Math.round(BT.difficulte * 100) + " % · boîte " + BOITE.n + " vitesses de " + BOITE.min + " à " + BOITE.max + " m · gain appris " + J.gain.toFixed(2) + " · anticipation " + delaiResistance() + " s",
     "Départ : " + (Number.isFinite(CHANTIER.jouableMs) ? CHANTIER.jouableMs + " ms entre Jouer et la première image jouable" : "non mesuré") + " · construction : " + CHANTIER.ms + " ms · étapes : " + CHANTIER.etapes.map(([nom, ms]) => nom + " " + ms + " ms").join(", "),
     pageEtMemoire(),
     ...(CHANTIER.imagesDepart?.n ? ["Fluidité sur " + (CHANTIER.imagesDepart.ms / 1000).toFixed(1) + " s actives : " + CHANTIER.imagesDepart.n + " intervalles, " + CHANTIER.imagesDepart.lentes + " au-dessus de 50 ms, pire " + Math.round(CHANTIER.imagesDepart.max) + " ms."] : []),
     "temps par vitesse (s) : " + Object.keys(parVit).sort((a, b) => a - b).map(k => k + "=" + parVit[k]).join(" "),
     "ordres Bluetooth : " + STATS_ORDRES.envoyes + " envoyés, " + STATS_ORDRES.ok + " d'accord, " + STATS_ORDRES.refus + " refusés, " + STATS_ORDRES.sansReponse + " sans réponse, " + STATS_ORDRES.echecs + " ratés, " + STATS_ORDRES.relances + " relances (niveau coincé)",
-    (veloParCable() ? "écart watts estimés / visés (en pédalant) : " : "écart watts mesurés / visés (en pédalant) : ") + ecart + " % · roue libre en pédalant " + L.filter(l => l[1] > 15 && l[14] < .5).length + " s · niveau " + (niv.length ? Math.min(...niv) + " à " + Math.max(...niv) : "?"),
+    (veloParCable() ? "écart watts estimés / visés (en pédalant) : " : "écart watts mesurés / visés (en pédalant) : ") + ecart + " % · roue libre en pédalant " + st.rl + " s · niveau " + (niv.length ? Math.min(...niv) + " à " + Math.max(...niv) : "?"),
     "Charge cible avant lissage, watts_vises après lissage. En filaire, watts estimés et niveau issu du service. D2 = dernier niveau signalé par le vélo, avec son âge en ms (vide si absent).",
     "câble du vélo : " + etatCable() + " · arrêts (après le dernier tour) : " + (CABLE.arrets.length || CABLE.enCours ? CABLE.arrets.concat(CABLE.enCours || []).map(x => "câble " + x.cable.toFixed(1) + " / BT " + (x.bt === null ? "—" : x.bt.toFixed(1)) + " / 0 " + (x.zero === null ? "—" : x.zero.toFixed(1)) + " (" + x.cadAvant + " tr/min)").join(" · ") : "aucun"),
     "", "JOURNAL VÉLO (les 300 dernières lignes)", ...BT.journal, "", "t;cadence;vitesse;kmh;pente;pente_ressentie;watts_vises;watts;watts_lisses;niveau;pente_envoyee;pente_calculee;gain;engage;accroche;kmh_velo;arret_repere;repetitions;distance_velo;trame;pente_anticipee;effort_habituel;elan;cable_tours;cable_cadence;cable_arret;cable_age;charge_cible_W;cran_demande;cran_accepte_service;dernier_cran_D2;age_D2_ms", ...J.lignes].join("\n");
