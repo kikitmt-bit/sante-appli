@@ -1,9 +1,9 @@
 {
  "nom": "L'Allier",
  "note": "La feuille de style d'un pays (10/12) : toutes les couleurs et tous les réglages du monde en aplats (?monde=bd). Un autre pays = une autre feuille, sans toucher au moteur. Les couleurs sont avant la lumière (le soleil et l'ombre les éclairent ensuite). Une feuille peut hériter d'une autre (\"herite\") et ne changer que quelques lignes.",
- "chaussee": {"principale": [0.246, 0.303, 0.376], "petite": [0.355, 0.39, 0.43]},
+ "chaussee": {"note": "un seul goudron pour toutes les routes (Kiki, 10/12 : c'est la largeur, l'accotement et l'usure qui disent si une route est grande ou petite) ; il fonce ou s'éclaircit de 'derive' au plus, très lentement (sur environ 'derive_m' mètres) : invisible d'un coup d'œil, visible en comparant deux endroits loin l'un de l'autre", "couleur": [0.28, 0.32, 0.385], "derive": 0.045, "derive_m": 450},
  "accotement": {"principale": [0.56, 0.585, 0.60], "petite": [0.53, 0.55, 0.55]},
- "reprises": {"sombre": [0.40, 0.43, 0.47], "claire": [0.44, 0.47, 0.50]},
+ "reprises": {"note": "les plaques de goudron reprises : une tous les 'pas' mètres (au hasard entre les deux nombres), par genre de route", "sombre": [0.25, 0.287, 0.348], "claire": [0.325, 0.36, 0.415], "pas": {"principale": [180, 420], "petite": [6, 26]}},
  "terre": [[0.64, 0.50, 0.36], [0.61, 0.48, 0.35], [0.66, 0.51, 0.35], [0.60, 0.48, 0.36], [0.65, 0.52, 0.38], [0.62, 0.47, 0.33], [0.64, 0.51, 0.37]],
  "terre_mouillee": [0.50, 0.40, 0.30],
  "aires": {"foret": [[0.36, 0.42, 0.30], [0.38, 0.44, 0.31]], "ble": [[0.57, 0.59, 0.39], [0.55, 0.57, 0.37]]},
@@ -31,7 +31,6 @@
   "colline_de": 5,
   "colline_a": 16
  },
- "reprises_rares": true,
  "sol_loin": {"herbe": [0.55, 0.59, 0.40], "champ": [0.62, 0.66, 0.42]},
  "eau": {"fond": [0.31, 0.45, 0.57], "rides": [0.41, 0.55, 0.66]},
  "relief": {"vallons": 13},

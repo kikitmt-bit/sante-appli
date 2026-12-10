@@ -147,7 +147,8 @@ async function calculerSolZone(cede) {
   /* (9/12, le monde nu, étape 2) les plaques de goudron reprises : nombreuses sur une petite route, rares sur la principale ; trois sortes (un carré rapiécé,
      une longue bande au bord, une tranchée en travers), chacune de taille, de place, de forme et de ton tirés au sort : jamais deux pareilles, jamais à intervalle fixe */
   for (const v of V) { if (v.sol !== "chaussee" || !v.genre || v.t) continue; const R = hasard(9137 + v.k * 31), tire = (a, b) => a + (b - a) * R(), petite = v.genre === "petite", demiL = v.l / 2 - (petite ? .5 : .3);
-    for (let s = tire(2, 12); s < v.L - 3; s += petite ? tire(3, 16) : tire(25, 70)) { if (Z.noeuds.some(n => n.v.some(q => q.k === v.k && Math.abs(q.s - s) < 7))) continue;
+    const PAS = ST && ST.reprises.pas ? ST.reprises.pas[v.genre] || [25, 70] : petite ? [3, 16] : [25, 70];   // (10/12) l'écart d'une plaque à la suivante : la feuille de style du pays
+    for (let s = tire(2, PAS[0] + 10); s < v.L - 3; s += tire(PAS[0], PAS[1])) { if (Z.noeuds.some(n => n.v.some(q => q.k === v.k && Math.abs(q.s - s) < 7))) continue;
       const g = R(), sorte = g < .6 ? 0 : g < .85 ? 1 : 2; let L, W, u;
       if (sorte === 0) { L = tire(.7, 3.6); W = tire(.5, Math.min(2.2, demiL)); u = tire(-demiL + W / 2, demiL - W / 2); }
       else if (sorte === 1) { L = tire(4, 13); W = tire(.35, .8); u = (R() < .5 ? -1 : 1) * (demiL - W / 2 - tire(0, .25)); }
@@ -186,7 +187,7 @@ function paquetsSolZone({lots, HB, HL}, longue) {
   lots.forEach((groupe, q) => {
     for (const m of groupe.values()) parties[0].push({
       nom: q === 2 ? "plan-loin" : q === 3 ? "plan-mur" : "plan",
-      mat: q === 1 ? 1 : 0, distance: longue && q < 2 ? (q ? 100 : 135) : 0,
+      mat: q === 1 ? 1 : 0, distance: longue && q < 2 && !MONDE_BD ? (q ? 100 : 135) : 0,   // (10/12, Kiki : des bouts de route « apparaissaient ») avec le monde aux règles du cycliste, le sol détaillé se voit jusqu'à la brume
       attributs: [attribut("position", 3, m.p), attribut("normal", 3, m.n), attribut("aT", 1, m.t), attribut("aU", 2, m.u)]
     });
   });
@@ -196,7 +197,7 @@ function paquetsSolZone({lots, HB, HL}, longue) {
       attribut("position", 3, F.p), attribut("normal", 3, F.n), attribut("color", 3, F.c), attribut("mat", 1, F.m)
     ]});
   }
-  for (const F of HB.values()) herbe(F, "plan-herbe", longue ? 135 : 0);
+  for (const F of HB.values()) herbe(F, "plan-herbe", longue && !MONDE_BD ? 135 : 0);   // (10/12) de même
   herbe(HL, "plan-loin", 0);
   for (const lot of parties) for (const m of lot) {
     const points = m.attributs[0][2];

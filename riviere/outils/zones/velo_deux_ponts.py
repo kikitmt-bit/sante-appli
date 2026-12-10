@@ -57,7 +57,7 @@ bocage = voie("bocage", "La route du bocage", [pt(42, 232, 3.5), pt(17, 232, 4.3
 # ce qu'on voit sans le prendre
 voie("ruelle", "La ruelle", [pt(-225, -62, 11.3), pt(-218, -22, 10.9, 8), pt(-165, -15, 10.5)], l=3.4, t=0, voitures=False, genre="petite")
 voie("ecole", "Le chemin de l'école", [pt(-236, -59, 11.3), pt(-244, -150, 12.4, 25), pt(-240, -215, 13)], l=4.4, t=0, voitures=False, genre="petite")
-voie("jardins", "Le chemin des jardins", [pt(-80, -102, 9.0), pt(-74, -165, 9, 20), pt(-60, -215, 8.6)], sol="terre", l=2.6, lt=1.9, traces=1.5)
+voie("jardins", "Le chemin des jardins", [pt(-80, -102, 9.0), pt(-74, -165, 9, 20), pt(-60, -215, 8.6)], l=3.2, t=0, voitures=False, genre="petite")   # (10/12, Kiki) goudronné : un chemin de terre ne part pas d'une rue à trottoirs
 voie("hameau", "La route du hameau", [pt(-110, 172, 6.5), pt(-170, 228, 7.4, 30), pt(-250, 250, 8.2)], l=4.2, t=0, voitures=False, genre="petite")
 
 # la rivière : un seul niveau d'eau pour les deux ponts et le lavoir

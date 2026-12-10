@@ -125,6 +125,7 @@ def main():
     ap.add_argument("--niveau", default="velo-deux-ponts")
     ap.add_argument("--de", type=float, default=0)
     ap.add_argument("--a", type=float, default=0, help="jusqu'à ce mètre (0 : tout le tour)")
+    ap.add_argument("--carrefours", action="store_true", help="une image 12 m avant chaque carrefour (là où se cachent les défauts de raccord), au lieu de tous les « pas » mètres")
     ap.add_argument("--racine", default="", help="un autre dossier riviere (une version d'avant, tirée par git archive) : mesurer l'ancien monde")
     o = ap.parse_args()
     out = RACINE / "outils" / "planches" / "controle" / o.tag
@@ -151,8 +152,12 @@ def main():
             pg.wait_for_function("window.__pret !== undefined", timeout=240000)
             long_ = pg.evaluate("LONG")
             fin = o.a or long_
-            s = o.de
-            while s < fin:
+            if o.carrefours:   # les carrefours que l'on traverse : un point du parcours à moins de 12 m d'un nœud de la zone ; l'image 12 m avant
+                points = pg.evaluate("""() => { const Z = PLAN.zone, o = []; for (let i = 0; i < PISTE.N; i++) if (Z.noeuds.some(n => Math.hypot(n.x - PISTE.X[i], n.z - PISTE.Z[i]) < 12)) { const s = Math.max(0, i - 12); if (!o.length || s - o[o.length - 1] > 25) o.push(s); } return o; }""")
+            else:
+                points = []; q = o.de
+                while q < fin: points.append(q); q += o.pas
+            for s in points:
                 pg.evaluate("s => { __aller(s); }", s)
                 pg.evaluate("() => new Promise(r => { let k = 0; const f = () => (++k > 30 ? r() : requestAnimationFrame(f)); f(); })")
                 vu = pg.evaluate("() => { dessiner(); return renderer.domElement.toDataURL('image/png'); }")
@@ -169,7 +174,6 @@ def main():
                 res[int(s)] = m
                 drap = " !" if (len(m["taches"]) > SEUILS["taches"] or m["degrade"] > SEUILS["degrade"] or m["hors"] > SEUILS["hors"]) else ""
                 print(f"{s:6.0f} m  taches {len(m['taches']):2d}  dégradés {m['degrade']:5.2f} %  hors palette {m['hors']:5.2f} %{drap}", flush=True)
-                s += o.pas
             for e in dict.fromkeys(err):
                 print("!", e[:300])
             nav.close()
@@ -193,7 +197,7 @@ def planche(out, res, o, cols=6, lw=320):
     nt = sum(len(res[k]["taches"]) for k in cles)
     dg = np.mean([res[k]["degrade"] for k in cles])
     hp = np.mean([res[k]["hors"] for k in cles])
-    D.text((10, 12), f"Contrôle du style « {o.style} » ({o.tag}) : {len(cles)} images tous les {o.pas:g} m · taches isolées {nt} · dégradés {dg:.2f} % · hors palette {hp:.2f} %", fill=(240, 240, 240), font=G)
+    D.text((10, 12), f"Contrôle du style « {o.style} » ({o.tag}) : {len(cles)} images {'aux carrefours' if o.carrefours else f'tous les {o.pas:g} m'} · taches isolées {nt} · dégradés {dg:.2f} % · hors palette {hp:.2f} %", fill=(240, 240, 240), font=G)
     for i, k in enumerate(cles):
         x, y = (i % cols) * lw, 46 + (i // cols) * (lh + 22)
         im = Image.open(out / f"{k:05d}.jpg")

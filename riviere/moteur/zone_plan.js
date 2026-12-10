@@ -289,6 +289,9 @@ function parcoursVelo(dire) {
     const v = V[rue[i]], q = Z.surVoieZ(v, x, z), e = Z.enVoie(v, q.s), co = Math.sin(a) * e.tx - Math.cos(a) * e.tz;
     if (Math.abs(co) < .9 || Z.noeuds.some(w => Math.hypot(w.x - x, w.z - z) < 22) || autour(i, j => sol[j] !== "chaussee") || raisonEn(i, 26)) continue;
     const u = q.u * Math.sign(co); if (u < .3 || u > v.l / 2 - .5) dire("Au mètre " + i + ", on ne tient pas la droite de « " + (v.nom || v.id) + " » (" + u.toFixed(1) + " m)."); }
+  // (10/12, Kiki) un chemin de terre ne part jamais d'une rue à trottoirs : il se branche sur une route (petite ou grande), comme dans la vraie campagne
+  for (const w of V) if (w.sol === "terre") for (const j of [0, w.n - 1]) { const x = w.P[j][0], z = w.P[j][1];
+    for (const v of V) if (v !== w && v.sol === "chaussee" && v.t > 0) { const q = Z.surVoieZ(v, x, z); if (q && q.d < v.l / 2 + v.t + 1.5) { dire("Le chemin « " + (w.nom || w.id) + " » part du trottoir de « " + (v.nom || v.id) + " » : un chemin de terre ne part que d'une route."); break; } } }
   // (29/11, ⚑ de Kiki, circuit du jour : au virage qui monte sur un pont, le cycliste, penché, traversait le bout du parapet) le parapet d'un pont
   // dépasse du tablier (son « bout », et un dé de pierre) : le chemin passe à 0,55 m au moins de sa face, 0,75 m dans un virage (le cycliste penche)
   for (const v of Z.PORTS) for (const p of v.ponts) { const bt = v.bout || (v.t > 0 ? 1.5 : 3), mur = v.hp - .2, s0 = p.a - bt - .6, s1 = p.b + bt + .6;

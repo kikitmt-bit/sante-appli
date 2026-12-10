@@ -23,6 +23,9 @@ const CUIT_PX = +(PARAMS.get("cuit_px") || 45);
 /* (9/12, alléger) l'ombre relue au pixel seulement là où elle peut changer : à la cuisson, chaque triangle regarde les cases de l'image d'ombre
    qu'il touche ; toutes au soleil (ou toutes à l'ombre franche) à sa hauteur : son ombre « de loin », celle des sommets, est déjà la bonne, le pixel
    ne relit rien. Un triangle à cheval sur un bord d'ombre (et ce que le vent fait bouger) la relit comme avant : l'image est la même. ?ombre_tri=0 */
+/* (10/12, Kiki) avec le monde aux règles du cycliste, plus d'ombres portées (le pont, une colline sur une autre : elles « faisaient à l'ancienne ») :
+   ni grille au chargement, ni ombre relue au pixel ; les deux tons selon que la pente regarde le soleil restent (c'est le cel shading, le relief des vallons). ?ombres=1 : les remettre */
+const OMBRES_PORTEES = !(MONDE_BD && PARAMS.get("ombres") !== "1");
 const OMBRE_TRI = PARAMS.get("ombre_tri") !== "0";   // jusqu'où (m) chaque pixel relit l'ombre exacte (au-delà : celle des sommets)
 /* (8/12, phase 1, étape 6 : à l'essai, ?sol=aplats ; Kiki choisit sur images) LES MATIÈRES DU SOL « EN APLATS », dans l'esprit de l'eau et des
    nuages qu'il a choisis : l'herbe, la terre, la chaussée et le trottoir reçoivent des taches nettes de 2 ou 3 tons (une tache plus claire et plus
@@ -140,7 +143,7 @@ const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 u
   #endif` : "if (max(vB.x, vB.y) > .1) discard;"}
   #endif
     float sh = vSh;
-    if (vP > 0. && vE > 0.) { vec2 i = floor(vG), f = vG - i, d = uOg.zy, c = (i.yx + .5) * d;
+    if (${OMBRES_PORTEES ? "vP > 0. && vE > 0." : "false"}) { vec2 i = floor(vG), f = vG - i, d = uOg.zy, c = (i.yx + .5) * d;
       float s = mix(mix(dans(c), dans(c + vec2(d.x, 0.)), f.y), mix(dans(c + vec2(0., d.y)), dans(c + d), f.y), f.x);
       sh = mix(sh, 1. - s, vP);
       ${DA_CEL ? "sh = mix(sh, clamp((sh - .5) / max(fwidth(sh), 1e-3) + .5, 0., 1.), vP);   /* (cel) près de la caméra, l'ombre portée franche, son bord lissé sur un pixel (au loin, l'ombre au sommet reste douce : franche, elle suivait les grands triangles) */" : ""} }
@@ -150,7 +153,7 @@ const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 u
     c = solAplats(c);
   #endif
   ${MONDE_BD ? `/* (10/12) plus de taches ni de versants calculés au pixel : le pré est peint par les règles de la feuille de style (zone_mailles.js, herbeBD) */
-    c = mix(c, vBr, vF < ${g3(STB.seuils[0])} ? 0. : vF < ${g3(STB.seuils[1])} ? ${g3(STB.parts[0])} : vF < ${g3(STB.seuils[2])} ? ${g3(STB.parts[1])} : ${g3(STB.parts[2])});   /* (?monde=bd) la brume par paliers nets, comme les plans d'un décor de BD : jamais un dégradé */
+    c = mix(c, vBr, vF < ${g3(STB.seuils[0])} ? 0. : vF < ${g3(STB.seuils[1])} ? ${g3(STB.parts[0])} : vF < ${g3(STB.seuils[2])} ? ${g3(STB.parts[1])} : mix(${g3(STB.parts[1])}, ${g3(STB.parts[2])}, smoothstep(${g3(STB.seuils[2])}, 1., vF)));   /* (?monde=bd) la brume par paliers nets, comme les plans d'un décor de BD ; (10/12, Kiki : des bouts de route et de collines « apparaissaient ») le dernier, tout au fond, en fondu court : ce qui arrive de la brume s'y montre peu à peu au lieu de sauter */
   #ifdef BORD
     { float b = vB.x, w = max(.05, fwidth(b) * 1.2), ink = smoothstep(.1 - w - fwidth(b), .1 - w, b) * step(-.9, b);
       if (vB.y < -1.9 && vB.y > -3.1) ink = 0.;   /* l'accotement d'une petite route : son trait est celui de la terre posée dessus */
@@ -189,7 +192,9 @@ function tonParcelle(x, z) { const a = typeof ZONE !== "undefined" && ZONE && ZO
 const _preBD = (x, z) => typeof PLAN !== "undefined" && PLAN && PLAN.zone && PLAN.zone.tonHerbe ? PLAN.zone.tonHerbe(x, z) : [.50, .66, .31];
 function bdPlat(t, ux, x, z) {
   const S = styleMonde();   /* (10/12) toutes les couleurs viennent de la feuille de style du pays (contenu/styles/) */
-  if (t < .5 || (t > 8.5 && t < 9.5)) { const Dz = typeof PLAN !== "undefined" && PLAN && PLAN.zone && PLAN.zone.champs ? PLAN.zone.champs(x, z) : null, v = Dz && Dz.kr >= 0 ? PLAN.zone.voies[Dz.kr] : null; return v && v.genre === "petite" ? S.chaussee.petite : S.chaussee.principale; }   // la chaussée : bleu ardoise la grande, grise la petite (les images de ChatGPT)
+  if (t < .5 || (t > 8.5 && t < 9.5)) { const Z = typeof PLAN !== "undefined" && PLAN && PLAN.zone && PLAN.zone.champs ? PLAN.zone : null, Dz = Z ? Z.champs(x, z) : null, v = Dz && Dz.kr >= 0 ? Z.voies[Dz.kr] : null, C = S.chaussee;
+    if (!C.couleur) return v && v.genre === "petite" ? C.petite : C.principale;
+    if (!v || !C.derive) return C.couleur; Z.place(v.k, x, z); const f = 1 + C.derive * (2 * bruit(Z.D.s / (C.derive_m || 400) + v.k * 1.7, v.k * 2.3) - 1); return C.couleur.map(c => c * f); }   // (10/12, Kiki) un seul goudron pour toutes les routes ; le long d'une route, il fonce ou s'éclaircit à peine sur des centaines de mètres
   if (t > 16.5 && t < 17.5) return ux > .5 ? S.accotement.petite : S.accotement.principale;   // le gravier clair des deux routes   // l'accotement : gris-vert d'une petite route, gravier de la grande
   if (t > 17.5 && t < 18.5) return ux < .55 ? S.reprises.sombre : S.reprises.claire;   // une plaque reprise
   if ((t > 13.5 && t < 14.5) || (t > 18.5 && t < 19.5)) return _preBD(x, z);   // l'herbe du milieu d'un chemin
@@ -260,7 +265,7 @@ async function cuissonPreparer(L, cede) {
   const bb = new THREE.Box3(), b = new THREE.Box3();
   for (const o of L) { o.updateWorldMatrix(true, false); if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
     if (b.max.x < x0 - R - 120 || b.min.x > x1 + R + 120 || b.max.z < z0 - R - 120 || b.min.z > z1 + R + 120) continue; ymin = Math.min(ymin, b.min.y); ymax = Math.max(ymax, b.max.y); if (FAIT_OMBRE.test(o.name)) bb.union(b); }
-  if (bb.isEmpty()) { CUISSON.pret = true; return; }
+  if (bb.isEmpty() || !OMBRES_PORTEES) { CUISSON.pret = true; return; }
   const marge = Math.min(110, Math.max(0, bb.max.y - Math.max(ymin, bb.min.y)) / TAN + 4);
   let u0 = Infinity, u1 = -Infinity, w0 = Infinity, w1 = -Infinity;
   for (const x of [x0 - R, x1 + R]) for (const z of [z0 - R, z1 + R]) { const u = x * DX + z * DZ, w = -x * DZ + z * DX; u0 = Math.min(u0, u); u1 = Math.max(u1, u); w0 = Math.min(w0, w); w1 = Math.max(w1, w); }
@@ -385,7 +390,7 @@ function cuireMaille(o) {
        (les arbres sortaient vert olive) ; son ombre portée sur le sol et les murs ne change pas */
     const fol = AV && AV.array[i * AV.itemSize] > 0, sh = d > 0 ? cuitSoleil(x, y, z, fol ? 2.6 : mur ? .75 : 0) : 1;
     let ao = 1;
-    if (MONDE_BD) { const lit = d > .1 ? 1 : 0; for (let c = 0; c < 3; c++) { const amb = RB[c] + DC[c] * .75, sol = SK[c] * .55 * lit;   // (?monde=bd) deux tons : à l'ombre ou au soleil, jamais entre les deux (comme le maillot)
+    if (MONDE_BD) { const lit = d > .1 ? 1 : 0, doux = !OMBRES_PORTEES && !mur && !FAIT_OMBRE.test(o.name) ? .8 : 0; for (let c = 0; c < 3; c++) { const amb = RB[c] + DC[c] * .75 + SK[c] * .55 * doux * (1 - lit), sol = SK[c] * .55 * lit;   /* (10/12) sans ombres portées, le versant d'une colline tourné loin du soleil n'est plus presque noir (il faisait tache d'ombre) : un ton plus doux, toujours deux tons */   // (?monde=bd) deux tons : à l'ombre ou au soleil, jamais entre les deux (comme le maillot)
         let v = B[c] * amb; OM[o4 + c] = (v <= .78 ? v : 1 - .22 * Math.exp(-(v - .78) / .22)) * 255 + .5; v = B[c] * (amb + sol); SO[o4 + c] = (v <= .78 ? v : 1 - .22 * Math.exp(-(v - .78) / .22)) * 255 + .5; }
       OM[o4 + 3] = Math.round((lit ? sh : 0) * 255); SO[o4 + 3] = mur && d > 0 ? 2 : 0;
       if (TRI) { UU[i * 3] = (x * C.DX + z * C.DZ - C.u0) / C.cs + (mur && d > 0 ? .75 : 0) - .5; UU[i * 3 + 1] = (-x * C.DZ + z * C.DX - C.w0) / C.cs - .5; UU[i * 3 + 2] = y + .25; DD[i] = d > 0 ? 1 : 0; }

@@ -532,10 +532,10 @@
    {
     "id": "jardins",
     "nom": "Le chemin des jardins",
-    "sol": "terre",
-    "l": 2.6,
-    "lt": 1.9,
-    "traces": 1.5,
+    "l": 3.2,
+    "t": 0,
+    "voitures": false,
+    "genre": "petite",
     "pts": [
      {
       "x": -80,

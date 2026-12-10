@@ -180,7 +180,7 @@ function planchePlantes(V) {
 function vegetationBD(Z) {
   const V = styleMonde().vegetation; if (!V) return; const lots = new Map(), hh = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
   const lot = (x, z) => { const c = Math.floor(x / 40) + "," + Math.floor(z / 40); if (!lots.has(c)) lots.set(c, {p: [], c: [], s: [], i: [], n: 0}); return lots.get(c); };
-  const poser = (x, z, y, cell, w, ht) => { const L = lot(x, z), b = L.n; for (const [u, v] of [[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]]) { L.p.push(x, y, z); L.c.push(u, v, cell); L.s.push(w, ht); } L.i.push(b, b + 1, b + 2, b, b + 2, b + 3); L.n += 4; };
+  const poser = (x, z, y, cell, w, ht) => { if (Z.champs(x, z).o < 1.5) return;   /* jamais sous un pont ni sur son tablier (o : le tablier) */ const L = lot(x, z), b = L.n; for (const [u, v] of [[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]]) { L.p.push(x, y, z); L.c.push(u, v, cell); L.s.push(w, ht); } L.i.push(b, b + 1, b + 2, b, b + 2, b + 3); L.n += 4; };
   const herbeLibre = (x, z) => { const D = Z.champs(x, z); return D.e > .9 && (D.w === undefined || D.w > 1.6) && D.c > .7 && D.f > 1.1; };
   const pasDe = (q, v) => { if (typeof q.pas === "number") return q.pas; return q.pas[v.sol === "chaussee" ? v.genre || "principale" : "chemin"] || 0; };
   // les touffes : au bord de l'herbe, le long des voies (juste au-delà de l'accotement), et quelques-unes dans le pré
@@ -197,7 +197,7 @@ function vegetationBD(Z) {
     vertexShader: "attribute vec3 aC; attribute vec2 aS; varying vec2 vUv; void main() { vec3 r = normalize(vec3(viewMatrix[0][0], 0., viewMatrix[2][0])); vec3 p = position + r * aC.x * aS.x + vec3(0., aC.y * aS.y, 0.); float c = aC.z, k = floor(c / 4.); vUv = vec2((mod(c, 4.) + aC.x + .5) / 4., (k + 1. - aC.y) / 2.); gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.); }",
     fragmentShader: "precision mediump float; uniform sampler2D uT; varying vec2 vUv; void main() { vec4 t = texture2D(uT, vUv); if (t.a < .5) discard; gl_FragColor = vec4(t.rgb, 1.); }"});
   for (const L of lots.values()) { if (!L.n) continue; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute("aC", new THREE.Float32BufferAttribute(L.c, 3)); g.setAttribute("aS", new THREE.Float32BufferAttribute(L.s, 2)); g.setIndex(L.i);
-    const m = new THREE.Mesh(g, mat); m.name = "touffes"; m.frustumCulled = false; voirLoin(m, 0, 70); scene.add(m); }
+    const m = new THREE.Mesh(g, mat); m.name = "touffes"; m.frustumCulled = false; voirLoin(m, 0, 110); scene.add(m); }
 }
 
 /* ---- (9/12, ?monde=bd, d'après les images de ChatGPT) les petites touffes d'herbe, les roseaux et les galets du bord de l'eau, en 2D :
