@@ -2326,6 +2326,9 @@
      95
     ]
    ]
-  }
+  },
+  "exceptions": [
+   "route_depuis_chemin"
+  ]
  }
 }

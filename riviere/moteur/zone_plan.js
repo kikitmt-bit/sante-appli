@@ -289,6 +289,11 @@ function parcoursVelo(dire) {
     const v = V[rue[i]], q = Z.surVoieZ(v, x, z), e = Z.enVoie(v, q.s), co = Math.sin(a) * e.tx - Math.cos(a) * e.tz;
     if (Math.abs(co) < .9 || Z.noeuds.some(w => Math.hypot(w.x - x, w.z - z) < 22) || autour(i, j => sol[j] !== "chaussee") || raisonEn(i, 26)) continue;
     const u = q.u * Math.sign(co); if (u < .3 || u > v.l / 2 - .5) dire("Au mètre " + i + ", on ne tient pas la droite de « " + (v.nom || v.id) + " » (" + u.toFixed(1) + " m)."); }
+  // (10/12, Kiki : « un chemin de terre pour les VTT et les tracteurs, et d'un coup un pont, une route qui s'arrête en face de nous ») une route goudronnée ne part jamais
+  // du côté d'un chemin de terre : elle part d'une autre route (ou du bord du monde) ; qu'un chemin prolonge une route qui finit reste permis. « exceptions »: ["route_depuis_chemin"] dans la zone d'un ancien circuit le laisse passer
+  if (!(Z.donnees.exceptions || []).includes("route_depuis_chemin")) for (const v of V) if (v.sol === "chaussee") for (const j of [0, v.n - 1]) { const x = v.P[j][0], z = v.P[j][1], pres = (w, m) => { const q = Z.surVoieZ(w, x, z); return q && q.d < w.l / 2 + m; };
+    const terre = V.find(w => { if (w === v || w.sol !== "terre" || !pres(w, 1)) return false; const q = Z.surVoieZ(w, x, z); return q.s > 2 && q.s < w.L - 2; });   /* bout à bout (la route finit, le chemin la prolonge) : permis, c'est la vraie campagne */ if (terre && !V.some(w => w !== v && (w.sol === "chaussee" || w.sol === "paves") && pres(w, 1.5))) dire("La route « " + (v.nom || v.id) + " » part du chemin « " + (terre.nom || terre.id) + " » : une route part d'une autre route.");
+  }
   // (10/12, Kiki) un chemin de terre ne part jamais d'une rue à trottoirs : il se branche sur une route (petite ou grande), comme dans la vraie campagne
   for (const w of V) if (w.sol === "terre") for (const j of [0, w.n - 1]) { const x = w.P[j][0], z = w.P[j][1];
     for (const v of V) if (v !== w && v.sol === "chaussee" && v.t > 0) { const q = Z.surVoieZ(v, x, z); if (q && q.d < v.l / 2 + v.t + 1.5) { dire("Le chemin « " + (w.nom || w.id) + " » part du trottoir de « " + (v.nom || v.id) + " » : un chemin de terre ne part que d'une route."); break; } } }

@@ -190,17 +190,19 @@ function tonParcelle(x, z) { const a = typeof ZONE !== "undefined" && ZONE && ZO
   return TONS_PARCELLE[i]; }
 /* (?monde=bd) la couleur unie de chaque surface (les bords gardent leur forme : CUIT_BORD) */
 const _preBD = (x, z) => typeof PLAN !== "undefined" && PLAN && PLAN.zone && PLAN.zone.tonHerbe ? PLAN.zone.tonHerbe(x, z) : [.50, .66, .31];
+/* (10/12) une couleur de la feuille de style qui fonce ou s'éclaircit de « derive » au plus sur environ « derive_m » mètres, selon l'endroit sur la carte
+   (pas selon la voie : deux routes, ou deux chemins, qui se touchent ont toujours exactement la même couleur à leur raccord) */
+function bdDerive(C, x, z) { if (!C.derive) return C.couleur; const m = C.derive_m || 400, f = 1 + C.derive * (2 * bruit(x / m + 3.1, z / m + 7.7) - 1); return C.couleur.map(c => c * f); }
 function bdPlat(t, ux, x, z) {
   const S = styleMonde();   /* (10/12) toutes les couleurs viennent de la feuille de style du pays (contenu/styles/) */
-  if (t < .5 || (t > 8.5 && t < 9.5)) { const Z = typeof PLAN !== "undefined" && PLAN && PLAN.zone && PLAN.zone.champs ? PLAN.zone : null, Dz = Z ? Z.champs(x, z) : null, v = Dz && Dz.kr >= 0 ? Z.voies[Dz.kr] : null, C = S.chaussee;
-    if (!C.couleur) return v && v.genre === "petite" ? C.petite : C.principale;
-    if (!v || !C.derive) return C.couleur; Z.place(v.k, x, z); const f = 1 + C.derive * (2 * bruit(Z.D.s / (C.derive_m || 400) + v.k * 1.7, v.k * 2.3) - 1); return C.couleur.map(c => c * f); }   // (10/12, Kiki) un seul goudron pour toutes les routes ; le long d'une route, il fonce ou s'éclaircit à peine sur des centaines de mètres
+  if (t < .5 || (t > 8.5 && t < 9.5)) { const C = S.chaussee; if (C.couleur) return bdDerive(C, x, z);
+    const Z = typeof PLAN !== "undefined" && PLAN && PLAN.zone && PLAN.zone.champs ? PLAN.zone : null, Dz = Z ? Z.champs(x, z) : null, v = Dz && Dz.kr >= 0 ? Z.voies[Dz.kr] : null; return v && v.genre === "petite" ? C.petite : C.principale; }   // (10/12, Kiki) un seul goudron pour toutes les routes
   if (t > 16.5 && t < 17.5) return ux > .5 ? S.accotement.petite : S.accotement.principale;   // le gravier clair des deux routes   // l'accotement : gris-vert d'une petite route, gravier de la grande
   if (t > 17.5 && t < 18.5) return ux < .55 ? S.reprises.sombre : S.reprises.claire;   // une plaque reprise
   if ((t > 13.5 && t < 14.5) || (t > 18.5 && t < 19.5)) return _preBD(x, z);   // l'herbe du milieu d'un chemin
-  if (t > 19.5 && t < 20.5) { const vk = Math.floor(ux / 2); return S.terre[vk % S.terre.length]; }   // l'ocre clair des images
+  if (t > 19.5 && t < 20.5) { if (!Array.isArray(S.terre)) return bdDerive(S.terre, x, z); const vk = Math.floor(ux / 2); return S.terre[vk % S.terre.length]; }   // (10/12, Kiki : deux chemins qui se rejoignent n'avaient pas la même terre) une seule terre, qui dérive selon l'endroit   // l'ocre clair des images
   if (t > 20.5 && t < 21.5) return S.terre_mouillee;   // la terre mouillée
-  if (t > 9.5 && t < 10.5) return S.terre[0];
+  if (t > 9.5 && t < 10.5) return Array.isArray(S.terre) ? S.terre[0] : bdDerive(S.terre, x, z);
   if (t > 1.5 && t < 2.5 && S.berge && typeof PLAN !== "undefined" && PLAN && PLAN.zone && PLAN.zone.eaux.length && PLAN.zone.eauEn(x, z).e < 4) return S.berge.couleur;   // la pente de la berge, plus foncée que le pré (la bande du bord de l'eau)
   return null; }
 /* (?monde=bd) des couleurs pétantes, « comme dans un jeu vidéo » : plus saturées, un peu plus claires */
@@ -390,7 +392,7 @@ function cuireMaille(o) {
        (les arbres sortaient vert olive) ; son ombre portée sur le sol et les murs ne change pas */
     const fol = AV && AV.array[i * AV.itemSize] > 0, sh = d > 0 ? cuitSoleil(x, y, z, fol ? 2.6 : mur ? .75 : 0) : 1;
     let ao = 1;
-    if (MONDE_BD) { const lit = d > .1 ? 1 : 0, doux = !OMBRES_PORTEES && !mur && !FAIT_OMBRE.test(o.name) ? .8 : 0; for (let c = 0; c < 3; c++) { const amb = RB[c] + DC[c] * .75 + SK[c] * .55 * doux * (1 - lit), sol = SK[c] * .55 * lit;   /* (10/12) sans ombres portées, le versant d'une colline tourné loin du soleil n'est plus presque noir (il faisait tache d'ombre) : un ton plus doux, toujours deux tons */   // (?monde=bd) deux tons : à l'ombre ou au soleil, jamais entre les deux (comme le maillot)
+    if (MONDE_BD) { const sol0 = !FAIT_OMBRE.test(o.name), lit = d > .1 || (!OMBRES_PORTEES && sol0) ? 1 : 0, doux = !OMBRES_PORTEES ? .6 : 0; for (let c = 0; c < 3; c++) { const amb = RB[c] + DC[c] * .75 + SK[c] * .55 * doux * (1 - lit), sol = SK[c] * .55 * lit;   /* (10/12, Kiki, après son tour : une « tache » foncée sur une colline, une bande noire au bord du pont, un parapet gris et l'autre beige) sans ombres portées, le sol n'a plus jamais de ton d'ombre (chaussée, bords, herbe, collines : le relief se lit par les bandes du pré et les silhouettes) ; les ouvrages gardent deux tons, proches */
         let v = B[c] * amb; OM[o4 + c] = (v <= .78 ? v : 1 - .22 * Math.exp(-(v - .78) / .22)) * 255 + .5; v = B[c] * (amb + sol); SO[o4 + c] = (v <= .78 ? v : 1 - .22 * Math.exp(-(v - .78) / .22)) * 255 + .5; }
       OM[o4 + 3] = Math.round((lit ? sh : 0) * 255); SO[o4 + 3] = mur && d > 0 ? 2 : 0;
       if (TRI) { UU[i * 3] = (x * C.DX + z * C.DZ - C.u0) / C.cs + (mur && d > 0 ? .75 : 0) - .5; UU[i * 3 + 1] = (-x * C.DZ + z * C.DX - C.w0) / C.cs - .5; UU[i * 3 + 2] = y + .25; DD[i] = d > 0 ? 1 : 0; }

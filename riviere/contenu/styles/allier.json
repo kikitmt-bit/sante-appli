@@ -4,7 +4,7 @@
  "chaussee": {"note": "un seul goudron pour toutes les routes (Kiki, 10/12 : c'est la largeur, l'accotement et l'usure qui disent si une route est grande ou petite) ; il fonce ou s'éclaircit de 'derive' au plus, très lentement (sur environ 'derive_m' mètres) : invisible d'un coup d'œil, visible en comparant deux endroits loin l'un de l'autre", "couleur": [0.28, 0.32, 0.385], "derive": 0.045, "derive_m": 450},
  "accotement": {"principale": [0.56, 0.585, 0.60], "petite": [0.53, 0.55, 0.55]},
  "reprises": {"note": "les plaques de goudron reprises : une tous les 'pas' mètres (au hasard entre les deux nombres), par genre de route", "sombre": [0.25, 0.287, 0.348], "claire": [0.325, 0.36, 0.415], "pas": {"principale": [180, 420], "petite": [6, 26]}},
- "terre": [[0.64, 0.50, 0.36], [0.61, 0.48, 0.35], [0.66, 0.51, 0.35], [0.60, 0.48, 0.36], [0.65, 0.52, 0.38], [0.62, 0.47, 0.33], [0.64, 0.51, 0.37]],
+ "terre": {"note": "la terre des chemins : une seule, qui fonce ou s'éclaircit très lentement selon l'endroit (comme le goudron)", "couleur": [0.63, 0.495, 0.355], "derive": 0.05, "derive_m": 380},
  "terre_mouillee": [0.50, 0.40, 0.30],
  "aires": {"foret": [[0.36, 0.42, 0.30], [0.38, 0.44, 0.31]], "ble": [[0.57, 0.59, 0.39], [0.55, 0.57, 0.37]]},
  "pre": {
