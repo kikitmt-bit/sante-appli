@@ -497,3 +497,7 @@ Nouveau dans le moteur : `"monts"` d'une zone (`zone.js`, `montEn`) = des montag
 Vu sur images (`planches/selle/col-*.png`) : la hauteur se sent au col et dans la descente (vallée dans la brume en bas),
 pas dans les lacets : on ne voit pas la route d'en dessous, une épingle ressemble à un virage doux, la pente se lit peu.
 Pistes proposées à Kiki : talus raide entre deux lacets, murets et bornes côté vide, caméra qui garde l'horizon plus droit en côte, un col plus haut.
+Puis (10/12, « fais les 4 au mieux et publie ») : col plus haut (54 m, pentes ×1,22, 10,9 % au plus ; montagnes deux fois plus hautes),
+caméra du vélo qui ne suit plus la pente qu'à 12 % avec `?monde=bd` (la route se voit monter devant soi : `camera.js`),
+règle des glissières côté vide (`zone_plan.js`, gardées par `?nu=1`) écrite mais elles n'apparaissent pas encore (à chercher : `hauteur` au moment du remplissage ?) ;
+talus entre lacets pas fait. La page d'essai `/monde/` ouvre maintenant « Le petit col » (`pathetico.py --monde`).

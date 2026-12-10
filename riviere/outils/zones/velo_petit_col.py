@@ -10,6 +10,7 @@ from pathlib import Path
 
 def pt(x, z, y=None, r=None):
     o = {"x": x, "z": z}
+    y = None if y is None else round(y * 1.22, 2)   # (10/12, Kiki : un col plus haut) pentes ×1,22, jusqu'à ~11 %
     if r:
         o["r"] = r
     if y is not None:
@@ -38,7 +39,7 @@ descente = voie("descente", "La descente du col", [
 voies = [montee, descente]
 
 # deux montagnes de part et d'autre du col, et une troisième derrière les lacets : le col est un passage entre elles
-monts = [{"x": 120, "z": -380, "r": 170, "h": 75}, {"x": 345, "z": -400, "r": 150, "h": 62}, {"x": -110, "z": -280, "r": 140, "h": 55}]
+monts = [{"x": 120, "z": -380, "r": 170, "h": 150}, {"x": 345, "z": -400, "r": 150, "h": 125}, {"x": -110, "z": -280, "r": 140, "h": 110}]
 
 etapes = [
     {"v": "montee", "cote": "v", "de": 0, "a": 13, "nom": "La vallée", "r": 8,

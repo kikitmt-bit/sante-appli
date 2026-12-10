@@ -73,6 +73,8 @@ function* remplirZonePas() {   // (1/12) par morceaux (un « yield » entre deux
   yield;
   // 1. les repères de la zone ("objets" : une fontaine, un kiosque…), à leur place exacte
   for (const q of Z.donnees.objets || []) { poser(q.o, q.x, q.z, q.lacet || 0, Object.assign({dur: true}, q)); if (q.r) prendre(boite(q.x, q.z, 0, q.r * 2, q.r * 2)); }
+  if (Z.donnees.velo && typeof ZONE_BD === "function" && ZONE_BD() && typeof hauteur === "function") for (const v of V) { if (v.sol !== "chaussee") continue;   /* (10/12, Kiki : un col) une glissière là où la route domine le vide : le sol à 10 m du bord plus bas de 1,3 m que la route */
+    for (const sg of [-1, 1]) for (let s = 3; s < v.L - 3; s += 5) { const c = Z.enVoie(v, s), q = bord(v, sg, s, 1.1), yo = hauteur(q.x - q.nx * 10, q.z - q.nz * 10); if (hauteur(c.x, c.z) - yo > 1.3) poser("glissiere", q.x, q.z, q.lacet, {long: 5, dur: true}); } }
   if (Z.rame) bordsRame(poser, prendre, boite, R, {tient, chemin, occupe: (x, z, d) => boitesDe(x, z, d)});   // (étape 15, lot 3) les maisons les pieds dans l'eau, les jardins qui y descendent (zone_rame.js)
   yield;
   // 2. les boutiques, côte à côte

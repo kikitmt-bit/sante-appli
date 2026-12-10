@@ -227,7 +227,7 @@ const SOUS_BOIS = ["fougere", "buisson_bois", "jeune_pousse"];   // (étape 14) 
 function* poserPlan(formes, MD, K, poses) {
   remplirPlan(); const R = hasard(PLAN.graine * 331 + 7); let n = 0;
   for (const q of PLAN.objets) {
-    if (MONDE_NU && !(q.pont || q.o === "garde_corps" || q.o === "parapet_quai")) continue;   // (9/12, ?nu=1, le monde nu : decor.js) rien de posé, sauf les ponts et le bord des quais
+    if (MONDE_NU && !(q.pont || q.o === "garde_corps" || q.o === "glissiere" || q.o === "parapet_quai")) continue;   // (9/12, ?nu=1, le monde nu : decor.js) rien de posé, sauf les ponts et le bord des quais
     if (q.o === "pokemon" && PLAN.zone) continue;   // (25/11) les Pokémon d'une zone : la faune (faune.js), à la fin ; ceux-ci gardent seulement leur place (le hasard du reste n'en bouge pas)
     const recette = OBJETS[q.o]; if (!recette) { console.warn("Objet inconnu : " + q.o); continue; }
     const sorte = NIVEAU.sorte, CA = q.masse || q.haie && !sorte ? 120 : 64, k = (q.masse ? "f" : sorte && q.bois ? "b" : sorte && SOUS_BOIS.includes(q.o) ? "s" : q.haie ? "n" : sorte && (PETITS_PLAN.includes(q.o) || NIVEAU.files && PETITS_VELO.includes(q.o)) ? "q" : sorte && q.o === "immeuble_pente" ? "i" : "p") + Math.floor(q.x / CA) + "," + Math.floor(q.z / CA); if (!formes.has(k)) formes.set(k, new Forme());
