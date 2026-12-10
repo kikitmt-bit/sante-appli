@@ -1,0 +1,669 @@
+{
+ "biome": "allier",
+ "lieux": "kanto",
+ "discipline": "terre",
+ "surface": "libre",
+ "machines": [
+  "velo"
+ ],
+ "boucle": "droite",
+ "allure": 1,
+ "elan": 40,
+ "nageur": 25,
+ "loin": "terres",
+ "peuple": [
+  {
+   "o": "habitant",
+   "nom": "boy"
+  },
+  {
+   "o": "habitant",
+   "nom": "lass"
+  },
+  {
+   "o": "habitant",
+   "nom": "youngster"
+  },
+  {
+   "o": "habitant",
+   "nom": "woman_1"
+  },
+  {
+   "o": "habitant",
+   "nom": "cooltrainer_f"
+  },
+  {
+   "o": "habitant",
+   "nom": "gentleman"
+  },
+  {
+   "o": "habitant",
+   "nom": "picnicker"
+  },
+  {
+   "o": "habitant",
+   "nom": "bug_catcher"
+  },
+  {
+   "o": "habitant",
+   "nom": "beauty"
+  },
+  {
+   "o": "habitant",
+   "nom": "camper"
+  },
+  {
+   "o": "pokemon",
+   "num": 16
+  },
+  {
+   "o": "pokemon",
+   "num": 133
+  },
+  {
+   "o": "pokemon",
+   "num": 39
+  },
+  {
+   "o": "pokemon",
+   "num": 43
+  },
+  {
+   "o": "pokemon",
+   "num": 35
+  },
+  {
+   "o": "pokemon",
+   "num": 52
+  }
+ ],
+ "id": "velo-col",
+ "nom": "Le petit col",
+ "graine": 14,
+ "sorte": "velo",
+ "note": "(10/12, Pathetico monde) un circuit d'essai de la verticalité : deux épingles, un col entre deux montagnes. python riviere/outils/zone.py velo-col en fait le niveau.",
+ "cache": true,
+ "zone": {
+  "graine": 14,
+  "velo": true,
+  "rc": 6,
+  "marge": 120,
+  "voies": [
+   {
+    "id": "montee",
+    "nom": "La route du col",
+    "l": 4.2,
+    "t": 0,
+    "voitures": false,
+    "genre": "petite",
+    "pts": [
+     {
+      "x": -1.05,
+      "z": 42.276,
+      "y": 0
+     },
+     {
+      "x": -1.05,
+      "z": -97.724,
+      "y": 3
+     },
+     {
+      "x": 20.95,
+      "z": -129.724,
+      "r": 30,
+      "y": 4.6
+     },
+     {
+      "x": 148.95,
+      "z": -147.724,
+      "y": 13
+     },
+     {
+      "x": 176.95,
+      "z": -149.724,
+      "r": 12,
+      "y": 14.6
+     },
+     {
+      "x": 176.95,
+      "z": -179.724,
+      "r": 12,
+      "y": 16.4
+     },
+     {
+      "x": 148.95,
+      "z": -183.724,
+      "y": 17.6
+     },
+     {
+      "x": 18.95,
+      "z": -199.724,
+      "y": 26.4
+     },
+     {
+      "x": -9.05,
+      "z": -201.724,
+      "r": 12,
+      "y": 28
+     },
+     {
+      "x": -9.05,
+      "z": -231.724,
+      "r": 12,
+      "y": 29.8
+     },
+     {
+      "x": 18.95,
+      "z": -235.724,
+      "y": 31
+     },
+     {
+      "x": 148.95,
+      "z": -253.724,
+      "y": 39.6
+     },
+     {
+      "x": 198.95,
+      "z": -273.724,
+      "r": 30,
+      "y": 42.6
+     },
+     {
+      "x": 238.95,
+      "z": -297.724,
+      "r": 30,
+      "y": 44
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "descente",
+    "nom": "La descente du col",
+    "l": 4.2,
+    "t": 0,
+    "voitures": false,
+    "genre": "petite",
+    "pts": [
+     {
+      "x": 238.95,
+      "z": -297.724,
+      "y": 44
+     },
+     {
+      "x": 290.95,
+      "z": -289.724,
+      "r": 30,
+      "y": 41
+     },
+     {
+      "x": 332.95,
+      "z": -241.724,
+      "r": 40,
+      "y": 36.5
+     },
+     {
+      "x": 350.95,
+      "z": -161.724,
+      "r": 40,
+      "y": 30
+     },
+     {
+      "x": 346.95,
+      "z": -81.724,
+      "r": 40,
+      "y": 23
+     },
+     {
+      "x": 322.95,
+      "z": -9.724,
+      "r": 40,
+      "y": 16.5
+     },
+     {
+      "x": 262.95,
+      "z": 52.276,
+      "r": 40,
+      "y": 10
+     },
+     {
+      "x": 154.95,
+      "z": 84.276,
+      "r": 40,
+      "y": 4.5
+     },
+     {
+      "x": 42.95,
+      "z": 74.276,
+      "r": 30,
+      "y": 1
+     },
+     {
+      "x": -1.05,
+      "z": 42.276,
+      "y": 0
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   }
+  ],
+  "monts": [
+   {
+    "x": 120,
+    "z": -380,
+    "r": 170,
+    "h": 75
+   },
+   {
+    "x": 345,
+    "z": -400,
+    "r": 150,
+    "h": 62
+   },
+   {
+    "x": -110,
+    "z": -280,
+    "r": 140,
+    "h": 55
+   }
+  ],
+  "relief": {},
+  "objets": []
+ },
+ "pieces": [
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 96.48075351153068,
+   "virage": 0,
+   "nom": "La vallée",
+   "objets": [
+    {
+     "o": "ligne",
+     "cote": "c",
+     "a": 1,
+     "eau": 0.1
+    }
+   ]
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 1.7767596514422583,
+   "virage": 34.508755673483606
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 24.39505888996167,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 23.99357245474485,
+   "virage": 47.486370884221984
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 115.92648995638646,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 0.20179884668115866,
+   "virage": 3.9193973645552442
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 16.760650658911054,
+   "virage": 0,
+   "nom": "Le premier lacet"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 19.56836169633584,
+   "virage": -85.91452392226083
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 8.418548762460318,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 18.64726188577248,
+   "virage": -81.87045253102863
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 17.838132153187477,
+   "virage": 0,
+   "nom": "L'épingle de l'est"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 0.09808110227275207,
+   "virage": -1.1127986554890457
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 130.83898528185696,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 0.25840048494462453,
+   "virage": -2.931734101279358
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 16.795810922239998,
+   "virage": 0,
+   "nom": "Le deuxième lacet"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 16.41951810231628,
+   "virage": 85.91498528779704
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 8.41930222971132,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 15.646390453913805,
+   "virage": 81.86960160941018
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 17.3742776918937,
+   "virage": 0,
+   "nom": "L'épingle de l'ouest"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 1,
+   "virage": 0.24739200641636486
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 130.2499662903227,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 1.2267732472298545,
+   "virage": -13.918599898184114
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 50.959632944640894,
+   "virage": 0,
+   "nom": "Le dernier lacet"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 4.965080944150556,
+   "virage": -9.161938262178966
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 40.97580353998893,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 5.544497569149873,
+   "virage": 39.709538779104
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 38.40463949085026,
+   "virage": 0,
+   "nom": "La descente"
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 20.24535515324392,
+   "virage": 40.06816597666006
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 42.680565730628096,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 19.378172916083532,
+   "virage": 28.50545629695264
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 66.38023494657754,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 10.566223263783122,
+   "virage": 15.543003810211008
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 69.17193979358493,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 10.586158359412586,
+   "virage": 15.572328504530853
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 61.32764561200629,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 17.420628026533667,
+   "virage": 25.62589120379192
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 66.67438473478117,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 20.009809499401342,
+   "virage": 29.434599054595104
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 94.50099014127154,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 14.688605510040324,
+   "virage": 21.60706296939452
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 96.51416241614467,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 15.62509965746178,
+   "virage": 30.924085141411684
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 41.49884231431131,
+   "virage": 0
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 7.536110096285333,
+   "virage": 53.973412807884756
+  },
+  {
+   "large": 2,
+   "g": "plan",
+   "d": "plan",
+   "surface": "libre",
+   "long": 37.66813414687454,
+   "virage": 0,
+   "nom": "La vallée"
+  }
+ ]
+}

@@ -487,3 +487,13 @@ Temps d'image sur le PC : 5 à 8 ms, comme avant. Pas mesuré sur le vélo. Rest
   - **plus de bosse au trottoir d'en face d'un carrefour** : une voie qui s'arrête sur une autre n'influence plus rien au-delà du milieu de celle-ci (un demi-plan, `tee` de `zone.js`) ; le raccord reste arrondi de son côté ;
   - **la ligne pointillée d'une route principale continue** quand une petite route ou un chemin en part ; elle ne s'arrête que si la principale finit là ou qu'une autre principale la traverse ;
   - **au raccord de deux chemins, que de l'herbe au milieu** : la bande s'élargit de moitié au milieu du virage, et le coin entre la courbe et le croisement est en herbe.
+
+### Le petit col, premier essai (10/12, Kiki : « est-ce qu'on se rend compte de la hauteur ? »)
+
+Circuit caché `velo-col` (« Le petit col », `outils/zones/velo_petit_col.py`, `&riviere=velo-col`) : 1 539 m, de 0 à 44 m,
+deux épingles (rayon 12 m), pente la plus forte 8,9 %, contrôle sans défaut ; 9 à 12 ms par image sur le PC (comme le plat).
+Nouveau dans le moteur : `"monts"` d'une zone (`zone.js`, `montEn`) = des montagnes ajoutées au sol loin des voies
+(à plus de 45 m), pour qu'un col ait des sommets autour ; sans `monts`, rien ne change.
+Vu sur images (`planches/selle/col-*.png`) : la hauteur se sent au col et dans la descente (vallée dans la brume en bas),
+pas dans les lacets : on ne voit pas la route d'en dessous, une épingle ressemble à un virage doux, la pente se lit peu.
+Pistes proposées à Kiki : talus raide entre deux lacets, murets et bornes côté vide, caméra qui garde l'horizon plus droit en côte, un col plus haut.

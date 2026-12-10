@@ -1,0 +1,247 @@
+{
+ "id": "velo-col",
+ "nom": "Le petit col",
+ "graine": 14,
+ "sorte": "velo",
+ "biome": "allier",
+ "machines": [
+  "velo"
+ ],
+ "allure": 1,
+ "elan": 40,
+ "note": "(10/12, Pathetico monde) un circuit d'essai de la verticalité : deux épingles, un col entre deux montagnes. python riviere/outils/zone.py velo-col en fait le niveau.",
+ "cache": true,
+ "depart": [
+  0,
+  0.3
+ ],
+ "etapes": [
+  {
+   "v": "montee",
+   "cote": "v",
+   "de": 0,
+   "a": 13,
+   "nom": "La vallée",
+   "r": 8,
+   "noms": {
+    "3": "Le premier lacet",
+    "5": "L'épingle de l'est",
+    "7": "Le deuxième lacet",
+    "9": "L'épingle de l'ouest",
+    "11": "Le dernier lacet",
+    "13": "Le col"
+   }
+  },
+  {
+   "v": "descente",
+   "cote": "v",
+   "de": 0,
+   "a": 9,
+   "nom": "La descente",
+   "r": 8
+  }
+ ],
+ "zone": {
+  "velo": true,
+  "rc": 6,
+  "marge": 120,
+  "voies": [
+   {
+    "id": "montee",
+    "nom": "La route du col",
+    "l": 4.2,
+    "t": 0,
+    "voitures": false,
+    "genre": "petite",
+    "pts": [
+     {
+      "x": 0,
+      "z": 40,
+      "y": 0
+     },
+     {
+      "x": 0,
+      "z": -100,
+      "y": 3
+     },
+     {
+      "x": 22,
+      "z": -132,
+      "r": 30,
+      "y": 4.6
+     },
+     {
+      "x": 150,
+      "z": -150,
+      "y": 13
+     },
+     {
+      "x": 178,
+      "z": -152,
+      "r": 12,
+      "y": 14.6
+     },
+     {
+      "x": 178,
+      "z": -182,
+      "r": 12,
+      "y": 16.4
+     },
+     {
+      "x": 150,
+      "z": -186,
+      "y": 17.6
+     },
+     {
+      "x": 20,
+      "z": -202,
+      "y": 26.4
+     },
+     {
+      "x": -8,
+      "z": -204,
+      "r": 12,
+      "y": 28
+     },
+     {
+      "x": -8,
+      "z": -234,
+      "r": 12,
+      "y": 29.8
+     },
+     {
+      "x": 20,
+      "z": -238,
+      "y": 31
+     },
+     {
+      "x": 150,
+      "z": -256,
+      "y": 39.6
+     },
+     {
+      "x": 200,
+      "z": -276,
+      "r": 30,
+      "y": 42.6
+     },
+     {
+      "x": 240,
+      "z": -300,
+      "r": 30,
+      "y": 44
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   },
+   {
+    "id": "descente",
+    "nom": "La descente du col",
+    "l": 4.2,
+    "t": 0,
+    "voitures": false,
+    "genre": "petite",
+    "pts": [
+     {
+      "x": 240,
+      "z": -300,
+      "y": 44
+     },
+     {
+      "x": 292,
+      "z": -292,
+      "r": 30,
+      "y": 41
+     },
+     {
+      "x": 334,
+      "z": -244,
+      "r": 40,
+      "y": 36.5
+     },
+     {
+      "x": 352,
+      "z": -164,
+      "r": 40,
+      "y": 30
+     },
+     {
+      "x": 348,
+      "z": -84,
+      "r": 40,
+      "y": 23
+     },
+     {
+      "x": 324,
+      "z": -12,
+      "r": 40,
+      "y": 16.5
+     },
+     {
+      "x": 264,
+      "z": 50,
+      "r": 40,
+      "y": 10
+     },
+     {
+      "x": 156,
+      "z": 82,
+      "r": 40,
+      "y": 4.5
+     },
+     {
+      "x": 44,
+      "z": 72,
+      "r": 30,
+      "y": 1
+     },
+     {
+      "x": 0,
+      "z": 40,
+      "y": 0
+     }
+    ],
+    "g": [
+     {
+      "style": "rien"
+     }
+    ],
+    "d": [
+     {
+      "style": "rien"
+     }
+    ]
+   }
+  ],
+  "monts": [
+   {
+    "x": 120,
+    "z": -380,
+    "r": 170,
+    "h": 75
+   },
+   {
+    "x": 345,
+    "z": -400,
+    "r": 150,
+    "h": 62
+   },
+   {
+    "x": -110,
+    "z": -280,
+    "r": 140,
+    "h": 55
+   }
+  ],
+  "relief": {}
+ }
+}
