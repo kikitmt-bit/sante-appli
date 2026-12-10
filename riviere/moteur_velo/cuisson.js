@@ -153,7 +153,7 @@ const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 u
     c = solAplats(c);
   #endif
   ${MONDE_BD ? `/* (10/12) plus de taches ni de versants calculés au pixel : le pré est peint par les règles de la feuille de style (zone_mailles.js, herbeBD) */
-    c = mix(c, vBr, vF < ${g3(STB.seuils[0])} ? 0. : vF < ${g3(STB.seuils[1])} ? ${g3(STB.parts[0])} : vF < ${g3(STB.seuils[2])} ? ${g3(STB.parts[1])} : mix(${g3(STB.parts[1])}, ${g3(STB.parts[2])}, smoothstep(${g3(STB.seuils[2])}, 1., vF)));   /* (?monde=bd) la brume par paliers nets, comme les plans d'un décor de BD ; (10/12, Kiki : des bouts de route et de collines « apparaissaient ») le dernier, tout au fond, en fondu court : ce qui arrive de la brume s'y montre peu à peu au lieu de sauter */
+    c = mix(c, vBr, vF < ${g3(STB.seuils[1])} ? ${g3(STB.parts[0])} * smoothstep(${g3(STB.seuils[0])}, ${g3(STB.seuils[1])}, vF) : vF < ${g3(STB.seuils[2])} ? mix(${g3(STB.parts[0])}, ${g3(STB.parts[1])}, smoothstep(${g3(STB.seuils[1])}, ${g3(STB.seuils[2])}, vF)) : mix(${g3(STB.parts[1])}, ${g3(STB.parts[2])}, smoothstep(${g3(STB.seuils[2])}, 1., vF)));   /* (?monde=bd) la brume par paliers, sans marche : (10/12, Kiki, le petit col) une marche nette faisait sur une montagne un voile blanc qui avançait avec nous ; (10/12, Kiki : des bouts de route et de collines « apparaissaient ») le dernier, tout au fond, en fondu court : ce qui arrive de la brume s'y montre peu à peu au lieu de sauter */
   #ifdef BORD
     { float b = vB.x, w = max(.05, fwidth(b) * 1.2), ink = smoothstep(.1 - w - fwidth(b), .1 - w, b) * step(-.9, b);
       if (vB.y < -1.9 && vB.y > -3.1) ink = 0.;   /* l'accotement d'une petite route : son trait est celui de la terre posée dessus */

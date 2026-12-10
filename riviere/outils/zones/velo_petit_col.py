@@ -29,12 +29,12 @@ montee = voie("montee", "La route du col", [
     pt(0, 40, 0), pt(0, -100, 3), pt(22, -132, 4.6, 30),
     pt(150, -150, 13), pt(178, -152, 14.6, 12), pt(178, -182, 16.4, 12),            # l'épingle de l'est
     pt(150, -186, 17.6), pt(20, -202, 26.4), pt(-8, -204, 28, 12), pt(-8, -234, 29.8, 12),   # l'épingle de l'ouest
-    pt(20, -238, 31), pt(150, -256, 39.6), pt(200, -276, 42.6, 30), pt(240, -300, 44, 30)],
+    pt(20, -238, 31), pt(150, -256, 39.6), pt(200, -282, 42.6, 30), pt(240, -300, 44, 30)],   # (10/12, Kiki) le col arrive plus dans l'axe de la descente
     l=4.2, t=0, voitures=False, genre="petite")
 # la descente : par l'est, plus longue et plus douce, jusqu'au départ
 descente = voie("descente", "La descente du col", [
     pt(240, -300, 44), pt(292, -292, 41, 30), pt(334, -244, 36.5, 40), pt(352, -164, 30, 40), pt(348, -84, 23, 40),
-    pt(324, -12, 16.5, 40), pt(264, 50, 10, 40), pt(156, 82, 4.5, 40), pt(44, 72, 1, 30), pt(0, 40, 0)],
+    pt(324, -12, 16.5, 40), pt(264, 50, 10, 40), pt(156, 82, 4.5, 40), pt(0, 74, 1, 20), pt(0, 40, 0)],   # (10/12, Kiki) la descente arrive dans l'axe de la montée
     l=4.2, t=0, voitures=False, genre="petite")
 voies = [montee, descente]
 

@@ -506,3 +506,6 @@ Ses signalements, à faire : 1) un voile blanc devant nous, face à la montagne,
 2) au mètre 770 (col) et 1480 (avant la ligne) : un renfoncement à gauche avant le virage à droite, là où deux voies se raccordent bout à bout en angle (doit être une route continue) ;
 3) moins grave : dans l'herbe des pentes, des formes en pics (m 103), en hexagones (m 509), des taches vert vif dans le kaki (m 770) ; les bandes en vagues qui suivent le relief (m 593) sont le modèle ;
 4) pour le décor plus tard : une glissière (ou un parapet) d'un seul tenant qui suit la route et sa pente, pas des bouts de 5 m posés à la suite.
+Corrigés le 10/12 : le voile blanc = la brume par paliers nets (`cuisson.js`) : maintenant progressive entre les paliers, plus aucune marche ;
+le renfoncement = deux voies raccordées bout à bout en angle (40-54°) : le col et l'arrivée redessinés pour se raccorder presque dans l'axe.
+À faire en règle du moteur : un raccord bout à bout en angle devrait devenir une courbe tout seul (essayé à la main : un col trop redressé fait des « cassures » au contrôle).
