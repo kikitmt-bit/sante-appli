@@ -501,3 +501,8 @@ Puis (10/12, « fais les 4 au mieux et publie ») : col plus haut (54 m, pentes 
 caméra du vélo qui ne suit plus la pente qu'à 12 % avec `?monde=bd` (la route se voit monter devant soi : `camera.js`),
 règle des glissières côté vide (`zone_plan.js`, gardées par `?nu=1`) écrite mais elles n'apparaissent pas encore (à chercher : `hauteur` au moment du remplissage ?) ;
 talus entre lacets pas fait. La page d'essai `/monde/` ouvre maintenant « Le petit col » (`pathetico.py --monde`).
+**Essai de Kiki en roulant (10/12) : « globalement très bien, très agréable, on ressent beaucoup plus la côte »** (caméra et vide à gauche : à garder et pousser).
+Ses signalements, à faire : 1) un voile blanc devant nous, face à la montagne, qui avance avec nous et découvre la montagne petit à petit (mètres 1525, 343 : la brume ou la limite de vue, très moche) ;
+2) au mètre 770 (col) et 1480 (avant la ligne) : un renfoncement à gauche avant le virage à droite, là où deux voies se raccordent bout à bout en angle (doit être une route continue) ;
+3) moins grave : dans l'herbe des pentes, des formes en pics (m 103), en hexagones (m 509), des taches vert vif dans le kaki (m 770) ; les bandes en vagues qui suivent le relief (m 593) sont le modèle ;
+4) pour le décor plus tard : une glissière (ou un parapet) d'un seul tenant qui suit la route et sa pente, pas des bouts de 5 m posés à la suite.
