@@ -1,5 +1,5 @@
 async function cleSolZone() {
-  const recette = JSON.stringify([VERSION_MAILLES, NIVEAU, BIOME, LEGER, SOLS.herbe.c].concat(MONDE_BD ? ["bd"] : []));
+  const recette = JSON.stringify([VERSION_MAILLES, NIVEAU, BIOME, LEGER, SOLS.herbe.c].concat(MONDE_BD ? ["bd", styleMonde()] : []));
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(recette));
   return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, "0")).join("");
 }
@@ -17,7 +17,7 @@ async function calculerSolZone(cede) {
   // l'aire d'un point, gardée au mètre près (des centaines de milliers de sommets la demandent)
   const ANX = Math.ceil(Z.xb - Z.xa) + 3, ANZ = Math.ceil(Z.zb - Z.za) + 3, AG = Z.aires.length ? new Int8Array(ANX * ANZ).fill(-1) : null, GENRES = [null].concat(Z.aires.map(a => a.culture || a.genre));
   const genreEn = (x, z) => { if (!AG) return null; const i = clamp(Math.round(x - Z.xa), 0, ANX - 1), j = clamp(Math.round(z - Z.za), 0, ANZ - 1), k = j * ANX + i; if (AG[k] < 0) { const a = Z.aireEn(Z.xa + i, Z.za + j, 4); AG[k] = a ? Z.aires.indexOf(a) + 1 : 0; } return GENRES[AG[k]]; };
-  const BD_AIRE = {foret: [[.36, .42, .30], [.38, .44, .31]], ble: [[.57, .59, .39], [.55, .57, .37]], herbe: [[.40, .50, .34]]};   // (9/12, Kiki : « exactement les images de ChatGPT ») les verts sauge des images   // (?monde=bd) de vrais verts de jeu vidéo (le soleil doré y ajoute du jaune)
+  const BD_AIRE = MONDE_BD ? Object.assign({herbe: [styleMonde().pre.couleurs[0]]}, styleMonde().aires) : {};   // (10/12) les verts de la feuille de style du pays   // (9/12, Kiki : « exactement les images de ChatGPT ») les verts sauge des images   // (?monde=bd) de vrais verts de jeu vidéo (le soleil doré y ajoute du jaune)
   const SBD = typeof SOLEIL !== "undefined" ? [SOLEIL.x, SOLEIL.y, SOLEIL.z] : [.42, .76, .5];
   /* (?monde=bd, d'après les images de ChatGPT) le pré : de grandes parcelles de verts différents (un ton par parcelle nommée, sinon par grandes taches de 50 à 90 m,
      bord net), et les vallons qui se lisent : un versant tourné vers le soleil plus clair et plus jaune, un versant à l'abri plus sombre (n : la normale du triangle) */
@@ -27,7 +27,36 @@ async function calculerSolZone(cede) {
     : (x, z) => { const T = tonsAire[genreEn(x, z)] || tons; return T[(bruit(x / 5.5 + 9, z / 5.5 + 2) > .56 ? 1 : 0) % T.length]; };   // (étape 14) l'herbe d'un pré, le sol d'un bois
   const avecMarches = V.some(v => v.marches), creux = (x, z) => avecMarches && P.enMarches(x, z, -.1) && Math.abs(D.u) < V[D.k].l / 2 + .42 ? .34 : 0;   // (lot 3) l'herbe ne dépasse pas des marches, au pied de leurs murets
   Z.tonHerbe = ton;   // (9/12, étape 3) le vert du pré, pour l'herbe du milieu d'un chemin (cuisson.js)
-  const herbe = L => { const F = forme(L[0].x, L[0].z); for (let i = 1; i + 1 < L.length; i++) { const cT = MONDE_BD ? (() => { const cx = (L[0].x + L[i].x + L[i + 1].x) / 3, cz = (L[0].z + L[i].z + L[i + 1].z) / 3; return ton(cx, cz, normale(cx, cz)); })() : null; for (const q of [L[0], L[i], L[i + 1]]) { const n = normale(q.x, q.z), c = cT || ton(q.x, q.z), f = MONDE_BD ? 0 : Z.fosseEn(q.x, q.z); F.v(q.x, Z.sol(q.x, q.z) - creux(q.x, q.z), q.z, n[0], n[1], n[2], f > .02 ? [c[0] * (1 - .2 * f), c[1] * (1 - .13 * f), c[2] * (1 - .2 * f)] : c, 0); } } };   // (?monde=bd) une couleur par triangle : la limite d'une parcelle est nette, jamais fondue   // (9/12, étape 4) l'herbe du fond d'un fossé, un peu plus sombre
+  const herbe = L => { if (PRE) return herbeBD(L); const F = forme(L[0].x, L[0].z); for (let i = 1; i + 1 < L.length; i++) { const cT = MONDE_BD ? (() => { const cx = (L[0].x + L[i].x + L[i + 1].x) / 3, cz = (L[0].z + L[i].z + L[i + 1].z) / 3; return ton(cx, cz, normale(cx, cz)); })() : null; for (const q of [L[0], L[i], L[i + 1]]) { const n = normale(q.x, q.z), c = cT || ton(q.x, q.z), f = MONDE_BD ? 0 : Z.fosseEn(q.x, q.z); F.v(q.x, Z.sol(q.x, q.z) - creux(q.x, q.z), q.z, n[0], n[1], n[2], f > .02 ? [c[0] * (1 - .2 * f), c[1] * (1 - .13 * f), c[2] * (1 - .2 * f)] : c, 0); } } };   // (?monde=bd) une couleur par triangle : la limite d'une parcelle est nette, jamais fondue   // (9/12, étape 4) l'herbe du fond d'un fossé, un peu plus sombre
+  /* (10/12, Pathetico monde : la feuille de style) le pré peint par des règles qui suivent les voies et l'eau, au lieu de taches au hasard. Chaque sommet porte
+     quatre mesures : b, la place dans les bandes du pré (la distance au bord de la voie ou de l'eau la plus proche, un peu ondulée) ; o, la distance au
+     goudron du côté du fossé d'une petite route (99 ailleurs, et qui s'éloigne en douceur là où le fossé s'interrompt) ; e, la distance à l'eau ; et le
+     polygone est coupé net à chaque seuil : des bandes parallèles aux voies, aux bords francs, une couleur par morceau. Tout est cuit au chargement. */
+  const ST = MONDE_BD ? styleMonde() : null, PRE = ST && ST.pre, FO = ST && ST.fosse, BE = ST && ST.berge;
+  const MESB = new Map(), mesure = (x, z) => { const k = Math.round(x * 8) * 1e7 + Math.round(z * 8); let o = MESB.get(k); if (o) return o;
+    const em = Z.emEn(x, z), WW = EAUX ? Z.eauEn(x, z) : null, we = WW ? WW.e : 99, eb = WW && BE && we < BE.largeur * 2 ? Math.max(we / BE.largeur, (Z.sol(x, z) - WW.y) / BE.hauteur) : 99, ond = (bruit(x / 37 + 5, z / 37 + 2) - .5) * 2 * (PRE.ondule || 0);
+    let fo = 99; if (FO && em < FO.a + 3) { Z.champs(x, z); const k2 = D.k, v = k2 >= 0 ? V[k2] : null;
+      if (v && v.sol === "chaussee" && (FO.genres || ["petite"]).includes(v.genre) && we > 6) { Z.place(k2, x, z); const s0 = D.s, u0 = D.u; let cote = FO.cote === "droite" ? 1 : -1;
+        { pres(x, z); if (Math.abs(Q.d) < 20) { const A = Z.enVoie(v, Math.max(0, s0 - 1)), B = Z.enVoie(v, Math.min(v.L, s0 + 1)), h = PISTE.H[Q.i]; if ((B.x - A.x) * Math.sin(h) - (B.z - A.z) * Math.cos(h) < 0) cote = -cote; } }   // le côté se lit dans le sens où roule le cycliste (sinon, dans le sens où la voie est dessinée)
+        Z.champs(x, z); Z.place(k2, x, z);
+        if (u0 * cote > 0) { const pr = Z.proches(); let autre = 99; for (const kk in pr) if (+kk !== k2) autre = Math.min(autre, pr[kk]);   // près d'un carrefour : plus de fossé
+          const trou = lisse(FO.trous - .06, FO.trous + .06, bruit(D.s / 19 + k2 * 3.1, k2 * 1.7)), bout = Math.min(lisse(1.5, 0, D.s), lisse(v.L - 1.5, v.L, D.s));
+          fo = Z.champs(x, z).r + 3 * Math.max(1 - trou, 1 - lisse(3, 9, autre), bout); } } }   // champs encore : place() et proches() le gardent ; r : la distance au bord de l'accotement (le fossé commence où l'herbe commence)
+    o = {x, z, b: Math.min(em, we) + ond * lisse(4, 12, Math.min(em, we)), o: fo, e: eb}; MESB.set(k, o); return o; };   // e : la berge (moins de 1 : assez près de l'eau et assez bas au-dessus d'elle)
+  const coupe = (L, c, val) => { const A = [], B = []; for (let i = 0; i < L.length; i++) { const p = L[i], q = L[(i + 1) % L.length], vp = p[c] - val, vq = q[c] - val; (vp < 0 ? A : B).push(p);
+      if (vp < 0 !== vq < 0) { const w = vp / (vp - vq), m = {x: p.x + (q.x - p.x) * w, z: p.z + (q.z - p.z) * w, b: p.b + (q.b - p.b) * w, o: p.o + (q.o - p.o) * w, e: p.e + (q.e - p.e) * w}; m[c] = val; A.push(m); B.push(m); } }
+    return [A.length > 2 ? A : null, B.length > 2 ? B : null]; };
+  const couleurPre = (P, cx, cz) => {   // la couleur d'un morceau déjà coupé : sa place, lue en son milieu
+    const n = P.length, mb = P.reduce((s, q) => s + q.b, 0) / n, mo = P.reduce((s, q) => s + q.o, 0) / n, me = P.reduce((s, q) => s + q.e, 0) / n;
+    if (FO && mo > FO.de && mo < FO.a) return FO.couleur;
+    if (BE && me < 1) return BE.couleur;
+    const g = genreEn(cx, cz); if (g && ST.aires && ST.aires[g]) { const T = ST.aires[g], a = Z.aireEn ? Z.aireEn(cx, cz) : null; let h = 0; if (a && a.nom) for (const ch of a.nom) h = (h * 31 + ch.charCodeAt(0)) % 9973; return T[h % T.length]; }
+    const S = PRE.bandes; let i = 0; while (i < S.length && mb >= S[i]) i++; return PRE.couleurs[Math.min(i, PRE.couleurs.length - 1)]; };
+  const herbeBD = L0 => { const F = forme(L0[0].x, L0[0].z); let P = [L0.map(q => mesure(q.x, q.z))];
+    const seuils = [["b", PRE.bandes]].concat(FO ? [["o", [FO.de, FO.a]]] : []).concat(BE && EAUX ? [["e", [1]]] : []);
+    for (const [c, vals] of seuils) for (const val of vals) { const R = []; for (const Q of P) { if (Q.every(q => q[c] < val) || Q.every(q => q[c] >= val)) { R.push(Q); continue; } const [a, b] = coupe(Q, c, val); if (a) R.push(a); if (b) R.push(b); } P = R; }
+    for (const Q of P) { const cx = Q.reduce((s, q) => s + q.x, 0) / Q.length, cz = Q.reduce((s, q) => s + q.z, 0) / Q.length, col = couleurPre(Q, cx, cz);
+      for (let i = 1; i + 1 < Q.length; i++) for (const q of [Q[0], Q[i], Q[i + 1]]) { const nn = normale(q.x, q.z); F.v(q.x, Z.sol(q.x, q.z) - creux(q.x, q.z), q.z, nn[0], nn[1], nn[2], col, 0); } } };
   // couper un polygone convexe là où un champ vaut « val » : [le morceau dessous, le morceau dessus, les deux points de la coupe]
   const CHAMPS = ["x", "z", "f", "t", "p", "a", "c", "y", "b", "g", "w", "o", "m", "r"];
   const couper = (L, c, val) => {

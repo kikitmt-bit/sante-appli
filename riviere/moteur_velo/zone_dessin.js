@@ -155,7 +155,49 @@ async function construireZone(cede) {   // cede : rendre la main toutes les 40 m
   if (cache) {
     if (cache.contenu) cache.db.close(); else garderCacheZone(cache, parties);
   }
-  if (PARAMS.get("monde") === "bd" && Z.velo && PARAMS.get("touffes") !== "0") touffesBD(Z);   /* PARAMS et non MONDE_BD : decor.js n'est pas encore lu */
+  if (PARAMS.get("monde") === "bd" && Z.velo && PARAMS.get("touffes") !== "0") { if (PARAMS.get("touffes") === "3d") touffesBD(Z); else vegetationBD(Z); }   /* (10/12) les plantes en images plates ; ?touffes=3d : celles de l'essai 6 */   /* PARAMS et non MONDE_BD : decor.js n'est pas encore lu */
+}
+
+/* ---- (10/12, Pathetico monde : la feuille de style) la végétation en vraies images plates, comme sur les images de ChatGPT : une touffe, des roseaux,
+   des galets, dessinés une fois par le code (deux tons, bord net, aucun trait) dans une petite planche, posés debout et toujours tournés vers la caméra
+   (autour de l'axe vertical). Très peu : la feuille de style dit combien de mètres de bord pour une plante (styleMonde().vegetation). Un dessin par lot de 40 m. ---- */
+function planchePlantes(V) {
+  const W = 512, H = 256, C = 128, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d"), rgb = c => `rgb(${c.map(v => Math.round(v * 255)).join(",")})`;
+  let a = 1; const h = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
+  const brins = (cx, n, larg, haut, fonce, clair, inclin) => { for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) - .5 : 0, x0 = cx + u * larg * .35, tip = cx + u * larg * inclin + (h() - .5) * 8, ht = haut * (.55 + .45 * (1 - Math.abs(u) * 1.6)) * (.8 + .3 * h()), w = 3.2 + 1.6 * h();
+      g.fillStyle = rgb(Math.abs(u) < .18 ? clair : fonce); g.beginPath(); g.moveTo(x0 - w, C - 2); g.quadraticCurveTo(x0 + (tip - x0) * .3, C - 2 - ht * .55, tip, C - 2 - ht); g.quadraticCurveTo(x0 + (tip - x0) * .3 + w * .6, C - 2 - ht * .5, x0 + w, C - 2); g.fill(); } };
+  const T = V.touffes, R = V.roseaux, G = V.galets;
+  g.save(); brins(64, 9, 120, 70, T.couleur, T.pointe, 1.1); g.restore();
+  g.save(); g.translate(C, 0); brins(64, 7, 96, 56, T.couleur, T.pointe, 1.25); g.restore();
+  g.save(); g.translate(2 * C, 0); brins(64, 11, 70, 122, R.couleur, R.pointe, .55); g.restore();
+  g.save(); g.translate(3 * C, 0); brins(64, 8, 60, 112, R.couleur, R.pointe, .45); g.restore();
+  for (const [k, sx] of [[0, 1], [1, .75]]) { g.save(); g.translate(k * C, C); const rx = 54 * sx, ry = 34 * sx, cy = C - 2 - ry;
+    g.fillStyle = rgb(G.ombre); g.beginPath(); g.ellipse(64, cy, rx, ry, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = rgb(G.couleur); g.beginPath(); g.ellipse(64 - rx * .12, cy - ry * .22, rx * .82, ry * .7, -.08, 0, Math.PI * 2); g.fill(); g.restore(); }
+  const d = g.getImageData(0, 0, W, H).data, fond = [T.couleur, T.couleur, R.couleur, R.couleur, G.ombre, G.ombre];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (d[i + 3] < 250) { const f = fond[Math.min(5, Math.floor(y / C) * 4 + Math.floor(x / C))]; d[i] = f[0] * 255; d[i + 1] = f[1] * 255; d[i + 2] = f[2] * 255; } }   // jamais de liseré sombre au bord (le noir des pixels vides, mêlé par le lissage)
+  const tx = new THREE.DataTexture(new Uint8Array(d.buffer.slice(0)), W, H, THREE.RGBAFormat); tx.generateMipmaps = true; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.magFilter = THREE.LinearFilter; tx.needsUpdate = true; return tx; }
+function vegetationBD(Z) {
+  const V = styleMonde().vegetation; if (!V) return; const lots = new Map(), hh = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const lot = (x, z) => { const c = Math.floor(x / 40) + "," + Math.floor(z / 40); if (!lots.has(c)) lots.set(c, {p: [], c: [], s: [], i: [], n: 0}); return lots.get(c); };
+  const poser = (x, z, y, cell, w, ht) => { const L = lot(x, z), b = L.n; for (const [u, v] of [[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]]) { L.p.push(x, y, z); L.c.push(u, v, cell); L.s.push(w, ht); } L.i.push(b, b + 1, b + 2, b, b + 2, b + 3); L.n += 4; };
+  const herbeLibre = (x, z) => { const D = Z.champs(x, z); return D.e > .9 && (D.w === undefined || D.w > 1.6) && D.c > .7 && D.f > 1.1; };
+  const pasDe = (q, v) => { if (typeof q.pas === "number") return q.pas; return q.pas[v.sol === "chaussee" ? v.genre || "principale" : "chemin"] || 0; };
+  // les touffes : au bord de l'herbe, le long des voies (juste au-delà de l'accotement), et quelques-unes dans le pré
+  for (const v of Z.voies) { if (!v.L) continue; const pas = pasDe(V.touffes, v); if (!pas) continue;
+    for (let s = 1; s < v.L - 1; s += 1) for (const sg of [-1, 1]) { if (hh(s * .37 + v.k * 13.1, sg * 7.7) > 1 / pas) continue;
+      const loin = hh(s, v.k + sg * 3) < .25, d0 = (v.l || 3) / 2 + (loin ? 3 + 9 * hh(s + 2, v.k) : .4); let P = null;
+      for (let e = 0; e < 2.4; e += .3) { const q = Z.enVoie(v, s, sg * (d0 + e)); if (q && herbeLibre(q.x, q.z)) { P = q; break; } } if (!P) continue;
+      const k = hh(P.x, P.z) < .5 ? 0 : 1, t = .38 + .22 * hh(P.z, P.x); poser(P.x, P.z, Z.sol(P.x, P.z) - .03, k, t * 1.6, t); } }
+  // le bord de l'eau : des roseaux, des galets par petits tas, posés sur la berge juste au-dessus de l'eau
+  for (const v of Z.eaux) for (let s = 0; s < v.L; s += 1) for (const sg of [-1, 1]) { const r = hh(s * .53 + 3, sg * 5.1), c = Z.enEau(v, s);
+    if (V.roseaux.pas && r < 1 / V.roseaux.pas) { const u = sg * (c.h + .15 + hh(s, sg) * .5), P = Z.enEau(v, s, u), y = Z.sol(P.x, P.z) - .05, t = 1.2 + .6 * hh(P.z, s); poser(P.x, P.z, y, 2 + (hh(s, 3) < .5 ? 0 : 1), t * .75, t); }
+    else if (V.galets.pas && r > 1 - 1 / V.galets.pas) { const n = 3 + Math.floor(hh(s, 9) * 3); for (let i = 0; i < n; i++) { const u = sg * (c.h + .2 + hh(s + i, sg) * .9), P = Z.enEau(v, s + i * .42, u), y = Z.sol(P.x, P.z) - .04, t = .14 + .14 * hh(i, s); poser(P.x, P.z, y, 4 + (hh(i, s + 1) < .5 ? 0 : 1), t * 2.2, t * 1.1); } } }
+  const mat = new THREE.ShaderMaterial({uniforms: {uT: {value: planchePlantes(V)}}, side: THREE.DoubleSide,
+    vertexShader: "attribute vec3 aC; attribute vec2 aS; varying vec2 vUv; void main() { vec3 r = normalize(vec3(viewMatrix[0][0], 0., viewMatrix[2][0])); vec3 p = position + r * aC.x * aS.x + vec3(0., aC.y * aS.y, 0.); float c = aC.z, k = floor(c / 4.); vUv = vec2((mod(c, 4.) + aC.x + .5) / 4., (k + 1. - aC.y) / 2.); gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.); }",
+    fragmentShader: "precision mediump float; uniform sampler2D uT; varying vec2 vUv; void main() { vec4 t = texture2D(uT, vUv); if (t.a < .5) discard; gl_FragColor = vec4(t.rgb, 1.); }"});
+  for (const L of lots.values()) { if (!L.n) continue; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute("aC", new THREE.Float32BufferAttribute(L.c, 3)); g.setAttribute("aS", new THREE.Float32BufferAttribute(L.s, 2)); g.setIndex(L.i);
+    const m = new THREE.Mesh(g, mat); m.name = "touffes"; m.frustumCulled = false; voirLoin(m, 0, 70); scene.add(m); }
 }
 
 /* ---- (9/12, ?monde=bd, d'après les images de ChatGPT) les petites touffes d'herbe, les roseaux et les galets du bord de l'eau, en 2D :
@@ -184,7 +226,7 @@ function touffesBD(Z) {
       if (r > .42) continue; const d = (v.l || 3) / 2 + .5 + 11 * h(s, v.k + sg) ** 2.6, P = Z.enVoie ? Z.enVoie(v, s, sg * d) : null; if (!P) continue;
       if (!herbeLibre(P.x, P.z)) continue; const k = Math.floor(h(P.x, P.z) * 2);
       touffe(P.x, P.z, solEn(P.x, P.z), .32 + .2 * h(P.z, P.x), h(P.x * 3, P.z) * 3, VERT[k], CLAIR[k], 9); } }
-  // le bord de l'eau : des roseaux par bouquets, des galets par petits tas
+  // le bord de l'eau : des roseaux, des galets par petits tas, posés sur la berge juste au-dessus de l'eau
   for (const v of Z.eaux) for (let s = 0; s < v.L; s += 1.8) for (const sg of [-1, 1]) { const r = h(s * .53 + 3, sg * 5.1), c = Z.enEau(v, s);
     if (r < .3) { const u = sg * (c.h + (h(s, sg) - .6) * .7), P = Z.enEau(v, s, u), y = Math.max(solEn(P.x, P.z), v.y);
       touffe(P.x, P.z, y, .9 + .6 * h(P.z, s), h(s, P.x) * 3, [.22, .36, .26], [.44, .57, .32], 7); }

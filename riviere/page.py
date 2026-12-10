@@ -182,7 +182,7 @@ def donnees_js(donnees, niveaux, biomes, lieux, lot, servi, sprites=True, fusion
     d = f"Object.assign({_js(donnees or {})}, window.__MOI || {{}})" if fusion else _js(donnees or {})
     apres = (" for (const n of ((D.jour || {}).circuits || [])) if (n && n.id && n.pieces && !NIVEAUX[n.id]) NIVEAUX[n.id] = n;" if fusion else "")
     return (f"const D = {d}, NIVEAUX = {_js(niveaux)}, BIOMES = {_js(biomes)}, LIEUX_TOUS = {_js(lieux)}, LOT = {_js(lot)}, "
-            f"NIVEAU_SERVI = {_js(servi)}, TAILLES_PKM = {_js({str(k): v for k, v in TAILLES.items()})}, NAGEURS = {_js(nageurs())}, TROTTEURS = {_js(trotteurs())}, FAUNE = {_js(_lis('faune.json'))}, "
+            f"NIVEAU_SERVI = {_js(servi)}, TAILLES_PKM = {_js({str(k): v for k, v in TAILLES.items()})}, NAGEURS = {_js(nageurs())}, TROTTEURS = {_js(trotteurs())}, FAUNE = {_js(_lis('faune.json'))}, STYLES = {_js(_dossier('styles'))}, "
             f"CYCLISTE_SPRITE = {_js(cycliste_sprite() if sprites else None)}, CYCLISTE_SEUL = {_js(cycliste_sprite('cycliste_seul') if sprites else None)};" + apres)
 
 

@@ -116,7 +116,8 @@ const CUIT_VS = `${VENT_VS} attribute vec4 aOmbre, aSoleil; uniform vec3 uBrume,
       vM = vec4(vec3(h, t, 1. - h - t) * aPlat, 0.); }
   #endif
     gl_Position = projectionMatrix * mv; float vg = vigSommet(gl_Position); vO *= vg; vS *= vg; }`;   // (le vignetage, au sommet : rendu.js)
-const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 uOg; uniform vec2 uOk; varying vec3 vO, vS; varying float vSh, vP, vY, vE; varying vec2 vG;${MONDE_BD ? ' varying vec3 vBr; varying float vF, vL; varying vec2 vXZ; uniform vec3 uSolBD; ' + H21_GLSL + ' float vbd(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), f.x), f.y); }' : ''}
+const STB = MONDE_BD ? styleMonde().brume : null, g3 = v => (+v).toFixed(3);   // (10/12) les paliers de la brume, dans la feuille de style
+const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 uOg; uniform vec2 uOk; varying vec3 vO, vS; varying float vSh, vP, vY, vE; varying vec2 vG;${MONDE_BD ? ' varying vec3 vBr; varying float vF, vL; varying vec2 vXZ; uniform vec3 uSolBD; ' : ''}
   #ifdef BORD
   varying vec2 vB;
   #endif
@@ -148,11 +149,8 @@ const CUIT_FS = `precision highp float; uniform sampler2D uOmbre; uniform vec4 u
   #ifdef SOL
     c = solAplats(c);
   #endif
-  ${MONDE_BD ? `if (c.g > c.r * 1.04 && c.g > c.b * 1.12) {   /* (?monde=bd, d'après les images de ChatGPT) l'herbe : de grandes taches de verts différents, au bord net, posées dans le monde ; et les versants : plus clair et plus jaune face au soleil, plus sombre à l'abri, en bandes nettes qui suivent le relief */
-      float n = vbd(vXZ / 47. + 3.) + .45 * vbd(vXZ / 19. + 11.);
-      c *= n < .55 ? vec3(1.) : n < .78 ? vec3(1.09, 1.08, 1.07) : n < .98 ? vec3(.92, .94, .99) : vec3(1.1, 1.12, 1.04);
-      c = vL > .022 ? c * vec3(1.06, 1.09, 1.03) + vec3(.012, .02, 0.) : vL < -.022 ? c * vec3(.85, .89, .92) : c; }
-    c = mix(c, vBr, vF < .3 ? 0. : vF < .62 ? .42 : vF < .88 ? .72 : 1.);   /* (?monde=bd) la brume par paliers nets, comme les plans d'un décor de BD : jamais un dégradé */
+  ${MONDE_BD ? `/* (10/12) plus de taches ni de versants calculés au pixel : le pré est peint par les règles de la feuille de style (zone_mailles.js, herbeBD) */
+    c = mix(c, vBr, vF < ${g3(STB.seuils[0])} ? 0. : vF < ${g3(STB.seuils[1])} ? ${g3(STB.parts[0])} : vF < ${g3(STB.seuils[2])} ? ${g3(STB.parts[1])} : ${g3(STB.parts[2])});   /* (?monde=bd) la brume par paliers nets, comme les plans d'un décor de BD : jamais un dégradé */
   #ifdef BORD
     { float b = vB.x, w = max(.05, fwidth(b) * 1.2), ink = smoothstep(.1 - w - fwidth(b), .1 - w, b) * step(-.9, b);
       if (vB.y < -1.9 && vB.y > -3.1) ink = 0.;   /* l'accotement d'une petite route : son trait est celui de la terre posée dessus */
@@ -190,13 +188,15 @@ function tonParcelle(x, z) { const a = typeof ZONE !== "undefined" && ZONE && ZO
 /* (?monde=bd) la couleur unie de chaque surface (les bords gardent leur forme : CUIT_BORD) */
 const _preBD = (x, z) => typeof PLAN !== "undefined" && PLAN && PLAN.zone && PLAN.zone.tonHerbe ? PLAN.zone.tonHerbe(x, z) : [.50, .66, .31];
 function bdPlat(t, ux, x, z) {
-  if (t < .5 || (t > 8.5 && t < 9.5)) { const Dz = typeof PLAN !== "undefined" && PLAN && PLAN.zone && PLAN.zone.champs ? PLAN.zone.champs(x, z) : null, v = Dz && Dz.kr >= 0 ? PLAN.zone.voies[Dz.kr] : null; return v && v.genre === "petite" ? [.355, .39, .43] : [.246, .303, .376]; }   // la chaussée : bleu ardoise la grande, grise la petite (les images de ChatGPT)
-  if (t > 16.5 && t < 17.5) return ux > .5 ? [.53, .55, .55] : [.56, .585, .60];   // le gravier clair des deux routes   // l'accotement : gris-vert d'une petite route, gravier de la grande
-  if (t > 17.5 && t < 18.5) return ux < .55 ? [.40, .43, .47] : [.44, .47, .50];   // une plaque reprise
+  const S = styleMonde();   /* (10/12) toutes les couleurs viennent de la feuille de style du pays (contenu/styles/) */
+  if (t < .5 || (t > 8.5 && t < 9.5)) { const Dz = typeof PLAN !== "undefined" && PLAN && PLAN.zone && PLAN.zone.champs ? PLAN.zone.champs(x, z) : null, v = Dz && Dz.kr >= 0 ? PLAN.zone.voies[Dz.kr] : null; return v && v.genre === "petite" ? S.chaussee.petite : S.chaussee.principale; }   // la chaussée : bleu ardoise la grande, grise la petite (les images de ChatGPT)
+  if (t > 16.5 && t < 17.5) return ux > .5 ? S.accotement.petite : S.accotement.principale;   // le gravier clair des deux routes   // l'accotement : gris-vert d'une petite route, gravier de la grande
+  if (t > 17.5 && t < 18.5) return ux < .55 ? S.reprises.sombre : S.reprises.claire;   // une plaque reprise
   if ((t > 13.5 && t < 14.5) || (t > 18.5 && t < 19.5)) return _preBD(x, z);   // l'herbe du milieu d'un chemin
-  if (t > 19.5 && t < 20.5) { const vk = Math.floor(ux / 2); return [[.64, .50, .36], [.61, .48, .35], [.66, .51, .35], [.60, .48, .36], [.65, .52, .38], [.62, .47, .33], [.64, .51, .37]][vk % 7]; }   // l'ocre clair des images
-  if (t > 20.5 && t < 21.5) return [.50, .40, .30];   // la terre mouillée
-  if (t > 9.5 && t < 10.5) return [.64, .50, .36];
+  if (t > 19.5 && t < 20.5) { const vk = Math.floor(ux / 2); return S.terre[vk % S.terre.length]; }   // l'ocre clair des images
+  if (t > 20.5 && t < 21.5) return S.terre_mouillee;   // la terre mouillée
+  if (t > 9.5 && t < 10.5) return S.terre[0];
+  if (t > 1.5 && t < 2.5 && S.berge && typeof PLAN !== "undefined" && PLAN && PLAN.zone && PLAN.zone.eaux.length && PLAN.zone.eauEn(x, z).e < 4) return S.berge.couleur;   // la pente de la berge, plus foncée que le pré (la bande du bord de l'eau)
   return null; }
 /* (?monde=bd) des couleurs pétantes, « comme dans un jeu vidéo » : plus saturées, un peu plus claires */
 function bdVif(c) { const l = .3 * c[0] + .59 * c[1] + .11 * c[2], vert = c[1] > c[0] * 1.08 && c[1] > c[2]; const v = c.map(v => Math.max(0, l + (v - l) * (vert ? 1.45 : 1.08))); if (vert) { v[0] *= .84; v[2] *= 1.05; } return v.map(x => Math.min(x, .72)); }   // le vert un peu moins jaune (le soleil de fin d'après-midi le dore déjà)
@@ -375,7 +375,7 @@ function cuireMaille(o) {
     if (zone) { const c = couleurZone(T ? T[i] : 0, U ? U[i * 2] : 0, U ? U[i * 2 + 1] : 0, x, z); B[0] = c[0]; B[1] = c[1]; B[2] = c[2];
       if (CUIT_BORD[0] > -.9 || (MONDE_BD && CUIT_BORD[1] !== -1)) { if (!BO) BO = new Float32Array(n * 2).fill(-1); BO[i * 2] = CUIT_BORD[0]; BO[i * 2 + 1] = CUIT_BORD[1]; } }
     else { B[0] = Co[i * 3]; B[1] = Co[i * 3 + 1]; B[2] = Co[i * 3 + 2];
-      if (MONDE_BD && (o.name === "terrain" || o.name === "plan-herbe")) { if (B[1] >= B[0] * .95 && B[1] > B[2]) { B[0] = .40; B[1] = .50; B[2] = .34; } else if (B[0] > B[2] * 1.4) { B[0] = .57; B[1] = .59; B[2] = .39; } }   // (?monde=bd) le sol au-delà du bourg : les mêmes aplats que le pré, plus de taches ni de fondus
+      if (MONDE_BD && o.name === "terrain") { const L = styleMonde().sol_loin; if (B[1] >= B[0] * .95 && B[1] > B[2]) { B[0] = L.herbe[0]; B[1] = L.herbe[1]; B[2] = L.herbe[2]; } else if (B[0] > B[2] * 1.4) { B[0] = L.champ[0]; B[1] = L.champ[1]; B[2] = L.champ[2]; } }   // (?monde=bd) le sol au-delà du bourg : les mêmes aplats que le pré, plus de taches ni de fondus
     }
     
     const mv = Ma ? Ma[i] : 2, o4 = i * 4;

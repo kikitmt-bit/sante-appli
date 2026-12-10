@@ -2,6 +2,14 @@
 const $ = id => document.getElementById(id);
 const PARAMS = new URLSearchParams(location.search);   // les options (?banc=1, ?surface=terre…) : dans l'adresse de la page, ou données par l'appli (D.params) quand la page est dans son cadre
 for (const [k, v] of Object.entries((typeof D === "object" && D && D.params) || {})) if (!PARAMS.has(k)) PARAMS.set(k, v);
+/* (10/12, Pathetico monde) la feuille de style du pays (contenu/styles/<nom>.json) : toutes les couleurs et les réglages du monde en aplats (?monde=bd).
+   ?style=nom, sinon "style" du niveau, sinon celle qui porte le nom de sa région (biome), sinon l'Allier. "herite" : une feuille qui part d'une autre. */
+let STYLE_ = null;
+function styleMonde() {
+  if (STYLE_) return STYLE_; const S = typeof STYLES !== "undefined" && STYLES ? STYLES : {}, N = typeof NIVEAU !== "undefined" && NIVEAU ? NIVEAU : {};
+  const fondre = (a, b) => { if (!b || typeof b !== "object" || Array.isArray(b) || !a || typeof a !== "object" || Array.isArray(a)) return b === undefined ? a : b; const o = Object.assign({}, a); for (const k of Object.keys(b)) o[k] = fondre(a[k], b[k]); return o; };
+  const lire = (n, vus = []) => { const f = S[n]; if (!f || vus.includes(n)) return {}; return f.herite ? fondre(lire(f.herite, vus.concat(n)), f) : f; };
+  const nom = [PARAMS.get("style"), N.style, N.biome, "allier"].find(n => n && S[n]); STYLE_ = Object.assign({id: nom || ""}, nom ? lire(nom) : {}); return STYLE_; }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const VU_LOIN = 440;   // (16/11) jamais rien de vu au-delà de ces mètres de la piste : la brume est pleine à 400 m (rendu.js : B1), la caméra s'arrête à 420
 const lisse = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
