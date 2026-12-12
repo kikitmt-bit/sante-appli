@@ -108,4 +108,7 @@ images plates à deux poses, les heures du jour, la météo.
   - Mesures sur ce PC : 9 à 14 ms par image comme avant, chantier ~5 s ; tous les tests passent (test_budgets, une limite de temps, a échoué une fois avec toute la suite en même temps, passe seul) ; contrôle du style aux carrefours : une « tache » signalée
     au m 762, c'est le parapet au loin (pas un défaut d'herbe). Planche avant / après : `riviere/outils/planches/bulle-lots12-avant-apres.jpg` (hors dépôt).
   - **Mesuré sur le vélo (12/12, banc d'un tour, page de Kiki `nu=1&monde=bd`, plafond 30)** : 29,1 images/s, 0,1 % d'images en retard, 178 000 triangles, 39,5 °C en fin de tour ; onglets fermés, Menu perso, liens adb retirés.
-  - Reste : le tour de Kiki. Prochain : lot 3 (la vitesse).
+  - **Premier avis de Kiki sur les images (12/12, sans rouler)** : les bornes beaucoup trop grosses, pas belles (à refaire : plus petites, plus fines) ;
+    la glissière a l'air bien, à voir en jeu ; les parapets aussi, mais **beaucoup moins** qu'aujourd'hui ; les piquets : peut-être moins, ou seulement
+    à certains endroits (virages, carrefours ? regarder comment c'est fait sur une vraie route de col) ; des détails, à reprendre plus tard.
+  - Reste : le tour de Kiki. Prochain : lot 5 la nuit du 12/12 (choix de Kiki : une longue tâche pendant qu'il dort ; le lot 4 attend la question à ChatGPT).
