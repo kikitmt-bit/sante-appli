@@ -279,6 +279,12 @@ def moments_du_jour(ligne):
     return [m for m, pas in (("matin", ligne.get("pas_matin")), ("soir", ligne.get("pas_soir"))) if (pas or 0) >= R["pas_moment"]]
 
 
+def meteo_du_jour(g):
+    """La nouveauté de Hoenn, la vraie météo : ['pluie'] ou ['soleil'] d'après le temps que le téléphone a noté ce jour-là (gestes_du), sinon []."""
+    me = (g or {}).get("meteo")
+    return [me] if me in ("pluie", "soleil") else []
+
+
 def tirer(graine, possedees, ici, passes, types=None, shiny=0.03, p_nouvelle=0.0, seul_type=None, moment=None):
     """Une capture dans les lieux atteints (ici = lieu actuel, passes = lieux traversés), jamais de doublon, ou None s'il
     n'y a plus d'espèce nouvelle (la ball attend ou part en chasse). types = types favoris de la barre (×3) ; seul_type =
@@ -590,6 +596,7 @@ def ident(jour, cle, ami=None):
 GESTES = "data/pokemon/gestes.json"  # pompes, tractions et squats, jour par jour (la montre ne sait pas les compter)
 _GESTE = re.compile(r"#geste-(pompes|tractions|squats|planche|combatshiny|danse|appel)_(-?\d+)_(\d+)$")
 _SCORE = re.compile(r"#danse-([a-z]+)-([A-Za-z]+)_(\d+)_\d+$")  # la danse au doigt : morceau, difficulté, score en millièmes (danse.js)
+_METEO = re.compile(r"#meteo-(pluie|soleil|nuages)_\d+$")  # Hoenn : le temps qu'il faisait chez le joueur, noté par son téléphone (jamais où il est)
 SERIE_ECART = 30 * 60 * 1000  # une nouvelle série de pompes : 30 min après la précédente (en millisecondes, comme les traces)
 SERIE_POMPES = 10
 
@@ -609,9 +616,12 @@ def gestes_du(ancien, ouvertes, ami, aujourd):
     """Les pompes, tractions et squats de chaque jour : {jour: {"pompes", "tractions", "squats", "series"}}. Le téléphone laisse chaque toucher sur le bouton dans
     la liste partagée (« …#geste-pompes_10_1234 »), qui ne garde que 20 jours : le calcul de chaque heure (montre.py) les recopie dans
     gestes.json ; aujourd'hui et les jours récents viennent de la liste, les plus vieux du fichier."""
-    jours, traces, scores = {j: dict(v) for j, v in ((ancien or {}).get("jours") or {}).items()}, {}, {}
+    jours, traces, scores, meteos = {j: dict(v) for j, v in ((ancien or {}).get("jours") or {}).items()}, {}, {}, {}
     for i in ouvertes or ():
-        m, s = _GESTE.search(i), _SCORE.search(i)
+        m, s, me = _GESTE.search(i), _SCORE.search(i), _METEO.search(i)
+        if me and i.startswith(ident(i[:10], "geste", ami).split("geste")[0]):
+            meteos[i[:10]] = me[1]  # la dernière notée du jour
+            continue
         if (m or s) and i.startswith(ident(i[:10], "geste", ami).split("geste")[0]):
             t = traces.setdefault(i[:10], {"pompes": 0, "tractions": 0, "squats": 0, "planche": 0, "combatshiny": 0, "danse": 0, "appel": 0, "_touches": []})
             if s:
@@ -629,6 +639,9 @@ def gestes_du(ancien, ouvertes, ami, aujourd):
         if j >= limite:
             touches, moments = t.pop("_touches"), t.pop("_moments", [])
             jours[j] = {k: max(v, 0) for k, v in t.items()} | {"series": series_de(touches)} | ({"moments": moments} if moments else {}) | ({"scores": scores[j]} if j in scores else {})
+    for j, me in meteos.items():
+        if j >= limite:
+            jours.setdefault(j, {"pompes": 0, "tractions": 0, "squats": 0, "planche": 0, "combatshiny": 0, "danse": 0, "appel": 0, "series": 0})["meteo"] = me
     return jours
 
 
@@ -695,6 +708,7 @@ def jouer(stats, resumes, aujourd, figees=(), missions_jours=None, fichiers_jour
     debut, ami = debut_de(joueur), joueur["id"] if joueur else None
     jours_ok, shiny_balls, depuis_master = [], 0, debut  # Shiny Ball : jours avec l'objectif dans la fenêtre
     reg_i, region, debut_region, depart = 0, regions.REGIONS[0], debut, False  # la région en cours ; depart = l'appel du professeur est accepté : la suivante commence demain
+    debuts = [str(debut)]  # le premier jour de chaque région commencée (l'écran retrouve de quelle région vient un vieux badge)
     graine_lieux = f"{R['partie']}-{ami or 'kiki'}"  # ses Pokémon dans chaque lieu : pas exactement les mêmes que ceux des autres joueurs
     voyage = Voyage(region, graine_lieux, materiel)
     listes = {region.nom: voyage.especes()}  # les Pokémon de chaque région pour ce joueur
@@ -767,7 +781,8 @@ def jouer(stats, resumes, aujourd, figees=(), missions_jours=None, fichiers_jour
             hasard = bool(manquants) and (random.Random(f"{i}#rattrapage").random() < R["rattrapage"] or sans_rattrapage >= R["rattrapage_garde"])
             c = tirer(i, possedees, reserves(manquants), [], mi["types"], p, 1) if hasard else None
             if not c:
-                bonus_moment = {n: R["poids_moment"] for k in moments_du_jour((missions_jours or {}).get(str(mi["jour"]))) for n in region.moments.get(k, ())}
+                du_jour = moments_du_jour((missions_jours or {}).get(str(mi["jour"]))) + meteo_du_jour((gestes or {}).get(str(mi["jour"])))
+                bonus_moment = {n: R["poids_moment"] for k in du_jour for n in region.moments.get(k, ())}
                 c = tirer(i, possedees, reserves(ici), reserves(passes), mi["types"], p, mi.get("nouvelle", ball["nouvelle"]), mi.get("seul_type"), bonus_moment)
                 if c:
                     return c
@@ -796,6 +811,7 @@ def jouer(stats, resumes, aujourd, figees=(), missions_jours=None, fichiers_jour
     while jour <= aujourd:
         if depart:  # l'appel a été accepté hier : la nouvelle région commence à minuit, sac vide et barre à zéro
             reg_i, region, debut_region, depart = reg_i + 1, regions.REGIONS[reg_i + 1], jour, False
+            debuts.append(str(jour))
             voyage, cumul, avant, frise, starter, chance_prise, sans_rattrapage = Voyage(region, graine_lieux, materiel), 0.0, 0.0, [], None, False, 0
             listes[region.nom] = voyage.especes()
             carnet = nouveau_carnet()
@@ -1033,8 +1049,8 @@ def jouer(stats, resumes, aujourd, figees=(), missions_jours=None, fichiers_jour
                       "sac": [mi["ball"] for mi in en_attente],
                       "chasse": {"actif": bool(plus_rien) and not en_defi, "chaine": chaine,
                                  "chance": chance_chasse(chaine), "garantie": max(len(R["chasse"]) - chaine, 1)},
-                      "carnet": carnet, "derniers": derniers, "sport_vu": sport_vu, "moments": moments_du_jour((missions_jours or {}).get(str(aujourd))) if region.moments else None, "semaine": sem, "semaine_passee": semaine_passee, "danse": meilleurs_scores({j: v for j, v in (gestes or {}).items() if j >= str(debut)}),
-                      "fini": 9 in voyage.badges, "hier": hier, "region": {"index": reg_i, "nom": region.nom, "debut": str(debut_region), "depart": depart,
+                      "carnet": carnet, "derniers": derniers, "sport_vu": sport_vu, "moments": [k for k in moments_du_jour((missions_jours or {}).get(str(aujourd))) + meteo_du_jour((gestes or {}).get(str(aujourd))) if k in region.moments] if region.moments else None, "semaine": sem, "semaine_passee": semaine_passee, "danse": meilleurs_scores({j: v for j, v in (gestes or {}).items() if j >= str(debut)}),
+                      "fini": 9 in voyage.badges, "hier": hier, "region": {"index": reg_i, "nom": region.nom, "debut": str(debut_region), "debuts": debuts, "depart": depart,
                                                                            "suivante": regions.REGIONS[reg_i + 1].nom if reg_i + 1 < len(regions.REGIONS) else None}, "gestes_jour": (gestes or {}).get(str(aujourd)) or {"pompes": 0, "tractions": 0, "squats": 0, "series": 0},
                       "relance": {"cible": relance["cible"], "sport": R["relance_sport"], "fait": relance["fait"], "debut": str(relance["debut"]), "fin": str(relance["fin"])} if relance and relance["debut"] <= aujourd <= relance["fin"] else None,
                       "starter": starter and {"ligne": LIGNES[starter], "niveau": niveau(cumul + voyage.bonus, region), "pts_niveau": pts_niveau(region), "dans_niveau": round((cumul + voyage.bonus) % pts_niveau(region), 1)}}
@@ -1050,7 +1066,7 @@ def apercu_region(etat, index, pos):
     v = Voyage(region)
     v.pos = pos
     sans_arene = {**etat, "voyage": v.etat(dt.date.today()), "frise": [], "cumul": pos, "barre": 0, "fini": False, "defi_grise": False, "sac": [], "retenues": [], "starter": None, "relance": None, "perdues": 0,
-                  "region": {"index": index, "nom": region.nom, "debut": str(dt.date.today()), "depart": False, "suivante": None}, "chasse": {"actif": False, "chaine": 0, "chance": 0}, "moments": []}
+                  "region": {"index": index, "nom": region.nom, "debut": str(dt.date.today()), "debuts": [str(dt.date.today())] * (index + 1), "depart": False, "suivante": None}, "chasse": {"actif": False, "chaine": 0, "chance": 0}, "moments": []}
     return [], sans_arene
 
 

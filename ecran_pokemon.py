@@ -80,9 +80,11 @@ def afficher(lire, aujourd, joueur=None, conseil=None, anniversaire=False, joueu
         captures, etat = pokemon.charger_jeu(lire, aujourd, joueur, anniversaire)
         f = lire([pokemon.OUVERTES])
     # l'aperçu de Johto (Kiki seul, ?essais=1&johto=1) : la carte et les champions de la région, sans aucune capture ni rien d'enregistré
-    apercu = joueur is None and st.query_params.get("essais") == "1" and st.query_params.get("johto") == "1"
+    # (et Hoenn : ?essais=1&region=2) ; ?johto=1 reste compris
+    voir = 1 if st.query_params.get("johto") == "1" else int(st.query_params.get("region", 0) or 0) if str(st.query_params.get("region", "")).isdigit() else 0
+    apercu = joueur is None and st.query_params.get("essais") == "1" and 0 < voir < len(regions.REGIONS)
     if apercu:
-        captures, etat = pokemon.apercu_region(etat, 1, float(st.query_params.get("pos", 830)))
+        captures, etat = pokemon.apercu_region(etat, voir, float(st.query_params.get("pos", 830)))
     index = etat["region"]["index"]
     nums = {n for r in regions.REGIONS[:index + 1] for n in r.lieux_et_legendes}  # rien de la région suivante n'arrive sur le téléphone : la suite reste une surprise
     nums |= {c["num"] for c in captures} | {n for lieu in etat["voyage"]["lieux"] for n in lieu["pokemon"]}  # ce qui est déjà attrapé et les Pokémon de ses lieux à lui doivent toujours s'afficher
@@ -102,6 +104,7 @@ def afficher(lire, aujourd, joueur=None, conseil=None, anniversaire=False, joueu
         "prefixe": pokemon.ident(aujourd, "", joueur["id"] if joueur else None),
         "gestes_jour": etat["gestes_jour"],
         "jeu": None if apercu else _acces_jeu(joueur),
+        "apercu": apercu,
         "region": etat["region"],
         "carnet": _carnet_complet(etat["carnet"], lire, dt.date.fromisoformat(etat["region"]["debut"]), aujourd) if etat["fini"] or st.query_params.get("essais") == "1" else etat["carnet"],
         "rival": rival.pour_ecran(etat, aujourd, profil),

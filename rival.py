@@ -4,7 +4,7 @@ calculé sur les derniers jours (`etat["derniers"]`). Un jour sans pas = montre 
 le joueur n'a jamais eu une seule minute de sport : sa montre ne les mesure peut-être pas (Kiki, 05/11). Cœur et masse grasse (Kiki, 05/11) : des repères pour rire, pas un
 diagnostic ; la masse grasse ne se juge qu'avec l'âge et le sexe du téléphone, sinon seulement sa hausse ; jamais le poids.
 Régis (Kanto) : le moqueur de base. Silver (Johto) : roux, sombre, agressif, ne pense qu'à la puissance et à la victoire, ne plaisante jamais ; a volé son Pokémon chez Orme ;
-fils de Giovanni, dit seulement à la dernière rencontre. Une région sans voix ici n'a pas encore été construite (Flora, à Hoenn : amicale, moquerie gentille)."""
+fils de Giovanni, dit seulement à la dernière rencontre. Flora (Hoenn) : la fille de Seko, amicale, souriante, mais elle dit tout, même ce qui pique. Une région sans voix ici n'a pas encore été construite."""
 import datetime as dt
 import random
 
@@ -65,6 +65,32 @@ VOIX = {
             "hausse": ["+{hausse} point de masse grasse en deux semaines. Voilà enfin quelque chose qui grandit chez toi. Minable."],
             "muscu": ["Zéro pompe, zéro traction, zéro squat. Tes bras ne te servent à rien. Comme le reste."],
             "fort": ["{moy} pas de moyenne. Et alors ? Ça ne changera rien. Je te battrai.", "{moy} pas par jour. Tu crois que ça m'impressionne ?"],
+        },
+    },    "h": {
+        "nom": "Flora",
+        "accroches": {
+            "rival-h1-poivressel": "Coucou {nom} ! Moi, c'est Flora, la fille du Professeur Seko. Papa m'a demandé de veiller sur toi… alors j'ai regardé ta semaine. Oups.",
+            "rival-h2-desert": "Toi aussi, tu traverses le désert ? Bois de l'eau, hein. Enfin… vu ta semaine, tu ne risques pas de transpirer beaucoup.",
+            "rival-h3-cimetronelle": "Hé ! Tu as grimpé jusqu'ici ? Bravo ! Bon, maintenant, on parle de tes chiffres ? Je suis gentille, mais je ne mens pas.",
+            "rival-h4-victoire": ["Tu es arrivé jusqu'à la Route Victoire ! Je suis super fière de toi. Vraiment.",
+                                  "Mais tu me connais, je dis toujours ce que je vois. Et ta semaine, je l'ai vue."],
+        },
+        "sorties": ["Allez, je file ! Papa m'attend pour noter des Pokémon. Toi, note tes pas, ça te fera du bien.", "Ne fais pas cette tête ! C'est parce que je t'aime bien que je te le dis.",
+                    "Je te laisse, j'ai encore trois routes à faire avant le goûter. Toi aussi, d'ailleurs.", "Bisous ! Et lève-toi de temps en temps, d'accord ?"],
+        "vante": "Moi, mes jours tranquilles, c'est {lui} pas. Juste en cueillant des baies.",
+        "textes": {
+            "pire": ["{Jour} : {pas} pas. Tu étais malade ? Dis-moi que tu étais malade.", "{pas} pas, {jour}. Même mon Chenipotte bouge plus que ça, et il fait la sieste."],
+            "moyenne": ["{moy} pas par jour en moyenne… C'est mignon. Pour un Ramoloss.", "{moy} pas de moyenne. Tu sais que les jambes, ça sert aussi à marcher ?"],
+            "baisse": ["{baisse} % de pas en moins que la semaine d'avant. Tu as perdu tes chaussures ?", "Tu marchais {baisse} % de plus avant. Qu'est-ce qui t'arrive ? Raconte-moi."],
+            "sport0": ["Zéro minute de sport en {n} jours ! Même pas un petit footing pour me faire plaisir ?", "{n} jours sans une minute de sport. Ton cœur doit s'ennuyer, le pauvre."],
+            "sport": ["{sport} minutes de sport en {n} jours. C'est un début ! Un tout petit début.", "{sans} jours sans sport sur {n}. Je ne juge pas. Bon, si, un peu."],
+            "sommeil": ["{nuit} de sommeil en moyenne. Tu as des cernes jusqu'aux genoux, tu sais ?", "Ta nuit la plus courte : {courte}. Même un Hoothoot dort plus que toi."],
+            "coeur": ["{fc} battements par minute au repos. Papa dit qu'un cœur comme ça, c'est celui d'un monsieur de 70 ans.", "{fc} au repos ! Respire, tout va bien. Enfin… presque."],
+            "vfc": ["Récupération : {vfc} ms. D'après ta montre, ton cœur a 70 ans. Tu veux mon bras pour traverser ?"],
+            "gras": ["{gras} % de masse grasse. Tu fais des réserves pour l'hiver ? Il n'y a pas d'hiver à Hoenn !", "{gras} % de masse grasse. Ta balance est trop polie pour te le dire. Moi, non."],
+            "hausse": ["+{hausse} point de masse grasse en deux semaines. Trop de Pokébloc, peut-être ?"],
+            "muscu": ["Zéro pompe, zéro traction, zéro squat de la semaine. Tu veux que je te prête mon Makuhita comme coach ?"],
+            "fort": ["{moy} pas de moyenne ! Waouh ! Bon, je ne vais pas te le dire trop fort, sinon tu vas prendre la grosse tête.", "{moy} pas par jour. Pas mal ! Mais je fais mieux, évidemment."],
         },
     },
 }

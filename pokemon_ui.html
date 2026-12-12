@@ -632,8 +632,11 @@ const COUL = {...D.couleurs, Normal: "#9FA19F", Combat: "#FF8000", Vol: "#81B9EF
 const DEX = D.dex.map(([num, nom, types]) => ({num, nom, types}));
 // Le Pokédex montre seulement les régions ouvertes : finir Kanto doit laisser croire que le jeu est fini. Une nouvelle région
 // (Johto : de 152 à 251) s'ajoute ici le jour où elle s'ouvre, et les boutons de région n'apparaissent qu'à partir de deux.
-const REG = D.region, EN_JOHTO = REG.nom === "Johto", CADEAU = EN_JOHTO ? "orme" : "chen";  // la région en cours ; les données de chaque région sont plus bas (CHAMPIONS_…, FONDS, PROFESSEURS…)
-const REGIONS = [{nom: "Kanto", de: 1, a: 151}, {nom: "Johto", de: 152, a: 251}].slice(0, REG.index + 1);
+const REG = D.region, RI = Math.min(REG.index || 0, 2), selon = (...v) => v[Math.min(RI, v.length - 1)], EN_JOHTO = REG.nom === "Johto", CADEAU = selon("chen", "orme", "seko");  // la région en cours ; les données de chaque région sont plus bas (CHAMPIONS_…, FONDS, PROFESSEURS…)
+const REGIONS = [{nom: "Kanto", de: 1, a: 151}, {nom: "Johto", de: 152, a: 251}, {nom: "Hoenn", de: 252, a: 386}].slice(0, REG.index + 1);
+// la région d'où vient une capture (un vieux badge de Kanto, vu depuis Hoenn) : REG.debuts = le premier jour de chaque région commencée
+const regionDu = jour => { const d = REG.debuts; if (!d || !d.length) return jour < REG.debut ? Math.max(RI - 1, 0) : RI; let i = 0; d.forEach((x, k) => { if (jour >= x) i = k; }); return Math.min(i, 2); };
+const PREF_ARENE = ["arene", "jarene", "harene"];
 let typesOuverts = false, triDex = "recent";
 const dexRegion = () => DEX.filter(p => REGIONS.some(x => p.num >= x.de && p.num <= x.a));
 // La génération (Kiki, 05/11) : rien n'en dit l'existence tant que le joueur n'a pas son premier Pokémon d'une 2e génération, pour garder la surprise.
@@ -726,8 +729,16 @@ const CONFIE = {
   "Chuck": "OUAH ! Quelle force ! Je te confie mon <b>partenaire d'entraînement</b> : on s'entraîne ensemble depuis des années !",
   "Frédo": "À mon âge, on sait reconnaître un vrai dresseur. Je te confie mon <b>plus vieux compagnon</b>.",
   "Sandra": "… Bon. Tu le mérites. Je te confie mon <b>Pokémon le plus fier</b>. Ne me déçois pas !",
+  "Roxanne": "Leçon numéro un : on prend soin de ses partenaires. Je te confie mon <b>Pokémon préféré</b>. Révise bien !",
+  "Bastien": "Wouh, quelle vague ! Tiens, je te confie mon <b>partenaire de surf et de baston</b> !",
+  "Voltère": "Ouhouhou ! Tu m'as rechargé les batteries ! Prends mon <b>petit génie</b>, il va t'électriser !",
+  "Adriane": "Je… je suis toute chaude ! Prends mon <b>Pokémon chouchou</b>, il est aussi bouillant que moi !",
+  "Norman": "Mon enfant serait fier de toi. Je te confie mon <b>plus fidèle partenaire</b>.",
+  "Alizée": "Tu voles haut, toi aussi. Je te confie mon <b>Pokémon adoré</b>, il chante quand il est heureux.",
+  "Lévy et Tatia": "On a vu dans les étoiles que tu gagnerais. Voici notre <b>Pokémon fétiche</b>. À deux, on te le confie !",
+  "Juan": "Quelle élégance ! Je te confie mon <b>Pokémon le plus précieux</b>. Prends-en soin comme d'une œuvre d'art.",
 };
-const champDe = c => c.champion ? (EN_JOHTO && c.jour < REG.debut ? CHAMPIONS_KANTO : CHAMPIONS)[(/#badge(\d)$/.exec(c.id || "") || [])[1] || c.champN] : null;  // le champion qui l'a confié (de sa région)
+const champDe = c => c.champion ? CHAMPIONS_PAR[regionDu(c.jour)][(/#badge(\d)$/.exec(c.id || "") || [])[1] || c.champN] : null;  // le champion qui l'a confié (de sa région)
 // Les icônes du jeu (objets, rubans, marques et types de PokeAPI/sprites) à la place des émojis
 const OBJ = n => `${D.images}/items/${n}.png`;
 const ROGUE_UI = "https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/8250b23677d4918801fc6fc1e95b6dd1c30ef6c4/images/";
@@ -1199,6 +1210,29 @@ const FONDS = {
   "ho-oh": {image: "fond-j-ho-oh.webp", ovale: [462, 783], rayon: 388, ombre: "50,20,0", jet: ["#FFE08A", "#FF6A20", "#FFFFFF"], air: [{type: "braises", coul: ["#FFE08A", "#FFB040"], n: 22}, {type: "orbes", coul: ["#FFF0B0"], n: 8}]},
   celebi: {image: "fond-j-celebi.webp", ovale: [462, 775], rayon: 388, ombre: "10,40,10", jet: ["#A6E85A", "#FFFFFF", "#F4FF9A"], air: [{type: "lucioles", coul: ["#F4FF9A", "#FFFFFF"], n: 18}, {type: "orbes", coul: ["#C8F8A0"], n: 8}]},
   laboOrme: {image: "labo-orme-vide.webp", ovale: [575, 765], rayon: 150, taille: 1, ombre: "60,30,10", jet: ["#FFFFFF", "#9ED8FF", "#FFE27A"], air: [{type: "poussiere", coul: ["#FFFFFF"], n: 10}]},
+  // Hoenn (ChatGPT, branchées le 12/12) : préfixe h, la même règle (ce qui bouge n'est jamais dans l'image)
+  hprairie: {image: "fond-h-prairie.webp", ovale: [470, 775], rayon: 380, ombre: "50,40,10", jet: ["#A6D84B", "#FFE08A", "#FFFFFF"], air: [{...VERTS, n: 20}, {type: "petales", coul: ["#FF7A6A", "#FFFFFF"], n: 6}]},
+  hjungle: {image: "fond-h-jungle.webp", ovale: [470, 800], rayon: 380, ombre: "10,30,10", jet: ["#7FD45A", "#FFFFFF", "#FFE08A"], air: [{...VERTS, n: 18}, {type: "lucioles", coul: ["#F4FF9A", "#FFF6C8"], n: 10}]},
+  hcanopee: {image: "fond-h-canopee.webp", ovale: [470, 800], rayon: 380, ombre: "40,25,10", jet: ["#A6D84B", "#FFFFFF", "#C8E8FF"], air: [{type: "vent", coul: ["#6AB040", "#8CC850", "#3E8A30"], pollen: "#FFF6C8"}]},
+  hville: {image: "fond-h-ville.webp", ovale: [470, 775], rayon: 380, ombre: "30,30,40", jet: ["#FFB7D0", "#FFE08A", "#FFFFFF"], air: [{type: "petales", coul: ["#FF9EC4", "#FFFFFF"], n: 8}]},
+  hplage: {image: "fond-h-plage.webp", ovale: [470, 750], rayon: 380, ombre: "60,40,10", jet: ["#FFFFFF", "#A8E4FF", "#F2D8A0"], air: [{type: "reflets", coul: ["#FFFFFF", "#CFF2FF"], n: 14, haut: [.1, .3]}, {type: "embruns", coul: ["#FFFFFF"], n: 8}]},
+  hmer: {image: "fond-h-mer.webp", ovale: [470, 740], rayon: 380, ombre: "60,40,10", jet: ["#FFFFFF", "#A8E4FF", "#F2D8A0"], air: [{type: "reflets", coul: ["#FFFFFF", "#FFE8B0"], n: 16, haut: [.12, .32]}, {type: "embruns", coul: ["#FFFFFF"], n: 8}]},
+  hgrotte: {image: "fond-h-grotte.webp", ovale: [470, 775], rayon: 380, ombre: "10,8,6", jet: ["#9EE8C8", "#E2F4FF", "#B8A27A"], air: [{type: "poussiere", coul: ["#D8C9A8", "#BFE8FF"], n: 22}]},
+  hdesert: {image: "fond-h-desert.webp", ovale: [470, 800], rayon: 380, ombre: "60,40,10", jet: ["#E8C860", "#FFE08A", "#FFFFFF"], air: [{type: "poussiere", coul: ["#E8C890", "#D8A860"], n: 34, vent: .9}]},
+  hvolcan: {image: "fond-h-volcan.webp", ovale: [470, 775], rayon: 380, ombre: "10,0,0", jet: ["#FFB040", "#FF6A20", "#FFE08A"], air: [{type: "braises", coul: ["#FFB040", "#FF6A20", "#FFE08A"], n: 26}, {type: "poussiere", coul: ["#8A8080"], n: 14}]},
+  hmontsacre: {image: "fond-h-mont-sacre.webp", ovale: [470, 750], rayon: 380, ombre: "20,20,40", jet: ["#E8ECF8", "#C9A8FF", "#FFFFFF"], air: [{type: "brume", coul: ["#E8ECF8"], n: 5}, {type: "petales", coul: ["#FFFFFF", "#FFD8E8"], n: 6}]},
+  hfondsmarins: {image: "fond-h-fonds-marins.webp", ovale: [470, 750], rayon: 380, ombre: "0,20,40", jet: ["#FFFFFF", "#A8E4FF", "#7FE8E8"], air: [{type: "bulles", coul: ["#A8E4FF", "#E2F6FF"], n: 22}]},
+  regirock: {image: "fond-h-regirock.webp", ovale: [470, 775], rayon: 388, ombre: "40,20,0", jet: ["#FFB040", "#E8C890", "#FFFFFF"], air: [{type: "poussiere", coul: ["#E8C890", "#D8A070"], n: 24}]},
+  regice: {image: "fond-h-regice.webp", ovale: [470, 775], rayon: 388, ombre: "0,30,70", jet: ["#FFFFFF", "#BFE8FF", "#7FC8FF"], air: [{type: "neige", coul: ["#FFFFFF", "#DDF2FF"], n: 30}]},
+  registeel: {image: "fond-h-registeel.webp", ovale: [470, 775], rayon: 388, ombre: "10,10,20", jet: ["#D8E0F0", "#FFFFFF", "#8898B0"], air: [{type: "etincelles", coul: ["#E8F0FF", "#FFFFFF"], n: 6}, {type: "poussiere", coul: ["#B8C0D0"], n: 12}]},
+  latias: {image: "fond-h-latias.webp", ovale: [470, 786], rayon: 388, ombre: "40,10,30", jet: ["#FFB7D0", "#FFFFFF", "#FFD8E8"], air: [{type: "petales", coul: ["#FFB7D0", "#FFD8E8"], n: 14}, {type: "orbes", coul: ["#FFD8E8"], n: 8}]},
+  latios: {image: "fond-h-latios.webp", ovale: [470, 786], rayon: 388, ombre: "0,15,40", jet: ["#A8C8FF", "#FFFFFF", "#7FA8E8"], air: [{type: "lucioles", coul: ["#DCE8FF", "#FFFFFF"], n: 12}, {type: "orbes", coul: ["#BFD8FF"], n: 8}]},
+  kyogre: {image: "fond-h-kyogre.webp", ovale: [470, 786], rayon: 388, ombre: "0,15,40", jet: ["#FFFFFF", "#7FC8FF", "#4FA8E8"], air: [{type: "bulles", coul: ["#A8E4FF", "#E2F6FF"], n: 18}, {type: "reflets", coul: ["#CFF2FF"], n: 10, haut: [0, .2]}]},
+  groudon: {image: "fond-h-groudon.webp", ovale: [470, 786], rayon: 388, ombre: "20,0,0", jet: ["#FFB040", "#FF6A20", "#FFE08A"], air: [{type: "braises", coul: ["#FFB040", "#FF6A20", "#FFE08A"], n: 40}]},
+  rayquaza: {image: "fond-h-rayquaza.webp", ovale: [470, 786], rayon: 388, ombre: "0,30,20", jet: ["#7FE87A", "#FFFFFF", "#FFE08A"], air: [{type: "vent", coul: ["#FFFFFF", "#CFE8FF"], n: 14, pollen: "#FFFFFF"}, {type: "orbes", coul: ["#C8F8A0"], n: 8}]},
+  jirachi: {image: "fond-h-jirachi.webp", ovale: [470, 775], rayon: 388, ombre: "10,10,40", jet: ["#FFE08A", "#FFFFFF", "#C9A8FF"], air: [{type: "lucioles", coul: ["#FFF6B0", "#FFFFFF"], n: 18}]},
+  deoxys: {image: "fond-h-deoxys.webp", ovale: [470, 790], rayon: 388, ombre: "20,0,30", jet: ["#7FFFD0", "#C9A8FF", "#FFFFFF"], air: [{type: "orbes", coul: ["#B8FFE8", "#D8C8FF"], n: 14}, {type: "etincelles", coul: ["#FFFFFF"], n: 4}]},
+  laboSeko: {image: "labo-seko-vide.webp", ovale: [325, 808], rayon: 150, taille: 1, ombre: "60,40,10", jet: ["#FFFFFF", "#A6D84B", "#FFE27A"], air: [{...VERTS, n: 12}]},
 };
 // Les Hyper Balls des badges s'ouvrent dans l'arène du champion, sans lui (rempli par Claude) : là où il se tenait
 const AIR_TYPE = {Roche: {type: "poussiere", coul: ["#D8C9A8", "#B8A27A"], n: 24}, Eau: {type: "bulles", coul: ["#A8E4FF", "#E2F6FF"], n: 18},
@@ -1215,6 +1249,10 @@ const AIR_TYPE = {Roche: {type: "poussiere", coul: ["#D8C9A8", "#B8A27A"], n: 24
 [["mauville", "Vol", 470, 834], ["ecorcia", "Insecte", 468, 801], ["doublonville", "Normal", 457, 804], ["rosalia", "Spectre", 473, 804], ["oliville", "Acier", 466, 808], ["irisia", "Combat", 465, 805], ["acajou", "Glace", 463, 811], ["ebenelle", "Dragon", 451, 820]]
   .forEach(([v, t, x, y], i) => FONDS["jarene" + (i + 1)] = {image: `arene-${v}-vide.webp`, ovale: [x, y], rayon: 300, taille: 1.3, ombre: "0,0,0",
     jet: AIRS_COUL(t), air: [AIR_TYPE[t]]});
+// Hoenn : les salles vidées par Claude le 12/12 (le sol recopié de part et d'autre du champion)
+[["merouville", "Roche", 465, 814], ["myokara", "Combat", 469, 805], ["lavandia", "Électrik", 475, 805], ["vermilava", "Feu", 469, 809], ["clementi", "Normal", 461, 805], ["cimetronelle", "Vol", 467, 805], ["algatia", "Psy", 474, 815], ["atalanopolis", "Eau", 470, 813]]
+  .forEach(([v, t, x, y], i) => FONDS["harene" + (i + 1)] = {image: `arene-h-${v}-vide.webp`, ovale: [x, y], rayon: 300, taille: 1.3, ombre: "0,0,0",
+    jet: AIRS_COUL(t), air: [AIR_TYPE[t]]});
 function AIRS_COUL(t) { return {Roche: ["#D8C9A8", "#B8A27A", "#FFFFFF"], Eau: ["#A8E4FF", "#FFFFFF", "#4FA8E8"], Électrik: ["#FFF27A", "#FFFFFF", "#FFD000"],
   Plante: ["#9BE07A", "#FF9EC4", "#FFFFFF"], Poison: ["#C77DFF", "#E2B8FF", "#FFFFFF"], Psy: ["#FF8AD8", "#FFC4EE", "#FFFFFF"],
   Feu: ["#FFB040", "#FF6A20", "#FFE08A"], Sol: ["#D9B77A", "#B08A4E", "#FFFFFF"], Vol: ["#FFFFFF", "#CFE8FF", "#9EC8F0"], Insecte: ["#A6D84B", "#F4FF9A", "#FFFFFF"], Normal: ["#FFB7D0", "#FFFFFF", "#E8C8A0"],
@@ -1230,13 +1268,20 @@ const LIEU_FOND = {"Bourg Palette": "prairie", "Route 1": "prairie", "Jadielle":
   "Bourg Geon": "jprairie", "Route 29": "jprairie", "Ville Griotte": "jville", "Mauville": "jville", "Ruines d'Alpha": "jruines", "Caves Jumelles": "jgrotte", "Écorcia": "jtemple",
   "Bois aux Chênes": "jforet", "Doublonville": "jville", "Parc Naturel": "jprairie", "Ferme de la Route 39": "jprairie", "Rosalia": "jtemple", "Oliville": "jmer", "Irisia": "jmer",
   "Tourb'Îles": "jtourbillons", "Mont Creuset": "jgrotte", "Acajou": "jglace", "Lac Colère": "jlac", "Route de Glace": "jglace", "Ébènelle": "jmontagne", "Plateau de la Ligue": "jmontagne"};
-const LEG_FOND = {144: "artikodin", 145: "electhor", 146: "sulfura", 150: "mewtwo", 151: "mew", 243: "raikou", 244: "entei", 245: "suicune", 249: "lugia", 250: "ho-oh", 251: "celebi"};
+// Hoenn à part : « Route Victoire » existe aussi à Kanto
+const LIEU_FOND_H = {"Bourg-en-Vol": "hprairie", "Rosyères": "hville", "Bois de Clémenti": "hjungle", "Mérouville": "hville", "Myokara": "hplage", "Grotte Granite": "hgrotte",
+  "Poivressel": "hmer", "Lavandia": "hville", "Désert": "hdesert", "Mont Chimnée": "hvolcan", "Vermilava": "hvolcan", "Clémenti-Ville": "hville", "Route 119": "hjungle",
+  "Cimetronelle": "hcanopee", "Nénucrique": "hplage", "Mont Mémoria": "hmontsacre", "Algatia": "hmer", "Fonds marins": "hfondsmarins", "Pacifiville": "hmer",
+  "Atalanopolis": "hmer", "Route Victoire": "hgrotte", "Plateau Éternara": "hmontsacre"};
+const fondDuLieu = (nom, ri = RI) => (ri === 2 && LIEU_FOND_H[nom]) || LIEU_FOND[nom];
+const LEG_FOND = {144: "artikodin", 145: "electhor", 146: "sulfura", 150: "mewtwo", 151: "mew", 243: "raikou", 244: "entei", 245: "suicune", 249: "lugia", 250: "ho-oh", 251: "celebi",
+  377: "regirock", 378: "regice", 379: "registeel", 380: "latias", 381: "latios", 382: "kyogre", 383: "groudon", 384: "rayquaza", 385: "jirachi", 386: "deoxys"};
 // Le décor d'une capture : le cadeau du Professeur = le labo ; un badge = l'arène ; un légendaire (Master Ball, Ligue) = son
 // sanctuaire ; sinon le lieu où l'on était sur la carte. c.fond force un décor (aperçus).
 function fondDe(c) {
   const cle = (c.id || "").split("#")[1] || "";
-  const k = c.fond || (cle === "chen" ? "labo" : cle === "orme" ? "laboOrme" : /^badge\d$/.test(cle) ? (EN_JOHTO && c.jour >= REG.debut ? "jarene" : "arene") + cle.slice(5) : (!c.chance && LEG_FOND[c.num])
-    || LIEU_FOND[(c.lieu || "").replace(" (retour)", "")]);
+  const k = c.fond || (cle === "chen" ? "labo" : cle === "orme" ? "laboOrme" : cle === "seko" ? "laboSeko" : /^badge\d$/.test(cle) ? PREF_ARENE[regionDu(c.jour)] + cle.slice(5) : (!c.chance && LEG_FOND[c.num])
+    || fondDuLieu((c.lieu || "").replace(" (retour)", ""), regionDu(c.jour)));
   return FONDS[k] || null;
 }
 
@@ -1849,7 +1894,11 @@ function ouvrir(c, rejouer = false, direct = false) {  // direct : on arrive de 
 const PROFESSEURS = {chen: {prof: "Chen", region: "Kanto", image: "labo-chen-vide.webp", ball: "pokeball-labo.png", largeur: 940, hauteur: 1672,
   balls: [[207, 745], [337, 745], [467, 745]], rayon: 39, starters: [1, 4, 7]},
   orme: {prof: "Orme", region: "Johto", image: "labo-orme-vide.webp", ball: "pokeball-labo.png", largeur: 941, hauteur: 1672,
-    balls: [[485, 775], [575, 775], [665, 775]], rayon: 39, starters: [152, 155, 158], suite: true}};
+    balls: [[485, 775], [575, 775], [665, 775]], rayon: 39, starters: [152, 155, 158], suite: true},
+  // Seko n'a pas de labo : il attend sur la route, les Poké Balls posées sur une grosse souche (Hoenn, 12/12)
+  seko: {prof: "Seko", region: "Hoenn", image: "labo-seko-vide.webp", ball: "pokeball-labo.png", largeur: 941, hauteur: 1672,
+    balls: [[235, 812], [325, 812], [415, 812]], rayon: 39, starters: [252, 255, 258], suite: true, avant: "Orme", support: "Sur cette vieille souche",
+    etude: "J'étudie les Pokémon sur le terrain, au grand air. Il me faut quelqu'un qui n'a pas peur de marcher… ni de transpirer !"}};
 // image = le labo v3 (30/10) avec la table vide ; les 3 Poké Balls (ball validée par Kiki le 30/10, contour rouge sombre /
 // ardoise) sont de vraies images transparentes posées par-dessus : balls = milieu du bas de chaque ball (pixels de l'image),
 // rayon = demi-largeur. Plus de morceau d'image qui saute (on voyait le carré autour de la ball, Kiki 01/11).
@@ -2119,9 +2168,9 @@ function intro(c, p, rejouer = false) {
   const labo = v.querySelector(".labo"), D1 = dialogue(v, ".pkm-passer, .zone");
   const dire = (html, attendSuite = true) => D1.dire(html, p.prof, attendSuite);
   // le début reprend celui de Pokémon Rouge / Bleu
-  const L = p.suite ? [`Ah, ${nomDresseur()} ! Te voilà enfin à ${p.region} ! Je suis le Professeur ${p.prof}.`, "Le Professeur Chen m'a tout raconté : les badges, la Ligue… et surtout tous ces kilomètres à pied !",
-    "J'étudie la façon dont les Pokémon grandissent, et j'ai besoin de quelqu'un qui n'a pas peur de marcher.", "Ici, à " + p.region + ", tout est à refaire : de nouveaux Pokémon, de nouveaux champions, une nouvelle carte.",
-    `Sur ce chariot, il y a trois Poké Balls : ${noms[0]}, ${noms[1]} et ${noms[2]}… Mais je ne sais plus qui est dans laquelle !`,
+  const L = p.suite ? [`Ah, ${nomDresseur()} ! Te voilà enfin à ${p.region} ! Je suis le Professeur ${p.prof}.`, `Le Professeur ${p.avant || "Chen"} m'a tout raconté : les badges, la Ligue… et surtout tous ces kilomètres à pied !`,
+    p.etude || "J'étudie la façon dont les Pokémon grandissent, et j'ai besoin de quelqu'un qui n'a pas peur de marcher.", "Ici, à " + p.region + ", tout est à refaire : de nouveaux Pokémon, de nouveaux champions, une nouvelle carte.",
+    `${p.support || "Sur ce chariot"}, il y a trois Poké Balls : ${noms[0]}, ${noms[1]} et ${noms[2]}… Mais je ne sais plus qui est dans laquelle !`,
     "Choisis-en une. Le Pokémon qu'elle contient partira avec toi !", "Ah ! Celle-ci ? Parfait. Allez, ouvre-la vite !"] : ["Bienvenue dans le monde magique des Pokémon !", `Mon nom est ${p.prof} ! Les gens m'appellent souvent le Prof Pokémon !`,
     `Enchanté, ${nomDresseur()} ! Ton aventure Pokémon commence aujourd'hui !`, "Ici, à " + p.region + ", chaque pas que tu fais te rapproche de nouveaux Pokémon !",
     `Sur cette table, il y a trois Poké Balls : ${noms[0]}, ${noms[1]} et ${noms[2]}… Mais j'ai oublié qui est dans laquelle !`,
@@ -2255,8 +2304,49 @@ const CONSEIL_JOHTO = [
   {nom: "Marion", type: "Ténèbres", sprite: "karen", arene: {image: "arene-conseil-j-marion.webp", perso: "arene-conseil-j-marion-marion.webp", x: 370, y: 570, pw: 156, ph: 231, torches: [[164, 488], [749, 488]], feu: "220,230,255", taille: 20},
    lignes: ["Je suis Marion, la dernière du Conseil 4. Les vrais dresseurs savent aimer tous les Pokémon, pas seulement les plus forts.", "Tu as un vrai cœur de dresseur. Peter t'attend, là-haut."]},
 ];
-const CHAMPIONS = EN_JOHTO ? CHAMPIONS_JOHTO : CHAMPIONS_KANTO, CONSEIL = EN_JOHTO ? CONSEIL_JOHTO : CONSEIL_KANTO;
-[...Object.values(CHAMPIONS), ...CONSEIL].forEach(ch => { if (ch.arene) { ch.arene.largeur = ch.arene.largeur || 941; ch.arene.hauteur = 1672; } });
+// Hoenn (ChatGPT, détourés par Claude le 12/12). Lévy et Tatia : deux jumeaux, un seul portrait pour les deux.
+const CHAMPIONS_HOENN = {
+  1: {nom: "Roxanne", sprite: "roxanne", arene: {image: "arene-h-merouville.webp", perso: "arene-h-merouville-roxanne.webp", x: 386, y: 566, pw: 159, ph: 253, torches: [[43, 200], [898, 200]], feu: "255,220,150", taille: 24},
+      indice: "Leçon du jour : la roche s'use à force de pas. Marche longtemps, ou grimpe des étages comme une falaise.", lignes: ["Bonjour ! Je suis Roxanne, la Championne de Mérouville. J'enseigne à l'école des dresseurs, alors révise bien !",
+      "Tu as eu la meilleure note de la classe. Je n'ai plus rien à t'apprendre… pour l'instant."]},
+  2: {nom: "Bastien", sprite: "brawly", arene: {image: "arene-h-myokara.webp", perso: "arene-h-myokara-bastien.webp", x: 395, y: 560, pw: 135, ph: 250, torches: [[58, 138], [883, 138]], feu: "255,220,150", taille: 24},
+      indice: "Ici, on surfe et on cogne ! De la fonte, des pompes, ou du sport qui fait transpirer.", lignes: ["Yo ! Moi, c'est Bastien, le Champion de Myokara. Je surfe la grosse vague et je cogne fort !",
+      "Wouh ! Tu m'as balayé comme une déferlante. Respect !"]},
+  3: {nom: "Voltère", sprite: "wattson", arene: {image: "arene-h-lavandia.webp", perso: "arene-h-lavandia-voltere.webp", x: 381, y: 569, pw: 177, ph: 241, torches: [[240, 30], [715, 30]], feu: "255,240,150", taille: 24},
+      indice: "Ouhouhou ! Fais grimper ton cœur comme une dynamo… ou avale des kilomètres !", lignes: ["Ouhouhou ! Je suis Voltère, le Champion de Lavandia ! Ici, tout marche à l'électricité, même moi !",
+      "Ouhouhou ! Tu as plus de jus que ma centrale ! Tiens, prends ce badge !"]},
+  4: {nom: "Adriane", sprite: "flannery", arene: {image: "arene-h-vermilava.webp", perso: "arene-h-vermilava-adriane.webp", x: 344, y: 500, pw: 186, ph: 314, torches: [[105, 438], [818, 438], [168, 163], [773, 163]], feu: "255,150,50", taille: 26},
+      indice: "Il faut que ça chauffe ! Une vraie séance d'une demi-heure, ou du sport jusqu'à transpirer.", lignes: ["Je… je suis Adriane, la nouvelle Championne de Vermilava ! Mes Pokémon Feu vont te faire fondre !",
+      "Tu m'as fait transpirer plus que les sources chaudes… Bravo, vraiment !"]},
+  5: {nom: "Norman", sprite: "norman", arene: {image: "arene-h-clementi.webp", perso: "arene-h-clementi-norman.webp", x: 404, y: 545, pw: 116, ph: 265, torches: [[68, 213], [868, 213]], feu: "255,220,150", taille: 24},
+      indice: "Un père de famille connaît l'endurance. Une très longue marche, ou une longue séance sans tricher.", lignes: ["Je suis Norman, le Champion de Clémenti-Ville. Ici, on ne gagne pas avec du talent : on gagne avec de la constance.",
+      "Tu as gagné à la loyale. Ta régularité force le respect."]},
+  6: {nom: "Alizée", sprite: "winona", arene: {image: "arene-h-cimetronelle.webp", perso: "arene-h-cimetronelle-alizee.webp", x: 361, y: 549, pw: 169, ph: 261, torches: [[83, 243], [883, 243]], feu: "255,230,160", taille: 24},
+      indice: "Pour rejoindre le ciel, il faut monter. Des étages, beaucoup, ou de longs kilomètres.", lignes: ["Je suis Alizée, la Championne de Cimetronelle. Ici, entre les arbres, mes Pokémon Vol dansent avec le vent.",
+      "Tu voles plus haut que moi, aujourd'hui. C'est beau à voir."]},
+  7: {nom: "Lévy et Tatia", sprite: "tate", arene: {image: "arene-h-algatia.webp", perso: "arene-h-algatia-levy-tatia.webp", x: 335, y: 610, pw: 276, ph: 210, torches: [[170, 118], [763, 118]], feu: "200,150,255", taille: 24},
+      indice: "Les étoiles se lèvent le soir… Marche sous elles, ou offre-nous une très longue séance.", lignes: ["Lévy : On est Lévy… Tatia : …et Tatia ! Lévy : Les Champions d'Algatia ! Tatia : On pense pareil, alors on gagne pareil !",
+      "Lévy : On ne l'avait pas vu venir… Tatia : …même pas dans les étoiles !"]},
+  8: {nom: "Juan", sprite: "juan", arene: {image: "arene-h-atalanopolis.webp", perso: "arene-h-atalanopolis-juan.webp", x: 395, y: 548, pw: 135, ph: 270, torches: [[55, 230], [898, 230]], feu: "200,230,255", taille: 24},
+      indice: "L'eau est un art. Rame, nage longtemps… ou marche jusqu'à la mer, et au-delà.", lignes: ["Bienvenue, je suis Juan, le Champion d'Atalanopolis. Un combat, pour moi, c'est un ballet sur l'eau.",
+      "Magnifique ! Ta victoire avait la grâce d'une vague. Je m'incline."]},
+  9: {nom: "Marc", sprite: "wallace", arene: {image: "arene-h-ligue.webp", perso: "arene-h-ligue-marc.webp", x: 381, y: 529, pw: 147, ph: 290, torches: [[63, 175], [870, 175]], feu: "255,230,170", taille: 24},
+      indice: "Cinq épreuves, dans l'ordre que tu veux. Je t'attendrai au sommet, face à la mer.", lignes: ["Je suis Marc, le Maître de la Ligue de Hoenn. Je t'ai regardé avancer depuis Bourg-en-Vol. Montre-moi ta beauté de dresseur.",
+      "Splendide. Hoenn t'a façonné, et tu as dépassé tout ce que j'espérais."]},
+};
+const CONSEIL_HOENN = [
+  {nom: "Damien", type: "Ténèbres", sprite: "sidney", arene: {image: "arene-conseil-h-damien.webp", perso: "arene-conseil-h-damien-damien.webp", x: 409, y: 539, pw: 126, ph: 279, torches: [[288, 500], [475, 500], [663, 500]], feu: "255,80,80", taille: 24},
+   lignes: ["Héhé, salut ! Je suis Damien du Conseil 4. Le soir, c'est mon terrain de jeu. On s'amuse ?", "Ha ! T'es pas mal du tout. Allez, file, les autres t'attendent."]},
+  {nom: "Spectra", type: "Spectre", sprite: "phoebe", arene: {image: "arene-conseil-h-spectra.webp", perso: "arene-conseil-h-spectra-spectra.webp", x: 394, y: 572, pw: 126, ph: 243, torches: [[83, 588], [870, 588], [128, 425], [795, 425]], feu: "120,160,255", taille: 24},
+   lignes: ["Je suis Spectra, du Conseil 4. J'ai grandi au Mont Mémoria, avec les esprits. Ils m'ont parlé de toi.", "Ton énergie est bien vivante… Les esprits sont d'accord : passe."]},
+  {nom: "Glacia", type: "Glace", sprite: "glacia", arene: {image: "arene-conseil-h-glacia.webp", perso: "arene-conseil-h-glacia-glacia.webp", x: 377, y: 548, pw: 156, ph: 277, torches: [[85, 438], [898, 438]], feu: "170,220,255", taille: 24},
+   lignes: ["Bienvenue. Je suis Glacia du Conseil 4. Je suis venue jusqu'ici chercher un dresseur qui réchaufferait ma glace.", "Ton ardeur a fait fondre ma glace. Continue, tu y es presque."]},
+  {nom: "Aragon", type: "Dragon", sprite: "drake", arene: {image: "arene-conseil-h-aragon.webp", perso: "arene-conseil-h-aragon-aragon.webp", x: 381, y: 540, pw: 174, ph: 251, torches: [[58, 213], [883, 213]], feu: "255,200,120", taille: 26},
+   lignes: ["Je suis Aragon, le dernier du Conseil 4. Un dragon, ça se mérite à la sueur. Tu as des bras, au moins ?", "Ha ! Tu as le cœur d'un vrai marin. Le Maître t'attend, là-haut."]},
+];
+const CHAMPIONS_PAR = [CHAMPIONS_KANTO, CHAMPIONS_JOHTO, CHAMPIONS_HOENN], CONSEIL_PAR = [CONSEIL_KANTO, CONSEIL_JOHTO, CONSEIL_HOENN];
+const CHAMPIONS = CHAMPIONS_PAR[RI], CONSEIL = CONSEIL_PAR[RI];
+[...CHAMPIONS_PAR.flatMap(c => Object.values(c)), ...CONSEIL_PAR.flat()].forEach(ch => { if (ch.arene) { ch.arene.largeur = ch.arene.largeur || 941; ch.arene.hauteur = 1672; } });
 // Champion dessiné dans son arène (ChatGPT, 30/10) : arene = image de la salle (champion compris, dossier scenes/),
 // perso = le champion seul, détouré (posé exactement par-dessus : x, y = son coin en pixels de l'image, pw × ph) ;
 // tete = carré de la tête dans perso (médaillon de la carte et carte du défi) ; torches = lueurs qui vacillent (feu = leur
@@ -2269,7 +2359,7 @@ const CHAMPIONS = EN_JOHTO ? CHAMPIONS_JOHTO : CHAMPIONS_KANTO, CONSEIL = EN_JOH
 const TETES = new Map();
 // Le milieu du visage (entre les yeux et le nez) et la largeur du visage de chaque champion, mesurés sur son image (Kiki, 05/11 : les yeux et le nez au centre du rond, même s'il faut
 // couper un peu les cheveux ; une couette ou des mèches trompaient toutes les règles automatiques). Nouveau champion : à mesurer ici ; sans mesure, la règle automatique de cadreTete.
-const VISAGES = {"arene-argenta-pierre.webp": [68,91,86], "arene-azuria-ondine.webp": [74,105,92], "arene-carmin-major-bob.webp": [74,70,88], "arene-celadopole-erika.webp": [56,81,66], "arene-parmanie-koga.webp": [67,104,90], "arene-safrania-morgane.webp": [63,82,58], "arene-cramoisile-auguste.webp": [57,64,90], "arene-jadielle-giovanni.webp": [62,71,85], "arene-ligue-regis.webp": [65,94,78], "arene-conseil-olga-olga.webp": [70,85,78], "arene-conseil-aldo-aldo.webp": [77,37,64], "arene-conseil-agatha-agatha.webp": [60,78,68], "arene-conseil-peter-peter.webp": [85,82,72], "arene-mauville-albert.webp": [85,85,60], "arene-ecorcia-hector.webp": [67,72,62], "arene-doublonville-blanche.webp": [93,84,58], "arene-rosalia-mortimer.webp": [59,84,58], "arene-oliville-jasmine.webp": [72,100,70], "arene-irisia-chuck.webp": [96,65,76], "arene-acajou-fredo.webp": [80,76,72], "arene-ebenelle-sandra.webp": [120,97,62], "arene-ligue-johto-peter.webp": [96,92,72], "arene-conseil-j-clement-clement.webp": [100,77,72], "arene-conseil-j-koga-koga.webp": [135,90,75], "arene-conseil-j-aldo-aldo.webp": [100,92,78], "arene-conseil-j-marion-marion.webp": [110,84,62]};
+const VISAGES = {"arene-argenta-pierre.webp": [68,91,86], "arene-azuria-ondine.webp": [74,105,92], "arene-carmin-major-bob.webp": [74,70,88], "arene-celadopole-erika.webp": [56,81,66], "arene-parmanie-koga.webp": [67,104,90], "arene-safrania-morgane.webp": [63,82,58], "arene-cramoisile-auguste.webp": [57,64,90], "arene-jadielle-giovanni.webp": [62,71,85], "arene-ligue-regis.webp": [65,94,78], "arene-conseil-olga-olga.webp": [70,85,78], "arene-conseil-aldo-aldo.webp": [77,37,64], "arene-conseil-agatha-agatha.webp": [60,78,68], "arene-conseil-peter-peter.webp": [85,82,72], "arene-mauville-albert.webp": [85,85,60], "arene-ecorcia-hector.webp": [67,72,62], "arene-doublonville-blanche.webp": [93,84,58], "arene-rosalia-mortimer.webp": [59,84,58], "arene-oliville-jasmine.webp": [72,100,70], "arene-irisia-chuck.webp": [96,65,76], "arene-acajou-fredo.webp": [80,76,72], "arene-ebenelle-sandra.webp": [120,97,62], "arene-ligue-johto-peter.webp": [96,92,72], "arene-conseil-j-clement-clement.webp": [100,77,72], "arene-conseil-j-koga-koga.webp": [135,90,75], "arene-conseil-j-aldo-aldo.webp": [100,92,78], "arene-conseil-j-marion-marion.webp": [110,84,62], "arene-h-algatia-levy-tatia.webp": [146, 62, 128], "arene-h-atalanopolis-juan.webp": [67, 72, 69], "arene-h-cimetronelle-alizee.webp": [112, 84, 53], "arene-h-clementi-norman.webp": [62, 67, 75], "arene-h-lavandia-voltere.webp": [90, 48, 72], "arene-h-ligue-marc.webp": [95, 98, 68], "arene-h-merouville-roxanne.webp": [80, 64, 81], "arene-h-myokara-bastien.webp": [70, 68, 74], "arene-h-vermilava-adriane.webp": [116, 114, 64], "arene-conseil-h-aragon-aragon.webp": [92, 58, 72], "arene-conseil-h-damien-damien.webp": [56, 94, 73], "arene-conseil-h-glacia-glacia.webp": [88, 70, 62], "arene-conseil-h-spectra-spectra.webp": [69, 65, 66]};
 const CADRE_VISAGE = 1.42;  // la largeur du rond, en largeurs de visage
 function cadreTete(img) {
   const src = img.currentSrc || img.src;
@@ -2740,7 +2830,7 @@ function sceneBadge(n, c, rejouer = false, ensuite = null) {  // ensuite : la sc
         <small>${l.arene.badge.replace("Badge ", "")}</small></div>`; }).join("")}</div></div></div>`}
     <div class="cine h"></div><div class="cine b"></div>
     <div class="titre-arene"><div class="ligne"></div><b>${ligue ? "LIGUE POKÉMON" : `ARÈNE ${/^[AEIOUÉ]/.test(ville) ? "D'" : "DE "}${ville.toUpperCase()}`}</b>
-      ${sc ? "" : `<small>${ligue ? "Plateau Indigo · le Maître" : `${icoType(a.type)} Champion${/^(Ondine|Erika|Morgane)$/.test(ch.nom) ? "ne" : ""} ${ch.nom} · type ${a.type}`}</small>`}</div>
+      ${sc ? "" : `<small>${ligue ? `${LIEUX[LIEUX.length - 1].nom} · le Maître` : `${icoType(a.type)} ${/ et /.test(ch.nom) ? "Champions" : `Champion${/^(Ondine|Erika|Morgane|Blanche|Jasmine|Sandra|Roxanne|Adriane|Alizée)$/.test(ch.nom) ? "ne" : ""}`} ${ch.nom} · type ${a.type}`}</small>`}</div>
     <div class="flash"></div><div class="noir"></div><div class="blanc"></div><button class="pkm-passer">✕</button>`;
   P.body.appendChild(v);
   // le décor : l'arène dessinée (toute la hauteur de l'écran, centrée), sinon la ville sur la carte, en grand
@@ -2955,7 +3045,7 @@ const STYLE_TITRE = `
 `;
 function ecranTitre(essai = false) {
   installerStyle("pkm2-titre-style", STYLE_TITRE);
-  const E = ecran("pkm-titre", EN_JOHTO ? "titre-johto.webp" : "titre-kanto.webp", 941, 1672), v = E.v;
+  const E = ecran("pkm-titre", ...selon(["titre-kanto.webp", 941, 1672], ["titre-johto.webp", 941, 1672], ["titre-hoenn.webp", 1086, 1448])), v = E.v;
   v.insertAdjacentHTML("beforeend", `<div class="logo"><b>POKÉ FIT</b></div>
     <div class="touche">TOUCHE L'ÉCRAN${essai ? "<small>Aperçu : rien n'est enregistré</small>" : ""}</div>`);
   ambiance(v.querySelector("canvas.air"), [{type: "oiseaux", coul: ["#3A3050"], n: 5, haut: [.08, .26]}, {...VERTS, n: 20}], () => !v.isConnected);
@@ -3120,6 +3210,14 @@ const ENTREES = {
   "Chuck": ["Ça cogne et ça crie. Sur le tatami, un homme torse nu enchaîne les mouvements, face à la mer.", "Tu approches. Il ne s'arrête même pas pour te regarder."],
   "Frédo": ["Le froid te saisit d'un coup. La glace craque sous tes pas. Au fond, un vieil homme contemple la cascade gelée.", "Tu glisses un peu. Il ne se retourne pas."],
   "Sandra": ["Des flammes, de la pierre, une cascade au loin. Au fond, une femme drapée d'une cape te tourne le dos.", "Tu avances. Tu l'entends soupirer, déjà agacée."],
+  "Roxanne": ["Un tableau noir, des rochers bien rangés, une odeur de craie. Au fond, une élève modèle… non, la Championne.", "Tu avances. Tu as l'impression d'arriver en retard en cours."],
+  "Bastien": ["Des planches de surf contre les murs, le bruit des vagues par la fenêtre. Au milieu, un garçon fait des étirements.", "Tu approches. Il fait craquer ses poings, sans se retourner."],
+  "Voltère": ["Ça bourdonne, ça clignote, ça sent le câble chaud. Au fond, un vieil homme rit tout seul devant ses machines.", "Tu avances. Une étincelle te pique le bout du doigt."],
+  "Adriane": ["La vapeur des sources chaudes te monte au visage. Au fond, une fille aux cheveux de feu regarde le volcan.", "Tu fais un pas. Elle sursaute, puis se reprend très vite."],
+  "Norman": ["Une salle simple, un tatami, rien de trop. Au fond, un homme se tient droit, bras le long du corps.", "Tu avances. Tu reconnais l'air sérieux de quelqu'un que tu as déjà croisé."],
+  "Alizée": ["Le vent passe entre les cordages de la passerelle. Au fond, une jeune femme regarde la forêt d'en haut.", "Tu avances doucement. Les planches grincent sous tes pieds."],
+  "Lévy et Tatia": ["Un télescope, des étoiles peintes au plafond. Au fond, deux enfants identiques se tiennent côte à côte.", "Tu avances. Ils tournent la tête exactement en même temps."],
+  "Juan": ["De l'eau partout, des colonnes blanches, un silence de cathédrale. Au fond, un homme en habit regarde la cité.", "Tu avances. Ta propre silhouette se reflète dans le bassin."],
 };
 function sceneEntree(n, suite = null, essai = false) {
   const ch = CHAMPIONS[n]; if (!ch || !ch.arene) return suite && suite();
@@ -3152,6 +3250,16 @@ const SANCT_TEXTE = {
   249: ["L'escalier descend dans le noir, marche après marche. Tes cuisses les comptent.", "Tout en bas, sur l'eau noire, une lumière d'argent bouge doucement."],
   250: ["Neuf étages. Tu n'as pas pris l'ascenseur : il n'y en a pas.", "En haut, la lumière devient dorée. Quelque chose est en train de se poser."],
   251: ["Ta collection est complète. Pourtant, ce petit sanctuaire, tu ne l'avais jamais remarqué.", "La forêt retient son souffle. Toi, tu as encore le tien."],
+  377: ["Au milieu du désert, une porte de pierre gravée de points. Le sable s'est arrêté de souffler.", "Dedans, il fait plus chaud que dehors. Quelque chose de très lourd vient de bouger."],
+  378: ["La grotte est si froide que ton souffle fait de la fumée. Les murs sont couverts de points en braille.", "Au fond, la glace brille d'elle-même. Elle n'a jamais fondu."],
+  379: ["Sous les arbres de Cimetronelle, une salle de métal que personne n'a construite.", "Tes pas résonnent. L'écho met trop longtemps à revenir."],
+  380: ["Sur l'île du Sud, le vent sent les fleurs. Une lumière rouge passe entre les arbres, puis revient.", "Elle tourne autour de toi, curieuse. Comme si elle te connaissait."],
+  381: ["Le soir tombe sur la mer. Une ombre bleue file au ras de l'eau, plus vite qu'un bateau.", "Elle ralentit. Elle t'attendait, on dirait."],
+  382: ["Tout au fond de l'eau, une grotte respire au rythme des vagues.", "La mer se met à gronder. Quelque chose d'immense ouvre les yeux."],
+  383: ["Le cratère fume. La roche est si chaude que tes semelles collent.", "Le sol tremble, une fois, deux fois. Comme un cœur qui bat."],
+  384: ["Cinq épreuves, une Ligue… et la tour la plus haute de Hoenn. Tu montes, marche après marche.", "Tout en haut, au-dessus des nuages, quelque chose de vert ondule dans le ciel."],
+  385: ["Ta collection est complète. Cette nuit, il y a une étoile filante. Puis une deuxième.", "Tu fais un vœu. Quelque chose de tout petit se réveille, juste pour toi."],
+  386: ["Au centre spatial, les écrans s'affolent : une météorite est tombée tout près.", "Dans le cratère, une lumière verte se déplie, se replie… et te regarde."],
 };
 function sceneSanctuaire(num, suite) {
   const f = () => suite(); f.lent = true;
@@ -3169,6 +3277,11 @@ const HISTOIRES = {
     {lieu: "Doublonville", image: "histoire-j-radio.webp", lignes: ["Au dernier étage de la Tour Radio, la porte a été forcée. Les papiers traînent par terre.", "Quelqu'un a voulu prendre l'antenne, et il est parti en courant.", "Le micro est resté ouvert. Toute la ville t'entend reprendre ton souffle."]},
     {lieu: "Lac Colère", image: "histoire-j-lac.webp", lignes: ["Ce soir, le Lac Colère n'a pas envie d'être tranquille. L'eau tourne, au milieu, sans raison.", "Un pêcheur jure avoir vu quelque chose de rouge là-dessous. Il jure aussi qu'il a arrêté de boire."]},
   ],
+  Hoenn: [
+    {lieu: "Myokara", image: "histoire-h-epave.webp", lignes: ["Au large, un vieux paquebot s'est échoué il y a des années. La marée basse laisse entrer.", "Les couloirs penchent, l'eau clapote dans les cabines. Quelqu'un a laissé une lettre jamais envoyée.", "Tu ressors trempé jusqu'aux genoux. Ça compte comme de l'aquagym, non ?"]},
+    {lieu: "Poivressel", image: "histoire-h-musee.webp", lignes: ["Au Musée Océanographique, un sous-marin attend dans le hall, les hublots éteints.", "Deux hommes en tenue rayée posent beaucoup trop de questions au gardien.", "Tu fais le tour des aquariums sans rien dire. Le gardien, lui, te fait un clin d'œil."]},
+    {lieu: "Mont Chimnée", image: "histoire-h-sommet.webp", lignes: ["Au sommet du Mont Chimnée, une machine bizarre est branchée sur le cratère. Personne autour.", "Le volcan gronde un peu plus fort quand tu t'approches. Tu débranches la prise, au cas où.", "Les jambes brûlent, la vue est magnifique. Ça valait chaque marche."]},
+  ],
 };
 const histoireVue = h => { try { return localStorage.getItem(`pkm_histoire_${R.partie}_${h.image}`) === "1"; } catch (e) { return true; } };
 const noterHistoire = h => { try { localStorage.setItem(`pkm_histoire_${R.partie}_${h.image}`, "1"); } catch (e) {} };
@@ -3184,7 +3297,7 @@ function sceneAnniversaire(suite) {
   sceneRecit("anniversaire-centre.webp", [`Joyeux anniversaire, ${nomDresseur()} !`, "Toute l'équipe du Centre a préparé un gâteau. Bon, surtout moi.", "Une année de plus, et tu bouges encore. Tiens, ça, c'est pour toi !"], {qui: "Infirmière Joëlle", fin: f, debut: async () => { EPIQUE.fanfare(); vibre([40, 60, 80]); }});
 }
 // --- Le Panthéon : après la Ligue, ton équipe entre dans la légende (6 socles), puis la Master Ball s'ouvre ---
-const SOCLES = EN_JOHTO ? [[107, 778], [190, 868], [342, 955], [600, 955], [748, 868], [833, 778]] : [[127, 722], [200, 830], [350, 905], [588, 905], [740, 830], [812, 722]];  // dessus de chaque socle (pixels)
+const SOCLES = selon([[127, 722], [200, 830], [350, 905], [588, 905], [740, 830], [812, 722]], [[107, 778], [190, 868], [342, 955], [600, 955], [748, 868], [833, 778]], [[128, 680], [240, 770], [407, 862], [675, 862], [840, 770], [958, 680]]);  // dessus de chaque socle (pixels)
 function equipePantheon() {  // le starter, les Pokémon des badges (du plus récent), puis les plus belles captures récentes
   const vus = new Set(), equipe = [], ouv = CAPTURES.filter(c => prise(c) || c.id.startsWith("test"));
   const prendre = c => { if (c && !vus.has(c.num) && equipe.length < 6) { vus.add(c.num); equipe.push({num: c.num, shiny: c.shiny}); } };
@@ -3192,12 +3305,12 @@ function equipePantheon() {  // le starter, les Pokémon des badges (du plus ré
   for (let k = 8; k >= 1; k--) prendre(ouv.find(c => c.id.endsWith("#badge" + k)));
   [...ouv].reverse().filter(c => c.shiny || c.ball === "hyper").forEach(prendre);
   [...ouv].reverse().forEach(prendre);
-  [25, 1, 4, 7, 133, 143].forEach(n => prendre({num: n, shiny: false}));
+  [25, 1, 4, 7, 133, 143, 252, 255, 258, 280, 287, 333, ...Object.keys(PAR_NUM).map(Number)].filter(n => PAR_NUM[n]).forEach(n => prendre({num: n, shiny: false}));  // seulement ceux que le téléphone connaît
   return equipe;
 }
 function scenePantheon(suite = null) {
-  const L = 941, H = 1672, eq = equipePantheon(), ordre = [0, 5, 1, 4, 2, 3];  // du fond vers l'avant
-  const {v, salle, fin: finE} = ecran("pkm-pantheon", EN_JOHTO ? "pantheon-johto.webp" : "pantheon-kanto.webp", L, H,
+  const [L, H] = selon([941, 1672], [941, 1672], [1086, 1448]), eq = equipePantheon(), ordre = [0, 5, 1, 4, 2, 3];  // du fond vers l'avant
+  const {v, salle, fin: finE} = ecran("pkm-pantheon", selon("pantheon-kanto.webp", "pantheon-johto.webp", "pantheon-hoenn.webp"), L, H,
     SOCLES.map(([x, y], i) => `<div class="eclair" style="left:${pcI(x, L)};top:${pcI(y - 60, H)}"></div>
       <div class="socle ${eq[i].shiny ? "shiny" : ""}" style="left:${pcI(x, L)};top:${pcI(y + 6, H)};z-index:${y};
         width:${pcI(i === 2 || i === 3 ? 200 : i === 1 || i === 4 ? 170 : 145, L)}">
@@ -3236,7 +3349,9 @@ function scenePantheon(suite = null) {
 
 // --- Le passage d'une région à l'autre (décidé avec Kiki le 04/11) : le Carnet, le générique, le coup de téléphone ; le lendemain, le voyage, le titre et le labo.
 // Les scènes servent à toutes les régions : seuls les images (PASSAGES), les textes et les chiffres changent. Aucun texte « Fin » ni « À suivre ».
-const PASSAGES = {Kanto: {cle: "kanto-johto", suivante: "Johto", appel: "On m'a parlé d'une région où l'automne ne finit jamais, et d'un collègue qui a besoin d'un dresseur qui n'a pas peur de marcher."}};
+const PASSAGES = {Kanto: {cle: "kanto-johto", suivante: "Johto", appel: "On m'a parlé d'une région où l'automne ne finit jamais, et d'un collègue qui a besoin d'un dresseur qui n'a pas peur de marcher."},
+  Johto: {cle: "johto-hoenn", suivante: "Hoenn", appel: "Un vieil ami, le Professeur Seko, étudie les Pokémon au soleil, sur une île pleine de volcans et de plages. Il cherche quelqu'un d'endurant."}};
+const PASSAGE_VERS = {Johto: "kanto-johto", Hoenn: "johto-hoenn"};
 const JOUEUR_DE = "pkm_passage_vu_";
 function appelDu() { return !!(REG.suivante && G.fini && !REG.depart && !departAccepte() && (() => { const l = CAPTURES.find(c => c.id.endsWith("#ligue") && c.jour >= REG.debut); return l && estOuverte(l); })()); }
 function departAccepte() { return !!REG.depart || [...ouvertes].some(id => id.startsWith(D.prefixe) && id.includes("geste-appel_")); }
@@ -3331,7 +3446,9 @@ async function sceneAppel(cle, prof, suivante, phrase, essai) {
   return true;
 }
 async function scenePassage(essai = false) {
-  const p = PASSAGES[essai ? "Kanto" : REG.nom], prof = essai ? "Chen" : PROFESSEURS[CADEAU].prof; if (!p) return;
+  // en essai dans une région sans suite : le passage qui mène à cette région (la fin de Johto, vue depuis l'aperçu de Hoenn)
+  const avant = Object.keys(PASSAGES).find(k => PASSAGES[k].suivante === REG.nom), nomP = PASSAGES[REG.nom] ? REG.nom : essai && (avant || "Kanto");
+  const p = PASSAGES[nomP], prof = nomP === REG.nom ? PROFESSEURS[CADEAU].prof : {Kanto: "Chen", Johto: "Orme"}[nomP]; if (!p) return;
   try { if (!essai) localStorage.setItem(JOUEUR_DE + REG.nom, "1"); } catch (e) {}
   preparerScene(); ouverture = true;
   if (await sceneCarnet(p.cle, prof) && await sceneGenerique(p.cle)) await sceneAppel(p.cle, prof, p.suivante, p.appel, essai);
@@ -3341,7 +3458,7 @@ async function scenePassage(essai = false) {
 // puis le carrefour (panneaux écrits) ; puis le labo. Plus d'écran titre du jeu ici : on l'a déjà vu.
 async function sceneVoyageRegion(cadeau, essai = false) {
   installerStyle("pkm2-passage-style", STYLE_PASSAGE); preparerScene(); ouverture = true;
-  const cle = "kanto-johto", nom = essai ? "Johto" : REG.nom;
+  const nom = essai ? (REG.suivante || REG.nom) : REG.nom, cle = PASSAGE_VERS[nom] || "kanto-johto";
   // duree = null : la scène attend qu'on touche l'écran
   const scene = async (id, n, l, h, duree, fait) => { const E = ecran(id, `passage-${cle}-${n}.webp`, l, h), v = E.v; let coupe = false; const air = fait && fait(v);
     const fin = new Promise(ok => { v.querySelector(".pkm-passer").onclick = () => { coupe = true; ok(); }; });
@@ -3355,19 +3472,19 @@ async function sceneVoyageRegion(cadeau, essai = false) {
       setTimeout(() => { v.querySelector(".nom-region").classList.add("vu"); EPIQUE.fanfare(); }, 900);
       setTimeout(() => v.querySelector(".touche-r").classList.add("vu"), 2600); })
     && await scene("pkm-route", 7, 1536, 1024, 9500, v => { v.classList.add("panorama"); defiler(v.querySelector(".salle"), 9200); SONS.version(); })
-    && await scene("pkm-aube", 6, 940, 1672, 4600, v => v.querySelector(".salle").insertAdjacentHTML("beforeend",
+    && await scene("pkm-aube", 6, 940, 1672, 4600, v => cle === "kanto-johto" && v.querySelector(".salle").insertAdjacentHTML("beforeend",
       `<div class="panneau-txt" style="left:${pc(252, 940)};top:${pc(641, 1672)}">${nom.toUpperCase()}</div><div class="panneau-txt" style="left:${pc(344, 940)};top:${pc(697, 1672)}">LIGUE</div>`));
   ouverture = false;
-  if (essai) { const q = PROFESSEURS.orme, n = q.starters[Math.floor(Math.random() * 3)];
-    // pendant Kanto, le téléphone ne connaît pas encore les Pokémon de Johto (la suite reste une surprise) : l'essai se donne les 3 starters
-    [[152, "Germignon", "Plante"], [155, "Héricendre", "Feu"], [158, "Kaiminus", "Eau"]].forEach(([k, nm, t]) => { if (!PAR_NUM[k]) PAR_NUM[k] = {num: k, nom: nm, types: [t]}; });
-    if (suite) intro({...PAR_NUM[n], num: n, id: "test#orme", apercu: true, ball: "poke", shiny: false, legendaire: false, lieu: "Bourg Geon", fond: "laboOrme", raison: "🎁 Cadeau du Professeur Orme", quand: "aujourd'hui", jour: D.aujourdhui}, q); }
+  if (essai) { const cad = nom === "Hoenn" ? "seko" : "orme", q = PROFESSEURS[cad], n = q.starters[Math.floor(Math.random() * 3)];
+    // le téléphone ne connaît pas encore les Pokémon de la région suivante (la suite reste une surprise) : l'essai se donne les 3 starters
+    [[152, "Germignon", "Plante"], [155, "Héricendre", "Feu"], [158, "Kaiminus", "Eau"], [252, "Arcko", "Plante"], [255, "Poussifeu", "Feu"], [258, "Gobou", "Eau"]].forEach(([k, nm, t]) => { if (!PAR_NUM[k]) PAR_NUM[k] = {num: k, nom: nm, types: [t]}; });
+    if (suite) intro({...PAR_NUM[n], num: n, id: "test#" + cad, apercu: true, ball: "poke", shiny: false, legendaire: false, lieu: cad === "seko" ? "Bourg-en-Vol" : "Bourg Geon", fond: cad === "seko" ? "laboSeko" : "laboOrme", raison: `🎁 Cadeau du Professeur ${q.prof}`, quand: "aujourd'hui", jour: D.aujourdhui}, q); }
   else if (cadeau) lancer(cadeau);
 }
 
 // --- Le Centre Pokémon de nuit : une bonne nuit (Bonne nuit validée) = l'Infirmière Joëlle soigne tes Pokémon ---
-const ALVEOLES = EN_JOHTO ? [[341, 549], [411, 549], [482, 549], [338, 586], [411, 586], [486, 586]] : [[410, 518], [472, 518], [535, 518], [410, 553], [472, 553], [535, 553]];
-const IMG_CENTRE = EN_JOHTO ? "centre-nuit-johto.webp" : "centre-nuit-kanto.webp", LAMPES = EN_JOHTO ? [[200, 190], [738, 190], [145, 710], [795, 710]] : [[325, 490], [620, 490], [75, 40], [716, 40]];
+const ALVEOLES = selon([[410, 518], [472, 518], [535, 518], [410, 553], [472, 553], [535, 553]], [[341, 549], [411, 549], [482, 549], [338, 586], [411, 586], [486, 586]], [[378, 532], [425, 532], [470, 532], [518, 532], [563, 532]]);
+const IMG_CENTRE = selon("centre-nuit-kanto.webp", "centre-nuit-johto.webp", "centre-nuit-hoenn.webp"), LAMPES = selon([[325, 490], [620, 490], [75, 40], [716, 40]], [[200, 190], [738, 190], [145, 710], [795, 710]], [[45, 318], [895, 318], [470, 125]]);
 // Le récap attend le réveil (Kiki, 06/11) : une visite à minuit et demi appartient encore à la veille ; c'est la première visite après 4 h 30 qui le lance. Il n'est plus optionnel.
 const apresLeReveil = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes() >= 270; };
 function sceneCentre(apercu = false) {
@@ -4586,7 +4703,7 @@ function texteNouvelle(n, j) {
   if (n.quoi === "badge") return n.n === 9 ? `${j.nom} a vaincu la Ligue Pokémon !` : `${j.nom} a battu ${n.champion || CHAMPIONS[n.n].nom} !`;
   if (n.quoi === "lieu") return `${j.nom} a atteint ${n.lieu}`;
   if (n.quoi === "evo") return `Le starter de ${j.nom} évolue en ${nom} !`;
-  if (n.quoi === "starter") return `${j.nom} a obtenu ${nom}${n.shiny ? " shiny" : ""} auprès du ${n.num > 151 ? "Professeur Orme" : "Professeur Chen"} !`;
+  if (n.quoi === "starter") return `${j.nom} a obtenu ${nom}${n.shiny ? " shiny" : ""} auprès du ${n.num > 251 ? "Professeur Seko" : n.num > 151 ? "Professeur Orme" : "Professeur Chen"} !`;
   return `${j.nom} a attrapé ${nom}` + {legendaire: ", un légendaire !", shiny: " shiny !", rare: ", un rare !"}[n.quoi];
 }
 function imageNouvelle(n) {
@@ -5135,15 +5252,16 @@ function dessinerRegles() {
     <li>${ico("effort", "p")} <b>Ton starter</b> : il gagne un niveau tous les ${(G.starter || {}).pts_niveau || 195} points d'effort et évolue en grandissant. Ses évolutions ne sortent jamais d'une ball : c'est ton sport qui les fait naître.</li>
     <li>${ico("shiny", "p brille")} <b>Shiny Ball</b> : ${R.master_jours} jours sur les ${R.master_fenetre} derniers avec ton objectif (${fr(R.objectif_pas)} pas, ${R.objectif_zone} min de sport, ou ${R.objectif_gestes} points de muscu, soit ${R.objectif_gestes * 2} pompes) = un shiny garanti.
       Un jour raté ne remet rien à zéro : il sort du compte ${R.master_fenetre} jours plus tard.</li>
-    <li>${ico("master", "p")} <b>Légendaires</b> : ${EN_JOHTO ? "Raikou, Entei, Suicune et Lugia" : "Artikodin, Électhor et Sulfura"} dans leurs sanctuaires sur la route (5 jours d'exploit, jamais bloquant), ${EN_JOHTO ? "Ho-Oh à la Ligue, Celebi quand tu as les 94 autres. Et une toute petite chance d'en croiser un plus tôt" : "Mewtwo à la Ligue, Mew quand tu as les 146 autres. Et une toute petite chance de croiser un oiseau plus tôt"}, dans n'importe quelle ball.</li>
+    <li>${ico("master", "p")} <b>Légendaires</b> : ${selon("Artikodin, Électhor et Sulfura", "Raikou, Entei, Suicune et Lugia", "Regirock, Regice, Registeel, Latias, Latios, Kyogre, Groudon et Deoxys")} dans leurs sanctuaires sur la route (5 jours d'exploit, jamais bloquant), ${selon("Mewtwo à la Ligue, Mew quand tu as les 146 autres. Et une toute petite chance de croiser un oiseau plus tôt", "Ho-Oh à la Ligue, Celebi quand tu as les 94 autres. Et une toute petite chance d'en croiser un plus tôt", "Rayquaza à la Ligue, Jirachi quand tu as tous les autres. Et une toute petite chance d'en croiser un plus tôt")}, dans n'importe quelle ball.</li>
     <li>${ico("nuit", "p")} Une nuit de ${R.nuit / 60} h ne donne pas de ball, mais rend les shiny 1,5 fois plus fréquents ce jour-là.</li>
     <li>${ico("carte", "p")} <b>Voyage dans ${REG.nom}</b> : les mêmes points te font avancer tout seul sur la carte, dans l'ordre des jeux, de ${LIEUX[0].nom}
-      au Plateau Indigo (de 3 à 7 mois selon ton rythme). Rien à choisir : bouge, tu avances.</li>
+      au ${LIEUX[LIEUX.length - 1].nom} (de 2 à 4 mois selon ton rythme). Rien à choisir : bouge, tu avances.</li>
     <li>${ico("poke", "p")} Les balls ne donnent que des Pokémon des lieux où tu es déjà passé : surtout ici, parfois ceux que tu as ratés plus tôt, et plus souvent ceux des types de ta journée.
       Les ${ico("rare", "p")} rares sortent 3 fois moins. Tous les Pokémon du coin attrapés = ★ sur la carte.</li>
     <li>${ico("radar", "p")} <b>Plus rien de nouveau autour de toi ?</b> ${R.sac === 1 ? "Ta première ball attend" : `Tes ${R.sac} premières balls attendent`} dans ton sac le lieu suivant, les autres partent en <b>chasse aux shiny</b> : 10 % de chances à la première, puis 20, 30, 40, 60, 80 %, et le shiny est garanti à la 7e. Après un shiny, on repart à 10 %.</li>
     ${EN_JOHTO ? `<li>${ico("carte", "p")} <b>Le jour et la nuit</b> : à ${REG.nom}, certains Pokémon sortent plutôt tôt ou tard. 2 000 pas le matin ou après 20 h les rendent trois fois plus fréquents ce jour-là.</li>` : ""}
-    <li>${ico(IMG.badge(EN_JOHTO ? 9 : 1), "p")} <b>Arènes</b> : chaque champion a son exploit, faisable vite (et une autre voie s'il faut du matériel). Sinon, le champion te laisse passer après quelques jours à 2 000 pas, et un exploit compte double. Réussir son vrai défi avant qu'il te laisse passer rapporte une Super Ball en plus. La Ligue : 5 épreuves, dans l'ordre que tu veux.</li>
+    ${RI === 2 ? `<li>${ico("carte", "p")} <b>La vraie météo</b> : à Hoenn, le temps qu'il fait chez toi compte. Un jour de pluie, les Pokémon Eau sortent trois fois plus souvent ; un jour de grand soleil, les Pokémon Feu et Plante. Le téléphone regarde le ciel une fois par jour (avec ta permission ; ta position reste sur le téléphone).</li>` : ""}
+    <li>${ico(IMG.badge(selon(1, 9, 17)), "p")} <b>Arènes</b> : chaque champion a son exploit, faisable vite (et une autre voie s'il faut du matériel). Sinon, le champion te laisse passer après quelques jours à 2 000 pas, et un exploit compte double. Réussir son vrai défi avant qu'il te laisse passer rapporte une Super Ball en plus. La Ligue : 5 épreuves, dans l'ordre que tu veux.</li>
     <li>💪 <b>Pompes, tractions, squats et planche</b> : la montre ne les compte pas : lance une série depuis l'onglet Muscu, le téléphone compte pour toi. Ils donnent des points d'effort ; pompes et tractions ouvrent aussi une voie chez certains champions.</li>
     <li>${ico("ligue", "p")} <b>Après la Ligue</b> : tes dernières Poké Balls servent à compléter ton Pokédex, puis à chercher des shiny.</li>
     <li>${ico("masse", "p")} <b>Pesée</b> : +${D.pesees ? D.pesees.bonus : 10} points d'effort par pesée du matin (avant ${D.pesees ? D.pesees.avant : 12} h), une par jour.
@@ -5163,12 +5281,20 @@ function dessinerRegles() {
 const POKE_FOND = {prairie: [16, 19, 21, 39], foret: [10, 13, 25, 12], grotte: [41, 74, 46, 35], riviere: [54, 60, 118, 43],
   mer: [72, 98, 129, 90], ville: [133, 52, 137, 122], montagne: [74, 95, 66, 27], centrale: [81, 100, 125, 26], tour: [92, 93, 104, 105],
   safari: [111, 115, 128, 123], volcan: [58, 77, 126, 37], artikodin: [144], electhor: [145], sulfura: [146], mewtwo: [150], mew: [151], labo: [1, 4, 7],
-  jprairie: [161, 163, 165], jforet: [190, 166, 168, 175], jgrotte: [194, 174, 231], jville: [209, 241, 235], jruines: [201, 177, 206], jtemple: [200, 197, 198], jmer: [170, 183, 222], jtourbillons: [199, 226, 230], jlac: [202, 181, 212], jglace: [215, 225, 238], jmontagne: [232, 246, 227], raikou: [243], entei: [244], suicune: [245], lugia: [249], "ho-oh": [250], celebi: [251], laboOrme: [152, 155, 158]};
+  jprairie: [161, 163, 165], jforet: [190, 166, 168, 175], jgrotte: [194, 174, 231], jville: [209, 241, 235], jruines: [201, 177, 206], jtemple: [200, 197, 198], jmer: [170, 183, 222], jtourbillons: [199, 226, 230], jlac: [202, 181, 212], jglace: [215, 225, 238], jmontagne: [232, 246, 227], raikou: [243], entei: [244], suicune: [245], lugia: [249], "ho-oh": [250], celebi: [251], laboOrme: [152, 155, 158],
+  hprairie: [261, 263, 265, 270], hjungle: [285, 290, 357, 352], hcanopee: [276, 278, 333, 334], hville: [300, 311, 312, 327], hplage: [341, 283, 318, 320], hmer: [278, 318, 320, 370], hgrotte: [293, 296, 302, 303],
+  hdesert: [328, 331, 343, 344], hvolcan: [322, 323, 324], hmontsacre: [353, 355, 359, 358], hfondsmarins: [349, 366, 367, 369], regirock: [377], regice: [378], registeel: [379], latias: [380], latios: [381],
+  kyogre: [382], groudon: [383], rayquaza: [384], jirachi: [385], deoxys: [386], laboSeko: [252, 255, 258]};
 const NOM_FOND = {jprairie: "Route d'automne", jforet: "Forêt rouge", jgrotte: "Grotte", jville: "Rue traditionnelle", jruines: "Ruines", jtemple: "Temple", jmer: "Plage", jtourbillons: "Tourbillons", jlac: "Lac", jglace: "Glace", jmontagne: "Montagne",
   raikou: "Raikou", entei: "Entei", suicune: "Suicune", lugia: "Lugia", "ho-oh": "Ho-Oh", celebi: "Celebi", laboOrme: "Labo d'Orme", prairie: "Hautes herbes", foret: "Forêt", grotte: "Grotte", riviere: "Rivière", mer: "Plage", ville: "Ville", montagne: "Montagne",
   centrale: "Centrale", tour: "Tour Pokémon", safari: "Parc Safari", volcan: "Volcan", artikodin: "Artikodin", electhor: "Électhor",
-  sulfura: "Sulfura", mewtwo: "Mewtwo", mew: "Mew", labo: "Labo de Chen"};
+  sulfura: "Sulfura", mewtwo: "Mewtwo", mew: "Mew", labo: "Labo de Chen",
+  hprairie: "Route tropicale", hjungle: "Jungle", hcanopee: "Canopée", hville: "Ville", hplage: "Plage", hmer: "Mer", hgrotte: "Grotte", hdesert: "Désert", hvolcan: "Volcan", hmontsacre: "Mont sacré", hfondsmarins: "Fonds marins",
+  regirock: "Regirock", regice: "Regice", registeel: "Registeel", latias: "Latias", latios: "Latios", kyogre: "Kyogre", groudon: "Groudon", rayquaza: "Rayquaza", jirachi: "Jirachi", deoxys: "Deoxys", laboSeko: "La souche de Seko"};
 const auHasard = l => l[Math.floor(Math.random() * l.length)];
+const LEGS_REGION = selon([144, 145, 146, 150, 151], [243, 244, 245, 249, 250, 251], [377, 378, 379, 380, 381, 382, 383, 384, 385, 386]);
+const FONDS_REGION = selon(["prairie", "foret", "grotte", "riviere", "mer", "ville", "montagne", "centrale", "tour", "safari", "volcan"], ["jprairie", "jforet", "jgrotte", "jville", "jruines", "jtemple", "jmer", "jtourbillons", "jlac", "jglace", "jmontagne"],
+  ["hprairie", "hjungle", "hcanopee", "hville", "hplage", "hmer", "hgrotte", "hdesert", "hvolcan", "hmontsacre", "hfondsmarins"]);
 function pokeDuType(type) { const l = DEX.filter(p => p.types.includes(type) && !D.legendaires.includes(p.num)); return auHasard(l).num; }
 function captureEssai(num, extra = {}) {
   const p = PAR_NUM[num];
@@ -5183,8 +5309,8 @@ function apercuCapture(fond = "prairie") {
 }
 function testScene(n) {  // la scène du badge (ou de la Ligue : Conseil 4, Régis, Panthéon), puis la ball qui s'ouvre dans l'arène
   const ar = LIEUX.filter(l => l.arene)[n - 1].arene;
-  const c = n === 9 ? captureEssai(auHasard(EN_JOHTO ? [243, 244, 245, 249, 250, 251] : [144, 145, 146, 150, 151]), {ball: "master", shiny: false, raison: "🏆 Ligue Pokémon"})
-    : captureEssai(ar.pokemon || pokeDuType(ar.type), {ball: "hyper", champion: !!ar.pokemon, champN: n, fond: (EN_JOHTO ? "jarene" : "arene") + n, raison: `🏅 ${ar.badge} (${CHAMPIONS[n].nom})`});
+  const c = n === 9 ? captureEssai(auHasard(LEGS_REGION), {ball: "master", shiny: false, raison: "🏆 Ligue Pokémon"})
+    : captureEssai(ar.pokemon || pokeDuType(ar.type), {ball: "hyper", champion: !!ar.pokemon, champN: n, fond: PREF_ARENE[RI] + n, raison: `🏅 ${ar.badge} (${CHAMPIONS[n].nom})`});
   sceneBadge(n, c);
 }
 // ---------- L'entraînement (03/11, idée de Kiki) : le téléphone compte pompes, squats et tractions, façon combat, sans rien de plus à
@@ -5249,6 +5375,30 @@ Object.entries({  // lieu : image, milieu du petit rond, milieu du grand rond (m
   "Route de Glace": ["route-de-glace", [68.4, 48.1], [27.6, 68.8]],
   "Ébènelle": ["ebenelle", [69.9, 48.7], [28.1, 69.7]],
   "Plateau de la Ligue": ["plateau-ligue", [69.0, 48.0], [27.1, 67.5]]
+}).forEach(([l, [f, e, c]]) => DECORS_COMBAT[l] = {image: `combat-${f}.webp`, e, c, te: 22, tc: 30});
+if (RI === 2) Object.entries({  // Hoenn (12/12) : milieu du petit rond, milieu du grand rond, mesurés sur chaque image
+  "Bourg-en-Vol": ["h-bourg-en-vol", [69.8, 38.7], [29.5, 69.9]],
+  "Rosyères": ["h-rosyeres", [70.0, 44.1], [29.8, 73.0]],
+  "Bois de Clémenti": ["h-bois-de-clementi", [70.0, 44.7], [24.3, 67.1]],
+  "Mérouville": ["h-merouville", [69.9, 45.9], [30.9, 68.2]],
+  "Myokara": ["h-myokara", [69.8, 48.5], [27.8, 63.9]],
+  "Grotte Granite": ["h-grotte-granite", [70.0, 44.3], [30.0, 65.4]],
+  "Poivressel": ["h-poivressel", [67.8, 46.3], [26.7, 71.2]],
+  "Lavandia": ["h-lavandia", [71.3, 49.0], [26.8, 72.0]],
+  "Désert": ["h-desert", [69.5, 45.4], [27.4, 66.5]],
+  "Mont Chimnée": ["h-mont-chimnee", [70.0, 46.6], [28.9, 66.9]],
+  "Vermilava": ["h-vermilava", [69.2, 49.6], [27.8, 71.8]],
+  "Clémenti-Ville": ["h-clementi-ville", [69.7, 46.6], [30.2, 72.0]],
+  "Route 119": ["h-route-119", [68.5, 47.6], [27.2, 68.2]],
+  "Cimetronelle": ["h-cimetronelle", [70.4, 46.2], [28.5, 64.1]],
+  "Nénucrique": ["h-nenucrique", [66.6, 46.0], [32.2, 66.6]],
+  "Mont Mémoria": ["h-mont-memoria", [68.0, 47.1], [30.0, 71.9]],
+  "Algatia": ["h-algatia", [75.8, 45.1], [26.4, 72.8]],
+  "Fonds marins": ["h-fonds-marins", [66.6, 46.6], [30.2, 67.3]],
+  "Pacifiville": ["h-pacifiville", [69.2, 48.1], [29.6, 70.4]],
+  "Atalanopolis": ["h-atalanopolis", [69.0, 45.5], [31.2, 71.8]],
+  "Route Victoire": ["h-route-victoire", [68.7, 47.2], [28.9, 74.4]],
+  "Plateau Éternara": ["h-plateau-eternara", [70.1, 48.2], [27.6, 68.6]]
 }).forEach(([l, [f, e, c]]) => DECORS_COMBAT[l] = {image: `combat-${f}.webp`, e, c, te: 22, tc: 30});
 const VERSION_DETECTION = "squats v12";
 const CORRECTION_MAX = 5;
@@ -5430,7 +5580,10 @@ function shinyDuJour(cible, essai) {
 const garderShiny = s => { if (s.essai) return; try { localStorage.setItem("pkm_shiny", JSON.stringify(s)); } catch (e) {} };
 // Le combat d'arène (Kiki, 03/11) : arrivé chez un champion qui accepte les pompes, chaque série se joue dans son arène, contre ses Pokémon, avec lui à côté. Ses PV = les pompes de son défi,
 // réparties entre ses Pokémon : tout se déduit des pompes déjà faites, rien à garder en plus, d'une série et d'un téléphone à l'autre. Le badge reste donné par le défi, comme avant.
-const DUELS = EN_JOHTO ? {
+const DUELS = RI === 2 ? {
+  Bastien: {sprite: "brawly", equipe: [307, 296, 297], vaincu: "vaincu", debut: "Yo ! On voit qui pousse la plus grosse vague ?", fin: "Wouh ! Tu cognes plus fort que la marée !"},
+  Aragon: {sprite: "drake", equipe: [372, 330, 373], vaincu: "vaincu", debut: "Moussaillon ! Montre-moi tes bras !", fin: "Par tous les dragons… Quelle force !"},
+} : EN_JOHTO ? {
   Chuck: {equipe: [57, 62], vaincu: "vaincu", debut: "WAHAHA ! Montre-moi tes pompes !", fin: "Ça, c'est de l'entraînement !"},
   Koga: {sprite: "koga", equipe: [168, 49, 169], vaincu: "vaincu", debut: "Tu ne me toucheras pas deux fois !", fin: "Tu m'as encore eu…"},
   Aldo: {sprite: "bruno", equipe: [237, 106, 107, 68], vaincu: "vaincu", debut: "Tu t'es entraîné ? Moi aussi !", fin: "Encore battu ! Quelle force !"},
@@ -5453,7 +5606,7 @@ function duelEnCours(essaiQui) {
   const restent = ep.filter(e => !e.fait && e.voies.some(o => o.defi === "pompes")); if (!restent.length) return null;
   const numero = LIEUX.filter(l => l.arene).findIndex(l => l.arene === a) + 1, voie = restent[0].voies.find(o => o.defi === "pompes"), total = voie.cible, deja = Math.floor(voie.v);
   const equipe = restent.flatMap(e => { const qui = e.qui || a.champion, ch = e.qui ? CONSEIL.find(x => x.nom === e.qui) : CHAMPIONS[numero];  // la Ligue n'a pas de salle vide : on regarde le haut de la salle
-    return DUELS[qui].equipe.map(num => ({num, qui, ch, sprite: DUELS[qui].sprite || ch.sprite, image: numero <= 8 ? FONDS[`${EN_JOHTO ? "jarene" : "arene"}${numero}`].image : ch.arene.image, haut: numero > 8})); });
+    return DUELS[qui].equipe.map(num => ({num, qui, ch, sprite: DUELS[qui].sprite || ch.sprite, image: numero <= 8 ? FONDS[`${PREF_ARENE[RI]}${numero}`].image : ch.arene.image, haut: numero > 8})); });
   const seuils = equipe.map((_, i) => Math.round(total * (i + 1) / equipe.length)), rang = seuils.findIndex(s => s > deja);
   return {equipe, seuils, total, deja, rang, pv: seuils[rang] - deja, pvMax: seuils[rang] - (seuils[rang - 1] || 0)};
 }
@@ -5698,7 +5851,7 @@ function entrainement(type, {essai = false, decorEssai = null, shinyEssai = fals
   // Tous les Pokémon de Kanto sauf les légendaires : deviner parmi trois espèces de la Route 1 n'aurait aucun intérêt.
   function devinette() {
     nettoyer(); v.classList.add("plein");
-    const fond = LIEU_FOND[LIEUX[V.ici].nom] || "prairie", decor = DECORS_COMBAT[decorEssai || LIEUX[V.ici].nom.replace(" (retour)", "")];
+    const fond = fondDuLieu(LIEUX[V.ici].nom) || "prairie", decor = DECORS_COMBAT[decorEssai || LIEUX[V.ici].nom.replace(" (retour)", "")];
     const image = decor ? decor.image : (FONDS[fond] || FONDS.prairie).image, nomC = PAR_NUM[acteur].nom, CACHE_MS = 6000, MONTRE_MS = 2400;
     v.innerHTML = `<div class="entr-scene"><div class="monde" style="background-image:url('${D.scenes}${image}')">
           ${decor ? "" : `<div class="sol e"></div><div class="sol c"></div>`}<img class="ennemi silhouette" alt="" ${decor ? `style="left:${decor.e[0]}%;top:${decor.e[1]}%;width:${decor.te}%"` : ""}>
@@ -5858,6 +6011,9 @@ function apprentissage(type) {
 // Les nouveautés à tester (Kiki, 06/11) : leurs boutons sont en rouge dans 🧪 jusqu'au premier toucher, 7 jours au plus.
 // À CHAQUE MODIFICATION testable : ajouter ici la date, le sélecteur de ses boutons (dans #tests) et ce qui a changé.
 const NOUVEAUTES = [
+  {date: "2026-12-12", sel: ".t-region", quoi: "Hoenn branché : sa carte, ses 8 champions, la Ligue, ses décors (« Voir Hoenn »)"},
+  {date: "2026-12-12", sel: ".t-passage", quoi: "la fin de Johto : le Carnet, l'appel d'Orme, le bateau vers Hoenn"},
+  {date: "2026-12-12", sel: ".t-voyage-r", quoi: "l'arrivée à Hoenn et la souche du Professeur Seko"},
   {date: "2026-11-13", sel: ".t-equipe", quoi: "le Défi Doduo : 15 000 pas en équipe, samedi 14/11"},
   {date: "2026-11-13", sel: ".t-chasse", quoi: "sac d'une seule ball, chasse aux shiny à 10 %, 20 %… shiny garanti à la 7e"},
   {date: "2026-11-13", sel: ".t-arrivee", quoi: "arène : ce que le champion bloque, dit en grand"},
@@ -5898,24 +6054,23 @@ function marquerTitreTests() {
 function dessinerTests() {
   if (!D.essais) { const d = document.querySelector("details.tests"); if (d) d.remove(); return; }  // une surprise pour les amis : arènes, lieux, légendaires…
   const b = (cls, html) => `<button class="filtre ${cls}">${html}</button>`;
-  const ext = ["prairie", "foret", "grotte", "riviere", "mer", "ville", "montagne", "centrale", "tour", "safari", "volcan"];
   document.getElementById("tests").innerHTML = `
-    <div class="groupe">Le passage vers Johto<small>Le Carnet, le générique et l'appel du Professeur Chen ; puis, le lendemain, le voyage, le titre de Johto et le labo d'Orme. Rien n'est enregistré.</small></div>
-    <div class="boutons-t">${b("t-passage", `${ico("tele", "p")} La fin de Kanto`)}${b("t-voyage-r", `${ico("carte", "p")} L'arrivée à Johto`)}${b("t-johto", `${ico("carte", "p")} ${EN_JOHTO ? "Revenir à la vraie partie" : "Voir Johto (champions, carte, décors)"}`)}</div>
+    <div class="groupe">Le passage vers la région suivante<small>Le Carnet, le générique et l'appel du Professeur ; puis, le lendemain, le voyage et le labo de la région suivante. Rien n'est enregistré. « Voir » ouvre une région en aperçu (sa carte, ses champions, ses décors).</small></div>
+    <div class="boutons-t">${b("t-passage", `${ico("tele", "p")} La fin de ${PASSAGES[REG.nom] ? REG.nom : Object.keys(PASSAGES).find(k => PASSAGES[k].suivante === REG.nom) || "Kanto"}`)}${b("t-voyage-r", `${ico("carte", "p")} L'arrivée à ${REG.suivante || REG.nom}`)}${[["Johto", 1], ["Hoenn", 2]].map(([r, i]) => b(`t-region" data-i="${i}`, `${ico("carte", "p")} ${RI === i && D.apercu ? "Revenir à la vraie partie" : "Voir " + r}`)).join("")}</div>
     <div class="groupe">Le rival de la région<small>Ses 4 rencontres de la région, avec tes vrais chiffres de la semaine.</small></div>
     <div class="boutons-t">${(D.rival || []).map((r, i) => b(`t-rival" data-i="${i}`, r.lieu)).join("")}</div>
     <div class="groupe">Les petites scènes<small>Entrées d'arène, sanctuaires, histoires, anniversaire : aperçus, sans rien d'enregistré.</small></div>
     <div class="boutons-t">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => b(`t-entree" data-n="${n}`, `Entrée : ${n === 9 ? "Ligue" : CHAMPIONS[n].nom}`)).join("")}</div>
-    <div class="boutons-t">${(EN_JOHTO ? [243, 244, 245, 249, 250, 251] : [145, 144, 146, 150, 151]).map(x => b(`t-sanct" data-n="${x}`, `Sanctuaire : ${PAR_NUM[x].nom}`)).join("")}</div>
+    <div class="boutons-t">${LEGS_REGION.filter(x => PAR_NUM[x] && LEG_FOND[x]).map(x => b(`t-sanct" data-n="${x}`, `Sanctuaire : ${PAR_NUM[x].nom}`)).join("")}</div>
     <div class="boutons-t">${(HISTOIRES[REG.nom] || []).map((h, i) => b(`t-hist" data-i="${i}`, `Histoire : ${h.lieu}`)).join("")}${b("t-anniv", "Anniversaire")}</div>
     <div class="groupe">Le début de l'aventure<small>Écran titre, carte du nouveau dresseur, chambre, village, hautes herbes, labo du Professeur Chen, le starter, puis le Pokédex.</small></div>
     <div class="boutons-t">${b("t-debut", "🎬 Écran titre → dresseur → labo")}${b("t-labo", `${ico("poke", "p")} Labo seul`)}${b("t-pokedex", `${ico("poke", "p")} Le Pokédex`)}</div>
     <div class="groupe">Les arènes<small>La scène du badge avec le champion dans son arène, puis son Honor Ball qui s'ouvre dans l'arène vide : le Pokémon qu'il te confie. La Ligue : les 4 salles du Conseil 4, Régis, le Panthéon et la Master Ball.</small></div>
     <div class="boutons-t">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => b(`t-arene" data-n="${n}`, `${portraitChamp(CHAMPIONS[n])}${n === 9 ? "Ligue" : n + ". " + CHAMPIONS[n].nom}`)).join("")}</div>
     <div class="groupe">Les décors de capture<small>Un Pokémon du coin s'ouvre dans le décor (1 chance sur 5 d'être shiny).</small></div>
-    <div class="boutons-t">${(EN_JOHTO ? ["jprairie", "jforet", "jgrotte", "jville", "jruines", "jtemple", "jmer", "jtourbillons", "jlac", "jglace", "jmontagne"] : ext).map(f => b(`t-fond" data-f="${f}`, NOM_FOND[f])).join("")}</div>
-    <div class="boutons-t">${(EN_JOHTO ? ["raikou", "entei", "suicune", "lugia", "ho-oh", "celebi"] : ["artikodin", "electhor", "sulfura", "mewtwo", "mew"]).map(f => b(`t-fond" data-f="${f}`, `${ico("master", "p")} ${NOM_FOND[f]}`)).join("")}</div>
-    <div class="boutons-t">${b(`t-fond" data-f="${EN_JOHTO ? "laboOrme" : "labo"}`, "Labo (starter)")}${[1, 2, 3, 4, 5, 6, 7, 8].map(n => b(`t-fond" data-f="${EN_JOHTO ? "jarene" : "arene"}${n}`, `${ico(IMG.badge(LIEUX.filter(l => l.arene)[n - 1].arene.image), "p")} ${CHAMPIONS[n].nom}`)).join("")}</div>
+    <div class="boutons-t">${FONDS_REGION.map(f => b(`t-fond" data-f="${f}`, NOM_FOND[f])).join("")}</div>
+    <div class="boutons-t">${LEGS_REGION.filter(x => PAR_NUM[x]).map(x => LEG_FOND[x]).map(f => b(`t-fond" data-f="${f}`, `${ico("master", "p")} ${NOM_FOND[f]}`)).join("")}</div>
+    <div class="boutons-t">${b(`t-fond" data-f="${selon("labo", "laboOrme", "laboSeko")}`, "Labo (starter)")}${[1, 2, 3, 4, 5, 6, 7, 8].map(n => b(`t-fond" data-f="${PREF_ARENE[RI]}${n}`, `${ico(IMG.badge(LIEUX.filter(l => l.arene)[n - 1].arene.image), "p")} ${CHAMPIONS[n].nom}`)).join("")}</div>
     <div class="groupe">Les écrans<small>Le récap de l'Infirmière Joëlle s'ouvre tout seul à la première visite du jour ; le Panthéon après la Ligue.</small></div>
     <div class="boutons-t">${b("t-centre", `${ico("nuit", "p")} Récap du matin`)}${b("t-relance", `${ico("nuit", "p")} Récap de relance`)}${b("t-velo", `${ico("velo", "p")} Recevoir le vélo`)}${b("t-pantheon", `${ico("ligue", "p")} Panthéon`)}</div>
     <div class="groupe">L'entraînement<small>Le téléphone compte tes répétitions : essai, rien n'est enregistré. Pour de vrai : le bouton « ▶ Série » de la petite tuile Pompes.</small></div>
@@ -5937,7 +6092,7 @@ function dessinerTests() {
   document.querySelectorAll(".t-rival").forEach(x => x.onclick = () => sceneRival(D.rival[+x.dataset.i], true));
   on(".t-passage", () => scenePassage(true));
   on(".t-voyage-r", () => sceneVoyageRegion(null, true));
-  on(".t-johto", () => { const u = new URL(PW.location.href); if (EN_JOHTO) u.searchParams.delete("johto"); else u.searchParams.set("johto", "1"); u.searchParams.set("essais", "1"); allerA(u.href); });
+  on(".t-region", x => { const u = new URL(PW.location.href), i = x.dataset.i; u.searchParams.delete("johto"); if (RI === +i && D.apercu) u.searchParams.delete("region"); else u.searchParams.set("region", i); u.searchParams.set("essais", "1"); allerA(u.href); });
   on(".t-labo", () => { const p = PROFESSEURS[CADEAU]; intro(captureEssai(auHasard(p.starters), {id: "test#" + CADEAU, shiny: false, lieu: LIEUX[0].nom,
     raison: `🎁 Cadeau du Professeur ${p.prof}`}), p); });
   on(".t-arene", x => testScene(+x.dataset.n));
@@ -5948,7 +6103,7 @@ function dessinerTests() {
   document.querySelectorAll("#tests .t-entr").forEach(x => x.onclick = () => entrainement(x.dataset.e, {essai: true, decorEssai: x.dataset.d, shinyEssai: !!x.dataset.s, duelEssai: x.dataset.c || null}));
   on(".t-pantheon", () => scenePantheon());
   on(".t-victoire", () => sceneBadge(1, null, false, () => { const b2 = P.querySelector("#pkm-badge"); setTimeout(() => { if (b2) b2.remove();
-    ouvrir(captureEssai(CHAMPIONS[1] && LIEUX.filter(l => l.arene)[0].arene.pokemon || 95, {ball: "hyper", champion: true, champN: 1, fond: (EN_JOHTO ? "jarene" : "arene") + 1, raison: "🏅 Aperçu"}), false, true); }, 900); }));
+    ouvrir(captureEssai(CHAMPIONS[1] && LIEUX.filter(l => l.arene)[0].arene.pokemon || 95, {ball: "hyper", champion: true, champN: 1, fond: PREF_ARENE[RI] + 1, raison: "🏅 Aperçu"}), false, true); }, 900); }));
   on(".t-arrivee", testArrivee); on(".t-badge", testBadge); on(".t-fin", quitterTest); on(".t-grise", testGrise); on(".t-chasse", testChasse); on(".t-equipe", testEquipe);
   on(".t-leg", () => ouvrir(captureEssai(auHasard([144, 145, 146]), {ball: "poke", shiny: false, chance: true, lieu: LIEUX[V.ici].nom, raison: "⚡ Aperçu : un oiseau par surprise"})));
   on(".t-sball", () => ouvrir(captureEssai(pokeDuType("Normal"), {ball: "shiny", shiny: true, fond: "prairie", raison: "👑 Aperçu : Shiny Ball"})));
@@ -6072,6 +6227,23 @@ if (D.direct) montrerOnglet("muscu", false);
 { // la Shiny Ball d'anniversaire : une trace dans la liste partagée, pour que le calcul de chaque heure la fige (la date de naissance ne sort pas du téléphone)
   const c = CAPTURES.find(x => /#anniv\d{4}$/.test(x.id) && x.jour === D.aujourdhui);
   if (c) { const trace = c.id.split("#")[0] + "#demande-anniv"; if (!serveur.has(trace)) memoriser(trace); }
+}
+{ // Hoenn (12/12) : la vraie météo du joueur, une fois par jour. La position ne quitte jamais le téléphone (arrondie, gardée ici) ;
+  // seul le temps qu'il fait part dans la liste partagée (« …#meteo-pluie_… »). Pluie : Pokémon Eau ×3 ; grand soleil : Feu et Plante ×3.
+  const dejaVu = () => { try { return localStorage.getItem("pkm_meteo_jour") === D.aujourdhui; } catch (e) { return true; } };
+  const noter = q => { try { localStorage.setItem("pkm_meteo_jour", D.aujourdhui); } catch (e) {} memoriser(`${D.prefixe}meteo-${q}_${Date.now()}`); };
+  const ciel = (lat, lon) => fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,cloud_cover,is_day&timezone=auto`)
+    .then(r => r.json()).then(j => { const c = j.current || {}, w = c.weather_code;
+      noter(w >= 51 && w <= 99 ? "pluie" : w <= 1 || (w <= 2 && c.cloud_cover < 40) ? "soleil" : "nuages"); }).catch(() => {});
+  if (RI === 2 && D.jeu && !D.apercu && !dejaVu() && PW.navigator.geolocation) {
+    let pos = null; try { pos = JSON.parse(localStorage.getItem("pkm_meteo_pos") || "null"); } catch (e) {}
+    if (pos) ciel(pos[0], pos[1]);  // déjà permis : la dernière position connue suffit (rafraîchie en douce)
+    PW.navigator.geolocation.getCurrentPosition(p => {
+      const lat = Math.round(p.coords.latitude * 10) / 10, lon = Math.round(p.coords.longitude * 10) / 10;  // ~10 km près : assez pour la météo
+      try { localStorage.setItem("pkm_meteo_pos", JSON.stringify([lat, lon])); } catch (e) {}
+      if (!pos) ciel(lat, lon);
+    }, () => {}, {maximumAge: 6 * 3600e3, timeout: 20000, enableHighAccuracy: false});
+  }
 }
 { // ouvertes ici mais pas encore dans la liste partagée (première fois, ou envoi raté) : on les envoie
   const depuis = new Date(Date.now() - 20 * 864e5).toISOString().slice(0, 10);

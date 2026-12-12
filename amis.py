@@ -57,7 +57,7 @@ def nouvelles(vues, v, frise, aujourd):
     for c in sorted(vues, key=lambda c: c["jour"]):
         num, nouveau = c["num"], c["num"] not in vus
         vus.add(num)
-        quoi = ("evo" if "#evo" in c["id"] else "starter" if c["id"].endswith(("#chen", "#orme")) else "legendaire" if nouveau and num in LEGENDAIRES else "shiny" if c.get("shiny")
+        quoi = ("evo" if "#evo" in c["id"] else "starter" if c["id"].endswith(("#chen", "#orme", "#seko")) else "legendaire" if nouveau and num in LEGENDAIRES else "shiny" if c.get("shiny")
                 else "rare" if nouveau and num in regions.RARES and "#badge" not in c["id"] else None)
         if quoi:
             out.append({"quoi": quoi, "jour": c["jour"], "num": num, "shiny": bool(c.get("shiny"))})

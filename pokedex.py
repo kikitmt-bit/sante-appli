@@ -1,4 +1,4 @@
-"""Les Pokémon des régions du jeu (Kanto : 1 à 151, Johto : 152 à 251) : numéro, nom français, types (types actuels : Mélofée est Fée, Magnéti Acier…).
+"""Les Pokémon des régions du jeu (Kanto : 1 à 151, Johto : 152 à 251, Hoenn : 252 à 386) : numéro, nom français, types (types actuels : Mélofée est Fée, Magnéti Acier…).
 Les images sont dans le dépôt privé (branche « sprites »), jamais ici."""
 
 _LISTE = """
@@ -43,15 +43,37 @@ Démolosse:Ténèbres/Feu Hyporoi:Eau/Dragon Phanpy:Sol Donphan:Sol Porygon2:Nor
 Queulorior:Normal Debugant:Combat Kapoera:Combat Lippouti:Glace/Psy Élekid:Électrik Magby:Feu Écrémeuh:Normal
 Leuphorie:Normal Raikou:Électrik Entei:Feu Suicune:Eau Embrylex:Roche/Sol Ymphect:Roche/Sol
 Tyranocif:Roche/Ténèbres Lugia:Psy/Vol Ho-Oh:Feu/Vol Celebi:Psy/Plante
+Arcko:Plante Massko:Plante Jungko:Plante Poussifeu:Feu Galifeu:Feu/Combat Braségali:Feu/Combat Gobou:Eau
+Flobio:Eau/Sol Laggron:Eau/Sol Medhyèna:Ténèbres Grahyèna:Ténèbres Zigzaton:Normal Linéon:Normal Chenipotte:Insecte
+Armulys:Insecte Charmillon:Insecte/Vol Blindalys:Insecte Papinox:Insecte/Poison Nénupiot:Eau/Plante Lombre:Eau/Plante
+Ludicolo:Eau/Plante Grainipiot:Plante Pifeuil:Plante/Ténèbres Tengalice:Plante/Ténèbres Nirondelle:Normal/Vol
+Hélédelle:Normal/Vol Goélise:Eau/Vol Bekipan:Eau/Vol Tarsal:Psy/Fée Kirlia:Psy/Fée Gardevoir:Psy/Fée
+Arakdo:Insecte/Eau Maskadra:Insecte/Vol Balignon:Plante Chapignon:Plante/Combat Parecool:Normal Vigoroth:Normal
+Monaflèmit:Normal Ningale:Insecte/Sol Ninjask:Insecte/Vol Munja:Insecte/Spectre Chuchmur:Normal Ramboum:Normal
+Brouhabam:Normal Makuhita:Combat Hariyama:Combat Azurill:Normal/Fée Tarinor:Roche Skitty:Normal Delcatty:Normal
+Ténéfix:Ténèbres/Spectre Mysdibule:Acier/Fée Galekid:Acier/Roche Galegon:Acier/Roche Galeking:Acier/Roche
+Méditikka:Combat/Psy Charmina:Combat/Psy Dynavolt:Électrik Élecsprint:Électrik Posipi:Électrik Négapi:Électrik
+Muciole:Insecte Lumivole:Insecte Rosélia:Plante/Poison Gloupti:Poison Avaltout:Poison Carvanha:Eau/Ténèbres
+Sharpedo:Eau/Ténèbres Wailmer:Eau Wailord:Eau Chamallot:Feu/Sol Camérupt:Feu/Sol Chartor:Feu Spoink:Psy Groret:Psy
+Spinda:Normal Kraknoix:Sol Vibraninf:Sol/Dragon Libégon:Sol/Dragon Cacnea:Plante Cacturne:Plante/Ténèbres
+Tylton:Normal/Vol Altaria:Dragon/Vol Mangriff:Normal Séviper:Poison Séléroc:Roche/Psy Solaroc:Roche/Psy
+Barloche:Eau/Sol Barbicha:Eau/Sol Écrapince:Eau Colhomard:Eau/Ténèbres Balbuto:Sol/Psy Kaorine:Sol/Psy
+Lilia:Roche/Plante Vacilys:Roche/Plante Anorith:Roche/Insecte Armaldo:Roche/Insecte Barpau:Eau Milobellus:Eau
+Morphéo:Normal Kecleon:Normal Polichombr:Spectre Branette:Spectre Skelénox:Spectre Téraclope:Spectre
+Tropius:Plante/Vol Éoko:Psy Absol:Ténèbres Okéoké:Psy Stalgamin:Glace Oniglali:Glace Obalie:Glace/Eau
+Phogleur:Glace/Eau Kaimorse:Glace/Eau Coquiperl:Eau Serpang:Eau Rosabyss:Eau Relicanth:Eau/Roche Lovdisc:Eau
+Draby:Dragon Drackhaus:Dragon Drattak:Dragon/Vol Terhal:Acier/Psy Métang:Acier/Psy Métalosse:Acier/Psy Regirock:Roche
+Regice:Glace Registeel:Acier Latias:Dragon/Psy Latios:Dragon/Psy Kyogre:Eau Groudon:Sol Rayquaza:Dragon/Vol
+Jirachi:Acier/Psy Deoxys:Psy
 """
 
 POKEMON = {}  # numéro -> {"nom", "types"}
 for _i, _p in enumerate(_LISTE.split(), 1):
     _nom, _types = _p.split(":")
     POKEMON[_i] = {"nom": _nom.replace("_", " "), "types": _types.split("/")}
-assert len(POKEMON) == 251
+assert len(POKEMON) == 386
 
-LEGENDAIRES = [144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251]  # seulement dans les Master Balls
+LEGENDAIRES = [144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, *range(377, 387)]  # seulement dans les Master Balls
 
 COULEURS_TYPES = {
     "Normal": "#A8A77A", "Feu": "#EE8130", "Eau": "#6390F0", "Électrik": "#F7D02C", "Plante": "#7AC74C",
@@ -328,4 +350,147 @@ DESCRIPTIONS.update({
     249: "Dort au fond d'une fosse marine, car le moindre battement de ses ailes déclenche une tempête. Il préfère éviter de s'entraîner en public.",
     250: "Ses plumes laissent un arc-en-ciel derrière lui. Il ne se montre qu'à ceux qui ont le cœur pur et de bonnes jambes pour monter jusqu'en haut de la tour.",
     251: "Voyage dans le temps pour veiller sur les forêts. Là où il passe, l'herbe repousse ; et certains assurent l'avoir vu demain.",
+})
+
+# Hoenn (252 à 386) : mêmes sources (PokéAPI) ; descriptions écrites pour le jeu (12/12)
+POIDS.update({252: 5, 253: 21.6, 254: 52.2, 255: 2.5, 256: 19.5, 257: 52, 258: 7.6, 259: 28, 260: 81.9, 261: 13.6, 262: 37, 263: 17.5, 264: 32.5, 265: 3.6, 266: 10, 267: 28.4, 268: 11.5, 269: 31.6, 270: 2.6, 271: 32.5, 272: 55, 273: 4, 274: 28, 275: 59.6, 276: 2.3, 277: 19.8, 278: 9.5, 279: 28, 280: 6.6, 281: 20.2, 282: 48.4, 283: 1.7, 284: 3.6, 285: 4.5, 286: 39.2, 287: 24, 288: 46.5, 289: 130.5, 290: 5.5, 291: 12, 292: 1.2, 293: 16.3, 294: 40.5, 295: 84, 296: 86.4, 297: 253.8, 298: 2, 299: 97, 300: 11, 301: 32.6, 302: 11, 303: 11.5, 304: 60, 305: 120, 306: 360, 307: 11.2, 308: 31.5, 309: 15.2, 310: 40.2, 311: 4.2, 312: 4.2, 313: 17.7, 314: 17.7, 315: 2, 316: 10.3, 317: 80, 318: 20.8, 319: 88.8, 320: 130, 321: 398, 322: 24, 323: 220, 324: 80.4, 325: 30.6, 326: 71.5, 327: 5, 328: 15, 329: 15.3, 330: 82, 331: 51.3, 332: 77.4, 333: 1.2, 334: 20.6, 335: 40.3, 336: 52.5, 337: 168, 338: 154, 339: 1.9, 340: 23.6, 341: 11.5, 342: 32.8, 343: 21.5, 344: 108, 345: 23.8, 346: 60.4, 347: 12.5, 348: 68.2, 349: 7.4, 350: 162, 351: 0.8, 352: 22, 353: 2.3, 354: 12.5, 355: 15, 356: 30.6, 357: 100, 358: 1, 359: 47, 360: 14, 361: 16.8, 362: 256.5, 363: 39.5, 364: 87.6, 365: 150.6, 366: 52.5, 367: 27, 368: 22.6, 369: 23.4, 370: 8.7, 371: 42.1, 372: 110.5, 373: 102.6, 374: 95.2, 375: 202.5, 376: 550, 377: 230, 378: 175, 379: 205, 380: 40, 381: 60, 382: 352, 383: 950, 384: 206.5, 385: 1.1, 386: 60.8})
+TAILLES.update({252: 0.5, 253: 0.9, 254: 1.7, 255: 0.4, 256: 0.9, 257: 1.9, 258: 0.4, 259: 0.7, 260: 1.5, 261: 0.5, 262: 1, 263: 0.4, 264: 0.5, 265: 0.3, 266: 0.6, 267: 1, 268: 0.7, 269: 1.2, 270: 0.5, 271: 1.2, 272: 1.5, 273: 0.5, 274: 1, 275: 1.3, 276: 0.3, 277: 0.7, 278: 0.6, 279: 1.2, 280: 0.4, 281: 0.8, 282: 1.6, 283: 0.5, 284: 0.8, 285: 0.4, 286: 1.2, 287: 0.8, 288: 1.4, 289: 2, 290: 0.5, 291: 0.8, 292: 0.8, 293: 0.6, 294: 1, 295: 1.5, 296: 1, 297: 2.3, 298: 0.2, 299: 1, 300: 0.6, 301: 1.1, 302: 0.5, 303: 0.6, 304: 0.4, 305: 0.9, 306: 2.1, 307: 0.6, 308: 1.3, 309: 0.6, 310: 1.5, 311: 0.4, 312: 0.4, 313: 0.7, 314: 0.6, 315: 0.3, 316: 0.4, 317: 1.7, 318: 0.8, 319: 1.8, 320: 2, 321: 14.5, 322: 0.7, 323: 1.9, 324: 0.5, 325: 0.7, 326: 0.9, 327: 1.1, 328: 0.7, 329: 1.1, 330: 2, 331: 0.4, 332: 1.3, 333: 0.4, 334: 1.1, 335: 1.3, 336: 2.7, 337: 1, 338: 1.2, 339: 0.4, 340: 0.9, 341: 0.6, 342: 1.1, 343: 0.5, 344: 1.5, 345: 1, 346: 1.5, 347: 0.7, 348: 1.5, 349: 0.6, 350: 6.2, 351: 0.3, 352: 1, 353: 0.6, 354: 1.1, 355: 0.8, 356: 1.6, 357: 2, 358: 0.6, 359: 1.2, 360: 0.6, 361: 0.7, 362: 1.5, 363: 0.8, 364: 1.1, 365: 1.4, 366: 0.4, 367: 1.7, 368: 1.8, 369: 1, 370: 0.6, 371: 0.6, 372: 1.1, 373: 1.5, 374: 0.6, 375: 1.2, 376: 1.6, 377: 1.7, 378: 1.8, 379: 1.9, 380: 1.4, 381: 2, 382: 4.5, 383: 3.5, 384: 7, 385: 0.3, 386: 1.7})
+FEMELLES.update({252: 1, 253: 1, 254: 1, 255: 1, 256: 1, 257: 1, 258: 1, 259: 1, 260: 1, 261: 4, 262: 4, 263: 4, 264: 4, 265: 4, 266: 4, 267: 4, 268: 4, 269: 4, 270: 4, 271: 4, 272: 4, 273: 4, 274: 4, 275: 4, 276: 4, 277: 4, 278: 4, 279: 4, 280: 4, 281: 4, 282: 4, 283: 4, 284: 4, 285: 4, 286: 4, 287: 4, 288: 4, 289: 4, 290: 4, 291: 4, 292: -1, 293: 4, 294: 4, 295: 4, 296: 2, 297: 2, 298: 6, 299: 4, 300: 6, 301: 6, 302: 4, 303: 4, 304: 4, 305: 4, 306: 4, 307: 4, 308: 4, 309: 4, 310: 4, 311: 4, 312: 4, 313: 0, 314: 8, 315: 4, 316: 4, 317: 4, 318: 4, 319: 4, 320: 4, 321: 4, 322: 4, 323: 4, 324: 4, 325: 4, 326: 4, 327: 4, 328: 4, 329: 4, 330: 4, 331: 4, 332: 4, 333: 4, 334: 4, 335: 4, 336: 4, 337: -1, 338: -1, 339: 4, 340: 4, 341: 4, 342: 4, 343: -1, 344: -1, 345: 1, 346: 1, 347: 1, 348: 1, 349: 4, 350: 4, 351: 4, 352: 4, 353: 4, 354: 4, 355: 4, 356: 4, 357: 4, 358: 4, 359: 4, 360: 4, 361: 4, 362: 4, 363: 4, 364: 4, 365: 4, 366: 4, 367: 4, 368: 4, 369: 1, 370: 6, 371: 4, 372: 4, 373: 4, 374: -1, 375: -1, 376: -1, 377: -1, 378: -1, 379: -1, 380: 8, 381: 0, 382: -1, 383: -1, 384: -1, 385: -1, 386: -1})
+CATEGORIES.update({252: "Pokémon Bois Gecko", 253: "Pokémon Bois Gecko", 254: "Pokémon Forêt", 255: "Pokémon Poussin", 256: "Pokémon Poulet", 257: "Pokémon Ardent", 258: "Pokémon Poissonboue", 259: "Pokémon Poissonboue", 260: "Pokémon Poissonboue", 261: "Pokémon Morsure", 262: "Pokémon Morsure", 263: "Pokémon Petit Raton", 264: "Pokémon Fonceur", 265: "Pokémon Ver", 266: "Pokémon Cocon", 267: "Pokémon Papillon", 268: "Pokémon Cocon", 269: "Pokémon Papipoison", 270: "Pokémon Aquaplante", 271: "Pokémon Jovial", 272: "Pokémon Insouciant", 273: "Pokémon Gland", 274: "Pokémon Malin", 275: "Pokémon Malveillant", 276: "Pokémon Minirondel", 277: "Pokémon Hirondelle", 278: "Pokémon Mouette", 279: "Pokémon Oiseaudo", 280: "Pokémon Sentiment", 281: "Pokémon Émotion", 282: "Pokémon Étreinte", 283: "Pokémon Maresurfeur", 284: "Pokémon Boule Œil", 285: "Pokémon Champignon", 286: "Pokémon Champignon", 287: "Pokémon Flâneur", 288: "Pokémon Turbusinge", 289: "Pokémon Fainéant", 290: "Pokémon Apprenti", 291: "Pokémon Ninja", 292: "Pokémon Exuvie", 293: "Pokémon Chuchoteur", 294: "Pokémon Grosse Voix", 295: "Pokémon Bruit Sourd", 296: "Pokémon Tenace", 297: "Pokémon Cogneur", 298: "Pokémon Point Polka", 299: "Pokémon Boussole", 300: "Pokémon Chaton", 301: "Pokémon Guindé", 302: "Pokémon Obscurité", 303: "Pokémon Trompeur", 304: "Pokémon Armurfer", 305: "Pokémon Armurfer", 306: "Pokémon Armurfer", 307: "Pokémon Méditation", 308: "Pokémon Méditation", 309: "Pokémon Orage", 310: "Pokémon Décharge", 311: "Pokémon Acclameur", 312: "Pokémon Acclameur", 313: "Pokémon Luciole", 314: "Pokémon Luciole", 315: "Pokémon Épine", 316: "Pokémon Estomac", 317: "Pokémon Sac Poison", 318: "Pokémon Féroce", 319: "Pokémon Brutal", 320: "Pokémon Baleinboule", 321: "Pokémon Cachabouée", 322: "Pokémon Engourdi", 323: "Pokémon Éruption", 324: "Pokémon Charbon", 325: "Pokémon Rebond", 326: "Pokémon Magouilleur", 327: "Pokémon Panda Tache", 328: "Pokémon Piégeur", 329: "Pokémon Vibration", 330: "Pokémon Mystique", 331: "Pokémon Cactus", 332: "Pokémon Épouvantail", 333: "Pokémon Oiseaucoton", 334: "Pokémon Virevolteur", 335: "Pokémon Chat Furet", 336: "Pokémon Serpacroc", 337: "Pokémon Météorite", 338: "Pokémon Météorite", 339: "Pokémon Barbillon", 340: "Pokémon Barbillon", 341: "Pokémon Brute", 342: "Pokémon Crapule", 343: "Pokémon Poupargile", 344: "Pokémon Poupargile", 345: "Pokémon Lis d’Eau", 346: "Pokémon Bernacle", 347: "Pokémon Crustage", 348: "Pokémon Blindage", 349: "Pokémon Poisson", 350: "Pokémon Tendre", 351: "Pokémon Climat", 352: "Pokémon Multicolor", 353: "Pokémon Poupée", 354: "Pokémon Marionnette", 355: "Pokémon Requiem", 356: "Pokémon Appel", 357: "Pokémon Fruit", 358: "Pokémon Carillon", 359: "Pokémon Désastre", 360: "Pokémon Ravi", 361: "Pokémon Capuche", 362: "Pokémon Face", 363: "Pokémon Clap Clap", 364: "Pokémon Roule Boule", 365: "Pokémon Brise Glace", 366: "Pokémon Bivalve", 367: "Pokémon Abysse", 368: "Pokémon Mer du Sud", 369: "Pokémon Longévité", 370: "Pokémon Rendezvous", 371: "Pokémon Tête de Roc", 372: "Pokémon Endurant", 373: "Pokémon Dragon", 374: "Pokémon Boulefer", 375: "Pokémon Pincefer", 376: "Pokémon Pattefer", 377: "Pokémon Pic Rocheux", 378: "Pokémon Iceberg", 379: "Pokémon Fer", 380: "Pokémon Éon", 381: "Pokémon Éon", 382: "Pokémon Bassinmarin", 383: "Pokémon Continent", 384: "Pokémon Cieux", 385: "Pokémon Souhait", 386: "Pokémon ADN"})
+DESCRIPTIONS.update({
+    252: "Grimpe aux murs grâce aux petits crochets sous ses pattes. Un mur d'escalade ne lui fait pas plus peur qu'un trottoir.",
+    253: "Saute de branche en branche sans jamais se retourner. Les feuilles de ses bras tranchent l'air comme des lames.",
+    254: "Veille sur la jungle depuis les plus hautes cimes. Les graines de son dos rendent les arbres plus vigoureux.",
+    255: "Une petite flamme brûle dans son ventre et le garde au chaud. Le câlin le plus réconfortant de Hoenn, à condition d'aimer la chaleur.",
+    256: "Envoie des coups de pied à une vitesse folle, avec un cri à chaque fois. Le genre de voisin qu'on entend s'entraîner.",
+    257: "Bondit par-dessus un immeuble d'une seule détente. Ses poings s'enflamment quand le combat devient sérieux.",
+    258: "La nageoire de sa tête sent le moindre remous dans l'eau. Il soulève sans effort des rochers plus gros que lui.",
+    259: "Plus à l'aise dans la boue que dans l'eau claire. Ses cuisses solides lui permettent de marcher longtemps dans la vase.",
+    260: "Devine l'arrivée d'une tempête au bruit des vagues. Assez fort pour tirer un bateau jusqu'au rivage, ce qui fait une belle séance de traction.",
+    261: "Mord tout ce qui bouge, puis s'enfuit au premier bruit. Le courage lui vient avec l'âge.",
+    262: "Chasse en meute et obéit au plus fort du groupe. Ses longues courses dans la nuit le gardent toujours affûté.",
+    263: "Avance en zigzag, curieux de tout ce qui brille par terre. Un trajet de cinq minutes lui en prend vingt.",
+    264: "Fonce en ligne droite à pleine vitesse, mais tourne très mal. Les virages sont son point faible.",
+    265: "Les épines de son dos repoussent ceux qui voudraient le croquer. Il grignote les feuilles du matin au soir.",
+    266: "S'accroche à une branche avec son fil de soie et ne bouge plus. Toute son énergie est gardée pour la suite.",
+    267: "Ses ailes colorées répandent une fine poudre dorée. On le voit butiner de fleur en fleur jusqu'au soir.",
+    268: "Ne mange rien pendant toute sa transformation. Il se souvient de la moindre chose qui l'a dérangé.",
+    269: "Volette autour des réverbères la nuit. La poudre de ses ailes fait éternuer qui s'approche.",
+    270: "Une large feuille sur la tête lui sert d'ombrelle et de radeau. Se laisse porter par le courant sans le moindre effort.",
+    271: "Sort de l'eau au crépuscule pour faire des farces aux pêcheurs. Son rire s'entend de loin sur la rivière.",
+    272: "Danse dès qu'il entend un air joyeux et ne s'arrête plus. Sa séance de cardio préférée, et de loin.",
+    273: "Se suspend par la tête à une branche et ressemble à s'y méprendre à un gland. Il guette ceux qui passent dessous.",
+    274: "Vit au fond des forêts et joue des airs inquiétants sur la feuille de sa tête. Les promeneurs pressent le pas.",
+    275: "Ses éventails de feuilles soulèvent des bourrasques capables de coucher les arbres. On l'entend avant de le voir.",
+    276: "Vole en rase-mottes au-dessus des champs, même par mauvais temps. Ne renonce jamais devant un long trajet.",
+    277: "Trace de grands cercles très haut dans le ciel. Repère ses proies de loin, puis plonge en piqué.",
+    278: "Plane longtemps sur les vents de la mer sans battre des ailes. Elle rentre au nid en fin de journée, la tête pleine d'embruns.",
+    279: "Transporte des petits Pokémon dans son grand bec, comme un taxi des falaises. Le bec ne ferme jamais tout à fait.",
+    280: "Sent les émotions des gens à travers les cornes de sa tête. Se cache quand l'ambiance est mauvaise.",
+    281: "Danse avec grâce quand son dresseur est de bonne humeur. Le moindre sourire lui donne de l'énergie.",
+    282: "Protège son dresseur au péril de sa vie. Pour lui, elle est capable de créer un petit trou noir.",
+    283: "Glisse sur l'eau comme sur une patinoire. Un sirop sucré coule de sa tête et attire ses proies.",
+    284: "Les yeux dessinés sur ses antennes effraient les curieux. Il fuit la pluie et se met à l'abri dès les premières gouttes.",
+    285: "Libère des spores quand on le dérange. Il préfère les forêts humides, à l'abri du soleil.",
+    286: "Ses bras s'allongent pour frapper de loin, avec une technique digne d'un boxeur. Ses enchaînements feraient pâlir bien des clubs.",
+    287: "Peut rester une journée entière sans bouger, accroché à une branche. Une séance d'endurance un peu particulière.",
+    288: "Ne tient pas en place une seule seconde : son cœur bat sans arrêt. Le jour où il s'assoit, quelque chose ne va pas.",
+    289: "Le Pokémon le plus paresseux de Hoenn. Il mange ce qui pousse à portée de main, puis se déplace un peu pour recommencer.",
+    290: "Vit sous terre des années entières et se nourrit de racines. Il ne voit presque rien, mais il sent tout.",
+    291: "Si rapide qu'on le perd de vue. Son bourdonnement donne mal à la tête à qui passe trop près.",
+    292: "Une drôle de carapace, creuse et immobile. Mieux vaut ne pas regarder par le trou de son dos.",
+    293: "Hurle de toutes ses forces quand il a peur, puis s'effraie de son propre cri. Un cercle vicieux.",
+    294: "Ses cris font trembler les vitres. Il tape des pieds pour se donner du courage.",
+    295: "Sa voix porte jusqu'à des kilomètres. Un coach idéal pour se faire entendre au fond du stade.",
+    296: "S'entraîne en frappant des arbres jusqu'à les déraciner. Plus il prend de coups, plus il devient fort.",
+    297: "Une gifle suffit à renverser un camion. Il aime les défis de force et ne refuse jamais une partie de bras de fer.",
+    298: "Sa queue rebondit comme un ballon, et lui avec. Il s'en sert pour faire de grands sauts.",
+    299: "Son nez aimanté indique toujours le nord. Ne tourne jamais le dos à son but.",
+    300: "Court après sa propre queue jusqu'au vertige. Elle ne se fatigue jamais de jouer.",
+    301: "Elle ne fait jamais rien qu'à son rythme. Préfère dormir où bon lui semble qu'avoir un lit attitré.",
+    302: "Vit au fond des grottes et se nourrit de pierres précieuses. Ses yeux brillent dans le noir.",
+    303: "Son visage doux cache une énorme mâchoire derrière la tête. Ne jamais se fier aux apparences.",
+    304: "Croque le fer pour grandir. On le trouve parfois en train de grignoter les rails.",
+    305: "Se cogne la tête contre son armure pour s'endurcir. Un entraînement que personne ne devrait imiter.",
+    306: "Défend sa montagne entière et replante les arbres après un éboulement. Un vrai gardien de la nature.",
+    307: "Médite toute la journée et ne mange qu'une baie par jour. Sa force de concentration se lit dans son regard.",
+    308: "Sa pratique du yoga a affiné ses sens. Elle danse avec légèreté pour esquiver les attaques.",
+    309: "Sa fourrure stocke l'électricité produite par ses courses. Plus il court, plus il crépite.",
+    310: "Une crinière chargée d'électricité. Les jours d'orage, il s'installe là où tombe la foudre.",
+    311: "Encourage ses amis en agitant des pompons d'étincelles. Un supporter infatigable.",
+    312: "Ses joues crépitent de petites étincelles bleues. Il fait équipe avec Posipi pour encourager les autres.",
+    313: "Sa queue s'allume la nuit pour dessiner des formes dans le ciel. Les soirs d'été, c'est tout un spectacle.",
+    314: "Guide les Muciole avec son parfum sucré. La reine de la danse des lumières.",
+    315: "Ses deux roses n'ont pas la même couleur. Leur parfum détend, mais leurs épines piquent.",
+    316: "Presque entièrement fait d'estomac. Il avale tout ce qui tombe sous la main, en une seule bouchée.",
+    317: "Avale un pneu entier sans se poser de questions. Ne prend jamais un repas léger.",
+    318: "Ses dents tranchent la coque d'un bateau. Il vit en bancs dans les rivières de la jungle.",
+    319: "Fonce dans l'eau à plus de cent kilomètres à l'heure. Le nageur le plus rapide de la mer, et le plus mal luné.",
+    320: "Rebondit sur le sable comme un ballon de plage. Il souffle de l'eau par ses narines pour s'amuser.",
+    321: "Le plus grand Pokémon connu. Ses plongées durent des heures, son souffle est sans fin.",
+    322: "Le magma bouillonne dans sa bosse. Il avance lentement, sans jamais s'arrêter.",
+    323: "Ses bosses sont de vrais volcans. Une colère et la montagne gronde.",
+    324: "Brûle du charbon dans sa carapace et fume comme une cheminée. On l'entend souffler dans les côtes.",
+    325: "Saute sans arrêt sur sa queue en ressort, sinon son cœur s'arrêterait. La seule vraie séance de corde à sauter éternelle.",
+    326: "Les perles de sa tête amplifient ses pouvoirs. Il danse d'une drôle de manière pour contrôler les esprits.",
+    327: "Chaque Spinda a des taches uniques. Il titube comme s'il avait le vertige, mais il évite les coups ainsi.",
+    328: "Creuse un piège en forme d'entonnoir dans le sable du désert. Il attend patiemment au fond.",
+    329: "Fait vibrer ses ailes pour créer des ondes sonores. Il les entraîne en vol pour se préparer à grandir.",
+    330: "Ses ailes soulèvent des tempêtes de sable. On l'appelle l'esprit du désert.",
+    331: "Survit dans le désert sans boire pendant des semaines. Sa fleur éclot une fois par an.",
+    332: "Suit les voyageurs perdus dans le désert, sans un bruit. Il ne bouge que la nuit tombée.",
+    333: "Ses ailes ressemblent à des nuages de coton. Elle se pose sur la tête des gens pour se reposer.",
+    334: "Chante d'une voix magnifique en planant dans les nuages. On l'entend avant de la voir.",
+    335: "Ses griffes acérées sont faites pour un seul ennemi : Séviper. Il s'entraîne tous les jours en vue de leur prochaine rencontre.",
+    336: "Affûte sa queue-lame sur les rochers. Le rival de toujours de Mangriff.",
+    337: "Tombé d'une météorite, dit-on. Plus il se rapproche de la pleine lune, plus il devient puissant.",
+    338: "Puise son énergie dans la lumière du soleil. Il tourne sur lui-même pour l'emmagasiner.",
+    339: "Ses barbillons sentent les vibrations du sol. Il pressent les tremblements de terre bien avant qu'ils n'arrivent.",
+    340: "Défend son territoire dans les marais. Quand il s'agite, toute la mare tremble.",
+    341: "Pince tout ce qui passe près de son trou. Il est capable de vivre dans n'importe quelle eau.",
+    342: "Ses grosses pinces lui servent à dominer les autres. Il aime les combats et ne renonce jamais.",
+    343: "Tournoie sur un seul pied pour se déplacer. Il ne perd jamais l'équilibre, même en dormant.",
+    344: "Une statue très ancienne, faite de terre cuite. On raconte qu'elle est née d'un trait de lumière.",
+    345: "Un fossile vieux de cent millions d'années, revenu à la vie. Il s'accroche aux rochers et attend.",
+    346: "Ses tentacules attrapent ses proies dans les eaux peu profondes. Elle vivait à l'époque des premiers continents.",
+    347: "Un ancêtre des Pokémon Insecte. Ses grandes ailes lui permettaient de nager à toute vitesse.",
+    348: "Une armure solide et des griffes puissantes. Il est sorti de l'eau pour vivre sur la terre ferme.",
+    349: "Le plus moche des Pokémon, mais il ne s'en soucie pas. Plus résistant qu'il n'en a l'air.",
+    350: "On dit que le plus beau des Pokémon apaise toute colère. Il faut beaucoup de patience pour le voir naître.",
+    351: "Change de forme avec la météo : soleil, pluie, neige. Un Pokémon qui n'a jamais froid aux yeux.",
+    352: "Se fond dans le décor et devient invisible. Seule la bande rouge sur son ventre le trahit.",
+    353: "Rôde la nuit en se nourrissant des sentiments tristes. Il disparaît au lever du jour.",
+    354: "Une ancienne poupée abandonnée. Elle cherche celui qui l'a laissée.",
+    355: "Rôde la nuit sans bruit et fait peur aux enfants. Son œil unique brille dans l'ombre.",
+    356: "Son corps creux peut avaler n'importe quoi. Il guide les âmes perdues.",
+    357: "Les fruits de son cou sont délicieux. Les enfants de Hoenn s'en régalent chaque été.",
+    358: "Son tintement s'entend à des kilomètres. Il annonce l'arrivée du vent.",
+    359: "Apparaît avant une catastrophe pour prévenir les gens. On le croyait porteur de malheur, il est en fait un gardien.",
+    360: "Se gonfle et rebondit quand il est content. Il dort blotti contre les autres.",
+    361: "Ne supporte pas la chaleur et vit dans les grottes glacées. Sa tête dure résiste au froid.",
+    362: "Gèle l'eau en un instant. Son souffle glacé peut immobiliser un adversaire.",
+    363: "Roule sur la glace plus vite qu'il ne marche. Il ne se fatigue jamais de tourner.",
+    364: "Fait tourner une balle sur son nez comme un phoque de cirque. Il travaille son équilibre chaque jour.",
+    365: "Ses défenses brisent les blocs de glace. Il nage dans les eaux les plus froides.",
+    366: "Fabrique une seule perle dans sa vie. Elle la garde précieusement jusqu'à son évolution.",
+    367: "Vit au fond des mers, là où la lumière n'arrive jamais. Sa queue imite un petit poisson pour attirer ses proies.",
+    368: "Son corps rose et fin se faufile dans les coraux. Elle vit à une profondeur incroyable.",
+    369: "Un fossile vivant, inchangé depuis des millions d'années. Il vit au fond de l'océan, loin de tout.",
+    370: "Le symbole de l'amour : les couples qui le voient seraient heureux pour toujours.",
+    371: "Rêve de voler un jour. Il saute du haut des falaises pour s'entraîner.",
+    372: "Sa carapace dure protège ses futures ailes. Il attend son évolution caché dans les grottes.",
+    373: "Vole à toute vitesse dans le ciel quand il est heureux. Ses ailes rouges font rêver.",
+    374: "Flotte dans l'air grâce à son magnétisme. Il communique par ondes avec ses semblables.",
+    375: "Deux Terhal fusionnés en un seul. Il réfléchit deux fois plus vite.",
+    376: "Le résultat de la fusion de deux Métang. Il calcule plus vite qu'un ordinateur.",
+    377: "Fait de roches de toutes les époques. On le croit scellé depuis des millénaires.",
+    378: "Fait d'une glace qui ne fond jamais, même sous le soleil. Il protège le froid du monde.",
+    379: "Son corps est plus dur que n'importe quel métal connu. Il dort au fond d'un sanctuaire oublié.",
+    380: "Sent les émotions des gens et apparaît quand quelqu'un a besoin d'aide. Elle ne se montre qu'aux plus gentils.",
+    381: "Vole plus vite qu'un avion de chasse. Il ne se montre qu'aux esprits les plus sincères.",
+    382: "Le seigneur des océans. On dit qu'il a créé les mers en faisant tomber la pluie.",
+    383: "Le seigneur de la terre. On dit qu'il a créé les continents en faisant monter la lave.",
+    384: "Vit dans la couche d'ozone, au-dessus des nuages. Il descend pour calmer les deux autres titans.",
+    385: "Se réveille une semaine tous les mille ans. On dit qu'il exauce un vœu, un seul.",
+    386: "Un Pokémon venu de l'espace, né d'un virus. Il change de forme selon son humeur.",
 })
