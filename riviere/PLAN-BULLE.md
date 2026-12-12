@@ -149,3 +149,5 @@ images plates à deux poses, les heures du jour, la météo.
     tous les 10 m (19 au lieu de ~80) ;
   - mesures sur ce PC : 6 à 8 ms par image sans les traits, +0,5 à +1,3 ms avec (mesure bruitée, un dessin de 28 triangles) ; chantier ~5 s ;
     simulation d'un tour : 70 km/h au plus dans la descente, annonces aux bons endroits. Planche : `riviere/outils/planches/bulle3-avant-apres.jpg` (hors dépôt).
+  - **Mesuré sur le vélo (12/12, banc d'un tour, `nu=1&monde=bd&vitesse_essai=62` : traits allumés tout le tour, plafond 30)** : 29 images/s, 0,3 % d'images en retard (lots 1-2 : 0,1 %), 178 000 triangles, 42,2 °C en fin de tour ; onglets fermés, Menu perso, liens adb retirés.
+  - Reste : le tour de Kiki (son avis sur les traits, le son, la caméra, les repères).
