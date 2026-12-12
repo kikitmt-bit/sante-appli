@@ -29,6 +29,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #22315A; pad
 #hPente:empty { display: none; }
 /* (12/12, Bulle, lot 3) la pente plus grosse ; l'altitude à côté de la distance et du cœur */
 body.bulle #hPente { font-size: min(7.2vh, 5.4vw); }
+/* (12/12, Kiki : « SOMMET À 500 m », il s'en moque ; le grand texte détouré figeait l'écran du vélo à sa première apparition) Bulle : le sommet en petit, en bas à gauche, texte simple sans contour */
+#note { position: fixed; left: var(--hm); bottom: calc(var(--hbas) + .4vh); font-size: min(2.6vh, 2vw); color: #F4EFE2; background: rgba(27, 36, 64, .55); padding: .25em .6em; border-radius: .4em; pointer-events: none; opacity: 0; transition: opacity .6s; white-space: nowrap; }
+#note.vu { opacity: 1; }
+body.au-menu #note, body.edite #note { visibility: hidden; }
 #annonce { left: 50%; top: 40vh; transform: translateX(-50%); font-size: min(11vh, 8.5vw); color: #F8C838; white-space: nowrap; opacity: 0; }
 #annonce.vu { animation: annonce 2.6s ease-out; }
 #annonce.chauffe:not(.vu) { opacity: .01; animation: chauffeAnnonce 1.4s linear; }
@@ -383,7 +387,7 @@ body.au-menu .hud, body.au-menu #carte, body.au-menu #profil, body.au-menu #bSon
 <div class="hud" id="hTour" hidden><div id="vTour"></div><div id="vTours"></div><div id="vSeg"></div></div>
 <canvas id="profil" hidden></canvas>
 <div class="hud" id="hPente" hidden></div>
-<div class="hud" id="annonce"></div>
+<div class="hud" id="annonce"></div><div id="note"></div>
 <canvas id="carte" hidden></canvas>
 <div class="hud" id="hLieu"><span id="vLieu"></span></div>
 <div class="hud" id="vFps"></div>

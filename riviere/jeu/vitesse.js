@@ -73,6 +73,12 @@ function sonVeloBD(dt, v, pente, libre, pedale) {
     const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = SON.bruit; f.type = "bandpass"; f.frequency.value = 850 + 250 * Math.random(); f.Q.value = .8;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.022 * ks, t + .22); g.gain.exponentialRampToValueAtTime(.0005, t + .85); s.connect(f); f.connect(g); g.connect(SON.n.sortie); s.start(t, Math.random()); s.stop(t + .9); }
 }
+/* (12/12, Kiki) le sommet en petit en bas à gauche, 4 s (#note) ; ?annonce_sommet=1 : la grande annonce d'avant ; ?annonce_sommet=0 : rien */
+function noteSommet(txt) {
+  const q = PARAMS.get("annonce_sommet"); if (q === "0") return; if (q === "1") { annoncer(txt); return; }
+  const el = $("note"); if (!el) return; clearTimeout(VBD.noteT);
+  plusTard(() => { el.textContent = txt; el.classList.add("vu"); }); VBD.noteT = setTimeout(() => el.classList.remove("vu"), 4000);
+}
 /* le sommet annoncé, l'altitude à l'écran (4 fois par seconde) */
 function sommetMaj(dt) {
   const C = colDuParcours(), el = $("hAlt"); if (!C) { if (el && !el.hidden) el.hidden = true; return; }
@@ -80,8 +86,8 @@ function sommetMaj(dt) {
   if (S.tour !== VBD.tourVu) { VBD.tourVu = S.tour; VBD.vus.clear(); }
   if (S.mode && !FILM.actif && d <= L) {
     const reperes = [[2000, "SOMMET À 2 km"], [1000, "SOMMET À 1 km"], [500, "SOMMET À 500 m"]].filter(([m]) => m < L - 80);
-    for (const [m, txt] of reperes) if (d <= m && d > m - 60 && !VBD.vus.has(m)) { VBD.vus.add(m); annoncer(txt); }
-    if (d <= 2 && !VBD.vus.has(0)) { VBD.vus.add(0); const don = PLAN.zone.donnees; annoncer((don.col || NIVEAU.nom || "LE COL").toUpperCase() + (don.altitude ? " · " + Math.round(+don.altitude + C.haut - C.bas) + " m" : "")); }
+    for (const [m, txt] of reperes) if (d <= m && d > m - 60 && !VBD.vus.has(m)) { VBD.vus.add(m); noteSommet(txt); }
+    if (d <= 2 && !VBD.vus.has(0)) { VBD.vus.add(0); const don = PLAN.zone.donnees; noteSommet((don.col || NIVEAU.nom || "LE COL").toUpperCase() + (don.altitude ? " · " + Math.round(+don.altitude + C.haut - C.bas) + " m" : "")); }
   }
   if ((VBD.hud -= dt) > 0 || !el) return; VBD.hud = .25;
   const base = PLAN && PLAN.zone && +PLAN.zone.donnees.altitude, voir = !!(base && S.mode), txt = voir ? String(Math.round(base + PISTE.Y[i] - C.bas)) : "", v = $("vAlt");
@@ -89,7 +95,7 @@ function sommetMaj(dt) {
 }
 function vitesseMaj(dt) {   // à chaque image (jeu.js), avant le cadrage
   if (!VBD.actif) return;
-  if (!VBD.corps) { VBD.corps = true; document.body.classList.add("bulle"); chaufferAnnonce(); }
+  if (!VBD.corps) { VBD.corps = true; document.body.classList.add("bulle"); if (PARAMS.get("chauffe") === "1") chaufferAnnonce(); }
   const course = !!(S.mode && !S.pause && !FILM.actif && !(typeof MENU !== "undefined" && MENU.ouvert));
   VBD.v = VBD.force ? VBD.force / 3.6 : course ? S.vL : 0;
   if (TRAITS) traitsMaj(dt, lisse(11.1, 18, VBD.v));   // 40 → 65 km/h

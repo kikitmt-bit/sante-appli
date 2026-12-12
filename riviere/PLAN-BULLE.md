@@ -289,3 +289,9 @@ dernière mesure sur le vélo : 29,1 images/s à 30, 3,0-3,1 % d'images en retar
     + ombre, 11 % de la hauteur, calque animé) ; essayer l'annonce peinte une fois dans une image (canvas 2D) avant la montée, puis seulement
     déplacée. Vélo rangé (onglets de test fermés, Menu perso, liens adb retirés).
   - Pas fait : le lot 6 (pas assez de temps pour le finir proprement ; prochain lot).
+- 12/12, soir (Kiki : « SOMMET À 500 m », il s'en moque ; le supprimer ou l'écrire en tout petit, en bas à gauche, en texte normal) : **le sommet en
+  petit** : « SOMMET À 500 m » et le nom du col s'affichent 4 s en petit texte simple sans contour, en bas à gauche (`#note`, `noteSommet` de
+  `jeu/vitesse.js` ; `?annonce_sommet=1` = la grande annonce d'avant, `=0` = rien), plus de « chauffe » au départ (`?chauffe=1`). Banc d'un tour
+  sur le vélo : 29 images/s, 3,4 % en retard ; **la plus longue pause tombe de 0,55-0,8 s à 0,24 s** (restent quelques à-coups de 0,2 s, comme
+  au lot 4, dont un vers l'annonce). Si un jour ça gêne encore : supprimer l'annonce (`?annonce_sommet=0` en règle), Kiki est d'accord.
+  Publié sur `/monde/` le 12/12 au soir à sa demande (lots 4b, 10a et ce changement ; `main` inchangé).

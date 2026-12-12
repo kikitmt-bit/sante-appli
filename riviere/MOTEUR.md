@@ -1483,7 +1483,10 @@ Tout ne vaut qu'avec `?monde=bd` (et `"velo": true` pour le bois), sauf mention 
   la clôture s'interrompt devant elle.
 - **Annonces** (« SOMMET À 500 m ») : écrites hors de l'image en cours (`plusTard`, plus de calcul de mise en page forcé ; `?annonce_tot=1`
   = l'ancienne façon) et tous leurs caractères dessinés une fois, invisibles, au départ (`chaufferAnnonce`, `?chauffe=0`) : piste pour le gel
-  de 0,3-0,45 s du premier « SOMMET À 500 m » (pas encore mesuré sur le vélo).
+  de 0,3-0,45 s du premier « SOMMET À 500 m » : sans effet mesurable sur le vélo. **Ce qui a marché** (accord de Kiki, qui se moque de cette
+  information) : le sommet en petit texte simple, sans contour, en bas à gauche, 4 s (`#note`, `noteSommet` de `jeu/vitesse.js` ;
+  `?annonce_sommet=1` : la grande annonce, `=0` : rien) ; la plus longue pause du tour passe de 0,55-0,8 s à 0,24 s. La « chauffe » n'est plus
+  lancée (`?chauffe=1`). Leçon : un grand texte détouré (`-webkit-text-stroke` + ombre) qui apparaît coûte une demi-seconde à la Mali.
 - **`selle.py`** nomme ses images au mètre décimal (`col-1452.5.png`).
 - **Le bois et les prés** (`BDV` de `zone_plan.js`, lot 10a) : la densité des arbres suit une carte de bois (`fbm` à 62 m : de vrais bois,
   des prés ouverts entre, ~1 % d'arbres isolés dans les prés) au lieu d'une densité égale partout ; **fenêtres de vue** : aucun arbre à moins
