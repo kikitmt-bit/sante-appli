@@ -159,7 +159,7 @@ chaque reprise ; Claude la met à jour à chaque lot (date, commit, fichiers ré
 | 12/12 | 3b7d31a | Codex : missions **2** (positions du lot 6, `lot6.py`, `visibilite.py` décimal) et **3** (douane des paysages, `paysages.py`, `douane.py`, `diagnostic.json`, schéma `Deux-Ponts.html`) **terminées** (`Retour-2026-12-12-Controles\`) ; 13 tests rejoués par Claude : OK. Constats rangés : lampadaire devant une porte et ferme `allier-kit` → 4b ; plan de captures → 6 ; douane et trois fermes lointaines → 10b. 334 haies, 270 seuils, 179 fruitiers contrôlés, pas d'autre alerte |
 | 12/12 | 3b7d31a | **Images D1-D9 reçues** (10 PNG, `Visuels\D1-D9\`), regardées par Claude et copiées hors dépôt dans `riviere/outils/planches/codex/` (ignoré par git) : aplats sans trait sur le décor, ombres franches, ciel et montagnes bleu-gris, route ardoise : cohérent avec la DA validée ; références des lots 10a (D1-D5), 10b (D6-D8), 7 (D9 : arche, pin penché, tunnel court, fanion) |
 | 12/12 | 3b7d31a | Codex : **lots 7, 9, 10 préparés** (`Retour-2026-12-12-Lots-7-9-10\`, lu par Claude avant le 10a) : vues de lacet à garder (396→576 m, 234→314 m), approche du chêne (1 398-1 452 m, repère vers 1 467 m) : **retenues comme vérification** (le chêne est posé par la règle, pas à ces mètres ; il tombe au bout de la même ligne droite) ; fanion du huit pas installable tel quel (lot 7) ; 9 panoramas (lot 9) ; 5 études de village (lot 10b). `Visuels\` complété (Lot-09 : `09-Allier.png`, `09-Col.png`) |
-| 12/12 | lots 4b et 10a (commit à venir, voir État) | **Lots 4b et 10a faits par Claude** ; mission 1 ci-dessous à faire sur ce commit |
+| 12/12 | 510b4de | **Lots 4b et 10a faits par Claude** ; mission 1 ci-dessous à faire sur ce commit |
 
 **Livraisons lues** (empreintes de `nouveautes.py`) : `Retour-2026-12-12` cd3f5f8faa795cff (2 fichiers) ; `Retour-2026-12-12-Controles`
 b88d1c1528b5d560 (18 fichiers) ; `Visuels` 9961df8dbef5395c (10 fichiers), puis 89d549ce6b93191a (12 fichiers) ;
@@ -174,7 +174,7 @@ sans passer par Claude) : `riviere/jeu/jeu.js`, `jeu/parcours.js`, `jeu/vitesse.
 dernière mesure sur le vélo : 29,1 images/s à 30, 3,0-3,1 % d'images en retard à l'écran, gel de la première annonce du sommet toujours là.
 
 **Prochaines missions possibles pour Codex** (indépendantes, sans fichier commun) :
-1. **sur le commit des lots 4b et 10a** (voir État) : rejouer A, C et `douane.py`, rapport daté, dire ce qui a disparu ou est apparu ; attendu
+1. **sur le commit 510b4de (lots 4b et 10a)** : rejouer A, C et `douane.py`, rapport daté, dire ce qui a disparu ou est apparu ; attendu
    (rejoué par Claude) : plus de `bord_vide` dans l'eau, lampadaire 197 parti, 0 boîte aux lettres sur une clôture, ferme d'`allier-kit` reliée,
    pas de 0,99-1,00 m partout (le petit col fait 1 552 points au lieu de 1 555), `TOUR_VRAI` 1 552 m à vélo ; restent les fermes lointaines (10b) ;
 2. ~~positions du lot 6~~ et 3. ~~douane des paysages~~ : faites le 12/12 ;
