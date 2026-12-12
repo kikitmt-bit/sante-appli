@@ -55,16 +55,17 @@ function cadrer(dt, S, T) {   // S : l'état du jeu (s, vn, fige) ; T : le temps
   CAM.g += (gab - CAM.g) * kg;
   // (18/11) une monture peut demander une caméra plus près, plus basse, et juste dans son axe (CAM.fr, CAM.fh, CAM.fl : monture.js) ; sinon comme avant
   const fr = velo ? 1 : CAM.fr || 1, fh = velo ? 1 : CAM.fh || 1, fl = velo || CAM.fl === null || CAM.fl === undefined ? null : CAM.fl;
+  const B = cyc && typeof camBD === "function" ? camBD(dt, S) : null;   // (12/12, Bulle, lot 3) la caméra de descente et sa vibration (jeu/vitesse.js)
   const g = CAM.g, recul = (cyc ? (4.4 + CAM.u * 3.1) * (velo ? 1 : g) : (5.5 + S.vn * .8 + dz * .7) * g) * fr + P.CAMR[i], c = pose(S.s - recul, (fl === null ? M.d * .6 : M.d * fl) + lat), d = pose(S.s + (velo ? 7 : 10 * g * (fl === null ? 1 : .85)), (fl === null ? M.d * .3 : M.d * fl) - lat * .1);
   const voute = g > 1.05 && (P.TUN[i] || P.TUN[idx(S.s + 16)] || P.TUN[idx(S.s - recul)]);
   CAM.h += ((voute ? Math.min(1.95 * g * fh, 2.9) : 1.95 * g * fh) - CAM.h) * kg;
   const plaf = typeof ZONE !== "undefined" && ZONE && ZONE.rame ? plafondRame(S.s - recul) : 99;   // (étape 15, lot 3) sous un pont, sous des maisons : la caméra se baisse
-  const yc = Math.min(c.y + CAM.h + (velo ? .8 : 0) + (cyc ? CAM.u * .35 : dz * .15) + P.CAMH[i], c.y + plaf - .35), yl = d.y - (d.y - c.y) * (1 - (velo && typeof ZONE_BD === "function" && ZONE_BD() ? .12 : PENTE_VUE)) + (velo ? -.25 : .8 * g * (fl === null ? 1 : .7)), net = CAM.y === null || S.fige || !(dt > 0), k = net ? 1 : 1 - Math.exp(-dt / .16);
+  const yc = Math.min(c.y + CAM.h + (velo ? .8 : 0) + (cyc ? CAM.u * .35 : dz * .15) + P.CAMH[i] - (B ? B.bas : 0), c.y + plaf - .35), yl = d.y - (d.y - c.y) * (1 - (velo && typeof ZONE_BD === "function" && ZONE_BD() ? .12 : PENTE_VUE)) + (velo ? -.25 : .8 * g * (fl === null ? 1 : .7)), net = CAM.y === null || S.fige || !(dt > 0), k = net ? 1 : 1 - Math.exp(-dt / .16);
   if (CAM.y === null) { CAM.y = yc; CAM.ly = yl; }
   CAM.y += (yc - CAM.y) * k; CAM.ly += (yl - CAM.ly) * k;
   CAM.saut += ((M.y === null ? 0 : M.y - at(S.s).y) * .55 - CAM.saut) * k;   // un saut : la caméra le suit à moitié
   CAM.choc = Math.max(0, CAM.choc - (dt || 0) * 1.6);                          // une retombée : une petite secousse
-  camera.position.set(c.x, CAM.y + CAM.saut - CAM.choc * Math.abs(Math.sin(T * 30)) * .25, c.z);
+  camera.position.set(c.x, CAM.y + CAM.saut - CAM.choc * Math.abs(Math.sin(T * 30)) * .25 + (B ? B.dy : 0), c.z);
   cam_cv.set(d.x, CAM.ly + CAM.saut * .6, d.z);
   if ((fl !== null || typeof ZONE !== "undefined" && ZONE && ZONE.velo) && VUE.mode === "jeu") {   // (24/11) à pied, un coin de rue tourne à 90° en 4 m : on ne regarde jamais à plus de 12° de son Pokémon, sinon il sort de l'image
     const m = pose(S.s, M.d), a0 = Math.atan2(m.x - c.x, m.z - c.z), dx = d.x - c.x, dz2 = d.z - c.z; let e = Math.atan2(dx, dz2) - a0; e -= Math.round(e / (Math.PI * 2)) * Math.PI * 2;
@@ -72,8 +73,8 @@ function cadrer(dt, S, T) {   // S : l'état du jeu (s, vn, fige) ; T : le temps
   const spr = !velo && typeof cycActif === "function" && cycActif(), vit = velo || spr ? vitrine(dt, S, spr ? CYC_PL.velo.m.position : null) : 0; camera.lookAt(cam_cv);   // (17/11) le cycliste en sprite : contenu/montures/cycliste_sprite.js
   const roulis = clamp(-P.COURB[idx(S.s + 3)] * 1.5, -.11, .11) * (.35 + .65 * Math.min(1, S.vn));   // elle se penche dans le virage, d'autant plus qu'on va vite
   CAM.roulis += (roulis - CAM.roulis) * (net ? 1 : 1 - Math.exp(-dt / .35));
-  camera.rotateZ(CAM.roulis * (1 - vit) * (CAM.roulisF === undefined ? 1 : CAM.roulisF));
-  let fov = lerp(cyc ? 54 + CAM.u * 14 : 58 + S.vn * 9 + dz * 7, 46, vit);   // plus on va vite, plus le champ s'ouvre : le décor file sur les côtés
+  camera.rotateZ(CAM.roulis * (1 - vit) * (CAM.roulisF === undefined ? 1 : CAM.roulisF) + (B ? B.rz * (1 - vit) : 0));
+  let fov = lerp(cyc ? 54 + CAM.u * 14 + (B ? B.fov : 0) : 58 + S.vn * 9 + dz * 7, 46, vit);   // plus on va vite, plus le champ s'ouvre : le décor file sur les côtés
   if (camera.aspect < 1) fov = Math.min(92, 2 * Math.atan(Math.tan(fov * Math.PI / 360) / camera.aspect) * 180 / Math.PI);   // en portrait : on garde la largeur de vue
   if (Math.abs(fov - camera.fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }

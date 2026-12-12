@@ -49,7 +49,8 @@ etapes = [
 d = {"id": "velo-col", "nom": "Le petit col", "graine": 14, "sorte": "velo", "biome": "allier", "machines": ["velo"], "allure": 1, "elan": 40,
      "note": "(10/12, Pathetico monde) un circuit d'essai de la verticalité : deux épingles, un col entre deux montagnes. python riviere/outils/zone.py velo-col en fait le niveau.",
      "cache": True, "depart": [0, .3], "etapes": etapes,
-     "zone": {"velo": True, "rc": 6, "marge": 120, "voies": voies, "monts": monts, "relief": {}}}
+     "zone": {"velo": True, "rc": 6, "marge": 120, "voies": voies, "monts": monts, "relief": {},
+              "altitude": 812, "col": "Le petit col"}}   # (12/12, Bulle, lot 3) l'altitude du point le plus bas (le sommet : 866 m) et le nom du panneau du col
 f = Path(__file__).resolve().parent / "velo-col.json"
 f.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 print("écrit", f)

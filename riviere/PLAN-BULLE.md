@@ -129,3 +129,23 @@ images plates à deux poses, les heures du jour, la météo.
     `surVoieZ`, `pres`), la lumière cuite (`figer`, ~1 s, elle dépend de l'heure), le coureur, l'envoi à la carte graphique (0,6 s) ; piste pour plus
     tard : demander le fichier dès l'ouverture de la page (pendant le menu) et cuire aussi les cases de la zone ;
   - test `tests/test_niveau_cuit.py` (le paquet et le partage des sommets) ; tous les tests passent.
+- 12/12 : **lot 3 fait** (branche `pathetico-monde`, rien en ligne ni dans `main` ; pas encore vu par Kiki en roulant), `?monde=bd` à vélo seulement,
+  `jeu/vitesse.js` (rien ne change le monde) :
+  - **traits de vitesse BD** : 28 traits blancs plats qui partent du bord de l'écran vers le milieu sans l'atteindre, jamais en bas au milieu (le coureur),
+    de plus en plus nombreux de 40 à 65 km/h ; un seul dessin par-dessus l'image (`dessinerTraits`, à la fin de `dessiner()`), une couleur, aucun calcul
+    de plus sur tout l'écran ; `?traits=0` ;
+  - **caméra de descente** (`camBD`, lue par `cadrer`) : descente de plus de 3 % à plus de ~30 km/h → 45 cm plus bas, champ +6° ; de 50 à 70 km/h une
+    vibration de 2 cm au plus tirée au hasard image par image (rien quand l'image est figée) ; `?vibre=0` ;
+  - **son du vélo** (très doux, sur le bouton Son ; `?son_velo=0`) : le vent qui s'ouvre avec la vitesse, le souffle dans les pentes de plus de 6,5 % en
+    pédalant, le cliquetis de la roue libre quand on ne pédale plus ;
+  - **le sommet** : « SOMMET À 2 km / 1 km / 500 m » (seulement les distances plus courtes que la montée), le nom et l'altitude du col au sommet
+    (« LE PETIT COL · 866 m »), l'altitude à côté de la distance et du cœur, la pente un peu plus grosse ; **flamme rouge** (portique à triangle rouge
+    au-dessus de la route, 1 km avant le sommet, 500 m pour une montée de moins de 1,5 km, 250 m sous 600 m ; la borne de cette distance n'est pas posée)
+    et **panneau du col** au sommet (nom, « ALT. 866 m »), d'après `colDuParcours()` de `zone_plan.js` ; `"col"` et `"altitude"` (du point le plus bas) dans la zone ;
+  - **pente affichée = pente des jambes** : la physique reçoit la même pente que l'écran ; seuls la dureté (< 100 %) et, en Bluetooth seulement,
+    l'avance de 1,5 s de la résistance diffèrent ; la dureté s'affiche en petit (« ▲ 8 % · jambes 6 % ») quand elle n'est pas à 100 % ;
+  - **retours de Kiki sur les repères** : bornes à vraie taille (1 m de haut, tête jaune, texte noir sur blanc), parapets seulement là où le vide est
+    profond (3,45 m plus bas à 10 m du bord, 12 m au moins : 148 m au lieu de 476), piquets seulement à l'extérieur des virages (22° sur 20 m),
+    tous les 10 m (19 au lieu de ~80) ;
+  - mesures sur ce PC : 6 à 8 ms par image sans les traits, +0,5 à +1,3 ms avec (mesure bruitée, un dessin de 28 triangles) ; chantier ~5 s ;
+    simulation d'un tour : 70 km/h au plus dans la descente, annonces aux bons endroits. Planche : `riviere/outils/planches/bulle3-avant-apres.jpg` (hors dépôt).

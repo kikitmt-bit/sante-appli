@@ -1,6 +1,6 @@
 /* ============ Kanto, le bord des routes (12/11) : glissière, poteau, borne, bottes de foin ============ */
 // Pour les circuits sur la terre (vélo, elliptique). Même repère que les autres objets : x le long de la route, z vers la route, y vers le haut.
-Object.assign(RAYON, {glissiere: .2, poteau: .3, borne: .3, meule: 1.6, borne_km: .5, arche_arrivee: 0, bord_vide: 0, piquet: .1});
+Object.assign(RAYON, {glissiere: .2, poteau: .3, borne: .3, meule: 1.6, borne_km: .3, arche_arrivee: 0, bord_vide: 0, piquet: .1, flamme_rouge: 0, panneau_col: .4});
 Object.assign(OBJETS, {
   glissiere(F, o) {  // une glissière de sécurité au bord d'un ravin : 5 m de lisse en acier sur ses poteaux, un catadioptre
     const L = o.long || 5, acier = hex("#B8BEC8"), sombre = hex("#7C828E");   // (17/11) chaque poteau sur le sol, la lisse suit la pente
@@ -22,9 +22,25 @@ Object.assign(OBJETS, {
   // (16/11, étape 8 du plan) les vraies routes de riviere/outils/gpx.py
   borne_km(F, o, R, K) {  // la borne d'un kilomètre de col, comme les vraies : « SOMMET 3 KM », la pente du kilomètre qui vient, tête à sa couleur
     const blanc = hex("#F2F2EA"), p = o.pente || 0, tete = o.tete === "jaune" ? hex("#F2C230") : hex(p >= 10 ? "#30302C" : p >= 8 ? "#D84838" : p >= 5 ? "#F0B830" : "#58A848");   // (12/12, Bulle) tete "jaune" : la borne blanche et jaune d'un col
+    if (o.tete === "jaune") {   // (12/12, Bulle, lot 3, Kiki : « beaucoup trop grosses, pas belles ») à la taille des vraies : 45 cm de large, un mètre hors du sol, une tête arrondie en deux marches
+      const P = {fond: "#F2F2EA", encre: "#26262A"};
+      F.boite(0, -.3, 0, .44, 1.0, .2, blanc, {haut: blanc}); F.boite(0, .7, 0, .46, .2, .22, tete, {haut: fonce(tete, 1.08)}); F.boite(0, .9, 0, .3, .06, .2, tete, {haut: fonce(tete, 1.08)});
+      K.etiquette(F, "SOMMET", 0, .57, .101, .36, .08, 220, P); K.etiquette(F, o.texte || "", 0, .43, .101, .38, .14, 220, P); K.etiquette(F, p + " %", 0, .26, .101, .3, .12, 220, P); return; }
     // (18/11, Kiki : illisible en passant) plus grande, le texte en trois lignes nettes ; le niveau la tourne vers qui arrive ("face": "arrivant")
     F.boite(0, -.3, 0, .95, 1.75, .42, blanc, {haut: blanc}); F.boite(0, 1.45, 0, 1.01, .42, .48, tete, {haut: fonce(tete, 1.1)});
     K.etiquette(F, "SOMMET", 0, 1.17, .22, .84, .2, 80); K.etiquette(F, o.texte || "", 0, .78, .22, .84, .36, 80); K.etiquette(F, p + " %", 0, .33, .22, .7, .34, 80); },
+  /* (12/12, Bulle, lot 3) la flamme rouge : un portique fin en travers de la route, un triangle rouge bordé de blanc qui pend au milieu (posé par reperesCol,
+     zone_plan.js, avant le sommet) ; et le panneau du col au sommet : le nom et l'altitude, blanc sur deux poteaux */
+  flamme_rouge(F, o) {
+    const d = (o.large || 4.2) / 2 + .55, gris = hex("#3A3E48"), rouge = hex("#D8342C");
+    for (const x of [-d, d]) F.boite(x, -.4, 0, .14, 5.3, .14, gris);
+    F.boite(0, 4.72, 0, 2 * d + .14, .16, .14, gris);
+    for (const s of [1, -1]) { F.poly([[-.86, 4.72, .085 * s], [.86, 4.72, .085 * s], [0, 3.1, .085 * s]], BLANC, [0, 0, s]); F.poly([[-.7, 4.66, .095 * s], [.7, 4.66, .095 * s], [0, 3.3, .095 * s]], rouge, [0, 0, s]); } },
+  panneau_col(F, o, R, K) {
+    const gris = hex("#3A3E48"), P = {fond: "#F4F2EA", encre: "#26262A"};
+    for (const x of [-.7, .7]) F.boite(x, -.4, -.06, .09, 2.9, .09, gris);
+    F.boite(0, 1.52, 0, 1.92, .98, .07, gris);
+    K.etiquette(F, String(o.nom || "COL").toUpperCase(), 0, 2.21, .04, 1.8, .44, 200, P); K.etiquette(F, "ALT. " + (o.alt || 0) + " m", 0, 1.77, .04, 1.8, .4, 200, P); },
   /* (12/12, Bulle, lot 1) le bord du vide d'une route de montagne (posé par reperesCol de moteur/zone_plan.js) : d'un seul tenant, du mètre s0 au mètre s1 de la
      voie k, du côté sg ; il suit le bord de la route et sa pente, un point par mètre (en coordonnées du monde : F.v). "glissiere" : une lisse d'acier en deux
      tons sur des poteaux tous les 2 m, qui plonge vers le sol à ses deux bouts ; "parapet" : un muret de pierre, son chaperon plus clair. Deux tons, des formes

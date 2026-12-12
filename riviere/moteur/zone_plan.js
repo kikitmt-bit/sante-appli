@@ -53,35 +53,64 @@ function planDeZone() {
      à 6 m du bord, 2 m plus bas à 12 m) ; les trous de moins de 10 m bouchés, rien sous 18 m ; jamais là où une autre voie passe à côté. Sa sorte : "vide" de
      la voie ("glissiere" | "parapet", ou [{a, b, style}] le long d'elle, en mètres), sinon "vide" de la zone, sinon une glissière. Une seule pièce par
      morceau de route : la lisse ou le muret suit le bord et la pente, mètre par mètre (un dessin pour tout le décor, comme le reste) ;
-   - les piquets ("piquet") : de chaque côté qui n'a pas de bord du vide, un tous les 25 m, là où la route monte ou descend (3 % ou plus sur 100 m) ;
+   - les piquets ("piquet") : (12/12, lot 3, Kiki : « moins, seulement à certains endroits ») seulement dans les virages d'une route qui monte ou descend
+     (3 % ou plus sur 100 m ; le cap tourne de 22° ou plus sur 20 m), à l'extérieur du virage, un tous les 10 m, jamais là où il y a un bord du vide ;
+   - (12/12, lot 3, Kiki : « beaucoup moins » de parapets) un parapet seulement là où le vide est profond (3,45 m plus bas à 10 m du bord, au moins 12 m d'affilée) ;
+     ailleurs sur un morceau « parapet », rien : la vue reste ouverte ; la glissière ne change pas ;
    - les bornes du col ("borne_km") : d'après le parcours, pour toute montée de 25 m ou plus, vers son sommet : une tous les 250 m (tous les kilomètres si la
      montée dépasse 2,5 km), « SOMMET », la distance, la pente moyenne de ce qui vient ; à droite dans le sens de la montée, à gauche si le vide est à droite.
+   - (12/12, lot 3) la flamme rouge ("flamme_rouge") en travers de la route, à 1 km du sommet (500 m si la montée fait moins de 1,5 km, 250 m sous 600 m),
+     et le panneau du col ("panneau_col") au sommet : le nom ("col" de la zone, sinon le nom du circuit) et l'altitude ("altitude" de la zone = celle du point
+     le plus bas du parcours) ; colDuParcours() dit où sont le pied et le sommet (aussi pour les annonces de jeu/vitesse.js).
    Sans ?monde=bd : rien de tout ça (et rien ne change). */
+/* (12/12, Bulle, lot 3) le col du parcours : son sommet (le point le plus haut) et le pied de sa montée ; null sous 25 m de montée. Calculé une fois. */
+let COL_PARCOURS;
+function colDuParcours() {
+  if (typeof PISTE === "undefined" || !PISTE.N) return null; if (COL_PARCOURS && COL_PARCOURS.piste === PISTE) return COL_PARCOURS.c;   // (une piste refaite : l'éditeur, le générateur)
+  const T = PISTE, N = T.N, Y = i => T.Y[((i % N) + N) % N], boucle = typeof BOUCLE !== "undefined" && BOUCLE;
+  let iS = 0; for (let i = 0; i < N; i++) if (T.Y[i] > T.Y[iS]) iS = i;   // le sommet du parcours, puis le pied de sa montée
+  let i0 = iS, bas = Y(iS); for (let k = 1; k < N; k++) { const i = iS - k; if (!boucle && i < 0) break; if (Y(i) < bas) { bas = Y(i); i0 = i; } else if (Y(i) > bas + 2) break; }
+  let ymin = Infinity; for (let i = 0; i < N; i++) ymin = Math.min(ymin, T.Y[i]);
+  COL_PARCOURS = {piste: PISTE, c: Y(iS) - bas < 25 ? null : {iS, i0, haut: Y(iS), pied: bas, bas: ymin}}; return COL_PARCOURS.c;
+}
 function reperesCol(Z, poser) {
   const V = Z.voies, BORDS = [], vers = (q, sg) => Math.atan2(sg * q.tz, -sg * q.tx);   // le lacet d'un objet au bord sg, tourné vers la route
   const autreVoie = (v, x, z, m) => V.some(w => w !== v && Z.surVoieZ(w, x, z).d < w.l / 2 + m);
   const sorte = (v, s) => { const d = v.vide !== undefined ? v.vide : Z.donnees.vide; if (Array.isArray(d)) { const q = d.find(a => s >= (a.a || 0) && s < (a.b === undefined ? 1e9 : a.b)); return q ? q.style : "glissiere"; } return d || "glissiere"; };
   for (const v of V) { if (v.sol !== "chaussee" || v.t) continue;
     for (const sg of [-1, 1]) {
-      const n = Math.floor(v.L), vide = new Uint8Array(n + 1);
-      for (let s = 0; s <= n; s++) { const c = Z.enVoie(v, s), y = Z.sol(c.x, c.z), a = Z.enVoie(v, s, sg * (v.l / 2 + 6)), b = Z.enVoie(v, s, sg * (v.l / 2 + 12));
-        vide[s] = y - Z.sol(a.x, a.z) > 1.2 && y - Z.sol(b.x, b.z) > 2 && !autreVoie(v, a.x, a.z, 3) ? 1 : 0; }
-      for (let s = 0, t = -1; s <= n; s++) { if (vide[s]) { if (t >= 0 && s - t <= 10) for (let k = t; k < s; k++) vide[k] = 1; t = -1; } else if (t < 0 && s > 0 && vide[s - 1]) t = s; }   // les trous de moins de 10 m bouchés
+      const n = Math.floor(v.L), vide = new Uint8Array(n + 1), fort = new Uint8Array(n + 1);
+      for (let s = 0; s <= n; s++) { const c = Z.enVoie(v, s), y = Z.sol(c.x, c.z), a = Z.enVoie(v, s, sg * (v.l / 2 + 6)), b = Z.enVoie(v, s, sg * (v.l / 2 + 12)), p = Z.enVoie(v, s, sg * (v.l / 2 + 10));
+        vide[s] = y - Z.sol(a.x, a.z) > 1.2 && y - Z.sol(b.x, b.z) > 2 && !autreVoie(v, a.x, a.z, 3) ? 1 : 0; fort[s] = vide[s] && y - Z.sol(p.x, p.z) > 3.45 ? 1 : 0; }
+      const boucher = T => { for (let s = 0, t = -1; s <= n; s++) { if (T[s]) { if (t >= 0 && s - t <= 10) for (let k = t; k < s; k++) T[k] = 1; t = -1; } else if (t < 0 && s > 0 && T[s - 1]) t = s; } };   // les trous de moins de 10 m bouchés
+      boucher(vide); for (let s = 0; s <= n; s++) fort[s] = fort[s] && vide[s] ? 1 : 0; boucher(fort);
+      const bord = (a, b, so, fin) => { const q = Z.enVoie(v, a, sg * (v.l / 2 + .8)); BORDS.push({v, sg, s0: a, s1: b}); poser("bord_vide", q.x, q.z, vers(q, sg), {k: v.k, sg, s0: a, s1: Math.min(v.L, b + (fin ? 1 : 0)), sorte: so}); };
       for (let s = 0; s <= n;) { if (!vide[s]) { s++; continue; } let e = s; while (e < n && vide[e + 1]) e++;
-        if (e - s >= 18) { let a = s; for (let k = s + 1; k <= e + 1; k++) if (k > e || sorte(v, k) !== sorte(v, a)) { if (k - a >= 6) { const q = Z.enVoie(v, a, sg * (v.l / 2 + .8)); BORDS.push({v, sg, s0: a, s1: k - 1}); poser("bord_vide", q.x, q.z, vers(q, sg), {k: v.k, sg, s0: a, s1: Math.min(v.L, k - 1 + (k > e && e === n ? 1 : 0)), sorte: sorte(v, a)}); } a = k; } }
+        if (e - s >= 18) { let a = s; for (let k = s + 1; k <= e + 1; k++) if (k > e || sorte(v, k) !== sorte(v, a)) { const so = sorte(v, a), fin = k > e && e === n;
+          if (so !== "parapet") { if (k - a >= 6) bord(a, k - 1, so, fin); }
+          else for (let i = a; i < k;) { if (!fort[i]) { i++; continue; } let j = i; while (j + 1 < k && fort[j + 1]) j++; if (j - i >= 12) bord(i, j, so, fin && j === k - 1); i = j + 1; }   // un parapet : seulement au-dessus du vide profond
+          a = k; } }
         s = e + 1; } } }
   const aBord = (v, sg, s) => BORDS.some(b => b.v === v && b.sg === sg && s >= b.s0 - 4 && s <= b.s1 + 4);
-  for (const v of V) { if (v.sol !== "chaussee" || v.t || !v.yEn) continue;
-    for (const sg of [-1, 1]) for (let s = sg > 0 ? 12.5 : 25; s < v.L - 6; s += 25) { if (aBord(v, sg, s) || Math.abs(v.yEn(Math.min(v.L, s + 50)) - v.yEn(Math.max(0, s - 50))) < 3) continue;
-      const q = Z.enVoie(v, s, sg * (v.l / 2 + .9)); if (autreVoie(v, q.x, q.z, 4)) continue; poser("piquet", q.x, q.z, vers(q, sg), {}); } }
-  if (typeof PISTE === "undefined" || !PISTE.N) return; const T = PISTE, N = T.N, Y = i => T.Y[((i % N) + N) % N], boucle = typeof BOUCLE !== "undefined" && BOUCLE;
-  let iS = 0; for (let i = 0; i < N; i++) if (T.Y[i] > T.Y[iS]) iS = i;   // le sommet du parcours, puis le pied de sa montée
-  let i0 = iS, bas = Y(iS); for (let k = 1; k < N; k++) { const i = iS - k; if (!boucle && i < 0) break; if (Y(i) < bas) { bas = Y(i); i0 = i; } else if (Y(i) > bas + 2) break; }
-  if (Y(iS) - bas < 25) return; const pas = iS - i0 > 2500 ? 1000 : 250;
-  for (let d = pas; iS - d > i0 + pas * .6; d += pas) { const i = ((iS - d) % N + N) % N, h = T.H[i], rx = Math.cos(h), rz = Math.sin(h), x = T.X[i], z = T.Z[i];
+  for (const v of V) { if (v.sol !== "chaussee" || v.t || !v.yEn) continue;   // les piquets : à l'extérieur des virages d'une route de montagne
+    for (let s = 5; s < v.L - 5; s += 10) { if (Math.abs(v.yEn(Math.min(v.L, s + 50)) - v.yEn(Math.max(0, s - 50))) < 3) continue;
+      const t1 = Z.enVoie(v, Math.max(0, s - 10)), t2 = Z.enVoie(v, Math.min(v.L, s + 10)), tourne = Math.atan2(t1.tx * t2.tz - t1.tz * t2.tx, t1.tx * t2.tx + t1.tz * t2.tz); if (Math.abs(tourne) < .38) continue;
+      const sg = -Math.sign(t2.tx * -t1.tz + t2.tz * t1.tx) || 1;   // l'extérieur : à l'opposé de là où la route tourne (la droite de la voie : -tz, tx)
+      if (aBord(v, sg, s)) continue; const q = Z.enVoie(v, s, sg * (v.l / 2 + .9)); if (autreVoie(v, q.x, q.z, 4)) continue; poser("piquet", q.x, q.z, vers(q, sg), {}); } }
+  const C = colDuParcours(); if (!C) return; const T = PISTE, N = T.N, Y = i => T.Y[((i % N) + N) % N], {iS, i0} = C, pas = iS - i0 > 2500 ? 1000 : 250;
+  const auBord = (i, cote) => { const x = T.X[(i % N + N) % N], z = T.Z[(i % N + N) % N], h = T.H[(i % N + N) % N], rx = Math.cos(h), rz = Math.sin(h); let v = null, q = null;   // la voie sous le parcours, et son côté droit dans le sens de la montée (cote = 1) ou l'autre
+    for (const w of V) { const r = Z.surVoieZ(w, x, z); if (!q || r.d < q.d) { q = r; v = w; } } if (!v) return null;
+    let sg = (Math.sign(rx * -v.TZ[q.i] + rz * v.TX[q.i]) || 1) * cote; if (aBord(v, sg, q.s)) sg = -sg; return {v, q, sg, h}; };
+  const dFlamme = (L => L >= 1500 ? 1000 : L >= 600 ? 500 : 250)(iS - i0);
+  { const d = dFlamme, b = auBord(iS - d, 1);   // la flamme rouge, en travers de la route
+    if (b) { const c = Z.enVoie(b.v, b.q.s); poser("flamme_rouge", c.x, c.z, -b.h, {large: b.v.l}); }
+    const s = auBord(iS, 1); if (s) { const p = Z.enVoie(s.v, s.q.s, s.sg * (s.v.l / 2 + 1.6)), don = Z.donnees, alt = Math.round((+don.altitude || 0) + Y(iS) - C.bas);
+      poser("panneau_col", p.x, p.z, -s.h, {nom: don.col || (typeof NIVEAU !== "undefined" && NIVEAU && NIVEAU.nom) || "COL", alt}); } }
+  for (let d = pas; iS - d > i0 + pas * .6; d += pas) { if (d === dFlamme) continue;   // (la flamme rouge à la place de cette borne)
+    const i = ((iS - d) % N + N) % N, h = T.H[i], rx = Math.cos(h), rz = Math.sin(h), x = T.X[i], z = T.Z[i];
     let v = null, q = null; for (const w of V) { const r = Z.surVoieZ(w, x, z); if (!q || r.d < q.d) { q = r; v = w; } } if (!v) continue;
     let sg = Math.sign(rx * -v.TZ[q.i] + rz * v.TX[q.i]) || 1; if (aBord(v, sg, q.s)) sg = -sg;   // le côté de la voie qui est à droite de la montée (à gauche si le vide y est)
-    const p = Z.enVoie(v, q.s, sg * (v.l / 2 + 1.1)), txt = String(Math.round(d / 10) / 100).replace(".", ",") + " km";
+    const p = Z.enVoie(v, q.s, sg * (v.l / 2 + .8)), txt = String(Math.round(d / 10) / 100).replace(".", ",") + " km";
     const pente = Math.round((Y(i + pas) - Y(i)) / pas * 100); poser("borne_km", p.x, p.z, -h, {texte: txt, pente, tete: "jaune"}); }
 }
 function* remplirZonePas() {   // (1/12) par morceaux (un « yield » entre deux) : le menu se redessine pendant ce long calcul ; remplirZone() le fait d'un coup, le résultat est le même

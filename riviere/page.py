@@ -22,7 +22,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent
 MOTEUR = ["depart", "outils", "zone", "piste", "plan", "zone_plan", "zone_rame", "champ", "effets", "rendu", "forme", "terrain", "surfaces", "plan_dessin", "zone_mailles", "zone_dessin", "tunnel", "decor", "faune", "sprites", "troncons", "immobile", "cadre", "velo", "cycliste", "monture", "camera", "son", "ambiance"]
 RECETTES = ["objets", "surfaces", "montures", "evenements", "lointains"]
-JEU = ["allure", "records", "effort", "rencontres", "faune", "fourches", "jeu", "montre", "capteurs", "cable", "seance", "menu", "vestiaire", "velo_test", "fantome", "rivaux", "film", "raretes", "parcours", "note", "villes", "nature", "velo_villes", "quais", "iles", "lacs", "generateur", "editeur", "signaler", "banc"]
+JEU = ["allure", "records", "effort", "rencontres", "faune", "fourches", "jeu", "montre", "capteurs", "cable", "seance", "menu", "vestiaire", "velo_test", "fantome", "rivaux", "film", "raretes", "parcours", "vitesse", "note", "villes", "nature", "velo_villes", "quais", "iles", "lacs", "generateur", "editeur", "signaler", "banc"]
 # (8/12) la page du vélo : les modules de moteur_velo/ prennent la place de ceux de moteur/ du même nom ; ceux qui n'existent que là
 # s'ajoutent juste après le module nommé ici (nom -> après quel module de MOTEUR). Jamais un module de SOURCES (l'éditeur les relit dans moteur/).
 VELO_EN_PLUS = {"eau": "surfaces", "cuisson": "immobile"}

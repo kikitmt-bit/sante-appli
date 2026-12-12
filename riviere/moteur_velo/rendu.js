@@ -678,6 +678,7 @@ function dessiner() { if (LOIN.length) majLoin();   // d'abord le ciel (sa propr
     if (seuls) scene.children = R;   // (1/12) three.js ne parcourt plus les ~1 250 morceaux du monde pour trouver le héros (le même dessin : seuls eux sont dans la couche 2)
     const E = ETAL ? etalHeros(R) : null;
     try { renderer.render(scene, camera); } finally { scene.children = enfants; camera.layers.set(0); scene.autoUpdate = au; if (E) { ETAL_U.uEtal.value = 0; for (const u of E) u.value = 0; } } }
+  if (typeof dessinerTraits === "function") dessinerTraits();   // (12/12, Bulle, lot 3) les traits de vitesse, par-dessus tout (jeu/vitesse.js)
 }
 /* (lot 5) le héros étalonné pendant sa passe : uEtal = 1 le temps de la passe (le monde, qui partage son matériau, dessiné avant, ne l'est pas deux fois).
    Un matériau du héros qui ne sait pas encore s'étalonner l'apprend une fois (son shader enveloppé) ; une copie de MAT_MONDE a son propre uEtal. */
