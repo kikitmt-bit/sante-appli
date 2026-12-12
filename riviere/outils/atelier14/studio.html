@@ -1,10 +1,11 @@
 <!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bulle · Atelier du cycliste</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#163a3a;background:#f8f6ec;font:15px system-ui}main{height:100dvh;display:grid;grid-template-rows:auto 1fr auto}header,footer,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{padding:16px 3vw;background:#faf9f1;justify-content:space-between}b{font:italic 900 29px Georgia;color:#b5402d}small{font-weight:700;letter-spacing:2px;font-size:11px}button,select{cursor:pointer;border:1px solid #bec9bd;background:transparent;padding:10px 14px;border-radius:22px;color:inherit;font:inherit;font-weight:600}button:hover,button[aria-pressed=true]{background:#19423f;color:white}#vue{position:relative;min-height:220px;background:linear-gradient(180deg,#e6ede1,#d4e1d4);overflow:hidden}canvas{position:absolute;inset:0;touch-action:none;cursor:grab}aside{pointer-events:none;position:absolute;left:3vw;top:22px}#titre{font:italic 700 clamp(21px,2.6vw,42px) Georgia;letter-spacing:-1px;margin:6px 0}#info{position:absolute;bottom:15px;left:3vw;pointer-events:none;font-size:13px}input{accent-color:#c04734;width:110px}footer{gap:16px}label{display:flex;align-items:center;gap:10px}#etat{color:#8e3927} @media(max-width:750px){header,footer{padding:9px;gap:7px}.line{gap:5px}button,select{padding:6px 9px;font-size:13px}aside{top:8px}#info{font-size:11px}small{font-size:9px}}
+#panneau{position:absolute;right:0;top:0;bottom:0;background:#faf9f1;width:min(320px,88%);overflow:auto;padding:0 16px 18px;box-shadow:-5px 0 24px #1233}#panneau .line{position:sticky;top:0;background:#faf9f1;padding:10px 0;justify-content:space-between}#panneau label{justify-content:space-between;margin:6px 0;font-size:13px}#panneau select{font-size:13px;padding:6px;width:57%}#panneau input{width:53px;accent-color:#b5402d}h3{font:italic 700 20px Georgia;margin:15px 0 8px}#perso{background:#b5402d;color:white}header,footer{padding:10px 2vw}button,select{font-size:14px;padding:8px 11px}aside{top:12px;left:2vw}#titre{font-size:clamp(18px,2.1vw,36px)}#info{font-size:12px;left:2vw}
 </style>
-<main><header><div class="line"><b>Bulle</b><small>ATELIER DU CYCLISTE</small></div><div class="line"><button id="bd" aria-pressed="true">Deux tons</button><button id="solo" aria-pressed="true">Solo</button><button id="duo">Duo</button><button id="pause">Pause</button><button id="pas">Image suivante</button></div></header>
-<section id="vue"><aside><small>ÉTUDE 01 &nbsp; / &nbsp; MODÈLE ACTUEL</small><div id="titre"></div><div id="etat">Chargement…</div></aside><div id="info">Glisser pour tourner · Molette pour zoomer · Éclairage d’étude</div></section>
-<footer><div class="line"><select id="style" aria-label="Tenue"></select><select id="angle" aria-label="Point de vue"><option>Trois quarts</option><option>Dos</option><option>Profil</option><option>Face</option><option>Taille</option><option>Compteur</option></select></div>
+<main><header><div class="line"><b>Bulle</b><small>ATELIER DU CYCLISTE</small></div><div class="line"><button id="bd" aria-pressed="true">Deux tons</button><button id="compare">Avant / après</button><button id="solo" aria-pressed="true">Solo</button><button id="duo">Duo</button><button id="pause">Pause</button><button id="pas">Image suivante</button></div></header>
+<section id="vue"><aside><small>ÉTUDE 02 &nbsp; / &nbsp; SILHOUETTE</small><div id="titre"></div><div id="etat">Chargement…</div></aside><div id="info">Glisser pour tourner · Molette pour zoomer · Éclairage d’étude</div><div id="panneau" hidden><div class="line"><button id="reset">Réinitialiser</button><button id="fermer">Fermer ×</button></div><div id="choix"></div></div></section>
+<footer><div class="line"><button id="perso">Personnaliser</button><select id="profil" aria-label="Gabarit"><option value="fin">Grimpeur</option><option value="sport" selected>Sportif</option><option value="solide">Puissant</option><option value="initial">Origine</option></select><select id="style" aria-label="Tenue"></select><select id="angle" aria-label="Point de vue"><option>Trois quarts</option><option>Dos</option><option>Profil</option><option>Face</option><option>Taille</option><option>Compteur</option></select></div>
 <div class="line"><button id="debout">Danseuse</button><label><input id="rpm" aria-label="Cadence" type="range" min="35" max="120" value="78"><span id="val">78 tr/min</span></label></div></footer></main>
 <script>window.onerror=m=>document.getElementById("etat").textContent=m</script>
 <!-- LIBS -->
@@ -13,12 +14,16 @@ const $=id=>document.getElementById(id);
 const styles=[
  ["Rouge de course",{motif:"echarpe",couleurs:["#CB392B","#FFF5DD","#26303C"],bas_couleurs:["#202B37","#CB392B"]},{}],
  ["Ardoise et sauge",{motif:"bandes",couleurs:["#30465A","#A6C6AC","#F3E9CE"],tete:"aero",tete_couleur:"#30465A",chaussettes:"hautes"},{roues:"rayons",couleurs:{...VeloPop.FICHE_DEFAUT.couleurs,cadre:"#468278",guidoline:"#27303B"}}],
- ["Test chemise et pantalon",{haut:"hawai",bas:"pantalon"},{}],
- ["Référence d’origine",{},{}]
+ ["Aloha",{haut:"hawai",bas:"short",tete:"casquette",couleurs:["#177870","#FADD8D","#FF9C65"],lunettes:"rondes"},{cadre:"ville",guidon:"plat",roues:"rayons",extras:["panier","sonnette"]}],
+ ["Touchdown",{haut:"foot",tete:"foot",numero:23,tete_couleur:"#203651",couleurs:["#213450","#FFB249","#FFF4E2"],bas_couleurs:["#E4E6DD","#ED902B"],lunettes:"aucune"},{cadre:"bmx",guidon:"plat",roues:"branches5",compteur:"banane"}],
+ ["Col nordique",{haut:"long",tete:"viking",barbe:"longue",extras:["cape"]},{cadre:"vtt",guidon:"plat",pneus:"crampons",largeur:"vtt"}],
+ ["Prolongations",{tete:"foot",haut:"hawai",bas:"cuissard",tete_couleur:"#F9B934",couleurs:["#177870","#FADD8D","#FF9C65"],lunettes:"aucune"},{roues:"rayons",compteur:"banane"}],
+ ["Chemise et pantalon",{haut:"hawai",bas:"pantalon"},{}],
+ ["Route classique",{},{}]
 ];
 styles.forEach(([nom],i)=>$("style").add(new Option(nom,i)));
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(29,1,.02,50),r=new THREE.WebGLRenderer({antialias:true,alpha:true});
-const vue=$("vue");vue.prepend(r.domElement);r.setPixelRatio(Math.min(2,devicePixelRatio));
+const vue=$("vue");vue.prepend(r.domElement);r.setPixelRatio(Math.min(2,Math.max(1.5,devicePixelRatio)));
 const soleil=new THREE.DirectionalLight(0xfff3d9,.74);soleil.position.set(3,5,-2);scene.add(soleil,new THREE.HemisphereLight(0xf8ffff,0xa0b0c1,.87));
 let acteurs=[],dual=false,stop=false,danse=false,az=2.24,el=.14,zoom=1,depart=null;
 const bd={value:1};
@@ -44,53 +49,145 @@ function eclairage(g){
  });
 }
 $("bd").onclick=()=>{bd.value=1-bd.value;$("bd").setAttribute("aria-pressed",!!bd.value)};
-async function fab(i){
- const [nom,tenue,velo]=styles[i];
+async function fab(tenue,velo){
  const e=await Coureur.equipage({coureur:"grimpeur",velo:VeloPop.fabriquer(velo),habits:false});
  Figurine.habiller(e,tenue);eclairage(e.groupe);e.gestesAuto=false;e.prochainGeste=e.prochainRegard=1e9;
  const g=new THREE.Group();g.add(e.groupe);scene.add(g);g.visible=false;
  for(const z of [-.402,.59]){
- const ombre=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:0x36554b,transparent:true,opacity:.2}));
+ const ombre=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:0x36554b,transparent:true,opacity:.2,depthWrite:false}));
  ombre.rotation.x=-Math.PI/2;ombre.scale.set(.092,.36,1);ombre.position.set(0,-.006,z);g.add(ombre);
  }
  return {e,g};
 }
-const index=()=>+$("style").value;
-function ranger(){
- acteurs.forEach(({g})=>g.visible=false);
- const a=acteurs[index()],b=acteurs[index()===1?0:1];
- a.g.visible=true;a.g.position.x=dual?-.55:0;b.g.visible=dual;b.g.position.x=.55;
- $("titre").textContent=styles[index()][0];$("etat").textContent=dual?"Partenaire à 96 tr/min":"";
- $("duo").setAttribute("aria-pressed",dual);$("solo").setAttribute("aria-pressed",!dual);
+let compare=false,personne={},cycle={},revision=0;
+function options(){
+ const zone=$("choix");zone.replaceChildren();
+ function section(nom){const h=document.createElement("h3");h.textContent=nom;zone.append(h)}
+ function champ(nom,type,objet,cle,choix){
+  const l=document.createElement("label"),c=document.createElement(type==="select"?"select":"input");
+  l.append(nom,c);zone.append(l);
+  if(type==="select")for(const [v,t] of Object.entries(choix))c.add(new Option(t,v));else c.type=type;
+  if(type==="checkbox")c.checked=objet.extras.includes(cle);
+  else c.value=objet[cle];
+  c.onchange=()=>{
+   if(type==="checkbox")objet.extras=c.checked?[...objet.extras,cle]:objet.extras.filter(x=>x!==cle);
+   else objet[cle]=c.value;
+   monter();
+  };
+ }
+ function bloc(titre,pieces,obj){
+  section(titre);
+  for(const [k,p] of Object.entries(pieces)){
+   if(p.plusieurs){section(p.nom);for(const [id,n] of Object.entries(p.choix))champ(n,"checkbox",obj,id)}
+   else if(p.choix)champ(p.nom,"select",obj,k,p.choix);
+   else if(p.couleurs)champ(p.nom,"color",obj,k);
+  }
+ }
+ bloc("Visage et tenue",Figurine.PIECES,personne);
+ section("Palette du coureur");
+ ["Maillot","Motif","Finition"].forEach((n,i)=>champ(n,"color",personne.couleurs,i));
+ ["Bas","Bande"].forEach((n,i)=>champ(n,"color",personne.bas_couleurs,i));
+ for(const k of ["tete","gants","chaussettes","chaussures"])champ(Figurine.PIECES[k].nom,"color",personne,k+"_couleur");
+ bloc("Vélo",VeloPop.PIECES,cycle);
+ section("Palette du vélo");
+ for(const [k,n] of Object.entries({cadre:"Cadre",cadre2:"Décor",jante:"Jantes",selle:"Selle",guidoline:"Guidoline",pneu:"Pneus teintés"}))champ(n,"color",cycle.couleurs,k);
 }
-$("style").onchange=ranger;
-$("solo").onclick=()=>{dual=false;ranger()};$("duo").onclick=()=>{dual=true;az=2.76;if($("angle").selectedIndex>=4){$("angle").selectedIndex=0;$("angle").onchange()}ranger()};
+function charger(){
+ const [,tenue,velo]=styles[+$("style").value];
+ personne=JSON.parse(JSON.stringify({...Figurine.FICHE_DEFAUT,...tenue}));
+ cycle=JSON.parse(JSON.stringify({...VeloPop.FICHE_DEFAUT,...velo}));
+ options();return monter();
+}
+function liberer({g,e}){
+ scene.remove(g);
+ for(const m of [e.figurine,e.figurineLoin])m.geometry.dispose();
+ e.velo.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});
+ for(const o of g.children)if(o.isMesh){o.geometry.dispose();o.material.dispose()}
+ if(e.figurine.skeleton.dispose)e.figurine.skeleton.dispose();
+}
+async function monter(){
+ const id=++revision;
+ $("etat").textContent="Assemblage…";
+ try{
+  const principal={...personne,profilBD:$("profil").value};
+  const ami=styles[+$("style").value===1?0:1];
+  const autre=compare?[{...personne,profilBD:"initial"},cycle]:[{...ami[1],profilBD:"fin"},ami[2]];
+  const paire=await Promise.all([fab(principal,cycle),fab(...autre)]);
+  if(id!==revision){paire.forEach(liberer);return}
+  acteurs.forEach(liberer);acteurs=paire;
+  for(const {e} of acteurs)for(let k=0;k<45;k++)e.poser(1/30,{cadence:+$("rpm").value,vitesse:8,danse:danse?1:0});
+  ranger();
+ }catch(err){$("etat").textContent=err.message;console.error(err)}
+}
+function ranger(){
+ if(!acteurs.length)return;
+ const [a,b]=acteurs;
+ const direction=Math.cos(az)>0?1:-1;
+ a.g.visible=true;a.g.position.x=dual?direction*.54:0;b.g.visible=dual;b.g.position.x=-direction*.54;
+ $("titre").textContent=compare?"Origine  /  Étude":$("profil").selectedOptions[0].textContent;
+ $("etat").textContent=compare?"Même équipement · même cadence":dual?"Partenaire à 96 tr/min":"";
+ for(const [id,on] of [["duo",dual&&!compare],["solo",!dual],["compare",compare]])$(id).setAttribute("aria-pressed",on);
+}
+$("style").onchange=charger;$("profil").onchange=()=>{if(compare&&$("profil").value==="initial"){compare=false;dual=false}monter()};
+$("perso").onclick=()=>{$("panneau").hidden=!$("panneau").hidden};
+$("fermer").onclick=()=>$("panneau").hidden=true;
+$("reset").onclick=charger;
+function mode(nombre){
+ const avant=compare;
+ if(nombre===2&&$("profil").value==="initial")$("profil").value="sport";
+ compare=nombre===2;dual=nombre!==0;
+ if(dual){$("angle").selectedIndex=1;az=compare?Math.PI:2.76;el=.13;zoom=1}
+ if(avant!==compare||compare)monter();else ranger();
+}
+$("solo").onclick=()=>mode(0);$("duo").onclick=()=>mode(1);$("compare").onclick=()=>mode(2);
 $("rpm").oninput=()=>$("val").textContent=$("rpm").value+" tr/min";
 $("debout").onclick=()=>{danse=!danse;$("debout").setAttribute("aria-pressed",danse)};
 function figer(v){stop=v;$("pause").textContent=stop?"Reprendre":"Pause"}
 $("pause").onclick=()=>figer(!stop);$("pas").onclick=()=>{figer(true);anim(1/30)};
-$("angle").onchange=()=>{const i=$("angle").selectedIndex;az=[2.24,Math.PI,Math.PI/2,0,2.4,2.8][i];el=[.14,.18,.06,.12,.08,.8][i];zoom=1;if(i>=4)$("solo").click()};
+$("angle").onchange=()=>{const i=$("angle").selectedIndex;az=[2.24,Math.PI,Math.PI/2,0,2.4,2.8][i];el=[.14,.18,.06,.12,.08,.8][i];zoom=1;if(i>=4||i===2)$("solo").click();else ranger()};
 vue.onpointerdown=e=>{depart=[e.clientX,e.clientY,az,el];vue.setPointerCapture(e.pointerId)};
 vue.onpointermove=e=>{if(depart){az=depart[2]-(e.clientX-depart[0])*.009;el=Math.max(-.35,Math.min(1.48,depart[3]+(e.clientY-depart[1])*.007))}};
 vue.onpointerup=vue.onpointercancel=()=>depart=null;
 vue.onwheel=e=>{e.preventDefault();zoom=Math.max(.18,Math.min(3,zoom*Math.exp(e.deltaY*.001)))};
-function resize(){const w=vue.clientWidth,h=vue.clientHeight;cam.aspect=w/h;cam.updateProjectionMatrix();r.setSize(w,h)}
+// Contour d'étude pour l'atelier PC. Aucune passe ajoutée à Bulle.
+const encre=r.capabilities.isWebGL2;
+const cibleBD=new THREE.WebGLRenderTarget(1,1,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+cibleBD.depthTexture=new THREE.DepthTexture(1,1,THREE.UnsignedIntType);
+const feuille=new THREE.Scene(),vue2D=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+const px=new THREE.Vector2();
+feuille.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
+  uniforms:{imageBD:{value:cibleBD.texture},zBD:{value:cibleBD.depthTexture},px:{value:px}},
+  vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+  fragmentShader:`varying vec2 v;uniform sampler2D imageBD,zBD;uniform vec2 px;
+    float z(vec2 u){return 1./(50.-49.98*texture2D(zBD,u).r);}
+    void main(){
+      vec4 c=texture2D(imageBD,v);
+      float d=z(v);
+      vec2 x=vec2(px.x,0.), y=vec2(0.,px.y);
+      float saut=max(max(d-z(v+x),d-z(v-x)),max(d-z(v+y),d-z(v-y)));
+      float poids=smoothstep(.085,.19,saut)*.88;
+      gl_FragColor=mix(c,vec4(.072,.093,.14,1.),poids);
+    }`
+})));
+function dessinerEtude(){
+ if(!bd.value||!encre){r.render(scene,cam);return}
+ r.setRenderTarget(cibleBD);r.render(scene,cam);r.setRenderTarget(null);r.render(feuille,vue2D);
+}
+function resize(){const w=vue.clientWidth,h=vue.clientHeight;cam.aspect=w/h;cam.updateProjectionMatrix();r.setSize(w,h);const k=r.getPixelRatio();cibleBD.setSize(Math.floor(w*k),Math.floor(h*k));px.set(1/w,1/h)}
 new ResizeObserver(resize).observe(vue);resize();
 function anim(dt){
- for(const [i,{g,e}] of acteurs.entries())if(g.visible)e.poser(dt,{vitesse:8,cadence:i===index()?+$("rpm").value:96,danse:i===index()&&danse?1:0,effort:.6,braquet:7,nBraquets:15});
+ for(const [i,{g,e}] of acteurs.entries())if(g.visible)e.poser(dt,{vitesse:8,cadence:(i===0||compare)?+$("rpm").value:96,danse:(i===0||compare)&&danse?1:0,effort:.6,braquet:7,nBraquets:15});
 }
-if(location.hash==="#duo"){dual=true;az=2.76;}
+if(location.hash==="#duo"){dual=true;az=2.76}
 let t=0;
 function frame(now){
  if(!stop)anim(Math.max(.001,Math.min(.05,(now-t)/1000)));t=now;
  const i=$("angle").selectedIndex, cible=i===5?[0,1.0,.55]:i===4?[0,1.03,-.12]:[0,.82,.08];
- const d=zoom*(i===5?.96:i===4?1.32:Math.max(dual?4.7:4.18,(dual?6.4:4.35)/cam.aspect));
+ const d=zoom*(i===5?.96:i===4?1.32:Math.max(dual?4.8:4.18,(dual?6.4:4.35)/cam.aspect));
  cam.position.set(cible[0]+d*Math.sin(az)*Math.cos(el),cible[1]+d*Math.sin(el),cible[2]+d*Math.cos(az)*Math.cos(el));cam.lookAt(...cible);
- r.render(scene,cam);requestAnimationFrame(frame);
+ dessinerEtude();requestAnimationFrame(frame);
 }
 (async()=>{
- for(let i=0;i<styles.length;i++)acteurs.push(await fab(i));
- for(const {e} of acteurs)for(let k=0;k<36;k++)e.poser(1/30,{cadence:78,vitesse:8});
- ranger();requestAnimationFrame(frame);
+ await charger();requestAnimationFrame(frame);
 })().catch(err=>$("etat").textContent=err.message);
 </script></html>

@@ -245,7 +245,49 @@ window.Figurine = (function () {
     };
   }
 
+  // Étude 14D. La morphologie change les volumes au montage, jamais la cinématique.
+  // Une fiche sans profilBD garde le modèle initial. Les valeurs sont des coefficients, pas des cm.
+  const profilsBD = Object.freeze({
+    fin:     {bras: .85, jambe: .86, taille: .89, poitrine: .95},
+    sport:   {bras: .93, jambe: .94, taille: .94, poitrine: 1},
+    solide:  {bras: 1.06, jambe: 1.04, taille: 1.03, poitrine: 1.045}
+  });
+  function volumeBD(A, debut, profil, tete) {
+    // Transformer ensemble toutes les couches, y compris les lunettes, sangles et coiffures.
+    // Les données de l'atelier restent dans le repère du gabarit pour ses contrôles de contact.
+    for (let k = debut; k < A.pieces.length; k++) {
+      const g = A.pieces[k][0], pos = g.attributes.position;
+      const normales = g.userData.normales;
+      for (let j = 0; j < pos.count; j++) {
+        const y = pos.getY(j);
+        let xz, profondeur, hauteur = 1, pente = 0;
+        if (tete) {
+          xz = .855; profondeur = .89; hauteur = .91;
+          pos.setY(j, 1.588 + (y - 1.588) * hauteur);
+        } else {
+          // Bassin et col inchangés. Transition douce entre taille et cage thoracique.
+          const courbe = (centre, rayon) => {
+            const t = (y-centre)/rayon;
+            return Math.abs(t)>=1 ? [0,0] : [(1-t*t)**2,-4*t*(1-t*t)/rayon];
+          };
+          const [a,da]=courbe(1.13,.185), [b,db]=courbe(1.385,.145);
+          xz=1+(profil.taille-1)*a+(profil.poitrine-1)*b;
+          profondeur=1+(xz-1)*.7;
+          pente=(profil.taille-1)*da+(profil.poitrine-1)*db;
+        }
+        const x=pos.getX(j), z=pos.getZ(j), centre=tete ? .035 : 0;
+        pos.setXYZ(j,x*xz,pos.getY(j),centre+(z-centre)*profondeur);
+        if (normales) {
+          const i=j*3, nx=normales[i]/xz, nz=normales[i+2]/profondeur;
+          const ny=(normales[i+1]-pente*(x*nx+.7*z*nz))/hauteur;
+          const d=Math.hypot(nx,ny,nz)||1;
+          normales[i]=nx/d; normales[i+1]=ny/d; normales[i+2]=nz/d;
+        }
+      }
+    }
+  }
   function habiller(e, fiche = {}) {
+    const profil = Object.prototype.hasOwnProperty.call(profilsBD,fiche.profilBD) ? profilsBD[fiche.profilBD] : null;
     const f = Object.assign({}, FICHE_DEFAUT, fiche); f.couleurs = (fiche.couleurs || FICHE_DEFAUT.couleurs).slice(); f.bas_couleurs = (fiche.bas_couleurs || FICHE_DEFAUT.bas_couleurs).slice();
     f.extras = new Set(fiche.extras || FICHE_DEFAUT.extras);
     // la pose de repos (pose en A) le temps de la construction ; le corps réaliste et sa coque cachés
@@ -341,18 +383,22 @@ window.Figurine = (function () {
       }
     }
 
+    if (profil) volumeBD(A, 0, profil, false);
     /* le cou et la tête */
     A.mettre(fuseau(V(0, 1.49, .008), V(0, 1.63, .035), F, [[0, .068, .062, peau], [.3, .066, .06, peau], [1, .054, .051, peau]], 10, [false, false]), null, "neck_01");
+    const debutTete = A.pieces.length;
     faireTete(A, f);
+    if (profil) volumeBD(A, debutTete, profil, true);
 
     /* les bras : une épaule ronde, la manche, le poignet, la main */
     for (const [s, c] of [[1, "l"], [-1, "r"]]) {
       const ep = P("upperarm_" + c), co = P("lowerarm_" + c), po = P("hand_" + c), M1 = P("middle_01_" + c), M3 = P("middle_03_" + c);
       const ample = haut === "hawai" ? .015 : haut === "foot" ? .03 : haut === "costume" ? .012 : 0;
       const manche = { maillot: .5, long: 1, foot: .45, hawai: .55, costume: 1 }[haut], colM = haut === "costume" ? "#25252E" : c1, colPoignet = haut === "costume" ? "#F6F2EA" : c2;
-      const ra = .054, rb = .046, rc = .044, rd = .036, am = .008 + ample * .6;
+      const bras = profil ? profil.bras : 1;
+      const ra = .054 * bras, rb = (profil ? .042 : .046)*bras, rc = (profil ? .041 : .044)*bras, rd = profil ? .031 : .036, am = .008 + ample * .6;
       // (8/12, Kiki : « les épaules, des boules carrées ») l'épaule : un deltoïde lisse, allongé dans l'axe du bras, qui coiffe le haut de la manche
-      if (haut !== "foot") { const dA = co.clone().sub(ep).normalize(), g = new THREE.SphereGeometry(1, 14, 10).scale(.063, .078, .059);
+      if (haut !== "foot") { const dA = co.clone().sub(ep).normalize(), g = new THREE.SphereGeometry(1, 14, 10).scale(.063 * bras, .078, .059 * bras);
         g.applyMatrix4(new THREE.Matrix4().compose(ep.clone().addScaledVector(dA, .02).add(V(-s * .006, .002, 0)), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dA), V(1, 1, 1)));
         A.mettre(garderLisse(g), colM, "upperarm_" + c); }
       const anneauxB = [];
@@ -360,11 +406,15 @@ window.Figurine = (function () {
       else anneauxB.push([0, ra + am, ra + am, colM], [manche - .07, ra + am - (ra - rb) * manche, ra + am - (ra - rb) * manche, colM],
         [manche - .07, ra + am * 1.3 - (ra - rb) * manche, ra + am * 1.3 - (ra - rb) * manche, c2], [manche, ra + am * 1.3 - (ra - rb) * manche, ra + am * 1.3 - (ra - rb) * manche, c2],
         [manche, ra - (ra - rb) * manche, ra - (ra - rb) * manche, peau], [1, rb, rb, peau]);
+      if (profil && manche < 1) {
+        anneauxB.splice(-1,0,[.66,.052*bras,.056*bras,peau,.002],[.87,.043*bras,.044*bras,peau]);
+      }
       A.mettre(fuseau(ep, co, F, anneauxB), null, "upperarm_" + c);
       const gant = f.gants, colG = f.gants_couleur, longG = gant === "longs";
       const anneauxA = manche >= 1 ? [[0, rc + am, rc + am, colM], [.9, rd + am, rd + am, colM], [.9, rd + am + .004, rd + am + .004, colPoignet], [1, rd + am + .004, rd + am + .004, colPoignet]]
         : longG ? [[0, rc, rc, peau], [.62, rc - (rc - rd) * .62, rc - (rc - rd) * .62, peau], [.62, rd + .01, rd + .01, colG], [1, rd + .006, rd + .006, colG]]
         : [[0, rc, rc, peau], [1, rd, rd, peau]];
+      if (profil && manche < 1) anneauxA.splice(1,0,[.20,.046*bras,.049*bras,peau,-.003],[.46,.039*bras,.041*bras,peau]);
       A.mettre(fuseau(co, po, F, anneauxA), null, "lowerarm_" + c);
       main(A, f, c, s, po, M1, M3, P("index_01_" + c), P("pinky_01_" + c), P("thumb_01_" + c), P("thumb_03_" + c), P("middle_02_" + c), e.os["index_02_" + c] ? P("index_02_" + c) : null);
     }
@@ -372,7 +422,8 @@ window.Figurine = (function () {
     /* les jambes */
     for (const [s, c] of [[1, "l"], [-1, "r"]]) {
       const hi = P("thigh_" + c), ge = P("calf_" + c), ch = P("foot_" + c), bo = P("ball_" + c);
-      const rh = .088, rg = .062, rm = .066, rcv = .042;
+      const jambe = profil ? profil.jambe : 1;
+      const rh = .088 * jambe, rg = (profil ? .057 : .062)*jambe, rm = .066*jambe, rcv = .042;
       let anneauxC;
       /* (7/12, lot 2b) le cuissard : une bande de la 2e couleur sur le côté de la cuisse, jusqu'à la bande élastique du bas (fine) */
       const dehors = s > 0 ? 7 : 2, bandeC = k => k === dehors ? b2 : b1, rr = t => rh + .006 - (rh - rg) * t;
@@ -387,6 +438,10 @@ window.Figurine = (function () {
       // (avant, le short et le pantalon commençaient en grosse bosse qui sortait par-dessus le maillot)
       if (bas !== "cuissard") { const a0 = anneauxC[0], a1 = anneauxC[1], t = bas === "short" ? .3 : bas === "pantalon" ? .22 : .13, rr0 = a0[1] + (a1[1] - a0[1]) * t / a1[0];
         anneauxC = [[0, .072, .072, a0[3]], [t, rr0, rr0, a0[3]], ...anneauxC.slice(1)]; }
+      if (profil && bas === "cuissard") {
+        anneauxC[2] = [.4,rr(.4)*1.02,rr(.4)*1.11,bandeC,.004];
+        anneauxC.splice(-1,0,[.84,.061*jambe,.065*jambe,peau,.003]);
+      }
       A.mettre(fuseau(hi, ge, F, anneauxC, 10, [false, true]), null, "thigh_" + c); A.mettre(en(boule(.072, 2), hi.x, hi.y, hi.z), anneauxC[0][3], "thigh_" + c);
       // (lot 2c) la rotule : une bosse douce devant le genou (elle suit la cuisse : devant l'articulation quand le genou plie)
       if (bas !== "pantalon") A.mettre(garderLisse(new THREE.SphereGeometry(1, 7, 5).scale(.028, .032, .018).translate(ge.x, ge.y + .012, ge.z + .05)), anneauxC[anneauxC.length - 1][3], "thigh_" + c);
@@ -399,6 +454,12 @@ window.Figurine = (function () {
         /* (lot 2c) le mollet galbé : il gonfle vers l'arrière sous le genou, puis s'affine en tendon d'Achille au-dessus du talon
            (plat d'avant en arrière, tiré vers l'arrière) ; la chaussette suit le même galbe */
         const G = [[0, .062, .062, 0], [.12, .066, .068, -.006], [.27, .068, .074, -.013], [.43, .062, .064, -.01], [.6, .052, .048, -.006], [.8, .041, .034, -.006], [1, .042, .04, -.002]];
+        if (profil) {
+          G[0] = [0,.057,.057,0]; G[1] = [.12,.056,.060,-.004];
+          G[2] = [.29,.063,.074,-.014]; G[3] = [.43,.057,.065,-.013];
+          G[4] = [.6,.044,.046,-.008]; G[5] = [.8,.034,.033,-.006];
+          for (const r of G) if (r[0] < .8) { r[1]*=jambe; r[2]*=jambe; }
+        }
         const galbe = t => { let i = 0; while (i < G.length - 2 && G[i + 1][0] < t) i++; const [t0, x0, z0, d0] = G[i], [t1, x1, z1, d1] = G[i + 1], k = Math.max(0, Math.min(1, (t - t0) / (t1 - t0)));
           return [x0 + (x1 - x0) * k, z0 + (z1 - z0) * k, d0 + (d1 - d0) * k]; };
         const an = (t, plus, col) => { const [x, z, d] = galbe(t); return [t, x + plus, z + plus, col, d]; };
@@ -717,7 +778,7 @@ window.Figurine = (function () {
       const nuance = assombrir(hc, .76), fond = "#22252D", sans = { haut: false, bas: false, gauche: false, droite: false };
       for (const [uc, v0, v1] of [[0, 38, 74], [0, 88, 138], [0, 150, 170], [16, 38, 72], [16, 84, 132], [16, 146, 166], [32, 46, 80], [32, 92, 132], [32, 142, 160], [48, 62, 102], [48, 114, 140]])
         for (const s of uc ? [-1, 1] : [1]) for (const [w, e, col, nom] of [[4, .0012, nuance, "rebord"], [2.5, .0024, fond, "aeration"]]) {
-          const lg = v => w * Math.sqrt(Math.sin(PI * (v - v0) / (v1 - v0)));
+          const lg = v => w * Math.sqrt(Math.max(0, Math.sin(PI * (v - v0) / (v1 - v0))));
           mettre(nappe(fV, { u0: v0 - (w - 2.5) * .8, u1: v1 + (w - 2.5) * .8, nu: 5, haut: v => s * uc + lg(Math.min(v1, Math.max(v0, v))), bas: v => s * uc - lg(Math.min(v1, Math.max(v0, v))), nv: 1, eps: e, col, bords: sans }), nom, { appui: "libre" }); }
       sangles(S, bord, 62, 120);
       // derrière, sous la coque : le serrage (une bande et sa molette) posé sur la nuque
