@@ -31,6 +31,8 @@
   "colline_de": 5,
   "colline_a": 16
  },
+ "talus": {"note": "(12/12, Bulle) le talus raide entre deux lacets d'un col (moteur/zone.js) : là où sa pente dépasse 'pente' (la tangente : 0,6 = 31°), l'herbe prend cette couleur, un aplat net", "couleur": [0.47, 0.48, 0.34], "pente": 0.6},
+ "bords": {"note": "(12/12, Bulle) le bord du vide d'une route de montagne (contenu/objets/kanto-routes.js, bord_vide) : la glissière en deux tons d'acier sur ses poteaux, le parapet de pierre et son chaperon", "acier": [0.74, 0.76, 0.79], "acier_bas": [0.56, 0.58, 0.63], "poteau": [0.36, 0.38, 0.42], "pierre": [0.66, 0.62, 0.55], "chaperon": [0.82, 0.79, 0.72]},
  "sol_loin": {"herbe": [0.55, 0.59, 0.40], "champ": [0.62, 0.66, 0.42]},
  "eau": {"fond": [0.31, 0.45, 0.57], "rides": [0.41, 0.55, 0.66]},
  "relief": {"vallons": 13},

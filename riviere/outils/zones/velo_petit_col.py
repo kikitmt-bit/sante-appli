@@ -35,7 +35,7 @@ montee = voie("montee", "La route du col", [
 descente = voie("descente", "La descente du col", [
     pt(240, -300, 44), pt(292, -292, 41, 30), pt(334, -244, 36.5, 40), pt(352, -164, 30, 40), pt(348, -84, 23, 40),
     pt(324, -12, 16.5, 40), pt(264, 50, 10, 40), pt(156, 82, 4.5, 40), pt(0, 74, 1, 20), pt(0, 40, 0)],   # (10/12, Kiki) la descente arrive dans l'axe de la montée
-    l=4.2, t=0, voitures=False, genre="petite")
+    l=4.2, t=0, voitures=False, genre="petite", vide="parapet", flanc={"cote": "droite", "pente": .3, "prof": 9})   # (12/12, Bulle, lots 1-2) la descente à flanc de montagne, le vide à droite (vers les lacets), un parapet de pierre de ce côté (la montée : la glissière, par défaut)
 voies = [montee, descente]
 
 # deux montagnes de part et d'autre du col, et une troisième derrière les lacets : le col est un passage entre elles

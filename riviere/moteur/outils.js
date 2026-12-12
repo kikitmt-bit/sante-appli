@@ -23,3 +23,19 @@ const fonce = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const melange = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 function toile(w, h, dessin) { const c = document.createElement("canvas"); c.width = w; c.height = h; if (dessin) dessin(c.getContext("2d")); return c; }
 const fmt = s => { s = Math.max(0, s); return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0"); };
+/* (12/12, Bulle, lot 2) deux voies d'une zone raccordées bout à bout en angle (le bout de l'une est le bout de l'autre) : le rayon de la courbe qui les
+   relie (moteur/zone.js la dessine, jeu/villes.js y fait tourner le parcours : les deux du même calcul). fin1 : le
+   raccord est le dernier point de P1 (sinon le premier) ; fin2 : le dernier de P2. Le rayon voulu : le plus grand "r" des deux points du raccord, sinon
+   25 m (12 m si l'une est une rue à trottoirs), réduit s'il n'a pas la place (45 % de la ligne droite libre de chaque côté). null : sous 12° (presque dans l'axe, les deux
+   voies n'en font déjà qu'une) ou pas la place pour 3 m. {R, d : le recul depuis le raccord, th : l'angle tourné (+ = à gauche, comme courbeZone),
+   ux, uz : la direction qui arrive, vx, vz : celle qui repart}. V1, V2 : les deux voies ({pts, sol, t}) */
+function rayonBout(V1, fin1, V2, fin2) {
+  const P1 = V1.pts, P2 = V2.pts, rue = v => (v.sol || "chaussee") === "chaussee" && (v.t === undefined || v.t > 0);
+  const n1 = P1.length, n2 = P2.length, C = fin1 ? P1[n1 - 1] : P1[0], A = fin1 ? P1[n1 - 2] : P1[1], A2 = fin1 ? P1[n1 - 3] : P1[2], B = fin2 ? P2[n2 - 2] : P2[1], B2 = fin2 ? P2[n2 - 3] : P2[2];
+  if (!A || !B) return null; const r = Math.max(C.r || 0, (fin2 ? P2[n2 - 1] : P2[0]).r || 0) || (rue(V1) || rue(V2) ? 12 : 25);
+  const la = Math.hypot(C.x - A.x, C.z - A.z), lb = Math.hypot(B.x - C.x, B.z - C.z), ux = (C.x - A.x) / la, uz = (C.z - A.z) / la, vx = (B.x - C.x) / lb, vz = (B.z - C.z) / lb;
+  const th = Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz); if (Math.abs(th) < 12 * Math.PI / 180) return null;
+  const recul = (P, Q, Q2) => { if (!Q2) return 0; const l1 = Math.hypot(Q.x - Q2.x, Q.z - Q2.z), l2 = Math.hypot(P.x - Q.x, P.z - Q.z), a = Math.atan2(((Q.x - Q2.x) * (P.z - Q.z) - (Q.z - Q2.z) * (P.x - Q.x)) / (l1 * l2), ((Q.x - Q2.x) * (P.x - Q.x) + (Q.z - Q2.z) * (P.z - Q.z)) / (l1 * l2)); return Math.abs(a) < .005 ? 0 : (Q.r || 4) * Math.tan(Math.abs(a) / 2); };
+  const libre = Math.min(la - recul(C, A, A2), lb - recul(C, B, B2)) * .45, t = Math.tan(Math.abs(th) / 2), R = Math.min(r, libre / t);
+  return R < 3 ? null : {R, d: R * t, th, ux, uz, vx, vz};
+}

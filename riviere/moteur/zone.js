@@ -69,6 +69,23 @@ const ZONE = (() => {
     const sol = v.sol || "chaussee", c = courbeZone(v.pts, 1, v.nom || v.id);
     return Object.assign({}, v, {k, sol, l: v.l || (sol === "chaussee" ? 6.2 : sol === "terre" ? 2.4 : sol === "cyclable" ? 2.6 : 2.8), t: sol === "chaussee" ? (v.piste ? v.piste.b + v.piste.l + 2.7 : v.t === undefined ? 3 : v.t) : 0, P: c.pts, S: c.s, som: c.som, L: c.s[c.s.length - 1], n: c.pts.length});
   });
+  /* (12/12, Bulle, lot 2 ; Kiki : au col, « un renfoncement avant le virage, là où deux voies se raccordent bout à bout en angle ») deux voies du même sol
+     dont les bouts se touchent, seules à cet endroit, et qui font un angle (12° ou plus) : la courbe de rayonBout (outils.js) les relie. Chacune garde ses
+     points et sa hauteur au raccord ; son bout recule jusqu'au début de la courbe, puis en suit la moitié : elles se rejoignent au milieu de l'arc, dans
+     le même axe, et n'en font qu'une (paires, plus bas). jeu/villes.js (cheminDeZone) fait tourner le parcours sur le même rayon. Pas pour le rameur. */
+  if (VEL && !RAME) { const bouts = []; for (const v of voies) for (const fin of [0, 1]) bouts.push({v, fin, x: v.pts[fin ? v.pts.length - 1 : 0].x, z: v.pts[fin ? v.pts.length - 1 : 0].z});
+    for (const a of bouts) for (const b of bouts) { if (a.v.k >= b.v.k || a.v.sol !== b.v.sol || Math.hypot(a.x - b.x, a.z - b.z) > .6) continue;
+      if (voies.some(w => w !== a.v && w !== b.v && w.P.some(([x, z]) => Math.hypot(x - a.x, z - a.z) < w.l / 2 + 3))) continue;
+      const q = rayonBout(a.v, !!a.fin, b.v, !!b.fin); if (!q) continue;
+      const sg = Math.sign(q.th), tx = a.x - q.ux * q.d, tz = a.z - q.uz * q.d, cx = tx - q.uz * q.R * sg, cz = tz + q.ux * q.R * sg, a0 = Math.atan2(tz - cz, tx - cx), k = Math.max(2, Math.round(q.R * Math.abs(q.th) / 2)), arc = [];
+      for (let t = 0; t <= k; t++) arc.push([cx + Math.cos(a0 + q.th / 2 * t / k) * q.R, cz + Math.sin(a0 + q.th / 2 * t / k) * q.R]);   // de la fin de la droite qui arrive au milieu de l'arc
+      const arc2 = []; for (let t = 0; t <= k; t++) arc2.push([cx + Math.cos(a0 + q.th / 2 + q.th / 2 * t / k) * q.R, cz + Math.sin(a0 + q.th / 2 + q.th / 2 * t / k) * q.R]);   // du milieu au début de la droite qui repart
+      const refaire = (v, fin, moitie) => {   // v reprend ses points sans les d derniers (ou premiers) mètres, puis la moitié de l'arc ; S et som recalculés
+        const L0 = v.L, garde = fin ? v.P.filter((_, i) => v.S[i] < L0 - q.d - .02) : v.P.filter((_, i) => v.S[i] > q.d + .02);
+        v.P = fin ? garde.concat(moitie) : moitie.concat(garde); v.n = v.P.length; v.S = [0]; for (let i = 1; i < v.n; i++) v.S.push(v.S[i - 1] + Math.hypot(v.P[i][0] - v.P[i - 1][0], v.P[i][1] - v.P[i - 1][1]));
+        const L1 = v.S[v.n - 1], dl = L1 - L0; v.som = v.som.map((s, i) => fin ? (i === v.som.length - 1 ? L1 : s) : (i === 0 ? 0 : s + dl)); v.L = L1; };
+      refaire(a.v, a.fin, a.fin ? arc : arc.slice().reverse());
+      refaire(b.v, b.fin, b.fin ? arc2.slice().reverse() : arc2); } }
   for (const v of voies) { v.bx0 = v.bz0 = 1e9; v.bx1 = v.bz1 = -1e9; for (const [x, z] of v.P) { v.bx0 = Math.min(v.bx0, x); v.bx1 = Math.max(v.bx1, x); v.bz0 = Math.min(v.bz0, z); v.bz1 = Math.max(v.bz1, z); } }
   for (const v of voies) { v.h = v.l / 2 + v.t; v.TX = new Float32Array(v.n); v.TZ = new Float32Array(v.n);
     for (let i = 0; i < v.n; i++) { const a = v.P[Math.max(0, i - 1)], b = v.P[Math.min(v.n - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; v.TX[i] = (b[0] - a[0]) / d; v.TZ[i] = (b[1] - a[1]) / d; } }
@@ -151,21 +168,40 @@ const ZONE = (() => {
   const bosse = (x, z, em) => { if (em < 2) return 0; const u = x / PA, w = z / PA, i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j, d = lerp(lerp(profEn(i, j), profEn(i + 1, j), a), lerp(profEn(i, j + 1), profEn(i + 1, j + 1), a), b); return d <= 0 ? 0 : lisse(2, 12, em) * lisse(0, 12, d) * (fbm(x / 17 + 5, z / 17 + 1) - .5) * 2.4; };   // le sol d'un bois ou d'un pré n'est jamais lisse (loin du chemin)
   // tout ce qui est dur, en points (tous les 2 m) : pour la hauteur et pour le bord de la zone
   let xa = 1e9, xb = -1e9, za = 1e9, zb = -1e9; const PT = [];
-  for (const v of voies) for (let i = 0; i < v.n; i++) { const [x, z] = v.P[i]; if (i % 2 === 0 || i === v.n - 1) PT.push([x, z, v.Y[i], v.h]); xa = Math.min(xa, x); xb = Math.max(xb, x); za = Math.min(za, z); zb = Math.max(zb, z); }
+  /* (12/12, Bulle, lot 2) "flanc" d'une voie : {cote: "droite" | "gauche" (le côté du vide, dans le sens où la voie est dessinée), pente: 0,3 (la pente du sol
+     de ce côté, au-delà d'un mètre du bord), prof: 10 (de combien il descend au plus)} : une route à flanc de montagne. Le vide descend, l'autre côté monte
+     un peu moins (0,8 ×). Entre dans le vote de la hauteur (chaque point de la voie propose son sol) : rien ne se casse là où deux voies se partagent un
+     endroit. Sans "flanc" : rien ne change. */
+  const flancDe = v => v.flanc ? [v.flanc.cote === "gauche" ? -1 : 1, v.flanc.pente || .3, v.flanc.prof || 10] : null;
+  for (const v of voies) { const fl = VEL && !RAME ? flancDe(v) : null; for (let i = 0; i < v.n; i++) { const [x, z] = v.P[i]; if (i % 2 === 0 || i === v.n - 1) { const a = Math.max(0, i - 25), b = Math.min(v.n - 1, i + 25), k = fl ? lisse(.02, .045, Math.abs(v.Y[b] - v.Y[a]) / (v.S[b] - v.S[a] || 1)) : 0;   /* le flanc n'existe que là où la route monte ou descend (3 % ou plus sur 50 m) */
+      PT.push(k > 0 ? [x, z, v.Y[i], v.h, v.TX[i], v.TZ[i], [fl[0], fl[1] * k, fl[2] * k]] : [x, z, v.Y[i], v.h]); } xa = Math.min(xa, x); xb = Math.max(xb, x); za = Math.min(za, z); zb = Math.max(zb, z); } }
   for (const p of places) if (typeof p.y === "number") for (let x = p.x0; x <= p.x1; x += 2) for (let z = p.z0; z <= p.z1; z += 2) if (distPlace(p, x, z) < -1) PT.push([x, z, p.y, 1]);
   for (const p of places) { xa = Math.min(xa, p.x0); xb = Math.max(xb, p.x1); za = Math.min(za, p.z0); zb = Math.max(zb, p.z1); }
   for (const v of eaux) for (const [x, z] of v.P) { xa = Math.min(xa, x - v.hMax); xb = Math.max(xb, x + v.hMax); za = Math.min(za, z - v.hMax); zb = Math.max(zb, z + v.hMax); }
   xa -= MARGE_Z + 20; xb += MARGE_Z + 20; za -= MARGE_Z + 20; zb += MARGE_Z + 20;
   const CP = 16, npx = Math.ceil((xb - xa) / CP) + 1, npz = Math.ceil((zb - za) / CP) + 1, casesP = Array.from({length: npx * npz}, () => []);
   PT.forEach((q, i) => casesP[clamp(Math.floor((q[1] - za) / CP), 0, npz - 1) * npx + clamp(Math.floor((q[0] - xa) / CP), 0, npx - 1)].push(i));
-  const R0 = {em: 0, y: 0}, VE = new Float64Array(PT.length), VY = new Float64Array(PT.length);
+  const R0 = {em: 0, y: 0, wt: 0}, VE = new Float64Array(PT.length), VY = new Float64Array(PT.length), VX = new Float64Array(PT.length), VZ = new Float64Array(PT.length), VF = new Float64Array(PT.length);
+  /* (12/12, Bulle, lot 2 ; Kiki : dans les lacets « on ne voit pas la route d'en dessous ») entre deux routes proches (moins de 60 m d'un bord à l'autre) et de
+     hauteurs différentes (3 m et plus), le sol n'est plus la moyenne douce des deux : il reste presque à plat en quittant la route du bas, puis monte en talus
+     raide jusqu'au bord de celle du haut (une route sur son remblai : d'en bas on voit le talus et le bord de la route au-dessus, d'en haut le vide et la
+     route d'en dessous). « Entre » : la route la plus proche et l'autre sont de part et d'autre du point (jamais la même route un peu plus loin). R0.wt :
+     de 0 à 1, combien la règle s'applique (le relief et les montagnes s'effacent d'autant) ; sous 3 m d'écart, ou au-delà de 60 m : rien ne change. ?talus=0 : sans. */
+  const TALUS = VEL && !RAME && z0.talus !== false && !(typeof PARAMS !== "undefined" && PARAMS.get("talus") === "0"), talusY = (yL, eL, yH, eH) => { const t = eL / (eL + eH || 1); return yL + (yH - yL) * (.2 * t + .8 * lisse(.5, 1, t)); };
   function voter_(x, z) {   // la hauteur votée, et la distance au bord de la voie la plus proche (R0.em)
     const cx = clamp(Math.floor((x - xa) / CP), 0, npx - 1), cz = clamp(Math.floor((z - za) / CP), 0, npz - 1); let em = 1e9, fait = -1, nv = 0;
     for (let r = 0; r < 60; r++) {
-      for (let j = cz - r; j <= cz + r; j++) { if (j < 0 || j >= npz) continue; const pas = j === cz - r || j === cz + r ? 1 : 2 * r || 1; for (let i = cx - r; i <= cx + r; i += pas) { if (i < 0 || i >= npx) continue; const L = casesP[j * npx + i]; for (let n = 0; n < L.length; n++) { const q = PT[L[n]], dx = x - q[0], dz = z - q[1], e = Math.max(0, Math.sqrt(dx * dx + dz * dz) - q[3]); VE[nv] = e; VY[nv++] = q[2]; if (e < em) em = e; } } }
+      for (let j = cz - r; j <= cz + r; j++) { if (j < 0 || j >= npz) continue; const pas = j === cz - r || j === cz + r ? 1 : 2 * r || 1; for (let i = cx - r; i <= cx + r; i += pas) { if (i < 0 || i >= npx) continue; const L = casesP[j * npx + i]; for (let n = 0; n < L.length; n++) { const q = PT[L[n]], dx = x - q[0], dz = z - q[1], e = Math.max(0, Math.sqrt(dx * dx + dz * dz) - q[3]); VE[nv] = e; VX[nv] = dx; VZ[nv] = dz; VY[nv] = q[2]; VF[nv++] = q[6] ? (() => { const f = q[6], u = dz * q[4] - dx * q[5], c = Math.max(0, Math.abs(u) - q[3] - 1) * f[1]; return (u > 0) === (f[0] > 0) ? -Math.min(f[2], c) : .8 * Math.min(f[2], c); })() : 0;   /* l'écart en travers de la voie (jamais le long d'elle : la route garde son profil) */ if (e < em) em = e; } } }
       if (em < 1e8 && fait < 0) fait = r + Math.ceil((15 + 1.1 * em) / CP) + 1; if (fait >= 0 && r >= fait) break; }
-    const B = 9 + 1.1 * em, lim = em + B; let sw = 0, sy = 0; for (let i = 0; i < nv; i++) { if (VE[i] >= lim) continue; const u = 1 - (VE[i] - em) / B, w = u * u * u; sw += w; sy += w * VY[i]; }
-    R0.em = em; R0.y = sw ? sy / sw : 0; return R0;
+    const B = 9 + 1.1 * em, lim = em + B; let sw = 0, sy = 0; for (let i = 0; i < nv; i++) { if (VE[i] >= lim) continue; const u = 1 - (VE[i] - em) / B, w = u * u * u; sw += w; sy += w * (VY[i] + VF[i]); }   // VF : ce que le flanc de la voie ajoute ou retire ici
+    R0.em = em; R0.y = sw ? sy / sw : 0; R0.wt = 0;
+    if (TALUS && em > .85) { let i0 = -1; for (let i = 0; i < nv; i++) if (i0 < 0 || VE[i] < VE[i0]) i0 = i;
+      const l0 = Math.hypot(VX[i0], VZ[i0]) || 1; let i1 = -1, w1 = 0;
+      for (let i = 0; i < nv; i++) { if (VE[i] + em > 60 || Math.abs(VY[i] - VY[i0]) < 3) continue; const c = (VX[i] * VX[i0] + VZ[i] * VZ[i0]) / ((Math.hypot(VX[i], VZ[i]) || 1) * l0); if (c > -.3) continue;
+        if (i1 < 0 || VE[i] < VE[i1]) { i1 = i; w1 = lisse(-.3, -.6, c); } }
+      if (i1 >= 0) { const lo = VY[i0] < VY[i1], w = w1 * lisse(3, 6, Math.abs(VY[i1] - VY[i0])) * (1 - lisse(40, 60, em + VE[i1]));
+        if (w > 0) { R0.wt = w; R0.y = lerp(R0.y, lo ? talusY(VY[i0], em, VY[i1], VE[i1]) : talusY(VY[i1], VE[i1], VY[i0], em), w); } } }
+    return R0;
   }
   // la hauteur du sol, gardée sur deux trames (calculées au premier besoin) : de 8 m partout, de 1 m à moins de 26 m d'une rue, l'une passant à l'autre en douceur.
   // Partout la même fonction, lissée entre ses points : jamais deux sols qui se croisent.
@@ -187,12 +223,12 @@ const ZONE = (() => {
   /* (10/12, Kiki : un col de montagne) "monts" d'une zone : [{x, z, r, h}] = une montagne de h mètres, large de r (une cloche, un peu cabossée) ; elle ne touche jamais
      une route (rien à moins de 8 m de son bord, toute sa hauteur passé 45 m) : les routes gardent leur profil, la montagne s'élève autour. Sans "monts" : rien ne change */
   const MONTS = z0.monts || [], montEn = (x, z, em) => { const m = lisse(8, 45, em); if (m <= 0) return 0; let h = 0; for (const q of MONTS) { const d = Math.hypot(x - q.x, z - q.z); if (d < q.r) h += q.h * (.5 + .5 * Math.cos(Math.PI * d / q.r)) * (.82 + .36 * fbm(x / 41 + q.x * .01, z / 41 + q.z * .01)); } return h * m; };
-  const trame = (pas, avecRelief) => { const nx = Math.ceil((xb - xa) / pas) + 2, nz = Math.ceil((zb - za) / pas) + 2, H = new Float32Array(nx * nz).fill(NaN), E = new Float32Array(nx * nz), R = {y: 0, e: 0}; const n = (i, j) => { const k = j * nx + i; if (H[k] !== H[k]) { voter_(xa + i * pas, za + j * pas); const y = R0.y, em = R0.em; H[k] = y + (aires.length ? bosse(xa + i * pas, za + j * pas, em) : 0) + (avecRelief ? relief(xa + i * pas, za + j * pas, em) : 0) + (MONTS.length ? montEn(xa + i * pas, za + j * pas, em) : 0); if (etangs.length) H[k] = aplat(xa + i * pas, za + j * pas, H[k], em); E[k] = em; } return k; };
-    return (x, z) => { const u = clamp((x - xa) / pas, 0, nx - 1.001), w = clamp((z - za) / pas, 0, nz - 1.001), i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j, k0 = n(i, j), k1 = n(i + 1, j), k2 = n(i, j + 1), k3 = n(i + 1, j + 1), p = (1 - a) * (1 - b), q = a * (1 - b), r = (1 - a) * b, s = a * b; R.y = H[k0] * p + H[k1] * q + H[k2] * r + H[k3] * s; R.e = E[k0] * p + E[k1] * q + E[k2] * r + E[k3] * s; return R; }; };
+  const trame = (pas, avecRelief) => { const nx = Math.ceil((xb - xa) / pas) + 2, nz = Math.ceil((zb - za) / pas) + 2, H = new Float32Array(nx * nz).fill(NaN), E = new Float32Array(nx * nz), T = new Float32Array(nx * nz), R = {y: 0, e: 0, wt: 0}; const n = (i, j) => { const k = j * nx + i; if (H[k] !== H[k]) { voter_(xa + i * pas, za + j * pas); const y = R0.y, em = R0.em; const wt = R0.wt; H[k] = y + (aires.length ? bosse(xa + i * pas, za + j * pas, em) : 0) + (1 - wt) * ((avecRelief ? relief(xa + i * pas, za + j * pas, em) : 0) + (MONTS.length ? montEn(xa + i * pas, za + j * pas, em) : 0)); if (etangs.length) H[k] = aplat(xa + i * pas, za + j * pas, H[k], em); E[k] = em; T[k] = wt; } return k; };
+    return (x, z) => { const u = clamp((x - xa) / pas, 0, nx - 1.001), w = clamp((z - za) / pas, 0, nz - 1.001), i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j, k0 = n(i, j), k1 = n(i + 1, j), k2 = n(i, j + 1), k3 = n(i + 1, j + 1), p = (1 - a) * (1 - b), q = a * (1 - b), r = (1 - a) * b, s = a * b; R.y = H[k0] * p + H[k1] * q + H[k2] * r + H[k3] * s; R.e = E[k0] * p + E[k1] * q + E[k2] * r + E[k3] * s; R.wt = T[k0] * p + T[k1] * q + T[k2] * r + T[k3] * s; return R; }; };
   const large = trame(8, !!RELIEF), fine = trame(VEL ? 2 : 1, false);
   /* (étape 4) le relief près des voies, sur sa propre trame d'un mètre (la trame fine de 2 m l'aurait étalé jusque sur le bord de la chaussée) ; em lu dans
      la trame fine : rien à voter, le chargement ne s'allonge presque pas */
-  const RTR = RELIEF ? (() => { const nx = Math.ceil(xb - xa) + 2, nz = Math.ceil(zb - za) + 2, H = new Float32Array(nx * nz).fill(NaN), n = (i, j) => { const k = j * nx + i; if (H[k] !== H[k]) { const x = xa + i, z = za + j; H[k] = relief(x, z, fine(x, z).e); } return H[k]; };
+  const RTR = RELIEF ? (() => { const nx = Math.ceil(xb - xa) + 2, nz = Math.ceil(zb - za) + 2, H = new Float32Array(nx * nz).fill(NaN), n = (i, j) => { const k = j * nx + i; if (H[k] !== H[k]) { const x = xa + i, z = za + j; const f = fine(x, z); H[k] = relief(x, z, f.e) * (1 - f.wt); } return H[k]; };
     return (x, z) => { const u = clamp(x - xa, 0, nx - 1.001), w = clamp(z - za, 0, nz - 1.001), i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j; return n(i, j) * (1 - a) * (1 - b) + n(i + 1, j) * a * (1 - b) + n(i, j + 1) * (1 - a) * b + n(i + 1, j + 1) * a * b; }; })() : null;
   const solSec = (x, z) => { const g = large(x, z), e = g.e, y = g.y; if (e >= 26) return y; const f = fine(x, z).y + (RTR ? RTR(x, z) : 0); return e <= 16 ? f : lerp(f, y, lisse(16, 26, e)); };
   /* (lot 2) le sol au bord de l'eau : un quai garde sa hauteur jusqu'au mur ; un talus descend jusque dans l'eau, sans jamais toucher à une voie (plate en travers). Dans l'eau : le prolongement de la berge (le tablier
@@ -283,6 +319,6 @@ const ZONE = (() => {
   /* de combien la chaussée est plus basse que le sol voisin, au point de champs(x, z) ; entre deux rues, un mélange : jamais une marche au milieu d'un carrefour */
   const creux = (x, z) => { let w = 0, y = 0; for (let n = 0; n < np; n++) { const k = pris[n], v = voies[k]; if (v.sol !== "chaussee") continue; const e = Math.sqrt(bD[k]) - v.l / 2; if (e > 2.5) continue; const q = (2.5 - e) ** 3; w += q; y += q * marche(k, surVoieZ(v, x, z, bI[k] - 2, bI[k] + 2).s); } return w ? y / w : 0; };
   const emEn = (x, z) => { const g = large(x, z).e; return g >= 26 ? g : g <= 16 ? fine(x, z).e : lerp(fine(x, z).e, g, lisse(16, 26, g)); };   // (10/12) la distance au bord de la voie la plus proche, partout (les règles du sol de la feuille de style)
-  return {emEn, velo: VEL, rame: RAME, RJ, rampeEn, plats, fosseEn, croisements, rampe, creux, RAMPE, zone: true, graine: z0.graine || 1, donnees: z0, voies, places, noeuds, RC, MARGE: MARGE_Z, xa, xb, za, zb, parvis, sol, bord, champs, place, ecart, proches, arrondi, surVoieZ, enVoie, distPlace, aires, aireEn, D, eaux, W, eauEn, enEau, quaiEn, bergeEn, bergesDe, surPont, PORTS};
+  return {talusEn: (x, z) => TALUS ? fine(x, z).wt : 0, emEn, velo: VEL, rame: RAME, RJ, rampeEn, plats, fosseEn, croisements, rampe, creux, RAMPE, zone: true, graine: z0.graine || 1, donnees: z0, voies, places, noeuds, RC, MARGE: MARGE_Z, xa, xb, za, zb, parvis, sol, bord, champs, place, ecart, proches, arrondi, surVoieZ, enVoie, distPlace, aires, aireEn, D, eaux, W, eauEn, enEau, quaiEn, bergeEn, bergesDe, surPont, PORTS};
 })();
 const SUR_PLAN = !!(NIVEAU.plan || NIVEAU.zone);   // la piste est posée sur une ville (plan.js ou zone.js) : ses longueurs sont exactes

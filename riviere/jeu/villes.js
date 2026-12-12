@@ -210,7 +210,12 @@ function genererVille(o, controler) {
    l'ordre où l'on marche : de 3 à 1, on la descend), r: l'arrondi du coin en y entrant, nom, noms: {point: nom}, ambs: {point: l'air du lieu ("sous-bois") ou null}, segment}, …]. Chaque bout de voie est une droite décalée ; deux droites
    qui se suivent se rejoignent à leur croisement : on tourne au coin, jamais ailleurs. Rend les points d'un chemin fermé (piecesDuChemin). */
 function cheminDeZone(zone, etapes, depart = [0, .5]) {   // depart : [sur la combientième droite, à quelle part d'elle]
-  const L = [];
+  const L = []; let prec = null, premier = null;   // (12/12, Bulle, lot 2) la voie et le point où finit l'étape d'avant ; la première droite du parcours
+  /* deux voies bout à bout en angle (à vélo) : la zone les raccorde par une courbe (zone.js, rayonBout) ; le parcours tourne sur elle, aux mêmes conditions */
+  const auRaccord = (p, v, i, o) => { if (!zone.velo || zone.rame || !p || p.v === v || (p.v.sol || "chaussee") !== (v.sol || "chaussee")) return 0; const A = v.pts[i];
+    if (!(i === 0 || i === v.pts.length - 1) || !(p.i === 0 || p.i === p.v.pts.length - 1) || Math.hypot(p.v.pts[p.i].x - A.x, p.v.pts[p.i].z - A.z) >= .6) return 0;
+    if (zone.voies.some(w => w !== v && w !== p.v && w.pts.some(q => Math.hypot(q.x - A.x, q.z - A.z) < (w.l || ((w.sol || "chaussee") === "chaussee" ? 6.2 : 2.8)) / 2 + 3))) return 0;
+    const q = rayonBout(p.v, p.i > 0, v, i > 0); return q ? Math.max(.5, q.R - o * Math.sign(q.th)) : 0; };
   for (const e of etapes) {
     if (e.x0 !== undefined) { const d = Math.hypot(e.x1 - e.x0, e.z1 - e.z0); L.push({x: e.x0, z: e.z0, ux: (e.x1 - e.x0) / d, uz: (e.z1 - e.z0) / d, r: e.r || 3, nom: e.nom, segment: e.segment}); continue; }   // une droite libre : on traverse une place
     // (étape 15) cote "v" : la voie de droite de la chaussée, "p" : la piste cyclable ; {v, de, a, s0, s1, u0, u1} : glisser d'un côté à l'autre, entre deux distances (s : depuis le point « de » ; u : l'écart, + = à droite)
@@ -220,7 +225,10 @@ function cheminDeZone(zone, etapes, depart = [0, .5]) {   // depart : [sur la co
     for (let i = e.de; i !== e.a; i += pas) {
       const A = v.pts[i], B = v.pts[i + pas], d = Math.hypot(B.x - A.x, B.z - A.z), ux = (B.x - A.x) / d, uz = (B.z - A.z) / d; let r = e.r || 3;
       if (avant) { const th = Math.atan2(avant.ux * uz - avant.uz * ux, avant.ux * ux + avant.uz * uz); r = Math.abs(th) < .005 ? 0 : (A.r || 4) - o * Math.sign(th); if (r < 0) throw new Error("« " + (v.nom || v.id) + " » : le point " + i + " tourne trop serré pour son trottoir."); }
-      const q = {x: A.x - uz * o, z: A.z + ux * o, ux, uz, r, nom: avant ? e.noms && e.noms[i] : e.nom, amb: e.ambs && e.ambs[i], segment: e.segment}; if (q.amb === undefined) delete q.amb; L.push(q); avant = q; } }
+      else { if (!L.length) premier = {v, i, o}; const rb = auRaccord(prec, v, i, o); if (rb) r = rb; }
+      const q = {x: A.x - uz * o, z: A.z + ux * o, ux, uz, r, nom: avant ? e.noms && e.noms[i] : e.nom, amb: e.ambs && e.ambs[i], segment: e.segment}; if (q.amb === undefined) delete q.amb; L.push(q); avant = q; }
+    prec = {v, i: e.a}; }
+  if (premier) { const rb = auRaccord(prec, premier.v, premier.i, premier.o); if (rb) L[0].r = rb; }   // le coin où le tour se referme
   const n = L.length, S = L.map((b, i) => {   // le sommet entre la droite d'avant et celle-ci
     const a = L[(i + n - 1) % n], den = a.ux * b.uz - a.uz * b.ux; const plus = b.amb === undefined ? {} : {amb: b.amb}; if (Math.abs(den) < .004) return Object.assign({x: b.x, z: b.z, r: 0, nom: b.nom, segment: b.segment}, plus);
     const t = ((b.x - a.x) * b.uz - (b.z - a.z) * b.ux) / den; return Object.assign({x: a.x + a.ux * t, z: a.z + a.uz * t, r: b.r, nom: b.nom, segment: b.segment}, plus); });

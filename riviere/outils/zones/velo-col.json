@@ -150,6 +150,12 @@
     "t": 0,
     "voitures": false,
     "genre": "petite",
+    "vide": "parapet",
+    "flanc": {
+     "cote": "droite",
+     "pente": 0.3,
+     "prof": 9
+    },
     "pts": [
      {
       "x": 240,

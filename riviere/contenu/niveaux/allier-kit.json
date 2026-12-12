@@ -556,7 +556,7 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 266.34,
+   "long": 246.03999999999996,
    "virage": 0,
    "nom": "La route du sud",
    "objets": [
@@ -573,7 +573,7 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 9.42477796076938,
+   "long": 41.31194339470578,
    "virage": -90
   },
   {
@@ -581,7 +581,7 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 60.599999999999994,
+   "long": 20,
    "virage": 0,
    "nom": "La route de l'est"
   },
@@ -590,7 +590,7 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 9.42477796076938,
+   "long": 41.31194339470578,
    "virage": -90
   },
   {
@@ -598,7 +598,7 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 290.59999999999997,
+   "long": 249.99999999999997,
    "virage": 0,
    "nom": "La route du nord"
   },
@@ -607,7 +607,7 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 9.42477796076938,
+   "long": 41.31194339470578,
    "virage": -90
   },
   {
@@ -615,7 +615,7 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 60.599999999999994,
+   "long": 20,
    "virage": 0,
    "nom": "La route de l'ouest"
   },
@@ -624,7 +624,7 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 9.42477796076938,
+   "long": 41.31194339470578,
    "virage": -90
   },
   {
@@ -632,7 +632,7 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 24.26,
+   "long": 3.9600000000000044,
    "virage": 0,
    "nom": "La route du sud"
   }

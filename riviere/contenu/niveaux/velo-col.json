@@ -193,6 +193,12 @@
     "t": 0,
     "voitures": false,
     "genre": "petite",
+    "vide": "parapet",
+    "flanc": {
+     "cote": "droite",
+     "pente": 0.3,
+     "prof": 9
+    },
     "pts": [
      {
       "x": 238.95,
@@ -500,7 +506,7 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 40.334073111913966,
+   "long": 34.13351742139195,
    "virage": 0
   },
   {
@@ -508,7 +514,7 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 4.604076230066048,
+   "long": 16.66100085755151,
    "virage": 32.97426706741095
   },
   {
@@ -516,7 +522,7 @@
    "g": "plan",
    "d": "plan",
    "surface": "libre",
-   "long": 38.994754260194114,
+   "long": 32.79419856967213,
    "virage": 0,
    "nom": "La descente"
   },

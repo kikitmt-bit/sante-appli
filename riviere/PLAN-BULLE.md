@@ -1,0 +1,110 @@
+# Bulle : le plan des lots (12/12/2026)
+
+« Bulle » = le nouveau jeu de vélo d'appartement en style BD / cel shading (branche `pathetico-monde`, `?monde=bd`, page d'essai
+`/monde/`, parcours de montagne « Le petit col » `velo-col`). Le compte rendu complet (état des lieux, ruses, sensation de côte,
+esthétique, niveaux, ChatGPT) : https://claude.ai/artifact/2f8hasEFyZWstoM7BTFZKi (lisible avec les outils Docs).
+L'historique, les mesures et les règles : `riviere/PLAN-MONDE.md` et `riviere/MONDE-DA.md`.
+
+## Pour démarrer un lot
+Kiki colle dans une nouvelle conversation (dossier `sante-appli`) : « Bulle : lot N » (ou « Bulle : lots 1 et 2 »).
+Claude relit ce fichier, puis `PLAN-MONDE.md` (au moins « Le budget », « Le monde aux règles du cycliste » et la fin) et `MONDE-DA.md`,
+propose le plan court du lot, **attend l'accord de Kiki**, et met à jour la partie « État » ci-dessous et `CLAUDE.md` à la fin.
+
+Règles de chaque lot (celles de `PLAN-MONDE.md`) :
+- travail dans le worktree `.claude/worktrees/pathetico-monde` (branche `pathetico-monde`) ; rien dans `main` ni en ligne sans demander ;
+- mesurer sur le PC ; **une seule mesure courte sur la tablette du vélo à la fin du lot**, annoncée avec sa durée, en demandant d'abord
+  si le vélo est libre ; ensuite onglets d'essai fermés, Menu perso, `adb forward/reverse --remove-all` ;
+- une planche avant / après au même endroit, puis l'essai de Kiki en roulant ;
+- une règle du moteur plutôt qu'une retouche à la main ; aucun sinus dans un shader ; aucun calcul de plus à chaque pixel sur tout
+  l'écran ; aucun dégradé (les règles du cycliste) ;
+- ChatGPT ne code pas : il donne des conseils ou des images cibles quand la colonne « ChatGPT » le dit ; Kiki rapporte sa réponse,
+  Claude la trie face aux mesures.
+
+## Les lots
+Réflexion : « élevée » = high, « très élevée » = xhigh (choix de la conversation dans l'appli).
+
+| Lot | Contenu | Avec | Après | Modèle | Réflexion | ChatGPT |
+|---|---|---|---|---|---|---|
+| 1 | Les repères du col | lot 2 | — | Opus 5.5 | élevée | non |
+| 2 | Les règles des lacets | lot 1 | — | Opus 5.5 | élevée | non |
+| 3 | La vitesse | seul | 1-2 | Opus 5.5 | élevée | non |
+| 4 | Les 13,5 ms fixes | seul | quand le vélo est libre | Opus 5.5 | très élevée | oui, avant |
+| 5 | Le niveau cuit sur le PC | seul | 4 | Opus 5.5 | très élevée | non |
+| 6 | Ce qui se voit depuis chaque endroit | seul | 5 | Opus 5.5 | très élevée | oui, relecture du moteur après 5 et 6 |
+| 7 | Le fabricant de cols, ponts, tunnels | seul | 1-2, 6 | Opus 5.5 | très élevée | non |
+| 8 | Le GPS dans Bulle | seul | 7 | Opus 5.5 | élevée | non |
+| 9 | Ciel et montagnes en aplats, limites en courbes, trait des crêtes | seul | 1-2 | Opus 5.5 | élevée | oui, image cible |
+| 10 | Les arbres en deux versions | seul | 9 | Opus 5.5 | élevée | oui, image cible |
+| 11 | Les autres cyclistes à ~1,3 ms | seul | 6 | Opus 5.5 | très élevée | non |
+| 12 | Spectateurs du col, heures, météo | seul | 10 | Opus 5.5 | élevée | oui, image cible |
+
+**Lots 1 et 2, ensemble, sur « Le petit col »** (tous les deux touchent les mêmes lacets) :
+- **1, les repères du col** : bornes kilométriques de col (blanche et jaune : « Sommet à N km », pente moyenne du km suivant),
+  piquets, glissière côté vide **d'un seul tenant** qui suit la route et sa pente (la règle des glissières de `zone_plan.js` existe
+  mais rien n'apparaît : à trouver), tous posés par des règles du moteur (jamais à la main) et dessinés en un seul dessin par sorte
+  (instanciation) ; deux tons, formes simples, trait seulement si l'essai sur image plaît. But : des verticales pour lire la pente,
+  du détail qui défile près de la roue pour la vitesse.
+- **2, les règles des lacets** : un raccord bout à bout en angle devient une courbe tout seul (aujourd'hui un creux, cf. mètres 770
+  et 1480) ; talus raide entre deux lacets ; le lacet suivant visible d'en bas et la route faite visible d'en haut.
+- Fini quand : planche avant / après aux mêmes points (lacets, épingles, col, descente), `controle_style.py --carrefours` sans
+  nouveau défaut, temps d'image sur le PC, mesure courte sur la tablette, essai de Kiki.
+
+**Lot 3, la vitesse** : traits de vitesse BD au bord de l'écran au-delà de ~40 km/h (quelques traits plats par-dessus l'image) ;
+caméra de descente (plus basse, champ un peu plus ouvert, légère vibration au-delà de ~50 km/h, calculée par le processeur) ; son
+du vent qui monte avec la vitesse, souffle dans les pentes raides, roue libre en descente (`son.js`, très doux) ; pente du moment
+en gros, altitude, panneaux « Sommet à 2 km », flamme rouge, panneau du col au sommet ; vérifier que la pente affichée = la pente
+envoyée au vélo (« dureté des pentes »).
+
+**Lot 4, les 13,5 ms fixes** : décortiquer ce qui n'est pas le monde (Chrome, la copie de l'image à l'écran, l'interface HTML
+par-dessus le jeu, la logique du jeu, le processeur à 10,6-12,1 ms par image) ; l'interface réécrite seulement quand elle change
+(~4 fois par seconde) ; la finesse de secours (un cran plus bas seulement si la tablette chauffe et décroche). Avant : demander à
+Kiki de poser à ChatGPT la question des surcoûts de Chrome / WebView Android sur une Mali-G52 en 1920 × 1080 (canvas WebGL plein
+écran + éléments HTML par-dessus).
+
+**Lot 5, le niveau cuit sur le PC** : ce que la tablette calcule au chargement (terrain, couleurs cuites, ville, décor) calculé une
+fois sur le PC et livré tout prêt (le sol pré-calculé de `preparer_sols.cjs` existe déjà) ; but : un chargement bien sous 30 s
+(aujourd'hui 34 à 40 s sur Le tour du bourg, ~17 s en monde nu).
+
+**Lot 6, ce qui se voit depuis chaque endroit** : la table de visibilité calculée sur le PC (depuis chaque tranche de 10 m de
+parcours, les tuiles visibles ; un lacet, une colline, une vallée cachent le reste) ; la brume pilotée selon l'endroit (vue courte
+dans une vallée, longue au col) ; le lointain (au-delà de ~400 m) peint dans une bande d'image autour de soi, repeinte tous les
+~500 m dans un moment creux (les « couronnes » de relief existent). Ensuite : la relecture du moteur par ChatGPT (dossier et
+question dans le compte rendu, partie « Une relecture par ChatGPT »).
+
+**Lot 7, le fabricant de cols, les ponts, les tunnels** : on décrit un col (« 4 km à 7 %, 5 épingles, descente plus douce ») et le
+fabricant pose les voies, les `monts`, les talus, les repères du lot 1, puis passe les contrôles ; deux routes qui se croisent avec
+au moins ~4,5 m d'écart = un pont posé tout seul (la route du dessus devient un ouvrage, comme les ponts sur l'eau ; le sol suit
+la route du dessous) ; moins = carrefour ou refus ; tunnels routiers d'après `tunnel.js`.
+
+**Lot 8, le GPS dans Bulle** : `outils/gpx.py` (et `osm.py`) écrivent des voies de Bulle (points x, z, hauteur) au lieu de l'ancien
+format ; montagnes autour d'après le relief réel ; pour 10 à 20 km, le monde construit autour de soi (`troncons.js`, aujourd'hui
+seulement pour l'ancien format). Jamais de GPX ni de coordonnée dans le dépôt (public).
+
+**Lot 9, l'esthétique** : ciel et montagnes peintes en deux ou trois aplats nets ; limites de couleur du terrain en courbes, jamais
+selon les triangles (pics, hexagones, taches vert vif, escaliers au loin) ; essai d'un trait d'encre sur la crête des montagnes
+lointaines, peint une fois dans le panorama. Avant : une image cible de ChatGPT (ciel et crêtes dans le style du cycliste).
+
+**Plus tard** : 10, les arbres en deux versions (3D de près, image plate du même arbre au-delà de ~40 m), puis les maisons d'un pays ;
+11, les autres cyclistes à ~1,3 ms chacun (version simple au loin, gestes une image sur deux ou trois) ; 12, les spectateurs du col en
+images plates à deux poses, les heures du jour, la météo.
+
+## État
+- 12/12 : plan écrit avec Kiki ; aucun lot commencé. Prochain : lots 1 et 2.
+- 12/12 : **lots 1 et 2 faits** (pas encore vus par Kiki ni mesurés sur le vélo ; rien en ligne). Tout par des règles du moteur, `?monde=bd` à vélo seulement :
+  - **raccord en courbe** : deux voies bout à bout en angle (12° ou plus, seules à ce bout) sont raccordées par un arc (`rayonBout` de `moteur/outils.js`,
+    zone.js ; le parcours suit le même arc : `cheminDeZone` de `jeu/villes.js`, aussi au coin où le tour se referme) : plus de renfoncement au col (m 770)
+    ni en bas (m 1480) ; `allier-kit` refait (ses quatre coins en courbe) ;
+  - **talus entre deux lacets** : là où une route en a une autre 3 m plus bas ou plus haut, de l'autre côté, le sol tombe depuis le bord de celle du haut
+    (plus de plateau qui cachait la route du dessous) et prend la couleur « talus » de la feuille de style dès 60 % de pente (`zone.js` : `TALUS`, `talusEn` ;
+    `zone_mailles.js` ; `?talus=0` pour comparer) ; d'en bas on voit le lacet suivant, d'en haut la route faite ;
+  - **une route à flanc** : `flanc` d'une voie ({cote, pente, prof}) : le côté du vide descend, l'autre monte, seulement là où la route monte ou descend
+    (la descente du petit col, le vide à droite) ;
+  - **le bord du vide** (`bord_vide`, `reperesCol` de `moteur/zone_plan.js`) : glissière ou parapet de pierre d'un seul tenant, qui suit le bord et la pente,
+    seulement du côté du vide (le sol 1,2 m plus bas à 6 m, 2 m à 12 m), 18 m au moins, trous de moins de 10 m bouchés ; `vide` d'une voie ou de la zone :
+    "glissiere" | "parapet" | [{a, b, style}] ; au petit col : glissière à la montée, parapet dans la descente ; couleurs : `bords` de la feuille de style ;
+  - **piquets** blancs à bande noire tous les 25 m des deux côtés sans bord du vide, là où ça monte ou descend ; **bornes du col** blanches et jaunes
+    (« SOMMET », la distance, la pente moyenne des 250 m qui suivent ; tous les 250 m, tous les km au-delà de 2,5 km de montée), d'après le parcours ;
+  - pas de trait autour de ces repères (rien ne le demandait sur les images) ; à revoir avec Kiki.
+  - Mesures sur ce PC : 9 à 14 ms par image comme avant, chantier ~5 s ; tous les tests passent (test_budgets, une limite de temps, a échoué une fois avec toute la suite en même temps, passe seul) ; contrôle du style aux carrefours : une « tache » signalée
+    au m 762, c'est le parapet au loin (pas un défaut d'herbe). Planche avant / après : `riviere/outils/planches/bulle-lots12-avant-apres.jpg` (hors dépôt).
+  - Reste : la mesure courte sur le vélo, le tour de Kiki. Prochain : lot 3 (la vitesse).
