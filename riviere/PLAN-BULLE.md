@@ -10,6 +10,12 @@ Kiki colle dans une nouvelle conversation (dossier `sante-appli`) : « Bulle : l
 Claude relit ce fichier, puis `PLAN-MONDE.md` (au moins « Le budget », « Le monde aux règles du cycliste » et la fin) et `MONDE-DA.md`,
 propose le plan court du lot, **attend l'accord de Kiki**, et met à jour la partie « État » ci-dessous et `CLAUDE.md` à la fin.
 
+**Consigne permanente (12/12, Kiki) : à chaque reprise de session et avant chaque lot, relever les nouveautés de Codex** : lire
+`C:\Users\kikit\Documents\Codex\2026-12-07\new-chat-2\Bulle-Relais-Claude\ACTUALITES.md`, puis lancer `python nouveautes.py` **depuis ce dossier**
+(lecture seule, sans réseau : une ligne par livraison, `Retour-*` et `Visuels`, avec une empreinte). Comparer les empreintes à la colonne « Livraisons
+lues » de « Coordination avec Codex » ; lire seulement ce qui est nouveau ; noter dans cette rubrique les empreintes lues et les décisions.
+Rejouer ses outils sur une copie dans le scratchpad (jamais dans son dossier), sans `python -I` (imports locaux).
+
 Règles de chaque lot (celles de `PLAN-MONDE.md`) :
 - travail dans le worktree `.claude/worktrees/pathetico-monde` (branche `pathetico-monde`) ; rien dans `main` ni en ligne sans demander ;
 - mesurer sur le PC ; **une seule mesure courte sur la tablette du vélo à la fin du lot**, annoncée avec sa durée, en demandant d'abord
@@ -70,6 +76,15 @@ parcours, les tuiles visibles ; un lacet, une colline, une vallée cachent le re
 dans une vallée, longue au col) ; le lointain (au-delà de ~400 m) peint dans une bande d'image autour de soi, repeinte tous les
 ~500 m dans un moment creux (les « couronnes » de relief existent). Ensuite : la relecture du moteur par ChatGPT (dossier et
 question dans le compte rendu, partie « Une relecture par ChatGPT »).
+**Contrôle prêt (Codex, 12/12, `Retour-2026-12-12-Controles\`)** : `lot6.py` tire les positions à capturer (limites des tranches à
+−0,5, 0, +0,5 m et le milieu, lacets, raccords, pentes, bâti dense) ; plan **pilote** d'abord (petit col 84, bourg 73, quais 46 positions,
+609 images pour ref / témoin / essai), le plan complet (5 685 images) seulement si le pilote laisse un doute. Ordre : 1) commencer par
+343 et 343,5 sur le col pour vérifier les noms décimaux de `selle.py` (lot 4b) ; 2) **confirmer que la table est indexée par `S.s`,
+origine 0, pas de 10** (positions de `__aller(s)`, pas les distances du menu), sinon régénérer le plan ; 3) recalculer le plan sur le
+commit retenu (après 10a), un dossier de captures par circuit et par version (`comparaison.json` y est réécrit) ; ref et témoin =
+deux lancements table éteinte (`?visi=0`), essai = table seule allumée ; 4) `python lot6.py pilote/plan.json --comparer captures`
+(0 = sous les seuils, 1 = à regarder, 2 = série incomplète), `surgit.py` pour ce qui apparaît en roulant. Aucune conclusion de
+fluidité tirée des captures : la mesure reste un tour sur le vélo.
 
 **Lot 7, le fabricant de cols, les ponts, les tunnels** : on décrit un col (« 4 km à 7 %, 5 épingles, descente plus douce ») et le
 fabricant pose les voies, les `monts`, les talus, les repères du lot 1, puis passe les contrôles ; deux routes qui se croisent avec
@@ -87,6 +102,79 @@ lointaines, peint une fois dans le panorama. Avant : une image cible de ChatGPT 
 **Plus tard** : 10, les arbres en deux versions (3D de près, image plate du même arbre au-delà de ~40 m), puis les maisons d'un pays ;
 11, les autres cyclistes à ~1,3 ms chacun (version simple au loin, gestes une image sur deux ou trois) ; 12, les spectateurs du col en
 images plates à deux poses, les heures du jour, la météo.
+
+## Le relais de Codex (12/12) et le plan consolidé
+Codex (autre IA, en parallèle, à la demande de Kiki) a travaillé **hors dépôt**, sur une copie de `pathetico-monde` à **3b7d31a** (lots 1, 2,
+3, 5 faits ; lot 4 exclu). Son dossier : `C:\Users\kikit\Documents\Codex\2026-12-07\new-chat-2\Bulle-Relais-Claude\` (lire `00-LIRE-EN-PREMIER.md`).
+Missions : **A** contrôle des 6 tracés vélo, **B** comparateur d'images pour le lot 6, **C** placement des objets et règles de paysage,
+**D1-D9** direction artistique (végétation, sous-bois, berges, bâtiments, ferme, place, pont). **Kiki a validé sa direction artistique** :
+deux tons francs par matière, fin d'après-midi, ombres froides (feuillage : lumière olive, ombre vert bleuté), sauge, crème, ardoise ; trait
+noir sur le cycliste et son vélo seulement ; alterner bois, ouvertures et repères qu'on reconnaît au tour suivant ; jamais de placement régulier
+ni de village répété. Ses images D1-D9 ne sont que des liens ChatGPT (Claude ne peut pas les ouvrir) : **à enregistrer par Kiki dans
+`riviere/outils/planches/codex/`** (hors dépôt) avant le lot 10a ; ses fiches suffisent pour commencer.
+
+**Rejoué par Claude le 12/12 sur la version actuelle (3b7d31a + lot 4 pas encore commité)** : les 14 tests de Codex passent (A, B, C ; numpy,
+Pillow, scipy 1.18 et node présents ; lancer chaque script depuis son dossier, pas avec `python -I`) ; mission A : **résultats identiques** à
+son rapport ; mission C : mêmes 106 boîtes aux lettres en conflit. Le lot 4 ne change rien au tracé ni au décor.
+
+Tri de ses constats :
+| Constat | Verdict de Claude | Où |
+|---|---|---|
+| Deux Ponts : `bord_vide` « dans l'eau » (−31, −131), contrôle du moteur en échec | **vrai défaut des lots 1-2** (le bord du vide posé le long de l'eau ou d'un pont, qui a déjà son parapet) : à corriger dans la règle, pas dans le contrôle | lot 4b |
+| Petit col : `TOUR_VRAI` 1 662 m pour ~1 555 m roulés | **vrai, petit** : à vélo le décor avance au pas de `ALL0` (sans tricherie de pente) mais `VR`/`TOUR_VRAI` suivent `ALL` ; la distance comptée (`S.dist`) est juste, **le menu (distance, durée), l'élan et tout ce qui lit `vrai()` sont faux de ~7 % sur un col** ; corriger par des mètres vrais propres aux machines physiques, records gardés | lot 4b |
+| Raccords à 263, 346, 478 m (pas de 0,10 à 0,26 m) | à revoir en roulant (vitesse régulière ?) ; pas d'action sans à-coup vu | lot 4b, contrôle |
+| 106 boîtes aux lettres qui recoupent une clôture (bourg 10, quais 96) | **juste** ; faire sa règle C1 : réserver portail, accès, puis la boîte, découper la clôture avant ses segments | lot 4b |
+| `selle.py` nomme les images `int(s)` | à garder décimal (comparateur B) | lot 4b |
+| Interrupteur de visibilité seul + 3 séries ref/témoin/essai | **retenu** tel quel (`?visi=0`), comparateur `visibilite.py` | lot 6 |
+| Végétation D1-D5, lisières C2 | **retenu**, d'abord deux secteurs pilotes du petit col ; mais **par des règles** (repère isolé, clairières, fenêtres de vue, densité qui s'étale sur 8-20 m), jamais des arbres posés au mètre près | lot 10a |
+| Règles du Bourbonnais C3 (bocage, cultures, vergers, bois, rivière, ferme, hameau, bourg, crête), ordre C4 | **retenu** pour les générateurs ; c'est la réponse à la monotonie et aux villages qui se répètent | lot 10b |
+| Bâtiments D6, place D8, ferme D7 | retenu (niveau de simplification de la place D8) ; vaches et clients du café plus tard | lot 10b (vivants : 12) |
+| Pont du fanion D9 (dessous puis dessus) | **retenu** comme premier prototype du lot 7 : la verticalité | lot 7 |
+| Mesurer chaque variante 3 fois (A/B/C) sur le vélo, médiane et p95 | **en partie** : une mesure courte par lot reste la règle (vélo pas toujours libre, Kiki veut voir tôt) ; `velo-ecran/diag.py` (lot 4) pour comparer quand un choix en dépend | toutes |
+
+**Décision de Kiki (12/12)** : Claude prime ; ce sur quoi Claude n'est pas d'accord ne se fait pas (placements au mètre près, trois mesures
+par variante, vaches et clients du café avant le lot 12), en attendant un consensus ; compte rendu envoyé à Codex par Kiki, avec la demande
+de partager les images D1-D9 en fichiers.
+
+**Le plan consolidé (ordre conseillé)** : 4 (finir, commit, essai de Kiki) → **4b** (corrections du relais) → **10a** (végétation pilote du
+petit col, dans la DA validée : on voit tôt et on mesure le coût réel de la densité) → **6** (visibilité, qui paie la densité) → **9** (ciel et
+crêtes) → **7** (cols, ponts, tunnels : le pont du fanion d'abord) → **10b** (paysages et villages crédibles dans les générateurs) → 8, 11, 12.
+
+| Lot | Contenu | Après | Modèle | Réflexion | Codex en parallèle |
+|---|---|---|---|---|---|
+| 4b | `bord_vide` hors de l'eau et des ponts ; mètres vrais des machines physiques (menu, élan, `vrai()`) ; boîtes aux lettres à leur place (C1 : bourg m 2, 19, 34, 46, puis les quais) ; `selle.py` décimal ; raccords 263/346/478 vus en roulant ; **portes dégagées** (contrôle Codex du 12/12 : Deux Ponts, lampadaire 197 au pied à 0,60 m devant la porte de la maison en brique 5 ; d'abord le voir depuis la selle (45 m du parcours) et vérifier l'échelle, puis règle générique : un passage de 1,5 m × 1 m réservé devant chaque porte, 3,8 m pour une grange, **avant** de poser le mobilier, qui glisse sur le trottoir sinon) ; ferme `allier-kit` m 121 (à 12,7 m du tracé) : accès aux deux portes à regarder | 4 | Opus 5.5 | élevée | rejoue A, C et `douane.py` sur le commit du 4b |
+| 10a | Le chêne du pré (~200 m : fourche décentrée, 3 variantes stables de `allier_chene`, même arbre de près et de loin), la lisière (~430 m, vue sur le lacet du dessus), le sous-bois (300-430 m : arbres et ombres d'abord, détails au sol seulement s'ils se voient en roulant) ; tout en règles réutilisables | 4b | Opus 5.5 | élevée | images cibles en fichiers ; fiches platane, peuplier, saule |
+| 10b | Paysages et villages : règles C3 et ordre C4 dans les générateurs (parcelles et haies partagées, ferme avec cour et accès, hameau en groupes, bourg à front bâti et place, rivière par hauteur au-dessus de l'eau), bâtiments D6 au niveau de D8 ; un village jamais deux fois le même (lieu central et côté de l'ouverture tirés) ; **douane des paysages de Codex passée après chaque changement d'un générateur** (`paysages.py` puis `douane.py` : haies doublées, portes bouchées, fruitier dans un bois, ferme sans accès ; alertes, jamais bloquantes, à confirmer à l'image) ; fermes à revoir : Allier m 359, Deux Ponts m 432 et 939 (à plus de 50 m du tracé) ; garder l'identifiant de parcelle d'origine de chaque fruitier au précalcul (sans lui, un fruitier sorti de sa parcelle échappe au contrôle) | 7 | Opus 5.5 | très élevée | rejoue la douane sur chaque générateur modifié |
+
+## Coordination avec Codex (rubrique permanente)
+Règles : Codex ne touche **jamais** au dépôt ni aux worktrees ; il travaille sur une copie figée d'un commit nommé ici et rend ses résultats
+dans un nouveau sous-dossier daté de `Bulle-Relais-Claude\` (ex. `Retour-2026-12-13\`). Claude seul intègre, commit, mesure sur le vélo,
+publie. Aucun échange automatique : Kiki porte le message (« Codex, relis la coordination de PLAN-BULLE.md »). Codex relit cette rubrique à
+chaque reprise ; Claude la met à jour à chaque lot (date, commit, fichiers réservés, mesures, décision, prochaine mission).
+
+| Date | Commit de référence | État |
+|---|---|---|
+| 12/12 | 3b7d31a | Codex : missions A, B, C, D1-D9 **terminées** ; rejouées par Claude (mêmes résultats) ; triées ci-dessus |
+| 12/12 | 3b7d31a | **Consensus** (`Retour-2026-12-12\REPONSE-CLAUDE.md`) : Codex accepte les trois arbitrages et l'ordre des lots. Retenu pour le 10a : pas d'arbre « tous les N m » (cadence visible) ; **un « chêne de belvédère » au plus par circuit**, choisi au précalcul parmi les ouvertures en sortie de bois (emprise libre, pas de conflit avec la route ni de masque sur le lacet suivant ; classé par durée de visibilité depuis la selle, dégagement sur le ciel, distance au dernier repère ; graine du circuit ; zéro si aucun candidat), il remplace un arbre prévu, aucun calcul par image ; pas de format général de « lieu signature » avant un deuxième cas. Mesures : un tour par lot ; répétitions seulement pour une décision réversible au gain incertain, deux variantes en AB, BA, AB, médiane des retards affichés, version simple si les écarts changent de sens. Vivants au lot 12 (pose fixe d'abord) ; au 10b, pré fermé, portail relié, place pour la terrasse. Images D1-D9 : `importer_visuels.py` du même dossier copie les PNG des Téléchargements dans `Visuels\D1-D9\` (0/10 le 12/12 : pas encore téléchargées par Kiki) |
+| 12/12 | 3b7d31a | Codex : missions **2** (positions du lot 6, `lot6.py`, `visibilite.py` décimal) et **3** (douane des paysages, `paysages.py`, `douane.py`, `diagnostic.json`, schéma `Deux-Ponts.html`) **terminées** (`Retour-2026-12-12-Controles\`) ; 13 tests rejoués par Claude : OK. Constats rangés : lampadaire devant une porte et ferme `allier-kit` → 4b ; plan de captures → 6 ; douane et trois fermes lointaines → 10b. 334 haies, 270 seuils, 179 fruitiers contrôlés, pas d'autre alerte |
+| 12/12 | 3b7d31a | **Images D1-D9 reçues** (10 PNG, `Visuels\D1-D9\`), regardées par Claude et copiées hors dépôt dans `riviere/outils/planches/codex/` (ignoré par git) : aplats sans trait sur le décor, ombres franches, ciel et montagnes bleu-gris, route ardoise : cohérent avec la DA validée ; références des lots 10a (D1-D5), 10b (D6-D8), 7 (D9 : arche, pin penché, tunnel court, fanion) |
+
+**Livraisons lues** (empreintes de `nouveautes.py`) : `Retour-2026-12-12` cd3f5f8faa795cff (2 fichiers) ; `Retour-2026-12-12-Controles`
+b88d1c1528b5d560 (18 fichiers) ; `Visuels` 9961df8dbef5395c (10 fichiers).
+
+**En cours chez Claude** : le lot 4 (session « Bulle lot 4 », pas encore commité). **Fichiers réservés** (ne rien proposer qui les réécrive
+sans passer par Claude) : `riviere/jeu/jeu.js`, `jeu/parcours.js`, `jeu/vitesse.js`, `jeu/diag.js`, `moteur/zone_mailles.js`,
+`moteur_velo/rendu.js`, `contenu/montures/figurine.js`, `velo/jeu/coureur.js`, `velo-ecran/*` ; ensuite, pour le lot 4b :
+`moteur/zone_plan.js`, `moteur/piste.js`, `jeu/menu.js`, `outils/selle.py`.
+
+**Résultats des tests** : 12/12 sur la version actuelle : tests de Codex A, B, C OK ; contrôle moteur OK sauf `velo-deux-ponts` (lot 4b) ;
+dernière mesure sur le vélo : lot 3, 29 images/s à 30, 0,3 % en retard.
+
+**Prochaines missions possibles pour Codex** (indépendantes, sans fichier commun) :
+1. après le commit du lot 4b : rejouer A, C et `douane.py`, rapport daté, dire ce qui a disparu ou est apparu (le lampadaire 197 doit être parti) ;
+2. ~~positions du lot 6~~ et 3. ~~douane des paysages~~ : faites le 12/12 ;
+4. images cibles en fichiers pour le lot 9 (ciel et crêtes en aplats, dans le style du cycliste) et silhouettes platane, peuplier, saule à trois distances ;
+5. la géométrie du pont du fanion (D9) proposée en voies de zone (JSON, format de `outils/zones/`), pour la tester au lot 7.
 
 ## État
 - 12/12 : plan écrit avec Kiki ; aucun lot commencé. Prochain : lots 1 et 2.
