@@ -111,4 +111,4 @@ images plates à deux poses, les heures du jour, la météo.
   - **Premier avis de Kiki sur les images (12/12, sans rouler)** : les bornes beaucoup trop grosses, pas belles (à refaire : plus petites, plus fines) ;
     la glissière a l'air bien, à voir en jeu ; les parapets aussi, mais **beaucoup moins** qu'aujourd'hui ; les piquets : peut-être moins, ou seulement
     à certains endroits (virages, carrefours ? regarder comment c'est fait sur une vraie route de col) ; des détails, à reprendre plus tard.
-  - Reste : le tour de Kiki. Prochain : lot 5 la nuit du 12/12 (choix de Kiki : une longue tâche pendant qu'il dort ; le lot 4 attend la question à ChatGPT).
+  - Reste : le tour de Kiki. Proposé pour la nuit du 12/12 (Kiki veut une longue tâche pendant qu’il dort) : le lot 5 avant le lot 4, qui attend la question à ChatGPT.
