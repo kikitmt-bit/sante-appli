@@ -2,16 +2,17 @@
 <style>
 *{box-sizing:border-box}body{margin:0;color:#163a3a;background:#f8f6ec;font:15px system-ui}main{height:100dvh;display:grid;grid-template-rows:auto 1fr auto}header,footer,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{padding:16px 3vw;background:#faf9f1;justify-content:space-between}b{font:italic 900 29px Georgia;color:#b5402d}small{font-weight:700;letter-spacing:2px;font-size:11px}button,select{cursor:pointer;border:1px solid #bec9bd;background:transparent;padding:10px 14px;border-radius:22px;color:inherit;font:inherit;font-weight:600}button:hover,button[aria-pressed=true]{background:#19423f;color:white}#vue{position:relative;min-height:220px;background:linear-gradient(180deg,#e6ede1,#d4e1d4);overflow:hidden}canvas{position:absolute;inset:0;touch-action:none;cursor:grab}aside{pointer-events:none;position:absolute;left:3vw;top:22px}#titre{font:italic 700 clamp(21px,2.6vw,42px) Georgia;letter-spacing:-1px;margin:6px 0}#info{position:absolute;bottom:15px;left:3vw;pointer-events:none;font-size:13px}input{accent-color:#c04734;width:110px}footer{gap:16px}label{display:flex;align-items:center;gap:10px}#etat{color:#8e3927} @media(max-width:750px){header,footer{padding:9px;gap:7px}.line{gap:5px}button,select{padding:6px 9px;font-size:13px}aside{top:8px}#info{font-size:11px}small{font-size:9px}}
 #panneau{position:absolute;right:0;top:0;bottom:0;background:#faf9f1;width:min(320px,88%);overflow:auto;padding:0 16px 18px;box-shadow:-5px 0 24px #1233}#panneau .line{position:sticky;top:0;background:#faf9f1;padding:10px 0;justify-content:space-between}#panneau label{justify-content:space-between;margin:6px 0;font-size:13px}#panneau select{font-size:13px;padding:6px;width:57%}#panneau input{width:53px;accent-color:#b5402d}h3{font:italic 700 20px Georgia;margin:15px 0 8px}#perso{background:#b5402d;color:white}header,footer{padding:10px 2vw}button,select{font-size:14px;padding:8px 11px}aside{top:12px;left:2vw}#titre{font-size:clamp(18px,2.1vw,36px)}#info{font-size:12px;left:2vw}
-</style>
+#info{background:#f8f6ecd9;padding:5px 10px;border-radius:20px} </style>
 <main><header><div class="line"><b>Bulle</b><small>ATELIER DU CYCLISTE</small></div><div class="line"><button id="bd" aria-pressed="true">Deux tons</button><button id="compare">Avant / après</button><button id="solo" aria-pressed="true">Solo</button><button id="duo">Duo</button><button id="pause">Pause</button><button id="pas">Image suivante</button></div></header>
-<section id="vue"><aside><small>ÉTUDE 02 &nbsp; / &nbsp; SILHOUETTE</small><div id="titre"></div><div id="etat">Chargement…</div></aside><div id="info">Glisser pour tourner · Molette pour zoomer · Éclairage d’étude</div><div id="panneau" hidden><div class="line"><button id="reset">Réinitialiser</button><button id="fermer">Fermer ×</button></div><div id="choix"></div></div></section>
-<footer><div class="line"><button id="perso">Personnaliser</button><select id="profil" aria-label="Gabarit"><option value="fin">Grimpeur</option><option value="sport" selected>Sportif</option><option value="solide">Puissant</option><option value="initial">Origine</option></select><select id="style" aria-label="Tenue"></select><select id="angle" aria-label="Point de vue"><option>Trois quarts</option><option>Dos</option><option>Profil</option><option>Face</option><option>Taille</option><option>Compteur</option></select></div>
+<section id="vue"><aside><small>ÉTUDE 03 &nbsp; / &nbsp; PORTRAIT</small><div id="titre"></div><div id="etat">Chargement…</div></aside><div id="info">Glisser pour tourner · Molette pour zoomer</div><div id="panneau" hidden><div class="line"><button id="reset">Réinitialiser</button><button id="fermer">Fermer ×</button></div><div id="choix"></div></div></section>
+<footer><div class="line"><button id="perso">Personnaliser</button><select id="profil" aria-label="Gabarit"><option value="fin">Grimpeur</option><option value="sport" selected>Sportif</option><option value="solide">Puissant</option><option value="initial">Origine</option></select><select id="style" aria-label="Tenue"></select><select id="angle" aria-label="Point de vue"><option>Trois quarts</option><option>Dos</option><option>Profil</option><option>Face</option><option>Taille</option><option>Compteur</option><option>Portrait</option><option>Mollets</option></select></div>
 <div class="line"><button id="debout">Danseuse</button><label><input id="rpm" aria-label="Cadence" type="range" min="35" max="120" value="78"><span id="val">78 tr/min</span></label></div></footer></main>
 <script>window.onerror=m=>document.getElementById("etat").textContent=m</script>
 <!-- LIBS -->
 <script>
 const $=id=>document.getElementById(id);
 const styles=[
+ ["Sans casque",{tete:"aucun",lunettes:"aucune",coiffure:"meche",iris:"#437786",motif:"echarpe",couleurs:["#CB392B","#FFF5DD","#26303C"]},{}],
  ["Rouge de course",{motif:"echarpe",couleurs:["#CB392B","#FFF5DD","#26303C"],bas_couleurs:["#202B37","#CB392B"]},{}],
  ["Ardoise et sauge",{motif:"bandes",couleurs:["#30465A","#A6C6AC","#F3E9CE"],tete:"aero",tete_couleur:"#30465A",chaussettes:"hautes"},{roues:"rayons",couleurs:{...VeloPop.FICHE_DEFAUT.couleurs,cadre:"#468278",guidoline:"#27303B"}}],
  ["Aloha",{haut:"hawai",bas:"short",tete:"casquette",couleurs:["#177870","#FADD8D","#FF9C65"],lunettes:"rondes"},{cadre:"ville",guidon:"plat",roues:"rayons",extras:["panier","sonnette"]}],
@@ -42,7 +43,7 @@ function eclairage(g){
      #ifdef DOUBLE_SIDED
         if(!gl_FrontFacing) directBD = vLightBack;
      #endif
-     vec3 teinte = mix(vec3(.63,.71,.83),vec3(1.,.98,.91),step(.12,directBD.r));
+     vec3 teinte = mix(vec3(.63,.71,.83),vec3(1.,.98,.91),smoothstep(.082,.158,directBD.r));
      gl_FragColor = vec4(mix(outgoingLight,diffuseColor.rgb * teinte,etudeBD),diffuseColor.a);
     `);
   };
@@ -66,7 +67,7 @@ function options(){
  function champ(nom,type,objet,cle,choix){
   const l=document.createElement("label"),c=document.createElement(type==="select"?"select":"input");
   l.append(nom,c);zone.append(l);
-  if(type==="select")for(const [v,t] of Object.entries(choix))c.add(new Option(t,v));else c.type=type;
+  if(type==="select")for(const [v,t] of Object.entries(choix))c.add(new Option(cle==="yeux"&&v==="ovales"?"Regard sportif":t,v));else c.type=type;
   if(type==="checkbox")c.checked=objet.extras.includes(cle);
   else c.value=objet[cle];
   c.onchange=()=>{
@@ -110,7 +111,7 @@ async function monter(){
  $("etat").textContent="Assemblage…";
  try{
   const principal={...personne,profilBD:$("profil").value};
-  const ami=styles[+$("style").value===1?0:1];
+  const ami=styles[+$("style").value===2?1:2];
   const autre=compare?[{...personne,profilBD:"initial"},cycle]:[{...ami[1],profilBD:"fin"},ami[2]];
   const paire=await Promise.all([fab(principal,cycle),fab(...autre)]);
   if(id!==revision){paire.forEach(liberer);return}
@@ -123,7 +124,8 @@ function ranger(){
  if(!acteurs.length)return;
  const [a,b]=acteurs;
  const direction=Math.cos(az)>0?1:-1;
- a.g.visible=true;a.g.position.x=dual?direction*.54:0;b.g.visible=dual;b.g.position.x=-direction*.54;
+ a.g.visible=true;const demi=$("angle").selectedIndex===6?.293:.54;
+ a.g.position.x=dual?direction*demi:0;b.g.visible=dual;b.g.position.x=-direction*demi;
  $("titre").textContent=compare?"Origine  /  Étude":$("profil").selectedOptions[0].textContent;
  $("etat").textContent=compare?"Même équipement · même cadence":dual?"Partenaire à 96 tr/min":"";
  for(const [id,on] of [["duo",dual&&!compare],["solo",!dual],["compare",compare]])$(id).setAttribute("aria-pressed",on);
@@ -136,7 +138,8 @@ function mode(nombre){
  const avant=compare;
  if(nombre===2&&$("profil").value==="initial")$("profil").value="sport";
  compare=nombre===2;dual=nombre!==0;
- if(dual){$("angle").selectedIndex=1;az=compare?Math.PI:2.76;el=.13;zoom=1}
+ if(dual&&$("angle").selectedIndex===6){az=0;el=-.12;zoom=1}
+ if(dual&&$("angle").selectedIndex!==6){$("angle").selectedIndex=1;az=compare?Math.PI:2.76;el=.13;zoom=1}
  if(avant!==compare||compare)monter();else ranger();
 }
 $("solo").onclick=()=>mode(0);$("duo").onclick=()=>mode(1);$("compare").onclick=()=>mode(2);
@@ -144,7 +147,7 @@ $("rpm").oninput=()=>$("val").textContent=$("rpm").value+" tr/min";
 $("debout").onclick=()=>{danse=!danse;$("debout").setAttribute("aria-pressed",danse)};
 function figer(v){stop=v;$("pause").textContent=stop?"Reprendre":"Pause"}
 $("pause").onclick=()=>figer(!stop);$("pas").onclick=()=>{figer(true);anim(1/30)};
-$("angle").onchange=()=>{const i=$("angle").selectedIndex;az=[2.24,Math.PI,Math.PI/2,0,2.4,2.8][i];el=[.14,.18,.06,.12,.08,.8][i];zoom=1;if(i>=4||i===2)$("solo").click();else ranger()};
+$("angle").onchange=()=>{const i=$("angle").selectedIndex;az=[2.24,Math.PI,Math.PI/2,0,2.4,2.8,.5,2.45][i];el=[.14,.18,.06,.12,.08,.8,-.12,.01][i];zoom=1;if(i===4||i===5||i===7||i===2)$("solo").click();else ranger()};
 vue.onpointerdown=e=>{depart=[e.clientX,e.clientY,az,el];vue.setPointerCapture(e.pointerId)};
 vue.onpointermove=e=>{if(depart){az=depart[2]-(e.clientX-depart[0])*.009;el=Math.max(-.35,Math.min(1.48,depart[3]+(e.clientY-depart[1])*.007))}};
 vue.onpointerup=vue.onpointercancel=()=>depart=null;
@@ -182,12 +185,21 @@ if(location.hash==="#duo"){dual=true;az=2.76}
 let t=0;
 function frame(now){
  if(!stop)anim(Math.max(.001,Math.min(.05,(now-t)/1000)));t=now;
- const i=$("angle").selectedIndex, cible=i===5?[0,1.0,.55]:i===4?[0,1.03,-.12]:[0,.82,.08];
- const d=zoom*(i===5?.96:i===4?1.32:Math.max(dual?4.8:4.18,(dual?6.4:4.35)/cam.aspect));
+ const i=$("angle").selectedIndex, cible=i===7?[0,.51,-.07]:i===5?[0,1.0,.55]:i===4?[0,1.03,-.12]:[0,.82,.08];
+ soleil.position.set(3,5,i===6?5:-2);
+ if(i===6&&acteurs.length){
+   const centre=new THREE.Vector3();
+   for(const {e,g} of acteurs)if(g.visible){
+    g.updateMatrixWorld(true);
+    centre.add(new THREE.Vector3(0,.098,.006).applyMatrix4(e.os.head.matrixWorld));
+   }
+   centre.multiplyScalar(dual?.5:1).toArray(cible);
+ }
+ const d=zoom*(i===6?(dual?Math.max(1.38,2.25/cam.aspect):1.03):i===7?1.82:i===5?.96:i===4?1.32:Math.max(dual?4.8:4.18,(dual?6.4:4.35)/cam.aspect));
  cam.position.set(cible[0]+d*Math.sin(az)*Math.cos(el),cible[1]+d*Math.sin(el),cible[2]+d*Math.cos(az)*Math.cos(el));cam.lookAt(...cible);
  dessinerEtude();requestAnimationFrame(frame);
 }
 (async()=>{
- await charger();requestAnimationFrame(frame);
+ $("angle").selectedIndex=6;$("angle").onchange();await charger();requestAnimationFrame(frame);
 })().catch(err=>$("etat").textContent=err.message);
 </script></html>
