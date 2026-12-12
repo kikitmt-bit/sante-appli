@@ -1377,6 +1377,96 @@ elle-même, et livré tout fait :
 - piège des mesures : Git Bash change `/dist/monde/` en `C:/Program Files/Git/dist/monde/` (`MSYS_NO_PATHCONV=1`) ; `cdp.py` remet le tunnel
   vers la porte du PC de `PORT_PC` (8780 par défaut) : la donner à chaque appel quand le serveur d'essai tourne ailleurs.
 
+### Ce que coûte une image de Bulle sur le vélo, et le banc pour le mesurer (12/12, Bulle lot 4)
+**Le chemin réel d'une image** (lu dans la page sur le vélo, `?monde=bd`) : lumière cuite (`CUIT`), ni contour, ni étalonnage, ni héros à part, ni passe
+d'après (`CONTOUR`, `ETAL`, `NET.actif`, `cible`, `cible2` : faux ou vides) ; WebGL 2 sans alpha, sans anticrénelage, avec profondeur et pochoir.
+`dessiner()` dessine directement à l'écran : effacer, le monde (il écrit le pochoir), le ciel seulement là où rien n'est dessiné (`CIEL_APRES`), les
+traits de vitesse. Aucune image intermédiaire, aucune copie, aucune relecture de la profondeur : POST, FXAA, netteté, LUT, héros net sont ceux de
+l'ancien Pathetico et ne tournent pas dans Bulle. Le Chrome du vélo n'a pas de chronomètre de carte graphique (`EXT_disjoint_timer_query` absent) :
+on lit `/proc/mali/utilization` et la fréquence (`/proc/gpufreq/gpufreq_var_dump`), ramenées à « ms par image à 800 MHz ».
+
+**Les « 13,5 ms fixes » de la phase 0b n'existent pas dans Bulle.** Mesuré sur le vélo (petit col, course de 200 à 600 m à 36 km/h, plafond 30,
+écran à 47-48 °C ; *mesure directe* sauf mention) :
+- **le processeur** : ~14 ms par image, en même temps que la carte graphique (jamais à additionner) : la logique du jeu ~4,5 ms, dont **le coureur
+  ~4 ms** (coureur figé : 5 → 0,6 ms), le dessin ~9 ms (three.js prépare chaque dessin : ~5 ms pour ~140 dessins, soit ~32 µs chacun ; le tri de la
+  scène 2,4 ms pour 637 nœuds dont 480 maillages ; la mise à jour des positions 1,2 ms), le HUD 0,1 ms ;
+- **la carte graphique** : ~20 ms par image à 800 MHz, dont **~3,5 ms quoi qu'on dessine** (écran seulement effacé : la composition de Chrome et
+  l'effacement ; *estimation* : on ne peut pas séparer les deux sans chronomètre) ; en 1280 × 720 : 14,4 ms ; à 60 images/s elle est pleine
+  (90-92 %, 49,5 à 51 images/s) : **c'est elle qui limite** ;
+- **les marges à 30 images/s** (du lest ajouté jusqu'à ce que ça décroche, `__diag.marge`) : processeur **+16 ms** par image (+18 : 2,3 % en
+  retard) ; carte graphique : **une passe plein écran de plus (~2,7 ms) tient, deux font 3,5 % d'images montrées en retard, trois 22 %** ;
+  **+720 dessins** tiennent (+780 : 2,3 % en retard). La richesse se paie en pixels d'abord, puis en dessins ; le processeur a de la place ;
+- **ce que la page ne voit pas** : la page comptait 29,1 images/s parfaitement espacées de 34,4 ms, mais à l'écran (SurfaceFlinger) **~20 % des
+  images arrivaient une trame trop tard** (montrées après 3 trames, la suivante après 1 : une petite saccade, même nombre d'images par seconde).
+  Elles étaient prêtes ~2 ms après l'heure limite de l'écran (colonne « prête » de SurfaceFlinger) ; **chaque changement du HUD retarde l'image**
+  (Chrome remet en page et retrame le texte avant de composer) : HUD figé ou caché → 3 à 7 % seulement. Le mécanisme exact dans Chrome est une
+  *hypothèse* ; l'effet du HUD est mesuré.
+
+**Ce qui a été changé (Bulle seulement, chaque point réversible par l'adresse)** :
+- **le HUD réécrit seulement quand il change** (`texte()` de jeu.js : rien n'est écrit si le texte est le même), 4 fois par seconde au lieu de 10
+  (`HUD_MS` 240 ms, `?hud_ms=95` comme avant), **le profil redessiné seulement si un point a bougé** (`PROFIL.cle` de parcours.js) : cœurs −2,5 points,
+  images en retard à l'écran 19,5 → 12 % ;
+- **les os paresseux du coureur** (`velo/jeu/coureur.js` : `frais`, `perimer`, `ecrire` ; une place dans le monde n'est recalculée que quand on la lit ;
+  `?os_paresseux=0` comme avant) : 5 305 calculs de matrices par pose → ~680 ; **au bit près** (`riviere/outils/coureur_paresseux.js`, 600 images,
+  108 pièces, 0 écart, sur le PC et sur le vélo) ; le coureur 4,8 → 4,1 ms par image sur le vélo (logique 5,1 → 4,4 ms) ;
+- **le dessin d'abord** (`RENDU_TOT` de jeu.js, `?rendu_tot=0` comme avant) : l'image de l'état calculé au tour d'avant part tout de suite à la carte
+  graphique, la logique du tour suivant se calcule pendant qu'elle dessine (une image de décalage, ~34 ms, invisible à vélo) : retard 12 → 9,5 % ;
+- **le HUD entre deux images** (`HUD_ENTRE`, `ENTRE`, `plusTard()` de jeu.js, `?hud_entre=0` comme avant) : à 30 images/s sur un écran à 58 Hz, une
+  trame sur deux le jeu ne dessine pas ; le HUD (et l'altitude, et le compteur d'images/s) s'y écrit, l'image 3D n'a plus rien à attendre ; sans trame
+  libre récente (écran à 30 Hz, machine qui peine, PC à 60), il s'écrit dans l'image comme avant. Avec le dessin d'abord : **3 à 4 % d'images en
+  retard à l'écran, autant qu'avec le HUD caché** ; coût : +1,5 point de cœurs et +0,4 ms de carte graphique (Chrome compose une fois de plus) ;
+  l'altitude et le compteur d'images/s attendent le tour du HUD (`HUD_GROUPER`, `?hud_grouper=0` : à chaque trame libre) : une composition de plus
+  par tour de HUD au lieu de deux (mesuré : cœurs −0,6 point, 1,5 à 3,3 % en retard contre 3,1 à 5,3 %) ;
+- **la finesse de secours** (`regler` de jeu.js, `tailleImage` de rendu.js) : dans Bulle, un seul cran, 1080 → 900 lignes, si les images/s restent
+  sous ~26 pendant 3 s ; jamais la brume ; essayée sur le PC (simulation), jamais déclenchée sur le vélo pendant les mesures.
+
+**Validation** (banc d'un tour, `velo-ecran/valider.sh`, plafond 30, trois tours de chaque côté en alternance, à froid puis à chaud, carte graphique
+à 800 MHz tout le temps, écran à 47-54 °C pendant les tours ; *mesure directe*) :
+
+| | images/s | en retard (page) | **en retard (écran)** |
+|---|---|---|---|
+| avant, froid / chaud / froid | 29,0 / 29,1 / 29,0 | 0,3 / 0,2 / 0,2 % | **19,0 / 19,5 / 17,0 %** |
+| après, froid / chaud / froid | 29,1 / 29,1 / 29,1 | 0,1 / 0,1 / 0,1 % | **2,8 / 2,4 / 2,7 %** |
+
+**Un blocage d'avant le lot 4, repéré en route** : la première fois qu'on passe au mètre ~285 du petit col, l'écran se fige 0,3 à 0,45 s (17 à 27
+trames) au moment où l'annonce « SOMMET À 500 m » apparaît (`velo-ecran/ecran.py` placé sur le parcours) ; aussi dans l'ancienne version et sans
+le niveau cuit ; rien sans les annonces ; la même annonce lancée à la main, au même endroit, en roulant, ne bloque jamais. La page, elle, ne voit
+aucune image lente : c'est Chrome ou le pilote. Préparer les shaders dans le vrai écran au chargement n'y change rien. Cause pas trouvée (*hypothèse* :
+le premier tramage du grand texte à contour, en même temps que la première vue de cet endroit) ; à reprendre (par exemple l'annonce dessinée une
+fois d'avance, ou dans le monde 3D).
+
+**Essayé, refusé** : `desynchronized` (aucun effet sur l'écran), contexte avec alpha (+4,5 ms de carte graphique), HUD à 10 fois par seconde avec
+écriture seulement si changé (pas mieux qu'à 4), fantôme invisible retiré de la scène (rien de mesurable). **Pistes, pas faites** (rien ne presse :
+le processeur a 16 ms de marge) : moins de nœuds et de maillages dans la scène (le tri et la mise à jour des positions parcourent tout, fantôme
+invisible compris), moins de dessins par objet ; l'écrasement des pneus recalcule 2 × 1 848 sommets par image.
+
+**Les outils** (rejouables pendant toute la fabrication du jeu ; résultats hors dépôt dans `riviere/outils/planches/diag/`) :
+- `riviere/jeu/diag.js`, seulement avec `?diag=1` (`?diag=marques` : en plus des repères `performance.mark/measure` lisibles dans une trace) :
+  chronos par image (logique, dessin, HUD) ; une course à vitesse fixe sur un bout du circuit (`__diag.course(s0, longueur, m/s)` : le même chemin
+  de caméra pour chaque variante) ; des variantes une par une (`__diag.v({...})` : `hud` figé/caché/plat, `profil` figé/caché, `traits: false`,
+  `ciel: false`, `coureur` caché/figé, `fantome: "detache"`, `dessin` vide/sans, `ips`, `finesse: [l, h]`) ; du lest pour la marge (`lest_cpu` ms de
+  calcul, `lest_px` passes plein écran, `lest_dessins` dessins de plus) ; `__diag.mesurer(s)`, `__diag.marge(sorte, pas, max)`. Les variantes qui
+  changent l'image ne servent qu'au diagnostic ; jamais de `readPixels` ni de `gl.finish` dans la boucle ;
+- `velo-ecran/diag.py` (sur le PC) : ouvre la page, lance la course, mesure chaque variante avec la carte graphique, les quatre cœurs, la
+  température et **ce que l'écran a montré** (SurfaceFlinger) ; `--marge cpu|px|dessins pas max`, `--repete N`, `--sortie fichier.json` ;
+  `velo-ecran/diag_bilan.py fichiers…` résume (« en retard » = les images du jeu montrées au moins une trame trop tard) ;
+- `velo-ecran/ecran.py N` : ce que l'écran a montré pendant N secondes, sur n'importe quelle page (le vrai jeu compris : rien n'est touché) :
+  écarts en trames, images en retard, et les « trous » (5 trames ou plus) avec leur moment ;
+- `velo-ecran/valider.sh nom adresse [chaud]` : le banc d'un tour (`banc.sh`, plafond 30) ; à froid, il gare l'onglet et attend 42 °C d'abord ;
+  les sondes (écran, fréquences, température) partent quand la page dit que le tour roule (`BANC.t`) ; une ligne dans `valider.jsonl` ;
+- `velo-ecran/profil_arbre.py N [fonctions]` : le profil du processeur en temps compris (une fonction avec ce qu'elle appelle) ;
+- `velo-ecran/trace_bilan.py trace.json` : le temps de chaque fil de Chrome dans une trace (`python velo-ecran/cdp.py trace 6 trace.json`,
+  catégories : `CATS=...`) ;
+- `riviere/outils/coureur_paresseux.js` : le contrôle au bit près des os du coureur (`python velo-ecran/cdp.py fichier
+  riviere/outils/coureur_paresseux.js "__coureurParesseux(600)"`).
+
+Pièges : `MSYS_NO_PATHCONV=1` et `PORT_PC` ; un onglet de test qui roule empêche l'écran de refroidir (`ouvrir.sh` et `banc.sh` le garent tout
+seuls) ; ne jamais modifier un script `.sh` pendant qu'il tourne (sh le lit au fur et à mesure) ; `velo/jeu/*.js` est servi tel quel par le serveur
+d'essai : le modifier pendant une mesure la fausse ; le processeur monte en fréquence quand on le charge (le temps du jeu « à vide » paraît plus
+long) ; la carte graphique baisse sa fréquence quand elle a peu à faire (son occupation seule trompe : toujours ramener à 800 MHz) ; une mesure
+sur un bout du parcours n'en vaut pas un autre (jusqu'à 3 fois plus d'images en retard d'un endroit à l'autre) : comparer au même endroit, en
+alternant (A B C, puis A B C).
+
 ## Les faces superposées (7/12, plan Pathetico, lot 1)
 Deux faces d'un même objet dans le même plan se battent à l'écran : c'est ce qui faisait scintiller volets, balcons, vitres et
 carrosseries en roulant. `Forme` les règle à la construction (`ranger`, appelé par `quad`, `poly`, `tri` et les côtés de `cyl`) :

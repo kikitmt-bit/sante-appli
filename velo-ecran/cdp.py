@@ -98,6 +98,8 @@ async def evaluer(c, js):
 
 async def tracer(c, secondes, sortie):
     cats = ["toplevel", "gpu", "viz", "cc", "blink", "v8.execute", "disabled-by-default-devtools.timeline", "disabled-by-default-gpu.service", "benchmark", "rail"]
+    if os.environ.get("CATS"):   # (12/12, Bulle lot 4) d'autres catégories : CATS="toplevel,viz,gpu,disabled-by-default-viz.overlays" (moins de surcoût que devtools.timeline)
+        cats = os.environ["CATS"].split(",")
     await c.envoyer("Tracing.start", traceConfig={"includedCategories": cats, "recordMode": "recordAsMuchAsPossible"}, transferMode="ReportEvents")
     await asyncio.sleep(secondes)
     await c.envoyer("Tracing.end")

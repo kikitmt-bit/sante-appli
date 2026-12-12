@@ -14,6 +14,8 @@ if [ "$1" = "--garer" ]; then   # une page fixe au premier plan (rien ne dessine
 temp() { $A -s $V shell cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null | tr -d '\r'; }
 frais() { for i in $(seq 1 150); do t=$(temp); case "$t" in ''|*[!0-9]*) ;; *) [ "$t" -lt 42000 ] && return 0;; esac; sleep 10; done   # (2/12) 25 min au plus ; une température vide (adb muet) ne compte pas
   echo "l'écran du vélo n'est pas descendu sous 42 °C en 25 min (dernière lecture : '${t}') : adb répond-il ? (adb connect $V)"; exit 1; }
+# (12/12, Bulle lot 4) un onglet de test qui roule encore empêche l'écran de refroidir : on le gare d'abord (page fixe, anciens onglets fermés)
+[ "$(temp)" -ge 42000 ] 2>/dev/null && { $A -s $V shell am start -a android.intent.action.VIEW -d "'http://localhost:8780/mesures.js'" com.android.chrome > /dev/null; sleep 3; python "$ICI/cdp.py" fermer dernier > /dev/null; }
 frais
 case "$1" in /*) URL="http://localhost:8780$1";; *) URL="http://localhost:8780/?$1";; esac   # (2/12) une adresse qui commence par / : une autre page (le vestiaire : /velo/vestiaire/?…)
 $A -s $V shell am start -a android.intent.action.VIEW -d "'$URL'" com.android.chrome > /dev/null; sleep 3

@@ -2,7 +2,8 @@
    peuvent changer le monde (?talus=0, ?nu…). Celles qui ne touchent qu'au jeu, au réseau ou à la mesure n'y sont pas : le vélo de Kiki ouvre la page
    avec ?cable=1&menu_perso=1, le PC la prépare sans (outils/preparer_sols.cjs). Une option oubliée ici : le fichier n'est pas trouvé et le vélo calcule. */
 const OPTIONS_SANS_MONDE = ["cable", "faux_cable", "faux_trainer", "faux_pente", "test_velo", "menu_perso", "leger", "ips", "veille", "perf", "s", "fige", "auto",
-  "banc", "essais", "eco", "lut", "nettete", "net", "compact", "ordre", "delai_velo", "coureur", "tenue", "habits", "velo", "son", "aa", "regard", "cuit_niveau"];
+  "banc", "essais", "eco", "lut", "nettete", "net", "compact", "ordre", "delai_velo", "coureur", "tenue", "habits", "velo", "son", "aa", "regard", "cuit_niveau",
+  "diag", "traits", "vibre", "son_velo", "vitesse_essai", "gl_alpha", "gl_desync", "os_paresseux", "hud_ms", "rendu_tot", "hud_entre", "hud_grouper"];   /* (Bulle, lot 4) le banc du coût fixe (jeu/diag.js) et les réglages du lot 3 ne changent pas le monde */
 async function cleSolZone() {
   const options = [...PARAMS.entries()].filter(([k]) => !OPTIONS_SANS_MONDE.includes(k)).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1);
   const recette = JSON.stringify(["cuit2", VERSION_MAILLES, NIVEAU, BIOME, typeof LIEUX !== "undefined" ? LIEUX : null, LEGER, SOLS.herbe.c, options].concat(MONDE_BD ? ["bd", styleMonde()] : []));

@@ -58,7 +58,9 @@ Ce qu'on en tire :
 - **le cycliste est le morceau le plus cher** : 1,2 ms de carte graphique à lui seul (22 dessins, un squelette qui plie ses 24 000
   triangles à chaque image), autant que tout le décor, **et 1,9 ms de processeur pour ses gestes** (pédalage, mains, corps : mesuré sur
   le vélo, `avancer` passe de 2,2 ms avec 1 cycliste à 7,9 ms avec 4). Un cycliste complet = **~3 ms par image** ;
-- le reste d'une image (l'étalonnage plein écran, Chrome, le jeu) : ~13,5 ms, fixe ;
+- le reste d'une image (l'étalonnage plein écran, Chrome, le jeu) : ~13,5 ms, fixe ; **revu au lot 4 de Bulle (12/12, `riviere/MOTEUR.md`, « Ce que coûte une image
+  de Bulle ») : dans Bulle, ce « fixe » n'existe pas** (ni étalonnage ni passe d'après) ; le processeur (~14 ms par image) travaille en même temps
+  que la carte graphique (~20 ms à 800 MHz, dont ~3,5 ms quoi qu'on dessine : la composition de Chrome) ;
 - **la finesse coûte peu** : un monde en 1280 × 720 au lieu de 1920 × 1080 ne gagne pas de temps mesurable sur le dessin du monde, et ~2 ms
   sur l'image entière. **On garde la pleine finesse** (la netteté d'abord, règle de Kiki) ; la richesse se paie en dessins, pas en pixels.
 - le chargement de la scène d'essai sur le vélo : 17 s, dont 5,1 s pour les nuages.
@@ -68,6 +70,10 @@ Ce qu'on en tire :
 image sans plafond, écran à 56 °C).
 
 ## Le budget
+**Mis à jour au lot 4 de Bulle (12/12, mesuré sur le vélo au petit col, plafond 30)** : la carte graphique limite (pleine à 60 images/s) ;
+marges à 30 images/s : **une passe plein écran de plus (~2,7 ms de carte graphique) tient, deux non** (3,5 % d'images montrées en retard) ;
+**+720 dessins** tiennent ; le processeur a **+16 ms** de marge. Le modèle ci-dessous (en temps d'image sans plafond) reste une bonne
+règle pour comparer deux décors entre eux ; la vraie limite se mesure avec `velo-ecran/diag.py --marge`.
 Une image du vélo = **13,5 ms fixes + 0,7 ms de fond + 0,02 ms par dessin du décor + ~2,9 ms par cycliste complet**. À 30 images/s, une
 image a 33,3 ms ; **le budget est de 25 ms écran frais**, pour encaisser la chaleur (vers 55 °C la carte graphique passe de 800 à 560 MHz)
 et une image plus lourde que les autres. Concrètement :

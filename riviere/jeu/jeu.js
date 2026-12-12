@@ -37,20 +37,23 @@ function passerLaLigne() {
   sonTinte(mieux && S.mode === "vraie" ? [660, 880, 1320] : [660, 880]);
 }
 
+/* (12/12, Bulle lot 4) le HUD n'écrit un chiffre que s'il a changé : récrire le même texte refait quand même le style, la mise en page, la
+   peinture et le tramage du bloc (mesuré sur le vélo : ~3 % des quatre cœurs pour un HUD figé) ; et sur l'écran léger, 4 fois par seconde */
+function texte(id, v) { const e = $(id), s = String(v); if (e.textContent !== s) e.textContent = s; }
 function hud() {
-  $("vTemps").textContent = fmt(S.t); $("vCad").textContent = Math.round(cadence()); { const c = cadence(), e = $("vCad").style, coul = JAMBES.actif && c > 5 ? (c >= 60 && c <= 90 ? "#78E890" : c < 50 ? "#F8A048" : "") : ""; if ($("vCad").dataset.c !== coul) { $("vCad").dataset.c = coul; e.color = coul; } }   // (30/11) à vélo : la cadence en vert entre 60 et 90 (Kiki pédale à 60-70), orange sous 50
-  $("vVit").textContent = MACHINE.affiche === "kmh" ? (S.vL * 3.6).toFixed(1) : S.vL > .6 ? fmt(500 / S.vL) : "-:--";
-  $("vDist").textContent = Math.round(S.dist); if (MACHINE.pas) $("vPas").textContent = S.nb * MACHINE.pas; $("vCoeur").textContent = MONTRE.h && performance.now() - MONTRE.vu < 15000 ? MONTRE.h : "--"; majCarte();
+  texte("vTemps", fmt(S.t)); texte("vCad", Math.round(cadence())); { const c = cadence(), e = $("vCad").style, coul = JAMBES.actif && c > 5 ? (c >= 60 && c <= 90 ? "#78E890" : c < 50 ? "#F8A048" : "") : ""; if ($("vCad").dataset.c !== coul) { $("vCad").dataset.c = coul; e.color = coul; } }   // (30/11) à vélo : la cadence en vert entre 60 et 90 (Kiki pédale à 60-70), orange sous 50
+  texte("vVit", MACHINE.affiche === "kmh" ? (S.vL * 3.6).toFixed(1) : S.vL > .6 ? fmt(500 / S.vL) : "-:--");
+  texte("vDist", Math.round(S.dist)); if (MACHINE.pas) texte("vPas", S.nb * MACHINE.pas); texte("vCoeur", MONTRE.h && performance.now() - MONTRE.vu < 15000 ? MONTRE.h : "--"); majCarte();
   const titre = pieceEn(S.s).titre; if ($("vLieu").textContent !== titre) $("vLieu").textContent = titre;
   const watts = BT.appareil && BT.puissance !== null && performance.now() - BT.vu < 4000 ? BT.puissance : MACHINE.physique && S.auto && S.mode === "essai" ? 150 : null;
-  if (($("hWatts").hidden = watts === null) === false) $("vWatts").textContent = Math.round(watts);
+  { const hw = $("hWatts"), cache = watts === null; if (hw.hidden !== cache) hw.hidden = cache; if (!cache) texte("vWatts", Math.round(watts)); }
   majVitesses();
-  $("vSeg").textContent = texteSegment() || classement(); majProfil();
-  if (!BOUCLE) { const n = S.tours.length; $("vTour").textContent = "Parcours " + (n + 1) + "  " + chrono(Math.max(0, S.t - S.tourT0)); $("vTours").textContent = (n ? "Dernier " + chrono(S.tours[n - 1]) : "") + (record ? (n ? " · " : "") + "Record " + chrono(record) : ""); }
+  texte("vSeg", texteSegment() || classement()); majProfil();
+  if (!BOUCLE) { const n = S.tours.length; texte("vTour", "Parcours " + (n + 1) + "  " + chrono(Math.max(0, S.t - S.tourT0))); texte("vTours", (n ? "Dernier " + chrono(S.tours[n - 1]) : "") + (record ? (n ? " · " : "") + "Record " + chrono(record) : "")); }
   if (BOUCLE) {
     const n = S.tours.length;
-    $("vTour").textContent = S.tour ? "Tour " + S.tour + "  " + chrono(S.t - S.tourT0) : "Élan · " + Math.max(0, Math.round((TOUR_VRAI - vrai(S.s)) / MACHINE.allure)) + " m";
-    $("vTours").textContent = (n ? "Dernier " + chrono(S.tours[n - 1]) : "") + (record ? (n ? " · " : "") + "Record " + chrono(record) : "");
+    texte("vTour", S.tour ? "Tour " + S.tour + "  " + chrono(S.t - S.tourT0) : "Élan · " + Math.max(0, Math.round((TOUR_VRAI - vrai(S.s)) / MACHINE.allure)) + " m");
+    texte("vTours", (n ? "Dernier " + chrono(S.tours[n - 1]) : "") + (record ? (n ? " · " : "") + "Record " + chrono(record) : ""));
   }
 }
 
@@ -78,11 +81,28 @@ function regler(ips) {   // une fois par seconde
   if (q.bas >= (LEGER ? 3 : 2) && !q.gel && (manque || autres < 6)) {
     let nom = manque || (autres % 2 ? "vue" : "finesse");
     if (!manque) { if (nom === "vue" && VISION.b1 <= 220) nom = "finesse"; if (nom === "finesse" && HAUT <= 380) nom = VISION.b1 > 220 ? "vue" : null; }
+    if (typeof CUIT !== "undefined" && CUIT.actif && !manque) nom = q.crans.includes("finesse") ? null : "finesse";   /* (12/12, Bulle lot 4) la lumière cuite : seulement la finesse de secours, un cran ; jamais la brume plus près (le dessin changerait) */
     q.bas = 0; if (!nom) return;
     cran(nom, 1); q.crans.push(nom); q.essai = {nom, sens: 1, avant: ips, attente: 3};
   } else if (q.haut >= 20 && q.crans.length && !q.bloque) { const nom = q.crans.pop(); cran(nom, -1); q.essai = {nom, sens: -1, attente: 3}; q.haut = 0; }
 }
 
+/* (12/12, Bulle lot 4, mesuré sur le vélo) une image dont le HUD change arrive en retard à l'écran : Chrome doit d'abord mettre en page et retramer
+   le texte, l'image 3D attend et rate son rendez-vous (montrée une trame trop tard, la suivante une trame trop tôt : une petite saccade ; à 10
+   mises à jour par seconde, 40 % des images à contretemps). Dans Bulle (?hud_entre=0 pour comparer ; ailleurs ?hud_entre=1) : le HUD est écrit entre deux images, au battement de l'écran où le jeu
+   ne dessine pas (à 30 images/s sur un écran à 58 Hz, une trame sur deux) ; l'image 3D n'a plus rien à attendre. */
+const HUD_ENTRE = MONDE_BD ? PARAMS.get("hud_entre") !== "0" : PARAMS.get("hud_entre") === "1", ENTRE = {file: [], t: -1e9};
+function plusTard(f) { if (HUD_ENTRE) ENTRE.file.push(f); else f(); }
+const HUD_GROUPER = PARAMS.get("hud_grouper") !== "0";   /* le reste (altitude, images/s) s'écrit avec le HUD : une seule mise en page de plus par tour de HUD ; ?hud_grouper=0 : à chaque trame libre */
+function entreDeux(now) {
+  ENTRE.t = now;
+  const vider = () => { for (const f of ENTRE.file.splice(0)) f(); };
+  if (FILM.actif || !S.mode) return vider();
+  if (now - hudT > HUD_MS) { hudT = now; hud(); vider(); }
+  else if (!HUD_GROUPER) vider();
+}
+const RENDU_TOT = (MONDE_BD ? PARAMS.get("rendu_tot") !== "0" : PARAMS.get("rendu_tot") === "1") ? {pret: false, fait: false} : null;   /* (Bulle lot 4) le dessin au début du tour de boucle : dans Bulle (?rendu_tot=0 pour comparer ; ailleurs ?rendu_tot=1) */
+const HUD_MS = +PARAMS.get("hud_ms") || (MONDE_BD ? 240 : 95);   /* (12/12, Bulle lot 4) le HUD de Bulle 4 fois par seconde (avant 10) ; ?hud_ms=95 : comme avant */
 let T = 0, dernier = performance.now(), hudT = 0; const FPS = {n: 0, t: 0, v: 0, pire: 0};   // hudT : l'écran léger récrit le HUD 10 fois par seconde (sur le vélo, ~4 ms par image de gagnées, plus la mise en page)
 // Intervalles entre images de jeu pendant la première minute active du vélo.
 function mesurerImagesDepart(now) {
@@ -100,13 +120,19 @@ document.addEventListener("visibilitychange", () => {
   if (CHANTIER.imagesDepart) CHANTIER.imagesDepart.precedente = null;
 });
 function boucle(now) {
-  requestAnimationFrame(boucle);
-  if (MENU.ouvert && !FILM.actif && !(BANC && !BANC.fini)) { mesurerImagesDepart(now); dernier = now; return; }   // (17/11) le menu cache tout : rien à dessiner derrière
-  if (veilleMaj(now)) { dernier = now; return; }   // (7/12) en veille : plus rien à dessiner ni à calculer
-  if (now - dernier < 1000 / IMAGES_MAX - 1.2) return;   // pas plus de 60 images par seconde
+  requestAnimationFrame(boucle); if (DIAG) diagRaf();   /* (12/12, Bulle, lot 4) le banc du coût fixe : jeu/diag.js, ?diag=1 */
+  if (MENU.ouvert && !FILM.actif && !(BANC && !BANC.fini)) { mesurerImagesDepart(now); dernier = now; if (RENDU_TOT) RENDU_TOT.pret = false; return; }   // (17/11) le menu cache tout : rien à dessiner derrière
+  if (veilleMaj(now)) { dernier = now; if (RENDU_TOT) RENDU_TOT.pret = false; return; }   // (7/12) en veille : plus rien à dessiner ni à calculer
+  if (now - dernier < 1000 / (DIAG && DIAG.ips || IMAGES_MAX) - 1.2) { if (HUD_ENTRE) entreDeux(now); return; }   // pas plus de 60 images par seconde ; (Bulle lot 4) le HUD entre deux images
+  if (DIAG) diagDebut();
+  /* (12/12, Bulle lot 4) le dessin d'abord : l'image de l'état calculé au tour d'avant part tout de suite à la carte graphique, la logique du
+     tour suivant se calcule pendant qu'elle dessine ; l'image est prête ~5 ms plus tôt et attrape son rendez-vous avec l'écran (sur le vélo,
+     les images prêtes de justesse étaient montrées une trame trop tard puis la suivante une trame trop tôt : une petite saccade) */
+  if (RENDU_TOT && RENDU_TOT.pret && !FILM.actif) { dessiner(); RENDU_TOT.fait = true; if (DIAG) diagPart("dessin"); }
   const ecoule = (now - dernier) / 1000, vraiDt = clamp(ecoule, 0, 1), dt = Math.min(vraiDt, .05); dernier = now; if (!S.fige) T += dt; COMMUNS.uT.value = T;   // ?fige=1 fige aussi le temps des animations (les captures de référence en ont besoin)
   //   // le temps, la cadence et la distance suivent la vraie horloge, même si la machine rame (les animations, elles, sont bornées)
-  if (BANC && !BANC.fini) bancAvance(vraiDt);
+  if (DIAG && DIAG.course && S.mode) diagAvance(vraiDt);
+  else if (BANC && !BANC.fini) bancAvance(vraiDt);
   else if (FILM.actif) filmAvance(vraiDt);   // le résumé de la séance (film.js) : ton trajet rejoué
   else if (!S.fige && S.mode && !S.pause) {
     if (S.lance || S.mode === "essai") S.t = (now - S.t0 - S.pauseTot) / 1000;   // le temps = la vraie horloge depuis le premier geste, moins les pauses
@@ -137,7 +163,7 @@ function boucle(now) {
   if (!FILM.actif) { effortMaj(vraiDt); fourchesMaj(); animerFantome(T); animerRivaux(T, vraiDt); }
   rencontresMaj(T, da); animerGouttes(da); animerDecor(T); animerLointain(T); raretesMaj(da, S);   // (17/11) un avion, une montgolfière… très rarement (raretes.js)
   sonMaj(S.s, !!tunnel);
-  effetsMaj(T, AMB.m, AMB.nuit); if (SOL_EN_ATTENTE.length && CHANTIER.clic == null) avancerSol(camera.position.x, camera.position.z); dessiner();
+  effetsMaj(T, AMB.m, AMB.nuit); if (SOL_EN_ATTENTE.length && CHANTIER.clic == null) avancerSol(camera.position.x, camera.position.z); if (DIAG) diagPart("logique"); if (!(RENDU_TOT && RENDU_TOT.fait)) dessiner(); if (RENDU_TOT) { RENDU_TOT.pret = true; RENDU_TOT.fait = false; } if (DIAG) diagPart("dessin");
   if (CHANTIER.clic != null && S.mode && !MENU.ouvert && !S.pause && !FILM.actif) {
     CHANTIER.jouableMs = Math.round(performance.now() - CHANTIER.clic);
     performance.mark("pathetico-jouable");
@@ -145,7 +171,10 @@ function boucle(now) {
     CHANTIER.imagesDepart = {ms: 0, n: 0, lentes: 0, max: 0, precedente: null};
   }
   mesurerImagesDepart(performance.now());
-  if (!FILM.actif && (!LEGER || now - hudT > 95)) { hudT = now; hud(); }
+  const entreRecent = HUD_ENTRE && S.mode && now - ENTRE.t < 80;   // (Bulle lot 4) ?hud_entre=1 : une trame libre vient de passer, le HUD s'y écrit ; sinon (écran à 30 Hz, machine qui peine) ici, comme avant
+  if (!FILM.actif && (!LEGER || now - hudT > HUD_MS) && !entreRecent) { hudT = now; hud(); }
+  if (HUD_ENTRE && !entreRecent && ENTRE.file.length) for (const f of ENTRE.file.splice(0)) f();
+  if (DIAG) { diagPart("hud"); diagFin(now, ecoule); }
   if (BANC && !BANC.fini) bancImage(ecoule);
   FPS.n++; FPS.t += vraiDt; if (ecoule < .5) FPS.pire = Math.max(FPS.pire, ecoule * 1000);   // (la page cachée puis revenue ne compte pas comme un à-coup)
   if (FPS.t >= 1) {
@@ -153,9 +182,9 @@ function boucle(now) {
     const [w, h] = tailleImage(); if (w !== NET.w || h !== NET.h) tailleEcran();
     /* (18/11, Kiki) les images par seconde toujours à l'écran en jeu, pour voir si les 60 tiennent : vert = 58 et plus sans à-coup,
        orange = un peu en dessous ou une image qui a traîné (plus de 25 ms), rouge = sous 45 ; « pire » = l'image la plus lente de la seconde */
-    const v = $("vFps"), cible = IMAGES_MAX; majIpsEcran();
-    v.className = "hud " + (FPS.v >= cible - 2 && pire <= 25 ? "ok" : FPS.v >= cible * .75 ? "moyen" : "mal");
-    v.innerHTML = FPS.v + " <small>i/s · pire " + pire + " ms</small>" + (PARAMS.has("perf") ? "<small><br>" + NET.w + " × " + HAUT + (NET.k > 1 ? " · héros ×" + NET.k : "") + " · " + renderer.info.render.triangles + " triangles · " + renderer.info.render.calls + " objets</small>" : "");
+    const ips = FPS.v; plusTard(() => { const v = $("vFps"), cible = IMAGES_MAX; majIpsEcran();
+    v.className = "hud " + (ips >= cible - 2 && pire <= 25 ? "ok" : ips >= cible * .75 ? "moyen" : "mal");
+    v.innerHTML = ips + " <small>i/s · pire " + pire + " ms</small>" + (PARAMS.has("perf") ? "<small><br>" + NET.w + " × " + HAUT + (NET.k > 1 ? " · héros ×" + NET.k : "") + " · " + renderer.info.render.triangles + " triangles · " + renderer.info.render.calls + " objets</small>" : ""); });
   }
 }
 

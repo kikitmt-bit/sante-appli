@@ -22,19 +22,33 @@ window.Coureur = (function () {
   // (2/12, mesuré sur le vélo : le processeur était à 93 % avec 5 coureurs) on lit les positions et rotations déjà calculées
   // (matrixWorld) au lieu de getWorldPosition, qui recalcule toute la chaîne des parents à chaque lecture ; chaque geste remet à
   // jour l'os qu'il touche et ce qu'il porte, donc ce qu'on lit ensuite est juste
-  const pos = o => V().setFromMatrixPosition(o.matrixWorld);
-  const quat = (o, q) => { o.matrixWorld.decompose(_p, q, _s); return q; };
+  /* (12/12, Bulle lot 4, mesuré sur le vélo : ~3,8 ms par image pour poser le coureur, dont l'essentiel à refaire tout le corps) un os qui
+     tourne ne recalcule plus tout ce qu'il porte : il le marque « à refaire » (__p), et une place n'est recalculée que quand on la lit
+     (frais : le même calcul que three.js, parent × matrice locale, donc le même résultat au bit près ; contrôlé sur des centaines d'images,
+     outils : riviere/outils/coureur_paresseux.js). Coureur.paresseux = false (ou ?os_paresseux=0) : comme avant. */
+  const API = { paresseux: !/[?&]os_paresseux=0(&|$)/.test(location.search) };
+  function frais(o) {
+    if (o.__p) { const p = o.parent; if (p) o.matrixWorld.multiplyMatrices(frais(p), o.matrix); else o.matrixWorld.copy(o.matrix); o.__p = false; }
+    return o.matrixWorld;
+  }
+  function perimer(o) { const L = o.children; for (let i = 0; i < L.length; i++) { L[i].__p = true; perimer(L[i]); } }
+  function ecrire(os) {   // os vient de changer (sa rotation) : sa matrice locale, et tout ce qu'il porte à refaire
+    if (!API.paresseux) { os.updateMatrixWorld(true); return; }
+    os.updateMatrix(); os.__p = true; perimer(os);
+  }
+  const pos = o => V().setFromMatrixPosition(frais(o));
+  const quat = (o, q) => { frais(o).decompose(_p, q, _s); return q; };
 
   /* ---------- les gestes de base (monde) ---------- */
   function aligner(os, enfant, cible) {   // tourne un os pour que la direction os → enfant vise la cible
-    _a.setFromMatrixPosition(os.matrixWorld); _b.setFromMatrixPosition(enfant.matrixWorld);
+    _a.setFromMatrixPosition(frais(os)); _b.setFromMatrixPosition(frais(enfant));
     const d0 = _b.sub(_a).normalize(), d1 = cible.clone().sub(_a).normalize();
     _q.setFromUnitVectors(d0, d1); quat(os, _qw); quat(os.parent, _qp);
-    os.quaternion.copy(_qp.invert().multiply(_q.multiply(_qw))); os.updateMatrixWorld(true);
+    os.quaternion.copy(_qp.invert().multiply(_q.multiply(_qw))); ecrire(os);
   }
   function tournerMonde(os, axe, angle) {
     _q.setFromAxisAngle(axe, angle); quat(os, _qw); quat(os.parent, _qp);
-    os.quaternion.copy(_qp.invert().multiply(_q.multiply(_qw))); os.updateMatrixWorld(true);
+    os.quaternion.copy(_qp.invert().multiply(_q.multiply(_qw))); ecrire(os);
   }
   /* (8/12, lot 2b) les mains serrent le guidon : chaque doigt se replie en trois phalanges autour de la barre (vers la paume, d'après
      le haut du vélo), le pouce passe dessous. Appelé après que la main vise sa prise : la pose de repos est remise à chaque image. */
@@ -133,7 +147,7 @@ window.Coureur = (function () {
     boire: { duree: 4.4, faire(e, t, w, A) {   // la main droite va chercher le bidon dans son porte-bidon, boit, le remet
       const b = e._bidonVelo; if (!b) return;
       const tenu = t > .72 && t < 3.58, leve = ent((t - .75) / .8) * (1 - ent((t - 2.8) / .8)), wb = ent(t / .7) * (1 - ent((t - 3.6) / .8));
-      const M = b.mesh.parent.matrixWorld, centre = b.centre.clone().applyMatrix4(M), axe = b.axe.clone().transformDirection(M);
+      const M = frais(b.mesh.parent), centre = b.centre.clone().applyMatrix4(M), axe = b.axe.clone().transformDirection(M);
       const prise = centre.clone().addScaledVector(axe, .02).addScaledVector(A.haut, .055).addScaledVector(A.cote, -.035);
       const bouche = pos(e.os.head).addScaledVector(A.devant, .1).addScaledVector(A.haut, -.045);
       const cible = prise.lerp(bouche.clone().addScaledVector(A.devant, .07).addScaledVector(A.haut, -.02), leve);   // le poignet devant la bouche, le bidon cul en l'air
@@ -144,7 +158,7 @@ window.Coureur = (function () {
       const m = b.mesh;
       if (tenu) { const paume = pos(e.os.hand_r).lerp(pos(e.os.middle_01_r), .7), D = axe.clone().lerp(bouche.clone().sub(paume).normalize(), leve).normalize();
         paume.lerp(bouche.clone().addScaledVector(D, -.085), .55 * leve);   // à la bouche, le bidon glisse dans la main : le bouchon aux lèvres
-        const inv = new THREE.Matrix4().copy(m.parent.matrixWorld).invert(), pl = paume.applyMatrix4(inv), Dl = D.transformDirection(inv);
+        const inv = new THREE.Matrix4().copy(frais(m.parent)).invert(), pl = paume.applyMatrix4(inv), Dl = D.transformDirection(inv);
         const q = new THREE.Quaternion().setFromUnitVectors(b.axe, Dl);
         m.matrixAutoUpdate = false; m.matrix.makeTranslation(-b.centre.x, -b.centre.y, -b.centre.z).premultiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).premultiply(new THREE.Matrix4().makeTranslation(pl.x, pl.y, pl.z));
         m.updateMatrixWorld(true); }
@@ -629,5 +643,5 @@ window.Coureur = (function () {
       const id = ids[Math.floor(h() * ids.length)]; t[place] = [id, Math.floor(h() * CATALOGUE[id].coloris.length)]; }
     return t;
   }
-  return { equipage, aligner, tournerMonde, deuxOs, MATERIAU, GESTES, CATALOGUE, PLACES, TENUE_DEFAUT, OBLIGATOIRE, A_GAGNER, tenueAuHasard };
+  return Object.assign(API, { equipage, aligner, tournerMonde, deuxOs, MATERIAU, GESTES, CATALOGUE, PLACES, TENUE_DEFAUT, OBLIGATOIRE, A_GAGNER, tenueAuHasard });
 })();

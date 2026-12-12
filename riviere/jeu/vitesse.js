@@ -85,7 +85,7 @@ function sommetMaj(dt) {
   }
   if ((VBD.hud -= dt) > 0 || !el) return; VBD.hud = .25;
   const base = PLAN && PLAN.zone && +PLAN.zone.donnees.altitude, voir = !!(base && S.mode), txt = voir ? String(Math.round(base + PISTE.Y[i] - C.bas)) : "", v = $("vAlt");
-  if (el.hidden === voir) el.hidden = !voir; if (v.textContent !== txt) v.textContent = txt;
+  plusTard(() => { if (el.hidden === voir) el.hidden = !voir; if (v.textContent !== txt) v.textContent = txt; });   // (Bulle lot 4) entre deux images avec ?hud_entre=1
 }
 function vitesseMaj(dt) {   // à chaque image (jeu.js), avant le cadrage
   if (!VBD.actif) return;

@@ -151,3 +151,25 @@ images plates à deux poses, les heures du jour, la météo.
     simulation d'un tour : 70 km/h au plus dans la descente, annonces aux bons endroits. Planche : `riviere/outils/planches/bulle3-avant-apres.jpg` (hors dépôt).
   - **Mesuré sur le vélo (12/12, banc d'un tour, `nu=1&monde=bd&vitesse_essai=62` : traits allumés tout le tour, plafond 30)** : 29 images/s, 0,3 % d'images en retard (lots 1-2 : 0,1 %), 178 000 triangles, 42,2 °C en fin de tour ; onglets fermés, Menu perso, liens adb retirés.
   - Reste : le tour de Kiki (son avis sur les traits, le son, la caméra, les repères).
+- 12/12 : **lot 4 fait** (branche `pathetico-monde`, rien en ligne ni dans `main`, vélo libre sur carte blanche de Kiki ; d'après la consigne d'audit de
+  ChatGPT : chemin réel, mesure, banc comparatif une variable à la fois, optimisations réversibles, validation avant / après à froid et à chaud).
+  Détail, chiffres et outils : `riviere/MOTEUR.md`, « Ce que coûte une image de Bulle sur le vélo ». En bref (*mesures directes* sur le vélo sauf mention) :
+  - **les « 13,5 ms fixes » n'existent pas dans Bulle** : pas d'étalonnage ni de passe d'après, le monde se dessine directement à l'écran ; par image,
+    le processeur ~14 ms (logique ~4,5 dont le coureur ~4, dessin ~9) en même temps que la carte graphique ~20 ms à 800 MHz (dont ~3,5 ms quoi qu'on
+    dessine : la composition de Chrome, *estimation*) ; **c'est la carte graphique qui limite** (pleine à 60 images/s) ;
+  - **marges à 30 images/s** : processeur +16 ms, carte graphique une passe plein écran de plus (~2,7 ms, deux = 3,5 % en retard), +720 dessins ;
+  - **la vraie saccade était invisible pour la page** : 29,1 images/s parfaitement espacées dans la page, mais à l'écran ~19 % des images montrées une
+    trame trop tard (puis la suivante une trame trop tôt), à cause des changements du HUD ; corrigé par quatre changements, chacun réversible par
+    l'adresse : HUD réécrit seulement s'il change et 4 fois par seconde (`?hud_ms=95`), profil redessiné seulement s'il bouge, **le dessin d'abord**
+    (`?rendu_tot=0`), **le HUD entre deux images** (`?hud_entre=0`) ; plus **les os paresseux du coureur** (au bit près, `?os_paresseux=0` :
+    coureur 4,8 → 4,1 ms) et **la finesse de secours** (un cran, 1080 → 900, seulement si ça décroche 3 s ; jamais déclenchée pendant les mesures) ;
+  - **validation** (banc d'un tour, trois tours de chaque côté, à froid et à chaud, 47-54 °C, carte graphique à 800 MHz) : avant 29,0-29,1 images/s,
+    **17 à 19,5 % d'images en retard à l'écran** ; après 29,1 images/s, **2,4 à 2,8 %** ; chargement prêt en 7,0 s (lot 5 : 7,8-8,0 s) ; l'altitude
+    et le compteur d'images/s s'écrivent avec le HUD (`?hud_grouper=0` pour comparer : un peu plus de travail et 3 à 5 % en retard) ;
+  - **un blocage d'avant, repéré en route (lot 3)** : au premier passage du m ~285, l'écran se fige 0,3 à 0,45 s quand l'annonce « SOMMET À 500 m »
+    apparaît (aussi dans l'ancienne version ; rien sans les annonces ; jamais quand on la lance à la main) ; cause pas trouvée, à reprendre ;
+  - refusés après mesure : `desynchronized`, le contexte avec alpha (+4,5 ms de carte graphique), le fantôme retiré de la scène ;
+  - outils gardés pour toute la suite : `?diag=1` (`jeu/diag.js`), `velo-ecran/diag.py`, `diag_bilan.py`, `ecran.py`, `valider.sh`, `profil_arbre.py`,
+    `trace_bilan.py`, `riviere/outils/coureur_paresseux.js` ; tous les tests passent ;
+  - vélo rangé après les mesures (onglets de test fermés, Menu perso devant, liens adb retirés). Reste : l'avis de Kiki en roulant, puis la mise en ligne
+    (avec les lots 1, 2, 3 et 5), seulement quand il le dira.

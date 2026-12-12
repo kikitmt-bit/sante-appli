@@ -38,6 +38,7 @@ function arrivee() {   // au bout d'un parcours ouvert
 /* ---- le profil d'altitude ---- */
 const PROFIL = {fond: null, l: 0, h: 0, ok: false, min: 0, max: 0};
 function construireProfil() {
+  PROFIL.cle = null;   // (Bulle lot 4) la toile est refaite : la redessiner
   const cv = $("profil"), P = PISTE; let haut = 0; for (let i = 0; i < P.N; i++) haut = Math.max(haut, P.Y[i]);
   PROFIL.ok = haut >= 1.5; cv.hidden = !PROFIL.ok; $("hPente").hidden = !PROFIL.ok && !MACHINE.physique; document.body.classList.toggle("pente-haut", !!MACHINE.physique); document.body.classList.toggle("relief", PROFIL.ok);
   if (!PROFIL.ok) return;
@@ -65,11 +66,16 @@ function majProfil() {
   if (MACHINE.physique && S.mode) majPenteVelo();
   if (!PROFIL.ok) return;
   const cv = $("profil"); if (!PROFIL.fond || (PROFIL.vu = (PROFIL.vu || 0) + 1) % 30 === 0 && Math.abs(Math.round(cv.clientWidth * devicePixelRatio) - PROFIL.l) > 2) construireProfil(); if (!PROFIL.fond) return;   // (1/12) la taille relue une fois sur 30 seulement (voir majCarte)
-  const c = cv.getContext("2d"), {l, h} = PROFIL; c.clearRect(0, 0, l, h); c.drawImage(PROFIL.fond, 0, 0);
-  const point = (s, couleur, r) => { const i = idx(s); c.fillStyle = "#1B2440"; c.beginPath(); c.arc(PROFIL.X(sLigne(i)), PROFIL.Y(PISTE.Y[i]), r + h * .035, 0, 7); c.fill(); c.fillStyle = couleur; c.beginPath(); c.arc(PROFIL.X(sLigne(i)), PROFIL.Y(PISTE.Y[i]), r, 0, 7); c.fill(); };
-  for (const r of RIVAUX.liste) if (RIVAUX.t0 !== null) point(r.s, r.couleur, h * .05);
-  if (FANTOME.sG !== null && FANTOME.sG !== undefined) point(FANTOME.sG, "#CFE2FF", h * .055);
-  point(S.s, "#FFFFFF", h * .085);
+  const {l, h} = PROFIL, pts = [];
+  for (const r of RIVAUX.liste) if (RIVAUX.t0 !== null) pts.push([r.s, r.couleur, h * .05]);
+  if (FANTOME.sG !== null && FANTOME.sG !== undefined) pts.push([FANTOME.sG, "#CFE2FF", h * .055]);
+  pts.push([S.s, "#FFFFFF", h * .085]);
+  // (12/12, Bulle lot 4) redessiné seulement si un point a bougé d'au moins un demi-pixel : sinon Chrome retrame tout le bandeau pour rien
+  const cle = PROFIL.fond.width + ":" + pts.map(([s]) => { const i = idx(s); return Math.round(PROFIL.X(sLigne(i)) * 2) + "," + Math.round(PROFIL.Y(PISTE.Y[i]) * 2); }).join(";");
+  if (cle !== PROFIL.cle) { PROFIL.cle = cle;
+    const c = cv.getContext("2d"); c.clearRect(0, 0, l, h); c.drawImage(PROFIL.fond, 0, 0);
+    const point = (s, couleur, r) => { const i = idx(s); c.fillStyle = "#1B2440"; c.beginPath(); c.arc(PROFIL.X(sLigne(i)), PROFIL.Y(PISTE.Y[i]), r + h * .035, 0, 7); c.fill(); c.fillStyle = couleur; c.beginPath(); c.arc(PROFIL.X(sLigne(i)), PROFIL.Y(PISTE.Y[i]), r, 0, 7); c.fill(); };
+    for (const [s, couleur, r] of pts) point(s, couleur, r); }
   const p = PISTE.PENTE[idx(S.s + 2)] * 100, el = $("hPente");
   if (MACHINE.physique) return;   // à vélo : majPenteVelo
   el.textContent = Math.abs(p) < 1.5 ? "" : (p > 0 ? "▲ " : "▼ ") + Math.abs(p).toFixed(0) + " %"; el.style.color = p > 0 ? "#FF8A8A" : "#8CE0A0";

@@ -28,13 +28,13 @@ function tailleImage() {
   const dpr = devicePixelRatio || 1, w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), asp = clamp(w / h, .4, 2.6), court = Math.min(w, h) * dpr;
   let petit;
   if (+PARAMS.get("h")) petit = clamp(+PARAMS.get("h"), 240, 1080);
-  else if (CUIT.actif) petit = Math.round(court);   // (8/12) la lumière cuite : toujours la pleine finesse de l'écran (Kiki : la netteté avant la fluidité)
+  else if (CUIT.actif) petit = Math.round(court * (FINESSE.cran > 0 ? 5 / 6 : 1));   /* (12/12, Bulle lot 4) la finesse de secours : un seul cran (1080 → 900 sur le vélo), seulement quand les images décrochent (jeu.js, regler) */   // (8/12) la lumière cuite : toujours la pleine finesse de l'écran (Kiki : la netteté avant la fluidité)
   else { let n = Math.max(1, Math.ceil(court / 800)) + (asp < 1 ? 1 : 0); while (n > 1 && court / n < 400) n--; petit = Math.max(300, Math.round(court / (n + FINESSE.cran))); }
   return asp >= 1 ? [Math.round(petit * asp), petit, asp] : [petit, Math.round(petit / asp), asp];   // en portrait, le petit côté est la largeur
 }
 const DA = (d => ["ligne", "peinte", "pixel", "aquarelle"].includes(d) ? d : null)(PARAMS.get("da") || (CUIT.actif ? "cel" : ""));   // (9/12) la DA (plus bas, DA_GLSL), une passe sur l'image ; par défaut avec la lumière cuite : le cel shading (DA_CEL de cuisson.js), sans passe ; ?da=ligne|peinte|pixel|aquarelle ; ?da=0 : sans
 const CONTOUR = DA ? true : CUIT.actif ? PARAMS.get("contour") === "1" : PARAMS.get("contour") !== "0";   // (8/12) la lumière cuite : pas de contour
-const canvas = $("c"), renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: "high-performance"});
+const canvas = $("c"), renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: "high-performance", alpha: PARAMS.get("gl_alpha") === "1", desynchronized: PARAMS.get("gl_desync") === "1"});   /* (Bulle, lot 4) ?gl_alpha=1, ?gl_desync=1 : pour le banc du coût fixe seulement (jeu/diag.js) */
 renderer.setPixelRatio(1); renderer.info.autoReset = false;
 if (LEGER) renderer.debug.checkShaderErrors = false;   // (1/12) l'écran léger : la vérification de chaque shader forçait la carte graphique à finir de le préparer tout de suite (~1 s au chargement sur le vélo)
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1.6, .5, 420);   // au-delà de la brume, rien n'est dessiné
