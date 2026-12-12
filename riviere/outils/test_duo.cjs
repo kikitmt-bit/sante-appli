@@ -36,6 +36,14 @@ function banc(query) {
   await d.duo(true,73); frame();
   assert.equal(b.herosAPart()[1],b.enfants[0]); assert.equal(b.gestes[0].cadence,73);
   assert.equal(d.duoEtat().poses,1);
+  // Ordre réel du mode BD par défaut : diagDebut, dessin de la pose N, pose N+1.
+  assert.equal(b.enfants[0].visible,true);
+  b.diagDebut();
+  assert.equal(b.enfants[0].visible,true,"partenaire masqué au dessin anticipé");
+  b.COUREUR.g.visible=false;
+  b.diagDebut();
+  assert.equal(b.enfants[0].visible,false);
+  b.COUREUR.g.visible=true;
   await d.duo(false); frame(); assert.equal(b.enfants.length,0); assert.equal(b.herosAPart().length,1);
   assert.equal(b.gestes.length,1); assert.equal(b.joueur,2);
   await d.duo(true,95); frame(); assert.equal(b.gestes[1].cadence,95); assert.equal(b.constructions,1);

@@ -129,11 +129,14 @@ if (DIAG && PARAMS.get("duo") === "1" && PARAMS.get("monde") === "bd" && PARAMS.
       debut();
       if (!actif) return;
       if (!essaiDuo()) retirerDuo();
-      else if (!S.pause) g.visible = false;
+      // RENDU_TOT dessine maintenant la pose précédente, avant le prochain poserCoureur.
+      // Conserver sa visibilité jusque-là, y compris pendant une pause.
+      else if (!COUREUR.g.visible) g.visible = false;
     };
     poserCoureur = function (t, dt, etat, mouvement) {
       const retour = poser(t, dt, etat, mouvement);
-      if (!actif || !essaiDuo() || !COUREUR.g.visible) return retour;
+      if (!actif || !essaiDuo()) return retour;
+      if (!COUREUR.g.visible) { g.visible = false; return retour; }
       // Même trajectoire décalée de 1,10 m sur l'axe local du vélo. Aucun calcul réseau.
       g.position.copy(COUREUR.g.position);
       g.rotation.copy(COUREUR.g.rotation);
