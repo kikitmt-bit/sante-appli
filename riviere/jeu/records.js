@@ -7,12 +7,12 @@
 const EMPREINTE = (() => {
   const P = PISTE; let h = 2166136261;
   const mix = v => { h = Math.imul(h ^ (v | 0), 16777619); };
-  mix(P.N); mix(Math.round(TOUR_M)); mix(BOUCLE ? 1 : 0);
+  mix(P.N); mix(Math.round(TOUR_CLE)); mix(BOUCLE ? 1 : 0);
   for (let i = 0; i < P.N; i += 10) { mix(Math.round(P.X[i])); mix(Math.round(P.Z[i])); mix(Math.round(P.Y[i])); }   // au mètre près : le même sur toutes les machines
   for (const v of P.voies) for (let i = v.dec + v.a; i < v.dec + v.b; i += 10) { mix(Math.round(P.X[i])); mix(Math.round(P.Z[i])); mix(Math.round(P.Y[i])); }   // la voie « force » de chaque fourche en fait partie
   return (h >>> 0).toString(36);
 })();
-const CLE_CIRCUIT = (MACHINE_NOM === "rameur" ? "" : CLE_MACHINE + "_") + String(NIVEAU.id || NIVEAU.nom).replace(/[^\w.-]/g, "-") + "_" + (NIVEAU.distance || Math.round(TOUR_M)) + "m_" + EMPREINTE;
+const CLE_CIRCUIT = (MACHINE_NOM === "rameur" ? "" : CLE_MACHINE + "_") + String(NIVEAU.id || NIVEAU.nom).replace(/[^\w.-]/g, "-") + "_" + (NIVEAU.distance || Math.round(TOUR_CLE)) + "m_" + EMPREINTE;
 const SERVEUR = (D.records || {})[CLE_CIRCUIT] || {};   // ce que le serveur garde pour ce circuit : {tour: {t, jour, pts}, segments: {nom: t}}
 const tourServeur = () => SERVEUR.tour && SERVEUR.tour.t > 0 ? SERVEUR.tour : null;
 

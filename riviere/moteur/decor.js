@@ -4,9 +4,11 @@
 // dans quelle bande de distance au bord, tous les combien de mètres. Même niveau, même graine : toujours le même décor.
 // Les registres : le contenu (contenu/objets/*.js) y ajoute ses recettes, sans toucher au moteur.
 const PAL = couleurs(BIOME.palette);
+{ const A = typeof ZONE_BD === "function" && ZONE_BD() && typeof styleMonde === "function" ? styleMonde().arbres : null; if (A && A.feuilles) PAL.feuilles = couleurs(A.feuilles); if (A && A.tronc) PAL.tronc = couleurs(A.tronc); }   // (12/12, Bulle lot 10a) en Bulle, les feuillages de la feuille de style (lumière olive, ombre vert bleuté)
 // les registres : les recettes ; la place que prend chaque objet (m) ; les objets qui font réagir la monture ("saut", "plongee") ;
 // les grands repères au loin (contenu/lointains, dessinés par rendu.js). Tous ici : decor.js est un module pur, que le contrôle sans dessin charge.
 const OBJETS = {}, RAYON = {}, EVENEMENTS = {}, LOINTAINS = {};
+const PORTES_OBJETS = {};   // (12/12, Bulle lot 4b) les portes d'une recette : nom -> o => [[x, w], …] sur sa façade avant (z = p / 2) : un passage leur est réservé (zone_plan.js)
 /* (17/11) la place d'un objet étendu (une rue qui part, un rond-point) : EMPRISE[nom] = o => [[x, z, r], …] dans le repère de l'objet ;
    rien d'autre ne sera posé dans ces ronds (une règle ne pose un tel objet que si tous ses ronds sont libres) */
 const EMPRISE = {};

@@ -77,11 +77,12 @@ function reperesCol(Z, poser) {
   const V = Z.voies, BORDS = [], vers = (q, sg) => Math.atan2(sg * q.tz, -sg * q.tx);   // le lacet d'un objet au bord sg, tourné vers la route
   const autreVoie = (v, x, z, m) => V.some(w => w !== v && Z.surVoieZ(w, x, z).d < w.l / 2 + m);
   const sorte = (v, s) => { const d = v.vide !== undefined ? v.vide : Z.donnees.vide; if (Array.isArray(d)) { const q = d.find(a => s >= (a.a || 0) && s < (a.b === undefined ? 1e9 : a.b)); return q ? q.style : "glissiere"; } return d || "glissiere"; };
+  const pasEau = (...pts) => !Z.eaux.length || pts.every(q => Z.eauEn(q.x, q.z).e > 1);   // (12/12, lot 4b, constat de Codex) jamais vers l'eau : la berge, le quai ou le pont ont déjà leur bord
   for (const v of V) { if (v.sol !== "chaussee" || v.t) continue;
     for (const sg of [-1, 1]) {
       const n = Math.floor(v.L), vide = new Uint8Array(n + 1), fort = new Uint8Array(n + 1);
       for (let s = 0; s <= n; s++) { const c = Z.enVoie(v, s), y = Z.sol(c.x, c.z), a = Z.enVoie(v, s, sg * (v.l / 2 + 6)), b = Z.enVoie(v, s, sg * (v.l / 2 + 12)), p = Z.enVoie(v, s, sg * (v.l / 2 + 10));
-        vide[s] = y - Z.sol(a.x, a.z) > 1.2 && y - Z.sol(b.x, b.z) > 2 && !autreVoie(v, a.x, a.z, 3) ? 1 : 0; fort[s] = vide[s] && y - Z.sol(p.x, p.z) > 3.45 ? 1 : 0; }
+        vide[s] = y - Z.sol(a.x, a.z) > 1.2 && y - Z.sol(b.x, b.z) > 2 && !autreVoie(v, a.x, a.z, 3) && !Z.surPont(v, s, 6) && pasEau(c, a, b, Z.enVoie(v, s, sg * (v.l / 2 + .8))) ? 1 : 0; fort[s] = vide[s] && y - Z.sol(p.x, p.z) > 3.45 ? 1 : 0; }
       const boucher = T => { for (let s = 0, t = -1; s <= n; s++) { if (T[s]) { if (t >= 0 && s - t <= 10) for (let k = t; k < s; k++) T[k] = 1; t = -1; } else if (t < 0 && s > 0 && T[s - 1]) t = s; } };   // les trous de moins de 10 m bouchés
       boucher(vide); for (let s = 0; s <= n; s++) fort[s] = fort[s] && vide[s] ? 1 : 0; boucher(fort);
       const bord = (a, b, so, fin) => { const q = Z.enVoie(v, a, sg * (v.l / 2 + .8)); BORDS.push({v, sg, s0: a, s1: b}); poser("bord_vide", q.x, q.z, vers(q, sg), {k: v.k, sg, s0: a, s1: Math.min(v.L, b + (fin ? 1 : 0)), sorte: so}); };
@@ -140,6 +141,15 @@ function* remplirZonePas() {   // (1/12) par morceaux (un « yield » entre deux
   yield;
   // 1. les repères de la zone ("objets" : une fontaine, un kiosque…), à leur place exacte
   for (const q of Z.donnees.objets || []) { poser(q.o, q.x, q.z, q.lacet || 0, Object.assign({dur: true}, q)); if (q.r) prendre(boite(q.x, q.z, 0, q.r * 2, q.r * 2)); }
+  /* (12/12, Bulle lot 4b, contrôle de Codex : un lampadaire planté devant une porte) devant chaque porte, un passage réservé AVANT le mobilier :
+     1 m de large (la porte et 10 cm de chaque côté au moins) sur 1,5 m, 3,8 m pour une porte de grange ; plus un chemin jusqu'au sol dur s'il est à moins de 20 m */
+  const B4 = typeof ZONE_BD === "function" && ZONE_BD();   // seulement en Bulle : les autres mondes restent identiques
+  const SEUILS = [], seuil = (x, z, lacet, lx, d, w) => { const c = Math.cos(lacet), s = Math.sin(lacet), pr = w > 3 ? 3.8 : 1.5, lz = d + pr / 2; SEUILS.push(boite(x + lx * c + lz * s, z - lx * s + lz * c, lacet, Math.max(1, w + .2), pr)); return {c, s}; };
+  const devantPorte = (x, z, r = 0) => SEUILS.some(b => distBoite(b, x, z) < r);
+  if (B4 && typeof PORTES_OBJETS !== "undefined") for (const q of Z.donnees.objets || []) { const f = PORTES_OBJETS[q.o]; if (!f) continue; const P0 = f(q), d = P0.p / 2;
+    for (const [lx, w] of P0.portes) { const {c, s} = seuil(q.x, q.z, q.lacet || 0, lx, d, w); let e = d + .3; const at = e2 => [q.x + lx * c + e2 * s, q.z - lx * s + e2 * c];
+      while (e < d + 20) { const [x, z] = at(e); if (P.distDur(x, z) < .05) break; e += .2; }
+      if (e < d + 20 && e > d + .6) { const [x0, z0] = at(d + .05), [x1, z1] = at(e + .15); chemin(x0, z0, x1, z1, Math.min(3.2, Math.max(1.3, w * .7))); } } }
   if (Z.donnees.velo && typeof ZONE_BD === "function" && ZONE_BD()) reperesCol(Z, poser);   // (12/12, Bulle, lot 1) glissières ou parapets côté vide, piquets, bornes du col
   if (Z.rame) bordsRame(poser, prendre, boite, R, {tient, chemin, occupe: (x, z, d) => boitesDe(x, z, d)});   // (étape 15, lot 3) les maisons les pieds dans l'eau, les jardins qui y descendent (zone_rame.js)
   yield;
@@ -172,12 +182,13 @@ function* remplirZonePas() {   // (1/12) par morceaux (un « yield » entre deux
       const px = res ? 0 : -l * .27, pt = (dx, e) => [M.x + Math.cos(M.L) * dx + mis.q.nx * e, M.z - Math.sin(M.L) * dx + mis.q.nz * e]; let e1 = pr / 2 + .6; const [dx0, dz0] = pt(px, e1);
       while (e1 < 18) { const [x, z] = pt(px, e1); if (P.distDur(x, z) < .05) break; e1 += .1; }
       if (e1 < 18) { const [dx1, dz1] = pt(px, e1 + .15); chemin(dx0, dz0, dx1, dz1, res ? 2 : 1.4); Z.champs(dx1, dz1); if (D.k === v.k) M.sp = Z.place(v.k, dx1, dz1).s; }
+      if (B4) { seuil(M.x, M.z, M.L, px, pr / 2, res ? 1.8 : 1.05); M.bs = ((Math.floor(sc * 7.3) + v.k) & 1) ? 1 : -1; }   // (lot 4b) son seuil ; le côté de la boîte aux lettres, choisi ici pour lui ouvrir la clôture
       P.maisons.push(M); s = sc + w / 2; } }
   yield;
   // 4. les clôtures : le long du trottoir, d'un coin à l'autre, ouvertes devant chaque porte
   for (const v of V) { if (v.sol !== "chaussee" || !v.t) continue; for (const sg of [-1, 1]) {
     const MS = P.maisons.filter(m => m.v === v && m.sg === sg); let debut = null;
-    const bonne = s => { const st = styleEn(v, sg, s); if (st === "boutiques" || st === "galeries" || st === "rien" || Z.rame && Z.surPont(v, s, 27)) return false; const q = bord(v, sg, s, .5), d = P.distDur(q.x, q.z); return d > .34 && d < .75 && !MS.some(m => m.sp !== undefined && Math.abs(s - m.sp) < m.larg); };
+    const bonne = s => { const st = styleEn(v, sg, s); if (st === "boutiques" || st === "galeries" || st === "rien" || Z.rame && Z.surPont(v, s, 27)) return false; const q = bord(v, sg, s, .5), d = P.distDur(q.x, q.z); return d > .34 && d < .75 && !MS.some(m => m.sp !== undefined && (Math.abs(s - m.sp) < m.larg || m.bs !== undefined && Math.abs(s - m.sp - m.bs * (m.larg + .35)) < .85)) && !devantPorte(q.x, q.z, .1); };   // (lot 4b, règle C1 de Codex) la clôture s'ouvre aussi pour la boîte aux lettres
     const run = (a, b) => { let der = null; if (b - a < 3.4) return; for (let s = a; s < b - .4;) {
       let c = Math.min(b, s + .5); const A = bord(v, sg, s, .5), m = MS.find(q => s >= q.sa && s < q.sb), fin = m ? Math.min(b, Math.max(m.sb, s + .6)) : b;
       for (;;) { const n = Math.min(fin, c + .5); if (n <= c || n - s > 3.2) break; const B = bord(v, sg, n, .5), M = bord(v, sg, (s + n) / 2, .5); if (Math.hypot((A.x + B.x) / 2 - M.x, (A.z + B.z) / 2 - M.z) > .06) break; c = n; }
@@ -197,7 +208,7 @@ function* remplirZonePas() {   // (1/12) par morceaux (un « yield » entre deux
   yield;
   // 4 ter (étape 14). la campagne : les clôtures le long d'un chemin ("cloture" : des prés, "haie" : entre deux jardins), les potagers, le verger
   for (const v of V) { const rte = v.sol === "chaussee" && !v.t, pl = rte ? .5 : 0; if (v.sol !== "terre" && !rte) continue; for (const sg of [-1, 1]) {   // (étape 15) rte : une route de campagne, ses clôtures derrière l'accotement
-    const ok = (s, st) => { if (styleEn(v, sg, s) !== st) return false; const e = pl + (st === "haie" ? .85 : 1.1), q = bord(v, sg, s, e), d = P.distDur(q.x, q.z); return d > e - .25 - pl && !boitesDe(q.x, q.z, .5); };
+    const ok = (s, st) => { if (styleEn(v, sg, s) !== st) return false; const e = pl + (st === "haie" ? .85 : 1.1), q = bord(v, sg, s, e), d = P.distDur(q.x, q.z); return d > e - .25 - pl && !boitesDe(q.x, q.z, .5) && !devantPorte(q.x, q.z, .3); };
     let der = null, fin = -1; for (let s = .5; s < v.L - .5;) { const st = styleEn(v, sg, s); if (st !== "cloture" && st !== "haie" || !ok(s, st)) { s += .5; continue; }
       const e = pl + (st === "haie" ? .85 : 1.1); let c = s; while (c + .5 <= Math.min(v.L, s + (st === "haie" ? 3 : 2.7)) && ok(c + .5, st)) { c += .5; const A = bord(v, sg, s, e), B = bord(v, sg, c, e), M = bord(v, sg, (s + c) / 2, e); if (Math.hypot((A.x + B.x) / 2 - M.x, (A.z + B.z) / 2 - M.z) > .09) break; }
       if (c - s < (st === "haie" ? 1.6 : 1)) { s = c + .5; continue; } const A = bord(v, sg, s, e), B = bord(v, sg, c, e), l = Math.hypot(B.x - A.x, B.z - A.z), L = Math.atan2(-(B.z - A.z), B.x - A.x), h = st === "haie";
@@ -214,10 +225,12 @@ function* remplirZonePas() {   // (1/12) par morceaux (un « yield » entre deux
   for (const v of V) { if (v.sol !== "chaussee" || !v.t) continue; let k = 0;
     if (v.piste) { let m = 0; for (let s = 4; s < v.L - 3; s += 2.9, m++) for (const sg of [-1, 1]) { const e = v.l / 2 + .2 + (v.piste.b - .2) / 2, q = Z.enVoie(v, s, sg * e), dans = d => { const w = Z.enVoie(v, s + d, sg * e); return P.nature(w.x, w.z) === "bande" && Z.ecart(v.k) < v.piste.b + .1; }, L = Math.atan2(-q.tz, q.tx), g = (m + (sg > 0 ? 0 : 2)) % 4; if (!dans(-1.5) || !dans(1.5)) continue;   // (étape 15) la bande : un arbre, un massif long, un réverbère, un massif long…
       if (g === 0) poser("arbre_rue", q.x, q.z, m * 2.4, {esp: v.esp, tige: v.esp === "cerisier" ? 3.5 : undefined, r: .3, couronne: 1.4, ech: .62, dur: true, bordure: true}); else if (g === 2) poser("lampadaire", q.x, q.z, 0, {r: .24, dur: true, bordure: true}); else poser("plate_bande", q.x, q.z, L, {l: 2.5, p: 1, long: 2.5, dur: true, haie: true, ton: m}); } }
-    else for (let s = 7; s < v.L - 4; s += 13) { const sg = k++ % 2 ? 1 : -1, eb = Z.velo ? v.t - .4 : .38, q = Z.enVoie(v, s, sg * (v.l / 2 + eb)); Z.champs(q.x, q.z); if (Math.abs(D.f - eb) > .1 || P.passages.some(p => Math.hypot(p.x - q.x, p.z - q.z) < p.l + 2.2) || !degage(q.x, q.z, Z.velo ? 1.8 : 1.04) || Z.velo && (Math.abs(D.t + .4) > .15 || Z.croisements.some(p => Math.hypot(p.x - q.x, p.z - q.z) < 8))) continue; poser("lampadaire", q.x, q.z, 0, {r: .24, dur: true, bordure: true}); }
+    else for (let s0 = 7; s0 < v.L - 4; s0 += 13) { const sg = k++ % 2 ? 1 : -1, eb = Z.velo ? v.t - .4 : .38; let s = s0; for (const g of [0, 1.5, -1.5, 3, -3]) { const w = Z.enVoie(v, s0 + g, sg * (v.l / 2 + eb)); if (!devantPorte(w.x, w.z, .35)) { s = s0 + g; break; } s = -1; } if (s < 0 || s > v.L - 1) continue;   // (lot 4b) devant une porte : il glisse sur le trottoir
+      const q = Z.enVoie(v, s, sg * (v.l / 2 + eb)); Z.champs(q.x, q.z); if (Math.abs(D.f - eb) > .1 || P.passages.some(p => Math.hypot(p.x - q.x, p.z - q.z) < p.l + 2.2) || !degage(q.x, q.z, Z.velo ? 1.8 : 1.04) || Z.velo && (Math.abs(D.t + .4) > .15 || Z.croisements.some(p => Math.hypot(p.x - q.x, p.z - q.z) < 8))) continue; poser("lampadaire", q.x, q.z, 0, {r: .24, dur: true, bordure: true}); }
     if (v.voitures !== false && v.l >= 6) { const sg = v.k % 2 ? 1 : -1; for (let s = 10; s < v.L - 8; s += 6.4) { if (R() < .5 || P.rampe(v.k, s) > -5.5 || v.ponts && Z.surPont(v, s, 9) || (Z.donnees.vides || []).some(w => w.v === v.id && s > w.s0 - 4 && s < w.s1 + 4)) continue; const q = Z.enVoie(v, s, sg * (v.l / 2 - 1.1)); Z.champs(q.x, q.z); if (D.k !== v.k || Math.abs(D.f + 1.1) > .15) continue; if (Z.velo && (!degage(q.x, q.z, 2.3) || P.passages.some(p => Math.hypot(p.x - q.x, p.z - q.z) < 7))) continue; const dir = sg > 0 ? 1 : -1; poser("voiture", q.x, q.z, Math.atan2(-q.tz * dir, q.tx * dir), {l: 4.6, p: 1.9, boiteX: true, dur: true, incline: true}); } } }
-  for (const m of P.maisons) { if (m.sp === undefined || m.pr > 8) continue; const q = bord(m.v, m.sg, m.sp + (m.larg + .35) * (R() < .5 ? -1 : 1), .55); if (P.distDur(q.x, q.z) > .3) poser("boite_lettres", q.x, q.z, q.lacet, {r: .3, libre: true}); }
-  if (Z.eaux.length) habillerEaux(poser, R, degage); if (Z.rame) { rampesRame(poser); bergesRame(poser, R); }
+  for (const m of P.maisons) { if (m.sp === undefined || m.pr > 8) continue; const cote = R() < .5 ? -1 : 1, q = bord(m.v, m.sg, m.sp + (m.larg + .35) * (m.bs || cote), .55); if (P.distDur(q.x, q.z) > .3) poser("boite_lettres", q.x, q.z, q.lacet, {r: .3, libre: true}); }
+  if (Z.eaux.length) habillerEaux(poser, R, (x, z, r) => degage(x, z, r) && !devantPorte(x, z, .35));   // (lot 4b) rien de planté devant une porte
+  if (Z.rame) { rampesRame(poser); bergesRame(poser, R); }
   yield;
   // 6. les jardins et les bois : par essais, jamais sur du dur, ni dans une maison ; plus serrés loin des rues
   const S = new Map(), semer = (x, z, r) => { const k = cle(Math.floor(x / 6), Math.floor(z / 6)); if (!S.has(k)) S.set(k, []); S.get(k).push([x, z, r]); };
@@ -243,13 +256,32 @@ function* remplirZonePas() {   // (1/12) par morceaux (un « yield » entre deux
   yield;
   // (24/11, Kiki : « un gros arbre qui flotte, sans tronc ») les silhouettes de forêt n'ont pas de tronc : jamais à moins de 40 m du chemin, et un peu enfoncées
   let nPas = 0;   // (1/12) une pause toutes les 1 500 cases de ces deux balayages (sur le vélo, chacun durait ~1 s d'un seul tenant)
+  /* (12/12, Bulle lot 10a, DA de Codex validée par Kiki : « alterner bois, ouvertures et repères qu'on reconnaît au tour suivant ; jamais de placement régulier ») une route
+     de campagne en Bulle, sans aires dessinées (le petit col) : des bois et des prés qui alternent (un champ lent, la densité s'étale sur ~15 m à la lisière),
+     les vues d'un lacet sur l'autre gardées libres, et un seul chêne repère choisi ici, une fois (aucun calcul par image). ?bois=0 : comme avant */
+  const BDV = Z.velo && !Z.aires.length && !Z.rame && typeof ZONE_BD === "function" && ZONE_BD() && PARAMS.get("bois") !== "0";
+  const g1 = (P.graine % 97) * 1.37, boisEn = (x, z) => lisse(.45, .57, fbm(x / 62 + g1, z / 62 - g1 * .7));   // 1 : un bois, 0 : un pré
+  const VUES_L = new Set(); if (BDV) { const N = PISTE.N, X = PISTE.X, Zz = PISTE.Z, Yy = PISTE.Y;   // les fenêtres de vue : d'un lacet sur l'autre (5 m plus haut ou plus bas, à moins de 110 m), un couloir de 4 m de cases libres
+    for (let i = 0; i < N; i += 6) for (let j = i + 60; j < N; j += 6) { if (BOUCLE && N - (j - i) < 60) continue; const dx = X[j] - X[i], dz = Zz[j] - Zz[i], L = Math.hypot(dx, dz); if (L > 110 || L < 20 || Math.abs(Yy[j] - Yy[i]) < 5) continue;
+      for (let t = .12; t < .9; t += 2 / L) { const cx = X[i] + dx * t, cz = Zz[i] + dz * t; for (const [a, c] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) VUES_L.add(cle(Math.floor(cx / 4) + a, Math.floor(cz / 4) + c)); } } }
+  if (BDV && PARAMS.get("chene") !== "0") {   // le chêne repère : au plus un par circuit, dans un pré, vu longtemps en arrivant (on le reconnaît au tour suivant) ; zéro s'il n'y a pas de place
+    const N = PISTE.N, X = PISTE.X, Zz = PISTE.Z, H = PISTE.H; let mieux = null;
+    for (let i = 20; i < N - 5; i += 5) for (const sd of [-1, 1]) for (const e of [10, 13]) { const h = H[i], x = X[i] + Math.cos(h) * e * sd, z = Zz[i] + Math.sin(h) * e * sd;
+      if (boisEn(x, z) > .15 || P.distDur(x, z) < 7 || Z.bord(x, z) > -8 || VUES_L.has(cle(Math.floor(x / 4), Math.floor(z / 4))) || boitesDe(x, z, 8) || dansVue(x, z)) continue; pres(x, z); if (Math.hypot(x - X[Q.i], z - Zz[Q.i]) < 8.5) continue;
+      let vu = 0; for (let k = i - 150; k < i - 15; k++) { const kk = BOUCLE ? ((k % N) + N) % N : k; if (kk < 0) continue; const ax = x - X[kk], az = z - Zz[kk], d = Math.hypot(ax, az); if (d > 170) continue; const c = (Math.sin(H[kk]) * ax - Math.cos(H[kk]) * az) / d; if (c > .94) vu++; }   // devant soi (à 20° près), pas trop loin
+      const ouvert = 1 - boisEn(x + 25, z) * .5 - boisEn(x - 25, z) * .5, note = vu * (.6 + .4 * ouvert) + h2(x * .37 + P.graine, z * .51) * 3;
+      if (!mieux || note > mieux.note) mieux = {x, z, i, note, vu}; }
+    if (mieux && mieux.vu >= 40) { const vrt = P.graine % 3; semer(mieux.x, mieux.z, 7.5); prendre(boite(mieux.x, mieux.z, 0, 9, 9));
+      poser("allier_chene", mieux.x, mieux.z, (P.graine * 2.39) % 6.283, {r: 4, h: [11, 12.5, 10][vrt], decale: [.9, -.7, .5][vrt], repere: true, voir: true, dur: true}); P.chene = mieux; } }
   for (let x = Z.xa + 20; x < Z.xb - 20; x += 4.6) for (let z = Z.za + 20; z < Z.zb - 20; z += 4.6) { if (++nPas % 1500 === 0) yield;
     const X = x + tire(-1.9, 1.9), Y = z + tire(-1.9, 1.9), u = R(), v = R(), w = R(), bz = Z.bord(X, Y); if (bz > 6 || dansVue(X, Y) || dansJardin(X, Y)) continue; const d = Math.min(P.distDur(X, Y), bz + Z.MARGE); pres(X, Y); const proche = Math.hypot(X - PISTE.X[Q.i], Y - PISTE.Z[Q.i]);
     // (étape 14) un bois : de vrais troncs près du chemin, des silhouettes loin ; un pré, un verger : presque rien
     const ai = Z.aireEn(X, Y, 3), g = ai && ai.genre; if (g && g !== "foret") { if (g !== "pre" || u > .012 || d < 6 || proche < 8 || !libreA(X, Y, 3)) continue; semer(X, Y, 3); poser("arbre_rue", X, Y, v * 6.28, {r: .6, couronne: 2.5}); continue; }
     if (g) { if (proche > 32) { if (d < 3 || u > .86 || boitesPres(X, Y, 2.1) || !libreA(X, Y, 1.9)) continue; semer(X, Y, 1.9); poser("masse_bois", X, Y, v * 6.28, {esp: ai.esp, r: 1.6, couronne: 2, pres: true, ech: 1 + w * .5, masse: true, dy: -.5}); }
       else if (d > 1.5 && u < .84 && proche > 2.5 && libreA(X, Y, 2) && !boitesPres(X, Y, 1.5)) { semer(X, Y, 2); poser("arbre_bois", X, Y, v * 6.28, {esp: ai.esp, r: .45, couronne: 2.4, ech: .86 + w * .34, dur: d < 6, bois: true, leger: proche > 15}); } continue; }
-    const dense = Z.aires.length && proche > 115 ? 0 : d > 24 && proche > 40 ? (NIVEAU.files ? .2 : Z.aires.length ? .5 : .72) : d > 13 ? (proche > 40 ? .3 : .2) : .13; if (d < 2.6 || u > dense || boitesPres(X, Y, 2.1) || chemins(X, Y, 1.2)) continue;
+    let dense = Z.aires.length && proche > 115 ? 0 : d > 24 && proche > 40 ? (NIVEAU.files ? .2 : Z.aires.length ? .5 : .72) : d > 13 ? (proche > 40 ? .3 : .2) : .13;
+    if (BDV) { if (proche < 140 && VUES_L.has(cle(Math.floor(X / 4), Math.floor(Y / 4)))) continue; const b = boisEn(X, Y); dense = b * (proche > 40 ? .9 : d > 6 ? .62 : .4) + (1 - b) * .012; }   // (lot 10a) un bois serré, un pré presque nu
+    if (d < 2.6 || u > dense || boitesPres(X, Y, 2.1) || chemins(X, Y, 1.2)) continue;
     const loin = proche > 40 && d > 13, r = loin && d > 24 ? 1.9 : 2.5; if (!libreA(X, Y, r) || proche < 4.8) continue; semer(X, Y, r);
     if (loin) poser(Z.aires.length ? "masse_bois" : "arbre_masse", X, Y, v * 6.28, {r: 1.6, couronne: 2, pres: true, ech: .85 + w * .4, masse: true, dy: -.5}); else poser("arbre_rue", X, Y, v * 6.28, {r: .6, couronne: 2.5, dur: d < 6}); }
   yield;

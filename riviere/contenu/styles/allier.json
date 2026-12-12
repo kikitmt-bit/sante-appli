@@ -37,6 +37,7 @@
  "eau": {"fond": [0.31, 0.45, 0.57], "rides": [0.41, 0.55, 0.66]},
  "relief": {"vallons": 13},
  "brume": {"seuils": [0.3, 0.62, 0.88], "parts": [0.42, 0.72, 1.0]},
+ "arbres": {"note": "(12/12, Bulle lot 10a) les arbres en Bulle : le feuillage en trois tons, de l'ombre à la lumière (ombre vert bleuté, lumière olive : la direction artistique de Codex validée par Kiki, couleurs relevées sur ses images D2a et D2b) ; le tronc en deux tons ; essences : false = un seul feuillage partout (pas de bouleaux vert vif ni de pins par bosquets)", "feuilles": ["#3E5A4A", "#5E7238", "#9CA24C"], "tronc": ["#5E4632", "#7A5E40"], "essences": false},
  "vegetation": {
   "note": "les petites plantes en images plates, très rares : une plante pour 'pas' mètres de bord en moyenne, de chaque côté (par genre de voie : 0 = aucune) ; ces couleurs-là sont celles de l'écran",
   "touffes": {"pas": {"petite": 7, "chemin": 16, "principale": 0}, "couleur": [0.30, 0.42, 0.24], "pointe": [0.55, 0.64, 0.34]},

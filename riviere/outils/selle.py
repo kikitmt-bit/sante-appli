@@ -47,12 +47,12 @@ try:
             pg.evaluate("s => { __aller(s); }", s)
             pg.evaluate("() => new Promise(r => { let k = 0; const f = () => (++k > 40 ? r() : requestAnimationFrame(f)); f(); })")
             d = pg.evaluate("() => { dessiner(); return renderer.domElement.toDataURL('image/png'); }")
-            (out / f"{o.tag}-{int(s)}.png").write_bytes(base64.b64decode(d.split(",", 1)[1]))
+            (out / f"{o.tag}-{s:g}.png").write_bytes(base64.b64decode(d.split(",", 1)[1]))
             m = pg.evaluate("""n => { const gl = renderer.getContext(), px = new Uint8Array(4), T = [];
                 for (let k = 0; k < n + 5; k++) { const t = performance.now(); dessiner(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (k >= 5) T.push(performance.now() - t); }
                 T.sort((a, b) => a - b); return {med: T[T.length >> 1], p90: T[Math.floor(T.length * .9)], tri: renderer.info.render.triangles, dessins: renderer.info.render.calls}; }""", o.n)
             res[s] = m
-            print(f"{s:6.0f} m  {m['med']:.2f} ms (p90 {m['p90']:.2f})  {m['tri']/1000:.0f} k tri  {m['dessins']} dessins")
+            print(f"{s:7g} m  {m['med']:.2f} ms (p90 {m['p90']:.2f})  {m['tri']/1000:.0f} k tri  {m['dessins']} dessins")
         (out / f"{o.tag}.json").write_text(json.dumps(res, indent=1))
         for e in dict.fromkeys(err):
             print("!", e[:300])

@@ -48,4 +48,6 @@ function allureVue(i, v) {   // combien de mètres de décor pour un vrai mètre
 }
 if (VISUEL) { MACHINE.allure = VU.base / 3.6 / (CROISIERE_VRAIE * ALLURE); MACHINE.tourVu = VU.base / 3.6 / (MACHINE.cadence / 60); }   // un tour de circuit à l'allure habituelle ; un tour de jambes = tant de mètres vus (pédales, foulées)
 const CLE_MACHINE = MACHINE_NOM + (VISUEL ? "-" + MACHINE.monture : "");   // records et fantômes à part : la vitesse vue change les temps des tours
+const TOUR_CLE = TOUR_VRAI / MACHINE.allure;   // (12/12, Bulle lot 4b) les mètres d'avant, pour la clé et l'empreinte des records seulement (records gardés)
+if (MACHINE.physique && PISTE.VR0) { PISTE.VRM = PISTE.VR0; TOUR_VRAI = PISTE.VR0[PISTE.N]; }   // (lot 4b, constat de Codex) le vélo : le décor avance au pas d'ALL0, ses vrais mètres aussi (menu, élan, vrai() ; avant : ~7 % de trop sur un col)
 const TOUR_M = TOUR_VRAI / MACHINE.allure;   // les vrais mètres d'un tour de circuit, sur cette machine

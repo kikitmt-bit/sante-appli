@@ -158,20 +158,25 @@ chaque reprise ; Claude la met à jour à chaque lot (date, commit, fichiers ré
 | 12/12 | 3b7d31a | **Consensus** (`Retour-2026-12-12\REPONSE-CLAUDE.md`) : Codex accepte les trois arbitrages et l'ordre des lots. Retenu pour le 10a : pas d'arbre « tous les N m » (cadence visible) ; **un « chêne de belvédère » au plus par circuit**, choisi au précalcul parmi les ouvertures en sortie de bois (emprise libre, pas de conflit avec la route ni de masque sur le lacet suivant ; classé par durée de visibilité depuis la selle, dégagement sur le ciel, distance au dernier repère ; graine du circuit ; zéro si aucun candidat), il remplace un arbre prévu, aucun calcul par image ; pas de format général de « lieu signature » avant un deuxième cas. Mesures : un tour par lot ; répétitions seulement pour une décision réversible au gain incertain, deux variantes en AB, BA, AB, médiane des retards affichés, version simple si les écarts changent de sens. Vivants au lot 12 (pose fixe d'abord) ; au 10b, pré fermé, portail relié, place pour la terrasse. Images D1-D9 : `importer_visuels.py` du même dossier copie les PNG des Téléchargements dans `Visuels\D1-D9\` (0/10 le 12/12 : pas encore téléchargées par Kiki) |
 | 12/12 | 3b7d31a | Codex : missions **2** (positions du lot 6, `lot6.py`, `visibilite.py` décimal) et **3** (douane des paysages, `paysages.py`, `douane.py`, `diagnostic.json`, schéma `Deux-Ponts.html`) **terminées** (`Retour-2026-12-12-Controles\`) ; 13 tests rejoués par Claude : OK. Constats rangés : lampadaire devant une porte et ferme `allier-kit` → 4b ; plan de captures → 6 ; douane et trois fermes lointaines → 10b. 334 haies, 270 seuils, 179 fruitiers contrôlés, pas d'autre alerte |
 | 12/12 | 3b7d31a | **Images D1-D9 reçues** (10 PNG, `Visuels\D1-D9\`), regardées par Claude et copiées hors dépôt dans `riviere/outils/planches/codex/` (ignoré par git) : aplats sans trait sur le décor, ombres franches, ciel et montagnes bleu-gris, route ardoise : cohérent avec la DA validée ; références des lots 10a (D1-D5), 10b (D6-D8), 7 (D9 : arche, pin penché, tunnel court, fanion) |
+| 12/12 | 3b7d31a | Codex : **lots 7, 9, 10 préparés** (`Retour-2026-12-12-Lots-7-9-10\`, lu par Claude avant le 10a) : vues de lacet à garder (396→576 m, 234→314 m), approche du chêne (1 398-1 452 m, repère vers 1 467 m) : **retenues comme vérification** (le chêne est posé par la règle, pas à ces mètres ; il tombe au bout de la même ligne droite) ; fanion du huit pas installable tel quel (lot 7) ; 9 panoramas (lot 9) ; 5 études de village (lot 10b). `Visuels\` complété (Lot-09 : `09-Allier.png`, `09-Col.png`) |
+| 12/12 | lots 4b et 10a (commit à venir, voir État) | **Lots 4b et 10a faits par Claude** ; mission 1 ci-dessous à faire sur ce commit |
 
 **Livraisons lues** (empreintes de `nouveautes.py`) : `Retour-2026-12-12` cd3f5f8faa795cff (2 fichiers) ; `Retour-2026-12-12-Controles`
-b88d1c1528b5d560 (18 fichiers) ; `Visuels` 9961df8dbef5395c (10 fichiers).
+b88d1c1528b5d560 (18 fichiers) ; `Visuels` 9961df8dbef5395c (10 fichiers), puis 89d549ce6b93191a (12 fichiers) ;
+`Retour-2026-12-12-Lots-7-9-10` 6e3eb9db7226de48 (39 fichiers).
 
-**En cours chez Claude** : le lot 4 (session « Bulle lot 4 », pas encore commité). **Fichiers réservés** (ne rien proposer qui les réécrive
-sans passer par Claude) : `riviere/jeu/jeu.js`, `jeu/parcours.js`, `jeu/vitesse.js`, `jeu/diag.js`, `moteur/zone_mailles.js`,
-`moteur_velo/rendu.js`, `contenu/montures/figurine.js`, `velo/jeu/coureur.js`, `velo-ecran/*` ; ensuite, pour le lot 4b :
-`moteur/zone_plan.js`, `moteur/piste.js`, `jeu/menu.js`, `outils/selle.py`.
+**En cours chez Claude** : rien après les lots 4b et 10a ; prochain : le lot 6. **Fichiers réservés** (ne rien proposer qui les réécrive
+sans passer par Claude) : `riviere/jeu/jeu.js`, `jeu/parcours.js`, `jeu/vitesse.js`, `jeu/diag.js`, `jeu/allure.js`, `jeu/records.js`,
+`jeu/menu.js`, `moteur/zone_mailles.js`, `moteur/zone_plan.js`, `moteur/piste.js`, `moteur/decor.js`, `moteur_velo/rendu.js`,
+`contenu/montures/figurine.js`, `contenu/objets/monde-allier.js`, `contenu/styles/allier.json`, `velo/jeu/coureur.js`, `velo-ecran/*`.
 
-**Résultats des tests** : 12/12 sur la version actuelle : tests de Codex A, B, C OK ; contrôle moteur OK sauf `velo-deux-ponts` (lot 4b) ;
-dernière mesure sur le vélo : lot 3, 29 images/s à 30, 0,3 % en retard.
+**Résultats des tests** : 12/12, lots 4b et 10a : contrôle moteur OK sur les 6 circuits, douane et mission C rejouées (voir État) ;
+dernière mesure sur le vélo : 29,1 images/s à 30, 3,0-3,1 % d'images en retard à l'écran, gel de la première annonce du sommet toujours là.
 
 **Prochaines missions possibles pour Codex** (indépendantes, sans fichier commun) :
-1. après le commit du lot 4b : rejouer A, C et `douane.py`, rapport daté, dire ce qui a disparu ou est apparu (le lampadaire 197 doit être parti) ;
+1. **sur le commit des lots 4b et 10a** (voir État) : rejouer A, C et `douane.py`, rapport daté, dire ce qui a disparu ou est apparu ; attendu
+   (rejoué par Claude) : plus de `bord_vide` dans l'eau, lampadaire 197 parti, 0 boîte aux lettres sur une clôture, ferme d'`allier-kit` reliée,
+   pas de 0,99-1,00 m partout (le petit col fait 1 552 points au lieu de 1 555), `TOUR_VRAI` 1 552 m à vélo ; restent les fermes lointaines (10b) ;
 2. ~~positions du lot 6~~ et 3. ~~douane des paysages~~ : faites le 12/12 ;
 4. images cibles en fichiers pour le lot 9 (ciel et crêtes en aplats, dans le style du cycliste) et silhouettes platane, peuplier, saule à trois distances ;
 5. la géométrie du pont du fanion (D9) proposée en voies de zone (JSON, format de `outils/zones/`), pour la tester au lot 7.
@@ -262,3 +267,25 @@ dernière mesure sur le vélo : lot 3, 29 images/s à 30, 0,3 % en retard.
   - vélo rangé après les mesures (onglets de test fermés, Menu perso devant, liens adb retirés).
   - **Publié le 12/12 à la demande de Kiki (« Publie maintenant »)**, avec les lots 1, 2, 3 et 5 : branche envoyée, `gh workflow run pathetico.yml --ref main`
     (`/monde/` fabriqué depuis 6957431, publication réussie ; `main` inchangé). Reste : l'avis de Kiki en roulant.
+- 12/12, après-midi (Kiki absent 2 h, carte blanche : « 4b, puis 10a, puis 6 s'il reste du temps ») : **lots 4b et 10a faits** (branche `pathetico-monde`,
+  rien en ligne ni dans `main` ; pas encore vus par Kiki). Mode d'emploi : `riviere/MOTEUR.md`, « Les corrections du relais et le bois du petit col ».
+  - **4b** : plus de bord du vide au-dessus de l'eau ni sur un pont (Deux Ponts) ; à vélo, les vrais mètres suivent le pas du décor (`VR0`) : le petit
+    col fait 1 552 m au menu et pour l'élan (avant 1 662), records gardés par `TOUR_CLE` ; **piste en pas égaux de ~1 m** dans Bulle (plus de pas de
+    0,1-0,26 m aux raccords 263, 346, 478 m ; `?pas_regulier=0`) : l'empreinte du petit col change, **ses records de Bulle repartent de zéro** ;
+    **portes dégagées** : un seuil réservé devant chaque porte avant le mobilier (lampadaires qui glissent, clôtures et quais qui s'en écartent),
+    portes déclarées par recette (`PORTES_OBJETS`), chemin jusqu'à la route (ferme d'`allier-kit` reliée) ; boîte aux lettres à côté de l'allée, la
+    clôture ouverte pour elle (0 conflit au lieu de 106) ; `selle.py` décimal ; seuils, portes et boîtes : Bulle seulement (les autres mondes identiques) ;
+  - **10a** : le petit col en bois et prés qui alternent (carte de bois à 62 m, prés presque nus), **fenêtres de vue** gardées libres d'un lacet sur
+    l'autre, **un chêne repère** posé par la règle (pré ouvert, le plus longtemps vu en arrivant : il tombe au bout de la ligne droite du bas, là
+    où Codex l'attendait), feuillage olive des images de Codex (`arbres` de `styles/allier.json`), plus d'essences vert pomme ; 687 → 617 arbres ;
+    `?bois=0`, `?chene=0` ; avant / après : `riviere/outils/planches/bulle10a/avant.jpg`, `apres.jpg` (hors dépôt) ;
+  - contrôle du moteur : 0 erreur sur les 6 circuits ; douane de Codex : lampadaire 197 parti, ferme d'`allier-kit` reliée (restent deux fermes
+    lointaines, 10b) ; mission C : 0 boîte aux lettres sur une clôture ; tous les tests passent (une ligne avalée par un commentaire, les rampes
+    du rameur, attrapée par les tests et corrigée avant le commit) ;
+  - **mesuré sur le vélo (banc d'un tour, `/dist/monde/?cable=0`, plafond 30)** : 29,1 images/s, 3,0-3,1 % d'images en retard à l'écran
+    (lot 4 : 2,4-2,8 %), 46-47 °C ; **le gel de la première annonce « SOMMET À 500 m » n'est pas corrigé** (0,35 à 0,8 s selon le tour, un plus
+    petit à l'annonce du col) : l'annonce écrite entre deux images et « chauffée » au départ (`?annonce_tot=1`, `?chauffe=0` pour l'ancienne
+    façon) n'y change rien (ancienne façon : 0,55 s, 4,1 % en retard) ; piste : la première peinture du grand texte détouré (`-webkit-text-stroke`
+    + ombre, 11 % de la hauteur, calque animé) ; essayer l'annonce peinte une fois dans une image (canvas 2D) avant la montée, puis seulement
+    déplacée. Vélo rangé (onglets de test fermés, Menu perso, liens adb retirés).
+  - Pas fait : le lot 6 (pas assez de temps pour le finir proprement ; prochain lot).

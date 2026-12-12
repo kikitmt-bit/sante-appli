@@ -89,7 +89,7 @@ function sommetMaj(dt) {
 }
 function vitesseMaj(dt) {   // à chaque image (jeu.js), avant le cadrage
   if (!VBD.actif) return;
-  if (!VBD.corps) { VBD.corps = true; document.body.classList.add("bulle"); }
+  if (!VBD.corps) { VBD.corps = true; document.body.classList.add("bulle"); chaufferAnnonce(); }
   const course = !!(S.mode && !S.pause && !FILM.actif && !(typeof MENU !== "undefined" && MENU.ouvert));
   VBD.v = VBD.force ? VBD.force / 3.6 : course ? S.vL : 0;
   if (TRAITS) traitsMaj(dt, lisse(11.1, 18, VBD.v));   // 40 → 65 km/h

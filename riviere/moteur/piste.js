@@ -137,10 +137,20 @@ const PISTE = (() => {
   for (const p of autosY) p.monte = BOUCLE ? -sommeY / autosY.length : 0;
   const derive = BOUCLE && !autosY.length ? -sommeY : 0;   // sans pièce « auto » : l'écart est réparti sur tout le tour
   const X = [], Z = [], H = [], Y0 = [], W0 = [], KG = [], KD = [], TUN = [], PONT = [], NET = [], SF = [], PC = [], A0 = [], K0 = [], CH0 = [], CR0 = [], pieces = [], surfaces = [];
-  const ns = nombres(source);
+  /* (12/12, Bulle lot 4b, constat de Codex : à 263, 346, 478 m du petit col un « mètre » ne faisait que 0,1 à 0,26 m, le coureur y ralentissait
+     d'un coup) sur un plan, en Bulle : tout le parcours d'un seul pas régulier (le tour divisé en mètres égaux), chaque pas suit les pièces qu'il
+     traverse, au lieu d'arrondir chaque pièce à part (un bout droit de 0,2 m entre deux courbes faisait un « mètre » de 0,2 m) ; ?pas_regulier=0 : comme avant */
+  const REG = SUR_PLAN && typeof ZONE_BD === "function" && ZONE_BD() && PARAMS.get("pas_regulier") !== "0";
+  const LR = REG ? source.reduce((a, p) => a + p.long, 0) : 0, PASR = REG ? LR / Math.max(1, Math.round(LR)) : 1;
+  const ns = REG ? (() => { let st = 0; return source.map(p => { const a = Math.ceil(st / PASR - 1e-9), b = Math.ceil((st + p.long) / PASR - 1e-9); st += p.long; return b - a; }); })() : nombres(source);
+  let ipR = 0, resteR = REG ? source[0].long : 0;
+  const courbeR = REG ? source.map(p => (p.virage || 0) * Math.PI / 180 / p.long) : null;
   let x = 0, z = 0, h = 0, y = 0, s = 0, titre = "";
+  const avanceR = l => { while (l > 1e-9) { const c = courbeR[ipR], d = Math.min(l, resteR);   // (Bulle lot 4b) l mètres le long des pièces, à travers leurs bouts
+    if (Math.abs(c) < 1e-12) { x += Math.sin(h) * d; z -= Math.cos(h) * d; } else { const ch = 2 * Math.sin(c * d / 2) / c; h += c * d / 2; x += Math.sin(h) * ch; z -= Math.cos(h) * ch; h += c * d / 2; }
+    l -= d; resteR -= d; if (resteR <= 1e-9) { if (ipR < source.length - 1) { ipR++; resteR = source[ipR].long; } else resteR = 1e9; } } };
   source.forEach((p, ip) => {
-    const n = ns[ip], k = (p.virage || 0) * Math.PI / 180 / n, w = largeur(p); titre = p.nom || titre;
+    const n = ns[ip], k = REG ? courbeR[ip] * PASR : (p.virage || 0) * Math.PI / 180 / n, w = largeur(p); titre = p.nom || titre;
     for (const c of [p.g, p.d]) if (!TYPES.includes(c)) throw new Error("Rive inconnue dans le niveau : " + c);
     if (!(w > 0)) throw new Error("Pièce sans largeur : « " + titre + " ».");
     const surf = p.surface || NIVEAU.surface || (DISC_PISTE === "terre" ? "terre" : "eau"); if (!surfaces.includes(surf)) surfaces.push(surf);   // la surface : la pièce, sinon le circuit (12/11 : la machine ne change plus un circuit d'eau en chemin)
@@ -150,7 +160,7 @@ const PISTE = (() => {
       X.push(x); Z.push(z); H.push(h); Y0.push(y); W0.push(w / 2); KG.push(TYPES.indexOf(p.g)); KD.push(TYPES.indexOf(p.d));
       TUN.push(p.tunnel && i >= MARGE && i < n - MARGE ? 1 : 0); PONT.push(p.pont ? 1 : 0); NET.push(p.net ? 1 : 0); SF.push(surfaces.indexOf(surf)); PC.push(ip);
       A0.push(p.allure || 1); K0.push(k); CH0.push((p.camera && p.camera.haut) || 0); CR0.push((p.camera && p.camera.recul) || 0);
-      y += (+p.monte || 0) / n; h += k / 2; x += Math.sin(h) * pas; z -= Math.cos(h) * pas; h += k / 2; s++;
+      y += (+p.monte || 0) / n; if (REG) avanceR(PASR); else { h += k / 2; x += Math.sin(h) * pas; z -= Math.cos(h) * pas; h += k / 2; } s++;
     }
   });
   const N = X.length, borne = i => BOUCLE ? ((i % N) + N) % N : clamp(i, 0, N - 1);
@@ -233,6 +243,8 @@ const PISTE = (() => {
   let [ALL, ALL0] = allures(PENTE, A0, BOUCLE);   // ALL0 : sans l'effet de la pente (une machine qui la ressent pour de vrai : un home trainer)
   const VR = new Float64Array(N + 1);   // VR : les vrais mètres depuis la ligne (pour une allure de machine de 1)
   for (let i = 0; i < N; i++) VR[i + 1] = VR[i] + 1 / ALL[i];
+  const VR0 = new Float64Array(N + 1);   // (12/12, Bulle lot 4b) VR0 : les vrais mètres d'une machine qui ressent la pente pour de vrai (le vélo : le décor avance au pas d'ALL0, jeu.js)
+  for (let i = 0; i < N; i++) VR0[i + 1] = VR0[i] + 1 / ALL0[i];
   // la part de chaque sorte de rive, à chaque mètre
   const poids = (K, n = N, bn = borne) => {
     const o = new Float32Array(n * NT);
@@ -304,7 +316,7 @@ const PISTE = (() => {
   const segments = [];
   for (const p of pieces) { if (!p.segment || p.voie) continue; const d = segments[segments.length - 1]; if (d && d.nom === p.segment && d.s1 === p.s0) d.s1 = p.s1; else segments.push({nom: p.segment, s0: p.s0, s1: p.s1}); }
   return {N, M, NF: voies.length, FK, SM, VO, INT, GARDE, voisin, voies: voies.map(v => ({nom: v.nom, a: v.a, b: v.b, n: v.n, dec: v.dec, gA: v.gA, gB: v.gB, droite: v.droite, allure: v.allure, ecart: v.ecart, effort: v.effort, annonce: v.annonce})),
-    X, Z, Y, H, HFIN: h, W, PG, PD, TUN, PONT, NET, SF, PC, PENTE, COULE, COURB, ALL, ALL0, VR, CAMH, CAMR, FA, FR, CH, SH, CROIX, pieces, surfaces, segments, fermeture};
+    X, Z, Y, H, HFIN: h, W, PG, PD, TUN, PONT, NET, SF, PC, PENTE, COULE, COURB, ALL, ALL0, VR, VR0, REG, CAMH, CAMR, FA, FR, CH, SH, CROIX, pieces, surfaces, segments, fermeture};
 })();
 const LONG = BOUCLE ? PISTE.N : PISTE.N - 1;   // la longueur du niveau (un tour, pour une boucle)
 /* (16/11, étape 8, lot 3) le monde par tronçons : sur une longue route ouverte (plus de 6 km, ou "troncons": true dans le niveau), le sol, les rives,
@@ -324,10 +336,10 @@ const idx = s => { const i = Math.round(s), N = PISTE.N, j = BOUCLE ? ((i % N) +
 const sLigne = i => PISTE.SM[i];   // l'inverse : le mètre s d'un indice (un point d'une voie « force » : le même s que la voie calme)
 const ecart = (a, b) => { const d = a - b; return BOUCLE ? d - LONG * Math.round(d / LONG) : d; };                           // de b à a le long de la piste (au plus court sur une boucle)
 const surfaceEn = s => PISTE.surfaces[PISTE.SF[idx(s)]];
-const vrai = s => { const N = PISTE.N, t = BOUCLE ? ((s % N) + N) % N : clamp(s, 0, N), i = Math.min(N - 1, Math.floor(t)); return lerp(PISTE.VR[i], PISTE.VR[i + 1], t - i); };   // les vrais mètres depuis la ligne
-const TOUR_VRAI = PISTE.VR[PISTE.N];
+const vrai = s => { const N = PISTE.N, t = BOUCLE ? ((s % N) + N) % N : clamp(s, 0, N), i = Math.min(N - 1, Math.floor(t)), V = PISTE.VRM || PISTE.VR; return lerp(V[i], V[i + 1], t - i); };   // les vrais mètres depuis la ligne
+let TOUR_VRAI = PISTE.VR[PISTE.N];   // (lot 4b) jeu/allure.js le remplace par celui de VR0 pour une machine physique (PISTE.VRM)
 function decorDe(v) {   // l'inverse : à quel mètre de décor est-on après v vrais mètres depuis la ligne
-  const VR = PISTE.VR, N = PISTE.N; v = BOUCLE ? ((v % TOUR_VRAI) + TOUR_VRAI) % TOUR_VRAI : clamp(v, 0, TOUR_VRAI);
+  const VR = PISTE.VRM || PISTE.VR, N = PISTE.N; v = BOUCLE ? ((v % TOUR_VRAI) + TOUR_VRAI) % TOUR_VRAI : clamp(v, 0, TOUR_VRAI);
   let a = 0, b = N; while (b - a > 1) { const m = (a + b) >> 1; if (VR[m] <= v) a = m; else b = m; }
   return a + (VR[a + 1] > VR[a] ? (v - VR[a]) / (VR[a + 1] - VR[a]) : 0);
 }
@@ -395,7 +407,7 @@ function verifier() {
   let rayonMin = Infinity, penteMax = 0, haut = 0;
   for (const p of P.pieces) {
     if (!p.virage || p.voie) continue;
-    const R = (p.s1 - p.s0) / Math.abs(p.virage * Math.PI / 180), w = largeur(p) / 2; rayonMin = Math.min(rayonMin, R);
+    const R = (P.REG ? p.long : p.s1 - p.s0) / Math.abs(p.virage * Math.PI / 180), w = largeur(p) / 2; rayonMin = Math.min(rayonMin, R);
     if (R < w + 1.5) erreurs.push("Virage trop serré : « " + p.titre + " » (rayon " + R.toFixed(1) + " m pour une demi-largeur de " + w + " m).");
   }
   const presNet = i => { for (let j = -8; j <= 8; j++) if (P.NET[BOUCLE ? ((i + j) % N + N) % N : clamp(i + j, 0, N - 1)]) return true; return false; };   // autour d'une chute, la pente est voulue
@@ -444,7 +456,7 @@ function verifier() {
   // les voies « force » des fourches : leurs virages, leurs pentes, et elles ne touchent le reste du circuit qu'à leurs deux bouts
   for (const v of P.voies) {
     for (const p of P.pieces) { if (!p.voie || P.voies[p.voie - 1] !== v || !p.virage) continue;
-      const R = (p.s1 - p.s0) / Math.abs(p.virage * Math.PI / 180), w = largeur(p) / 2; rayonMin = Math.min(rayonMin, R);
+      const R = (P.REG ? p.long : p.s1 - p.s0) / Math.abs(p.virage * Math.PI / 180), w = largeur(p) / 2; rayonMin = Math.min(rayonMin, R);
       if (R < w + 1.5) erreurs.push("Virage trop serré dans la fourche « " + v.nom + " » : « " + p.titre + " » (rayon " + R.toFixed(1) + " m pour une demi-largeur de " + w + " m)."); }
     let pm = 0; for (let s = v.a; s < v.b; s++) { const i = v.dec + s; haut = Math.max(haut, P.Y[i]); let net = false; for (let j = -8; j <= 8; j++) if (P.NET[P.voisin(i, j)]) net = true; if (!net) pm = Math.max(pm, Math.abs(P.PENTE[i])); }
     if (pm > .3) erreurs.push("Pente trop raide dans la fourche « " + v.nom + " » (" + Math.round(pm * 100) + " %) : allonger la pièce, ou la marquer « net » si c'est une chute."); penteMax = Math.max(penteMax, pm);

@@ -82,6 +82,10 @@ function alCorps(F, l, p, H, mur, o = {}) {
   if (o.chaines) { const n = Math.floor(H / .5); for (let k = 0; k < n; k++) { const y = k * .5, lg = k % 2 ? .45 : .75;
       for (const sx of [-1, 1]) { F.boite(sx * (l / 2 - lg / 2 + .02), y, p / 2 - .1, lg + .04, .46, .26, o.chaines); F.boite(sx * (l / 2 - .1), y, p / 2 - (k % 2 ? .75 : .45) / 2 + .02, .26, .46, (k % 2 ? .75 : .45) + .04, o.chaines); } } } }
 
+// (12/12, Bulle lot 4b) les portes, pour leur réserver un passage et un accès (zone_plan.js) : [x le long de la façade, largeur] ; p : la profondeur
+if (typeof PORTES_OBJETS !== "undefined") Object.assign(PORTES_OBJETS, {allier_maison_brique: o => ({p: o.p || 6.4, portes: [[-(o.l || 7.4) * .25, 1.05]]}),
+  allier_maison_volvic: o => ({p: o.p || 6.4, portes: [[-(o.l || 7.6) * .22, 1.05]]}), allier_ferme: o => ({p: o.p || 7.2, portes: [[-(o.l || 15) * .18, 1], [(o.l || 15) * .25, 4.4]]}),
+  allier_grange: o => ({p: o.p || 7.2, portes: [[0, (o.l || 9) * .44]]})});
 Object.assign(OBJETS, {
   // LA MAISON DE BOURG EN BRIQUES : un étage, des losanges de briques noires vernissées, des encadrements crème, des volets gris-bleu, un toit de
   // tuiles très pentu, une cheminée de crépi
@@ -222,7 +226,7 @@ Object.assign(OBJETS, {
     const k = o.h ? o.h / 10 : 1 + hv(F, 1) * .2, h = 2.4 * k, T = [hex("#6A4F35"), hex("#7E6244")];
     F.cyl(0, -.4, 0, .62 * k, .48 * k, h + .4, 8, T[0], T[1]);
     for (let j = 0; j < 5; j++) { const a = j / 5 * 6.283 + hv(F, 2); F.pointe(0, h - .3, 0, Math.cos(a), .8, Math.sin(a), .3 * k, 3.4 * k, 5, T[0], T[1]); }
-    F.vent(.2, h, h + 7 * k); alCouronne(F, 0, h + 2.7 * k, 0, 4.4 * k, 2.3 * k, 4.2 * k, 26, 1.35 * k, AL_F.chene);
+    F.vent(.2, h, h + 7 * k); alCouronne(F, (o.decale || 0) * k, h + 2.7 * k, 0, 4.4 * k, 2.3 * k, 4.2 * k, 26, 1.35 * k, o.repere && PAL.feuilles ? PAL.feuilles : AL_F.chene);   // (Bulle lot 10a) decale : la fourche décentrée du chêne repère, dans le feuillage du pays
     F.vent();
   },
   // LE PEUPLIER : haut et fin, un tronc clair, une flamme verte en quatre masses empilées

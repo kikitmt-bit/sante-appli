@@ -1467,6 +1467,33 @@ long) ; la carte graphique baisse sa fréquence quand elle a peu à faire (son o
 sur un bout du parcours n'en vaut pas un autre (jusqu'à 3 fois plus d'images en retard d'un endroit à l'autre) : comparer au même endroit, en
 alternant (A B C, puis A B C).
 
+### Les corrections du relais et le bois du petit col (12/12, Bulle lots 4b et 10a)
+Tout ne vaut qu'avec `?monde=bd` (et `"velo": true` pour le bois), sauf mention ; sans Bulle, le monde est identique.
+- **Bord du vide** (`reperesCol`) : jamais au-dessus de l'eau ni sur un pont (ils ont leur quai, leur parapet).
+- **Mètres vrais des machines physiques** (vélo) : le décor y avance au pas de `ALL0` (sans tricherie de pente) ; `PISTE.VR0` (mètres vrais
+  à `ALL0`), copié dans `PISTE.VRM` par `allure.js`, que lisent `vrai()`, `TOUR_VRAI`, le menu (`tour0` des tracés) et le décor par mètre.
+  Les records gardent leur clé : `TOUR_CLE` (l'ancien `TOUR_VRAI` divisé par l'allure de la machine, `records.js`).
+- **Pas réguliers** (`REG` de `piste.js`) : la piste d'une ville libre est découpée en pas égaux de ~1 m sur toute sa longueur (avant : chaque
+  pièce arrondie à son mètre, d'où des pas de 0,1 à 0,26 m aux raccords, 263, 346, 478 m du petit col) ; `?pas_regulier=0` = l'ancien découpage.
+  Le petit col passe de 1 555 à 1 552 points : son empreinte change, ses records de Bulle repartent de zéro.
+- **Seuils des portes** : chaque porte réserve un passage (sa largeur + 0,2 m × 1,5 m ; 3,8 m pour une grange) **avant** le mobilier ;
+  clôtures, lampadaires (qui glissent de 1,5 ou 3 m), boîtes aux lettres et habillage des quais s'en écartent (`seuil`, `devantPorte` de
+  `zone_plan.js`) ; les portes d'un objet se déclarent dans `PORTES_OBJETS` de son fichier (`monde-allier.js` : maison de brique, volvic,
+  ferme et ses deux portes, grange), avec un chemin jusqu'au sol dur s'il est à moins de 20 m. La boîte aux lettres va de l'autre côté de l'allée,
+  la clôture s'interrompt devant elle.
+- **Annonces** (« SOMMET À 500 m ») : écrites hors de l'image en cours (`plusTard`, plus de calcul de mise en page forcé ; `?annonce_tot=1`
+  = l'ancienne façon) et tous leurs caractères dessinés une fois, invisibles, au départ (`chaufferAnnonce`, `?chauffe=0`) : piste pour le gel
+  de 0,3-0,45 s du premier « SOMMET À 500 m » (pas encore mesuré sur le vélo).
+- **`selle.py`** nomme ses images au mètre décimal (`col-1452.5.png`).
+- **Le bois et les prés** (`BDV` de `zone_plan.js`, lot 10a) : la densité des arbres suit une carte de bois (`fbm` à 62 m : de vrais bois,
+  des prés ouverts entre, ~1 % d'arbres isolés dans les prés) au lieu d'une densité égale partout ; **fenêtres de vue** : aucun arbre à moins
+  de 140 m de la route dans les cases (4 m) qui séparent deux lacets qui se voient (20 à 110 m, 5 m de dénivelé au moins), pour voir l'autre
+  lacet ; `?bois=0` = l'ancienne densité. **Le chêne repère** : un seul par circuit, au précalcul, posé dans un pré ouvert à 10-13 m de la route,
+  là où il se voit le plus longtemps en arrivant (170 m d'approche dans l'axe), plus grand (11-12,5 m), couronne décentrée, jamais s'il est
+  peu vu (`P.chene` ; `?chene=0`) ; au petit col, au bout de la ligne droite du bas. **Couleurs des arbres** : `arbres` de la feuille de style
+  (`styles/allier.json` : feuillage olive en trois tons, tronc brun, prélevés sur les images de Codex D2) ; `"essences": false` = plus de
+  mélange d'essences vert pomme. Sur le petit col : 687 → 617 arbres le long des routes, plus de rangées régulières au bord.
+
 ## Les faces superposées (7/12, plan Pathetico, lot 1)
 Deux faces d'un même objet dans le même plan se battent à l'écran : c'est ce qui faisait scintiller volets, balcons, vitres et
 carrosseries en roulant. `Forme` les règle à la construction (`ranger`, appelé par `quad`, `poly`, `tri` et les côtés de `cyl`) :

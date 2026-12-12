@@ -29,16 +29,16 @@ function resumeTrace(P, tour, boucle) {
   for (let i = 0; i < P.N; i += pas) pts.push([Math.round(P.X[i] * 10) / 10, Math.round(P.Z[i] * 10) / 10, Math.round(P.Y[i] * 10) / 10, P.TUN && P.TUN[i] ? 1 : 0]);
   let dp = 0, haut = -1e9, bas = 1e9; for (let i = 1; i < P.N; i++) { const d = P.Y[i] - P.Y[i - 1]; if (d > 0) dp += d; }
   for (let i = 0; i < P.N; i++) { haut = Math.max(haut, P.Y[i]); bas = Math.min(bas, P.Y[i]); }
-  return {pts, tour: Math.round(tour), boucle: !!boucle, dplus: Math.round(dp), relief: Math.round(haut - bas)};
+  return {pts, tour: Math.round(tour), tour0: P.VR0 ? Math.round(P.VR0[P.N]) : null, boucle: !!boucle, dplus: Math.round(dp), relief: Math.round(haut - bas)};   // (lot 4b) tour0 : les vrais mètres d'une machine physique (le vélo)
 }
 const signature = n => { const t = JSON.stringify(n.pieces || []); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (n.boucle || "") + ":" + t.length + ":" + h; };
 function traceDe(id, n) {   // tout de suite si on l'a (ce circuit-ci, ou gardé sur la machine) ; sinon null, et il sera calculé un peu plus tard
   if (MENU.traces[id]) return MENU.traces[id];
   if (n === NIVEAU || (id === NIVEAU.id && !NIVEAU.brouillon)) return MENU.traces[id] = resumeTrace(PISTE, TOUR_VRAI, BOUCLE);
   const g = (lireReglage("riviere_traces", {}) || {})[id];
-  if (g && g.sig === signature(n)) return MENU.traces[id] = g.t;
+  if (g && g.sig === signature(n) && g.t.tour0 !== undefined) return MENU.traces[id] = g.t;
   const c = typeof TRACES_CUITS !== "undefined" && TRACES_CUITS[id];   // (12/12, Bulle lot 5) calculés sur le PC avec la page (outils/preparer_sols.cjs) : ~15 s de moins sur le vélo, la première fois
-  if (c && c.sig === signature(n)) return MENU.traces[id] = c.t;
+  if (c && c.sig === signature(n) && c.t.tour0 !== undefined) return MENU.traces[id] = c.t;
   return null;
 }
 function calculerTraces(liste) {   // les tracés qui manquent, un par un, sans bloquer le menu
@@ -148,7 +148,7 @@ function carteCircuit([id, n]) {
 function infosCarte(id) {
   const el = document.querySelector(`#menu [data-c="${CSS.escape(id)}"] .m-c-info`), T = MENU.traces[id]; if (!el || !T) return;
   const r = recordDe(id), n = NIVEAUX[id] || CIRCUITS_PERSO[id] || {};
-  el.textContent = [longueur(tourMenu(T.tour)), texteForme(T), texteRelief(T)].join(" · ") + (n.jour ? " · du jour" : r ? " · record " + chrono(r) : "");
+  el.textContent = [longueur(tourMenu(MACHINE.physique && T.tour0 ? T.tour0 : T.tour)), texteForme(T), texteRelief(T)].join(" · ") + (n.jour ? " · du jour" : r ? " · record " + chrono(r) : "");
 }
 function vitesseHabituelle() { return MACHINE.physique ? 7.5 : MACHINE.cadence * M_COUP / 60; }   // en vrais m/s, à l'allure habituelle
 function blocApercu() {

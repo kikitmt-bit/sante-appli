@@ -186,6 +186,7 @@ Object.assign(OBJETS, {
    Une case de « bosquet » mètres a son essence dominante ; « melange » de ses arbres la prennent, les autres restent des arbres de Kanto. Le saule : au bord de l'eau seulement. */
 function especeArbre(F, o) {
   const E = DECOR_NEUF && BIOME.especes; if (!E || o.espece === false) return null;
+  if (typeof ZONE_BD === "function" && ZONE_BD() && (styleMonde().arbres || {}).essences === false) return null;   // (Bulle lot 10a) un seul feuillage, celui de la feuille de style
   const Z = E.bosquet || 60, cz = Math.floor(F.oz / Z), cx = Math.floor(F.ox / Z + h2(cz, 3.7));
   const liste = Object.entries(E.liste).filter(([n]) => n === "arbre" || OBJETS[n] && (n !== "saule" || (typeof ZONE !== "undefined" && ZONE && ZONE.velo ? ZONE.eauEn(F.ox, F.oz).e < 9 : o._e < 9))), tot = liste.reduce((t, [, p]) => t + p, 0);
   let t = h2(cx * 1.31 + 5.1, cz * 1.77 - 3.3) * tot, dom = "arbre"; for (const [n, p] of liste) if ((t -= p) <= 0) { dom = n; break; }

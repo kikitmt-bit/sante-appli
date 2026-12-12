@@ -26,7 +26,13 @@ const CLE_RECORD = "riviere_" + CLE_CIRCUIT + "_record";
 let record = 0; try { record = +localStorage.getItem(CLE_RECORD) || 0; } catch (e) {}
 if (tourServeur() && (!record || tourServeur().t < record)) record = tourServeur().t;
 const chrono = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") + "," + Math.floor(s * 10 % 10);
-function annoncer(texte) { const a = $("annonce"); a.textContent = texte; a.classList.remove("vu"); void a.offsetWidth; a.classList.add("vu"); }
+function annoncer(texte) {   // (12/12, Bulle lot 4b) entre deux images, sans mise en page forcée au milieu d'une image (?annonce_tot=1 : comme avant) ; l'écran se figeait 0,3-0,45 s à la première annonce sur le vélo
+  const a = $("annonce"); if (PARAMS.get("annonce_tot") === "1" || typeof plusTard !== "function") { a.textContent = texte; a.classList.remove("vu"); void a.offsetWidth; a.classList.add("vu"); return; }
+  plusTard(() => { a.textContent = texte; a.classList.remove("vu"); requestAnimationFrame(() => a.classList.add("vu")); });
+}
+/* (lot 4b) l'annonce chauffée pendant le menu : sa première peinture (grand texte détouré, ses lettres, son calque animé) se fait là, pas en course */
+function chaufferAnnonce() { const a = $("annonce"); if (!a || PARAMS.get("chauffe") === "0") return; a.textContent = "SOMMET À 500 m · 1 km 2 km TOP CHRONO ! TOUR 0123456789 LE COL ÉÈÊ"; a.classList.add("chauffe");
+  setTimeout(() => { a.classList.remove("chauffe"); if (!a.classList.contains("vu")) a.textContent = ""; }, 1500); }
 function passerLaLigne() {
   if (S.tour === 0) { S.tour = 1; S.tourT0 = S.t; fantomeDepart(); rivauxDepart(); annoncer("TOP CHRONO !"); sonTinte([660, 880]); return; }
   const t = S.t - S.tourT0, vraie = S.mode === "vraie" && !PARAMS.has("s"), mieux = !record || t < record; S.tours.push(t); S.tour++; S.tourT0 = S.t;
