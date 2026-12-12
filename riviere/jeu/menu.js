@@ -37,6 +37,8 @@ function traceDe(id, n) {   // tout de suite si on l'a (ce circuit-ci, ou gardé
   if (n === NIVEAU || (id === NIVEAU.id && !NIVEAU.brouillon)) return MENU.traces[id] = resumeTrace(PISTE, TOUR_VRAI, BOUCLE);
   const g = (lireReglage("riviere_traces", {}) || {})[id];
   if (g && g.sig === signature(n)) return MENU.traces[id] = g.t;
+  const c = typeof TRACES_CUITS !== "undefined" && TRACES_CUITS[id];   // (12/12, Bulle lot 5) calculés sur le PC avec la page (outils/preparer_sols.cjs) : ~15 s de moins sur le vélo, la première fois
+  if (c && c.sig === signature(n)) return MENU.traces[id] = c.t;
   return null;
 }
 function calculerTraces(liste) {   // les tracés qui manquent, un par un, sans bloquer le menu

@@ -1349,6 +1349,34 @@ Le circuit du jour a une fourche deux jours sur cinq (`jour.options`, jamais dan
   l'adresse, `&riviere=essai`) ; un circuit caché n'est jamais choisi par défaut. Les circuits faits à l'essai dans l'éditeur ont été effacés une fois
   (`riviere_menu_v2`) ; ceux qu'on garde ensuite apparaissent au menu avec ✏️.
 
+### Le niveau cuit sur le PC (12/12, Bulle lot 5)
+Sur l'écran du vélo, le premier chargement d'un circuit vélo d'une ville libre prenait ~31 s (47 s la toute première fois, avec les tracés du menu),
+13 s ensuite (cache de l'appareil). Ce que l'appareil calculait est maintenant calculé **une fois sur le PC**, par le code et les données de la page
+elle-même, et livré tout fait :
+- **le niveau cuit**, un fichier par circuit, `sols/<clé>.bin.gz` à côté de la page (`riviere/outils/preparer_sols.cjs`, lancé par `pathetico.py` ;
+  à la main : `node riviere/outils/preparer_sols.cjs <dossier de la page>`) : les hauteurs déjà votées des trames de la ville (`ZONE.trames()`,
+  reprises par `ZONE.reprendreTrames` avant tout calcul), la grille du terrain (`voterGrille` de `moteur_velo/terrain.js`, qui fait la même chose
+  sur l'appareil quand rien n'est livré), le sol de la ville (`calculerSolZone`) avec ses sommets déjà partagés (`sommetsPartages` de
+  `moteur/outils.js`, le calcul de `partagerSommets` d'`immobile.js`). Format : `emballer` / `deballer` de `outils.js` (un en-tête JSON, puis les
+  tableaux typés alignés sur 8 octets). Le petit col : 3,8 Mo (9,3 Mo ouvert) ; La boucle des Quais : 8,6 Mo ;
+- **la clé** (`cleSolZone` de `zone_mailles.js`) : la recette du moteur, le circuit, sa région, ses lieux, l'écran léger, et **toutes les options de
+  l'adresse qui peuvent changer le monde** ; celles qui n'y touchent pas sont dans `OPTIONS_SANS_MONDE` (`cable`, `menu_perso`, `leger`, `s`,
+  `fige`, `banc`, `ips`, `son`…). Une option qui manque à cette liste : le fichier n'est pas trouvé et l'appareil calcule comme avant (jamais faux) ;
+- **sur l'appareil** (`prechargerSolLivre` de `moteur_velo/zone_dessin.js`, au début de `batirMonde`) : demandé tout de suite, attendu par le terrain ;
+  rien reçu pendant 3,5 s ou plus de 25 s en tout : abandonné, l'appareil calcule (avec son cache, `pathetico-grille-velo`, `pathetico-sol-velo`).
+  Écran léger à vélo seulement (le PC et la tablette calculent un autre sol). `?cuit_niveau=0` : sans lui, pour comparer ;
+- **les tracés du menu** (`TRACES_CUITS`, écrits au début du jeu dans la page par le même outil) : chacun coûtait ~3 s sur le vélo, d'un bloc, avant
+  la construction (`essayerNiveau`) ; un circuit changé depuis (sa signature) est recalculé sur l'appareil, comme avant ;
+- **pas au bit près** : node et Chrome n'ont pas les mêmes fonctions mathématiques au dernier bit (sinus, exponentielle, arc tangente… mesuré le
+  12/12 : node 26 / Chrome 156 ; le Chrome du vélo est le 158) ; le sol cuit coupe donc ~1 triangle sur 1 300 autrement que le navigateur, pour la
+  même surface (754 747 m², 0,013 m² d'écart) ; à l'image, l'écart (0,001 à 0,13 % des pixels) est sous le bruit de deux chargements identiques.
+  Les hauteurs (trames) sont identiques. Un sol calculé sur le PC et un calculé sur le vélo n'étaient de toute façon pas les mêmes au bit près ;
+- mesuré sur le vélo (petit col, page `/monde/`) : **prêt en 8,3 s au tout premier chargement** (avant 31 s, 47 s avec les tracés du menu ;
+  `velo-ecran/chargement.py --premier`), 7,8 à 8,0 s ensuite (avant 13 s). Ce qui reste : la page et le menu (~2,3 s), la ville (objets ~1 s),
+  la fabrication du coureur, la lumière cuite (`figer`, ~1 s : elle dépend de l'heure), l'envoi à la carte graphique (0,6 s) ;
+- piège des mesures : Git Bash change `/dist/monde/` en `C:/Program Files/Git/dist/monde/` (`MSYS_NO_PATHCONV=1`) ; `cdp.py` remet le tunnel
+  vers la porte du PC de `PORT_PC` (8780 par défaut) : la donner à chaque appel quand le serveur d'essai tourne ailleurs.
+
 ## Les faces superposées (7/12, plan Pathetico, lot 1)
 Deux faces d'un même objet dans le même plan se battent à l'écran : c'est ce qui faisait scintiller volets, balcons, vitres et
 carrosseries en roulant. `Forme` les règle à la construction (`ranger`, appelé par `quad`, `poly`, `tri` et les côtés de `cyl`) :

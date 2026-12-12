@@ -54,6 +54,31 @@ class H(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(octets)
             return
+        if urlparse(self.path).path == "/api/moi":  # (12/12, Bulle lot 5) la page publiée (/dist/…) demande ses données d'abord : rien de perso ici
+            octets = b'{"api": true, "inscrit": true, "records": {}, "dernieres": {}, "dresseur": {}}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(octets)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(octets)
+            return
+        if urlparse(self.path).path.startswith("/dist/"):  # (12/12, Bulle lot 5) la page telle que publiée (python riviere/outils/pathetico.py --monde riviere/cloudflare/dist/monde), avec ses fichiers livrés (sols/, niveaux/) : /dist/monde/?…
+            racine = (Path(__file__).resolve().parent / "cloudflare" / "dist").resolve()
+            f = (racine / unquote(urlparse(self.path).path[len("/dist/"):])).resolve()
+            if f.is_dir():
+                f = f / "index.html"
+            if racine not in f.parents or not f.is_file():
+                self.send_error(404)
+                return
+            octets = f.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json"}.get(f.suffix, "application/octet-stream"))
+            self.send_header("Content-Length", str(len(octets)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(octets)
+            return
         if urlparse(self.path).path.startswith("/monde/"):  # (7/12) le nouveau monde de Pathetico : les scènes d'essai (riviere/monde/, PLAN-MONDE.md)
             racine = (Path(__file__).resolve().parent / "monde").resolve()
             f = (racine / unquote(urlparse(self.path).path[len("/monde/"):])).resolve()

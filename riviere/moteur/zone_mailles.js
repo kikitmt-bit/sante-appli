@@ -1,5 +1,11 @@
+/* (12/12, Bulle lot 5) la clé du sol et du niveau cuit : la recette du moteur, le circuit, sa région, ses lieux, et toutes les options de l'adresse qui
+   peuvent changer le monde (?talus=0, ?nu…). Celles qui ne touchent qu'au jeu, au réseau ou à la mesure n'y sont pas : le vélo de Kiki ouvre la page
+   avec ?cable=1&menu_perso=1, le PC la prépare sans (outils/preparer_sols.cjs). Une option oubliée ici : le fichier n'est pas trouvé et le vélo calcule. */
+const OPTIONS_SANS_MONDE = ["cable", "faux_cable", "faux_trainer", "faux_pente", "test_velo", "menu_perso", "leger", "ips", "veille", "perf", "s", "fige", "auto",
+  "banc", "essais", "eco", "lut", "nettete", "net", "compact", "ordre", "delai_velo", "coureur", "tenue", "habits", "velo", "son", "aa", "regard", "cuit_niveau"];
 async function cleSolZone() {
-  const recette = JSON.stringify([VERSION_MAILLES, NIVEAU, BIOME, LEGER, SOLS.herbe.c].concat(MONDE_BD ? ["bd", styleMonde()] : []));
+  const options = [...PARAMS.entries()].filter(([k]) => !OPTIONS_SANS_MONDE.includes(k)).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1);
+  const recette = JSON.stringify(["cuit2", VERSION_MAILLES, NIVEAU, BIOME, typeof LIEUX !== "undefined" ? LIEUX : null, LEGER, SOLS.herbe.c, options].concat(MONDE_BD ? ["bd", styleMonde()] : []));
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(recette));
   return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, "0")).join("");
 }

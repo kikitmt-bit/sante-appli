@@ -56,25 +56,25 @@ function celluleSol(x, z, k, HH, GI, GE, GC, GK, sousPlan) {
 function sommetSol(F, x, z, h, hx, hz, gi, gc, gk, ge) {   // un sommet du sol : sa pente (hx, hz) donne sa normale, donc sa couleur (la paroi si c'est raide)
   const N = nrm([-hx, 1, -hz]), c = couleurSol(gi, gc, gk === 2 ? 3 : Math.max(ge, 0), N[1], x, z); F.v(x, h, z, N[0], N[1], N[2], c, c[3]);
 }
-async function construireTerrain(cede) {   // cede (17/11) : rendre la main toutes les 40 ms (le menu reste vivant pendant que le monde se construit derrière) ; le résultat est le même
-  let tc = performance.now(); const souffle = async () => { if (cede && performance.now() - tc > TRANCHE) { await cede(); tc = performance.now(); } };
-  const P = PISTE, C = BOUCLE ? 3 : 2.5, M = 185, T = 24; let xa = 1e9, xb = -1e9, za = 1e9, zb = -1e9;
+/* (12/12, Bulle lot 5) la grille du sol : sa place et sa taille (d'après la piste), puis ses cellules votées. Calculée ici, sur le vélo, ou une fois
+   sur le PC et livrée avec le niveau cuit (outils/preparer_sols.cjs : même fonction, mêmes données). */
+function placeGrille() {
+  const P = PISTE, C = BOUCLE ? 3 : 2.5, M = 185; let xa = 1e9, xb = -1e9, za = 1e9, zb = -1e9;
   for (let i = 0; i < P.M; i++) { xa = Math.min(xa, P.X[i]); xb = Math.max(xb, P.X[i]); za = Math.min(za, P.Z[i]); zb = Math.max(zb, P.Z[i]); }
-  const x0 = Math.floor((xa - M) / C) * C, z0 = Math.floor((za - M) / C) * C, nx = Math.ceil((xb + M - x0) / C) + 1, nz = Math.ceil((zb + M - z0) / C) + 1, n = nx * nz;
-  const cache = departProgressif() && typeof VERSION_MAILLES !== "undefined" && PLAN && PLAN.zone ? await lireCacheZone("terrain") : null;
-  const copie = cache && cache.contenu;
-  const avecPlan = typeof PLAN !== "undefined" && !!PLAN;
-  const hit = copie && copie.nx === nx && copie.nz === nz && copie.x0 === x0 && copie.z0 === z0 && copie.C === C
-    && [[copie.HH, Float32Array], [copie.GI, Int32Array], [copie.GE, Float32Array], [copie.GC, Uint8Array], [copie.GK, Uint8Array]]
-      .every(([v, type]) => v instanceof type && v.length === n)
-    && (!avecPlan || (copie.sousPlan instanceof Uint8Array && copie.sousPlan.length === n));
-  const {HH, GI, GE, GC, GK, sousPlan} = hit ? copie : {
-    HH: new Float32Array(n), GI: new Int32Array(n), GE: new Float32Array(n),
-    GC: new Uint8Array(n), GK: new Uint8Array(n), sousPlan: avecPlan ? new Uint8Array(n) : null
-  };
-  if (hit) cache.db.close();
+  const x0 = Math.floor((xa - M) / C) * C, z0 = Math.floor((za - M) / C) * C, nx = Math.ceil((xb + M - x0) / C) + 1, nz = Math.ceil((zb + M - z0) / C) + 1;
+  return {nx, nz, x0, z0, C};
+}
+function grilleValable(g, avecPlan) {   // une grille gardée (le cache de l'appareil) ou livrée (le niveau cuit) : à la même place, de la bonne taille
+  const {nx, nz, x0, z0, C} = placeGrille(), n = nx * nz;
+  return !!g && g.nx === nx && g.nz === nz && g.x0 === x0 && g.z0 === z0 && g.C === C
+    && [[g.HH, Float32Array], [g.GI, Int32Array], [g.GE, Float32Array], [g.GC, Uint8Array], [g.GK, Uint8Array]].every(([v, type]) => v instanceof type && v.length === n)
+    && (!avecPlan || (g.sousPlan instanceof Uint8Array && g.sousPlan.length === n));
+}
+async function voterGrille(cede) {   // les cellules de la grille, votées (le plus long du terrain : ~5 s sur le vélo pour le petit col)
+  let tc = performance.now(); const souffle = async () => { if (cede && performance.now() - tc > TRANCHE) { await cede(); tc = performance.now(); } };
+  const P = PISTE, T = 24, {nx, nz, x0, z0, C} = placeGrille(), n = nx * nz, avecPlan = typeof PLAN !== "undefined" && !!PLAN;
+  const HH = new Float32Array(n), GI = new Int32Array(n), GE = new Float32Array(n), GC = new Uint8Array(n), GK = new Uint8Array(n), sousPlan = avecPlan ? new Uint8Array(n) : null;
   const demi = T * C * .71;
-  if (!hit) {
     // (16/11, étape 8 : une vraie route de 5 km tient dans un rectangle de 2 à 4 km de côté, presque vide) les carreaux de la grille à plus de
     // VU_LOIN m de toute la piste ne sont jamais vus (la caméra ne voit pas plus loin) : ni vote ni triangle. Sur un circuit de 2 km, aucun ou presque.
     const ntx = Math.ceil(nx / T), ntz = Math.ceil(nz / T), LOINT = new Uint8Array(ntx * ntz), VU = LEGER ? 320 : VU_LOIN;   // (1/12) l'écran léger ne voit pas plus loin que 280 m
@@ -87,8 +87,21 @@ async function construireTerrain(cede) {   // cede (17/11) : rendre la main tout
       if (LOINT[Math.floor(j / T) * ntx + Math.floor(i / T)]) { const k = j * nx + i; HH[k] = -9; GE[k] = 999; continue; }   // jamais vu : sous la « mer », rien n'est dessiné
       celluleSol(x0 + i * C, z0 + j * C, j * nx + i, HH, GI, GE, GC, GK, sousPlan);
     } await souffle(); }
-    if (cache) garderCacheZone(cache, {nx, nz, x0, z0, C, HH, GI, GE, GC, GK, sousPlan}, n * (avecPlan ? 16 : 15));
+  return {nx, nz, x0, z0, C, HH, GI, GE, GC, GK, sousPlan};
+}
+async function construireTerrain(cede) {   // cede (17/11) : rendre la main toutes les 40 ms (le menu reste vivant pendant que le monde se construit derrière) ; le résultat est le même
+  let tc = performance.now(); const souffle = async () => { if (cede && performance.now() - tc > TRANCHE) { await cede(); tc = performance.now(); } };
+  const P = PISTE, T = 24, avecPlan = typeof PLAN !== "undefined" && !!PLAN, tVote = performance.now();
+  const cuit = await niveauCuit();   // (12/12, Bulle lot 5) le niveau cuit sur le PC : sa grille, ses trames (déjà reprises), son sol
+  if (cuit) { CHRONO["cuit.recu"] = cuit.ms; CHRONO["cuit.ko"] = Math.round(cuit.octets / 1024); CHRONO["cuit.trames"] = cuit.reprises; }
+  let G = cuit && grilleValable(cuit.grille, avecPlan) ? cuit.grille : null, source = "terrain.livre";
+  if (!G) {
+    const cache = !cuit && departProgressif() && typeof VERSION_MAILLES !== "undefined" && PLAN && PLAN.zone ? await lireCacheZone("terrain") : null;
+    if (cache && grilleValable(cache.contenu, avecPlan)) { G = cache.contenu; cache.db.close(); source = "terrain.grille_cache"; }
+    else { G = await voterGrille(cede); source = "terrain.vote"; if (cache) garderCacheZone(cache, G, G.nx * G.nz * (avecPlan ? 16 : 15)); }
   }
+  const {nx, nz, x0, z0, C, HH, GI, GE, GC, GK, sousPlan} = G, demi = T * C * .71;
+  minuter(source, tVote); const tMailles = performance.now();
   function sousVille(k) {
     if (!sousPlan[k]) sousPlan[k] = PLAN.bord(x0 + (k % nx) * C, z0 + Math.floor(k / nx) * C) < -8 ? 2 : 1;
     return sousPlan[k] === 2;
@@ -133,6 +146,7 @@ async function construireTerrain(cede) {   // cede (17/11) : rendre la main tout
     tuileAuDepart(depart, x0 + (ti + T / 2) * C, z0 + (tj + T / 2) * C, demi, 520,
       differe => construireCarreau(ti, tj, differe));
   }
+  minuter("terrain.mailles", tMailles);
 }
 
 /* le ruban des rives : du bord de la piste jusqu'à 13,5 m, mètre par mètre (bord net, parois droites).

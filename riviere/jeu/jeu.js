@@ -258,7 +258,7 @@ async function batirMonde() {
     const a = fait / total, b = (fait + dur[nom]) / total, t = performance.now(); CHANTIER.vise = {a, b, t, ms: dur[nom], id: (CHANTIER.vise ? CHANTIER.vise.id : 0) + 1}; signaler(a);
     await f(); const ms = Math.round(performance.now() - t); mes[nom] = lu && typeof lu[nom] === "number" ? Math.round((lu[nom] + ms) / 2) : ms; CHANTIER.etapes.push([nom, ms]); fait += dur[nom]; signaler(b); await pause0(); };   // (mes : la moyenne avec la fois d'avant ; l'envoi à la carte graphique varie du simple au triple)
   if (TRONCONS) await etape(tronconsDemarrer, "troncons");   // (16/11, lot 3) une longue route : seulement ce qui entoure le départ, le reste au fil de la route (moteur/troncons.js)
-  else { await etape(() => construireTerrain(cede), "terrain"); await etape(construireRives, "rives"); await etape(() => { construirePiste(); return construirePlan(cede); }, "plan"); await etape(() => construireDecor(cede), "decor"); }
+  else { await etape(() => construireTerrain(cede), "terrain"); await etape(construireRives, "rives"); await etape(() => { const t = performance.now(); construirePiste(); minuter("piste", t); return construirePlan(cede); }, "plan"); await etape(() => construireDecor(cede), "decor"); }
   await etape(() => { construireMassif(); construirePonts(); construireTunnels(); construireLointain(); construireAmbiance(); }, "divers");
   await etape(construireSprites, "sprites"); await etape(() => { construireFaune(); construireRencontres(); construireFourches(); construireOmbres(); }, "faune");
   await etape(() => mondeImmobile(cede), "immobile");   // (1/12) les sommets partagés et les places figées : le même monde, moins de travail à chaque image (moteur/immobile.js)
@@ -267,7 +267,7 @@ async function batirMonde() {
     const images = preparerRivaux();
     if (MACHINE_NOM === "velo" && !BANC && VUE.mode === "jeu" && !PARAMS.has("s") && !PARAMS.has("fige")) images.catch(console.warn);
     else await images; }, "fin");   // (la barre ne reste plus à 100 % pendant ces dernières choses)
-  ecrireReglage(cle, mes);
+  ecrireReglage(cle, mes); CHANTIER.detail = CHRONO;
   window.__pret = CHANTIER.ms = Math.round(performance.now() - t0); if (VUE.mode !== "jeu") window.__vue(VUE.mode); $("lVit").textContent = MACHINE.affiche === "kmh" ? "VITESSE" : "ALLURE"; $("uVit").textContent = MACHINE.affiche === "kmh" ? "km/h" : "/500 m";
   majAuto(); majSon(); requestAnimationFrame(boucle);
   CHANTIER.pret = true; CHANTIER.part = 1; for (const s of CHANTIER.suivis) s(1);

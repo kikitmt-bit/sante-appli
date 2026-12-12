@@ -112,3 +112,20 @@ images plates à deux poses, les heures du jour, la météo.
     la glissière a l'air bien, à voir en jeu ; les parapets aussi, mais **beaucoup moins** qu'aujourd'hui ; les piquets : peut-être moins, ou seulement
     à certains endroits (virages, carrefours ? regarder comment c'est fait sur une vraie route de col) ; des détails, à reprendre plus tard.
   - Reste : le tour de Kiki. Proposé pour la nuit du 12/12 (Kiki veut une longue tâche pendant qu’il dort) : le lot 5 avant le lot 4, qui attend la question à ChatGPT.
+- 12/12, nuit (carte blanche de Kiki, vélo libre pour les mesures) : **lot 5 fait** (branche `pathetico-monde`, rien en ligne ni dans `main`) :
+  - **le niveau cuit** : `riviere/outils/preparer_sols.cjs` (lancé par `pathetico.py --monde`) fait tourner sur le PC, avec node, le code et les données
+    de la page même, et écrit pour chaque circuit vélo d'une ville libre un fichier `sols/<clé>.bin.gz` : les hauteurs votées de la ville (trames),
+    la grille du terrain, le sol de la ville avec ses sommets déjà partagés (ce que faisait l'étape « immobile ») ; l'écran du vélo le reçoit
+    (`prechargerSolLivre`, abandonné au bout de 3,5 s sans rien ou 25 s en tout : il calcule alors comme avant) ; `?cuit_niveau=0` pour comparer ;
+  - **la clé** : la recette du moteur, le circuit, l'écran léger et toutes les options de l'adresse qui peuvent changer le monde (celles qui n'y
+    touchent pas : `OPTIONS_SANS_MONDE` de `zone_mailles.js` ; une option oubliée = fichier pas trouvé = calcul sur place, jamais faux) ;
+  - **les tracés du menu** cuits dans la page (`TRACES_CUITS`) : ~3 s chacun sur le vélo la première fois, d'un bloc, avant la construction ;
+  - pas au bit près : node et Chrome n'ont pas les mêmes sinus, exponentielles… au dernier bit ; le sol cuit coupe ~1 triangle sur 1 300 autrement
+    (même surface à 0,013 m² près sur 754 747 m², hauteurs identiques) ; à l'image, l'écart est sous le bruit de deux chargements identiques ;
+  - **mesuré sur le vélo (petit col, `/monde/`)** : premier chargement après une mise à jour **prêt en 8,3 s** (avant : 31 s, et 47 s avec les tracés
+    du menu), les fois suivantes 7,8 à 8,0 s (avant 13 s) ; poids : 3,8 Mo pour le petit col (9,3 ouvert), 32 s de préparation sur le PC pour les
+    6 circuits ; détail et pièges des mesures (`velo-ecran/chargement.py`, `MSYS_NO_PATHCONV=1`, `PORT_PC`) : `riviere/MOTEUR.md`, « Le niveau cuit sur le PC » ;
+  - ce qui reste dans les 8 s : la page et le menu (~2,3 s), les objets de la ville (~1 s, plus ~3 s de calculs paresseux de la zone : `carreV`,
+    `surVoieZ`, `pres`), la lumière cuite (`figer`, ~1 s, elle dépend de l'heure), le coureur, l'envoi à la carte graphique (0,6 s) ; piste pour plus
+    tard : demander le fichier dès l'ouverture de la page (pendant le menu) et cuire aussi les cases de la zone ;
+  - test `tests/test_niveau_cuit.py` (le paquet et le partage des sommets) ; tous les tests passent.

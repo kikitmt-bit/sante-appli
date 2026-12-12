@@ -77,67 +77,53 @@ function garderCacheZone(cache, contenu, octets) {
   finally { cache.db.close(); }
 }
 
-// Le fichier livré contient une courte description JSON suivie des attributs Float32 alignés.
-function ouvrirMaillesLivrees(buffer) {
-  const taille = new DataView(buffer).getUint32(0, true);
-  const index = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, taille)));
-  let offset = Math.ceil((4 + taille) / 4) * 4;
-  if (!Array.isArray(index) || index.length !== 2) throw Error("sol incomplet");
-  for (const lot of index) for (const m of lot) {
-    m.attributs = m.attributs.map(([nom, taille, n]) => {
-      const valeurs = new Float32Array(buffer, offset, n);
-      offset += 4 * n;
-      return [nom, taille, valeurs];
-    });
-  }
-  if (offset !== buffer.byteLength) throw Error("taille du sol incorrecte");
-  return index;
-}
-
-let lectureSolLocale, chargementSolLivre;
+/* (12/12, Bulle lot 5 : le niveau cuit sur le PC) ce que le vélo calculait au chargement (~25 s au premier départ sur le petit col) arrive tout fait, en un
+   fichier par circuit, sols/<clé>.bin.gz (outils/preparer_sols.cjs, avec le code et les données de la page elle-même : même résultat au bit près) :
+   - les hauteurs des trames de la ville (moteur/zone.js, ZONE.trames), reprises avant tout calcul (le vote du sol, ~5 s) ;
+   - la grille du terrain (terrain.js, voterGrille : ~5 s) ;
+   - le sol de la ville (calculerSolZone : ~15 s), ses sommets déjà partagés (immobile.js n'a plus rien à faire pour lui).
+   Demandé dès le début de la construction (jeu.js, batirMonde), attendu par le terrain. S'il n'arrive pas (rien reçu pendant 3,5 s, 25 s en tout) ou s'il
+   manque (circuit pas préparé, autre option dans l'adresse) : le vélo calcule comme avant, avec son cache. ?cuit_niveau=0 : sans lui (pour comparer). */
+let NIVEAU_CUIT = null;
 function prechargerSolLivre() {
-  if (lectureSolLocale || typeof VERSION_MAILLES === "undefined" || !PLAN || !PLAN.zone || !PLAN.zone.velo || !LEGER || MACHINE_NOM !== "velo") return;
-  lectureSolLocale = lireCacheZone();
-  if (!SOLS_INCLUS.includes(NIVEAU.id) || typeof DecompressionStream === "undefined") return;
-  const controle = new AbortController();
+  if (NIVEAU_CUIT || typeof VERSION_MAILLES === "undefined" || !PLAN || !PLAN.zone || !PLAN.zone.velo || !LEGER || MACHINE_NOM !== "velo"
+    || !SOLS_INCLUS.includes(NIVEAU.id) || typeof DecompressionStream === "undefined" || PARAMS.get("cuit_niveau") === "0") return;
+  const controle = new AbortController(), t0 = performance.now(); let dernier = t0;
+  const veille = setInterval(() => { const t = performance.now(); if (t - dernier > 3500 || t - t0 > 25000) controle.abort(); }, 250);
   const promesse = (async () => {
-    const local = await lectureSolLocale;
-    if (local && local.contenu) return null;
-    const cle = local ? local.cle : await cleSolZone();
-    const reponse = await fetch("./sols/" + cle + ".bin.gz", {signal: controle.signal});
+    const reponse = await fetch("./sols/" + await cleSolZone() + ".bin.gz", {signal: controle.signal});
     if (!reponse.ok) return null;
-    const flux = reponse.body.pipeThrough(new DecompressionStream("gzip"));
-    return ouvrirMaillesLivrees(await new Response(flux).arrayBuffer());
-  })().catch(() => null);
-  chargementSolLivre = {controle, promesse};
+    const lecteur = reponse.body.pipeThrough(new DecompressionStream("gzip")).getReader(), morceaux = []; let n = 0;
+    for (;;) { const {done, value} = await lecteur.read(); if (done) break; morceaux.push(value); n += value.length; dernier = performance.now(); }
+    const tout = new Uint8Array(n); let o = 0; for (const m of morceaux) { tout.set(m, o); o += m.length; }
+    const cuit = deballer(tout.buffer);
+    if (!cuit || !Array.isArray(cuit.sol) || cuit.sol.length !== 2) return null;
+    if (cuit.trames && ZONE) cuit.reprises = ZONE.reprendreTrames(cuit.trames);   // avant tout autre calcul de hauteur
+    cuit.octets = n; cuit.ms = Math.round(performance.now() - t0);
+    return cuit;
+  })().catch(() => null).finally(() => clearInterval(veille));
+  NIVEAU_CUIT = {controle, promesse};
 }
-
-async function solLivre() {
-  if (!chargementSolLivre) return null;
-  const {controle, promesse} = chargementSolLivre;
-  // Le téléchargement a déjà eu toute la construction du terrain pour avancer.
-  const limite = setTimeout(() => controle.abort(), 1800);
-  try { return await promesse; } finally { clearTimeout(limite); chargementSolLivre = null; }
-}
+async function niveauCuit() { return NIVEAU_CUIT ? NIVEAU_CUIT.promesse : null; }
 
 async function construireZone(cede) {   // cede : rendre la main toutes les 40 ms (le menu reste vivant pendant que le monde se construit derrière) ; le résultat est le même
-  const Z = PLAN.zone; let tc = performance.now();
+  const Z = PLAN.zone; let tc = performance.now(); const tVille = tc;
   { const g = remplirZonePas(); let r; do { r = g.next(); if (!r.done && cede && performance.now() - tc > TRANCHE) { await cede(); tc = performance.now(); } } while (!r.done); }   // (1/12) la ville se remplit par morceaux : le menu se redessine entre deux
+  minuter("ville", tVille); const tSol = performance.now();
   const EAUX = Z.eaux.length > 0;
   const rapide = Z.velo && LEGER && typeof VERSION_MAILLES !== "undefined" && typeof MACHINE_NOM !== "undefined" && MACHINE_NOM === "velo";
-  const cache = rapide ? await (lectureSolLocale || lireCacheZone()) : null;
-  lectureSolLocale = null;
-  let parties = cache && cache.contenu;
-  if (parties && chargementSolLivre) {
-    chargementSolLivre.controle.abort(); chargementSolLivre = null;
-  }
-  if (!parties && rapide) parties = await solLivre();
-  if (!parties) parties = paquetsSolZone(await calculerSolZone(cede), !!NIVEAU.sorte);
+  const cuit = await niveauCuit(), livre = cuit && cuit.sol;   // (12/12, Bulle lot 5) le sol cuit sur le PC
+  const cache = rapide && !livre ? await lireCacheZone() : null;
+  let parties = livre || (cache && cache.contenu);
+  if (parties) minuter(livre ? "sol.livre" : "sol.cache", tSol);
+  else { parties = paquetsSolZone(await calculerSolZone(cede), !!NIVEAU.sorte); minuter("sol.calcul", tSol); }
+  const tPose = performance.now();
   const matieres = [MAT_ZONE, MAT_ZONE_PEINT, MAT_MONDE];
   const depart = departProgressif() ? at(S.s) : null;
-  function poserMaille({nom, mat, distance, attributs}, differe) {
+  function poserMaille({nom, mat, distance, attributs, index}, differe) {
       const g = new THREE.BufferGeometry();
       for (const [cle, taille, valeurs] of attributs) g.setAttribute(cle, new THREE.BufferAttribute(valeurs, taille));
+      if (index) g.setIndex(new THREE.BufferAttribute(index, 1));   // (12/12) le sol livré : ses sommets déjà partagés (immobile.js, partagerSommets, le laisse tel quel)
       const m = new THREE.Mesh(g, matieres[mat]); m.name = nom;
       if (distance) voirLoin(m, 0, distance);
       if (differe) figerMailleDifferee(m);
@@ -155,7 +141,9 @@ async function construireZone(cede) {   // cede : rendre la main toutes les 40 m
   if (cache) {
     if (cache.contenu) cache.db.close(); else garderCacheZone(cache, parties);
   }
+  minuter("sol.pose", tPose); const tPlantes = performance.now();
   if (PARAMS.get("monde") === "bd" && Z.velo && PARAMS.get("touffes") !== "0") { if (PARAMS.get("touffes") === "3d") touffesBD(Z); else vegetationBD(Z); }   /* (10/12) les plantes en images plates ; ?touffes=3d : celles de l'essai 6 */   /* PARAMS et non MONDE_BD : decor.js n'est pas encore lu */
+  minuter("plantes", tPlantes);
 }
 
 /* ---- (10/12, Pathetico monde : la feuille de style) la végétation en vraies images plates, comme sur les images de ChatGPT : une touffe, des roseaux,

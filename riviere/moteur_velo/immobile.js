@@ -13,25 +13,9 @@ function partagerSommets(g) {
   if (g.index || !pos || Object.keys(g.morphAttributes).length || g.groups.length) return null;
   const noms = Object.keys(g.attributes), A = noms.map(k => g.attributes[k]), n = pos.count;
   if (n < 6 || A.some(a => a.isInterleavedBufferAttribute || !(a.array instanceof Float32Array) || a.count !== n)) return null;
-  const B = A.map(a => new Uint32Array(a.array.buffer, a.array.byteOffset, n * a.itemSize)), T = A.map(a => a.itemSize), na = A.length;   // les nombres comparés au bit près
-  let taille = 1024; while (taille < n * 2) taille *= 2;
-  const table = new Int32Array(taille).fill(-1), masque = taille - 1, garde = new Int32Array(n), ind = new Uint32Array(n);
-  let m = 0;
-  for (let i = 0; i < n; i++) {
-    let h = 2166136261;
-    for (let a = 0; a < na; a++) { const x = B[a], t = T[a], o = i * t; for (let c = 0; c < t; c++) h = Math.imul(h ^ x[o + c], 16777619); }
-    let p = (h ^ (h >>> 16)) & masque;
-    for (;;) {
-      const j = table[p];
-      if (j < 0) { table[p] = m; garde[m] = i; ind[i] = m; m++; break; }
-      const r = garde[j]; let pareil = true;
-      for (let a = 0; a < na && pareil; a++) { const x = B[a], t = T[a], ro = r * t, io = i * t; for (let c = 0; c < t; c++) if (x[ro + c] !== x[io + c]) { pareil = false; break; } }
-      if (pareil) { ind[i] = j; break; }
-      p = (p + 1) & masque;
-    }
-  }
-  if (m > n * .9) return null;   // presque rien en commun : on laisse tel quel
-  const h2 = new THREE.BufferGeometry();
+  const T = A.map(a => a.itemSize), na = A.length, r = indexerSommets(A.map(a => a.array), T, n);   // (12/12) le calcul est dans outils.js (le PC le fait d'avance pour le sol livré)
+  if (!r) return null;   // presque rien en commun : on laisse tel quel
+  const {m, garde, ind} = r, h2 = new THREE.BufferGeometry();
   for (let a = 0; a < na; a++) { const t = T[a], src = A[a].array, dst = new Float32Array(m * t); for (let j = 0; j < m; j++) { const o = garde[j] * t, d = j * t; for (let c = 0; c < t; c++) dst[d + c] = src[o + c]; } h2.setAttribute(noms[a], new THREE.BufferAttribute(dst, t, A[a].normalized)); }
   h2.setIndex(new THREE.BufferAttribute(m < 65536 ? new Uint16Array(ind) : ind, 1));
   if (g.boundingSphere) h2.boundingSphere = g.boundingSphere.clone();
@@ -141,12 +125,13 @@ async function mondeImmobile(cede) {
   scene.traverse(o => { if (o.isMesh && MONDE_FIXE.test(o.name)) L.push(o); });
   scene.updateMatrix(); scene.matrixAutoUpdate = false;   // la scène elle-même ne bouge jamais : sinon elle forçait chaque enfant à refaire sa place à chaque image
   const anciennes = new Set(L.map(o => o.geometry));
-  if (CUIT.actif) { await cuissonPreparer(L, cede); tc = performance.now(); }   // (8/12) la grille et les ombres, d'après tout le monde construit
+  if (CUIT.actif) { const t = performance.now(); await cuissonPreparer(L, cede); minuter("cuisson.preparer", t); tc = performance.now(); }   // (8/12) la grille et les ombres, d'après tout le monde construit
   const tq = performance.now();
   for (const o of L) {
     figerMaille(o, faits, petits);
     if (cede && performance.now() - tc > TRANCHE) { await cede(); tc = performance.now(); }
   }
+  minuter("figer", tq);
   if (CUIT.actif) { CUISSON.ms.sommets = Math.round(performance.now() - tq); cuissonFinir(); }
   const servent = new Set(); scene.traverse(o => { if (o.geometry) servent.add(o.geometry); });
   for (const g of [...anciennes, ...faits.values(), ...petits.keys()]) if (g && !servent.has(g)) g.dispose();   // celles qui ne sont plus à personne (elles n'étaient pas encore dans la carte graphique, sauf sur un appareil où le monde a déjà été dessiné)
