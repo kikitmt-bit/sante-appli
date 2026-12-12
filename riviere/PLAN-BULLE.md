@@ -1,5 +1,7 @@
 # Bulle : le plan des lots (12/12/2026)
 
+**Pilotage du 12 décembre 2026** · [Décisions et essai duo](PILOTAGE-BULLE.md). Codex dirige et intègre. Claude mesure et relit. Ce mandat remplace les anciennes consignes de coordination ci-dessous.
+
 « Bulle » = le nouveau jeu de vélo d'appartement en style BD / cel shading (branche `pathetico-monde`, `?monde=bd`, page d'essai
 `/monde/`, parcours de montagne « Le petit col » `velo-col`). Le compte rendu complet (état des lieux, ruses, sensation de côte,
 esthétique, niveaux, ChatGPT) : https://claude.ai/artifact/2f8hasEFyZWstoM7BTFZKi (lisible avec les outils Docs).
