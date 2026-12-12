@@ -107,4 +107,5 @@ images plates à deux poses, les heures du jour, la météo.
   - pas de trait autour de ces repères (rien ne le demandait sur les images) ; à revoir avec Kiki.
   - Mesures sur ce PC : 9 à 14 ms par image comme avant, chantier ~5 s ; tous les tests passent (test_budgets, une limite de temps, a échoué une fois avec toute la suite en même temps, passe seul) ; contrôle du style aux carrefours : une « tache » signalée
     au m 762, c'est le parapet au loin (pas un défaut d'herbe). Planche avant / après : `riviere/outils/planches/bulle-lots12-avant-apres.jpg` (hors dépôt).
-  - Reste : la mesure courte sur le vélo, le tour de Kiki. Prochain : lot 3 (la vitesse).
+  - **Mesuré sur le vélo (12/12, banc d'un tour, page de Kiki `nu=1&monde=bd`, plafond 30)** : 29,1 images/s, 0,1 % d'images en retard, 178 000 triangles, 39,5 °C en fin de tour ; onglets fermés, Menu perso, liens adb retirés.
+  - Reste : le tour de Kiki. Prochain : lot 3 (la vitesse).
