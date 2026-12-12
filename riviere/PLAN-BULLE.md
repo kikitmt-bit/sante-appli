@@ -171,5 +171,6 @@ images plates à deux poses, les heures du jour, la météo.
   - refusés après mesure : `desynchronized`, le contexte avec alpha (+4,5 ms de carte graphique), le fantôme retiré de la scène ;
   - outils gardés pour toute la suite : `?diag=1` (`jeu/diag.js`), `velo-ecran/diag.py`, `diag_bilan.py`, `ecran.py`, `valider.sh`, `profil_arbre.py`,
     `trace_bilan.py`, `riviere/outils/coureur_paresseux.js` ; tous les tests passent ;
-  - vélo rangé après les mesures (onglets de test fermés, Menu perso devant, liens adb retirés). Reste : l'avis de Kiki en roulant, puis la mise en ligne
-    (avec les lots 1, 2, 3 et 5), seulement quand il le dira.
+  - vélo rangé après les mesures (onglets de test fermés, Menu perso devant, liens adb retirés).
+  - **Publié le 12/12 à la demande de Kiki (« Publie maintenant »)**, avec les lots 1, 2, 3 et 5 : branche envoyée, `gh workflow run pathetico.yml --ref main`
+    (`/monde/` fabriqué depuis 6957431, publication réussie ; `main` inchangé). Reste : l'avis de Kiki en roulant.
