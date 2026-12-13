@@ -41,7 +41,8 @@ public class RedZone extends Service {
     private WindowManager wm;
     private WebView page;
     private LinearLayout boutons;
-    private Button reglage;   // (13/12, v5) un petit ⚙ en haut à droite (rien au-dessus de Kodi) : il montre les boutons 10 s
+    private Button reglage, caler;
+    private boolean calage;   // (13/12, v5) un petit ⚙ en haut à droite (rien au-dessus de Kodi) : il montre les boutons 10 s
     private WindowManager.LayoutParams posReglage;
     private View doigt;   // (13/12, v4) posé sur le fil d'actu de la page : le glisser fait défiler le fil, un toucher le ramène en haut
     private WindowManager.LayoutParams posDoigt;
@@ -86,11 +87,14 @@ public class RedZone extends Service {
         // (13/12, v5) deux rangées sous le ⚙ : le décalage et la démo, puis l'effort et la fin
         boutons = new LinearLayout(this); boutons.setOrientation(LinearLayout.VERTICAL);
         LinearLayout r1 = new LinearLayout(this), r2 = new LinearLayout(this);
-        r1.addView(bouton("−10 s", 0xff34434f, () -> js("RZ.decaler(-10)")));
-        r1.addView(bouton("+10 s", 0xff34434f, () -> js("RZ.decaler(10)")));
+        r1.addView(bouton("−5 s", 0xff34434f, () -> js("RZ.decaler(-5)")));
+        r1.addView(bouton("+5 s", 0xff34434f, () -> js("RZ.decaler(5)")));
         Button demo = bouton("Démo", 0xff7a5a12, null); demo.setOnClickListener(v -> { prolonger(); jsTexte("RZ.demo()", t -> demo.setText("Démo".equals(t) ? "Direct" : "Démo")); });
         r1.addView(demo);
         Button effort = bouton("Normal", 0xff34434f, null); effort.setOnClickListener(v -> { prolonger(); jsTexte("RZ.effort()", t -> effort.setText(t)); });
+        // (13/12) « ⏱ Caler » : la bande de calage au-dessus de Kodi ; le menu reste ouvert pendant le calage (2 min sans toucher au plus)
+        caler = bouton("⏱ Caler", 0xff1f5a8a, null); caler.setOnClickListener(v -> { calage = !calage; js("RZ.caler(" + calage + ")"); caler.setText(calage ? "✓ Calé" : "⏱ Caler"); if (calage) prolonger(); else replier.run(); });
+        r2.addView(caler);
         r2.addView(effort);
         fin = bouton("■ Fin", 0xffD83830, this::demanderFin); r2.addView(fin);
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 44); rp.setMargins(0, 2, 0, 2);
@@ -201,14 +205,18 @@ public class RedZone extends Service {
         page.setVisibility(v); boutons.setVisibility(View.GONE); if (reglage != null) reglage.setVisibility(v); if (doigt != null) doigt.setVisibility(v);   // cachée, la page continue de tourner : la séance continue
     }
 
-    private final Runnable replier = () -> { if (boutons != null) boutons.setVisibility(View.GONE); };
+    private final Runnable replier = () -> {
+        if (boutons != null) boutons.setVisibility(View.GONE);
+        if (calage) { calage = false; js("RZ.caler(false)"); if (caler != null) caler.setText("⏱ Caler"); }
+    };
     private void basculerBoutons() {
         ui.removeCallbacks(replier);
         boolean ouvrir = boutons.getVisibility() != View.VISIBLE;
-        boutons.setVisibility(ouvrir ? View.VISIBLE : View.GONE);
-        if (ouvrir) ui.postDelayed(replier, 10000);
+        if (!ouvrir) { replier.run(); return; }
+        boutons.setVisibility(View.VISIBLE);
+        ui.postDelayed(replier, 10000);
     }
-    private void prolonger() { ui.removeCallbacks(replier); ui.postDelayed(replier, 10000); }
+    private void prolonger() { ui.removeCallbacks(replier); ui.postDelayed(replier, calage ? 120000 : 10000); }
 
     private void demanderFin() {
         long ici = SystemClock.elapsedRealtime();

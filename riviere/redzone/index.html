@@ -38,6 +38,18 @@ body.pc #trou { background: repeating-linear-gradient(90deg, #2c5d2c 0 96px, #33
 
 /* la barre du haut (les boutons du lanceur sont posés par-dessus, de 1000 à 1556 px) */
 #barre { position: absolute; left: 0; top: 0; width: 360px; overflow: hidden; height: 48px; display: flex; align-items: center; padding: 0 16px; gap: 18px; }
+#calage { position: absolute; left: 360px; top: 0; width: 1200px; height: 48px; display: none; align-items: center; gap: 12px; padding: 0 12px; background: #0b0d18; border-bottom: 2px solid var(--amber); }
+body.calage #calage { display: flex; }
+#calage .t { font: 900 17px var(--disp); letter-spacing: .14em; color: var(--amber); white-space: nowrap; }
+#calage .r { font: 800 18px var(--disp); color: var(--ink2); white-space: nowrap; margin-left: auto; }
+#calage .h { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; padding: 3px 7px; background: rgba(255,255,255,.05); font: 700 16px var(--body); color: var(--ink2); }
+#calage .h img { width: 22px; height: 22px; flex: none; }
+#calage .h i { font: 800 15px var(--disp); font-style: normal; color: var(--ink3); flex: none; }
+#calage .h b { font: 900 23px var(--disp); color: #fff; flex: none; font-variant-numeric: tabular-nums; }
+#calage .h em { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#calage .h.neuf { background: var(--amber); color: #10121e; } #calage .h.neuf b, #calage .h.neuf i { color: #10121e; }
+#calage .r { margin-left: 0; flex: none; }
+#calage .vide { font: 700 18px var(--disp); color: var(--ink3); }
 #barre .titre { font: 900 26px var(--disp); letter-spacing: .14em; color: #fff; display: flex; align-items: center; gap: 10px; }
 #barre .titre i { width: 14px; height: 14px; border-radius: 50%; background: var(--live); box-shadow: 0 0 10px var(--live); }
 #barre .sem { font: 700 20px var(--disp); letter-spacing: .1em; color: var(--ink2); text-transform: uppercase; }
@@ -186,6 +198,7 @@ td.loss .pk img { opacity: .75; }
 <div id="scene">
   <div id="trou"></div>
   <div id="barre"><div class="titre"><i></i>RED ZONE</div><div class="sem" id="semaine"></div><div id="demoBadge">DÉMO</div></div>
+  <div id="calage"></div>
   <div id="general"><span id="decal"></span><span id="genTxt"></span></div>
   <div class="tuile" id="perfs">
     <div class="kick" id="perfsTitre">Le direct<span class="d" id="perfsD"></span></div>
@@ -536,13 +549,13 @@ function lireMatchs(j) {
     const dom = c.competitors.find(x => x.homeAway === "home"), ext = c.competitors.find(x => x.homeAway === "away"); if (!dom || !ext) continue;
     const st = e.status || {}, ty = st.type || {}, si = c.situation || {};
     o[e.id] = {id: e.id, date: e.date, etat: ty.state || "pre", detail: ty.shortDetail || "", quart: st.period || 0, horloge: st.displayClock || "",
-      dom: equipe(dom), ext: equipe(ext), rz: !!si.isRedZone, poss: si.possession || null, dd: si.shortDownDistanceText || si.downDistanceText || ""};
+      dom: equipe(dom), ext: equipe(ext), rz: !!si.isRedZone, poss: si.possession || null, dd: si.shortDownDistanceText || si.downDistanceText || "", action: (si.lastPlay && si.lastPlay.text) || ""};
   }
   return o;
 }
 async function interrogerEspn() {
   if (DEMO) return;
-  try { const j = await json(ESPN + "scoreboard?_=" + Math.floor(Date.now() / 10000));
+  try { const j = await json(ESPN + "scoreboard?_=" + Math.floor(Date.now() / (CALAGE.on ? 3000 : 10000)));
     M.dernierEspn = j; M.releves.push({t: Date.now(), matchs: lireMatchs(j)});
     while (M.releves.length > 400) { M.releves.shift(); M.vu--; } }
   catch (e) { }
@@ -576,7 +589,42 @@ const dd = s => String(s || "").replace(/(\d)(st|nd|rd|th)\b/g, "$1").replace(/\
 function pourMoi(id, nom) { const d = PRONOS.donnees, p = d && d.pronos[d.joueur], x = p && p[id]; return x ? x[0] === nom : null; }
 const FLASH = {};
 function decaler(d) { M.decalage = clamp(M.decalage + d, 0, 600); ecrire("rz_decalage", M.decalage); afficherDecalage(); }
-function afficherDecalage() { $("decal").textContent = M.decalage ? "retard " + M.decalage + " s ·" : ""; }
+function afficherDecalage() { $("decal").textContent = M.decalage ? "retard " + M.decalage + " s ·" : ""; majCalage(); }
+/* (13/12, Kiki) le calage : une bande au-dessus de Kodi montre, pour quelques matchs en cours, la dernière action et l'horloge telles que la
+   Red Zone les voit, retard compris. ESPN ne fait pas défiler l'horloge : il la met à jour à chaque action (mesuré le 13/12 : 8:32 puis 7:49
+   d'un coup). Quand une action arrive, sa case s'allume 3 s : on règle le retard (5 s par 5 s) pour que ça tombe au moment où l'action se
+   termine sur la vidéo, et que l'horloge soit celle du bandeau de score. Pendant le calage, ESPN est relu toutes les 3 s. */
+const CALAGE = {on: false, minuterie: null, html: ""};
+function vueDe(id) {   // le match tel que tu le vois, et depuis quand cette action est à l'écran
+  if (DEMO) { const m = M.scores && M.scores[id]; return m ? {m, depuis: 1e9} : null; }
+  const vu = Date.now() - M.decalage * 1000, R = M.releves;
+  let k = -1; for (let i = R.length - 1; i >= 0; i--) if (R[i].t <= vu && R[i].matchs[id]) { k = i; break; }
+  if (k < 0) return null;
+  const m = R[k].matchs[id], cle = x => x.quart + x.horloge + x.action;
+  let d = k; while (d > 0 && R[d - 1].matchs[id] && cle(R[d - 1].matchs[id]) === cle(m)) d--;
+  return {m, depuis: d === 0 ? 1e9 : (vu - R[d].t) / 1000};
+}
+function majCalage() {
+  if (!CALAGE.on) return;
+  const ms = Object.values(M.scores || {}).filter(m => m.etat === "in").sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1).slice(0, 3);
+  let h = `<span class="t">⏱</span>`;
+  if (!ms.length) h += `<span class="vide">Aucun match en cours : le calage se fait pendant un match</span>`;
+  for (const x of ms) {
+    const v = vueDe(x.id); if (!v) continue;
+    const m = v.m, pause = /half|end of/i.test(m.detail || ""), neuf = v.depuis < 3;
+    const hor = pause ? (/half/i.test(m.detail) ? "mi-temps" : "fin QT") : m.horloge;
+    h += `<span class="h${neuf ? " neuf" : ""}"><img src="${esc(m.ext.logo)}" alt=""><img src="${esc(m.dom.logo)}" alt=""><i>Q${m.quart}</i><b>${esc(hor)}</b><em>${esc(m.action || "")}</em></span>`;
+  }
+  h += `<span class="r">retard ${M.decalage} s</span>`;
+  if (h !== CALAGE.html) { CALAGE.html = h; $("calage").innerHTML = h; }
+}
+function caler(on) {
+  CALAGE.on = !!on; document.body.classList.toggle("calage", CALAGE.on);
+  clearInterval(CALAGE.minuterie); CALAGE.minuterie = null;
+  if (CALAGE.on) { interrogerEspn(); CALAGE.minuterie = setInterval(interrogerEspn, 3000); majCalage(); }
+  return CALAGE.on;
+}
+setInterval(majCalage, 250);
 
 /* ================= les pronos : les points de chacun en direct (règles de bada-bing-nfl, voir redzone.py) ================= */
 const PRONOS = {donnees: null, faux: false};
@@ -1040,7 +1088,7 @@ async function finir() {
   if (ANDROID && ANDROID.fini) ANDROID.fini();
 }
 envoyerAttente();
-window.RZ = {decaler, finir, demo, effort: effortSuivant, defiler, filHaut, rapport: () => {}};   // appelé par le lanceur (RedZone.java)
+window.RZ = {decaler, caler, finir, demo, effort: effortSuivant, defiler, filHaut, rapport: () => {}};   // appelé par le lanceur (RedZone.java)
 
 /* ================= la boucle ================= */
 let tPrec = performance.now(), tick = 0;
