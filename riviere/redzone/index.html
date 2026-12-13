@@ -32,6 +32,7 @@ body.pc #trou { background: repeating-linear-gradient(90deg, #2c5d2c 0 96px, #33
   clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
 .kick { font: 800 19px/1 var(--disp); letter-spacing: .2em; text-transform: uppercase; color: var(--amber); display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .kick::before { content: ""; width: 26px; height: 2px; background: var(--amber); box-shadow: 0 0 8px var(--amber); flex: none; }
+#sortie { font: 700 17px var(--disp); letter-spacing: .04em; text-transform: none; color: var(--ink3); } #sortie.on { color: #2fd36b; } #sortie.ok { color: var(--ink2); }
 .kick .d { margin-left: auto; color: var(--ink2); letter-spacing: .08em; font-weight: 700; }
 .vide { color: var(--ink3); font: 600 22px/1.3 var(--disp); letter-spacing: .04em; text-align: center; margin-top: 26px; }
 
@@ -196,7 +197,7 @@ td.loss .pk img { opacity: .75; }
   </div>
   <div class="tuile" id="live"><table id="tab"></table></div>
   <div class="tuile" id="effortT">
-    <div class="kick">L'effort<span class="d" id="effortNom"></span></div>
+    <div class="kick">L'effort<span id="sortie"></span><span class="d" id="effortNom"></span></div>
     <div id="effCorps">
       <div id="effG">
         <div id="vague"><img alt=""><div><div class="t">Pédalage normal</div><div class="r"></div></div></div>
@@ -987,22 +988,58 @@ function seance() {
     par_min: {w: (V.wat || []).map(x => Math.round(x / 60))}, capteur: V.coeur > 0 ? {coeur_moyen: V.coeur} : {}, estime: {distance: Math.round(V.s)}, saisi: {},
     jeu: {mode: "redzone", effort: EFFORT, dist: Math.round(V.s), tours: 0, semaine: PRONOS.donnees && !PRONOS.faux ? PRONOS.donnees.semaine : null}}};
 }
-setInterval(() => { const s = seance(); if (s && !FAUX) ecrire("rz_encours", s); }, 10000);
+// (13/12, Kiki : carte blanche) la sortie se gère toute seule, sans bouton : elle commence au premier coup de pédale, seul le temps pédalé compte
+// (une pause pour boire ne gonfle rien), et après 10 min sans pédaler elle est enregistrée et close (tu peux continuer à regarder ;
+// si tu repars, c'est une nouvelle sortie). Moins d'une minute pédalée : jetée (un coup de pédale par erreur). ■ Fin enregistre ce qui reste.
+const PAUSE_FIN = 10 * 60e3;
+const SORTIE = {faite: null, attente: lire("rz_attente", [])};   // faite = la dernière enregistrée (pour l'afficher), attente = celles pas encore confirmées par le serveur
+{ const vieille = lire("rz_encours", null); if (vieille && vieille.seance && !SORTIE.attente.some(x => x.seance.id === vieille.seance.id)) SORTIE.attente.push(vieille); localStorage.removeItem("rz_encours"); ecrire("rz_attente", SORTIE.attente); }
+function garderAttente() { ecrire("rz_attente", SORTIE.attente); }
+async function envoyerAttente() {
+  if (FAUX || !SORTIE.attente.length) return;
+  try { await envoyer(SORTIE.attente); SORTIE.attente = []; garderAttente(); } catch (e) {}
+}
+function remettreAZero() {
+  Object.assign(V, {lance: false, debut: null, dernier: null, t: 0, actif: 0, cadSomme: 0, toursFin: 0, wat: [], s: 0});
+  localStorage.removeItem("rz_encours");
+}
+function clore() {   // enregistre la sortie en cours (si elle vaut la peine) et repart de zéro
+  const s = seance();
+  if (s) { SORTIE.faite = {duree: V.actif, km: V.s / 1000, t: Date.now()}; if (!FAUX) { SORTIE.attente.push(s); garderAttente(); } }
+  remettreAZero();
+  envoyerAttente();
+  return s;
+}
+setInterval(() => {
+  if (V.lance && V.dernier && Date.now() - V.dernier > PAUSE_FIN) clore();
+  else { const s = seance(); if (s && !FAUX) ecrire("rz_encours", s); }
+}, 10000);
+setInterval(envoyerAttente, 2 * 60e3);
+function majSortie() {   // l'état de la sortie, en petit dans la tuile effort
+  const el = $("sortie"); if (!el) return;
+  let t = "", cl = "";
+  if (V.lance && V.actif >= 1) {
+    const pause = V.dernier && Date.now() - V.dernier > 20e3;
+    t = (pause ? "⏸ pause · " : "● ") + "sortie " + chrono(V.actif); cl = pause ? "pause" : "on";
+  } else if (SORTIE.faite && Date.now() - SORTIE.faite.t < 15 * 60e3) {
+    t = "✓ sortie enregistrée · " + Math.round(SORTIE.faite.duree / 60) + " min · " + nombre(SORTIE.faite.km, 1) + " km"; cl = "ok";
+  }
+  if (el.textContent !== t) { el.textContent = t; el.className = cl; }
+}
+setInterval(majSortie, 1000);
+
 async function envoyer(liste) {
   const r = await fetch("/api/seance", {method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json"}, body: JSON.stringify(liste)});
   const ack = r.ok && await r.json();
   if (!ack || !Array.isArray(ack.ids) || !liste.every(x => ack.ids.includes(x.seance.id))) throw Error("non confirmé");
 }
 async function finir() {
-  const s = seance();
-  if (s && !FAUX) {
-    vague(5, 1, "J'enregistre ta sortie…", chrono(V.actif) + " · " + nombre(V.s / 1000, 2) + " km", "#ffb02e", null);
-    try { await envoyer([s]); localStorage.removeItem("rz_encours"); } catch (e) {}
-    await new Promise(r => setTimeout(r, 1500));
-  }
+  const d = V.actif, km = V.s / 1000, s = clore();
+  if (s && !FAUX) vague(5, 1, "J'enregistre ta sortie…", chrono(d) + " · " + nombre(km, 2) + " km", "#ffb02e", null);
+  if (SORTIE.attente.length && !FAUX) { await envoyerAttente(); await new Promise(r => setTimeout(r, 1500)); }   // pas confirmée : elle reste gardée et repart à la prochaine ouverture
   if (ANDROID && ANDROID.fini) ANDROID.fini();
 }
-(async () => { const reste = lire("rz_encours", null); if (reste && !FAUX) try { await envoyer([reste]); localStorage.removeItem("rz_encours"); } catch (e) {} })();
+envoyerAttente();
 window.RZ = {decaler, finir, demo, effort: effortSuivant, defiler, filHaut, rapport: () => {}};   // appelé par le lanceur (RedZone.java)
 
 /* ================= la boucle ================= */
