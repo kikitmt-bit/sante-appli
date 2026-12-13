@@ -301,7 +301,8 @@ function brancherCable() {
   es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
     if (m.k === "pilote") { CABLE.pilote = m.version === 1 || m.version === 2; CABLE.seance = m.version === 2; }
     else if (m.k === "d1") trameD1(m);
-    else if (m.k === "d2" && m.niv >= 1 && m.niv <= 32 && !CABLE.enCours) CABLE.niveau = m.niv; };
+    else if (m.k === "d2" && m.niv >= 1 && m.niv <= 32 && !CABLE.enCours) CABLE.niveau = m.niv;
+    else if (m.k === "e8" && (m.b === 1 || m.b === 2)) tournerPerfs(m.b === 1 ? 1 : -1); };   // (13/12, Kiki) + et − du guidon : la carte suivante ou précédente du direct (le boîtier change aussi un peu la résistance : remise par envoyerNiveau dans la seconde)
 }
 setInterval(() => { if (CABLE.seance && CABLE.pilote && !FAUX) fetch("http://127.0.0.1:8781/seance", {method: "POST"}).catch(() => {}); }, 1500);
 async function envoyerNiveau(watts, cadRef) {   // le niveau qui donne ces watts à ta cadence (lissée), jamais plus de 3 crans d'un coup
@@ -804,7 +805,7 @@ function majPerfs(tourner) {
   } else if (!tourner && ROT.hit) return;          // l'alerte reste affichée jusqu'à la rotation suivante
   else {
     ROT.hit = false;
-    if (tourner) ROT.i = (ROT.i + 1) % cartes.length;
+    if (tourner) ROT.i = (ROT.i + (tourner === -1 ? -1 : 1) + cartes.length) % cartes.length;
     ROT.i %= cartes.length; c = cartes[ROT.i];
   }
   $("perfsTitre").firstChild.textContent = c.titre;
@@ -814,7 +815,10 @@ function majPerfs(tourner) {
   if (tourner && ROT.cle !== cle) { corps.classList.remove("entre"); void corps.offsetWidth; corps.classList.add("entre"); }
   ROT.cle = cle;
 }
-setInterval(() => majPerfs(true), 30e3);
+// chaque carte reste 30 s ; les boutons + et − du guidon passent à la suivante ou à la précédente (et la nouvelle reste 30 s à son tour)
+ROT.quand = Date.now();
+function tournerPerfs(sens) { ROT.quand = Date.now(); majPerfs(sens); }
+setInterval(() => { if (Date.now() - ROT.quand >= 30e3) tournerPerfs(1); }, 1000);
 function chiffresFous(l) {   // les stats qui sortent de l'ordinaire, les plus folles d'abord
   const f = [], n = j => `<b>${esc(j.court)}</b> <em>(${esc(j.eq.abbr)})</em>`;
   for (const j of l) {
