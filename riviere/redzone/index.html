@@ -43,12 +43,12 @@ body.pc #trou { background: repeating-linear-gradient(90deg, #2c5d2c 0 96px, #33
 #demoBadge { font: 900 20px var(--disp); letter-spacing: .2em; color: #10121e; background: var(--amber); padding: 2px 10px; display: none; }
 body.demo #demoBadge { display: block; } body.demo #semaine { display: none; }
 #decal { color: var(--ink3); } #decal:empty { display: none; }
-#general { position: absolute; left: 1626px; width: 284px; top: 0; height: 48px; display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+#general { position: absolute; left: 1520px; width: 340px; top: 0; height: 48px; display: flex; align-items: center; justify-content: flex-end; gap: 8px;
   font: 700 18px var(--disp); letter-spacing: .06em; color: var(--ink3); white-space: nowrap; }
 #general b { color: var(--ink2); font-weight: 800; }
 
 /* à gauche : le direct, des cartes qui tournent */
-#perfs { left: 10px; top: 58px; width: 340px; height: 665px; display: flex; flex-direction: column; }
+#perfs { left: 10px; top: 48px; width: 340px; height: 675px; display: flex; flex-direction: column; }
 #perfsD { display: flex; align-items: center; gap: 5px; font-size: 15px; letter-spacing: .06em; }
 #perfsD i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink3); }
 #perfsD i.on { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
@@ -91,7 +91,7 @@ em { font-style: normal; color: var(--ink2); font-weight: 700; }
 .ar .w b.rz { background: var(--live); color: #fff; padding: 0 6px; letter-spacing: .08em; }
 
 /* à droite : le fil d'actu */
-#fil { left: 1570px; top: 58px; width: 340px; height: 665px; display: flex; flex-direction: column; }
+#fil { left: 1570px; top: 48px; width: 340px; height: 675px; display: flex; flex-direction: column; }
 #posts { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; overflow: hidden; flex: 1; min-height: 0; }
 #filEtat { color: var(--amber) !important; }
 .po { background: rgba(255,255,255,.035); padding: 9px 10px; flex: none; }
@@ -137,7 +137,7 @@ th.but { animation: but 1.2s ease-out 3; }
 .pl .rk { font: 900 20px var(--disp); text-align: center; color: var(--ink2); white-space: nowrap; }
 .pl .rk.up { color: var(--vert2); } .pl .rk.down { color: var(--rouge2); } .pl .rk.up, .pl .rk.down { font-size: 17px; animation: clign .7s 6; }
 .pl .ava { width: 32px; height: 32px; border-radius: 50%; background: #2a2f4a center / cover no-repeat; display: grid; place-items: center; font: 800 18px var(--disp); }
-.pl .nm { font: 800 21px/1 var(--disp); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl .nm { font: 800 21px/1 var(--disp); white-space: nowrap; } .pl .nm small { font-size: 14px; margin-left: 1px; }
 .pl .pts { font: 800 20px var(--disp); color: #fff; text-align: right; }
 .pl .mv { font: 900 17px var(--disp); text-align: right; }
 .mv.up { color: var(--vert2); } .mv.down { color: var(--rouge2); }
@@ -658,7 +658,7 @@ function majTableau() {
     const av = d.avatars && d.avatars[p], coul0 = (d.couleurs && d.couleurs[p]) || "#ffffff", coul = eclaircir(coul0);
     let h = `<tr class="${p === moi ? "moi" : ""}${LIGNE_FLASH[p] > maintenantMs ? " flash" : ""}"><td class="pl"><div><span class="rk${mv ? (mv.d > 0 ? " up" : " down") : ""}">${mv ? (mv.d > 0 ? "▲" : "▼") + Math.abs(mv.d) : med}</span>` +
       `<span class="ava" style="box-shadow:0 0 0 2px ${esc(coul0)};${av ? `background-image:url('${esc(av)}')` : ""}">${av ? "" : esc(p[0])}</span>` +
-      `<span class="nm" style="color:${esc(coul)}">${esc(p.slice(0, 3).toUpperCase())}${d.lanterne.includes(p) ? "\u{1F3EE}" : ""}</span><span class="pts">${nombre(sem[p], 1)}</span></div></td>`;
+      `<span class="nm" style="color:${esc(coul)}">${esc(p.slice(0, 3).toUpperCase())}${d.lanterne.includes(p) ? "<small>\u{1F3EE}</small>" : ""}</span><span class="pts">${nombre(sem[p], 1)}</span></div></td>`;
     for (const m of cols) {
       const x = d.pronos[p] && d.pronos[p][m.id];
       if (!x) { h += `<td><span class="nopick">–</span></td>`; continue; }

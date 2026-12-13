@@ -103,7 +103,7 @@ public class RedZone extends Service {
         reglage = bouton("⚙", 0xff222a40, this::basculerBoutons);
         posReglage = new WindowManager.LayoutParams(46, 40, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
-        posReglage.gravity = Gravity.LEFT | Gravity.TOP; posReglage.x = 1574; posReglage.y = 4;
+        posReglage.gravity = Gravity.LEFT | Gravity.TOP; posReglage.x = 1870; posReglage.y = 4;   // (13/12) tout en haut à droite
         ui.postDelayed(() -> jsTexte("RZ.effort() && RZ.effort() && RZ.effort()", t -> effort.setText(t)), 2500);   // trois fois = un tour : le nom de l'effort gardé
         doigt = new View(this);
         doigt.setOnTouchListener(new View.OnTouchListener() {
