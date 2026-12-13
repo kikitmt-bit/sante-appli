@@ -11,6 +11,8 @@ let HAUT = 432;
    d'après-midi (MONDE-DA.md) : soleil doré à 18°, ciel bleuté dans les ombres. ?cuit=0 : le rendu d'avant (pour comparer) ; ?soleil=az,él (degrés). */
 /* (9/12, au soir, cel shading) le soleil de l'image cible : derrière nous et plus haut (212°, 28°) ; les façades et les trottoirs au soleil, le ciel
    bleu devant (sans le halo doré, resté derrière) ; l'ancien (32°, 18°, on roulait face au soleil) avec une autre DA */
+// 15A–B. Étude exclusive au vélo BD. Le cap reste fixe dans le monde, même en épingle.
+const PAYS_PUYS = PARAMS.get("monde") === "bd" && PARAMS.get("puys") === "1" && PARAMS.get("horizon") !== "0";
 const SOLEIL_CEL = PARAMS.get("cuit") !== "0" && (PARAMS.get("da") || "cel") === "cel";
 const CUIT = (() => { const s = (PARAMS.get("soleil") || "").split(",").map(Number), az = (isFinite(s[0]) && s[0] ? s[0] : SOLEIL_CEL ? 212 : 32) * Math.PI / 180, el = (isFinite(s[1]) && s[1] ? s[1] : SOLEIL_CEL ? 28 : 18) * Math.PI / 180;
   return {actif: PARAMS.get("cuit") !== "0", sol: new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), -Math.cos(el) * Math.sin(az)).normalize(),
@@ -23,6 +25,42 @@ const GA = CUIT.actif ? {ciel: [hex("#1A49AE"), hex("#D8EEF7")], brume: hex("#C9
   nuages: {couv: .5, tours: 1.25, lit: hex("#FFF4DE"), ombre: hex("#8395C8"), bord: hex("#FFC37A"), elmax: 42},
   eau: [hex("#18589A"), hex("#96CCEA")], couronnes: [hex("#5D7DA8"), hex("#7A97BF"), hex("#A3B9D8")],
   etal: PARAMS.get("etal") === "0" ? null : {gain: [1.05, 1.0, .96], lift: [0, .01, .04], sat: 1.15, vig: .42, ombre: [-.03, .0, .055], lumiere: [.05, .02, -.03]}} : null;
+if (GA && PAYS_PUYS) {
+  GA.ciel = [hex("#327AB5"),hex("#E4EAF0")];
+  GA.brume = hex("#DFE3DA");
+  GA.couronnes = ["#537778","#738DA0","#9AAAC0"].map(c => hex(c));
+  Object.assign(GA.nuages,{couv:.39,tours:1.04,lit:hex("#FFF4E4"),ombre:hex("#A2B0CB"),bord:hex("#FFDEB5")});
+  if (GA.etal) GA.etal.vig = .23;
+}
+// Profil angulaire du dôme. Deux épaules inégales, table sommitale et cônes voisins.
+// Les couronnes réutilisent leurs matériaux et leur passe. Aucun travail par image.
+function chainePuys(pos,col,bas,idx,R) {
+  const cap = 7 * Math.PI / 180;
+  const profil = [[-42,.00],[-36,.088],[-32,.115],[-29,.116],[-26,.093],[-23,.079],
+    [-19,.09],[-16,.106],[-13,.119],[-10,.136],[-8,.16],[-6,.195],[-4,.221],
+    [-2.7,.231],[-1.2,.234],[.6,.233],[2,.228],[3.3,.215],[4.7,.191],[6,.16],
+    [8,.13],[11,.108],[14,.093],[17,.097],[21,.131],[24,.139],[26,.136],
+    [29,.114],[32,.089],[37,.078],[42,.00]];
+  const point=(deg,h,r,c)=>{
+    const a=cap+deg*Math.PI/180;
+    pos.push(r*Math.cos(a),r*h*.81,r*Math.sin(a)); col.push(...c); bas.push(0);
+  };
+  const roche=hex("#466582"),lande=hex("#6F917E"),bois=hex("#41686F");
+  const ruban=(ligne,r,c)=>{
+    let i=bas.length;
+    for(const [a,h,b] of ligne){point(a,h,r,c); point(a,b,r,c)}
+    for(let n=1;n<ligne.length;n++,i+=2)idx.push(i,i+1,i+2,i+2,i+1,i+3);
+  };
+  ruban(profil.map(([a,h])=>[a,h,-.04]),R-35,roche);
+  ruban(profil.slice(6,17).map(([a,h],i)=>[a,h,[.09,.098,.103,.119,.122,.136,.154,.166,.201,.217,.228][i]]),R-45,lande);
+  ruban([[-19,.083,.05],[-15,.083,.05],[-10,.105,.05],[-7,.111,.05],[-5,.125,.05],[-1,.13,.05],[2,.149,.05],[6,.112,.05],[11,.092,.05],[15,.078,.05],[19,.07,.05]],R-55,bois);
+  const pylone=(l,d,h,b,c)=>ruban([[l,h,b],[d,h,b]],R-65,hex(c));
+  pylone(-1.65,.45,.242,.225,"#485567");
+  pylone(-.91,-.43,.263,.24,"#314963");
+  pylone(-1.12,-.22,.255,.25,"#7D5961");
+  pylone(-.81,-.53,.284,.262,"#354659");
+  pylone(-.81,-.53,.29,.284,"#CB5537");
+}
 const FINESSE = {cran: 0};   // crans de finesse retirés parce que la machine peine (jeu.js). (1/12, étape 4 du vélo) l'écran léger part lui aussi de la pleine finesse : 540 pixels de haut en plein écran sur le vélo (360 avant, avec le héros à 720 ; maintenant le héros est à 1080, le monde à ×2 exact) ; un cran de moins = 360
 function tailleImage() {
   const dpr = devicePixelRatio || 1, w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), asp = clamp(w / h, .4, 2.6), court = Math.min(w, h) * dpr;
@@ -337,6 +375,7 @@ function cielGrandAir() {
       const ch = base.map((v, q) => { const b = v + (1 - v) * .06 * (2 - k); return b + (CUIT.soleil[q] - b) * Math.max(0, x * sol.x + z * sol.z) * GA.lueur * .22; });
       col.push(...ch, ...ch); bas.push(0, 1); }
     const idx = []; for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+    if (PAYS_PUYS && k === 1) chainePuys(pos,col,bas,idx,R);
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("teinte", new THREE.Float32BufferAttribute(col, 3)); g.setAttribute("aBas", new THREE.Float32BufferAttribute(bas, 1)); g.setIndex(idx);
     const c = new THREE.Mesh(g, matC); c.frustumCulled = false; couronnes.add(c); });
   // l'éclat du soleil : une étoile douce (le monde, dessiné par-dessus, la cache quand quelque chose passe devant)

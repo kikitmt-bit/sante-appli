@@ -134,7 +134,16 @@ window.VeloPop = (function () {
       chemin(L, courbe([P(...long(HT_HAUT, D_DIR, .12)), P(.24, .48), P(.15, .29), P(BB[0] + .05, BB[1] - .01)], 7), r * .75, C1);
     } else {
       L.push([tubeG(P(...long(HT_HAUT, D_DIR, .03)), st, r * .9), C1, "fort"]);                          // tube horizontal
-      L.push([tubeG(P(...long(HT_HAUT, D_DIR, .11)), bb, r * 1.05, r * 1.15), C1, "fort"]);            // tube oblique
+      // 14K. Peinture du tube oblique, tronçons jointifs sur le même cône.
+      const depart = P(...long(HT_HAUT, D_DIR, .11));
+      if (f.finitionPuys) {
+        const point = t => depart.clone().lerp(bb,t), rayon = t => r * (1.05 + .10*t);
+        let a = 0;
+        for (const [b,teinte] of [[.16,C1],[.20,C2],[.24,C1],[.36,C2],[1,C1]]) {
+          L.push([tubeG(point(a),point(b),rayon(a),rayon(b)),teinte,"fort"]);
+          a = b;
+        }
+      } else L.push([tubeG(depart, bb, r * 1.05, r * 1.15), C1, "fort"]);
       const f0 = P(...long(HT_HAUT, D_DIR, .11)).lerp(bb, .4), f1 = P(...long(HT_HAUT, D_DIR, .11)).lerp(bb, .52);   // le filet clair
       L.push([tubeG(f0, f1, r * 1.12, r * 1.18), C2, "fort"]);
       if (vtt) L.push([bouleG(st, r * .98), C1, "fort"]);                                             // la jonction, sous la selle
@@ -287,6 +296,8 @@ window.VeloPop = (function () {
   function roue(L, f, c, Cc, avant) {   // pneu, jante, rayons (selon la fiche), moyeu, valve, disque, cassette ; Cc = le centre (repère de l'os : 0)
     const pneu = f.pneus === "couleur" ? c.pneu : "#1D1D22", jante = c.jante, W = EC.W, Rc = EC.Rc, k = W / PNEUS.route;
     L.push([anneauG(Cc, Rc, W, 28, k > 1.5 ? 8 : 6), pneu, "fort", "pneu"]);   // (lot 2d) « pneu » : un maillage à part, qui s'écrase un peu au sol (Coureur.poser)
+    // Flanc caramel en retrait du sommet du pneu, groupé avec la gomme.
+    if (f.finitionPuys && f.pneus !== "crampons") L.push([anneauG(Cc,Rc-W*.44,W*.995,28,8),"#B77949","fort","pneu"]);
     if (f.pneus === "creme") L.push([anneauG(Cc, Rc - W, .7 * W, 28, 5), "#EFE2C2", "fort", "pneu"]);
     if (f.pneus === "crampons") {   // les crampons : plus gros et sur trois rangs quand le pneu est large
       const n = k > 1.5 ? 32 : 28;

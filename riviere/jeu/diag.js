@@ -110,8 +110,9 @@ if (DIAG && PARAMS.get("duo") === "1" && PARAMS.get("monde") === "bd" && PARAMS.
     if (second && second.g.parent) second.g.parent.remove(second.g);
   }
   async function construireDuo() {
-    const e = await Coureur.equipage({coureur: "grimpeur", velo: VeloPop.fabriquer(ficheVeloEB()), habits: false});
-    Figurine.habiller(e, ficheCoureur());
+    const essai = typeof equipementPuys === "function" ? equipementPuys(true) : null;
+    const e = await Coureur.equipage({coureur: "grimpeur", velo: VeloPop.fabriquer(essai ? essai.velo : ficheVeloEB()), habits: false});
+    Figurine.habiller(e, essai ? essai.corps : ficheCoureur());
     eclairerCoureur(e);
     const g = new THREE.Group();
     g.name = "diag-duo";
@@ -142,7 +143,7 @@ if (DIAG && PARAMS.get("duo") === "1" && PARAMS.get("monde") === "bd" && PARAMS.
       g.rotation.copy(COUREUR.g.rotation);
       g.translateX(1.10);
       g.visible = true;
-      e.poser(dt, {cadence, vitesse: DIAG.course.v, pente: PISTE.PENTE[idx(etat.s)] || 0,
+      e.poser(dt, {cadence: DIAG.course.v > 0 ? cadence : 0, vitesse: DIAG.course.v, pente: PISTE.PENTE[idx(etat.s)] || 0,
         virage: -VELO.incl || 0, effort: .5, braquet: 7, nBraquets: 15});
       g.updateMatrixWorld(true);
       poses++;
