@@ -30,7 +30,7 @@ window.Figurine = (function () {
     tete: { nom: "Sur la tête", choix: { route: "Casque de route", aero: "Casque aéro", foot: "Casque de foot US", casquette: "Casquette", bonnet: "Bonnet à pompon", viking: "Viking", couronne: "Couronne", aucun: "Rien" } },
     lunettes: { nom: "Lunettes", choix: { aucune: "Aucune", sport: "De sport", rondes: "Rondes", etoiles: "Étoiles" } },
     haut: { nom: "Haut", choix: { maillot: "Maillot", long: "Manches longues", foot: "Maillot de foot US", hawai: "Chemise hawaïenne", costume: "Costume" } },
-    motif: { nom: "Motif", choix: { uni: "Uni", bandes: "Bande", flancs: "Flancs", bicolore: "Bicolore", pois: "Pois", echarpe: "Écharpe" } },
+    motif: { nom: "Motif", choix: { uni: "Uni", bandes: "Bande", flancs: "Flancs", bicolore: "Bicolore", pois: "Pois", echarpe: "Écharpe", puys: "Chaîne des Puys" } },
     bas: { nom: "Bas", choix: { cuissard: "Cuissard", short: "Short de plage", pantalon: "Pantalon", tutu: "Tutu" } },
     chaussettes: { nom: "Chaussettes", choix: { basses: "Basses", hautes: "Hautes", aucune: "Sans" } },
     chaussures: { nom: "Chaussures", choix: { velo: "Vélo", baskets: "Baskets montantes", bottes: "Bottes", clown: "Clown" } },
@@ -220,7 +220,8 @@ window.Figurine = (function () {
     if (h === "hawai" && y >= .975 && y <= VH(u)) e = y > VH(u) - .03 ? .018 : .011;
     if (h === "costume" && y >= .93 && y <= VC(u)) e = y > VC(u) - .045 ? .019 : .013;
     if (h === "foot" && y >= .985 && y <= 1.01) e = Math.max(e, .006);
-    if (cycliste(f)) { if (y >= OURLET(u) && y <= OURLET(u) + HOURLET) e = Math.max(e, .0065);
+    if (cycliste(f)) { if (f.motif==="puys" && y>1.10 && y<1.50) e=Math.max(e,.005);
+      if (y >= OURLET(u) && y <= OURLET(u) + HOURLET) e = Math.max(e, .0065);
       if (f.motif === "echarpe" && Math.abs(y - ECHARPE(u)) <= LECH) e = Math.max(e, .0035);
       if (dansPoche(u, y)) e = Math.max(e, .011); }
     if (f.bas === "short" && y < 1 && y > .86) e = Math.max(e, .02);
@@ -377,11 +378,31 @@ window.Figurine = (function () {
         eps: (u, y) => { const d = y - OURLET(u); return d < .026 ? .0065 - .0035 * d / .026 : .003 - .0025 * (d - .026) / .004; }, bords: { haut: false, bas: true }, lisse: true })), null, null, meta("ourlet", "torse"));
       if (f.motif === "echarpe") A.mettre(nappe(TO, Object.assign({}, TOUR, { nu: 36, haut: u => ECHARPE(u) + LECH, bas: u => ECHARPE(u) - LECH, nv: 8, eps: .0035,
         col: (u, y) => Math.abs(y - ECHARPE(u)) > LECH - .015 ? f.couleurs[2] : c2, lisse: true })), null, null, meta("echarpe", "torse"));
+      // 14F. Le panorama suit les poids du dos, même en danseuse. Aucune texture ajoutée.
+      if(f.motif==="puys"){
+        const c3=f.couleurs[2];
+        const arriere=(u0,u1,nu,haut,bas,nv,eps,col,nom)=>A.mettre(nappe(TO,{
+          u0:PI+u0,u1:PI+u1,nu,nv,eps,col,lisse:true,
+          haut:u=>haut(u-PI),bas:u=>bas(u-PI),
+          bords:{haut:false,bas:false,gauche:false,droite:false}
+        }),null,null,meta(nom,"torse",{appui:"libre"}));
+        const lointain=courbe([[-1.42,1.14],[-1.22,1.205],[-.96,1.245],[-.78,1.22],[-.52,1.246],[-.34,1.34],[-.18,1.384],[-.05,1.389],[.1,1.375],[.30,1.28],[.48,1.25],[.78,1.295],[.98,1.245],[1.42,1.15]]);
+        const proche=courbe([[-1.42,1.12],[-.95,1.155],[-.67,1.205],[-.44,1.195],[-.15,1.158],[.15,1.175],[.46,1.225],[.66,1.233],[.93,1.188],[1.42,1.12]]);
+        const disque=x=>.053*Math.sqrt(Math.max(0,1-((x-.59)/.245)**2));
+        arriere(.345,.835,16,x=>1.35+disque(x),x=>1.35-disque(x),3,.0036,c3,"soleil");
+        arriere(-1.42,1.42,36,lointain,()=>1.111,7,.0048,c2,"cretes");
+        arriere(-.151,-.089,2,()=>1.424,()=>1.38,2,.0052,c2,"tour");
+        arriere(-.137,-.103,1,()=>1.451,()=>1.415,2,.0056,c2,"antenne");
+        arriere(-1.42,1.42,28,proche,()=>1.11,4,.0061,c3,"puy");
+        // Rappel sur la poitrine et sur les brassards.
+        for(const s of [-1,1])A.mettre(nappe(TO,{u0:s<0?-.92:.10,u1:s<0?-.1:.92,nu:8,nv:2,
+          haut:u=>1.37-.049*Math.abs(u),bas:u=>1.347-.049*Math.abs(u),eps:.004,col:c2,lisse:true}),null,null,meta("chevron","torse"));
+      }
       // les trois poches : un peu bombées vers le bas, le liseré en haut
       for (const k of [-1, 0, 1]) { const uc = PI + k * POCHES.dU * 2.08;
         A.mettre(nappe(TO, { u0: uc - POCHES.dU, u1: uc + POCHES.dU, nu: 4, haut: POCHES.haut, bas: POCHES.bas, nv: 4, lisse: true,
           eps: (u, y) => .0045 + .0065 * lis(POCHES.haut, POCHES.bas + .02, y) * (1 - Math.pow((angle0(u - uc)) / POCHES.dU, 2)),
-          col: (u, y, i, j) => j === 0 ? liser : peint(u, y, i, j) }), null, null, meta("poche", "torse")); }
+          col: (u, y, i, j) => profil ? (j===0 ? assombrir(c1,.77) : peint(u,y,i,j)) : j === 0 ? liser : peint(u, y, i, j) }), null, null, meta("poche", "torse")); }
     }
     if (haut === "maillot" || haut === "long") {
       tour(1.525, 1.505, .008, c2, "col");
@@ -457,7 +478,7 @@ window.Figurine = (function () {
     for (const [s, c] of [[1, "l"], [-1, "r"]]) {
       const ep = P("upperarm_" + c), co = P("lowerarm_" + c), po = P("hand_" + c), M1 = P("middle_01_" + c), M3 = P("middle_03_" + c);
       const ample = haut === "hawai" ? .015 : haut === "foot" ? .03 : haut === "costume" ? .012 : 0;
-      const manche = { maillot: .5, long: 1, foot: .45, hawai: .55, costume: 1 }[haut], colM = haut === "costume" ? "#25252E" : c1, colPoignet = haut === "costume" ? "#F6F2EA" : c2;
+      const manche = { maillot: profil ? .566 : .5, long: 1, foot: .45, hawai: .55, costume: 1 }[haut], colM = haut === "costume" ? "#25252E" : c1, colPoignet = haut === "costume" ? "#F6F2EA" : c2;
       const bras = profil ? profil.bras : 1;
       const ra = .054 * bras, rb = (profil ? .042 : .046)*bras, rc = (profil ? .041 : .044)*bras, rd = profil ? .031 : .036, am = .008 + ample * .6;
       // (8/12, Kiki : « les épaules, des boules carrées ») l'épaule : un deltoïde lisse, allongé dans l'axe du bras, qui coiffe le haut de la manche
@@ -469,6 +490,11 @@ window.Figurine = (function () {
       else anneauxB.push([0, ra + am, ra + am, colM], [manche - .07, ra + am - (ra - rb) * manche, ra + am - (ra - rb) * manche, colM],
         [manche - .07, ra + am * 1.3 - (ra - rb) * manche, ra + am * 1.3 - (ra - rb) * manche, c2], [manche, ra + am * 1.3 - (ra - rb) * manche, ra + am * 1.3 - (ra - rb) * manche, c2],
         [manche, ra - (ra - rb) * manche, ra - (ra - rb) * manche, peau], [1, rb, rb, peau]);
+      if(profil && haut==="maillot"){
+        // Un fin rappel de la troisième teinte sur la bordure de la manche.
+        const poignet=anneauxB[2];
+        anneauxB.splice(3,0,[manche-.024,poignet[1],poignet[2],f.couleurs[2]]);
+      }
       if (profil && manche < 1) {
         anneauxB.splice(-1,0,[.66,.052*bras,.056*bras,peau,.002],[.87,.043*bras,.044*bras,peau]);
       }

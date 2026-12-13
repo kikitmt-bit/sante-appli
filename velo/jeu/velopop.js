@@ -61,9 +61,9 @@ window.VeloPop = (function () {
     selle: { nom: "Selle", choix: { course: "Course", confort: "À ressorts" } },   // (lot 2e) la banane et la licorne retirées (Kiki : « buggées »)
     guidon: { nom: "Guidon", choix: { cintre: "Cintre de route", plat: "Plat", cornes: "Cornes de vache", chopper: "Chopper" } },
     position: { nom: "Position", choix: { course: "Allongée", sport: "Sportive", droite: "Droite" } },
-    compteur: { nom: "Compteur", choix: { aucun: "Aucun", gps: "GPS", rond: "À aiguille", banane: "Une banane" } },
+    compteur: { nom: "Compteur", choix: { aucun: "Aucun", gps: "GPS", relief: "GPS Altitude", rond: "À aiguille", banane: "Une banane" } },
     valves: { nom: "Valves", choix: { simple: "Simples", etoile: "Étoiles", de: "Dés", cerise: "Cerises", crane: "Têtes de mort" } },
-    extras: { nom: "Petits plus", plusieurs: true, choix: { bidon: "Bidon", sonnette: "Sonnette", fanion: "Fanion", rubans: "Rubans", klaxon: "Trompe", panier: "Panier" } },
+    extras: { nom: "Petits plus", plusieurs: true, choix: { bidon: "Bidon", sonnette: "Sonnette", fanion: "Fanion", rubans: "Rubans", klaxon: "Trompe", panier: "Panier", sacoche: "Sacoche de selle" } },
   };
   const COULEURS = ["#E8483C", "#F2C230", "#2FA8B8", "#3A63C8", "#1E2B48", "#2B9A5E", "#E9579B", "#8A5CD0", "#F2F0E8", "#1C1C22", "#F08A2C", "#7FD34E"];
   const FICHE_DEFAUT = { cadre: "route", roues: "batons3", pneus: "creme", largeur: "route", selle: "course", guidon: "cintre", position: "sport", compteur: "gps", valves: "simple",
@@ -369,7 +369,32 @@ window.VeloPop = (function () {
     const pied = V3(0, B.v + hb + .004, B.u + av + .004);
     const poser = (g, h) => g.rotateX(RELEVE).translate(pied.x, pied.y + h, pied.z);   // un objet posé sur la platine, relevé vers le coureur
     L.push([poser(new THREE.CylinderGeometry(.016, .016, .006, 12), .0), noir, "fort"]);                                        // le boîtier quart de tour
-    if (f.compteur === "gps") {
+    if (f.compteur === "relief") {
+      // Un seul repère pour le socle, le boîtier et les éléments de façade.
+      const piece=(g,couleur,mat="fort")=>L.push([poser(g,0),couleur,mat]);
+      const rect=(x,y,z,w,h,d,couleur,mat)=>piece(boiteG(V3(x,y,z),w,h,d),couleur,mat);
+      const coque=(w,d,r,y,h,col)=>{
+        const sh=new THREE.Shape(),a=w/2,b=d/2;
+        sh.moveTo(-a+r,-b);sh.lineTo(a-r,-b);sh.quadraticCurveTo(a,-b,a,-b+r);
+        sh.lineTo(a,b-r);sh.quadraticCurveTo(a,b,a-r,b);sh.lineTo(-a+r,b);sh.quadraticCurveTo(-a,b,-a,b-r);
+        sh.lineTo(-a,-b+r);sh.quadraticCurveTo(-a,-b,-a+r,-b);
+        piece(new THREE.ExtrudeGeometry(sh,{depth:h,curveSegments:2,bevelEnabled:false}).rotateX(-PI/2).translate(0,y,0),col);
+      };
+      coque(.056,.087,.009,.002,.013,noir);
+      coque(.055,.085,.008,.014,.003,"#545B60");
+      coque(.051,.081,.006,.016,.0025,noir);
+      coque(.043,.065,.004,.018,.0015,"#E1EDDA");
+      rect(0,.0196,.025,.040,.0007,.009,"#254449");
+      for(let j=0;j<3;j++)rect(-.015+j*.004,.0201,.024+j*.0006,.002,.0005,.002+j*.0014,"#B2D987","fin");
+      rect(.013,.0201,.025,.008,.0005,.003,"#E7E9C9","fin");
+      const profil=[.002,.005,.003,.008,.012,.014,.012,.007,.008,.006,.01,.004];
+      profil.forEach((v,i)=>rect(-.0165+i*.003,.01975,-.023+v/2,.0031,.0006,v,"#468B80","fin"));
+      // Pictogramme de direction fixe. La vitesse réelle reste dans le HUD.
+      for(const s of [-1,1]) piece(new THREE.BoxGeometry(.012,.0008,.003).rotateY(s*.72).translate(s*.004,.01985,.009),"#254449","fin");
+      rect(0,.0198,.003,.003,.0008,.015,"#254449","fin");
+      rect(0,.019,-.036,.012,.002,.004,"#E97742","fin");
+      for(const s of [-1,1])rect(s*.028,.009,-.012,.003,.006,.017,gris);
+    } else if (f.compteur === "gps") {
       L.push([poser(new THREE.BoxGeometry(.052, .017, .084), .011), noir, "fort"]);                                             // le boîtier
       L.push([poser(new THREE.BoxGeometry(.043, .004, .064).translate(0, .0, .004), .0205), ecran, "fort"]);                    // l'écran
       for (const [z, w] of [[-.014, .03], [.004, .022], [.02, .03]]) L.push([poser(new THREE.BoxGeometry(w, .002, .006).translate(0, 0, z), .0226), "#2E5E70", "fin"]);   // ses chiffres
@@ -425,6 +450,21 @@ window.VeloPop = (function () {
       Ld.push([tubeG(E, E.clone().addScaledVector(d, .008), .017, .017, 8), "#1C1C22", "fort"]);
       for (let k = 0; k < 4; k++) { const a = E.clone().addScaledVector(d, .006).add(V3(s * (k - 1.5) * .006, -.004 * k, 0)), b = a.clone().add(V3(s * (k - 1.5) * .02, -.05 - .015 * k, -.13 - .02 * k));
         Ld.push([tubeG(a, b, .0035, .006, 4).applyMatrix4(new THREE.Matrix4()), ["#E9579B", "#F2C230", "#2FA8B8", "#7FD34E"][k], "fin"]); }
+    }
+    if (ex.has("sacoche")) {
+      // La poche se glisse sous les rails, en arrière de la tige.
+      const S0=P(SELLE[0]+.03,SELLE[1]), y=f.selle==="confort"?-.092:-.061;
+      const boite=(x,h,z,w,t,d,couleur)=>Lv.push([boiteG(S0.clone().add(V3(x,h,z)),w,t,d),couleur,"fort"]);
+      const ar=-.093;
+      boite(0,y,ar,.093,.067,.108,"#26353F");
+      boite(0,y+.024,ar,.097,.012,.111,"#475865");
+      boite(0,y-.004,ar-.055,.074,.014,.004,"#E8E7CD");
+      boite(0,y-.004,ar-.058,.025,.010,.003,"#D84D37");
+      for(const s of [-1,1]){
+        const haut=f.selle==="confort"?-.043:0;
+        boite(s*.026,(haut+y)/2,-.08,.012,haut-y,.018,"#161D24");
+        boite(s*.026,y,-.149,.012,.069,.005,"#161D24");
+      }
     }
     if (ex.has("panier")) {   // le panier : devant le guidon et le compteur, le dessus au niveau de la barre (jamais sous les mains), au-dessus du pneu
       const zc = B.u + (f.compteur === "aucun" ? .26 : .3), bas = Math.max(B.v - .15, 2 * R + .035), C0 = V3(0, bas + .075, zc);
@@ -634,6 +674,10 @@ window.VeloPop = (function () {
     }
     // la chaîne : un maillage qui bouge (ses maillons avancent avec le pédalier)
     const ch = chaine(tr, CP); ch.userData.chaine = tr.info; os.velo.add(ch); triangles += ch.userData.triangles;
+    if(f.compteur!=="aucun"){
+      const B=barreDe(f);
+      racine.userData.centreCompteur=V3(0,B.v+.032,B.u+.070).sub(dir.position).toArray();
+    }
     racine.userData.triangles = Math.round(triangles); racine.userData.fiche = f; racine.userData.contacts = contacts(notes);
     return { scene: racine, animations: [] };
   }
