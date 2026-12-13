@@ -32,7 +32,7 @@ import android.widget.Toast;
    À la fin, Kodi et le fond sont fermés. */
 public class RedZone extends Service {
     static final String KODI = "org.xbmc.kodi";
-    static final String[] FENETRE = {"360", "0", "1560", "723"};   // Kodi garde 48 px en haut (la barre d'état) : son image fait 1200 × 675, de 48 à 723
+    static final String[] FENETRE = {"360", "48", "1560", "723"};   // sous la barre d'état : sinon Kodi garde 48 px d'encart et son toucher tombe 48 px trop bas (13/12)
     private final java.util.concurrent.atomic.AtomicBoolean rangement = new java.util.concurrent.atomic.AtomicBoolean();
     static final String ADRESSE = "https://pathetico.pages.dev/redzone/";
     static final String ACTION = "action", CACHER = "cacher", MONTRER = "montrer";
@@ -41,6 +41,8 @@ public class RedZone extends Service {
     private WindowManager wm;
     private WebView page;
     private LinearLayout boutons;
+    private View doigt;   // (13/12, v4) posé sur le fil d'actu de la page : le glisser fait défiler le fil, un toucher le ramène en haut
+    private WindowManager.LayoutParams posDoigt;
     private WindowManager.LayoutParams posPage, posBoutons;
     private boolean connexion, cachee;
     private Button fin;
@@ -91,7 +93,22 @@ public class RedZone extends Service {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
         posBoutons.gravity = Gravity.LEFT | Gravity.TOP; posBoutons.x = 1000; posBoutons.y = 4;
         ui.postDelayed(() -> jsTexte("RZ.effort() && RZ.effort() && RZ.effort()", t -> effort.setText(t)), 2500);   // trois fois = un tour : le nom de l'effort gardé
-        try { wm.addView(page, posPage); wm.addView(boutons, posBoutons); }
+        doigt = new View(this);
+        doigt.setOnTouchListener(new View.OnTouchListener() {
+            float y0, yd; boolean bouge;
+            @Override public boolean onTouch(View v, android.view.MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case android.view.MotionEvent.ACTION_DOWN: y0 = yd = e.getRawY(); bouge = false; return true;
+                    case android.view.MotionEvent.ACTION_MOVE: { float y = e.getRawY(); if (Math.abs(y - y0) > 12) bouge = true; if (bouge) { js("RZ.defiler(" + Math.round(y - yd) + ")"); yd = y; } return true; }
+                    case android.view.MotionEvent.ACTION_UP: if (!bouge) js("RZ.filHaut()"); return true;
+                }
+                return true;
+            }
+        });
+        posDoigt = new WindowManager.LayoutParams(340, 640, type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
+        posDoigt.gravity = Gravity.LEFT | Gravity.TOP; posDoigt.x = 1570; posDoigt.y = 80;
+        try { wm.addView(page, posPage); wm.addView(boutons, posBoutons); wm.addView(doigt, posDoigt); }
         catch (RuntimeException e) {
             Toast.makeText(this, "Autorise Menu perso à apparaître par-dessus les autres applications.", Toast.LENGTH_LONG).show(); stopSelf(); return;
         }
@@ -169,7 +186,7 @@ public class RedZone extends Service {
         if (page == null || cachee == !oui) return;
         cachee = !oui;
         int v = oui ? View.VISIBLE : View.GONE;
-        page.setVisibility(v); boutons.setVisibility(v);   // cachée, la page continue de tourner : la séance continue
+        page.setVisibility(v); boutons.setVisibility(v); if (doigt != null) doigt.setVisibility(v);   // cachée, la page continue de tourner : la séance continue
     }
 
     private void demanderFin() {
@@ -180,7 +197,10 @@ public class RedZone extends Service {
         ui.postDelayed(this::terminer, 15000);   // au cas où la page ne répond plus
     }
 
+    private boolean termine;
     private void terminer() {
+        if (termine) return;   // (13/12) une seule fois : la sécurité de 15 s fermait aussi la Red Zone relancée juste après
+        termine = true; ui.removeCallbacksAndMessages(null);
         new Thread(RedZone::defaire, "redzone-defaire").start();
         stopSelf();
         startActivity(new Intent(this, Accueil.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
@@ -214,9 +234,10 @@ public class RedZone extends Service {
     }
 
     @Override public void onDestroy() {
-        actif = false;
+        actif = false; ui.removeCallbacksAndMessages(null);
         try { if (page != null) { wm.removeView(page); page.destroy(); } } catch (RuntimeException e) {}
         try { if (boutons != null) wm.removeView(boutons); } catch (RuntimeException e) {}
+        try { if (doigt != null) wm.removeView(doigt); } catch (RuntimeException e) {}
         page = null;
         super.onDestroy();
     }

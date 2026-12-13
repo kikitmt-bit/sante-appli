@@ -106,6 +106,10 @@ boxscore : 3 meilleurs à la passe, à la course, à la réception avec leur vis
 marqué), en bas le tableau live comme la page Live du site (avatars et couleurs, médailles et 💩, flèches des places, possession, red zone,
 le jingle du site au changement de leader : `redzone.py` le recopie de bada-bing-nfl dans data/redzone.json, jamais dans ce dépôt) et
 l'effort (le cycliste casqué sur un terrain de football). Essayé sur le vélo le 13/12 en démo.
+**v4 (13/12 soir)** : la place de Kodi part de y = 48 (`FENETRE` de `RedZone.java`) : collée en haut de l'écran, Android lui laissait un
+encart de 48 px pour la barre d'état et Kodi recevait les touchers 48 px trop bas (on touchait la ligne du dessous). Une fenêtre
+transparente du lanceur (`doigt`, 340 × 640 à 1570,80) est posée sur le fil d'actu : glisser = `RZ.defiler(dy)`, toucher = `RZ.filHaut()`.
+`terminer()` ne joue qu'une fois (la sécurité de 15 s après « Fin » refermait aussi une Red Zone relancée entre-temps).
 
 - Tuile **Red Zone NFL** du Menu perso (section Vidéo + vélo), ou le lien `pathetico-velo://redzone` : Kodi s'ouvre, et par-dessus,
   en transparence, la page `https://pathetico.pages.dev/redzone/` (`riviere/redzone/index.html`) dans une fenêtre du lanceur qui ne
