@@ -3,9 +3,9 @@
 *{box-sizing:border-box}body{margin:0;color:#163a3a;background:#f8f6ec;font:15px system-ui}main{height:100dvh;display:grid;grid-template-rows:auto 1fr auto}header,footer,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{padding:16px 3vw;background:#faf9f1;justify-content:space-between}b{font:italic 900 29px Georgia;color:#b5402d}small{font-weight:700;letter-spacing:2px;font-size:11px}button,select{cursor:pointer;border:1px solid #bec9bd;background:transparent;padding:10px 14px;border-radius:22px;color:inherit;font:inherit;font-weight:600}button:hover,button[aria-pressed=true]{background:#19423f;color:white}#vue{position:relative;min-height:220px;background:linear-gradient(180deg,#e6ede1,#d4e1d4);overflow:hidden}canvas{position:absolute;inset:0;touch-action:none;cursor:grab}aside{pointer-events:none;position:absolute;left:3vw;top:22px}#titre{font:italic 700 clamp(21px,2.6vw,42px) Georgia;letter-spacing:-1px;margin:6px 0}#info{position:absolute;bottom:15px;left:3vw;pointer-events:none;font-size:13px}input{accent-color:#c04734;width:110px}footer{gap:16px}label{display:flex;align-items:center;gap:10px}#etat{color:#8e3927} @media(max-width:750px){header,footer{padding:9px;gap:7px}.line{gap:5px}button,select{padding:6px 9px;font-size:13px}aside{top:8px}#info{font-size:11px}small{font-size:9px}}
 #panneau{position:absolute;right:0;top:0;bottom:0;background:#faf9f1;width:min(320px,88%);overflow:auto;padding:0 16px 18px;box-shadow:-5px 0 24px #1233}#panneau .line{position:sticky;top:0;background:#faf9f1;padding:10px 0;justify-content:space-between}#panneau label{justify-content:space-between;margin:6px 0;font-size:13px}#panneau select{font-size:13px;padding:6px;width:57%}#panneau input{width:53px;accent-color:#b5402d}h3{font:italic 700 20px Georgia;margin:15px 0 8px}#perso{background:#b5402d;color:white}header,footer{padding:10px 2vw}button,select{font-size:14px;padding:8px 11px}aside{top:12px;left:2vw}#titre{font-size:clamp(18px,2.1vw,36px)}#info{font-size:12px;left:2vw}
 #info{background:#f8f6ecd9;padding:5px 10px;border-radius:20px} </style>
-<main><header><div class="line"><b>Bulle</b><small>ATELIER DU CYCLISTE</small></div><div class="line"><button id="bd" aria-pressed="true">Deux tons</button><button id="compare">Avant / après</button><button id="solo" aria-pressed="true">Solo</button><button id="duo">Duo</button><button id="pause">Pause</button><button id="pas">Image suivante</button></div></header>
-<section id="vue"><aside><small>ÉTUDE 03 &nbsp; / &nbsp; PORTRAIT</small><div id="titre"></div><div id="etat">Chargement…</div></aside><div id="info">Glisser pour tourner · Molette pour zoomer</div><div id="panneau" hidden><div class="line"><button id="reset">Réinitialiser</button><button id="fermer">Fermer ×</button></div><div id="choix"></div></div></section>
-<footer><div class="line"><button id="perso">Personnaliser</button><select id="profil" aria-label="Gabarit"><option value="fin">Grimpeur</option><option value="sport" selected>Sportif</option><option value="solide">Puissant</option><option value="initial">Origine</option></select><select id="style" aria-label="Tenue"></select><select id="angle" aria-label="Point de vue"><option>Trois quarts</option><option>Dos</option><option>Profil</option><option>Face</option><option>Taille</option><option>Compteur</option><option>Portrait</option><option>Mollets</option></select></div>
+<main><header><div class="line"><b>Bulle</b><small>ATELIER DU CYCLISTE</small></div><div class="line"><select id="expression" aria-label="Expression"><option value="repos">Naturel</option><option value="calme">Concentré</option><option value="effort">Effort</option><option value="souffle">Souffle</option><option value="joie">Joie</option><option value="malice">Malicieux</option><option value="auto">Selon l’effort</option></select><button id="bd" aria-pressed="true">Deux tons</button><button id="compare">Avant / après</button><button id="solo" aria-pressed="true">Solo</button><button id="duo">Duo</button><button id="pause">Pause</button><button id="pas">Image suivante</button></div></header>
+<section id="vue"><aside><small>ÉTUDE 04 &nbsp; / &nbsp; EXPRESSIONS</small><div id="titre"></div><div id="etat">Chargement…</div></aside><div id="info">Glisser pour tourner · Molette pour zoomer</div><div id="panneau" hidden><div class="line"><button id="reset">Réinitialiser</button><button id="fermer">Fermer ×</button></div><div id="choix"></div></div></section>
+<footer><div class="line"><button id="perso">Personnaliser</button><select id="profil" aria-label="Gabarit"><option value="fin">Grimpeur</option><option value="sport" selected>Sportif</option><option value="solide">Puissant</option><option value="initial">Origine</option></select><select id="style" aria-label="Tenue"></select><select id="angle" aria-label="Point de vue"><option>Trois quarts</option><option>Dos</option><option>Profil</option><option>Face</option><option>Taille</option><option>Compteur</option><option>Portrait</option><option>Mollets</option><option>Dessus du casque</option></select></div>
 <div class="line"><button id="debout">Danseuse</button><label><input id="rpm" aria-label="Cadence" type="range" min="35" max="120" value="78"><span id="val">78 tr/min</span></label></div></footer></main>
 <script>window.onerror=m=>document.getElementById("etat").textContent=m</script>
 <!-- LIBS -->
@@ -110,12 +110,12 @@ async function monter(){
  const id=++revision;
  $("etat").textContent="Assemblage…";
  try{
-  const principal={...personne,profilBD:$("profil").value};
+  const principal={...personne,mimiquesBD:true,profilBD:$("profil").value};
   const ami=styles[+$("style").value===2?1:2];
   const autre=compare?[{...personne,profilBD:"initial"},cycle]:[{...ami[1],profilBD:"fin"},ami[2]];
   const paire=await Promise.all([fab(principal,cycle),fab(...autre)]);
   if(id!==revision){paire.forEach(liberer);return}
-  acteurs.forEach(liberer);acteurs=paire;
+  acteurs.forEach(liberer);acteurs=paire;$("expression").disabled=!paire[0].e.expressionBD;expression();
   for(const {e} of acteurs)for(let k=0;k<45;k++)e.poser(1/30,{cadence:+$("rpm").value,vitesse:8,danse:danse?1:0});
   ranger();
  }catch(err){$("etat").textContent=err.message;console.error(err)}
@@ -147,7 +147,7 @@ $("rpm").oninput=()=>$("val").textContent=$("rpm").value+" tr/min";
 $("debout").onclick=()=>{danse=!danse;$("debout").setAttribute("aria-pressed",danse)};
 function figer(v){stop=v;$("pause").textContent=stop?"Reprendre":"Pause"}
 $("pause").onclick=()=>figer(!stop);$("pas").onclick=()=>{figer(true);anim(1/30)};
-$("angle").onchange=()=>{const i=$("angle").selectedIndex;az=[2.24,Math.PI,Math.PI/2,0,2.4,2.8,.5,2.45][i];el=[.14,.18,.06,.12,.08,.8,-.12,.01][i];zoom=1;if(i===4||i===5||i===7||i===2)$("solo").click();else ranger()};
+$("angle").onchange=()=>{const i=$("angle").selectedIndex;az=[2.24,Math.PI,Math.PI/2,0,2.4,2.8,.5,2.45,0][i];el=[.14,.18,.06,.12,.08,.8,-.12,.01,1.48][i];zoom=1;if(i===4||i===5||i===7||i===8||i===2)$("solo").click();else ranger()};
 vue.onpointerdown=e=>{depart=[e.clientX,e.clientY,az,el];vue.setPointerCapture(e.pointerId)};
 vue.onpointermove=e=>{if(depart){az=depart[2]-(e.clientX-depart[0])*.009;el=Math.max(-.35,Math.min(1.48,depart[3]+(e.clientY-depart[1])*.007))}};
 vue.onpointerup=vue.onpointercancel=()=>depart=null;
@@ -178,7 +178,14 @@ function dessinerEtude(){
 }
 function resize(){const w=vue.clientWidth,h=vue.clientHeight;cam.aspect=w/h;cam.updateProjectionMatrix();r.setSize(w,h);const k=r.getPixelRatio();cibleBD.setSize(Math.floor(w*k),Math.floor(h*k));px.set(1/w,1/h)}
 new ResizeObserver(resize).observe(vue);resize();
+function expression(dt){
+ const v=$("expression").value;
+ const humeur=v==="auto" ? danse||+$("rpm").value>=100 ? "effort" : +$("rpm").value<=55 ? "souffle" : +$("rpm").value>=85 ? "calme" : "repos" : v;
+ if(acteurs[0]?.e.expressionBD)acteurs[0].e.expressionBD(humeur,dt);
+}
+$("expression").onchange=()=>{if(stop)expression()};
 function anim(dt){
+ expression(dt);
  for(const [i,{g,e}] of acteurs.entries())if(g.visible)e.poser(dt,{vitesse:8,cadence:(i===0||compare)?+$("rpm").value:96,danse:(i===0||compare)&&danse?1:0,effort:.6,braquet:7,nBraquets:15});
 }
 if(location.hash==="#duo"){dual=true;az=2.76}
@@ -187,7 +194,7 @@ function frame(now){
  if(!stop)anim(Math.max(.001,Math.min(.05,(now-t)/1000)));t=now;
  const i=$("angle").selectedIndex, cible=i===7?[0,.51,-.07]:i===5?[0,1.0,.55]:i===4?[0,1.03,-.12]:[0,.82,.08];
  soleil.position.set(3,5,i===6?5:-2);
- if(i===6&&acteurs.length){
+ if((i===6||i===8)&&acteurs.length){
    const centre=new THREE.Vector3();
    for(const {e,g} of acteurs)if(g.visible){
     g.updateMatrixWorld(true);
@@ -195,8 +202,15 @@ function frame(now){
    }
    centre.multiplyScalar(dual?.5:1).toArray(cible);
  }
- const d=zoom*(i===6?(dual?Math.max(1.38,2.25/cam.aspect):1.03):i===7?1.82:i===5?.96:i===4?1.32:Math.max(dual?4.8:4.18,(dual?6.4:4.35)/cam.aspect));
- cam.position.set(cible[0]+d*Math.sin(az)*Math.cos(el),cible[1]+d*Math.sin(el),cible[2]+d*Math.cos(az)*Math.cos(el));cam.lookAt(...cible);
+ const d=zoom*(i===8?1.27:i===6?(dual?Math.max(1.38,2.25/cam.aspect):1.03):i===7?1.82:i===5?.96:i===4?1.32:Math.max(dual?4.8:4.18,(dual?6.4:4.35)/cam.aspect));
+ cam.position.set(cible[0]+d*Math.sin(az)*Math.cos(el),cible[1]+d*Math.sin(el),cible[2]+d*Math.cos(az)*Math.cos(el));cam.up.set(0,1,0);
+ if(i===8&&acteurs.length){
+   const mat=acteurs[0].e.os.head.matrixWorld;
+   const axe=new THREE.Vector3(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).transformDirection(mat);
+   cam.position.fromArray(cible).addScaledVector(axe,d);
+   cam.up.set(0,0,1).transformDirection(mat);
+ }
+ cam.lookAt(...cible);
  dessinerEtude();requestAnimationFrame(frame);
 }
 (async()=>{

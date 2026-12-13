@@ -137,7 +137,7 @@ window.Figurine = (function () {
         const a = parOs ? parOs[i] : bloc.os, b = parOs ? (os2 && os2[i]) : bloc.os2, w = parOs ? (w2 ? w2[i] : 0) : bloc.w2 || 0;
         si[i * 4] = idx[a] ?? 0; sw[i * 4] = 1 - (b ? w : 0); if (b && w > 0) { si[i * 4 + 1] = idx[b] ?? 0; sw[i * 4 + 1] = w; } }
       g.setAttribute("color", new THREE.BufferAttribute(c, 3)); g.setAttribute("skinIndex", new THREE.BufferAttribute(si, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4));
-      g.setAttribute("motif", new THREE.BufferAttribute(new Float32Array(n), 1));
+      g.setAttribute("motif", new THREE.BufferAttribute(new Float32Array(n).fill(this.mimiques && fiche ? traitsBD[fiche.nom] || 0 : 0), 1));
       g.setAttribute("flotte", new THREE.BufferAttribute(flotteDe(g, fiche && fiche.nom), 1));   // (lot 2d)
       if (g.userData.normales) g.setAttribute("normal", new THREE.Float32BufferAttribute(g.userData.normales, 3)); else g.computeVertexNormals();
       geos.push(g);
@@ -305,6 +305,49 @@ window.Figurine = (function () {
         }
       }
     }
+  }
+  // 14E.1 : l'atelier anime le visage proche sans reconstruire la tenue.
+  // Les marqueurs temporaires sont effacés avant la préparation du modèle lointain.
+  const traitsBD = {sourcil:1,bouche:2,levre:3,oeil:4,iris:4,pupille:4,reflet:4,paupiere:4};
+  function mimiquesBD(m) {
+    const g=m.geometry, p=g.attributes.position, t=g.attributes.motif;
+    const points=[];
+    for(let i=0;i<t.count;i++)if(t.getX(i)){
+      points.push([i,t.getX(i),p.getX(i),p.getY(i)]);
+      t.setX(i,0);
+    }
+    const plage=k=>{
+      const a=points.filter(v=>v[1]===k).map(v=>v[3]);
+      return a.length ? (Math.min(...a)+Math.max(...a))/2 : 0;
+    };
+    const yc=plage(2),ye=plage(4);
+    // Sourcils, inclinaison, sourire, ouverture, asymétrie, ouverture des yeux.
+    const poses={repos:[0,0,0,1,0,1],calme:[.002,-.002,-.004,1,-.002,1],
+      effort:[-.003,.003,-.006,2.1,-.002,.76],joie:[.005,-.002,.005,2.2,-.001,.85],
+      souffle:[.003,.001,-.004,3.8,-.002,1.04],malice:[.001,0,.001,1,.004,.93]};
+    const v=poses.repos.slice();
+    return function(nom,dt){
+      const cible=Object.prototype.hasOwnProperty.call(poses,nom)?poses[nom]:poses.repos;
+      let change=false;
+      for(let j=0;j<v.length;j++)if(v[j]!==cible[j]){
+        const d=cible[j]-v[j];
+        v[j]=dt==null||Math.abs(d)<.00001?cible[j]:v[j]+d*(1-Math.exp(-dt*12));
+        change=true;
+      }
+      if(!change||!points.length)return;
+      for(const [i,k,x,y] of points){
+        const u=Math.max(-1,Math.min(1,x/.024));
+        let dy=0;
+        if(k===1)dy=v[0]+v[1]*(Math.abs(x)-.038)/.018+(x>0 ? Math.max(0,v[4]) : 0);
+        if(k===2)dy=v[2]*u*u+v[4]*u+(v[3]-1)*(y-yc)*(1-u*u);
+        if(k===3)dy=-(v[3]-1)*.0015;
+        if(k===4)dy=(v[5]-1)*(y-ye);
+        p.setY(i,y+dy);
+      }
+      p.updateRange.offset=points[0][0]*3;
+      p.updateRange.count=(1+points[points.length-1][0]-points[0][0])*3;
+      p.needsUpdate=true;
+    };
   }
   function habiller(e, fiche = {}) {
     const profil = Object.prototype.hasOwnProperty.call(profilsBD,fiche.profilBD) ? profilsBD[fiche.profilBD] : null;
@@ -497,7 +540,9 @@ window.Figurine = (function () {
     if (bas === "tutu") for (let r = 0; r < 2; r++)
       A.mettre(placer(fuseau(V(0, 1.0 - r * .035, 0), V(0, .96 - r * .035, 0), F, [[0, .175, .13, r ? "#F4BCD6" : "#F6A8C8"], [1, .32 - r * .02, .27 - r * .02, r ? "#F4BCD6" : "#F6A8C8"], [1, .3 - r * .02, .25 - r * .02, "#E888B0"]], 14, [false, false], true), PENCHE_TUTU), null, "pelvis");
 
+    A.mimiques=!!profil && f.mimiquesBD===true;
     const m = A.maillage(corps.skeleton, Coureur.MATERIAU);
+    e.expressionBD=A.mimiques?mimiquesBD(m):null;
     m.bind(corps.skeleton, corps.bindMatrix); m.position.copy(corps.position); m.quaternion.copy(corps.quaternion); m.scale.copy(corps.scale);
     corps.parent.add(m); e.figurine = m; e.fiche = f; e.atelier = A;
     // (lot 2d) la version allégée, pour le loin : même squelette, même matériau, cachée tant que le jeu ne la demande pas (Coureur : detail(2))
@@ -678,16 +723,16 @@ window.Figurine = (function () {
       const lc = s * (adulte?20:21), bc = adulte?4:3;
       if(adulte && !grands && f.yeux!=="points"){
         // Un œil en amande, un trait de paupière et un sourcil distinct.
-        const x=u=>(u-lc)/8.8,arc=u=>Math.max(0,1-x(u)**2);
-        const pli=u=>bc+0.7*s*x(u)+3.6*arc(u);
+        const x=u=>(u-lc)/8.8,arc=u=>Math.sqrt(Math.max(0,1-x(u)**2));
+        const pli=u=>bc+.23*s*x(u)+3.85*arc(u);
         if(f.yeux!=="mi"){
-          mettre(nappe(T,{u0:lc-8.8,u1:lc+8.8,haut:pli,bas:u=>bc+0.7*s*x(u)-2.9*arc(u),nu:8,nv:2,eps:.003,col:"#FFF4DA"}),"oeil",{enfonce:true});
+          mettre(nappe(T,{u0:lc-8.8,u1:lc+8.8,haut:pli,bas:u=>bc+.23*s*x(u)-3.22*arc(u),nu:8,nv:2,eps:.003,col:"#FFF4DA"}),"oeil",{enfonce:true});
           ovale(lc-s*.9,bc+.35,3.55,3.4,.005,f.iris,"iris");
           ovale(lc-s*.9,bc+.6,1.94,2.4,.006,sombre,"pupille");
           ovale(lc-s*.9-1,bc+1.8,.78,.85,.007,"#FFF9E5","reflet");
         }
         bande(lc-9,lc+9,u=>pli(u)+.85,u=>pli(u)-.65,.008,sombre,"paupiere");
-        const sourcil=u=>14.6+1.05*s*x(u)-1.1*x(u)**2;
+        const sourcil=u=>14.6+.45*s*x(u)-1.28*x(u)**2;
         bande(lc-10,lc+10,sourcil,u=>sourcil(u)-3.1+.85*s*x(u),.005,assombrir(cc,.57),"sourcil",6);
         continue;
       }
@@ -706,7 +751,7 @@ window.Figurine = (function () {
     else if (f.bouche === "o") ovale(0, -30, 4, 5, .003, "#5A1E22", "bouche");
     else if (f.bouche === "neutre") bande(-10, 10, -28.5, -30.3, .003, levre, "bouche", 4);
     else if(adulte) {
-      bande(-12,13,u=>-28+.012*u*u+.072*u,u=>-29.5+.014*u*u+.072*u,.004,levre,"bouche");
+      bande(-12,13,u=>-28+.009*u*u+.027*u,u=>-29.5+.011*u*u+.027*u,.004,levre,"bouche");
       bande(-5,5,u=>-32+.012*u*u,u=>-33+.04*u*u,.002,assombrir(peau,.8),"levre",4);
     }
     else bande(-13, 13, u => -27.6 + .012 * u * u, u => -29.8 + .012 * u * u, .003, levre, "bouche");
@@ -910,13 +955,23 @@ window.Figurine = (function () {
     const S = Gb.coque({ m: 2.2, A: 1, B: .97, Cz: 1.14, decal: V(0, .008, -.012), mult: (lon, lat) => 1 + .05 * lis(110, 180, Math.abs(lon)) * lis(4, 36, -lat) }, pts, h.dessous);
     const bord = courbe([[0, 17], [34, 16], [46, 10], [52, -8], [56, -30], [61, -48], [76, -56], [115, -46], [180, -35]]);
     h.dome(S, bord, { col: cF, colBord: mousse, nv: 11, nu: 40 });
-    const surS = (lon, lat, e) => S(lon, lat, e);
+
     // un ovale posé sur la coque (aérations, pressions…)
     const ovaleS = (lc, bc, rw, rh, eps, col, nom) => { const hh = u => rh * Math.sqrt(Math.max(0, 1 - Math.pow((u - lc) / rw, 2)));
       h.mettre(nappe(S, { u0: lc - rw, u1: lc + rw, nu: 6, haut: u => bc + hh(u), bas: u => bc - hh(u), nv: 2, eps, col, lisse: true }), nom, { enfonce: true }); };
     // la bande du milieu, de l'avant à la nuque : une large, deux fines de chaque côté
-    const milieu = (dx, l, col) => h.mettre(Gb.balayer(Gb.chemin(surS, [[0, bord(0) + 6, .0025], [0, 60, .0025], [0, 89.5, .0025], [180, 60, .0025], [180, bord(180) + 6, .0025]], 4)
-      .map(s => ({ p: s.p.clone().add(V(dx, 0, 0)), n: s.n, os: s.os })), Gb.RUBAN(l, .004), col), "bande");
+    // Un seul angle sur le méridien. Changer de longitude par interpolation
+    // au sommet courbait la bande latéralement vers la tempe.
+    const axeBande = Array.from({length:41},(_,i)=>{
+      const v=(bord(0)+6+(180-bord(180)-6-bord(0)-6)*i/40)*Gb.D;
+      const [lon,lat]=Gb.angles(V(0,Math.sin(v),Math.cos(v)));
+      const r=S(lon,lat,.0025);
+      r.p.x=0; r.n.x=0; r.n.normalize();
+      return r;
+    });
+    const milieu = (dx,l,col)=>h.mettre(Gb.balayer(axeBande.map(r=>({
+      p: V(dx,r.p.y,r.p.z), n:r.n, os:r.os
+    })), Gb.RUBAN(l,.004),col),"bande");
     milieu(0, .028, liser); for (const s of [-1, 1]) milieu(s * .023, .007, c3 === cF || c3 === liser ? (cF === blanc ? noir : blanc) : c3);
     // les pare-chocs : au front (sous la bande, il porte les clips de la grille) et à la nuque
     const pc = assombrir(cF, .7);
