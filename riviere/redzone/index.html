@@ -504,7 +504,7 @@ function colonnes() {
   return finis.slice(0, 10);
 }
 function majTableau() {
-  const d = PRONOS.donnees, c = calculer(); if (!d || !c) return;
+  const d = PRONOS.donnees, c = calculer(); if (!d || !c || !M.scores) return;   // jamais avant les premiers scores (sinon tout le monde « bougerait » à leur arrivée)
   $("semaine").textContent = (d.semaine || "").replace(/^Week /, "Semaine ") + (PRONOS.faux ? " · pronos d'essai" : "");
   const {sem, ordre, rang, gen} = c, moi = d.joueur, commence = Object.values(M.scores || {}).some(m => m.etat !== "pre");
   // les changements de places, le leader (le jingle du site), et les vagues de l'effort quand c'est ta place qui bouge
