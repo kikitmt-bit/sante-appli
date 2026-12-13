@@ -46,7 +46,7 @@ body.calage #calage { display: flex; }
 #calage .h img { width: 22px; height: 22px; flex: none; }
 #calage .h i { font: 800 15px var(--disp); font-style: normal; color: var(--ink3); flex: none; }
 #calage .h b { font: 900 23px var(--disp); color: #fff; flex: none; font-variant-numeric: tabular-nums; }
-#calage .h em { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#calage .h em { font: 600 14px/1.12 var(--body); font-style: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; min-width: 0; }
 #calage .h.neuf { background: var(--amber); color: #10121e; } #calage .h.neuf b, #calage .h.neuf i { color: #10121e; }
 #calage .r { margin-left: 0; flex: none; }
 #calage .vide { font: 700 18px var(--disp); color: var(--ink3); }
@@ -613,7 +613,7 @@ function majCalage() {
     const v = vueDe(x.id); if (!v) continue;
     const m = v.m, pause = /half|end of/i.test(m.detail || ""), neuf = v.depuis < 3;
     const hor = pause ? (/half/i.test(m.detail) ? "mi-temps" : "fin QT") : m.horloge;
-    h += `<span class="h${neuf ? " neuf" : ""}"><img src="${esc(m.ext.logo)}" alt=""><img src="${esc(m.dom.logo)}" alt=""><i>Q${m.quart}</i><b>${esc(hor)}</b><em>${esc(m.action || "")}</em></span>`;
+    h += `<span class="h${neuf ? " neuf" : ""}"><img src="${esc(m.ext.logo)}" alt=""><img src="${esc(m.dom.logo)}" alt=""><i>${m.quart > 4 ? "prol." : m.quart + "e"}</i><b>${esc(hor)}</b><em>${esc(m.action || "")}</em></span>`;
   }
   h += `<span class="r">retard ${M.decalage} s</span>`;
   if (h !== CALAGE.html) { CALAGE.html = h; $("calage").innerHTML = h; }
