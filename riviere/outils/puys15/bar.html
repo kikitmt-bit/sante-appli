@@ -9,6 +9,12 @@ body>:not(#c):not(#visite){visibility:hidden!important;pointer-events:none!impor
 #visite output{font-variant-numeric:tabular-nums;padding-left:9px;border-left:1px solid #ffffff50}
 #visite [hidden]{display:none}
 @media(max-width:680px){#visite{padding:6px;font-size:12px}#visite nav{gap:4px;padding:4px}#visite button,#visite select{padding:8px 6px}}
+@media(min-width:760px) and (min-height:450px){
+ #visite nav{align-self:flex-end;display:grid;grid-template-columns:1fr 1fr;padding:8px;gap:6px}
+ #visite nav[hidden]{display:none}
+ #visite select,#visite #pays16{grid-column:span 2}
+ #visite #vit15{grid-column:span 2}
+}
 </style>
 <section id="visite"><header><b>Bulle</b>Le Petit col <output>Préparation du paysage…</output></header>
 <nav hidden><select aria-label="Point de départ"><option value="157">Première montée</option><option value="314">Lacet</option><option value="548">Balcon des Puys</option><option value="775">Sommet</option><option value="887">Bois en descente</option><option value="1200">Retour en forêt</option><option value="0">Tour complet</option></select>
