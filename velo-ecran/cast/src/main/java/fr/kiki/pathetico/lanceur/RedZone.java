@@ -41,6 +41,8 @@ public class RedZone extends Service {
     private WindowManager wm;
     private WebView page;
     private LinearLayout boutons;
+    private Button reglage;   // (13/12, v5) un petit ⚙ en haut à droite (rien au-dessus de Kodi) : il montre les boutons 10 s
+    private WindowManager.LayoutParams posReglage;
     private View doigt;   // (13/12, v4) posé sur le fil d'actu de la page : le glisser fait défiler le fil, un toucher le ramène en haut
     private WindowManager.LayoutParams posDoigt;
     private WindowManager.LayoutParams posPage, posBoutons;
@@ -81,17 +83,27 @@ public class RedZone extends Service {
         posPage = new WindowManager.LayoutParams(-1, -1, type, 0, PixelFormat.TRANSLUCENT);
         drapeauxPage(false);
         // (13/12, v3) les boutons : sur une ligne, dans la barre du haut de la page, au-dessus de Kodi (de 1000 à 1556 px, de 4 à 44 px)
-        boutons = new LinearLayout(this); boutons.setOrientation(LinearLayout.HORIZONTAL);
-        boutons.addView(bouton("−10 s", 0xff34434f, () -> js("RZ.decaler(-10)")));
-        boutons.addView(bouton("+10 s", 0xff34434f, () -> js("RZ.decaler(10)")));
-        Button demo = bouton("Démo", 0xff7a5a12, null); demo.setOnClickListener(v -> jsTexte("RZ.demo()", t -> demo.setText("Démo".equals(t) ? "Direct" : "Démo")));
-        boutons.addView(demo);
-        Button effort = bouton("Normal", 0xff34434f, null); effort.setOnClickListener(v -> jsTexte("RZ.effort()", t -> effort.setText(t)));
-        boutons.addView(effort);
-        fin = bouton("■ Fin", 0xffD83830, this::demanderFin); boutons.addView(fin);
-        posBoutons = new WindowManager.LayoutParams(556, 40, type,
+        // (13/12, v5) deux rangées sous le ⚙ : le décalage et la démo, puis l'effort et la fin
+        boutons = new LinearLayout(this); boutons.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout r1 = new LinearLayout(this), r2 = new LinearLayout(this);
+        r1.addView(bouton("−10 s", 0xff34434f, () -> js("RZ.decaler(-10)")));
+        r1.addView(bouton("+10 s", 0xff34434f, () -> js("RZ.decaler(10)")));
+        Button demo = bouton("Démo", 0xff7a5a12, null); demo.setOnClickListener(v -> { prolonger(); jsTexte("RZ.demo()", t -> demo.setText("Démo".equals(t) ? "Direct" : "Démo")); });
+        r1.addView(demo);
+        Button effort = bouton("Normal", 0xff34434f, null); effort.setOnClickListener(v -> { prolonger(); jsTexte("RZ.effort()", t -> effort.setText(t)); });
+        r2.addView(effort);
+        fin = bouton("■ Fin", 0xffD83830, this::demanderFin); r2.addView(fin);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 44); rp.setMargins(0, 2, 0, 2);
+        boutons.addView(r1, rp); boutons.addView(r2, new LinearLayout.LayoutParams(rp));
+        // (13/12, v5) les boutons ne sont plus au-dessus de Kodi : cachés, ils s'ouvrent sous le ⚙ (en haut du fil), 10 s
+        boutons.setBackgroundColor(0xf0101425); boutons.setPadding(4, 4, 4, 4); boutons.setVisibility(View.GONE);
+        posBoutons = new WindowManager.LayoutParams(344, 104, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
-        posBoutons.gravity = Gravity.LEFT | Gravity.TOP; posBoutons.x = 1000; posBoutons.y = 4;
+        posBoutons.gravity = Gravity.LEFT | Gravity.TOP; posBoutons.x = 1568; posBoutons.y = 50;
+        reglage = bouton("⚙", 0xff222a40, this::basculerBoutons);
+        posReglage = new WindowManager.LayoutParams(46, 40, type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
+        posReglage.gravity = Gravity.LEFT | Gravity.TOP; posReglage.x = 1574; posReglage.y = 4;
         ui.postDelayed(() -> jsTexte("RZ.effort() && RZ.effort() && RZ.effort()", t -> effort.setText(t)), 2500);   // trois fois = un tour : le nom de l'effort gardé
         doigt = new View(this);
         doigt.setOnTouchListener(new View.OnTouchListener() {
@@ -108,7 +120,7 @@ public class RedZone extends Service {
         posDoigt = new WindowManager.LayoutParams(340, 640, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
         posDoigt.gravity = Gravity.LEFT | Gravity.TOP; posDoigt.x = 1570; posDoigt.y = 80;
-        try { wm.addView(page, posPage); wm.addView(boutons, posBoutons); wm.addView(doigt, posDoigt); }
+        try { wm.addView(page, posPage); wm.addView(doigt, posDoigt); wm.addView(boutons, posBoutons); wm.addView(reglage, posReglage); }
         catch (RuntimeException e) {
             Toast.makeText(this, "Autorise Menu perso à apparaître par-dessus les autres applications.", Toast.LENGTH_LONG).show(); stopSelf(); return;
         }
@@ -186,8 +198,17 @@ public class RedZone extends Service {
         if (page == null || cachee == !oui) return;
         cachee = !oui;
         int v = oui ? View.VISIBLE : View.GONE;
-        page.setVisibility(v); boutons.setVisibility(v); if (doigt != null) doigt.setVisibility(v);   // cachée, la page continue de tourner : la séance continue
+        page.setVisibility(v); boutons.setVisibility(View.GONE); if (reglage != null) reglage.setVisibility(v); if (doigt != null) doigt.setVisibility(v);   // cachée, la page continue de tourner : la séance continue
     }
+
+    private final Runnable replier = () -> { if (boutons != null) boutons.setVisibility(View.GONE); };
+    private void basculerBoutons() {
+        ui.removeCallbacks(replier);
+        boolean ouvrir = boutons.getVisibility() != View.VISIBLE;
+        boutons.setVisibility(ouvrir ? View.VISIBLE : View.GONE);
+        if (ouvrir) ui.postDelayed(replier, 10000);
+    }
+    private void prolonger() { ui.removeCallbacks(replier); ui.postDelayed(replier, 10000); }
 
     private void demanderFin() {
         long ici = SystemClock.elapsedRealtime();
@@ -218,11 +239,11 @@ public class RedZone extends Service {
     private static String sansGuillemets(String v) { return v == null || v.equals("null") ? "" : v.replaceAll("^\"|\"$", ""); }
 
     private Button bouton(String texte, int couleur, Runnable action) {
-        Button b = new Button(this); b.setText(texte); b.setAllCaps(false); b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 22); b.setTextColor(Color.WHITE);
+        Button b = new Button(this); b.setText(texte); b.setAllCaps(false); b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 20); b.setTextColor(Color.WHITE);
         GradientDrawable f = new GradientDrawable(); f.setColor(couleur); f.setCornerRadius(dp(9)); b.setBackground(f);
-        b.setPadding(dp(4), 0, dp(4), 0); b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(0); b.setMinimumHeight(0);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, 40, 1f); p.setMargins(3, 0, 3, 0); b.setLayoutParams(p);
-        if (action != null) b.setOnClickListener(v -> action.run());
+        b.setPadding(0, 0, 0, 0); b.setSingleLine(true); b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(0); b.setMinimumHeight(0);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, 40, 1f); p.setMargins(3, 2, 3, 2); b.setLayoutParams(p);
+        if (action != null) b.setOnClickListener(v -> { action.run(); if (b != reglage) prolonger(); });
         return b;
     }
 
@@ -238,6 +259,7 @@ public class RedZone extends Service {
         try { if (page != null) { wm.removeView(page); page.destroy(); } } catch (RuntimeException e) {}
         try { if (boutons != null) wm.removeView(boutons); } catch (RuntimeException e) {}
         try { if (doigt != null) wm.removeView(doigt); } catch (RuntimeException e) {}
+        try { if (reglage != null) wm.removeView(reglage); } catch (RuntimeException e) {}
         page = null;
         super.onDestroy();
     }

@@ -110,6 +110,28 @@ def semaine(d):
             "couleurs": {p: c for p, c in (d.get("colors") or {}).items() if p in en_course and isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c)}}
 
 
+# (13/12, Kiki) « Alerte hit » du site : les versions rares tirées dans le jeu de cartes (Épiques, Légendaires, Exotiques, Shiny, signées…), comme
+# cards_alerts_html de bada-bing-nfl. On annonce qui, quelle carte et ce qu'elle a de rare, jamais l'image de la carte (règle du site).
+VERSIONS = {"shiny": "✦ Shiny", "signed": "✍️ Signée", "alt": "🎭 Alternative", "jp": "🇯🇵 Japonaise", "moy": "🏅 Man of the Year", "live": "🎬 Animée",
+            "patch": "🧵 Patch", "hof": "🏛️ Hall of Fame", "ring": "💍 Bagues", "one": "🔢 1 sur 1"}
+
+
+def hits(d, n=8):
+    cartes = {c.get("id"): c for c in d.get("card_catalog") or [] if isinstance(c, dict)}
+    l = []
+    for qui, r in (d.get("card_collections") or {}).items():
+        for e in (r or {}).get("log") or []:
+            c = cartes.get(e.get("card")) if isinstance(e, dict) else None
+            if not c:
+                continue
+            tags = [VERSIONS[k] for k in VERSIONS if e.get(k)]
+            if c.get("rarity") in ("Épique", "Légendaire", "Exotique") or tags:
+                l.append({"at": str(e.get("at", "")), "qui": qui, "carte": str(c.get("title", "")), "rarete": str(c.get("rarity", "")), "tags": tags,
+                          "boost": bool(e.get("boost"))})
+    l.sort(key=lambda x: x["at"], reverse=True)
+    return l[:n]
+
+
 def jingle(session):
     """(13/12) Le jingle du site au changement de leader (un mp3 de 2 s, en base64 dans son app.py) : pour la Red Zone à vélo, jamais dans ce
     dépôt public ; il voyage dans data/redzone.json (dépôt privé), lu par Kiki seul."""
@@ -129,7 +151,12 @@ def main(args):
                         headers={"Accept": "application/vnd.github.raw+json"})
         if r.status_code != 200:
             return print(f"pronos NFL : pas d'accès ({r.status_code})")
-        resume = semaine(r.json())
+        d = r.json()
+        resume = semaine(d)
+        try:
+            resume["hits"] = hits(d)
+        except Exception as e:
+            print("alerte hit : rien (" + type(e).__name__ + ")")
         son = jingle(session)
         if son:
             resume["jingle"] = son

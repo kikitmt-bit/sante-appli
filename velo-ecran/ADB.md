@@ -111,6 +111,8 @@ encart de 48 px pour la barre d'état et Kodi recevait les touchers 48 px trop b
 transparente du lanceur (`doigt`, 340 × 640 à 1570,80) est posée sur le fil d'actu : glisser = `RZ.defiler(dy)`, toucher = `RZ.filHaut()`.
 `terminer()` ne joue qu'une fois (la sécurité de 15 s après « Fin » refermait aussi une Red Zone relancée entre-temps).
 
+**v5 (13/12, nuit)** : plus de boutons au-dessus de Kodi : un ⚙ (46 × 40 en 1574,4) ouvre deux rangées sous lui (344 × 104 en 1568,50 : −10 s, +10 s, Démo ; effort, ■ Fin), repliées après 10 s sans toucher. Pour fermer par ADB : `input tap 1597 24` puis deux fois `input tap 1826 122`. Mesurer la fluidité de la page : `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>` (`cat /proc/net/unix | grep devtools`), puis le protocole DevTools sur `localhost:9333/json` ; sur ce vélo, `toLocaleString` coûte ~0,7 ms par appel : formateurs `Intl` gardés.
+
 - Tuile **Red Zone NFL** du Menu perso (section Vidéo + vélo), ou le lien `pathetico-velo://redzone` : Kodi s'ouvre, et par-dessus,
   en transparence, la page `https://pathetico.pages.dev/redzone/` (`riviere/redzone/index.html`) dans une fenêtre du lanceur qui ne
   prend aucun toucher (`RedZone.java`, autorisation « par-dessus les autres applis »). Seuls trois boutons en bas à droite se
