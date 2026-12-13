@@ -88,7 +88,7 @@ function equipementPuys(ami) {
   const velo = Object.assign({}, VeloPop.FICHE_DEFAUT, lac ?
     {cadre:"vtt",largeur:"vtt",pneus:"crampons",guidon:"plat",roues:"branches5",extras:["sacoche"]} :
     {roues:"rayons",extras:["bidon","sacoche"]}, {
-    compteur:"relief", finitionPuys:true,
+    compteur:"relief", finitionPuys:true, regrouperJantes:PARAMS.get("trait_tout")!=="1" && PARAMS.get("jantes")!=="0",
     couleurs:Object.assign({},VeloPop.FICHE_DEFAUT.couleurs,lac ?
       {cadre:"#72ADA7",cadre2:"#274354",selle:"#293442"} :
       {cadre:"#D95134",cadre2:"#F4E7C7",selle:"#253443",guidoline:"#163D50"})
@@ -232,14 +232,14 @@ function ombreCoureur(g) {
 /* (9/12) la tache sous le vélo : une ellipse bleu nuit posée à plat sous les roues (1,9 × 0,55 m), bord net lissé sur un pixel, un seul petit
    dessin ; plus claire la nuit, sous la pluie, dans une grotte ; ?tache=0 : sans */
 const TACHE_C = {m: null};
-function tacheCoureur(g) {
-  if (!TACHE_C.m) {
+function tacheCoureur(g, support = TACHE_C) {
+  if (!support.m) {
     const mat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, extensions: {derivatives: true},
       uniforms: {uF: {value: .38}}, vertexShader: "varying vec2 vU; void main() { vU = position.xz * 2.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
       fragmentShader: "uniform float uF; varying vec2 vU; void main() { float d = length(vU), a = 1. - clamp((d - .82) / max(fwidth(d), 1e-3), 0., 1.); if (a < .01) discard; gl_FragColor = vec4(.08, .1, .16, a * uF * (1. - .35 * smoothstep(.2, .82, d))); }"});
-    TACHE_C.m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat); TACHE_C.m.frustumCulled = false; TACHE_C.m.name = "tache-coureur"; scene.add(TACHE_C.m);
+    support.m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat); support.m.frustumCulled = false; support.m.name = "tache-coureur"; scene.add(support.m);
   }
-  const t = TACHE_C.m, nuit = COMMUNS.uNuit ? COMMUNS.uNuit.value : 0;
+  const t = support.m, nuit = COMMUNS.uNuit ? COMMUNS.uNuit.value : 0;
   t.visible = g.visible; if (!t.visible) return;
   t.material.uniforms.uF.value = .38 * clamp(1 - nuit * .6, .4, 1);
   t.position.set(g.position.x, g.position.y + .02, g.position.z); t.rotation.order = "YZX"; t.rotation.set(g.rotation.x, g.rotation.y, 0);

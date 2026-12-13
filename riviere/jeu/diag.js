@@ -105,7 +105,13 @@ if (DIAG) {
 if (DIAG && PARAMS.get("duo") === "1" && PARAMS.get("monde") === "bd" && PARAMS.get("cable") === "0") {
   let charge = null, second = null, demande = 0, actif = false, poses = 0, cadence = 82;
   const essaiDuo = () => S.mode === "essai" && DIAG.course && COUREUR.etat === "pret";
+  const ombrePartenaire = {m:null};
+  function masquerPartenaire(g) {
+    g.visible=false;
+    if(ombrePartenaire.m) ombrePartenaire.m.visible=false;
+  }
   function retirerDuo() {
+    if(second) masquerPartenaire(second.g);
     actif = false;
     if (second && second.g.parent) second.g.parent.remove(second.g);
   }
@@ -116,6 +122,7 @@ if (DIAG && PARAMS.get("duo") === "1" && PARAMS.get("monde") === "bd" && PARAMS.
     eclairerCoureur(e);
     const g = new THREE.Group();
     g.name = "diag-duo";
+    g.rotation.order = "YZX";
     g.visible = false;
     g.add(e.groupe);
     e.detail(0);
@@ -132,17 +139,23 @@ if (DIAG && PARAMS.get("duo") === "1" && PARAMS.get("monde") === "bd" && PARAMS.
       if (!essaiDuo()) retirerDuo();
       // RENDU_TOT dessine maintenant la pose précédente, avant le prochain poserCoureur.
       // Conserver sa visibilité jusque-là, y compris pendant une pause.
-      else if (!COUREUR.g.visible) g.visible = false;
+      else if (!COUREUR.g.visible) masquerPartenaire(g);
     };
     poserCoureur = function (t, dt, etat, mouvement) {
       const retour = poser(t, dt, etat, mouvement);
       if (!actif || !essaiDuo()) return retour;
-      if (!COUREUR.g.visible) { g.visible = false; return retour; }
+      if (!COUREUR.g.visible) { masquerPartenaire(g); return retour; }
       // Même trajectoire décalée de 1,10 m sur l'axe local du vélo. Aucun calcul réseau.
       g.position.copy(COUREUR.g.position);
       g.rotation.copy(COUREUR.g.rotation);
       g.translateX(1.10);
       g.visible = true;
+      if (essai && typeof hauteur === "function") {
+        const y = hauteur(g.position.x,g.position.z);
+        if(Number.isFinite(y) && Math.abs(y-g.position.y)<.45) g.position.y=y;
+        if (typeof DA_CEL!=="undefined" && DA_CEL && PARAMS.get("tache")!=="0" && PARAMS.get("tache_duo")!=="0")
+          tacheCoureur(g,ombrePartenaire);
+      }
       e.poser(dt, {cadence: DIAG.course.v > 0 ? cadence : 0, vitesse: DIAG.course.v, pente: PISTE.PENTE[idx(etat.s)] || 0,
         virage: -VELO.incl || 0, effort: .5, braquet: 7, nBraquets: 15});
       g.updateMatrixWorld(true);

@@ -193,8 +193,15 @@ const _preBD = (x, z) => typeof PLAN !== "undefined" && PLAN && PLAN.zone && PLA
 /* (10/12) une couleur de la feuille de style qui fonce ou s'éclaircit de « derive » au plus sur environ « derive_m » mètres, selon l'endroit sur la carte
    (pas selon la voie : deux routes, ou deux chemins, qui se touchent ont toujours exactement la même couleur à leur raccord) */
 function bdDerive(C, x, z) { if (!C.derive) return C.couleur; const m = C.derive_m || 400, f = 1 + C.derive * (2 * bruit(x / m + 3.1, z / m + 7.7) - 1); return C.couleur.map(c => c * f); }
+const BD_SOL_PUYS = PARAMS.get("puys")==="1" && PARAMS.get("lisiere")!=="0";
 function bdPlat(t, ux, x, z) {
   const S = styleMonde();   /* (10/12) toutes les couleurs viennent de la feuille de style du pays (contenu/styles/) */
+  if (BD_SOL_PUYS) {
+    // Réparations plus proches du ton du bitume. Gravier blond au bord du pré.
+    if(t>16.5 && t<17.5) return ux>.5 ? [.58,.56,.45] : [.65,.60,.51];
+    if(t>17.5 && t<18.5) return ux<.55 ? [.287,.305,.341] : [.324,.342,.374];
+    if(t<.5 || (t>8.5 && t<9.5)) return [.303,.322,.357];
+  }
   if (t < .5 || (t > 8.5 && t < 9.5)) { const C = S.chaussee; if (C.couleur) return bdDerive(C, x, z);
     const Z = typeof PLAN !== "undefined" && PLAN && PLAN.zone && PLAN.zone.champs ? PLAN.zone : null, Dz = Z ? Z.champs(x, z) : null, v = Dz && Dz.kr >= 0 ? Z.voies[Dz.kr] : null; return v && v.genre === "petite" ? C.petite : C.principale; }   // (10/12, Kiki) un seul goudron pour toutes les routes
   if (t > 16.5 && t < 17.5) return ux > .5 ? S.accotement.petite : S.accotement.principale;   // le gravier clair des deux routes   // l'accotement : gris-vert d'une petite route, gravier de la grande

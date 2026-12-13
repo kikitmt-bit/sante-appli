@@ -323,3 +323,92 @@ Object.assign(OBJETS, {
     latte(.1, l - .35, .25, 1.2, .08);   // l'écharpe
   },
 });
+
+// 16A. Volume irrégulier à pans francs. Les cimes partagent le lot de leur secteur.
+// Aucun matériau à part, aucun test de distance par arbre à l'affichage.
+function feuillagePuys(F,o) {
+  const {variante:v,essence:e,plan:p}=o;
+  const sombre=hex(["#4F755E","#355D58","#61805B","#62764D"][e]);
+  const clair=hex(["#7C984E","#599077","#8DA95B","#9FAA59"][e]);
+  const ton=(c,n)=>c.map(x=>x*n);
+  const a=ton(sombre,.84+.26*v), b=ton(clair,.89+.18*v);
+  const bas=[0,-1,0], haut=[0,1,0];
+  // Un anneau de contour incliné et un épaulement décentré, ouverts en bas au loin.
+  function lobe(x,y,z,r,h,l,n,grain,loin=false) {
+    const q=[],t=[],m=[], sommet=[x+r*(grain-.4)*.52,y+h,z-.13*l], pied=[x,y-h*.6,z];
+    for(let i=0;i<n;i++){
+      const u=6.2831853*(i/n+grain),f=.92+.12*Math.sin(i*7.8+grain*35);
+      const dx=Math.cos(u)*r*f,dz=Math.sin(u)*l*f;
+      q.push([x+dx,loin?-1.35:y+h*(.12*Math.sin(3*u+grain)-.15),z+dz]);
+      m.push([x+dx*1.03,y+h*(.22+.24*Math.cos(2*u+grain)),z+dz*1.03]);
+      t.push([x+dx*.71+r*.09,y+h*(.68+.13*Math.cos(2*u+grain)),z+dz*.72]);
+    }
+    for(let i=0;i<n;i++){
+      const j=(i+1)%n;
+      if(!loin) F.tri(pied,q[i],q[j],a,bas);
+      const bord=loin||p===1?t:m;
+      F.tri(q[i],bord[i],bord[j],a,bas);
+      F.tri(q[i],bord[j],q[j],a,bas);
+      if(!loin && p!==1){
+        F.tri(m[i],t[i],t[j],b,haut);
+        F.tri(m[i],t[j],m[j],b,haut);
+      }
+      F.tri(t[i],sommet,t[j],b,haut);
+    }
+  }
+  if(p===2) {
+    if(e===1) {
+      F.cyl(0,-1,0,3.8,1.3,6.1,5,a);
+      F.cyl(.16,4,0,2.4,0,5.1+v*2,5,b);
+    } else lobe(0,1.6,0,4.6,4.6+v*2.7,4.1,6,v,true);
+    return;
+  }
+  const bois=hex(e===2?"#BAAB8C":"#554338");
+  const tronc=e===1?4.8:e===2?4:2.9;
+  F.cyl(0,-.55,0,e===0?.34:.24,.15,tronc+.65,6,bois);
+  if(e===1) {
+    for(let j=0;j<3;j++) {
+      const r=2.7-.58*j;
+      F.cyl(.13*j,1.65+j*2.22,0,r,j===2?0:r*.17,4.4-j*.29,7,j===2?b:a);
+      if(!p && j<2) F.cyl(.13*j+.16,2.38+j*2.22,.14,r*.81,0,3.53-j*.29,7,b);
+    }
+    return;
+  }
+  const hautPort=e===2, r=hautPort?1.72:2.73;
+  const cimes=hautPort?[[0,6.25,0,1,3.8],[.66,4.7,.3,.76,2.6],[-.8,5.55,-.4,.65,2.9]]:
+    [[-.35,5.55,.08,1,2.42],[2,4.52,.42,.76,1.89],[-2.08,4.18,-.25,.78,1.77],[.6,4.5,-1.7,.76,1.94],[-.6,4.35,1.63,.69,1.64]];
+  for(let j=0;j<(p?2:cimes.length);j++){
+    const [x,y,z,w,h]=cimes[j], cy=y+.65*Math.sin(v*8+j);
+    if(j>0) F.pointe(0,tronc-.98,0,x,cy-tronc+.98,z,.19,Math.hypot(x,cy-tronc+.98,z),5,bois);
+    lobe(x,cy,z,r*w,h,r*w*.93,p?5:7,(v+j*.31)%1);
+    if(!p && !hautPort && (j===0||j===1||o.repere)){
+      const theta=v*5+j*2.35;
+      lobe(x+r*w*.81*Math.cos(theta),cy-.12,z+r*w*.82*Math.sin(theta),w*1.18,w*1.1,w*1.15,5,(v+j*.1)%1);
+    }
+  }
+  if(o.repere) for(let j=0;j<8;j++){
+    const t=j*2.4;
+    lobe(2.46*Math.cos(t),5.4+.9*Math.sin(3*t),2.1*Math.sin(t),1.48,1.44,1.55,7,j*.12);
+  }
+}
+OBJETS.puys_arbre = feuillagePuys;
+
+OBJETS.puys_talus = function(F,o) {
+  const roche=o.roche, v=o.variante;
+  const gris=hex("#555764"), reflet=hex("#969087"), vert=hex("#496645"), or=hex(v>.87?"#A69840":"#829748");
+  for(let i=0;i<3;i++){
+    const x=[0,-.71,.66][i], z=[0,.23,-.33][i], h=[.85,.48,.46][i]*(.6+v*.42)*(roche?1.37:1);
+    const y=solLocal(F,x,z), n=5;
+    const anneau=(r,dy)=>Array.from({length:n},(_,k)=>{
+      const u=6.2831853*k/n+v;
+      return [x+r*Math.cos(u),y+dy+h*.12*Math.sin(3*u),z+.8*r*Math.sin(u)];
+    });
+    const base=anneau(h,-.88),milieu=anneau(h*.91,h*.44),dessus=anneau(h*.64,h*.83);
+    for(let k=0;k<n;k++){
+      const l=(k+1)%n;
+      F.quad(base[k],milieu[k],milieu[l],base[l],roche?gris:vert,[0,-1,0]);
+      F.quad(milieu[k],dessus[k],dessus[l],milieu[l],roche?gris:or,[0,1,0]);
+      F.tri(dessus[k],[x,y+h,z],dessus[l],roche?reflet:or,[0,1,0]);
+    }
+  }
+};

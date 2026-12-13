@@ -671,7 +671,10 @@ window.VeloPop = (function () {
       // les pièces sont écrites dans le repère du vélo (direction : idem) ; les roues, le pédalier et les pédales autour de leur centre
       const local = ["roue_av", "roue_ar", "pedalier", "pedale_l", "pedale_r"].includes(n);
       // (lot 2c) une pièce peut porter une étiquette (rayons, voile, auto, plate, bidon) : un maillage à part, qu'on montre, cache ou déplace
-      for (const [g, hex, mat, tag] of parOs[n]) { const gg = peint(g, hex); if (!local) gg.translate(-o.x, -o.y, -o.z); const k = mat + "|" + (tag || ""); (parMat[k] = parMat[k] || []).push(gg); }
+      for (const [g, hex, mat, tag] of parOs[n]) { const gg = peint(g, hex); if (!local) gg.translate(-o.x, -o.y, -o.z); // 14K bis. La jante et le moyeu partagent le même shader opaque en BD.
+        // Garder les pneus déformables, rayons, voiles et pièces mobiles indépendants.
+        const jante = f.regrouperJantes && !CP && !tag && mat==="fin" && (n==="roue_av" || n==="roue_ar");
+        const k = (jante ? "fort" : mat) + "|" + (tag || ""); (parMat[k] = parMat[k] || []).push(gg); }
       for (const k in parMat) { const [mat, tag] = k.split("|"), geo = THREE.BufferGeometryUtils.mergeBufferGeometries(parMat[k]);
         const voile = mat === "voile", mt = voile ? new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })
           : CP ? CP.materiauRigide(mat === "fin" ? .25 : 1) : new THREE.MeshLambertMaterial({ vertexColors: true });

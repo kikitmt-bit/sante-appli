@@ -699,6 +699,8 @@ const LOIN = [];
 const LOIN_K = LEGER ? .65 : 1;   // (1/12) l'écran léger : le détail d'une longue ville bascule vers sa version simple plus tôt (85 m au lieu de 130)
 function voirLoin(m, min, max) { min *= LOIN_K; max *= LOIN_K; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); LOIN.push({m, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, r: g.boundingSphere.radius, min, max}); }
 function majLoin() { for (const q of LOIN) { const d = Math.max(0, Math.hypot(camera.position.x - q.x, camera.position.z - q.z) - q.r); q.m.visible = d >= q.min && d < q.max; } }
+// 14H-6. Essai isolé de la proposition de Claude. Activation explicite pour les mesures.
+const ENVOI_ANTICIPE = PARAMS.get("flush")==="1";
 function dessiner() { if (LOIN.length) majLoin();   // d'abord le ciel (sa propre caméra, qui ne fait que tourner), puis le monde par-dessus
   renderer.info.reset(); renderer.autoClear = false;
   CIEL.cam.quaternion.copy(camera.quaternion); CIEL.cam.fov = camera.fov; CIEL.cam.aspect = camera.aspect; CIEL.cam.updateProjectionMatrix(); CIEL.m.position.y = CIEL.centre ? 0 : CIEL.y - camera.position.y; CIEL.loin.position.y = -camera.position.y;
@@ -706,8 +708,8 @@ function dessiner() { if (LOIN.length) majLoin();   // d'abord le ciel (sa propr
   if (GA && GA.etal) { const b = COMMUNS.uBrume.value; _BRG[0] = b.x; _BRG[1] = b.y; _BRG[2] = b.z; etalPx(_BRG, GA.etal); CIEL.U.uBr.value.set(_BRG[0], _BRG[1], _BRG[2]); if (ETAL_GA_N++ % 30 === 0) etalGATout(); }   // (étape 4) un matériau arrivé depuis (le fantôme, une tenue) apprend l'étalonnage avant de servir
   if (ORDRE_N++ % 30 === 0) ordonnerSol();   // (un morceau arrivé depuis, les longues routes)
   if (CIEL.cuire && CIEL.m.visible) CIEL.cuire();
-  if (CIEL_APRES) { if (ORDRE_N % 10 === 1) stencilCiel(); renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); }
-  else { renderer.setRenderTarget(CONTOUR ? cible : null); renderer.clear(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); renderer.clearDepth(); renderer.render(scene, camera); }
+  if (CIEL_APRES) { if (ORDRE_N % 10 === 1) stencilCiel(); renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); if (ENVOI_ANTICIPE) renderer.getContext().flush(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); }
+  else { renderer.setRenderTarget(CONTOUR ? cible : null); renderer.clear(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); renderer.clearDepth(); renderer.render(scene, camera); if (ENVOI_ANTICIPE) renderer.getContext().flush(); }
   if (VIG && !CONTOUR) renderer.render(VIG.sc, POST.cam);   // (grand air) le vignetage
   if (CONTOUR) {
     if (cible2) { renderer.setRenderTarget(cible2); renderer.render(POST.scenePetit, POST.cam); renderer.setRenderTarget(null); renderer.clear(); renderer.render(POST.sceneCopie, POST.cam); }   // (1/12) le contour en petit, puis agrandi avec la profondeur du monde
@@ -718,6 +720,7 @@ function dessiner() { if (LOIN.length) majLoin();   // d'abord le ciel (sa propr
     const E = ETAL ? etalHeros(R) : null;
     try { renderer.render(scene, camera); } finally { scene.children = enfants; camera.layers.set(0); scene.autoUpdate = au; if (E) { ETAL_U.uEtal.value = 0; for (const u of E) u.value = 0; } } }
   if (typeof dessinerTraits === "function") dessinerTraits();   // (12/12, Bulle, lot 3) les traits de vitesse, par-dessus tout (jeu/vitesse.js)
+  if (ENVOI_ANTICIPE) renderer.getContext().flush();
 }
 /* (lot 5) le héros étalonné pendant sa passe : uEtal = 1 le temps de la passe (le monde, qui partage son matériau, dessiné avant, ne l'est pas deux fois).
    Un matériau du héros qui ne sait pas encore s'étalonner l'apprend une fois (son shader enveloppé) ; une copie de MAT_MONDE a son propre uEtal. */

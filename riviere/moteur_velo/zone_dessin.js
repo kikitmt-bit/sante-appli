@@ -162,21 +162,42 @@ function planchePlantes(V) {
   for (const [k, sx] of [[0, 1], [1, .75]]) { g.save(); g.translate(k * C, C); const rx = 54 * sx, ry = 34 * sx, cy = C - 2 - ry;
     g.fillStyle = rgb(G.ombre); g.beginPath(); g.ellipse(64, cy, rx, ry, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = rgb(G.couleur); g.beginPath(); g.ellipse(64 - rx * .12, cy - ry * .22, rx * .82, ry * .7, -.08, 0, Math.PI * 2); g.fill(); g.restore(); }
+  // 16C. Deux cases inutilisées de la planche existante, sans texture ni passe supplémentaire.
+  if(PARAMS.get("puys")==="1" && PARAMS.get("lisiere")!=="0") for(const k of [2,3]){
+    g.save();g.translate(k*C,C);
+    brins(64,14,104,75,T.couleur,T.pointe,1.1);
+    for(let i=0;i<9;i++){
+      const x=18+h()*92, y=19+h()*55;
+      g.strokeStyle="#657737";g.lineWidth=2;g.beginPath();g.moveTo(64+(x-64)*.67,126);g.lineTo(x,y);g.stroke();
+      g.fillStyle=k===2?"#FFE397":"#FFF5D9";
+      g.beginPath();g.ellipse(x,y,5+h()*4,3+h()*3,h()-.5,0,Math.PI*2);g.fill();
+      g.fillStyle=k===2?"#CC8034":"#E3B44E";g.fillRect(x-2,y,4,3);
+    }
+    g.restore();
+  }
   const d = g.getImageData(0, 0, W, H).data, fond = [T.couleur, T.couleur, R.couleur, R.couleur, G.ombre, G.ombre];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (d[i + 3] < 250) { const f = fond[Math.min(5, Math.floor(y / C) * 4 + Math.floor(x / C))]; d[i] = f[0] * 255; d[i + 1] = f[1] * 255; d[i + 2] = f[2] * 255; } }   // jamais de liseré sombre au bord (le noir des pixels vides, mêlé par le lissage)
   const tx = new THREE.DataTexture(new Uint8Array(d.buffer.slice(0)), W, H, THREE.RGBAFormat); tx.generateMipmaps = true; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.magFilter = THREE.LinearFilter; tx.needsUpdate = true; return tx; }
 function vegetationBD(Z) {
+  const presPuys=PARAMS.get("puys")==="1" && PARAMS.get("lisiere")!=="0", tailleLot=presPuys?64:40;
   const V = styleMonde().vegetation; if (!V) return; const lots = new Map(), hh = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
-  const lot = (x, z) => { const c = Math.floor(x / 40) + "," + Math.floor(z / 40); if (!lots.has(c)) lots.set(c, {p: [], c: [], s: [], i: [], n: 0}); return lots.get(c); };
+  const lot = (x, z) => { const c = Math.floor(x / tailleLot) + "," + Math.floor(z / tailleLot); if (!lots.has(c)) lots.set(c, {p: [], c: [], s: [], i: [], n: 0}); return lots.get(c); };
   const poser = (x, z, y, cell, w, ht) => { if (Z.champs(x, z).o < 1.5) return;   /* jamais sous un pont ni sur son tablier (o : le tablier) */ const L = lot(x, z), b = L.n; for (const [u, v] of [[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]]) { L.p.push(x, y, z); L.c.push(u, v, cell); L.s.push(w, ht); } L.i.push(b, b + 1, b + 2, b, b + 2, b + 3); L.n += 4; };
   const herbeLibre = (x, z) => { const D = Z.champs(x, z); return D.e > .9 && (D.w === undefined || D.w > 1.6) && D.c > .7 && D.f > 1.1; };
   const pasDe = (q, v) => { if (typeof q.pas === "number") return q.pas; return q.pas[v.sol === "chaussee" ? v.genre || "principale" : "chemin"] || 0; };
+
   // les touffes : au bord de l'herbe, le long des voies (juste au-delà de l'accotement), et quelques-unes dans le pré
   for (const v of Z.voies) { if (!v.L) continue; const pas = pasDe(V.touffes, v); if (!pas) continue;
-    for (let s = 1; s < v.L - 1; s += 1) for (const sg of [-1, 1]) { if (hh(s * .37 + v.k * 13.1, sg * 7.7) > 1 / pas) continue;
+    for (let s = 1; s < v.L - 1; s += 1) for (const sg of [-1, 1]) { const nappe=presPuys && hh(Math.floor(s/13),sg*7+v.k)>.54;
+      if (hh(s * .37 + v.k * 13.1, sg * 7.7) > (presPuys ? nappe ? .85 : .22 : 1 / pas)) continue;
       const loin = hh(s, v.k + sg * 3) < .25, d0 = (v.l || 3) / 2 + (loin ? 3 + 9 * hh(s + 2, v.k) : .4); let P = null;
       for (let e = 0; e < 2.4; e += .3) { const q = Z.enVoie(v, s, sg * (d0 + e)); if (q && herbeLibre(q.x, q.z)) { P = q; break; } } if (!P) continue;
-      const k = hh(P.x, P.z) < .5 ? 0 : 1, t = .38 + .22 * hh(P.z, P.x); poser(P.x, P.z, Z.sol(P.x, P.z) - .03, k, t * 1.6, t); } }
+      const k = hh(P.x, P.z) < .5 ? 0 : 1, t = .38 + .22 * hh(P.z, P.x);
+      if(nappe) for(let j=0;j<2;j++){
+        const x=P.x+hh(s,j)*2-1,z=P.z+hh(j,s)*2-1;
+        if(herbeLibre(x,z)) poser(x,z,Z.sol(x,z)-.045,j===0?6+k:k,t*1.72,t*(1+.33*hh(x,z)));
+      }
+      poser(P.x, P.z, Z.sol(P.x, P.z) - .03, k, t * 1.6, t); } }
   // le bord de l'eau : des roseaux, des galets par petits tas, posés sur la berge juste au-dessus de l'eau
   for (const v of Z.eaux) for (let s = 0; s < v.L; s += 1) for (const sg of [-1, 1]) { const r = hh(s * .53 + 3, sg * 5.1), c = Z.enEau(v, s);
     if (V.roseaux.pas && r < 1 / V.roseaux.pas) { const u = sg * (c.h + .15 + hh(s, sg) * .5), P = Z.enEau(v, s, u), y = Z.sol(P.x, P.z) - .05, t = 1.2 + .6 * hh(P.z, s); poser(P.x, P.z, y, 2 + (hh(s, 3) < .5 ? 0 : 1), t * .75, t); }

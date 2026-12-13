@@ -260,6 +260,21 @@ function* remplirZonePas() {   // (1/12) par morceaux (un « yield » entre deux
      de campagne en Bulle, sans aires dessinées (le petit col) : des bois et des prés qui alternent (un champ lent, la densité s'étale sur ~15 m à la lisière),
      les vues d'un lacet sur l'autre gardées libres, et un seul chêne repère choisi ici, une fois (aucun calcul par image). ?bois=0 : comme avant */
   const BDV = Z.velo && !Z.aires.length && !Z.rame && typeof ZONE_BD === "function" && ZONE_BD() && PARAMS.get("bois") !== "0";
+  const puys16 = BDV && PARAMS.get("puys")==="1" && PARAMS.get("lisiere")!=="0";
+  // 16E. Préserver les perspectives sur le sommet lorsque la route monte face à lui.
+  // Même grille que les vues sur les lacets, sans coordonnée de placement propre au circuit.
+  const vuePuy = new Set();
+  if(puys16 && PARAMS.get("horizon")!=="0"){
+    const cap=7*Math.PI/180,dx=Math.cos(cap),dz=Math.sin(cap);
+    for(let i=0;i<PISTE.N-8;i+=5){
+      const vx=PISTE.X[i+8]-PISTE.X[i],vz=PISTE.Z[i+8]-PISTE.Z[i];
+      if(PISTE.Y[i+8]<=PISTE.Y[i] || vx*dx+vz*dz<.93*Math.hypot(vx,vz))continue;
+      for(let d=5;d<=65;d+=2) for(let j=-4;j<=4;j+=2){
+        const x=PISTE.X[i]+d*dx-j*dz,z=PISTE.Z[i]+d*dz+j*dx;
+        vuePuy.add(cle(Math.floor(x/4),Math.floor(z/4)));
+      }
+    }
+  }
   const g1 = (P.graine % 97) * 1.37, boisEn = (x, z) => lisse(.45, .57, fbm(x / 62 + g1, z / 62 - g1 * .7));   // 1 : un bois, 0 : un pré
   const VUES_L = new Set(); if (BDV) { const N = PISTE.N, X = PISTE.X, Zz = PISTE.Z, Yy = PISTE.Y;   // les fenêtres de vue : d'un lacet sur l'autre (5 m plus haut ou plus bas, à moins de 110 m), un couloir de 4 m de cases libres
     for (let i = 0; i < N; i += 6) for (let j = i + 60; j < N; j += 6) { if (BOUCLE && N - (j - i) < 60) continue; const dx = X[j] - X[i], dz = Zz[j] - Zz[i], L = Math.hypot(dx, dz); if (L > 110 || L < 20 || Math.abs(Yy[j] - Yy[i]) < 5) continue;
@@ -272,7 +287,7 @@ function* remplirZonePas() {   // (1/12) par morceaux (un « yield » entre deux
       const ouvert = 1 - boisEn(x + 25, z) * .5 - boisEn(x - 25, z) * .5, note = vu * (.6 + .4 * ouvert) + h2(x * .37 + P.graine, z * .51) * 3;
       if (!mieux || note > mieux.note) mieux = {x, z, i, note, vu}; }
     if (mieux && mieux.vu >= 40) { const vrt = P.graine % 3; semer(mieux.x, mieux.z, 7.5); prendre(boite(mieux.x, mieux.z, 0, 9, 9));
-      poser("allier_chene", mieux.x, mieux.z, (P.graine * 2.39) % 6.283, {r: 4, h: [11, 12.5, 10][vrt], decale: [.9, -.7, .5][vrt], repere: true, voir: true, dur: true}); P.chene = mieux; } }
+      poser(puys16 ? "puys_arbre" : "allier_chene", mieux.x, mieux.z, (P.graine * 2.39) % 6.283, {...(puys16 ? {plan:0,essence:0,variante:.71,ech:1.52}:{}),r: 4, h: [11, 12.5, 10][vrt], decale: [.9, -.7, .5][vrt], repere: true, voir: true, dur: true}); P.chene = mieux; } }
   for (let x = Z.xa + 20; x < Z.xb - 20; x += 4.6) for (let z = Z.za + 20; z < Z.zb - 20; z += 4.6) { if (++nPas % 1500 === 0) yield;
     const X = x + tire(-1.9, 1.9), Y = z + tire(-1.9, 1.9), u = R(), v = R(), w = R(), bz = Z.bord(X, Y); if (bz > 6 || dansVue(X, Y) || dansJardin(X, Y)) continue; const d = Math.min(P.distDur(X, Y), bz + Z.MARGE); pres(X, Y); const proche = Math.hypot(X - PISTE.X[Q.i], Y - PISTE.Z[Q.i]);
     // (étape 14) un bois : de vrais troncs près du chemin, des silhouettes loin ; un pré, un verger : presque rien
@@ -281,10 +296,39 @@ function* remplirZonePas() {   // (1/12) par morceaux (un « yield » entre deux
       else if (d > 1.5 && u < .84 && proche > 2.5 && libreA(X, Y, 2) && !boitesPres(X, Y, 1.5)) { semer(X, Y, 2); poser("arbre_bois", X, Y, v * 6.28, {esp: ai.esp, r: .45, couronne: 2.4, ech: .86 + w * .34, dur: d < 6, bois: true, leger: proche > 15}); } continue; }
     let dense = Z.aires.length && proche > 115 ? 0 : d > 24 && proche > 40 ? (NIVEAU.files ? .2 : Z.aires.length ? .5 : .72) : d > 13 ? (proche > 40 ? .3 : .2) : .13;
     if (BDV) { if (proche < 140 && VUES_L.has(cle(Math.floor(X / 4), Math.floor(Y / 4)))) continue; const b = boisEn(X, Y); dense = b * (proche > 40 ? .9 : d > 6 ? .62 : .4) + (1 - b) * .012; }   // (lot 10a) un bois serré, un pré presque nu
+    // Des bosquets aux limites irrégulières. Ne pas consommer le hasard des autres décors.
+    if (puys16) {
+      if(vuePuy.has(cle(Math.floor(X/4),Math.floor(Y/4))))continue;
+      const bande=fbm(X/22+g1,Y/22+8);
+      dense *= .22+.66*lisse(.33,.63,bande);
+    }
     if (d < 2.6 || u > dense || boitesPres(X, Y, 2.1) || chemins(X, Y, 1.2)) continue;
     const loin = proche > 40 && d > 13, r = loin && d > 24 ? 1.9 : 2.5; if (!libreA(X, Y, r) || proche < 4.8) continue; semer(X, Y, r);
+    if (puys16) {
+      const coteau=fbm(X/84+2,Y/84+g1)+.14*(w-.5);
+      const essence=coteau>.585?1:coteau<.37?2:v>.78?3:0;
+      const plan=loin?2:proche>14?1:0;
+      const ech=(.72+.54*w)*(proche<7?.78:1);
+      poser("puys_arbre",X,Y,v*6.28,{r:loin?1.6:.6,couronne:loin?3.7:2.7,dur:d<6&&!loin,
+        masse:loin,dy:loin?-.64:0,ech,plan,essence,variante:v});
+      continue;
+    }
     if (loin) poser(Z.aires.length ? "masse_bois" : "arbre_masse", X, Y, v * 6.28, {r: 1.6, couronne: 2, pres: true, ech: .85 + w * .4, masse: true, dy: -.5}); else poser("arbre_rue", X, Y, v * 6.28, {r: .6, couronne: 2.5, dur: d < 6}); }
   yield;
+  // 16C. Les genêts bas ne ferment pas les vues. Les roches restent sur les talus.
+  if(puys16) {
+    for(let i=3;i<PISTE.N;i+=3) for(const sd of [-1,1]){
+      const u=h2(i+41,sd*13+P.graine),v=h2(i*5,sd*7+P.graine);
+      const x0=PISTE.X[i],z0=PISTE.Z[i];
+      if(u>.10+.49*lisse(.43,.62,fbm(x0/19+sd*6,z0/19)))continue;
+      const e=sd*(PISTE.W[i]+2.4+v*6), x=x0+Math.cos(PISTE.H[i])*e,z=z0+Math.sin(PISTE.H[i])*e;
+      if(Z.bord(x,z)>-3 || P.distDur(x,z)<2 || boitesPres(x,z,1.9) || chemins(x,z,1.6) || !libreA(x,z,1.55) || dansJardin(x,z))continue;
+      const D=Z.champs(x,z);
+      if(D.e<1.9 || D.w<2.1 || D.o<2 || D.c<1.5 || D.f<1.8) continue;
+      semer(x,z,1.55);
+      poser("puys_talus",x,z,v*6.28,{r:1.55,libre:true,roche:Z.sol(x,z)>PISTE.Y[i]+.42 && u<.4,variante:h2(i+2,sd)});
+    }
+  }
   // (étape 14) le sous-bois, seulement le long du chemin : fougères en nappes, jeunes pousses, rochers moussus, un tronc couché de temps en temps
   const PRES = new Set(); if (Z.aires.length) for (let i = 0; i < PISTE.N; i += 4) { const cx = Math.floor(PISTE.X[i] / 16), cz = Math.floor(PISTE.Z[i] / 16); for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) PRES.add(cle(cx + a, cz + c)); }
   if (Z.aires.length) for (let x = Z.xa + 20; x < Z.xb - 20; x += 1.7) for (let z = Z.za + 20; z < Z.zb - 20; z += 1.7) { if (++nPas % 1500 === 0) yield; if (!PRES.has(cle(Math.floor(x / 16), Math.floor(z / 16)))) continue; const u = R(), v = R(), w = R(), X = x + (v - .5) * 1.5, Y = z + (w - .5) * 1.5; if (u > .5) continue; pres(X, Y); const proche = Math.hypot(X - PISTE.X[Q.i], Y - PISTE.Z[Q.i]); if (proche > 15 || proche < 1.7) continue;

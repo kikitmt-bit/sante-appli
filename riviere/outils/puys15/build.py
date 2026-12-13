@@ -14,7 +14,7 @@ libs=''.join(script(lib/(n+'.js')) for n in ('three.min','GLTFLoader','SkeletonU
 libs+='<script>THREE.GLTFLoader.prototype.load=function(url,ok,progress,ko){this.parse(Uint8Array.from(atob("'+base64.b64encode(P('velo/modeles/grimpeur.glb').read_bytes()).decode()+'"),c=>c.charCodeAt(0)).buffer,"",ok,ko)}</script>'
 src=re.sub(r'<script src="https://cdnjs[^>]+></script>',lambda m:libs,src,count=1)
 src=src.replace('function scriptCoureur(src) {','function scriptCoureur(src) { return Promise.resolve();')
-src=src.replace('const PARAMS = new URLSearchParams(location.search);','const PARAMS = new URLSearchParams("diag=1&monde=bd&duo=1&puys=1&cable=0");')
+src=src.replace('const PARAMS = new URLSearchParams(location.search);','const PARAMS = new URLSearchParams("diag=1&monde=bd&duo=1&puys=1&cable=0");if(new URLSearchParams(location.hash.slice(1)).get("bois")==="0")PARAMS.set("lisiere","0");')
 src=src.replace('localStorage','window.__puysStore')
 src=src.replace('<head>',"""<head><script>window.__puysStore={getItem(k){return this[k]??null},setItem(k,v){this[k]=String(v)},removeItem(k){delete this[k]}}</script>""",1)
 src=src.replace('</body>',(here/'bar.html').read_text('utf8')+'</body>')

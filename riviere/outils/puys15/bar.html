@@ -11,11 +11,18 @@ body>:not(#c):not(#visite){visibility:hidden!important;pointer-events:none!impor
 @media(max-width:680px){#visite{padding:6px;font-size:12px}#visite nav{gap:4px;padding:4px}#visite button,#visite select{padding:8px 6px}}
 </style>
 <section id="visite"><header><b>Bulle</b>Le Petit col <output>Préparation du paysage…</output></header>
-<nav hidden><select aria-label="Point de départ"><option value="157">Première montée</option><option value="314">Lacet</option><option value="548">Balcon des Puys</option><option value="775">Sommet</option><option value="985">Descente</option><option value="0">Tour complet</option></select>
-<button id="ami15" aria-pressed="false">Duo</button><button id="roule15">Arrêt</button><button id="vit15">×1</button></nav></section>
+<nav hidden><select aria-label="Point de départ"><option value="157">Première montée</option><option value="314">Lacet</option><option value="548">Balcon des Puys</option><option value="775">Sommet</option><option value="887">Bois en descente</option><option value="1200">Retour en forêt</option><option value="0">Tour complet</option></select>
+<button id="pays16"></button><button id="ami15" aria-pressed="false">Duo</button><button id="roule15">Arrêt</button><button id="vit15">×1</button></nav></section>
 <script>
 addEventListener("load",()=>{
  const el=document.getElementById("visite"),out=el.querySelector("output"),sel=el.querySelector("select"),ami=el.querySelector("#ami15"),roule=el.querySelector("#roule15"),vit=el.querySelector("#vit15");
+ const choix=new URLSearchParams(location.hash.slice(1)), ancien=choix.get("bois")==="0", bascule=el.querySelector("#pays16");
+ sel.value=[...sel.options].some(o=>o.value===choix.get("s"))?choix.get("s"):"887";
+ bascule.textContent=ancien?"Nouveau décor":"Ancien décor";
+ bascule.onclick=()=>{
+   location.hash=new URLSearchParams({bois:ancien?"1":"0",s:sel.value,duo:duo?"1":"0"}).toString();
+   location.reload();
+ };
  let speed=8,pause=false,duo=false;
  function depart(){const s=Number(sel.value);__diag.course(s,LONG-s,pause?0:speed)}
  const timer=setInterval(()=>{
@@ -26,6 +33,7 @@ addEventListener("load",()=>{
    el.querySelector("nav").hidden=false;
    sel.onchange=depart;
    ami.onclick=async()=>{ami.disabled=true;try{const etat=await __diag.duo(!duo,72);duo=etat.actif;ami.setAttribute("aria-pressed",String(duo))}finally{ami.disabled=false}};
+   if(choix.get("duo")==="1") ami.click();
    roule.onclick=()=>{pause=!pause;DIAG.course.v=pause?0:speed;roule.textContent=pause?"Rouler":"Arrêt"};
    vit.onclick=()=>{speed=speed===8?16:8;vit.textContent="×"+speed/8;if(!pause)DIAG.course.v=speed};
    setInterval(()=>{out.textContent=Math.floor(S.s)+" m  ·  "+Math.round(PISTE.PENTE[idx(S.s)]*100)+" %"},250);
