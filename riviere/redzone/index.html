@@ -134,9 +134,11 @@ th.but { animation: but 1.2s ease-out 3; }
 #tab td { background: rgba(255,255,255,.03); text-align: center; vertical-align: middle; }
 #tab td.pl { text-align: left; background: rgba(255,255,255,.05); padding: 0 6px; }
 .pl > div { display: grid; grid-template-columns: 30px 32px 1fr auto; column-gap: 6px; align-items: center; }
+.pl .ava.on::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 11px; height: 11px; border-radius: 50%; background: #2fd36b; box-shadow: 0 0 0 2.5px #10121e; }   /* en ligne sur le site */
+#presence { position: absolute; left: -2000px; top: 0; width: 320px; height: 240px; border: 0; opacity: 0; pointer-events: none; }
 .pl .rk { font: 900 20px var(--disp); text-align: center; color: var(--ink2); white-space: nowrap; }
 .pl .rk.up { color: var(--vert2); } .pl .rk.down { color: var(--rouge2); } .pl .rk.up, .pl .rk.down { font-size: 17px; animation: clign .7s 6; }
-.pl .ava { width: 32px; height: 32px; border-radius: 50%; background: #2a2f4a center / cover no-repeat; display: grid; place-items: center; font: 800 18px var(--disp); }
+.pl .ava { position: relative; width: 32px; height: 32px; border-radius: 50%; background: #2a2f4a center / cover no-repeat; display: grid; place-items: center; font: 800 18px var(--disp); }
 .pl .nm { font: 800 21px/1 var(--disp); white-space: nowrap; } .pl .nm small { font-size: 14px; margin-left: 1px; }
 .pl .pts { font: 800 20px var(--disp); color: #fff; text-align: right; }
 .pl .mv { font: 900 17px var(--disp); text-align: right; }
@@ -580,7 +582,7 @@ const PRONOS = {donnees: null, faux: false};
 async function chargerPronos() {
   try {
     const r = await fetch("/api/redzone", {credentials: "same-origin", cache: "no-store"}), d = await r.json();
-    if (d && d.pronos) { PRONOS.donnees = d; PRONOS.faux = false; if (d.jingle && !JINGLE) { JINGLE = new Audio("data:audio/mpeg;base64," + d.jingle); JINGLE.volume = .8; } majTout(); verifierHits(); return; }
+    if (d && d.pronos) { PRONOS.donnees = d; PRONOS.faux = false; if (d.jingle && !JINGLE) { JINGLE = new Audio("data:audio/mpeg;base64," + d.jingle); JINGLE.volume = .8; } majTout(); verifierHits(); brancherPresence(d.rz_cle); return; }
     etatPronos(d && d.erreur ? "Pronos : " + d.erreur : "Pronos indisponibles");
   } catch (e) { etatPronos("Pronos indisponibles (connexion ?)"); }
 }
@@ -620,6 +622,21 @@ function colonnes() {
   if (avenir.length) { const h = Date.parse(avenir[0].date); return avenir.filter(m => Math.abs(Date.parse(m.date) - h) < 3600e3).slice(0, 9); }
   return finis.slice(0, 9);
 }
+// (13/12) qui est en ligne sur le site (le rond vert, comme sur sa page Live) : sa petite page cachée « rz », ouverte en fond, te compte
+// en ligne et renvoie la liste toutes les 30 s. Sans la clé (REDZONE_KEY du site, recopiée par redzone.py dans tes données privées) : rien.
+const EN_LIGNE = {qui: [], t: 0};
+function brancherPresence(cle) {
+  if (!cle || DEMO || $("presence")) return;
+  const f = document.createElement("iframe"); f.id = "presence"; f.setAttribute("aria-hidden", "true");
+  f.src = "https://badabingnfl.streamlit.app/?embed=true&rz=1&cle=" + encodeURIComponent(cle);
+  document.body.appendChild(f);
+  setInterval(() => { if (EN_LIGNE.t && Date.now() - EN_LIGNE.t > 5 * 60e3) { f.src = f.src; EN_LIGNE.t = Date.now(); } }, 60e3);   // plus de nouvelles depuis 5 min : on la rouvre
+}
+addEventListener("message", e => {
+  if (!/^https:\/\/([a-z0-9-]+\.)*streamlit\.app$/.test(e.origin) || !e.data || !Array.isArray(e.data.rz_online)) return;
+  EN_LIGNE.qui = e.data.rz_online.filter(x => typeof x === "string"); EN_LIGNE.t = Date.now(); majTableau();
+});
+const enLigne = p => Date.now() - EN_LIGNE.t < 90e3 && EN_LIGNE.qui.includes(p);
 function majTableau() {
   const d = PRONOS.donnees, c = calculer(); if (!d || !c || !M.scores) return;   // jamais avant les premiers scores (sinon tout le monde « bougerait » à leur arrivée)
   $("semaine").textContent = (d.semaine || "").replace(/^Week /, "Semaine ") + (PRONOS.faux ? " · pronos d'essai" : "");
@@ -658,7 +675,7 @@ function majTableau() {
     const mv = MOUV[p] && maintenantMs - MOUV[p].t < 20e3 ? MOUV[p] : null;   // un changement de place : la flèche à la place de la médaille, 20 s
     const av = d.avatars && d.avatars[p], coul0 = (d.couleurs && d.couleurs[p]) || "#ffffff", coul = eclaircir(coul0);
     let h = `<tr class="${p === moi ? "moi" : ""}${LIGNE_FLASH[p] > maintenantMs ? " flash" : ""}"><td class="pl"><div><span class="rk${mv ? (mv.d > 0 ? " up" : " down") : ""}">${mv ? (mv.d > 0 ? "▲" : "▼") + Math.abs(mv.d) : med}</span>` +
-      `<span class="ava" style="box-shadow:0 0 0 2px ${esc(coul0)};${av ? `background-image:url('${esc(av)}')` : ""}">${av ? "" : esc(p[0])}</span>` +
+      `<span class="ava${enLigne(p) ? " on" : ""}" style="box-shadow:0 0 0 2px ${esc(coul0)};${av ? `background-image:url('${esc(av)}')` : ""}">${av ? "" : esc(p[0])}</span>` +
       `<span class="nm" style="color:${esc(coul)}">${esc(p.slice(0, 3).toUpperCase())}${d.lanterne.includes(p) ? "<small>\u{1F3EE}</small>" : ""}</span><span class="pts">${nombre(sem[p], 1)}</span></div></td>`;
     for (const m of cols) {
       const x = d.pronos[p] && d.pronos[p][m.id];

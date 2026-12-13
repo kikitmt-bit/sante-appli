@@ -132,12 +132,21 @@ def hits(d, n=8):
     return l[:n]
 
 
+def cle_presence(texte):
+    """(13/12) La clé du mode caché « rz » du site (REDZONE_KEY de son app.py, dépôt privé) : la Red Zone ouvre en fond
+    https://badabingnfl.streamlit.app/?embed=true&rz=1&cle=… pour te montrer « en ligne » et savoir qui l'est. Jamais dans ce dépôt public."""
+    m = re.search(r'^REDZONE_KEY\s*=\s*"([A-Za-z0-9_\-]{16,128})"', texte or "", re.M)
+    return m.group(1) if m else None
+
+
 def jingle(session):
     """(13/12) Le jingle du site au changement de leader (un mp3 de 2 s, en base64 dans son app.py) : pour la Red Zone à vélo, jamais dans ce
     dépôt public ; il voyage dans data/redzone.json (dépôt privé), lu par Kiki seul."""
     r = session.get(f"https://api.github.com/repos/{PRONOS}/contents/app.py", timeout=60, headers={"Accept": "application/vnd.github.raw+json"})
-    m = re.search(r'LEADER_JINGLE_B64 = "([A-Za-z0-9+/=]+)"', r.text) if r.status_code == 200 else None
-    return m.group(1) if m and len(m.group(1)) < 200000 else None
+    if r.status_code != 200:
+        return None, None
+    m = re.search(r'LEADER_JINGLE_B64 = "([A-Za-z0-9+/=]+)"', r.text)
+    return (m.group(1) if m and len(m.group(1)) < 200000 else None), cle_presence(r.text)
 
 
 def main(args):
@@ -157,9 +166,11 @@ def main(args):
             resume["hits"] = hits(d)
         except Exception as e:
             print("alerte hit : rien (" + type(e).__name__ + ")")
-        son = jingle(session)
+        son, cle = jingle(session)
         if son:
             resume["jingle"] = son
+        if cle:
+            resume["rz_cle"] = cle
         texte = json.dumps(resume, ensure_ascii=False, separators=(",", ":"))
         print("Red Zone :", montre.ecrire_github(session, texte, FICHIER, lambda a, b: json.loads(a) == json.loads(b)))
     elif args:
