@@ -221,7 +221,7 @@ public class Lanceur extends Activity {
     @Override protected void onResume() {
         super.onResume(); modeVelo(true, null); majNba();
         if (Serie.actif && android.os.SystemClock.elapsedRealtime() - serieDemandee > 3000) startService(new Intent(this, Serie.class).putExtra(Serie.ACTION, Serie.CACHER));   // la séance continue
-        if (RedZone.actif && android.os.SystemClock.elapsedRealtime() - redZoneDemandee > 3000) startService(new Intent(this, RedZone.class).putExtra(RedZone.ACTION, RedZone.CACHER));   // le menu devant : la Red Zone se cache (la séance continue)
+        if (RedZone.actif && android.os.SystemClock.elapsedRealtime() - redZoneDemandee > 15000) startService(new Intent(this, RedZone.class).putExtra(RedZone.ACTION, RedZone.CACHER));   // le menu devant : la Red Zone se cache (la séance continue)
     }
 
     /* (8/12, Kiki) le résumé de la nuit NBA (NbaNuit) : la tuile est grisée tant que Nocturne n'a pas fini d'analyser la vidéo de la nuit
@@ -255,7 +255,7 @@ public class Lanceur extends Activity {
     }
 
     /* (7/12, Kiki) la Red Zone à vélo : Kodi, et par-dessus la page Red Zone de Pathetico (RedZone.java). Une deuxième fois : elle se remontre. */
-    private long redZoneDemandee;   // le menu repasse un instant devant après un lien : il ne recache pas ce qu'on vient de montrer
+    private static long redZoneDemandee;   // (13/12 : gardé même si Android recrée le menu en passant en écran partagé) le menu repasse un instant devant après un lien : il ne recache pas ce qu'on vient de montrer
     private void redZone(String essai) {
         redZoneDemandee = android.os.SystemClock.elapsedRealtime();
         if (Bandeau.enSeance) { message.setText("Termine la séance vidéo depuis la pastille avant la Red Zone."); return; }
@@ -273,7 +273,7 @@ public class Lanceur extends Activity {
         Intent rz = new Intent(this, RedZone.class).putExtra(RedZone.ACTION, RedZone.MONTRER);
         if (essai != null) rz.putExtra("adresse", essai);
         if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(rz); else startService(rz);
-        try { startActivity(kodi.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (ActivityNotFoundException e) { message.setText("Kodi est indisponible."); }
+        // (13/12) Kodi n'est plus ouvert ici : RedZone le met en écran partagé et au centre (ranger)
     }
 
     void modeVelo(final boolean couper, final Runnable ensuite) {

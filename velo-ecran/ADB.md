@@ -83,6 +83,18 @@ fermer s'il gêne (`am force-stop com.iconsole.tft`).
 
 ## La Red Zone NFL par-dessus Kodi (7/12, Kiki)
 
+**v2 (13/12, Kiki), à la façon du résumé NBA** : Kodi ne passe pas en petite fenêtre, alors `RedZone.ranger` le met en **écran partagé**
+(`am start --windowingMode 3`, relancé s'il était en plein écran) avec un fond noir (`RedZoneFond`, `--windowingMode 4` : sans lui, le Menu
+perso reprend l'écran et replie Kodi sur le bord), puis redimensionne sa moitié (`am stack resize <pile> 360 0 1560 675`, vérifié jusqu'à 8 s).
+La page, par-dessus tout l'écran, laisse ce trou transparent (les touchers y vont à Kodi) : à gauche ta semaine et tes pronos, à droite le
+classement en direct (sons au changement de leader et de ton rang), en bas la bande d'effort (comme le résumé NBA : Tranquille / Normal /
+Costaud, résistance réglée toute seule ; touchdown contre ton prono = « un peu plus dur » 30 s aux couleurs de l'équipe, pour toi = « plus
+doux », field goal 20 s, perdre une place = la chasse 45 s, prendre la tête = 45 s plus doux ; jamais ±20 %) avec un petit cycliste casqué, et le
+multiplex (score, quart, red zone, possession, ton choix souligné, choix des autres). Boutons du lanceur en bas de la colonne de gauche :
+−10 s / +10 s, **Démo** (les vrais matchs et pronos de la semaine, des scores inventés toutes les 6 à 9 s ; rien d'enregistré), l'effort, ■ Fin
+(ferme Kodi et le fond). Piège trouvé : en passant en écran partagé, Android recrée le Menu perso, qui cachait aussitôt la Red Zone
+(`redZoneDemandee` est maintenant `static`, 15 s de garde). Essayé sur le vélo le 13/12 (démo, vraies données, Fin) ; pas encore un vrai dimanche.
+
 - Tuile **Red Zone NFL** du Menu perso (section Vidéo + vélo), ou le lien `pathetico-velo://redzone` : Kodi s'ouvre, et par-dessus,
   en transparence, la page `https://pathetico.pages.dev/redzone/` (`riviere/redzone/index.html`) dans une fenêtre du lanceur qui ne
   prend aucun toucher (`RedZone.java`, autorisation « par-dessus les autres applis »). Seuls trois boutons en bas à droite se
