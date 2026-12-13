@@ -104,7 +104,18 @@ def semaine(d):
     return {"version": 1, "semaine": sem, "playoffs": _playoffs(sem), "joueur": JOUEUR, "joueurs": en_course,
             "motw": None if _playoffs(sem) else (d.get("matchs_de_la_semaine") or {}).get(sem), "motw_mult": mult,
             "playoff_mult": PLAYOFF_MULT, "lanterne_mult": LANTERNE_MULT, "lanterne": lanterne,
-            "avant": {p: avant[p] for p in en_course}, "matchs": matchs, "pronos": choix}
+            "avant": {p: avant[p] for p in en_course}, "matchs": matchs, "pronos": choix,
+            # (13/12) pour le tableau live, comme sur le site : l'avatar et la couleur de chacun (des adresses d'images publiques, aucun secret)
+            "avatars": {p: a for p, a in (d.get("avatars") or {}).items() if p in en_course and isinstance(a, str) and a.startswith("https://")},
+            "couleurs": {p: c for p, c in (d.get("colors") or {}).items() if p in en_course and isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c)}}
+
+
+def jingle(session):
+    """(13/12) Le jingle du site au changement de leader (un mp3 de 2 s, en base64 dans son app.py) : pour la Red Zone à vélo, jamais dans ce
+    dépôt public ; il voyage dans data/redzone.json (dépôt privé), lu par Kiki seul."""
+    r = session.get(f"https://api.github.com/repos/{PRONOS}/contents/app.py", timeout=60, headers={"Accept": "application/vnd.github.raw+json"})
+    m = re.search(r'LEADER_JINGLE_B64 = "([A-Za-z0-9+/=]+)"', r.text) if r.status_code == 200 else None
+    return m.group(1) if m and len(m.group(1)) < 200000 else None
 
 
 def main(args):
@@ -118,7 +129,11 @@ def main(args):
                         headers={"Accept": "application/vnd.github.raw+json"})
         if r.status_code != 200:
             return print(f"pronos NFL : pas d'accès ({r.status_code})")
-        texte = json.dumps(semaine(r.json()), ensure_ascii=False, separators=(",", ":"))
+        resume = semaine(r.json())
+        son = jingle(session)
+        if son:
+            resume["jingle"] = son
+        texte = json.dumps(resume, ensure_ascii=False, separators=(",", ":"))
         print("Red Zone :", montre.ecrire_github(session, texte, FICHIER, lambda a, b: json.loads(a) == json.loads(b)))
     elif args:
         with open(args[0], encoding="utf-8") as f:

@@ -2,120 +2,169 @@
 <html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>Red Zone · Pathetico</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:wght@600;700;800;900&family=Doto:wght@700;900&display=swap">
-<!-- (13/12, Kiki ; v2 de la Red Zone du 7/12) La Red Zone NFL à vélo, à la façon du résumé NBA. Le lanceur de l'écran du vélo (velo-ecran/cast :
-     RedZone.java) met Kodi dans une fenêtre de 1200 × 675 centrée en haut (de 360,0 à 1560,675 en pixels de l'écran, Kodi en écran partagé
-     redimensionné) et pose cette page par-dessus tout l'écran : elle laisse ce trou transparent. Autour : à gauche ta semaine et tes pronos,
-     à droite le classement en direct (son au changement de leader), en bas la bande d'effort (pas de vitesses : la résistance se règle toute
-     seule pour tenir des watts, comme le résumé NBA ; un touchdown contre ton prono = « un peu plus dur » 30 s, pour toi = « plus doux »,
-     perdre une place = la chasse…) avec le petit cycliste casqué, et le multiplex : chaque match, son score, la red zone, ton choix et ceux
-     des autres. La page ne prend aucun toucher (Kodi se commande dans son trou) : les boutons sont ceux du lanceur (RZ.*).
-     Scores : ESPN toutes les 10 s, retardables (−10 s / +10 s) pour coller à l'image ; pronos : /api/redzone (redzone.py).
-     Démo (bouton du lanceur, ou /redzone/?demo=1 sur le PC) : les vrais matchs et les vrais pronos de la semaine, des scores inventés, vite. -->
+<!-- (13/12, Kiki ; v3 de la Red Zone du 7/12, d'après le croquis validé avec lui) La Red Zone NFL à vélo. Le lanceur de l'écran du vélo
+     (velo-ecran/cast : RedZone.java) ouvre Kodi dans une fenêtre de 1200 × 675 (de 360,48 à 1560,723 en pixels de l'écran ; l'image de Kodi,
+     à sa vraie taille, sans étirement) et pose cette page par-dessus tout l'écran : elle laisse ce trou transparent. Autour :
+       - en haut, une barre fine (Red Zone, la semaine, ton rang au général, discret) ; les boutons du lanceur y sont posés, au-dessus de Kodi ;
+       - à gauche, les perfs de la soirée (passes, courses, réceptions, les 3 meilleurs avec leur visage) et les chiffres fous (ESPN, boxscore
+         de chaque match en cours) ; avant le coup d'envoi : tes pronos de la soirée ;
+       - à droite, le fil d'actu : Bluesky (le flux public « NFL+ », @insidenflnews, @nflscorigami) mêlé aux actus d'ESPN et aux points marqués ;
+       - en bas, le tableau live comme la page Live de bada-bing-nfl (une ligne par joueur, une colonne par match commencé, vert ou rouge,
+         flèches des places, possession et red zone, jingle du site au changement de leader) et, dans le dernier quart, l'effort : la résistance
+         se règle toute seule (Tranquille / Normal / Costaud, comme le résumé NBA), un touchdown contre ton prono = « un peu plus dur » 30 s aux
+         couleurs de l'équipe… avec le petit cycliste casqué qui pédale sur un terrain de football.
+     La page ne prend aucun toucher (Kodi se commande dans son trou) : les boutons sont ceux du lanceur (RZ.*).
+     Scores : ESPN toutes les 10 s, retardables (−10 s / +10 s) pour coller à l'image ; pronos : /api/redzone (redzone.py, dépôt privé).
+     Démo (bouton du lanceur, ou /redzone/?demo=1 sur le PC) : les vrais matchs et pronos de la semaine, des scores inventés, vite ; les perfs
+     de dimanche dernier ; le vrai fil d'actu. -->
 <style>
 :root { --k: .5; --night: #05060c; --panel: #0b0d18; --panel2: #111427; --ink: #eef0f7; --ink2: #a3a8c3; --ink3: #5d6280; --line: rgba(255,255,255,.08);
-  --amber: #ffb02e; --vert: #5be38a; --rouge: #ff5a5f; --live: #ff3b4e; --disp: "Barlow Condensed", "Arial Narrow", sans-serif; --body: "Barlow", Arial, sans-serif; --led: "Doto", "Courier New", monospace; }
+  --amber: #ffb02e; --vert: #2fbf62; --vert2: #5be38a; --rouge: #e5484d; --rouge2: #ff6b70; --live: #ff3b4e;
+  --disp: "Barlow Condensed", "Arial Narrow", sans-serif; --body: "Barlow", Arial, sans-serif; --led: "Doto", "Courier New", monospace; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color: var(--ink); font-family: var(--body); }
 #scene { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: scale(var(--k)); transform-origin: 0 0; }
-#trou { position: absolute; left: 360px; top: 0; width: 1200px; height: 675px; box-shadow: 0 0 0 3000px var(--night); display: grid; place-items: center; }
-#trou p { font: 700 30px var(--disp); letter-spacing: .1em; color: var(--ink3); text-transform: uppercase; text-align: center; }
+#trou { position: absolute; left: 360px; top: 48px; width: 1200px; height: 675px; box-shadow: 0 0 0 3000px var(--night); display: grid; place-items: center; }
+#trou p { font: 700 30px var(--disp); letter-spacing: .1em; color: rgba(255,255,255,.55); text-transform: uppercase; text-align: center; }
 body.pc #trou { background: repeating-linear-gradient(90deg, #2c5d2c 0 96px, #336a33 96px 192px); }
-body.pc #trou p { color: rgba(255,255,255,.55); }
-.tuile { position: absolute; background: linear-gradient(180deg, var(--panel2), var(--panel)); padding: 14px 16px;
+.tuile { position: absolute; background: linear-gradient(180deg, var(--panel2), var(--panel)); padding: 12px 14px;
   clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
 .kick { font: 800 19px/1 var(--disp); letter-spacing: .2em; text-transform: uppercase; color: var(--amber); display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .kick::before { content: ""; width: 26px; height: 2px; background: var(--amber); box-shadow: 0 0 8px var(--amber); flex: none; }
 .kick .d { margin-left: auto; color: var(--ink2); letter-spacing: .08em; font-weight: 700; }
-.lg { width: 34px; height: 34px; object-fit: contain; flex: none; }
-.vide { color: var(--ink3); font: 600 22px var(--disp); letter-spacing: .06em; text-align: center; margin-top: 30px; }
-#demoBadge { position: absolute; left: 372px; top: 10px; font: 900 22px var(--disp); letter-spacing: .2em; color: #10121e; background: var(--amber); padding: 4px 12px; display: none; z-index: 3; }
+.vide { color: var(--ink3); font: 600 22px/1.3 var(--disp); letter-spacing: .04em; text-align: center; margin-top: 26px; }
+
+/* la barre du haut (les boutons du lanceur sont posés par-dessus, de 1000 à 1556 px) */
+#barre { position: absolute; left: 0; top: 0; width: 1920px; height: 48px; display: flex; align-items: center; padding: 0 16px; gap: 18px; }
+#barre .titre { font: 900 26px var(--disp); letter-spacing: .14em; color: #fff; display: flex; align-items: center; gap: 10px; }
+#barre .titre i { width: 14px; height: 14px; border-radius: 50%; background: var(--live); box-shadow: 0 0 10px var(--live); }
+#barre .sem { font: 700 20px var(--disp); letter-spacing: .1em; color: var(--ink2); text-transform: uppercase; }
+#demoBadge { font: 900 20px var(--disp); letter-spacing: .2em; color: #10121e; background: var(--amber); padding: 2px 10px; display: none; }
 body.demo #demoBadge { display: block; }
-#decal { position: absolute; left: 1548px; top: 640px; transform: translateX(-100%); font: 700 17px var(--disp); letter-spacing: .08em; color: var(--ink2); background: rgba(5,6,12,.7); padding: 2px 8px; z-index: 3; }
-#decal:empty { display: none; }
+#decal { font: 700 17px var(--disp); letter-spacing: .06em; color: var(--ink2); }
+#general { position: absolute; left: 1570px; width: 340px; top: 0; height: 48px; display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+  font: 700 18px var(--disp); letter-spacing: .06em; color: var(--ink3); white-space: nowrap; }
+#general b { color: var(--ink2); font-weight: 800; }
 
-/* à gauche : ta semaine */
-#moi { left: 10px; top: 10px; width: 340px; height: 520px; display: flex; flex-direction: column; }
-#rang { display: flex; align-items: baseline; gap: 14px; margin: 12px 0 2px; }
-#rang b { font: 900 92px/1 var(--disp); color: #fff; }
-#rang span { font: 700 22px/1.1 var(--disp); color: var(--ink2); letter-spacing: .04em; }
-#rang span em { display: block; font-style: normal; font: 900 30px var(--led); color: var(--amber); }
-#bilan { display: flex; gap: 10px; flex-wrap: wrap; font: 800 20px var(--disp); letter-spacing: .04em; margin: 6px 0 10px; }
-#bilan .ok { color: var(--vert); } #bilan .ko { color: var(--rouge); } #bilan .at { color: var(--ink2); }
-#mesPronos { display: grid; gap: 4px; overflow: hidden; }
-.pr { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 8px; background: rgba(255,255,255,.03); padding: 3px 8px; font: 700 20px var(--disp); }
-.pr small { font: 600 15px var(--disp); color: var(--ink2); letter-spacing: .04em; }
-.pr .s { font: 800 20px var(--disp); }
-.pr.ok { box-shadow: inset 4px 0 0 var(--vert); } .pr.ko { box-shadow: inset 4px 0 0 var(--rouge); opacity: .55; }
-.pr.tete { box-shadow: inset 4px 0 0 var(--vert); background: rgba(91,227,138,.08); } .pr.dos { box-shadow: inset 4px 0 0 var(--rouge); background: rgba(255,90,95,.08); }
+/* à gauche : les perfs de la soirée */
+#perfs { left: 10px; top: 58px; width: 340px; height: 665px; display: flex; flex-direction: column; }
+.cat { font: 800 15px var(--disp); letter-spacing: .18em; text-transform: uppercase; color: var(--ink2); margin: 9px 0 3px; display: flex; justify-content: space-between; }
+.jo { display: grid; grid-template-columns: 44px 1fr auto; column-gap: 9px; align-items: center; height: 46px; padding: 2px 6px 2px 2px; }
+.jo + .jo { border-top: 1px solid var(--line); }
+.tete { width: 42px; height: 42px; border-radius: 50%; background: #1b1f36 center / cover no-repeat; box-shadow: 0 0 0 2px var(--c, #444); position: relative; overflow: visible; }
+.tete img.eq { position: absolute; right: -5px; bottom: -4px; width: 22px; height: 22px; object-fit: contain; filter: drop-shadow(0 0 2px #000); }
+.jo .n { font: 800 21px/1.05 var(--disp); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jo .s { font: 600 15px/1.1 var(--disp); color: var(--ink2); letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jo .v { font: 900 28px/1 var(--disp); text-align: right; } .jo .v small { font-size: .5em; color: var(--ink2); margin-left: 2px; }
+.jo.un .v { color: var(--amber); }
+#fous { margin-top: auto; padding-top: 6px; border-top: 1px solid var(--line); }
+.fou { display: grid; grid-template-columns: 38px 1fr; column-gap: 9px; align-items: center; padding: 3px 0; min-height: 44px; font: 700 18px/1.12 var(--disp); }
+.fou .tete { width: 38px; height: 38px; }
+.fou b { color: var(--amber); font-weight: 900; }
+.pr { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 8px; background: rgba(255,255,255,.03); padding: 5px 8px; margin-top: 5px; font: 700 21px var(--disp); }
+.pr img { width: 34px; height: 34px; object-fit: contain; }
+.pr small { font: 600 16px var(--disp); color: var(--ink2); letter-spacing: .03em; }
 
-/* à droite : le classement en direct */
-#classe { left: 1570px; top: 10px; width: 340px; height: 655px; display: flex; flex-direction: column; }
-#lignes { display: grid; gap: 6px; margin-top: 14px; }
-.li { display: grid; grid-template-columns: 34px 1fr auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; background: rgba(255,255,255,.035); padding: 6px 10px; transition: background .6s; }
-.li .r { grid-row: 1 / 3; font: 900 34px/1 var(--disp); color: var(--ink2); text-align: center; }
-.li .n { font: 800 26px/1.05 var(--disp); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.li .t { font: 900 26px/1 var(--led); text-align: right; }
-.li .m { font: 700 16px var(--disp); color: var(--ink2); letter-spacing: .04em; }
-.li .p { font: 700 16px var(--disp); color: var(--amber); text-align: right; }
-.li.moi { background: rgba(255,176,46,.14); box-shadow: inset 0 0 0 2px var(--amber); }
-.li.chef .r { color: var(--amber); }
-.li .up { color: var(--vert); } .li .down { color: var(--rouge); }
-.li.flash { background: rgba(255,255,255,.22); }
+/* à droite : le fil d'actu */
+#fil { left: 1570px; top: 58px; width: 340px; height: 665px; display: flex; flex-direction: column; }
+#posts { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; overflow: hidden; }
+.po { background: rgba(255,255,255,.035); padding: 9px 10px; flex: none; animation: arrive .6s ease-out; }
+@keyframes arrive { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+.po .h { display: grid; grid-template-columns: 30px 1fr auto; column-gap: 8px; align-items: center; margin-bottom: 5px; }
+.po .av { width: 30px; height: 30px; border-radius: 50%; background: #222 center / cover no-repeat; }
+.po .qui { font: 800 18px/1 var(--disp); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.po .qui small { display: block; font: 600 14px/1.2 var(--disp); color: var(--ink3); letter-spacing: .04em; }
+.po .t { font: 700 15px var(--disp); color: var(--ink3); }
+.po .x { font: 500 17px/1.28 var(--body); color: #dfe2ee; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.po .x b { font-weight: 700; color: #fff; }
+.po .im { margin-top: 7px; width: 100%; height: 160px; background: #111 center / cover no-repeat; border-radius: 4px; }
+.po.espn .qui { color: #ff5a5f; }
+.po.but { box-shadow: inset 4px 0 0 var(--amber); }
 
-/* en bas à gauche : l'effort */
-#effortT { left: 10px; top: 685px; width: 1120px; height: 385px; padding: 12px 16px 0; display: flex; flex-direction: column; }
-#chiffres { display: flex; gap: 26px; align-items: baseline; margin: 8px 0 4px; font: 700 15px var(--disp); letter-spacing: .14em; color: var(--ink2); text-transform: uppercase; }
-#chiffres div { display: flex; flex-direction: column; gap: 2px; }
-#chiffres b { font: 900 34px/1 var(--led); color: #fff; letter-spacing: 0; }
-#chiffres .u { font-size: .42em; color: var(--ink2); margin-left: 3px; font-family: var(--disp); letter-spacing: .06em; }
-#toile { flex: 1; width: 100%; min-height: 0; display: block; }
+/* en bas : le tableau live, comme la page Live du site */
+#live { left: 10px; top: 733px; width: 1430px; height: 337px; padding: 8px 10px; }
+#tab { width: 100%; height: 100%; border-collapse: separate; border-spacing: 3px; table-layout: fixed; }
+#tab th, #tab td { padding: 0; overflow: hidden; }
+#tab col.jc { width: 232px; }
+#tab th { height: 80px; vertical-align: top; background: rgba(255,255,255,.04); position: relative; }
+#tab th.coin { background: none; text-align: left; vertical-align: bottom; font: 800 16px var(--disp); letter-spacing: .16em; color: var(--ink2); text-transform: uppercase; padding: 0 0 6px 6px; }
+.et { font: 700 15px/20px var(--disp); letter-spacing: .04em; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; display: flex; align-items: center; gap: 5px; }
+.et i { width: 8px; height: 8px; border-radius: 50%; background: var(--live); flex: none; animation: clign 1.2s infinite; }
+@keyframes clign { 50% { opacity: .25; } }
+.tl { display: grid; grid-template-columns: 28px 1fr 14px auto; align-items: center; column-gap: 4px; height: 29px; padding: 0 7px 0 5px; }
+.tl img { width: 27px; height: 27px; object-fit: contain; }
+.tl .ab { font: 800 20px var(--disp); }
+.tl .sc { font: 900 25px var(--disp); text-align: right; min-width: 26px; }
+.tl.dim .ab, .tl.dim .sc { color: var(--ink3); }
+.tl .po2 { width: 0; height: 0; border-top: 7px solid transparent; border-bottom: 7px solid transparent; border-left: 11px solid var(--amber); visibility: hidden; justify-self: end; }
+.tl.ballon .po2 { visibility: visible; }
+th.rz { box-shadow: inset 0 0 0 2px var(--live); background: rgba(255,59,78,.14); }
+th.rz .tl.ballon .po2 { border-left-color: var(--live); }
+th.rz .et { color: #fff; } th.rz .et b { background: var(--live); padding: 0 5px; font-weight: 800; letter-spacing: .08em; }
+th.fini { opacity: .6; }
+th.but { animation: but 1.2s ease-out 3; }
+@keyframes but { 0% { background: rgba(255,255,255,.55); } }
+.x2 { color: var(--amber); font-weight: 900; }
+#tab td { background: rgba(255,255,255,.03); text-align: center; vertical-align: middle; }
+#tab td.pl { text-align: left; background: rgba(255,255,255,.05); padding: 0 6px; }
+.pl > div { display: grid; grid-template-columns: 30px 30px 1fr auto 34px; column-gap: 7px; align-items: center; }
+.pl .rk { font: 900 20px var(--disp); text-align: center; color: var(--ink2); }
+.pl .ava { width: 30px; height: 30px; border-radius: 50%; background: #2a2f4a center / cover no-repeat; display: grid; place-items: center; font: 800 18px var(--disp); }
+.pl .nm { font: 800 22px/1 var(--disp); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl .pts { font: 800 20px var(--disp); color: #fff; text-align: right; }
+.pl .mv { font: 900 17px var(--disp); text-align: right; }
+.mv.up { color: var(--vert2); } .mv.down { color: var(--rouge2); }
+tr.moi td.pl { background: rgba(255,176,46,.18); box-shadow: inset 4px 0 0 var(--amber); }
+tr.flash td { animation: flash 1.4s ease-out 2; }
+@keyframes flash { 0% { background: rgba(255,255,255,.4); } }
+td.win { background: rgba(47,191,98,.30) !important; box-shadow: inset 0 -3px 0 var(--vert); }
+td.loss { background: rgba(229,72,77,.26) !important; box-shadow: inset 0 -3px 0 var(--rouge); }
+td.tie { background: rgba(255,176,46,.16) !important; }
+.pk { display: inline-flex; align-items: center; gap: 6px; font: 800 18px var(--disp); }
+.pk img { width: 28px; height: 28px; object-fit: contain; }
+td.loss .pk img { opacity: .75; }
+.lock { color: var(--ink3); font-size: 18px; } .nopick { color: var(--ink3); font: 700 20px var(--disp); }
 
-/* en bas à droite : le multiplex */
-#multi { left: 1140px; top: 685px; width: 770px; height: 385px; display: flex; flex-direction: column; }
-#matchs { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 62px; gap: 6px; margin-top: 10px; }
-.mt { position: relative; background: rgba(255,255,255,.035); padding: 4px 8px; display: grid; grid-template-columns: 26px 1fr auto 1fr 26px; grid-template-rows: 30px 22px; column-gap: 5px; align-items: center; overflow: hidden; }
-.mt img { width: 26px; height: 26px; object-fit: contain; }
-.mt .a { font: 800 21px var(--disp); white-space: nowrap; } .mt .a.d { text-align: right; }
-.mt .sc { font: 900 22px var(--led); white-space: nowrap; text-align: center; }
-.mt .st { grid-column: 1 / -1; font: 700 15px var(--disp); color: var(--ink2); letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; justify-content: space-between; gap: 6px; }
-.mt .a.pick { text-decoration: underline 3px; text-underline-offset: 4px; }
-.mt .a.pick.ok { text-decoration-color: var(--vert); } .mt .a.pick.ko { text-decoration-color: var(--rouge); } .mt .a.pick.eg { text-decoration-color: var(--amber); }
-.mt .ball { color: var(--amber); }
-.mt.rz { background: rgba(255,59,78,.16); box-shadow: inset 0 0 0 2px var(--live); }
-.mt.rz .st b { color: #fff; background: var(--live); padding: 0 6px; font-weight: 800; letter-spacing: .1em; }
-.mt.post { opacity: .55; }
-.mt.but { animation: but 1.2s ease-out 3; }
-@keyframes but { 0% { background: rgba(255,255,255,.5); } 100% { background: rgba(255,255,255,.035); } }
+/* en bas à droite : l'effort */
+#effortT { left: 1450px; top: 733px; width: 460px; height: 337px; padding: 10px 12px 8px; display: flex; flex-direction: column; }
+#vague { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; margin-top: 8px; padding: 6px 10px; min-height: 68px;
+  background: rgba(255,255,255,.04); box-shadow: inset 5px 0 0 var(--vc, var(--ink3)); transition: background .4s; }
+#vague img { width: 54px; height: 54px; object-fit: contain; display: none; }
+#vague.logo img { display: block; }
+#vague .t { font: 900 30px/1 var(--disp); text-transform: uppercase; letter-spacing: .02em; color: var(--vt, #fff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#vague .r { font: 700 17px/1.2 var(--disp); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#toile { flex: 1; width: 100%; min-height: 0; display: block; margin-top: 6px; }
+#chiffres { display: flex; justify-content: space-between; margin-top: 4px; font: 700 13px var(--disp); letter-spacing: .12em; color: var(--ink2); text-transform: uppercase; }
+#chiffres div { display: flex; flex-direction: column; gap: 1px; }
+#chiffres b { font: 900 25px/1 var(--led); color: #fff; letter-spacing: 0; }
+#chiffres .u { font-size: .5em; color: var(--ink2); margin-left: 2px; font-family: var(--disp); }
 </style>
 <body>
 <div id="scene">
-  <div id="trou"><p>Kodi s'ouvre ici…</p></div>
-  <div id="demoBadge">DÉMO</div>
-  <div id="decal"></div>
-  <div class="tuile" id="moi">
-    <div class="kick" id="semTitre">Ta semaine<span class="d"></span></div>
-    <div id="rang"><b>–</b><span>au général<em>–</em></span></div>
-    <div id="bilan"></div>
-    <div id="mesPronos"><div class="vide">Chargement des pronos…</div></div>
+  <div id="trou"></div>
+  <div id="barre"><div class="titre"><i></i>RED ZONE</div><div class="sem" id="semaine"></div><div id="demoBadge">DÉMO</div><div id="decal"></div></div>
+  <div id="general"></div>
+  <div class="tuile" id="perfs">
+    <div class="kick" id="perfsTitre">Perfs de la soirée<span class="d"></span></div>
+    <div id="perfsCorps"><div class="vide">Chargement…</div></div>
+    <div id="fous"></div>
   </div>
-  <div class="tuile" id="classe">
-    <div class="kick">Classement en direct</div>
-    <div id="lignes"></div>
+  <div class="tuile" id="fil">
+    <div class="kick">Le fil<span class="d" id="filEtat"></span></div>
+    <div id="posts"><div class="vide">Chargement des actus…</div></div>
   </div>
+  <div class="tuile" id="live"><table id="tab"></table></div>
   <div class="tuile" id="effortT">
     <div class="kick">L'effort<span class="d" id="effortNom"></span></div>
-    <div id="chiffres">
-      <div>Watts<b><span id="vW">0</span></b></div>
-      <div>Cadence<b><span id="vCad">0</span><span class="u">/min</span></b></div>
-      <div>Cœur<b><span id="vCoeur">--</span></b></div>
-      <div>Temps<b><span id="vTemps">0:00</span></b></div>
-      <div>Distance<b><span id="vDist">0,00</span><span class="u">km</span></b></div>
-    </div>
+    <div id="vague"><img alt=""><div><div class="t">Pédalage normal</div><div class="r"></div></div></div>
     <canvas id="toile"></canvas>
-  </div>
-  <div class="tuile" id="multi">
-    <div class="kick" id="multiTitre">Le multiplex<span class="d"></span></div>
-    <div id="matchs"><div class="vide">Chargement des matchs…</div></div>
+    <div id="chiffres">
+      <div>Watts<b id="vW">0</b></div>
+      <div>Tr/min<b id="vCad">0</b></div>
+      <div>Cœur<b id="vCoeur">--</b></div>
+      <div>Temps<b id="vTemps">0:00</b></div>
+      <div>Km<b id="vDist">0,00</b></div>
+    </div>
   </div>
 </div>
 <script>
@@ -133,20 +182,21 @@ const maintenant = () => Date.now() / 1000;
 function ajuster() { document.documentElement.style.setProperty("--k", Math.min(innerWidth / 1920, innerHeight / 1080)); }
 addEventListener("resize", ajuster); ajuster();
 const LOGO = abbr => "https://a.espncdn.com/i/teamlogos/nfl/500/scoreboard/" + String(abbr || "").toLowerCase() + ".png";
+async function json(url) { const r = await fetch(url, {cache: "no-store"}); if (!r.ok) throw Error(r.status); return r.json(); }
 
-/* ================= les sons (faits par le code, très courts) ================= */
+/* ================= les sons ================= */
 let AC = null;
 function audio() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} if (AC && AC.state === "suspended") AC.resume().catch(() => {}); return AC; }
 function notes(liste, type = "triangle", vol = .18) {
   const a = audio(); if (!a) return; let t = a.currentTime + .02;
   for (const [f, d] of liste) { const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + .05); t += d * .85; }
 }
+let JINGLE = null;   // le jingle du site au changement de leader (data/redzone.json, dépôt privé) ; sinon une petite fanfare
 const SONS = {
-  leader: () => notes([[523, .14], [659, .14], [784, .14], [1047, .4]], "square", .12),           // un nouveau leader
-  monte: () => notes([[660, .12], [880, .3]]),                                                    // tu gagnes une place
-  descend: () => notes([[440, .14], [330, .34]]),                                                 // tu en perds une
-  but: () => notes([[392, .1], [523, .1], [659, .25]], "sawtooth", .07),                          // un point marqué
-  effort: () => notes([[880, .08], [880, .08]], "sine", .14)};                                    // l'effort va changer
+  leader: () => { if (JINGLE) { try { JINGLE.currentTime = 0; const p = JINGLE.play(); if (p) p.catch(() => notes([[523, .14], [659, .14], [784, .14], [1047, .4]], "square", .12)); return; } catch (e) {} } notes([[523, .14], [659, .14], [784, .14], [1047, .4]], "square", .12); },
+  monte: () => notes([[660, .12], [880, .3]]),
+  descend: () => notes([[440, .14], [330, .34]]),
+  but: () => notes([[392, .1], [523, .1], [659, .25]], "sawtooth", .06)};
 
 /* ================= l'effort : réglé tout seul, des vagues douces d'après ce qui t'arrive ================= */
 // Comme le résumé NBA (riviere/nba/) : pas de vitesses, on choisit Tranquille, Normal ou Costaud (bouton du lanceur, gardé) et la résistance se
@@ -155,17 +205,17 @@ const SONS = {
 // Jamais plus de ±20 % ; les vagues se suivent sans s'empiler, jamais plus de 90 s d'attente. Les 2 premières minutes pédalées = l'échauffement.
 const EFFORTS = {tranquille: {w: 85, nom: "Tranquille"}, normal: {w: 115, nom: "Normal"}, costaud: {w: 150, nom: "Costaud"}};
 let EFFORT = EFFORTS[Q.get("effort")] ? Q.get("effort") : EFFORTS[lire("rz_effort", "")] ? lire("rz_effort", "") : "normal";
-const ECHAUFFEMENT = 120, AVANCE = 5;   // une vague commence 5 s après l'action (le temps de la lire)
+const ECHAUFFEMENT = 120, AVANCE = 5;
 const VAGUES = [];   // {t0, t1, f, titre, raison, c (couleur), logo}
 function vague(duree, f, titre, raison, c, logo) {
   const fin = VAGUES.length ? VAGUES[VAGUES.length - 1].t1 : 0, t0 = Math.max(maintenant() + AVANCE, fin);
-  if (t0 > maintenant() + 90) return;   // trop d'attente : on laisse tomber celle-là
+  if (t0 > maintenant() + 90) return;
   VAGUES.push({t0, t1: t0 + duree, f: clamp(f, .8, 1.2), titre, raison, c, logo});
   while (VAGUES.length && VAGUES[0].t1 < maintenant() - 60) VAGUES.shift();
 }
 const vagueA = t => VAGUES.find(v => t >= v.t0 && t < v.t1) || null;
 const echauffement = () => .75 + .25 * clamp(V.actif / ECHAUFFEMENT, 0, 1);
-function choisirEffort(k) { if (!EFFORTS[k]) return; EFFORT = k; ecrire("rz_effort", k); $("effortNom").textContent = "Ton effort : " + EFFORTS[k].nom; }
+function choisirEffort(k) { if (!EFFORTS[k]) return; EFFORT = k; ecrire("rz_effort", k); $("effortNom").textContent = EFFORTS[k].nom; }
 function effortSuivant() { const l = Object.keys(EFFORTS); choisirEffort(l[(l.indexOf(EFFORT) + 1) % l.length]); return EFFORTS[EFFORT].nom; }
 
 /* ================= le vélo : le câble de l'écran du vélo (comme le résumé NBA) ================= */
@@ -236,81 +286,127 @@ function velo(dt) {
 }
 function majVelo() {
   const cad = cadence();
-  $("vTemps").textContent = chrono(V.actif); $("vDist").textContent = nombre(V.s / 1000, 2);
+  $("vTemps").textContent = chrono(V.actif); $("vDist").textContent = nombre(Math.max(0, V.s) / 1000, 2); majVague();
   $("vCad").textContent = Math.round(cad); $("vW").textContent = Math.round(cad > 15 ? V.pw : 0);
   $("vCoeur").textContent = V.coeur > 0 ? V.coeur : "--";
 }
 
-/* ================= la bande d'effort et le petit cycliste ================= */
+/* ================= la tuile de l'effort : la vague en cours, et le petit cycliste qui pédale sur un terrain de football ================= */
 const cv = $("toile"), ctx = cv.getContext("2d");
+function eclaircir(c) {   // une couleur de joueur trop sombre pour le fond de nuit : mélangée de blanc (le pseudo reste lisible)
+  const n = parseInt(String(c).replace("#", ""), 16) || 0, r = n >> 16, g = (n >> 8) & 255, b = n & 255, l = .3 * r + .59 * g + .11 * b;
+  if (l >= 110) return c; const k = (110 - l) / 160 + .25, m = x => Math.round(x + (255 - x) * Math.min(.7, k));
+  return `rgb(${m(r)},${m(g)},${m(b)})`;
+}
 function couleurLisible(c) { if (!c) return "#f3efe6"; const n = parseInt(c.replace("#", ""), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return .3 * r + .59 * g + .11 * b < 70 ? "#f3efe6" : c; }
-function dessinerBande() {
-  const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
-  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-  const t = maintenant(), w = vagueA(t), prochaine = VAGUES.find(v => v.t0 > t), ARRIERE = 30, DEVANT = 90;
-  ctx.clearRect(0, 0, W, H); ctx.textBaseline = "top"; ctx.textAlign = "left";
-  // ce que tu fais maintenant, en grand
-  const titre = w ? w.titre : "Pédalage normal", coul = w ? couleurLisible(w.c) : "#f3efe6";
-  if (w && w.c) { ctx.fillStyle = w.c + "33"; ctx.fillRect(0, 0, W * .62, 108); ctx.fillStyle = w.c; ctx.fillRect(0, 0, 8, 108); }
-  if (w && w.logo) { const im = image(w.logo); if (im.complete && im.naturalWidth) ctx.drawImage(im, 18, 10, 88, 88); }
-  const x0 = w && w.logo ? 120 : 20;
-  ctx.font = "900 48px 'Barlow Condensed'"; ctx.fillStyle = coul; ctx.fillText(titre.toUpperCase(), x0, 6);
-  ctx.font = "800 26px 'Barlow Condensed'"; ctx.fillStyle = "#eef0f7";
-  const vise = Math.round(EFFORTS[EFFORT].w * (w ? w.f : 1) * echauffement());
-  const sous = w ? `${w.raison} · encore ${Math.ceil(w.t1 - t)} s` : V.lance ? `${vise} W visés${V.actif < ECHAUFFEMENT ? " · échauffement" : ""}` : "Pédale pour commencer";
-  ctx.fillText(sous, x0 + 2, 62);
-  // la prochaine, avec son compte à rebours
-  if (prochaine && prochaine.t0 - t < 60) {
-    const s = Math.ceil(prochaine.t0 - t), bx = W - 330;
-    ctx.fillStyle = "#000"; ctx.fillRect(bx, 6, 316, 96); ctx.strokeStyle = "#3a2a10"; ctx.lineWidth = 3; ctx.strokeRect(bx, 6, 316, 96);
-    ctx.font = "900 60px Doto"; ctx.fillStyle = s <= 3 && Math.floor(performance.now() / 250) % 2 ? "#ff3b4e" : "#ffb02e"; ctx.fillText(String(s).padStart(2, "0"), bx + 12, 18);
-    ctx.font = "800 24px 'Barlow Condensed'"; ctx.fillStyle = couleurLisible(prochaine.c); ctx.fillText((prochaine.f > 1 ? "▲ " : "▼ ") + prochaine.titre.toUpperCase(), bx + 104, 20);
-    ctx.font = "700 19px 'Barlow Condensed'"; ctx.fillStyle = "#a3a8c3"; ctx.fillText(prochaine.raison.slice(0, 30), bx + 104, 56);
-  }
-  // la route : plate en pédalage normal, elle monte quand c'est plus dur, descend quand c'est plus doux ; les vagues à venir dessinées dessus
-  const top = 122, bas = H - 10, mid = bas - 46, k = W / (ARRIERE + DEVANT), X = u => (u - t + ARRIERE) * k, xMoi = X(t);
-  const pente = f => -(f - 1) * 260;   // px de montée par 1 de facteur, sur toute la vague
-  const pts = []; let y = mid;
-  for (let u = t - ARRIERE; u <= t + DEVANT; u += 1) { const v = vagueA(u); pts.push([X(u), y]); if (v) y += pente(v.f) / (v.t1 - v.t0); }
-  const yMoi = pts[ARRIERE][1], dec = mid - yMoi; pts.forEach(p => p[1] = clamp(p[1] + dec, top + 70, bas - 6));
-  ctx.beginPath(); ctx.moveTo(0, bas); pts.forEach(p => ctx.lineTo(p[0], p[1])); ctx.lineTo(W, bas); ctx.closePath();
-  ctx.fillStyle = "rgba(124,140,170,.16)"; ctx.fill();
-  for (const v of VAGUES) {   // la route colorée sous chaque vague
-    const a = Math.max(0, Math.floor(v.t0 - (t - ARRIERE))), b = Math.min(pts.length - 1, Math.ceil(v.t1 - (t - ARRIERE))); if (b <= a) continue;
-    ctx.beginPath(); ctx.moveTo(pts[a][0], bas); for (let i = a; i <= b; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.lineTo(pts[b][0], bas); ctx.closePath();
-    ctx.fillStyle = (v.c || (v.f > 1 ? "#ff5a5f" : "#4fd1e8")) + (v.t1 < t ? "22" : "55"); ctx.fill();
-    if (v.t0 > t && pts[a][0] < W - 120) { ctx.font = "800 20px 'Barlow Condensed'"; ctx.fillStyle = couleurLisible(v.c); ctx.fillText((v.f > 1 ? "▲ " : "▼ ") + Math.round(v.t1 - v.t0) + " s", pts[a][0] + 6, pts[a][1] - 34); }
-  }
-  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.strokeStyle = "#f3efe6"; ctx.lineWidth = 4; ctx.stroke();
-  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(0, top, xMoi - 40, bas - top);   // le passé
-  // le cycliste casqué (casque aux couleurs de l'équipe de la vague en cours)
-  const p0 = pts[ARRIERE], p1 = pts[ARRIERE + 2], ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
-  cycliste(xMoi, p0[1], ang, w && w.c ? w.c : "#ffb02e");
-  ctx.textBaseline = "alphabetic";
-}
-function cycliste(x, y, ang, casque) {
-  const R = 22, ph = V.phase, roue = (cx) => { ctx.beginPath(); ctx.arc(cx, -R, R, 0, 7); ctx.stroke(); ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = V.s / R * 1.0 + i * 2.1; ctx.moveTo(cx, -R); ctx.lineTo(cx + Math.cos(a) * R, -R + Math.sin(a) * R); } ctx.stroke(); };
-  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(.8, .8);
-  if (V.v > 4) { ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 3; for (let i = 0; i < 3; i++) { const l = 20 + V.v * 3; ctx.beginPath(); ctx.moveTo(-60 - i * 8, -30 - i * 14); ctx.lineTo(-60 - i * 8 - l, -30 - i * 14); ctx.stroke(); } }
-  ctx.strokeStyle = "#eef0f7"; ctx.lineWidth = 4; roue(-34); roue(34);
-  const ped = [0, -R], sel = [-10, -62], gui = [26, -66];
-  ctx.strokeStyle = "#ffb02e"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-34, -R); ctx.lineTo(ped[0], ped[1]); ctx.lineTo(sel[0], sel[1]); ctx.moveTo(ped[0], ped[1]); ctx.lineTo(gui[0], gui[1] + 8); ctx.lineTo(34, -R); ctx.moveTo(sel[0], sel[1] + 4); ctx.lineTo(gui[0], gui[1] + 8); ctx.stroke();
-  // les jambes sur les pédales
-  const pied = a => [ped[0] + Math.cos(a) * 13, ped[1] + Math.sin(a) * 13], hanche = [sel[0], sel[1] - 6];
-  ctx.strokeStyle = "#d9d2c2"; ctx.lineWidth = 7; ctx.lineCap = "round";
-  for (const a of [ph, ph + Math.PI]) { const p = pied(a), mx = (hanche[0] + p[0]) / 2 + 12, my = (hanche[1] + p[1]) / 2 - 6; ctx.beginPath(); ctx.moveTo(hanche[0], hanche[1]); ctx.lineTo(mx, my); ctx.lineTo(p[0], p[1]); ctx.stroke(); }
-  // le buste (maillot de football américain), le bras, le casque à grille
-  ctx.strokeStyle = casque; ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(hanche[0], hanche[1]); ctx.lineTo(10, -96); ctx.stroke();
-  ctx.strokeStyle = "#d9d2c2"; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(12, -92); ctx.lineTo(gui[0], gui[1] - 2); ctx.stroke();
-  ctx.fillStyle = casque; ctx.beginPath(); ctx.arc(18, -110, 15, Math.PI * .9, Math.PI * 2.25); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = "#eef0f7"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(28, -112); ctx.lineTo(36, -112); ctx.lineTo(36, -100); ctx.lineTo(26, -100); ctx.moveTo(36, -106); ctx.lineTo(28, -106); ctx.stroke();
-  ctx.lineCap = "butt"; ctx.restore();
-}
 const IMAGES = {};
 function image(url) { if (!IMAGES[url]) { const i = new Image(); i.crossOrigin = "anonymous"; i.src = url; IMAGES[url] = i; } return IMAGES[url]; }
+let VAGUE_VUE = "";
+function majVague() {
+  const t = maintenant(), w = vagueA(t), el = $("vague");
+  const vise = Math.round(EFFORTS[EFFORT].w * (w ? w.f : 1) * echauffement());
+  const titre = w ? w.titre : V.lance ? (V.actif < ECHAUFFEMENT ? "Échauffement" : "Pédalage normal") : "Pédale pour commencer";
+  const raison = w ? `${w.raison} · encore ${Math.ceil(w.t1 - t)} s` : V.lance ? `${vise} W visés` : "La résistance se règle toute seule";
+  const cle = titre + raison + (w ? w.logo + w.c : "");
+  if (cle === VAGUE_VUE) return; VAGUE_VUE = cle;
+  el.style.setProperty("--vc", w && w.c ? w.c : "#5d6280"); el.style.setProperty("--vt", w ? couleurLisible(w.c) : "#fff");
+  el.style.background = w && w.c ? w.c + "30" : "";
+  el.classList.toggle("logo", !!(w && w.logo)); if (w && w.logo) el.querySelector("img").src = w.logo;
+  el.querySelector(".t").textContent = titre; el.querySelector(".r").textContent = raison;
+}
+// le dessin : le terrain défile à ta vitesse (lignes des yards, chiffres), il penche quand c'est plus dur ou plus doux ; le cycliste porte un
+// casque de football et un maillot aux couleurs de l'équipe de la vague ; en danseuse quand c'est plus dur, gouttes de sueur, traits de vitesse
+let PENTE = 0, DANSE = 0;
+function dessinerEffort(dt) {
+  const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  const t = maintenant(), w = vagueA(t), f = w ? w.f : 1;
+  PENTE += ((f - 1) * -.55 - PENTE) * clamp(dt * 1.5, 0, 1);   // ~ -6° à +6°
+  DANSE += ((f > 1.05 ? 1 : 0) - DANSE) * clamp(dt * 2, 0, 1);
+  const couleur = w && w.c ? w.c : "#d83a3a", sol = H - 22;
+  // le ciel (un dégradé du soir) et les tribunes au loin
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#0c1230"); g.addColorStop(1, "#1a2350"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const dec = V.s * 6 % 40;
+  ctx.fillStyle = "rgba(255,255,255,.05)"; for (let x = -dec; x < W; x += 40) ctx.fillRect(x, sol - 70, 30, 26);
+  for (const [x, c] of [[W * .2, "#fff7d6"], [W * .8, "#fff7d6"]]) { ctx.fillStyle = c; ctx.globalAlpha = .55; ctx.fillRect(x - 10, 6, 20, 8); ctx.globalAlpha = .07; ctx.beginPath(); ctx.moveTo(x - 10, 14); ctx.lineTo(x - 60, sol); ctx.lineTo(x + 60, sol); ctx.lineTo(x + 10, 14); ctx.fill(); ctx.globalAlpha = 1; }
+  // le terrain, penché
+  ctx.save(); ctx.translate(W * .42, sol); ctx.rotate(PENTE * .2);
+  const yard = 46, off = (V.s * 18) % (yard * 2);
+  for (let x = -W - off; x < W; x += yard) { const k = Math.round((x + off) / yard); ctx.fillStyle = k % 2 ? "#2f7d3a" : "#378a43"; ctx.fillRect(x, 0, yard + 1, 60); }
+  ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 2;
+  for (let x = -W - off; x < W; x += yard) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 60); ctx.stroke(); }
+  ctx.fillStyle = "rgba(255,255,255,.8)"; ctx.font = "800 15px 'Barlow Condensed'"; ctx.textAlign = "center";
+  const base = Math.floor(V.s * 18 / yard);
+  for (let x = -W - off, i = 0; x < W; x += yard, i++) { const n = ((base + i) % 10) * 10; if ((base + i) % 2 === 0) ctx.fillText(String(Math.min(n, 100 - n) || 50).padStart(2, "0"), x + yard / 2, 22); }
+  ctx.fillStyle = "#fff"; ctx.fillRect(-W, -2, W * 2, 3);
+  cycliste(0, -2, couleur);
+  ctx.restore(); ctx.textAlign = "left";
+  // la vague à venir, avec son compte à rebours
+  const p = VAGUES.find(v => v.t0 > t);
+  if (p && p.t0 - t < 60) {
+    const s = Math.ceil(p.t0 - t), bx = W - 150;
+    ctx.fillStyle = "rgba(0,0,0,.65)"; ctx.fillRect(bx, 6, 144, 52);
+    ctx.font = "900 30px Doto"; ctx.fillStyle = s <= 3 && Math.floor(performance.now() / 250) % 2 ? "#ff3b4e" : "#ffb02e"; ctx.fillText(String(s).padStart(2, "0"), bx + 8, 44);
+    ctx.font = "800 17px 'Barlow Condensed'"; ctx.fillStyle = couleurLisible(p.c); ctx.fillText((p.f > 1 ? "▲ plus dur" : "▼ plus doux"), bx + 62, 28);
+    ctx.font = "700 15px 'Barlow Condensed'"; ctx.fillStyle = "#a3a8c3"; ctx.fillText(Math.round(p.t1 - p.t0) + " s", bx + 62, 48);
+  }
+}
+function cycliste(x, y, coul) {
+  const R = 19, ph = V.phase, d = DANSE, roule = V.v > .3;
+  const bal = d * Math.sin(ph) * .06;   // en danseuse, le vélo balance
+  ctx.save(); ctx.translate(x, y); ctx.scale(1.25, 1.25);
+  // ombre
+  ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(0, 1, 46, 4, 0, 0, 7); ctx.fill();
+  // traits de vitesse
+  if (V.v > 5) { ctx.strokeStyle = "rgba(255,255,255,.4)"; ctx.lineWidth = 2; for (let i = 0; i < 4; i++) { const l = 10 + V.v * 2.2, yy = -18 - i * 13, xx = -60 - (i % 2) * 10 - (performance.now() / 6 % 14); ctx.beginPath(); ctx.moveTo(xx, yy); ctx.lineTo(xx - l, yy); ctx.stroke(); } }
+  ctx.rotate(bal);
+  const AR = [-30, -R], AV = [30, -R], PED = [-2, -R + 1], SEL = [-12, -52], CO = [22, -50], GUI = [27, -55];
+  const roue = c => { ctx.fillStyle = "#151515"; ctx.beginPath(); ctx.arc(c[0], c[1], R, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#2a2a2a"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(c[0], c[1], R - 2, 0, 7); ctx.stroke();
+    ctx.strokeStyle = "#c9ccd6"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(c[0], c[1], R - 5, 0, 7); ctx.stroke();
+    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(220,224,235,.75)"; ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const a = V.s / (R / 20) + i * Math.PI / 4; ctx.moveTo(c[0], c[1]); ctx.lineTo(c[0] + Math.cos(a) * (R - 5), c[1] + Math.sin(a) * (R - 5)); } ctx.stroke();
+    ctx.fillStyle = "#e9ecf3"; ctx.beginPath(); ctx.arc(c[0], c[1], 2.2, 0, 7); ctx.fill(); };
+  roue(AR); roue(AV);
+  // le pied et la jambe de derrière, puis le cadre, puis la jambe de devant
+  const hanche = [SEL[0] + 2 + d * 8, SEL[1] - 5 - d * 9], cuisse = 23, tibia = 23;
+  const pied = a => [PED[0] + Math.cos(a) * 9, PED[1] + Math.sin(a) * 9];
+  const jambe = (a, fonce) => { const p = pied(a), dx = p[0] - hanche[0], dy = p[1] - hanche[1], dd = Math.min(Math.hypot(dx, dy), cuisse + tibia - .5);
+    const base = Math.atan2(dy, dx), k = Math.acos(clamp((cuisse * cuisse + dd * dd - tibia * tibia) / (2 * cuisse * dd), -1, 1)), ge = [hanche[0] + Math.cos(base - k) * cuisse, hanche[1] + Math.sin(base - k) * cuisse];
+    ctx.lineCap = "round"; ctx.strokeStyle = fonce ? "#11131c" : "#1d2130"; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(hanche[0], hanche[1]); ctx.lineTo(ge[0], ge[1]); ctx.stroke();
+    ctx.strokeStyle = fonce ? "#c08f6a" : "#e0aa80"; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(ge[0], ge[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
+    ctx.fillStyle = "#f3efe6"; ctx.beginPath(); ctx.ellipse(p[0] + 2, p[1] + 1, 5, 3, 0, 0, 7); ctx.fill(); };
+  jambe(ph + Math.PI, true);
+  ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#ffb02e"; ctx.lineWidth = 3.6; ctx.beginPath();
+  ctx.moveTo(AR[0], AR[1]); ctx.lineTo(PED[0], PED[1]); ctx.lineTo(SEL[0] + 3, SEL[1] + 6); ctx.lineTo(AR[0], AR[1]);
+  ctx.moveTo(SEL[0] + 3, SEL[1] + 6); ctx.lineTo(CO[0], CO[1] + 4); ctx.lineTo(PED[0], PED[1]); ctx.moveTo(CO[0], CO[1]); ctx.lineTo(AV[0], AV[1]); ctx.stroke();
+  ctx.strokeStyle = "#ccd0da"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(CO[0], CO[1]); ctx.lineTo(GUI[0], GUI[1]); ctx.quadraticCurveTo(GUI[0] + 7, GUI[1] + 2, GUI[0] + 4, GUI[1] + 9); ctx.stroke();
+  ctx.fillStyle = "#1c1f2b"; ctx.beginPath(); ctx.ellipse(SEL[0], SEL[1] + 1, 8, 2.6, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#9ea3b2"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(PED[0], PED[1], 5, 0, 7); ctx.stroke();
+  // le buste (maillot de football à l'équipe), penché selon l'effort, le bras, la tête et son casque à grille
+  const epaule = [8 + d * 6, -76 - d * 6 + Math.sin(ph * 2) * .8 * (roule ? 1 : 0)];
+  ctx.strokeStyle = coul; ctx.lineWidth = 15; ctx.beginPath(); ctx.moveTo(hanche[0], hanche[1]); ctx.lineTo(epaule[0], epaule[1]); ctx.stroke();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hanche[0] + 2, hanche[1] - 8); ctx.lineTo(epaule[0] - 1, epaule[1] + 6); ctx.stroke();
+  ctx.fillStyle = "#1d2130"; ctx.beginPath(); ctx.arc(hanche[0], hanche[1], 6.5, 0, 7); ctx.fill();
+  jambe(ph, false);
+  const coude = [(epaule[0] + GUI[0]) / 2 + 2, (epaule[1] + GUI[1]) / 2 + 7];
+  ctx.strokeStyle = coul; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(epaule[0], epaule[1]); ctx.lineTo(coude[0], coude[1]); ctx.stroke();
+  ctx.strokeStyle = "#e0aa80"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(coude[0], coude[1]); ctx.lineTo(GUI[0] + 1, GUI[1] + 1); ctx.stroke();
+  const tete = [epaule[0] + 9, epaule[1] - 12];
+  ctx.fillStyle = "#e0aa80"; ctx.beginPath(); ctx.arc(tete[0] + 2, tete[1] + 3, 7, 0, 7); ctx.fill();
+  ctx.fillStyle = coul; ctx.beginPath(); ctx.arc(tete[0], tete[1], 11, Math.PI * .95, Math.PI * 2.15); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(tete[0], tete[1], 8, Math.PI * 1.15, Math.PI * 1.75); ctx.stroke();
+  ctx.strokeStyle = "#e8e8e8"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(tete[0] + 8, tete[1] - 1); ctx.lineTo(tete[0] + 14, tete[1] - 1); ctx.lineTo(tete[0] + 14, tete[1] + 9); ctx.lineTo(tete[0] + 6, tete[1] + 9);
+  ctx.moveTo(tete[0] + 14, tete[1] + 4); ctx.lineTo(tete[0] + 8, tete[1] + 4); ctx.stroke();
+  // la sueur, quand c'est dur
+  if (d > .5 && roule) { const k = performance.now() / 380 % 1; ctx.fillStyle = "rgba(140,200,255,.85)"; ctx.beginPath(); ctx.arc(tete[0] - 12 - k * 10, tete[1] - 4 + k * 14, 2.2 * (1 - k), 0, 7); ctx.fill(); }
+  ctx.restore(); ctx.lineCap = "butt"; ctx.lineJoin = "miter";
+}
 
 /* ================= les matchs : ESPN, toutes les 10 s, vus après le décalage ================= */
-const ESPN = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard";
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/";
 const M = {releves: [], vu: -1, scores: null, decalage: clamp(+lire("rz_decalage", 0) || 0, 0, 600), dernierEspn: null};
 const equipe = x => ({id: x.team.id, nom: x.team.displayName, court: x.team.shortDisplayName || x.team.name, abbr: x.team.abbreviation, logo: x.team.logo || LOGO(x.team.abbreviation),
   c: x.team.color ? "#" + x.team.color : "#888888", c2: x.team.alternateColor ? "#" + x.team.alternateColor : null, score: +x.score || 0});
@@ -327,7 +423,7 @@ function lireMatchs(j) {
 }
 async function interrogerEspn() {
   if (DEMO) return;
-  try { const j = await (await fetch(ESPN + "?_=" + Math.floor(Date.now() / 10000), {cache: "no-store"})).json();
+  try { const j = await json(ESPN + "scoreboard?_=" + Math.floor(Date.now() / 10000));
     M.dernierEspn = j; M.releves.push({t: Date.now(), matchs: lireMatchs(j)});
     while (M.releves.length > 400) { M.releves.shift(); M.vu--; } }
   catch (e) { }
@@ -337,146 +433,291 @@ function avancerMatchs() {
   while (M.vu + 1 < M.releves.length && M.releves[M.vu + 1].t <= limite) {
     const avant = M.vu >= 0 ? M.releves[M.vu].matchs : null; M.vu++;
     const apres = M.releves[M.vu].matchs; M.scores = apres;
-    if (avant) for (const id in apres) { const a = avant[id], b = apres[id]; if (a) for (const cote of ["dom", "ext"]) marque(b, b[cote], b[cote].score - a[cote].score); }
+    if (avant) for (const id in apres) { const a = avant[id], b = apres[id]; if (a) for (const cote of ["dom", "ext"]) marque(b, b[cote], b[cote].score - a[cote].score, b[cote === "dom" ? "ext" : "dom"]); }
     majTout();
   }
 }
 const DERNIER_TD = {};
-function marque(m, eq, delta) {
+function marque(m, eq, delta, adv) {
   if (delta <= 0) return;
   const cle = m.id + eq.abbr, apresTd = DERNIER_TD[cle] && Date.now() - DERNIER_TD[cle] < 4 * 60e3;
-  const types = delta >= 9 ? ["TD", "FG"] : delta >= 6 ? ["TD"] : delta >= 3 ? ["FG"] : (delta <= 2 && apresTd) ? [] : delta === 2 ? ["SAFETY"] : [];   // 1 ou 2 juste après un touchdown : la transformation
+  const types = delta >= 9 ? ["TD", "FG"] : delta >= 6 ? ["TD"] : delta >= 3 ? ["FG"] : (delta <= 2 && apresTd) ? [] : delta === 2 ? ["SAFETY"] : [];
   for (const type of types) {
     if (type === "TD") DERNIER_TD[cle] = Date.now();
     const pour = pourMoi(m.id, eq.nom), quoi = type === "TD" ? "Touchdown" : type === "FG" ? "Field goal" : "Safety", d = type === "TD" ? 30 : 20;
     const r = quoi + " " + eq.court;
     if (pour === false) vague(d, type === "TD" ? 1.15 : 1.1, "Un peu plus dur", r + " (contre ton prono)", eq.c, eq.logo);
     else if (pour === true) vague(d, type === "TD" ? .85 : .9, "Plus doux", r + " (ton prono !)", eq.c, eq.logo);
-    SONS.but(); flashMatch(m.id);
+    SONS.but(); FLASH[m.id] = performance.now() + 3600;
+    ajouterPost({id: "but-" + m.id + "-" + eq.abbr + "-" + eq.score + "-" + type, t: Date.now(), source: "but", nom: quoi.toUpperCase() + " · " + eq.court, av: eq.logo,
+      texte: `<b>${esc(eq.abbr)} ${eq.score} – ${adv ? adv.score : ""} ${esc(adv ? adv.abbr : "")}</b>${pour === true ? " · ton prono" : pour === false ? " · contre ton prono" : ""}`});
   }
 }
 function pourMoi(id, nom) { const d = PRONOS.donnees, p = d && d.pronos[d.joueur], x = p && p[id]; return x ? x[0] === nom : null; }
-let flashs = {};
-function flashMatch(id) { flashs[id] = performance.now() + 3600; }
+const FLASH = {};
 function decaler(d) { M.decalage = clamp(M.decalage + d, 0, 600); ecrire("rz_decalage", M.decalage); afficherDecalage(); }
-function afficherDecalage() { $("decal").textContent = M.decalage ? "scores d'ESPN retardés de " + M.decalage + " s" : ""; }
+function afficherDecalage() { $("decal").textContent = M.decalage ? "scores retardés de " + M.decalage + " s" : ""; }
 
 /* ================= les pronos : les points de chacun en direct (règles de bada-bing-nfl, voir redzone.py) ================= */
 const PRONOS = {donnees: null, faux: false};
 async function chargerPronos() {
   try {
     const r = await fetch("/api/redzone", {credentials: "same-origin", cache: "no-store"}), d = await r.json();
-    if (d && d.pronos) { PRONOS.donnees = d; PRONOS.faux = false; majTout(); return; }
+    if (d && d.pronos) { PRONOS.donnees = d; PRONOS.faux = false; if (d.jingle && !JINGLE) { JINGLE = new Audio("data:audio/mpeg;base64," + d.jingle); JINGLE.volume = .8; } majTout(); return; }
     etatPronos(d && d.erreur ? "Pronos : " + d.erreur : "Pronos indisponibles");
   } catch (e) { etatPronos("Pronos indisponibles (connexion ?)"); }
 }
-function etatPronos(t) { if (!PRONOS.donnees) $("mesPronos").innerHTML = `<div class="vide">${esc(t)}</div>`; }
-let RANG_DEPART = null, RANG_PREC = null, CHEF_PREC = null;
+function etatPronos(t) { if (!PRONOS.donnees) $("tab").innerHTML = `<tr><td class="vide">${esc(t)}</td></tr>`; }
 function calculer() {
   const d = PRONOS.donnees; if (!d) return null;
-  const S = M.scores || {}, mult = d.playoffs ? d.playoff_mult : 1, points = {}, bilan = {ok: 0, ko: 0, tete: 0, dos: 0, avenir: 0};
+  const S = M.scores || {}, mult = d.playoffs ? d.playoff_mult : 1, sem = {};
   for (const p of d.joueurs) {
     const entrees = Object.entries(d.pronos[p] || {});
     let cible = null;
     if (d.lanterne.includes(p) && entrees.length) cible = entrees.reduce((a, b) => b[1][1] > a[1][1] ? b : a)[0];
     let total = 0;
     for (const [id, [eq, cote]] of entrees) {
-      const m = S[id], etatM = m ? m.etat : "pre"; let gagnant = null;
-      if (m && etatM !== "pre") gagnant = m.dom.score > m.ext.score ? m.dom.nom : m.ext.score > m.dom.score ? m.ext.nom : null;
-      const gagne = gagnant !== null && gagnant === eq;
-      if (gagne) total += cote * (id === d.motw ? d.motw_mult : 1) * (id === cible ? d.lanterne_mult : 1) * mult;
-      if (p === d.joueur) { if (etatM === "pre") bilan.avenir++; else if (etatM === "post") bilan[gagne ? "ok" : "ko"]++; else bilan[gagne ? "tete" : "dos"]++; }
+      const m = S[id]; if (!m || m.etat === "pre") continue;
+      const gagnant = m.dom.score > m.ext.score ? m.dom.nom : m.ext.score > m.dom.score ? m.ext.nom : null;
+      if (gagnant === eq) total += cote * (id === d.motw ? d.motw_mult : 1) * (id === cible ? d.lanterne_mult : 1) * mult;
     }
-    points[p] = total;
+    sem[p] = total;
   }
-  const rang = d.joueurs.map(p => ({p, sem: points[p], tot: (d.avant[p] || 0) + points[p]})).sort((a, b) => b.tot - a.tot);
-  return {rang, bilan};
+  const ordre = [...d.joueurs].sort((a, b) => sem[b] - sem[a] || ((d.avant[b] || 0) - (d.avant[a] || 0)));
+  const rang = {}; ordre.forEach((p, i) => { rang[p] = i > 0 && Math.abs(sem[p] - sem[ordre[i - 1]]) < 1e-9 ? rang[ordre[i - 1]] : i + 1; });
+  const gen = [...d.joueurs].sort((a, b) => ((d.avant[b] || 0) + sem[b]) - ((d.avant[a] || 0) + sem[a]));
+  return {sem, ordre, rang, gen};
 }
-function majTout() { majPronos(); majMatchs(); }
-function majPronos() {
+let RANG_PREC = null, CHEF_PREC = null, MOUV = {}, LIGNE_FLASH = {};
+function majTout() { majTableau(); majPerfs(); }
+
+/* ================= le tableau live : comme la page Live du site ================= */
+function colonnes() {
+  const S = M.scores || {}, d = PRONOS.donnees;
+  let l = Object.values(S);
+  if (d) { const ids = new Set((d.matchs || []).map(m => String(m.id))); const a = l.filter(m => ids.has(String(m.id))); if (a.length) l = a; }
+  const parDate = (a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id));
+  const enCours = l.filter(m => m.etat === "in").sort(parDate), finis = l.filter(m => m.etat === "post").sort(parDate).reverse();
+  if (enCours.length) return [...enCours, ...finis.filter(m => Date.now() - Date.parse(m.date) < 5 * 3600e3)].slice(0, 10);
+  const avenir = l.filter(m => m.etat === "pre").sort(parDate);   // rien de commencé : le prochain créneau (ses matchs ont la même heure)
+  if (avenir.length) { const h = Date.parse(avenir[0].date); return avenir.filter(m => Math.abs(Date.parse(m.date) - h) < 3600e3).slice(0, 10); }
+  return finis.slice(0, 10);
+}
+function majTableau() {
   const d = PRONOS.donnees, c = calculer(); if (!d || !c) return;
-  const {rang, bilan} = c, moi = rang.findIndex(r => r.p === d.joueur);
-  $("semTitre").firstChild.textContent = (d.semaine || "").replace(/^Week /, "Semaine ") + (PRONOS.faux ? " (pronos d'essai)" : "");
-  if (RANG_DEPART === null) RANG_DEPART = Object.fromEntries(rang.map((r, i) => [r.p, i]));
-  // les changements : ton rang, le leader
-  const chef = rang[0].p;
-  if (RANG_PREC !== null && moi >= 0 && moi !== RANG_PREC) {
-    if (moi === 0) { vague(45, .85, "Maillot jaune", "Tu prends la tête du classement !", "#ffb02e", null); SONS.leader(); }
-    else if (moi < RANG_PREC) { vague(20, .9, "Plus doux", `Tu passes ${moi + 1}e !`, "#5be38a", null); SONS.monte(); }
-    else { vague(45, 1.12, "La chasse", `Tu tombes ${moi + 1}e : remonte !`, "#ff5a5f", null); SONS.descend(); }
-  } else if (CHEF_PREC !== null && chef !== CHEF_PREC) SONS.leader();
-  RANG_PREC = moi; CHEF_PREC = chef;
-  $("rang").innerHTML = moi >= 0 ? `<b>${moi + 1}<sup style="font-size:.4em">${moi ? "e" : "er"}</sup></b><span>au général<em>+${nombre(rang[moi].sem, 1)}</em>cette semaine</span>` : "<b>–</b>";
-  $("bilan").innerHTML = `<span class="ok">✓ ${bilan.ok}</span><span class="ko">✗ ${bilan.ko}</span>` + (bilan.tete + bilan.dos ? `<span class="ok">▲ ${bilan.tete} en tête</span><span class="ko">▼ ${bilan.dos} menés</span>` : "") + (bilan.avenir ? `<span class="at">${bilan.avenir} à venir</span>` : "");
-  $("lignes").innerHTML = rang.map((r, i) => {
-    const dep = RANG_DEPART[r.p], mv = dep === undefined || dep === i ? "" : dep > i ? `<span class="up">▲${dep - i}</span>` : `<span class="down">▼${i - dep}</span>`;
-    return `<div class="li${r.p === d.joueur ? " moi" : ""}${i === 0 ? " chef" : ""}"><span class="r">${i ? i + 1 : "♛"}</span><span class="n">${esc(r.p)}</span><span class="t">${nombre(r.tot, 1)}</span><span class="m">${mv} ${i ? "à " + nombre(rang[0].tot - r.tot, 1) : "en tête"}</span><span class="p">+${nombre(r.sem, 1)}</span></div>`;
-  }).join("");
-  // mes pronos : d'abord les matchs en cours, puis à venir, puis finis
-  const S = M.scores || {}, mien = d.pronos[d.joueur] || {}, ordre = {in: 0, pre: 1, post: 2};
-  const liste = (d.matchs || []).map(m => ({m, e: S[m.id], p: mien[m.id]})).filter(x => x.p).sort((a, b) => (ordre[a.e ? a.e.etat : "pre"] - ordre[b.e ? b.e.etat : "pre"]) || String(a.m.date).localeCompare(String(b.m.date)));
-  $("mesPronos").innerHTML = liste.slice(0, 9).map(({m, e, p}) => {
-    const [eq, cote] = p, abbr = eq === m.dom ? m.adom : m.aext, adv = eq === m.dom ? m.aext : m.adom;
-    let cl = "", s = "";
-    if (e && e.etat !== "pre") { const moiS = eq === e.dom.nom ? e.dom.score : e.ext.score, lui = eq === e.dom.nom ? e.ext.score : e.dom.score; s = `${moiS}-${lui}`;
-      cl = e.etat === "post" ? (moiS > lui ? "ok" : "ko") : moiS > lui ? "tete" : moiS < lui ? "dos" : ""; }
-    else s = m.date ? new Date(m.date).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}) : "";
-    return `<div class="pr ${cl}"><img class="lg" src="${LOGO(abbr)}" alt=""><span>${esc(abbr)} <small>contre ${esc(adv)} · ${nombre(cote, 2)}${m.id === d.motw ? " · MOTW" : ""}</small></span><span class="s">${esc(s)}</span></div>`;
-  }).join("") || `<div class="vide">Pas de prono cette semaine</div>`;
+  $("semaine").textContent = (d.semaine || "").replace(/^Week /, "Semaine ") + (PRONOS.faux ? " · pronos d'essai" : "");
+  const {sem, ordre, rang, gen} = c, moi = d.joueur, commence = Object.values(M.scores || {}).some(m => m.etat !== "pre");
+  // les changements de places, le leader (le jingle du site), et les vagues de l'effort quand c'est ta place qui bouge
+  const maintenantMs = Date.now();
+  if (RANG_PREC) for (const p of ordre) if (RANG_PREC[p] && RANG_PREC[p] !== rang[p]) { MOUV[p] = {d: RANG_PREC[p] - rang[p], t: maintenantMs}; LIGNE_FLASH[p] = maintenantMs + 3000; }
+  const hi = Math.max(...ordre.map(p => sem[p])), chefs = ordre.filter(p => hi > 0 && Math.abs(sem[p] - hi) < 1e-9).join("|");
+  if (CHEF_PREC !== null && chefs && chefs !== CHEF_PREC) SONS.leader();
+  if (RANG_PREC && RANG_PREC[moi] && RANG_PREC[moi] !== rang[moi] && commence) {
+    if (rang[moi] === 1 && chefs.split("|").includes(moi)) vague(45, .85, "En tête !", "Tu prends la tête de la semaine", "#ffb02e", null);
+    else if (rang[moi] < RANG_PREC[moi]) { vague(20, .9, "Plus doux", `Tu passes ${rang[moi]}e`, "#2fbf62", null); SONS.monte(); }
+    else { vague(45, 1.12, "La chasse", `Tu tombes ${rang[moi]}e : remonte !`, "#e5484d", null); SONS.descend(); }
+  }
+  RANG_PREC = {...rang}; CHEF_PREC = chefs;
+  const g = gen.indexOf(moi);
+  $("general").innerHTML = g >= 0 ? `Général <b>${g + 1}${g ? "e" : "er"}</b> · ${nombre((d.avant[moi] || 0) + sem[moi], 1)} pts` : "";
+  // l'en-tête : un match par colonne
+  const cols = colonnes(), lo = Math.min(...ordre.map(p => sem[p]));
+  let h = `<colgroup><col class="jc">${cols.map(() => "<col>").join("")}</colgroup><thead><tr><th class="coin">${commence ? "Pts semaine" : "Avant le coup d'envoi"}</th>`;
+  for (const m of cols) {
+    const x2 = m.id === d.motw ? ` <span class="x2">x${nombre(d.motw_mult)}</span>` : "";
+    const et = m.etat === "in" ? (m.rz ? `<b>RED ZONE</b> ${esc(m.dd)}` : `<i></i>${esc(m.detail || "Q" + m.quart + " " + m.horloge)}`) + x2
+      : m.etat === "post" ? "FINAL" + x2 : new Date(m.date).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}) + x2;
+    const gagnant = m.etat !== "pre" ? (m.dom.score > m.ext.score ? "dom" : m.ext.score > m.dom.score ? "ext" : null) : null;
+    const ligne = cote => { const e = m[cote], ballon = m.etat === "in" && m.poss && m.poss === e.id;
+      return `<div class="tl${gagnant && gagnant !== cote ? " dim" : ""}${ballon ? " ballon" : ""}"><img src="${esc(e.logo)}" alt=""><span class="ab">${esc(e.abbr)}</span><span class="po2"></span><span class="sc">${m.etat === "pre" ? "" : e.score}</span></div>`; };
+    const cl = (m.etat === "in" && m.rz ? " rz" : "") + (m.etat === "post" ? " fini" : "") + (FLASH[m.id] > performance.now() ? " but" : "");
+    h += `<th class="${cl}"><div class="et">${et}</div>${ligne("ext")}${ligne("dom")}</th>`;
+  }
+  h += "</tr></thead><tbody>";
+  // une ligne par joueur
+  const tous0 = ordre.every(p => Math.abs(sem[p] - sem[ordre[0]]) < 1e-9);
+  for (const p of ordre) {
+    const r = rang[p], med = tous0 || !commence ? r : r <= 3 ? ["\u{1F947}", "\u{1F948}", "\u{1F949}"][r - 1] : ordre.length > 3 && Math.abs(sem[p] - lo) < 1e-9 ? "\u{1F4A9}" : r;
+    const mv = MOUV[p] && maintenantMs - MOUV[p].t < 3 * 60e3 ? `<b class="mv ${MOUV[p].d > 0 ? "up" : "down"}">${MOUV[p].d > 0 ? "▲" : "▼"}${Math.abs(MOUV[p].d)}</b>` : "";
+    const av = d.avatars && d.avatars[p], coul0 = (d.couleurs && d.couleurs[p]) || "#ffffff", coul = eclaircir(coul0);
+    h += `<tr class="${p === moi ? "moi" : ""}${LIGNE_FLASH[p] > maintenantMs ? " flash" : ""}"><td class="pl"><div><span class="rk">${med}</span>` +
+      `<span class="ava" style="box-shadow:0 0 0 2px ${esc(coul0)};${av ? `background-image:url('${esc(av)}')` : ""}">${av ? "" : esc(p[0])}</span>` +
+      `<span class="nm" style="color:${esc(coul)}">${esc(p)}${d.lanterne.includes(p) ? " \u{1F3EE}" : ""}</span><span class="pts">${nombre(sem[p], 1)}</span><span class="mv ${mv ? "" : ""}">${mv}</span></div></td>`;
+    for (const m of cols) {
+      const x = d.pronos[p] && d.pronos[p][m.id];
+      if (!x) { h += `<td><span class="nopick">–</span></td>`; continue; }
+      const [eq, cote] = x, cote2 = m.dom.nom === eq ? "dom" : m.ext.nom === eq ? "ext" : null, e = cote2 ? m[cote2] : null;
+      if (m.etat === "pre" && p !== moi) { h += `<td><span class="lock">🔒</span></td>`; continue; }
+      let cl = "";
+      if (m.etat !== "pre" && e) { const a = e.score, b = m[cote2 === "dom" ? "ext" : "dom"].score; cl = a > b ? "win" : a < b ? "loss" : m.etat === "post" ? "tie" : ""; }
+      h += `<td class="${cl}"><span class="pk">${e ? `<img src="${esc(e.logo)}" alt="">` : ""}${nombre(cote, 2)}</span></td>`;
+    }
+    h += "</tr>";
+  }
+  $("tab").innerHTML = h + "</tbody>";
 }
 
-/* ================= le multiplex : tous les matchs, la red zone, ton choix et ceux des autres ================= */
-function majMatchs() {
-  const S = M.scores; if (!S) return;
-  const d = PRONOS.donnees, ordre = {in: 0, pre: 1, post: 2};
-  const liste = Object.values(S).sort((a, b) => (ordre[a.etat] - ordre[b.etat]) || (b.rz - a.rz) || String(a.date).localeCompare(String(b.date))).slice(0, 15);
-  const enCours = liste.filter(m => m.etat === "in").length, rz = liste.filter(m => m.rz).length;
-  $("multiTitre").querySelector(".d").textContent = enCours ? `${enCours} en cours${rz ? " · " + rz + " en red zone" : ""}` : "";
-  $("matchs").innerHTML = liste.map(m => {
-    const mien = d && d.pronos[d.joueur] && d.pronos[d.joueur][m.id], choix = mien ? mien[0] : null;
-    let nd = 0, ne = 0; if (d) for (const p of d.joueurs) { const x = d.pronos[p] && d.pronos[p][m.id]; if (x) x[0] === m.dom.nom ? nd++ : ne++; }
-    const cl = eq => { if (choix !== eq.nom) return ""; if (m.etat === "pre") return " pick"; const a = eq.score, b = (eq === m.dom ? m.ext : m.dom).score; return a > b ? " pick ok" : a < b ? " pick ko" : " pick eg"; };
-    const poss = eq => m.poss && m.poss === eq.id ? `<span class="ball">●</span>` : "";
-    const sc = m.etat === "pre" ? "–" : `${m.ext.score}-${m.dom.score}`;
-    const st = m.etat === "pre" ? new Date(m.date).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}) : m.etat === "post" ? "Final" : (m.rz ? "<b>RED ZONE</b> " : "") + `Q${m.quart} ${esc(m.horloge)}${m.dd ? " · " + esc(m.dd) : ""}`;
-    const flash = flashs[m.id] && flashs[m.id] > performance.now() ? " but" : "";
-    return `<div class="mt ${m.etat}${m.rz ? " rz" : ""}${flash}" data-id="${m.id}"><img src="${esc(m.ext.logo)}" alt=""><span class="a${cl(m.ext)}">${poss(m.ext)}${esc(m.ext.abbr)}</span><span class="sc">${sc}</span><span class="a d${cl(m.dom)}">${esc(m.dom.abbr)}${poss(m.dom)}</span><img src="${esc(m.dom.logo)}" alt="">` +
-      `<span class="st"><span>${st}</span><span>${d ? `${ne}–${nd}` : ""}${d && m.id === d.motw ? " · MOTW" : ""}</span></span></div>`;
-  }).join("");
+/* ================= les perfs de la soirée : le boxscore d'ESPN de chaque match commencé ================= */
+// Les 3 meilleurs à la passe, à la course, à la réception (en yards), avec leur visage ; et les chiffres fous de la soirée (un QB à 4 sur 15,
+// 3 interceptions, 150 yards à la réception…). Chaque match en cours est relu toutes les 60 s. Démo : les matchs de dimanche dernier.
+const PERFS = {som: {}, lu: {}, demo: null, enCours: false};
+async function lirePerfs() {
+  if (PERFS.enCours) return; PERFS.enCours = true;
+  try {
+    if (DEMO) {
+      if (!PERFS.demo) {
+        const j = new Date(); j.setDate(j.getDate() - (j.getDay() || 7)); const jour = j.toISOString().slice(0, 10).replace(/-/g, "");
+        const sb = await json(ESPN + "scoreboard?dates=" + jour), som = {};
+        for (const e of (sb.events || []).slice(0, 10)) try { som[e.id] = await json(ESPN + "summary?event=" + e.id); } catch (x) {}
+        PERFS.demo = som;
+      }
+    } else {
+      const ids = colonnes().filter(m => m.etat !== "pre").map(m => m.id);
+      for (const id of ids) {
+        const m = M.scores[id]; if (PERFS.lu[id] && (m.etat === "post" ? PERFS.som[id] : Date.now() - PERFS.lu[id] < 60e3)) continue;
+        PERFS.lu[id] = Date.now();
+        try { const s = await json(ESPN + "summary?event=" + id); PERFS.som[id] = s; butsEspn(s); } catch (x) {}
+      }
+    }
+  } finally { PERFS.enCours = false; }
+  majPerfs();
 }
-setInterval(() => { for (const id in flashs) if (flashs[id] < performance.now()) delete flashs[id]; }, 2000);
+function joueursDe(som) {
+  const l = [];
+  for (const [id, s] of Object.entries(som)) for (const t of ((s.boxscore || {}).players || [])) {
+    const eq = {abbr: t.team.abbreviation, logo: t.team.logo || LOGO(t.team.abbreviation), c: t.team.color ? "#" + t.team.color : "#888"};
+    for (const st of t.statistics || []) for (const a of st.athletes || []) {
+      const v = {}; (st.labels || []).forEach((lab, i) => v[lab] = (a.stats || [])[i]);
+      l.push({cat: st.name, nom: a.athlete.displayName, court: a.athlete.shortName || a.athlete.displayName, tete: (a.athlete.headshot || {}).href || "", eq, v, match: id});
+    }
+  }
+  return l;
+}
+const num = x => parseFloat(String(x || "0").replace(",", ".")) || 0;
+function tete(j, taille) { return `<span class="tete" style="--c:${esc(j.eq.c)};${j.tete ? `background-image:url('${esc(j.tete)}')` : ""}${taille ? `;width:${taille}px;height:${taille}px` : ""}"><img class="eq" src="${esc(j.eq.logo)}" alt=""></span>`; }
+function majPerfs() {
+  const som = DEMO ? PERFS.demo || {} : PERFS.som, l = joueursDe(som);
+  $("perfsTitre").querySelector(".d").textContent = DEMO ? "démo" : "";
+  if (!l.length) {   // avant le coup d'envoi : tes pronos de la soirée
+    const d = PRONOS.donnees, mien = d && d.pronos[d.joueur] || {}, cols = colonnes();
+    const liste = cols.map(m => ({m, x: mien[m.id]})).filter(o => o.x);
+    $("perfsCorps").innerHTML = `<div class="cat">Les stats arrivent au coup d'envoi</div>` + (liste.length ? `<div class="cat" style="margin-top:14px">Tes pronos du créneau</div>` + liste.map(({m, x}) => {
+      const e = m.dom.nom === x[0] ? m.dom : m.ext, a = e === m.dom ? m.ext : m.dom;
+      return `<div class="pr"><img src="${esc(e.logo)}" alt=""><span>${esc(e.abbr)} <small>contre ${esc(a.abbr)}</small></span><span>${nombre(x[1], 2)}</span></div>`; }).join("") : "");
+    $("fous").innerHTML = ""; return;
+  }
+  const top = (cat, cle) => l.filter(j => j.cat === cat).sort((a, b) => num(b.v[cle]) - num(a.v[cle])).slice(0, 3);
+  const bloc = (titre, liste, ligne) => `<div class="cat">${titre}</div>` + liste.map((j, i) => `<div class="jo${i ? "" : " un"}">${tete(j)}<div><div class="n">${esc(j.court)}</div><div class="s">${ligne(j)}</div></div><div class="v">${num(j.v.YDS)}<small>yds</small></div></div>`).join("");
+  const td = j => num(j.v.TD) ? ` · ${num(j.v.TD)} TD` : "";
+  $("perfsCorps").innerHTML =
+    bloc("À la passe", top("passing", "YDS"), j => `${esc(j.v["C/ATT"] || "")}${td(j)}${num(j.v.INT) ? ` · ${num(j.v.INT)} INT` : ""}`) +
+    bloc("À la course", top("rushing", "YDS"), j => `${num(j.v.CAR)} courses · ${esc(j.v.AVG || "")} de moy.${td(j)}`) +
+    bloc("À la réception", top("receiving", "YDS"), j => `${num(j.v.REC)} réceptions${td(j)}${num(j.v.LONG) >= 40 ? ` · long ${num(j.v.LONG)}` : ""}`);
+  $("fous").innerHTML = `<div class="cat" style="margin-top:2px">Les chiffres fous</div>` + (chiffresFous(l).slice(0, 2).map(f => `<div class="fou">${tete(f.j, 38)}<span>${f.t}</span></div>`).join("") || `<div class="s" style="color:var(--ink3);font:600 17px var(--disp)">Rien de fou pour l'instant…</div>`);
+}
+function chiffresFous(l) {   // les stats qui sortent de l'ordinaire, les plus folles d'abord
+  const f = [], n = j => `<b>${esc(j.court)}</b>`;
+  for (const j of l) {
+    const v = j.v;
+    if (j.cat === "passing") {
+      const [c, a] = String(v["C/ATT"] || "0/0").split("/").map(Number);
+      if (a >= 10 && c / a < .45) f.push({j, s: 3 + (.45 - c / a) * 10, t: `${n(j)} : ${c} passes réussies sur ${a}`});
+      if (num(v.INT) >= 2) f.push({j, s: 2 + num(v.INT), t: `${n(j)} : ${num(v.INT)} interceptions`});
+      if (num(v.YDS) >= 330) f.push({j, s: num(v.YDS) / 100, t: `${n(j)} : ${num(v.YDS)} yards à la passe`});
+      if (num(v.TD) >= 4) f.push({j, s: 2 + num(v.TD), t: `${n(j)} : ${num(v.TD)} TD à la passe`});
+      if (num(String(v.SACKS || "0").split("-")[0]) >= 5) f.push({j, s: 4, t: `${n(j)} : sacké ${String(v.SACKS).split("-")[0]} fois`});
+    } else if (j.cat === "rushing") {
+      if (num(v.YDS) >= 130) f.push({j, s: num(v.YDS) / 40, t: `${n(j)} : ${num(v.YDS)} yards à la course`});
+      else if (num(v.CAR) >= 8 && num(v.AVG) >= 7) f.push({j, s: num(v.AVG) / 2, t: `${n(j)} : ${v.AVG} yards par course`});
+      if (num(v.TD) >= 2) f.push({j, s: 2 + num(v.TD), t: `${n(j)} : ${num(v.TD)} TD à la course`});
+      if (num(v.LONG) >= 50) f.push({j, s: num(v.LONG) / 15, t: `${n(j)} : une course de ${num(v.LONG)} yards`});
+    } else if (j.cat === "receiving") {
+      if (num(v.YDS) >= 140) f.push({j, s: num(v.YDS) / 40, t: `${n(j)} : ${num(v.YDS)} yards à la réception`});
+      if (num(v.REC) >= 10) f.push({j, s: num(v.REC) / 3, t: `${n(j)} : ${num(v.REC)} réceptions`});
+      if (num(v.TD) >= 2) f.push({j, s: 2 + num(v.TD), t: `${n(j)} : ${num(v.TD)} TD à la réception`});
+      if (num(v.LONG) >= 60) f.push({j, s: num(v.LONG) / 15, t: `${n(j)} : une réception de ${num(v.LONG)} yards`});
+    } else if (j.cat === "defensive" && num(v.SACKS) >= 2) f.push({j, s: 2 + num(v.SACKS), t: `${n(j)} : ${num(v.SACKS)} sacks`});
+    else if (j.cat === "kicking" && num(v.LONG) >= 55) f.push({j, s: num(v.LONG) / 12, t: `${n(j)} : field goal de ${num(v.LONG)} yards`});
+  }
+  return f.sort((a, b) => b.s - a.s);
+}
+
+/* ================= le fil : Bluesky (gratuit, sans compte) et les actus d'ESPN ================= */
+// Bluesky : le flux public « NFL+ » (journalistes, comptes de fans, vidéos), filtré sur la NFL, en anglais ou en français, sans contenu adulte ;
+// @insidenflnews (les infos) et @nflscorigami (les scores jamais vus). ESPN : les actus (blessures, transferts). Et chaque point marqué.
+// Plus tard, avec Kiki : les comptes à suivre.
+const BSKY = "https://public.api.bsky.app/xrpc/";
+const FLUX = "at://did:plc:hf7ezrajxadu7v3tzcyij424/app.bsky.feed.generator/aaai44jkavvrs", COMPTES = ["insidenflnews.bsky.social", "nflscorigami.bsky.social"];
+const NFL = /\b(NFL|touchdowns?|TDs?|QBs?|quarterback|intercept\w*|fumble\w*|sack\w*|field goal|red ?zone|Week \d+|playoffs?|Super Bowl|49ers|Niners|Bears|Bengals|Bills|Broncos|Browns|Buccaneers|Bucs|Cardinals|Chargers|Chiefs|Colts|Commanders|Cowboys|Dolphins|Eagles|Falcons|Giants|Jaguars|Jags|Jets|Lions|Packers|Panthers|Patriots|Pats|Raiders|Rams|Ravens|Saints|Seahawks|Steelers|Texans|Titans|Vikings|Mahomes|Kelce|Allen|Lamar|Burrow)\b/i;
+const ADULTE = new Set(["porn", "sexual", "nudity", "graphic-media", "gore", "nsfl"]);
+const FIL = new Map();
+function ajouterPost(p) { if (!FIL.has(p.id)) { FIL.set(p.id, p); majFil(); } }
+function imageDe(e) {
+  if (!e) return "";
+  if (e.images && e.images[0]) return e.images[0].thumb;
+  if (e.thumbnail) return e.thumbnail;
+  if (e.external && e.external.thumb) return e.external.thumb;
+  if (e.media) return imageDe(e.media);
+  return "";
+}
+function postBsky(x, filtre) {
+  const p = x.post, r = p.record || {}, txt = r.text || "";
+  if ([...(p.labels || []), ...((p.author || {}).labels || [])].some(l => ADULTE.has(l.val))) return;
+  if (r.langs && !r.langs.some(l => /^(en|fr)/.test(l))) return;
+  if (filtre && !NFL.test(txt + " " + ((((p.embed || {}).external) || {}).title || ""))) return;
+  if (txt.length < 15 && !imageDe(p.embed)) return;
+  ajouterPost({id: p.uri, t: Date.parse(r.createdAt || p.indexedAt) || Date.now(), source: "bsky", nom: p.author.displayName || p.author.handle, qui: "@" + p.author.handle, av: p.author.avatar || "",
+    texte: esc(txt).replace(/\n+/g, " "), im: imageDe(p.embed)});
+}
+async function lireBluesky() {
+  try { const j = await json(BSKY + "app.bsky.feed.getFeed?limit=30&feed=" + encodeURIComponent(FLUX)); (j.feed || []).forEach(x => postBsky(x, true)); } catch (e) {}
+  for (const c of COMPTES) try { const j = await json(BSKY + "app.bsky.feed.getAuthorFeed?filter=posts_no_replies&limit=6&actor=" + c); (j.feed || []).forEach(x => postBsky(x, false)); } catch (e) {}
+}
+async function lireEspnNews() {
+  try { const j = await json(ESPN + "news?limit=12");
+    for (const a of j.articles || []) ajouterPost({id: "espn-" + (a.id || a.headline), t: Date.parse(a.published) || Date.now(), source: "espn", nom: "ESPN", qui: "actu NFL", av: "https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png",
+      texte: `<b>${esc(a.headline)}</b>${a.description ? " " + esc(a.description) : ""}`, im: ((a.images || [])[0] || {}).url || ""}); } catch (e) {}
+}
+function butsEspn(s) { }   // (les points marqués entrent déjà dans le fil par les scores : marque)
+const depuis = t => { const s = (Date.now() - t) / 1000; return s < 90 ? "à l'instant" : s < 3600 ? Math.round(s / 60) + " min" : s < 86400 ? Math.round(s / 3600) + " h" : Math.round(s / 86400) + " j"; };
+let FIL_VU = "";
+function majFil() {
+  const l = [...FIL.values()].sort((a, b) => b.t - a.t).slice(0, 12), cle = l.map(p => p.id).join() + Math.floor(Date.now() / 60e3);
+  if (cle === FIL_VU) return; FIL_VU = cle;
+  while (FIL.size > 300) FIL.delete([...FIL.values()].sort((a, b) => a.t - b.t)[0].id);
+  $("posts").innerHTML = l.map(p => `<div class="po ${p.source}"><div class="h"><span class="av" style="${p.av ? `background-image:url('${esc(p.av)}')` : ""}"></span>` +
+    `<span class="qui">${esc(p.nom)}${p.qui ? `<small>${esc(p.qui)}</small>` : ""}</span><span class="t">${depuis(p.t)}</span></div>` +
+    `<div class="x">${p.texte}</div>${p.im ? `<div class="im" style="background-image:url('${esc(p.im)}')"></div>` : ""}</div>`).join("") || `<div class="vide">Pas d'actu pour l'instant</div>`;
+}
+setInterval(majFil, 30e3);
 
 /* ================= la démo : les vrais matchs et les vrais pronos de la semaine, des scores inventés, vite ================= */
-// Bouton « Démo » du lanceur (RZ.demo) ou ?demo=1. Les matchs viennent du dernier relevé d'ESPN (sinon des pronos), tous en cours ; toutes les
-// 6 à 10 s : une équipe entre en red zone, puis marque (TD, field goal) ou rate. Rien n'est enregistré (ni séance ni rien).
+// Bouton « Démo » du lanceur (RZ.demo) ou ?demo=1. Les matchs viennent du dernier relevé d'ESPN (sinon des pronos), 9 en cours ; toutes les
+// 6 à 9 s : une équipe entre en red zone, puis marque (TD, field goal) ou rate. Les perfs : dimanche dernier. Rien n'est enregistré.
 const DEMO_S = {matchs: null, minuterie: null, horloge: 0};
 function demoDepart() {
   let base = M.dernierEspn ? lireMatchs(M.dernierEspn) : null;
+  const d = PRONOS.donnees;
+  if (d && base) { const ids = new Set((d.matchs || []).map(m => String(m.id))); for (const id in base) if (!ids.has(id)) delete base[id]; }
   if (!base || !Object.keys(base).length) {
-    base = {}; const d = PRONOS.donnees;
+    base = {};
     for (const m of (d && d.matchs) || []) base[m.id] = {id: m.id, date: m.date, dom: {id: m.adom, nom: m.dom, court: m.dom.split(" ").pop(), abbr: m.adom, logo: LOGO(m.adom), c: "#3a6fd8", score: 0},
       ext: {id: m.aext, nom: m.ext, court: m.ext.split(" ").pop(), abbr: m.aext, logo: LOGO(m.aext), c: "#d83a3a", score: 0}};
   }
-  const tous = Object.values(base).filter(m => m.etat !== "post" || true);
-  tous.forEach((m, i) => { m.dom.score = 0; m.ext.score = 0; m.etat = i < 9 ? "in" : "pre"; m.quart = 1; m.horloge = "15:00"; m.rz = false; m.poss = null; m.dd = ""; m.date = m.date || new Date().toISOString(); });
+  Object.values(base).forEach((m, i) => { m.dom.score = 0; m.ext.score = 0; m.etat = i < 9 ? "in" : "pre"; m.quart = 1; m.horloge = "15:00"; m.detail = "Q1 15:00"; m.rz = false; m.poss = null; m.dd = ""; m.date = m.date || new Date().toISOString(); });
   DEMO_S.matchs = base;
   M.releves = [{t: Date.now(), matchs: JSON.parse(JSON.stringify(base))}]; M.vu = -1; M.scores = null;
-  RANG_DEPART = null; RANG_PREC = null; CHEF_PREC = null; VAGUES.length = 0;
+  RANG_PREC = null; CHEF_PREC = null; MOUV = {}; VAGUES.length = 0;
 }
 function demoTic() {
   const l = Object.values(DEMO_S.matchs).filter(m => m.etat === "in"); if (!l.length) return demoDepart();
   DEMO_S.horloge++;
-  for (const m of l) { const s = Math.max(0, 900 - (DEMO_S.horloge * 37 + +m.id % 300) % 900); m.horloge = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); m.quart = Math.min(4, 1 + Math.floor(DEMO_S.horloge / 12)); }
+  for (const m of l) { const s = Math.max(0, 900 - (DEMO_S.horloge * 37 + +m.id % 300) % 900); m.horloge = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); m.quart = Math.min(4, 1 + Math.floor(DEMO_S.horloge / 12)); m.detail = m.horloge + " - " + ["1st", "2nd", "3rd", "4th"][m.quart - 1]; }
   const enRz = l.find(m => m.rz);
-  if (enRz) {   // l'équipe en red zone marque (ou pas)
-    const eq = enRz.poss === enRz.dom.id ? enRz.dom : enRz.ext, r = Math.random();
-    if (r < .6) eq.score += 7; else if (r < .9) eq.score += 3;
-    enRz.rz = false; enRz.poss = null; enRz.dd = "";
-  } else {
-    const m = l[Math.floor(Math.random() * l.length)], eq = Math.random() < .5 ? m.dom : m.ext;
-    m.rz = true; m.poss = eq.id; m.dd = ["1st & 10", "2nd & 6", "3rd & 3", "1st & Goal"][Math.floor(Math.random() * 4)] + " at " + (Math.random() < .5 ? "" : "") + Math.ceil(Math.random() * 19);
-  }
-  if (DEMO_S.horloge % 14 === 13) { const m = l[0]; m.etat = "post"; const p = Object.values(DEMO_S.matchs).find(x => x.etat === "pre"); if (p) { p.etat = "in"; } }
+  if (enRz) { const eq = enRz.poss === enRz.dom.id ? enRz.dom : enRz.ext, r = Math.random(); if (r < .6) eq.score += 7; else if (r < .9) eq.score += 3; enRz.rz = false; enRz.poss = null; enRz.dd = ""; }
+  else { const m = l[Math.floor(Math.random() * l.length)], eq = Math.random() < .5 ? m.dom : m.ext; m.rz = true; m.poss = eq.id; m.dd = ["1st & 10", "2nd & 6", "3rd & 3", "1st & Goal"][Math.floor(Math.random() * 4)]; }
+  for (const m of l) if (!m.rz && Math.random() < .5) m.poss = Math.random() < .5 ? m.dom.id : m.ext.id;
+  if (DEMO_S.horloge % 14 === 13) { const m = l[0]; m.etat = "post"; m.poss = null; const p = Object.values(DEMO_S.matchs).find(x => x.etat === "pre"); if (p) p.etat = "in"; }
   M.releves.push({t: Date.now(), matchs: JSON.parse(JSON.stringify(DEMO_S.matchs))});
 }
 async function demo(oui) {
@@ -484,9 +725,10 @@ async function demo(oui) {
   clearInterval(DEMO_S.minuterie);
   if (DEMO) {
     if (!PRONOS.donnees) { await chargerPronos(); if (!PRONOS.donnees) { PRONOS.donnees = fauxPronos(); PRONOS.faux = true; } }
-    if (!M.dernierEspn) try { M.dernierEspn = await (await fetch(ESPN, {cache: "no-store"})).json(); } catch (e) {}
+    if (!M.dernierEspn) try { M.dernierEspn = await json(ESPN + "scoreboard"); } catch (e) {}
     demoDepart(); demoTic(); DEMO_S.minuterie = setInterval(demoTic, 6000 + Math.random() * 3000);
-  } else { M.releves = []; M.vu = -1; M.scores = null; RANG_DEPART = null; RANG_PREC = null; CHEF_PREC = null; VAGUES.length = 0; interrogerEspn(); }
+  } else { M.releves = []; M.vu = -1; M.scores = null; RANG_PREC = null; CHEF_PREC = null; MOUV = {}; VAGUES.length = 0; interrogerEspn(); }
+  lirePerfs();
   return DEMO ? "Démo" : "Direct";
 }
 function fauxPronos() {   // sans connexion : des pronos inventés sur les matchs d'ESPN
@@ -528,14 +770,17 @@ window.RZ = {decaler, finir, demo, effort: effortSuivant, rapport: () => {}};   
 let tPrec = performance.now(), tick = 0;
 function boucle(ici) {
   const dt = Math.min(.25, (ici - tPrec) / 1000); tPrec = ici;
-  velo(dt); avancerMatchs(); dessinerBande();
+  velo(dt); avancerMatchs(); dessinerEffort(dt);
   if ((tick += dt) > .25) { tick = 0; majVelo(); }
   requestAnimationFrame(boucle);
 }
-$("trou").innerHTML = ANDROID ? "" : "<p>Ici, Kodi<br>(la Red Zone)</p>";   // sur le vélo, le trou reste vide : Kodi est dessous
+$("trou").innerHTML = ANDROID ? "" : "<p>Ici, Kodi<br>(la Red Zone, 1200 × 675)</p>";   // sur le vélo, le trou reste vide : Kodi est dessous
 choisirEffort(EFFORT); afficherDecalage(); brancherCable();
 chargerPronos().then(() => { if (DEMO) demo(true); });
 interrogerEspn(); setInterval(interrogerEspn, 10000); setInterval(() => { if (!DEMO || !PRONOS.faux) chargerPronos(); }, 5 * 60e3);
+setInterval(lirePerfs, 15000); setTimeout(lirePerfs, 3000);
+lireBluesky(); lireEspnNews(); setInterval(lireBluesky, 90e3); setInterval(lireEspnNews, 180e3);
+setInterval(() => { if (Object.keys(FLASH).length) majTableau(); }, 1200);
 requestAnimationFrame(boucle);
 </script>
 </body></html>

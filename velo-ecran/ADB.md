@@ -95,6 +95,18 @@ multiplex (score, quart, red zone, possession, ton choix souligné, choix des au
 (ferme Kodi et le fond). Piège trouvé : en passant en écran partagé, Android recrée le Menu perso, qui cachait aussitôt la Red Zone
 (`redZoneDemandee` est maintenant `static`, 15 s de garde). Essayé sur le vélo le 13/12 (démo, vraies données, Fin) ; pas encore un vrai dimanche.
 
+**v3 (13/12 après-midi, d'après le croquis validé par Kiki)** : Kodi était **étiré** : il choisit la taille de son image une fois, au
+démarrage, d'après sa fenêtre (950 × 1032 en écran partagé), puis Android l'étirait dans le cadre redimensionné. Maintenant `ranger` met
+d'abord un fond noir (`RedZoneFond`) en haut de l'écran partagé et un autre (`RedZoneCote`) en bas, redimensionne la place du haut, puis
+seulement ouvre Kodi dedans : son image naît à 1200 × 675 (Kodi garde 48 px pour la barre d'état : fenêtre de 360,0 à 1560,723, image de
+48 à 723 ; vérifié par `dumpsys SurfaceFlinger`, couche « SurfaceView - org.xbmc.kodi » : activeBuffer = taille de la couche).
+Écran : barre du haut (les boutons du lanceur sur une ligne, x 1000 à 1556), à gauche les perfs de la soirée (ESPN `summary?event=`,
+boxscore : 3 meilleurs à la passe, à la course, à la réception avec leur visage, et les chiffres fous ; avant le coup d'envoi : tes pronos),
+à droite le fil (Bluesky sans compte : flux public « NFL+ » filtré sur la NFL, @insidenflnews, @nflscorigami ; actus d'ESPN ; chaque point
+marqué), en bas le tableau live comme la page Live du site (avatars et couleurs, médailles et 💩, flèches des places, possession, red zone,
+le jingle du site au changement de leader : `redzone.py` le recopie de bada-bing-nfl dans data/redzone.json, jamais dans ce dépôt) et
+l'effort (le cycliste casqué sur un terrain de football). Essayé sur le vélo le 13/12 en démo.
+
 - Tuile **Red Zone NFL** du Menu perso (section Vidéo + vélo), ou le lien `pathetico-velo://redzone` : Kodi s'ouvre, et par-dessus,
   en transparence, la page `https://pathetico.pages.dev/redzone/` (`riviere/redzone/index.html`) dans une fenêtre du lanceur qui ne
   prend aucun toucher (`RedZone.java`, autorisation « par-dessus les autres applis »). Seuls trois boutons en bas à droite se

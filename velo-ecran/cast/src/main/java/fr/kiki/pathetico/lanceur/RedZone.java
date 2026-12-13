@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.os.*;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -31,7 +32,7 @@ import android.widget.Toast;
    À la fin, Kodi et le fond sont fermés. */
 public class RedZone extends Service {
     static final String KODI = "org.xbmc.kodi";
-    static final String[] FENETRE = {"360", "0", "1560", "675"};
+    static final String[] FENETRE = {"360", "0", "1560", "723"};   // Kodi garde 48 px en haut (la barre d'état) : son image fait 1200 × 675, de 48 à 723
     private final java.util.concurrent.atomic.AtomicBoolean rangement = new java.util.concurrent.atomic.AtomicBoolean();
     static final String ADRESSE = "https://pathetico.pages.dev/redzone/";
     static final String ACTION = "action", CACHER = "cacher", MONTRER = "montrer";
@@ -77,20 +78,18 @@ public class RedZone extends Service {
         });
         posPage = new WindowManager.LayoutParams(-1, -1, type, 0, PixelFormat.TRANSLUCENT);
         drapeauxPage(false);
-        // les boutons : en bas de la colonne de gauche de la page (de 10 à 350 px, de 540 à 670 px), deux rangées
-        boutons = new LinearLayout(this); boutons.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout r1 = new LinearLayout(this), r2 = new LinearLayout(this);
-        r1.addView(bouton("−10 s", 0xff34434f, () -> js("RZ.decaler(-10)")));
-        r1.addView(bouton("+10 s", 0xff34434f, () -> js("RZ.decaler(10)")));
+        // (13/12, v3) les boutons : sur une ligne, dans la barre du haut de la page, au-dessus de Kodi (de 1000 à 1556 px, de 4 à 44 px)
+        boutons = new LinearLayout(this); boutons.setOrientation(LinearLayout.HORIZONTAL);
+        boutons.addView(bouton("−10 s", 0xff34434f, () -> js("RZ.decaler(-10)")));
+        boutons.addView(bouton("+10 s", 0xff34434f, () -> js("RZ.decaler(10)")));
         Button demo = bouton("Démo", 0xff7a5a12, null); demo.setOnClickListener(v -> jsTexte("RZ.demo()", t -> demo.setText("Démo".equals(t) ? "Direct" : "Démo")));
-        r1.addView(demo);
+        boutons.addView(demo);
         Button effort = bouton("Normal", 0xff34434f, null); effort.setOnClickListener(v -> jsTexte("RZ.effort()", t -> effort.setText(t)));
-        r2.addView(effort);
-        fin = bouton("■ Fin", 0xffD83830, this::demanderFin); r2.addView(fin);
-        boutons.addView(r1); boutons.addView(r2);
-        posBoutons = new WindowManager.LayoutParams(330, -2, type,
+        boutons.addView(effort);
+        fin = bouton("■ Fin", 0xffD83830, this::demanderFin); boutons.addView(fin);
+        posBoutons = new WindowManager.LayoutParams(556, 40, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
-        posBoutons.gravity = Gravity.LEFT | Gravity.TOP; posBoutons.x = 15; posBoutons.y = 545;
+        posBoutons.gravity = Gravity.LEFT | Gravity.TOP; posBoutons.x = 1000; posBoutons.y = 4;
         ui.postDelayed(() -> jsTexte("RZ.effort() && RZ.effort() && RZ.effort()", t -> effort.setText(t)), 2500);   // trois fois = un tour : le nom de l'effort gardé
         try { wm.addView(page, posPage); wm.addView(boutons, posBoutons); }
         catch (RuntimeException e) {
@@ -112,21 +111,34 @@ public class RedZone extends Service {
     private void ranger() {
         if (!rangement.compareAndSet(false, true)) return;
         try {
-            Pip.Tache k = Pip.premiere(KODI + "/");
-            if (k != null && k.bornes.startsWith("[0,0][1920,1080]")) { Pip.racine("am", "force-stop", KODI); k = null; SystemClock.sleep(800); }   // ouvert en plein écran : on le relance en écran partagé
-            if (k == null) { Pip.racine("am", "start", "--windowingMode", "3", "-n", KODI + "/" + KODI + ".Main"); SystemClock.sleep(3000); }
-            Pip.racine("am", "start", "--windowingMode", "4", "-n", getPackageName() + "/" + RedZoneFond.class.getName());
             String voulu = "[" + FENETRE[0] + "," + FENETRE[1] + "][" + FENETRE[2] + "," + FENETRE[3] + "]";
+            Pip.Tache k = Pip.premiere(KODI + "/");
+            if (k != null && k.bornes.startsWith(voulu)) return;   // déjà en place (la page remontrée)
+            // Kodi choisit la taille de son image une fois, au démarrage, d'après sa fenêtre : redimensionné ensuite, il est étiré. Il faut donc
+            // que sa place soit déjà à 1200 × 675 quand il démarre : un fond noir la prend d'abord (écran partagé, en haut), puis Kodi s'y ouvre.
+            if (k != null) { Pip.racine("am", "force-stop", KODI); SystemClock.sleep(800); }
+            Pip.racine("am", "start", "--windowingMode", "3", "-n", getPackageName() + "/" + RedZoneFond.class.getName());
+            SystemClock.sleep(1200);
+            Pip.racine("am", "start", "--windowingMode", "4", "-n", getPackageName() + "/" + RedZoneCote.class.getName());
+            boolean place = false;
+            for (int essai = 0; essai < 12 && !place; essai++) {
+                SystemClock.sleep(500);
+                Pip.Tache f = Pip.premiere(getPackageName() + "/" + RedZoneFond.class.getName());
+                if (f == null) continue;
+                if (f.bornes.startsWith(voulu)) { place = true; break; }
+                try { Pip.racine("am", "stack", "resize", "" + f.pile, FENETRE[0], FENETRE[1], FENETRE[2], FENETRE[3]); } catch (Exception e) { android.util.Log.w("RedZone", "resize : " + e.getMessage()); }
+            }
+            Pip.racine("am", "start", "--windowingMode", "3", "-n", KODI + "/" + KODI + ".Main");
             int bons = 0;
-            for (int essai = 0; essai < 16 && bons < 3; essai++) {
+            for (int essai = 0; essai < 16 && bons < 2; essai++) {   // au cas où Kodi ne serait pas allé dans la bonne pile : on le range quand même
                 SystemClock.sleep(500);
                 k = Pip.premiere(KODI + "/");
                 if (k == null) continue;
                 if (k.bornes.startsWith(voulu)) { bons++; continue; }
                 bons = 0;
-                try { Pip.racine("am", "stack", "resize", "" + k.pile, FENETRE[0], FENETRE[1], FENETRE[2], FENETRE[3]); } catch (Exception e) { android.util.Log.w("RedZone", "resize : " + e.getMessage()); }
+                try { Pip.racine("am", "stack", "resize", "" + k.pile, FENETRE[0], FENETRE[1], FENETRE[2], FENETRE[3]); } catch (Exception e) {}
             }
-            if (bons < 3) ui.post(() -> Toast.makeText(this, "Kodi n'a pas pu se mettre au centre.", Toast.LENGTH_LONG).show());
+            if (bons < 2) ui.post(() -> Toast.makeText(this, "Kodi n'a pas pu se mettre au centre.", Toast.LENGTH_LONG).show());
         } catch (Exception e) {
             android.util.Log.w("RedZone", "ranger : " + e.getMessage());
             ui.post(() -> Toast.makeText(this, "Kodi n'a pas pu s'ouvrir au centre.", Toast.LENGTH_LONG).show());
@@ -135,7 +147,7 @@ public class RedZone extends Service {
 
     /** À la fin : le fond noir et Kodi fermés (l'écran partagé s'en va avec eux). */
     private static void defaire() {
-        for (Pip.Tache t : Pip.taches()) if (t.haut.startsWith(KODI + "/") || t.haut.contains("RedZoneFond")) try { Pip.racine("am", "stack", "remove", "" + t.pile); } catch (Exception e) {}
+        for (Pip.Tache t : Pip.taches()) if (t.haut.startsWith(KODI + "/") || (t.haut.contains("RedZoneFond") || t.haut.contains("RedZoneCote"))) try { Pip.racine("am", "stack", "remove", "" + t.pile); } catch (Exception e) {}
     }
 
     private void drapeauxPage(boolean touchable) {
@@ -186,10 +198,10 @@ public class RedZone extends Service {
     private static String sansGuillemets(String v) { return v == null || v.equals("null") ? "" : v.replaceAll("^\"|\"$", ""); }
 
     private Button bouton(String texte, int couleur, Runnable action) {
-        Button b = new Button(this); b.setText(texte); b.setAllCaps(false); b.setTextSize(15); b.setTextColor(Color.WHITE);
+        Button b = new Button(this); b.setText(texte); b.setAllCaps(false); b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 22); b.setTextColor(Color.WHITE);
         GradientDrawable f = new GradientDrawable(); f.setColor(couleur); f.setCornerRadius(dp(9)); b.setBackground(f);
         b.setPadding(dp(4), 0, dp(4), 0); b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(0); b.setMinimumHeight(0);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, 58, 1f); p.setMargins(3, 3, 3, 3); b.setLayoutParams(p);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, 40, 1f); p.setMargins(3, 0, 3, 0); b.setLayoutParams(p);
         if (action != null) b.setOnClickListener(v -> action.run());
         return b;
     }
