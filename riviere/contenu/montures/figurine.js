@@ -131,10 +131,19 @@ function poserCoureur(t, dt, S, e) {
   // (lot 2c) le virage qui arrive (8 à 20 m devant) : s'il demande de pencher bien plus qu'à présent, les doigts vont aux freins ; les cahots du sol
   let proche = 0; if (e.roule && v > 6) for (const d of [8, 14, 20]) proche = Math.max(proche, Math.atan(v * v * Math.abs(PISTE.COURB[idx(S.s + d)] || 0) / 9.8) * 1.5);
   const J = coureurSuitTes(dt, S, e, v, pente);
-  E.detail(camera.position.distanceTo(g.position) > 30 ? 2 : camera.position.distanceTo(g.position) > 12 ? 1 : 0);   // (lot 2d) toi : presque toujours tout
+  // L'anticipation influe seulement sur la pose, jamais sur le freinage ou le câble.
+  const routeBulle = typeof ACCUEIL_BULLE!=="undefined" && ACCUEIL_BULLE;
+  let regardCourbe=0;
+  if(routeBulle && e.roule && v>2){
+    const avant=idx(S.s+_cl(v*1.25,4,16));
+    // Le cap de piste croît vers la droite, la rotation autour de Y vers la gauche.
+    regardCourbe=_cl(-(PISTE.COURB[avant]||0)*v*1.25,-.32,.32);
+  }
+  const dist2=camera.position.distanceToSquared(g.position);
+  E.detail(dist2>900 ? 2 : dist2>144 ? 1 : 0);   // (lot 2d) toi : presque toujours tout
   const visite = typeof DIAG !== 'undefined' && DIAG && DIAG.course && PARAMS.get('puys') === '1' && PARAMS.get('monde') === 'bd';
   const rpm = visite ? (DIAG.course.v > 0 ? Math.min(98, 68 + 2 * DIAG.course.v) : 0) : Math.max(8, VELO.cadence || 0);
-  E.poser(dt, {cadence: e.roule && !e.libre ? rpm : 0, vitesse: e.roule ? Math.max(.5, e.v) : 0, pente, danse: J.danse, effort: J.effort, sprint: J.sprint,
+  E.poser(dt, {cadence: e.roule && !e.libre ? rpm : 0, vitesse: e.roule ? Math.max(.5, e.v) : 0, pente, routeBulle, regardCourbe, danse: J.danse, effort: J.effort, sprint: J.sprint,
     braquet: J.braquet, nBraquets: J.n, fete: J.fete, salut: J.salut, regard: J.regard,
     virage: e.roule ? -VELO.incl : 0, virageProche: proche - Math.abs(VELO.incl) * .5, choc: VELO.choc || 0, cahots: sf === "paves" ? .6 : sf === "terre" ? .45 : .08});
   g.updateMatrixWorld(true);

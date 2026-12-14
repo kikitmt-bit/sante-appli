@@ -460,6 +460,14 @@ window.Coureur = (function () {
       let veut = sprint ? "bas" : arret || danse ? "cocottes" : (libre && vitesse > 9) || vitesse > 13.5 || (pente < -.03 && vitesse > 9) ? "bas" : pente > .045 ? "haut" : "cocottes";
       if (frein > .3 && veut === "haut") veut = "cocottes";
       if (GV && GV.mains) veut = GV.mains;
+      if(o.routeBulle){
+        // Une demande différente repart de zéro pour éviter une prise fugitive au sommet.
+        if(this.ciblePrise!==veut){this.ciblePrise=veut;this.priseT=0}
+        this.vueCourbe=lisser(this.vueCourbe||0,o.regardCourbe||0,dt,.32);
+        const descente=Math.min(1,Math.max(0,(-pente-.018)*23))*Math.min(1,Math.max(0,(vitesse-6)/5));
+        const montee=Math.min(1,Math.max(0,(pente-.02)*20));
+        this.appuiRoute=lisser(this.appuiRoute||0,arret||danse?0:.066*descente*(1-frein)-.034*montee,dt,.72);
+      }
       if (veut !== this.prise) { this.priseT += dt; if (this.priseT > 1.2 || arret || (GV && GV.mains)) { this.prise = veut; this.priseT = 0; } } else this.priseT = 0;
       const mains = o.mains || this.prise;
       s.frein = lisser(s.frein, frein, dt, .25);
@@ -568,6 +576,7 @@ window.Coureur = (function () {
       let lean = 0;
       for (const e in poidsH) if (poidsH[e] > .001) for (const m of MAINS) if (s[m] > .001) lean += poidsH[e] * s[m] * penche(e, m);
       lean /= (s.cocottes + s.haut + s.bas);
+      if(o.routeBulle && !GV)lean+=this.appuiRoute*(1-s.pied)*(1-s.danse);
       lean += (.1 * fat + .12 * s.sprint) * (1 - s.pied);   // (lot 2d) fatigué, il se tasse ; au sprint, il plonge sur le guidon
       if (GV && GV.redresse) lean *= 1 - GV.redresse * ent(this.geste.t / .8) * ent((GV.duree - this.geste.t) / .8);
       placer(hanches);
@@ -587,7 +596,11 @@ window.Coureur = (function () {
       // la tête : relevée vers la route, l'horizon gardé dans les virages ; de temps en temps un coup d'œil derrière l'épaule gauche
       tournerMonde(os.neck_01, cote, -lean * .38); tournerMonde(os.head, cote, -lean * .42 + .04 + .06 * s.effort + .025 * ef * Math.sin(2 * this.angle) + .2 * fat - .06 * s.sprint);   // (lot 2d) fatigué, la tête tombe   // (lot 2c) la tête marque chaque coup de pédale quand ça force
       tournerMonde(os.head, devant, s.incline * .35 - .05 * s.danse * Math.sin(this.angle));
-      if (!arret && this.t > this.prochainRegard && this.regardT < 0) this.regardT = 0;
+      if(o.routeBulle && !GV && this.regardT<0){
+        tournerMonde(os.neck_01,haut,this.vueCourbe*.38);
+        tournerMonde(os.head,haut,this.vueCourbe*.62);
+      }
+      if (!arret && (!o.routeBulle || (Math.abs(this.vueCourbe)<.055 && s.frein<.15)) && this.t > this.prochainRegard && this.regardT < 0) this.regardT = 0;
       if (this.regardT >= 0) { this.regardT += dt; const r = ent(this.regardT / .45) * ent((1.7 - this.regardT) / .45) * this.regardSg;
         tournerMonde(os.spine_03, haut, .25 * r); tournerMonde(os.neck_01, haut, .45 * r); tournerMonde(os.head, haut, .35 * r);
         if (this.regardT > 1.7) { this.regardT = -1; this.regardSg = 1; this.prochainRegard = this.t + 9 + hasard() * 16; } }

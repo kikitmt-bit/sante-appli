@@ -324,7 +324,7 @@ function feuillagePuys(F,o){
  if(e===1){
   // Une peau continue, sans cônes emboîtés. Deux niveaux de rameaux et une flèche.
   const n=p?7:10,etages=3,hauteur=8.35+2.35*v,rayon=2.63+.54*Math.sin(10*v);
-  const axe=h=>[(v-.5)*h*.086,h,.17*Math.sin(h*.4+v)];
+  const axe=h=>[(v-.5)*h*.104,h,.22*Math.sin(h*.4+v)];
   let prev;
   function couronne(y,r,phase,decoupe,ombre){
     const pts=[];
@@ -345,9 +345,14 @@ function feuillagePuys(F,o){
     prev=pts
   }
   for(let j=0;j<etages;j++){
-    const y=1.64+v*.49+j*(hauteur-5.22)/(etages-1),r=rayon*(1-.5*j/(etages-1)),phase=.31*j;
+    const y=1.52+v*.49+j*(hauteur-4.81)/(etages-1),r=rayon*(1-.54*j/(etages-1))*(1+.09*Math.sin(j*4+v*16)),phase=.24*j;
+    // Rameaux décalés en hauteur, sans ajouter un étage complet.
+    if(!p){
+      const a=v*tau+j*2.39,x=Math.cos(a)*r*.86,z=Math.sin(a)*r*.86;
+      masse(x,y+.27,z,r*.42,.61,r*.44,5,a);
+    }
     couronne(y,r,phase,1,true);
-    if(j+1<etages)couronne(y+1.26,r*.68,phase+.1,.33,false)
+    if(j+1<etages)couronne(y+1.26,r*.61,phase+.1,.33,false)
   }
   for(let i=0;i<n;i++){
     const u=prev[i],w=prev[(i+1)%n],l=u[2]+w[2]-.63*(u[0]+w[0])>-.54;

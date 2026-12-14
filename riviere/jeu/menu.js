@@ -190,7 +190,7 @@ function ouvrirMenu() {
   const bulle = ACCUEIL_BULLE, liste = bulle ? [] : circuitsDuMenu();
   el.classList.toggle("bulle", bulle);
   MENU.sur = 0; MENU.jet = 0;
-  el.innerHTML = `<header class="m-tete"><div class="m-nom">${bulle ? "Bulle · 19K" : "Pathetico"}</div>
+  el.innerHTML = `<header class="m-tete"><div class="m-nom">${bulle ? "Bulle · 19LM" : "Pathetico"}</div>
       ${bulle ? "" : `<nav class="m-machines"${choisie ? "" : " hidden"}>${MACHINES_MENU.map(([k, t, ic]) => `<button class="m-machine${choisie && k === MACHINE_NOM ? " on" : ""}" data-machine="${k}"><i>${ic}</i><b>${t}</b></button>`).join("")}</nav>`}
       ${menuPersoVelo ? `<a class="m-menu-perso" href="intent://menu#Intent;scheme=pathetico-velo;package=com.boqun.aircast;end">← Menu perso</a>` : boutonPlein("m-rond")}<button class="m-rond" id="mRegl" title="Réglages">⚙${bulle ? " Options" : ""}</button></header>
     ${!choisie ? `<div class="m-accueil"><h1>Quelle machine aujourd'hui ?</h1><div class="m-grandes">${MACHINES_MENU.map(([k, t, ic, s]) => `<button class="m-machine grande" data-machine="${k}"><i>${ic}</i><b>${t}</b><small>${s}</small></button>`).join("")}</div>

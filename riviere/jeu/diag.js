@@ -149,6 +149,10 @@ if (DIAG && PARAMS.get("duo") === "1" && PARAMS.get("monde") === "bd" && PARAMS.
       g.position.copy(COUREUR.g.position);
       g.rotation.copy(COUREUR.g.rotation);
       g.translateX(1.10);
+      // Prototype du compagnon, réservé au banc et opt-in. Même voie, pas de dépassement.
+      const vivant=PARAMS.get("compagnon")==="1" && DIAG.course.v>0;
+      const relief=PISTE.PENTE[idx(etat.s)]||0;
+      if(vivant)g.translateZ(.64*Math.sin(etat.s*.046)+.19*Math.sin(etat.s*.13));
       g.visible = true;
       if (essai && typeof hauteur === "function") {
         const y = hauteur(g.position.x,g.position.z);
@@ -156,8 +160,8 @@ if (DIAG && PARAMS.get("duo") === "1" && PARAMS.get("monde") === "bd" && PARAMS.
         if (typeof DA_CEL!=="undefined" && DA_CEL && PARAMS.get("tache")!=="0" && PARAMS.get("tache_duo")!=="0")
           tacheCoureur(g,ombrePartenaire);
       }
-      e.poser(dt, {cadence: DIAG.course.v > 0 ? cadence : 0, vitesse: DIAG.course.v, pente: PISTE.PENTE[idx(etat.s)] || 0,
-        virage: -VELO.incl || 0, effort: .5, braquet: 7, nBraquets: 15});
+      e.poser(dt, {cadence: DIAG.course.v > 0 ? (vivant ? Math.max(0,cadence+4*Math.sin(etat.s*.07)-relief*65) : cadence) : 0, vitesse: DIAG.course.v, pente: PISTE.PENTE[idx(etat.s)] || 0,
+        virage: -VELO.incl || 0, effort: vivant?Math.max(.18,Math.min(.94,.48+relief*6)):.5, routeBulle:vivant, braquet: 7, nBraquets: 15});
       g.updateMatrixWorld(true);
       poses++;
       return retour;

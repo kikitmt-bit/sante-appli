@@ -278,16 +278,79 @@ function lavoir(){
 function piece(t){section(t,()=>local(0,0,-10,0,()=>({
  'Café':cafe,'Clocher':clocher,'Chêne':()=>arbre(0,0,7),'Tracteur':tracteur,'Fontaine':fontaine,'Lavoir':lavoir
 }[t]||(()=>maison(t)))()))}
+// Pré d'élevage adossé à la ferme. Zéro nouvel objet Three.js dans la boucle de rendu.
+function murBasalte(a,b,z){
+ const n=Math.ceil((b-a)/1.07),pas=(b-a)/n;
+ box((a+b)/2,.26,z,b-a,.65,.46,'#49464a');
+ for(let i=0;i<n;i++){
+  const x=a+(i+.5)*pas,h=.09+.07*(1+Math.sin(i*17+a));
+  box(x,.57+h*.5,z,pas-.014,h,.52,['#77716b','#656364','#827869','#66646a'][i%4]);
+  for(let j=0;j<2;j++){
+   const l=x-pas*.45+j*.24,r=Math.min(b-.02,l+pas*.72+.1*Math.sin(i*15+j)),y=.065+.26*j;
+   quad([l,y,z+.238],[r,y+.02,z+.238],[r-.06,y+.22,z+.238],[l+.04,y+.21,z+.238],['#645f5d','#59555a','#78716b'][(i+2*j)%3])
+  }
+ }
+}
+function salers(x,z,cap,broute,k){
+ local(x,0,z,cap,()=>{
+  const robe=k?'#984527':'#863a26',ombre='#572d23',museau='#c38d74',corne='#ffe4b9';
+  forme(icos,0,1.02,0,1.13,.61,.58,robe);
+  for(const a of [-1,1])for(const s of [-1,1]){
+   const u=a*.63+s*.07;
+   box(u,.5,s*.265,.17,.97,.16,ombre);box(u,.094,s*.265,.2,.19,.19,'#342c29')
+  }
+  forme(icos,.82,broute?.77:1.16,0,.49,.5,.42,robe,0,broute?-.58:.25);
+  local(1.16,broute?.46:1.34,0,0,()=>{
+   forme(icos,0,0,0,.34,.38,.32,robe);
+   forme(icos,broute?.12:.29,-.23,0,.23,.17,.215,museau);
+   for(const s of [-1,1]){
+    box(.16,.047,.236*s,.084,.085,.064,'#221d1b');
+    box(-.12,.08,.32*s,.14,.12,.23,ombre);
+    box(-.04,.24,.346*s,.084,.088,.36,corne,s*-.34);
+    box(-.04,.38,.534*s,.062,.22,.061,corne,s*.25)
+   }
+  });
+  box(-1.03,.82,0,.071,.86,.075,ombre,0,-.17);
+  forme(icos,-1.11,.36,0,.09,.16,.085,ombre)
+ })
+}
+function preFerme(){
+ // La clôture avant et le côté ouest appartiennent déjà à la cour.
+ cloture(-29,-19,-27.8);
+ for(let i=1;i<7;i++)box(-19,.52,-6.8-i*3,.14,1.14,.14,'#745242');
+ for(const y of [.42,.87])box(-19,y,-18.8,.09,.094,18,'#996c47');
+ for(const y of [.24,.57,.9])box(-19,y,-8.3,.105,.1,3,'#385754');
+ box(-19.07,.57,-8.3,.06,.085,2.95,'#385754',-.22);
+ salers(-24.6,-10.2,-.55,false,0);
+ salers(-25.9,-15.8,2.35,true,1);
+ for(let i=0;i<17;i++)pousse(-28+.49*i,-8.1-9*Math.sin(2.35*i)**2,i%2===0);
+}
+function potager(){
+ for(let j=0;j<3;j++){
+  const z=-8.05-j*.76;
+  box(-14.65,.061,z,4.52,.17,.58,'#86593f');
+  for(let i=0;i<7;i++){
+   const x=-16.56+i*.635;
+   forme(icos,x,.226,z,.3,.245,.28,['#6d853d','#97a545','#526a39'][j]);
+   if(j===0&&i%2===0)forme(icos,x,.45,z,.109,.115,.118,'#e7743b')
+  }
+ }
+}
+
 function ferme(){
  section('Cour',()=>{
-  cloture(-29,-1.5,-6.8);cloture(3.5,26,-6.8);
+  cloture(-29,-19,-6.8);murBasalte(-19,-1.5,-6.8);cloture(3.5,26,-6.8);
   for(const x of [-29,26]){
    for(let i=0;i<=7;i++){
     const z=-6.8-3*i;
     if(i)box(x,.5,z,.15,1.12,.15,'#87563e');
     if(i<7)for(const y of [.42,.87])box(x,y,z-1.5,.093,.094,3,'#9b6949')
    }
-  }arbre(-5.3,-8.4,6.1+rand());
+  }
+  const graineCour=seed;
+  preFerme();potager();
+  seed=graineCour;
+  arbre(-5.3,-8.4,6.1+rand());
   for(let i=0;i<3;i++)for(let j=0;j<3-i;j++){
    const x=8.3+j*1.67+i*.83,y=.82+1.44*i;
    rond(x,y,-19.7,.83,1.64,'#dbad4e','z');rond(x,y,-18.865,.57,.04,'#ebc461','z')
@@ -297,7 +360,8 @@ function ferme(){
    const x=-9.2+rand()*.45,z=-19.2+i*.61;
    if(z<-16.6||z>-13.5){roche(x,.32,z,.48,.42,.49,'#687d3b');roche(x+.14,.7,z,.17,.19,.16,i%2?'#fabe4a':'#d96549')}
   }
-  for(let i=0;i<12;i++)roche(-19,.75,-22+i*1.25,1.3,1+rand()*.67,1.45,i%2?'#768945':'#627f49');
+  // La haie laisse les trois mètres de l'entrée libres, y compris le débattement du battant.
+  for(let i=0;i<12;i++)roche(-19,.65,-25.1+i*1.22,1.04,.87+rand()*.57,1.13,i%2?'#768945':'#627f49');
  });
  section('Maison',()=>local(-13,0,-15,variante===2?1.77:1.48,()=>maison('Maison')));
  section('Grange',()=>local(1,0,-24.95,0,()=>maison('Grange')));
@@ -354,7 +418,7 @@ function hameau(){
    lointain(x,15,6+rand()*2,Math.abs(x)%3);
    for(let j=0;j<27;j++)rand()
  }
- cloture(22,39,6.2);
+ murBasalte(22,39,6.2);
  for(let i=0;i<12;i++){
    const x=22+1.37*i;
    roche(x,.69,7.34,1.26,.72+rand()*.84,1.04,i%3?'#718448':'#4f744c')
@@ -636,6 +700,8 @@ function instantane(){
     for(let i=0;i<10;i++)poly([[6+i*.795,-3.3],[6.74+i*.795,-3.3],[6.74+i*.795,-3.6],[6+i*.795,-3.6]],'#de0000')
    }else{
     poly([[-10.6,-19.6],[-5,-21.4],[7,-21.9],[10.5,-19.2],[12.4,-14.5],[10.8,-8.4],[6,-7.2],[2,-6.7],[-2,-6.5],[-8,-7.9],[-10.9,-12.1]]);
+    // Sentier qui rejoint la barrière de la pâture depuis la cour.
+    poly([[-19,-7.91],[-16.9,-7.25],[-12,-7.21],[-8.3,-7.7],[-5.7,-8.7],[-6.3,-9.6],[-9,-8.39],[-12,-7.69],[-16.9,-7.69],[-19,-8.61]]);
     chemin(1,-1,3.24,10,-.86)
    }
    if(PARAMS.get('ombres18')!=='0'){
