@@ -100,7 +100,12 @@ class Relai(private val hote: String, private val fil: Handler) {
         if (sock?.isConnected == true && sortie != null) return true
         fermer()
         return try {
-            val brut = java.net.Socket().apply { connect(InetSocketAddress(hote, 8883), 6000); soTimeout = 6000 }
+            // (14/12) toutes les adresses du relais, IPv4 d'abord : en Wi-Fi, la montre a de l'IPv6 et HiveMQ y refuse la porte 8883
+            var brut: java.net.Socket? = null; var erreur: Exception? = null
+            for (ad in java.net.InetAddress.getAllByName(hote).sortedBy { if (it is java.net.Inet4Address) 0 else 1 }) {
+                try { brut = java.net.Socket().apply { connect(InetSocketAddress(ad, 8883), 6000); soTimeout = 6000 }; break } catch (e: Exception) { erreur = e }
+            }
+            if (brut == null) throw erreur ?: Exception("adresse introuvable")
             val s = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(brut, hote, 8883, true) as SSLSocket
             s.sslParameters = s.sslParameters.apply { serverNames = listOf(javax.net.ssl.SNIHostName(hote)) }   // le nom du serveur, que HiveMQ exige
             s.startHandshake()
@@ -110,13 +115,13 @@ class Relai(private val hote: String, private val fil: Handler) {
             val r = ByteArray(4); var lu = 0; while (lu < 4) { val k = s.inputStream.read(r, lu, 4 - lu); if (k < 0) throw Exception("fermé"); lu += k }
             if (r[0] != 0x20.toByte() || r[3] != 0.toByte()) throw Exception("refusé")
             sock = s; sortie = o; relie = true; dernierEnvoi = System.currentTimeMillis(); true
-        } catch (x: Exception) { fermer(); false }
+        } catch (x: Exception) { android.util.Log.w("relais", "$hote : $x"); fermer(); false }
     }
 
     fun publier(sujet: String, msg: String) = fil.post {
         repeat(2) { if (ouvrir()) try {
             sortie!!.write(paquet(0x30, chaine(sujet) + msg.toByteArray())); sortie!!.flush(); dernierEnvoi = System.currentTimeMillis(); return@post
-        } catch (x: Exception) { fermer() } }
+        } catch (x: Exception) { android.util.Log.w("relais", "$hote envoi : $x"); fermer() } }
     }
 
     /** À appeler de temps en temps : garde la connexion vivante (le relais coupe après 90 s sans rien). */
