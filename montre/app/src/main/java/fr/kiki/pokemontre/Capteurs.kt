@@ -118,6 +118,7 @@ class Enregistreur : Service(), SensorEventListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (enCours) return START_NOT_STICKY
+        if (CoeurVelo.enCours) stopService(Intent(this, CoeurVelo::class.java))   // lancé à la main : il remplace le réveil par le jeu
         val machine = intent?.getStringExtra("machine") ?: "rameur"
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("capteurs", "Enregistrement des capteurs", NotificationManager.IMPORTANCE_LOW))

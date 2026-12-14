@@ -28,14 +28,17 @@ import java.security.MessageDigest
  * lance CoeurVelo : le capteur cardiaque de la montre, envoyé toutes les 5 s au jeu par les relais MQTT (LienJeu « velo », comme l'appli
  * Capteurs) ; le jeu l'affiche dans la case CŒUR. « encore » toutes les 8 min, « fin » à la fin ; sans nouvelles depuis 15 min, il s'arrête seul.
  * Firebase : montre/secret.properties (FIREBASE_*) ; sans eux, rien de tout ça ne démarre.
+ * (14/12, Kiki) Aussi pour le rameur et le marcheur elliptique de Pathetico : le message porte la machine (« m ») ; pour eux, la montre lit
+ * aussi l'accéléromètre et envoie chaque geste reconnu (LienJeu.mesure), comme l'appli Capteurs, sans fichier ni vibration. Si l'appli
+ * Capteurs enregistre déjà (lancée à la main), le réveil ne fait rien : jamais deux envois des mêmes gestes.
  */
 class ReveilVelo : FirebaseMessagingService() {
     override fun onMessageReceived(m: RemoteMessage) {
         val age = System.currentTimeMillis() - (m.data["t"]?.toLongOrNull() ?: System.currentTimeMillis())
         if (age > 3 * 60_000L) return  // un message resté en route trop longtemps : la course est sans doute finie
         when (m.data["a"]) {
-            "debut", "encore" -> try {
-                startForegroundService(Intent(this, CoeurVelo::class.java))
+            "debut", "encore" -> if (!Enregistreur.enCours) try {
+                startForegroundService(Intent(this, CoeurVelo::class.java).putExtra("machine", m.data["m"] ?: "velo"))
             } catch (e: Exception) { Log.w("coeur", "pas de service du cœur : $e") }
             "fin" -> if (CoeurVelo.enCours) stopService(Intent(this, CoeurVelo::class.java))
         }
@@ -65,6 +68,8 @@ class CoeurVelo : Service(), SensorEventListener {
     private var jeu: LienJeu? = null
     private var verrou: PowerManager.WakeLock? = null
     private var jusqua = 0L
+    private var machine = ""
+    private var decalage = 0L   // heure murale (ms) - horloge des capteurs (ms)
     private val garde = object : Runnable {
         override fun run() { if (System.currentTimeMillis() > jusqua) stopSelf() else ui.postDelayed(this, 30_000) }
     }
@@ -83,26 +88,40 @@ class CoeurVelo : Service(), SensorEventListener {
             Log.w("coeur", "premier plan refusé : $e"); stopSelf(); return START_NOT_STICKY
         }
         jusqua = System.currentTimeMillis() + DUREE
+        val voulue = intent?.getStringExtra("machine")?.takeIf { it in listOf("velo", "rameur", "elliptique") } ?: machine.ifEmpty { "velo" }
+        val sm = getSystemService(SensorManager::class.java)
         if (jeu == null) {
             enCours = true
-            jeu = LienJeu("velo")
             verrou = getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pokemontre:coeurvelo").apply { acquire(3 * 3600_000L) }
-            val sm = getSystemService(SensorManager::class.java)
             sm.getDefaultSensor(Sensor.TYPE_HEART_RATE)?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
             ui.postDelayed(garde, 30_000)
         }
+        if (voulue != machine) {   // la première fois, ou une autre machine choisie au menu du jeu
+            val coeur = jeu?.coeur ?: 0
+            jeu?.fin(); sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sm.unregisterListener(this, it) }
+            machine = voulue; jeu = LienJeu(machine).also { it.coeur = coeur }
+            if (machine != "velo") {
+                decalage = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtimeNanos() / 1_000_000
+                sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sm.registerListener(this, it, 20_000) }   // 50 mesures par seconde
+            }
+            val nom = mapOf("velo" to "Vélo", "rameur" to "Rameur", "elliptique" to "Marcheur elliptique")[machine]
+            nm.notify(13, Notification.Builder(this, "coeur_velo").setSmallIcon(R.drawable.ic_ball).setContentTitle(nom)
+                .setContentText(if (machine == "velo") "Ton cœur part au jeu" else "Tes gestes et ton cœur partent au jeu").setOngoing(true).build())
+        }
+        if (Enregistreur.enCours) stopSelf()   // l'appli Capteurs lancée à la main a la main
         return START_NOT_STICKY
     }
 
     override fun onSensorChanged(e: SensorEvent) {
         if (e.sensor.type == Sensor.TYPE_HEART_RATE && e.values[0] > 25) jeu?.coeur = e.values[0].toInt()
+        else if (e.sensor.type == Sensor.TYPE_ACCELEROMETER) jeu?.mesure(decalage + e.timestamp / 1_000_000, e.values[0], e.values[1], e.values[2])
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     override fun onDestroy() {
-        enCours = false
+        enCours = false; machine = ""
         ui.removeCallbacks(garde)
         try { getSystemService(SensorManager::class.java).unregisterListener(this) } catch (e: Exception) { }
         jeu?.fin(); jeu = null

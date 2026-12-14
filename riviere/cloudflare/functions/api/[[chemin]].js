@@ -7,7 +7,7 @@
      POST /api/signalement  les défauts signalés (bouton ⚑) : data/riviere/signalements/ de son dossier
      GET  /api/redzone      (7/12, Kiki seul) la Red Zone à vélo : le résumé des pronos NFL de la semaine (data/redzone.json, écrit par
                             redzone.py) : pronos de chacun, classement d'avant la semaine, Match of the Week, lanterne
-     POST /api/coeur        (14/12, Kiki seul) {a: "debut" | "encore" | "fin"} : le jeu de vélo réveille l'appli de la montre par un message
+     POST /api/coeur        (14/12, Kiki seul) {a: "debut" | "encore" | "fin", m: "velo" | "rameur" | "elliptique"} : le jeu réveille l'appli de la montre par un message
                             Firebase (FCM, gratuit) envoyé au sujet « coeur-<lien> » ; la montre envoie alors son cœur au jeu par les relais MQTT,
                             sans que Kiki lance rien (montre/…/CoeurVelo.kt). Secret FCM_COMPTE = la clé du compte de service Firebase (JSON).
      GET  /api/envoyer      (29/11, Kiki seul) une page pour envoyer un fichier depuis un appareil sans PC (l'écran du vélo DKN : l'appli
@@ -133,11 +133,11 @@ async function jetonFcm(compte) {
   JETON_FCM = {t: o.access_token, fin: Date.now() + (o.expires_in || 3600) * 1000};
   return JETON_FCM.t;
 }
-async function reveillerMontre(env, lien, a) {
+async function reveillerMontre(env, lien, a, m = "velo") {
   const compte = JSON.parse(env.FCM_COMPTE);
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${compte.project_id}/messages:send`, {method: "POST",
     headers: {authorization: `Bearer ${await jetonFcm(compte)}`, "content-type": "application/json"},
-    body: JSON.stringify({message: {topic: "coeur-" + lien, data: {a, t: String(Date.now())}, android: {priority: "high", ttl: "120s"}}})});
+    body: JSON.stringify({message: {topic: "coeur-" + lien, data: {a, m, t: String(Date.now())}, android: {priority: "high", ttl: "120s"}}})});
   return r.ok;
 }
 
@@ -196,11 +196,12 @@ export async function onRequest({request, env, params}) {
     if (route === "coeur" && request.method === "POST") {
       if (qui.joueur !== KIKI) return json({erreur: "Réservé à Kiki."}, 403);
       if (!env.FCM_COMPTE) return json({erreur: "Le réveil de la montre n'est pas encore réglé (FCM_COMPTE)."}, 503);
-      let a = null; try { a = (JSON.parse(await request.text()) || {}).a; } catch (e) { /* illisible */ }
+      let a = null, m = "velo"; try { const o = JSON.parse(await request.text()) || {}; a = o.a; if (o.m) m = o.m; } catch (e) { /* illisible */ }
+      if (!["velo", "rameur", "elliptique"].includes(m)) return json({erreur: "Machine inconnue."}, 400);
       if (!["debut", "encore", "fin"].includes(a)) return json({erreur: "Demande inconnue."}, 400);
       const lien = String((await gh.lire(FICHIERS.lien) || {}).lien || "");
       if (!/^[0-9a-f]{8,64}$/.test(lien)) return json({erreur: "Pas encore de lien de la montre."}, 409);
-      return await reveillerMontre(env, lien, a) ? json({ok: true}) : json({erreur: "Firebase refuse."}, 502);
+      return await reveillerMontre(env, lien, a, m) ? json({ok: true}) : json({erreur: "Firebase refuse."}, 502);
     }
     if (route === "moi" && request.method === "GET") return json(qui.inscrit ? await moi(qui, gh) : {api: true, inscrit: false});
     if (!qui.inscrit) return json({erreur: "Ton compte n'est pas encore inscrit à Poké Fit : relie d'abord ta montre dans l'appli."}, 403);

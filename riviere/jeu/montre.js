@@ -72,7 +72,31 @@ function majMontre() {
   const el = $("hMontre"); if (!el) return;
   const la = MONTRE.vu && performance.now() - MONTRE.vu < 12000;
   el.classList.toggle("la", !!la);
-  el.textContent = la ? "MONTRE RELIÉE" : "Montre : ouvre « Capteurs », " + (MACHINE.montre || MACHINE.nom) + ", ● Enregistrer";
+  el.textContent = la ? "MONTRE RELIÉE" : REVEIL.actif && performance.now() - REVEIL.depuis < 60000 ? "MONTRE : RÉVEIL EN COURS…" : "Montre : ouvre « Capteurs », " + (MACHINE.montre || MACHINE.nom) + ", ● Enregistrer";
+}
+
+/* (14/12, Kiki) la montre se réveille seule : dès que le jeu s'ouvre (le menu : le temps de choisir son circuit, elle est prête au premier
+   geste), il demande au petit serveur (POST /api/coeur, Pathetico sur Cloudflare) de réveiller l'appli de la montre par un message Firebase,
+   avec la machine ; elle envoie alors son cœur, et au rameur et au marcheur elliptique ses gestes, comme l'appli Capteurs (qu'on n'a plus à
+   lancer). « encore » toutes les 8 min (sinon la montre s'arrête seule après 15 min) ; « fin » après 10 min de menu sans course, ou quand la
+   page se cache ou se ferme ; une course qui commence (ou la page qui revient) le relance. */
+const REVEIL = {actif: false, dernier: 0, depuis: 0, vu: Date.now(), MENU: 10 * 60e3};
+function reveilMontre(a) {
+  try { fetch("/api/coeur", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({a, m: MACHINE_NOM}), credentials: "same-origin", keepalive: true}).catch(() => {}); } catch (e) {}
+}
+function majReveil() {
+  const visible = document.visibilityState === "visible";
+  if (S.mode && visible) REVEIL.vu = Date.now();   // en course : les 10 min de menu repartent de maintenant
+  const voulu = visible && Date.now() - REVEIL.vu < REVEIL.MENU;
+  if (voulu && (!REVEIL.actif || Date.now() - REVEIL.dernier > 8 * 60e3)) {
+    if (!REVEIL.actif) REVEIL.depuis = performance.now();
+    reveilMontre(REVEIL.actif ? "encore" : "debut"); REVEIL.actif = true; REVEIL.dernier = Date.now();
+  } else if (!voulu && REVEIL.actif) { reveilMontre("fin"); REVEIL.actif = false; }
+}
+if (MONTRE.sujet && D.api && D.inscrit) {
+  majReveil(); setInterval(majReveil, 5000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") REVEIL.vu = Date.now(); majReveil(); });
+  addEventListener("pagehide", () => { if (REVEIL.actif) { reveilMontre("fin"); REVEIL.actif = false; } });
 }
 if (MONTRE.sujet) { $("hMontre").hidden = false; RELAIS.forEach(ecouterRelais); majMontre(); setInterval(majMontre, 1000); }
 window.__montre = () => Object.assign({}, MONTRE);
