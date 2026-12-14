@@ -187,18 +187,19 @@ function ouvrirMenu() {
   const enc = lireLS(ENCOURS, null), reprise = enc && aDuContenu(enc) && Date.now() - enc.maj < 12 * 3600e3 && (enc.machine || "rameur") === MACHINE_NOM && gardable(enc) ? enc : null;
   if (enc && !reprise && (enc.machine || "rameur") === MACHINE_NOM) ecrireLS(ENCOURS, null);   // une séance qui ne s'enregistre pas (marcheur elliptique) ou trop vieille : rien à récupérer
   const attend = (lireLS(ATTENTE, []) || []).length, der = (D.dernieres || {})[MACHINE_NOM] || (MACHINE_NOM === "rameur" ? D.derniere : null), bonne = ACTIVITE[MACHINE_NOM] === DISCIPLINE && !NIVEAU.vide;
-  const liste = circuitsDuMenu();
+  const bulle = ACCUEIL_BULLE, liste = bulle ? [] : circuitsDuMenu();
+  el.classList.toggle("bulle", bulle);
   MENU.sur = 0; MENU.jet = 0;
-  el.innerHTML = `<header class="m-tete"><div class="m-nom">${typeof tilleuls19==="function" && tilleuls19() ? "Bulle · 19I" : "Pathetico"}</div>
-      <nav class="m-machines"${choisie ? "" : " hidden"}>${MACHINES_MENU.map(([k, t, ic]) => `<button class="m-machine${choisie && k === MACHINE_NOM ? " on" : ""}" data-machine="${k}"><i>${ic}</i><b>${t}</b></button>`).join("")}</nav>
-      ${menuPersoVelo ? `<a class="m-menu-perso" href="intent://menu#Intent;scheme=pathetico-velo;package=com.boqun.aircast;end">← Menu perso</a>` : boutonPlein("m-rond")}<button class="m-rond" id="mRegl" title="Réglages">⚙</button></header>
+  el.innerHTML = `<header class="m-tete"><div class="m-nom">${bulle ? "Bulle · 19K" : "Pathetico"}</div>
+      ${bulle ? "" : `<nav class="m-machines"${choisie ? "" : " hidden"}>${MACHINES_MENU.map(([k, t, ic]) => `<button class="m-machine${choisie && k === MACHINE_NOM ? " on" : ""}" data-machine="${k}"><i>${ic}</i><b>${t}</b></button>`).join("")}</nav>`}
+      ${menuPersoVelo ? `<a class="m-menu-perso" href="intent://menu#Intent;scheme=pathetico-velo;package=com.boqun.aircast;end">← Menu perso</a>` : boutonPlein("m-rond")}<button class="m-rond" id="mRegl" title="Réglages">⚙${bulle ? " Options" : ""}</button></header>
     ${!choisie ? `<div class="m-accueil"><h1>Quelle machine aujourd'hui ?</h1><div class="m-grandes">${MACHINES_MENU.map(([k, t, ic, s]) => `<button class="m-machine grande" data-machine="${k}"><i>${ic}</i><b>${t}</b><small>${s}</small></button>`).join("")}</div>
       <p class="m-petit">Ses circuits apparaîtront ensuite. Tu pourras en changer à tout moment, en haut.</p></div>` : `
     <div class="m-corps">
-      <section class="m-liste"><div class="m-titre2">Les circuits ${{rameur: "du rameur", elliptique: "du marcheur elliptique", velo: "du vélo"}[MACHINE_NOM]}</div>
+      ${bulle ? "" : `<section class="m-liste"><div class="m-titre2">Les circuits ${{rameur: "du rameur", elliptique: "du marcheur elliptique", velo: "du vélo"}[MACHINE_NOM]}</div>
         ${NIVEAU.brouillon ? `<button class="m-carte on brouillon" id="mBrouillon"><span class="m-c-txt"><b>✏️ ${escM(NIVEAU.nom)}</b><small>Ton brouillon, en essai · le retoucher</small></span><i class="m-barre"><u></u></i></button>` : ""}
         <div class="m-cartes">${liste.map(carteCircuit).join("")}</div></section>
-      <button class="m-creer" id="mEditeur"><b>✏️ Créer un circuit</b><small>le générer en deux touchers, ou le dessiner</small></button>
+      <button class="m-creer" id="mEditeur"><b>✏️ Créer un circuit</b><small>le générer en deux touchers, ou le dessiner</small></button>`}
       <section class="m-droite">${blocApercu()}${vignettes()}</section>
         <div class="m-depart">
           ${attend ? `<p class="m-alerte">Une séance attend d'être envoyée : recharge la page.</p>` : ""}
@@ -216,7 +217,7 @@ function ouvrirMenu() {
   calculerTraces(liste);
   el.querySelectorAll(".m-cartes [data-c]").forEach(b => b.onclick = () => { if (estCourant(b.dataset.c)) return; b.classList.add("charge"); b.querySelector(".m-c-info").textContent = "Je le prépare…"; choisirCircuit(b.dataset.c); });
   if (NIVEAU.brouillon) $("mBrouillon").onclick = () => ouvrirEditeur(NIVEAU);
-  $("mEditeur").onclick = () => { fermerMenu(); ouvrirEditeur(); };
+  if (!bulle) $("mEditeur").onclick = () => { fermerMenu(); ouvrirEditeur(); };
   el.querySelectorAll(".m-tuile").forEach(b => b.onclick = () => ouvrirFeuille(b.dataset.f));
   $("mGo").onclick = e => { if (reprise && ++MENU.sur < 2) { e.currentTarget.querySelector("b").textContent = "La séance interrompue sera perdue : touche encore"; return; } ecrireLS(ENCOURS, null); commencer("vraie"); };
   $("mEssai").onclick = () => commencer("essai");
@@ -228,7 +229,7 @@ function ouvrirMenu() {
     if (on && box) { box.scrollLeft = Math.max(0, on.offsetLeft - box.offsetLeft - 8); if (box.scrollHeight > box.clientHeight) box.scrollTop = Math.max(0, on.offsetTop - box.offsetTop - 8); } })();
   if (NIVEAU.brouillon) relierGarder("m");
   majMenuDepart(); majMenuMontre();
-  try { if (sessionStorage.getItem("riviere_essai_go")) { sessionStorage.removeItem("riviere_essai_go"); if (NIVEAU.brouillon && bonne) commencer("essai"); } } catch (e) {}   // « Essayer » de l'éditeur : on part tout de suite
+  try { if (!bulle && sessionStorage.getItem("riviere_essai_go")) { sessionStorage.removeItem("riviere_essai_go"); if (NIVEAU.brouillon && bonne) commencer("essai"); } } catch (e) {}   // « Essayer » de l'éditeur : on part tout de suite
 }
 /* un brouillon de l'éditeur qu'on vient d'essayer (17/11, Kiki : « ce qui doit être mis en valeur, c'est d'essayer ; une fois dans le circuit,
    ce circuit vous a plu ? l'enregistrer ») : au menu et à la fin de l'essai, on le garde en un toucher, ou on retourne le retoucher */
@@ -333,7 +334,7 @@ function ouvrirFeuille(quoi) {
     const velo = MACHINE_NOM === "velo";
     f.innerHTML = `${fermer}<h2>Réglages</h2>
       ${velo && CABLE.voulu ? `<p class="m-petit">${veloParCable() ? (cableActif() ? "Vélo relié par câble" : "Câble prêt · démarre une séance rapide iConsole+ pour pédaler") : "Connexion au câble du vélo…"} · ${escM(COMMANDE_CABLE.erreur || "Appairage Bluetooth facultatif")}</p>` : ""}
-      <div class="m-sous">Capteur Bluetooth <em>home trainer, rameur ou elliptique connecté, ceinture cardio</em></div>
+      <div class="m-sous">Capteur Bluetooth <em>${ACCUEIL_BULLE ? "Vélo et ceinture cardio" : "home trainer, rameur ou elliptique connecté, ceinture cardio"}</em></div>
       <div class="m-opts"><button class="m-opt" id="mBT" ${BT_OK ? "" : "disabled"}>Relier un capteur</button>${velo ? `<button class="m-opt" id="mFaux">Faux home trainer<small>pour essayer : ne compte jamais</small></button><button class="m-opt" id="mTestVelo">🔧 Tester le vélo<small>ce qu'il envoie, ce qu'il accepte</small></button>` : ""}<button class="m-opt" id="mOnglet" ${BT.bloque ? "" : "hidden"}>Ouvrir le jeu dans son onglet<small>l'appli interdit le Bluetooth ici</small></button></div>
       <p class="m-petit" id="mBTetat">${BT_OK ? escM(BT.etat || "Rien de relié.") : "Ce navigateur ne parle pas Bluetooth (Chrome ou Edge le font)."}</p>
       ${velo ? `<div class="m-sous">Dureté des pentes <em>100 % = la vraie pente (avec les vitesses, c'est le plus réaliste)</em></div><div class="m-opts">${choixBoutons([["0", "0 %"], ["0.25", "25 %"], ["0.5", "50 %"], ["0.75", "75 %"], ["1", "100 %"]], String(BT.difficulte), "dur")}</div>` : ""}

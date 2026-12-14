@@ -30,7 +30,8 @@ function region(nom, vus = []) {
 const disciplineDe = n => n ? n.discipline || (["terre", "goudron", "paves"].includes(n.surface) ? "terre" : "eau") : "eau";
 const ARGS = (() => { const a = new URLSearchParams(location.search); for (const [k, v] of Object.entries((D && D.params) || {})) if (!a.has(k)) a.set(k, v); return a; })();
 // la machine : celle choisie au menu pendant cette visite, sinon celle de l'adresse, sinon celle gardée sur l'appareil
-const MACHINE_MENU = (() => { try { return sessionStorage.getItem("riviere_machine_menu"); } catch (e) { return null; } })();
+const ACCUEIL_BULLE = typeof JEU_VELO !== "undefined" && JEU_VELO && NIVEAU_SERVI === "velo-col" && typeof tilleuls19 === "function" && ARGS.get("tilleuls") === "1" && ARGS.get("puys") === "1";
+const MACHINE_MENU = ACCUEIL_BULLE ? "velo" : (() => { try { return sessionStorage.getItem("riviere_machine_menu"); } catch (e) { return null; } })();
 const MACHINE_CHOISIE = !!(MACHINE_MENU || ARGS.get("machine") || lireReglage("riviere_machine", null));   // sinon le menu demande d'abord la machine
 const MACHINE_VOULUE = MACHINE_MENU || ARGS.get("machine") || lireReglage("riviere_machine", null) || D.machine || "rameur";
 /* (7/12, Kiki : plan Pathetico, lot 1) plus aucun Pokémon à vélo : ni faune, ni Pokémon du décor, ni habitants des jeux, ni Ronflex, ni compagnon,
@@ -41,6 +42,7 @@ const DISC_VOULUE = MACHINE_VOULUE === "rameur" ? "eau" : "terre";
 const pourMachine = (n, m = MACHINE_VOULUE) => !n || !Array.isArray(n.machines) || n.machines.includes(m);   // (18/11) "machines" : un circuit fait pour certaines machines seulement (le footing : le marcheur elliptique)
 const VIDE = {id: "vide", vide: true, cache: true, nom: "", biome: DISC_VOULUE === "eau" ? "kanto" : "kanto-routes", lieux: "kanto", discipline: DISC_VOULUE, surface: DISC_VOULUE === "eau" ? "eau" : "goudron", graine: 1, pieces: [{nom: "", long: 200, virage: 0, large: 8, g: DISC_VOULUE === "eau" ? "pre" : "bas_cote", d: DISC_VOULUE === "eau" ? "pre" : "bas_cote"}]};
 const NIVEAU = (() => {
+  if (ACCUEIL_BULLE && NIVEAUX["velo-col"]) return NIVEAUX["velo-col"];
   let brouillon = null, unefois = null;
   try { brouillon = JSON.parse(sessionStorage.getItem("riviere_essai") || "null"); sessionStorage.removeItem("riviere_essai"); } catch (e) {}
   if (brouillon && Array.isArray(brouillon.pieces)) return Object.assign(brouillon, {brouillon: true});

@@ -29,6 +29,13 @@ function cableTrame(m) {
   if (intervalle >= 2500) { CABLE.tours = null; CABLE.periode = null; CABLE.hist = []; CABLE.arret = true; CABLE.transition = null; }
   CABLE.vu = ici; CABLE.nTrames++;
   if (m.cad !== undefined) CABLE.cad = m.cad;
+  if (ACCUEIL_BULLE) {
+    const actif = !!(S.mode && S.lance && !S.pause && !S.fige);
+    const delta = m.tours - CABLE.tours;
+    if (actif && S.suiviPedales && CABLE.tours !== null && Number.isInteger(delta) && delta > 0 && delta <= 20)
+      S.pedales = (S.pedales || 0) + delta;
+    S.suiviPedales = actif;
+  }
   if (CABLE.tours === null) { CABLE.tours = m.tours; CABLE.tTour = ici; return; }
   const dn = m.tours - CABLE.tours;
   if (dn < 0 || dn > 20) { CABLE.tours = m.tours; CABLE.tTour = ici; CABLE.periode = null; CABLE.hist = []; CABLE.arret = true; CABLE.transition = null; return; }   // compteur remis à zéro (nouvelle séance du boîtier) : on repart de là

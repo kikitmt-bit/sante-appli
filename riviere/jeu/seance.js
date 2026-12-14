@@ -54,7 +54,7 @@ function commencer(mode) {
   if (MACHINE_NOM === "velo" && CHANTIER.clic == null) CHANTIER.clic = performance.now();
   if (!CHANTIER.pret) { CHANTIER.depart = mode; majMenuDepart(); return; }   // (17/11) le monde n'est pas fini : on part dès qu'il l'est
   fermerMenu();
-  Object.assign(S, {mode, s: PARAMS.has("s") ? +PARAMS.get("s") : BOUCLE ? LONG - ELAN : 6, v: 0, v1: 0, v2: 0, vL: 0, vn: 0, t: 0, dist: 0, nb: 0, mG: 0, coupsT: [], cad: [], tour: 0, tourT0: 0, tours: [],
+  Object.assign(S, {mode, s: PARAMS.has("s") ? +PARAMS.get("s") : BOUCLE ? LONG - ELAN : 6, v: 0, v1: 0, v2: 0, vL: 0, vn: 0, t: 0, dist: 0, nb: 0, pedales: null, suiviPedales: false, mG: 0, coupsT: [], cad: [], tour: 0, tourT0: 0, tours: [],
     lance: false, pause: false, capteurVu: false, debutMur: 0, t0: performance.now(), pauseTot: 0, auto: mode === "essai" && (MACHINE.physique ? PARAMS.get("auto") === "1" : PARAMS.get("auto") !== "0"), prochain: .6});
   BT.braquet = BOITE.depart; BT.v = 0; Object.assign(JAMBES, {lignes: [], tLigne: -1, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, accroche: 0, saut: false, envoye: null}); BT.nRep = 0; BT.figee = false; Object.keys(STATS_ORDRES).forEach(k => STATS_ORDRES[k] = 0);   // Chaque séance repart avec le braquet de départ et un journal neuf.
   M.y = null; CAM.y = null; sonDemarrer(); eveiller();
@@ -64,21 +64,26 @@ function commencer(mode) {
 }
 
 /* pendant la séance : on la garde sur la machine toutes les 10 s (un onglet fermé, une coupure : on la récupère au menu) */
-const bilanDe = () => ({machine: MACHINE_NOM, debutMur: S.debutMur, t: S.t, nb: S.nb, cad: (S.cad || []).slice(), dist: MACHINE.continu ? S.dist : Math.max(S.dist, S.mG || 0), tours: S.tours.slice(), segments: SEG.faits.slice(), capteur: !!S.capteurVu, maj: Date.now()});
+const bilanDe = () => ({machine: MACHINE_NOM, debutMur: S.debutMur, t: S.t, nb: S.nb, pedales: S.pedales, cad: (S.cad || []).slice(), dist: MACHINE.continu ? S.dist : Math.max(S.dist, S.mG || 0), tours: S.tours.slice(), segments: SEG.faits.slice(), capteur: !!S.capteurVu, maj: Date.now()});
 setInterval(() => { if (S.mode === "vraie" && S.lance && !S.pause && MACHINE.enregistre) ecrireLS(ENCOURS, bilanDe()); }, 10000);
 
 function mettrePause() { S.pause = true; S.pauseDebut = performance.now(); majBoutons(); }
-function reprendre() { S.pauseTot += performance.now() - S.pauseDebut; S.pause = false; fermerPanneau(); majBoutons(); }
+function reprendre() { S.suiviPedales = false; S.pauseTot += performance.now() - S.pauseDebut; S.pause = false; fermerPanneau(); majBoutons(); }
 $("bFin").addEventListener("pointerdown", e => { e.stopPropagation();
   if (FILM.actif) return;
   if (S.mode === "essai" || !gardable(bilanDe())) { mettrePause(); filmJouer(finEssai); return; }   // d'abord le film de la séance (film.js), puis le résumé
   mettrePause(); if (S.lance) ecrireLS(ENCOURS, bilanDe());
   filmJouer(() => ouvrirFin(bilanDe(), false)); });
 
+// Durée en mouvement et roue libre, pauses exclues. Une ancienne séance sans mesure reste inconnue.
+function cadenceBulle(b) {
+  return b.t > 0 && b.pedales > 0 ? Math.round(b.pedales * 600 / b.t) / 10 : null;
+}
 function resume(b) {
+  const rpm = cadenceBulle(b);
   const meilleur = b.tours.length ? Math.min(...b.tours) : 0;
-  return `<div class="chiffres"><div><small>TEMPS</small>${fmt(b.t)}</div><div><small>${MACHINE.gestes}</small>${b.nb}</div>
-    <div><small>CADENCE</small>${b.t > 20 ? Math.round(b.nb / (b.t / 60)) : 0}/min</div><div><small>DISTANCE</small>${MACHINE.saisie || MACHINE.capteurRequis ? "" : "≈ "}${metres(b.dist)} m</div></div>
+  return `<div class="chiffres${ACCUEIL_BULLE ? " bilan-bulle" : ""}"><div><small>TEMPS</small>${fmt(b.t)}</div><div><small>${ACCUEIL_BULLE ? "TOURS" : MACHINE.gestes}</small>${ACCUEIL_BULLE ? b.tours.length : b.nb}</div>
+    <div><small>CADENCE</small>${ACCUEIL_BULLE ? (rpm == null ? "—" : Math.round(rpm) + '<span style="font-size:.62em"> tr/min</span>') : (b.t > 20 ? Math.round(b.nb / (b.t / 60)) : 0) + "/min"}</div><div><small>DISTANCE</small>${MACHINE.saisie || MACHINE.capteurRequis ? "" : "≈ "}${metres(b.dist)} m</div></div>
     ${b.tours.length ? `<div class="tours">${b.tours.map((t, i) => `<span class="${t === meilleur && b.tours.length > 1 ? "mieux" : ""}">Tour ${i + 1} · ${chrono(t)}</span>`).join("")}</div>` : `<p class="petit">Aucun tour complet.</p>`}
     ${(b.segments || []).length ? `<div class="tours">${b.segments.map(g => `<span>${g.nom} · ${chrono(g.t)}</span>`).join("")}</div>` : ""}`;
 }
@@ -132,7 +137,7 @@ function ouvrirFin(b, recuperee, deja) {   // deja : ce qui était entré avant 
 function garder(b, saisi) {
   const duree = saisi.temps_s || Math.round(b.t), debut = b.debutMur || Date.now() - b.t * 1000, meilleur = b.tours.length ? Math.min(...b.tours) : null;
   const s = {id: isoLocal(debut).slice(0, 19).replace("T", "-").replace(/:/g, ""), version: 1, machine: MACHINE_NOM, source: MACHINE.capteurRequis ? "capteur" : "montre",
-    debut: isoLocal(debut), fin: isoLocal(debut + duree * 1000), duree_s: duree, actif_s: Math.round(b.t), coups: b.nb, cadence: b.t > 20 && b.nb ? Math.round(b.nb / (b.t / 60) * 10) / 10 : null,
+    debut: isoLocal(debut), fin: isoLocal(debut + duree * 1000), duree_s: duree, actif_s: Math.round(b.t), coups: ACCUEIL_BULLE ? b.pedales || 0 : b.nb, cadence: ACCUEIL_BULLE ? cadenceBulle(b) : b.t > 20 && b.nb ? Math.round(b.nb / (b.t / 60) * 10) / 10 : null,
     ...(b.cad && b.cad.length ? {par_min: {cad: b.cad}} : {}),
     saisi: {distance: saisi.distance, temps_s: saisi.temps_s, watts: null, kcal: saisi.kcal},
     ...(MACHINE.saisie ? {} : MACHINE.capteurRequis ? {capteur: {distance: Math.round(b.dist)}} : {estime: {distance: Math.round(b.dist)}}),

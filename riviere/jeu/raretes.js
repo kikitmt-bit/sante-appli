@@ -13,9 +13,9 @@ const RARETES = {
 };
 const RARE = {actif: null, essai: PARAMS.get("rare"), prochainEssai: 4, vu: []};
 let MAT_RARE_ = null;   // éclairée par le soleil en paliers comme le reste du monde, à peine voilée par l'air (celle des repères lointains noie leur pied dans la brume)
-const MAT_RARE = () => MAT_RARE_ || (MAT_RARE_ = new THREE.ShaderMaterial({vertexColors: true, side: THREE.DoubleSide, uniforms: {uSoleil: {value: SOLEIL}, uTeinte: COMMUNS.uTeinte, uVoile: COMMUNS.uBrume},
+const MAT_RARE = () => MAT_RARE_ || (MAT_RARE_ = new THREE.ShaderMaterial({vertexColors: true, side: THREE.DoubleSide, uniforms: {uAlpha:{value:1}, uSoleil: {value: SOLEIL}, uTeinte: COMMUNS.uTeinte, uVoile: COMMUNS.uBrume},
   vertexShader: "varying vec3 vC, vN; void main() { vC = color; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }",
-  fragmentShader: "uniform vec3 uSoleil, uTeinte, uVoile; varying vec3 vC, vN; void main() { float l = .6 + .4 * (dot(normalize(vN), uSoleil) * .5 + .5); l = floor(l * 5. + .5) / 5.; gl_FragColor = vec4(mix(vC * l * uTeinte, uVoile, .18), 1.); }"}));
+  fragmentShader: "uniform float uAlpha; uniform vec3 uSoleil, uTeinte, uVoile; varying vec3 vC, vN; void main() { float l = .6 + .4 * (dot(normalize(vN), uSoleil) * .5 + .5); l = floor(l * 5. + .5) / 5.; gl_FragColor = vec4(mix(vC * l * uTeinte, uVoile, .18), uAlpha); }"}));
 function capVue() { const v = new THREE.Vector3(); camera.getWorldDirection(v); return Math.atan2(v.x, -v.z); }   // vers où regarde la caméra (0 = −z)
 const versCap = (cap, d, y) => new THREE.Vector3(Math.sin(cap) * d, y, -Math.cos(cap) * d);
 /* une traversée du ciel : de gauche à droite (ou l'inverse) devant soi, à « d » mètres, à la hauteur y ; le groupe suit, tourné dans le sens de la marche */
@@ -45,6 +45,18 @@ const DESSINS_RARES = {
       F.quad([Math.cos(a0) * r0, y0, Math.sin(a0) * r0], [Math.cos(a1) * r0, y0, Math.sin(a1) * r0], [Math.cos(a1) * r1, y1, Math.sin(a1) * r1], [Math.cos(a0) * r1, y1, Math.sin(a0) * r1], k > 3 ? fonce(c, 1.08) : c, nrm([Math.cos(a0 + .26), .2, Math.sin(a0 + .26)])); }
     const osier = hex("#A87A44"); F.boite(0, -4.2, 0, 2.2, 1.6, 2.2, osier, {haut: fonce(osier, .8)}); for (const [x, z] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) F.boite(x, -2.6, z, .08, 2.8, .08, hex("#5A4A3A"));
     const g = new THREE.Group(), m = F.maille(MAT_RARE()); m.frustumCulled = false; g.add(m); g.scale.setScalar(1.6);
+    if (ACCUEIL_BULLE) {
+      o.ouvre = 1.1;
+      const base = m.material, alpha = {value: 0};
+      m.material = new THREE.ShaderMaterial({vertexColors:true, side:THREE.DoubleSide, transparent:true, depthWrite:false,
+        uniforms:{...base.uniforms,uAlpha:alpha}, vertexShader:base.vertexShader,
+        fragmentShader:base.fragmentShader});
+      return {g, maj(t) {
+        traversee(g,t,o);
+        const u = clamp(Math.min(t,o.duree-t)/9,0,1);
+        alpha.value = u*u*(3-2*u);
+      }, fin(){m.geometry.dispose(); m.material.dispose();}};
+    }
     return {g, maj(t) { traversee(g, t, o); g.position.y += Math.sin(t * .4) * 1.2; }};
   },
   etoile(o) {   // une étoile filante : un trait blanc qui file et s'éteint

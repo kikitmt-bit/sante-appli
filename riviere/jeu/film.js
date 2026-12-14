@@ -181,7 +181,7 @@ function filmAvance(dt) {   // à chaque image du film, à la place de la séanc
       F.phase = "fin"; F.finT = 0; F.el.querySelector(".titre").classList.remove("vu");
       const b = bilanDe(), meilleur = b.tours.length ? Math.min(...b.tours) : 0;
       const fin = F.el.querySelector(".fin");
-      fin.innerHTML = `<small>TA SÉANCE</small>${fmt(b.t)} · ${metres(b.dist)} m<p>${b.tours.length ? b.tours.length + (b.tours.length > 1 ? " tours" : " tour") + " · meilleur " + chrono(meilleur) : b.nb + " " + String(MACHINE.gestes || "gestes").toLowerCase()}</p>`;
+      fin.innerHTML = `<small>TA SÉANCE</small>${fmt(b.t)} · ${metres(b.dist)} m<p>${b.tours.length ? b.tours.length + (b.tours.length > 1 ? " tours" : " tour") + " · meilleur " + chrono(meilleur) : ACCUEIL_BULLE ? "Aucun tour complet" : b.nb + " " + String(MACHINE.gestes || "gestes").toLowerCase()}</p>`;
       fin.classList.add("vu"); F.finVue = {s: S.s};
     }
   }

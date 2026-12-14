@@ -61,7 +61,7 @@ ${VENT_VS} attribute vec4 aOmbre, aSoleil; uniform vec3 uBrume, uSolB, uLueurB; 
     vB = aBord;
   #endif
     vec4 w = modelMatrix * vec4(position, 1.); ${VENT_VS_MAIN} vec4 mv = viewMatrix * w; float f = smoothstep(uB0, uB1, -mv.z); vec3 b = brumeDir(w.xyz - cameraPosition);
-    ${MONDE_BD ? `vO = ${ETAL_CUIT}(aOmbre.rgb * uSombre); vS = ${ETAL_CUIT}(aSoleil.rgb * uSombre); vBr = ${ETAL_CUIT}(mix(b, vec3(dot(b, vec3(.3, .59, .11))) * vec3(.94, .98, 1.06), .6)); vF = f; vXZ = w.xz;
+    ${MONDE_BD ? `vO = ${ETAL_CUIT}(aOmbre.rgb * uSombre); vS = ${ETAL_CUIT}(aSoleil.rgb * uSombre); vBr = ${ETAL_CUIT}(mix(b, vec3(dot(b, vec3(.3, .59, .11))) * vec3(.94, .98, 1.06), .6)); vF = f * f; vBr = mix(vBr, vec3(.32,.45,.48) * uSombre, .76); vXZ = w.xz;
 #ifdef TILLEULS
 vAcces=aAcces;
 #endif
@@ -462,7 +462,16 @@ function lisserNormales(g) {
   g.setAttribute("nLisse", new THREE.BufferAttribute(a, 3));
 }
 const COUTURE_U = {uRes: {value: new THREE.Vector2(1920, 1080)}, uLarg: {value: +(PARAMS.get("couture") || 1.3)}, uVent: {value: 0}, uTF: {value: 0}};
-let MAT_COUTURE = null;
+// 19K. Choix au montage, jamais dans la boucle de rendu. Conserver les quatre poids si nécessaire.
+const couturesParPoids = new Map(), poidsVerifies = new WeakMap();
+function deuxPoids(a) {
+  if (!LEGER || !ACCUEIL_BULLE || PARAMS.get("traits19")==="0" || !a || a.itemSize!==4) return false;
+  if (poidsVerifies.has(a)) return poidsVerifies.get(a);
+  let ok=true;
+  for(let i=0;i<a.count;i++) if(a.getZ(i)!==0 || a.getW(i)!==0){ok=false;break}
+  poidsVerifies.set(a,ok);
+  return ok;
+}
 const comp = (A, i, c) => A.array[i * A.itemSize + c];
 function coutures(o) {
   const g = o.geometry, P = g.attributes.position, C = g.attributes.color, I = g.index, n = P.count, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, FL = g.attributes.flotte;
@@ -491,6 +500,8 @@ function coutures(o) {
   r.setAttribute("position", at(pos, 3)); r.setAttribute("aAutre", at(aut, 3)); r.setAttribute("aCote", at(cote, 1)); r.setAttribute("skinIndex", at(si, 4)); r.setAttribute("skinWeight", at(sw, 4));
   r.setAttribute("aSkI2", at(si2, 4)); r.setAttribute("aSkW2", at(sw2, 4)); r.setAttribute("aN", at(nn, 3)); r.setAttribute("aN2", at(nn2, 3)); r.setAttribute("aFl", at(fl, 1)); r.setAttribute("aFl2", at(fl2, 1));
   r.setIndex(idx);
+  const court=deuxPoids(r.attributes.skinWeight) && deuxPoids(r.attributes.aSkW2);
+  let MAT_COUTURE=couturesParPoids.get(court);
   if (!MAT_COUTURE) {
     if (window.Figurine && Figurine.FLOTTE_U) { COUTURE_U.uVent = Figurine.FLOTTE_U.uVent; COUTURE_U.uTF = Figurine.FLOTTE_U.uTF; }
     MAT_COUTURE = new THREE.ShaderMaterial({skinning: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, uniforms: COUTURE_U,
@@ -499,7 +510,7 @@ function coutures(o) {
       attribute vec3 aAutre, aN, aN2; attribute float aCote, aFl, aFl2; attribute vec4 aSkI2, aSkW2; uniform vec2 uRes; uniform float uLarg, uVent, uTF;
       vec3 flot(vec3 p, vec3 n, float f) { if (f <= 0.) return p; float wF = f * uVent, oF = sin(uTF * 13. + p.y * 26. + p.x * 9.) * .6 + sin(uTF * 21. + p.y * 47. - p.x * 5.) * .4, lF = max(0., f - .3) / .7 * uVent;
         p += n * oF * wF * .012; p.z -= lF * (.1 + .015 * oF); p.y += lF * .03; return p; }
-      mat4 bm(vec4 i, vec4 w) { return w.x * getBoneMatrix(i.x) + w.y * getBoneMatrix(i.y) + w.z * getBoneMatrix(i.z) + w.w * getBoneMatrix(i.w); }
+      mat4 bm(vec4 i, vec4 w) { return w.x * getBoneMatrix(i.x) + w.y * getBoneMatrix(i.y)${court ? "" : " + w.z * getBoneMatrix(i.z) + w.w * getBoneMatrix(i.w)"}; }
       vec4 ecran(vec3 p, vec4 i, vec4 w) { vec4 s = bindMatrixInverse * bm(i, w) * bindMatrix * vec4(p, 1.); return projectionMatrix * modelViewMatrix * vec4(s.xyz, 1.); }
       void main() {
         vec4 a = ecran(flot(position, aN, aFl), skinIndex, skinWeight), b = ecran(flot(aAutre, aN2, aFl2), aSkI2, aSkW2);
@@ -508,6 +519,7 @@ function coutures(o) {
         a.xy += (vec2(-d.y, d.x) * aCote * h - d * h) * 2. / uRes * a.w;
         gl_Position = a; }`,
       fragmentShader: "void main() { gl_FragColor = vec4(.08, .06, .07, 1.); }"});
+    couturesParPoids.set(court,MAT_COUTURE);
   }
   const c = new THREE.SkinnedMesh(r, MAT_COUTURE); c.bind(o.skeleton, o.bindMatrix); c.bindMode = o.bindMode;
   c.userData.trait = true; c.name = "couture"; c.frustumCulled = false; c.layers.mask = o.layers.mask; o.add(c);
@@ -521,12 +533,12 @@ function preparerCel(groupe) {
 
 const TRAIT = DA_CEL && COUREUR_CUIT && PARAMS.get("trait") !== "0" ? (() => {
   const U = {uRes: {value: new THREE.Vector2(1920, 1080)}, uLarg: {value: +(PARAMS.get("trait") || 2)}, uEncre: {value: new THREE.Vector3(.08, .06, .07)}};
-  const VS = peau => `#include <common>
+  const VS = (peau,court) => `#include <common>
     ${peau ? "#include <skinning_pars_vertex>" : ""}
     attribute vec3 nLisse; uniform vec2 uRes; uniform float uLarg;
     void main() {
       vec3 objectNormal = nLisse;
-      ${peau ? "#include <skinbase_vertex>\n#include <skinnormal_vertex>" : ""}
+      ${court ? "mat4 boneMatX=getBoneMatrix(skinIndex.x),boneMatY=getBoneMatrix(skinIndex.y),boneMatZ=mat4(0.),boneMatW=mat4(0.);\n#include <skinnormal_vertex>" : peau ? "#include <skinbase_vertex>\n#include <skinnormal_vertex>" : ""}
       #include <begin_vertex>
       ${peau ? "#include <skinning_vertex>" : ""}
       vec4 mv = modelViewMatrix * vec4(transformed, 1.), p = projectionMatrix * mv;
@@ -535,8 +547,8 @@ const TRAIT = DA_CEL && COUREUR_CUIT && PARAMS.get("trait") !== "0" ? (() => {
       vec4 q = projectionMatrix * vec4(mv.xy, mv.z - .04, 1.); p.z = q.z / q.w * p.w;
       gl_Position = p; }`;
   const FS = "uniform vec3 uEncre; void main() { gl_FragColor = vec4(uEncre, 1.); }";
-  const m = peau => new THREE.ShaderMaterial({skinning: peau, side: THREE.BackSide, uniforms: U, vertexShader: VS(peau), fragmentShader: FS});
-  const peau = m(true), rigide = m(false);
+  const m = (peau,court=false) => new THREE.ShaderMaterial({skinning: peau, side: THREE.BackSide, uniforms: U, vertexShader: VS(peau,court), fragmentShader: FS});
+  const peau = m(true), simple=m(true,true), rigide = m(false);
   function poser(groupe) {
     const TOUT = PARAMS.get("trait_tout") === "1", SANS = new Set(["detail", "chape", "chapeAv"]);
     const silhouette = o => o.isSkinnedMesh ? /^figurine/.test(o.name) : o.userData.tag === "pneu" || (o.name === "piece_fort" && o.parent && /^(direction|velo)$/.test(o.parent.name));
@@ -544,7 +556,8 @@ const TRAIT = DA_CEL && COUREUR_CUIT && PARAMS.get("trait") !== "0" ? (() => {
     for (const o of pieces) {
       let c;
       if (o.isSkinnedMesh) { const loin = !TOUT && o.name === "figurine" && o.parent && o.parent.children.find(n => n.name === "figurine_loin");
-        c = new THREE.SkinnedMesh(loin ? loin.geometry : o.geometry, peau); c.bind(o.skeleton, o.bindMatrix); c.bindMode = o.bindMode; }
+        const geo=loin ? loin.geometry : o.geometry;
+        c = new THREE.SkinnedMesh(geo, deuxPoids(geo.attributes.skinWeight)?simple:peau); c.bind(o.skeleton, o.bindMatrix); c.bindMode = o.bindMode; }
       else c = new THREE.Mesh(o.geometry, rigide);
       c.userData.trait = true; c.name = "trait"; c.frustumCulled = false; c.renderOrder = o.renderOrder; c.layers.mask = o.layers.mask;
       o.add(c);

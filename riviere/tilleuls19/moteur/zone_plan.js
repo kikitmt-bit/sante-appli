@@ -50,6 +50,8 @@ function reperesCol(Z, poser) {
   const sorte = (v, s) => { const d = v.vide !== undefined ? v.vide : Z.donnees.vide; if (Array.isArray(d)) { const q = d.find(a => s >= (a.a || 0) && s < (a.b === undefined ? 1e9 : a.b)); return q ? q.style : "glissiere"; } return d || "glissiere"; };
   const pasEau = (...pts) => !Z.eaux.length || pts.every(q => Z.eauEn(q.x, q.z).e > 1);
   for (const v of V) { if (v.sol !== "chaussee" || v.t) continue;
+    // Petit col sans ravin au ras de la chaussée. Les ponts restent traités séparément.
+    if (typeof tilleuls19 === "function" && tilleuls19()) continue;
     for (const sg of [-1, 1]) {
       const n = Math.floor(v.L), vide = new Uint8Array(n + 1), fort = new Uint8Array(n + 1);
       for (let s = 0; s <= n; s++) { const c = Z.enVoie(v, s), y = Z.sol(c.x, c.z), a = Z.enVoie(v, s, sg * (v.l / 2 + 6)), b = Z.enVoie(v, s, sg * (v.l / 2 + 12)), p = Z.enVoie(v, s, sg * (v.l / 2 + 10));
@@ -236,7 +238,7 @@ function* remplirZonePas() {
       if (!mieux || note > mieux.note) mieux = {x, z, i, note, vu}; }
     if (mieux && mieux.vu >= 40) { const vrt = P.graine % 3; semer(mieux.x, mieux.z, 7.5); prendre(boite(mieux.x, mieux.z, 0, 9, 9));
       poser(puys16 ? "puys_arbre" : "allier_chene", mieux.x, mieux.z, (P.graine * 2.39) % 6.283, {...(puys16 ? {plan:0,essence:0,variante:.71,ech:1.52}:{}),r: 4, h: [11, 12.5, 10][vrt], decale: [.9, -.7, .5][vrt], repere: true, voir: true, dur: true}); P.chene = mieux; } }
-  if(puys16 && PARAMS.get("pres")!=="0"){
+  if(puys16 && !(typeof tilleuls19 === "function" && tilleuls19()) && PARAMS.get("pres")!=="0"){
     const champs=[],bords=P.objets.filter(q=>q.o==="bord_vide");
     for(const v of V){
       if(v.sol!=="chaussee" || v.t || v.L<62)continue;

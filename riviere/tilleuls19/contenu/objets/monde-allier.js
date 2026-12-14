@@ -279,12 +279,12 @@ function feuillagePuys(F,o){
  const bois=hex(e===2?'#887557':'#564638'),haut=[0,1,0],bas=[0,-1,0],loin=p===2;
  const tau=Math.PI*2;
  function masse(x,y,z,r,h,d,n,k){
-  const bascule=k*2.7;
-  const pied=[x+.08*r,y-h*.74,z],tete=[x-.14*r,y+h,z+.1*d],bord=[],dos=[];
+  const bascule=k*2.7,vent=.16*Math.sin(7*v+k);
+  const pied=[x+.08*r,y-h*.74,z],tete=[x+r*(vent-.11),y+h*.93,z+.15*d],bord=[],dos=[];
   for(let i=0;i<n;i++){
-   const t=tau*i/n+bascule,C=Math.cos(t),S=Math.sin(t),R=.94+.112*Math.sin(3*t+k)+.073*Math.cos(5*t-k);
+   const t=tau*i/n+bascule,C=Math.cos(t),S=Math.sin(t),R=.96+.16*Math.sin(3*t+k)+.09*Math.cos(5*t-k);
    bord.push([x+r*C*R,y+h*(.12*Math.sin(3*t+k)+.086*C-.06),z+d*S*R]);
-   dos.push([x+r*(.7*C*R-.085),y+h*(.57+.137*Math.sin(t*3-k)),z+d*(.69*S*R+.03)])
+   dos.push([x+r*(.78*C*R+vent-.06),y+h*(.62+.18*Math.sin(t*3-k)),z+d*(.77*S*R+.03)])
   }
   for(let i=0;i<n;i++){
    const j=(i+1)%n,u=bord[i],w=bord[j],U=dos[i],W=dos[j];
@@ -300,10 +300,10 @@ function feuillagePuys(F,o){
   const conif=e===1,N=conif?6:9;
   for(let j=0;j<(conif?2:1);j++){
    const Y=conif?2.12+2.67*j:5.15+v*.74,R=conif?2.78-j*.99:3.34;
-   const sommet=[v-.53,Y+(conif?5.15:2.55),.2],pied=[0,Y-(conif?.12:2.08),0],ring=[];
+   const sommet=[(v-.53)*(conif?1.2:2.4),Y+(conif?4.6+v:1.75+v),.4*Math.cos(17*v)],pied=[0,Y-(conif?.12:2.08),0],ring=[];
    for(let i=0;i<N;i++){
-    const t=i*tau/N+v*3+j*.52,r=R*(1+.14*Math.sin(t*3+v));
-    ring.push([r*Math.cos(t),Y+.72*Math.cos(t*3+.6)+.19*Math.sin(t),r*Math.sin(t)])
+    const t=i*tau/N+v*3+j*.52,r=R*(1+.18*Math.sin(t*3+v)+.09*Math.cos(5*t+v*13));
+    ring.push([r*Math.cos(t),Y+(conif?.54:.95)*Math.cos(t*3+.6)+.19*Math.sin(t),r*Math.sin(t)])
    }
    for(let i=0;i<N;i++){
     const u=ring[i],w=ring[(i+1)%N],lit=(u[2]+w[2])-.45*(u[0]+w[0])>-.72*R;
@@ -323,15 +323,15 @@ function feuillagePuys(F,o){
  F.cyl(0,-.7,0,e===0?.34:.24,.115,5.75,loin?4:6,bois);
  if(e===1){
   // Une peau continue, sans cônes emboîtés. Deux niveaux de rameaux et une flèche.
-  const n=p?7:10,etages=3,hauteur=8.75+1.6*v,rayon=2.81+.38*Math.sin(10*v);
+  const n=p?7:10,etages=3,hauteur=8.35+2.35*v,rayon=2.63+.54*Math.sin(10*v);
   const axe=h=>[(v-.5)*h*.086,h,.17*Math.sin(h*.4+v)];
   let prev;
   function couronne(y,r,phase,decoupe,ombre){
     const pts=[];
     for(let i=0;i<n;i++){
       const t=tau*(v+i/n)+phase, pointe=i%2===0;
-      const hauteurLocale=y+(pointe?-.28:.25)*decoupe+.12*Math.sin(3*t+phase);
-      const a0=axe(hauteurLocale),R=r*((pointe?1:.8)+.11*Math.sin(3*t+phase*2)+.08*Math.sin(5*t));
+      const hauteurLocale=y+(pointe?-.32:.18)*decoupe+.18*Math.sin(3*t+phase+v*6);
+      const a0=axe(hauteurLocale),R=r*((pointe?1:.73)+.16*Math.sin(3*t+phase*2)+.09*Math.sin(5*t+v*8));
       pts.push([a0[0]+R*Math.cos(t),hauteurLocale,a0[2]+R*Math.sin(t)])
     }
     for(let i=0;i<n;i++){
@@ -355,14 +355,15 @@ function feuillagePuys(F,o){
   }
   return
  }
- const hautPort=e===2,R=hautPort?1.63:2.86,H=hautPort?3.47:2.12;
+ // Ports élancé, étalé et arrondi. Répartir les volumes existants sur les charpentières.
+ const hautPort=e===2,R=hautPort?1.46+v*.45:e===3?3.16:2.77,H=hautPort?3.53:e===3?1.83:2.2;
  const y=5.8+v*.76;
- masse(-.27,y,0,R,H,R*.94,p?7:10,v);
+ masse(-.27+.42*Math.sin(9*v),y,.32*Math.cos(11*v),R,H,R*.94,p?7:10,v);
  for(let i=0;i<(loin?2:p?2:4);i++){
-  const t=v*tau+i*2.4,r=R*(.69+.22*Math.sin(3*t)),x=r*Math.cos(t),z=r*Math.sin(t),cy=y-1.11+.54*Math.sin(t*2.13);
+  const t=v*tau+i*2.4,r=R*(.76+.18*Math.sin(3*t)),x=r*Math.cos(t),z=r*Math.sin(t),cy=y-.55+1.16*Math.sin(t*2.13);
   if(!loin)F.pointe(0,2.1,0,x,cy-2.1,z,.157,Math.hypot(x,cy-2.1,z),5,bois);
-  masse(x,cy,z,R*.74,H*.74,R*.65,p?5:7,t);
-  if(p===0&&i%2===0)masse(x*1.41,cy+.24,z*1.41,R*.405,H*.44,R*.44,6,t+.9)
+  masse(x,cy,z,R*(.71+.12*Math.cos(t*3)),H*(.78+.14*Math.sin(t*4)),R*.65,p?5:7,t);
+  if(p===0&&i%2===0)masse(x*1.32,cy+.68,z*1.32,R*.405,H*.44,R*.44,6,t+.9)
  }
 }
 
@@ -372,12 +373,23 @@ OBJETS.puys_arbre = feuillagePuys;
 OBJETS.puys_talus = function(F,o) {
   const roche=o.roche, v=o.variante;
   const gris=hex("#555764"), reflet=hex("#969087"), vert=hex("#496645"), or=hex(v>.87?"#A69840":"#829748");
-  for(let i=0;i<3;i++){
-    const x=[0,-.71,.66][i], z=[0,.23,-.33][i], h=[.85,.48,.46][i]*(.6+v*.42)*(roche?1.37:1);
+  // Remplacer la troisième masse par des touffes larges, ancrées au terrain.
+  const sec=hex(v>.65?"#B4A65D":"#95A354");
+  for(let i=0;i<7;i++){
+    const t=i*2.4+v*8,r=.66+.59*Math.sin(i*7+v)**2;
+    const x=r*Math.cos(t),z=r*Math.sin(t),h=.16+.25*Math.cos(i*13+v*3)**2;
+    for(let j=-1;j<=1;j++){
+      const a=t+j*1.94,dx=.105*Math.cos(a),dz=.105*Math.sin(a);
+      const X=x+j*.095,Z=z+.06*j,y=solLocal(F,X,Z)-.055;
+      F.tri([X-dx,y,Z-dz],[X+.11*j+.08,y+h*(j?1:1.32),Z-dx],[X+dx,y,Z+dz],j===1?vert:j?or:sec,[0,1,0]);
+    }
+  }
+  for(let i=0;i<2;i++){
+    const x=[0,-.71,.66][i], z=[0,.23,-.33][i], h=[.85,.48,.46][i]*(.6+v*.42)*(roche?1.21:.76);
     const y=solLocal(F,x,z), n=5;
     const anneau=(r,dy)=>Array.from({length:n},(_,k)=>{
       const u=6.2831853*k/n+v;
-      return [x+r*Math.cos(u),y+dy+h*.12*Math.sin(3*u),z+.8*r*Math.sin(u)];
+      return [x+r*Math.cos(u)*(1+.18*Math.cos(3*u)),y+dy+h*.14*Math.sin(3*u),z+.78*r*Math.sin(u)];
     });
     const base=anneau(h,-.88),milieu=anneau(h*.91,h*.44),dessus=anneau(h*.64,h*.83);
     for(let k=0;k<n;k++){
