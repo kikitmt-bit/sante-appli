@@ -75,20 +75,25 @@ function majMontre() {
   el.classList.toggle("la", !!la);
   el.textContent = la ? "MONTRE RELIÉE" : "Montre : ouvre « Capteurs », " + (MACHINE.montre || MACHINE.nom) + ", ● Enregistrer";
 }
-/* (14/12, Kiki) le cœur de la montre à vélo, sans rien lancer sur la montre : pendant une course (vraie ou essai), le jeu demande au petit serveur
-   (POST /api/coeur, Pathetico sur Cloudflare) de réveiller l'appli de la montre par un message Firebase ; elle envoie alors son cœur toutes les
-   5 s sur les relais (« etat », h), comme l'appli Capteurs. « encore » toutes les 8 min (sinon la montre s'arrête seule après 15 min), « fin » quand
-   la course s'arrête ou que la page se ferme. */
-const REVEIL = {actif: false, dernier: 0};
+/* (14/12, Kiki) le cœur de la montre à vélo, sans rien lancer sur la montre : dès que le jeu s'ouvre (le menu : le temps de choisir son circuit,
+   la montre est prête au premier coup de pédale), il demande au petit serveur (POST /api/coeur, Pathetico sur Cloudflare) de réveiller l'appli de
+   la montre par un message Firebase ; elle envoie alors son cœur toutes les 5 s sur les relais (« etat », h), comme l'appli Capteurs. « encore »
+   toutes les 8 min (sinon la montre s'arrête seule après 15 min) ; « fin » après 10 min de menu sans course, ou quand la page se cache ou se ferme.
+   Une course qui commence (ou la page qui revient) le relance. */
+const REVEIL = {actif: false, dernier: 0, vu: Date.now(), MENU: 10 * 60e3};
 function reveilMontre(a) {
   try { fetch("/api/coeur", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({a}), credentials: "same-origin", keepalive: true}).catch(() => {}); } catch (e) {}
 }
+function majReveil() {
+  const visible = document.visibilityState === "visible";
+  if (S.mode && visible) REVEIL.vu = Date.now();   // en course : les 10 min de menu repartent de maintenant
+  const voulu = visible && Date.now() - REVEIL.vu < REVEIL.MENU;
+  if (voulu && (!REVEIL.actif || Date.now() - REVEIL.dernier > 8 * 60e3)) { reveilMontre(REVEIL.actif ? "encore" : "debut"); REVEIL.actif = true; REVEIL.dernier = Date.now(); }
+  else if (!voulu && REVEIL.actif) { reveilMontre("fin"); REVEIL.actif = false; }
+}
 if (MACHINE_NOM === "velo" && MONTRE.sujet && D.api && D.inscrit) {
-  setInterval(() => {
-    const roule = !!S.mode && document.visibilityState === "visible";
-    if (roule && (!REVEIL.actif || Date.now() - REVEIL.dernier > 8 * 60e3)) { reveilMontre(REVEIL.actif ? "encore" : "debut"); REVEIL.actif = true; REVEIL.dernier = Date.now(); }
-    else if (!roule && REVEIL.actif) { reveilMontre("fin"); REVEIL.actif = false; }
-  }, 5000);
+  majReveil(); setInterval(majReveil, 5000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") REVEIL.vu = Date.now(); majReveil(); });
   addEventListener("pagehide", () => { if (REVEIL.actif) { reveilMontre("fin"); REVEIL.actif = false; } });
 }
 if (MONTRE.sujet) { $("hMontre").hidden = false; RELAIS.forEach(ecouterRelais); majMontre(); setInterval(majMontre, 1000); }
