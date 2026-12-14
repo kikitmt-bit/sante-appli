@@ -75,9 +75,30 @@ async function chargerCoureur() {
   } catch (err) { COUREUR.etat = "echec"; COUREUR.erreur = String(err && err.message || err); console.warn("coureur d'Échappée Belle pas chargé :", err); }
 }
 /* (re)fait l'équipage d'après les fiches : au chargement, et quand le vestiaire change quelque chose */
+// 14I. Les deux fiches d'essai restent hors du vestiaire et du stockage.
+function equipementPuys(ami) {
+  if (typeof JEU_VELO === "undefined" || !JEU_VELO || PARAMS.get("monde") !== "bd" || PARAMS.get("puys") !== "1") return null;
+  const lac = ami !== (PARAMS.get("tenue") === "aydat");
+  const corps = Object.assign({}, Figurine.FICHE_DEFAUT, {
+    profilBD: lac ? "fin" : "sport", motif: "puys", haut: lac ? "long" : "maillot",
+    couleurs: lac ? ["#376961","#F9EBCB","#95C9CD"] : ["#173E50","#F5E9CA","#F29D43"],
+    bas_couleurs: lac ? ["#24354B","#9BC7CB"] : ["#182638","#346B6A"],
+    tete_couleur: lac ? "#274354" : "#F1ECDA", chaussettes:"hautes", chaussettes_couleur:"#F5E9CA"
+  });
+  const velo = Object.assign({}, VeloPop.FICHE_DEFAUT, lac ?
+    {cadre:"vtt",largeur:"vtt",pneus:"crampons",guidon:"plat",roues:"branches5",extras:["sacoche"]} :
+    {roues:"rayons",extras:["bidon","sacoche"]}, {
+    compteur:"relief", finitionPuys:true, regrouperJantes:PARAMS.get("trait_tout")!=="1" && PARAMS.get("jantes")!=="0",
+    couleurs:Object.assign({},VeloPop.FICHE_DEFAUT.couleurs,lac ?
+      {cadre:"#72ADA7",cadre2:"#274354",selle:"#293442"} :
+      {cadre:"#D95134",cadre2:"#F4E7C7",selle:"#253443",guidoline:"#163D50"})
+  });
+  return {corps,velo};
+}
 async function fabriquerCoureur() {
-  const e = await Coureur.equipage({coureur: "grimpeur", velo: VeloPop.fabriquer(ficheVeloEB()), habits: false});
-  Figurine.habiller(e, ficheCoureur());
+  const essai = equipementPuys(false);
+  const e = await Coureur.equipage({coureur: "grimpeur", velo: VeloPop.fabriquer(essai ? essai.velo : ficheVeloEB()), habits: false});
+  Figurine.habiller(e, essai ? essai.corps : ficheCoureur());
   eclairerCoureur(e);
   const vieux = COUREUR.g;
   const g = new THREE.Group(); g.name = "coureur"; g.rotation.order = "YZX"; g.visible = !!(vieux && vieux.visible); g.add(e.groupe);
@@ -111,7 +132,9 @@ function poserCoureur(t, dt, S, e) {
   let proche = 0; if (e.roule && v > 6) for (const d of [8, 14, 20]) proche = Math.max(proche, Math.atan(v * v * Math.abs(PISTE.COURB[idx(S.s + d)] || 0) / 9.8) * 1.5);
   const J = coureurSuitTes(dt, S, e, v, pente);
   E.detail(camera.position.distanceTo(g.position) > 30 ? 2 : camera.position.distanceTo(g.position) > 12 ? 1 : 0);   // (lot 2d) toi : presque toujours tout
-  E.poser(dt, {cadence: e.roule && !e.libre ? Math.max(8, VELO.cadence || 0) : 0, vitesse: e.roule ? Math.max(.5, e.v) : 0, pente, danse: J.danse, effort: J.effort, sprint: J.sprint,
+  const visite = typeof DIAG !== 'undefined' && DIAG && DIAG.course && PARAMS.get('puys') === '1' && PARAMS.get('monde') === 'bd';
+  const rpm = visite ? (DIAG.course.v > 0 ? Math.min(98, 68 + 2 * DIAG.course.v) : 0) : Math.max(8, VELO.cadence || 0);
+  E.poser(dt, {cadence: e.roule && !e.libre ? rpm : 0, vitesse: e.roule ? Math.max(.5, e.v) : 0, pente, danse: J.danse, effort: J.effort, sprint: J.sprint,
     braquet: J.braquet, nBraquets: J.n, fete: J.fete, salut: J.salut, regard: J.regard,
     virage: e.roule ? -VELO.incl : 0, virageProche: proche - Math.abs(VELO.incl) * .5, choc: VELO.choc || 0, cahots: sf === "paves" ? .6 : sf === "terre" ? .45 : .08});
   g.updateMatrixWorld(true);
@@ -209,14 +232,14 @@ function ombreCoureur(g) {
 /* (9/12) la tache sous le vélo : une ellipse bleu nuit posée à plat sous les roues (1,9 × 0,55 m), bord net lissé sur un pixel, un seul petit
    dessin ; plus claire la nuit, sous la pluie, dans une grotte ; ?tache=0 : sans */
 const TACHE_C = {m: null};
-function tacheCoureur(g) {
-  if (!TACHE_C.m) {
+function tacheCoureur(g, support = TACHE_C) {
+  if (!support.m) {
     const mat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, extensions: {derivatives: true},
       uniforms: {uF: {value: .38}}, vertexShader: "varying vec2 vU; void main() { vU = position.xz * 2.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
       fragmentShader: "uniform float uF; varying vec2 vU; void main() { float d = length(vU), a = 1. - clamp((d - .82) / max(fwidth(d), 1e-3), 0., 1.); if (a < .01) discard; gl_FragColor = vec4(.08, .1, .16, a * uF * (1. - .35 * smoothstep(.2, .82, d))); }"});
-    TACHE_C.m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat); TACHE_C.m.frustumCulled = false; TACHE_C.m.name = "tache-coureur"; scene.add(TACHE_C.m);
+    support.m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat); support.m.frustumCulled = false; support.m.name = "tache-coureur"; scene.add(support.m);
   }
-  const t = TACHE_C.m, nuit = COMMUNS.uNuit ? COMMUNS.uNuit.value : 0;
+  const t = support.m, nuit = COMMUNS.uNuit ? COMMUNS.uNuit.value : 0;
   t.visible = g.visible; if (!t.visible) return;
   t.material.uniforms.uF.value = .38 * clamp(1 - nuit * .6, .4, 1);
   t.position.set(g.position.x, g.position.y + .02, g.position.z); t.rotation.order = "YZX"; t.rotation.set(g.rotation.x, g.rotation.y, 0);

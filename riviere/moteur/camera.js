@@ -71,6 +71,8 @@ function cadrer(dt, S, T) {   // S : l'état du jeu (s, vn, fige) ; T : le temps
     const m = pose(S.s, M.d), a0 = Math.atan2(m.x - c.x, m.z - c.z), dx = d.x - c.x, dz2 = d.z - c.z; let e = Math.atan2(dx, dz2) - a0; e -= Math.round(e / (Math.PI * 2)) * Math.PI * 2;
     const em = fl !== null ? .21 : .2; if (Math.abs(e) > em) { const a1 = a0 + Math.sign(e) * em, l = Math.hypot(dx, dz2); cam_cv.x = c.x + Math.sin(a1) * l; cam_cv.z = c.z + Math.cos(a1) * l; } }
   const spr = !velo && typeof cycActif === "function" && cycActif(), vit = velo || spr ? vitrine(dt, S, spr ? CYC_PL.velo.m.position : null) : 0; camera.lookAt(cam_cv);   // (17/11) le cycliste en sprite : contenu/montures/cycliste_sprite.js
+  // 15C. Laisser respirer le sommet en montée, sans changer l'orbite de départ.
+  if (velo && typeof PAYS_PUYS !== "undefined" && PAYS_PUYS && VUE.mode === "jeu") camera.rotateX(.055 * (1 - vit));
   const roulis = clamp(-P.COURB[idx(S.s + 3)] * 1.5, -.11, .11) * (.35 + .65 * Math.min(1, S.vn));   // elle se penche dans le virage, d'autant plus qu'on va vite
   CAM.roulis += (roulis - CAM.roulis) * (net ? 1 : 1 - Math.exp(-dt / .35));
   camera.rotateZ(CAM.roulis * (1 - vit) * (CAM.roulisF === undefined ? 1 : CAM.roulisF) + (B ? B.rz * (1 - vit) : 0));

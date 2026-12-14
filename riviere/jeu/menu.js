@@ -131,7 +131,9 @@ function peindreCiel(cv, heure, meteo) {   // une petite scène en pixels : ciel
 /* ---- le menu ---- */
 function circuitsDuMenu() {
   const disc = ACTIVITE[MACHINE_NOM];
-  return Object.entries(NIVEAUX).filter(([k, n]) => !n.cache && disciplineDe(n) === disc && pourMachine(n, MACHINE_NOM)).sort((x, y) => (y[1].jour ? 1 : 0) - (x[1].jour ? 1 : 0))
+  const bulle = typeof tilleuls19 === "function" && PARAMS.get("tilleuls") === "1" && MACHINE_NOM === "velo";
+  const priorite = ([id,n]) => bulle && id === "velo-col" ? 2 : n.jour ? 1 : 0;
+  return Object.entries(NIVEAUX).filter(([k, n]) => (!n.cache || (bulle && k === "velo-col")) && disciplineDe(n) === disc && pourMachine(n, MACHINE_NOM)).sort((x, y) => priorite(y) - priorite(x))
     .concat(Object.entries(CIRCUITS_PERSO).filter(([k, n]) => disciplineDe(n) === disc && pourMachine(n, MACHINE_NOM)));
 }
 const estCourant = id => ACTIVITE[MACHINE_NOM] === DISCIPLINE && !NIVEAU.brouillon && (NIVEAU.id || "") === id;
@@ -187,7 +189,7 @@ function ouvrirMenu() {
   const attend = (lireLS(ATTENTE, []) || []).length, der = (D.dernieres || {})[MACHINE_NOM] || (MACHINE_NOM === "rameur" ? D.derniere : null), bonne = ACTIVITE[MACHINE_NOM] === DISCIPLINE && !NIVEAU.vide;
   const liste = circuitsDuMenu();
   MENU.sur = 0; MENU.jet = 0;
-  el.innerHTML = `<header class="m-tete"><div class="m-nom">Pathetico</div>
+  el.innerHTML = `<header class="m-tete"><div class="m-nom">${typeof tilleuls19==="function" && tilleuls19() ? "Bulle · 19I" : "Pathetico"}</div>
       <nav class="m-machines"${choisie ? "" : " hidden"}>${MACHINES_MENU.map(([k, t, ic]) => `<button class="m-machine${choisie && k === MACHINE_NOM ? " on" : ""}" data-machine="${k}"><i>${ic}</i><b>${t}</b></button>`).join("")}</nav>
       ${menuPersoVelo ? `<a class="m-menu-perso" href="intent://menu#Intent;scheme=pathetico-velo;package=com.boqun.aircast;end">← Menu perso</a>` : boutonPlein("m-rond")}<button class="m-rond" id="mRegl" title="Réglages">⚙</button></header>
     ${!choisie ? `<div class="m-accueil"><h1>Quelle machine aujourd'hui ?</h1><div class="m-grandes">${MACHINES_MENU.map(([k, t, ic, s]) => `<button class="m-machine grande" data-machine="${k}"><i>${ic}</i><b>${t}</b><small>${s}</small></button>`).join("")}</div>

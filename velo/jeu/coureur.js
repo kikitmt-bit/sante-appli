@@ -276,7 +276,7 @@ window.Coureur = (function () {
         const tg = n.userData.tag;
         if (tg === "chape") this.chape = n; if (tg === "chapeAv") this.chapeAv = n;
         if (tg === "detail" || tg === "chape" || tg === "chapeAv") this.details.push(n);
-        if (tg === "pneu" && n.userData.R) { n.geometry = n.geometry.clone(); this.pneus.push({ m: n, base: Float32Array.from(n.geometry.attributes.position.array), R: n.userData.R, e: n.userData.ecrase || .004, roue: n.parent.name }); }
+        if (tg === "pneu" && n.userData.R && !(typeof LEGER !== "undefined" && LEGER && !(typeof PARAMS !== "undefined" && PARAMS.get("pneus") === "1"))) {   /* (14H-7) pas d'écrasement sur l'écran léger, ?pneus=1 pour le remettre */ n.geometry = n.geometry.clone(); this.pneus.push({ m: n, base: Float32Array.from(n.geometry.attributes.position.array), R: n.userData.R, e: n.userData.ecrase || .004, roue: n.parent.name }); }
         if (n.userData.tag === "rayons") this.rayons.push(n);
         if (n.userData.voile) { n.material = n.material.clone(); this.voiles.push(n); }
         if (n.userData.bidon) { const b = n.userData.bidon, v3 = o => new THREE.Vector3(o.x, o.y, o.z); this._bidonVelo = { mesh: n, centre: v3(b.centre), axe: v3(b.axe).normalize() }; } });

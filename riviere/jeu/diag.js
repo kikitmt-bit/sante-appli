@@ -99,3 +99,87 @@ if (DIAG) {
     },
   };
 }
+
+// Banc duo Bulle. Installation à la demande, après chargement du coureur.
+// Un second squelette et un vélo complet, sans capteur, inventaire ni enregistrement.
+if (DIAG && PARAMS.get("duo") === "1" && PARAMS.get("monde") === "bd" && PARAMS.get("cable") === "0") {
+  let charge = null, second = null, demande = 0, actif = false, poses = 0, cadence = 82;
+  const essaiDuo = () => S.mode === "essai" && DIAG.course && COUREUR.etat === "pret";
+  const ombrePartenaire = {m:null};
+  function masquerPartenaire(g) {
+    g.visible=false;
+    if(ombrePartenaire.m) ombrePartenaire.m.visible=false;
+  }
+  function retirerDuo() {
+    if(second) masquerPartenaire(second.g);
+    actif = false;
+    if (second && second.g.parent) second.g.parent.remove(second.g);
+  }
+  async function construireDuo() {
+    const essai = typeof equipementPuys === "function" ? equipementPuys(true) : null;
+    const e = await Coureur.equipage({coureur: "grimpeur", velo: VeloPop.fabriquer(essai ? essai.velo : ficheVeloEB()), habits: false});
+    Figurine.habiller(e, essai ? essai.corps : ficheCoureur());
+    eclairerCoureur(e);
+    const g = new THREE.Group();
+    g.name = "diag-duo";
+    g.rotation.order = "YZX";
+    g.visible = false;
+    g.add(e.groupe);
+    e.detail(0);
+    // NET peut restreindre scene.children à la liste renvoyée par herosAPart.
+    const liste = herosAPart, poser = poserCoureur, debut = diagDebut;
+    herosAPart = function () {
+      const groupes = liste();
+      if (actif) groupes.push(g);
+      return groupes;
+    };
+    diagDebut = function () {
+      debut();
+      if (!actif) return;
+      if (!essaiDuo()) retirerDuo();
+      // RENDU_TOT dessine maintenant la pose précédente, avant le prochain poserCoureur.
+      // Conserver sa visibilité jusque-là, y compris pendant une pause.
+      else if (!COUREUR.g.visible) masquerPartenaire(g);
+    };
+    poserCoureur = function (t, dt, etat, mouvement) {
+      const retour = poser(t, dt, etat, mouvement);
+      if (!actif || !essaiDuo()) return retour;
+      if (!COUREUR.g.visible) { masquerPartenaire(g); return retour; }
+      // Même trajectoire décalée de 1,10 m sur l'axe local du vélo. Aucun calcul réseau.
+      g.position.copy(COUREUR.g.position);
+      g.rotation.copy(COUREUR.g.rotation);
+      g.translateX(1.10);
+      g.visible = true;
+      if (essai && typeof hauteur === "function") {
+        const y = hauteur(g.position.x,g.position.z);
+        if(Number.isFinite(y) && Math.abs(y-g.position.y)<.45) g.position.y=y;
+        if (typeof DA_CEL!=="undefined" && DA_CEL && PARAMS.get("tache")!=="0" && PARAMS.get("tache_duo")!=="0")
+          tacheCoureur(g,ombrePartenaire);
+      }
+      e.poser(dt, {cadence: DIAG.course.v > 0 ? cadence : 0, vitesse: DIAG.course.v, pente: PISTE.PENTE[idx(etat.s)] || 0,
+        virage: -VELO.incl || 0, effort: .5, braquet: 7, nBraquets: 15});
+      g.updateMatrixWorld(true);
+      poses++;
+      return retour;
+    };
+    return {g};
+  }
+  window.__diag.duoEtat = () => ({actif, poses, cadence, place: !!(actif && second.g.visible)});
+  window.__diag.duo = async (oui = true, rpm = 82) => {
+    const ordre = ++demande;
+    retirerDuo();
+    if (!oui) return window.__diag.duoEtat();
+    if (!essaiDuo() || !Number.isFinite(rpm) || rpm < 0 || rpm > 180)
+      throw Error("Lancer __diag.course en essai avec le coureur prêt. Cadence de 0 à 180.");
+    if (!charge) charge = construireDuo().catch(err => { charge = null; throw err; });
+    const modele = await charge;
+    if (ordre !== demande || !essaiDuo()) return window.__diag.duoEtat();
+    second = modele;
+    cadence = rpm;
+    second.g.visible = false;
+    second.g.traverse(o => { o.layers.mask = COUREUR.g.layers.mask; });
+    scene.add(second.g);
+    actif = true;
+    return window.__diag.duoEtat();
+  };
+}

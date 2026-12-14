@@ -30,7 +30,7 @@ window.Figurine = (function () {
     tete: { nom: "Sur la tête", choix: { route: "Casque de route", aero: "Casque aéro", foot: "Casque de foot US", casquette: "Casquette", bonnet: "Bonnet à pompon", viking: "Viking", couronne: "Couronne", aucun: "Rien" } },
     lunettes: { nom: "Lunettes", choix: { aucune: "Aucune", sport: "De sport", rondes: "Rondes", etoiles: "Étoiles" } },
     haut: { nom: "Haut", choix: { maillot: "Maillot", long: "Manches longues", foot: "Maillot de foot US", hawai: "Chemise hawaïenne", costume: "Costume" } },
-    motif: { nom: "Motif", choix: { uni: "Uni", bandes: "Bande", flancs: "Flancs", bicolore: "Bicolore", pois: "Pois", echarpe: "Écharpe" } },
+    motif: { nom: "Motif", choix: { uni: "Uni", bandes: "Bande", flancs: "Flancs", bicolore: "Bicolore", pois: "Pois", echarpe: "Écharpe", puys: "Chaîne des Puys" } },
     bas: { nom: "Bas", choix: { cuissard: "Cuissard", short: "Short de plage", pantalon: "Pantalon", tutu: "Tutu" } },
     chaussettes: { nom: "Chaussettes", choix: { basses: "Basses", hautes: "Hautes", aucune: "Sans" } },
     chaussures: { nom: "Chaussures", choix: { velo: "Vélo", baskets: "Baskets montantes", bottes: "Bottes", clown: "Clown" } },
@@ -74,14 +74,25 @@ window.Figurine = (function () {
     const pos = [], cols = [], nor = [], Y = V(0, 1, 0);
     const tri = (p, q, s, c, np, nq, ns) => { pos.push(...p, ...q, ...s); cols.push(c, c, c); if (lisse) nor.push(...np, ...nq, ...ns); };
     const nrm = (r, k, sl) => { const a = (k + .5) / n * PI * 2, v = V(Math.sin(a) / Math.max(r.rx, 1e-4), 0, Math.cos(a) / Math.max(r.rz, 1e-4)).normalize(); v.y = -sl; return v.normalize().toArray(); };
+    // 14E : une normale commune aux deux côtés de chaque anneau.
+    // Les marches à hauteur identique (ourlet, chaussette) gardent leur arête.
     if (bouts[0]) { const r0 = R[0], m = Math.min(r0.rx, r0.rz); R.unshift({ y: r0.y - m * .45, rx: r0.rx * .72, rz: r0.rz * .72, c: r0.c, dz: r0.dz, dx: r0.dx }); }
     if (bouts[1]) { const r1 = R[R.length - 1], m = Math.min(r1.rx, r1.rz); R.push({ y: r1.y + m * .45, rx: r1.rx * .72, rz: r1.rz * .72, c: r1.c, dz: r1.dz, dx: r1.dx }); }
+    function normaleAnneau(i,k){
+      const r=R[i], avant=R[i-1], apres=R[i+1];
+      const a=avant && r.y-avant.y>1e-6 ? avant:r;
+      const b=apres && apres.y-r.y>1e-6 ? apres:r;
+      if(a===b)return nrm(r,k,0);
+      const n=nrm(r,k,0), p=pt(a,k), q=pt(b,k);
+      return nrm(r,k,(n[0]*(q[0]-p[0])+n[2]*(q[2]-p[2]))/(b.y-a.y));
+    }
     for (let i = 0; i < R.length - 1; i++) {
       const r0 = R[i], r1 = R[i + 1], dy = r1.y - r0.y, dr = (r1.rx + r1.rz - r0.rx - r0.rz) / 2;
       const marche = Math.abs(dy) < 1e-6, nm = [0, dr > 0 ? -1 : 1, 0], sl = marche ? 0 : dr / dy;
       for (let k = 0; k < n; k++) {
         const a = pt(r0, k), b = pt(r0, (k + 1) % n), c = pt(r1, (k + 1) % n), d = pt(r1, k), col = coul(r0, k);
-        const na = marche ? nm : nrm(r0, k, sl), nb = marche ? nm : nrm(r0, (k + 1) % n, sl), nc = marche ? nm : nrm(r1, (k + 1) % n, sl), nd = marche ? nm : nrm(r1, k, sl);
+        const N=(j,c)=>marche ? nm : lisse ? normaleAnneau(j,c) : nrm(R[j],c,sl);
+        const na=N(i,k),nb=N(i,(k+1)%n),nc=N(i+1,(k+1)%n),nd=N(i+1,k);
         tri(a, b, c, col, na, nb, nc); tri(a, c, d, col, na, nc, nd);
       }
     }
@@ -126,7 +137,7 @@ window.Figurine = (function () {
         const a = parOs ? parOs[i] : bloc.os, b = parOs ? (os2 && os2[i]) : bloc.os2, w = parOs ? (w2 ? w2[i] : 0) : bloc.w2 || 0;
         si[i * 4] = idx[a] ?? 0; sw[i * 4] = 1 - (b ? w : 0); if (b && w > 0) { si[i * 4 + 1] = idx[b] ?? 0; sw[i * 4 + 1] = w; } }
       g.setAttribute("color", new THREE.BufferAttribute(c, 3)); g.setAttribute("skinIndex", new THREE.BufferAttribute(si, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4));
-      g.setAttribute("motif", new THREE.BufferAttribute(new Float32Array(n), 1));
+      g.setAttribute("motif", new THREE.BufferAttribute(new Float32Array(n).fill(this.mimiques && fiche ? traitsBD[fiche.nom] || 0 : 0), 1));
       g.setAttribute("flotte", new THREE.BufferAttribute(flotteDe(g, fiche && fiche.nom), 1));   // (lot 2d)
       if (g.userData.normales) g.setAttribute("normal", new THREE.Float32BufferAttribute(g.userData.normales, 3)); else g.computeVertexNormals();
       geos.push(g);
@@ -209,7 +220,8 @@ window.Figurine = (function () {
     if (h === "hawai" && y >= .975 && y <= VH(u)) e = y > VH(u) - .03 ? .018 : .011;
     if (h === "costume" && y >= .93 && y <= VC(u)) e = y > VC(u) - .045 ? .019 : .013;
     if (h === "foot" && y >= .985 && y <= 1.01) e = Math.max(e, .006);
-    if (cycliste(f)) { if (y >= OURLET(u) && y <= OURLET(u) + HOURLET) e = Math.max(e, .0065);
+    if (cycliste(f)) { if (f.motif==="puys" && y>1.10 && y<1.50) e=Math.max(e,.005);
+      if (y >= OURLET(u) && y <= OURLET(u) + HOURLET) e = Math.max(e, .0065);
       if (f.motif === "echarpe" && Math.abs(y - ECHARPE(u)) <= LECH) e = Math.max(e, .0035);
       if (dansPoche(u, y)) e = Math.max(e, .011); }
     if (f.bas === "short" && y < 1 && y > .86) e = Math.max(e, .02);
@@ -245,7 +257,101 @@ window.Figurine = (function () {
     };
   }
 
+  // Étude 14D. La morphologie change les volumes au montage, jamais la cinématique.
+  // Une fiche sans profilBD garde le modèle initial. Les valeurs sont des coefficients, pas des cm.
+  const profilsBD = Object.freeze({
+    fin:     {bras: .85, jambe: .86, taille: .89, poitrine: .95},
+    sport:   {bras: .93, jambe: .94, taille: .94, poitrine: 1},
+    solide:  {bras: 1.06, jambe: 1.04, taille: 1.03, poitrine: 1.045}
+  });
+  function volumeBD(A, debut, profil, tete) {
+    // Transformer ensemble toutes les couches, y compris les lunettes, sangles et coiffures.
+    // Les données de l'atelier restent dans le repère du gabarit pour ses contrôles de contact.
+    for (let k = debut; k < A.pieces.length; k++) {
+      const g = A.pieces[k][0], pos = g.attributes.position;
+      const normales = g.userData.normales;
+      for (let j = 0; j < pos.count; j++) {
+        const y = pos.getY(j);
+        let xz, profondeur, hauteur = 1, pente = 0;
+        if (tete) {
+          // Tempe et mâchoire. Toutes les couches partagent la déformation.
+          const h=Math.max(0,Math.min(1,(1.72-y)/.139));
+          const machoire=h*h*(3-2*h);
+          xz=.811-.166*machoire; profondeur=.89-.058*machoire; hauteur=.945;
+          // Rentrer les flancs du visage sous les pommettes et marquer le menton.
+          const front=Math.max(0, Math.min(1,(pos.getZ(j)-.038)/.095));
+          const bas=Math.max(0,Math.min(1,(1.67-y)/.091));
+          xz-=.084*front*bas;
+          pos.setX(j,pos.getX(j)*(1-.046*front));
+          pos.setZ(j,pos.getZ(j)+.01*machoire+.012*front*bas);
+          pos.setY(j, 1.588 + (y - 1.588) * hauteur);
+        } else {
+          // Bassin et col inchangés. Transition douce entre taille et cage thoracique.
+          const courbe = (centre, rayon) => {
+            const t = (y-centre)/rayon;
+            return Math.abs(t)>=1 ? [0,0] : [(1-t*t)**2,-4*t*(1-t*t)/rayon];
+          };
+          const [a,da]=courbe(1.13,.185), [b,db]=courbe(1.385,.145);
+          xz=1+(profil.taille-1)*a+(profil.poitrine-1)*b;
+          profondeur=1+(xz-1)*.7;
+          pente=(profil.taille-1)*da+(profil.poitrine-1)*db;
+        }
+        const x=pos.getX(j), z=pos.getZ(j), centre=tete ? .035 : 0;
+        pos.setXYZ(j,x*xz,pos.getY(j),centre+(z-centre)*profondeur);
+        if (normales) {
+          const i=j*3, nx=normales[i]/xz, nz=normales[i+2]/profondeur;
+          const ny=(normales[i+1]-pente*(x*nx+.7*z*nz))/hauteur;
+          const d=Math.hypot(nx,ny,nz)||1;
+          normales[i]=nx/d; normales[i+1]=ny/d; normales[i+2]=nz/d;
+        }
+      }
+    }
+  }
+  // 14E.1 : l'atelier anime le visage proche sans reconstruire la tenue.
+  // Les marqueurs temporaires sont effacés avant la préparation du modèle lointain.
+  const traitsBD = {sourcil:1,bouche:2,levre:3,oeil:4,iris:4,pupille:4,reflet:4,paupiere:4};
+  function mimiquesBD(m) {
+    const g=m.geometry, p=g.attributes.position, t=g.attributes.motif;
+    const points=[];
+    for(let i=0;i<t.count;i++)if(t.getX(i)){
+      points.push([i,t.getX(i),p.getX(i),p.getY(i)]);
+      t.setX(i,0);
+    }
+    const plage=k=>{
+      const a=points.filter(v=>v[1]===k).map(v=>v[3]);
+      return a.length ? (Math.min(...a)+Math.max(...a))/2 : 0;
+    };
+    const yc=plage(2),ye=plage(4);
+    // Sourcils, inclinaison, sourire, ouverture, asymétrie, ouverture des yeux.
+    const poses={repos:[0,0,0,1,0,1],calme:[.002,-.002,-.004,1,-.002,1],
+      effort:[-.003,.003,-.006,2.1,-.002,.76],joie:[.005,-.002,.005,2.2,-.001,.85],
+      souffle:[.003,.001,-.004,3.8,-.002,1.04],malice:[.001,0,.001,1,.004,.93]};
+    const v=poses.repos.slice();
+    return function(nom,dt){
+      const cible=Object.prototype.hasOwnProperty.call(poses,nom)?poses[nom]:poses.repos;
+      let change=false;
+      for(let j=0;j<v.length;j++)if(v[j]!==cible[j]){
+        const d=cible[j]-v[j];
+        v[j]=dt==null||Math.abs(d)<.00001?cible[j]:v[j]+d*(1-Math.exp(-dt*12));
+        change=true;
+      }
+      if(!change||!points.length)return;
+      for(const [i,k,x,y] of points){
+        const u=Math.max(-1,Math.min(1,x/.024));
+        let dy=0;
+        if(k===1)dy=v[0]+v[1]*(Math.abs(x)-.038)/.018+(x>0 ? Math.max(0,v[4]) : 0);
+        if(k===2)dy=v[2]*u*u+v[4]*u+(v[3]-1)*(y-yc)*(1-u*u);
+        if(k===3)dy=-(v[3]-1)*.0015;
+        if(k===4)dy=(v[5]-1)*(y-ye);
+        p.setY(i,y+dy);
+      }
+      p.updateRange.offset=points[0][0]*3;
+      p.updateRange.count=(1+points[points.length-1][0]-points[0][0])*3;
+      p.needsUpdate=true;
+    };
+  }
   function habiller(e, fiche = {}) {
+    const profil = Object.prototype.hasOwnProperty.call(profilsBD,fiche.profilBD) ? profilsBD[fiche.profilBD] : null;
     const f = Object.assign({}, FICHE_DEFAUT, fiche); f.couleurs = (fiche.couleurs || FICHE_DEFAUT.couleurs).slice(); f.bas_couleurs = (fiche.bas_couleurs || FICHE_DEFAUT.bas_couleurs).slice();
     f.extras = new Set(fiche.extras || FICHE_DEFAUT.extras);
     // la pose de repos (pose en A) le temps de la construction ; le corps réaliste et sa coque cachés
@@ -272,11 +378,31 @@ window.Figurine = (function () {
         eps: (u, y) => { const d = y - OURLET(u); return d < .026 ? .0065 - .0035 * d / .026 : .003 - .0025 * (d - .026) / .004; }, bords: { haut: false, bas: true }, lisse: true })), null, null, meta("ourlet", "torse"));
       if (f.motif === "echarpe") A.mettre(nappe(TO, Object.assign({}, TOUR, { nu: 36, haut: u => ECHARPE(u) + LECH, bas: u => ECHARPE(u) - LECH, nv: 8, eps: .0035,
         col: (u, y) => Math.abs(y - ECHARPE(u)) > LECH - .015 ? f.couleurs[2] : c2, lisse: true })), null, null, meta("echarpe", "torse"));
+      // 14F. Le panorama suit les poids du dos, même en danseuse. Aucune texture ajoutée.
+      if(f.motif==="puys"){
+        const c3=f.couleurs[2];
+        const arriere=(u0,u1,nu,haut,bas,nv,eps,col,nom)=>A.mettre(nappe(TO,{
+          u0:PI+u0,u1:PI+u1,nu,nv,eps,col,lisse:true,
+          haut:u=>haut(u-PI),bas:u=>bas(u-PI),
+          bords:{haut:false,bas:false,gauche:false,droite:false}
+        }),null,null,meta(nom,"torse",{appui:"libre"}));
+        const lointain=courbe([[-1.42,1.14],[-1.22,1.205],[-.96,1.245],[-.78,1.22],[-.52,1.246],[-.34,1.34],[-.18,1.384],[-.05,1.389],[.1,1.375],[.30,1.28],[.48,1.25],[.78,1.295],[.98,1.245],[1.42,1.15]]);
+        const proche=courbe([[-1.42,1.12],[-.95,1.155],[-.67,1.205],[-.44,1.195],[-.15,1.158],[.15,1.175],[.46,1.225],[.66,1.233],[.93,1.188],[1.42,1.12]]);
+        const disque=x=>.053*Math.sqrt(Math.max(0,1-((x-.59)/.245)**2));
+        arriere(.345,.835,16,x=>1.35+disque(x),x=>1.35-disque(x),3,.0036,c3,"soleil");
+        arriere(-1.42,1.42,36,lointain,()=>1.111,7,.0048,c2,"cretes");
+        arriere(-.151,-.089,2,()=>1.424,()=>1.38,2,.0052,c2,"tour");
+        arriere(-.137,-.103,1,()=>1.451,()=>1.415,2,.0056,c2,"antenne");
+        arriere(-1.42,1.42,28,proche,()=>1.11,4,.0061,c3,"puy");
+        // Rappel sur la poitrine et sur les brassards.
+        for(const s of [-1,1])A.mettre(nappe(TO,{u0:s<0?-.92:.10,u1:s<0?-.1:.92,nu:8,nv:2,
+          haut:u=>1.37-.049*Math.abs(u),bas:u=>1.347-.049*Math.abs(u),eps:.004,col:c2,lisse:true}),null,null,meta("chevron","torse"));
+      }
       // les trois poches : un peu bombées vers le bas, le liseré en haut
       for (const k of [-1, 0, 1]) { const uc = PI + k * POCHES.dU * 2.08;
         A.mettre(nappe(TO, { u0: uc - POCHES.dU, u1: uc + POCHES.dU, nu: 4, haut: POCHES.haut, bas: POCHES.bas, nv: 4, lisse: true,
           eps: (u, y) => .0045 + .0065 * lis(POCHES.haut, POCHES.bas + .02, y) * (1 - Math.pow((angle0(u - uc)) / POCHES.dU, 2)),
-          col: (u, y, i, j) => j === 0 ? liser : peint(u, y, i, j) }), null, null, meta("poche", "torse")); }
+          col: (u, y, i, j) => profil ? (j===0 ? assombrir(c1,.77) : peint(u,y,i,j)) : j === 0 ? liser : peint(u, y, i, j) }), null, null, meta("poche", "torse")); }
     }
     if (haut === "maillot" || haut === "long") {
       tour(1.525, 1.505, .008, c2, "col");
@@ -341,18 +467,22 @@ window.Figurine = (function () {
       }
     }
 
+    if (profil) volumeBD(A, 0, profil, false);
     /* le cou et la tête */
     A.mettre(fuseau(V(0, 1.49, .008), V(0, 1.63, .035), F, [[0, .068, .062, peau], [.3, .066, .06, peau], [1, .054, .051, peau]], 10, [false, false]), null, "neck_01");
-    faireTete(A, f);
+    const debutTete = A.pieces.length;
+    faireTete(A, f, !!profil);
+    if (profil) volumeBD(A, debutTete, profil, true);
 
     /* les bras : une épaule ronde, la manche, le poignet, la main */
     for (const [s, c] of [[1, "l"], [-1, "r"]]) {
       const ep = P("upperarm_" + c), co = P("lowerarm_" + c), po = P("hand_" + c), M1 = P("middle_01_" + c), M3 = P("middle_03_" + c);
       const ample = haut === "hawai" ? .015 : haut === "foot" ? .03 : haut === "costume" ? .012 : 0;
-      const manche = { maillot: .5, long: 1, foot: .45, hawai: .55, costume: 1 }[haut], colM = haut === "costume" ? "#25252E" : c1, colPoignet = haut === "costume" ? "#F6F2EA" : c2;
-      const ra = .054, rb = .046, rc = .044, rd = .036, am = .008 + ample * .6;
+      const manche = { maillot: profil ? .566 : .5, long: 1, foot: .45, hawai: .55, costume: 1 }[haut], colM = haut === "costume" ? "#25252E" : c1, colPoignet = haut === "costume" ? "#F6F2EA" : c2;
+      const bras = profil ? profil.bras : 1;
+      const ra = .054 * bras, rb = (profil ? .042 : .046)*bras, rc = (profil ? .041 : .044)*bras, rd = profil ? .031 : .036, am = .008 + ample * .6;
       // (8/12, Kiki : « les épaules, des boules carrées ») l'épaule : un deltoïde lisse, allongé dans l'axe du bras, qui coiffe le haut de la manche
-      if (haut !== "foot") { const dA = co.clone().sub(ep).normalize(), g = new THREE.SphereGeometry(1, 14, 10).scale(.063, .078, .059);
+      if (haut !== "foot") { const dA = co.clone().sub(ep).normalize(), g = new THREE.SphereGeometry(1, 14, 10).scale(.063 * bras, .078, .059 * bras);
         g.applyMatrix4(new THREE.Matrix4().compose(ep.clone().addScaledVector(dA, .02).add(V(-s * .006, .002, 0)), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dA), V(1, 1, 1)));
         A.mettre(garderLisse(g), colM, "upperarm_" + c); }
       const anneauxB = [];
@@ -360,19 +490,29 @@ window.Figurine = (function () {
       else anneauxB.push([0, ra + am, ra + am, colM], [manche - .07, ra + am - (ra - rb) * manche, ra + am - (ra - rb) * manche, colM],
         [manche - .07, ra + am * 1.3 - (ra - rb) * manche, ra + am * 1.3 - (ra - rb) * manche, c2], [manche, ra + am * 1.3 - (ra - rb) * manche, ra + am * 1.3 - (ra - rb) * manche, c2],
         [manche, ra - (ra - rb) * manche, ra - (ra - rb) * manche, peau], [1, rb, rb, peau]);
-      A.mettre(fuseau(ep, co, F, anneauxB), null, "upperarm_" + c);
+      if(profil && haut==="maillot"){
+        // Un fin rappel de la troisième teinte sur la bordure de la manche.
+        const poignet=anneauxB[2];
+        anneauxB.splice(3,0,[manche-.024,poignet[1],poignet[2],f.couleurs[2]]);
+      }
+      if (profil && manche < 1) {
+        anneauxB.splice(-1,0,[.66,.052*bras,.056*bras,peau,.002],[.87,.043*bras,.044*bras,peau]);
+      }
+      A.mettre(fuseau(ep, co, F, anneauxB,8,[true,true],false,!!profil), null, "upperarm_" + c);
       const gant = f.gants, colG = f.gants_couleur, longG = gant === "longs";
       const anneauxA = manche >= 1 ? [[0, rc + am, rc + am, colM], [.9, rd + am, rd + am, colM], [.9, rd + am + .004, rd + am + .004, colPoignet], [1, rd + am + .004, rd + am + .004, colPoignet]]
         : longG ? [[0, rc, rc, peau], [.62, rc - (rc - rd) * .62, rc - (rc - rd) * .62, peau], [.62, rd + .01, rd + .01, colG], [1, rd + .006, rd + .006, colG]]
         : [[0, rc, rc, peau], [1, rd, rd, peau]];
-      A.mettre(fuseau(co, po, F, anneauxA), null, "lowerarm_" + c);
+      if (profil && manche < 1) anneauxA.splice(1,0,[.20,.046*bras,.049*bras,peau,-.003],[.46,.039*bras,.041*bras,peau]);
+      A.mettre(fuseau(co, po, F, anneauxA,8,[true,true],false,!!profil), null, "lowerarm_" + c);
       main(A, f, c, s, po, M1, M3, P("index_01_" + c), P("pinky_01_" + c), P("thumb_01_" + c), P("thumb_03_" + c), P("middle_02_" + c), e.os["index_02_" + c] ? P("index_02_" + c) : null);
     }
 
     /* les jambes */
     for (const [s, c] of [[1, "l"], [-1, "r"]]) {
       const hi = P("thigh_" + c), ge = P("calf_" + c), ch = P("foot_" + c), bo = P("ball_" + c);
-      const rh = .088, rg = .062, rm = .066, rcv = .042;
+      const jambe = profil ? profil.jambe : 1;
+      const rh = .088 * jambe, rg = (profil ? .057 : .062)*jambe, rm = .066*jambe, rcv = .042;
       let anneauxC;
       /* (7/12, lot 2b) le cuissard : une bande de la 2e couleur sur le côté de la cuisse, jusqu'à la bande élastique du bas (fine) */
       const dehors = s > 0 ? 7 : 2, bandeC = k => k === dehors ? b2 : b1, rr = t => rh + .006 - (rh - rg) * t;
@@ -387,7 +527,11 @@ window.Figurine = (function () {
       // (avant, le short et le pantalon commençaient en grosse bosse qui sortait par-dessus le maillot)
       if (bas !== "cuissard") { const a0 = anneauxC[0], a1 = anneauxC[1], t = bas === "short" ? .3 : bas === "pantalon" ? .22 : .13, rr0 = a0[1] + (a1[1] - a0[1]) * t / a1[0];
         anneauxC = [[0, .072, .072, a0[3]], [t, rr0, rr0, a0[3]], ...anneauxC.slice(1)]; }
-      A.mettre(fuseau(hi, ge, F, anneauxC, 10, [false, true]), null, "thigh_" + c); A.mettre(en(boule(.072, 2), hi.x, hi.y, hi.z), anneauxC[0][3], "thigh_" + c);
+      if (profil && bas === "cuissard") {
+        anneauxC[2] = [.4,rr(.4)*1.02,rr(.4)*1.11,bandeC,.004];
+        anneauxC.splice(-1,0,[.84,.061*jambe,.065*jambe,peau,.003]);
+      }
+      A.mettre(fuseau(hi, ge, F, anneauxC,10,[false,true],false,!!profil), null, "thigh_" + c); A.mettre(en(boule(.072, 2), hi.x, hi.y, hi.z), anneauxC[0][3], "thigh_" + c);
       // (lot 2c) la rotule : une bosse douce devant le genou (elle suit la cuisse : devant l'articulation quand le genou plie)
       if (bas !== "pantalon") A.mettre(garderLisse(new THREE.SphereGeometry(1, 7, 5).scale(.028, .032, .018).translate(ge.x, ge.y + .012, ge.z + .05)), anneauxC[anneauxC.length - 1][3], "thigh_" + c);
       const sock = f.chaussettes, colS = f.chaussettes_couleur, ts = sock === "hautes" ? .45 : sock === "basses" ? .78 : 2, mol = t => t < .3 ? rg + (rm - rg) * (t / .3) : rm - (rm - rcv) * ((t - .3) / .7);
@@ -399,6 +543,12 @@ window.Figurine = (function () {
         /* (lot 2c) le mollet galbé : il gonfle vers l'arrière sous le genou, puis s'affine en tendon d'Achille au-dessus du talon
            (plat d'avant en arrière, tiré vers l'arrière) ; la chaussette suit le même galbe */
         const G = [[0, .062, .062, 0], [.12, .066, .068, -.006], [.27, .068, .074, -.013], [.43, .062, .064, -.01], [.6, .052, .048, -.006], [.8, .041, .034, -.006], [1, .042, .04, -.002]];
+        if (profil) {
+          G[0] = [0,.057,.057,0]; G[1] = [.12,.056,.060,-.004];
+          G[2] = [.29,.063,.074,-.014]; G[3] = [.43,.057,.065,-.013];
+          G[4] = [.6,.044,.046,-.008]; G[5] = [.8,.034,.033,-.006];
+          for (const r of G) if (r[0] < .8) { r[1]*=jambe; r[2]*=jambe; }
+        }
         const galbe = t => { let i = 0; while (i < G.length - 2 && G[i + 1][0] < t) i++; const [t0, x0, z0, d0] = G[i], [t1, x1, z1, d1] = G[i + 1], k = Math.max(0, Math.min(1, (t - t0) / (t1 - t0)));
           return [x0 + (x1 - x0) * k, z0 + (z1 - z0) * k, d0 + (d1 - d0) * k]; };
         const an = (t, plus, col) => { const [x, z, d] = galbe(t); return [t, x + plus, z + plus, col, d]; };
@@ -407,7 +557,7 @@ window.Figurine = (function () {
           anneauxM.push(an(ts, 0, peauM), an(ts, .006, colS), an(t2, .006, sock === "hautes" ? f.couleurs[0] : colS));
           if (ts + .06 < 1) { anneauxM.push(an(ts + .06, .005, colS)); for (const [t] of G) if (t > ts + .06) anneauxM.push(an(t, .005, colS)); } }
       }
-      A.mettre(fuseau(ge, ch.clone().add(V(0, .02, 0)), F, anneauxM), null, "calf_" + c);
+      A.mettre(fuseau(ge, ch.clone().add(V(0, .02, 0)), F, anneauxM,8,[true,true],false,!!profil), null, "calf_" + c);
       chaussure(A, f, c, s, ch, bo);
     }
     // le tutu : deux volants de tulle qui s'évasent ; (8/12) penchés de 30° vers l'arrière au repos : sur le vélo, le bassin bascule de ~35° vers
@@ -416,7 +566,9 @@ window.Figurine = (function () {
     if (bas === "tutu") for (let r = 0; r < 2; r++)
       A.mettre(placer(fuseau(V(0, 1.0 - r * .035, 0), V(0, .96 - r * .035, 0), F, [[0, .175, .13, r ? "#F4BCD6" : "#F6A8C8"], [1, .32 - r * .02, .27 - r * .02, r ? "#F4BCD6" : "#F6A8C8"], [1, .3 - r * .02, .25 - r * .02, "#E888B0"]], 14, [false, false], true), PENCHE_TUTU), null, "pelvis");
 
+    A.mimiques=!!profil && f.mimiquesBD===true;
     const m = A.maillage(corps.skeleton, Coureur.MATERIAU);
+    e.expressionBD=A.mimiques?mimiquesBD(m):null;
     m.bind(corps.skeleton, corps.bindMatrix); m.position.copy(corps.position); m.quaternion.copy(corps.quaternion); m.scale.copy(corps.scale);
     corps.parent.add(m); e.figurine = m; e.fiche = f; e.atelier = A;
     // (lot 2d) la version allégée, pour le loin : même squelette, même matériau, cachée tant que le jeu ne la demande pas (Coureur : detail(2))
@@ -567,7 +719,7 @@ window.Figurine = (function () {
     for (let lon = o.lonA ?? -180; lon <= (o.lonB ?? 180); lon += 4) for (let lat = o.bord ? o.bord(Math.abs(lon)) : o.lat0; lat <= (o.bord ? 90 : o.lat1); lat += 3) m = Math.max(m, epsCheveux(cv, lon, lat));
     return m; }
 
-  function faireTete(A, f) {
+  function faireTete(A, f, adulte) {
     const peau = f.peau, cv = coiffureVue(f), cc = f.cheveux, M = (nom, o) => meta(nom, "tete", o), sombre = "#16131F";
     const mettre = (g, nom, o) => A.mettre(g, null, null, M(nom, o));
     const ovale = (lc, bc, rw, rh, eps, col, nom) => { const hh = u => rh * Math.sqrt(Math.max(0, 1 - Math.pow((u - lc) / rw, 2)));
@@ -584,11 +736,32 @@ window.Figurine = (function () {
       A.mettre(placer(boule(1, 1, .025, .037, .014), repere(r)), assombrir(peau, .93), "head", M("oreille", { enfonce: true }));
       A.mettre(placer(boule(1, 1, .012, .021, .006).translate(-s * .003, -.002, .011), repere(r)), assombrir(peau, .8), "head", M("oreille", { enfonce: true })); }
     // le nez
-    A.mettre(placer(pave(.029, .044, .03, .012), repere(T(0, -11, .007))), assombrir(peau, .93), "head", M("nez", { enfonce: true }));
+    if(adulte){
+      const nez=lat=>Math.max(0,Math.min(1,(12-lat)/25,(lat+18)/5));
+      mettre(nappe(T,{u0:-8,u1:8,haut:12,bas:-18,nu:6,nv:6,lisse:true,
+        eps:(u,b)=>.001+.028*nez(b)*Math.max(0,1-Math.abs(u)/8),
+        col:(u,b)=>b < -13 ? assombrir(peau,.73) : u>2 && b < -4 ? assombrir(peau,.90) : peau}),"nez",{enfonce:true});
+      for(const s of [-1,1])ovale(s*3.2,-15.5,1.45,.65,.011,assombrir(peau,.46),"narine");
+    } else A.mettre(placer(pave(.029, .044, .03, .012), repere(T(0, -11, .007))), assombrir(peau, .93), "head", M("nez", { enfonce: true }));
     // les yeux et les sourcils
     const grands = f.yeux === "grands";
     for (const s of [1, -1]) {
-      const lc = s * 21, bc = 3;
+      const lc = s * (adulte?20:21), bc = adulte?4:3;
+      if(adulte && !grands && f.yeux!=="points"){
+        // Un œil en amande, un trait de paupière et un sourcil distinct.
+        const x=u=>(u-lc)/8.8,arc=u=>Math.sqrt(Math.max(0,1-x(u)**2));
+        const pli=u=>bc+.23*s*x(u)+3.85*arc(u);
+        if(f.yeux!=="mi"){
+          mettre(nappe(T,{u0:lc-8.8,u1:lc+8.8,haut:pli,bas:u=>bc+.23*s*x(u)-3.22*arc(u),nu:8,nv:2,eps:.003,col:"#FFF4DA"}),"oeil",{enfonce:true});
+          ovale(lc-s*.9,bc+.35,3.55,3.4,.005,f.iris,"iris");
+          ovale(lc-s*.9,bc+.6,1.94,2.4,.006,sombre,"pupille");
+          ovale(lc-s*.9-1,bc+1.8,.78,.85,.007,"#FFF9E5","reflet");
+        }
+        bande(lc-9,lc+9,u=>pli(u)+.85,u=>pli(u)-.65,.008,sombre,"paupiere");
+        const sourcil=u=>14.6+.45*s*x(u)-1.28*x(u)**2;
+        bande(lc-10,lc+10,sourcil,u=>sourcil(u)-3.1+.85*s*x(u),.005,assombrir(cc,.57),"sourcil",6);
+        continue;
+      }
       if (f.yeux === "points") { ovale(lc, bc, 3.3, 6, .004, sombre, "oeil"); ovale(lc + s * .6, bc + 2.6, 1.1, 1.6, .006, "#FFFFFF", "reflet"); }
       else if (f.yeux === "mi") bande(lc - 7, lc + 7, u => bc + 1.8 - .03 * Math.pow(u - lc, 2), u => bc - .2 - .03 * Math.pow(u - lc, 2), .004, sombre, "paupiere");
       else if (grands) { ovale(lc, bc + 1, 9, 14, .003, "#FFFFFF", "oeil"); ovale(lc - s * 1, bc, 6.2, 9.5, .005, f.iris, "iris"); ovale(lc - s * 1, bc, 3.2, 5.2, .007, sombre, "pupille"); ovale(lc + s * .8, bc + 3.6, 1.5, 2.2, .009, "#FFFFFF", "reflet"); }
@@ -603,6 +776,10 @@ window.Figurine = (function () {
     if (f.bouche === "dents") { bande(-12, 12, u => -26.5 + .006 * u * u, u => -33 + .03 * u * u, .003, "#5A1E22", "bouche"); bande(-10, 10, u => -26.9 + .006 * u * u, u => -29.3 + .006 * u * u, .005, "#FFFFFF", "dents"); }
     else if (f.bouche === "o") ovale(0, -30, 4, 5, .003, "#5A1E22", "bouche");
     else if (f.bouche === "neutre") bande(-10, 10, -28.5, -30.3, .003, levre, "bouche", 4);
+    else if(adulte) {
+      bande(-12,13,u=>-28+.009*u*u+.027*u,u=>-29.5+.011*u*u+.027*u,.004,levre,"bouche");
+      bande(-5,5,u=>-32+.012*u*u,u=>-33+.04*u*u,.002,assombrir(peau,.8),"levre",4);
+    }
     else bande(-13, 13, u => -27.6 + .012 * u * u, u => -29.8 + .012 * u * u, .003, levre, "bouche");
     // la barbe et la moustache
     if (f.barbe === "courte" || f.barbe === "longue") {
@@ -617,9 +794,9 @@ window.Figurine = (function () {
     // la frange : la courte a une ligne nette ; la mèche une longue mèche qui retombe sur le front, de son côté gauche (aussi sous un casque)
     const frange = ["queue", "longue"].includes(cv.sorte), meche = cv.c === "meche" && cv.sorte !== "rase";
     const dent = u => { const x = ((u / 15) % 1 + 1) % 1; return 1 - Math.abs(x * 2 - 1); };   // 1, 0, 1, 0… d'une colonne à l'autre
-    const basC = u => ligne(Math.abs(u)) - (frange ? 4.5 * dent(u) * (1 - lis(46, 72, Math.abs(u))) : 0) - (meche ? (cv.sorte === "plaque" ? 8 : 10.5) * Math.exp(-Math.pow((u - 24) / 15, 2)) + 2.5 * dent(u * 1.5) * (1 - lis(30, 60, Math.abs(u))) : 0);
+    const basC = u => ligne(Math.abs(u)) - (adulte && cv.c!=="rase" && Math.abs(u)>100 ? 5*dent(u)*lis(100,135,Math.abs(u)) : 0) - (frange ? 4.5 * dent(u) * (1 - lis(46, 72, Math.abs(u))) : 0) - (meche ? (cv.sorte === "plaque" ? 8 : 10.5) * Math.exp(-Math.pow((u - 24) / 15, 2)) + (adulte ? .65 : 2.5) * dent(u * 1.5) * (1 - lis(30, 60, Math.abs(u))) : 0);
     mettre(nappe(T, { u0: -180, u1: 180, nu: 72, boucle: true, haut: 90, bas: basC, nv: 7, col: colC,
-      eps: (u, lat) => { const l = ligne(Math.abs(u)); return lat < l ? Math.max(.004, epsCheveux(cv, u, l) * (.35 + .65 * lis(basC(u), l, lat))) : epsCheveux(cv, u, lat); } }), "cheveux");
+      eps: (u, lat) => { const l = ligne(Math.abs(u)); const ep = lat < l ? Math.max(.004, epsCheveux(cv, u, l) * (.35 + .65 * lis(basC(u), l, lat))) : epsCheveux(cv, u, lat); return adulte && cv.sorte==="meche" ? ep*.79 : ep; } }), "cheveux");
     if (cv.sorte === "crete") {   // la crête : une bande du front à la nuque, des pointes plantées dedans
       mettre(nappe(T, { u0: -9, u1: 9, nu: 2, haut: 89, bas: 22, nv: 6, eps: .02, col: cc }), "crete");
       mettre(nappe(T, { u0: 171, u1: 189, nu: 2, haut: 89, bas: 6, nv: 6, eps: .02, col: cc }), "crete");
@@ -634,7 +811,11 @@ window.Figurine = (function () {
       mettre(balayer(pts, Gb.ROND(.036, 7), cc, k => [1, 1.15, 1.2, 1.1, .95, .75, .5, .25][k]), "queue", { enfonce: true });
       mettre(balayer([{ p: B(.07), n: V(1, 0, 0), os: "head" }, { p: B(.15), n: V(1, 0, 0), os: "head" }], Gb.ROND(.044, 7), f.couleurs[0]), "elastique", { enfonce: true });
     }
-    couvreChef(A, f, cv);
+    if(adulte && cv.c!=="rase" && cv.sorte!=="afro" && !cv.longue)for(const s of [-1,1]){
+      const a=s*72;
+      bande(a-6,a+6,19,u=>-9+Math.abs(u-a)*1.5,.008,cc,"patte",4);
+    }
+    couvreChef(A, f, cv, adulte);
     lunettes(A, f);
   }
 
@@ -659,7 +840,7 @@ window.Figurine = (function () {
       for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (Math.sign(dist(a, m)) === sh) hi = m; else lo = m; } tab.push((lo + hi) / 2); }
     return a => { const x = Gb.cl(Math.abs(a), 0, 180) / 2.5, i = Math.min(tab.length - 2, Math.floor(x)), t = x - i; return tab[i] + (tab[i + 1] - tab[i]) * t; };
   }
-  function couvreChef(A, f, cv) {
+  function couvreChef(A, f, cv, adulte) {
     const sorte = f.tete, c1 = f.couleurs[0], c2 = f.couleurs[1], hc = f.tete_couleur, M = (nom, o) => meta(nom, "tete", o);
     const mettre = (g, nom, o) => A.mettre(g, null, null, M(nom, o));
     if (sorte === "aucun") return;
@@ -715,10 +896,14 @@ window.Figurine = (function () {
       // (7/12, lot 2b, avant : des taches noires) de longues fentes de l'avant à l'arrière, chacune dans un rebord plus sombre que la
       // coque : de dos, on lit les rainures d'un vrai casque de route
       const nuance = assombrir(hc, .76), fond = "#22252D", sans = { haut: false, bas: false, gauche: false, droite: false };
-      for (const [uc, v0, v1] of [[0, 38, 74], [0, 88, 138], [0, 150, 170], [16, 38, 72], [16, 84, 132], [16, 146, 166], [32, 46, 80], [32, 92, 132], [32, 142, 160], [48, 62, 102], [48, 114, 140]])
+      for (const [uc, v0, v1] of [[0, 38, 74], [0, 88, 138], [0, 150, 170], [16, 38, 72], [16, 84, 132], [16, 146, 166], [32, 46, 80], [32, 92, 132], [32, 142, 160], [48, 62, 102], [48, 114, 140]].filter(([u])=>!adulte||u!==0))
         for (const s of uc ? [-1, 1] : [1]) for (const [w, e, col, nom] of [[4, .0012, nuance, "rebord"], [2.5, .0024, fond, "aeration"]]) {
-          const lg = v => w * Math.sqrt(Math.sin(PI * (v - v0) / (v1 - v0)));
+          const lg = v => w * Math.sqrt(Math.max(0, Math.sin(PI * (v - v0) / (v1 - v0))));
           mettre(nappe(fV, { u0: v0 - (w - 2.5) * .8, u1: v1 + (w - 2.5) * .8, nu: 5, haut: v => s * uc + lg(Math.min(v1, Math.max(v0, v))), bas: v => s * uc - lg(Math.min(v1, Math.max(v0, v))), nv: 1, eps: e, col, bords: sans }), nom, { appui: "libre" }); }
+      if(adulte){
+        // Repère vermillon sur l'axe du casque, entre les fentes latérales.
+        mettre(nappe(fV, {u0:35,u1:179,haut:5,bas:-5,nu:24,nv:2,eps:.002,col:c1===hc?c2:c1}),"bande casque",{appui:"libre"});
+      }
       sangles(S, bord, 62, 120);
       // derrière, sous la coque : le serrage (une bande et sa molette) posé sur la nuque
       const eN = (lon, lat) => epsCheveux(cv, lon, lat) + .004;
@@ -796,13 +981,23 @@ window.Figurine = (function () {
     const S = Gb.coque({ m: 2.2, A: 1, B: .97, Cz: 1.14, decal: V(0, .008, -.012), mult: (lon, lat) => 1 + .05 * lis(110, 180, Math.abs(lon)) * lis(4, 36, -lat) }, pts, h.dessous);
     const bord = courbe([[0, 17], [34, 16], [46, 10], [52, -8], [56, -30], [61, -48], [76, -56], [115, -46], [180, -35]]);
     h.dome(S, bord, { col: cF, colBord: mousse, nv: 11, nu: 40 });
-    const surS = (lon, lat, e) => S(lon, lat, e);
+
     // un ovale posé sur la coque (aérations, pressions…)
     const ovaleS = (lc, bc, rw, rh, eps, col, nom) => { const hh = u => rh * Math.sqrt(Math.max(0, 1 - Math.pow((u - lc) / rw, 2)));
       h.mettre(nappe(S, { u0: lc - rw, u1: lc + rw, nu: 6, haut: u => bc + hh(u), bas: u => bc - hh(u), nv: 2, eps, col, lisse: true }), nom, { enfonce: true }); };
     // la bande du milieu, de l'avant à la nuque : une large, deux fines de chaque côté
-    const milieu = (dx, l, col) => h.mettre(Gb.balayer(Gb.chemin(surS, [[0, bord(0) + 6, .0025], [0, 60, .0025], [0, 89.5, .0025], [180, 60, .0025], [180, bord(180) + 6, .0025]], 4)
-      .map(s => ({ p: s.p.clone().add(V(dx, 0, 0)), n: s.n, os: s.os })), Gb.RUBAN(l, .004), col), "bande");
+    // Un seul angle sur le méridien. Changer de longitude par interpolation
+    // au sommet courbait la bande latéralement vers la tempe.
+    const axeBande = Array.from({length:41},(_,i)=>{
+      const v=(bord(0)+6+(180-bord(180)-6-bord(0)-6)*i/40)*Gb.D;
+      const [lon,lat]=Gb.angles(V(0,Math.sin(v),Math.cos(v)));
+      const r=S(lon,lat,.0025);
+      r.p.x=0; r.n.x=0; r.n.normalize();
+      return r;
+    });
+    const milieu = (dx,l,col)=>h.mettre(Gb.balayer(axeBande.map(r=>({
+      p: V(dx,r.p.y,r.p.z), n:r.n, os:r.os
+    })), Gb.RUBAN(l,.004),col),"bande");
     milieu(0, .028, liser); for (const s of [-1, 1]) milieu(s * .023, .007, c3 === cF || c3 === liser ? (cF === blanc ? noir : blanc) : c3);
     // les pare-chocs : au front (sous la bande, il porte les clips de la grille) et à la nuque
     const pc = assombrir(cF, .7);

@@ -1,0 +1,53 @@
+body.planche :is(#hTemps,#hMilieu,#hDist,#profil,#hPente),
+body:is(.au-menu,.edite,.film) #planche19 {display:none!important}
+#planche19 {position:fixed;inset:0;pointer-events:none;color:#172a38;font:700 1.32vw/1.1 Arial,sans-serif;font-variant-numeric:tabular-nums}
+#planche19>* {position:absolute;background:#fff6da;color:inherit;box-sizing:border-box;border:.23vw solid;border-radius:.75vw;box-shadow:.3vw .3vw #172a38;padding:.85vw 1.15vw;white-space:nowrap}
+#planche19 :is(.pv,.pc,.pp){left:1.7%;width:14%;text-align:center}
+#planche19 .pv{top:3%;background:#ffda50;padding:.8vw .3vw}
+#planche19 .pv b{font-size:3.85vw;letter-spacing:-.06em}
+#planche19 .pp{top:16%;font-size:1.23vw;padding:.7vw .2vw}
+#planche19 .pp b{display:block;color:#ad361b;font-size:2.8vw;margin-bottom:.3vw}
+#planche19 .pc{top:31%;display:grid;gap:.55vw}
+#planche19 .pc strong{font-size:2.05vw;color:#b63328}
+#planche19 .pc small{font-size:1.25vw}
+#planche19 .pc b{font-size:1.8vw}
+#pRap{border-top:1px solid #bcae8c;padding-top:.6vw;font-size:1.14vw}
+#planche19 .pt{left:1.7%;bottom:3.5%;display:flex;gap:1.45vw}
+#planche19 .pt small{display:block;color:#54605e;margin-bottom:.35vw;letter-spacing:.04em}
+#planche19 .pt b{font-size:1.8vw}
+#planche19 .pd{right:1.7%;top:3%;border-radius:3vw}
+#planche19 .pa{left:1.7%;top:52%;font-size:1.14vw;padding:.5vw}
+#planche19 #pGraph{right:1.7%;bottom:3.5%;width:35%;cursor:pointer;pointer-events:auto;font:inherit;font-size:1.2vw;touch-action:manipulation}
+#pGraph:focus-visible{outline:3px solid white;outline-offset:4px}
+#pGraph span{display:flex;justify-content:space-between}
+#pGraph canvas{display:block;width:100%;margin:.3vw auto}
+#pGraph progress{display:block;width:100%;height:.55vw;accent-color:#ad361b}
+.planche #hTour{left:18%;top:3%;font-size:1.65vw}
+.planche #hLieu{bottom:15%;font-size:1.8vw}
+.planche #hMontre{bottom:19%;font-size:1.35vw}
+.planche #hVitesses{bottom:28%;font-size:1.95vw}
+.planche #hVitesses button{min-width:44px;min-height:44px}
+.planche :is(#bFin,#bAuto){bottom:29%;font-size:1.55vw;min-height:44px;width:7.6vw;min-width:56px;padding:.2em 0}
+.planche #bFin{right:auto;left:max(10.3vw,calc(1.7vw + 64px))}
+.planche #bAuto{left:1.7%;transform:none}
+.planche #vFps{top:13%;font-size:1.45vw}
+.planche #bSon{top:21%}
+.planche #bPlein{top:29%}
+.planche #bVideo{top:37%}
+.planche #bSignal{top:45%}
+.planche :is(#bSignal,#bVideo,#bPlein,#bSon){min-height:min(7.2vh,44px);opacity:.94}
+.planche #pCad[data-zone="ok"]{color:#226647}
+.planche #pCad[data-zone="bas"]{color:#ab460d}
+.planche:not(.details19) :is(#pAutres,#vTour,#vTours,#pRap),#pRap:empty{display:none}
+#planche19 #pBilan{pointer-events:auto;font:inherit;cursor:pointer;text-align:left;min-height:44px;touch-action:manipulation}
+#pBilan:focus-visible{outline:3px solid white;outline-offset:4px}
+#pVoir{align-self:center;color:#ad361b}
+#planche19 .pc{font-size:1.55vw;top:32%}
+#planche19 .pc b{font-size:2.25vw}
+#planche19 .pp{font-size:1.36vw}
+#planche19 .pa{top:52.5%}
+.planche #bFin{left:11.5vw}
+.planche #hVitesses{bottom:27%}
+/* Retour tactile limité à l’appui. Le focus clavier garde son contour. */
+#planche19 button { -webkit-tap-highlight-color:transparent }
+#planche19 button:active { background:#ffdf72; box-shadow:.12vw .12vw #172a38 }

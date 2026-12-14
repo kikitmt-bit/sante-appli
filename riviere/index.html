@@ -58,7 +58,7 @@ body.au-menu #note, body.edite #note { visibility: hidden; }
 #vFps small { display: inline; font-size: .62em; }
 #vFps.ok { color: #8CE0A0; } #vFps.moyen { color: #F8C838; } #vFps.mal { color: #FF8A8A; }
 #credit { position: fixed; right: 84px; bottom: calc(1vh + env(safe-area-inset-bottom, 0px)); font-size: 13px; color: #fff; opacity: .75; text-shadow: 1px 1px 0 #1B2440; pointer-events: none; }
-#bAuto { position: fixed; left: 50%; bottom: var(--hbas); transform: translateX(-50%); font: inherit; font-size: min(4.4vh, 3.6vw); padding: .15em .9em; color: #383828; background: #F8F8E8; border: 3px solid #484838; border-radius: 12px 5px; box-shadow: 3px 3px 0 #1B2440; cursor: pointer; }
+#bAuto { position: fixed; left: __AUTO_GAUCHE__; bottom: var(--hbas); transform: translateX(-50%); font: inherit; font-size: min(4.4vh, 3.6vw); padding: .15em .9em; color: #383828; background: #F8F8E8; border: 3px solid #484838; border-radius: 12px 5px; box-shadow: 3px 3px 0 #1B2440; cursor: pointer; }
 #bAuto.on { background: #F8C838; }
 #hMontre { left: var(--hm); bottom: var(--hbas); max-width: 40vw; font-size: min(3.6vh, 2.9vw); color: #F8F8E8; opacity: .85; }
 #hMontre.la { color: #48C868; opacity: 1; }
@@ -429,7 +429,7 @@ addEventListener("unhandledrejection", e => window.__erreurDepart(String(e.reaso
 if (!window.THREE) window.__erreurDepart("three.js (le moteur 3D) n'a pas pu être chargé. Un bloqueur de pub ou un VPN l'empêche peut-être.");
 setTimeout(() => window.__erreurDepart("le monde met plus de 60 s à se construire. Recharge la page ; si ça recommence, envoie une capture à Claude."), 60000);
 </script>
-<script>
+<script__SCRIPT_JEU__>
 "use strict";
 __DONNEES__
 __MODULES__

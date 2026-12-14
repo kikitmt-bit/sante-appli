@@ -25,7 +25,7 @@ RECETTES = ["objets", "surfaces", "montures", "evenements", "lointains"]
 JEU = ["allure", "records", "effort", "rencontres", "faune", "fourches", "jeu", "montre", "capteurs", "cable", "seance", "menu", "vestiaire", "velo_test", "fantome", "rivaux", "film", "raretes", "parcours", "vitesse", "note", "villes", "nature", "velo_villes", "quais", "iles", "lacs", "generateur", "editeur", "signaler", "banc", "diag"]
 # (8/12) la page du vélo : les modules de moteur_velo/ prennent la place de ceux de moteur/ du même nom ; ceux qui n'existent que là
 # s'ajoutent juste après le module nommé ici (nom -> après quel module de MOTEUR). Jamais un module de SOURCES (l'éditeur les relit dans moteur/).
-VELO_EN_PLUS = {"eau": "surfaces", "cuisson": "immobile"}
+VELO_EN_PLUS = {"eau": "surfaces", "cuisson": "immobile", "sortie18": "zone_dessin"}
 PURS = ["depart", "outils", "zone", "piste", "plan", "zone_plan", "zone_rame", "champ", "forme", "decor", "faune"]  # les modules du moteur qui ne dessinent rien : ils se contrôlent sans navigateur (tests/test_riviere.py)
 PMD = "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/sprite/"
 GENS = "https://raw.githubusercontent.com/pret/pokefirered/ce6406d8c2eaf46d543c8a2606de0c3cb1951982/graphics/object_events/pics/people/"  # les habitants : sprites de Rouge Feu
@@ -107,9 +107,9 @@ def _module(dossier, nom):
     return f"/* ----- {dossier}/{nom}.js ----- */\n" + _FIN_DE_LIGNE.sub("", _COMMENTAIRE.sub("", (RACINE / dossier / f"{nom}.js").read_text(encoding="utf-8")))
 
 
-def recettes():
+def recettes(lire_module=_module):
     """Le code du contenu : tous les .js des dossiers de recettes, dans l'ordre des noms."""
-    return "\n".join(_module(f"contenu/{d}", f.stem) for d in RECETTES for f in sorted((RACINE / "contenu" / d).glob("*.js")))
+    return "\n".join(lire_module(f"contenu/{d}", f.stem) for d in RECETTES for f in sorted((RACINE / "contenu" / d).glob("*.js")))
 
 
 def _lis(*p):
@@ -202,22 +202,22 @@ def source_piste_page():
             + "\n".join(f"const {nom} = SOURCES_({_js(mods)});" for nom, mods in SOURCES.items()))
 
 
-def moteur(velo=False):
+def moteur(velo=False, lire_module=_module):
     """Le code du moteur, dans l'ordre de MOTEUR ; pour le vélo, ses copies et ses modules à lui (moteur_velo/)."""
     if not velo:
-        return [_module("moteur", m) for m in MOTEUR]
+        return [lire_module("moteur", m) for m in MOTEUR]
     copies = {f.stem for f in (RACINE / "moteur_velo").glob("*.js")}
     interdits = copies & {m for mods in SOURCES.values() for m in mods}
     if interdits:
         raise ValueError(f"moteur_velo/ ne doit pas copier {sorted(interdits)} : l'éditeur relit ces modules dans moteur/")
     sortie = []
     for m in MOTEUR:
-        sortie.append(_module("moteur_velo", m) if m in copies else _module("moteur", m))
-        sortie += [_module("moteur_velo", n) for n, apres in VELO_EN_PLUS.items() if apres == m]
+        sortie.append(lire_module("moteur_velo", m) if m in copies else lire_module("moteur", m))
+        sortie += [lire_module("moteur_velo", n) for n, apres in VELO_EN_PLUS.items() if apres == m]
     return sortie
 
 
-def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=False, planches_a_part=None, velo=False):
+def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=False, planches_a_part=None, velo=False, tilleuls=False, preparation=False):
     """`donnees` : ce que la page reçoit de l'appli (lien de la montre, mètres par coup, dernière séance, machine…).
     `planches_a_part` (7/12, Pathetico sur Cloudflare) : un dossier où écrire les planches des Pokémon dans un fichier à part
     (planches-<empreinte>.json, ~940 Ko), lu par la page seulement si un Pokémon en a besoin ; à vélo, jamais.
@@ -237,9 +237,38 @@ def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=Fa
     lot.update({"h/" + nom: p for h, nom in sorted(b for b in besoins if b[0] == "h") if (p := habitant(nom, cache))})
     if velo:
         donnees = {**(donnees or {}), "params": {"machine": "velo", **((donnees or {}).get("params") or {})}}
-    js = "\n".join(moteur(velo) + [recettes()] + [source_piste_page()] + [_module("jeu", m) for m in JEU])
+    # Le choix des sources précède l'assemblage et le calcul de la clé de cache.
+    actif = velo and tilleuls and niveau == "velo-col"
+    attendus = {
+        "contenu/objets/kanto-routes.js", "contenu/objets/monde-allier.js",
+        "moteur/zone_mailles.js", "moteur/zone_plan.js",
+        "moteur_velo/cuisson.js", "moteur_velo/rendu.js",
+        "moteur_velo/sortie18.js", "moteur_velo/zone_dessin.js",
+    } if actif else set()
+    charges = set()
+
+    def lire_module(dossier, nom):
+        rel = f"{dossier}/{nom}.js"
+        if rel in attendus:
+            if rel in charges:
+                raise ValueError(f"Module en double {rel}")
+            charges.add(rel)
+            source = (RACINE / "tilleuls19" / rel).read_text(encoding="utf-8")
+            return f"/* ----- {rel} ----- */\n" + source
+        if rel == "moteur_velo/sortie18.js":
+            return ""
+        return _module(dossier, nom)
+
+    js = "\n".join(moteur(velo, lire_module) + [recettes(lire_module), source_piste_page()] +
+                   [_module("jeu", m) for m in JEU])
+    if actif:
+        js += "\n" + _module("tilleuls19", "planche")
+    if charges != attendus:
+        raise ValueError(f"Modules manquants {sorted(attendus - charges)}")
     version = hashlib.sha256(js.encode("utf-8")).hexdigest()[:24]
     inclus = [nom for nom, n in niveaux.items() if (n.get("zone") or {}).get("velo")] if fusion else []
+    if actif and not fusion:
+        inclus = ['velo-col']
     lot_url = None
     if planches_a_part:
         texte = json.dumps(lot, ensure_ascii=False, separators=(",", ":"))
@@ -248,6 +277,16 @@ def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=Fa
         lot = {}
     js = f'const JEU_VELO = {"true" if velo else "false"}, VERSION_MAILLES = "{version}", SOLS_INCLUS = {_js(inclus)}, LOT_URL = {_js(lot_url)};\n' + js
     html = (RACINE / "index.html").read_text(encoding="utf-8")
+    if actif:
+        css = (RACINE / "tilleuls19/planche.css").read_text(encoding="utf-8")
+        html = html.replace("</head>", "<style>" + css + "</style>\n</head>")
+    for marque, valeur in (
+        ("__AUTO_GAUCHE__", "74%" if actif else "50%"),
+        ("__SCRIPT_JEU__", ' type="text/plain" id="jeuSource"' if preparation else ""),
+    ):
+        if html.count(marque) != 1:
+            raise ValueError(f"Gabarit incomplet {marque}")
+        html = html.replace(marque, valeur)
     for cle, val in (("__DONNEES__", donnees_js(donnees, niveaux, biomes, lieux, lot, niveau, fusion=fusion)), ("__MODULES__", js)):
         html = html.replace(cle, val)
     if artifact:  # une page à publier sur claude.ai : le contenu seul, sans l'enveloppe du document

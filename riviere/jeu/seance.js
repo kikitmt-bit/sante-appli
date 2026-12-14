@@ -38,6 +38,12 @@ function majMenuMontre() {
   const el = $("mMontre"); if (!el) return;
   const la = MONTRE.sujet && MONTRE.vu && performance.now() - MONTRE.vu < 12000;
   el.className = "etat-montre" + (la ? " la" : "");
+  if (typeof tilleuls19 === "function" && tilleuls19() && MACHINE_NOM === "velo" && CABLE.voulu && !BT.appareil) {
+    const pret = veloParCable() && cableActif();
+    el.className = "etat-montre" + (pret ? " la" : "");
+    el.textContent = pret ? "Vélo relié par câble" : "En attente du câble du vélo…";
+    return;
+  }
   if (MACHINE_NOM === "velo") { el.className = "etat-montre" + (BT.appareil ? " la" : ""); el.textContent = BT.appareil ? BT.nom + " relié" + (BT.coeur ? " · ♥ " + BT.coeur : "") : "Relie ton vélo : Réglages, Capteur Bluetooth"; return; }
   el.textContent = !MONTRE.sujet ? "Pas de lien avec la montre ici : seul l'essai marche." : la ? "Montre reliée" + (MONTRE.h ? " · ♥ " + MONTRE.h : "") : "Sur la montre : « Capteurs », " + (MACHINE.montre || MACHINE.nom) + ", ● Enregistrer";
 }

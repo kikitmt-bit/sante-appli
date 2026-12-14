@@ -8,6 +8,7 @@ lien de la montre, records, dernières séances, couleurs du dresseur, circuit d
 il démarre quand même, sans tes données). Le code du jeu est donc gardé en texte (script « text/plain ») et lancé par un petit chargeur.
 La tâche GitHub `.github/workflows/pathetico.yml` fabrique et publie (avec le serveur) à chaque envoi qui touche riviere/.
 """
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -76,8 +77,20 @@ def monde(dossier):
     # (9/12) « La boucle des deux ponts » au départ (« Le tour de l'Allier » et « Le tour du bourg » restent au menu, pour comparer)
     # force : toujours le même circuit au départ, et le circuit choisi au menu n'est pas gardé (sinon il passerait aussi au vrai Pathetico,
     # même adresse, mêmes réglages sur l'appareil)
-    # (9/12, le monde nu) Kiki l'essaie d'abord sans décor : nu=1 par défaut (?nu=0 dans l'adresse le remet ; à retirer quand le décor revient)
-    html = riviere_page.page(dict(VIDE, force=True, params=dict(VIDE.get("params") or {}, nu="1", monde="bd")), niveau="velo-col", fusion=True, planches_a_part=d, velo=True)
+    # Même origine et même API. Les dépendances du cycliste restent dans /monde/.
+    velo = RACINE / "velo"
+    pieces = sorted((velo / "jeu").glob("*.js")) + [velo / "modeles" / n for n in ("grimpeur.glb", "grimpeur_habits.glb")]
+    version = hashlib.sha256()
+    for f in pieces:
+        version.update(f.name.encode())
+        version.update(hashlib.sha256(f.read_bytes()).digest())
+    prefixe = "velo-" + version.hexdigest()[:16]
+    for f in pieces:
+        cible = d / prefixe / f.relative_to(velo)
+        cible.parent.mkdir(parents=True, exist_ok=True)
+        cible.write_bytes(f.read_bytes())
+    params = dict(monde="bd", puys="1", tilleuls="1", eb="./" + prefixe + "/jeu/")
+    html = riviere_page.page(dict(VIDE, force=True, params=params), niveau="velo-col", fusion=True, planches_a_part=d, velo=True, tilleuls=True)
     (d / "index.html").write_text(envelopper(html), encoding="utf-8")
     return d / "index.html"
 
@@ -105,5 +118,6 @@ if __name__ == "__main__":
         f = monde(sys.argv[2])
     else:
         f = fabriquer(sys.argv[1]) if len(sys.argv) > 1 else fabriquer()
-    subprocess.run(["node", str(RACINE / "riviere/outils/preparer_sols.cjs"), str(f.parent)], check=True)
+    options = ["--monde-bulle"] if sys.argv[1:2] == ["--monde"] else []
+    subprocess.run(["node", str(RACINE / "riviere/outils/preparer_sols.cjs"), str(f.parent), *options], check=True)
     print(f"{f} : {f.stat().st_size // 1024} Ko")

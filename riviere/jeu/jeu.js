@@ -305,6 +305,7 @@ async function batirMonde() {
   ecrireReglage(cle, mes); CHANTIER.detail = CHRONO;
   window.__pret = CHANTIER.ms = Math.round(performance.now() - t0); if (VUE.mode !== "jeu") window.__vue(VUE.mode); $("lVit").textContent = MACHINE.affiche === "kmh" ? "VITESSE" : "ALLURE"; $("uVit").textContent = MACHINE.affiche === "kmh" ? "km/h" : "/500 m";
   majAuto(); majSon(); requestAnimationFrame(boucle);
+  if (typeof tilleuls19 === "function" && tilleuls19()) CHRONO["pret.ms"] = Math.round(performance.now());
   CHANTIER.pret = true; CHANTIER.part = 1; for (const s of CHANTIER.suivis) s(1);
   for (const f of CHANTIER.ensuite.splice(0)) { try { await f(); } catch (e) { console.error(e); } }
   if (CHANTIER.depart) { const m = CHANTIER.depart; CHANTIER.depart = null; commencer(m); }   // « Commencer » touché pendant la construction

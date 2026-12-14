@@ -10,6 +10,9 @@ const dest = path.resolve(process.argv[2] || path.join(__dirname, "..", "cloudfl
 // les modules qu'il faut (dans l'ordre de la page) : le départ, la piste, la ville, le terrain, le sol
 const UTILES = ["depart", "outils", "zone", "piste", "plan", "zone_plan", "zone_rame", "champ", "forme", "terrain", "zone_mailles", "decor"];
 
+const tilleuls = process.argv.includes("--tilleuls");
+const bulle = process.argv.includes("--monde-bulle");
+if (tilleuls || bulle) UTILES.push("sortie18");
 function sourceDeLaPage(html) {
   const i = html.indexOf('id="jeuSource">'), j = html.indexOf("</script>", i);
   if (i < 0 || j < 0) throw Error("pas de jeuSource dans la page");
@@ -27,7 +30,7 @@ function sourceDeLaPage(html) {
 function navigateur() {   // ce que les modules demandent au navigateur, au plus simple (rien n'est dessiné)
   const stockage = () => { const m = new Map(); return {getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), clear: () => m.clear()}; };
   const o = {console, performance, crypto: globalThis.crypto, TextEncoder, TextDecoder, URLSearchParams, setTimeout, clearTimeout, setInterval, clearInterval, queueMicrotask,
-    location: {search: "?leger=1", href: "http://localhost/monde/", pathname: "/monde/"}, navigator: {userAgent: "node", hardwareConcurrency: 4, language: "fr"},
+    location: {search: tilleuls ? "?jeu=velo&niveau=velo-col&monde=bd&puys=1&diag=1&duo=1&cable=0&veille=0&tilleuls=1&leger=1" : "?leger=1", href: "http://localhost/monde/", pathname: "/monde/"}, navigator: {userAgent: "node", hardwareConcurrency: 4, language: "fr"},
     localStorage: stockage(), sessionStorage: stockage(), devicePixelRatio: 1, screen: {width: 1920, height: 1080}, innerWidth: 1920, innerHeight: 1080,
     matchMedia: () => ({matches: false, addEventListener() {}, removeEventListener() {}}), addEventListener() {}, removeEventListener() {},
     requestAnimationFrame: f => setTimeout(f, 16), document: {createElement: () => ({getContext: () => null, style: {}}), getElementById: () => null,
@@ -61,12 +64,12 @@ async function tracesDuMenu(html, donnees, modules, traces) {
 async function fabriquer() {
   const html = fs.readFileSync(path.join(dest, "index.html"), "utf8");
   const {donnees, modules, traces} = sourceDeLaPage(html);
-  await tracesDuMenu(html, donnees, modules, traces);
+  if (!tilleuls) await tracesDuMenu(html, donnees, modules, traces);
   const sols = (donnees.match(/SOLS_INCLUS = (\[[^\]]*\])/) || [])[1];
   if (!sols) { console.log("aucun circuit à préparer"); return; }
   const dossier = path.join(dest, "sols");
   fs.mkdirSync(dossier, {recursive: true});
-  for (const n of fs.readdirSync(dossier)) if (n.endsWith(".bin.gz")) fs.rmSync(path.join(dossier, n));   // les anciens (une autre recette)
+  if (!tilleuls && !bulle) for (const n of fs.readdirSync(dossier)) if (n.endsWith(".bin.gz")) fs.rmSync(path.join(dossier, n));   // les anciens (une autre recette)
   for (const id of JSON.parse(sols)) {
     const t0 = performance.now(), nav = navigateur();
     const code = donnees.replace(/NIVEAU_SERVI = "[^"]*"/, "NIVEAU_SERVI = " + JSON.stringify(id)) + "\n" + modules + `
@@ -74,7 +77,8 @@ async function fabriquer() {
   if (NIVEAU.id !== ${JSON.stringify(id)} || !LEGER || MACHINE_VOULUE !== "velo" || !ZONE || !ZONE.velo) throw Error("pas le bon circuit ou pas l'écran léger");
   const cle = await cleSolZone();   // comme le vélo : au début de la construction
   const grille = await voterGrille();   // l'étape « terrain »
-  remplirZone();   // puis la ville
+  remplirZone();
+  if (typeof parcellesTilleuls === "function" && tilleuls19() && PARAMS.get("etape") !== "0") parcellesTilleuls(PLAN.zone);   // puis la ville
   const sol = paquetsSolZone(await calculerSolZone(), !!NIVEAU.sorte); let avant = 0, apres = 0;
   for (const lot of sol) for (const m of lot) {   // les sommets partagés d'avance (immobile.js, partagerSommets, ferait la même chose sur le vélo)
     const T = m.attributs.map(a => a[1]), n = m.attributs[0][2].length / T[0], r = sommetsPartages(m.attributs.map(a => a[2]), T, n);
@@ -90,7 +94,7 @@ async function fabriquer() {
       if (fichier.length >= 25 * 1024 * 1024) { console.log(id + " : calcul sur l'appareil (niveau cuit trop volumineux)"); continue; }
       fs.writeFileSync(path.join(dossier, cle + ".bin.gz"), fichier);
       console.log(`${id} : niveau cuit, ${(fichier.length / 1048576).toFixed(1)} Mo (${(paquet.byteLength / 1048576).toFixed(1)} Mo ouvert), sommets du sol ${avant} → ${apres}, ${((performance.now() - t0) / 1000).toFixed(1)} s, ${cle}`);
-    } catch (e) { console.log(id + " : pas préparé (" + (e && e.message || e) + ")"); }
+    } catch (e) { if (bulle && id==="velo-col") throw e; console.log(id + " : pas préparé (" + (e && e.message || e) + ")"); }
   }
 }
 fabriquer().catch(e => { console.error(e); process.exitCode = 1; });
