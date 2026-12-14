@@ -107,10 +107,82 @@ def point_de(s, montre=None):
         resume["distanceMillimeters"] = _vraie_distance(s) * 1000
     if saisi.get("kcal"):
         resume["caloriesKcal"] = saisi["kcal"]
+    coeur = s.get("coeur") or {}  # le cœur 24 h sur 24 de la montre pendant la séance (ajouter_coeurs), si la montre ne l'a pas enregistrée
+    if coeur.get("moy") and not resume.get("averageHeartRateBeatsPerMinute"):
+        resume["averageHeartRateBeatsPerMinute"] = coeur["moy"]
+    if coeur.get("max") and not resume.get("maxHeartRateBeatsPerMinute"):
+        resume["maxHeartRateBeatsPerMinute"] = coeur["max"]
     type_, nom, _ = MACHINES[machine_de(s)]
     return {"exercise": {"exerciseType": type_, "displayName": nom, "activeDuration": f"{round(s['duree_s'])}s",
                          "interval": {"startTime": debut.strftime("%Y-%m-%dT%H:%M:%SZ"), "endTime": fin.strftime("%Y-%m-%dT%H:%M:%SZ")},
                          "metricsSummary": resume, "rameur": texte_details(s), "minutes_sport": minutes_sport(s)}}
+
+
+# ---------- Le cœur de la montre pendant une séance (14/12, Kiki) ----------
+# Les séances de Pathetico, de Bulle, de la Red Zone… n'ont pas de cœur : la montre ne les a pas enregistrées. Mais elle mesure le cœur 24 h sur 24
+# (fichier du jour, minute par minute) : montre.py (ajouter_coeurs) recopie dans chaque séance d'une machine le cœur de ses minutes, une fois que la
+# montre les a envoyées : s["coeur"] = {"moy", "max", "courbe": [bpm de chaque minute depuis la minute du début]}. {} = la montre n'a rien mesuré.
+COEUR_JOURS = 45      # une séance plus vieille n'est plus regardée
+COEUR_ATTENTE = 2     # jours : après, on garde ce qu'il y a, même incomplet (montre oubliée, pas synchronisée)
+
+
+def _secondes_locales(iso):
+    t = _date(iso).astimezone(TZ)
+    return t.date(), t.hour * 3600 + t.minute * 60 + t.second
+
+
+def coeur_de(s, types, types_lendemain=None, maintenant=None):
+    """Le cœur de la montre pendant une séance (types = ceux du fichier du jour de son début, types_lendemain si elle passe minuit) -> le bloc
+    "coeur", ou None si la montre n'a pas encore tout envoyé (on réessaiera)."""
+    j0, d = _secondes_locales(s["debut"])
+    j1, f = _secondes_locales(s["fin"])
+    if j1 > j0:
+        f += 86400
+    moy = [(t, v) for t, v in sd._colonne(types, "heart-rate", "beatsPerMinuteAvg")]
+    haut = [(t, v) for t, v in sd._colonne(types, "heart-rate", "beatsPerMinuteMax")]
+    if j1 > j0:
+        moy += [(t + 86400, v) for t, v in sd._colonne(types_lendemain, "heart-rate", "beatsPerMinuteAvg")]
+        haut += [(t + 86400, v) for t, v in sd._colonne(types_lendemain, "heart-rate", "beatsPerMinuteMax")]
+    pendant = sorted(sd._pendant(moy, d, f))
+    complet = any(t >= f - 180 for t, _ in moy)  # la montre a envoyé au moins jusqu'à la fin de la séance (3 min de trou permises)
+    vieux = maintenant is not None and (maintenant - _date(s["fin"])).total_seconds() > COEUR_ATTENTE * 86400
+    if not complet and not vieux:
+        return None
+    if not pendant:
+        return {}
+    d0 = d - d % 60
+    courbe = [None] * (max(0, (f - 1 - d0) // 60) + 1)
+    for t, v in pendant:
+        i = (t - d0) // 60
+        if 0 <= i < len(courbe):
+            courbe[i] = round(v)
+    vus = [v for v in courbe if v]
+    hauts = [v for _, v in sd._pendant(haut, d, f)]
+    return {"moy": round(statistics.fmean(v for _, v in pendant)), "max": round(max(hauts or vus)), "courbe": courbe}
+
+
+def a_completer(seances, maintenant):
+    """Les séances des machines (sauf le rameur, qui lit le fichier du jour lui-même) qui attendent encore leur cœur."""
+    out = []
+    for s in seances:
+        try:
+            if "coeur" not in s and machine_de(s) != "rameur" and s.get("duree_s", 0) > 0 and (maintenant - _date(s["fin"])).days < COEUR_JOURS:
+                out.append(s)
+        except (KeyError, ValueError, TypeError, AttributeError):
+            continue
+    return out
+
+
+def ajouter_coeurs(seances, lire_types, maintenant):
+    """Ajoute le cœur aux séances qui l'attendent ; lire_types(date) -> les types du fichier du jour (ou None). -> {id: bloc coeur} des séances complétées."""
+    faits = {}
+    for s in a_completer(seances, maintenant):
+        j0, _ = _secondes_locales(s["debut"])
+        j1, _ = _secondes_locales(s["fin"])
+        c = coeur_de(s, lire_types(j0), lire_types(j1) if j1 > j0 else None, maintenant)
+        if c is not None:
+            s["coeur"] = faits[(machine_de(s), s.get("id"))] = c
+    return faits
 
 
 def fusionner(resumes, fichier, autres=None):

@@ -345,6 +345,36 @@ def ranger_boites(session):
             print(f"séances de Pathetico (joueur n° {n}) : échec ({type(e).__name__})")
 
 
+def ajouter_coeurs(session, maintenant):
+    """Le cœur 24 h sur 24 de la montre recopié dans les séances des machines (vélo de Pathetico, de Bulle, de la Red Zone, marcheur elliptique)
+    qui n'en ont pas, une fois que la montre a envoyé leurs minutes (seances_rameur.ajouter_coeurs). Écrit seulement si une séance a changé."""
+    import seances_rameur
+    registre = lecteur_github(session)([chiffres.JOUEURS])[chiffres.JOUEURS] or {}
+    for n, prefixe in enumerate([""] + [chiffres.dossier_ami(a) for a in sorted(registre)]):
+        try:
+            lire = lecteur_github(session)
+            chemin = prefixe + seances_rameur.AUTRES
+            seances = (lire([chemin])[chemin] or {}).get("seances") or []
+            if not seances_rameur.a_completer(seances, maintenant):
+                continue
+
+            def types(jour):
+                c = f"{prefixe}data/jour/{jour.year}/{jour}.json"
+                return (lire([c])[c] or {}).get("types")
+            faits = seances_rameur.ajouter_coeurs(seances, types, maintenant)
+            if not faits:
+                continue
+            frais = (lecteur_github(session)([chemin])[chemin] or {}).get("seances") or []  # relu juste avant d'écrire : une séance a pu arriver
+            for s in frais:
+                cle = (seances_rameur.machine_de(s), s.get("id"))
+                if cle in faits and "coeur" not in s:
+                    s["coeur"] = faits[cle]
+            print(f"cœur des séances (joueur n° {n}) : {len(faits)} séance(s),",
+                  ecrire_github(session, json.dumps({"seances": frais}, ensure_ascii=False), chemin, lambda a, b: json.loads(a) == json.loads(b)))
+        except Exception as e:
+            print(f"cœur des séances (joueur n° {n}) : échec ({type(e).__name__})")
+
+
 def main(args):
     maintenant = dt.datetime.now(chiffres.TZ)
     if args[:1] == ["github"]:
@@ -352,6 +382,7 @@ def main(args):
             return print("Secret SANTE_TOKEN pas encore créé : rien à faire.")
         session = _api(os.environ["SANTE_TOKEN"])
         ranger_boites(session)  # les séances de Pathetico (le jeu sur Cloudflare) d'abord : elles comptent dans ce calcul
+        ajouter_coeurs(session, maintenant)  # puis le cœur de la montre dans les séances des machines qui l'attendent
         lire = lecteur_github(session)
         # La mission du jour d'abord : le jeu (montre.json, captures figées) en tient compte (bonus de points)
         mon_materiel = missions.materiel_de(lire(["data/dresseurs/kiki.json"])["data/dresseurs/kiki.json"])

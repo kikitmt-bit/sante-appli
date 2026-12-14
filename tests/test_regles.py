@@ -1096,6 +1096,16 @@ class TestMachines(unittest.TestCase):
         self.assertEqual(len(e), 1)
         self.assertEqual((e[0]["displayName"], e[0]["metricsSummary"]["averageHeartRateBeatsPerMinute"]), ("Marcheur elliptique", 128))  # son cœur est gardé
 
+    def test_le_coeur_de_la_montre_dans_une_seance(self):
+        types = {"heart-rate": {"colonnes": ["heure", "secondes", "beatsPerMinuteAvg", "beatsPerMinuteMax"],
+                                "lignes": [[f"{9 + (m // 60):02d}:{m % 60:02d}:00", 60, 100 + m, 110 + m] for m in range(0, 40)]}}
+        velo = {**self.VELO, "debut": "2026-11-21T09:05:30+01:00", "fin": "2026-11-21T09:10:10+01:00", "duree_s": 280}
+        c = seances_rameur.coeur_de(velo, types)
+        self.assertEqual((c["moy"], c["max"], c["courbe"]), (108, 120, [105, 106, 107, 108, 109, 110]))
+        self.assertIsNone(seances_rameur.coeur_de({**velo, "fin": "2026-11-21T09:50:00+01:00"}, types))  # la montre n'a pas encore tout envoyé
+        e = seances_rameur.fusionner({}, None, {"seances": [{**velo, "coeur": c}]})[str(self.JOUR)]["exercise"][0]["exercise"]
+        self.assertEqual(chiffres.seance(e)["details"][-2:], ["cardio moy. 108", "max 120"])
+
     def test_rameur_et_machines_ensemble(self):
         r = seances_rameur.fusionner({}, {"seances": [{**TestRameur.S, "debut": "2026-11-21T07:00:00+01:00", "fin": "2026-11-21T07:20:00+01:00"}]}, {"seances": [self.SKI, self.VELO]})
         self.assertEqual(sorted(e["displayName"] for e in self.exos(r)), ["Marcheur elliptique", "Rameur", "Vélo"])

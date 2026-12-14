@@ -329,7 +329,8 @@ def seance(c):
               [f"{m.get('caloriesKcal', '–')} kcal", f"cardio moy. {m.get('averageHeartRateBeatsPerMinute', '–')}",
                f"{sport:.0f} min de sport"]
     if "rameur" in c:  # enregistrée par le téléphone sur le siège : ce qu'on sait, sans tirets pour ce qu'on ne sait pas
-        details = [hm(minutes), *c["rameur"]] + ([f"cardio moy. {m['averageHeartRateBeatsPerMinute']}"] if m.get("averageHeartRateBeatsPerMinute") else [])
+        details = [hm(minutes), *c["rameur"]] + ([f"cardio moy. {m['averageHeartRateBeatsPerMinute']}"] if m.get("averageHeartRateBeatsPerMinute") else []) \
+            + ([f"max {m['maxHeartRateBeatsPerMinute']}"] if m.get("maxHeartRateBeatsPerMinute") else [])
     return {"type": c.get("exerciseType"), "nom": c.get("displayName") or c.get("exerciseType", "Exercice"),
             "quand": local(c["interval"]["startTime"]), "details": details, "km": km, "minutes": minutes}
 
