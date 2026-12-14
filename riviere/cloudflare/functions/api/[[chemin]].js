@@ -7,6 +7,9 @@
      POST /api/signalement  les défauts signalés (bouton ⚑) : data/riviere/signalements/ de son dossier
      GET  /api/redzone      (7/12, Kiki seul) la Red Zone à vélo : le résumé des pronos NFL de la semaine (data/redzone.json, écrit par
                             redzone.py) : pronos de chacun, classement d'avant la semaine, Match of the Week, lanterne
+     POST /api/coeur        (14/12, Kiki seul) {a: "debut" | "encore" | "fin"} : le jeu de vélo réveille l'appli de la montre par un message
+                            Firebase (FCM, gratuit) envoyé au sujet « coeur-<lien> » ; la montre envoie alors son cœur au jeu par les relais MQTT,
+                            sans que Kiki lance rien (montre/…/CoeurVelo.kt). Secret FCM_COMPTE = la clé du compte de service Firebase (JSON).
      GET  /api/envoyer      (29/11, Kiki seul) une page pour envoyer un fichier depuis un appareil sans PC (l'écran du vélo DKN : l'appli
      POST /api/fichier      iConsole+ à étudier) ; le fichier va dans la branche « fichiers » du dépôt privé (jamais data : chaque copie de data
                             le porterait), dossier envois/. Le navigateur l'encode en base64, le serveur le fait passer sans le lire (le temps
@@ -15,7 +18,7 @@
    Qui parle : l'adresse vérifiée par Access (jeton signé, contrôlé ici) ; Kiki = PROPRIETAIRE_ID, un ami = son identifiant (sha256 de
    « sante:<adresse> », comme app.py) s'il est inscrit (data/joueurs.json). Chacun ne lit et n'écrit que son dossier ; des autres, seulement
    leurs records et leur carte du dresseur (le classement du jour), comme dans l'appli. Jamais aucune donnée de santé.
-   Secrets (posés par .github/workflows/pathetico.yml) : GITHUB_TOKEN (lecture et écriture du dépôt privé), PROPRIETAIRE_ID. */
+   Secrets (posés par .github/workflows/pathetico.yml) : GITHUB_TOKEN (lecture et écriture du dépôt privé), PROPRIETAIRE_ID, FCM_COMPTE (facultatif). */
 import {donneesDuJoueur, envoiValide, signalementValide, KIKI} from "../../logique.js";
 
 const DEPOT = "kikitmt-bit/sante", BRANCHE = "data";
@@ -111,6 +114,33 @@ function github(env) {
   };
 }
 
+/* (14/12) Firebase Cloud Messaging : un jeton OAuth signé avec la clé du compte de service (gardé une heure), puis le message au sujet de la montre.
+   Priorité haute : Android réveille l'appli de la montre et la laisse lancer son service du cœur. */
+let JETON_FCM = null;
+const b64url = octets => { let s = ""; for (let i = 0; i < octets.length; i += 0x8000) s += String.fromCharCode(...octets.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+async function jetonFcm(compte) {
+  if (JETON_FCM && JETON_FCM.fin > Date.now() + 60e3) return JETON_FCM.t;
+  const enc = new TextEncoder(), maint = Math.floor(Date.now() / 1000);
+  const corps = b64url(enc.encode(JSON.stringify({alg: "RS256", typ: "JWT"}))) + "." + b64url(enc.encode(JSON.stringify({iss: compte.client_email,
+    scope: "https://www.googleapis.com/auth/firebase.messaging", aud: "https://oauth2.googleapis.com/token", iat: maint, exp: maint + 3600})));
+  const der = Uint8Array.from(atob(compte.private_key.replace(/-----[^-]+-----|\s/g, "")), c => c.charCodeAt(0));
+  const cle = await crypto.subtle.importKey("pkcs8", der, {name: "RSASSA-PKCS1-v1_5", hash: "SHA-256"}, false, ["sign"]);
+  const jwt = corps + "." + b64url(new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", cle, enc.encode(corps))));
+  const r = await fetch("https://oauth2.googleapis.com/token", {method: "POST", headers: {"content-type": "application/x-www-form-urlencoded"},
+    body: "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=" + jwt});
+  if (!r.ok) throw new Error("Google " + r.status);
+  const o = await r.json();
+  JETON_FCM = {t: o.access_token, fin: Date.now() + (o.expires_in || 3600) * 1000};
+  return JETON_FCM.t;
+}
+async function reveillerMontre(env, lien, a) {
+  const compte = JSON.parse(env.FCM_COMPTE);
+  const r = await fetch(`https://fcm.googleapis.com/v1/projects/${compte.project_id}/messages:send`, {method: "POST",
+    headers: {authorization: `Bearer ${await jetonFcm(compte)}`, "content-type": "application/json"},
+    body: JSON.stringify({message: {topic: "coeur-" + lien, data: {a, t: String(Date.now())}, android: {priority: "high", ttl: "120s"}}})});
+  return r.ok;
+}
+
 /* qui est connecté -> {joueur, prefixe, inscrit} */
 async function quiEst(adresse, env, gh) {
   const id = (await sha256("sante:" + adresse)).slice(0, 12);
@@ -163,6 +193,15 @@ export async function onRequest({request, env, params}) {
     if (route === "envoyer" && request.method === "GET") return qui.joueur === KIKI ? new Response(PAGE_ENVOI, {headers: {"content-type": "text/html; charset=utf-8", "cache-control": "no-store"}}) : json({erreur: "Réservé à Kiki."}, 403);
     if (route === "fichier" && request.method === "POST") return qui.joueur === KIKI ? await envoyerFichier(request, env) : json({erreur: "Réservé à Kiki."}, 403);
     if (route === "redzone" && request.method === "GET") return qui.joueur === KIKI ? json(await gh.lire("data/redzone.json") || {erreur: "Pas encore de résumé des pronos."}) : json({erreur: "Réservé à Kiki."}, 403);
+    if (route === "coeur" && request.method === "POST") {
+      if (qui.joueur !== KIKI) return json({erreur: "Réservé à Kiki."}, 403);
+      if (!env.FCM_COMPTE) return json({erreur: "Le réveil de la montre n'est pas encore réglé (FCM_COMPTE)."}, 503);
+      let a = null; try { a = (JSON.parse(await request.text()) || {}).a; } catch (e) { /* illisible */ }
+      if (!["debut", "encore", "fin"].includes(a)) return json({erreur: "Demande inconnue."}, 400);
+      const lien = String((await gh.lire(FICHIERS.lien) || {}).lien || "");
+      if (!/^[0-9a-f]{8,64}$/.test(lien)) return json({erreur: "Pas encore de lien de la montre."}, 409);
+      return await reveillerMontre(env, lien, a) ? json({ok: true}) : json({erreur: "Firebase refuse."}, 502);
+    }
     if (route === "moi" && request.method === "GET") return json(qui.inscrit ? await moi(qui, gh) : {api: true, inscrit: false});
     if (!qui.inscrit) return json({erreur: "Ton compte n'est pas encore inscrit à Poké Fit : relie d'abord ta montre dans l'appli."}, 403);
     if (route === "seance" && request.method === "POST") {

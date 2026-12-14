@@ -2,7 +2,8 @@
 # sans aucune donnée personnelle) et publiée sur Cloudflare Pages, projet « pathetico », avec son petit serveur (riviere/cloudflare/functions/ :
 # les données du joueur, les séances, les signalements). L'adresse est protégée par Cloudflare Access (réglé à la main dans Cloudflare).
 # Secrets du dépôt : CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID (publier), SANTE_TOKEN (le serveur lit et écrit le dépôt privé),
-# PATHETICO_PROPRIETAIRE_ID (l'identifiant de Kiki, jamais son adresse). Tant que les deux premiers manquent, rien n'est publié (tâche verte).
+# PATHETICO_PROPRIETAIRE_ID (l'identifiant de Kiki, jamais son adresse), FCM_COMPTE (14/12, facultatif : la clé du compte de service
+# Firebase, pour réveiller l'appli de la montre et avoir son cœur à vélo). Tant que les deux premiers manquent, rien n'est publié (tâche verte).
 # Formules gratuites seulement (Kiki, 28/11 : jamais de frais).
 name: Pathetico (Cloudflare)
 
@@ -58,9 +59,10 @@ jobs:
         env:
           JETON: ${{ secrets.SANTE_TOKEN }}
           PROPRIO: ${{ secrets.PATHETICO_PROPRIETAIRE_ID }}
+          FCM: ${{ secrets.FCM_COMPTE }}
         run: |
           umask 077
-          python3 -c "import json, os; print(json.dumps({'GITHUB_TOKEN': os.environ['JETON'], 'PROPRIETAIRE_ID': os.environ['PROPRIO']}))" > "$RUNNER_TEMP/secrets.json"
+          python3 -c "import json, os; print(json.dumps({'GITHUB_TOKEN': os.environ['JETON'], 'PROPRIETAIRE_ID': os.environ['PROPRIO'], **({'FCM_COMPTE': os.environ['FCM']} if os.environ.get('FCM') else {})}))" > "$RUNNER_TEMP/secrets.json"
           npx --yes wrangler@4 pages secret bulk "$RUNNER_TEMP/secrets.json" --project-name=pathetico
           rm -f "$RUNNER_TEMP/secrets.json"
       - name: Publier (la page et le petit serveur)

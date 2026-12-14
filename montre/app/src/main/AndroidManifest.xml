@@ -26,6 +26,8 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- Écran Cœur : le cœur en direct -->
     <uses-permission android:name="android.permission.BODY_SENSORS" />
+    <!-- (14/12) le cœur à vélo, réveillé par le jeu sans écran allumé (CoeurVelo.kt ; donné une fois par adb) -->
+    <uses-permission android:name="android.permission.BODY_SENSORS_BACKGROUND" />
     <!-- Débogage via Wi-Fi rallumé avec le Wi-Fi (droit donné une fois par adb, voir DebogageWifi.kt) -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <queries>
@@ -162,6 +164,17 @@
         </activity>
         <service
             android:name=".Enregistreur"
+            android:exported="false"
+            android:foregroundServiceType="health" />
+
+        <!-- (14/12) le cœur à vélo : le message Firebase du jeu réveille ReveilVelo, qui lance CoeurVelo -->
+        <service
+            android:name=".ReveilVelo"
+            android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
+        <service
+            android:name=".CoeurVelo"
             android:exported="false"
             android:foregroundServiceType="health" />
 

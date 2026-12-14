@@ -19,14 +19,21 @@ android {
         applicationId = "fr.kiki.pokemontre"
         minSdk = 30
         targetSdk = 34
-        versionCode = 28
-        versionName = "28.0"
+        versionCode = 29
+        versionName = "29.0"
         buildConfigField("String", "SCRIPT_URL", "\"${secret.getProperty("SCRIPT_URL", "")}\"")
         buildConfigField("String", "JEU_CLE", "\"${secret.getProperty("JEU_CLE", "")}\"")
         buildConfigField("String", "APPLI_CLE", "\"${secret.getProperty("APPLI_CLE", "")}\"")
         // « Claude direct » : le relais vocal du PC (montre/relais/relais.py)
         buildConfigField("String", "RELAIS_ADR", "\"${secret.getProperty("RELAIS_ADR", "")}\"")
         buildConfigField("String", "RELAIS_CLE", "\"${secret.getProperty("RELAIS_CLE", "")}\"")
+        // (14/12) le cœur à vélo sans rien lancer (CoeurVelo.kt) : le projet Firebase de Kiki, comme le ferait google-services.json
+        secret.getProperty("FIREBASE_APP_ID", "").takeIf { it.isNotEmpty() }?.let { id ->
+            resValue("string", "google_app_id", id)
+            resValue("string", "google_api_key", secret.getProperty("FIREBASE_API_KEY", ""))
+            resValue("string", "gcm_defaultSenderId", secret.getProperty("FIREBASE_SENDER", ""))
+            resValue("string", "project_id", secret.getProperty("FIREBASE_PROJECT", ""))
+        }
     }
     buildFeatures { buildConfig = true }
     buildTypes {
@@ -52,4 +59,6 @@ dependencies {
     // Messages du téléphone (Data Layer) et ouverture du site des pronos sur le téléphone
     implementation("com.google.android.gms:play-services-wearable:18.2.0")
     implementation("androidx.wear:wear-remote-interactions:1.0.0")
+    // (14/12) le message de réveil du jeu de vélo (CoeurVelo.kt)
+    implementation("com.google.firebase:firebase-messaging:24.1.0")
 }
