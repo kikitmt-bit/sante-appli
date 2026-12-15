@@ -31,7 +31,7 @@ import java.time.ZoneId
  * Complication « case libre » du bas du cadran : une seule info à la fois, seulement des infos utiles (jamais de Pokémon),
  * dans l'ordre choisi par Kiki (28/10) :
  *  1. un rendez-vous de l'agenda qui commence dans les 3 h (toucher = agenda) ;
- *  2. les pronos NFL en retard : matchs pas pronostiqués qui commencent dans moins de 4 h (« 🏈 2 pronos avant
+ *  2. les pronos NFL en retard : matchs pas pronostiqués qui commencent dans moins de 4 h (« 2 pronos avant
  *     19:00 », toucher = le site sur le téléphone) ;
  *  3. le jour d'une réservation de padel : l'heure et le code (le script du padel les écrit dans l'agenda, « 🎾 Padel ✅
  *     réservé · 🔑 4821 » ; toucher = l'appli padel de la montre) ;
@@ -45,7 +45,7 @@ class BasComplication : SuspendingComplicationDataSourceService() {
 
     override fun getPreviewData(type: ComplicationType): ComplicationData? =
         if (type != ComplicationType.LONG_TEXT) null
-        else LongTextComplicationData.Builder(texte("📅 18:30 · Padel"), texte("Prochain rendez-vous")).setTitle(texte("agenda")).build()
+        else LongTextComplicationData.Builder(texte("18:30 · Padel"), texte("Prochain rendez-vous")).setTitle(texte(" ")).build()
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
         if (request.complicationType != ComplicationType.LONG_TEXT) return null
@@ -54,28 +54,29 @@ class BasComplication : SuspendingComplicationDataSourceService() {
         val rdvs = rendezVous(this)
         val rdv = rdvs.firstOrNull { !it.padel }
         // 1. Un rendez-vous dans les 3 h
-        if (rdv != null && rdv.debut - maintenant < 3 * 3600_000) return message(rdv.ligne(), "agenda", agenda, 4)
+        if (rdv != null && rdv.debut - maintenant < 3 * 3600_000) return message(rdv.ligne(), "", agenda, 4)
         // 2. Les pronos NFL
         val e = Donnees.lire(this)
-        ligneProns(e, maintenant)?.let { return message(it, "pronos NFL", Intent(this, OuvrirSite::class.java), 6) }
+        ligneProns(e, maintenant)?.let { return message(it, "", Intent(this, OuvrirSite::class.java), 6) }
         // 3. Le padel du jour
         rdvs.firstOrNull { it.padel && it.aujourdhui }?.let { pa ->
             val tap = packageManager.getLaunchIntentForPackage(PADEL) ?: agenda
-            return message("🎾 ${pa.heure} Padel" + (pa.code?.let { " · code $it" } ?: ""), "padel", tap, 7)
+            return message("${pa.heure} · Padel" + (pa.code?.let { " · code $it" } ?: ""), "", tap, 7)
         }
         // 4. Le dernier message
         Notifs.derniere(this)?.let { (titre, texte) ->
-            return message("💬 " + titre.ifEmpty { texte }, if (titre.isEmpty()) "" else texte, Intent(this, OuvrirNotif::class.java), 5,
+            return message(titre.ifEmpty { texte }, if (titre.isEmpty()) "" else texte, Intent(this, OuvrirNotif::class.java), 5,
                 Notifs.prefs(this).getLong("quand", 0) + 30 * 60_000)
         }
         if (e != null && Jeu.matin(e)) {
             val (titre, detail) = Jeu.ligneNuit(e)
             return message(titre, detail.replace(" · shiny ×1,5", ""), Intent(this, SanteActivity::class.java).putExtra("page", 1), 3)
         }
-        if (rdv != null) return message(rdv.ligne(), "agenda", agenda, 4)
+        if (rdv != null) return message(rdv.ligne(), "", agenda, 4)
         return NoDataComplicationData()  // rien d'utile : la case reste vide (choix de Kiki)
     }
 
+    /** Cadran sobre (15/12) : pas d'émoji, et la 2e ligne seulement s'il y a quelque chose à lire. */
     private fun message(titre: String, detail: String, intent: Intent, code: Int, jusqua: Long? = null): ComplicationData =
         LongTextComplicationData.Builder(texte(titre), texte("$titre. $detail"))
             .setTitle(texte(detail.ifEmpty { " " }))
@@ -106,7 +107,7 @@ class BasComplication : SuspendingComplicationDataSourceService() {
         data class Rdv(val titre: String, val debut: Long, val heure: String, val aujourdhui: Boolean) {
             val padel get() = titre.startsWith("🎾 Padel")
             val code get() = titre.substringAfter("🔑", "").trim().takeIf { it.isNotEmpty() }
-            fun ligne() = "📅 ${if (aujourdhui) heure else "demain $heure"} · $titre"
+            fun ligne() = "${if (aujourdhui) heure else "demain $heure"} · $titre"
         }
 
         /** Les rendez-vous (hors journée entière) des prochaines 24 h, dans l'ordre ; ceux commencés depuis 15 min sont passés. */
@@ -133,7 +134,7 @@ class BasComplication : SuspendingComplicationDataSourceService() {
             return liste
         }
 
-        /** « 🏈 2 pronos avant 19:00 » : seulement en retard, les matchs pas encore pronostiqués qui commencent dans
+        /** « 2 pronos avant 19:00 » : seulement en retard, les matchs pas encore pronostiqués qui commencent dans
          *  moins de 4 h (choix de Kiki, 29/10) ; sinon null. */
         fun ligneProns(e: Donnees.Etat?, maintenant: Long): String? {
             val restent = e?.pronos?.filter { it > maintenant && it - maintenant <= 4 * 3600_000 }?.sorted() ?: return null
@@ -145,7 +146,7 @@ class BasComplication : SuspendingComplicationDataSourceService() {
                 else -> listOf("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")[d.dayOfWeek.value - 1] + " "
             }
             val n = restent.size
-            return "🏈 $n prono${if (n > 1) "s" else ""} avant $jour%02d:%02d".format(d.hour, d.minute)
+            return "$n prono${if (n > 1) "s" else ""} avant $jour%02d:%02d".format(d.hour, d.minute)
         }
 
         /** La Poké Ball 3D avec une pastille jaune et le nombre de balls. */

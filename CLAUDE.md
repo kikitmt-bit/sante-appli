@@ -628,6 +628,10 @@ nouveauté par région, ~2 ans) : `FEUILLE_DE_ROUTE.md`, à lire avant de touche
     à la fermeture ; `DebogageWifi` et les tuiles Pokémon, Santé, Claude retirés. **Une seule tuile, `TuilePokeFit`** (pas, vélo, sport, balls ou
     barre, voyage ; relue seulement quand on arrive dessus, `onTileEnterEvent`) : Poké Fit reste sur le côté, **le cadran d'accueil doit être
     sobre, sans DA Poké Fit** (Kiki). Réglages de la montre et retours arrière : `montre/ADB.md`.
+  - **Cadran « Sobre » (cadran v12, appli v33, 15/12 ; choix B de Kiki, épuré ; prime sur l'ancien cadran décrit plus haut)** : batterie = fin cercle
+    tout autour (vert, rouge sous 20 %), date et météo (toucher = état de la batterie), heure en grand, cœur et pas, case du bas sans émoji (2e ligne
+    grise seulement pour le texte d'un message ou les heures de la nuit). Rien de Poké Fit sur le cadran : plus de petite ball ni de slot 1. Aucune
+    animation ni seconde.
   - **v17 (31/10, choix de Kiki) : bascule de compte automatique**, plus de bouton « Demander au compte A » : les questions
     partent au **dernier compte qui a répondu** (`compte_defaut`, B au départ) ; si aucune routine ne prend la question en
     50 s (presque toujours la limite d'utilisation), la montre la renvoie toute seule à l'autre compte (une seule fois),
