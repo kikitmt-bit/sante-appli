@@ -57,6 +57,9 @@
         <service android:name=".Serie" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started bike workout strip above a video player" />
         </service>
+        <service android:name=".RetourMenu" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Button above a video player to come back to the bike menu" />
+        </service>
         <service android:name=".MenuTile" android:label="Menu perso" android:icon="@android:drawable/ic_menu_view" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>

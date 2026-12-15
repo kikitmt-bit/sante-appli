@@ -171,7 +171,11 @@ transparente du lanceur (`doigt`, 340 × 640 à 1570,80) est posée sur le fil d
   puis des vagues de 10 min qui se répètent (4 min à 100 %, 3 min à 115 %, 3 min à 88 %, fondus de 30 s). Le vélo va par crans d'environ
   9 % (un cran ≈ 10 W à 80 tr/min ; le cran 1 fait déjà ~96 W à 80 tr/min, d'où un « Tranquille » au plancher si on pédale vite).
   **Les boutons + et − du guidon sont laissés libres** (pour plus tard).
-- **La fin** : le petit **■** tout à droite du bandeau, deux touchers (« Fin ? ■ ») : la sortie part dans Pathetico (`/api/seance`,
+- **Toujours une porte de sortie (15/12, Kiki : après l'arrêt, plus aucun bouton, bloqué dans Stremio)** : le **■** ouvre une question en gros
+  boutons (10 s, sinon elle se referme et la séance continue) : « Arrêter, garder la vidéo », « Arrêter et revenir au menu », « Continuer à
+  pédaler ». Si la vidéo reste, un petit **« ⌂ Menu »** prend la place du ■ (`RetourMenu.java`) : un toucher met la vidéo en pause et ramène le
+  Menu perso. Le même bouton est posé avec « Juste regarder, sans pédaler », et quand la séance s'arrête seule après 10 min sans pédaler. Essayé sur le vélo sans pédaler (Stremio, Kodi) ; la pause pas encore vérifiée sur un vrai film.
+- **La fin** : le petit **■** tout à droite du bandeau : la sortie part dans Pathetico (`/api/seance`,
   `machine: velo`, `jeu.mode: "serie"`, durée = le temps pédalé seulement), donc dans Poké Fit comme une séance de vélo ; le bandeau s'en
   va, la vidéo continue. Moins d'une minute : rien. 10 min sans pédaler : la sortie s'enregistre toute seule. Copie gardée toutes les 10 s
   (`serie_encours`), renvoyée au lancement suivant si l'envoi a raté.

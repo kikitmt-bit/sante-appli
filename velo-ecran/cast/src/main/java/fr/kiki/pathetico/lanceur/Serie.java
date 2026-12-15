@@ -15,13 +15,15 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
 /* (9/12, Kiki) Pédaler en regardant une série, sur n'importe quel lecteur (Stremio, Kodi, SmartTube, S0undTV…) : un fin bandeau en haut de
    l'écran (en bas, il y a les sous-titres), la page https://pathetico.pages.dev/serie/ (riviere/serie/index.html) en transparence, qui ne
    prend aucun toucher. Pas de vitesses : l'effort (Tranquille, Normal, Costaud) est choisi au lancement dans le Menu perso, la page règle la
-   résistance toute seule par le câble. Un seul petit bouton « ■ » à droite du bandeau : deux touchers, la sortie part dans Pathetico (donc
-   Poké Fit) et le bandeau s'en va ; la vidéo continue. La première fois, Cloudflare Access peut demander de se connecter : la fenêtre devient
+   résistance toute seule par le câble. Un seul petit bouton « ■ » à droite du bandeau : il demande « Arrêter, garder la vidéo » ou « Arrêter et
+   revenir au menu » (15/12) ; la sortie part dans Pathetico (donc Poké Fit), le bandeau s'en va, et si la vidéo reste, un petit « ⌂ Menu »
+   prend la place du ■ (RetourMenu.java) : jamais un lecteur sans sortie. La première fois, Cloudflare Access peut demander de se connecter : la fenêtre devient
    pleine et touchable le temps de la connexion (comme la Red Zone). Le Menu perso cache le bandeau quand il revient devant (la séance
    continue) ; une tuile vidéo le remontre. */
 public class Serie extends Service {
@@ -34,8 +36,8 @@ public class Serie extends Service {
     private WebView page;
     private Button fin;
     private WindowManager.LayoutParams posPage, posFin;
-    private boolean connexion, cachee;
-    private long finDemandee;
+    private boolean connexion, cachee, versMenu;   // versMenu : il a choisi de quitter aussi la vidéo
+    private LinearLayout choix;   // la question de fin, ouverte par le ■
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -73,7 +75,7 @@ public class Serie extends Service {
         GradientDrawable f = new GradientDrawable(); f.setColor(Color.argb(120, 12, 18, 30)); f.setCornerRadius(dp(8)); fin.setBackground(f);
         fin.setPadding(dp(6), 0, dp(6), 0); fin.setMinWidth(dp(40)); fin.setMinimumWidth(dp(40)); fin.setMinHeight(0); fin.setMinimumHeight(0);
         fin.setAlpha(.7f); fin.setOnClickListener(v -> demanderFin());
-        posFin = new WindowManager.LayoutParams(-2, Math.max(dp(30), bande() - dp(6)), type,
+        posFin = new WindowManager.LayoutParams(-2, hauteurBouton(this), type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
         posFin.gravity = Gravity.RIGHT | Gravity.TOP; posFin.x = dp(8); posFin.y = dp(3);   // tout à droite du bandeau, loin des chiffres
         try { wm.addView(page, posPage); wm.addView(fin, posFin); }
@@ -96,6 +98,10 @@ public class Serie extends Service {
     }
 
     private int bande() { return Math.max(dp(30), Math.round(getResources().getDisplayMetrics().heightPixels * HAUTEUR)); }
+    static int hauteurBouton(android.content.Context c) {
+        android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
+        return Math.max(Math.round(30 * m.density), Math.round(m.heightPixels * HAUTEUR) - Math.round(6 * m.density));
+    }
 
     private void drapeauxPage(boolean touchable) {
         posPage.flags = touchable ? WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -116,28 +122,72 @@ public class Serie extends Service {
     private void montrer(boolean oui) {
         if (page == null || cachee == !oui) return;
         cachee = !oui;
+        fermerChoix();
         int v = oui ? View.VISIBLE : View.GONE;
         page.setVisibility(v); fin.setVisibility(v);   // caché, la page continue de tourner : la séance continue
     }
 
+    /* Le ■ : la question de fin, en gros boutons sous le bandeau. Sans réponse, elle se referme et la séance continue. */
     private void demanderFin() {
-        long ici = SystemClock.elapsedRealtime();
-        if (ici - finDemandee > 4000) { finDemandee = ici; fin.setText("Fin ? ■"); fin.setAlpha(1f); ui.postDelayed(() -> { if (fin.isEnabled()) { fin.setText("■"); fin.setAlpha(.7f); } }, 4000); return; }
+        if (choix != null) { fermerChoix(); return; }
+        choix = new LinearLayout(this);
+        choix.setPadding(dp(6), dp(6), dp(6), dp(6));
+        GradientDrawable fond = new GradientDrawable(); fond.setColor(Color.argb(225, 20, 27, 35)); fond.setCornerRadius(dp(14)); choix.setBackground(fond);
+        choix.addView(reponse("■  Arrêter, garder la vidéo", 0xffD83830, () -> finir(false)));
+        choix.addView(reponse("⌂  Arrêter et revenir au menu", 0xffD83830, () -> finir(true)));
+        choix.addView(reponse("Continuer à pédaler", 0xff34434f, this::fermerChoix));
+        WindowManager.LayoutParams pos = new WindowManager.LayoutParams(-2, -2, posFin.type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
+        pos.gravity = Gravity.RIGHT | Gravity.TOP; pos.x = dp(8); pos.y = bande() + dp(4);
+        try { wm.addView(choix, pos); } catch (RuntimeException e) { choix = null; return; }
+        fin.setAlpha(1f);
+        ui.postDelayed(fermerSeul, 10000);
+    }
+    private final Runnable fermerSeul = this::fermerChoix;
+    private void fermerChoix() {
+        ui.removeCallbacks(fermerSeul);
+        if (choix == null) return;
+        try { wm.removeView(choix); } catch (RuntimeException e) {}
+        choix = null; fin.setAlpha(.7f);
+    }
+    private Button reponse(String texte, int couleur, Runnable action) {
+        Button b = new Button(this); b.setText(texte); b.setAllCaps(false); b.setTextSize(17); b.setTextColor(Color.WHITE);
+        GradientDrawable f = new GradientDrawable(); f.setColor(couleur); f.setCornerRadius(dp(10)); b.setBackground(f);
+        b.setPadding(dp(14), 0, dp(14), 0);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(54)); p.setMargins(dp(4), 0, dp(4), 0); b.setLayoutParams(p);
+        b.setOnClickListener(v -> action.run());
+        return b;
+    }
+
+    private void finir(boolean menu) {
+        versMenu = menu;
+        fermerChoix();
         fin.setEnabled(false); fin.setText("…");
         if (page != null) page.evaluateJavascript("window.SERIE && SERIE.finir()", null);
-        ui.postDelayed(this::stopSelf, 15000);   // au cas où la page ne répond plus
+        ui.postDelayed(this::terminer, 15000);   // au cas où la page ne répond plus
+    }
+
+    /* La sortie est enregistrée : on laisse toujours une porte de sortie (le menu, ou « ⌂ Menu » sur la vidéo), aussi quand la page finit
+       toute seule après 10 min sans pédaler. Le Menu perso déjà devant (bandeau caché) : rien à poser. */
+    private void terminer() {
+        if (!actif) return;
+        actif = false;   // tout de suite : le menu qui revient ne doit plus voir de séance (sinon il relancerait ce service)
+        if (versMenu) RetourMenu.aller(this);
+        else if (!cachee) RetourMenu.poser(this);
+        stopSelf();
     }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     /** Ce que la page peut demander au lanceur. */
     final class Pont {
-        @JavascriptInterface public void fini() { ui.post(Serie.this::stopSelf); }   // la vidéo continue, seul le bandeau s'en va
+        @JavascriptInterface public void fini() { ui.post(Serie.this::terminer); }
     }
 
     @Override public void onDestroy() {
         actif = false;
         ui.removeCallbacksAndMessages(null);
+        if (choix != null) fermerChoix();
         try { if (page != null) { wm.removeView(page); page.destroy(); } } catch (RuntimeException e) {}
         try { if (fin != null) wm.removeView(fin); } catch (RuntimeException e) {}
         page = null;

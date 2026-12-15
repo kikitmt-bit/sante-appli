@@ -140,7 +140,7 @@ public class Lanceur extends Activity {
         new android.app.AlertDialog.Builder(this).setTitle("Ta séance")
             .setItems(new String[]{"Tranquille", "Normal", "Costaud", "Juste regarder, sans pédaler"}, (dlg, n) -> {
                 serieDemandee = android.os.SystemClock.elapsedRealtime();
-                if (cles[n] != null) lancerSerie(cles[n], null);
+                if (cles[n] != null) lancerSerie(cles[n], null); else RetourMenu.poser(this);   // sans séance : le petit « ⌂ Menu », pour ne jamais rester bloqué dans le lecteur
                 lancerLecteur(i);
             }).show();
     }
@@ -150,6 +150,7 @@ public class Lanceur extends Activity {
     private long serieDemandee;   // le menu repasse un instant devant après un lien : il ne recache pas ce qu'on vient de montrer
     private void lancerSerie(String effort, String essai) {
         stopService(new Intent(this, Bandeau.class));   // un seul pilote du câble à la fois
+        stopService(new Intent(this, RetourMenu.class));   // le ■ prend sa place
         Intent s = new Intent(this, Serie.class).putExtra(Serie.ACTION, Serie.MONTRER);
         if (effort != null) s.putExtra(Serie.EFFORT, effort);
         if (essai != null) s.putExtra("adresse", essai);
@@ -220,6 +221,7 @@ public class Lanceur extends Activity {
 
     @Override protected void onResume() {
         super.onResume(); modeVelo(true, null); majNba();
+        if (android.os.SystemClock.elapsedRealtime() - serieDemandee > 3000) stopService(new Intent(this, RetourMenu.class));   // revenu au menu : « ⌂ Menu » n'a plus rien à faire là
         if (Serie.actif && android.os.SystemClock.elapsedRealtime() - serieDemandee > 3000) startService(new Intent(this, Serie.class).putExtra(Serie.ACTION, Serie.CACHER));   // la séance continue
         if (RedZone.actif && android.os.SystemClock.elapsedRealtime() - redZoneDemandee > 15000) startService(new Intent(this, RedZone.class).putExtra(RedZone.ACTION, RedZone.CACHER));   // le menu devant : la Red Zone se cache (la séance continue)
     }
@@ -315,7 +317,7 @@ public class Lanceur extends Activity {
         }
     }
 
-    static final String FIN_SERIE = "Termine d'abord ta séance vélo + vidéo : le petit ■ en haut à droite de la vidéo, deux touchers.";
+    static final String FIN_SERIE = "Termine d'abord ta séance vélo + vidéo : le petit ■ en haut à droite de la vidéo.";
     private boolean quitterModeVideo() {
         if (Serie.actif) { message.setText(FIN_SERIE); return false; }
         if (Bandeau.enSeance) { message.setText("Termine la séance vidéo depuis la pastille avant de changer de mode."); return false; }
