@@ -87,6 +87,7 @@ function sommetMaj(dt) {
   if (S.mode && !FILM.actif && d <= L) {
     const reperes = [[2000, "SOMMET À 2 km"], [1000, "SOMMET À 1 km"], [500, "SOMMET À 500 m"]].filter(([m]) => m < L - 80);
     for (const [m, txt] of reperes) if (d <= m && d > m - 60 && !VBD.vus.has(m)) { VBD.vus.add(m); noteSommet(txt); }
+    if (PAYSAGES.actif && d <= 2 && !VBD.vus.has(0)) { VBD.vus.add(0); noteSommet("SOMMET · LES HUIT PAYSAGES"); } // @paysages-pc
     if (d <= 2 && !VBD.vus.has(0)) { VBD.vus.add(0); const don = PLAN.zone.donnees; noteSommet((don.col || NIVEAU.nom || "LE COL").toUpperCase() + (don.altitude ? " · " + Math.round(+don.altitude + C.haut - C.bas) + " m" : "")); }
   }
   if ((VBD.hud -= dt) > 0 || !el) return; VBD.hud = .25;

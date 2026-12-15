@@ -32,6 +32,7 @@ function parcellesTilleuls(Z){
 }
 // 19A. Seul le circuit d'essai peut réserver les parcelles.
 function tilleuls19(){
+ if (typeof PAYSAGES !== "undefined" && PAYSAGES.actif) return true; // @paysages-pc
  return typeof JEU_VELO!=='undefined' && JEU_VELO && NIVEAU.id==='velo-col' &&
    MONDE_BD && PARAMS.get('puys')==='1' && PARAMS.get('tilleuls')==='1';
 }

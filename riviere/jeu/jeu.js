@@ -53,6 +53,7 @@ function hud() {
   const titre = pieceEn(S.s).titre; if ($("vLieu").textContent !== titre) $("vLieu").textContent = titre;
   const watts = BT.appareil && BT.puissance !== null && performance.now() - BT.vu < 4000 ? BT.puissance : MACHINE.physique && S.auto && S.mode === "essai" ? 150 : null;
   { const hw = $("hWatts"), cache = watts === null; if (hw.hidden !== cache) hw.hidden = cache; if (!cache) texte("vWatts", Math.round(watts)); }
+  if (PAYSAGES.simulation && S.auto) texte("vWatts",PAYSAGES.watts); // @paysages-pc
   majVitesses();
   texte("vSeg", texteSegment() || classement()); majProfil();
   if (!BOUCLE) { const n = S.tours.length; texte("vTour", "Parcours " + (n + 1) + "  " + chrono(Math.max(0, S.t - S.tourT0))); texte("vTours", (n ? "Dernier " + chrono(S.tours[n - 1]) : "") + (record ? (n ? " · " : "") + "Record " + chrono(record) : "")); }
@@ -137,6 +138,7 @@ function boucle(now) {
   if (RENDU_TOT && RENDU_TOT.pret && !FILM.actif) { dessiner(); RENDU_TOT.fait = true; if (DIAG) diagPart("dessin"); }
   const ecoule = (now - dernier) / 1000, vraiDt = clamp(ecoule, 0, 1), dt = Math.min(vraiDt, .05); dernier = now; if (!S.fige) T += dt; COMMUNS.uT.value = T;   // ?fige=1 fige aussi le temps des animations (les captures de référence en ont besoin)
   //   // le temps, la cadence et la distance suivent la vraie horloge, même si la machine rame (les animations, elles, sont bornées)
+  if (PAYSAGES.actif && !PAYSAGES.api?.complet()) S.vd = 0; else // @paysages-pc
   if (DIAG && DIAG.course && S.mode) diagAvance(vraiDt);
   else if (BANC && !BANC.fini) bancAvance(vraiDt);
   else if (FILM.actif) filmAvance(vraiDt);   // le résumé de la séance (film.js) : ton trajet rejoué
@@ -166,6 +168,7 @@ function boucle(now) {
   }
   const tunnel = dansTunnel(S.s);
   animerMonture(T, da, S); vitesseMaj(da); cadrer(da, S, T); if (FILM.actif) filmCadrer(); tronconsMaj(); ambianceMaj(da, S.s); lumieresProches(); animerPublic(T, S, da); animerFaune(T, S, da);
+  if (PAYSAGES.actif) PAYSAGES.api?.suivre(S.s, camera); // @paysages-pc
   if (!FILM.actif) { effortMaj(vraiDt); fourchesMaj(); animerFantome(T); animerRivaux(T, vraiDt); }
   rencontresMaj(T, da); animerGouttes(da); animerDecor(T); animerLointain(T); raretesMaj(da, S);   // (17/11) un avion, une montgolfière… très rarement (raretes.js)
   sonMaj(S.s, !!tunnel);
@@ -281,6 +284,7 @@ const CHANTIER_ATTENDU = {   // secondes sur l'écran du vélo (1/12)
   autre: {terrain: 7, rives: .5, plan: .1, decor: 1.5, divers: .4, sprites: .5, faune: .2, immobile: .8, envoi: 3, fin: .6},
   troncons: {troncons: 3, divers: .4, sprites: .5, faune: .2, immobile: .3, envoi: 3, fin: .6}};
 async function batirMonde() {
+  if (!PAYSAGES.actif) // @paysages-pc
   prechargerSolLivre();
   const sorte = TRONCONS ? "troncons" : typeof PLAN !== "undefined" && PLAN && PLAN.zone ? "zone" : "autre", cle = "riviere_chantier_" + sorte + (LEGER ? "_leger" : "");
   const noms = Object.keys(CHANTIER_ATTENDU[sorte]).filter(n => n !== "envoi" || LEGER), lu = lireReglage(cle, null), dur = {}, mes = {};
@@ -292,11 +296,13 @@ async function batirMonde() {
   const t0 = performance.now(), etape = async (f, nom) => {
     const a = fait / total, b = (fait + dur[nom]) / total, t = performance.now(); CHANTIER.vise = {a, b, t, ms: dur[nom], id: (CHANTIER.vise ? CHANTIER.vise.id : 0) + 1}; signaler(a);
     await f(); const ms = Math.round(performance.now() - t); mes[nom] = lu && typeof lu[nom] === "number" ? Math.round((lu[nom] + ms) / 2) : ms; CHANTIER.etapes.push([nom, ms]); fait += dur[nom]; signaler(b); await pause0(); };   // (mes : la moyenne avec la fois d'avant ; l'envoi à la carte graphique varie du simple au triple)
+  if (PAYSAGES.actif) await etape(() => PAYSAGES.init(scene), "terrain"); else { // @paysages-pc
   if (TRONCONS) await etape(tronconsDemarrer, "troncons");   // (16/11, lot 3) une longue route : seulement ce qui entoure le départ, le reste au fil de la route (moteur/troncons.js)
   else { await etape(() => construireTerrain(cede), "terrain"); await etape(construireRives, "rives"); await etape(() => { const t = performance.now(); construirePiste(); minuter("piste", t); return construirePlan(cede); }, "plan"); await etape(() => construireDecor(cede), "decor"); }
   await etape(() => { construireMassif(); construirePonts(); construireTunnels(); construireLointain(); construireAmbiance(); }, "divers");
   await etape(construireSprites, "sprites"); await etape(() => { construireFaune(); construireRencontres(); construireFourches(); construireOmbres(); }, "faune");
   await etape(() => mondeImmobile(cede), "immobile");   // (1/12) les sommets partagés et les places figées : le même monde, moins de travail à chaque image (moteur/immobile.js)
+  } // @paysages-pc
   if (LEGER) await etape(async () => { herosAPart(); await toutEnvoyer(cede); }, "envoi");   // (1/12) l'écran léger : formes, images et shaders envoyés à la carte graphique au chargement, par paquets (rendu.js)
   await etape(async () => { const v = verifier(); if (!v.ok) console.warn("Niveau à revoir :\n" + v.erreurs.join("\n")); $("hTour").hidden = false; construireProfil();
     const images = preparerRivaux();

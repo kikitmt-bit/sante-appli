@@ -102,9 +102,17 @@ _COMMENTAIRE = re.compile(r"^[ \t]*(?://[^\n]*|/\*(?s:(?:(?!\*/).)*)\*/[ \t]*)\n
 _FIN_DE_LIGNE = re.compile(r'(?<=[;{},)\]])[ \t]{2,}//[^\n`"]*$', re.M)   # (7/12) et les commentaires en bout de ligne, après « ; », « { », « } », « , », « ) » ou « ] » et deux espaces au moins, sans guillemet ni accent grave (jamais au milieu d'une chaîne) : ~100 Ko
 
 
-def _module(dossier, nom):
+def _extensions(texte, paysages_pc):
+    """Les lignes du banc restent hors des constructions ordinaires."""
+    if paysages_pc:
+        return texte
+    return re.sub(r"^.*// @paysages-pc\n", "", texte, flags=re.M)
+
+
+def _module(dossier, nom, paysages_pc=False):
     """Un module, sans ses lignes de commentaire seules (25/11 : 120 Ko de moins dans la page ; le code, lui, ne bouge pas d'un caractère)."""
-    return f"/* ----- {dossier}/{nom}.js ----- */\n" + _FIN_DE_LIGNE.sub("", _COMMENTAIRE.sub("", (RACINE / dossier / f"{nom}.js").read_text(encoding="utf-8")))
+    texte = _extensions((RACINE / dossier / f"{nom}.js").read_text(encoding="utf-8"), paysages_pc)
+    return f"/* ----- {dossier}/{nom}.js ----- */\n" + _FIN_DE_LIGNE.sub("", _COMMENTAIRE.sub("", texte))
 
 
 def recettes(lire_module=_module):
@@ -217,7 +225,7 @@ def moteur(velo=False, lire_module=_module):
     return sortie
 
 
-def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=False, planches_a_part=None, velo=False, tilleuls=False, preparation=False):
+def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=False, planches_a_part=None, velo=False, tilleuls=False, preparation=False, paysages_pc=False):
     """`donnees` : ce que la page reçoit de l'appli (lien de la montre, mètres par coup, dernière séance, machine…).
     `planches_a_part` (7/12, Pathetico sur Cloudflare) : un dossier où écrire les planches des Pokémon dans un fichier à part
     (planches-<empreinte>.json, ~940 Ko), lu par la page seulement si un Pokémon en a besoin ; à vélo, jamais.
@@ -246,6 +254,9 @@ def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=Fa
         "moteur_velo/sortie18.js", "moteur_velo/zone_dessin.js",
     } if actif else set()
     charges = set()
+    if paysages_pc and not actif:
+        raise ValueError("Les paysages PC sont réservés à Bulle vélo BD")
+
 
     def lire_module(dossier, nom):
         rel = f"{dossier}/{nom}.js"
@@ -254,15 +265,25 @@ def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=Fa
                 raise ValueError(f"Module en double {rel}")
             charges.add(rel)
             source = (RACINE / "tilleuls19" / rel).read_text(encoding="utf-8")
+            source = _extensions(source, paysages_pc)
             return f"/* ----- {rel} ----- */\n" + source
         if rel == "moteur_velo/sortie18.js":
             return ""
-        return _module(dossier, nom)
+        return _module(dossier, nom, paysages_pc)
 
     js = "\n".join(moteur(velo, lire_module) + [recettes(lire_module), source_piste_page()] +
-                   [_module("jeu", m) for m in JEU])
+                   [_module("jeu", m, paysages_pc) for m in JEU])
     if actif:
-        js += "\n" + _module("tilleuls19", "planche")
+        js += "\n" + _module("tilleuls19", "planche", paysages_pc)
+    if paysages_pc:
+        terrain = RACINE / "tilleuls19"
+        contenu = terrain / "contenu/paysages"
+        piste = (contenu / "piste.js").read_text(encoding="utf-8")
+        worker = "\n".join([piste] + [f.read_text(encoding="utf-8") for f in (
+            contenu / "fabrique.js", RACINE / "moteur_velo/forme.js",
+            terrain / "contenu/objets/monde-allier.js", contenu / "indexer.js", contenu / "envoi.js")])
+        lecteur = (terrain / "moteur_velo/paysages.js").read_text(encoding="utf-8")
+        js = "const PAYSAGES = (() => {\n" + piste + "\nconst source = " + _js(worker) + ";\n" + lecteur + "\n})();\n" + js
     if charges != attendus:
         raise ValueError(f"Modules manquants {sorted(attendus - charges)}")
     version = hashlib.sha256(js.encode("utf-8")).hexdigest()[:24]

@@ -40,28 +40,64 @@ const VEST_CSS = `
 
 async function ouvrirVestiaire() {
   if (VEST.el) return;
+  Object.assign(VEST,{fc:null,fv:null,change:false,glisse:null,auto:true,angle:.96,refaitVelo:false});
+  if(ACCUEIL_BULLE)VEST.onglet="tenue";
   if (!document.getElementById("vestiaireCss")) { const st = document.createElement("style"); st.id = "vestiaireCss"; st.textContent = VEST_CSS; document.head.appendChild(st); }
   const el = VEST.el = document.createElement("div"); el.id = "vestiaire";
   el.innerHTML = `<div class="v-scene"><canvas></canvas><div class="v-titre">Le vestiaire</div><div class="v-aide">Fais-le tourner du doigt</div><div class="v-attente">Ton coureur arrive…</div></div>
     <div class="v-panneau"><div class="v-haut"><button data-o="coureur">Le coureur</button><button data-o="velo">Le vélo</button><button class="v-hasard">🎲 Au hasard</button><button class="v-ok">✓ C'est parti</button></div>
     <div class="v-liste"></div></div>`;
+  if(ACCUEIL_BULLE){
+    el.classList.add("bulle");
+    el.querySelector(".v-titre").textContent="BULLE · Vestiaire";
+    el.querySelector(".v-aide").textContent="Glisse pour tourner";
+    el.querySelector(".v-haut").innerHTML='<button data-o="tenue">Tenue</button><button data-o="coureur">Visage</button><button data-o="velo">Vélo</button>';
+    el.querySelector(".v-panneau").insertAdjacentHTML("beforeend",`<div class="v-etat" role="status" hidden></div><div class="v-actions"><button class="v-annuler">Annuler</button><button class="v-hasard">Au hasard</button><button class="v-ok" disabled>✓ Valider</button></div>`);
+    el.querySelector(".v-annuler").onclick=()=>{VEST.change=false;fermerVestiaire()};
+  }
   document.body.appendChild(el);
-  el.querySelectorAll("[data-o]").forEach(b => b.onclick = () => { VEST.onglet = b.dataset.o; dessinerVestiaire(); });
-  el.querySelector(".v-ok").onclick = fermerVestiaire;
+  el.querySelectorAll("[data-o]").forEach(b => b.onclick = () => { VEST.onglet = b.dataset.o; if(ACCUEIL_BULLE)el.querySelector(".v-liste").scrollTop=0; dessinerVestiaire(); });
+  el.querySelector(".v-ok").onclick = ACCUEIL_BULLE ? validerBulle : fermerVestiaire;
   el.querySelector(".v-hasard").onclick = () => vestiaireHasard();
   el.querySelector(".v-liste").onclick = e => { const b = e.target.closest("button[data-k]"); if (b) vestiaireChoisir(b.dataset); };
   // le coureur attend ses fichiers (chargés au démarrage de la page, figurine.js)
   for (let i = 0; i < 300 && COUREUR.etat !== "pret" && COUREUR.etat !== "echec" && VEST.el === el; i++) await new Promise(r => setTimeout(r, 100));
   if (VEST.el !== el) return;
   if (COUREUR.etat !== "pret" || !window.Figurine) { el.querySelector(".v-attente").textContent = "Le vestiaire n'a pas pu se charger (réseau ?)."; return; }
-  VEST.fc = ficheCoureur(); VEST.fv = ficheVeloEB(); VEST.change = false;
+  if(ACCUEIL_BULLE){
+    const tenue=JSON.parse(JSON.stringify(tenueBulle()));
+    VEST.fc=tenue.corps;VEST.fv=tenue.velo;
+  }else{VEST.fc = ficheCoureur(); VEST.fv = ficheVeloEB();}
   dessinerVestiaire();
-  apercuVestiaire();
+  try{apercuVestiaire()}catch(err){
+    el.querySelector(".v-attente").textContent="Aperçu indisponible";
+    console.warn("vestiaire",err);
+  }
 }
+async function validerBulle(){
+  const el=VEST.el;
+  if(!el||!VEST.fc||el.querySelector(".v-ok").disabled)return;
+  if(!VEST.change)return fermerVestiaire();
+  const ancien=lireReglage(CLE_TENUE_BULLE,null), message=el.querySelector(".v-etat");
+  const dire=t=>{message.hidden=false;message.textContent=t};
+  if(!ecrireReglage(CLE_TENUE_BULLE,{corps:VEST.fc,velo:VEST.fv})){
+    dire("Enregistrement impossible sur cet appareil.");return;
+  }
+  el.inert=true;dire("Préparation du cycliste…");
+  try{
+    await fabriquerCoureur();
+  }catch(err){
+    ecrireReglage(CLE_TENUE_BULLE,ancien);el.inert=false;
+    dire("Cette tenue ne se charge pas. Essaie une autre pièce.");console.warn(err);return;
+  }
+  VEST.change=false;fermerVestiaire();majVignettes();
+}
+function libererApercuBulle(e){jeterCoureur(e);e.groupe.traverse(o=>{if(o.name==="couture" && o.userData.trait)o.geometry.dispose()});}
 function fermerVestiaire() {
+  clearTimeout(VEST.reprise);clearTimeout(VEST.delai);
   const el = VEST.el; if (!el) return;
   cancelAnimationFrame(VEST.raf); VEST.raf = 0; VEST.gen++;
-  if (VEST.e && VEST.e.figurine) VEST.e.figurine.geometry.dispose();
+  if(ACCUEIL_BULLE && VEST.e)libererApercuBulle(VEST.e);else if (VEST.e && VEST.e.figurine) VEST.e.figurine.geometry.dispose();
   if (VEST.r) { VEST.r.dispose(); if (VEST.r.forceContextLoss) VEST.r.forceContextLoss(); }
   Object.assign(VEST, {el: null, r: null, scene: null, cam: null, e: null, g: null});
   el.remove();
@@ -74,9 +110,14 @@ function dessinerVestiaire() {
   el.querySelectorAll("[data-o]").forEach(b => b.classList.toggle("on", b.dataset.o === VEST.onglet));
   const velo = VEST.onglet === "velo", P = velo ? VeloPop.PIECES : Figurine.PIECES, f = velo ? VEST.fv : VEST.fc, palette = velo ? VeloPop.COULEURS : Figurine.COULEURS;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
-  const pastilles = (liste, val, k, i) => liste.map(c => `<button data-k="${k}" data-c="${c}"${i != null ? ` data-i="${i}"` : ""} class="${String(val).toLowerCase() === c.toLowerCase() ? "on" : ""}" style="background:${c}" title="${c}"></button>`).join("");
+  const pastilles = (liste, val, k, i) => (ACCUEIL_BULLE ? [...new Set([...liste,...(/^#[a-f0-9]{6}$/i.test(val)?[val]:[])])] : liste).map(c => `<button data-k="${k}" data-c="${c}"${i != null ? ` data-i="${i}"` : ""} class="${String(val).toLowerCase() === c.toLowerCase() ? "on" : ""}" style="background:${c}" title="${c}"></button>`).join("");
   let h = "";
-  for (const k in P) {
+  if(ACCUEIL_BULLE && VEST.onglet==="tenue"){
+    h='<h3>Silhouette</h3><div class="v-choix">'+[["fin","Fine"],["sport","Sport"],["solide","Solide"]].map(([v,n])=>`<button data-k="profilBD" data-v="${v}" class="${f.profilBD===v?"on":""}">${n}</button>`).join("")+'</div>';
+  }
+  const visage=["peau","yeux","iris","bouche","coiffure","cheveux","barbe","lunettes"];
+  const liste=ACCUEIL_BULLE&&!velo ? VEST.onglet==="tenue"?["haut","motif","tete","bas","chaussettes","chaussures","gants","extras"]:visage : Object.keys(P);
+  for (const k of liste) {
     const p = P[k];
     h += `<h3>${esc(p.nom)}</h3>`;
     if (p.couleurs) h += `<div class="v-coul">${pastilles(p.couleurs, f[k], k)}</div>`;
@@ -84,7 +125,7 @@ function dessinerVestiaire() {
     if (!velo) for (const [ck, i, nom] of VEST_COULEURS[k] || []) h += `<div class="v-coul"><small>${esc(nom)}</small>${pastilles(palette, i == null ? f[ck] : f[ck][i], ck, i)}</div>`;
   }
   if (velo) { h += `<h3>Les couleurs</h3>`; for (const [ck, nom] of VEST_VELO_COUL) h += `<div class="v-coul"><small>${esc(nom)}</small>${pastilles(palette, f.couleurs[ck], "vc:" + ck)}</div>`; }
-  h += `<p class="v-petit">Tout est ouvert pour l'instant ; plus tard, des habits et des pièces se gagneront en roulant. Les records ne changent pas.</p>`;
+  if(!ACCUEIL_BULLE)h += `<p class="v-petit">Tout est ouvert pour l'instant ; plus tard, des habits et des pièces se gagneront en roulant. Les records ne changent pas.</p>`;
   const L = el.querySelector(".v-liste"), y = L.scrollTop; L.innerHTML = h; L.scrollTop = y;
 }
 function vestiaireChoisir(d) {
@@ -93,7 +134,7 @@ function vestiaireChoisir(d) {
   else if (d.c != null) { if (d.i != null) f[k][+d.i] = d.c; else f[k] = d.c; }
   else if (P[k] && P[k].plusieurs) { const s = new Set(f[k] || []); s.has(d.v) ? s.delete(d.v) : s.add(d.v); f[k] = [...s]; }
   else f[k] = d.v;
-  ecrireReglage(velo ? "pathetico_velo" : "pathetico_coureur", f);
+  if(!ACCUEIL_BULLE)ecrireReglage(velo ? "pathetico_velo" : "pathetico_coureur", f);
   VEST.change = true; if (velo) VEST.refaitVelo = true;
   dessinerVestiaire(); refaireApercu();
 }
@@ -104,7 +145,11 @@ function vestiaireHasard() {
     for (const k in P) if (!P[k].plusieurs) f[k] = un(P[k].choix);
     f.extras = Object.keys(P.extras.choix).filter(() => Math.random() < .3);
     for (const [ck] of VEST_VELO_COUL) f.couleurs[ck] = r(VeloPop.COULEURS);
-    ecrireReglage("pathetico_velo", f); VEST.refaitVelo = true;
+    if(!ACCUEIL_BULLE)ecrireReglage("pathetico_velo", f); VEST.refaitVelo = true;
+  } else if(ACCUEIL_BULLE){
+    const tirage=Figurine.auHasard(1+Math.floor(Math.random()*99999));
+    const visage=["peau","yeux","iris","bouche","coiffure","cheveux","barbe","lunettes"];
+    for(const k of Object.keys(tirage))if(visage.includes(k)===(VEST.onglet==="coureur"))VEST.fc[k]=tirage[k];
   } else { VEST.fc = Object.assign(VEST.fc, Figurine.auHasard(1 + Math.floor(Math.random() * 99999))); ecrireReglage("pathetico_coureur", VEST.fc); }
   VEST.change = true; dessinerVestiaire(); refaireApercu();
 }
@@ -131,14 +176,20 @@ function apercuVestiaire() {
     const dt = Math.min(.05, (now - avant) / 1000); avant = now; VEST.t += dt;
     const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
     if (cv.width !== Math.round(w * r.getPixelRatio()) || cv.height !== Math.round(h * r.getPixelRatio())) { r.setSize(w, h, false); VEST.cam.aspect = w / h; VEST.cam.updateProjectionMatrix(); }
-    if (VEST.auto) VEST.angle += dt * .32;
-    const d = h > w ? 4.6 : 3.7; VEST.cam.position.set(Math.sin(VEST.angle) * d, 1.35, Math.cos(VEST.angle) * d); VEST.cam.lookAt(0, .82, 0);
+    if (VEST.auto) VEST.angle += dt * (ACCUEIL_BULLE?.18:.32);
+    const d = ACCUEIL_BULLE ? Math.max(4.5,4.35*h/w) : h > w ? 4.6 : 3.7; VEST.cam.position.set(Math.sin(VEST.angle) * d, 1.35, Math.cos(VEST.angle) * d); VEST.cam.lookAt(0, .82, 0);
     if (VEST.e) VEST.e.poser(dt, {cadence: 62, vitesse: 5.5, pente: 0, effort: .35, virage: 0});
     r.render(sc, VEST.cam);
   };
   VEST.raf = requestAnimationFrame(boucle);
 }
-async function refaireApercu(neuf) {
+function refaireApercu(neuf){
+  if(!ACCUEIL_BULLE)return construireApercu(neuf);
+  ++VEST.gen;clearTimeout(VEST.delai);
+  VEST.el.querySelector(".v-ok").disabled=true;
+  VEST.delai=setTimeout(()=>construireApercu(true),neuf?0:100);
+}
+async function construireApercu(neuf) {
   const gen = ++VEST.gen; if (!VEST.scene) return;
   try {
     if (neuf || VEST.refaitVelo || !VEST.e) {
@@ -146,16 +197,24 @@ async function refaireApercu(neuf) {
       const e = await Coureur.equipage({coureur: "grimpeur", velo: VeloPop.fabriquer(VEST.fv), habits: false});
       if (gen !== VEST.gen || !VEST.scene) { if (e.figurine) e.figurine.geometry.dispose(); return; }
       Figurine.habiller(e, VEST.fc);
-      if (VEST.g) { VEST.scene.remove(VEST.g); if (VEST.e && VEST.e.figurine) VEST.e.figurine.geometry.dispose(); }
+      if(ACCUEIL_BULLE)eclairerCoureur(e);
+      if (VEST.g) { VEST.scene.remove(VEST.g); if(ACCUEIL_BULLE && VEST.e)libererApercuBulle(VEST.e);else if (VEST.e && VEST.e.figurine) VEST.e.figurine.geometry.dispose(); }
       VEST.e = e; VEST.g = e.groupe; VEST.scene.add(e.groupe);
     } else Figurine.habiller(VEST.e, VEST.fc);
+    if(ACCUEIL_BULLE){VEST.el.querySelector(".v-ok").disabled=false;VEST.el.querySelector(".v-etat").hidden=true;}
     const a = VEST.el && VEST.el.querySelector(".v-attente"); if (a) a.remove();
-  } catch (err) { console.warn("vestiaire :", err); }
+  } catch (err) {
+    if(ACCUEIL_BULLE && VEST.el && VEST.gen===gen){
+      const msg=VEST.el.querySelector(".v-etat");msg.hidden=false;msg.textContent="Aperçu indisponible. Essaie une autre pièce.";
+    }
+    console.warn("vestiaire :",err);
+  }
 }
 /* la vignette du menu : ton maillot, à tes couleurs (dessiné en gros pixels, comme le reste du menu) */
 function portraitMaillot(cv) {
-  const f = lireReglage("pathetico_coureur", null) || {}, c = f.couleurs || ["#E8483C", "#F2F0E8", "#1C1C22"], x = cv.getContext("2d"), k = cv.width / 14;
+  const f = ACCUEIL_BULLE ? (lireReglage(CLE_TENUE_BULLE,null)?.corps||{couleurs:["#173E50","#F5E9CA","#F29D43"]}) : lireReglage("pathetico_coureur", null) || {}, c = f.couleurs || ["#E8483C", "#F2F0E8", "#1C1C22"], x = cv.getContext("2d"), k = cv.width / 14;
   const M = ["..aaabbaaa..", ".aaaabbaaaa.", "aaaaabbaaaaa", "aa.aabbaa.aa", "...aabbaa...", "...aabbaa...", "...aabbaa...", "...aabbaa...", "...cccccc...", "...cccccc..."];
   x.clearRect(0, 0, cv.width, cv.height);
   M.forEach((l, j) => [...l].forEach((ch, i) => { if (ch === ".") return; x.fillStyle = ch === "a" ? c[0] : ch === "b" ? c[1] : c[2] || "#1C1C22"; x.fillRect(Math.round((i + 1) * k), Math.round((j + 2) * k), Math.ceil(k), Math.ceil(k)); }));
 }
+

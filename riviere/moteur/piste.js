@@ -128,6 +128,8 @@ const PISTE = (() => {
     if (f.calme.concat(f.force).some(c => c.fourche !== FK0.length + 1 && c.fourche || c.raccord || c.calme)) throw new Error("Fourche « " + f.nom + " » : ni fourche ni raccord dans une fourche.");
     source.push(...f.calme); FK0.push(f);
   });
+  const bouclePC = NIVEAU.id === "velo-paysages" && typeof PAYSAGES !== "undefined" && PAYSAGES.actif; // @paysages-pc
+  if (!bouclePC) // @paysages-pc
   if (source.some(p => p.raccord)) {
     if (!BOUCLE || !source[source.length - 1].raccord) throw new Error("La pièce « raccord » se met à la fin d'un circuit en boucle.");
     source = raccorder(source);
@@ -167,6 +169,7 @@ const PISTE = (() => {
   const fermeture = BOUCLE ? Math.hypot(x, z) : 0;
   if (BOUCLE) for (let i = 0; i < N; i++) { X[i] -= x * i / N; Z[i] -= z * i / N; Y0[i] += derive * i / N; }   // les derniers centimètres, répartis sur tout le tour
   // la hauteur adoucie (sauf les pièces « net »), jamais sous le niveau de la mer
+  if (bouclePC) PAYSAGES.axe(N, X, Z, Y0, H, K0); // @paysages-pc
   let Y = adoucir(adoucir(Y0, 4, BOUCLE, NET), 4, BOUCLE, NET), bas = Infinity;
   // les voies « force » des fourches : leur tracé (il rejoint la ligne au mètre près), leur hauteur ; le reste plus bas, quand la ligne est finie
   const PAD = 40, chaine = (A, B, a, b) => { const o = []; for (let k = -PAD; k < 0; k++) o.push(A[borne(a + k)]); for (let k = 0; k < B.length; k++) o.push(B[k]); for (let k = 0; k < PAD; k++) o.push(A[borne(b + k)]); return o; };   // un tableau de la ligne, où la voie remplace la calme (avec 40 m de chaque côté)
@@ -218,6 +221,7 @@ const PISTE = (() => {
     if (ZONE.velo && !ZONE.rame) { for (let i = 0; i < N; i++) if (ZONE.champs(X[i], Z[i]).f < 0) Y[i] -= ZONE.creux(X[i], Z[i]); for (let t = 0; t < 4; t++) { const o = Float32Array.from(Y); for (let i = 0; i < N; i++) Y[i] = (o[(i + N - 1) % N] + 2 * o[i] + o[(i + 1) % N]) / 4; } } }   // (étape 15) à vélo, on est sur la chaussée ; une rampe se prend en douceur (24/11) sur une ville libre (zone.js), la piste prend la hauteur du sol
   else
   for (let i = 0; i < N; i++) bas = Math.min(bas, Y[i]);
+  if (bouclePC) Y = Y0.slice(); else // @paysages-pc
   for (let i = 0; i < N; i++) Y[i] -= bas;
   for (const v of voies) for (let i = 0; i < v.n; i++) v.Y[i] -= bas;
   // la pente, et le sens où l'eau file (COULE, la pente vue par l'eau) : vers le bas d'une pente, mais une petite bosse (un tremplin, moins de 2 m)

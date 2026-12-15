@@ -42,6 +42,7 @@ const DISC_VOULUE = MACHINE_VOULUE === "rameur" ? "eau" : "terre";
 const pourMachine = (n, m = MACHINE_VOULUE) => !n || !Array.isArray(n.machines) || n.machines.includes(m);   // (18/11) "machines" : un circuit fait pour certaines machines seulement (le footing : le marcheur elliptique)
 const VIDE = {id: "vide", vide: true, cache: true, nom: "", biome: DISC_VOULUE === "eau" ? "kanto" : "kanto-routes", lieux: "kanto", discipline: DISC_VOULUE, surface: DISC_VOULUE === "eau" ? "eau" : "goudron", graine: 1, pieces: [{nom: "", long: 200, virage: 0, large: 8, g: DISC_VOULUE === "eau" ? "pre" : "bas_cote", d: DISC_VOULUE === "eau" ? "pre" : "bas_cote"}]};
 const NIVEAU = (() => {
+  if (ACCUEIL_BULLE && PAYSAGES.actif) return PAYSAGES.niveau(NIVEAUX["velo-col"]); // @paysages-pc
   if (ACCUEIL_BULLE && NIVEAUX["velo-col"]) return NIVEAUX["velo-col"];
   let brouillon = null, unefois = null;
   try { brouillon = JSON.parse(sessionStorage.getItem("riviere_essai") || "null"); sessionStorage.removeItem("riviere_essai"); } catch (e) {}

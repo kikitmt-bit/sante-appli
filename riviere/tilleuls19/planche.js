@@ -128,6 +128,7 @@ function creerPlanche() {
     texte("pCoeur",coeur);
     const ligne=$("pCoeur").parentElement;
     if(ligne.hidden!==(coeur==="--"))ligne.hidden=coeur==="--";
+    if (PAYSAGES.simulation) { texte("pCad",S.auto ? PAYSAGES.watts : "—"); $("pCad").nextSibling.nodeValue=" W simulés"; } else // @paysages-pc
     texte("pCad",$("vCad").textContent);
     const zone = ({"#78E890":"ok","#F8A048":"bas"})[$("vCad").dataset.c] || "";
     if ($("pCad").dataset.zone!==zone) $("pCad").dataset.zone=zone;

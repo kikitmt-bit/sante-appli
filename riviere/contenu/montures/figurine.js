@@ -75,7 +75,22 @@ async function chargerCoureur() {
   } catch (err) { COUREUR.etat = "echec"; COUREUR.erreur = String(err && err.message || err); console.warn("coureur d'Échappée Belle pas chargé :", err); }
 }
 /* (re)fait l'équipage d'après les fiches : au chargement, et quand le vestiaire change quelque chose */
-// 14I. Les deux fiches d'essai restent hors du vestiaire et du stockage.
+// Les profils de référence restent disponibles pour le diagnostic et le compagnon.
+const CLE_TENUE_BULLE="bulle_vestiaire_v1";
+function tenueBulle(){
+  const base=equipementPuys(false), choix=lireReglage(CLE_TENUE_BULLE,null);
+  if(!choix || PARAMS.has("tenue") || PARAMS.has("diag"))return base;
+  const corps=ficheCompletee(choix.corps,base.corps,Figurine.PIECES);
+  const velo=ficheCompletee(choix.velo,base.velo,VeloPop.PIECES);
+  if(!["fin","sport","solide"].includes(corps.profilBD))corps.profilBD=base.corps.profilBD;
+  const valide=c=>typeof c==="string" && /^#[a-f0-9]{6}$/i.test(c);
+  for(const k of ["couleurs","bas_couleurs"]){
+    corps[k]=base.corps[k].map((c,i)=>valide(corps[k]?.[i])?corps[k][i]:c);
+  }
+  velo.couleurs=Object.fromEntries(Object.entries(base.velo.couleurs).map(([k,c])=>[k,valide(velo.couleurs?.[k])?velo.couleurs[k]:c]));
+  velo.finitionPuys=true;velo.regrouperJantes=base.velo.regrouperJantes;
+  return {corps,velo};
+}
 function equipementPuys(ami) {
   if (typeof JEU_VELO === "undefined" || !JEU_VELO || PARAMS.get("monde") !== "bd" || PARAMS.get("puys") !== "1") return null;
   const lac = ami !== (PARAMS.get("tenue") === "aydat");
@@ -96,7 +111,7 @@ function equipementPuys(ami) {
   return {corps,velo};
 }
 async function fabriquerCoureur() {
-  const essai = equipementPuys(false);
+  const essai = ACCUEIL_BULLE ? tenueBulle() : equipementPuys(false);
   const e = await Coureur.equipage({coureur: "grimpeur", velo: VeloPop.fabriquer(essai ? essai.velo : ficheVeloEB()), habits: false});
   Figurine.habiller(e, essai ? essai.corps : ficheCoureur());
   eclairerCoureur(e);

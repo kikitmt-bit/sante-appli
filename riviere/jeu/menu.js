@@ -190,7 +190,7 @@ function ouvrirMenu() {
   const bulle = ACCUEIL_BULLE, liste = bulle ? [] : circuitsDuMenu();
   el.classList.toggle("bulle", bulle);
   MENU.sur = 0; MENU.jet = 0;
-  el.innerHTML = `<header class="m-tete"><div class="m-nom">${bulle ? "Bulle · 19LM" : "Pathetico"}</div>
+  el.innerHTML = `<header class="m-tete"><div class="m-nom">${bulle ? "Bulle · 19O" : "Pathetico"}</div>
       ${bulle ? "" : `<nav class="m-machines"${choisie ? "" : " hidden"}>${MACHINES_MENU.map(([k, t, ic]) => `<button class="m-machine${choisie && k === MACHINE_NOM ? " on" : ""}" data-machine="${k}"><i>${ic}</i><b>${t}</b></button>`).join("")}</nav>`}
       ${menuPersoVelo ? `<a class="m-menu-perso" href="intent://menu#Intent;scheme=pathetico-velo;package=com.boqun.aircast;end">← Menu perso</a>` : boutonPlein("m-rond")}<button class="m-rond" id="mRegl" title="Réglages">⚙${bulle ? " Options" : ""}</button></header>
     ${!choisie ? `<div class="m-accueil"><h1>Quelle machine aujourd'hui ?</h1><div class="m-grandes">${MACHINES_MENU.map(([k, t, ic, s]) => `<button class="m-machine grande" data-machine="${k}"><i>${ic}</i><b>${t}</b><small>${s}</small></button>`).join("")}</div>
@@ -221,6 +221,7 @@ function ouvrirMenu() {
   el.querySelectorAll(".m-tuile").forEach(b => b.onclick = () => ouvrirFeuille(b.dataset.f));
   $("mGo").onclick = e => { if (reprise && ++MENU.sur < 2) { e.currentTarget.querySelector("b").textContent = "La séance interrompue sera perdue : touche encore"; return; } ecrireLS(ENCOURS, null); commencer("vraie"); };
   $("mEssai").onclick = () => commencer("essai");
+  if (bulle) PAYSAGES.menu(el); // @paysages-pc
   if (reprise) { $("mReprise").onclick = () => { fermerMenu(); ouvrirFin(reprise, true); };
     $("mJeter").onclick = e => { if (++MENU.jet < 2) { e.target.textContent = "Sûr ?"; return; } ecrireLS(ENCOURS, null); ouvrirMenu(); }; }
   (() => { const g = el.querySelector(".m-grand"), pr = el.querySelector(".m-profil"), T = bonne ? MENU.traces[NIVEAU.id] || resumeTrace(PISTE, TOUR_VRAI, BOUCLE) : null;

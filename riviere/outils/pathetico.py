@@ -67,7 +67,7 @@ def envelopper(html):
     return html
 
 
-def monde(dossier):
+def monde(dossier, paysages_pc=False):
     """(9/12, Pathetico monde, phase 1, point 3) la page du nouveau monde à vélo (page(..., velo=True), « Le tour du bourg » d'abord), À L'ESSAI,
     sous /monde/ du même site (même protection Access, jamais indexée), pour que Kiki l'essaie en roulant sans toucher au vrai Pathetico.
     Fabriquée depuis la branche pathetico-monde par la tâche de main (python riviere/outils/pathetico.py --monde <dist>/monde) ; ses records
@@ -90,7 +90,7 @@ def monde(dossier):
         cible.parent.mkdir(parents=True, exist_ok=True)
         cible.write_bytes(f.read_bytes())
     params = dict(monde="bd", puys="1", tilleuls="1", eb="./" + prefixe + "/jeu/")
-    html = riviere_page.page(dict(VIDE, force=True, params=params), niveau="velo-col", fusion=True, planches_a_part=d, velo=True, tilleuls=True)
+    html = riviere_page.page(dict(VIDE, force=True, params=params), niveau="velo-col", fusion=True, planches_a_part=d, velo=True, tilleuls=True, paysages_pc=paysages_pc)
     (d / "index.html").write_text(envelopper(html), encoding="utf-8")
     return d / "index.html"
 
@@ -115,7 +115,7 @@ def fabriquer(dossier=RACINE / "riviere" / "cloudflare" / "dist"):
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--monde"]:
-        f = monde(sys.argv[2])
+        f = monde(sys.argv[2], paysages_pc=True)
     else:
         f = fabriquer(sys.argv[1]) if len(sys.argv) > 1 else fabriquer()
     options = ["--monde-bulle"] if sys.argv[1:2] == ["--monde"] else []

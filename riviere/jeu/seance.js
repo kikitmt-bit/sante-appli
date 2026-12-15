@@ -36,6 +36,7 @@ function majTexteFantome() { const el = $("mFantome"); if (!el) return;
   el.textContent = FANTOME.choix === "aucun" ? "Pas de fantôme." : FANTOME.choix === "record" ? (FANTOME.record ? "Ton record (" + chrono(FANTOME.record.t) + ") nage avec toi dès le premier tour." : "Pas encore de record : ton meilleur tour de la séance le remplace dès le 2e tour.") : "Ton meilleur tour de cette séance nage avec toi dès le 2e tour."; }
 function majMenuMontre() {
   const el = $("mMontre"); if (!el) return;
+  if (PAYSAGES.simulation) { el.textContent = "Simulation PC · A pour le pédalage automatique"; return; } // @paysages-pc
   const la = MONTRE.sujet && MONTRE.vu && performance.now() - MONTRE.vu < 12000;
   el.className = "etat-montre" + (la ? " la" : "");
   if (typeof tilleuls19 === "function" && tilleuls19() && MACHINE_NOM === "velo" && CABLE.voulu && !BT.appareil) {
@@ -51,6 +52,7 @@ setInterval(majMenuMontre, 1000);
 
 /* départ : on remet tout à zéro, avant la ligne */
 function commencer(mode) {
+  if (PAYSAGES.simulation) mode = "essai"; // @paysages-pc
   if (MACHINE_NOM === "velo" && CHANTIER.clic == null) CHANTIER.clic = performance.now();
   if (!CHANTIER.pret) { CHANTIER.depart = mode; majMenuDepart(); return; }   // (17/11) le monde n'est pas fini : on part dès qu'il l'est
   fermerMenu();
@@ -64,7 +66,9 @@ function commencer(mode) {
 }
 
 /* pendant la séance : on la garde sur la machine toutes les 10 s (un onglet fermé, une coupure : on la récupère au menu) */
-const bilanDe = () => ({machine: MACHINE_NOM, debutMur: S.debutMur, t: S.t, nb: S.nb, pedales: S.pedales, cad: (S.cad || []).slice(), dist: MACHINE.continu ? S.dist : Math.max(S.dist, S.mG || 0), tours: S.tours.slice(), segments: SEG.faits.slice(), capteur: !!S.capteurVu, maj: Date.now()});
+const bilanDe = () => ({
+  ...(ACCUEIL_BULLE ? {parcoursBulle:NIVEAU.id, longueurBulle:Math.round(TOUR_M)} : {}), // @paysages-pc
+  machine: MACHINE_NOM, debutMur: S.debutMur, t: S.t, nb: S.nb, pedales: S.pedales, cad: (S.cad || []).slice(), dist: MACHINE.continu ? S.dist : Math.max(S.dist, S.mG || 0), tours: S.tours.slice(), segments: SEG.faits.slice(), capteur: !!S.capteurVu, maj: Date.now()});
 setInterval(() => { if (S.mode === "vraie" && S.lance && !S.pause && MACHINE.enregistre) ecrireLS(ENCOURS, bilanDe()); }, 10000);
 
 function mettrePause() { S.pause = true; S.pauseDebut = performance.now(); majBoutons(); }
@@ -143,6 +147,7 @@ function garder(b, saisi) {
     ...(MACHINE.saisie ? {} : MACHINE.capteurRequis ? {capteur: {distance: Math.round(b.dist)}} : {estime: {distance: Math.round(b.dist)}}),
     jeu: {mode: "riviere", niveau: NIVEAU.id, tour_m: Math.round(TOUR_M), dist: Math.round(b.dist), tours: b.tours.length,
       meilleur_tour: meilleur && Math.round(meilleur * 10) / 10, temps_tours: b.tours.map(t => Math.round(t * 10) / 10), segments: b.segments || [], heure: AMB.heure, meteo: AMB.meteo}};
+  if (ACCUEIL_BULLE && ["velo-col","velo-paysages"].includes(b.parcoursBulle) && b.longueurBulle>0) Object.assign(s.jeu,{niveau:b.parcoursBulle,tour_m:b.longueurBulle}); // @paysages-pc
   const deja = (lireLS(ATTENTE, []) || []).filter(a => a.seance && a.seance.id !== s.id);
   const recs = recordsAEnvoyer();   // tes records battus pendant que le serveur ne les avait pas : ils partent avec la séance (records.js)
   if (!ecrireLS(ATTENTE, [...deja, {seance: s, ...(recs ? {records: recs} : {})}])) return "Impossible de garder la séance sur cette machine (plus de place ?).";

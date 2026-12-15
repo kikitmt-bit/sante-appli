@@ -68,3 +68,22 @@ body:is(.au-menu,.edite,.film) #planche19 {display:none!important}
 #menu.bulle .m-alerte {color:#941c19}
 #panneau .bilan-bulle {font-size:clamp(20px,4.5vh,28px)}
 #panneau .bilan-bulle>div {white-space:nowrap}
+
+#vestiaire.bulle {background:#fff2cf;color:#211f20;font:600 clamp(15px,2.1vh,21px)/1.18 system-ui}
+#vestiaire.bulle .v-scene{flex:1 1 43%;margin:12px;border:3px solid #211f20;box-shadow:3px 3px #211f20;border-radius:4px;overflow:hidden}
+#vestiaire.bulle .v-panneau{min-height:0;gap:10px;padding:12px 14px 12px 0}
+#vestiaire.bulle .v-titre,#vestiaire.bulle .v-aide{background:#ffcf39;color:#211f20;opacity:1;text-shadow:none;border:2px solid #211f20;border-radius:3px;box-shadow:2px 2px #211f20;padding:.24em .55em;font-size:1.13em;font-weight:850;left:10px;top:10px}
+#vestiaire.bulle .v-aide{background:#fff9e6;font-size:.86em;top:auto;bottom:10px;right:auto}
+#vestiaire.bulle .v-liste,#vestiaire.bulle button{background:#fffaf0;border:2px solid #211f20;border-radius:4px;box-shadow:2px 2px #211f20}
+#vestiaire.bulle .v-liste{touch-action:pan-y;overscroll-behavior:contain}
+#vestiaire.bulle .v-haut,#vestiaire.bulle .v-actions{display:flex;flex-wrap:nowrap;gap:8px}
+#vestiaire.bulle button{min-height:44px;padding:.32em .6em;font-size:.94em}
+#vestiaire.bulle .v-haut button,#vestiaire.bulle .v-actions button{flex:1;white-space:nowrap}
+#vestiaire.bulle .v-haut button.on,#vestiaire.bulle .v-choix button.on,#vestiaire.bulle .v-ok{background:#ffd13d;color:#181917}
+#vestiaire.bulle .v-ok:disabled{opacity:.55}
+#vestiaire.bulle h3{margin:14px 0 7px;font:800 1.04em system-ui;color:#264d54}
+#vestiaire.bulle .v-coul button{width:39px;height:39px;min-height:39px;border-radius:50%;box-shadow:none}
+#vestiaire.bulle .v-coul button.on{outline:3px solid #d87b11}
+#vestiaire.bulle .v-coul button.on:after{content:"✓";background:white;color:#211f20;border-radius:50%;padding:0 3px}
+#vestiaire.bulle .v-etat{color:#922f1f}
+@media (orientation:portrait){#vestiaire.bulle .v-panneau{padding:0 12px 12px}#vestiaire.bulle .v-scene{flex:0 0 37%}}
