@@ -53,6 +53,32 @@ class LeServeurCalculeCommeLAppli(unittest.TestCase):
         self.assertEqual(js["lien"], "abc")
 
 
+class LesSortiesAVelo(unittest.TestCase):
+    """(15/12) GET /api/velo : les sorties pour l'accueil du Menu perso du vélo."""
+    @unittest.skipUnless(NODE, "node absent")
+    def test_deux_familles(self):
+        def s(ident, debut, t, **jeu):
+            return {"id": ident, "machine": "velo", "debut": debut, "actif_s": t, "jeu": jeu}
+        seances = [
+            s("a", "2026-12-14T21:00:00+01:00", 430, mode="riviere", niveau="velo-col", dist=1700, tours=1),                # avant le 15/12 : 54 m par tour
+            s("b", "2026-12-14T22:00:00+01:00", 600, mode="riviere", niveau="velo-col", dist=3100, tours=2, deniv=110),
+            s("b", "2026-12-14T22:00:00+01:00", 600, mode="riviere", niveau="velo-col", dist=3100, tours=2, deniv=110),     # déposée et rangée : une fois
+            s("c", "2026-12-14T23:00:00+01:00", 900, mode="riviere", niveau="jour-velo-2026-12-14", dist=5000, tours=1),
+            s("d", "2026-12-15T09:00:00+01:00", 2700, mode="serie", dist=17000, lecteurs={"YouTube": 600, "Stremio": 2100}),
+            s("e", "2026-12-15T11:00:00+01:00", 1200, mode="serie", dist=8000, lecteurs={"NBA Extra": 1200}),
+            s("f", "2026-12-15T12:00:00+01:00", 1300, mode="nba", dist=9000),
+            s("g", "2026-12-13T19:00:00+01:00", 1200, mode="redzone", dist=8000),
+            {"id": "h", "machine": "elliptique", "debut": "2026-12-15T12:00:00+01:00", "actif_s": 999, "jeu": {"mode": "riviere"}}]
+        script = ("import {statsVelo} from '" + (RACINE / "riviere/cloudflare/logique.js").as_uri() + "';"
+                  "let t = ''; process.stdin.on('data', c => t += c); process.stdin.on('end', () => console.log(JSON.stringify(statsVelo(JSON.parse(t)))));")
+        r = subprocess.run([NODE, "--input-type=module", "-e", script], input=json.dumps(seances), capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        js = json.loads(r.stdout)
+        self.assertEqual(js["jours"], [["2026-12-13", 0, 0, 0, 0, 0, 0, 1200], ["2026-12-14", 1930, 9800, 164, 1, 0, 0, 0], ["2026-12-15", 0, 0, 0, 0, 2700, 2500, 0]])
+        self.assertEqual([x[1:] for x in js["dernieres"]], [["nba", "Résumé NBA", 1300, None, None], ["nba", "NBA Extra", 1200, None, None], ["video", "Stremio", 2700, None, None],
+            ["route", "Pathetico", 900, 5000, None], ["route", "Bulle", 600, 3100, 110], ["route", "Bulle", 430, 1700, 54], ["redzone", "Red Zone", 1200, None, None]])
+
+
 class LaBoiteSeRange(unittest.TestCase):
     def test_ranger_puis_effacer(self):
         depot = {f"{seances_rameur.BOITE}/1.json": json.dumps([{"seance": {"id": "2026-11-29-180000", "machine": "velo", "debut": "2026-11-29T18:00:00+01:00", "capteur": {"distance": 5000}}}]),

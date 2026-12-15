@@ -74,6 +74,24 @@ seconde à attendre : ~1 Go disponible au repos, rien tué par manque de mémoir
 Remplacées par les nôtres, pas coupées : BQ Cast (le Menu perso porte son nom) et Kinomap (notre ancien essai porte son nom ; le vrai
 est dans `/sdcard/Download/kinomap.zip` du vélo).
 
+## L'accueil du Menu perso (15/12, croquis validé par Kiki)
+Critère de Kiki : toute la mémoire et la puissance pour Bulle. Que des vues Android ordinaires, jamais de page web sur l'accueil.
+- **À gauche, ses sorties** (`PanneauSorties.java`, calculs dans `Sorties.java`) : Semaine (lundi à dimanche), Mois, Année, flèches pour les périodes
+  d'avant. Deux familles jamais additionnées : « Sur la route » (Bulle, Pathetico : temps, km, dénivelé) et « Devant un écran » (vidéo, NBA,
+  Red Zone : le temps seulement) ; graphique ; les 3 dernières sorties de la période (toucher = les 60 dernières).
+- **D'où viennent les chiffres** : `GET /api/velo` du petit serveur (`statsVelo` de `riviere/cloudflare/logique.js` : `data/machines/seances.json`
+  plus la boîte `a_ranger`, donc une séance à peine envoyée y est déjà). Le lanceur n'a pas de navigateur : il réutilise le cookie d'Access gardé par ses
+  pages (`Reseau.garderPorte`, dans l'appli seulement). Expiré (un mois) : « Touche ici pour te reconnecter » (`Connexion.java`).
+- **Le dénivelé** : `jeu.deniv`, calculé à la fin par `denivele` de `riviere/jeu/seance.js` (Pathetico et Bulle), depuis le 15/12 ; avant, 54 m par
+  tour du petit col, « non noté » ailleurs.
+- **À droite, les tuiles : `cast/src/main/assets/menu.json`, modifiable à distance** : rangées, noms, couleurs, tailles, icônes, contenu du ⚙. L'appli relit
+  celui de la branche `main` au plus toutes les 10 min (`Disposition.java`) ; un fichier mal écrit est ignoré. Une nouvelle action demande une nouvelle appli.
+- **NBA** : quatre choix (résumé de la nuit, NBA Extra, et ceux de la veille), grisés tant qu'ils ne sont pas là ; NBA Extra vient de
+  `v2/videos.json` de Nocturne et se regarde comme une vidéo (pas d'analyse), noté « NBA Extra », compté en NBA.
+- **Le menu se ferme pendant un jeu** : 6 s après le passage du jeu devant, son processus s'arrête (`seFermer`, ~55 Mo rendus) ; l'écouteur de
+  notifications du résumé NBA est retiré d'abord, sinon Android relancerait l'appli. Retour en ~1,1 s. La tuile Bulle ramène le jeu resté ouvert.
+- Le message rouge n'apparaît qu'en cas de problème, 15 s.
+
 ## La vidéo en petite fenêtre pendant Pathetico (7/12, Kiki)
 
 - En course, bouton **📺 Vidéo** (seulement avec le Menu perso, `menuPersoVelo` de `riviere/jeu/menu.js`) : YouTube (= SmartTube,
@@ -120,7 +138,7 @@ transparente du lanceur (`doigt`, 340 × 640 à 1570,80) est posée sur le fil d
 
 **v5 (13/12, nuit)** : plus de boutons au-dessus de Kodi : un ⚙ (46 × 40 en 1574,4) ouvre deux rangées sous lui (344 × 104 en 1568,50 : −10 s, +10 s, Démo ; effort, ■ Fin), repliées après 10 s sans toucher. Pour fermer par ADB : `input tap 1893 24` (le ⚙, tout en haut à droite depuis le 13/12) puis deux fois `input tap 1852 122` (depuis le calage, ■ Fin est le 3e bouton de la 2e rangée : ⏱ Caler, effort, ■ Fin ; −5 s, +5 s, Démo en haut). **Piège** : si l'écran du vélo s'est mis en veille (`dumpsys power | grep mWakefulness`), Kodi plante dès son démarrage (sa surface est détruite aussitôt) et les captures sont blanches : `input keyevent KEYCODE_WAKEUP` d'abord. Mesurer la fluidité de la page : `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>` (`cat /proc/net/unix | grep devtools`), puis le protocole DevTools sur `localhost:9333/json` ; sur ce vélo, `toLocaleString` coûte ~0,7 ms par appel : formateurs `Intl` gardés.
 
-- Tuile **Red Zone NFL** du Menu perso (section Vidéo + vélo), ou le lien `pathetico-velo://redzone` : Kodi s'ouvre, et par-dessus,
+- Tuile **Red Zone** du Menu perso, ou le lien `pathetico-velo://redzone` : Kodi s'ouvre, et par-dessus,
   en transparence, la page `https://pathetico.pages.dev/redzone/` (`riviere/redzone/index.html`) dans une fenêtre du lanceur qui ne
   prend aucun toucher (`RedZone.java`, autorisation « par-dessus les autres applis »). Seuls trois boutons en bas à droite se
   touchent : **−10 s / +10 s** (retarde les scores d'ESPN pour coller à l'image de la télé, 0 à 10 min, gardé : `rz_decalage`) et
@@ -166,7 +184,10 @@ transparente du lanceur (`doigt`, 340 × 640 à 1570,80) est posée sur le fil d
   encore une vraie séance en pédalant.
 
 ## Vélo + série : pédaler devant n'importe quel lecteur (9/12, Kiki)
-- **Tuiles Kodi, YouTube Premium, Stremio, S0undTV, Autres applis** du Menu perso : une petite question « Ta séance » (**Tranquille**,
+- **(15/12, prime sur la suite) Plus de question au départ** : toujours Normal (115 W visés), les boutons + et − du guidon changent l'effort de 10 W
+  (`durete` de `riviere/serie/index.html`, aussi dans le résumé NBA). Sans pédaler, le bandeau s'efface au bout de 45 s ; revenir au menu
+  sans avoir pédalé arrête tout sans rien enregistrer (`Serie.sansPedaler`). La séance dit sur quoi on regardait (`jeu.lecteurs`, en secondes).
+- **Avant le 15/12 : tuiles Kodi, YouTube Premium, Stremio, S0undTV, Autres applis** du Menu perso : une petite question « Ta séance » (**Tranquille**,
   **Normal**, **Costaud**, ou « Juste regarder, sans pédaler »), puis le lecteur s'ouvre avec, en haut de l'écran (en bas, il y a les
   sous-titres), un fin bandeau en transparence : la page `https://pathetico.pages.dev/serie/` (`riviere/serie/index.html`) dans une
   fenêtre du lanceur (`Serie.java`, 6 % de la hauteur de l'écran) qui ne prend aucun toucher. Il dit le temps pédalé, la vitesse, la

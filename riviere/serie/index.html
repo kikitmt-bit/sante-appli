@@ -7,7 +7,9 @@
      Pas de vitesses : on choisit au lancement Tranquille, Normal ou Costaud, et la résistance se règle toute seule pour tenir un effort en
      watts, qui monte et descend doucement par vagues (« le programme »). Le bandeau dit le temps, la vitesse, le rythme et l'effort du moment,
      et prévient 15 s avant que ça monte ou descende. La sortie est enregistrée dans Pathetico (donc Poké Fit) comme une sortie à vélo.
-     En haut, parce qu'en bas il y a les sous-titres. Les boutons du guidon sont laissés libres.
+     En haut, parce qu'en bas il y a les sous-titres. (15/12, Kiki) Le Menu perso lance toujours en Normal ; les boutons + et − du guidon
+     rendent plus dur ou plus doux, de 10 W en 10 W (un cran de résistance environ). Sans pédaler, le bandeau s'efface tout seul au bout de
+     45 s et rien n'est enregistré : c'est « juste regarder ». La sortie dit sur quoi on regardait (?lecteur=YouTube, puis SERIE.lecteur).
      Essai sur le PC : /serie/?demo=1&fond=1 (faux vélo à 80 tr/min, faux écran vidéo derrière) ; &vite=20 : le programme 20 fois plus vite. -->
 <style>
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font-family: "Jersey 15", system-ui, sans-serif; font-size-adjust: .52; color: #fff; }
@@ -40,7 +42,7 @@ body.fond #b { height: 6vh; font-size: 3.5vh; }
   <span><span id="effort"></span><span id="vW">0</span><span class="u">W</span><span id="fleche"></span></span>
   <span id="msg"></span>
 </div>
-<div id="essai" hidden><button data-c="0">Arrêt</button><button data-c="60">60 tr/min</button><button data-c="80">80 tr/min</button><button data-c="100">100 tr/min</button><button id="bFin">Fin</button></div>
+<div id="essai" hidden><button data-c="0">Arrêt</button><button data-c="60">60 tr/min</button><button data-c="80">80 tr/min</button><button data-c="100">100 tr/min</button><button data-d="1">+</button><button data-d="-1">−</button><button id="bFin">Fin</button></div>
 <script>
 "use strict";
 const PARAMS = new URLSearchParams(location.search), DEMO = PARAMS.has("demo");
@@ -55,7 +57,8 @@ const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } c
 /* ================= l'effort : choisi au lancement, puis des vagues douces ================= */
 // Les watts visés au cœur de la séance (à régler d'après les sorties de Kiki ; la référence de Pathetico à vélo est 120 W)
 const EFFORTS = {tranquille: {w: 85, nom: "Tranquille"}, normal: {w: 115, nom: "Normal"}, costaud: {w: 150, nom: "Costaud"}};
-const EFFORT = EFFORTS[PARAMS.get("effort")] ? PARAMS.get("effort") : "normal", BASE = EFFORTS[EFFORT].w;
+const EFFORT = EFFORTS[PARAMS.get("effort")] ? PARAMS.get("effort") : "normal";
+let BASE = EFFORTS[EFFORT].w;   // les watts visés ; + et − du guidon les changent (dureté)
 const VITE = DEMO ? Math.max(1, +PARAMS.get("vite") || 1) : 1;   // essai : le programme plus vite
 /* Le programme, en minutes pédalées : 4 min d'échauffement (65 % → 100 %), puis des vagues de 10 min qui se répètent jusqu'à la fin de
    l'épisode : 4 min à 100 %, 3 min un peu plus dur (115 %), 3 min de récupération (88 %). Chaque changement se fait en douceur sur 30 s. */
@@ -115,8 +118,14 @@ function brancherCable() {
   es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
     if (m.k === "pilote") { CABLE.pilote = m.version === 1 || m.version === 2; CABLE.seance = m.version === 2; }
     else if (m.k === "d1") trameD1(m);
-    else if (m.k === "d2" && m.niv >= 1 && m.niv <= 32 && !CABLE.enCours) CABLE.niveau = m.niv; };   // le niveau que le vélo dit avoir pris
-  // les boutons + et − du guidon (« e8 ») sont laissés libres pour plus tard
+    else if (m.k === "d2" && m.niv >= 1 && m.niv <= 32 && !CABLE.enCours) CABLE.niveau = m.niv;   // le niveau que le vélo dit avoir pris
+    else if (m.k === "e8" && (m.b === 1 || m.b === 2)) durete(m.b === 1 ? 1 : -1); };
+}
+/* (15/12, Kiki) + et − du guidon : 10 W de plus ou de moins sur toute la suite de la séance. Le boîtier du vélo change aussi sa résistance d'un
+   cran tout seul : envoyerNiveau la remet à la bonne valeur dans la seconde. */
+function durete(sens) {
+  const avant = BASE; BASE = clamp(BASE + sens * 10, 45, 255);
+  message(BASE === avant ? (sens > 0 ? "au plus dur" : "au plus doux") : (sens > 0 ? "plus dur" : "plus doux") + " · " + BASE + " W visés", 5);
 }
 setInterval(() => { if (CABLE.seance && CABLE.pilote && !FAUX) fetch("http://127.0.0.1:8781/seance", {method: "POST"}).catch(() => {}); }, 1500);   // garde la séance du câble ouverte
 /* Tenir les watts voulus : le niveau qui les donne à ta cadence. La cadence prise en compte est lissée sur ~8 s et bornée entre 55 et
@@ -161,10 +170,11 @@ function afficher() {
   fl.textContent = bientot ? (ensuite > 0 ? "▲" : "▼") : ""; fl.className = bientot ? (ensuite > 0 ? "haut" : "bas") : "";
   if (bientot) vifJusque = Math.max(vifJusque, ici + 1000);
   if (msgJusque && ici > msgJusque) { $("msg").textContent = ""; msgJusque = 0; }
-  if (!V.lance && !msgJusque) $("msg").textContent = FAUX || CABLE.ouvert || (CABLE.vu && ici - CABLE.vu < 4000) ? EFFORTS[EFFORT].nom + " · pédale pour commencer" : "J'attends le câble du vélo…";
+  if (!V.lance && !msgJusque) $("msg").textContent = FAUX || CABLE.ouvert || (CABLE.vu && ici - CABLE.vu < 4000) ? "pédale pour commencer · + et − au guidon" : "J'attends le câble du vélo…";
   if (V.lance && !msgJusque && cad <= 15) $("msg").textContent = "en pause";
   else if (V.lance && !msgJusque && $("msg").textContent === "en pause") $("msg").textContent = "";
   $("b").classList.toggle("vif", ici < vifJusque || !V.lance);
+  $("b").style.opacity = !V.lance && ici > 45000 && ici > vifJusque ? 0 : "";   // il regarde sans pédaler : le bandeau s'efface (il revient au premier coup de pédale)
 }
 
 /* ================= la séance : enregistrée comme une sortie à vélo dans Pathetico (comme la Red Zone) ================= */
@@ -181,7 +191,16 @@ function seance() {
     par_min: {w: V.wat.map(x => Math.round(x / 60))},   // (15/12) tes watts de chaque minute pédalée : ils font compter la sortie comme du sport
     capteur: V.coeur > 0 ? {coeur_moyen: V.coeur} : {}, estime: {distance: Math.round(V.s)}, saisi: {}, jeu: {mode: "serie", effort: EFFORT, dist: Math.round(V.s), tours: 0}}};
 }
-setInterval(() => { const s = seance(); if (s && !DEMO) ecrire("serie_encours", s); }, 10000);   // une copie, si l'écran s'éteint en route
+/* (15/12) sur quoi on regardait, pour le Menu perso : les secondes pédalées sur chaque lecteur, et les watts visés à la fin */
+let LECTEUR = (PARAMS.get("lecteur") || "").slice(0, 24);
+const LECTEURS = {}; let lecteurVu = 0;
+setInterval(() => { const d = V.actif - lecteurVu; lecteurVu = V.actif; if (d > 0 && LECTEUR) LECTEURS[LECTEUR] = (LECTEURS[LECTEUR] || 0) + d; }, 1000);
+function sortie() {
+  const s = seance(), l = Object.entries(LECTEURS).map(([n, t]) => [n, Math.round(t)]).filter(x => x[1] > 0);
+  if (s) Object.assign(s.seance.jeu, {vise: BASE}, l.length ? {lecteurs: Object.fromEntries(l)} : {});
+  return s;
+}
+setInterval(() => { const s = sortie(); if (s && !DEMO) ecrire("serie_encours", s); }, 10000);   // une copie, si l'écran s'éteint en route
 async function envoyer(liste) {
   const r = await fetch("/api/seance", {method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json"}, body: JSON.stringify(liste)});
   const ack = r.ok && await r.json();
@@ -190,7 +209,7 @@ async function envoyer(liste) {
 let finie = false;
 async function finir() {
   if (finie) return; finie = true;
-  const s = seance();
+  const s = sortie();
   if (s && !DEMO) {
     message("j'enregistre ta sortie…", 30);
     try { await envoyer([s]); localStorage.removeItem("serie_encours"); message("✓ sortie enregistrée · " + chrono(V.actif) + " · " + nombre(V.s / 1000, 1) + " km", 30); }
@@ -202,12 +221,12 @@ async function finir() {
 (async () => { const reste = lire("serie_encours", null); if (reste && !DEMO) try { await envoyer([reste]); localStorage.removeItem("serie_encours"); } catch (e) {} })();   // une sortie restée en route
 // 10 min sans pédaler : la sortie s'enregistre toute seule et le bandeau s'en va (la vidéo continue)
 setInterval(() => { if (V.lance && !finie && V.dernier && Date.now() - V.dernier > 10 * 60e3) finir(); }, 15000);
-window.SERIE = {finir};   // appelé par le lanceur (Serie.java)
+window.SERIE = {finir, lecteur: n => { LECTEUR = String(n || "").slice(0, 24); }};   // appelé par le lanceur (Serie.java)
 
 /* ================= l'essai sur le PC ================= */
 if (DEMO || PARAMS.has("essai")) {
   $("essai").hidden = false;
-  $("essai").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.c !== undefined) FAUX = +b.dataset.c; else if (b.id === "bFin") finir(); });
+  $("essai").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.c !== undefined) FAUX = +b.dataset.c; else if (b.dataset.d) durete(+b.dataset.d); else if (b.id === "bFin") finir(); });
 }
 
 /* ================= la boucle (le bandeau n'a besoin que de 4 images par seconde : il laisse la machine à la vidéo) ================= */

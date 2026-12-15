@@ -11,6 +11,14 @@ const isoLocal = ms => { const d = new Date(ms), o = -d.getTimezoneOffset(), z =
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}${o < 0 ? "-" : "+"}${z(o / 60)}:${z(o % 60)}`; };
 const metres = m => Math.round(m).toLocaleString("fr-FR");
 const aDuContenu = b => b.nb > 0 || (MACHINE.continu && b.dist > 20);   // une séance qui vaut d'être gardée (le vélo n'a pas de « coups »)
+/* (15/12, Kiki) le dénivelé positif d'une sortie à vélo, pour le Menu perso du vélo : les montées du circuit sur la distance faite, depuis le départ
+   (avant la ligne). Calculé à la fin : rien de plus pendant la course, et une séance récupérée l'a aussi. Les autres machines : rien. */
+function denivele(b) {
+  if (MACHINE_NOM !== "velo") return null;
+  const depart = vrai(BOUCLE ? LONG - ELAN : 6), fin = b.dist * MACHINE.allure; let haut = 0, y = at(decorDe(depart)).y;
+  for (let d = 5; d <= fin; d += 5) { const n = at(decorDe(depart + d)).y; if (n > y) haut += n - y; y = n; }
+  return Math.round(haut);
+}
 const gardable = b => MACHINE.enregistre && (!MACHINE.capteurRequis || !!b.capteur);
 const DANS_APPLI = (() => { try { return window.parent !== window && !!window.parent.location.href; } catch (e) { return false; } })();
 // (28/11) le jeu ouvert dans son propre onglet depuis l'appli (le Bluetooth y est interdit dans le cadre : capteurs.js, ouvrirDansOnglet) : la séance
@@ -130,7 +138,7 @@ function garder(b, saisi) {
     ...((b.cad && b.cad.length) || (b.wat && b.wat.length) ? {par_min: {...(b.cad && b.cad.length ? {cad: b.cad} : {}), ...(b.wat && b.wat.length ? {w: b.wat} : {})}} : {}),   // (9/12) w = tes watts moyens de chaque minute : à vélo, une minute à 120 W ou plus = une minute de sport dans Poké Fit
     saisi: {distance: saisi.distance, temps_s: saisi.temps_s, watts: null, kcal: saisi.kcal},
     ...(MACHINE.saisie ? {} : MACHINE.capteurRequis ? {capteur: {distance: Math.round(b.dist)}} : {estime: {distance: Math.round(b.dist)}}),
-    jeu: {mode: "riviere", niveau: NIVEAU.id, tour_m: Math.round(TOUR_M), dist: Math.round(b.dist), tours: b.tours.length,
+    jeu: {mode: "riviere", niveau: NIVEAU.id, tour_m: Math.round(TOUR_M), dist: Math.round(b.dist), deniv: denivele(b), tours: b.tours.length,
       meilleur_tour: meilleur && Math.round(meilleur * 10) / 10, temps_tours: b.tours.map(t => Math.round(t * 10) / 10), segments: b.segments || [], heure: AMB.heure, meteo: AMB.meteo}};
   const deja = (lireLS(ATTENTE, []) || []).filter(a => a.seance && a.seance.id !== s.id);
   const recs = recordsAEnvoyer();   // tes records battus pendant que le serveur ne les avait pas : ils partent avec la séance (records.js)

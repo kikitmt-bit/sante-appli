@@ -75,7 +75,7 @@ public class RedZone extends Service {
         page.addJavascriptInterface(new Pont(), "Android");
         page.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView v, String url) {
-                android.webkit.CookieManager.getInstance().flush();   // la connexion d'Access, gardée pour la prochaine fois
+                android.webkit.CookieManager.getInstance().flush(); Reseau.garderPorte(RedZone.this);   // la connexion d'Access, gardée pour la prochaine fois
                 // la page de connexion d'Access (une autre adresse que la Red Zone) : pleine et touchable le temps de se connecter
                 String hote = url == null ? "" : String.valueOf(android.net.Uri.parse(url).getHost());
                 connexion(!(hote.equals("pathetico.pages.dev") || hote.equals("localhost") || hote.equals("127.0.0.1")));

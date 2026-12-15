@@ -81,6 +81,35 @@ export function donneesDuJoueur({joueur, seances, autres, records, dresseur, lie
   return d;
 }
 
+/* (15/12) les sorties à vélo pour le Menu perso du vélo (GET /api/velo) : ce que Kiki veut voir d'un coup d'œil, rien d'autre (ni cœur ni watts).
+   Deux familles, jamais additionnées : « route » (Bulle, Pathetico : temps, mètres, dénivelé) et l'écran (vidéo, NBA, Red Zone : le temps seulement,
+   leurs kilomètres ne veulent pas dire la même chose). jours = [jour, route_s, route_m, route_dénivelé, sorties sans dénivelé, vidéo_s, nba_s, redzone_s] ;
+   dernieres = [début, famille, nom, secondes, mètres, dénivelé] (route seulement pour les deux derniers), la plus récente d'abord. */
+const BULLE = ["velo-col", "velo-paysages", "velo-bourg", "velo-allier", "velo-deux-ponts"];   // les parcours de Bulle (avant le 15/12, le dénivelé n'était pas noté :
+const MONTEE_AVANT = {"velo-col": 54};                                                          //  un tour du petit col monte de 54 m, les autres restent « non noté »)
+export function sortieVelo(s) {
+  const j = s.jeu || {}, t = Math.max(0, Math.round(s.actif_s || s.duree_s || 0)), debut = String(s.debut);
+  if (j.mode === "riviere") {
+    const bulle = BULLE.includes(j.niveau) || /^bulle-/.test(j.niveau || ""), avant = MONTEE_AVANT[j.niveau];
+    return {debut, genre: "route", nom: bulle ? "Bulle" : "Pathetico", t, m: Math.round(j.dist || vraieDistance(s) || 0), d: typeof j.deniv === "number" ? j.deniv : avant ? avant * (j.tours || 0) : null};
+  }
+  if (j.mode === "nba") return {debut, genre: "nba", nom: "Résumé NBA", t};
+  if (j.mode === "redzone") return {debut, genre: "redzone", nom: "Red Zone", t};
+  const l = Object.entries(j.lecteurs || {}).sort((a, b) => b[1] - a[1])[0], nom = l ? String(l[0]).slice(0, 24) : "Vidéo";
+  return {debut, genre: nom === "NBA Extra" ? "nba" : "video", nom, t};
+}
+export function statsVelo(seances, combien = 60) {
+  const parId = new Map();
+  for (const s of seances || []) if (s && machineDe(s) === "velo" && /^\d{4}-\d\d-\d\dT/.test(String(s.debut))) parId.set(s.id, s);   // déposée et déjà rangée : une seule fois
+  const l = [...parId.values()].map(sortieVelo).filter(x => x.t > 0).sort((a, b) => Date.parse(b.debut) - Date.parse(a.debut)), jours = {};
+  for (const x of l) {
+    const k = x.debut.slice(0, 10), o = jours[k] = jours[k] || [k, 0, 0, 0, 0, 0, 0, 0];
+    if (x.genre === "route") { o[1] += x.t; o[2] += x.m; if (x.d === null) o[4]++; else o[3] += x.d; }
+    else o[{video: 5, nba: 6, redzone: 7}[x.genre]] += x.t;
+  }
+  return {v: 1, jours: Object.values(jours).sort((a, b) => a[0] < b[0] ? -1 : 1), dernieres: l.slice(0, combien).map(x => [x.debut, x.genre, x.nom, x.t, x.m ?? null, x.d ?? null])};
+}
+
 /* une séance envoyée par le jeu : la liste qu'il garde dans « pkm_rameur » ([{seance, records?}]) ; on ne vérifie que la forme, le Python fait le reste */
 export function envoiValide(liste) {
   return Array.isArray(liste) && liste.length > 0 && liste.length <= 20 &&

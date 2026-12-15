@@ -86,7 +86,7 @@ public class NbaNuit extends Activity {
         page.addJavascriptInterface(new Pont(), "Android");
         page.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView v, String url) {
-                android.webkit.CookieManager.getInstance().flush();   // la connexion d'Access, gardée pour la prochaine fois
+                android.webkit.CookieManager.getInstance().flush(); Reseau.garderPorte(NbaNuit.this);   // la connexion d'Access, gardée pour la prochaine fois
                 String hote = url == null ? "" : String.valueOf(Uri.parse(url).getHost());
                 boolean pathetico = hote.equals("pathetico.pages.dev") || hote.equals("localhost") || hote.equals("127.0.0.1");
                 if (!pathetico) { Toast.makeText(NbaNuit.this, "Connecte-toi une fois à Pathetico (code par mail) : le résumé s'ouvre ensuite.", Toast.LENGTH_LONG).show(); return; }

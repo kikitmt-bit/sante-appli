@@ -507,7 +507,7 @@ function tuilesAttente(L, cur) {
 // de spoil, et un résumé de 1 à 2 min par match est trop court pour une route d'après le jeu) : un match = la croisière, ses 30 dernières
 // secondes = la fin de match (un peu plus dur), le joueur de la nuit = une montée, chaque action du top 5 = un sprint de 8 s, entre deux
 // actions on souffle, les classements et le reste = la récup. Les 2 premières minutes pédalées = l'échauffement. Les boutons + et − du
-// guidon sont laissés libres.
+// guidon rendent plus dur ou plus doux (durete, 15/12).
 const EFFORTS = {tranquille: {w: 85, nom: "Tranquille"}, normal: {w: 115, nom: "Normal"}, costaud: {w: 150, nom: "Costaud"}};
 let EFFORT = EFFORTS[Q.get("effort")] ? Q.get("effort") : EFFORTS[lire("nb_effort", "")] ? lire("nb_effort", "") : "normal";
 const SORTES = {
@@ -548,8 +548,12 @@ function prochainChangement(t) {   // le bloc suivant d'une autre sorte, s'il ar
   for (const x of PROG.b) if (x.t0 > t + .3 && x.k !== k0 && SORTES[x.k].f !== SORTES[k0].f) return x.t0 - t <= 30 ? x : null;
   return null;
 }
+/* (15/12, Kiki) + et − du guidon : plus dur ou plus doux de 10 W, jusqu'à la fin de la séance (le dessin dit les watts visés) */
+let REGLAGE = 0;
+const wattsBase = () => EFFORTS[EFFORT].w + REGLAGE;
+function durete(sens) { REGLAGE = clamp(REGLAGE + sens * 10, 45 - EFFORTS[EFFORT].w, 255 - EFFORTS[EFFORT].w); }
 function choisirEffort(k) {
-  if (!EFFORTS[k]) return; EFFORT = k; ecrire("nb_effort", k);
+  if (!EFFORTS[k]) return; EFFORT = k; REGLAGE = 0; ecrire("nb_effort", k);
   document.querySelectorAll("#choixEffort button").forEach(b => b.classList.toggle("on", b.dataset.e === k));
 }
 
@@ -574,7 +578,7 @@ function dessinerProgramme() {
   // maintenant : un trait, et ce que tu fais
   ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(0, haut - 6, x0, bas - haut + 6);
   ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, haut - 10); ctx.lineTo(x0, bas); ctx.stroke();
-  const S = SORTES[sorteA(t)], vise = Math.round(EFFORTS[EFFORT].w * S.f * echauffement());
+  const S = SORTES[sorteA(t)], vise = Math.round(wattsBase() * S.f * echauffement());
   ctx.textBaseline = "top"; ctx.font = "900 44px Doto"; ctx.fillStyle = S.c; ctx.fillText(S.nom.toUpperCase(), 14, 8);
   ctx.font = "800 24px 'Barlow Condensed'"; ctx.fillStyle = "#a3a8c3";
   const sous = !T.joue && N.ch.length ? "⏸ VIDÉO EN PAUSE" : V.lance ? `${vise} W visés${V.actif < ECHAUFFEMENT ? " · échauffement" : ""}` : "Pédale pour commencer";
@@ -631,8 +635,8 @@ function brancherCable() {
   es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
     if (m.k === "pilote") { CABLE.pilote = m.version === 1 || m.version === 2; CABLE.seance = m.version === 2; }
     else if (m.k === "d1") trameD1(m);
-    else if (m.k === "d2" && m.niv >= 1 && m.niv <= 32 && !CABLE.enCours) CABLE.niveau = m.niv; };   // le niveau que le vélo dit avoir pris
-  // les boutons + et − du guidon (« e8 ») sont laissés libres pour plus tard
+    else if (m.k === "d2" && m.niv >= 1 && m.niv <= 32 && !CABLE.enCours) CABLE.niveau = m.niv;   // le niveau que le vélo dit avoir pris
+    else if (m.k === "e8" && (m.b === 1 || m.b === 2)) durete(m.b === 1 ? 1 : -1); };
 }
 setInterval(() => { if (CABLE.seance && CABLE.pilote && !FAUX) fetch("http://127.0.0.1:8781/seance", {method: "POST"}).catch(() => {}); }, 1500);   // garde la séance du câble ouverte
 /* Tenir les watts voulus : le niveau qui les donne à ta cadence, lissée sur ~8 s et bornée entre 55 et 95 tr/min (si tu ralentis beaucoup,
@@ -661,7 +665,7 @@ function velo(dt) {
   // l'effort qui arrive dans 1,5 s, adouci sur ~1 s (un sprint arrive vite, mais jamais d'un coup)
   const cible = SORTES[sorteA(maintenant() + DELAI_VELO)].f * echauffement();
   V.f += (cible - V.f) * clamp(dt / 1, 0, 1);
-  if (pedale) envoyerNiveau(EFFORTS[EFFORT].w * V.f, clamp(V.cadL, 55, 95));
+  if (pedale) envoyerNiveau(wattsBase() * V.f, clamp(V.cadL, 55, 95));
   if (FAUX) V.toursFin += cad / 60 * dt;
 }
 function majVelo() {

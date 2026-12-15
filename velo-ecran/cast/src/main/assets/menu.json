@@ -1,0 +1,26 @@
+{
+  "v": 1,
+  "note": "L'accueil du Menu perso du vélo : ses rangées, ses tuiles (nom, couleur, icône, taille) et les réglages derrière le ⚙. Le vélo relit ce fichier sur la branche main (Disposition.java) : le changer ici suffit, rien à réinstaller. Actions : page (seulement https://pathetico.pages.dev/), pathetico, nba, redzone, video (paquet), pc, applis, anciennes, origine. Icônes : velo, carte, basket, football, youtube, twitch, film, tele, pc.",
+  "rangees": [
+    {"titre": "Vélo", "haut": 112, "tuiles": ["bulle", "pathetico"]},
+    {"titre": "NBA et NFL", "haut": 74, "tuiles": ["nba", "redzone"]},
+    {"titre": "Multimédia", "haut": 74, "tuiles": ["youtube", "twitch", "stremio", "kodi"]}
+  ],
+  "reglages": ["pc", "echappee", "test", "applis", "anciennes", "origine"],
+  "tuiles": {
+    "bulle": {"nom": "Bulle", "couleur": "#0f6e56", "icone": "velo", "poids": 1.7, "texte": 28, "action": "page", "adresse": "https://pathetico.pages.dev/monde/?machine=velo&cable=1"},
+    "pathetico": {"nom": "Pathetico", "couleur": "#244c70", "texte": 20, "icone": "carte", "action": "pathetico"},
+    "nba": {"nom": "NBA", "couleur": "#1d428a", "texte": 20, "icone": "basket", "poids": 1.2, "action": "nba"},
+    "redzone": {"nom": "Red Zone", "couleur": "#9a2a2a", "texte": 20, "icone": "football", "action": "redzone"},
+    "youtube": {"nom": "YouTube", "couleur": "#873746", "icone": "youtube", "poids": 1.1, "action": "video", "paquet": "org.smarttube.stable"},
+    "twitch": {"nom": "Twitch", "couleur": "#654580", "icone": "twitch", "action": "video", "paquet": "com.s0und.s0undtv"},
+    "stremio": {"nom": "Stremio", "couleur": "#534579", "icone": "film", "poids": 1.05, "action": "video", "paquet": "com.stremio.one"},
+    "kodi": {"nom": "Kodi", "couleur": "#255778", "icone": "tele", "poids": 0.9, "action": "video", "paquet": "org.xbmc.kodi"},
+    "pc": {"nom": "Mon PC (pas encore prêt)", "action": "pc"},
+    "echappee": {"nom": "Échappée Belle", "action": "page", "adresse": "https://pathetico.pages.dev/velo/promenade/?cable=1"},
+    "test": {"nom": "Tester le vélo", "action": "page", "adresse": "https://pathetico.pages.dev/?machine=velo&cable=1&test_velo=1"},
+    "applis": {"nom": "Autres applis", "action": "applis"},
+    "anciennes": {"nom": "Anciennes séances vidéo (avant le 9 décembre)", "action": "anciennes"},
+    "origine": {"nom": "Menu d'origine du vélo", "action": "origine"}
+  }
+}

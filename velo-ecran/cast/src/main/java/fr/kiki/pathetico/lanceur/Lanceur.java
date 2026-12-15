@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -20,17 +21,79 @@ import androidx.browser.customtabs.CustomTabsSession;
 import androidx.browser.trusted.TrustedWebActivityDisplayMode;
 import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
 
-/** Menu de la console du vélo. */
+/* Le Menu perso : l'accueil de l'écran du vélo. (15/12, Kiki, refait d'après son croquis) À gauche ses sorties (PanneauSorties), à droite les
+   tuiles, rangées par assets/menu.json (Disposition : modifiable à distance). Le reste est derrière le ⚙. En rouge, en bas, seulement les problèmes.
+   Le critère : toute la mémoire pour le jeu. Rien que des vues Android ordinaires, jamais de page web ici, et le Menu perso se ferme tout seul
+   quand un jeu est à l'écran (seFermer) ; Android le rouvre au retour. */
 public class Lanceur extends Activity {
     static final String PATHETICO = "https://pathetico.pages.dev/?machine=velo&cable=1";   // (1/12, étape 2) cable=1 : le jeu écoute le câble (jeu/cable.js)
-    // (6/12) Échappée Belle, le nouveau jeu de vélo : la Promenade, publiée avec Pathetico (riviere/outils/pathetico.py), le câble écouté
-    static final String ECHAPPEE = "https://pathetico.pages.dev/velo/promenade/?cable=1";
-    // (9/12) Pathetico monde, à l'essai : « Le tour du bourg » du nouveau monde (branche pathetico-monde), publié à part sous /monde/ ; le vrai Pathetico ne change pas
-    static final String MONDE = "https://pathetico.pages.dev/monde/?machine=velo&cable=1";
 
     private static final String CHROME = "com.android.chrome";
     private CustomTabsServiceConnection chromeConnection;
     TextView message;
+    private final Runnable effacer = () -> message.setText("");
+    private TextView date;
+    private PanneauSorties sorties;
+    private LinearLayout colonne;   // les tuiles
+    private Disposition disposition;
+
+    /* les rangées de tuiles, d'après la disposition (menu.json) */
+    private void ranger() {
+        disposition = Disposition.charger(this); nba = null;
+        colonne.removeAllViews();
+        for (Disposition.Rangee r : disposition.rangees) {
+            TextView t = new TextView(this); t.setText(r.titre); t.setTextSize(14); t.setTextColor(PanneauSorties.GRIS); t.setIncludeFontPadding(false);
+            t.setPadding(dp(4), colonne.getChildCount() == 0 ? dp(2) : dp(12), 0, dp(5)); colonne.addView(t);
+            LinearLayout l = new LinearLayout(this); colonne.addView(l, new LinearLayout.LayoutParams(-1, dp(r.haut)));
+            for (Disposition.Tuile x : r.tuiles) {
+                Button b = tuile(l, x);
+                if ("nba".equals(x.action)) { nba = b; panneauNba(); }
+            }
+        }
+        majNba();
+    }
+    private Button tuile(LinearLayout ligne, Disposition.Tuile t) {
+        Button b = bouton(t.nom, t.texte, t.couleur);
+        int id = t.icone.isEmpty() ? 0 : getResources().getIdentifier("ic_" + t.icone, "drawable", getPackageName());
+        if (id != 0) {
+            android.graphics.drawable.Drawable d = getDrawable(id); int n = Math.round(getResources().getDisplayMetrics().density * (t.texte + 7)); d.setBounds(0, 0, n, n);
+            b.setCompoundDrawables(d, null, null, null); b.setCompoundDrawablePadding(dp(9));
+        }
+        b.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT); b.setPadding(dp(13), 0, dp(6), 0);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, t.poids); p.leftMargin = ligne.getChildCount() == 0 ? 0 : dp(8); ligne.addView(b, p);
+        b.setOnClickListener(v -> lancer(t)); return b;
+    }
+    private Button bouton(String nom, float taille, int couleur) {
+        Button b = new Button(this); b.setText(nom); b.setAllCaps(false); b.setTextSize(taille); b.setTextColor(Color.WHITE);
+        b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(0); b.setMinimumHeight(0); b.setStateListAnimator(null);
+        android.graphics.drawable.GradientDrawable fond = new android.graphics.drawable.GradientDrawable(); fond.setColor(couleur); fond.setCornerRadius(dp(12));
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x55ffffff), fond, null));
+        return b;
+    }
+    private void lancer(Disposition.Tuile t) {
+        switch (t.action) {
+            case "page": jeu(t.id, t.adresse); break;
+            case "pathetico": jeuPleinEcran(); break;
+            case "nba":
+                if (NbaNuit.actif) { resumeNba(null); break; }
+                boolean ouvrir = choixNba.getVisibility() != View.VISIBLE; choixNba.setVisibility(ouvrir ? View.VISIBLE : View.GONE); if (ouvrir) lireNba(); break;
+            case "redzone": redZone(null); break;
+            case "video": video(t.paquet, t.nom); break;
+            case "pc": streamer(); break;
+            case "applis": choisirVideo(); break;
+            case "anciennes": historique(); break;
+            case "origine": menuOrigine(); break;
+            default: message.setText("Cette tuile demande une mise à jour du Menu perso.");
+        }
+    }
+    private void reglages() {
+        final java.util.List<Disposition.Tuile> l = disposition.reglages;
+        String[] noms = new String[l.size() + 1]; for (int i = 0; i < l.size(); i++) noms[i] = l.get(i).nom;
+        noms[l.size()] = "Se reconnecter à Pathetico";
+        new android.app.AlertDialog.Builder(this).setTitle("Réglages")
+            .setItems(noms, (d, n) -> { if (n < l.size()) lancer(l.get(n)); else startActivity(new Intent(this, Connexion.class)); })
+            .setNegativeButton("Fermer", null).show();
+    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -39,41 +102,33 @@ public class Lanceur extends Activity {
         LinearLayout tout = new LinearLayout(this);
         tout.setOrientation(LinearLayout.VERTICAL);
         tout.setBackgroundColor(0xff101a22);
-        tout.setPadding(dp(20),dp(12),dp(20),dp(12));
-        section(tout,"Ma console");
-        LinearLayout jeux=rangee(tout);
-        tuile(jeux,"Streamer le PC",0xff12615d,v->streamer());
-        tuile(jeux,"Pathetico",0xff244c70,v->jeuPleinEcran());
-        tuile(jeux,"Échappée Belle",0xffb8462f,v->{if(quitterModeVideo()) pleinEcran(ECHAPPEE+"&menu_perso=1");});
-        tuile(jeux,"Tour du bourg (essai)",0xff3d6b3a,v->{if(quitterModeVideo()) pleinEcran(MONDE+"&menu_perso=1");});
-        section(tout,"Vidéo + vélo");
-        LinearLayout videos=rangee(tout);
-        tuile(videos,"Red Zone NFL",0xff9a2a2a,v->redZone(null));
-        tuile(videos,"Kodi",0xff255778,v->video("org.xbmc.kodi","Kodi"));
-        tuile(videos,"YouTube Premium",0xff873746,v->video("org.smarttube.stable","SmartTube"));
-        LinearLayout suite=rangee(tout);
-        nba=tuile(suite,"Résumé NBA",0xff1d428a,v->resumeNba(null));
-        nba.setEnabled(false); nba.setAlpha(.45f);
-        tuile(suite,"Stremio",0xff534579,v->video("com.stremio.one","Stremio"));
-        tuile(suite,"S0undTV",0xff654580,v->video("com.s0und.s0undtv","S0undTV"));
-        section(tout,"Console");
-        LinearLayout outils=rangee(tout);
-        tuile(outils,"Historique",0xff34434f,v->historique());
-        tuile(outils,"Autres applis",0xff34434f,v->choisirVideo());
-        LinearLayout reglages=rangee(tout);
-        tuile(reglages,"Tester le vélo",0xff34434f,v->{if(quitterModeVideo()) pleinEcran(PATHETICO+"&test_velo=1&menu_perso=1");});   // (9/12, Kiki) dans la fenêtre plein écran du jeu : plus un nouvel onglet de Chrome à chaque fois
-        tuile(reglages,"Menu d’origine",0xff34434f,v->menuOrigine());
-        if (!(this instanceof Accueil)) tuile(rangee(tout),"Retour",0xff34434f,v->finish());
+        tout.setPadding(dp(18), dp(8), dp(18), dp(12));
+        LinearLayout haut = new LinearLayout(this); haut.setGravity(Gravity.CENTER_VERTICAL); tout.addView(haut, new LinearLayout.LayoutParams(-1, dp(44)));
+        android.widget.TextClock heure = new android.widget.TextClock(this); heure.setFormat24Hour("HH:mm"); heure.setFormat12Hour("HH:mm");
+        heure.setTextSize(26); heure.setTextColor(Color.WHITE); heure.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); haut.addView(heure);
+        date = new TextView(this); date.setTextSize(17); date.setTextColor(PanneauSorties.GRIS); date.setPadding(dp(14), dp(3), 0, 0); haut.addView(date, new LinearLayout.LayoutParams(0, -2, 1));
+        android.widget.ImageButton roue = new android.widget.ImageButton(this); roue.setImageResource(R.drawable.ic_reglages); roue.setBackground(null);
+        roue.setContentDescription("Réglages"); roue.setImageAlpha(190); roue.setOnClickListener(v -> reglages()); haut.addView(roue, new LinearLayout.LayoutParams(dp(56), dp(44)));
+        LinearLayout milieu = new LinearLayout(this); tout.addView(milieu, new LinearLayout.LayoutParams(-1, 0, 1));
+        sorties = new PanneauSorties(this); milieu.addView(sorties, new LinearLayout.LayoutParams(0, -1, 1));
+        colonne = new LinearLayout(this); colonne.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams pc = new LinearLayout.LayoutParams(0, -1, 1.15f); pc.leftMargin = dp(14); milieu.addView(colonne, pc);
         message = new TextView(this);
-        message.setTextSize(18);
+        message.setTextSize(17);
         message.setTextColor(Color.rgb(0xF8, 0x9F, 0x90));
         message.setGravity(Gravity.CENTER);
-        message.setPadding(0, 16, 0, 0);
+        message.setPadding(0, dp(8), 0, 0); message.setVisibility(View.GONE);
+        message.addTextChangedListener(new android.text.TextWatcher() {   // le message n'est là que s'il a quelque chose à dire, 15 s
+            public void beforeTextChanged(CharSequence s, int a, int n, int c) {}
+            public void onTextChanged(CharSequence s, int a, int n, int c) {}
+            public void afterTextChanged(android.text.Editable s) {
+                message.setVisibility(s.length() == 0 ? View.GONE : View.VISIBLE);
+                message.removeCallbacks(effacer); if (s.length() > 0) message.postDelayed(effacer, 15000);
+            }
+        });
         tout.addView(message);
-        android.widget.ScrollView page = new android.widget.ScrollView(this);
-        page.setFillViewport(true);
-        page.addView(tout);
-        setContentView(page);
+        setContentView(tout);
+        ranger();
         cable();
         retourVideo(getIntent());
     }
@@ -92,8 +147,9 @@ public class Lanceur extends Activity {
                 String x; while ((x = b.readLine()) != null) r += x;
                 b.close(); q.waitFor();
             } catch (Exception e) { r = "impossible"; }
-            final String m = r.contains("lancé") || r.contains("déjà") ? "Câble du vélo : prêt pour le jeu." : "Câble du vélo : " + r;
-            runOnUiThread(new Runnable() { public void run() { if (message.getText().length() == 0) message.setText(m); } });
+            if (r.contains("lancé") || r.contains("déjà")) return;   // (15/12, Kiki) rien à dire quand tout va bien
+            final String m = "Câble du vélo : " + r + ". Éteins puis rallume l'écran du vélo, ou dis-le à Claude.";
+            runOnUiThread(new Runnable() { public void run() { message.setText(m); } });
         } }, "cable").start();
     }
 
@@ -106,7 +162,7 @@ public class Lanceur extends Activity {
                 if (i == 0) {
                     Intent kodi = getPackageManager().getLaunchIntentForPackage("org.xbmc.kodi");
                     if (kodi == null) { message.setText("Installe Kodi sur la console pour le lancer."); return; }
-                    ouvrirVideo(kodi);
+                    ouvrirVideo(kodi, "Kodi");
                 } else {
                     java.util.TreeMap<String, Intent> choix = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
                     for (String cat : new String[]{Intent.CATEGORY_LAUNCHER, Intent.CATEGORY_LEANBACK_LAUNCHER}) {
@@ -119,13 +175,15 @@ public class Lanceur extends Activity {
                     }
                     String[] noms = choix.keySet().toArray(new String[0]);
                     new android.app.AlertDialog.Builder(this).setTitle("Choisir un lecteur").setItems(noms,
-                        (d, n) -> ouvrirVideo(choix.get(noms[n]))).show();
+                        (d, n) -> ouvrirVideo(choix.get(noms[n]), noms[n].split(" · ")[0])).show();
                 }
             }).show();
     }
 
-    private void ouvrirVideo(Intent i) {
-        if (RedZone.actif) { message.setText("Termine d'abord la Red Zone : tuile Red Zone NFL, puis « ■ Fin »."); return; }
+    private String lecteurNom = "";
+    private void ouvrirVideo(Intent i, String nom) {
+        lecteurNom = nom;
+        if (RedZone.actif) { message.setText("Termine d'abord la Red Zone : tuile Red Zone, puis « ■ Fin »."); return; }
         if (NbaNuit.actif) { message.setText("Termine d'abord le résumé NBA : tuile Résumé NBA, puis « ■ Fin »."); return; }
         if (android.os.Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
             lecteur = i;
@@ -134,25 +192,21 @@ public class Lanceur extends Activity {
             catch (ActivityNotFoundException e) { message.setText("Autorise Menu perso à apparaître par-dessus les autres applications dans les réglages Android."); }
             return;
         }
+        // (15/12, Kiki) plus de question au départ : toujours en Normal, + et − du guidon rendent plus dur ou plus doux. Sans pédaler, le bandeau
+        // s'efface et rien n'est enregistré. Une séance en cours : on change seulement de lecteur.
         serieDemandee = android.os.SystemClock.elapsedRealtime();
-        if (Serie.actif) { lancerSerie(null, null); lancerLecteur(i); return; }   // une séance en cours : on change seulement de lecteur
-        final String[] cles = {"tranquille", "normal", "costaud", null};
-        new android.app.AlertDialog.Builder(this).setTitle("Ta séance")
-            .setItems(new String[]{"Tranquille", "Normal", "Costaud", "Juste regarder, sans pédaler"}, (dlg, n) -> {
-                serieDemandee = android.os.SystemClock.elapsedRealtime();
-                if (cles[n] != null) lancerSerie(cles[n], null); else RetourMenu.poser(this);   // sans séance : le petit « ⌂ Menu », pour ne jamais rester bloqué dans le lecteur
-                lancerLecteur(i);
-            }).show();
+        lancerSerie(Serie.actif ? null : "normal", null, nom);
+        lancerLecteur(i);
     }
-
     /* (9/12, Kiki) vélo + série : le bandeau du haut (Serie.java) ; l'effort est choisi une fois au lancement, la résistance suit toute seule.
        L'ancienne pastille (Bandeau.java, réglage à la main) n'est plus lancée ; ses séances restent dans l'historique. */
     private long serieDemandee;   // le menu repasse un instant devant après un lien : il ne recache pas ce qu'on vient de montrer
-    private void lancerSerie(String effort, String essai) {
+    private void lancerSerie(String effort, String essai, String nom) {
         stopService(new Intent(this, Bandeau.class));   // un seul pilote du câble à la fois
         stopService(new Intent(this, RetourMenu.class));   // le ■ prend sa place
         Intent s = new Intent(this, Serie.class).putExtra(Serie.ACTION, Serie.MONTRER);
         if (effort != null) s.putExtra(Serie.EFFORT, effort);
+        if (nom != null) s.putExtra(Serie.LECTEUR, nom);
         if (essai != null) s.putExtra("adresse", essai);
         if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(s); else startService(s);
     }
@@ -194,7 +248,7 @@ public class Lanceur extends Activity {
         super.onActivityResult(req, result, data);
         if (req == 81 && lecteur != null) {
             Intent i = lecteur; lecteur = null;
-            if (android.provider.Settings.canDrawOverlays(this)) ouvrirVideo(i);
+            if (android.provider.Settings.canDrawOverlays(this)) ouvrirVideo(i, lecteurNom);
             else message.setText("Le mode vidéo nécessite l’autorisation du bandeau.");
         }
         if (req == 82 && result == RESULT_OK && data != null && data.getData() != null) {
@@ -222,38 +276,84 @@ public class Lanceur extends Activity {
     private static final java.util.concurrent.atomic.AtomicBoolean modeEnCours = new java.util.concurrent.atomic.AtomicBoolean();
 
     @Override protected void onResume() {
-        super.onResume(); modeVelo(true, null); majNba();
+        super.onResume(); fermerCache = false; message.removeCallbacks(fermeture);
+        modeVelo(true, null); majNba();
+        date.setText(new java.text.SimpleDateFormat("EEEE d MMMM", java.util.Locale.FRANCE).format(new java.util.Date()));
+        sorties.relire();
+        new Thread(() -> { if (Disposition.relire(this)) runOnUiThread(this::ranger); }, "disposition").start();
         if (android.os.SystemClock.elapsedRealtime() - serieDemandee > 3000) stopService(new Intent(this, RetourMenu.class));   // revenu au menu : « ⌂ Menu » n'a plus rien à faire là
         if (Serie.actif && android.os.SystemClock.elapsedRealtime() - serieDemandee > 3000) startService(new Intent(this, Serie.class).putExtra(Serie.ACTION, Serie.CACHER));   // la séance continue
         if (RedZone.actif && android.os.SystemClock.elapsedRealtime() - redZoneDemandee > 15000) startService(new Intent(this, RedZone.class).putExtra(RedZone.ACTION, RedZone.CACHER));   // le menu devant : la Red Zone se cache (la séance continue)
     }
 
-    /* (8/12, Kiki) le résumé de la nuit NBA (NbaNuit) : la tuile est grisée tant que Nocturne n'a pas fini d'analyser la vidéo de la nuit
-       (« Résumé + », publié souvent en cours de matinée) ; elle s'allume dès qu'il est là, et dit « Reprendre » pendant une séance. */
+    /* (15/12, Kiki) la tuile NBA s'ouvre sur quatre choix : le résumé de la nuit et NBA Extra du jour, puis ceux de la veille. Le résumé
+       (NbaNuit) est prêt quand Nocturne a fini d'analyser la vidéo (souvent en cours de matinée), NBA Extra dès que Nocturne a trouvé
+       l'émission sur YouTube (vers 15 h) ; ce qui n'est pas encore là est grisé. NBA Extra n'a pas d'analyse : il se regarde comme une vidéo
+       (SmartTube en grand, le bandeau de vélo en haut), noté « NBA Extra ». Pendant un résumé, la tuile le ramène devant. */
+    private static final String VIDEOS_NBA = "https://raw.githubusercontent.com/kikitmt-bit/bada-bing-nba/data/v2/videos.json";
+    private static final String[] NBA_NOMS = {"Résumé de la nuit", "NBA Extra", "Nuit d'avant", "NBA Extra d'avant"};
     private Button nba;
-    private String[] nuitNba;   // {vidéo, analysée, titre} de la nuit, lus sur le dépôt public de Nocturne
-    private String cleNba;
+    private LinearLayout choixNba;
+    private final Button[] nbaChoix = new Button[4];
     private long nbaLu;
+    private String nbaCle = "";
     private void majNba() {
-        if (NbaNuit.actif) { nba.setText("Reprendre le résumé NBA"); nba.setEnabled(true); nba.setAlpha(1f); return; }
-        final String cle = NbaNuit.cleNuit();
-        if (cle.equals(cleNba) && nuitNba != null && "1".equals(nuitNba[1])) { montrerNba(cle); return; }
-        if (android.os.SystemClock.elapsedRealtime() - nbaLu < 60000 && cle.equals(cleNba)) { montrerNba(cle); return; }
-        nbaLu = android.os.SystemClock.elapsedRealtime();
-        new Thread(() -> { String[] n = NbaNuit.lireNuit(cle); runOnUiThread(() -> { cleNba = cle; nuitNba = n; montrerNba(cle); }); }, "nba-nuit").start();
+        if (nba == null) return;
+        nba.setText(NbaNuit.actif ? "Reprendre le résumé" : disposition.tuiles.get("nba") == null ? "NBA" : disposition.tuiles.get("nba").nom);
+        if (NbaNuit.actif) choixNba.setVisibility(View.GONE); else if (choixNba.getVisibility() == View.VISIBLE) lireNba();
     }
-    private void montrerNba(String cle) {
-        boolean pret = nuitNba != null && "1".equals(nuitNba[1]);
-        nba.setText(pret ? "Résumé NBA · " + NbaNuit.titre(cle).replace("nuit du ", "") : "Résumé NBA · pas encore là");
-        nba.setEnabled(pret); nba.setAlpha(pret ? 1f : .45f);
+    private void panneauNba() {
+        choixNba = new LinearLayout(this); choixNba.setOrientation(LinearLayout.VERTICAL); choixNba.setVisibility(View.GONE); colonne.addView(choixNba, new LinearLayout.LayoutParams(-1, -2));
+        for (int i = 0; i < 4; i += 2) {
+            LinearLayout l = new LinearLayout(this); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(54)); p.topMargin = dp(8); choixNba.addView(l, p);
+            for (int k = i; k < i + 2; k++) {
+                Button b = nbaChoix[k] = bouton("", 15, 0xff1d3d73); b.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT); b.setPadding(dp(13), 0, dp(6), 0);
+                LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(0, -1, 1); q.leftMargin = k > i ? dp(8) : 0; l.addView(b, q);
+            }
+        }
+        nbaLu = 0;
     }
-    private void resumeNba(String essai) { resumeNba(essai, null); }
-    private void resumeNba(String essai, String nuit) {
+    private void choixNba(int k, String sous, Runnable action) {
+        String nom = NBA_NOMS[k]; android.text.SpannableString t = new android.text.SpannableString(nom + "\n" + sous);
+        t.setSpan(new android.text.style.RelativeSizeSpan(.85f), nom.length(), t.length(), 0); t.setSpan(new android.text.style.ForegroundColorSpan(0xffc9d8f2), nom.length(), t.length(), 0);
+        Button b = nbaChoix[k]; b.setText(t); b.setEnabled(action != null); b.setAlpha(action != null ? 1f : .45f);
+        b.setOnClickListener(action == null ? null : v -> { choixNba.setVisibility(View.GONE); action.run(); });
+    }
+    private void lireNba() {
+        final java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.BASIC_ISO_DATE;
+        final String[] cles = {NbaNuit.cleNuit(), java.time.LocalDate.parse(NbaNuit.cleNuit(), f).minusDays(1).format(f)};
+        final long ici = android.os.SystemClock.elapsedRealtime(); final boolean neuf = nbaLu == 0 || !nbaCle.equals(cles[0]);
+        if (!neuf && ici - nbaLu < 60000) return;
+        if (neuf) for (int k = 0; k < 4; k++) choixNba(k, "je regarde…", null);
+        nbaLu = ici; nbaCle = cles[0];
+        new Thread(() -> {
+            final String[][] nuits = {NbaNuit.lireNuit(cles[0]), NbaNuit.lireNuit(cles[1])}; final String[] extras = new String[2], jours = new String[2];
+            org.json.JSONArray l = null;
+            try { l = new org.json.JSONObject(Reseau.lirePublic(VIDEOS_NBA)).getJSONArray("videos"); } catch (Exception e) { /* pas de réseau : grisé */ }
+            for (int n = 0; n < 2; n++) {
+                java.time.LocalDate d = java.time.LocalDate.parse(cles[n], f).plusDays(1);   // l'émission du jour parle de la nuit qui vient de finir
+                jours[n] = d.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.FRANCE));
+                String debut = String.format(java.util.Locale.FRANCE, "REPLAY - NBA Extra (%02d/%02d)", d.getDayOfMonth(), d.getMonthValue());
+                for (int i = 0; l != null && i < l.length(); i++) {
+                    org.json.JSONObject o = l.optJSONObject(i);
+                    if (o != null && o.optString("t").startsWith(debut) && o.optString("id").matches("[A-Za-z0-9_-]{11}")) { extras[n] = o.optString("id"); break; }
+                }
+            }
+            runOnUiThread(() -> { for (int n = 0; n < 2; n++) {
+                final String cle = cles[n], x = extras[n]; final String[] v = nuits[n]; boolean pret = v != null && "1".equals(v[1]); String attente = " · pas encore là";
+                choixNba(2 * n, NbaNuit.titre(cle).replace("nuit du ", "") + (pret ? "" : attente), pret ? () -> resumeNba(null, cle, v[0]) : null);
+                choixNba(2 * n + 1, jours[n] + (x != null ? "" : attente), x != null ? () -> ouvrirVideo(
+                    new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + x)).setPackage(NbaNuit.PAQUET), "NBA Extra") : null);
+            } });
+        }, "nba").start();
+    }
+    private void resumeNba(String essai) { resumeNba(essai, null, null); }
+    private void resumeNba(String essai, String nuit, String video) {
         Intent i = new Intent(this, NbaNuit.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (NbaNuit.actif) { startActivity(i); return; }   // la séance en cours repasse devant
         if (!quitterModeVideo()) return;   // aussi : un seul pilote du câble à la fois (le bandeau s'arrête)
         if (nuit != null) i.putExtra("nuit", nuit);
-        else if (nuitNba != null) i.putExtra("nuit", cleNba).putExtra("video", nuitNba[0]);
+        if (video != null) i.putExtra("video", video);
         if (essai != null) i.putExtra("adresse", essai);
         startActivity(i);
     }
@@ -296,11 +396,11 @@ public class Lanceur extends Activity {
             StringBuilder c = new StringBuilder();
             for (String p : a) c.append(couper ? "pm disable-user --user 0 " : "pm enable ").append(p).append(" >/dev/null 2>&1; ");
             String m;
-            try { commandesRoot("sh", "-c", c.append("true").toString()); m = couper ? "Mode vélo : " + a.size() + " applis du menu d'origine en pause (mémoire libérée)." : ""; }
+            try { commandesRoot("sh", "-c", c.append("true").toString()); m = ""; }
             catch (Exception e) { m = "Mode vélo indisponible : " + e.getMessage(); }
             modeEnCours.set(false);
             final String fin = m;
-            runOnUiThread(() -> { if (fin.length() > 0) message.setText(fin); if (ensuite != null) ensuite.run(); });
+            runOnUiThread(() -> { if (fin.length() > 0) message.setText(fin); else if (!couper) message.setText(""); if (ensuite != null) ensuite.run(); });
         }, "mode-velo").start();
     }
 
@@ -324,7 +424,7 @@ public class Lanceur extends Activity {
         if (Serie.actif) { message.setText(FIN_SERIE); return false; }
         if (Bandeau.enSeance) { message.setText("Termine la séance vidéo depuis la pastille avant de changer de mode."); return false; }
         if (NbaNuit.actif) { message.setText("Termine d'abord le résumé NBA : tuile Résumé NBA, puis « ■ Fin »."); return false; }
-        if (RedZone.actif) { message.setText("Termine d'abord la Red Zone : tuile Red Zone NFL, puis « ■ Fin »."); return false; }
+        if (RedZone.actif) { message.setText("Termine d'abord la Red Zone : tuile Red Zone, puis « ■ Fin »."); return false; }
         stopService(new Intent(this, Bandeau.class)); return true;
     }
 
@@ -349,8 +449,8 @@ public class Lanceur extends Activity {
         if ("serie".equals(u.getHost())) {   // essai depuis le PC : pathetico-velo://serie?effort=normal&app=org.xbmc.kodi&adresse=http://localhost:8780/serie/
             setIntent(new Intent()); String essai = u.getQueryParameter("adresse"), app = u.getQueryParameter("app");
             serieDemandee = android.os.SystemClock.elapsedRealtime();
-            if (!Serie.actif) lancerSerie(u.getQueryParameter("effort") == null ? "normal" : u.getQueryParameter("effort"), essai != null && essai.startsWith("http://localhost:") ? essai : null);
-            else lancerSerie(null, null);
+            if (!Serie.actif) lancerSerie(u.getQueryParameter("effort") == null ? "normal" : u.getQueryParameter("effort"), essai != null && essai.startsWith("http://localhost:") ? essai : null, u.getQueryParameter("nom"));
+            else lancerSerie(null, null, u.getQueryParameter("nom"));
             Intent lecteur = app == null ? null : getPackageManager().getLaunchIntentForPackage(app);
             if (lecteur == null && app != null) lecteur = getPackageManager().getLeanbackLaunchIntentForPackage(app);
             if (lecteur != null) lancerLecteur(lecteur);
@@ -358,7 +458,7 @@ public class Lanceur extends Activity {
         }
         if ("nba".equals(u.getHost())) {   // essai depuis le PC : pathetico-velo://nba?nuit=20261206&adresse=http://localhost:8780/nba/
             setIntent(new Intent()); String essai = u.getQueryParameter("adresse");
-            resumeNba(essai != null && essai.startsWith("http://localhost:") ? essai : null, u.getQueryParameter("nuit")); return;
+            resumeNba(essai != null && essai.startsWith("http://localhost:") ? essai : null, u.getQueryParameter("nuit"), null); return;
         }
         if ("menu".equals(u.getHost()) && (u.getPath() == null || u.getPath().isEmpty() || "/".equals(u.getPath()))) {
             setIntent(new Intent()); new Thread(Pip::fermerJeux, "fermer-jeu").start(); return;   // « ← Menu perso » du jeu : on le quitte, comme avant
@@ -387,23 +487,38 @@ public class Lanceur extends Activity {
     private void jeuPleinEcran() {
         if (!quitterModeVideo()) return;
         if (chromeConnection != null || transmettreVideo(true)) return;
-        // (7/12) le jeu vit dans sa propre tâche : la touche accueil le met de côté au lieu de le fermer ; « Pathetico » le ramène tel quel
-        if ("pathetico".equals(getSharedPreferences("jeu", MODE_PRIVATE).getString("jeu", ""))) {
-            new Thread(() -> {
-                Pip.Tache t = Pip.premiere(Pip.JEU);
-                if (t != null && Pip.devant(this, t)) return;
-                runOnUiThread(() -> pleinEcran(PATHETICO + "&menu_perso=1"));
-            }, "jeu-devant").start();
-            return;
-        }
-        pleinEcran(PATHETICO + "&menu_perso=1");
+        jeu("pathetico", PATHETICO);
     }
-    /* une page en plein écran dans Chrome (activité web de confiance, mode immersif), sinon un onglet ordinaire ; (7/12) dans sa propre
-       tâche (avant : dans celle du menu, et la touche accueil la fermait), après avoir fermé l'autre jeu resté derrière */
-    private void pleinEcran(final String adresse) {
-        if (chromeConnection != null) return;
-        getSharedPreferences("jeu", MODE_PRIVATE).edit().putString("jeu", adresse.startsWith(PATHETICO) && !adresse.contains("test_velo") ? "pathetico" : "autre").apply();   // (le test du vélo n'est pas une partie : la tuile Pathetico ne le ramène pas)
-        new Thread(() -> { Pip.fermerJeux(); runOnUiThread(() -> ouvrirPleinEcran(adresse)); }, "fermer-jeu").start();
+    /* (7/12) un jeu vit dans sa propre tâche de Chrome : la touche accueil le met de côté au lieu de le fermer ; sa tuile le ramène tel quel
+       (15/12 : Bulle aussi). Un autre jeu, ou le test du vélo : on ferme d'abord celui resté derrière (un seul à la fois, l'écran n'a que 2 Go). */
+    private void jeu(final String id, final String adresse) {
+        if (!quitterModeVideo() || chromeConnection != null) return;
+        final SharedPreferences notes = getSharedPreferences("jeu", MODE_PRIVATE);
+        final boolean revenir = !"test".equals(id) && id.equals(notes.getString("jeu", ""));
+        new Thread(() -> {
+            if (revenir) { Pip.Tache t = Pip.premiere(Pip.JEU); if (t != null) { fermerCache = true; if (Pip.devant(this, t)) return; } }
+            Pip.fermerJeux();
+            notes.edit().putString("jeu", id).commit();
+            runOnUiThread(() -> ouvrirPleinEcran(adresse + "&menu_perso=1"));
+        }, "jeu").start();
+    }
+
+    /* (15/12, Kiki : toute la mémoire pour Bulle) un jeu est à l'écran : le Menu perso se ferme pour de bon au bout de 6 s (son processus, ~50 Mo),
+       sauf si une séance vidéo tourne ou si on est revenu entre-temps. L'écouteur de notifications du résumé NBA (Ecoute) est d'abord retiré,
+       sinon Android relancerait aussitôt l'appli pour lui. La touche accueil ou « ← Menu perso » : Android la rouvre toute neuve. */
+    private volatile boolean fermerCache, cache;
+    private final Runnable fermeture = () -> new Thread(this::seFermer, "fermeture").start();
+    @Override protected void onStart() { super.onStart(); cache = false; }
+    @Override protected void onStop() { super.onStop(); cache = true; if (fermerCache) { message.removeCallbacks(fermeture); message.postDelayed(fermeture, 6000); } }
+    private boolean occupe() { return !fermerCache || !cache || chromeConnection != null || Serie.actif || RedZone.actif || NbaNuit.actif || Bandeau.enSeance || modeEnCours.get() || connexionPC.get(); }
+    private void seFermer() {
+        if (occupe()) return;
+        try {
+            String l = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+            if (l != null && l.contains(getPackageName())) Pip.racine("cmd", "notification", "disallow_listener", getPackageName() + "/" + Ecoute.class.getName());
+        } catch (Exception e) { /* tant pis : il reviendra, sans mal */ }
+        android.os.SystemClock.sleep(500);
+        if (!occupe()) android.os.Process.killProcess(android.os.Process.myPid());
     }
     private void ouvrirPleinEcran(final String adresse) {
         if (chromeConnection != null) return;
@@ -422,6 +537,7 @@ public class Lanceur extends Activity {
                                     true, WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT))
                             .build(session);
                     twa.getIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    fermerCache = true;
                     twa.launchTrustedWebActivity(Lanceur.this);
                 } catch (ActivityNotFoundException e) {
                     chrome(adresse);
@@ -462,25 +578,10 @@ public class Lanceur extends Activity {
     }
 
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    private LinearLayout rangee(LinearLayout parent){
-        LinearLayout ligne=new LinearLayout(this); parent.addView(ligne); return ligne;
-    }
-    private void section(LinearLayout parent,String nom){
-        TextView titre=new TextView(this); titre.setText(nom); titre.setTextSize(21);
-        titre.setTextColor(Color.WHITE); titre.setPadding(dp(5),dp(7),0,dp(3)); parent.addView(titre);
-    }
-    private Button tuile(LinearLayout ligne,String nom,int couleur,View.OnClickListener action){
-        Button b=new Button(this); b.setText(nom); b.setAllCaps(false); b.setTextSize(17); b.setTextColor(Color.WHITE);
-        android.graphics.drawable.GradientDrawable fond=new android.graphics.drawable.GradientDrawable();
-        fond.setColor(couleur); fond.setCornerRadius(dp(12));
-        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x55ffffff),fond,null));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1); p.setMargins(dp(4),dp(3),dp(4),dp(3));
-        b.setMinHeight(dp(52)); ligne.addView(b,p); b.setOnClickListener(action); return b;
-    }
     private void video(String paquet,String nom){
         Intent i=getPackageManager().getLaunchIntentForPackage(paquet);
         if(i==null)i=getPackageManager().getLeanbackLaunchIntentForPackage(paquet);
-        if(i==null)message.setText(nom+" est introuvable."); else ouvrirVideo(i);
+        if(i==null)message.setText(nom+" est introuvable."); else ouvrirVideo(i,nom);
     }
     private static final java.util.concurrent.atomic.AtomicBoolean connexionPC=new java.util.concurrent.atomic.AtomicBoolean();
     private void streamer(){

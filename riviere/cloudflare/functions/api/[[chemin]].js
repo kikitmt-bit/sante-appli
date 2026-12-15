@@ -2,6 +2,8 @@
    Il tourne chez Cloudflare (Pages Functions, formule gratuite), sur la même adresse que le jeu, donc derrière la même porte (Access).
      GET  /api/moi          ce que la page reçoit au démarrage : lien de la montre, mètres par coup, dernières séances, records, couleurs du
                             dresseur, circuit du jour et son classement (comme l'appli Streamlit)
+     GET  /api/velo         (15/12) les sorties à vélo du joueur, pour l'accueil du Menu perso du vélo (logique.js : statsVelo) : jour par jour,
+                            et les dernières ; avec celles qui attendent encore d'être rangées
      POST /api/seance       une séance finie : déposée telle quelle dans la boîte du joueur (data/riviere/a_ranger/ de son dossier) ; le calcul
                             de la montre (montre.py, lancé toutes les quelques minutes) la range comme celles de l'appli (seances_rameur.ranger)
      POST /api/signalement  les défauts signalés (bouton ⚑) : data/riviere/signalements/ de son dossier
@@ -19,7 +21,7 @@
    « sante:<adresse> », comme app.py) s'il est inscrit (data/joueurs.json). Chacun ne lit et n'écrit que son dossier ; des autres, seulement
    leurs records et leur carte du dresseur (le classement du jour), comme dans l'appli. Jamais aucune donnée de santé.
    Secrets (posés par .github/workflows/pathetico.yml) : GITHUB_TOKEN (lecture et écriture du dépôt privé), PROPRIETAIRE_ID, FCM_COMPTE (facultatif). */
-import {donneesDuJoueur, envoiValide, signalementValide, KIKI} from "../../logique.js";
+import {donneesDuJoueur, envoiValide, signalementValide, statsVelo, KIKI} from "../../logique.js";
 
 const DEPOT = "kikitmt-bit/sante", BRANCHE = "data";
 const EQUIPE = "nameless-wood-938d.cloudflareaccess.com";                                   // la porte d'entrée (Zero Trust)
@@ -104,6 +106,12 @@ function github(env) {
       if (!r.ok) throw new Error("GitHub " + r.status);
       return r.json();
     },
+    async lister(p) {   // les fichiers d'un dossier (vide s'il n'existe pas)
+      const r = await fetch(url(p) + `?ref=${BRANCHE}`, {headers: {...entetes, accept: "application/vnd.github+json"}});
+      if (r.status === 404) return [];
+      if (!r.ok) throw new Error("GitHub " + r.status);
+      const l = await r.json(); return Array.isArray(l) ? l.filter(f => f.type === "file").map(f => f.name) : [];
+    },
     async creer(p, contenu, message) {   // un fichier neuf (jamais d'écrasement : un nom unique à chaque fois)
       const b = new TextEncoder().encode(contenu);
       let bin = ""; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000));
@@ -167,6 +175,14 @@ async function moi(qui, gh) {
   return {api: true, inscrit: true, ...donneesDuJoueur({joueur: qui.joueur, seances, autres, records, dresseur, lien: (lien || {}).lien, jour, recordsDeTous, dresseursDeTous})};
 }
 
+/* les sorties à vélo, celles qui viennent d'être déposées comprises (20 au plus : montre.py les range toutes les quelques minutes) */
+async function velo(qui, gh) {
+  const boite = `${qui.prefixe}data/riviere/a_ranger`;
+  const [autres, noms] = await Promise.all([gh.lire(qui.prefixe + FICHIERS.autres), gh.lister(boite).catch(() => [])]);
+  const deposees = await Promise.all(noms.slice(-20).map(n => gh.lire(`${boite}/${n}`).catch(() => null)));
+  return statsVelo([...((autres || {}).seances || []), ...deposees.flat().map(e => e && e.seance).filter(Boolean)]);
+}
+
 /* un fichier envoyé depuis la page /api/envoyer : le corps (du base64) passe tel quel vers GitHub, encadré par ce que le serveur choisit */
 async function envoyerFichier(request, env) {
   const taille = +request.headers.get("content-length") || 0;
@@ -205,6 +221,7 @@ export async function onRequest({request, env, params}) {
     }
     if (route === "moi" && request.method === "GET") return json(qui.inscrit ? await moi(qui, gh) : {api: true, inscrit: false});
     if (!qui.inscrit) return json({erreur: "Ton compte n'est pas encore inscrit à Poké Fit : relie d'abord ta montre dans l'appli."}, 403);
+    if (route === "velo" && request.method === "GET") return json(await velo(qui, gh));
     if (route === "seance" && request.method === "POST") {
       const corps = await request.text();
       if (corps.length > 900000) return json({erreur: "Séance trop grosse."}, 413);

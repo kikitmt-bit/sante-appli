@@ -20,15 +20,15 @@ import android.widget.Toast;
 
 /* (9/12, Kiki) Pédaler en regardant une série, sur n'importe quel lecteur (Stremio, Kodi, SmartTube, S0undTV…) : un fin bandeau en haut de
    l'écran (en bas, il y a les sous-titres), la page https://pathetico.pages.dev/serie/ (riviere/serie/index.html) en transparence, qui ne
-   prend aucun toucher. Pas de vitesses : l'effort (Tranquille, Normal, Costaud) est choisi au lancement dans le Menu perso, la page règle la
-   résistance toute seule par le câble. Un seul petit bouton « ■ » à droite du bandeau : il demande « Arrêter, garder la vidéo » ou « Arrêter et
+   prend aucun toucher. Pas de vitesses : toujours Normal au départ (15/12), + et − du guidon changent l'effort, la page règle la
+   résistance toute seule par le câble. Le nom du lecteur part avec la séance (« YouTube », « Twitch »…). Un seul petit bouton « ■ » à droite du bandeau : il demande « Arrêter, garder la vidéo » ou « Arrêter et
    revenir au menu » (15/12) ; la sortie part dans Pathetico (donc Poké Fit), le bandeau s'en va, et si la vidéo reste, un petit « ⌂ Menu »
    prend la place du ■ (RetourMenu.java) : jamais un lecteur sans sortie. La première fois, Cloudflare Access peut demander de se connecter : la fenêtre devient
    pleine et touchable le temps de la connexion (comme la Red Zone). Le Menu perso cache le bandeau quand il revient devant (la séance
    continue) ; une tuile vidéo le remontre. */
 public class Serie extends Service {
     static final String ADRESSE = "https://pathetico.pages.dev/serie/";
-    static final String ACTION = "action", CACHER = "cacher", MONTRER = "montrer", EFFORT = "effort";
+    static final String ACTION = "action", CACHER = "cacher", MONTRER = "montrer", EFFORT = "effort", LECTEUR = "lecteur";
     static final float HAUTEUR = .06f;   // la part de l'écran prise par le bandeau
     static volatile boolean actif;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -63,7 +63,7 @@ public class Serie extends Service {
         page.addJavascriptInterface(new Pont(), "Android");
         page.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView v, String url) {
-                android.webkit.CookieManager.getInstance().flush();   // la connexion d'Access, gardée pour la prochaine fois
+                android.webkit.CookieManager.getInstance().flush(); Reseau.garderPorte(Serie.this);   // la connexion d'Access, gardée pour la prochaine fois
                 String hote = url == null ? "" : String.valueOf(android.net.Uri.parse(url).getHost());
                 connexion(!(hote.equals("pathetico.pages.dev") || hote.equals("localhost") || hote.equals("127.0.0.1")));
             }
@@ -86,17 +86,22 @@ public class Serie extends Service {
 
     @Override public int onStartCommand(Intent i, int flags, int startId) {
         String a = i == null ? null : i.getStringExtra(ACTION);
-        if (CACHER.equals(a)) montrer(false);
+        String nom = i == null ? null : i.getStringExtra(LECTEUR);
+        if (CACHER.equals(a)) { montrer(false); sansPedaler(); }
         else if (MONTRER.equals(a)) montrer(true);
         if (page != null && page.getUrl() == null) {   // le premier lancement : la page, avec l'effort choisi
             String effort = i == null ? null : i.getStringExtra(EFFORT);
             String essai = i == null ? null : i.getStringExtra("adresse");   // essais : la page du PC
             String base = essai != null ? essai : ADRESSE;
-            page.loadUrl(base + (base.contains("?") ? "&" : "?") + "effort=" + (effort == null ? "normal" : effort));
-        }
+            page.loadUrl(base + (base.contains("?") ? "&" : "?") + "effort=" + (effort == null ? "normal" : effort) + (nom == null ? "" : "&lecteur=" + android.net.Uri.encode(nom)));
+        } else if (page != null && nom != null) page.evaluateJavascript("window.SERIE && SERIE.lecteur && SERIE.lecteur(" + org.json.JSONObject.quote(nom) + ")", null);
         return START_NOT_STICKY;
     }
 
+    /* (15/12) revenu au menu sans avoir pédalé : il regardait seulement. Le bandeau s'arrête sans rien enregistrer, sinon il bloquerait les jeux. */
+    private void sansPedaler() {
+        if (page != null) page.evaluateJavascript("typeof V === 'object' && V.lance === false", r -> { if ("true".equals(r) && cachee) { actif = false; stopSelf(); } });
+    }
     private int bande() { return Math.max(dp(30), Math.round(getResources().getDisplayMetrics().heightPixels * HAUTEUR)); }
     static int hauteurBouton(android.content.Context c) {
         android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
