@@ -570,6 +570,8 @@ details.regles{color:#484838 !important}
 .exo h3{margin:4px 0 0;font-size:24px;font-weight:400;color:#383828}
 .exo .nb-exo{font-size:40px;color:#C03028;line-height:1}.exo .nb-exo small{font-size:18px}
 .exo .d{font-size:15px;color:#686850;margin-bottom:8px}
+.speciale.mission .m-bas.large{flex-wrap:wrap;gap:6px}.speciale.mission .m-bas.large .m-pourquoi{flex:0 0 100%}.speciale.mission .m-bas.large .go-exo{flex:1 1 0;width:auto;min-width:0}.speciale.mission .m-bas.large [data-compte]{flex:2.2 1 0}
+.main-exo{margin:8px 0 3px;font-size:15px;color:#686850}
 .exo .annule-exo{margin:-4px 0 8px;padding:2px 4px;background:none;border:0;color:#686850;font:inherit;font-size:14px;line-height:1.05;text-decoration:underline;cursor:pointer}
 .exo .tag{position:absolute;top:-11px;left:50%;transform:translateX(-50%);z-index:1;white-space:nowrap;padding:0 7px;border:2px solid #484838;border-radius:6px 3px;background:#B05010;color:#F8F8E8;font-size:14px;line-height:15px}
 .exo .go-exo,.speciale .go-exo{margin-top:auto;width:100%;padding:7px 4px;border:3px solid #484838;border-radius:10px 5px;background:#D83830;color:#fff;text-shadow:1px 1px 0 #7A1712;font:inherit;font-size:19px;cursor:pointer;box-shadow:2px 2px 0 rgba(10,15,35,.45)}
@@ -3643,21 +3645,21 @@ function fiche(p) {
   const col = collection(), mes = col[p.num] || [], a = mes.length > 0, leg = LEG.has(p.num);
   const normal = mes.find(c => !c.shiny), shiny = mes.find(c => c.shiny);
   const lieux = LIEUX_DE[p.num] || [];
-  let vue = normal ? false : !!shiny;  // la forme montrée : le normal d'abord ; le shiny se choisit seulement si on a les deux
+  let vue = !!shiny;  // la forme montrée : le shiny d'abord (Kiki, 15/12) ; un bouton montre la version normale, même quand on l'a attrapé directement en shiny
   const f = P.createElement("div"); f.id = "pkm-fiche";
   f.innerHTML = `<div class="ombre"></div><div class="feuille"><div class="poignee"></div>
     <div class="tete">
       <img class="grande ${a ? "" : "non"}" src="${IMG.grand(p.num, a ? vue : false)}">
       <div><div class="no">N° ${N3(p.num)}${a ? ` · Génération ${genDe(p.num)}` : ""}${leg ? " · Légendaire" : ""}</div><h3>${a ? p.nom : "???"}</h3>
         <div>${typesHTML(p.types, "pkm-type")}</div><div class="sous"></div></div></div>
-    ${normal && shiny ? `<div class="onglets-f"><button data-s="0">Normal</button><button data-s="1">${ico("shiny", "p brille")} Shiny</button></div>` : ""}
+    ${shiny ? `<div class="onglets-f"><button data-s="1">${ico("shiny", "p brille")} Shiny</button><button data-s="0">Normal</button></div>` : ""}
     ${a ? `<div class="corps"></div><div class="desc"></div>`
       : `<div class="desc">Pas encore attrapé.${lieux.length ? ` On le croise par ici : ${lieux.join(", ")}.` : ""}</div>`}
     <button class="fermer">Fermer</button></div>`;
   P.body.appendChild(f); requestAnimationFrame(() => f.classList.add("vu"));
   const grande = f.querySelector(".grande");
   const peindre = () => { if (!a) return;
-    const c = vue ? shiny : normal, k = c.id.split("#")[1] || "", t = .85 + hasard(c, "taille") * .3;  // ±15 % autour de la taille du Pokédex
+    const c = vue ? shiny : normal || shiny, k = c.id.split("#")[1] || "", t = .85 + hasard(c, "taille") * .3;  // ±15 % autour de la taille du Pokédex
     const origine = c.ball === "evo" ? [ico("effort", "p"), "Évolution"] : k === "chen" ? [ico("poke", "p"), "Cadeau du Prof. Chen"] : k === "orme" ? [ico("poke", "p"), "Cadeau du Prof. Orme"] : champDe(c) ? [ico("honneur", "p"), `Confié par ${champDe(c).nom}`] : [ico(c.ball === "shiny" ? "sball" : c.ball, "p"), BALLS[c.ball] || "Poké Ball"];
     const note = t < .9 ? "Un tout petit spécimen !" : t > 1.1 ? "Un spécimen impressionnant !" : "";
     f.querySelector(".sous").textContent = D.categories[p.num] || "";
@@ -3666,7 +3668,7 @@ function fiche(p) {
       ${c.lieu ? `<div><small>Lieu</small><b>${c.lieu}</b></div>` : ""}
       <div><small>Nature</small><b>${NATURES[Math.floor(hasard(c, "nature") * 25)]}</b></div>
       <div><small>Taille</small><b>${nombreFr(D.tailles[c.num] * t)} m</b></div><div><small>Poids</small><b>${nombreFr(D.poids[c.num] * t * t)} kg</b></div>
-      ${note ? `<div class="note">${note}</div>` : ""}</div>`;
+      ${!vue && !normal ? `<div class="note">Le tien est directement shiny : voici à quoi ressemblent les autres.</div>` : note ? `<div class="note">${note}</div>` : ""}</div>`;
     f.querySelector(".desc").textContent = sansVeuve(D.descriptions[p.num] || "");
     grande.src = IMG.grand(p.num, vue);
     f.querySelectorAll(".onglets-f button").forEach(b => b.classList.toggle("on", +b.dataset.s === +vue));
@@ -3727,7 +3729,7 @@ function resteDefi() {
   return o.mode === "jour" ? `${o.texte.replace(/^Une /, "une ")}${ouB}` : `encore ${o.unite === "pas" ? fr(Math.max(o.cible - o.v, 0)) : Math.ceil(Math.max(o.cible - o.v, 0))} ${o.unite}${ouB}`;
 }
 // Les pompes, tractions et squats (la montre ne sait pas les compter) : un bouton, et chaque toucher part dans la liste partagée
-const GESTES = {pompes: {nom: "Pompes", pas: [5, 10]}, tractions: {nom: "Tractions", pas: [1, 5]}, squats: {nom: "Squats", pas: [10, 25]}, planche: {nom: "Planche", pas: []}};
+const GESTES = {pompes: {nom: "Pompes", pas: [1, 5, 10]}, tractions: {nom: "Tractions", pas: [1, 5]}, squats: {nom: "Squats", pas: [10, 25]}, planche: {nom: "Planche", pas: []}};
 function gestesAuj() {
   const debut = (TEST ? "test#" : D.prefixe) + "geste-", g = {pompes: 0, tractions: 0, squats: 0, planche: 0, danse: 0, series: 0}, touches = [], neuf = {};
   ouvertes.forEach(id => { if (!id.startsWith(debut)) return; const m = id.slice(debut.length).match(/^(pompes|tractions|squats|planche|danse)_(-?\d+)_(\d+)/); if (m) { g[m[1]] += +m[2]; if (+m[2] < 0 && !serveur.has(id)) neuf[m[1]] = (neuf[m[1]] || 0) + +m[2]; if (m[1] === "pompes") touches.push([+m[3], +m[2]]); } });
@@ -3742,7 +3744,7 @@ function gestesAuj() {
 }
 function blocGestes(types = ["pompes", "tractions", "squats", "planche"]) {
   const g = gestesAuj();
-  return `<div class="gestes">${types.map(t => `<div class="geste"><span class="nm">${GESTES[t].nom}${t === "tractions" ? "" : `<button class="lancer" data-compte="${t}">▶ Lancer</button>`}</span><b>${g[t]}</b>${t === "tractions" ? `
+  return `<div class="gestes">${types.map(t => `<div class="geste"><span class="nm">${GESTES[t].nom}${t === "tractions" ? "" : `<button class="lancer" data-compte="${t}">▶ Lancer</button>`}</span><b>${g[t]}</b>${A_LA_MAIN.includes(t) ? `
     <button data-g="${t}" data-n="${-GESTES[t].pas[0]}" ${g[t] < GESTES[t].pas[0] ? "disabled" : ""}>−${GESTES[t].pas[0]}</button>${GESTES[t].pas.map(n => `<button class="plus" data-g="${t}" data-n="${n}">+${n}</button>`).join("")}` : ""}</div>`).join("")}</div>`;
 }
 function apresGeste() {  // tout redessiner, le bonus ouvert le reste
@@ -3752,6 +3754,9 @@ function apresGeste() {  // tout redessiner, le bonus ouvert le reste
 }
 // La page Muscu (03/11, Kiki : pompes, tractions, squats et planche étaient cachés derrière une petite tuile) : un exercice, un toucher, le téléphone compte
 
+// à la main, avec des boutons +N : les tractions, et les pompes depuis le 15/12 (Kiki : le jeu tactile ne lui sert pas, il reste à côté)
+const A_LA_MAIN = ["pompes", "tractions"];
+const pompesMain = () => `<div class="main-exo">ou note-les à la main</div><div class="plus-moins">${GESTES.pompes.pas.map(n => `<button class="go-exo" data-g="pompes" data-n="${n}">+${n}</button>`).join("")}</div>`;
 const EXOS = [["pompes", "10 = 5 pts"], ["squats", "10 = 2,5 pts"], ["tractions", "2 = 3 pts"], ["planche", "10 s = 1 pt"]];
 // La récréation (Kiki, 06/11 : la danse au doigt n'est pas de la muscu, c'est un petit jeu) : en bas de Dresseur, après le classement
 function dessinerRecreation() {
@@ -3770,14 +3775,14 @@ function dessinerMuscu() {
   el.innerHTML = `${lienMuscu()}<div class="muscu-points"><div class="l1"><span>Pompes, squats, tractions, planche</span><b>${String(Math.round(points * 10) / 10).replace(".", ",")} / ${R.bonus_gestes_max}</b></div>
       <div class="bar"><i class="${points >= R.objectif_gestes ? "ok" : ""}" style="width:${points / R.bonus_gestes_max * 100}%"></i><u style="left:${R.objectif_gestes / R.bonus_gestes_max * 100}%"></u></div>
       <div class="obj-muscu">${points >= R.objectif_gestes ? `Objectif du jour atteint ✅ (${R.objectif_gestes} points) : aujourd'hui compte pour la Shiny Ball` : `<b>Objectif du jour : ${R.objectif_gestes} points</b> (le trait doré). Encore ${String(Math.round((R.objectif_gestes - points) * 10) / 10).replace(".", ",")} : ${Math.ceil((R.objectif_gestes - points) / R.bonus_pompe)} pompes, ${Math.ceil((R.objectif_gestes - points) / R.bonus_squat)} squats ou ${Math.ceil((R.objectif_gestes - points) / R.bonus_traction)} tractions`}</div>
-      <small>Ou ${fr(R.objectif_pas)} pas, ou ${R.objectif_zone} min de sport : un seul des trois suffit. Il monte quand tu le réussis souvent. La montre ne compte pas la muscu, le téléphone s'en charge.</small></div>
+      <small>Ou ${fr(R.objectif_pas)} pas, ou ${R.objectif_zone} min de sport : un seul des trois suffit. Il monte quand tu le réussis souvent. La montre ne compte pas la muscu : lance une série, ou note tes pompes à la main.</small></div>
     <div class="exos">${EXOS.filter(([t]) => t !== "tractions" || materielDe().includes("barre") || g.tractions || mis.geste === "tractions").map(([t, gain]) => { const M = ENTR[t], rec = (mem[t] || {}).record;
       const tag = t === "pompes" && duel ? "Arène" : t === pourMission && mis.ok !== true ? "Mission" : "";
       return `<div class="exo">${tag ? `<span class="tag">${tag}</span>` : ""}<img class="pk rogne" src="${IMG.mini(M.coach)}" alt=""><h3>${M.nom}</h3>
         <div class="nb-exo">${g[t]}${M.chrono ? "<small> s</small>" : ""}</div>
         <div class="d">aujourd'hui · ${gain}${rec ? `<br>record ${rec}${M.chrono ? " s" : ""}` : ""}</div>
-        ${t !== "tractions" && derniereSerie(t) ? `<button class="annule-exo" data-annule="${t}">Annuler ma dernière série (${derniereSerie(t).n}${M.chrono ? " s" : ""})</button>` : ""}
-        ${t === "tractions" ? `<div class="plus-moins"><button class="go-exo" data-g="${t}" data-n="-1" ${g[t] < 1 ? "disabled" : ""}>−1</button>${GESTES[t].pas.map(n => `<button class="go-exo" data-g="${t}" data-n="${n}">+${n}</button>`).join("")}</div>` : `<button class="go-exo" data-compte="${t}">▶ Lancer</button>`}</div>`; }).join("")}</div>
+        ${t !== "tractions" && derniereSerie(t) ? `<button class="annule-exo" data-annule="${t}">Annuler ${t === "pompes" ? "mon dernier ajout" : "ma dernière série"} (${derniereSerie(t).n}${M.chrono ? " s" : ""})</button>` : ""}
+        ${t === "tractions" ? `<div class="plus-moins"><button class="go-exo" data-g="${t}" data-n="-1" ${g[t] < 1 ? "disabled" : ""}>−1</button>${GESTES[t].pas.map(n => `<button class="go-exo" data-g="${t}" data-n="${n}">+${n}</button>`).join("")}</div>` : `<button class="go-exo" data-compte="${t}">▶ Lancer</button>${t === "pompes" ? pompesMain() : ""}`}</div>`; }).join("")}</div>
     ${carteRameur(mis) ? `<div class="muscu-points" style="margin-top:16px"><div class="l1"><span>Machines</span></div><small>Une machine compte comme une vraie séance de sport, à partir de 10 min : hors de la barre du haut, sans plafond.</small></div><div class="exos" style="margin-top:0">${carteRameur(mis)}</div>` : ""}`;
   brancherGestes(el); rognerImages(el);
   el.querySelectorAll("[data-rameur]").forEach(b => b.onclick = () => ecranRameur());
@@ -3832,6 +3837,7 @@ function annulerSerie(type) {
 function brancherGestes(racine) {
   racine.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { vibre(12); ton(1250, 0, .04, {type: "square", vol: .03});
     memoriser(`${TEST ? "test#" : D.prefixe}geste-${b.dataset.g}_${b.dataset.n}_${Date.now()}`);
+    const mem = lireEntr(), moi = mem[b.dataset.g]; if (moi && moi.avant) { delete moi.avant; garderEntr(mem); }  // annuler cet ajout ne doit pas effacer le record de la série d'avant
     apresGeste();
   });
   racine.querySelectorAll("[data-compte]").forEach(b => b.onclick = () => entrainement(b.dataset.compte));
@@ -3850,10 +3856,11 @@ function prochainsObjectifs() {
   if (suivant && !(d && d.arrive) && !(d && d.lieu === V.ici + 1)) liste.push({rang: suivant.dist - V.pos, ic: ico("carte"), t: suivant.nom.replace(" (retour)", ""), v: `encore ${fr(route(suivant.dist - V.pos))} pts de route`, va: "voyage"});
   const nb = Object.keys(collection()).length, rg = rangDex(nb);
   if (rg.suivant) liste.push({rang: rg.reste * 100, ic: ico("radar"), t: `Rang ${rg.suivant}`, v: `encore ${rg.reste} espèce${rg.reste > 1 ? "s" : ""}`, va: "dex"});
-  (V.sanctuaires || []).forEach(x => { if (x.fait) return;
+  const plusPres = sanctOuverts()[0];  // un seul sanctuaire ouvert ici, le plus avancé (15/12, Kiki : deux lignes « Sanctuaire » pareilles)
+  (V.sanctuaires || []).forEach(x => { if (x.fait || (x.atteint && x !== plusPres)) return;
     const r = x.cible - x.valeur, dist = LIEUX[x.lieu].dist - V.pos;
-    liste.push(x.atteint ? {rang: r * 100, ic: ico("master"), t: "Sanctuaire", v: `encore ${r} jour${r > 1 ? "s" : ""} d'exploit`, va: "speciales"}
-      : {rang: dist + 400, ic: ico("master"), t: "Un sanctuaire", v: `encore ${fr(route(dist))} pts de route`, va: "voyage"}); });
+    liste.push(x.atteint ? {rang: r * 100, ic: ico("master"), t: `Légendaire · ${nomSanct(x)}`, v: `encore ${r} jour${r > 1 ? "s" : ""} à Hyper Ball`, va: "speciales"}
+      : {rang: dist + 400, ic: ico("master"), t: `Sanctuaire · ${nomSanct(x)}`, v: `encore ${fr(route(dist))} pts de route`, va: "voyage"}); });
   if (J.serie >= R.master_jours / 2) { const r = R.master_jours - J.serie; liste.push({rang: r * 100, ic: ico("sball"), t: "Shiny Ball", v: `encore ${r} jour${r > 1 ? "s" : ""} d'objectif`, va: "speciales"}); }
   // le champion est toujours là s'il existe (l'évolution reste une surprise) ; le reste complète, du plus proche au plus lointain
   liste.sort((a, b) => a.rang - b.rang);
@@ -3996,7 +4003,7 @@ function dessinerSpeciales() {
     {cle: "shiny", ic: ico("sball"), nom: "Shiny Ball", val: `${J.serie} / ${R.master_jours} jours`, p: pct(J.serie, R.master_jours), detail: carteShiny},
     {cle: "nuit", ic: ico("nuit"), nom: "Bonne nuit", val: `${J.sommeil ? h(J.sommeil) : "—"} / ${h(R.nuit)}`, p: pct(J.sommeil, R.nuit), detail: carteNuit},
     D.pesees && (balanceDe() !== "aucune" || D.pesees.nb) ? {cle: "pesee", ic: ico("masse"), nom: "Pesée", val: `${D.pesees.nb} / ${D.pesees.cible} cette semaine`, p: pct(D.pesees.nb, D.pesees.cible), detail: cartePesee()} : null,
-    ...(V.sanctuaires || []).filter(x => x.atteint && !x.fait).map((x, i) => ({cle: "sanct" + i, ic: ico("master"), nom: "Sanctuaire", val: `${x.valeur} / ${x.cible} jours`, p: pct(x.valeur, x.cible), detail: carteSanctuaire(x)})),
+    ...sanctOuverts().map((x, i) => ({cle: "sanct" + i, ic: ico("master"), nom: `Légendaire · ${nomSanct(x)}`, val: `${x.valeur} / ${x.cible} jours à Hyper Ball`, p: pct(x.valeur, x.cible), detail: carteSanctuaire(x)})),
     G.chasse && G.chasse.actif ? {cle: "chasse", ic: ico("radar"), nom: "Chasse aux shiny", val: `${Math.round(G.chasse.chance * 100)} %`, p: G.chasse.chance * 100, detail: carteChasse()} : null,
   ].filter(Boolean);
   const rel = G.relance, carteRelance = rel && !rel.fait ? `<div class="speciale mission">
@@ -4117,10 +4124,10 @@ function carteMission(gris = false, champ = "", cadenas = "") {
   if (m.num && !gris) {
     const g = gestesAuj()[types] || 0;
     const action = ok || !types ? "" : types === "tractions" ? `<div class="plus-moins"><button class="go-exo" data-g="tractions" data-n="-1" ${g < 1 ? "disabled" : ""}>−1</button>${GESTES.tractions.pas.map(n => `<button class="go-exo" data-g="tractions" data-n="${n}">+${n}</button>`).join("")}</div>`
-      : `<button class="go-exo" data-compte="${types}">▶ Lancer</button>`;
+      : `<button class="go-exo" data-compte="${types}">▶ Lancer</button>${types === "pompes" ? GESTES.pompes.pas.map(n => `<button class="go-exo" data-g="pompes" data-n="${n}">+${n}</button>`).join("") : ""}`;
     return `<div class="speciale mission vive ${ok ? "ok" : ""}">${ok ? '<span class="tampon">✅</span>' : ""}<img class="m-pk rogne" src="${IMG.mini(m.num)}" alt="">
       <div class="m-corps"><div class="m-haut"><span>Mission du jour</span><b>${ok ? "Réussie : " : ""}+${m.bonus} pts</b></div><div class="m-titre">${m.titre}</div><div class="gain">${m.texte}</div>
-        <div class="ligne"><span>${m.unite === "pas" ? fr(val) : val} ${u(val)}</span><span>${m.unite === "pas" ? fr(m.seuil) : m.seuil}</span></div>${j}</div><div class="m-bas"><div class="m-pourquoi">${m.raison}</div>${action}</div></div>`;
+        <div class="ligne"><span>${m.unite === "pas" ? fr(val) : val} ${u(val)}</span><span>${m.unite === "pas" ? fr(m.seuil) : m.seuil}</span></div>${j}</div><div class="m-bas ${types === "pompes" && !ok ? "large" : ""}"><div class="m-pourquoi">${m.raison}</div>${action}</div></div>`;
   }
   return `<div class="speciale mission ${ok ? "ok" : ""} ${gris ? "grise" : ""}">${ok ? '<span class="tampon">✅</span>' : ""}
     ${m.num ? `<img class="m-pk" src="${IMG.mini(m.num)}" alt="">` : ""}<div class="tete">${ico("radar")}Mission du jour</div>
@@ -4154,14 +4161,19 @@ function carteChasse() {
     <div class="ligne"><span>${c.garantie <= 1 ? "Shiny garanti à la prochaine ball !" : `Shiny garanti dans ${c.garantie} balls au plus`}</span></div>
     <div class="jauge"><div style="width:${Math.min(pct, 100)}%;background:linear-gradient(90deg,#FFCB05,#E8382F)"></div></div></div>`;
 }
-// Les sanctuaires : un légendaire au bout d'un petit défi qui ne bloque jamais
+// Les sanctuaires : un légendaire au bout de 5 jours à Hyper Ball (region.py), qui ne bloque jamais. Refait le 15/12 (Kiki : « même moi, je ne comprends pas
+// comment ça marche ») : le lieu dans le nom, et la règle en toutes lettres. Un même jour compte pour tous les sanctuaires ouverts.
+const nomSanct = s => s.nom.replace(" et Centrale", "").replace(" (retour)", "");
+const sanctOuverts = () => (V.sanctuaires || []).filter(x => x.atteint && !x.fait).sort((a, b) => (a.cible - a.valeur) - (b.cible - b.valeur));
 function carteSanctuaire(s) {
-  const p = PAR_NUM[s.num], deja = !!collection()[s.num];
+  const p = PAR_NUM[s.num], deja = !!collection()[s.num], plusieurs = sanctOuverts().length > 1;
   return `<div class="speciale sanct"><img class="silhouette ${deja ? "vue" : ""}" src="${IMG.mini(s.num, false)}" alt="">
-      <div class="tete">${ico("master")}Sanctuaire</div>
-      <div class="gain">${s.nom.replace(" et Centrale", "")} · ${deja ? `Tu as déjà ${p.nom} : une Shiny Ball t'y attend` : "Un légendaire t'y attend"}. Rien ne presse : ça ne bloque jamais ton voyage.</div>
-      <div class="ligne"><span>${s.valeur} / ${s.cible} jours d'exploit</span></div>
-      <div class="jauge"><div class="${s.valeur >= s.cible ? "ok" : ""}" style="width:${Math.min(s.valeur / s.cible * 100, 100)}%"></div></div></div>`;
+      <div class="tete">${ico("master")}Sanctuaire · ${nomSanct(s)}</div>
+      <div class="gain">${deja ? `Tu as déjà ${p.nom} : une <b>Shiny Ball</b> t'attend ici.` : "Un <b>Pokémon légendaire</b> se cache ici, dans une Master Ball."}</div>
+      <div class="ligne"><span>Jours à Hyper Ball</span><span>${s.valeur} / ${s.cible}</span></div>
+      <div class="jauge"><div class="${s.valeur >= s.cible ? "ok" : ""}" style="width:${Math.min(s.valeur / s.cible * 100, 100)}%"></div></div>
+      <div class="gain" style="margin-top:6px"><b>Un jour compte si tu gagnes l'Hyper Ball</b> : ${fr(R.exploit_pas)} pas, ${R.exploit_zone} min de sport, une séance de ${R.exploit_seance} min ou ${R.velo_exploit} min de vélo.
+        Pas besoin que les jours se suivent${plusieurs ? ", et un même jour compte pour tous tes sanctuaires ouverts" : ""}.</div></div>`;
 }
 // 3. Le défi de l'arène où l'on est arrivé, cumulé depuis l'arrivée (ou son plan B)
 // Ce que bloque le champion, dit en grand (Kiki, 13/11 : à l'arène d'Ondine, rien ne le montrait)
@@ -4272,7 +4284,7 @@ function dessinerDex() {
     const mes = col[p.num], c0 = COUL[p.types[0]], c1 = COUL[p.types[1] || p.types[0]], s = mes.some(c => c.shiny);
     return `<div class="p ${s ? "brillant" : ""} ${LEG.has(p.num) ? "leg" : ""}" data-n="${p.num}" style="--c0:${c0};--c1:${c1};animation-delay:${Math.min(i, 24) * 22}ms">
       ${s ? `<span class="sh">${ico("shiny", "p brille")}</span>` : ""}<span class="no">${N3(p.num)}</span>
-      <img class="rogne" src="${IMG.mini(p.num, s && !mes.some(c => !c.shiny))}" loading="lazy">
+      <img class="rogne" src="${IMG.mini(p.num, s)}" loading="lazy">
       <div class="nm">${p.nom}</div><div class="tys">${p.types.map(icoType).join("")}</div></div>`;
   }).join("");
   document.querySelectorAll("#grille .p").forEach(e => e.onclick = () => fiche(PAR_NUM[e.dataset.n]));
@@ -4918,7 +4930,7 @@ function infosLieu(k) {
   return `<div class="infos-lieu"><div class="nom">${ico("carte")} ${l.nom}<small>${ici ? "" : passe ? "déjà traversé" :
       `dans ${fr(l.dist - V.pos)} pts`}</small></div>
     ${(() => { const sa = (V.sanctuaires || []).find(x => x.lieu === k); if (!sa) return "";
-      return `<div class="petit" style="margin-top:3px">${ico("master", "p")} ${sa.fait ? "Sanctuaire visité." : sa.atteint ? "Un sanctuaire est ouvert ici : regarde tes objectifs du jour." : "Un sanctuaire se cache ici."}</div>`; })()}
+      return `<div class="petit" style="margin-top:3px">${ico("master", "p")} ${sa.fait ? "Sanctuaire visité." : sa.atteint ? `Un légendaire se cache ici : encore ${sa.cible - sa.valeur} jour${sa.cible - sa.valeur > 1 ? "s" : ""} à Hyper Ball.` : "Un sanctuaire : il s'ouvrira quand tu arriveras ici."}</div>`; })()}
     <div class="petit gris" style="margin-top:3px">${!l.pokemon.length ? "Pas de Pokémon sauvage ici : ton aventure commence sur la Route 1." : pris === l.pokemon.length ? "★ Lieu complété : tous ses Pokémon sont à toi !"
       : `Pokémon du coin : ${pris} / ${l.pokemon.length} attrapés${l.pokemon.some(n => RARES.has(n)) ? ` · ${ico("rare", "p")} = rare` : ""}`}</div>
     <div class="coin">${l.pokemon.map(n => `<span class="pk"><img class="rogne ${col[n] ? "" : "non"}" data-n="${n}" src="${IMG.mini(n, false)}" loading="lazy"
@@ -5252,7 +5264,7 @@ function dessinerRegles() {
     <li>${ico("effort", "p")} <b>Ton starter</b> : il gagne un niveau tous les ${(G.starter || {}).pts_niveau || 195} points d'effort et évolue en grandissant. Ses évolutions ne sortent jamais d'une ball : c'est ton sport qui les fait naître.</li>
     <li>${ico("shiny", "p brille")} <b>Shiny Ball</b> : ${R.master_jours} jours sur les ${R.master_fenetre} derniers avec ton objectif (${fr(R.objectif_pas)} pas, ${R.objectif_zone} min de sport, ou ${R.objectif_gestes} points de muscu, soit ${R.objectif_gestes * 2} pompes) = un shiny garanti.
       Un jour raté ne remet rien à zéro : il sort du compte ${R.master_fenetre} jours plus tard.</li>
-    <li>${ico("master", "p")} <b>Légendaires</b> : ${selon("Artikodin, Électhor et Sulfura", "Raikou, Entei, Suicune et Lugia", "Regirock, Regice, Registeel, Latias, Latios, Kyogre, Groudon et Deoxys")} dans leurs sanctuaires sur la route (5 jours d'exploit, jamais bloquant), ${selon("Mewtwo à la Ligue, Mew quand tu as les 146 autres. Et une toute petite chance de croiser un oiseau plus tôt", "Ho-Oh à la Ligue, Celebi quand tu as les 94 autres. Et une toute petite chance d'en croiser un plus tôt", "Rayquaza à la Ligue, Jirachi quand tu as tous les autres. Et une toute petite chance d'en croiser un plus tôt")}, dans n'importe quelle ball.</li>
+    <li>${ico("master", "p")} <b>Légendaires</b> : ${selon("Artikodin, Électhor et Sulfura", "Raikou, Entei, Suicune et Lugia", "Regirock, Regice, Registeel, Latias, Latios, Kyogre, Groudon et Deoxys")} dans leurs sanctuaires sur la route (arrive au lieu, puis gagne l'Hyper Ball 5 jours, pas forcément de suite ; ça ne bloque jamais ton voyage), ${selon("Mewtwo à la Ligue, Mew quand tu as les 146 autres. Et une toute petite chance de croiser un oiseau plus tôt", "Ho-Oh à la Ligue, Celebi quand tu as les 94 autres. Et une toute petite chance d'en croiser un plus tôt", "Rayquaza à la Ligue, Jirachi quand tu as tous les autres. Et une toute petite chance d'en croiser un plus tôt")}, dans n'importe quelle ball.</li>
     <li>${ico("nuit", "p")} Une nuit de ${R.nuit / 60} h ne donne pas de ball, mais rend les shiny 1,5 fois plus fréquents ce jour-là.</li>
     <li>${ico("carte", "p")} <b>Voyage dans ${REG.nom}</b> : les mêmes points te font avancer tout seul sur la carte, dans l'ordre des jeux, de ${LIEUX[0].nom}
       au ${LIEUX[LIEUX.length - 1].nom} (de 2 à 4 mois selon ton rythme). Rien à choisir : bouge, tu avances.</li>
@@ -5262,7 +5274,7 @@ function dessinerRegles() {
     ${EN_JOHTO ? `<li>${ico("carte", "p")} <b>Le jour et la nuit</b> : à ${REG.nom}, certains Pokémon sortent plutôt tôt ou tard. 2 000 pas le matin ou après 20 h les rendent trois fois plus fréquents ce jour-là.</li>` : ""}
     ${RI === 2 ? `<li>${ico("carte", "p")} <b>La vraie météo</b> : à Hoenn, le temps qu'il fait chez toi compte. Un jour de pluie, les Pokémon Eau sortent trois fois plus souvent ; un jour de grand soleil, les Pokémon Feu et Plante. Le téléphone regarde le ciel une fois par jour (avec ta permission ; ta position reste sur le téléphone).</li>` : ""}
     <li>${ico(IMG.badge(selon(1, 9, 17)), "p")} <b>Arènes</b> : chaque champion a son exploit, faisable vite (et une autre voie s'il faut du matériel). Sinon, le champion te laisse passer après quelques jours à 2 000 pas, et un exploit compte double. Réussir son vrai défi avant qu'il te laisse passer rapporte une Super Ball en plus. La Ligue : 5 épreuves, dans l'ordre que tu veux.</li>
-    <li>💪 <b>Pompes, tractions, squats et planche</b> : la montre ne les compte pas : lance une série depuis l'onglet Muscu, le téléphone compte pour toi. Ils donnent des points d'effort ; pompes et tractions ouvrent aussi une voie chez certains champions.</li>
+    <li>💪 <b>Pompes, tractions, squats et planche</b> : la montre ne les compte pas : lance une série depuis l'onglet Muscu, le téléphone compte pour toi (pompes et tractions se notent aussi à la main). Ils donnent des points d'effort ; pompes et tractions ouvrent aussi une voie chez certains champions.</li>
     <li>${ico("ligue", "p")} <b>Après la Ligue</b> : tes dernières Poké Balls servent à compléter ton Pokédex, puis à chercher des shiny.</li>
     <li>${ico("masse", "p")} <b>Pesée</b> : +${D.pesees ? D.pesees.bonus : 10} points d'effort par pesée du matin (avant ${D.pesees ? D.pesees.avant : 12} h), une par jour.
       L'idéal : chaque matin, dans les mêmes conditions. Le poids bouge d'un ou deux kilos d'un jour à l'autre : avec une pesée par jour, la moyenne de la semaine montre la vraie tendance.</li>

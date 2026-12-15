@@ -10,6 +10,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import bilan  # noqa: E402
 import chiffres  # noqa: E402
+import hoenn  # noqa: E402
 import johto  # noqa: E402
 import kanto  # noqa: E402
 import missions  # noqa: E402
@@ -415,6 +416,7 @@ class PreludeEtFilet(unittest.TestCase):
     def test_les_tailles_des_regions(self):
         self.assertEqual(kanto.REGION.dist[-1], 2000)
         self.assertEqual(johto.REGION.dist[-1], 2500)
+        self.assertEqual(hoenn.REGION.dist[-1], 3000)
         self.assertEqual(len(kanto.REGION.especes), 74)
         self.assertEqual(len(johto.REGION.especes), 113)
 

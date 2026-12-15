@@ -8,7 +8,7 @@ import seances_rameur as sr
 
 class VeloSport(unittest.TestCase):
     def test_minutes_aux_watts(self):
-        s = {"machine": "velo", "par_min": {"w": [80, 119, 120, 150, 200, 0, None]}}
+        s = {"machine": "velo", "par_min": {"w": [80, 114, 115, 150, 200, 0, None]}}
         self.assertEqual(sr.minutes_sport(s), 3)
 
     def test_sans_watts_rien(self):
@@ -19,7 +19,7 @@ class VeloSport(unittest.TestCase):
 
     def test_jamais_moins_que_le_coeur(self):
         jour = dt.date(2026, 12, 10)
-        # 46 min de vélo, 5 min de cœur haut pendant la séance, 12 min à 120 W ou plus : 12
+        # 46 min de vélo, 5 min de cœur haut pendant la séance, 12 min à 115 W ou plus : 12
         s = missions.avec_coeur({"zone_sport": 5, "rame_sport": 12, "rame_duree": 46}, {}, jour)
         self.assertEqual(s["zone_sport"], 12)
         # peu de watts, mais un cœur haut : le cœur garde ses minutes

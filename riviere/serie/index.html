@@ -80,7 +80,7 @@ const barres = f => clamp(Math.round(1 + (f - .65) / .125), 1, 5);   // 65 % = 1
 /* ================= le vélo : le câble de l'écran du vélo (comme la Red Zone et Pathetico, riviere/jeu/cable.js) ================= */
 const tableNiveau = n => .040 + .00482 * n;   // watts = table(niveau) × cadence^1,75 (mesuré au banc d'essai)
 const MASSE = 85, force = v => MASSE * 9.81 * .005 + .5 * 1.2 * .32 * v * v;   // un vélo de route sur le plat
-const V = {s: 0, v: 0, pw: 0, cadL: 0, t: 0, actif: 0, cadSomme: 0, coeur: 0, debut: null, dernier: null, toursFin: 0, lance: false};
+const V = {s: 0, v: 0, pw: 0, cadL: 0, t: 0, actif: 0, wat: [], cadSomme: 0, coeur: 0, debut: null, dernier: null, toursFin: 0, lance: false};
 const CABLE = {es: null, vu: 0, tours: null, tTour: 0, periode: null, arret: true, cad: 0, pilote: false, seance: false, niveau: 1, accepte: null, enCours: false, prochain: 0, dernier: -1e9, hist: []};
 let FAUX = DEMO || PARAMS.has("faux") ? +(PARAMS.get("faux") || 80) : 0;
 function cadence() {
@@ -142,7 +142,7 @@ function velo(dt) {
   // la vitesse : la puissance contre l'air et le roulement, sur le plat ; à l'arrêt de pédalage, ça ralentit franchement (un vélo d'appartement)
   V.v = clamp(V.v + ((pedale ? V.pw / Math.max(V.v, 1.5) : -20) - force(V.v)) / MASSE * dt, 0, 22);
   V.s += V.v * dt;
-  if (V.lance) { V.t += dt; if (pedale) { V.actif += dt; V.cadSomme += cad * dt; V.dernier = Date.now(); } }
+  if (V.lance) { V.t += dt; if (pedale) { const k = Math.floor(V.actif / 60); while (V.wat.length <= k) V.wat.push(0); V.wat[k] += watts * dt; V.actif += dt; V.cadSomme += cad * dt; V.dernier = Date.now(); } }
   if (pedale) envoyerNiveau(BASE * facteur(minutes()), clamp(V.cadL, 55, 95));
   if (FAUX) V.toursFin += cad / 60 * dt;
 }
@@ -178,6 +178,7 @@ function seance() {
   const duree = Math.round(V.actif), fin = Math.max(V.dernier || V.debut, V.debut + duree * 1000);
   return {seance: {id: "serie-" + V.debut.toString(36), version: 1, machine: "velo", source: "capteur", debut: dateLocale(V.debut), fin: dateLocale(fin),
     duree_s: duree, actif_s: duree, coups: Math.round(V.toursFin), cadence: V.actif ? Math.round(V.cadSomme / V.actif * 10) / 10 : 0,
+    par_min: {w: V.wat.map(x => Math.round(x / 60))},   // (15/12) tes watts de chaque minute pédalée : ils font compter la sortie comme du sport
     capteur: V.coeur > 0 ? {coeur_moyen: V.coeur} : {}, estime: {distance: Math.round(V.s)}, saisi: {}, jeu: {mode: "serie", effort: EFFORT, dist: Math.round(V.s), tours: 0}}};
 }
 setInterval(() => { const s = seance(); if (s && !DEMO) ecrire("serie_encours", s); }, 10000);   // une copie, si l'écran s'éteint en route

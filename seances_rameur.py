@@ -76,9 +76,9 @@ def texte_details(s):
 # pas de coups qui disent l'effort aussi bien.
 CADENCE_SPORT = 20
 # Le vélo aussi (Kiki, 9/12) : sur un vélo d'appartement le cœur monte moins (46 min le 8/12, 5 min à 132 bpm ou plus). Chaque minute à
-# WATTS_SPORT watts de moyenne ou plus (par_min.w, envoyé par Pathetico, la Red Zone et le résumé NBA) = une minute de sport. Réglé sur sa séance
-# du 8/12 : ~100 W au rythme tranquille, 150 à 200 W quand le cœur passait 132. Une séance sans watts par minute ne compte que par le cœur.
-WATTS_SPORT = 120
+# WATTS_SPORT watts de moyenne ou plus (par_min.w, envoyé par Pathetico, Bulle, la Red Zone, le résumé NBA et Vélo + série) = une minute de sport. Réglé sur sa séance
+# du 8/12 : ~100 W au rythme tranquille, 150 à 200 W quand le cœur passait 132. Une séance sans watts par minute ne compte que par le cœur. 120 W jusqu'au 15/12, 115 depuis (Kiki : jamais sous 110).
+WATTS_SPORT = 115
 
 
 def minutes_sport(s):
