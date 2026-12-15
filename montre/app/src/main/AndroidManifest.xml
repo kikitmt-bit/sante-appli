@@ -28,8 +28,6 @@
     <uses-permission android:name="android.permission.BODY_SENSORS" />
     <!-- (14/12) le cœur à vélo, réveillé par le jeu sans écran allumé (CoeurVelo.kt ; donné une fois par adb) -->
     <uses-permission android:name="android.permission.BODY_SENSORS_BACKGROUND" />
-    <!-- Débogage via Wi-Fi rallumé avec le Wi-Fi (droit donné une fois par adb, voir DebogageWifi.kt) -->
-    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <queries>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
@@ -70,30 +68,14 @@
             android:exported="true"
             android:taskAffinity="" />
 
-        <!-- Les tuiles (glisser à côté du cadran) -->
+        <!-- La page Poké Fit (glisser à côté du cadran) -->
         <service
-            android:name=".TuilePokemon"
+            android:name=".TuilePokeFit"
             android:exported="true"
-            android:label="Pokémon"
+            android:label="Poké Fit"
             android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
             <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
-            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tuile_pokemon" />
-        </service>
-        <service
-            android:name=".TuileSante"
-            android:exported="true"
-            android:label="Santé du jour"
-            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
-            <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
-            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tuile_sante" />
-        </service>
-        <service
-            android:name=".TuileClaude"
-            android:exported="true"
-            android:label="Claude"
-            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
-            <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
-            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tuile_claude" />
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tuile_pokefit" />
         </service>
 
         <!-- Allume le micro de la dictée de Gboard pour l'écran Claude (Paramètres → Accessibilité) -->
@@ -221,10 +203,6 @@
             android:exported="true"
             android:permission="com.google.android.wearable.healthservices.permission.PASSIVE_DATA_BINDING" />
 
-        <receiver
-            android:name=".WifiArrive"
-            android:exported="false" />
-
         <!-- Rappel programmé par Claude (« rappelle-moi dans 5 minutes de… ») -->
         <receiver
             android:name=".Rappel"
@@ -253,7 +231,7 @@
                 android:value="LONG_TEXT" />
             <meta-data
                 android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
-                android:value="600" />
+                android:value="1800" />
         </service>
 
         <!-- La barre d'effort et le nombre de Poké Balls, pour n'importe quel cadran -->
@@ -271,7 +249,7 @@
                 android:value="RANGED_VALUE,SHORT_TEXT" />
             <meta-data
                 android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
-                android:value="600" />
+                android:value="0" />
         </service>
     </application>
 </manifest>

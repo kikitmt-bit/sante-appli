@@ -307,7 +307,7 @@ class BallView(ctx: Context, private val fini: () -> Unit) : View(ctx) {
         ecrire(c, "/ ${e.taille} points", cx, cy + S * 0.13f, S * 0.05f, false, 170)
         ecrire(c, "Prochaine Poké Ball : encore", cx, cy + S * 0.22f, S * 0.042f, false, 190)
         val pas = fr.format(Math.ceil(reste.toDouble()).toInt() * 100)
-        ecrire(c, "$pas pas ou ${Math.ceil(reste / 2.0).toInt()} min en zone", cx, cy + S * 0.28f, S * 0.045f, true, 230, S * 0.78f)
+        ecrire(c, "$pas pas ou ${Math.ceil(reste / 5.0).toInt()} min de sport", cx, cy + S * 0.28f, S * 0.045f, true, 230, S * 0.78f)
         ecrire(c, if (e.derniere != null) "Touche la ball : revoir ta dernière capture" else "Aucune Poké Ball à ouvrir",
                cx, cy - S * 0.13f, S * 0.04f, false, 160, S * 0.72f)
     }

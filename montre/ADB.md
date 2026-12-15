@@ -91,3 +91,13 @@ Paramètres → Gestes (ou Boutons) → appui long : choisir « Assistant numér
 
 Pour remettre l'Assistant de Google : `cmd role add-role-holder android.app.role.ASSISTANT <le nom noté plus haut>`
 (souvent `com.google.android.googlequicksearchbox`).
+
+## Batterie (15/12) : ce qui a été réglé, et comment revenir en arrière
+| Réglage | Commande faite | Revenir |
+|---|---|---|
+| Écran éteint au repos (plus d'heure permanente) | `settings put global ambient_enabled 0` | `… ambient_enabled 1` |
+| L'écran s'allume en levant le poignet | `settings put global ambient_tilt_to_wake 1` | `… ambient_tilt_to_wake 0` |
+| NFC coupé (Wallet déjà désactivé) | `svc nfc disable` | `svc nfc enable` |
+| Maps désactivé | `pm disable-user --user 0 com.google.android.apps.maps` | `pm enable com.google.android.apps.maps` |
+| Île-de-France Mobilités désinstallée | `pm uninstall com.applidium.vianavigo` | Play Store de la montre |
+| Page Poké Fit à côté du cadran | `am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation add-tile --ecn component fr.kiki.pokemontre/fr.kiki.pokemontre.TuilePokeFit` | `operation remove-tile` |

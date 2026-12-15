@@ -14,8 +14,8 @@ android {
         applicationId = "fr.kiki.pokemontre"
         minSdk = 27
         targetSdk = 34
-        versionCode = 19
-        versionName = "19.0"
+        versionCode = 20
+        versionName = "20.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

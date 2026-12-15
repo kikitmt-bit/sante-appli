@@ -622,6 +622,12 @@ nouveauté par région, ~2 ans) : `FEUILLE_DE_ROUTE.md`, à lire avant de touche
     data en lecture seule). Tout part dans `&x=` (JSON) de `?quoi=claude` (`enPlus` dans sante.gs). Essais sans parler :
     `run-as fr.kiki.pokemontre` écrit `files/essai.txt` (« A: » = compte A ; « continuer: … » ; « annuler »), puis
     ouvrir `ClaudeActivity`.
+  - **v31 (15/12, Kiki : « le critère principal, c'est que la batterie dure »)** : récolte toutes les heures et rien de 1 h à 7 h (avant : 15 min, plus
+    une demande réseau à chaque mise à jour du cadran) ; barre du cadran mise à jour au plus toutes les 5 min et seulement si le chiffre change ;
+    case du bas toutes les 30 min, un message s'efface par sa durée de validité ; voix de Claude chargée à l'ouverture de l'écran seulement, rendue
+    3 min après ; `DebogageWifi` et les tuiles Pokémon, Santé, Claude retirés. **Une seule tuile, `TuilePokeFit`** (pas, vélo, sport, balls ou
+    barre, voyage ; relue seulement quand on arrive dessus, `onTileEnterEvent`) : Poké Fit reste sur le côté, **le cadran d'accueil doit être
+    sobre, sans DA Poké Fit** (Kiki). Réglages de la montre et retours arrière : `montre/ADB.md`.
   - **v17 (31/10, choix de Kiki) : bascule de compte automatique**, plus de bouton « Demander au compte A » : les questions
     partent au **dernier compte qui a répondu** (`compte_defaut`, B au départ) ; si aucune routine ne prend la question en
     50 s (presque toujours la limite d'utilisation), la montre la renvoie toute seule à l'autre compte (une seule fois),

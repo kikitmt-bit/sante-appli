@@ -11,6 +11,7 @@ class OuvrirActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.decorView.postDelayed({ window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }, 120_000)  // oublié ouvert : l'écran s'éteint
         vue = BallView(this) { finish() }
         setContentView(vue)
         val e = Donnees.lire(this)

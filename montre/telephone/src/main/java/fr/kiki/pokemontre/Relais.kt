@@ -28,18 +28,22 @@ import java.util.concurrent.TimeUnit
  */
 class Relais : NotificationListenerService() {
 
+    private val envoyes = HashSet<String>()
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (!utile(sbn)) return
         val e = sbn.notification.extras
         val titre = e.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val texte = (e.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.trim().orEmpty()
         if (titre.isEmpty() && texte.isEmpty()) return
+        envoyes += sbn.key
         envoyer("/notif", JSONObject().put("cle", sbn.key).put("titre", titre.take(120)).put("texte", texte.take(300))
             .put("appli", sbn.packageName).put("quand", sbn.postTime))
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        envoyer("/notif/efface", JSONObject().put("cle", sbn.key))
+        // seulement les messages que la montre a reçus : les autres la réveillaient pour rien (15/12)
+        if (envoyes.remove(sbn.key)) envoyer("/notif/efface", JSONObject().put("cle", sbn.key))
     }
 
     private fun utile(sbn: StatusBarNotification): Boolean {

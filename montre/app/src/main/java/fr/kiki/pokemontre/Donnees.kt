@@ -38,6 +38,8 @@ object Donnees {
         val especes: Int, val totalEspeces: Int, val dernieres: List<Ball>,
         val coeur: JSONObject? = null,
         val pronos: List<Long>? = null,  // coups d'envoi (ms) des matchs NFL de la semaine pas encore pronostiqués
+        val velo: Int = 0, val objVelo: Int = 30,  // minutes de vélo du jour
+        val voyage: String? = null,  // « Oliville · 5 badges »
     )
 
     /** La santé du jour d'après le site (les pas, étages, distance et calories en direct viennent de la montre). */
@@ -116,6 +118,9 @@ object Donnees {
                 especes = j.optJSONObject("pokedex")?.optInt("especes") ?: 0,
                 totalEspeces = j.optJSONObject("pokedex")?.optInt("total", 151) ?: 151,
                 coeur = j.optJSONObject("coeur"),
+                velo = auj.optInt("velo"),
+                objVelo = j.optJSONObject("objectifs")?.optJSONObject("regles")?.optInt("velo_objectif", 30) ?: 30,
+                voyage = j.optJSONObject("voyage")?.let { v -> v.optInt("badges").let { b -> v.optString("lieu") + " · $b badge" + if (b > 1) "s" else "" } },
                 pronos = j.optJSONObject("pronos")?.optJSONArray("manque")?.let { a ->
                     (0 until a.length()).mapNotNull { i -> try { java.time.Instant.parse(a.getString(i).replace("Z", ":00Z")).toEpochMilli() } catch (x: Exception) { null } } },
                 dernieres = j.optJSONObject("pokedex")?.optJSONArray("dernieres")?.let { a ->

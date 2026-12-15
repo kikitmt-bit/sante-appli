@@ -16,9 +16,6 @@ import androidx.wear.watchface.complications.data.SmallImageType
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Complication « Barre d'effort Pokémon » : jauge = points sur 100 avant la prochaine Poké Ball, texte = nombre de
@@ -30,22 +27,16 @@ class BarreComplication : SuspendingComplicationDataSourceService() {
     override fun getPreviewData(type: ComplicationType): ComplicationData? = donnees(this, type, 63f, 100, 2)
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
-        var e = Donnees.lire(this)
-        // Données de plus de 10 min : on essaie de les rafraîchir (8 s au plus, sinon on garde les anciennes)
-        if (e == null || System.currentTimeMillis() - e.recu > 10 * 60_000) {
-            withTimeoutOrNull(8000) { withContext(Dispatchers.IO) { Donnees.telecharger(this@BarreComplication) } }
-            e = Donnees.lire(this) ?: e
-        }
+        val e = Donnees.lire(this)  // jamais de réseau ici : la récolte (App.kt) met à jour toutes les heures
         val pts = e?.let { Direct.points(this, it) } ?: 0f  // avec les pas et étages en direct de la montre
         return donnees(this, request.complicationType, pts, e?.taille ?: 100, e?.balls?.size ?: 0, e?.balls?.firstOrNull()?.ball)
     }
 
     companion object {
+        /** La barre seule. La case du bas et la page Poké Fit se mettent à jour d'elles-mêmes. */
         fun rafraichir(ctx: Context) {
             ComplicationDataSourceUpdateRequester.create(ctx, ComponentName(ctx, BarreComplication::class.java))
                 .requestUpdateAll()
-            BasComplication.rafraichir(ctx)
-            Tuiles.rafraichir(ctx)
         }
 
         private fun texte(t: String) = PlainComplicationText.Builder(t).build()

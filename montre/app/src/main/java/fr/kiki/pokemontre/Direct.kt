@@ -56,9 +56,11 @@ object Direct {
         metres?.let { e.putFloat("metres", it.toFloat()) }
         kcal?.let { e.putFloat("kcal", it.toFloat()) }
         e.apply()
-        // La complication suit (au plus une fois par minute)
-        if (System.currentTimeMillis() - p.getLong("maj_compl", 0) > 60_000) {
-            p.edit().putLong("maj_compl", System.currentTimeMillis()).apply()
+        // La barre du cadran suit : au plus toutes les 5 min, et seulement si le chiffre affiché change
+        if (System.currentTimeMillis() - p.getLong("maj_compl", 0) > 5 * 60_000) {
+            val pts = Donnees.lire(ctx)?.let { points(ctx, it).toInt() } ?: return
+            if (pts == p.getInt("pts_affiches", -1)) return
+            p.edit().putLong("maj_compl", System.currentTimeMillis()).putInt("pts_affiches", pts).apply()
             BarreComplication.rafraichir(ctx)
         }
     }
@@ -101,6 +103,6 @@ class Passif : PassiveListenerService() {
 /** Après un redémarrage de la montre : se réinscrire. */
 class Demarrage : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) { Direct.demarrer(ctx); DebogageWifi.inscrire(ctx) }
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) Direct.demarrer(ctx)
     }
 }

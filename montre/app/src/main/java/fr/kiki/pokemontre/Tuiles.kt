@@ -3,132 +3,108 @@ package fr.kiki.pokemontre
 import android.content.Context
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders.argb
-import androidx.wear.protolayout.DeviceParametersBuilders.DeviceParameters
+import androidx.wear.protolayout.DimensionBuilders.dp
 import androidx.wear.protolayout.DimensionBuilders.expand
-import androidx.wear.protolayout.LayoutElementBuilders
+import androidx.wear.protolayout.DimensionBuilders.sp
+import androidx.wear.protolayout.DimensionBuilders.wrap
+import androidx.wear.protolayout.LayoutElementBuilders.Box
+import androidx.wear.protolayout.LayoutElementBuilders.Column
+import androidx.wear.protolayout.LayoutElementBuilders.FontStyle
+import androidx.wear.protolayout.LayoutElementBuilders.HORIZONTAL_ALIGN_START
+import androidx.wear.protolayout.LayoutElementBuilders.Image
+import androidx.wear.protolayout.LayoutElementBuilders.LayoutElement
+import androidx.wear.protolayout.LayoutElementBuilders.Row
+import androidx.wear.protolayout.LayoutElementBuilders.Spacer
+import androidx.wear.protolayout.LayoutElementBuilders.Text
+import androidx.wear.protolayout.LayoutElementBuilders.VERTICAL_ALIGN_CENTER
 import androidx.wear.protolayout.ModifiersBuilders
 import androidx.wear.protolayout.ResourceBuilders
 import androidx.wear.protolayout.TimelineBuilders
-import androidx.wear.protolayout.material.Chip
-import androidx.wear.protolayout.material.ChipColors
-import androidx.wear.protolayout.material.CircularProgressIndicator
-import androidx.wear.protolayout.material.ProgressIndicatorColors
-import androidx.wear.protolayout.material.Text
-import androidx.wear.protolayout.material.Typography
-import androidx.wear.protolayout.material.layouts.EdgeContentLayout
-import androidx.wear.protolayout.material.layouts.PrimaryLayout
+import androidx.wear.tiles.EventBuilders
 import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import java.time.LocalDate
+import kotlin.math.max
 
 /**
- * Les tuiles (les écrans qu'on fait défiler en glissant à côté du cadran) : Pokémon, Santé du jour, Claude.
- * Un essai, à changer au besoin. Rafraîchies avec les complications (Tuiles.rafraichir) et toutes les 15 min.
+ * La page Poké Fit, à côté du cadran (15/12, Kiki : le jeu sur le côté, le cadran sobre) : pas, vélo et sport du jour avec leur objectif,
+ * Poké Balls à ouvrir (ou la barre d'effort), voyage. Elle ne coûte rien tant qu'on ne la regarde pas : aucune mise à jour d'elle-même,
+ * tout se relit quand on arrive dessus (onTileEnterEvent).
  */
-object Tuiles {
-    const val ORANGE = 0xFFD97757.toInt()
-    const val JAUNE = 0xFFFFCB05.toInt()
-    const val GRIS = 0xFF9AA7C2.toInt()
-    const val BLANC = 0xFFFFFFFF.toInt()
-    const val FOND = 0xFF1C2740.toInt()
+class TuilePokeFit : TileService() {
+    private val blanc = 0xFFF2F2F2.toInt()
+    private val gris = 0xFF9A9A9A.toInt()
+    private val fond = 0xFF2E2E2E.toInt()
+    private val jaune = 0xFFFFCB05.toInt()
 
-    fun rafraichir(ctx: Context) {
-        val u = TileService.getUpdater(ctx)
-        for (c in listOf(TuilePokemon::class.java, TuileSante::class.java, TuileClaude::class.java)) try { u.requestUpdate(c) } catch (e: Exception) { }
+    @Deprecated("remplacé par onRecentInteractionEventsAsync dans tiles 1.5")
+    override fun onTileEnterEvent(requestParams: EventBuilders.TileEnterEvent) {
+        val ctx = applicationContext
+        Thread {
+            redessiner(ctx)  // tout de suite : les pas en direct
+            if (System.currentTimeMillis() - (Donnees.lire(ctx)?.recu ?: 0) > 5 * 60_000 && Donnees.telecharger(ctx)) {
+                redessiner(ctx)
+                BarreComplication.rafraichir(ctx)
+            }
+        }.start()
     }
 
-    fun ouvrir(ctx: Context, activite: Class<*>, id: String) = ModifiersBuilders.Clickable.Builder().setId(id)
-        .setOnClick(ActionBuilders.LaunchAction.Builder().setAndroidActivity(
-            ActionBuilders.AndroidActivity.Builder().setPackageName(ctx.packageName).setClassName(activite.name).build()).build())
-        .build()
+    private fun redessiner(ctx: Context) = try { getUpdater(ctx).requestUpdate(TuilePokeFit::class.java) } catch (e: Exception) { }
 
-    fun texte(ctx: Context, s: String, typo: Int, couleur: Int, lignes: Int = 1) =
-        Text.Builder(ctx, s).setTypography(typo).setColor(argb(couleur)).setMaxLines(lignes).build()
-
-    /** Toute la tuile se touche. */
-    fun cliquable(contenu: LayoutElementBuilders.LayoutElement, clic: ModifiersBuilders.Clickable) =
-        LayoutElementBuilders.Box.Builder().setWidth(expand()).setHeight(expand()).addContent(contenu)
+    override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
+        val e = Donnees.lire(this)
+        val o = e?.objectifs
+        val duJour = e?.jour == LocalDate.now().toString()  // sinon les chiffres du site sont ceux d'hier
+        val pas = max(Direct.lire(this)?.pas?.toInt() ?: 0, if (duJour) e!!.pas else 0)
+        val balls = e?.balls?.size ?: 0
+        val c = Column.Builder().setWidth(expand())
+            .addContent(texte("Poké Fit", 13f, jaune)).addContent(vide(5f))
+            .addContent(ligne("Pas", pas, o?.objPas ?: 5000, "", 0xFF6FB7FF.toInt(), 130f)).addContent(vide(5f))
+            .addContent(ligne("Vélo", if (duJour) e!!.velo else 0, e?.objVelo ?: 30, " min", 0xFFFFB84D.toInt(), 146f)).addContent(vide(5f))
+            .addContent(ligne("Sport", if (duJour) e!!.zone else 0, o?.objZone ?: 10, " min", 0xFF5FD38A.toInt(), 146f)).addContent(vide(8f))
+            .addContent(Row.Builder().setVerticalAlignment(VERTICAL_ALIGN_CENTER)
+                .addContent(Image.Builder().setResourceId("ball").setWidth(dp(26f)).setHeight(dp(26f)).build())
+                .addContent(Spacer.Builder().setWidth(dp(6f)).build())
+                .addContent(if (balls > 0) texte("$balls à ouvrir", 16f, jaune)
+                            else texte("${e?.let { Direct.points(this, it).coerceAtMost(it.taille.toFloat()).toInt() } ?: 0} / ${e?.taille ?: 100}", 16f, blanc))
+                .build())
+        e?.voyage?.let { c.addContent(vide(4f)).addContent(texte(it, 12f, gris)) }
+        val ecran = if (balls > 0) OuvrirActivity::class.java else PokemonActivity::class.java
+        val clic = ModifiersBuilders.Clickable.Builder().setId("ouvrir").setOnClick(ActionBuilders.LaunchAction.Builder().setAndroidActivity(
+            ActionBuilders.AndroidActivity.Builder().setPackageName(packageName).setClassName(ecran.name).build()).build()).build()
+        val tout = Box.Builder().setWidth(expand()).setHeight(expand()).addContent(c.build())
             .setModifiers(ModifiersBuilders.Modifiers.Builder().setClickable(clic).build()).build()
-
-    fun tuile(contenu: LayoutElementBuilders.LayoutElement): ListenableFuture<TileBuilders.Tile> = Futures.immediateFuture(
-        TileBuilders.Tile.Builder().setResourcesVersion("1").setFreshnessIntervalMillis(15 * 60_000L)
-            .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(contenu)).build())
-
-    fun ressources(): ListenableFuture<ResourceBuilders.Resources> =
-        Futures.immediateFuture(ResourceBuilders.Resources.Builder().setVersion("1").build())
-
-    fun colonne(vararg e: LayoutElementBuilders.LayoutElement) =
-        LayoutElementBuilders.Column.Builder().apply { e.forEach { addContent(it) } }.build()
-}
-
-/** Pokémon : la barre en anneau (avec les pas en direct), ou les Poké Balls à ouvrir. */
-class TuilePokemon : TileService() {
-    override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
-        val dp: DeviceParameters = requestParams.deviceConfiguration
-        val e = Donnees.lire(this)
-        val pts = e?.let { Direct.points(this, it) } ?: 0f
-        val taille = e?.taille ?: 100
-        val n = e?.balls?.size ?: 0
-        val (pas, zone, _) = e?.let { Jeu.resteBarre(it.copy(points = pts)) } ?: Triple(0, 0, 0)
-        val contenu = EdgeContentLayout.Builder(dp)
-            .setEdgeContent(CircularProgressIndicator.Builder().setProgress((pts / taille).coerceIn(0f, 1f))
-                .setCircularProgressIndicatorColors(ProgressIndicatorColors(Tuiles.JAUNE, Tuiles.FOND)).build())
-            .setPrimaryLabelTextContent(Tuiles.texte(this, "Pokémon", Typography.TYPOGRAPHY_CAPTION1, Tuiles.GRIS))
-            .setContent(Tuiles.texte(this, if (n > 0) "×$n" else "${minOf(pts, taille.toFloat()).toInt()}%",
-                Typography.TYPOGRAPHY_DISPLAY1, if (n > 0) Tuiles.JAUNE else Tuiles.BLANC))
-            .setSecondaryLabelTextContent(Tuiles.texte(this,
-                if (n > 0) "Poké Ball${if (n > 1) "s" else ""} à ouvrir" else "encore ${Jeu.nombre(pas)} pas · $zone min",
-                Typography.TYPOGRAPHY_CAPTION2, Tuiles.GRIS, 2))
-            .build()
-        val clic = if (n > 0) Tuiles.ouvrir(this, OuvrirActivity::class.java, "ouvrir") else Tuiles.ouvrir(this, PokemonActivity::class.java, "pokemon")
-        return Tuiles.tuile(Tuiles.cliquable(contenu, clic))
+        return Futures.immediateFuture(TileBuilders.Tile.Builder().setResourcesVersion("1")
+            .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(tout)).build())
     }
 
-    override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest) = Tuiles.ressources()
-}
+    override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> =
+        Futures.immediateFuture(ResourceBuilders.Resources.Builder().setVersion("1").addIdToImageMapping("ball",
+            ResourceBuilders.ImageResource.Builder().setAndroidResourceByResId(
+                ResourceBuilders.AndroidImageResourceByResId.Builder().setResourceId(R.drawable.ball_tuile).build()).build()).build())
 
-/** Santé du jour : pas et distance en direct, minutes en zone, FC au repos, nuit. */
-class TuileSante : TileService() {
-    override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
-        val dp = requestParams.deviceConfiguration
-        val e = Donnees.lire(this)
-        val d = Direct.lire(this)
-        val s = e?.sante
-        val pas = maxOf(d?.pas?.toInt() ?: 0, s?.pas ?: 0)
-        val km = d?.metres?.takeIf { it > 0 }?.div(1000) ?: s?.km
-        val nuit = e?.nuit?.let { Jeu.duree(it.duree) } ?: "—"
-        val contenu = PrimaryLayout.Builder(dp)
-            .setPrimaryLabelTextContent(Tuiles.texte(this, "Aujourd'hui", Typography.TYPOGRAPHY_CAPTION1, Tuiles.GRIS))
-            .setContent(Tuiles.colonne(
-                Tuiles.texte(this, "${Jeu.nombre(pas)} pas", Typography.TYPOGRAPHY_TITLE2, 0xFF7FD4FF.toInt()),
-                Tuiles.texte(this, (km?.let { "%.1f km".format(it).replace('.', ',') + " · " } ?: "") + "${s?.zone ?: 0} min en zone",
-                    Typography.TYPOGRAPHY_BODY2, Tuiles.BLANC),
-                Tuiles.texte(this, "♥ repos ${s?.fcRepos ?: "—"} · ☾ $nuit", Typography.TYPOGRAPHY_BODY2, 0xFFFF8A8F.toInt()),
-            ))
-            .build()
-        return Tuiles.tuile(Tuiles.cliquable(contenu, Tuiles.ouvrir(this, SanteActivity::class.java, "sante")))
+    private fun vide(h: Float) = Spacer.Builder().setHeight(dp(h)).build()
+
+    private fun texte(s: String, taille: Float, couleur: Int) = Text.Builder().setText(s).setMaxLines(1)
+        .setFontStyle(FontStyle.Builder().setSize(sp(taille)).setColor(argb(couleur)).build()).build()
+
+    private fun trait(l: Float, couleur: Int) = Box.Builder().setWidth(dp(l)).setHeight(dp(4f)).setModifiers(ModifiersBuilders.Modifiers.Builder()
+        .setBackground(ModifiersBuilders.Background.Builder().setColor(argb(couleur))
+            .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(2f)).build()).build()).build()).build()
+
+    /** « Pas   3 200 / 5 000 » au-dessus de sa barre ; objectif atteint : le chiffre prend la couleur de la barre. */
+    private fun ligne(nom: String, n: Int, objectif: Int, unite: String, couleur: Int, l: Float): LayoutElement {
+        val fait = n >= objectif
+        val part = (n.toFloat() / objectif).coerceIn(0f, 1f) * l
+        val barre = Box.Builder().setWidth(dp(l)).setHeight(wrap()).setHorizontalAlignment(HORIZONTAL_ALIGN_START).addContent(trait(l, fond))
+        if (part >= 4f) barre.addContent(trait(part, couleur))
+        return Column.Builder()
+            .addContent(Row.Builder().setWidth(dp(l))
+                .addContent(texte(nom, 14f, gris)).addContent(Spacer.Builder().setWidth(expand()).build())
+                .addContent(texte("${Jeu.nombre(n)} / ${Jeu.nombre(objectif)}$unite", 14f, if (fait) couleur else blanc)).build())
+            .addContent(vide(2f)).addContent(barre.build()).build()
     }
-
-    override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest) = Tuiles.ressources()
-}
-
-/** Claude : un bouton pour poser une question (le micro écoute tout de suite), et la dernière réponse. */
-class TuileClaude : TileService() {
-    override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
-        val dp = requestParams.deviceConfiguration
-        val derniere = Claude.historique(this).firstOrNull()
-        val clic = Tuiles.ouvrir(this, ClaudeActivity::class.java, "claude")
-        val contenu = PrimaryLayout.Builder(dp)
-            .setPrimaryLabelTextContent(Tuiles.texte(this, "✳ Claude", Typography.TYPOGRAPHY_CAPTION1, Tuiles.ORANGE))
-            .setContent(Tuiles.texte(this, derniere?.optString("court") ?: "Pose une question, je réponds en 30 s.",
-                Typography.TYPOGRAPHY_BODY2, if (derniere != null) Tuiles.GRIS else Tuiles.BLANC, 3))
-            .setPrimaryChipContent(Chip.Builder(this, clic, dp).setPrimaryLabelContent("🎤  Demander")
-                .setChipColors(ChipColors(Tuiles.ORANGE, Tuiles.BLANC)).build())
-            .build()
-        return Tuiles.tuile(contenu)
-    }
-
-    override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest) = Tuiles.ressources()
 }

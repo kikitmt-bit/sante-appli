@@ -248,7 +248,7 @@ class PokemonView(act: Activity) : PagesView(act, 3) {
         } else {
             val reste = (e.taille - pts).coerceAtLeast(0f)
             texte(c, "encore ${Jeu.nombre(Math.ceil(reste.toDouble()).toInt() * 100)} pas", cx, S * 0.7f, S * 0.048f, 0xFFDDDDDD.toInt(), centre = true)
-            texte(c, "ou ${Math.ceil(reste / 2.0).toInt()} min en zone · ${Math.ceil(reste.toDouble()).toInt()} min de sport",
+            texte(c, "ou ${Math.ceil(reste / 5.0).toInt()} min de sport",
                   cx, S * 0.76f, S * 0.038f, gris, centre = true, largeurMax = S * 0.7f)
         }
         if (bonus >= 0.5f) texte(c, "dont +${bonus.toInt()} en direct", cx, S * 0.815f, S * 0.034f, 0xFF7FD4FF.toInt(), centre = true)
@@ -272,7 +272,7 @@ class PokemonView(act: Activity) : PagesView(act, 3) {
         // Hyper Ball : un des trois (le plus avancé)
         val meilleur = listOf(
             pas.toFloat() / o.exploitPas to "${Jeu.nombre(pas)}/${Jeu.nombre(o.exploitPas)} pas",
-            o.zone.toFloat() / o.exploitZone to "${o.zone}/${o.exploitZone} min zone",
+            o.zone.toFloat() / o.exploitZone to "${o.zone}/${o.exploitZone} min sport",
             o.seance.toFloat() / o.exploitSeance to "séance ${o.seance}/${o.exploitSeance} min",
         ).maxBy { it.first }
         texte(c, "Hyper${if (o.hyperOk) " ✓" else ""}", g, y, fs, 0xFFFFE27A.toInt(), true)
@@ -346,7 +346,7 @@ class SanteView(act: Activity) : PagesView(act, 2) {
         val dr = width / 2f + S * 0.19f
         val pas = maxOf(d?.pas?.toInt() ?: 0, s?.pas ?: 0)
         chiffre(c, Jeu.nombre(pas), "pas / ${Jeu.nombre(o?.objPas ?: 5000)}", g, S * 0.33f, 0xFF7FD4FF.toInt())
-        chiffre(c, "${s?.zone ?: 0}", "min en zone / ${o?.objZone ?: 15}", dr, S * 0.33f, 0xFFFF9E5A.toInt())
+        chiffre(c, "${s?.zone ?: 0}", "min de sport / ${o?.objZone ?: 15}", dr, S * 0.33f, 0xFFFF9E5A.toInt())
         val km = d?.metres?.takeIf { it > 0 }?.div(1000) ?: s?.km
         val kcal = d?.kcal?.takeIf { it > 0 }?.toInt() ?: s?.kcal
         chiffre(c, km?.let { "%.1f km".format(it).replace('.', ',') } ?: "—", "distance", g, S * 0.53f, 0xFFDDDDDD.toInt(), false)

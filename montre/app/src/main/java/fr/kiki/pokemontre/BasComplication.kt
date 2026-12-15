@@ -19,6 +19,7 @@ import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.LongTextComplicationData
 import androidx.wear.watchface.complications.data.NoDataComplicationData
 import androidx.wear.watchface.complications.data.PlainComplicationText
+import androidx.wear.watchface.complications.data.TimeRange
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
@@ -64,7 +65,8 @@ class BasComplication : SuspendingComplicationDataSourceService() {
         }
         // 4. Le dernier message
         Notifs.derniere(this)?.let { (titre, texte) ->
-            return message("💬 " + titre.ifEmpty { texte }, if (titre.isEmpty()) "" else texte, Intent(this, OuvrirNotif::class.java), 5)
+            return message("💬 " + titre.ifEmpty { texte }, if (titre.isEmpty()) "" else texte, Intent(this, OuvrirNotif::class.java), 5,
+                Notifs.prefs(this).getLong("quand", 0) + 30 * 60_000)
         }
         if (e != null && Jeu.matin(e)) {
             val (titre, detail) = Jeu.ligneNuit(e)
@@ -74,10 +76,11 @@ class BasComplication : SuspendingComplicationDataSourceService() {
         return NoDataComplicationData()  // rien d'utile : la case reste vide (choix de Kiki)
     }
 
-    private fun message(titre: String, detail: String, intent: Intent, code: Int): ComplicationData =
+    private fun message(titre: String, detail: String, intent: Intent, code: Int, jusqua: Long? = null): ComplicationData =
         LongTextComplicationData.Builder(texte(titre), texte("$titre. $detail"))
             .setTitle(texte(detail.ifEmpty { " " }))
             .setTapAction(PendingIntent.getActivity(this, code, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .apply { jusqua?.let { setValidTimeRange(TimeRange.before(Instant.ofEpochMilli(it))) } }  // le message part tout seul
             .build()
 
     companion object {

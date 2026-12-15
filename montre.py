@@ -63,7 +63,7 @@ def contenu(lire, maintenant):
         "v": 1, "maj": maintenant.isoformat(timespec="minutes"), "jour": str(aujourd),
         "barre": {"points": round(etat["barre"], 1), "taille": pokemon.REGLAGES["barre"],
                   "origine": f"{ic_nom[0]} {ic_nom[1]}"},
-        "aujourdhui": {"pas": round(m["pas"]), "zone": round(m["zone"]), "etages": round(m["etages"]),
+        "aujourdhui": {"pas": round(m["pas"]), "zone": round(m["zone"]), "etages": round(m["etages"]), "velo": round(m["velo"]),
                        "sport": round(m["sport"]), "serie": etat["serie"]},
         "balls": [une(c) for c in a_ouvrir],
         "derniere": une(derniere[0]) if derniere else None,
@@ -72,7 +72,7 @@ def contenu(lire, maintenant):
                       "super": gagnee("super"), "hyper": gagnee("hyper"), "shiny": round(etat["shiny_bonus"], 2),
                       # serie = jours avec l'objectif sur les 30 derniers ; la montre affiche « série 18/25 »
                       "regles": {k: R[k] for k in ("objectif_pas", "objectif_zone", "exploit_pas", "exploit_zone",
-                                                   "exploit_seance", "nuit", "pas_offerts", "zone_points")}
+                                                   "exploit_seance", "nuit", "pas_offerts", "zone_points", "velo_objectif")}
                                 | {"serie_legendaire": R["master_jours"], "objectif_pas": etat["objectifs"]["pas"]}},
         "nuit": {"duree": round(m["sommeil"]), "coucher": hm(s.get("coucher")), "lever": hm(s.get("lever")),
                  "phases": {k: nombre(s.get(k)) for k in ("profond", "leger", "paradoxal", "eveil")}}
