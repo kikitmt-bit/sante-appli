@@ -216,7 +216,9 @@ public class Lanceur extends Activity {
        Spotify, Kodi, SmartTube, Stremio, S0undTV, Moonlight, Chrome et iConsole+ ne sont jamais touchés. */
     static final String[] COUPEES = {"com.android.vending", "com.google.android.setupwizard", "com.google.android.partnersetup", "com.android.browser",
         "com.netflix.mediaclient", "com.twitter.android", "com.kinomap.training.embedded", "com.boqun.appstore",
-        "com.google.android.youtube", "com.instagram.android", "com.facebook.katana", "com.amazon.avod.thirdpartyclient"};
+        "com.google.android.youtube", "com.instagram.android", "com.facebook.katana", "com.amazon.avod.thirdpartyclient",
+        // (15/12) clavier Google (le vélo tape avec celui d'Android), voix de synthèse, bien-être numérique, restauration : jamais utilisés ici
+        "com.google.android.inputmethod.latin", "com.google.android.tts", "com.google.android.apps.wellbeing", "com.google.android.apps.restore"};
     private static final java.util.concurrent.atomic.AtomicBoolean modeEnCours = new java.util.concurrent.atomic.AtomicBoolean();
 
     @Override protected void onResume() {

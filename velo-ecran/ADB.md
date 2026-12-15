@@ -67,6 +67,13 @@ c'est le rapport du vélo (temps jusqu'au menu, mémoire du jeu) sur les prochai
 Attention : « Menu d'origine » laisse iConsole+ ouvert, qui peut prendre le port du câble ; en revenant au Menu perso pour jouer, le
 fermer s'il gêne (`am force-stop com.iconsole.tft`).
 
+**15/12 (Kiki), quatre de plus dans `COUPEES`** : clavier Google (`com.google.android.inputmethod.latin` ; le clavier réglé par défaut est
+celui d'Android, `com.android.inputmethod.latin`, à ne jamais couper : essayé dans la recherche de SmartTube), voix de synthèse
+(`com.google.android.tts`), bien-être numérique, restauration Google : ~200 Mo au repos, en arrière-plan seulement (pas d'images par
+seconde à attendre : ~1 Go disponible au repos, rien tué par manque de mémoire en 26 h). Les services Google (320 Mo) : ne pas couper.
+Remplacées par les nôtres, pas coupées : BQ Cast (le Menu perso porte son nom) et Kinomap (notre ancien essai porte son nom ; le vrai
+est dans `/sdcard/Download/kinomap.zip` du vélo).
+
 ## La vidéo en petite fenêtre pendant Pathetico (7/12, Kiki)
 
 - En course, bouton **📺 Vidéo** (seulement avec le Menu perso, `menuPersoVelo` de `riviere/jeu/menu.js`) : YouTube (= SmartTube,
