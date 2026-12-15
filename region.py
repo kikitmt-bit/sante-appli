@@ -9,6 +9,8 @@ les points gagnés ne font pas avancer la carte. Un badge = une Hyper Ball du ty
 se débloquent sur la route : un petit défi qui ne bloque jamais.
 
 Tout est rejoué depuis le premier jour du jeu avec les vraies données (comme les balls) : rien n'est enregistré."""
+import datetime as dt
+
 from pokedex import POKEMON
 
 _NUM = {p["nom"]: n for n, p in POKEMON.items()}
@@ -36,13 +38,15 @@ def voie(defi, cible, texte):
     return {"defi": defi, "cible": cible, "texte": texte}
 
 
-def arene(champion, type_, badge, image, voies, plan_b_, epreuves=None, pokemon=None):
+def arene(champion, type_, badge, image, voies, plan_b_, epreuves=None, pokemon=None, regle=None, fenetre=None):
     """voies : une seule suffit. epreuves (la Ligue) : [(adversaire, voies)], toutes à réussir, dans l'ordre qu'on veut. pokemon = le Pokémon du
-    champion (Kiki, 05/11) : il le confie avec le badge, et il ne sort jamais d'une ball ordinaire de la région."""
+    champion (Kiki, 05/11) : il le confie avec le badge, et il ne sort jamais d'une ball ordinaire de la région.
+    Depuis Hoenn (Kiki, 15/12 : 7 champions sur 14 battus sans réussir leur défi), epreuves sert aussi aux champions ordinaires : deux manches, une par
+    Pokémon. regle = la règle propre au champion, dite en toutes lettres ; fenetre = toutes ses manches dans ce nombre de jours de suite (1 = le même jour)."""
     ep = [{"qui": q, "voies": v} for q, v in epreuves] if epreuves else [{"qui": None, "voies": voies}]
     return {"champion": champion, "type": type_, "badge": badge, "image": image, "epreuves": ep,
             "texte": " ou ".join(o["texte"] for o in voies) if voies else f"{len(ep)} épreuves",
-            "b": dict(zip(("defi", "cible", "texte"), plan_b_)), "pokemon": numeros(pokemon)[0] if pokemon else None}
+            "b": dict(zip(("defi", "cible", "texte"), plan_b_)), "pokemon": numeros(pokemon)[0] if pokemon else None, "regle": regle, "fenetre": fenetre}
 
 
 DEFIS = {  # défi -> (valeur d'une journée, unité, « somme » = cumulé depuis l'arrivée ou « jour » = la meilleure journée depuis l'arrivée)
@@ -52,6 +56,8 @@ DEFIS = {  # défi -> (valeur d'une journée, unité, « somme » = cumulé depu
     "tractions": (lambda j: j["tractions"], "tractions", "somme"),
     "sport_jour": (lambda j: j["zone"], "min", "jour"),
     "pas_jour": (lambda j: j["pas"], "pas", "jour"),
+    "sport": (lambda j: j["zone"], "min", "somme"),  # les minutes de sport additionnées depuis l'arrivée
+    "record": (lambda j: j["pas"], "pas", "jour"),  # battre sa meilleure journée des RECORD_JOURS jours d'avant l'arrivée (Voyage.cible)
     "soir": (lambda j: j["soir"], "pas", "jour"),
     "km": (lambda j: j["km"], "km", "jour"),
     "seance": (lambda j: j["seance"], "min", "jour"),
@@ -59,6 +65,9 @@ DEFIS = {  # défi -> (valeur d'une journée, unité, « somme » = cumulé depu
     "complet": (lambda j: j["double"], "jour", "jour"),
     "objectif": (lambda j: 2 if j["hyper"] else 1 if j["ok"] else .5 if j["pas"] >= PAS_PETIT else 0, "jours", "somme"),  # un jour d'exploit compte double, une petite journée moitié
 }
+
+
+RECORD_JOURS, RECORD_MIN, RECORD_MAX = 14, 6000, 10000  # le miroir de Norman : sa meilleure journée + 1, entre ces deux bornes
 
 
 class Region:
@@ -121,6 +130,8 @@ class Voyage:
         self.debut = None     # le premier jour dans la région
         self.velo = None      # le jour où le joueur en retard a reçu le vélo
         self.bonus = 0.0      # les points de carte que le vélo a ajoutés (le niveau du starter les compte, pour rester en avance sur la carte)
+        self.pas_recents = []  # les pas des derniers jours (le défi « record »)
+        self.record = None    # le record à battre, fixé à l'arrivée à l'arène
         self.nets = set()     # les arènes gagnées par le vrai défi (victoire nette), pas parce que le champion a laissé passer
 
     def arene_suivante(self):
@@ -130,9 +141,15 @@ class Voyage:
     def valeur(self, d, jour):
         """Où en est une voie (ou le plan B), depuis l'arrivée à l'arène."""
         f, _, mode = DEFIS[d["defi"]]
-        plein = d is self.r.lieux[self.arene_suivante()]["arene"]["b"]  # le plan B : le jour entier
-        vals = [float(f(jd if plein else jv)) for x, jv, jd in self.histo if x <= jour]
+        a = self.r.lieux[self.arene_suivante()]["arene"]
+        plein = d is a["b"]  # le plan B : le jour entier
+        depuis = None if plein or not a.get("fenetre") else jour - dt.timedelta(days=a["fenetre"] - 1)  # toutes les manches dans une fenêtre de quelques jours
+        vals = [float(f(jd if plein else jv)) for x, jv, jd in self.histo if x <= jour and (depuis is None or x >= depuis)]
         return (sum(vals) if mode == "somme" else max(vals, default=0)) if vals else 0
+
+    def cible(self, v):
+        """La cible d'une voie ; « record » dépend du joueur."""
+        return v["cible"] if v["defi"] != "record" else self.record or v["cible"]
 
     def jours_actifs(self, jour):
         """Les jours actifs depuis l'arrivée à l'arène."""
@@ -147,7 +164,7 @@ class Voyage:
         """Le vrai défi du champion est-il réussi (une voie de chaque épreuve) ? C'est la victoire nette, qui rapporte une Super Ball en plus."""
         a = self.r.lieux[self.arene_suivante()]["arene"]
         ep, _ = self.defi(jour)
-        return all(any(x >= v["cible"] and not voie_ecartee(v, e["voies"], self.materiel) for x, v in zip(vals, e["voies"])) for vals, e in zip(ep, a["epreuves"]))
+        return all(any(x >= self.cible(v) and not voie_ecartee(v, e["voies"], self.materiel) for x, v in zip(vals, e["voies"])) for vals, e in zip(ep, a["epreuves"]))
 
     def reussi(self, jour):
         a = self.r.lieux[self.arene_suivante()]["arene"]
@@ -191,6 +208,8 @@ class Voyage:
                     break
                 besoin = dist[i] - self.pos
                 self.pos, self.arrivee, self.histo = dist[i], jour, []
+                self.record = min(max([round(p) + 1 for p in self.pas_recents], default=0) or RECORD_MIN, RECORD_MAX)
+                self.record = max(self.record, RECORD_MIN)
                 if journee():  # la minute où il arrive : le défi commence là
                     debut_defi = t0 = next((t for t in range(max(t0, 0), 1440) if gain * D.part(t) - base >= besoin - 1e-9), 1439)
                 else:
@@ -222,6 +241,7 @@ class Voyage:
             if not journee():  # sans le détail de la journée : la carte repart demain (comme avant)
                 break
             t0, debut_defi = t_v, 0
+        self.pas_recents = (self.pas_recents + [j["pas"]])[-RECORD_JOURS:]
         self.sanct_du_jour = []
         for i in self.r.sanct_index:
             if self.pos >= dist[i] and i not in self.sanct_faits:
@@ -252,6 +272,7 @@ class Voyage:
             ep, b = self.defi(jour) if arrive else ([], 0)
             defi = {"lieu": a, "numero": r.arenes.index(a) + 1, "epreuves": [[round(x, 1) for x in vals] for vals in ep], "valeur_b": round(b, 1),
                     "arrive": arrive, "depuis": str(self.arrivee) if self.arrivee else None, "reste": round(r.dist[a] - self.pos),
+                    "cibles": [[self.cible(v) for v in e["voies"]] for e in r.lieux[a]["arene"]["epreuves"]] if arrive else [],
                     "actifs": self.jours_actifs(jour) if arrive else 0, "max": r.arene_max}
         sanct = [{"lieu": k, "num": n, "nom": r.lieux[k]["nom"], "valeur": self.exploits.get(k, 0), "cible": SANCTUAIRE_CIBLE,
                   "atteint": self.pos >= r.dist[k], "fait": k in self.sanct_faits} for k, n in r.sanct_index.items()]

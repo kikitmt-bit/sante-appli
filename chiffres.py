@@ -207,6 +207,7 @@ def stats_jour(r, j=None):
     # le rameur à la minute près (seances_rameur.minutes_sport) : ses minutes de sport, et le temps que durent ces séances (missions.avec_coeur)
     ram = [contenu(p) for p in ex if contenu(p).get("minutes_sport")]
     s["rame_sport"] = sum(c["minutes_sport"] for c in ram)
+    s["velo_watts"] = sum(c["minutes_sport"] for c in ram if "BIK" in (c.get("exerciseType") or ""))  # les minutes de vélo aux watts du sport (mission Arcanin)
     s["rame_duree"] = sum(max((pd.Timestamp(c["interval"]["endTime"]) - pd.Timestamp(c["interval"]["startTime"])).total_seconds() / 60, 0)
                           for c in ram if (c.get("interval") or {}).get("startTime") and c["interval"].get("endTime"))
     s["km_velo"] = sum(num((contenu(p).get("metricsSummary") or {}).get("distanceMillimeters")) or 0 for p in ex if "BIK" in (contenu(p).get("exerciseType") or "") or "vélo" in (contenu(p).get("displayName") or "").lower()) / 1e6

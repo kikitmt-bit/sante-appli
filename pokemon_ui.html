@@ -402,7 +402,7 @@ section[hidden]{display:none}
 .speciale.mission .m-pk{float:right;width:64px;height:64px;margin:-2px 0 2px 8px;object-fit:contain;image-rendering:pixelated}
 .speciale.mission.vive{display:grid;grid-template-columns:92px 1fr;column-gap:10px;align-items:center;padding:8px 10px}
 .speciale.mission.vive .m-pk{float:none;width:92px;height:92px;margin:0;grid-row:1}.speciale.mission.vive .m-corps{min-width:0;grid-row:1}
-.speciale.mission.vive .m-haut{display:flex;justify-content:space-between;gap:6px;font-size:15px;color:#686850}.speciale.mission.vive .m-haut b{font-weight:400;color:#B05010}
+.speciale.raid .m-haut,.speciale.mission.vive .m-haut{display:flex;justify-content:space-between;gap:6px;font-size:15px;color:#686850}.speciale.raid .m-haut b,.speciale.mission.vive .m-haut b{font-weight:400;color:#B05010}
 .speciale.mission.vive .m-titre{margin-top:0;font-size:21px;line-height:1}.speciale.mission.vive .gain{margin:1px 0 3px;font-size:16px;color:#383828}
 .speciale.mission.vive .ligne{margin-top:0}.speciale.mission.vive .m-bas{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin-top:5px}
 .speciale.mission.vive .m-pourquoi{flex:1;min-width:0;margin:0;font-size:14px;line-height:1.05}
@@ -436,6 +436,16 @@ h2{color:#fff;font-size:21px;text-shadow:2px 2px 0 #141C38;margin:16px 2px 8px}
 .speciale.ok .reste{color:#2F8F4E !important}
 .speciale .verrou{color:#C03028 !important}
 .speciale.defi .garde-champ{border-top:2px dashed #C8C8A8}
+.costaud{margin-top:7px}.costaud .ligne{font-size:14px;color:#686850}.costaud.ok .ligne{color:#B05010}
+.speciale.raid{grid-column:1/-1;border-color:#C03028 !important;padding:0 !important;overflow:hidden}
+.raid-scene{position:relative;width:100%;aspect-ratio:3/2;background:#CFE3F0 center/cover no-repeat;image-rendering:pixelated}
+.raid-scene .geant{position:absolute;transform:translate(-50%,-100%);width:27%;image-rendering:pixelated;filter:drop-shadow(0 3px 0 rgba(0,0,0,.25))}
+.raid-scene.fuite .geant{opacity:.25}.raid-scene.battu .geant{transform:translate(-50%,-80%) rotate(90deg);filter:grayscale(.7)}
+.raid-hud{position:absolute;left:8px;top:8px;width:47%;background:#F8F8E8;border:2px solid #484838;border-radius:12px 5px;padding:5px 8px;font-size:14px;color:#383828}
+.raid-hud b{display:block;font-size:17px;line-height:1.1;font-weight:400}.raid-hud .r{display:flex;justify-content:space-between;color:#686850}
+.raid-hud .jauge{margin:3px 0 1px}.raid .raid-bas{padding:10px 12px 12px}
+.raid-j{display:grid;grid-template-columns:20px minmax(0,86px) 1fr 44px;align-items:center;gap:7px;margin-top:5px;font-size:15px;color:#383828}.raid-j>span:nth-child(2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.raid-j .jauge{margin:0}.raid-j>b{text-align:right;font-weight:400}.raid-j.moi>span:nth-child(2){color:#C03028}
 .speciale.equipe{grid-column:1/-1;position:relative;border-color:#B87838 !important}
 .speciale.equipe .eq-doduo{position:absolute;right:8px;top:6px;width:64px;height:64px;object-fit:contain;image-rendering:pixelated}
 .speciale.equipe .m-titre,.speciale.equipe .gain{padding-right:62px}
@@ -487,7 +497,8 @@ details.regles{color:#484838 !important}
 .geste button{min-width:38px;padding:5px 6px;border:2px solid #484838;border-radius:7px 3px 7px 3px;background:#F8F8E8;color:#383828;font-size:15px;cursor:pointer}
 .geste .lancer{display:block;margin-top:3px;min-width:0;padding:4px 9px;border-width:3px;border-radius:10px 5px;background:#D83830;color:#fff;text-shadow:1px 1px 0 #7A1712;font-size:15px;box-shadow:2px 2px 0 rgba(10,15,35,.45)}
 .geste button.plus{background:#D83830;color:#fff;text-shadow:1px 1px 0 #7A1712}.geste button:disabled{opacity:.35}
-.epreuve+.epreuve{margin-top:7px;padding-top:6px;border-top:2px dashed #D8D8B8}.epreuve.faite{opacity:.6}.qui-e{font-size:15px;color:#B05010;margin-bottom:1px}
+.epreuve+.epreuve{margin-top:7px;padding-top:6px;border-top:2px dashed #D8D8B8}.epreuve.faite{opacity:.6}.qui-e{font-size:15px;color:#B05010;margin-bottom:1px}.mini-m{width:26px;height:26px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;margin-right:4px}
+.regle-a{font-size:15px;line-height:1.25;color:#383828;background:#F0E8C8;border-left:4px solid var(--c);padding:5px 8px;margin:8px 0 6px}
 .ou-e{font-size:13px;color:#686850;margin-top:4px}
 .hud-barre{display:flex;align-items:center;gap:10px}
 .hud-barre .ball{flex:0 0 44px;height:44px}.hud-barre .ball img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;display:block}
@@ -787,6 +798,8 @@ function titreBall(c) {
   if (c.chasse) return `${nom} · Chasse aux shiny`;
   if (cle === "hebdo") return `${nom} · ${R.hebdo_jours} jours sur 7`;
   if (cle === "reprise") return `${nom} de la reprise`;
+  if (cle.startsWith("raid")) return `${nom} · Raid gagné`;
+  if (cle === "costaud") return `${nom} · mission costaude`;
   if (cle === "variete") return `${nom} · semaine parfaite`;
   if (c.ball === "hyper") return `${nom} · exploit du jour`;
   if (c.ball === "super") return `${nom} · objectif double`;
@@ -796,7 +809,7 @@ function titreBall(c) {
 function raisonHTML(c) {
   const [e, ...reste] = (c.raison || "").split(" "), txt = reste.join(" ");
   const badge = /#badge(\d)/.exec(c.id), a = badge && LIEUX.filter(l => l.arene)[badge[1] - 1];
-  const i = {"🎁": "poke", "🎂": "shiny", "🏆": "ligue", "👑": "shiny", "🏛️": "master", "🎓": "master", "🎯": "super", "📅": "super", "🧩": "super", "⚡": "effort", "⚖️": "masse"}[e];
+  const i = {"🎁": "poke", "🎂": "shiny", "🏆": "ligue", "👑": "shiny", "🏛️": "master", "🎓": "master", "🎯": "super", "📅": "super", "🧩": "super", "⚔️": /#raid/.test(c.id) ? "sball" : "super", "⚡": "effort", "⚖️": "masse"}[e];
   return a && a.arene.image ? `${ico(IMG.badge(a.arene.image), "p")} ${txt}` : i ? `${ico(i, "p")} ${txt}` : c.raison;
 }
 const N3 = n => String(n).padStart(3, "0");
@@ -2309,28 +2322,28 @@ const CONSEIL_JOHTO = [
 // Hoenn (ChatGPT, détourés par Claude le 12/12). Lévy et Tatia : deux jumeaux, un seul portrait pour les deux.
 const CHAMPIONS_HOENN = {
   1: {nom: "Roxanne", sprite: "roxanne", arene: {image: "arene-h-merouville.webp", perso: "arene-h-merouville-roxanne.webp", x: 386, y: 566, pw: 159, ph: 253, torches: [[43, 200], [898, 200]], feu: "255,220,150", taille: 24},
-      indice: "Leçon du jour : la roche s'use à force de pas. Marche longtemps, ou grimpe des étages comme une falaise.", lignes: ["Bonjour ! Je suis Roxanne, la Championne de Mérouville. J'enseigne à l'école des dresseurs, alors révise bien !",
+      indice: "Leçon du jour : la roche s'use à force de pas. Deux manches : une vraie journée de marche, puis du sport, un peu chaque jour.", lignes: ["Bonjour ! Je suis Roxanne, la Championne de Mérouville. J'enseigne à l'école des dresseurs, alors révise bien !",
       "Tu as eu la meilleure note de la classe. Je n'ai plus rien à t'apprendre… pour l'instant."]},
   2: {nom: "Bastien", sprite: "brawly", arene: {image: "arene-h-myokara.webp", perso: "arene-h-myokara-bastien.webp", x: 395, y: 560, pw: 135, ph: 250, torches: [[58, 138], [883, 138]], feu: "255,220,150", taille: 24},
-      indice: "Ici, on surfe et on cogne ! De la fonte, des pompes, ou du sport qui fait transpirer.", lignes: ["Yo ! Moi, c'est Bastien, le Champion de Myokara. Je surfe la grosse vague et je cogne fort !",
+      indice: "Ici, on surfe et on cogne ! Deux manches : des bras, puis du souffle. Les deux, sinon tu bois la tasse !", lignes: ["Yo ! Moi, c'est Bastien, le Champion de Myokara. Je surfe la grosse vague et je cogne fort !",
       "Wouh ! Tu m'as balayé comme une déferlante. Respect !"]},
   3: {nom: "Voltère", sprite: "wattson", arene: {image: "arene-h-lavandia.webp", perso: "arene-h-lavandia-voltere.webp", x: 381, y: 569, pw: 177, ph: 241, torches: [[240, 30], [715, 30]], feu: "255,240,150", taille: 24},
-      indice: "Ouhouhou ! Fais grimper ton cœur comme une dynamo… ou avale des kilomètres !", lignes: ["Ouhouhou ! Je suis Voltère, le Champion de Lavandia ! Ici, tout marche à l'électricité, même moi !",
+      indice: "Ouhouhou ! Deux manches en deux jours ! Traîne en route, et mes piles se rechargent !", lignes: ["Ouhouhou ! Je suis Voltère, le Champion de Lavandia ! Ici, tout marche à l'électricité, même moi !",
       "Ouhouhou ! Tu as plus de jus que ma centrale ! Tiens, prends ce badge !"]},
   4: {nom: "Adriane", sprite: "flannery", arene: {image: "arene-h-vermilava.webp", perso: "arene-h-vermilava-adriane.webp", x: 344, y: 500, pw: 186, ph: 314, torches: [[105, 438], [818, 438], [168, 163], [773, 163]], feu: "255,150,50", taille: 26},
-      indice: "Il faut que ça chauffe ! Une vraie séance d'une demi-heure, ou du sport jusqu'à transpirer.", lignes: ["Je… je suis Adriane, la nouvelle Championne de Vermilava ! Mes Pokémon Feu vont te faire fondre !",
+      indice: "Il faut que ça chauffe ! Mes braises s'attaquent jour après jour… et il faudra une vraie séance pour finir.", lignes: ["Je… je suis Adriane, la nouvelle Championne de Vermilava ! Mes Pokémon Feu vont te faire fondre !",
       "Tu m'as fait transpirer plus que les sources chaudes… Bravo, vraiment !"]},
   5: {nom: "Norman", sprite: "norman", arene: {image: "arene-h-clementi.webp", perso: "arene-h-clementi-norman.webp", x: 404, y: 545, pw: 116, ph: 265, torches: [[68, 213], [868, 213]], feu: "255,220,150", taille: 24},
-      indice: "Un père de famille connaît l'endurance. Une très longue marche, ou une longue séance sans tricher.", lignes: ["Je suis Norman, le Champion de Clémenti-Ville. Ici, on ne gagne pas avec du talent : on gagne avec de la constance.",
+      indice: "Ici, ton adversaire, c'est toi. Bats ta meilleure journée de marche, puis montre-moi ton cœur.", lignes: ["Je suis Norman, le Champion de Clémenti-Ville. Ici, on ne gagne pas avec du talent : on gagne avec de la constance.",
       "Tu as gagné à la loyale. Ta régularité force le respect."]},
   6: {nom: "Alizée", sprite: "winona", arene: {image: "arene-h-cimetronelle.webp", perso: "arene-h-cimetronelle-alizee.webp", x: 361, y: 549, pw: 169, ph: 261, torches: [[83, 243], [883, 243]], feu: "255,230,160", taille: 24},
-      indice: "Pour rejoindre le ciel, il faut monter. Des étages, beaucoup, ou de longs kilomètres.", lignes: ["Je suis Alizée, la Championne de Cimetronelle. Ici, entre les arbres, mes Pokémon Vol dansent avec le vent.",
+      indice: "Pour rejoindre le ciel, il faut monter. Une première manche le soir ou dans les escaliers, une autre au long cours.", lignes: ["Je suis Alizée, la Championne de Cimetronelle. Ici, entre les arbres, mes Pokémon Vol dansent avec le vent.",
       "Tu voles plus haut que moi, aujourd'hui. C'est beau à voir."]},
   7: {nom: "Lévy et Tatia", sprite: "tate", arene: {image: "arene-h-algatia.webp", perso: "arene-h-algatia-levy-tatia.webp", x: 335, y: 610, pw: 276, ph: 210, torches: [[170, 118], [763, 118]], feu: "200,150,255", taille: 24},
-      indice: "Les étoiles se lèvent le soir… Marche sous elles, ou offre-nous une très longue séance.", lignes: ["Lévy : On est Lévy… Tatia : …et Tatia ! Lévy : Les Champions d'Algatia ! Tatia : On pense pareil, alors on gagne pareil !",
+      indice: "Les étoiles se lèvent le soir… Nous attaquons à deux, alors gagne nos deux manches le même jour !", lignes: ["Lévy : On est Lévy… Tatia : …et Tatia ! Lévy : Les Champions d'Algatia ! Tatia : On pense pareil, alors on gagne pareil !",
       "Lévy : On ne l'avait pas vu venir… Tatia : …même pas dans les étoiles !"]},
   8: {nom: "Juan", sprite: "juan", arene: {image: "arene-h-atalanopolis.webp", perso: "arene-h-atalanopolis-juan.webp", x: 395, y: 548, pw: 135, ph: 270, torches: [[55, 230], [898, 230]], feu: "200,230,255", taille: 24},
-      indice: "L'eau est un art. Rame, nage longtemps… ou marche jusqu'à la mer, et au-delà.", lignes: ["Bienvenue, je suis Juan, le Champion d'Atalanopolis. Un combat, pour moi, c'est un ballet sur l'eau.",
+      indice: "L'eau est un art. Trois vagues, l'une après l'autre : du sport, de l'eau, puis une longue séance.", lignes: ["Bienvenue, je suis Juan, le Champion d'Atalanopolis. Un combat, pour moi, c'est un ballet sur l'eau.",
       "Magnifique ! Ta victoire avait la grâce d'une vague. Je m'incline."]},
   9: {nom: "Marc", sprite: "wallace", arene: {image: "arene-h-ligue.webp", perso: "arene-h-ligue-marc.webp", x: 381, y: 529, pw: 147, ph: 290, torches: [[63, 175], [870, 175]], feu: "255,230,170", taille: 24},
       indice: "Cinq épreuves, dans l'ordre que tu veux. Je t'attendrai au sommet, face à la mer.", lignes: ["Je suis Marc, le Maître de la Ligue de Hoenn. Je t'ai regardé avancer depuis Bourg-en-Vol. Montre-moi ta beauté de dresseur.",
@@ -3698,7 +3711,7 @@ const formeStarter = () => { const st = G.starter; if (!st) return null; const c
 // Ce qu'il reste à faire pour battre le champion chez qui l'on est
 function voiesDefi() {  // chaque épreuve du défi en cours : ses voies avec où on en est (les pompes et tractions du jour pas encore comptées par le serveur comprises)
   const d = V.defi, a = LIEUX[d.lieu].arene, g = gestesAuj();
-  return a.epreuves.map((e, i) => { const voies = e.voies.map((o, k) => ({...o, v: ((d.epreuves[i] || [])[k] || 0) + (g[o.defi] !== undefined ? Math.max(g[o.defi] - ((D.gestes_jour || {})[o.defi] || 0), 0) : 0)}));
+  return a.epreuves.map((e, i) => { const voies = e.voies.map((o, k) => ({...o, cible: ((d.cibles || [])[i] || [])[k] || o.cible, v: ((d.epreuves[i] || [])[k] || 0) + (g[o.defi] !== undefined ? Math.max(g[o.defi] - ((D.gestes_jour || {})[o.defi] || 0), 0) : 0)}));
     // une voie sans son matériel n'est pas proposée (sauf si elle est déjà commencée, ou si c'est la seule) : le plan B et les autres voies restent
     // et une voie que ton matériel remplace n'est jamais proposée (DEFI_REMPLACE, comme region.REMPLACE : avec un rameur, Ondine = rameur ou plan B)
     const mat = materielDe(), remplacee = o => voies.some(x => DEFI_REMPLACE[x.defi] && mat.includes(DEFI_REMPLACE[x.defi][0]) && o.defi === DEFI_REMPLACE[x.defi][1]);
@@ -3724,7 +3737,7 @@ function recevoirBadge(essai = 1) {
 const joursPasses = (d, a) => Math.min(d.max, Math.round(Math.max(d.actifs, d.valeur_b * d.max / a.b.cible) * 10) / 10);
 function resteDefi() {
   const d = V.defi, a = LIEUX[d.lieu].arene, ep = voiesDefi(), resteB = d.max ? Math.max(d.max - joursPasses(d, a), 0) : Math.max(a.b.cible - d.valeur_b, 0), ouB = `, ou ${String(resteB).replace(".", ",")} jour${resteB >= 2 ? "s" : ""} ${d.max ? "à 2 000 pas" : "d'objectif"}`;
-  if (ep.length > 1) { const n = ep.filter(e => !e.fait).length; return `encore ${n} épreuve${n > 1 ? "s" : ""}${ouB}`; }
+  if (ep.length > 1) { const n = ep.filter(e => !e.fait).length; return `encore ${n} ${a.type ? "manche" : "épreuve"}${n > 1 ? "s" : ""}${ouB}`; }
   const o = ep[0].voies[0];
   return o.mode === "jour" ? `${o.texte.replace(/^Une /, "une ")}${ouB}` : `encore ${o.unite === "pas" ? fr(Math.max(o.cible - o.v, 0)) : Math.ceil(Math.max(o.cible - o.v, 0))} ${o.unite}${ouB}`;
 }
@@ -4013,7 +4026,7 @@ function dessinerSpeciales() {
       <div class="ligne"><span>🔥 ${Math.round(J.zone)} min</span><span>${rel.sport} min</span></div>${j(J.zone, rel.sport)}</div>` : "";
   // le vrai vélo de la journée, même en plusieurs fois, remplace les pas (Kiki, 21/11) : montré dès qu'il y en a
   const veloLigne = (cible, lien) => J.velo > 0 && cible ? `<div class="lien">${lien}</div><div class="ligne"><span>🚴 ${Math.round(J.velo)} min</span><span>${cible} min</span></div>${j(J.velo, cible)}` : "";
-  document.getElementById("speciales").innerHTML = carteEquipe() + carteRelance + carteDefi() + carteMission(gris, champ, cadenas) + `
+  document.getElementById("speciales").innerHTML = carteRaid() + carteEquipe() + carteRelance + carteDefi() + carteMission(gris, champ, cadenas) + `
     <div class="speciale balle ${sup ? "ok" : ""} ${gris ? "grise" : ""}">${sup ? '<span class="tampon">✅</span>' : ""}
       <div class="tete">${ico("super")}<span>Super Ball<small>shiny ×2</small></span></div>
       <div class="ligne"><span>👟 ${fr(J.pas)}</span><span>${fr(R.objectif_pas)}</span></div>${j(J.pas, R.objectif_pas)}${veloLigne(R.velo_objectif, "ou du vélo")}
@@ -4043,6 +4056,35 @@ function dessinerSpeciales() {
   document.querySelectorAll("#speciales canvas[data-sprite]").forEach(cv => championAnime(cv, cv.dataset.sprite, true, true));
   document.querySelectorAll("#speciales canvas[data-eq]").forEach(cv => { const j = (D.joueurs || []).find(x => x.id === cv.dataset.eq);
     apercuDresseur(cv, j && !j.moi ? {...DRESSEUR, ...j.couleurs} : DRESSEUR, false, CADRE_DRESSEUR); });
+}
+// Le raid (Kiki, 15/12 ; raid.py) : un Pokémon géant à battre tous ensemble, 1 point d'effort = 1 dégât. Annoncé deux jours avant, encore là deux jours après.
+function carteRaid() {
+  const r = G.raid; if (!r) return "";
+  const J = (D.joueurs || []).length ? D.joueurs : [{id: r.moi, nom: DRESSEUR.nom || "Toi", couleurs: {}, moi: true}];
+  const l = J.map(j => ({j, n: r.degats[j.id] || 0})).sort((a, b) => b.n - a.n), haut = Math.max(l[0].n, 1), reste = Math.max(r.pv - r.total, 0), mien = r.degats[r.moi] || 0;
+  const jourDe = s => ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"][new Date(s + "T12:00").getDay()];
+  const n = Math.round((Date.parse(r.fin) - Date.parse(D.aujourdhui)) / 864e5), dans = Math.round((Date.parse(r.debut) - Date.parse(D.aujourdhui)) / 864e5);
+  const etatR = r.battu ? "Battu !" : r.quand === "avant" ? (dans === 1 ? "Demain" : `Dans ${dans} jours`) : r.quand === "fini" ? "Enfui" : n ? `Reste ${n + 1} jours` : "Dernier jour !";
+  const nomP = r.nom.replace(/ géant.*/, ""), d = DECORS_COMBAT[r.decor] || DECORS_COMBAT["Route de Glace"];
+  // la petite phrase, pour se chambrer (Kiki : « ça fera peut-être parler un peu »)
+  const premier = nomJoueur(l[0].j), zero = l.filter(x => !x.n && !x.j.moi), part = r.total ? l[0].n / r.total : 0;
+  const phrase = r.battu ? (part >= .6 ? `${nomP} est à terre ! ${premier} a fait le plus gros du travail, les autres tenaient les manteaux.` : `${nomP} est à terre ! Beau travail d'équipe.`)
+    : r.quand === "avant" ? `${nomP} approche à grands pas. Très grands, même.`
+    : r.quand === "fini" ? `${nomP} est reparti avec ${fr(reste)} points de vie et le sourire.`
+    : !r.total ? `${nomP} attend. Personne ne l'a encore chatouillé.`
+    : part >= .75 ? `${premier} se bat à un contre un. Le reste de l'équipe encourage de loin.`
+    : zero.length ? `${nomP} n'a pas encore remarqué ${nomJoueur(zero[0].j)}.` : "Tout le monde a frappé au moins une fois. Continuez !";
+  const regle = r.battu ? (mien >= r.mini ? "Ta <b>Shiny Ball</b> est gagnée !" : r.quand === "fini" ? `Il te fallait ${r.mini} dégâts pour la Shiny Ball.` : `Encore <b>${r.mini - mien} dégâts</b> avant ${jourDe(r.fin)} minuit pour ta Shiny Ball.`)
+    : r.quand === "fini" ? "Personne ne perd rien. Ce sera pour le prochain raid."
+    : `De ${jourDe(r.debut)} à ${jourDe(r.fin)}, <b>chaque point d'effort lui retire un point de vie</b>. Battu à temps : une <b>Shiny Ball</b> pour chaque joueur à ${r.mini} dégâts ou plus. Sinon, il s'enfuit.`;
+  return `<div class="speciale raid ${r.battu ? "ok" : ""}">
+    <div class="raid-scene ${r.battu ? "battu" : r.quand === "fini" ? "fuite" : ""}" style="background-image:url('${D.scenes}${d.image}')">
+      <img class="geant rogne" src="${IMG.grand(r.pokemon)}" style="left:${d.e[0]}%;top:${d.e[1] + 2}%" alt="${r.nom}">
+      <div class="raid-hud"><b>${r.nom}</b><div class="jauge"><div style="width:${reste / r.pv * 100}%;background:${reste / r.pv > .5 ? "#48C868" : reste / r.pv > .2 ? "#F8C838" : "#E04030"}"></div></div><div class="r"><span>PV</span><span>${fr(reste)} / ${fr(r.pv)}</span></div></div></div>
+    <div class="raid-bas"><div class="m-haut"><span>Raid</span><b>${etatR}</b></div><div class="gain">${regle}</div>
+      ${r.quand === "avant" ? "" : l.map(x => `<div class="raid-j ${x.j.moi ? "moi" : ""}"><span class="eq-av petit"><canvas width="14" height="19" data-eq="${x.j.id}"></canvas></span><span>${nomJoueur(x.j)}</span><div class="jauge"><div class="${x.n >= r.mini ? "ok" : ""}" style="width:${x.n / haut * 100}%"></div></div><b>${fr(x.n)}</b></div>`).join("")}
+      <div class="eq-phrase">${phrase}</div>
+      ${r.quand === "pendant" && !r.battu ? `<div class="petit gris">Les points des autres arrivent avec 30 à 60 minutes de retard.</div>` : ""}</div></div>`;
 }
 // Le défi en équipe (Kiki, 13/11 : « Le Défi Doduo » du 14/11) : deux joueurs additionnent leurs pas, peu importe qui les fait.
 // Ce jour-là, chacun voit les pas de tous les joueurs du défi (voulu : on se chambre dans le groupe). Le lendemain : le résultat.
@@ -4116,6 +4158,9 @@ function carteMission(gris = false, champ = "", cadenas = "") {
   const val = Math.max(m.valeur == null ? 0 : m.valeur, m.geste ? gestesAuj()[m.geste] || 0 : 0), ok = m.ok === true || (!!m.geste && val >= m.seuil);
   const u = n => n < 2 && m.unite !== "pas" ? m.unite.replace(/s$/, "") : m.unite;  // « 1 série », mais « 1 pas »
   const j = `<div class="jauge"><div class="${ok ? "ok" : ""}" style="width:${Math.min(val / m.seuil * 100, 100)}%"></div></div>`;
+  // la version costaude (15/12) : la même mission en plus dur, une Super Ball en plus
+  const nb = x => m.unite === "pas" ? fr(x) : String(x).replace(".", ","), fort = m.costaud && val >= m.costaud;
+  const costaud = !m.costaud ? "" : `<div class="costaud ${fort ? "ok" : ""}"><div class="ligne"><span>${ico("super", "p")} Version costaude</span><span>${fort ? "gagnée !" : `${nb(val)} / ${nb(m.costaud)} ${u(m.costaud)}`}</span></div><div class="jauge fine"><div class="${fort ? "ok" : ""}" style="width:${Math.min(val / m.costaud * 100, 100)}%"></div></div></div>`;
   const ligne = coucher ? `<div class="reste">Vérifié demain matin avec ta nuit · <b>+${m.bonus}</b></div>`
     : `<div class="ligne"><span>${m.unite === "pas" ? fr(val) : val} ${u(val)}</span><span>${m.unite === "pas" ? fr(m.seuil) : m.seuil}</span></div>${j}
       <div class="reste">${ok ? `Réussie : <b>+${m.bonus} pts</b> !` : `Encore <b>${m.unite === "pas" ? fr(m.seuil - val) : m.unite === "km" ? String(Math.round((m.seuil - val) * 10) / 10).replace(".", ",") : Math.ceil(m.seuil - val)} ${u(m.seuil - val)}</b> · +${m.bonus} pts`}</div>
@@ -4123,11 +4168,11 @@ function carteMission(gris = false, champ = "", cadenas = "") {
   // Tout tient en un coup d'œil ; une mission du téléphone (pompes, squats, tractions) a le même bouton que dans Muscu (Kiki, 04/11)
   if (m.num && !gris) {
     const g = gestesAuj()[types] || 0;
-    const action = ok || !types ? "" : types === "tractions" ? `<div class="plus-moins"><button class="go-exo" data-g="tractions" data-n="-1" ${g < 1 ? "disabled" : ""}>−1</button>${GESTES.tractions.pas.map(n => `<button class="go-exo" data-g="tractions" data-n="${n}">+${n}</button>`).join("")}</div>`
+    const action = (ok && (fort || !m.costaud)) || !types ? "" : types === "tractions" ? `<div class="plus-moins"><button class="go-exo" data-g="tractions" data-n="-1" ${g < 1 ? "disabled" : ""}>−1</button>${GESTES.tractions.pas.map(n => `<button class="go-exo" data-g="tractions" data-n="${n}">+${n}</button>`).join("")}</div>`
       : `<button class="go-exo" data-compte="${types}">▶ Lancer</button>${types === "pompes" ? GESTES.pompes.pas.map(n => `<button class="go-exo" data-g="pompes" data-n="${n}">+${n}</button>`).join("") : ""}`;
     return `<div class="speciale mission vive ${ok ? "ok" : ""}">${ok ? '<span class="tampon">✅</span>' : ""}<img class="m-pk rogne" src="${IMG.mini(m.num)}" alt="">
       <div class="m-corps"><div class="m-haut"><span>Mission du jour</span><b>${ok ? "Réussie : " : ""}+${m.bonus} pts</b></div><div class="m-titre">${m.titre}</div><div class="gain">${m.texte}</div>
-        <div class="ligne"><span>${m.unite === "pas" ? fr(val) : val} ${u(val)}</span><span>${m.unite === "pas" ? fr(m.seuil) : m.seuil}</span></div>${j}</div><div class="m-bas ${types === "pompes" && !ok ? "large" : ""}"><div class="m-pourquoi">${m.raison}</div>${action}</div></div>`;
+        <div class="ligne"><span>${m.unite === "pas" ? fr(val) : val} ${u(val)}</span><span>${m.unite === "pas" ? fr(m.seuil) : m.seuil}</span></div>${j}${costaud}</div><div class="m-bas ${types === "pompes" && action ? "large" : ""}"><div class="m-pourquoi">${m.raison}</div>${action}</div></div>`;
   }
   return `<div class="speciale mission ${ok ? "ok" : ""} ${gris ? "grise" : ""}">${ok ? '<span class="tampon">✅</span>' : ""}
     ${m.num ? `<img class="m-pk" src="${IMG.mini(m.num)}" alt="">` : ""}<div class="tete">${ico("radar")}Mission du jour</div>
@@ -4193,6 +4238,8 @@ function carteDefi() {
   const val = o => o.mode === "jour" && o.unite === "jour" ? (o.v >= o.cible ? "fait" : "à faire") : `${o.unite === "pas" ? fr(o.v) : Math.round(o.v * 10) / 10} / ${o.unite === "pas" ? fr(o.cible) : o.cible}`;
   const voie = o => `<div class="ligne"><span><b>${o.texte}</b></span><span>${val(o)}</span></div>${j(o.v, o.cible)}`;
   const types = [...new Set(ep.flatMap(e => e.fait ? [] : e.voies.map(o => o.defi)))].filter(t => GESTES[t]);
+  // deux manches chez les champions de Hoenn (15/12), une par Pokémon
+  const manche = i => { const p = Object.values(PAR_NUM).find(x => x.nom === ep[i].qui); return `${p ? `<img class="mini-m rogne" src="${IMG.mini(p.num)}" alt="">` : ""}Manche ${i + 1} · `; };
   // ce que le champion garde pour la victoire
   const garde = {}; (G.retenues || []).forEach(x => garde[x.ball] = (garde[x.ball] || 0) + 1);
   const liste = Object.entries(garde).map(([b, n]) => `${n} ${BALLS[b]}${n > 1 ? "s" : ""}`);
@@ -4203,12 +4250,12 @@ function carteDefi() {
     <div class="portrait">${portraitChamp(ch)}</div>
     <div class="tete">${a.image ? ico(IMG.badge(a.image)) : ico("ligue")}Défi de l'arène · ${ch.nom}</div>
     <div class="gain">${ligue ? "La Ligue : une Master Ball et un légendaire" : `${a.badge} + une Hyper Ball type ${a.type}`} · compté depuis ton arrivée · réussi avant qu'il te laisse passer : une Super Ball en plus</div>${regleChampion(ch, ok)}${conseil4}
-    ${ep.map(e => `<div class="epreuve ${e.fait ? "faite" : ""}">${e.qui ? `<div class="qui-e">${e.qui}${e.fait ? " ✅" : ""}</div>` : ""}${e.voies.map(voie).join(`<div class="ou-e">ou</div>`)}</div>`).join("")}
+    ${a.regle ? `<div class="regle-a">${a.regle}</div>` : ""}${ep.map((e, i) => `<div class="epreuve ${e.fait ? "faite" : ""}">${e.qui ? `<div class="qui-e">${ligue ? "" : manche(i)}${e.qui}${e.fait ? " ✅" : ""}</div>` : ""}${e.voies.map(voie).join(`<div class="ou-e">ou</div>`)}</div>`).join("")}
     ${types.length && !ok ? blocGestes(types) : ""}
     ${d.max ? "" : `<div class="ou-e">ou plan B</div><div class="ligne"><span>${a.b.texte}</span><span style="white-space:nowrap">${String(d.valeur_b).replace(".", ",")} / ${a.b.cible}</span></div>${j(d.valeur_b, a.b.cible)}`}
     ${d.max ? `<div class="ou-e">ou</div><div class="ligne"><span>${d.max} jours à 2 000 pas : ${ch.nom} te laisse passer (un exploit compte double)</span><span style="white-space:nowrap">${String(joursPasses(d, a)).replace(".", ",")} / ${d.max}</span></div>${j(joursPasses(d, a), d.max)}` : ""}
     ${ep.some(e => e.voies.some(o => o.defi === "soir")) ? `<div class="petit gris" style="margin-top:4px">Les pas du soir sont comptés une fois par heure.</div>` : ""}
-    <div class="reste">${ok ? "Défi réussi : ton badge arrive !" : ep.length > 1 ? `Encore <b>${restent} épreuve${restent > 1 ? "s" : ""}</b>, dans l'ordre que tu veux.` : ep[0].voies.length > 1 ? "Une seule de ces voies suffit." : ""}</div>${ok && !TEST ? `<button class="go-exo recevoir-badge">Recevoir mon badge</button>` : ""}${garde_txt}</div>`;
+    <div class="reste">${ok ? "Défi réussi : ton badge arrive !" : ep.length > 1 ? `Encore <b>${restent} ${ligue ? "épreuve" : "manche"}${restent > 1 ? "s" : ""}</b>, dans l'ordre que tu veux.` : ep[0].voies.length > 1 ? "Une seule de ces voies suffit." : ""}</div>${ok && !TEST ? `<button class="go-exo recevoir-badge">Recevoir mon badge</button>` : ""}${garde_txt}</div>`;
 }
 
 function dessinerDernieres() {
@@ -5216,6 +5263,16 @@ function testEquipe() {  // le Défi Doduo, avec les vrais joueurs (ou des noms 
     equipes: [[{id: m, pas: 9800}, {id: a, pas: 900}], [{id: b, pas: 6400}, {id: c, pas: 5900}]]};
   redessinerTest();
 }
+function testRaid(quand) {  // le raid de Cadoizo, avec les vrais joueurs : annoncé, en cours, battu, enfui
+  entrerTest();
+  const ids = (D.joueurs || []).length ? D.joueurs.map(j => j.id) : ["kiki"], moi = ((D.joueurs || []).find(j => j.moi) || {id: "kiki"}).id;
+  const jour = k => { const d = new Date(D.aujourdhui + "T12:00"); d.setDate(d.getDate() + k); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const c = {avant: [2, 4, []], pendant: [-1, 1, [430, 190, 40, 280]], battu: [-2, 0, [620, 260, 90, 540]], fini: [-3, -1, [520, 230, 0, 310]]}[quand], degats = {};
+  [moi, ...ids.filter(i => i !== moi)].forEach((id, i) => degats[id] = c[2][i] || 0);
+  const total = Object.values(degats).reduce((a, b) => a + b, 0);
+  G.raid = {nom: "Cadoizo géant", pokemon: 225, decor: "Route de Glace", pv: 1500, mini: 100, debut: jour(c[0]), fin: jour(c[1]), quand: quand === "battu" ? "pendant" : quand, degats, moi, total, battu: total >= 1500 ? jour(0) : null};
+  redessinerTest();
+}
 function testChasse() {  // tout est attrapé dans le coin : le sac et la chasse aux shiny
   entrerTest();
   Object.assign(G, {defi_grise: false, retenues: [], missions_gardees: 0, sac: ["poke"], chasse: {actif: true, chaine: 2, chance: .3, garantie: 5}});
@@ -5228,6 +5285,14 @@ function testArrivee() {  // le dresseur vient d'arriver à Argenta : voyage à 
   Object.assign(V, {pos: LIEUX[i].dist, ici: i, badges: {}, defi: {lieu: i, numero: 1, epreuves: [[21, 0]], valeur_b: 4,
     arrive: true, depuis: D.aujourdhui, reste: 0}});
   TEST.vu = LIEUX[i - 1].dist;
+  redessinerTest();
+}
+function testDefi(n) {  // la carte du défi d'un champion de la région affichée (les deux manches de Hoenn), la première à moitié faite
+  entrerTest();
+  const i = LIEUX.map((l, k) => l.arene ? k : -1).filter(k => k >= 0)[n - 1], ep = LIEUX[i].arene.epreuves;
+  Object.assign(V, {pos: LIEUX[i].dist, ici: i, badges: Object.fromEntries([...Array(n - 1)].map((_, k) => [k + 1, D.aujourdhui])), defi: {lieu: i, numero: n, valeur_b: 1.5, actifs: 1, max: 5, arrive: true, depuis: D.aujourdhui, reste: 0,
+    epreuves: ep.map((e, k) => e.voies.map((o, q) => k ? 0 : q ? 0 : Math.round(o.cible * .6))), cibles: ep.map(e => e.voies.map(o => o.defi === "record" ? 8420 : o.cible))}});
+  G.defi_grise = true;
   redessinerTest();
 }
 function testBadge() {  // le défi est réussi : le Badge Roche attend d'être pris
@@ -5616,8 +5681,9 @@ function duelEnCours(essaiQui) {
     a = LIEUX[d.lieu].arene; ep = voiesDefi();
   }
   const restent = ep.filter(e => !e.fait && e.voies.some(o => o.defi === "pompes")); if (!restent.length) return null;
+  duelEnCours.reste = ep.filter(e => !e.fait && !restent.slice(0, 1).includes(e)).length;  // les autres manches, pas encore faites
   const numero = LIEUX.filter(l => l.arene).findIndex(l => l.arene === a) + 1, voie = restent[0].voies.find(o => o.defi === "pompes"), total = voie.cible, deja = Math.floor(voie.v);
-  const equipe = restent.flatMap(e => { const qui = e.qui || a.champion, ch = e.qui ? CONSEIL.find(x => x.nom === e.qui) : CHAMPIONS[numero];  // la Ligue n'a pas de salle vide : on regarde le haut de la salle
+  const equipe = restent.flatMap(e => { const conseil = numero > 8, qui = conseil ? e.qui : a.champion, ch = conseil ? CONSEIL.find(x => x.nom === e.qui) : CHAMPIONS[numero];  // la Ligue n'a pas de salle vide : on regarde le haut de la salle
     return DUELS[qui].equipe.map(num => ({num, qui, ch, sprite: DUELS[qui].sprite || ch.sprite, image: numero <= 8 ? FONDS[`${PREF_ARENE[RI]}${numero}`].image : ch.arene.image, haut: numero > 8})); });
   const seuils = equipe.map((_, i) => Math.round(total * (i + 1) / equipe.length)), rang = seuils.findIndex(s => s > deja);
   return {equipe, seuils, total, deja, rang, pv: seuils[rang] - deja, pvMax: seuils[rang] - (seuils[rang - 1] || 0)};
@@ -5784,7 +5850,7 @@ function entrainement(type, {essai = false, decorEssai = null, shinyEssai = fals
       const q = duel.equipe[rangD], suivant = duel.equipe[++rangD];
       if (!suivant) {
         vaincu = true; EPIQUE.fanfare(); vibre([60, 60, 120]);
-        motShiny = `<p><b>${q.qui} est ${DUELS[q.qui].vaincu} !</b>${essai ? "" : " Ton badge arrive à la prochaine actualisation."}</p>`;
+        motShiny = `<p><b>${q.qui} est ${DUELS[q.qui].vaincu} !</b>${essai ? "" : `${duelEnCours.reste ? ` Manche gagnée : encore ${duelEnCours.reste} et le badge est à toi.` : " Ton badge arrive à la prochaine actualisation."}`}</p>`;
         apres(() => dire(`${q.qui} : ${DUELS[q.qui].fin}`, 4000), 1500); apres(fin, 4500);
         return;
       }
@@ -6023,6 +6089,8 @@ function apprentissage(type) {
 // Les nouveautés à tester (Kiki, 06/11) : leurs boutons sont en rouge dans 🧪 jusqu'au premier toucher, 7 jours au plus.
 // À CHAQUE MODIFICATION testable : ajouter ici la date, le sélecteur de ses boutons (dans #tests) et ce qui a changé.
 const NOUVEAUTES = [
+  {date: "2026-12-15", sel: ".t-defi", quoi: "les champions de Hoenn en deux manches, chacun sa règle"},
+  {date: "2026-12-15", sel: ".t-raid", quoi: "le raid : Cadoizo géant à battre tous ensemble, du vendredi au dimanche"},
   {date: "2026-12-12", sel: ".t-region", quoi: "Hoenn branché : sa carte, ses 8 champions, la Ligue, ses décors (« Voir Hoenn »)"},
   {date: "2026-12-12", sel: ".t-passage", quoi: "la fin de Johto : le Carnet, l'appel d'Orme, le bateau vers Hoenn"},
   {date: "2026-12-12", sel: ".t-voyage-r", quoi: "l'arrivée à Hoenn et la souche du Professeur Seko"},
@@ -6089,7 +6157,7 @@ function dessinerTests() {
     <div class="boutons-t">${b("t-entr\" data-e=\"pompes", "Pompes (nez)")}${b("t-entr\" data-e=\"squats", "Squats")}${b("t-entr\" data-e=\"planche", "Planche")}${b("t-entr\" data-e=\"tractions", "Tractions (poche)")}${b(`t-entr" data-e="squats" data-s="1`, "Combat : un shiny")}${Object.keys(DUELS).map(q => b(`t-entr" data-e="pompes" data-c="${q}`, `Arène : ${q}`)).join("")}${Object.keys(DECORS_COMBAT).map(l => b(`t-entr" data-e="pompes" data-d="${l}`, `Combat : ${l}`)).join("")}</div>
     <div class="groupe">La carte<small>Arriver à l'arène de Pierre, puis gagner le Badge Roche (« Quitter le test » remet tout comme avant).</small></div>
     <div class="boutons-t">${b("t-arrivee", `${ico("carte", "p")} 1. Arriver à l'arène de Pierre`)}${b("t-grise", `${ico(IMG.badge(1), "p")} 2. Le lendemain : cartes grisées`)}${b("t-badge", `${ico(IMG.badge(1), "p")} 3. Gagner le Badge Roche`)}
-      ${b("t-chasse", `${ico("radar", "p")} Sac, chasse aux shiny, sanctuaire`)}${b("t-equipe", `${ico("super", "p")} Le Défi Doduo (en équipe)`)}${b("t-victoire", `${ico(IMG.badge(1), "p")} 4. Défi gagné : la suite immédiate`)}${TEST ? b("t-fin", "Quitter le test") : ""}</div>
+      ${b("t-chasse", `${ico("radar", "p")} Sac, chasse aux shiny, sanctuaire`)}${["avant", "pendant", "battu", "fini"].map((q, i) => b(`t-raid" data-n="${q}`, `${ico("sball", "p")} Raid : ${["annoncé", "en cours", "battu", "enfui"][i]}`)).join("")}${b("t-equipe", `${ico("super", "p")} Le Défi Doduo (en équipe)`)}${RI === 2 ? [1, 2, 3, 4, 5, 6, 7, 8].map(n => b(`t-defi" data-n="${n}`, `${ico(IMG.badge(16 + n), "p")} Défi : ${CHAMPIONS[n].nom}`)).join("") : ""}${b("t-victoire", `${ico(IMG.badge(1), "p")} 4. Défi gagné : la suite immédiate`)}${TEST ? b("t-fin", "Quitter le test") : ""}</div>
     <div class="groupe">Les ouvertures<small>Les nouveautés : une scène à part pour les légendaires, la Shiny Ball, le raté de la chasse.</small></div>
     <div class="boutons-t">${b("t-leg", `${ico("master", "p")} Légendaire surprise`)}${b("t-sball", `${ico("sball", "p")} Shiny Ball`)}${b("t-rate", `${ico("radar", "p")} Ball ratée`)}${b("t-evo", `${ico("effort", "p")} Évolution du starter`)}</div>`;
   const el = document.getElementById("tests"), on = (sel, f) => el.querySelectorAll(sel).forEach(x => x.onclick = () => f(x));
@@ -6116,7 +6184,7 @@ function dessinerTests() {
   on(".t-pantheon", () => scenePantheon());
   on(".t-victoire", () => sceneBadge(1, null, false, () => { const b2 = P.querySelector("#pkm-badge"); setTimeout(() => { if (b2) b2.remove();
     ouvrir(captureEssai(CHAMPIONS[1] && LIEUX.filter(l => l.arene)[0].arene.pokemon || 95, {ball: "hyper", champion: true, champN: 1, fond: PREF_ARENE[RI] + 1, raison: "🏅 Aperçu"}), false, true); }, 900); }));
-  on(".t-arrivee", testArrivee); on(".t-badge", testBadge); on(".t-fin", quitterTest); on(".t-grise", testGrise); on(".t-chasse", testChasse); on(".t-equipe", testEquipe);
+  on(".t-arrivee", testArrivee); on(".t-badge", testBadge); on(".t-fin", quitterTest); on(".t-grise", testGrise); on(".t-chasse", testChasse); on(".t-equipe", testEquipe); on(".t-defi", x => testDefi(+x.dataset.n)); on(".t-raid", x => testRaid(x.dataset.n));
   on(".t-leg", () => ouvrir(captureEssai(auHasard([144, 145, 146]), {ball: "poke", shiny: false, chance: true, lieu: LIEUX[V.ici].nom, raison: "⚡ Aperçu : un oiseau par surprise"})));
   on(".t-sball", () => ouvrir(captureEssai(pokeDuType("Normal"), {ball: "shiny", shiny: true, fond: "prairie", raison: "👑 Aperçu : Shiny Ball"})));
   on(".t-evo", () => { const l = (G.starter || {ligne: [4, 5, 6]}).ligne, k = formeStarter() ? Math.min(l.indexOf(formeStarter()) + 1, 2) : 1; sceneEvolution(captureEssai(l[k], {ball: "evo", shiny: false, raison: "Aperçu"})); });

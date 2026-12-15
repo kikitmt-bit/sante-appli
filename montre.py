@@ -18,9 +18,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import chiffres
+import equipe
 import missions
 import pokemon
 import pesees
+import raid
 import seances_danse
 import seances_rameur
 from pokedex import LEGENDAIRES, POKEMON
@@ -279,7 +281,7 @@ def calculer_missions(lire, aujourd, ami=None, materiel=None):
         chemins = {j: f"data/jour/{j.year}/{j}.json" for j in jours}
         lu = lire(list(chemins.values()))
         return {j: lu[c] for j, c in chemins.items()}
-    return missions.calculer(f.get(missions.FICHIER), aujourd, stats, lire_jour, ami, calculer_gestes(lire, aujourd, ami)["jours"], materiel)
+    return missions.calculer(f.get(missions.FICHIER), aujourd, stats, lire_jour, ami, calculer_gestes(lire, aujourd, ami)["jours"], materiel, dt.datetime.now(chiffres.TZ).hour)
 
 
 def calculer_gestes(lire, aujourd, ami=None):
@@ -288,9 +290,9 @@ def calculer_gestes(lire, aujourd, ami=None):
     return {"jours": pokemon.gestes_du(f.get(pokemon.GESTES), (f.get(pokemon.OUVERTES) or {}).get("ouvertes", {}), ami, aujourd)}
 
 
-def calculer_amis(session, aujourd):
+def calculer_amis(session, aujourd, points=None):
     """Pour chaque ami : sa mission du jour et ses captures figées, dans son dossier. Dépôt public : ni identifiant ni
-    message d'erreur dans le journal ; un ami en panne ne gêne pas les autres."""
+    message d'erreur dans le journal ; un ami en panne ne gêne pas les autres. points : reçoit ses points d'effort de chaque jour (raid.py)."""
     pareil = lambda a, b: json.loads(a) == json.loads(b)  # noqa: E731
     registre = lecteur_github(session)([chiffres.JOUEURS])[chiffres.JOUEURS] or {}
     for n, (ami, info) in enumerate(sorted(registre.items()), 1):
@@ -303,11 +305,24 @@ def calculer_amis(session, aujourd):
             ecrire_github(session, json.dumps(calculer_gestes(lire, aujourd, ami), ensure_ascii=False, indent=0), prefixe + pokemon.GESTES, pareil)
             lire = chiffres.chez(lecteur_github(session), prefixe)  # relire (la mission vient d'être écrite)
             joueur = {"id": ami, "debut": dt.date.fromisoformat(info["debut"])}
-            captures, _ = pokemon.charger_jeu(lire, aujourd, joueur)
+            captures, etat = pokemon.charger_jeu(lire, aujourd, joueur)
+            if points is not None:
+                points[ami] = etat["points_jours"]
             figees = json.dumps({"captures": captures}, ensure_ascii=False, indent=0)
             print(f"ami n° {n} :", ecrire_github(session, figees, prefixe + pokemon.FIGEES, pareil))
         except Exception as e:
             print(f"ami n° {n} : échec ({type(e).__name__})")
+
+
+def noter_raid(session, aujourd, points):
+    """Les dégâts du raid (raid.py) : les points d'effort de chaque joueur, une fois toutes les parties calculées. Rien à écrire hors d'un raid."""
+    try:
+        raids, degats = raid.lire_tout(lecteur_github(session))
+        neufs = raid.noter(raids, degats, points, aujourd)
+        if neufs != degats:
+            print("raid :", ecrire_github(session, json.dumps(neufs, ensure_ascii=False), raid.DEGATS, lambda a, b: json.loads(a) == json.loads(b)))
+    except Exception as e:
+        print(f"raid : échec ({type(e).__name__})")
 
 
 def ranger_boites(session):
@@ -401,11 +416,13 @@ def main(args):
         print("montre.json :", ecrire_github(session, texte))
         # Toutes les captures figées, aujourd'hui compris : le tirage dépend des chiffres du jour (types de la barre,
         # balls gagnées plus tard), donc sans ça une ball déjà ouverte pouvait changer de Pokémon dans la journée
-        captures, _ = pokemon.charger_jeu(lire, maintenant.date())
+        captures, etat = pokemon.charger_jeu(lire, maintenant.date())
         figees = json.dumps({"captures": captures}, ensure_ascii=False, indent=0)
         print("captures figées :", ecrire_github(session, figees, pokemon.FIGEES,
                                                  lambda a, b: json.loads(a) == json.loads(b)))
-        calculer_amis(session, maintenant.date())
+        points = {equipe.KIKI: etat["points_jours"]}
+        calculer_amis(session, maintenant.date(), points)
+        noter_raid(session, maintenant.date(), points)
     elif args:
         chemin = Path(args[0]) / MONTRE
         chemin.parent.mkdir(parents=True, exist_ok=True)

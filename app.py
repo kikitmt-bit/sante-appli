@@ -49,6 +49,7 @@ import ecran_pokemon
 import lisible
 import pesees
 import pokemon
+import raid
 import seances_danse
 import seances_rameur
 from pokedex import LEGENDAIRES, POIDS, POKEMON
@@ -454,7 +455,7 @@ def lire_depot(paths, recents=()):
     c, now = _cache(), time.time()
 
     def age_max(p):
-        if p in recents:
+        if p in recents or p == raid.DEGATS:  # les dégâts du raid changent à chaque calcul
             return 120
         moi = globals().get("PREFIXE", "")  # pas encore connu avant la connexion (écran du rameur)
         autre = not p.startswith(moi) if moi else p.startswith("data/joueurs/")
@@ -979,7 +980,7 @@ def accueil_ami():
                 "ta montre dans **Google Santé**.")
     st.markdown("- **Lu :** activité, pas, cardio, séances, sommeil, poids, à partir des 14 jours avant ton inscription. Rien d'autre.\n"
                 "- **Tes chiffres ne sont visibles que par toi** dans l'appli, jamais par les autres joueurs. Eux voient "
-                "seulement le jeu : ton pseudo, ton dresseur sur la carte, ton lieu, tes badges, ton Pokédex, tes belles captures, tes scores de danse, et pour la semaine en cours tes points d'effort et tes pompes, squats et tractions.\n"
+                "seulement le jeu : ton pseudo, ton dresseur sur la carte, ton lieu, tes badges, ton Pokédex, tes belles captures, tes scores de danse, et pour la semaine en cours tes points d'effort (aussi tes dégâts pendant un raid) et tes pompes, squats et tractions.\n"
                 "- **Bon à savoir :** ils sont rangés, avec les mesures du téléphone si tu enregistres une séance de rameur, dans le dépôt privé de Kiki, qui gère l'appli et peut donc y accéder.\n"
                 "- **Date de naissance, taille et sexe** (facultatifs) : ils restent sur ton téléphone. Le jour de ton anniversaire, seule la trace de ton cadeau est enregistrée.\n"
                 "- **Tu peux tout arrêter** quand tu veux : Dresseur → Paramètres → Supprimer mes données.")

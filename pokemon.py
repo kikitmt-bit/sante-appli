@@ -45,6 +45,7 @@ import pandas as pd
 
 import chiffres
 import equipe
+import raid
 import missions
 import regions
 import pesees
@@ -695,7 +696,7 @@ def debut_de(joueur):
     return max(joueur["debut"], REGLAGES["debut"]) if joueur else REGLAGES["debut"]
 
 
-def jouer(stats, resumes, aujourd, figees=(), missions_jours=None, fichiers_jour=None, joueur=None, anniversaires=(), gestes=None, materiel=None, lire_jour=None, equipes=()):
+def jouer(stats, resumes, aujourd, figees=(), missions_jours=None, fichiers_jour=None, joueur=None, anniversaires=(), gestes=None, materiel=None, lire_jour=None, equipes=(), raids=({}, {})):
     """Rejoue le jeu du premier jour à aujourd'hui. stats = DataFrame par jour (chiffres.stats_jour), resumes = {jour:
     résumé}, fichiers_jour = {jour: fichier du jour} (facultatif : moment des Super / Hyper Balls). Les captures
     figées sont reprises telles quelles ; les autres sont tirées. Chaque capture a « c » = les points cumulés au moment
@@ -713,6 +714,7 @@ def jouer(stats, resumes, aujourd, figees=(), missions_jours=None, fichiers_jour
     voyage = Voyage(region, graine_lieux, materiel)
     listes = {region.nom: voyage.especes()}  # les Pokémon de chaque région pour ce joueur
     sport_vu = False  # une minute de sport au moins depuis le début : sinon, la montre ne les mesure peut-être pas (rival.py)
+    points_jours = {}  # les points d'effort de chaque jour, d'une région à l'autre (le raid)
     derniers = []  # les 14 derniers jours, pour les moqueries du rival (rival.py)
     carnet = nouveau_carnet()  # les chiffres du voyage dans la région en cours, pour le Carnet de fin de région
     jour, m, ok, shiny_bonus = debut, mesures({}, [], debut), False, 1  # la partie n'a pas encore commencé (date à venir) : une journée vide, l'appli ne plante pas
@@ -862,6 +864,7 @@ def jouer(stats, resumes, aujourd, figees=(), missions_jours=None, fichiers_jour
         bonus += [("🧩", f"Variété : {NOMS_FAMILLES[f]}", R["bonus_famille"]) for f in nouvelles_familles]
         avant, cumul = cumul, cumul + sum(m["points"].values()) + sum(p for _, _, p in bonus)
         sem["points"] += round(cumul - avant)
+        points_jours[str(jour)] = round(cumul - avant)
         km_jour = s.get("km") if s.get("km") == s.get("km") and s.get("km") else 0
         derniers = derniers[-13:] + [{"jour": str(jour), "pas": round(m["pas"]), "zone": round(m["zone"]), "sommeil": round(m["sommeil"]), "pompes": g.get("pompes", 0), "tractions": g.get("tractions", 0), "squats": g.get("squats", 0), **{k: float(s[k]) if pd.notna(s.get(k)) else None for k in ("fc_repos", "vfc", "gras")}}]
         sport_vu = sport_vu or m["zone"] > 0
@@ -924,6 +927,10 @@ def jouer(stats, resumes, aujourd, figees=(), missions_jours=None, fichiers_jour
         dues += [{"cle": f"net{k}", "ball": "super", "types": None, "raison": f"⚔️ Victoire nette : le défi de {lieu['arene']['champion']} réussi"}
                  for k, lieu in badges if k in voyage.nets]  # le vrai défi réussi, pas seulement « le champion te laisse passer »
         dues += [equipe.ball(d) for d in equipes or () if d["ok"] and d["jour"] == str(jour)]  # défi en équipe réussi : une Super Ball chacun
+        dues += [b for b in raid.du_jour(*raids, ami or equipe.KIKI, points_jours, jour) if not any(i.endswith("#" + b["cle"]) and i != ident(jour, b["cle"], ami) for i in figees)]  # raid gagné : une Shiny Ball, une seule même si les chiffres bougent
+        e_mission = mission_du(jour)
+        if e_mission and e_mission.get("costaud") and missions.costaud_reussi(e_mission["cle"], jour, lambda j: stats.loc[j].to_dict() if j in stats.index else {}, mission_du, gestes):
+            dues.append({"cle": "costaud", "ball": "super", "types": None, "raison": f"🎯 Mission costaude : {missions.MISSIONS[e_mission['cle']]['titre']}"})
         if reprise:
             dues.append({"cle": "reprise", "ball": "poke", "types": None, "raison": "🔄 Poké Ball de la reprise"})
         if equitable(jour) and jour < LANCEMENT.date() and not sem["hebdo"] and sem["jours_ok"] >= R["hebdo_jours"]:
@@ -944,7 +951,7 @@ def jouer(stats, resumes, aujourd, figees=(), missions_jours=None, fichiers_jour
             mi |= {"id": ident(jour, mi["cle"], ami), "jour": jour, "shiny_bonus": shiny_bonus}
             if mi["id"] in figees:
                 continue
-            if en_defi and mi["cle"] in ("super", "hyper"):
+            if en_defi and mi["cle"] in ("super", "hyper", "costaud"):
                 retenues.append(mi)
             else:
                 en_attente.append(mi)
@@ -1044,6 +1051,7 @@ def jouer(stats, resumes, aujourd, figees=(), missions_jours=None, fichiers_jour
                       "frise": frise[-30:],
                       "defi_grise": en_defi, "perdues": perdues,
                       "equipe": next((d for d in reversed(list(equipes or ())) if d["jour"] in (str(aujourd), str(aujourd - dt.timedelta(days=1)))), None),
+                      "raid": raid.etat(*raids, ami or equipe.KIKI, points_jours, aujourd), "points_jours": points_jours,
                       "retenues": [{"ball": mi["ball"], "jour": str(mi["jour"])} for mi in retenues],
                       "missions_gardees": sum(p for _, (_, _, p) in missions_gardees),
                       "sac": [mi["ball"] for mi in en_attente],
@@ -1085,7 +1093,7 @@ def etat_mission(aujourd, stats, mission_du, gestes=None):
         sortie = {"cle": e["cle"], "titre": m["titre"], "texte": m["texte"].replace("{seuil}", chiffres.nombre(seuil)), "seuil": seuil, "unite": m["unite"],
                   "raison": m.get("phrase") or e.get("raison", ""), "valeur": None if valeur is None or valeur != valeur else round(valeur, 1 if m["unite"] == "km" else None),
                   "ok": missions.reussite(e["cle"], aujourd, st, mission_du, gestes) if e["cle"] != "coucher" else None,
-                  "bonus": missions.bonus_de(e["cle"], e), "num": m.get("num"), "geste": m.get("geste")}
+                  "bonus": missions.bonus_de(e["cle"], e), "costaud": missions.costaud_de(e["cle"], e), "num": m.get("num"), "geste": m.get("geste")}
     return sortie
 
 
@@ -1137,7 +1145,8 @@ def charger_jeu(lire, aujourd, joueur=None, anniversaire=False):
     return jouer(stats, resumes, aujourd, figees, (f.get(missions.FICHIER) or {}).get("jours"),
                  {j: f.get(c) for j, c in recents.items()}, joueur, anniv, gestes, materiel,
                  lambda j: lire([f"data/jour/{j.year}/{j}.json"])[f"data/jour/{j.year}/{j}.json"],  # le jour d'une arrivée ou d'une victoire à une arène
-                 equipe.du_joueur(getattr(lire, "racine", lire), ami or equipe.KIKI, aujourd))  # racine : lit aussi les pas du coéquipier
+                 equipe.du_joueur(getattr(lire, "racine", lire), ami or equipe.KIKI, aujourd),  # racine : lit aussi les pas du coéquipier
+                 raid.lire_tout(getattr(lire, "racine", lire)))
 
 
 def figer(dossier):

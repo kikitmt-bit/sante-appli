@@ -9,9 +9,11 @@ Le choix est fait par le calcul de chaque heure (montre.py) et gardé dans data/
 ce qu'il faut lire dans les fichiers du jour (que l'appli ne lit pas) : pas d'avant 13 h, pas d'après 20 h, meilleure heure, heures
 à 1 000 pas ; il ne change plus ensuite. L'appli et pokemon.jouer lisent ce fichier pour savoir si la mission est réussie."""
 import datetime as dt
+import math
 import random
 
 import chiffres
+import seances_rameur
 
 FICHIER = "data/pokemon/missions.json"
 DEPUIS = dt.date(2026, 10, 30)  # premier jour avec une mission
@@ -37,6 +39,9 @@ PALIERS = {"defi": ("pompes", (10, 15, 20)), "cuisses": ("squats", (20, 35, 50))
 TYGNON_APRES = 20
 PLANCHE_DOS = 60  # secondes de planche dans la journée : le dos de la semaine parfaite, pour qui n'a ni barre ni rameur
 PALIER_BONUS = (20, 25, 30)      # les points de chaque palier (Kiki, 04/11) : la première reste bien payée, et progresser rapporte plus
+NOUVELLES_2 = dt.date(2026, 12, 16)  # premier jour des six missions de plus et de la version costaude (Kiki, 15/12 : « il n'y a pas beaucoup de nouveautés »)
+COLERE_APRES = 20                # la colère de Mackogneur (40 pompes) seulement après 20 pompes faites en un jour
+WEEKEND_SPORT = 25               # Tyranocif (40 min de sport) seulement si une journée des 28 dernières en a compté 25
 LANCEMENT = dt.date(2026, 11, 9)  # la remise à zéro : ce qui a été fait avant ne fixe plus le palier demandé
 MEMOIRE = 28                     # jours regardés pour la meilleure journée
 DISTANCE_FIABLE = .65            # mètres par pas (médiane) : en dessous, Lokhlass n'est pas proposé
@@ -92,7 +97,24 @@ MISSIONS = {
               "num": 35, "bonus": 30, "phrase": "Elle danse sous la lune. Toi, dans le salon."},
     "tournee": {"famille": "jambes", "materiel": "velo", "titre": "La tournée de Roucoups", "texte": "20 min de vélo ou 6 km", "seuil": 20, "jours": TOUS_LES_JOURS, "unite": "min",
                 "num": 17, "bonus": 20, "phrase": "Il connaît tous les raccourcis, vus d'en haut."},
+    # Les six du 15/12 (Kiki) : plus de vélo et de rameur, ce qu'il fait vraiment
+    "flamme": {"famille": "cardio", "materiel": "velo", "titre": "La flamme d'Arcanin", "texte": f"{{seuil}} min de vélo à {seances_rameur.WATTS_SPORT} watts ou plus (l'effort Costaud y va tout droit)", "seuil": 20, "jours": TOUS_LES_JOURS, "unite": "min",
+               "num": 59, "bonus": 40, "depuis": NOUVELLES_2, "phrase": "Il avale la route. À toi d'avaler les watts."},
+    "deux_tetes": {"famille": "cardio", "titre": "Les deux cerveaux de Girafarig", "texte": "{seuil} sports différents aujourd'hui (marche, cardio, bras, dos, jambes)", "seuil": 2, "jours": TOUS_LES_JOURS, "unite": "sports",
+                   "num": 203, "bonus": 35, "depuis": NOUVELLES_2, "phrase": "Une tête devant, une tête derrière, et jamais d'accord sur le sport."},
+    "riposte": {"famille": "marche", "titre": "La riposte de Qulbutoké", "texte": "Fais mieux qu'hier : {seuil} pas", "seuil": PAS_FANTOME, "jours": TOUS_LES_JOURS, "unite": "pas",
+                "num": 202, "bonus": 30, "depuis": NOUVELLES_2, "phrase": "Il encaisse, il attend, et il rend le double."},
+    "remous": {"famille": "tirer", "materiel": "rameur", "titre": "Les remous de Léviator", "texte": "{seuil} km de rameur", "seuil": 2, "jours": TOUS_LES_JOURS, "unite": "km",
+               "num": 130, "bonus": 35, "depuis": NOUVELLES_2, "phrase": "Il fut un temps où il barbotait. Plus maintenant."},
+    "colere": {"famille": "pousser", "titre": "La colère de Mackogneur", "texte": "{seuil} pompes dans la journée", "seuil": 40, "jours": TOUS_LES_JOURS, "unite": "pompes", "geste": "pompes",
+               "num": 68, "bonus": 40, "depuis": NOUVELLES_2, "phrase": "On lui a dit que tu t'arrêtais à vingt. Il l'a mal pris."},
+    "seisme": {"famille": "cardio", "titre": "Le séisme de Tyranocif", "texte": "{seuil} min de sport dans la journée", "seuil": 40, "jours": {5, 6}, "unite": "min",
+               "num": 248, "bonus": 45, "depuis": NOUVELLES_2, "phrase": "Quand il bouge, les cartes sont à redessiner."},
 }
+# La version costaude (Kiki, 15/12) : la même mission en plus dur, une Super Ball en plus des points. Seuil fixe, ou le seuil du jour × COSTAUD_FOIS quand il change d'un jour à l'autre.
+COSTAUD = {"doduo": 4500, "trio": 5, "ronde": 4000, "voyage": 9, "sortie": 15000, "serie": 5, "galop": 30, "charge": 45, "traversee": 20, "danse": 20, "tournee": 40,
+           "flamme": 35, "deux_tetes": 3, "remous": 4, "colere": 60, "seisme": 60}
+COSTAUD_FOIS = {"fantome": 1.3, "course": 1.3, "riposte": 1.3, "defi": 1.5, "cuisses": 1.5, "pinces": 1.5, "gainage": 1.5}
 TIRAGE = [c for c, m in MISSIONS.items() if not m.get("ancienne")]
 MATERIELS = ("rameur", "tapis", "velo", "barre")
 VELO_KM = 6  # 6 km de vélo valent les 20 min de la tournée : un trajet rapide compte autant qu'une balade (la montre ne donne pas toujours la distance : les minutes restent)
@@ -171,7 +193,9 @@ def valeur(cle, jour, stats, info, gestes=None):
     if m.get("geste"):
         return ((gestes or {}).get(str(jour)) or {}).get(m["geste"], 0)
     v = {"doduo": e.get("max60"), "trio": e.get("h1000"), "ronde": e.get("pas_soir"), "voyage": s.get("km"), "sortie": s.get("pas"), "fantome": s.get("pas"),
-         "course": s.get("pas"), "galop": s.get(cle_zone(jour)), "charge": s.get("seance_max"), "traversee": s.get("min_rameur"), "danse": s.get("min_danse"), "tournee": s.get("min_velo")}[cle]
+         "course": s.get("pas"), "galop": s.get(cle_zone(jour)), "charge": s.get("seance_max"), "traversee": s.get("min_rameur"), "danse": s.get("min_danse"), "tournee": s.get("min_velo"),
+         "flamme": s.get("velo_watts"), "riposte": s.get("pas"), "remous": s.get("km_rameur"), "seisme": s.get("zone_sport"),
+         "deux_tetes": len(familles_du(s, (gestes or {}).get(str(jour)))) if cle == "deux_tetes" else None}[cle]
     if cle == "voyage" and s.get("km_rameur"):  # toutes les distances : celle de la montre (marche, course, vélo…) + les mètres du rameur
         v = (v if v is not None and v == v else 0) + s["km_rameur"]
     if cle == "tournee" and v is not None and v == v:  # le premier atteint des deux : 20 min ou 6 km, ramenés en minutes
@@ -182,6 +206,25 @@ def valeur(cle, jour, stats, info, gestes=None):
 def seuil_de(cle, e):
     """Le seuil du jour : le fantôme et Rattata ont le leur, calculé quand la mission est tirée et gardé avec elle."""
     return (e or {}).get("seuil") or MISSIONS[cle]["seuil"]
+
+
+def costaud_de(cle, e):
+    """Le seuil de la version costaude, gardé avec la mission quand elle est tirée (None : avant NOUVELLES_2)."""
+    return (e or {}).get("costaud")
+
+
+def _costaud(cle, seuil):
+    if cle in COSTAUD:
+        return COSTAUD[cle]
+    s = seuil * COSTAUD_FOIS[cle]
+    return int(round(s, -2)) if MISSIONS[cle]["unite"] == "pas" else math.ceil(s / 5) * 5 if seuil >= 10 else math.ceil(s)
+
+
+def costaud_reussi(cle, jour, stats, info, gestes=None):
+    """La version costaude est-elle réussie ce jour-là ?"""
+    c = costaud_de(cle, info(jour))
+    v = valeur(cle, jour, stats, info, gestes) if c else None
+    return v is not None and v >= c
 
 
 def bonus_de(cle, e):
@@ -227,6 +270,10 @@ def possible(cle, jour, stats, gestes=None):
         geste, paliers = PALIERS[cle]
         record = meilleure_journee(geste, jour, gestes)
         return next((p for p in paliers if p > record), paliers[-1])
+    if m.get("depuis") and jour < m["depuis"]:
+        return None
+    if cle == "colere" and meilleure_journee("pompes", jour, gestes) < COLERE_APRES:
+        return None
     if cle == "serie" and meilleure_journee("pompes", jour, gestes) < TYGNON_APRES:
         return None
     avant = [stats(jour - dt.timedelta(days=k)) for k in range(1, 29)]  # du plus récent au plus ancien
@@ -236,6 +283,13 @@ def possible(cle, jour, stats, gestes=None):
     if cle == "fantome":
         p = avant[6].get("pas")
         return None if not p or p != p else max(round(p) + 1, PAS_FANTOME)
+    if cle == "riposte":  # hier + 1, entre 4 000 et 10 000 : ni une formalité, ni un marathon. Revu dans la matinée : la montre d'hier arrive parfois tard (calculer)
+        p = avant[0].get("pas")
+        return None if not p or p != p else min(max(round(p) + 1, PAS_FANTOME), 10000)
+    if cle == "flamme":  # son vélo envoie ses watts ? (Pathetico, Bulle, la Red Zone…)
+        return m["seuil"] if any((s.get("velo_watts") or 0) > 0 for s in avant) else None
+    if cle == "seisme":
+        return m["seuil"] if any((s.get("zone_sport") or 0) >= WEEKEND_SPORT for s in avant) else None
     if cle == "course":
         return max(round(sum(pas) / len(pas) * 1.2, -2), PAS_FANTOME)
     if cle == "voyage":  # distance fiable : au moins 65 cm par pas les jours de marche (certaines montres ne la donnent qu'en partie : 57 cm chez un ami, 76 cm chez ceux dont elle est juste)
@@ -291,8 +345,28 @@ def tirer(jour, stats, jours, ami=None, gestes=None, materiel=None):
     rng = random.Random(f"{jour}{ami or ''}")
     note = {f: (sum(f in fait(j) for j in avant) + sum(proposee(j) == f for j in avant) / 2) / PART[f] for f in familles}
     famille = min(familles, key=lambda f: (note[f], rng.random()))
-    cle = rng.choice([c for c in choix if MISSIONS[c]["famille"] == famille])
-    return {"cle": cle, "seuil": seuils[cle], "raison": ""}
+    if jour >= NOUVELLES_2 and "cardio" in familles and random.Random(f"cardio{jour}{ami or ''}").random() < .25:
+        famille = "cardio"  # un jour sur quatre, même s'il en fait déjà tous les jours : sinon les missions de vélo ne sortiraient jamais chez Kiki
+    du_choix = [c for c in choix if MISSIONS[c]["famille"] == famille]
+    if jour < NOUVELLES_2:
+        cle = rng.choice(du_choix)
+        return {"cle": cle, "seuil": seuils[cle], "raison": ""}
+    # une mission ratée à chaque fois revient moins souvent (Kiki, 15/12 : jamais la danse ni les squats) : 1 chance de moins sur 2 à chaque raté de suite, jamais zéro
+    info = lambda j: jours.get(str(j))  # noqa: E731
+
+    def poids(c):
+        rates = 0
+        for k in range(1, 61):
+            j = jour - dt.timedelta(days=k)
+            if j < LANCEMENT:
+                break
+            if (info(j) or {}).get("cle") == c:
+                if reussite(c, j, stats, info, gestes):
+                    break
+                rates += 1
+        return max(.5 ** rates, .1) * (.4 if c == "deux_tetes" else 1)  # Girafarig est facile et toujours possible : sans ça, un jour sur cinq
+    cle = rng.choices(du_choix, [poids(c) for c in du_choix])[0]
+    return {"cle": cle, "seuil": seuils[cle], "raison": "", "costaud": _costaud(cle, seuils[cle])}
 
 
 def choisir(jour, stats, pas_du_matin, hier=None):
@@ -315,7 +389,7 @@ def choisir(jour, stats, pas_du_matin, hier=None):
     return cle, raison
 
 
-def calculer(ancien, aujourd, stats, lire_jour, ami=None, gestes=None, materiel=None):
+def calculer(ancien, aujourd, stats, lire_jour, ami=None, gestes=None, materiel=None, heure=None):
     """Le contenu de missions.json : {"jours": {jour: {cle, seuil, raison, pas_matin, pas_soir, max60, h1000}}}. Les missions déjà
     choisies ne changent plus ; les pas sont relus pour les 3 derniers jours (une montre peut arriver en retard ; le reste est gardé)."""
     jours = dict((ancien or {}).get("jours", {}))
@@ -332,6 +406,10 @@ def calculer(ancien, aujourd, stats, lire_jour, ami=None, gestes=None, materiel=
     j = DEPUIS
     while j <= aujourd:
         e = jours.setdefault(str(j), {})
+        if e.get("cle") == "riposte" and j == aujourd and heure is not None and heure < 12:  # les pas d'hier ont pu arriver depuis
+            s = possible("riposte", j, stats)
+            if s and s > e["seuil"]:
+                e["seuil"], e["costaud"] = s, _costaud("riposte", s)
         if "cle" not in e:
             if j >= NOUVELLES:
                 e.update(tirer(j, lambda x: avec_coeur(dict(stats(x)), jours.get(str(x)), x), jours, ami, gestes, materiel))

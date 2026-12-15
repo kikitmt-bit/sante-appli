@@ -3,7 +3,9 @@ Lieux choisis par Claude le 05/11 sur la carte, dans l'ordre d'Émeraude (Kiki :
 Rayquaza : la Ligue ; Jirachi : le diplôme ; huit sanctuaires (les trois Regi, Latias, Latios, Kyogre, Groudon, Deoxys). Hoenn porte 117 Pokémon sauvages, dont 16 gardés de
 Kanto ; 24 Pokémon de la génération 3 sont gardés pour Kalos, Alola et Galar (POUR_PLUS_TARD), là où les vrais jeux les mettent : Hoenn aurait été bien plus longue que les autres.
 La nouveauté de Hoenn (feuille de route) : la vraie météo. Le téléphone note le temps qu'il fait chez le joueur ; un jour de pluie, les Pokémon Eau sortent trois fois plus souvent,
-un jour de soleil les Pokémon Feu et Plante. Jamais de sommeil ni d'heure de coucher dans les défis."""
+un jour de soleil les Pokémon Feu et Plante. Jamais de sommeil ni d'heure de coucher dans les défis.
+Les champions (15/12, Kiki : ceux de Kanto et Johto trop mous, 7 sur 14 battus sans réussir leur défi) : deux manches chacun, une règle à eux, et 5 jours au lieu de 3 ou 4
+avant qu'ils laissent passer."""
 from pokedex import POKEMON
 from region import arene as _arene, numeros, plan_b as _plan_b, Region, voie as _o
 
@@ -14,30 +16,47 @@ LIEUX = [
     ("Rosyères", 50, 278, 600, "Medhyèna, Zigzaton, Chenipotte, Armulys, Blindalys, Nirondelle", None),
     ("Bois de Clémenti", 100, 190, 470, "Charmillon, Papinox, Balignon, Grainipiot, Pifeuil, Mystherbe, Arcko", None),
     ("Mérouville", 140, 110, 345, "Chuchmur, Tarsal, Azurill, Tarinor, Psykokwak",
-     _arene("Roxanne", "Roche", "Badge Roche", 17, [_o("pas_jour", 9000, "9 000 pas en une journée"), _o("etages", 35, "35 étages en une journée")], _plan_b(3), pokemon="Tarinor")),
+     _arene("Roxanne", "Roche", "Badge Roche", 17, None, _plan_b(5), [
+         ("Racaillou", [_o("pas_jour", 8000, "8 000 pas en une journée"), _o("etages", 35, "35 étages en une journée"), _o("seance", 30, "Une séance de 30 min")]),
+         ("Tarinor", [_o("sport", 30, "30 min de sport, additionnées")])], pokemon="Tarinor")),
     ("Myokara", 180, 200, 845, "Goélise, Bekipan, Makuhita, Hariyama, Magicarpe",
-     _arene("Bastien", "Combat", "Badge Poing", 18, [_o("force", 30, "30 min de muscu ou de rameur en une journée"), _o("pompes", 80, "80 pompes"), _o("sport_jour", 25, "25 min de sport en une journée")], _plan_b(3), pokemon="Hariyama")),
+     _arene("Bastien", "Combat", "Badge Poing", 18, None, _plan_b(5), [
+         ("Makuhita", [_o("pompes", 50, "50 pompes"), _o("tractions", 20, "20 tractions"), _o("force", 20, "20 min de muscu ou de rameur en une journée")]),
+         ("Hariyama", [_o("sport_jour", 20, "20 min de sport en une journée")])], pokemon="Hariyama")),
     ("Grotte Granite", 80, 105, 830, "Mysdibule, Galekid, Galegon, Ramboum, Abra", None),
     ("Poivressel", 190, 470, 660, "Nénupiot, Lombre, Wailmer, Carvanha, Stari, Poussifeu", None),
     ("Lavandia", 160, 515, 395, "Dynavolt, Élecsprint, Rosélia, Gloupti, Avaltout, Kadabra",
-     _arene("Voltère", "Électrik", "Badge Dynamo", 19, [_o("sport_jour", 20, "20 min de sport en une journée"), _o("km", 7, "7 km en une journée")], _plan_b(4), pokemon="Élecsprint")),
+     _arene("Voltère", "Électrik", "Badge Dynamo", 19, None, _plan_b(5), [
+         ("Voltorbe", [_o("sport_jour", 20, "20 min de sport en une journée")]),
+         ("Élecsprint", [_o("seance", 45, "Une séance de 45 min"), _o("pas_jour", 10000, "10 000 pas en une journée")])], pokemon="Élecsprint", regle="Les deux manches en 2 jours de suite, sinon ses piles se rechargent.", fenetre=2)),
     ("Désert", 140, 545, 160, "Kraknoix, Vibraninf, Cacnea, Cacturne, Sabelette, Sablaireau, Lilia, Anorith", None),
     ("Mont Chimnée", 130, 375, 150, "Chamallot, Camérupt, Spoink, Groret, Méditikka", None),
     ("Vermilava", 110, 385, 262, "Chartor, Charmina, Ortide, Galifeu, Tylton",
-     _arene("Adriane", "Feu", "Badge Chaleur", 20, [_o("seance", 30, "Une séance de 30 min"), _o("sport_jour", 25, "25 min de sport en une journée")], _plan_b(4), pokemon="Chartor")),
+     _arene("Adriane", "Feu", "Badge Chaleur", 20, None, _plan_b(5), [
+         ("Camérupt", [_o("sport", 60, "60 min de sport, additionnées")]),
+         ("Chartor", [_o("seance", 35, "Une séance de 35 min")])], pokemon="Chartor", regle="Le feu couve : les minutes de sport s'additionnent jour après jour.")),
     ("Clémenti-Ville", 190, 150, 555, "Parecool, Vigoroth, Monaflèmit, Linéon, Grahyèna",
-     _arene("Norman", "Normal", "Badge Balance", 21, [_o("pas_jour", 10000, "10 000 pas en une journée"), _o("seance", 40, "Une séance de 40 min")], _plan_b(4), pokemon="Monaflèmit")),
+     _arene("Norman", "Normal", "Badge Balance", 21, None, _plan_b(5), [
+         ("Vigoroth", [_o("record", 10000, "Battre ton record de pas")]),
+         ("Monaflèmit", [_o("sport_jour", 25, "25 min de sport en une journée")])], pokemon="Monaflèmit", regle="Son premier Pokémon te renvoie ton reflet : bats ta meilleure journée de pas des 14 jours d'avant ton arrivée.")),
     ("Route 119", 170, 690, 250, "Tropius, Barpau, Hélédelle, Ludicolo, Morphéo, Gobou, Flobio, Rafflesia", None),
     ("Cimetronelle", 130, 765, 140, "Altaria, Absol, Kirlia, Chapignon, Massko",
-     _arene("Alizée", "Vol", "Badge Plume", 22, [_o("etages", 40, "40 étages en une journée"), _o("km", 8, "8 km en une journée")], _plan_b(4), pokemon="Altaria")),
+     _arene("Alizée", "Vol", "Badge Plume", 22, None, _plan_b(5), [
+         ("Hélédelle", [_o("soir", 3000, "3 000 pas après 20 h"), _o("etages", 40, "40 étages en une journée")]),
+         ("Altaria", [_o("km", 7, "7 km en une journée"), _o("seance", 45, "Une séance de 45 min")])], pokemon="Altaria")),
     ("Nénucrique", 210, 1020, 240, "Wailord, Sharpedo, Staross, Akwakwak, Rhinocorne", None),
     ("Mont Mémoria", 100, 962, 330, "Polichombr, Branette, Skelénox, Téraclope, Éoko", None),
     ("Algatia", 160, 1275, 345, "Séléroc, Solaroc, Terhal, Métang, Alakazam",
-     _arene("Lévy et Tatia", "Psy", "Badge Esprit", 23, [_o("soir", 3000, "3 000 pas après 20 h"), _o("seance", 45, "Une séance de 45 min")], _plan_b(4), pokemon="Solaroc")),
+     _arene("Lévy et Tatia", "Psy", "Badge Esprit", 23, None, _plan_b(5), [
+         ("Séléroc", [_o("sport_jour", 20, "20 min de sport en une journée"), _o("soir", 3000, "3 000 pas après 20 h")]),
+         ("Solaroc", [_o("seance", 45, "Une séance de 45 min"), _o("pas_jour", 10000, "10 000 pas en une journée")])], pokemon="Solaroc", regle="Les jumeaux attaquent ensemble : les deux manches le même jour.", fenetre=1)),
     ("Fonds marins", 130, 1185, 455, "Barloche, Barbicha, Écrapince, Colhomard, Vacilys, Armaldo", None),
     ("Pacifiville", 140, 940, 635, "Léviator, Phogleur, Obalie, Laggron, Tengalice", None),
     ("Atalanopolis", 140, 1100, 490, "Milobellus, Kaimorse, Stalgamin, Oniglali, Rhinoféros",
-     _arene("Juan", "Eau", "Badge Pluie", 24, [_o("eau", 40, "40 min de rameur ou de natation"), _o("km", 10, "10 km en une journée")], _plan_b(4), pokemon="Kaimorse")),
+     _arene("Juan", "Eau", "Badge Pluie", 24, None, _plan_b(5), [
+         ("Lovdisc", [_o("sport", 30, "30 min de sport, additionnées")]),
+         ("Barbicha", [_o("eau", 15, "15 min de rameur ou de natation"), _o("km", 7, "7 km en une journée")]),
+         ("Kaimorse", [_o("seance", 40, "Une séance de 40 min")])], pokemon="Kaimorse", regle="Trois vagues au lieu de deux.")),
     ("Route Victoire", 190, 1325, 615, "Draby, Drackhaus, Galeking, Libégon, Gardevoir, Brouhabam", None),
     ("Plateau Éternara", 160, 1380, 545, "Jungko, Braségali, Drattak, Métalosse",
      _arene("Conseil 4", None, "Ligue Pokémon", None, None, _plan_b(5), [
@@ -99,5 +118,5 @@ _DU_TYPE = lambda *types: ", ".join(POKEMON[n]["nom"] for n in _ICI if n not in 
 MOMENTS = {"pluie": _DU_TYPE("Eau"), "soleil": _DU_TYPE("Feu", "Plante")}
 
 REGION = Region("Hoenn", [*range(252, 387), *_DE_KANTO], list(range(377, 387)), LIEUX, CARTE, VIA, MODES, SANCTUAIRES, _RARES, [252, 255, 258], 384, 385,
-                ("seko", "🎁 Cadeau du Professeur Seko"), "diplome-hoenn", "🎓 Diplôme du Professeur Seko", MOMENTS, arene_max=4, reportes=REPORTES)
+                ("seko", "🎁 Cadeau du Professeur Seko"), "diplome-hoenn", "🎓 Diplôme du Professeur Seko", MOMENTS, arene_max=5, reportes=REPORTES)
 REGION.rival = {"Poivressel": "rival-h1-poivressel", "Désert": "rival-h2-desert", "Cimetronelle": "rival-h3-cimetronelle", "Route Victoire": "rival-h4-victoire"}
