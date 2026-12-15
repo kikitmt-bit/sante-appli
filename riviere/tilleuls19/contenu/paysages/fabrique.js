@@ -12,10 +12,10 @@ function secteur(i){
  const gris=hex('#555669'),ligne=hex('#e8dbbd'),ocre=hex('#b69b6b')
  function dalle(a,b,c,d,col){F.quad(a,b,c,d,col,ciel)}
  for(let s=debut;s<debut+100;s+=4){
-  const u=tau*(s+2)/L
+  const u=tau*(s+2)/L,m=milieu(s+2)
   for(let k=1;k<bande.length;k++){
    const a=bande[k-1],b=bande[k],d=(a+b)/2,r=Math.abs(d)
-   const prairie=hex(r<5?'#91984b':r<9?'#7b934c':d<0?'#99a64e':'#889c56')
+   const prairie=fonce(m.teinte,r<5?.91:r<9?.81:d<0?1:.92)
    const cour=villages.has(i)&&r<10&&[14,38,66].includes(s+2-debut-(d<0?8:0))
    const couleur=r<2.86?gris:r<2.95?ligne:r<3.06?gris:r<3.47||cour?ocre:fonce(prairie,.96+.055*Math.sin(u*11+d*.09)+.045*Math.sin(u*5+d*.4))
    dalle(sol(s,a),sol(s,b),sol(s+4,b),sol(s+4,a),couleur)
@@ -26,20 +26,20 @@ function secteur(i){
   F.poser(a[0],a[1]+h,a[2],angle,k);F.s=s
  }
  function ombre(s,d,w,r){
-  const p=sol(s,d);p[1]+=.09
+  F.poser(0,0,0);const p=sol(s,d);p[1]+=.055
   for(let j=0;j<8;j++){
-   const point=j=>{let a=j*tau/8,b=sol(s+Math.round(w*Math.sin(a)),d+r*Math.cos(a));b[1]+=.08;return b}
+   const point=j=>{let a=j*tau/8,b=sol(s+Math.round(w*Math.sin(a)),d+r*Math.cos(a));b[1]+=.045;return b}
    F.tri(p,point(j),point(j+1),hex('#546b42'),ciel)
   }
  }
  const village=villages.has(i),foret=zone===2||zone===5
  for(const side of [-1,1]){
-  const pas=foret?5:zone===4?15:10
+  const pas=foret?6:9
   for(let t=4;t<99;t+=pas){
    const s=debut+t
    if(village && t<85)continue
-   const d=side*(5.6+rand()*5.6)
-   if(rand()<(foret?.94:.54)){
+   const d=side*(5.8+rand()*4)
+   if(rand()<milieu(s).densite*.77){
     ombre(s,d,2,1.95)
     place(s,d,-.08,rand()*tau,.78+.43*rand())
     OBJETS.puys_arbre(F,{plan:1,variante:rand(),essence:foret&&rand()<.78?1:rand()<.33?2:0})
@@ -47,9 +47,9 @@ function secteur(i){
     place(s,side*(4.9+rand()),0,rand()*tau,.9);OBJETS.puys_talus(F,{roche:rand()<.4,variante:rand()})
    }
   }
-  for(let j=0;j<(foret?62:29);j++){
+  for(let j=0;j<Math.round(8+milieu(debut+50).densite*32);j++){
    const s=debut+Math.floor(rand()*100),d=side*(18+rand()*52)
-   if(village&&Math.abs(d)<24)continue
+   if(village&&Math.abs(d)<24||zone===4&&side===1&&Math.abs(d)<53)continue
    place(s,d,-.32,rand()*tau,.85+rand()*.65)
    OBJETS.puys_arbre(F,{plan:2,essence:rand()<(foret?.8:.21)?1:0,variante:rand()})
   }
@@ -60,7 +60,7 @@ function secteur(i){
     F.boite(0,-.52,0,genre==='allier_grange'?9:genre==='allier_maison_brique'?7.4:7.6,.53,genre==='allier_grange'?7.2:6.4,hex('#655956'))
     OBJETS[genre](F,{})
     const bord=side*5.7
-    for(let k=4;k<=8;k+=2){
+    if(zone!==6||t!==38)for(let k=4;k<=8;k+=2){
      place(s+k,bord,-.09);F.cyl(0,0,0,.94,.71,.72+(k%4)*.11,7,hex(k===6?'#637442':'#758840'))
     }
     place(s+10,side*7.4,-.08,rand()*tau,.74)
@@ -74,6 +74,8 @@ function secteur(i){
    F.cyl(0,.94,0,.098,.078,.115,6,hex('#f6eed5'))
   }
  }
+ bordures(F,i)
+ agrementer(F,i)
  const position=new Float32Array(F.p),color=new Uint8Array(F.c.length)
  for(let j=0;j<color.length;j+=3){
   const f=.84+.16*F.n[j+1]-.07*F.n[j]+.05*F.n[j+2]

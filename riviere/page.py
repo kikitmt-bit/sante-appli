@@ -280,9 +280,9 @@ def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=Fa
         contenu = terrain / "contenu/paysages"
         piste = (contenu / "piste.js").read_text(encoding="utf-8")
         worker = "\n".join([piste] + [f.read_text(encoding="utf-8") for f in (
-            contenu / "fabrique.js", RACINE / "moteur_velo/forme.js",
-            terrain / "contenu/objets/monde-allier.js", contenu / "indexer.js", contenu / "envoi.js")])
-        lecteur = (terrain / "moteur_velo/paysages.js").read_text(encoding="utf-8")
+            contenu / "fabrique.js", contenu / "lisieres.js", RACINE / "moteur_velo/forme.js",
+            terrain / "contenu/objets/monde-allier.js", contenu / "decors19P2.js", contenu / "indexer.js", contenu / "envoi.js")])
+        lecteur = (terrain / "moteur_velo/horizon.js").read_text(encoding="utf-8") + "\n" + (terrain / "moteur_velo/paysages.js").read_text(encoding="utf-8")
         js = "const PAYSAGES = (() => {\n" + piste + "\nconst source = " + _js(worker) + ";\n" + lecteur + "\n})();\n" + js
     if charges != attendus:
         raise ValueError(f"Modules manquants {sorted(attendus - charges)}")

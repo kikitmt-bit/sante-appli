@@ -8,7 +8,7 @@ function niveau(col){
   pieces:noms.map(nom=>({nom,long:800,virage:45,large:6.12,g:"plan",d:"plan"}))}
 }
 function menu(el){
- el.querySelector(".m-nom").textContent="Bulle · 19N.9"
+ el.querySelector(".m-nom").textContent="Bulle · 19P.2"
  const b=document.createElement("button")
  b.id="changerParcours";b.className="m-sec"
  b.textContent=actif?"↔ Petit col":"↔ Les huit paysages · 6,4 km"
@@ -55,21 +55,11 @@ async function init(scene){
  let ferme=false,alarme
 scene.fog=new T.Fog(0x899f9b,115,268)
 const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
-const ciel=new T.Mesh(new T.SphereGeometry(274,40,20),new T.ShaderMaterial({
- side:T.BackSide,depthWrite:false,
- vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`varying vec3 d;
- void main(){
- vec3 q=normalize(d);float h=q.y,a=atan(q.z,q.x);
- vec3 c=mix(vec3(1.,.905,.73),vec3(.39,.695,.84),smoothstep(.0,.54,h));
- float f=.024*sin(7.*a)+.014*cos(21.*a)+.005*sin(46.*a);
- if(h<.13+f+.05*cos(3.*a))c=vec3(.54,.65,.71);
- if(h<.102+f*.7+.047*cos(5.*a+.9))c=vec3(.36,.525,.59);
- if(h<.065+.017*sin(11.*a)+.012*cos(24.*a))c=vec3(.31,.47,.45);
- if(h<.022+.014*cos(16.*a))c=vec3(.51,.605,.415);
- if(h<-.08)c=vec3(.4,.51,.32);
- gl_FragColor=vec4(c,1.);
- }`
+const fond=panorama(T)
+const ciel=new T.Mesh(new T.SphereGeometry(274,48,24),new T.ShaderMaterial({
+ side:T.BackSide,depthWrite:false,uniforms:{pano:{value:fond}},
+ vertexShader:'varying vec2 coord;void main(){coord=vec2(uv.x,.40+position.y/274.*1.34);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'varying vec2 coord;uniform sampler2D pano;void main(){gl_FragColor=texture2D(pano,coord);}'
 }))
 ciel.renderOrder=-10;scene.add(ciel)
 const actifs=new Map(),bilan={crees:0,liberes:0,pic:0,maxOctets:0,ignores:0}
@@ -151,7 +141,7 @@ function fermer(){
  if(w){w.onmessage=w.onerror=w.onmessageerror=null;w.terminate()}
  for(const o of actifs.values()){scene.remove(o);o.geometry.dispose();bilan.liberes++}
  actifs.clear();mat.dispose()
- scene.remove(ciel);ciel.material.dispose();ciel.geometry.dispose()
+ scene.remove(ciel);fond.dispose();ciel.material.dispose();ciel.geometry.dispose()
  scene.fog=ancien.fog;camera.far=ancien.far;camera.updateProjectionMatrix();POST.mat.uniforms.uF.value=ancien.uF
  removeEventListener("pagehide",fermer)
 }
@@ -159,7 +149,7 @@ addEventListener("pagehide",fermer)
 addEventListener("pageshow",e=>{if(e.persisted && ferme)location.reload()})
 function brume(){
  if(ferme)return
- scene.fog.near=125;scene.fog.far=268;scene.fog.color.setHex(0x829b89)
+ scene.fog.near=90;scene.fog.far=251;scene.fog.color.setHex(0x86a9a0)
  if(camera.far!==285){camera.far=285;camera.updateProjectionMatrix()}
  POST.mat.uniforms.uF.value=285
 }
