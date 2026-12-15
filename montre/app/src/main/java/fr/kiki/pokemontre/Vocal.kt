@@ -122,10 +122,9 @@ class VocalActivity : Activity() {
         tour++
         try { Wearable.getMessageClient(this).removeListener(recepteur) } catch (e: Exception) { }
         reco?.destroy()
-        voix?.stop()
-        if (courante === this) courante = null
-        // La voix reste prête 3 min (elle met ~20 s à démarrer), puis rend sa mémoire : ~190 Mo, et rien ne tourne quand on ne parle pas à Claude
-        main.postDelayed({ if (courante == null) { try { VOIX?.shutdown() } catch (e: Exception) { }; VOIX = null; VOIX_PRETE = false } }, 3 * 60_000L)
+        // La voix est rendue tout de suite (elle se recharge en ~5 s à l'ouverture, pendant qu'on parle) : rien ne tourne quand on ne
+        // parle pas à Claude. Pas de délai : une minuterie s'arrête quand la montre dort, et la voix restait chargée (15/12).
+        if (courante === this) { courante = null; try { VOIX?.shutdown() } catch (e: Exception) { }; VOIX = null; VOIX_PRETE = false }
         demandeWifi?.let { try { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) } catch (e: Exception) { } }
         super.onDestroy()
     }
@@ -462,7 +461,7 @@ class VocalActivity : Activity() {
         /**
          * Démarre la voix de synthèse et la réveille en silence (une phrase écrite dans un fichier, sans son) : à froid,
          * elle met ~20 s avant de dire le premier mot (mesuré le 17/11). Appelé à l'ouverture de
-         * l'écran seulement (15/12 : avant, à chaque lancement de l'appli, pour rien) ; rendue 3 min après la fermeture.
+         * l'écran seulement (15/12 : avant, à chaque lancement de l'appli, pour rien) ; rendue à la fermeture.
          */
         fun prechauffer(ctx: Context) {
             if (VOIX != null) return
