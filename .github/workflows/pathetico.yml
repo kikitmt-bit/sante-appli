@@ -65,6 +65,11 @@ jobs:
           python3 -c "import json, os; print(json.dumps({'GITHUB_TOKEN': os.environ['JETON'], 'PROPRIETAIRE_ID': os.environ['PROPRIO'], **({'FCM_COMPTE': os.environ['FCM']} if os.environ.get('FCM') else {})}))" > "$RUNNER_TEMP/secrets.json"
           npx --yes wrangler@4 pages secret bulk "$RUNNER_TEMP/secrets.json" --project-name=pathetico
           rm -f "$RUNNER_TEMP/secrets.json"
+      # (17/12) La salle « Rouler à deux » de Bulle : un Worker à part, publié AVANT la page, car la page s'y relie (riviere/cloudflare/wrangler.toml).
+      - name: Publier la salle « Rouler à deux »
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        working-directory: riviere/cloudflare/salle
+        run: npx --yes wrangler@4 deploy
       - name: Publier (la page et le petit serveur)
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         working-directory: riviere/cloudflare

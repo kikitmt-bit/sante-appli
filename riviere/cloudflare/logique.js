@@ -75,7 +75,7 @@ export function donneesDuJoueur({joueur, seances, autres, records, dresseur, lie
   for (const m of MACHINES_SEANCE) if (m !== "rameur") dernieres[m] = derniere(a.filter(x => machineDe(x) === m));
   const d = {lien: lien || null, m_coup: mCoupMontre(s), derniere: dernieres.rameur, kiki: joueur === KIKI,
     dernieres: Object.fromEntries(Object.entries(dernieres).filter(([, v]) => v)), records: (records || {}).records || {},
-    dresseur: Object.fromEntries(["peau", "casquette", "veste", "pantalon"].filter(k => (dresseur || {})[k]).map(k => [k, dresseur[k]]))};
+    dresseur: Object.fromEntries(["nom", "peau", "casquette", "veste", "pantalon"].filter(k => (dresseur || {})[k]).map(k => [k, dresseur[k]]))};
   const pj = jour ? pourLeJeu(jour, classement(jour, recordsDeTous, dresseursDeTous, joueur)) : null;
   if (pj) d.jour = pj;
   return d;

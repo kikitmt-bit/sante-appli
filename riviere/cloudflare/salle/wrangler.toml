@@ -1,0 +1,14 @@
+# La salle « Rouler à deux » de Bulle : un petit Worker à part, car un Durable Object ne peut pas vivre dans Pages. Formule gratuite
+# (Durable Objects SQLite). Aucune adresse publique : seul le serveur de Pages lui parle (functions/api/salle.js), après Access.
+name = "bulle-salle"
+main = "salle.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+[[durable_objects.bindings]]
+name = "SALLE"
+class_name = "Salle"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Salle"]

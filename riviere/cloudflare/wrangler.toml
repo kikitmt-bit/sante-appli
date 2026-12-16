@@ -1,0 +1,10 @@
+# Pathetico sur Cloudflare Pages : ce fichier relie la page à la salle « Rouler à deux » (17/12 ; salle/, un Worker à part, publié avant).
+# Les secrets (GITHUB_TOKEN, PROPRIETAIRE_ID, FCM_COMPTE) n'ont rien à faire ici : .github/workflows/pathetico.yml les donne.
+name = "pathetico"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+[[durable_objects.bindings]]
+name = "SALLE"
+class_name = "Salle"
+script_name = "bulle-salle"

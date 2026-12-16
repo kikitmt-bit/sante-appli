@@ -198,6 +198,7 @@ async function envoyerFichier(request, env) {
   return r.status === 201 || r.status === 200 ? json({ok: true, chemin: `${BRANCHE_FICHIERS} / ${chemin}`}) : json({erreur: "GitHub refuse (" + r.status + ")."}, 502);
 }
 
+export {adresseVerifiee, json, sha256};   // pour salle.js
 export async function onRequest({request, env, params}) {
   const route = [].concat(params.chemin || []).join("/");
   if (!env.GITHUB_TOKEN) return json({erreur: "Le serveur n'est pas encore réglé (GITHUB_TOKEN)."}, 503);
