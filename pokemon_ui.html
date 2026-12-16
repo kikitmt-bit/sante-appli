@@ -571,6 +571,8 @@ details.regles{color:#484838 !important}
 .suivi{grid-column:1/-1;margin:0}
 .suivi button:before{display:inline-block;transition:transform .15s}.suivi button.on:before{transform:rotate(90deg)}
 .suivi .tx .bar{flex:0 0 100%;height:7px;border-radius:4px;background:#484838;padding:1px;margin-bottom:3px}.suivi .tx .bar i{display:block;height:100%;background:#48C868;border-radius:3px}
+.suivi .suite{display:none}.suivi.tout .suite{display:block}.suivi .voir-tout{display:block;text-align:center;padding:7px 0 5px;border-top:2px dashed #D8D8B8;color:#B05010;font-size:16px;cursor:pointer}
+.suivi .voir-tout:before{content:"Voir tout"}.suivi.tout .voir-tout:before{content:"Voir moins"}
 .suivi .suivi-d .speciale{margin:2px 0 8px;box-shadow:none;border-width:2px}
 .lien-direct{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;color:#C9D3EA;font-size:16px;line-height:1.15}.lien-direct button{padding:4px 2px;background:none;border:0;color:#C9D3EA;font:inherit;text-align:left;text-decoration:underline;cursor:pointer}.lien-direct .croix{flex:none;padding:4px 8px;font-size:18px;text-decoration:none}
 .muscu-points{background:#F8F8E8;border:3px solid #484838;border-radius:12px 5px;box-shadow:3px 3px 0 rgba(10,15,35,.45);padding:9px 12px;margin-bottom:12px;color:#383828;font-size:18px;line-height:1.15}
@@ -611,7 +613,6 @@ details.regles{color:#484838 !important}
     <div class="carte" id="barre"></div>
     <h2><img class="ico g" id="ic-spe" alt="">Tes objectifs du jour</h2>
     <div class="grille2" id="speciales"></div>
-    <div id="prochains"></div>
     <div id="bloc-dernieres"><h2><img class="ico g" id="ic-der" alt="">Dernières captures</h2><div id="dernieres"></div></div>
   </section>
   <section id="o-dex" hidden>
@@ -3862,37 +3863,23 @@ function brancherGestes(racine) {
   racine.querySelectorAll("[data-compte]").forEach(b => b.onclick = () => entrainement(b.dataset.compte));
   racine.querySelectorAll("[data-danse]").forEach(b => b.onclick = () => danse());
 }
-// Tes prochains objectifs (02/11, idée de Kiki) : aucune règle en plus, juste les 3 buts les plus proches parmi ce qui existe déjà, pour
-// avoir toujours quelque chose à viser. Classés par points à faire (une espèce ou un jour ≈ 100 points : une barre). Rien sur ce qui viendra après.
 // « (≈ 2 barres) » ; rien sous une barre : 30 points n'en valent pas une
 const barresDe = pts => { const n = Math.round(pts / D.barre.taille); return n >= 1 && pts >= D.barre.taille * .75 ? ` (≈ ${n} barre${n > 1 ? "s" : ""})` : ""; };
-function prochainsObjectifs() {
-  const d = V.defi, liste = [], route = (p, min = 0) => Math.max(Math.ceil(p), min);
-  if (d && d.arrive) liste.push({rang: -1, ic: LIEUX[d.lieu].arene.image ? ico(IMG.badge(LIEUX[d.lieu].arene.image)) : ico("ligue"), t: `Battre ${CHAMPIONS[d.numero].nom}`, v: resteDefi(), va: "speciales", prio: true});
-  else if (d) { const a = LIEUX[d.lieu].arene;
-    liste.push({rang: d.reste, ic: a.image ? ico(IMG.badge(a.image)) : ico("ligue"), t: a.type ? `Arène ${/^[AEIOUÉ]/.test(CHAMPIONS[d.numero].nom) ? "d'" : "de "}${CHAMPIONS[d.numero].nom}` : "La Ligue Pokémon", v: `encore ${fr(d.reste)} pts de route`, va: "voyage", prio: true}); }
+// Les buts de la route et du Pokédex, pour la liste unique de dessinerSpeciales (Kiki, 16/12) ; rang = points d'effort à faire (une espèce ou un jour ≈ 100). Rien sur ce qui viendra après.
+function butsDeLaRoute() {
+  const d = V.defi, l = [], part = (a, z) => z > a ? Math.max(0, Math.min((V.pos - a) / (z - a) * 100, 100)) : 0;
+  const encore = p => `encore ${fr(Math.max(Math.ceil(p), 0))} pts de route`;
+  if (d && !d.arrive) { const a = LIEUX[d.lieu].arene, avant = LIEUX.slice(0, d.lieu).filter(x => x.arene).pop();
+    l.push({cle: "arene", rang: -1, va: "voyage", ic: a.image ? ico(IMG.badge(a.image)) : ico("ligue"),
+      nom: a.type ? `Arène ${/^[AEIOUÉ]/.test(CHAMPIONS[d.numero].nom) ? "d'" : "de "}${CHAMPIONS[d.numero].nom}` : "La Ligue Pokémon", val: encore(d.reste), p: part(avant ? avant.dist : 0, LIEUX[d.lieu].dist)}); }
   const suivant = LIEUX[V.ici + 1];
-  if (suivant && !(d && d.arrive) && !(d && d.lieu === V.ici + 1)) liste.push({rang: suivant.dist - V.pos, ic: ico("carte"), t: suivant.nom.replace(" (retour)", ""), v: `encore ${fr(route(suivant.dist - V.pos))} pts de route`, va: "voyage"});
-  const nb = Object.keys(collection()).length, rg = rangDex(nb);
-  if (rg.suivant) liste.push({rang: rg.reste * 100, ic: ico("radar"), t: `Rang ${rg.suivant}`, v: `encore ${rg.reste} espèce${rg.reste > 1 ? "s" : ""}`, va: "dex"});
-  const plusPres = sanctOuverts()[0];  // un seul sanctuaire ouvert ici, le plus avancé (15/12, Kiki : deux lignes « Sanctuaire » pareilles)
-  (V.sanctuaires || []).forEach(x => { if (x.fait || (x.atteint && x !== plusPres)) return;
-    const r = x.cible - x.valeur, dist = LIEUX[x.lieu].dist - V.pos;
-    liste.push(x.atteint ? {rang: r * 100, ic: ico("master"), t: `Légendaire · ${nomSanct(x)}`, v: `encore ${r} jour${r > 1 ? "s" : ""} à Hyper Ball`, va: "speciales"}
-      : {rang: dist + 400, ic: ico("master"), t: `Sanctuaire · ${nomSanct(x)}`, v: `encore ${fr(route(dist))} pts de route`, va: "voyage"}); });
-  if (J.serie >= R.master_jours / 2) { const r = R.master_jours - J.serie; liste.push({rang: r * 100, ic: ico("sball"), t: "Shiny Ball", v: `encore ${r} jour${r > 1 ? "s" : ""} d'objectif`, va: "speciales"}); }
-  // le champion est toujours là s'il existe (l'évolution reste une surprise) ; le reste complète, du plus proche au plus lointain
-  liste.sort((a, b) => a.rang - b.rang);
-  return [...liste.filter(x => x.prio), ...liste.filter(x => !x.prio)].slice(0, 3).sort((a, b) => a.rang - b.rang);
-}
-function dessinerProchains() {
-  const el = document.getElementById("prochains"), l = prochainsObjectifs();
-  if (!l.length) { el.innerHTML = ""; return; }
-  el.innerHTML = `<div class="prochains"><b class="titre-p">Tes prochains objectifs</b>${l.map((x, i) => `<button data-i="${i}"><span class="ic">${x.ic}</span><span class="tx"><b>${x.t}</b><small>${x.v}</small></span></button>`).join("")}</div>`;
-  el.querySelectorAll("button").forEach(b => b.onclick = () => { const k = l[b.dataset.i].va; vibre(8);
-    if (k === "dex") return montrerOnglet("dex");
-    const c = document.getElementById(k); if (c) c.scrollIntoView({behavior: "smooth", block: "center"}); });
-  rognerImages(el);
+  if (suivant && !(d && d.arrive) && !(d && d.lieu === V.ici + 1))
+    l.push({cle: "lieu", rang: suivant.dist - V.pos, va: "voyage", ic: ico("carte"), nom: suivant.nom.replace(" (retour)", ""), val: encore(suivant.dist - V.pos), p: part(LIEUX[V.ici].dist, suivant.dist)});
+  const rg = rangDex(Object.keys(collection()).length);
+  if (rg.suivant) l.push({cle: "rang", rang: rg.reste * 100, va: "dex", ic: ico("radar"), nom: `Rang ${rg.suivant}`, val: `encore ${rg.reste} espèce${rg.reste > 1 ? "s" : ""}`, p: rg.pct});
+  (V.sanctuaires || []).filter(x => !x.fait && !x.atteint).slice(0, 1).forEach(x => { const dist = LIEUX[x.lieu].dist - V.pos;
+    l.push({cle: "sanctuaire", rang: dist + 400, va: "voyage", ic: ico("master"), nom: `Sanctuaire · ${nomSanct(x)}`, val: encore(dist), p: part(0, LIEUX[x.lieu].dist)}); });
+  return l;
 }
 // Un niveau gagné se dit sur sa carte toute la journée où on le découvre ; l'évolution reste une surprise (Kiki, 03/11 : ni silhouette ni compte à rebours).
 function niveauDuJour(st) {
@@ -3970,6 +3957,7 @@ function dessinerAOuvrir() {
   brancherSpeciaux(); badgesPropres(el);
 }
 
+let TOUS_LES_BUTS = false;  // « Voir tout » reste ouvert quand la page se redessine
 function dessinerSpeciales() {
   const gagnee = cle => CAPTURES.some(c => c.jour === D.aujourdhui && c.id.split("#")[1].startsWith(cle));
   const j = (v, s) => `<div class="jauge"><div class="${v >= s ? "ok" : ""}" style="width:${Math.min(v / s * 100, 100)}%"></div></div>`;
@@ -3997,7 +3985,8 @@ function dessinerSpeciales() {
       <div class="ligne"><span>Cette nuit : ${J.sommeil ? h(J.sommeil) : "—"}</span><span>${h(R.nuit)}</span></div>${j(J.sommeil, R.nuit)}
       <div class="ligne"><span>${ico("shiny", "p brille")} Chance de shiny aujourd'hui</span><span>×${String(Math.round(J.shiny_bonus * 100) / 100).replace(".", ",")}</span></div>
       ${nuit ? `<div class="reste">Touche pour passer au Centre Pokémon.</div>` : `<div class="reste" style="color:#9AA7C2">Pas de souci si c'est raté : les balls sont gagnées quand même.</div>`}</div>`;
-  // Les bonus : une liste comme « Tes prochains objectifs » (Kiki, 03/11 : les petites tuiles n'étaient pas belles) ; on touche une ligne pour le détail
+  // Une seule liste (Kiki, 16/12 : « Tes bonus » et « Tes prochains objectifs » se répétaient) : les 3 buts les plus proches, les autres derrière « Voir tout ».
+  // On touche une ligne pour le détail, ou pour aller à la carte ou au Pokédex.
   const pct = (v, c) => Math.min(c ? v / c * 100 : 0, 100);
   const S = G.semaine, nomsF = {marche: "La marche", cardio: "Le cardio", pousser: "Les bras", tirer: "Le dos", jambes: "Les jambes"};
   // ce qui coche chaque sport, dans la journée (Kiki, 07/11) : le même calcul que missions.familles_du
@@ -4015,14 +4004,18 @@ function dessinerSpeciales() {
       <div class="tete">${ico("super")}Semaine parfaite</div><div class="gain">Les ${R.familles_semaine} sports, chacun un jour différent (un jour ne coche qu'un seul sport) = une Super Ball. +${R.bonus_famille} pts la première fois de la semaine pour chaque sport. Tout repart le lundi.</div>
       <div class="ligne"><span>Jours</span><span>${Object.keys(PARF).length} / ${R.familles_semaine}</span></div>${j(Object.keys(PARF).length, R.familles_semaine)}${frise()}
       ${Object.entries(nomsF).map(([f, n]) => `<div class="ligne"><span>${PARF[f] ? `✅ ${n} <small style="opacity:.7">${nomJ(PARF[f])}</small>` : `▫️ ${n}`}</span><span style="text-align:right;opacity:.75">${commentF[f]}</span></div>`).join("")}</div>`;
-  const bonus = [
-    S ? {cle: "semaine", ic: ico("super"), nom: "Semaine parfaite", val: `${Object.keys(PARF).length} / ${R.familles_semaine} jours`, p: pct(Object.keys(PARF).length, R.familles_semaine), detail: carteSemaine()} : null,
-    {cle: "shiny", ic: ico("sball"), nom: "Shiny Ball", val: `${J.serie} / ${R.master_jours} jours`, p: pct(J.serie, R.master_jours), detail: carteShiny},
+  const jours = n => Math.max(n, 0) * 100;
+  const bonus = [...butsDeLaRoute(),
+    S ? {cle: "semaine", rang: S.variete ? null : jours(R.familles_semaine - Object.keys(PARF).length), ic: ico("super"), nom: "Semaine parfaite", val: `${Object.keys(PARF).length} / ${R.familles_semaine} jours`, p: pct(Object.keys(PARF).length, R.familles_semaine), detail: carteSemaine()} : null,
+    {cle: "shiny", rang: mas ? null : jours(R.master_jours - J.serie), ic: ico("sball"), nom: "Shiny Ball", val: `${J.serie} / ${R.master_jours} jours`, p: pct(J.serie, R.master_jours), detail: carteShiny},
     {cle: "nuit", ic: ico("nuit"), nom: "Bonne nuit", val: `${J.sommeil ? h(J.sommeil) : "—"} / ${h(R.nuit)}`, p: pct(J.sommeil, R.nuit), detail: carteNuit},
     D.pesees && (balanceDe() !== "aucune" || D.pesees.nb) ? {cle: "pesee", ic: ico("masse"), nom: "Pesée", val: `${D.pesees.nb} / ${D.pesees.cible} cette semaine`, p: pct(D.pesees.nb, D.pesees.cible), detail: cartePesee()} : null,
-    ...sanctOuverts().map((x, i) => ({cle: "sanct" + i, ic: ico("master"), nom: `Légendaire · ${nomSanct(x)}`, val: `${x.valeur} / ${x.cible} jours à Hyper Ball`, p: pct(x.valeur, x.cible), detail: carteSanctuaire(x)})),
+    ...sanctOuverts().map((x, i) => ({cle: "sanct" + i, rang: jours(x.cible - x.valeur), ic: ico("master"), nom: `Légendaire · ${nomSanct(x)}`, val: `${x.valeur} / ${x.cible} jours à Hyper Ball`, p: pct(x.valeur, x.cible), detail: carteSanctuaire(x)})),
     G.chasse && G.chasse.actif ? {cle: "chasse", ic: ico("radar"), nom: "Chasse aux shiny", val: `${Math.round(G.chasse.chance * 100)} %`, p: G.chasse.chance * 100, detail: carteChasse()} : null,
   ].filter(Boolean);
+  // sans rang (nuit, pesée, chasse, déjà gagné) : jamais parmi les 3 premiers
+  const buts = bonus.filter(x => x.rang != null).sort((a, b) => a.rang - b.rang), reste = [...buts.slice(3), ...bonus.filter(x => x.rang == null)];
+  const ligneBut = x => `<button data-c="${x.cle}"><span class="ic">${x.ic}</span><span class="tx"><b>${x.nom}</b><small>${x.val}</small><span class="bar"><i style="width:${x.p}%"></i></span></span></button><div class="suivi-d" data-d="${x.cle}"></div>`;
   const rel = G.relance, carteRelance = rel && !rel.fait ? `<div class="speciale mission">
       <div class="tete">${ico("poke")}Objectif de reprise</div><div class="gain">Pour repartir en douceur : une Poké Ball, et ta journée compte comme un jour d'objectif.</div>
       <div class="ligne"><span>👟 ${fr(J.pas)}</span><span>${fr(rel.cible)}</span></div>${j(J.pas, rel.cible)}
@@ -4044,9 +4037,12 @@ function dessinerSpeciales() {
       <div class="ligne"><span>🔥 ${Math.round(J.zone)} min</span><span>${R.exploit_zone} min</span></div>${j(J.zone, R.exploit_zone)}
       <div class="lien">ou une séance</div>
       <div class="ligne"><span>💪 ${Math.round(J.seance)} min</span><span>${R.exploit_seance} min</span></div>${j(J.seance, R.exploit_seance)}${verrou("hyper") || ""}</div>`
-    + `<div class="prochains suivi"><b class="titre-p">Tes bonus</b>${bonus.map(x => `<button data-c="${x.cle}"><span class="ic">${x.ic}</span><span class="tx"><b>${x.nom}</b><small>${x.val}</small><span class="bar"><i style="width:${x.p}%"></i></span></span></button><div class="suivi-d" data-d="${x.cle}"></div>`).join("")}</div>`;
+    + `<div class="prochains suivi ${TOUS_LES_BUTS ? "tout" : ""}"><b class="titre-p">Tes prochains objectifs</b>${buts.slice(0, 3).map(ligneBut).join("")}${reste.length ? `<div class="suite">${reste.map(ligneBut).join("")}</div>
+      <span class="voir-tout" role="button" tabindex="0"></span>` : ""}</div>`;
+  { const vt = document.querySelector("#speciales .voir-tout"); if (vt) vt.onclick = () => { TOUS_LES_BUTS = vt.parentNode.classList.toggle("tout"); vibre(8); }; }
   document.querySelectorAll("#speciales .suivi button").forEach(b => b.onclick = () => {
-    const ouvert = b.classList.contains("on");
+    const ouvert = b.classList.contains("on"), va = bonus.find(x => x.cle === b.dataset.c).va;
+    if (va) { vibre(8); if (va === "dex") montrerOnglet("dex"); else document.getElementById(va).scrollIntoView({behavior: "smooth", block: "center"}); return; }
     document.querySelectorAll("#speciales .suivi button").forEach(x => x.classList.remove("on"));
     document.querySelectorAll("#speciales .suivi-d").forEach(x => x.innerHTML = ""); vibre(10);
     if (ouvert) return;
@@ -6278,14 +6274,14 @@ function relierNav() {  // (l'ancienne écoute est retirée : ce cadre peut êtr
   if (PW.__ongletJeu && PW.__ongletJeu !== "aventure") montrerOnglet(PW.__ongletJeu, false);
   else P.body.classList.remove("page-sante");
 }
-function dessiner() { etatVoyage(); dessinerAOuvrir(); dessinerVoyage(); dessinerBandeauVoyage(); dessinerDernieres(); dessinerStarter(); dessinerProchains(); dessinerMonDresseur(); dessinerAmis(); dessinerRecreation(); dessinerOnglets();
+function dessiner() { etatVoyage(); dessinerAOuvrir(); dessinerVoyage(); dessinerBandeauVoyage(); dessinerDernieres(); dessinerStarter(); dessinerSpeciales(); dessinerMonDresseur(); dessinerAmis(); dessinerRecreation(); dessinerOnglets();
   if (ONGLET === "dex") dessinerDex(); }
 // La page vient de (re)démarrer : un calque resté là appartient à l'ancienne page, ses minuteurs et ses boutons sont morts (écran noir, ✕ sans effet). On l'enlève.
 // La partie du lancement (ou une suivante), vue pour la première fois sur ce téléphone : les records de muscu et de danse repartent de zéro (les réglages de la danse restent)
 try { if (parseInt(R.partie) >= 5 && localStorage.getItem("pkm_partie_vue") !== String(R.partie)) { localStorage.removeItem("pkm_entr");
   const m = JSON.parse(localStorage.getItem("pkm_danse") || "{}"); delete m.best; localStorage.setItem("pkm_danse", JSON.stringify(m)); localStorage.setItem("pkm_partie_vue", String(R.partie)); } } catch (e) {}
 P.querySelectorAll(".pkm-ecran,.pkm-entr,#pkm-intro,#pkm-badge,#pkm-voile,#pkm-evo,#pkm-dresseur,#pkm-fiche,#pkm-duel").forEach(x => x.remove());
-dessinerBarre(); dessinerSpeciales(); dessinerRegles(); dessinerTests(); dessiner(); relierNav();
+dessinerBarre(); dessinerRegles(); dessinerTests(); dessiner(); relierNav();
 if (D.direct) montrerOnglet("muscu", false);
 { // premier lancement de la partie (le cadeau du Professeur pas encore ouvert) : on crée son dresseur, puis l'aventure
   const chen = CAPTURES.find(c => c.id.endsWith("#" + CADEAU));
