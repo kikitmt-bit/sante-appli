@@ -441,9 +441,6 @@ h2{color:#fff;font-size:21px;text-shadow:2px 2px 0 #141C38;margin:16px 2px 8px}
 .raid-scene{position:relative;width:100%;aspect-ratio:3/2;background:#CFE3F0 center/cover no-repeat;image-rendering:pixelated}
 .raid-scene .geant{position:absolute;transform:translate(-50%,-100%);width:27%;image-rendering:pixelated;filter:drop-shadow(0 3px 0 rgba(0,0,0,.25))}
 .raid-scene.fuite .geant{opacity:.25}.raid-scene.battu .geant{transform:translate(-50%,-80%) rotate(90deg);filter:grayscale(.7)}
-.types-jour{margin-top:8px;font-size:15px;line-height:1.25;color:#383828}.types-jour summary{cursor:pointer;list-style:none}.types-jour summary::-webkit-details-marker{display:none}
-.types-jour summary b{font-weight:400;color:#B05010}.types-jour .ts{display:block;margin-top:2px}.types-jour summary i{display:block;font-style:normal;font-size:14px;color:#C03028;margin-top:4px}.types-jour[open] summary i{display:none}
-.tj{display:grid;grid-template-columns:132px 1fr;gap:6px;align-items:center;padding:4px 0;border-top:2px dashed #D8D8B8}.tj.ici>span:first-child{color:#C03028}.types-jour[open] summary{margin-bottom:6px}.types-jour small{display:block;margin-top:5px;font-size:14px;color:#686850}
 .raid-dr{position:absolute;width:10%;aspect-ratio:14/19;transform:translate(-50%,-100%)}.raid-dr canvas{position:relative;display:block;width:100%;height:100%;image-rendering:pixelated}
 .raid-dr::before{content:"";position:absolute;left:8%;right:8%;bottom:-5%;height:15%;border-radius:50%;background:rgba(20,50,90,.35)}
 .raid-scene.battu .raid-dr canvas{animation:raid-joie .5s steps(4) infinite alternate}.raid-scene.battu .raid-dr:nth-child(even) canvas{animation-delay:.25s}
@@ -3509,6 +3506,8 @@ const ALVEOLES = selon([[410, 518], [472, 518], [535, 518], [410, 553], [472, 55
 const IMG_CENTRE = selon("centre-nuit-kanto.webp", "centre-nuit-johto.webp", "centre-nuit-hoenn.webp"), LAMPES = selon([[325, 490], [620, 490], [75, 40], [716, 40]], [[200, 190], [738, 190], [145, 710], [795, 710]], [[45, 318], [895, 318], [470, 125]]);
 // Le récap attend le réveil (Kiki, 06/11) : une visite à minuit et demi appartient encore à la veille ; c'est la première visite après 4 h 30 qui le lance. Il n'est plus optionnel.
 const apresLeReveil = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes() >= 270; };
+const PEUR = ["On commence à croire que tu as peur.", "Le badge prend la poussière.", "On m'a demandé si tu existais vraiment.", "Ton nom est déjà écrit sur le banc des absents.",
+  "À ce stade, on va devoir te compter un loyer.", "Il paraît que tu fais un détour pour éviter l'arène.", "Un deuxième badge est déjà gravé, au cas où. Pas à ton nom.", "J'ai préparé le brancard. Je ne dis pas pour qui."];
 function sceneCentre(apercu = false) {
   const L = 941, H = 1672, h = m => `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, "0")}`;
   const {v, salle, fin: finE} = ecran("pkm-centre", IMG_CENTRE, L, H,
@@ -3525,7 +3524,7 @@ function sceneCentre(apercu = false) {
   const cadeau = CAPTURES.some(c => /#anniv\d{4}$/.test(c.id) && c.jour === D.aujourdhui && !estOuverte(c));
   const hierL = remplir(VOIX.hier);
   let jourL = M.conseil || null;
-  if (V.defi && V.defi.arrive) jourL = `${CHAMPIONS[V.defi.numero].nom} t'attend : ${resteDefi()}. On commence à croire que tu as peur.`;
+  if (V.defi && V.defi.arrive) jourL = `${CHAMPIONS[V.defi.numero].nom} t'attend : ${resteDefi()}. ${PEUR[Math.floor(Date.parse(D.aujourdhui) / 864e5) % PEUR.length]}`;
   const relance = G.relance && !G.relance.fait ? `Plusieurs jours sans nouvelles : je préparais ton avis de disparition. Pour repartir sans te casser quelque chose : <b>${fr(G.relance.cible)} pas</b> ou ${G.relance.sport} min de sport, et une <b>Poké Ball</b> t'attend.` : null;
   if (relance) jourL = relance;
   // trois bulles au plus : ça doit rester rapide. Un jour spécial passe avant le conseil ; une relance passe toujours.
@@ -3917,10 +3916,8 @@ function dessinerStarter() {
     <span class="milieu"><span class="l1"><b>${PAR_NUM[n].nom}</b><i>Niv. ${st.niveau}</i></span><span class="barre-n"><i style="width:${pct}%"></i></span><small>${objectif}</small></span></button>`;
   dr.querySelector(".starter-carte").onclick = () => fiche(PAR_NUM[n]); rognerImages(dr);
 }
-const GRACE_A = {"Minutes de sport": "à tes minutes de sport", "Vélo": "au vélo", "Rameur": "au rameur", "Natation": "à la natation", "Course": "à la course", "Musculation": "à la musculation", "Elliptique": "au marcheur elliptique"};
 function dessinerBarre() {
   const b = D.barre, pct = b.points / b.taille, reste = b.taille - b.points;
-  const [ic, nom, ts] = b.origine;
   const pas = Math.ceil(reste) * 100, zone = Math.ceil(reste / (R.zone_points || 5)), sport = Math.ceil(reste), muscu = Math.ceil(reste / R.force);
   document.getElementById("barre").innerHTML = `<div class="hud-barre"><span class="ball"><img class="rogne" src="${IC.poke}" alt=""></span><div>
       <div class="l1"><span style="color:#383828;font-size:19px">Prochaine Poké Ball</span><span>${Math.floor(b.points)} / ${b.taille}</span></div>
@@ -3928,10 +3925,7 @@ function dessinerBarre() {
     <div class="manque">Encore <b>${fr(pas)} pas</b>, ou <b>${zone} min de sport</b>, ou <b>${muscu} min de muscu</b>, ou <b>${sport} min d'un autre sport</b>.</div>
     <div class="puces">${b.sources.length || (b.bonus || []).length ? b.sources.map(([i, n, p]) => `<span class="puce">${i} ${n} <b>+${p}</b></span>`).join("")
         + (b.bonus || []).map(([i, n, p]) => `<span class="puce bonus">${i} ${n} <b>+${p}</b></span>`).join("")
-      : `<span class="puce">Rien encore aujourd'hui : bouge !</span>`}</div>
-    <details class="types-jour"><summary>${ts.length ? `Grâce ${GRACE_A[nom] || "à : " + nom}, <b>3 fois plus de chances</b> d'avoir un Pokémon :<span class="ts">${typesHTML(ts)}</span>` : "Chaque sport attire ses types de Pokémon"}<i>▼ Voir tous les sports</i></summary>
-      ${(b.types_sports || []).map(([i, n, t]) => `<div class="tj${n === nom && ts.length ? " ici" : ""}"><span>${i} ${n === "Elliptique" ? "Marcheur elliptique" : n}</span><span>${typesHTML(t)}</span></div>`).join("")}
-      <small>C'est le sport qui a le plus rempli ta barre dans la journée qui compte. Les pas n'attirent aucun type.</small></details>`;
+      : `<span class="puce">Rien encore aujourd'hui : bouge !</span>`}</div>`;
   rognerImages(document.getElementById("barre"));
   requestAnimationFrame(() => setTimeout(() => document.querySelector("#barre .pv i").style.width = pct * 100 + "%", 60));
 }
@@ -6111,6 +6105,7 @@ function apprentissage(type) {
 // Les nouveautés à tester (Kiki, 06/11) : leurs boutons sont en rouge dans 🧪 jusqu'au premier toucher, 7 jours au plus.
 // À CHAQUE MODIFICATION testable : ajouter ici la date, le sélecteur de ses boutons (dans #tests) et ce qui a changé.
 const NOUVEAUTES = [
+  {date: "2026-12-16", sel: ".t-centre", quoi: "Joëlle a cinq fois plus de répliques, et elle suit l'actualité"},
   {date: "2026-12-16", sel: ".t-raid", quoi: "le raid en équipe : vos dresseurs de dos, face au Cadoizo"},
   {date: "2026-12-15", sel: ".t-defi", quoi: "les champions de Hoenn en deux manches, chacun sa règle"},
   {date: "2026-12-12", sel: ".t-region", quoi: "Hoenn branché : sa carte, ses 8 champions, la Ligue, ses décors (« Voir Hoenn »)"},

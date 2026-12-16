@@ -873,15 +873,31 @@ class Rival(unittest.TestCase):
         r = i.recap(mardi, 300, {"pas": 1200, "zone": 0}, 0, False)
         self.assertIn("5 h 00", r["nuit"])
         self.assertIn("1 200 pas", r["hier"])
-        self.assertIsNone(r["evenement"])
+        self.assertEqual(r["evenement"], i.air(mardi))  # un jour ordinaire : l'air du temps, ou rien
         self.assertIn("bonus", i.recap(mardi, 480, None)["nuit"])
         self.assertIn("montre", i.recap(mardi, None, {"pas": 0, "zone": 0})["hier"])  # une montre oubliée : on se moque d'elle, pas du joueur
         self.assertNotIn("min de sport", i.recap(mardi, 480, {"pas": 8000, "zone": 12}, 0, False)["hier"])  # sa montre ne mesure peut-être pas le sport
         self.assertIn("12 min de sport", i.recap(mardi, 480, {"pas": 8000, "zone": 12}, 0, True)["hier"])
         self.assertTrue(i.recap(dt.date(2026, 11, 2), 480, None)["evenement"])  # un lundi
-        for texte in (*i.NUIT_COURTE, *i.HIER_PEU, *i.FIXES.values(), *i.SORTIES.values()):
+        listes = [v for n, v in vars(i).items() if n.isupper() and isinstance(v, tuple)] + [*i.SAISONS.values(), tuple(i.FIXES.values()), tuple(i.SORTIES.values())]
+        self.assertGreater(sum(map(len, listes)), 250)
+        for texte in (t for x in listes for t in x):
             self.assertNotIn(" kg", texte)
             self.assertNotIn("poids", texte.lower())
+        for texte in i.HIER_RIEN:
+            self.assertIn("montre", texte)
+
+    def test_joelle_ne_se_repete_pas(self):
+        import infirmiere as i
+        vus = {}
+        for k in range(365):
+            j = dt.date(2026, 12, 17) + dt.timedelta(days=k)
+            texte = i.evenement(j) or i.air(j)
+            if texte:
+                self.assertGreaterEqual(k - vus.get(texte, -99), 14, texte)
+                vus[texte] = k
+        self.assertNotIn(i.air(dt.date(2027, 6, 5)), i.CAMPAGNE)  # la campagne se tait après le vote
+        self.assertFalse({i.air(dt.date(2027, 4, 19) + dt.timedelta(days=k)) for k in range(400)} & set(i.CAMPAGNE))
 
     def test_le_lancement_se_fait_tout_seul(self):
         avant = dict(pokemon.REGLAGES)
