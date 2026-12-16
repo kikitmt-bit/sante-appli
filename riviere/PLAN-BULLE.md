@@ -299,6 +299,6 @@ dernière mesure sur le vélo : 29,1 images/s à 30, 3,0-3,1 % d'images en retar
   `tilleuls19/menu_bulle.js` et `.css`, images et polices dans `tilleuls19/menu/` (copiées à côté de la page, `menu-<empreinte>/`). Pathetico garde
   son menu. Accueil : circuit choisi (profil, record, fantôme allumé ou éteint, « Rouler » qui se remplit), l'autre circuit, « Tous les circuits »,
   les sorties de `GET /api/velo`, le coureur (photo de sa vraie tenue, prise une fois par tenue) ; point rouge seulement si le vélo n'est pas relié.
-  Essayé sur PC (1280 × 720 et 1920 × 1080, séance interrompue, hors ligne, 30 circuits inventés), **pas sur le vélo, pas publié**.
-  Reste : sur `main`, `sortieVelo` (`cloudflare/logique.js`) ne dit pas le circuit d'une sortie ; ajouter `j.niveau` en 7e valeur de `dernieres`,
-  sinon chaque sortie s'appelle « Bulle » avec un dessin neutre. Mode d'emploi : `riviere/MOTEUR.md`, « Le menu de Bulle ».
+  Essayé sur PC (1280 × 720 et 1920 × 1080, séance interrompue, hors ligne, 30 circuits inventés), **pas sur le vélo**.
+  **Publié le 16/12 à la demande de Kiki** (c349546), avec sur `main` (7288e85) le circuit de chaque sortie en 7e valeur de `dernieres`
+  (`cloudflare/logique.js` ; le Menu perso l'ignore). Reste : l'avis de Kiki sur le vélo. Mode d'emploi : `riviere/MOTEUR.md`, « Le menu de Bulle ».
