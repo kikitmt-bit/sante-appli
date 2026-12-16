@@ -11,7 +11,7 @@
                             redzone.py) : pronos de chacun, classement d'avant la semaine, Match of the Week, lanterne
      POST /api/coeur        (14/12, Kiki seul) {a: "debut" | "encore" | "fin", m: "velo" | "rameur" | "elliptique"} : le jeu réveille l'appli de la montre par un message
                             Firebase (FCM, gratuit) envoyé au sujet « coeur-<lien> » ; la montre envoie alors son cœur au jeu par les relais MQTT,
-                            sans que Kiki lance rien (montre/…/CoeurVelo.kt). Secret FCM_COMPTE = la clé du compte de service Firebase (JSON).
+                            sans que Kiki lance rien (montre/…/CoeurVelo.kt) ; réponse {ok, lien} : où l'écouter (riviere/coeur.js). Secret FCM_COMPTE = la clé du compte de service Firebase (JSON).
      GET  /api/envoyer      (29/11, Kiki seul) une page pour envoyer un fichier depuis un appareil sans PC (l'écran du vélo DKN : l'appli
      POST /api/fichier      iConsole+ à étudier) ; le fichier va dans la branche « fichiers » du dépôt privé (jamais data : chaque copie de data
                             le porterait), dossier envois/. Le navigateur l'encode en base64, le serveur le fait passer sans le lire (le temps
@@ -217,7 +217,7 @@ export async function onRequest({request, env, params}) {
       if (!["debut", "encore", "fin"].includes(a)) return json({erreur: "Demande inconnue."}, 400);
       const lien = String((await gh.lire(FICHIERS.lien) || {}).lien || "");
       if (!/^[0-9a-f]{8,64}$/.test(lien)) return json({erreur: "Pas encore de lien de la montre."}, 409);
-      return await reveillerMontre(env, lien, a, m) ? json({ok: true}) : json({erreur: "Firebase refuse."}, 502);
+      return await reveillerMontre(env, lien, a, m) ? json({ok: true, lien}) : json({erreur: "Firebase refuse."}, 502);
     }
     if (route === "moi" && request.method === "GET") return json(qui.inscrit ? await moi(qui, gh) : {api: true, inscrit: false});
     if (!qui.inscrit) return json({erreur: "Ton compte n'est pas encore inscrit à Poké Fit : relie d'abord ta montre dans l'appli."}, 403);

@@ -156,6 +156,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night)
   <div class="tuile" id="deroule"><div class="kick">Le déroulé du match</div><div class="vide">Il se dessine pendant chaque match.</div></div>
   <div id="etat"></div>
 </div>
+<script src="/coeur.js"></script>
 <script>
 "use strict";
 const Q = new URLSearchParams(location.search), DEMO = Q.has("demo"), ANDROID = window.Android || null;
@@ -613,7 +614,7 @@ function cadence() {
 function trameD1(m) {
   const ici = performance.now(), intervalle = ici - CABLE.vu;
   if (intervalle >= 2500) { CABLE.tours = null; CABLE.periode = null; CABLE.hist = []; CABLE.arret = true; }
-  CABLE.vu = ici; if (m.cad !== undefined) CABLE.cad = m.cad; if (m.coeur > 0) V.coeur = m.coeur;
+  CABLE.vu = ici; if (m.cad !== undefined) CABLE.cad = m.cad; if (m.coeur > 0) COEUR.cable(m.coeur);
   if (CABLE.tours === null) { CABLE.tours = m.tours; CABLE.tTour = ici; return; }
   const dn = m.tours - CABLE.tours;
   if (dn < 0 || dn > 20) { CABLE.tours = m.tours; CABLE.tTour = ici; CABLE.periode = null; CABLE.hist = []; CABLE.arret = true; return; }
@@ -656,6 +657,7 @@ function velo(dt) {
   const cad = cadence(), pedale = cad > 15;
   if (pedale && !V.lance) { V.lance = true; V.debut = Date.now(); }
   if (pedale) V.cadL = V.cadL < 15 ? cad : V.cadL + (cad - V.cadL) * clamp(dt / 8, 0, 1);   // à l'arrêt, on garde la dernière : la reprise part au bon niveau
+  V.coeur = COEUR.tic(dt, pedale);   // ta montre, réveillée toute seule (riviere/coeur.js)
   const watts = pedale ? tableNiveau(CABLE.niveau) * Math.pow(cad, 1.75) : 0;
   V.pw += (watts - V.pw) * clamp(dt / 1.5, 0, 1);
   V.v = clamp(V.v + ((pedale ? V.pw / Math.max(V.v, 1.5) : -20) - force(V.v)) / MASSE * dt, 0, 22);   // sur le plat ; sans pédaler, ça ralentit franchement
@@ -683,7 +685,7 @@ function seance() {
   const duree = Math.round(V.actif), fin = Math.max(V.dernier || V.debut, V.debut + duree * 1000);
   return {seance: {id: "nba-" + V.debut.toString(36), version: 1, machine: "velo", source: "capteur", debut: dateLocale(V.debut), fin: dateLocale(fin),
     duree_s: duree, actif_s: Math.round(V.actif), coups: Math.round(V.toursFin), cadence: V.actif ? Math.round(V.cadSomme / V.actif * 10) / 10 : 0,
-    par_min: {w: (V.wat || []).map(x => Math.round(x / 60))}, capteur: V.coeur > 0 ? {coeur_moyen: V.coeur} : {}, estime: {distance: Math.round(V.s)}, saisi: {}, jeu: {mode: "nba", effort: EFFORT, dist: Math.round(V.s), tours: 0, nuit: N.cle}}};
+    par_min: {w: (V.wat || []).map(x => Math.round(x / 60))}, capteur: COEUR.moyenne() ? {coeur_moyen: COEUR.moyenne()} : {}, estime: {distance: Math.round(V.s)}, saisi: {}, jeu: {mode: "nba", effort: EFFORT, dist: Math.round(V.s), tours: 0, nuit: N.cle}}};
 }
 setInterval(() => { const s = seance(); if (s && !DEMO) ecrire("nb_encours", s); }, 10000);
 async function envoyer(liste) {
@@ -692,6 +694,7 @@ async function envoyer(liste) {
   if (!ack || !Array.isArray(ack.ids) || !liste.every(x => ack.ids.includes(x.seance.id))) throw Error("non confirmé");
 }
 async function finir() {
+  COEUR.fin();
   const s = seance();
   if (s && !DEMO) {
     etat("J'enregistre ta sortie…");

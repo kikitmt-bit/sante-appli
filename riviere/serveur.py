@@ -33,6 +33,15 @@ class H(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(octets)
             return
+        if urlparse(self.path).path == "/coeur.js":  # (16/12) le cœur de la montre pour /serie/, /nba/ et /redzone/ (riviere/coeur.js)
+            octets = (Path(__file__).resolve().parent / "coeur.js").read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(octets)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(octets)
+            return
         if urlparse(self.path).path in ("/redzone", "/redzone/", "/api/redzone"):  # (7/12) la Red Zone à vélo (riviere/redzone/index.html) ; son résumé des pronos d'essai : outils/redzone-essai.json (hors dépôt)
             api = urlparse(self.path).path == "/api/redzone"
             f = Path(__file__).resolve().parent / ("outils/redzone-essai.json" if api else "redzone/index.html")

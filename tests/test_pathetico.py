@@ -53,6 +53,19 @@ class LeServeurCalculeCommeLAppli(unittest.TestCase):
         self.assertEqual(js["lien"], "abc")
 
 
+class LeCoeurPendantLaVideo(unittest.TestCase):
+    """(16/12) riviere/coeur.js : la montre réveillée au bon moment, jamais pour rien."""
+    @unittest.skipUnless(NODE, "node absent")
+    def test_reveil(self):
+        r = subprocess.run([NODE, str(RACINE / "tests/reveil_coeur.cjs")], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_publie_avec_les_pages(self):
+        for f in ("serie", "nba", "redzone"):
+            self.assertIn('<script src="/coeur.js"></script>', (RACINE / "riviere" / f / "index.html").read_text(encoding="utf-8"))
+        self.assertIn('"coeur.js"', (RACINE / "riviere/outils/pathetico.py").read_text(encoding="utf-8"))
+
+
 class LesSortiesAVelo(unittest.TestCase):
     """(15/12) GET /api/velo : les sorties pour l'accueil du Menu perso du vélo."""
     @unittest.skipUnless(NODE, "node absent")

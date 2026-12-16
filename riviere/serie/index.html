@@ -28,6 +28,7 @@ body.fond #b { height: 6vh; font-size: 3.5vh; }
 #effort i.on { background: #F8C838; }
 #fleche { display: inline-block; min-width: .7em; }
 #fleche.haut { color: #FF9A8A; } #fleche.bas { color: #8CE0A0; }
+#coeur { color: #FF7A70; font-family: system-ui, sans-serif; font-size: .8em; font-size-adjust: none; }
 #msg { color: #F8F8E8; }
 #msg:empty { display: none; }
 #essai { position: fixed; right: 1vw; bottom: 1vh; display: flex; gap: .6vw; }
@@ -40,9 +41,11 @@ body.fond #b { height: 6vh; font-size: 3.5vh; }
   <span><span id="vVit">0,0</span><span class="u">km/h</span></span>
   <span><span id="vCad">0</span><span class="u">tr/min</span></span>
   <span><span id="effort"></span><span id="vW">0</span><span class="u">W</span><span id="fleche"></span></span>
+  <span><span id="coeur">♥</span> <span id="vCoeur">--</span></span>
   <span id="msg"></span>
 </div>
 <div id="essai" hidden><button data-c="0">Arrêt</button><button data-c="60">60 tr/min</button><button data-c="80">80 tr/min</button><button data-c="100">100 tr/min</button><button data-d="1">+</button><button data-d="-1">−</button><button id="bFin">Fin</button></div>
+<script src="/coeur.js"></script>
 <script>
 "use strict";
 const PARAMS = new URLSearchParams(location.search), DEMO = PARAMS.has("demo");
@@ -94,7 +97,7 @@ function cadence() {
 function trameD1(m) {   // la même lecture que la Red Zone : le vélo répète ses chiffres quelques secondes après l'arrêt, les tours disent la vérité
   const ici = performance.now(), intervalle = ici - CABLE.vu;
   if (intervalle >= 2500) { CABLE.tours = null; CABLE.periode = null; CABLE.hist = []; CABLE.arret = true; }
-  CABLE.vu = ici; if (m.cad !== undefined) CABLE.cad = m.cad; if (m.coeur > 0) V.coeur = m.coeur;
+  CABLE.vu = ici; if (m.cad !== undefined) CABLE.cad = m.cad; if (m.coeur > 0) COEUR.cable(m.coeur);
   if (CABLE.tours === null) { CABLE.tours = m.tours; CABLE.tTour = ici; return; }
   const dn = m.tours - CABLE.tours;
   if (dn < 0 || dn > 20) { CABLE.tours = m.tours; CABLE.tTour = ici; CABLE.periode = null; CABLE.hist = []; CABLE.arret = true; return; }
@@ -146,6 +149,7 @@ function velo(dt) {
   const cad = cadence(), pedale = cad > 15;
   if (pedale && !V.lance) { V.lance = true; V.debut = Date.now(); }
   if (pedale) V.cadL = V.cadL < 15 ? cad : V.cadL + (cad - V.cadL) * clamp(dt / 8, 0, 1);   // à l'arrêt, on garde la dernière : la reprise part au bon niveau
+  V.coeur = COEUR.tic(dt, pedale);   // ta montre, réveillée toute seule (riviere/coeur.js)
   const watts = pedale ? tableNiveau(CABLE.niveau) * Math.pow(cad, 1.75) : 0;
   V.pw += (watts - V.pw) * clamp(dt / 1.5, 0, 1);
   // la vitesse : la puissance contre l'air et le roulement, sur le plat ; à l'arrêt de pédalage, ça ralentit franchement (un vélo d'appartement)
@@ -163,6 +167,7 @@ function afficher() {
   const cad = cadence(), m = minutes(), f = facteur(m), ici = performance.now();
   $("vTemps").textContent = chrono(V.actif); $("vVit").textContent = nombre(V.v * 3.6, 1); $("vCad").textContent = Math.round(cad);
   $("vW").textContent = Math.round(cad > 15 ? V.pw : 0);
+  $("vCoeur").textContent = V.coeur || "--";
   const n = barres(f); $("effort").innerHTML = [1, 2, 3, 4, 5].map(k => `<i class="${k <= n ? "on" : ""}" style="height:${30 + 17.5 * k}%"></i>`).join("");
   // 15 s avant un changement : une flèche, et le bandeau se montre un peu plus
   const ensuite = facteur(m + 15 * VITE / 60) - f, fl = $("fleche");
@@ -189,7 +194,7 @@ function seance() {
   return {seance: {id: "serie-" + V.debut.toString(36), version: 1, machine: "velo", source: "capteur", debut: dateLocale(V.debut), fin: dateLocale(fin),
     duree_s: duree, actif_s: duree, coups: Math.round(V.toursFin), cadence: V.actif ? Math.round(V.cadSomme / V.actif * 10) / 10 : 0,
     par_min: {w: V.wat.map(x => Math.round(x / 60))},   // (15/12) tes watts de chaque minute pédalée : ils font compter la sortie comme du sport
-    capteur: V.coeur > 0 ? {coeur_moyen: V.coeur} : {}, estime: {distance: Math.round(V.s)}, saisi: {}, jeu: {mode: "serie", effort: EFFORT, dist: Math.round(V.s), tours: 0}}};
+    capteur: COEUR.moyenne() ? {coeur_moyen: COEUR.moyenne()} : {}, estime: {distance: Math.round(V.s)}, saisi: {}, jeu: {mode: "serie", effort: EFFORT, dist: Math.round(V.s), tours: 0}}};
 }
 /* (15/12) sur quoi on regardait, pour le Menu perso : les secondes pédalées sur chaque lecteur, et les watts visés à la fin */
 let LECTEUR = (PARAMS.get("lecteur") || "").slice(0, 24);
@@ -208,7 +213,7 @@ async function envoyer(liste) {
 }
 let finie = false;
 async function finir() {
-  if (finie) return; finie = true;
+  if (finie) return; finie = true; COEUR.fin();
   const s = sortie();
   if (s && !DEMO) {
     message("j'enregistre ta sortie…", 30);

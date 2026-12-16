@@ -185,10 +185,55 @@ def ajouter_coeurs(seances, lire_types, maintenant):
     return faits
 
 
+# ---------- Les activités de vélo enchaînées (16/12, Kiki) ----------
+# 20 min de Bulle, puis 30 min de YouTube : pour Poké Fit, une seule séance, si la suivante commence moins de 5 min après la fin de celle d'avant (Bulle,
+# vidéo, NBA, Red Zone, dans n'importe quel ordre). Elle dure le temps pédalé, jamais les trous. Les fichiers gardent chaque activité à part (Menu
+# perso, records). Fin d'une activité = "arret" (le moment de « ■ Fin », pauses comprises) quand le jeu l'envoie, sinon "fin".
+ENCHAINE_S = 5 * 60
+ENCHAINE_DEPUIS = dt.date(2026, 12, 16)  # les jours d'avant ne changent pas
+
+
+def _fin_reelle(s):
+    return max(_date(s["fin"]), _date(s.get("arret") or s["fin"]))
+
+
+def _reunir(groupe):
+    """Plusieurs activités de vélo qui se suivent -> une seule séance, au même format."""
+    total = lambda cle: sum(s.get(cle) or 0 for s in groupe)  # noqa: E731
+    duree, vraies = total("duree_s"), sum(_vraie_distance(s) or 0 for s in groupe)
+    estimees = sum((s.get("estime") or {}).get("distance") or 0 for s in groupe if not _vraie_distance(s))
+    coeurs = [(s["coeur"], s["duree_s"]) for s in groupe if (s.get("coeur") or {}).get("moy")]
+    rythmes = [(s["cadence"], s["duree_s"]) for s in groupe if s.get("cadence")]
+    moyenne = lambda l: sum(v * d for v, d in l) / sum(d for _, d in l)  # noqa: E731
+    return {"id": "+".join(str(s.get("id")) for s in groupe), "machine": "velo", "debut": groupe[0]["debut"], "fin": max(groupe, key=lambda s: _date(s["fin"]))["fin"],
+            "duree_s": duree, "actif_s": total("actif_s"), "coups": total("coups"), "cadence": round(moyenne(rythmes), 1) if rythmes else None,
+            "par_min": {"w": [w for s in groupe for w in (s.get("par_min") or {}).get("w") or []]}, "saisi": {},
+            "capteur": {"distance": vraies} if vraies else {}, "estime": {"distance": estimees} if estimees else {},
+            **({"coeur": {"moy": round(moyenne([(c["moy"], d) for c, d in coeurs])), "max": max(c.get("max") or c["moy"] for c, _ in coeurs)}} if coeurs else {})}
+
+
+def enchainer(seances):
+    """Les séances, celles de vélo qui se suivent à moins de ENCHAINE_S réunies en une seule. Une séance illisible passe telle quelle."""
+    velo, out = [], []
+    for s in seances:
+        try:
+            ok = machine_de(s) == "velo" and s["duree_s"] > 0 and _fin_reelle(s) and _date(s["debut"]).astimezone(TZ).date() >= ENCHAINE_DEPUIS
+        except (KeyError, ValueError, TypeError, AttributeError):
+            ok = False
+        (velo if ok else out).append(s)
+    groupes = []
+    for s in sorted(velo, key=lambda x: _date(x["debut"])):
+        if groupes and (_date(s["debut"]) - max(map(_fin_reelle, groupes[-1]))).total_seconds() < ENCHAINE_S:
+            groupes[-1].append(s)
+        else:
+            groupes.append([s])
+    return out + [g[0] if len(g) == 1 else _reunir(g) for g in groupes]
+
+
 def fusionner(resumes, fichier, autres=None):
     """Les résumés des jours, avec les séances des machines en plus (fichier = le rameur, autres = marcheur elliptique et vélo). Une copie : les
     résumés lus restent gardés tels quels en mémoire."""
-    seances = ((fichier or {}).get("seances") or []) + ((autres or {}).get("seances") or [])
+    seances = ((fichier or {}).get("seances") or []) + enchainer((autres or {}).get("seances") or [])
     if not seances:
         return resumes
     out = dict(resumes)

@@ -227,6 +227,7 @@ td.loss .pk img { opacity: .75; }
     </div>
   </div>
 </div>
+<script src="/coeur.js"></script>
 <script>
 "use strict";
 const Q = new URLSearchParams(location.search), ANDROID = window.Android || null;
@@ -295,7 +296,7 @@ function cadence() {
 function trameD1(m) {
   const ici = performance.now(), intervalle = ici - CABLE.vu;
   if (intervalle >= 2500) { CABLE.tours = null; CABLE.periode = null; CABLE.hist = []; CABLE.arret = true; }
-  CABLE.vu = ici; if (m.cad !== undefined) CABLE.cad = m.cad; if (m.coeur > 0) V.coeur = m.coeur;
+  CABLE.vu = ici; if (m.cad !== undefined) CABLE.cad = m.cad; if (m.coeur > 0) COEUR.cable(m.coeur);
   if (CABLE.tours === null) { CABLE.tours = m.tours; CABLE.tTour = ici; return; }
   const dn = m.tours - CABLE.tours;
   if (dn < 0 || dn > 20) { CABLE.tours = m.tours; CABLE.tTour = ici; CABLE.periode = null; CABLE.hist = []; CABLE.arret = true; return; }
@@ -336,6 +337,7 @@ function velo(dt) {
   const cad = cadence(), pedale = cad > 15;
   if (pedale && !V.lance) { V.lance = true; V.debut = Date.now(); }
   if (pedale) V.cadL = V.cadL < 15 ? cad : V.cadL + (cad - V.cadL) * clamp(dt / 8, 0, 1);
+  V.coeur = COEUR.tic(dt, pedale);   // ta montre, réveillée toute seule (riviere/coeur.js)
   const watts = pedale ? tableNiveau(CABLE.niveau) * Math.pow(cad, 1.75) : 0;
   V.pw += (watts - V.pw) * clamp(dt / 1.5, 0, 1);
   V.v = clamp(V.v + ((pedale ? V.pw / Math.max(V.v, 1.5) : -20) - force(V.v)) / MASSE * dt, 0, 22);
@@ -1033,7 +1035,7 @@ function seance() {
   const duree = Math.round(V.actif), fin = Math.max(V.dernier || V.debut, V.debut + duree * 1000);   // la durée qui compte = le temps pédalé
   return {seance: {id: "redzone-" + V.debut.toString(36), version: 1, machine: "velo", source: "capteur", debut: dateLocale(V.debut), fin: dateLocale(fin),
     duree_s: duree, actif_s: Math.round(V.actif), coups: Math.round(V.toursFin), cadence: V.actif ? Math.round(V.cadSomme / V.actif * 10) / 10 : 0,
-    par_min: {w: (V.wat || []).map(x => Math.round(x / 60))}, capteur: V.coeur > 0 ? {coeur_moyen: V.coeur} : {}, estime: {distance: Math.round(V.s)}, saisi: {},
+    par_min: {w: (V.wat || []).map(x => Math.round(x / 60))}, capteur: COEUR.moyenne() ? {coeur_moyen: COEUR.moyenne()} : {}, estime: {distance: Math.round(V.s)}, saisi: {},
     jeu: {mode: "redzone", effort: EFFORT, dist: Math.round(V.s), tours: 0, semaine: PRONOS.donnees && !PRONOS.faux ? PRONOS.donnees.semaine : null}}};
 }
 // (13/12, Kiki : carte blanche) la sortie se gère toute seule, sans bouton : elle commence au premier coup de pédale, seul le temps pédalé compte
@@ -1082,6 +1084,7 @@ async function envoyer(liste) {
   if (!ack || !Array.isArray(ack.ids) || !liste.every(x => ack.ids.includes(x.seance.id))) throw Error("non confirmé");
 }
 async function finir() {
+  COEUR.fin();
   const d = V.actif, km = V.s / 1000, s = clore();
   if (s && !FAUX) vague(5, 1, "J'enregistre ta sortie…", chrono(d) + " · " + nombre(km, 2) + " km", "#ffb02e", null);
   if (SORTIE.attente.length && !FAUX) { await envoyerAttente(); await new Promise(r => setTimeout(r, 1500)); }   // pas confirmée : elle reste gardée et repart à la prochaine ouverture

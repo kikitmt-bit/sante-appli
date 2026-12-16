@@ -199,6 +199,9 @@ transparente du lanceur (`doigt`, 340 × 640 à 1570,80) est posée sur le fil d
   puis des vagues de 10 min qui se répètent (4 min à 100 %, 3 min à 115 %, 3 min à 88 %, fondus de 30 s). Le vélo va par crans d'environ
   9 % (un cran ≈ 10 W à 80 tr/min ; le cran 1 fait déjà ~96 W à 80 tr/min, d'où un « Tranquille » au plancher si on pédale vite).
   **Les boutons + et − du guidon sont laissés libres** (pour plus tard).
+- **Ton cœur dans le bandeau (16/12, Kiki), comme dans Bulle** : `riviere/coeur.js` (servi à `/coeur.js`, aussi pour le résumé NBA et la Red Zone, dont la
+  case Cœur restait vide) réveille la montre à l'ouverture (`POST /api/coeur`, qui répond aussi le `lien` à écouter) et lit les deux relais. 10 min sans
+  pédaler, ou retour au menu sans avoir pédalé : la montre s'arrête ; elle repart au premier coup de pédale. Essais : `?coeur=128`, `?lien=…`.
 - **Toujours une porte de sortie (15/12, Kiki : après l'arrêt, plus aucun bouton, bloqué dans Stremio)** : le **■** ouvre une question en gros
   boutons (10 s, sinon elle se referme et la séance continue) : « Arrêter, garder la vidéo », « Arrêter et revenir au menu », « Continuer à
   pédaler ». Si la vidéo reste, un petit **« ⌂ Menu »** prend la place du ■ (`RetourMenu.java`) : un toucher met la vidéo en pause et ramène le
