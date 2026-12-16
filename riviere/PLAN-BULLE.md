@@ -295,3 +295,10 @@ dernière mesure sur le vélo : 29,1 images/s à 30, 3,0-3,1 % d'images en retar
   sur le vélo : 29 images/s, 3,4 % en retard ; **la plus longue pause tombe de 0,55-0,8 s à 0,24 s** (restent quelques à-coups de 0,2 s, comme
   au lot 4, dont un vers l'annonce). Si un jour ça gêne encore : supprimer l'annonce (`?annonce_sommet=0` en règle), Kiki est d'accord.
   Publié sur `/monde/` le 12/12 au soir à sa demande (lots 4b, 10a et ce changement ; `main` inchangé).
+- 16/12 (Kiki : le menu « n'est pas beau, pas dans la DA » ; deux maquettes, puis « Oui, fais-le ») : **le menu de Bulle refait en planche de BD**,
+  `tilleuls19/menu_bulle.js` et `.css`, images et polices dans `tilleuls19/menu/` (copiées à côté de la page, `menu-<empreinte>/`). Pathetico garde
+  son menu. Accueil : circuit choisi (profil, record, fantôme allumé ou éteint, « Rouler » qui se remplit), l'autre circuit, « Tous les circuits »,
+  les sorties de `GET /api/velo`, le coureur (photo de sa vraie tenue, prise une fois par tenue) ; point rouge seulement si le vélo n'est pas relié.
+  Essayé sur PC (1280 × 720 et 1920 × 1080, séance interrompue, hors ligne, 30 circuits inventés), **pas sur le vélo, pas publié**.
+  Reste : sur `main`, `sortieVelo` (`cloudflare/logique.js`) ne dit pas le circuit d'une sortie ; ajouter `j.niveau` en 7e valeur de `dernieres`,
+  sinon chaque sortie s'appelle « Bulle » avec un dessin neutre. Mode d'emploi : `riviere/MOTEUR.md`, « Le menu de Bulle ».

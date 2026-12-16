@@ -49,7 +49,7 @@ async function ouvrirVestiaire() {
     <div class="v-liste"></div></div>`;
   if(ACCUEIL_BULLE){
     el.classList.add("bulle");
-    el.querySelector(".v-titre").textContent="BULLE · Vestiaire";
+    el.querySelector(".v-titre").textContent="Vestiaire";
     el.querySelector(".v-aide").textContent="Glisse pour tourner";
     el.querySelector(".v-haut").innerHTML='<button data-o="tenue">Tenue</button><button data-o="coureur">Visage</button><button data-o="velo">Vélo</button>';
     el.querySelector(".v-panneau").insertAdjacentHTML("beforeend",`<div class="v-etat" role="status" hidden></div><div class="v-actions"><button class="v-annuler">Annuler</button><button class="v-hasard">Au hasard</button><button class="v-ok" disabled>✓ Valider</button></div>`);

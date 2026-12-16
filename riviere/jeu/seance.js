@@ -165,7 +165,7 @@ function garder(b, saisi) {
     const p = panneau(`<h1>Séance gardée !</h1>${resume(b)}<p id="gEnvoi">${D.inscrit ? "Je l'envoie…" : D.horsLigne ? "Le serveur n'a pas répondu au démarrage : elle reste sur cette machine et partira au prochain lancement." : "Ton compte n'est pas encore inscrit à Poké Fit : elle reste sur cette machine."}</p>
       <div class="choix"><button class="rouge" id="gMenu">▶ Retour au menu</button></div>`);
     p.querySelector("#gMenu").onclick = ouvrirMenu;
-    if (D.inscrit) envoyerSeances().then(ok => { const e = p.querySelector("#gEnvoi"); if (e) e.textContent = ok ? "Envoyée ! Elle compte dans Poké Fit d'ici quelques minutes." : "Pas encore envoyée (réseau ?) : elle reste sur cette machine et repartira au prochain lancement."; });
+    if (D.inscrit) envoyerSeances().then(ok => { if (ok && ACCUEIL_BULLE) chargerSorties(); const e = p.querySelector("#gEnvoi"); if (e) e.textContent = ok ? "Envoyée ! Elle compte dans Poké Fit d'ici quelques minutes." : "Pas encore envoyée (réseau ?) : elle reste sur cette machine et repartira au prochain lancement."; });
     return null;
   }
   // le rechargement de l'appli peut prendre quelques secondes : le formulaire disparaît tout de suite (une seule séance gardée, même si on retouche)

@@ -113,5 +113,16 @@ class LaPageDuHasard(unittest.TestCase):
         self.assertEqual(json.loads(r.stdout)[1]["texte"], "constant dès 2000 cases")
 
 
+class MenuBulle(unittest.TestCase):
+    def test_chaque_circuit_a_ses_images(self):
+        """(16/12) Le menu de Bulle : un circuit de plus dans CIRCUITS_BULLE = deux images à son nom (sinon une case vide au menu)."""
+        import re
+        t = RACINE / "riviere" / "tilleuls19"
+        ids = re.findall(r'^  \{id: "([\w-]+)", nom: "', (t / "menu_bulle.js").read_text(encoding="utf-8"), re.M)
+        self.assertGreaterEqual(len(ids), 2)
+        for f in [i + s + ".webp" for i in ids for s in ("", "-p")] + ["coureur.webp"] + re.findall(r"__MENU__([\w.-]+)", (t / "menu_bulle.css").read_text(encoding="utf-8")):
+            self.assertTrue((t / "menu" / f).exists(), f)
+
+
 if __name__ == "__main__":
     unittest.main()

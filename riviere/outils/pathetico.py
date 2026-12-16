@@ -89,7 +89,12 @@ def monde(dossier, paysages_pc=False):
         cible = d / prefixe / f.relative_to(velo)
         cible.parent.mkdir(parents=True, exist_ok=True)
         cible.write_bytes(f.read_bytes())
-    params = dict(monde="bd", puys="1", tilleuls="1", eb="./" + prefixe + "/jeu/")
+    images = sorted((RACINE / "riviere/tilleuls19/menu").glob("*.w*"))   # (16/12) le menu de Bulle : ses images et ses polices, à part de la page
+    menu = "menu-" + hashlib.sha256(b"".join(f.read_bytes() for f in images)).hexdigest()[:16]
+    (d / menu).mkdir(exist_ok=True)
+    for f in images:
+        (d / menu / f.name).write_bytes(f.read_bytes())
+    params = dict(monde="bd", puys="1", tilleuls="1", eb="./" + prefixe + "/jeu/", menu_img="./" + menu + "/")
     html = riviere_page.page(dict(VIDE, force=True, params=params), niveau="velo-col", fusion=True, planches_a_part=d, velo=True, tilleuls=True, paysages_pc=paysages_pc)
     (d / "index.html").write_text(envelopper(html), encoding="utf-8")
     return d / "index.html"

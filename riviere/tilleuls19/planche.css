@@ -52,20 +52,7 @@ body:is(.au-menu,.edite,.film) #planche19 {display:none!important}
 #planche19 button { -webkit-tap-highlight-color:transparent }
 #planche19 button:active { background:#ffdf72; box-shadow:.12vw .12vw #172a38 }
 
-#menu.bulle {background:#fff3d4;color:#211f20;padding:2vh 5vw}
-#menu.bulle .m-tete {padding-bottom:1vh;border-bottom:3px solid #201f1e}
-#menu.bulle .m-nom {background:#ffd13d;color:#181918;text-shadow:none;padding:.06em .5em;border:3px solid;border-radius:4px;box-shadow:3px 3px #201f1e}
-#menu.bulle .m-corps {grid-template-columns:1fr;grid-template-areas:"droite" "depart"}
-#menu.bulle #mRegl {width:auto;padding:0 .7em;font-size:1em}
-#menu.bulle .m-apercu,#menu.bulle .m-tuile,#menu.bulle .m-menu-perso,#menu.bulle #mRegl,#menu.bulle .m-boutons button {border-radius:4px;border-color:#211f20;background:#fffaf0;color:#211f20;box-shadow:3px 3px #211f20}
-#menu.bulle .m-boutons #mGo {background:#ffd13d}
-#menu.bulle .m-fiche h1 {color:#21211f}
 
-#menu.bulle #mGo {background:#ffeeb2}
-#menu.bulle #mGo .m-plein {background:#ffd13d}
-#menu.bulle .etat-montre,#menu.bulle .m-depart .m-petit {color:#454135}
-#menu.bulle .etat-montre.la {color:#145635}
-#menu.bulle .m-alerte {color:#941c19}
 #panneau .bilan-bulle {font-size:clamp(20px,4.5vh,28px)}
 #panneau .bilan-bulle>div {white-space:nowrap}
 

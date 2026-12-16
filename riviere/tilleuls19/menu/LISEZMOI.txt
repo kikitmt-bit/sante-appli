@@ -1,0 +1,4 @@
+Les images et les polices du menu de Bulle (jeu/menu_bulle.js), servies à part de la page (riviere/outils/pathetico.py --monde).
+velo-col, velo-paysages : captures du jeu (la grande : 1262 x 640 ; « -p » : la petite, 480 x 270). Un nouveau circuit = deux images à son nom.
+coureur.webp : le cycliste de départ ; dès qu'une tenue est choisie, le jeu fait lui-même la photo et la garde sur l'appareil.
+Polices Londrina Solid (Marcelo Magalhães) et Barlow Semi Condensed (Jeremy Tribby), SIL Open Font License 1.1 (https://openfontlicense.org).

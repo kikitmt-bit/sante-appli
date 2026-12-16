@@ -186,20 +186,20 @@ function ouvrirMenu() {
   const el = $("menu"), choisie = MACHINE_CHOISIE || !!lireReglage("riviere_machine", null);
   const enc = lireLS(ENCOURS, null), reprise = enc && aDuContenu(enc) && Date.now() - enc.maj < 12 * 3600e3 && (enc.machine || "rameur") === MACHINE_NOM && gardable(enc) ? enc : null;
   if (enc && !reprise && (enc.machine || "rameur") === MACHINE_NOM) ecrireLS(ENCOURS, null);   // une séance qui ne s'enregistre pas (marcheur elliptique) ou trop vieille : rien à récupérer
+  if (ACCUEIL_BULLE) return ouvrirMenuBulle(el, reprise, (lireLS(ATTENTE, []) || []).length);   // (16/12) Bulle a son propre menu (tilleuls19/menu_bulle.js)
   const attend = (lireLS(ATTENTE, []) || []).length, der = (D.dernieres || {})[MACHINE_NOM] || (MACHINE_NOM === "rameur" ? D.derniere : null), bonne = ACTIVITE[MACHINE_NOM] === DISCIPLINE && !NIVEAU.vide;
-  const bulle = ACCUEIL_BULLE, liste = bulle ? [] : circuitsDuMenu();
-  el.classList.toggle("bulle", bulle);
+  const liste = circuitsDuMenu();
   MENU.sur = 0; MENU.jet = 0;
-  el.innerHTML = `<header class="m-tete"><div class="m-nom">${bulle ? "Bulle · 19O" : "Pathetico"}</div>
-      ${bulle ? "" : `<nav class="m-machines"${choisie ? "" : " hidden"}>${MACHINES_MENU.map(([k, t, ic]) => `<button class="m-machine${choisie && k === MACHINE_NOM ? " on" : ""}" data-machine="${k}"><i>${ic}</i><b>${t}</b></button>`).join("")}</nav>`}
-      ${menuPersoVelo ? `<a class="m-menu-perso" href="intent://menu#Intent;scheme=pathetico-velo;package=com.boqun.aircast;end">← Menu perso</a>` : boutonPlein("m-rond")}<button class="m-rond" id="mRegl" title="Réglages">⚙${bulle ? " Options" : ""}</button></header>
+  el.innerHTML = `<header class="m-tete"><div class="m-nom">Pathetico</div>
+      <nav class="m-machines"${choisie ? "" : " hidden"}>${MACHINES_MENU.map(([k, t, ic]) => `<button class="m-machine${choisie && k === MACHINE_NOM ? " on" : ""}" data-machine="${k}"><i>${ic}</i><b>${t}</b></button>`).join("")}</nav>
+      ${menuPersoVelo ? `<a class="m-menu-perso" href="intent://menu#Intent;scheme=pathetico-velo;package=com.boqun.aircast;end">← Menu perso</a>` : boutonPlein("m-rond")}<button class="m-rond" id="mRegl" title="Réglages">⚙</button></header>
     ${!choisie ? `<div class="m-accueil"><h1>Quelle machine aujourd'hui ?</h1><div class="m-grandes">${MACHINES_MENU.map(([k, t, ic, s]) => `<button class="m-machine grande" data-machine="${k}"><i>${ic}</i><b>${t}</b><small>${s}</small></button>`).join("")}</div>
       <p class="m-petit">Ses circuits apparaîtront ensuite. Tu pourras en changer à tout moment, en haut.</p></div>` : `
     <div class="m-corps">
-      ${bulle ? "" : `<section class="m-liste"><div class="m-titre2">Les circuits ${{rameur: "du rameur", elliptique: "du marcheur elliptique", velo: "du vélo"}[MACHINE_NOM]}</div>
+      <section class="m-liste"><div class="m-titre2">Les circuits ${{rameur: "du rameur", elliptique: "du marcheur elliptique", velo: "du vélo"}[MACHINE_NOM]}</div>
         ${NIVEAU.brouillon ? `<button class="m-carte on brouillon" id="mBrouillon"><span class="m-c-txt"><b>✏️ ${escM(NIVEAU.nom)}</b><small>Ton brouillon, en essai · le retoucher</small></span><i class="m-barre"><u></u></i></button>` : ""}
         <div class="m-cartes">${liste.map(carteCircuit).join("")}</div></section>
-      <button class="m-creer" id="mEditeur"><b>✏️ Créer un circuit</b><small>le générer en deux touchers, ou le dessiner</small></button>`}
+      <button class="m-creer" id="mEditeur"><b>✏️ Créer un circuit</b><small>le générer en deux touchers, ou le dessiner</small></button>
       <section class="m-droite">${blocApercu()}${vignettes()}</section>
         <div class="m-depart">
           ${attend ? `<p class="m-alerte">Une séance attend d'être envoyée : recharge la page.</p>` : ""}
@@ -217,11 +217,10 @@ function ouvrirMenu() {
   calculerTraces(liste);
   el.querySelectorAll(".m-cartes [data-c]").forEach(b => b.onclick = () => { if (estCourant(b.dataset.c)) return; b.classList.add("charge"); b.querySelector(".m-c-info").textContent = "Je le prépare…"; choisirCircuit(b.dataset.c); });
   if (NIVEAU.brouillon) $("mBrouillon").onclick = () => ouvrirEditeur(NIVEAU);
-  if (!bulle) $("mEditeur").onclick = () => { fermerMenu(); ouvrirEditeur(); };
+  $("mEditeur").onclick = () => { fermerMenu(); ouvrirEditeur(); };
   el.querySelectorAll(".m-tuile").forEach(b => b.onclick = () => ouvrirFeuille(b.dataset.f));
   $("mGo").onclick = e => { if (reprise && ++MENU.sur < 2) { e.currentTarget.querySelector("b").textContent = "La séance interrompue sera perdue : touche encore"; return; } ecrireLS(ENCOURS, null); commencer("vraie"); };
   $("mEssai").onclick = () => commencer("essai");
-  if (bulle) PAYSAGES.menu(el); // @paysages-pc
   if (reprise) { $("mReprise").onclick = () => { fermerMenu(); ouvrirFin(reprise, true); };
     $("mJeter").onclick = e => { if (++MENU.jet < 2) { e.target.textContent = "Sûr ?"; return; } ecrireLS(ENCOURS, null); ouvrirMenu(); }; }
   (() => { const g = el.querySelector(".m-grand"), pr = el.querySelector(".m-profil"), T = bonne ? MENU.traces[NIVEAU.id] || resumeTrace(PISTE, TOUR_VRAI, BOUCLE) : null;
@@ -230,7 +229,7 @@ function ouvrirMenu() {
     if (on && box) { box.scrollLeft = Math.max(0, on.offsetLeft - box.offsetLeft - 8); if (box.scrollHeight > box.clientHeight) box.scrollTop = Math.max(0, on.offsetTop - box.offsetTop - 8); } })();
   if (NIVEAU.brouillon) relierGarder("m");
   majMenuDepart(); majMenuMontre();
-  try { if (!bulle && sessionStorage.getItem("riviere_essai_go")) { sessionStorage.removeItem("riviere_essai_go"); if (NIVEAU.brouillon && bonne) commencer("essai"); } } catch (e) {}   // « Essayer » de l'éditeur : on part tout de suite
+  try { if (sessionStorage.getItem("riviere_essai_go")) { sessionStorage.removeItem("riviere_essai_go"); if (NIVEAU.brouillon && bonne) commencer("essai"); } } catch (e) {}   // « Essayer » de l'éditeur : on part tout de suite
 }
 /* un brouillon de l'éditeur qu'on vient d'essayer (17/11, Kiki : « ce qui doit être mis en valeur, c'est d'essayer ; une fois dans le circuit,
    ce circuit vous a plu ? l'enregistrer ») : au menu et à la fin de l'essai, on le garde en un toucher, ou on retourne le retoucher */
@@ -254,6 +253,7 @@ function garderBrouillon(nom) {
 }
 function fermerMenu() { MENU.ouvert = false; document.body.classList.remove("au-menu"); const el = $("menu"); el.hidden = true; el.innerHTML = ""; }
 function majVignettes() {
+  if (ACCUEIL_BULLE) { majPhotoBulle(); return; }
   const el = $("menu"), c = el.querySelector(".m-ciel"); if (c) peindreCiel(c, PARAMS.get("heure") || lireReglage("riviere_heure", "circuit") || "circuit", meteoVignette(PARAMS.get("meteo") || lireReglage("riviere_meteo", "circuit") || "circuit"));
   const p = el.querySelector(".m-portrait"); if (p) portraitCompagnon(p);
 }
@@ -279,7 +279,7 @@ function majMenuDepart() {
   const g = $("mGo"); if (!g || !MENU.ouvert) return;
   const part = CHANTIER.part, pret = CHANTIER.pret;
   glisser(g.querySelector(".m-plein"), pret, part); g.classList.toggle("pret", pret);
-  $("mGoTxt").textContent = pret ? "" : CHANTIER.depart ? "Départ dès que c'est prêt… " + Math.round(part * 100) + " %" : "Je prépare le circuit… " + Math.round(part * 100) + " %";
+  $("mGoTxt").textContent = pret ? "" : ACCUEIL_BULLE ? (CHANTIER.depart ? "On part bientôt… " : "Je prépare… ") + Math.round(part * 100) + " %" : CHANTIER.depart ? "Départ dès que c'est prêt… " + Math.round(part * 100) + " %" : "Je prépare le circuit… " + Math.round(part * 100) + " %";
   const c = document.querySelector("#menu .m-carte.on .m-barre u"); if (c) { glisser(c, pret, part); c.parentNode.classList.toggle("fini", pret); }
 }
 /* (1/12, Kiki : « une barre qui avance de manière régulière, qui ne se bloque pas ») la barre suit CHANTIER.part, que jeu.js fait avancer avec le
@@ -333,7 +333,7 @@ function ouvrirFeuille(quoi) {
     majTexteFantome();
   } else if (quoi === "reglages") {
     const velo = MACHINE_NOM === "velo";
-    f.innerHTML = `${fermer}<h2>Réglages</h2>
+    f.innerHTML = `${fermer}<h2>${ACCUEIL_BULLE ? "Options" : "Réglages"}</h2>
       ${velo && CABLE.voulu ? `<p class="m-petit">${veloParCable() ? (cableActif() ? "Vélo relié par câble" : "Câble prêt · démarre une séance rapide iConsole+ pour pédaler") : "Connexion au câble du vélo…"} · ${escM(COMMANDE_CABLE.erreur || "Appairage Bluetooth facultatif")}</p>` : ""}
       <div class="m-sous">Capteur Bluetooth <em>${ACCUEIL_BULLE ? "Vélo et ceinture cardio" : "home trainer, rameur ou elliptique connecté, ceinture cardio"}</em></div>
       <div class="m-opts"><button class="m-opt" id="mBT" ${BT_OK ? "" : "disabled"}>Relier un capteur</button>${velo ? `<button class="m-opt" id="mFaux">Faux home trainer<small>pour essayer : ne compte jamais</small></button><button class="m-opt" id="mTestVelo">🔧 Tester le vélo<small>ce qu'il envoie, ce qu'il accepte</small></button>` : ""}<button class="m-opt" id="mOnglet" ${BT.bloque ? "" : "hidden"}>Ouvrir le jeu dans son onglet<small>l'appli interdit le Bluetooth ici</small></button></div>
@@ -341,10 +341,11 @@ function ouvrirFeuille(quoi) {
       ${velo ? `<div class="m-sous">Dureté des pentes <em>100 % = la vraie pente (avec les vitesses, c'est le plus réaliste)</em></div><div class="m-opts">${choixBoutons([["0", "0 %"], ["0.25", "25 %"], ["0.5", "50 %"], ["0.75", "75 %"], ["1", "100 %"]], String(BT.difficulte), "dur")}</div>` : ""}
       <div class="m-sous">Les images par seconde <em>en haut à droite pendant la course : vert = fluide, orange = juste, rouge = ça rame</em></div><div class="m-opts">${choixBoutons([["1", "Les afficher"], ["0", "Les cacher"]], IPS_ECRAN.voir ? "1" : "0", "ips")}</div>
       <div class="m-sous">Le son <em>de petits bruitages, jamais de musique</em></div><div class="m-opts">${choixBoutons([["1", "Bruitages"], ["0", "Coupé"]], SON.actif ? "1" : "0", "son")}</div>
-      <div class="m-sous">Les effets du décor <em>l'eau qui coule, le vent dans les arbres, les forêts au loin, les ombres</em></div>
+      ${ACCUEIL_BULLE ? `<div class="m-sous">Sans le vélo</div><div class="m-opts"><button class="m-opt" id="mEssai">Essayer sans pédaler<small>rien n'est enregistré</small></button></div>` : `<div class="m-sous">Les effets du décor <em>l'eau qui coule, le vent dans les arbres, les forêts au loin, les ombres</em></div>
       <div class="m-opts">${choixBoutons([["1", "Avec"], ["0", "Sans", "seulement pour un très vieil ordinateur"]], lireReglage("riviere_effets", "1") === "0" ? "0" : "1", "x")}</div>
       <div class="m-sous">Un rendu plus réaliste <em>à essayer, chacun à part : le décor reste celui de Kanto</em></div>
-      ${REEL_CHOIX.map(([k, nom, quoi]) => `<div class="m-sous m-reel">${nom} <em>${quoi}</em></div><div class="m-opts">${choixBoutons([["0", "Comme avant"], ["1", "Plus réaliste"]], REEL[k] ? "1" : "0", "reel-" + k)}</div>`).join("")}`;
+      ${REEL_CHOIX.map(([k, nom, quoi]) => `<div class="m-sous m-reel">${nom} <em>${quoi}</em></div><div class="m-opts">${choixBoutons([["0", "Comme avant"], ["1", "Plus réaliste"]], REEL[k] ? "1" : "0", "reel-" + k)}</div>`).join("")}`}`;
+    if ($("mEssai") && ACCUEIL_BULLE) $("mEssai").onclick = () => { fermerFeuille(); commencer("essai"); };
     f.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { if (b.dataset.x === (lireReglage("riviere_effets", "1") === "0" ? "0" : "1")) return; ecrireReglage("riviere_effets", b.dataset.x); b.textContent = "Je refais le monde…"; relancer(); });
     for (const [k] of REEL_CHOIX) f.querySelectorAll(`[data-reel-${k}]`).forEach(b => b.onclick = () => { const oui = b.getAttribute("data-reel-" + k) === "1"; if (oui === REEL[k]) return;
       const l = REEL_NOMS.filter(n => n === k ? oui : REEL[n]); ecrireReglage("riviere_reel", l.join(",")); b.textContent = "Je refais le monde…"; relancer(); });
@@ -404,5 +405,5 @@ function choisirMachine(m) {   // une autre machine : gardée sur l'appareil ; p
   if (m === MACHINE_NOM) { ouvrirMenu(); return; }   // c'était déjà elle (premier choix sur cet appareil) : rien à reconstruire
   relancer();
 }
-addEventListener("resize", () => { if (!MENU.ouvert) return; clearTimeout(MENU.rz); MENU.rz = setTimeout(() => { if (MENU.feuille) return; const f = MENU.feuille; ouvrirMenu(); if (f) ouvrirFeuille(f); }, 250); });
+addEventListener("resize", () => { if (!MENU.ouvert) return; if (ACCUEIL_BULLE) return cadrerBulle(); clearTimeout(MENU.rz); MENU.rz = setTimeout(() => { if (MENU.feuille) return; const f = MENU.feuille; ouvrirMenu(); if (f) ouvrirFeuille(f); }, 250); });
 addEventListener("keydown", e => { if (MENU.ouvert && e.key === "Escape" && MENU.feuille) fermerFeuille(); });

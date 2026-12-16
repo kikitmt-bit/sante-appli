@@ -274,7 +274,7 @@ def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=Fa
     js = "\n".join(moteur(velo, lire_module) + [recettes(lire_module), source_piste_page()] +
                    [_module("jeu", m, paysages_pc) for m in JEU])
     if actif:
-        js += "\n" + _module("tilleuls19", "planche", paysages_pc)
+        js += "\n" + _module("tilleuls19", "planche", paysages_pc) + "\n" + _module("tilleuls19", "menu_bulle", paysages_pc)
     if paysages_pc:
         terrain = RACINE / "tilleuls19"
         contenu = terrain / "contenu/paysages"
@@ -299,7 +299,8 @@ def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=Fa
     js = f'const JEU_VELO = {"true" if velo else "false"}, VERSION_MAILLES = "{version}", SOLS_INCLUS = {_js(inclus)}, LOT_URL = {_js(lot_url)};\n' + js
     html = (RACINE / "index.html").read_text(encoding="utf-8")
     if actif:
-        css = (RACINE / "tilleuls19/planche.css").read_text(encoding="utf-8")
+        css = "\n".join((RACINE / "tilleuls19" / f).read_text(encoding="utf-8") for f in ("planche.css", "menu_bulle.css"))
+        css = css.replace("__MENU__", donnees["params"].get("menu_img", "./menu/"))
         html = html.replace("</head>", "<style>" + css + "</style>\n</head>")
     for marque, valeur in (
         ("__AUTO_GAUCHE__", "74%" if actif else "50%"),

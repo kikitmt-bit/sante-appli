@@ -63,6 +63,16 @@ class H(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(octets)
             return
+        if urlparse(self.path).path == "/api/velo":  # (16/12) les sorties du menu de Bulle, inventées : outils/sorties-essai.json (hors dépôt)
+            f = Path(__file__).resolve().parent / "outils" / "sorties-essai.json"
+            octets = f.read_bytes() if f.exists() else b'{"v": 1, "jours": [], "dernieres": []}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(octets)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(octets)
+            return
         if urlparse(self.path).path.startswith("/dist/"):  # (12/12, Bulle lot 5) la page telle que publiée (python riviere/outils/pathetico.py --monde riviere/cloudflare/dist/monde), avec ses fichiers livrés (sols/, niveaux/) : /dist/monde/?…
             racine = (Path(__file__).resolve().parent / "cloudflare" / "dist").resolve()
             f = (racine / unquote(urlparse(self.path).path[len("/dist/"):])).resolve()

@@ -1497,6 +1497,17 @@ Tout ne vaut qu'avec `?monde=bd` (et `"velo": true` pour le bois), sauf mention 
   (`styles/allier.json` : feuillage olive en trois tons, tronc brun, prélevés sur les images de Codex D2) ; `"essences": false` = plus de
   mélange d'essences vert pomme. Sur le petit col : 687 → 617 arbres le long des routes, plus de rangées régulières au bord.
 
+## Le menu de Bulle (16/12, d'après la maquette validée par Kiki)
+
+`tilleuls19/menu_bulle.js` (ouvert par `ouvrirMenu` quand `ACCUEIL_BULLE`) et `menu_bulle.css`. Une planche de 1920 × 1080 mise à la taille de
+l'écran (`cadrerBulle`), sans 3D ni animation : toute la machine va au circuit qui se construit derrière.
+
+- **Un circuit de plus** : une ligne dans `CIRCUITS_BULLE` (id, nom, mètres, montée, monde, hash) et deux images à son nom dans
+  `tilleuls19/menu/` (`<id>.webp` 1262 × 640, `<id>-p.webp` 480 × 270 ; jamais de cycliste dessus) ; `tests/test_pathetico.py` vérifie qu'elles y sont.
+- Les mondes apparaissent dès qu'il y en a deux, les filtres (Plat, Vallonné, Montagne : mètres montés par km) au-delà de 8 circuits.
+- Les sorties : `GET /api/velo`, gardées sur l'appareil (`bulle_sorties`) ; sur ce PC, `outils/sorties-essai.json` (hors dépôt).
+- La photo du coureur : `majPhotoBulle`, une fois par tenue, menu ouvert et monde prêt, gardée sur l'appareil (`bulle_photo`).
+
 ## Les faces superposées (7/12, plan Pathetico, lot 1)
 Deux faces d'un même objet dans le même plan se battent à l'écran : c'est ce qui faisait scintiller volets, balcons, vitres et
 carrosseries en roulant. `Forme` les règle à la construction (`ranger`, appelé par `quad`, `poly`, `tri` et les côtés de `cyl`) :

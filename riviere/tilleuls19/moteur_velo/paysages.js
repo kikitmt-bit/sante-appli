@@ -7,35 +7,17 @@ function niveau(col){
  return {...col,id:"velo-paysages",nom:"Les huit paysages",zone:null,plan:null,boucle:"droite",elan:40,peuple:[],surface:"goudron",
   pieces:noms.map(nom=>({nom,long:800,virage:45,large:6.12,g:"plan",d:"plan"}))}
 }
-function menu(el){
- el.querySelector(".m-nom").textContent="Bulle · 19P.2"
- const b=document.createElement("button")
- b.id="changerParcours";b.className="m-sec"
- b.textContent=actif?"↔ Petit col":"↔ Les huit paysages · 6,4 km"
- b.onclick=()=>{
-  const u=new URL(location.href)
-  u.hash=actif?"":"huit-paysages"
-  b.disabled=true
-  api?.fermer()
-  history.replaceState(null,"",u)
-  location.reload()
- }
- el.querySelector(".m-tete").append(b)
- if(location.hash==="#retour-pc")b.textContent="Parcours indisponible · Réessayer"
- if(simulation){
-  el.querySelector(".m-menu-perso")?.remove()
-  $("mRegl").style.display="none"
-  for(const id of ["bSignal","bVideo"])if($(id))$(id).style.display="none"
-  const effort=el.querySelector('[data-f="course"]')
-  if(effort){
-   const afficher=()=>effort.textContent="Effort simulé · "+watts+" W ↻"
-   effort.onclick=()=>{watts=watts===250?100:watts+50;afficher()}
-   afficher()
-  }
-  $("mGo").querySelector("b").textContent="▶ Rouler sur PC"
-  $("mGo").onclick=()=>commencer("essai")
-  $("mEssai").hidden=true
- }
+function menu(el){ // l'essai sur PC, sans vélo (menu_bulle.js)
+ if(!simulation)return
+ el.querySelector(".m-menu-perso")?.remove()
+ $("mRegl").style.display="none"
+ for(const id of ["bSignal","bVideo"])if($(id))$(id).style.display="none"
+ const effort=document.createElement("button")
+ effort.className="mb-bt"
+ const afficher=()=>effort.textContent="Effort simulé · "+watts+" W"
+ effort.onclick=()=>{watts=watts===250?100:watts+50;afficher()}
+ afficher()
+ el.querySelector(".mb-haut").append(effort)
 }
 function axe(N,X,Z,Y0,H,K0){
 if(N!==P.length)throw Error('Longueur de piste incohérente')
