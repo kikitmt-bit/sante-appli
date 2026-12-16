@@ -298,7 +298,10 @@ dernière mesure sur le vélo : 29,1 images/s à 30, 3,0-3,1 % d'images en retar
 - 16/12 (Kiki : le menu « n'est pas beau, pas dans la DA » ; deux maquettes, puis « Oui, fais-le ») : **le menu de Bulle refait en planche de BD**,
   `tilleuls19/menu_bulle.js` et `.css`, images et polices dans `tilleuls19/menu/` (copiées à côté de la page, `menu-<empreinte>/`). Pathetico garde
   son menu. Accueil : circuit choisi (profil, record, fantôme allumé ou éteint, « Rouler » qui se remplit), l'autre circuit, « Tous les circuits »,
-  les sorties de `GET /api/velo`, le coureur (photo de sa vraie tenue, prise une fois par tenue) ; point rouge seulement si le vélo n'est pas relié.
+  les sorties de `GET /api/velo`, le coureur (photo de sa vraie tenue, prise une fois par tenue) (le point rouge « Vélo non relié » retiré le soir même, voir dessous).
   Essayé sur PC (1280 × 720 et 1920 × 1080, séance interrompue, hors ligne, 30 circuits inventés), **pas sur le vélo**.
   **Publié le 16/12 à la demande de Kiki** (c349546), avec sur `main` (7288e85) le circuit de chaque sortie en 7e valeur de `dernieres`
-  (`cloudflare/logique.js` ; le Menu perso l'ignore). Reste : l'avis de Kiki sur le vélo. Mode d'emploi : `riviere/MOTEUR.md`, « Le menu de Bulle ».
+  (`cloudflare/logique.js` ; le Menu perso l'ignore). Essayé par Kiki sur le vélo. Mode d'emploi : `riviere/MOTEUR.md`, « Le menu de Bulle ».
+- 16/12 au soir (retours de Kiki, sur le vélo) : **« Vélo non relié » supprimé partout** (il s'affichait à tort, le vélo marchait par le câble) ; **l'écran de
+  course rangé** (`planche.js`, `planche.css`) : plus de boutons − et + (le guidon les remplace), « Rapport 4/15 » sous la cadence ; télé, drapeau et fin =
+  trois petites icônes sans texte en haut à droite (`#pOutils`) ; son et plein écran seulement au menu ; images par seconde cachées d'office (Options). Pas encore revu sur le vélo.

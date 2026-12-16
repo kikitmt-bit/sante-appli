@@ -28,7 +28,6 @@
 .mb-filtres {gap:14px}
 .mb-haut>span {display:flex;align-items:center;gap:9px;margin-right:10px}
 .mb-haut>span[hidden] {display:none}
-.mb-lien i {width:20px;height:20px;border-radius:50%;background:#c43d28;border:3px solid #172a38}
 .mb-carte {left:66px;top:130px;width:424px;background:#fff6da;border:5px solid #172a38;padding:20px 24px 0}
 #mbPlanche .mb-carte h1 {height:74px;line-height:74px;white-space:nowrap}
 .mb-faits {display:flex;justify-content:space-between;font-size:28px;font-weight:700;margin-top:8px;white-space:nowrap}

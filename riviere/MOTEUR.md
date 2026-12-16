@@ -1508,6 +1508,10 @@ l'écran (`cadrerBulle`), sans 3D ni animation : toute la machine va au circuit 
 - Les sorties : `GET /api/velo`, gardées sur l'appareil (`bulle_sorties`) ; sur ce PC, `outils/sorties-essai.json` (hors dépôt).
 - La photo du coureur : `majPhotoBulle`, une fois par tenue, menu ouvert et monde prêt, gardée sur l'appareil (`bulle_photo`).
 
+**L'écran de course de Bulle (16/12)** : `planche.js` range les boutons communs (`bAuto`, `bVideo`, `bSignal`, `bFin`) dans `#pOutils`, en haut à droite, avec une icône
+dessinée (`icone`) ; `#hVitesses`, `#bSon`, `#bPlein` sont cachés par `planche.css` (le calcul de `majVitesses` continue, `pRap` l'affiche). Le haut du milieu reste libre pour la
+vidéo. Pathetico garde ses boutons.
+
 ## Les faces superposées (7/12, plan Pathetico, lot 1)
 Deux faces d'un même objet dans le même plan se battent à l'écran : c'est ce qui faisait scintiller volets, balcons, vitres et
 carrosseries en roulant. `Forme` les règle à la construction (`ranger`, appelé par `quad`, `poly`, `tri` et les côtés de `cyl`) :

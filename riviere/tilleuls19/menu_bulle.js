@@ -51,7 +51,7 @@ function accueilBulle(reprise, attend) {
       ${caseBulle("tous", Q.tous, "", 6, ENCRE)}<path d="M1820 675l20 19-20 19" fill="none" stroke="${CREME}" stroke-width="7"/>
       ${caseBulle("coureur", Q.coureur, `<polygon points="1340,985 1890,940 1890,1060 1340,1060" fill="#5b5b72"/><image id="mbPhoto" href="${escM(photoBulle())}" x="1612" y="782" width="246" height="252"/>`, 6, "#9fd0d8")}</svg>
     <div class="mb-titre">Bulle</div>
-    <div class="mb-haut"><span id="mbLien" class="mb-lien" hidden><i></i><b></b></span><span id="mbCoeur" hidden><svg width="30" height="28" viewBox="0 0 30 28"><path d="M15 26C4 17 2 12 2 8.500a6.500 6.500 0 0 1 13-2 6.500 6.500 0 0 1 13 2C28 12 26 17 15 26z" fill="#c43d28" stroke="${ENCRE}" stroke-width="3"/></svg><b></b></span>
+    <div class="mb-haut"><span id="mbCoeur" hidden><svg width="30" height="28" viewBox="0 0 30 28"><path d="M15 26C4 17 2 12 2 8.500a6.500 6.500 0 0 1 13-2 6.500 6.500 0 0 1 13 2C28 12 26 17 15 26z" fill="#c43d28" stroke="${ENCRE}" stroke-width="3"/></svg><b></b></span>
       ${boutonPlein("mb-bt")}<button class="mb-bt" id="mRegl">Options</button>${menuPersoVelo ? `<a class="mb-bt m-menu-perso" href="intent://menu#Intent;scheme=pathetico-velo;package=com.boqun.aircast;end">Menu perso</a>` : ""}</div>
     <section class="mb-carte"><h1 style="font-size:${Math.min(78, Math.round(890 / ici.nom.length))}px">${escM(ici.nom)}</h1><div class="mb-faits"><span>${kmBulle(ici.m)}</span><span>+${ici.d} m</span><span>≈ ${min} min le tour</span></div>${profilBulle(366, 76)}
       <div class="mb-rec"><span>Ton record</span><b>${r ? chrono(r) : "Pas encore"}</b></div>
@@ -129,16 +129,12 @@ async function majPhotoBulle() {
   if ($("mbPhoto")) $("mbPhoto").setAttribute("href", photoBulle()); if ($("mbPhotoF")) $("mbPhotoF").src = photoBulle();
 }
 
-/* ---- ce qui change tout seul : le cœur, et le point rouge seulement quand le vélo n'est pas là ---- */
-function majLienBulle() {
-  const l = $("mbLien"), c = $("mbCoeur"); if (!l || !c) return;
+/* ---- ce qui change tout seul : le cœur (16/12 : plus de « Vélo non relié », il s'affichait à tort sur le vrai vélo) ---- */
+function majCoeurBulle() {
+  const c = $("mbCoeur"); if (!c) return;
   const h = MONTRE.h && MONTRE.vu && performance.now() - MONTRE.vu < 12000 ? MONTRE.h : BT.coeur || 0; c.hidden = !h; c.querySelector("b").textContent = h || "";
-  const relie = BT.appareil || (CABLE.voulu && veloParCable() && cableActif());
-  let dit = relie ? COMMANDE_CABLE.erreur || "" : CABLE.voulu && performance.now() < 15000 ? "" : "Vélo non relié";   // le câble met quelques secondes à répondre
-  if (PAYSAGES.simulation) dit = ""; // @paysages-pc
-  l.hidden = !dit; l.querySelector("b").textContent = dit;
 }
-setInterval(majLienBulle, 1000);
+setInterval(majCoeurBulle, 1000);
 function majFantomeBulle() {
   const b = $("mbFantome"); if (!b) return; const oui = FANTOME.choix !== "aucun";
   b.setAttribute("aria-checked", oui); b.querySelector("span").textContent = oui ? "Avec ton fantôme" : "Sans fantôme";
@@ -170,7 +166,7 @@ function ouvrirMenuBulle(el, reprise, attend) {
   if (reprise) { $("mReprise").onclick = () => { fermerMenu(); ouvrirFin(reprise, true); };
     $("mJeter").onclick = e => { if (++MENU.jet < 2) { e.target.textContent = "Sûr ?"; return; } ecrireLS(ENCOURS, null); ouvrirMenu(); }; }
   PAYSAGES.menu(el); // @paysages-pc
-  majFantomeBulle(); majLienBulle(); majMenuDepart(); chargerSorties(); quandMonde(() => setTimeout(majPhotoBulle, 600));
+  majFantomeBulle(); majCoeurBulle(); majMenuDepart(); chargerSorties(); quandMonde(() => setTimeout(majPhotoBulle, 600));
 }
 function changerBulle(c) {   // la page repart avec l'autre circuit : le menu revient tout de suite, son monde se construit derrière
   const u = new URL(location.href); u.hash = c.hash;

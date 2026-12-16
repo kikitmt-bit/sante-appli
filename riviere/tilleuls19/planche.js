@@ -19,6 +19,7 @@ function creerPlanche() {
       <div><b id="pCad"></b> tr/min</div><div id="pRap"></div></div>
     <button class="pt" id="pBilan" type="button" aria-expanded="false" aria-controls="pAutres vTour vTours" aria-label="Détails du tour, puissance et altitude"><span><small>DURÉE</small><b id="pTemps"></b></span>
       <span><small>DISTANCE</small><b id="pKm"></b> km</span><span><small>D+</small><b id="pUp"></b> m</span><b id="pVoir">＋</b></button>
+    <div class="po" id="pOutils"></div>
     <div class="pd" id="pDuo" hidden>●　Duo</div>
     <div class="pa" id="pAutres" hidden></div>
     <button id="pGraph" aria-label="Changer la portée du profil" type="button">
@@ -27,6 +28,13 @@ function creerPlanche() {
       <progress id="pAvance" value="0" aria-label="Progression dans le tour"></progress></button>`;
   $("c").after(panneau);
   document.body.classList.add("planche");
+  // (16/12, Kiki : « beaucoup plus simple, propre ») une rangée d'icônes sans texte ; le son et le plein écran sont au menu, les rapports au guidon
+  const icone = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  for (const [id, nom, d] of [["bAuto"], ["bVideo", "Regarder une vidéo", '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M8 3l4 5 4-5"/>'],
+    ["bSignal", "Signaler un défaut du décor", '<path d="M6 21V4h12l-3 4.500 3 4.500H6"/>'], ["bFin", "Finir la sortie", '<rect x="6" y="6" width="12" height="12" rx="1.500" fill="currentColor"/>']]) {
+    const b = $(id); $("pOutils").append(b);
+    if (d) { b.innerHTML = icone(d); b.title = nom; b.setAttribute("aria-label", nom); }
+  }
   const N = PISTE.N, Y = PISTE.Y, total = TOUR_VRAI / MACHINE.allure;
   const metresDe = s => vrai(s) / MACHINE.allure, piste = x => decorDe(x * MACHINE.allure);
   const gain = new Float64Array(N+1);
@@ -132,7 +140,7 @@ function creerPlanche() {
     texte("pCad",$("vCad").textContent);
     const zone = ({"#78E890":"ok","#F8A048":"bas"})[$("vCad").dataset.c] || "";
     if ($("pCad").dataset.zone!==zone) $("pCad").dataset.zone=zone;
-    texte("pRap",$("hVitesses").hidden ? "" : "Rapport　"+BT.braquet+" / "+BOITE.n);
+    texte("pRap",$("hVitesses").hidden ? "" : "Rapport "+BT.braquet+"/"+BOITE.n);
     texte("pTemps",[Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(n=>String(n).padStart(2,"0")).join(":"));
     texte("pKm",decimal(S.dist/1000));
     texte("pUp",diag ? "—" : Math.max(0,Math.round(S.tour*gain[N]+cumul(S.s)-origine)));

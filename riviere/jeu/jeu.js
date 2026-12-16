@@ -198,7 +198,7 @@ function boucle(now) {
 }
 
 /* (7/12, Kiki : « afficher les FPS, qu'on se rende compte ») les images par seconde : affichées par défaut, ⚙ Réglages → « Les images par seconde » pour les cacher */
-const IPS_ECRAN = {voir: lireReglage("riviere_ips_ecran", 1) !== 0};
+const IPS_ECRAN = {voir: lireReglage("riviere_ips_ecran", ACCUEIL_BULLE ? 0 : 1) !== 0};
 function majIpsEcran() { const v = $("vFps"); if (v) v.style.display = IPS_ECRAN.voir || PARAMS.has("perf") ? "" : "none"; }
 if (SANS_POKEMON && $("credit")) $("credit").style.display = "none";
 /* (7/12, plan Pathetico) la veille : 5 minutes sans pédaler ni toucher l'écran, et le jeu arrête de dessiner (une séance laissée ouverte chauffait
