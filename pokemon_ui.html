@@ -441,6 +441,10 @@ h2{color:#fff;font-size:21px;text-shadow:2px 2px 0 #141C38;margin:16px 2px 8px}
 .raid-scene{position:relative;width:100%;aspect-ratio:3/2;background:#CFE3F0 center/cover no-repeat;image-rendering:pixelated}
 .raid-scene .geant{position:absolute;transform:translate(-50%,-100%);width:27%;image-rendering:pixelated;filter:drop-shadow(0 3px 0 rgba(0,0,0,.25))}
 .raid-scene.fuite .geant{opacity:.25}.raid-scene.battu .geant{transform:translate(-50%,-80%) rotate(90deg);filter:grayscale(.7)}
+.raid-dr{position:absolute;width:10%;aspect-ratio:14/19;transform:translate(-50%,-100%)}.raid-dr canvas{position:relative;display:block;width:100%;height:100%;image-rendering:pixelated}
+.raid-dr::before{content:"";position:absolute;left:8%;right:8%;bottom:-5%;height:15%;border-radius:50%;background:rgba(20,50,90,.35)}
+.raid-scene.battu .raid-dr canvas{animation:raid-joie .5s steps(4) infinite alternate}.raid-scene.battu .raid-dr:nth-child(even) canvas{animation-delay:.25s}
+@keyframes raid-joie{from{transform:none}to{transform:translateY(-16%)}}
 .raid-hud{position:absolute;left:8px;top:8px;width:47%;background:#F8F8E8;border:2px solid #484838;border-radius:12px 5px;padding:5px 8px;font-size:14px;color:#383828}
 .raid-hud b{display:block;font-size:17px;line-height:1.1;font-weight:400}.raid-hud .r{display:flex;justify-content:space-between;color:#686850}
 .raid-hud .jauge{margin:3px 0 1px}.raid .raid-bas{padding:10px 12px 12px}
@@ -4055,7 +4059,14 @@ function dessinerSpeciales() {
   rognerImages(document.getElementById("speciales"));
   document.querySelectorAll("#speciales canvas[data-sprite]").forEach(cv => championAnime(cv, cv.dataset.sprite, true, true));
   document.querySelectorAll("#speciales canvas[data-eq]").forEach(cv => { const j = (D.joueurs || []).find(x => x.id === cv.dataset.eq);
-    apercuDresseur(cv, j && !j.moi ? {...DRESSEUR, ...j.couleurs} : DRESSEUR, false, CADRE_DRESSEUR); });
+    apercuDresseur(cv, j && !j.moi ? {...DRESSEUR, ...j.couleurs} : DRESSEUR, false, cv.dataset.dos ? CADRE_DOS : CADRE_DRESSEUR); });
+}
+// Les dresseurs de dos, face au géant, sur le rond du bas du décor (Kiki, 16/12) : [écart au centre du rond, en % de l'image], ceux du fond d'abord
+const PLACES_RAID = {1: [[0, 5]], 2: [[-7, 5], [7, 5]], 3: [[-13, 1], [13, 1], [0, 7]], 4: [[-18, 2], [18, 2], [-6.5, 9], [6.5, 9]], 5: [[-18, 2], [0, 0], [18, 2], [-9, 9], [9, 9]]};
+function dresseursRaid(J, c) {
+  const l = J.slice(0, 5);
+  return l.map((j, i) => { const [x, y] = PLACES_RAID[l.length][i];
+    return `<span class="raid-dr" style="left:${c[0] + x}%;top:${c[1] + y}%"><canvas width="14" height="19" data-eq="${j.id}" data-dos="1"></canvas></span>`; }).join("");
 }
 // Le raid (Kiki, 15/12 ; raid.py) : un Pokémon géant à battre tous ensemble, 1 point d'effort = 1 dégât. Annoncé deux jours avant, encore là deux jours après.
 function carteRaid() {
@@ -4076,13 +4087,17 @@ function carteRaid() {
     : zero.length ? `${nomP} n'a pas encore remarqué ${nomJoueur(zero[0].j)}.` : "Tout le monde a frappé au moins une fois. Continuez !";
   const regle = r.battu ? (mien >= r.mini ? "Ta <b>Shiny Ball</b> est gagnée !" : r.quand === "fini" ? `Il te fallait ${r.mini} dégâts pour la Shiny Ball.` : `Encore <b>${r.mini - mien} dégâts</b> avant ${jourDe(r.fin)} minuit pour ta Shiny Ball.`)
     : r.quand === "fini" ? "Personne ne perd rien. Ce sera pour le prochain raid."
-    : `De ${jourDe(r.debut)} à ${jourDe(r.fin)}, <b>chaque point d'effort lui retire un point de vie</b>. Battu à temps : une <b>Shiny Ball</b> pour chaque joueur à ${r.mini} dégâts ou plus. Sinon, il s'enfuit.`;
+    : `De ${jourDe(r.debut)} à ${jourDe(r.fin)}, vos points d'effort <b>s'additionnent</b> : 1 point gagné par l'un de vous = 1 PV en moins.<br>
+      <b>Battu avant ${jourDe(r.fin)} minuit :</b> une <b>Shiny Ball pour chacun</b> (à partir de ${r.mini} dégâts).<br>Sinon, il s'enfuit et personne ne perd rien.`;
+  const noms = J.map(nomJoueur), qui = noms.length > 1 ? `${noms.slice(0, -1).join(", ")} et ${noms[noms.length - 1]}` : noms[0];
   return `<div class="speciale raid ${r.battu ? "ok" : ""}">
     <div class="raid-scene ${r.battu ? "battu" : r.quand === "fini" ? "fuite" : ""}" style="background-image:url('${D.scenes}${d.image}')">
       <img class="geant rogne" src="${IMG.grand(r.pokemon)}" style="left:${d.e[0]}%;top:${d.e[1] + 2}%" alt="${r.nom}">
+      ${dresseursRaid(J, d.c)}
       <div class="raid-hud"><b>${r.nom}</b><div class="jauge"><div style="width:${reste / r.pv * 100}%;background:${reste / r.pv > .5 ? "#48C868" : reste / r.pv > .2 ? "#F8C838" : "#E04030"}"></div></div><div class="r"><span>PV</span><span>${fr(reste)} / ${fr(r.pv)}</span></div></div></div>
-    <div class="raid-bas"><div class="m-haut"><span>Raid</span><b>${etatR}</b></div><div class="gain">${regle}</div>
-      ${r.quand === "avant" ? "" : l.map(x => `<div class="raid-j ${x.j.moi ? "moi" : ""}"><span class="eq-av petit"><canvas width="14" height="19" data-eq="${x.j.id}"></canvas></span><span>${nomJoueur(x.j)}</span><div class="jauge"><div class="${x.n >= r.mini ? "ok" : ""}" style="width:${x.n / haut * 100}%"></div></div><b>${fr(x.n)}</b></div>`).join("")}
+    <div class="raid-bas"><div class="m-haut"><span>Raid en équipe</span><b>${etatR}</b></div>
+      <div class="m-titre">Tous ensemble contre ${nomP} !</div><div class="gain">${qui}${J.length > 1 ? " : une seule équipe." : "."}</div><div class="gain">${regle}</div>
+      ${r.quand === "avant" ? "" : `<div class="ligne"><span><b>Les dégâts de l'équipe</b></span><span>${fr(r.total)} / ${fr(r.pv)}</span></div>` + l.map(x => `<div class="raid-j ${x.j.moi ? "moi" : ""}"><span class="eq-av petit"><canvas width="14" height="19" data-eq="${x.j.id}"></canvas></span><span>${nomJoueur(x.j)}</span><div class="jauge"><div class="${x.n >= r.mini ? "ok" : ""}" style="width:${x.n / haut * 100}%"></div></div><b>${fr(x.n)}</b></div>`).join("")}
       <div class="eq-phrase">${phrase}</div>
       ${r.quand === "pendant" && !r.battu ? `<div class="petit gris">Les points des autres arrivent avec 30 à 60 minutes de retard.</div>` : ""}</div></div>`;
 }
@@ -4570,6 +4585,7 @@ const CHOIX_DRESSEUR = [["peau", "Peau", COULEURS_PEAU, 0], ["casquette", "Casqu
   ["veste", "Veste", COULEURS_TISSU, 1], ["pantalon", "Pantalon", COULEURS_PANTALON, 1]];
 const idDresseur = nom => String([...(nom || "Sacha")].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 100000, 7)).padStart(5, "0");
 // Dessine le dresseur (image fixe ou qui marche vers nous) dans un canvas 16×32 ; -> une fonction pour l'arrêter
+const CADRE_DOS = [17, 12, 14, 19];  // le même, vu de dos (la 2e image de la feuille)
 const CADRE_DRESSEUR = [1, 12, 14, 19];  // là où est vraiment le dresseur dans son image de 16 × 32 (sans le vide au-dessus)
 function apercuDresseur(cv, d = DRESSEUR, marche = true, cadre = null) {
   const ctx = cv.getContext("2d"); let img = null, t = 0, fini = false;
@@ -6089,8 +6105,8 @@ function apprentissage(type) {
 // Les nouveautés à tester (Kiki, 06/11) : leurs boutons sont en rouge dans 🧪 jusqu'au premier toucher, 7 jours au plus.
 // À CHAQUE MODIFICATION testable : ajouter ici la date, le sélecteur de ses boutons (dans #tests) et ce qui a changé.
 const NOUVEAUTES = [
+  {date: "2026-12-16", sel: ".t-raid", quoi: "le raid en équipe : vos dresseurs de dos, face au Cadoizo"},
   {date: "2026-12-15", sel: ".t-defi", quoi: "les champions de Hoenn en deux manches, chacun sa règle"},
-  {date: "2026-12-15", sel: ".t-raid", quoi: "le raid : Cadoizo géant à battre tous ensemble, du vendredi au dimanche"},
   {date: "2026-12-12", sel: ".t-region", quoi: "Hoenn branché : sa carte, ses 8 champions, la Ligue, ses décors (« Voir Hoenn »)"},
   {date: "2026-12-12", sel: ".t-passage", quoi: "la fin de Johto : le Carnet, l'appel d'Orme, le bateau vers Hoenn"},
   {date: "2026-12-12", sel: ".t-voyage-r", quoi: "l'arrivée à Hoenn et la souche du Professeur Seko"},
