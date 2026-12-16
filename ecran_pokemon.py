@@ -39,6 +39,12 @@ def _conseils():
     return conseils
 
 
+def _types_sports():
+    """[icône, sport, types qu'il attire] : le tableau sous la barre d'effort. Ni étages ni marche : ils ne remplissent plus la barre."""
+    lignes = [pokemon.SOURCES["zone"], *(v for k, v in pokemon.SPORTS.items() if k != "WALKING"), pokemon.MUSCU]
+    return [[ic, nom, types] for ic, nom, types in {nom: (ic, nom, types) for ic, nom, types in lignes}.values()]
+
+
 def _acces_jeu(joueur):
     """Ce que le téléphone reçoit pour noter ses Poké Balls ouvertes : Kiki a la clé du jeu ; un ami, une signature qui ne
     sert qu'à ça (la clé du jeu ouvre aussi la montre, l'agenda et Claude de Kiki : elle ne quitte jamais le serveur)."""
@@ -135,7 +141,7 @@ def afficher(lire, aujourd, joueur=None, conseil=None, anniversaire=False, joueu
         "conseils": _conseils(),
         "barre": {"points": round(etat["barre"], 1), "taille": R["barre"],
                   "sources": [[i, n, round(v)] for i, n, v in sources if v >= 0.5],
-                  "origine": [ic, nom, types or []], "pas_offerts": R["pas_offerts"],
+                  "origine": [ic, nom, types or []], "types_sports": _types_sports(), "pas_offerts": R["pas_offerts"],
                   "bonus": [list(b) for b in etat["bonus"]]},
         "mission": etat["mission"],
         "joueurs": list(joueurs),

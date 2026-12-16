@@ -441,6 +441,9 @@ h2{color:#fff;font-size:21px;text-shadow:2px 2px 0 #141C38;margin:16px 2px 8px}
 .raid-scene{position:relative;width:100%;aspect-ratio:3/2;background:#CFE3F0 center/cover no-repeat;image-rendering:pixelated}
 .raid-scene .geant{position:absolute;transform:translate(-50%,-100%);width:27%;image-rendering:pixelated;filter:drop-shadow(0 3px 0 rgba(0,0,0,.25))}
 .raid-scene.fuite .geant{opacity:.25}.raid-scene.battu .geant{transform:translate(-50%,-80%) rotate(90deg);filter:grayscale(.7)}
+.types-jour{margin-top:8px;font-size:15px;line-height:1.25;color:#383828}.types-jour summary{cursor:pointer;list-style:none}.types-jour summary::-webkit-details-marker{display:none}
+.types-jour summary b{font-weight:400;color:#B05010}.types-jour .ts{display:block;margin-top:2px}.types-jour summary i{display:block;font-style:normal;font-size:14px;color:#C03028;margin-top:4px}.types-jour[open] summary i{display:none}
+.tj{display:grid;grid-template-columns:132px 1fr;gap:6px;align-items:center;padding:4px 0;border-top:2px dashed #D8D8B8}.tj.ici>span:first-child{color:#C03028}.types-jour[open] summary{margin-bottom:6px}.types-jour small{display:block;margin-top:5px;font-size:14px;color:#686850}
 .raid-dr{position:absolute;width:10%;aspect-ratio:14/19;transform:translate(-50%,-100%)}.raid-dr canvas{position:relative;display:block;width:100%;height:100%;image-rendering:pixelated}
 .raid-dr::before{content:"";position:absolute;left:8%;right:8%;bottom:-5%;height:15%;border-radius:50%;background:rgba(20,50,90,.35)}
 .raid-scene.battu .raid-dr canvas{animation:raid-joie .5s steps(4) infinite alternate}.raid-scene.battu .raid-dr:nth-child(even) canvas{animation-delay:.25s}
@@ -3914,6 +3917,7 @@ function dessinerStarter() {
     <span class="milieu"><span class="l1"><b>${PAR_NUM[n].nom}</b><i>Niv. ${st.niveau}</i></span><span class="barre-n"><i style="width:${pct}%"></i></span><small>${objectif}</small></span></button>`;
   dr.querySelector(".starter-carte").onclick = () => fiche(PAR_NUM[n]); rognerImages(dr);
 }
+const GRACE_A = {"Minutes de sport": "à tes minutes de sport", "Vélo": "au vélo", "Rameur": "au rameur", "Natation": "à la natation", "Course": "à la course", "Musculation": "à la musculation", "Elliptique": "au marcheur elliptique"};
 function dessinerBarre() {
   const b = D.barre, pct = b.points / b.taille, reste = b.taille - b.points;
   const [ic, nom, ts] = b.origine;
@@ -3925,7 +3929,9 @@ function dessinerBarre() {
     <div class="puces">${b.sources.length || (b.bonus || []).length ? b.sources.map(([i, n, p]) => `<span class="puce">${i} ${n} <b>+${p}</b></span>`).join("")
         + (b.bonus || []).map(([i, n, p]) => `<span class="puce bonus">${i} ${n} <b>+${p}</b></span>`).join("")
       : `<span class="puce">Rien encore aujourd'hui : bouge !</span>`}</div>
-    ${ts.length ? `<div class="petit gris" style="margin-top:6px">Aujourd'hui : ${ic} ${nom} → ${typesHTML(ts)}</div>` : ""}`;
+    <details class="types-jour"><summary>${ts.length ? `Grâce ${GRACE_A[nom] || "à : " + nom}, <b>3 fois plus de chances</b> d'avoir un Pokémon :<span class="ts">${typesHTML(ts)}</span>` : "Chaque sport attire ses types de Pokémon"}<i>▼ Voir tous les sports</i></summary>
+      ${(b.types_sports || []).map(([i, n, t]) => `<div class="tj${n === nom && ts.length ? " ici" : ""}"><span>${i} ${n === "Elliptique" ? "Marcheur elliptique" : n}</span><span>${typesHTML(t)}</span></div>`).join("")}
+      <small>C'est le sport qui a le plus rempli ta barre dans la journée qui compte. Les pas n'attirent aucun type.</small></details>`;
   rognerImages(document.getElementById("barre"));
   requestAnimationFrame(() => setTimeout(() => document.querySelector("#barre .pv i").style.width = pct * 100 + "%", 60));
 }
