@@ -51,7 +51,7 @@ function majVT() {
     ligneVT("Résistance", F.resist ? (F.resist.min / 10) + " à " + (F.resist.max / 10) + " (pas " + F.resist.pas / 10 + ")" : "plage inconnue"),
     ligneVT("Puissance visée", F.puiss ? F.puiss.min + " à " + F.puiss.max + " W" : "plage inconnue")].join("")
     + Object.entries(BT.trames).map(([nom, T]) => `<p class="vt-brut">${escVT(nom)} · ${T.n} trames · <code>${escVT(T.brut || "")}</code></p>`).join("");
-  $("vtOrdres").querySelectorAll("button").forEach(b => b.disabled = !BT.ctrlC);
+  $("vtOrdres").querySelectorAll("button").forEach(b => b.disabled = !(BT.ctrlC || BT.fec && b.dataset.p !== undefined));
   $("vtJournal").textContent = BT.journal.slice(-30).reverse().join("\n") || "Rien encore.";
 }
 function ouvrirTestVelo() {
@@ -104,7 +104,7 @@ function ouvrirTestVelo() {
     $("vtFermer").onclick = () => { VT.el.hidden = true; clearInterval(VT.minuteur); };
     VT.el.querySelectorAll("[data-o]").forEach(b => b.onclick = async () => { const o = b.dataset.o;
       if (o === "main") noteBT("prendre la main : " + await prendreLaMain()); else if (o === "go") await commander([0x07]); else { await commander([0x01]); BT.pilote = null; BT.ctrl = null; } majVT(); });
-    VT.el.querySelectorAll("[data-p]").forEach(b => b.onclick = async () => { const r = await commander(ordrePente(+b.dataset.p * 100)); if (r === 1) { BT.pilote = "pente"; BT.ctrl = BT.ctrlC; } majVT(); });
+    VT.el.querySelectorAll("[data-p]").forEach(b => b.onclick = async () => { const r = await envoyerPente(+b.dataset.p * 100); if (r === 1) { BT.pilote = "pente"; BT.ctrl = BT.fec || BT.ctrlC; } majVT(); });
     VT.el.querySelectorAll("[data-r]").forEach(b => b.onclick = async () => { const R = plageResistance(), r = await envoyerResistance(R.min + (R.max - R.min) * +b.dataset.r); if (r === 1 && BT.pilote !== "pente") { BT.pilote = "resistance"; BT.ctrl = BT.ctrlC; } majVT(); });
     VT.el.querySelectorAll("[data-b]").forEach(b => b.onclick = async () => { await commander([0x04, +b.dataset.b]); majVT(); });
     $("vtMesurer").onclick = () => mesurerNiveaux();

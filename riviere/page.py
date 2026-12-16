@@ -22,7 +22,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent
 MOTEUR = ["depart", "outils", "zone", "piste", "plan", "zone_plan", "zone_rame", "champ", "effets", "rendu", "forme", "terrain", "surfaces", "plan_dessin", "zone_mailles", "zone_dessin", "tunnel", "decor", "faune", "sprites", "troncons", "immobile", "cadre", "velo", "cycliste", "monture", "camera", "son", "ambiance"]
 RECETTES = ["objets", "surfaces", "montures", "evenements", "lointains"]
-JEU = ["allure", "records", "effort", "rencontres", "faune", "fourches", "jeu", "montre", "capteurs", "cable", "seance", "menu", "vestiaire", "velo_test", "fantome", "rivaux", "film", "raretes", "parcours", "vitesse", "note", "villes", "nature", "velo_villes", "quais", "iles", "lacs", "generateur", "editeur", "signaler", "banc", "diag"]
+JEU = ["allure", "records", "effort", "rencontres", "faune", "fourches", "jeu", "montre", "capteurs", "tacx", "cable", "seance", "menu", "vestiaire", "velo_test", "fantome", "rivaux", "film", "raretes", "parcours", "vitesse", "note", "villes", "nature", "velo_villes", "quais", "iles", "lacs", "generateur", "editeur", "signaler", "banc", "diag"]
 # (8/12) la page du vélo : les modules de moteur_velo/ prennent la place de ceux de moteur/ du même nom ; ceux qui n'existent que là
 # s'ajoutent juste après le module nommé ici (nom -> après quel module de MOTEUR). Jamais un module de SOURCES (l'éditeur les relit dans moteur/).
 VELO_EN_PLUS = {"eau": "surfaces", "cuisson": "immobile", "sortie18": "zone_dessin"}
@@ -274,7 +274,7 @@ def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=Fa
     js = "\n".join(moteur(velo, lire_module) + [recettes(lire_module), source_piste_page()] +
                    [_module("jeu", m, paysages_pc) for m in JEU])
     if actif:
-        js += "\n" + _module("tilleuls19", "planche", paysages_pc) + "\n" + _module("tilleuls19", "menu_bulle", paysages_pc)
+        js += "".join("\n" + _module(d, n, paysages_pc) for d, n in (("jeu", "duo"), ("tilleuls19", "ami"), ("tilleuls19", "planche"), ("tilleuls19", "menu_bulle")))
     if paysages_pc:
         terrain = RACINE / "tilleuls19"
         contenu = terrain / "contenu/paysages"

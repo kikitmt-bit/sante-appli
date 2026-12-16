@@ -118,11 +118,11 @@ function mesureBT(o) {
   BT.vu = performance.now();
   if (typeof bancTrame === "function") bancTrame(o);   // (30/11) le banc d'essai du vélo (velo_test.js) note chaque trame telle quelle
   // (1/12, étape 2 du plan du vélo) sur l'écran du vélo, le câble dit plus tôt si tu pédales (jeu/cable.js) : il passe avant la répétition
-  const rep = repetitionVelo(o); cableTrameBT(o, rep);
+  const rep = !BT.reel && repetitionVelo(o); cableTrameBT(o, rep);
   if (cableActif()) o = cableCorrige(o);
   else if (rep) { o = Object.assign({}, o, {cadence: 0, puissance: 0}); if (!BT.figeeVue) { BT.figeeVue = true; noteBT("le vélo répète ses chiffres : tu as arrêté de pédaler"); } } else BT.figeeVue = false;
   if (o.resistance !== undefined) BT.nivW = BT.resistance === null ? o.resistance : BT.resistance;   // le niveau de la seconde d'avant : celui de ses watts
-  if (o.puissance !== undefined) { BT.puissance = Math.max(0, wattsAJour(o.puissance, o.resistance !== undefined ? o.resistance : BT.resistance)); if (o.puissance > 0) BT.wattsVus = true; }
+  if (o.puissance !== undefined) { BT.puissance = (BT.reel ? BT.etalon : 1) * Math.max(0, wattsAJour(o.puissance, o.resistance !== undefined ? o.resistance : BT.resistance)); if (o.puissance > 0) BT.wattsVus = true; }
   if (o.distance !== undefined) BT.distance = o.distance;
   if (o.resistance !== undefined) {   // le niveau a bougé sans qu'on l'ait demandé : un bouton + ou − du guidon (on le note, pour le test)
     if (BT.resistance !== null && o.resistance !== BT.resistance && performance.now() - BT.dernierOrdre > 3000) noteBT("le niveau de résistance a changé tout seul : " + BT.resistance + " → " + o.resistance + " (bouton du guidon ?)");
@@ -195,7 +195,7 @@ function commander(octets, attente = 2500) {
 // (30/11, banc d'essai) son vélo DKN IGNORE une pente de 0 % pile (sans frottements) : il dit « d'accord » et garde sa résistance (figée jusqu'à
 // 20 s au 3e essai) ; l'essai éclair : une descente (−1 %) aussi (resté au niveau 13). Jamais 0 ni moins : 0,1 % au moins (~5 W, le niveau 1,
 // le plus léger qu'il ait : une descente n'y perd rien)
-const ordrePente = (centiemes, nu) => { if (!(centiemes >= 10)) centiemes = 10; const b = new DataView(new ArrayBuffer(7)); b.setUint8(0, 0x11); b.setInt16(1, 0, true); b.setInt16(3, centiemes, true); b.setUint8(5, nu ? 0 : 50); b.setUint8(6, nu ? 0 : 51); return Array.from(new Uint8Array(b.buffer)); };   // vent 0, pente, roulement 0,005, air 0,51 ; (30/11) nu : sans frottements, les vitesses (jambesMaj) calculent tout
+const ordrePente = (centiemes, nu) => { if (!BT.reel && !(centiemes >= 10)) centiemes = 10; const b = new DataView(new ArrayBuffer(7)); b.setUint8(0, 0x11); b.setInt16(1, 0, true); b.setInt16(3, centiemes, true); b.setUint8(5, nu ? 0 : 50); b.setUint8(6, nu ? 0 : 51); return Array.from(new Uint8Array(b.buffer)); };   // vent 0, pente, roulement 0,005, air 0,51 ; (30/11) nu : sans frottements, les vitesses (jambesMaj) calculent tout
 const ordrePuissance = w => [0x05, w & 255, (w >> 8) & 255];
 // la résistance : la norme dit un octet (en dixièmes), certains appareils en attendent deux ; on essaie l'un, puis l'autre s'il refuse la valeur
 const ordreResistance = (dixiemes, enc) => enc === "s16" ? [0x04, dixiemes & 255, (dixiemes >> 8) & 255] : [0x04, clamp(dixiemes, 0, 255)];
@@ -240,10 +240,11 @@ async function brancher(app) {
         T.n++; T.brut = hexDV(d); try { const o = lire(d); T.lu = o; mesureBT(o); } catch (x) { T.erreur = String(x); } });
       await c.startNotifications(); lus.push(nom); return true; } catch (e) { return false; }
   };
-  await ecouter(0x1826, 0x2AD2, lireVelo, "vélo"); await ecouter(0x1826, 0x2AD1, lireRameur, "rameur"); await ecouter(0x1826, 0x2ACE, lireElliptique, "elliptique");
-  if (!lus.includes("vélo")) await ecouter(0x1818, 0x2A63, lirePuissance, "puissance");
-  await ecouter(0x1816, 0x2A5B, lireCadence, "cadence"); await ecouter(0x180D, 0x2A37, lireCoeur, "cœur");
-  let svc = null; try { svc = await serveur.getPrimaryService(0x1826); } catch (e) {}
+  const tacx = await brancherTacx(app, serveur, ecouter);   // (16/12) jeu/tacx.js : s'il parle FE-C, FTMS ne sert pas
+  if (!tacx) { await ecouter(0x1826, 0x2AD2, lireVelo, "vélo"); await ecouter(0x1826, 0x2AD1, lireRameur, "rameur"); await ecouter(0x1826, 0x2ACE, lireElliptique, "elliptique"); }
+  if (!lus.includes("vélo")) await ecouter(0x1818, 0x2A63, siPasFEC(lirePuissance), "puissance");
+  await ecouter(0x1816, 0x2A5B, siPasFEC(lireCadence), "cadence"); await ecouter(0x180D, 0x2A37, lireCoeur, "cœur");
+  let svc = null; if (!tacx) try { svc = await serveur.getPrimaryService(0x1826); } catch (e) {}
   BT.ftms = svc ? await lireFTMS(svc) : null;
   if (svc) {
     try { const st = await svc.getCharacteristic(0x2ADA); st.addEventListener("characteristicvaluechanged", e => { if (BT.appareil === app) statutFTMS(e.target.value); }); await st.startNotifications(); } catch (e) {}
@@ -256,18 +257,18 @@ async function brancher(app) {
     for (const [c, k] of [[0x2A29, "fabricant"], [0x2A24, "modèle"], [0x2A25, "série"], [0x2A26, "micrologiciel"], [0x2A27, "matériel"], [0x2A28, "logiciel"]])
       try { BT.infos[k] = dec.decode(await (await di.getCharacteristic(c)).readValue()).replace(/\0/g, "").trim(); } catch (e) {}
   } catch (e) {}
-  if (BT.ctrlC) lus.push(await prendreLaMain());
+  if (BT.ctrlC) lus.push(await prendreLaMain()); else if (tacx) lus.push(BT.ctrl ? "pente pilotée" : "lecture seule");
   BT.lus = lus.slice(); noteBT("relié : " + (lus.join(", ") || "rien de lisible"));
   return lus;
 }
 async function relierCapteur(faux, tous) {
   if (!faux && !BT_OK) { BT.etat = "Ce navigateur ne sait pas parler en Bluetooth (essaie Chrome ou Edge)."; return false; }
   if (!faux && btBloque()) return bluetoothBloque();
-  const SERVICES = [0x1826, 0x1818, 0x1816, 0x180D], EN_PLUS = [0x180A, 0x180F];
+  const SERVICES = [0x1826, 0x1818, 0x1816, 0x180D], EN_PLUS = [0x180A, 0x180F, TACX_SERVICE];
   try {
     BT.etat = faux ? "" : "Choisis ton appareil…";
     const app = faux ? fauxHomeTrainer() : await navigator.bluetooth.requestDevice(tous ? {acceptAllDevices: true, optionalServices: SERVICES.concat(EN_PLUS)}
-      : {filters: SERVICES.map(s => ({services: [s]})), optionalServices: SERVICES.concat(EN_PLUS)});
+      : {filters: SERVICES.map(s => ({services: [s]})).concat({namePrefix: "Tacx"}), optionalServices: SERVICES.concat(EN_PLUS)});
     BT.etat = "Connexion à " + (app.name || "l'appareil") + "…"; noteBT("connexion à " + (app.name || "un appareil sans nom") + "…");
     BT.appareil = app; BT.faux = !!faux; BT.infos = {}; BT.wattsVus = false; BT.resistance = BT.distance = BT.nivW = null;   // (avant le branchement : les mesures d'un autre appareil sont ignorées)
     const lus = await brancher(app);
@@ -305,7 +306,7 @@ function ouvrirDansOnglet() {
    la séance continue (sans capteur, plus rien n'avance). Rien n'est perdu : le temps et les mètres déjà faits restent. */
 async function perdu(app) {
   if (BT.appareil !== app || BT.rebranche) return;
-  BT.rebranche = true; BT.ctrl = BT.ctrlC = null; BT.pilote = null; BT.puissance = BT.vitesse = BT.cadence = null; S.capteur = false; noteBT("décroché");
+  BT.rebranche = true; BT.ctrl = BT.ctrlC = BT.fec = null; BT.pilote = null; BT.puissance = BT.vitesse = BT.cadence = null; S.capteur = false; noteBT("décroché");
   if (S.mode) annoncer("VÉLO DÉCROCHÉ… JE LE REBRANCHE");
   for (let k = 0; k < 6 && BT.appareil === app; k++) {
     BT.etat = BT.nom + " a décroché : nouvel essai (" + (k + 1) + " sur 6)…";
@@ -330,6 +331,8 @@ const JAMBES = {actif: false, engage: false, accroche: 0, saut: false, vj: 0, pr
   boitier: 75, lignes: [], tLigne: -1, envoye: null, pref: 120, elan: false};
 BT.braquet = BOITE.depart;
 function aspirationVelo() {
+  const derriere = d => d > 0 && d < 10 ? .28 * Math.min(1, d) * (1 - d / 10) : 0;   // d : à combien de mètres devant il roule
+  if (typeof AMI !== "undefined" && AMI.route) return AMI.vu ? derriere(AMI.ecart) * clamp(AMI.ecart - 1, 0, 1) : 0;   // de front : rien ; dans sa roue : à l'abri. L'ami (tilleuls19/ami.js)
   if (RIVAUX.t0 === null || !RIVAUX.liste.length) return 0;
   if (PISTE.NF && FOURCHES.liste.some(f => VOIES.prise[f.nf] && ecart(S.s, f.v.a) >= 0 && ecart(f.v.b, S.s) >= 0)) return 0;
   const position = (BOUCLE ? Math.max(0, S.tour - 1) * TOUR_VRAI : 0) + vrai(S.s);
@@ -337,7 +340,7 @@ function aspirationVelo() {
   for (const rival of RIVAUX.liste) {
     if (!BOUCLE && rival.vr >= TOUR_VRAI) continue;
     const distance = (rival.vr - position) / MACHINE.allure;
-    if (distance > 0 && distance < 10) abri = Math.max(abri, .28 * Math.min(1, distance) * (1 - distance / 10));
+    abri = Math.max(abri, derriere(distance));
   }
   return abri;
 }
@@ -360,14 +363,14 @@ function penteRessentie(s) {
   const pente = PISTE.PENTE[idx(s)];
   return pente > 0 ? pente * BT.difficulte : pente;
 }
-const pedalageReel = () => JAMBES.actif ? {cad: BT.cadence || 0, engage: (BT.cadence || 0) > 12} : null;   // (30/11) dès que tu pédales, il pédale (même si la roue va plus vite que tes jambes)   // pour le dessin (velo.js, cycliste_sprite.js) : les pédales à ta vraie cadence
+const pedalageReel = () => !JAMBES.actif ? null : BT.reel && JAMBES.engage && !(BT.cadence > 15) ? {cad: 70, engage: true} : {cad: BT.cadence || 0, engage: (BT.cadence || 0) > 12};   // (30/11) dès que tu pédales, il pédale (même si la roue va plus vite que tes jambes)   // pour le dessin (velo.js, cycliste_sprite.js) : les pédales à ta vraie cadence
 function changerVitesse(k) {
-  const n = (veloParCable() || BT.pilote) && BT.cadence !== null ? BOITE.n : 0, b = clamp(BT.braquet + k, 1, n || 1); if (!n || b === BT.braquet) return;
+  const n = (veloParCable() || BT.pilote && !BT.reel) && BT.cadence !== null ? BOITE.n : 0, b = clamp(BT.braquet + k, 1, n || 1); if (!n || b === BT.braquet) return;
   BT.braquet = b; BT.envoi = 0; JAMBES.saut = true; majVitesses(); noteBT("séance " + S.t.toFixed(2) + " s · vitesse " + b + " sur " + BOITE.n + " (" + developpement(b).toFixed(2) + " m par tour)");
 }
 function majVitesses() {
   const el = document.getElementById("hVitesses"); if (!el) return;
-  const voir = !!(S.mode && !S.pause && (veloParCable() || (BT.appareil && BT.ctrl && BT.pilote)) && BT.cadence !== null); if (el.hidden === voir) el.hidden = !voir;
+  const voir = !!(S.mode && !S.pause && (veloParCable() || (BT.appareil && BT.ctrl && BT.pilote && !BT.reel)) && BT.cadence !== null); if (el.hidden === voir) el.hidden = !voir;
   if (!voir) return;
   const v = document.getElementById("vVitesse"); if (v.textContent !== String(BT.braquet)) v.textContent = BT.braquet; const sur = document.getElementById("vSur"); if (sur && sur.textContent !== "/" + BOITE.n) sur.textContent = "/" + BOITE.n;
   const m = document.getElementById("bVitMoins"), p = document.getElementById("bVitPlus"); m.disabled = BT.braquet <= 1; p.disabled = BT.braquet >= BOITE.n;
@@ -570,6 +573,8 @@ function physiqueVelo(v, watts, pente, dt, abri = 0) {
   const force = .97 * watts / Math.max(v, 1.2) - forceRoute(v, pente, abri);
   return clamp(v + force / m * dt, 0, 25);
 }
+/* (16/12) ta puissance moyenne sur tes 3 dernières minutes entières : pour mettre deux vélos d'accord (Options) */
+const moyenneWatts = () => { const l = S.wat.slice(-3); return Math.round(l.reduce((a, w) => a + w / 60, 0) / l.length); };
 /* chaque image : ce que les capteurs disent devient la vitesse du jeu (vrais mètres par seconde) */
 function capteursMaj(dt) {
   if (!S.mode || S.pause) return;
@@ -580,10 +585,10 @@ function capteursMaj(dt) {
   else if (PAYSAGES.simulation && S.mode === "essai" && S.auto) watts = PAYSAGES.watts; // @paysages-pc
   else if (MACHINE.physique && S.mode === "essai" && S.auto) watts = 150;   // l'essai sans capteur : 150 watts, pour voir la pente jouer
   // (15/12) tes watts minute par minute (vraie séance), comme dans Pathetico : ils font compter le vélo comme du sport dans Poké Fit
-  if (S.mode === "vraie" && S.lance && watts !== null) { S.wat = S.wat || []; const m = Math.floor(S.t / 60); while (S.wat.length <= m) S.wat.push(0); S.wat[m] += Math.max(0, watts) * dt; }
-  JAMBES.actif = !!(MACHINE.physique && frais && (filaire || (BT.pilote && BT.ctrl)) && BT.cadence !== null);   // (30/11) les vitesses : la vitesse suit les jambes
+  if (S.mode === "vraie" && S.lance && watts !== null) { S.wat = S.wat || []; const m = Math.floor(S.t / 60); while (S.wat.length <= m) { if (S.wat.length) ecrireReglage("riviere_watts_moy", moyenneWatts()); S.wat.push(0); } S.wat[m] += Math.max(0, watts) * dt; }
+  JAMBES.actif = !!(MACHINE.physique && frais && (BT.reel && !filaire ? watts !== null : (filaire || (BT.pilote && BT.ctrl)) && BT.cadence !== null));   // (30/11) les vitesses : la vitesse suit les jambes
   let penteJ = null;
-  if (JAMBES.actif) { penteJ = jambesMaj(Math.min(dt, .1), pente); vitesseCapteur(BT.v); if (BT.v > .3 && !S.lance) demarrerChrono(); }
+  if (JAMBES.actif) { penteJ = (BT.reel && !filaire ? vraiVeloMaj : jambesMaj)(Math.min(dt, .1), pente); vitesseCapteur(BT.v); if (BT.v > .3 && !S.lance) demarrerChrono(); }
   else if (MACHINE.physique && watts !== null) { BT.v = S.lance || watts > 0 ? physiqueVelo(BT.v, watts, pente, Math.min(dt, .1), aspirationVelo()) : 0; vitesseCapteur(BT.v); if (watts > 0 && !S.lance) demarrerChrono(); }
   else if (MACHINE.continu && vitesse !== null) { BT.v = vitesse; vitesseCapteur(vitesse); if (vitesse > .3 && !S.lance) demarrerChrono(); }
   else { S.capteur = false; BT.v = S.v; }
@@ -603,7 +608,7 @@ function capteursMaj(dt) {
       // (30/11, essai éclair) un ordre reçu pendant que la roue est arrêtée, ou un vélo redescendu au niveau 1, ne suit plus la cadence : resté au
       // niveau 1 en pédalant à 70 tr/min sur 3 % ; d'où un renvoi de la même pente quand on se remet à pédaler, et toutes les 3 s au plus
       const repart = (BT.cadence || 0) > 15 && !(BT.cadAvant > 15); BT.cadAvant = BT.cadence || 0;
-      if ((coince || repart || BT.pente === null || maint - (BT.tOrdre || 0) >= 3 || Math.abs(p - BT.pente) >= (penteJ !== null ? 20 : 1))) { BT.pente = p; BT.tOrdre = maint; commander(ordrePente(p, penteJ !== null), 1500).then(r => { if (r !== 1 && BT.pente === p) BT.pente = null; }); }
+      if ((coince || repart || BT.pente === null || maint - (BT.tOrdre || 0) >= 3 || Math.abs(p - BT.pente) >= (penteJ !== null ? 20 : 1))) { BT.pente = p; BT.tOrdre = maint; envoyerPente(p, penteJ !== null && !BT.reel).then(r => { if (r !== 1 && BT.pente === p) BT.pente = null; }); }
     }
     else { BT.envoi = 2; BT.pente = p; const R = plageResistance(), cible = R.min + (R.max - R.min) * clamp(penteJ !== null ? JAMBES.pc * JAMBES.gain / 350 : .25 + p / 100 * .05, 0, 1);
       if (BT.cible === null || Math.abs(cible - BT.cible) >= R.pas * .99) envoyerResistance(cible); }

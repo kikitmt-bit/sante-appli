@@ -23,6 +23,7 @@ function creerPlanche() {
     <div class="pd" id="pDuo" hidden>●　Duo</div>
     <div class="pa" id="pAutres" hidden></div>
     <button id="pGraph" aria-label="Changer la portée du profil" type="button">
+      <span id="pAmi" hidden><b id="pAmiNom"></b><b id="pAmiEcart"></b></span>
       <span><b id="pPortee"></b><b id="pReste"></b></span>
       <canvas id="pTrace" width="640" height="114"></canvas>
       <progress id="pAvance" value="0" aria-label="Progression dans le tour"></progress></button>`;
@@ -88,6 +89,7 @@ function creerPlanche() {
     }
     if (RIVAUX.t0!==null) for (const r of RIVAUX.liste) point(r.s,r.couleur,5);
     if (FANTOME.sG!=null) point(FANTOME.sG,"#cfe2ff",6);
+    if (AMI.route && AMI.sA!=null && AMI.statut!=="parti") point(AMI.sA,"#286ecd",9);
     const joueur = px(x-a), y = py(Y[idx(S.s)]);
     const k = [vue,Math.round(a*1224/w),Math.round(joueur*2),y,...points].join("/");
     if (k===cle) return;
@@ -153,6 +155,8 @@ function creerPlanche() {
     if ($("pDuo").hidden===duo) $("pDuo").hidden=!duo;
     texte("pPortee",["PROFIL · 1 KM","PROFIL · 2 KM","TOUR COMPLET"][echelle]);
     texte("pReste",elan ? "Départ dans "+distance(reste) : distance(reste)+" avant la ligne");
+    if($("pAmi").hidden===AMI.route) $("pAmi").hidden=!AMI.route;
+    if(AMI.route){ texte("pAmiNom",nomAmi()); texte("pAmiEcart",texteEcartAmi()); }
     const v=elan?0:Math.floor(x);
     if(barre.value!==v) barre.value=v;
     profil(x,echelle);

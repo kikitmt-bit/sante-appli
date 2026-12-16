@@ -170,6 +170,8 @@ const PISTE = (() => {
   if (BOUCLE) for (let i = 0; i < N; i++) { X[i] -= x * i / N; Z[i] -= z * i / N; Y0[i] += derive * i / N; }   // les derniers centimètres, répartis sur tout le tour
   // la hauteur adoucie (sauf les pièces « net »), jamais sous le niveau de la mer
   if (bouclePC) PAYSAGES.axe(N, X, Z, Y0, H, K0); // @paysages-pc
+  // (16/12) h : le cap d'arrivée (HFIN) ; sans lui, sur « Les huit paysages », le cycliste se mettait en travers sur le dernier mètre du tour
+  if (bouclePC) h = H[0] + Math.round((H[N - 1] - H[0]) / (2 * Math.PI)) * 2 * Math.PI; // @paysages-pc
   let Y = adoucir(adoucir(Y0, 4, BOUCLE, NET), 4, BOUCLE, NET), bas = Infinity;
   // les voies « force » des fourches : leur tracé (il rejoint la ligne au mètre près), leur hauteur ; le reste plus bas, quand la ligne est finie
   const PAD = 40, chaine = (A, B, a, b) => { const o = []; for (let k = -PAD; k < 0; k++) o.push(A[borne(a + k)]); for (let k = 0; k < B.length; k++) o.push(B[k]); for (let k = 0; k < PAD; k++) o.push(A[borne(b + k)]); return o; };   // un tableau de la ligne, où la voie remplace la calme (avec 40 m de chaque côté)

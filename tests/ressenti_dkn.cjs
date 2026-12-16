@@ -10,15 +10,15 @@ async function simuler() {
   const intervalles = [], ordres = [];
   const S = {mode: "essai", lance: true, s: 0, t: 0, vd: 10};
   const monde = {
-    S, AbortController, MACHINE: {physique: true, masse: 85}, MACHINE_NOM: "velo", RIVAUX: {t0: null},
-    PISTE: {get PENTE() { return [pente]; }, COURB: [0]}, idx: () => 0,
+    S, AbortController, MACHINE: {physique: true, masse: 85}, MACHINE_NOM: "velo", RIVAUX: {t0: null, liste: []},
+    MONTRE: {}, PISTE: {get PENTE() { return [pente]; }, COURB: [0]}, idx: () => 0,
     performance: {now: () => t}, document: {getElementById: () => null, hidden: false},
     window: {}, localStorage: {getItem: () => null, setItem() {}}, PARAMS: new URLSearchParams(),
     clamp: (x, a, b) => Math.max(a, Math.min(b, x)), lireReglage: (_, d) => d, ecrireReglage() {},
     setInterval: f => intervalles.push(f), setTimeout() {}, clearTimeout() {},
     EventSource: class { constructor() { flux = this; } },
     fetch: async url => { ordres.push([t, Number(url.split("/").pop())]); return {status: 204}; },
-    vitesseCapteur() {}, demarrerChrono() { S.lance = true; }, fmt: String, NIVEAU: {id: "simulation"},
+    vitesseCapteur() {}, demarrerChrono() { S.lance = true; }, fmt: String, NIVEAU: {id: "simulation"}, ACCUEIL_BULLE: false, PAYSAGES: {}, CHANTIER: {etapes: []}, navigator: {},
     CYC_PL: {velo: {m: {}}}, CYC: {ph: 0, immobile: 0, rf: 0, incl: 0}, VELO: {}, ROUE: .4,
     OMBRE_U: {uOmbre: {value: {set() {}}}}, M: {d: 0, y: 0}, GABARIT: {}, construirePlanche() {}, poserCyclisteSprite() {}
   };

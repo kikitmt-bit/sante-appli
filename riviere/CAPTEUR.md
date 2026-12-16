@@ -422,3 +422,15 @@ Les essais sur place, dans l'ordre :
 4. Essayer + et − du guidon, puis « Copier le rapport pour Claude » et le coller dans la conversation.
 5. Même chose dans le Chrome du vélo (et noter chrome://version) : si ça marche, le jeu tourne sur l'écran du vélo.
 6. Une vraie séance : ▶ Commencer, quelques minutes, ■ Fin, Enregistrer.
+
+## Le Tacx Flow de l'ami (16/12)
+
+Dans `jeu/tacx.js`. Ce n'est **pas encore essayé sur un vrai Tacx** : seulement avec le faux (`tests/faux_tacx.js`).
+
+- **La langue** : le tableau de Garmin donne au Flow Smart « FE-C sur Bluetooth » et pas FTMS. Le jeu parle donc FE-C (service `6e40fec1-…`, on écoute `fec2`, on écrit sur `fec3`) ; si ce service manque, il passe par FTMS, avec les mêmes règles. Un vieux Tacx Flow sans « Smart » n'a pas de Bluetooth.
+- **Même vitesse à effort égal** : mêmes watts → même physique que le DKN (`physiqueVelo`, 85 kg pour les deux, même air, même abri). `node tests/ressenti_tacx.cjs --montrer` fait rouler les deux sur la même route : 1 à 4 % d'écart de distance, et l'essentiel vient du faux cycliste du DKN, qui donne quelques watts de moins.
+- **Les sensations** : pas de rapports virtuels (il change sur son VTT). En côte, l'élan porte d'abord puis le frein durcit (`penteVraiVelo`, la même idée que `J.pref`) ; en descente, la moitié de la pente, pour garder un appui. Le Flow ne dépasse pas ~6 % : au-delà il ne durcit plus, mais la vitesse reste juste.
+- **Accorder les deux vélos** : Options → « Accorder ton home trainer » (`BT.etalon`, 80 à 130 %). La puissance moyenne des 3 dernières minutes entières de la sortie s'affiche dans les Options des deux côtés. Le mieux : la même personne roule 5 min sur chacun, au même cœur ; réglage = ses watts sur le DKN ÷ ses watts sur le Tacx.
+- **Chez lui** : Chrome ou Edge sur PC, Mac ou Android (pas iPhone ni iPad) ; un pneu lisse gonflé, toujours pareil ; l'étalonnage dans l'appli Tacx avant de jouer (puis fermer cette appli : un seul appareil relié à la fois). La taille de roue ne compte pas : le rouleau voit la vitesse du pneu.
+- **Pas fait** : changer de circuit recharge la page, donc il faut relier de nouveau.
+- **Après son premier essai** : le rapport du vélo compare ses watts à ce que le frein devrait demander à cette vitesse (`charge_cible_W`).

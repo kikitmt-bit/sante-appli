@@ -47,7 +47,7 @@ class LeServeurCalculeCommeLAppli(unittest.TestCase):
         self.assertEqual(js["dernieres"]["velo"], seances_rameur.derniere([x for x in a if seances_rameur.machine_de(x) == "velo"]))
         self.assertEqual(js["dernieres"]["elliptique"], seances_rameur.derniere([x for x in a if seances_rameur.machine_de(x) == "elliptique"]))
         self.assertEqual(js["records"], seances_rameur.records_pour_le_jeu(RECORDS_TOUS["kiki"]))
-        self.assertEqual(js["dresseur"], {k: DRESSEURS["kiki"][k] for k in ("peau", "casquette", "veste")})
+        self.assertEqual(js["dresseur"], {k: DRESSEURS["kiki"][k] for k in ("nom", "peau", "casquette", "veste")})
         self.assertEqual(js["jour"], riviere_jour.pour_le_jeu(JOUR, riviere_jour.classement(JOUR, RECORDS_TOUS, DRESSEURS, "kiki")))
         self.assertTrue(js["kiki"])
         self.assertEqual(js["lien"], "abc")

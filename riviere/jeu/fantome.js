@@ -7,7 +7,7 @@ try { FANTOME.choix = localStorage.getItem(CLE_CHOIX) || "record"; const r = JSO
 { const ts = tourServeur(); if (ts && ts.pts && (!FANTOME.record || ts.t < FANTOME.record.t)) FANTOME.record = {t: ts.t, pts: ts.pts, ...(ts.v ? {v: ts.v} : {})}; }   // celui du serveur, s'il est meilleur (records.js)
 
 function choisirFantome(k) { FANTOME.choix = k; try { localStorage.setItem(CLE_CHOIX, k); } catch (e) {} }
-function prendreFantome() { const F = FANTOME; F.actuel = F.choix === "aucun" ? null : F.choix === "record" ? (F.record || F.seance) : F.seance; }
+function prendreFantome() { const F = FANTOME; F.actuel = F.choix === "aucun" || typeof AMI !== "undefined" && AMI.route ? null : F.choix === "record" ? (F.record || F.seance) : F.seance; }
 function fantomeChoisi() { FANTOME.seance = null; FANTOME.trace = []; prendreFantome(); }   // une nouvelle séance : plus de meilleur tour de séance
 function fantomeDepart() { FANTOME.trace = [0, 0]; FANTOME.derniere = 0; prendreFantome(); if (PISTE.NF) FOURCHES.tour.set(VOIES.prise); }   // (les voies déjà prises au passage de la ligne comptent pour ce tour)
 function fantomeTour(t, nouveauRecord) {

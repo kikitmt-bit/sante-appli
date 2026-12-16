@@ -77,9 +77,9 @@ async function chargerCoureur() {
 /* (re)fait l'équipage d'après les fiches : au chargement, et quand le vestiaire change quelque chose */
 // Les profils de référence restent disponibles pour le diagnostic et le compagnon.
 const CLE_TENUE_BULLE="bulle_vestiaire_v1";
-function tenueBulle(){
-  const base=equipementPuys(false), choix=lireReglage(CLE_TENUE_BULLE,null);
-  if(!choix || PARAMS.has("tenue") || PARAMS.has("diag"))return base;
+function tenueBulle(choix=lireReglage(CLE_TENUE_BULLE,null),ami=false){   // ami : celle reçue de l'autre joueur (tilleuls19/ami.js) ; sans choix, l'équipement du compagnon
+  const base=equipementPuys(ami);
+  if(!choix || !ami && (PARAMS.has("tenue") || PARAMS.has("diag")))return base;
   const corps=ficheCompletee(choix.corps,base.corps,Figurine.PIECES);
   const velo=ficheCompletee(choix.velo,base.velo,VeloPop.PIECES);
   if(!["fin","sport","solide"].includes(corps.profilBD))corps.profilBD=base.corps.profilBD;
@@ -158,7 +158,7 @@ function poserCoureur(t, dt, S, e) {
   E.detail(dist2>900 ? 2 : dist2>144 ? 1 : 0);   // (lot 2d) toi : presque toujours tout
   const visite = typeof DIAG !== 'undefined' && DIAG && DIAG.course && PARAMS.get('puys') === '1' && PARAMS.get('monde') === 'bd';
   const rpm = visite ? (DIAG.course.v > 0 ? Math.min(98, 68 + 2 * DIAG.course.v) : 0) : Math.max(8, VELO.cadence || 0);
-  E.poser(dt, {cadence: e.roule && !e.libre ? rpm : 0, vitesse: e.roule ? Math.max(.5, e.v) : 0, pente, routeBulle, regardCourbe, danse: J.danse, effort: J.effort, sprint: J.sprint,
+  E.poser(dt, COUREUR.pose = {cadence: e.roule && !e.libre ? rpm : 0, vitesse: e.roule ? Math.max(.5, e.v) : 0, pente, routeBulle, regardCourbe, danse: J.danse, effort: J.effort, sprint: J.sprint,
     braquet: J.braquet, nBraquets: J.n, fete: J.fete, salut: J.salut, regard: J.regard,
     virage: e.roule ? -VELO.incl : 0, virageProche: proche - Math.abs(VELO.incl) * .5, choc: VELO.choc || 0, cahots: sf === "paves" ? .6 : sf === "terre" ? .45 : .08});
   g.updateMatrixWorld(true);
@@ -180,7 +180,7 @@ function coureurSuitTes(dt, S, e, v, pente) {
   const acc = dt > 0 ? (v - (C.vPrec == null ? v : C.vPrec)) / dt : 0; C.vPrec = v; C.accL = (C.accL || 0) + (_cl(acc, -6, 6) - (C.accL || 0)) * _cl(dt * 2, 0, 1);
   if (typeof BOITE !== "undefined" && typeof DEVELOPPEMENTS !== "undefined") {
     r.n = BOITE.n;
-    if (vrai) r.braquet = BT.braquet;
+    if (vrai && !BT.reel) r.braquet = BT.braquet;
     else { const dev = v * 60 / 85; let k = 1; for (let j = 2; j <= r.n; j++) if (Math.abs(DEVELOPPEMENTS[j - 1] - dev) < Math.abs(DEVELOPPEMENTS[k - 1] - dev)) k = j;
       if (k !== C.bqVise) { C.bqVise = k; C.bqT = 0; } C.bqT = (C.bqT || 0) + dt; if (C.bq == null || (C.bqT > .8 && e.roule)) C.bq = k; r.braquet = C.bq; }
   }
@@ -195,13 +195,13 @@ function coureurSuitTes(dt, S, e, v, pente) {
   }
   if (C.feteVue === undefined) C.feteVue = S.fete || null;
   if (S.fete && S.fete !== C.feteVue) { C.feteVue = S.fete; if (e.roule) r.fete = S.fete.record ? "record" : "tour"; }
-  const G = typeof FANTOME_VELO !== "undefined" && FANTOME_VELO.g, t = (C.horloge = (C.horloge || 0) + dt);
+  const G = typeof AMI !== "undefined" && AMI.route ? AMI.g : typeof FANTOME_VELO !== "undefined" && FANTOME_VELO.g, t = (C.horloge = (C.horloge || 0) + dt);
   if (G && G.visible && COUREUR.g) {
     const ry = COUREUR.g.rotation.y, dx = G.position.x - COUREUR.g.position.x, dz = G.position.z - COUREUR.g.position.z;
     const av = dx * Math.sin(ry) + dz * Math.cos(ry), lat = dx * Math.cos(ry) - dz * Math.sin(ry), prec = C.avPrec; C.avPrec = av;
     if (prec != null && Math.abs(lat) < 5) {
       if (av > -15 && av < -2.5 && av > prec + .01 * dt && t > (C.regardApres || 0)) { r.regard = lat > 0 ? "g" : "d"; C.regardApres = t + 20; }
-      if (prec > 0 && av <= 0 && e.roule && t > (C.salutApres || 0)) { r.salut = lat > 0 ? "g" : "d"; C.salutApres = t + 30; }
+      if (prec > 0 && av <= 0 && e.roule && v > 2 && t > (C.salutApres || 0)) { r.salut = lat > 0 ? "g" : "d"; C.salutApres = t + 30; }
     }
   } else C.avPrec = null;
   return r;

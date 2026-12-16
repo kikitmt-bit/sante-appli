@@ -20,6 +20,9 @@ body:is(.au-menu,.edite,.film) #planche19 {display:none!important}
 #planche19 #pGraph{right:1.7%;bottom:3.5%;width:35%;cursor:pointer;pointer-events:auto;font:inherit;font-size:1.2vw;touch-action:manipulation}
 #pGraph:focus-visible{outline:3px solid white;outline-offset:4px}
 #pGraph span{display:flex;justify-content:space-between}
+#pGraph #pAmi{font-size:1.45vw;border-bottom:1px solid #bcae8c;padding-bottom:.45vw;margin-bottom:.45vw}
+#pGraph #pAmi[hidden]{display:none}
+#pAmiNom::before{content:"";display:inline-block;width:.9vw;height:.9vw;margin-right:.5vw;border:.16vw solid #172a38;border-radius:50%;background:#286ecd}
 #pGraph canvas{display:block;width:100%;margin:.3vw auto}
 #pGraph progress{display:block;width:100%;height:.55vw;accent-color:#ad361b}
 .planche #hTour{left:18%;top:3%;font-size:1.65vw}
