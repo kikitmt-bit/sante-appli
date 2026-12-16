@@ -18,11 +18,12 @@ import android.widget.Button;
 public class RetourMenu extends Service {
     private WindowManager wm;
     private Button bouton;
+    private Telecommande tele;   // sur Twitch, elle reste à côté
 
     @Override public IBinder onBind(Intent i) { return null; }
 
-    static void poser(Context c) {
-        Intent i = new Intent(c, RetourMenu.class);
+    static void poser(Context c, boolean telecommande) {
+        Intent i = new Intent(c, RetourMenu.class).putExtra("telecommande", telecommande);
         if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
     }
 
@@ -51,16 +52,21 @@ public class RetourMenu extends Service {
         GradientDrawable f = new GradientDrawable(); f.setColor(Color.argb(120, 12, 18, 30)); f.setCornerRadius(dp(8)); bouton.setBackground(f);
         bouton.setPadding(dp(10), 0, dp(10), 0); bouton.setMinWidth(0); bouton.setMinimumWidth(0); bouton.setMinHeight(0); bouton.setMinimumHeight(0);
         bouton.setAlpha(.7f);
-        bouton.setOnClickListener(v -> { bouton.setEnabled(false); aller(this); stopSelf(); });
+        bouton.setOnClickListener(v -> quitter());
         WindowManager.LayoutParams pos = new WindowManager.LayoutParams(-2, Serie.hauteurBouton(this), Build.VERSION.SDK_INT >= 26 ?
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
         pos.gravity = Gravity.RIGHT | Gravity.TOP; pos.x = dp(8); pos.y = dp(3);   // la place du ■
-        try { wm.addView(bouton, pos); } catch (RuntimeException e) { bouton = null; stopSelf(); }
+        try { wm.addView(bouton, pos); } catch (RuntimeException e) { bouton = null; stopSelf(); return START_NOT_STICKY; }
+        if (i != null && i.getBooleanExtra("telecommande", false)) tele = new Telecommande(this, wm, bouton, pos.type, () -> {}, this::quitter);
         return START_NOT_STICKY;
     }
 
+    private void quitter() { if (bouton != null) bouton.setEnabled(false); aller(this); stopSelf(); }
+
     @Override public void onDestroy() {
+        if (tele != null) tele.retirer();
+        tele = null;
         if (bouton != null) try { wm.removeView(bouton); } catch (RuntimeException e) {}
         bouton = null;
         super.onDestroy();

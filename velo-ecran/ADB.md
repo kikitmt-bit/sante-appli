@@ -206,6 +206,13 @@ transparente du lanceur (`doigt`, 340 × 640 à 1570,80) est posée sur le fil d
   boutons (10 s, sinon elle se referme et la séance continue) : « Arrêter, garder la vidéo », « Arrêter et revenir au menu », « Continuer à
   pédaler ». Si la vidéo reste, un petit **« ⌂ Menu »** prend la place du ■ (`RetourMenu.java`) : un toucher met la vidéo en pause et ramène le
   Menu perso. Le même bouton est posé avec « Juste regarder, sans pédaler », et quand la séance s'arrête seule après 10 min sans pédaler. Essayé sur le vélo sans pédaler (Stremio, Kodi) ; la pause pas encore vérifiée sur un vrai film.
+- **La télécommande de Twitch (17/12, Kiki ; Twitch seulement, jamais YouTube, Stremio ni Kodi)** : S0undTV est une appli de télé, sans retour ni
+  pause au doigt. Un petit bouton « ✚ » discret à gauche du ■ (ou du « ⌂ Menu ») ouvre une télécommande transparente sous le bandeau : flèches
+  (tenues, elles défilent), OK, Retour, Pause, Menu perso ; refermée en retouchant le bouton, ou seule après 15 s (`Telecommande.java`). Les
+  touches passent par un petit programme administrateur ouvert avec elle (`Touches.java`, `app_process` ; `input keyevent` met 0,8 s par touche).
+  **Pause** : vraie pause sur une rediffusion (`VODPlayerActivity` : haut puis OK) ; S0undTV n'a pas de pause en direct (`PlayerActivity` : « haut »
+  y ouvre la liste des chaînes), donc le son est coupé puis remis, et rendu tout seul en quittant Twitch. Pendant un direct : OK = la barre du bas
+  (qualité, tchat), haut = les autres chaînes, gauche / droite = chaîne d'avant / d'après. Essayé sur le vélo le 17/12, pas encore par Kiki.
 - **La fin** : le petit **■** tout à droite du bandeau : la sortie part dans Pathetico (`/api/seance`,
   `machine: velo`, `jeu.mode: "serie"`, durée = le temps pédalé seulement), donc dans Poké Fit comme une séance de vélo ; le bandeau s'en
   va, la vidéo continue. Moins d'une minute : rien. 10 min sans pédaler : la sortie s'enregistre toute seule. Copie gardée toutes les 10 s

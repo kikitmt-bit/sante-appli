@@ -38,6 +38,7 @@ public class Serie extends Service {
     private WindowManager.LayoutParams posPage, posFin;
     private boolean connexion, cachee, versMenu;   // versMenu : il a choisi de quitter aussi la vidéo
     private LinearLayout choix;   // la question de fin, ouverte par le ■
+    private Telecommande tele;    // sur Twitch seulement (17/12)
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -89,6 +90,10 @@ public class Serie extends Service {
         String nom = i == null ? null : i.getStringExtra(LECTEUR);
         if (CACHER.equals(a)) { montrer(false); sansPedaler(); }
         else if (MONTRER.equals(a)) montrer(true);
+        if (nom != null && Telecommande.pour(nom) != (tele != null) && fin != null && actif) {   // il peut changer de lecteur en route
+            if (tele != null) { tele.retirer(); tele = null; }
+            else tele = new Telecommande(this, wm, fin, posFin.type, this::fermerChoix, () -> RetourMenu.aller(this));
+        }
         if (page != null && page.getUrl() == null) {   // le premier lancement : la page, avec l'effort choisi
             String effort = i == null ? null : i.getStringExtra(EFFORT);
             String essai = i == null ? null : i.getStringExtra("adresse");   // essais : la page du PC
@@ -129,12 +134,13 @@ public class Serie extends Service {
         cachee = !oui;
         fermerChoix();
         int v = oui ? View.VISIBLE : View.GONE;
-        page.setVisibility(v); fin.setVisibility(v);   // caché, la page continue de tourner : la séance continue
+        page.setVisibility(v); fin.setVisibility(v); if (tele != null) tele.montrer(oui);   // caché, la page continue de tourner : la séance continue
     }
 
     /* Le ■ : la question de fin, en gros boutons sous le bandeau. Sans réponse, elle se referme et la séance continue. */
     private void demanderFin() {
         if (choix != null) { fermerChoix(); return; }
+        if (tele != null) tele.fermer();
         choix = new LinearLayout(this);
         choix.setPadding(dp(6), dp(6), dp(6), dp(6));
         GradientDrawable fond = new GradientDrawable(); fond.setColor(Color.argb(225, 20, 27, 35)); fond.setCornerRadius(dp(14)); choix.setBackground(fond);
@@ -178,7 +184,7 @@ public class Serie extends Service {
         if (!actif) return;
         actif = false;   // tout de suite : le menu qui revient ne doit plus voir de séance (sinon il relancerait ce service)
         if (versMenu) RetourMenu.aller(this);
-        else if (!cachee) RetourMenu.poser(this);
+        else if (!cachee) RetourMenu.poser(this, tele != null);
         stopSelf();
     }
 
@@ -193,6 +199,7 @@ public class Serie extends Service {
         actif = false;
         ui.removeCallbacksAndMessages(null);
         if (choix != null) fermerChoix();
+        if (tele != null) { tele.retirer(); tele = null; }
         try { if (page != null) { wm.removeView(page); page.destroy(); } } catch (RuntimeException e) {}
         try { if (fin != null) wm.removeView(fin); } catch (RuntimeException e) {}
         page = null;
