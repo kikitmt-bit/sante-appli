@@ -149,7 +149,7 @@ function ouvrirFin(b, recuperee, deja) {   // deja : ce qui était entré avant 
 function garder(b, saisi) {
   const duree = saisi.temps_s || Math.round(b.t), debut = b.debutMur || Date.now() - b.t * 1000, meilleur = b.tours.length ? Math.min(...b.tours) : null;
   const s = {id: isoLocal(debut).slice(0, 19).replace("T", "-").replace(/:/g, ""), version: 1, machine: MACHINE_NOM, source: MACHINE.capteurRequis ? "capteur" : "montre",
-    debut: isoLocal(debut), fin: isoLocal(debut + duree * 1000), duree_s: duree, actif_s: Math.round(b.t), coups: ACCUEIL_BULLE ? b.pedales || 0 : b.nb, cadence: ACCUEIL_BULLE ? cadenceBulle(b) : b.t > 20 && b.nb ? Math.round(b.nb / (b.t / 60) * 10) / 10 : null,
+    debut: isoLocal(debut), fin: isoLocal(debut + duree * 1000), ...(b.maj ? {arret: isoLocal(b.maj)} : {}), duree_s: duree, actif_s: Math.round(b.t), coups: ACCUEIL_BULLE ? b.pedales || 0 : b.nb, cadence: ACCUEIL_BULLE ? cadenceBulle(b) : b.t > 20 && b.nb ? Math.round(b.nb / (b.t / 60) * 10) / 10 : null,
     ...((b.cad && b.cad.length) || (b.wat && b.wat.length) ? {par_min: {...(b.cad && b.cad.length ? {cad: b.cad} : {}), ...(b.wat && b.wat.length ? {w: b.wat} : {})}} : {}),   // w = tes watts moyens de chaque minute (seances_rameur.WATTS_SPORT)
     saisi: {distance: saisi.distance, temps_s: saisi.temps_s, watts: null, kcal: saisi.kcal},
     ...(MACHINE.saisie ? {} : MACHINE.capteurRequis ? {capteur: {distance: Math.round(b.dist)}} : {estime: {distance: Math.round(b.dist)}}),
