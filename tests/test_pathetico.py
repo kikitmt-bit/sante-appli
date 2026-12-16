@@ -75,8 +75,8 @@ class LesSortiesAVelo(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         js = json.loads(r.stdout)
         self.assertEqual(js["jours"], [["2026-12-13", 0, 0, 0, 0, 0, 0, 1200], ["2026-12-14", 1930, 9800, 164, 1, 0, 0, 0], ["2026-12-15", 0, 0, 0, 0, 2700, 2500, 0]])
-        self.assertEqual([x[1:] for x in js["dernieres"]], [["nba", "Résumé NBA", 1300, None, None], ["nba", "NBA Extra", 1200, None, None], ["video", "Stremio", 2700, None, None],
-            ["route", "Pathetico", 900, 5000, None], ["route", "Bulle", 600, 3100, 110], ["route", "Bulle", 430, 1700, 54], ["redzone", "Red Zone", 1200, None, None]])
+        self.assertEqual([x[1:] for x in js["dernieres"]], [["nba", "Résumé NBA", 1300, None, None, None], ["nba", "NBA Extra", 1200, None, None, None], ["video", "Stremio", 2700, None, None, None],
+            ["route", "Pathetico", 900, 5000, None, "jour-velo-2026-12-14"], ["route", "Bulle", 600, 3100, 110, "velo-col"], ["route", "Bulle", 430, 1700, 54, "velo-col"], ["redzone", "Red Zone", 1200, None, None, None]])
 
 
 class LaBoiteSeRange(unittest.TestCase):
