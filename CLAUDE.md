@@ -642,8 +642,8 @@ nouveauté par région, ~2 ans) : `FEUILLE_DE_ROUTE.md`, à lire avant de touche
     animation ni seconde.
   - **Cadran « Aiguilles » (cadran v13, appli v34, 17/12 ; Kiki : le grand cercle de batterie « moche », trop de place ; prime sur « Sobre »)** :
     à aiguilles, très sobre, deux styles au choix sur la montre (appui long sur le cadran → crayon → Style ; `ListConfiguration` « style ») :
-    **Luxe** (noir et blanc, double trait à midi, pointe et axe dorés, validé) et **Nuit d'hiver** (argent et bleu glacé, flocon à midi, grand
-    flocon gravé à peine visible) ; une version de Noël plus marquée a été refusée deux fois (« trop enfantin », « veillée » : non). En haut, la
+    **Luxe** (noir et blanc, double trait à midi, pointe et axe dorés, validé) et **Nuit d'hiver** (argent et bleu glacé, flocon à midi) ;
+    cadran v14 : graduations jusqu'au bord de l'écran, textes en grand, plus de mot « RÉSERVE » ni de flocon de fond (Kiki, 17/12 : « on perd 5 mm ») ; une version de Noël plus marquée a été refusée deux fois (« trop enfantin », « veillée » : non). En haut, la
     case libre (slot 2, `BasComplication`) ; date dans une fenêtre à 3 h ; cœur et pas à 9 h ; batterie en « réserve de marche » à 6 h (petite
     aiguille, orange à 30 %, rouge sous 20 %, toucher = état de la batterie). Images : `montre/cadran/images.py`. **La nuit (23 h 30 → 7 h),
     l'écran ne s'allume plus en levant le poignet ni en touchant l'écran** (`Nuit.kt` : la nuit du 16 au 17/12, une dizaine d'allumages dans le

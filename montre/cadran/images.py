@@ -10,7 +10,7 @@ STYLES = {
     "luxe": dict(idx=(255, 255, 255), petit=(68, 68, 68), cadre=(90, 90, 90), tip=(201, 162, 39), cap=(201, 162, 39),
                  coeur=(154, 154, 154), lab=(102, 102, 102), haut="barres", fond=None),
     "hiver": dict(idx=(216, 222, 230), petit=(60, 64, 70), cadre=(85, 96, 107), tip=(188, 211, 230), cap=(188, 211, 230),
-                  coeur=(135, 150, 163), lab=(102, 108, 116), haut="flocon", fond=(188, 211, 230)),
+                  coeur=(135, 150, 163), lab=(102, 108, 116), haut="flocon", fond=None),
 }
 
 
@@ -56,36 +56,28 @@ def cadran(nom, s):
     for m in range(60):
         a = m * 6
         if m % 5:
-            ligne(d, a, 192, 186, s["petit"] + (255,), 1.5)
+            ligne(d, a, 223, 212, s["petit"] + (255,), 2)
         elif m == 0:
             if s["haut"] == "barres":
-                for x in (214.5, 229.5):
-                    d.rectangle([x * K, 21 * K, (x + 6) * K, 54 * K], fill=s["idx"] + (255,))
+                for x in (212.5, 230):
+                    d.rectangle([x * K, 3 * K, (x + 7.5) * K, 44 * K], fill=s["idx"] + (255,))
             else:
-                flocon(d, C, 37.5, 15, s["idx"] + (255,), 2.4)
+                flocon(d, C, 24, 20, s["idx"] + (255,), 3)
         elif m in (15, 30):
             pass  # la date à 3 h, la réserve à 6 h
         else:
-            ligne(d, a, 192, 156 if m == 45 else 168, s["idx"] + (255,), 6 if m == 45 else 3.75)
+            ligne(d, a, 223, 172 if m == 45 else 189, s["idx"] + (255,), 8 if m == 45 else 5)
     # fenêtre de la date
-    d.rounded_rectangle([309 * K, 210 * K, 378 * K, 240 * K], radius=3 * K, outline=s["cadre"] + (255,), width=round(1.5 * K))
+    d.rounded_rectangle([306 * K, 205 * K, 404 * K, 245 * K], radius=4 * K, outline=s["cadre"] + (255,), width=round(2 * K))
     # réserve de marche : arc, graduations, mot
-    cy, rr = 318, 36
+    cy, rr = 330, 46
     box = [(C - rr) * K, (cy - rr) * K, (C + rr) * K, (cy + rr) * K]
-    d.arc(box, start=-90 - 60, end=-90 + 60, fill=(51, 51, 51, 255), width=round(2.2 * K))
+    d.arc(box, start=-90 - 60, end=-90 + 60, fill=(64, 64, 64, 255), width=round(3 * K))
     for k in range(5):
         a = -60 + k * 30
         ra = math.radians(a)
-        d.line([((C + rr * math.sin(ra)) * K, (cy - rr * math.cos(ra)) * K), ((C + (rr - 6) * math.sin(ra)) * K, (cy - (rr - 6) * math.cos(ra)) * K)],
-               fill=(85, 85, 85, 255), width=round(1.5 * K))
-    f = police(12 * K)
-    txt = "RÉSERVE"
-    esp = 2.2 * K
-    larg = sum(d.textlength(c, font=f) for c in txt) + esp * (len(txt) - 1)
-    x = C * K - larg / 2
-    for c in txt:
-        d.text((x, 333 * K), c, font=f, fill=s["lab"] + (255,))
-        x += d.textlength(c, font=f) + esp
+        d.line([((C + rr * math.sin(ra)) * K, (cy - rr * math.cos(ra)) * K), ((C + (rr - 8) * math.sin(ra)) * K, (cy - (rr - 8) * math.cos(ra)) * K)],
+               fill=(100, 100, 100, 255), width=round(2 * K))
     reduire(im, 450, 450).save(f"{OUT}/cadran_{nom}.png")
 
 
@@ -98,24 +90,25 @@ def aiguille(fichier, long, queue, demi, col, tip=None, tip_de=None):
     pts = [(cx, H), (cx - demi, cy), (cx, 0), (cx + demi, cy)]
     d.polygon([(x * K, y * K) for x, y in pts], fill=col + (255,))
     if tip:  # le bout coloré de la grande aiguille
-        d.line([(cx * K, (long - tip_de) * K), (cx * K, 1 * K)], fill=tip + (255,), width=round(3.75 * K))
+        d.line([(cx * K, (long - tip_de) * K), (cx * K, 1 * K)], fill=tip + (255,), width=round(4.5 * K))
     reduire(im, W, H).save(f"{OUT}/{fichier}.png")
     return W, H
 
 
 def coeur(fichier, col):
-    S = 22
+    S = 26
     im = Image.new("RGBA", (S * K, S * K), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    r = 5.6
-    d.ellipse([(5.6 - r) * K, (7.5 - r) * K, (5.6 + r) * K, (7.5 + r) * K], fill=col + (255,))
-    d.ellipse([(16.4 - r) * K, (7.5 - r) * K, (16.4 + r) * K, (7.5 + r) * K], fill=col + (255,))
-    d.polygon([(0.4 * K, 9.5 * K), (21.6 * K, 9.5 * K), (11 * K, 20.5 * K)], fill=col + (255,))
+    u = S / 22
+    r = 5.6 * u
+    d.ellipse([(5.6 * u - r) * K, (7.5 * u - r) * K, (5.6 * u + r) * K, (7.5 * u + r) * K], fill=col + (255,))
+    d.ellipse([(16.4 * u - r) * K, (7.5 * u - r) * K, (16.4 * u + r) * K, (7.5 * u + r) * K], fill=col + (255,))
+    d.polygon([(0.4 * u * K, 9.5 * u * K), (21.6 * u * K, 9.5 * u * K), (11 * u * K, 20.5 * u * K)], fill=col + (255,))
     reduire(im, S, S).save(f"{OUT}/{fichier}.png")
 
 
 for nom, s in STYLES.items():
     cadran(nom, s)
     coeur(f"coeur_{nom}", s["coeur"])
-    print(nom, "heure", aiguille(f"heure_{nom}", 99, 18, 7.5, (255, 255, 255)),
-          "minute", aiguille(f"minute_{nom}", 156, 21, 5.25, (255, 255, 255), s["tip"], 129))
+    print(nom, "heure", aiguille(f"heure_{nom}", 118, 21, 9, (255, 255, 255)),
+          "minute", aiguille(f"minute_{nom}", 186, 25, 6.5, (255, 255, 255), s["tip"], 152))
