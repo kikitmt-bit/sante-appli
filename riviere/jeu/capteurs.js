@@ -563,6 +563,24 @@ function fauxHomeTrainer() {
     b.setInt16(6, Math.round(F.niveau / 10), true); b.setInt16(8, Math.round(w), true);
     F.velo.emettre(b);
   }, 1000);
+  // (17/12) le cycliste VIVANT (?faux_ami, ou ?faux_vivant=1) : l'ami d'essai pédale comme un vrai : sa forme dérive lentement (±25 %), il appuie plus fort
+  // en côte, relance de temps en temps (≈ toutes les 1,5 min, 8 à 18 s), s'arrête rarement quelques secondes (≈ toutes les 7 min) ; ce qu'il fait : window.__faux.evt
+  F.vivant = PARAMS.has("faux_ami") || PARAMS.get("faux_vivant") === "1"; F.base = +PARAMS.get("faux_ami") >= 50 ? clamp(+PARAMS.get("faux_ami"), 50, 600) : F.watts; F.forme = 1; F.evt = null;
+  function vivre() {
+    const t = performance.now() / 1000;
+    F.forme = clamp(F.forme + (1 - F.forme) * .03 + (Math.random() - .5) * .07, .75, 1.25);
+    if (F.evt && t > F.evt.fin) F.evt = null;
+    if (!F.evt && F.cadence > 30) { const r = Math.random(); if (r < 1 / 420) F.evt = {k: "pause", fin: t + 4 + Math.random() * 6}; else if (r < 1 / 90) F.evt = {k: "relance", fin: t + 8 + Math.random() * 10}; }
+    const f = !F.evt ? F.forme : F.evt.k === "relance" ? 1.4 : 0, cote = clamp(F.pente, 0, 10);
+    F.pedale = f > 0 || F.cadence < 30 && !F.evt;
+    if (f > 0) { F.watts = clamp(F.base * f * (1 + cote * .04), 50, 600); F.cadPref = clamp(84 * (.88 + .12 * f) - cote * 1.6, 62, 102); }
+    // il passe ses vitesses comme un vrai : plus facile quand il tourne trop lentement, plus dur quand ses jambes ne suivent plus la roue (une toutes les 2 s au plus)
+    if (S.mode && !S.pause && JAMBES.actif && f > 0 && t - (F.tVit || 0) > 2) {
+      const c = BT.cadence || 0, k = c > 15 && c < 68 ? -1 : c >= 76 && BT.v > 3 && BT.v > .96 * JAMBES.vj ? 1 : 0;
+      if (k) { F.tVit = t; changerVitesse(k); }
+    }
+  }
+  if (F.vivant) setInterval(() => { if (F.connecte) vivre(); }, 1000);
   F.couper = () => { F.connecte = false; (evs.gattserverdisconnected || []).forEach(f => f()); };
   window.__faux = F; return app;
 }
@@ -627,4 +645,4 @@ window.__trames = () => {
 };
 
 // (16/11) ?faux_trainer=200 dans l'adresse : le faux home trainer se relie tout seul (essais sans appareil)
-if (PARAMS.has("faux_trainer")) setTimeout(() => relierCapteur(true), 0);
+if (PARAMS.has("faux_trainer") || PARAMS.has("faux_ami")) setTimeout(() => relierCapteur(true), 0);   // (17/12) ?faux_ami : l'ami d'essai aussi

@@ -2,18 +2,22 @@
    La salle (cloudflare/salle/) dit qui est là ; ici : y entrer, partir ensemble, envoyer ce que je fais et dessiner l'ami sur la route d'après ce
    qu'il envoie (jeu/duo.js). Le salon lui-même : menu_bulle.js. Rien de tout cela ne tourne tant qu'on n'est pas entré dans le salon.
    Essai sur ce PC : node riviere/outils/salle_locale.mjs --ami, puis la page avec ?salle=8791 (seulement depuis localhost). */
-const AMI_LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname) && /^\d+$/.test(PARAMS.get("salle") || "") ? "//localhost:" + PARAMS.get("salle") + "/?qui=" + encodeURIComponent(PARAMS.get("qui") || "kiki") : null;
+/* (17/12) ?faux_ami=1 (ou =200, ses watts) : ce téléphone joue « l'ami d'essai » : une 2e place dans la salle pour Kiki seul (la porte, functions/api/salle.js),
+   le faux home trainer qui pédale tout seul comme un vrai cycliste (capteurs.js, jamais compté), sans tenue (celle du compagnon). */
+const FAUX_AMI = PARAMS.has("faux_ami");
+const AMI_LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname) && /^\d+$/.test(PARAMS.get("salle") || "") ? "//localhost:" + PARAMS.get("salle") + "/?qui=" + encodeURIComponent(PARAMS.get("qui") || (FAUX_AMI ? "essai" : "kiki")) : null;
+const SALLE_API = "/api/salle" + (FAUX_AMI ? "?faux_ami=1" : "");
 const AMI = {L: null, ouverte: !!lireLS("bulle_salle", false), attend: null, salon: false, route: false, vu: false, ecart: 0, statut: "attente", e: null, g: null, tenue: undefined, photo: null,
   tache: {m: null}, T: null, E: DUO.Emetteur(), lat: 0, incl: 0, geste: {n: 0, nom: ""}, gesteVu: null, gen: 0};
 try { AMI.salon = sessionStorage.getItem("bulle_duo") === "1"; } catch (e) {}   // changer de circuit recharge la page : on revient dans le salon
-const nomMoi = () => lireReglage("bulle_nom", "") || (D.dresseur || {}).nom || "";
+const nomMoi = () => FAUX_AMI ? "Ami d'essai" : lireReglage("bulle_nom", "") || (D.dresseur || {}).nom || "";
 const nomAmi = () => AMI.L && AMI.L.autre && AMI.L.autre.nom || AMI.nom || "Ton ami";
 
 /* ---- à l'accueil : quelqu'un attend-il ? (une petite question toutes les 5 s, seulement quand l'accueil est à l'écran) ---- */
 async function guetterAmi() {
   if (!MENU.ouvert || MB.ecran !== "accueil" || document.hidden || !(AMI_LOCAL || D.api && !D.horsLigne)) return;
   let ouverte = false, attend = null;
-  try { const r = await fetch(AMI_LOCAL || "/api/salle", {cache: "no-store"}); if (r.status >= 500 && r.status !== 503) return;
+  try { const r = await fetch(AMI_LOCAL || SALLE_API, {cache: "no-store"}); if (r.status >= 500 && r.status !== 503) return;
     if (r.ok) { const j = (await r.json()).joueurs; ouverte = Array.isArray(j); attend = ouverte && j.length === 1 ? j[0] : null; } } catch (e) { return; }   // hors ligne : on ne change rien
   const avant = AMI.ouverte + JSON.stringify(AMI.attend); Object.assign(AMI, {ouverte, attend}); ecrireLS("bulle_salle", ouverte);
   const v = $("mVoile");
@@ -24,8 +28,8 @@ setInterval(guetterAmi, 5000); setTimeout(guetterAmi, 400);
 /* ---- le salon ---- */
 function entrerSalon() {
   AMI.salon = true; try { sessionStorage.setItem("bulle_duo", "1"); } catch (e) {}
-  if (!AMI.L) AMI.L = DUO.Liaison({url: AMI_LOCAL ? "ws:" + AMI_LOCAL : location.origin.replace(/^http/, "ws") + "/api/salle", change: salonChange, depart: departAmi,
-    recu: m => AMI.T && AMI.T.recevoir(m, performance.now()), arrive: () => AMI.L.tenue(lireReglage(CLE_TENUE_BULLE, null)), tenue: t => habillerAmi(t)});
+  if (!AMI.L) AMI.L = DUO.Liaison({url: AMI_LOCAL ? "ws:" + AMI_LOCAL : location.origin.replace(/^http/, "ws") + SALLE_API, change: salonChange, depart: departAmi,
+    recu: m => AMI.T && AMI.T.recevoir(m, performance.now()), arrive: () => AMI.L.tenue(FAUX_AMI ? null : lireReglage(CLE_TENUE_BULLE, null)), tenue: t => habillerAmi(t)});
   AMI.L.entrer({nom: nomMoi(), circuit: NIVEAU.id, pret: pretMoi(), roule: false});
 }
 function quitterSalon() { AMI.salon = AMI.route = false; try { sessionStorage.removeItem("bulle_duo"); } catch (e) {} if (AMI.L) AMI.L.sortir(); cacherAmi(); }
