@@ -101,4 +101,5 @@ Pour remettre l'Assistant de Google : `cmd role add-role-holder android.app.role
 | Maps désactivé | `pm disable-user --user 0 com.google.android.apps.maps` | `pm enable com.google.android.apps.maps` |
 | Île-de-France Mobilités désinstallée | `pm uninstall com.applidium.vianavigo` | Play Store de la montre |
 | La nuit (23 h 30 → 7 h), lever le poignet ou toucher l'écran ne l'allume plus (Nuit.kt, 17/12) | `pm grant fr.kiki.pokemontre android.permission.WRITE_SECURE_SETTINGS` | `pm revoke fr.kiki.pokemontre android.permission.WRITE_SECURE_SETTINGS`, puis `settings put global ambient_tilt_to_wake 1` et `… ambient_touch_to_wake 1` |
+| L'écran s'éteint 10 s après le dernier geste (avant 15 s ; Kiki la regarde 5 à 10 s, 17/12) | `settings put system screen_off_timeout 10000` | `… screen_off_timeout 15000` |
 | Page Poké Fit à côté du cadran | `am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation add-tile --ecn component fr.kiki.pokemontre/fr.kiki.pokemontre.TuilePokeFit` | `operation remove-tile` |
