@@ -130,7 +130,13 @@ public class Lanceur extends Activity {
         setContentView(tout);
         ranger();
         cable();
-        retourVideo(getIntent());
+        // (17/12, Kiki : « Menu perso » depuis Bulle relançait Twitch) Android ferme le menu pour faire de la place au jeu ; au lien « Menu
+        // perso », il le recrée avec l'ordre qui avait ouvert sa tâche (pathetico-velo://serie… de la tuile Twitch), sans rien de sauvé, puis
+        // lui donne le vrai ordre 30 ms plus tard (onNewIntent). L'ordre du démarrage attend donc un peu : un ordre plus récent l'annule ;
+        // rouvert depuis les applis récentes, jamais rejoué. Vu sur le vélo par le journal (onCreate puis onNewIntent).
+        final Intent auDemarrage = getIntent();
+        if (b == null && (auDemarrage.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0)
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { if (!ordreRecu && !isFinishing()) retourVideo(auDemarrage); }, 500);
     }
 
     /* (1/12, étape 2 du plan du vélo) le câble pour le jeu : le programme libcable.so de l'appli d'essai (fr.kiki.pathetico.velo), en
@@ -435,7 +441,9 @@ public class Lanceur extends Activity {
             chrome(url.toString()); return true;
         }
     }
+    private boolean ordreRecu;   // un ordre est arrivé après le démarrage : celui du démarrage est périmé
     @Override protected void onNewIntent(Intent intent) {
+        ordreRecu = true;
         super.onNewIntent(intent); setIntent(intent); retourVideo(intent);
     }
     private void retourVideo(Intent intent) {
