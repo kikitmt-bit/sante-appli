@@ -12,8 +12,8 @@ android {
         applicationId = "fr.kiki.pokemontre.cadran"
         minSdk = 34
         targetSdk = 34
-        versionCode = 12
-        versionName = "12.0"
+        versionCode = 13
+        versionName = "13.0"
     }
     buildTypes {
         release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("debug") }

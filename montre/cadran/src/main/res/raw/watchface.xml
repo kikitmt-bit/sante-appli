@@ -1,148 +1,222 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Cadran « Sobre » (Watch Face Format 2, Wear OS 5+), version B choisie par Kiki le 15/12 : épuré, économe, sans rien de Poké Fit
-  (le jeu a sa page à côté du cadran : TuilePokeFit).
-  - Autour : la batterie, un fin cercle vert (rouge sous 20 %).
-  - Date et météo (toucher = état de la batterie, avec le chiffre exact), l'heure en grand.
-  - Cardio (toucher = écran Cœur) et pas (toucher = espace Santé).
-  - En bas, la case libre (BasComplication) : prochain rendez-vous, padel, message, nuit au réveil ; vide s'il n'y a rien.
-  - Claude s'ouvre par l'appui long sur le bouton.
-  - Veille (si l'heure permanente est rallumée) : l'heure seule, fine et grise. Les zones à toucher sortent de l'écran (x = -1000) pour que
-    le toucher qui réveille la montre n'ouvre rien. Fond noir partout, aucune animation, pas de secondes : rien à redessiner entre deux minutes.
+  Cadran « Aiguilles » (Watch Face Format 2, Wear OS 5+), choisi par Kiki le 17/12 : sobre, classe, à aiguilles, rien de Poké Fit
+  (le jeu a sa page à côté du cadran : TuilePokeFit). Deux styles, au choix sur la montre (appui long sur le cadran → Personnaliser → Style) :
+  - Luxe : noir et blanc, double trait à midi, pointe et axe dorés ;
+  - Nuit d'hiver : argent et bleu glacé, un flocon à midi, un grand flocon gravé à peine visible.
+  En haut, la case libre (BasComplication) : prochain rendez-vous, padel, message, nuit au réveil ; vide s'il n'y a rien.
+  À 3 h, la date ; à 9 h, le cœur (toucher = écran Cœur) et les pas (toucher = espace Santé) ;
+  à 6 h, la batterie en « réserve de marche » : une petite aiguille, orange à 30 %, rouge sous 20 % (toucher = état de la batterie).
+  Les images viennent de montre/cadran/images.py. Fond noir, aucune animation, pas de trotteuse.
+  Veille : les aiguilles seules ; les zones à toucher sortent de l'écran (x = -1000) pour que le toucher qui réveille n'ouvre rien.
 -->
 <WatchFace width="450" height="450">
-  <Metadata key="CLOCK_TYPE" value="DIGITAL"/>
-  <Metadata key="PREVIEW_TIME" value="11:28:00"/>
+  <Metadata key="CLOCK_TYPE" value="ANALOG"/>
+  <Metadata key="PREVIEW_TIME" value="10:09:00"/>
+  <UserConfigurations>
+    <ListConfiguration id="style" displayName="style" screenReaderText="style" defaultValue="luxe">
+      <ListOption id="luxe" displayName="style_luxe" screenReaderText="style_luxe"/>
+      <ListOption id="hiver" displayName="style_hiver" screenReaderText="style_hiver"/>
+    </ListConfiguration>
+  </UserConfigurations>
   <Scene backgroundColor="#ff000000">
 
-    <!-- La batterie, tout autour -->
-    <Group x="0" y="0" width="450" height="450" name="batterie">
-      <Variant mode="AMBIENT" target="alpha" value="0"/>
-      <PartDraw x="0" y="0" width="450" height="450" name="rail">
-        <Ellipse x="10" y="10" width="430" height="430"><Stroke thickness="6" color="#ff262626"/></Ellipse>
-      </PartDraw>
-      <Condition>
-        <Expressions>
-          <Expression name="faible"><![CDATA[[BATTERY_PERCENT] <= 20]]></Expression>
-        </Expressions>
-        <Compare expression="faible">
-        <PartDraw x="0" y="0" width="450" height="450" name="pile">
-          <Arc centerX="225" centerY="225" width="430" height="430" startAngle="0" endAngle="360" direction="CLOCKWISE">
-            <Stroke thickness="6" color="#ffff5a5f" cap="ROUND"/>
-            <Transform target="endAngle" value="[BATTERY_PERCENT] * 3.6"/>
-          </Arc>
-        </PartDraw>
-        </Compare>
-        <Default>
-        <PartDraw x="0" y="0" width="450" height="450" name="pile">
-          <Arc centerX="225" centerY="225" width="430" height="430" startAngle="0" endAngle="360" direction="CLOCKWISE">
-            <Stroke thickness="6" color="#ff5fd38a" cap="ROUND"/>
-            <Transform target="endAngle" value="[BATTERY_PERCENT] * 3.6"/>
-          </Arc>
-        </PartDraw>
-        </Default>
-      </Condition>
-    </Group>
-
-    <!-- Date et météo -->
-    <Group x="85" y="66" width="280" height="42" name="date">
-      <Variant mode="AMBIENT" target="x" value="-1000"/>
-      <Variant mode="AMBIENT" target="alpha" value="0"/>
-      <Launch target="BATTERY_STATUS"/>
-      <Condition>
-        <Expressions>
-          <Expression name="meteo">[WEATHER.IS_AVAILABLE]</Expression>
-        </Expressions>
-        <Compare expression="meteo">
-      <PartText x="0" y="0" width="280" height="42" name="date_meteo">
-        <Text align="CENTER" ellipsis="TRUE">
-          <Font family="SYNC_TO_DEVICE" size="26" color="#ff9a9a9a">
-            <Template>%s %s %s  ·  %s°<Parameter expression="[DAY_OF_WEEK_S]"/><Parameter expression="[DAY]"/><Parameter expression="[MONTH_S]"/><Parameter expression="[WEATHER.TEMPERATURE]"/></Template>
-          </Font>
-        </Text>
-      </PartText>
-        </Compare>
-        <Default>
-      <PartText x="0" y="0" width="280" height="42" name="date_seule">
-        <Text align="CENTER" ellipsis="TRUE">
-          <Font family="SYNC_TO_DEVICE" size="26" color="#ff9a9a9a">
-            <Template>%s %s %s<Parameter expression="[DAY_OF_WEEK_S]"/><Parameter expression="[DAY]"/><Parameter expression="[MONTH_S]"/></Template>
-          </Font>
-        </Text>
-      </PartText>
-        </Default>
-      </Condition>
-    </Group>
-
-    <!-- L'heure : pleine en temps normal, fine et grise en veille -->
-    <DigitalClock x="0" y="108" width="450" height="156">
-      <TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="450" height="156" alpha="255">
-        <Variant mode="AMBIENT" target="alpha" value="0"/>
-        <Font family="SYNC_TO_DEVICE" size="140" weight="MEDIUM" color="#fff2f2f2"/>
-      </TimeText>
-      <TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="450" height="156" alpha="0">
-        <Variant mode="AMBIENT" target="alpha" value="255"/>
-        <Font family="SYNC_TO_DEVICE" size="116" weight="THIN" color="#ffaaaaaa"/>
-      </TimeText>
-    </DigitalClock>
-
-    <!-- Cardio et pas -->
-    <Group x="110" y="264" width="100" height="50" name="coeur">
-      <Variant mode="AMBIENT" target="x" value="-1000"/>
-      <Variant mode="AMBIENT" target="alpha" value="0"/>
-      <Launch target="fr.kiki.pokemontre/fr.kiki.pokemontre.CoeurActivity"/>
-      <PartImage x="4" y="11" width="28" height="28" name="ic_coeur"><Image resource="ic_coeur"/></PartImage>
-      <PartText x="39" y="4" width="61" height="42" name="cardio">
-        <Text align="START" ellipsis="TRUE">
-          <Font family="SYNC_TO_DEVICE" size="29" color="#fff2f2f2">
-            <Template>%s<Parameter expression="[HEART_RATE] &gt; 0 ? [HEART_RATE] : &quot;--&quot;"/></Template>
-          </Font>
-        </Text>
-      </PartText>
-    </Group>
-    <Group x="222" y="264" width="126" height="50" name="pas">
-      <Variant mode="AMBIENT" target="x" value="-1000"/>
-      <Variant mode="AMBIENT" target="alpha" value="0"/>
-      <Launch target="fr.kiki.pokemontre/fr.kiki.pokemontre.SanteActivity"/>
-      <PartImage x="4" y="11" width="28" height="28" name="ic_pas"><Image resource="ic_pas"/></PartImage>
-      <PartText x="39" y="4" width="87" height="42" name="nb_pas">
-        <Text align="START" ellipsis="TRUE">
-          <Font family="SYNC_TO_DEVICE" size="29" color="#fff2f2f2">
-            <Template>%s<Parameter expression="[STEP_COUNT]"/></Template>
-          </Font>
-        </Text>
-      </PartText>
-    </Group>
-
-    <!-- La case libre du bas -->
-    <ComplicationSlot x="70" y="322" width="310" height="76" slotId="2" displayName="bas" supportedTypes="LONG_TEXT EMPTY">
+    <!-- La case libre, en haut -->
+    <ComplicationSlot x="95" y="70" width="260" height="64" slotId="2" displayName="haut" supportedTypes="LONG_TEXT EMPTY">
       <Variant mode="AMBIENT" target="x" value="-1000"/>
       <DefaultProviderPolicy
           primaryProvider="fr.kiki.pokemontre/fr.kiki.pokemontre.BasComplication"
           primaryProviderType="LONG_TEXT"
           defaultSystemProvider="NEXT_EVENT"
           defaultSystemProviderType="LONG_TEXT"/>
-      <BoundingRoundBox x="0" y="0" width="310" height="76" cornerRadius="20"/>
+      <BoundingRoundBox x="0" y="0" width="260" height="64" cornerRadius="16"/>
       <Complication type="LONG_TEXT">
-        <Group x="0" y="0" width="310" height="76" name="message">
+        <Group x="0" y="0" width="260" height="64" name="message">
           <Variant mode="AMBIENT" target="alpha" value="0"/>
-      <PartText x="0" y="2" width="310" height="38" name="ligne1">
-        <Text align="CENTER" ellipsis="TRUE">
-          <Font family="SYNC_TO_DEVICE" size="26" color="#fff2f2f2">
-            <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
-          </Font>
-        </Text>
-      </PartText>
-      <PartText x="25" y="40" width="260" height="30" name="ligne2">
-        <Text align="CENTER" ellipsis="TRUE">
-          <Font family="SYNC_TO_DEVICE" size="20" color="#ff8a8a8a">
-            <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
-          </Font>
-        </Text>
-      </PartText>
+          <PartText x="0" y="2" width="260" height="32" name="ligne1">
+            <Text align="CENTER" ellipsis="TRUE">
+              <Font family="SYNC_TO_DEVICE" size="20" color="#ffdcdcdc">
+                <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+              </Font>
+            </Text>
+          </PartText>
+          <PartText x="20" y="34" width="220" height="26" name="ligne2">
+            <Text align="CENTER" ellipsis="TRUE">
+              <Font family="SYNC_TO_DEVICE" size="15" color="#ff7a7a7a">
+                <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
+              </Font>
+            </Text>
+          </PartText>
         </Group>
       </Complication>
     </ComplicationSlot>
+
+    <!-- La date, dans sa fenêtre à 3 h (la fenêtre est dessinée dans l'image du cadran) -->
+    <PartText x="309" y="210" width="69" height="30" name="date">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <Text align="CENTER" ellipsis="TRUE">
+        <Font family="SYNC_TO_DEVICE" size="17" color="#fff2f2f2">
+          <Template>%s %s<Parameter expression="[DAY_OF_WEEK_S]"/><Parameter expression="[DAY]"/></Template>
+        </Font>
+      </Text>
+    </PartText>
+
+    <ListConfiguration id="style">
+      <ListOption id="luxe">
+      <Group x="0" y="0" width="450" height="450" name="style_luxe">
+        <!-- Le cadran : graduations, midi, fenêtre de la date, graduations de la réserve -->
+        <PartImage x="0" y="0" width="450" height="450" name="cadran_luxe">
+          <Variant mode="AMBIENT" target="alpha" value="0"/>
+          <Image resource="cadran_luxe"/>
+        </PartImage>
+        <!-- Cardio (toucher = écran Cœur) et pas (toucher = espace Santé), à 9 h -->
+        <Group x="78" y="204" width="96" height="30" name="coeur_luxe">
+          <Variant mode="AMBIENT" target="x" value="-1000"/>
+          <Variant mode="AMBIENT" target="alpha" value="0"/>
+          <Launch target="fr.kiki.pokemontre/fr.kiki.pokemontre.CoeurActivity"/>
+          <PartImage x="10" y="7" width="16" height="16" name="ic_coeur_luxe"><Image resource="coeur_luxe"/></PartImage>
+          <PartText x="30" y="0" width="66" height="30" name="cardio_luxe">
+            <Text align="START" ellipsis="TRUE">
+              <Font family="SYNC_TO_DEVICE" size="17" color="#ff9a9a9a">
+                <Template>%s<Parameter expression="[HEART_RATE] &gt; 0 ? [HEART_RATE] : &quot;--&quot;"/></Template>
+              </Font>
+            </Text>
+          </PartText>
+        </Group>
+        <Group x="64" y="234" width="100" height="28" name="pas_luxe">
+          <Variant mode="AMBIENT" target="x" value="-1000"/>
+          <Variant mode="AMBIENT" target="alpha" value="0"/>
+          <Launch target="fr.kiki.pokemontre/fr.kiki.pokemontre.SanteActivity"/>
+          <PartText x="0" y="0" width="100" height="28" name="nb_pas_luxe">
+            <Text align="CENTER" ellipsis="TRUE">
+              <Font family="SYNC_TO_DEVICE" size="15" color="#ff6a6a6a">
+                <Template>%s pas<Parameter expression="[STEP_COUNT]"/></Template>
+              </Font>
+            </Text>
+          </PartText>
+        </Group>
+        <!-- La réserve de marche (la batterie), à 6 h : aiguille #ff8a8a8a, orange à 30 %, rouge sous 20 % ; toucher = état de la batterie -->
+        <Group x="185" y="278" width="80" height="80" name="reserve_luxe">
+          <Variant mode="AMBIENT" target="x" value="-1000"/>
+          <Variant mode="AMBIENT" target="alpha" value="0"/>
+          <Launch target="BATTERY_STATUS"/>
+          <Condition>
+            <Expressions>
+              <Expression name="rouge"><![CDATA[[BATTERY_PERCENT] < 20]]></Expression>
+              <Expression name="orange"><![CDATA[[BATTERY_PERCENT] <= 30]]></Expression>
+            </Expressions>
+            <Compare expression="rouge">
+              <PartDraw x="0" y="0" width="80" height="80" pivotX="0.5" pivotY="0.5" angle="0" name="aiguille_reserve_luxe">
+                <Transform target="angle" value="[BATTERY_PERCENT] * 1.2 - 60"/>
+                <Line startX="40" startY="40" endX="40" endY="3"><Stroke thickness="2.2" color="#ffff4d4d" cap="ROUND"/></Line>
+                <Ellipse x="37" y="37" width="6" height="6"><Fill color="#ffff4d4d"/></Ellipse>
+              </PartDraw>
+            </Compare>
+            <Compare expression="orange">
+              <PartDraw x="0" y="0" width="80" height="80" pivotX="0.5" pivotY="0.5" angle="0" name="aiguille_reserve_luxe">
+                <Transform target="angle" value="[BATTERY_PERCENT] * 1.2 - 60"/>
+                <Line startX="40" startY="40" endX="40" endY="3"><Stroke thickness="2.2" color="#ffffa733" cap="ROUND"/></Line>
+                <Ellipse x="37" y="37" width="6" height="6"><Fill color="#ffffa733"/></Ellipse>
+              </PartDraw>
+            </Compare>
+            <Default>
+              <PartDraw x="0" y="0" width="80" height="80" pivotX="0.5" pivotY="0.5" angle="0" name="aiguille_reserve_luxe">
+                <Transform target="angle" value="[BATTERY_PERCENT] * 1.2 - 60"/>
+                <Line startX="40" startY="40" endX="40" endY="3"><Stroke thickness="2.2" color="#ff8a8a8a" cap="ROUND"/></Line>
+                <Ellipse x="37" y="37" width="6" height="6"><Fill color="#ff8a8a8a"/></Ellipse>
+              </PartDraw>
+            </Default>
+          </Condition>
+        </Group>
+        <!-- Les aiguilles : pas de trotteuse (rien à redessiner entre deux minutes) -->
+        <AnalogClock x="0" y="0" width="450" height="450">
+          <HourHand resource="heure" x="215" y="126" width="20" height="117" pivotX="0.5" pivotY="0.8462"/>
+          <MinuteHand resource="minute_luxe" x="217" y="69" width="16" height="177" pivotX="0.5" pivotY="0.8814"/>
+        </AnalogClock>
+        <PartDraw x="215" y="215" width="20" height="20" name="axe_luxe">
+          <Ellipse x="2.5" y="2.5" width="15" height="15"><Fill color="#ffc9a227"/></Ellipse>
+          <Ellipse x="7.6" y="7.6" width="4.8" height="4.8"><Fill color="#ff000000"/></Ellipse>
+        </PartDraw>
+      </Group>
+      </ListOption>
+      <ListOption id="hiver">
+      <Group x="0" y="0" width="450" height="450" name="style_hiver">
+        <!-- Le cadran : graduations, midi, fenêtre de la date, graduations de la réserve -->
+        <PartImage x="0" y="0" width="450" height="450" name="cadran_hiver">
+          <Variant mode="AMBIENT" target="alpha" value="0"/>
+          <Image resource="cadran_hiver"/>
+        </PartImage>
+        <!-- Cardio (toucher = écran Cœur) et pas (toucher = espace Santé), à 9 h -->
+        <Group x="78" y="204" width="96" height="30" name="coeur_hiver">
+          <Variant mode="AMBIENT" target="x" value="-1000"/>
+          <Variant mode="AMBIENT" target="alpha" value="0"/>
+          <Launch target="fr.kiki.pokemontre/fr.kiki.pokemontre.CoeurActivity"/>
+          <PartImage x="10" y="7" width="16" height="16" name="ic_coeur_hiver"><Image resource="coeur_hiver"/></PartImage>
+          <PartText x="30" y="0" width="66" height="30" name="cardio_hiver">
+            <Text align="START" ellipsis="TRUE">
+              <Font family="SYNC_TO_DEVICE" size="17" color="#ff8796a3">
+                <Template>%s<Parameter expression="[HEART_RATE] &gt; 0 ? [HEART_RATE] : &quot;--&quot;"/></Template>
+              </Font>
+            </Text>
+          </PartText>
+        </Group>
+        <Group x="64" y="234" width="100" height="28" name="pas_hiver">
+          <Variant mode="AMBIENT" target="x" value="-1000"/>
+          <Variant mode="AMBIENT" target="alpha" value="0"/>
+          <Launch target="fr.kiki.pokemontre/fr.kiki.pokemontre.SanteActivity"/>
+          <PartText x="0" y="0" width="100" height="28" name="nb_pas_hiver">
+            <Text align="CENTER" ellipsis="TRUE">
+              <Font family="SYNC_TO_DEVICE" size="15" color="#ff6a6a6a">
+                <Template>%s pas<Parameter expression="[STEP_COUNT]"/></Template>
+              </Font>
+            </Text>
+          </PartText>
+        </Group>
+        <!-- La réserve de marche (la batterie), à 6 h : aiguille #ffbcd3e6, orange à 30 %, rouge sous 20 % ; toucher = état de la batterie -->
+        <Group x="185" y="278" width="80" height="80" name="reserve_hiver">
+          <Variant mode="AMBIENT" target="x" value="-1000"/>
+          <Variant mode="AMBIENT" target="alpha" value="0"/>
+          <Launch target="BATTERY_STATUS"/>
+          <Condition>
+            <Expressions>
+              <Expression name="rouge"><![CDATA[[BATTERY_PERCENT] < 20]]></Expression>
+              <Expression name="orange"><![CDATA[[BATTERY_PERCENT] <= 30]]></Expression>
+            </Expressions>
+            <Compare expression="rouge">
+              <PartDraw x="0" y="0" width="80" height="80" pivotX="0.5" pivotY="0.5" angle="0" name="aiguille_reserve_hiver">
+                <Transform target="angle" value="[BATTERY_PERCENT] * 1.2 - 60"/>
+                <Line startX="40" startY="40" endX="40" endY="3"><Stroke thickness="2.2" color="#ffff4d4d" cap="ROUND"/></Line>
+                <Ellipse x="37" y="37" width="6" height="6"><Fill color="#ffff4d4d"/></Ellipse>
+              </PartDraw>
+            </Compare>
+            <Compare expression="orange">
+              <PartDraw x="0" y="0" width="80" height="80" pivotX="0.5" pivotY="0.5" angle="0" name="aiguille_reserve_hiver">
+                <Transform target="angle" value="[BATTERY_PERCENT] * 1.2 - 60"/>
+                <Line startX="40" startY="40" endX="40" endY="3"><Stroke thickness="2.2" color="#ffffa733" cap="ROUND"/></Line>
+                <Ellipse x="37" y="37" width="6" height="6"><Fill color="#ffffa733"/></Ellipse>
+              </PartDraw>
+            </Compare>
+            <Default>
+              <PartDraw x="0" y="0" width="80" height="80" pivotX="0.5" pivotY="0.5" angle="0" name="aiguille_reserve_hiver">
+                <Transform target="angle" value="[BATTERY_PERCENT] * 1.2 - 60"/>
+                <Line startX="40" startY="40" endX="40" endY="3"><Stroke thickness="2.2" color="#ffbcd3e6" cap="ROUND"/></Line>
+                <Ellipse x="37" y="37" width="6" height="6"><Fill color="#ffbcd3e6"/></Ellipse>
+              </PartDraw>
+            </Default>
+          </Condition>
+        </Group>
+        <!-- Les aiguilles : pas de trotteuse (rien à redessiner entre deux minutes) -->
+        <AnalogClock x="0" y="0" width="450" height="450">
+          <HourHand resource="heure" x="215" y="126" width="20" height="117" pivotX="0.5" pivotY="0.8462"/>
+          <MinuteHand resource="minute_hiver" x="217" y="69" width="16" height="177" pivotX="0.5" pivotY="0.8814"/>
+        </AnalogClock>
+        <PartDraw x="215" y="215" width="20" height="20" name="axe_hiver">
+          <Ellipse x="2.5" y="2.5" width="15" height="15"><Fill color="#ffbcd3e6"/></Ellipse>
+          <Ellipse x="7.6" y="7.6" width="4.8" height="4.8"><Fill color="#ff000000"/></Ellipse>
+        </PartDraw>
+      </Group>
+      </ListOption>
+    </ListConfiguration>
 
   </Scene>
 </WatchFace>

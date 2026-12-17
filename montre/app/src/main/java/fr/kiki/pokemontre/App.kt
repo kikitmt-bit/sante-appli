@@ -25,6 +25,7 @@ class App : Application() {
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork("recolte", ExistingPeriodicWorkPolicy.UPDATE, travail)
+        Nuit.appliquer(this)  // la nuit, l'écran ne s'allume plus en bougeant
         Direct.demarrer(this)  // pas et étages en direct (si la permission est donnée)
         CoeurVelo.abonner(this)  // le jeu de vélo pourra réveiller la montre pour avoir son cœur (si Firebase est réglé)
     }

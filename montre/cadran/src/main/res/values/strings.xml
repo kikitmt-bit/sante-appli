@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="nom_cadran">Sobre</string>
-    <string name="anneau">Anneau (barre d\'effort)</string>
-    <string name="bas">Bas (balls, nuit, objectif)</string>
+    <string name="nom_cadran">Aiguilles</string>
+    <string name="style">Style</string>
+    <string name="style_luxe">Luxe</string>
+    <string name="style_hiver">Nuit d\'hiver</string>
+    <string name="haut">Haut (rendez-vous, padel, message)</string>
 </resources>

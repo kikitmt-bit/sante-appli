@@ -640,6 +640,15 @@ nouveauté par région, ~2 ans) : `FEUILLE_DE_ROUTE.md`, à lire avant de touche
     tout autour (vert, rouge sous 20 %), date et météo (toucher = état de la batterie), heure en grand, cœur et pas, case du bas sans émoji (2e ligne
     grise seulement pour le texte d'un message ou les heures de la nuit). Rien de Poké Fit sur le cadran : plus de petite ball ni de slot 1. Aucune
     animation ni seconde.
+  - **Cadran « Aiguilles » (cadran v13, appli v34, 17/12 ; Kiki : le grand cercle de batterie « moche », trop de place ; prime sur « Sobre »)** :
+    à aiguilles, très sobre, deux styles au choix sur la montre (appui long sur le cadran → crayon → Style ; `ListConfiguration` « style ») :
+    **Luxe** (noir et blanc, double trait à midi, pointe et axe dorés, validé) et **Nuit d'hiver** (argent et bleu glacé, flocon à midi, grand
+    flocon gravé à peine visible) ; une version de Noël plus marquée a été refusée deux fois (« trop enfantin », « veillée » : non). En haut, la
+    case libre (slot 2, `BasComplication`) ; date dans une fenêtre à 3 h ; cœur et pas à 9 h ; batterie en « réserve de marche » à 6 h (petite
+    aiguille, orange à 30 %, rouge sous 20 %, toucher = état de la batterie). Images : `montre/cadran/images.py`. **La nuit (23 h 30 → 7 h),
+    l'écran ne s'allume plus en levant le poignet ni en touchant l'écran** (`Nuit.kt` : la nuit du 16 au 17/12, une dizaine d'allumages dans le
+    lit ; permission `WRITE_SECURE_SETTINGS` donnée par ADB, à redonner après une désinstallation : `montre/ADB.md`). Mesuré le 17/12 : la nuit
+    ~2 %/h (avant ~3,5) ; ce qui a vidé la batterie ce jour-là, c'est l'appli de padel, écran allumé à fond ~1 h 30 pendant le match.
   - **v17 (31/10, choix de Kiki) : bascule de compte automatique**, plus de bouton « Demander au compte A » : les questions
     partent au **dernier compte qui a répondu** (`compte_defaut`, B au départ) ; si aucune routine ne prend la question en
     50 s (presque toujours la limite d'utilisation), la montre la renvoie toute seule à l'autre compte (une seule fois),
