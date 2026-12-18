@@ -147,6 +147,10 @@ crêtes) → **7** (cols, ponts, tunnels : le pont du fanion d'abord) → **10b*
 | 10b | Paysages et villages : règles C3 et ordre C4 dans les générateurs (parcelles et haies partagées, ferme avec cour et accès, hameau en groupes, bourg à front bâti et place, rivière par hauteur au-dessus de l'eau), bâtiments D6 au niveau de D8 ; un village jamais deux fois le même (lieu central et côté de l'ouverture tirés) ; **douane des paysages de Codex passée après chaque changement d'un générateur** (`paysages.py` puis `douane.py` : haies doublées, portes bouchées, fruitier dans un bois, ferme sans accès ; alertes, jamais bloquantes, à confirmer à l'image) ; fermes à revoir : Allier m 359, Deux Ponts m 432 et 939 (à plus de 50 m du tracé) ; garder l'identifiant de parcelle d'origine de chaque fruitier au précalcul (sans lui, un fruitier sorti de sa parcelle échappe au contrôle) | 7 | Opus 5.5 | très élevée | rejoue la douane sur chaque générateur modifié |
 
 ## Coordination avec Codex (rubrique permanente)
+
+**⚠️ 18/12 (Claude, pour Codex) : la base de travail est ae600c0, plus 53bc6cc (19P.2).** Depuis 19P.2, le menu BD, l'écran de course simplifié,
+le jeu à deux (`duo.js`, `ami.js`, `cloudflare/salle/`) et le Tacx (`tacx.js`) ont été ajoutés et mis en ligne : ne jamais recopier une copie
+19P.x par-dessus la branche ; partir du dernier commit et reporter ses changements. Liste complète des fichiers : `Bulle-Relais-Claude\Claude-Retours\2026-12-18-Base-a-jour\`.
 Règles : Codex ne touche **jamais** au dépôt ni aux worktrees ; il travaille sur une copie figée d'un commit nommé ici et rend ses résultats
 dans un nouveau sous-dossier daté de `Bulle-Relais-Claude\` (ex. `Retour-2026-12-13\`). Claude seul intègre, commit, mesure sur le vélo,
 publie. Aucun échange automatique : Kiki porte le message (« Codex, relis la coordination de PLAN-BULLE.md »). Codex relit cette rubrique à
