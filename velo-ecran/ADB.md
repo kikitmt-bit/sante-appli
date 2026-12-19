@@ -234,5 +234,6 @@ Ventilateur Xiaomi `zhimi.fan.v3`, commandé en direct par le Wi-Fi (miIO), sans
 tout seul après 6 s de silence. Force (règle de Kiki) : 1 km/h = 1 % (`forceVent`) ; `?vent=0` : jamais.
 - Adresse et token : `/data/local/tmp/ventilateur` sur le vélo (« adresse token », droits 600), **jamais dans ce dépôt** ; sans ce fichier, rien ne
   se passe. Le remettre : `{ printf 'ADRESSE '; cat ~/.ventilateur-token; } | adb shell 'umask 077; cat > /data/local/tmp/ventilateur'`.
+- **Il bipe à chaque réglage** : le programme coupe ce bip (`set_buzzer off`) avant chaque allumage.
 - Depuis le PC : `python velo-ecran/ventilateur.py etat` (ou `0` à `100`).
 - Une nouvelle version du programme du câble ne démarre qu'après un redémarrage de l'écran (l'ancienne garde la porte 8781).

@@ -66,7 +66,7 @@ static void aesBloc(uint8_t s[16]) {
 
 /* ----- le ventilateur ----- */
 static struct {
-    int fd, cible, vitesse, allume, eteindre, id; uint8_t token[16], iv[16], appareil[4];
+    int fd, cible, vitesse, allume, eteindre, muet, id; uint8_t token[16], iv[16], appareil[4];
     uint32_t heure; long tHeure, tJeu, tEnvoi; int attend;   /* attend = un ordre parti, pas encore confirmé */
 } vent = {.fd = -1};
 
@@ -114,8 +114,8 @@ static void ventPas(void) {
         if (n == 32) { memcpy(vent.appareil, r + 8, 4); memcpy(&vent.heure, r + 12, 4); vent.heure = ntohl(vent.heure); vent.tHeure = ici; vent.tEnvoi = 0; }
         else {
             rates = 0;
-            if (vent.attend == 1) vent.allume = 1; else if (vent.attend >= 100) vent.vitesse = vent.attend - 100;
-            else if (vent.attend == 2 && vent.eteindre > 0 && --vent.eteindre == 0) vent.allume = vent.vitesse = 0;
+            if (vent.attend == 3) vent.muet = 1; else if (vent.attend == 1) vent.allume = 1; else if (vent.attend >= 100) vent.vitesse = vent.attend - 100;
+            else if (vent.attend == 2 && vent.eteindre > 0 && --vent.eteindre == 0) vent.allume = vent.vitesse = vent.muet = 0;
             if (vent.attend) vent.tEnvoi = 0;
             vent.attend = 0;
         }
@@ -128,6 +128,7 @@ static void ventPas(void) {
         uint8_t b[32]; memset(b, 0xff, 32); memcpy(b, "\x21\x31\x00\x20", 4); send(vent.fd, b, 32, 0); return;
     }
     if (!vent.cible) { vent.attend = 2; ventEnvoyer("set_power", "\"off\""); }
+    else if (!vent.muet) { vent.attend = 3; ventEnvoyer("set_buzzer", "\"off\""); }   /* (19/12, Kiki : « absolument horrible ») il bipe à chaque réglage : muet d'abord, à chaque course */
     else if (!vent.allume) { vent.attend = 1; ventEnvoyer("set_power", "\"on\""); }
     else { char v[8]; snprintf(v, sizeof v, "%d", vent.cible); vent.attend = 100 + vent.cible; ventEnvoyer("set_speed_level", v); }
 }
