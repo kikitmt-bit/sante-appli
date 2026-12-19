@@ -96,6 +96,11 @@ def monde(dossier, paysages_pc=False):
         (d / menu / f.name).write_bytes(f.read_bytes())
     params = dict(monde="bd", puys="1", tilleuls="1", eb="./" + prefixe + "/jeu/", menu_img="./" + menu + "/")
     html = riviere_page.page(dict(VIDE, force=True, params=params), niveau="velo-col", fusion=True, planches_a_part=d, velo=True, tilleuls=True, paysages_pc=paysages_pc)
+    if paysages_pc:
+        atlas = (RACINE / "riviere/tilleuls19/contenu/paysages/atlas19s.png").read_bytes()
+        nom_atlas = "atlas19s-" + hashlib.sha256(atlas).hexdigest()[:12] + ".png"
+        html = html.replace("atlas19s.png", nom_atlas)
+        (d / nom_atlas).write_bytes(atlas)
     (d / "index.html").write_text(envelopper(html), encoding="utf-8")
     return d / "index.html"
 

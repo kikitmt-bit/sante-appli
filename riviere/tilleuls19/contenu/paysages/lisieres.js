@@ -6,7 +6,7 @@ function milieu(s){
  return {teinte:verts[i].map((c,n)=>verts[j][n]*(1-k)+c*k),densite:densites[j]*(1-k)+densites[i]*k}
 }
 function bordures(F,i){
- const zone=i>>3,debut=i*100,village=villages.has(i),haut=[0,1,0]
+ const lot=F.bourg;const zone=i>>3,debut=i*100,village=villages.has(i),haut=[0,1,0]
  let graine=331+91*i
  const r=()=>((graine=Math.imul(graine,1664525)+1013904223>>>0)/4294967296)
  const pose=(s,d,angle=0)=>{const a=sol(s,d);F.poser(...a,angle);F.s=mod(s,L)}
@@ -53,13 +53,13 @@ function bordures(F,i){
    }
   }
   F.poser(0,0,0)
-  if(village && zone!==6){
+  const avantBois=F.p.length/3; if(village && zone!==6){
    const d=side*4.65
    for(const t of [14,38,66]){
     const s=debut+t+(side<0?8:0)
     for(const sign of [-1,1]){
      const a=s+sign*3,b=s+sign*10
-     ruban(a,b,d,.58,.21,.84,'#c9bb9a','#756c67')
+     lot.barres.push([sol(a,d),sol(b,d),1,1]);ruban(a,b,d,.58,.21,.84,'#c9bb9a','#756c67')
      ruban(a,b,d,.67,.26,.12,'#e1cf9f','#544e4d')
      for(const m of [a,b]){
       const q=P[m];pose(m,d,Math.atan2(q.dz,-q.dx))
@@ -73,26 +73,26 @@ function bordures(F,i){
    const d=side*4.58
    const a=debut+8+Math.floor(r()*15),n=zone===4?15:9
    for(let j=0;j<=n;j++){
-    const s=a+j*5
+    const s=a+j*5;if(j<n)lot.barres.push([sol(s,d),sol(s+5,d),0,j===n-1])
     pose(s,d)
     F.boite(0,-.12,0,.17,1.17,.17,hex('#695340'))
     F.poser(0,0,0)
     if(j<n)for(const h of [.48,.87])ruban(s,s+5,d,h,.058,.115,'#ebc689','#94613f')
    }
   }
-  if(zone===6||zone===1){
+  if(avantBois<F.p.length/3)lot.plages.push([avantBois,F.p.length/3]);if(zone===6||zone===1){
    for(let j=0;j<(village?3:4);j++){
     const s=debut+(village?38+(side<0?8:0)+j*2+4:8+j*22+Math.floor(r()*9)),d=side*(village?5.4:11+r()*5)
     pose(s,d,village?Math.atan2(P[s].dz,-P[s].dx):r()*tau)
+    lot.foin.push([F.ox,solVu(s,d),F.oz,F.lacet,(solVuLocal(F,0,.7)-solVuLocal(F,0,-.7))/1.4,(solVuLocal(F,.7,0)-solVuLocal(F,-.7,0))/1.4])
+    const debutFoin=F.p.length/3
     const p=(a,z,k=.87)=>[k*Math.cos(a),.78+k*Math.sin(a),z]
     for(let b=0;b<10;b++){
      const a=b*tau/10,t=(b+1)*tau/10
      F.quad(p(a,-.75),p(t,-.75),p(t,.75),p(a,.75),hex(b<4?'#efbf53':'#ba7a35'),haut)
      for(const z of [-.75,.75])F.tri(p(a,z),p(t,z),[0,.78,z],hex('#f5d274'),haut)
-    }
+    }lot.avant.push([debutFoin,F.p.length/3])
    }
   }
  }
 }
-
-
