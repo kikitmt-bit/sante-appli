@@ -27,6 +27,7 @@ const OUVREUR = (() => { try { const o = window.opener; return o && o.parent && 
 
 function panneau(html) { const p = $("panneau"); p.innerHTML = `<div class="boite">${html}</div>`; p.hidden = false; return p; }
 function fermerPanneau() { $("panneau").hidden = true; $("panneau").innerHTML = ""; }
+if (MACHINE_NOM !== "rameur") $("hPretGeste").textContent = "le chrono part à ton premier " + (MACHINE_NOM === "velo" ? "coup de pédale" : "pas");
 function majBoutons() { $("bAuto").hidden = S.mode !== "essai"; $("bFin").hidden = !S.mode || S.pause; $("hPret").hidden = !(S.mode === "vraie" && !S.lance && !S.pause); }
 
 /* le menu (refait le 17/11) : jeu/menu.js */

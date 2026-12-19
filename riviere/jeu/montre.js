@@ -50,9 +50,15 @@ function facteurAmpli(a) {
   if (!MONTRE.fa.length) return 1;
   const t = MONTRE.fa.slice().sort((x, y) => x - y); return t[(t.length - 1) >> 1];
 }
+/* (19/12, Kiki : 140 à la montre, 50 une seconde sur deux à l'écran) les poignées du vélo mesurent aussi un cœur, souvent faux, chaque seconde :
+   dès que la montre a donné le sien, elle seule compte (si elle se tait, la case montre « -- », jamais celui des poignées). */
+function coeurDuVelo(h) {
+  if (!(h > 0) || MONTRE.coeurMontre) return;
+  BT.coeur = h; MONTRE.h = h; MONTRE.vu = performance.now();
+}
 function recu(m) {
   if (!m) return;   // jamais de tri à l'heure : les relais ne gardent rien, et l'horloge du PC de Kiki avait 14 s d'avance le 11/11
-  MONTRE.vu = performance.now(); if (m.h) MONTRE.h = m.h;
+  MONTRE.vu = performance.now(); if (m.h > 0) { MONTRE.h = m.h; MONTRE.coeurMontre = true; }
   const n = +m.n || 0;
   if (m.k === "etat" || m.k === "fin") {
     if (n < MONTRE.n - 3) MONTRE.n = n;          // une nouvelle séance sur la montre : ses gestes repartent de 1

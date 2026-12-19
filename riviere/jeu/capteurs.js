@@ -131,7 +131,7 @@ function mesureBT(o) {
   }
   if (o.cadence !== undefined) BT.cadence = o.cadence;
   if (o.vitesse !== undefined) BT.vitesse = o.vitesse;
-  if (o.coeur) { BT.coeur = o.coeur; MONTRE.h = o.coeur; MONTRE.vu = BT.vu; }
+  if (o.coeur) coeurDuVelo(o.coeur);
   if (o.coups !== undefined && !MACHINE.continu) {
     if (BT.coups !== null && o.coups > BT.coups && o.coups - BT.coups < 6) { S.auto = false; majAuto(); for (let k = BT.coups; k < o.coups; k++) coup(.6); }
     BT.coups = o.coups;

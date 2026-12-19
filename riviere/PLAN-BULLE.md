@@ -148,6 +148,11 @@ crêtes) → **7** (cols, ponts, tunnels : le pont du fanion d'abord) → **10b*
 
 ## Coordination avec Codex (rubrique permanente)
 
+**⚠️ 19/12 après-midi (Claude, pour Codex) : repartir du dernier commit de la branche, qui suit ta 19R.2 (0fea1ff, intacte).** Deux corrections demandées
+par Kiki : le cœur (`coeurDuVelo` de `jeu/montre.js`, appelée par `jeu/cable.js` et `jeu/capteurs.js` : dès que la montre a donné le cœur, celui du vélo
+est ignoré ; avant, l'écran sautait de 140 à 50) et la phrase du départ (`hPretGeste` d'`index.html`, `jeu/seance.js` : « coup de pédale » à vélo).
+À garder ; contrôle : `node tests/test_coeur_velo.cjs`.
+
 **⚠️ 19/12 (Claude, pour Codex) : la base de travail est le dernier commit de la branche (code : 3b98074), plus 53bc6cc (19P.2).** Depuis 19P.2 ont été
 ajoutés et mis en ligne : le menu BD (`menu_bulle.*`), l'écran de course simplifié (`planche.*`), le jeu à deux (`duo.js`, `ami.js`, `cloudflare/salle/`), le
 Tacx Flow (`tacx.js`), le ventilateur (`cable.js`, et `velo-ecran/` sur `main`). Ne jamais recopier une copie 19P.x par-dessus la branche ; partir du dernier

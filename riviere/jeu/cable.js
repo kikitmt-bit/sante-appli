@@ -202,7 +202,7 @@ function brancherCable() {
         BT.vu = CABLE.vu; BT.cadence = CABLE.arret ? 0 : CABLE.cad || (CABLE.periode ? 60 / CABLE.periode : 50);
         BT.puissance = Math.round(tableNiveau(COMMANDE_CABLE.niveau) * Math.pow(BT.cadence, 1.75));
         BT.wattsVus = true;
-        if (m.coeur > 0) { BT.coeur = m.coeur; MONTRE.h = m.coeur; MONTRE.vu = BT.vu; }
+        if (m.coeur > 0) coeurDuVelo(m.coeur);
       }
     }
     else if (m.k === "etat") { CABLE.etat = "câble : " + m.msg; noteBT("câble : " + m.msg); }
