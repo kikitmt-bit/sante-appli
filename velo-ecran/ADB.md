@@ -226,3 +226,13 @@ transparente du lanceur (`doigt`, 340 × 640 à 1570,80) est posée sur le fil d
   seul : `/serie/?demo=1&fond=1&vite=30` (faux vélo, boutons de cadence, programme 30 fois plus vite).
 - Essayé le 9/12 sur le vélo, sans pédaler : bandeau en haut par-dessus Kodi et Stremio, câble relié, question de l'effort, ■ en deux
   touchers, bandeau caché par le Menu perso. Pas encore une vraie séance en pédalant (résistance qui suit, sortie dans Poké Fit).
+
+## Le ventilateur (19/12, Kiki : le vent le plus réaliste possible dans Bulle)
+
+Ventilateur Xiaomi `zhimi.fan.v3`, commandé en direct par le Wi-Fi (miIO), sans Jeedom ni PC. Bulle (`riviere/jeu/cable.js`, branche
+`pathetico-monde`) dit la force, `POST http://127.0.0.1:8781/vent/0` à `100` ; le programme du câble (`jni/vent.h`) allume, règle, éteint, et coupe
+tout seul après 6 s de silence. Force (règle de Kiki) : 1 km/h = 1 % (`forceVent`) ; `?vent=0` : jamais.
+- Adresse et token : `/data/local/tmp/ventilateur` sur le vélo (« adresse token », droits 600), **jamais dans ce dépôt** ; sans ce fichier, rien ne
+  se passe. Le remettre : `{ printf 'ADRESSE '; cat ~/.ventilateur-token; } | adb shell 'umask 077; cat > /data/local/tmp/ventilateur'`.
+- Depuis le PC : `python velo-ecran/ventilateur.py etat` (ou `0` à `100`).
+- Une nouvelle version du programme du câble ne démarre qu'après un redémarrage de l'écran (l'ancienne garde la porte 8781).

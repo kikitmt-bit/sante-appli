@@ -72,6 +72,8 @@ static int commandeVelo(unsigned char commande, int niveau) {
     return n == (ssize_t)sizeof trame;
 }
 
+#include "vent.h"
+
 #define MAXC 8
 static void serveur(int ecoute, int tuyau) {
     int cl[MAXC]; for (int i = 0; i < MAXC; i++) cl[i] = -1;
@@ -81,18 +83,20 @@ static void serveur(int ecoute, int tuyau) {
     int seance_propre = 0;
     signal(SIGPIPE, SIG_IGN);
     for (;;) {
-        struct pollfd p[2 + MAXC]; int n = 0;
+        struct pollfd p[3 + MAXC]; int n = 0;
         p[n].fd = ecoute; p[n++].events = POLLIN;
         p[n].fd = tuyau; p[n++].events = POLLIN;
         for (int i = 0; i < MAXC; i++) if (cl[i] >= 0) { p[n].fd = cl[i]; p[n++].events = POLLIN; }
-        poll(p, n, 1000);
+        int nc = n; if (vent.fd >= 0) { p[n].fd = vent.fd; p[n++].events = POLLIN; }   /* les réponses du ventilateur */
+        poll(p, n, ventActif() ? 200 : 1000);
+        ventPas();
         if (dernier_ordre && maintenant() - dernier_ordre > 4500 && commandeVelo(0xb1, 1)) dernier_ordre = 0;
         if (seance_propre && maintenant() - demande_seance > 6000 && commandeVelo(0xb0, 0)) seance_propre = 0;
-        if (p[1].revents & (POLLHUP | POLLERR)) { if (dernier_ordre) commandeVelo(0xb1, 1); if (seance_propre) commandeVelo(0xb0, 0); _exit(0); }   /* le programme principal est parti : on part aussi */
+        if (p[1].revents & (POLLHUP | POLLERR)) { if (dernier_ordre) commandeVelo(0xb1, 1); if (seance_propre) commandeVelo(0xb0, 0); ventFin(); _exit(0); }   /* le programme principal est parti : on part aussi */
         /* une ligne du programme principal → à tous les abonnés */
         if (p[1].revents & POLLIN) {
             ssize_t r = read(tuyau, lu + nlu, sizeof lu - 1 - nlu);
-            if (r <= 0) { if (dernier_ordre) commandeVelo(0xb1, 1); if (seance_propre) commandeVelo(0xb0, 0); _exit(0); }
+            if (r <= 0) { if (dernier_ordre) commandeVelo(0xb1, 1); if (seance_propre) commandeVelo(0xb0, 0); ventFin(); _exit(0); }
             nlu += r;
             char *deb = lu, *fin;
             while ((fin = memchr(deb, '\n', lu + nlu - deb))) {
@@ -121,7 +125,7 @@ static void serveur(int ecoute, int tuyau) {
                 if (strncmp(q, "OPTIONS", 7) == 0) {   /* la question préalable de Chrome (réseau local) */
                     int l = snprintf(r, sizeof r, "HTTP/1.1 204 No Content\r\n%sContent-Length: 0\r\nConnection: close\r\n\r\n", ent);
                     send(c, r, l, MSG_NOSIGNAL); close(c);
-                } else if (strncmp(q, "POST /niveau/", 13) == 0 || strncmp(q, "POST /seance HTTP/1.", 20) == 0) {
+                } else if (strncmp(q, "POST /niveau/", 13) == 0 || strncmp(q, "POST /seance HTTP/1.", 20) == 0 || strncmp(q, "POST /vent/", 11) == 0) {
                     char *fin;
                     long niveau = strtol(q + 13, &fin, 10);
                     /* On ne consulte que les en-têtes reçus en entier. */
@@ -137,6 +141,10 @@ static void serveur(int ecoute, int tuyau) {
                             if (commandeVelo(0xb0, 1)) seance_propre = 1;
                             else statut = "503 Service Unavailable";
                         }
+                    } else if (autorise && strncmp(q, "POST /vent/", 11) == 0) {
+                        long pct = strtol(q + 11, &fin, 10);
+                        statut = fin == q + 11 || strncmp(fin, " HTTP/1.", 8) != 0 || pct < 0 || pct > 100 ? "400 Bad Request"
+                            : ventDemander((int) pct) ? "204 No Content" : "503 Service Unavailable";
                     } else if (autorise) {
                         statut = "400 Bad Request";
                         if (fin > q + 13 && strncmp(fin, " HTTP/1.", 8) == 0 && niveau >= 1 && niveau <= 32) {
@@ -162,7 +170,7 @@ static void serveur(int ecoute, int tuyau) {
             }
         }
         /* un abonné qui parle ou qui s'en va */
-        for (int k = 2; k < n; k++) if (p[k].revents & (POLLIN | POLLHUP | POLLERR)) {
+        for (int k = 2; k < nc; k++) if (p[k].revents & (POLLIN | POLLHUP | POLLERR)) {
             char poub[512]; if (recv(p[k].fd, poub, sizeof poub, MSG_DONTWAIT) <= 0)
                 for (int i = 0; i < MAXC; i++) if (cl[i] == p[k].fd) { close(cl[i]); cl[i] = -1; }
         }
