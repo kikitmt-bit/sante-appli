@@ -152,6 +152,30 @@ setInterval(async () => {
   finally { clearTimeout(delai); attenteSeance = false; }
 }, 1500);
 
+/* (19/12, Kiki : « la sensation la plus réaliste possible au niveau du vent ») le ventilateur Xiaomi souffle comme l'air de la course. Le programme
+   du câble (velo-ecran/app/src/main/jni/vent.h) lui parle ; ici on ne dit que la force. Règle de Kiki (ventilateur à 30-40 cm de sa tête : très
+   différent entre côte, plat et descente, sans être pénible) : 1 km/h = 1 %, tout simplement, pour qu'il sache quel réglage il ressent et dise quoi changer. 1 % à l'arrêt en course (pas de bip marche / arrêt), éteint en pause,
+   au menu et à la fin ; le programme l'éteint aussi après 6 s de silence. ?vent=0 : jamais. Seulement sur l'écran du vélo. */
+const VENT = {voulu: PARAMS.get("vent") !== "0", dit: 0, t: -Infinity, enCours: false, refus: 0, prochain: 0};
+const forceVent = v => clamp(Math.round(v * 3.6), 1, 100);
+async function ventMaj() {
+  const ici = performance.now();
+  if (!VENT.voulu || !CABLE.voulu || CABLE.faux || VENT.enCours || ici < VENT.prochain) return;
+  const course = !!(S.mode && S.lance && !S.pause && !S.fige && !FILM.actif && !document.hidden), f = course ? forceVent(S.vL || 0) : 0;
+  if (f === VENT.dit && (f === 0 || ici - VENT.t < 2000)) return;   // rien de neuf : juste un signe de vie toutes les 2 s
+  VENT.enCours = true;
+  const controle = new AbortController(), delai = setTimeout(() => controle.abort(), 1800);
+  try {
+    const r = await fetch("http://127.0.0.1:8781/vent/" + f, {method: "POST", signal: controle.signal});
+    if (r.status !== 204) throw Error("HTTP " + r.status);
+    VENT.dit = f; VENT.t = performance.now(); VENT.refus = 0;
+  } catch (e) {   // pas de ventilateur, ou un ancien programme du câble : on réessaie de moins en moins
+    if (++VENT.refus === 1) noteBT("ventilateur : " + e);
+    VENT.prochain = performance.now() + Math.min(60000, 1000 * 2 ** VENT.refus);
+  } finally { clearTimeout(delai); VENT.enCours = false; }
+}
+setInterval(ventMaj, 500);
+
 function brancherCable() {
   if (CABLE.faux) return fauxCable();
   if (!CABLE.voulu || CABLE.es || typeof EventSource === "undefined") return;

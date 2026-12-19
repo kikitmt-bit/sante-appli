@@ -309,3 +309,6 @@ dernière mesure sur le vélo : 29,1 images/s à 30, 3,0-3,1 % d'images en retar
 - 16/12 au soir (retours de Kiki, sur le vélo) : **« Vélo non relié » supprimé partout** (il s'affichait à tort, le vélo marchait par le câble) ; **l'écran de
   course rangé** (`planche.js`, `planche.css`) : plus de boutons − et + (le guidon les remplace), « Rapport 4/15 » sous la cadence ; télé, drapeau et fin =
   trois petites icônes sans texte en haut à droite (`#pOutils`) ; son et plein écran seulement au menu ; images par seconde cachées d'office (Options). Pas encore revu sur le vélo.
+- 19/12 (Kiki) : **le ventilateur souffle selon la vitesse** (`VENT`, `ventMaj` de `jeu/cable.js`, `?vent=0` pour l'éteindre ; mode d'emploi :
+  `velo-ecran/ADB.md` sur `main`, « Le ventilateur »). Seulement sur l'écran du vélo ; rien dans le rendu ni dans la boucle d'image. Essai :
+  `node tests/ventilateur.cjs`. Commande essayée sur le vrai ventilateur depuis l'écran du vélo ; pas encore en roulant.
