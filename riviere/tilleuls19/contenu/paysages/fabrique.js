@@ -81,7 +81,7 @@ function secteur(i){
   const f=.84+.16*F.n[j+1]-.07*F.n[j]+.05*F.n[j+2]
   for(let k=j;k<j+3;k++)color[k]=clamp(Math.round(F.c[k]*255*f),0,255)
  }
- return {i,position,color}
+ return {i,position,color,cartes:F.cartes||[]}
 }
 const PAL={vitre:hex("#304557")}
 function h2(x,y){const t=Math.sin(x*12.98+y*78.23)*43758;return t-Math.floor(t)}
