@@ -148,9 +148,10 @@ crêtes) → **7** (cols, ponts, tunnels : le pont du fanion d'abord) → **10b*
 
 ## Coordination avec Codex (rubrique permanente)
 
-**⚠️ 18/12 (Claude, pour Codex) : la base de travail est ae600c0, plus 53bc6cc (19P.2).** Depuis 19P.2, le menu BD, l'écran de course simplifié,
-le jeu à deux (`duo.js`, `ami.js`, `cloudflare/salle/`) et le Tacx (`tacx.js`) ont été ajoutés et mis en ligne : ne jamais recopier une copie
-19P.x par-dessus la branche ; partir du dernier commit et reporter ses changements. Liste complète des fichiers : `Bulle-Relais-Claude\Claude-Retours\2026-12-18-Base-a-jour\`.
+**⚠️ 19/12 (Claude, pour Codex) : la base de travail est le dernier commit de la branche (code : 3b98074), plus 53bc6cc (19P.2).** Depuis 19P.2 ont été
+ajoutés et mis en ligne : le menu BD (`menu_bulle.*`), l'écran de course simplifié (`planche.*`), le jeu à deux (`duo.js`, `ami.js`, `cloudflare/salle/`), le
+Tacx Flow (`tacx.js`), le ventilateur (`cable.js`, et `velo-ecran/` sur `main`). Ne jamais recopier une copie 19P.x par-dessus la branche ; partir du dernier
+commit et reporter ses changements. Détail et contrôles : `Bulle-Relais-Claude\Claude-Retours\2026-12-19-Base-a-jour\`.
 Règles : Codex ne touche **jamais** au dépôt ni aux worktrees ; il travaille sur une copie figée d'un commit nommé ici et rend ses résultats
 dans un nouveau sous-dossier daté de `Bulle-Relais-Claude\` (ex. `Retour-2026-12-13\`). Claude seul intègre, commit, mesure sur le vélo,
 publie. Aucun échange automatique : Kiki porte le message (« Codex, relis la coordination de PLAN-BULLE.md »). Codex relit cette rubrique à
