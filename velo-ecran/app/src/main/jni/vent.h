@@ -108,10 +108,10 @@ static int ventDemander(int pct) {
 static void ventPas(void) {
     if (vent.fd < 0) return;
     long ici = maintenant(); uint8_t r[512]; ssize_t n;
-    static int rates;
+    static int rates, saluer;   /* (19/12) saluer : un seul bonjour après 3 réponses perdues ; avant, il saluait sans fin et l'ordre ne repartait plus */
     if (vent.cible > 0 && ici - vent.tJeu > 6000) ventDemander(0);
     while ((n = recv(vent.fd, r, sizeof r, 0)) >= 32) {
-        if (n == 32) { memcpy(vent.appareil, r + 8, 4); memcpy(&vent.heure, r + 12, 4); vent.heure = ntohl(vent.heure); vent.tHeure = ici; vent.tEnvoi = 0; }
+        if (n == 32) { memcpy(vent.appareil, r + 8, 4); memcpy(&vent.heure, r + 12, 4); vent.heure = ntohl(vent.heure); vent.tHeure = ici; vent.tEnvoi = 0; saluer = 0; }
         else {
             rates = 0;
             if (vent.attend == 3) vent.muet = 1; else if (vent.attend == 1) vent.allume = 1; else if (vent.attend >= 100) vent.vitesse = vent.attend - 100;
@@ -122,12 +122,14 @@ static void ventPas(void) {
     }
     if (!ventActif() || (vent.cible > 0 && vent.allume && vent.vitesse == vent.cible)) return;
     if (vent.tEnvoi && ici - vent.tEnvoi < 700) return;   /* une demande à la fois, redite si elle se perd */
-    if (vent.tEnvoi && ++rates > 40 && !vent.cible) { rates = 0; vent.eteindre = 0; return; }   /* débranché : on n'insiste pas */
+    if (vent.tEnvoi && ++rates % 3 == 0) saluer = 1;
+    if (rates > 40 && !vent.cible) { rates = 0; vent.eteindre = 0; return; }   /* débranché : on n'insiste pas */
     vent.tEnvoi = ici;
-    if (!vent.tHeure || ici - vent.tHeure > 60000 || rates % 4 == 3) {   /* se présenter : il donne son numéro et son heure */
+    if (!vent.tHeure || ici - vent.tHeure > 60000 || saluer) {   /* se présenter : il donne son numéro et son heure */
         uint8_t b[32]; memset(b, 0xff, 32); memcpy(b, "\x21\x31\x00\x20", 4); send(vent.fd, b, 32, 0); return;
     }
-    if (!vent.cible) { vent.attend = 2; ventEnvoyer("set_power", "\"off\""); }
+    if (!vent.cible) { vent.allume = vent.vitesse = 0; vent.attend = 2;   /* dès le premier ordre : une reprise aussitôt le rallume vraiment */
+        ventEnvoyer("set_power", "\"off\""); }
     else if (!vent.muet) { vent.attend = 3; ventEnvoyer("set_buzzer", "\"off\""); }   /* (19/12, Kiki : « absolument horrible ») il bipe à chaque réglage : muet d'abord, à chaque course */
     else if (!vent.allume) { vent.attend = 1; ventEnvoyer("set_power", "\"on\""); }
     else { char v[8]; snprintf(v, sizeof v, "%d", vent.cible); vent.attend = 100 + vent.cible; ventEnvoyer("set_speed_level", v); }
