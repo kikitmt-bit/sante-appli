@@ -231,10 +231,14 @@ transparente du lanceur (`doigt`, 340 × 640 à 1570,80) est posée sur le fil d
 
 Ventilateur Xiaomi `zhimi.fan.v3`, commandé en direct par le Wi-Fi (miIO), sans Jeedom ni PC. Bulle (`riviere/jeu/cable.js`, branche
 `pathetico-monde`) dit la force, `POST http://127.0.0.1:8781/vent/0` à `100` ; le programme du câble (`jni/vent.h`) allume, règle, éteint, et coupe
-tout seul après 6 s de silence. Force (règle de Kiki) : 1 km/h = 1 % (`forceVent`) ; `?vent=0` : jamais.
+tout seul après 6 s de silence. Force (règle de Kiki) : 1 km/h = 1,5 % depuis le 21/12 (`forceVent`) ; `?vent=0` : jamais.
 - Adresse et token : `/data/local/tmp/ventilateur` sur le vélo (« adresse token », droits 600), **jamais dans ce dépôt** ; sans ce fichier, rien ne
   se passe. Le remettre : `{ printf 'ADRESSE '; cat ~/.ventilateur-token; } | adb shell 'umask 077; cat > /data/local/tmp/ventilateur'`.
 - **Il bipe à chaque réglage** : le programme coupe ce bip (`set_buzzer off`) avant chaque allumage.
+- **Il ne démarrait pas toujours (21/12)** : il retient ses dernières réponses (5 à 8) par numéro de message ; un ordre au numéro déjà vu reçoit l'ancienne
+  réponse et n'est **pas exécuté**. Le thermostat du PC (depuis le 20/12, toutes les 30 s) et nous tirions nos numéros au même endroit (heure % 9000). Règle :
+  chaque programme sa plage ; ici au-dessus du million. Le programme lit maintenant les réponses et vérifie qu'il tourne ; le rapport de séance dit « câble :
+  ventilateur en route en … s ».
 - **Réponses perdues par le Wi-Fi** (panne du 19/12 au matin) : essai sans le vrai ventilateur, `velo-ecran/essais/vent_pertes.c`, à lancer après
   tout changement de `vent.h`.
 - Depuis le PC : `python velo-ecran/ventilateur.py etat` (ou `0` à `100`).

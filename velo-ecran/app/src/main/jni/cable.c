@@ -90,6 +90,10 @@ static void serveur(int ecoute, int tuyau) {
         int nc = n; if (vent.fd >= 0) { p[n].fd = vent.fd; p[n++].events = POLLIN; }   /* les réponses du ventilateur */
         poll(p, n, ventActif() ? 200 : 1000);
         ventPas();
+        if (vent.mot[0]) {   /* une nouvelle du ventilateur : elle finit dans le rapport de séance */
+            char m[160]; int lm = snprintf(m, sizeof m, "data: {\"k\":\"etat\",\"msg\":\"%s\"}\n\n", vent.mot); vent.mot[0] = 0;
+            for (int i = 0; i < MAXC; i++) if (cl[i] >= 0) send(cl[i], m, lm, MSG_NOSIGNAL | MSG_DONTWAIT);
+        }
         if (dernier_ordre && maintenant() - dernier_ordre > 4500 && commandeVelo(0xb1, 1)) dernier_ordre = 0;
         if (seance_propre && maintenant() - demande_seance > 6000 && commandeVelo(0xb0, 0)) seance_propre = 0;
         if (p[1].revents & (POLLHUP | POLLERR)) { if (dernier_ordre) commandeVelo(0xb1, 1); if (seance_propre) commandeVelo(0xb0, 0); ventFin(); _exit(0); }   /* le programme principal est parti : on part aussi */

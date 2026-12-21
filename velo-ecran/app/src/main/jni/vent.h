@@ -2,11 +2,15 @@
    Wi-Fi (protocole miIO, d'après python-miio), sans Jeedom. Inclus par cable.c : le jeu dit la force du vent (POST /vent/0 à 100).
    Adresse et token : /data/local/tmp/ventilateur (« adresse token », posé par ADB, jamais dans ce dépôt public) ; sans ce fichier, rien.
    Rien ne bloque : ventPas() est appelé à chaque tour de la boucle du serveur, qui donne d'abord les tours de pédale au jeu.
-   Sécurité : sans nouvelles du jeu pendant 6 s, il s'éteint ; un ventilateur que le jeu n'a pas allumé n'est jamais touché. */
+   Sécurité : sans nouvelles du jeu pendant 6 s, il s'éteint ; un ventilateur que le jeu n'a pas allumé n'est jamais touché.
+   (21/12, Kiki : « des fois il ne se lance pas ») Le ventilateur retient ses dernières réponses par NUMÉRO de message : un ordre qui porte un
+   numéro déjà vu reçoit l'ancienne réponse et n'est pas exécuté. Le thermostat du PC (toutes les 30 s) tirait les siens dans la même plage que
+   nous (heure % 9000) : « allume » était parfois avalé, et on le croyait allumé. D'où : nos numéros au-dessus du million, chaque réponse lue
+   (son numéro, « ok »), et l'allumage vérifié en lui demandant s'il tourne. */
 #include <stdint.h>
 #define VENT_FICHIER "/data/local/tmp/ventilateur"
 
-/* ----- MD5 et AES-128-CBC (chiffrer seulement : on ne lit pas le contenu des réponses) ----- */
+/* ----- MD5 et AES-128-CBC ----- */
 static void md5(const uint8_t *m, size_t n, uint8_t out[16]) {   /* n <= 440 */
     static const uint8_t dec[16] = {7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21};
     static const uint32_t K[64] = {
@@ -33,7 +37,7 @@ static void md5(const uint8_t *m, size_t n, uint8_t out[16]) {   /* n <= 440 */
     }
     memcpy(out, h, 16);
 }
-static uint8_t aesS[256], aesCle[176];
+static uint8_t aesS[256], aesI[256], aesCle[176];
 static uint8_t fois2(uint8_t x) { return x << 1 ^ (x >> 7) * 0x1b; }
 static void aesPrepare(const uint8_t cle[16]) {
     uint8_t p = 1, q = 1;   /* la table S, calculée : p parcourt le corps, q est son inverse */
@@ -44,6 +48,7 @@ static void aesPrepare(const uint8_t cle[16]) {
         aesS[p] = q ^ TOURNE(q, 1) ^ TOURNE(q, 2) ^ TOURNE(q, 3) ^ TOURNE(q, 4) ^ 0x63;
     } while (p != 1);
     aesS[0] = 0x63;
+    for (int i = 0; i < 256; i++) aesI[aesS[i]] = i;
     memcpy(aesCle, cle, 16); uint8_t rc = 1;
     for (int i = 16; i < 176; i += 4) {
         uint8_t t[4]; memcpy(t, aesCle + i - 4, 4);
@@ -63,12 +68,34 @@ static void aesBloc(uint8_t s[16]) {
         for (int k = 0; k < 16; k++) s[k] = t[k] ^ aesCle[tour * 16 + k];
     }
 }
+static void aesInverse(uint8_t s[16]) {
+    for (int k = 0; k < 16; k++) s[k] ^= aesCle[160 + k];
+    for (int tour = 9; tour >= 0; tour--) {
+        uint8_t t[16];
+        for (int k = 0; k < 16; k++) t[(k + 4 * (k % 4)) % 16] = aesI[s[k]];
+        for (int k = 0; k < 16; k++) s[k] = t[k] ^ aesCle[tour * 16 + k];
+        if (tour) for (int c = 0; c < 16; c += 4) {   /* l'inverse du mélange = un petit pré-mélange, puis le mélange ordinaire */
+            uint8_t *x = s + c, u = fois2(fois2(x[0] ^ x[2])), v = fois2(fois2(x[1] ^ x[3]));
+            x[0] ^= u; x[2] ^= u; x[1] ^= v; x[3] ^= v;
+            uint8_t tout = x[0] ^ x[1] ^ x[2] ^ x[3], x0 = x[0];
+            for (int k = 0; k < 4; k++) x[k] ^= tout ^ fois2(x[k] ^ (k < 3 ? x[k + 1] : x0));
+        }
+    }
+}
 
 /* ----- le ventilateur ----- */
 static struct {
-    int fd, cible, vitesse, allume, eteindre, muet, id; uint8_t token[16], iv[16], appareil[4];
-    uint32_t heure; long tHeure, tJeu, tEnvoi; int attend;   /* attend = un ordre parti, pas encore confirmé */
-} vent = {.fd = -1};
+    int fd, cible, vitesse, allume, eteindre, muet, id, depuis; uint8_t token[16], iv[16], appareil[4]; struct sockaddr_in adresse;
+    uint32_t heure; long tHeure, tJeu, tEnvoi, tDebut; int attend;   /* attend = un ordre parti, pas encore confirmé (depuis : son premier numéro) */
+    char mot[96];   /* une nouvelle pour le rapport de séance (cable.c l'envoie au jeu) */
+} vent = {.fd = -1};   /* allume : 1 = il a dit oui, 2 = vérifié, il tourne */
+
+static int ventPrise(void) {   /* une prise neuve : après une coupure du Wi-Fi, l'ancienne peut rester sourde */
+    int fd = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK, 0); if (fd < 0) return 0;
+    if (connect(fd, (struct sockaddr *) &vent.adresse, sizeof vent.adresse) < 0) { close(fd); return 0; }
+    if (vent.fd >= 0) close(vent.fd);
+    vent.fd = fd; return 1;
+}
 
 static int ventOuvrir(void) {   /* 1 = prêt */
     if (vent.fd >= 0) return 1;
@@ -78,11 +105,10 @@ static int ventOuvrir(void) {   /* 1 = prêt */
     for (int i = 0; i < 16; i++) { unsigned x; if (sscanf(hexa + 2 * i, "%2x", &x) != 1) return 0; vent.token[i] = x; }
     uint8_t cle[16], t[32]; md5(vent.token, 16, cle);
     memcpy(t, cle, 16); memcpy(t + 16, vent.token, 16); md5(t, 32, vent.iv); aesPrepare(cle);
-    struct sockaddr_in a; memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons(54321);
-    if (inet_pton(AF_INET, ip, &a.sin_addr) != 1) return 0;
-    int fd = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK, 0); if (fd < 0) return 0;
-    if (connect(fd, (struct sockaddr *) &a, sizeof a) < 0) { close(fd); return 0; }
-    vent.fd = fd; vent.id = time(NULL) % 9000; return 1;
+    vent.adresse.sin_family = AF_INET; vent.adresse.sin_port = htons(54321);
+    if (inet_pton(AF_INET, ip, &vent.adresse.sin_addr) != 1) return 0;
+    vent.id = 1000000 + time(NULL) % 1000000 * 1000;   /* loin des numéros du thermostat, et jamais les mêmes après un redémarrage */
+    return ventPrise();
 }
 static void ventEnvoyer(const char *methode, const char *param) {
     uint8_t p[256]; memset(p, 0, sizeof p); memcpy(p, "\x21\x31", 2);
@@ -96,35 +122,49 @@ static void ventEnvoyer(const char *methode, const char *param) {
     memcpy(p + 16, somme, 16);
     send(vent.fd, p, 32 + n, 0);
 }
+/* la réponse à l'ordre en cours : 0 = une autre, illisible ou un refus ; 1 = « ok » ; 2 = il dit qu'il tourne */
+static int ventLire(uint8_t *r, int n) {
+    uint8_t prec[16], c[16]; memcpy(prec, vent.iv, 16);
+    for (int o = 32; o + 16 <= n; o += 16) { memcpy(c, r + o, 16); aesInverse(r + o); for (int k = 0; k < 16; k++) r[o + k] ^= prec[k]; memcpy(prec, c, 16); }
+    r[n] = 0; const char *j = (const char *) r + 32, *i = strstr(j, "\"id\":");
+    int id = i ? atoi(i + 5) : 0; if (id < vent.depuis || id > vent.id) return 0;
+    if (strstr(j, "\"on\"")) return 2;
+    return strstr(j, "\"ok\"") || vent.attend == 3 || vent.attend == 4;   /* le silence du bip n'est pas indispensable ; 4 = « off » */
+}
 static int ventActif(void) { return vent.cible > 0 || vent.eteindre > 0; }
 /* le jeu demande : 0 = plus de vent (éteint), 1 à 100 */
 static int ventDemander(int pct) {
     if (!ventOuvrir()) return 0;
-    if (pct > 0) { vent.eteindre = 0; vent.tJeu = maintenant(); }
+    if (pct > 0) { vent.eteindre = 0; vent.tJeu = maintenant(); if (!vent.cible) vent.tDebut = vent.tJeu; }
     else if (vent.cible > 0) vent.eteindre = 3;   /* trois fois confirmé : une réponse en retard ne doit pas faire croire qu'il est éteint */
     if (pct != vent.cible) vent.attend = 0;
     vent.cible = pct; return 1;
 }
 static void ventPas(void) {
     if (vent.fd < 0) return;
-    long ici = maintenant(); uint8_t r[512]; ssize_t n;
-    static int rates, saluer;   /* (19/12) saluer : un seul bonjour après 3 réponses perdues ; avant, il saluait sans fin et l'ordre ne repartait plus */
+    long ici = maintenant(); uint8_t r[513]; ssize_t n;
+    static int rates, doutes, saluer;   /* (19/12) saluer : un seul bonjour après 3 réponses perdues ; avant, il saluait sans fin et l'ordre ne repartait plus */
     if (vent.cible > 0 && ici - vent.tJeu > 6000) ventDemander(0);
-    while ((n = recv(vent.fd, r, sizeof r, 0)) >= 32) {
+    while ((n = recv(vent.fd, r, sizeof r - 1, 0)) >= 32) {
         if (n == 32) { memcpy(vent.appareil, r + 8, 4); memcpy(&vent.heure, r + 12, 4); vent.heure = ntohl(vent.heure); vent.tHeure = ici; vent.tEnvoi = 0; saluer = 0; }
         else {
+            int dit = ventLire(r, n); if (!dit || !vent.attend) continue;
             rates = 0;
             if (vent.attend == 3) vent.muet = 1; else if (vent.attend == 1) vent.allume = 1; else if (vent.attend >= 100) vent.vitesse = vent.attend - 100;
+            else if (vent.attend == 4) {   /* pas en route : on rallume 0,7 s plus tard, six fois au plus */
+                if (dit == 2 || ++doutes > 5) { vent.allume = 2; snprintf(vent.mot, sizeof vent.mot, "ventilateur en route en %.1f s%s", (ici - vent.tDebut) / 1000.0, doutes ? " (il a fallu insister)" : ""); doutes = 0; }
+                else { vent.allume = vent.attend = 0; vent.tEnvoi = ici; continue; } }
             else if (vent.attend == 2 && vent.eteindre > 0 && --vent.eteindre == 0) vent.allume = vent.vitesse = vent.muet = 0;
-            if (vent.attend) vent.tEnvoi = 0;
+            vent.tEnvoi = 0;
             vent.attend = 0;
         }
     }
-    if (!ventActif() || (vent.cible > 0 && vent.allume && vent.vitesse == vent.cible)) return;
+    if (!ventActif() || (vent.cible > 0 && vent.allume == 2 && vent.vitesse == vent.cible)) return;
     if (vent.tEnvoi && ici - vent.tEnvoi < 700) return;   /* une demande à la fois, redite si elle se perd */
     if (vent.tEnvoi && ++rates % 3 == 0) saluer = 1;
+    if (vent.tEnvoi && rates && rates % 9 == 0) { ventPrise(); snprintf(vent.mot, sizeof vent.mot, "ventilateur : %d demandes sans réponse", rates); }
     if (rates > 40 && !vent.cible) { rates = 0; vent.eteindre = 0; return; }   /* débranché : on n'insiste pas */
-    vent.tEnvoi = ici;
+    vent.tEnvoi = ici; if (!vent.attend) vent.depuis = vent.id + 1;
     if (!vent.tHeure || ici - vent.tHeure > 60000 || saluer) {   /* se présenter : il donne son numéro et son heure */
         uint8_t b[32]; memset(b, 0xff, 32); memcpy(b, "\x21\x31\x00\x20", 4); send(vent.fd, b, 32, 0); return;
     }
@@ -132,6 +172,7 @@ static void ventPas(void) {
         ventEnvoyer("set_power", "\"off\""); }
     else if (!vent.muet) { vent.attend = 3; ventEnvoyer("set_buzzer", "\"off\""); }   /* (19/12, Kiki : « absolument horrible ») il bipe à chaque réglage : muet d'abord, à chaque course */
     else if (!vent.allume) { vent.attend = 1; ventEnvoyer("set_power", "\"on\""); }
+    else if (vent.allume == 1) { vent.attend = 4; ventEnvoyer("get_prop", "\"power\""); }
     else { char v[8]; snprintf(v, sizeof v, "%d", vent.cible); vent.attend = 100 + vent.cible; ventEnvoyer("set_speed_level", v); }
 }
 /* le programme s'en va : éteindre, sans attendre de réponse */
