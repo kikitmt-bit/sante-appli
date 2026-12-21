@@ -265,6 +265,8 @@ def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=Fa
                 raise ValueError(f"Module en double {rel}")
             charges.add(rel)
             source = (RACINE / "tilleuls19" / rel).read_text(encoding="utf-8")
+            if rel == "moteur_velo/sortie18.js":
+                source += "\n" + (RACINE / "tilleuls19/col20.js").read_text(encoding="utf-8")
             source = _extensions(source, paysages_pc)
             return f"/* ----- {rel} ----- */\n" + source
         if rel == "moteur_velo/sortie18.js":

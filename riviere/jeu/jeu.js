@@ -69,7 +69,8 @@ function hud() {
 const IMAGES_MAX = +PARAMS.get("ips") || (PARAMS.has("eco") || LEGER ? 30 : 60);   // jamais plus (un téléphone à 120 images/s chaufferait pour rien) ; ?eco=1 ou l'écran léger (depart.js) : 30 ; ?ips=60 : sans la limite de l'écran léger (pour mesurer)
 const QUALITE = {crans: [], bas: 0, haut: 0, essai: null, gel: 0, bloque: 0, vains: {}};   // vains : les effets qu'il n'a servi à rien de couper (on ne réessaie pas)
 function porter(b1) { VISION.b1 = b1; camera.far = b1 + 20; camera.updateProjectionMatrix(); POST.mat.uniforms.uF.value = camera.far; }   // voir moins loin (la brume se rapproche d'autant) : moins de décor à dessiner
-if (LEGER) porter(260);   // l'écran léger : la brume plus près dès le départ (+4 images/s sur le vélo) ; la qualité peut encore baisser jusqu'à 220
+if (LEGER) {porter(260);if (typeof col20Actif==="function" && col20Actif()) {camera.far=455;camera.updateProjectionMatrix();POST.mat.uniforms.uF.value=455;}}
+   // l'écran léger : la brume plus près dès le départ (+4 images/s sur le vélo) ; la qualité peut encore baisser jusqu'à 220
 function cran(nom, sens) { if (nom === "ombres") couperOmbres(sens > 0); else if (nom === "foret") { for (const m of MONDE.foret) m.visible = sens < 0; OMBRES.cle = ""; } else if (nom === "finesse") { FINESSE.cran += sens; tailleEcran(); } else porter(VISION.b1 * (sens > 0 ? .82 : 1 / .82)); }
 function regler(ips) {   // une fois par seconde
   const q = QUALITE;
@@ -310,6 +311,7 @@ async function batirMonde() {
     else await images; }, "fin");   // (la barre ne reste plus à 100 % pendant ces dernières choses)
   ecrireReglage(cle, mes); CHANTIER.detail = CHRONO;
   window.__pret = CHANTIER.ms = Math.round(performance.now() - t0); if (VUE.mode !== "jeu") window.__vue(VUE.mode); $("lVit").textContent = MACHINE.affiche === "kmh" ? "VITESSE" : "ALLURE"; $("uVit").textContent = MACHINE.affiche === "kmh" ? "km/h" : "/500 m";
+  if (typeof col20Actif==="function" && col20Actif()) await planterCol20();
   majAuto(); majSon(); requestAnimationFrame(boucle);
   if (typeof tilleuls19 === "function" && tilleuls19()) CHRONO["pret.ms"] = Math.round(performance.now());
   CHANTIER.pret = true; CHANTIER.part = 1; for (const s of CHANTIER.suivis) s(1);

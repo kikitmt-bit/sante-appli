@@ -67,6 +67,13 @@ function cadrer(dt, S, T) {   // S : l'état du jeu (s, vn, fige) ; T : le temps
   CAM.choc = Math.max(0, CAM.choc - (dt || 0) * 1.6);                          // une retombée : une petite secousse
   camera.position.set(c.x, CAM.y + CAM.saut - CAM.choc * Math.abs(Math.sin(T * 30)) * .25 + (B ? B.dy : 0), c.z);
   cam_cv.set(d.x, CAM.ly + CAM.saut * .6, d.z);
+ if(velo&&(typeof col20Actif==="function" && col20Actif())&&PAYS_PUYS&&VUE.mode==='jeu'&&S.s>704&&S.s<843){
+  const k=lisse(704,771,S.s)*(1-lisse(797,843,S.s))
+  const a=at(S.s-7),b=at(S.s+7),dx=b.x-a.x,dz=b.z-a.z,u=k/Math.hypot(dx,dz)
+  camera.position.x+=(-1.25*dx+1.05*dz)*u;camera.position.z+=(-1.25*dz-1.05*dx)*u
+  camera.position.y+=.52*k
+  cam_cv.x-=dz*1.35*u;cam_cv.z+=dx*1.35*u;cam_cv.y-=.1*k
+ }
   if ((fl !== null || typeof ZONE !== "undefined" && ZONE && ZONE.velo) && VUE.mode === "jeu") {   // (24/11) à pied, un coin de rue tourne à 90° en 4 m : on ne regarde jamais à plus de 12° de son Pokémon, sinon il sort de l'image
     const m = pose(S.s, M.d), a0 = Math.atan2(m.x - c.x, m.z - c.z), dx = d.x - c.x, dz2 = d.z - c.z; let e = Math.atan2(dx, dz2) - a0; e -= Math.round(e / (Math.PI * 2)) * Math.PI * 2;
     const em = fl !== null ? .21 : .2; if (Math.abs(e) > em) { const a1 = a0 + Math.sign(e) * em, l = Math.hypot(dx, dz2); cam_cv.x = c.x + Math.sin(a1) * l; cam_cv.z = c.z + Math.cos(a1) * l; } }

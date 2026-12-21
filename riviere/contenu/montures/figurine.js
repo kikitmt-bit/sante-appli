@@ -145,7 +145,12 @@ function poserCoureur(t, dt, S, e) {
   const i = idx(S.s), pente = PISTE.PENTE[i] || 0, v = Math.max(0, S.vd || 0), sf = surfaceEn(S.s);
   // (lot 2c) le virage qui arrive (8 à 20 m devant) : s'il demande de pencher bien plus qu'à présent, les doigts vont aux freins ; les cahots du sol
   let proche = 0; if (e.roule && v > 6) for (const d of [8, 14, 20]) proche = Math.max(proche, Math.atan(v * v * Math.abs(PISTE.COURB[idx(S.s + d)] || 0) / 9.8) * 1.5);
-  const J = coureurSuitTes(dt, S, e, v, pente);
+  if(window.bainL && typeof COUREUR_CUIT!=='undefined' && COUREUR_CUIT && COUREUR_CUIT.U.uBainL){
+ const p=(S.s%1552+1552)%1552,k=Math.floor(p),t=p-k
+ const b=window.bainL,u=b[k]*(1-t)+b[k+1]*t
+ COUREUR_CUIT.U.uBainL.value.set(1.035-.35*u,1.005-.255*u,.959-.063*u)
+}
+const J = coureurSuitTes(dt, S, e, v, pente);
   // L'anticipation influe seulement sur la pose, jamais sur le freinage ou le câble.
   const routeBulle = typeof ACCUEIL_BULLE!=="undefined" && ACCUEIL_BULLE;
   let regardCourbe=0;

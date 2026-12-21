@@ -3,7 +3,7 @@ const OPTIONS_SANS_MONDE = ["cable", "faux_cable", "faux_trainer", "faux_pente",
   "diag", "traits", "vibre", "son_velo", "vitesse_essai", "gl_alpha", "gl_desync", "os_paresseux", "hud_ms", "rendu_tot", "hud_entre", "hud_grouper", "flush", "pneus", "pneus_ecrases", "vie", "ombres18"];   /* (Bulle, lot 4) le banc du coût fixe (jeu/diag.js) et les réglages du lot 3 ne changent pas le monde */
 async function cleSolZone() {
   const options = [...PARAMS.entries()].filter(([k]) => !OPTIONS_SANS_MONDE.includes(k)).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1);
-  const recette = JSON.stringify(["cuit2", VERSION_MAILLES, NIVEAU, BIOME, typeof LIEUX !== "undefined" ? LIEUX : null, LEGER, SOLS.herbe.c, options].concat(MONDE_BD ? ["bd", styleMonde()] : []));
+  const recette = JSON.stringify([col20Actif() ? "col20N1" : "cuit2", VERSION_MAILLES, NIVEAU, BIOME, typeof LIEUX !== "undefined" ? LIEUX : null, LEGER, SOLS.herbe.c, options].concat(MONDE_BD ? ["bd", styleMonde()] : []));
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(recette));
   return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, "0")).join("");
 }
@@ -27,7 +27,7 @@ async function calculerSolZone(cede) {
   const avecMarches = V.some(v => v.marches), creux = (x, z) => avecMarches && P.enMarches(x, z, -.1) && Math.abs(D.u) < V[D.k].l / 2 + .42 ? .34 : 0;
   Z.tonHerbe = ton;
   const herbe = L => { if (PRE) return herbeBD(L); const F = forme(L[0].x, L[0].z); for (let i = 1; i + 1 < L.length; i++) { const cT = MONDE_BD ? (() => { const cx = (L[0].x + L[i].x + L[i + 1].x) / 3, cz = (L[0].z + L[i].z + L[i + 1].z) / 3; return ton(cx, cz, normale(cx, cz)); })() : null; for (const q of [L[0], L[i], L[i + 1]]) { const n = normale(q.x, q.z), c = cT || ton(q.x, q.z), f = MONDE_BD ? 0 : Z.fosseEn(q.x, q.z); F.v(q.x, Z.sol(q.x, q.z) - creux(q.x, q.z), q.z, n[0], n[1], n[2], f > .02 ? [c[0] * (1 - .2 * f), c[1] * (1 - .13 * f), c[2] * (1 - .2 * f)] : c, 0); } } };
-  const ST = MONDE_BD ? styleMonde() : null, PRE = ST && ST.pre, FO = ST && ST.fosse, BE = ST && ST.berge, TL = ST && ST.talus && Z.talusEn ? ST.talus : null;   /* (12/12, Bulle, lot 2) t : le talus raide entre deux lacets (zone.js), sa pente × combien la règle s'y applique */
+  const ST = MONDE_BD ? styleMonde() : null, PRE = ST && ST.pre, FO = !col20Actif() && ST && ST.fosse, BE = ST && ST.berge, TL = !col20Actif() && ST && ST.talus && Z.talusEn ? ST.talus : null;   /* (12/12, Bulle, lot 2) t : le talus raide entre deux lacets (zone.js), sa pente × combien la règle s'y applique */
   const MESB = new Map(), mesure = (x, z) => { const k = Math.round(x * 8) * 1e7 + Math.round(z * 8); let o = MESB.get(k); if (o) return o;
     const em = Z.emEn(x, z), WW = EAUX ? Z.eauEn(x, z) : null, we = WW ? WW.e : 99, eb = WW && BE && we < BE.largeur * 2 ? Math.max(we / BE.largeur, (Z.sol(x, z) - WW.y) / BE.hauteur) : 99, ond = (bruit(x / 37 + 5, z / 37 + 2) - .5) * 2 * (PRE.ondule || 0);
     let fo = 4,interieur=4; if (FO && em < FO.a + 3) { Z.champs(x, z); const k2 = D.k, v = k2 >= 0 ? V[k2] : null;
@@ -48,11 +48,12 @@ async function calculerSolZone(cede) {
     const n = P.length, mb = P.reduce((s, q) => s + q.b, 0) / n, mo = P.reduce((s, q) => s + q.o, 0) / n, me = P.reduce((s, q) => s + q.e, 0) / n;
     if (FO && mo<0 && P.reduce((s,q)=>s+q.interieur,0)>0) return FO.couleur;
     if (BE && me < 1) return BE.couleur;
+    if(col20Actif()) return PRE.couleurs[Math.floor(PRE.couleurs.length/2)];
     if (TL && P.reduce((s, q) => s + q.t, 0) / n >= TL.pente) return TL.couleur;
     const g = genreEn(cx, cz); if (g && ST.aires && ST.aires[g]) { const T = ST.aires[g], a = Z.aireEn ? Z.aireEn(cx, cz) : null; let h = 0; if (a && a.nom) for (const ch of a.nom) h = (h * 31 + ch.charCodeAt(0)) % 9973; return T[h % T.length]; }
     const S = PRE.bandes; let i = 0; while (i < S.length && mb >= S[i]) i++; return PRE.couleurs[Math.min(i, PRE.couleurs.length - 1)]; };
   const herbeBD = L0 => { const F = forme(L0[0].x, L0[0].z); let P = [L0.map(q => mesure(q.x, q.z))];
-    const seuils = [["b", PRE.bandes]].concat(FO ? [["o",[0]],["interieur",[0]]] : []).concat(BE && EAUX ? [["e", [1]]] : []).concat(TL ? [["t", [TL.pente]]] : []);
+    const seuils = col20Actif() ? [] : [["b", PRE.bandes]].concat(FO ? [["o",[0]],["interieur",[0]]] : []).concat(BE && EAUX ? [["e", [1]]] : []).concat(TL ? [["t", [TL.pente]]] : []);
     for (const [c, vals] of seuils) for (const val of vals) { const R = []; for (const Q of P) { if (Q.every(q => q[c] < val) || Q.every(q => q[c] >= val)) { R.push(Q); continue; } const [a, b] = coupe(Q, c, val); if (a) R.push(a); if (b) R.push(b); } P = R; }
     for (const Q of P) { const cx = Q.reduce((s, q) => s + q.x, 0) / Q.length, cz = Q.reduce((s, q) => s + q.z, 0) / Q.length, col = couleurPre(Q, cx, cz);
       for (let i = 1; i + 1 < Q.length; i++) for (const q of [Q[0], Q[i], Q[i + 1]]) { const nn = normale(q.x, q.z); F.v(q.x, Z.sol(q.x, q.z) - creux(q.x, q.z), q.z, nn[0], nn[1], nn[2], col, 0); } } };
@@ -64,7 +65,7 @@ async function calculerSolZone(cede) {
     for (let i = 0; i < L.length; i++) { const p = L[i], q = L[(i + 1) % L.length], vp = p[c] - val, vq = q[c] - val; (vp < 0 ? A : B).push(p);
       if (vp < 0 !== vq < 0) { const w = vp / (vp - vq), m = {k: p.k, v: p.v}; for (const k of CHAMPS) m[k] = p[k] + (q[k] - p[k]) * w; m[c] = val; A.push(m); B.push(m); T.push(m); } }
     return [A.length > 2 ? A : null, B.length > 2 ? B : null, T.length === 2 ? T : null]; };
-  const NX = Math.ceil(Z.xb - Z.xa) + 2, NZ = Math.ceil(Z.zb - Z.za) + 2, memo = new Map(), sommet = (i, j) => { const k = j * NX * 2 + i; let o = memo.get(k); if (!o) { const x = Z.xa + i / 2, z = Z.za + j / 2; Z.champs(x, z); o = {x, z, f: D.f, t: D.t, p: D.p, a: D.a, c: D.ct, r: D.r, y: D.y, b: D.b, w: D.w, o: D.o, m: D.m, k: D.e < 6 ? D.k : -1, v: Z.proches()}; memo.set(k, o); } return o; };
+  const NX = Math.ceil(Z.xb - Z.xa) + 2, NZ = Math.ceil(Z.zb - Z.za) + 2, memo = new Map(), sommet = (i, j) => { const k = j * NX * 2 + i; let o = memo.get(k); if (!o) { const x = Z.xa + i / 2, z = Z.za + j / 2; Z.champs(x, z); o = {x, z, f: D.f + (col20Actif() ? .06+.067*Math.sin(x*.066+z*.13)+.024*Math.sin(.85*x-.31*z) : 0), t: D.t, p: D.p, a: D.a, c: D.ct, r: D.r, y: D.y, b: D.b, w: D.w, o: D.o, m: D.m, k: D.e < 6 ? D.k : -1, v: Z.proches()}; memo.set(k, o); } return o; };
   let kC = -1, kA = -1, kB = -1;
   const bande = q => { const r = Z.place(kC, q.x, q.z); return [r.s, Math.abs(r.u) - V[kC].l / 2]; }, ruelle = q => { const r = Z.place(kC, q.x, q.z); return [r.u, r.s]; }, libre = q => [q.x, q.z], pisteU = q => { const r = Z.place(kC, q.x, q.z); return [r.s, kC >= 0 && V[kC].sol === "cyclable" ? Math.abs(r.u) - V[kC].l / 2 : q.y]; };
   const dur = (L, t, U) => { const pts = L.map(q => [q.x, Z.sol(q.x, q.z) - (t === 6 && kC >= 0 && V[kC].marches && P.enMarches(q.x, q.z, -.2) ? .32 : 0), q.z]), u = U ? L.map(U) : null; for (let i = 1; i + 1 < L.length; i++) tri(pts[0], pts[i], pts[i + 1], t, null, u ? [u[0], u[i], u[i + 1]] : null); };
@@ -84,7 +85,7 @@ async function calculerSolZone(cede) {
     if (EAUX && reste.some(q => q.m < 0)) { [r, reste] = couper(reste, "m", 0); if (r) dur(r, 2, bordEau); if (!reste) return; }
     [r, reste, T] = couper(reste, "f", 0); if (r) route(r); if (T) flanc(T, r); if (!reste) return;
     [r, reste] = couper(reste, "t", 0);
-    if (r) { let pierre; [pierre, r] = couper(r, "f", .2); if (pierre) dur(pierre, 2, bande);
+    if (r) { let pierre; [pierre, r] = couper(r, "f", .2); if (pierre) col20Actif() ? dur(pierre,18,()=>[2,0]) : dur(pierre, 2, bande);
       if (r && Z.velo) { let cy, bo; [cy, r] = couper(r, "y", 0); if (cy) dur(cy, 12, pisteU); if (r) { [bo, r] = couper(r, "b", 0); if (bo) { let he; [he, bo] = couper(bo, "b", -.16); if (bo) dur(bo, 2, bande); if (he) herbe(he); } } }
       if (r) dur(r, 1, bande); } if (!reste) return;
     if (EAUX && Z.velo && reste.some(q => q.y < 0)) { [r, reste] = couper(reste, "y", 0); if (r) dur(r, 12, pisteU); if (!reste) return; }
@@ -175,7 +176,7 @@ async function calculerSolZone(cede) {
       const c0 = pt(av, -w, y1 - dh - .04), c1 = pt(av, w, y1 - dh - .04), c2 = pt(av, w, y1), c3 = pt(av, -w, y1); tri(c0, c1, c2, 3, N); tri(c0, c2, c3, 3, N);
       for (const u of [-w, w]) { const sg = Math.sign(u), M = [-q.tz * sg, 0, q.tx * sg], d0 = pt(s0, u, y1 - .6), d1 = pt(s1, u, y1 - .6), d2 = pt(s1, u, y1), d3 = pt(s0, u, y1); tri(d0, d1, d2, 3, M); tri(d0, d2, d3, 3, M); } } }
   for (const s of P.sols) { const n = Math.max(1, Math.round(Math.hypot(s.x1 - s.x0, s.z1 - s.z0) / .8)); ruban(droite(s.x0, s.z0, s.x1, s.z1, n), s.w, yChemin, 1, true); }
-  let HL = null; if (longue) { HL = new Forme(); const pas = 8, bas = .5, pt = (x, z, d) => [x, Z.sol(x, z) - d, z];
+  let HL = null; if (longue && !col20Actif()) { HL = new Forme(); const pas = 8, bas = .5, pt = (x, z, d) => [x, Z.sol(x, z) - d, z];
     for (let x = Z.xa; x < Z.xb; x += pas) for (let z = Z.za; z < Z.zb; z += pas) { if (Z.bord(x + pas / 2, z + pas / 2) > 3) continue; let L = [[x, z], [x + pas, z], [x + pas, z + pas], [x, z + pas]]; if (EAUX) { const q = L.map(([X, Y]) => ({x: X, z: Y, w: Z.eauEn(X, Y).e})); if (q.some(o => o.w < .4)) { const [, r] = couper(q, "w", .4); if (!r) continue; L = r.map(o => [o.x, o.z]); } } const IX = []; for (let k = 1; k + 1 < L.length; k++) IX.push(0, k, k + 1); for (const i of IX) { const [X, Y] = L[i], n = normale(X, Y); HL.v(X, (Z.rame && Z.rampeEn(X, Y) < 3 ? Math.min(Z.sol(X, Y), Z.eaux[0].y + (Z.eauEn(X, Y).e < 2 ? .1 : 1)) : Z.sol(X, Y)) - bas - (Z.emEn(X,Y)<12?3:0), Y, n[0], n[1], n[2], ton(X, Y), 0); } }
     const bandeLoin = (v, u0, u1, t, d) => { let a = null; for (let s = 0; s <= v.L + 3.9; s += 4) { const q = Math.min(s, v.L); if (Z.rame && Z.surPont(v, q, 1.5)) { a = null; continue; } const A = Z.enVoie(v, q, u0), B = Z.enVoie(v, q, u1), b = [pt(A.x, A.z, d), pt(B.x, B.z, d)]; if (a) { tri(a[0], a[1], b[1], t, null, null, 2); tri(a[0], b[1], b[0], t, null, null, 2); } a = b; } };
     for (const v of V) { const r = v.l / 2; if (v.sol === "chaussee") { const pi = v.piste, a = pi ? r + pi.b : r, e = pi ? a + pi.l : r; if (pi) { bandeLoin(v, a, e, 15, .34); bandeLoin(v, -e, -a, 15, .34); } if (v.t) { bandeLoin(v, -r - v.t, -e, 1, .34); bandeLoin(v, e, r + v.t, 1, .34); } bandeLoin(v, -r, r, 0, .26); } else bandeLoin(v, -r, r, v.sol === "paves" ? 6 : v.sol === "terre" ? 11 : v.sol === "cyclable" ? 15 : 4, .34); }

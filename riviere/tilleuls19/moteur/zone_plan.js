@@ -293,7 +293,10 @@ function* remplirZonePas() {
     const loin = proche > 40 && d > 13, r = loin && d > 24 ? 1.9 : 2.5; if (!libreA(X, Y, r) || proche < 4.8) continue; semer(X, Y, r);
     if (puys16) {
       const coteau=fbm(X/84+2,Y/84+g1)+.14*(w-.5);
-      const essence=loin?(coteau>.515?1:0):coteau>.585?1:coteau<.37?2:v>.78?3:0;
+ const foretF=(X>250&&Y<-117)||(X<-16&&Y<-153)||(Y<-292&&X<138)
+ const prairieF=Y<-210&&X>4&&X<252&&proche<42
+ if(col20Actif() && (prairieF&&X>56||proche<55&&!foretF&&u>.105+.065*Math.sin(X*.088+Y*.05)))continue;
+      const essence=!col20Actif()?(loin?(coteau>.515?1:0):coteau>.585?1:coteau<.37?2:v>.78?3:0):foretF?(v<.87?1:0):loin?(coteau>.58?1:0):coteau>.62?1:v>.81&&Y>0?2:w>.48?3:0;
       if(proche>24 && Math.hypot(Z.sol(X+2,Y)-Z.sol(X-2,Y),Z.sol(X,Y+2)-Z.sol(X,Y-2))>2.42)continue;const plan=loin?2:proche>14?1:0;
       const ech=(.72+.54*w)*(proche<7?.78:1);
       poser("puys_arbre",X,Y,v*6.28,{r:loin?1.6:.6,couronne:loin?3.7:2.7,dur:d<6&&!loin,

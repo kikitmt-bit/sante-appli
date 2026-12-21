@@ -169,6 +169,7 @@ const PISTE = (() => {
   const fermeture = BOUCLE ? Math.hypot(x, z) : 0;
   if (BOUCLE) for (let i = 0; i < N; i++) { X[i] -= x * i / N; Z[i] -= z * i / N; Y0[i] += derive * i / N; }   // les derniers centimètres, répartis sur tout le tour
   // la hauteur adoucie (sauf les pièces « net »), jamais sous le niveau de la mer
+  if (typeof col20Actif==="function" && col20Actif()) axeF(N,X,Z,H,K0);
   if (bouclePC) PAYSAGES.axe(N, X, Z, Y0, H, K0); // @paysages-pc
   // (16/12) h : le cap d'arrivée (HFIN) ; sans lui, sur « Les huit paysages », le cycliste se mettait en travers sur le dernier mètre du tour
   if (bouclePC) h = H[0] + Math.round((H[N - 1] - H[0]) / (2 * Math.PI)) * 2 * Math.PI; // @paysages-pc

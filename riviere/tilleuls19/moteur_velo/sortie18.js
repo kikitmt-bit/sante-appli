@@ -38,6 +38,7 @@ function tilleuls19(){
 }
 // Lot 18. Le repère longitudinal suit les deux lignes droites du retour du Petit col.
 function sortie18(Z){
+ if(col20Actif())return peindreCol20(Z);
  if(!tilleuls19() || PARAMS.get('etape')==='0')return;
  const T=THREE;
  const vitrages=[];

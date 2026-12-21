@@ -57,11 +57,11 @@ const ACCOT = SOLS_PILOTE ? (x, z) => .2 + 1.2 * Math.max(0, Math.sin(x * .061 +
    Le gravier n'est plus de la terre (D.c le compte toujours, pour ce qu'on pose ; D.ct : la terre seule, D.r : le gravier seul). D'un chemin de terre :
    lt = la largeur où l'on voit la terre (l reste celle du chemin pour le parcours) ; traces : deux traces de roues, l'herbe au milieu. */
 /* (Kiki, 9/12 : le bord de la grande route « parfait à 95 % » : seules les routes à trottoir sont droites) la principale perd au plus 11 cm, en ondulations lentes */
-const GRIGNOTE = (v, x, z) => v.genre === "petite" ? .3 * bruit(x / 1.7 + v.k * 13.1, z / 1.7 + 5) + .1 * bruit(x / 3.3 + 2, z / 3.3 + v.k * 7.7)
+const GRIGNOTE = (v, x, z) => (typeof col20Actif==="function" && col20Actif()) ? .075+.22*(bruit(x/29+5,z/33)-.5)+.086*bruit(x/5,z/5)+.037*bruit(x/1.9,z/2.1) : v.genre === "petite" ? .3 * bruit(x / 1.7 + v.k * 13.1, z / 1.7 + 5) + .1 * bruit(x / 3.3 + 2, z / 3.3 + v.k * 7.7)
   : .08 * bruit(x / 2.6 + v.k * 13.1, z / 2.6 + 5) + .03 * bruit(x / .9 + 2, z / .9 + v.k * 7.7);
 /* (Kiki, 9/12 : sur la petite route, des plaques grises détachées, « certaines carrées ») le bord d'une petite route ne descend plus sous 30 cm : il est continu */
 const ZONE_BD = () => typeof PARAMS !== "undefined" && PARAMS.get("monde") === "bd";   // (?monde=bd, decor.js)
-const ACCOT_GENRE = (v, x, z) => v.genre === "petite" ? .3 + .3 * bruit(x / 7 + v.k * 3.1, z / 7 + 4) : .35 + .85 * bruit(x / 11 + 3, z / 11 + v.k * 2.3);
+const ACCOT_GENRE = (v, x, z) => (typeof col20Actif==="function" && col20Actif()) ? .18+.31*bruit(x/9+3,z/8)+.11*bruit(x/2,z/2) : v.genre === "petite" ? .3 + .3 * bruit(x / 7 + v.k * 3.1, z / 7 + 4) : .35 + .85 * bruit(x / 11 + 3, z / 11 + v.k * 2.3);
 const ZONE = (() => {
   const z0 = NIVEAU.zone; if (!z0) return null;
   const RAME = !!z0.rame, VEL = !!z0.velo || RAME, RJ = z0.rj || 5, RC = z0.rc || 3, RT = VEL ? Math.max(.4, RC - 3.5) : .4, MARGE_Z = z0.marge || 46;   // l'arrondi d'une bordure à un coin de rue ; ce que la zone garde autour de ses rues (parcelles, jardins, arbres)
@@ -86,6 +86,11 @@ const ZONE = (() => {
         const L1 = v.S[v.n - 1], dl = L1 - L0; v.som = v.som.map((s, i) => fin ? (i === v.som.length - 1 ? L1 : s) : (i === 0 ? 0 : s + dl)); v.L = L1; };
       refaire(a.v, a.fin, a.fin ? arc : arc.slice().reverse());
       refaire(b.v, b.fin, b.fin ? arc2.slice().reverse() : arc2); } }
+  if (typeof col20Actif==="function" && col20Actif())   for(const v of voies){
+ const prev=v.S.slice();v.P=arrondiF(v.P.map(([x,z])=>colF(x,z)))
+ for(let i=1;i<v.n;i++)v.S[i]=v.S[i-1]+Math.hypot(v.P[i][0]-v.P[i-1][0],v.P[i][1]-v.P[i-1][1])
+ v.som=v.som.map(s=>{let i=prev.findIndex(u=>u>=s);if(i<0)return v.S[v.n-1];if(!i)return 0;return lerp(v.S[i-1],v.S[i],(s-prev[i-1])/(prev[i]-prev[i-1]))});v.L=v.S[v.n-1]
+}
   for (const v of voies) { v.bx0 = v.bz0 = 1e9; v.bx1 = v.bz1 = -1e9; for (const [x, z] of v.P) { v.bx0 = Math.min(v.bx0, x); v.bx1 = Math.max(v.bx1, x); v.bz0 = Math.min(v.bz0, z); v.bz1 = Math.max(v.bz1, z); } }
   for (const v of voies) { v.h = v.l / 2 + v.t; v.TX = new Float32Array(v.n); v.TZ = new Float32Array(v.n);
     for (let i = 0; i < v.n; i++) { const a = v.P[Math.max(0, i - 1)], b = v.P[Math.min(v.n - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; v.TX[i] = (b[0] - a[0]) / d; v.TZ[i] = (b[1] - a[1]) / d; } }
@@ -222,7 +227,8 @@ const ZONE = (() => {
     return m * (fosse + talus + loin) + col; };
   /* (10/12, Kiki : un col de montagne) "monts" d'une zone : [{x, z, r, h}] = une montagne de h mètres, large de r (une cloche, un peu cabossée) ; elle ne touche jamais
      une route (rien à moins de 8 m de son bord, toute sa hauteur passé 45 m) : les routes gardent leur profil, la montagne s'élève autour. Sans "monts" : rien ne change */
-  const MONTS = z0.monts || [], montEn = (x, z, em) => { const m = lisse(8, 45, em); if (m <= 0) return 0; let h = 0; for (const q of MONTS) { const d = Math.hypot(x - q.x, z - q.z); if (d < q.r) h += q.h * (.5 + .5 * Math.cos(Math.PI * d / q.r)) * (.82 + .36 * fbm(x / 41 + q.x * .01, z / 41 + q.z * .01)); } return h * m; };
+  const col20 = (typeof col20Actif==="function" && col20Actif());
+  const MONTS = z0.monts || [], montEn = (x, z, em) => { const m = lisse(8, 45, em); if (m <= 0) return 0; let h = 0; for (const q of MONTS) { const d = Math.hypot(x - q.x, z - q.z); if (d < q.r) h += q.h * (.5 + .5 * Math.cos(Math.PI * d / q.r)) * ((col20 ? .91 : .82) + (col20 ? .18 : .36) * fbm(x / 41 + q.x * .01, z / 41 + q.z * .01)); } return h * m; };
   const trame = (pas, avecRelief) => { const nx = Math.ceil((xb - xa) / pas) + 2, nz = Math.ceil((zb - za) / pas) + 2, H = new Float32Array(nx * nz).fill(NaN), E = new Float32Array(nx * nz), T = new Float32Array(nx * nz), R = {y: 0, e: 0, wt: 0}; const n = (i, j) => { const k = j * nx + i; if (H[k] !== H[k]) { voter_(xa + i * pas, za + j * pas); const y = R0.y, em = R0.em; const wt = R0.wt; H[k] = y + (aires.length ? bosse(xa + i * pas, za + j * pas, em) : 0) + (1 - wt) * ((avecRelief ? relief(xa + i * pas, za + j * pas, em) : 0) + (MONTS.length ? montEn(xa + i * pas, za + j * pas, em) : 0)); if (etangs.length) H[k] = aplat(xa + i * pas, za + j * pas, H[k], em); E[k] = em; T[k] = wt; } return k; };
     return Object.assign((x, z) => { const u = clamp((x - xa) / pas, 0, nx - 1.001), w = clamp((z - za) / pas, 0, nz - 1.001), i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j, k0 = n(i, j), k1 = n(i + 1, j), k2 = n(i, j + 1), k3 = n(i + 1, j + 1), p = (1 - a) * (1 - b), q = a * (1 - b), r = (1 - a) * b, s = a * b; R.y = H[k0] * p + H[k1] * q + H[k2] * r + H[k3] * s; R.e = E[k0] * p + E[k1] * q + E[k2] * r + E[k3] * s; R.wt = T[k0] * p + T[k1] * q + T[k2] * r + T[k3] * s; return R; }, {T: {pas, nx, nz, H, E, T}}); };   /* (12/12, Bulle lot 5) T : ses tableaux, que le PC exporte et que le vélo reprend (ZONE.trames, reprendreTrames) */
   const large = trame(8, !!RELIEF), fine = trame(VEL ? 2 : 1, false);
@@ -230,7 +236,8 @@ const ZONE = (() => {
      la trame fine : rien à voter, le chargement ne s'allonge presque pas */
   const RTR = RELIEF ? (() => { const nx = Math.ceil(xb - xa) + 2, nz = Math.ceil(zb - za) + 2, H = new Float32Array(nx * nz).fill(NaN), n = (i, j) => { const k = j * nx + i; if (H[k] !== H[k]) { const x = xa + i, z = za + j; const f = fine(x, z); H[k] = relief(x, z, f.e) * (1 - f.wt); } return H[k]; };
     return Object.assign((x, z) => { const u = clamp(x - xa, 0, nx - 1.001), w = clamp(z - za, 0, nz - 1.001), i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j; return n(i, j) * (1 - a) * (1 - b) + n(i + 1, j) * a * (1 - b) + n(i, j + 1) * (1 - a) * b + n(i + 1, j + 1) * a * b; }, {T: {pas: 1, nx, nz, H}}); })() : null;
-  const solSec = (x, z) => { const g = large(x, z), e = g.e, y = g.y; if (e >= 26) return y; const f = fine(x, z).y + (RTR ? RTR(x, z) : 0); return e <= 16 ? f : lerp(f, y, lisse(16, 26, e)); };
+  const relief20 = col20 ? reliefCol20(large,fine,RTR) : null;
+  const solSec = col20 ? relief20.solSec : (x, z) => { const g = large(x, z), e = g.e, y = g.y; if (e >= 26) return y; const f = fine(x, z).y + (RTR ? RTR(x, z) : 0); return e <= 16 ? f : lerp(f, y, lisse(16, 26, e)); };
   /* (lot 2) le sol au bord de l'eau : un quai garde sa hauteur jusqu'au mur ; un talus descend jusque dans l'eau, sans jamais toucher à une voie (plate en travers). Dans l'eau : le prolongement de la berge (le tablier
      d'un pont est une voie : il garde sa hauteur) */
   const talDe = (k, u, s, b) => { let t = 0; for (let d = -6; d <= 6; d += 3) { const q = bergeEn(eaux[k], u, s + d); t += q && q.tal ? q.tal : clamp(2.2 * (b - W.y), 5, 24); } return t / 5; }, talusEn = b => { if (W.e > 26 || W.k < 0) return clamp(2.2 * (b - W.y), 5, 24); const t = talDe(W.k, W.u, W.s, b); if (W.k2 < 0 || W.e > RJ) return t; const c = .5 + .5 * lisse(0, RJ, W.e2 - bE[W.k]); return c < 1 ? lerp(talDe(W.k2, W.u2, W.s2, b), t, c) : t; };   // (lot 3) tal : la largeur d'un talus, qui passe en douceur de l'une à l'autre
@@ -325,6 +332,6 @@ const ZONE = (() => {
   const TRAMES = {large, fine, rtr: RTR}, trames = () => Object.fromEntries(Object.entries(TRAMES).filter(([, t]) => t).map(([k, t]) => [k, t.T])),
     reprendreTrames = o => { let n = 0; for (const [k, t] of Object.entries(TRAMES)) { const a = t && t.T, b = o && o[k]; if (!a || !b || a.pas !== b.pas || a.nx !== b.nx || a.nz !== b.nz) continue;
       for (const c of ["H", "E", "T"]) if (a[c] && b[c] && a[c].length === b[c].length) a[c].set(b[c]); n++; } return n; };
-  return {trames, reprendreTrames, talusEn: (x, z) => TALUS ? fine(x, z).wt : 0, emEn, velo: VEL, rame: RAME, RJ, rampeEn, plats, fosseEn, croisements, rampe, creux, RAMPE, zone: true, graine: z0.graine || 1, donnees: z0, voies, places, noeuds, RC, MARGE: MARGE_Z, xa, xb, za, zb, parvis, sol, bord, champs, place, ecart, proches, arrondi, surVoieZ, enVoie, distPlace, aires, aireEn, D, eaux, W, eauEn, enEau, quaiEn, bergeEn, bergesDe, surPont, PORTS};
+  return {creuxL:relief20 && relief20.creuxL,trames, reprendreTrames, talusEn: (x, z) => TALUS ? fine(x, z).wt : 0, emEn, velo: VEL, rame: RAME, RJ, rampeEn, plats, fosseEn, croisements, rampe, creux, RAMPE, zone: true, graine: z0.graine || 1, donnees: z0, voies, places, noeuds, RC, MARGE: MARGE_Z, xa, xb, za, zb, parvis, sol, bord, champs, place, ecart, proches, arrondi, surVoieZ, enVoie, distPlace, aires, aireEn, D, eaux, W, eauEn, enEau, quaiEn, bergeEn, bergesDe, surPont, PORTS};
 })();
 const SUR_PLAN = !!(NIVEAU.plan || NIVEAU.zone);   // la piste est posée sur une ville (plan.js ou zone.js) : ses longueurs sont exactes

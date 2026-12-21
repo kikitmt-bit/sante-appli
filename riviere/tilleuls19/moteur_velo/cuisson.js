@@ -61,7 +61,7 @@ ${VENT_VS} attribute vec4 aOmbre, aSoleil; uniform vec3 uBrume, uSolB, uLueurB; 
     vB = aBord;
   #endif
     vec4 w = modelMatrix * vec4(position, 1.); ${VENT_VS_MAIN} vec4 mv = viewMatrix * w; float f = smoothstep(uB0, uB1, -mv.z); vec3 b = brumeDir(w.xyz - cameraPosition);
-    ${MONDE_BD ? `vO = ${ETAL_CUIT}(aOmbre.rgb * uSombre); vS = ${ETAL_CUIT}(aSoleil.rgb * uSombre); vBr = ${ETAL_CUIT}(mix(b, vec3(dot(b, vec3(.3, .59, .11))) * vec3(.94, .98, 1.06), .6)); vF = f * f; vBr = mix(vBr, vec3(.32,.45,.48) * uSombre, .76); vXZ = w.xz;
+    ${MONDE_BD ? `vO = ${ETAL_CUIT}(aOmbre.rgb * uSombre); vS = ${ETAL_CUIT}(aSoleil.rgb * uSombre); vBr = ${col20Actif()?`mix(${ETAL_CUIT}(b),vec3(.675,.735,.825),.73)`:`${ETAL_CUIT}(mix(b, vec3(dot(b, vec3(.3, .59, .11))) * vec3(.94, .98, 1.06), .6))`}; vF = f * f; vBr = mix(vBr, vec3(.32,.45,.48) * uSombre, .76); vXZ = w.xz;
 #ifdef TILLEULS
 vAcces=aAcces;
 #endif
@@ -107,14 +107,20 @@ uniform sampler2D uChemins18; varying float vAcces;
       ${DA_CEL ? "sh = mix(sh, clamp((sh - .5) / max(fwidth(sh), 1e-3) + .5, 0., 1.), vP);   /* (cel) près de la caméra, l'ombre portée franche, son bord lissé sur un pixel (au loin, l'ombre au sommet reste douce : franche, elle suivait les grands triangles) */" : ""} }
     ${MONDE_BD ? "sh = step(.5, sh);   /* (?monde=bd) au soleil ou à l'ombre, jamais entre les deux, même au loin sur un grand triangle */" : ""}
     vec3 c = mix(vO, vS, sh);
-  #ifdef SOL
+${col20Actif()?` #ifdef SOL
+ if(vS.g>vS.b+.068&&vS.r<vS.g+.13)c=vS; c=mix(c,solAplats(c),.20);
+`:`  #ifdef SOL
     c = solAplats(c);
+`}
   #endif
   #ifdef TILLEULS
-   vec2 atlasUV=(vXZ-vec2(8.))/vec2(256.,128.);
+${col20Actif()?`   c*=texture2D(uChemins18,(vXZ+vec2(64.,384.))/512.).rgb*1.9921875;
+   c=mix(c,vec3(.56,.665,.76),.22*smoothstep(52.,228.,gl_FragCoord.w>0.?1./gl_FragCoord.w:0.));
+`:`   vec2 atlasUV=(vXZ-vec2(8.))/vec2(256.,128.);
    vec3 marque=texture2D(uChemins18,atlasUV).rgb*step(.99,vAcces);
    c=mix(c,vec3(.725,.605,.431),marque.r);
    c=mix(c,vec3(.67,.638,.561),marque.b); c*=mix(vec3(1.),vec3(.68,.75,.81),marque.g);
+`}
   #endif
   ${MONDE_BD ? `/* (10/12) plus de taches ni de versants calculés au pixel : le pré est peint par les règles de la feuille de style (zone_mailles.js, herbeBD) */
     c = mix(c, vBr, vF < ${g3(STB.seuils[1])} ? ${g3(STB.parts[0])} * smoothstep(${g3(STB.seuils[0])}, ${g3(STB.seuils[1])}, vF) : vF < ${g3(STB.seuils[2])} ? mix(${g3(STB.parts[0])}, ${g3(STB.parts[1])}, smoothstep(${g3(STB.seuils[1])}, ${g3(STB.seuils[2])}, vF)) : mix(${g3(STB.parts[1])}, ${g3(STB.parts[2])}, smoothstep(${g3(STB.seuils[2])}, 1., vF)));   /* (?monde=bd) la brume par paliers, sans marche : (10/12, Kiki, le petit col) une marche nette faisait sur une montagne un voile blanc qui avançait avec nous ; (10/12, Kiki : des bouts de route et de collines « apparaissaient ») le dernier, tout au fond, en fondu court : ce qui arrive de la brume s'y montre peu à peu au lieu de sauter */
@@ -150,6 +156,13 @@ function bdDerive(C, x, z) { if (!C.derive) return C.couleur; const m = C.derive
 const BD_SOL_PUYS = PARAMS.get("puys")==="1" && PARAMS.get("lisiere")!=="0";
 function bdPlat(t, ux, x, z) {
   const S = styleMonde();   /* (10/12) toutes les couleurs viennent de la feuille de style du pays (contenu/styles/) */
+  if(col20Actif()){
+  if(t>17.5&&t<18.5){if(ux>1.5)return [.369,.372,.356];return ux<.55?[.287,.305,.33]:[.325,.33,.352]} if (BD_SOL_PUYS) {
+    if(t>16.5&&t<17.5){
+ const a=S.pre.couleurs,c=a[Math.floor(a.length/2)],u=.22+.1*Math.sin(.28*x+.19*z)
+ return [lerp(c[0],.434,u),lerp(c[1],.518,u),lerp(c[2],.316,u)]
+}
+  }}
   if (BD_SOL_PUYS) {
     if(t>16.5&&t<17.5){const k=.014*Math.sin(x*.32+z*.13);return ux>.5?[.543+k,.525+k,.423+k]:[.60+k,.564+k,.475+k]}
     if(t>17.5&&t<18.5)return ux<.55?[.296,.314,.345]:[.323,.338,.365];
@@ -382,7 +395,7 @@ function cuireMaille(o) {
   if((sol||m===MAT_ZONE_PEINT)&&CUIT_U.uChemins18.value){
    if(!g.boundingBox)g.computeBoundingBox();
    const bb=g.boundingBox.clone().applyMatrix4(o.matrixWorld);
-   if(bb.min.x<264&&bb.max.x>8&&bb.min.z<136&&bb.max.z>8){
+   if(col20Actif() ? (bb.min.x<448&&bb.max.x>-64&&bb.min.z<128&&bb.max.z>-384) : (bb.min.x<264&&bb.max.x>8&&bb.min.z<136&&bb.max.z>8)){
     const tag=new Uint8Array(n);
     for(let i=0;i<n;i++){
      const t=T?T[i]:1;tag[i]=(Math.abs(t)<.5||Math.abs(t-9)<.5||Math.abs(t-18)<.5)?0:1;
@@ -401,11 +414,11 @@ function cuireMaille(o) {
 
 const COUREUR_CUIT = CUIT.actif && PARAMS.get("perso") !== "0" ? (() => {
   const K = CUIT, v3 = a => ({value: new THREE.Vector3(...a)}), cas = +(PARAMS.get("grain_t") || .03);
-  const U = Object.assign({}, CUIT_U, {uPR: v3(K.rebond.map(v => v * K.cielK * K.expo)), uPD: v3(K.ciel.map((v, c) => (v - K.rebond[c]) * K.cielK * K.expo)),
+  const U = Object.assign({}, CUIT_U, {uBainL:v3([1,1,1]),uPR: v3(K.rebond.map(v => v * K.cielK * K.expo)), uPD: v3(K.ciel.map((v, c) => (v - K.rebond[c]) * K.cielK * K.expo)),
     uPS: v3(K.soleil.map(v => v * K.soleilK * K.expo)), uSoleil: {value: SOLEIL}, uGr: {value: DETAIL}, uGrC: {value: PARAMS.has("grain_c") ? +PARAMS.get("grain_c") : DEUX_TONS ? 0 : .3}, uGrT: {value: 1 / (64 * cas)}});
   const VS = peau => `#include <common>
     ${peau ? "#include <skinning_pars_vertex>" : ""}
-    uniform vec3 uPR, uPD, uPS, uSoleil, uBrume, uSolB, uLueurB; uniform float uB0, uB1, uSombre, uLK; uniform sampler2D uOmbre; uniform vec4 uOm, uOg; uniform vec2 uOh, uOk;
+    uniform vec3 uBainL, uPR, uPD, uPS, uSoleil, uBrume, uSolB, uLueurB; uniform float uB0, uB1, uSombre, uLK; uniform sampler2D uOmbre; uniform vec4 uOm, uOg; uniform vec2 uOh, uOk;
     varying vec3 vC, vP; varying float vA, vK;${DEUX_TONS ? " varying vec3 vO; varying float vD;" : ""}${DA_CEL ? " attribute vec3 nLisse;" : ""}
     ${BRUME_DIR_GLSL}
     ${ETAL_GA_GLSL}
@@ -429,7 +442,7 @@ const COUREUR_CUIT = CUIT.actif && PARAMS.get("perso") !== "0" ? (() => {
       vec3 v = color * mix(vec3(1.), sT, .15), o = color * vec3(.66, .69, .84); vD = d * sh;
       float lv = dot(v, vec3(.3, .59, .11)); v += (1. - v) * vec3(.4, .4, .3) * lv * lv;   /* les couleurs claires (la peau) un peu plus lumineuses, comme la cible */
       vec3 b = brumeDir(w.xyz - cameraPosition); float f = smoothstep(uB0, uB1, z);
-      vC = mix(v * uSombre, b, f); vO = mix(o * uSombre, b, f);
+      vC = mix(v * uSombre*uBainL, b, f); vO = mix(o * uSombre*mix(vec3(1.),uBainL,.74), b, f);
       gl_Position = projectionMatrix * mv;` : DEUX_TONS ? `/* (9/12) la ligne claire : deux aplats par couleur, au soleil et à l'ombre, la limite décidée au pixel (vD) ; le ciel ne dégrade plus du haut vers le bas */
       vec3 v = color * (uPR + uPD * .72 + uPS * .5), o = color * (uPR * 1.15 + uPD * .72);
       v = mix(v, 1. - .22 * exp(-(v - .78) / .22), step(.78, v)); vD = d * sh;
