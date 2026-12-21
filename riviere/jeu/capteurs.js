@@ -323,11 +323,12 @@ function penteTrainer(s) {
   let g = m / 8 * 100 * BT.difficulte; if (g < 0) g *= .5;
   return Math.round(clamp(g, -8, 20) * 10) * 10;
 }
-/* Développement en mètres par tour. (21/12) En côte, 13 % entre deux rapports, comme une vraie cassette (avant : 18 à 25 %, un cran = trop dur ou
-   trop mou) ; de plus grands pas vers le haut, pour appuyer encore dans une descente à 65 km/h. */
-const RESISTANCE = "21/12";   // la version des sensations, écrite dans chaque rapport : la changer dès que jambesMaj ou les rapports changent
-const DEVELOPPEMENTS = [1.9, 2.15, 2.42, 2.73, 3.08, 3.47, 3.92, 4.45, 5.1, 5.9, 6.9, 8.15, 9.7, 11.7, 14.2];
-const BOITE = {n: DEVELOPPEMENTS.length, depart: 5, min: DEVELOPPEMENTS[0], max: DEVELOPPEMENTS[DEVELOPPEMENTS.length - 1]};
+/* Développement en mètres par tour. (22/12, Kiki : « de la moulinette en vitesse 1 ») 16 rapports : la 1re à 1,5 m (62 tr/min à 120 W dans 9 %, entre un
+   vélo de route et un VTT), puis ~14 % entre deux, comme une vraie cassette ; de plus grands pas vers le haut, pour appuyer encore dans une descente à
+   70 km/h. Pourquoi 16 et pas 30 : riviere/CAPTEUR.md, « Combien de rapports ». */
+const RESISTANCE = "22/12";   // la version des sensations, écrite dans chaque rapport : la changer dès que jambesMaj ou les rapports changent
+const DEVELOPPEMENTS = [1.5, 1.74, 2, 2.28, 2.59, 2.94, 3.34, 3.8, 4.34, 5, 5.8, 6.8, 8.05, 9.65, 11.7, 14.2];
+const BOITE = {n: DEVELOPPEMENTS.length, depart: 6, min: DEVELOPPEMENTS[0], max: DEVELOPPEMENTS[DEVELOPPEMENTS.length - 1]};
 const developpement = k => DEVELOPPEMENTS[k - 1];
 const JAMBES = {actif: false, engage: false, accroche: 0, vj: 0, pr: 0, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, gain: clamp(+lireReglage("riviere_velo_gain", 1) || 1, .3, 4),
   boitier: 75, lignes: [], tLigne: -1, envoye: null, pref: 120, elan: false, cad: 0, dev: 0, cadA: 0, cadB: 0, tSaut: 9, cor: 0};
@@ -427,8 +428,9 @@ function jambesMaj(dt, pente) {
   const inertie = clamp(2 * ecart + 2 * Math.max(0, ecart - 1.5) + 2 * Math.min(0, ecart), -.25 * route * bras, Math.max(.2 * route * bras, 30 - tenue * bras)) + tire * bras * clamp((v - 1.5) / 1.5, 0, 1);
   J.cor = acc < .1 ? 0 : J.cor + clamp(inertie - J.cor, -3 * dt, 3 * dt);
   /* Un appui propre à chaque rapport : le minimum à plat ; en descente, de quoi appuyer sur les grands (Kiki, 1/12 : « bombarder »), rien sur les petits.
-     En descente il reste là même si la roue file plus vite que tes jambes (avant, passer du 15e au 14e à 65 km/h le faisait disparaître). */
-  const descente = clamp(-pa / .035, 0, 1), appui = Math.max(9.4 + 1.3 * (dev - 1.9), 32 * clamp((dev - 4.7) / 9.5, 0, 1) * descente);
+     (22/12) Il suit la taille du rapport, comme sur un vrai vélo : un rapport de moins = la même part de force en moins (avant : 27 % pour 18 %).
+     En descente il reste là même si la roue file plus vite que tes jambes (avant, passer du dernier rapport au précédent à 65 km/h le faisait disparaître). */
+  const descente = clamp(-pa / .035, 0, 1), appui = Math.max(9.4 + 1.3 * (dev - 1.9), 32 * dev / BOITE.max * descente);
   const tenu = Math.max(acc, descente * lisse((vj / Math.max(v, .5) - .3) / .25));
   J.vise = Math.max(acc * (tenue * bras + J.cor), tenu * appui) * cad * 2 * Math.PI / 60;
   J.pc += (J.vise - J.pc) * (1 - Math.exp(-dt / (J.tSaut < .3 ? .08 : .25)));

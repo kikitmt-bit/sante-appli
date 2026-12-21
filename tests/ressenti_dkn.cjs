@@ -23,7 +23,7 @@ async function simuler() {
     OMBRE_U: {uOmbre: {value: {set() {}}}}, M: {d: 0, y: 0}, GABARIT: {}, construirePlanche() {}, poserCyclisteSprite() {}
   };
   const api = new Function(...Object.keys(monde), jeu + "\n" + sprite +
-    "\nreturn {CABLE, BT, JAMBES, COMMANDE_CABLE, brancherCable, fauxHomeTrainer, fauxCable, capteursMaj, pedalerSprite, rapportVelo, jambesMaj, appliquerChargeCable, forceRoute, developpement};")(...Object.values(monde));
+    "\nreturn {CABLE, BT, JAMBES, COMMANDE_CABLE, brancherCable, fauxHomeTrainer, fauxCable, capteursMaj, pedalerSprite, rapportVelo, jambesMaj, appliquerChargeCable, forceRoute, developpement, BOITE};")(...Object.values(monde));
   const {CABLE, BT, JAMBES, COMMANDE_CABLE: commande} = api;
   CABLE.voulu = true;
   api.brancherCable();
@@ -106,6 +106,14 @@ async function simuler() {
     BT.braquet = apres; BT.v = v; api.jambesMaj(.02, pente);
     assert.ok(visee() > .72 * juste(apres, v) && visee() < 1.3 * juste(apres, v), avant + " → " + apres + " : " + visee() + " au lieu de " + juste(apres, v));
   }
+  // en descente, un rapport de moins enlève la même part de force que de développement (22/12), jamais un trou
+  pente = -.1;
+  for (const n of [api.BOITE.n, api.BOITE.n - 1]) {
+    const force = k => { BT.cadence = 78; BT.braquet = k; BT.v = 18; for (let i = 0; i < 200; i++) api.jambesMaj(.02, pente); return visee(); };
+    const a = force(n), b = force(n - 1), r = api.developpement(n - 1) / api.developpement(n);
+    assert.ok(Math.abs(b / a - r) < .06, "descente, rapport " + n + " : " + a + " puis " + b);
+  }
+  pente = .07;
   // repartir à l'arrêt dans une côte à 7 % : jamais bien plus que la pente elle-même, pendant tout le départ
   for (const k of [2, 4]) {
     BT.cadence = 0; BT.braquet = k; BT.v = 0; for (let i = 0; i < 100; i++) api.jambesMaj(.02, pente);

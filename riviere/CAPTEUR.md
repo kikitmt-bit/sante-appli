@@ -234,13 +234,13 @@ Cause principale : dès qu'on passait un rapport plus facile, les jambes demanda
 presque rien (niveau 32 → 7 en 1 s en pleine côte), puis revenait par marches de 4 crans : 2 à 3 s de vide, puis ça retapait. Désormais (`jambesMaj`
 de `jeu/capteurs.js`, `appliquerChargeCable` de `jeu/cable.js`) :
 - **la chaîne reste tendue** tant que jambes ÷ roue > 0,77 (deux rapports d'un coup), roue libre à 0,52, en douceur entre les deux ;
-- **15 rapports à 13 % d'écart en côte** (1,9 à 4,45 m par tour ; avant 18 à 25 %), plus espacés ensuite, 14,2 m au plus ; départ sur le 5e ;
+- **16 rapports** (22/12 ; 15 le 21/12) : 1,5 m par tour en 1re, ~14 % d'écart jusqu'au 9e (avant 18 à 25 %), plus espacés ensuite, 14,2 m au plus ; départ sur le 6e ;
 - **ce que le jeu sait passe tout de suite** (pente, rapport : `tenue`) ; **ce qu'il corrige d'après les jambes passe en douceur** (`J.cor`, 3 Nm par
   seconde au plus) : l'inertie des 85 kg (2 à 4 Nm par rad/s d'écart entre jambes et roue) et la part des watts qui accélère le vélo (`tire`) ;
 - **la cadence attendue** (`J.cad`, 1,5 s après un changement) : la mesure n'arrive qu'une fois par seconde ; sans elle le frein se corrige après coup ;
 - **l'élan** : lancé dans une côte, on garde son effort et la pente prend sa force entre 25 et 13 km/h, sans marche (avant : d'un coup à 18 km/h) ;
 - **le bon cran au premier ordre** (plus de limite +4 / −8 crans) ; toujours 500 ms entre deux ordres, le rythme que le boîtier accepte ;
-- descente : un appui qui grandit avec le rapport (jusqu'à 32 Nm au 15e, comme avant), gardé en passant du 15e au 14e ; roue libre sur les petits ;
+- descente : un appui qui grandit avec le rapport (32 Nm au dernier, puis à proportion du développement depuis le 22/12), gardé en passant au précédent ; roue libre sur les petits ;
 - repartir à l'arrêt dans une côte : 31 Nm au plus sur les petits rapports, puis la pente.
 
 Mesuré par `node tests/ressenti_col.cjs` (petit col, vrai code, faux DKN, 9 cyclistes inventés ; référence = un vrai vélo avec son inertie) :
@@ -249,11 +249,26 @@ Mesuré par `node tests/ressenti_col.cjs` (petit col, vrai code, faux DKN, 9 cyc
 |---|---|---|---|
 | avant le 21/12 | 5,9 % du temps | 3,8 % | 4 sur 370 |
 | 21/12, 1er jet | 1,7 % | 0,3 % | 1 sur 329 |
-| maintenant | 0,14 % (~0,3 s par montée) | 0,12 % | 0 sur 317 |
+| 21/12, 2e jet | 0,14 % (~0,3 s par montée) | 0,12 % | 0 sur 317 |
+| 22/12, 16 rapports | 0,21 % | 0,15 % | 0 sur 310 |
 
 Le 0 exact n'est pas atteignable avec ce vélo : cadence une fois par seconde, frein qui met ~0,5 s à changer, 32 crans, ~40 Nm au plus (sur un rapport trop
 dur, une côte à 8 % ne durcit plus). Plus nerveux = moins d'erreur mais des secousses ; ne pas monter les gains sans relancer ce test. Avec un frein trois
 fois plus lent que supposé, on reste meilleur que le 1er jet sur la résistance fausse. Le Tacx n'est pas touché (`tacx.js`). **Pas encore essayé en roulant.**
+
+**Combien de rapports (22/12, Kiki : « de la moulinette en vitesse 1 »).** Un rapport n'est pas un cran du frein : le jeu calcule le cran (1 à 32) d'après le
+rapport, la pente et la vitesse. Petit col simulé, cyclistes qui cherchent leur cadence, % du temps à plus de 8 tr/min d'elle :
+
+| | en forme (150-250 W) | fatigué (95-125 W) | appuis par tour |
+|---|---|---|---|
+| 12 rapports, 1,9 à 14,2 m | 18 % | pas essayé | 41 |
+| 15 rapports, 1,9 à 14,2 m (21/12) | 14 % | 63 % | 40 |
+| 16 rapports, 1,5 à 14,2 m | 13 % | 30 % | 40 |
+| 30 rapports, 1,9 à 14,2 m | 14 % | pas essayé | 63 |
+
+Au-delà de 16 on n'y gagne rien : à 30, un rapport ne vaut plus que 0,9 cran sur le plat, certains appuis ne changeraient rien. Une 1re à 1,35 m demanderait
+un 17e rapport et n'aide qu'en dessous de ~120 W. Les changements de rapport des sorties d'avant le 21/12 ne prouvent rien : les trois quarts suivaient un
+bug de résistance.
 
 **Relire les vraies sorties** : `python riviere/outils/sorties.py [combien] [--detail]` lit les rapports du dépôt privé (rien n'est écrit ici) et compte les
 secondes fausses et les secousses, avec l'endroit et les ⚑. Depuis le 21/12 chaque ligne porte aussi le mètre, le rapport en mètres par tour, la cadence

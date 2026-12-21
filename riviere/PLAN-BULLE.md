@@ -148,7 +148,7 @@ crêtes) → **7** (cols, ponts, tunnels : le pont du fanion d'abord) → **10b*
 
 ## Coordination avec Codex (rubrique permanente)
 
-**⚠️ 21/12 (Claude, pour Codex) : la résistance est refaite** (`jambesMaj` et `DEVELOPPEMENTS` de `jeu/capteurs.js`, `appliquerChargeCable` et le ventilateur
+**22/12 : 16 rapports** (1re à 1,5 m, la moulinette ; `riviere/CAPTEUR.md`, « Combien de rapports »). **⚠️ 21/12 (Claude, pour Codex) : la résistance est refaite** (`jambesMaj` et `DEVELOPPEMENTS` de `jeu/capteurs.js`, `appliquerChargeCable` et le ventilateur
 de `jeu/cable.js` ; `riviere/CAPTEUR.md`, « La résistance refaite »). Rien dans le graphisme. Repartir du dernier commit de la branche ; à garder ;
 contrôles : `node tests/ressenti_dkn.cjs`, `node tests/ressenti_col.cjs` (refuse tout recul), `node tests/ventilateur.cjs`. Précision de Kiki : **le petit col est le seul circuit suivi**, « Les huit paysages »
 est abandonné.
