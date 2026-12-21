@@ -115,8 +115,8 @@ async function appliquerChargeCable(watts, cadence) {
   // Inverse de la table du DKN utilisée pour les watts estimés.
   const coefficient = cadence > 15 ? watts / Math.pow(cadence, 1.75) : 0;
   const demande = clamp(1 + (coefficient - tableNiveau(1)) / (tableNiveau(2) - tableNiveau(1)), 1, 32);
-  // Petite hystérésis entre crans. Une montée en charge est graduelle ; rétrograder soulage immédiatement.
-  const niveau = Math.abs(demande - c.niveau) < .65 ? c.niveau : clamp(Math.round(demande), cadence > 15 ? Math.max(1, c.niveau - 8) : 1, c.niveau + 4);
+  // Petite hystérésis entre crans. (21/12) Plus de limite de crans par ordre (+4, −8) : la douceur vient de JAMBES.pc, et le bon cran arrive au premier ordre.
+  const niveau = Math.abs(demande - c.niveau) < .65 ? c.niveau : Math.round(demande);
   if (!Number.isFinite(niveau) || c.enCours || ici < c.prochain) return;
   // Le service revient au cran 1 après 4,5 s de silence. Garder sa veille active sans
   // consommer chaque créneau de commande pour renvoyer un cran déjà accepté.
@@ -154,10 +154,10 @@ setInterval(async () => {
 
 /* (19/12, Kiki : « la sensation la plus réaliste possible au niveau du vent ») le ventilateur Xiaomi souffle comme l'air de la course. Le programme
    du câble (velo-ecran/app/src/main/jni/vent.h) lui parle ; ici on ne dit que la force. Règle de Kiki (ventilateur à 30-40 cm de sa tête : très
-   différent entre côte, plat et descente, sans être pénible) : 1 km/h = 1 %, tout simplement, pour qu'il sache quel réglage il ressent et dise quoi changer. 1 % à l'arrêt en course (pas de bip marche / arrêt), éteint en pause,
+   différent entre côte, plat et descente, sans être pénible) : 1 km/h = 1,5 % (21/12 ; 1 % au début, « un peu faible »), donc à fond dès 67 km/h. 1 % à l'arrêt en course (pas de bip marche / arrêt), éteint en pause,
    au menu et à la fin ; le programme l'éteint aussi après 6 s de silence. ?vent=0 : jamais. Seulement sur l'écran du vélo. */
 const VENT = {voulu: PARAMS.get("vent") !== "0", dit: 0, t: -Infinity, enCours: false, refus: 0, prochain: 0};
-const forceVent = v => clamp(Math.round(v * 3.6), 1, 100);
+const forceVent = v => clamp(Math.round(v * 3.6 * 1.5), 1, 100);
 async function ventMaj() {
   const ici = performance.now();
   if (!VENT.voulu || !CABLE.voulu || CABLE.faux || VENT.enCours || ici < VENT.prochain) return;
@@ -169,9 +169,9 @@ async function ventMaj() {
     const r = await fetch("http://127.0.0.1:8781/vent/" + f, {method: "POST", signal: controle.signal});
     if (r.status !== 204) throw Error("HTTP " + r.status);
     VENT.dit = f; VENT.t = performance.now(); VENT.refus = 0;
-  } catch (e) {   // pas de ventilateur, ou un ancien programme du câble : on réessaie de moins en moins
+  } catch (e) {   // pas de ventilateur, ou un ancien programme du câble : on réessaie de moins en moins, au moins toutes les 10 s
     if (++VENT.refus === 1) noteBT("ventilateur : " + e);
-    VENT.prochain = performance.now() + Math.min(60000, 1000 * 2 ** VENT.refus);
+    VENT.prochain = performance.now() + Math.min(10000, 1000 * 2 ** VENT.refus);
   } finally { clearTimeout(delai); VENT.enCours = false; }
 }
 setInterval(ventMaj, 500);

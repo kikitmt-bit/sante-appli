@@ -23,7 +23,7 @@ async function simuler() {
     OMBRE_U: {uOmbre: {value: {set() {}}}}, M: {d: 0, y: 0}, GABARIT: {}, construirePlanche() {}, poserCyclisteSprite() {}
   };
   const api = new Function(...Object.keys(monde), jeu + "\n" + sprite +
-    "\nreturn {CABLE, BT, JAMBES, COMMANDE_CABLE, brancherCable, fauxHomeTrainer, fauxCable, capteursMaj, pedalerSprite, rapportVelo, jambesMaj, appliquerChargeCable};")(...Object.values(monde));
+    "\nreturn {CABLE, BT, JAMBES, COMMANDE_CABLE, brancherCable, fauxHomeTrainer, fauxCable, capteursMaj, pedalerSprite, rapportVelo, jambesMaj, appliquerChargeCable, forceRoute, developpement};")(...Object.values(monde));
   const {CABLE, BT, JAMBES, COMMANDE_CABLE: commande} = api;
   CABLE.voulu = true;
   api.brancherCable();
@@ -93,9 +93,24 @@ async function simuler() {
     for (const k of [13, 14, 15]) niveaux.push(await stabiliser(k, v));
     assert.ok(niveaux[0] < niveaux[1] && niveaux[1] < niveaux[2], niveaux.join(" / "));
   }
-  pente = .06;
-  await stabiliser(10, 5);
-  await stabiliser(6, 5);
-  for (let i = 1; i < ordres.length; i++) assert.ok(ordres[i][1] - ordres[i - 1][1] <= 4);
+  // (21/12) en côte, la résistance suit le rapport tout de suite et ne disparaît jamais : c'était le trou de 3 s à chaque rapport plus facile
+  pente = .07;
+  const juste = (k, v) => api.forceRoute(v, pente) * api.developpement(k) / 6.283;   // Nm aux pédales sur un vrai vélo
+  const visee = () => JAMBES.vise / (BT.cadence * 6.283 / 60);
+  JAMBES.pref = 350;
+  for (const [avant, apres] of [[6, 5], [5, 3], [4, 5]]) {
+    BT.cadence = 65;
+    const v = 65 * api.developpement(avant) / 60;
+    await stabiliser(avant, v);
+    assert.ok(Math.abs(visee() / juste(avant, v) - 1) < .05, "rapport " + avant + " : " + visee());
+    BT.braquet = apres; BT.v = v; api.jambesMaj(.02, pente);
+    assert.ok(visee() > .72 * juste(apres, v) && visee() < 1.3 * juste(apres, v), avant + " → " + apres + " : " + visee() + " au lieu de " + juste(apres, v));
+  }
+  // repartir à l'arrêt dans une côte à 7 % : guère plus que la pente elle-même
+  BT.cadence = 60; BT.braquet = 2; BT.v = .3; api.jambesMaj(.02, pente);
+  assert.ok(visee() < 1.25 * juste(2, .3), "départ en côte : " + visee());
+  // jambes bien plus lentes que la roue : vraie roue libre
+  BT.braquet = 2; BT.v = 9; api.jambesMaj(.02, pente);
+  assert.equal(JAMBES.vise, 0);
 }
 simuler().catch(e => { console.error(e); process.exitCode = 1; });

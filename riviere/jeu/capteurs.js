@@ -323,9 +323,10 @@ function penteTrainer(s) {
   let g = m / 8 * 100 * BT.difficulte; if (g < 0) g *= .5;
   return Math.round(clamp(g, -8, 20) * 10) * 10;
 }
-/* Développement en mètres par tour : grands écarts aux extrémités, rapports rapprochés en croisière. */
-const DEVELOPPEMENTS = [1.73, 2.17, 2.65, 3.18, 3.75, 4.38, 5.08, 5.88, 6.8, 7.9, 9.35, 11.3, 13.8, 16, 18.5];
-const BOITE = {n: DEVELOPPEMENTS.length, depart: 4, min: DEVELOPPEMENTS[0], max: DEVELOPPEMENTS[DEVELOPPEMENTS.length - 1]};
+/* Développement en mètres par tour. (21/12) En côte, 13 % entre deux rapports, comme une vraie cassette (avant : 18 à 25 %, un cran = trop dur ou
+   trop mou) ; de plus grands pas vers le haut, pour appuyer encore dans une descente à 65 km/h. */
+const DEVELOPPEMENTS = [1.9, 2.15, 2.42, 2.73, 3.08, 3.47, 3.92, 4.45, 5.1, 5.9, 6.9, 8.15, 9.7, 11.7, 14.2];
+const BOITE = {n: DEVELOPPEMENTS.length, depart: 5, min: DEVELOPPEMENTS[0], max: DEVELOPPEMENTS[DEVELOPPEMENTS.length - 1]};
 const developpement = k => DEVELOPPEMENTS[k - 1];
 const JAMBES = {actif: false, engage: false, accroche: 0, saut: false, vj: 0, pr: 0, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, gain: clamp(+lireReglage("riviere_velo_gain", 1) || 1, .3, 4),
   boitier: 75, lignes: [], tLigne: -1, envoye: null, pref: 120, elan: false};
@@ -391,8 +392,11 @@ function jambesMaj(dt, pente) {
     J.pw += (BT.puissance - J.pw) * clamp(dt / .7, 0, 1);
   }
   J.tPed = cad > 15 ? J.tPed + dt : 0;
-  const bande = Math.max(.12, .035 * v);
-  const acc = J.accroche = cad > 15 ? clamp((vj - v + bande) / bande, 0, 1) : 0;
+  /* (21/12, Kiki : « des fois trop dur, des fois trop mou, la transition se fait mal ») LA CHAÎNE. r = la vitesse que tes jambes demandent ÷ celle de
+     la roue. Avant, dès que r passait sous 1 (chaque fois qu'on rétrograde), la résistance tombait à zéro : 3 s dans le vide, en pleine côte.
+     Désormais elle reste tendue jusqu'à r = 0,77 (deux rapports d'un coup), puis se relâche en douceur : la roue libre à 0,52. */
+  const lisse = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const acc = J.accroche = cad > 15 ? lisse((vj / Math.max(v, .5) - .52) / .25) : 0;
   J.engage = acc > .5;
   // Certains appareils pilotés donnent seulement cadence et vitesse. En attendant des watts,
   // estimer la puissance de la charge courante ; la roue libre coupe aussi cette estimation.
@@ -401,28 +405,23 @@ function jambesMaj(dt, pente) {
   BT.v = S.lance || cad > 15 ? physiqueVelo(v, puissance * acc, pente, dt, abri) : 0;
 
   const pa = J.pa = penteRessentie(S.s + (S.vd || 0) * delaiResistance());
-  const prise = cad > 15 ? clamp((vj - .94 * v) / Math.max(.12, .06 * v), 0, 1) : 0;
-  const relance = clamp((vj - v) / Math.max(2, v), 0, 1);
   const route = Math.max(0, forceRoute(v, pa, abri));
-  // Quand l'élan porte le cycliste, une relance progressive évite le mur en sortie de descente.
   if (acc > .9 && BT.wattsVus && J.tPed > 5 && BT.puissance > 0)
     J.pref += (clamp(BT.puissance, 80, 350) - J.pref) * clamp(dt / 30, 0, 1);
-  const chargeRoute = route * vj;
-  J.elan = v > 5 && forceRoute(v, pa, abri) * v > J.pref;
-  const charge = J.elan ? Math.min(chargeRoute, J.pref) + Math.max(0, chargeRoute - J.pref) * clamp(relance / .18, 0, 1) : chargeRoute;
-  // En descente, couple d'appui réservé aux longs braquets ; il disparaît en roue libre.
-  const descente = clamp(-pa / .035, 0, 1);
-  const couple = (BT.braquet > 13 ? 24 + 4.5 * (BT.braquet - 13) : 24 * clamp((dev - 7) / 6.8, 0, 1)) * descente;
-  // Les frottements du DKN au niveau 1 dépassent souvent la puissance de route à petite vitesse.
-  // Donner un appui distinct aux rapports intermédiaires quand la chaîne reprend.
-  const coupleBase = 10.1 + 1.05 * (BT.braquet - 1);
-  const vise = prise * Math.max(charge + 18 * relance * vj, Math.max(coupleBase, couple) * cad * 2 * Math.PI / 60);
-  // En descente, réserver les derniers crans aux deux grands rapports quand la charge sature.
-  const reserve = BT.braquet < 14 ? 4 : BT.braquet === 14 ? 2 : 0;
-  const plafond = tableNiveau(32 - reserve) * Math.pow(cad, 1.75);
-  J.vise = veloParCable() && reserve > 0 ? vise - descente * Math.max(0, vise - plafond) : vise;
+  /* L'élan : lancé dans une côte (plus de 25 km/h), la vitesse te porte et tu gardes ton effort ; la pente prend toute sa force à mesure que tu ralentis,
+     sans marche (avant : tout d'un coup sous 18 km/h). */
+  const plein = 1.15 * J.pref / Math.max(v, 1), lance = route > plein ? lisse((v - 3.5) / 3.5) : 0;
+  J.elan = lance > .3;
+  const tenue = route + (plein - route) * lance;
+  /* L'inertie : tes jambes tirent les 85 kg du vélo. Plus vite que la roue : ça durcit (une relance, un rapport plus dur) ; moins vite (tu viens de
+     rétrograder) : ça mollit un peu, le temps de remonter en cadence. 2 Nm aux pédales par rad/s d'écart, pas plus : la cadence n'arrive qu'une fois
+     par seconde, et plus fort la résistance se met à osciller (mesuré sur le petit col simulé). Presque rien à l'arrêt : repartir dans une côte reste possible. */
+  const inertie = clamp(2 * 39.5 / (dev * dev) * (vj - v), -.25 * route, .45 * route * clamp((v - 1) / 3, 0, 1) + 10);
+  // Un appui propre à chaque rapport : le minimum à plat ; en descente, de quoi appuyer sur les grands (Kiki, 1/12 : « bombarder »), rien sur les petits.
+  const descente = clamp(-pa / .035, 0, 1), appui = Math.max(9.4 + 1.3 * (dev - 1.9), 32 * clamp((dev - 4.7) / 9.5, 0, 1) * descente);
+  J.vise = acc * Math.max((tenue + inertie) * vj, appui * cad * 2 * Math.PI / 60);
   J.saut = false;
-  J.pc += (J.vise - J.pc) * (1 - Math.exp(-dt / (J.vise > J.pc ? .65 : .22)));
+  J.pc += (J.vise - J.pc) * (1 - Math.exp(-dt / .25));
   J.pcL += (J.pc - J.pcL) * clamp(dt / 4, 0, 1); J.cadL += (cad - J.cadL) * clamp(dt / 4, 0, 1);
   const stable = Math.abs(J.pc - J.pcL) < .15 * J.pc && Math.abs(cad - J.cadL) < 8 && Math.abs(vj - v) < .1 * v + .3;   // n'apprendre que sur un effort régulier
   if (acc > .9 && stable && BT.wattsVus && J.tPed > 5 && J.pc > 40) {

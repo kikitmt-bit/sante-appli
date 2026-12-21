@@ -148,6 +148,11 @@ crêtes) → **7** (cols, ponts, tunnels : le pont du fanion d'abord) → **10b*
 
 ## Coordination avec Codex (rubrique permanente)
 
+**⚠️ 21/12 (Claude, pour Codex) : la résistance est refaite** (`jambesMaj` et `DEVELOPPEMENTS` de `jeu/capteurs.js`, `appliquerChargeCable` et le ventilateur
+de `jeu/cable.js` ; `riviere/CAPTEUR.md`, « La résistance refaite »). Rien dans le graphisme. Repartir du dernier commit de la branche ; à garder ;
+contrôles : `node tests/ressenti_dkn.cjs`, `node tests/ventilateur.cjs`. Précision de Kiki : **le petit col est le seul circuit suivi**, « Les huit paysages »
+est abandonné.
+
 **⚠️ 19/12 après-midi (Claude, pour Codex) : repartir du dernier commit de la branche, qui suit ta 19R.2 (0fea1ff, intacte).** Deux corrections demandées
 par Kiki : le cœur (`coeurDuVelo` de `jeu/montre.js`, appelée par `jeu/cable.js` et `jeu/capteurs.js` : dès que la montre a donné le cœur, celui du vélo
 est ignoré ; avant, l'écran sautait de 140 à 50) et la phrase du départ (`hPretGeste` d'`index.html`, `jeu/seance.js` : « coup de pédale » à vélo).
@@ -318,3 +323,4 @@ dernière mesure sur le vélo : 29,1 images/s à 30, 3,0-3,1 % d'images en retar
 - 19/12 (Kiki) : **le ventilateur souffle selon la vitesse** (`VENT`, `ventMaj` de `jeu/cable.js`, `?vent=0` pour l'éteindre ; mode d'emploi :
   `velo-ecran/ADB.md` sur `main`, « Le ventilateur »). Seulement sur l'écran du vélo ; rien dans le rendu ni dans la boucle d'image. Essai :
   `node tests/ventilateur.cjs`. Commande essayée sur le vrai ventilateur depuis l'écran du vélo ; pas encore en roulant.
+- 21/12 (Kiki) : 1 km/h = **1,5 %** (à fond dès 67 km/h) ; il ne démarrait pas toujours : cause et correction dans `velo-ecran/ADB.md` sur `main`.

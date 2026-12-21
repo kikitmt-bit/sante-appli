@@ -229,6 +229,21 @@ et « Remettre BQ Cast d'origine ». Reste à installer Moonlight sur le vélo e
 Plan B si le câble reste fermé : jouer en Bluetooth FTMS (page FTMS d'iConsole+, la pente marche), l'écran du PC affiché sur le vélo
 (Moonlight / Sunshine, lanceur `velo-ecran/cast` sous l'icône télé de la page FTMS), vitesses à l'écran du jeu.
 
+## La résistance refaite (21/12, Kiki : « des fois trop dur, des fois trop mou, des fois la transition se faisait mal » ; prime sur la suite)
+Cause principale : dès qu'on passait un rapport plus facile, les jambes demandaient un peu moins vite que la roue et la résistance tombait à
+presque rien (niveau 32 → 7 en 1 s en pleine côte), puis revenait par marches de 4 crans : 2 à 3 s de vide, puis ça retapait. Désormais (`jambesMaj`
+de `jeu/capteurs.js`, `appliquerChargeCable` de `jeu/cable.js`) :
+- **la chaîne reste tendue** tant que jambes ÷ roue > 0,77 (deux rapports d'un coup), roue libre à 0,52, en douceur entre les deux ;
+- **15 rapports à 13 % d'écart en côte** (1,9 à 4,45 m par tour ; avant 18 à 25 %), plus espacés ensuite, 14,2 m au plus ; départ sur le 5e ;
+- **l'inertie** : 2 Nm aux pédales par rad/s d'écart entre jambes et roue. Ne pas monter : la cadence arrive une fois par seconde, au-delà de ~3 ça oscille ; presque rien à l'arrêt, pour repartir dans une côte ;
+- **l'élan** : lancé dans une côte, on garde son effort et la pente prend sa force entre 25 et 13 km/h, sans marche (avant : d'un coup à 18 km/h) ;
+- **le bon cran au premier ordre** (plus de limite +4 / −8 crans), douceur = 0,25 s de lissage ;
+- descente : un appui qui grandit avec le rapport (jusqu'à 32 Nm au 15e, comme avant), roue libre sur les petits.
+Mesuré en simulation (vrai code, faux DKN, petit col, 230 W, cycliste inventé) : résistance fausse de plus de 25 % en côte 10 → 1 % du temps, à-coups de
+5 crans et plus 18 → 0 à 6 %, cadence qui saute de 3,6 → ~2 tr/min ; stable avec un pédalier 2 fois plus léger ou plus lourd. Limite de l'appareil : le
+frein plafonne à ~40 Nm ; sur un rapport trop dur, une côte à 8 % ne durcit plus. Le Tacx n'est pas touché (`tacx.js`). Contrôle :
+`node tests/ressenti_dkn.cjs`. **Pas encore essayé en roulant.**
+
 ## Les vitesses (30/11 ; essais de Kiki le matin et à midi, refait deux fois)
 Pourquoi : le DKN transforme la pente reçue en résistance comme s'il roulait toujours sur un gros braquet (sa vitesse = la seule cadence) ;
 une côte à 4-5 % demandait ~300 W. Ce que fait le jeu (`jeu/capteurs.js`, « LA BOÎTE DE VITESSES », `jambesMaj`) :
