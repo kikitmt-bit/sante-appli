@@ -255,6 +255,11 @@ Le 0 exact n'est pas atteignable avec ce vélo : cadence une fois par seconde, f
 dur, une côte à 8 % ne durcit plus). Plus nerveux = moins d'erreur mais des secousses ; ne pas monter les gains sans relancer ce test. Avec un frein trois
 fois plus lent que supposé, on reste meilleur que le 1er jet sur la résistance fausse. Le Tacx n'est pas touché (`tacx.js`). **Pas encore essayé en roulant.**
 
+**Relire les vraies sorties** : `python riviere/outils/sorties.py [combien] [--detail]` lit les rapports du dépôt privé (rien n'est écrit ici) et compte les
+secondes fausses et les secousses, avec l'endroit et les ⚑. Depuis le 21/12 chaque ligne porte aussi le mètre, le rapport en mètres par tour, la cadence
+attendue, la correction, le ventilateur et le ⚑ ; l'en-tête dit la version (`RESISTANCE` de `capteurs.js`, **à changer à chaque réglage des sensations**,
+pour comparer avant / après) ; une sortie quittée sans « Fin » part au lancement suivant. Une nouvelle colonne s'ajoute toujours à la fin.
+
 ## Les vitesses (30/11 ; essais de Kiki le matin et à midi, refait deux fois)
 Pourquoi : le DKN transforme la pente reçue en résistance comme s'il roulait toujours sur un gros braquet (sa vitesse = la seule cadence) ;
 une côte à 4-5 % demandait ~300 W. Ce que fait le jeu (`jeu/capteurs.js`, « LA BOÎTE DE VITESSES », `jambesMaj`) :

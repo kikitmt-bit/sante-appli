@@ -74,7 +74,7 @@ async function simuler() {
   const rapport = api.rapportVelo();
   assert.ok(rapport.includes("arrêt : D1 → animation 12 ms"));
   assert.ok(rapport.includes("reprise : D1 → animation 12 ms"));
-  assert.equal(JAMBES.lignes.at(-1).split(";").at(-2), "17");
+  assert.equal(JAMBES.lignes.at(-1).split(";")[30], "17");   // dernier_cran_D2
 
   async function stabiliser(k, v) {
     BT.braquet = k;

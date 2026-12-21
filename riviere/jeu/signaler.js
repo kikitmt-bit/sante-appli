@@ -12,6 +12,7 @@ function signaler() {
     heure: lireReglage("riviere_heure", null), meteo: lireReglage("riviere_meteo", null), effets: EFFETS_NOMS.filter(k => EFFETS[k]), reel: REEL_NOMS.filter(k => REEL[k]), ecran: innerWidth + "x" + innerHeight, image: signalerImage()};
   if (NIVEAU.perso || NIVEAU.brouillon || NIVEAU.jour) o.circuit = NIVEAU;   // un circuit fait sur cette machine, ou celui du jour : il n'est pas dans le dépôt, il part avec
   const liste = lireReglage(SIGNAL.cle, []), l = (Array.isArray(liste) ? liste : []).concat(o).slice(-SIGNAL.max);
+  JAMBES.drapeau = true;   // (21/12) le même instant est marqué dans le rapport du vélo
   const ok = ecrireReglage(SIGNAL.cle, l) || ecrireReglage(SIGNAL.cle, l.map(q => Object.assign({}, q, {image: null})));   // plus de place sur la machine : l'endroit seul, sans les images
   annoncer(ok ? "⚑ NOTÉ, MERCI !" : "⚑ PAS GARDÉ (PLUS DE PLACE)");
   try { const b = window.parent !== window && window.parent.document.querySelector(".st-key-signalements button"); if (b) b.click(); } catch (e) {}

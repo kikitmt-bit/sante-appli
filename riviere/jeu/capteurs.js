@@ -325,6 +325,7 @@ function penteTrainer(s) {
 }
 /* Développement en mètres par tour. (21/12) En côte, 13 % entre deux rapports, comme une vraie cassette (avant : 18 à 25 %, un cran = trop dur ou
    trop mou) ; de plus grands pas vers le haut, pour appuyer encore dans une descente à 65 km/h. */
+const RESISTANCE = "21/12";   // la version des sensations, écrite dans chaque rapport : la changer dès que jambesMaj ou les rapports changent
 const DEVELOPPEMENTS = [1.9, 2.15, 2.42, 2.73, 3.08, 3.47, 3.92, 4.45, 5.1, 5.9, 6.9, 8.15, 9.7, 11.7, 14.2];
 const BOITE = {n: DEVELOPPEMENTS.length, depart: 5, min: DEVELOPPEMENTS[0], max: DEVELOPPEMENTS[DEVELOPPEMENTS.length - 1]};
 const developpement = k => DEVELOPPEMENTS[k - 1];
@@ -451,7 +452,10 @@ function journalJambes(pente, p) {
     BT.pente === null ? "" : d(BT.pente / 100), d(p), Math.round(J.gain * 100) / 100, J.engage ? 1 : 0, Math.round(J.accroche * 100) / 100, d((BT.vitesse || 0) * 3.6),
     BT.figee ? 1 : 0, BT.nRep || 0, BT.distance === null ? "" : BT.distance, (BT.brutVelo || "").replace(/ /g, ""), d((J.pa || 0) * 100), r(J.pref), J.elan ? 1 : 0,
     // (1/12, étape 2) le câble à côté du Bluetooth : ses tours de pédale, sa cadence, arrêté ou non, l'âge de sa dernière trame (vide hors de l'écran du vélo)
-    CABLE.tours === null ? "" : CABLE.tours, CABLE.tours === null ? "" : CABLE.cad, CABLE.tours === null ? "" : (CABLE.arret ? 1 : 0), CABLE.vu ? d((performance.now() - CABLE.vu) / 1000) : "", r(J.vise), c?.demande, c?.accepte, c?.confirme, c?.tConfirme != null ? r(performance.now() - c.tConfirme) : ""].join(";"));
+    CABLE.tours === null ? "" : CABLE.tours, CABLE.tours === null ? "" : CABLE.cad, CABLE.tours === null ? "" : (CABLE.arret ? 1 : 0), CABLE.vu ? d((performance.now() - CABLE.vu) / 1000) : "", r(J.vise), c?.demande, c?.accepte, c?.confirme, c?.tConfirme != null ? r(performance.now() - c.tConfirme) : "",
+    // (21/12) pour rejouer la sortie au banc (riviere/outils/sorties.py) : l'endroit, le rapport en mètres par tour, la cadence attendue, la correction en Nm, le ventilateur, un ⚑
+    Math.round(S.s), J.dev, r(J.cad), d(J.cor), VENT.dit, J.drapeau ? 1 : 0].join(";"));
+  J.drapeau = false;
   { const st = J.st || (J.st = {vit: {}, eSom: 0, eN: 0, nMin: Infinity, nMax: -Infinity, rl: 0}), pc = r(J.pc), pw = r(BT.puissance || 0);   // (9/12) les totaux du rapport, tenus au fil de l'eau
     st.vit[BT.braquet] = (st.vit[BT.braquet] || 0) + 1; if (J.engage) { st.eSom += Math.abs(pw - pc) / Math.max(pc, 60); st.eN++; }
     if (BT.resistance > 0) { st.nMin = Math.min(st.nMin, BT.resistance); st.nMax = Math.max(st.nMax, BT.resistance); } if ((BT.cadence || 0) > 15 && J.accroche < .5) st.rl++; }
@@ -459,7 +463,7 @@ function journalJambes(pente, p) {
   if (t % 30 === 0) ecrireReglage("riviere_velo_gain", Math.round(J.gain * 100) / 100);
   /* une copie de secours, chaque minute ; (9/12, Kiki : des à-coups au premier tour) dans un moment creux entre deux images, et sans plus relire
      tout le journal (60 ms d'un bloc sur le PC la première fois, et de plus en plus long au fil de la séance) */
-  if (t % 60 === 0 && J.lignes.length >= 20) { const copier = () => { try { localStorage.setItem("riviere_rapport_velo", rapportVelo()); } catch (e) {} };
+  if (t % 60 === 0 && J.lignes.length >= 20) { const copier = () => { try { localStorage.setItem("riviere_rapport_velo", rapportVelo()); localStorage.setItem("riviere_rapport_du", "1"); } catch (e) {} };
     if (window.requestIdleCallback) requestIdleCallback(copier, {timeout: 20000}); else setTimeout(copier, 0); }
 }
 function pageEtMemoire() {   // (7/12) la page (téléchargée puis lue) et la mémoire de l'appareil, pour juger du poids de la page et des applis coupées
@@ -475,7 +479,7 @@ function rapportVelo() {
   const st = J.st || {vit: {}, eSom: 0, eN: 0, nMin: Infinity, nMax: -Infinity, rl: 0};   // (9/12) les totaux tenus par journalJambes : plus de relecture de tout le journal
   const parVit = st.vit, ecart = st.eN ? Math.round(st.eSom / st.eN * 100) : 0, niv = st.nMax >= st.nMin ? [st.nMin, st.nMax] : [];
   return ["RAPPORT DU VÉLO (calibrage des vitesses) · " + dateRapport(), "appareil : " + (BT.nom || "?") + " · circuit : " + NIVEAU.id + " · " + fmt(S.t),
-    "masse " + (MACHINE.masse || 85) + " kg · dureté des pentes " + Math.round(BT.difficulte * 100) + " % · boîte " + BOITE.n + " vitesses de " + BOITE.min + " à " + BOITE.max + " m · gain appris " + J.gain.toFixed(2) + " · anticipation " + delaiResistance() + " s",
+    "masse " + (MACHINE.masse || 85) + " kg · dureté des pentes " + Math.round(BT.difficulte * 100) + " % · boîte " + BOITE.n + " vitesses de " + BOITE.min + " à " + BOITE.max + " m · résistance " + RESISTANCE + " · gain appris " + J.gain.toFixed(2) + " · anticipation " + delaiResistance() + " s",
     "Départ : " + (Number.isFinite(CHANTIER.jouableMs) ? CHANTIER.jouableMs + " ms entre Jouer et la première image jouable" : "non mesuré") + " · construction : " + CHANTIER.ms + " ms · étapes : " + CHANTIER.etapes.map(([nom, ms]) => nom + " " + ms + " ms").join(", "),
     pageEtMemoire(),
     ...(CHANTIER.imagesDepart?.n ? ["Fluidité sur " + (CHANTIER.imagesDepart.ms / 1000).toFixed(1) + " s actives : " + CHANTIER.imagesDepart.n + " intervalles, " + CHANTIER.imagesDepart.lentes + " au-dessus de 50 ms, pire " + Math.round(CHANTIER.imagesDepart.max) + " ms."] : []),
@@ -484,7 +488,7 @@ function rapportVelo() {
     (veloParCable() ? "écart watts estimés / visés (en pédalant) : " : "écart watts mesurés / visés (en pédalant) : ") + ecart + " % · roue libre en pédalant " + st.rl + " s · niveau " + (niv.length ? Math.min(...niv) + " à " + Math.max(...niv) : "?"),
     "Charge cible avant lissage, watts_vises après lissage. En filaire, watts estimés et niveau issu du service. D2 = dernier niveau signalé par le vélo, avec son âge en ms (vide si absent).",
     "câble du vélo : " + etatCable() + " · arrêts (après le dernier tour) : " + (CABLE.arrets.length || CABLE.enCours ? CABLE.arrets.concat(CABLE.enCours || []).map(x => "câble " + x.cable.toFixed(1) + " / BT " + (x.bt === null ? "—" : x.bt.toFixed(1)) + " / 0 " + (x.zero === null ? "—" : x.zero.toFixed(1)) + " (" + x.cadAvant + " tr/min)").join(" · ") : "aucun"),
-    "", "JOURNAL VÉLO (les 300 dernières lignes)", ...BT.journal, "", "t;cadence;vitesse;kmh;pente;pente_ressentie;watts_vises;watts;watts_lisses;niveau;pente_envoyee;pente_calculee;gain;engage;accroche;kmh_velo;arret_repere;repetitions;distance_velo;trame;pente_anticipee;effort_habituel;elan;cable_tours;cable_cadence;cable_arret;cable_age;charge_cible_W;cran_demande;cran_accepte_service;dernier_cran_D2;age_D2_ms", ...J.lignes].join("\n");
+    "", "JOURNAL VÉLO (les 300 dernières lignes)", ...BT.journal, "", "t;cadence;vitesse;kmh;pente;pente_ressentie;watts_vises;watts;watts_lisses;niveau;pente_envoyee;pente_calculee;gain;engage;accroche;kmh_velo;arret_repere;repetitions;distance_velo;trame;pente_anticipee;effort_habituel;elan;cable_tours;cable_cadence;cable_arret;cable_age;charge_cible_W;cran_demande;cran_accepte_service;dernier_cran_D2;age_D2_ms;metre;metres_par_tour;cadence_attendue;correction_Nm;ventilateur;signale", ...J.lignes].join("\n");
 }
 /* à la fin de la séance : le rapport part au dépôt privé (Pathetico sur Cloudflare, page `/api/fichier`, Kiki seul), sinon il se copie.
    (30/11, 4e essai : Kiki a oublié de toucher le bouton, le rapport était perdu) il part désormais TOUT SEUL quand la séance est enregistrée ou
@@ -499,8 +503,13 @@ async function envoyerTexteClaude(txt, nom) {
 function envoyerRapportAuto() {
   if (JAMBES.lignes.length < 20 || JAMBES.envoye === JAMBES.lignes.length) return; const txt = rapportVelo(); if (!txt) return;
   JAMBES.envoye = JAMBES.lignes.length; try { localStorage.setItem("riviere_rapport_velo", txt); } catch (e) {}
-  if (D.api) envoyerTexteClaude(txt, "rapport-velo.txt").then(r => noteBT("rapport du vélo : " + r));
+  if (D.api) envoyerTexteClaude(txt, "rapport-velo.txt").then(r => { noteBT("rapport du vélo : " + r); if (r === "envoye") localStorage.removeItem("riviere_rapport_du"); });
 }
+/* (21/12) une sortie quittée sans « Fin » (écran éteint, page fermée) : sa copie de la dernière minute part au lancement suivant */
+if (typeof D !== "undefined" && D.api) setTimeout(() => { try {
+  const txt = localStorage.getItem("riviere_rapport_velo"); if (S.mode || !txt || !localStorage.getItem("riviere_rapport_du")) return;
+  envoyerTexteClaude(txt, "rapport-velo.txt").then(r => { if (r === "envoye") localStorage.removeItem("riviere_rapport_du"); });
+} catch (e) {} }, 6000);
 function boutonRapportVelo() { return JAMBES.lignes.length >= 20 ? `<button class="sec" id="fRapportVelo">📤 Envoyer le rapport du vélo</button>` : ""; }
 function relierRapportVelo(p) {
   const b = p.querySelector("#fRapportVelo"); if (!b) return;
