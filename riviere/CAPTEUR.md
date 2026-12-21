@@ -235,14 +235,25 @@ presque rien (niveau 32 → 7 en 1 s en pleine côte), puis revenait par marches
 de `jeu/capteurs.js`, `appliquerChargeCable` de `jeu/cable.js`) :
 - **la chaîne reste tendue** tant que jambes ÷ roue > 0,77 (deux rapports d'un coup), roue libre à 0,52, en douceur entre les deux ;
 - **15 rapports à 13 % d'écart en côte** (1,9 à 4,45 m par tour ; avant 18 à 25 %), plus espacés ensuite, 14,2 m au plus ; départ sur le 5e ;
-- **l'inertie** : 2 Nm aux pédales par rad/s d'écart entre jambes et roue. Ne pas monter : la cadence arrive une fois par seconde, au-delà de ~3 ça oscille ; presque rien à l'arrêt, pour repartir dans une côte ;
+- **ce que le jeu sait passe tout de suite** (pente, rapport : `tenue`) ; **ce qu'il corrige d'après les jambes passe en douceur** (`J.cor`, 3 Nm par
+  seconde au plus) : l'inertie des 85 kg (2 à 4 Nm par rad/s d'écart entre jambes et roue) et la part des watts qui accélère le vélo (`tire`) ;
+- **la cadence attendue** (`J.cad`, 1,5 s après un changement) : la mesure n'arrive qu'une fois par seconde ; sans elle le frein se corrige après coup ;
 - **l'élan** : lancé dans une côte, on garde son effort et la pente prend sa force entre 25 et 13 km/h, sans marche (avant : d'un coup à 18 km/h) ;
-- **le bon cran au premier ordre** (plus de limite +4 / −8 crans), douceur = 0,25 s de lissage ;
-- descente : un appui qui grandit avec le rapport (jusqu'à 32 Nm au 15e, comme avant), roue libre sur les petits.
-Mesuré en simulation (vrai code, faux DKN, petit col, 230 W, cycliste inventé) : résistance fausse de plus de 25 % en côte 10 → 1 % du temps, à-coups de
-5 crans et plus 18 → 0 à 6 %, cadence qui saute de 3,6 → ~2 tr/min ; stable avec un pédalier 2 fois plus léger ou plus lourd. Limite de l'appareil : le
-frein plafonne à ~40 Nm ; sur un rapport trop dur, une côte à 8 % ne durcit plus. Le Tacx n'est pas touché (`tacx.js`). Contrôle :
-`node tests/ressenti_dkn.cjs`. **Pas encore essayé en roulant.**
+- **le bon cran au premier ordre** (plus de limite +4 / −8 crans) ; toujours 500 ms entre deux ordres, le rythme que le boîtier accepte ;
+- descente : un appui qui grandit avec le rapport (jusqu'à 32 Nm au 15e, comme avant), gardé en passant du 15e au 14e ; roue libre sur les petits ;
+- repartir à l'arrêt dans une côte : 31 Nm au plus sur les petits rapports, puis la pente.
+
+Mesuré par `node tests/ressenti_col.cjs` (petit col, vrai code, faux DKN, 9 cyclistes inventés ; référence = un vrai vélo avec son inertie) :
+
+| | résistance fausse de plus de 25 %, en côte | secousses sans toucher au rapport | rebonds |
+|---|---|---|---|
+| avant le 21/12 | 5,9 % du temps | 3,8 % | 4 sur 370 |
+| 21/12, 1er jet | 1,7 % | 0,3 % | 1 sur 329 |
+| maintenant | 0,14 % (~0,3 s par montée) | 0,12 % | 0 sur 317 |
+
+Le 0 exact n'est pas atteignable avec ce vélo : cadence une fois par seconde, frein qui met ~0,5 s à changer, 32 crans, ~40 Nm au plus (sur un rapport trop
+dur, une côte à 8 % ne durcit plus). Plus nerveux = moins d'erreur mais des secousses ; ne pas monter les gains sans relancer ce test. Avec un frein trois
+fois plus lent que supposé, on reste meilleur que le 1er jet sur la résistance fausse. Le Tacx n'est pas touché (`tacx.js`). **Pas encore essayé en roulant.**
 
 ## Les vitesses (30/11 ; essais de Kiki le matin et à midi, refait deux fois)
 Pourquoi : le DKN transforme la pente reçue en résistance comme s'il roulait toujours sur un gros braquet (sa vitesse = la seule cadence) ;

@@ -82,7 +82,7 @@ async function simuler() {
       BT.v = v;
       S.t = t / 1000;
       api.jambesMaj(.02, pente);
-      await api.appliquerChargeCable(JAMBES.pc, BT.cadence);
+      await api.appliquerChargeCable(JAMBES.pc, JAMBES.cad);
       t += 20;
     }
     return commande.niveau;
@@ -106,9 +106,12 @@ async function simuler() {
     BT.braquet = apres; BT.v = v; api.jambesMaj(.02, pente);
     assert.ok(visee() > .72 * juste(apres, v) && visee() < 1.3 * juste(apres, v), avant + " → " + apres + " : " + visee() + " au lieu de " + juste(apres, v));
   }
-  // repartir à l'arrêt dans une côte à 7 % : guère plus que la pente elle-même
-  BT.cadence = 60; BT.braquet = 2; BT.v = .3; api.jambesMaj(.02, pente);
-  assert.ok(visee() < 1.25 * juste(2, .3), "départ en côte : " + visee());
+  // repartir à l'arrêt dans une côte à 7 % : jamais bien plus que la pente elle-même, pendant tout le départ
+  for (const k of [2, 4]) {
+    BT.cadence = 0; BT.braquet = k; BT.v = 0; for (let i = 0; i < 100; i++) api.jambesMaj(.02, pente);
+    BT.cadence = 60; BT.puissance = 200;
+    for (let i = 0; i < 300; i++) { api.jambesMaj(.02, pente); assert.ok(visee() < Math.max(31, 1.25 * juste(k, BT.v)), "départ en côte, rapport " + k + " : " + visee()); }
+  }
   // jambes bien plus lentes que la roue : vraie roue libre
   BT.braquet = 2; BT.v = 9; api.jambesMaj(.02, pente);
   assert.equal(JAMBES.vise, 0);

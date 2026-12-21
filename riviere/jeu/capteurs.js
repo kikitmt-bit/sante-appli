@@ -328,8 +328,8 @@ function penteTrainer(s) {
 const DEVELOPPEMENTS = [1.9, 2.15, 2.42, 2.73, 3.08, 3.47, 3.92, 4.45, 5.1, 5.9, 6.9, 8.15, 9.7, 11.7, 14.2];
 const BOITE = {n: DEVELOPPEMENTS.length, depart: 5, min: DEVELOPPEMENTS[0], max: DEVELOPPEMENTS[DEVELOPPEMENTS.length - 1]};
 const developpement = k => DEVELOPPEMENTS[k - 1];
-const JAMBES = {actif: false, engage: false, accroche: 0, saut: false, vj: 0, pr: 0, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, gain: clamp(+lireReglage("riviere_velo_gain", 1) || 1, .3, 4),
-  boitier: 75, lignes: [], tLigne: -1, envoye: null, pref: 120, elan: false};
+const JAMBES = {actif: false, engage: false, accroche: 0, vj: 0, pr: 0, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, gain: clamp(+lireReglage("riviere_velo_gain", 1) || 1, .3, 4),
+  boitier: 75, lignes: [], tLigne: -1, envoye: null, pref: 120, elan: false, cad: 0, dev: 0, cadA: 0, cadB: 0, tSaut: 9, cor: 0};
 BT.braquet = BOITE.depart;
 function aspirationVelo() {
   const derriere = d => d > 0 && d < 10 ? .28 * Math.min(1, d) * (1 - d / 10) : 0;   // d : à combien de mètres devant il roule
@@ -367,7 +367,7 @@ function penteRessentie(s) {
 const pedalageReel = () => !JAMBES.actif ? null : BT.reel && JAMBES.engage && !(BT.cadence > 15) ? {cad: 70, engage: true} : {cad: BT.cadence || 0, engage: (BT.cadence || 0) > 12};   // (30/11) dès que tu pédales, il pédale (même si la roue va plus vite que tes jambes)   // pour le dessin (velo.js, cycliste_sprite.js) : les pédales à ta vraie cadence
 function changerVitesse(k) {
   const n = (veloParCable() || BT.pilote && !BT.reel) && BT.cadence !== null ? BOITE.n : 0, b = clamp(BT.braquet + k, 1, n || 1); if (!n || b === BT.braquet) return;
-  BT.braquet = b; BT.envoi = 0; JAMBES.saut = true; majVitesses(); noteBT("séance " + S.t.toFixed(2) + " s · vitesse " + b + " sur " + BOITE.n + " (" + developpement(b).toFixed(2) + " m par tour)");
+  BT.braquet = b; BT.envoi = 0; majVitesses(); noteBT("séance " + S.t.toFixed(2) + " s · vitesse " + b + " sur " + BOITE.n + " (" + developpement(b).toFixed(2) + " m par tour)");
 }
 function majVitesses() {
   const el = document.getElementById("hVitesses"); if (!el) return;
@@ -384,7 +384,12 @@ function majVitesses() {
 /* La roue conserve son élan. L'embrayage de roue libre transmet progressivement les watts
    quand le développement et la cadence rattrapent la roue. La difficulté agit aux pédales. */
 function jambesMaj(dt, pente) {
-  const J = JAMBES, cad = BT.cadence || 0, dev = developpement(BT.braquet), v = BT.v;
+  const J = JAMBES, dev = developpement(BT.braquet), v = BT.v, lue = BT.cadence || 0;
+  /* (21/12) Après un changement de rapport, tes jambes vont vers une cadence qu'on connaît déjà (celle qu'impose la roue) ; la mesure, une par seconde,
+     arrive en retard. Pendant 1,5 s on part de la cadence attendue et on rejoint peu à peu la mesure : sinon le frein se corrige après coup, par secousses. */
+  if (J.dev && J.dev !== dev && lue > 15) { J.cadA = lue; J.cadB = lue * J.dev / dev; J.tSaut = 0; }
+  J.dev = dev; J.tSaut += dt;
+  const cad = J.cad = lue > 15 && J.tSaut < 1.5 ? lue + (J.cadB + (J.cadA - J.cadB) * Math.exp(-J.tSaut / .5) - lue) * (1 - J.tSaut / 1.5) : lue;
   const vj = J.vj = cad * dev / 60, abri = aspirationVelo();
   J.pr = penteRessentie(S.s);
   if (BT.wattsVus && BT.puissance !== null) {
@@ -410,25 +415,29 @@ function jambesMaj(dt, pente) {
     J.pref += (clamp(BT.puissance, 80, 350) - J.pref) * clamp(dt / 30, 0, 1);
   /* L'élan : lancé dans une côte (plus de 25 km/h), la vitesse te porte et tu gardes ton effort ; la pente prend toute sa force à mesure que tu ralentis,
      sans marche (avant : tout d'un coup sous 18 km/h). */
-  const plein = 1.15 * J.pref / Math.max(v, 1), lance = route > plein ? lisse((v - 3.5) / 3.5) : 0;
+  const plein = 1.1 * Math.max(J.pref, J.pf) / Math.max(v, 1), lance = route > plein ? lisse((v - 3.5) / 3.5) : 0;
   J.elan = lance > .3;
   const tenue = route + (plein - route) * lance;
-  /* L'inertie : tes jambes tirent les 85 kg du vélo. Plus vite que la roue : ça durcit (une relance, un rapport plus dur) ; moins vite (tu viens de
-     rétrograder) : ça mollit un peu, le temps de remonter en cadence. 2 Nm aux pédales par rad/s d'écart, pas plus : la cadence n'arrive qu'une fois
-     par seconde, et plus fort la résistance se met à osciller (mesuré sur le petit col simulé). Presque rien à l'arrêt : repartir dans une côte reste possible. */
-  const inertie = clamp(2 * 39.5 / (dev * dev) * (vj - v), -.25 * route, .45 * route * clamp((v - 1) / 3, 0, 1) + 10);
-  // Un appui propre à chaque rapport : le minimum à plat ; en descente, de quoi appuyer sur les grands (Kiki, 1/12 : « bombarder »), rien sur les petits.
+  /* L'inertie, en Nm aux pédales : tes jambes tirent les 85 kg du vélo. Plus vite que la roue : ça durcit (une relance, un départ), jusqu'à 30 Nm sur le
+     plat ; moins vite (tu viens de rétrograder) : ça mollit d'un quart au plus, le temps de remonter en cadence. « tire » : la part de tes watts qui
+     accélère le vélo (rien sous 5 km/h : repartir à l'arrêt dans une côte reste doux). Tout cela vient de la cadence, donc en retard : 3 Nm par seconde au plus. La pente et le rapport, eux, passent tout de suite (tenue). */
+  const bras = dev / 6.283, ecart = (vj - v) / bras;
+  const tire = .5 * lisse((vj / Math.max(v, .5) - 1) / .25) * Math.max(0, .97 * J.pf / Math.max(v, 1.5) - route) * (1 - lance) * clamp(1 + pa / .02, 0, 1);
+  const inertie = clamp(2 * ecart + 2 * Math.max(0, ecart - 1.5) + 2 * Math.min(0, ecart), -.25 * route * bras, Math.max(.2 * route * bras, 30 - tenue * bras)) + tire * bras * clamp((v - 1.5) / 1.5, 0, 1);
+  J.cor = acc < .1 ? 0 : J.cor + clamp(inertie - J.cor, -3 * dt, 3 * dt);
+  /* Un appui propre à chaque rapport : le minimum à plat ; en descente, de quoi appuyer sur les grands (Kiki, 1/12 : « bombarder »), rien sur les petits.
+     En descente il reste là même si la roue file plus vite que tes jambes (avant, passer du 15e au 14e à 65 km/h le faisait disparaître). */
   const descente = clamp(-pa / .035, 0, 1), appui = Math.max(9.4 + 1.3 * (dev - 1.9), 32 * clamp((dev - 4.7) / 9.5, 0, 1) * descente);
-  J.vise = acc * Math.max((tenue + inertie) * vj, appui * cad * 2 * Math.PI / 60);
-  J.saut = false;
-  J.pc += (J.vise - J.pc) * (1 - Math.exp(-dt / .25));
+  const tenu = Math.max(acc, descente * lisse((vj / Math.max(v, .5) - .3) / .25));
+  J.vise = Math.max(acc * (tenue * bras + J.cor), tenu * appui) * cad * 2 * Math.PI / 60;
+  J.pc += (J.vise - J.pc) * (1 - Math.exp(-dt / (J.tSaut < .3 ? .08 : .25)));
   J.pcL += (J.pc - J.pcL) * clamp(dt / 4, 0, 1); J.cadL += (cad - J.cadL) * clamp(dt / 4, 0, 1);
   const stable = Math.abs(J.pc - J.pcL) < .15 * J.pc && Math.abs(cad - J.cadL) < 8 && Math.abs(vj - v) < .1 * v + .3;   // n'apprendre que sur un effort régulier
   if (acc > .9 && stable && BT.wattsVus && J.tPed > 5 && J.pc > 40) {
     const err = clamp((J.pc - J.pf) / Math.max(J.pc, 60), -1, 1);
     if (Math.abs(err) > .08 && !(BT.pente >= 3000 && err > 0) && !(BT.pente <= -1000 && err < 0)) J.gain = clamp(J.gain * Math.exp(err * dt * .25), .3, 4);
   }
-  const vb = BT.vitesse > .5 ? BT.vitesse : Math.max(1, cad / 60 * 5);   // la vitesse que le vélo croit avoir (d'après ta cadence)
+  const vb = (BT.vitesse > .5 ? BT.vitesse : Math.max(1, lue / 60 * 5)) * (lue > 15 ? cad / lue : 1);   // la vitesse que le vélo croit avoir (d'après ta cadence)
   const p = J.pc / (J.boitier * 9.81 * vb) * 100 * J.gain;   // la pente qui lui fait produire ces watts (son calcul, sans frottements : ordrePente)
   journalJambes(pente, p);
   return Math.round(clamp(p, -10, 30) * 10) * 10;
@@ -611,7 +620,7 @@ function capteursMaj(dt) {
   else { S.capteur = false; BT.v = S.v; }
   // la pente, envoyée au vélo au plus une fois par seconde, si elle a changé d'un cran (FTMS : simulation, opération 0x11 ; vent 0, roulement 0,005, air 0,51) ;
   // (28/11) un vélo qui ne prend pas la pente reçoit un niveau de résistance : un quart de sa plage à plat, la moitié vers 5 % (× la dureté), au plus une fois toutes les 2 s
-  if (filaire && JAMBES.actif && !document.hidden) appliquerChargeCable(JAMBES.pc, BT.cadence);
+  if (filaire && JAMBES.actif && !document.hidden) appliquerChargeCable(JAMBES.pc, JAMBES.cad);
   if (BT.ctrl && BT.pilote && frais && !BT.enCours && !BT.banc && (BT.envoi -= dt) <= 0) {   // (jamais deux ordres en attente : un vélo qui ne répond pas ne s'engorge pas)
     const p = penteJ !== null ? penteJ : penteTrainer(S.s);
     // (30/11, 3e essai : à deux ordres par seconde, son vélo n'appliquait plus certains ordres et gardait jusqu'à 21 s une résistance fausse)
