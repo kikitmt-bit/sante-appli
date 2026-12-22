@@ -7,7 +7,7 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 |---|---|---|
 | 1 | Le vrai essai sur le vélo : résistance et rapports | validé le 22/12 |
 | 2 | Le décor de base, les bords de la route | fait le 22/12 (« bien mieux »), en ligne le 22/12 au soir ; le 22/12 au soir : nouvelles silhouettes d'arbres, plaine vallonnée, buissons en pente, barrière sans trait noir (en ligne le 22/12 au soir) |
-| 2 bis | Le nouveau circuit : ponts, carrefours, petite boucle | fait le 22/12 au soir (ci-dessous), en ligne le 22/12 au soir |
+| 2 bis | Le nouveau circuit : un seul pont, carrefours, lacets | première version en ligne le 22/12 au soir ; la version à un pont (ci-dessous) est faite, pas en ligne |
 | 3 | Un jeu indépendant et léger | fait, en ligne et mesuré sur l'écran du vélo le 22/12 au soir ; la correction des images en retard (ci-dessous) est en ligne depuis le 22/12 au soir |
 | 4 | La montée comme un défi : le col en 3 ou 4 morceaux, l'écart avec le fantôme, un but tiré de ses dernières sorties (jamais un seuil fixe) | |
 | 5 | La planche de BD à l'arrivée : 4 ou 5 vrais moments, ses chiffres, un album au menu | |
@@ -36,21 +36,26 @@ Essayés et mis de côté, chacun sur sa branche locale : le trait fin, l'ombre 
 cuissard noir, vélo blanc), de dos d'abord ; garder la forme de tête et le cou d'aujourd'hui.
 À corriger alors : la sangle de serrage du casque fait le tour par l'intérieur de la tête et ressort sur les joues (réparé sur `bulle-b-cycliste`).
 
-## Les 14 drapeaux du 22/12 : corrigés, PAS en ligne (branche locale) ; les ponts attendent l'accord de Kiki
-Page « Bulle B : tes retours, et les ponts ». Ce qui a changé dans l'atelier :
+## Les 14 drapeaux du 22/12, le pont, les bouleaux : faits, PAS en ligne (branche locale)
+Page « Bulle B : le pont, les bouleaux, les chemins » (avant : « tes retours, et les ponts »). Ce qui a changé dans l'atelier :
 - **Le 360 à l'arrivée** : `at()` de route.js faisait glisser le cap vers 0 sur le dernier mètre (`CAP_FIN`) ; essai `python tests/page.py ligne`.
 - **Droite, cassure, droite** (821 m tout droits sur 1 941) : `arrondie` donne à un virage doux (rayon > 30) toute la place, et courbe un peu les bouts de plus de 46 m ; il en reste 130 m.
 - **Bosses au bord** : les morceaux d'une même route n'en font qu'un (`fondu`) ; `bosses` de niveau.py arrête la fabrication si la largeur saute de plus de 12 cm en un mètre hors carrefour.
 - **Carrefours** : une route qui part, part d'équerre (`embranchement`), coins en quart de cercle (6,5 m ; 3,5 m pour un chemin) ; trait d'axe et « cédez le passage » sur toute la voie qui arrive. Au col, la route des
   crêtes part à gauche, la nôtre est la principale.
-- **Chemins de terre** : l'entrée est goudronnée sur 5 m, puis la terre commence, coupée net, d'une seule couleur partout.
+- **Chemins de terre** : le goudron s'arrête à 50 cm de la route (5 m : trop, Kiki), bord usé et irrégulier, puis il fond dans la terre sur 40 cm (`FONDU`, `onde`, `entrees` de niveau.py) ; un peu d'herbe entre les deux traces (`traces`).
 - **Glissières** plus longues, bouts enterrés, un poteau tous les 3,4 m ; **balises** blanches à bande rouge dehors dans les virages sans glissière. **Buissons** : ombre dessous, touffes au pied, aucun sur un talus raide.
 - Kiki : rien à changer au 3 ; au 11, ne sait plus ; le 6 est une bonne idée (un chemin qui part dans la forêt).
-**Les ponts (proposé, rien de fait)** : Kiki « n'y croit pas » (A : dessous, une boucle, dessus, pour rien ; B : dessus puis dessous 20 s après ; arches bouchées, pieds laids). Proposé : enlever les deux ; un seul pont
-de pierre à une arche dégagée, où V passe sur un ruisseau et son chemin de promenade (x 180, z 53, juste après le départ) ; un simple lacet à gauche à la place du nœud ; un dernier lacet dans la descente.
-Tracé essayé : 2 197 m, +70 m, −9,7 à +9,3 %. MONTEE après (110, −147, 19.4) : (214,−138,27.4, 19) (212,−182,31,19) (112,−196,38.6) (52,−204,43) (−14,−206,47.6,14) (−14,−239,49.4,14) (52,−246,53) (120,−264,58) ;
-DESCENTE après (424,−98,23,18) : (420,−60,20,18) (372,−52,16) (318,−44,12.4,17) (322,−8,10,17) (384,−8,6.4) (434,0,3.4,20) (440,32,1.4). Attention : V plonge aujourd'hui vers x 140, à relever ou à creuser au ruisseau.
-**À mettre en ligne en une seule fois avec les ponts** (chaque tracé neuf remet records et fantôme à zéro), sauf si Kiki veut l'essayer avant.
+**Le pont (croquis accepté par Kiki, fait)** : les deux anciens ponts sont partis (« on n'y croit pas » : passer dessous puis dessus pour rien). Un seul pont de pierre, une arche, où la route de la vallée passe sur un
+ruisseau et sa promenade, juste après le départ. Règles de Kiki : jamais un pont sans raison, jamais dessus puis dessous dans la foulée, une arche dégagée. Un lacet à gauche remplace le nœud, un dernier lacet la petite
+boucle. Tour : 2 197 m, +67 m, −9,7 à +9,3 %, clé `17ycpbk`.
+- `trace.py` : `RUISSEAU` est une ligne comme une autre (`sorte` « eau »), `PROMENADE` le suit à 5 m ; `pays()` coupe V de part et d'autre du tablier. `relief.py` : `eau(x, z)`, la berge est courte.
+- L'eau : des couleurs dans les sommets (rive sombre, milieu clair) et des reflets en amande, par petits groupes. Jamais une file au milieu : ça faisait une route bleue. Rien ne bouge, rien ne clignote.
+- Le tablier est au-dessus du ruisseau : il ne doit pas lire la peinture du sol d'en dessous. `aSoleil.a` = 255 l'envoie sur le coin de chemins.webp, une route au soleil (matieres.js, peinture.py).
+**Les bouleaux** (`Semis.bouleau` de foret.py) : fût blanc et fin, pied noir crevassé, marques en amande, chevron sous chaque branche, souvent deux troncs. Cime remontée pour qu'on voie le tronc. Les marques ne passent pas par
+`aretes` (elles alourdissaient le monde de 0,4 Mo pour rien).
+Contrôles du 22/12 au soir : tour regardé en entier, essais de page et Node bons, `bosses` vide. Pas essayé sur le vélo, pas de mesure de fluidité ; monde.gz 4 137 Ko (avant 3 501).
+**À mettre en ligne en une seule fois** (le tracé neuf remet records et fantôme à zéro), avec l'accord de Kiki.
 
 ## Chantier 3 : ce qui a été fait (22/12)
 Mesuré sur le PC (processeur ralenti deux fois, 1920 × 1080, deux cyclistes, les deux versions en alternance) :

@@ -34,7 +34,7 @@ numpy, scipy, opencv, Pillow), qui réécrit `niveau/` en entier. Rien ne se ret
 
 | Fichier de `atelier/` | Ce qu'on y change |
 |---|---|
-| `trace.py` | les routes : des points de passage (x, z, hauteur, rayon). Une route qui en croise une autre 3 m plus haut passe sur un pont toute seule ; un carrefour se fait dès que deux routes se touchent |
+| `trace.py` | les routes : des points de passage (x, z, hauteur, rayon). Le ruisseau est une ligne aussi (« eau ») ; `pays()` pose le pont là où la route de la vallée le croise ; un carrefour se fait dès que deux routes se touchent |
 | `relief.py` | le paysage : `PAYSAGE` (des hauteurs à atteindre), `BOSSES` (la plaine) |
 | `foret.py` | `BOSQUETS` : où poussent les arbres, combien, lesquels ; buissons, herbe en plages, ombres |
 | `planche.py` | le dessin des arbres (chêne, hêtre, tilleul, bouleau, sapin) ; les herbes et les buissons viennent de `dessins.png` |
