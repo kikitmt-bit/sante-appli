@@ -12,7 +12,7 @@
    Le vélo et le coureur regardent vers +Z ; leur gauche est en +X. */
 "use strict";
 window.Coureur = (function () {
-  const RACINE = (document.currentScript && document.currentScript.src) ? new URL("../modeles/", document.currentScript.src).href : "/velo/modeles/";
+  const RACINE = new URL(".", document.currentScript.src).href;   // les modèles (.glb) sont à côté de ce fichier
   const cache = {};
   const charger = nom => cache[nom] || (cache[nom] = new Promise((ok, ko) => new THREE.GLTFLoader().load(RACINE + nom + ".glb", ok, undefined, ko)));
   const MATERIAU = new THREE.MeshLambertMaterial({ vertexColors: true, skinning: true });

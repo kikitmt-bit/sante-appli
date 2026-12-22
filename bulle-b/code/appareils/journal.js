@@ -67,7 +67,7 @@ if (typeof D !== "undefined" && D.api) setTimeout(() => { try {
   const txt = localStorage.getItem("riviere_rapport_velo"); if (S.mode || !txt || !localStorage.getItem("riviere_rapport_du")) return;
   envoyerTexteClaude(txt, "rapport-velo.txt").then(r => { if (r === "envoye") localStorage.removeItem("riviere_rapport_du"); });
 } catch (e) {} }, 6000);
-function boutonRapportVelo() { return JAMBES.lignes.length >= 20 ? `<button class="sec" id="fRapportVelo">📤 Envoyer le rapport du vélo</button>` : ""; }
+function boutonRapportVelo() { return JAMBES.lignes.length >= 20 ? `<button id="fRapportVelo">📤 Envoyer le rapport du vélo</button>` : ""; }
 function relierRapportVelo(p) {
   const b = p.querySelector("#fRapportVelo"); if (!b) return;
   envoyerRapportAuto(); if (D.api) b.textContent = "✓ Rapport du vélo parti tout seul (renvoyer)";

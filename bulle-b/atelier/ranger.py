@@ -59,13 +59,16 @@ for m in r['mailles']:
     pan.append({'a':{'position':[T(F(w).ravel()),3],'uv':[T(m['at']['uv']['a']),2]},'i':T(m['ix']),'image':T(px.ravel()),'w':im['w'],'h':im['h'],'loin':im['w']>100})
 C=sorted(r['cour'],key=lambda c:-np.hypot(*c['pos'].reshape(-1,3)[:,[0,2]].T).mean()); print('couronnes',[round(float(np.hypot(*c['pos'].reshape(-1,3)[:,[0,2]].T).mean())) for c in C])
 d=0; I=[]
-for c in C: I.append(np.asarray(c['ix'])+d); d+=len(c['pos'])//3
+for c in C:   # le jeu les peint sans profondeur, autour de la caméra : du triangle le plus loin au plus proche
+    t=np.asarray(c['ix']).reshape(-1,3); p=c['pos'].reshape(-1,3)[t].mean(1); I.append((t[np.argsort(-np.hypot(p[:,0],p[:,2]),kind='stable')]+d).ravel()); d+=len(c['pos'])//3
 mont={'a':{'position':[T(F(np.concatenate([c['pos'] for c in C]))),3],'teinte':[T(F(np.concatenate([c['teinte'] for c in C]))),3]},'i':T(np.concatenate(I).astype('<u2'))}
 G=np.round((q['G'].astype(float)+3)/.004); assert G.min()>=0 and G.max()<65536
 tete=json.dumps({'mailles':mailles,'panneaux':pan,'montagnes':mont,'palette':np.round(np.asarray(r['pal'],float),6).tolist(),'relief':T(G.astype('<u2').ravel())},separators=(',',':')).encode()
 import struct
 deb=(4+len(tete)+7)//8*8; tout=struct.pack('<I',len(tete))+tete; tout+=b'\0'*(deb-len(tout))+bytes(blob)
 z=gzip.compress(tout,9,mtime=0); (S/'monde.gz').write_bytes(z); print('monde.gz',len(z),'brut',len(tout))
+import sys
+if 'images' not in sys.argv: sys.exit()
 for nom in('chemins','grain','feuilles','touffes','nuages','ciel'):
     v=r['imgs'][nom]; a=np.frombuffer(bytes(v['data']),'u1').reshape(v['h'],v['w'],-1)
     if a.shape[2]==2: a=np.dstack([a,np.zeros(a.shape[:2],'u1')])

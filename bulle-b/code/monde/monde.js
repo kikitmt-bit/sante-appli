@@ -72,4 +72,4 @@ async function toutEnvoyer() {
     await batirMonde(); $("charge").hidden = true; commencer(PARAMS.get("auto") === "0" ? "vraie" : "essai"); return;
   }
   $("charge").hidden = true; ouvrirMenu(); await new Promise(r => setTimeout(r, 120)); await batirMonde();
-})().catch(e => { $("charge").hidden = false; $("charge").innerHTML = "Le petit col ne s'est pas chargé.<br><button onclick='location.reload()'>Réessayer</button>"; console.error(e); });
+})().catch(e => { $("charge").hidden = false; $("charge").dataset.erreur = 1; $("charge").innerHTML = "<div class='boite'><p>Le petit col ne s'est pas chargé.</p><button onclick='location.reload()'>Réessayer</button></div>"; console.error(e); });

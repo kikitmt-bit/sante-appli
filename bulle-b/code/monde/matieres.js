@@ -9,7 +9,7 @@ const LUMIERE = `
   vec3 brumeVers(vec3 d) { return mix(BRUME, LUEUR, min(pow(max(dot(normalize(d), SOLEIL), 0.), 5.) * .75, 1.)); }   // dorée vers le soleil
   vec3 etalonner(vec3 c) { float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.15); c = c * vec3(1.05, 1., .96) + vec3(0., .01, .04) * (1. - c);
     return c + vec3(-.03, 0., .055) * (1. - smoothstep(0., .55, l)) + vec3(.05, .02, -.03) * smoothstep(.45, 1., l); }`;
-const ENCRE = "etalonner(vec3(.08, .06, .07))";
+const NOIR = "etalonner(vec3(.08, .06, .07))";
 const DANS_LA_BRUME = "vec3(.52, .635, .675), smoothstep(25., 339., vLoin) * .86";   // les arbres et la glissière, de loin
 const deux = THREE.DoubleSide, matiere = o => new THREE.ShaderMaterial(Object.assign({extensions: {derivatives: true}}, o));
 /* les bords lissés : un liseré d'un pixel, de moins en moins opaque, juste autour d'une forme, donc derrière elle */

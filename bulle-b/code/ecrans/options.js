@@ -2,7 +2,7 @@
 const choixBoutons = (liste, choisi, attr) => liste.map(([k, t]) => `<button class="m-opt${choisi === k ? " on" : ""}" data-${attr}="${k}">${t}</button>`).join("");
 function ouvrirOptions() {
   const v = $("mVoile"), f = $("mFeuille"); if (!v) return; MENU.feuille = "options";
-  f.innerHTML = `<button class="m-rond m-fermer" id="mFermer">✕</button><h2>Options</h2>
+  f.innerHTML = `<button class="m-fermer" id="mFermer">✕</button><h2>Options</h2>
     ${CABLE.voulu ? `<p class="m-petit">${veloParCable() ? (cableActif() ? "Vélo relié par câble" : "Câble prêt · démarre une séance rapide iConsole+ pour pédaler") : "Connexion au câble du vélo…"} · ${escM(COMMANDE_CABLE.erreur || "Appairage Bluetooth facultatif")}</p>` : ""}
     <div class="m-sous">Capteur Bluetooth <em>Vélo et ceinture cardio</em></div>
     <div class="m-opts"><button class="m-opt" id="mBT" ${BT_OK ? "" : "disabled"}>Relier un capteur</button><button class="m-opt" id="mFaux">Faux home trainer<small>pour essayer : ne compte jamais</small></button><button class="m-opt" id="mTestVelo">🔧 Tester le vélo<small>ce qu'il envoie, ce qu'il accepte</small></button></div>

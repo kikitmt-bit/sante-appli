@@ -97,5 +97,5 @@ window.__aller = s => { S.s = s; M.y = null; CAM.y = null; return s; };
 function majAuto() { $("bAuto").classList.toggle("on", S.auto); }
 $("bAuto").addEventListener("pointerdown", e => { e.stopPropagation(); S.auto = !S.auto; majAuto(); });
 const essai = () => S.mode === "essai" && !S.pause;
-addEventListener("pointerdown", e => { eveiller(); sonDemarrer(); if (!essai() || e.target.closest("button, .panneau")) return; S.auto = false; majAuto(); coup(); });
+addEventListener("pointerdown", e => { eveiller(); sonDemarrer(); if (!essai() || e.target.closest("button, #panneau, #menu")) return; S.auto = false; majAuto(); coup(); });
 addEventListener("keydown", e => { if (!essai() || e.target.closest("input")) return; if (e.code === "Space") { e.preventDefault(); S.auto = false; majAuto(); coup(); } else if (e.key === "a") { S.auto = !S.auto; majAuto(); } });

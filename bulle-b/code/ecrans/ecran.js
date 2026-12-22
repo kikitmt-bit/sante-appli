@@ -23,19 +23,18 @@ function regler(ips) {   // appelé une fois par seconde
   else if (q.haut >= 20 && q.cran && !q.bloque) { finesse(-1); q.essai = {sens: -1, attente: 3}; q.haut = 0; }
 }
 const IPS_ECRAN = {voir: lireReglage("riviere_ips_ecran", 0) !== 0};
-function majIpsEcran() { $("vFps").style.display = IPS_ECRAN.voir || PARAMS.has("perf") ? "" : "none"; }
+function majIpsEcran() { $("vFps").hidden = !(IPS_ECRAN.voir || PARAMS.has("perf")); }
 
 /* la veille : cinq minutes sans pédaler ni toucher l'écran, et le jeu s'arrête de dessiner (?veille=0 : jamais) */
 const REPOS = {t: performance.now(), on: false, pause: false, ms: (PARAMS.has("veille") ? +PARAMS.get("veille") : 5) * 60000};
 function pedaleEnCe() { return CABLE.nTrames > 0 && performance.now() - CABLE.tTour < 3000 || BT.cadence > 0 || S.v > .3 || S.auto; }
-function sortirVeille() { REPOS.t = performance.now(); if (!REPOS.on) return; REPOS.on = false; const e = $("veille"); if (e) e.style.display = "none"; if (REPOS.pause && S.pause) reprendre(); REPOS.pause = false; eveiller(); }
+function sortirVeille() { REPOS.t = performance.now(); if (!REPOS.on) return; REPOS.on = false; const e = $("veille"); if (e) e.hidden = true; if (REPOS.pause && S.pause) reprendre(); REPOS.pause = false; eveiller(); }
 function veilleMaj(now) {
   if (!REPOS.ms || FILM.actif || pedaleEnCe()) { sortirVeille(); return false; }
   if (!REPOS.on && now - REPOS.t > REPOS.ms) {
     REPOS.on = true; if (S.mode && S.lance && !S.pause) { mettrePause(); REPOS.pause = true; } try { if (VEILLE.verrou) VEILLE.verrou.release(); } catch (e) {}
-    let e = $("veille"); if (!e) { e = document.createElement("div"); e.id = "veille"; e.style.cssText = "position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6em;background:rgba(14,20,40,.92);color:#F8F4E8;font:inherit;font-size:clamp(18px,3vw,30px);text-align:center";
-      e.innerHTML = "<b>En veille</b><span style='font-size:.6em;opacity:.8'>Pédale ou touche l'écran pour reprendre</span>"; document.body.appendChild(e); }
-    e.style.display = "flex";
+    let e = $("veille"); if (!e) { e = document.createElement("div"); e.id = "veille"; e.innerHTML = "<b>En veille</b><span>Pédale ou touche l'écran pour reprendre</span>"; document.body.appendChild(e); }
+    e.hidden = false;
   }
   return REPOS.on;
 }
@@ -73,7 +72,7 @@ if (menuPersoVelo) {
     e.stopPropagation(); let p = $("pVideo");
     if (!p) {
       p = document.createElement("div"); p.id = "pVideo";
-      p.innerHTML = `<div class="pv"><b>Une vidéo en petite fenêtre</b><p>Choisis ta vidéo et lance-la, puis touche « Retour au jeu » en haut de l'écran.</p><a href="${lien("smarttube")}">YouTube</a><a href="${lien("stremio")}">Stremio</a><br><button>Annuler</button></div>`;
+      p.innerHTML = `<div class="boite"><h1>Une vidéo en petite fenêtre</h1><p>Choisis ta vidéo et lance-la, puis touche « Retour au jeu » en haut de l'écran.</p><a class="fort" href="${lien("smarttube")}">YouTube</a><a class="fort" href="${lien("stremio")}">Stremio</a><br><button>Annuler</button></div>`;
       p.addEventListener("pointerdown", e => e.stopPropagation());
       p.addEventListener("click", e => { e.stopPropagation(); if (e.target === p || e.target.closest("a, button")) p.hidden = true; });
       document.body.appendChild(p);

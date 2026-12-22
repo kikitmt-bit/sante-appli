@@ -5,7 +5,7 @@
      veloEnUn(e, actuel)      dessine tout le vélo en trois ordres au lieu de quarante ; actuel() devient faux quand l'équipage est remplacé
      matieresFantome()        la copie translucide */
 const BAIN = {value: new THREE.Vector3(1, 1, 1)};   // l'ombre des arbres sur lui (figurine.js, poserCoureur)
-const VENT = window.FLOTTE_U = {uVent: {value: 0}, uTF: {value: 0}};   // le vent dans le tissu : coureur.js le règle
+const FLOTTE = window.FLOTTE_U = {uVent: {value: 0}, uTF: {value: 0}};   // le vent dans le tissu : coureur.js le règle
 
 /* un point du squelette ; deux : quand aucun coin ne suit plus de deux os, on n'en lit que deux */
 const OS = deux => `#include <skinning_pars_vertex>
@@ -13,7 +13,7 @@ const OS = deux => `#include <skinning_pars_vertex>
 const TISSU = `uniform float uVent, uTF;
   vec3 tissu(vec3 p, vec3 n, float f) { if (f <= 0.) return p; float o = sin(uTF * 13. + p.y * 26. + p.x * 9.) * .6 + sin(uTF * 21. + p.y * 47. - p.x * 5.) * .4, l = max(0., f - .3) / .7 * uVent;
     p += n * o * f * uVent * .012; p.z -= l * (.1 + .015 * o); p.y += l * .03; return p; }`;
-const AVEC_VENT = o => Object.assign(o, VENT);
+const AVEC_VENT = o => Object.assign(o, FLOTTE);
 
 /* sorte : "corps" (un squelette), "piece" (une pièce du vélo à elle seule), ou le nombre de pièces fondues ensemble (veloEnUn) */
 const placeDe = sorte => typeof sorte === "number" ? `attribute float aOs; uniform mat4 uPlaces[${sorte}];\n#define PLACE uPlaces[int(aOs + .5)]\n` : "#define PLACE modelMatrix\n";
@@ -37,7 +37,7 @@ function matiereTrait(sorte, deux, lisse) {
       vec4 v = viewMatrix * PLACE * p, q = projectionMatrix * v; vec2 d = (mat3(viewMatrix) * mat3(PLACE) * n).xy; float l = length(d);
       if (l > 1e-4) q.xy += d / l * ${(lisse ? 2.95 : 2).toFixed(2)} * uTaille.y / 1080. * 2. / uTaille * q.w;
       vec4 r = projectionMatrix * vec4(v.xy, v.z - .04, 1.); q.z = r.z / r.w * q.w; gl_Position = q; }`,
-    fragmentShader: `${LUMIERE} void main() { gl_FragColor = vec4(${ENCRE}, ${lisse ? ".5" : "1."}); }`};
+    fragmentShader: `${LUMIERE} void main() { gl_FragColor = vec4(${NOIR}, ${lisse ? ".5" : "1."}); }`};
   return lisse ? lisere(o) : matiere(o);
 }
 /* une couture : un trait de 1,3 pixel sur une arête du corps */
@@ -47,7 +47,7 @@ const matiereCouture = deux => matiere({skinning: true, side: THREE.DoubleSide, 
     void main() { vec4 a = ecran(tissu(position, aN, aFl), osDe(skinIndex, skinWeight)), b = ecran(tissu(aAutre, aN2, aFl2), osDe(aSkI2, aSkW2));
       vec2 d = (b.xy / b.w - a.xy / a.w) * uTaille; float l = length(d), h = .65 * uTaille.y / 1080.; d = l > 1e-3 ? d / l : vec2(1., 0.);
       a.xy += (vec2(-d.y, d.x) * aCote * h - d * h) * 2. / uTaille * a.w; gl_Position = a; }`,
-  fragmentShader: `${LUMIERE} void main() { gl_FragColor = vec4(${ENCRE}, 1.); }`});
+  fragmentShader: `${LUMIERE} void main() { gl_FragColor = vec4(${NOIR}, 1.); }`});
 /* le voile des roues qui tournent vite : coureur.js règle uAlpha selon la vitesse */
 const matiereVoile = () => matiere({vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: {uAlpha: {value: 0}},
   vertexShader: "varying vec3 vC, vN; varying float vLoin; void main() { vC = color; vN = mat3(modelMatrix) * normal; vec4 q = modelViewMatrix * vec4(position, 1.); vLoin = -q.z; gl_Position = projectionMatrix * q; }",

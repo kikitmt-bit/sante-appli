@@ -6,7 +6,7 @@
 const FILM = {t: [], s: [], d: [], ev: [], prochain: 0, actif: false, plans: [], k: 0, tau: 0, phase: null, ensuite: null, avant: null, el: null};
 const FILM_PAS = .2, FILM_MIN = 50;   // au moins 10 s de trajet
 
-function filmDepart() { Object.assign(FILM, {t: [], s: [], d: [], ev: [], prochain: 0}); }   // une nouvelle sortie
+function filmDepart() { Object.assign(FILM, {t: [], s: [], d: [], ev: [], plans: [], prochain: 0}); }   // une nouvelle sortie
 function filmNoter() {   // à chaque image d'une sortie lancée, hors pause
   if (FILM.actif || S.fige || S.t < FILM.prochain) return;
   FILM.prochain = S.t + FILM_PAS; FILM.t.push(S.t); FILM.s.push(S.s); FILM.d.push(S.dist);
@@ -32,7 +32,7 @@ function filmChoisir() {
   for (let i = 1; i < n; i++) { const ti = lieuEn(F.s[i]); if (ti && ti !== avant) ajoute({tc: F.t[i] + 4, av: 2.5, ap: 2.5, plan: "cote", cle: "p" + ti, score: 10, titre: ti.toUpperCase(), sous: ""}); avant = ti; }
   const fen = Math.round(4 / FILM_PAS), moy = (F.d[n - 1] - F.d[0]) / Math.max(1, t1 - t0); let mx = 0, im = -1;   // ton plus gros effort : les 4 secondes les plus rapides, si elles dépassent nettement ta moyenne
   for (let i = fen; i < n; i++) { const v = (F.d[i] - F.d[i - fen]) / Math.max(.1, F.t[i] - F.t[i - fen]); if (v > mx) { mx = v; im = i; } }
-  if (im > 0 && moy > .3 && mx > moy * 1.12) ajoute({tc: F.t[im] - 1, av: 3, ap: 2, plan: "cote", cle: "sprint", score: 40, titre: "TON PLUS GROS EFFORT", sous: (mx * 3.6).toFixed(1) + " km/h"});
+  if (im > 0 && moy > .3 && mx > moy * 1.12) ajoute({tc: F.t[im] - 1, av: 3, ap: 2, plan: "cote", cle: "sprint", score: 40, titre: "TON PLUS GROS EFFORT", sous: (mx * 3.6).toFixed(1).replace(".", ",") + " km/h"});
   C.sort((a, b) => b.score - a.score);   // les meilleurs, assez loin les uns des autres, jamais deux fois le même endroit
   const pris = [], cles = new Set();
   for (const c of C) { if (pris.length >= 5) break; if (cles.has(c.cle) || pris.some(p => c.ta < p.tb + .5 && c.tb > p.ta - .5)) continue; pris.push(c); cles.add(c.cle); }
@@ -45,9 +45,6 @@ function filmChoisir() {
 /* ---- l'écran du film : bandes de cinéma, le titre du moment, « Passer », le noir entre deux plans, tes chiffres à la fin ---- */
 function filmEcran() {
   if (FILM.el) return FILM.el;
-  const st = document.createElement("style");
-  st.textContent = "#film{position:fixed;inset:0;pointer-events:none;z-index:40;font-family:inherit}#film .bande{position:absolute;left:0;right:0;height:9vh;background:#000;transition:transform .5s}#film .b1{top:0;transform:translateY(-100%)}#film .b2{bottom:0;transform:translateY(100%)}#film.on .b1,#film.on .b2{transform:none}#film .noir{position:absolute;inset:0;background:#000;opacity:0}#film .tete{position:absolute;left:max(2.2vw,env(safe-area-inset-left,0px));top:2.2vh;font-size:min(4vh,3vw);color:#F8C838;letter-spacing:.08em}#film .titre{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:min(9vh,7vw);opacity:0;transition:opacity .4s}#film .titre small{font-size:.45em;color:#F8C838;-webkit-text-stroke:.1em #1B2440}#film .titre.vu{opacity:1}#film .fin{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;font-size:min(8vh,6vw);opacity:0;transition:opacity .5s}#film .fin.vu{opacity:1}#film .fin small{font-size:.45em;color:#F8C838;margin-bottom:.3em}#film .fin p{margin:.25em 0 0;font-size:.55em}#film button{position:absolute;right:max(2.2vw,env(safe-area-inset-right,0px));bottom:calc(9vh + 1.5vh);pointer-events:auto;font:inherit;font-size:min(4.4vh,3.6vw);padding:.15em .9em;color:#383828;background:#F8F8E8;border:2px solid #484838;border-radius:12px 5px;box-shadow:3px 3px 0 #1B2440}body.film .hud,body.film #planche,body.film #panneau{display:none!important}body.film #film .hud{display:block!important}";
-  document.head.appendChild(st);
   const el = document.createElement("div"); el.id = "film"; el.hidden = true;
   el.innerHTML = "<div class=\"noir\"></div><div class=\"bande b1\"></div><div class=\"bande b2\"></div><div class=\"hud tete\">LE RÉSUMÉ DE TA SÉANCE</div><div class=\"hud titre\"><span></span><small></small></div><div class=\"hud fin\"></div><button type=\"button\">Passer ▶</button>";
   document.body.appendChild(el);
@@ -94,7 +91,7 @@ function filmCadrer() {   // après cadrer() : le plan du moment remplace la cam
   const sur = (c, h) => { c.y = Math.max(c.y + h, hauteur(c.x, c.z) + 1.1); return c; };
   let c;
   if (plan === "face") c = sur(pose(S.s + 7 + 2 * (1 - u), M.d * .4), 1.25);
-  else if (plan === "cote") c = sur(pose(S.s + lerp(5, -3, u), ((M.d || 0) > 0 ? -1 : 1) * Math.max(2.4, at(S.s).w * .78)), 1.5);
+  else if (plan === "cote") c = sur(pose(S.s + lerp(5, -3, u), ((M.d || 0) > 0 ? -1 : 1) * 2.4), 1.5);
   else { c = pose(S.s - lerp(7, 4, u), 0); c.y += lerp(8, fini ? 18 : 12, u); }
   camera.position.set(c.x, c.y, c.z); camera.lookAt(cible.x, cible.y, cible.z);
   let fov = plan === "haut" ? 55 : 50; if (camera.aspect < 1) fov = Math.min(92, 2 * Math.atan(Math.tan(fov * Math.PI / 360) / camera.aspect) * 180 / Math.PI);
@@ -107,7 +104,7 @@ function filmFinir() {   // fini, ou passé : tout comme avant, puis la suite (l
   document.body.classList.remove("film"); el.hidden = true;
   const suite = F.ensuite; F.ensuite = null; if (suite) suite();
 }
-const filmRevoirBouton = () => FILM.t.length >= FILM_MIN && !S.fige ? `<button class="sec" id="fFilm">🎬 Revoir le film</button>` : "";
+const filmRevoirBouton = () => FILM.plans.length ? `<button id="fFilm">🎬 Revoir le film</button>` : "";
 
 window.__filmEssai = (minutes = 4) => {   // une fausse sortie, sans rouler
   if (!S.mode) commencer("essai"); mettrePause(); filmDepart();

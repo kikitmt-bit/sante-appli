@@ -11,46 +11,15 @@ const VEST_COULEURS = {
   bas: [["bas_couleurs", 0, "Couleur 1"], ["bas_couleurs", 1, "Couleur 2"]], chaussettes: [["chaussettes_couleur", null, "Couleur"]],
   chaussures: [["chaussures_couleur", null, "Couleur"]], gants: [["gants_couleur", null, "Couleur"]]};
 const VEST_VELO_COUL = [["cadre", "Cadre"], ["cadre2", "Filet du cadre"], ["jante", "Jantes"], ["selle", "Selle"], ["guidoline", "Guidoline"], ["pneu", "Pneus (de couleur)"]];
-const VEST_CSS = `
-#vestiaire { position: fixed; inset: 0; z-index: 30; display: flex; background: #22315A; color: #383828; font-size: clamp(15px, 2.1vh, 21px); line-height: 1.1; }
-#vestiaire .v-scene { position: relative; flex: 1 1 46%; min-width: 0; }
-#vestiaire .v-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
-#vestiaire .v-aide { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; color: #F8F8E8; opacity: .75; font-size: .85em; pointer-events: none; text-shadow: 2px 2px 0 #1B2440; }
-#vestiaire .v-titre { position: absolute; left: 16px; top: 12px; color: #F8C838; font-size: 1.9em; text-shadow: 3px 3px 0 #1B2440; pointer-events: none; }
-#vestiaire .v-panneau { flex: 1 1 54%; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 14px 0; box-sizing: border-box; }
-#vestiaire .v-haut { display: flex; gap: 8px; flex-wrap: wrap; flex: none; }
-#vestiaire button { font: inherit; color: inherit; cursor: pointer; border: 3px solid #484838; border-radius: 12px 5px; box-shadow: 3px 3px 0 #1B2440; background: #F8F8E8; padding: .3em .7em; }
-#vestiaire button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #1B2440; }
-#vestiaire .v-haut .on { background: #F8C838; }
-#vestiaire .v-ok { margin-left: auto; background: #D83830; color: #F8F8E8; }
-#vestiaire .v-liste { flex: 1; overflow-y: auto; background: #F8F8E8; border: 3px solid #484838; border-radius: 12px 5px; box-shadow: 3px 3px 0 #1B2440; padding: 6px 14px 14px; }
-#vestiaire h3 { margin: 12px 0 5px; font-weight: normal; color: #C03028; font-size: 1.15em; }
-#vestiaire .v-choix { display: flex; flex-wrap: wrap; gap: 6px; }
-#vestiaire .v-choix button { padding: .2em .55em; font-size: .9em; box-shadow: 2px 2px 0 #1B2440; border-width: 2px; }
-#vestiaire .v-choix button.on { background: #F8C838; }
-#vestiaire .v-coul { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
-#vestiaire .v-coul small { color: #686850; min-width: 5.5em; font-size: .78em; }
-#vestiaire .v-coul button { width: 1.7em; height: 1.7em; padding: 0; border-radius: 50%; border-width: 2px; box-shadow: 1px 1px 0 #1B2440; }
-#vestiaire .v-coul button.on { outline: 3px solid #F8C838; outline-offset: 1px; }
-#vestiaire .v-petit { color: #686850; font-size: .8em; margin: 10px 0 0; }
-#vestiaire .v-attente { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #F8F8E8; text-shadow: 2px 2px 0 #1B2440; }
-@media (orientation: portrait) { #vestiaire { flex-direction: column; } #vestiaire .v-scene { flex: 0 0 40%; } #vestiaire .v-panneau { padding: 0 10px 10px; } }`;
-
 async function ouvrirVestiaire() {
   if (VEST.el) return;
   Object.assign(VEST,{fc:null,fv:null,change:false,glisse:null,auto:true,angle:.96,refaitVelo:false});
   VEST.onglet="tenue";
-  if (!document.getElementById("vestiaireCss")) { const st = document.createElement("style"); st.id = "vestiaireCss"; st.textContent = VEST_CSS; document.head.appendChild(st); }
   const el = VEST.el = document.createElement("div"); el.id = "vestiaire";
-  el.innerHTML = `<div class="v-scene"><canvas></canvas><div class="v-titre">Le vestiaire</div><div class="v-aide">Fais-le tourner du doigt</div><div class="v-attente">Ton coureur arrive…</div></div>
-    <div class="v-panneau"><div class="v-haut"><button data-o="coureur">Le coureur</button><button data-o="velo">Le vélo</button><button class="v-hasard">🎲 Au hasard</button><button class="v-ok">✓ C'est parti</button></div>
-    <div class="v-liste"></div></div>`;
-  el.classList.add("bulle");
-    el.querySelector(".v-titre").textContent="Vestiaire";
-    el.querySelector(".v-aide").textContent="Glisse pour tourner";
-    el.querySelector(".v-haut").innerHTML='<button data-o="tenue">Tenue</button><button data-o="coureur">Visage</button><button data-o="velo">Vélo</button>';
-    el.querySelector(".v-panneau").insertAdjacentHTML("beforeend",`<div class="v-etat" role="status" hidden></div><div class="v-actions"><button class="v-annuler">Annuler</button><button class="v-hasard">Au hasard</button><button class="v-ok" disabled>✓ Valider</button></div>`);
-    el.querySelector(".v-annuler").onclick=()=>{VEST.change=false;fermerVestiaire()};
+  el.innerHTML = `<div class="v-scene"><canvas></canvas><div class="v-titre">Vestiaire</div><div class="v-aide">Glisse pour tourner</div><div class="v-attente">Ton coureur arrive…</div></div>
+    <div class="v-panneau"><div class="v-haut"><button data-o="tenue">Tenue</button><button data-o="coureur">Visage</button><button data-o="velo">Vélo</button></div><div class="v-liste"></div>
+    <div class="v-etat" role="status" hidden></div><div class="v-actions"><button class="v-annuler">Annuler</button><button class="v-hasard">Au hasard</button><button class="v-ok" disabled>✓ Valider</button></div></div>`;
+  el.querySelector(".v-annuler").onclick = () => { VEST.change = false; fermerVestiaire(); };
   document.body.appendChild(el);
   el.querySelectorAll("[data-o]").forEach(b => b.onclick = () => { VEST.onglet = b.dataset.o; el.querySelector(".v-liste").scrollTop=0; dessinerVestiaire(); });
   el.querySelector(".v-ok").onclick = validerBulle;

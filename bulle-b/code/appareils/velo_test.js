@@ -55,23 +55,12 @@ function majVT() {
 }
 function ouvrirTestVelo() {
   if (!VT.el) {
-    const st = document.createElement("style");
-    st.textContent = `#vTest{position:fixed;inset:0;z-index:99990;background:rgba(20,28,58,.94);overflow:auto;font-family:"Jersey 15",system-ui,sans-serif;color:#383828;padding:12px 12px 70px}
-      #vTest .vt-boite{max-width:760px;margin:0 auto 10px;background:#F8F8E8;border:3px solid #484838;border-radius:12px 5px;box-shadow:3px 3px 0 #484838;padding:10px 14px}
-      #vTest h2{margin:0 0 6px;font-size:1.5em;color:#C03028} #vTest h3{margin:0 0 6px;font-size:1.15em;color:#B05010}
-      #vTest .vt-l{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #c8c8b0;padding:3px 0} #vTest .vt-l span{color:#686850} #vTest .vt-l b{text-align:right;font-weight:normal}
-      #vTest .vt-fort{font-size:1.35em;color:#383828} #vTest i{color:#a0a088} #vTest .vt-ok{color:#2a8a40;font-style:normal} #vTest .vt-ko{color:#C03028;font-style:normal}
-      #vTest button{font:inherit;font-size:1.05em;background:#D83830;color:#fff;border:2px solid #484838;border-radius:8px 4px;padding:6px 12px;margin:3px 4px 3px 0;cursor:pointer}
-      #vTest button.vt-doux{background:#F8F8E8;color:#383828} #vTest button:disabled{opacity:.4} #vTest .vt-x{position:fixed;top:10px;right:14px;z-index:99991}
-      #vTest pre{white-space:pre-wrap;font-size:.85em;max-height:260px;overflow:auto;background:#fff;border:1px solid #c8c8b0;padding:6px;margin:0}
-      #vTest .vt-brut{font-size:.85em;margin:4px 0 0;word-break:break-all} #vTest code{font-size:.95em} #vTest p{margin:4px 0}`;
-    document.head.appendChild(st);
     VT.el = document.createElement("div"); VT.el.id = "vTest";
     VT.el.innerHTML = `<button class="vt-x vt-doux" id="vtFermer">✕ Fermer</button>
       <div class="vt-boite"><h2>Tester le vélo</h2>
         <p>1. Sur l'écran du vélo, ouvre la tuile <b>FTMS</b> (« Service d'appareils de fitness »). 2. Touche « Relier mon vélo ». 3. Pédale : les chiffres doivent bouger.</p>
         <button id="vtRelier">Relier mon vélo</button><button class="vt-doux" id="vtTous">Voir tous les appareils Bluetooth</button><button class="vt-doux" id="vtFaux">Faux vélo (essai)</button>
-        <p id="vtEtat"></p><p style="font-size:.85em;color:#686850">${escVT(navigateurVT())}</p></div>
+        <p id="vtEtat"></p><p class="vt-petit">${escVT(navigateurVT())}</p></div>
       <div class="vt-boite"><h3>En direct</h3><div id="vtDirect"></div></div>
       <div class="vt-boite"><h3>Ce qu'il dit savoir faire</h3><div id="vtSait"></div></div>
       <div class="vt-boite" id="vtOrdres"><h3>Lui donner des ordres</h3><p>Pédale, touche un bouton, et regarde si la résistance change et ce qu'il répond (journal).</p>
@@ -94,7 +83,7 @@ function ouvrirTestVelo() {
         <button id="vtMesurer">Mesurer</button> <span id="vtMesure"></span>
         <p><b>Guidon</b> : ensuite, sans rien toucher à l'écran, appuie quelques fois sur <b>+</b> puis sur <b>−</b> du guidon en pédalant : chaque appui vu par le jeu s'écrit dans le journal (« le niveau a changé tout seul »).</p></div>
       <div class="vt-boite"><h3>Journal</h3><pre id="vtJournal"></pre>
-        <p><button id="vtCopier">📋 Copier le rapport pour Claude</button></p><textarea id="vtTexte" hidden style="width:100%;height:160px"></textarea></div>`;
+        <p><button id="vtCopier">📋 Copier le rapport pour Claude</button></p><textarea id="vtTexte" hidden></textarea></div>`;
     document.body.appendChild(VT.el);
     const relier = async (faux, tous) => { $("vtEtat").textContent = "…"; const t = setInterval(majVT, 300); await relierCapteur(faux, tous); clearInterval(t); majVT(); };
     $("vtRelier").onclick = () => relier(false, false); $("vtTous").onclick = () => relier(false, true); $("vtFaux").onclick = () => relier(true, false);

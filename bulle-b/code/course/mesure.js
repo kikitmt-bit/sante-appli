@@ -1,4 +1,18 @@
-/* ============ les mesures : seulement avec ?diag=1 ============
+/* ============ la fluidité ============ */
+/* celle de toute la sortie, par bouts de 50 m : images, retards (plus de 50 ms) et temps de calcul du jeu (hors carte graphique) ; elle part avec le rapport du vélo (journal.js) */
+const FLUIDE = {bouts: [], avant: 0, n: 0, lentes: 0};
+function mesurerTour(debut) {
+  const fin = performance.now(), actif = S.mode && !S.pause && !MENU.ouvert && !FILM.actif && !document.hidden;
+  if (actif && FLUIDE.avant) { const k = Math.floor(S.s / 50), b = FLUIDE.bouts[k] || (FLUIDE.bouts[k] = {n: 0, ms: 0, lentes: 0, calcul: 0}), dt = fin - FLUIDE.avant; b.n++; b.ms += dt; b.calcul += fin - debut; FLUIDE.n++; if (dt > 50) { b.lentes++; FLUIDE.lentes++; } }
+  FLUIDE.avant = actif ? fin : 0;
+}
+function rapportFluide() {
+  if (!FLUIDE.n) return []; let ms = 0, calcul = 0; FLUIDE.bouts.forEach(b => { ms += b.ms; calcul += b.calcul; });
+  return ["Bulle B · toute la sortie : " + (FLUIDE.n / ms * 1000).toFixed(1) + " images/s, " + (FLUIDE.lentes / FLUIDE.n * 100).toFixed(1) + " % en retard (plus de 50 ms), calcul " + (calcul / FLUIDE.n).toFixed(1) + " ms par image · ordres groupés : " + (BLOCS.multi ? "oui" : "non"),
+    "fluidité par bout de 50 m (mètre:images/s/retards/calcul en ms) : " + FLUIDE.bouts.map((b, k) => k * 50 + ":" + (b.n / b.ms * 1000).toFixed(1) + "/" + b.lentes + "/" + (b.calcul / b.n).toFixed(1)).filter(Boolean).join(" ")];
+}
+
+/* ---- les mesures, seulement avec ?diag=1 ----
    Combien coûte une image, sur le PC ou sur l'écran du vélo. Rien ne change sans ?diag=1. Dans la console, ou depuis les outils (outils/) :
      __diag.course(s0, longueur, v)   le cycliste roule tout seul de s0 à s0 + longueur (m) à v m/s, puis repart de s0
      __diag.duo(true)                 un second cycliste complet à côté (toujours mesurer avec deux vélos)

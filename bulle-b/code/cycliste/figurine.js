@@ -3,7 +3,7 @@
    squelette grimpeur.glb sont chargés à part, dans cycliste/, pendant que le monde se charge. Ses matières sont dans
    matieres.js. Sa tenue et son vélo sont choisis au vestiaire et gardés sur l'appareil (bulle_vestiaire_v1). */
 const COUREUR = {etat: "", e: null, g: null};   // etat : "charge", "modele", "pret" ou "echec"
-const COUREUR_BASE = new URL(DOSSIER_CYCLISTE, location.href).href;
+const COUREUR_BASE = new URL(DOSSIER_COUREUR, location.href).href;
 const COUREUR_LIBS = ["loaders/GLTFLoader", "utils/SkeletonUtils", "utils/BufferGeometryUtils"].map(n => "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/" + n + ".js");
 function scriptCoureur(src) {
   return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.async = false; s.onload = ok; s.onerror = () => ko(new Error(src)); document.head.appendChild(s); });

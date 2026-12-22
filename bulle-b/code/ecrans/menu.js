@@ -3,7 +3,7 @@
    la machine au monde qui se construit derrière (chantier.js). L'accueil : le petit col, ton record, ton fantôme, « Rouler » qui se remplit,
    « Rouler à deux » quand la salle répond, tes sorties, ton coureur. Les Options : options.js. Le salon à deux : salon.js. */
 const MENU = {ouvert: false, feuille: null, sur: 0, jet: 0};
-const MB = {ecran: AMI.salon ? "duo" : "accueil", reprise: null, charge: 0, photo: false, dossier: PARAMS.get("menu_img") || "./menu/"};
+const MB = {ecran: AMI.salon ? "duo" : "accueil", reprise: null, charge: 0, photo: false, dossier: DOSSIER_MENU};
 const CLE_SORTIES = "bulle_sorties", CLE_PHOTO = "bulle_photo", ENCRE = "#172a38";
 const escM = t => String(t === undefined || t === null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const kmBulle = m => (m / 1000).toFixed(m < 99950 ? 1 : 0).replace(".", ",") + " km";
@@ -40,8 +40,8 @@ function accueilBulle(reprise, attend) {
       ${caseBulle("coureur", Q.coureur, `<polygon points="1340,985 1890,940 1890,1060 1340,1060" fill="#5b5b72"/><image id="mbPhoto" href="${escM(photoBulle())}" x="1612" y="782" width="246" height="252"/>`, 6, "#9fd0d8")}</svg>
     <div class="mb-titre">Bulle B</div>
     <div class="mb-haut"><span id="mbCoeur" hidden><svg width="30" height="28" viewBox="0 0 30 28"><path d="M15 26C4 17 2 12 2 8.500a6.500 6.500 0 0 1 13-2 6.500 6.500 0 0 1 13 2C28 12 26 17 15 26z" fill="#c43d28" stroke="${ENCRE}" stroke-width="3"/></svg><b></b></span>
-      ${boutonPlein("mb-bt")}${!CABLE.voulu && BT_OK ? `<button class="mb-bt" id="mbRelier"></button>` : ""}<button class="mb-bt" id="mRegl">Options</button>${menuPersoVelo ? `<a class="mb-bt m-menu-perso" href="intent://menu#Intent;scheme=pathetico-velo;package=com.boqun.aircast;end">Menu perso</a>` : ""}</div>
-    <section class="mb-carte"><h1 style="font-size:74px">${COL.nom}</h1><div class="mb-faits"><span>${kmBulle(COL.m)}</span><span>+${COL.d} m</span><span>≈ ${min} min le tour</span></div>${profilBulle(366, 76)}
+      ${boutonPlein("mb-bt")}${!CABLE.voulu && BT_OK ? `<button class="mb-bt" id="mbRelier"></button>` : ""}<button class="mb-bt" id="mRegl">Options</button>${menuPersoVelo ? `<a class="mb-bt" href="intent://menu#Intent;scheme=pathetico-velo;package=com.boqun.aircast;end">Menu perso</a>` : ""}</div>
+    <section class="mb-carte"><h1>${COL.nom}</h1><div class="mb-faits"><span>${kmBulle(COL.m)}</span><span>+${COL.d} m</span><span>≈ ${min} min le tour</span></div>${profilBulle(366, 76)}
       <div class="mb-rec"><span>Ton record</span><b>${record ? chrono(record) : "Pas encore"}</b></div>
       <button class="mb-fantome" id="mbFantome" role="switch"><img id="mbPhotoF" src="${escM(photoBulle())}" alt=""><span></span><i></i></button></section>
     ${reprise || attend ? `<div class="mb-avis">${attend ? `<p>Une sortie attend d'être envoyée : recharge la page.</p>` : ""}

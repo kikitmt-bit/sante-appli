@@ -63,11 +63,8 @@ function sonVelo(dt, v, pente, libre, pedale) {   // construit au premier besoin
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.022 * ks, t + .22); g.gain.exponentialRampToValueAtTime(.0005, t + .85); s.connect(f); f.connect(g); g.connect(SON.sortie); s.start(t, Math.random()); s.stop(t + .9); }
 }
 
-/* le sommet annoncé, en petit en bas à gauche, 4 s */
-function noteSommet(txt) {
-  clearTimeout(VIT.noteT); plusTard(() => { $("note").textContent = txt; $("note").classList.add("vu"); });
-  VIT.noteT = setTimeout(() => $("note").classList.remove("vu"), 4000);
-}
+/* le sommet annoncé 4 s, à la place du nom du lieu */
+function noteSommet(txt) { clearTimeout(VIT.noteT); VIT.note = txt; VIT.noteT = setTimeout(() => { VIT.note = ""; }, 4000); }
 function sommetMaj() {
   if (S.tour !== VIT.tour) { VIT.tour = S.tour; VIT.vus.clear(); }
   if (!S.mode || FILM.actif) return;

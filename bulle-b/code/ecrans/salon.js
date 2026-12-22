@@ -13,7 +13,7 @@ function salonBulle() {
       <polygon points="${ptsBulle(Q.partir)}" fill="${E.ok ? "#ffd43f" : "#fff0b8"}" stroke="${ENCRE}" stroke-width="6" stroke-linejoin="round"/><path d="M800 914v64l54-32z" fill="${ENCRE}"${E.ok ? "" : ` opacity=".35"`}/></svg>
     <button class="mb-bt mb-retour" id="mbRetour">${FLECHE_RETOUR}Retour</button><div class="mb-titre2">Rouler à deux</div>
     <div class="mb-haut">${!CABLE.voulu && BT_OK ? `<button class="mb-bt" id="mbRelier"></button>` : ""}</div>
-    <div class="mb-nom mb-salon-c"><h2>${COL.nom}</h2><p><span>${kmBulle(COL.m)}</span><span>+${COL.d} m</span></p></div>
+    <div class="mb-nom"><h2>${COL.nom}</h2><p><span>${kmBulle(COL.m)}</span><span>+${COL.d} m</span></p></div>
     <div class="mb-joueur" style="left:76px">${nom && !MB.nomme ? `<h1 id="mbRenommer">${escM(nom)}</h1>` : `<input id="mbNom" maxlength="14" placeholder="Ton prénom" autocomplete="off" spellcheck="false" aria-label="Ton prénom" value="${escM(nom)}">`}
       ${MB.reprise ? `<p>Ta dernière sortie s'est interrompue<br>(${fmt(MB.reprise.t)}) : on fait quoi ?</p><button class="mb-bt on" id="mReprise">La récupérer</button><br><button class="mb-bt" id="mJeter">L'effacer</button>` : etiquette(p === 100, p === 100 ? "Prêt" : `Se prépare… ${p} %`)}</div>
     <div class="mb-joueur${autre ? "" : " sombre"}" style="left:1060px"><h1>${escM(autre ? nomAmi() : AMI.nom || "Ton ami")}</h1>

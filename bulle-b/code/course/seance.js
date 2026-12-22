@@ -41,14 +41,14 @@ $("bFin").addEventListener("pointerdown", e => { e.stopPropagation();
 const cadenceBulle = b => b.t > 0 && b.pedales > 0 ? Math.round(b.pedales * 600 / b.t) / 10 : null;   // la moyenne en mouvement et en roue libre, pauses exclues
 function resume(b) {
   const rpm = cadenceBulle(b), meilleur = b.tours.length ? Math.min(...b.tours) : 0;
-  return `<div class="chiffres bilan-bulle"><div><small>TEMPS</small>${fmt(b.t)}</div><div><small>TOURS</small>${b.tours.length}</div>
-    <div><small>CADENCE</small>${rpm == null ? "—" : Math.round(rpm) + '<span style="font-size:.62em"> tr/min</span>'}</div><div><small>DISTANCE</small>${metres(b.dist)} m</div></div>
+  return `<div class="chiffres"><div><small>TEMPS</small>${fmt(b.t)}</div><div><small>TOURS</small>${b.tours.length}</div>
+    <div><small>CADENCE</small>${rpm == null ? "—" : Math.round(rpm) + '<span> tr/min</span>'}</div><div><small>DISTANCE</small>${metres(b.dist)} m</div></div>
     ${b.tours.length ? `<div class="tours">${b.tours.map((t, i) => `<span class="${t === meilleur && b.tours.length > 1 ? "mieux" : ""}">Tour ${i + 1} · ${chrono(t)}</span>`).join("")}</div>` : `<p class="petit">Aucun tour complet.</p>`}`;
 }
 function finEssai() {
   const essai = S.mode === "essai";
   const p = panneau(`<h1>${essai ? "Fin de l'essai" : "Fin de la séance"}</h1>${resume(bilanDe())}<p class="petit">${essai ? "Un essai n'est jamais enregistré." : "Aucun vélo n'a donné ta vitesse : sans lui, je ne sais pas ce que tu as vraiment fait, cette séance ne comptera nulle part."}</p>
-    <div class="choix"><button class="rouge" id="fMenu">▶ ${essai ? "Retour au menu" : "Terminer (rien n'est gardé)"}</button><button class="sec" id="fReprendre">Reprendre</button>${filmRevoirBouton()}${boutonRapportVelo()}</div>`);
+    <div class="choix"><button class="fort" id="fMenu">▶ ${essai ? "Retour au menu" : "Terminer (rien n'est gardé)"}</button><button id="fReprendre">Reprendre</button>${filmRevoirBouton()}${boutonRapportVelo()}</div>`);
   relierRapportVelo(p);
   if (p.querySelector("#fFilm")) p.querySelector("#fFilm").onclick = () => { fermerPanneau(); filmJouer(finEssai); };
   p.querySelector("#fMenu").onclick = () => { ecrireLS(ENCOURS, null); ouvrirMenu(); };
@@ -58,9 +58,9 @@ function ouvrirFin(b, recuperee) {
   if (!aDuContenu(b)) { ecrireLS(ENCOURS, null); ouvrirMenu(); return; }
   let jeter = 0;
   const p = panneau(`<h1>${recuperee ? "Séance interrompue" : "Fin de la séance"}</h1>
-    <div class="choix"><button class="sec" id="fJeter">✕ Annuler la séance (elle ne comptera pas)</button></div>${resume(b)}
+    <div class="choix"><button id="fJeter">✕ Annuler la séance (elle ne comptera pas)</button></div>${resume(b)}
     <p class="petit">Distance mesurée par ton vélo.</p><p class="alerte" id="fErreur"></p>
-    <div class="choix"><button class="rouge" id="fGarder">▶ Enregistrer la séance</button>${recuperee ? "" : `<button class="sec" id="fReprendre">Reprendre</button>${filmRevoirBouton()}`}${boutonRapportVelo()}</div>`);
+    <div class="choix"><button class="fort" id="fGarder">▶ Enregistrer la séance</button>${recuperee ? "" : `<button id="fReprendre">Reprendre</button>${filmRevoirBouton()}`}${boutonRapportVelo()}</div>`);
   relierRapportVelo(p);
   if (!recuperee) { p.querySelector("#fReprendre").onclick = reprendre; const f = p.querySelector("#fFilm"); if (f) f.onclick = () => { fermerPanneau(); filmJouer(() => ouvrirFin(b, false)); }; }
   p.querySelector("#fJeter").onclick = e => { if (++jeter < 2) { e.target.textContent = "Sûr ? Touche encore : rien ne sera gardé"; return; } ecrireLS(ENCOURS, null); ouvrirMenu(); };
@@ -79,7 +79,7 @@ function garder(b) {
   if (!ecrireLS(ATTENTE, [...deja, {seance: s, ...(recs ? {records: recs} : {})}])) return "Impossible de garder la séance sur cet appareil (plus de place ?).";
   envoyerRapportAuto(); ecrireLS(ENCOURS, null);
   const p = panneau(`<h1>Séance gardée !</h1>${resume(b)}<p id="gEnvoi">${D.inscrit ? "Je l'envoie…" : D.horsLigne ? "Le serveur n'a pas répondu au démarrage : elle reste sur cet appareil et partira au prochain lancement." : D.api ? "Ton compte n'est pas encore inscrit à Poké Fit : elle reste sur cet appareil." : "Un essai hors ligne : elle reste sur cet appareil."}</p>
-    <div class="choix"><button class="rouge" id="gMenu">▶ Retour au menu</button></div>`);
+    <div class="choix"><button class="fort" id="gMenu">▶ Retour au menu</button></div>`);
   p.querySelector("#gMenu").onclick = ouvrirMenu;
   if (D.inscrit) envoyerSeances().then(ok => { if (ok) chargerSorties(); const e = p.querySelector("#gEnvoi"); if (e) e.textContent = ok ? "Envoyée ! Elle compte dans Poké Fit d'ici quelques minutes." : "Pas encore envoyée (réseau ?) : elle reste sur cet appareil et repartira au prochain lancement."; });
   return null;
