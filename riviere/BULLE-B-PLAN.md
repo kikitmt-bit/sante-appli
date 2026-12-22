@@ -47,6 +47,12 @@ Mis en ligne le 22/12 avec son accord. Marge pour les chantiers 2, 3, 8, 10 : ~2
 18 h 53, avant leur mise en ligne). Le rapport part tout seul ; le relire avec `sorties.py`. Seul le chantier 7 en dépend.
 Vérifier aussi qu'une fabrication ratée de Bulle B ne passe pas inaperçue dans `pathetico.yml`.
 
+*c) Deux petites choses vues le 22/12, à faire avec la prochaine mise à jour :*
+- **Le cycliste s'envole après un gel de l'image** (plus de ~0,25 s, en montée ; vu sur PC en habillant l'ami en pleine course, 8 m de haut). `riviere/moteur/monture.js`, l. 50 :
+  la position avance du vrai temps écoulé, mais `vSol` divise par un temps borné à 0,05 s, donc la route semble bondir. Diviser par le vrai temps écoulé. Le défaut est aussi dans
+  Bulle. Pire gel mesuré sur le vélo : 0,15 s (rien ne se voit). Contrôle : hauteur du cycliste au-dessus de la route pendant `habillerAmi`.
+- **Les images montrées en retard** par l'écran (3 à 10 % selon l'essai, dans les deux versions) : cause inconnue.
+
 **2. Un seul coup de crayon.** Aujourd'hui deux dessins dans la même image : arbres et cycliste en aplats au bord net, sol en dégradés avec des ombres floues.
 Essai : ombres portées à bord net, prairies et versants en deux ou trois tons francs, même trait, même lumière. Le sol du petit col est peint par `peindreCol20`
 (1 point = 50 cm, `uChemins18`) et `CUIT_FS`. Deux ou trois versions sur la page au trait ; Kiki choisit. À faire avant le 3, pour ne pas dessiner deux fois.
