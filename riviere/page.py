@@ -276,7 +276,7 @@ def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=Fa
     js = "\n".join(moteur(velo, lire_module) + [recettes(lire_module), source_piste_page()] +
                    [_module("jeu", m, paysages_pc) for m in JEU])
     if actif:
-        js += "".join("\n" + _module(d, n, paysages_pc) for d, n in (("jeu", "duo"), ("tilleuls19", "ami"), ("tilleuls19", "planche"), ("tilleuls19", "menu_bulle")))
+        js += "".join("\n" + _module(d, n, paysages_pc) for d, n in (("jeu", "duo"), ("tilleuls19", "ami"), ("tilleuls19", "planche"), ("tilleuls19", "menu_bulle"), ("tilleuls19", "blocs")))
     if paysages_pc:
         terrain = RACINE / "tilleuls19"
         contenu = terrain / "contenu/paysages"

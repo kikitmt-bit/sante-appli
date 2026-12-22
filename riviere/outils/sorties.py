@@ -70,9 +70,10 @@ def main():
             continue
         version = tete.split("résistance ")[1].split(" ·")[0] if "résistance " in tete else "avant le 21/12"
         D, cote, libre = juger(L)
+        fluide = next((l for l in texte[:6000].splitlines() if " · toute la sortie : " in l), "")
         n = {k: sum(d[0] == k for d in D) for k in ("fausse", "secousse", "⚑")}
         print(f"{tete.splitlines()[0].split('· ')[-1]} · {tete.split('circuit : ')[1].splitlines()[0]} · résistance {version} · fausse {n['fausse']} s sur {cote} s de côte "
-              f"({100 * n['fausse'] / max(cote, 1):.0f} %) · secousses {n['secousse']} sur {libre} s ({100 * n['secousse'] / max(libre, 1):.1f} %) · ⚑ {n['⚑']}")
+              f"({100 * n['fausse'] / max(cote, 1):.0f} %) · secousses {n['secousse']} sur {libre} s ({100 * n['secousse'] / max(libre, 1):.1f} %) · ⚑ {n['⚑']}" + (f"\n   {fluide}" if fluide else ""))
         if "--detail" in sys.argv:
             for quoi, l, a, b in D:
                 print(f"   {quoi:9} {int(l['t']) // 60}:{int(l['t']) % 60:02d}  {int(l.get('metre') or 0)} m  {l['pente']} %  rapport {int(l['vitesse'])}  {l['cadence']:.0f} tr/min  {l['kmh']} km/h  {a:.0f} Nm (vrai vélo {b:.0f})")

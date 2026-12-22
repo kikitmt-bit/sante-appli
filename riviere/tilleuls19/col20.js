@@ -608,7 +608,9 @@ function batch(pos,attr,vertex,fragment){
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  for(const [name,a] of Object.entries(attr))g.setAttribute(name,new T.Float32BufferAttribute(a,name==='bias'?1:name==='pigment'?3:2))
  const m=new T.Mesh(g,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{page:{value:tex}},vertexShader:'varying float depthH;'+vertex,fragmentShader:'varying float depthH;'+fragment}))
- scene.add(m);m.updateMatrixWorld(true)
+ m.name=attr.offset?'arbres-feuilles':'arbres-troncs'
+ const M=attr.offset?feuillage(m,atlas):enBloc(m,{nom:m.name})
+ scene.add(M);M.updateMatrixWorld(true)
 }
 const finish='gl_FragColor=vec4(mix(col,vec3(.52,.635,.675),smoothstep(25.,339.,depthH)*.86),1.);}'
 batch(p,{pigment:tones,uv,bias,offset:off},'varying vec3 sunJ;attribute vec3 pigment;attribute float bias;attribute vec2 offset;varying vec2 coord;void main(){sunJ=pigment;coord=uv;vec4 q=modelViewMatrix*vec4(position,1.);depthH=-q.z;q.x+=offset.x;q.xyz+=modelViewMatrix[1].xyz*offset.y;gl_Position=projectionMatrix*q;gl_Position.z=gl_Position.w*projectionMatrix[2].z*(-1.)+projectionMatrix[3].z*gl_Position.w/max(.1,gl_Position.w-bias);}','varying vec3 sunJ;uniform sampler2D page;varying vec2 coord;void main(){vec4 f=texture2D(page,coord);if(f.a<.46)discard;vec3 col=sunJ*mix(f.rgb/max(.55,f.a),vec3(.53,.585,.44),.23);'+finish)

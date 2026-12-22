@@ -542,6 +542,7 @@ function preparerCel(groupe) {
   const corps = []; groupe.traverse(o => { if (!o.isMesh || !o.geometry || o.userData.trait) return; lisserNormales(o.geometry); if (o.isSkinnedMesh) corps.push(o); });
   if (PARAMS.get("couture") !== "0") for (const o of corps) coutures(o);
   if (TRAIT) TRAIT.poser(groupe);
+  if (typeof resserrerCoureur === "function") resserrerCoureur(groupe);
 }
 
 const TRAIT = DA_CEL && COUREUR_CUIT && PARAMS.get("trait") !== "0" ? (() => {

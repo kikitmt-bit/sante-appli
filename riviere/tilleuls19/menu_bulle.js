@@ -52,7 +52,7 @@ function accueilBulle(reprise, attend) {
       ${autre ? caseBulle("autre", Q.autre, dansCase(imageBulle(autre), Q.autre)) : ""}
       ${caseBulle("tous", qTous, "", 6, ENCRE)}${duo ? caseBulle("duo", Q.duo, "", 6, la ? "#ffd43f" : "#fffaf0") : `<path d="M1820 675l20 19-20 19" fill="none" stroke="${CREME}" stroke-width="7"/>`}
       ${caseBulle("coureur", Q.coureur, `<polygon points="1340,985 1890,940 1890,1060 1340,1060" fill="#5b5b72"/><image id="mbPhoto" href="${escM(photoBulle())}" x="1612" y="782" width="246" height="252"/>`, 6, "#9fd0d8")}</svg>
-    <div class="mb-titre">Bulle</div>
+    <div class="mb-titre">Bulle B</div>
     <div class="mb-haut"><span id="mbCoeur" hidden><svg width="30" height="28" viewBox="0 0 30 28"><path d="M15 26C4 17 2 12 2 8.500a6.500 6.500 0 0 1 13-2 6.500 6.500 0 0 1 13 2C28 12 26 17 15 26z" fill="#c43d28" stroke="${ENCRE}" stroke-width="3"/></svg><b></b></span>
       ${boutonPlein("mb-bt")}${!CABLE.voulu && BT_OK ? `<button class="mb-bt" id="mbRelier"></button>` : ""}<button class="mb-bt" id="mRegl">Options</button>${menuPersoVelo ? `<a class="mb-bt m-menu-perso" href="intent://menu#Intent;scheme=pathetico-velo;package=com.boqun.aircast;end">Menu perso</a>` : ""}</div>
     <section class="mb-carte"><h1 style="font-size:${Math.min(78, Math.round(890 / ici.nom.length))}px">${escM(ici.nom)}</h1><div class="mb-faits"><span>${kmBulle(ici.m)}</span><span>+${ici.d} m</span><span>≈ ${min} min le tour</span></div>${profilBulle(366, 76)}

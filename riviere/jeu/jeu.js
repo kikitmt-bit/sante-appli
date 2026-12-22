@@ -132,7 +132,7 @@ function boucle(now) {
   if (MENU.ouvert && !FILM.actif && !(BANC && !BANC.fini)) { mesurerImagesDepart(now); dernier = now; if (RENDU_TOT) RENDU_TOT.pret = false; return; }   // (17/11) le menu cache tout : rien à dessiner derrière
   if (veilleMaj(now)) { dernier = now; if (RENDU_TOT) RENDU_TOT.pret = false; return; }   // (7/12) en veille : plus rien à dessiner ni à calculer
   if (now - dernier < 1000 / (DIAG && DIAG.ips || IMAGES_MAX) - 1.2) { if (HUD_ENTRE) entreDeux(now); return; }   // pas plus de 60 images par seconde ; (Bulle lot 4) le HUD entre deux images
-  if (DIAG) diagDebut();
+  const debutImage = performance.now(); if (DIAG) diagDebut();
   /* (12/12, Bulle lot 4) le dessin d'abord : l'image de l'état calculé au tour d'avant part tout de suite à la carte graphique, la logique du
      tour suivant se calcule pendant qu'elle dessine ; l'image est prête ~5 ms plus tôt et attrape son rendez-vous avec l'écran (sur le vélo,
      les images prêtes de justesse étaient montrées une trame trop tard puis la suivante une trame trop tôt : une petite saccade) */
@@ -180,7 +180,7 @@ function boucle(now) {
     CHANTIER.clic = null;
     CHANTIER.imagesDepart = {ms: 0, n: 0, lentes: 0, max: 0, precedente: null};
   }
-  mesurerImagesDepart(performance.now());
+  mesurerImagesDepart(performance.now()); if (typeof mesurerTour === "function") mesurerTour(debutImage);
   const entreRecent = HUD_ENTRE && S.mode && now - ENTRE.t < 80;   // (Bulle lot 4) ?hud_entre=1 : une trame libre vient de passer, le HUD s'y écrit ; sinon (écran à 30 Hz, machine qui peine) ici, comme avant
   if (!FILM.actif && (!LEGER || now - hudT > HUD_MS) && !entreRecent) { hudT = now; hud(); }
   if (HUD_ENTRE && !entreRecent && ENTRE.file.length) for (const f of ENTRE.file.splice(0)) f();
@@ -302,7 +302,7 @@ async function batirMonde() {
   else { await etape(() => construireTerrain(cede), "terrain"); await etape(construireRives, "rives"); await etape(() => { const t = performance.now(); construirePiste(); minuter("piste", t); return construirePlan(cede); }, "plan"); await etape(() => construireDecor(cede), "decor"); }
   await etape(() => { construireMassif(); construirePonts(); construireTunnels(); construireLointain(); construireAmbiance(); }, "divers");
   await etape(construireSprites, "sprites"); await etape(() => { construireFaune(); construireRencontres(); construireFourches(); construireOmbres(); }, "faune");
-  await etape(() => mondeImmobile(cede), "immobile");   // (1/12) les sommets partagés et les places figées : le même monde, moins de travail à chaque image (moteur/immobile.js)
+  await etape(async () => { await mondeImmobile(cede); if (typeof souderSol === "function") souderSol(); }, "immobile");   // (1/12) les sommets partagés et les places figées : le même monde, moins de travail à chaque image (moteur/immobile.js)
   } // @paysages-pc
   if (LEGER) await etape(async () => { herosAPart(); await toutEnvoyer(cede); }, "envoi");   // (1/12) l'écran léger : formes, images et shaders envoyés à la carte graphique au chargement, par paquets (rendu.js)
   await etape(async () => { const v = verifier(); if (!v.ok) console.warn("Niveau à revoir :\n" + v.erreurs.join("\n")); $("hTour").hidden = false; construireProfil();

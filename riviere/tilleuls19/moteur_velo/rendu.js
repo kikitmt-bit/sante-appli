@@ -588,14 +588,14 @@ const LOIN_K = LEGER ? .65 : 1;
 function voirLoin(m, min, max) { min *= LOIN_K; max *= LOIN_K; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); LOIN.push({m, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, r: g.boundingSphere.radius, min, max}); }
 function majLoin() { for (const q of LOIN) { const d = Math.max(0, Math.hypot(camera.position.x - q.x, camera.position.z - q.z) - q.r); q.m.visible = d >= q.min && d < q.max; } }
 const ENVOI_ANTICIPE = PARAMS.get("flush") === "1" || (PARAMS.get("flush") !== "0" && LEGER);   /* (14H-7) défaut sur l'écran léger, ?flush=0 pour comparer */
-function dessiner() { if (LOIN.length) majLoin();
+function dessiner() { if (LOIN.length) majLoin(); if (typeof majBlocs === "function") majBlocs(camera);
   renderer.info.reset(); renderer.autoClear = false;
   CIEL.cam.quaternion.copy(camera.quaternion); CIEL.cam.fov = camera.fov; CIEL.cam.aspect = camera.aspect; CIEL.cam.updateProjectionMatrix(); CIEL.m.position.y = CIEL.centre ? 0 : CIEL.y - camera.position.y; CIEL.loin.position.y = -camera.position.y;
   if (GA) { CIEL.couronnes.position.y = CIEL_GA.base - camera.position.y; CIEL.U.uNa.value = CIEL_GA.pret ? Math.min(1, (performance.now() - CIEL_GA.pret) / 2000) : 0; }
   if (GA && GA.etal) { const b = COMMUNS.uBrume.value; _BRG[0] = b.x; _BRG[1] = b.y; _BRG[2] = b.z; etalPx(_BRG, GA.etal); CIEL.U.uBr.value.set(_BRG[0], _BRG[1], _BRG[2]); if (ETAL_GA_N++ % 30 === 0) etalGATout(); }
   if (ORDRE_N++ % 30 === 0) ordonnerSol();
   if (CIEL.cuire && CIEL.m.visible) CIEL.cuire();
-  if (CIEL_APRES) { if (ORDRE_N % 10 === 1) stencilCiel(); renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); if (ENVOI_ANTICIPE) renderer.getContext().flush(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); }
+  if (CIEL_APRES) { if (ORDRE_N % 10 === 1) stencilCiel(); renderer.setRenderTarget(null); renderer.clear(); if (typeof majPlaces === "function" && BLOCS.gl) { const au = scene.autoUpdate; scene.autoUpdate = false; majPlaces(); renderer.render(scene, camera); scene.autoUpdate = au; } else renderer.render(scene, camera); if (ENVOI_ANTICIPE) renderer.getContext().flush(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); }
   else { renderer.setRenderTarget(CONTOUR ? cible : null); renderer.clear(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); renderer.clearDepth(); renderer.render(scene, camera); if (ENVOI_ANTICIPE) renderer.getContext().flush(); }
   if (VIG && !CONTOUR) renderer.render(VIG.sc, POST.cam);
   if (CONTOUR) {

@@ -58,7 +58,7 @@ async function habillerAmi(tenue) {
   if (!S.mode) { try { AMI.photo = photoDe(e); } catch (err) { console.warn("photo de l'ami :", err); } }
   if (AMI.e) { AMI.g.remove(AMI.e.groupe); jeterCoureur(AMI.e); }
   if (!AMI.g) { AMI.g = new THREE.Group(); AMI.g.name = "ami"; AMI.g.rotation.order = "YZX"; AMI.g.visible = false; scene.add(AMI.g); }
-  e.gestesAuto = false; AMI.g.add(e.groupe); AMI.g.traverse(o => { o.layers.mask = COUREUR.g.layers.mask; }); AMI.e = e; AMI.detail = -1;
+  e.gestesAuto = false; AMI.g.add(e.groupe); AMI.g.traverse(o => { o.layers.mask = COUREUR.g.layers.mask; }); AMI.e = e; AMI.detail = -1; if (typeof veloEnUn === "function") veloEnUn(e, () => AMI.e === e);
   majSalon();
 }
 

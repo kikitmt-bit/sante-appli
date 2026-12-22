@@ -123,6 +123,7 @@ async function fabriquerCoureur() {
   COUREUR.e = e; COUREUR.g = g; COUREUR.etat = "pret";
   if (FANTOME_C.g) { scene.remove(FANTOME_C.g); FANTOME_C.g = null; }
   prechaufferCoureur();
+  if (typeof veloEnUn === "function") veloEnUn(e, () => COUREUR.e === e);   // (Bulle B, tilleuls19/blocs.js) après la copie du fantôme
   if (NET.actif) herosAPart();   // (la couche du héros net : seulement s'il y a une passe du héros, sinon le monde ne le dessinerait plus)
   return e;
 }
@@ -166,7 +167,7 @@ const J = coureurSuitTes(dt, S, e, v, pente);
   E.poser(dt, COUREUR.pose = {cadence: e.roule && !e.libre ? rpm : 0, vitesse: e.roule ? Math.max(.5, e.v) : 0, pente, routeBulle, regardCourbe, danse: J.danse, effort: J.effort, sprint: J.sprint,
     braquet: J.braquet, nBraquets: J.n, fete: J.fete, salut: J.salut, regard: J.regard,
     virage: e.roule ? -VELO.incl : 0, virageProche: proche - Math.abs(VELO.incl) * .5, choc: VELO.choc || 0, cahots: sf === "paves" ? .6 : sf === "terre" ? .45 : .08});
-  g.updateMatrixWorld(true);
+  g.updateMatrixWorld(true); COUREUR.aJour = true;
   // (lot 2e, Kiki, 8/12 : « tous les autres éléments n'ont pas d'ombre, ça fait bizarre », et il était à 25 images/s au lieu de 29) : plus
   // aucune ombre sous le coureur, ni sa vraie silhouette ni l'ellipse de surfaces.js ; ?ombre=1 la rend (pour comparer)
   if (OMBRE_U) OMBRE_U.uOmbre.value.x = 0;

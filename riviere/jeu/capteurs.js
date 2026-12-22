@@ -485,6 +485,7 @@ function rapportVelo() {
     "Départ : " + (Number.isFinite(CHANTIER.jouableMs) ? CHANTIER.jouableMs + " ms entre Jouer et la première image jouable" : "non mesuré") + " · construction : " + CHANTIER.ms + " ms · étapes : " + CHANTIER.etapes.map(([nom, ms]) => nom + " " + ms + " ms").join(", "),
     pageEtMemoire(),
     ...(CHANTIER.imagesDepart?.n ? ["Fluidité sur " + (CHANTIER.imagesDepart.ms / 1000).toFixed(1) + " s actives : " + CHANTIER.imagesDepart.n + " intervalles, " + CHANTIER.imagesDepart.lentes + " au-dessus de 50 ms, pire " + Math.round(CHANTIER.imagesDepart.max) + " ms."] : []),
+    ...(typeof rapportFluide === "function" ? rapportFluide() : []),
     "temps par vitesse (s) : " + Object.keys(parVit).sort((a, b) => a - b).map(k => k + "=" + parVit[k]).join(" "),
     "ordres Bluetooth : " + STATS_ORDRES.envoyes + " envoyés, " + STATS_ORDRES.ok + " d'accord, " + STATS_ORDRES.refus + " refusés, " + STATS_ORDRES.sansReponse + " sans réponse, " + STATS_ORDRES.echecs + " ratés, " + STATS_ORDRES.relances + " relances (niveau coincé)",
     (veloParCable() ? "écart watts estimés / visés (en pédalant) : " : "écart watts mesurés / visés (en pédalant) : ") + ecart + " % · roue libre en pédalant " + st.rl + " s · niveau " + (niv.length ? Math.min(...niv) + " à " + Math.max(...niv) : "?"),
