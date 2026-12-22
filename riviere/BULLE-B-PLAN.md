@@ -23,7 +23,7 @@ c'est une raison de repartir et un moment fort à l'arrivée (chantiers 4 et 5).
 ## Les chantiers, dans l'ordre conseillé
 | N | Chantier | Sujet | Taille | État |
 |---|---|---|---|---|
-| 1 | Le vrai essai sur ton vélo | jouabilité | court | étape 2 prête, à publier avec son accord |
+| 1 | Le vrai essai sur ton vélo | jouabilité | court | a) attend « vélo libre » ; b) sa prochaine sortie |
 | 2 | Un seul coup de crayon | graphisme | court | |
 | 3 | Les bords de la route | graphisme | long | |
 | 4 | La montée comme un défi | jouabilité | moyen | |
@@ -35,10 +35,12 @@ c'est une raison de repartir et un moment fort à l'arrivée (chantiers 4 et 5).
 | 10 | Un monde vivant | graphisme, ambiance | moyen | |
 | 11 | Rouler à deux | jouabilité | moyen | avec l'ami |
 
-**1. Le vrai essai sur ton vélo.** Fusionner `bulle-b-etape2` dans `bulle-b`, publier (`gh workflow run pathetico.yml --ref main`), prévenir Kiki. Après sa sortie :
-`sorties.py` (fluidité par bout de 50 m, résistance fausse, secousses, changements de rapport). La nouvelle résistance et les 16 rapports n'ont encore jamais été
-roulés (dernière sortie : 21/12, 18 h 53, avant leur mise en ligne). Vérifier aussi qu'une fabrication ratée de Bulle B ne passe pas inaperçue dans `pathetico.yml`.
-Fini quand : images par seconde et retards connus sur tout le tour, son ressenti noté.
+**1. Le vrai essai sur ton vélo.** Deux parties (Kiki, 22/12 : « tu peux le faire directement toi-même », il a raison pour la première).
+*a) Claude seul, vélo libre, ~5 min, rien à publier :* la page `bulle-b-etape2` servie par le PC à l'écran du vélo (adb), un tour entier sans pédaler, câble et ventilateur
+coupés : images par seconde, retards et temps de calcul par bout de 50 m, Bulle contre Bulle B. Tout refermer ensuite. Ce chiffre donne la vraie marge pour les chantiers 2 et 3.
+*b) Kiki, à sa prochaine sortie normale, rien de spécial à faire :* la résistance et les 16 rapports ne se jugent qu'en pédalant (jamais roulés : dernière sortie le 21/12 à
+18 h 53, avant leur mise en ligne). Le rapport part tout seul ; le relire avec `sorties.py`. Seul le chantier 7 en dépend.
+Vérifier aussi qu'une fabrication ratée de Bulle B ne passe pas inaperçue dans `pathetico.yml`.
 
 **2. Un seul coup de crayon.** Aujourd'hui deux dessins dans la même image : arbres et cycliste en aplats au bord net, sol en dégradés avec des ombres floues.
 Essai : ombres portées à bord net, prairies et versants en deux ou trois tons francs, même trait, même lumière. Le sol du petit col est peint par `peindreCol20`
