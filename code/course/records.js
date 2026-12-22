@@ -3,8 +3,8 @@
    ce qui bat le serveur part avec la prochaine sortie enregistrée (seance.js). Un essai ne fait jamais de record.
    CLE_CIRCUIT est le nom du petit col dans tous ces endroits. Elle ne doit JAMAIS changer (records et fantôme seraient perdus), sauf si le
    tracé lui-même change : ses derniers caractères sont une empreinte du tracé, contrôlée par les tests (empreinteTrace). */
-const COL = {id: "velo-col", nom: "Le petit col", m: 2341, d: 70};
-const CLE_CIRCUIT = "velo_velo-col_2341m_dzu8xx";
+const COL = {id: "velo-col", nom: "Le petit col", m: 2197, d: 67};
+const CLE_CIRCUIT = "velo_velo-col_2197m_17ycpbk";
 function empreinteTrace(P = PISTE) {
   let h = 2166136261; const mix = v => { h = Math.imul(h ^ (v | 0), 16777619); };
   mix(P.N); mix(1); for (let i = 0; i < P.N; i += 10) { mix(Math.round(P.X[i])); mix(Math.round(P.Z[i])); mix(Math.round(P.Y[i])); }

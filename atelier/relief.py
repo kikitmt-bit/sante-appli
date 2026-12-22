@@ -18,9 +18,9 @@ PAYSAGE = [(-384, 480, 16), (-150, 470, 26), (100, 480, 20), (330, 480, 30), (56
            (236, -345, 68), (215, -400, 60), (225, -470, 50), (200, -704, 40), (380, -704, 36), (310, -400, 92), (330, -460, 98), (300, -560, 62),                            # derrière le col : ça redescend
            (440, -330, 50), (500, -260, 34), (560, -360, 30), (784, -704, 44), (784, -450, 34), (784, -200, 22), (640, -200, 18), (560, -120, 17), (490, -150, 22), (480, -40, 13), (560, -40, 11), (784, -20, 12),   # l'est : une vallée ouverte
            (230, -262, 64), (232, -215, 56), (240, -165, 43), (238, -120, 35), (238, -70, 24), (228, -25, 11), (190, -128, 23),                              # l'éperon entre la montée et la descente
-           (100, -110, 14.5), (60, -70, 8), (60, -10, 3.4), (180, -70, 15), (170, -10, 5), (60, -175, 26), (120, -172, 27), (60, -226, 47), (120, -232, 48)]
-# les bosses de la plaine : (x, z, hauteur, rayon, étirement, angle) ; la petite boucle tourne autour de la sienne
-BOSSES = [(357, 74, 5.4, 19, 1.5, .1), (258, 8, 4.6, 24, 1.5, .5), (190, 14, 5.2, 21, 1.7, -.3), (92, 8, 4.2, 20, 1.5, .4), (40, 0, 3.4, 15, 1.4, 1.2), (250, 96, 4.4, 22, 1.7, .2), (180, 92, 5.8, 24, 1.8, -.2), (96, 88, 4.6, 20, 1.9, .15),
+           (100, -110, 14.5), (60, -70, 8), (60, -10, 3.4), (212, -70, 17), (140, -72, 13), (214, -14, 5.4), (152, -30, 5), (60, -175, 26), (120, -172, 27), (60, -226, 47), (120, -232, 48)]
+# les bosses de la plaine : (x, z, hauteur, rayon, étirement, angle) 
+BOSSES = [(357, 74, 5.4, 19, 1.5, .1), (258, 8, 4.6, 24, 1.5, .5), (92, 8, 4.2, 20, 1.5, .4), (40, 0, 3.4, 15, 1.4, 1.2), (250, 96, 4.4, 22, 1.7, .2), (222, 92, 4.6, 20, 1.6, -.2), (96, 88, 4.6, 20, 1.9, .15),
           (26, 88, 4, 19, 1.6, -.3), (-50, 14, 4, 20, 1.4, .8), (380, 4, 3.6, 17, 1.7, .1), (464, 70, 4.6, 22, 1.6, .3), (440, -4, 3.6, 18, 1.5, -.2), (400, 146, 5, 26, 1.8, .2), (310, 146, 4.4, 24, 1.6, -.1),
           (60, -106, 2.4, 14, 1.6, .4), (330, -80, 2.2, 13, 1.8, .3), (330, -205, 2, 14, 2, .1), (380, -290, 3, 20, 1.8, .4), (120, -30, 2.6, 16, 1.5, 1)]
 
@@ -31,11 +31,12 @@ def ondes(x, z):   # un sol jamais tout à fait plat : de longues ondulations, s
 
 class Relief:
     def __init__(s):
-        s.lignes, s.ponts = trace.pays(); s.peau = s.tendre(); s.tablier = s.ponts
+        s.lignes, s.ponts = trace.pays(); s.peau = s.tendre()
 
     def tendre(s):
         """la peau : la moins courbée possible, qui passe par les routes (poids fort) et près des points du paysage"""
-        n, m = GL // PAS + 1, GH // PAS + 1; N = n * m; P = np.concatenate([l.P[::3] for l in s.lignes]); P = P[(P[:, 0] > GX) & (P[:, 0] < GX + GL - 1) & (P[:, 1] > GZ) & (P[:, 1] < GZ + GH - 1)]
+        n, m = GL // PAS + 1, GH // PAS + 1; N = n * m; P = np.concatenate([l.P[::3] + [0, 0, 1. * (l.sorte == "eau")] for l in s.lignes]);   # la peau passe un mètre au-dessus de l'eau : c'est la berge
+        P = P[(P[:, 0] > GX) & (P[:, 0] < GX + GL - 1) & (P[:, 1] > GZ) & (P[:, 1] < GZ + GH - 1)]
         Q = np.concatenate([P, np.array(PAYSAGE, float)]); poids = np.r_[np.full(len(P), 3.), np.full(len(PAYSAGE), .5)]
         garde = Path(__file__).resolve().parents[1] / "dist" / ("peau-" + hashlib.md5(Q.tobytes() + poids.tobytes()).hexdigest()[:10] + ".npy")   # 6 s de calcul : gardée tant que rien ne change
         if garde.exists(): return np.load(garde)
@@ -54,14 +55,18 @@ class Relief:
 
     def fondu(s, E, A, B, qui):
         """la distance au bord de toutes ces routes ensemble (qui : leurs numéros). Les morceaux d'une même route n'en font qu'une, sans bosse au raccord ;
-        à un carrefour, chaque coin est un vrai quart de cercle : 6,5 m de rayon, 3,5 m pour un chemin de terre"""
+        à un carrefour, chaque coin est un vrai quart de cercle : 6,5 m de rayon, 3 m pour un chemin de terre ; l'eau ne s'arrondit avec rien"""
         G = {}; r = None
         for i in qui: G.setdefault(s.lignes[i].nom, []).append(i)
         for g in G.values():
             k = np.argmin(E[g], 0)[None]; e, a, b = (np.take_along_axis(M[g], k, 0)[0] for M in (E, A, B))
             if r is None: r, u, v = e, a, b; continue
-            k = (3.5 if s.lignes[g[0]].demi < 1.5 else 6.5) * lisse(.9, .2, u * a + v * b) + 1e-6; p = e < r; m = np.minimum(r, e); f = np.maximum(k, m) - np.hypot(np.maximum(k - r, 0), np.maximum(k - e, 0)); u, v = np.where(p, a, u), np.where(p, b, v); r = f
+            k = {"terre": 3., "eau": 0}.get(s.lignes[g[0]].sorte, 6.5) * lisse(.9, .2, u * a + v * b) + 1e-6; p = e < r; m = np.minimum(r, e); f = np.maximum(k, m) - np.hypot(np.maximum(k - r, 0), np.maximum(k - e, 0)); u, v = np.where(p, a, u), np.where(p, b, v); r = f
         return r
+
+    def eau(s, x, z):
+        """la distance au bord de l'eau, négative dedans"""
+        return next(l for l in s.lignes if l.sorte == "eau").bord(np.asarray(x, float).ravel(), np.asarray(z, float).ravel())[0]
 
     def libre(s, x, z, e):
         """le terrain loin des routes : la peau, les bosses, les ondulations"""
@@ -72,9 +77,9 @@ class Relief:
     def hauteur(s, x, z, tout=False):
         x, z = np.asarray(x, float).ravel(), np.asarray(z, float).ravel(); E, Y, A, B = s.bords(x, z); e = E.min(0); T = s.libre(x, z, e)
         w = 1 / (np.maximum(E, 0) + .12) ** 3; w *= lisse(16, 8, E) + 1e-9; y = (w * Y).sum(0) / w.sum(0)
-        haut = T - y; b = lisse(.7, 6.5 + np.clip(np.abs(haut) - 2, 0, 5), e)   # plus le terrain est loin de la route, plus le talus est long
-        h = y + haut * b - .3 * lisse(.15, .9, haut) * np.exp(-((e - 1.7) / .62) ** 2) - .05 * lisse(0, .5, e) * lisse(3, 1, e)   # le fossé, seulement du côté qui monte
+        eau = w[[l.sorte == "eau" for l in s.lignes]].sum(0) / w.sum(0); haut = T - y; b = lisse(.7, 6.5 + np.clip(np.abs(haut) - 2, 0, 5), e) * (1 - eau) + lisse(0, 2.4, e) * eau   # plus le terrain est loin de la route, plus le talus est long ; la berge, elle, est courte
+        h = y + haut * b - .3 * (1 - eau) * lisse(.15, .9, haut) * np.exp(-((e - 1.7) / .62) ** 2) - .05 * lisse(0, .5, e) * lisse(3, 1, e)   # le fossé, seulement du côté qui monte
         for p in s.ponts:   # sous un tablier, le sol s'enfonce un peu : il ne touche jamais la route du dessus
-            a, c = p["P"][p["a"]], p["P"][p["b"]]; w = (c - a)[:2]; g = np.hypot(*w); w = w / g; u, v = (x - a[0]) * w[0] + (z - a[1]) * w[1], (z - a[1]) * w[0] - (x - a[0]) * w[1]; d = a[2] + (c[2] - a[2]) * u / g - h; h = h - .55 * lisse(0, .7, u) * lisse(0, .7, g - u) * lisse(3.4, 2.7, np.abs(v)) * lisse(1.2, .3, d)
+            a, c = p["P"][p["a"]], p["P"][p["b"]]; w = (c - a)[:2]; g = np.hypot(*w); w = w / g; u, v = (x - a[0]) * w[0] + (z - a[1]) * w[1], (z - a[1]) * w[0] - (x - a[0]) * w[1]; d = a[2] + (c[2] - a[2]) * u / g - h; h = h - .55 * lisse(0, .7, u) * lisse(0, .7, g - u) * lisse(p["demi"] + 1.3, p["demi"] + .6, np.abs(v)) * lisse(1.2, .3, d)
         if not tout: return h
-        d = [i for i, l in enumerate(s.lignes) if l.sorte != "terre"]; return h, e, s.fondu(E, A, B, range(len(E))), s.fondu(E, A, B, d)   # la distance au bord de tout ce qui se roule, puis du goudron seul
+        d = [i for i, l in enumerate(s.lignes) if l.sorte not in ("terre", "eau")]; return h, e, s.fondu(E, A, B, range(len(E))), s.fondu(E, A, B, d)   # la distance au bord de tout ce qui se roule, puis du goudron seul

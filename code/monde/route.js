@@ -6,7 +6,7 @@ const PISTE = (() => {
     LIGNE: C(6), OMBRE: C(7)};   // la trajectoire du cycliste (son écart à l'axe), l'ombre des arbres sur lui (0 à 1)
 })();
 const LONG = PISTE.N, SOMMET = PISTE.Y.indexOf(Math.max(...PISTE.Y));   // le tour (m), le mètre du col
-const LIEUX = [[0, "La vallée"], [240, "Le bas du col"], [500, "Le lacet noué"], [700, "Le balcon"], [880, "L'épingle des bois"], [960, "Sous le mont"], [1180, "La descente"], [1975, "La petite boucle"], [2162, "La vallée"]];
+const LIEUX = [[0, "La vallée"], [240, "Le bas du col"], [560, "Le premier lacet"], [690, "Le balcon"], [850, "L'épingle des bois"], [930, "Sous le mont"], [1150, "La descente"], [1480, "Les lacets"], [1990, "La vallée"]];
 const idx = s => { const i = Math.round(s) % LONG; return i < 0 ? i + LONG : i; };   // le mètre entier le plus proche
 const ecart = (a, b) => { const d = a - b; return d - LONG * Math.round(d / LONG); };   // de b à a, au plus court
 const lieuEn = s => { const i = idx(s); let nom = ""; for (const [m, n] of LIEUX) if (m <= i) nom = n; return nom; };

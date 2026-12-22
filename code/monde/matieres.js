@@ -29,7 +29,7 @@ function matiereSol({peint = true, lisse = ""}) {
       vec3 p = clamp((f - vec3(.3, .62, .88)) / vec3(.32, .26, .12), 0., 1.); float b1 = .22 * smoothstep(52., 228., loin), b2 = dot(p * p * (3. - 2. * p), vec3(.42, .24, .13));   // la brume : un voile bleu, puis le ciel ; de plus en plus claire au loin
       vClair = s * (1. - b1) * (1. - b2); vVoile = vec3(.56, .665, .76) * b1 * (1. - b2) + fond * b2;
       ${peint ? `vClair *= 1.9921875; vHerbe = step(.1, aSoleil.g - aSoleil.b); vLoin = loin; vOmbre = vClair * mix(vec3(.32, .4, .65), vec3(.33, .51, .52), vHerbe);
-      vSol = vec4((ici.xz - vec2(${RELIEF.x0}., ${RELIEF.z0}.)) / ${RELIEF.n - 1}., ici.xz * .27);` : ""}
+      vSol = vec4((ici.xz - vec2(${RELIEF.x0}., ${RELIEF.z0}.)) / ${RELIEF.n - 1}. * step(aSoleil.a, .5), ici.xz * .27);   // un pont : pas les ombres du sol d'en dessous, mais le coin de l'image, une route au soleil` : ""}
       ${lisse === "route" ? `mat4 PV = projectionMatrix * viewMatrix; vec4 a = PV * vec4(position, 1.), q = PV * vec4(aB, 1.), r = PV * vec4(position + aO.xyz * .1, 1.); float bout = step(1.5, aO.w), e = mod(aO.w, 2.);
       vec2 d = (q.xy / q.w - a.xy / a.w) * uDemi; float l = length(d); vLis = vec2(0.);
       if (min(min(a.w, q.w), r.w) < .3 || l < .5) gl_Position = vec4(2., 2., 2., 1.);

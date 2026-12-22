@@ -1,27 +1,28 @@
 """Le tracé du petit col : les routes du pays (notre tour n'en prend qu'une partie) et le chemin du cycliste.
 
 Repère : x vers l'est, z vers le sud, y la hauteur, en mètres. Une route = des points de passage (x, z, y, rayon du virage).
-Une route qui en croise une autre plus de 3 m au-dessus passe sur un pont, sans rien d'autre à écrire.
-    V  la route de la vallée : plus large, avec une ligne au milieu ; elle traverse tout le pays
-    C  la route du col : elle quitte V à l'ouest, monte (le lacet noué repasse au-dessus de lui-même), puis redescend, enjambe V et la rejoint à l'est
+    V  la route de la vallée : plus large, avec une ligne au milieu ; elle traverse tout le pays et enjambe le ruisseau sur un pont
+    C  la route du col : elle quitte V à l'ouest, monte, passe le col, redescend et rejoint V à l'est
     R  la route des crêtes : elle part du col, à gauche, d'équerre
-    F, P, B  des chemins de terre : dans le bois à la sortie d'une épingle, dans les prés
-Le tour : V d'est en ouest (sous le pont), à droite dans C, le col, la descente, le pont, la petite boucle de la plaine, à gauche dans V."""
+    E  le ruisseau : il naît sous la montée, passe sous V et s'en va vers l'ouest
+    F, S, B  des chemins de terre : dans le bois à la sortie d'une épingle ; la promenade, de C jusqu'au bord du ruisseau, puis sous le pont ; de V à la promenade
+Le tour : V d'est en ouest (sur le pont), à droite dans C, le col, la descente, à droite dans V."""
 import numpy as np
 from scipy.spatial import cKDTree
 
-VALLEE = [(412, 36, 1.2), (356, 40, 3.2, 60), (300, 42, .2, 80), (226, 53, 3.4, 90), (140, 50, -.6, 90), (62, 39, 3, 80), (0, 47, 1.2)]
-MONTEE = [(0, 47, 1.2), (-4, 18, 1.7, 60), (-7, -40, 4.8, 70), (2, -104, 9.4, 34), (30, -138, 12.2, 40), (110, -147, 17.4, 60),
-          (208, -146, 23.6, 18), (208, -110, 26, 18), (172, -110, 28.2, 18), (172, -146, 30.6, 60), (172, -188, 33.6, 20), (112, -196, 37, 70), (52, -204, 42.2, 60), (-14, -206, 46.8, 14), (-14, -239, 48.6, 14),
-          (52, -246, 52, 70), (120, -264, 57.4, 70), (182, -289, 63.4, 50), (236, -299, 66, 24)]
-DESCENTE = [(268, -268, 63.6, 26), (336, -256, 58.6, 60), (424, -238, 52, 21), (418, -190, 48.2, 21), (318, -172, 41, 60), (276, -164, 37.6, 21), (282, -118, 34, 21), (344, -106, 29, 60), (424, -98, 23, 20),
-            (418, -52, 19.4, 20), (346, -34, 13.8, 50), (302, -22, 10.4, 24), (300, 42, 7.4, 50), (301, 82, 5.4, 24), (338, 106, 3, 40), (384, 98, 2.6, 34), (416, 76, 1.2, 24), (412, 36, 1.2)]
-SUITE_V = [(1000, 30, 20), (860, 20, 14, 80), (640, 16, 7, 90), (520, 22, 3, 90), (456, 30, 1.6, 90)]
+VALLEE = [(440, 32, 1.4), (412, 36, 1.8), (356, 40, 3.4, 60), (300, 42, 2.2, 80), (226, 53, 3.2, 90), (178, 52, 3.4, 90), (132, 48, 2.2, 90), (62, 39, 3, 80), (0, 47, 1.2)]
+MONTEE = [(0, 47, 1.2), (-4, 18, 1.7, 60), (-7, -40, 4.8, 70), (2, -104, 9.8, 34), (30, -138, 13.2, 40), (110, -147, 19.4, 60),
+          (214, -138, 27.4, 19), (212, -182, 31, 19), (112, -196, 38.6, 70), (52, -204, 43, 60), (-14, -206, 47.6, 14), (-14, -239, 49.4, 14),
+          (52, -246, 53, 70), (120, -264, 58, 70), (182, -289, 63.4, 50), (236, -299, 66, 24)]
+DESCENTE = [(268, -268, 63.6, 26), (336, -256, 58.6, 60), (424, -238, 52, 21), (418, -190, 48.2, 21), (318, -172, 41, 60), (276, -164, 37.6, 21), (282, -118, 34, 21), (344, -106, 29, 60), (424, -98, 23, 18),
+            (420, -60, 20, 18), (372, -52, 16, 50), (318, -44, 12.4, 17), (322, -8, 10, 17), (384, -8, 6.4, 60), (434, 0, 3.6, 20), (440, 32, 1.4)]
+SUITE_V = [(1000, 30, 20), (860, 20, 14, 80), (640, 16, 7, 90), (520, 22, 3, 90)]
 OUEST_V = [(-70, 58, 2.8, 90), (-170, 46, 6, 90), (-420, 60, 16, 90), (-520, 40, 22)]
 CRETES = [(236, -299, 66), (268, -326, 66.6, 60), (322, -338, 65.4, 60), (366, -364, 61.5, 60), (396, -404, 57, 60), (470, -470, 44, 60), (600, -540, 30)]   # au col, elle part à gauche
+RUISSEAU = [(182, -104, 16.5), (174, -68, 10, 40), (188, -28, 4, 40), (183, 14, .3, 40), (179, 52, -1.2, 60), (166, 92, -1.7, 45), (112, 124, -2, 45), (40, 134, -2.2, 60), (-60, 128, -2.4, 60), (-200, 150, -2.6)]
 BOIS = [(-14, -206, 46.8), (-44, -205, 48.6, 30), (-78, -222, 52.4, 30), (-108, -262, 61, 40), (-150, -300, 74)]
-PRE = [(384, 98, 2.6), (404, 128, 3.8, 40), (450, 146, 5.6, 40), (600, 160, 9)]
-CHAMP = [(140, 50, -.6), (147, 22, 1.2, 30), (128, -20, 4.8, 40), (100, -58, 9.5, 30), (86, -84, 13)]
+CHAMP = [(134, 48, 2.2), (140, 24, 2.4, 30), (156, -2, 3, 30)]   # il finit sur la promenade
+PROMENADE = [(150, -145, 22.6), (152, -124, 20, 30)]   # puis elle suit le ruisseau, 5 m à l'ouest
 DEPART = (236, 52)   # la ligne de départ, sur V
 
 
@@ -90,22 +91,12 @@ class Ligne:
 
 
 def pays():
-    """toutes les lignes posées au sol, et les ponts : [{P, demi, sous (la ligne du dessous), i (le mètre du croisement), h}]"""
-    V, C = arrondie(SUITE_V + VALLEE + OUEST_V), arrondie(MONTEE + DESCENTE)
-    T = {"V": (V, 2.8, "grande"), "C": (C, 2.1, "route"), "R": (embranchement(C, CRETES), 2.1, "route"), "F": (embranchement(C, BOIS), 1.3, "terre"), "P": (embranchement(C, PRE), 1.3, "terre"), "B": (embranchement(V, CHAMP), 1.2, "terre")}
-    ponts = []
-    for S, sous in ((C, "C"), (V, "V")):   # où C passe au-dessus
-        d = np.hypot(C[:, None, 0] - S[None, :, 0], C[:, None, 1] - S[None, :, 1]); d[C[:, None, 2] - S[None, :, 2] < 3] = 99; i, j = np.unravel_index(d.argmin(), d.shape)
-        h = C[i, 2] - S[j, 2]; demi = T[sous][1]; long = demi + 1.4 + h * 1.15   # le tablier : jusqu'où le talus rejoint la route du dessous
-        ponts.append(dict(i=int(i), j=int(j), sous=sous, h=float(h), a=int(round(i - long)), b=int(round(i + long)), P=C, demi=2.1))
-    p, q = ponts; L = []
-    milieu = (p["j"] + p["i"]) // 2   # le lacet noué en deux lignes : ce qui passe dessous, ce qui arrive dessus
-    for a, b, c in ((0, milieu, (0, 0)), (milieu, p["a"], (0, 1)), (p["b"], q["a"], (1, 1)), (q["b"], len(C) - 1, (1, 0))): L.append(Ligne("C", C[a:b + 1], 2.1, "route", c))
-    for nom in "VRFPB":
-        P, demi, sorte = T[nom]
-        if sorte == "terre": L.append(Ligne(nom + "0", P[:6], demi, "route", (False, True))); P = P[5:]   # l'entrée d'un chemin est goudronnée sur quelques mètres : la terre commence plus loin, coupée net
-        L.append(Ligne(nom, P, demi, sorte, (sorte == "terre", False)))
-    return L, ponts
+    """toutes les lignes posées au sol, et le pont : {P (la route qui passe dessus), i (le milieu de l'arche), a, b (les bouts du tablier), demi}"""
+    V, C, E = arrondie(SUITE_V + VALLEE + OUEST_V), arrondie(MONTEE + DESCENTE), arrondie(RUISSEAU); w = np.gradient(E[:, :2], axis=0); w /= np.hypot(*w.T)[:, None]
+    berge = np.c_[E[:, :2] + np.c_[-w[:, 1], w[:, 0]] * 5., E[:, 2] + .75]; S = embranchement(C, PROMENADE + [(*p, 60) for p in berge[6::14]]); k = int(np.hypot(*(S[:, :2] - CHAMP[-1][:2]).T).argmin())
+    L = [Ligne("C", C, 2.1), Ligne("R", embranchement(C, CRETES), 2.1), Ligne("F", embranchement(C, BOIS), 1.3, "terre"), Ligne("S", S, .95, "terre"), Ligne("B", embranchement(V, CHAMP[:-1] + [tuple(S[k])]), 1.2, "terre"), Ligne("E", E, 1.25, "eau")]
+    sur = lambda P: np.unravel_index(np.hypot(V[:, None, 0] - P[None, :, 0], V[:, None, 1] - P[None, :, 1]).argmin(), (len(V), len(P)))[0]   # à quel mètre de V
+    i = (sur(E) + sur(S)) / 2; a, b = int(round(i - 11)), int(round(i + 11)); return [Ligne("V", V[:a + 1], 2.8, "grande", (0, 1)), Ligne("V", V[b:], 2.8, "grande", (1, 0))] + L, [dict(P=V, i=float(i), a=a, b=b, demi=2.8)]
 
 
 def enchainer(A, B, r):

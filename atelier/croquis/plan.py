@@ -2,8 +2,8 @@
 import sys; from pathlib import Path; ICI = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ICI))
 import numpy as np; from PIL import Image, ImageDraw; import trace as T
 L, ponts = T.pays(); X, Z, Y = T.chemin(); N = len(X); K = 2.4; im = Image.new("RGB", (int(560 * K), int(600 * K) + 330), (247, 241, 222)); g = ImageDraw.Draw(im); f = lambda x, z: ((x + 90) * K, (z + 440) * K)
-for r in L: g.line([f(*p[:2]) for p in r.P], fill=(98, 97, 112) if r.sorte != "terre" else (176, 140, 96), width=int(2 * r.demi * K), joint="curve")
-for p in ponts: q = p["P"][p["a"]:p["b"] + 1]; g.line([f(*v[:2]) for v in q], fill=(28, 36, 51), width=int(2 * 3.1 * K)); g.line([f(*v[:2]) for v in q], fill=(150, 150, 165), width=int(4.2 * K)); print("pont sur", p["sous"], "haut", round(p["h"], 1), "long", p["b"] - p["a"])
+for r in L: g.line([f(*p[:2]) for p in r.P], fill={"terre": (176, 140, 96), "eau": (92, 160, 190)}.get(r.sorte, (98, 97, 112)), width=int(2 * r.demi * K), joint="curve")
+for p in ponts: q = p["P"][p["a"]:p["b"] + 1]; g.line([f(*v[:2]) for v in q], fill=(28, 36, 51), width=int(2 * 3.1 * K)); g.line([f(*v[:2]) for v in q], fill=(150, 150, 165), width=int(4.2 * K)); print("pont : de", p["a"], "à", p["b"])
 g.line([f(a, b) for a, b in zip(np.r_[X, X[0]], np.r_[Z, Z[0]])], fill=(224, 92, 44), width=3)
 for s in range(0, N, 100): u, v = f(X[s], Z[s]); g.ellipse((u - 5, v - 5, u + 5, v + 5), fill=(28, 36, 51)); g.text((u + 9, v - 6), f"{s} · {Y[s]:.0f} m", fill=(28, 36, 51))
 g.rectangle([*f(-76, -386), *f(500, 190)], outline=(170, 150, 120))
