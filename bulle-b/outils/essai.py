@@ -62,8 +62,9 @@ def ouvrir(adresse="", dossier=None, taille=(1920, 1080), reponses=None, avant="
             page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("http://127.0.0.1", "http://localhost:", "blob:", "data:") + DEHORS) else r.abort())
             page.goto(f"http://127.0.0.1:{srv.server_address[1]}/?{adresse}")
             if attendre:
-                page.wait_for_function("window.__erreurs.length || (typeof CHANTIER !== 'undefined' && CHANTIER.pret && COUREUR.etat === 'pret')")
+                page.wait_for_function("window.__erreurs.length || typeof COUREUR !== 'undefined' && (COUREUR.etat === 'echec' || CHANTIER.pret && COUREUR.etat === 'pret')", timeout=30000)
                 assert not page.evaluate("__erreurs.length"), page.evaluate("__erreurs")
+                assert page.evaluate("COUREUR.etat") == "pret", page.evaluate("COUREUR.erreur")
             yield page, S
             nav.close()
     finally:

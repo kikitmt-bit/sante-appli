@@ -98,7 +98,7 @@ async function majPhotoBulle() {
   if (MB.photo || tenue === (p ? p.tenue : "null") || COUREUR.etat !== "pret" || !CHANTIER.pret || !MENU.ouvert || VEST.el) return;
   MB.photo = true; let e = null;
   try {
-    const f = tenueBulle(); e = await Coureur.equipage({coureur: "grimpeur", velo: VeloPop.fabriquer(f.velo), habits: false});
+    const f = tenueBulle(); e = await Coureur.equipage({velo: VeloPop.fabriquer(f.velo)});
     Figurine.habiller(e, f.corps); eclairerCoureur(e);
     ecrireLS(CLE_PHOTO, {tenue, image: photoDe(e)});
   } catch (err) { console.warn("photo du coureur :", err); ecrireLS(CLE_PHOTO, {tenue, image: p && p.image || ""}); }   // jamais deux essais pour la même tenue

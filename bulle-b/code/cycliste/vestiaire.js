@@ -158,7 +158,7 @@ async function construireApercu(neuf) {
   try {
     if (neuf || VEST.refaitVelo || !VEST.e) {
       VEST.refaitVelo = false;
-      const e = await Coureur.equipage({coureur: "grimpeur", velo: VeloPop.fabriquer(VEST.fv), habits: false});
+      const e = await Coureur.equipage({velo: VeloPop.fabriquer(VEST.fv)});
       if (gen !== VEST.gen || !VEST.scene) { if (e.figurine) e.figurine.geometry.dispose(); return; }
       Figurine.habiller(e, VEST.fc);
       eclairerCoureur(e);

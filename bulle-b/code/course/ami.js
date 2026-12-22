@@ -49,7 +49,7 @@ async function habillerAmi(tenue) {
   const gen = ++AMI.gen; await new Promise(r => quandMonde(r));
   for (let i = 0; i < 100 && COUREUR.etat !== "pret"; i++) await new Promise(r => setTimeout(r, 300));
   if (gen !== AMI.gen || COUREUR.etat !== "pret") return;
-  const faire = async f => { const e = await Coureur.equipage({coureur: "grimpeur", velo: VeloPop.fabriquer(f.velo), habits: false}); Figurine.habiller(e, f.corps); eclairerCoureur(e); return e; };
+  const faire = async f => { const e = await Coureur.equipage({velo: VeloPop.fabriquer(f.velo)}); Figurine.habiller(e, f.corps); eclairerCoureur(e); return e; };
   let e; try { e = await faire(tenue ? tenueBulle(tenue, true) : equipementPuys(!lireReglage(CLE_TENUE_BULLE, null))); } catch (err) { console.warn("tenue de l'ami :", err); e = await faire(tenueBulle(null, true)); }
   if (gen !== AMI.gen) return jeterCoureur(e);
   if (!S.mode) { try { AMI.photo = photoDe(e); } catch (err) { console.warn("photo de l'ami :", err); } }

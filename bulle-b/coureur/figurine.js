@@ -354,15 +354,13 @@ window.Figurine = (function () {
     const profil = Object.prototype.hasOwnProperty.call(profilsBD,fiche.profilBD) ? profilsBD[fiche.profilBD] : null;
     const f = Object.assign({}, FICHE_DEFAUT, fiche); f.couleurs = (fiche.couleurs || FICHE_DEFAUT.couleurs).slice(); f.bas_couleurs = (fiche.bas_couleurs || FICHE_DEFAUT.bas_couleurs).slice();
     f.extras = new Set(fiche.extras || FICHE_DEFAUT.extras);
-    // la pose de repos (pose en A) le temps de la construction ; le corps réaliste et sa coque cachés
+    // la pose de repos (pose en A) le temps de la construction
     const garde = e.reposC.map(([n]) => [n, n.position.clone(), n.quaternion.clone(), n.scale.clone()]);
     for (const [n, p, q, s] of e.reposC) { n.position.copy(p); n.quaternion.copy(q); n.scale.copy(s); }
     e.groupe.updateMatrixWorld(true);
-    let corps = null; e.coureur.traverse(n => { if (n.isSkinnedMesh && n.name === "proche") corps = n; });
+    let corps = null; e.coureur.traverse(n => { if (n.name === "corps") corps = n; });
     if (e.figurine) { e.figurine.parent.remove(e.figurine); e.figurine.geometry.dispose(); }
     if (e.figurineLoin) { e.figurineLoin.parent.remove(e.figurineLoin); e.figurineLoin.geometry.dispose(); e.figurineLoin = null; }
-    e.coureur.traverse(n => { if ((n.isSkinnedMesh && n.name !== "figurine") || n.name === "contour") n.visible = false; });
-    e.version = function (v) { this.v = v; };   // une seule version : la figurine est déjà légère
     const inv = new THREE.Matrix4().copy(corps.matrixWorld).invert(), P = nom => V().setFromMatrixPosition(e.os[nom].matrixWorld).applyMatrix4(inv);
     const A = new Atelier(e.os), peau = f.peau, F = V(0, 0, 1);
     const haut = f.haut, [c1, c2] = f.couleurs, bas = f.bas, [b1, b2] = f.bas_couleurs, colBas = bas === "pantalon" && haut === "costume" ? "#25252E" : b1;

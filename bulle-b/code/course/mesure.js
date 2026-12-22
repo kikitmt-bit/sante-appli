@@ -47,7 +47,7 @@ if (DIAG) {
     course(s0 = 0, l = LONG, v = 10) { if (!S.mode) commencer("essai"); S.auto = false; DIAG.course = {s0, l, v}; S.s = s0; M.y = null; CAM.y = null; return "en route"; },
     v(o = {}) { DIAG.ips = o.ips || 0; return DIAG.ips; },
     async duo(oui = true) {
-      if (oui && !DIAG.duo) { const f = equipementPuys(true), e = await Coureur.equipage({coureur: "grimpeur", velo: VeloPop.fabriquer(f.velo), habits: false}), g = new THREE.Group();
+      if (oui && !DIAG.duo) { const f = equipementPuys(true), e = await Coureur.equipage({velo: VeloPop.fabriquer(f.velo)}), g = new THREE.Group();
         Figurine.habiller(e, f.corps); eclairerCoureur(e); g.name = "duo"; g.rotation.order = "YZX"; g.add(e.groupe); e.detail(0); scene.add(g); DIAG.duo = {e, g, tache: {m: null}}; }
       if (DIAG.duo) { DIAG.duo.actif = oui; DIAG.duo.g.visible = oui; if (DIAG.duo.tache.m) DIAG.duo.tache.m.visible = oui; }
       return this.duoEtat();

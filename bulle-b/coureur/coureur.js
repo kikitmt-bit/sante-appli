@@ -1,22 +1,16 @@
-/* velo/jeu/coureur.js — le coureur du nouveau jeu de vélo, sur son vélo (velo/PERSONNAGE.md, étape 3).
-   Premier morceau du jeu lui-même : charger le coureur (velo/modeles/<coureur>.glb) et son vélo (<velo>.glb), les assembler, et les
-   poser à chaque image :
+/* ============ le cycliste sur son vélo : comment il bouge ============
+   Le squelette (squelette.js) et le vélo (velopop.js) sont assemblés, puis posés à chaque image, tout par le calcul :
    - les roues et le pédalier tournent (os « roue_av », « roue_ar », « pedalier » ; les pédales restent à plat, la cheville joue) ;
    - les pieds sur les vraies pédales (cinématique inverse à deux os : hanche → genou → cheville, puis le pied vers l'avant de la pédale) ;
    - le bassin sur la selle (os d'accroche « selle »), le buste penché juste assez pour que les mains tombent sur les cocottes
-     (« cocotte_l/r », angle trouvé une fois par dichotomie), les coudes souples, la tête relevée vers la route ;
-   - à pied : l'animation « attente » du coureur, le vélo posé à côté.
-   three.js r128 + GLTFLoader + SkeletonUtils (examples/js). Usage :
-     const e = await Coureur.equipage({ coureur: "grimpeur", velo: "velo_route" }); scene.add(e.groupe);
-     chaque image : e.poser(dt, { cadence: 88, vitesse: 9 });   (ou e.aPied(dt))
+     (« cocotte_l/r », angle trouvé une fois par dichotomie), les coudes souples, la tête relevée vers la route.
+   Sa peau et ses habits : figurine.js. Usage :
+     const e = await Coureur.equipage({velo: VeloPop.fabriquer(fiche)}); Figurine.habiller(e, tenue); scene.add(e.groupe);
+     chaque image : e.poser(dt, {cadence: 88, vitesse: 9})
    Le vélo et le coureur regardent vers +Z ; leur gauche est en +X. */
 "use strict";
 window.Coureur = (function () {
-  const RACINE = new URL(".", document.currentScript.src).href;   // les modèles (.glb) sont à côté de ce fichier
-  const cache = {};
-  const charger = nom => cache[nom] || (cache[nom] = new Promise((ok, ko) => new THREE.GLTFLoader().load(RACINE + nom + ".glb", ok, undefined, ko)));
   const MATERIAU = new THREE.MeshLambertMaterial({ vertexColors: true, skinning: true });
-  const MAT_PROP = new THREE.MeshLambertMaterial({ vertexColors: true });
   const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
   const _a = V(), _b = V(), _q = Q(), _qp = Q(), _qw = Q(), _p = V(), _s = V();
   // (2/12, mesuré sur le vélo : le processeur était à 93 % avec 5 coureurs) on lit les positions et rotations déjà calculées
@@ -24,8 +18,8 @@ window.Coureur = (function () {
   // jour l'os qu'il touche et ce qu'il porte, donc ce qu'on lit ensuite est juste
   /* (12/12, Bulle lot 4, mesuré sur le vélo : ~3,8 ms par image pour poser le coureur, dont l'essentiel à refaire tout le corps) un os qui
      tourne ne recalcule plus tout ce qu'il porte : il le marque « à refaire » (__p), et une place n'est recalculée que quand on la lit
-     (frais : le même calcul que three.js, parent × matrice locale, donc le même résultat au bit près ; contrôlé sur des centaines d'images,
-     outils : riviere/outils/coureur_paresseux.js). Coureur.paresseux = false (ou ?os_paresseux=0) : comme avant. */
+     (frais : le même calcul que three.js, parent × matrice locale, donc le même résultat au bit près ; contrôlé sur des centaines d'images).
+     Coureur.paresseux = false (ou ?os_paresseux=0) : comme avant. */
   const API = { paresseux: !/[?&]os_paresseux=0(&|$)/.test(location.search) };
   function frais(o) {
     if (o.__p) { const p = o.parent; if (p) o.matrixWorld.multiplyMatrices(frais(p), o.matrix); else o.matrixWorld.copy(o.matrix); o.__p = false; }
@@ -83,7 +77,7 @@ window.Coureur = (function () {
   }
   function osDe(racine) { const o = {}; racine.traverse(n => { if (n.isBone) o[n.name] = n; }); return o; }
   // la pose de repos : copiée une fois, remise par simple copie (skeleton.pose() inverse chaque matrice, et trois fois : une par version)
-  function memoriser(racine) { let sq = null; racine.traverse(n => { if (n.isSkinnedMesh && !sq) sq = n.skeleton; }); if (sq) sq.pose();
+  function memoriser(racine) { let sq = null; racine.traverse(n => { if (n.skeleton && !sq) sq = n.skeleton; }); if (sq) sq.pose();
     const L = []; racine.traverse(n => { if (n.isBone) L.push([n, n.position.clone(), n.quaternion.clone(), n.scale.clone()]); }); return L; }
   function figer(racine, L) { for (const [n, p, q, s] of L) { n.position.copy(p); n.quaternion.copy(q); n.scale.copy(s); } racine.updateMatrixWorld(true); }
 
@@ -113,37 +107,9 @@ window.Coureur = (function () {
   }
   const PRIO = { boire: 1, etirer: 1, salut: 2, fete: 3, feteRecord: 3 };
 
-  // les gestes du vestiaire (à pied) : durée, et ce qu'ils font à l'instant t avec un poids w (0 → 1 → 0)
-  const GESTES = {
-    montre: { duree: 3.6, faire(e, t, w, A) {   // l'avant-bras gauche levé devant la poitrine, la tête penchée sur le poignet
-      const cible = A.poitrine.clone().add(A.devant.clone().multiplyScalar(.42)).add(A.haut.clone().multiplyScalar(.13)).add(A.cote.clone().multiplyScalar(-.05));
-      e._bras("l", cible, w, A.cote.clone().multiplyScalar(1).add(A.haut.clone().multiplyScalar(-.4)));
-      tournerMonde(e.os.neck_01, A.cote, .25 * w); tournerMonde(e.os.head, A.cote, .3 * w); tournerMonde(e.os.head, A.haut, .25 * w);
-    } },
-    boire: { duree: 4, faire(e, t, w, A) {   // le bidon à la bouche, la tête en arrière
-      const bouche = pos(e.os.head).add(A.devant.clone().multiplyScalar(.1)).add(A.haut.clone().multiplyScalar(-.045)).add(A.cote.clone().multiplyScalar(-.01));
-      const leve = ent((t - .2) / 1.1) * (1 - ent((t - 2.9) / .9));
-      const cible = A.poitrine.clone().add(A.devant.clone().multiplyScalar(.3)).add(A.cote.clone().multiplyScalar(-.12)).lerp(bouche.clone().add(A.devant.clone().multiplyScalar(.12)).add(A.haut.clone().multiplyScalar(-.07)), leve);
-      e._bras("r", cible, w, A.cote.clone().multiplyScalar(-1).add(A.haut.clone().multiplyScalar(-.6)));
-      const tete = ent((t - .9) / .5) * (1 - ent((t - 2.6) / .5));
-      tournerMonde(e.os.neck_01, A.cote, -.22 * tete); tournerMonde(e.os.head, A.cote, -.28 * tete);
-      e._bidon(w > .05, bouche);
-    } },
-    etirer: { duree: 4.6, faire(e, t, w, A) {   // les bras au ciel, le dos qui s'étire, puis penché d'un côté
-      const cote = Math.sin(Math.max(0, t - 1.6) * 1.6) * ent((t - 1.4) / .8) * (1 - ent((t - 3.6) / .6));
-      tournerMonde(e.os.spine_02, A.cote, -.12 * w); tournerMonde(e.os.spine_02, A.devant, .22 * cote * w);
-      for (const c of ["l", "r"]) {
-        const s = c === "l" ? 1 : -1, tete = pos(e.os.head);
-        e._bras(c, tete.clone().add(A.haut.clone().multiplyScalar(.52)).add(A.cote.clone().multiplyScalar(s * .14)).add(A.devant.clone().multiplyScalar(.03)), w,
-          A.cote.clone().multiplyScalar(s).add(A.devant.clone().multiplyScalar(-.3)));
-      }
-      tournerMonde(e.os.head, A.cote, -.12 * w);
-    } },
-  };
-
   /* (lot 2c) les gestes sur le vélo, de temps en temps et seulement quand la route s'y prête : boire au bidon (sur le plat, à allure
      régulière, en ligne droite) et s'étirer (après une côte). Ils s'appliquent après la pose (jambes, bras) et la retouchent. */
-  const GESTES_VELO = {
+  const GESTES = {
     boire: { duree: 4.4, faire(e, t, w, A) {   // la main droite va chercher le bidon dans son porte-bidon, boit, le remet
       const b = e._bidonVelo; if (!b) return;
       const tenu = t > .72 && t < 3.58, leve = ent((t - .75) / .8) * (1 - ent((t - 2.8) / .8)), wb = ent(t / .7) * (1 - ent((t - 3.6) / .8));
@@ -192,69 +158,25 @@ window.Coureur = (function () {
     } },
   };
 
-  /* ---------- la garde-robe (étape 5 du plan) ----------
-     Les habits sont dans <coureur>_habits.glb (velo/atelier/habits.py, même squelette que le corps). Habiller = cacher la peau des zones
-     couvertes (attribut « _zone » du corps), repeindre chaque habit dans son coloris (« _canal » 0 principal, 1 secondaire, 2 liseré,
-     3 fixe ; × « _ombre »), puis fusionner le corps et les habits portés en UN seul maillage (un seul dessin par coureur). Les versions
-     lointaines (30 m, 100 m) ne portent pas d'habits : leur peau est repeinte de la couleur principale de l'habit qui la couvre.
-     Ce qui n'est pas encore gagné s'essaie en silhouette (tout sombre). Les zones cachées doivent rester celles de habits.py. */
-  const ZONES = ["tete", "cou", "torse", "bassin", "cuisse1", "cuisse2", "genou", "mollet", "mollet2", "cheville", "pied",
-    "epaule", "bras", "coude", "avbras", "poignet", "main", "doigts", "cheveux", "oeil"];
-  const PLACES = [["casque", "Casque"], ["lunettes", "Lunettes"], ["maillot", "Maillot"], ["veste", "Veste"], ["cuissard", "Cuissard"],
-    ["gants", "Gants"], ["chaussettes", "Chaussettes"], ["chaussures", "Chaussures"]];
-  const OBLIGATOIRE = { maillot: true, cuissard: true };   // on ne roule pas sans
-  const A_GAGNER = "Bientôt à gagner (conditions à décider)";
-  // coloris : [principal, secondaire, liseré, fixe]
-  const CATALOGUE = {
-    casque_route: { place: "casque", nom: "Route", gagne: true, cache: ["cheveux"], coloris: [["#F4F1EA", "#2A2A30", "#E5473A", "#15151A"], ["#1B1D26", "#E5473A", "#E5473A", "#15151A"], ["#E5473A", "#F4F1EA", "#F4F1EA", "#15151A"], ["#F2C94C", "#1B1D26", "#1B1D26", "#15151A"]] },
-    casque_aero: { place: "casque", nom: "Aéro", gagne: false, cache: ["cheveux"], coloris: [["#1E2B48", "#F4F1EA", "#F4F1EA", "#15151A"], ["#F4F1EA", "#1E2B48", "#E5473A", "#15151A"], ["#2E8B57", "#F4F1EA", "#F4F1EA", "#15151A"]] },
-    lunettes_sport: { place: "lunettes", nom: "Sport", gagne: true, cache: [], coloris: [["#F4F1EA", "#3F5A7A", "#E5473A", "#2A3A4E"], ["#15151A", "#C9842E", "#E5473A", "#15151A"], ["#E5473A", "#5B3F7A", "#F4F1EA", "#15151A"]] },
-    maillot_classique: { place: "maillot", nom: "Classique", gagne: true, cache: ["torse", "epaule"], coloris: [["#E5473A", "#F4F1EA", "#F4F1EA", "#2A2A30"], ["#1E2B48", "#F2C94C", "#F2C94C", "#15151A"], ["#2E8B57", "#F4F1EA", "#F4F1EA", "#15151A"], ["#1B1D26", "#F28C28", "#F28C28", "#F28C28"]] },
-    maillot_bicolore: { place: "maillot", nom: "Bicolore", gagne: false, cache: ["torse", "epaule"], coloris: [["#1E2B48", "#F2C94C", "#F4F1EA", "#15151A"], ["#F4F1EA", "#E5473A", "#E5473A", "#15151A"], ["#5B3F7A", "#7FC8D8", "#F4F1EA", "#15151A"]] },
-    maillot_flancs: { place: "maillot", nom: "Flancs", gagne: false, cache: ["torse", "epaule", "bras"], coloris: [["#F4F1EA", "#2E8B57", "#2E8B57", "#15151A"], ["#F4F1EA", "#1E2B48", "#E5473A", "#15151A"], ["#1B1D26", "#E5473A", "#E5473A", "#F4F1EA"]] },
-    maillot_long: { place: "maillot", nom: "Manches longues", gagne: false, cache: ["torse", "epaule", "bras", "coude", "avbras"], coloris: [["#2F3E5C", "#E5473A", "#E5473A", "#15151A"], ["#1B1D26", "#F4F1EA", "#F4F1EA", "#F4F1EA"], ["#8B1E2D", "#F2C94C", "#F2C94C", "#15151A"]] },
-    gilet: { place: "veste", nom: "Gilet", gagne: false, cache: [], couvre: ["torse"], coloris: [["#F2E94E", "#2A2A30", "#2A2A30", "#2A2A30"], ["#F28C28", "#1B1D26", "#1B1D26", "#1B1D26"], ["#1B1D26", "#F4F1EA", "#F4F1EA", "#F4F1EA"]] },
-    coupe_vent: { place: "veste", nom: "Coupe-vent", gagne: false, cache: [], couvre: ["torse", "epaule", "bras", "coude", "avbras"], coloris: [["#3C6E91", "#20303F", "#F4F1EA", "#20303F"], ["#E5473A", "#1B1D26", "#F4F1EA", "#1B1D26"], ["#3F4A3C", "#1B1D26", "#F2C94C", "#1B1D26"]] },
-    cuissard_court: { place: "cuissard", nom: "Court", gagne: true, cache: ["bassin", "cuisse1", "cuisse2"], coloris: [["#1B1D26", "#3A3D48", "#E5473A", "#1B1D26"], ["#1E2B48", "#3A3D48", "#F2C94C", "#1E2B48"], ["#3A3D48", "#1B1D26", "#F4F1EA", "#1B1D26"]] },
-    cuissard_bande: { place: "cuissard", nom: "Bande", gagne: false, cache: ["bassin", "cuisse1", "cuisse2"], coloris: [["#1B1D26", "#E5473A", "#E5473A", "#1B1D26"], ["#1B1D26", "#F2C94C", "#F2C94C", "#1B1D26"], ["#1E2B48", "#F4F1EA", "#F4F1EA", "#1E2B48"]] },
-    corsaire: { place: "cuissard", nom: "Corsaire", gagne: false, cache: ["bassin", "cuisse1", "cuisse2", "genou", "mollet"], coloris: [["#1B1D26", "#3A3D48", "#F4F1EA", "#1B1D26"], ["#1E2B48", "#3A3D48", "#E5473A", "#1E2B48"]] },
-    collant: { place: "cuissard", nom: "Collant long", gagne: false, cache: ["bassin", "cuisse1", "cuisse2", "genou", "mollet", "mollet2"], coloris: [["#1B1D26", "#3A3D48", "#F4F1EA", "#1B1D26"], ["#1B1D26", "#E5473A", "#E5473A", "#1B1D26"]] },
-    mitaines: { place: "gants", nom: "Mitaines", gagne: true, cache: ["main"], coloris: [["#1B1D26", "#3A3D48", "#E5473A", "#1B1D26"], ["#F4F1EA", "#3A3D48", "#E5473A", "#1B1D26"], ["#E5473A", "#1B1D26", "#F4F1EA", "#1B1D26"]] },
-    chaussettes_basses: { place: "chaussettes", nom: "Basses", gagne: true, cache: ["cheville", "pied"], coloris: [["#F4F1EA", "#E5473A", "#E5473A", "#F4F1EA"], ["#1B1D26", "#F4F1EA", "#F4F1EA", "#1B1D26"], ["#F2C94C", "#1B1D26", "#1B1D26", "#F2C94C"]] },
-    chaussettes_hautes: { place: "chaussettes", nom: "Hautes", gagne: false, cache: ["mollet2", "cheville", "pied"], coloris: [["#1B1D26", "#F4F1EA", "#F4F1EA", "#1B1D26"], ["#F4F1EA", "#1E2B48", "#1E2B48", "#F4F1EA"]] },
-    chaussures_route: { place: "chaussures", nom: "Route", gagne: true, cache: ["pied"], coloris: [["#F4F1EA", "#1B1D26", "#E5473A", "#15151A"], ["#1B1D26", "#3A3D48", "#E5473A", "#15151A"], ["#E5473A", "#F4F1EA", "#F4F1EA", "#15151A"]] },
-  };
-  const TENUE_DEFAUT = { casque: ["casque_route", 0], lunettes: ["lunettes_sport", 0], maillot: ["maillot_classique", 0], veste: null,
-    cuissard: ["cuissard_court", 0], gants: ["mitaines", 0], chaussettes: ["chaussettes_basses", 0], chaussures: ["chaussures_route", 0] };
-  const ORDRE_LOIN = ["veste", "maillot", "gants", "cuissard", "chaussures", "chaussettes", "casque"];   // qui recouvre qui, de loin
-  const SILHOUETTE = ["#1A1B20", "#1A1B20", "#1A1B20", "#1A1B20"];
-  const couleurs3 = hexs => hexs.map(h => new THREE.Color(h));
-
-  // une valeur d'attribut, ramenée entre 0 et 1 si elle est rangée en entier « normalisé » (three.js r128 ne le fait pas dans getX)
-  const DIV = { Uint8Array: 255, Uint16Array: 65535, Int8Array: 127, Int16Array: 32767 };
-  function lireComp(a, i, k) { const v = [a.getX(i), a.getY(i), a.getZ(i), a.getW(i)][k]; return a.normalized ? v / (DIV[a.array.constructor.name] || 1) : v; }
-  function enFloat(g) {   // mêmes formats pour tous (fusion) : couleurs (3 composantes) et poids en flottants, os en entiers 16 bits
-    const garder = { position: 3, normal: 3, color: 3, skinIndex: 4, skinWeight: 4 }, out = new THREE.BufferGeometry();
-    for (const n in garder) { const a = g.attributes[n]; if (!a) continue; const it = garder[n], v = new Float32Array(a.count * it);
-      for (let i = 0; i < a.count; i++) for (let k = 0; k < it; k++) v[i * it + k] = lireComp(a, i, k);
-      out.setAttribute(n, n === "skinIndex" ? new THREE.BufferAttribute(Uint16Array.from(v), it) : new THREE.BufferAttribute(v, it)); }
-    out.setIndex(new THREE.BufferAttribute(Uint32Array.from(g.index.array), 1));
-    return out;
+  /* les 53 os (squelette.js) et « corps », qui les tient : la figurine s'y attache */
+  function squelette() {
+    const Q_ = SQUELETTE, os = Q_.os.map(([nom, , p, q, t]) => { const b = new THREE.Bone(); b.name = nom; b.position.fromArray(p); b.quaternion.fromArray(q); b.scale.fromArray(t); return b; });
+    Q_.os.forEach(([, enfants], i) => enfants.forEach(k => os[i].add(os[k])));
+    const corps = new THREE.Object3D(), racine = new THREE.Group(); corps.name = "corps"; racine.add(corps, os[0]); racine.updateMatrixWorld(true);
+    corps.skeleton = new THREE.Skeleton(os, os.map((_, i) => new THREE.Matrix4().fromArray(Q_.repos, i * 16))); corps.bindMatrix = new THREE.Matrix4(); return racine;
   }
 
   class Equipage {
-    constructor(gC, gV, gH) {
+    constructor(gV) {
       this.groupe = new THREE.Group();     // posé par le jeu : place sur la route, cap, pente
       this.pivot = new THREE.Group();      // l'inclinaison (virage, pied à terre), autour de la ligne des roues au sol
       this.groupe.add(this.pivot);
       this.velo = THREE.SkeletonUtils.clone(gV.scene);
-      this.coureur = THREE.SkeletonUtils.clone(gC.scene);
+      this.coureur = squelette();
       this.pivot.add(this.velo, this.coureur);
       for (const r of [this.velo, this.coureur]) r.traverse(n => { if (n.isSkinnedMesh) { n.material = MATERIAU; n.frustumCulled = false; } });
-      this.os = osDe(this.coureur); this.vo = osDe(this.velo); this.gH = gH || null;
-      this.mixer = new THREE.AnimationMixer(this.coureur);
-      this.clips = {}; for (const c of gC.animations) this.clips[c.name] = this.mixer.clipAction(c);
-      this.angle = 0; this.t = 0; this.mode = null; this.penches = {};
+      this.os = osDe(this.coureur); this.vo = osDe(this.velo);
+      this.angle = 0; this.t = 0; this.penches = {};
       this.s = { danse: 0, libre: 0, pied: 0, incline: 0, effort: .5, cocottes: 1, haut: 0, bas: 0, regard: 0, frein: 0, sprint: 0 };
       // (lot 2d) la cadence lissée, la fatigue, le départ en danseuse, l'arrêt, le souffle (sa phase), les regards de côté, le niveau de détail
       this.cad = 88; this.fatigue = 0; this.departT = 0; this.arretT = 0; this.phS = 0; this.regardSg = 1; this.niveau = 0; this.salutCote = "r";
@@ -262,8 +184,7 @@ window.Coureur = (function () {
       this.prise = "cocottes"; this.priseT = 0; this.gestesAuto = true; this.prochainGeste = 60 + hasard() * 90; this.cote = 0; this.plat = 0; this.dist = 0;
       this.fz = 0; this.fv = 0;
       this.prochainRegard = 6 + hasard() * 12; this.regardT = -1;
-      this.geste = null; this.auto = false; this.attente = 0; this.suite = 0;
-      this.version("proche");
+      this.geste = null;
       // les pièces qui tournent : leur repos, et l'axe du côté (x du vélo) vu de leur parent
       this.tourne = {};
       this.reposC = memoriser(this.coureur); this.reposV = memoriser(this.velo);
@@ -297,67 +218,6 @@ window.Coureur = (function () {
       this.pied = pos(o.foot_l).distanceTo(pos(o.ball_l));
       this.hHanche = this.coureur.worldToLocal(pos(o.thigh_l)).y;
     }
-    version(v) {   // « proche », « loin30 », « loin100 »
-      this.v = v;
-      for (const r of [this.velo, this.coureur]) r.traverse(n => { if (n.isSkinnedMesh) n.visible = n.name === v; });
-    }
-    _maillage(nom) { let m = null; this.coureur.traverse(n => { if (n.isSkinnedMesh && n.name === nom) m = n; }); return m; }
-    /* tenue = { casque: [id, coloris] | null, lunettes: …, maillot: …, veste: …, cuissard: …, gants: …, chaussettes: …, chaussures: … } ;
-       un 3e élément vrai = essayé en silhouette (pas encore gagné) */
-    habiller(tenue) {
-      if (!this.gH) return;
-      this.tenue = tenue;
-      const corps = this._maillage("proche");
-      if (!this.geoCorps) { this.geoCorps = corps.geometry; this.baseCorps = enFloat(this.geoCorps); }
-      const cache = new Set(), morceaux = [], v = tenue.veste && CATALOGUE[tenue.veste[0]];
-      const sousVeste = new Set(((v && v.couvre) || []).map(z => ZONES.indexOf(z)));   // ce que la veste recouvre du maillot
-      for (const [place] of PLACES) { const t = tenue[place], it = t && CATALOGUE[t[0]]; if (!it) continue;
-        for (const z of it.cache) cache.add(ZONES.indexOf(z));
-        const g = this._habit(t[0], it, t[1] || 0, !!t[2], place === "maillot" ? sousVeste : null); if (g) morceaux.push(g); }
-      // le corps : les triangles entièrement sous un habit disparaissent (près des bords, la peau reste sous l'habit : aucun trou)
-      const zo = this.geoCorps.attributes._zone, idx = this.geoCorps.index.array, garde = [], dans = i => cache.has(Math.round(zo.getX(i)));
-      for (let i = 0; i < idx.length; i += 3) if (!(dans(idx[i]) && dans(idx[i + 1]) && dans(idx[i + 2]))) garde.push(idx[i], idx[i + 1], idx[i + 2]);
-      const g = this.baseCorps.clone(); g.setIndex(new THREE.BufferAttribute(Uint32Array.from(garde), 1));
-      g.setAttribute("motif", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));   // (5/12) la peau ne porte pas de motif
-      const fus = THREE.BufferGeometryUtils.mergeBufferGeometries([g].concat(morceaux));
-      if (this.geoFusion) this.geoFusion.dispose();
-      corps.geometry = this.geoFusion = fus;
-      this.triangles = fus.index.count / 3;
-      this._peindreLoin(tenue);
-    }
-    _habit(id, it, ci, silhouette, masque) {
-      let m = null; this.gH.scene.traverse(n => { if (n.isSkinnedMesh && n.name === "h_" + id) m = n; });
-      if (!m) return null;
-      const g0 = m.geometry, g = enFloat(g0), col = couleurs3(silhouette ? SILHOUETTE : (it.coloris[ci] || it.coloris[0]));
-      if (masque && masque.size && g0.attributes._zone) {   // le maillot sous la veste : ses triangles entièrement recouverts ne sont pas dessinés
-        const zo = g0.attributes._zone, idx = g.index.array, garde = [], dans = i => masque.has(Math.round(zo.getX(i)));
-        for (let i = 0; i < idx.length; i += 3) if (!(dans(idx[i]) && dans(idx[i + 1]) && dans(idx[i + 2]))) garde.push(idx[i], idx[i + 1], idx[i + 2]);
-        g.setIndex(new THREE.BufferAttribute(Uint32Array.from(garde), 1)); }
-      const ca = g0.attributes._canal, om = g0.attributes._ombre, c = g.attributes.color, mot = new Float32Array(c.count);
-      for (let i = 0; i < c.count; i++) { const k = ca ? Math.max(0, Math.min(3, Math.round(ca.getX(i)))) : 0, o = om ? om.getX(i) : 1;
-        c.setXYZ(i, col[k].r * o, col[k].g * o, col[k].b * o); if (it.place === "maillot" && k === 0) mot[i] = 1; }
-      g.setAttribute("motif", new THREE.BufferAttribute(mot, 1));   // (5/12) 1 = le fond du maillot, où un style peut peindre un grand motif (velo/essais/styles)
-      // même squelette que le corps, mais l'ordre des os peut différer d'un fichier à l'autre : on passe par leurs noms
-      const corps = this._maillage("proche"), noms = corps.skeleton.bones.map(b => b.name), carte = m.skeleton.bones.map(b => Math.max(0, noms.indexOf(b.name)));
-      const si = g.attributes.skinIndex.array; for (let i = 0; i < si.length; i++) si[i] = carte[si[i]];
-      return g;
-    }
-    _peindreLoin(tenue) {   // de loin : la peau repeinte de la couleur principale de l'habit qui la couvre
-      for (const nom of ["loin30", "loin100"]) {
-        const m = this._maillage(nom); if (!m || !m.geometry.attributes._zone) continue;
-        if (!m.userData.propre) { m.geometry = m.geometry.clone(); m.userData.propre = true;
-          const c0 = m.geometry.attributes.color; m.userData.coul = new Float32Array(c0.count * 3);
-          for (let i = 0; i < c0.count; i++) for (let k = 0; k < 3; k++) m.userData.coul[i * 3 + k] = lireComp(c0, i, k);
-          m.geometry.setAttribute("color", new THREE.BufferAttribute(Float32Array.from(m.userData.coul), 3)); }
-        const zo = m.geometry.attributes._zone, c = m.geometry.attributes.color, base = m.userData.coul, parZone = {};
-        for (const place of ORDRE_LOIN) { const t = tenue[place], it = t && CATALOGUE[t[0]]; if (!it) continue;
-          const coul = new THREE.Color((t[2] ? SILHOUETTE : (it.coloris[t[1] || 0] || it.coloris[0]))[0]);
-          for (const z of it.cache) if (!(z in parZone)) parZone[z] = coul; }
-        for (let i = 0; i < c.count; i++) { const z = ZONES[Math.round(zo.getX(i))], k = parZone[z], l = Math.min(1, .3 + base[i * 3 + 1] * 1.1);
-          if (k) c.setXYZ(i, k.r * l, k.g * l, k.b * l); else c.setXYZ(i, base[i * 3], base[i * 3 + 1], base[i * 3 + 2]); }
-        c.needsUpdate = true;
-      }
-    }
     _tourner(n, angle) { const t = this.tourne[n]; if (t) this.vo[n].quaternion.copy(_q.setFromAxisAngle(t.axe, angle)).multiply(t.repos); }
     _axes() { const G = this.groupe.matrixWorld;
       return { cote: V().set(1, 0, 0).transformDirection(G), devant: V().set(0, 0, 1).transformDirection(G), haut: V().set(0, 1, 0).transformDirection(G) }; }
@@ -367,23 +227,7 @@ window.Coureur = (function () {
       const os = this.os, ici = pos(os["hand_" + c]);
       deuxOs(os["upperarm_" + c], os["lowerarm_" + c], os["hand_" + c], ici.lerp(cible, w), pole);
     }
-    _bidon(visible, bouche) {
-      if (!this.bidon) {   // le bidon du vestiaire (le même que sur le vélo : blanc, bouchon rouge)
-        this.bidon = new THREE.Group();
-        const m = (r1, r2, h, y, c) => { const g = new THREE.CylinderGeometry(r2, r1, h, 12).translate(0, y, 0); const k = new THREE.Color(c), n = g.attributes.position.count;
-          g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => [k.r, k.g, k.b][i % 3]), 3)); return new THREE.Mesh(g, MAT_PROP); };
-        this.bidon.add(m(.034, .034, .17, 0, "#F1F0EA"), m(.03, .014, .035, .1, "#E5473A"));
-        this.groupe.add(this.bidon);
-      }
-      this.bidon.visible = visible;
-      if (!visible) return;
-      const main = pos(this.os.hand_r), doigts = pos(this.os.middle_01_r), paume = main.lerp(doigts, .7);
-      const dir = bouche.clone().sub(paume).normalize();
-      this.bidon.position.copy(this.groupe.worldToLocal(paume.clone()));
-      const qg = this.groupe.getWorldQuaternion(Q()).invert();
-      this.bidon.quaternion.setFromUnitVectors(V().set(0, 1, 0), dir.applyQuaternion(qg));
-    }
-    jouer(nom) { if (GESTES[nom] || GESTES_VELO[nom]) { this._rangerBidon(); this.geste = { nom, t: 0 }; this.attente = 0; } }
+    jouer(nom) { if (GESTES[nom]) { this._rangerBidon(); this.geste = { nom, t: 0 }; } }
     /* (lot 2d) le niveau de détail selon la distance à la caméra : 0 = tout (moins de ~12 m) ; 1 = sans chaîne, câbles, dérailleurs, cassette,
        rayons (un voile à la place), doigts au repos ; 2 = en plus la figurine allégée (au-delà de ~30 m). Rien d'autre ne change. */
     detail(n) {
@@ -399,42 +243,13 @@ window.Coureur = (function () {
       return calme && vitesse > 2.5 && pente < .02;
     }
 
-    /* à pied, le vélo garé à sa droite ; e.auto = true : il fait ses gestes de lui-même */
-    aPied(dt) {
-      if (this.mode !== "pied") { this.mode = "pied"; this.coureur.position.set(0, 0, 0); figer(this.coureur, this.reposC);
-        for (const k in this.clips) this.clips[k].stop(); if (this.clips.attente) this.clips.attente.play();
-        this.pivot.rotation.set(0, 0, 0); this.velo.position.set(-.58, 0, .1); this.velo.rotation.set(0, -.12, -.05); this.geste = null; this._rangerBidon(); }
-      if (!this.libres) { const anim = new Set(); for (const k in this.clips) for (const tr of this.clips[k].getClip().tracks) anim.add(tr.name.split(".")[0]);
-        this.libres = this.reposC.filter(([n]) => !anim.has(n.name)); }
-      for (const [n, p, q, s] of this.libres) { n.position.copy(p); n.quaternion.copy(q); n.scale.copy(s); }   // ce que l'animation ne touche pas : remis au repos (sinon un geste s'y empile d'image en image)
-      // les os que les gestes touchent : remis à la pose de l'animation (three.js ne réécrit pas un os dont la valeur animée n'a pas
-      // changé ; sans ça, un avant-bras resté levé par un geste le restait après)
-      if (this.poseAnim) for (const [n, q] of this.poseAnim) n.quaternion.copy(q);
-      this.mixer.update(dt);
-      const touches = ["upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r", "spine_02", "neck_01", "head"];
-      this.poseAnim = touches.map(k => [this.os[k], this.os[k].quaternion.clone()]);
-      this.groupe.updateWorldMatrix(true, true);
-      if (!this.geste && this.auto && (this.attente += dt) > 4.5) this.jouer(["montre", "etirer", "boire"][this.suite++ % 3]);
-      if (this.bidon) this.bidon.visible = false;
-      if (this.geste) {
-        const g = this.geste, G = GESTES[g.nom]; g.t += dt;
-        const w = ent(g.t / .6) * ent((G.duree - g.t) / .6), ax = this._axes();
-        ax.poitrine = pos(this.os.spine_03);
-        G.faire(this, g.t, w, ax);
-        if (g.t >= G.duree) { this.geste = null; if (this.bidon) this.bidon.visible = false; }
-      }
-    }
-
     /* sur le vélo. o = { cadence (tr/min ; 0 = roue libre), vitesse (m/s ; ~0 = pied à terre), pente (0,08 = 8 %), effort (0 à 1),
        virage (inclinaison voulue en radians, + = à gauche), mains ("cocottes" | "haut" | "bas"), danse (true/false : sinon décidée seule) } */
     poser(dt, o = {}) {
       const s = this.s, vitesse = o.vitesse == null ? 9 : o.vitesse, pente = o.pente || 0;
-      if (this.mode !== "velo") { this.mode = "velo"; for (const k in this.clips) this.clips[k].stop(); this.velo.position.set(0, 0, 0); this.velo.rotation.set(0, 0, 0);
-        this.geste = null; if (this.bidon) this.bidon.visible = false; }
       this.t += dt; this.dist += vitesse * dt;
       // (lot 2c) les gestes de temps en temps : boire (60 à 150 s), s'étirer après une côte (20 s de montée, puis 3 s de plat)
       if (pente > .05) { this.cote += dt; this.plat = 0; } else if (pente < .02) this.plat += dt;
-      if (this.geste && !GESTES_VELO[this.geste.nom]) this.geste = null;
       if (this.gestesAuto && !this.geste) {
         if (this.cote >= 20 && this.plat > 3) { this.cote = 0; if (this._gestePossible("etirer", o, vitesse, pente)) this.jouer("etirer"); }
         else if (this.plat > 3 && this.cote < 20) this.cote = Math.max(0, this.cote - dt);
@@ -444,7 +259,7 @@ window.Coureur = (function () {
       const veutG = o.fete === "record" ? "feteRecord" : o.fete ? "fete" : o.salut && !(vitesse < .35) ? "salut" : null;
       if (veutG && (!this.geste || (PRIO[veutG] || 0) > (PRIO[this.geste.nom] || 0))) { if (veutG === "salut") this.salutCote = o.salut === "g" ? "l" : "r"; this.jouer(veutG); }
       if (o.regard && this.regardT < 0) { this.regardT = 0; this.regardSg = o.regard === "d" ? -1 : 1; }
-      const GV = this.geste && GESTES_VELO[this.geste.nom];
+      const GV = this.geste && GESTES[this.geste.nom];
       if (GV && PRIO[this.geste.nom] === 1 && this.geste.t < 3.6 && !this._gestePossible(this.geste.nom, o, vitesse, this.geste.nom === "boire" ? 0 : Math.min(pente, 0))) this.geste.vite = true;   // la route change : on abrège
       // ce que la situation demande, puis des passages en douceur
       const arret = vitesse < .35, libre = !arret && o.cadence != null && o.cadence < 8;
@@ -642,19 +457,6 @@ window.Coureur = (function () {
     }
   }
 
-  async function equipage(o = {}) {
-    const [gC, gV, gH] = await Promise.all([charger(o.coureur || "grimpeur"), (o.velo && typeof o.velo === "object" ? Promise.resolve(o.velo) : charger(o.velo || "velo_route")),
-      o.habits === false ? null : charger((o.coureur || "grimpeur") + "_habits").catch(() => null)]);
-    const e = new Equipage(gC, gV, gH);
-    if (gH && window.THREE.BufferGeometryUtils) e.habiller(o.tenue || TENUE_DEFAUT);
-    return e;
-  }
-  function tenueAuHasard(n) {   // une tenue tirée au sort (les coureurs du peloton), même tirage pour un même numéro
-    let s = (n * 7919 + 13) % 2147483647; const h = () => (s = (s * 16807) % 2147483647) / 2147483647, t = {};
-    for (const [place] of PLACES) { const ids = Object.keys(CATALOGUE).filter(k => CATALOGUE[k].place === place);
-      if (!OBLIGATOIRE[place] && (place === "veste" ? h() < .75 : place === "gants" ? h() < .4 : h() < .08)) { t[place] = null; continue; }
-      const id = ids[Math.floor(h() * ids.length)]; t[place] = [id, Math.floor(h() * CATALOGUE[id].coloris.length)]; }
-    return t;
-  }
-  return Object.assign(API, { equipage, aligner, tournerMonde, deuxOs, MATERIAU, GESTES, CATALOGUE, PLACES, TENUE_DEFAUT, OBLIGATOIRE, A_GAGNER, tenueAuHasard });
+  async function equipage({ velo }) { return new Equipage(velo); }   // velo : ce que rend VeloPop.fabriquer
+  return Object.assign(API, { equipage, aligner, tournerMonde, deuxOs, MATERIAU });
 })();

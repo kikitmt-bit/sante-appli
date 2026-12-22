@@ -1,10 +1,10 @@
 /* ============ le cycliste et son vélo ============
-   La figurine habillable (figurine.js), montée sur son vélo par pièces (velopop.js) et animée par coureur.js : ces trois fichiers et le
-   squelette grimpeur.glb sont chargés à part, dans cycliste/, pendant que le monde se charge. Ses matières sont dans
+   La figurine habillable (figurine.js), montée sur son vélo par pièces (velopop.js) et animée par coureur.js : le dossier
+   coureur/ est chargé à part, pendant que le monde se charge. Ses matières sont dans
    matieres.js. Sa tenue et son vélo sont choisis au vestiaire et gardés sur l'appareil (bulle_vestiaire_v1). */
 const COUREUR = {etat: "", e: null, g: null};   // etat : "charge", "modele", "pret" ou "echec"
 const COUREUR_BASE = new URL(DOSSIER_COUREUR, location.href).href;
-const COUREUR_LIBS = ["loaders/GLTFLoader", "utils/SkeletonUtils", "utils/BufferGeometryUtils"].map(n => "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/" + n + ".js");
+const COUREUR_LIBS = ["utils/SkeletonUtils", "utils/BufferGeometryUtils"].map(n => "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/" + n + ".js");
 function scriptCoureur(src) {
   return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.async = false; s.onload = ok; s.onerror = () => ko(new Error(src)); document.head.appendChild(s); });
 }
@@ -12,7 +12,7 @@ async function chargerCoureur() {
   if (COUREUR.etat) return; COUREUR.etat = "charge"; const t0 = performance.now();
   try {
     for (const u of COUREUR_LIBS) await scriptCoureur(u);
-    for (const n of ["coureur", "gabarit", "figurine", "velopop"]) await scriptCoureur(COUREUR_BASE + n + ".js");
+    for (const n of ["squelette", "coureur", "gabarit", "figurine", "velopop"]) await scriptCoureur(COUREUR_BASE + n + ".js");
     COUREUR.etat = "modele";
     await fabriquerCoureur();
     COUREUR.ms = Math.round(performance.now() - t0);
@@ -62,7 +62,7 @@ function equipementPuys(ami) {
   return {corps,velo};
 }
 async function fabriquerCoureur() {   // au chargement, puis à chaque choix gardé au vestiaire
-  const tenue = tenueBulle(), e = await Coureur.equipage({coureur: "grimpeur", velo: VeloPop.fabriquer(tenue.velo), habits: false});
+  const tenue = tenueBulle(), e = await Coureur.equipage({velo: VeloPop.fabriquer(tenue.velo)});
   Figurine.habiller(e, tenue.corps); eclairerCoureur(e);
   const vieux = COUREUR.g, g = new THREE.Group(); g.name = "coureur"; g.rotation.order = "YZX"; g.visible = !!(vieux && vieux.visible); g.add(e.groupe);
   if (vieux) { g.position.copy(vieux.position); g.rotation.copy(vieux.rotation); scene.remove(vieux); }
