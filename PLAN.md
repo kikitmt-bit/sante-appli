@@ -7,7 +7,7 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 |---|---|---|
 | 1 | Le vrai essai sur le vélo : résistance et rapports | validé le 22/12 |
 | 2 | Le décor de base, les bords de la route | fait le 22/12 (« bien mieux »), en ligne le 22/12 au soir ; le 22/12 au soir : nouvelles silhouettes d'arbres, plaine vallonnée, buissons en pente, barrière sans trait noir (en ligne le 22/12 au soir) |
-| 2 bis | Le nouveau circuit : un seul pont, carrefours, lacets | première version en ligne le 22/12 au soir ; la version à un pont (ci-dessous) est faite, pas en ligne |
+| 2 bis | Le nouveau circuit : un seul pont, carrefours, lacets | première version en ligne le 22/12 au soir ; la version à un pont et les règles d'un circuit : en ligne le 22/12, tard ; avis de Kiki sur le vélo attendu |
 | 3 | Un jeu indépendant et léger | fait, en ligne et mesuré sur l'écran du vélo le 22/12 au soir ; la correction des images en retard (ci-dessous) est en ligne depuis le 22/12 au soir |
 | 4 | La montée comme un défi : le col en 3 ou 4 morceaux, l'écart avec le fantôme, un but tiré de ses dernières sorties (jamais un seuil fixe) | |
 | 5 | La planche de BD à l'arrivée : 4 ou 5 vrais moments, ses chiffres, un album au menu | |
@@ -36,7 +36,7 @@ Essayés et mis de côté, chacun sur sa branche locale : le trait fin, l'ombre 
 cuissard noir, vélo blanc), de dos d'abord ; garder la forme de tête et le cou d'aujourd'hui.
 À corriger alors : la sangle de serrage du casque fait le tour par l'intérieur de la tête et ressort sur les joues (réparé sur `bulle-b-cycliste`).
 
-## Les 14 drapeaux du 22/12, le pont, les bouleaux : faits, PAS en ligne (branche locale)
+## Les 14 drapeaux du 22/12, le pont, les bouleaux : faits, en ligne le 22/12, tard
 Page « Bulle B : le pont, les bouleaux, les chemins » (avant : « tes retours, et les ponts »). Ce qui a changé dans l'atelier :
 - **Le 360 à l'arrivée** : `at()` de route.js faisait glisser le cap vers 0 sur le dernier mètre (`CAP_FIN`) ; essai `python tests/page.py ligne`.
 - **Droite, cassure, droite** (821 m tout droits sur 1 941) : `arrondie` donne à un virage doux (rayon > 30) toute la place, et courbe un peu les bouts de plus de 46 m ; il en reste 130 m.
@@ -55,7 +55,7 @@ boucle. Tour : 2 197 m, +67 m, −9,7 à +9,3 %, clé `17ycpbk`.
 **Les bouleaux** (`Semis.bouleau` de foret.py) : fût blanc et fin, pied noir crevassé, marques en amande, chevron sous chaque branche, souvent deux troncs. Cime remontée pour qu'on voie le tronc. Les marques ne passent pas par
 `aretes` (elles alourdissaient le monde de 0,4 Mo pour rien).
 Contrôles du 22/12 au soir : tour regardé en entier, essais de page et Node bons, `bosses` vide. Pas essayé sur le vélo, pas de mesure de fluidité ; monde.gz 4 137 Ko (avant 3 501).
-**À mettre en ligne en une seule fois** (le tracé neuf remet records et fantôme à zéro), avec l'accord de Kiki.
+**Mis en ligne en une seule fois** le 22/12, tard, avec l'accord de Kiki (`dd12db6` ; records et fantôme repartis de zéro). Pas encore mesuré sur le vélo.
 
 **Idée de Kiki, en attente de son accord : les deux boutons du guidon à deux fonctions.** Changer de rapport quand on relâche, et un appui long (1 à 1,5 s) pour autre chose : une sonnette, une info. Ce qu'on sait : au seul relevé brut du câble
 (30/11), chaque appui donne UN message (`E8 01 01` ou `E8 01 02`), rien au relâchement ; dans les 12 derniers rapports, les changements rapprochés sont espacés de 0,14 à 0,31 s, irréguliers : des appuis à la main, pas une répétition du vélo.
