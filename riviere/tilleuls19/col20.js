@@ -41,7 +41,7 @@ function arrondiF(p){
 
 
 // (Bulle B, 22/12) Le bord de la route, en mètres au-dessus du pré : le fossé (fosse, 0 à 1) puis le talus côté montagne (mont, 0 à 1).
-function profilBord(e,fosse,mont,bosse){return mont*(.75+.55*bosse)*lisse(2.4,4.9,e)*(1-lisse(7,17,e))-.66*fosse*lisse(.5,1.7,e)*(1-lisse(1.8,3.4,e))}
+function profilBord(e,fosse,mont,bosse){return mont*(.75+.55*bosse)*lisse(2.4,4.9,e)*(1-lisse(7,17,e))-.52*fosse*lisse(.5,1.7,e)*(1-lisse(1.8,3.4,e))}
 
 function reliefCol20(large,fine,RTR){
   // Relief dans le repère du col. Les axes longs suivent les courbes des versants.
@@ -105,7 +105,7 @@ let coupeM
 function lectureM(x,z,k){
  if(!coupeM){
   const n=tailleM**2, d2=new Float32Array(n).fill(1e6)
-  coupeM=[new Float32Array(n),new Float32Array(n),new Float32Array(n)]
+  coupeM=[new Float32Array(n),new Float32Array(n)]
   const P=profilM,N=P.length
   for(let i=0;i<N;i++){
    const [a,b,y,c,s]=P[i],A=P[(i+N-9)%N],B=P[(i+9)%N]
@@ -124,7 +124,6 @@ function lectureM(x,z,k){
     const t=u*c+v*s
     const h=t>0?d:g
     coupeM[0][m]=lisse(-.65,1.9,h)*lisse(.04,1.35,t>0?d-g:g-d)
-    coupeM[2][m]=lisse(-1.1,-.4,h)*(1-lisse(.8,2.2,Math.abs(d-g)))
     coupeM[1][m]=-t*bank*(1-lisse(3,6,Math.abs(t)))
    }
   }
@@ -134,11 +133,11 @@ function lectureM(x,z,k){
  const i=u|0,j=v|0,m=j*512+i,h=coupeM[k]
  return lerp(lerp(h[m],h[m+1],u-i),lerp(h[m+512],h[m+513],u-i),v-j)
 }
-/* (Bulle B, 22/12) Le fossé, de 0 à 1. En montagne, du côté d'où l'eau descend ; en plaine, plus léger, des deux côtés ; jamais du côté du vide.
+/* (Bulle B, 22/12) Le fossé, de 0 à 1 : seulement du côté de la montagne, d'où l'eau descend ; rien en plaine ni du côté du vide.
    Continu, coupé seulement de loin en loin (l'entrée d'un pré). Avant : par morceaux, et trop peu creusé pour se voir. */
 function creuxL(x,z){
  const t=.52+.22*Math.sin(x*.091-z*.081)+.2*Math.cos(x*.054+z*.123)+.12*Math.sin(.035*z+.163*x)
- return Math.max(lectureM(x,z,0),.55*lectureM(x,z,2))*lisse(.1,.24,t)
+ return lectureM(x,z,0)*lisse(.1,.24,t)
 }
 
 // Seuil herbeux et combe sous la route. Fondu transversal hors de la plateforme.
@@ -175,7 +174,7 @@ const solSec = (x, z) => { const g = large(x,z), e=g.e, pli=pliJ(x,z), y=g.y+pli
  const f=baseF.y+(eF<4?lectureM(x,z,1):0)+pli*lisse(.8,8.2,eF)+(RTR?RTR(x,z):0)+profilBord(eF,fossL,mont,bosse)+
  (1-mont)*lisse(3.2,6,eF)*(1-lisse(6,14,eF))*.6*bosse; return panoramaN(x,z,e <= 16 ? f : lerp(f, y, lisse(16, 26, e)),e); };
 
- // La même coupe pour la peinture (sol_bd.js, clarteBD) : à e mètres du bord, en face de ce point de la route.
+ // La même coupe pour la peinture (sol_bd.js, peindreSolBD) : à e mètres du bord, en face de ce point de la route.
  function coupeBord(x,z,e){return profilBord(e,creuxL(x,z),lectureM(x,z,0),lisse(.45,.7,bruit(x/38,z/40)))}
  return {solSec,creuxL,coupeBord}
 }
@@ -236,7 +235,7 @@ for(const o of window.sylve){
 
 
  eloignerArbres()
- preparerSolBD()   // (Bulle B) trois tons francs au lieu des dégradés : sol_bd.js, terminé dans planterCol20
+ preparerSolBD()   // (Bulle B) l'image du sol : sol_bd.js, peinte et terminée dans planterCol20
 }
 
 return;
@@ -318,7 +317,7 @@ await Promise.all((["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAYAA
  }
 }
 const tex=plancheBD(atlas)
-releverSol();clarteBD()
+releverSol();peindreSolBD(ZONE.voies)
 for(const o of window.sylve)ombreArbre(o)
 let poses=[],tones=[],bias=[],p=[],uv=[],off=[],v=[],rgb=[]
 const loc=(s,d)=>[PISTE.X[s]+d*PISTE.CH[s],PISTE.Z[s]+d*PISTE.SH[s]]
@@ -331,7 +330,7 @@ const GENRES=[0,0,0,1,1,1,2,3,4,2,5,5,5,6]
 // pose : la pente du sol (de l'est, du sud) ; le pied d'une touffe ou d'un buisson la suit, aucun côté ne reste en l'air
 function card(x,y,z,w,h,i,seed=.5,ton=1){
  const {niveau,rgb}=tonSolBD(x,z),tree=i<6,k=i-6,u=tree?i%4*.25:.5+k%4*.125,t=tree?1-(i>>2)*.5:.5-(k>>2)*.25,b=tree?.25:.125
- const gain=.80+.30*niveau+.13*(seed-.5),m=tree?0:k<4?1:.6,M=SOL_BD.tons[1]
+ const gain=.80+.30*niveau+.13*(seed-.5),m=tree?0:k<4?1:.6,M=SOL_BD.repere
  const teinte=[gain+.05*niveau,gain,gain+.16-.18*niveau].map((g,c)=>ton*(m?lerp(g,(.93+.12*(seed-.5))*rgb[c]/M[c],m):g))
  const q=tree?0:Math.max(.4,w*.35),borne=v=>Math.max(-.55,Math.min(.55,v)),gx=q?borne((solY(x+q,z)-solY(x-q,z))/(2*q)):0,gz=q?borne((solY(x,z+q)-solY(x,z-q))/(2*q)):0
  for(let j of [0,1,2,2,1,3]){

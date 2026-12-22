@@ -263,7 +263,6 @@ function ombreCoureur(g) {
    dessin ; plus claire la nuit, sous la pluie, dans une grotte ; ?tache=0 : sans */
 const TACHE_C = {m: null};
 function tacheCoureur(g, support = TACHE_C) {
-  if (typeof SOL_BD !== "undefined" && SOL_BD.om) return ombrePlateBD(g, support);   // (Bulle B, 22/12) sur le petit col : l'ombre du même soleil que les arbres (tilleuls19/sol_bd.js)
   if (!support.m) {
     const mat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, extensions: {derivatives: true},
       uniforms: {uF: {value: .38}}, vertexShader: "varying vec2 vU; void main() { vU = position.xz * 2.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",

@@ -2,8 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Bulle B : le nouveau décor</title>
-<meta name="claude:search" content="Comparateur avant / après d'un jeu de vélo en style bande dessinée. On déplace un trait vertical sur l'image : à gauche l'ancienne version, à droite la nouvelle, à dix endroits du même circuit. Loupe, repérage des points qui changent et temps de calcul de chaque image. Aussi appelé curseur avant après, before after slider.">
+<title>Bulle B : le mélange des deux décors</title>
+<meta name="claude:search" content="Comparateur avant / après d'un jeu de vélo en style bande dessinée. On déplace un trait vertical sur l'image : à gauche l'ancienne version, à droite la nouvelle, à plusieurs endroits du même circuit. Loupe, repérage des points qui changent et temps de calcul de chaque image. Aussi appelé curseur avant après, before after slider.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Londrina+Solid:wght@900&display=swap">
 <style>
@@ -50,7 +50,7 @@ b.chiffre{font-size:26px;text-align:right}
 <body>
 <main>
 <header>
-  <h1>Bulle B : le nouveau décor</h1>
+  <h1>Bulle B : le mélange des deux décors</h1>
   <div class="outils">
     <button id="loupe" aria-pressed="false">Loupe × 4</button>
     <button id="points" aria-pressed="false">Montrer ce qui change</button>
@@ -60,7 +60,7 @@ b.chiffre{font-size:26px;text-align:right}
   <div class="calque" id="cB"><img id="iB" alt="Le nouveau décor"></div>
   <div class="calque" id="cA"><img id="iA" alt="La version de ta sortie de ce midi"></div>
   <div class="calque" id="change" hidden><img id="iC" alt="Les points qui changent, entourés"></div>
-  <div class="nom" id="nA">Ce midi</div><div class="nom" id="nB">Nouveau</div>
+  <div class="nom" id="nA">Ce midi</div><div class="nom" id="nB">Mélange</div>
   <div id="trait" role="slider" tabindex="0" aria-label="Déplacer le trait entre la version de ce midi et la nouvelle" aria-valuemin="0" aria-valuemax="100"></div>
 </div>
 <section id="bas">
@@ -73,7 +73,7 @@ b.chiffre{font-size:26px;text-align:right}
   <div>
     <h2>Temps de calcul de cette image</h2>
     <div class="barre"><span>Ce midi</span><i id="bA"></i><b class="chiffre" id="tA"></b></div>
-    <div class="barre b"><span>Nouveau</span><i id="bB"></i><b class="chiffre" id="tB"></b></div>
+    <div class="barre b"><span>Mélange</span><i id="bB"></i><b class="chiffre" id="tB"></b></div>
     <p>En millisecondes, sur le PC. Pas encore mesuré sur l'écran du vélo.</p>
   </div>
 </section>
@@ -120,7 +120,7 @@ fetch("lieux.json").then(r => r.json()).then(d => {
   L = d; $("points").hidden = !!L[0].voir;
   for (const [i, l] of L.entries()) { const b = document.createElement("button"), m = document.createElement("img"), s = document.createElement("span"); m.src = l.m + "-p.webp"; m.alt = ""; m.loading = "lazy"; s.textContent = l.m.toLocaleString("fr-FR") + " m · " + l.nom; b.append(m, s); b.onclick = () => aller(i); $("lieux").append(b); }
   const a = L.reduce((s, l) => s + l.a, 0) / L.length, b = L.reduce((s, l) => s + l.b, 0) / L.length;
-  $("bilan").textContent = "Sur ces dix endroits du petit col : " + n1(a) + " ms par image ce midi, " + n1(b) + " ms avec le nouveau décor, sur le PC. Même tracé, mêmes côtes, même résistance : seul le dessin change.";
+  $("bilan").textContent = "Sur ces endroits du petit col : " + n1(a) + " ms par image ce midi, " + n1(b) + " ms avec le mélange, sur le PC. Même tracé, mêmes côtes, même résistance : seul le dessin change.";
   aller(0);
 }).catch(() => { $("titre").textContent = "Les images n'ont pas pu être chargées. Recharge la page."; });
 }
