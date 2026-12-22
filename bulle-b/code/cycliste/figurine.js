@@ -169,13 +169,13 @@ function prechaufferCoureur() {
   try { scene.children = [COUREUR.g, F.g]; for (const g of scene.children) g.updateMatrixWorld(true); renderer.setRenderTarget(cible); renderer.render(scene, camera); } catch (e) { console.warn(e); }
   finally { scene.children = enfants; renderer.setRenderTarget(null); cible.dispose(); for (const [o, v] of etat) o.visible = v; F.g.visible = false; }
 }
-function poserFantome(sG) {   // sG : où il est (m du tour), null = pas de fantôme
+function poserFantome(sG) {   // sG : où il est (m du tour), null = pas de fantôme ; il roule à ta gauche, sur la route
   const F = FANTOME_C;
   if (F.e !== COUREUR.e && F.g) { scene.remove(F.g); F.g = null; }   // le vestiaire a refait le cycliste : la copie aussi
   if (sG === null || COUREUR.etat !== "pret") { if (F.g) F.g.visible = false; return; }
   if (!F.g) construireFantome();
   for (let i = 0; i < F.src.length; i++) { const a = F.src[i], b = F.dst[i]; b.visible = a.visible; b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale); }
-  const p = pose(sG, 1.8), dF = Math.hypot(camera.position.x - p.x, camera.position.y - p.y, camera.position.z - p.z);
+  const p = pose(sG, trajectoire(sG) - 1.3), dF = Math.hypot(camera.position.x - p.x, camera.position.y - p.y, camera.position.z - p.z);
   // au-delà de 12 m, ni chaîne, ni dérailleurs, ni rayons (le voile) ; au-delà de 30 m, la figurine allégée
   if (dF > 12) for (const b of F.dst) { if (!b.isMesh) continue; const tg = b.userData.tag;
     if (b.name === "chaine" || tg === "detail" || tg === "chape" || tg === "chapeAv" || tg === "rayons") b.visible = false; else if (b.userData.voile) b.visible = true;

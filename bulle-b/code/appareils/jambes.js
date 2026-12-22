@@ -126,8 +126,8 @@ function capteursMaj(dt) {
   BT.h = (BT.h || 0) + dt;   // l'horloge des capteurs (secondes de jeu)
   const filaire = veloParCable(), frais = filaire ? cableActif() : BT.appareil && performance.now() - BT.vu < 4000, pente = PISTE.PENTE[idx(S.s)];
   let watts = null, vitesse = null;
-  if (frais) { watts = BT.wattsVus ? BT.puissance : null; vitesse = BT.vitesse; }   // (28/11) des watts toujours à 0 (un vélo qui ne les mesure pas) : on prend sa vitesse
-  else if ((S.mode === "essai") && S.auto) watts = 150;   // l'essai sans capteur : 150 watts, pour voir la pente jouer
+  if (frais) { watts = BT.wattsVus || BT.reel ? BT.puissance : null; vitesse = BT.vitesse; }   // (28/11) des watts toujours à 0 (un vélo qui ne les mesure pas) : on prend sa vitesse ; jamais celle du rouleau d'un vrai home trainer (au départ, le vélo bondissait à 12 km/h)
+  else if (S.mode === "essai" && S.auto) watts = 150;   // l'essai sans capteur : 150 watts, pour voir la pente jouer
   // (15/12) tes watts minute par minute (vraie séance), comme dans Pathetico : ils font compter le vélo comme du sport dans Poké Fit
   if (S.mode === "vraie" && S.lance && watts !== null) { S.wat = S.wat || []; const m = Math.floor(S.t / 60); while (S.wat.length <= m) { if (S.wat.length) ecrireReglage("riviere_watts_moy", moyenneWatts()); S.wat.push(0); } S.wat[m] += Math.max(0, watts) * dt; }
   JAMBES.actif = !!(frais && (BT.reel && !filaire ? watts !== null : (filaire || (BT.pilote && BT.ctrl)) && BT.cadence !== null));   // (30/11) les vitesses : la vitesse suit les jambes

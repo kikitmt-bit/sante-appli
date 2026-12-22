@@ -54,7 +54,7 @@ function creerPlanche() {
     const coeur = coeurVu(), cad = cadence(), zone = !JAMBES.actif || cad <= 5 ? "" : cad >= 60 && cad <= 90 ? "ok" : cad < 50 ? "bas" : "";
     if (coeur) texte("pCoeur", coeur); if ($("pBat").hidden === !!coeur) $("pBat").hidden = !coeur;
     texte("pCad", Math.round(cad)); if ($("pCad").dataset.zone !== zone) $("pCad").dataset.zone = zone;
-    texte("pRap", JAMBES.actif ? "Rapport " + BT.braquet + "/" + BOITE.n : "");
+    texte("pRap", JAMBES.actif && !(BT.reel && !veloParCable()) ? "Rapport " + BT.braquet + "/" + BOITE.n : "");
     texte("pTemps", [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60].map(v => String(v).padStart(2, "0")).join(":"));
     texte("pKm", decimal(S.dist / 1000)); texte("pUp", mesure ? "—" : Math.max(0, Math.round(S.tour * monte[N] + cumul(x) - origine)));
     if (document.body.classList.contains("details")) { const w = wattsVus(); texte("pAutres", (w === null ? "" : Math.round(w) + " W　") + "Alt. " + Math.round(ALTITUDE + Y[idx(x)] - bas) + " m"); }
