@@ -25,7 +25,7 @@ validée une dernière fois (montagnes, bas-côtés, herbe, buissons, arbres, di
 ## Le lacet noué (étudié, pas construit)
 L'épingle de l'est (mètres 264 à 346) devient une boucle de 18 m de rayon, comme la « cravate » de Sa Calobra : passage sous le pont au mètre 286 environ, pont 121 m de route plus loin,
 8,7 m plus haut, pente gardée à 7,2 %. En tout 121 m de route et 8,5 m de montée de plus. En montée parce qu'on y roule à 12 km/h : on voit le pont, puis d'en haut la route d'où l'on vient ;
-en descente ça durerait trois secondes. Conséquences : tracé changé, donc records et fantôme à zéro ; toute la suite du tour monte de 8,5 m, à rendre dans la descente ; le sol du jeu ne connaît
+en descente ça durerait trois secondes. Croquis : `atelier/croquis/noeud.py`. Conséquences : tracé changé, donc records et fantôme à zéro ; toute la suite du tour monte de 8,5 m, à rendre dans la descente ; le sol du jeu ne connaît
 qu'une hauteur par endroit : le tablier est une forme à part et les plantes, la caméra et les ombres doivent en tenir compte.
 
 ## Chantier 3 : ce qui a été fait (22/12)
