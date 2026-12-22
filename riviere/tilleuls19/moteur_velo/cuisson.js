@@ -45,7 +45,7 @@ const SOL_APLATS_GLSL = SOL_PIXELS ? `uniform sampler2D uSolT; varying vec4 vM; 
 const ETAL_CUIT = PARAMS.get("etal_cuit") === "0" ? "" : "etalGA";
 const CUIT_VS = `
 #ifdef TILLEULS
-attribute float aAcces; varying float vAcces;
+attribute float aAcces; varying float vAcces;${col20Actif() ? SOL_BD_VAR : ""}
 #endif
 ${VENT_VS} attribute vec4 aOmbre, aSoleil; uniform vec3 uBrume, uSolB, uLueurB; uniform float uB0, uB1, uSombre, uLK; uniform vec4 uOm, uOg; uniform vec2 uOh;
   varying vec3 vO, vS; varying float vSh, vP, vY, vE; varying vec2 vG;${MONDE_BD ? ' varying vec3 vBr; varying float vF, vL; varying vec2 vXZ; uniform vec3 uSolBD;' : ''}
@@ -74,11 +74,11 @@ vAcces=${col20Actif()&&SOL_NET?'step(.1,aSoleil.g-aSoleil.b)':'aAcces'};
     { vec3 k = vS / max(max(vS.r, vS.g), max(vS.b, .001)); float h = clamp((k.g - k.r) * 10., 0., 1.) * clamp((k.g - k.b) * 4., 0., 1.), t = clamp((k.r - k.b - .25) * 5., 0., 1.) * (1. - h);
       vM = vec4(vec3(h, t, 1. - h - t) * aPlat, 0.); }
   #endif
-    gl_Position = projectionMatrix * mv; float vg = vigSommet(gl_Position); vO *= vg; vS *= vg; }`;
+    gl_Position = projectionMatrix * mv; float vg = vigSommet(gl_Position); vO *= vg; vS *= vg;${col20Actif() ? SOL_BD_VS(styleMonde().brume.seuils, styleMonde().brume.parts) : ""} }`;
 const STB = MONDE_BD ? styleMonde().brume : null, g3 = v => (+v).toFixed(3);
 const CUIT_FS = `precision highp float;
 #ifdef TILLEULS
-uniform sampler2D uChemins18,uDetailSol; uniform vec2 uForceSol; varying float vAcces;
+uniform sampler2D uChemins18,uDetailSol; uniform vec2 uForceSol; varying float vAcces;${col20Actif() ? SOL_BD_VAR : ""}
 #endif
  uniform sampler2D uOmbre; uniform vec4 uOg; uniform vec2 uOk; varying vec3 vO, vS; varying float vSh, vP, vY, vE; varying vec2 vG;${MONDE_BD ? ' varying vec3 vBr; varying float vF, vL; varying vec2 vXZ; uniform vec3 uSolBD; ' : ''}
   #ifdef BORD
@@ -116,18 +116,17 @@ ${col20Actif()?` #ifdef SOL
 `}
   #endif
   #ifdef TILLEULS
-${col20Actif()?`${SOL_BD_GLSL}${SOL_NET?`
-   vec2 grainN=(texture2D(uDetailSol,vXZ*.27,vAcces*.45).rg-.5)*clamp(1.7-.04/max(gl_FragCoord.w,.02),0.,1.);c*=1.+mix(vec3(grainN.r*uForceSol.x),grainN.g*uForceSol.y*vec3(1.,.8,.3),vAcces);`:''}
-   c=mix(c,vec3(.56,.665,.76),.22*smoothstep(52.,228.,gl_FragCoord.w>0.?1./gl_FragCoord.w:0.));
-`:`   vec2 atlasUV=(vXZ-vec2(8.))/vec2(256.,128.);
+${col20Actif()?`${SOL_BD_GLSL(SOL_NET)}`:`   vec2 atlasUV=(vXZ-vec2(8.))/vec2(256.,128.);
    vec3 marque=texture2D(uChemins18,atlasUV).rgb*step(.99,vAcces);
    c=mix(c,vec3(.725,.605,.431),marque.r);
    c=mix(c,vec3(.67,.638,.561),marque.b); c*=mix(vec3(1.),vec3(.68,.75,.81),marque.g);
 `}
   #endif
   ${MONDE_BD ? `/* (10/12) plus de taches ni de versants calculés au pixel : le pré est peint par les règles de la feuille de style (zone_mailles.js, herbeBD) */
-    c = mix(c, vBr, vF < ${g3(STB.seuils[1])} ? ${g3(STB.parts[0])} * smoothstep(${g3(STB.seuils[0])}, ${g3(STB.seuils[1])}, vF) : vF < ${g3(STB.seuils[2])} ? mix(${g3(STB.parts[0])}, ${g3(STB.parts[1])}, smoothstep(${g3(STB.seuils[1])}, ${g3(STB.seuils[2])}, vF)) : mix(${g3(STB.parts[1])}, ${g3(STB.parts[2])}, smoothstep(${g3(STB.seuils[2])}, 1., vF)));   /* (?monde=bd) la brume par paliers, sans marche : (10/12, Kiki, le petit col) une marche nette faisait sur une montagne un voile blanc qui avançait avec nous ; (10/12, Kiki : des bouts de route et de collines « apparaissaient ») le dernier, tout au fond, en fondu court : ce qui arrive de la brume s'y montre peu à peu au lieu de sauter */
-  #ifdef BORD
+${col20Actif() ? `  #ifndef TILLEULS   /* (Bulle B) sur le petit col, la brume du sol est faite au sommet (sol_bd.js) */
+` : ""}    c = mix(c, vBr, vF < ${g3(STB.seuils[1])} ? ${g3(STB.parts[0])} * smoothstep(${g3(STB.seuils[0])}, ${g3(STB.seuils[1])}, vF) : vF < ${g3(STB.seuils[2])} ? mix(${g3(STB.parts[0])}, ${g3(STB.parts[1])}, smoothstep(${g3(STB.seuils[1])}, ${g3(STB.seuils[2])}, vF)) : mix(${g3(STB.parts[1])}, ${g3(STB.parts[2])}, smoothstep(${g3(STB.seuils[2])}, 1., vF)));   /* (?monde=bd) la brume par paliers, sans marche : (10/12, Kiki, le petit col) une marche nette faisait sur une montagne un voile blanc qui avançait avec nous ; (10/12, Kiki : des bouts de route et de collines « apparaissaient ») le dernier, tout au fond, en fondu court : ce qui arrive de la brume s'y montre peu à peu au lieu de sauter */
+${col20Actif() ? `  #endif
+` : ""}  #ifdef BORD
     { float b = vB.x, w = max(.05, fwidth(b) * 1.2), ink = smoothstep(.1 - w - fwidth(b), .1 - w, b) * step(-.9, b);
       if (vB.y < -1.9 && vB.y > -3.1) ink = 0.;   /* l'accotement d'une petite route : son trait est celui de la terre posée dessus */
       if (vB.y > -1.97 && vB.y < -1.1) { ink = 0.; float h = clamp((vB.y + 1.95) / .8, 0., 1.); vec2 g = vec2(vXZ.x + vXZ.y, vXZ.y - vXZ.x) * 2.83, f = fract(g) - .5; float d = length(f), aa = fwidth(g.x);   /* la trame de points d'une affiche : 25 cm, à 45° */

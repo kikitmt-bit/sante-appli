@@ -266,7 +266,7 @@ function eloignerArbres(){
 
 async function planterCol20(){
 {
-const T=THREE,atlas=document.createElement('canvas'),c=atlas.getContext('2d')
+const T=THREE,atlas=document.createElement('canvas'),c=atlas.getContext('2d',{willReadFrequently:true})
 atlas.width=2048;atlas.height=1024
 let seed=37201
 const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -511,7 +511,8 @@ function batch(pos,attr,vertex,fragment){
  scene.add(M);M.updateMatrixWorld(true)
 }
 const finish='gl_FragColor=vec4(mix(col,vec3(.52,.635,.675),smoothstep(25.,339.,depthH)*.86),1.);}'
-batch(p,{pigment:tones,uv,bias,offset:off,pose:poses},'varying vec3 cA,cB,cC;uniform vec3 uPal[21];attribute vec3 pigment,pose;attribute float bias;attribute vec2 offset;varying vec2 coord;void main(){coord=uv;vec4 q=modelViewMatrix*vec4(position,1.);depthH=-q.z;float brume=smoothstep(25.,339.,depthH)*.86;int g=int(pose.z+.5)*3;cA=mix(pigment*uPal[g],vec3(.52,.635,.675),brume);cB=mix(pigment*uPal[g+1],vec3(.52,.635,.675),brume);cC=mix(pigment*uPal[g+2],vec3(.52,.635,.675),brume);q.x+=offset.x;q.xyz+=modelViewMatrix[1].xyz*(offset.y+offset.x*dot(pose.xy,vec2(modelViewMatrix[0][0],modelViewMatrix[2][0])));gl_Position=projectionMatrix*q;gl_Position.z=gl_Position.w*projectionMatrix[2].z*(-1.)+projectionMatrix[3].z*gl_Position.w/max(.1,gl_Position.w-bias);}','varying vec3 cA,cB,cC;uniform sampler2D page;varying vec2 coord;void main(){vec4 f=texture2D(page,coord);if(f.g<.46)discard;float w=max(abs(dFdx(f.r))+abs(dFdy(f.r)),.02);vec3 col=mix(mix(cA,cB,clamp((f.r-.25)/w+.5,0.,1.)),cC,clamp((f.r-.75)/w+.5,0.,1.));gl_FragColor=vec4(col,1.);}')
+// Les tons sont tranchés de près et se fondent de 30 à 100 m : au loin, un sapin ne fait que quelques pixels, des tons tranchés y clignoteraient.
+batch(p,{pigment:tones,uv,bias,offset:off,pose:poses},'varying vec3 cA,cB,cC;uniform vec3 uPal[21];attribute vec3 pigment,pose;attribute float bias;attribute vec2 offset;varying vec2 coord;void main(){coord=uv;vec4 q=modelViewMatrix*vec4(position,1.);depthH=-q.z;float brume=smoothstep(25.,339.,depthH)*.86;int g=int(pose.z+.5)*3;cA=mix(pigment*uPal[g],vec3(.52,.635,.675),brume);cB=mix(pigment*uPal[g+1],vec3(.52,.635,.675),brume);cC=mix(pigment*uPal[g+2],vec3(.52,.635,.675),brume);q.x+=offset.x;q.xyz+=modelViewMatrix[1].xyz*(offset.y+offset.x*dot(pose.xy,vec2(modelViewMatrix[0][0],modelViewMatrix[2][0])));gl_Position=projectionMatrix*q;gl_Position.z=gl_Position.w*projectionMatrix[2].z*(-1.)+projectionMatrix[3].z*gl_Position.w/max(.1,gl_Position.w-bias);}','varying vec3 cA,cB,cC;uniform sampler2D page;varying vec2 coord;void main(){vec4 f=texture2D(page,coord);if(f.g<.46)discard;float w=max(abs(dFdx(f.r))+abs(dFdy(f.r)),clamp(depthH*.0069-.186,.02,.5));vec3 col=mix(mix(cA,cB,clamp((f.r-.25)/w+.5,0.,1.)),cC,clamp((f.r-.75)/w+.5,0.,1.));gl_FragColor=vec4(col,1.);}')
 batch(v,{pigment:rgb},'attribute vec3 pigment;varying vec3 tint;void main(){tint=pigment;vec4 q=modelViewMatrix*vec4(position,1.);depthH=-q.z;gl_Position=projectionMatrix*q;}','varying vec3 tint;void main(){vec3 col=tint;'+finish)
 }
 

@@ -11,10 +11,24 @@ const SOL_BD = {N: 1024, x0: -64, z0: -384, tex: null, data: null, H: null, E: n
   // la feuille de style : par quoi la couleur de l'herbe est multipliée à l'ombre, au milieu, au soleil ; « arbre » : la route à l'ombre d'un arbre (l'herbe, elle, y prend simplement son ton d'ombre)
   tons: [[.53, .75, 1.02], [.785, .93, .92], [1.0, 1.085, .93]], blond: [1.075, .995, .93], arbre: [.68, .755, .95], seuils: [-.15, .115]};
 const _solBDi = (x, z) => { const S = SOL_BD, N = S.N; return clamp(Math.floor((x - S.x0) * 2), 0, N - 1) + N * clamp(Math.floor((z - S.z0) * 2), 0, N - 1); };
-const SOL_BD_GLSL = (() => { const v = a => `vec3(${a.map(n => n.toFixed(3)).join(",")})`, T = SOL_BD.tons;
-  return `   vec3 solK=texture2D(uChemins18,(vXZ+vec2(64.,384.))/512.).rgb,solW=max(abs(dFdx(solK))+abs(dFdy(solK)),vec3(.003)),solO=vec3(clamp((solK.g-.5)/solW.g+.5,0.,1.));
-   vec3 solT=mix(mix(${v(T[0])},${v(T[1])},clamp((solK.r-.2)/solW.r+.5,0.,1.)*(1.-solO.r)),${v(T[2])},clamp((solK.r-.8)/solW.r+.5,0.,1.)*(1.-solO.r))*mix(vec3(1.),${v(SOL_BD.blond)},solK.b);
-   c*=mix(vec3(1.),solT,vAcces)*mix(vec3(1.),${v(SOL_BD.arbre)},solO.r*(1.-vAcces));`; })();
+/* Le sol au pixel : deux lectures d'image, trois seuils, deux additions. Tout le reste (les trois tons multipliés par la couleur du sommet, le blond des
+   hauteurs, les deux brumes) est fait au sommet, SOL_BD_VS : vC0 à l'ombre d'un arbre, + vC1 dès le ton du milieu, + vC2 au soleil. Mesuré le 22/12 :
+   fait au pixel, il coûtait 1,25 ms par image sur le PC. Le grain s'arrête à 42 m, avant les brumes : l'image est la même. */
+const SOL_BD_VAR = "varying vec3 vC0, vC1, vC2; varying vec4 vUS; varying float vDep;";
+const _gl3 = a => `vec3(${a.map(n => n.toFixed(4)).join(",")})`, _ecart3 = (a, b) => _gl3(a.map((n, i) => n - b[i]));
+const SOL_BD_VS = (seuils, parts) => { const T = SOL_BD.tons, [s0, s1, s2] = seuils, [p0, p1, p2] = parts; return `
+  #ifdef TILLEULS
+    { vec2 bo = vec2(256.) - abs(w.xz + vec2(-192., 128.)); vec3 te = vS * mix(vec3(1.), ${_gl3(SOL_BD.blond)}, vAcces * smoothstep(16., 46., w.y) * smoothstep(0., 15., min(bo.x, bo.y)));
+      vec3 pa = clamp((vF - ${_gl3([s0, s1, s2])}) / ${_gl3([s1 - s0, s2 - s1, 1 - s2])}, 0., 1.); float b1 = .22 * smoothstep(52., 228., -mv.z), b2 = dot(pa * pa * (3. - 2. * pa), ${_gl3([p0, p1 - p0, p2 - p1])}), r = (1. - b1) * (1. - b2);
+      vC0 = mix(mix(te * mix(${_gl3(SOL_BD.arbre)}, ${_gl3(T[0])}, vAcces), vec3(.56,.665,.76), b1), vBr, b2);
+      vC1 = te * r * mix(${_ecart3([1, 1, 1], SOL_BD.arbre)}, ${_ecart3(T[1], T[0])}, vAcces); vC2 = te * r * vAcces * ${_ecart3(T[2], T[1])};
+      vUS = vec4((w.xz + vec2(64., 384.)) / 512., w.xz * .27); vDep = -mv.z; }
+  #endif
+`; };
+const SOL_BD_GLSL = grain => `   { vec2 k = texture2D(uChemins18, vUS.xy).rg, l = max(fwidth(k), vec2(.003)); vec3 n = clamp((k.rrg - vec3(.2, .8, .5)) / l.xxy + vec3(99.5 - 99. * vAcces, .5, .5), 0., 1.); n.xy *= 1. - n.z;
+     c = vC0 + n.x * vC1 + n.y * vC2;${grain ? `
+     vec2 g = (texture2D(uDetailSol, vUS.zw, vAcces * .45).rg - .5) * clamp(1.7 - .04 * vDep, 0., 1.); c *= 1. + mix(vec3(g.r * uForceSol.x), g.g * uForceSol.y * vec3(1., .8, .3), vAcces);` : ""} }
+`;
 function preparerSolBD() {
   const S = SOL_BD, n = S.N * S.N; S.data = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { S.data[i * 4] = 128; S.data[i * 4 + 3] = 255; }
   S.om = new Float32Array(n).fill(-9); const t = S.tex = new THREE.DataTexture(S.data, S.N, S.N, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; CUIT_U.uChemins18.value = t;
@@ -80,10 +94,11 @@ function terminerSolBD() {
 // bornes : par case de 512, la clarté des trois tons du dessin d'origine ; les cases dessinées par le jeu sont déjà en gris (0, ½, 1)
 function plancheBD(atlas) {
   const t0 = performance.now(), W = atlas.width, H = atlas.height, P = atlas.getContext("2d").getImageData(0, 0, W, H).data, n = W * H, T = new Float32Array(n), A = new Float32Array(n);
-  for (let k = 0; k < n; k++) { const a = P[k * 4 + 3] / 255; A[k] = a; if (a < .02) continue; const l = .3 * P[k * 4] + .59 * P[k * 4 + 1] + .11 * P[k * 4 + 2], c = (k % W >> 9) + 4 * (Math.floor(k / W) >> 9), [d, m, h] = c < 3 ? [64, 108, 174] : c < 6 ? [50, 84, 141] : [0, 128, 255]; T[k] = clamp(l < m ? (l - d) / (m - d) * .5 : .5 + (l - m) / (h - m) * .5, 0, 1); }
-  const D = new Uint8Array(n * 2);   // chaque point : la moyenne de ses voisins opaques (le bord d'un ton, un peu adouci, se tranche ensuite sans marches d'escalier)
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0, p = 0, a = 0, q = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const k = Y * W + X, w = (2 - Math.abs(i)) * (2 - Math.abs(j)); a += w * A[k]; q += w; s += w * A[k] * T[k]; p += w * A[k]; }
-    const o = ((H - 1 - y) * W + x) * 2; D[o] = p > 0 ? Math.round(255 * s / p) : 70; D[o + 1] = Math.round(255 * a / q); }
+  for (let y = 0, k = 0; y < H; y++) for (let x = 0; x < W; x++, k++) { const a = P[k * 4 + 3] / 255; if (a === 0) continue; A[k] = a; const c = (x >> 9) + 4 * (y >> 9), d = c < 3 ? 64 : c < 6 ? 50 : 0, m = c < 3 ? 108 : c < 6 ? 84 : 128, h = c < 3 ? 174 : c < 6 ? 141 : 255, l = .3 * P[k * 4] + .59 * P[k * 4 + 1] + .11 * P[k * 4 + 2], t = l < m ? (l - d) / (m - d) * .5 : .5 + (l - m) / (h - m) * .5; T[k] = a < .02 ? 0 : a * (t < 0 ? 0 : t > 1 ? 1 : t); }
+  // chaque point : la moyenne de ses voisins opaques, 1-2-1 dans un sens puis dans l'autre (le bord d'un ton, un peu adouci, se tranche ensuite sans marches d'escalier)
+  const passe = F => { const G = new Float32Array(n); for (let y = 0; y < H; y++) for (let x = 0, k = y * W; x < W; x++, k++) G[k] = 2 * F[k] + (x ? F[k - 1] : 0) + (x < W - 1 ? F[k + 1] : 0); return G; }, a1 = passe(A), t1 = passe(T), D = new Uint8Array(n * 2);
+  for (let y = 0, k = 0; y < H; y++) { const haut = y ? -W : 0, bas = y < H - 1 ? W : 0, qy = 2 + (haut ? 1 : 0) + (bas ? 1 : 0); let o = (H - 1 - y) * W * 2;
+    for (let x = 0; x < W; x++, k++, o += 2) { let a = 2 * a1[k], t = 2 * t1[k]; if (haut) { a += a1[k - W]; t += t1[k - W]; } if (bas) { a += a1[k + W]; t += t1[k + W]; } D[o] = a > 0 ? 255 * t / a + .5 : 70; D[o + 1] = 255 * a / (qy * (x && x < W - 1 ? 4 : 3)) + .5; } }
   const t = new THREE.DataTexture(D, W, H, THREE.RGFormat); t.internalFormat = "RG8"; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; SOL_BD.ms += performance.now() - t0; return t;
 }
 window.__solBD = SOL_BD;
