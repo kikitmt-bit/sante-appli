@@ -6,8 +6,8 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 | N | Chantier | État |
 |---|---|---|
 | 1 | Le vrai essai sur le vélo : résistance et rapports | validé le 22/12 |
-| 2 | Le décor de base, les bords de la route | fait le 22/12 (« bien mieux »), en ligne le 22/12 au soir ; herbe et buissons réunis en plages le 22/12 (à montrer, pas en ligne) ; reste, un essai à la fois : des silhouettes d'arbres d'ici à la place des parasols, et des collines dans la plaine |
-| 2 bis | Monter et passer au-dessus : le lacet noué (on passe sous un pont, on tourne, on repasse dessus) | étudié le 22/12, croquis montré, attend l'accord de Kiki (ci-dessous) |
+| 2 | Le décor de base, les bords de la route | fait le 22/12 (« bien mieux »), en ligne le 22/12 au soir ; le 22/12 au soir : nouvelles silhouettes d'arbres, plaine vallonnée, buissons en pente, barrière sans trait noir (à montrer, pas en ligne) |
+| 2 bis | Le nouveau circuit : ponts, carrefours, petite boucle | fait le 22/12 au soir (ci-dessous), à montrer, pas en ligne |
 | 3 | Un jeu indépendant et léger | fait, en ligne et mesuré sur l'écran du vélo le 22/12 au soir ; la correction des images en retard (ci-dessous) attend l'accord de Kiki pour être en ligne |
 | 4 | La montée comme un défi : le col en 3 ou 4 morceaux, l'écart avec le fantôme, un but tiré de ses dernières sorties (jamais un seuil fixe) | |
 | 5 | La planche de BD à l'arrivée : 4 ou 5 vrais moments, ses chiffres, un album au menu | |
@@ -22,11 +22,13 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 On arrête le code et la fluidité. On améliore le jeu par sa route et sa DA, **pas encore par le décor** : ni cabane, ni joli bâtiment. Ordre : le fantôme (fait), la base du paysage
 validée une dernière fois (montagnes, bas-côtés, herbe, buissons, arbres, diversité), la route qui passe sur elle-même. Aucune porte fermée sur les arbres (3D ou 2D).
 
-## Le lacet noué (étudié, pas construit)
-L'épingle de l'est (mètres 264 à 346) devient une boucle de 18 m de rayon, comme la « cravate » de Sa Calobra : passage sous le pont au mètre 286 environ, pont 121 m de route plus loin,
-8,7 m plus haut, pente gardée à 7,2 %. En tout 121 m de route et 8,5 m de montée de plus. En montée parce qu'on y roule à 12 km/h : on voit le pont, puis d'en haut la route d'où l'on vient ;
-en descente ça durerait trois secondes. Croquis : `atelier/croquis/noeud.py`. Conséquences : tracé changé, donc records et fantôme à zéro ; toute la suite du tour monte de 8,5 m, à rendre dans la descente ; le sol du jeu ne connaît
-qu'une hauteur par endroit : le tablier est une forme à part et les plantes, la caméra et les ombres doivent en tenir compte.
+## Le nouveau petit col (22/12 au soir)
+Accord de Kiki : changer le circuit, records et fantôme à zéro, un pont, une petite boucle plate en bas, des routes qui continuent sans nous, de nouvelles silhouettes d'arbres, du relief dans la plaine.
+Le tour : la grande route de la vallée (pointillés, vallons) ; à droite au panneau « Le Petit Col » ; la montée ; **le lacet noué** (on passe sous un pont à trois arches, on tourne, on repasse dessus 9 m plus
+haut) ; le balcon et sa barrière ; l'épingle des bois, où un chemin continue dans la forêt ; sous le mont ; **le col** (la route des crêtes continue tout droit, on tourne à droite devant le volcan) ; la descente ;
+un pont au-dessus de la route de la vallée ; **la petite boucle** autour d'un grand chêne ; le stop, et on repasse sous le pont. 2 328 m, +68 m, 6 à 9 % en montée, −9 % au plus raide en descente.
+Le décor est entièrement refabriqué par `atelier/` (avant : relu depuis l'ancienne version). Plus riche et plus léger : 135 000 triangles par image en moyenne au lieu de 169 000, 30 dessins au lieu de 33.
+**Pas encore mesuré sur l'écran du vélo.**
 
 ## Chantier 3 : ce qui a été fait (22/12)
 Mesuré sur le PC (processeur ralenti deux fois, 1920 × 1080, deux cyclistes, les deux versions en alternance) :

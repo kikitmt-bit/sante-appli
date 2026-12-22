@@ -1,5 +1,5 @@
 /* ============ l'image : la carte graphique, la caméra, la taille ============ */
-const VUE = LEGER ? {brume: 260, loin: 455} : {brume: 400, loin: 420};   // la brume est pleine à « brume » mètres ; la caméra s'arrête à « loin »
+const VUE = LEGER ? {brume: 260, loin: 1000} : {brume: 400, loin: 1000};   // la brume est pleine à « brume » mètres ; la caméra s'arrête à « loin »
 const canvas = $("c"), renderer = new THREE.WebGLRenderer({canvas, antialias: false, alpha: false, stencil: false, powerPreference: "high-performance"});
 renderer.setPixelRatio(1); if (LEGER) renderer.debug.checkShaderErrors = false;
 renderer.setClearColor(0x327AB5);

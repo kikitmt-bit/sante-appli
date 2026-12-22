@@ -3,7 +3,7 @@
     python tests/page.py                 toutes les parties, 3 à la fois (~1 min)
     python tests/page.py cable duo       seulement celles-là ; --images dossier : garde une capture de chacune
 """
-import json, subprocess, sys, time
+import json, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -121,10 +121,11 @@ def faux_ami():
 
 def fantome():
     """ton record, un cycliste tout en blanc sur la route, un tour battu, puis la sortie envoyée avec le nouveau record"""
-    pts = [x for k in range(0, 2601) for x in (round(k / 10, 1), round(k / 2600 * 1660, 1))]
-    cle = "riviere_velo_velo-col_1660m_1p3y3en"
+    cle, metres = re.search(r'CLE_CIRCUIT = "(\w[\w-]*?_(\d+)m_\w+)"', (ICI.parent / "code/course/records.js").read_text(encoding="utf-8")).groups(); cle = "riviere_" + cle
+    pts = [x for k in range(0, 2601) for x in (round(k / 10, 1), round(k / 2600 * int(metres), 1))]
     avant = f"if(!localStorage.getItem('{cle}_record')){{localStorage.setItem('{cle}_record','260');localStorage.setItem('{cle}_fantome',{json.dumps(json.dumps({'t': 260, 'pts': pts}))})}}"
     with ouvrir("leger=1&faux_trainer=230", avant=avant, reponses={"/api/moi": {"api": True, "inscrit": True}, "/api/seance": {"ok": True}}) as (p, s):
+        assert p.evaluate("CLE_CIRCUIT.endsWith('_' + empreinteTrace()) && COL.m === LONG"), "le tracé a changé : reporter son empreinte et sa longueur dans records.js"
         long = p.evaluate("LONG"); p.wait_for_function("BT.appareil"); p.evaluate("commencer('vraie')"); p.wait_for_function("S.tour === 1", timeout=30000); p.wait_for_timeout(5000)
         a = p.evaluate("({sG:FANTOME.sG,s:S.s,calls:renderer.info.render.calls,record,cle:CLE_RECORD})"); image(p, "fantome")
         p.evaluate("()=>{const t=S.t-S.tourT0;S.s=LONG-6;S.tourT0=S.t-251.3}"); p.wait_for_function("S.tour === 2", timeout=15000); p.wait_for_timeout(1500); image(p, "record")

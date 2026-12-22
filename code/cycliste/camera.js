@@ -26,8 +26,8 @@ function cadrer(dt, S) {
   if (CAM.y === null) { CAM.y = yc; CAM.ly = yl; }
   CAM.y += (yc - CAM.y) * k; CAM.ly += (yl - CAM.ly) * k;
   camera.position.set(c.x, CAM.y + (B ? B.dy : 0), c.z); cam_cv.set(d.x, CAM.ly, d.z);
-  if (S.s > 704 && S.s < 843) {   // en haut du col : la caméra s'écarte et monte un peu, la vallée s'ouvre
-    const q = lisse(704, 771, S.s) * (1 - lisse(797, 843, S.s)), a = at(S.s - 7), b = at(S.s + 7), dx = b.x - a.x, dz = b.z - a.z, u = q / Math.hypot(dx, dz);
+  if (S.s > SOMMET - 100 && S.s < SOMMET + 6) {   // en haut du col : la caméra s'écarte et monte un peu, la vallée s'ouvre
+    const q = lisse(SOMMET - 100, SOMMET - 50, S.s) * (1 - lisse(SOMMET - 30, SOMMET + 6, S.s)), a = at(S.s - 7), b = at(S.s + 7), dx = b.x - a.x, dz = b.z - a.z, u = q / Math.hypot(dx, dz);
     camera.position.x += (-1.25 * dx + 1.05 * dz) * u; camera.position.z += (-1.25 * dz - 1.05 * dx) * u; camera.position.y += .52 * q;
     cam_cv.x -= dz * 1.35 * u; cam_cv.z += dx * 1.35 * u; cam_cv.y -= .1 * q;
   }

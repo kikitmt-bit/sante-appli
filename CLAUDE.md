@@ -1,7 +1,7 @@
 # Bulle B : le jeu de vélo de Kiki
 
 Un jeu à part entière (Kiki, 22/12/2026 : « totalement indépendant ») : home trainer, dessin de bande dessinée, **un seul circuit, le petit col**
-(1 552 m de route, 1 660 m comptés au tour, +54 m). Kiki n'est pas développeur : répondre en français, simplement. **Dépôt public : jamais de donnée,
+(2,3 km, +68 m, environ 5 à 6 min le tour). Kiki n'est pas développeur : répondre en français, simplement. **Dépôt public : jamais de donnée,
 de jeton ni de mot de passe ici.** Bulle, le jeu géré par ChatGPT (branche `pathetico-monde`, page `/monde/`), est un autre jeu : ne jamais y toucher.
 
 Cette branche (`bulle-b-jeu`) n'a pas d'histoire commune avec `main` : elle ne peut pas y être fusionnée par erreur, et ne doit jamais l'être.
@@ -29,13 +29,26 @@ Cette branche (`bulle-b-jeu`) n'a pas d'histoire commune avec `main` : elle ne p
 | `atelier` | refaire `niveau/` |
 | `serveur` | la salle « rouler à deux » |
 
-**Le décor n'est plus construit au chargement** : il est lu. Pour le changer : l'ancienne version qui le construisait est gardée dans la branche
-`bulle-b-atelier` (le petit col : `riviere/tilleuls19/col20.js`) ; on y modifie le décor, on fabrique sa page, puis `python atelier/decor.py <cette page>`
-réécrit `niveau/` (contrôlé le 22/12 : le même décor revient au point près). `atelier/decor.py` dit les commandes.
+**Le décor n'est pas construit au chargement** : il est lu. Il est fabriqué par `python atelier/niveau.py` (40 s à 2 min ; `--essai` : fichiers moins serrés ; il faut
+numpy, scipy, opencv, Pillow), qui réécrit `niveau/` en entier. Rien ne se retouche à la main dans `niveau/`.
+
+| Fichier de `atelier/` | Ce qu'on y change |
+|---|---|
+| `trace.py` | les routes : des points de passage (x, z, hauteur, rayon). Une route qui en croise une autre 3 m plus haut passe sur un pont toute seule ; un carrefour se fait dès que deux routes se touchent |
+| `relief.py` | le paysage : `PAYSAGE` (des hauteurs à atteindre), `BOSSES` (la plaine) |
+| `foret.py` | `BOSQUETS` : où poussent les arbres, combien, lesquels ; buissons, herbe en plages, ombres |
+| `planche.py` | le dessin des arbres (chêne, hêtre, tilleul, bouleau, sapin) ; les herbes et les buissons viennent de `dessins.png` |
+| `ouvrages.py` | ponts, barrières (sans trait noir), panneaux |
+| `peinture.py` | la lumière du sol et les ombres |
+| `croquis/plan.py`, `croquis/relief.py` | voir le tracé, son profil et le relief sans lancer le jeu |
+
+`niveau.py` refuse un tracé où les roues passent à moins de 45 cm de l'herbe. **Si le tracé change** : reporter dans `code/course/records.js` l'empreinte qu'il affiche et la
+longueur (records et fantôme repartent de zéro), les lieux de `code/monde/route.js`, et refaire les deux images de `menu/`. Après chaque essai, `python fabriquer.py` avant de regarder.
+**Pièges** : un commentaire `//` dans le texte d'un shader avale la fin de la ligne (écran vide, sans erreur) ; `outils/essai.py` avec `dossier="dist"` ne refabrique pas la page.
 
 ## À ne jamais casser
-- **Les clés gardées sur l'appareil** et leur format : records et fantôme (`riviere_velo_velo-col_1660m_1p3y3en_…`), réglages (`riviere_…`), vestiaire, sorties, séance en
-  attente (`pkm_rameur`, lue par Poké Fit). `1p3y3en` est l'empreinte du tracé : toucher à `route.bin` remet les records à zéro. Une donnée nouvelle = une clé nouvelle.
+- **Les clés gardées sur l'appareil** et leur format : records et fantôme (`riviere_` + `CLE_CIRCUIT` de `records.js`), réglages (`riviere_…`), vestiaire, sorties, séance en
+  attente (`pkm_rameur`, lue par Poké Fit). La clé finit par l'empreinte du tracé : changer la route remet les records à zéro. Une donnée nouvelle = une clé nouvelle.
 - **La résistance, les 16 rapports, la vitesse d'après les watts** (`jambes.js`) : validés par Kiki (« sensations très bien »). Rien n'y change sans
   `resistance.cjs` et `tacx.cjs` ; changer alors la date `RESISTANCE`.
 - **Le câble du vélo** : un ordre toutes les 500 ms au plus vite, jamais de pente à 0 % pile en Bluetooth (le vélo l'ignore), ventilateur 1 km/h = 1,5 %, éteint en pause.
@@ -44,7 +57,9 @@ réécrit `niveau/` (contrôlé le 22/12 : le même décor revient au point prè
   jamais par une tache ; ombres d'arbres douces ; pas d'ombre dessinée du cycliste. Montrer chaque changement d'image par une page avant / après à trait déplaçable,
   et un croquis avant un nouvel écran. **Mettre en ligne seulement avec son accord.**
 - **Le fantôme** = un vrai cycliste sur la vraie route, tout en blanc, avec les habits du jeu (`tenueFantome`, Kiki, 22/12) : jamais transparent, jamais dans l'herbe. À la ligne il revient à ta hauteur en roulant.
-- **L'herbe est réunie en plages**, étalée loin de la route, jamais en bande le long du goudron (Kiki, 22/12) : `plage` et `sorteDe` de `col20.js`, dans l'atelier.
+- **L'herbe est réunie en plages**, étalée loin de la route, jamais en bande le long du goudron (Kiki, 22/12) : `plage` de `atelier/foret.py`.
+- **La route n'est jamais une boucle fermée** (Kiki, 22/12) : à chaque carrefour, la route continue tout droit et c'est nous qui tournons ; chemins de terre, échappées. Un buisson pousse droit, son pied
+  coupé par la pente. Barrière en fer sans trait noir.
 - L'écran du vélo : demander « vélo libre ? » avant d'y ouvrir quoi que ce soit, tout refermer ensuite.
 
 ## Ce qui reste commun avec les autres jeux (dans `main`)

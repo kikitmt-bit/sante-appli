@@ -1,4 +1,4 @@
 Les images et les polices du menu.
-velo-col.webp (1840 x 640) : la vraie route du petit col, sans cycliste, vue du mètre 590 ; velo-col-p.webp (480 x 270) : la vignette des sorties.
+velo-col.webp (1840 x 640) : la vraie route du petit col, sans cycliste, le pont du lacet noué ; velo-col-p.webp (480 x 270) : la vignette des sorties.
 coureur.webp : le cycliste de départ ; dès qu'une tenue est choisie, le jeu fait lui-même la photo et la garde sur l'appareil.
 Polices Londrina Solid (Marcelo Magalhães) et Barlow Semi Condensed (Jeremy Tribby), SIL Open Font License 1.1 (https://openfontlicense.org).

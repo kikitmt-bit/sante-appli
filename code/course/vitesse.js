@@ -2,7 +2,7 @@
    Les traits : au-delà de ~40 km/h, des triangles blancs partent du bord de l'écran (jamais en bas au milieu, là où est le coureur).
    La caméra (camBD, lue par camera.js) : en descente rapide elle se baisse de 45 cm et ouvre le champ de 6° ; au-delà de 50 km/h, une légère
    vibration. Le son, très doux et coupé par le bouton Son : le vent, le souffle dans les pentes de plus de 6,5 %, le cliquetis de la roue libre. */
-const ALTITUDE = 812, SOMMET = 780, COL_LONG = 820;   // l'altitude du point le plus bas (m), le mètre du sommet, la longueur de la montée (m)
+const ALTITUDE = 812, COL_LONG = 930;   // l'altitude du point le plus bas (m), la longueur de la montée (m)
 const VIT = {v: 0, fd: 0, jy: 0, jr: 0, n: null, souffle: 0, vus: new Set(), tour: -1};
 const TRAITS = (() => {
   const N = 28, pos = new Float32Array(N * 9), alpha = new Float32Array(N * 3), g = new THREE.BufferGeometry();
