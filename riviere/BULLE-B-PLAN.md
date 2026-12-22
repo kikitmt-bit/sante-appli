@@ -1,5 +1,7 @@
 # Bulle B : le plan par chantiers (22/12/2026, demandé par Kiki)
 
+**(22/12, soir) Bulle B est devenue un jeu à part : branche `bulle-b-jeu`, copie `.claude/worktrees/bulle-b-jeu`, notes dans son `CLAUDE.md` et son `PLAN.md`. Ce fichier ne sert plus que d'histoire.**
+
 Kiki ouvre une nouvelle conversation par chantier et écrit : « Bulle B : chantier N ». **Lire ce fichier en entier, puis `BULLE-B.md`** (état, réglages, pièges),
 proposer le plan court du chantier en quelques lignes, attendre son accord, faire, montrer, et noter l'état ici à la fin.
 Page illustrée du plan, pour Kiki : https://claude.ai/artifact/R9REJwi4bvyfNrupQew9mR

@@ -1,5 +1,7 @@
 # Bulle B : la version parallèle (22/12/2026)
 
+**(22/12, soir) Bulle B est devenue un jeu à part : branche `bulle-b-jeu`, copie `.claude/worktrees/bulle-b-jeu`, notes dans son `CLAUDE.md` et son `PLAN.md`. Ce fichier ne sert plus que d'histoire.**
+
 Kiki, 22/12 : une version à part de Bulle, carte blanche à Claude, par étapes : d'abord la fluidité, ensuite les graphismes. **Le Bulle géré par ChatGPT
 (branche `pathetico-monde`, page `/monde/`) ne change pas.** Bulle B vit sur la branche `bulle-b`, à l'adresse `/bulle-b/`, avec sa tuile au Menu perso.
 Point de départ : dd4f8e5 (étiquette `bulle-chatgpt-2026-12-22`). Réglages, records, fantôme, sorties : partagés (même site), donc **ne jamais changer
