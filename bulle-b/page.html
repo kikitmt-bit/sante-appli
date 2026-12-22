@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Bulle B</title>
+<link href="https://fonts.googleapis.com/css2?family=Jersey+15&display=swap" rel="stylesheet">
+<style>
+__STYLE__
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud" id="hTour" hidden><div id="vTour"></div><div id="vTours"></div></div>
+<div class="hud" id="annonce"></div><div id="note"></div>
+<div class="hud" id="hLieu"><span id="vLieu"></span></div>
+<div class="hud" id="vFps"></div>
+<button id="bAuto" hidden>Auto</button>
+<button id="bFin" hidden>■ Fin</button>
+<button id="bVideo" hidden>Vidéo</button>
+<button id="bSignal" title="Signaler un défaut du décor">⚑ Signaler</button>
+<div class="hud" id="hPret" hidden>PRÊT ?<small id="hPretGeste">le chrono part à ton premier coup de pédale</small></div>
+<div id="voile"></div>
+<div id="panneau" hidden></div>
+<div id="menu" hidden></div>
+<div id="charge">Bulle B</div>
+<script>
+/* une erreur au démarrage s'écrit à l'écran, jamais une page muette ; pendant le jeu, dans un cadre, une fois par message, avec l'endroit du code */
+window.__erreurDepart = m => { const c = document.getElementById("charge"); if (c && !c.hidden && !c.dataset.erreur) { c.dataset.erreur = 1; c.style.cssText += ";font-size:20px;padding:24px;text-align:center"; c.textContent = "Le jeu ne démarre pas : " + m; } };
+window.__erreurJeu = (m, ou) => { const c = document.getElementById("charge"); if (c && !c.hidden) return false;
+  const vus = window.__erreursVues = window.__erreursVues || {}; if (vus[m]) return true; vus[m] = 1;
+  let b = document.getElementById("erreurJeu"); if (!b) { b = document.createElement("div"); b.id = "erreurJeu"; document.body.appendChild(b); b.textContent = "Le jeu a un souci. Envoie une capture de ce cadre à Claude :"; }
+  b.textContent += "\n• " + m + (ou ? "\n   " + ou : ""); console.error(m, ou); return true; };
+const __ou = e => String(e && e.error && e.error.stack || e && e.stack || "").split("\n").filter(l => /\d+:\d+/.test(l)).slice(0, 3).map(l => l.trim().replace(/https?:\/\/[^ )]+/g, "")).join(" · ") || (e && e.lineno ? "ligne " + e.lineno + ":" + e.colno : "");
+addEventListener("error", e => { if (e.message && !window.__erreurJeu(e.message, __ou(e))) window.__erreurDepart(e.message); });
+addEventListener("unhandledrejection", e => window.__erreurDepart(String(e.reason && e.reason.message || e.reason)));
+setTimeout(() => window.__erreurDepart("le chargement dure plus de 60 s. Recharge la page ; si ça recommence, envoie une capture à Claude."), 60000);
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>if (!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');   /* cdnjs bloqué (VPN, bloqueur de pub) : l'autre source */</script>
+<script>if (!window.THREE) window.__erreurDepart("three.js (le moteur 3D) n'a pas pu être chargé. Un bloqueur de pub ou un VPN l'empêche peut-être.");</script>
+<script type="text/plain" id="jeu">
+"use strict";
+const D = Object.assign({}, window.__MOI);   // le joueur, donné par /api/moi : {api, inscrit, kiki, horsLigne, lien, records, dresseur…} ; rien de personnel n'est écrit dans cette page
+__JEU__
+</script>
+<script>
+/* d'abord les données du joueur, puis le jeu ; sans réponse en 5 s, le jeu part sans elles */
+(() => { let parti = false;
+  const lancer = moi => { if (parti) return; parti = true; window.__MOI = moi && typeof moi === "object" ? moi : {api: true, horsLigne: true};
+    const s = document.createElement("script"); s.text = document.getElementById("jeu").textContent; document.body.appendChild(s); };
+  setTimeout(() => lancer(null), 5000);
+  fetch("/api/moi", {credentials: "same-origin", cache: "no-store"}).then(r => r.ok ? r.json() : null).then(lancer, () => lancer(null));
+})();
+</script>
+</body>
+</html>
