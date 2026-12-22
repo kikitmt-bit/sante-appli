@@ -101,6 +101,7 @@ const memesAttributs = o => { const A = o.geometry.attributes; return Object.key
 /* le sol du petit col : un bloc par matière et par rang de dessin. La « piste » (le ruban d'avant les routes dessinées) est entièrement
    sous la route, aucun de ses points ne se voit (contrôlé sur 98 endroits du tour) : elle s'en va. */
 function souderSol() {
+  if (typeof detailSol === "function") detailSol();
   if (!BLOCS.actif || !col20Actif()) return;
   brancherBlocs(); const t0 = performance.now(), par = new Map(), jeter = [];
   while (SOL_EN_ATTENTE.length) SOL_EN_ATTENTE.pop().construire(true);   // les derniers carreaux du sol, prévus pour après le départ (six ici) : ils entrent dans les blocs
@@ -111,13 +112,14 @@ function souderSol() {
     const loin = LOIN.find(q => q.m === L[0]), M = fondreEnBloc(L, loin ? {nom: L[0].name, ecart: "aS", cote: 64, portee: loin.max} : {nom: L[0].name});
     if (loin) for (let i = LOIN.length - 1; i >= 0; i--) if (L.includes(LOIN[i].m)) LOIN.splice(i, 1);
     if (!M.renderOrder && ORDRE_SOL) M.renderOrder = ORDRE_SOL[M.name] || 0;
-    scene.add(M); M.updateMatrixWorld(true); jeter.push(...L); }
+    scene.add(M); M.updateMatrixWorld(true); jeter.push(...L); if (M.name === "plan" && !M.geometry.attributes.aBord) lisserRoute(M); if (/^(plan-herbe|terrain)$/.test(M.name)) lisserCretes(M); }
   for (const o of jeter) { o.parent.remove(o); o.geometry.dispose(); }
   BLOCS.ms += performance.now() - t0;
 }
 /* un lot déjà d'un seul tenant (les arbres, les buissons) : ses coins identiques partagés, rangé par carreaux */
 function enBloc(m, options) {
   if (!BLOCS.actif) return m;
+  if (m.geometry.attributes.pigment && !m.geometry.index) { lisserAretes(m.geometry); poserTraits(); }
   brancherBlocs(); const t0 = performance.now(), h = m.geometry.index ? null : partagerSommets(m.geometry); if (h) m.geometry = h;
   const M = fondreEnBloc([m], options); BLOCS.ms += performance.now() - t0; return M;
 }
@@ -154,7 +156,7 @@ function feuillage(m, image) {
   C.deb[n] = I.length; C.aire /= n; C.source = k < 65536 ? new Uint16Array(I) : new Uint32Array(I); C.cles = new Float64Array(n);
   const g = new THREE.BufferGeometry(); for (const a in S) g.setAttribute(a, new THREE.Float32BufferAttribute(S[a], A[a].itemSize));
   g.setIndex(new THREE.BufferAttribute(C.source.slice(), 1)); g.index.usage = THREE.DynamicDrawUsage; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
-  const M = new THREE.Mesh(g, m.material); M.name = m.name; M.frustumCulled = false; M.matrixAutoUpdate = false; M.userData.cartes = C; m.geometry.dispose(); (BLOCS.cartes = BLOCS.cartes || []).push(M); BLOCS.ms += performance.now() - t0; return M;
+  const M = new THREE.Mesh(g, m.material); M.name = m.name; M.frustumCulled = false; M.matrixAutoUpdate = false; M.userData.cartes = C; m.geometry.dispose(); (BLOCS.cartes = BLOCS.cartes || []).push(M); lisserFeuilles(M); BLOCS.ms += performance.now() - t0; return M;
 }
 function rangerCartes(M, x, y, z) {
   const C = M.userData.cartes, K = C.cles; let n = 0;
@@ -225,12 +227,12 @@ function veloEnUn(e, actuel) {
   if (!BLOCS.actif || PARAMS.get("velo_un") === "0" || !COUREUR_CUIT || NET.actif) return;
   const pieces = [], traits = []; e.groupe.traverse(o => { if (!o.isMesh || o.isSkinnedMesh) return; if (o.userData.trait) { if (o.name === "trait" && o.geometry.attributes.nLisse) traits.push(o); } else if (o.material === COUREUR_CUIT.rigide && o.name !== "chaine") pieces.push(o); });
   brancherBlocs(); const lots = []; if (pieces.length > 1) lots.push(fondrePieces(pieces, ["position", "normal", "color"], "velo-pieces")); if (traits.length > 1) lots.push(fondrePieces(traits, ["position", "nLisse"], "velo-trait"));
-  for (const l of lots) { scene.add(l.M); l.M.updateMatrixWorld(true); } BLOCS.velos.push({e, actuel, lots});
+  for (const l of lots) { scene.add(l.M); l.M.updateMatrixWorld(true); } BLOCS.velos.push({e, actuel, lots, lisses: lisserCoureur(e, lots)});
   if (CIEL_APRES) stencilCiel();   // sans cette marque, le ciel (peint en dernier) recouvre le vélo
 }
 function majVelos() {
   for (let k = BLOCS.velos.length - 1; k >= 0; k--) { const V = BLOCS.velos[k], G = V.e.groupe;
-    if (!V.actuel()) { for (const l of V.lots) { scene.remove(l.M); l.M.geometry.dispose(); l.M.material.dispose(); } BLOCS.velos.splice(k, 1); continue; }   // le vestiaire a refait ce coureur
+    if (!V.actuel()) { for (const l of V.lisses) l.M.material.dispose(); for (const l of V.lots) { scene.remove(l.M); l.M.geometry.dispose(); l.M.material.dispose(); } BLOCS.velos.splice(k, 1); continue; }   // le vestiaire a refait ce coureur
     let vu = true; for (let p = G; p && vu; p = p.parent) vu = p.visible;
     for (const l of V.lots) { l.M.visible = vu; if (vu) for (let i = 0; i < l.L.length; i++) { let ok = true; for (let p = l.L[i]; p !== G && ok; p = p.parent) ok = p.visible; l.places[i] = ok ? l.L[i].matrixWorld : _ZERO; } } }
 }

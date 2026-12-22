@@ -16,6 +16,7 @@ h1,h2,b.chiffre{font-family:"Londrina Solid",Impact,sans-serif;font-weight:900;l
 h1{font-size:clamp(32px,4.4vw,46px)}h2{font-size:30px}
 header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px 20px;margin-bottom:12px}
 button{font:600 17px/1.1 "Barlow Semi Condensed",Arial Narrow,sans-serif;color:var(--ink);background:var(--boite);border:3px solid var(--ink);border-radius:8px;min-height:46px;padding:8px 16px;cursor:pointer}
+button[hidden]{display:none}
 button[aria-pressed=true]{background:var(--jaune);color:var(--nuit)}
 :focus-visible{outline:4px solid var(--rouge);outline-offset:2px}
 .outils{display:flex;flex-wrap:wrap;gap:8px}
@@ -33,7 +34,8 @@ button[aria-pressed=true]{background:var(--jaune);color:var(--nuit)}
 #trait::after{content:"◀ ▶";position:absolute;left:-4px;top:50%;width:56px;height:56px;margin-top:-28px;display:grid;place-items:center;border-radius:50%;background:var(--jaune);border:3px solid var(--nuit);color:var(--nuit);font:700 15px/1 Arial,sans-serif;letter-spacing:1px}
 #bas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px 34px;margin:16px 0 18px;align-items:start}
 #bas p{margin:6px 0 0;max-width:60ch}
-.nav{display:flex;gap:8px;margin-top:12px}
+.nav,#voir{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#voir button{min-height:40px;padding:6px 13px;font-size:16px}
 .barre{display:grid;grid-template-columns:72px minmax(0,1fr) 74px;gap:12px;align-items:center;margin-top:8px}
 .barre i{display:block;height:26px;border:3px solid var(--ink);border-radius:5px;background:var(--boite)}
 .barre.b i{background:var(--jaune)}
@@ -65,6 +67,7 @@ b.chiffre{font-size:26px;text-align:right}
   <div>
     <h2 id="titre"></h2>
     <p id="ecart"></p>
+    <div id="voir"></div>
     <div class="nav"><button id="avant">◀ Précédent</button><button id="apres">Suivant ▶</button></div>
   </div>
   <div>
@@ -90,9 +93,10 @@ function placer() {
 }
 function aller(i) {
   k = (i + L.length) % L.length; const l = L[k];
-  $("iA").src = l.m + "-a.webp"; $("iB").src = l.m + "-b.webp"; $("iC").src = l.m + "-c.png";
+  $("iA").src = l.m + "-a.webp"; $("iB").src = l.m + "-b.webp"; if (l.points != null) $("iC").src = l.m + "-c.png";
   $("titre").textContent = l.nom + ", " + l.m.toLocaleString("fr-FR") + " m";
-  $("ecart").textContent = l.points + " points sur 2 millions changent nettement ici, presque tous au bord des arbres.";
+  $("ecart").textContent = l.voir ? "Choisis un détail : il grossit quatre fois. Déplace ensuite le trait dessus." : l.points + " points sur 2 millions changent nettement ici, presque tous au bord des arbres.";
+  $("voir").replaceChildren(...(l.voir || []).map(([nom, a, b]) => { const q = document.createElement("button"); q.textContent = nom; q.onclick = () => { px = a; py = b; x = .5; if (!loupe) $("loupe").click(); placer(); vue.scrollIntoView({block: "nearest"}); }; return q; }));
   const max = Math.max(...L.map(q => q.a)); $("bA").style.width = l.a / max * 100 + "%"; $("bB").style.width = l.b / max * 100 + "%"; $("tA").textContent = n1(l.a); $("tB").textContent = n1(l.b);
   [...$("lieux").children].forEach((b, j) => b.setAttribute("aria-pressed", j === k));
   const b = $("lieux").children[k], z = $("lieux"); z.scrollTo({left: b.offsetLeft - z.offsetLeft - (z.clientWidth - b.clientWidth) / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
@@ -113,7 +117,7 @@ $("points").onclick = () => { const c = $("change"); c.hidden = !c.hidden; $("po
 $("avant").onclick = () => aller(k - 1); $("apres").onclick = () => aller(k + 1);
 placer();
 fetch("lieux.json").then(r => r.json()).then(d => {
-  L = d;
+  L = d; $("points").hidden = !!L[0].voir;
   for (const [i, l] of L.entries()) { const b = document.createElement("button"), m = document.createElement("img"), s = document.createElement("span"); m.src = l.m + "-p.webp"; m.alt = ""; m.loading = "lazy"; s.textContent = l.m.toLocaleString("fr-FR") + " m · " + l.nom; b.append(m, s); b.onclick = () => aller(i); $("lieux").append(b); }
   const a = L.reduce((s, l) => s + l.a, 0) / L.length, b = L.reduce((s, l) => s + l.b, 0) / L.length;
   $("bilan").textContent = "Sur ces dix endroits du petit col : " + n1(a) + " ms par image pour Bulle, " + n1(b) + " ms pour Bulle B, soit " + Math.round((1 - b / a) * 100) + " % de calcul en moins. Mesuré sur le PC le 22 décembre 2026, pas encore sur le vélo.";

@@ -491,17 +491,20 @@ for(const [start,end,side] of [[394,456,-1],[590,665,1]]){
  for(let i=start;i<=end;i+=3){
  const [x,z]=loc(i,d),y=(base(i-6)+2*base(i)+base(i+6))*.25,t=+(i>start&&i<end)
  let last,row=[]
+ // (Bulle B) ses deux filets noirs : de vrais traits (lisse.js), qui pâlissent au loin au lieu de se couper en pointillés
+ const fins=lisseActif('aretes'),bout=(a,h)=>[x+side*a*PISTE.CH[i],y+h-.87*(1-t),z+side*a*PISTE.SH[i]],filets=[bout(-.055,.8),bout(-.047,.507)]
+ if(fins&&prev)for(let f=0;f<2;f++)traitFin(prev.filets[f],filets[f],f?.034:.026,ink)
  if(t){
   const [px,pz]=loc(i,d+.14*side)
   pole([px,hauteur(px,pz)-.5,pz],[px,y+.69,pz],.078,.078,zinc,5)
   shade(px,pz,.32)
  }
- for(let [a,h,col] of [[.06,.81,ink],[-.046,.81,'f6f1db'],[-.06,.79,ink],[-.09,.73,'c1cece'],[-.02,.65,'657582'],[-.09,.57,'afbdc1'],[-.06,.52,'647481'],[-.03,.494,ink]]){
+ for(let [a,h,col] of [[.06,.81,ink],[-.046,.81,'f6f1db'],[-.06,.79,fins?'c1cece':ink],[-.09,.73,'c1cece'],[-.02,.65,'657582'],[-.09,.57,'afbdc1'],[-.06,.52,'647481'],[-.03,.494,fins?'647481':ink]]){
  let n=row.length,A=[x+side*a*PISTE.CH[i],y+h-.87*(1-t),z+side*a*PISTE.SH[i]]
  if(prev&&last)face(prev[n-1],prev[n],last,A,col)
  row.push(A);last=A
  }
- prev=row
+ prev=row;prev.filets=filets
  }
 }
 for(let [s,d,n] of [[284,-5.7,6],[489,3.8,8],[995,3,3],[1232,-5.2,2]]){

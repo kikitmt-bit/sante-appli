@@ -29,5 +29,20 @@ peint en dernier, la recouvre (le vélo de l'ami sortait blanc) ; `preparer_sols
 **Montrer à Kiki : une page avant / après avec un trait à déplacer, à chaque étape** (22/12, sa demande ; il jugeait déjà comme ça avec ChatGPT) :
 `outils/comparer/` (`fabriquer.py`), dix endroits du petit col, loupe, points qui changent, temps mesurés. Étape 1 : https://claude.ai/artifact/3L8NVKK8Pup511np8TmnKq
 
+## Étape 2 : les bords nets et le sol de près (22/12, sur la branche `bulle-b-etape2` ; pas dans le jeu avant l'accord de Kiki)
+Lisser toute l'image était trop cher (FXAA ~6 ms, MSAA +11 à +23 ms sur le vélo). On ne repeint que le bord des formes : `tilleuls19/lisse.js`
+(mode d'emploi en tête du fichier), dessiné après le ciel (`dessinerLisse`, appelé par `dessiner`), envoyé à la carte graphique au chargement (`envoyerLisse`).
+- **Un liseré d'un pixel, à moitié transparent**, autour des feuillages, troncs, glissières, bornes, panneaux, du bord de la route, des crêtes et du cycliste
+  (`?lisse=0` sans ; `?lisse=feuilles,aretes,route,cretes,coureur` un par un).
+- **Les filets noirs de la glissière** ne se coupent plus en pointillés au loin (`traitFin`, col20.js).
+- **Le sol** : un grain dans le goudron, des hachures dans l'herbe (`detailSol`, une image de 512 × 512 lue une fois par point ; `?sol_net=0` sans,
+  `?sol_force=goudron,herbe`). Il s'efface au loin et pâlit avec la vitesse (plein jusqu'à 13 km/h, un tiers dès 42) : sinon il pétille en descente.
+
+Mesuré sur le PC, dix endroits : **Bulle 5,98 ms, Bulle B 4,26 ms par image (−29 % ; −33 % à l'étape 1)**. En roulant, part du sol qui saute d'une image
+à l'autre : 1,7 → 2,4 % à 20 km/h, 2,4 → 2,5 % à 40 km/h. Tour entier sans erreur. **Pas encore mesuré sur le vélo.**
+
+Pièges : un liseré doit pâlir avant la distance où on cesse de le dessiner (vraie distance, pas la profondeur : au bord de l'écran elles diffèrent) ;
+trop de décalage vers la caméra le fait passer par-dessus l'herbe.
+
 ## Ensuite, une étape à la fois, avec des images avant / après
-2. Les bords de la route : vrais fossés, talus, buissons et arbres proches. 3. La route et le sol nets de près. 4. Les bords des formes lissés.
+3. Les bords de la route : vrais fossés, talus, buissons et arbres proches.

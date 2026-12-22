@@ -595,7 +595,7 @@ function dessiner() { if (LOIN.length) majLoin(); if (typeof majBlocs === "funct
   if (GA && GA.etal) { const b = COMMUNS.uBrume.value; _BRG[0] = b.x; _BRG[1] = b.y; _BRG[2] = b.z; etalPx(_BRG, GA.etal); CIEL.U.uBr.value.set(_BRG[0], _BRG[1], _BRG[2]); if (ETAL_GA_N++ % 30 === 0) etalGATout(); }
   if (ORDRE_N++ % 30 === 0) ordonnerSol();
   if (CIEL.cuire && CIEL.m.visible) CIEL.cuire();
-  if (CIEL_APRES) { if (ORDRE_N % 10 === 1) stencilCiel(); renderer.setRenderTarget(null); renderer.clear(); if (typeof majPlaces === "function" && BLOCS.gl) { const au = scene.autoUpdate; scene.autoUpdate = false; majPlaces(); renderer.render(scene, camera); scene.autoUpdate = au; } else renderer.render(scene, camera); if (ENVOI_ANTICIPE) renderer.getContext().flush(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); }
+  if (CIEL_APRES) { if (ORDRE_N % 10 === 1) stencilCiel(); renderer.setRenderTarget(null); renderer.clear(); if (typeof majPlaces === "function" && BLOCS.gl) { const au = scene.autoUpdate; scene.autoUpdate = false; majPlaces(); renderer.render(scene, camera); scene.autoUpdate = au; } else renderer.render(scene, camera); if (ENVOI_ANTICIPE) renderer.getContext().flush(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); if (typeof dessinerLisse === "function") dessinerLisse(camera); }
   else { renderer.setRenderTarget(CONTOUR ? cible : null); renderer.clear(); if (CIEL.m.visible) renderer.render(CIEL.scene, CIEL.cam); renderer.clearDepth(); renderer.render(scene, camera); if (ENVOI_ANTICIPE) renderer.getContext().flush(); }
   if (VIG && !CONTOUR) renderer.render(VIG.sc, POST.cam);
   if (CONTOUR) {
@@ -649,6 +649,7 @@ async function toutEnvoyer(cede) {
     camera.layers.mask = masque; renderer.setRenderTarget(ancienneCible); cible.dispose();
     for (const [o, visible, culling] of etat) { o.visible = visible; o.frustumCulled = culling; }
   }
+  if (typeof envoyerLisse === "function") envoyerLisse(camera);
 }
 function herosAPart() {
   const R = [];

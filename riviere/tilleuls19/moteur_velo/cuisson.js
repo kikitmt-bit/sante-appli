@@ -1,7 +1,9 @@
 const _NEUTRE = new THREE.Matrix4();
 const CUISSON = {pret: false, ms: {}, sommets: 0, mailles: 0, bords: 0, cases: 0, cs: 1};
 const FAIT_OMBRE = /^(decor|decor-abri|decor-net|foret|ponts|tunnels|plan-mur|cratere)$/;
-const CUIT_U = Object.assign({uChemins18:{value:null},uSolBD: {value: SOLEIL}, uOmbre: {value: null}, uOm: {value: new THREE.Vector4()}, uOg: {value: new THREE.Vector4()}, uOh: {value: new THREE.Vector2()}, uOk: {value: new THREE.Vector2()}}, COMMUNS, EFFETS.vent ? VENT_U : null);
+const SOL_FORCE = new THREE.Vector2(...(PARAMS.get("sol_force") || ".48,.75").split(",").map(Number));   // la force du grain : goudron, herbe
+const SOL_NET = PARAMS.get("sol_net") !== "0";   // (Bulle B) le grain de la route et les brins de l'herbe, de près (tilleuls19/lisse.js, detailSol) ; ?sol_net=0 : sans
+const CUIT_U = Object.assign({uChemins18:{value:null},uDetailSol:{value:null},uForceSol:{value:SOL_FORCE.clone()},uSolBD: {value: SOLEIL}, uOmbre: {value: null}, uOm: {value: new THREE.Vector4()}, uOg: {value: new THREE.Vector4()}, uOh: {value: new THREE.Vector2()}, uOk: {value: new THREE.Vector2()}}, COMMUNS, EFFETS.vent ? VENT_U : null);
 const CUIT_PX = +(PARAMS.get("cuit_px") || 45);
 const OMBRES_PORTEES = !(MONDE_BD && PARAMS.get("ombres") !== "1");
 const OMBRE_TRI = PARAMS.get("ombre_tri") !== "0";
@@ -63,7 +65,7 @@ ${VENT_VS} attribute vec4 aOmbre, aSoleil; uniform vec3 uBrume, uSolB, uLueurB; 
     vec4 w = modelMatrix * vec4(position, 1.); ${VENT_VS_MAIN} vec4 mv = viewMatrix * w; float f = smoothstep(uB0, uB1, -mv.z); vec3 b = brumeDir(w.xyz - cameraPosition);
     ${MONDE_BD ? `vO = ${ETAL_CUIT}(aOmbre.rgb * uSombre); vS = ${ETAL_CUIT}(aSoleil.rgb * uSombre); vBr = ${col20Actif()?`mix(${ETAL_CUIT}(b),vec3(.675,.735,.825),.73)`:`${ETAL_CUIT}(mix(b, vec3(dot(b, vec3(.3, .59, .11))) * vec3(.94, .98, 1.06), .6))`}; vF = f * f; vBr = mix(vBr, vec3(.32,.45,.48) * uSombre, .76); vXZ = w.xz;
 #ifdef TILLEULS
-vAcces=aAcces;
+vAcces=${col20Actif()&&SOL_NET?'step(.1,aSoleil.g-aSoleil.b)':'aAcces'};
 #endif
  vL = dot(normalize(mat3(modelMatrix) * normal), uSolBD) - uSolBD.y;` : `vO = ${ETAL_CUIT}(mix(aOmbre.rgb * uSombre, b, f)); vS = ${ETAL_CUIT}(mix(aSoleil.rgb * uSombre, b, f));`} vSh = aOmbre.a; ${CUIT_PX > 0 ? `vP = 1. - smoothstep(${CUIT_PX.toFixed(1)}, ${(CUIT_PX * 1.55).toFixed(1)}, -mv.z);` : "vP = 0.;"}
     float aS = floor(aSoleil.a * 3. + .5); vE = ${OMBRE_TRI ? "mod(aS, 2.)" : "1."}; vG = vec2((w.x * uOm.x + w.z * uOm.y - uOm.z) * uOg.x + step(1.5, aS) * .75 - .5, (w.z * uOm.x - w.x * uOm.y - uOm.w) * uOg.x - .5); vY = (w.y + .25 - uOh.x) * 2.7778;
@@ -76,7 +78,7 @@ vAcces=aAcces;
 const STB = MONDE_BD ? styleMonde().brume : null, g3 = v => (+v).toFixed(3);
 const CUIT_FS = `precision highp float;
 #ifdef TILLEULS
-uniform sampler2D uChemins18; varying float vAcces;
+uniform sampler2D uChemins18,uDetailSol; uniform vec2 uForceSol; varying float vAcces;
 #endif
  uniform sampler2D uOmbre; uniform vec4 uOg; uniform vec2 uOk; varying vec3 vO, vS; varying float vSh, vP, vY, vE; varying vec2 vG;${MONDE_BD ? ' varying vec3 vBr; varying float vF, vL; varying vec2 vXZ; uniform vec3 uSolBD; ' : ''}
   #ifdef BORD
@@ -114,7 +116,8 @@ ${col20Actif()?` #ifdef SOL
 `}
   #endif
   #ifdef TILLEULS
-${col20Actif()?`   c*=texture2D(uChemins18,(vXZ+vec2(64.,384.))/512.).rgb*1.9921875;
+${col20Actif()?`   c*=texture2D(uChemins18,(vXZ+vec2(64.,384.))/512.).rgb*1.9921875;${SOL_NET?`
+   vec2 grainN=(texture2D(uDetailSol,vXZ*.27).rg-.5)*clamp(1.7-.04/max(gl_FragCoord.w,.02),0.,1.);c*=1.+mix(vec3(grainN.r*uForceSol.x),grainN.g*uForceSol.y*vec3(1.,.8,.3),vAcces);`:''}
    c=mix(c,vec3(.56,.665,.76),.22*smoothstep(52.,228.,gl_FragCoord.w>0.?1./gl_FragCoord.w:0.));
 `:`   vec2 atlasUV=(vXZ-vec2(8.))/vec2(256.,128.);
    vec3 marque=texture2D(uChemins18,atlasUV).rgb*step(.99,vAcces);
