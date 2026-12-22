@@ -42,7 +42,7 @@ def bluetooth():
         b = p.evaluate(ETAT); p.keyboard.press("ArrowDown"); p.wait_for_timeout(3000)
         c = p.evaluate(ETAT); image(p, "bluetooth")
         ordres = p.evaluate("__faux.commandes.filter(x => x.op === 0x11).length")
-        p.evaluate("__faux.stop()"); p.wait_for_timeout(6000); d = p.evaluate(ETAT)
+        p.evaluate("S.s = 420; __faux.stop()"); p.wait_for_timeout(6000); d = p.evaluate(ETAT)   # dans la montée : au départ, ça descend, et sans pédaler on y prend de la vitesse
         dire("bluetooth", apres9s=a, rapports=[a["braquet"], b["braquet"], c["braquet"]], ordres=ordres, arret=d)
         assert a["lance"] and a["v"] > 8 and a["watts"] > 80 and b["braquet"] == a["braquet"] + 3 and c["braquet"] == b["braquet"] - 1
         assert ordres >= 4 and d["cadence"] == 0 and d["v"] < c["v"] and not d["erreurs"]
