@@ -1,0 +1,87 @@
+# Bulle B : le plan par chantiers (22/12/2026, demandé par Kiki)
+
+Kiki ouvre une nouvelle conversation par chantier et écrit : « Bulle B : chantier N ». **Lire ce fichier en entier, puis `BULLE-B.md`** (état, réglages, pièges),
+proposer le plan court du chantier en quelques lignes, attendre son accord, faire, montrer, et noter l'état ici à la fin.
+Page illustrée du plan, pour Kiki : https://claude.ai/artifact/R9REJwi4bvyfNrupQew9mR
+
+## La vision
+Une bande dessinée qu'on pédale. Le petit col, une montée courte et dure (1,55 km, +54 m, 8,9 % au plus), qu'on a envie de refaire demain, et qui laisse une trace.
+Avis donné à Kiki (notes de l'audit du 21/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10**. L'effort est allé dans l'image ; ce qui manque le plus,
+c'est une raison de repartir et un moment fort à l'arrivée (chantiers 4 et 5).
+
+## Les règles de tous les chantiers
+- **Bulle B = le petit col, rien d'autre.** Ne jamais parler à Kiki des autres circuits ni des tests du rameur ou des villes.
+- Travail dans `.claude/worktrees/bulle-b`, une branche par chantier (`bulle-b-<nom>`), fusionnée dans `bulle-b` puis publiée **seulement après son accord**.
+  Ne toucher ni à `pathetico-monde` ni à `/monde/` (la version de ChatGPT). **Le cycliste est chez ChatGPT** (atelier 21.1) : ne pas le refaire.
+- Partagés avec l'autre version, donc intouchables : tracé, résistance, rapports, format des réglages, records, fantôme et sorties. Une donnée nouvelle = une clé nouvelle.
+- Budget : aux dix endroits de `duel.py`, **jamais plus lent que Bulle** (5,98 ms par image en moyenne sur le PC ; Bulle B est à 4,26 après l'étape 2).
+- Montrer : la page avant / après avec le trait (`outils/comparer/`), et pour un écran, un croquis avant de coder.
+- Ses goûts : net, sobre, rien qui clignote, rien au hasard, jamais d'objet grossier, de vrais chiffres, bruitages sans musique, enlever l'inutile.
+- Sur l'écran du vélo : demander « vélo libre ? », tout refermer ensuite. Un seul chantier à la fois (ils touchent les mêmes fichiers).
+- Données de ses sorties : `python riviere/outils/sorties.py 6 --detail`. Jamais dans ce dépôt public.
+
+## Les chantiers, dans l'ordre conseillé
+| N | Chantier | Sujet | Taille | État |
+|---|---|---|---|---|
+| 1 | Le vrai essai sur ton vélo | jouabilité | court | étape 2 prête, à publier avec son accord |
+| 2 | Un seul coup de crayon | graphisme | court | |
+| 3 | Les bords de la route | graphisme | long | |
+| 4 | La montée comme un défi | jouabilité | moyen | |
+| 5 | La planche de BD à l'arrivée | jouabilité, interface | moyen | |
+| 6 | L'écran de course et le menu | interface | moyen | |
+| 7 | Les sensations dans les jambes | jouabilité | court | après une dizaine de sorties |
+| 8 | Des lieux dont on se souvient | graphisme | long | |
+| 9 | Le son | ambiance | court | |
+| 10 | Un monde vivant | graphisme, ambiance | moyen | |
+| 11 | Rouler à deux | jouabilité | moyen | avec l'ami |
+
+**1. Le vrai essai sur ton vélo.** Fusionner `bulle-b-etape2` dans `bulle-b`, publier (`gh workflow run pathetico.yml --ref main`), prévenir Kiki. Après sa sortie :
+`sorties.py` (fluidité par bout de 50 m, résistance fausse, secousses, changements de rapport). La nouvelle résistance et les 16 rapports n'ont encore jamais été
+roulés (dernière sortie : 21/12, 18 h 53, avant leur mise en ligne). Vérifier aussi qu'une fabrication ratée de Bulle B ne passe pas inaperçue dans `pathetico.yml`.
+Fini quand : images par seconde et retards connus sur tout le tour, son ressenti noté.
+
+**2. Un seul coup de crayon.** Aujourd'hui deux dessins dans la même image : arbres et cycliste en aplats au bord net, sol en dégradés avec des ombres floues.
+Essai : ombres portées à bord net, prairies et versants en deux ou trois tons francs, même trait, même lumière. Le sol du petit col est peint par `peindreCol20`
+(1 point = 50 cm, `uChemins18`) et `CUIT_FS`. Deux ou trois versions sur la page au trait ; Kiki choisit. À faire avant le 3, pour ne pas dessiner deux fois.
+Attention : le pastel doux vient d'un choix fait avec ChatGPT (20J à 20N) ; garder le doux si Kiki le préfère.
+
+**3. Les bords de la route.** 1 070 m sur 1 552 sans arbre à moins de 13 m (trous : 100-290, 310-450, 560-840, 1140-1290, 1410-1500 m) ; fossés presque invisibles.
+Vrai fossé creusé, talus, murets de pierre sèche, buissons, rochers, arbres au-dessus de la route, piquets : ce qui défile près donne la vitesse. Par règles, pas à la main.
+Garder des ouvertures sur la vue. Budget : les dessins comptent, pas les triangles (tout dans les blocs de `blocs.js`).
+
+**4. La montée comme un défi.** Aujourd'hui : un fantôme sans l'écart affiché, un record du tour, rien d'autre. Couper le col en trois ou quatre morceaux aux noms des
+lieux ; à chaque passage, l'écart avec son fantôme ; avant de partir, un but choisi d'après SES dernières sorties (jamais un seuil fixe) : battre un morceau, tenir une
+cadence, monter régulier ; après la montée, la descente pour souffler. L'historique vient des sorties déjà enregistrées.
+Le vestiaire est tout ouvert : proposer quelques maillots à gagner en plus, sans rien refermer. Tests de calcul sans navigateur.
+
+**5. La planche de BD à l'arrivée.** L'écran de fin est le plus faible du jeu : bandes noires, ancienne police, plan vide. Le remplacer par une page de BD composée
+avec 4 ou 5 vrais moments de la sortie (départ, plus gros effort, sommet, vitesse maxi, ligne), ses chiffres, un titre ; gardée dans un album au menu.
+Les images sont redessinées par le jeu à la fin (`film.js` sait déjà rejouer un moment), en petite taille, gardées sur l'appareil. C'est l'idée signature.
+
+**6. L'écran de course et le menu.** En course : Arial, chiffres partout, la vitesse en plus gros alors qu'en côte on regarde ses watts, sa cadence et son écart.
+Même lettrage que le menu, trois chiffres lisibles à un mètre en plein effort, le reste sur demande. Au menu : l'image du petit col montre un village qui n'existe
+pas dans le jeu ; « Les huit paysages » est abandonné ; la case « Tes sorties » peut montrer les progrès sur le col et l'album. Croquis d'abord.
+
+**7. Les sensations dans les jambes.** Après une dizaine de sorties avec la nouvelle résistance : la régler d'après ses relevés (accepté par Kiki le 21/12), en
+prévenant qu'elle est partagée avec l'autre version. Et ce que l'œil ajoute aux jambes : caméra qui se resserre quand ça monte dur, danseuse au bon moment,
+bascule au sommet, vraie sensation de vitesse et de freinage dans la descente. Dire quand le frein du vélo est au maximum.
+
+**8. Des lieux dont on se souvient.** Quatre noms (La vallée, L'épingle de l'est, Le dernier lacet, La descente), mais rien à y voir. Un repère fort par morceau :
+le hameau du départ (celui de l'image du menu), un vieux chêne à l'épingle, un sommet qui se mérite (table d'orientation, vue ouverte), une chapelle ou une fontaine
+en bas. Peu d'objets, très soignés. Images cibles de ChatGPT, une par lieu, validées par Kiki avant de construire.
+
+**9. Le son.** À vélo, le jeu est muet (il n'a de bruitages que pour l'eau et la rame). Pneus sur la route, chaîne, déclic du rapport, vent qui monte dans la descente,
+oiseaux dans la sapinière, cloche au sommet. Doux, jamais de musique, coupable d'une touche, et muet d'office quand une vidéo tourne.
+
+**10. Un monde vivant.** Rien ne bouge à part le cycliste. Quelques présences rares et bien placées (rapace, vaches qui lèvent la tête, un promeneur, un cycliste qu'on
+double), un peu de vent dans les branches, et la même montée à une autre heure ou une autre saison. D'abord un essai pour savoir ce que coûte une autre lumière.
+
+**11. Rouler à deux.** Techniquement prêt, jamais essayé en vrai. Il manque une arrivée et un résultat ; l'écart ne compte pas les tours (`ami.js`, `ecart`) ;
+rien n'équilibre deux niveaux différents. Partir d'une vraie sortie avec l'ami (Tacx Flow).
+
+## Ce que je ne ferais pas maintenant
+Un deuxième circuit (`col20.js` est posé à la main : il faudrait tout refaire), chercher plus de 30 images par seconde (l'écran du vélo plafonne là),
+un rendu plus réaliste, des effets sur toute l'image.
+
+## Le point d'étape, après le chantier 5
+Comparer les deux versions et n'en garder qu'une. Deux Bulle qui avancent chacun de leur côté, c'est du travail fait deux fois.

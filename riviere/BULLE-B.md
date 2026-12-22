@@ -44,5 +44,5 @@ Mesuré sur le PC, dix endroits : **Bulle 5,98 ms, Bulle B 4,26 ms par image (�
 Pièges : un liseré doit pâlir avant la distance où on cesse de le dessiner (vraie distance, pas la profondeur : au bord de l'écran elles diffèrent) ;
 trop de décalage vers la caméra le fait passer par-dessus l'herbe.
 
-## Ensuite, une étape à la fois, avec des images avant / après
-3. Les bords de la route : vrais fossés, talus, buissons et arbres proches.
+## Ensuite
+Le plan par chantiers (« Bulle B : chantier N ») : `BULLE-B-PLAN.md`, à lire d'abord.
