@@ -80,7 +80,7 @@ function boucle(now) {
   poserImage(dt); if (DIAG) diagPart("logique");
   if (!RENDU_TOT.fait) dessiner(); RENDU_TOT.pret = true; RENDU_TOT.fait = false; if (DIAG) diagPart("dessin");
   if (CHANTIER.clic != null && S.mode && !MENU.ouvert && !S.pause && !FILM.actif) {
-    CHANTIER.jouableMs = Math.round(performance.now() - CHANTIER.clic); CHANTIER.clic = null; performance.mark("pathetico-jouable");
+    CHANTIER.jouableMs = Math.round(performance.now() - CHANTIER.clic); CHANTIER.clic = null; performance.mark("jouable");
     CHANTIER.imagesDepart = {ms: 0, n: 0, lentes: 0, max: 0, precedente: null};
   }
   mesurerImagesDepart(performance.now()); mesurerTour(debutImage);

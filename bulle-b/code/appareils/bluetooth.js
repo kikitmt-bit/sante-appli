@@ -57,7 +57,7 @@ const lireCoeur = d => ({coeur: d.getUint8(0) & 1 ? U16(d, 1) : d.getUint8(1)});
    niveau de résistance (sa table cadence × niveau : trames brutes du 3e essai). En pédalant pour de vrai, la même cadence (au demi-tour près)
    revient au plus 4-5 fois de suite (3 séances : 11 fois 4 ou 5 de suite en 22 min, 0 fois 6, hors arrêts). Donc : 5 mesures identiques = arrêt
    (BT.figee : cadence et watts à 0 pour le jeu, jusqu'à ce qu'une mesure change), repéré ~4-5 s après l'arrêt. Plus vite : il faudra le câble
-   (riviere/VELO-PLAN.md, « le système hybride »). Le « petit test de résistance » d'avant est retiré : inutile (les watts bougent aussi à
+   (cable.js). Le « petit test de résistance » d'avant est retiré : inutile (les watts bougent aussi à
    l'arrêt) et il durcissait au hasard. */
 function repetitionVelo(o) {
   if (o.cadence === undefined) return false;

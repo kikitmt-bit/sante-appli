@@ -9,7 +9,7 @@ function journalJambes(pente, p) {
     BT.figee ? 1 : 0, BT.nRep || 0, BT.distance === null ? "" : BT.distance, (BT.brutVelo || "").replace(/ /g, ""), d((J.pa || 0) * 100), r(J.pref), J.elan ? 1 : 0,
     // (1/12, étape 2) le câble à côté du Bluetooth : ses tours de pédale, sa cadence, arrêté ou non, l'âge de sa dernière trame (vide hors de l'écran du vélo)
     CABLE.tours === null ? "" : CABLE.tours, CABLE.tours === null ? "" : CABLE.cad, CABLE.tours === null ? "" : (CABLE.arret ? 1 : 0), CABLE.vu ? d((performance.now() - CABLE.vu) / 1000) : "", r(J.vise), c?.demande, c?.accepte, c?.confirme, c?.tConfirme != null ? r(performance.now() - c.tConfirme) : "",
-    // (21/12) pour rejouer la sortie au banc (riviere/outils/sorties.py) : l'endroit, le rapport en mètres par tour, la cadence attendue, la correction en Nm, le ventilateur, un ⚑
+    // (21/12) pour rejouer la sortie au banc (sorties.py, dans le dépôt principal) : l'endroit, le rapport en mètres par tour, la cadence attendue, la correction en Nm, le ventilateur, un ⚑
     Math.round(S.s), J.dev, r(J.cad), d(J.cor), VENT.dit, J.drapeau ? 1 : 0].join(";"));
   J.drapeau = false;
   { const st = J.st || (J.st = {vit: {}, eSom: 0, eN: 0, nMin: Infinity, nMax: -Infinity, rl: 0}), pc = r(J.pc), pw = r(BT.puissance || 0);   // (9/12) les totaux du rapport, tenus au fil de l'eau
@@ -47,7 +47,7 @@ function rapportVelo() {
     "câble du vélo : " + etatCable() + " · arrêts (après le dernier tour) : " + (CABLE.arrets.length || CABLE.enCours ? CABLE.arrets.concat(CABLE.enCours || []).map(x => "câble " + x.cable.toFixed(1) + " / BT " + (x.bt === null ? "—" : x.bt.toFixed(1)) + " / 0 " + (x.zero === null ? "—" : x.zero.toFixed(1)) + " (" + x.cadAvant + " tr/min)").join(" · ") : "aucun"),
     "", "JOURNAL VÉLO (les 300 dernières lignes)", ...BT.journal, "", "t;cadence;vitesse;kmh;pente;pente_ressentie;watts_vises;watts;watts_lisses;niveau;pente_envoyee;pente_calculee;gain;engage;accroche;kmh_velo;arret_repere;repetitions;distance_velo;trame;pente_anticipee;effort_habituel;elan;cable_tours;cable_cadence;cable_arret;cable_age;charge_cible_W;cran_demande;cran_accepte_service;dernier_cran_D2;age_D2_ms;metre;metres_par_tour;cadence_attendue;correction_Nm;ventilateur;signale", ...J.lignes].join("\n");
 }
-/* à la fin de la séance : le rapport part au dépôt privé (Pathetico sur Cloudflare, page `/api/fichier`, Kiki seul), sinon il se copie.
+/* à la fin de la séance : le rapport part au dépôt privé (`/api/fichier`, Kiki seul), sinon il se copie.
    (30/11, 4e essai : Kiki a oublié de toucher le bouton, le rapport était perdu) il part désormais TOUT SEUL quand la séance est enregistrée ou
    l'essai fini (`envoyerRapportAuto`), et une copie est gardée sur l'appareil chaque minute (« Envoyer le dernier rapport » dans Tester le vélo). */
 async function envoyerTexteClaude(txt, nom) {

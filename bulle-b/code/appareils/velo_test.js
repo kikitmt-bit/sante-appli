@@ -128,7 +128,7 @@ async function mesurerNiveaux() {
    vélo (cadence, watts, niveau, vitesse, trame brute) et chaque ordre (sa réponse et son délai). Il mesure : le délai entre un ordre et le
    changement de niveau, les ordres ignorés, comment une pente devient un niveau (pentes « sans frottements », comme le jeu), et le pilotage
    par les WATTS (FTMS « puissance visée », 0x05 : le vélo règle lui-même sa résistance). Un ordre toutes les 12 à 15 s seulement : on mesure
-   le vélo, pas notre envoi. Le rapport part tout seul (Pathetico : `envois/*-banc-velo.txt`), sinon il se copie. */
+   le vélo, pas notre envoi. Le rapport part tout seul (`envois/*-banc-velo.txt` du dépôt privé), sinon il se copie. */
 const BANC_VELO = {actif: false, t0: 0, trames: [], ordres: [], phase: "", seconde: 1000};   // seconde : plus court pour essayer (console)
 async function bancVelo() {
   if (BANC_VELO.actif) return;

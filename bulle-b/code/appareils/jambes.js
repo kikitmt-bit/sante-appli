@@ -1,5 +1,5 @@
 /* ============ le pédalage : les 16 rapports, la vitesse, la résistance demandée au vélo ============
-   Validé par Kiki sur son vélo : ne rien y changer sans les bancs d'essai (tests/ressenti_*.cjs). */
+   Validé par Kiki sur son vélo : ne rien y changer sans les bancs d'essai (tests/resistance.cjs, tests/tacx.cjs). */
 /* la pente envoyée à un home trainer SANS cadence connue (on ne peut pas simuler de vitesses) : la moyenne des 8 prochains mètres (il met une seconde
    à durcir), × la dureté choisie au menu, les descentes à moitié (un home trainer ne pousse pas), entre −8 et +20 % */
 function penteTrainer(s) {
@@ -9,7 +9,7 @@ function penteTrainer(s) {
 }
 /* Développement en mètres par tour. (22/12, Kiki : « de la moulinette en vitesse 1 ») 16 rapports : la 1re à 1,5 m (62 tr/min à 120 W dans 9 %, entre un
    vélo de route et un VTT), puis ~14 % entre deux, comme une vraie cassette ; de plus grands pas vers le haut, pour appuyer encore dans une descente à
-   70 km/h. Pourquoi 16 et pas 30 : riviere/CAPTEUR.md, « Combien de rapports ». */
+   70 km/h. Pourquoi 16 et pas 30 : le frein n'a que 32 crans ; à 30 rapports, un rapport ne vaut plus que 0,9 cran sur le plat. */
 const RESISTANCE = "22/12";   // la version des sensations, écrite dans chaque rapport : la changer dès que jambesMaj ou les rapports changent
 const DEVELOPPEMENTS = [1.5, 1.74, 2, 2.28, 2.59, 2.94, 3.34, 3.8, 4.34, 5, 5.8, 6.8, 8.05, 9.65, 11.7, 14.2];
 const BOITE = {n: DEVELOPPEMENTS.length, depart: 6, min: DEVELOPPEMENTS[0], max: DEVELOPPEMENTS[DEVELOPPEMENTS.length - 1]};
@@ -128,7 +128,7 @@ function capteursMaj(dt) {
   let watts = null, vitesse = null;
   if (frais) { watts = BT.wattsVus || BT.reel ? BT.puissance : null; vitesse = BT.vitesse; }   // (28/11) des watts toujours à 0 (un vélo qui ne les mesure pas) : on prend sa vitesse ; jamais celle du rouleau d'un vrai home trainer (au départ, le vélo bondissait à 12 km/h)
   else if (S.mode === "essai" && S.auto) watts = 150;   // l'essai sans capteur : 150 watts, pour voir la pente jouer
-  // (15/12) tes watts minute par minute (vraie séance), comme dans Pathetico : ils font compter le vélo comme du sport dans Poké Fit
+  // (15/12) tes watts minute par minute (vraie séance) : ils font compter le vélo comme du sport dans Poké Fit
   if (S.mode === "vraie" && S.lance && watts !== null) { S.wat = S.wat || []; const m = Math.floor(S.t / 60); while (S.wat.length <= m) { if (S.wat.length) ecrireReglage("riviere_watts_moy", moyenneWatts()); S.wat.push(0); } S.wat[m] += Math.max(0, watts) * dt; }
   JAMBES.actif = !!(frais && (BT.reel && !filaire ? watts !== null : (filaire || (BT.pilote && BT.ctrl)) && BT.cadence !== null));   // (30/11) les vitesses : la vitesse suit les jambes
   let penteJ = null;

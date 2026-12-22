@@ -1,11 +1,11 @@
-/* velo/jeu/figurine.js — le coureur « figurine » d'Échappée Belle, fabriqué par le code, pièce par pièce (5/12).
+/* figurine.js : le coureur, fabriqué par le code, pièce par pièce (5/12).
    Kiki (5/12) : le corps réaliste aux habits peints sur la peau (col en pixels, gants en tache, chaussure = pied peint) n'allait
    pas avec la DA ; il veut un personnage « un peu plus cubique, plus jeu vidéo », sympa, bien animé, et surtout PERSONNALISABLE
    à l'infini, comme le vélo : yeux, coiffures, barbes, casques, lunettes, hauts, bas, chaussettes, chaussures, gants… jusqu'aux
    objets les plus fous (casque et maillot de football américain, cape, tutu, couronne…).
 
-   Comment : on garde le squelette du grimpeur (53 os) et TOUTES ses animations (velo/jeu/coureur.js : pédalage, danseuse, mains
-   au cintre, pied à terre…). Le corps réaliste est caché ; à sa place, un seul maillage fait de volumes francs (pavés arrondis,
+   Comment : on garde le squelette du grimpeur (53 os) et toutes ses animations (coureur.js : pédalage, danseuse, mains
+   au cintre, pied à terre…). Dessus, un seul maillage fait de volumes francs (pavés arrondis,
    fuseaux à 8 pans), chaque sommet accroché à un seul os : une figurine articulée, dessinée en UN appel (5 coureurs restent
    légers sur l'écran du vélo). Chaque vêtement est un vrai volume posé sur le corps (col, poignets, gants à doigts, chaussures
    à semelle), pas une couleur sur la peau.
@@ -117,7 +117,7 @@ window.Figurine = (function () {
      { nom, sur: "tete" | "torse" | "libre", enfonce, appui } sert au contrôle (Figurine.controler). */
   /* (lot 2d) le tissu qui flotte avec la vitesse : chaque sommet porte « flotte » (0 = collé au corps ; jusqu'à 0,3 = le bas du dos du maillot,
      qui ondule de quelques millimètres ; au-delà = ce qui pend librement, la cape, la cravate : ça ondule et ça se soulève vers l'arrière).
-     Le vent (uVent, 0 à 1) et le temps (uTF) sont réglés par Coureur.poser ; le même code dans le matériau du jeu (Pathetico) */
+     Le vent (uVent, 0 à 1) et le temps (uTF) sont réglés par Coureur.poser ; le même code dans le matériau du jeu (code/cycliste/matieres.js) */
   const FLOTTE_U = window.FLOTTE_U = window.FLOTTE_U || { uVent: { value: 0 }, uTF: { value: 0 } };
   const FLOTTE_TETE = "attribute float flotte;\nuniform float uVent, uTF;\n";
   const FLOTTE_DEC = "\nif (flotte > 0.) { float wF = flotte * uVent, oF = sin(uTF * 13. + position.y * 26. + position.x * 9.) * .6 + sin(uTF * 21. + position.y * 47. - position.x * 5.) * .4, lF = max(0., flotte - .3) / .7 * uVent;"
@@ -193,7 +193,7 @@ window.Figurine = (function () {
     m.customProgramCacheKey = () => "figurine-rigide3";
     RIGIDES.set(cle, m); return m;
   }
-  /* ---------- le corps et ses habits, posés sur les gabarits (velo/jeu/gabarit.js) ---------- */
+  /* ---------- le corps et ses habits, posés sur les gabarits (gabarit.js) ---------- */
   const Gb = window.Gabarit, T = Gb.tete, TO = Gb.torse, nappe = Gb.nappe, balayer = Gb.balayer, chemin = Gb.chemin, repere = Gb.repere, courbe = Gb.courbe, lis = Gb.lis;
   const assombrir = (h, k = .72) => "#" + new THREE.Color(h).multiplyScalar(k).getHexString();
   const eclaircir = (h, k = .35) => "#" + new THREE.Color(h).lerp(new THREE.Color(1, 1, 1), k).getHexString();

@@ -1,15 +1,15 @@
-/* velo/jeu/velopop.js — le vélo d'Échappée Belle dans le style BD pop, fabriqué par le code, pièce par pièce (5/12).
+/* velopop.js : le vélo dans le style BD, fabriqué par le code, pièce par pièce (5/12).
    Kiki (5/12) : le vélo réaliste aux 20 rayons se noyait dans l'encre ; il veut un vélo « un peu moins réaliste mais avec du
-   caractère », comme celui de Pathetico, et surtout ENTIÈREMENT personnalisable : roues, rayons, pneus, selle, guidon, compteur,
+   caractère », et surtout ENTIÈREMENT personnalisable : roues, rayons, pneus, selle, guidon, compteur,
    valves… des pièces à gagner, des plus sages aux plus folles.
 
    Un vélo = une fiche { cadre, roues, pneus, selle, guidon, compteur, valves, extras: [...], couleurs } (voir PIECES et FICHE_DEFAUT).
-   VeloPop.fabriquer(fiche, CP) rend { scene } : la même forme que le vélo glTF de l'atelier (os nommés « velo », « direction »,
+   VeloPop.fabriquer(fiche, CP) rend { scene } : un vélo (os nommés « velo », « direction »,
    « roue_av », « roue_ar », « pedalier », « pedale_l/r » et les accroches « selle », « cocotte_l/r », « cintre_l/r », « bas_l/r »,
    « appui_l/r »), donc Coureur.equipage({ velo: VeloPop.fabriquer(…) }) pose le coureur dessus sans rien changer à ses mouvements.
    Les pièces sont des maillages rigides accrochés aux os, en deux matériaux du cel shading du coureur : « fort » (encre pleine : le
    cadre, les roues, le guidon) et « fin » (encre légère : rayons, câbles, valves), pour que l'encre dessine le vélo sans le noyer.
-   Géométrie : celle du vélo de route de l'atelier (velo/atelier/velo.py), repère three : x = la gauche du coureur, y = haut, z = l'avant. */
+   Géométrie : celle d'un vrai vélo de route, repère three : x = la gauche du coureur, y = haut, z = l'avant. */
 "use strict";
 window.VeloPop = (function () {
   const PI = Math.PI, V3 = (x, y, z) => new THREE.Vector3(x, y, z);

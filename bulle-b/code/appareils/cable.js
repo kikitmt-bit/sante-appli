@@ -1,7 +1,7 @@
-/* ============ le câble du vélo DKN : l'arrêt du pédalage vu en ~1-2 s (1/12, étape 2 du plan du vélo, riviere/VELO-PLAN.md) ============ */
+/* ============ le câble du vélo DKN : l'arrêt du pédalage vu en ~1-2 s (1/12) ============ */
 // Quand on arrête de pédaler, le Bluetooth du vélo répète sa dernière cadence 6-7 s (le jeu le devinait en ~4 s : repetitionVelo). Sur le câble,
 // le boîtier envoie chaque seconde une trame D1 dont le compteur de TOURS DE PÉDALE se fige au dernier tour. Sur l'écran du vélo, notre petit
-// programme (velo-ecran/app/src/main/jni/cable.c, lancé par le lanceur de l'icône télé) lit ce qu'iConsole+ reçoit et le sert ici :
+// programme (cable.c, lancé par le lanceur de l'icône télé : dépôt principal, velo-ecran/) lit ce qu'iConsole+ reçoit et le sert ici :
 // http://127.0.0.1:8781/flux. Le Bluetooth garde tout le reste (watts, vitesse, niveau, la pente envoyée) ; le câble ne dit que « tu pédales »
 // ou « tu t'es arrêté », et ce qu'il dit passe avant la cadence répétée du Bluetooth.
 // Seulement sur l'écran du vélo : le lanceur ajoute &cable=1 à l'adresse (gardé ensuite sur cet appareil : riviere_cable) ; ailleurs, rien ne
@@ -184,7 +184,7 @@ function brancherCable() {
   CABLE.etat = "je cherche le câble…";
   es.onopen = () => { CABLE.etat = "relié au câble"; noteBT("câble : relié (" + CABLE_ADRESSE + ")"); };
   es.onerror = () => { COMMANDE_CABLE.disponible = false; COMMANDE_CABLE.confirme = null; COMMANDE_CABLE.tConfirme = null; COMMANDE_CABLE.accepte = null; if (++CABLE.essais === 1 || CABLE.essais % 20 === 0) noteBT("câble : pas de réponse (le programme du câble tourne-t-il ? permission de Chrome ?)");
-    CABLE.etat = "pas de réponse du câble (ouvre Pathetico par l'icône télé, et Autoriser dans Chrome)";
+    CABLE.etat = "pas de réponse du câble (ouvre le jeu par l'icône télé, et Autoriser dans Chrome)";
     // (1/12, 1er essai de Kiki) refusé avant qu'il touche « Autoriser » : EventSource abandonne pour de bon (fermé) ; on réessaie toutes les 3 s
     if (es.readyState === 2) { es.close(); if (CABLE.es === es) CABLE.es = null; setTimeout(brancherCable, 3000); } };
   es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }

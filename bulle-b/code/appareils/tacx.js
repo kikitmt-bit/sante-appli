@@ -2,12 +2,12 @@
 // Deux différences avec le vélo DKN de Kiki :
 // 1. La langue. Le Flow Smart n'annonce pas FTMS (tableau de Garmin) : il parle « FE-C sur Bluetooth », les messages ANT+ FE-C mis dans un
 //    service à lui. On l'écoute sur fec2 (page 25 : watts et cadence ; page 16 : vitesse du rouleau), on lui écrit sur fec3 (page 55 : poids ;
-//    50 : air ; 51 : pente). S'il n'a pas ce service, le chemin FTMS ordinaire sert (capteurs.js), avec les mêmes règles de vrai vélo.
+//    50 : air ; 51 : pente). S'il n'a pas ce service, le chemin FTMS ordinaire sert (bluetooth.js), avec les mêmes règles de vrai vélo.
 // 2. Les vitesses. Il change de vitesse sur son VTT : pas de rapports virtuels. Mais tout ce qui fait la VITESSE est celui de Kiki : mêmes watts
 //    → même physique (physiqueVelo, même masse, même air), donc même allure à effort égal. La taille de sa roue n'y entre pas : le rouleau
 //    mesure la vitesse du pneu.
 // L'étalonnage (BT.etalon, Options) : les watts du DKN sont une table, ceux du Tacx une mesure au rouleau ; un facteur les met d'accord.
-// Essai sans appareil : tests/faux_tacx.js. Mode d'emploi : riviere/CAPTEUR.md, « Le Tacx Flow de l'ami ».
+// Essai sans appareil : tests/faux_tacx.js.
 const uuidFEC = n => "6e40fec" + n + "-b5a3-f393-e0a9-e50e24dcca9e", TACX_SERVICE = uuidFEC(1);
 Object.assign(BT, {reel: false, fec: null, tFec: 0, aCalibrer: false, etalon: clamp(+lireReglage("riviere_watts_k", 1) || 1, .6, 1.6)});
 

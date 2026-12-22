@@ -1,4 +1,4 @@
-/* velo/jeu/gabarit.js — les gabarits du coureur figurine (5/12, Kiki : « que ce soit propre, quoi qu'il arrive »).
+/* gabarit.js : les gabarits du coureur figurine (5/12, Kiki : « que ce soit propre, quoi qu'il arrive »).
 
    Toutes les têtes ont LA MÊME forme, et tous les torses aussi. On connaît donc leur surface exactement, et chaque objet est
    construit À PARTIR d'elle, jamais posé au jugé :
