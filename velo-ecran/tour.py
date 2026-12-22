@@ -125,18 +125,32 @@ def bilan(r, v=None, sonde="", pas=50):
     if gpu:
         d |= {"gpu_pct": round(statistics.mean(gpu)), "gpu_max": max(gpu), "mhz": round(statistics.mean(mhz)) if mhz else None, "mhz_min": min(mhz) if mhz else None, "travail_gpu": round(statistics.mean(g * m / 100 for g, m in zip(gpu, mhz))) if mhz else None, "degres": [round(deg[0]), round(deg[-1])] if deg else None}
     if v:
-        d |= {"ecran_ips": v["images_par_s"], "ecran_tard_pct": v["en_retard_pct"], "accrocs": len(v["trous"])}
+        d |= {"ecran_ips": v["images_par_s"], "ecran_tard_pct": v["en_retard_pct"], "accrocs": len(v["trous"]), "en_trames": v["en_trames"]}
     return d, {m: (round(ips(q), 1), round(tard(q), 1), round(statistics.mean(x[1] for x in q), 1)) for m, q in sorted(B.items())}
+
+
+def lire_pages(args):
+    pages = {}
+    for a in (a for a in args if "=" in a):
+        nom, _, d = a.partition("="); d, _, q = d.partition("?"); pages[nom] = Path(d); EN_PLUS[nom] = "&" + q if q else ""
+    assert pages and all((p / "index.html").is_file() for p in pages.values()), pages
+    return pages
+
+
+def rendre(srv):
+    """Le vélo rendu comme on l'a trouvé."""
+    try:
+        sh("input keyevent KEYCODE_HOME"); time.sleep(1); fermer()   # la touche accueil = le Menu perso
+    except Exception as e:  # noqa: BLE001
+        print("à ranger à la main sur le vélo :", e)
+    cdp.adb("forward", "--remove", f"tcp:{cdp.PORT}"); cdp.adb("reverse", "--remove", "tcp:8780"); srv.shutdown()
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     if "--libre" not in sys.argv:
         raise SystemExit("Demande d'abord à Kiki si le vélo est libre, puis relance avec --libre.")
-    court = int(sys.argv[sys.argv.index("--sec") + 1]) if "--sec" in sys.argv else 0; pages = {}
-    for a in (a for a in sys.argv[1:] if "=" in a):
-        nom, _, d = a.partition("="); d, _, q = d.partition("?"); pages[nom] = Path(d); EN_PLUS[nom] = "&" + q if q else ""
-    assert pages and all((p / "index.html").is_file() for p in pages.values()), pages
+    court = int(sys.argv[sys.argv.index("--sec") + 1]) if "--sec" in sys.argv else 0; pages = lire_pages(sys.argv[1:])
     cdp.adb("connect", cdp.VELO)
     if "mali" not in sh("ls /proc/mali/utilization"):
         raise SystemExit("l'écran du vélo ne répond pas (adb connect 192.168.0.42:5555)")
@@ -163,12 +177,8 @@ def main():
         print("mètre : " + " | ".join(f"{n} images/s, tard %, calcul ms" for n in noms))
         for m in R[noms[0]]["bouts"]:
             print(f"{m:5d} : " + " | ".join("{:5.1f} {:5.1f} {:5.1f}".format(*R[n]["bouts"].get(m, (0, 0, 0))) for n in noms))
-    finally:   # le vélo rendu comme on l'a trouvé
-        try:
-            sh("input keyevent KEYCODE_HOME"); time.sleep(1); fermer()   # la touche accueil = le Menu perso
-        except Exception as e:  # noqa: BLE001
-            print("à ranger à la main sur le vélo :", e)
-        cdp.adb("forward", "--remove", f"tcp:{cdp.PORT}"); cdp.adb("reverse", "--remove", "tcp:8780"); srv.shutdown()
+    finally:
+        rendre(srv)
 
 
 if __name__ == "__main__":

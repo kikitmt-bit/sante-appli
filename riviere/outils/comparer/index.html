@@ -120,7 +120,7 @@ fetch("lieux.json").then(r => r.json()).then(d => {
   L = d; $("points").hidden = !!L[0].voir;
   for (const [i, l] of L.entries()) { const b = document.createElement("button"), m = document.createElement("img"), s = document.createElement("span"); m.src = l.m + "-p.webp"; m.alt = ""; m.loading = "lazy"; s.textContent = l.m.toLocaleString("fr-FR") + " m · " + l.nom; b.append(m, s); b.onclick = () => aller(i); $("lieux").append(b); }
   const a = L.reduce((s, l) => s + l.a, 0) / L.length, b = L.reduce((s, l) => s + l.b, 0) / L.length;
-  $("bilan").textContent = "Sur ces dix endroits du petit col : " + n1(a) + " ms par image pour Bulle, " + n1(b) + " ms pour Bulle B, soit " + Math.round((1 - b / a) * 100) + " % de calcul en moins. C'est vrai sur le PC seulement : sur l'écran du vélo, le processeur travaille moins (−17 %), mais la carte graphique un peu plus (+10 %).";
+  $("bilan").textContent = "Sur ces dix endroits du petit col : " + n1(a) + " ms par image pour Bulle, " + n1(b) + " ms pour Bulle B, soit " + Math.round((1 - b / a) * 100) + " % de calcul en moins. Mesuré sur le PC. Sur l'écran du vélo, sur un tour entier, la carte graphique est occupée à 72 %, contre 80 % pour Bulle.";
   aller(0);
 }).catch(() => { $("titre").textContent = "Les images n'ont pas pu être chargées. Recharge la page."; });
 }

@@ -112,7 +112,7 @@ function souderSol() {
     const loin = LOIN.find(q => q.m === L[0]), M = fondreEnBloc(L, loin ? {nom: L[0].name, ecart: "aS", cote: 64, portee: loin.max} : {nom: L[0].name});
     if (loin) for (let i = LOIN.length - 1; i >= 0; i--) if (L.includes(LOIN[i].m)) LOIN.splice(i, 1);
     if (!M.renderOrder && ORDRE_SOL) M.renderOrder = ORDRE_SOL[M.name] || 0;
-    scene.add(M); M.updateMatrixWorld(true); jeter.push(...L); if (M.name === "plan" && !M.geometry.attributes.aBord) lisserRoute(M); if (/^(plan-herbe|terrain)$/.test(M.name)) lisserCretes(M); }
+    scene.add(M); M.updateMatrixWorld(true); jeter.push(...L); if (M.name === "plan" && !M.geometry.attributes.aBord) lisserRoute(M); if (M.name === "plan-herbe") lisserCretes(M); }   // pas le terrain : ses crêtes ne changent aucun point de l'image (24 endroits comparés, 22/12)
   for (const o of jeter) { o.parent.remove(o); o.geometry.dispose(); }
   BLOCS.ms += performance.now() - t0;
 }

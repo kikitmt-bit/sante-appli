@@ -43,16 +43,22 @@ Mesuré sur le PC, dix endroits : **Bulle 5,98 ms, Bulle B 4,26 ms par image (�
 
 **Mesuré sur l'écran du vélo le 22/12** (`velo-ecran/tour.py`, un tour entier à 45 km/h, 1920 × 1080, photos contrôlées, un seul tour par version) :
 
-| | Bulle | Bulle B |
-|---|---|---|
-| images par seconde (plafond ~29) | 29,0 | 29,0 |
-| images en retard, vues de la page / à l'écran | 0,2 / 4,7 % | 0,4 / 2,3 % |
-| calcul du processeur par image (moyenne / 95 %) | 14,7 / 18,9 ms | 12,2 / 15,1 ms |
-| carte graphique occupée (à 800 MHz) | 80 % | **88 %** |
+| | Bulle | Bulle B, 1re version | Bulle B, crêtes corrigées |
+|---|---|---|---|
+| images par seconde (plafond ~29) | 29,0 | 29,0 | 29,1 |
+| calcul du processeur par image (moyenne / 95 %) | 14,7 / 18,9 ms | 12,2 / 15,1 ms | 11,7 / 14,4 ms |
+| carte graphique occupée sur le tour (à 800 MHz) | 80 % | 88 % | **72 %** |
+| une image sans la limite de 30 (`effets.py`, 560-960 m) | 26,4 ms | 30,1 ms | **24,2 ms** |
 
-Le gain du PC (−29 %) ne vaut donc PAS sur le vélo : moins de travail pour le processeur (−17 %), mais **plus** pour la carte graphique (+10 %), qui
-est le vrai frein là-bas. Suspects, pas encore séparés : le grain du sol (une image lue à chaque point) et les liserés (dessinés par-dessus). Rien de lourd
-à ajouter avant d'avoir rendu cette marge. L'image, elle, est la même que sur le PC, bords lissés compris.
+**L'erreur trouvée** (`effets.py` : les effets éteints un par un sur la page chargée) : les crêtes coûtaient 6,7 ms. Les triangles de l'herbe regardent vers
+le bas, à l'inverse du terrain ; « dessiner l'autre versant » repeignait donc toute l'herbe visible (1 178 183 points, 3 303 maintenant). Le sens est
+mesuré au chargement (`lisserCretes`), le terrain n'est plus repassé (ses crêtes ne changeaient aucun point), et une crête ne se dessine que si ce qui est
+derrière est au moins 1 % et 10 cm plus loin. Ce que coûte le reste, sur le vélo : tous les liserés 2,8 ms (dont feuilles ~1,3), grain du sol 1 à 3 ms
+(son image est en deux canaux, `RG8` : sans `internalFormat`, three r128 la refuse et le sol devient sombre). Sans liserés ni grain : 20,2 ms.
+Sur les 300 premiers mètres, carte graphique à égalité (75-79 % contre 78-79 %).
+**Pas compris :** les images montrées en retard par l'écran varient d'un essai à l'autre dans les deux versions (Bulle 4,7 / 7,4 / 6,0 % ; Bulle B 2,8 / 2,6 /
+9,7 %) alors que le jeu les calcule toutes à temps (0 % en retard dans la page). Ne pas en tirer de conclusion ; à chercher à part.
+Contrôlé : tour entier (4 054 images roulées, pire écart 159 points), scintillement d'avant à 3 % près, tests tous verts.
 
 Pièges : un liseré doit pâlir avant la distance où on cesse de le dessiner (vraie distance, pas la profondeur : au bord de l'écran elles diffèrent) ;
 trop de décalage vers la caméra le fait passer par-dessus l'herbe.

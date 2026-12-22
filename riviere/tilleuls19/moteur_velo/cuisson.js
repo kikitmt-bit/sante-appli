@@ -117,7 +117,7 @@ ${col20Actif()?` #ifdef SOL
   #endif
   #ifdef TILLEULS
 ${col20Actif()?`   c*=texture2D(uChemins18,(vXZ+vec2(64.,384.))/512.).rgb*1.9921875;${SOL_NET?`
-   vec2 grainN=(texture2D(uDetailSol,vXZ*.27).rg-.5)*clamp(1.7-.04/max(gl_FragCoord.w,.02),0.,1.);c*=1.+mix(vec3(grainN.r*uForceSol.x),grainN.g*uForceSol.y*vec3(1.,.8,.3),vAcces);`:''}
+   vec2 grainN=(texture2D(uDetailSol,vXZ*.27,vAcces*.45).rg-.5)*clamp(1.7-.04/max(gl_FragCoord.w,.02),0.,1.);c*=1.+mix(vec3(grainN.r*uForceSol.x),grainN.g*uForceSol.y*vec3(1.,.8,.3),vAcces);`:''}
    c=mix(c,vec3(.56,.665,.76),.22*smoothstep(52.,228.,gl_FragCoord.w>0.?1./gl_FragCoord.w:0.));
 `:`   vec2 atlasUV=(vXZ-vec2(8.))/vec2(256.,128.);
    vec3 marque=texture2D(uChemins18,atlasUV).rgb*step(.99,vAcces);

@@ -95,12 +95,17 @@ function lisserRoute(M) {
   N.renderOrder = 0; N.updateMatrixWorld(true); BORDS_LISSES.fixes.push(N); BORDS_LISSES.route = q / 4; BORDS_LISSES.ms += performance.now() - t0;
 }
 
-/* les crêtes (M : l'herbe, le terrain) : l'autre versant d'une colline est caché derrière elle ; remonté d'un pixel et à moitié transparent, il
-   n'en dépasse que ce pixel, juste au-dessus de la crête. Aucun triangle de plus en mémoire. */
+/* les crêtes (M : l'herbe) : l'autre versant d'une colline est caché derrière elle ; remonté d'un pixel et à moitié transparent, il
+   n'en dépasse que ce pixel, juste au-dessus de la crête. Aucun triangle de plus en mémoire.
+   Reculé de 1 % et 10 cm : rien sur une bosse presque plate, où ce qui est derrière est tout près (une ligne de points qui scintillerait).
+   L'herbe est tricotée à l'envers du reste du sol (ses triangles regardent vers le bas) : son autre versant est la face « avant ». Dessiner l'autre
+   côté repeignait toute l'herbe visible (1,2 million de points, 6,7 ms sur le vélo, 22/12) : « enBas » le mesure au lieu de le supposer. */
 function lisserCretes(M) {
   if (!lisseActif("cretes")) return;
-  const m = M.material, c = matiereLisse({side: THREE.BackSide, defines: Object.assign({}, m.defines), extensions: m.extensions, uniforms: Object.assign({}, m.uniforms, {uDemi: BORDS_LISSES.U.uDemi}),
-    vertexShader: "uniform vec2 uDemi;\n" + m.vertexShader.replace(/\}\s*$/, " gl_Position.y += gl_Position.w / uDemi.y; }"), fragmentShader: m.fragmentShader.replace(/gl_FragColor = vec4\(c \* vigGA\(\), 1\.\);/, "gl_FragColor = vec4(c * vigGA(), .5);")});
+  const P = M.geometry.attributes.position.array, J = M.geometry.index.array; let enBas = 0;
+  for (let t = 0; t < J.length; t += 3) { const i = J[t] * 3, j = J[t + 1] * 3, k = J[t + 2] * 3; enBas += (P[j] - P[i]) * (P[k + 2] - P[i + 2]) - (P[j + 2] - P[i + 2]) * (P[k] - P[i]); }
+  const m = M.material, c = matiereLisse({side: enBas > 0 ? THREE.FrontSide : THREE.BackSide, defines: Object.assign({}, m.defines), extensions: m.extensions, uniforms: Object.assign({}, m.uniforms, {uDemi: BORDS_LISSES.U.uDemi}),
+    vertexShader: "uniform vec2 uDemi;\n" + m.vertexShader.replace(/\}\s*$/, " gl_Position.y += gl_Position.w / uDemi.y; float r = gl_Position.w * 1.01 + .1; gl_Position.z = (projectionMatrix[3].z / r - projectionMatrix[2].z) * gl_Position.w; }"), fragmentShader: m.fragmentShader.replace(/gl_FragColor = vec4\(c \* vigGA\(\), 1\.\);/, "gl_FragColor = vec4(c * vigGA(), .5);")});
   const N = new THREE.Mesh(M.geometry, c); N.name = "lisse-cretes"; N.userData.bloc = M.userData.bloc; N.onBeforeRender = voirBloc; N.frustumCulled = false; N.matrixAutoUpdate = false; BORDS_LISSES.fixes.push(N);
 }
 
@@ -125,7 +130,7 @@ function dessinerLisse(cam) {
 // lit l'image réduite, donc une couleur unie, comme avant (rien qui scintille).
 function detailSol() {
   if (!SOL_NET || !col20Actif() || CUIT_U.uDetailSol.value) return;
-  const N = 512, R = hasard(2212), D = new Uint8Array(N * N * 4), couche = dessin => { const c = toile(N, N), g = c.getContext("2d"); g.fillStyle = "#808080"; g.fillRect(0, 0, N, N); dessin(g); return g.getImageData(0, 0, N, N).data; };
+  const N = 512, R = hasard(2212), D = new Uint8Array(N * N * 2), couche = dessin => { const c = toile(N, N), g = c.getContext("2d"); g.fillStyle = "#808080"; g.fillRect(0, 0, N, N); dessin(g); return g.getImageData(0, 0, N, N).data; };
   const partout = (g, x, y, r, f) => { for (const a of [0, x < r ? N : x > N - r ? -N : null]) for (const b of [0, y < r ? N : y > N - r ? -N : null]) { if (a === null || b === null) continue; g.save(); g.translate(x + a, y + b); f(g); g.restore(); } };
   const goudron = couche(g => {
     for (let i = 0; i < 26; i++) { const r = 18 + 34 * R(), ang = R() * 3, clair = R() < .5; partout(g, R() * N, R() * N, r * 1.6, h => { h.rotate(ang); h.scale(1.5, 1); h.fillStyle = clair ? "rgba(168,168,168,.16)" : "rgba(84,84,84,.16)"; h.beginPath(); h.arc(0, 0, r, 0, 6.284); h.fill(); }); }
@@ -136,7 +141,7 @@ function detailSol() {
       const dir = .5 + (R() - .5) * 2.2, n = 2 + Math.floor(4 * R()), v = R() < .6 ? 74 + 34 * R() : 158 + 46 * R(), pas = 2.6 + 1.6 * R();
       for (let k = 0; k < n; k++) { const s = (k - (n - 1) / 2) * pas, L = 6 + 9 * R(), w = .55 + .5 * R(), f = (R() - .5) * 3, dec = (R() - .5) * 5, a = dir + (R() - .5) * .3;
         partout(g, (X - s * Math.sin(dir) + dec * Math.cos(dir) + 4 * N) % N, (Y + s * Math.cos(dir) + dec * Math.sin(dir) + 4 * N) % N, 18, h => { h.rotate(a); h.fillStyle = `rgb(${v},${v},${v})`; h.beginPath(); h.moveTo(0, -w); h.quadraticCurveTo(L * .5, f - w * .8, L, f * 1.8); h.quadraticCurveTo(L * .5, f + w * .8, 0, w); h.fill(); }); } } });
-  for (const [c, S] of [[0, goudron], [1, herbe]]) { let m = 0; for (let i = 0; i < S.length; i += 4) m += S[i]; m = 127.5 - m / (N * N); for (let i = 0; i < S.length; i += 4) D[i + c] = clamp(Math.round(S[i] + m), 0, 255); }
-  const t = new THREE.DataTexture(D, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = +(PARAMS.get("sol_aniso") || 2); t.needsUpdate = true; CUIT_U.uDetailSol.value = t;
+  for (const [c, S] of [[0, goudron], [1, herbe]]) { let m = 0; for (let i = 0; i < S.length; i += 4) m += S[i]; m = 127.5 - m / (N * N); for (let i = 0; i < S.length; i += 4) D[i / 2 + c] = clamp(Math.round(S[i] + m), 0, 255); }
+  const t = new THREE.DataTexture(D, N, N, THREE.RGFormat); t.internalFormat = "RG8"; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = +(PARAMS.get("sol_aniso") || 2); t.needsUpdate = true; CUIT_U.uDetailSol.value = t;
 }
 window.__lisse = BORDS_LISSES;
