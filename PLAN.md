@@ -6,8 +6,8 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 | N | Chantier | État |
 |---|---|---|
 | 1 | Le vrai essai sur le vélo : résistance et rapports | validé le 22/12 |
-| 2 | Le décor de base, les bords de la route | fait le 22/12 (« bien mieux »), pas encore en ligne ; reste le ménage : fleurs, rangée de rochers, buissons, touffes, et des collines dans la plaine, sur un seul tronçon à montrer d'abord |
-| 3 | Un jeu indépendant et léger | fait le 22/12, pas encore en ligne |
+| 2 | Le décor de base, les bords de la route | fait le 22/12 (« bien mieux »), en ligne le 22/12 au soir ; reste le ménage : fleurs, rangée de rochers, buissons, touffes, et des collines dans la plaine, sur un seul tronçon à montrer d'abord |
+| 3 | Un jeu indépendant et léger | fait et en ligne le 22/12 au soir ; à mesurer sur l'écran du vélo (deux cyclistes) |
 | 4 | La montée comme un défi : le col en 3 ou 4 morceaux, l'écart avec le fantôme, un but tiré de ses dernières sorties (jamais un seuil fixe) | |
 | 5 | La planche de BD à l'arrivée : 4 ou 5 vrais moments, ses chiffres, un album au menu | |
 | 6 | L'écran de course : trois chiffres lisibles à un mètre, les watts et l'écart plutôt que la vitesse en côte | les annonces, la fin et les options ont le lettrage du menu ; reste l'écran de course (Arial) |

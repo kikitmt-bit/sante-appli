@@ -48,4 +48,6 @@ Le petit serveur (`riviere/cloudflare/functions/api` : le joueur, les séances, 
 la publication (`.github/workflows/pathetico.yml`, adresse `/bulle-b/`) et le programme posé sur l'écran du vélo (`velo-ecran/`). L'histoire des appareils : `riviere/CAPTEUR.md`
 et `riviere/VELO-PLAN.md` de `main`. Three.js r128 est lu sur internet (cdnjs, sinon jsdelivr).
 
+**Mettre en ligne** : envoyer cette branche, puis `gh workflow run pathetico.yml --ref main` (~2 min). En cas d'ennui, l'ancienne Bulle B est toujours dans la branche `bulle-b`.
+
 La suite : `PLAN.md`.
