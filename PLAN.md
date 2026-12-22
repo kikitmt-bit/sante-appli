@@ -36,14 +36,21 @@ Essayés et mis de côté, chacun sur sa branche locale : le trait fin, l'ombre 
 cuissard noir, vélo blanc), de dos d'abord ; garder la forme de tête et le cou d'aujourd'hui.
 À corriger alors : la sangle de serrage du casque fait le tour par l'intérieur de la tête et ressort sur les joues (réparé sur `bulle-b-cycliste`).
 
-## La revue des 14 drapeaux du 22/12 (rien de corrigé, accord de Kiki attendu)
-Les captures : dépôt privé, `data/riviere/signalements/20261222-*.json`. Page « Bulle B : tes quatorze drapeaux ».
-- **5 (m 620) et 8 (m 1134), sûrs** : bosses de 50 à 70 cm au bord de la route. Deux lignes mises bout à bout (le lacet coupé à `milieu`, `R` collée sur `C`) : `fondu` de relief.py arrondit le raccord comme
-  un carrefour. Ne pas arrondir entre deux lignes qui se prolongent ; ajouter à `niveau.py` un contrôle de la largeur, mètre par mètre (aucun saut de plus de 35 cm hors carrefour).
-- **1 (m 78)** : buissons = une carte plate au pied coupé droit. **6 (m 889), 11 (m 2058)** : chemins de terre flous, orange ou brun-vert selon le pré. **2 (m 220), 12 (m 2153)** : « cédez le passage » de trois
-  petits traits ; au 12, le cycliste coupe aussi la ligne de la grande route. **13 (m 2245)** : pied du pont brun et flou, gros plis sombres.
-- **Probables** : 3 (m 379) la route au loin réduite à un fil ; 9 (m 1171) la route coupée net sur l'horizon ; 10 (m 1409) la glissière, une grosse barre avec peu de poteaux.
-- **À lui demander** : 4 (m 513) le pont aux trois arches ; 7 (m 957) la montée ; 14 (m 15) l'arrivée, sans aucune ligne au sol.
+## Les 14 drapeaux du 22/12 : corrigés, PAS en ligne (branche locale) ; les ponts attendent l'accord de Kiki
+Page « Bulle B : tes retours, et les ponts ». Ce qui a changé dans l'atelier :
+- **Le 360 à l'arrivée** : `at()` de route.js faisait glisser le cap vers 0 sur le dernier mètre (`CAP_FIN`) ; essai `python tests/page.py ligne`.
+- **Droite, cassure, droite** (821 m tout droits sur 1 941) : `arrondie` donne à un virage doux (rayon > 30) toute la place, et courbe un peu les bouts de plus de 46 m ; il en reste 130 m.
+- **Bosses au bord** : les morceaux d'une même route n'en font qu'un (`fondu`) ; `bosses` de niveau.py arrête la fabrication si la largeur saute de plus de 12 cm en un mètre hors carrefour.
+- **Carrefours** : une route qui part, part d'équerre (`embranchement`), coins en quart de cercle (6,5 m ; 3,5 m pour un chemin) ; trait d'axe et « cédez le passage » sur toute la voie qui arrive. Au col, la route des
+  crêtes part à gauche, la nôtre est la principale.
+- **Chemins de terre** : l'entrée est goudronnée sur 5 m, puis la terre commence, coupée net, d'une seule couleur partout.
+- **Glissières** plus longues, bouts enterrés, un poteau tous les 3,4 m ; **balises** blanches à bande rouge dehors dans les virages sans glissière. **Buissons** : ombre dessous, touffes au pied, aucun sur un talus raide.
+- Kiki : rien à changer au 3 ; au 11, ne sait plus ; le 6 est une bonne idée (un chemin qui part dans la forêt).
+**Les ponts (proposé, rien de fait)** : Kiki « n'y croit pas » (A : dessous, une boucle, dessus, pour rien ; B : dessus puis dessous 20 s après ; arches bouchées, pieds laids). Proposé : enlever les deux ; un seul pont
+de pierre à une arche dégagée, où V passe sur un ruisseau et son chemin de promenade (x 180, z 53, juste après le départ) ; un simple lacet à gauche à la place du nœud ; un dernier lacet dans la descente.
+Tracé essayé : 2 197 m, +70 m, −9,7 à +9,3 %. MONTEE après (110, −147, 19.4) : (214,−138,27.4, 19) (212,−182,31,19) (112,−196,38.6) (52,−204,43) (−14,−206,47.6,14) (−14,−239,49.4,14) (52,−246,53) (120,−264,58) ;
+DESCENTE après (424,−98,23,18) : (420,−60,20,18) (372,−52,16) (318,−44,12.4,17) (322,−8,10,17) (384,−8,6.4) (434,0,3.4,20) (440,32,1.4). Attention : V plonge aujourd'hui vers x 140, à relever ou à creuser au ruisseau.
+**À mettre en ligne en une seule fois avec les ponts** (chaque tracé neuf remet records et fantôme à zéro), sauf si Kiki veut l'essayer avant.
 
 ## Chantier 3 : ce qui a été fait (22/12)
 Mesuré sur le PC (processeur ralenti deux fois, 1920 × 1080, deux cyclistes, les deux versions en alternance) :

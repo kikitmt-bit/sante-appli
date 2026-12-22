@@ -91,7 +91,7 @@ class Semis:
         O = ndimage.zoom(ndimage.gaussian_filter(1 - M, 1.1), 4, order=1); s.p.om = 1 - (1 - s.p.om) * (1 - .8 * O)
 
     def buisson(s, x, z, l):
-        if not s.dedans(x, z) or s.bord(x, z) < 1.7 + l * .5 or np.hypot(*s.pente(x, z)) > .85 or any((a - x) ** 2 + (b - z) ** 2 < .8 for a, b, _, _ in s.pres(x, z)) or any((a - x) ** 2 + (b - z) ** 2 < (.36 * (c + l)) ** 2 for a, b, c in s.buissons): return
+        if not s.dedans(x, z) or s.bord(x, z) < 1.7 + l * .5 or np.hypot(*s.pente(x, z)) > .4 or any((a - x) ** 2 + (b - z) ** 2 < .8 for a, b, _, _ in s.pres(x, z)) or any((a - x) ** 2 + (b - z) ** 2 < (.36 * (c + l)) ** 2 for a, b, c in s.buissons): return
         s.buissons.append((x, z, l)); s.p.ombre(x, z, 0, l * .72, l * .72 + 2, lambda u, w: .8 * douce(ovale(u - .1 * l, w, .58 * l, .42 * l), 0, 1))   # elle reste sous le buisson
     def pres(s, x, z): return s.cases.get((int(x // 8), int(z // 8)), [])
 
@@ -157,6 +157,10 @@ def semer(R, paquet, peint, S, vite):
                 x, z = cote(i + h.integers(7), sd * h.uniform(5, 30))
                 if not s.dedans(x, z) or s.lire(s.p.H, x, z) + .2 > np.mean([s.sol(*np.clip((x + 4 * np.cos(w), z + 4 * np.sin(w)), (X0 + 2, Z0 + 2), (X0 + COTE - 2, Z0 + COTE - 2))) for w in np.arange(6) * 1.047]): continue
                 a = h.uniform(0, 6.283); [s.buisson(x + j * 1.3 * np.cos(a) + .7 * h.random(), z + j * 1.3 * np.sin(a) + .7 * h.random(), h.uniform(1.35, 2.5) * (.7 if j % 2 else 1)) for j in range(2 + int(2.8 * h.random()))]
+        g = np.random.default_rng(7)   # au pied des buissons qu'on voit de près, des touffes : elles cachent la coupe droite entre le dessin et le sol
+        for x, z, l in s.buissons:
+            if s.bord(x, z) > 26: continue
+            for i in range(6): a, r, k = i * 1.05 + g.uniform(-.3, .3), l * g.uniform(.2, .36), l * g.uniform(.34, .46); s.touffe(x + r * np.cos(a), z + r * np.sin(a), k * 1.5, k * .95, "basse")
         for x, z, l in s.buissons: p = np.hypot(*s.pente(x, z)); s.carte(x, s.sol(x, z) - l * (.1 + .42 * p), z, l * (1 + .12 * p), l * .8 * (1 + .3 * p), "buisson" + str(h.integers(1, 4)), h.random())
         sorte = lambda x, z: "haute" if s.sol(x, z) > 36 and h.random() < .7 else "fleurs" if s.sol(x, z) < 56 and np.hypot(*s.pente(x, z)) < .42 and bruit(x + 90, z) > .7 else ("herbe", "herbe", "herbe", "haute", "basse")[h.integers(5)]
         for sd in (1, -1):
