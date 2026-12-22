@@ -1,9 +1,8 @@
 /* ============ les matières du cycliste et de son vélo ============
    Deux tons nets, soleil et ombre, un trait d'encre autour, des coutures à la limite de deux couleurs. Ses couleurs restent franches : ni l'étalonnage
-   ni le grain du décor. Le même code sert au cycliste, à l'ami, au vestiaire et à la photo du menu.
+   ni le grain du décor. Le même code sert au cycliste, au fantôme, à l'ami, au vestiaire et à la photo du menu.
      eclairerCoureur(e)       donne ses matières à un équipage (figurine + vélo), avec ses traits et ses coutures
-     veloEnUn(e, actuel)      dessine tout le vélo en trois ordres au lieu de quarante ; actuel() devient faux quand l'équipage est remplacé
-     matieresFantome()        la copie translucide */
+     veloEnUn(e, actuel)      dessine tout le vélo en trois ordres au lieu de quarante ; actuel() devient faux quand l'équipage est remplacé */
 const BAIN = {value: new THREE.Vector3(1, 1, 1)};   // l'ombre des arbres sur lui (figurine.js, poserCoureur)
 const FLOTTE = window.FLOTTE_U = {uVent: {value: 0}, uTF: {value: 0}};   // le vent dans le tissu : coureur.js le règle
 
@@ -52,9 +51,6 @@ const matiereCouture = deux => matiere({skinning: true, side: THREE.DoubleSide, 
 const matiereVoile = () => matiere({vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: {uAlpha: {value: 0}},
   vertexShader: "varying vec3 vC, vN; varying float vLoin; void main() { vC = color; vN = mat3(modelMatrix) * normal; vec4 q = modelViewMatrix * vec4(position, 1.); vLoin = -q.z; gl_Position = projectionMatrix * q; }",
   fragmentShader: `${LUMIERE} uniform float uAlpha; varying vec3 vC, vN; varying float vLoin; void main() { vec3 n = normalize(vN); float l = floor((.6 + .4 * (dot(n, SOLEIL) * .5 + .5) + .04 * n.y) * 7. + .5) / 7.; gl_FragColor = vec4(etalonner(mix(vC * l, BRUME, smoothstep(B0, B1, vLoin) * .94)), uAlpha); }`});
-const matieresFantome = () => [false, true].map(corps => matiere({vertexColors: true, skinning: corps, transparent: true, depthWrite: false,
-  vertexShader: `${corps ? OS(false) : ""} varying vec3 vC; void main() { vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(${corps ? "(osDe(skinIndex, skinWeight) * vec4(position, 1.)).xyz" : "position"}, 1.); }`,
-  fragmentShader: `${LUMIERE} varying vec3 vC; void main() { gl_FragColor = vec4(etalonner(mix(vC, vec3(.88, .94, 1.), .7)), .42); }`}));
 /* chaque matière n'est fabriquée qu'une fois */
 const FAITES = new Map(), une = (cle, faire) => { if (!FAITES.has(cle)) FAITES.set(cle, faire()); return FAITES.get(cle); };
 const rigide = () => une("piece", () => matiereCorps("piece"));
@@ -90,7 +86,7 @@ function coutures(o) {
   const deux = deuxPoids(r.attributes.skinWeight) && deuxPoids(r.attributes.aSkW2);
   accrocher(o, "couture", r, une("couture" + deux, () => matiereCouture(deux)));
 }
-/* un dessin de plus sur la même pièce, qui suit ses mouvements ; userData.trait : jamais copié sur le fantôme */
+/* un dessin de plus sur la même pièce, qui suit ses mouvements */
 function accrocher(o, nom, g, m, ordre = o.renderOrder) {
   const c = o.isSkinnedMesh ? new THREE.SkinnedMesh(g, m) : new THREE.Mesh(g, m); if (o.isSkinnedMesh) { c.bind(o.skeleton, o.bindMatrix); c.bindMode = o.bindMode; }
   c.userData.trait = true; c.name = nom; c.frustumCulled = false; c.renderOrder = ordre; o.add(c); return c;

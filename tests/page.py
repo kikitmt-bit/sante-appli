@@ -107,7 +107,7 @@ def faux_ami():
     try:
         with ouvrir(f"leger=1&faux_ami=1&salle={port}") as (p, s):
             q = p.context.browser.new_context(viewport={'width': 1280, 'height': 720}).new_page(); q.set_default_timeout(60000); q.add_init_script(AVANT); q.goto(p.url.split("?")[0] + f"?leger=1&faux_trainer=170&salle={port}")
-            q.wait_for_function("CHANTIER.pret && COUREUR.etat === 'pret'")
+            q.wait_for_function("typeof COUREUR !== 'undefined' && CHANTIER.pret && COUREUR.etat === 'pret'")
             for x in (p, q):
                 x.evaluate("()=>{MB.ecran='duo';entrerSalon();ouvrirMenu()}"); x.wait_for_function("AMI.L.etat === 'là'", timeout=15000)
             q.evaluate("AMI.L.dire({nom:'Kiki'})"); q.wait_for_function("etatSalon().ok", timeout=20000); q.evaluate("AMI.L.partir()"); q.wait_for_function("S.mode && !S.pause", timeout=12000)
@@ -120,7 +120,7 @@ def faux_ami():
 
 
 def fantome():
-    """ton record en transparence, un tour battu, puis la sortie envoyée avec le nouveau record"""
+    """ton record, un cycliste tout en blanc sur la route, un tour battu, puis la sortie envoyée avec le nouveau record"""
     pts = [x for k in range(0, 2601) for x in (round(k / 10, 1), round(k / 2600 * 1660, 1))]
     cle = "riviere_velo_velo-col_1660m_1p3y3en"
     avant = f"if(!localStorage.getItem('{cle}_record')){{localStorage.setItem('{cle}_record','260');localStorage.setItem('{cle}_fantome',{json.dumps(json.dumps({'t': 260, 'pts': pts}))})}}"

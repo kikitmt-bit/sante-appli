@@ -131,7 +131,7 @@ function ouvrirMenu() {
   const enc = lireLS(ENCOURS, null), reprise = enc && aDuContenu(enc) && enc.capteur && Date.now() - enc.maj < 43200000 ? enc : null, attend = (lireLS(ATTENTE, []) || []).length, el = $("menu");
   if (enc && !reprise) ecrireLS(ENCOURS, null);   // trop vieille, ou faite sans vélo : rien à récupérer
   MB.reprise = reprise;
-  if (AMI.route) { AMI.route = false; cacherAmi(); AMI.L.dire({roule: false, pret: pretMoi()}); }   // la sortie est finie : retour au salon, l'ami le sait
+  if (AMI.route) { AMI.route = false; cacherSecond(AMI); AMI.L.dire({roule: false, pret: pretMoi()}); }   // la sortie est finie : retour au salon, l'ami le sait
   el.innerHTML = `<div id="mbPlanche" class="${MB.ecran}">${MB.ecran === "duo" ? "" : accueilBulle(reprise, attend)}</div><div class="m-voile" id="mVoile" hidden><div class="m-feuille" id="mFeuille"></div></div>`;
   el.hidden = false; cadrerBulle(); quandMonde(() => setTimeout(majPhotoBulle, 600));
   if (MB.ecran === "duo") { MB.salon = ""; entrerSalon(); majSalon(); return; }

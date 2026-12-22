@@ -61,7 +61,7 @@ function avancer(now, dt) {   // une image de course : la vitesse du vélo, puis
   const pas = S.v2 * dt; S.s += pas; S.dist += pas; S.vd = S.v2;
   if (S.lance) filmNoter();
 }
-function poserImage(dt) { animerVelo(dt, S); vitesseMaj(dt); cadrer(dt, S); if (FILM.actif) filmCadrer(); else animerFantome(); }
+function poserImage(dt) { animerVelo(dt, S); vitesseMaj(dt); cadrer(dt, S); if (FILM.actif) filmCadrer(); else animerFantome(dt); }
 /* (22/12) sur l'écran du vélo, l'image se fait juste APRÈS l'appel de l'écran, pas pendant : elle est alors livrée à l'appel d'entre-deux, toujours au même
    moment et avec les chiffres. Faite pendant l'appel, elle était prête pile à l'instant où l'écran la prend, tantôt avant, tantôt après : 5 à 12 % des
    images montrées en retard, 1 à 2 % ainsi (mesuré sur le vélo, seul et à deux). horsAppel = false : tout pendant l'appel (les essais image par image). */

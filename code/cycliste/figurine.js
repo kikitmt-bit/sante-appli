@@ -69,9 +69,8 @@ async function fabriquerCoureur() {   // au chargement, puis à chaque choix gar
   scene.add(g);
   if (COUREUR.e) jeterCoureur(COUREUR.e);
   COUREUR.e = e; COUREUR.g = g; COUREUR.etat = "pret";
-  if (FANTOME_C.g) { scene.remove(FANTOME_C.g); FANTOME_C.g = null; }
-  prechaufferCoureur();
-  veloEnUn(e, () => COUREUR.e === e);   // (matieres.js) après la copie du fantôme
+  prechauffer(g); veloEnUn(e, () => COUREUR.e === e);
+  habillerFantome();   // sa peau, ses cheveux et son vélo sont les tiens
   return e;
 }
 function jeterCoureur(e) { e.groupe.traverse(o => { if (o.isMesh && o.geometry && (o === e.figurine || o === e.figurineLoin)) o.geometry.dispose(); }); }
@@ -127,8 +126,8 @@ function coureurSuitTes(dt, S, e, v, pente) {
   }
   if (C.feteVue === undefined) C.feteVue = S.fete || null;
   if (S.fete && S.fete !== C.feteVue) { C.feteVue = S.fete; if (e.roule) r.fete = S.fete.record ? "record" : "tour"; }
-  const G = AMI.route ? AMI.g : FANTOME_C.g, t = (C.horloge = (C.horloge || 0) + dt);
-  if (G && G.visible && COUREUR.g) {
+  const autre = AMI.route ? AMI : FANTOME_C, G = autre.g, t = (C.horloge = (C.horloge || 0) + dt);
+  if (G && autre.vu && COUREUR.g) {
     const ry = COUREUR.g.rotation.y, dx = G.position.x - COUREUR.g.position.x, dz = G.position.z - COUREUR.g.position.z;
     const av = dx * Math.sin(ry) + dz * Math.cos(ry), lat = dx * Math.cos(ry) - dz * Math.sin(ry), prec = C.avPrec; C.avPrec = av;
     if (prec != null && Math.abs(lat) < 5) {
@@ -152,37 +151,11 @@ function tacheCoureur(g, support = TACHE_C) {
   t.position.set(g.position.x, g.position.y + .02, g.position.z); t.rotation.order = "YZX"; t.rotation.set(g.rotation.x, g.rotation.y, 0);
   t.scale.set(.55, 1, 1.9); t.updateMatrixWorld();
 }
-/* le fantôme : une copie du cycliste et de son vélo (mêmes os, même pose à chaque image), en transparence, 1,8 m à ta droite */
-const FANTOME_C = {g: null, src: [], dst: [], e: null};
-function construireFantome() {
-  const F = FANTOME_C, [piece, corps] = une("fantome", matieresFantome), A = [], B = [];
-  F.g = THREE.SkeletonUtils.clone(COUREUR.g); F.g.name = "fantome-coureur"; F.e = COUREUR.e; F.src = []; F.dst = [];
-  COUREUR.g.traverse(o => A.push(o)); F.g.traverse(o => { B.push(o); if (o.isMesh) { o.material = o.isSkinnedMesh ? corps : piece; o.frustumCulled = false; } });
-  A.forEach((a, i) => { if (a.userData.trait) B[i].visible = false; else if (i) { F.src.push(a); F.dst.push(B[i]); } });   // ni traits ni coutures
-  scene.add(F.g);
+/* un cycliste neuf dessiné une fois dans une image de 4 × 4 points : tout part à la carte graphique d'avance, rien n'accroche en roulant */
+function prechauffer(g) {
+  const etat = [], cible = new THREE.WebGLRenderTarget(4, 4), enfants = scene.children;
+  g.traverse(o => { etat.push([o, o.visible]); o.visible = true; });
+  try { scene.children = [g]; g.updateMatrixWorld(true); renderer.setRenderTarget(cible); renderer.render(scene, camera); } catch (e) { console.warn(e); }
+  finally { scene.children = enfants; renderer.setRenderTarget(null); cible.dispose(); for (const [o, v] of etat) o.visible = v; }
 }
-/* le cycliste et son fantôme dessinés une fois dans une image de 4 × 4 points : tout part à la carte graphique au chargement, rien n'accroche au passage de la ligne */
-function prechaufferCoureur() {
-  if (!COUREUR.g) return; try { construireFantome(); } catch (e) { console.warn(e); return; }
-  const F = FANTOME_C, etat = [], cible = new THREE.WebGLRenderTarget(4, 4), enfants = scene.children;
-  for (const g of [COUREUR.g, F.g]) g.traverse(o => { etat.push([o, o.visible]); o.visible = !(g === F.g && !o.visible); });
-  try { scene.children = [COUREUR.g, F.g]; for (const g of scene.children) g.updateMatrixWorld(true); renderer.setRenderTarget(cible); renderer.render(scene, camera); } catch (e) { console.warn(e); }
-  finally { scene.children = enfants; renderer.setRenderTarget(null); cible.dispose(); for (const [o, v] of etat) o.visible = v; F.g.visible = false; }
-}
-function poserFantome(sG) {   // sG : où il est (m du tour), null = pas de fantôme ; il roule à ta gauche, sur la route
-  const F = FANTOME_C;
-  if (F.e !== COUREUR.e && F.g) { scene.remove(F.g); F.g = null; }   // le vestiaire a refait le cycliste : la copie aussi
-  if (sG === null || COUREUR.etat !== "pret") { if (F.g) F.g.visible = false; return; }
-  if (!F.g) construireFantome();
-  for (let i = 0; i < F.src.length; i++) { const a = F.src[i], b = F.dst[i]; b.visible = a.visible; b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale); }
-  const p = pose(sG, trajectoire(sG) - 1.3), dF = Math.hypot(camera.position.x - p.x, camera.position.y - p.y, camera.position.z - p.z);
-  // au-delà de 12 m, ni chaîne, ni dérailleurs, ni rayons (le voile) ; au-delà de 30 m, la figurine allégée
-  if (dF > 12) for (const b of F.dst) { if (!b.isMesh) continue; const tg = b.userData.tag;
-    if (b.name === "chaine" || tg === "detail" || tg === "chape" || tg === "chapeAv" || tg === "rayons") b.visible = false; else if (b.userData.voile) b.visible = true;
-    else if (b.name === "figurine") b.visible = dF <= 30; else if (b.name === "figurine_loin") b.visible = dF > 30; }
-  F.g.visible = true; F.g.rotation.order = "YZX"; F.g.position.set(p.x, p.y, p.z);
-  F.g.rotation.set(-Math.atan(PISTE.PENTE[idx(sG)]), Math.PI - at(sG).h, clamp(PISTE.COURB[idx(sG + 3)] * 22, -.3, .3));
-  F.g.updateMatrixWorld(true);
-}
-function cacherFantome() { if (FANTOME_C.g) FANTOME_C.g.visible = false; }
 chargerCoureur();

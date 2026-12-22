@@ -7,8 +7,8 @@
 const FAUX_AMI = PARAMS.has("faux_ami");
 const AMI_LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname) && /^\d+$/.test(PARAMS.get("salle") || "") ? "//localhost:" + PARAMS.get("salle") + "/?qui=" + encodeURIComponent(PARAMS.get("qui") || (FAUX_AMI ? "essai" : "kiki")) : null;
 const SALLE_API = "/api/salle" + (FAUX_AMI ? "?faux_ami=1" : "");
-const AMI = {L: null, ouverte: !!lireLS("bulle_salle", false), attend: null, salon: false, route: false, vu: false, ecart: 0, statut: "attente", e: null, g: null, tenue: undefined, photo: null,
-  tache: {m: null}, T: null, E: DUO.Emetteur(), lat: 0, incl: 0, geste: {n: 0, nom: ""}, gesteVu: null, gen: 0};
+const AMI = Object.assign(SECOND(), {L: null, ouverte: !!lireLS("bulle_salle", false), attend: null, salon: false, route: false, ecart: 0, statut: "attente", tenue: undefined, photo: null,
+  T: null, E: DUO.Emetteur(), geste: {n: 0, nom: ""}, gesteVu: null});
 try { AMI.salon = sessionStorage.getItem("bulle_duo") === "1"; } catch (e) {}   // la page a été rechargée : on revient dans le salon
 const nomMoi = () => FAUX_AMI ? "Ami d'essai" : lireReglage("bulle_nom", "") || (D.dresseur || {}).nom || "";
 const nomAmi = () => AMI.L && AMI.L.autre && AMI.L.autre.nom || AMI.nom || "Ton ami";
@@ -32,7 +32,7 @@ function entrerSalon() {
     recu: m => AMI.T && AMI.T.recevoir(m, performance.now()), arrive: () => AMI.L.tenue(FAUX_AMI ? null : lireReglage(CLE_TENUE_BULLE, null)), tenue: t => habillerAmi(t)});
   AMI.L.entrer({nom: nomMoi(), circuit: COL.id, pret: pretMoi(), roule: false});
 }
-function quitterSalon() { AMI.salon = AMI.route = false; try { sessionStorage.removeItem("bulle_duo"); } catch (e) {} if (AMI.L) AMI.L.sortir(); cacherAmi(); }
+function quitterSalon() { AMI.salon = AMI.route = false; try { sessionStorage.removeItem("bulle_duo"); } catch (e) {} if (AMI.L) AMI.L.sortir(); cacherSecond(AMI); }
 /* prêt = le circuit et le coureur sont construits, et aucune sortie interrompue n'attend (partir l'effacerait) */
 const pretMoi = () => MB.reprise ? 0 : CHANTIER.pret && (COUREUR.etat === "pret" || COUREUR.etat === "echec") ? 100 : Math.min(90, Math.floor(CHANTIER.part * 9) * 10);
 function suivrePret() { if (!AMI.salon || !AMI.L || S.mode) return; const p = pretMoi(); if (p !== AMI.L.fiche.pret) { AMI.L.dire({pret: p}); majSalon(); } }
@@ -49,13 +49,10 @@ async function habillerAmi(tenue) {
   const gen = ++AMI.gen; await new Promise(r => quandMonde(r));
   for (let i = 0; i < 100 && COUREUR.etat !== "pret"; i++) await new Promise(r => setTimeout(r, 300));
   if (gen !== AMI.gen || COUREUR.etat !== "pret") return;
-  const faire = async f => { const e = await Coureur.equipage({velo: VeloPop.fabriquer(f.velo)}); Figurine.habiller(e, f.corps); eclairerCoureur(e); return e; };
-  let e; try { e = await faire(tenue ? tenueBulle(tenue, true) : equipementPuys(!lireReglage(CLE_TENUE_BULLE, null))); } catch (err) { console.warn("tenue de l'ami :", err); e = await faire(tenueBulle(null, true)); }
+  let e; try { e = await fabriquerCycliste(tenue ? tenueBulle(tenue, true) : equipementPuys(!lireReglage(CLE_TENUE_BULLE, null))); } catch (err) { console.warn("tenue de l'ami :", err); e = await fabriquerCycliste(tenueBulle(null, true)); }
   if (gen !== AMI.gen) return jeterCoureur(e);
   if (!S.mode) { try { AMI.photo = photoDe(e); } catch (err) { console.warn("photo de l'ami :", err); } }
-  if (AMI.e) { AMI.g.remove(AMI.e.groupe); jeterCoureur(AMI.e); }
-  if (!AMI.g) { AMI.g = new THREE.Group(); AMI.g.name = "ami"; AMI.g.rotation.order = "YZX"; AMI.g.visible = false; scene.add(AMI.g); }
-  e.gestesAuto = false; AMI.g.add(e.groupe); AMI.e = e; AMI.detail = -1; veloEnUn(e, () => AMI.e === e);
+  e.gestesAuto = false; monterSecond(AMI, "ami", e);
   majSalon();
 }
 
@@ -74,10 +71,8 @@ function departAmi(m) {
 function rejoindreAmi() { prendreRoute(); AMI.rejoindre = performance.now() + 4000; AMI.L.dire({roule: true}); }
 
 /* ---- sur la route, à chaque image (appelé après la pose de mon coureur) ---- */
-function cacherAmi() { AMI.vu = false; if (AMI.g) AMI.g.visible = false; if (AMI.tache.m) AMI.tache.m.visible = false; }
-const _ami = {d: new THREE.Vector3()};
 function amiSurRoute(dt) {
-  if (!AMI.route || !S.mode || FILM.actif || MENU.ouvert) return cacherAmi();
+  if (!AMI.route || !S.mode || FILM.actif || MENU.ouvert) return cacherSecond(AMI);
   const now = performance.now(), P = COUREUR.pose, E = COUREUR.e;
   if (P && E) {   // ce que je fais
     if (E.geste && E.geste !== AMI.gesteVu) AMI.geste = {n: AMI.geste.n + 1, nom: E.geste.nom}; AMI.gesteVu = E.geste;
@@ -85,26 +80,10 @@ function amiSurRoute(dt) {
     if (m) AMI.L.etatDe(m);
   }
   const r = AMI.T.lire(now, dt); AMI.statut = r.statut;
-  if (r.statut === "attente" || r.statut === "parti" || AMI.L.autre && !AMI.L.autre.roule) return cacherAmi();
+  if (r.statut === "attente" || r.statut === "parti" || AMI.L.autre && !AMI.L.autre.roule) return cacherSecond(AMI);
   if (AMI.rejoindre) { if (now < AMI.rejoindre && !S.lance) { S.s = (r.s + clamp(r.v * 5, 4, 40)) % LONG; M.y = CAM.y = null; } AMI.rejoindre = 0; }
-  AMI.sA = r.s; AMI.vu = true;
-  const d = ecart(r.s, S.s); AMI.ecart = d;
-  // jamais l'un dans l'autre : quand on est proches, il se tient à ma gauche (chacun voit l'autre à sa gauche). On roule à droite : la piste n'est qu'une bande de 2 m, mais la chaussée continue d'au moins 2,4 m à sa gauche (contrôlé tous les 3 m sur « Le petit col »)
-  const pres = clamp((12 - Math.abs(d)) / 6, 0, 1), libre = Math.min(r.lat, M.d - 1.2);
-  AMI.lat += (clamp(lerp(r.lat, libre, pres), -2.4, .5) - AMI.lat) * clamp(dt * 3, 0, 1);
-  const p = pose(r.s, AMI.lat), g = AMI.g; if (!g || !AMI.e) return;
-  let y = p.y; const h = hauteur(p.x, p.z); if (Math.abs(h - y) < .45) y = h;
-  const pente = PISTE.PENTE[idx(r.s)] || 0, v = r.arret ? 0 : Math.max(0, r.v);
-  AMI.incl += ((v > .25 ? clamp(Math.atan(v * v * (PISTE.COURB[idx(r.s + 3)] || 0) / 9.8) * 1.5, -.42, .42) : 0) - AMI.incl) * clamp(dt * 4, 0, 1);
-  g.position.set(p.x, y, p.z); g.rotation.set(-Math.atan(pente), Math.PI - p.h, 0);
-  // derrière la caméra ou perdu dans la brume : ni pose ni dessin (un cycliste complet coûte ~3 ms sur le vélo)
-  const loin = _ami.d.copy(g.position).sub(camera.position).length(), devant = _ami.d.dot(camera.getWorldDirection(new THREE.Vector3())) > -1.5;
-  g.visible = devant && loin < 240; if (!g.visible) { if (AMI.tache.m) AMI.tache.m.visible = false; return; }
-  const det = loin > 30 ? 2 : loin > 12 ? 1 : 0; if (det !== AMI.detail) AMI.e.detail(AMI.detail = det);
-  if (r.gesteAJouer) { AMI.e.salutCote = M.d > AMI.lat ? "r" : "l"; AMI.e.jouer(r.gesteAJouer); }
-  AMI.e.poser(dt, {cadence: r.libre ? 0 : r.cadence, vitesse: v, pente, effort: r.effort, danse: r.danse, sprint: r.sprint, virage: -AMI.incl, braquet: clamp(Math.round(v * 1.1), 1, 15), nBraquets: 15});
-  g.updateMatrixWorld(true);
-  tacheCoureur(g, AMI.tache);
+  AMI.sA = r.s; AMI.ecart = ecart(r.s, S.s);
+  roulerSecond(AMI, Object.assign({}, r, {geste: r.gesteAJouer}), dt);
 }
 /* la ligne au-dessus du profil (planche.js) */
 function texteEcartAmi() {

@@ -59,7 +59,7 @@ function filmJouer(ensuite) {
   if (!plans.length) { ensuite(); return; }
   const F = FILM;
   F.avant = {s: S.s, v: S.v2, v1: S.v1, v2: S.v2, vL: S.vL, vd: S.vd, M: Object.assign({}, M), fov: camera.fov};
-  Object.assign(F, {plans, ensuite, actif: true, phase: "plan"}); cacherFantome();
+  Object.assign(F, {plans, ensuite, actif: true, phase: "plan"}); cacherSecond(FANTOME_C);
   const el = filmEcran(); el.hidden = false; el.querySelector(".fin").classList.remove("vu"); document.body.classList.add("film");
   requestAnimationFrame(() => el.classList.add("on")); filmPlan(0);
 }

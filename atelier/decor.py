@@ -7,6 +7,7 @@
 L'ancienne page s'ouvre dans un Chrome sans fenêtre, au hasard toujours pareil ; ses formes, ses images et sa route sont relues dans la carte
 graphique, puis rangées. Une forme est reconnue à son nom et aux réglages de sa matière."""
 import base64, gzip, io, json, math, struct, sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -132,8 +133,10 @@ G=np.round((q['G'].astype(float)+3)/.004); assert G.min()>=0 and G.max()<65536
 tete=json.dumps({'mailles':mailles,'panneaux':pan,'montagnes':mont,'palette':np.round(np.asarray(r['pal'],float),6).tolist(),'relief':T(G.astype('<u2').ravel())},separators=(',',':')).encode()
 deb=(4+len(tete)+7)//8*8; tout=struct.pack('<I',len(tete))+tete; tout+=b'\0'*(deb-len(tout))+bytes(blob)
 z=gzip.compress(tout,9,mtime=0); (S/'monde.gz').write_bytes(z); print('monde.gz',len(z),'brut',len(tout))
-for nom in('chemins','grain','feuilles','touffes','nuages','ciel'):
+def image(nom):
     v=r['imgs'][nom]; a=np.frombuffer(bytes(v['data']),'u1').reshape(v['h'],v['w'],-1)
     if a.shape[2]==2: a=np.dstack([a,np.zeros(a.shape[:2],'u1')])
     if nom in('ciel','feuilles'): a=a[...,:3]
-    b=io.BytesIO(); Image.fromarray(a.copy()).save(b,'WEBP',lossless=True,quality=100,method=6 if a.size<5e6 else 4,exact=True); (S/(nom+'.webp')).write_bytes(b.getvalue()); print(nom,len(b.getvalue()))
+    b=io.BytesIO(); Image.fromarray(a.copy()).save(b,'WEBP',lossless=True,quality=100,method=6 if a.size<5e6 else 4,exact=True); (S/(nom+'.webp')).write_bytes(b.getvalue()); return nom,len(b.getvalue())
+with ThreadPoolExecutor(3) as T3:   # trois images à la fois : la plus grosse prend 40 s à elle seule
+    for q in T3.map(image,('chemins','nuages','feuilles','touffes','ciel','grain')): print(*q)

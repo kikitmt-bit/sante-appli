@@ -19,7 +19,7 @@ Cette branche (`bulle-b-jeu`) n'a pas d'histoire commune avec `main` : elle ne p
 | Dossier | Rôle |
 |---|---|
 | `code/monde` | l'image, la route, les matières, le ciel, la lecture du décor |
-| `code/cycliste` | le vélo sur la route, la caméra, le vestiaire, les matières du cycliste |
+| `code/cycliste` | le vélo sur la route, la caméra, le vestiaire, les matières du cycliste ; `second.js` : l'autre cycliste (le fantôme ou l'ami), le même code pour les deux |
 | `code/course` | départ, tours, records, fantôme, séance, film de fin, rouler à deux, l'écran de course |
 | `code/appareils` | le vélo (câble, Bluetooth, Tacx), la résistance et les 16 rapports, le ventilateur, le cœur, le rapport de sortie, les faux appareils |
 | `code/ecrans` | menu, options, salon, signaler, plein écran, veille |
@@ -43,6 +43,8 @@ réécrit `niveau/` (contrôlé le 22/12 : le même décor revient au point prè
 - Ses goûts : net, sobre, rien qui clignote, pas de décoration inutile, jamais d'objet grossier, bruitages sans musique ; une pente douce se dit par un dégradé,
   jamais par une tache ; ombres d'arbres douces ; pas d'ombre dessinée du cycliste. Montrer chaque changement d'image par une page avant / après à trait déplaçable,
   et un croquis avant un nouvel écran. **Mettre en ligne seulement avec son accord.**
+- **Le fantôme** = un vrai cycliste sur la vraie route, tout en blanc, avec les habits du jeu (`tenueFantome`, Kiki, 22/12) : jamais transparent, jamais dans l'herbe. À la ligne il revient à ta hauteur en roulant.
+- **L'herbe est réunie en plages**, étalée loin de la route, jamais en bande le long du goudron (Kiki, 22/12) : `plage` et `sorteDe` de `col20.js`, dans l'atelier.
 - L'écran du vélo : demander « vélo libre ? » avant d'y ouvrir quoi que ce soit, tout refermer ensuite.
 
 ## Ce qui reste commun avec les autres jeux (dans `main`)

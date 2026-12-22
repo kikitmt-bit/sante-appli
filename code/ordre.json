@@ -1,5 +1,5 @@
 ["monde/outils", "monde/route", "monde/image", "monde/matieres", "monde/ciel", "monde/blocs",
- "cycliste/matieres", "cycliste/velo", "cycliste/camera", "cycliste/figurine",
+ "cycliste/matieres", "cycliste/velo", "cycliste/camera", "cycliste/figurine", "cycliste/second",
  "course/records", "course/son", "course/jeu",
  "appareils/montre", "appareils/bluetooth", "appareils/tacx", "appareils/jambes", "appareils/journal", "appareils/faux_velo", "appareils/cable",
  "course/seance", "monde/monde", "ecrans/ecran", "course/duo", "course/ami", "ecrans/menu", "ecrans/options", "ecrans/salon",
