@@ -2,13 +2,14 @@
   "v": 1,
   "note": "L'accueil du Menu perso du vélo : ses rangées, ses tuiles (nom, couleur, icône, taille) et les réglages derrière le ⚙. Le vélo relit ce fichier sur la branche main (Disposition.java) : le changer ici suffit, rien à réinstaller. Actions : page (seulement https://pathetico.pages.dev/), pathetico, nba, redzone, video (paquet), pc, applis, anciennes, origine. Icônes : velo, carte, basket, football, youtube, twitch, film, tele, pc.",
   "rangees": [
-    {"titre": "Vélo", "haut": 112, "tuiles": ["bulle", "pathetico"]},
+    {"titre": "Vélo", "haut": 112, "tuiles": ["bulle", "bulle-b", "pathetico"]},
     {"titre": "NBA et NFL", "haut": 74, "tuiles": ["nba", "redzone"]},
     {"titre": "Multimédia", "haut": 74, "tuiles": ["youtube", "twitch", "stremio", "kodi"]}
   ],
   "reglages": ["pc", "echappee", "test", "applis", "anciennes", "origine"],
   "tuiles": {
     "bulle": {"nom": "Bulle", "couleur": "#0f6e56", "icone": "velo", "poids": 1.7, "texte": 28, "action": "page", "adresse": "https://pathetico.pages.dev/monde/?machine=velo&cable=1"},
+    "bulle-b": {"nom": "Bulle B", "couleur": "#8a5a12", "icone": "velo", "poids": 1.3, "texte": 24, "action": "page", "adresse": "https://pathetico.pages.dev/bulle-b/?machine=velo&cable=1"},
     "pathetico": {"nom": "Pathetico", "couleur": "#244c70", "texte": 20, "icone": "carte", "action": "pathetico"},
     "nba": {"nom": "NBA", "couleur": "#1d428a", "texte": 20, "icone": "basket", "poids": 1.2, "action": "nba"},
     "redzone": {"nom": "Red Zone", "couleur": "#9a2a2a", "texte": 20, "icone": "football", "action": "redzone"},
