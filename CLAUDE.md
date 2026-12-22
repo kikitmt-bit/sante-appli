@@ -11,6 +11,8 @@ Cette branche (`bulle-b-jeu`) n'a pas d'histoire commune avec `main` : elle ne p
 - `python tests/page.py [bluetooth cable tacx duo faux_ami fantome] [--images dossier]` : le jeu entier dans Chrome sans fenêtre, avec de faux appareils (~85 s).
 - `node tests/cable.cjs`, `coeur_vent.cjs`, `resistance.cjs`, `tacx.cjs`, `salle.mjs` : les règles seules, sans image.
 - `outils/essai.py` : ouvrir le jeu dans un script ; `outils/salle_locale.mjs 8791 --ami` puis `?salle=8791` : rouler à deux sur ce PC.
+- `python outils/velo/tour.py --libre nom=dossier [nom=dossier …] [--sec 40]` : la mesure sur l'écran du vélo (par ADB), deux cyclistes, câble et ventilateur coupés ; il referme tout.
+  Seulement quand Kiki vient de dire que le vélo est libre.
 - Adresse : `?leger=1` (réglages de l'écran du vélo), `?diag=1` (mesures : `__diag`), `?s=600` (partir du mètre 600), `?faux_trainer=200`, `?faux_cable=1`, `?faux_ami=1`.
 
 ## Ce qu'il y a dedans
@@ -48,6 +50,6 @@ Le petit serveur (`riviere/cloudflare/functions/api` : le joueur, les séances, 
 la publication (`.github/workflows/pathetico.yml`, adresse `/bulle-b/`) et le programme posé sur l'écran du vélo (`velo-ecran/`). L'histoire des appareils : `riviere/CAPTEUR.md`
 et `riviere/VELO-PLAN.md` de `main`. Three.js r128 est lu sur internet (cdnjs, sinon jsdelivr).
 
-**Mettre en ligne** : envoyer cette branche, puis `gh workflow run pathetico.yml --ref main` (~2 min). En cas d'ennui, l'ancienne Bulle B est toujours dans la branche `bulle-b`.
+**Mettre en ligne** : envoyer cette branche, puis `gh workflow run pathetico.yml --ref main` (~2 min). Une fois envoyée, elle part aussi en ligne dès qu'un autre jeu est publié : ne jamais l'envoyer sans l'accord de Kiki. En cas d'ennui, l'ancienne Bulle B est toujours dans la branche `bulle-b`.
 
 La suite : `PLAN.md`.

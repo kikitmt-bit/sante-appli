@@ -62,11 +62,19 @@ function avancer(now, dt) {   // une image de course : la vitesse du vélo, puis
   if (S.lance) filmNoter();
 }
 function poserImage(dt) { animerVelo(dt, S); vitesseMaj(dt); cadrer(dt, S); if (FILM.actif) filmCadrer(); else animerFantome(); }
+/* (22/12) sur l'écran du vélo, l'image se fait juste APRÈS l'appel de l'écran, pas pendant : elle est alors livrée à l'appel d'entre-deux, toujours au même
+   moment et avec les chiffres. Faite pendant l'appel, elle était prête pile à l'instant où l'écran la prend, tantôt avant, tantôt après : 5 à 12 % des
+   images montrées en retard, 1 à 2 % ainsi (mesuré sur le vélo, seul et à deux). horsAppel = false : tout pendant l'appel (les essais image par image). */
+let horsAppel = LEGER, aFaire = null; const APRES = new MessageChannel();
+APRES.port1.onmessage = () => { const t = aFaire; aFaire = null; if (t !== null) uneImage(t); };
 function boucle(now) {
   requestAnimationFrame(boucle); if (DIAG) diagRaf();
   if (MENU.ouvert && !FILM.actif) { mesurerImagesDepart(now); dernier = now; RENDU_TOT.pret = false; return; }
   if (veilleMaj(now)) { dernier = now; RENDU_TOT.pret = false; return; }
   if (now - dernier < 1000 / (DIAG && DIAG.ips || IMAGES_MAX) - 1.2) { entreDeux(now); return; }
+  if (horsAppel) { if (aFaire === null) APRES.port2.postMessage(0); aFaire = now; } else uneImage(now);
+}
+function uneImage(now) {
   const debutImage = performance.now(); if (DIAG) diagDebut();
   if (RENDU_TOT.pret && !FILM.actif) { dessiner(); RENDU_TOT.fait = true; if (DIAG) diagPart("dessin"); }
   const ecoule = (now - dernier) / 1000, vraiDt = clamp(ecoule, 0, 1), dt = Math.min(vraiDt, .05);

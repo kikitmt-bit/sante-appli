@@ -73,7 +73,7 @@ def ouvrir(adresse="", dossier=None, taille=(1920, 1080), reponses=None, avant="
 
 
 PAS = """async () => {
-  let suite = null, t = performance.now(); window.requestAnimationFrame = f => { suite = f; return 1; }; regler = () => {}; await new Promise(r => setTimeout(r, 200));
+  let suite = null, t = performance.now(); window.requestAnimationFrame = f => { suite = f; return 1; }; regler = () => {}; if (typeof horsAppel !== "undefined") horsAppel = false; await new Promise(r => setTimeout(r, 200));
   const image = () => { const f = suite; suite = null; t += 34; (f || boucle)(t); };
   __diag.course(0, 1e9, 0); image(); DIAG.course.v = 6; for (let k = 0; k < 150; k++) { S.s = 100; image(); }
   const gl = renderer.getContext(), W = renderer.domElement.width, H = renderer.domElement.height;
