@@ -3,6 +3,7 @@ carte graphique par bout de 50 m, plusieurs versions l'une après l'autre.
     python velo-ecran/tour.py --libre nom=dossier [nom=dossier …]      (dossier = une page déjà fabriquée, avec index.html)
     nom=dossier?sol_net=0        un réglage en plus pour cette version-là
     --sec 40                     seulement le début du tour (~500 m) : assez pour comparer ce que coûte un effet
+Toujours deux cyclistes à l'écran (Kiki, 22/12 : c'est souvent le cas en vrai, le décor se règle avec eux) ; --seul : un seul, pour comparer.
 Jamais toucher l'écran pour le plein écran (22/12 : le toucher ouvrait le vestiaire, dont l'image 3D tournait pendant toute la mesure : essai à jeter) ;
 SEUL refuse de mesurer si autre chose que la course est affiché.
 --libre = Kiki vient de dire que le vélo est libre (obligatoire). Câble et ventilateur coupés, rien d'envoyé ; à la fin, onglets fermés et Menu perso.
@@ -46,6 +47,10 @@ SEUL = """(() => { const m = [[960, 540], [240, 135], [480, 270], [720, 405]].ma
   const e = renderer.domElement; return e.width === 1920 && e.height === 1080 ? "" : "finesse " + e.width + " × " + e.height; })()"""
 
 
+# le vrai deuxième cycliste du jeu (celui de « Rouler à deux »), 3 m devant, sans réseau : il pédale à notre vitesse
+DEUX = """(async () => { AMI.L = {autre: {roule: true, nom: "essai"}, etatDe() {}, dire() {}, sortir() {}}; await habillerAmi(null); AMI.E = {faut: () => null};
+  AMI.T = {recevoir() {}, lire: () => ({statut: "suit", s: S.s + 3, lat: 0, v: S.v, cadence: 80, libre: false, effort: .5, danse: false, sprint: false, arret: false})}; AMI.route = true;
+  await new Promise(r => setTimeout(r, 1500)); return !!(AMI.g && AMI.g.visible); })()"""
 EN_PLUS = {}   # par version : les réglages ajoutés à l'adresse
 
 
@@ -104,6 +109,8 @@ def ouvrir(nom):
             if evaluer("typeof CHANTIER !== 'undefined' && CHANTIER.pret && COUREUR.etat === 'pret' && NIVEAU.id === 'velo-col'"):
                 charge = time.time() - t; evaluer("document.documentElement.requestFullscreen({navigationUI: 'hide'})", geste=True); time.sleep(2)
                 evaluer("__diag.course(0, LONG * 2, 12.5); 1"); time.sleep(4); quoi = evaluer(SEUL)
+                if not quoi and "--seul" not in sys.argv and not evaluer(DEUX, 60):
+                    quoi = "le deuxième cycliste n'est pas là"
                 if quoi:
                     raise RuntimeError(f"{nom} : mesure refusée, {quoi}")
                 return charge

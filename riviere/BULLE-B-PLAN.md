@@ -23,7 +23,7 @@ c'est une raison de repartir et un moment fort à l'arrivée (chantiers 4 et 5).
 ## Les chantiers, dans l'ordre conseillé
 | N | Chantier | Sujet | Taille | État |
 |---|---|---|---|---|
-| 1 | Le vrai essai sur ton vélo | jouabilité | court | a) fait le 22/12, à publier avec son accord ; b) sa prochaine sortie |
+| 1 | Le vrai essai sur ton vélo | jouabilité | court | a) fait et mis en ligne le 22/12 (/bulle-b/) ; b) sa prochaine sortie |
 | 2 | Un seul coup de crayon | graphisme | court | |
 | 3 | Les bords de la route | graphisme | long | |
 | 4 | La montée comme un défi | jouabilité | moyen | |
@@ -41,7 +41,7 @@ coupés : images par seconde, retards et temps de calcul par bout de 50 m, Bulle
 L'outil : `velo-ecran/tour.py` (mode d'emploi en tête). 1er essai du 22/12 à JETER, ne citer aucun de ses chiffres : le toucher « plein écran » avait ouvert le vestiaire,
 dont l'image 3D tournait par-dessus le jeu, et Bulle B avait baissé sa finesse à 1600 × 900. Corrigé (plus de toucher, 1080 forcé, refus si un autre écran est ouvert), vérifié sur PC,
 refait le 22/12 et corrigé dans la foulée (les crêtes repeignaient toute l'herbe) : 29,1 images/s, carte graphique 72 % contre 80 pour Bulle : chiffres dans `BULLE-B.md`.
-**Reste :** publier l'étape 2 (accord de Kiki demandé). Marge pour les chantiers 2, 3, 8, 10 : ~2 ms par rapport à Bulle, ~5 ms avant la limite à froid ; mesurer chaque ajout avec
+Mis en ligne le 22/12 avec son accord. Marge pour les chantiers 2, 3, 8, 10 : ~2 ms par rapport à Bulle, ~5 ms avant la limite à froid ; mesurer chaque ajout avec
 `velo-ecran/effets.py`. `court.py` (worktree pathetico-monde) fait le même toucher : ses mesures d'après le menu du 16/12 sont à vérifier.
 *b) Kiki, à sa prochaine sortie normale, rien de spécial à faire :* la résistance et les 16 rapports ne se jugent qu'en pédalant (jamais roulés : dernière sortie le 21/12 à
 18 h 53, avant leur mise en ligne). Le rapport part tout seul ; le relire avec `sorties.py`. Seul le chantier 7 en dépend.
@@ -85,6 +85,10 @@ double), un peu de vent dans les branches, et la même montée à une autre heur
 
 **11. Rouler à deux.** Techniquement prêt, jamais essayé en vrai. Il manque une arrivée et un résultat ; l'écart ne compte pas les tours (`ami.js`, `ecart`) ;
 rien n'équilibre deux niveaux différents. Partir d'une vraie sortie avec l'ami (Tacx Flow).
+
+**Règle de Kiki (22/12) : le décor se règle avec DEUX cyclistes à l'écran.** Le décor est encore très vide, il faut l'enrichir, mais il y aura souvent deux vélos à l'image : toute
+mesure de fluidité se fait donc à deux, au plus près (3 m devant). `velo-ecran/tour.py` et `effets.py` le font par défaut (le vrai ami du jeu ; `--seul` pour comparer). Les chiffres
+du 22/12 sont à un seul cycliste : **avant d'ajouter du décor, refaire la mesure à deux**, c'est elle qui donne la vraie marge.
 
 ## Ce que je ne ferais pas maintenant
 Un deuxième circuit (`col20.js` est posé à la main : il faudrait tout refaire), chercher plus de 30 images par seconde (l'écran du vélo plafonne là),

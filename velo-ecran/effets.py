@@ -19,7 +19,7 @@ PREPARER = """(() => { const F0 = window.BORDS_LISSES || typeof BORDS_LISSES !==
   const aniso = n => { const t = CUIT_U.uDetailSol && CUIT_U.uDetailSol.value; if (t) { t.anisotropy = n; t.needsUpdate = true; } }, sans = n => [() => lis(M => M.name !== n, true), () => lis(() => true, true)];
   window.__E = {"tout": [() => {}, () => {}], "sans aucun liseré": [() => lis(() => false, false), () => lis(() => true, true)], "sans crêtes": sans("lisse-cretes"), "sans feuilles lissées": sans("lisse-feuilles"), "sans arêtes": sans("lisse-aretes"),
     "sans bord de route": sans("lisse-route"), "sans coureur lissé": [() => lis(() => true, false), () => lis(() => true, true)], "grain plus simple": [() => aniso(1), () => aniso(2)],
-    "(jeu) sans feuillages": [() => cache("arbres-feuilles", false), () => cache("arbres-feuilles", true)], "(jeu) sans touffes": [() => cache("touffes", false), () => cache("touffes", true)], "(jeu) sans ciel": [() => { CIEL.scene.visible = false; }, () => { CIEL.scene.visible = true; }]};
+    "(jeu) sans feuillages": [() => cache("arbres-feuilles", false), () => cache("arbres-feuilles", true)], "(jeu) sans touffes": [() => cache("touffes", false), () => cache("touffes", true)], "(jeu) sans le 2e cycliste": [() => { AMI.route = false; }, () => { AMI.route = true; }], "(jeu) sans ciel": [() => { CIEL.scene.visible = false; }, () => { CIEL.scene.visible = true; }]};
   window.__M = async (nom, s0, sec) => { const e = __E[nom], ips = DIAG.ips, r0 = requestAnimationFrame, d0 = dessiner; let n = 0, t0 = 0, t1 = 0, c = 0; e[0](); DIAG.ips = 60; __diag.course(s0, 1e6, 12.5);
     await new Promise(r => setTimeout(r, 1200)); dessiner = function () { const a = performance.now(); if (t0) n++; else t0 = a; t1 = a; d0.apply(this, arguments); c += performance.now() - a; };
     await new Promise(r => setTimeout(r, sec * 1000)); dessiner = d0; e[1](); DIAG.ips = ips; return [(t1 - t0) / n, renderer.info.render.triangles, renderer.info.render.calls, c / n]; };
@@ -53,7 +53,7 @@ def main():
     try:
         for i, nom in enumerate(pages):
             tour.ouvrir(nom); noms = tour.evaluer(PREPARER) if i == 0 else tour.evaluer(PREPARER)[:2 if "sol_net=0" in tour.EN_PLUS[nom] else 1]
-            noms = [n for n in noms if "--court" not in sys.argv or n in ("tout", "sans aucun liseré", "sans crêtes")]; R = serie(noms, tour.evaluer); quoi = tour.evaluer(tour.SEUL)
+            noms = [n for n in noms if "--court" not in sys.argv or n in ("tout", "sans aucun liseré", "sans crêtes", "(jeu) sans le 2e cycliste")]; R = serie(noms, tour.evaluer); quoi = tour.evaluer(tour.SEUL)
             if quoi:
                 raise RuntimeError(f"{nom} : mesure à jeter, {quoi}")
             ref = montrer(nom + "   " + tour.sh("echo $(($(cat /sys/class/thermal/thermal_zone0/temp) / 1000)) °C; grep -o 'g_cur_opp_freq = [0-9]*' /proc/gpufreq/gpufreq_var_dump").replace("\n", " "), R, ref)
