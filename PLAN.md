@@ -30,10 +30,17 @@ un pont au-dessus de la route de la vallée ; **la petite boucle** autour d'un g
 Le décor est entièrement refabriqué par `atelier/` (avant : relu depuis l'ancienne version). Plus riche et plus léger : 135 000 triangles par image en moyenne au lieu de 169 000, 30 dessins au lieu de 33.
 **Pas encore mesuré sur l'écran du vélo.**
 
-## Le cycliste (22/12 au soir : un avis, rien de changé)
-Il a été dessiné pour un monde en aplats et traits noirs ; le monde est passé en dégradés doux, lui non. La forme, les gestes et le maillot restent bons, surtout de dos : pas de nouveau personnage à faire.
-Essayé sur images, à appliquer dans `code/cycliste/matieres.js` seulement si Kiki dit oui (« version B ») : trait de 1,15 pixel au lieu de 2 (liseré 2,1 au lieu de 2,95), encre bleu nuit (.13, .19, .25) au lieu
-du noir ; ombre douce, `smoothstep(.06, .42, vJour)` ; ombre teintée par le ciel et l'herbe, couleurs à 60 % vers `etalonner`. Sans contour du tout (« version C ») : plus mou, bords dentelés, écarté.
+## Le cycliste : l'audit (22/12 au soir ; Kiki aime le trait fin et a demandé l'audit AVANT toute modif : ne rien changer sans son accord)
+Bon, à garder : la posture de côté, les gestes, le volcan dans le dos, le vélo orange, le casque et les chaussettes clairs. Pas de nouveau personnage, pas de vrai réalisme.
+À la taille du jeu (300 pixels de haut), ce qui se voit, dans l'ordre : la couleur du maillot, les épaules, le trait. Le visage ne se voit pas. Essais faits sur une copie, rien dans le jeu :
+1. **Le dessin** (`code/cycliste/matieres.js`) : trait 1,15 pixel au lieu de 2 (liseré 2,1 au lieu de 2,95), encre (.13, .19, .25) ; `smoothstep(.06, .42, vJour)` ; ombre teintée par le ciel et l'herbe,
+   `color * mix(vec3(.6, .7, .62), vec3(.72, .77, .9), ciel)` ; couleurs à 60 % vers `etalonner`.
+2. **Le corps** (`coureur/figurine.js`, `habiller`) : l'épaule est une boule posée à côté du torse. Un trapèze (sphère étirée de (±.085, 1.468) jusqu'à l'épaule, rayon .062, os `clavicle`) et un deltoïde plus long
+   (.060, .092, .058, descendu à .034) la relient au dos : l'effet poupée disparaît. Mollet `G[2]` .073 / .084, cheville .032, 12 côtés au lieu de 8. +2 300 triangles.
+3. **La nuque et le casque** : casque trop haut (bande de front devant, bande de peau derrière). Changer `BORD.route` ne suffit pas, c'est `couvreChef` qui place la coque. Cheveux plus bas dans la nuque.
+4. **Les couleurs par défaut** : maillot bleu nuit et cuissard presque noir sur une route grise. Essayé : #2B7F9A et #22405E.
+5. **Le visage**, en dernier : seulement pour le film et le vestiaire.
+6. **Le mouvement** : épaules et bassin qui vivent davantage en montée, à juger en roulant.
 
 ## Chantier 3 : ce qui a été fait (22/12)
 Mesuré sur le PC (processeur ralenti deux fois, 1920 × 1080, deux cyclistes, les deux versions en alternance) :
