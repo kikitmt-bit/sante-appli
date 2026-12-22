@@ -479,10 +479,13 @@ window.Figurine = (function () {
       const manche = { maillot: profil ? .566 : .5, long: 1, foot: .45, hawai: .55, costume: 1 }[haut], colM = haut === "costume" ? "#25252E" : c1, colPoignet = haut === "costume" ? "#F6F2EA" : c2;
       const bras = profil ? profil.bras : 1;
       const ra = .054 * bras, rb = (profil ? .042 : .046)*bras, rc = (profil ? .041 : .044)*bras, rd = profil ? .031 : .036, am = .008 + ample * .6;
-      // (8/12, Kiki : « les épaules, des boules carrées ») l'épaule : un deltoïde lisse, allongé dans l'axe du bras, qui coiffe le haut de la manche
-      if (haut !== "foot") { const dA = co.clone().sub(ep).normalize(), g = new THREE.SphereGeometry(1, 14, 10).scale(.063 * bras, .078, .059 * bras);
-        g.applyMatrix4(new THREE.Matrix4().compose(ep.clone().addScaledVector(dA, .02).add(V(-s * .006, .002, 0)), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dA), V(1, 1, 1)));
-        A.mettre(garderLisse(g), colM, "upperarm_" + c); }
+      // l'épaule (23/12) : un deltoïde allongé dans l'axe du bras, qui coiffe le haut de la manche, et le trapèze, du cou à l'épaule, d'un seul tenant (avant, la manche était une boule posée à côté du dos)
+      if (haut !== "foot") {
+        const bosse = (a, dir, x, y, z, os) => { const g = new THREE.SphereGeometry(1, 14, 10).scale(x, y, z); g.applyMatrix4(new THREE.Matrix4().compose(a, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir), V(1, 1, 1))); A.mettre(garderLisse(g), colM, os + c); };
+        const dA = co.clone().sub(ep).normalize(), cou = V(s * .085, 1.468, -.004), bout = ep.clone().add(V(-s * .002, -.006, 0)), dT = bout.clone().sub(cou), long = dT.length();
+        bosse(ep.clone().addScaledVector(dA, .034).add(V(-s * .010, -.002, 0)), dA, .060 * bras, .092, .058 * bras, "upperarm_");
+        bosse(cou.clone().lerp(bout, .5), dT.normalize(), .062, long * .86, .066, "clavicle_");
+      }
       const anneauxB = [];
       if (manche >= 1) anneauxB.push([0, ra + am, ra + am, colM], [1, rb + am, rb + am, colM]);
       else anneauxB.push([0, ra + am, ra + am, colM], [manche - .07, ra + am - (ra - rb) * manche, ra + am - (ra - rb) * manche, colM],

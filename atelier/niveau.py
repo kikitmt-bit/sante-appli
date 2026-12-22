@@ -69,8 +69,7 @@ def marques(R):
     return L
 
 
-FONDU = (.02, .3)   # un chemin arrive à fleur de route : entre ces deux distances du bord, la terre recouvre peu à peu le goudron
-onde = lambda x, z: .11 + .06 * np.sin(2.6 * x + 2.1 * z) + .035 * np.sin(5.9 * z - 4.3 * x + 1) + .015 * np.sin(11. * x + 9. * z)   # de 0 à 22 cm : le goudron n'est jamais coupé à la règle, et la terre ne mord jamais sur la route
+FONDU = (-.02, .1)   # un chemin arrive à fleur de route : le bord du goudron continue tout droit devant lui, à peine adouci entre ces deux distances. Jamais de vague ni d'encoche : on doit lire le tracé de la route
 
 
 def entrees(R):
@@ -78,7 +77,7 @@ def entrees(R):
     L = []
     for l, u, s, w, m in carrefours(R, "terre"):
         k = np.arange(m - 8, m + 8, .12); q = np.stack([np.interp(k, np.arange(w.n), w.P[:, c]) for c in (0, 1)], 1); t = np.gradient(q, axis=0); t /= np.hypot(*t.T)[:, None]; n = np.c_[-t[:, 1], t[:, 0]]; n *= np.sign(n[len(n) // 2] @ (l.P[u + 4 * s, :2] - q[len(q) // 2]))
-        for v in FONDU: p = q + n * (w.demi + v); p = p + n * onde(*p.T)[:, None]; dedans = R.hauteur(*p.T, True)[2] < -.05; L.append(p[dedans])
+        for v in FONDU: p = q + n * (w.demi + v); L.append(p[R.hauteur(*p.T, True)[2] < -.03])
     return L
 
 
@@ -89,7 +88,8 @@ def regles(R):
     for l, u, s, w, m, _ in C:
         i = int(np.clip(round(m), 3, w.n - 4)); a, b = l.P[u + 7 * s, :2] - l.P[u + 3 * s, :2], w.P[i + 3, :2] - w.P[i - 3, :2]; e = np.degrees(np.arcsin(abs(a @ b) / np.hypot(*a) / np.hypot(*b)))
         if e > 25: L.append(f"{l.nom} part de {w.nom} en biais ({e:.0f} degrés)")
-        k = np.arange(max(m - 8, 0), min(m + 8, w.n - 1), .5); x, z, y = (np.interp(k, np.arange(w.n), w.P[:, c]) for c in range(3)); y = np.abs(R.hauteur(x, z) - y).max()
+        k = np.arange(max(m - 8, 0), min(m + 8, w.n - 1), .5); x, z, y = (np.interp(k, np.arange(w.n), w.P[:, c]) for c in range(3)); t = np.gradient(np.c_[x, z], axis=0); t /= np.hypot(*t.T)[:, None]
+        y = max(np.abs(R.hauteur(x - t[:, 1] * e, z + t[:, 0] * e) - y).max() for e in ((-.95 * w.demi, 0, .95 * w.demi) if l.sorte == "terre" else (0,)))   # devant un chemin : plat sur toute la largeur de la route
         if y > .02: L.append(f"le sol fait une marche de {y * 100:.0f} cm au carrefour de {l.nom} et {w.nom}")
         for l2, _, _, w2, m2, _ in C:
             if l2 is not l and w2.nom == w.nom and abs(m2 - m) < 25: L.append(f"{l.nom} et {l2.nom} arrivent sur {w.nom} à moins de 25 m")
@@ -97,7 +97,7 @@ def regles(R):
         for u in (0, l.n - 1):
             x, z = l.P[u, :2]; dehors = not (f[0] < x < f[0] + f[2] and f[1] < z < f[1] + f[2]); pose = any(v is not l and v.place(l.P[u:u + 1, 0], l.P[u:u + 1, 1])[0][0] < v.demi for v in [*voies(R), *R.lignes] if v.nom != l.nom)
             if l.sorte != "eau" and not dehors and not pose and not any(np.hypot(*(l.P[u, :2] - p["P"][k, :2])) < 1 for p in R.ponts for k in (p["a"], p["b"])): L.append(f"{l.nom} s'arrête nulle part, en ({x:.0f}, {z:.0f})")
-    if FONDU[1] + .22 > .6: L.append("le goudron entre trop loin dans les chemins")
+    if FONDU[1] > .15: L.append("le bord de la route se perd devant les chemins")
     return L
 
 
@@ -121,7 +121,7 @@ def traces(R, chemin):
 
 
 def surface(R, chemin):
-    M = marques(R); K = maillage.contours(R, (0, .9)); L = [(maillage.simplifier(p, f, .01 if v == 0 else .04, 3.5), f) for v in K for p, f in K[v]] + [(q, True) for q, _ in M] + [(maillage.simplifier(p, False, .03, 1.), False) for p in entrees(R)] + traces(R, chemin)
+    M = marques(R); K = maillage.contours(R, (0, .9)); L = [(maillage.simplifier(p, f, .01 if v == 0 else .04, 3.5), f) for v in K for p, f in K[v]] + [(q, True) for q, _ in M] + [(maillage.simplifier(p, False, .008, 1.), False) for p in entrees(R)] + traces(R, chemin)
     P, h, T, _ = maillage.tisser(R, L, chemin, lambda d, f: np.where(f < .95, .012 + .0007 * d, .028 + .003 * d + 1e-5 * d * d)); return P, h, T, M
 
 
@@ -132,7 +132,7 @@ def peindre_nappe(R, paquet, peint, nappe):
     for q, coul in M: u, v = np.linalg.solve(np.array([q[1] - q[0], q[3] - q[0]]).T, (c - q[0]).T); k = (u > 0) & (u < 1) & (v > 0) & (v < 1); blanc |= k; teinte[k] = coul
     n = np.cross(S[T[:, 1]] - S[T[:, 0]], S[T[:, 2]] - S[T[:, 0]])[:, 1]; T = np.where((n > 0)[:, None], T[:, ::-1], T)   # tricoté à l'envers : la crête lissée ne peint que l'autre versant
     # une couleur par coin : à l'entrée d'un chemin, le goudron passe à la terre en fondu ; au milieu d'un chemin, un peu d'herbe entre les deux traces
-    q = relief.lisse(*FONDU, gd - onde(P[:, 0], P[:, 1]))[:, None]; g = (.62 * milieu_herbeux(R, P, gd))[:, None]; C = (GOUDRON * (1 - q) + (TERRE * (1 - g) + HERBE * .93 * g) * q)[T]; n = relief.lisse(0, .75, -R.eau(P[:, 0], P[:, 1]))[:, None]; C[eau] = (RIVE * (1 - n) + EAU * n)[T[eau]]; C[blanc] = teinte[blanc][:, None]; dur = lambda t, c: ({"position": S[t.ravel()], "aSoleil": emballage.octets(np.c_[c.reshape(-1, 3), np.full(len(t) * 3, 85)])}, np.arange(len(t) * 3))
+    q = relief.lisse(*FONDU, gd)[:, None]; g = (.62 * milieu_herbeux(R, P, gd))[:, None]; C = (GOUDRON * (1 - q) + (TERRE * (1 - g) + HERBE * .93 * g) * q)[T]; n = relief.lisse(0, .75, -R.eau(P[:, 0], P[:, 1]))[:, None]; C[eau] = (RIVE * (1 - n) + EAU * n)[T[eau]]; C[blanc] = teinte[blanc][:, None]; dur = lambda t, c: ({"position": S[t.ravel()], "aSoleil": emballage.octets(np.c_[c.reshape(-1, 3), np.full(len(t) * 3, 85)])}, np.arange(len(t) * 3))
     def souder(A, I): q = np.c_[np.round(A["position"] * 1000), A["aSoleil"]].astype(np.int64); _, u, v = np.unique(q, axis=0, return_index=True, return_inverse=True); return {k: a[u] for k, a in A.items()}, v.ravel()[I]
     x0, z0, c0 = relief.X0, relief.Z0, relief.COTE; dedans = (P[:, 0] > x0) & (P[:, 0] < x0 + c0) & (P[:, 1] > z0) & (P[:, 1] < z0 + c0); D = dedans[T].all(1); t = relief.lisse(0, .9, f)[:, None]; e = (R.eau(P[:, 0], P[:, 1]) < 1.4)[:, None]; vert = np.where(e, BERGE, ACCOTEMENT) * (1 - t) + HERBE * t
     paquet.maille("sol", 1, *souder(*dur(T[route & D], C[route & D]))); A = {"position": S, "aSoleil": emballage.octets(np.c_[vert, np.full(len(S), 85)])}; paquet.maille("sol", 1, A, T[~route & D], crete="lisseCretes")
@@ -144,7 +144,7 @@ def peindre_nappe(R, paquet, peint, nappe):
         if masque is not blanc: g = np.abs(f[a]).max(1) < .02; a, o, cc = a[g], o[g], cc[g]
         g = pris.query(P[a].mean(1))[0] < 142
         for q in R.ponts:   # pas de trait en travers de la route, là où le tablier la continue
-            for i, j in ((q["a"], q["a"] - 3), (q["b"], q["b"] + 3)): v = P[a].mean(1) - q["P"][i, :2]; w = (q["P"][j] - q["P"][i])[:2]; w = w / np.hypot(*w); g &= (np.abs(v @ w) > .4) | (np.abs(v @ [-w[1], w[0]]) > q["demi"] + .3)
+            for i, j in ((q["a"], q["a"] - 3), (q["b"], q["b"] + 3)): v = P[a].mean(1) - q["P"][i, :2]; w = (q["P"][j] - q["P"][i])[:2]; w = w / np.hypot(*w); g &= (v @ w > .4) | (v @ w < -1.6) | (np.abs(v @ [-w[1], w[0]]) > q["demi"] + .3)
         a, o, cc = a[g], o[g], cc[g]; p, q, r = S[a[:, 0]], S[a[:, 1]], S[o]; d = (q - p) / np.linalg.norm(q - p, axis=1, keepdims=True); w = r - p; w = d * (w * d).sum(1)[:, None] - w; I.append(p); J.append(q); U.append(w / np.linalg.norm(w, axis=1, keepdims=True)); Q.append(np.concatenate([cc, np.full((len(cc), 2, 1), 85)], 2))
     paquet.maille("lisseRoute", 20, *emballage.liseres(*(np.concatenate(v) for v in (I, J, U, Q))), portee=140)
     return dict(route=int(route.sum()), herbe=int((~route & D).sum()), loin=int((~D).sum()))

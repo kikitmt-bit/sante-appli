@@ -76,7 +76,8 @@ class Relief:
 
     def hauteur(s, x, z, tout=False):
         x, z = np.asarray(x, float).ravel(), np.asarray(z, float).ravel(); E, Y, A, B = s.bords(x, z); e = E.min(0); T = s.libre(x, z, e)
-        w = 1 / (np.maximum(E, 0) + .12) ** 3; w *= lisse(16, 8, E) + 1e-9; y = (w * Y).sum(0) / w.sum(0)
+        w = 1 / (np.maximum(E, 0) + .12) ** 3; w *= lisse(16, 8, E) + 1e-9; terre = np.array([l.sorte == "terre" for l in s.lignes]); w[terre] *= lisse(0, 4, E[[l.sorte in ("route", "grande") for l in s.lignes]].min(0)) ** 2 + 1e-9   # un chemin ne tire jamais sur le goudron où il arrive : pas de creux devant lui
+        y = (w * Y).sum(0) / w.sum(0)
         eau = w[[l.sorte == "eau" for l in s.lignes]].sum(0) / w.sum(0); haut = T - y; b = lisse(.7, 6.5 + np.clip(np.abs(haut) - 2, 0, 5), e) * (1 - eau) + lisse(0, 2.4, e) * eau   # plus le terrain est loin de la route, plus le talus est long ; la berge, elle, est courte
         h = y + haut * b - .3 * (1 - eau) * lisse(.15, .9, haut) * np.exp(-((e - 1.7) / .62) ** 2) - .05 * lisse(0, .5, e) * lisse(3, 1, e)   # le fossé, seulement du côté qui monte
         for p in s.ponts:   # sous un tablier, le sol s'enfonce un peu : il ne touche jamais la route du dessus

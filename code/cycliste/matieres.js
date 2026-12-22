@@ -134,7 +134,8 @@ function eclairerCoureur(e) {
 /* ---- le vélo en trois ordres de dessin : sa matière, son trait, le liseré ----
    Chaque pièce (roues, pédales, guidon, cadre…) reste dans l'arbre du cycliste, qui la tourne et la cache, mais ne se dessine plus elle-même : ses
    triangles sont dans un maillage commun, où chaque coin sait de quelle pièce il est. */
-const VELOS = [], NULLE = new THREE.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), INVISIBLE = new THREE.MeshBasicMaterial({visible: false});
+/* NULLE : une pièce cachée tient en un point, 10 km sous terre. Jamais en (0, 0, 0, 0) : chaque carte graphique en fait ce qu'elle veut, et un triangle noir pouvait clignoter sur le vélo */
+const VELOS = [], NULLE = new THREE.Matrix4().set(0, 0, 0, 0, 0, 0, 0, -9999, 0, 0, 0, 0, 0, 0, 0, 1), INVISIBLE = new THREE.MeshBasicMaterial({visible: false});
 function fondre(L, noms) {
   const G = L.map(o => o.geometry), n = G.reduce((s, g) => s + g.attributes.position.count, 0), g = new THREE.BufferGeometry(), os = new Float32Array(n), I = []; let d = 0;
   for (const a of noms) { const t = G[0].attributes[a].itemSize, D = new Float32Array(n * t); let o = 0; for (const h of G) { const m = h.attributes.position.count * t; D.set(h.attributes[a].array.subarray(0, m), o); o += m; } g.setAttribute(a, new THREE.BufferAttribute(D, t)); }

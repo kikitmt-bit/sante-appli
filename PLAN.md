@@ -30,7 +30,19 @@ un pont au-dessus de la route de la vallée ; **la petite boucle** autour d'un g
 Le décor est entièrement refabriqué par `atelier/` (avant : relu depuis l'ancienne version). Plus riche et plus léger : 135 000 triangles par image en moyenne au lieu de 169 000, 30 dessins au lieu de 33.
 **Pas encore mesuré sur l'écran du vélo.**
 
-## Le cycliste : on ne change rien pour l'instant (Kiki, 22/12 au soir)
+## Les 9 drapeaux du 22/12 au soir : corrigés le 23/12 (pas encore en ligne, avis de Kiki attendu)
+- **Le pont** : la route continue 1 m sous le tablier (`Ligne.bord`), qui a les mêmes bords un peu plus sombres qu'elle : plus de ligne en travers ni de triangle vert. Les pointillés étaient justes (3 m de trait, 5 m de vide, à 1 mm près partout).
+- **Les entrées de chemin** : le bord de la route file tout droit (`FONDU`, plus de vague), et le « léger creux » venait des chemins, qui descendaient dès le bord et tiraient sur le goudron : `raccorder` pour eux aussi, et un chemin ne pèse
+  plus rien sur le goudron (`relief.py`). `regles` contrôle toute la largeur de la route.
+- **Glissières et bornes** : une règle générale, dans CLAUDE.md (`securite` et `controle` d'`ouvrages.py`) ; bornes rondes à sommet pointu, argentées dans les virages, rouges aux entrées.
+- **Le triangle noir** (juste devant lui, au pied du col, deux sorties de suite) : jamais vu sur le PC (450 images à la suite, chaque couche éteinte à part, deux moteurs graphiques comparés). Cause probable, corrigée : une pièce de vélo cachée
+  (`NULLE` de `cycliste/matieres.js`) était réduite au point (0, 0, 0, 0), dont chaque carte graphique fait ce qu'elle veut, avec un trait noir autour ; les rayons se cachent et reviennent vers 35 km/h, donc au pied du col. **À confirmer
+  sur le vélo** : s'il revient, demander « vélo libre » et relire l'image là-bas de m 285 à 345.
+- **Les épaules** : le deltoïde et le trapèze du cycliste repris, sur le cycliste d'aujourd'hui ; tout le reste inchangé (Kiki, 23/12).
+- Kiki ne sait plus ce que montrait le drapeau 2 (m 165). Dans une page de revue, ne plus entourer le sujet : le rond le cachait.
+Même tracé, même clé `17ycpbk` : les records restent. 176 700 triangles par image en moyenne (170 600 avant), 31 dessins comme avant ; fluidité pas mesurée sur le vélo.
+
+## Le cycliste : on ne change rien d'autre pour l'instant (Kiki, 22/12 au soir)
 Essayés et mis de côté, chacun sur sa branche locale : le trait fin, l'ombre douce, les épaules et les mollets repris (`bulle-b-cycliste` ; Kiki les trouvait mieux, à lui redemander) ; les visages
 (`bulle-b-visage` : refusés ; « une tête en V, un cou tout petit » de dos). La prochaine fois : les visages TÊTE NUE, sans casque ni lunettes, et avec SA tenue (cheveux bruns, sans casque, maillot jaune uni,
 cuissard noir, vélo blanc), de dos d'abord ; garder la forme de tête et le cou d'aujourd'hui.
@@ -57,10 +69,8 @@ boucle. Tour : 2 197 m, +67 m, −9,7 à +9,3 %, clé `17ycpbk`.
 Contrôles du 22/12 au soir : tour regardé en entier, essais de page et Node bons, `bosses` vide. Pas essayé sur le vélo, pas de mesure de fluidité ; monde.gz 4 137 Ko (avant 3 501).
 **Mis en ligne en une seule fois** le 22/12, tard, avec l'accord de Kiki (`dd12db6` ; records et fantôme repartis de zéro). Pas encore mesuré sur le vélo.
 
-**Idée de Kiki, en attente de son accord : les deux boutons du guidon à deux fonctions.** Changer de rapport quand on relâche, et un appui long (1 à 1,5 s) pour autre chose : une sonnette, une info. Ce qu'on sait : au seul relevé brut du câble
-(30/11), chaque appui donne UN message (`E8 01 01` ou `E8 01 02`), rien au relâchement ; dans les 12 derniers rapports, les changements rapprochés sont espacés de 0,14 à 0,31 s, irréguliers : des appuis à la main, pas une répétition du vélo.
-L'essai qui tranche : rester appuyé 3 s sur + en roulant. Les rapports défilent → le vélo répète, l'appui long se voit. Un seul rapport passe → il ne dit pas qu'on reste appuyé. Repli : + et − ensemble. Double appui exclu : Kiki en fait
-déjà pour passer deux rapports. Si le vélo répète, « au relâchement » veut dire attendre la répétition qui ne vient pas : un retard à chaque changement ; garder alors le rapport à l'appui, et le rendre si l'appui devient long. À lire dans son prochain rapport (« séance … s · vitesse … », au centième).
+**Les boutons du guidon, un appui long pour autre chose : non, pour l'instant.** Essai de Kiki (23/12) : rester appuyé sur + fait défiler les rapports (6, 7, 8, 9…). Le vélo répète donc l'appui tout seul, avec les mêmes écarts que des appuis à
+la main : on ne peut pas distinguer « il tient » de « il tape vite », et tenir sert déjà à passer plusieurs vitesses. Une sonnette ou une info devra passer par autre chose (+ et − ensemble, à essayer).
 
 ## Chantier 3 : ce qui a été fait (22/12)
 Mesuré sur le PC (processeur ralenti deux fois, 1920 × 1080, deux cyclistes, les deux versions en alternance) :

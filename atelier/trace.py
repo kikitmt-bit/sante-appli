@@ -63,7 +63,7 @@ def embranchement(C, pts, droit=9):
 
 
 class Ligne:
-    """un bout de route : P (x, z, y au pas d'un mètre), demi (la demi-largeur du revêtement), sorte (« route », « grande », « terre »), coupes (début, fin : coupé net par un pont)"""
+    """un bout de route : P (x, z, y au pas d'un mètre), demi (la demi-largeur du revêtement), sorte (« route », « grande », « terre »), coupes (début, fin : coupé net par un pont, 1 m plus loin que son bout : ce mètre-là est caché sous le tablier, et le raccord avec lui)"""
     def __init__(s, nom, P, demi, sorte="route", coupes=(False, False)):
         s.nom, s.P, s.demi, s.sorte, s.coupes, s.n = nom, P, demi, sorte, coupes, len(P); s.arbre = cKDTree(P[:, :2])
 
@@ -86,7 +86,7 @@ class Ligne:
         D, U, Y, _, a, b = s.place(x, z, 32); e = D - s.demi
         for coupe, i, j in ((s.coupes[0], 0, 1), (s.coupes[1], -1, -2)):   # coupé net : devant le bout, la distance au bout lui-même
             if not coupe: continue
-            w = s.P[i, :2] - s.P[j, :2]; w /= np.hypot(*w); reste = U if i == 0 else s.n - 1 - U; dehors = np.where(reste > 0, -reste, (x - s.P[i, 0]) * w[0] + (z - s.P[i, 1]) * w[1]); e = np.where(reste < 25, np.maximum(e, dehors), e)
+            w = s.P[i, :2] - s.P[j, :2]; w /= np.hypot(*w); reste = U if i == 0 else s.n - 1 - U; dehors = np.where(reste > 0, -reste, (x - s.P[i, 0]) * w[0] + (z - s.P[i, 1]) * w[1]) - 1; e = np.where(reste < 25, np.maximum(e, dehors), e)
         return e, Y, a, b
 
 
@@ -102,8 +102,8 @@ def raccorder(P, W, demi):
 def pays():
     """toutes les lignes posées au sol, et le pont : {P (la route qui passe dessus), i (le milieu de l'arche), a, b (les bouts du tablier), demi}"""
     V, C, E = arrondie(SUITE_V + VALLEE + OUEST_V), arrondie(MONTEE + DESCENTE), arrondie(RUISSEAU); C = raccorder(C, V, 2.8); w = np.gradient(E[:, :2], axis=0); w /= np.hypot(*w.T)[:, None]
-    berge = np.c_[E[:, :2] + np.c_[-w[:, 1], w[:, 0]] * 5., E[:, 2] + .75]; S = embranchement(C, PROMENADE + [(*p, 60) for p in berge[6::14]]); k = int(np.hypot(*(S[:, :2] - CHAMP[-1][:2]).T).argmin())
-    L = [Ligne("C", C, 2.1), Ligne("R", raccorder(embranchement(C, CRETES), C, 2.1), 2.1), Ligne("F", embranchement(C, BOIS), 1.3, "terre"), Ligne("S", S, .95, "terre"), Ligne("B", embranchement(V, CHAMP[:-1] + [tuple(S[k])]), 1.2, "terre"), Ligne("E", E, 1.25, "eau")]
+    berge = np.c_[E[:, :2] + np.c_[-w[:, 1], w[:, 0]] * 5., E[:, 2] + .75]; S = raccorder(embranchement(C, PROMENADE + [(*p, 60) for p in berge[6::14]]), C, 2.1); k = int(np.hypot(*(S[:, :2] - CHAMP[-1][:2]).T).argmin())
+    L = [Ligne("C", C, 2.1), Ligne("R", raccorder(embranchement(C, CRETES), C, 2.1), 2.1), Ligne("F", raccorder(embranchement(C, BOIS), C, 2.1), 1.3, "terre"), Ligne("S", S, .95, "terre"), Ligne("B", raccorder(embranchement(V, CHAMP[:-1] + [tuple(S[k])]), V, 2.8), 1.2, "terre"), Ligne("E", E, 1.25, "eau")]
     sur = lambda P: np.unravel_index(np.hypot(V[:, None, 0] - P[None, :, 0], V[:, None, 1] - P[None, :, 1]).argmin(), (len(V), len(P)))[0]   # à quel mètre de V
     i = (sur(E) + sur(S)) / 2; a, b = int(round(i - 11)), int(round(i + 11)); return [Ligne("V", V[:a + 1], 2.8, "grande", (0, 1)), Ligne("V", V[b:], 2.8, "grande", (1, 0))] + L, [dict(P=V, i=float(i), a=a, b=b, demi=2.8)]
 
