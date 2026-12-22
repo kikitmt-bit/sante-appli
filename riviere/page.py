@@ -267,6 +267,8 @@ def page(donnees=None, niveau="vichy-lac", cache=None, artifact=False, fusion=Fa
             source = (RACINE / "tilleuls19" / rel).read_text(encoding="utf-8")
             if rel == "moteur_velo/sortie18.js":
                 source += "\n" + (RACINE / "tilleuls19/col20.js").read_text(encoding="utf-8")
+            if rel == "moteur_velo/cuisson.js":   # (Bulle B) les tons du sol : la cuisson les met dans son shader dès la lecture de la page
+                source = (RACINE / "tilleuls19/sol_bd.js").read_text(encoding="utf-8") + "\n" + source
             source = _extensions(source, paysages_pc)
             return f"/* ----- {rel} ----- */\n" + source
         if rel == "moteur_velo/sortie18.js":

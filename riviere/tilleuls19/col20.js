@@ -40,6 +40,9 @@ function arrondiF(p){
 }
 
 
+// (Bulle B, 22/12) Le bord de la route, en mètres au-dessus du pré : le fossé (fosse, 0 à 1) puis le talus côté montagne (mont, 0 à 1).
+function profilBord(e,fosse,mont,bosse){return mont*(.75+.55*bosse)*lisse(2.4,4.9,e)*(1-lisse(7,17,e))-.66*fosse*lisse(.5,1.7,e)*(1-lisse(1.8,3.4,e))}
+
 function reliefCol20(large,fine,RTR){
   // Relief dans le repère du col. Les axes longs suivent les courbes des versants.
 const plisJ=[
@@ -102,7 +105,7 @@ let coupeM
 function lectureM(x,z,k){
  if(!coupeM){
   const n=tailleM**2, d2=new Float32Array(n).fill(1e6)
-  coupeM=[new Float32Array(n),new Float32Array(n)]
+  coupeM=[new Float32Array(n),new Float32Array(n),new Float32Array(n)]
   const P=profilM,N=P.length
   for(let i=0;i<N;i++){
    const [a,b,y,c,s]=P[i],A=P[(i+N-9)%N],B=P[(i+9)%N]
@@ -119,7 +122,9 @@ function lectureM(x,z,k){
     if(r>=d2[m])continue
     d2[m]=r
     const t=u*c+v*s
-    coupeM[0][m]=lisse(-.65,1.9,t>0?d:g)*lisse(.04,1.35,t>0?d-g:g-d)
+    const h=t>0?d:g
+    coupeM[0][m]=lisse(-.65,1.9,h)*lisse(.04,1.35,t>0?d-g:g-d)
+    coupeM[2][m]=lisse(-1.1,-.4,h)*(1-lisse(.8,2.2,Math.abs(d-g)))
     coupeM[1][m]=-t*bank*(1-lisse(3,6,Math.abs(t)))
    }
   }
@@ -129,9 +134,11 @@ function lectureM(x,z,k){
  const i=u|0,j=v|0,m=j*512+i,h=coupeM[k]
  return lerp(lerp(h[m],h[m+1],u-i),lerp(h[m+512],h[m+513],u-i),v-j)
 }
+/* (Bulle B, 22/12) Le fossé, de 0 à 1. En montagne, du côté d'où l'eau descend ; en plaine, plus léger, des deux côtés ; jamais du côté du vide.
+   Continu, coupé seulement de loin en loin (l'entrée d'un pré). Avant : par morceaux, et trop peu creusé pour se voir. */
 function creuxL(x,z){
  const t=.52+.22*Math.sin(x*.091-z*.081)+.2*Math.cos(x*.054+z*.123)+.12*Math.sin(.035*z+.163*x)
- return lectureM(x,z,0)*lisse(.16,.59,t)
+ return Math.max(lectureM(x,z,0),.55*lectureM(x,z,2))*lisse(.1,.24,t)
 }
 
 // Seuil herbeux et combe sous la route. Fondu transversal hors de la plateforme.
@@ -162,12 +169,15 @@ function panoramaN(x,z,y,e){
 }
 
 const solSec = (x, z) => { const g = large(x,z), e=g.e, pli=pliJ(x,z), y=g.y+pli; if (e >= 26) return panoramaN(x,z,y,e); if(!coupeM)lectureM(x,z,0);const baseF=fine(x,z), eF=baseF.e;
- const fossL=eF<5?creuxL(x,z):0, fondL=1.94+.34*Math.sin(x*.17+z*.12)
- const fosseF=fossL*lisse(.34,fondL,eF)*(1-lisse(fondL,3.76+fossL,eF));
- const f=baseF.y+(eF<4?lectureM(x,z,1):0)+pli*lisse(.8,8.2,eF)+(RTR?RTR(x,z):0)-fosseF*(.228+.254*lisse(.33,.64,bruit(x/32+7,z/32+9)))+
- lisse(3.2,6,eF)*(1-lisse(6,14,eF))*.87*lisse(.45,.7,bruit(x/38,z/40)); return panoramaN(x,z,e <= 16 ? f : lerp(f, y, lisse(16, 26, e)),e); };
+ // La coupe, depuis le bord de la chaussée : bas-côté plat, fossé en V (fond à 1,7 m), puis côté montagne le talus où la route a été taillée.
+ const fossL=eF<5?creuxL(x,z):0,mont=eF<18?lectureM(x,z,0):0
+ const bosse=lisse(.45,.7,bruit(x/38,z/40));
+ const f=baseF.y+(eF<4?lectureM(x,z,1):0)+pli*lisse(.8,8.2,eF)+(RTR?RTR(x,z):0)+profilBord(eF,fossL,mont,bosse)+
+ (1-mont)*lisse(3.2,6,eF)*(1-lisse(6,14,eF))*.6*bosse; return panoramaN(x,z,e <= 16 ? f : lerp(f, y, lisse(16, 26, e)),e); };
 
- return {solSec,creuxL}
+ // La même coupe pour la peinture (sol_bd.js, clarteBD) : à e mètres du bord, en face de ce point de la route.
+ function coupeBord(x,z,e){return profilBord(e,creuxL(x,z),lectureM(x,z,0),lisse(.45,.7,bruit(x/38,z/40)))}
+ return {solSec,creuxL,coupeBord}
 }
 
 function peindreCol20(Z){
@@ -225,152 +235,33 @@ for(const o of window.sylve){
 
 
 
- const planF=document.createElement('canvas');planF.width=planF.height=1024
- const g=planF.getContext('2d')
- g.scale(2,2);g.translate(64,384)
- g.fillStyle='#808080';g.fillRect(-64,-384,512,512)
-// Filtre passe-bas à la construction pour lire le relief au-delà du fossé.
-{
- const N=129,M=512,H=new Float32Array(N*N),tmp=H.slice()
- for(let j=0;j<N;j++)for(let i=0;i<N;i++)H[j*N+i]=hauteur(4*i-64,4*j-384)
- for(let k=0;k<2;k++){
-  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
-   const m=j*N+i
-   tmp[i*N+j]=(H[m]*6+4*(H[m-(i>0)]+H[m+(i<N-1)])+H[m-Math.min(i,2)]+H[m+Math.min(N-i-1,2)])/16
-  }
-  H.set(tmp)
- }
- const clamp=x=>Math.min(1,Math.max(0,x)),smooth=x=>clamp(x)**2*(3-2*clamp(x))
- function at(x,z){
-  x=clamp(x/512)*127.999;z=clamp(z/512)*127.999
-  const i=x|0,j=z|0,f=x-i,t=z-j,m=j*N+i
-  return (H[m]*(1-f)+H[m+1]*f)*(1-t)+(H[m+N]*(1-f)+H[m+N+1]*f)*t
- }
- const buf=document.createElement('canvas');buf.width=buf.height=M
- const ctx=buf.getContext('2d'),img=ctx.createImageData(M,M)
- for(let z=0;z<M;z++)for(let x=0;x<M;x++){
-  const h=at(x,z),dx=at(x+9,z)-at(x-9,z),dz=at(x,z+9)-at(x,z-9)
-  const ridge=h-(at(x+22,z)+at(x-22,z)+at(x,z+22)+at(x,z-22))*.25
-  const sun=(dx*.85-dz*.53)/Math.sqrt(324+dx*dx+dz*dz)+.055*ridge
-  const warm=smooth((h-12)/32),light=smooth((sun+.24)/.05)*.36+smooth((sun+.02)/.035)*.33+smooth((sun-.18)/.046)*.31
-  const p=4*(z*M+x),fade=smooth(Math.min(x,z,M-x,M-z)/14)
-  // Séparer les replats ensoleillés des versants raides par de grands pans nets.
-  const steep=Math.hypot(dx,dz)/18,slate=smooth((steep-.32)/.055)*.55+smooth((steep-.61)/.065)*.45
-  const lip=smooth((ridge-.74)/.39)-smooth((-ridge-1.3)/.45)
-  const fold=at(x,z)-.25*(at(x-10,z)+at(x+10,z)+at(x,z-10)+at(x,z+10))
-  const reliefL=smooth((fold-.18)/.12)-smooth((-fold-.26)/.16)
-  // Prés vert sauge, hautes herbes blondes et versants frais.
-  const sec=smooth((h-27)/20)*smooth((light-.37)/.48)
-  const rgb=[81+7*warm+44*light-23*slate+7*lip+10*sec,107+3*warm+26*light-12*slate+5*lip-5*sec,145-9*warm-15*light+7*slate-4*lip+7*sec]
-  const high=.48+.52*smooth((h-17)/16)
-  const band=high*reliefL*(1-.63*slate)
-  const pan=smooth((sun+.36)/.12)+smooth((sun-.09)/.14)-1
-  const model=7*band+6*Math.tanh(fold*1.6)+8*pan
-  rgb[0]+=model;rgb[1]+=.68*model;rgb[2]-=.18*model
-  for(let n=0;n<3;n++)img.data[p+n]=128+(rgb[n]-128)*fade
-  img.data[p+3]=255
- }
- ctx.putImageData(img,0,0);g.drawImage(buf,-64,-384,512,512)
-}
-
-
-
-
-
-
- // Bordure des chaussées ombragée, sans bande de terre continue.
- function trait(a,b,u,w,c){
-  g.beginPath()
-  for(let i=a;i<=b;i++){
-   const k=i%1552,d=u+.07*Math.sin(i*.48)+.09*Math.sin(i*.18)
-   g.lineTo(PISTE.X[k]+d*PISTE.CH[k],PISTE.Z[k]+d*PISTE.SH[k])
-  }
-  g.lineWidth=w;g.strokeStyle=c;g.stroke()
- }
- // Ombre diffuse de la masse boisée, puis ombres individuelles portées de la lisière.
-{
- const buf=document.createElement('canvas');buf.width=buf.height=256
- const ctx=buf.getContext('2d');ctx.scale(.5,.5);ctx.translate(64,384)
- ctx.fillStyle='rgba(28,66,74,.32)'
- for(const o of window.sylve){
-  if(o.essence===1&&o.plan!==2){
-   ctx.fillStyle='rgba(87,78,59,.53)'
-   ctx.beginPath();ctx.ellipse(o.x,o.z,3.8*o.ech,2.4*o.ech,o.variante*3,0,6.284);ctx.fill()
-  }
-  ctx.fillStyle='rgba(28,66,74,.32)'
-  const k=o.ech*(o.essence===1?4.6:5.25)
-  ctx.beginPath();ctx.ellipse(o.x+1.4,o.z-.7,k*1.35,k,-.56,0,6.284);ctx.fill()
- }
- g.save();g.globalAlpha=.81;g.drawImage(buf,-64,-384,512,512);g.restore()
-}
-window.lumiereJ=g.getImageData(0,0,1024,1024).data
-
-
- for(const v of Z.voies){
-  g.beginPath();for(const [x,z] of v.P)g.lineTo(x,z)
-  g.lineJoin='round';g.lineCap='round'
-  for(const [w,c] of [[4.83,'#797e77'],[4.22,'#807f78'],[3.46,'#878480']]){g.lineWidth=w;g.strokeStyle=c;g.stroke()}
- }
- for(const [a,d,n,w] of [[44,-.7,6,.86],[193,.58,9,.6],[328,-1.34,4,.85],[340,-1.5,2,.75],[427,.28,3,1.9],[580,-.52,4,1.5],[649,.8,8,.93],[971,-.85,7,.6],[1122,.4,12,.64],[1258,.28,3,1.7],[1456,.5,4,.63]])trait(a,a+n,d,w,'#747679')
- for(let [s,k,d] of [[74,12,1],[231,21,-3],[352,22,1],[501,7,-3],[695,16,-3],[820,19,1],[1070,11,-3],[1270,18,1],[1450,15,1]]){
-  trait(s,s+k,d,.52,'#979175');trait(s+1,s+k-2,d*.94,.29,'#7a7772')
- }
- for(let s of [157,455,911,1215]){
-  trait(s,s+4,-1,3.55,'#727478');trait(s+5,s+6,-1.7,1.9,'#76777c')
- }
- // Dessin du creux par couples ombre et lèvre claire, sur le masque commun.
-for(let side of [-1,1])for(let i=0;i<1552;i+=2){
- const d=side*(4.46+.33*Math.sin(.17*PISTE.X[i]+.12*PISTE.Z[i]))
- const x=PISTE.X[i]+PISTE.CH[i]*d,z=PISTE.Z[i]+PISTE.SH[i]*d
- const u=ZONE.creuxL(x,z)
- if(u<.06)continue
- g.save();g.translate(x,z);g.rotate(Math.atan2(PISTE.SH[i],PISTE.CH[i]))
- g.scale(side,1)
- const l=g.createLinearGradient(-1.65,0,1.9,0)
- l.addColorStop(0,'rgba(49,87,102,0)');l.addColorStop(.34,'rgba(49,87,102,.31)')
- l.addColorStop(.57,'rgba(49,87,102,.12)');l.addColorStop(.78,'rgba(185,163,91,.18)');l.addColorStop(1,'rgba(185,163,91,0)')
- g.globalAlpha=u*.87;g.fillStyle=l;g.fillRect(-1.65,-2,3.55,4);g.restore()
-}
-// Ombres douces et obliques sur la prairie et le balcon. Même masque que le vélo.
-for(const [x,z,a,b,r,o] of [[15,-64,51,14,-.38,.29],[124,-164,54,23,.43,.27],[67,-254,52,16,-.65,.32],[181,-295,79,22,.59,.32],[322,-66,46,19,.51,.28],[194,55,61,20,-.26,.26]]){
- g.save();g.translate(x,z);g.rotate(r);g.scale(a,b)
- const v=g.createRadialGradient(0,0,0,0,0,1)
- v.addColorStop(0,'rgba(48,76,113,'+o+')');v.addColorStop(.52,'rgba(48,76,113,'+(o*.85)+')');v.addColorStop(1,'rgba(48,76,113,0)')
- g.fillStyle=v;g.fillRect(-1,-1,2,2);g.restore()
-}
-// Prolongement sur la route des trouées du couvert, peint une seule fois.
-for(const [a,b] of [[462,478],[482,492],[862,886],[893,903],[907,928],[936,959]]){
- for(let d=-3.6;d<=1.8;d+=.67){
-  const delta=Math.round(1.22*Math.sin(d*1.6+a)-d*.84)
-  trait(a+delta,b+delta,d,1.52,'rgba(61,79,99,.37)')
- }
-}
-window.lumiereJ=g.getImageData(0,0,1024,1024).data
-
-
-
-
- let n=0
- for(const o of window.sylve){
-  if(o.o!=='puys_arbre'||o.plan===2)continue
-  const k=o.ech||1, pin=o.essence===1, r=pin?2.1:o.essence===2?1.5:3.26
-  const pente=(hauteur(o.x+6.78,o.z-4.24)-hauteur(o.x,o.z))/8
-  if(Math.abs(pente)>.57)continue
-  g.save();g.translate(o.x,o.z);g.rotate(-.56);g.scale(k*Math.min(1.57,.72/(.58+pente)),k*o.largeur)
-  g.fillStyle='rgba(48,69,87,.66)'
-  g.beginPath();g.moveTo(-.23,-.27);g.lineTo(9,-.15);g.lineTo(9,.15);g.lineTo(-.23,.27);g.fill()
-  g.beginPath()
-  if(pin){for(let j=0;j<26;j++){let a=j*Math.PI/13,r=1+.09*Math.sin(j*7.5);g.lineTo(5.65+4.12*r*Math.cos(a),r*(1.95-.85*Math.cos(a))*Math.sin(a))}}
-  else for(let j=0;j<20;j++){const a=j*Math.PI/10,w=r*(1+.12*Math.sin(a*5+o.variante*4));g.lineTo(8+1.33*w*Math.cos(a),w*Math.sin(a))}
-  g.fill();g.restore();n++
- }
- window.ombresF=n
- g.strokeStyle="#808080";g.lineWidth=5;g.strokeRect(-64,-384,512,512)
- window.solI=g;const tex=new THREE.CanvasTexture(planF);tex.flipY=false;CUIT_U.uChemins18.value=tex
+ eloignerArbres()
+ preparerSolBD()   // (Bulle B) trois tons francs au lieu des dégradés : sol_bd.js, terminé dans planterCol20
 }
 
 return;
 
+}
+
+/* (Bulle B, 22/12, Kiki : « la branche passe sur la route, on la voit en énorme ») aucune branche au-dessus de la chaussée : un sapin garde ses rameaux
+   à 2 m du bord (il est large jusqu'au sol), la cime d'un feuillu reste à 60 cm. Un arbre trop près recule ; s'il tombe sur un autre, il s'en va. */
+function eloignerArbres(){
+ const garde=[]
+ for(const o of window.sylve){
+  if(o.plan!==2){
+   const demi=o.ech*o.largeur*(o.essence===1?1.18*2.2+.35:1.04*3.7), libre=demi+(o.essence===1?2:.6)
+   let bouge=false,pres_=false
+   for(let k=0;k<6;k++){
+    pres(o.x,o.z)
+    const i=Q.i,d=(o.x-PISTE.X[i])*PISTE.CH[i]+(o.z-PISTE.Z[i])*PISTE.SH[i]+1,e=Math.abs(d)-2.1
+    if(e>=libre-.02)break
+    const s=d<0?-1:1;o.x+=s*(libre-e)*PISTE.CH[i];o.z+=s*(libre-e)*PISTE.SH[i];bouge=true;pres_=k===5
+   }
+   if(pres_||bouge&&garde.some(t=>t.plan!==2&&(t.x-o.x)**2+(t.z-o.z)**2<5.3))continue
+  }
+  garde.push(o)
+ }
+ window.sylve=garde
 }
 
 async function planterCol20(){
@@ -383,39 +274,70 @@ await Promise.all((["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAYAA
  const img=new Image();img.src=src;await img.decode()
  c.drawImage(img,i%4*512,Math.floor(i/4)*512)
 }))
-// Deux dernières cases de la planche pour les bordures.
-for(let i=0;i<8;i++){
- c.save();c.translate(1024+i%4*256,512+(i>>2)*256)
- const ellipse=(x,y,w,h,col)=>{c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,0,0,6.284);c.fill()}
- if(i>=4){
-  // Une seule silhouette, deux plans plus un petit rehaut.
-  c.translate(0,8);if(i===7){c.translate(7,-24);c.scale(.93,1.12)}if(i%2){c.translate(256,0);c.scale(-1,1)}
-  const gen=i===6
-  function fill(color,path){c.fillStyle=color;c.fill(new Path2D(path))}
-  fill(gen?'#777d45':'#586f44','M9 199 Q4 157 39 150 Q34 119 62 110 Q70 64 115 73 Q157 28 193 97 Q223 98 220 145 Q252 157 246 202 Q215 235 146 228 Q46 242 9 199')
-  fill(gen?'#a1a64c':'#819745','M9 192 Q4 157 39 150 Q34 119 62 110 Q70 64 115 73 Q157 28 193 97 Q212 98 215 123 Q195 116 171 146 Q147 133 129 171 Q102 156 82 193 Q54 175 9 192')
-  fill(gen?'#d7bd54':'#a7b65A','M49 117 Q53 111 62 110 Q70 64 115 73 Q157 28 184 80 Q149 67 131 103 Q108 91 91 116 Q72 109 49 117')
-  c.restore();continue
+// (Bulle B) Les petites cases : des gris, 0 = le ton sombre, ½ = le moyen, 1 = le clair (plancheBD) ; les couleurs viennent de la palette.
+// 0 à 3 : une touffe d'herbe, une touffe haute, des fleurs, de l'herbe courte ; 4 à 7 : trois buissons, des fougères de sous-bois.
+{
+ const gris=['#000','#808080','#fff']
+ // une boule de feuillage, comme celles des grands arbres : corps moyen, dessous sombre, dessus clair, bords en petites feuilles
+ const boule=(x,y,a,b,s)=>{
+  const bord=(t,k)=>1+.045*Math.sin(t*9+s)+.035*Math.sin(t*17+s*2.3)+k
+  const tour=()=>{c.beginPath();for(let j=0;j<=72;j++){const t=j*Math.PI/36,r=bord(t,j%2?.03:0);c.lineTo(x+a*r*Math.cos(t),y+b*r*Math.sin(t))}c.closePath()}
+  const vague=(y0,pas,h,ph)=>{c.lineTo(x-a*1.3,y0);for(let j=0;j<=16;j++){const u=x-a*1.3+j*a*2.6/16;c.quadraticCurveTo(u+pas*.5,y0+h*(j%2?1:-.25)+b*.12*Math.sin(j*.9+ph),u+pas,y0+b*.12*Math.sin((j+1)*.9+ph))}}
+  c.save();tour();c.fillStyle=gris[1];c.fill();c.clip()
+  c.fillStyle=gris[0];c.beginPath();c.moveTo(x-a*1.3,y+b*1.4);vague(y+b*.36,a*.16,b*.13,s);c.lineTo(x+a*1.5,y+b*1.4);c.fill()
+  c.fillStyle=gris[2];c.beginPath();c.moveTo(x-a*1.3,y-b*1.4);vague(y-b*.3,a*.16,b*.15,s*1.7);c.lineTo(x+a*1.5,y-b*1.4);c.fill()
+  c.restore()
  }
- for(let j=0;j<16;j++){
- let x=42+rand()*172,y=243-rand()*14,h=(i>=4?60:194)*rand()*(.65+.35*Math.sin(x/78)),u=(x-130)*.31+rand()*33-18
- c.fillStyle=(i===1?['#c8af65','#a79449','#edda8f']:['#688439','#90a745','#bccc65'])[j%3]
- c.beginPath();c.moveTo(x-9,y);c.quadraticCurveTo(x,y-h*.6,x+u,y-h);c.lineTo(x+7,y);c.fill()
- if(i===2&&j%5===0)ellipse(x+u,y-h,8,6,'#fff6cd')
+ const brin=(x,y,l,h,w,col)=>{c.fillStyle=gris[col];c.beginPath();c.moveTo(x-w,y);c.quadraticCurveTo(x+l*.12-w*.6,y-h*.62,x+l,y-h);c.quadraticCurveTo(x+l*.28+w*.7,y-h*.55,x+w,y);c.fill()}
+ for(let i=0;i<8;i++){
+  c.save();c.beginPath();c.rect(1024+i%4*256+3,512+(i>>2)*256+3,250,250);c.clip();c.translate(1024+i%4*256,512+(i>>2)*256)
+  if(i<4){
+   const haut=[150,205,128,92][i],n=[17,15,13,20][i]
+   for(let j=0;j<n;j++){
+    const u=(j*7%n)/(n-1)-.5,x=128+u*[128,96,120,190][i]+rand()*8,h=haut*(1-1.1*u*u)*(.7+.34*rand()),col=j<n*.42?0:j<n*.8?1:2
+    brin(x,252,u*[92,70,66,74][i]+rand()*18-9,h,7+3*rand(),col)
+   }
+   if(i===2)for(let j=0;j<7;j++){
+    const x=62+j*22+rand()*9,y=138-52*Math.sin(j*2.1+1)*rand()-22*(j%2)
+    c.strokeStyle=gris[0];c.lineWidth=4;c.beginPath();c.moveTo(128+(x-128)*.55,236);c.quadraticCurveTo(x,200,x,y);c.stroke()
+    c.fillStyle=gris[2];c.beginPath();c.ellipse(x,y,12,9,0,0,6.284);c.fill()
+   }
+  }else if(i<7){
+   const L=[[[70,196,56,44],[190,190,58,48],[128,150,66,58],[96,206,60,42],[166,214,62,38]],[[58,206,48,38],[112,168,58,56],[178,184,60,52],[146,212,66,38],[208,218,40,30]],[[80,178,62,58],[164,150,60,62],[204,208,46,40],[62,216,52,34],[134,206,70,44]]][i-4]
+   L.forEach(([x,y,a,b],k)=>boule(x,y,a,b,i*3.1+k*1.9))
+  }else for(let j=0;j<11;j++){
+   // Fougères : des palmes couchées, à dents
+   const u=(j*4%11)/10-.5,x0=128+u*70,l=u*190,h=118*(1-1.5*u*u)+30*rand(),col=j<5?0:j<9?1:2
+   c.fillStyle=gris[col];c.beginPath();c.moveTo(x0,252)
+   const pt=t=>[x0+l*t,252-h*(1.9*t-.9*t*t)]
+   for(let s=0;s<=9;s++){const t=s/9,[x,y]=pt(t),w=(1-t)*17+2;c.lineTo(x-w*.45,y-w*(s%2?1:.45))}
+   for(let s=9;s>=0;s--){const t=s/9,[x,y]=pt(t),w=(1-t)*17+2;c.lineTo(x+w*.45,y+w*(s%2?1:.45))}
+   c.fill()
+  }
+  c.restore()
  }
- c.restore()
 }
-const tex=new T.CanvasTexture(atlas)
-let tones=[],bias=[],p=[],uv=[],off=[],v=[],rgb=[]
+const tex=plancheBD(atlas)
+releverSol();clarteBD()
+for(const o of window.sylve)ombreArbre(o)
+let poses=[],tones=[],bias=[],p=[],uv=[],off=[],v=[],rgb=[]
 const loc=(s,d)=>[PISTE.X[s]+d*PISTE.CH[s],PISTE.Z[s]+d*PISTE.SH[s]]
-function card(x,y,z,w,h,i,seed=.5){
- const ix=Math.min(1023,Math.max(0,Math.floor((x+64)*2))),iz=Math.min(1023,Math.max(0,Math.floor((z+384)*2)))
- const level=Math.min(1,Math.max(0,(lumiereJ[4*(ix+iz*1024)]-63)/79))
- const gain=.80+.30*level+.13*(seed-.5)
- let tree=i<6, k=i-6,u=tree?i%4*.25:.5+k%4*.125,t=tree?1-(i>>2)*.5:.5-(k>>2)*.25,b=tree?.25:.125
+// (Bulle B) Trois couleurs par sorte de feuillage : sombre, moyenne, claire. Feuillu, sapin, herbe, herbe haute, fleurs, buisson, fougère.
+const melT=(r,v,b)=>new T.Vector3(r/255*.77+.1219,v/255*.77+.13455,b/255*.77+.1012)
+const PALETTE=[melT(36,77,69),melT(82,130,62),melT(170,196,76), melT(23,61,64),melT(44,104,87),melT(118,166,68),
+ melT(74,108,66),melT(104,134,66),melT(138,158,72), melT(112,126,66),melT(136,144,70),melT(164,162,80),
+ melT(74,108,66),melT(100,132,66),melT(250,240,200), melT(34,76,66),melT(74,120,62),melT(142,172,72), melT(22,60,58),melT(42,92,66),melT(94,136,66)]
+const GENRES=[0,0,0,1,1,1,2,3,4,2,5,5,5,6]
+// pose : la pente du sol (de l'est, du sud) ; le pied d'une touffe ou d'un buisson la suit, aucun côté ne reste en l'air
+function card(x,y,z,w,h,i,seed=.5,ton=1){
+ const {niveau,rgb}=tonSolBD(x,z),tree=i<6,k=i-6,u=tree?i%4*.25:.5+k%4*.125,t=tree?1-(i>>2)*.5:.5-(k>>2)*.25,b=tree?.25:.125
+ const gain=.80+.30*niveau+.13*(seed-.5),m=tree?0:k<4?1:.6,M=SOL_BD.tons[1]
+ const teinte=[gain+.05*niveau,gain,gain+.16-.18*niveau].map((g,c)=>ton*(m?lerp(g,(.93+.12*(seed-.5))*rgb[c]/M[c],m):g))
+ const q=tree?0:Math.max(.4,w*.35),borne=v=>Math.max(-.55,Math.min(.55,v)),gx=q?borne((solY(x+q,z)-solY(x-q,z))/(2*q)):0,gz=q?borne((solY(x,z+q)-solY(x,z-q))/(2*q)):0
  for(let j of [0,1,2,2,1,3]){
- let X=j%2,Y=j>>1
- tones.push(gain+.05*level,gain,gain+.16-.18*level);bias.push(!tree?0:i<3?w*.202:w*.07);p.push(x,y,z);off.push(((X-.5)*(tree&&seed<.42?-1:1)+(tree&&i>=3?(seed-.5)*.11*Y:0))*w,Y*h);uv.push(u+b*(.003+.994*X),t-2*b*(.997-.994*Y))
+  let X=j%2,Y=j>>1
+  tones.push(...teinte);bias.push(!tree?0:i<3?w*.202:w*.07);p.push(x,y,z);poses.push(gx,gz,GENRES[i])
+  off.push(((X-.5)*(tree&&seed<.42?-1:1)+(tree&&i>=3?(seed-.5)*.11*Y:0))*w,Y*h);uv.push(u+b*(.003+.994*X),t-2*b*(.997-.994*Y))
  }
 }
 let exposureK=1
@@ -429,7 +351,7 @@ function pole(a,b,r,R,colors,n=6){
 }
 const bark=['412f2e','503f38','795640','996e4b','654639','433739']
 for(const o of window.sylve){
- const {x,z,plan,bois:[u,v0,w,j,f]}=o,y=hauteur(x,z),pin=o.essence===1,s=o.ech*(pin?1.18:1.04),a=u*6.283
+ const {x,z,plan,bois:[u,v0,w,j,f]}=o,y=solY(x,z),pin=o.essence===1,s=o.ech*(pin?1.18:1.04),a=u*6.283
  const thick=(pin?.78:1)*(.68+.62*w),lean=(pin?.21:.65)*(f-.5),fork=1.1+v0*.89
  const hue=j<.32?['383139','433838','705346','866753','624b42','43393b']:j<.71?bark:['57443e','675145','80674f','91765d','82634d','55453b']
 
@@ -455,32 +377,38 @@ for(const o of window.sylve){
 }
 
 exposureK=1
-const bushes=[],mask=window.solI
-function shade(x,z,r){
- mask.save();mask.translate(x,z);mask.rotate(-.56)
- mask.fillStyle='rgba(53,78,79,.57)';mask.beginPath();mask.ellipse(.36*r,0,.81*r,.42*r,0,0,6.284);mask.fill();mask.restore()
-}
-for(const o of window.sylve)if(o.plan!==2)shade(o.x,o.z,o.ech*.76)
-for(const [s,d,len,kind] of [[9,3,13,2],[28,4,12,4],[46,7,10,5],[58,3,9,2],[84,6,12,4],[22,-5,18,4],[74,3,14,0],[127,-5,21,4],[189,3,13,2],[253,-4,18,4],[282,4,17,5],[324,3,10,0],[393,3,28,6],[460,-5,23,4],[509,3,15,1],[564,3,13,1],[602,-5,12,6],[654,-5,10,1],[727,3,8,1],[832,-6,16,1],[892,4,27,4],[959,-5,21,4],[1017,3,18,2],[1105,-6,18,5],[1178,3,26,4],[1260,-5,17,0],[1381,3,27,2],[1460,-5,17,4],[1520,3,11,0]]){
- for(let j=0;j<len*1.6;j++){
- const i=s+Math.floor(rand()*len),big=kind>=4&&rand()<.235,[x,z]=loc(i,d+Math.sign(d)*(rand()*2.9-(big?0:.93))),w=big?.95+rand()*1.18:.25+rand()*.45
- if(big){
-  if(bushes.some(b=>Math.hypot(x-b.x,z-b.z)<(w+b.w)*.75+1.25||Math.abs(i-b.i)<4))continue
-  if(Math.abs(hauteur(x+.55,z)-hauteur(x-.55,z))>.3)continue
-  bushes.push({x,z,w,i});shade(x,z,w*.76)
+// (Bulle B, 22/12, Kiki : « les buissons sont un peu placés n'importe comment ») Plus rien au hasard dans les prés : l'herbe haute pousse là où la
+// faucheuse ne passe pas (les deux lèvres du fossé, le bas-côté), les buissons en haies courtes en haut du talus, là où il s'aplatit, jamais du côté du vide.
+const bushes=[],cote=(i,sd,e)=>loc(i,sd>0?1.1+e:-3.1-e)
+const touffe=(x,z,w,i)=>card(x,solY(x,z)-w*.05,z,w,w*.78,i,rand())
+for(const sd of [1,-1]){
+ for(let s=0;s<1552;s+=.85){
+  const i=Math.floor(s),n=bruit(s/15+sd*40,3.3),f=ZONE.creuxL(...cote(i,sd,1.8))
+  if(n<.44||rand()>.35+1.5*(n-.44))continue
+  const e=f>.3?(rand()<.45?.5+.35*rand():2.15+.45*rand()):.6+1.9*rand()*rand(),[x,z]=cote(i,sd,e)
+  if(bordRoute(x,z)<.42)continue
+  const h=SOL_BD.H[_solBDi(x,z)],fleur=bruit(s/9+sd*12,8.1)>.66
+  touffe(x,z,(.34+.5*rand())*(e>2?1.25:.8),fleur&&h<40&&rand()<.5?8:h>30&&rand()<.4?7:rand()<.4?9:6)
  }
- card(x,hauteur(x,z)-w*(big?.107:.08),z,w,w*(big?.56:.65),6+(big?(kind===4&&i%2?7:kind):kind>=4?0:kind))
+ for(let s=40+30*rand();s<1530;s+=46+34*rand()){
+  const f=ZONE.creuxL(...cote(Math.floor(s),sd,1.8)),n=3+Math.floor(3*rand())
+  if(f<.62)continue
+  for(let j=0;j<n;j++){
+   const i=Math.floor(s+j*1.35+.5*rand()),e=6.1+1.2*Math.sin(j*1.7+s)+.6*rand(),w=1.15+1.15*rand()*(j%2?.7:1),[x,z]=cote(i%1552,sd,e)
+   if(bordRoute(x,z)<4.4||Math.hypot(solY(x+.8,z)-solY(x-.8,z),solY(x,z+.8)-solY(x,z-.8))>.62||window.sylve.some(t=>t.plan!==2&&(t.x-x)**2+(t.z-z)**2<2.4))continue
+   bushes.push({x,z,w,i});ombreRonde(x,z,w*.72)
+  }
  }
 }
+for(const b of bushes)card(b.x,solY(b.x,b.z)-.12*b.w,b.z,b.w,b.w*.8,10+b.i%3,rand())
 const ink='263039',zinc=['45515b','9faeb0','e1e4d7','bcc9ca','637680',ink]
 function edge(i,d,h=0){
  let [x,z]=loc(i,d)
- return [x,hauteur(x,z)+h,z]
+ return [x,solY(x,z)+h,z]
 }
 for(let [s,d] of [[278,1.96],[292,1.96],[306,1.96],[320,1.96],[494,-3.95],[507,-3.95],[520,-3.95],[533,-3.95]]){
  let layers=[[-.26,.103,['777f80']],[.035,.098,['bdc8c3','eeeedd','fff6df','f9f4e3','e5e9db','cbd5d0','a1b3b4','acbcbb']],[.63,.092,['c74039','e15138','fe6249','f65140','e54938','d34031','af3d35','b43831']],[.78,.09,['c0cbcb','e4e6d9','fffbe9','fff8dc','e6ebdf','c8d3d0','a1b3b4','acbcbb']],[.91,.083,['eeeade']],[.95,.002]]
- const [bx,bz]=loc(s,d);shade(bx,bz,.33)
- for(let j=1;j<layers.length;j++){
+  for(let j=1;j<layers.length;j++){
  let [a,r,t]=layers[j-1],[b,R]=layers[j];pole(edge(s,d,a),edge(s,d,b),r,R,t,8)
  }
 }
@@ -496,8 +424,7 @@ for(const [start,end,side] of [[394,456,-1],[590,665,1]]){
  if(fins&&prev)for(let f=0;f<2;f++)traitFin(prev.filets[f],filets[f],f?.034:.026,ink)
  if(t){
   const [px,pz]=loc(i,d+.14*side)
-  pole([px,hauteur(px,pz)-.5,pz],[px,y+.69,pz],.078,.078,zinc,5)
-  shade(px,pz,.32)
+  pole([px,solY(px,pz)-.5,pz],[px,y+.69,pz],.078,.078,zinc,5)
  }
  for(let [a,h,col] of [[.06,.81,ink],[-.046,.81,'f6f1db'],[-.06,.79,fins?'c1cece':ink],[-.09,.73,'c1cece'],[-.02,.65,'657582'],[-.09,.57,'afbdc1'],[-.06,.52,'647481'],[-.03,.494,fins?'647481':ink]]){
  let n=row.length,A=[x+side*a*PISTE.CH[i],y+h-.87*(1-t),z+side*a*PISTE.SH[i]]
@@ -507,12 +434,12 @@ for(const [start,end,side] of [[394,456,-1],[590,665,1]]){
  prev=row;prev.filets=filets
  }
 }
-for(let [s,d,n] of [[284,-5.7,6],[489,3.8,8],[995,3,3],[1232,-5.2,2]]){
+for(let [s,d,n] of [[284,-5.7,6],[489,3.8,8]]){   // (Bulle B) les deux éboulis des lacets ; les cailloux isolés ne disaient rien
  for(let j=0;j<n;j++){
- let [x,y,z]=edge(s+j,d+Math.sign(d)*rand()),r=(n>=6?.62:.18)*(.6+rand()),k=.6+rand()*.65
+ let [x,y,z]=edge(s+j,d+Math.sign(d)*rand()),r=(n>=6?.62:.18)*(.6+rand()),k=.5+rand()*.4   // (Bulle B) plus bas et plus pointus : de côté, les anciens ressemblaient à des caisses
  const ring=(i,w,h)=>[x+r*(Math.cos(i*1.047)*w+h*.28),y+r*k*h,z+r*.88*Math.sin(i*1.047)*w]
  let a=[]
- for(let i=0;i<6;i++)a.push(ring(i,.6+rand()*.28,.48+rand()*.42))
+ for(let i=0;i<6;i++)a.push(ring(i,.38+rand()*.34,.4+rand()*.5))
  for(let i=0;i<6;i++){
  let B=ring(i,1,-.66),C=ring(i+1,1,-.66),A=a[i],D=a[(i+1)%6]
  face(B,C,A,D,['505562','646670','988e81','807975','636675','474d59'][i])
@@ -522,46 +449,18 @@ for(let [s,d,n] of [[284,-5.7,6],[489,3.8,8],[995,3,3],[1232,-5.2,2]]){
  }
  }
 }
-// Jeunes pousses à l'abri des conifères et bas de talus végétalisés.
-{
- let seedL=643
- const pif=()=>((seedL=Math.imul(seedL,1664525)+1013904223>>>0)/4294967296)
- function pousse(x,z,w,h,i){
-  const k=tones.length
-  card(x,hauteur(x,z)-.104*h,z,w,h,i,pif())
-  for(let j=k;j<tones.length;j+=3){tones[j]*=.61;tones[j+1]*=.78;tones[j+2]*=.84}
- }
- for(const o of window.sylve){
-  if(o.plan===2||o.essence!==1)continue
-  const {x,z,bois:[u,v0,w,j,f]}=o
-  if(x<260&&z> -178)continue
-  // Ramures basses et fourches de longueur inégale dans la sapinière.
-  if(u>.46)pousse(x+.23,z-.12,1.64,.86,13)
-  if(j<.51)continue
-  for(let m=0;m<2;m++){
-   let a=pif()*6.28,d=.82+pif()*1.28,X=x+d*Math.cos(a),Z=z+d*Math.sin(a)
-   if(!degage(X,Z,4.2))continue
-   let size=.73+1.12*pif()
-   pousse(X,Z,size,size*(.48+pif()*.29),m?11:13)
-   shade(X,Z,size*.65)
-  }
-  if(v0<.64){
-   const X=x+1.72,Z=z-1.42,h=1.38+1.98*pif()
-   if(degage(X,Z,5.1)){
-    pousse(X,Z,h*.93,h,3+Math.floor(u*3))
-    const y=hauteur(X,Z)
-    pole([X,y-.27,Z],[X,y+h*.34,Z],.051,.023,bark,3)
-    shade(X,Z,h*.44)
-   }
-  }
- }
- for(let i=0;i<1552;i+=2){
-  const [x,z]=loc(i,-5.05+.43*Math.sin(i*.22))
-  if(ZONE.creuxL(x,z)<.69||pif()>.36)continue
-  const size=.32+.39*pif()
-  pousse(x,z,size,size*.8,6)
+// Le pied des sapins : fougères et jeunes pousses, à l'abri des grands.
+for(const o of window.sylve){
+ if(o.plan===2||o.essence!==1)continue
+ const {x,z,ech,bois:[u,v0,w,j]}=o
+ if(x<260&&z> -178)continue
+ for(let m=0;m<3;m++){
+  if(m===2&&j<.5)continue
+  const a=u*6.28+m*2.3,d=.7+1.1*v0*ech,X=x+d*Math.cos(a),Z=z+d*Math.sin(a),t=.85+.8*rand()
+  if(bordRoute(X,Z)>1.5&&Math.abs(solY(X,Z)-solY(x,z))<.42*d)card(X,solY(X,Z)-.08*t,Z,t,t*.62,13,w)
  }
 }
+for(const [s,d,n] of [[284,-5.7,6],[489,3.8,8]])for(let j=0;j<n+2;j+=2){const [x,z]=loc(s+j-1,d+Math.sign(d)*(.9+rand()));touffe(x,z,.5+.3*rand(),j%4?6:9)}
 
 // Plaque émaillée du col
 {
@@ -580,7 +479,7 @@ for(let [s,d,n] of [[284,-5.7,6],[489,3.8,8],[995,3,3],[1232,-5.2,2]]){
 
  for(const w of [-.78,.78]){
  const [a,b]=loc(s,d+w)
- pole([a,hauteur(a,b)-.45,b],[a,y+1.97,b],.054,.054,zinc)
+ pole([a,solY(a,b)-.45,b],[a,y+1.97,b],.054,.054,zinc)
  }
  let m=new T.Mesh(new T.PlaneGeometry(2.62,.99),new T.MeshBasicMaterial({map:new T.CanvasTexture(board),alphaTest:.5}))
  m.rotation.y=Math.atan2(-PISTE.SH[s],PISTE.CH[s]);m.position.set(x-.08*PISTE.SH[s],y+1.64,z+.08*PISTE.CH[s]);scene.add(m);m.updateMatrixWorld(true)
@@ -588,15 +487,11 @@ for(let [s,d,n] of [[284,-5.7,6],[489,3.8,8],[995,3,3],[1232,-5.2,2]]){
 
 // Échantillonnage unique le long de la trajectoire, transition sur cinq mètres.
 {
- const data=mask.getImageData(0,0,1024,1024).data
  const raw=new Float32Array(1552),bain=new Float32Array(1553)
  for(let i=0;i<1552;i++){
-  let red=0
-  for(let d of [-.65,0,.65]){
-   const [x,z]=loc(i,d)
-   red+=data[4*(Math.floor((x+64)*2)+Math.floor((z+384)*2)*1024)]
-  }
-  raw[i]=Math.max(0,Math.min(1,(126-red/3)/56))
+  let o=0
+  for(let d of [-.65,0,.65]){const [x,z]=loc(i,d);o+=lisse(-.4,.4,SOL_BD.om[_solBDi(x,z)])/3}
+  raw[i]=.85*o
  }
  for(let i=0;i<1553;i++){
   for(let d=-2;d<=2;d++)bain[i]+=raw[(1552+i+d)%1552]*(3-Math.abs(d))/9
@@ -604,19 +499,19 @@ for(let [s,d,n] of [[284,-5.7,6],[489,3.8,8],[995,3,3],[1232,-5.2,2]]){
  window.bainL=bain
 }
 
-CUIT_U.uChemins18.value.needsUpdate=true
+terminerSolBD()
 window.buissonsI=bushes
 function batch(pos,attr,vertex,fragment){
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
- for(const [name,a] of Object.entries(attr))g.setAttribute(name,new T.Float32BufferAttribute(a,name==='bias'?1:name==='pigment'?3:2))
- const m=new T.Mesh(g,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{page:{value:tex}},vertexShader:'varying float depthH;'+vertex,fragmentShader:'varying float depthH;'+fragment}))
+ for(const [name,a] of Object.entries(attr))g.setAttribute(name,new T.Float32BufferAttribute(a,name==='bias'?1:name==='pigment'||name==='pose'?3:2))
+ const m=new T.Mesh(g,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{page:{value:tex},uPal:{value:PALETTE}},vertexShader:'varying float depthH;'+vertex,fragmentShader:'varying float depthH;'+fragment}))
  m.name=attr.offset?'arbres-feuilles':'arbres-troncs'
  const M=attr.offset?feuillage(m,atlas):enBloc(m,{nom:m.name})
  scene.add(M);M.updateMatrixWorld(true)
 }
 const finish='gl_FragColor=vec4(mix(col,vec3(.52,.635,.675),smoothstep(25.,339.,depthH)*.86),1.);}'
-batch(p,{pigment:tones,uv,bias,offset:off},'varying vec3 sunJ;attribute vec3 pigment;attribute float bias;attribute vec2 offset;varying vec2 coord;void main(){sunJ=pigment;coord=uv;vec4 q=modelViewMatrix*vec4(position,1.);depthH=-q.z;q.x+=offset.x;q.xyz+=modelViewMatrix[1].xyz*offset.y;gl_Position=projectionMatrix*q;gl_Position.z=gl_Position.w*projectionMatrix[2].z*(-1.)+projectionMatrix[3].z*gl_Position.w/max(.1,gl_Position.w-bias);}','varying vec3 sunJ;uniform sampler2D page;varying vec2 coord;void main(){vec4 f=texture2D(page,coord);if(f.a<.46)discard;vec3 col=sunJ*mix(f.rgb/max(.55,f.a),vec3(.53,.585,.44),.23);'+finish)
+batch(p,{pigment:tones,uv,bias,offset:off,pose:poses},'varying vec3 cA,cB,cC;uniform vec3 uPal[21];attribute vec3 pigment,pose;attribute float bias;attribute vec2 offset;varying vec2 coord;void main(){coord=uv;vec4 q=modelViewMatrix*vec4(position,1.);depthH=-q.z;float brume=smoothstep(25.,339.,depthH)*.86;int g=int(pose.z+.5)*3;cA=mix(pigment*uPal[g],vec3(.52,.635,.675),brume);cB=mix(pigment*uPal[g+1],vec3(.52,.635,.675),brume);cC=mix(pigment*uPal[g+2],vec3(.52,.635,.675),brume);q.x+=offset.x;q.xyz+=modelViewMatrix[1].xyz*(offset.y+offset.x*dot(pose.xy,vec2(modelViewMatrix[0][0],modelViewMatrix[2][0])));gl_Position=projectionMatrix*q;gl_Position.z=gl_Position.w*projectionMatrix[2].z*(-1.)+projectionMatrix[3].z*gl_Position.w/max(.1,gl_Position.w-bias);}','varying vec3 cA,cB,cC;uniform sampler2D page;varying vec2 coord;void main(){vec4 f=texture2D(page,coord);if(f.g<.46)discard;float w=max(abs(dFdx(f.r))+abs(dFdy(f.r)),.02);vec3 col=mix(mix(cA,cB,clamp((f.r-.25)/w+.5,0.,1.)),cC,clamp((f.r-.75)/w+.5,0.,1.));gl_FragColor=vec4(col,1.);}')
 batch(v,{pigment:rgb},'attribute vec3 pigment;varying vec3 tint;void main(){tint=pigment;vec4 q=modelViewMatrix*vec4(position,1.);depthH=-q.z;gl_Position=projectionMatrix*q;}','varying vec3 tint;void main(){vec3 col=tint;'+finish)
 }
 

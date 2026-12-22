@@ -137,7 +137,7 @@ function boucle(now) {
      tour suivant se calcule pendant qu'elle dessine ; l'image est prête ~5 ms plus tôt et attrape son rendez-vous avec l'écran (sur le vélo,
      les images prêtes de justesse étaient montrées une trame trop tard puis la suivante une trame trop tôt : une petite saccade) */
   if (RENDU_TOT && RENDU_TOT.pret && !FILM.actif) { dessiner(); RENDU_TOT.fait = true; if (DIAG) diagPart("dessin"); }
-  const ecoule = (now - dernier) / 1000, vraiDt = clamp(ecoule, 0, 1), dt = Math.min(vraiDt, .05); dernier = now; if (!S.fige) T += dt; COMMUNS.uT.value = T;   // ?fige=1 fige aussi le temps des animations (les captures de référence en ont besoin)
+  const ecoule = (now - dernier) / 1000, vraiDt = clamp(ecoule, 0, 1), dt = Math.min(vraiDt, .05); S.ecoule = vraiDt; dernier = now; if (!S.fige) T += dt; COMMUNS.uT.value = T;   // ?fige=1 fige aussi le temps des animations (les captures de référence en ont besoin)
   //   // le temps, la cadence et la distance suivent la vraie horloge, même si la machine rame (les animations, elles, sont bornées)
   if (PAYSAGES.actif && !PAYSAGES.api?.complet()) S.vd = 0; else // @paysages-pc
   if (DIAG && DIAG.course && S.mode) diagAvance(vraiDt);

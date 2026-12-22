@@ -47,7 +47,7 @@ function animerMonture(t, dt, S) {
     M.vy -= PESANTEUR * dt; M.y += M.vy * dt;
     if (M.y <= sol) { const choc = -M.vy; M.y = sol; M.vy = 0; M.air = false; retomber(S, choc); }
   } else {
-    const vSol = (sol - M.y) / dt, libre = M.vy - PESANTEUR * dt;
+    const vSol = (sol - M.y) / Math.max(dt, S.ecoule || 0), libre = M.vy - PESANTEUR * dt;   // (22/12) le vrai temps écoulé : après un gel, la route semblait bondir et il s'envolait
     if (vSol < libre - 1 && S.vd > .5) { M.air = true; M.vy = libre; M.y += M.vy * dt; gerbe(S.s, .7, M.d, M.y); }
     else { M.vy = clamp(vSol, -12, 12); M.y = sol; }
   }

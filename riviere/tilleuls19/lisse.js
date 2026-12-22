@@ -36,7 +36,7 @@ function envoyerLisse(cam) { const c = new THREE.WebGLRenderTarget(4, 4), avant 
 
 function lisserFeuilles(M) {
   if (!lisseActif("feuilles")) return;
-  const m = M.material, fs = m.fragmentShader.replace("if(f.a<.46)discard;", "if(f.a>=.46)discard;float kL=1.+(f.a-.46)/max(length(vec2(dFdx(f.a),dFdy(f.a))),1e-4);if(kL<.04)discard;").replace("max(.55,f.a)", "max(.12,f.a)").replace(/,1\.\);\}$/, ",kL);}");
+  const m = M.material, fs = m.fragmentShader.replace("if(f.g<.46)discard;", "if(f.g>=.46)discard;float kL=1.+(f.g-.46)/max(length(vec2(dFdx(f.g),dFdy(f.g))),1e-4);if(kL<.04)discard;").replace(/,1\.\);\}$/, ",kL);}");
   const F = new THREE.Mesh(M.geometry, matiereLisse({uniforms: Object.assign({}, m.uniforms), vertexShader: m.vertexShader, fragmentShader: fs}));
   F.name = "lisse-feuilles"; F.renderOrder = 2; F.frustumCulled = false; F.matrixAutoUpdate = false; BORDS_LISSES.fixes.push(F);
 }
