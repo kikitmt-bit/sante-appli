@@ -30,6 +30,11 @@ un pont au-dessus de la route de la vallée ; **la petite boucle** autour d'un g
 Le décor est entièrement refabriqué par `atelier/` (avant : relu depuis l'ancienne version). Plus riche et plus léger : 135 000 triangles par image en moyenne au lieu de 169 000, 30 dessins au lieu de 33.
 **Pas encore mesuré sur l'écran du vélo.**
 
+## Le cycliste (22/12 au soir : un avis, rien de changé)
+Il a été dessiné pour un monde en aplats et traits noirs ; le monde est passé en dégradés doux, lui non. La forme, les gestes et le maillot restent bons, surtout de dos : pas de nouveau personnage à faire.
+Essayé sur images, à appliquer dans `code/cycliste/matieres.js` seulement si Kiki dit oui (« version B ») : trait de 1,15 pixel au lieu de 2 (liseré 2,1 au lieu de 2,95), encre bleu nuit (.13, .19, .25) au lieu
+du noir ; ombre douce, `smoothstep(.06, .42, vJour)` ; ombre teintée par le ciel et l'herbe, couleurs à 60 % vers `etalonner`. Sans contour du tout (« version C ») : plus mou, bords dentelés, écarté.
+
 ## Chantier 3 : ce qui a été fait (22/12)
 Mesuré sur le PC (processeur ralenti deux fois, 1920 × 1080, deux cyclistes, les deux versions en alternance) :
 
