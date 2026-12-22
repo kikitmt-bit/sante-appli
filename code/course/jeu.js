@@ -1,0 +1,101 @@
+/* ============ la course : l'horloge, la vitesse, les tours, et la boucle des images ============ */
+const ELAN = 40;   // le départ est 40 m avant la ligne
+const S = {s: PARAMS.has("s") ? +PARAMS.get("s") : LONG - ELAN,   // où l'on est (m du tour, 0 = la ligne)
+  v: 0, v1: 0, v2: 0, vL: 0, vn: 0, vd: 0,   // la vitesse (m/s) : v brute, v2 celle du jeu, vL celle de l'écran, vn de 0 à 1,2, vd celle du décor
+  t: 0, dist: 0, tour: 0, tourT0: 0, tours: [], auto: false, fige: PARAMS.has("fige"), fete: null,
+  mode: null,   // null au menu, "essai" (rien n'est gardé) ou "vraie"
+  lance: false, pause: false, debutMur: 0, t0: 0, pauseTot: 0, pauseDebut: 0, capteur: false, capteurVu: false};
+function demarrerChrono() { if (S.lance) return; S.lance = true; S.debutMur = Date.now(); S.t0 = performance.now(); S.pauseTot = 0; S.t = 0; majBoutons(); }
+function coup() { if (!S.mode || S.pause) return; demarrerChrono(); S.v += 6 / 2.2; }   // un essai sans vélo : un toucher de l'écran = un coup de pédale de 6 m
+function vitesseCapteur(v) { S.v = v; S.capteur = true; if (S.mode === "vraie" && !BT.faux) S.capteurVu = true; }   // capteurVu : un vrai vélo a fait avancer le jeu, la sortie compte
+const cadence = () => BT.cadence !== null && performance.now() - BT.vu < 4000 ? BT.cadence : VELO.cadence || 0;
+
+/* le record du tour */
+const CLE_RECORD = "riviere_" + CLE_CIRCUIT + "_record";
+let record = 0;
+try { record = +localStorage.getItem(CLE_RECORD) || 0; } catch (e) {}
+if (tourServeur() && (!record || tourServeur().t < record)) record = tourServeur().t;
+const chrono = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") + "," + Math.floor(s * 10 % 10);
+function annoncer(texte) {
+  const a = $("annonce");
+  plusTard(() => { a.textContent = texte; a.classList.remove("vu"); requestAnimationFrame(() => a.classList.add("vu")); });
+}
+function passerLaLigne() {
+  if (S.tour === 0) { S.tour = 1; S.tourT0 = S.t; fantomeDepart(); annoncer("TOP CHRONO !"); return; }
+  const t = S.t - S.tourT0, vraie = S.mode === "vraie" && !PARAMS.has("s"), mieux = !record || t < record, bravo = mieux && S.mode === "vraie";
+  S.tours.push(t); S.tour++; S.tourT0 = S.t; S.fete = {n: S.tour - 1, record: bravo};
+  fantomeTour(t, mieux && vraie); filmEvenement({n: S.tour - 1, tl: t, record: bravo});
+  if (mieux && vraie) { record = t; try { localStorage.setItem(CLE_RECORD, String(t)); } catch (e) {} }
+  annoncer("TOUR " + (S.tour - 1) + " · " + chrono(t) + (bravo ? " · RECORD !" : ""));
+}
+
+/* les images : IMAGES_MAX par seconde au plus ; l'écran du vélo en tient 30. Tout ce qui touche à la page (textes, profil) attend un moment
+   creux entre deux images (plusTard) : sur le vélo, écrire dans la page pendant une image la met en retard. */
+const IMAGES_MAX = +PARAMS.get("ips") || (LEGER ? 30 : 60);
+const HUD_MS = 240;
+const ENTRE = {file: [], t: -1e9};
+function plusTard(f) { ENTRE.file.push(f); }
+function entreDeux(now) {
+  ENTRE.t = now;
+  if (!FILM.actif && S.mode) { if (now - hudT <= HUD_MS) return; hudT = now; hud(); }
+  for (const f of ENTRE.file.splice(0)) f();
+}
+const RENDU_TOT = {pret: false, fait: false};   // l'image est calculée d'avance : dès que l'écran la demande, il n'y a plus qu'à la dessiner
+let T = 0, dernier = performance.now(), hudT = 0;
+
+/* la première minute de course, pour le rapport : les images lentes */
+function mesurerImagesDepart(now) {
+  const m = CHANTIER.imagesDepart;
+  if (!m || m.ms >= 60000) return;
+  if (!S.mode || S.pause || MENU.ouvert || FILM.actif || document.hidden) { m.precedente = null; return; }
+  if (m.precedente !== null) { const dt = now - m.precedente; m.ms += dt; m.n++; m.max = Math.max(m.max, dt); if (dt > 50) m.lentes++; }
+  m.precedente = now;
+}
+document.addEventListener("visibilitychange", () => { if (CHANTIER.imagesDepart) CHANTIER.imagesDepart.precedente = null; });
+
+function avancer(now, dt) {   // une image de course : la vitesse du vélo, puis le chemin parcouru
+  if (S.lance || S.mode === "essai") S.t = (now - S.t0 - S.pauseTot) / 1000;
+  capteursMaj(dt);
+  if (JAMBES.actif) S.v1 = S.v2 = S.v;
+  else { const f = 1 - Math.exp(-dt / .25); if (!S.capteur) S.v *= Math.exp(-dt / 2.2); S.v1 += (S.v - S.v1) * f; S.v2 += (S.v1 - S.v2) * f; }
+  const pas = S.v2 * dt; S.s += pas; S.dist += pas; S.vd = S.v2;
+  if (S.lance) filmNoter();
+}
+function poserImage(dt) { animerVelo(dt, S); vitesseMaj(dt); cadrer(dt, S); if (FILM.actif) filmCadrer(); else animerFantome(); }
+function boucle(now) {
+  requestAnimationFrame(boucle); if (DIAG) diagRaf();
+  if (MENU.ouvert && !FILM.actif) { mesurerImagesDepart(now); dernier = now; RENDU_TOT.pret = false; return; }
+  if (veilleMaj(now)) { dernier = now; RENDU_TOT.pret = false; return; }
+  if (now - dernier < 1000 / (DIAG && DIAG.ips || IMAGES_MAX) - 1.2) { entreDeux(now); return; }
+  const debutImage = performance.now(); if (DIAG) diagDebut();
+  if (RENDU_TOT.pret && !FILM.actif) { dessiner(); RENDU_TOT.fait = true; if (DIAG) diagPart("dessin"); }
+  const ecoule = (now - dernier) / 1000, vraiDt = clamp(ecoule, 0, 1), dt = Math.min(vraiDt, .05);
+  dernier = now; if (!S.fige) T += dt;
+  if (DIAG && DIAG.course && S.mode) diagAvance(vraiDt);
+  else if (FILM.actif) filmAvance(vraiDt);
+  else if (!S.fige && S.mode && !S.pause) avancer(now, vraiDt);
+  else S.vd = 0;
+  S.vL = JAMBES.actif && S.mode && !S.pause && !FILM.actif ? S.v2 : lerp(S.vL, S.v2, clamp(dt / 1.2, 0, 1)); S.vn = clamp((S.vL - 2.5) / 7, 0, 1.2);
+  if (S.s >= LONG) { S.s -= LONG; passerLaLigne(); }
+  poserImage(dt); if (DIAG) diagPart("logique");
+  if (!RENDU_TOT.fait) dessiner(); RENDU_TOT.pret = true; RENDU_TOT.fait = false; if (DIAG) diagPart("dessin");
+  if (CHANTIER.clic != null && S.mode && !MENU.ouvert && !S.pause && !FILM.actif) {
+    CHANTIER.jouableMs = Math.round(performance.now() - CHANTIER.clic); CHANTIER.clic = null; performance.mark("jouable");
+    CHANTIER.imagesDepart = {ms: 0, n: 0, lentes: 0, max: 0, precedente: null};
+  }
+  mesurerImagesDepart(performance.now()); mesurerTour(debutImage);
+  const entreRecent = S.mode && now - ENTRE.t < 80;
+  if (!FILM.actif && (!LEGER || now - hudT > HUD_MS) && !entreRecent) { hudT = now; hud(); }
+  if (!entreRecent && ENTRE.file.length) for (const f of ENTRE.file.splice(0)) f();
+  if (DIAG) { diagPart("hud"); diagFin(now, ecoule); }
+  compterImages(vraiDt, ecoule);
+}
+window.__image = () => { poserImage(0); dessiner(); hud(); return Math.round(S.s); };
+window.__aller = s => { S.s = s; M.y = null; CAM.y = null; return s; };
+
+/* un essai sans vélo : toucher l'écran ou la barre d'espace = un coup de pédale, « Auto » ou la touche A = 150 W */
+function majAuto() { $("bAuto").classList.toggle("on", S.auto); }
+$("bAuto").addEventListener("pointerdown", e => { e.stopPropagation(); S.auto = !S.auto; majAuto(); });
+const essai = () => S.mode === "essai" && !S.pause;
+addEventListener("pointerdown", e => { eveiller(); sonDemarrer(); if (!essai() || e.target.closest("button, #panneau, #menu")) return; S.auto = false; majAuto(); coup(); });
+addEventListener("keydown", e => { if (!essai() || e.target.closest("input")) return; if (e.code === "Space") { e.preventDefault(); S.auto = false; majAuto(); coup(); } else if (e.key === "a") { S.auto = !S.auto; majAuto(); } });

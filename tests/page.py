@@ -1,0 +1,151 @@
+"""Le jeu entier dans Chrome, avec de faux appareils (aucun vrai vélo, aucun ventilateur, aucun serveur) :
+
+    python tests/page.py                 toutes les parties, 3 à la fois (~1 min)
+    python tests/page.py cable duo       seulement celles-là ; --images dossier : garde une capture de chacune
+"""
+import json, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ICI = Path(__file__).resolve().parent
+sys.path.insert(0, str(ICI.parent / "outils"))
+from essai import AVANT, ouvrir
+
+# le programme du câble de l'écran du vélo : une trame par seconde, il accepte les niveaux et note tout ce qu'on lui demande
+FAUX_CABLE = """window.__cable = {ordres: [], vents: [], seances: 0, cad: 0, tours: 0, niveau: 1, coeur: 0, es: null, dire(o) { this.es.onmessage({data: JSON.stringify(o)}); }};
+window.EventSource = class { constructor(u) { this.url = u; this.readyState = 1; __cable.es = this; setTimeout(() => { this.onopen(); __cable.dire({k: "pilote", version: 2}); }, 50);
+  let f = 0; setInterval(() => { f += __cable.cad / 60; __cable.tours = Math.floor(f); __cable.dire({k: "d1", tours: __cable.tours, cad: __cable.cad, coeur: __cable.coeur}); }, 1000); } close() {} };
+{ const vrai = window.fetch; window.fetch = async (u, o) => { const m = String(u).match(/^http:\\/\\/127\\.0\\.0\\.1:8781\\/(niveau|vent|seance)\\/?(\\d*)/); if (!m) return vrai(u, o);
+  if (m[1] === "niveau") { __cable.niveau = +m[2]; __cable.ordres.push([Math.round(performance.now()), +m[2]]); setTimeout(() => __cable.dire({k: "d2", niv: +m[2]}), 300); }
+  else if (m[1] === "vent") __cable.vents.push(+m[2]); else __cable.seances++; return {ok: true, status: 204}; }; }"""
+ETAT = """() => ({v: +(S.v * 3.6).toFixed(1), s: Math.round(S.s), dist: Math.round(S.dist), t: +S.t.toFixed(1), lance: S.lance, braquet: BT.braquet, cadence: BT.cadence, watts: BT.puissance, pente: BT.pente, coeur: MONTRE.h, erreurs: __erreurs})"""
+
+
+def dire(nom, **k):
+    print(nom, "|", json.dumps(k, ensure_ascii=False)[:900], flush=True)
+
+
+def image(page, nom):
+    if "--images" in sys.argv:
+        page.screenshot(path=str(Path(sys.argv[sys.argv.index("--images") + 1]) / f"{nom}.png"))
+
+
+def bluetooth():
+    """un vélo FTMS (le faux home trainer) : relié tout seul, la vitesse, les rapports, l'arrêt du pédalage"""
+    with ouvrir("leger=1&faux_trainer=200") as (p, s):
+        p.wait_for_function("BT.appareil && BT.pilote === 'pente'", timeout=15000)
+        p.evaluate("commencer('vraie')")
+        p.wait_for_timeout(9000)
+        a = p.evaluate(ETAT)
+        for k in range(3):
+            p.keyboard.press("ArrowUp"); p.wait_for_timeout(150)
+        b = p.evaluate(ETAT); p.keyboard.press("ArrowDown"); p.wait_for_timeout(3000)
+        c = p.evaluate(ETAT); image(p, "bluetooth")
+        ordres = p.evaluate("__faux.commandes.filter(x => x.op === 0x11).length")
+        p.evaluate("__faux.stop()"); p.wait_for_timeout(6000); d = p.evaluate(ETAT)
+        dire("bluetooth", apres9s=a, rapports=[a["braquet"], b["braquet"], c["braquet"]], ordres=ordres, arret=d)
+        assert a["lance"] and a["v"] > 8 and a["watts"] > 80 and b["braquet"] == a["braquet"] + 3 and c["braquet"] == b["braquet"] - 1
+        assert ordres >= 4 and d["cadence"] == 0 and d["v"] < c["v"] and not d["erreurs"]
+        p.evaluate("__faux.couper()"); p.wait_for_timeout(1500); assert not p.evaluate("__erreurs.length")
+
+
+def cable():
+    """l'écran du vélo DKN : la résistance, les boutons du guidon, l'arrêt, le ventilateur, le cœur des poignées puis de la montre, le rapport"""
+    with ouvrir("leger=1&cable=1", avant=FAUX_CABLE) as (p, s):
+        p.evaluate("commencer('vraie')"); p.wait_for_timeout(1500)
+        repos = p.evaluate("__cable.vents.slice()")
+        p.evaluate("()=>{S.s=300;__cable.cad=70;__cable.coeur=95}"); p.wait_for_timeout(12000); a = p.evaluate(ETAT)
+        p.evaluate("__cable.dire({k:'e8',b:1})"); p.wait_for_timeout(300); b = p.evaluate("BT.braquet"); p.evaluate("__cable.dire({k:'e8',b:2})"); p.wait_for_timeout(300); c = p.evaluate("BT.braquet")
+        p.evaluate("recu({k:'etat',n:0,h:142})"); p.wait_for_timeout(2500); m = p.evaluate(ETAT)
+        p.evaluate("planche.details && planche.details(true)") if p.evaluate("typeof planche!=='undefined'") else None
+        image(p, "cable"); w = p.evaluate("({ordres:__cable.ordres.map(x=>x[1]),vents:__cable.vents.slice(),seances:__cable.seances,v:S.vL*3.6})")
+        p.evaluate("__cable.cad=0"); p.wait_for_timeout(3500); d = p.evaluate(ETAT)
+        p.wait_for_timeout(6000); lignes = p.evaluate("JAMBES.lignes.length"); rapport = p.evaluate("rapportVelo()")
+        p.evaluate("mettrePause()"); p.wait_for_timeout(1200); fin = p.evaluate("__cable.vents.at(-1)")
+        ec = [y - x for x, y in zip(*(lambda t: (t, t[1:]))(p.evaluate("__cable.ordres.map(x=>x[0])")))]
+        dire("cable", monte=a, guidon=[a["braquet"], b, c], coeur=[a["coeur"], m["coeur"]], niveaux=w["ordres"][:14], vents=w["vents"][-6:], v=round(w["v"], 1), arret=[d["cadence"], d["v"]], lignes=lignes, ecart_min=min(ec), vent_pause=fin)
+        assert a["v"] > 5 and max(w["ordres"]) >= 8 and b == a["braquet"] + 1 and c == a["braquet"] and w["seances"] >= 5
+        assert [a["coeur"], m["coeur"]] == [95, 142] and not any(repos) and abs(w["vents"][-1] - w["v"] * 1.5) < 4 and fin == 0
+        assert d["cadence"] == 0 and min(ec) >= 480 and lignes >= 20 and "résistance 22/12" in rapport and not d["erreurs"]
+
+
+def tacx():
+    """le Tacx de l'ami : relié par le bouton du menu, la pente envoyée, pas de rapports à l'écran"""
+    faux = (ICI / "faux_tacx.js").read_text(encoding="utf-8")
+    with ouvrir("leger=0", avant="Object.defineProperty(navigator,'bluetooth',{value:{},configurable:true});" + faux + ";__fauxTacx({watts:180});") as (p, s):
+        p.wait_for_timeout(500); p.evaluate("document.querySelector('#mbRelier').click()"); p.wait_for_function("BT.fec && BT.appareil", timeout=15000); p.wait_for_timeout(600); image(p, "tacx-menu")
+        texte = p.evaluate("document.querySelector('#menu').innerText")
+        p.evaluate("commencer('vraie')"); p.wait_for_timeout(700); p.evaluate("S.s=300"); p.wait_for_timeout(9000); a = p.evaluate(ETAT); image(p, "tacx")
+        o = p.evaluate("({pentes:__tacx.ordres.map(x=>x.pente).slice(-4),erreurs:__tacx.erreurs.length,masse:__tacx.masse})")
+        rap = p.evaluate("document.querySelector('#pRap').textContent") == ""
+        dire("tacx", menu="Tacx" in texte or "relié" in texte.lower(), roule=a, ordres=o, sans_rapports=rap)
+        assert a["v"] > 8 and a["watts"] > 100 and o["pentes"][-1] > 5 and not o["erreurs"] and o["masse"] == 85 and rap and not a["erreurs"]
+
+
+def duo():
+    """rouler à deux avec l'ami simulé de la salle locale : salon, départ ensemble, lui à l'écran, puis sa connexion perdue"""
+    port = "8797"
+    salle = subprocess.Popen(["node", str(ICI.parent / "outils/salle_locale.mjs"), "--ami", port])
+    try:
+        with ouvrir(f"leger=1&faux_trainer=200&salle={port}", reponses={"/api/moi": {}}) as (p, s):
+            p.wait_for_function("AMI.attend && AMI.attend.nom === 'Tom'", timeout=15000); p.wait_for_timeout(500); image(p, "duo-accueil")
+            p.evaluate("document.querySelector('#mbDuo').click()"); p.evaluate("()=>{const n=document.querySelector('#mbNom');if(n){n.value='Kiki';n.onchange();n.onblur()}}")
+            p.wait_for_function("etatSalon().ok && AMI.e && AMI.photo", timeout=25000); p.wait_for_timeout(800); image(p, "duo-salon")
+            p.evaluate("document.querySelector('#mbPartir').onclick()"); p.wait_for_function("S.mode === 'vraie' && !S.pause && AMI.vu", timeout=12000); p.wait_for_timeout(11000); a = p.evaluate(ETAT)
+            d = p.evaluate("({ecart:+AMI.ecart.toFixed(1),statut:AMI.statut,vu:AMI.vu,visible:AMI.g.visible,texte:texteEcartAmi(),lat:+AMI.lat.toFixed(2),appels:renderer.info.render.calls,depart:Math.round(AMI.departMs||0)})"); image(p, "duo")
+            salle.kill(); p.wait_for_timeout(9000); f = p.evaluate("({statut:AMI.statut,texte:texteEcartAmi(),v:S.v,etat:AMI.L.etat})")
+            dire("duo", moi=a, ami=d, sans_reseau=f)
+            assert d["vu"] and d["visible"] and abs(d["ecart"]) < 30 and a["v"] > 8 and f["v"] > 2 and "coup" in f["texte"] and not p.evaluate("__erreurs.length")
+    finally:
+        salle.kill()
+
+
+def faux_ami():
+    """l'ami d'essai (?faux_ami=1) : un deuxième appareil qui pédale tout seul, et le premier joueur, dans la vraie salle"""
+    port = "8798"
+    salle = subprocess.Popen(["node", str(ICI.parent / "outils/salle_locale.mjs"), port])
+    try:
+        with ouvrir(f"leger=1&faux_ami=1&salle={port}") as (p, s):
+            q = p.context.browser.new_context(viewport={'width': 1280, 'height': 720}).new_page(); q.set_default_timeout(60000); q.add_init_script(AVANT); q.goto(p.url.split("?")[0] + f"?leger=1&faux_trainer=170&salle={port}")
+            q.wait_for_function("CHANTIER.pret && COUREUR.etat === 'pret'")
+            for x in (p, q):
+                x.evaluate("()=>{MB.ecran='duo';entrerSalon();ouvrirMenu()}"); x.wait_for_function("AMI.L.etat === 'là'", timeout=15000)
+            q.evaluate("AMI.L.dire({nom:'Kiki'})"); q.wait_for_function("etatSalon().ok", timeout=20000); q.evaluate("AMI.L.partir()"); q.wait_for_function("S.mode && !S.pause", timeout=12000)
+            q.wait_for_timeout(9000)
+            a, b = p.evaluate(ETAT), q.evaluate(ETAT); n = q.evaluate("({nom:nomAmi(),statut:AMI.statut})"); image(q, "faux-ami")
+            dire("faux_ami", lui=a, moi=b, vu=n)
+            assert n["nom"] == "Ami d'essai" and a["dist"] > 0 and b["dist"] > 0 and not a["erreurs"] and not b["erreurs"]
+    finally:
+        salle.kill()
+
+
+def fantome():
+    """ton record en transparence, un tour battu, puis la sortie envoyée avec le nouveau record"""
+    pts = [x for k in range(0, 2601) for x in (round(k / 10, 1), round(k / 2600 * 1660, 1))]
+    cle = "riviere_velo_velo-col_1660m_1p3y3en"
+    avant = f"if(!localStorage.getItem('{cle}_record')){{localStorage.setItem('{cle}_record','260');localStorage.setItem('{cle}_fantome',{json.dumps(json.dumps({'t': 260, 'pts': pts}))})}}"
+    with ouvrir("leger=1&faux_trainer=230", avant=avant, reponses={"/api/moi": {"api": True, "inscrit": True}, "/api/seance": {"ok": True}}) as (p, s):
+        long = p.evaluate("LONG"); p.wait_for_function("BT.appareil"); p.evaluate("commencer('vraie')"); p.wait_for_function("S.tour === 1", timeout=30000); p.wait_for_timeout(5000)
+        a = p.evaluate("({sG:FANTOME.sG,s:S.s,calls:renderer.info.render.calls,record,cle:CLE_RECORD})"); image(p, "fantome")
+        p.evaluate("()=>{const t=S.t-S.tourT0;S.s=LONG-6;S.tourT0=S.t-251.3}"); p.wait_for_function("S.tour === 2", timeout=15000); p.wait_for_timeout(1500); image(p, "record")
+        b = p.evaluate("({tours:S.tours,record,garde:+localStorage.getItem(CLE_RECORD),annonce:document.querySelector('#annonce').innerText})")
+        dire("fantome", long=long, pendant=a, apres=b)
+        assert a["sG"] and a["cle"] == cle + "_record" and a["record"] == 260 and 250 < b["record"] < 254 and abs(b["garde"] - b["record"]) < .1
+        assert not p.evaluate("__erreurs.length")
+
+
+PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, fantome)}
+if __name__ == "__main__":
+    noms = [a for a in sys.argv[1:] if a in PARTIES]
+    if len(noms) == 1:
+        PARTIES[noms[0]]()
+        print(noms[0], ": tout va bien")
+    else:
+        t0, suite = time.time(), sys.argv[sys.argv.index("--images"):] if "--images" in sys.argv else []
+        sys.path.insert(0, str(ICI.parent)); import fabriquer; fabriquer.page(ICI.parent / "dist")
+        with ThreadPoolExecutor(3) as ex:
+            R = list(ex.map(lambda n: (n, subprocess.run([sys.executable, __file__, n, *suite], capture_output=True, text=True, encoding="utf-8")), noms or PARTIES))
+        for n, r in R:
+            print(r.stdout.strip() if not r.returncode else f"{n} : RATÉ\n{r.stdout}{r.stderr[-1500:]}")
+        print(f"{round(time.time() - t0)} s")
+        sys.exit(any(r.returncode for _, r in R))

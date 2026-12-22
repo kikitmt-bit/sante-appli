@@ -1,0 +1,160 @@
+/* ============ les matières du cycliste et de son vélo ============
+   Deux tons nets, soleil et ombre, un trait d'encre autour, des coutures à la limite de deux couleurs. Ses couleurs restent franches : ni l'étalonnage
+   ni le grain du décor. Le même code sert au cycliste, à l'ami, au vestiaire et à la photo du menu.
+     eclairerCoureur(e)       donne ses matières à un équipage (figurine + vélo), avec ses traits et ses coutures
+     veloEnUn(e, actuel)      dessine tout le vélo en trois ordres au lieu de quarante ; actuel() devient faux quand l'équipage est remplacé
+     matieresFantome()        la copie translucide */
+const BAIN = {value: new THREE.Vector3(1, 1, 1)};   // l'ombre des arbres sur lui (figurine.js, poserCoureur)
+const FLOTTE = window.FLOTTE_U = {uVent: {value: 0}, uTF: {value: 0}};   // le vent dans le tissu : coureur.js le règle
+
+/* un point du squelette ; deux : quand aucun coin ne suit plus de deux os, on n'en lit que deux */
+const OS = deux => `#include <skinning_pars_vertex>
+  mat4 osDe(vec4 i, vec4 w) { return bindMatrixInverse * (w.x * getBoneMatrix(i.x) + w.y * getBoneMatrix(i.y)${deux ? "" : " + w.z * getBoneMatrix(i.z) + w.w * getBoneMatrix(i.w)"}) * bindMatrix; }`;
+const TISSU = `uniform float uVent, uTF;
+  vec3 tissu(vec3 p, vec3 n, float f) { if (f <= 0.) return p; float o = sin(uTF * 13. + p.y * 26. + p.x * 9.) * .6 + sin(uTF * 21. + p.y * 47. - p.x * 5.) * .4, l = max(0., f - .3) / .7 * uVent;
+    p += n * o * f * uVent * .012; p.z -= l * (.1 + .015 * o); p.y += l * .03; return p; }`;
+const AVEC_VENT = o => Object.assign(o, FLOTTE);
+
+/* sorte : "corps" (un squelette), "piece" (une pièce du vélo à elle seule), ou le nombre de pièces fondues ensemble (veloEnUn) */
+const placeDe = sorte => typeof sorte === "number" ? `attribute float aOs; uniform mat4 uPlaces[${sorte}];\n#define PLACE uPlaces[int(aOs + .5)]\n` : "#define PLACE modelMatrix\n";
+function matiereCorps(sorte, deux) {
+  const corps = sorte === "corps";
+  return matiere({vertexColors: true, skinning: corps, uniforms: corps ? AVEC_VENT({uBain: BAIN}) : {uBain: BAIN}, vertexShader: `${placeDe(sorte)} ${LUMIERE} uniform vec3 uBain; varying vec3 vClair, vSombre; varying float vJour;
+    ${corps ? OS(deux) + TISSU + " attribute vec3 nLisse; attribute float flotte;" : ""}
+    void main() {
+      ${corps ? "mat4 os = osDe(skinIndex, skinWeight); vec3 n = (os * vec4(nLisse, 0.)).xyz; vec4 p = os * vec4(tissu(position, nLisse, flotte), 1.); p.w = 1.;" : "vec3 n = normal; vec4 p = vec4(position, 1.);"}
+      vec4 w = PLACE * p, q = viewMatrix * w; vJour = max(dot(normalize(mat3(PLACE) * n), SOLEIL), 0.);
+      vec3 clair = color * vec3(1., .985882, .965294), sombre = color * vec3(.66, .69, .84); float l = dot(clair, vec3(.3, .59, .11)); clair += (1. - clair) * vec3(.4, .4, .3) * l * l;   // les couleurs claires (la peau) un peu plus lumineuses
+      vec3 b = brumeVers(w.xyz - cameraPosition); float f = smoothstep(B0, B1, -q.z);
+      vClair = mix(clair * uBain, b, f); vSombre = mix(sombre * mix(vec3(1.), uBain, .74), b, f); gl_Position = projectionMatrix * q; }`,
+    fragmentShader: "precision mediump float; varying vec3 vClair, vSombre; varying float vJour; void main() { gl_FragColor = vec4(mix(vSombre, vClair, clamp((vJour - .2) / max(fwidth(vJour), 1e-4) + .5, 0., 1.)), 1.); }"});
+}
+/* le trait : la forme retournée, gonflée de « large » pixels et reculée de 4 cm, pour ne jamais manger un petit détail. lisse : son liseré */
+function matiereTrait(sorte, deux, lisse) {
+  const corps = sorte === "corps", o = {side: THREE.BackSide, skinning: corps, uniforms: {uTaille: IMAGE.taille}, vertexShader: `${placeDe(sorte)} ${corps ? OS(deux) : ""} attribute vec3 nLisse; uniform vec2 uTaille;
+    void main() {
+      ${corps ? "mat4 os = osDe(skinIndex, skinWeight); vec3 n = (os * vec4(nLisse, 0.)).xyz; vec4 p = os * vec4(position, 1.); p.w = 1.;" : "vec3 n = nLisse; vec4 p = vec4(position, 1.);"}
+      vec4 v = viewMatrix * PLACE * p, q = projectionMatrix * v; vec2 d = (mat3(viewMatrix) * mat3(PLACE) * n).xy; float l = length(d);
+      if (l > 1e-4) q.xy += d / l * ${(lisse ? 2.95 : 2).toFixed(2)} * uTaille.y / 1080. * 2. / uTaille * q.w;
+      vec4 r = projectionMatrix * vec4(v.xy, v.z - .04, 1.); q.z = r.z / r.w * q.w; gl_Position = q; }`,
+    fragmentShader: `${LUMIERE} void main() { gl_FragColor = vec4(${NOIR}, ${lisse ? ".5" : "1."}); }`};
+  return lisse ? lisere(o) : matiere(o);
+}
+/* une couture : un trait de 1,3 pixel sur une arête du corps */
+const matiereCouture = deux => matiere({skinning: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, uniforms: AVEC_VENT({uTaille: IMAGE.taille}),
+  vertexShader: `${OS(deux)} ${TISSU} attribute vec3 aAutre, aN, aN2; attribute float aCote, aFl, aFl2; attribute vec4 aSkI2, aSkW2; uniform vec2 uTaille;
+    vec4 ecran(vec3 p, mat4 os) { return projectionMatrix * modelViewMatrix * vec4((os * vec4(p, 1.)).xyz, 1.); }
+    void main() { vec4 a = ecran(tissu(position, aN, aFl), osDe(skinIndex, skinWeight)), b = ecran(tissu(aAutre, aN2, aFl2), osDe(aSkI2, aSkW2));
+      vec2 d = (b.xy / b.w - a.xy / a.w) * uTaille; float l = length(d), h = .65 * uTaille.y / 1080.; d = l > 1e-3 ? d / l : vec2(1., 0.);
+      a.xy += (vec2(-d.y, d.x) * aCote * h - d * h) * 2. / uTaille * a.w; gl_Position = a; }`,
+  fragmentShader: `${LUMIERE} void main() { gl_FragColor = vec4(${NOIR}, 1.); }`});
+/* le voile des roues qui tournent vite : coureur.js règle uAlpha selon la vitesse */
+const matiereVoile = () => matiere({vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: {uAlpha: {value: 0}},
+  vertexShader: "varying vec3 vC, vN; varying float vLoin; void main() { vC = color; vN = mat3(modelMatrix) * normal; vec4 q = modelViewMatrix * vec4(position, 1.); vLoin = -q.z; gl_Position = projectionMatrix * q; }",
+  fragmentShader: `${LUMIERE} uniform float uAlpha; varying vec3 vC, vN; varying float vLoin; void main() { vec3 n = normalize(vN); float l = floor((.6 + .4 * (dot(n, SOLEIL) * .5 + .5) + .04 * n.y) * 7. + .5) / 7.; gl_FragColor = vec4(etalonner(mix(vC * l, BRUME, smoothstep(B0, B1, vLoin) * .94)), uAlpha); }`});
+const matieresFantome = () => [false, true].map(corps => matiere({vertexColors: true, skinning: corps, transparent: true, depthWrite: false,
+  vertexShader: `${corps ? OS(false) : ""} varying vec3 vC; void main() { vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(${corps ? "(osDe(skinIndex, skinWeight) * vec4(position, 1.)).xyz" : "position"}, 1.); }`,
+  fragmentShader: `${LUMIERE} varying vec3 vC; void main() { gl_FragColor = vec4(etalonner(mix(vC, vec3(.88, .94, 1.), .7)), .42); }`}));
+/* chaque matière n'est fabriquée qu'une fois */
+const FAITES = new Map(), une = (cle, faire) => { if (!FAITES.has(cle)) FAITES.set(cle, faire()); return FAITES.get(cle); };
+const rigide = () => une("piece", () => matiereCorps("piece"));
+
+/* ---- les formes ---- */
+const cleCoin = (P, i) => Math.round(P.getX(i) * 2e3) + "," + Math.round(P.getY(i) * 2e3) + "," + Math.round(P.getZ(i) * 2e3);   // au demi-millimètre
+function lisserNormales(g) {   // nLisse : la même normale pour tous les coins au même endroit ; le trait et la limite de l'ombre en courbe
+  if (g.attributes.nLisse) return; if (!g.attributes.normal) g.computeVertexNormals();
+  const P = g.attributes.position, N = g.attributes.normal, n = P.count, cles = new Map(), sommes = [], qui = new Int32Array(n), a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const k = cleCoin(P, i); let j = cles.get(k); if (j === undefined) { cles.set(k, j = sommes.length); sommes.push([0, 0, 0]); } qui[i] = j; const s = sommes[j]; s[0] += N.getX(i); s[1] += N.getY(i); s[2] += N.getZ(i); }
+  for (let i = 0; i < n; i++) { const s = sommes[qui[i]], l = Math.hypot(...s) || 1; for (let c = 0; c < 3; c++) a[i * 3 + c] = s[c] / l; }
+  g.setAttribute("nLisse", new THREE.BufferAttribute(a, 3));
+}
+const POIDS = new WeakMap();
+function deuxPoids(a) { if (!a || a.itemSize !== 4) return false; if (!POIDS.has(a)) { let ok = true; for (let i = 0; i < a.count && ok; i++) ok = a.getZ(i) === 0 && a.getW(i) === 0; POIDS.set(a, ok); } return POIDS.get(a); }
+const lire = (A, i, c) => A.array[i * A.itemSize + c];
+/* les coutures : les arêtes entre deux couleurs du corps (le col, les manches, le cuissard, les gants), sauf sur la tête */
+function coutures(o) {
+  const g = o.geometry, {position: P, color: C, skinIndex: SI, skinWeight: SW, nLisse: N, flotte: FL} = g.attributes, I = g.index, n = P.count; if (!C || !SI) return;
+  const cles = Array.from({length: n}, (_, i) => cleCoin(P, i)), tete = new Set(); o.skeleton.bones.forEach((b, i) => { if (/head|neck|jaw|eye|tete|cou/i.test(b.name)) tete.add(i); });
+  const nt = (I ? I.count : n) / 3, id = j => I ? I.getX(j) : j, aretes = new Map();
+  for (let t = 0; t < nt; t++) for (let e = 0; e < 3; e++) { const ia = id(3 * t + e), ib = id(3 * t + (e + 1) % 3), a = cles[ia], b = cles[ib], k = a < b ? a + "|" + b : b + "|" + a;
+    let A = aretes.get(k); if (!A) aretes.set(k, A = {ia, ib, t: []}); A.t.push(id(3 * t)); }
+  const osPrincipal = i => { let m = 0, b = 0; for (let c = 0; c < 4; c++) { const w = lire(SW, i, c); if (w > m) { m = w; b = lire(SI, i, c); } } return b; };
+  const ecartCouleur = (i, j) => Math.max(Math.abs(C.getX(i) - C.getX(j)), Math.abs(C.getY(i) - C.getY(j)), Math.abs(C.getZ(i) - C.getZ(j)));
+  const garde = [...aretes.values()].filter(A => A.t.length === 1 || A.t.length === 2 && ecartCouleur(A.t[0], A.t[1]) > .12 && !(tete.has(osPrincipal(A.ia)) && tete.has(osPrincipal(A.ib))));
+  if (!garde.length) return;
+  const r = new THREE.BufferGeometry(), index = [], col = (nom, k, valeur) => { const D = new Float32Array(garde.length * 4 * k); garde.forEach((A, i) => { for (let q = 0; q < 4; q++) for (let c = 0; c < k; c++) D[(4 * i + q) * k + c] = valeur(q < 2 ? A.ia : A.ib, q < 2 ? A.ib : A.ia, c, q); }); r.setAttribute(nom, new THREE.BufferAttribute(D, k)); };
+  col("position", 3, (i, j, c) => lire(P, i, c)); col("aAutre", 3, (i, j, c) => lire(P, j, c)); col("aCote", 1, (i, j, c, q) => q % 2 ? 1 : -1); col("aN", 3, (i, j, c) => lire(N, i, c)); col("aN2", 3, (i, j, c) => lire(N, j, c));
+  col("skinIndex", 4, (i, j, c) => lire(SI, i, c)); col("skinWeight", 4, (i, j, c) => lire(SW, i, c)); col("aSkI2", 4, (i, j, c) => lire(SI, j, c)); col("aSkW2", 4, (i, j, c) => lire(SW, j, c));
+  col("aFl", 1, i => FL ? FL.getX(i) : 0); col("aFl2", 1, (i, j) => FL ? FL.getX(j) : 0);
+  garde.forEach((A, k) => { const v = 4 * k; index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }); r.setIndex(index);
+  const deux = deuxPoids(r.attributes.skinWeight) && deuxPoids(r.attributes.aSkW2);
+  accrocher(o, "couture", r, une("couture" + deux, () => matiereCouture(deux)));
+}
+/* un dessin de plus sur la même pièce, qui suit ses mouvements ; userData.trait : jamais copié sur le fantôme */
+function accrocher(o, nom, g, m, ordre = o.renderOrder) {
+  const c = o.isSkinnedMesh ? new THREE.SkinnedMesh(g, m) : new THREE.Mesh(g, m); if (o.isSkinnedMesh) { c.bind(o.skeleton, o.bindMatrix); c.bindMode = o.bindMode; }
+  c.userData.trait = true; c.name = nom; c.frustumCulled = false; c.renderOrder = ordre; o.add(c); return c;
+}
+/* ce qui est cerné : le corps (sa version simplifiée), les pneus, le cadre et la fourche */
+const cerne = o => !o.userData.voile && (o.isSkinnedMesh ? /^figurine/.test(o.name) : o.userData.tag === "pneu" || o.name === "piece_fort" && o.parent && /^(direction|velo)$/.test(o.parent.name));
+function tracer(groupe) {
+  const L = []; groupe.traverse(o => { if (o.isMesh && o.geometry && !o.userData.trait && cerne(o)) L.push(o); });
+  for (const o of L) {
+    if (!o.isSkinnedMesh) { accrocher(o, "trait", o.geometry, une("trait-piece", () => matiereTrait("piece"))); continue; }
+    const loin = o.name === "figurine" && o.parent && o.parent.children.find(n => n.name === "figurine_loin"), g = (loin || o).geometry, deux = deuxPoids(g.attributes.skinWeight);
+    accrocher(o, "trait", g, une("trait" + deux, () => matiereTrait("corps", deux))); accrocher(o, "lisere", g, une("lisere" + deux, () => matiereTrait("corps", deux, true)), ORDRE.lisse + 3);
+  }
+}
+/* les coins en double (mêmes valeurs dans tous ces attributs, au centième de millimètre et au dixième de degré près) ne sont gardés qu'une fois */
+const SERRES = new WeakMap();
+function resserrer(g, noms) {
+  let R = SERRES.get(g); if (!R) SERRES.set(g, R = new Map()); const cle = noms.join(); if (R.has(cle)) return R.get(cle); R.set(cle, g);
+  const A = noms.map(n => g.attributes[n]), n = g.attributes.position.count; if (n < 6 || !A.every(a => a && !a.isInterleavedBufferAttribute && a.array.length === n * a.itemSize)) return g;
+  const fin = {position: 1e5, normal: 512, nLisse: 512}, B = A.map((a, k) => new Uint32Array(Float32Array.from(a.array, fin[noms[k]] ? v => Math.round(v * fin[noms[k]]) + 0 : v => v).buffer)), T = A.map(a => a.itemSize);
+  let taille = 1024; while (taille < n * 2) taille *= 2; const table = new Int32Array(taille).fill(-1), garde = [], ind = new Uint32Array(n);
+  const pareil = (i, r) => { for (let a = 0; a < B.length; a++) for (let c = 0; c < T[a]; c++) if (B[a][r * T[a] + c] !== B[a][i * T[a] + c]) return false; return true; };
+  for (let i = 0; i < n; i++) { let h = 2166136261; for (let a = 0; a < B.length; a++) for (let c = 0; c < T[a]; c++) h = Math.imul(h ^ B[a][i * T[a] + c], 16777619);
+    let p = (h ^ h >>> 16) & taille - 1; while (table[p] >= 0 && !pareil(i, garde[table[p]])) p = p + 1 & taille - 1;
+    if (table[p] < 0) { table[p] = garde.length; garde.push(i); } ind[i] = table[p]; }
+  const m = garde.length; if (m > n * .9) return g;
+  const h = new THREE.BufferGeometry(), J = g.index ? Uint32Array.from(g.index.array, v => ind[v]) : ind;
+  noms.forEach((nom, k) => { const t = T[k], S = A[k].array, D = new S.constructor(m * t); garde.forEach((i, j) => { for (let c = 0; c < t; c++) D[j * t + c] = S[i * t + c]; }); h.setAttribute(nom, new THREE.BufferAttribute(D, t, A[k].normalized)); });
+  h.setIndex(new THREE.BufferAttribute(m < 65536 ? new Uint16Array(J) : J, 1)); if (g.boundingSphere) h.boundingSphere = g.boundingSphere.clone(); R.set(cle, h); return h;
+}
+
+function eclairerCoureur(e) {
+  const L = []; e.groupe.traverse(o => { if (o.isMesh && o.geometry && !o.userData.trait) L.push(o); });
+  for (const o of L) { lisserNormales(o.geometry);
+    if (!o.isSkinnedMesh) o.material = o.userData.voile ? une("voile", matiereVoile) : rigide();
+    else if (o === e.figurine || o === e.figurineLoin) { const deux = deuxPoids(o.geometry.attributes.skinWeight); o.material = une("corps" + deux, () => matiereCorps("corps", deux)); } }
+  for (const o of L) if (o.isSkinnedMesh) coutures(o);
+  tracer(e.groupe);
+  e.groupe.traverse(o => { if (!o.isMesh || !o.geometry) return; const A = o.geometry.attributes;   // après les traits et les coutures, qui partent des formes d'origine
+    if (o.name === "trait" && !o.isSkinnedMesh) o.geometry = resserrer(o.geometry, ["position", "nLisse"]);
+    else if (o.name === "figurine") o.geometry = resserrer(o.geometry, ["position", "color", "skinIndex", "skinWeight", "nLisse"].concat(A.flotte ? ["flotte"] : []));
+    else if (o.material === rigide() && o.name !== "chaine" && !o.userData.base) o.geometry = resserrer(o.geometry, ["position", "normal", "color"]); });   // la chaîne bouge ses coins elle-même
+}
+
+/* ---- le vélo en trois ordres de dessin : sa matière, son trait, le liseré ----
+   Chaque pièce (roues, pédales, guidon, cadre…) reste dans l'arbre du cycliste, qui la tourne et la cache, mais ne se dessine plus elle-même : ses
+   triangles sont dans un maillage commun, où chaque coin sait de quelle pièce il est. */
+const VELOS = [], NULLE = new THREE.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), INVISIBLE = new THREE.MeshBasicMaterial({visible: false});
+function fondre(L, noms) {
+  const G = L.map(o => o.geometry), n = G.reduce((s, g) => s + g.attributes.position.count, 0), g = new THREE.BufferGeometry(), os = new Float32Array(n), I = []; let d = 0;
+  for (const a of noms) { const t = G[0].attributes[a].itemSize, D = new Float32Array(n * t); let o = 0; for (const h of G) { const m = h.attributes.position.count * t; D.set(h.attributes[a].array.subarray(0, m), o); o += m; } g.setAttribute(a, new THREE.BufferAttribute(D, t)); }
+  G.forEach((h, k) => { const m = h.attributes.position.count, J = h.index; os.fill(k, d, d + m); for (let i = 0; i < (J ? J.count : m); i++) I.push(d + (J ? J.getX(i) : i)); d += m; });
+  g.setAttribute("aOs", new THREE.BufferAttribute(os, 1)); g.setIndex(I); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); for (const o of L) o.material = INVISIBLE; return g;
+}
+function veloEnUn(e, actuel) {
+  const pieces = [], traits = [], dessins = []; e.groupe.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) { if (o.name === "trait") traits.push(o); else if (o.material === rigide() && o.name !== "chaine") pieces.push(o); } });
+  const lot = (L, noms, matieres) => { const g = fondre(L, noms), places = L.map(() => NULLE);
+    for (const [m, ordre] of matieres) { m.uniforms.uPlaces = {value: places}; const M = new THREE.Mesh(g, m); M.name = "velo"; M.renderOrder = ordre; M.frustumCulled = false; M.matrixAutoUpdate = false; scene.add(M); dessins.push(M); } return {L, places}; };
+  const lots = [lot(pieces, ["position", "normal", "color"], [[matiereCorps(pieces.length), ORDRE.cycliste]]), lot(traits, ["position", "nLisse"], [[matiereTrait(traits.length), ORDRE.cycliste], [matiereTrait(traits.length, false, true), ORDRE.lisse + 3]])];
+  VELOS.push({e, actuel, lots, dessins});
+}
+function majVelos() {   // à chaque image, les pièces étant à leur place
+  for (let k = VELOS.length - 1; k >= 0; k--) { const V = VELOS[k], G = V.e.groupe;
+    if (!V.actuel()) { for (const M of V.dessins) { scene.remove(M); M.geometry.dispose(); M.material.dispose(); } VELOS.splice(k, 1); continue; }   // le vestiaire a refait cet équipage
+    let vu = true; for (let p = G; p && vu; p = p.parent) vu = p.visible; for (const M of V.dessins) M.visible = vu;
+    if (vu) for (const l of V.lots) l.L.forEach((o, i) => { let ok = true; for (let p = o; p !== G && ok; p = p.parent) ok = p.visible; l.places[i] = ok ? o.matrixWorld : NULLE; }); }
+}
