@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bulle contre Bulle B</title>
+<meta name="claude:search" content="Comparateur avant / après d'un jeu de vélo en style bande dessinée. On déplace un trait vertical sur l'image : à gauche l'ancienne version, à droite la nouvelle, à dix endroits du même circuit. Loupe, repérage des points qui changent et temps de calcul de chaque image. Aussi appelé curseur avant après, before after slider.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Londrina+Solid:wght@900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff3d9,#142433);--ink:light-dark(#142433,#fff3d9);--boite:light-dark(#fffaf0,#1e3447);--jaune:#ffd43f;--rouge:#d95134;--nuit:#142433}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 "Barlow Semi Condensed",Arial Narrow,sans-serif;overflow-x:clip}
+main{max-width:1320px;margin:auto;padding:18px 16px 40px}
+h1,h2,b.chiffre{font-family:"Londrina Solid",Impact,sans-serif;font-weight:900;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,4.4vw,46px)}h2{font-size:30px}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px 20px;margin-bottom:12px}
+button{font:600 17px/1.1 "Barlow Semi Condensed",Arial Narrow,sans-serif;color:var(--ink);background:var(--boite);border:3px solid var(--ink);border-radius:8px;min-height:46px;padding:8px 16px;cursor:pointer}
+button[aria-pressed=true]{background:var(--jaune);color:var(--nuit)}
+:focus-visible{outline:4px solid var(--rouge);outline-offset:2px}
+.outils{display:flex;flex-wrap:wrap;gap:8px}
+#vue{position:relative;aspect-ratio:16/9;width:100%;overflow:hidden;border:4px solid var(--ink);border-radius:8px;background:var(--nuit);cursor:ew-resize;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#vue.loupe{cursor:grab;touch-action:none}
+.calque{position:absolute;inset:0}
+.calque img{position:absolute;inset:0;width:100%;height:100%;transform-origin:0 0;pointer-events:none;-webkit-user-drag:none}
+#vue.loupe img{image-rendering:pixelated}
+#change{z-index:2;pointer-events:none}
+#change[hidden]{display:none}
+.nom{position:absolute;z-index:3;top:12px;padding:5px 14px 7px;border:3px solid var(--nuit);border-radius:8px;font:900 clamp(18px,2.6vw,28px)/1.05 "Londrina Solid",Impact,sans-serif;pointer-events:none;color:var(--nuit)}
+#nA{left:12px;background:#fffaf0}#nB{right:12px;background:var(--jaune)}
+#trait{position:absolute;z-index:4;top:0;bottom:0;width:48px;margin-left:-24px;cursor:ew-resize;touch-action:none}
+#trait::before{content:"";position:absolute;left:21px;width:6px;top:0;bottom:0;background:#fffaf0;box-shadow:0 0 0 2px var(--nuit)}
+#trait::after{content:"◀ ▶";position:absolute;left:-4px;top:50%;width:56px;height:56px;margin-top:-28px;display:grid;place-items:center;border-radius:50%;background:var(--jaune);border:3px solid var(--nuit);color:var(--nuit);font:700 15px/1 Arial,sans-serif;letter-spacing:1px}
+#bas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px 34px;margin:16px 0 18px;align-items:start}
+#bas p{margin:6px 0 0;max-width:60ch}
+.nav{display:flex;gap:8px;margin-top:12px}
+.barre{display:grid;grid-template-columns:72px minmax(0,1fr) 74px;gap:12px;align-items:center;margin-top:8px}
+.barre i{display:block;height:26px;border:3px solid var(--ink);border-radius:5px;background:var(--boite)}
+.barre.b i{background:var(--jaune)}
+b.chiffre{font-size:26px;text-align:right}
+#lieux{display:grid;grid-auto-flow:column;grid-auto-columns:158px;gap:10px;overflow-x:auto;padding:4px 4px 12px;scroll-snap-type:x proximity}
+#lieux button{display:flex;flex-direction:column;align-items:stretch;padding:0;overflow:hidden;text-align:left;scroll-snap-align:start;font-size:15px}
+#lieux img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+#lieux span{display:block;padding:6px 9px 8px}
+@media(max-width:760px){#trait::after{left:4px;width:40px;height:40px;margin-top:-20px;font-size:11px}main{padding-inline:0}header,#bas,.bilan{padding-inline:16px}#vue{border-inline:0;border-radius:0}#bas{grid-template-columns:minmax(0,1fr)}#lieux{padding-inline:16px;grid-auto-columns:136px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Bulle contre Bulle B</h1>
+  <div class="outils">
+    <button id="loupe" aria-pressed="false">Loupe × 4</button>
+    <button id="points" aria-pressed="false">Montrer ce qui change</button>
+  </div>
+</header>
+<div id="vue">
+  <div class="calque" id="cB"><img id="iB" alt="Bulle B, la nouvelle version"></div>
+  <div class="calque" id="cA"><img id="iA" alt="Bulle, la version actuelle"></div>
+  <div class="calque" id="change" hidden><img id="iC" alt="Les points qui changent, entourés"></div>
+  <div class="nom" id="nA">Bulle</div><div class="nom" id="nB">Bulle B</div>
+  <div id="trait" role="slider" tabindex="0" aria-label="Déplacer le trait entre Bulle et Bulle B" aria-valuemin="0" aria-valuemax="100"></div>
+</div>
+<section id="bas">
+  <div>
+    <h2 id="titre"></h2>
+    <p id="ecart"></p>
+    <div class="nav"><button id="avant">◀ Précédent</button><button id="apres">Suivant ▶</button></div>
+  </div>
+  <div>
+    <h2>Temps de calcul de cette image</h2>
+    <div class="barre"><span>Bulle</span><i id="bA"></i><b class="chiffre" id="tA"></b></div>
+    <div class="barre b"><span>Bulle B</span><i id="bB"></i><b class="chiffre" id="tB"></b></div>
+    <p>En millisecondes, sur le PC. Plus c'est court, plus le vélo a de marge.</p>
+  </div>
+</section>
+<div id="lieux" aria-label="Les endroits du petit col"></div>
+<p class="bilan" id="bilan"></p>
+</main>
+<script>
+{
+const $ = i => document.getElementById(i), n1 = x => x.toFixed(1).replace(".", ","), G = 4;
+let L = [], k = 0, x = .4, loupe = false, px = .5, py = .55, tenu = null;
+const borne = (v, a, b) => Math.max(a, Math.min(b, v));
+function placer() {
+  $("trait").style.left = x * 100 + "%"; $("cA").style.clipPath = `inset(0 ${(1 - x) * 100}% 0 0)`; $("trait").setAttribute("aria-valuenow", Math.round(x * 100));
+  const g = loupe ? G : 1, tx = loupe ? borne(.5 - px * g, 1 - g, 0) : 0, ty = loupe ? borne(.5 - py * g, 1 - g, 0) : 0;
+  for (const i of ["iA", "iB", "iC"]) $(i).style.transform = `translate(${tx * 100}%, ${ty * 100}%) scale(${g})`;
+  $("nA").style.opacity = x < .12 ? 0 : 1; $("nB").style.opacity = x > .88 ? 0 : 1;
+}
+function aller(i) {
+  k = (i + L.length) % L.length; const l = L[k];
+  $("iA").src = l.m + "-a.webp"; $("iB").src = l.m + "-b.webp"; $("iC").src = l.m + "-c.png";
+  $("titre").textContent = l.nom + ", " + l.m.toLocaleString("fr-FR") + " m";
+  $("ecart").textContent = l.points + " points sur 2 millions changent nettement ici, presque tous au bord des arbres.";
+  const max = Math.max(...L.map(q => q.a)); $("bA").style.width = l.a / max * 100 + "%"; $("bB").style.width = l.b / max * 100 + "%"; $("tA").textContent = n1(l.a); $("tB").textContent = n1(l.b);
+  [...$("lieux").children].forEach((b, j) => b.setAttribute("aria-pressed", j === k));
+  const b = $("lieux").children[k], z = $("lieux"); z.scrollTo({left: b.offsetLeft - z.offsetLeft - (z.clientWidth - b.clientWidth) / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+}
+const vue = $("vue"), trait = $("trait");
+vue.addEventListener("pointerdown", e => { if (e.button) return; tenu = {quoi: !loupe || trait.contains(e.target) ? "trait" : "image", X: e.clientX, Y: e.clientY, px, py}; vue.setPointerCapture(e.pointerId); if (tenu.quoi === "trait") bouger(e); });
+function bouger(e) {
+  if (!tenu) return; const r = vue.getBoundingClientRect();
+  if (tenu.quoi === "trait") x = borne((e.clientX - r.left) / r.width, 0, 1);
+  else { const m = .5 / G; px = borne(tenu.px - (e.clientX - tenu.X) / r.width / G, m, 1 - m); py = borne(tenu.py - (e.clientY - tenu.Y) / r.height / G, m, 1 - m); }
+  placer();
+}
+vue.addEventListener("pointermove", bouger);
+for (const f of ["pointerup", "pointercancel"]) vue.addEventListener(f, () => { tenu = null; });
+trait.addEventListener("keydown", e => { const d = {ArrowLeft: -.02, ArrowRight: .02}[e.key]; if (!d) return; e.preventDefault(); x = borne(x + d, 0, 1); placer(); });
+$("loupe").onclick = () => { loupe = !loupe; $("loupe").setAttribute("aria-pressed", loupe); vue.classList.toggle("loupe", loupe); placer(); };
+$("points").onclick = () => { const c = $("change"); c.hidden = !c.hidden; $("points").setAttribute("aria-pressed", !c.hidden); };
+$("avant").onclick = () => aller(k - 1); $("apres").onclick = () => aller(k + 1);
+placer();
+fetch("lieux.json").then(r => r.json()).then(d => {
+  L = d;
+  for (const [i, l] of L.entries()) { const b = document.createElement("button"), m = document.createElement("img"), s = document.createElement("span"); m.src = l.m + "-p.webp"; m.alt = ""; m.loading = "lazy"; s.textContent = l.m.toLocaleString("fr-FR") + " m · " + l.nom; b.append(m, s); b.onclick = () => aller(i); $("lieux").append(b); }
+  const a = L.reduce((s, l) => s + l.a, 0) / L.length, b = L.reduce((s, l) => s + l.b, 0) / L.length;
+  $("bilan").textContent = "Sur ces dix endroits du petit col : " + n1(a) + " ms par image pour Bulle, " + n1(b) + " ms pour Bulle B, soit " + Math.round((1 - b / a) * 100) + " % de calcul en moins. Mesuré sur le PC le 22 décembre 2026, pas encore sur le vélo.";
+  aller(0);
+}).catch(() => { $("titre").textContent = "Les images n'ont pas pu être chargées. Recharge la page."; });
+}
+</script>
+</body>
+</html>

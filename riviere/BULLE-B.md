@@ -26,5 +26,8 @@ visiblement (110 au pire), tous au bord des feuillages ; en roulant tout le tour
 Pièges : une matière créée après le chargement doit recevoir l'étalonnage et la marque du ciel tout de suite (`etalGAMateriau`, `stencilCiel`), sinon le ciel,
 peint en dernier, la recouvre (le vélo de l'ami sortait blanc) ; `preparer_sols.cjs` cuit les sols d'après le code de la page.
 
+**Montrer à Kiki : une page avant / après avec un trait à déplacer, à chaque étape** (22/12, sa demande ; il jugeait déjà comme ça avec ChatGPT) :
+`outils/comparer/` (`fabriquer.py`), dix endroits du petit col, loupe, points qui changent, temps mesurés. Étape 1 : https://claude.ai/artifact/3L8NVKK8Pup511np8TmnKq
+
 ## Ensuite, une étape à la fois, avec des images avant / après
 2. Les bords de la route : vrais fossés, talus, buissons et arbres proches. 3. La route et le sol nets de près. 4. Les bords des formes lissés.
