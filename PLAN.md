@@ -30,17 +30,20 @@ un pont au-dessus de la route de la vallée ; **la petite boucle** autour d'un g
 Le décor est entièrement refabriqué par `atelier/` (avant : relu depuis l'ancienne version). Plus riche et plus léger : 135 000 triangles par image en moyenne au lieu de 169 000, 30 dessins au lieu de 33.
 **Pas encore mesuré sur l'écran du vélo.**
 
-## Le cycliste : l'audit (22/12 au soir ; Kiki aime le trait fin et a demandé l'audit AVANT toute modif : ne rien changer sans son accord)
-Bon, à garder : la posture de côté, les gestes, le volcan dans le dos, le vélo orange, le casque et les chaussettes clairs. Pas de nouveau personnage, pas de vrai réalisme.
-À la taille du jeu (300 pixels de haut), ce qui se voit, dans l'ordre : la couleur du maillot, les épaules, le trait. Le visage ne se voit pas. Essais faits sur une copie, rien dans le jeu :
-1. **Le dessin** (`code/cycliste/matieres.js`) : trait 1,15 pixel au lieu de 2 (liseré 2,1 au lieu de 2,95), encre (.13, .19, .25) ; `smoothstep(.06, .42, vJour)` ; ombre teintée par le ciel et l'herbe,
-   `color * mix(vec3(.6, .7, .62), vec3(.72, .77, .9), ciel)` ; couleurs à 60 % vers `etalonner`.
-2. **Le corps** (`coureur/figurine.js`, `habiller`) : l'épaule est une boule posée à côté du torse. Un trapèze (sphère étirée de (±.085, 1.468) jusqu'à l'épaule, rayon .062, os `clavicle`) et un deltoïde plus long
-   (.060, .092, .058, descendu à .034) la relient au dos : l'effet poupée disparaît. Mollet `G[2]` .073 / .084, cheville .032, 12 côtés au lieu de 8. +2 300 triangles.
-3. **La nuque et le casque** : casque trop haut (bande de front devant, bande de peau derrière). Changer `BORD.route` ne suffit pas, c'est `couvreChef` qui place la coque. Cheveux plus bas dans la nuque.
-4. **Les couleurs par défaut** : maillot bleu nuit et cuissard presque noir sur une route grise. Essayé : #2B7F9A et #22405E.
-5. **Le visage**, en dernier : seulement pour le film et le vestiaire.
-6. **Le mouvement** : épaules et bassin qui vivent davantage en montée, à juger en roulant.
+## Le cycliste : on ne change rien pour l'instant (Kiki, 22/12 au soir)
+Essayés et mis de côté, chacun sur sa branche locale : le trait fin, l'ombre douce, les épaules et les mollets repris (`bulle-b-cycliste` ; Kiki les trouvait mieux, à lui redemander) ; les visages
+(`bulle-b-visage` : refusés ; « une tête en V, un cou tout petit » de dos). La prochaine fois : les visages TÊTE NUE, sans casque ni lunettes, et avec SA tenue (cheveux bruns, sans casque, maillot jaune uni,
+cuissard noir, vélo blanc), de dos d'abord ; garder la forme de tête et le cou d'aujourd'hui.
+À corriger alors : la sangle de serrage du casque fait le tour par l'intérieur de la tête et ressort sur les joues (réparé sur `bulle-b-cycliste`).
+
+## La revue des 14 drapeaux du 22/12 (rien de corrigé, accord de Kiki attendu)
+Les captures : dépôt privé, `data/riviere/signalements/20261222-*.json`. Page « Bulle B : tes quatorze drapeaux ».
+- **5 (m 620) et 8 (m 1134), sûrs** : bosses de 50 à 70 cm au bord de la route. Deux lignes mises bout à bout (le lacet coupé à `milieu`, `R` collée sur `C`) : `fondu` de relief.py arrondit le raccord comme
+  un carrefour. Ne pas arrondir entre deux lignes qui se prolongent ; ajouter à `niveau.py` un contrôle de la largeur, mètre par mètre (aucun saut de plus de 35 cm hors carrefour).
+- **1 (m 78)** : buissons = une carte plate au pied coupé droit. **6 (m 889), 11 (m 2058)** : chemins de terre flous, orange ou brun-vert selon le pré. **2 (m 220), 12 (m 2153)** : « cédez le passage » de trois
+  petits traits ; au 12, le cycliste coupe aussi la ligne de la grande route. **13 (m 2245)** : pied du pont brun et flou, gros plis sombres.
+- **Probables** : 3 (m 379) la route au loin réduite à un fil ; 9 (m 1171) la route coupée net sur l'horizon ; 10 (m 1409) la glissière, une grosse barre avec peu de poteaux.
+- **À lui demander** : 4 (m 513) le pont aux trois arches ; 7 (m 957) la montée ; 14 (m 15) l'arrivée, sans aucune ligne au sol.
 
 ## Chantier 3 : ce qui a été fait (22/12)
 Mesuré sur le PC (processeur ralenti deux fois, 1920 × 1080, deux cyclistes, les deux versions en alternance) :
