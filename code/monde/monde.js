@@ -17,7 +17,8 @@ async function lireFichier(nom, lu) {
 /* le paquet : la longueur de l'en-tête, l'en-tête (JSON, où chaque tableau est {"@": sa sorte, n, o}), puis les tableaux, alignés sur 8 octets */
 const SORTES = {Float32Array, Int8Array, Uint8Array, Uint16Array, Uint32Array};
 async function deballer(blob) {
-  const B = await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), t = new DataView(B).getUint32(0, true), debut = Math.ceil((4 + t) / 8) * 8;
+  const [a, b] = new Uint8Array(await blob.slice(0, 2).arrayBuffer()), serre = a === 0x1f && b === 0x8b;   // un serveur peut l'avoir déjà déplié
+  const B = await new Response(serre ? blob.stream().pipeThrough(new DecompressionStream("gzip")) : blob).arrayBuffer(), t = new DataView(B).getUint32(0, true), debut = Math.ceil((4 + t) / 8) * 8;
   return JSON.parse(new TextDecoder().decode(new Uint8Array(B, 4, t)), (k, v) => v && SORTES[v["@"]] ? new SORTES[v["@"]](B, debut + v.o, v.n) : v);
 }
 const bitmap = b => createImageBitmap(b, {premultiplyAlpha: "none", colorSpaceConversion: "none"});
