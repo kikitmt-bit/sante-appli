@@ -49,6 +49,15 @@ jobs:
           git fetch --depth=1 origin pathetico-monde
           git worktree add "$RUNNER_TEMP/monde" FETCH_HEAD
           cd "$RUNNER_TEMP/monde" && python riviere/outils/pathetico.py --monde "$GITHUB_WORKSPACE/riviere/cloudflare/dist/monde"
+      # (22/12) Bulle B, la version parallèle de Bulle (branche bulle-b, riviere/BULLE-B.md), sous /bulle-b/. /monde/ ne change pas ; si cette page rate,
+      # la publication continue sans elle.
+      - name: Bulle B (/bulle-b/)
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        continue-on-error: true
+        run: |
+          git fetch --depth=1 origin bulle-b
+          git worktree add "$RUNNER_TEMP/bulle-b" FETCH_HEAD
+          cd "$RUNNER_TEMP/bulle-b" && python riviere/outils/pathetico.py --monde "$GITHUB_WORKSPACE/riviere/cloudflare/dist/bulle-b"
       - name: Créer le projet la première fois
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         working-directory: riviere/cloudflare
