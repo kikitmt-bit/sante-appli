@@ -7,7 +7,7 @@ function salonBulle() {
   const cav = (f, x, plus = "") => `<image href="${escM(f)}" x="${x}" y="490" width="500" height="511" ${plus}/>`;
   const etiquette = (pret, texte) => `<div class="mb-pret${pret ? " ok" : ""}">${texte}</div>`;
   return `<svg class="mb-fond" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
-      ${caseBulle("c", Q.c, `<image href="${escM(MB.dossier + "velo-col.webp")}" x="40" y="-330" width="1840" height="1000" preserveAspectRatio="xMidYMid slice"/>`)}
+      ${caseBulle("c", Q.c, `<image href="${escM(MB.dossier + "velo-col.webp")}" x="40" y="-10" width="1840" height="640" preserveAspectRatio="xMidYMid slice"/>`)}
       ${caseBulle("a", Q.a, `<polygon points="0,930 1000,880 1000,1060 0,1060" fill="#5b5b72"/>${cav(photoBulle(), 236)}`, 6, "#9fd0d8")}
       ${caseBulle("b", Q.b, `<polygon points="940,880 1890,930 1890,1060 940,1060" fill="${autre ? "#5b5b72" : "#2b4353"}"/>${autre && AMI.photo ? cav(AMI.photo, 1350) : cav(MB.dossier + "coureur.webp", 1350, 'style="filter:brightness(0)" opacity=".28"')}`, 6, autre ? "#f2c9a0" : "#3d5666")}
       <polygon points="${ptsBulle(Q.partir)}" fill="${E.ok ? "#ffd43f" : "#fff0b8"}" stroke="${ENCRE}" stroke-width="6" stroke-linejoin="round"/><path d="M800 914v64l54-32z" fill="${ENCRE}"${E.ok ? "" : ` opacity=".35"`}/></svg>
