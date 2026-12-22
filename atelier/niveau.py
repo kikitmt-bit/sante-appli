@@ -28,18 +28,35 @@ def bande(l, u0, u1, d0, d1):
     i = lambda u: np.array([np.interp(u, np.arange(l.n), l.P[:, k]) for k in (0, 1)]); a, b = i(u0), i(u1); t = (b - a) / np.hypot(*(b - a)); n = np.array([-t[1], t[0]]); return np.array([a + n * d0, b + n * d0, b + n * d1, a + n * d1])
 
 
+def voies(R):
+    """les routes en goudron, chacune d'un seul tenant (celle qui passe sur le pont est coupée en deux dans R.lignes)"""
+    p = R.ponts[0]; return [trace.Ligne("V", p["P"], p["demi"], "grande")] + [l for l in R.lignes if l.sorte == "route"]
+
+
+def carrefours(R, sorte):
+    """chaque bout d'une ligne de cette sorte posé sur une route : (la ligne, son bout 0 ou n - 1, le sens où elle s'éloigne, la route qui la porte, à quel mètre de cette route)"""
+    for l in R.lignes:
+        for u, s in ((0, 1), (l.n - 1, -1)):
+            for w in voies(R):
+                d, m = w.place(l.P[u:u + 1, 0], l.P[u:u + 1, 1])[:2]
+                if l.sorte == sorte and w.nom != l.nom and d[0] < w.demi: yield l, u, s, w, float(m[0])
+
+
+TRAIT, PAS = 3, 8   # la ligne pointillée : un trait de 3 m tous les 8 m, d'un bout à l'autre de la grande route, devant les chemins et les carrefours aussi
+def pointilles(R):
+    """(4 coins, mètre, sur le pont ?) de chaque trait : une seule règle, pour la route comme pour le tablier (ouvrages.py)"""
+    p = R.ponts[0]; V = voies(R)[0]
+    for u in range(V.n % PAS + 330, V.n - 330, PAS): yield bande(V, u, u + TRAIT, -.06, .06), u, p["a"] - TRAIT - .2 < u < p["b"] + .2
+
+
 def marques(R):
     """ce qui est peint à plat, (4 coins, couleur) : la ligne pointillée de la grande route, les bandes des carrefours, les reflets du ruisseau"""
-    p = R.ponts[0]; V = trace.Ligne("V", p["P"], p["demi"]); L = []; C, B, E, S = (next(l for l in R.lignes if l.nom == n) for n in "CBES")
-    goudron = lambda q: R.hauteur(q[:, 0], q[:, 1], True)[3]; pres = trace.cKDTree(np.c_[R.chemin[0], R.chemin[1]])
-    for u in range(V.n % 8 + 330, V.n - 330, 8):   # le tablier du pont a les siennes (ouvrages.py)
-        q = bande(V, u, u + 3, -.06, .06); m = q.mean(0)
-        if C.bord(m[:1], m[1:2])[0][0] > 5.6 and B.bord(m[:1], m[1:2])[0][0] > 1.6 and not p["a"] - 3.2 < u < p["b"] + .2: L.append((q, BLANC))
-    # une route qui arrive sur une autre : au milieu, un trait plein de quelques mètres ; en travers de la voie qui arrive, le « cédez le passage », de l'axe jusqu'au bord
-    for l, u, s, large in ((C, 0, 1, V.demi), (C, C.n - 1, -1, V.demi), (next(l for l in R.lignes if l.nom == "R"), 0, 1, C.demi)):
-        L.append((bande(l, u + s * (large + .95), u + s * (large + 13), -.055, .055), BLANC))
+    L = [(q, BLANC) for q, _, pont in pointilles(R) if not pont]; E = next(l for l in R.lignes if l.sorte == "eau"); goudron = lambda q: R.hauteur(q[:, 0], q[:, 1], True)[3]; pres = trace.cKDTree(np.c_[R.chemin[0], R.chemin[1]])
+    # une route qui arrive sur une autre : au milieu, un trait plein de 12 m ; en travers de la voie qui arrive, le « cédez le passage », de l'axe jusqu'au bord
+    for l, u, s, w, _ in carrefours(R, "route"):
+        L.append((bande(l, u + s * (w.demi + .95), u + s * (w.demi + 13), -.055, .055), BLANC))
         for k in range(8):
-            d = .2 + k * .95; q = bande(l, u + s * (large + .35), u + s * (large + .7), -d, -d - .55)
+            d = .2 + k * .95; q = bande(l, u + s * (w.demi + .35), u + s * (w.demi + .7), -d, -d - .55)
             if goudron(q).max() < -.2: L.append((q, BLANC))
     h = np.random.default_rng(5); u = 4.
     while u < E.n - 8:   # des reflets : de fines amandes, par petits groupes, dans le sens du courant ; jamais une file au milieu, on dirait une route
@@ -52,17 +69,35 @@ def marques(R):
     return L
 
 
-FONDU = (.55, .95)   # à l'entrée d'un chemin, entre ces deux distances du goudron, la terre recouvre peu à peu la route
-onde = lambda x, z: .17 * np.sin(2.6 * x + 2.1 * z) + .1 * np.sin(5.9 * z - 4.3 * x + 1) + .05 * np.sin(11. * x + 9. * z)   # jamais une limite tirée à la règle
+FONDU = (.02, .3)   # un chemin arrive à fleur de route : entre ces deux distances du bord, la terre recouvre peu à peu le goudron
+onde = lambda x, z: .11 + .06 * np.sin(2.6 * x + 2.1 * z) + .035 * np.sin(5.9 * z - 4.3 * x + 1) + .015 * np.sin(11. * x + 9. * z)   # de 0 à 22 cm : le goudron n'est jamais coupé à la règle, et la terre ne mord jamais sur la route
 
 
 def entrees(R):
     """les lignes où ce fondu commence et finit : d'un bord à l'autre de l'entrée"""
-    L = []; V, C = R.ponts[0]["P"], next(l for l in R.lignes if l.nom == "C").P
-    for l in R.lignes:
-        if l.sorte != "terre": continue
-        P, demi = (V, 2.8) if l.nom == "B" else (C, 2.1); k = int(np.hypot(*(P[:, :2] - l.P[0, :2]).T).argmin()); s = np.arange(k - 7, k + 7, .12); q, d = (np.stack([np.interp(s, np.arange(len(P)), P[:, c]) for c in (0, 1)], 1) for _ in "ab"); w = np.gradient(q, axis=0); w /= np.hypot(*w.T)[:, None]; n = np.c_[-w[:, 1], w[:, 0]]; n *= np.sign(n[len(n) // 2] @ (l.P[4, :2] - q[len(q) // 2]))
-        for v in FONDU: p = q + n * (demi + v); p = p + n * onde(*p.T)[:, None]; dedans = R.hauteur(*p.T, True)[2] < -.12; L.append(p[dedans])
+    L = []
+    for l, u, s, w, m in carrefours(R, "terre"):
+        k = np.arange(m - 8, m + 8, .12); q = np.stack([np.interp(k, np.arange(w.n), w.P[:, c]) for c in (0, 1)], 1); t = np.gradient(q, axis=0); t /= np.hypot(*t.T)[:, None]; n = np.c_[-t[:, 1], t[:, 0]]; n *= np.sign(n[len(n) // 2] @ (l.P[u + 4 * s, :2] - q[len(q) // 2]))
+        for v in FONDU: p = q + n * (w.demi + v); p = p + n * onde(*p.T)[:, None]; dedans = R.hauteur(*p.T, True)[2] < -.05; L.append(p[dedans])
+    return L
+
+
+def regles(R):
+    """les règles de base, valables pour tout circuit (CLAUDE.md, « Les règles d'un circuit ») -> ce qui ne les respecte pas"""
+    L = []; f = relief.X0, relief.Z0, relief.COTE; U = [u for _, u, _ in pointilles(R)]; C = [(*c, k) for k in ("route", "terre") for c in carrefours(R, k)]
+    if set(np.diff(U)) != {PAS}: L.append("la ligne pointillée a un trou")
+    for l, u, s, w, m, _ in C:
+        i = int(np.clip(round(m), 3, w.n - 4)); a, b = l.P[u + 7 * s, :2] - l.P[u + 3 * s, :2], w.P[i + 3, :2] - w.P[i - 3, :2]; e = np.degrees(np.arcsin(abs(a @ b) / np.hypot(*a) / np.hypot(*b)))
+        if e > 25: L.append(f"{l.nom} part de {w.nom} en biais ({e:.0f} degrés)")
+        k = np.arange(max(m - 8, 0), min(m + 8, w.n - 1), .5); x, z, y = (np.interp(k, np.arange(w.n), w.P[:, c]) for c in range(3)); y = np.abs(R.hauteur(x, z) - y).max()
+        if y > .02: L.append(f"le sol fait une marche de {y * 100:.0f} cm au carrefour de {l.nom} et {w.nom}")
+        for l2, _, _, w2, m2, _ in C:
+            if l2 is not l and w2.nom == w.nom and abs(m2 - m) < 25: L.append(f"{l.nom} et {l2.nom} arrivent sur {w.nom} à moins de 25 m")
+    for l in R.lignes:   # une route ou un chemin ne s'arrête jamais au milieu d'un pré
+        for u in (0, l.n - 1):
+            x, z = l.P[u, :2]; dehors = not (f[0] < x < f[0] + f[2] and f[1] < z < f[1] + f[2]); pose = any(v is not l and v.place(l.P[u:u + 1, 0], l.P[u:u + 1, 1])[0][0] < v.demi for v in [*voies(R), *R.lignes] if v.nom != l.nom)
+            if l.sorte != "eau" and not dehors and not pose and not any(np.hypot(*(l.P[u, :2] - p["P"][k, :2])) < 1 for p in R.ponts for k in (p["a"], p["b"])): L.append(f"{l.nom} s'arrête nulle part, en ({x:.0f}, {z:.0f})")
+    if FONDU[1] + .22 > .6: L.append("le goudron entre trop loin dans les chemins")
     return L
 
 
@@ -105,12 +140,12 @@ def peindre_nappe(R, paquet, peint, nappe):
     # le bord de la route : les arêtes qui n'ont de la route que d'un côté (et les marques blanches, contre le goudron)
     pris = trace.cKDTree(np.c_[R.chemin[0], R.chemin[1]]); I, J, U, Q = [], [], [], []
     for masque in (route & ~blanc, blanc):
-        t = T[masque & D]; col = C[masque & D].mean(1); a = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); o = np.concatenate([t[:, 2], t[:, 0], t[:, 1]]); s = np.sort(a, 1); _, u, m = np.unique(s[:, 0] * len(P) + s[:, 1], return_index=True, return_counts=True); u = u[m == 1]; a, o, cc = a[u], o[u], np.tile(col, (3, 1))[u]
+        t = T[masque & D]; col = C[masque & D]; a = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); o = np.concatenate([t[:, 2], t[:, 0], t[:, 1]]); s = np.sort(a, 1); _, u, m = np.unique(s[:, 0] * len(P) + s[:, 1], return_index=True, return_counts=True); u = u[m == 1]; a, o, cc = a[u], o[u], np.concatenate([col[:, [0, 1]], col[:, [1, 2]], col[:, [2, 0]]])[u]
         if masque is not blanc: g = np.abs(f[a]).max(1) < .02; a, o, cc = a[g], o[g], cc[g]
         g = pris.query(P[a].mean(1))[0] < 142
         for q in R.ponts:   # pas de trait en travers de la route, là où le tablier la continue
             for i, j in ((q["a"], q["a"] - 3), (q["b"], q["b"] + 3)): v = P[a].mean(1) - q["P"][i, :2]; w = (q["P"][j] - q["P"][i])[:2]; w = w / np.hypot(*w); g &= (np.abs(v @ w) > .4) | (np.abs(v @ [-w[1], w[0]]) > q["demi"] + .3)
-        a, o, cc = a[g], o[g], cc[g]; p, q, r = S[a[:, 0]], S[a[:, 1]], S[o]; d = (q - p) / np.linalg.norm(q - p, axis=1, keepdims=True); w = r - p; w = d * (w * d).sum(1)[:, None] - w; I.append(p); J.append(q); U.append(w / np.linalg.norm(w, axis=1, keepdims=True)); Q.append(np.c_[cc, np.full(len(cc), 85)])
+        a, o, cc = a[g], o[g], cc[g]; p, q, r = S[a[:, 0]], S[a[:, 1]], S[o]; d = (q - p) / np.linalg.norm(q - p, axis=1, keepdims=True); w = r - p; w = d * (w * d).sum(1)[:, None] - w; I.append(p); J.append(q); U.append(w / np.linalg.norm(w, axis=1, keepdims=True)); Q.append(np.concatenate([cc, np.full((len(cc), 2, 1), 85)], 2))
     paquet.maille("lisseRoute", 20, *emballage.liseres(*(np.concatenate(v) for v in (I, J, U, Q))), portee=140)
     return dict(route=int(route.sum()), herbe=int((~route & D).sum()), loin=int((~D).sum()))
 
@@ -142,6 +177,7 @@ def piste(R, peint):
         L = trace.Ligne("pont", q["P"][q["a"]:q["b"] + 1], q["demi"]); d, u, y = L.place(X, Z)[:3]; k = (d < q["demi"]) & (np.abs(Y0 - y) < 1.2) & (u > 0) & (u < L.n - 1); Y[k] = y[k]
     assert np.abs(Y - Y0).max() < .8, np.abs(Y - Y0).max(); Y = trace.flouter(Y, 1.6, True); H = np.arctan2(s(X) - p(X), p(Z) - s(Z)); C = W(s(H) - H); H = H[0] + np.r_[0, np.cumsum(C[:-1])]
     m, ou = marge(R); dire(f"au plus près, les roues passent à {m:.2f} m de l'herbe (mètre {ou})"); assert m > .45, "le cycliste mord dans l'herbe"
+    q = regles(R); assert not q, " ; ".join(q)
     b = bosses(R); assert not b, f"le bord de la route fait une bosse aux mètres {b[:12]}"
     n = np.arange(len(X)) / len(X) * 2 * np.pi; ligne = .05 + .05 * np.sin(17 * n + 1.3 * np.sin(7 * n)); om = ndimage_flou(peint.lire(peint.om, X, Z)) * .67; F = np.concatenate([X, Z, Y, H, (s(Y) - p(Y)) / 2, trace.flouter(C, 1, True), ligne, om]).astype("<f4"); (SORTIE / "route.bin").write_bytes(F.tobytes())
     return Y

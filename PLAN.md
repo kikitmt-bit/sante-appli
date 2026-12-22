@@ -43,7 +43,7 @@ Page « Bulle B : le pont, les bouleaux, les chemins » (avant : « tes retours,
 - **Bosses au bord** : les morceaux d'une même route n'en font qu'un (`fondu`) ; `bosses` de niveau.py arrête la fabrication si la largeur saute de plus de 12 cm en un mètre hors carrefour.
 - **Carrefours** : une route qui part, part d'équerre (`embranchement`), coins en quart de cercle (6,5 m ; 3,5 m pour un chemin) ; trait d'axe et « cédez le passage » sur toute la voie qui arrive. Au col, la route des
   crêtes part à gauche, la nôtre est la principale.
-- **Chemins de terre** : le goudron s'arrête à 50 cm de la route (5 m : trop, Kiki), bord usé et irrégulier, puis il fond dans la terre sur 40 cm (`FONDU`, `onde`, `entrees` de niveau.py) ; un peu d'herbe entre les deux traces (`traces`).
+- **Chemins de terre et marquage** : à fleur de route (5 m de goudron, puis 50 cm : encore trop enfoncé, Kiki) ; pointillés sans trou devant les chemins ni les carrefours. Les règles valables pour tout circuit sont dans CLAUDE.md, « Les règles d'un circuit » ; `carrefours`, `pointilles`, `marques`, `entrees` et `regles` de niveau.py les appliquent à toutes les routes. Un peu d'herbe entre les deux traces (`traces`).
 - **Glissières** plus longues, bouts enterrés, un poteau tous les 3,4 m ; **balises** blanches à bande rouge dehors dans les virages sans glissière. **Buissons** : ombre dessous, touffes au pied, aucun sur un talus raide.
 - Kiki : rien à changer au 3 ; au 11, ne sait plus ; le 6 est une bonne idée (un chemin qui part dans la forêt).
 **Le pont (croquis accepté par Kiki, fait)** : les deux anciens ponts sont partis (« on n'y croit pas » : passer dessous puis dessus pour rien). Un seul pont de pierre, une arche, où la route de la vallée passe sur un
@@ -56,6 +56,11 @@ boucle. Tour : 2 197 m, +67 m, −9,7 à +9,3 %, clé `17ycpbk`.
 `aretes` (elles alourdissaient le monde de 0,4 Mo pour rien).
 Contrôles du 22/12 au soir : tour regardé en entier, essais de page et Node bons, `bosses` vide. Pas essayé sur le vélo, pas de mesure de fluidité ; monde.gz 4 137 Ko (avant 3 501).
 **À mettre en ligne en une seule fois** (le tracé neuf remet records et fantôme à zéro), avec l'accord de Kiki.
+
+**Idée de Kiki, en attente de son accord : les deux boutons du guidon à deux fonctions.** Changer de rapport quand on relâche, et un appui long (1 à 1,5 s) pour autre chose : une sonnette, une info. Ce qu'on sait : au seul relevé brut du câble
+(30/11), chaque appui donne UN message (`E8 01 01` ou `E8 01 02`), rien au relâchement ; dans les 12 derniers rapports, les changements rapprochés sont espacés de 0,14 à 0,31 s, irréguliers : des appuis à la main, pas une répétition du vélo.
+L'essai qui tranche : rester appuyé 3 s sur + en roulant. Les rapports défilent → le vélo répète, l'appui long se voit. Un seul rapport passe → il ne dit pas qu'on reste appuyé. Repli : + et − ensemble. Double appui exclu : Kiki en fait
+déjà pour passer deux rapports. Si le vélo répète, « au relâchement » veut dire attendre la répétition qui ne vient pas : un retard à chaque changement ; garder alors le rapport à l'appui, et le rendre si l'appui devient long. À lire dans son prochain rapport (« séance … s · vitesse … », au centième).
 
 ## Chantier 3 : ce qui a été fait (22/12)
 Mesuré sur le PC (processeur ralenti deux fois, 1920 × 1080, deux cyclistes, les deux versions en alternance) :

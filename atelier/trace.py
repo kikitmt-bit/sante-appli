@@ -90,11 +90,20 @@ class Ligne:
         return e, Y, a, b
 
 
+def raccorder(P, W, demi):
+    """une route posée sur une autre prend sa hauteur sur toute sa largeur, puis la quitte en 10 m : le sol d'un carrefour est celui de la route qui le porte, sans marche"""
+    P = P.copy(); arbre = cKDTree(W[:, :2])
+    for Q in (P[:24], P[::-1][:24]):
+        d, i = arbre.query(Q[:, :2])
+        if d[0] < demi: q = np.clip((demi + 10 - d) / 9.7, 0, 1); Q[:, 2] += (W[i, 2] - Q[:, 2]) * q * q * (3 - 2 * q)
+    return P
+
+
 def pays():
     """toutes les lignes posées au sol, et le pont : {P (la route qui passe dessus), i (le milieu de l'arche), a, b (les bouts du tablier), demi}"""
-    V, C, E = arrondie(SUITE_V + VALLEE + OUEST_V), arrondie(MONTEE + DESCENTE), arrondie(RUISSEAU); w = np.gradient(E[:, :2], axis=0); w /= np.hypot(*w.T)[:, None]
+    V, C, E = arrondie(SUITE_V + VALLEE + OUEST_V), arrondie(MONTEE + DESCENTE), arrondie(RUISSEAU); C = raccorder(C, V, 2.8); w = np.gradient(E[:, :2], axis=0); w /= np.hypot(*w.T)[:, None]
     berge = np.c_[E[:, :2] + np.c_[-w[:, 1], w[:, 0]] * 5., E[:, 2] + .75]; S = embranchement(C, PROMENADE + [(*p, 60) for p in berge[6::14]]); k = int(np.hypot(*(S[:, :2] - CHAMP[-1][:2]).T).argmin())
-    L = [Ligne("C", C, 2.1), Ligne("R", embranchement(C, CRETES), 2.1), Ligne("F", embranchement(C, BOIS), 1.3, "terre"), Ligne("S", S, .95, "terre"), Ligne("B", embranchement(V, CHAMP[:-1] + [tuple(S[k])]), 1.2, "terre"), Ligne("E", E, 1.25, "eau")]
+    L = [Ligne("C", C, 2.1), Ligne("R", raccorder(embranchement(C, CRETES), C, 2.1), 2.1), Ligne("F", embranchement(C, BOIS), 1.3, "terre"), Ligne("S", S, .95, "terre"), Ligne("B", embranchement(V, CHAMP[:-1] + [tuple(S[k])]), 1.2, "terre"), Ligne("E", E, 1.25, "eau")]
     sur = lambda P: np.unravel_index(np.hypot(V[:, None, 0] - P[None, :, 0], V[:, None, 1] - P[None, :, 1]).argmin(), (len(V), len(P)))[0]   # à quel mètre de V
     i = (sur(E) + sur(S)) / 2; a, b = int(round(i - 11)), int(round(i + 11)); return [Ligne("V", V[:a + 1], 2.8, "grande", (0, 1)), Ligne("V", V[b:], 2.8, "grande", (1, 0))] + L, [dict(P=V, i=float(i), a=a, b=b, demi=2.8)]
 

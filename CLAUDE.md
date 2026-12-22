@@ -46,6 +46,15 @@ numpy, scipy, opencv, Pillow), qui réécrit `niveau/` en entier. Rien ne se ret
 longueur (records et fantôme repartent de zéro), les lieux de `code/monde/route.js`, et refaire les deux images de `menu/`. Après chaque essai, `python fabriquer.py` avant de regarder.
 **Pièges** : un commentaire `//` dans le texte d'un shader avale la fin de la ligne (écran vide, sans erreur) ; `outils/essai.py` avec `dossier="dist"` ne refabrique pas la page.
 
+
+## Les règles d'un circuit (Kiki, 22/12 : « c'est le b.a.-ba, on en aura partout, il faut être carré »)
+Valables pour le petit col et pour tout circuit à venir, tiré au sort compris. Elles sont écrites une fois pour toutes les routes, jamais route par route ; `regles`, `bosses` et `marge` de `niveau.py` arrêtent la fabrication sinon.
+- **Une route, un marquage.** La grande route a une ligne pointillée d'un bout à l'autre : un trait de 3 m tous les 8 m, les mêmes partout, sur le pont, devant un chemin et devant un carrefour. La petite route n'en a pas.
+- **Une route qui arrive sur une autre** part d'équerre, a un trait plein de 12 m au milieu et un « cédez le passage » en travers de sa voie. Celle qui porte le carrefour garde son marquage. Le sol du carrefour est le sien aussi, au centimètre près (`raccorder` de `trace.py`) : jamais de marche.
+- **Un chemin de terre arrive à fleur de route** : le bord de la route continue tout droit, la terre commence dans les 50 premiers centimètres, avec un bord irrégulier et un fondu court. Jamais un bout de goudron dans le chemin.
+- **Deux carrefours** sur la même route : 25 m entre eux au moins. **Une route ou un chemin ne s'arrête jamais au milieu d'un pré** : il va quelque part ou sort du pays.
+- **Le bord de la route** ne fait ni bosse, ni cassure, ni « droite, angle, droite ». **Un pont** a une raison d'être, une arche dégagée, et on ne repasse pas dessous juste après être passé dessus.
+
 ## À ne jamais casser
 - **Les clés gardées sur l'appareil** et leur format : records et fantôme (`riviere_` + `CLE_CIRCUIT` de `records.js`), réglages (`riviere_…`), vestiaire, sorties, séance en
   attente (`pkm_rameur`, lue par Poké Fit). La clé finit par l'empreinte du tracé : changer la route remet les records à zéro. Une donnée nouvelle = une clé nouvelle.

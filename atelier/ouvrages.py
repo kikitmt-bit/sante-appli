@@ -130,9 +130,9 @@ def poser(R, paquet, peint):
     R.arbre = trace.cKDTree(np.c_[R.chemin[0], R.chemin[1]]); S = Solides(); GOUDRON = (86, 89, 98, 85)
     peinte = lambda c: np.array([*c[:3], 255], "u1")   # 255 : voir la matière du sol (code/monde/matieres.js)
     for p in R.ponts:
-        P, I = pont(S, R, p, peint); paquet.maille("sol", 1, {"position": P, "aSoleil": np.tile(peinte(GOUDRON), (len(P), 1))}, I); n = len(p["P"]); V = trace.Ligne("V", p["P"], p["demi"])
-        for u in range(n % 8 + 330, n - 330, 8):   # la ligne pointillée continue sur le tablier
-            if p["a"] - 3.2 < u < p["b"] + .2: q = niveau.bande(V, u, u + 3, -.06, .06); y = np.interp([u, u + 3, u + 3, u], np.arange(n), p["P"][:, 2]) + .012; paquet.maille("sol", 1, {"position": np.c_[q[:, 0], y, q[:, 1]], "aSoleil": np.tile(peinte(niveau.BLANC), (4, 1))}, np.array([0, 2, 1, 0, 3, 2]))
+        P, I = pont(S, R, p, peint); paquet.maille("sol", 1, {"position": P, "aSoleil": np.tile(peinte(GOUDRON), (len(P), 1))}, I); n = len(p["P"])
+        for q, u, pont_ in niveau.pointilles(R):   # la ligne pointillée continue sur le tablier
+            if pont_: y = np.interp([u, u + 3, u + 3, u], np.arange(n), p["P"][:, 2]) + .012; paquet.maille("sol", 1, {"position": np.c_[q[:, 0], y, q[:, 1]], "aSoleil": np.tile(peinte(niveau.BLANC), (4, 1))}, np.array([0, 2, 1, 0, 3, 2]))
     col, droite, gauche = dessins(); s = lambda x, z: [x, z]
     C, R0 = trace.arrondie(trace.MONTEE + trace.DESCENTE), next(l for l in R.lignes if l.nom == "R").P[0]; k = int(np.hypot(*(C[:, :2] - R0[:2]).T).argmin()); q, d = repere(C, float(k + 12)); ici = q[:2] - d * 5.4   # au col : à l'extérieur du virage, juste après la route des crêtes
     L = [panneau(paquet, S, R, ici, C[k - 20, :2], 2.9, 1.1, col), panneau(paquet, S, R, s(-6.5, 37), s(12, 45.5), 2.1, .525, droite, 1.35), panneau(paquet, S, R, s(446.5, 42), s(437, 20), 2.1, .525, droite, 1.35)]

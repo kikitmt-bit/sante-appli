@@ -49,6 +49,6 @@ def aretes(T, C, pres):
 
 
 def liseres(p, q, dehors, couleur):
-    """un liseré d'un pixel le long de chaque arête p-q d'une surface plate, du côté « dehors » (vecteur unité), de la couleur de la surface"""
+    """un liseré d'un pixel le long de chaque arête p-q d'une surface plate, du côté « dehors » (vecteur unité), de la couleur de la surface à chacun de ses deux bouts"""
     k = np.arange(len(p))[:, None] * 4; r4 = lambda y: np.repeat(y, 4, 0)
-    return {"position": r4(p), "aB": r4(q), "aO": np.c_[r4(dehors), np.tile(np.arange(4.), len(p))], "aSoleil": octets(r4(couleur))}, np.concatenate([k + [0, 1, 2], k + [2, 1, 3]])
+    return {"position": r4(p), "aB": r4(q), "aO": np.c_[r4(dehors), np.tile(np.arange(4.), len(p))], "aSoleil": octets(np.repeat(couleur, 2, 1).reshape(-1, 4))}, np.concatenate([k + [0, 1, 2], k + [2, 1, 3]])
