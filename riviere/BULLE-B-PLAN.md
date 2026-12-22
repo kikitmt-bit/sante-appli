@@ -23,9 +23,9 @@ c'est une raison de repartir et un moment fort à l'arrivée (chantiers 4 et 5).
 ## Les chantiers, dans l'ordre conseillé
 | N | Chantier | Sujet | Taille | État |
 |---|---|---|---|---|
-| 1 | Le vrai essai sur ton vélo | jouabilité | court | a) fait et mis en ligne le 22/12 (/bulle-b/) ; b) sa prochaine sortie |
-| 2 | Un seul coup de crayon | graphisme | court | |
-| 3 | Les bords de la route | graphisme | long | |
+| 1 | Le vrai essai sur ton vélo | jouabilité | court | fait le 22/12 : résistance et 16 rapports validés par Kiki (« très, très bien »), netteté à garder |
+| 2 | Un seul coup de crayon | graphisme | court | fait le 22/12, à montrer à Kiki (`BULLE-B.md`, étape 3) |
+| 3 | Les bords de la route | graphisme | long | fossés, talus, haies, arbres : faits le 22/12, à montrer ; murets, bornes et barrières seulement là où ils servent (Kiki) |
 | 4 | La montée comme un défi | jouabilité | moyen | |
 | 5 | La planche de BD à l'arrivée | jouabilité, interface | moyen | |
 | 6 | L'écran de course et le menu | interface | moyen | |
@@ -47,7 +47,7 @@ Mis en ligne le 22/12 avec son accord. Marge pour les chantiers 2, 3, 8, 10 : ~2
 18 h 53, avant leur mise en ligne). Le rapport part tout seul ; le relire avec `sorties.py`. Seul le chantier 7 en dépend.
 Vérifier aussi qu'une fabrication ratée de Bulle B ne passe pas inaperçue dans `pathetico.yml`.
 
-*c) Deux petites choses vues le 22/12, à faire avec la prochaine mise à jour :*
+*c) Deux petites choses vues le 22/12 (la première est corrigée, branche `bulle-b-etape2`) :*
 - **Le cycliste s'envole après un gel de l'image** (plus de ~0,25 s, en montée ; vu sur PC en habillant l'ami en pleine course, 8 m de haut). `riviere/moteur/monture.js`, l. 50 :
   la position avance du vrai temps écoulé, mais `vSol` divise par un temps borné à 0,05 s, donc la route semble bondir. Diviser par le vrai temps écoulé. Le défaut est aussi dans
   Bulle. Pire gel mesuré sur le vélo : 0,15 s (rien ne se voit). Contrôle : hauteur du cycliste au-dessus de la route pendant `habillerAmi`.

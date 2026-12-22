@@ -63,5 +63,25 @@ Contrôlé : tour entier (4 054 images roulées, pire écart 159 points), scinti
 Pièges : un liseré doit pâlir avant la distance où on cesse de le dessiner (vraie distance, pas la profondeur : au bord de l'écran elles diffèrent) ;
 trop de décalage vers la caméra le fait passer par-dessus l'herbe.
 
+## Étape 3 : un seul coup de crayon et les bords de la route (22/12, chantiers 2 et 3 ensemble, carte blanche de Kiki ; branche `bulle-b-etape2`, pas en ligne avant son accord)
+Après sa sortie de midi : buissons qui « flottent », branche de sapin en travers de la route et pixelisée ; « peaufiner le décor de base », ni maisons, ni animaux, ni décoration inutile.
+- **Le sol** (`tilleuls19/sol_bd.js`, mode d'emploi en tête) : plus aucun dégradé. Trois tons francs (ombre, milieu, soleil) d'après le relief, et l'ombre de chaque arbre, dans le
+  même sens, au bord net à toute distance. Une image de 1 024 × 1 024 (un point = 50 cm) garde des distances, pas des couleurs ; le pixel tranche. Couleurs et seuils : `SOL_BD.tons`, `seuils`.
+- **Fossés et talus** (`profilBord`, col20.js) : un fossé côté montagne, un creux léger des deux côtés en plaine, jamais côté vide ; leur ombre vient de leur coupe exacte (`ZONE.coupeBord`).
+  Grille du sol fine jusqu'à 7 m du bord (`zone_mailles.js`).
+- **Les objets se posent sur le sol vraiment dessiné** (`solY`, relevé sur les triangles) : `hauteur()` s'en écartait jusqu'à 30 cm. Buissons : 32 cm d'écart au plus avant, 8 maintenant.
+  Buissons en haies courtes en haut du talus (20 au lieu de 38 épars), fougères au pied des sapins, touffes sur les lèvres du fossé. Cailloux isolés retirés, deux éboulis gardés, plus bas.
+- **Aucune branche sur la route** (`eloignerArbres`) : rameaux de sapin à 2 m du bord au moins, cime des autres à 60 cm ; 34 arbres étaient trop près. Feuillages en trois tons tranchés au
+  pixel (`plancheBD`) : nets même en très gros ; ils se fondent de 30 à 100 m, sinon la forêt au loin pétille.
+- **L'ombre du cycliste** suit le même soleil que les arbres (`ombrePlateBD`, silhouette dessinée une fois, un seul petit dessin), s'efface à l'ombre d'un arbre ; pareil pour l'ami. Le cycliste
+  lui-même n'a pas changé : une fois le décor en aplats, ils vont ensemble.
+- **Le cycliste ne s'envole plus** après un gel (`monture.js`, `S.ecoule`).
+
+Mesuré sur le PC : autant de calcul par image que la version en ligne (de −8 à +14 % selon l'endroit). La première écriture coûtait 1,2 ms de plus : les trois tons et les deux brumes sont
+passés du pixel au sommet (`SOL_BD_VS`), image identique (écart moyen 0,04 sur 255). Chargement : +0,4 s. Scintillement : +4 % en haut de l'image, +11 % en bas (les touffes en plus).
+**Pas encore mesuré sur l'écran du vélo, à deux cyclistes.**
+Pièges : la clé du niveau cuit contient la version de la page : toute nouvelle fabrication demande de refaire `sols/`, sinon le chargement recalcule tout (deux fois plus long). Un réglage
+d'essai qui ne change pas le sol doit être dans `OPTIONS_SANS_MONDE`. Un texte de shader qui finit par `#endif` doit finir par un retour à la ligne.
+
 ## Ensuite
 Le plan par chantiers (« Bulle B : chantier N ») : `BULLE-B-PLAN.md`, à lire d'abord.
