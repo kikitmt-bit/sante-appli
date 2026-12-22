@@ -119,6 +119,16 @@ def faux_ami():
         salle.kill()
 
 
+def ligne():
+    """le passage de la ligne : le vélo garde son cap (il faisait un tour sur lui-même, drapeau de Kiki du 22/12), et la route ne saute nulle part sur le tour"""
+    with ouvrir("leger=1") as (p, s):
+        r = p.evaluate("""() => { let cap = 0, pas = 0, ou = 0; for (let m = -30; m < LONG + 30; m += .1) { const a = at(m), b = at(m + .1); let d = b.h - a.h; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI) * (Math.abs(m % LONG) < .11 || Math.abs(m - LONG) < .11 ? 1 : 0));
+          if (Math.abs(d) > cap) { cap = Math.abs(d); ou = m; } pas = Math.max(pas, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)); } return {cap, ou, pas}; }""")
+        dire("ligne", **r)
+        assert r["cap"] < .03, f"le cap saute de {r['cap']:.2f} rad au mètre {r['ou']:.0f}"
+        assert r["pas"] < .13, r
+
+
 def fantome():
     """ton record, un cycliste tout en blanc sur la route, un tour battu, puis la sortie envoyée avec le nouveau record"""
     cle, metres = re.search(r'CLE_CIRCUIT = "(\w[\w-]*?_(\d+)m_\w+)"', (ICI.parent / "code/course/records.js").read_text(encoding="utf-8")).groups(); cle = "riviere_" + cle
@@ -135,7 +145,7 @@ def fantome():
         assert not p.evaluate("__erreurs.length")
 
 
-PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, fantome)}
+PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome)}
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if a in PARTIES]
     if len(noms) == 1:

@@ -1,4 +1,4 @@
-/* ============ la route : une boucle de 2 326 m, un point par mètre ============
+/* ============ la route : une boucle, un point par mètre ============
    Ses points viennent de niveau/route.bin, écrit par l'atelier. s = le mètre sur la route (0 = la ligne) ; d = l'écart à l'axe (+ = à droite). */
 const PISTE = (() => {
   const F = new Float32Array(Uint8Array.from(atob(ROUTE), c => c.charCodeAt(0)).buffer), N = F.length / 8, C = k => F.subarray(k * N, (k + 1) * N);
@@ -6,13 +6,14 @@ const PISTE = (() => {
     LIGNE: C(6), OMBRE: C(7)};   // la trajectoire du cycliste (son écart à l'axe), l'ombre des arbres sur lui (0 à 1)
 })();
 const LONG = PISTE.N, SOMMET = PISTE.Y.indexOf(Math.max(...PISTE.Y));   // le tour (m), le mètre du col
-const LIEUX = [[0, "La vallée"], [240, "Le bas du col"], [500, "Le lacet noué"], [700, "Le balcon"], [880, "L'épingle des bois"], [960, "Sous le mont"], [1180, "La descente"], [1960, "La petite boucle"], [2150, "La vallée"]];
+const LIEUX = [[0, "La vallée"], [240, "Le bas du col"], [500, "Le lacet noué"], [700, "Le balcon"], [880, "L'épingle des bois"], [960, "Sous le mont"], [1180, "La descente"], [1975, "La petite boucle"], [2162, "La vallée"]];
 const idx = s => { const i = Math.round(s) % LONG; return i < 0 ? i + LONG : i; };   // le mètre entier le plus proche
 const ecart = (a, b) => { const d = a - b; return d - LONG * Math.round(d / LONG); };   // de b à a, au plus court
 const lieuEn = s => { const i = idx(s); let nom = ""; for (const [m, n] of LIEUX) if (m <= i) nom = n; return nom; };
 /* entre deux mètres : t une des colonnes de PISTE ; fin = sa valeur en repassant la ligne (le cap y a fait un tour complet) */
 function entre(t, s, fin = t[0]) { s = ((s % LONG) + LONG) % LONG; const i = Math.min(LONG - 1, Math.floor(s)); return lerp(t[i], i + 1 < LONG ? t[i + 1] : fin, s - i); }
-const at = s => ({x: entre(PISTE.X, s), y: entre(PISTE.Y, s), z: entre(PISTE.Z, s), h: entre(PISTE.H, s, 0)});
+const CAP_FIN = PISTE.H[0] + 2 * Math.PI * Math.round((PISTE.H[LONG - 1] - PISTE.H[0]) / (2 * Math.PI));   // le cap du départ, un tour complet plus tard : sinon le vélo fait un tour sur lui-même en passant la ligne
+const at = s => ({x: entre(PISTE.X, s), y: entre(PISTE.Y, s), z: entre(PISTE.Z, s), h: entre(PISTE.H, s, CAP_FIN)});
 function pose(s, d) { const a = at(s); a.x += Math.cos(a.h) * d; a.z += Math.sin(a.h) * d; return a; }
 
 /* la hauteur du sol en un point du monde : une grille d'un mètre (niveau/monde.gz) */

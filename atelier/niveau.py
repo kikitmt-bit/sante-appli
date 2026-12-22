@@ -13,7 +13,7 @@ from PIL import Image
 import emballage, maillage, peinture, relief, trace
 
 ICI = Path(__file__).resolve().parent; SORTIE = ICI.parent / "niveau"; T0 = time.time(); dire = lambda *a: print(f"{time.time() - T0:5.1f} s ", *a, flush=True)
-HERBE, ACCOTEMENT, GOUDRON, TERRE, BLANC = (np.array(c, float) for c in ((152, 162, 111), (143, 151, 104), (86, 89, 98), (160, 145, 114), (184, 184, 178)))
+HERBE, ACCOTEMENT, GOUDRON, TERRE, BLANC = (np.array(c, float) for c in ((152, 162, 111), (143, 151, 104), (86, 89, 98), (154, 146, 117), (184, 184, 178)))
 
 
 def garder(nom, sources, f):
@@ -27,16 +27,23 @@ def marques(R):
     """la ligne pointillée de la grande route et les bandes des carrefours : des rectangles à plat (4 coins)"""
     V = next(l for l in R.lignes if l.nom == "V"); L = []; autres = [l for l in R.lignes if l is not V]
     def bande(l, u0, u1, d0, d1): i = lambda u: np.array([np.interp(u, np.arange(l.n), l.P[:, k]) for k in (0, 1)]); a, b = i(u0), i(u1); t = (b - a) / np.hypot(*(b - a)); n = np.array([-t[1], t[0]]); return np.array([a + n * d0, b + n * d0, b + n * d1, a + n * d1])
+    goudron = lambda q: R.hauteur(q[:, 0], q[:, 1], True)[3]
     for u in range(330, V.n - 330, 8):
         q = bande(V, u, u + 3, -.06, .06); m = q.mean(0)
-        if min(l.bord(m[:1], m[1:2])[0][0] for l in autres) > 1.6: L.append(q)
-    for l, u, s in ((R.lignes[0], 0, 1), (R.lignes[3], R.lignes[3].n - 1, -1)):   # « cédez le passage » : en travers de la voie qui arrive sur la grande route
-        for k in range(3): d = .25 + k * .62; L.append(bande(l, u + s * 3.7, u + s * 4., -d if s > 0 else d, (-d - .4) if s > 0 else d + .4))
+        if min(l.bord(m[:1], m[1:2])[0][0] - (0 if l.demi < 1.5 else 4) for l in autres) > 1.6: L.append(q)
+    # une route qui arrive sur une autre : au milieu, un trait plein de quelques mètres ; en travers de la voie qui arrive, le « cédez le passage », de l'axe jusqu'au bord
+    for l, u, s, large in ((R.lignes[0], 0, 1, V.demi), (R.lignes[3], R.lignes[3].n - 1, -1, V.demi), (next(l for l in R.lignes if l.nom == "R"), 0, 1, R.lignes[0].demi)):
+        L.append(bande(l, u + s * (large + .95), u + s * (large + 13), -.055, .055))
+        for k in range(8):
+            d = .2 + k * .95; q = bande(l, u + s * (large + .35), u + s * (large + .7), -d, -d - .55)
+            if goudron(q).max() < -.2: L.append(q)
     return L
 
 
 def surface(R, chemin):
-    M = marques(R); K = maillage.contours(R, (0, .9)); L = [(maillage.simplifier(p, f, .02 if v in (0, "goudron") else .04, 3.5), f) for v in K for p, f in K[v]] + [(q, True) for q in M]
+    M = marques(R); K = maillage.contours(R, (0, .9)); L = [(maillage.simplifier(p, f, .01 if v == 0 else .04, 3.5), f) for v in K for p, f in K[v]] + [(q, True) for q in M]
+    for l in R.lignes:   # où la terre commence : un trait droit, d'un bord à l'autre
+        if l.sorte == "terre": w = l.P[2, :2] - l.P[0, :2]; n = np.array([-w[1], w[0]]) / np.hypot(*w) * (l.demi - .2); L.append((np.array([l.P[0, :2] - n, l.P[0, :2], l.P[0, :2] + n]), False))
     P, h, T, _ = maillage.tisser(R, L, chemin, lambda d, f: np.where(f < .95, .012 + .0007 * d, .028 + .003 * d + 1e-5 * d * d)); return P, h, T, M
 
 
@@ -71,6 +78,18 @@ def marge(R):
     return .45 - v.max(), int(v.argmax())
 
 
+def bosses(R):
+    """le contrôle des bords : loin des carrefours et des ponts, la largeur de la route ne change jamais de plus de 12 cm en un mètre -> les mètres fautifs"""
+    X, Z, _ = R.chemin; n = len(X); W = np.array((np.roll(X, -2) - np.roll(X, 2), np.roll(Z, -2) - np.roll(Z, 2))); W /= np.hypot(*W); d = np.arange(-7, 7.01, .05); m = len(d) // 2
+    F = R.hauteur((X[:, None] - W[1][:, None] * d).ravel(), (Z[:, None] + W[0][:, None] * d).ravel(), True)[3].reshape(n, -1) < 0
+    bord = np.array([[np.argmin(np.r_[F[i, m:], False]), np.argmin(np.r_[F[i, m::-1], False])] for i in range(n)]) * .05; large = bord.sum(1); saut = np.abs(np.roll(large, -1) - large)
+    loin = np.full(n, True)
+    for l in R.lignes:
+        if l.nom != "C" and l.nom != "V": loin &= np.hypot(X - l.P[0, 0], Z - l.P[0, 1]) > 22
+    for q in (R.lignes[0].P[0], R.lignes[3].P[-1], *(k["P"][k["i"]] for k in R.ponts)): loin &= np.hypot(X - q[0], Z - q[1]) > 24
+    return np.flatnonzero(loin & (saut > .12)).tolist()
+
+
 def piste(R, peint):
     """niveau/route.bin : par mètre, la place, le cap, la pente, la courbure, l'écart à la ligne, l'ombre"""
     X, Z, Y0 = R.chemin; Y = R.hauteur(X, Z); W = lambda a: (a + np.pi) % (2 * np.pi) - np.pi; s, p = (lambda v: np.roll(v, -1)), (lambda v: np.roll(v, 1))
@@ -78,6 +97,7 @@ def piste(R, peint):
         L = trace.Ligne("pont", q["P"][q["a"]:q["b"] + 1], 2.1); d, u, y = L.place(X, Z)[:3]; k = (d < 2.1) & (np.abs(Y0 - y) < 1.2) & (u > 0) & (u < L.n - 1); Y[k] = y[k]
     assert np.abs(Y - Y0).max() < .8, np.abs(Y - Y0).max(); Y = trace.flouter(Y, 1.6, True); H = np.arctan2(s(X) - p(X), p(Z) - s(Z)); C = W(s(H) - H); H = H[0] + np.r_[0, np.cumsum(C[:-1])]
     m, ou = marge(R); dire(f"au plus près, les roues passent à {m:.2f} m de l'herbe (mètre {ou})"); assert m > .45, "le cycliste mord dans l'herbe"
+    b = bosses(R); assert not b, f"le bord de la route fait une bosse aux mètres {b[:12]}"
     n = np.arange(len(X)) / len(X) * 2 * np.pi; ligne = .05 + .05 * np.sin(17 * n + 1.3 * np.sin(7 * n)); om = ndimage_flou(peint.lire(peint.om, X, Z)) * .67; F = np.concatenate([X, Z, Y, H, (s(Y) - p(Y)) / 2, trace.flouter(C, 1, True), ligne, om]).astype("<f4"); (SORTIE / "route.bin").write_bytes(F.tobytes())
     return Y
 

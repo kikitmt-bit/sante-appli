@@ -27,6 +27,7 @@ class Peinture:
             q = p["P"][p["a"]:p["b"] + 1]; d = np.abs((s.X - q[0, 0]) * (q[-1, 1] - q[0, 1]) - (s.Z - q[0, 1]) * (q[-1, 0] - q[0, 0])) / np.hypot(*(q[-1, :2] - q[0, :2])); t = ((s.X - q[0, 0]) * (q[-1, 0] - q[0, 0]) + (s.Z - q[0, 1]) * (q[-1, 1] - q[0, 1])) / ((q[-1, :2] - q[0, :2]) ** 2).sum()
             k = (t > -.02) & (t < 1.02); s.dur[k] = np.minimum(s.dur, d - p["demi"] - .6)[k]
         for bord, c in ((.35, (124, 127, 121)), (0, (128, 127, 121)), (-.45, (133, 131, 127))): k = lisse(bord + .3, bord - .3, s.dur)[..., None]; s.C = s.C * (1 - k) + np.array(c) * k
+        k = (lisse(.15, -.35, s.f) * lisse(-.2, .3, s.dur))[..., None]; s.C = s.C * (1 - k) + np.array((131, 129, 125)) * k   # la terre battue : la même partout, jamais teintée par le pré d'à côté
         g = np.arange(0, GL + 1, 4.); Xl, Zl = np.meshgrid(GX + g, GZ + np.arange(0, GH + 1, 4.)); s.loin = tons(R.hauteur(Xl, Zl).reshape(Xl.shape), 4.)[0]   # hors de la fenêtre peinte : le même ton, aux coins des triangles
 
     def lire(s, A, x, z): return np.stack([ndimage.map_coordinates(a, [(np.asarray(z) - Z0) / PX - .5, (np.asarray(x) - X0) / PX - .5], order=1, mode="nearest") for a in (np.moveaxis(A, -1, 0) if A.ndim == 3 else [A])], -1).squeeze(-1 if A.ndim == 2 else ())

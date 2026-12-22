@@ -74,22 +74,28 @@ def pont(S, R, p, peint):
 
 def glissieres(S, R):
     """là où le bord tombe : du côté du vide, dans les virages et les passages raides ; jamais devant un carrefour. Trois bandes de métal, sans trait noir"""
-    n = 0; ZINC = [((226, 223, 206), .74, .63), ((150, 163, 166), .63, .55), ((204, 208, 198), .55, .44)]
+    n = piquets = 0; ZINC = [((206, 211, 205), .73, .64), ((146, 159, 163), .64, .56), ((190, 198, 194), .56, .47)]
     for l in R.lignes:
-        if l.sorte == "terre": continue
+        if l.sorte == "terre" or l.n < 30: continue
         u = np.arange(2., l.n - 2); q, d = repere(l.P, u); t = np.stack([d[:, 1], -d[:, 0]], 1); c = np.gradient(np.unwrap(np.arctan2(t[:, 1], t[:, 0]))); c = np.convolve(c, np.ones(9) / 9, "same"); pres = R.arbre.query(q[:, :2])[0] < 90
         for cote in (1, -1):
             e = lambda r: q[:, :2] + d * (cote * (l.demi + r))[..., None] if np.ndim(r) else q[:, :2] + d * cote * (l.demi + r)
-            chute = q[:, 2] - np.minimum(R.hauteur(*e(6.).T), R.hauteur(*e(9.).T)); autres = np.min([m.bord(*e(.6).T)[0] + 99 * (m is l) for m in R.lignes], 0); dehors = -c * cote   # dehors > 0 : l'extérieur du virage
-            veut = pres & (autres > 5) & ((chute > 4.2) | (chute > 2.4) & (dehors > .018)); veut = np.convolve(veut, np.ones(9), "same") > 0; k = np.flatnonzero(np.diff(np.r_[0, veut, 0]))
+            chute = q[:, 2] - np.minimum(R.hauteur(*e(6.).T), R.hauteur(*e(9.).T)); autres = np.min([m.bord(*e(.6).T)[0] + 99 * (m is l or min(np.hypot(*(m.P[a, :2] - l.P[b, :2])) for a, b in ((0, -1), (-1, 0))) < 1 and m.nom == l.nom) for m in R.lignes], 0); dehors = -c * cote   # dehors > 0 : l'extérieur du virage
+            veut = pres & ((chute > 3.6) | (chute > 1.7) & (dehors > .012)); veut = (np.convolve(veut, np.ones(27), "same") > 0) & (autres > 7); rail = np.zeros(len(u), bool); k = np.flatnonzero(np.diff(np.r_[0, veut, 0]))
             for i, j in zip(k[::2], k[1::2]):
                 if j - i < 24 or any(p["P"] is not None and min(abs(l.P[int(u[i]), :2] - p["P"][x, :2]).max() for x in (p["a"], p["b"])) < 0 for p in R.ponts): continue
-                w = np.linspace(u[i], u[j - 1], max(6, int((j - i) / 2.2))); p, r = repere(l.P, w); x = p[:, :2] + r * cote * (l.demi + .62); bas = R.hauteur(*x.T); y = np.maximum(bas, p[:, 2] - .25); y = np.convolve(np.r_[y[0], y, y[-1]], [.25, .5, .25], "valid"); y[[0, -1]] -= .72; r = np.c_[r[:, 0], 0 * w, r[:, 1]] * cote; A = np.c_[x[:, 0], y, x[:, 1]]; n += 1
+                w = np.linspace(u[i], u[j - 1], max(9, int((j - i) / 1.7))); p, r = repere(l.P, w); x = p[:, :2] + r * cote * (l.demi + .62); bas = R.hauteur(*x.T); y = np.maximum(bas, p[:, 2] - .25); y = np.convolve(np.r_[y[0], y, y[-1]], [.25, .5, .25], "valid"); y[[0, -1]] -= .78; y[[1, -2]] -= .4; y[[2, -3]] -= .1; x[[0, -1]] += (r * cote)[[0, -1]] * .7; x[[1, -2]] += (r * cote)[[1, -2]] * .28; rail[max(0, i - 4):j + 4] = True; r = np.c_[r[:, 0], 0 * w, r[:, 1]] * cote; A = np.c_[x[:, 0], y, x[:, 1]]; n += 1
                 for (col, h1, h0), (a, b) in zip(ZINC, ((.0, -.05), (-.05, -.05), (-.05, .0))):   # a, b : le creux, vers la route
                     P1, P0 = A + r * a + [0, h1, 0], A + r * b + [0, h0, 0]; f = (P0[:-1], P0[1:], P1[1:], P1[:-1]); g = (P0[1:], P0[:-1], P1[:-1], P1[1:]); m = np.cross(f[1] - f[0], f[3] - f[0]); vers = (m * -r[:-1]).sum() > 0; S.quads(*(f if vers else g), col)
-                H, B = A + [0, .74, 0], A + [0, .44, 0]; D = r * .05; S.quads(H[:-1], H[1:], (H + D)[1:], (H + D)[:-1], (236, 233, 216)); S.quads((B + D)[:-1], (B + D)[1:], (H + D)[1:], (H + D)[:-1], (150, 160, 164))
-                for h in range(1, len(w) - 1, 2): S.boite(A[h] + r[h] * .1 + [0, bas[h] - y[h] - .4, 0], r[h] * .05, np.cross(r[h], [0, 1, 0]) * .05, y[h] - bas[h] + 1.08, (158, 168, 170))
-    return n
+                H, B = A + [0, .73, 0], A + [0, .47, 0]; D = r * .05; S.quads(H[:-1], H[1:], (H + D)[1:], (H + D)[:-1], (214, 217, 208)); S.quads((B + D)[:-1], (B + D)[1:], (H + D)[1:], (H + D)[:-1], (150, 160, 164))
+                for h in range(2, len(w) - 2, 2): S.boite(A[h] + r[h] * .1 + [0, bas[h] - y[h] - .4, 0], r[h] * .05, np.cross(r[h], [0, 1, 0]) * .05, y[h] - bas[h] + 1.08, (128, 140, 146))
+            # les balises : là où un virage serré n'a pas de glissière, un piquet blanc à bande rouge tous les 7 m, à l'extérieur
+            for i in np.flatnonzero(pres & (dehors > .021) & ~rail & (autres > 8))[::7]:
+                x = e(1.)[i]; y = R.hauteur(*x[:, None])[0]
+                if min(np.hypot(*(x - c)) for c in R.panneaux) < 6: continue
+                g, f = np.array([d[i, 0], 0, d[i, 1]]) * .055, np.array([t[i, 0], 0, t[i, 1]]) * .055; piquets += 1
+                for b, h, col in ((-.3, 1.0, (240, 238, 228)), (.7, .17, (196, 62, 48)), (.87, .13, (240, 238, 228))): S.boite(np.array([x[0], y + b, x[1]]), g, f, h, col)
+    return n, "et", piquets, "balises"
 
 
 def police(nom, t, variation=None):
@@ -116,6 +122,7 @@ def dessins():
 def poser(R, paquet, peint):
     R.arbre = trace.cKDTree(np.c_[R.chemin[0], R.chemin[1]]); S = Solides(); GOUDRON = (86, 89, 98, 85)
     for p in R.ponts: P, I = pont(S, R, p, peint); paquet.maille("sol", 1, {"position": P, "aSoleil": np.tile(np.array(GOUDRON, "u1"), (len(P), 1))}, I)
-    print("   glissières :", glissieres(S, R)); col, droite, gauche = dessins(); s = lambda x, z: [x, z]
-    L = [panneau(paquet, S, R, s(259, -296.5), s(236, -302), 2.9, 1.1, col), panneau(paquet, S, R, s(-6.5, 37), s(12, 45.5), 2.1, .525, droite, 1.35), panneau(paquet, S, R, s(405.5, 25.5), s(413, 47), 2.1, .525, gauche, 1.35)]
-    R.panneaux = L; return S
+    col, droite, gauche = dessins(); s = lambda x, z: [x, z]
+    C, R0 = trace.arrondie(trace.MONTEE + trace.DESCENTE), next(l for l in R.lignes if l.nom == "R").P[0]; k = int(np.hypot(*(C[:, :2] - R0[:2]).T).argmin()); q, d = repere(C, float(k + 12)); ici = q[:2] - d * 5.4   # au col : à l'extérieur du virage, juste après la route des crêtes
+    L = [panneau(paquet, S, R, ici, C[k - 20, :2], 2.9, 1.1, col), panneau(paquet, S, R, s(-6.5, 37), s(12, 45.5), 2.1, .525, droite, 1.35), panneau(paquet, S, R, s(405.5, 25.5), s(413, 47), 2.1, .525, gauche, 1.35)]
+    R.panneaux = L; print("   glissières :", glissieres(S, R)); return S

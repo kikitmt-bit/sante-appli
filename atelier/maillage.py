@@ -6,12 +6,12 @@ from relief import GX, GZ, GL, GH
 
 
 def contours(R, niveaux, pas=.5):
-    """les lignes où la distance au bord des routes vaut « niveau » : {niveau: [(points, fermée)]} ; "goudron" : où le goudron s'arrête et le chemin de terre commence"""
+    """les lignes où la distance au bord des routes vaut « niveau » : {niveau: [(points, fermée)]}"""
     n, m = int(GL / pas) + 1, int(GH / pas) + 1; M = np.zeros((m, n), "u1")
     for l in R.lignes: i, j = ((l.P[:, 0] - GX) / pas).astype(int), ((l.P[:, 1] - GZ) / pas).astype(int); k = (i > 0) & (j > 0) & (i < n - 1) & (j < m - 1); M[j[k], i[k]] = 1
-    M = cv2.dilate(M, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25))); J, I = np.nonzero(M); F, D = np.full((2, m, n), np.nan); F[J, I], D[J, I] = R.hauteur(GX + I * pas, GZ + J * pas, True)[2:]; D[D - F < .1] = np.nan; S = {}
-    for v in (*niveaux, "goudron"):
-        G = D if v == "goudron" else F - v; a, b, c, d = G[:-1, :-1], G[:-1, 1:], G[1:, 1:], G[1:, :-1]; code = np.where(np.isnan(a + b + c + d), 0, (a < 0) + 2 * (b < 0) + 4 * (c < 0) + 8 * (d < 0)); voisins = {}
+    M = cv2.dilate(M, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25))); J, I = np.nonzero(M); F = np.full((m, n), np.nan); F[J, I] = R.hauteur(GX + I * pas, GZ + J * pas, True)[2]; S = {}
+    for v in niveaux:
+        G = F - v; a, b, c, d = G[:-1, :-1], G[:-1, 1:], G[1:, 1:], G[1:, :-1]; code = np.where(np.isnan(a + b + c + d), 0, (a < 0) + 2 * (b < 0) + 4 * (c < 0) + 8 * (d < 0)); voisins = {}
         H = lambda j, i: 2 * (j * n + i); V = lambda j, i: 2 * (j * n + i) + 1; cote = [lambda j, i: H(j, i), lambda j, i: V(j, i + 1), lambda j, i: H(j + 1, i), lambda j, i: V(j, i)]
         for cas, paires in {1: [(3, 0)], 2: [(0, 1)], 3: [(3, 1)], 4: [(1, 2)], 5: [(3, 0), (1, 2)], 6: [(0, 2)], 7: [(3, 2)], 8: [(2, 3)], 9: [(2, 0)], 10: [(0, 1), (2, 3)], 11: [(2, 1)], 12: [(1, 3)], 13: [(1, 0)], 14: [(0, 3)]}.items():
             j, i = np.nonzero(code == cas)

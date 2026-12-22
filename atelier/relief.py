@@ -52,11 +52,15 @@ class Relief:
         """pour chaque ligne : la distance au bord, la hauteur en face, la direction (x, z) qui s'en éloigne"""
         return np.moveaxis(np.array([l.bord(x, z) for l in s.lignes]), 1, 0)
 
-    @staticmethod
-    def fondu(E, A, B):
-        """la distance au bord de toutes les routes ensemble : à un carrefour, les coins s'arrondissent"""
-        r = np.full(E.shape[1:], 1e3); u, v = np.zeros((2,) + r.shape)
-        for e, a, b in zip(E, A, B): k = 9. * lisse(.9, .2, u * a + v * b) + 1e-6; h = np.maximum(k - np.abs(r - e), 0) / k; p = e < r; r = np.minimum(r, e) - h * h * k * .25 * lisse(9, 3, np.maximum(r, e)); u, v = np.where(p, a, u), np.where(p, b, v)   # rien entre deux routes qui filent côte à côte
+    def fondu(s, E, A, B, qui):
+        """la distance au bord de toutes ces routes ensemble (qui : leurs numéros). Les morceaux d'une même route n'en font qu'une, sans bosse au raccord ;
+        à un carrefour, chaque coin est un vrai quart de cercle : 6,5 m de rayon, 3,5 m pour un chemin de terre"""
+        G = {}; r = None
+        for i in qui: G.setdefault(s.lignes[i].nom, []).append(i)
+        for g in G.values():
+            k = np.argmin(E[g], 0)[None]; e, a, b = (np.take_along_axis(M[g], k, 0)[0] for M in (E, A, B))
+            if r is None: r, u, v = e, a, b; continue
+            k = (3.5 if s.lignes[g[0]].demi < 1.5 else 6.5) * lisse(.9, .2, u * a + v * b) + 1e-6; p = e < r; m = np.minimum(r, e); f = np.maximum(k, m) - np.hypot(np.maximum(k - r, 0), np.maximum(k - e, 0)); u, v = np.where(p, a, u), np.where(p, b, v); r = f
         return r
 
     def libre(s, x, z, e):
@@ -73,4 +77,4 @@ class Relief:
         for p in s.ponts:   # sous un tablier, le sol s'enfonce un peu : il ne touche jamais la route du dessus
             a, c = p["P"][p["a"]], p["P"][p["b"]]; w = (c - a)[:2]; g = np.hypot(*w); w = w / g; u, v = (x - a[0]) * w[0] + (z - a[1]) * w[1], (z - a[1]) * w[0] - (x - a[0]) * w[1]; d = a[2] + (c[2] - a[2]) * u / g - h; h = h - .55 * lisse(0, .7, u) * lisse(0, .7, g - u) * lisse(3.4, 2.7, np.abs(v)) * lisse(1.2, .3, d)
         if not tout: return h
-        d = [l.sorte != "terre" for l in s.lignes]; return h, e, s.fondu(E, A, B), s.fondu(E[d], A[d], B[d])   # la distance au bord de tout ce qui se roule, puis du goudron seul
+        d = [i for i, l in enumerate(s.lignes) if l.sorte != "terre"]; return h, e, s.fondu(E, A, B, range(len(E))), s.fondu(E, A, B, d)   # la distance au bord de tout ce qui se roule, puis du goudron seul

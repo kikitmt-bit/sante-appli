@@ -92,7 +92,7 @@ class Semis:
 
     def buisson(s, x, z, l):
         if not s.dedans(x, z) or s.bord(x, z) < 1.7 + l * .5 or np.hypot(*s.pente(x, z)) > .85 or any((a - x) ** 2 + (b - z) ** 2 < .8 for a, b, _, _ in s.pres(x, z)) or any((a - x) ** 2 + (b - z) ** 2 < (.36 * (c + l)) ** 2 for a, b, c in s.buissons): return
-        s.buissons.append((x, z, l)); s.p.ombre(x, z, 0, l * .72, l * .72 + 2, lambda u, w: .8 * douce(ovale(u - .29 * l, w, .68 * l, .43 * l), 0, 1))
+        s.buissons.append((x, z, l)); s.p.ombre(x, z, 0, l * .72, l * .72 + 2, lambda u, w: .8 * douce(ovale(u - .1 * l, w, .58 * l, .42 * l), 0, 1))   # elle reste sous le buisson
     def pres(s, x, z): return s.cases.get((int(x // 8), int(z // 8)), [])
 
     def touffe(s, x, z, l, a, dessin):
