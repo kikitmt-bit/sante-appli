@@ -77,7 +77,8 @@ def fabriquer(dossier=RACINE / "riviere" / "cloudflare" / "dist"):
     liens = d / ".well-known"
     liens.mkdir(exist_ok=True)
     (liens / "assetlinks.json").write_bytes((RACINE / "riviere" / ".well-known" / "assetlinks.json").read_bytes())
-    (d / "_headers").write_text("/*\n  X-Robots-Tag: noindex, nofollow\n  Permissions-Policy: bluetooth=(self)\n/sols/*\n  Cache-Control: public, max-age=31536000, immutable\n/planches-*\n  Cache-Control: public, max-age=31536000, immutable\n", encoding="utf-8")
+    (d / "_headers").write_text("/*\n  X-Robots-Tag: noindex, nofollow\n  Permissions-Policy: bluetooth=(self)\n/sols/*\n  Cache-Control: public, max-age=31536000, immutable\n/planches-*\n  Cache-Control: public, max-age=31536000, immutable\n"
+                                + "".join(f"/bulle-b/{n}-*\n  Cache-Control: public, max-age=31536000, immutable\n" for n in ("niveau", "coureur", "menu")), encoding="utf-8")
     return d / "index.html"
 
 
