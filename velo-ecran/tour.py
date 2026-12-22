@@ -1,0 +1,168 @@
+"""Un tour entier du petit col sur l'écran du vélo, sans personne dessus (22/12, Bulle B, chantier 1) : images par seconde, retards, calcul et
+carte graphique par bout de 50 m, plusieurs versions l'une après l'autre.
+    python velo-ecran/tour.py --libre nom=dossier [nom=dossier …]      (dossier = une page déjà fabriquée, avec index.html)
+Jamais toucher l'écran pour le plein écran (22/12 : le toucher ouvrait le vestiaire, dont l'image 3D tournait pendant toute la mesure : essai à jeter) ;
+SEUL refuse de mesurer si autre chose que la course est affiché.
+--libre = Kiki vient de dire que le vélo est libre (obligatoire). Câble et ventilateur coupés, rien d'envoyé ; à la fin, onglets fermés et Menu perso.
+La version donnée en dernier est mesurée la plus chaude : mettre la nouvelle en dernier, le doute est alors contre elle."""
+import asyncio
+import concurrent.futures
+import functools
+import http.server
+import json
+import os
+import re
+import statistics
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cdp  # noqa: E402
+import ecran  # noqa: E402
+
+VELO3D = Path(__file__).resolve().parent.parent / "velo"
+PARAMETRES = "machine=velo&menu_perso=1&cable=0&vent=0&veille=0&leger=1&monde=bd&diag=1&ami=0&h=1080"   # h=1080 : la même finesse pour toutes les versions (le régulateur en baissait une en route, le 22/12)
+VITESSE = 12.5   # m/s (45 km/h) : le tour en 2 min
+# à chaque image du jeu : [mètre, moment, calcul de l'image en ms]
+TOUR = """(async () => { const v = %s, F = [], d0 = dessiner, r0 = window.requestAnimationFrame.bind(window); let vu = false;
+  dessiner = function () { vu = true; return d0.apply(this, arguments); };
+  window.requestAnimationFrame = f => r0(t => { vu = false; const a = performance.now(); f(t); if (vu) F.push([S.s, a, performance.now() - a]); });
+  __diag.course(0, LONG * 2, v); await new Promise(r => setTimeout(r, 4000)); const s0 = S.s; F.length = 0;
+  await new Promise(r => setTimeout(r, %s)); dessiner = d0; window.requestAnimationFrame = r0; DIAG.course.v = 0;
+  return {L: LONG, s0, F: F.map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, Math.round(q[2] * 10) / 10]), blocs: !!window.__blocs, ordres: window.__blocs ? __blocs.multi : null, lisse: !!window.__lisse,
+    ecran: [innerWidth, innerHeight, renderer.domElement.width, renderer.domElement.height], erreurs: window.__erreurs || []}; })()"""
+
+
+# rien d'autre que la course à l'écran, et la vraie finesse ; sinon une phrase qui dit quoi
+SEUL = """(() => { const m = [[960, 540], [240, 135], [480, 270], [720, 405]].map(([x, y]) => document.elementFromPoint(x * innerWidth / 960, y * innerHeight / 540)).filter(e => e && e !== renderer.domElement && e.tagName !== "BODY" && e.tagName !== "HTML").map(e => (e.id || e.className || e.tagName) + "");
+  if (typeof VEST !== "undefined" && VEST.r) return "le vestiaire est ouvert"; if (S.mode !== "essai" || S.pause) return "pas en course";
+  const g = [...document.querySelectorAll("canvas")].filter(c => c !== renderer.domElement && c.offsetWidth > 400 && c.offsetHeight > 250); if (g.length) return "une autre grande image est affichée"; if (m.length > 1) return "un écran recouvre le jeu : " + m.join(", ");
+  const e = renderer.domElement; return e.width === 1920 && e.height === 1080 ? "" : "finesse " + e.width + " × " + e.height; })()"""
+
+
+def sh(c):
+    return cdp.adb("shell", c)
+
+
+async def _evaluer(c, js, geste):
+    if geste:   # comme si on touchait l'écran, sans toucher à rien (le plein écran ne s'ouvre qu'après un geste)
+        await c.envoyer("Runtime.evaluate", expression=js, userGesture=True); return None
+    return await cdp.evaluer(c, js)
+
+
+def evaluer(js, attente=30, geste=False):
+    r = asyncio.run(asyncio.wait_for(cdp.avec_onglet(lambda c: _evaluer(c, js, geste)), attente))
+    if isinstance(r, dict) and "erreur" in r:
+        raise SystemExit("dans la page : " + r["erreur"])
+    return r
+
+
+def serveur(pages):
+    class H(http.server.SimpleHTTPRequestHandler):
+        def do_GET(self):
+            if self.path.split("?")[0].startswith("/api/"):   # aucune donnée perso, aucun envoi
+                o = b'{"api": true, "inscrit": true, "records": {}, "dernieres": {}, "dresseur": {}}' if self.path.startswith("/api/moi") else b'{"v": 1, "jours": [], "dernieres": []}'
+                self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(o))); self.end_headers(); self.wfile.write(o); return
+            super().do_GET()
+
+        def do_POST(self):
+            self.send_response(204); self.end_headers()
+
+        def translate_path(self, path):
+            nom, _, reste = path.split("?")[0].split("#")[0].lstrip("/").partition("/")
+            racine = (VELO3D if nom == "velo" else pages.get(nom, VELO3D / "rien")).resolve(); f = (racine / reste).resolve()
+            return str(f if f == racine or racine in f.parents else racine / "rien") + ("/" if path.split("?")[0].endswith("/") else "")
+
+        def log_message(self, *a):
+            pass
+    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(H, directory=str(VELO3D)))
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    return s
+
+
+def fermer(garder=0):
+    L = sorted((o for o in cdp.onglets() if "localhost:8780/" in o.get("url", "")), key=lambda o: int(o["id"]) if o["id"].isdigit() else 0)
+    for o in L[:len(L) - garder]:
+        urllib.request.urlopen(f"http://127.0.0.1:{cdp.PORT}/json/close/{o['id']}", timeout=10).read()
+
+
+def ouvrir(nom):
+    t = time.time(); sh("input keyevent KEYCODE_WAKEUP")
+    sh(f"am start -a android.intent.action.VIEW -d '\"http://localhost:8780/{nom}/?{PARAMETRES}&t={int(t)}\"' com.android.chrome".replace("'\"", "'").replace("\"'", "'"))
+    time.sleep(3); fermer(garder=1)   # jamais fermer le dernier avant d'en avoir ouvert un autre
+    while time.time() - t < 150:
+        try:
+            if evaluer("typeof CHANTIER !== 'undefined' && CHANTIER.pret && COUREUR.etat === 'pret' && NIVEAU.id === 'velo-col'"):
+                charge = time.time() - t; evaluer("document.documentElement.requestFullscreen({navigationUI: 'hide'})", geste=True); time.sleep(2)
+                evaluer("__diag.course(0, LONG * 2, 12.5); 1"); time.sleep(4); quoi = evaluer(SEUL)
+                if quoi:
+                    raise RuntimeError(f"{nom} : mesure refusée, {quoi}")
+                return charge
+        except (SystemExit, OSError, KeyError, asyncio.TimeoutError):
+            pass
+        time.sleep(1)
+    raise SystemExit("la page n'est pas prête au bout de 150 s")
+
+
+def bilan(r, v=None, sonde="", pas=50):
+    F, B = r["F"], {}
+    for (s, t, c), (_, u, _) in zip(F, F[1:]):
+        B.setdefault(int(s % r["L"] // pas * pas), []).append((u - t, c))
+    ips = lambda q: 1000 * len(q) / sum(x[0] for x in q)   # noqa: E731
+    tout = [x for q in B.values() for x in q]; tard = lambda q: 100 * sum(x[0] > 50 for x in q) / len(q)   # noqa: E731
+    gpu = [int(x) for x in re.findall(r"gpu/cljs0/cljs1=(\d+)", sonde)]; mhz = [int(x) // 1000 for x in re.findall(r"g_cur_opp_freq = (\d+)", sonde)]; deg = [int(x) / 1000 for x in re.findall(r"T (\d+)", sonde)]
+    d = {"images": len(tout), "ips": round(ips(tout), 1), "tard_pct": round(tard(tout), 1), "pire_ms": round(max(x[0] for x in tout)), "calcul_ms": round(statistics.mean(x[1] for x in tout), 1),
+         "calcul_95": round(sorted(x[1] for x in tout)[int(len(tout) * .95)], 1), "ecran": r["ecran"], "blocs": r["blocs"], "ordres_groupes": r["ordres"], "lisse": r["lisse"], "erreurs": r["erreurs"]}
+    if gpu:
+        d |= {"gpu_pct": round(statistics.mean(gpu)), "gpu_max": max(gpu), "mhz": round(statistics.mean(mhz)) if mhz else None, "mhz_min": min(mhz) if mhz else None, "travail_gpu": round(statistics.mean(g * m / 100 for g, m in zip(gpu, mhz))) if mhz else None, "degres": [round(deg[0]), round(deg[-1])] if deg else None}
+    if v:
+        d |= {"ecran_ips": v["images_par_s"], "ecran_tard_pct": v["en_retard_pct"], "accrocs": len(v["trous"])}
+    return d, {m: (round(ips(q), 1), round(tard(q), 1), round(statistics.mean(x[1] for x in q), 1)) for m, q in sorted(B.items())}
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+    if "--libre" not in sys.argv:
+        raise SystemExit("Demande d'abord à Kiki si le vélo est libre, puis relance avec --libre.")
+    pages = {n: Path(d) for n, _, d in (a.partition("=") for a in sys.argv[1:] if "=" in a)}
+    assert pages and all((p / "index.html").is_file() for p in pages.values()), pages
+    cdp.adb("connect", cdp.VELO)
+    if "mali" not in sh("ls /proc/mali/utilization"):
+        raise SystemExit("l'écran du vélo ne répond pas (adb connect 192.168.0.42:5555)")
+    srv = serveur(pages); os.environ["PORT_PC"] = str(srv.server_address[1]); cdp.preparer(); R = {}
+    try:
+        for nom in pages:
+            charge = ouvrir(nom); sec = round(1552 / VITESSE) + 1
+            with concurrent.futures.ThreadPoolExecutor(3) as ex:
+                page = ex.submit(evaluer, TOUR % (VITESSE, sec * 1000), sec + 40); time.sleep(5)
+                vu = ex.submit(ecran.releve, sec - 4)
+                sondes = []
+                while time.time() and not vu.done():   # une question courte toutes les 2 s (adb coupe à 30 s)
+                    sondes.append(sh("cat /proc/mali/utilization; grep -o 'g_cur_opp_freq = [0-9]*' /proc/gpufreq/gpufreq_var_dump; echo T $(cat /sys/class/thermal/thermal_zone0/temp)")); time.sleep(2)
+                r, v = page.result(), vu.result()
+            if evaluer(SEUL):
+                raise RuntimeError(f"{nom} : mesure à jeter, {evaluer(SEUL)}")
+            d, B = bilan(r, v, "\n".join(sondes)); d["chargement_s"] = round(charge); R[nom] = {"bilan": d, "bouts": B}
+            print(nom, json.dumps(d, ensure_ascii=False))
+            if os.environ.get("PHOTOS"):   # l'écran du vélo, tel qu'il est, à deux endroits (après la mesure)
+                for m in (404, 592):
+                    evaluer(f"__diag.course({m}, 1e6, .01); 1"); time.sleep(2.5)
+                    Path(os.environ["PHOTOS"], f"velo_{nom}_{m}.png").write_bytes(subprocess.run([cdp.ADB, "-s", cdp.VELO, "exec-out", "screencap", "-p"], capture_output=True, timeout=30).stdout)
+        noms = list(R)
+        print("mètre : " + " | ".join(f"{n} images/s, tard %, calcul ms" for n in noms))
+        for m in R[noms[0]]["bouts"]:
+            print(f"{m:5d} : " + " | ".join("{:5.1f} {:5.1f} {:5.1f}".format(*R[n]["bouts"].get(m, (0, 0, 0))) for n in noms))
+    finally:   # le vélo rendu comme on l'a trouvé
+        try:
+            sh("input keyevent KEYCODE_HOME"); time.sleep(1); fermer()   # la touche accueil = le Menu perso
+        except Exception as e:  # noqa: BLE001
+            print("à ranger à la main sur le vélo :", e)
+        cdp.adb("forward", "--remove", f"tcp:{cdp.PORT}"); cdp.adb("reverse", "--remove", "tcp:8780"); srv.shutdown()
+
+
+if __name__ == "__main__":
+    main()

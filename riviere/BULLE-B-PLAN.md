@@ -23,7 +23,7 @@ c'est une raison de repartir et un moment fort à l'arrivée (chantiers 4 et 5).
 ## Les chantiers, dans l'ordre conseillé
 | N | Chantier | Sujet | Taille | État |
 |---|---|---|---|---|
-| 1 | Le vrai essai sur ton vélo | jouabilité | court | a) attend « vélo libre » ; b) sa prochaine sortie |
+| 1 | Le vrai essai sur ton vélo | jouabilité | court | a) à refaire (1er essai faussé), attend « vélo libre » ; b) sa prochaine sortie |
 | 2 | Un seul coup de crayon | graphisme | court | |
 | 3 | Les bords de la route | graphisme | long | |
 | 4 | La montée comme un défi | jouabilité | moyen | |
@@ -38,6 +38,9 @@ c'est une raison de repartir et un moment fort à l'arrivée (chantiers 4 et 5).
 **1. Le vrai essai sur ton vélo.** Deux parties (Kiki, 22/12 : « tu peux le faire directement toi-même », il a raison pour la première).
 *a) Claude seul, vélo libre, ~5 min, rien à publier :* la page `bulle-b-etape2` servie par le PC à l'écran du vélo (adb), un tour entier sans pédaler, câble et ventilateur
 coupés : images par seconde, retards et temps de calcul par bout de 50 m, Bulle contre Bulle B. Tout refermer ensuite. Ce chiffre donne la vraie marge pour les chantiers 2 et 3.
+L'outil : `velo-ecran/tour.py` (mode d'emploi en tête). 1er essai du 22/12 à JETER, ne citer aucun de ses chiffres : le toucher « plein écran » avait ouvert le vestiaire,
+dont l'image 3D tournait par-dessus le jeu, et Bulle B avait baissé sa finesse à 1600 × 900. Corrigé (plus de toucher, 1080 forcé, refus si un autre écran est ouvert), vérifié sur PC,
+à refaire sur le vélo. `court.py` (worktree pathetico-monde) fait le même toucher : ses mesures d'après le menu du 16/12 sont à vérifier.
 *b) Kiki, à sa prochaine sortie normale, rien de spécial à faire :* la résistance et les 16 rapports ne se jugent qu'en pédalant (jamais roulés : dernière sortie le 21/12 à
 18 h 53, avant leur mise en ligne). Le rapport part tout seul ; le relire avec `sorties.py`. Seul le chantier 7 en dépend.
 Vérifier aussi qu'une fabrication ratée de Bulle B ne passe pas inaperçue dans `pathetico.yml`.
