@@ -2,17 +2,18 @@
 // Le relief est peint en dégradés, comme dans Bulle : une pente douce se lit par son dégradé (Kiki, 22/12, après un essai du sol en trois aplats : « des
 // taches immondes », « la même couleur pour l'ombre, la pente et le fossé, on ne comprend pas »). Chaque chose a donc sa façon d'être dite :
 //   le relief et le fossé   un dégradé, toujours de la couleur de l'herbe (jamais bleu) ;
-//   l'ombre d'un arbre      un bord net, un vert foncé qui ne sert à rien d'autre.
-// L'image du sol (un point tous les 50 cm) : RVB = par quoi la couleur du sommet est multipliée (128 = ×1), A = la distance au bord d'une ombre d'arbre, que
-// la carte graphique tranche au pixel (SOL_BD_GLSL, cuisson.js) : net à toute distance, avec une seule lecture d'image.
+//   l'ombre d'un arbre      douce (Kiki, 22/12 : « plus réalistes, plus floues » que des ombres au bord net) : nette au pied, de plus en plus floue en
+//                           s'éloignant, plus la pénombre d'une forêt serrée, qui assombrit aussi la route ; un vert foncé qui ne sert à rien d'autre.
+// L'image du sol (un point tous les 50 cm) : RVB = par quoi la couleur du sommet est multipliée (128 = ×1), A = la force de
+// l'ombre des arbres, de 0 à 1 (SOL_BD_GLSL, cuisson.js) : une seule lecture d'image.
 //   preparerSolBD()     l'image, neutre, avant la cuisson (col20.js, peindreCol20)
 //   releverSol()        la hauteur du sol vraiment dessiné (les triangles), pour poser les objets : hauteur() s'en écarte jusqu'à 30 cm (solY)
-//   peindreSolBD(voies) le relief, la chaussée, le fossé ; ombreArbre, ombreRonde : une ombre de plus ; terminerSolBD() : tout dans l'image
+//   peindreSolBD(voies) le relief, la chaussée, le fossé ; ombreArbre, ombreRonde : une ombre de plus ; penombreBD : la forêt serrée ; terminerSolBD() : tout dans l'image
 //   plancheBD(atlas)    la planche des feuillages : un ton (0, ½, 1) et une découpe, tranchés au pixel (col20.js, batch)
 const SOL_BD = {N: 1024, x0: -64, z0: -384, tex: null, data: null, H: null, E: null, P: null, om: null, ms: 0,
-  ombre: {herbe: [.56, .70, .72], route: [.68, .755, .95]}, repere: [.93, 1.0, .98]};   // repere : le sol moyen, pour lequel les couleurs des touffes et des buissons sont choisies
+  ombre: {herbe: [.33, .51, .52], route: [.32, .40, .65]}, repere: [.93, 1.0, .98]};   // repere : le sol moyen, pour lequel les couleurs des touffes et des buissons sont choisies
 const _solBDi = (x, z) => { const S = SOL_BD, N = S.N; return clamp(Math.floor((x - S.x0) * 2), 0, N - 1) + N * clamp(Math.floor((z - S.z0) * 2), 0, N - 1); };
-/* Le sol au pixel : deux lectures d'image et un seuil. Tout le reste (la couleur du sommet au soleil, vC0, et à l'ombre d'un arbre, vC1 ; les deux
+/* Le sol au pixel : deux lectures d'image et un mélange. Tout le reste (la couleur du sommet au soleil, vC0, et à l'ombre d'un arbre, vC1 ; les deux
    brumes, vC2) est fait au sommet : au pixel, il coûtait plus d'une milliseconde par image sur le PC. Le grain s'arrête à 42 m, avant les brumes. */
 const SOL_BD_VAR = "varying vec3 vC0, vC1, vC2; varying vec4 vUS; varying float vDep;";
 const _gl3 = a => `vec3(${a.map(n => n.toFixed(4)).join(",")})`;
@@ -23,13 +24,13 @@ const SOL_BD_VS = (seuils, parts) => { const O = SOL_BD.ombre, [s0, s1, s2] = se
       vUS = vec4((w.xz + vec2(64., 384.)) / 512., w.xz * .27); vDep = -mv.z; }
   #endif
 `; };
-const SOL_BD_GLSL = grain => `   { vec4 k = texture2D(uChemins18, vUS.xy); c = k.rgb * mix(vC0, vC1, clamp((k.a - .5) / max(fwidth(k.a), .003) + .5, 0., 1.));${grain ? `
+const SOL_BD_GLSL = grain => `   { vec4 k = texture2D(uChemins18, vUS.xy); c = k.rgb * mix(vC0, vC1, k.a);${grain ? `
      vec2 g = (texture2D(uDetailSol, vUS.zw, vAcces * .45).rg - .5) * clamp(1.7 - .04 * vDep, 0., 1.); c *= 1. + mix(vec3(g.r * uForceSol.x), g.g * uForceSol.y * vec3(1., .8, .3), vAcces);` : ""}
      c += vC2; }
 `;
 function preparerSolBD() {
   const S = SOL_BD, n = S.N * S.N; S.data = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { S.data[i * 4] = S.data[i * 4 + 1] = S.data[i * 4 + 2] = 128; }
-  S.om = new Float32Array(n).fill(-9); const t = S.tex = new THREE.DataTexture(S.data, S.N, S.N, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; CUIT_U.uChemins18.value = t;
+  S.om = new Float32Array(n); const t = S.tex = new THREE.DataTexture(S.data, S.N, S.N, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; CUIT_U.uChemins18.value = t;
 }
 /* les triangles du sol, posés dans une grille de 50 cm : le plus haut gagne. E : la distance au bord de la chaussée (jusqu'à 14 m), I : le mètre du
    parcours le plus proche */
@@ -71,8 +72,6 @@ function peindreSolBD(voies) {
       rgb[0] += model; rgb[1] += .68 * model; rgb[2] += .2 * model; for (let n = 0; n < 3; n++) img.data[p + n] = 128 + (rgb[n] - 128) * fade; img.data[p + 3] = 255;
     }
     ctx.putImageData(img, 0, 0); g.drawImage(buf, -64, -384, 512, 512); }
-  // le sous-bois : le sol s'assombrit doucement sous les sapins serrés, sans dessiner d'ombre
-  g.fillStyle = "rgba(58,72,56,.16)"; for (const o of window.sylve) if (o.essence === 1 && o.plan !== 2) { g.beginPath(); g.ellipse(o.x, o.z, 4.6 * o.ech, 3.4 * o.ech, o.variante * 3, 0, 6.284); g.fill(); }
   // la chaussée, et ses reprises de goudron
   const trait = (a, b, u, w, c) => { g.beginPath(); for (let i = a; i <= b; i++) { const k = i % 1552, d = u + .07 * Math.sin(i * .48) + .09 * Math.sin(i * .18); g.lineTo(PISTE.X[k] + d * PISTE.CH[k], PISTE.Z[k] + d * PISTE.SH[k]); } g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
   for (const v of voies) { g.beginPath(); for (const [x, z] of v.P) g.lineTo(x, z); g.lineJoin = g.lineCap = "round"; for (const [w, c] of [[4.83, "#797e77"], [4.22, "#807f78"], [3.46, "#878480"]]) { g.lineWidth = w; g.strokeStyle = c; g.stroke(); } }
@@ -85,25 +84,35 @@ function peindreSolBD(voies) {
   flouter(l, NN, 1); for (let k = 0; k < NN * NN; k++) if (l[k]) { const f = 1 + clamp(l[k], -.2, .14); P[k * 3] *= f; P[k * 3 + 1] *= f; P[k * 3 + 2] *= f; }
   S.ms += performance.now() - t0;
 }
-/* une ombre : f(u, w) = la distance en mètres au bord (positive dedans), u le long de l'ombre, w en travers ; r : jusqu'où regarder */
+/* une ombre : f(u, w) = sa force de 0 à 1, u le long de l'ombre, w en travers ; r : jusqu'où regarder ; deux ombres qui se croisent n'en font qu'une */
 const VERS_X = Math.cos(-.56), VERS_Z = Math.sin(-.56);
 function ombreBD(x, z, u0, u1, r, f) { const S = SOL_BD, N = S.N, X = [x + u0 * VERS_X, x + u1 * VERS_X], Z = [z + u0 * VERS_Z, z + u1 * VERS_Z];
   for (let j = Math.max(0, Math.floor((Math.min(...Z) - r - S.z0) * 2)); j <= Math.min(N - 1, (Math.max(...Z) + r - S.z0) * 2); j++) for (let i = Math.max(0, Math.floor((Math.min(...X) - r - S.x0) * 2)); i <= Math.min(N - 1, (Math.max(...X) + r - S.x0) * 2); i++) {
     const a = S.x0 + (i + .5) / 2 - x, b = S.z0 + (j + .5) / 2 - z, d = f(a * VERS_X + b * VERS_Z, b * VERS_X - a * VERS_Z), k = j * N + i; if (d > S.om[k]) S.om[k] = d; } }
 const ovale = (u, w, a, b) => { const q = Math.hypot(u / a, w / b); return (1 - q) * Math.min(a, b) * (q > 1 ? 1 : 1.2); };
-const ombreRonde = (x, z, r) => { if (r < .34) return; ombreBD(x, z, 0, r, r + 2, (u, w) => ovale(u - .4 * r, w, .95 * r, .55 * r)); };
-/* l'ombre d'un arbre : le tronc puis la cime ; celle d'un sapin est un long triangle dentelé */
+// d : la distance au bord, positive dedans → la force ; le flou s'élargit en s'éloignant du pied (u), l'ombre pâlit un peu
+const douce = (d, u, k) => { const p = .45 + .085 * Math.max(0, u) / k; return (.76 - .022 * Math.max(0, u) / k) * lisse(-p, 1.25 * p, d); };
+const ombreRonde = (x, z, r) => { if (r < .34) return; ombreBD(x, z, 0, r, r + 2, (u, w) => .8 * douce(ovale(u - .4 * r, w, .95 * r, .6 * r), 0, 1)); };
+/* l'ombre d'un arbre : le tronc puis la cime ; celle d'un sapin est un long triangle */
 function ombreArbre(o) {
   const k = o.ech || 1, L = o.largeur || 1, sapin = o.essence === 1, pente = (solY(o.x + 6.78, o.z - 4.24) - solY(o.x, o.z)) / 8, e = clamp(.72 / Math.max(.3, .58 + pente), .55, 1.6), ph = (o.variante || 0) * 6;
-  if (o.plan === 2) return ombreBD(o.x, o.z, 0, 4 * k, 5 * k, (u, w) => ovale(u - 2.2 * k, w, 3.4 * k, 2.2 * k * L));
-  if (sapin) { const l = 9.2 * k * e, a = 2.25 * k * L; ombreBD(o.x, o.z, 0, l, a + 2.4, (u, w) => { const t = u / l, dent = .16 * a * Math.sin(u * 5.2 / k + ph); if (t < 0) return a * .8 - Math.hypot(u, w); const demi = (a * .82 + dent) * (1 - t); return Math.min((demi - Math.abs(w)) * .97, (1 - t) * l) - 2.5 * Math.max(0, .5 - demi); }); return; }   // la pointe s'arrête avant d'être plus fine qu'un point de l'image : elle se cassait en pastilles
-  const c = 7.4 * k * e, a = 3.4 * k * Math.min(1.25, e), b = 3.1 * k * L; ombreBD(o.x, o.z, 0, c, Math.max(a, b) + 2.4, (u, w) => Math.max(u > -.3 && u < c ? .36 * k - Math.abs(w) : -9, ovale(u - c, w, a, b) + .13 * b * Math.sin(Math.atan2(w, u - c) * 6 + ph)));
+  if (o.plan === 2) return ombreBD(o.x, o.z, 0, 4 * k, 5 * k, (u, w) => douce(ovale(u - 2.2 * k, w, 3.4 * k, 2.2 * k * L), 2, k));
+  if (sapin) { const l = 9.2 * k * e, a = 2.25 * k * L; ombreBD(o.x, o.z, 0, l, a + 2.4, (u, w) => { const t = u / l, dent = .2 * a * Math.sin(u * 3.1 / k + ph); return douce(t < 0 ? a * .8 - Math.hypot(u, w) : Math.min(((a * .82 + dent) * (1 - t) - Math.abs(w)) * .97, (1 - t) * l), u, k); }); return; }
+  const c = 7.4 * k * e, a = 3.4 * k * Math.min(1.25, e), b = 3.1 * k * L; ombreBD(o.x, o.z, 0, c, Math.max(a, b) + 2.4, (u, w) => douce(Math.max(u > -.3 && u < c ? .36 * k - Math.abs(w) : -9, ovale(u - c, w, a, b) + .16 * b * Math.sin(Math.atan2(w, u - c) * 5 + ph)), u, k));
+}
+/* la pénombre : là où les arbres sont serrés, leurs ombres s'ajoutent en une masse très douce, sur l'herbe comme sur la route (dessinée en petit, agrandie) */
+function penombreBD() {
+  const S = SOL_BD, N = S.N, toile = n => { const c = document.createElement("canvas"); c.width = c.height = n; return c.getContext("2d", {willReadFrequently: true}); }, p = toile(256), g = toile(N);
+  p.scale(.5, .5); p.translate(64, 384); p.fillStyle = "rgba(255,255,255,.34)";
+  for (const o of window.sylve) { const r = o.ech * (o.essence === 1 ? 4.6 : 5.25); p.beginPath(); p.ellipse(o.x + 1.4, o.z - .7, r * 1.35, r, -.56, 0, 6.284); p.fill(); }
+  g.filter = "blur(3px)"; g.drawImage(p.canvas, 0, 0, N, N); const D = g.getImageData(0, 0, N, N).data;
+  for (let k = 0; k < N * N; k++) S.om[k] = 1 - (1 - S.om[k]) * (1 - .85 * D[k * 4 + 3] / 255);
 }
 /* le ton du sol en un point : par quoi l'herbe y est multipliée (les touffes et les buissons le suivent), et un simple niveau de 0 (ombre) à 1 (soleil) */
-function tonSolBD(x, z) { const S = SOL_BD, k = _solBDi(x, z), o = S.om[k] > 0, T = [0, 1, 2].map(n => S.P[k * 3 + n] / 128 * (o ? S.ombre.herbe[n] : 1)); return {niveau: clamp((S.P[k * 3] - 63) / 79, 0, 1) * (o ? .3 : 1), rgb: T}; }
+function tonSolBD(x, z) { const S = SOL_BD, k = _solBDi(x, z), o = S.om[k], T = [0, 1, 2].map(n => S.P[k * 3 + n] / 128 * lerp(1, S.ombre.herbe[n], o)); return {niveau: clamp((S.P[k * 3] - 63) / 79, 0, 1) * (1 - .8 * o), rgb: T}; }
 function terminerSolBD() {
   const t0 = performance.now(), S = SOL_BD, N = S.N, D = S.data;
-  for (let k = 0; k < N * N; k++) { for (let n = 0; n < 3; n++) D[k * 4 + n] = clamp(Math.round(S.P[k * 3 + n]), 0, 255); D[k * 4 + 3] = clamp(Math.round(255 * (.5 + S.om[k] / 3)), 0, 255); }
+  for (let k = 0; k < N * N; k++) { for (let n = 0; n < 3; n++) D[k * 4 + n] = clamp(Math.round(S.P[k * 3 + n]), 0, 255); D[k * 4 + 3] = Math.round(255 * S.om[k]); }
   S.tex.needsUpdate = true; S.ms += performance.now() - t0;
 }
 /* ---- la planche des feuillages : R = le ton, V = la découpe ; les couleurs viennent de la palette (col20.js) ---- */

@@ -58,7 +58,7 @@ Essai : ombres portées à bord net, prairies et versants en deux ou trois tons 
 (1 point = 50 cm, `uChemins18`) et `CUIT_FS`. Deux ou trois versions sur la page au trait ; Kiki choisit. À faire avant le 3, pour ne pas dessiner deux fois.
 Attention : le pastel doux vient d'un choix fait avec ChatGPT (20J à 20N) ; garder le doux si Kiki le préfère.
 **Tranché par Kiki (22/12) : non aux aplats pour le sol** (« des taches immondes », une même couleur pour l'ombre, la pente et le fossé). Les collines restent en dégradés ;
-seules les ombres des arbres ont un bord net ; pas d'ombre dessinée du cycliste. Le mélange lui est montré, avis attendu (`BULLE-B.md`, étape 3).
+les ombres des arbres aussi sont douces ; pas d'ombre dessinée du cycliste. Montré, avis attendu (`BULLE-B.md`, étape 3).
 
 **3. Les bords de la route.** 1 070 m sur 1 552 sans arbre à moins de 13 m (trous : 100-290, 310-450, 560-840, 1140-1290, 1410-1500 m) ; fossés presque invisibles.
 Vrai fossé creusé, talus, murets de pierre sèche, buissons, rochers, arbres au-dessus de la route, piquets : ce qui défile près donne la vitesse. Par règles, pas à la main.

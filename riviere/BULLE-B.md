@@ -67,9 +67,11 @@ trop de décalage vers la caméra le fait passer par-dessus l'herbe.
 Après sa sortie de midi : buissons qui « flottent », branche de sapin en travers de la route et pixelisée ; « peaufiner le décor de base », ni maisons, ni animaux, ni décoration inutile.
 **Premier essai refusé (le sol en trois aplats francs)** : « des taches immondes », « la même couleur pour l'ombre, le dénivelé et le fossé, on ne comprend pas », « l'ombre du cycliste est
 horrible » ; les volumes en dégradés d'avant étaient plus cohérents. **Règles gardées : une pente douce se dit par un dégradé, jamais par une tache ; une couleur = une seule chose ;
-pas d'ombre dessinée du cycliste ; montrer trois endroits avant de refaire tout le col.** Le mélange, montré le 22/12 (avis attendu) :
+pas d'ombre dessinée du cycliste ; montrer trois endroits avant de refaire tout le col.** Le mélange, montré le 22/12 (« c'est bien mieux »), puis les
+ombres douces (« je préfère les anciennes ombres, plus réalistes, plus floues, plus dégradées », avis attendu) :
 - **Le sol** (`tilleuls19/sol_bd.js`, mode d'emploi en tête) : le relief peint en dégradés comme dans Bulle, mais une pente à l'ombre reste verte (elle virait au bleu pétrole). L'ombre
-  d'un arbre a un bord net et un vert foncé à elle (`SOL_BD.ombre`). Une image de 1 024 × 1 024 (un point = 50 cm) : la couleur, et la distance au bord d'une ombre, tranchée au pixel.
+  d'un arbre est douce, plus floue en s'éloignant du pied (`douce`), et une forêt serrée fait une pénombre, route comprise (`penombreBD`) ; un vert foncé à elle (`SOL_BD.ombre`).
+  Une image de 1 024 × 1 024 (un point = 50 cm) : la couleur, et la force de l'ombre.
 - **Fossés et talus** (`profilBord`, col20.js) : un fossé côté montagne seulement, rien en plaine ni côté vide, de la couleur de l'herbe : on le voit à son creux (`ZONE.coupeBord`).
   Grille du sol fine jusqu'à 7 m du bord (`zone_mailles.js`).
 - **Les objets se posent sur le sol vraiment dessiné** (`solY`, relevé sur les triangles) : `hauteur()` s'en écartait jusqu'à 30 cm. Buissons : 32 cm d'écart au plus avant, 8 maintenant.
@@ -79,7 +81,7 @@ pas d'ombre dessinée du cycliste ; montrer trois endroits avant de refaire tout
 - **Sous le vélo** : la petite tache d'avant (`tacheCoureur`), pour l'ami aussi.
 - **Le cycliste ne s'envole plus** après un gel (`monture.js`, `S.ecoule`).
 
-Mesuré sur le PC (quatre endroits) : 0 à 4 % de calcul par image de plus que la version en ligne (0,1 ms). Chargement du premier essai : +0,4 s ; pas remesuré avec le mélange.
+Mesuré sur le PC (six endroits) : 1 à 9 % de calcul par image en moins que la version en ligne. Chargement du premier essai : +0,4 s ; pas remesuré avec le mélange.
 **Pas encore mesuré sur l'écran du vélo, à deux cyclistes.**
 Pièges : la clé du niveau cuit contient la version de la page : toute nouvelle fabrication demande de refaire `sols/`, sinon le chargement recalcule tout (deux fois plus long). Un réglage
 d'essai qui ne change pas le sol doit être dans `OPTIONS_SANS_MONDE`. Un texte de shader qui finit par `#endif` doit finir par un retour à la ligne.

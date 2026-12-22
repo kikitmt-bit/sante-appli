@@ -319,6 +319,7 @@ await Promise.all((["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAYAA
 const tex=plancheBD(atlas)
 releverSol();peindreSolBD(ZONE.voies)
 for(const o of window.sylve)ombreArbre(o)
+penombreBD()
 let poses=[],tones=[],bias=[],p=[],uv=[],off=[],v=[],rgb=[]
 const loc=(s,d)=>[PISTE.X[s]+d*PISTE.CH[s],PISTE.Z[s]+d*PISTE.SH[s]]
 // (Bulle B) Trois couleurs par sorte de feuillage : sombre, moyenne, claire. Feuillu, sapin, herbe, herbe haute, fleurs, buisson, fougère.
@@ -489,7 +490,7 @@ for(const [s,d,n] of [[284,-5.7,6],[489,3.8,8]])for(let j=0;j<n+2;j+=2){const [x
  const raw=new Float32Array(1552),bain=new Float32Array(1553)
  for(let i=0;i<1552;i++){
   let o=0
-  for(let d of [-.65,0,.65]){const [x,z]=loc(i,d);o+=lisse(-.4,.4,SOL_BD.om[_solBDi(x,z)])/3}
+  for(let d of [-.65,0,.65]){const [x,z]=loc(i,d);o+=SOL_BD.om[_solBDi(x,z)]/3}
   raw[i]=.85*o
  }
  for(let i=0;i<1553;i++){
