@@ -16,7 +16,7 @@ Même image, moins de travail : tout est dans `tilleuls19/blocs.js` (`?blocs=0` 
 - **Les places** (`majPlaces`) : plus rien n'est recalculé pour ce qui est caché (fantôme, ami, ancien vélo).
 
 Mesuré sur le PC en 1920 × 1080, dix endroits, les deux versions en alternance : **8,5 → 5,7 ms par image (−33 %, de −27 à −44 % selon l'endroit)** ;
-dessins 95-183 → 23-35 ; calcul du jeu processeur ralenti 4 fois : 21,5 → 11,7 ms. **Pas encore mesuré sur le vélo.**
+dessins 95-183 → 23-35 ; calcul du jeu processeur ralenti 4 fois : 21,5 → 11,7 ms. Sur le vélo : voir l'étape 2.
 Images comparées à 39 endroits et dans 8 situations (fantôme, ami à 7, 16 et 40 m, de face, de côté, tenue changée) : 33 points sur 2 millions changent
 visiblement (110 au pire), tous au bord des feuillages ; en roulant tout le tour, rien ne manque au bord de l'écran.
 
@@ -39,7 +39,20 @@ Lisser toute l'image était trop cher (FXAA ~6 ms, MSAA +11 à +23 ms sur le vé
   `?sol_force=goudron,herbe`). Il s'efface au loin et pâlit avec la vitesse (plein jusqu'à 13 km/h, un tiers dès 42) : sinon il pétille en descente.
 
 Mesuré sur le PC, dix endroits : **Bulle 5,98 ms, Bulle B 4,26 ms par image (−29 % ; −33 % à l'étape 1)**. En roulant, part du sol qui saute d'une image
-à l'autre : 1,7 → 2,4 % à 20 km/h, 2,4 → 2,5 % à 40 km/h. Tour entier sans erreur. **Pas encore mesuré sur le vélo.**
+à l'autre : 1,7 → 2,4 % à 20 km/h, 2,4 → 2,5 % à 40 km/h. Tour entier sans erreur.
+
+**Mesuré sur l'écran du vélo le 22/12** (`velo-ecran/tour.py`, un tour entier à 45 km/h, 1920 × 1080, photos contrôlées, un seul tour par version) :
+
+| | Bulle | Bulle B |
+|---|---|---|
+| images par seconde (plafond ~29) | 29,0 | 29,0 |
+| images en retard, vues de la page / à l'écran | 0,2 / 4,7 % | 0,4 / 2,3 % |
+| calcul du processeur par image (moyenne / 95 %) | 14,7 / 18,9 ms | 12,2 / 15,1 ms |
+| carte graphique occupée (à 800 MHz) | 80 % | **88 %** |
+
+Le gain du PC (−29 %) ne vaut donc PAS sur le vélo : moins de travail pour le processeur (−17 %), mais **plus** pour la carte graphique (+10 %), qui
+est le vrai frein là-bas. Suspects, pas encore séparés : le grain du sol (une image lue à chaque point) et les liserés (dessinés par-dessus). Rien de lourd
+à ajouter avant d'avoir rendu cette marge. L'image, elle, est la même que sur le PC, bords lissés compris.
 
 Pièges : un liseré doit pâlir avant la distance où on cesse de le dessiner (vraie distance, pas la profondeur : au bord de l'écran elles diffèrent) ;
 trop de décalage vers la caméra le fait passer par-dessus l'herbe.

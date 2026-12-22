@@ -1,6 +1,8 @@
 """Un tour entier du petit col sur l'écran du vélo, sans personne dessus (22/12, Bulle B, chantier 1) : images par seconde, retards, calcul et
 carte graphique par bout de 50 m, plusieurs versions l'une après l'autre.
     python velo-ecran/tour.py --libre nom=dossier [nom=dossier …]      (dossier = une page déjà fabriquée, avec index.html)
+    nom=dossier?sol_net=0        un réglage en plus pour cette version-là
+    --sec 40                     seulement le début du tour (~500 m) : assez pour comparer ce que coûte un effet
 Jamais toucher l'écran pour le plein écran (22/12 : le toucher ouvrait le vestiaire, dont l'image 3D tournait pendant toute la mesure : essai à jeter) ;
 SEUL refuse de mesurer si autre chose que la course est affiché.
 --libre = Kiki vient de dire que le vélo est libre (obligatoire). Câble et ventilateur coupés, rien d'envoyé ; à la fin, onglets fermés et Menu perso.
@@ -42,6 +44,9 @@ SEUL = """(() => { const m = [[960, 540], [240, 135], [480, 270], [720, 405]].ma
   if (typeof VEST !== "undefined" && VEST.r) return "le vestiaire est ouvert"; if (S.mode !== "essai" || S.pause) return "pas en course";
   const g = [...document.querySelectorAll("canvas")].filter(c => c !== renderer.domElement && c.offsetWidth > 400 && c.offsetHeight > 250); if (g.length) return "une autre grande image est affichée"; if (m.length > 1) return "un écran recouvre le jeu : " + m.join(", ");
   const e = renderer.domElement; return e.width === 1920 && e.height === 1080 ? "" : "finesse " + e.width + " × " + e.height; })()"""
+
+
+EN_PLUS = {}   # par version : les réglages ajoutés à l'adresse
 
 
 def sh(c):
@@ -92,7 +97,7 @@ def fermer(garder=0):
 
 def ouvrir(nom):
     t = time.time(); sh("input keyevent KEYCODE_WAKEUP")
-    sh(f"am start -a android.intent.action.VIEW -d '\"http://localhost:8780/{nom}/?{PARAMETRES}&t={int(t)}\"' com.android.chrome".replace("'\"", "'").replace("\"'", "'"))
+    sh(f"am start -a android.intent.action.VIEW -d '\"http://localhost:8780/{nom}/?{PARAMETRES}{EN_PLUS.get(nom, '')}&t={int(t)}\"' com.android.chrome".replace("'\"", "'").replace("\"'", "'"))
     time.sleep(3); fermer(garder=1)   # jamais fermer le dernier avant d'en avoir ouvert un autre
     while time.time() - t < 150:
         try:
@@ -128,7 +133,9 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     if "--libre" not in sys.argv:
         raise SystemExit("Demande d'abord à Kiki si le vélo est libre, puis relance avec --libre.")
-    pages = {n: Path(d) for n, _, d in (a.partition("=") for a in sys.argv[1:] if "=" in a)}
+    court = int(sys.argv[sys.argv.index("--sec") + 1]) if "--sec" in sys.argv else 0; pages = {}
+    for a in (a for a in sys.argv[1:] if "=" in a):
+        nom, _, d = a.partition("="); d, _, q = d.partition("?"); pages[nom] = Path(d); EN_PLUS[nom] = "&" + q if q else ""
     assert pages and all((p / "index.html").is_file() for p in pages.values()), pages
     cdp.adb("connect", cdp.VELO)
     if "mali" not in sh("ls /proc/mali/utilization"):
@@ -136,7 +143,7 @@ def main():
     srv = serveur(pages); os.environ["PORT_PC"] = str(srv.server_address[1]); cdp.preparer(); R = {}
     try:
         for nom in pages:
-            charge = ouvrir(nom); sec = round(1552 / VITESSE) + 1
+            charge = ouvrir(nom); sec = court or round(1552 / VITESSE) + 1
             with concurrent.futures.ThreadPoolExecutor(3) as ex:
                 page = ex.submit(evaluer, TOUR % (VITESSE, sec * 1000), sec + 40); time.sleep(5)
                 vu = ex.submit(ecran.releve, sec - 4)
