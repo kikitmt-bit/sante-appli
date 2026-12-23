@@ -38,7 +38,7 @@ function diagDuo(dt, S) {   // le second cycliste, à 1,10 m, sur la même traje
   const y = hauteur(g.position.x, g.position.z); if (Math.abs(y - g.position.y) < .45) g.position.y = y;
   g.visible = COUREUR.g.visible; tacheCoureur(g, D2.tache);
   D2.e.poser(dt, {cadence: v > 0 ? Math.max(0, 82 + 4 * Math.sin(S.s * .07) - relief * 65) : 0, vitesse: v, pente: relief, virage: -VELO.incl || 0, effort: clamp(.48 + relief * 6, .18, .94), routeBulle: v > 0, braquet: 7, nBraquets: 15});
-  g.updateMatrixWorld(true);
+  g.updateMatrixWorld(true); feuSecond(D2.e);
 }
 if (DIAG) {
   const stats = L => { if (!L || !L.length) return null; const a = L.slice().sort((x, y) => x - y), q = p => +a[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(2);

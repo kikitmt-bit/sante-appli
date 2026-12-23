@@ -145,7 +145,32 @@ def fantome():
         assert not p.evaluate("__erreurs.length")
 
 
-PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome)}
+# les programmes de la carte graphique qui ne se préparent pas (une faute dans une lumière : rien ne le dit ailleurs), et la couleur moyenne de l'image
+VUE = """async () => { const gl = renderer.getContext(), faux = renderer.info.programs.filter(q => !gl.getProgramParameter(q.program, gl.LINK_STATUS)).length, w = 64, h = 36, c = document.createElement("canvas"); c.width = w; c.height = h;
+  dessiner(); const x = c.getContext("2d"); x.drawImage(renderer.domElement, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data, m = [0, 0, 0]; for (let i = 0; i < d.length; i++) if (i % 4 < 3) m[i % 4] += d[i] / w / h;
+  return {cle: AMBIANCE.vue, faux, couleur: m.map(Math.round), phare: LAMPE.on, erreurs: __erreurs}; }"""
+
+
+def ambiances():
+    """les quatre moments, la neige et la vraie heure : choisis au menu sans recharger la page, gardés, et rien de l'ancienne lumière qui reste"""
+    with ouvrir("leger=1&faux_trainer=200") as (p, s):
+        p.wait_for_function("CHANTIER.pret"); vues = {}
+        for k in ("nuit", "neige", "brume", "soir", "jour"):
+            p.evaluate("k => document.querySelector(`[data-heure=${k}]`).click()", k); p.wait_for_function("k => CHANTIER.pret && AMBIANCE.vue === k", arg=k)
+            au_menu = p.evaluate("({image: imageBulle(), garde: localStorage.getItem(CLE_AMBIANCE), choisis: [...document.querySelectorAll('#mbHeures [aria-checked=true]')].map(b => b.dataset.heure)})")
+            p.evaluate("()=>{commencer('vraie');S.s=300}"); p.wait_for_timeout(1500); v = vues[k] = p.evaluate(VUE); image(p, "ambiance-" + k); sig = p.evaluate("rapportVelo.toString().includes('AMBIANCE.cle')")
+            p.evaluate("ouvrirMenu()"); bain = p.evaluate("BAIN.value.toArray()"); dire("ambiances", **v, **au_menu, bain=bain)
+            assert v["cle"] == k and not v["faux"] and not v["erreurs"] and v["phare"] == (k == "nuit") and k in au_menu["garde"] and au_menu["choisis"] == [k] and k in au_menu["image"] and bain == [1, 1, 1] and sig
+        gris = {k: sum(v["couleur"]) for k, v in vues.items()}; assert gris["nuit"] < .6 * gris["jour"] < gris["neige"] and vues["soir"]["couleur"][0] > vues["soir"]["couleur"][2] + 25, vues
+        # deux choix coup sur coup : le dernier gagne ; « Rouler » attend
+        p.evaluate("()=>{choisirHeure('nuit');choisirHeure('neige');document.querySelector('#mGo').click()}"); p.wait_for_function("S.mode && !MENU.ouvert"); v = p.evaluate(VUE); assert v["cle"] == "neige" and not v["phare"] and not v["faux"], v
+        # la vraie heure : midi et minuit, l'hiver et l'été, le petit matin et le couchant (heure de Paris)
+        h = p.evaluate("""() => Object.fromEntries(["2026-12-23T12:00+01:00", "2026-12-23T08:45+01:00", "2026-12-23T16:40+01:00", "2026-12-23T19:00+01:00", "2026-06-21T06:45+02:00", "2026-06-21T14:00+02:00", "2026-06-21T21:15+02:00", "2026-06-21T23:30+02:00"].map(t => [t.slice(5, 16), ambianceDehors(new Date(t))]))""")
+        dire("ambiances", dehors=h); assert list(h.values()) == ["jour", "brume", "soir", "nuit", "brume", "jour", "soir", "nuit"], h
+        p.evaluate("()=>{ouvrirMenu();choisirHeure('dehors')}"); p.wait_for_function("CHANTIER.pret && AMBIANCE.vue === ambianceDehors()"); p.reload(); p.wait_for_function("typeof CHANTIER !== 'undefined' && CHANTIER.pret"); assert p.evaluate("AMBIANCE.choix === 'dehors' && AMBIANCE.vue === ambianceDehors() && !__erreurs.length")
+
+
+PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome, ambiances)}
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if a in PARTIES]
     if len(noms) == 1:

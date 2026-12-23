@@ -39,10 +39,10 @@ function poserMaille(g, matiere, ordre, bloc) {
 /* les images : celles du niveau, sauf celles que l'ambiance remplace (ambiances/) */
 const IMAGES = {chemins: [SOL.chemins], grain: [SOL.grain, {rg: true, repete: true, ani: 2}], feuilles: [FEUILLES.page, {rg: true}], touffes: [MATIERES.touffes.uniforms.uT], nuages: [CIEL.images.uNuages, {repete: true, loin: false}], ciel: [CIEL.images.uFond, {repete: true, loin: false}]}, PORTE = {};
 async function habiller(lu = () => {}) {   // ne lit que ce qui change ; l'ancienne image quitte la carte graphique
-  const A = AMBIANCE.A, octets = f => f ? lireFichier(f, lu, DOSSIER_AMBIANCES).then(b => b.arrayBuffer()) : null;
+  const {A, cle} = AMBIANCE, octets = f => f ? lireFichier(f, lu, DOSSIER_AMBIANCES).then(b => b.arrayBuffer()) : null;
   const [ombres, etoiles, ...recues] = await Promise.all([octets(A.ombres), octets(A.etoiles), ...Object.keys(IMAGES).map(async n => { const f = A.images[n] || n; if (PORTE[n] === f) return null; return [n, f, await bitmap(await lireFichier(f + ".webp", lu, A.images[n] ? DOSSIER_AMBIANCES : DOSSIER_NIVEAU))]; })]);
   for (const r of recues) if (r) { const [u, o] = IMAGES[r[0]], vieille = u.value; u.value = texture(r[2], o); PORTE[r[0]] = r[1]; if (vieille) vieille.dispose(); }
-  if (!PISTE.OMBRE0) PISTE.OMBRE0 = PISTE.OMBRE; PISTE.OMBRE = ombres ? Float32Array.from(new Uint8Array(ombres), v => v / 255) : PISTE.OMBRE0; AMBIANCE.etoiles = etoiles;
+  if (!PISTE.OMBRE0) PISTE.OMBRE0 = PISTE.OMBRE; PISTE.OMBRE = ombres ? Float32Array.from(new Uint8Array(ombres), v => v / 255) : PISTE.OMBRE0; AMBIANCE.etoiles = etoiles; AMBIANCE.vue = cle;   // ce qu'on voit, même si un autre choix est venu pendant la lecture
 }
 function eclairerMonde() {   // le monde est lu : la lumière, les couleurs des feuillages, le ciel et le phare de l'ambiance
   const t = v => [.77 / 255 * v[0] + .1219, .77 / 255 * v[1] + .13455, .77 / 255 * v[2] + .1012], A = AMBIANCE.A;
@@ -58,7 +58,7 @@ function changerAmbiance(choix) {
   return CHANGE = CHANGE.then(() => new Promise(quandMonde)).then(async () => {
     if (cle !== AMBIANCE.cle || AMBIANCE.vue === cle) return;   // un autre choix est venu depuis
     CHANTIER.pret = false; CHANTIER.part = 0; let o = 0; avancement(0);
-    try { await habiller(n => { o += n; avancement(Math.min(.5, o / 1.4e6 * .5)); }); eclairerMonde(); await toutEnvoyer(.5); AMBIANCE.vue = cle; }
+    try { await habiller(n => { o += n; avancement(Math.min(.5, o / 1.4e6 * .5)); }); eclairerMonde(); await toutEnvoyer(.5); }
     catch (e) { console.error(e); AMBIANCE.panne = true; location.reload(); return; }   // le réseau a lâché au milieu : la page repart, avec l'ambiance choisie
     finirChantier();
   });
@@ -66,7 +66,7 @@ function changerAmbiance(choix) {
 function finirChantier() {
   CHANTIER.pret = true; avancement(1);
   for (const f of CHANTIER.ensuite.splice(0)) { try { f(); } catch (e) { console.error(e); } }
-  if (CHANTIER.depart) { const m = CHANTIER.depart; CHANTIER.depart = null; commencer(m); }
+  if (CHANTIER.depart && AMBIANCE.vue === AMBIANCE.cle) { const m = CHANTIER.depart; CHANTIER.depart = null; commencer(m); }
 }
 async function batirMonde() {
   const t0 = performance.now(); let t = t0, octets = 0; const etape = async nom => { const n = performance.now(); CHANTIER.etapes.push([nom, Math.round(n - t)]); await souffler(); t = performance.now(); };
@@ -86,7 +86,7 @@ async function batirMonde() {
   }
   await etape("pose"); avancement(.8); await toutEnvoyer(); await etape("envoi");
   CHANTIER.ms = Math.round(performance.now() - t0); majAuto(); requestAnimationFrame(boucle);
-  AMBIANCE.vue = AMBIANCE.cle; finirChantier();
+  finirChantier();
 }
 /* tout part à la carte graphique avant le départ, maillage par maillage, dans une image de 4 × 4 points : rien n'accroche au premier coup de pédale */
 async function toutEnvoyer(de = .8) {

@@ -20,11 +20,11 @@ function allumer(oui) {
   if (LAMPE.feux) LAMPE.feux.visible = false;
 }
 const _feu = new THREE.Vector3();
-function feuArriere(g, k) { _feu.set(0, .78, -.56).applyMatrix4(g.matrixWorld); LAMPE.feux.geometry.attributes.position.setXYZ(k, _feu.x, _feu.y, _feu.z); LAMPE.feux.geometry.attributes.position.needsUpdate = true; }
+function feuArriere(e, k) { _feu.set(0, .80, -.27).applyMatrix4(e.velo.matrixWorld); LAMPE.feux.geometry.attributes.position.setXYZ(k, _feu.x, _feu.y, _feu.z); LAMPE.feux.geometry.attributes.position.needsUpdate = true; }
 /* à chaque image, mon vélo étant posé */
-function eclairerRoute(g) {
+function eclairerRoute(g, e) {
   if (!LAMPE.on) return; const c = LAMPE.cam, a = at(S.s), v = at(S.s + 17), d = g.position; LAMPE.vise.set(v.x, v.y + .1, v.z);
   c.position.set(d.x + Math.sin(a.h) * .55, d.y + .95, d.z - Math.cos(a.h) * .55); c.lookAt(LAMPE.vise); c.updateMatrixWorld(); PHARE.uPhare.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
-  LAMPE.feux.visible = true; feuArriere(g, 0); LAMPE.feux.geometry.setDrawRange(0, LAMPE.autre-- > 0 ? 2 : 1);   // autre : le deuxième cycliste vient d'être posé (second.js)
+  LAMPE.feux.visible = true; feuArriere(e, 0); LAMPE.feux.geometry.setDrawRange(0, LAMPE.autre-- > 0 ? 2 : 1);   // autre : le deuxième cycliste vient d'être posé (second.js)
 }
-function feuSecond(g) { if (LAMPE.on && LAMPE.feux) { feuArriere(g, 1); LAMPE.autre = 2; } }
+function feuSecond(e) { if (LAMPE.on && LAMPE.feux) { feuArriere(e, 1); LAMPE.autre = 2; } }

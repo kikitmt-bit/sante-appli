@@ -100,7 +100,7 @@ function poserCoureur(dt, S, e) {
   E.poser(dt, COUREUR.pose = {cadence: e.roule && !e.libre ? rpm : 0, vitesse: e.roule ? Math.max(.5, e.v) : 0, pente, routeBulle: true, regardCourbe, danse: J.danse, effort: J.effort, sprint: J.sprint,
     braquet: J.braquet, nBraquets: J.n, fete: J.fete, salut: J.salut, regard: J.regard,
     virage: e.roule ? -VELO.incl : 0, virageProche: proche - Math.abs(VELO.incl) * .5, choc: 0, cahots: .08});
-  g.updateMatrixWorld(true); COUREUR.aJour = true; tacheCoureur(g); eclairerRoute(g);
+  g.updateMatrixWorld(true); COUREUR.aJour = true; tacheCoureur(g); eclairerRoute(g, COUREUR.e);
 }
 /* ce que le coureur sait de TOI : la vitesse engagée (avec le vrai vélo : la tienne ; sans : celle d'un cycliste qui garde ~85 tr/min),
    l'effort (avec les watts : comparés à ton effort habituel, JAMBES.pref ; sans : la pente et les relances), la danseuse (avec les watts : quand tu

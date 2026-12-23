@@ -19,7 +19,7 @@ function majBoutons() { $("bAuto").hidden = S.mode !== "essai"; $("bFin").hidden
 /* le départ : tout est remis à zéro, avant la ligne */
 function commencer(mode) {
   if (CHANTIER.clic == null) CHANTIER.clic = performance.now();
-  if (!CHANTIER.pret) { CHANTIER.depart = mode; majMenuDepart(); return; }   // le monde n'est pas fini : on part dès qu'il l'est
+  if (!CHANTIER.pret || AMBIANCE.vue !== AMBIANCE.cle) { CHANTIER.depart = mode; majMenuDepart(); return; }   // le monde n'est pas fini, ou change d'heure : on part dès qu'il l'est
   fermerMenu();
   Object.assign(S, {mode, s: PARAMS.has("s") ? +PARAMS.get("s") : LONG - ELAN, v: 0, v1: 0, v2: 0, vL: 0, vn: 0, t: 0, dist: 0, pedales: null, suiviPedales: false, wat: [], tour: 0, tourT0: 0, tours: [],
     lance: false, pause: false, capteur: false, capteurVu: false, debutMur: 0, t0: performance.now(), pauseTot: 0, auto: mode === "essai" && PARAMS.get("auto") === "1"});
