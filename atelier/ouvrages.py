@@ -132,8 +132,8 @@ def glissiere(S, R, l, cote, a, b):
 
 
 def borne(S, x, y, z, bande):
-    """la borne des routes françaises : un cylindre blanc, une bande, un sommet en cône un peu arrondi. Éclairée en rond, sans facettes"""
-    a = np.linspace(0, 2 * np.pi, 11); n = np.stack([np.cos(a), 0 * a, np.sin(a)], 1); BLANC, r = (240, 238, 228), .1; prof = [(-.35, r, 0, BLANC), (.7, r, 0, BLANC), (.7, r, 0, bande), (.88, r, 0, bande), (.88, r, 0, BLANC), (.98, r, .35, BLANC), (1.12, .042, .9, BLANC), (1.15, 0, 3., BLANC)]
+    """la borne des routes françaises : un cylindre blanc, une bande, un chapeau presque plat (5 cm pour 10 de rayon) au bord arrondi, d'après la photo de Kiki (23/12). Éclairée en rond, sans facettes"""
+    a = np.linspace(0, 2 * np.pi, 11); n = np.stack([np.cos(a), 0 * a, np.sin(a)], 1); BLANC, r = (240, 238, 228), .1; prof = [(-.35, r, 0, BLANC), (.7, r, 0, BLANC), (.7, r, 0, bande), (.88, r, 0, bande), (.88, r, 0, BLANC), (1.08, r, .1, BLANC), (1.102, .091, 1.2, BLANC), (1.148, 0, 3., BLANC)]
     P = [np.array([x, y + h, z]) + n * q for h, q, _, _ in prof]; K = [eclairer(c, (n + [0, k, 0]) / np.hypot(1, k)) for _, _, k, c in prof]
     for i in (0, 2, 4, 5, 6):
         for coins in (((0, 0), (1, 1), (0, 1)), ((0, 0), (1, 0), (1, 1))): v = lambda M: np.stack([M[i + p][q:len(a) - 1 + q] for p, q in coins], 1); S.T.append(v(P)); S.C.append(v(K)); S.F.append(np.ones(len(a) - 1))
