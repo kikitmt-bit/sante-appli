@@ -45,7 +45,7 @@ impossibles à suivre, d'autres dans sa moyenne. Plus tard, sur des balades de 1
 8. **Les captures du ⚑** : la vraie finesse de l'écran (1920 × 1080, avant 640 × 360), ~90 Ko, serrées à côté du jeu ; sans réseau, les plus vieilles perdent leur image, jamais leur endroit.
 Contrôles ajoutés à `tests/page.py` : `nuit` (phares, lampe, signalements) et, dans `adversaires`, personne ne saute.
 
-## Le passage de 420 à 565 m (23/12, Kiki : « Oui, allège-le ») : allégé, image identique, mesuré sur le vélo ; PAS encore en ligne
+## Le passage de 420 à 565 m (23/12, Kiki : « Oui, allège-le ») : allégé, image identique, mesuré sur le vélo, en ligne (29d6b67)
 - **Vu sur l'écran du vélo** (60 s, `--calme`) : l'image se fige un dixième de seconde 1 fois de jour et 3 fois de nuit avec deux adversaires, 7 ou 8 fois de nuit avec le fantôme en plus. Presque tous ces trous tombent entre 420 et 565 m (d'abord noté 440 à
   660 : la mesure commence 4 s plus tôt que je ne le croyais). Une partie peut venir de la mesure elle-même.
 - **Cause la plus probable** : les triangles. À cet endroit, 200 000 à 235 000 par image, contre 65 000 à 185 000 avant ; la surface peinte et le calcul, eux, n'y sont pas plus grands. À 460 m, 186 000 triangles de décor envoyés, 30 000 visibles.
