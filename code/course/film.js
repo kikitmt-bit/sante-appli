@@ -87,11 +87,11 @@ function filmAvance(dt) {   // à chaque image du film, à la place de la sortie
 }
 function filmCadrer() {   // après cadrer() : le plan du moment remplace la caméra de jeu
   const F = FILM, fini = F.phase === "fin", p = F.plans[F.k], plan = fini ? "haut" : p.plan; if (plan === "jeu") return;
-  const cible = pose(S.s, M.d), u = fini ? F.finT / 4.2 : clamp((F.tau - p.ta) / Math.max(.1, p.tb - p.ta), 0, 1); cible.y = (M.y === null ? cible.y : M.y) + .55;
+  const cible = pose(S.s, M.d), u = fini ? F.finT / 4.2 : clamp((F.tau - p.ta) / Math.max(.1, p.tb - p.ta), 0, 1); cible.y = (M.y === null ? cible.y : M.y) + (plan === "cote" ? .75 : .55);   // de côté, tout près : à mi-hauteur, pour garder la tête et les roues entre les deux bandes
   const sur = (c, h) => { c.y = Math.max(c.y + h, hauteur(c.x, c.z) + 1.1); return c; };
   let c;
   if (plan === "face") c = sur(pose(S.s + 7 + 2 * (1 - u), M.d * .4), 1.25);
-  else if (plan === "cote") c = sur(pose(S.s + lerp(5, -3, u), ((M.d || 0) > 0 ? -1 : 1) * 2.4), 1.5);
+  else if (plan === "cote") c = sur(pose(S.s + lerp(5, -3, u), ((M.d || 0) > 0 ? -1 : 1) * 2.8), 1.5);
   else { c = pose(S.s - lerp(7, 4, u), 0); c.y += lerp(8, fini ? 18 : 12, u); }
   camera.position.set(c.x, c.y, c.z); camera.lookAt(cible.x, cible.y, cible.z);
   let fov = plan === "haut" ? 55 : 50; if (camera.aspect < 1) fov = Math.min(92, 2 * Math.atan(Math.tan(fov * Math.PI / 360) / camera.aspect) * 180 / Math.PI);
