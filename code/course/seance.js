@@ -28,7 +28,7 @@ function commencer(mode) {
   M.y = null; CAM.y = null; sonDemarrer(); eveiller(); fermerPanneau(); majAuto(); majBoutons(); fantomeChoisi(); pelotonDepart(); filmDepart();
   if (mode === "essai") annoncer("ESSAI : TOUCHE L'ÉCRAN");
 }
-const bilanDe = () => ({machine: "velo", debutMur: S.debutMur, t: S.t, pedales: S.pedales, wat: (S.wat || []).map(w => Math.round(w / 60)), dist: S.dist, tours: S.tours.slice(), capteur: !!S.capteurVu, maj: Date.now()});
+const bilanDe = () => ({machine: "velo", debutMur: S.debutMur, t: S.t, pedales: S.pedales, wat: (S.wat || []).map(w => Math.round(w / 60)), dist: S.dist, tours: S.tours.slice(), capteur: !!S.capteurVu, maj: Date.now(), place: placeCourse()});
 setInterval(() => { if (S.mode === "vraie" && S.lance && !S.pause) ecrireLS(ENCOURS, bilanDe()); }, 10000);   // un onglet fermé, une coupure : le menu propose de la récupérer
 function mettrePause() { S.pause = true; $("annonce").classList.remove("vu"); S.pauseDebut = performance.now(); majBoutons(); }
 function reprendre() { S.suiviPedales = false; S.pauseTot += performance.now() - S.pauseDebut; S.pause = false; fermerPanneau(); majBoutons(); }
@@ -43,7 +43,7 @@ function resume(b) {
   const rpm = cadenceBulle(b), meilleur = b.tours.length ? Math.min(...b.tours) : 0;
   return `<div class="chiffres"><div><small>TEMPS</small>${fmt(b.t)}</div><div><small>TOURS</small>${b.tours.length}</div>
     <div><small>CADENCE</small>${rpm == null ? "—" : Math.round(rpm) + '<span> tr/min</span>'}</div><div><small>DISTANCE</small>${metres(b.dist)} m</div></div>
-    ${b.tours.length ? `<div class="tours">${b.tours.map((t, i) => `<span class="${t === meilleur && b.tours.length > 1 ? "mieux" : ""}">Tour ${i + 1} · ${chrono(t)}</span>`).join("")}</div>` : `<p class="petit">Aucun tour complet.</p>`}`;
+    ${b.tours.length ? `<div class="tours">${b.tours.map((t, i) => `<span class="${t === meilleur && b.tours.length > 1 ? "mieux" : ""}">Tour ${i + 1} · ${chrono(t)}</span>`).join("")}</div>` : `<p class="petit">Aucun tour complet.</p>`}${b.place ? `<p>Tu finis à la <b>${b.place.rang === 1 ? "1re" : b.place.rang + "e"} place</b> sur ${b.place.sur}${b.place.doubles ? " · " + b.place.doubles + (b.place.doubles > 1 ? " doublés" : " doublé") : ""}${b.place.doublePar ? " · " + b.place.doublePar + (b.place.doublePar > 1 ? " t'ont doublé" : " t'a doublé") : ""}</p>` : ""}`;
 }
 function finEssai() {
   const essai = S.mode === "essai";

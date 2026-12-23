@@ -15,7 +15,7 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 | 7 | Les sensations : après une dizaine de sorties, régler d'après les relevés ; caméra et danseuse au bon moment | |
 | 8 | Des lieux dont on se souvient : un repère fort par morceau, images cibles validées d'abord | |
 | 9 | Le son : pneus, chaîne, déclic, vent, cloche au sommet ; jamais de musique, coupable | |
-| 10 | Un monde vivant : des adversaires sur la route | étape 1 faite le 23/12 (cyclistes allégés, tirage au sort, trois de front), mesurée sur l'écran du vélo le 23/12 (29,1 images/s, même avec le fantôme en plus), en ligne le 23/12 (`ecddcbb`), avis de Kiki en roulant attendu ; étape 2 : le tableau à droite et la course ; étape 3 : régler d'après ses vraies sorties |
+| 10 | Un monde vivant : des adversaires sur la route | étape 1 faite le 23/12 (cyclistes allégés, tirage au sort, trois de front), mesurée sur l'écran du vélo le 23/12 (29,1 images/s, même avec le fantôme en plus), en ligne le 23/12 (`ecddcbb`), avis de Kiki en roulant attendu ; étape 2 faite le 23/12 (le tableau de course), à mesurer sur le vélo, pas en ligne ; étape 3 : régler d'après ses vraies sorties |
 | 11 | Rouler à deux, avec l'ami | en ligne, pas encore essayé pour de vrai |
 | 12 | L'heure et la saison : quatre moments, la neige, la vraie heure | fait et mis en ligne dans la nuit du 23/12, avis de Kiki attendu |
 
@@ -25,7 +25,7 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 Ce qu'il veut : au plus trois cyclistes à l'écran, trois de front possibles (celui qui double, ou on se serre), un tirage au hasard (jamais les mêmes, au même endroit, au même rythme), certains qu'on double facilement, d'autres
 impossibles à suivre, d'autres dans sa moyenne. Plus tard, sur des balades de 10 à 20 km : de petits groupes, des échappatoires.
 1. **Fait** : l'adversaire allégé et la façon de se doubler (`CLAUDE.md`, « Les adversaires »). Simulé à 130 W, sept minutes : 3 à 5 cyclistes vus, autant de dépassements, dans les deux sens.
-2. Le tableau à droite (croquis montré le 23/12) : ma place, le premier devant, le premier derrière, mon record ; les écarts en secondes, « dans ta roue » tout près. Coupable.
+2. **Fait le 23/12** : le tableau à droite, comme sur le croquis : ma place sur 12, le premier devant, le premier derrière, mon record ; les écarts en secondes, « dans ta roue » tout près. À la fin de la sortie, une ligne dit la place et les dépassements. Coupable.
 3. Régler les allures et les distances sur ses vraies sorties. La mesure sur le vélo montre qu'il y a la place pour un troisième adversaire (`VUS`) ; laissé à deux, car Kiki veut trois cyclistes au plus en temps normal, lui compris.
 
 ## Les règles du moment (Kiki, 22/12 au soir)

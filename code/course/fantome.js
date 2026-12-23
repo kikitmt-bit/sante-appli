@@ -22,6 +22,10 @@ function sFantome(f, tau) {   // où il était au bout de tau secondes ; après 
   if (tau >= p[b * 2]) { a = b; while (a > 0 && p[b * 2] - p[a * 2] < 2) a--; }
   const ta = p[a * 2], tb = p[b * 2]; return p[a * 2 + 1] + (p[b * 2 + 1] - p[a * 2 + 1]) * (tb > ta ? (tau - ta) / (tb - ta) : 0);
 }
+function tFantome(f, s) {   // l'inverse : au bout de combien de secondes il était au mètre s
+  const p = f.pts, n = p.length / 2; let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (p[m * 2 + 1] <= s) a = m; else b = m; }
+  const sa = p[a * 2 + 1], sb = p[b * 2 + 1]; return lerp(p[a * 2], p[b * 2], sb > sa ? clamp((s - sa) / (sb - sa), 0, 1) : 0);
+}
 /* le vrai cycliste : ton corps, ton vélo, et tout ce qui se porte en blanc */
 const FANTOME_C = Object.assign(SECOND(), {tenue: "", off: 0, v: 0, avant: null});
 const BLANC = "#FCFCFA";

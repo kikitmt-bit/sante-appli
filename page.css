@@ -22,7 +22,7 @@ button:disabled { opacity:.45;cursor:default }
 #hTour { left:18%;top:3%;font:700 1.35vw/1.15 Arial,sans-serif;font-variant-numeric:tabular-nums }
 #vTours { font-size:.8em;color:var(--jaune) }
 #hLieu { left:var(--bord);bottom:15%;font:700 1.5vw/.92 Arial,sans-serif }
-#vFps { right:var(--bord);top:11%;font:700 1.1vw/1 Arial,sans-serif;text-align:right;white-space:nowrap;-webkit-text-stroke-width:.12em }
+#vFps { right:calc(var(--bord) + 17vw);top:4.6%;font:700 1.1vw/1 Arial,sans-serif;text-align:right;white-space:nowrap;-webkit-text-stroke-width:.12em }
 #vFps small { display:inline;font-size:.8em }
 #vFps.ok { color:#8ce0a0 } #vFps.moyen { color:var(--jaune) } #vFps.mal { color:#ff8a8a }
 #annonce, #hPret { left:50%;transform:translateX(-50%);font:var(--titre);text-align:center;white-space:nowrap }
@@ -53,6 +53,19 @@ button:disabled { opacity:.45;cursor:default }
 #planche .pt small { display:block;color:#54605e;margin-bottom:.35vw;letter-spacing:.04em }
 #planche .pt b { font-size:1.8vw }
 #pVoir { align-self:center;color:#ad361b }
+/* le tableau de course (tableau.js) : une ligne par cycliste, qui glisse quand la place change */
+#planche #pCourse { right:1.7%;top:12%;width:19.5%;padding:0;overflow:hidden;font-size:1.35vw }
+#pCourse div { position:absolute;left:0;right:0;top:0;box-sizing:border-box;height:3.85vw;padding:0 1vw 0 .7vw;display:grid;grid-template-columns:2.5vw 1fr auto;align-items:center;gap:.5vw;background:var(--papier);border-top:1px solid #d9cca6 }
+#pCourse .glisse { transition:transform .45s ease-out }
+#pCourse i { justify-self:center;box-sizing:border-box;width:1.15vw;height:1.15vw;border:.17vw solid var(--encre);border-radius:50% }
+#pCourse span { overflow:hidden }
+#pCourse b { font-size:1.45vw }
+#pCourse small { display:block;margin-top:.2vw;font-size:1.05vw;color:#54605e }
+#pCourse strong { font-size:1.8vw }
+#pCourse .bien { color:#226647 } #pCourse .gare { color:#b63328 }
+#pCourse .moi { z-index:1;height:2.95vw;background:#ffda50;border-color:#ffda50 }
+#pCourse .moi i { width:auto;height:auto;border:0;font:inherit;font-size:1.8vw }
+#pCourse .moi small { display:none }
 #planche #pGraph { right:1.7%;bottom:3.5%;width:35%;font-size:1.2vw }
 #pGraph span { display:flex;justify-content:space-between }
 #pGraph #pAmi { font-size:1.45vw;border-bottom:1px solid #bcae8c;padding-bottom:.45vw;margin-bottom:.45vw }

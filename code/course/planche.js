@@ -66,7 +66,7 @@ function creerPlanche() {
     if ($("pAmi").hidden === AMI.route) $("pAmi").hidden = !AMI.route;
     if (AMI.route) { texte("pAmiNom", nomAmi()); texte("pAmiEcart", texteEcartAmi()); }
     const v = elan ? 0 : Math.floor(x); if (barre.value !== v) barre.value = v;
-    profil(x);
+    profil(x); majTableau();
   }
   $("pGraph").addEventListener("click", () => { echelle = (echelle + 1) % 3; afficher(); });
   $("pBilan").addEventListener("click", () => { details(!document.body.classList.contains("details")); afficher(); });

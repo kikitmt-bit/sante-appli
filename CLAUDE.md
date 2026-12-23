@@ -21,7 +21,7 @@ Cette branche (`bulle-b-jeu`) n'a pas d'histoire commune avec `main` : elle ne p
 |---|---|
 | `code/monde` | l'image, la route, les matières, le ciel, la lecture du décor |
 | `code/cycliste` | le vélo sur la route, la caméra, le vestiaire, les matières du cycliste ; `second.js` : l'autre cycliste (le fantôme ou l'ami), le même code pour les deux ; `adversaire.js` : les cyclistes qu'on croise, allégés |
-| `code/course` | départ, tours, records, fantôme, séance, film de fin, rouler à deux, l'écran de course ; `peloton.js` : les adversaires, qui l'on croise et comment on se double |
+| `code/course` | départ, tours, records, fantôme, séance, film de fin, rouler à deux, l'écran de course ; `peloton.js` : les adversaires, qui l'on croise et comment on se double, `tableau.js` : la place et les écarts, à droite |
 | `code/appareils` | le vélo (câble, Bluetooth, Tacx), la résistance et les 16 rapports, le ventilateur, le cœur, le rapport de sortie, les faux appareils |
 | `code/ecrans` | menu, options, salon, signaler, plein écran, veille |
 | `coureur` | le cycliste et son vélo, fabriqués par le code (squelette, gestes, habits, pièces) |
@@ -59,7 +59,14 @@ Des cyclistes tirés au sort sur la route, jamais les mêmes ni au même endroit
   Même physique que toi. Ils arrivent toujours là où l'on ne voit pas (`seVoit`), sauf au départ. Au plus deux à l'écran (`VUS`), le troisième patiente derrière la caméra.
 - **Se doubler** : celui qui passe va à gauche, celui qu'on passe se serre de 35 cm à droite, un mètre d'écart ; trois de front tiennent (quatre en se serrant). Un adversaire qui n'a pas la place reste dans la roue. Le joueur aussi s'écarte tout seul
   (`PELOTON.moi.x`), et rien ne le ralentit jamais. **Règle pour tout futur circuit** : au moins 2,4 m de chaussée à gauche de la trajectoire (`PLACE_GAUCHE`), et 1 m à droite.
-- L'essai `adversaires` de `tests/page.py` : 60 croisements serrés, deux sorties de sept minutes ; jamais l'un dans l'autre, toujours sur la route, personne n'apparaît sous nos yeux.
+- **Le tableau de course** (`code/course/tableau.js`, `#pCourse`, réglage `bulle_tableau`, coupable dans les Options) : le premier devant, toi, le premier derrière, ton record ; la pastille a la couleur du maillot. Une ligne appartient à quelqu'un :
+  quand on le double, sa ligne glisse sous la tienne. Absent à deux joueurs. Sans adversaires, il reste ton record et le temps du tour ; sans record non plus, rien.
+- **La place est vraie** : `PARTANTS` = 12 ; on ne fait rouler que les plus proches, les autres sont comptés devant (`PELOTON.avant`) ou derrière (`apres`). Elle ne change qu'en doublant ou en se faisant doubler, jamais quand quelqu'un arrive ou s'en va hors de vue.
+- **Les écarts sont de vraies secondes** : chacun note l'heure de son passage tous les 5 m (`noter`, `quand`), l'écart est le temps entre deux passages au même endroit. Ne jamais le remplacer par des mètres divisés par une vitesse : au sommet, le premier
+  descend pendant que l'autre monte encore, et l'écart sauterait. Pour le record : `tFantome`. « Se rapproche » / « s'éloigne » : plus d'une seconde en vingt secondes (`lisserEcart`).
+- **L'équilibre** (30 sorties simulées de 7 min par cas) : à sa puissance habituelle, 1,5 doublé et 1,5 fois doublé, on garde sa place ; à 120 %, 2,6 et 1,5 (une place de gagnée) ; à 80 %, 0,7 et 1,5. Il se règle par la distance d'arrivée
+  (`pelotonRouler`, le départ et la relève), jamais en changeant la force de quelqu'un en route. Il y a toujours quelqu'un à rattraper et quelqu'un derrière, tant qu'il en reste.
+- L'essai `adversaires` de `tests/page.py` : 60 croisements serrés, deux sorties de sept minutes ; jamais l'un dans l'autre, toujours sur la route, personne n'apparaît sous nos yeux ; le compte du tableau est toujours bon, les écarts sont rangés et ne sautent pas.
 
 ## L'heure et la saison (chantier du 23/12)
 Cinq ambiances, choisies au menu par de petites images, plus « Vraie heure » : fin d'après-midi (celle de toujours, par défaut), matin brumeux, coucher de soleil, nuit étoilée, neige. **Rien d'autre que l'image ne change** : même route, mêmes records, même résistance.

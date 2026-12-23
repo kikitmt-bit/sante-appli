@@ -93,10 +93,10 @@ def duo():
             p.evaluate("document.querySelector('#mbDuo').click()"); p.evaluate("()=>{const n=document.querySelector('#mbNom');if(n){n.value='Kiki';n.onchange();n.onblur()}}")
             p.wait_for_function("etatSalon().ok && AMI.e && AMI.photo", timeout=25000); p.wait_for_timeout(800); image(p, "duo-salon")
             p.evaluate("document.querySelector('#mbPartir').onclick()"); p.wait_for_function("S.mode === 'vraie' && !S.pause && AMI.vu", timeout=12000); p.wait_for_timeout(11000); a = p.evaluate(ETAT)
-            d = p.evaluate("({ecart:+AMI.ecart.toFixed(1),statut:AMI.statut,vu:AMI.vu,visible:AMI.g.visible,texte:texteEcartAmi(),lat:+AMI.lat.toFixed(2),appels:renderer.info.render.calls,depart:Math.round(AMI.departMs||0)})"); image(p, "duo")
+            d = p.evaluate("({ecart:+AMI.ecart.toFixed(1),statut:AMI.statut,vu:AMI.vu,visible:AMI.g.visible,texte:texteEcartAmi(),lat:+AMI.lat.toFixed(2),appels:renderer.info.render.calls,depart:Math.round(AMI.departMs||0),tableau:!document.getElementById('pCourse').hidden})"); image(p, "duo")
             salle.kill(); p.wait_for_timeout(9000); f = p.evaluate("({statut:AMI.statut,texte:texteEcartAmi(),v:S.v,etat:AMI.L.etat})")
             dire("duo", moi=a, ami=d, sans_reseau=f)
-            assert d["vu"] and d["visible"] and abs(d["ecart"]) < 30 and a["v"] > 8 and f["v"] > 2 and "coup" in f["texte"] and not p.evaluate("__erreurs.length")
+            assert d["vu"] and d["visible"] and not d["tableau"] and abs(d["ecart"]) < 30 and a["v"] > 8 and f["v"] > 2 and "coup" in f["texte"] and not p.evaluate("__erreurs.length")
     finally:
         salle.kill()
 
@@ -182,11 +182,15 @@ CROISEMENTS = """N => { const vrai = dessiner; dessiner = () => {}; DIAG.course 
     if (pire < 9) pires.push(+pire.toFixed(2)); }
   FANTOME_C.vu = false; FANTOME.sG = null; dessiner = vrai; return {croisements: pires.length, pire: Math.min(...pires), gauche: +gauche.toFixed(2)}; }"""
 # une sortie de sept minutes à 130 W, sans dessiner : combien on en croise, et personne n'apparaît sous nos yeux
-SORTIE = """() => { const vrai = dessiner, r0 = recruter; dessiner = () => {}; DIAG.course = null; S.s = LONG - ELAN; S.dist = 0; pelotonDepart(); let v = 0, surprises = 0, croises = 0, visibles = 0; const vus = new Set(), avant = new Map();
+SORTIE = """() => { const vrai = dessiner, r0 = recruter; dessiner = () => {}; DIAG.course = null; S.s = LONG - ELAN; S.dist = 0; pelotonDepart(); let v = 0, surprises = 0, croises = 0, visibles = 0, faux = [], saut = 0, n = 0, trous = 0, rang0 = 0; const vus = new Set(), avant = new Map(), vu = new Map(); TABLEAU.ordre = [];
   recruter = d => { if (S.dist > 5 && seVoit(d)) surprises++; return r0(d); };
   for (let t = 0; t < 420; t += 1 / 30) { v = t < 2 ? 0 : physiqueVelo(v, 130, PISTE.PENTE[idx(S.s)], 1 / 30); S.vd = S.v2 = S.v = v; S.s += v / 30; S.dist += v / 30; if (S.s >= LONG) S.s -= LONG; poserImage(1 / 30);
-    for (const b of PELOTON.L) { const a = avant.get(b); if (a * b.d < 0) croises++; avant.set(b, b.d); if (b.corps) vus.add(b); } visibles = Math.max(visibles, PELOTON.L.filter(b => b.corps && b.d > -4).length); }
-  recruter = r0; dessiner = vrai; return {metres: Math.round(S.dist), vus: vus.size, croises, visibles, surprises, tous: [...vus].map(b => b.allure.nom + " " + b.fiche.modele).join(", ")}; }"""
+    for (const b of PELOTON.L) { const a = avant.get(b); if (a * b.d < 0) croises++; avant.set(b, b.d); if (b.corps) vus.add(b); } visibles = Math.max(visibles, PELOTON.L.filter(b => b.corps && b.d > -4).length);
+    // le tableau de course : le compte est toujours bon, la place ne bouge que d'un cran, les écarts rangés et sans saut, toujours quelqu'un devant et derrière s'il en reste
+    const P = PELOTON, r = rangCourse(); if (P.avant < 0 || P.apres < 0 || P.avant + P.apres + P.L.length + 1 !== PARTANTS || rang0 && Math.abs(r - rang0) > 1 || P.L.length > 5) faux.push(Math.round(t) + " s : place " + r + " après " + rang0 + ", " + P.avant + "+" + P.L.length + "+" + P.apres); rang0 = r;
+    if (++n % 8) continue; const l = lignesTableau(8 / 30), i = l.findIndex(o => o.cle === "moi"), s = l.map(o => Math.abs(o.s)); TABLEAU.ordre = l.map(o => o.cle); if (l.some((o, k) => o.cote !== Math.sign(i - k)) || s.some((x, k) => k && (k <= i ? x > s[k - 1] + .5 : x < s[k - 1] - .5))) faux.push(Math.round(t) + " s : " + l.map(o => o.nom + " " + o.s.toFixed(1)).join(", "));
+    if (P.avant > 0 && !P.L.some(b => b.devant) || P.apres > 0 && P.L.every(b => b.devant)) trous++; for (const o of l) if (o.cle.fiche) { if (vu.has(o.cle) && n - vu.get(o.cle)[0] === 8 && t > 15) saut = Math.max(saut, Math.abs(o.s - vu.get(o.cle)[1])); vu.set(o.cle, [n, o.s]); } }
+  recruter = r0; dessiner = vrai; return {metres: Math.round(S.dist), vus: vus.size, croises, visibles, surprises, place: placeCourse(), trous: Math.round(100 * trous * 8 / n), saut: +saut.toFixed(1), faux: faux.slice(0, 5), tous: [...vus].map(b => b.allure.nom + " " + b.fiche.modele).join(", ")}; }"""
 
 
 def adversaires():
@@ -194,7 +198,7 @@ def adversaires():
     with ouvrir("leger=1&diag=1&adversaires=1&hasard=11&ambiance=nuit") as (p, s):
         pas_a_pas(p); c = p.evaluate(CROISEMENTS, 60); dire("adversaires", **c); assert c["croisements"] > 25 and c["pire"] > .8 and c["gauche"] > -2.7, c
         for k in range(2):
-            o = p.evaluate(SORTIE); dire("adversaires", **o); assert o["vus"] >= 2 and o["croises"] >= 1 and o["visibles"] <= 3 and not o["surprises"], o
+            o = p.evaluate(SORTIE); dire("adversaires", **o); assert o["vus"] >= 2 and o["croises"] >= 1 and o["visibles"] <= 3 and not o["surprises"], o; assert not o["faux"] and o["trous"] <= 4 and o["saut"] < 2 and o["place"]["sur"] == 12, o
         p.evaluate("()=>{S.s=300;DIAG.course={s0:0,l:1e9,v:5};pelotonDepart();Object.assign(PELOTON,{neuf:false,parti:true,prochain:1e9});recruter(9);recruter(17);__b.pose(300,4)}")
         v = p.evaluate(VUE); image(p, "adversaires"); a = p.evaluate("PELOTON.corps.filter(c=>c.g.visible).length"); p.evaluate("()=>{PELOTON.voulu=false;__b.image()}"); b = p.evaluate("PELOTON.corps.filter(c=>c.g.visible||c.tache.m&&c.tache.m.visible).length")
         dire("adversaires", **v, a_l_ecran=a, coupes=b); assert a == 2 and b == 0 and not v["faux"] and not v["erreurs"]
