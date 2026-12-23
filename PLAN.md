@@ -50,7 +50,7 @@ Contrôles ajoutés à `tests/page.py` : `nuit` (phares, lampe, signalements) et
   660 : la mesure commence 4 s plus tôt que je ne le croyais). Une partie peut venir de la mesure elle-même.
 - **Cause la plus probable** : les triangles. À cet endroit, 200 000 à 235 000 par image, contre 65 000 à 185 000 avant ; la surface peinte et le calcul, eux, n'y sont pas plus grands. À 460 m, 186 000 triangles de décor envoyés, 30 000 visibles.
 - **Fait** : `atelier/visibilite.py`. Triangles par image (cycliste compris) : à 440 m 231 000 → 131 000, à 500 m 218 000 → 109 000, à 540 m 202 000 → 88 000 ; le pic du tour, vers 1 400 m, 288 000 → 221 000. Moins de feuillages à trier aussi.
-- **Contrôle** : `tests/page.py visibilite` : la même image au point près, avec et sans, à trois vitesses (200 endroits le 23/12, 49 à chaque passage).
+- **Contrôle** : `tests/page.py visibilite` : la même image au point près, avec et sans, à trois vitesses (200 endroits de jour le 23/12, 49 à chaque passage) ; aussi 97 endroits de nuit et 49 sous la neige. De nuit, figer d'abord la lampe du puy de Dôme (`CIEL.feu`) : elle clignote entre les deux images et fait croire à une faute.
 - Essayé puis retiré : ne lisser que les crêtes qui nous tournent le dos (2 000 à 5 000 triangles de moins, un calcul deux fois plus long).
 - **À mesurer** : `python outils/velo/tour.py --libre --calme "avant=…?adversaires=2&fantome=1&ambiance=nuit" "apres=dist?…" --sec 60`, avec l'accord de Kiki. S'il reste des trous vers 900, 1 400 et 1 750 m : les troncs au loin (47 000 triangles à 1 400 m).
 
