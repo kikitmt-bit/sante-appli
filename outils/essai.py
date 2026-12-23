@@ -4,8 +4,9 @@
     with ouvrir("leger=1&diag=1") as (page, serveur): page.evaluate("...")
 
 `serveur.recu` : ce que le jeu a envoyé à /api/… ; `serveur.reponses["/api/moi"]` : ce qu'on lui répond (vide au départ : hors ligne).
+Sans internet ou sans Chrome installé (une session en ligne) : BULLE_THREE = le dossier du paquet npm three@0.128.0, BULLE_CHROME = un Chromium.
 Une page faite ailleurs : dossier=. Le jeu avance tout seul ; pas_a_pas(page) fige l'horloge et le hasard, une image à la fois (__b.pose(mètre))."""
-import contextlib, functools, http.server, json, sys, threading
+import contextlib, functools, http.server, json, os, re, sys, threading
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent.parent
@@ -46,6 +47,14 @@ class Serveur(http.server.SimpleHTTPRequestHandler):
         self.api(self.rfile.read(n).decode("utf-8", "replace"))
 
 
+def trois_local(page):
+    """three.js r128 lu dans le dossier BULLE_THREE, à la place des deux adresses d'internet (rien, sans ce réglage)"""
+    d = os.environ.get("BULLE_THREE")
+    if d:
+        page.route(re.compile(r"https://(cdnjs\.cloudflare\.com/ajax/libs/three\.js/r128|cdn\.jsdelivr\.net/npm/three@0\.128\.0)/"),
+                   lambda r: r.fulfill(path=str(Path(d) / (r.request.url.split("@0.128.0/")[1] if "@0.128.0/" in r.request.url else "build/three.min.js")), content_type="text/javascript"))
+
+
 @contextlib.contextmanager
 def ouvrir(adresse="", dossier=None, taille=(1920, 1080), reponses=None, avant="", attendre=True, tactile=False):
     from playwright.sync_api import sync_playwright
@@ -55,11 +64,13 @@ def ouvrir(adresse="", dossier=None, taille=(1920, 1080), reponses=None, avant="
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as p:
-            nav = p.chromium.launch(channel="chrome", headless=True, args=["--ignore-gpu-blocklist", "--enable-gpu"])
+            chrome = os.environ.get("BULLE_CHROME")
+            nav = p.chromium.launch(**({"executable_path": chrome} if chrome else {"channel": "chrome"}), headless=True, args=["--ignore-gpu-blocklist", "--enable-gpu"] + (["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if chrome else []))
             page = nav.new_page(viewport={"width": taille[0], "height": taille[1]}, has_touch=tactile)
             page.set_default_timeout(90000)
             page.add_init_script(AVANT + avant)
             page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("http://127.0.0.1", "http://localhost:", "blob:", "data:") + DEHORS) else r.abort())
+            trois_local(page)
             page.goto(f"http://127.0.0.1:{srv.server_address[1]}/?{adresse}")
             if attendre:
                 page.wait_for_function("window.__erreurs.length || typeof COUREUR !== 'undefined' && (COUREUR.etat === 'echec' || CHANTIER.pret && COUREUR.etat === 'pret')", timeout=30000)

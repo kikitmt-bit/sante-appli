@@ -9,7 +9,7 @@ from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
 sys.path.insert(0, str(ICI.parent / "outils"))
-from essai import AVANT, ouvrir, pas_a_pas
+from essai import AVANT, ouvrir, pas_a_pas, trois_local
 
 # le programme du câble de l'écran du vélo : une trame par seconde, il accepte les niveaux et note tout ce qu'on lui demande
 FAUX_CABLE = """window.__cable = {ordres: [], vents: [], seances: 0, cad: 0, tours: 0, niveau: 1, coeur: 0, es: null, dire(o) { this.es.onmessage({data: JSON.stringify(o)}); }};
@@ -107,7 +107,7 @@ def faux_ami():
     salle = subprocess.Popen(["node", str(ICI.parent / "outils/salle_locale.mjs"), port])
     try:
         with ouvrir(f"leger=1&faux_ami=1&salle={port}") as (p, s):
-            q = p.context.browser.new_context(viewport={'width': 1280, 'height': 720}).new_page(); q.set_default_timeout(60000); q.add_init_script(AVANT); q.goto(p.url.split("?")[0] + f"?leger=1&faux_trainer=170&salle={port}")
+            q = p.context.browser.new_context(viewport={'width': 1280, 'height': 720}).new_page(); q.set_default_timeout(60000); q.add_init_script(AVANT); trois_local(q); q.goto(p.url.split("?")[0] + f"?leger=1&faux_trainer=170&salle={port}")
             q.wait_for_function("typeof COUREUR !== 'undefined' && CHANTIER.pret && COUREUR.etat === 'pret'")
             for x in (p, q):
                 x.evaluate("()=>{MB.ecran='duo';entrerSalon();ouvrirMenu()}"); x.wait_for_function("AMI.L.etat === 'là'", timeout=15000)
