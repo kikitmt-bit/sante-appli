@@ -10,7 +10,7 @@ const VEST_COULEURS = {
   tete: [["tete_couleur", null, "Couleur"]], motif: [["couleurs", 0, "Couleur 1"], ["couleurs", 1, "Couleur 2"], ["couleurs", 2, "Couleur 3"]],
   bas: [["bas_couleurs", 0, "Couleur 1"], ["bas_couleurs", 1, "Couleur 2"]], chaussettes: [["chaussettes_couleur", null, "Couleur"]],
   chaussures: [["chaussures_couleur", null, "Couleur"]], gants: [["gants_couleur", null, "Couleur"]]};
-const VEST_VELO_COUL = [["cadre", "Cadre"], ["cadre2", "Filet du cadre"], ["jante", "Jantes"], ["selle", "Selle"], ["guidoline", "Guidoline"], ["pneu", "Pneus (de couleur)"]];
+const VEST_VELO_COUL = [["cadre", "Cadre"], ["cadre2", "Filet du cadre"], ["jante", "Jantes"], ["selle", "Selle"], ["guidoline", "Guidoline"], ["pneu", "Pneus de couleur"]];
 async function ouvrirVestiaire() {
   if (VEST.el) return;
   Object.assign(VEST,{fc:null,fv:null,change:false,glisse:null,auto:true,angle:.96,refaitVelo:false});

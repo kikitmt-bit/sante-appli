@@ -26,7 +26,7 @@ window.VeloPop = (function () {
   const long = (o, d, l) => [o[0] + d[0] * l, o[1] + d[1] * l];
   const HT_HAUT = [BB[0] + .383, BB[1] + .56];
   /* l'avant : l'angle de la direction, la chasse, la course de la suspension, et où sont les roues (x) */
-  const AVANTS = { fine: {}, ancienne: { chasse: .055 }, suspendue: { course: .025, disques: true }, chopper: { angle: 60, chasse: .03, disques: true }, deux: { xs: [.29, -.29], disques: true } };
+  const AVANTS = { fine: {}, ancienne: { chasse: .055 }, suspendue: { course: .025, disques: true }, chopper: { angle: 60, chasse: .03, disques: true }, deux: { xs: [.29, -.29], disques: true }, caisse: { xs: [.31, -.31], disques: true } };
   const modele = f => CADRES_VELO[f.cadre] || {};   // ce que le cadre décide (cadres.js)
   const avantDe = f => f.avant && f.avant !== "cadre" ? f.avant : modele(f).avant || "fine";   // « cadre » : la fourche qui va avec le cadre
   const axeAvant = (R, A) => { const [c, s] = dirDe(A.angle || 73); return [HT_HAUT[0] + (HT_HAUT[1] - R) / -s * c + (A.chasse || .045) / -s, R]; };
@@ -44,7 +44,7 @@ window.VeloPop = (function () {
     const ref = POSITIONS.sport, du = q.potence[0] - ref.potence[0], dv = q.potence[1] - ref.potence[1];
     return { pot0: long(HT_HAUT, UP, q.bagues), u0: CINTRE[0] + (pot0[0] - POT0[0]) + du, v0: CINTRE[1] + (pot0[1] - POT0[1]) + dv };
   }
-  const PNEUS = { route: .018, chemin: .024, vtt: .031 };
+  const PNEUS = { route: .018, chemin: .024, vtt: .031, ballon: .045 };
   /* (lot 2c) la douille : plus courte sur le tout-terrain (son bas glisse le long de l'axe de direction : la roue avant ne bouge pas),
      pour que le té de la fourche reste au-dessus du pneu quand la fourche s'enfonce (sa course : AVANTS). Une petite roue avant : la douille descend d'autant */
   const douille = f => (avantDe(f) === "suspendue" ? .11 : .15) + (GRANDE - ROUES.av.R);
@@ -58,7 +58,7 @@ window.VeloPop = (function () {
   /* l'écartement de la fourche et des bases selon le pneu (le pneu fait 2 × rt de large) */
   function ecarts(f) { const W = pneuDe(f), plus = W - PNEUS.route;
     return { W, couronne: .03 + plus, fMilieu: .052 + plus, fAxe: .055 + plus, axeAr: .06 + plus,
-      bases: ROUES.ar.R + .088 + plus * 2.6 + (typeof modele(f).bases === "function" ? modele(f).bases(ROUES.ar.R) : modele(f).bases || 0), plateau: .066 + plus * .8 }; }
+      bases: ROUES.ar.R + .088 + plus * 2.6 + (typeof modele(f).bases === "function" ? modele(f).bases(ROUES.ar.R) : modele(f).bases || 0), plateau: .066 + Math.min(.0104 + (plus - .013) * .25, plus * .8) }; }
   // une roue : son rayon, la demi-largeur du pneu, le rayon de l'âme du boudin, son axe, et où elle est en largeur (deux roues avant : deux places)
   const roueDe = (R, W, xs = [0]) => ({ R, W, Rc: R + .002 - W, C: null, xs });
   let NOM = "", BIDON = null;   // NOM : la pièce en cours de fabrication (pour le contrôle)
@@ -66,11 +66,11 @@ window.VeloPop = (function () {
   /* ---------- le catalogue des pièces (nom affiché, et « gagner » : comment on l'obtient, à décider avec Kiki) ---------- */
   const PIECES = {
     cadre: { nom: "Cadre", choix: Object.assign({ route: "Route" }, ...Object.keys(CADRES_VELO).map(k => ({ [k]: CADRES_VELO[k].nom }))) },
-    roues: { nom: "Roues", choix: { batons3: "Trois bâtons", branches5: "Cinq branches", pleine: "Lenticulaires", rayons: "Rayons" } },
-    pneus: { nom: "Pneus", choix: { noir: "Noirs", creme: "Flancs caramel", ivoire: "Flancs crème", couleur: "De couleur", crampons: "À crampons" } },
+    roues: { nom: "Roues", choix: Object.fromEntries(Object.keys(ROUES_VELO).map(k => [k, ROUES_VELO[k].nom])) },
+    pneus: { nom: "Pneus", choix: { noir: "Noirs", creme: "Flancs caramel", ivoire: "Flancs crème", flancs: "Flancs de couleur", bande: "Bande de couleur", couleur: "Tout en couleur", crampons: "À crampons" } },
     taille: { nom: "Taille des roues", choix: { grandes: "Grandes", petites: "Petites", devant: "Grande devant", derriere: "Grande derrière" } },
-    avant: { nom: "L'avant", choix: { cadre: "Celui du cadre", fine: "Fourche fine", ancienne: "Fourche d'époque", suspendue: "Fourche suspendue", chopper: "Fourche de chopper", deux: "Deux roues avant" } },
-    largeur: { nom: "Largeur des pneus", choix: { route: "Fins (route)", chemin: "Mixtes (chemin)", vtt: "Larges (VTT)" } },
+    avant: { nom: "L'avant", choix: { cadre: "Celui du cadre", fine: "Fourche fine", ancienne: "Fourche d'époque", suspendue: "Fourche suspendue", chopper: "Fourche de chopper", deux: "Deux roues avant", caisse: "Triporteur" } },
+    largeur: { nom: "Largeur des pneus", choix: { route: "Fins (route)", chemin: "Mixtes (chemin)", vtt: "Larges (VTT)", ballon: "Énormes" } },
     selle: { nom: "Selle", choix: { course: "Course", confort: "À ressorts" } },
     guidon: { nom: "Guidon", choix: { cintre: "Cintre de route", plat: "Plat", cornes: "Cornes de vache" } },
     position: { nom: "Position", choix: { course: "Allongée", sport: "Sportive", droite: "Droite" } },
@@ -301,11 +301,22 @@ window.VeloPop = (function () {
   /* deux roues avant : un pivot qui descend de la douille, une poutre, et de chaque côté un bras qui monte et descend (os « bras_l/r ») avec sa roue : quand
      le vélo penche, les deux roues penchent avec lui et restent posées par terre (Coureur.poser). Lb : ce qui ne bouge pas avec les bras. */
   const TRAIN = { x: .07 };   // où le bras s'articule
-  function trainAvant(L, Lb, cour, c) {
+  function trainAvant(L, Lb, cour, c, avecCaisse) {
     const [u, v] = AV, noir = "#2A2B30", C1 = c.cadre, h = v + .035;
     L.push([tuyau(courbe([P(cour[0] - .004, cour[1] + .01), P(cour[0] + .02, cour[1] - .07), P(u - .045, h + .06), P(u - .02, h)], 7), [.026, .026, .025, .025, .026, .028, .03], 8), C1, "fort"]);
     L.push([boiteG(P(u - .005, h - .035), 2 * TRAIN.x + .03, .09, .075), noir, "fort"]);
-    L.push([tubeG(P(u - .03, h + .06, -.075), P(u - .03, h + .06, .075), .014, .014, 8), noir, "fort"]);
+    if (avecCaisse) { nom("extra caisse"); caisse(L, u, c); nom("fourche"); } else L.push([tubeG(P(u - .03, h + .06, -.075), P(u - .03, h + .06, .075), .014, .014, 8), noir, "fort"]);
+  }
+  /* la caisse du triporteur, entre les deux roues : des planches, quatre montants et un liseré à la couleur du cadre ; elle s'évase vers le haut et tourne avec le guidon */
+  function caisse(L, u, c) {
+    const bois = ["#C08A50", "#B27C44", "#C4935C"], v0 = AV[1] + .085, H = .27, coin = (t, su, sx) => P(u + .125 + su * (.2 + .03 * t), v0 + H * t, sx * (.185 + .035 * t)), n = 3, jeu = .012;
+    const planche = (a, b, h, d, hex) => { const dehors = b.clone().sub(a).cross(d.clone().sub(a)).normalize().multiplyScalar(-.008), p = [], Q = [a, b, h, d], I = Q.map(q => q.clone().add(dehors)), met = (...q) => { for (const x of q) p.push(x.x, x.y, x.z); };   // a, b en bas, h, d en haut
+      met(Q[0], Q[1], Q[2], Q[0], Q[2], Q[3], I[1], I[0], I[3], I[1], I[3], I[2], Q[3], Q[2], I[2], Q[3], I[2], I[3], Q[1], Q[0], I[0], Q[1], I[0], I[1]); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.userData.contour = null; L.push([g, hex, "fort"]); };   // le trait suit les montants et le liseré, pas chaque planche
+    const cotes = [[[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]], [[-1, -1], [1, -1]]];
+    cotes.forEach(([a, b], k) => { for (let i = 0; i < n; i++) { const t0 = i / n + (i ? jeu : 0), t1 = (i + 1) / n; planche(coin(t0, ...a), coin(t0, ...b), coin(t1, ...b), coin(t1, ...a), bois[(i + k) % 3]); } });
+    for (const [su, sx] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) tube(L, [coin(-.03, su, sx), coin(1.04, su, sx)], .0125, c.cadre, { n: 6, bouts: 2 });
+    for (const [a, b] of cotes) tube(L, [coin(1, ...a), coin(1, ...b)], .0115, c.cadre, { n: 6, bouts: 0 });
+    planche(coin(.02, 1, 1), coin(.02, 1, -1), coin(.02, -1, -1), coin(.02, -1, 1), "#8A5D33");   // le fond
   }
   function brasAvant(L, s, c) {   // dans le repère du vélo ; deux lames, l'une au-dessus de l'autre, et le ressort
     const [u, v] = AV, x1 = ROUES.av.xs[0] - ROUES.av.W - .03, noir = "#2A2B30";
@@ -315,7 +326,7 @@ window.VeloPop = (function () {
   function direction(L, f, c, Lb) {   // fourche, potence, guidon ; rend les accroches des mains (repère du vélo), et où partent les câbles (acc.lev) ; Lb : ce qui coulisse avec la roue
     const C1 = modele(f).peinture ? modele(f).peinture(c.cadre) : c.cadre, chrome = modele(f).chrome || "#DDE2EA", cour = long(HB, D_DIR, .016), noir = "#25262B", gd = c.guidoline, avant = avantDe(f);
     nom("fourche");
-    if (avant === "deux") trainAvant(L, Lb, cour, c);
+    if (AVANTS[avant].xs) trainAvant(L, Lb, cour, c, avant === "caisse");
     else if (avant === "ancienne") {   // deux lames fines qui partent droit puis se courbent vers l'avant, le bas chromé, une tête plate
       const x = EC.fAxe, l = Math.hypot(cour[0] - AV[0], cour[1] - AV[1]), m = long(cour, D_DIR, l * .6), q = long(cour, D_DIR, l * .84), pas = courbe([P(...cour), P(...m), P(q[0] + .007, q[1]), P(...AV)], 9);
       for (const s of [1, -1]) { const d = pas.map((p, i) => p.clone().add(V3(s * (EC.couronne + (x - EC.couronne) * Math.min(1, i / 5)), 0, 0))); tube(L, degager(d, .012) || d, d.map((_, i) => .0125 - .0042 * i / 8), typeof C1 === "function" ? C1 : [[.62, C1], [1, chrome]]); }
@@ -396,48 +407,62 @@ window.VeloPop = (function () {
   /* le pneu, d'une seule peau lisse de 40 pans, du sommet à la jante. Jamais deux anneaux l'un dans l'autre : leurs facettes se dépassaient, en tirets orange qui
      tournaient avec la roue (Kiki, 23/12). Le flanc de couleur est peint par la matière (matieres.js) : « motif » = sa sorte (1 caramel, 2 crème) + la place
      sur le tour du boudin (0 au sommet, 0,5 au plus large, 1 à la jante) */
-  const FLANCS = { creme: 1, ivoire: 2 };
-  function pneuG(C, Rc, W, flanc, n = 40) {
-    const demi = [0, 40, 78, 112, 135].map(d => { const a = d / 180 * PI; return [Math.sin(a) * W, Math.cos(a) * W, d / 180, Math.sin(a), Math.cos(a)]; });
+  const FLANCS = { creme: 1, ivoire: 2, flancs: 3, bande: 4 };   // 3 : les flancs de couleur, le dessus noir ; 4 : le dessus de couleur, les flancs noirs (matieres.js)
+  const DECALE = .3;   // la bande s'arrête bien avant l'endroit le plus large du pneu
+  // la coupe du boudin à l'angle a (0 : au sommet) ; les crampons : une coupe presque carrée, aux épaules franches, qui se reconnaît de dos
+  const boudin = (a, W, carre) => { const s = Math.sin(a), c = Math.cos(a), k = carre ? 1 / Math.max(Math.abs(s), Math.abs(c)) ** .55 : 1; return [s * W * k, c * W * k]; };
+  function pneuG(C, Rc, W, flanc, carre, n = 40) {
+    const demi = [0, 40, 78, 112, 135].map(d => { const a = d / 180 * PI, [x, y] = boudin(a, W, carre); return [x, y, d / 180, Math.sin(a), Math.cos(a)]; });
     demi.push([W * .4, -W - .009, .95, 1, 0]);   // le talon, enfoncé dans la jante
     const profil = demi.slice(1).reverse().map(q => [-q[0], q[1], q[2], -q[3], q[4]]).concat(demi), m = profil.length, p = [], no = [], mo = [], ix = [];
     for (let i = 0; i <= n; i++) { const a = i / n * PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-      for (const [x, r, t, nx, nr] of profil) { p.push(C.x + x, C.y + sa * (Rc + r), C.z + ca * (Rc + r)); no.push(nx, sa * nr, ca * nr); mo.push(flanc ? flanc + t : 0); } }
+      for (const [x, r, t, nx, nr] of profil) { p.push(C.x + x, C.y + sa * (Rc + r), C.z + ca * (Rc + r)); no.push(nx, sa * nr, ca * nr); mo.push(flanc ? flanc + Math.min(.99, flanc === 4 ? t + DECALE : t) : 0); } }
     for (let i = 0; i < n; i++) for (let j = 0; j < m - 1; j++) { const a = i * m + j, b = a + m; ix.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(no, 3)); g.setAttribute("motif", new THREE.Float32BufferAttribute(mo, 1));
     g.setIndex(ix); g.userData.lisse = true; return g;
   }
   /* la forme qui sert au trait d'encre du pneu (dessinée deux fois : tracer, matieres.js) : seulement la moitié du boudin qui se découpe sur le décor, 320 triangles au lieu de 800, même contour */
-  function contourPneu({ Rc, W }, n = 40) {
+  function contourPneu({ Rc, W }, carre, n = 40) {
     const p = [], no = [], ix = [];
-    for (let i = 0; i <= n; i++) { const a = i / n * PI * 2, ca = Math.cos(a), sa = Math.sin(a); for (let j = -2; j < 3; j++) { const x = Math.sin(j * PI / 4), y = Math.cos(j * PI / 4); p.push(x * W, sa * (Rc + y * W), ca * (Rc + y * W)); no.push(x, sa * y, ca * y); } }
+    for (let i = 0; i <= n; i++) { const a = i / n * PI * 2, ca = Math.cos(a), sa = Math.sin(a); for (let j = -2; j < 3; j++) { const [x, y] = boudin(j * PI / 4, 1, carre); p.push(x * W, sa * (Rc + y * W), ca * (Rc + y * W)); no.push(Math.sin(j * PI / 4), sa * Math.cos(j * PI / 4), ca * Math.cos(j * PI / 4)); } }
     for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const a = i * 5 + j, b = a + 5; ix.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(no, 3)); g.setIndex(ix); return g;
   }
-  function roue(L, f, c, Cc, avant, w) {   // pneu, jante, rayons (selon la fiche), moyeu, valve, disque, cassette ; Cc = le centre (repère de l'os : 0) ; w = sa taille (ROUES)
-    const R = w.R, seule = !w.xs[0], pneu = f.pneus === "couleur" ? c.pneu : "#1D1D22", jante = c.jante, W = w.W, Rc = w.Rc, k = W / PNEUS.route;
-    L.push([pneuG(Cc, Rc, W, FLANCS[f.pneus] || 0), pneu, "fort", "pneu"]);
-    if (f.pneus === "crampons") {   // les crampons restent dans la largeur du pneu : de dos, son bord est lisse et ne danse pas quand la roue tourne ; trois rangs quand il est large
-      const n = k > 1.5 ? 32 : 28;
-      for (let i = 0; i < n; i++) { const a = i / n * PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-        L.push([boiteG(Cc.clone().add(V3(0, sa * (R - .001), ca * (R - .001))), W * (k > 1.2 ? 1.1 : 1.5), .016, .016), "#1D1D22", "fort", "detail"]);
-        if (k > 1.2) { const s = i % 2 ? 1 : -1, rr = Rc + W * .72, g = new THREE.BoxGeometry(W * .5, .011, .017).rotateZ(s * .75).rotateX(-a + PI / 2);
-          L.push([g.translate(Cc.x + s * W * .66, Cc.y + sa * rr, Cc.z + ca * rr), "#1D1D22", "fort", "detail"]); }
-      }
+  /* une plaque découpée dans le plan de la roue, percée si on veut, avec sa tranche ; e : son épaisseur */
+  function plaqueG(C, bord, e, trous = []) {
+    const V = (q, horaire) => { const B = q.map(([z, y]) => new THREE.Vector2(z, y)); if (THREE.ShapeUtils.isClockWise(B) !== horaire) B.reverse(); return B; }, B = V(bord, false), T = trous.map(t => V(t, true)), tout = B.concat(...T), p = [], met = (q, x) => p.push(C.x + x, C.y + q.y, C.z + q.x);
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(B, T)) { for (const i of [a, b, c]) met(tout[i], -e / 2); for (const i of [a, c, b]) met(tout[i], e / 2); }
+    for (const Q of [B, ...T]) Q.forEach((a, i) => { const b = Q[(i + 1) % Q.length]; met(a, -e / 2); met(b, e / 2); met(b, -e / 2); met(a, -e / 2); met(a, e / 2); met(b, e / 2); });
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); return g;
+  }
+  // une forme tournée autour de l'axe : [[rayon, demi-épaisseur], …] du bord vers le centre, les deux faces
+  function tourneG(C, profil, n = 28) {
+    const Q = profil.map(([r, x]) => [r, -x]).concat(profil.slice().reverse()), m = Q.length, no = Q.map((_, j) => { const f = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; }; return f(Q[j < m / 2 ? Math.max(0, j - 1) : Math.max(m / 2, j - 1)], Q[j < m / 2 ? Math.min(m / 2 - 1, j + 1) : Math.min(m - 1, j + 1)]); }), p = [], nn = [], ix = [];
+    for (let i = 0; i <= n; i++) { const a = i / n * PI * 2, ca = Math.cos(a), sa = Math.sin(a); Q.forEach(([r, x], j) => { p.push(C.x + x, C.y + sa * r, C.z + ca * r); nn.push(-no[j][1], no[j][0] * sa, no[j][0] * ca); }); }
+    for (let i = 0; i < n; i++) for (let j = 0; j < m - 1; j++) { const a = i * m + j, b = a + m; ix.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = rond(new THREE.BufferGeometry()); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nn, 3)); g.setIndex(ix); return g;
+  }
+  function roue(L, f, c, Cc, avant, w) {   // pneu, jante et rayons (roues.js), moyeu, valve, disque, cassette ; Cc = le centre (repère de l'os : 0) ; w = sa taille (ROUES)
+    const R = w.R, seule = !w.xs[0], W = w.W, Rc = w.Rc, k = W / PNEUS.route, carre = f.pneus === "crampons", noir = "#1D1D22";
+    L.push([pneuG(Cc, Rc, W, FLANCS[f.pneus] || 0, carre), /^(couleur|flancs|bande)$/.test(f.pneus) ? c.pneu : noir, "fort", "pneu"]);
+    if (carre) {   // les crampons restent dans la largeur du pneu : de dos, son bord est lisse et ne danse pas quand la roue tourne ; aux épaules, un rang de chaque côté quand il est large
+      const n = 26, h = .007 + .1 * W, e = .5 * W;
+      for (let i = 0; i < n; i++) { const a = i / n * PI * 2, met = (x, l, b) => { const g = new THREE.BoxGeometry(l, h * 2, .019).rotateX(-b + PI / 2), r = R - .001; L.push([g.translate(Cc.x + x, Cc.y + Math.sin(b) * r, Cc.z + Math.cos(b) * r), noir, "fort", "detail"]); };
+        if (k > 1.2) { met(0, W * .62, a); for (const s of [1, -1]) if ((i + (s > 0)) % 2) met(s * W * .7, e, a + PI / n); } else met(0, W * 1.5, a); }
     }
-    const rj = Rc - W - .016, sx = Math.sqrt(k), axe = !avant ? EC.axeAr : seule ? EC.fAxe : .045, mw = seule ? Math.max(.1, 2 * (axe - .012)) : .07;
-    L.push([anneauG(Cc, rj, .014, 28, 5).scale(sx, 1, 1), jante, "fort"], [disqueG(Cc, .028, mw, 10), "#C9CED6", "fort"]);
-    /* (lot 2c) les rayons portent l'étiquette « rayons » : à grande vitesse, ils s'effacent derrière un voile (étiquette « voile », un disque
-       translucide de leur couleur, Coureur : flou des roues) */
-    if (f.roues === "pleine") { L.push([disqueG(Cc, rj, .03, 28), jante, "fort"], [disqueG(Cc, rj * .45, .034, 20), c.cadre2, "fort"]); }
-    else if (f.roues === "rayons") { for (let k = 0; k < 16; k++) { const a = k / 16 * PI * 2, s = k % 2 ? 1 : -1;
-        L.push([tubeG(Cc.clone().add(V3(s * (mw / 2 - .025), Math.sin(a) * .02, Math.cos(a) * .02)), Cc.clone().add(V3(0, Math.sin(a + .2) * rj, Math.cos(a + .2) * rj)), .0035, .0035, 4, 0), "#B8BCC4", "fin", "rayons"]); } }
-    else { const n = f.roues === "branches5" ? 5 : 3, e = f.roues === "batons3" ? .03 : .016;
-      for (let k = 0; k < n; k++) { const a = k / n * PI * 2 + .3, d = V3(0, Math.sin(a), Math.cos(a));
-        L.push([tubeG(Cc.clone().addScaledVector(d, .025), Cc.clone().addScaledVector(d, rj - .01), e * .9, e * 1.3, 6, 0), jante, "fort", "rayons"]); }
-      if (f.roues === "batons3") for (const L2 of L.slice(-3)) L2[0].applyMatrix4(new THREE.Matrix4().makeScale(.6, 1, 1));   // des bâtons plats
-    }
-    if (f.roues !== "pleine") L.push([new THREE.RingGeometry(.032, rj - .006, 28, 1).rotateY(PI / 2).translate(Cc.x, Cc.y, Cc.z), f.roues === "rayons" ? "#B8BCC4" : jante, "voile", "voile"]);
+    const rj = Rc - W - .016, sx = Math.sqrt(k), axe = !avant ? EC.axeAr : seule ? EC.fAxe : .045, mw = seule ? Math.max(.1, 2 * (axe - .012)) : .07, M = ROUES_VELO[f.roues], pt = (x, r, a) => V3(Cc.x + x, Cc.y + Math.sin(a) * r, Cc.z + Math.cos(a) * r);
+    L.push([disqueG(Cc, .028, mw, 10), "#C9CED6", "fort"]);
+    /* (lot 2c) ce qui est découpé porte l'étiquette « rayons » : à grande vitesse, il s'efface derrière un voile (étiquette « voile », un disque translucide, Coureur : flou des roues) */
+    M.faire({ C: Cc, rj, W, mw, avant, C1: c.jante, C2: c.cadre2,
+      jante: (hex = c.jante) => L.push([anneauG(Cc, rj, .014, 28, 5).scale(sx, 1, 1), hex, "fort"]),
+      tourner: (profil, hex, large = 1) => L.push([tourneG(Cc, profil.map(([r, x]) => [r, x * (large ? sx : 1)])), hex, "fort"]),
+      plaque: (bord, e, hex, trous) => L.push([plaqueG(Cc, bord, e * sx, trous), hex, "fort", "rayons"]), dur: (bord, e, hex) => L.push([plaqueG(Cc, bord, e * sx), hex, "fort"]),
+      decor(bord, hex, x) { const p = [], B = bord.map(q => new THREE.Vector2(...q)); if (THREE.ShapeUtils.isClockWise(B)) B.reverse(); const met = (q, s) => p.push(Cc.x + s * x(q.length()) * sx, Cc.y + q.y, Cc.z + q.x);   // un dessin posé sur les deux faces
+        for (const [a, b, d] of THREE.ShapeUtils.triangulateShape(B, [])) { for (const i of [a, b, d]) met(B[i], -1); for (const i of [a, d, b]) met(B[i], 1); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); L.push([g, hex, "fort", "rayons"]); },
+      rayon: (a, b, r, hex, mat = "fort") => L.push([tubeG(pt(...a), pt(...b), r, r, 4, 0), hex, mat, "rayons"]),
+      baton(a, r0, r1, plat = 1, hex = c.jante, fin = rj - .01) { const g = tubeG(pt(0, .025, a), pt(0, fin, a), r0, r1, 6, 0); if (plat !== 1) g.applyMatrix4(new THREE.Matrix4().makeScale(plat, 1, 1)); L.push([g, hex, "fort", "rayons"]); },
+      moyeu: (Q, hex) => L.push([tuyau(Q.map(([x]) => V3(Cc.x + x * (mw - .03), Cc.y, Cc.z)), Q.map(q => q[1]), 12), hex, "fort"]),
+      voile: Q => Q.forEach(([a, b, hex]) => L.push([new THREE.RingGeometry(a, b, 28, 1).rotateY(PI / 2).translate(Cc.x, Cc.y, Cc.z), hex, "voile", "voile"])) });
     // (lot 2c) le disque de frein, à gauche, entre le moyeu et la fourche (ou le cadre) ; la cassette à droite, sur la roue arrière
     if (disques(f)) { const xr = (axe - .021) * (Cc.s || 1); L.push([disqueG(Cc.clone().add(V3(xr, 0, 0)), .078, .0025, 22), "#C9CED6", "fort"], [disqueG(Cc.clone().add(V3(xr, 0, 0)), .034, .006, 10), "#2A2B30", "fort"]); }
     if (!avant) {
@@ -445,6 +470,7 @@ window.VeloPop = (function () {
       else for (let k = 0; k < PIGNONS.length; k++) L.push([disqueG(Cc.clone().add(V3(-(axe - .012 - k * PAS_P), 0, 0)), PIGNONS[k], .0022, 14, k < PIGNONS.length - 1 ? 1 : 3), k % 2 ? "#8E949C" : "#B4BAC2", "fort", "detail"]);
       L.push([disqueG(Cc.clone().add(V3(-(axe - .023), 0, 0)), .02, .028, 10), "#3A3C44", "fort"]);   // le corps de la cassette
     }
+    if (!M.voile) return;   // une roue pleine : sa valve ne se voit pas
     // la valve, sur la jante, à la couleur d'un rayon ; elle s'efface avec eux. Pas de bouchon noir : de loin, c'était un point qui flottait seul dans la roue
     const pv = Cc.clone().add(V3(0, -(rj - .01), 0));
     L.push([tubeG(pv, pv.clone().add(V3(0, .042, 0)), .004, .0032, 5, 2), "#A9AFB8", "fin", "rayons"]);
@@ -604,7 +630,7 @@ window.VeloPop = (function () {
     } else {
       // le disque est sur la roue (roue()) ; l'étrier sur son bord, derrière la jambe de fourche (ou entre les bases et les haubans)
       const ac = angleUV(AV, cour), xa = EC.fAxe - .021, ea = AVp.clone().addScaledVector(dUV(ac + .48), .072).add(V3(xa + .004, 0, 0)), La = avant === "suspendue" ? Lb : Ld;
-      if (avant !== "deux") La.push([boiteA(ea, .026, .036, .05, ac + .48 + PI / 2), noir, "fort"], [tubeG(ea.clone().add(V3(.008, 0, 0)), AVp.clone().addScaledVector(dUV(ac), .11).add(V3(EC.fAxe, 0, 0)), .007, .007, 6), noir, "fort"]);
+      if (!AVANTS[avant].xs) La.push([boiteA(ea, .026, .036, .05, ac + .48 + PI / 2), noir, "fort"], [tubeG(ea.clone().add(V3(.008, 0, 0)), AVp.clone().addScaledVector(dUV(ac), .11).add(V3(EC.fAxe, 0, 0)), .007, .007, 6), noir, "fort"]);
       fin.av = ea.clone().add(V3(.01, .0, 0)).addScaledVector(dUV(ac + .48), .024);
       const ab = angleUV(AR, BB), ah = angleUV(AR, stp), am = (ab + ah) / 2, xr = EC.axeAr - .021, er = ARp.clone().addScaledVector(dUV(am), .074).add(V3(xr + .004, 0, 0));
       const surBase = ARp.clone().addScaledVector(dUV(ab), .1).add(V3(EC.axeAr + (.025 - EC.axeAr) * .1 / EC.bases, 0, 0));
@@ -794,9 +820,9 @@ window.VeloPop = (function () {
           : CP ? CP.materiauRigide(mat === "fin" ? .25 : 1) : new THREE.MeshLambertMaterial({ vertexColors: true });
         const m = new THREE.Mesh(geo, mt); m.name = "piece_" + mat + (tag ? "_" + tag : ""); m.frustumCulled = false; b.add(m);
         if (k === "fort|" && contour) geo.userData.contour = contour;
-        if (tag === "pneu") geo.userData.contour = contourPneu(n === "roue_ar" ? ROUES.ar : ROUES.av);
+        if (tag === "pneu") geo.userData.contour = contourPneu(n === "roue_ar" ? ROUES.ar : ROUES.av, f.pneus === "crampons");
         if (tag) m.userData.tag = tag;
-        if (voile) { m.userData.voile = true; m.visible = false; m.renderOrder = 2; }
+        if (voile) { m.userData.voile = ROUES_VELO[f.roues].voile || 1; m.visible = false; m.renderOrder = 2; }
         if (tag === "plate") m.visible = false;   // les pédales automatiques par défaut (Figurine.habiller choisit selon les chaussures)
         if (tag === "bidon" && BIDON) m.userData.bidon = { centre: BIDON.centre.clone().sub(o), axe: BIDON.axe.clone(), n: BIDON.n.clone() };
         if (m.visible) triangles += geo.attributes.position.count / 3; }

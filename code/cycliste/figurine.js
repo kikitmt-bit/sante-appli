@@ -12,7 +12,7 @@ async function chargerCoureur() {
   if (COUREUR.etat) return; COUREUR.etat = "charge"; const t0 = performance.now();
   try {
     for (const u of COUREUR_LIBS) await scriptCoureur(u);
-    for (const n of ["squelette", "coureur", "gabarit", "figurine", "cadres", "velopop"]) await scriptCoureur(COUREUR_BASE + n + ".js");
+    for (const n of ["squelette", "coureur", "gabarit", "figurine", "cadres", "roues", "velopop"]) await scriptCoureur(COUREUR_BASE + n + ".js");
     COUREUR.etat = "modele";
     await fabriquerCoureur();
     COUREUR.ms = Math.round(performance.now() - t0);

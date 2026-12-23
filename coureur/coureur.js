@@ -334,7 +334,7 @@ window.Coureur = (function () {
       // les rayons s'effacent dans un voile dès qu'ils tournent trop vite pour l'œil : cachés à 21 km/h (37 avant : au pas de la montée ils papillotaient, Kiki, 23/12)
       const loin = this.niveau > 0, flou = loin ? .8 : ent((vitesse - 3) / 5);   // (lot 2d) de loin : le voile seul
       if (this.rayons.length) { const cache = loin || (this.rayons[0].visible ? flou > .55 : flou > .45); for (const r of this.rayons) r.visible = !cache; }
-      for (const v of this.voiles) { v.visible = flou > .02; const a = (this.rayons.length ? .5 : .6) * flou;
+      for (const v of this.voiles) { v.visible = flou > .02; const a = Math.min(.92, .5 * v.userData.voile) * flou;
         if (v.material.uniforms && v.material.uniforms.uAlpha) v.material.uniforms.uAlpha.value = a; else v.material.opacity = a; }
       // la fourche suspendue : un ressort amorti, qui s'enfonce aux réceptions (o.choc) et sur les cahots (o.cahots), un peu sous le poids
       if (this.fourche) { const F = this.fourche, C = F.course;
