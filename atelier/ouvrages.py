@@ -32,6 +32,7 @@ def repere(P, u):
 
 
 PIERRE, CLAIRE, SOUS = (186, 168, 140), (214, 198, 168), (150, 140, 130)
+BORD_ROUTE = (.978, .978, .967)   # le bord de la route, un rien plus sombre que son milieu (peinture.py) : sur le pont aussi
 def pont(S, R, p, peint):
     """un pont en maçonnerie : une seule arche, au-dessus du ruisseau et de son chemin ; les murs descendent jusque dans la berge"""
     P, a, b, i = p["P"], p["a"], p["b"], p["i"]; W, rebord = p["demi"] + .5, .34; arches = [(i, 5.3, 1.05, 3.3)]   # le milieu, la demi-portée, l'épaisseur au-dessus, la flèche
@@ -72,11 +73,9 @@ def pont(S, R, p, peint):
         o = np.maximum(o, plein)
     from scipy import ndimage
     O = np.zeros_like(peint.om); O[k] = o * .52; peint.om = np.maximum(peint.om, ndimage.gaussian_filter(O, 1.1)); d = np.abs(X * n[0] + Z * n[1]); q = X * t[0] + Z * t[1]; peint.om = peint.om * (1 - lisse(p["demi"] + 1.2, p["demi"] + .4, d) * lisse(a - i - 14, a - i - 6, q) * lisse(b - i + 14, b - i + 6, q) * (1 - lisse(a - i + .4, a - i + 1, q) * lisse(b - i - .4, b - i - 1, q)))   # jamais sur la route, à ses deux bouts
-    # le tablier : la même matière que la route
-    u = np.arange(a - .2, b + .21, 1.); u[-1] = b + .2; n = len(u); k = np.arange(n - 1)[:, None]; e = p["demi"] + np.array([.3, 0, -.75]); e = np.r_[-e, e[::-1]]; ton = np.array([(.95, .97, .95), (.965, .97, .955), (1, 1, 1)]); ton = np.r_[ton, ton[::-1]]   # plus sombre vers ses bords, comme la route (peinture.py)
-    Q, I, T = [at(u, v, haut(u) + .004) for v in e], [np.concatenate([k + j * n + [0, 1, n], k + j * n + [1, n + 1, n]]) for j in range(5)], [np.tile(c, (n, 1)) for c in ton]; m = 6 * n
-    for u in (np.linspace(a - 3.1, a + .5, 5), np.linspace(b - .5, b + 3.1, 5)):   # et, contre le parapet de chaque accès, deux bandes : pas de brin d'herbe coincé
-        for e0, e1 in ((-p["demi"] - .3, -p["demi"] + .1), (p["demi"] - .1, p["demi"] + .3)): Q.append(np.r_[at(u, e0, haut(u) + .012), at(u, e1, haut(u) + .012)]); k = m + np.arange(4)[:, None]; I.append(np.concatenate([k + [0, 1, 5], k + [1, 6, 5]])); T.append(np.tile((.95, .97, .95), (10, 1))); m += 10
+    # le tablier : la même matière que la route. Il la recouvre de 2 cm, d'un pilier à l'autre : le raccord avec le sol est dessous, jamais visible (23/12 : une ligne verte en travers, à l'entrée)
+    u = np.r_[a - 3.1, np.arange(a - 3, b + 4), b + 3.1]; n = len(u); k = np.arange(n - 1)[:, None]; e = p["demi"] + np.array([.3, 0, -.75]); e = np.r_[-e, e[::-1]]; ton = np.array([BORD_ROUTE, BORD_ROUTE, (1, 1, 1)]); ton = np.r_[ton, ton[::-1]]
+    Q, I, T = [at(u, v, haut(u) + .02) for v in e], [np.concatenate([k + j * n + [0, 1, n], k + j * n + [1, n + 1, n]]) for j in range(5)], [np.tile(c, (n, 1)) for c in ton]
     return np.concatenate(Q), np.concatenate(I), np.concatenate(T)
 
 
@@ -173,7 +172,7 @@ def poser(R, paquet, peint):
     for p in R.ponts:
         P, I, T = pont(S, R, p, peint); paquet.maille("sol", 1, {"position": P, "aSoleil": np.c_[np.round(T * GOUDRON[:3]), np.full(len(P), 255)].astype("u1")}, I); n = len(p["P"])
         for q, u, pont_ in niveau.pointilles(R):   # la ligne pointillée continue sur le tablier
-            if pont_: y = np.interp([u, u + 3, u + 3, u], np.arange(n), p["P"][:, 2]) + .012; paquet.maille("sol", 1, {"position": np.c_[q[:, 0], y, q[:, 1]], "aSoleil": np.tile(peinte(niveau.BLANC), (4, 1))}, np.array([0, 2, 1, 0, 3, 2]))
+            if pont_: y = np.interp([u, u + 3, u + 3, u], np.arange(n), p["P"][:, 2]) + .028; paquet.maille("sol", 1, {"position": np.c_[q[:, 0], y, q[:, 1]], "aSoleil": np.tile(peinte(niveau.BLANC), (4, 1))}, np.array([0, 2, 1, 0, 3, 2]))
     col, droite, gauche = dessins(); s = lambda x, z: [x, z]
     C, R0 = trace.arrondie(trace.MONTEE + trace.DESCENTE), next(l for l in R.lignes if l.nom == "R").P[0]; k = int(np.hypot(*(C[:, :2] - R0[:2]).T).argmin()); q, d = repere(C, float(k + 12)); ici = q[:2] - d * 5.4   # au col : à l'extérieur du virage, juste après la route des crêtes
     L = [panneau(paquet, S, R, ici, C[k - 20, :2], 2.9, 1.1, col), panneau(paquet, S, R, s(-6.5, 37), s(12, 45.5), 2.1, .525, droite, 1.35), panneau(paquet, S, R, s(446.5, 42), s(437, 20), 2.1, .525, droite, 1.35)]

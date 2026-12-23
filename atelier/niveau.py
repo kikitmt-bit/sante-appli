@@ -46,7 +46,7 @@ TRAIT, PAS = 3, 8   # la ligne pointillée : un trait de 3 m tous les 8 m, d'un 
 def pointilles(R):
     """(4 coins, mètre, sur le pont ?) de chaque trait : une seule règle, pour la route comme pour le tablier (ouvrages.py)"""
     p = R.ponts[0]; V = voies(R)[0]
-    for u in range(V.n % PAS + 330, V.n - 330, PAS): yield bande(V, u, u + TRAIT, -.06, .06), u, p["a"] - TRAIT - .2 < u < p["b"] + .2
+    for u in range(V.n % PAS + 330, V.n - 330, PAS): yield bande(V, u, u + TRAIT, -.06, .06), u, p["a"] - TRAIT - 3.1 < u < p["b"] + 3.1
 
 
 def marques(R):
@@ -132,7 +132,9 @@ def peindre_nappe(R, paquet, peint, nappe):
     for q, coul in M: u, v = np.linalg.solve(np.array([q[1] - q[0], q[3] - q[0]]).T, (c - q[0]).T); k = (u > 0) & (u < 1) & (v > 0) & (v < 1); blanc |= k; teinte[k] = coul
     n = np.cross(S[T[:, 1]] - S[T[:, 0]], S[T[:, 2]] - S[T[:, 0]])[:, 1]; T = np.where((n > 0)[:, None], T[:, ::-1], T)   # tricoté à l'envers : la crête lissée ne peint que l'autre versant
     # une couleur par coin : à l'entrée d'un chemin, le goudron passe à la terre en fondu ; au milieu d'un chemin, un peu d'herbe entre les deux traces
-    q = relief.lisse(*FONDU, gd)[:, None]; g = (.62 * milieu_herbeux(R, P, gd))[:, None]; C = (GOUDRON * (1 - q) + (TERRE * (1 - g) + HERBE * .93 * g) * q)[T]; n = relief.lisse(0, .75, -R.eau(P[:, 0], P[:, 1]))[:, None]; C[eau] = (RIVE * (1 - n) + EAU * n)[T[eau]]; C[blanc] = teinte[blanc][:, None]; dur = lambda t, c: ({"position": S[t.ravel()], "aSoleil": emballage.octets(np.c_[c.reshape(-1, 3), np.full(len(t) * 3, 85)])}, np.arange(len(t) * 3))
+    q = relief.lisse(*FONDU, gd)[:, None]
+    for p in R.ponts: d = np.hypot(*(P - p["P"][int(p["i"]), :2]).T); q[gd < .3] *= relief.lisse(18, 38, d)[gd < .3, None]   # en approchant d'un pont, le goudron prend peu à peu la teinte de son tablier
+    g = (.62 * milieu_herbeux(R, P, gd))[:, None]; C = (GOUDRON * (1 - q) + (TERRE * (1 - g) + HERBE * .93 * g) * q)[T]; n = relief.lisse(0, .75, -R.eau(P[:, 0], P[:, 1]))[:, None]; C[eau] = (RIVE * (1 - n) + EAU * n)[T[eau]]; C[blanc] = teinte[blanc][:, None]; dur = lambda t, c: ({"position": S[t.ravel()], "aSoleil": emballage.octets(np.c_[c.reshape(-1, 3), np.full(len(t) * 3, 85)])}, np.arange(len(t) * 3))
     def souder(A, I): q = np.c_[np.round(A["position"] * 1000), A["aSoleil"]].astype(np.int64); _, u, v = np.unique(q, axis=0, return_index=True, return_inverse=True); return {k: a[u] for k, a in A.items()}, v.ravel()[I]
     x0, z0, c0 = relief.X0, relief.Z0, relief.COTE; dedans = (P[:, 0] > x0) & (P[:, 0] < x0 + c0) & (P[:, 1] > z0) & (P[:, 1] < z0 + c0); D = dedans[T].all(1); t = relief.lisse(0, .9, f)[:, None]; e = (R.eau(P[:, 0], P[:, 1]) < 1.4)[:, None]; vert = np.where(e, BERGE, ACCOTEMENT) * (1 - t) + HERBE * t
     paquet.maille("sol", 1, *souder(*dur(T[route & D], C[route & D]))); A = {"position": S, "aSoleil": emballage.octets(np.c_[vert, np.full(len(S), 85)])}; paquet.maille("sol", 1, A, T[~route & D], crete="lisseCretes")
