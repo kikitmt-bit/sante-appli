@@ -38,6 +38,8 @@ Page montrée : « Bulle B : la finition du petit col ». Même tracé, même cl
 - **Écrans** : « Top chrono » effacé par la pause ; film de fin : « Ta pointe de vitesse » (et non « Ton plus gros effort »), tête et roues dans l'image de côté. Images du menu refaites.
 - **Fluidité** : les montagnes, l'éclat et le ciel se peignent du plus proche au plus lointain : 111 % de l'écran au lieu de 130 ; couleurs sur 16 bits à chaque point. Image identique (six endroits, cinq ambiances). **Sur le PC, aucun gain
   mesurable** (3,03 contre 3,09 ms par image : du bruit). **À mesurer sur le vélo** : `outils/velo/tour.py`, l'ancienne et la nouvelle, avec l'accord de Kiki.
+- **Mesuré sur le vélo le 23/12** (deux cyclistes, 1920 × 1080, 45 km/h ; ancienne → nouvelle) : carte graphique 69 → 64 % (tour entier), 70 → 66 % (1 min, ordre inverse), 77 → 70 % la nuit ; images montrées en retard 7,4 → 6,1 %, 7,6 → 6,7 %, 10,7 → 9,5 % ;
+  29,1 images/s partout (le plafond), calcul inchangé (14 ms). Des trous de 6 trames (un dixième de seconde) apparaissent pendant `tour.py`, dans les deux versions : surtout ses relevés (sans eux, 1 en 54 s) ; cause du dernier inconnue.
 - Pesé puis laissé : ne pas dessiner au loin les branches plus fines qu'un demi-point (4 % des triangles seulement). La glissière du col finit dans une courbe très douce : conforme à la règle.
 - Contrôles : tour entier regardé dans les cinq ambiances (tous les 75 m), menu, options, vestiaire, départ, ligne, fin, film ; les huit essais de `tests/page.py` et les essais Node bons.
 - **Trouvé juste après la mise en ligne, corrigé, PAS en ligne** : ouvrir le menu entre l'appel de l'écran et le calcul de l'image (`APRES`, `code/course/jeu.js`) laissait une image se calculer au menu : le cycliste y gardait
