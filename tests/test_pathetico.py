@@ -81,6 +81,7 @@ class LesSortiesAVelo(unittest.TestCase):
             s("e", "2026-12-15T11:00:00+01:00", 1200, mode="serie", dist=8000, lecteurs={"NBA Extra": 1200}),
             s("f", "2026-12-15T12:00:00+01:00", 1300, mode="nba", dist=9000),
             s("g", "2026-12-13T19:00:00+01:00", 1200, mode="redzone", dist=8000),
+            {"id": "i", "machine": "velo", "source": "ajout", "debut": "2026-12-15T13:00:00+01:00", "actif_s": 1080},   # sortie dehors
             {"id": "h", "machine": "elliptique", "debut": "2026-12-15T12:00:00+01:00", "actif_s": 999, "jeu": {"mode": "riviere"}}]
         script = ("import {statsVelo} from '" + (RACINE / "riviere/cloudflare/logique.js").as_uri() + "';"
                   "let t = ''; process.stdin.on('data', c => t += c); process.stdin.on('end', () => console.log(JSON.stringify(statsVelo(JSON.parse(t)))));")

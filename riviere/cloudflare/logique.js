@@ -70,7 +70,7 @@ export function pourLeJeu(fichierJour, classe) {
 
 /* tout ce que la page reçoit, à partir des fichiers déjà lus (seances_rameur.page_tablette) */
 export function donneesDuJoueur({joueur, seances, autres, records, dresseur, lien, jour, recordsDeTous, dresseursDeTous}) {
-  const s = (seances || {}).seances || [], a = (autres || {}).seances || [];
+  const s = (seances || {}).seances || [], a = ((autres || {}).seances || []).filter(x => x.source !== "ajout");  // "ajout" = sortie dehors : compte dans Poké Fit, jamais ici
   const dernieres = {rameur: derniere(s)};
   for (const m of MACHINES_SEANCE) if (m !== "rameur") dernieres[m] = derniere(a.filter(x => machineDe(x) === m));
   const d = {lien: lien || null, m_coup: mCoupMontre(s), derniere: dernieres.rameur, kiki: joueur === KIKI,
@@ -100,7 +100,7 @@ export function sortieVelo(s) {
 }
 export function statsVelo(seances, combien = 60) {
   const parId = new Map();
-  for (const s of seances || []) if (s && machineDe(s) === "velo" && /^\d{4}-\d\d-\d\dT/.test(String(s.debut))) parId.set(s.id, s);   // déposée et déjà rangée : une seule fois
+  for (const s of seances || []) if (s && s.source !== "ajout" && machineDe(s) === "velo" && /^\d{4}-\d\d-\d\dT/.test(String(s.debut))) parId.set(s.id, s);   // déposée et déjà rangée : une seule fois
   const l = [...parId.values()].map(sortieVelo).filter(x => x.t > 0).sort((a, b) => Date.parse(b.debut) - Date.parse(a.debut)), jours = {};
   for (const x of l) {
     const k = x.debut.slice(0, 10), o = jours[k] = jours[k] || [k, 0, 0, 0, 0, 0, 0, 0];
