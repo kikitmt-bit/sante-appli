@@ -1,4 +1,4 @@
-"""Refait les images du menu : la vraie route, sans cycliste, dans chaque ambiance.   python outils/images_menu.py   (~40 s)
+"""Refait les images du menu : la vraie route, sans cycliste, dans chaque ambiance.   python outils/images_menu.py [neige nuit …]   (~10 s par ambiance)
 
     menu/velo-col-<ambiance>.webp (1840 x 640)   la grande case de l'accueil et du salon
     menu/velo-col-p.webp (480 x 270)             la vignette des sorties
@@ -12,7 +12,7 @@ from essai import ICI, ouvrir, pas_a_pas
 
 # mètre, écart à droite, hauteur ; mètre visé, écart, hauteur ; champ : le pont de pierre, la rivière, la vallée, le soleil ou la lune au-dessus
 VUE = [34, 13, 5, 66, -14, 3, 46]; PHARE = 47; ORDRE = ["brume", "jour", "soir", "nuit", "neige"]; W, H, K = 1840, 640, 2
-PRENDRE = """async ([[m, c, h, m2, c2, h2, f], phare, W, H]) => { window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 1);
+PRENDRE = """async ([[m, c, h, m2, c2, h2, f], phare, W, H]) => {
   const lieu = (m, c, h) => { const a = at(m), x = a.x + Math.cos(a.h) * c, z = a.z + Math.sin(a.h) * c; return [x, hauteur(x, z) + h, z]; };
   window.requestAnimationFrame = () => 1; __b.pose(phare); COUREUR.g.visible = false; scene.traverse(o => { if (/tache|feux|fantome/.test(o.name)) o.visible = false; });
   IMAGE.demi.value.set(W / 2, H / 2); IMAGE.taille.value.set(W, H); renderer.setSize(W, H, false);
@@ -28,7 +28,9 @@ def une(nom):
 
 
 if __name__ == "__main__":
-    M = ICI / "menu"; I = {n: une(n) for n in ORDRE}; bande = Image.new("RGB", (232 * len(ORDRE), 168))
+    M = ICI / "menu"; I = {n: une(n) if n in (sys.argv[1:] or ORDRE) else Image.open(M / f"velo-col-{n}.webp").convert("RGB") for n in ORDRE}; bande = Image.new("RGB", (232 * len(ORDRE), 168))
     for k, (n, im) in enumerate(I.items()):
-        im.save(M / f"velo-col-{n}.webp", quality=88, method=6); bande.paste(im.crop((760, 20, 760 + 580, 20 + 420)).resize((232, 168), Image.LANCZOS), (232 * k, 0)); print(n, (M / f"velo-col-{n}.webp").stat().st_size // 1024, "Ko")
-    bande.save(M / "heures.webp", quality=88, method=6); I["jour"].crop((500, 0, 1638, 640)).resize((480, 270), Image.LANCZOS).save(M / "velo-col-p.webp", quality=86, method=6)
+        if n in (sys.argv[1:] or ORDRE): im.save(M / f"velo-col-{n}.webp", quality=88, method=6)
+        bande.paste(im.crop((760, 20, 760 + 580, 20 + 420)).resize((232, 168), Image.LANCZOS), (232 * k, 0)); print(n, (M / f"velo-col-{n}.webp").stat().st_size // 1024, "Ko")
+    bande.save(M / "heures.webp", quality=88, method=6)
+    if "jour" in (sys.argv[1:] or ORDRE): I["jour"].crop((500, 0, 1638, 640)).resize((480, 270), Image.LANCZOS).save(M / "velo-col-p.webp", quality=86, method=6)

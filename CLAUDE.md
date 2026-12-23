@@ -8,12 +8,13 @@ Cette branche (`bulle-b-jeu`) n'a pas d'histoire commune avec `main` : elle ne p
 
 ## Se servir du dossier
 - `python fabriquer.py [dossier]` : fabrique la page (par défaut `dist/`) ; `code/ordre.json` = l'ordre des fichiers.
-- `python tests/page.py [bluetooth cable tacx duo faux_ami fantome] [--images dossier]` : le jeu entier dans Chrome sans fenêtre, avec de faux appareils (~85 s).
+- `python tests/page.py [bluetooth cable tacx duo faux_ami ligne fantome ambiances] [--images dossier]` : le jeu entier dans Chrome sans fenêtre, avec de faux appareils (~85 s).
 - `node tests/cable.cjs`, `coeur_vent.cjs`, `resistance.cjs`, `tacx.cjs`, `salle.mjs` : les règles seules, sans image.
 - `outils/essai.py` : ouvrir le jeu dans un script ; `outils/salle_locale.mjs 8791 --ami` puis `?salle=8791` : rouler à deux sur ce PC.
+- `python outils/images_menu.py [nuit …]` : les images du menu, dans chaque ambiance.
 - `python outils/velo/tour.py --libre nom=dossier [nom=dossier …] [--sec 40]` : la mesure sur l'écran du vélo (par ADB), deux cyclistes, câble et ventilateur coupés ; il referme tout.
   Seulement quand Kiki vient de dire que le vélo est libre.
-- Adresse : `?leger=1` (réglages de l'écran du vélo), `?diag=1` (mesures : `__diag`), `?s=600` (partir du mètre 600), `?faux_trainer=200`, `?faux_cable=1`, `?faux_ami=1`.
+- Adresse : `?leger=1` (réglages de l'écran du vélo), `?diag=1` (mesures : `__diag`), `?s=600` (partir du mètre 600), `?faux_trainer=200`, `?faux_cable=1`, `?faux_ami=1`, `?ambiance=nuit`.
 
 ## Ce qu'il y a dedans
 | Dossier | Rôle |
@@ -25,6 +26,7 @@ Cette branche (`bulle-b-jeu`) n'a pas d'histoire commune avec `main` : elle ne p
 | `code/ecrans` | menu, options, salon, signaler, plein écran, veille |
 | `coureur` | le cycliste et son vélo, fabriqués par le code (squelette, gestes, habits, pièces) |
 | `niveau` | le décor **tout fait** : formes et couleurs (`monde.gz`), six images, la route (`route.bin`) |
+| `ambiances` | les images des autres heures et de la neige (ciel, nuages, lumière du sol), faites par `atelier/ambiances.py` |
 | `menu` | images et polices |
 | `atelier` | refaire `niveau/` |
 | `serveur` | la salle « rouler à deux » |
@@ -43,9 +45,20 @@ numpy, scipy, opencv, Pillow), qui réécrit `niveau/` en entier. Rien ne se ret
 | `croquis/plan.py`, `croquis/relief.py` | voir le tracé, son profil et le relief sans lancer le jeu |
 
 `niveau.py` refuse un tracé où les roues passent à moins de 45 cm de l'herbe. **Si le tracé change** : reporter dans `code/course/records.js` l'empreinte qu'il affiche et la
-longueur (records et fantôme repartent de zéro), les lieux de `code/monde/route.js`, et refaire les deux images de `menu/`. Après chaque essai, `python fabriquer.py` avant de regarder.
+longueur (records et fantôme repartent de zéro), les lieux de `code/monde/route.js`, et refaire les images (`atelier/ambiances.py`, `outils/images_menu.py`). Après chaque essai, `python fabriquer.py` avant de regarder.
 **Pièges** : un commentaire `//` dans le texte d'un shader avale la fin de la ligne (écran vide, sans erreur) ; `outils/essai.py` avec `dossier="dist"` ne refabrique pas la page.
 
+
+## L'heure et la saison (chantier du 23/12)
+Cinq ambiances, choisies au menu par de petites images, plus « Vraie heure » : fin d'après-midi (celle de toujours, par défaut), matin brumeux, coucher de soleil, nuit étoilée, neige. **Rien d'autre que l'image ne change** : même route, mêmes records, même résistance.
+- Tout est dans `code/monde/ambiances.js` : une ligne par ambiance (couleurs au soleil et à l'ombre, brume, ciel, feuillages, astre, phare). La fin d'après-midi garde son texte d'origine (`JOUR`) : ne jamais y toucher.
+- `LUMIERE` dans un shader est remplacé par la lumière de l'ambiance quand la carte graphique le prépare ; ce qui est entre `@NUIT` et `NUIT@` n'existe que la nuit, entre `@NEIGE` et `NEIGE@` que sous la neige. Toute matière qui
+  s'en sert passe par `matiere(…)`, jamais par `new THREE.ShaderMaterial` (elle disparaîtrait sans erreur ; l'essai `ambiances` compte les programmes ratés).
+- Le calcul se fait aux sommets, sauf le phare sur le sol : sur l'écran du vélo, une opération par point coûte ~0,15 ms par image.
+- **Une autre ambiance** : une ligne dans `AMBIANCES`, ses images dans `atelier/ambiances.py`, son bouton dans `HEURES` (menu.js), `python outils/images_menu.py`. Après chaque `atelier/niveau.py` : relancer `atelier/ambiances.py` (la lumière du
+  couchant et de la neige est peinte sur le relief).
+- Vraie heure (`ambianceDehors`) : la hauteur du soleil au milieu de la France, d'après l'horloge de l'appareil. Rien ne demande où l'on est. Jamais de neige tirée toute seule.
+- Le phare et les feux rouges : `phare.js` ; un feu par cycliste, accroché au vélo.
 
 ## Les règles d'un circuit (Kiki, 22/12 : « c'est le b.a.-ba, on en aura partout, il faut être carré »)
 Valables pour le petit col et pour tout circuit à venir, tiré au sort compris. Elles sont écrites une fois pour toutes les routes, jamais route par route ; `regles`, `bosses` et `marge` de `niveau.py` arrêtent la fabrication sinon.

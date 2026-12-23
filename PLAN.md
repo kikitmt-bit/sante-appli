@@ -17,6 +17,7 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 | 9 | Le son : pneus, chaîne, déclic, vent, cloche au sommet ; jamais de musique, coupable | |
 | 10 | Un monde vivant | |
 | 11 | Rouler à deux, avec l'ami | en ligne, pas encore essayé pour de vrai |
+| 12 | L'heure et la saison : quatre moments, la neige, la vraie heure | fait dans la nuit du 23/12, avis de Kiki attendu |
 
 ## Les règles du moment (Kiki, 22/12 au soir)
 On arrête le code et la fluidité. On améliore le jeu par sa route et sa DA, **pas encore par le décor** : ni cabane, ni joli bâtiment. Ordre : le fantôme (fait), la base du paysage
@@ -30,7 +31,18 @@ un pont au-dessus de la route de la vallée ; **la petite boucle** autour d'un g
 Le décor est entièrement refabriqué par `atelier/` (avant : relu depuis l'ancienne version). Plus riche et plus léger : 135 000 triangles par image en moyenne au lieu de 169 000, 30 dessins au lieu de 33.
 **Pas encore mesuré sur l'écran du vélo.**
 
-## Les 9 drapeaux du 22/12 au soir : corrigés le 23/12 (pas encore en ligne, avis de Kiki attendu)
+## L'heure et la saison (nuit du 22 au 23/12, demande de Kiki : « les 4 moments, la version neige », et un bouton au menu)
+Mode d'emploi : CLAUDE.md, « L'heure et la saison ». La fin d'après-midi est restée la même, au point près (comparée à la version en ligne sur six endroits), et reste le choix par défaut.
+- **Au menu** : cinq petites vues du même pont et une horloge, à gauche de « Rouler » ; la grande image change tout de suite, le monde en quelques secondes sans recharger la page. Toutes les images du menu sont refaites (l'ancienne datait d'avant le pont de pierre).
+- **La nuit** : le phare suit la route dans les virages ; un feu rouge sous la selle de chaque cycliste, le fantôme et l'ami compris. **La neige** : elle tient sur ce qui est à plat (parapets, glissières, grosses branches), la route est dégagée.
+- **À deux** : chacun voit l'ambiance qu'il a choisie.
+- L'ambiance est notée dans les signalements et dans le rapport de sortie.
+- Contrôles : les tours entiers regardés (une image tous les 55 m, quatre ambiances), vestiaire, film de fin, fantôme, passage de la ligne ; scintillement comparé à l'après-midi (nuit 0,2 fois, brume 0,9, couchant 1,15, neige 1,5 : des herbes sombres sur du blanc) ; l'essai `ambiances`.
+- **Mesuré sur l'écran du vélo** (deux cyclistes, 1920 × 1080, 45 km/h, le premier demi-kilomètre) : 29,1 images par seconde partout ; carte graphique 69 % du temps en ligne aujourd'hui, 72 % l'après-midi, 69 % la brume, 71 % le couchant,
+  70 % la neige, 78 % la nuit (le phare). Chargement 14 à 15 s. Images montrées en retard : 8 à 9 % (9,1 % en ligne), 10,8 % la nuit.
+- Pas fait : la pluie (à part, plus tard), un tirage au hasard.
+
+## Les 9 drapeaux du 22/12 au soir : corrigés et en ligne le 23/12
 - **Le pont** : la route continue 1 m sous le tablier (`Ligne.bord`), qui a les mêmes bords un peu plus sombres qu'elle : plus de ligne en travers ni de triangle vert. Les pointillés étaient justes (3 m de trait, 5 m de vide, à 1 mm près partout).
 - **Les entrées de chemin** : le bord de la route file tout droit (`FONDU`, plus de vague), et le « léger creux » venait des chemins, qui descendaient dès le bord et tiraient sur le goudron : `raccorder` pour eux aussi, et un chemin ne pèse
   plus rien sur le goudron (`relief.py`). `regles` contrôle toute la largeur de la route.
