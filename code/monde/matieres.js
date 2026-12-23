@@ -1,7 +1,8 @@
 /* ============ les matières du décor ============
    Fin d'après-midi : le soleil est derrière nous. La lumière et les ombres sont déjà dans les couleurs (l'atelier les a calculées) ;
    ici : la brume, l'étalonnage des couleurs, le grain du sol. L'heure et la neige : ambiances.js. Presque tout se calcule aux coins des triangles : sur l'écran du vélo,
-   chaque opération faite à chaque point de l'image coûte environ 0,15 ms. */
+   chaque opération faite à chaque point de l'image coûte environ 0,15 ms. Aux points, les couleurs se calculent sur 16 bits (mediump : deux fois plus vite sur la carte
+   graphique du vélo) ; seulement les places dans une image et les dérivées fines restent sur 32 (highp). */
 const NOIR = "air(etalonner(vec3(.08, .06, .07)), 1. / gl_FragCoord.w)";   // l'encre, prise elle aussi dans la brume
 const deux = THREE.DoubleSide, matiere = o => eclairee(new THREE.ShaderMaterial(Object.assign({extensions: {derivatives: true}}, o, {uniforms: Object.assign({}, o.uniforms, PHARE)})));
 /* les bords lissés : un liseré d'un pixel, de moins en moins opaque, juste autour d'une forme, donc derrière elle */
@@ -30,8 +31,8 @@ function matiereSol({peint = true, lisse = ""}) {
       ${lisse === "crete" ? "gl_Position.y += gl_Position.w / uDemi.y; float r = gl_Position.w * 1.01 + .1; gl_Position.z = (projectionMatrix[3].z / r - projectionMatrix[2].z) * gl_Position.w;   // remonté d'un pixel, reculé de 1 %" : ""}
     }`;
   const alpha = lisse === "route" ? "clamp((vLis.y - vLis.x) / max(length(vec2(dFdx(vLis.x), dFdy(vLis.x))), 1e-5), 0., 1.)" : lisse ? ".5" : "1.";
-  const fs = `precision highp float; varying vec3 vClair, vVoile; ${lisse === "route" ? "varying vec2 vLis;" : ""}
-    ${peint ? "uniform sampler2D uChemins, uGrain; uniform vec2 uForce; varying vec3 vOmbre; varying vec4 vSol; varying float vHerbe, vLoin; @NUIT uniform sampler2D uFaisceau; varying vec4 vRai; varying vec3 vLampe; NUIT@" : ""}
+  const fs = `precision mediump float; varying vec3 vClair, vVoile; ${lisse === "route" ? "varying highp vec2 vLis;" : ""}
+    ${peint ? "uniform sampler2D uChemins, uGrain; uniform vec2 uForce; varying vec3 vOmbre; varying highp vec4 vSol; varying float vHerbe, vLoin; @NUIT uniform sampler2D uFaisceau; varying highp vec4 vRai; varying vec3 vLampe; NUIT@" : ""}
     void main() {
       ${peint ? `vec4 k = texture2D(uChemins, vSol.xy); vec3 c = k.rgb * mix(vClair, vOmbre, k.a);
       vec2 g = (texture2D(uGrain, vSol.zw, vHerbe * .45).rg - .5) * clamp(1.7 - .04 * vLoin, 0., 1.);   // rouge : le goudron ; vert : les brins d'herbe
@@ -53,7 +54,7 @@ const feuilles_vs = `${LUMIERE} varying float vLoin; varying vec3 cA, cB, cC; va
     vec3 w = position + vec3(0., offset.y, 0.); cA = fini(t * uPal[g], vLoin, w); cB = fini(t * uPal[g + 1], vLoin, w); cC = fini(t * uPal[g + 2], vLoin, w);
     q.x += offset.x; q.xyz += modelViewMatrix[1].xyz * (offset.y + offset.x * dot(pose.xy, vec2(modelViewMatrix[0][0], modelViewMatrix[2][0])));
     gl_Position = projectionMatrix * q; gl_Position.z = gl_Position.w * projectionMatrix[2].z * (-1.) + projectionMatrix[3].z * gl_Position.w / max(.1, gl_Position.w - bias); }`;
-const feuilles_fs = lisse => `precision highp float; varying float vLoin; varying vec3 cA, cB, cC; uniform sampler2D page; varying vec2 vU;
+const feuilles_fs = lisse => `precision mediump float; varying float vLoin; varying vec3 cA, cB, cC; uniform sampler2D page; varying highp vec2 vU;
   void main() { vec4 f = texture2D(page, vU);
     ${lisse ? "if (f.g >= .46) discard; float a = 1. + (f.g - .46) / max(length(vec2(dFdx(f.g), dFdy(f.g))), 1e-4); if (a < .04) discard;" : "if (f.g < .46) discard;"}
     float w = max(abs(dFdx(f.r)) + abs(dFdy(f.r)), clamp(vLoin * .0069 - .186, .02, .5));
@@ -63,8 +64,8 @@ const MATIERES = {
   sol: matiereSol({}), loin: matiereSol({peint: false}),
   feuilles: matiere({side: deux, uniforms: FEUILLES, vertexShader: feuilles_vs, fragmentShader: feuilles_fs(false)}),
   troncs: matiere({side: deux, vertexShader: `${LUMIERE} attribute vec4 pigment; varying vec3 vC; @NEIGE varying vec3 vP, vB; NEIGE@ void main() { vec4 q = viewMatrix * vec4(position, 1.); vC = fini(pigment.rgb * mix(1., pigment.a, clamp(-q.z * .025 - 1., 0., 1.)), -q.z, position); @NEIGE vP = position - cameraPosition; vB = fini(POUDRE, -q.z, position); NEIGE@ gl_Position = projectionMatrix * q; }`,
-    fragmentShader: `precision highp float; varying vec3 vC; @NEIGE varying vec3 vP, vB; NEIGE@ void main() { vec3 c = vC;
-      @NEIGE vec3 n = cross(dFdx(vP), dFdy(vP)); c = mix(c, vB, step(.72 * length(n), -n.y * sign(dot(n, vP)))); NEIGE@   // la neige tient sur ce qui est à plat : les parapets, le dessus des barrières, les grosses branches
+    fragmentShader: `precision mediump float; varying vec3 vC; @NEIGE varying highp vec3 vP; varying vec3 vB; NEIGE@ void main() { vec3 c = vC;
+      @NEIGE highp vec3 n = cross(dFdx(vP), dFdy(vP)); c = mix(c, vB, step(.72 * length(n), -n.y * sign(dot(n, vP)))); NEIGE@   // la neige tient sur ce qui est à plat : les parapets, le dessus des barrières, les grosses branches
       gl_FragColor = vec4(c, 1.); }`}),
   /* les touffes d'herbe : huit dessins dans une image, tournés vers la caméra */
   touffes: matiere({side: deux, uniforms: {uT: {value: null}}, vertexShader: `${LUMIERE} attribute vec3 aC; attribute vec2 aS; varying vec2 vU, vP;

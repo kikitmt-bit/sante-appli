@@ -9,14 +9,14 @@ function construireCiel(geoMontagnes) {
   const au_fond = {depthWrite: false, side: THREE.DoubleSide};
   CIEL.dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 64, 32), matiere(Object.assign({}, au_fond, {side: THREE.BackSide, uniforms: CIEL.images,
     vertexShader: "varying vec2 vU; void main() { vU = vec2(uv.x + .5, (uv.y - .5) * 3.14159265); gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.)).xyww; }",
-    fragmentShader: `precision highp float; uniform sampler2D uFond, uNuages; varying vec2 vU;   // fond : de -6° à 70° ; nuages : de 0° à 42°
-      void main() { vec3 c = texture2D(uFond, vec2(vU.x, (vU.y + .1047198) * .7538918)).rgb; vec2 q = vec2(vU.x, vU.y / .7330383);
+    fragmentShader: `precision mediump float; uniform sampler2D uFond, uNuages; varying highp vec2 vU;   // fond : de -6° à 70° ; nuages : de 0° à 42°
+      void main() { vec3 c = texture2D(uFond, vec2(vU.x, (vU.y + .1047198) * .7538918)).rgb; highp vec2 q = vec2(vU.x, vU.y / .7330383);
         if (q.y > 0. && q.y < 1.) { vec4 n = texture2D(uNuages, q); float k = smoothstep(0., .04, q.y) * smoothstep(1., .9, q.y); c = c * (1. - n.a * k) + n.rgb * k; }
         gl_FragColor = vec4(c, 1.); }`})));
   geoMontagnes.index.array.reverse();   // la plus proche d'abord ; chaque triangle se lit alors à l'envers : BackSide
   CIEL.montagnes = new THREE.Mesh(geoMontagnes, matiere(Object.assign({}, au_fond, {side: THREE.BackSide, depthWrite: true, depthFunc: THREE.LessDepth, vertexShader: `${LUMIERE} attribute vec3 teinte; varying vec3 vC;
       void main() { vec4 w = modelMatrix * vec4(position, 1.); vec3 d = w.xyz - cameraPosition; vC = air(etalonner(mix(mont(teinte, position.y), brumeVers(d), (1. - exp(-length(d) * .000153)) * .85)), length(d)); gl_Position = (projectionMatrix * viewMatrix * w).xyww; gl_Position.z *= length(position.xz) * .00055 - 1.; }`,
-    fragmentShader: "precision highp float; varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.); }"})));
+    fragmentShader: "precision mediump float; varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.); }"})));
   CIEL.eclat = new THREE.Mesh(new THREE.PlaneGeometry(990, 990), matiere(Object.assign({}, au_fond, {side: THREE.FrontSide, blending: THREE.AdditiveBlending,
     vertexShader: "varying vec2 vU; void main() { vU = uv * 2. - 1.; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.)).xyww; gl_Position.z *= -1.; }",   // devant les montagnes
     fragmentShader: `precision mediump float; varying vec2 vU; void main() { float r = length(vU), ax = abs(vU.x), ay = abs(vU.y);
