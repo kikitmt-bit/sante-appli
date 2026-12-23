@@ -15,7 +15,7 @@ async function lireFichier(nom, lu, dossier = DOSSIER_NIVEAU) {
   } catch (e) { if (essai === 3) throw e; await new Promise(r => setTimeout(r, 700 * essai)); }
 }
 /* le paquet : la longueur de l'en-tête, l'en-tête (JSON, où chaque tableau est {"@": sa sorte, n, o}), puis les tableaux, alignés sur 8 octets */
-const SORTES = {Float32Array, Int8Array, Uint8Array, Uint16Array, Uint32Array};
+const SORTES = {Float32Array, Int8Array, Int16Array, Uint8Array, Uint16Array, Uint32Array};
 async function deballer(blob) {
   const [a, b] = new Uint8Array(await blob.slice(0, 2).arrayBuffer()), serre = a === 0x1f && b === 0x8b;   // un serveur peut l'avoir déjà déplié
   const B = await new Response(serre ? blob.stream().pipeThrough(new DecompressionStream("gzip")) : blob).arrayBuffer(), t = new DataView(B).getUint32(0, true), debut = Math.ceil((4 + t) / 8) * 8;
@@ -71,6 +71,7 @@ function finirChantier() {
 async function batirMonde() {
   const t0 = performance.now(); let t = t0, octets = 0; const etape = async nom => { const n = performance.now(); CHANTIER.etapes.push([nom, Math.round(n - t)]); await souffler(); t = performance.now(); };
   const lu = n => { octets += n; avancement(.7 * octets / POIDS_NIVEAU); };
+  if (PELOTON.voulu) lireAdversaires().catch(() => {});   // il arrive pendant que le monde se construit
   const [paquet] = await Promise.all([lireFichier("monde.gz", lu).then(deballer), habiller(lu)]);
   await etape("lecture"); avancement(.75);
   RELIEF.G = paquet.relief; CHANTIER.palette = paquet.palette;
@@ -85,6 +86,7 @@ async function batirMonde() {
     poserMaille(geometrie(p), matierePanneau(im), 0);
   }
   await etape("pose"); avancement(.8); await toutEnvoyer(); await etape("envoi");
+  if (PELOTON.voulu) { await preparerAdversaires(); await etape("adversaires"); }
   CHANTIER.ms = Math.round(performance.now() - t0); majAuto(); requestAnimationFrame(boucle);
   finirChantier();
 }

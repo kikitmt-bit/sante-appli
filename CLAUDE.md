@@ -8,20 +8,20 @@ Cette branche (`bulle-b-jeu`) n'a pas d'histoire commune avec `main` : elle ne p
 
 ## Se servir du dossier
 - `python fabriquer.py [dossier]` : fabrique la page (par défaut `dist/`) ; `code/ordre.json` = l'ordre des fichiers.
-- `python tests/page.py [bluetooth cable tacx duo faux_ami ligne fantome ambiances] [--images dossier]` : le jeu entier dans Chrome sans fenêtre, avec de faux appareils (~85 s).
+- `python tests/page.py [bluetooth cable tacx duo faux_ami ligne fantome ambiances adversaires] [--images dossier]` : le jeu entier dans Chrome sans fenêtre, avec de faux appareils (~1 min 40).
 - `node tests/cable.cjs`, `coeur_vent.cjs`, `resistance.cjs`, `tacx.cjs`, `salle.mjs` : les règles seules, sans image.
 - `outils/essai.py` : ouvrir le jeu dans un script ; `outils/salle_locale.mjs 8791 --ami` puis `?salle=8791` : rouler à deux sur ce PC.
 - `python outils/images_menu.py [nuit …]` : les images du menu, dans chaque ambiance.
 - `python outils/velo/tour.py --libre nom=dossier [nom=dossier …] [--sec 40]` : la mesure sur l'écran du vélo (par ADB), deux cyclistes, câble et ventilateur coupés ; il referme tout.
   Seulement quand Kiki vient de dire que le vélo est libre.
-- Adresse : `?leger=1` (réglages de l'écran du vélo), `?diag=1` (mesures : `__diag`), `?s=600` (partir du mètre 600), `?faux_trainer=200`, `?faux_cable=1`, `?faux_ami=1`, `?ambiance=nuit`.
+- Adresse : `?leger=1` (réglages de l'écran du vélo), `?diag=1` (mesures : `__diag`), `?s=600` (partir du mètre 600), `?faux_trainer=200`, `?faux_cable=1`, `?faux_ami=1`, `?ambiance=nuit`, `?adversaires=0|1` (avec `?diag=1` : aucun, sauf si on le demande), `?hasard=7` (le même tirage à chaque fois).
 
 ## Ce qu'il y a dedans
 | Dossier | Rôle |
 |---|---|
 | `code/monde` | l'image, la route, les matières, le ciel, la lecture du décor |
-| `code/cycliste` | le vélo sur la route, la caméra, le vestiaire, les matières du cycliste ; `second.js` : l'autre cycliste (le fantôme ou l'ami), le même code pour les deux |
-| `code/course` | départ, tours, records, fantôme, séance, film de fin, rouler à deux, l'écran de course |
+| `code/cycliste` | le vélo sur la route, la caméra, le vestiaire, les matières du cycliste ; `second.js` : l'autre cycliste (le fantôme ou l'ami), le même code pour les deux ; `adversaire.js` : les cyclistes qu'on croise, allégés |
+| `code/course` | départ, tours, records, fantôme, séance, film de fin, rouler à deux, l'écran de course ; `peloton.js` : les adversaires, qui l'on croise et comment on se double |
 | `code/appareils` | le vélo (câble, Bluetooth, Tacx), la résistance et les 16 rapports, le ventilateur, le cœur, le rapport de sortie, les faux appareils |
 | `code/ecrans` | menu, options, salon, signaler, plein écran, veille |
 | `coureur` | le cycliste et son vélo, fabriqués par le code (squelette, gestes, habits, pièces) |
@@ -42,12 +42,24 @@ numpy, scipy, opencv, Pillow), qui réécrit `niveau/` en entier. Rien ne se ret
 | `planche.py` | le dessin des arbres (chêne, hêtre, tilleul, bouleau, sapin) ; les herbes et les buissons viennent de `dessins.png` |
 | `ouvrages.py` | ponts, barrières (sans trait noir), panneaux |
 | `peinture.py` | la lumière du sol et les ombres |
+| `adversaires.py`, `adversaires.js` | les adversaires : leurs silhouettes (`MODELES`), leurs vélos ; écrit `coureur/adversaires.gz`, à refaire si le cycliste ou son vélo changent |
 | `croquis/plan.py`, `croquis/relief.py` | voir le tracé, son profil et le relief sans lancer le jeu |
 
 `niveau.py` refuse un tracé où les roues passent à moins de 45 cm de l'herbe. **Si le tracé change** : reporter dans `code/course/records.js` l'empreinte qu'il affiche et la
 longueur (records et fantôme repartent de zéro), les lieux de `code/monde/route.js`, et refaire les images (`atelier/ambiances.py`, `outils/images_menu.py`). Après chaque essai, `python fabriquer.py` avant de regarder.
 **Pièges** : un commentaire `//` dans le texte d'un shader avale la fin de la ligne (écran vide, sans erreur) ; `outils/essai.py` avec `dossier="dist"` ne refabrique pas la page.
 
+
+## Les adversaires (chantier 10, 23/12)
+Des cyclistes tirés au sort sur la route, jamais les mêmes ni au même endroit. On les coupe dans les Options (« Les adversaires »). Aucun à deux joueurs, ni pendant le film de fin.
+- **Allégés** (`atelier/adversaires.py`) : un vrai cycliste du jeu, « photographié » en volume. Le corps et le vélo ne font qu'une forme, en trois finesses (16 000, 8 000 et 2 700 triangles ; changement à 12 et 42 m de la caméra),
+  et ses gestes sont enregistrés : 24 poses par tour de manivelle, assis, en haut du cintre, en bas, en danseuse, plus l'arrêt et le salut. Le jeu mélange deux poses (`Adversaire.poser`). Mêmes couleurs, même trait, même lumière que le vrai.
+  Les couleurs sont à part (`teintes`) : `ficheAdversaire` tire la peau, le maillot, le vélo. Coût sur le PC ralenti 4 fois : ~1 ms chacun par image, contre ~4 pour un cycliste complet. Pas encore mesuré sur l'écran du vélo.
+- **La course** (`code/course/peloton.js`) : quatre allures (`ALLURES` : promeneur, compagnon, costaud, fusée). Leur force est une part de TA puissance habituelle, fixée quand ils arrivent : **jamais d'élastique**, personne n'attend ni ne triche.
+  Même physique que toi. Ils arrivent toujours là où l'on ne voit pas (`seVoit`), sauf au départ. Au plus deux à l'écran (`VUS`), le troisième patiente derrière la caméra.
+- **Se doubler** : celui qui passe va à gauche, celui qu'on passe se serre de 35 cm à droite, un mètre d'écart ; trois de front tiennent (quatre en se serrant). Un adversaire qui n'a pas la place reste dans la roue. Le joueur aussi s'écarte tout seul
+  (`PELOTON.moi.x`), et rien ne le ralentit jamais. **Règle pour tout futur circuit** : au moins 2,4 m de chaussée à gauche de la trajectoire (`PLACE_GAUCHE`), et 1 m à droite.
+- L'essai `adversaires` de `tests/page.py` : 60 croisements serrés, deux sorties de sept minutes ; jamais l'un dans l'autre, toujours sur la route, personne n'apparaît sous nos yeux.
 
 ## L'heure et la saison (chantier du 23/12)
 Cinq ambiances, choisies au menu par de petites images, plus « Vraie heure » : fin d'après-midi (celle de toujours, par défaut), matin brumeux, coucher de soleil, nuit étoilée, neige. **Rien d'autre que l'image ne change** : même route, mêmes records, même résistance.

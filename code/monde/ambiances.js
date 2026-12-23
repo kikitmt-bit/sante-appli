@@ -74,7 +74,7 @@ const CLE_AMBIANCE = "bulle_b_ambiance", AMBIANCE = {choix: "jour", cle: "jour",
 function noterAmbiance(choix) { if (choix !== "dehors" && !AMBIANCES[choix]) choix = "jour"; AMBIANCE.choix = choix; AMBIANCE.cle = choix === "dehors" ? ambianceDehors() : choix; AMBIANCE.A = AMBIANCES[AMBIANCE.cle]; }
 noterAmbiance(PARAMS.get("ambiance") || lireReglage(CLE_AMBIANCE, "jour"));
 /* la lumière de l'heure sur les cyclistes, et l'ombre des arbres quand on passe dessous (0 à 1) ; au menu et au vestiaire : aucune (BAIN à 1) */
-function baigner(ombre) { const {bain = [1, 1, 1], ombre: force = 1} = AMBIANCE.A, o = ombre * force; BAIN.value.set((1.035 - .35 * o) * bain[0], (1.005 - .255 * o) * bain[1], (.959 - .063 * o) * bain[2]); }
+function baigner(ombre, v = BAIN.value) { const {bain = [1, 1, 1], ombre: force = 1} = AMBIANCE.A, o = ombre * force; v.set((1.035 - .35 * o) * bain[0], (1.005 - .255 * o) * bain[1], (.959 - .063 * o) * bain[2]); }
 /* une matière du jeu : LUMIERE, dans son texte, est remplacé par la lumière de l'ambiance au moment où la carte graphique la prépare ; ce qui est entre @NUIT et NUIT@ n'existe que quand le phare est allumé, entre @NEIGE et NEIGE@ que sous la neige */
 const LUMIERE = "@LUMIERE@", PHARE = {uPhare: {value: new THREE.Matrix4()}, uFaisceau: {value: null}};
 const eclairee = m => { m.onBeforeCompile = s => { const nuit = !!AMBIANCE.A.lampe, neige = AMBIANCE.cle === "neige"; for (const k of ["vertexShader", "fragmentShader"]) s[k] = s[k].replace(LUMIERE, AMBIANCE.A.glsl).replace(/@NUIT(.*?)NUIT@/gs, nuit ? "$1" : "").replace(/@NEIGE(.*?)NEIGE@/gs, neige ? "$1" : ""); }; m.customProgramCacheKey = () => AMBIANCE.cle; return m; };

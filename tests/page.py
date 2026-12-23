@@ -9,7 +9,7 @@ from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
 sys.path.insert(0, str(ICI.parent / "outils"))
-from essai import AVANT, ouvrir
+from essai import AVANT, ouvrir, pas_a_pas
 
 # le programme du câble de l'écran du vélo : une trame par seconde, il accepte les niveaux et note tout ce qu'on lui demande
 FAUX_CABLE = """window.__cable = {ordres: [], vents: [], seances: 0, cad: 0, tours: 0, niveau: 1, coeur: 0, es: null, dire(o) { this.es.onmessage({data: JSON.stringify(o)}); }};
@@ -171,7 +171,36 @@ def ambiances():
         p.evaluate("()=>{ouvrirMenu();choisirHeure('dehors')}"); p.wait_for_function("CHANTIER.pret && AMBIANCE.vue === ambianceDehors()"); p.reload(); p.wait_for_function("typeof CHANTIER !== 'undefined' && CHANTIER.pret"); assert p.evaluate("AMBIANCE.choix === 'dehors' && AMBIANCE.vue === ambianceDehors() && !__erreurs.length")
 
 
-PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome, ambiances)}
+# des croisements tirés au sort, sans dessiner : un à trois adversaires et, une fois sur deux, le fantôme ; le plus petit écart entre deux cyclistes côte à côte
+CROISEMENTS = """N => { const vrai = dessiner; dessiner = () => {}; DIAG.course = null; const pires = []; let gauche = 0;
+  for (let n = 0; n < N; n++) { const v0 = 3 + hasard() * 7, fant = hasard() < .5, vf = v0 + (hasard() - .5) * 3; S.s = hasard() * LONG; S.dist = 100; pelotonDepart(); Object.assign(PELOTON, {neuf: false, parti: true, prochain: 1e9});
+    for (let i = 0, k = 1 + Math.floor(hasard() * 3); i < k; i++) { const b = recruter((hasard() < .5 ? 1 : -1) * (12 * (i + 1) + hasard() * 8)), v = 2 + hasard() * 9; Object.defineProperty(b, "vl", {get: () => v, set() {}}); b.v = v; }
+    let df = (hasard() < .5 ? -1 : 1) * (6 + hasard() * 3), pire = 9; FANTOME_C.vu = fant; FANTOME_C.v = vf;
+    for (let t = 0; t < 25; t += 1 / 30) { S.vd = S.v2 = S.v = v0; S.s = (S.s + v0 / 30) % LONG; df += (vf - v0) / 30; FANTOME.sG = fant ? ((S.s + df) % LONG + LONG) % LONG : null; pelotonRouler(1 / 30); if (t < 4) continue;
+      const m = PELOTON.moi.x, C = [{d: 0, x: m}, ...PELOTON.L.map(b => ({d: b.d, x: b.x}))]; if (fant) C.push({d: df, x: Math.min(PELOTON.fantome.x, Math.abs(df) < 6 ? m - 1.2 : 9)});
+      for (let i = 0; i < C.length; i++) { gauche = Math.min(gauche, C[i].x); for (let j = i + 1; j < C.length; j++) if (Math.abs(C[i].d - C[j].d) < 1.7) pire = Math.min(pire, Math.abs(C[i].x - C[j].x)); } }
+    if (pire < 9) pires.push(+pire.toFixed(2)); }
+  FANTOME_C.vu = false; FANTOME.sG = null; dessiner = vrai; return {croisements: pires.length, pire: Math.min(...pires), gauche: +gauche.toFixed(2)}; }"""
+# une sortie de sept minutes à 130 W, sans dessiner : combien on en croise, et personne n'apparaît sous nos yeux
+SORTIE = """() => { const vrai = dessiner, r0 = recruter; dessiner = () => {}; DIAG.course = null; S.s = LONG - ELAN; S.dist = 0; pelotonDepart(); let v = 0, surprises = 0, croises = 0, visibles = 0; const vus = new Set(), avant = new Map();
+  recruter = d => { if (S.dist > 5 && seVoit(d)) surprises++; return r0(d); };
+  for (let t = 0; t < 420; t += 1 / 30) { v = t < 2 ? 0 : physiqueVelo(v, 130, PISTE.PENTE[idx(S.s)], 1 / 30); S.vd = S.v2 = S.v = v; S.s += v / 30; S.dist += v / 30; if (S.s >= LONG) S.s -= LONG; poserImage(1 / 30);
+    for (const b of PELOTON.L) { const a = avant.get(b); if (a * b.d < 0) croises++; avant.set(b, b.d); if (b.corps) vus.add(b); } visibles = Math.max(visibles, PELOTON.L.filter(b => b.corps && b.d > -4).length); }
+  recruter = r0; dessiner = vrai; return {metres: Math.round(S.dist), vus: vus.size, croises, visibles, surprises, tous: [...vus].map(b => b.allure.nom + " " + b.fiche.modele).join(", ")}; }"""
+
+
+def adversaires():
+    """les cyclistes tirés au sort : jamais l'un dans l'autre, toujours sur la route, personne n'apparaît sous nos yeux ; de jour, de nuit, et coupés dans les Options"""
+    with ouvrir("leger=1&diag=1&adversaires=1&hasard=11&ambiance=nuit") as (p, s):
+        pas_a_pas(p); c = p.evaluate(CROISEMENTS, 60); dire("adversaires", **c); assert c["croisements"] > 25 and c["pire"] > .8 and c["gauche"] > -2.7, c
+        for k in range(2):
+            o = p.evaluate(SORTIE); dire("adversaires", **o); assert o["vus"] >= 2 and o["croises"] >= 1 and o["visibles"] <= 3 and not o["surprises"], o
+        p.evaluate("()=>{S.s=300;DIAG.course={s0:0,l:1e9,v:5};pelotonDepart();Object.assign(PELOTON,{neuf:false,parti:true,prochain:1e9});recruter(9);recruter(17);__b.pose(300,4)}")
+        v = p.evaluate(VUE); image(p, "adversaires"); a = p.evaluate("PELOTON.corps.filter(c=>c.g.visible).length"); p.evaluate("()=>{PELOTON.voulu=false;__b.image()}"); b = p.evaluate("PELOTON.corps.filter(c=>c.g.visible||c.tache.m&&c.tache.m.visible).length")
+        dire("adversaires", **v, a_l_ecran=a, coupes=b); assert a == 2 and b == 0 and not v["faux"] and not v["erreurs"]
+
+
+PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome, ambiances, adversaires)}
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if a in PARTIES]
     if len(noms) == 1:

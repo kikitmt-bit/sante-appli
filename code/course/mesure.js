@@ -16,6 +16,7 @@ function rapportFluide() {
    Combien coûte une image, sur le PC ou sur l'écran du vélo. Rien ne change sans ?diag=1. Dans la console, ou depuis les outils (outils/) :
      __diag.course(s0, longueur, v)   le cycliste roule tout seul de s0 à s0 + longueur (m) à v m/s, puis repart de s0
      __diag.duo(true)                 un second cycliste complet à côté (toujours mesurer avec deux vélos)
+     __diag.adversaires(2)            autant d'adversaires juste devant, à notre vitesse ; combien on en voit
      __diag.v({ips: 60})              sans la limite de 30 images/s ; __diag.v() la remet
      __diag.mesurer(secondes)         images par seconde, images en retard, intervalles et temps du jeu (médiane, P95, P99) */
 const DIAG = PARAMS.has("diag") ? {course: null, t0: 0, part: 0, parts: null, ips: 0, rafs: 0, f: null, duo: null} : null;
@@ -51,6 +52,11 @@ if (DIAG) {
         Figurine.habiller(e, f.corps); eclairerCoureur(e); g.name = "duo"; g.rotation.order = "YZX"; g.add(e.groupe); e.detail(0); scene.add(g); DIAG.duo = {e, g, tache: {m: null}}; }
       if (DIAG.duo) { DIAG.duo.actif = oui; DIAG.duo.g.visible = oui; if (DIAG.duo.tache.m) DIAG.duo.tache.m.visible = oui; }
       return this.duoEtat();
+    },
+    async adversaires(n = 2) {
+      await preparerAdversaires(); PELOTON.voulu = true; pelotonDepart(); Object.assign(PELOTON, {neuf: false, parti: true, prochain: 1e9});
+      for (let i = 0; i < n; i++) { const b = recruter(3.5 + 3.5 * i); Object.defineProperties(b, {vl: {get: () => S.vd, set() {}}, d: {get: () => 3.5 + 3.5 * i, set() {}}}); b.v = S.vd; }
+      await new Promise(r => setTimeout(r, 1500)); return PELOTON.L.filter(b => b.corps && b.corps.g.visible).length;
     },
     duoEtat: () => ({actif: !!(DIAG.duo && DIAG.duo.actif), place: !!(DIAG.duo && DIAG.duo.actif && DIAG.duo.g.visible)}),
     async mesurer(sec = 8) {

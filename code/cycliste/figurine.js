@@ -126,10 +126,10 @@ function coureurSuitTes(dt, S, e, v, pente) {
   }
   if (C.feteVue === undefined) C.feteVue = S.fete || null;
   if (S.fete && S.fete !== C.feteVue) { C.feteVue = S.fete; if (e.roule) r.fete = S.fete.record ? "record" : "tour"; }
-  const autre = AMI.route ? AMI : FANTOME_C, G = autre.g, t = (C.horloge = (C.horloge || 0) + dt);
+  const bot = PELOTON.proche, autre = AMI.route ? AMI : bot ? {vu: true, g: {position: bot.place}} : FANTOME_C, G = autre.g, t = (C.horloge = (C.horloge || 0) + dt);
   if (G && autre.vu && COUREUR.g) {
     const ry = COUREUR.g.rotation.y, dx = G.position.x - COUREUR.g.position.x, dz = G.position.z - COUREUR.g.position.z;
-    const av = dx * Math.sin(ry) + dz * Math.cos(ry), lat = dx * Math.cos(ry) - dz * Math.sin(ry), prec = C.avPrec; C.avPrec = av;
+    const av = dx * Math.sin(ry) + dz * Math.cos(ry), lat = dx * Math.cos(ry) - dz * Math.sin(ry), prec = C.avQui === (bot || autre) ? C.avPrec : null; C.avPrec = av; C.avQui = bot || autre;
     if (prec != null && Math.abs(lat) < 5) {
       if (av > -15 && av < -2.5 && av > prec + .01 * dt && t > (C.regardApres || 0)) { r.regard = lat > 0 ? "g" : "d"; C.regardApres = t + 20; }
       if (prec > 0 && av <= 0 && e.roule && v > 2 && t > (C.salutApres || 0)) { r.salut = lat > 0 ? "g" : "d"; C.salutApres = t + 30; }

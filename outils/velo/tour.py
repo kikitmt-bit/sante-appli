@@ -2,6 +2,7 @@
 carte graphique par bout de 50 m, plusieurs versions l'une après l'autre.
     python outils/velo/tour.py --libre nom=dossier [nom=dossier …]      (dossier = une page déjà fabriquée, avec index.html)
     nom=dossier?sol_net=0        un réglage en plus pour cette version-là
+    nom=dossier?adversaires=2    deux adversaires allégés à la place du deuxième cycliste (?adversaires=2&fantome=1 : en plus d'un cycliste complet)
     --sec 40                     seulement le début du tour (~500 m) : assez pour comparer ce que coûte un effet
 Toujours deux cyclistes à l'écran (Kiki, 22/12 : c'est souvent le cas en vrai, le décor se règle avec eux) ; --seul : un seul, pour comparer.
 Jamais toucher l'écran pour le plein écran (22/12 : le toucher ouvrait le vestiaire, dont l'image 3D tournait pendant toute la mesure : essai à jeter) ;
@@ -109,7 +110,12 @@ def ouvrir(nom):
             if evaluer("(typeof CHANTIER) !== 'undefined' && CHANTIER.pret && COUREUR.etat === 'pret'"):
                 charge = time.time() - t; evaluer("document.documentElement.requestFullscreen({navigationUI: 'hide'})", geste=True); time.sleep(2)
                 evaluer("__diag.course(0, LONG * 2, 12.5); 1"); time.sleep(4); quoi = evaluer(SEUL)
-                if not quoi and "--seul" not in sys.argv and not evaluer(DEUX, 60):
+                adv = re.search(r"adversaires=([1-9])", EN_PLUS.get(nom, ""))
+                if not quoi and adv:
+                    complet = "fantome=1" in EN_PLUS[nom]
+                    if evaluer(f"(async () => {{ if ({str(complet).lower()}) await __diag.duo(true); return await __diag.adversaires({adv[1]}); }})()", 60) != int(adv[1]):
+                        quoi = "les adversaires ne sont pas là"
+                elif not quoi and "--seul" not in sys.argv and not evaluer(DEUX, 60):
                     quoi = "le deuxième cycliste n'est pas là"
                 if quoi:
                     raise RuntimeError(f"{nom} : mesure refusée, {quoi}")

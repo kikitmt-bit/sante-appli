@@ -2,7 +2,7 @@
 import gzip, json, struct
 import numpy as np
 
-NOMS = {"float32": "Float32Array", "int8": "Int8Array", "uint8": "Uint8Array", "uint16": "Uint16Array", "uint32": "Uint32Array"}
+NOMS = {"float32": "Float32Array", "int8": "Int8Array", "int16": "Int16Array", "uint8": "Uint8Array", "uint16": "Uint16Array", "uint32": "Uint32Array"}
 octets = lambda v: np.clip(np.round(v), 0, 255).astype("u1")
 
 

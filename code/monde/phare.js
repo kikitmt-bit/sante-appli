@@ -11,7 +11,7 @@ function faisceau() {   // un faisceau de vélo : large et doux en bas, net en h
 function allumer(oui) {
   LAMPE.on = oui; if (oui && !PHARE.uFaisceau.value) PHARE.uFaisceau.value = faisceau();
   if (oui && !LAMPE.feux) {
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(18).fill(-9999), 3)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
     LAMPE.feux = new THREE.Points(g, matiere({transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: {uTaille: IMAGE.taille},
       vertexShader: "uniform vec2 uTaille; varying float vP; void main() { vec4 q = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * q; vP = max(5., .30 * projectionMatrix[1][1] * uTaille.y * .5 / max(-q.z, .5)); gl_PointSize = vP; }",
       fragmentShader: "precision mediump float; varying float vP; void main() { float r = length(gl_PointCoord - .5) * 2., a = clamp((.2 - r) * vP * .5 + .5, 0., 1.), h = max(0., 1. - r); h *= h * .5; vec3 c = mix(vec3(1., .10, .07) * h, mix(vec3(1., .62, .5), vec3(1., .13, .09), smoothstep(.0, .16, r)), a); gl_FragColor = vec4(c, a); }"}));
@@ -20,11 +20,16 @@ function allumer(oui) {
   if (LAMPE.feux) LAMPE.feux.visible = false;
 }
 const _feu = new THREE.Vector3();
-function feuArriere(e, k) { _feu.set(0, .80, -.27).applyMatrix4(e.velo.matrixWorld); LAMPE.feux.geometry.attributes.position.setXYZ(k, _feu.x, _feu.y, _feu.z); LAMPE.feux.geometry.attributes.position.needsUpdate = true; }
+function poserFeu(k, x, y, z) { const p = LAMPE.feux.geometry.attributes.position; p.setXYZ(k, x, y, z); p.needsUpdate = true; }   // 0 : moi ; 1 : le fantôme ou l'ami ; 2 et plus : les adversaires
+function feuArriere(e, k) { _feu.set(0, .80, -.27).applyMatrix4(e.velo.matrixWorld); poserFeu(k, _feu.x, _feu.y, _feu.z); }
 /* à chaque image, mon vélo étant posé */
 function eclairerRoute(g, e) {
   if (!LAMPE.on) return; const c = LAMPE.cam, a = at(S.s), v = at(S.s + 17), d = g.position; LAMPE.vise.set(v.x, v.y + .1, v.z);
   c.position.set(d.x + Math.sin(a.h) * .55, d.y + .95, d.z - Math.cos(a.h) * .55); c.lookAt(LAMPE.vise); c.updateMatrixWorld(); PHARE.uPhare.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
-  LAMPE.feux.visible = true; feuArriere(e, 0); LAMPE.feux.geometry.setDrawRange(0, LAMPE.autre-- > 0 ? 2 : 1);   // autre : le deuxième cycliste vient d'être posé (second.js)
+  LAMPE.feux.visible = true; feuArriere(e, 0); if (LAMPE.autre-- <= 0) poserFeu(1, 0, -9999, 0);   // autre : le deuxième cycliste vient d'être posé (second.js)
+}
+function feuxAdversaires(a) {   // null : on recommence, à chaque image
+  if (!LAMPE.on || !LAMPE.feux) return; if (!a) { for (let k = 2; k < 6; k++) poserFeu(k, 0, -9999, 0); LAMPE.adv = 2; return; }
+  if (LAMPE.adv > 5) return; a.pointVelo(_feu.set(0, .80, -.27)).applyMatrix4(a.g.matrixWorld); poserFeu(LAMPE.adv++, _feu.x, _feu.y, _feu.z);
 }
 function feuSecond(e) { if (LAMPE.on && LAMPE.feux) { feuArriere(e, 1); LAMPE.autre = 2; } }

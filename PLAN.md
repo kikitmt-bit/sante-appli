@@ -15,11 +15,18 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 | 7 | Les sensations : après une dizaine de sorties, régler d'après les relevés ; caméra et danseuse au bon moment | |
 | 8 | Des lieux dont on se souvient : un repère fort par morceau, images cibles validées d'abord | |
 | 9 | Le son : pneus, chaîne, déclic, vent, cloche au sommet ; jamais de musique, coupable | |
-| 10 | Un monde vivant | |
+| 10 | Un monde vivant : des adversaires sur la route | étape 1 faite le 23/12 (cyclistes allégés, tirage au sort, trois de front), pas en ligne : à montrer, puis à mesurer sur l'écran du vélo ; étape 2 : le tableau à droite et la course ; étape 3 : régler d'après ses vraies sorties |
 | 11 | Rouler à deux, avec l'ami | en ligne, pas encore essayé pour de vrai |
 | 12 | L'heure et la saison : quatre moments, la neige, la vraie heure | fait et mis en ligne dans la nuit du 23/12, avis de Kiki attendu |
 
 **Le sommet du petit col reste nu (Kiki, 23/12).** Essayés sur images et vidéo : un passage entre deux murs de basalte (« on ne sait pas ce qu'ils foutent là »), un lac, une forêt serrée. Refusés : un petit col, en haut, c'est souvent sec et vide. Ne rien poser là sans qu'il le demande ; s'il change d'avis, la forêt.
+
+## Les adversaires (23/12, Kiki : « créer un peu de vie », « fais un gros focus sur les adversaires allégés, tu as carte blanche »)
+Ce qu'il veut : au plus trois cyclistes à l'écran, trois de front possibles (celui qui double, ou on se serre), un tirage au hasard (jamais les mêmes, au même endroit, au même rythme), certains qu'on double facilement, d'autres
+impossibles à suivre, d'autres dans sa moyenne. Plus tard, sur des balades de 10 à 20 km : de petits groupes, des échappatoires.
+1. **Fait** : l'adversaire allégé et la façon de se doubler (`CLAUDE.md`, « Les adversaires »). Simulé à 130 W, sept minutes : 3 à 5 cyclistes vus, autant de dépassements, dans les deux sens.
+2. Le tableau à droite (croquis montré le 23/12) : ma place, le premier devant, le premier derrière, mon record ; les écarts en secondes, « dans ta roue » tout près. Coupable.
+3. Régler les allures et les distances sur ses vraies sorties. La mesure sur l'écran du vélo : avec deux adversaires, puis avec le fantôme en plus ; s'il reste de la marge, `VUS` à 3.
 
 ## Les règles du moment (Kiki, 22/12 au soir)
 On arrête le code et la fluidité. On améliore le jeu par sa route et sa DA, **pas encore par le décor** : ni cabane, ni joli bâtiment. Ordre : le fantôme (fait), la base du paysage

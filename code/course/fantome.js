@@ -49,6 +49,6 @@ function animerFantome(dt) {
   F.sG = ((s + C.off) % LONG + LONG) % LONG;
   const v = dt > 0 && C.avant !== null ? clamp(ecart(F.sG, C.avant) / dt, 0, 25) : S.vd || 0; C.avant = F.sG; if (!S.pause) C.v += (v - C.v) * clamp(dt * 3, 0, 1);
   const pente = PISTE.PENTE[idx(F.sG)] || 0, libre = pente < -.035 && C.v > 5; C.danse = C.v > 1 && pente > (C.danse ? .085 : .10);
-  roulerSecond(C, {s: F.sG, lat: trajectoire(F.sG), v: C.v, arret: S.pause || C.v < .3, libre, danse: C.danse, sprint: false, effort: clamp(.45 + pente * 7, 0, 1),
+  roulerSecond(C, {s: F.sG, lat: trajectoire(F.sG) + PELOTON.fantome.x, v: C.v, arret: S.pause || C.v < .3, libre, danse: C.danse, sprint: false, effort: clamp(.45 + pente * 7, 0, 1),
     cadence: clamp(C.v / TOUR_PEDALE * (1 + clamp(pente / .08, 0, 1) * .9) * 60, 45, 95)}, dt);
 }

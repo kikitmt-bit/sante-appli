@@ -8,7 +8,7 @@ module.exports = function (plus = {}, reglages = {}) {
   const vecteur = () => ({set() {}, x: 0, y: 0, z: 0});
   const m = {S, D: {}, COL: {id: "velo-col"}, AMBIANCE: {cle: "jour"}, AMI: {route: false, vu: null}, FILM: {actif: false}, CHANTIER: {etapes: []}, DIAG: null, AbortController, THREE: {Group: class { constructor() { this.position = vecteur(); this.rotation = vecteur(); } }},
     PISTE: {PENTE: new Proxy({}, {get: (_, k) => typeof H.pente === "function" ? H.pente(+k) : H.pente}), COURB: new Proxy({}, {get: () => 0}), LIGNE: null}, idx: s => s, entre: () => 0, at: () => ({x: 0, y: 0, z: 0, h: 0}), pose: () => ({x: 0, y: 0, z: 0}),
-    poserCoureur() {}, amiSurRoute() {}, bancTrame() {}, rapportFluide: () => "", performance: {now: () => H.t}, document: {getElementById: () => null, hidden: false, addEventListener() {}}, navigator: {userAgent: "", bluetooth: {requestDevice: async () => H.app}},
+    poserCoureur() {}, amiSurRoute() {}, pelotonRouler() {}, PELOTON: {moi: {x: 0, vx: 0}}, bancTrame() {}, rapportFluide: () => "", performance: {now: () => H.t}, document: {getElementById: () => null, hidden: false, addEventListener() {}}, navigator: {userAgent: "", bluetooth: {requestDevice: async () => H.app}},
     window: {}, addEventListener() {}, localStorage: {getItem: () => null, setItem() {}}, PARAMS: new URLSearchParams(), $: () => null, clamp: (x, a, b) => Math.max(a, Math.min(b, x)), fmt: String,
     lireReglage: (k, d) => reglages[k] ?? d, ecrireReglage(k, v) { reglages[k] = v; }, setInterval(f) { H.intervalles.push(f); }, setTimeout() {}, clearTimeout() {},
     EventSource: class { constructor() { H.flux = this; } }, fetch: async url => { H.ordres.push([H.t, Number(String(url).split("/").pop())]); return {status: 204}; },

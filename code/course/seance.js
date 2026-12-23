@@ -25,7 +25,7 @@ function commencer(mode) {
     lance: false, pause: false, capteur: false, capteurVu: false, debutMur: 0, t0: performance.now(), pauseTot: 0, auto: mode === "essai" && PARAMS.get("auto") === "1"});
   BT.braquet = BOITE.depart; BT.v = 0; BT.nRep = 0; BT.figee = false; for (const k in STATS_ORDRES) STATS_ORDRES[k] = 0;   // chaque sortie repart avec le braquet de départ et un journal neuf
   Object.assign(JAMBES, {lignes: [], tLigne: -1, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, accroche: 0, envoye: null, st: null, drapeau: false});
-  M.y = null; CAM.y = null; sonDemarrer(); eveiller(); fermerPanneau(); majAuto(); majBoutons(); fantomeChoisi(); filmDepart();
+  M.y = null; CAM.y = null; sonDemarrer(); eveiller(); fermerPanneau(); majAuto(); majBoutons(); fantomeChoisi(); pelotonDepart(); filmDepart();
   if (mode === "essai") annoncer("ESSAI : TOUCHE L'ÉCRAN");
 }
 const bilanDe = () => ({machine: "velo", debutMur: S.debutMur, t: S.t, pedales: S.pedales, wat: (S.wat || []).map(w => Math.round(w / 60)), dist: S.dist, tours: S.tours.slice(), capteur: !!S.capteurVu, maj: Date.now()});
