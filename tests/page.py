@@ -3,7 +3,7 @@
     python tests/page.py                 toutes les parties, 3 à la fois (~1 min 30)
     python tests/page.py cable duo       seulement celles-là ; --images dossier : garde une capture de chacune
 """
-import json, re, subprocess, sys, time
+import json, os, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -212,6 +212,22 @@ def nuit():
         dire("nuit", **g); assert g["large"] == min(1920, g["ecran"]) and g["taille"] < 4e5 and g["gardes"] == 1 and g["ok"] == 25 and g["restent"] == 20 and g["images"] >= 5 and g["dernier"] and not g["erreurs"]
 
 
+# l'image avec la liste de ce qui se voit d'ici (atelier/visibilite.py), puis avec tout ce qui est dans le champ ; les deux listes faites 1,9 m plus tôt : le pire moment, juste avant qu'elles se refassent
+VISIBLE = """([M, V]) => { const gl = renderer.getContext(), W = __b.W, H = __b.H, vrai = auxYeux, fautes = []; let bouts = 0, somme = [0, 0];
+  const compte = () => BLOCS.liste.reduce((s, q) => s + q.userData.bloc.vus / 3, 0) + BLOCS.cartes.reduce((s, q) => s + q.geometry.drawRange.count / 1.5, 0);
+  M.forEach((m, k) => { DIAG.course.v = V[k % V.length]; __b.pose(m - 1.9, 20); CAM.u = null; __b.pose(m - 1.9, 1); const c = camera.position, bout = auxYeux(c.x, c.y, c.z), avant = camera.clone(); if (bout >= 0) bouts++; __b.pose(m, 1);
+    const [a, b] = [bout, -1].map((q, i) => { auxYeux = () => q; BLOCS.vue = BLOCS.vueCartes = null; majBlocs(avant); somme[i] += compte(); dessiner(); const t = new Uint32Array(W * H); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(t.buffer)); return t; });
+    auxYeux = vrai; BLOCS.vue = BLOCS.vueCartes = null; let n = 0, x = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { n++; x = i; } if (n) fautes.push([m, V[k % V.length], n, x % W, H - Math.floor(x / W)]); });
+  return {endroits: M.length, bouts, triangles: somme.map(s => Math.round(s / M.length)), fautes, erreurs: __erreurs}; }"""
+
+
+def visibilite():
+    """ce que le relief cache n'est pas dessiné, et l'image est la même au point près ; à l'arrêt, au train, à fond"""
+    with ouvrir("leger=1&diag=1&adversaires=0&ambiance=jour") as (p, s):
+        pas_a_pas(p); long, pas = p.evaluate("LONG"), int(os.environ.get("PAS", 45)); o = p.evaluate(VISIBLE, [list(range(int(os.environ.get("DE", 10)), long, pas)), [.5, 6.5, 17]]); dire("visibilite", **o)
+        assert not o["fautes"] and not o["erreurs"] and o["bouts"] == o["endroits"] and o["triangles"][0] < .8 * o["triangles"][1], o
+
+
 def adversaires():
     """les cyclistes tirés au sort : jamais l'un dans l'autre, toujours sur la route, personne n'apparaît sous nos yeux ; de jour, de nuit, et coupés dans les Options"""
     with ouvrir("leger=1&diag=1&adversaires=1&hasard=11&ambiance=nuit") as (p, s):
@@ -224,7 +240,7 @@ def adversaires():
         p.evaluate("PELOTON.voulu=true"); j = p.evaluate(SAUTS); dire("adversaires", **j); assert not j["sauts"] and j["guidon"] < .8, j
 
 
-PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome, ambiances, nuit, adversaires)}
+PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome, ambiances, nuit, visibilite, adversaires)}
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if a in PARTIES]
     if len(noms) == 1:

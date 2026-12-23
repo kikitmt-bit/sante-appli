@@ -10,7 +10,7 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 from PIL import Image
-import emballage, maillage, peinture, relief, trace
+import emballage, maillage, peinture, relief, trace, visibilite
 
 ICI = Path(__file__).resolve().parent; SORTIE = ICI.parent / "niveau"; T0 = time.time(); dire = lambda *a: print(f"{time.time() - T0:5.1f} s ", *a, flush=True)
 HERBE, ACCOTEMENT, GOUDRON, TERRE, BLANC, BERGE, RIVE, EAU, REFLET = (np.array(c, float) for c in ((152, 162, 111), (143, 151, 104), (86, 89, 98), (154, 146, 117), (184, 184, 178), (104, 126, 96), (66, 112, 128), (104, 156, 164), (142, 184, 184)))
@@ -257,6 +257,9 @@ def principal():
     import ouvrages, foret, sommet; compte = {}
     solides = ouvrages.poser(R, paquet, peint); palette = foret.semer(R, paquet, peint, solides, vite); compte.update(peindre_nappe(R, paquet, peint, nappe)); dire(compte, {m["matiere"] + str(m["ordre"]): m["i"]["n"] // 3 for m in paquet.mailles})
     Y = piste(R, peint); g = np.arange(relief.COTE + 1.); X, Z = np.meshgrid(relief.X0 + g, relief.Z0 + g); G = np.round((R.hauteur(X, Z) + 3) / .004); assert G.min() >= 0 and G.max() < 65536
+    route = np.frombuffer((SORTIE / "route.bin").read_bytes(), "<f4").reshape(10, -1)[:4]; K = list(paquet.boites); V, part, nc = visibilite.calculer(nappe[0], nappe[1], route, [paquet.boites[k] for k in K])
+    for k, v in zip(K, V): paquet.mailles[k]["vue"] = paquet.tableau(v.ravel())
+    dire(f"visibles depuis la route : {part:.0%} des carreaux et des feuillages en moyenne ({nc} cases)")
     m = np.load(ICI / "montagnes.npz"); p, c, i = collines(m["position"].reshape(-1, 3), m["teinte"].reshape(-1, 3), np.delete(m["i"].reshape(-1, 3), sommet.PLAQUES, 0)); mont = {"a": {"position": [paquet.tableau(p.ravel()), 3], "teinte": [paquet.tableau(c.ravel()), 3]}, "i": paquet.tableau(i.ravel())}
     with ThreadPoolExecutor(3) as T: J = [T.submit(ecrire_image, "chemins", peint.image()), T.submit(ecrire_image, "feuilles", peint.planche)]; n = paquet.ecrire(SORTIE / "monde.gz", 1 if "--essai" in sys.argv else 9, montagnes=mont, sommet=sommet.panneau(paquet), palette=palette, relief=paquet.tableau(G.astype("<u2").ravel())); [j.result() for j in J]
     dire("monde.gz", n // 1024, "Ko ; tour", len(Y), "m ; empreinte", empreinte(R.chemin[0], R.chemin[1], np.frombuffer((SORTIE / "route.bin").read_bytes(), "<f4").reshape(10, -1)[2]))

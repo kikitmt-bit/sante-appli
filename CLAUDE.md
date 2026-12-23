@@ -42,6 +42,7 @@ numpy, scipy, opencv, Pillow), qui réécrit `niveau/` en entier. Rien ne se ret
 | `foret.py` | `BOSQUETS` : où poussent les arbres, combien, lesquels ; buissons, herbe en plages, ombres |
 | `planche.py` | le dessin des arbres (chêne, hêtre, tilleul, bouleau, sapin) ; les herbes et les buissons viennent de `dessins.png` |
 | `ouvrages.py` | ponts, barrières (sans trait noir), panneaux |
+| `visibilite.py` | ce qui se voit depuis chaque bout de route de 8 m : le reste, caché par une colline, n'est jamais dessiné (`auxYeux` de `blocs.js`) ; hors de la route (menu, film de fin), tout se dessine |
 | `sommet.py` | le sommet du puy de Dôme, une petite image derrière la crête : ce qu'on voit, et ce qui s'allume la nuit |
 | `peinture.py` | la lumière du sol et les ombres |
 | `adversaires.py`, `adversaires.js` | les adversaires : leurs silhouettes (`MODELES`), leurs vélos ; écrit `coureur/adversaires.gz`, à refaire si le cycliste ou son vélo changent |
@@ -106,7 +107,7 @@ Valables pour le petit col et pour tout circuit à venir, tiré au sort compris.
 - **La résistance, les 16 rapports, la vitesse d'après les watts** (`jambes.js`) : validés par Kiki (« sensations très bien »). Rien n'y change sans
   `resistance.cjs` et `tacx.cjs` ; changer alors la date `RESISTANCE`.
 - **Le câble du vélo** : un ordre toutes les 500 ms au plus vite, jamais de pente à 0 % pile en Bluetooth (le vélo l'ignore), ventilateur 1 km/h = 1,5 %, éteint en pause.
-- **La fluidité se mesure avec DEUX cyclistes à l'écran.** L'écran du vélo : 1920 × 1080, 30 images par seconde ; ce qui coûte, ce sont les points peints et les dessins.
+- **La fluidité se mesure avec DEUX cyclistes à l'écran.** L'écran du vélo : 1920 × 1080, 30 images par seconde ; ce qui coûte, ce sont les points peints, les dessins, et les triangles au-delà de 200 000 par image (petits trous : `PLAN.md`, « Le passage de 420 à 565 m »).
 - **Le fond se peint après le reste, du plus proche au plus lointain** (`fondDuCiel` de `ciel.js`, `ORDRE` d'`image.js`) : le décor occupe la profondeur de 0 à 0,99, le ciel et les montagnes de 0,99 à 1. Une matière nouvelle du ciel passe par là, sinon elle disparaît ou se repeint pour rien.
 - **À chaque point, couleurs en `mediump`** ; `highp` seulement pour une place dans une image, une position ou une dérivée fine (la carte graphique du vélo distingue les deux, pas celle du PC : le vérifier sur le vélo).
 - **Ce qui est plus fin qu'un point au loin pétille** : `loin` de `Solides.quads` (`ouvrages.py`) dit la part de clarté qu'une face claire garde passé 80 m. Une glissière est un profil fermé : aucun poteau ne se voit au travers.

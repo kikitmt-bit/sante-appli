@@ -209,4 +209,5 @@ def feuillages(s, paquet):
         q = s.coins[nom]; X, Y, L, H = planche.DESSINS[nom][:4]; m = len(q); off = np.c_[(q[:, 0] - .5) * l * (-1 if miroir else 1), q[:, 1] * a]; P.append(np.tile((x, y, z), (m, 1))); O.append(off); U.append(np.c_[(X + q[:, 0] * L) / planche.L, 1 - (Y + (1 - q[:, 1]) * H) / planche.H]); G.append(np.tile(ton, (m, 1))); B.append(np.full((m, 1), biais)); Q.append(np.tile(pose, (m, 1)))
         I += [v for j in range(1, m - 1) for v in (k, k + j, k + j + 1)]; k += m; deb.append(len(I)); ray.append(np.hypot(*off.T).max())
     A = {n: np.concatenate(v).astype("f4") for n, v in zip(("position", "offset", "uv", "pigment", "bias", "pose"), (P, O, U, G, B, Q))}; f = lambda v: paquet.tableau(np.array(v, "f4"))
+    paquet.boites[len(paquet.mailles)] = np.c_[np.arange(len(ray)), c["x"], c["z"], np.array(ray) + .5, np.array(c["y"]) + ray + .3]
     paquet.mailles.append({"matiere": "feuilles", "ordre": -2, "a": paquet.attributs(A), "i": paquet.tableau(np.array(I, "u2" if k < 65536 else "u4")), "cartes": {"x": f(c["x"]), "y": f(c["y"]), "z": f(c["z"]), "r": f(ray), "deb": paquet.tableau(np.array(deb, "u4"))}})

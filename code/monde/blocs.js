@@ -1,8 +1,9 @@
 /* ============ ce que la caméra voit : un seul ordre de dessin par matière ============
    Chaque gros maillage du décor est rangé par carreaux de 32 m. À chaque image, la carte graphique reçoit la liste des carreaux dans le champ
    (WEBGL_multi_draw ; sans l'extension, les mêmes ordres l'un après l'autre). Les cartes des feuillages, elles, sont rangées de la plus proche à la
-   plus lointaine : ce qui est caché derrière ne se peint pas. Les listes ne se refont que quand la caméra a un peu bougé. */
-const BLOCS = {trou: 900, liste: [], cartes: [], gl: null, multi: null, vue: null, vueCartes: null};
+   plus lointaine : ce qui est caché derrière ne se peint pas. Les listes ne se refont que quand la caméra a un peu bougé.
+   Ce que le relief cache n'y est pas : l'atelier l'a calculé, pour chaque bout de route de 8 m (visibilite.py). */
+const BLOCS = {trou: 900, liste: [], cartes: [], gl: null, multi: null, vue: null, vueCartes: null, bout: -1};   // bout : d'où l'on regarde, -1 = d'ailleurs que de la route
 let BLOC_VU = null;
 function brancherBlocs() {
   const gl = BLOCS.gl = renderer.getContext(), multi = BLOCS.multi = gl.getExtension("WEBGL_multi_draw"), un = gl.drawElements;
@@ -13,8 +14,8 @@ function brancherBlocs() {
     else for (let i = 0; i < b.n; i++) un.call(gl, mode, b.nombres[i], type, b.debuts[i]);
   };
 }
-/* boules : 7 nombres par carreau (centre, rayon, premier coin, nombre de coins, distance au-delà de laquelle on ne le dessine plus) */
-const carreaux = (boules, octets, total) => ({boules, octets, combien: boules.length / 7, nombres: new Int32Array(boules.length / 7), debuts: new Int32Array(boules.length / 7), n: 0, vus: 0, pret: false,
+/* boules : 7 nombres par carreau (centre, rayon, premier coin, nombre de coins, distance au-delà de laquelle on ne le dessine plus) ; vue : par carreau, un bit par bout de route */
+const carreaux = (boules, octets, total, vue) => ({boules, octets, vue, combien: boules.length / 7, nombres: new Int32Array(boules.length / 7), debuts: new Int32Array(boules.length / 7), n: 0, vus: 0, pret: false,
   tout: {n: 1, vus: total, nombres: new Int32Array([total]), debuts: new Int32Array(1)}});
 function voirBloc(r) {   // juste avant le dessin du bloc ; dans une image à part (l'envoi au chargement) : tout
   const b = this.userData.bloc, v = r.getRenderTarget() === null && b.pret ? b : b.tout; BLOC_VU = v;
@@ -28,10 +29,18 @@ function dansLeChamp(x, y, z, r) { for (let j = 0; j < 24; j += 4) if (_plans[j]
 function aBouge(R, cam, m, demi) { if (!R) return true; const e = cam.matrixWorld.elements, q = cam.quaternion, dx = e[12] - R.x, dy = e[13] - R.y, dz = e[14] - R.z;
   return !(dx * dx + dy * dy + dz * dz < m * m && Math.abs(q.x * R.qx + q.y * R.qy + q.z * R.qz + q.w * R.qw) > demi && Math.abs(cam.projectionMatrix.elements[0] / R.f - 1) < .03); }
 const noterVue = cam => { const e = cam.matrixWorld.elements, q = cam.quaternion; return {x: e[12], y: e[13], z: e[14], qx: q.x, qy: q.y, qz: q.z, qw: q.w, f: cam.projectionMatrix.elements[0]}; };
+/* le bout de route d'où la caméra regarde ; -1 quand elle n'est pas derrière le cycliste (le menu, le film de fin) : alors tout ce qui est dans le champ se dessine.
+   Les limites (3 m autour de sa place, 3,8 m de haut) sont plus serrées que celles de l'atelier : elle peut encore bouger avant la prochaine liste */
+const BOUT = 8, LIGNES_VUE = Math.ceil(Math.ceil(LONG / BOUT) / 8);
+function auxYeux(x, y, z) {
+  const s = S.s - 4.4 - 3.1 * (CAM.u || 0), a = at(s), h = y - a.y; if (Math.hypot(x - a.x, z - a.z) > 3 || h < 1 || h > 3.8) return -1;
+  return Math.floor((((s % LONG) + LONG) % LONG) / BOUT);
+}
+const decouvert = (vue, i, bout) => bout < 0 || (vue[i * LIGNES_VUE + (bout >> 3)] >> (bout & 7) & 1) === 1;
 /* les carreaux dans le champ, avec la marge de ce que la caméra peut bouger. Deux carreaux vus séparés par un petit carreau caché : un seul ordre */
 function listerBloc(b, x, y, z) {
   const P = b.boules, D = b.debuts, N = b.nombres, o = b.octets; let n = 0, fin = -1e9, vus = 0;
-  for (let i = 0; i < P.length; i += 7) { const d = Math.hypot(P[i] - x, P[i + 1] - y, P[i + 2] - z);
+  for (let i = 0, c = 0; i < P.length; i += 7, c++) { if (!decouvert(b.vue, c, BLOCS.bout)) continue; const d = Math.hypot(P[i] - x, P[i + 1] - y, P[i + 2] - z);
     if (d - P[i + 3] > P[i + 6] + 2.1 || !dansLeChamp(P[i], P[i + 1], P[i + 2], P[i + 3] + 2.1 + .075 * d)) continue;
     const a = P[i + 4], q = P[i + 5];
     if (a - fin <= BLOCS.trou) { vus += a + q - fin; N[n - 1] = a + q - D[n - 1] / o; } else { D[n] = a * o; N[n++] = q; vus += q; }
@@ -41,14 +50,14 @@ function listerBloc(b, x, y, z) {
 /* C : une carte par feuillage : sa place (x, y, z), son rayon, et où commencent ses coins dans « source » */
 function rangerCartes(M, x, y, z) {
   const C = M.userData.cartes, K = C.cles; let n = 0;
-  for (let i = 0; i < C.n; i++) { const d = Math.hypot(C.x[i] - x, C.y[i] - y, C.z[i] - z); if (dansLeChamp(C.x[i], C.y[i], C.z[i], C.r[i] + 3.2 + d * .14)) K[n++] = Math.floor(d * 32) * 65536 + i; }
+  for (let i = 0; i < C.n; i++) { if (!decouvert(C.vue, i, BLOCS.bout)) continue; const d = Math.hypot(C.x[i] - x, C.y[i] - y, C.z[i] - z); if (dansLeChamp(C.x[i], C.y[i], C.z[i], C.r[i] + 3.2 + d * .14)) K[n++] = Math.floor(d * 32) * 65536 + i; }
   const V = K.subarray(0, n).sort(), I = M.geometry.index, D = I.array; let q = 0;
   for (let j = 0; j < n; j++) { const i = V[j] % 65536; for (let a = C.deb[i], b = C.deb[i + 1]; a < b; a++) D[q++] = C.source[a]; }
   M.geometry.setDrawRange(0, q); I.updateRange = {offset: 0, count: q}; I.needsUpdate = true;
 }
 function majBlocs(cam) {   // jamais les deux à la même image, sauf quand la caméra a sauté ailleurs (le départ, le film de fin)
   const e = cam.matrixWorld.elements, x = e[12], y = e[13], z = e[14], sol = aBouge(BLOCS.vue, cam, 2, .99966), arbres = aBouge(BLOCS.vueCartes, cam, 2.4, .99939);   // 3° ; 4°
-  if (!sol && !arbres) return; plansDe(cam);
+  if (!sol && !arbres) return; plansDe(cam); BLOCS.bout = auxYeux(x, y, z);
   if (sol) { BLOCS.vue = noterVue(cam); for (const M of BLOCS.liste) listerBloc(M.userData.bloc, x, y, z); }
   if (arbres && (!sol || aBouge(BLOCS.vueCartes, cam, 3, .99878))) { BLOCS.vueCartes = noterVue(cam); for (const M of BLOCS.cartes) rangerCartes(M, x, y, z); }   // 5,7°
 }

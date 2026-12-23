@@ -1,13 +1,14 @@
 """Range le décor pour le jeu : les maillages par carreaux de 32 m, les arêtes et les bords lissés, puis niveau/monde.gz."""
 import gzip, json, struct
 import numpy as np
+import visibilite
 
 NOMS = {"float32": "Float32Array", "int8": "Int8Array", "int16": "Int16Array", "uint8": "Uint8Array", "uint16": "Uint16Array", "uint32": "Uint32Array"}
 octets = lambda v: np.clip(np.round(v), 0, 255).astype("u1")
 
 
 class Paquet:
-    def __init__(s): s.blob, s.mailles, s.panneaux = bytearray(), [], []
+    def __init__(s): s.blob, s.mailles, s.panneaux, s.boites = bytearray(), [], [], {}   # boites : par maillage, la place qu'occupe chaque carreau ou feuillage, pour visibilite.py
 
     def tableau(s, a):
         a = np.ascontiguousarray(a); s.blob.extend(b"\0" * (-len(s.blob) % 8)); o = len(s.blob); s.blob.extend(a.tobytes()); return {"@": NOMS[a.dtype.name], "n": int(a.size), "o": o}
@@ -24,6 +25,8 @@ class Paquet:
         o = np.argsort(r, kind="stable"); I, r = I[o], r[o]; _, r = np.unique(r, return_inverse=True); v, I = np.unique((r[:, None] * len(P) + I).ravel(), return_inverse=True); q, v = v // len(P), v % len(P); A = {k: a[v] for k, a in A.items()}; P = A["position"]
         B = []
         for k in range(r.max() + 1): p = P[q == k]; m = (p.min(0) + p.max(0)) / 2; t = np.nonzero(r == k)[0]; B.append([*m, np.sqrt(((p - m) ** 2).sum(1).max()), t[0] * 3, len(t) * 3, portee])
+        Q, J = P, I.reshape(-1, 3); Q, J, r = (np.r_[P, A["aB"]], np.r_[J, J + len(P)], np.r_[r, r]) if "aB" in A else (Q, J, r)   # une arête lissée : ses deux bouts
+        s.boites[len(s.mailles)] = visibilite.cases(Q, J, r, 1.6 if matiere == "touffes" else .3);   # une touffe pousse au-dessus de son pied
         s.mailles.append({"matiere": matiere, "ordre": ordre, "a": s.attributs(A), "i": s.tableau(I.astype("u2" if len(P) < 65536 else "u4")), "carreaux": s.tableau(np.array(B, "f4").ravel()), **plus}); return len(I) // 3, len(P)
 
     def panneau(s, P, uv, I, image, loin=True):
