@@ -48,8 +48,9 @@ function grainVitesse() { SOL.force.value.set(.48, .75).multiplyScalar(clamp(1.3
 /* ---- les arbres : des cartes tournées vers la caméra (le feuillage, trois tons choisis dans PALETTE) et des troncs ---- */
 const FEUILLES = {page: {value: null}, uPal: {value: []}};
 const feuilles_vs = `${LUMIERE} varying float vLoin; varying vec3 cA, cB, cC; varying vec2 vU; uniform vec3 uPal[27]; attribute vec3 pigment, pose; attribute float bias; attribute vec2 offset;
-  void main() { vU = uv; vec4 q = modelViewMatrix * vec4(position, 1.); vLoin = -q.z; int g = int(pose.z + .5) * 3;
-    vec3 w = position + vec3(0., offset.y, 0.); cA = fini(pigment * uPal[g], vLoin, w); cB = fini(pigment * uPal[g + 1], vLoin, w); cC = fini(pigment * uPal[g + 2], vLoin, w);
+  void main() { vU = uv; vec4 q = modelViewMatrix * vec4(position, 1.); vLoin = -q.z; int g = int(pose.z + .5) * 3; vec3 t = pigment;
+    @NEIGE t = mix(vec3(dot(t, vec3(.3, .59, .11))), t, .3); NEIGE@
+    vec3 w = position + vec3(0., offset.y, 0.); cA = fini(t * uPal[g], vLoin, w); cB = fini(t * uPal[g + 1], vLoin, w); cC = fini(t * uPal[g + 2], vLoin, w);
     q.x += offset.x; q.xyz += modelViewMatrix[1].xyz * (offset.y + offset.x * dot(pose.xy, vec2(modelViewMatrix[0][0], modelViewMatrix[2][0])));
     gl_Position = projectionMatrix * q; gl_Position.z = gl_Position.w * projectionMatrix[2].z * (-1.) + projectionMatrix[3].z * gl_Position.w / max(.1, gl_Position.w - bias); }`;
 const feuilles_fs = lisse => `precision highp float; varying float vLoin; varying vec3 cA, cB, cC; uniform sampler2D page; varying vec2 vU;
