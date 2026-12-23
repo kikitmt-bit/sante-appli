@@ -76,6 +76,9 @@ Valables pour le petit col et pour tout circuit à venir, tiré au sort compris.
   `resistance.cjs` et `tacx.cjs` ; changer alors la date `RESISTANCE`.
 - **Le câble du vélo** : un ordre toutes les 500 ms au plus vite, jamais de pente à 0 % pile en Bluetooth (le vélo l'ignore), ventilateur 1 km/h = 1,5 %, éteint en pause.
 - **La fluidité se mesure avec DEUX cyclistes à l'écran.** L'écran du vélo : 1920 × 1080, 30 images par seconde ; ce qui coûte, ce sont les points peints et les dessins.
+- **Le fond se peint après le reste, du plus proche au plus lointain** (`fondDuCiel` de `ciel.js`, `ORDRE` d'`image.js`) : le décor occupe la profondeur de 0 à 0,99, le ciel et les montagnes de 0,99 à 1. Une matière nouvelle du ciel passe par là, sinon elle disparaît ou se repeint pour rien.
+- **À chaque point, couleurs en `mediump`** ; `highp` seulement pour une place dans une image, une position ou une dérivée fine (la carte graphique du vélo distingue les deux, pas celle du PC : le vérifier sur le vélo).
+- **Ce qui est plus fin qu'un point au loin pétille** : `loin` de `Solides.quads` (`ouvrages.py`) dit la part de clarté qu'une face claire garde passé 80 m. Une glissière est un profil fermé : aucun poteau ne se voit au travers.
 - Ses goûts : net, sobre, rien qui clignote, pas de décoration inutile, jamais d'objet grossier, bruitages sans musique ; une pente douce se dit par un dégradé,
   jamais par une tache ; ombres d'arbres douces ; pas d'ombre dessinée du cycliste. Montrer chaque changement d'image par une page avant / après à trait déplaçable,
   et un croquis avant un nouvel écran. **Mettre en ligne seulement avec son accord.**

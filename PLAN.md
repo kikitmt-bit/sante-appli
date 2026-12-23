@@ -31,6 +31,17 @@ un pont au-dessus de la route de la vallée ; **la petite boucle** autour d'un g
 Le décor est entièrement refabriqué par `atelier/` (avant : relu depuis l'ancienne version). Plus riche et plus léger : 135 000 triangles par image en moyenne au lieu de 169 000, 30 dessins au lieu de 33.
 **Pas encore mesuré sur l'écran du vélo.**
 
+## La finition du petit col (matin du 23/12, demande de Kiki : « un travail de finition ») : fait, commits locaux, PAS en ligne
+Page montrée : « Bulle B : la finition du petit col ». Même tracé, même clé `17ycpbk`.
+- **Décor** : la trace de terre sur le goudron en face des deux carrefours (le fondu « entrée de chemin » ne vaut plus que près d'un chemin) ; bord de route lissé partout ; six touffes sorties de la route ; glissières : profil fermé
+  (les poteaux dépassaient au travers), bouts qui descendent sur 4,8 m, dessus qui pâlit de 40 à 80 m (il pétillait).
+- **Écrans** : « Top chrono » effacé par la pause ; film de fin : « Ta pointe de vitesse » (et non « Ton plus gros effort »), tête et roues dans l'image de côté. Images du menu refaites.
+- **Fluidité** : les montagnes, l'éclat et le ciel se peignent du plus proche au plus lointain : 111 % de l'écran au lieu de 130 ; couleurs sur 16 bits à chaque point. Image identique (six endroits, cinq ambiances). **Sur le PC, aucun gain
+  mesurable** (3,03 contre 3,09 ms par image : du bruit). **À mesurer sur le vélo** : `outils/velo/tour.py`, l'ancienne et la nouvelle, avec l'accord de Kiki.
+- Pesé puis laissé : ne pas dessiner au loin les branches plus fines qu'un demi-point (4 % des triangles seulement). La glissière du col finit dans une courbe très douce : conforme à la règle.
+- Contrôles : tour entier regardé dans les cinq ambiances (tous les 75 m), menu, options, vestiaire, départ, ligne, fin, film ; les huit essais de `tests/page.py` et les essais Node bons.
+- Vu et laissé : une petite branche noire qui sort d'un feuillage au mètre 1613.
+
 ## L'heure et la saison (nuit du 22 au 23/12, demande de Kiki : « les 4 moments, la version neige », et un bouton au menu)
 Mode d'emploi : CLAUDE.md, « L'heure et la saison ». La fin d'après-midi est restée la même, au point près (comparée à la version en ligne sur six endroits), et reste le choix par défaut.
 - **Au menu** : cinq petites vues du même pont et une horloge, à gauche de « Rouler » ; la grande image change tout de suite, le monde en quelques secondes sans recharger la page. Toutes les images du menu sont refaites (l'ancienne datait d'avant le pont de pierre).
