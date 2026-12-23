@@ -132,7 +132,7 @@ def peindre_nappe(R, paquet, peint, nappe):
     for q, coul in M: u, v = np.linalg.solve(np.array([q[1] - q[0], q[3] - q[0]]).T, (c - q[0]).T); k = (u > 0) & (u < 1) & (v > 0) & (v < 1); blanc |= k; teinte[k] = coul
     n = np.cross(S[T[:, 1]] - S[T[:, 0]], S[T[:, 2]] - S[T[:, 0]])[:, 1]; T = np.where((n > 0)[:, None], T[:, ::-1], T)   # tricoté à l'envers : la crête lissée ne peint que l'autre versant
     # une couleur par coin : à l'entrée d'un chemin, le goudron passe à la terre en fondu ; au milieu d'un chemin, un peu d'herbe entre les deux traces
-    q = relief.lisse(*FONDU, gd)[:, None]
+    q = relief.lisse(*FONDU, gd)[:, None]; C0 = [l for l in R.lignes if l.sorte == "terre"]; d = np.min([trace.cKDTree(l.P[:, :2]).query(P)[0] - l.demi for l in C0], 0); q[d > 5] = np.minimum(q[d > 5], relief.lisse(*FONDU, 0))   # ce fondu n'existe que devant un chemin : ailleurs, jamais de terre sur le goudron
     for p in R.ponts: d = np.hypot(*(P - p["P"][int(p["i"]), :2]).T); q[gd < .3] *= relief.lisse(18, 38, d)[gd < .3, None]   # en approchant d'un pont, le goudron prend peu à peu la teinte de son tablier
     g = (.62 * milieu_herbeux(R, P, gd))[:, None]; C = (GOUDRON * (1 - q) + (TERRE * (1 - g) + HERBE * .93 * g) * q)[T]; n = relief.lisse(0, .75, -R.eau(P[:, 0], P[:, 1]))[:, None]; C[eau] = (RIVE * (1 - n) + EAU * n)[T[eau]]; C[blanc] = teinte[blanc][:, None]; dur = lambda t, c: ({"position": S[t.ravel()], "aSoleil": emballage.octets(np.c_[c.reshape(-1, 3), np.full(len(t) * 3, 85)])}, np.arange(len(t) * 3))
     def souder(A, I): q = np.c_[np.round(A["position"] * 1000), A["aSoleil"]].astype(np.int64); _, u, v = np.unique(q, axis=0, return_index=True, return_inverse=True); return {k: a[u] for k, a in A.items()}, v.ravel()[I]
@@ -143,7 +143,7 @@ def peindre_nappe(R, paquet, peint, nappe):
     pris = trace.cKDTree(np.c_[R.chemin[0], R.chemin[1]]); I, J, U, Q = [], [], [], []
     for masque in (route & ~blanc, blanc):
         t = T[masque & D]; col = C[masque & D]; a = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); o = np.concatenate([t[:, 2], t[:, 0], t[:, 1]]); s = np.sort(a, 1); _, u, m = np.unique(s[:, 0] * len(P) + s[:, 1], return_index=True, return_counts=True); u = u[m == 1]; a, o, cc = a[u], o[u], np.concatenate([col[:, [0, 1]], col[:, [1, 2]], col[:, [2, 0]]])[u]
-        if masque is not blanc: g = np.abs(f[a]).max(1) < .02; a, o, cc = a[g], o[g], cc[g]
+        if masque is not blanc: g = np.abs(f[a]).max(1) < .08; a, o, cc = a[g], o[g], cc[g]
         g = pris.query(P[a].mean(1))[0] < 142
         for q in R.ponts:   # pas de trait en travers de la route, là où le tablier la continue
             for i, j in ((q["a"], q["a"] - 3), (q["b"], q["b"] + 3)): v = P[a].mean(1) - q["P"][i, :2]; w = (q["P"][j] - q["P"][i])[:2]; w = w / np.hypot(*w); g &= (v @ w > .4) | (v @ w < -1.6) | (np.abs(v @ [-w[1], w[0]]) > q["demi"] + .3)

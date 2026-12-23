@@ -196,9 +196,9 @@ def semer(R, paquet, peint, S, vite):
         for _ in range(16000):   # les petites touffes devant la roue
             x, z = cote(h.integers(n), h.choice((-1, 1)) * (1.4 + 24 * h.random() ** 1.6))
             if s.dedans(x, z) and h.random() < .07 + .3 * lisse(.3, .8, bruit(x + 31, z + 12)) and s.bord(x, z) > .3: T.append((x, s.sol(x, z) - .02, z, *(np.array([1, .63]) * h.uniform(.28, 1.2)), h.choice((0, 1, 6, 7), p=(.42, .45, .06, .07))))
-        T = np.array(T); k = len(T); r4 = lambda v: np.repeat(v, 4, 0); paquet.maille("touffes", 0, {"position": r4(T[:, :3]), "aC": np.c_[np.tile([[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]], (k, 1)), r4(T[:, 5:])], "aS": r4(T[:, 3:5])}, np.arange(k)[:, None, None] * 4 + np.array([[0, 1, 2], [0, 2, 3]]), portee=62)
+        T = np.array(T); T = T[[s.bord(x, z) > .45 * l for x, _, z, l in T[:, :4]]]; k = len(T); r4 = lambda v: np.repeat(v, 4, 0); paquet.maille("touffes", 0, {"position": r4(T[:, :3]), "aC": np.c_[np.tile([[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]], (k, 1)), r4(T[:, 5:])], "aS": r4(T[:, 3:5])}, np.arange(k)[:, None, None] * 4 + np.array([[0, 1, 2], [0, 2, 3]]), portee=62)
         niveau.dire(len(s.buissons), "buissons,", len(s.cartes["x"]), "cartes,", k, "touffes"); feuillages(s, paquet)
-    T0, C0 = S.tableaux(); T, C = (np.concatenate(v) for v in zip((T0, C0), s.marques.tableaux())); q = np.c_[np.round(T.reshape(-1, 3) * 500), np.round(C.reshape(-1, 3) * 255)].astype(np.int64); _, u, v = np.unique(q, axis=0, return_index=True, return_inverse=True); paquet.maille("troncs", -1, {"position": T.reshape(-1, 3)[u], "pigment": C.reshape(-1, 3)[u]}, v.ravel())
+    T0, C0 = S.tableaux(); T, C = (np.concatenate(v) for v in zip((T0, C0), s.marques.tableaux())); C = emballage.octets(np.c_[C.reshape(-1, 3), np.repeat(np.r_[S.fondus(), s.marques.fondus()], 3)] * 255); q = np.c_[np.round(T.reshape(-1, 3) * 500), C].astype(np.int64); _, u, v = np.unique(q, axis=0, return_index=True, return_inverse=True); paquet.maille("troncs", -1, {"position": T.reshape(-1, 3)[u], "pigment": C[u]}, v.ravel())
     paquet.maille("lisseAretes", 21, *emballage.aretes(T0, C0.mean(1), lambda x, z: R.arbre.query(np.c_[x, z])[0] < 40), portee=80); peint.planche = planche.image(PLANCHE); return np.round(planche.PALETTE, 6).tolist()
 
 

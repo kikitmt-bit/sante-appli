@@ -62,7 +62,7 @@ const feuilles_fs = lisse => `precision highp float; varying float vLoin; varyin
 const MATIERES = {
   sol: matiereSol({}), loin: matiereSol({peint: false}),
   feuilles: matiere({side: deux, uniforms: FEUILLES, vertexShader: feuilles_vs, fragmentShader: feuilles_fs(false)}),
-  troncs: matiere({side: deux, vertexShader: `${LUMIERE} attribute vec3 pigment; varying vec3 vC; @NEIGE varying vec3 vP, vB; NEIGE@ void main() { vec4 q = viewMatrix * vec4(position, 1.); vC = fini(pigment, -q.z, position); @NEIGE vP = position - cameraPosition; vB = fini(POUDRE, -q.z, position); NEIGE@ gl_Position = projectionMatrix * q; }`,
+  troncs: matiere({side: deux, vertexShader: `${LUMIERE} attribute vec4 pigment; varying vec3 vC; @NEIGE varying vec3 vP, vB; NEIGE@ void main() { vec4 q = viewMatrix * vec4(position, 1.); vC = fini(pigment.rgb * mix(1., pigment.a, clamp(-q.z * .025 - 1., 0., 1.)), -q.z, position); @NEIGE vP = position - cameraPosition; vB = fini(POUDRE, -q.z, position); NEIGE@ gl_Position = projectionMatrix * q; }`,
     fragmentShader: `precision highp float; varying vec3 vC; @NEIGE varying vec3 vP, vB; NEIGE@ void main() { vec3 c = vC;
       @NEIGE vec3 n = cross(dFdx(vP), dFdy(vP)); c = mix(c, vB, step(.72 * length(n), -n.y * sign(dot(n, vP)))); NEIGE@   // la neige tient sur ce qui est à plat : les parapets, le dessus des barrières, les grosses branches
       gl_FragColor = vec4(c, 1.); }`}),

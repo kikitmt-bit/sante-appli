@@ -30,7 +30,7 @@ function commencer(mode) {
 }
 const bilanDe = () => ({machine: "velo", debutMur: S.debutMur, t: S.t, pedales: S.pedales, wat: (S.wat || []).map(w => Math.round(w / 60)), dist: S.dist, tours: S.tours.slice(), capteur: !!S.capteurVu, maj: Date.now()});
 setInterval(() => { if (S.mode === "vraie" && S.lance && !S.pause) ecrireLS(ENCOURS, bilanDe()); }, 10000);   // un onglet fermé, une coupure : le menu propose de la récupérer
-function mettrePause() { S.pause = true; S.pauseDebut = performance.now(); majBoutons(); }
+function mettrePause() { S.pause = true; $("annonce").classList.remove("vu"); S.pauseDebut = performance.now(); majBoutons(); }
 function reprendre() { S.suiviPedales = false; S.pauseTot += performance.now() - S.pauseDebut; S.pause = false; fermerPanneau(); majBoutons(); }
 $("bFin").addEventListener("pointerdown", e => { e.stopPropagation();
   if (FILM.actif) return; const b = bilanDe(); mettrePause();

@@ -1,6 +1,6 @@
 /* ============ le film de fin : 20 à 30 s de ta sortie rejouées dans le décor ============
    Pendant la sortie, le jeu garde en mémoire ton trajet (toutes les 0,2 s : le temps, le mètre du tour, la distance) et tes tours. À « Fin »,
-   3 à 5 moments sont choisis (record, meilleur tour, plus gros effort, paysages) et rejoués d'environ 5 s chacun, la caméra changeant de
+   3 à 5 moments sont choisis (record, meilleur tour, pointe de vitesse, paysages) et rejoués d'environ 5 s chacun, la caméra changeant de
    place à chaque fois ; puis tes chiffres. Rien n'est enregistré ni envoyé. « Passer » à tout moment.
    Pour le regarder sans rouler : __filmEssai(minutes). */
 const FILM = {t: [], s: [], d: [], ev: [], prochain: 0, actif: false, plans: [], k: 0, tau: 0, phase: null, ensuite: null, avant: null, el: null};
@@ -30,9 +30,9 @@ function filmChoisir() {
     ajoute({tc: e.t, av: 3.2, ap: 1.8, plan: "face", cle: "tour" + e.n, score: e.record ? 100 : best ? 55 : 15, titre: "TOUR " + e.n + " · " + chrono(e.tl), sous: e.record ? "RECORD !" : best && F.ev.length > 1 ? "Ton meilleur tour de la séance" : ""}); }
   let avant = lieuEn(F.s[0]);   // les nouveaux paysages
   for (let i = 1; i < n; i++) { const ti = lieuEn(F.s[i]); if (ti && ti !== avant) ajoute({tc: F.t[i] + 4, av: 2.5, ap: 2.5, plan: "cote", cle: "p" + ti, score: 10, titre: ti.toUpperCase(), sous: ""}); avant = ti; }
-  const fen = Math.round(4 / FILM_PAS), moy = (F.d[n - 1] - F.d[0]) / Math.max(1, t1 - t0); let mx = 0, im = -1;   // ton plus gros effort : les 4 secondes les plus rapides, si elles dépassent nettement ta moyenne
+  const fen = Math.round(4 / FILM_PAS), moy = (F.d[n - 1] - F.d[0]) / Math.max(1, t1 - t0); let mx = 0, im = -1;   // ta pointe de vitesse : les 4 secondes les plus rapides, si elles dépassent nettement ta moyenne
   for (let i = fen; i < n; i++) { const v = (F.d[i] - F.d[i - fen]) / Math.max(.1, F.t[i] - F.t[i - fen]); if (v > mx) { mx = v; im = i; } }
-  if (im > 0 && moy > .3 && mx > moy * 1.12) ajoute({tc: F.t[im] - 1, av: 3, ap: 2, plan: "cote", cle: "sprint", score: 40, titre: "TON PLUS GROS EFFORT", sous: (mx * 3.6).toFixed(1).replace(".", ",") + " km/h"});
+  if (im > 0 && moy > .3 && mx > moy * 1.12) ajoute({tc: F.t[im] - 1, av: 3, ap: 2, plan: "cote", cle: "sprint", score: 40, titre: "TA POINTE DE VITESSE", sous: (mx * 3.6).toFixed(1).replace(".", ",") + " km/h"});
   C.sort((a, b) => b.score - a.score);   // les meilleurs, assez loin les uns des autres, jamais deux fois le même endroit
   const pris = [], cles = new Set();
   for (const c of C) { if (pris.length >= 5) break; if (cles.has(c.cle) || pris.some(p => c.ta < p.tb + .5 && c.tb > p.ta - .5)) continue; pris.push(c); cles.add(c.cle); }

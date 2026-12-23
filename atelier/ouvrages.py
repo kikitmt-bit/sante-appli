@@ -12,17 +12,18 @@ def eclairer(c, n):
 
 class Solides:
     """des triangles et leurs couleurs, un coin à la fois"""
-    def __init__(s): s.T, s.C = [], []
-    def quads(s, a, b, c, d, couleur, ombre=None):
-        """des faces (a, b, c, d dans l'ordre, tableaux n × 3) ; ombre : un facteur par coin (n × 4)"""
+    def __init__(s): s.T, s.C, s.F = [], [], []
+    def quads(s, a, b, c, d, couleur, ombre=None, loin=1.):
+        """des faces (a, b, c, d dans l'ordre, tableaux n × 3) ; ombre : un facteur par coin (n × 4) ; loin : ce qui reste de sa clarté passé 80 m (plus fin qu'un point, il pétillerait)"""
         a, b, c, d = (np.asarray(v, float).reshape(-1, 3) for v in (a, b, c, d)); n = np.cross(b - a, d - a) + np.cross(d - c, b - c); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); K = eclairer(couleur, n); o = np.ones((len(a), 4)) if ombre is None else np.broadcast_to(ombre, (len(a), 4))
-        for i, j, k in ((0, 1, 2), (0, 2, 3)): q = (a, b, c, d); s.T.append(np.stack([q[i], q[j], q[k]], 1)); s.C.append(np.stack([K * o[:, m:m + 1] for m in (i, j, k)], 1))
+        for i, j, k in ((0, 1, 2), (0, 2, 3)): q = (a, b, c, d); s.T.append(np.stack([q[i], q[j], q[k]], 1)); s.C.append(np.stack([K * o[:, m:m + 1] for m in (i, j, k)], 1)); s.F.append(np.full(len(a), loin))
     def boite(s, p, u, v, h, couleur):
         """un pilier : pied p, demi-côtés u et v (à plat), hauteur h"""
         p, u, v, H = (np.asarray(w, float) for w in (p, u, v, (0, h, 0))); q = [p + u + v, p - u + v, p - u - v, p + u - v]
         for i in range(4): s.quads(q[i], q[(i + 1) % 4], q[(i + 1) % 4] + H, q[i] + H, couleur) if np.cross(u, v)[1] > 0 else s.quads(q[(i + 1) % 4], q[i], q[i] + H, q[(i + 1) % 4] + H, couleur)
         s.quads(q[0] + H, q[1] + H, q[2] + H, q[3] + H, couleur) if np.cross(q[1] - q[0], q[3] - q[0])[1] > 0 else s.quads(q[3] + H, q[2] + H, q[1] + H, q[0] + H, couleur)
     def tableaux(s): return np.concatenate(s.T), np.concatenate(s.C)
+    def fondus(s): return np.concatenate(s.F)
 
 
 def repere(P, u):
@@ -118,14 +119,16 @@ def securite(R):
 
 
 ENTRE, BORD, VIDE = 8., .7, 2.2   # entre deux bornes ; du bord de la route à une borne ou une glissière ; à partir de combien de mètres de chute on met une glissière
+PLONGE = 4.8   # à ses deux bouts, une glissière descend dans le sol sur cette longueur, en pente douce, comme les vraies
 def glissiere(S, R, l, cote, a, b):
     """trois bandes de métal, sans trait noir ; à ses deux bouts elle s'enfonce dans le sol, tout droit"""
-    ZINC = [((206, 211, 205), .73, .64), ((146, 159, 163), .64, .56), ((190, 198, 194), .56, .47)]; w = np.r_[a, a + 1.3, np.linspace(a + 2.6, b - 2.6, int((b - a - 5.2) / 1.7) + 1), b - 1.3, b]; p, r = repere(l.P, w); x = p[:, :2] + r * cote * (l.demi + BORD); bas = R.hauteur(*x.T); y = np.maximum(bas, p[:, 2] - .25); y = np.convolve(np.r_[y[0], y, y[-1]], [.25, .5, .25], "valid")
-    y[[0, -1]] -= .82; y[[1, -2]] -= .36; r = np.c_[r[:, 0], 0 * w, r[:, 1]] * cote; A = np.c_[x[:, 0], y, x[:, 1]]
-    for (col, h1, h0), (e, f) in zip(ZINC, ((.0, -.05), (-.05, -.05), (-.05, .0))):   # e, f : le creux, vers la route
-        P1, P0 = A + r * e + [0, h1, 0], A + r * f + [0, h0, 0]; F = (P0[:-1], P0[1:], P1[1:], P1[:-1]); G = (P0[1:], P0[:-1], P1[:-1], P1[1:]); m = np.cross(F[1] - F[0], F[3] - F[0]); S.quads(*(F if (m * -r[:-1]).sum() > 0 else G), col)
-    H, B = A + [0, .73, 0], A + [0, .47, 0]; D = r * .05; S.quads(H[:-1], H[1:], (H + D)[1:], (H + D)[:-1], (214, 217, 208)); S.quads((B + D)[:-1], (B + D)[1:], (H + D)[1:], (H + D)[:-1], (150, 160, 164))
-    for h in range(2, len(w) - 2, 2): S.boite(A[h] + r[h] * .1 + [0, bas[h] - y[h] - .4, 0], r[h] * .05, np.cross(r[h], [0, 1, 0]) * .05, y[h] - bas[h] + 1.08, (128, 140, 146))
+    ZINC = [((206, 211, 205), .73, .64), ((146, 159, 163), .64, .56), ((190, 198, 194), .56, .47)]; t = np.arange(0, PLONGE, .8); w = np.r_[a + t, np.linspace(a + PLONGE, b - PLONGE, int((b - a - 2 * PLONGE) / 1.7) + 1), b - t[::-1]]; p, r = repere(l.P, w); x = p[:, :2] + r * cote * (l.demi + BORD); bas = R.hauteur(*x.T); y = np.maximum(bas, p[:, 2] - .25); y = np.convolve(np.r_[y[0], y, y[-1]], [.25, .5, .25], "valid")
+    y -= .85 * np.clip(1 - np.minimum(w - a, b - w) / PLONGE, 0, 1) ** 1.6; r = np.c_[r[:, 0], 0 * w, r[:, 1]] * cote; A = np.c_[x[:, 0], y, x[:, 1]]
+    def face(a, b, vers, col, loin=1.): F = (a[:-1], a[1:], b[1:], b[:-1]); m = np.cross(F[1] - F[0], F[3] - F[0]); S.quads(*(F if (m * vers[:-1]).sum() > 0 else (F[1], F[0], F[3], F[2])), col, loin=loin)
+    # un profil fermé : chaque arête a exactement deux faces, donc son bord est lissé (emballage.aretes) ; avant, le dessus faisait des points blancs au loin
+    for (col, h1, h0), (e, f) in zip(ZINC, ((.0, -.05), (-.05, -.05), (-.05, .0))): face(A + r * e + [0, h1, 0], A + r * f + [0, h0, 0], -r, col)   # e, f : le creux, vers la route
+    H, B = A + [0, .73, 0], A + [0, .47, 0]; D = r * .05; haut = r * 0 + [0, 1, 0]; face(H, H + D, haut, (214, 217, 208), .68); face(B, B + D, -haut, (128, 140, 146)); face(B + D, H + D, r, (150, 160, 164))
+    for h in range(len(t), len(w) - len(t), 2): S.boite(A[h] + r[h] * .1 + [0, bas[h] - y[h] - .4, 0], r[h] * .05, np.cross(r[h], [0, 1, 0]) * .05, y[h] - bas[h] + .98, (128, 140, 146))   # plus bas que la lisse : on ne voit jamais leur tête
 
 
 def borne(S, x, y, z, bande):
@@ -133,7 +136,7 @@ def borne(S, x, y, z, bande):
     a = np.linspace(0, 2 * np.pi, 11); n = np.stack([np.cos(a), 0 * a, np.sin(a)], 1); BLANC, r = (240, 238, 228), .1; prof = [(-.35, r, 0, BLANC), (.7, r, 0, BLANC), (.7, r, 0, bande), (.88, r, 0, bande), (.88, r, 0, BLANC), (.98, r, .35, BLANC), (1.12, .042, .9, BLANC), (1.15, 0, 3., BLANC)]
     P = [np.array([x, y + h, z]) + n * q for h, q, _, _ in prof]; K = [eclairer(c, (n + [0, k, 0]) / np.hypot(1, k)) for _, _, k, c in prof]
     for i in (0, 2, 4, 5, 6):
-        for coins in (((0, 0), (1, 1), (0, 1)), ((0, 0), (1, 0), (1, 1))): v = lambda M: np.stack([M[i + p][q:len(a) - 1 + q] for p, q in coins], 1); S.T.append(v(P)); S.C.append(v(K))
+        for coins in (((0, 0), (1, 1), (0, 1)), ((0, 0), (1, 0), (1, 1))): v = lambda M: np.stack([M[i + p][q:len(a) - 1 + q] for p, q in coins], 1); S.T.append(v(P)); S.C.append(v(K)); S.F.append(np.ones(len(a) - 1))
 
 
 def controle(R, rails, bornes):
