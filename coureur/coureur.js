@@ -208,6 +208,7 @@ window.Coureur = (function () {
         const qp = qv.clone().multiply(b.parent.getWorldQuaternion(Q()));
         this.tourne[n] = { repos: b.quaternion.clone(), axe: new THREE.Vector3(1, 0, 0).applyQuaternion(qp.invert()) };
       }
+      if (this.vo.moulin) this.tourne.moulin = { repos: this.vo.moulin.quaternion.clone(), axe: new THREE.Vector3(0, 0, 1) };
       // les mesures du coureur, au repos
       this.coureur.updateMatrixWorld(true); for (const [n] of this.reposC) n.__p = n.__r = false;
       const o = this.os;
@@ -274,7 +275,7 @@ window.Coureur = (function () {
       // (lot 2c) la prise : en bas du cintre en descente rapide et à grande vitesse, en haut dans les côtes assis, sur les cocottes sinon (et
       // avant un virage serré, où il faut les freins : jamais en haut) ; elle ne change qu'après 1,2 s de la même envie (pas de va-et-vient)
       const frein = Math.max(0, Math.min(1, ((o.virageProche || 0) - .12) / .15));
-      let veut = sprint ? "bas" : arret || danse ? "cocottes" : (libre && vitesse > 9) || vitesse > 13.5 || (pente < -.03 && vitesse > 9) ? "bas" : pente > .045 ? "haut" : "cocottes";
+      let veut = sprint ? this.velo.userData.sprint || "bas" : arret || danse ? "cocottes" : (libre && vitesse > 9) || vitesse > 13.5 || (pente < -.03 && vitesse > 9) ? "bas" : pente > .045 ? "haut" : "cocottes";
       if (frein > .3 && veut === "haut") veut = "cocottes";
       if (GV && GV.mains) veut = GV.mains;
       if(o.routeBulle){
@@ -306,6 +307,7 @@ window.Coureur = (function () {
       } else { this.cad = lisser(this.cad, o.cadence == null ? (danse ? 68 : 88) : o.cadence, dt, .45); this.angle += this.cad / 60 * 2 * Math.PI * dt; }   // (lot 2d) la cadence du vélo arrive par à-coups (une fois par seconde) : les jambes changent de rythme en douceur
       this.roule = (this.roule || 0) + vitesse * dt;   // en mètres : chaque roue tourne selon sa taille
       for (const [n, k] of this.tours) this._tourner(n, this.roule * k); this._tourner("pedalier", this.angle);
+      if (this.vo.moulin) { this.tourVent = (this.tourVent || 0) + Math.min(9, vitesse * .9) * dt; this._tourner("moulin", -this.tourVent); }   // le moulin à vent : jamais plus d'un tour et demi par seconde
       /* (lot 2c) la cheville travaille : talon bas pendant la poussée (vers 100° après le point haut), pointe basse en remontant (vers 280°),
          un peu plus pointe basse en danseuse, à peu près à plat en roue libre ; la pédale suit la semelle */
       const pointe = th => (.30 - .2 * Math.cos(th - Math.PI - 1.75)) * (1 - s.libre) + .12 * s.libre + .1 * s.danse;

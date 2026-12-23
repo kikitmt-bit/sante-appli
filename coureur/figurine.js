@@ -115,6 +115,11 @@ window.Figurine = (function () {
     if (lisse && !deux) g.userData.normales = Array.from(g.attributes.normal.array);
     return g;
   }
+  // ce qui est enfermé dans une pièce qui bouge avec elle ne se voit jamais : un triangle dont les trois coins sont « dedans » n'est pas fait
+  const trier = (g, dedans) => { g = g.index ? g.toNonIndexed() : g; const P = g.attributes.position, D = Array.from({ length: P.count }, (_, i) => dedans(V().fromBufferAttribute(P, i))), garde = D.map((_, i) => i).filter(i => { const t = i - i % 3; return !(D[t] && D[t + 1] && D[t + 2]); });
+    const r = new THREE.BufferGeometry(); for (const n in g.attributes) { const a = g.attributes[n], k = a.itemSize; r.setAttribute(n, new THREE.Float32BufferAttribute(garde.flatMap(i => Array.from(a.array.slice(i * k, i * k + k))), k)); } r.userData.coupe = garde.map(i => D[i] ? 1 : 0); return r; };   // ses bords coupés portent « coupe » : pas de couture
+  // dans le tube A-B : son rayon au départ, ce qu'il prend d'ici t1 (la part de la longueur regardée)
+  const dansTube = (p, A, B, r, dr, t1) => { const d = B.clone().sub(A), t = p.clone().sub(A).dot(d) / d.lengthSq(); return t > .01 && t < t1 && p.distanceTo(A.clone().addScaledVector(d, t)) < r + dr * t / t1; };
   // une forme lisse (sphère, ellipsoïde) : ses normales sont gardées telles quelles (sinon l'atelier la refait à facettes)
   const garderLisse = g => { if (g.index) g = g.toNonIndexed(); g.userData.normales = Array.from(g.attributes.normal.array); return g; };
 
@@ -166,11 +171,11 @@ window.Figurine = (function () {
   }
   /* (lot 2d) la figurine allégée, pour le loin (au-delà de ~30 m) : les sommets proches (même os, même couleur, même case de 3,6 cm) n'en font qu'un, à leur
      position moyenne ; les triangles qui s'écrasent disparaissent. Faite une fois à l'habillage, pour n'importe quelle tenue. uni : sans regarder les couleurs, pour
-     le trait d'encre, qui n'en a pas (matieres.js) : ce qui est peint sur le corps s'y fond. */
-  function alleger(g, cell, uni) {
+     le trait d'encre, qui n'en a pas (matieres.js) : ce qui est peint sur le corps s'y fond. long(os) : la hauteur d'une case pour cet os (le tronc et les jambes, presque droits, en demandent peu). */
+  function alleger(g, cell, uni, long) {
     const P = g.attributes.position, SI = g.attributes.skinIndex, C = g.attributes.color, n = P.count, cles = new Map(), rep = new Int32Array(n), som = [];
     const q = i => C && !uni ? Math.round(C.getX(i) * 12) * 169 + Math.round(C.getY(i) * 12) * 13 + Math.round(C.getZ(i) * 12) : 0;   // une couleur ne bave jamais sur sa voisine
-    for (let i = 0; i < n; i++) { const k = SI.getX(i) + ":" + q(i) + ":" + Math.floor(P.getX(i) / cell) + ":" + Math.floor(P.getY(i) / cell) + ":" + Math.floor(P.getZ(i) / cell);
+    for (let i = 0; i < n; i++) { const k = SI.getX(i) + ":" + q(i) + ":" + Math.floor(P.getX(i) / cell) + ":" + Math.floor(P.getY(i) / (long && long(SI.getX(i)) || cell)) + ":" + Math.floor(P.getZ(i) / cell);
       let j = cles.get(k); if (j === undefined) { j = som.length; cles.set(k, j); som.push([i, 0, 0, 0, 0]); }
       const s = som[j]; s[1] += P.getX(i); s[2] += P.getY(i); s[3] += P.getZ(i); s[4]++; rep[i] = j; }
     const m = som.length, out = new THREE.BufferGeometry();
@@ -318,15 +323,15 @@ window.Figurine = (function () {
     const haut = f.haut, [c1, c2] = f.couleurs, bas = f.bas, [b1, b2] = f.bas_couleurs;
 
     /* le torse : une seule surface du cou au bassin ; chaque rangée suit l'os du dos à sa hauteur (il plie sans trou) */
-    A.mettre(nappe(TO, Object.assign({ haut: Gb.TORSE.haut, bas: Gb.TORSE.bas, nv: 28, eps: 0, col: peintureTorse(f), lisse: true }, TOUR)), null, null, meta("torse", "torse", { appui: "libre" }));
+    A.mettre(nappe(TO, Object.assign({ haut: Gb.TORSE.haut, bas: Gb.TORSE.bas, nv: 28, eps: 0, col: peintureTorse(f), lisse: true, cache: (u, y) => bas === "short" && y > .85 && y < .99 || f.motif === "echarpe" && Math.abs(y - ECHARPE(u)) < LECH - .003 }, TOUR)), null, null, meta("torse", "torse", { appui: "libre" }));
     const tour = (y0, y1, eps, col, nom, o = {}) => A.mettre(nappe(TO, Object.assign({ haut: y0, bas: y1, nv: 1, eps, col }, TOUR, o)), null, null, meta(nom, "torse"));
     {
       const peint = peintureTorse(f), liser = c2 !== c1 ? c2 : f.couleurs[2];
       // la bande élastique du bas : épaisse en bas, elle rejoint le maillot en haut (aucune marche sur le dessus)
       A.mettre(nappe(TO, Object.assign({}, TOUR, { haut: u => OURLET(u) + HOURLET, bas: OURLET, nv: 3, col: (u, y, i, j) => peint(u, OURLET(u) + .02, i, j),
         eps: (u, y) => { const d = y - OURLET(u); return d < .026 ? .0065 - .0035 * d / .026 : .003 - .0025 * (d - .026) / .004; }, bords: { haut: false, bas: true }, lisse: true })), null, null, meta("ourlet", "torse"));
-      if (f.motif === "echarpe") A.mettre(nappe(TO, Object.assign({}, TOUR, { nu: 36, haut: u => ECHARPE(u) + LECH, bas: u => ECHARPE(u) - LECH, nv: 8, eps: .0035,
-        col: (u, y) => Math.abs(y - ECHARPE(u)) > LECH - .015 ? f.couleurs[2] : c2, lisse: true })), null, null, meta("echarpe", "torse"));
+      if (f.motif === "echarpe") for (const [a, b, nv, col, bords] of [[LECH, LECH - .0145, 1, f.couleurs[2], { bas: false }], [LECH - .0145, .0145 - LECH, 3, c2, false], [.0145 - LECH, -LECH, 1, f.couleurs[2], { haut: false }]])   // un galon, la bande, un galon
+        A.mettre(nappe(TO, Object.assign({}, TOUR, { nu: 36, haut: u => ECHARPE(u) + a, bas: u => ECHARPE(u) + b, nv, eps: .0035, col, bords, lisse: true })), null, null, meta("echarpe", "torse"));
       // 14F. Le panorama suit les poids du dos, même en danseuse. Aucune texture ajoutée.
       if(f.motif==="puys"){
         const c3=f.couleurs[2];
@@ -387,10 +392,11 @@ window.Figurine = (function () {
       const ra = .054 * bras, rb = (profil ? .042 : .046)*bras, rc = (profil ? .041 : .044)*bras, rd = profil ? .031 : .036, am = .008;
       // l'épaule (23/12) : un deltoïde allongé dans l'axe du bras, qui coiffe le haut de la manche, et le trapèze, du cou à l'épaule, d'un seul tenant (avant, la manche était une boule posée à côté du dos)
       {
-        const bosse = (a, dir, x, y, z, os) => { const g = new THREE.SphereGeometry(1, 12, 8).scale(x, y, z); g.applyMatrix4(new THREE.Matrix4().compose(a, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir), V(1, 1, 1))); A.mettre(garderLisse(g), colM, os + c); };
+        const bosse = (a, dir, x, y, z, os, dedans) => { let g = new THREE.SphereGeometry(1, 12, 8).scale(x, y, z); g.applyMatrix4(new THREE.Matrix4().compose(a, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir), V(1, 1, 1))); g = trier(g, p => dedans ? Gb.distTorse(p) < -.016 : dansTube(p, ep, co, ra + am - .004, (rb - ra) * manche, manche));   // au fond du torse ou dans la manche, rien ne se voit
+          A.mettre(garderLisse(g), colM, os + c); };
         const dA = co.clone().sub(ep).normalize(), cou = V(s * .085, 1.468, -.004), bout = ep.clone().add(V(-s * .002, -.006, 0)), dT = bout.clone().sub(cou), long = dT.length();
         bosse(ep.clone().addScaledVector(dA, .034).add(V(-s * .010, -.002, 0)), dA, .060 * bras, .092, .058 * bras, "upperarm_");
-        bosse(cou.clone().lerp(bout, .5), dT.normalize(), .062, long * .86, .066, "clavicle_");
+        bosse(cou.clone().lerp(bout, .5), dT.normalize(), .062, long * .86, .066, "clavicle_", true);
       }
       const anneauxB = [];
       if (manche >= 1) anneauxB.push([0, ra + am, ra + am, colM], [1, rb + am, rb + am, colM]);
@@ -437,7 +443,7 @@ window.Figurine = (function () {
         anneauxC[2] = [.4,rr(.4)*1.02,rr(.4)*1.11,bandeC,.004];
         anneauxC.splice(-1,0,[.84,.061*jambe,.065*jambe,peau,.003]);
       }
-      A.mettre(fuseau(hi, ge, F, anneauxC,10,[false,true],false,!!profil), null, "thigh_" + c); A.mettre(en(boule(.073, 1), hi.x, hi.y, hi.z), anneauxC[0][3], "thigh_" + c);
+      A.mettre(fuseau(hi, ge, F, anneauxC,10,[false,true],false,!!profil), null, "thigh_" + c); A.mettre(trier(en(boule(.073, 1), hi.x, hi.y, hi.z), p => dansTube(p, hi, ge, anneauxC[0][1] - .004, (anneauxC[1][1] - anneauxC[0][1]) / anneauxC[1][0] * .1, .1)), anneauxC[0][3], "thigh_" + c);
       // (lot 2c) la rotule : une bosse douce devant le genou (elle suit la cuisse : devant l'articulation quand le genou plie)
       if (bas !== "pantalon") A.mettre(garderLisse(new THREE.SphereGeometry(1, 7, 5).scale(.028, .032, .018).translate(ge.x, ge.y + .012, ge.z + .05)), anneauxC[anneauxC.length - 1][3], "thigh_" + c);
       const sock = f.chaussettes, colS = f.chaussettes_couleur, ts = sock === "hautes" ? .45 : sock === "basses" ? .78 : 2, mol = t => t < .3 ? rg + (rm - rg) * (t / .3) : rm - (rm - rcv) * ((t - .3) / .7);

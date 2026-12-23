@@ -16,11 +16,12 @@ PESER = """async () => {
   const B = equipementPuys(false), copie = o => JSON.parse(JSON.stringify(o));
   const peser = async (corps, velo) => { const e = await Coureur.equipage({velo: VeloPop.fabriquer(velo)}); Figurine.habiller(e, corps); eclairerCoureur(e); let n = 0;
     e.groupe.traverse(o => { if (o.isMesh && o.visible && o !== e.figurineLoin && !(o.parent === e.figurineLoin)) { const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.name === "trait" ? 2 : 1); } }); jeterCoureur(e); return n; };
+  // une seule pièce par emplacement, la dernière gagne : rangées par poids, c'est toujours la plus lourde de chaque emplacement
   const R = [], lourd = {corps: copie(B.corps), velo: copie(B.velo)};
   for (const [sorte, P] of [["corps", Figurine.PIECES], ["velo", VeloPop.PIECES]]) for (const k in P) { if (!P[k].choix) continue; const L = [];
     for (const c in P[k].choix) { const t = {corps: copie(B.corps), velo: copie(B.velo)}; t[sorte][k] = P[k].plusieurs ? [c] : c; L.push([c, await peser(t.corps, t.velo)]); }
     if (P[k].plusieurs) { const t = {corps: copie(B.corps), velo: copie(B.velo)}; t[sorte][k] = []; L.push(["rien", await peser(t.corps, t.velo)]); }
-    L.sort((a, b) => a[1] - b[1]); R.push([sorte, k, L]); lourd[sorte][k] = P[k].plusieurs ? Object.keys(P[k].choix) : L[L.length - 1][0]; }
+    L.sort((a, b) => a[1] - b[1]); R.push([sorte, k, L]); lourd[sorte][k] = P[k].plusieurs ? L.map(x => x[0]).filter(c => c !== "rien") : L[L.length - 1][0]; }
   return {base: await peser(B.corps, B.velo), pieces: R, lourd: await peser(lourd.corps, lourd.velo), tenue: lourd, erreurs: __erreurs}; }"""
 
 if __name__ == "__main__":

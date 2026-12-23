@@ -117,7 +117,7 @@ function tracer(groupe) {
   const L = []; groupe.traverse(o => { if (o.isMesh && o.geometry && !o.userData.trait && cerne(o)) L.push(o); });
   for (const o of L) {
     if (!o.isSkinnedMesh) { const g = o.geometry.userData.contour || o.geometry; lisserNormales(g); accrocher(o, "trait", g, une("trait-piece", () => matiereTrait("piece"))); continue; }
-    const g = Figurine.alleger(o.geometry, .036, true), deux = deuxPoids(g.attributes.skinWeight); for (const n in g.attributes) if (!/^(position|skin)/.test(n)) g.deleteAttribute(n); lisserNormales(g);
+    const droit = o.skeleton.bones.map(b => /^(spine|pelvis|calf)/.test(b.name) ? .056 : 0), g = Figurine.alleger(o.geometry, .036, true, i => droit[i]), deux = deuxPoids(g.attributes.skinWeight); for (const n in g.attributes) if (!/^(position|skin)/.test(n)) g.deleteAttribute(n); lisserNormales(g);
     accrocher(o, "trait", g, une("trait" + deux, () => matiereTrait("corps", deux))); accrocher(o, "lisere", g, une("lisere" + deux, () => matiereTrait("corps", deux, true)), ORDRE.lisse + 3);
   }
 }

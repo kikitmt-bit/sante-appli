@@ -130,7 +130,7 @@ const CADRES_VELO = (function () {
         o.tube([S(.29), S(.318)], .0235, NOIR, { n: 10, trait: 0 }); o.tige(.315, .0135, CHROME);
         boitier(o, .04); pattes(o);
         paires(s => { const A = [...AR, s * EC.axeAr], x = EC.axeAr + .008; o.nom("bases"); o.hauban(A, [...BB, s * .026], .0125, C1); o.nom("haubans"); o.hauban(A, [...S(.255), s * .017], .0115, C1);
-          o.nom("extra repose-pieds"); o.tube([o.P(...AR, s * x), o.P(...AR, s * (x + .012)), o.P(...AR, s * (x + .012)), o.P(...AR, s * (x + .092))], [.012, .012, .0195, .0195], [[.13, NOIR], [.4, CHROME], [.52, C2], [1, CHROME]], { n: 10 }); });
+          if (o.porte) return; o.nom("extra repose-pieds"); o.tube([o.P(...AR, s * x), o.P(...AR, s * (x + .012)), o.P(...AR, s * (x + .012)), o.P(...AR, s * (x + .092))], [.012, .012, .0195, .0195], [[.13, NOIR], [.4, CHROME], [.52, C2], [1, CHROME]], { n: 10 }); });
         o.nom("cadre"); } },
 
     /* le chopper : tubes jumeaux qui coulent de la direction jusqu'à la roue, levier de vitesses à boule, et un grand arceau chromé derrière la selle (de dos : on le reconnaît à cent mètres) */
@@ -145,10 +145,10 @@ const CADRES_VELO = (function () {
         o.nom("extra levier"); o.tube([[.055, .605], [.07, .7]], .005, CHROME, { n: 5, trait: 6 }); o.L.push([o.bouleG(o.P(.072, .71), .016, 1, 1, 1, 1), NOIR, "fort"]); o.nom("cadre");
         boitier(o, .036); pattes(o);
         paires(s => { o.nom("bases"); o.hauban([...AR, s * EC.axeAr], [...BB, s * .025], .0115, C1); });
-        // l'arceau : il part de l'axe, monte derrière le dos et se referme en arrondi ; son petit dossier et sa pastille
-        o.nom("extra arceau"); const x = EC.axeAr + .013, h = 1.13, u1 = AR[0] - .1, pts = [o.P(...AR, x), o.P(u1 + .02, .8, x), o.P(u1, h - .06, x), o.P(u1 - .004, h - .012, x * .72), o.P(u1 - .005, h, 0)], tout = o.courbe([...pts, ...pts.slice(0, -1).reverse().map(q => q.clone().multiply(o.V3(-1, 1, 1)))], 19);
+        // l'arceau : il part de l'axe, monte derrière le dos et se referme en arrondi ; son petit dossier et sa pastille. Une charge prend sa place
+        if (!o.charge) { o.nom("extra arceau"); const x = EC.axeAr + .013, h = 1.13, u1 = AR[0] - .1, pts = [o.P(...AR, x), o.P(u1 + .02, .8, x), o.P(u1, h - .06, x), o.P(u1 - .004, h - .012, x * .72), o.P(u1 - .005, h, 0)], tout = o.courbe([...pts, ...pts.slice(0, -1).reverse().map(q => q.clone().multiply(o.V3(-1, 1, 1)))], 19);
         o.tube(tout, .0078, CHROME, { n: 6, trait: 6 }); o.L.push([o.boiteG(o.P(u1 + .006, h - .085), 2 * x - .02, .1, .026), o.c.selle, "fort"]); o.tube([o.P(u1 + .035, .72, -x), o.P(u1 + .035, .72, x)], .0065, CHROME, { n: 6, trait: 0 });
-        o.tube([o.P(u1 + .03, .72), o.P(u1 + .008, .72)], .024, "#D8283C", { n: 8, trait: 0 }); o.nom("cadre"); } },
+        o.tube([o.P(u1 + .03, .72), o.P(u1 + .008, .72)], .024, "#D8283C", { n: 8, trait: 0 }); o.nom("cadre"); } } },
 
     /* le bambou : des cannes blondes à nœuds, liées aux coins par de la fibre à la couleur du cadre (de dos : deux cannes claires, leurs anneaux) */
     bambou: { nom: "Bambou", rSelle: .02, bidon: o => [o.T(o.bas), o.BB, .024, [0, 1, -.3], .55, .25],
