@@ -125,6 +125,11 @@ body:is(.au-menu,.film) #planche, body.film>.hud { display:none }
 .mb-fantome[aria-checked=false] i { background:#6d7d86 }
 .mb-fantome[aria-checked=false] i::before { right:43px }
 .mb-fantome[aria-checked=false] img { opacity:.3 }
+.mb-heures { left:66px;top:592px;display:flex;gap:10px }
+#menu .mb-heures button { flex:none;width:116px;height:124px;padding:0;border:4px solid var(--encre);background:var(--clair);display:flex;flex-direction:column;overflow:hidden }
+#menu .mb-heures :is(i,svg) { display:block;width:100%;height:80px;background-size:500% 100%;border-bottom:4px solid var(--encre) }
+#menu .mb-heures span { flex:1;display:grid;place-items:center;font-size:21px;font-weight:700;line-height:1;white-space:nowrap }
+#menu .mb-heures [aria-checked=true] { background:var(--jaune);box-shadow:0 0 0 4px var(--jaune) }
 .mb-avis { left:760px;top:130px;width:500px;background:var(--papier);border:5px solid var(--encre);padding:14px 20px 16px;display:grid;gap:10px }
 .mb-avis div { display:flex;gap:12px }
 #mGo { left:836px;top:586px;width:352px;height:136px;padding:0 }

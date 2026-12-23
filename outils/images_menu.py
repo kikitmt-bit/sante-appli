@@ -1,0 +1,34 @@
+"""Refait les images du menu : la vraie route, sans cycliste, dans chaque ambiance.   python outils/images_menu.py   (~40 s)
+
+    menu/velo-col-<ambiance>.webp (1840 x 640)   la grande case de l'accueil et du salon
+    menu/velo-col-p.webp (480 x 270)             la vignette des sorties
+    menu/heures.webp                             les petites vues du choix de l'heure, côte à côte (232 x 168 chacune)
+À refaire quand la route, le relief ou une ambiance change."""
+import base64, sys, zlib
+from pathlib import Path
+import numpy as np
+from PIL import Image
+from essai import ICI, ouvrir, pas_a_pas
+
+# mètre, écart à droite, hauteur ; mètre visé, écart, hauteur ; champ : le pont de pierre, la rivière, la vallée, le soleil ou la lune au-dessus
+VUE = [34, 13, 5, 66, -14, 3, 46]; PHARE = 47; ORDRE = ["brume", "jour", "soir", "nuit", "neige"]; W, H, K = 1840, 640, 2
+PRENDRE = """async ([[m, c, h, m2, c2, h2, f], phare, W, H]) => { window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 1);
+  const lieu = (m, c, h) => { const a = at(m), x = a.x + Math.cos(a.h) * c, z = a.z + Math.sin(a.h) * c; return [x, hauteur(x, z) + h, z]; };
+  window.requestAnimationFrame = () => 1; __b.pose(phare); COUREUR.g.visible = false; scene.traverse(o => { if (/tache|feux|fantome/.test(o.name)) o.visible = false; });
+  IMAGE.demi.value.set(W / 2, H / 2); IMAGE.taille.value.set(W, H); renderer.setSize(W, H, false);
+  camera.position.set(...lieu(m, c, h)); camera.up.set(0, 1, 0); camera.lookAt(...lieu(m2, c2, h2)); camera.fov = f; camera.aspect = W / H; camera.updateProjectionMatrix(); dessiner();
+  const gl = renderer.getContext(), A = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, A);
+  const z = new Uint8Array(await new Response(new Blob([A]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer()); let o = ""; for (let i = 0; i < z.length; i += 32768) o += String.fromCharCode(...z.subarray(i, i + 32768)); return btoa(o); }"""
+
+
+def une(nom):
+    with ouvrir("leger=0&diag=1&veille=0&vent=0&cable=0&h=1080&ambiance=" + nom, dossier=ICI / "dist") as (p, _):
+        pas_a_pas(p); a = np.frombuffer(zlib.decompress(base64.b64decode(p.evaluate(PRENDRE, [VUE, PHARE, W * K, H * K]))), np.uint8).reshape(H * K, W * K, 4)[::-1, :, :3]; assert not p.evaluate("__erreurs.length")
+    return Image.fromarray(a).resize((W, H), Image.LANCZOS)
+
+
+if __name__ == "__main__":
+    M = ICI / "menu"; I = {n: une(n) for n in ORDRE}; bande = Image.new("RGB", (232 * len(ORDRE), 168))
+    for k, (n, im) in enumerate(I.items()):
+        im.save(M / f"velo-col-{n}.webp", quality=88, method=6); bande.paste(im.crop((760, 20, 760 + 580, 20 + 420)).resize((232, 168), Image.LANCZOS), (232 * k, 0)); print(n, (M / f"velo-col-{n}.webp").stat().st_size // 1024, "Ko")
+    bande.save(M / "heures.webp", quality=88, method=6); I["jour"].crop((500, 0, 1638, 640)).resize((480, 270), Image.LANCZOS).save(M / "velo-col-p.webp", quality=86, method=6)

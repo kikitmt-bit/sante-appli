@@ -6,7 +6,7 @@ function signalerImage() {   // l'image affichée, en petit (640 px de large) : 
 }
 function signaler() {
   const id = isoLocal(Date.now()).slice(0, 19).replace(/[-:]/g, "").replace("T", "-"), a = at(S.s);
-  const o = {id, niveau: COL.id, nom: COL.nom, s: Math.round(S.s * 10) / 10, metre: idx(S.s), piece: lieuEn(S.s), x: +a.x.toFixed(1), z: +a.z.toFixed(1), machine: "velo", jeu: "Bulle B", ecran: innerWidth + "x" + innerHeight, image: signalerImage()};
+  const o = {id, niveau: COL.id, nom: COL.nom, s: Math.round(S.s * 10) / 10, metre: idx(S.s), piece: lieuEn(S.s), x: +a.x.toFixed(1), z: +a.z.toFixed(1), machine: "velo", jeu: "Bulle B", ambiance: AMBIANCE.cle, ecran: innerWidth + "x" + innerHeight, image: signalerImage()};
   const liste = lireReglage(SIGNAL.cle, []), l = (Array.isArray(liste) ? liste : []).concat(o).slice(-SIGNAL.max);
   JAMBES.drapeau = true;   // le même instant est marqué dans le rapport du vélo
   const ok = ecrireReglage(SIGNAL.cle, l) || ecrireReglage(SIGNAL.cle, l.map(q => Object.assign({}, q, {image: null})));   // plus de place sur l'appareil : l'endroit seul, sans les images

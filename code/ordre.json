@@ -1,4 +1,4 @@
-["monde/outils", "monde/route", "monde/image", "monde/matieres", "monde/ciel", "monde/blocs",
+["monde/outils", "monde/route", "monde/image", "monde/soleil", "monde/ambiances", "monde/matieres", "monde/ciel", "monde/blocs", "monde/phare",
  "cycliste/matieres", "cycliste/velo", "cycliste/camera", "cycliste/figurine", "cycliste/second",
  "course/records", "course/son", "course/jeu",
  "appareils/montre", "appareils/bluetooth", "appareils/tacx", "appareils/jambes", "appareils/journal", "appareils/faux_velo", "appareils/cable",

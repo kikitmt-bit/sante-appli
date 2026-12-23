@@ -84,7 +84,7 @@ function poserCoureur(dt, S, e) {
   const pente = PISTE.PENTE[idx(S.s)] || 0, v = e.v;
   // le virage qui arrive (8 à 20 m devant) : s'il demande de pencher bien plus, les doigts vont aux freins
   let proche = 0; if (e.roule && v > 6) for (const d of [8, 14, 20]) proche = Math.max(proche, Math.atan(v * v * Math.abs(PISTE.COURB[idx(S.s + d)] || 0) / 9.8) * 1.5);
-  const ombre = entre(PISTE.OMBRE, S.s); BAIN.value.set(1.035 - .35 * ombre, 1.005 - .255 * ombre, .959 - .063 * ombre);   // il passe dans l'ombre des arbres
+  const ombre = entre(PISTE.OMBRE, S.s); baigner(ombre);
   const J = coureurSuitTes(dt, S, e, v, pente);
   // L'anticipation influe seulement sur la pose, jamais sur le freinage ou le câble.
   let regardCourbe=0;
@@ -100,7 +100,7 @@ function poserCoureur(dt, S, e) {
   E.poser(dt, COUREUR.pose = {cadence: e.roule && !e.libre ? rpm : 0, vitesse: e.roule ? Math.max(.5, e.v) : 0, pente, routeBulle: true, regardCourbe, danse: J.danse, effort: J.effort, sprint: J.sprint,
     braquet: J.braquet, nBraquets: J.n, fete: J.fete, salut: J.salut, regard: J.regard,
     virage: e.roule ? -VELO.incl : 0, virageProche: proche - Math.abs(VELO.incl) * .5, choc: 0, cahots: .08});
-  g.updateMatrixWorld(true); COUREUR.aJour = true; tacheCoureur(g);
+  g.updateMatrixWorld(true); COUREUR.aJour = true; tacheCoureur(g); eclairerRoute(g);
 }
 /* ce que le coureur sait de TOI : la vitesse engagée (avec le vrai vélo : la tienne ; sans : celle d'un cycliste qui garde ~85 tr/min),
    l'effort (avec les watts : comparés à ton effort habituel, JAMBES.pref ; sans : la pente et les relances), la danseuse (avec les watts : quand tu
@@ -141,7 +141,7 @@ function coureurSuitTes(dt, S, e, v, pente) {
 const TACHE_C = {m: null};
 function tacheCoureur(g, support = TACHE_C) {
   if (!support.m) {
-    const mat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, extensions: {derivatives: true},
+    const mat = matiere({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
       vertexShader: "varying vec2 vU; void main() { vU = position.xz * 2.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
       fragmentShader: LUMIERE + "varying vec2 vU; void main() { float d = length(vU), a = 1. - clamp((d - .82) / max(fwidth(d), 1e-3), 0., 1.); if (a < .01) discard; gl_FragColor = vec4(etalonner(vec3(.08, .1, .16)), a * .38 * (1. - .35 * smoothstep(.2, .82, d))); }"});
     support.m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat); support.m.frustumCulled = false; support.m.name = "tache-coureur"; scene.add(support.m);

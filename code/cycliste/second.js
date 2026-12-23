@@ -26,5 +26,5 @@ function roulerSecond(C, r, dt) {
   const det = loin > 30 ? 2 : loin > 12 ? 1 : 0; if (det !== C.detail) C.e.detail(C.detail = det);
   if (r.geste) { C.e.salutCote = M.d > C.lat ? "r" : "l"; C.e.jouer(r.geste); }
   C.e.poser(dt, {cadence: r.libre ? 0 : r.cadence, vitesse: v, pente, effort: r.effort, danse: r.danse, sprint: r.sprint, virage: -C.incl, braquet: clamp(Math.round(v * 1.1), 1, 15), nBraquets: 15});
-  g.updateMatrixWorld(true); tacheCoureur(g, C.tache);
+  g.updateMatrixWorld(true); tacheCoureur(g, C.tache); feuSecond(g);
 }

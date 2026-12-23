@@ -28,6 +28,17 @@ function profilBulle(l, h) {   // l'altitude le long du tour, son sommet et son 
     <path d="M${x} ${z}v-28" stroke="${ENCRE}" stroke-width="4"/><path d="M${x} ${z - 28}l24 7-24 8z" fill="#c43d28" stroke="${ENCRE}" stroke-width="3" stroke-linejoin="round"/></svg>`;
 }
 
+/* ---- l'heure : cinq petites vues du même pont, et la vraie heure. La grande image suit tout de suite ; le monde, lui, se rhabille en quelques secondes ---- */
+const HEURES = [["brume", "Brume"], ["jour", "Après-midi"], ["soir", "Couchant"], ["nuit", "Nuit"], ["neige", "Neige"], ["dehors", "Vraie heure"]];
+const imageBulle = () => MB.dossier + "velo-col-" + AMBIANCE.cle + ".webp";
+const heuresBulle = () => `<div class="mb-heures" id="mbHeures" role="radiogroup" aria-label="L'heure et la saison">${HEURES.map(([k, nom], i) => `<button data-heure="${k}" role="radio" aria-label="${k === "dehors" ? "La vraie heure" : AMBIANCES[k].nom}" aria-checked="${AMBIANCE.choix === k}">${k === "dehors"
+  ? `<svg viewBox="0 0 116 84" aria-hidden="true"><path d="M0 0h116L0 84z" fill="#8cc9dc"/><path d="M116 0v84H0z" fill="#1f3564"/><circle cx="58" cy="42" r="27" fill="#fffaf0" stroke="${ENCRE}" stroke-width="5"/><path d="M58 25v17l11 8" fill="none" stroke="${ENCRE}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+  : `<i style="background-image:url(${MB.dossier}heures.webp);background-position:${i * 25}% 0"></i>`}<span>${nom}</span></button>`).join("")}</div>`;
+function choisirHeure(k) {
+  changerAmbiance(k); document.querySelectorAll("#mbHeures button").forEach(b => b.setAttribute("aria-checked", b.dataset.heure === k));
+  const f = imageBulle(), im = new Image(); im.onload = () => { if (f === imageBulle() && $("mbCol")) $("mbCol").setAttribute("href", f); }; im.src = f;
+}
+
 /* ---- l'accueil ---- */
 const CASES_BULLE = {
   col: [[40, 104], [1880, 104], [1880, 744], [40, 744]], rouler: [[842, 592], [1182, 592], [1164, 716], [842, 716]], duo: [[1578, 644], [1880, 644], [1880, 744], [1564, 744]],
@@ -36,7 +47,7 @@ function accueilBulle(reprise, attend) {
   const Q = CASES_BULLE, min = Math.max(1, Math.round(COL.m / 7.5 / 60)), duo = AMI.ouverte, la = AMI.attend;   // 7,5 m/s : ton allure habituelle
   const texteDuo = la ? (la.nom || "Ton ami") + (la.roule ? " roule !" : " t'attend !") : "Rouler à deux";
   return `<svg class="mb-fond" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
-      ${caseBulle("col", Q.col, dansCase(MB.dossier + "velo-col.webp", Q.col))}${duo ? caseBulle("duo", Q.duo, "", 6, la ? "#ffd43f" : "#fffaf0") : ""}
+      ${caseBulle("col", Q.col, dansCase(imageBulle(), Q.col).replace("<image", `<image id="mbCol"`))}${duo ? caseBulle("duo", Q.duo, "", 6, la ? "#ffd43f" : "#fffaf0") : ""}
       ${caseBulle("coureur", Q.coureur, `<polygon points="1340,985 1890,940 1890,1060 1340,1060" fill="#5b5b72"/><image id="mbPhoto" href="${escM(photoBulle())}" x="1612" y="782" width="246" height="252"/>`, 6, "#9fd0d8")}</svg>
     <div class="mb-titre">Bulle B</div>
     <div class="mb-haut"><span id="mbCoeur" hidden><svg width="30" height="28" viewBox="0 0 30 28"><path d="M15 26C4 17 2 12 2 8.500a6.500 6.500 0 0 1 13-2 6.500 6.500 0 0 1 13 2C28 12 26 17 15 26z" fill="#c43d28" stroke="${ENCRE}" stroke-width="3"/></svg><b></b></span>
@@ -46,6 +57,7 @@ function accueilBulle(reprise, attend) {
       <button class="mb-fantome" id="mbFantome" role="switch"><img id="mbPhotoF" src="${escM(photoBulle())}" alt=""><span></span><i></i></button></section>
     ${reprise || attend ? `<div class="mb-avis">${attend ? `<p>Une sortie attend d'être envoyée : recharge la page.</p>` : ""}
       ${reprise ? `<p><b>Sortie interrompue · ${fmt(reprise.t)}</b></p><div><button class="mb-bt on" id="mReprise">La récupérer</button><button class="mb-bt" id="mJeter">L'effacer</button></div>` : ""}</div>` : ""}
+    ${heuresBulle()}
     <button id="mGo"><span class="mb-remplir"><span class="m-plein"></span></span><svg width="352" height="136" viewBox="836 586 352 136" aria-hidden="true"><polygon points="${ptsBulle(Q.rouler)}" fill="none" stroke="${ENCRE}" stroke-width="6" stroke-linejoin="round"/><path d="M886 626v56l46-28z" fill="${ENCRE}"/></svg><b>Rouler</b><small id="mGoTxt"></small></button>
     ${duo ? `<div class="mb-duo" style="font-size:${Math.min(40, Math.round(600 / texteDuo.length))}px">${escM(texteDuo)}</div>${zoneBulle("mbDuo", Q.duo, texteDuo)}` : ""}
     <div id="mbSorties">${sortiesBulle()}</div>
@@ -127,7 +139,7 @@ function cadrerBulle() {   // toute la planche, jamais coupée, au milieu de l'�
 /* ---- ouvrir et fermer ---- */
 function ouvrirMenu() {
   if (CHANTIER.menuMs == null) CHANTIER.menuMs = Math.round(performance.now());   // depuis l'ouverture de la page jusqu'au menu (rapport du vélo)
-  S.mode = null; S.pause = false; majBoutons(); fermerPanneau(); MENU.ouvert = true; MENU.sur = MENU.jet = 0; document.body.classList.add("au-menu");
+  S.mode = null; S.pause = false; BAIN.value.set(1, 1, 1); majBoutons(); fermerPanneau(); MENU.ouvert = true; MENU.sur = MENU.jet = 0; document.body.classList.add("au-menu");
   const enc = lireLS(ENCOURS, null), reprise = enc && aDuContenu(enc) && enc.capteur && Date.now() - enc.maj < 43200000 ? enc : null, attend = (lireLS(ATTENTE, []) || []).length, el = $("menu");
   if (enc && !reprise) ecrireLS(ENCOURS, null);   // trop vieille, ou faite sans vélo : rien à récupérer
   MB.reprise = reprise;
@@ -138,6 +150,8 @@ function ouvrirMenu() {
   $("mRegl").onclick = ouvrirOptions; brancherRelierBulle();
   if ($("mbDuo")) $("mbDuo").onclick = () => { MB.ecran = "duo"; ouvrirMenu(); };
   $("mbCoureur").onclick = ouvrirVestiaire;
+  $("mbHeures").onclick = e => { const b = e.target.closest("button"); if (b) choisirHeure(b.dataset.heure); };
+  if (AMBIANCE.choix === "dehors" && ambianceDehors() !== AMBIANCE.cle) choisirHeure("dehors");   // la nuit est tombée pendant la sortie
   $("mbFantome").onclick = () => { choisirFantome(FANTOME.choix === "aucun" ? "record" : "aucun"); majFantomeBulle(); };
   $("mGo").onclick = () => { if (reprise && ++MENU.sur < 2) { $("mGo").querySelector("b").textContent = "Sûr ?"; el.querySelector(".mb-avis").insertAdjacentHTML("beforeend", "<p>Rouler efface la sortie interrompue : touche encore.</p>"); return; } ecrireLS(ENCOURS, null); commencer("vraie"); };
   brancherRepriseBulle(reprise); majFantomeBulle(); majCoeurBulle(); majRelierBulle(); majMenuDepart(); chargerSorties();

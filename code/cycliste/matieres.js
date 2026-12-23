@@ -24,8 +24,8 @@ function matiereCorps(sorte, deux) {
       ${corps ? "mat4 os = osDe(skinIndex, skinWeight); vec3 n = (os * vec4(nLisse, 0.)).xyz; vec4 p = os * vec4(tissu(position, nLisse, flotte), 1.); p.w = 1.;" : "vec3 n = normal; vec4 p = vec4(position, 1.);"}
       vec4 w = PLACE * p, q = viewMatrix * w; vJour = max(dot(normalize(mat3(PLACE) * n), SOLEIL), 0.);
       vec3 clair = color * vec3(1., .985882, .965294), sombre = color * vec3(.66, .69, .84); float l = dot(clair, vec3(.3, .59, .11)); clair += (1. - clair) * vec3(.4, .4, .3) * l * l;   // les couleurs claires (la peau) un peu plus lumineuses
-      vec3 b = brumeVers(w.xyz - cameraPosition); float f = smoothstep(B0, B1, -q.z);
-      vClair = mix(clair * uBain, b, f); vSombre = mix(sombre * mix(vec3(1.), uBain, .74), b, f); gl_Position = projectionMatrix * q; }`,
+      vec3 b = w.xyz - cameraPosition;
+      vClair = perso(clair * uBain, b, -q.z); vSombre = perso(sombre * mix(vec3(1.), uBain, .74), b, -q.z); gl_Position = projectionMatrix * q; }`,
     fragmentShader: "precision mediump float; varying vec3 vClair, vSombre; varying float vJour; void main() { gl_FragColor = vec4(mix(vSombre, vClair, clamp((vJour - .2) / max(fwidth(vJour), 1e-4) + .5, 0., 1.)), 1.); }"});
 }
 /* le trait : la forme retournée, gonflée de « large » pixels et reculée de 4 cm, pour ne jamais manger un petit détail. lisse : son liseré */
@@ -50,7 +50,7 @@ const matiereCouture = deux => matiere({skinning: true, side: THREE.DoubleSide, 
 /* le voile des roues qui tournent vite : coureur.js règle uAlpha selon la vitesse */
 const matiereVoile = () => matiere({vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: {uAlpha: {value: 0}},
   vertexShader: "varying vec3 vC, vN; varying float vLoin; void main() { vC = color; vN = mat3(modelMatrix) * normal; vec4 q = modelViewMatrix * vec4(position, 1.); vLoin = -q.z; gl_Position = projectionMatrix * q; }",
-  fragmentShader: `${LUMIERE} uniform float uAlpha; varying vec3 vC, vN; varying float vLoin; void main() { vec3 n = normalize(vN); float l = floor((.6 + .4 * (dot(n, SOLEIL) * .5 + .5) + .04 * n.y) * 7. + .5) / 7.; gl_FragColor = vec4(etalonner(mix(vC * l, BRUME, smoothstep(B0, B1, vLoin) * .94)), uAlpha); }`});
+  fragmentShader: `${LUMIERE} uniform float uAlpha; varying vec3 vC, vN; varying float vLoin; void main() { vec3 n = normalize(vN); float l = floor((.6 + .4 * (dot(n, SOLEIL) * .5 + .5) + .04 * n.y) * 7. + .5) / 7.; gl_FragColor = vec4(air(etalonner(mix(vC * l, BRUME, smoothstep(B0, B1, vLoin) * .94)), vLoin), uAlpha); }`});
 /* chaque matière n'est fabriquée qu'une fois */
 const FAITES = new Map(), une = (cle, faire) => { if (!FAITES.has(cle)) FAITES.set(cle, faire()); return FAITES.get(cle); };
 const rigide = () => une("piece", () => matiereCorps("piece"));

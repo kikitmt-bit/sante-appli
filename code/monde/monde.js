@@ -7,9 +7,9 @@ const souffler = () => new Promise(r => { let fait = false; const ok = () => { i
 const avancement = p => { CHANTIER.part = Math.max(CHANTIER.part, Math.min(1, p)); for (const s of CHANTIER.suivis) s(CHANTIER.part); };
 
 /* un fichier du niveau, avec trois essais ; lu : combien d'octets sont arrivés */
-async function lireFichier(nom, lu) {
+async function lireFichier(nom, lu, dossier = DOSSIER_NIVEAU) {
   for (let essai = 1; ; essai++) try {
-    const r = await fetch(DOSSIER_NIVEAU + nom); if (!r.ok) throw new Error(nom + " : " + r.status);
+    const r = await fetch(dossier + nom); if (!r.ok) throw new Error(nom + " : " + r.status);
     const L = r.body.getReader(), M = []; for (;;) { const {done, value} = await L.read(); if (done) break; M.push(value); lu(value.length); }
     return new Blob(M);
   } catch (e) { if (essai === 3) throw e; await new Promise(r => setTimeout(r, 700 * essai)); }
@@ -36,16 +36,45 @@ function poserMaille(g, matiere, ordre, bloc) {
   if (bloc) { m.userData.bloc = bloc; m.onBeforeRender = voirBloc; if (!BLOCS.liste.some(q => q.userData.bloc === bloc)) BLOCS.liste.push(m); }
   return m;
 }
+/* les images : celles du niveau, sauf celles que l'ambiance remplace (ambiances/) */
+const IMAGES = {chemins: [SOL.chemins], grain: [SOL.grain, {rg: true, repete: true, ani: 2}], feuilles: [FEUILLES.page, {rg: true}], touffes: [MATIERES.touffes.uniforms.uT], nuages: [CIEL.images.uNuages, {repete: true, loin: false}], ciel: [CIEL.images.uFond, {repete: true, loin: false}]}, PORTE = {};
+async function habiller(lu = () => {}) {   // ne lit que ce qui change ; l'ancienne image quitte la carte graphique
+  const A = AMBIANCE.A, octets = f => f ? lireFichier(f, lu, DOSSIER_AMBIANCES).then(b => b.arrayBuffer()) : null;
+  const [ombres, etoiles, ...recues] = await Promise.all([octets(A.ombres), octets(A.etoiles), ...Object.keys(IMAGES).map(async n => { const f = A.images[n] || n; if (PORTE[n] === f) return null; return [n, f, await bitmap(await lireFichier(f + ".webp", lu, A.images[n] ? DOSSIER_AMBIANCES : DOSSIER_NIVEAU))]; })]);
+  for (const r of recues) if (r) { const [u, o] = IMAGES[r[0]], vieille = u.value; u.value = texture(r[2], o); PORTE[r[0]] = r[1]; if (vieille) vieille.dispose(); }
+  if (!PISTE.OMBRE0) PISTE.OMBRE0 = PISTE.OMBRE; PISTE.OMBRE = ombres ? Float32Array.from(new Uint8Array(ombres), v => v / 255) : PISTE.OMBRE0; AMBIANCE.etoiles = etoiles;
+}
+function eclairerMonde() {   // le monde est lu : la lumière, les couleurs des feuillages, le ciel et le phare de l'ambiance
+  const t = v => [.77 / 255 * v[0] + .1219, .77 / 255 * v[1] + .13455, .77 / 255 * v[2] + .1012], A = AMBIANCE.A;
+  FEUILLES.uPal.value.splice(0, 27, ...(A.palette ? A.palette.map(t) : CHANTIER.palette).map(c => new THREE.Vector3(...c)));
+  const M = new Set([...Object.values(MATIERES), ...FAITES.values()]); scene.traverse(o => { if (o.material && o.material.onBeforeCompile) M.add(o.material); }); for (const m of M) m.needsUpdate = true;
+  ciel(A, AMBIANCE.etoiles); allumer(!!A.lampe); TRAITS.m.material.uniforms.uC.value.set(...(A.traits || [.96, .97, .94]));
+}
+/* changer d'heure depuis le menu : « Rouler » se remplit à nouveau, quelques secondes */
+let CHANGE = Promise.resolve();
+function changerAmbiance(choix) {
+  const avant = AMBIANCE.cle; noterAmbiance(choix); ecrireReglage(CLE_AMBIANCE, AMBIANCE.choix); if (AMBIANCE.cle === avant) return CHANGE;
+  const cle = AMBIANCE.cle;
+  return CHANGE = CHANGE.then(() => new Promise(quandMonde)).then(async () => {
+    if (cle !== AMBIANCE.cle || AMBIANCE.vue === cle) return;   // un autre choix est venu depuis
+    CHANTIER.pret = false; CHANTIER.part = 0; let o = 0; avancement(0);
+    try { await habiller(n => { o += n; avancement(Math.min(.5, o / 1.4e6 * .5)); }); eclairerMonde(); await toutEnvoyer(.5); AMBIANCE.vue = cle; }
+    catch (e) { console.error(e); AMBIANCE.panne = true; location.reload(); return; }   // le réseau a lâché au milieu : la page repart, avec l'ambiance choisie
+    finirChantier();
+  });
+}
+function finirChantier() {
+  CHANTIER.pret = true; avancement(1);
+  for (const f of CHANTIER.ensuite.splice(0)) { try { f(); } catch (e) { console.error(e); } }
+  if (CHANTIER.depart) { const m = CHANTIER.depart; CHANTIER.depart = null; commencer(m); }
+}
 async function batirMonde() {
   const t0 = performance.now(); let t = t0, octets = 0; const etape = async nom => { const n = performance.now(); CHANTIER.etapes.push([nom, Math.round(n - t)]); await souffler(); t = performance.now(); };
-  const images = ["chemins", "grain", "feuilles", "touffes", "nuages", "ciel"], lu = n => { octets += n; avancement(.7 * octets / POIDS_NIVEAU); };
-  const [paquet, ...recues] = await Promise.all([lireFichier("monde.gz", lu).then(deballer), ...images.map(n => lireFichier(n + ".webp", lu).then(bitmap))]);
+  const lu = n => { octets += n; avancement(.7 * octets / POIDS_NIVEAU); };
+  const [paquet] = await Promise.all([lireFichier("monde.gz", lu).then(deballer), habiller(lu)]);
   await etape("lecture"); avancement(.75);
-  const [chemins, grain, feuilles, touffes, nuages, ciel] = recues;
-  SOL.chemins.value = texture(chemins); SOL.grain.value = texture(grain, {rg: true, repete: true, ani: 2}); FEUILLES.page.value = texture(feuilles, {rg: true}); MATIERES.touffes.uniforms.uT.value = texture(touffes);
-  CIEL.images.uFond.value = texture(ciel, {repete: true, loin: false}); CIEL.images.uNuages.value = texture(nuages, {repete: true, loin: false});
-  RELIEF.G = paquet.relief; FEUILLES.uPal.value = paquet.palette.map(c => new THREE.Vector3(...c));
-  brancherBlocs(); construireCiel(geometrie(paquet.montagnes));
+  RELIEF.G = paquet.relief; CHANTIER.palette = paquet.palette;
+  brancherBlocs(); construireCiel(geometrie(paquet.montagnes)); eclairerMonde();
   for (const o of paquet.mailles) {
     const g = geometrie(o), bloc = o.carreaux && carreaux(o.carreaux, o.i.BYTES_PER_ELEMENT, o.i.length), m = poserMaille(g, MATIERES[o.matiere], o.ordre, bloc);
     if (o.crete) poserMaille(g, MATIERES[o.crete], ORDRE.lisse, bloc);   // le même maillage, un pixel plus haut : la crête lissée
@@ -57,14 +86,12 @@ async function batirMonde() {
   }
   await etape("pose"); avancement(.8); await toutEnvoyer(); await etape("envoi");
   CHANTIER.ms = Math.round(performance.now() - t0); majAuto(); requestAnimationFrame(boucle);
-  CHANTIER.pret = true; avancement(1);
-  for (const f of CHANTIER.ensuite.splice(0)) { try { await f(); } catch (e) { console.error(e); } }
-  if (CHANTIER.depart) { const m = CHANTIER.depart; CHANTIER.depart = null; commencer(m); }
+  AMBIANCE.vue = AMBIANCE.cle; finirChantier();
 }
 /* tout part à la carte graphique avant le départ, maillage par maillage, dans une image de 4 × 4 points : rien n'accroche au premier coup de pédale */
-async function toutEnvoyer() {
+async function toutEnvoyer(de = .8) {
   const L = scene.children.filter(o => o.name === "decor" || o.name === "ciel"), enfants = scene.children, cible = new THREE.WebGLRenderTarget(4, 4); placer();
-  for (let k = 0; k < L.length; k++) { scene.children = [L[k]]; renderer.setRenderTarget(cible); renderer.render(scene, camera); renderer.setRenderTarget(null); scene.children = enfants; avancement(.8 + .19 * (k + 1) / L.length); await souffler(); }
+  for (let k = 0; k < L.length; k++) { scene.children = [L[k]]; renderer.setRenderTarget(cible); renderer.render(scene, camera); renderer.setRenderTarget(null); scene.children = enfants; avancement(de + (.99 - de) * (k + 1) / L.length); await souffler(); }
   cible.dispose();
 }
 (async () => {
