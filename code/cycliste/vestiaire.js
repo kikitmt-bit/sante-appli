@@ -2,7 +2,7 @@
    « Ton coureur », au menu, ouvre le vestiaire : ton coureur en 3D qui pédale sur un podium (il tourne tout seul, ou au doigt),
    et à côté tout ce qui se choisit : le coureur (peau, yeux, coiffure, barbe, sur la tête, lunettes, haut, motif, bas, chaussettes, chaussures,
    gants, petits plus, et leurs couleurs) et le vélo (cadre, roues, pneus, selle, guidon, compteur, petits plus, couleurs).
-   Les choix viennent des catalogues du coureur (Figurine.PIECES, VeloPop.PIECES) ; ils sont gardés sur l'appareil (bulle_vestiaire_v1) et le
+   Les choix viennent des catalogues du coureur (Figurine.PIECES, VeloPop.PIECES) ; ils sont gardés sur l'appareil (lireTenue, figurine.js) et le
    coureur du jeu est refait en fermant. L'aperçu a son propre petit moteur 3D, défait en fermant (rien ne reste en mémoire). */
 const VEST = {el: null, r: null, scene: null, cam: null, e: null, g: null, onglet: "coureur", angle: .7, auto: true, raf: 0, fc: null, fv: null, gen: 0, refaitVelo: false, change: false, t: 0, glisse: null};
 /* les couleurs, rangées sous la pièce qu'elles peignent : [clé, index ou null, nom] */
@@ -43,16 +43,16 @@ async function validerBulle(){
   const el=VEST.el;
   if(!el||!VEST.fc||el.querySelector(".v-ok").disabled)return;
   if(!VEST.change)return fermerVestiaire();
-  const ancien=lireReglage(CLE_TENUE_BULLE,null), message=el.querySelector(".v-etat");
+  const ancien=lireTenue(), message=el.querySelector(".v-etat");
   const dire=t=>{message.hidden=false;message.textContent=t};
-  if(!ecrireReglage(CLE_TENUE_BULLE,{corps:VEST.fc,velo:VEST.fv})){
+  if(!ecrireTenue({corps:VEST.fc,velo:VEST.fv})){
     dire("Enregistrement impossible sur cet appareil.");return;
   }
   el.inert=true;dire("Préparation du cycliste…");
   try{
     await fabriquerCoureur();
   }catch(err){
-    ecrireReglage(CLE_TENUE_BULLE,ancien);el.inert=false;
+    ecrireTenue(ancien);el.inert=false;
     dire("Cette tenue ne se charge pas. Essaie une autre pièce.");console.warn(err);return;
   }
   VEST.change=false;fermerVestiaire();majPhotoBulle();

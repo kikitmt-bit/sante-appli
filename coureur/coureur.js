@@ -201,7 +201,9 @@ window.Coureur = (function () {
       const fb = this.vo.fourche_bas;
       if (fb && fb.userData.course) { const a = fb.userData.axe; this.fourche = { os: fb, axe: new THREE.Vector3(a.x, a.y, a.z).normalize(), course: fb.userData.course, repos: fb.position.clone() }; }
       const qv = this.velo.getWorldQuaternion(Q()).invert();
-      for (const n of ["roue_av", "roue_ar", "pedalier", "pedale_l", "pedale_r"]) {
+      const T = this.velo.userData.rayons || { av: .336, ar: .336 }; this.tours = [["roue_av", 1 / T.av], ["roue_av2", 1 / T.av], ["roue_ar", 1 / T.ar]].filter(([n]) => this.vo[n]);
+      this.bras = ["l", "r"].filter(k => this.vo["bras_" + k]).map(k => ({ bras: this.vo["bras_" + k], train: this.vo["train_" + k], x: this.vo["bras_" + k].position.x + this.vo["bras_" + k].userData.bras, l: this.vo["bras_" + k].userData.bras }));   // deux roues avant
+      for (const n of ["roue_av", "roue_av2", "roue_ar", "pedalier", "pedale_l", "pedale_r"]) {
         const b = this.vo[n]; if (!b) continue;
         const qp = qv.clone().multiply(b.parent.getWorldQuaternion(Q()));
         this.tourne[n] = { repos: b.quaternion.clone(), axe: new THREE.Vector3(1, 0, 0).applyQuaternion(qp.invert()) };
@@ -302,8 +304,8 @@ window.Coureur = (function () {
         let d = (((cible - this.angle) % per) + per) % per; if (d > per / 2) d -= per;
         this.angle += d * (1 - Math.exp(-dt / .25));
       } else { this.cad = lisser(this.cad, o.cadence == null ? (danse ? 68 : 88) : o.cadence, dt, .45); this.angle += this.cad / 60 * 2 * Math.PI * dt; }   // (lot 2d) la cadence du vélo arrive par à-coups (une fois par seconde) : les jambes changent de rythme en douceur
-      const R = .336; this.roule = (this.roule || 0) + vitesse * dt / R;
-      this._tourner("roue_av", this.roule); this._tourner("roue_ar", this.roule); this._tourner("pedalier", this.angle);
+      this.roule = (this.roule || 0) + vitesse * dt;   // en mètres : chaque roue tourne selon sa taille
+      for (const [n, k] of this.tours) this._tourner(n, this.roule * k); this._tourner("pedalier", this.angle);
       /* (lot 2c) la cheville travaille : talon bas pendant la poussée (vers 100° après le point haut), pointe basse en remontant (vers 280°),
          un peu plus pointe basse en danseuse, à peu près à plat en roue libre ; la pédale suit la semelle */
       const pointe = th => (.30 - .2 * Math.cos(th - Math.PI - 1.75)) * (1 - s.libre) + .12 * s.libre + .1 * s.danse;
@@ -346,6 +348,8 @@ window.Coureur = (function () {
       // le vélo balance sous le danseur (du côté opposé à la jambe qui pousse) ; le tout penche dans les virages et à l'arrêt
       this.velo.rotation.z = -(.15 + .1 * s.sprint) * s.danse * Math.sin(this.angle);   // (lot 2d) au sprint, le vélo balance plus fort   // (lot 2c) dans un virage, le coureur penche un peu moins que le vélo (le buste, plus bas)
       this.pivot.rotation.z = -(s.incline + .15 * s.pied);
+      // deux roues avant : elles penchent avec le vélo, mais chacune monte ou descend pour rester posée par terre
+      for (const b of this.bras) { const d = -b.x * Math.tan(this.velo.rotation.z + this.pivot.rotation.z), a = Math.asin(Math.max(-.6, Math.min(.6, d / b.l))); b.bras.rotation.z = a; b.train.rotation.z = -a; }
       this.pivot.updateWorldMatrix(true, false); this.velo.updateMatrixWorld(true);
 
       const os = this.os, vo = this.vo, G = this.groupe, { cote, devant, haut } = this._axes();

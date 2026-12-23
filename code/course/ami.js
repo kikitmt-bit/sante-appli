@@ -29,7 +29,7 @@ setInterval(guetterAmi, 5000); setTimeout(guetterAmi, 400);
 function entrerSalon() {
   AMI.salon = true; try { sessionStorage.setItem("bulle_duo", "1"); } catch (e) {}
   if (!AMI.L) AMI.L = DUO.Liaison({url: AMI_LOCAL ? "ws:" + AMI_LOCAL : location.origin.replace(/^http/, "ws") + SALLE_API, change: salonChange, depart: departAmi,
-    recu: m => AMI.T && AMI.T.recevoir(m, performance.now()), arrive: () => AMI.L.tenue(FAUX_AMI ? null : lireReglage(CLE_TENUE_BULLE, null)), tenue: t => habillerAmi(t)});
+    recu: m => AMI.T && AMI.T.recevoir(m, performance.now()), arrive: () => AMI.L.tenue(FAUX_AMI ? null : lireTenue()), tenue: t => habillerAmi(t)});
   AMI.L.entrer({nom: nomMoi(), circuit: COL.id, pret: pretMoi(), roule: false});
 }
 function quitterSalon() { AMI.salon = AMI.route = false; try { sessionStorage.removeItem("bulle_duo"); } catch (e) {} if (AMI.L) AMI.L.sortir(); cacherSecond(AMI); }

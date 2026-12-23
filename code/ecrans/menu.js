@@ -106,7 +106,7 @@ function photoDe(e) {
   } finally { r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); }
 }
 async function majPhotoBulle() {
-  const tenue = JSON.stringify(lireReglage(CLE_TENUE_BULLE, null)), p = lireLS(CLE_PHOTO, null);
+  const tenue = JSON.stringify(lireTenue()), p = lireLS(CLE_PHOTO, null);
   if (MB.photo || p && tenue === p.tenue && p.dessin === DESSIN || !p && tenue === "null" || COUREUR.etat !== "pret" || !CHANTIER.pret || !MENU.ouvert || VEST.el) return;
   MB.photo = true; let e = null;
   try {

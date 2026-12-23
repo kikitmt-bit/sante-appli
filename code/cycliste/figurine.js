@@ -1,7 +1,7 @@
 /* ============ le cycliste et son vélo ============
    La figurine habillable (figurine.js), montée sur son vélo par pièces (velopop.js) et animée par coureur.js : le dossier
    coureur/ est chargé à part, pendant que le monde se charge. Ses matières sont dans
-   matieres.js. Sa tenue et son vélo sont choisis au vestiaire et gardés sur l'appareil (bulle_vestiaire_v1). */
+   matieres.js. Sa tenue et son vélo sont choisis au vestiaire et gardés sur l'appareil (lireTenue, ecrireTenue). */
 const COUREUR = {etat: "", e: null, g: null};   // etat : "charge", "modele", "pret" ou "echec"
 const COUREUR_BASE = new URL(DOSSIER_COUREUR, location.href).href;
 const COUREUR_LIBS = ["utils/SkeletonUtils", "utils/BufferGeometryUtils"].map(n => "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/" + n + ".js");
@@ -27,8 +27,21 @@ function ficheCompletee(f, defaut, pieces) {
     r[k] = Array.isArray(r[k]) && P && P.plusieurs ? [].concat(f[k]).filter(x => x in P.choix) : f[k]; }
   return r;
 }
-const CLE_TENUE_BULLE="bulle_vestiaire_v1";
-function tenueBulle(choix=lireReglage(CLE_TENUE_BULLE,null),ami=false){   // ami : celle reçue de l'autre joueur (ami.js) ; sans choix, l'équipement du compagnon
+/* Ce qui est gardé : bulle_vestiaire_v1 = {corps, velo}, au format de toujours (une ancienne version du jeu doit pouvoir le relire) ; tout emplacement ajouté depuis
+   (la taille des roues, l'avant…) va dans une clé à lui, bulle_garage_v1, rangé de la même façon. Personne d'autre que ces deux fonctions ne lit ou n'écrit ces clés. */
+const CLE_TENUE_BULLE="bulle_vestiaire_v1", CLE_GARAGE="bulle_garage_v1";
+const D_ORIGINE={velo:"cadre roues pneus largeur selle guidon position compteur extras couleurs finitionPuys regrouperJantes".split(" "),
+  corps:"peau yeux iris bouche coiffure cheveux barbe tete tete_couleur lunettes haut motif couleurs bas bas_couleurs chaussettes chaussettes_couleur chaussures chaussures_couleur gants gants_couleur extras numero profilBD".split(" ")};
+function lireTenue(){
+  const t=lireReglage(CLE_TENUE_BULLE,null),g=lireReglage(CLE_GARAGE,null)||{}; if(!t)return null;
+  return {corps:Object.assign({},t.corps,g.corps),velo:Object.assign({},t.velo,g.velo)};
+}
+function ecrireTenue(t){
+  if(!t)return ecrireReglage(CLE_TENUE_BULLE,null)&&ecrireReglage(CLE_GARAGE,null);
+  const part=(s,vieux)=>Object.fromEntries(Object.entries(t[s]).filter(([k])=>D_ORIGINE[s].includes(k)===vieux));
+  return ecrireReglage(CLE_GARAGE,{corps:part("corps",false),velo:part("velo",false)})&&ecrireReglage(CLE_TENUE_BULLE,{corps:part("corps",true),velo:part("velo",true)});
+}
+function tenueBulle(choix=lireTenue(),ami=false){   // ami : celle reçue de l'autre joueur (ami.js) ; sans choix, l'équipement du compagnon
   const base=equipementPuys(ami);
   if(!choix || !ami && (PARAMS.has("diag")))return base;
   const corps=ficheCompletee(choix.corps,base.corps,Figurine.PIECES);
