@@ -336,8 +336,8 @@ window.Coureur = (function () {
         for (let i = 0; i < arr.length; i += 3) { const pr = B[i] * d.x + B[i + 1] * d.y + B[i + 2] * d.z, k = pr > lim ? pr - lim : 0;
           arr[i] = B[i] - d.x * k; arr[i + 1] = B[i + 1] - d.y * k; arr[i + 2] = B[i + 2] - d.z * k; }
         p.m.geometry.attributes.position.needsUpdate = true; }
-      // les rayons s'effacent dans un voile à grande vitesse (comme l'œil les voit)
-      const loin = this.niveau > 0, flou = loin ? .8 : ent((vitesse - 7) / 6);   // (lot 2d) de loin : le voile seul
+      // les rayons s'effacent dans un voile dès qu'ils tournent trop vite pour l'œil : cachés à 21 km/h (37 avant : au pas de la montée ils papillotaient, Kiki, 23/12)
+      const loin = this.niveau > 0, flou = loin ? .8 : ent((vitesse - 3) / 5);   // (lot 2d) de loin : le voile seul
       if (this.rayons.length) { const cache = loin || (this.rayons[0].visible ? flou > .55 : flou > .45); for (const r of this.rayons) r.visible = !cache; }
       for (const v of this.voiles) { v.visible = flou > .02; const a = (this.rayons.length ? .5 : .6) * flou;
         if (v.material.uniforms && v.material.uniforms.uAlpha) v.material.uniforms.uAlpha.value = a; else v.material.opacity = a; }

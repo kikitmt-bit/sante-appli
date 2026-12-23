@@ -142,7 +142,7 @@ function apercuVestiaire() {
     if (cv.width !== Math.round(w * r.getPixelRatio()) || cv.height !== Math.round(h * r.getPixelRatio())) { r.setSize(w, h, false); VEST.cam.aspect = w / h; VEST.cam.updateProjectionMatrix(); }
     if (VEST.auto) VEST.angle += dt * (.18);
     const d = Math.max(4.5,4.35*h/w); VEST.cam.position.set(Math.sin(VEST.angle) * d, 1.35, Math.cos(VEST.angle) * d); VEST.cam.lookAt(0, .82, 0);
-    if (VEST.e) VEST.e.poser(dt, {cadence: 62, vitesse: 5.5, pente: 0, effort: .35, virage: 0});
+    if (VEST.e) VEST.e.poser(dt, {cadence: 62, vitesse: 3, pente: 0, effort: .35, virage: 0});
     r.render(sc, VEST.cam);
   };
   VEST.raf = requestAnimationFrame(boucle);

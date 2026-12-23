@@ -4,7 +4,7 @@
    « Rouler à deux » quand la salle répond, tes sorties, ton coureur. Les Options : options.js. Le salon à deux : salon.js. */
 const MENU = {ouvert: false, feuille: null, sur: 0, jet: 0};
 const MB = {ecran: AMI.salon ? "duo" : "accueil", reprise: null, charge: 0, photo: false, dossier: DOSSIER_MENU};
-const CLE_SORTIES = "bulle_sorties", CLE_PHOTO = "bulle_photo", ENCRE = "#172a38";
+const CLE_SORTIES = "bulle_sorties", CLE_PHOTO = "bulle_photo", DESSIN = 2, ENCRE = "#172a38";
 const escM = t => String(t === undefined || t === null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const kmBulle = m => (m / 1000).toFixed(m < 99950 ? 1 : 0).replace(".", ",") + " km";
 const ptsBulle = q => q.map(p => p.join(",")).join(" ");
@@ -101,19 +101,19 @@ function photoDe(e) {
     r.setSize(440, 450, false); r.setClearColor(0, 0);
     const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(17.5, 0.9777777777777777, .1, 30);
     sc.add(new THREE.HemisphereLight(0xE4EEF8, 0x7A7258, .7), e.groupe); cam.position.set(5.7, 1.1, 1.1); cam.lookAt(0, .82, .02);
-    for (let i = 0; i < 20; i++) e.poser(.05, {cadence: 70, vitesse: 7, pente: 0, effort: .4, virage: 0});
+    for (let i = 0; i < 20; i++) e.poser(.05, {cadence: 70, vitesse: 3, pente: 0, effort: .4, virage: 0});
     r.render(sc, cam); return r.domElement.toDataURL("image/webp", .85);
   } finally { r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); }
 }
 async function majPhotoBulle() {
   const tenue = JSON.stringify(lireReglage(CLE_TENUE_BULLE, null)), p = lireLS(CLE_PHOTO, null);
-  if (MB.photo || tenue === (p ? p.tenue : "null") || COUREUR.etat !== "pret" || !CHANTIER.pret || !MENU.ouvert || VEST.el) return;
+  if (MB.photo || p && tenue === p.tenue && p.dessin === DESSIN || !p && tenue === "null" || COUREUR.etat !== "pret" || !CHANTIER.pret || !MENU.ouvert || VEST.el) return;
   MB.photo = true; let e = null;
   try {
     const f = tenueBulle(); e = await Coureur.equipage({velo: VeloPop.fabriquer(f.velo)});
     Figurine.habiller(e, f.corps); eclairerCoureur(e);
-    ecrireLS(CLE_PHOTO, {tenue, image: photoDe(e)});
-  } catch (err) { console.warn("photo du coureur :", err); ecrireLS(CLE_PHOTO, {tenue, image: p && p.image || ""}); }   // jamais deux essais pour la même tenue
+    ecrireLS(CLE_PHOTO, {tenue, dessin: DESSIN, image: photoDe(e)});   // DESSIN : à monter d'un cran quand le cycliste ou le vélo change d'allure, la photo gardée se refait
+  } catch (err) { console.warn("photo du coureur :", err); ecrireLS(CLE_PHOTO, {tenue, dessin: DESSIN, image: p && p.image || ""}); }   // jamais deux essais pour la même tenue
   if (e) libererApercuBulle(e);
   MB.photo = false;
   if ($("mbPhoto")) $("mbPhoto").setAttribute("href", photoBulle()); if ($("mbPhotoF")) $("mbPhotoF").src = photoBulle(); majSalon();
