@@ -82,6 +82,8 @@ Valables pour le petit col et pour tout circuit à venir, tiré au sort compris.
 - Ses goûts : net, sobre, rien qui clignote, pas de décoration inutile, jamais d'objet grossier, bruitages sans musique ; une pente douce se dit par un dégradé,
   jamais par une tache ; ombres d'arbres douces ; pas d'ombre dessinée du cycliste. Montrer chaque changement d'image par une page avant / après à trait déplaçable,
   et un croquis avant un nouvel écran. **Mettre en ligne seulement avec son accord.**
+- **Rien de plus fin qu'un point sur une roue qui tourne** : jamais deux anneaux l'un dans l'autre (la couleur se peint sur le pneu, avec un fondu d'un point), de vraies normales sur
+  tout ce qui est rond (`rond` de `velopop.js`), pas de trait noir sur les petites pièces (étiquette « detail »). Si l'allure du cycliste change : monter `DESSIN` (`code/ecrans/menu.js`), la photo du menu se refait.
 - **Le fantôme** = un vrai cycliste sur la vraie route, tout en blanc, avec les habits du jeu (`tenueFantome`, Kiki, 22/12) : jamais transparent, jamais dans l'herbe. À la ligne il revient à ta hauteur en roulant.
 - **L'herbe est réunie en plages**, étalée loin de la route, jamais en bande le long du goudron (Kiki, 22/12) : `plage` de `atelier/foret.py`.
 - **La route n'est jamais une boucle fermée** (Kiki, 22/12) : à chaque carrefour, la route continue tout droit et c'est nous qui tournons ; chemins de terre, échappées. Un buisson pousse droit, son pied

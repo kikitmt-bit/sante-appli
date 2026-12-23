@@ -77,6 +77,14 @@ Mode d'emploi : CLAUDE.md, « L'heure et la saison ». La fin d'après-midi est 
 - Kiki ne sait plus ce que montrait le drapeau 2 (m 165). Dans une page de revue, ne plus entourer le sujet : le rond le cachait.
 Même tracé, même clé `17ycpbk` : les records restent. 176 700 triangles par image en moyenne (170 600 avant), 31 dessins comme avant ; fluidité pas mesurée sur le vélo.
 
+## Le trait fin, les pneus, les coutures (23/12, demandé par Kiki ; PAS en ligne, son avis attendu)
+- **Le trait** du cycliste et du vélo : 1,15 pixel au lieu de 2 (`matiereTrait`).
+- **Les pneus** (`pneuG`, `coureur/velopop.js`) : une seule peau ronde, le flanc est peint dessus (`motif`, `FLANC` de `matieres.js`) et s'efface dans le noir quand il est plus fin qu'un point.
+  Avant, un second anneau orange dépassait de 2 mm : des tirets qui tournaient avec la roue. Noms justes : Noirs, Flancs caramel (celui de Kiki), Flancs crème, De couleur, À crampons.
+- **Les rayons et la valve** s'effacent dans leur voile dès 21 km/h (37 avant) ; cassette et moyeux aux vraies normales.
+- **Les coutures** : deux triangles mal reliés faisaient les pointillés ; deux coutures collées n'en font plus qu'une (`uneSeule`) ; les poches n'ont plus de pied caché dans le tissu.
+- Points qui changent d'une image à l'autre, roue seule qui tourne : 23 à 285 selon le pneu, maintenant 2 à 8. Mesuré sur le PC ; pas encore sur l'écran du vélo.
+
 ## Le cycliste : on ne change rien d'autre pour l'instant (Kiki, 22/12 au soir)
 Essayés et mis de côté, chacun sur sa branche locale : le trait fin, l'ombre douce, les épaules et les mollets repris (`bulle-b-cycliste` ; Kiki les trouvait mieux, à lui redemander) ; les visages
 (`bulle-b-visage` : refusés ; « une tête en V, un cou tout petit » de dos). La prochaine fois : les visages TÊTE NUE, sans casque ni lunettes, et avec SA tenue (cheveux bruns, sans casque, maillot jaune uni,
