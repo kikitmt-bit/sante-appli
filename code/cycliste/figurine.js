@@ -76,6 +76,14 @@ async function fabriquerCoureur() {   // au chargement, puis à chaque choix gar
 function jeterCoureur(e) { e.groupe.traverse(o => { if (o.isMesh && o.geometry && (o === e.figurine || o === e.figurineLoin)) o.geometry.dispose(); }); }
 window.__coureur = () => ({etat: COUREUR.etat, ms: COUREUR.ms, erreur: COUREUR.erreur, triangles: COUREUR.e && COUREUR.e.figurine && COUREUR.e.figurine.geometry.index ? COUREUR.e.figurine.geometry.index.count / 3 : 0});
 
+/* le bon moment pour boire ou s'étirer : personne à moins de 25 m, et une image moins chargée que d'habitude (CHARGE : la moyenne des triangles dessinés, sur deux minutes) */
+const CHARGE = {moyenne: 0, t: 0}, AUTRES = /^(adversaire|fantome|ami|duo)/;
+function momentCalme(dt) {
+  const n = renderer.info.render.triangles; CHARGE.t = Math.min(120, CHARGE.t + dt); if (dt > 0) CHARGE.moyenne += (n - CHARGE.moyenne) * Math.min(1, dt / CHARGE.t);
+  if (n > CHARGE.moyenne) return false;
+  for (const o of scene.children) if (o.visible && AUTRES.test(o.name) && o.position.distanceToSquared(COUREUR.g.position) < 625) return false;
+  return true;
+}
 /* sa pose, à chaque image ; e : {v, roule, libre} de velo.js */
 function poserCoureur(dt, S, e) {
   if (COUREUR.etat !== "pret") return;
@@ -99,8 +107,8 @@ function poserCoureur(dt, S, e) {
   const rpm = visite ? (DIAG.course.v > 0 ? Math.min(98, 68 + 2 * DIAG.course.v) : 0) : Math.max(8, VELO.cadence || 0);
   E.poser(dt, COUREUR.pose = {cadence: e.roule && !e.libre ? rpm : 0, vitesse: e.roule ? Math.max(.5, e.v) : 0, pente, routeBulle: true, regardCourbe, danse: J.danse, effort: J.effort, sprint: J.sprint,
     braquet: J.braquet, nBraquets: J.n, fete: J.fete, salut: J.salut, regard: J.regard,
-    virage: e.roule ? -VELO.incl : 0, virageProche: proche - Math.abs(VELO.incl) * .5, choc: 0, cahots: .08});
-  g.updateMatrixWorld(true); COUREUR.aJour = true; tacheCoureur(g); eclairerRoute(g, COUREUR.e);
+    virage: e.roule ? -VELO.incl : 0, virageProche: proche - Math.abs(VELO.incl) * .5, calme: momentCalme(dt), choc: 0, cahots: .08});
+ tacheCoureur(g); eclairerRoute(g, COUREUR.e);
 }
 /* ce que le coureur sait de TOI : la vitesse engagée (avec le vrai vélo : la tienne ; sans : celle d'un cycliste qui garde ~85 tr/min),
    l'effort (avec les watts : comparés à ton effort habituel, JAMBES.pref ; sans : la pente et les relances), la danseuse (avec les watts : quand tu

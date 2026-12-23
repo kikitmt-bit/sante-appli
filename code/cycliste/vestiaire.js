@@ -1,7 +1,7 @@
 /* ============ le vestiaire ============
    « Ton coureur », au menu, ouvre le vestiaire : ton coureur en 3D qui pédale sur un podium (il tourne tout seul, ou au doigt),
    et à côté tout ce qui se choisit : le coureur (peau, yeux, coiffure, barbe, sur la tête, lunettes, haut, motif, bas, chaussettes, chaussures,
-   gants, petits plus, et leurs couleurs) et le vélo (cadre, roues, pneus, selle, guidon, compteur, valves, petits plus, couleurs).
+   gants, petits plus, et leurs couleurs) et le vélo (cadre, roues, pneus, selle, guidon, compteur, petits plus, couleurs).
    Les choix viennent des catalogues du coureur (Figurine.PIECES, VeloPop.PIECES) ; ils sont gardés sur l'appareil (bulle_vestiaire_v1) et le
    coureur du jeu est refait en fermant. L'aperçu a son propre petit moteur 3D, défait en fermant (rien ne reste en mémoire). */
 const VEST = {el: null, r: null, scene: null, cam: null, e: null, g: null, onglet: "coureur", angle: .7, auto: true, raf: 0, fc: null, fv: null, gen: 0, refaitVelo: false, change: false, t: 0, glisse: null};

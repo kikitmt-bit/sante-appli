@@ -121,6 +121,6 @@ function pelotonPoser(dt) {
     const cote = moi.x < b.x ? 1 : -1, passe = moi.passe.has(b) || b.passe.has(moi); if (passe && !b.salue && (moi.passe.has(b) ? b.d < 1.5 + 2.4 * Math.max(.2, moi.v - b.v) : b.d > .8)) { b.salue = true; if (hasard() < b.allure.salue) b.corps.saluer(cote > 0 ? "l" : "r"); }
     const danse = pente > .06 && (b.pousse > 0 || Math.sin(b.t / 7 + b.phi * 3) > .55) || b.pousse > 0 && pente > .02;
     b.corps.poser(dt, {v: b.v, cadence: b.cadence * (1 - clamp(pente - .03, 0, .06) * 3) * (danse ? .85 : 1), libre: b.libre || b.v < b.vl - 1.5, pente, danse, arret: b.arret || b.v < .3, regard: passe && b.d < 6 && b.d > -1.5 ? cote * clamp(1.15 - b.d * .12, .35, 1) : 0}, loin);
-    g.updateMatrixWorld(true); tacheCoureur(g, b.corps.tache); feuxAdversaires(b.corps);
+    g.updateMatrixWorld(true); g.aJour = true; tacheCoureur(g, b.corps.tache); feuxAdversaires(b.corps);
   }
 }

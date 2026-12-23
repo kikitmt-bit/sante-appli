@@ -10,8 +10,7 @@ const FLOTTE = window.FLOTTE_U = {uVent: {value: 0}, uTF: {value: 0}};   // le v
 const OS = deux => `#include <skinning_pars_vertex>
   mat4 osDe(vec4 i, vec4 w) { return bindMatrixInverse * (w.x * getBoneMatrix(i.x) + w.y * getBoneMatrix(i.y)${deux ? "" : " + w.z * getBoneMatrix(i.z) + w.w * getBoneMatrix(i.w)"}) * bindMatrix; }`;
 const TISSU = `uniform float uVent, uTF;
-  vec3 tissu(vec3 p, vec3 n, float f) { if (f <= 0.) return p; float o = sin(uTF * 13. + p.y * 26. + p.x * 9.) * .6 + sin(uTF * 21. + p.y * 47. - p.x * 5.) * .4, l = max(0., f - .3) / .7 * uVent;
-    p += n * o * f * uVent * .012; p.z -= l * (.1 + .015 * o); p.y += l * .03; return p; }`;
+  vec3 tissu(vec3 p, vec3 n, float f) { if (f <= 0.) return p; return p + n * (sin(uTF * 13. + p.y * 26. + p.x * 9.) * .6 + sin(uTF * 21. + p.y * 47. - p.x * 5.) * .4) * f * uVent * .012; }`;
 const AVEC_VENT = o => Object.assign(o, FLOTTE);
 
 /* le flanc de couleur d'un pneu (VeloPop, pneuG), peint sur le noir : il commence sous l'endroit le plus large, donc on ne le voit jamais droit derrière. Son bord est
@@ -87,14 +86,14 @@ function uneSeule(P, cles, L) {
 }
 /* les coutures : les arêtes entre deux couleurs du corps (le col, les manches, le cuissard, les gants), sauf sur la tête */
 function coutures(o) {
-  const g = o.geometry, {position: P, color: C, skinIndex: SI, skinWeight: SW, nLisse: N, flotte: FL} = g.attributes, I = g.index, n = P.count; if (!C || !SI) return;
+  const g = o.geometry, {position: P, color: C, skinIndex: SI, skinWeight: SW, nLisse: N, flotte: FL, coupe: K} = g.attributes, I = g.index, n = P.count; if (!C || !SI) return;
   const cles = Array.from({length: n}, (_, i) => cleCoin(P, i)), tete = new Set(); o.skeleton.bones.forEach((b, i) => { if (/head|neck|jaw|eye|tete|cou/i.test(b.name)) tete.add(i); });
   const nt = (I ? I.count : n) / 3, id = j => I ? I.getX(j) : j, aretes = new Map();
   for (let t = 0; t < nt; t++) for (let e = 0; e < 3; e++) { const ia = id(3 * t + e), ib = id(3 * t + (e + 1) % 3), a = cles[ia], b = cles[ib], k = a < b ? a + "|" + b : b + "|" + a;
     let A = aretes.get(k); if (!A) aretes.set(k, A = {ia, ib, t: []}); A.t.push(id(3 * t)); }
   const osPrincipal = i => { let m = 0, b = 0; for (let c = 0; c < 4; c++) { const w = lire(SW, i, c); if (w > m) { m = w; b = lire(SI, i, c); } } return b; };
   const ecartCouleur = (i, j) => Math.max(Math.abs(C.getX(i) - C.getX(j)), Math.abs(C.getY(i) - C.getY(j)), Math.abs(C.getZ(i) - C.getZ(j)));
-  const garde = uneSeule(P, cles, [...aretes.values()].filter(A => A.t.length === 1 || A.t.length === 2 && ecartCouleur(A.t[0], A.t[1]) > .12 && !(tete.has(osPrincipal(A.ia)) && tete.has(osPrincipal(A.ib)))));
+  const garde = uneSeule(P, cles, [...aretes.values()].filter(A => (A.t.length === 1 ? !(K && K.getX(A.ia) && K.getX(A.ib)) : A.t.length === 2 && ecartCouleur(A.t[0], A.t[1]) > .12) && !(tete.has(osPrincipal(A.ia)) && tete.has(osPrincipal(A.ib)))));
   if (!garde.length) return;
   const r = new THREE.BufferGeometry(), index = [], col = (nom, k, valeur) => { const D = new Float32Array(garde.length * 4 * k); garde.forEach((A, i) => { for (let q = 0; q < 4; q++) for (let c = 0; c < k; c++) D[(4 * i + q) * k + c] = valeur(q < 2 ? A.ia : A.ib, q < 2 ? A.ib : A.ia, c, q); }); r.setAttribute(nom, new THREE.BufferAttribute(D, k)); };
   col("position", 3, (i, j, c) => lire(P, i, c)); col("aAutre", 3, (i, j, c) => lire(P, j, c)); col("aCote", 1, (i, j, c, q) => q % 2 ? 1 : -1); col("aN", 3, (i, j, c) => lire(N, i, c)); col("aN2", 3, (i, j, c) => lire(N, j, c));
@@ -109,13 +108,13 @@ function accrocher(o, nom, g, m, ordre = o.renderOrder) {
   const c = o.isSkinnedMesh ? new THREE.SkinnedMesh(g, m) : new THREE.Mesh(g, m); if (o.isSkinnedMesh) { c.bind(o.skeleton, o.bindMatrix); c.bindMode = o.bindMode; }
   c.userData.trait = true; c.name = nom; c.frustumCulled = false; c.renderOrder = ordre; o.add(c); return c;
 }
-/* ce qui est cerné : le corps (sa version simplifiée), les pneus, le cadre et la fourche */
+/* ce qui est cerné : le corps (sa forme simplifiée, sans ses couleurs), les pneus, le cadre et la fourche */
 const cerne = o => !o.userData.voile && (o.isSkinnedMesh ? /^figurine/.test(o.name) : o.userData.tag === "pneu" || o.name === "piece_fort" && o.parent && /^(direction|velo)$/.test(o.parent.name));
 function tracer(groupe) {
   const L = []; groupe.traverse(o => { if (o.isMesh && o.geometry && !o.userData.trait && cerne(o)) L.push(o); });
   for (const o of L) {
     if (!o.isSkinnedMesh) { accrocher(o, "trait", o.geometry, une("trait-piece", () => matiereTrait("piece"))); continue; }
-    const loin = o.name === "figurine" && o.parent && o.parent.children.find(n => n.name === "figurine_loin"), g = (loin || o).geometry, deux = deuxPoids(g.attributes.skinWeight);
+    const g = Figurine.alleger(o.geometry, .036, true), deux = deuxPoids(g.attributes.skinWeight); for (const n in g.attributes) if (!/^(position|skin)/.test(n)) g.deleteAttribute(n); lisserNormales(g);
     accrocher(o, "trait", g, une("trait" + deux, () => matiereTrait("corps", deux))); accrocher(o, "lisere", g, une("lisere" + deux, () => matiereTrait("corps", deux, true)), ORDRE.lisse + 3);
   }
 }
@@ -146,7 +145,7 @@ function eclairerCoureur(e) {
   e.groupe.traverse(o => { if (!o.isMesh || !o.geometry) return; const A = o.geometry.attributes;   // après les traits et les coutures, qui partent des formes d'origine
     if (o.name === "trait" && !o.isSkinnedMesh) o.geometry = resserrer(o.geometry, ["position", "nLisse"]);
     else if (o.name === "figurine") o.geometry = resserrer(o.geometry, ["position", "color", "skinIndex", "skinWeight", "nLisse"].concat(A.flotte ? ["flotte"] : []));
-    else if (o.material === rigide() && o.name !== "chaine" && !o.userData.base) o.geometry = resserrer(o.geometry, ["position", "normal", "color", "motif"]); });   // la chaîne bouge ses coins elle-même
+    else if (o.material === rigide() && o.name !== "chaine") o.geometry = resserrer(o.geometry, ["position", "normal", "color", "motif"]); });   // la chaîne bouge ses coins elle-même
 }
 
 /* ---- le vélo en trois ordres de dessin : sa matière, son trait, le liseré ----
@@ -162,7 +161,7 @@ function fondre(L, noms) {
 }
 function veloEnUn(e, actuel) {
   const pieces = [], traits = [], dessins = []; e.groupe.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) { if (o.name === "trait") traits.push(o); else if (o.material === rigide() && o.name !== "chaine") pieces.push(o); } });
-  const lot = (L, noms, matieres) => { const g = fondre(L, noms), places = L.map(() => NULLE);
+  const lot = (L, noms, matieres) => { const g = fondre(L, noms), places = new Float32Array(L.length * 16);   // une seule suite de nombres pour tous les dessins : three.js l'envoie telle quelle, sans la recopier
     for (const [m, ordre] of matieres) { m.uniforms.uPlaces = {value: places}; const M = new THREE.Mesh(g, m); M.name = "velo"; M.renderOrder = ordre; M.frustumCulled = false; M.matrixAutoUpdate = false; scene.add(M); dessins.push(M); } return {L, places}; };
   const lots = [lot(pieces, ["position", "normal", "color", "motif"], [[matiereCorps(pieces.length), ORDRE.cycliste]]), lot(traits, ["position", "nLisse"], [[matiereTrait(traits.length), ORDRE.cycliste], [matiereTrait(traits.length, false, true), ORDRE.lisse + 3]])];
   VELOS.push({e, actuel, lots, dessins});
@@ -171,5 +170,5 @@ function majVelos() {   // à chaque image, les pièces étant à leur place
   for (let k = VELOS.length - 1; k >= 0; k--) { const V = VELOS[k], G = V.e.groupe;
     if (!V.actuel()) { for (const M of V.dessins) { scene.remove(M); M.geometry.dispose(); M.material.dispose(); } VELOS.splice(k, 1); continue; }   // le vestiaire a refait cet équipage
     let vu = true; for (let p = G; p && vu; p = p.parent) vu = p.visible; for (const M of V.dessins) M.visible = vu;
-    if (vu) for (const l of V.lots) l.L.forEach((o, i) => { let ok = true; for (let p = o; p !== G && ok; p = p.parent) ok = p.visible; l.places[i] = ok ? o.matrixWorld : NULLE; }); }
+    if (vu) for (const l of V.lots) l.L.forEach((o, i) => { let ok = true; for (let p = o; p !== G && ok; p = p.parent) ok = p.visible; l.places.set((ok ? o.matrixWorld : NULLE).elements, i * 16); }); }
 }

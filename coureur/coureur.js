@@ -11,42 +11,37 @@
 "use strict";
 window.Coureur = (function () {
   const MATERIAU = new THREE.MeshLambertMaterial({ vertexColors: true, skinning: true });
-  const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
-  const _a = V(), _b = V(), _q = Q(), _qp = Q(), _qw = Q(), _p = V(), _s = V();
-  // (2/12, mesuré sur le vélo : le processeur était à 93 % avec 5 coureurs) on lit les positions et rotations déjà calculées
-  // (matrixWorld) au lieu de getWorldPosition, qui recalcule toute la chaîne des parents à chaque lecture ; chaque geste remet à
-  // jour l'os qu'il touche et ce qu'il porte, donc ce qu'on lit ensuite est juste
-  /* (12/12, Bulle lot 4, mesuré sur le vélo : ~3,8 ms par image pour poser le coureur, dont l'essentiel à refaire tout le corps) un os qui
-     tourne ne recalcule plus tout ce qu'il porte : il le marque « à refaire » (__p), et une place n'est recalculée que quand on la lit
-     (frais : le même calcul que three.js, parent × matrice locale, donc le même résultat au bit près ; contrôlé sur des centaines d'images).
-     Coureur.paresseux = false (ou ?os_paresseux=0) : comme avant. */
-  const API = { paresseux: !/[?&]os_paresseux=0(&|$)/.test(location.search) };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
+  const _a = V(), _b = V(), _d = V(), _q = Q(), _r = Q(), _p = V(), _s = V();
+  /* ---------- le squelette, sans calcul inutile (23/12 : une pose coûte moitié moins, au même geste près) ----------
+     Un os qui tourne ne recalcule rien : il se note, avec tout ce qu'il porte, « à refaire ». Sa place (frais) et sa rotation dans le monde (tour) ne sont calculées
+     que quand on les lit, une seule fois.
+       __m : sa matrice locale est à refaire ; __p : sa place ; __r : sa rotation dans le monde (__w) ; __t : il a quitté la pose de repos.
+     On écrit ses rotations sans passer par three.js (tourner), qui recalculerait à chaque fois des angles d'Euler dont personne ne se sert. */
   function frais(o) {
-    if (o.__p) { const p = o.parent; if (p) o.matrixWorld.multiplyMatrices(frais(p), o.matrix); else o.matrixWorld.copy(o.matrix); o.__p = false; }
+    if (o.__p) { if (o.__m) { o.updateMatrix(); o.__m = false; } o.matrixWorld.multiplyMatrices(frais(o.parent), o.matrix); o.__p = false; }
     return o.matrixWorld;
   }
-  function perimer(o) { const L = o.children; for (let i = 0; i < L.length; i++) { L[i].__p = true; perimer(L[i]); } }
-  function ecrire(os) {   // os vient de changer (sa rotation) : sa matrice locale, et tout ce qu'il porte à refaire
-    if (!API.paresseux) { os.updateMatrixWorld(true); return; }
-    os.updateMatrix(); os.__p = true; perimer(os);
+  function tour(o) { if (o.__r) { o.__w.multiplyQuaternions(tour(o.parent), o.quaternion); o.__r = false; } return o.__w; }
+  function perimer(o) { const L = o.children; for (let i = 0; i < L.length; i++) { const c = L[i]; if (c.__p && c.__r) continue; c.__p = c.__r = true; perimer(c); } }   // déjà à refaire : tout ce qu'il porte l'est aussi
+  function tourner(o, q) { const t = o.quaternion; t._x = q._x; t._y = q._y; t._z = q._z; t._w = q._w; }
+  function ecrire(os) {   // sa rotation dans le monde (__w) vient d'être choisie : la sienne, vue de son parent
+    tourner(os, _r.copy(tour(os.parent)).conjugate().multiply(os.__w)); os.__m = os.__p = os.__t = true; perimer(os);
   }
   const pos = o => V().setFromMatrixPosition(frais(o));
-  const quat = (o, q) => { frais(o).decompose(_p, q, _s); return q; };
+  const quat = (o, q) => { o.matrixWorld.decompose(_p, q, _s); return q; };   // la rotation d'une pièce du vélo
 
   /* ---------- les gestes de base (monde) ---------- */
   function aligner(os, enfant, cible) {   // tourne un os pour que la direction os → enfant vise la cible
-    _a.setFromMatrixPosition(frais(os)); _b.setFromMatrixPosition(frais(enfant));
-    const d0 = _b.sub(_a).normalize(), d1 = cible.clone().sub(_a).normalize();
-    _q.setFromUnitVectors(d0, d1); quat(os, _qw); quat(os.parent, _qp);
-    os.quaternion.copy(_qp.invert().multiply(_q.multiply(_qw))); ecrire(os);
+    _a.setFromMatrixPosition(frais(os)); _b.setFromMatrixPosition(frais(enfant)).sub(_a).normalize(); _d.copy(cible).sub(_a).normalize();
+    tour(os).premultiply(_q.setFromUnitVectors(_b, _d)); ecrire(os);
   }
-  function tournerMonde(os, axe, angle) {
-    _q.setFromAxisAngle(axe, angle); quat(os, _qw); quat(os.parent, _qp);
-    os.quaternion.copy(_qp.invert().multiply(_q.multiply(_qw))); ecrire(os);
-  }
+  function tournerMonde(os, axe, angle) { tour(os).premultiply(_q.setFromAxisAngle(axe, angle)); ecrire(os); }
   /* (8/12, lot 2b) les mains serrent le guidon : chaque doigt se replie en trois phalanges autour de la barre (vers la paume, d'après
-     le haut du vélo), le pouce passe dessous. Appelé après que la main vise sa prise : la pose de repos est remise à chaque image. */
-  const SERRE = [[1, 1.0], [2, 1.1], [3, .55]], _qd = new THREE.Quaternion();
+     le haut du vélo), le pouce passe dessous. Appelé après que la main vise sa prise : la pose de repos est remise à chaque image.
+     Les doigts repliés, eux, restent en place (vus de la main, ils ne changent pas) : refaits seulement quand ils vont vers les freins ou en reviennent. */
+  const SERRE = [[1, 1.0], [2, 1.1], [3, .55]], DOIGTS = ["index", "middle", "ring", "pinky"], _qd = new THREE.Quaternion();
+  function deplier(os, c) { for (const d of [...DOIGTS, "thumb"]) for (let k = 1; k < 4; k++) { const o = os[d + "_0" + k + "_" + c]; if (o) reposer(o); } os["hand_" + c].__serre = null; }
   function serrer(os, vo, c, s, haut, frein = 0) {
     if (!os["index_01_" + c]) return;
     const main = os["hand_" + c], sgc = c === "l" ? -1 : 1;
@@ -59,13 +54,15 @@ window.Coureur = (function () {
     if (n > 0) { D.addScaledVector(ax, -D.dot(ax)); if (D.lengthSq() > 1e-6) { D.normalize();
       const B = ax.clone().cross(L()).multiplyScalar(sgc).normalize(), ang = Math.atan2(B.clone().cross(D).dot(ax), B.dot(D)); tournerMonde(main, ax, ang); } }
     // 2. les doigts se replient vers la paume (à l'opposé du dos), en trois phalanges ; le pouce passe dessous
+    if (main.__serre != null && Math.abs(main.__serre - frein) < .004) return;
+    deplier(os, c); main.__serre = frein;
     const Lm = L(), B = ax.clone().cross(Lm).multiplyScalar(sgc).normalize(), sg = Math.sign(Lm.clone().cross(ax).dot(B)) || 1;
-    for (const d of ["index", "middle", "ring", "pinky"]) for (const [k, a] of SERRE) { const o = os[d + "_0" + k + "_" + c];
+    for (const d of DOIGTS) for (const [k, a] of SERRE) { const o = os[d + "_0" + k + "_" + c];
       // (lot 2c) avant un virage serré : l'index et le majeur s'allongent vers le levier de frein (moins repliés, sauf la dernière phalange)
       const f = d === "index" ? frein : d === "middle" ? frein * .8 : 0, ak = a * (1 - f * (k === 1 ? .75 : k === 2 ? .55 : .2));
-      if (o) tournerMonde(o, Lm, -sg * ak); }
+      if (o) { tournerMonde(o, Lm, -sg * ak); o.__t = false; } }
     const t1 = os["thumb_01_" + c];
-    if (t1 && os["thumb_03_" + c]) { const t = pos(os["thumb_03_" + c]).sub(pos(t1)); tournerMonde(t1, ax, (ax.clone().cross(t).dot(B) > 0 ? -1 : 1) * .6); }
+    if (t1 && os["thumb_03_" + c]) { const t = pos(os["thumb_03_" + c]).sub(pos(t1)); tournerMonde(t1, ax, (ax.clone().cross(t).dot(B) > 0 ? -1 : 1) * .6); t1.__t = false; }
   }
   function deuxOs(haut, milieu, bout, cible, pole) {   // la jambe ou le bras : le genou (coude) placé pour que le bout touche la cible
     const H = pos(haut), L1 = H.distanceTo(pos(milieu)), L2 = pos(milieu).distanceTo(pos(bout));
@@ -76,10 +73,10 @@ window.Coureur = (function () {
     aligner(milieu, bout, H.add(dir.multiplyScalar(d)));
   }
   function osDe(racine) { const o = {}; racine.traverse(n => { if (n.isBone) o[n.name] = n; }); return o; }
-  // la pose de repos : copiée une fois, remise par simple copie (skeleton.pose() inverse chaque matrice, et trois fois : une par version)
+  // la pose de repos : copiée une fois ; ensuite, seuls les os qui ont bougé y reviennent
   function memoriser(racine) { let sq = null; racine.traverse(n => { if (n.skeleton && !sq) sq = n.skeleton; }); if (sq) sq.pose();
-    const L = []; racine.traverse(n => { if (n.isBone) L.push([n, n.position.clone(), n.quaternion.clone(), n.scale.clone()]); }); return L; }
-  function figer(racine, L) { for (const [n, p, q, s] of L) { n.position.copy(p); n.quaternion.copy(q); n.scale.copy(s); } racine.updateMatrixWorld(true); }
+    const L = []; racine.traverse(n => { if (n.isBone) { n.updateMatrix(); n.__repos = [n.quaternion.clone(), n.matrix.clone()]; n.__w = Q(); n.__p = n.__r = true; L.push([n, n.position.clone(), n.quaternion.clone(), n.scale.clone()]); } }); return L; }
+  function reposer(n) { const [q, M] = n.__repos; tourner(n, q); n.matrix.copy(M); n.__m = n.__t = false; if (!(n.__p && n.__r)) { n.__p = n.__r = true; perimer(n); } }
 
   /* ---------- les mouvements (étape 4 du plan) ----------
      D'après la biomécanique du cyclisme (aucune image copiée) : assis, le genou presque tendu en bas du tour (~30° de flexion) et très plié
@@ -187,21 +184,19 @@ window.Coureur = (function () {
       this.geste = null;
       // les pièces qui tournent : leur repos, et l'axe du côté (x du vélo) vu de leur parent
       this.tourne = {};
-      this.reposC = memoriser(this.coureur); this.reposV = memoriser(this.velo);
-      figer(this.velo, this.reposV);
+      this.reposC = memoriser(this.coureur);
+      this.velo.updateMatrixWorld(true);
       // (lot 2c) la chaîne, les rayons et leur voile, le bidon, la fourche suspendue (userData copié par SkeletonUtils : sans fonctions)
-      this.rayons = []; this.voiles = []; this.details = []; this.pneus = []; this.dChaine = 0; this.vit = null;
+      this.rayons = []; this.voiles = []; this.details = []; this.dChaine = 0; this.vit = null;
       this.velo.traverse(n => { if (!n.isMesh) return;
         if (n.name === "chaine" && window.VeloPop && VeloPop.lienChaine) { this.majChaine = VeloPop.lienChaine(n); this.infoChaine = n.userData.chaine || null; this.details.push(n); }
-        // (lot 2d) la chape du dérailleur (elle suit le pignon), celle du dérailleur avant (le plateau), les petits détails cachés de loin, les pneus
+        // (lot 2d) la chape du dérailleur (elle suit le pignon), celle du dérailleur avant (le plateau), les petits détails cachés de loin
         const tg = n.userData.tag;
         if (tg === "chape") this.chape = n; if (tg === "chapeAv") this.chapeAv = n;
         if (tg === "detail" || tg === "chape" || tg === "chapeAv") this.details.push(n);
-        if (tg === "pneu" && n.userData.R && !(typeof LEGER !== "undefined" && LEGER && !(typeof PARAMS !== "undefined" && PARAMS.get("pneus") === "1"))) {   /* (14H-7) pas d'écrasement sur l'écran léger, ?pneus=1 pour le remettre */ n.geometry = n.geometry.clone(); this.pneus.push({ m: n, base: Float32Array.from(n.geometry.attributes.position.array), R: n.userData.R, e: n.userData.ecrase || .004, roue: n.parent.name }); }
         if (n.userData.tag === "rayons") this.rayons.push(n);
         if (n.userData.voile) { n.material = n.material.clone(); this.voiles.push(n); }
         if (n.userData.bidon) { const b = n.userData.bidon, v3 = o => new THREE.Vector3(o.x, o.y, o.z); this._bidonVelo = { mesh: n, centre: v3(b.centre), axe: v3(b.axe).normalize() }; } });
-      this.ecrase = this.pneus.reduce((m, p) => Math.max(m, p.e), 0);   // (lot 2d) le pneu s'écrase : tout le vélo descend d'autant (la jante, pas le pneu)
       if (this.infoChaine) { const I = this.infoChaine; this.vit = { r: Math.floor(I.def / I.nP), p: I.def % I.nP }; }
       const fb = this.vo.fourche_bas;
       if (fb && fb.userData.course) { const a = fb.userData.axe; this.fourche = { os: fb, axe: new THREE.Vector3(a.x, a.y, a.z).normalize(), course: fb.userData.course, repos: fb.position.clone() }; }
@@ -212,13 +207,16 @@ window.Coureur = (function () {
         this.tourne[n] = { repos: b.quaternion.clone(), axe: new THREE.Vector3(1, 0, 0).applyQuaternion(qp.invert()) };
       }
       // les mesures du coureur, au repos
-      figer(this.coureur, this.reposC);
+      this.coureur.updateMatrixWorld(true); for (const [n] of this.reposC) n.__p = n.__r = false;
       const o = this.os;
       this.longBras = pos(o.upperarm_l).distanceTo(pos(o.lowerarm_l)) + pos(o.lowerarm_l).distanceTo(pos(o.hand_l));
       this.pied = pos(o.foot_l).distanceTo(pos(o.ball_l));
-      this.hHanche = this.coureur.worldToLocal(pos(o.thigh_l)).y;
+      this.hHanche = this.coureur.worldToLocal(pos(o.thigh_l)).y; this.milieu = pos(o.thigh_l).add(pos(o.thigh_r)).multiplyScalar(.5);
+      this.racine = this.reposC[0][0]; this.coureur.__w = Q(); for (const [n] of this.reposC) n.__p = n.__r = true;
+      // les pièces du vélo qui ne bougent pas sur leur os : leur matrice locale est faite une fois
+      this.velo.traverse(n => { if (n.isMesh && n !== this.chape && n !== this.chapeAv && !n.userData.bidon) { n.updateMatrix(); n.matrixAutoUpdate = false; } });
     }
-    _tourner(n, angle) { const t = this.tourne[n]; if (t) this.vo[n].quaternion.copy(_q.setFromAxisAngle(t.axe, angle)).multiply(t.repos); }
+    _tourner(n, angle) { const t = this.tourne[n]; if (t) tourner(this.vo[n], _q.setFromAxisAngle(t.axe, angle).multiply(t.repos)); }
     _axes() { const G = this.groupe.matrixWorld;
       return { cote: V().set(1, 0, 0).transformDirection(G), devant: V().set(0, 0, 1).transformDirection(G), haut: V().set(0, 1, 0).transformDirection(G) }; }
     // un bras vers une cible, mélangé avec la pose qu'il a déjà (w = 0 : rien ne change)
@@ -251,9 +249,11 @@ window.Coureur = (function () {
       // (lot 2c) les gestes de temps en temps : boire (60 à 150 s), s'étirer après une côte (20 s de montée, puis 3 s de plat)
       if (pente > .05) { this.cote += dt; this.plat = 0; } else if (pente < .02) this.plat += dt;
       if (this.gestesAuto && !this.geste) {
-        if (this.cote >= 20 && this.plat > 3) { this.cote = 0; if (this._gestePossible("etirer", o, vitesse, pente)) this.jouer("etirer"); }
+        // o.calme === false : trop de choses à l'image, ou quelqu'un à côté ; le geste attend son tour (s'étirer : 20 s au plus après la côte)
+        const calme = o.calme !== false;
+        if (this.cote >= 20 && this.plat > 3) { if (calme && this._gestePossible("etirer", o, vitesse, pente)) { this.cote = 0; this.jouer("etirer"); } else if (this.plat > 20) this.cote = 0; }
         else if (this.plat > 3 && this.cote < 20) this.cote = Math.max(0, this.cote - dt);
-        if (!this.geste && this.t > this.prochainGeste) { if (this._gestePossible("boire", o, vitesse, pente)) { this.jouer("boire"); this.prochainGeste = this.t + 60 + hasard() * 90; } else this.prochainGeste = this.t + 5; }
+        if (!this.geste && this.t > this.prochainGeste) { if (calme && this._gestePossible("boire", o, vitesse, pente)) { this.jouer("boire"); this.prochainGeste = this.t + 60 + hasard() * 90; } else this.prochainGeste = this.t + 5; }
       }
       // (lot 2d) ce que le jeu demande : fêter le passage de la ligne, saluer le fantôme qu'on double, regarder derrière quand il revient
       const veutG = o.fete === "record" ? "feteRecord" : o.fete ? "fete" : o.salut && !(vitesse < .35) ? "salut" : null;
@@ -329,32 +329,24 @@ window.Coureur = (function () {
         this.dChaine += (this.angle - a0) * Rr;
         this.majChaine(this.dChaine, ia, ib, tt);
       }
-      // (lot 2d) les pneus s'écrasent un peu au sol (4 mm sur la route, 1 cm en VTT) : les sommets sous la ligne d'écrasement y sont ramenés
-      if (this.niveau === 0) for (const p of this.pneus) { const t = this.tourne[p.roue]; if (!t) continue;
-        const d = V().set(0, -1, 0).applyQuaternion(_q.setFromAxisAngle(t.axe, -this.roule)).applyQuaternion(_qp.copy(t.repos).invert());
-        const B = p.base, arr = p.m.geometry.attributes.position.array, lim = p.R - p.e;
-        for (let i = 0; i < arr.length; i += 3) { const pr = B[i] * d.x + B[i + 1] * d.y + B[i + 2] * d.z, k = pr > lim ? pr - lim : 0;
-          arr[i] = B[i] - d.x * k; arr[i + 1] = B[i + 1] - d.y * k; arr[i + 2] = B[i + 2] - d.z * k; }
-        p.m.geometry.attributes.position.needsUpdate = true; }
       // les rayons s'effacent dans un voile dès qu'ils tournent trop vite pour l'œil : cachés à 21 km/h (37 avant : au pas de la montée ils papillotaient, Kiki, 23/12)
       const loin = this.niveau > 0, flou = loin ? .8 : ent((vitesse - 3) / 5);   // (lot 2d) de loin : le voile seul
       if (this.rayons.length) { const cache = loin || (this.rayons[0].visible ? flou > .55 : flou > .45); for (const r of this.rayons) r.visible = !cache; }
       for (const v of this.voiles) { v.visible = flou > .02; const a = (this.rayons.length ? .5 : .6) * flou;
         if (v.material.uniforms && v.material.uniforms.uAlpha) v.material.uniforms.uAlpha.value = a; else v.material.opacity = a; }
       // la fourche suspendue : un ressort amorti, qui s'enfonce aux réceptions (o.choc) et sur les cahots (o.cahots), un peu sous le poids
-      const sq = this.niveau === 0 ? this.ecrase : 0; this.velo.position.y = -sq;
       if (this.fourche) { const F = this.fourche, C = F.course;
         if (o.fourche != null) { this.fz = o.fourche * C; this.fv = 0; }
         else { const bruit = (Math.sin(this.dist * 7.3) * Math.sin(this.dist * 3.1 + 1) + .6 * Math.sin(this.dist * 13.7 + 2)) * (o.cahots || 0);
           const cible = C * Math.max(0, Math.min(1, .18 + .15 * s.danse + .9 * (o.choc || 0) + .35 * bruit)), K = 191, Cd = 15.2, n = Math.max(1, Math.ceil(dt / .01)), h = dt / n;
           for (let i = 0; i < n; i++) { this.fv += (K * (cible - this.fz) - Cd * this.fv) * h; this.fz = Math.max(0, Math.min(C, this.fz + this.fv * h)); } }
         F.os.position.copy(F.repos).addScaledVector(F.axe, this.fz);
-        const a = this.fz * .96 / .99; this.velo.rotation.x = a; this.velo.position.y = -.41 * a - sq;   // l'avant s'abaisse d'autant (autour de la roue arrière)
+        const a = this.fz * .96 / .99; this.velo.rotation.x = a; this.velo.position.y = -.41 * a;   // l'avant s'abaisse d'autant (autour de la roue arrière)
       }
       // le vélo balance sous le danseur (du côté opposé à la jambe qui pousse) ; le tout penche dans les virages et à l'arrêt
       this.velo.rotation.z = -(.15 + .1 * s.sprint) * s.danse * Math.sin(this.angle);   // (lot 2d) au sprint, le vélo balance plus fort   // (lot 2c) dans un virage, le coureur penche un peu moins que le vélo (le buste, plus bas)
       this.pivot.rotation.z = -(s.incline + .15 * s.pied);
-      this.groupe.updateWorldMatrix(true, true);
+      this.pivot.updateWorldMatrix(true, false); this.velo.updateMatrixWorld(true);
 
       const os = this.os, vo = this.vo, G = this.groupe, { cote, devant, haut } = this._axes();
       // où sont les hanches : assis, en danseuse, debout au-dessus du cadre
@@ -373,9 +365,8 @@ window.Coureur = (function () {
         bas: c => pos(vo["bas_" + c]).add(devant.clone().multiplyScalar(-.05)).add(haut.clone().multiplyScalar(.01)),
       };
       const poignet = c => { const p = V(); for (const m of MAINS) p.add(P[m](c).multiplyScalar(s[m])); return p.multiplyScalar(1 / (s.cocottes + s.haut + s.bas)); };
-      const placer = h => { this.coureur.position.set(0, 0, 0); figer(this.coureur, this.reposC);
-        const ici = pos(os.thigh_l).add(pos(os.thigh_r)).multiplyScalar(.5);
-        this.coureur.position.add(this.pivot.worldToLocal(h.clone()).sub(this.pivot.worldToLocal(ici))); this.coureur.updateMatrixWorld(true); };
+      const placer = h => { const C = this.coureur; for (const L of this.reposC) if (L[0].__t) reposer(L[0]);   // au repos, le milieu des hanches amené en h
+        C.position.copy(this.pivot.worldToLocal(_a.copy(h))).sub(this.milieu); C.updateMatrix(); C.matrixWorld.multiplyMatrices(this.pivot.matrixWorld, C.matrix); quat(C, C.__w); this.racine.__p = this.racine.__r = true; perimer(this.racine); };
       const pencher = a => { tournerMonde(os.pelvis, cote, a * .55); tournerMonde(os.spine_01, cote, a * .17); tournerMonde(os.spine_02, cote, a * .15); tournerMonde(os.spine_03, cote, a * .13); };
       // le buste : pour chaque façon d'être (assis, danseuse, debout) et chaque prise du cintre, l'angle qui amène les épaules à 92 %
       // de la longueur des bras des poignets (cherché une fois par dichotomie)
@@ -448,15 +439,21 @@ window.Coureur = (function () {
           : pos(vo["bas_" + c]).add(devant.clone().multiplyScalar(.07))).multiplyScalar(s[m]));
         if (os["middle_01_" + c]) aligner(os["hand_" + c], os["middle_01_" + c], prise.multiplyScalar(1 / (s.cocottes + s.haut + s.bas)));
         const lache = GV && GV.lache && (GV.lache === "deux" || (c === "l") === (this.salutCote === "l")) && this.geste.t > .25 && this.geste.t < GV.duree - .35;
-        if (this.niveau === 0 && !lache) serrer(os, vo, c, s, haut, s.frein * (1 - s.haut));
+        if (this.niveau === 0 && !lache) serrer(os, vo, c, s, haut, s.frein * (1 - s.haut)); else if (os["hand_" + c].__serre != null) deplier(os, c);
       }
       if (GV) { const g = this.geste; g.t += dt * (g.vite ? 3 : 1);
         const w = ent(g.t / .6) * ent((GV.duree - g.t) / .6), ax = { cote, devant, haut };
         GV.faire(this, g.t, w, ax);
         if (g.t >= GV.duree) { this.geste = null; this._rangerBidon(); } }
+      // la place de chaque os, puis celle des formes attachées au squelette (la même pour toutes) ; le vélo a déjà la sienne
+      for (let i = 0; i < this.reposC.length; i++) frais(this.reposC[i][0]);
+      let modele = null; const C = this.coureur.matrixWorld, attacher = L => { for (const n of L) { if (!n.isSkinnedMesh) { if (n.isBone || n === this.coureur) continue; n.matrixWorld.copy(C); if (n.children.length) attacher(n.children); continue; }
+        if (!n.visible) continue; n.matrixWorld.copy(C); if (modele) n.bindMatrixInverse.copy(modele.bindMatrixInverse); else { n.bindMatrixInverse.copy(C).invert(); modele = n; } if (n.children.length) attacher(n.children); } };
+      attacher(this.coureur.children);
+      if (this.groupe.parent) this.groupe.parent.aJour = true;   // image.js : rien à refaire avant de dessiner
     }
   }
 
   async function equipage({ velo }) { return new Equipage(velo); }   // velo : ce que rend VeloPop.fabriquer
-  return Object.assign(API, { equipage, aligner, tournerMonde, deuxOs, MATERIAU });
+  return { equipage, MATERIAU };
 })();

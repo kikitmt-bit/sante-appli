@@ -11,7 +11,7 @@ import numpy as np
 import emballage
 
 ICI = Path(__file__).resolve().parent; SORTIE = ICI.parent / "coureur/adversaires.gz"; N = 24   # N : les poses d'un tour de manivelle
-ROUTE = dict(cadre="route", guidon="cintre", selle="course", pneus="noir", largeur="route", valves="simple", compteur="gps", regrouperJantes=True, finitionPuys=True)
+ROUTE = dict(cadre="route", guidon="cintre", selle="course", pneus="noir", largeur="route", compteur="gps", regrouperJantes=True, finitionPuys=True)
 CORPS = dict(profilBD="sport", haut="maillot", bas="cuissard", tete="route", lunettes="sport", coiffure="courte", barbe="aucune", chaussettes="hautes", chaussures="velo", gants="mitaines", yeux="ovales", bouche="neutre", extras=[])
 POSTURES = {"sport": dict(ROUTE, position="sport", roues="batons3", extras=[]), "aero": dict(ROUTE, position="course", roues="batons3", extras=[]), "droit": dict(ROUTE, cadre="vtt", largeur="vtt", guidon="plat", position="droite", roues="branches5", extras=[])}
 MODELES = {   # posture, corps, vélo, dessins du maillot (quatre au plus)

@@ -38,8 +38,8 @@ window.Gabarit = (function () {
   // la distance (m) d'un point à la peau de la tête, approchée (négative dedans)
   const distTete = p => (formeTete(p) - 1) * .135;
 
-  /* ===================== les coques (casques, bonnets…) =====================
-     Une coque a SA forme, jamais celle de la tête : une super-ellipsoïde d'exposant m (2 = ellipsoïde, demi-sphère du viking),
+  /* ===================== les coques (casques, casquette) =====================
+     Une coque a SA forme, jamais celle de la tête : une super-ellipsoïde d'exposant m (2 = ellipsoïde),
      de proportions A : B : Cz, centrée sur la tête (+ decal), étirée par mult(lon, lat) (la pointe d'un casque aéro). Elle est
      agrandie JUSTE ASSEZ pour contenir les points donnés (la tête, les cheveux, une marge) : elle ne peut pas rentrer dedans.
      f(lon, lat, eps) → {p, n, os} comme la tête ; eps <= DESSOUS donne le point d'en dessous (dessous(lon, lat)) : un rebord
@@ -101,17 +101,22 @@ window.Gabarit = (function () {
   /* f(u, v, eps) → {p, n, os} : un gabarit (tete, torse, ou une fonction à soi) ;
      o = { u0, u1, nu, haut, bas, nv, eps, col, boucle, bords, fond, colBord, lisse (ombré en douceur, d'après la normale du gabarit) } — haut / bas : nombre ou fonction de u ;
      eps(u, v) et col(u, v, i, j) : nombre / texte ou fonction (i, j = la case : on peint par case, donc à bords nets) ;
-     bords = { haut, bas, gauche, droite } (true : un rebord jusqu'à « fond », 0 = la peau ; par défaut, tous les bords ouverts). */
+     bords = { haut, bas, gauche, droite } (true : un rebord jusqu'à « fond », 0 = la peau ; par défaut, tous les bords ouverts) ; false : aucun rebord (une peinture) ;
+     cache(u, v) : vrai là où une autre pièce la recouvre toujours ; une case cachée à ses quatre coins n'est pas faite
+     (ces coins portent « coupe » : la découpe est sous l'autre pièce, on n'y coud rien). */
   function nappe(f, o) {
     const nu = o.nu, nv = o.nv, E = typeof o.eps === "function" ? o.eps : () => o.eps ?? 0, C = typeof o.col === "function" ? o.col : () => o.col;
     const H = typeof o.haut === "function" ? o.haut : () => o.haut, B = typeof o.bas === "function" ? o.bas : () => o.bas, F = typeof o.fond === "function" ? o.fond : () => o.fond ?? 0;
-    const bords = Object.assign({ haut: true, bas: true, gauche: !o.boucle, droite: !o.boucle }, o.bords || {});
+    const tous = o.bords !== false, bords = Object.assign({ haut: tous, bas: tous, gauche: tous && !o.boucle, droite: tous && !o.boucle }, o.bords || {});
     const ni = o.boucle ? nu : nu + 1, U = i => o.u0 + (o.u1 - o.u0) * i / nu, Vv = (i, j) => { const u = U(i); return H(u) + (B(u) - H(u)) * j / nv; };
     const P = [], P0 = [];
     for (let i = 0; i < ni; i++) { P.push([]); P0.push([]); for (let j = 0; j <= nv; j++) { const u = U(i), v = Vv(i, j); P[i].push(f(u, v, E(u, v))); P0[i].push(f(u, v, F(u, v))); } }
     const I = i => o.boucle ? ((i % nu) + nu) % nu : i;
     const geo = new Fabrique();
+    const cache = o.cache && ((i, j) => o.cache(U(i), Vv(i, j)));
+    if (cache) P.forEach((L, i) => L.forEach((s, j) => { s.coupe = cache(i, j); }));
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+      if (cache && cache(i, j) && cache(i + 1, j) && cache(i + 1, j + 1) && cache(i, j + 1)) continue;
       const a = P[I(i)][j], b = P[I(i + 1)][j], c = P[I(i + 1)][j + 1], d = P[I(i)][j + 1];
       const col = C((U(i) + U(i + 1)) / 2, (Vv(i, j) + Vv(i, j + 1) + Vv(i + 1, j) + Vv(i + 1, j + 1)) / 4, i, j), ref = V().add(a.n).add(b.n).add(c.n).add(d.n);
       geo.quad(a, b, c, d, col, ref, o.lisse);
@@ -128,7 +133,7 @@ window.Gabarit = (function () {
   }
 
   /* le balayage : un contour [[a, b], …] (a le long du côté, b le long de la normale) promené le long de points {p, n, os} ;
-     ech(k) = l'échelle du contour au point k ; les deux bouts fermés ; lisse : ombré en douceur (un tube rond, la grille du casque de foot). */
+     ech(k) = l'échelle du contour au point k ; les deux bouts fermés (un RUBAN est couché sur une autre pièce : ni dessous ni bouts ; contour.ouvert : pas de bouts) ; lisse : ombré en douceur (un tube rond, la grille du casque de foot). */
   function balayer(pts, contour, col, ech = () => 1, lisse = false) {
     const geo = new Fabrique(), N = pts.length, M = contour.length, S = [];
     for (let k = 0; k < N; k++) {
@@ -136,18 +141,18 @@ window.Gabarit = (function () {
       const n = pts[k].n.clone().addScaledVector(t, -pts[k].n.dot(t)).normalize(), c = t.clone().cross(n).normalize(), e = ech(k);
       S.push(contour.map(([a, b]) => ({ p: pts[k].p.clone().addScaledVector(c, a * e).addScaledVector(n, b * e), n: lisse ? c.clone().multiplyScalar(a).addScaledVector(n, b).normalize() : n, os: pts[k].os, os2: pts[k].os2, w2: pts[k].w2 })));
     }
-    for (let k = 0; k < N - 1; k++) for (let m = 0; m < M; m++) {
+    for (let k = 0; k < N - 1; k++) for (let m = contour.couche ? 1 : 0; m < M; m++) {
       const a = S[k][m], b = S[k][(m + 1) % M], c = S[k + 1][(m + 1) % M], d = S[k + 1][m];
       const mil = V().add(pts[k].p).add(pts[k + 1].p).multiplyScalar(.5), ref = V().add(a.p).add(b.p).add(c.p).add(d.p).multiplyScalar(.25).sub(mil);
       geo.quad(a, b, c, d, typeof col === "function" ? col(k) : col, ref, lisse);
     }
-    for (const [k, sens] of [[0, -1], [N - 1, 1]]) {   // les bouts
+    for (const [k, sens] of contour.couche || contour.ouvert ? [] : [[0, -1], [N - 1, 1]]) {   // les bouts
       const t = pts[Math.min(N - 1, k + 1)].p.clone().sub(pts[Math.max(0, k - 1)].p).normalize().multiplyScalar(sens), cen = { p: pts[k].p, n: t, os: pts[k].os, os2: pts[k].os2, w2: pts[k].w2 };
       for (let m = 0; m < M; m++) geo.tri(cen, Object.assign({}, S[k][m], { n: t }), Object.assign({}, S[k][(m + 1) % M], { n: t }), typeof col === "function" ? col(k) : col, t, lisse);
     }
     return geo.fin();
   }
-  const RUBAN = (l, e) => [[-l / 2, -e / 2], [l / 2, -e / 2], [l / 2, e / 2], [-l / 2, e / 2]];
+  const RUBAN = (l, e) => Object.assign([[-l / 2, -e / 2], [l / 2, -e / 2], [l / 2, e / 2], [-l / 2, e / 2]], { couche: true });
   const ROND = (r, n = 6) => Array.from({ length: n }, (_, k) => [r * Math.cos((k + .5) / n * PI * 2), r * Math.sin((k + .5) / n * PI * 2)]);
   // un chemin sur un gabarit : des points-clés [u, v, eps] reliés (pas = sous-divisions par segment)
   function chemin(f, cles, pas = 4) {
@@ -163,17 +168,17 @@ window.Gabarit = (function () {
   }
 
   /* la fabrique : des triangles orientés vers « ref » (dehors), une couleur et un os par sommet */
-  function Fabrique() { this.pos = []; this.cols = []; this.os = []; this.os2 = []; this.w2 = []; this.nor = []; this.lisse = false; }
+  function Fabrique() { this.pos = []; this.cols = []; this.os = []; this.os2 = []; this.w2 = []; this.nor = []; this.coupe = []; this.lisse = false; }
   Fabrique.prototype.tri = function (a, b, c, col, ref, lisse) {
     const nn = V().subVectors(b.p, a.p).cross(V().subVectors(c.p, a.p)); if (nn.lengthSq() < 1e-14) return;
     if (ref && nn.dot(ref) < 0) { const t = b; b = c; c = t; nn.negate(); }
     nn.normalize(); if (lisse) this.lisse = true;
-    for (const s of [a, b, c]) { this.pos.push(s.p.x, s.p.y, s.p.z); this.cols.push(col); this.os.push(s.os); this.os2.push(s.os2 || null); this.w2.push(s.w2 || 0); const n = lisse ? s.n : nn; this.nor.push(n.x, n.y, n.z); }
+    for (const s of [a, b, c]) { this.pos.push(s.p.x, s.p.y, s.p.z); this.cols.push(col); this.os.push(s.os); this.os2.push(s.os2 || null); this.w2.push(s.w2 || 0); this.coupe.push(s.coupe ? 1 : 0); const n = lisse ? s.n : nn; this.nor.push(n.x, n.y, n.z); }
   };
   Fabrique.prototype.quad = function (a, b, c, d, col, ref, lisse) { this.tri(a, b, c, col, ref, lisse); this.tri(a, c, d, col, ref, lisse); };
   Fabrique.prototype.fin = function () {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
-    g.userData.couleurs = this.cols; g.userData.os = this.os; if (this.w2.some(w => w > 0)) { g.userData.os2 = this.os2; g.userData.w2 = this.w2; } if (this.lisse) g.userData.normales = this.nor; return g;
+    g.userData.couleurs = this.cols; g.userData.os = this.os; if (this.w2.some(w => w > 0)) { g.userData.os2 = this.os2; g.userData.w2 = this.w2; } if (this.lisse) g.userData.normales = this.nor; if (this.coupe.some(c => c)) g.userData.coupe = this.coupe; return g;
   };
 
   return { osTorse, TETE, TORSE, DESSOUS, coque, dirDe, angles, tete, torse, section, angleDe, formeTete, distTete, distTorse, normaleTete, nappe, balayer, chemin, repere, RUBAN, ROND, courbe, lis, cl, D };

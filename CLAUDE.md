@@ -9,7 +9,8 @@ Cette branche (`bulle-b-jeu`) n'a pas d'histoire commune avec `main` : elle ne p
 ## Se servir du dossier
 - `python fabriquer.py [dossier]` : fabrique la page (par défaut `dist/`) ; `code/ordre.json` = l'ordre des fichiers.
 - `python tests/page.py [bluetooth cable tacx duo faux_ami ligne fantome ambiances adversaires] [--images dossier]` : le jeu entier dans Chrome sans fenêtre, avec de faux appareils (~1 min 40).
-- `node tests/cable.cjs`, `coeur_vent.cjs`, `resistance.cjs`, `tacx.cjs`, `salle.mjs` : les règles seules, sans image.
+- `python tests/poids.py` : le poids de chaque pièce du vestiaire (~35 s) ; à lancer dès qu'on touche à une pièce du cycliste ou du vélo.
+- `node tests/cable.cjs`, `coeur_vent.cjs`, `resistance.cjs`, `tacx.cjs`, `salle.mjs` : les règles seules, sans image. `page.py` a aussi besoin de node dans le PATH (duo, faux_ami).
 - `outils/essai.py` : ouvrir le jeu dans un script ; `outils/salle_locale.mjs 8791 --ami` puis `?salle=8791` : rouler à deux sur ce PC.
 - `python outils/images_menu.py [nuit …]` : les images du menu, dans chaque ambiance.
 - `python outils/velo/tour.py --libre nom=dossier [nom=dossier …] [--sec 40]` : la mesure sur l'écran du vélo (par ADB), deux cyclistes, câble et ventilateur coupés ; il referme tout.
@@ -50,9 +51,18 @@ longueur (records et fantôme repartent de zéro), les lieux de `code/monde/rout
 **Pièges** : un commentaire `//` dans le texte d'un shader avale la fin de la ligne (écran vide, sans erreur) ; `outils/essai.py` avec `dossier="dist"` ne refabrique pas la page.
 
 
+## Le cycliste, son vélo, ses gestes (allégés le 23/12, sans perte visible)
+- **Une nouvelle pièce du vestiaire** (Kiki, 23/12) : jolie d'abord, légère, une par une. La fabriquer dans `coureur/figurine.js` ou `velopop.js`, passer `tests/poids.py` (2 500 triangles de plus que le choix le plus léger de l'emplacement, 47 000 pour la
+  tenue la plus lourde), la regarder de dos à la distance du jeu et de près, puis la montrer à Kiki. Les pièces gag ont été retirées, sauf le casque de foot US (refait). Une pièce retirée, gardée sur un appareil, redevient celle de base.
+- **Ne jamais dessiner ce qui ne se voit pas** : `enfouis` (velopop.js) retire les triangles enfermés dans une autre pièce ; `cache` (gabarit.js) ne fait pas les cases d'une nappe cachées sous une autre (le crâne sous les cheveux, les cheveux sous le casque) ;
+  `tuyau` fait un tube d'un seul tenant ; pas de couture sur la tête. Un bord découpé porte `coupe` : ni couture ni trait dessus.
+- **La pose** (`coureur.js`) : un os qui tourne se note « à refaire », avec tout ce qu'il porte ; sa place n'est calculée que si on la lit (`frais`, `tour`). Écrire une rotation par `ecrire` ou `reposer`, jamais directement : sinon l'os garde son ancienne place.
+  `poser` met aussi à jour les places de tout l'équipage (`aJour` : image.js ne les refait pas).
+- **Boire et s'étirer** partent seulement au calme (`momentCalme`) : personne à moins de 25 m, et moins de triangles à l'image que la moyenne des deux dernières minutes. Une règle générale, valable sur tout circuit.
+
 ## Les adversaires (chantier 10, 23/12)
 Des cyclistes tirés au sort sur la route, jamais les mêmes ni au même endroit. On les coupe dans les Options (« Les adversaires »). Aucun à deux joueurs, ni pendant le film de fin.
-- **Allégés** (`atelier/adversaires.py`) : un vrai cycliste du jeu, « photographié » en volume. Le corps et le vélo ne font qu'une forme, en trois finesses (16 000, 8 000 et 2 700 triangles ; changement à 12 et 42 m de la caméra),
+- **Allégés** (`atelier/adversaires.py`) : un vrai cycliste du jeu, « photographié » en volume. Le corps et le vélo ne font qu'une forme, en trois finesses (13 000, 7 000 et 2 700 triangles ; changement à 12 et 42 m de la caméra),
   et ses gestes sont enregistrés : 24 poses par tour de manivelle, assis, en haut du cintre, en bas, en danseuse, plus l'arrêt et le salut. Le jeu mélange deux poses (`Adversaire.poser`). Mêmes couleurs, même trait, même lumière que le vrai.
   Les couleurs sont à part (`teintes`) : `ficheAdversaire` tire la peau, le maillot, le vélo. Mesuré sur l'écran du vélo (23/12, 60 s de montée) : 29,1 images/s dans les trois cas. Deux cyclistes complets : calcul 14,4 ms, carte graphique 69 % ; moi + deux adversaires : 12,1 ms, 65 % ; moi + un cycliste complet + deux adversaires : 15,3 ms, 69 %.
 - **La course** (`code/course/peloton.js`) : quatre allures (`ALLURES` : promeneur, compagnon, costaud, fusée). Leur force est une part de TA puissance habituelle, fixée quand ils arrivent : **jamais d'élastique**, personne n'attend ni ne triche.

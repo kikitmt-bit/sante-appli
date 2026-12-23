@@ -28,6 +28,14 @@ impossibles à suivre, d'autres dans sa moyenne. Plus tard, sur des balades de 1
 2. **Fait le 23/12** : le tableau à droite, comme sur le croquis : ma place sur 12, le premier devant, le premier derrière, mon record ; les écarts en secondes, « dans ta roue » tout près. À la fin de la sortie, une ligne dit la place et les dépassements. Coupable.
 3. Régler les allures et les distances sur ses vraies sorties. La mesure sur le vélo montre qu'il y a la place pour un troisième adversaire (`VUS`) ; laissé à deux, car Kiki veut trois cyclistes au plus en temps normal, lui compris.
 
+## Le cycliste allégé (23/12, Kiki : « plus le jeu est fluide, plus on peut mettre de décor, de vie, de joueurs », carte blanche) : fait, pas en ligne, pas mesuré sur le vélo
+- **Triangles à chaque image** : sa tenue jaune et son vélo 51 200 → 32 500 ; avec le casque de foot US 60 000 → 35 000 ; un adversaire de près 16 000 → 13 000 (refaits avec le nouveau code, 400 Ko de moins à charger) ; toute l'image 166 000 → 138 000.
+  Écart d'image à la caméra du jeu : 0,1 % des points. Les gestes sont identiques à 0,2 mm près ; leur calcul passe de 2,2 à 1,6 ms (PC ralenti comme l'écran du vélo). Le calcul total d'une image ne bouge presque pas : le dessin en prend les deux tiers.
+- **Vestiaire** : pièces gag retirées, sauf le casque de foot US, refait. Les prochaines une par une, avec `tests/poids.py` et l'accord de Kiki.
+- **Boire et s'étirer** : au calme seulement (`momentCalme`) ; sur le petit col, surtout au départ et au sommet. Un geste ne coûte presque rien ; la règle évite surtout qu'il tombe au milieu d'un dépassement.
+- **L'écran de course** : déjà sobre (quatre mises à jour par seconde, seulement ce qui change, ni flou ni animation permanente) : rien retiré. Ce qu'il coûte à la carte graphique ne se mesure que sur le vélo, en le cachant une minute.
+- Ensuite, « vélo libre » : mesurer avant / après, et avec ou sans l'écran de course.
+
 ## Les règles du moment (Kiki, 22/12 au soir)
 On arrête le code et la fluidité. On améliore le jeu par sa route et sa DA, **pas encore par le décor** : ni cabane, ni joli bâtiment. Ordre : le fantôme (fait), la base du paysage
 validée une dernière fois (montagnes, bas-côtés, herbe, buissons, arbres, diversité), la route qui passe sur elle-même. Aucune porte fermée sur les arbres (3D ou 2D).
