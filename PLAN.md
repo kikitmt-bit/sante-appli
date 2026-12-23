@@ -19,6 +19,8 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 | 11 | Rouler à deux, avec l'ami | en ligne, pas encore essayé pour de vrai |
 | 12 | L'heure et la saison : quatre moments, la neige, la vraie heure | fait et mis en ligne dans la nuit du 23/12, avis de Kiki attendu |
 
+**Le sommet du petit col reste nu (Kiki, 23/12).** Essayés sur images et vidéo : un passage entre deux murs de basalte (« on ne sait pas ce qu'ils foutent là »), un lac, une forêt serrée. Refusés : un petit col, en haut, c'est souvent sec et vide. Ne rien poser là sans qu'il le demande ; s'il change d'avis, la forêt.
+
 ## Les règles du moment (Kiki, 22/12 au soir)
 On arrête le code et la fluidité. On améliore le jeu par sa route et sa DA, **pas encore par le décor** : ni cabane, ni joli bâtiment. Ordre : le fantôme (fait), la base du paysage
 validée une dernière fois (montagnes, bas-côtés, herbe, buissons, arbres, diversité), la route qui passe sur elle-même. Aucune porte fermée sur les arbres (3D ou 2D).
