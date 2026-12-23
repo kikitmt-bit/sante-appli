@@ -283,13 +283,28 @@ public class Lanceur extends Activity {
 
     @Override protected void onResume() {
         super.onResume(); fermerCache = false; message.removeCallbacks(fermeture);
-        modeVelo(true, null); majNba();
+        modeVelo(true, null); majNba(); arreterVent();
         date.setText(new java.text.SimpleDateFormat("EEEE d MMMM", java.util.Locale.FRANCE).format(new java.util.Date()));
         sorties.relire();
         new Thread(() -> { if (Disposition.relire(this)) runOnUiThread(this::ranger); }, "disposition").start();
         if (android.os.SystemClock.elapsedRealtime() - serieDemandee > 3000) stopService(new Intent(this, RetourMenu.class));   // revenu au menu : « ⌂ Menu » n'a plus rien à faire là
         if (Serie.actif && android.os.SystemClock.elapsedRealtime() - serieDemandee > 3000) startService(new Intent(this, Serie.class).putExtra(Serie.ACTION, Serie.CACHER));   // la séance continue
         if (RedZone.actif && android.os.SystemClock.elapsedRealtime() - redZoneDemandee > 15000) startService(new Intent(this, RedZone.class).putExtra(RedZone.ACTION, RedZone.CACHER));   // le menu devant : la Red Zone se cache (la séance continue)
+    }
+
+    /* (23/12, Kiki : « je suis revenu au menu, le ventilateur souffle encore ») le menu devant : arrêt forcé du ventilateur, vérifié par le programme
+       du câble (vent.h). S'il ne tourne pas encore (démarrage de l'écran), il s'en charge lui-même en démarrant. */
+    private void arreterVent() {
+        new Thread(() -> {
+            java.net.HttpURLConnection c = null;
+            try {
+                c = (java.net.HttpURLConnection) new java.net.URL("http://127.0.0.1:8781/vent/arret").openConnection();
+                c.setConnectTimeout(1500); c.setReadTimeout(1500); c.setRequestMethod("POST");
+                c.setRequestProperty("Origin", "https://pathetico.pages.dev");
+                c.setDoOutput(true); c.setFixedLengthStreamingMode(0); c.getOutputStream().close(); c.getResponseCode();
+            } catch (Exception e) { /* pas de câble : rien à arrêter par ici */ }
+            finally { if (c != null) c.disconnect(); }
+        }, "vent").start();
     }
 
     /* (15/12, Kiki) la tuile NBA s'ouvre sur quatre choix : le résumé de la nuit et NBA Extra du jour, puis ceux de la veille. Le résumé

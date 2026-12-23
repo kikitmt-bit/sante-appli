@@ -239,6 +239,10 @@ tout seul après 6 s de silence. Force (règle de Kiki) : 1 km/h = 1,5 % depuis 
   réponse et n'est **pas exécuté**. Le thermostat du PC (depuis le 20/12, toutes les 30 s) et nous tirions nos numéros au même endroit (heure % 9000). Règle :
   chaque programme sa plage ; ici au-dessus du million. Le programme lit maintenant les réponses et vérifie qu'il tourne ; le rapport de séance dit « câble :
   ventilateur en route en … s ».
+- **Il soufflait encore au Menu perso (23/12)** : il peut répondre « ok » sans obéir ; l'allumage était vérifié, pas l'arrêt, et on abandonnait après 28 s
+  sans réponse. L'arrêt est maintenant vérifié deux fois, redemandé pendant 15 min au besoin. En plus, le Menu perso qui revient devant
+  (`POST /vent/arret`) et le programme du câble qui démarre forcent l'arrêt, seulement si le jeu a soufflé depuis le dernier arrêt forcé
+  (`/data/local/tmp/ventilateur-souffle`) : un ventilateur allumé à la main n'est pas touché. Rien à changer dans les jeux.
 - **Réponses perdues par le Wi-Fi** (panne du 19/12 au matin) : essai sans le vrai ventilateur, `velo-ecran/essais/vent_pertes.c`, à lancer après
   tout changement de `vent.h`.
 - Depuis le PC : `python velo-ecran/ventilateur.py etat` (ou `0` à `100`).

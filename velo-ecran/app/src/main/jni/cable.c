@@ -82,6 +82,7 @@ static void serveur(int ecoute, int tuyau) {
     long derniere_d1 = 0, demande_seance = 0, tentative = 0;
     int seance_propre = 0;
     signal(SIGPIPE, SIG_IGN);
+    ventForcer();   /* arrêté en plein vent la dernière fois : on l'éteint */
     for (;;) {
         struct pollfd p[3 + MAXC]; int n = 0;
         p[n].fd = ecoute; p[n++].events = POLLIN;
@@ -147,7 +148,8 @@ static void serveur(int ecoute, int tuyau) {
                         }
                     } else if (autorise && strncmp(q, "POST /vent/", 11) == 0) {
                         long pct = strtol(q + 11, &fin, 10);
-                        statut = fin == q + 11 || strncmp(fin, " HTTP/1.", 8) != 0 || pct < 0 || pct > 100 ? "400 Bad Request"
+                        if (strncmp(q + 11, "arret HTTP/1.", 13) == 0) { ventForcer(); statut = "204 No Content"; }   /* le Menu perso est devant */
+                        else statut = fin == q + 11 || strncmp(fin, " HTTP/1.", 8) != 0 || pct < 0 || pct > 100 ? "400 Bad Request"
                             : ventDemander((int) pct) ? "204 No Content" : "503 Service Unavailable";
                     } else if (autorise) {
                         statut = "400 Bad Request";
