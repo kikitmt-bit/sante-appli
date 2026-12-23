@@ -9,7 +9,8 @@ function mesurerTour(debut) {
 function rapportFluide() {
   if (!FLUIDE.n) return []; let ms = 0, calcul = 0; FLUIDE.bouts.forEach(b => { ms += b.ms; calcul += b.calcul; });
   return ["Bulle B · toute la sortie : " + (FLUIDE.n / ms * 1000).toFixed(1) + " images/s, " + (FLUIDE.lentes / FLUIDE.n * 100).toFixed(1) + " % en retard (plus de 50 ms), calcul " + (calcul / FLUIDE.n).toFixed(1) + " ms par image · ordres groupés : " + (BLOCS.multi ? "oui" : "non"),
-    "fluidité par bout de 50 m (mètre:images/s/retards/calcul en ms) : " + FLUIDE.bouts.map((b, k) => k * 50 + ":" + (b.n / b.ms * 1000).toFixed(1) + "/" + b.lentes + "/" + (b.calcul / b.n).toFixed(1)).filter(Boolean).join(" ")];
+    "fluidité par bout de 50 m (mètre:images/s/retards/calcul en ms) : " + FLUIDE.bouts.map((b, k) => k * 50 + ":" + (b.n / b.ms * 1000).toFixed(1) + "/" + b.lentes + "/" + (b.calcul / b.n).toFixed(1)).filter(Boolean).join(" "),
+    ...(PELOTON.t ? ["adversaires : ta place " + rangCourse() + " sur " + PARTANTS + " · doublés " + PELOTON.doubles + ", passé par " + PELOTON.doublePar + " · " + PELOTON.faits.join(" ; ")] : [])];
 }
 
 /* ---- les mesures, seulement avec ?diag=1 ----

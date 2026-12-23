@@ -3,6 +3,7 @@ carte graphique par bout de 50 m, plusieurs versions l'une après l'autre.
     python outils/velo/tour.py --libre nom=dossier [nom=dossier …]      (dossier = une page déjà fabriquée, avec index.html)
     nom=dossier?sol_net=0        un réglage en plus pour cette version-là
     nom=dossier?adversaires=2    deux adversaires allégés à la place du deuxième cycliste (?adversaires=2&fantome=1 : en plus d'un cycliste complet ; &glisse=1 : le tableau de course change d'ordre toutes les 2 s)
+    nom=dossier?sans_ecran=1     l'écran de course caché, pour savoir ce qu'il coûte
     --sec 40                     seulement le début du tour (~500 m) : assez pour comparer ce que coûte un effet
 Toujours deux cyclistes à l'écran (Kiki, 22/12 : c'est souvent le cas en vrai, le décor se règle avec eux) ; --seul : un seul, pour comparer.
 Jamais toucher l'écran pour le plein écran (22/12 : le toucher ouvrait le vestiaire, dont l'image 3D tournait pendant toute la mesure : essai à jeter) ;
@@ -55,6 +56,9 @@ DEUX = """(async () => { AMI.L = {autre: {roule: true, nom: "essai"}, etatDe() {
 # le pire du tableau de course : quatre lignes, un écart qui change sans cesse, et l'ordre toutes les deux secondes
 GLISSE = """(() => { const f = lignesTableau; lignesTableau = dt => { const L = f(dt), n = Math.floor(performance.now() / 2000) % 2, l = (cle, nom, s) => ({cle, cote: 0, s, rond: "#3F7D5A", nom, mot: n ? "se rapproche" : "s'éloigne", ton: n ? "bien" : "gare", ecart: dureeCourte(performance.now() / 500 % 40)});
   const M = [...L, l("x", "Lucie", -1), l("y", "Achille", -2)]; return n ? [M[1], M[0], M[3], M[2]] : M; }; })()"""
+# tout ce que le jeu écrit par-dessus l'image (les cadres, le profil, le tableau) : caché, pour savoir ce que ça coûte
+SANS_ECRAN = """(() => { const c = renderer.domElement; for (const e of document.body.children) if (!e.contains(c) && !/^(SCRIPT|STYLE)$/.test(e.tagName)) e.style.display = "none"; for (const e of c.parentElement.children) if (e !== c) e.style.display = "none";
+  return ![...document.querySelectorAll("body *")].some(e => e !== c && !e.contains(c) && e.offsetWidth > 0 && getComputedStyle(e).visibility !== "hidden"); })()"""
 EN_PLUS = {}   # par version : les réglages ajoutés à l'adresse
 
 
@@ -122,6 +126,8 @@ def ouvrir(nom):
                         quoi = "les adversaires ne sont pas là"
                 elif not quoi and "--seul" not in sys.argv and not evaluer(DEUX, 60):
                     quoi = "le deuxième cycliste n'est pas là"
+                if not quoi and "sans_ecran=1" in EN_PLUS.get(nom, "") and not evaluer(SANS_ECRAN):
+                    quoi = "l'écran de course n'est pas caché"
                 if quoi:
                     raise RuntimeError(f"{nom} : mesure refusée, {quoi}")
                 return charge

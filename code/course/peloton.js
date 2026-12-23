@@ -15,12 +15,12 @@ const ALLURES = [
   {nom: "fusée", part: .14, force: [1.8, 2.4], monte: 0, cadence: [92, 102], descente: 21, salue: .1, modeles: ["fusee"]}];
 const PARTANTS = 12, NOMS = {elle: "Lucie Inès Jeanne Zoé Clara Agathe Margot Salomé Élise Nina Rose Louise Alice Camille Mila Léonie Anouk Capucine".split(" "), lui: "Marius Hugo Gaspard Basile Léon Oscar Achille Sacha Félix Émile Jules Côme Bruno Nino Victor Lucien Ferdinand Gustave".split(" ")};
 const roulant = o => Object.assign({d: 0, v: 0, x: 0, vx: 0, but: 0, passe: new Set(), m0: 0, T: []}, o), CLE_ADVERSAIRES = "bulle_adversaires";
-const PELOTON = {L: [], moi: roulant({}), fantome: roulant({}), corps: [], prochain: 0, neuf: true, parti: false, proche: null, avant: 0, apres: 0, t: 0, m: 0, doubles: 0, doublePar: 0, noms: new Set(), voulu: PARAMS.has("adversaires") ? PARAMS.get("adversaires") !== "0" : !PARAMS.has("diag") && lireReglage(CLE_ADVERSAIRES, 1) !== 0};
+const PELOTON = {L: [], moi: roulant({}), fantome: roulant({}), corps: [], prochain: 0, neuf: true, parti: false, proche: null, avant: 0, apres: 0, t: 0, m: 0, doubles: 0, doublePar: 0, faits: [], noms: new Set(), voulu: PARAMS.has("adversaires") ? PARAMS.get("adversaires") !== "0" : !PARAMS.has("diag") && lireReglage(CLE_ADVERSAIRES, 1) !== 0};
 const hasard = PARAMS.has("hasard") ? (g => () => (g = g * 16807 % 2147483647) / 2147483647)(+PARAMS.get("hasard") || 1) : Math.random, entreDe = (a, b) => a + (b - a) * hasard();
 const pelotonActif = () => PELOTON.voulu && ADV.pret && !!S.mode && !FILM.actif && !AMI.route && !MENU.ouvert;
 function pelotonDepart() {
   const P = PELOTON, rang = 5 + Math.floor(hasard() * 5); P.L.forEach(rendreCorps);
-  Object.assign(P, {L: [], neuf: true, parti: false, prochain: 20, avant: rang - 1, apres: PARTANTS - rang, t: 0, m: 0, doubles: 0, doublePar: 0, noms: new Set()});
+  Object.assign(P, {L: [], neuf: true, parti: false, prochain: 20, avant: rang - 1, apres: PARTANTS - rang, t: 0, m: 0, doubles: 0, doublePar: 0, faits: [], noms: new Set()});
   P.moi.m0 = -400; P.moi.T = Array.from({length: 81}, (_, k) => k - 80);   // avant le départ : comme si j'étais arrivé à 5 m/s
 }
 /* l'heure des passages, tous les 5 m : noter(c, m) quand c arrive au mètre m de la sortie ; quand(c, m) la redonne */
@@ -75,7 +75,7 @@ function pelotonRouler(dt) {
     const w = b.libre ? 0 : b.w * (1 + .07 * Math.sin(b.t / 9 + b.phi) + .05 * Math.sin(b.t / 23 + 2 * b.phi)) * (pente > .03 ? 1 + b.allure.monte : 1) * (b.pousse > 0 ? 1.35 : 1);
     b.vl = Math.min(physiqueVelo(b.vl, w, pente, dt), Math.max(b.allure.descente, b.vl - 1.5 * dt)); if (b.d > PORTEE && b.vl < moi.v && b.d < PORTEE + 6 && vus(b) >= VUS) b.vl = moi.v;   // il attend son tour hors de vue
     b.v += clamp(Math.min(b.vl, b.plafond) - b.v, -3.5 * dt, 1.4 * dt); b.v = Math.max(0, b.v); b.d += (b.v - moi.v) * dt; noter(b, P.m + b.d);
-    if (b.devant ? b.d < -1.2 : b.d > 1.2) { b.devant = !b.devant; b.croise = P.t; if (b.devant) P.doublePar++; else P.doubles++; }   // une place de gagnée, ou de perdue
+    if (b.devant ? b.d < -1.2 : b.d > 1.2) { b.devant = !b.devant; b.croise = P.t; if (b.devant) P.doublePar++; else P.doubles++; P.faits.push(`${Math.round(P.m)} m ${b.devant ? "passé par" : "doublé"} ${b.allure.nom} ×${b.force.toFixed(2)}`); }   // une place de gagnée, ou de perdue
   }
   // 2. qui double qui : celui qui arrive de derrière passe à gauche ; il attend dans la roue s'il n'y a pas la place
   for (const b of P.L) b.plafond = 99;

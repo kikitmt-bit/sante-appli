@@ -59,6 +59,7 @@ longueur (records et fantôme repartent de zéro), les lieux de `code/monde/rout
 - **La pose** (`coureur.js`) : un os qui tourne se note « à refaire », avec tout ce qu'il porte ; sa place n'est calculée que si on la lit (`frais`, `tour`). Écrire une rotation par `ecrire` ou `reposer`, jamais directement : sinon l'os garde son ancienne place.
   `poser` met aussi à jour les places de tout l'équipage (`aJour` : image.js ne les refait pas).
 - **Boire et s'étirer** partent seulement au calme (`momentCalme`) : personne à moins de 25 m, et moins de triangles à l'image que la moyenne des deux dernières minutes. Une règle générale, valable sur tout circuit.
+- **Écran de course** : chaque cadre de `#planche` garde sa propre petite couche (`will-change: transform`, `page.css`) ; sans ça, une couche transparente plein écran est recopiée à chaque image (mesuré sur le vélo le 23/12). Pour connaître son coût : `tour.py --libre avec=dist "sans=dist?sans_ecran=1"`.
 
 ## Les adversaires (chantier 10, 23/12)
 Des cyclistes tirés au sort sur la route, jamais les mêmes ni au même endroit. On les coupe dans les Options (« Les adversaires »). Aucun à deux joueurs, ni pendant le film de fin.

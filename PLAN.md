@@ -28,13 +28,18 @@ impossibles à suivre, d'autres dans sa moyenne. Plus tard, sur des balades de 1
 2. **Fait le 23/12** : le tableau à droite, comme sur le croquis : ma place sur 12, le premier devant, le premier derrière, mon record ; les écarts en secondes, « dans ta roue » tout près. À la fin de la sortie, une ligne dit la place et les dépassements. Coupable.
 3. Régler les allures et les distances sur ses vraies sorties. La mesure sur le vélo montre qu'il y a la place pour un troisième adversaire (`VUS`) ; laissé à deux, car Kiki veut trois cyclistes au plus en temps normal, lui compris.
 
-## Le cycliste allégé (23/12, Kiki : « plus le jeu est fluide, plus on peut mettre de décor, de vie, de joueurs », carte blanche) : fait, pas en ligne, pas mesuré sur le vélo
+## Le cycliste allégé (23/12, Kiki : « plus le jeu est fluide, plus on peut mettre de décor, de vie, de joueurs », carte blanche) : fait, mesuré sur le vélo le 23/12, pas encore en ligne
 - **Triangles à chaque image** : sa tenue jaune et son vélo 51 200 → 32 500 ; avec le casque de foot US 60 000 → 35 000 ; un adversaire de près 16 000 → 13 000 (refaits avec le nouveau code, 400 Ko de moins à charger) ; toute l'image 166 000 → 138 000.
   Écart d'image à la caméra du jeu : 0,1 % des points. Les gestes sont identiques à 0,2 mm près ; leur calcul passe de 2,2 à 1,6 ms (PC ralenti comme l'écran du vélo). Le calcul total d'une image ne bouge presque pas : le dessin en prend les deux tiers.
 - **Vestiaire** : pièces gag retirées, sauf le casque de foot US, refait. Les prochaines une par une, avec `tests/poids.py` et l'accord de Kiki.
 - **Boire et s'étirer** : au calme seulement (`momentCalme`) ; sur le petit col, surtout au départ et au sommet. Un geste ne coûte presque rien ; la règle évite surtout qu'il tombe au milieu d'un dépassement.
-- **L'écran de course** : déjà sobre (quatre mises à jour par seconde, seulement ce qui change, ni flou ni animation permanente) : rien retiré. Ce qu'il coûte à la carte graphique ne se mesure que sur le vélo, en le cachant une minute.
-- Ensuite, « vélo libre » : mesurer avant / après, et avec ou sans l'écran de course.
+- **L'écran de course** : déjà sobre (quatre mises à jour par seconde, seulement ce qui change, ni flou ni animation permanente) : rien retiré. Mesuré sur le vélo, il coûtait pourtant environ un cinquième du travail de la carte graphique : ses cadres couvrent un sixième de
+  l'écran, mais le navigateur les collait sur une seule couche transparente plein écran. Chaque cadre a maintenant la sienne (`will-change` dans `page.css`) : un tiers de ce coût en moins (−7 % en tout), image inchangée.
+- **Mesuré sur l'écran du vélo (23/12)**, avant → après : calcul d'une image 14,3 → 11,6 ms avec un deuxième cycliste complet (deux fois, dans les deux ordres), 12,0 → 10,9 ms avec deux adversaires ; carte graphique inchangée (les
+  triangles en moins ne se voient pas : c'est la surface à peindre qui la charge) ; 29,1 images/s partout, de nuit aussi, 0 à 0,1 % en retard. La marge gagnée est donc du côté du processeur : elle sert aux cyclistes et aux gestes, pas au décor.
+- **Les allures des adversaires** : quatre vraies sorties rejouées contre 40 tirages chacune : autant de dépassements dans les deux sens, place d'arrivée au milieu. Rien n'est changé. Le rapport de sortie dit maintenant la place et chaque
+  dépassement (mètre, allure, force) : les prochaines sorties le montreront sans simulation.
+- **Un feu rouge absent d'une image signalée n'est pas un défaut** : l'image du ⚑ est trois fois plus petite que l'écran, un point aussi fin s'y perd (vérifié par une photo de l'écran du vélo).
 
 ## Les règles du moment (Kiki, 22/12 au soir)
 On arrête le code et la fluidité. On améliore le jeu par sa route et sa DA, **pas encore par le décor** : ni cabane, ni joli bâtiment. Ordre : le fantôme (fait), la base du paysage

@@ -32,7 +32,7 @@ button:disabled { opacity:.45;cursor:default }
 #hPret { top:34vh;font-size:min(10vh,7vw) }
 #hPret small { margin-top:.3em;font:700 .34em/1 var(--texte);letter-spacing:0 }
 #planche { position:fixed;inset:0;pointer-events:none;font:700 1.32vw/1.1 Arial,sans-serif;font-variant-numeric:tabular-nums }
-#planche>* { position:absolute;background:var(--papier);color:inherit;box-sizing:border-box;border:.23vw solid;border-radius:.75vw;box-shadow:.3vw .3vw var(--encre);padding:.85vw 1.15vw;white-space:nowrap }
+#planche>* { position:absolute;will-change:transform;background:var(--papier);color:inherit;box-sizing:border-box;border:.23vw solid;border-radius:.75vw;box-shadow:.3vw .3vw var(--encre);padding:.85vw 1.15vw;white-space:nowrap }
 #planche>button { pointer-events:auto;font:inherit }
 #planche button:active { background:#ffdf72;box-shadow:.12vw .12vw var(--encre) }
 #planche button:focus-visible { outline:3px solid #fff;outline-offset:4px }
