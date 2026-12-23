@@ -10,8 +10,8 @@ function lisserEcart(m, g, dt) {
   if (m.g === undefined || Math.abs(g - m.g) > 8) Object.assign(m, {g, lent: g, vu: Math.abs(g), sens: 0}); m.g = g; m.lent += (g - m.lent) * (1 - Math.exp(-dt / 4)); if (Math.abs(Math.abs(g) - m.vu) > .6) m.vu = Math.abs(g);
   const r = (g - m.lent) / 4; if (Math.abs(r) > .045) m.sens = Math.sign(r); else if (Math.abs(r) < .02) m.sens = 0; return m;   // plus d'une seconde gagnée ou perdue en vingt secondes
 }
-function ligneAdversaire(b, dt) {
-  const avant = b.devant, m = lisserEcart(b.ecran = b.ecran || {}, secondesAdversaire(b) * (avant ? 1 : -1), dt), vient = avant ? m.sens < 0 : m.sens > 0; let mot, ton = "";
+function ligneAdversaire(b) {
+  const avant = b.devant, m = b.ecran, vient = avant ? m.sens < 0 : m.sens > 0; let mot, ton = "";
   if (Math.abs(b.d) < 2.2) { mot = "à ta hauteur"; m.vu = 0; } else if (!PELOTON.parti) mot = avant ? "devant toi" : "derrière toi";
   else if (Math.abs(b.d) < 7) { mot = avant ? "à ta portée" : "dans ta roue"; ton = avant ? "bien" : "gare"; }
   else { mot = !m.sens ? "même allure" : vient ? "se rapproche" : "s'éloigne"; ton = !m.sens ? "" : vient === avant ? "bien" : avant ? "" : "gare"; }
@@ -24,7 +24,10 @@ function ligneRecord(dt) {
 }
 function lignesTableau(dt) {
   if (!TABLEAU.voulu || AMI.route || !S.mode) return []; const P = PELOTON, course = pelotonActif(), L = [], record = ligneRecord(dt); if (record) L.push(record);
-  if (course) for (const avant of [true, false]) { let b = null; for (const o of P.L) if (o.devant === avant && (!b || Math.abs(o.d) < Math.abs(b.d))) b = o; for (const o of P.L) if (o.devant === avant && o !== b && o.ecran) o.ecran.g = undefined; if (b) L.push(ligneAdversaire(b, dt)); }
+  if (course) {   // le plus proche de chaque côté, et celui qui vient de te doubler, ou que tu viens de doubler, pendant quelques secondes
+    let av = null, ar = null; for (const o of P.L) { lisserEcart(o.ecran = o.ecran || {}, secondesAdversaire(o) * (o.devant ? 1 : -1), dt); if (o.devant) { if (!av || o.d < av.d) av = o; } else if (!ar || o.d > ar.d) ar = o; }
+    for (const o of P.L) if (o === av || o === ar || P.t - o.croise < 6) L.push(ligneAdversaire(o));
+  }
   if (!L.length) return L; const rang = course ? rangCourse() : 0;
   L.push({cle: "moi", cote: 0, s: 0, rond: rang ? rang > 1 ? rang + "e" : "n°1" : "", nom: "Toi", mot: "", ton: "", ecart: rang ? "sur " + PARTANTS : dureeCourte(S.tour > 0 ? S.t - S.tourT0 : 0)});
   const place = l => TABLEAU.ordre.indexOf(l.cle);   // deux écarts presque égaux gardent leur ordre : rien ne clignote
@@ -32,7 +35,7 @@ function lignesTableau(dt) {
 }
 function majTableau() {
   const e = $("pCourse"), B = TABLEAU, L = lignesTableau(S.pause ? 0 : clamp(T - B.t, 0, 1)); B.t = T; if (e.hidden === !!L.length) e.hidden = !L.length;
-  if (!B.lignes.length) for (let i = 0; i < 5; i++) { const d = document.createElement("div"); d.innerHTML = "<i></i><span><b></b><small></small></span><strong></strong>"; d.hidden = true; e.append(d); const [rond, , ecart] = d.children; B.lignes.push({d, rond, nom: d.querySelector("b"), mot: d.querySelector("small"), ecart, cle: null, vu: {}}); }
+  if (!B.lignes.length) for (let i = 0; i < 7; i++) { const d = document.createElement("div"); d.innerHTML = "<i></i><span><b></b><small></small></span><strong></strong>"; d.hidden = true; e.append(d); const [rond, , ecart] = d.children; B.lignes.push({d, rond, nom: d.querySelector("b"), mot: d.querySelector("small"), ecart, cle: null, vu: {}}); }
   for (const l of B.lignes) if (l.cle !== null && !L.some(o => o.cle === l.cle)) { l.cle = null; l.d.hidden = true; l.d.classList.remove("glisse"); }
   let y = 0;
   for (const o of L) {

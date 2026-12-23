@@ -75,7 +75,7 @@ function pelotonRouler(dt) {
     const w = b.libre ? 0 : b.w * (1 + .07 * Math.sin(b.t / 9 + b.phi) + .05 * Math.sin(b.t / 23 + 2 * b.phi)) * (pente > .03 ? 1 + b.allure.monte : 1) * (b.pousse > 0 ? 1.35 : 1);
     b.vl = Math.min(physiqueVelo(b.vl, w, pente, dt), Math.max(b.allure.descente, b.vl - 1.5 * dt)); if (b.d > PORTEE && b.vl < moi.v && b.d < PORTEE + 6 && vus(b) >= VUS) b.vl = moi.v;   // il attend son tour hors de vue
     b.v += clamp(Math.min(b.vl, b.plafond) - b.v, -3.5 * dt, 1.4 * dt); b.v = Math.max(0, b.v); b.d += (b.v - moi.v) * dt; noter(b, P.m + b.d);
-    if (b.devant ? b.d < -1.2 : b.d > 1.2) { b.devant = !b.devant; if (b.devant) P.doublePar++; else P.doubles++; }   // une place de gagnée, ou de perdue
+    if (b.devant ? b.d < -1.2 : b.d > 1.2) { b.devant = !b.devant; b.croise = P.t; if (b.devant) P.doublePar++; else P.doubles++; }   // une place de gagnée, ou de perdue
   }
   // 2. qui double qui : celui qui arrive de derrière passe à gauche ; il attend dans la roue s'il n'y a pas la place
   for (const b of P.L) b.plafond = 99;
