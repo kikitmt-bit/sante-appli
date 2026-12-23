@@ -42,6 +42,7 @@ numpy, scipy, opencv, Pillow), qui réécrit `niveau/` en entier. Rien ne se ret
 | `foret.py` | `BOSQUETS` : où poussent les arbres, combien, lesquels ; buissons, herbe en plages, ombres |
 | `planche.py` | le dessin des arbres (chêne, hêtre, tilleul, bouleau, sapin) ; les herbes et les buissons viennent de `dessins.png` |
 | `ouvrages.py` | ponts, barrières (sans trait noir), panneaux |
+| `sommet.py` | le sommet du puy de Dôme, une petite image derrière la crête : ce qu'on voit, et ce qui s'allume la nuit |
 | `peinture.py` | la lumière du sol et les ombres |
 | `adversaires.py`, `adversaires.js` | les adversaires : leurs silhouettes (`MODELES`), leurs vélos ; écrit `coureur/adversaires.gz`, à refaire si le cycliste ou son vélo changent |
 | `croquis/plan.py`, `croquis/relief.py` | voir le tracé, son profil et le relief sans lancer le jeu |
@@ -88,14 +89,14 @@ Cinq ambiances, choisies au menu par de petites images, plus « Vraie heure » :
 - **Une autre ambiance** : une ligne dans `AMBIANCES`, ses images dans `atelier/ambiances.py`, son bouton dans `HEURES` (menu.js), `python outils/images_menu.py`. Après chaque `atelier/niveau.py` : relancer `atelier/ambiances.py` (la lumière du
   couchant et de la neige est peinte sur le relief).
 - Vraie heure (`ambianceDehors`) : la hauteur du soleil au milieu de la France, d'après l'horloge de l'appareil. Rien ne demande où l'on est. Jamais de neige tirée toute seule.
-- Le phare et les feux rouges : `phare.js` ; un feu par cycliste, accroché au vélo.
+- Le phare et les feux rouges : `phare.js` ; un feu par cycliste, accroché au vélo. Mon phare se calcule à chaque point du sol ; ceux des autres sont un maillage posé sur la route (`lueurDevant`), avec une rangée de coins sur chaque bord du goudron (`PISTE.GAUCHE`, `PISTE.DROITE`, écrits par `niveau.py`).
 
 ## Les règles d'un circuit (Kiki, 22/12 : « c'est le b.a.-ba, on en aura partout, il faut être carré »)
 Valables pour le petit col et pour tout circuit à venir, tiré au sort compris. Elles sont écrites une fois pour toutes les routes, jamais route par route ; `regles`, `bosses` et `marge` de `niveau.py` arrêtent la fabrication sinon.
 - **Une route, un marquage.** La grande route a une ligne pointillée d'un bout à l'autre : un trait de 3 m tous les 8 m, les mêmes partout, sur le pont, devant un chemin et devant un carrefour. La petite route n'en a pas.
 - **Une route qui arrive sur une autre** part d'équerre, a un trait plein de 12 m au milieu et un « cédez le passage » en travers de sa voie. Celle qui porte le carrefour garde son marquage. Le sol du carrefour est le sien aussi, au centimètre près (`raccorder` de `trace.py`) : jamais de marche.
-- **Un chemin de terre arrive à fleur de route** : le bord de la route continue tout droit devant lui, à peine adouci (10 cm, `FONDU`), et le goudron reste plat sur toute sa largeur : ni vague, ni encoche, ni creux (Kiki, 23/12 : « qu'on voie bien le tracé de la route »).
-- **Glissières et bornes** (Kiki, 23/12, `securite` d'`ouvrages.py`) : une grande ligne droite (60 m au moins) avec du vide d'un côté (2,2 m de chute) a une glissière de ce côté **sur toute la ligne droite, ou pas du tout**. Un virage a des bornes à l'extérieur, d'un bout à l'autre, tous les 8 m ; jamais de glissière. Une borne = la vraie borne française : cylindre blanc, sommet en pointe ; bande **argentée** dans un virage (balise J1), **rouge** de chaque côté d'un carrefour ou d'une entrée de chemin (balise J3).
+- **Un chemin de terre arrive à fleur de route** : le bord de la route continue tout droit devant lui, à peine adouci (10 cm, `FONDU`) ; son herbe finit en pointe nette contre la route (`POINTE`, `affiner`, `accrocher`) ; et le goudron reste plat sur toute sa largeur : ni vague, ni encoche, ni creux (Kiki, 23/12 : « qu'on voie bien le tracé de la route »).
+- **Glissières et bornes** (Kiki, 23/12, `securite` d'`ouvrages.py`) : une grande ligne droite (60 m au moins) avec du vide d'un côté (2,2 m de chute) a une glissière de ce côté **sur toute la ligne droite, ou pas du tout**. Un virage a des bornes à l'extérieur, d'un bout à l'autre, tous les 8 m ; jamais de glissière. Une borne = la vraie borne française : cylindre blanc, sommet en pointe ; bande **argentée** dans un virage (balise J1), **rouge** de chaque côté d'un carrefour ou d'une entrée de chemin (balise J3) ; à un carrefour, elle est au milieu de l'arrondi, jamais devant une pancarte.
 - **Deux carrefours** sur la même route : 25 m entre eux au moins. **Une route ou un chemin ne s'arrête jamais au milieu d'un pré** : il va quelque part ou sort du pays.
 - **Le bord de la route** ne fait ni bosse, ni cassure, ni « droite, angle, droite ». **Un pont** a une raison d'être, une arche dégagée, et on ne repasse pas dessous juste après être passé dessus.
 

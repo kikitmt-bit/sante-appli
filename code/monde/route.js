@@ -1,9 +1,10 @@
 /* ============ la route : une boucle, un point par mètre ============
    Ses points viennent de niveau/route.bin, écrit par l'atelier. s = le mètre sur la route (0 = la ligne) ; d = l'écart à l'axe (+ = à droite). */
 const PISTE = (() => {
-  const F = new Float32Array(Uint8Array.from(atob(ROUTE), c => c.charCodeAt(0)).buffer), N = F.length / 8, C = k => F.subarray(k * N, (k + 1) * N);
+  const F = new Float32Array(Uint8Array.from(atob(ROUTE), c => c.charCodeAt(0)).buffer), N = F.length / 10, C = k => F.subarray(k * N, (k + 1) * N);
   return {N, X: C(0), Z: C(1), Y: C(2), H: C(3), PENTE: C(4), COURB: C(5),   // place, cap, pente, courbure
-    LIGNE: C(6), OMBRE: C(7)};   // la trajectoire du cycliste (son écart à l'axe), l'ombre des arbres sur lui (0 à 1)
+    LIGNE: C(6), OMBRE: C(7),   // la trajectoire du cycliste (son écart à l'axe), l'ombre des arbres sur lui (0 à 1)
+    GAUCHE: C(8), DROITE: C(9)};   // de l'axe à chaque bord du goudron (m)
 })();
 const LONG = PISTE.N, SOMMET = PISTE.Y.indexOf(Math.max(...PISTE.Y));   // le tour (m), le mètre du col
 const LIEUX = [[0, "La vallée"], [240, "Le bas du col"], [560, "Le premier lacet"], [690, "Le balcon"], [850, "L'épingle des bois"], [930, "Sous le mont"], [1150, "La descente"], [1480, "Les lacets"], [1990, "La vallée"]];

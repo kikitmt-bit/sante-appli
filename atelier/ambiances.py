@@ -28,7 +28,7 @@ def ecrire(nom, a, perte=None):
 CIELS = {
     "brume": dict(bas=V(.905, .908, .868), milieu=V(.85, .888, .876), haut=V(.60, .75, .84), sombre=V(.835, .872, .876), clair=V(.95, .945, .91), soleil=(.27, V(1, .90, .66), .42), reste=.12, brume=(V(.885, .895, .86), .42), nuages=.75),
     "soir": dict(bas=V(1, .64, .36), milieu=V(.91, .48, .48), haut=V(.33, .30, .56), sombre=V(.52, .31, .50), clair=V(1, .68, .46), soleil=(.143, V(1, .60, .26), .9), reste=0, brume=None, nuages=1),
-    "nuit": dict(bas=V(.17, .26, .42), milieu=V(.075, .13, .27), haut=V(.025, .05, .13), sombre=V(.07, .115, .21), clair=V(.19, .26, .40), soleil=(.183, V(.25, .33, .5), .5), reste=0, brume=None, nuages=1),
+    "nuit": dict(bas=V(.142, .218, .362), milieu=V(.060, .106, .228), haut=V(.020, .041, .112), sombre=V(.058, .097, .18), clair=V(.16, .222, .348), soleil=(.183, V(.25, .33, .5), .5), reste=0, brume=None, nuages=1),
     "neige": dict(bas=V(.90, .925, .945), milieu=V(.66, .795, .905), haut=V(.27, .50, .76), sombre=V(.735, .80, .885), clair=V(.965, .98, 1.), soleil=(.40, V(1, .95, .84), .22), reste=0, brume=(V(.87, .91, .95), .10), nuages=1),
 }
 

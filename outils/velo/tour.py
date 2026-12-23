@@ -181,7 +181,7 @@ def main():
     srv = serveur(pages); os.environ["PORT_PC"] = str(srv.server_address[1]); cdp.preparer(); R = {}
     try:
         for nom in pages:
-            charge = ouvrir(nom); sec = court or round((Path(__file__).resolve().parents[2] / "niveau/route.bin").stat().st_size / 32 / VITESSE) + 1
+            charge = ouvrir(nom); sec = court or round((Path(__file__).resolve().parents[2] / "niveau/route.bin").stat().st_size / 40 / VITESSE) + 1
             with concurrent.futures.ThreadPoolExecutor(3) as ex:
                 page = ex.submit(evaluer, TOUR % (VITESSE, sec * 1000), sec + 40); time.sleep(5)
                 vu = ex.submit(ecran.releve, sec - 4)

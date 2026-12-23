@@ -84,13 +84,16 @@ def securite(R):
     """glissières et bornes : une seule règle, pour tout le pays (CLAUDE.md, « Les règles d'un circuit »)
         grande ligne droite avec du vide d'un côté : une glissière de ce côté, sur TOUTE la ligne droite, jamais un morceau
         virage : des bornes à bande argentée, à l'extérieur, d'un bout à l'autre du virage, toujours à la même distance l'une de l'autre
-        carrefour, entrée de chemin : deux bornes à bande rouge, une de chaque côté de ce qui arrive
+        entrée de chemin : deux bornes à bande rouge, une de chaque côté de ce qui arrive ; carrefour : les mêmes, chacune au milieu de l'arrondi
     -> (glissières [(ligne, côté, début, fin)], bornes [(x, z, vers la route (x, z), « virage » ou « entrée »)])"""
     rails, bornes, ronds = [], [], []; loin = lambda q, d: R.arbre.query(q)[0] < d
     for sorte, coin in (("route", 6.5), ("terre", 3.)):
         for l, u, s, w, m in niveau.carrefours(R, sorte):
             i = int(np.clip(round(m), 1, w.n - 2)); vers = l.P[u + 6 * s, :2] - w.P[i, :2]; r = l.demi + coin * .9 + .6; ronds.append((w.nom, w.P[i, :2], vers, r))
-            for v in (m - r, m + r): p, d = repere(w.P, np.clip(v, 0, w.n - 1)); d = d * np.sign(d @ vers); bornes.append((*(p[:2] + d * (w.demi + BORD)), *-d, "entrée"))
+            for k in (-1, 1):
+                if sorte == "terre": p, d = repere(w.P, np.clip(m + k * r, 0, w.n - 1)); d = d * np.sign(d @ vers); bornes.append((*(p[:2] + d * (w.demi + BORD)), *-d, "entrée")); continue
+                p, d = repere(w.P, np.clip(m + k * l.demi, 0, w.n - 1)); d = d * np.sign(d @ vers); t = w.P[min(i + 1, w.n - 1), :2] - w.P[i - 1, :2]; e = d + k * t / np.hypot(*t); e /= np.hypot(*e)   # au milieu de l'arrondi : ni avant, ni après le virage (Kiki, 23/12)
+                x = p[:2] + d * w.demi + e * np.arange(0, 9, .05)[:, None]; x = x[np.argmax(R.hauteur(*x.T, True)[2] > BORD)]; bornes.append((*x, *-e, "entrée"))
     for l in [w for w in niveau.voies(R) if w.nom != "V"] + niveau.voies(R)[:1]:
         u = np.arange(l.n); q, d = repere(l.P, u); t = np.unwrap(np.arctan2(-d[:, 0], d[:, 1])); c = trace.flouter(np.gradient(t), 4); q = q[:, :2]; vu = loin(q, 120)
         k = np.flatnonzero(np.diff(np.r_[0, np.abs(c) > .012, 0])); V = []   # les virages ; deux virages du même côté à moins de 25 m l'un de l'autre n'en font qu'un

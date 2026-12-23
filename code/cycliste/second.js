@@ -16,10 +16,11 @@ function roulerSecond(C, r, dt) {
   // jamais l'un dans l'autre : quand on est proches, il se tient à ma gauche. On roule à droite : la piste n'est qu'une bande de 2 m, mais la chaussée continue d'au moins 2,4 m à sa gauche (contrôlé tous les 3 m)
   const pres = clamp((12 - Math.abs(d)) / 6, 0, 1), libre = Math.min(r.lat, M.d - 1.2);
   C.lat += (clamp(lerp(r.lat, libre, pres), -2.4, .5) - C.lat) * clamp(dt * 3, 0, 1);
-  const p = pose(r.s, C.lat); let y = p.y; const h = hauteur(p.x, p.z); if (Math.abs(h - y) < .45) y = h;
+  const p = pose(r.s, C.lat);   // à la hauteur de la route, jamais à celle du terrain : aux bouts d'un pont, il plongeait de 40 cm (Kiki, 23/12)
   const pente = PISTE.PENTE[idx(r.s)] || 0, v = r.arret ? 0 : Math.max(0, r.v);
   C.incl += ((v > .25 ? clamp(Math.atan(v * v * (PISTE.COURB[idx(r.s + 3)] || 0) / 9.8) * 1.5, -.42, .42) : 0) - C.incl) * clamp(dt * 4, 0, 1);
-  g.position.set(p.x, y, p.z); g.rotation.set(-Math.atan(pente), Math.PI - p.h, 0);
+  g.position.set(p.x, p.y, p.z); g.rotation.set(-Math.atan(pente), Math.PI - p.h, 0);
+  lueurDevant(r.s, C.lat);
   // derrière la caméra ou perdu dans la brume : ni pose ni dessin
   const loin = _second.d.copy(g.position).sub(camera.position).length();
   g.visible = loin < 240 && _second.d.dot(camera.getWorldDirection(_second.c)) > -1.5; if (!g.visible) { if (C.tache.m) C.tache.m.visible = false; return; }

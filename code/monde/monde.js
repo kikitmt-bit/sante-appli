@@ -68,6 +68,9 @@ function finirChantier() {
   for (const f of CHANTIER.ensuite.splice(0)) { try { f(); } catch (e) { console.error(e); } }
   if (CHANTIER.depart && AMBIANCE.vue === AMBIANCE.cle) { const m = CHANTIER.depart; CHANTIER.depart = null; commencer(m); }
 }
+function imagePeinte(p) {   // une image rangée telle quelle dans le paquet
+  const im = new THREE.DataTexture(p.image, p.w, p.h, THREE.RGBAFormat); im.minFilter = p.loin ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; im.magFilter = p.loin === false ? THREE.NearestFilter : THREE.LinearFilter; im.generateMipmaps = !!p.loin; im.needsUpdate = true; return im;
+}
 async function batirMonde() {
   const t0 = performance.now(); let t = t0, octets = 0; const etape = async nom => { const n = performance.now(); CHANTIER.etapes.push([nom, Math.round(n - t)]); await souffler(); t = performance.now(); };
   const lu = n => { octets += n; avancement(.7 * octets / POIDS_NIVEAU); };
@@ -75,16 +78,13 @@ async function batirMonde() {
   const [paquet] = await Promise.all([lireFichier("monde.gz", lu).then(deballer), habiller(lu)]);
   await etape("lecture"); avancement(.75);
   RELIEF.G = paquet.relief; CHANTIER.palette = paquet.palette;
-  brancherBlocs(); construireCiel(geometrie(paquet.montagnes)); eclairerMonde();
+  brancherBlocs(); construireCiel(geometrie(paquet.montagnes), paquet.sommet); eclairerMonde();
   for (const o of paquet.mailles) {
     const g = geometrie(o), bloc = o.carreaux && carreaux(o.carreaux, o.i.BYTES_PER_ELEMENT, o.i.length), m = poserMaille(g, MATIERES[o.matiere], o.ordre, bloc);
     if (o.crete) poserMaille(g, MATIERES[o.crete], ORDRE.lisse, bloc);   // le même maillage, un pixel plus haut : la crête lissée
     if (o.cartes) { m.userData.cartes = Object.assign(o.cartes, {n: o.cartes.x.length, source: o.i.slice(), cles: new Float64Array(o.cartes.x.length)}); g.index.usage = THREE.DynamicDrawUsage; BLOCS.cartes.push(m); poserMaille(g, MATIERES.lisseFeuilles, ORDRE.lisse + 2); }
   }
-  for (const p of paquet.panneaux) {
-    const im = new THREE.DataTexture(p.image, p.w, p.h, THREE.RGBAFormat); im.minFilter = p.loin ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; im.magFilter = p.loin ? THREE.LinearFilter : THREE.NearestFilter; im.generateMipmaps = p.loin; im.needsUpdate = true;
-    poserMaille(geometrie(p), matierePanneau(im), 0);
-  }
+  for (const p of paquet.panneaux) poserMaille(geometrie(p), matierePanneau(imagePeinte(p)), 0);
   await etape("pose"); avancement(.8); await toutEnvoyer(); await etape("envoi");
   if (PELOTON.voulu) { await preparerAdversaires(); await etape("adversaires"); }
   CHANTIER.ms = Math.round(performance.now() - t0); majAuto(); requestAnimationFrame(boucle);

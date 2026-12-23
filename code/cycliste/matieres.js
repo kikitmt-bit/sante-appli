@@ -34,14 +34,17 @@ function matiereCorps(sorte, deux) {
 }
 /* le trait : la forme retournée, gonflée de 1,15 pixel (Kiki, 23/12 : 2 alourdissait les bras, les jambes et la roue ; à 0,8 il se perd dans le décor) et reculée de
    4 cm, pour ne jamais manger un petit détail. lisse : son liseré, 0,9 pixel de plus */
+/* au loin (dès ~15 m), le cycliste rapetisse et pas son trait : il finissait tout noir (Kiki, 23/12). Le trait reste alors à la taille d'un trait de 1,6 cm, et son liseré s'efface */
+const TRAIT_LOIN = lisse => `uniform vec2 uTaille; ${lisse ? "varying float vTrait;" : ""}
+  float epais(float z) { float k = clamp(projectionMatrix[1][1] * uTaille.y * .0078 / max(-z, .1), 0., 1.); ${lisse ? "vTrait = .5 * mix(.3, 1., k); return mix(.7, 2.05, k);" : "return 1.15 * k;"} }`;
+const ENCRE_TRAIT = lisse => ({fragmentShader: `${LUMIERE} ${lisse ? "varying float vTrait;" : ""} void main() { gl_FragColor = vec4(${NOIR}, ${lisse ? "vTrait" : "1."}); }`});
 function matiereTrait(sorte, deux, lisse) {
-  const corps = sorte === "corps", o = {side: THREE.BackSide, skinning: corps, uniforms: {uTaille: IMAGE.taille}, vertexShader: `${placeDe(sorte)} ${corps ? OS(deux) : ""} attribute vec3 nLisse; uniform vec2 uTaille;
+  const corps = sorte === "corps", o = {side: THREE.BackSide, skinning: corps, uniforms: {uTaille: IMAGE.taille}, vertexShader: `${placeDe(sorte)} ${corps ? OS(deux) : ""} attribute vec3 nLisse; ${TRAIT_LOIN(lisse)}
     void main() {
       ${corps ? "mat4 os = osDe(skinIndex, skinWeight); vec3 n = (os * vec4(nLisse, 0.)).xyz; vec4 p = os * vec4(position, 1.); p.w = 1.;" : "vec3 n = nLisse; vec4 p = vec4(position, 1.);"}
       vec4 v = viewMatrix * PLACE * p, q = projectionMatrix * v; vec2 d = (mat3(viewMatrix) * mat3(PLACE) * n).xy; float l = length(d);
-      if (l > 1e-4) q.xy += d / l * ${(lisse ? 2.05 : 1.15).toFixed(2)} * uTaille.y / 1080. * 2. / uTaille * q.w;
-      vec4 r = projectionMatrix * vec4(v.xy, v.z - .04, 1.); q.z = r.z / r.w * q.w; gl_Position = q; }`,
-    fragmentShader: `${LUMIERE} void main() { gl_FragColor = vec4(${NOIR}, ${lisse ? ".5" : "1."}); }`};
+      if (l > 1e-4) q.xy += d / l * epais(v.z) * uTaille.y / 1080. * 2. / uTaille * q.w;
+      vec4 r = projectionMatrix * vec4(v.xy, v.z - .04, 1.); q.z = r.z / r.w * q.w; gl_Position = q; }`, ...ENCRE_TRAIT(lisse)};
   return lisse ? lisere(o) : matiere(o);
 }
 /* une couture : un trait de 1,3 pixel sur une arête du corps, plus léger que le contour ; à peine avancé : une limite cachée sous le tissu doit le rester */

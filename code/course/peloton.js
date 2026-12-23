@@ -58,7 +58,9 @@ function seVoit(d) {
   for (let k = 1; k < 24; k++) { const u = k / 24; if (hauteur(lerp(c.x, p.x, u), lerp(c.z, p.z, u)) > lerp(c.y, p.y + 1.9, u)) return false; } return true;
 }
 const zoneDe = dv => clamp(4.5 + 2.6 * dv, 5, 22);   // à combien de mètres on commence à s'écarter pour doubler : plus tôt si l'on arrive vite
-function glisser(c, but, dt) { c.vx = clamp(c.vx + (4.8 * (but - c.x) - 4.4 * c.vx) * Math.min(dt, .05), -.9, .9); c.x += c.vx * dt; }
+function glisser(c, but, dt) {   // ax : on tourne le guidon peu à peu, sinon le vélo pivote d'un coup en commençant à doubler
+  const h = Math.min(dt, .05); c.ax = (c.ax || 0) + (4.8 * (but - c.x) - 4.4 * c.vx - (c.ax || 0)) * Math.min(1, 8 * h); c.vx = clamp(c.vx + c.ax * h, -.9, .9); c.x += c.vx * dt;
+}
 
 /* avant la pose de mon vélo : leur vitesse, qui double qui, et où chacun se place */
 function pelotonRouler(dt) {
@@ -67,7 +69,7 @@ function pelotonRouler(dt) {
     P.neuf = false; P.L = []; P.parti = S.dist > 5; for (const [d0, d1, chance] of [[90, 200, 1], [270, 440, .7], [-190, -85, 1]]) if (hasard() < chance && (d0 > 0 ? P.avant : P.apres) > 0 && !(P.parti && seVoit(d1))) recruter(P.parti && d0 > 0 ? PORTEE + 20 + d0 : entreDe(d0, d1));
   }
   if (S.vd > .3 && !S.pause) P.parti = true; const arret = S.pause || !P.parti, R = [moi, ...P.L]; moi.v = S.vd || 0; if (!arret) { P.t += dt; P.m += moi.v * dt; noter(moi, P.m); }
-  const F = P.fantome, C = FANTOME_C; if (C.vu && FANTOME.sG !== null) { F.d = ecart(FANTOME.sG, S.s); F.v = C.v; R.push(F); if (Math.abs(F.d) < 9) F.passe.add(moi); else F.passe.delete(moi); } else F.passe.clear();   // il se tient toujours à ma gauche (second.js)
+  const F = P.fantome, C = FANTOME_C; if (C.vu && FANTOME.sG !== null) { F.d = ecart(FANTOME.sG, S.s); F.v = C.v; R.push(F); if (Math.abs(F.d) < (F.passe.has(moi) ? 11 : 9)) F.passe.add(moi); else F.passe.delete(moi); } else F.passe.clear();   // il se tient toujours à ma gauche (second.js)
   const vus = b => P.L.reduce((n, o) => n + (o !== b && o.d > -4 && o.d < PORTEE ? 1 : 0), 0);
   // 1. chacun roule à son allure (vl), sauf quand quelqu'un le retient (plafond)
   if (!arret && dt > 0) for (const b of P.L) {
@@ -110,8 +112,9 @@ const _adv = {d: new THREE.Vector3(), c: new THREE.Vector3()};
 function pelotonPoser(dt) {
   if (!pelotonActif()) return; const P = PELOTON, moi = P.moi; feuxAdversaires(null); let pres = 16;
   for (const b of P.L) {
+    lueurDevant(S.s + b.d, trajectoire(S.s + b.d) + b.x);
     if (b.d < -16 || b.d > PORTEE + 10) { rendreCorps(b); continue; }
-    const s = S.s + b.d, p = pose(s, trajectoire(s) + b.x), h = hauteur(p.x, p.z); if (Math.abs(h - p.y) < .45) p.y = h; b.place.set(p.x, p.y, p.z); if (Math.abs(b.d) < pres) { pres = Math.abs(b.d); P.proche = b; }
+    const s = S.s + b.d, p = pose(s, trajectoire(s) + b.x); b.place.set(p.x, p.y, p.z); if (Math.abs(b.d) < pres) { pres = Math.abs(b.d); P.proche = b; }
     const loin = _adv.d.copy(b.place).sub(camera.position).length(), vu = loin < PORTEE && _adv.d.dot(camera.getWorldDirection(_adv.c)) > -1.5, avant = b.avant; b.avant = b.d;
     if (!vu) { rendreCorps(b); continue; }
     if (!b.corps) { b.corps = P.corps.find(c => !c.pris); if (!b.corps) P.corps.push(b.corps = nouvelAdversaire(P.corps.length)); b.corps.pris = true; b.corps.habiller(b.fiche); }

@@ -24,6 +24,6 @@ addEventListener("resize", tailleEcran); tailleEcran();
 /* les places des objets : seulement ce qui se voit ; un cycliste qui vient d'être posé a déjà les siennes (aJour : coureur.js, peloton.js) */
 function placer() { for (const o of scene.children) { if (!o.visible) continue; if (o.aJour) { o.aJour = false; continue; } o.updateMatrixWorld(); } }
 function dessiner() {
-  camera.updateMatrixWorld(); suivreCiel(); majBlocs(camera); majVelos(); placer(); grainVitesse(); renderer.render(scene, camera);
+  camera.updateMatrixWorld(); suivreCiel(); majBlocs(camera); majVelos(); envoyerLueurs(); placer(); grainVitesse(); renderer.render(scene, camera);
   if (LEGER) renderer.getContext().flush();   // l'image part tout de suite à la carte graphique du vélo
 }

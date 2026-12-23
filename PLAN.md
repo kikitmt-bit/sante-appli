@@ -28,7 +28,21 @@ impossibles à suivre, d'autres dans sa moyenne. Plus tard, sur des balades de 1
 2. **Fait le 23/12** : le tableau à droite, comme sur le croquis : ma place sur 12, le premier devant, le premier derrière, mon record ; les écarts en secondes, « dans ta roue » tout près. À la fin de la sortie, une ligne dit la place et les dépassements. Coupable.
 3. Régler les allures et les distances sur ses vraies sorties. La mesure sur le vélo montre qu'il y a la place pour un troisième adversaire (`VUS`) ; laissé à deux, car Kiki veut trois cyclistes au plus en temps normal, lui compris.
 
-## Le cycliste allégé (23/12, Kiki : « plus le jeu est fluide, plus on peut mettre de décor, de vie, de joueurs », carte blanche) : fait, mesuré sur le vélo le 23/12, pas encore en ligne
+## Ses huit captures du 23/12, toutes corrigées (carte blanche, mise en ligne accordée)
+1. **Trait noir des cyclistes au loin** : il s'affine avec la distance et pâlit (`TRAIT_LOIN` de `code/cycliste/matieres.js`), pour tous. Points qui changent fort d'une image à l'autre : comme avant.
+2. **La bosse au pont** (68 m) : les autres cyclistes suivaient la hauteur du terrain et non celle de la route : ils plongeaient de 40 cm aux deux bouts du pont. Vingt sauts par tour → aucun. Le coup de guidon pour s'écarter est trois fois plus doux.
+3. **La pointe des chemins de terre** (539 m) : la couleur du goudron s'étirait le long de l'herbe sur un mètre, et le lissage du bord peignait deux points de terre sur la route. Le chemin s'ouvre maintenant franchement au bord de la route (`POINTE` de
+   `relief.py`), son bord y est relu tous les 6 cm (`affiner`, `accrocher` de `niveau.py`). Vaut pour tous les chemins.
+4. **Le puy de Dôme** (1 016 m) : refait d'après sa photo (`atelier/sommet.py`) : antenne, anneau, mât, tour ronde, paraboles, bâtiment bas. La nuit : la couronne rouge, quelques fenêtres, et la lampe de l'antenne qui s'allume toutes les trois secondes.
+   Les couleurs de jour sont supposées : la photo est de nuit.
+5. **La borne devant la pancarte** (1 128 m) : à un carrefour, chaque borne à bande rouge est au milieu de l'arrondi (`securite`).
+6. **La lune** : trois aplats, un croissant d'ombre, des cratères ronds, deux anneaux pâles. **La nuit** : environ un huitième plus sombre.
+7. **Un phare pour chacun** : adversaires, fantôme, ami (`lueurDevant` de `phare.js`). Le même faisceau que le mien, posé sur la route comme un tapis de lumière : un seul dessin pour tous, 0,07 ms de calcul pour un cycliste, 0,26 pour trois (PC ralenti comme le vélo). Celui qui
+   arrive par derrière éclaire la route avant de se montrer. **Pas encore mesuré sur l'écran du vélo.**
+8. **Les captures du ⚑** : la vraie finesse de l'écran (1920 × 1080, avant 640 × 360), ~90 Ko, serrées à côté du jeu ; sans réseau, les plus vieilles perdent leur image, jamais leur endroit.
+Contrôles ajoutés à `tests/page.py` : `nuit` (phares, lampe, signalements) et, dans `adversaires`, personne ne saute.
+
+## Le cycliste allégé (23/12, Kiki : « plus le jeu est fluide, plus on peut mettre de décor, de vie, de joueurs », carte blanche) : fait, mesuré sur le vélo le 23/12, en ligne le 23/12
 - **Triangles à chaque image** : sa tenue jaune et son vélo 51 200 → 32 500 ; avec le casque de foot US 60 000 → 35 000 ; un adversaire de près 16 000 → 13 000 (refaits avec le nouveau code, 400 Ko de moins à charger) ; toute l'image 166 000 → 138 000.
   Écart d'image à la caméra du jeu : 0,1 % des points. Les gestes sont identiques à 0,2 mm près ; leur calcul passe de 2,2 à 1,6 ms (PC ralenti comme l'écran du vélo). Le calcul total d'une image ne bouge presque pas : le dessin en prend les deux tiers.
 - **Vestiaire** : pièces gag retirées, sauf le casque de foot US, refait. Les prochaines une par une, avec `tests/poids.py` et l'accord de Kiki.
@@ -39,7 +53,6 @@ impossibles à suivre, d'autres dans sa moyenne. Plus tard, sur des balades de 1
   triangles en moins ne se voient pas : c'est la surface à peindre qui la charge) ; 29,1 images/s partout, de nuit aussi, 0 à 0,1 % en retard. La marge gagnée est donc du côté du processeur : elle sert aux cyclistes et aux gestes, pas au décor.
 - **Les allures des adversaires** : quatre vraies sorties rejouées contre 40 tirages chacune : autant de dépassements dans les deux sens, place d'arrivée au milieu. Rien n'est changé. Le rapport de sortie dit maintenant la place et chaque
   dépassement (mètre, allure, force) : les prochaines sorties le montreront sans simulation.
-- **Un feu rouge absent d'une image signalée n'est pas un défaut** : l'image du ⚑ est trois fois plus petite que l'écran, un point aussi fin s'y perd (vérifié par une photo de l'écran du vélo).
 
 ## Les règles du moment (Kiki, 22/12 au soir)
 On arrête le code et la fluidité. On améliore le jeu par sa route et sa DA, **pas encore par le décor** : ni cabane, ni joli bâtiment. Ordre : le fantôme (fait), la base du paysage

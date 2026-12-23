@@ -27,7 +27,7 @@ function matiereSol({peint = true, lisse = ""}) {
       ${lisse === "route" ? `mat4 PV = projectionMatrix * viewMatrix; vec4 a = PV * vec4(position, 1.), q = PV * vec4(aB, 1.), r = PV * vec4(position + aO.xyz * .1, 1.); float bout = step(1.5, aO.w), e = mod(aO.w, 2.);
       vec2 d = (q.xy / q.w - a.xy / a.w) * uDemi; float l = length(d); vLis = vec2(0.);
       if (min(min(a.w, q.w), r.w) < .3 || l < .5) gl_Position = vec4(2., 2., 2., 1.);
-      else { float px = abs(dot((r.xy / r.w - a.xy / a.w) * uDemi, vec2(-d.y, d.x) / l)) * 10., large = min(2. / max(px, 1e-3), .4); vLis = vec2(mix(-large, large, e), large); gl_Position = PV * vec4(mix(position, aB, bout) + aO.xyz * vLis.x, 1.); }` : ""}
+      else { float px = abs(dot((r.xy / r.w - a.xy / a.w) * uDemi, vec2(-d.y, d.x) / l)) * 10., large = min(2. / max(px, 1e-3), .4); vLis = vec2(mix(-.12 * large, large, e), large);   /* vers l'extérieur seulement : vers l'intérieur, il peignait un trait de terre sur le goudron à la pointe des chemins */ gl_Position = PV * vec4(mix(position, aB, bout) + aO.xyz * vLis.x, 1.); }` : ""}
       ${lisse === "crete" ? "gl_Position.y += gl_Position.w / uDemi.y; float r = gl_Position.w * 1.01 + .1; gl_Position.z = (projectionMatrix[3].z / r - projectionMatrix[2].z) * gl_Position.w;   // remonté d'un pixel, reculé de 1 %" : ""}
     }`;
   const alpha = lisse === "route" ? "clamp((vLis.y - vLis.x) / max(length(vec2(dFdx(vLis.x), dFdy(vLis.x))), 1e-5), 0., 1.)" : lisse ? ".5" : "1.";

@@ -1,6 +1,6 @@
 """Le jeu entier dans Chrome, avec de faux appareils (aucun vrai vélo, aucun ventilateur, aucun serveur) :
 
-    python tests/page.py                 toutes les parties, 3 à la fois (~1 min)
+    python tests/page.py                 toutes les parties, 3 à la fois (~1 min 30)
     python tests/page.py cable duo       seulement celles-là ; --images dossier : garde une capture de chacune
 """
 import json, re, subprocess, sys, time
@@ -193,6 +193,25 @@ SORTIE = """() => { const vrai = dessiner, r0 = recruter; dessiner = () => {}; D
   recruter = r0; dessiner = vrai; return {metres: Math.round(S.dist), vus: vus.size, croises, visibles, surprises, place: placeCourse(), trous: Math.round(100 * trous * 8 / n), saut: +saut.toFixed(1), faux: faux.slice(0, 5), tous: [...vus].map(b => b.allure.nom + " " + b.fiche.modele).join(", ")}; }"""
 
 
+# un tour, les adversaires posés par le jeu : aucun ne monte ni ne descend plus vite que la route (aux bouts du pont, ils plongeaient de 40 cm : Kiki, 23/12), et mon guidon ne donne pas d'à-coup
+SAUTS = """()=>{ const dt=1/30,out=[],av=new Map(); let c0=null,c1=null,cap=0; S.mode='essai'; DIAG.course=null; S.s=5; pelotonDepart();
+ for(let t=0;t<330;t+=dt){ S.vd=S.v=S.v2=6.8; S.s=(S.s+6.8*dt)%LONG; S.dist+=6.8*dt; pelotonRouler(dt); const p=pose(S.s-6,0),q=pose(S.s+8,0); camera.position.set(p.x,p.y+2.2,p.z); camera.lookAt(q.x,q.y+1,q.z); camera.updateMatrixWorld(true); pelotonPoser(dt);
+  for(const b of PELOTON.L){ if(!b.corps){av.delete(b);continue} const y=b.place.y-pose(S.s+b.d,0).y,a=av.get(b); if(a!==undefined&&Math.abs(y-a)>.03) out.push([Math.round(S.s+b.d),+(y-a).toFixed(2)]); av.set(b,y)}
+  const c=Math.atan2(PELOTON.moi.vx,6.8); if(c1!==null) cap=Math.max(cap,Math.abs(c-2*c0+c1)); c1=c0; c0=c }
+ return {sauts:out.length,ou:out.slice(0,5),guidon:+(cap*180/Math.PI).toFixed(2)}}"""
+
+
+def nuit():
+    """la nuit : un phare et un feu rouge pour chacun, même pour celui qui arrive derrière moi ; la lampe du puy de Dôme qui clignote ; les signalements : l'image à la vraie finesse, rien ne se perd sans réseau"""
+    with ouvrir("leger=1&diag=1&adversaires=1&hasard=5&ambiance=nuit") as (p, s):
+        pas_a_pas(p); p.evaluate("()=>{S.s=1016;DIAG.course={s0:0,l:1e9,v:5};pelotonDepart();Object.assign(PELOTON,{neuf:false,parti:true,prochain:1e9});recruter(9);recruter(-12);__b.pose(1016,4)}")
+        a = p.evaluate("()=>{const f=LAMPE.feux.geometry.attributes.position,V=LUEURS.m.geometry.attributes,n=LUEURS.n*LUEURS.rangs.length*LUEURS.cols; let faux=0; for(let i=0;i<n;i++) for(const t of [V.position,V.vise,V.herbe]) if(!isFinite(t.getX(i))||!isFinite(t.getY(i))) faux++; return {phares:LUEURS.n,vus:LUEURS.m.visible,feu:f.getY(2)>-900,faux,adversaires:PELOTON.L.length}}")
+        l = p.evaluate("async()=>{const L=[]; for(let i=0;i<24;i++){suivreCiel(); L.push(CIEL.feu.value); await new Promise(r=>setTimeout(r,125));} return [Math.min(...L),Math.max(...L)]}"); image(p, "nuit"); dire("nuit", **a, lampe=l)
+        assert a["phares"] == a["adversaires"] >= 2 and a["vus"] and a["feu"] and not a["faux"] and l[0] < .2 and l[1] > .9
+        g = p.evaluate("async()=>{const o=await signaler(),im=new Image(); im.src=o.image; await im.decode(); const taille=o.image.length,gardes=(lireReglage(SIGNAL.cle,[])||[]).length,gros='x'.repeat(26e4); let ok=0; for(let k=0;k<25;k++) ok+=garderSignalements(lireReglage(SIGNAL.cle,[]).concat({id:'20261223-0000'+(10+k),image:gros})); const l=lireReglage(SIGNAL.cle,[]); return {large:im.width,ecran:renderer.domElement.width,taille,gardes,ok,restent:l.length,images:l.filter(q=>q.image).length,dernier:!!l.at(-1).image,erreurs:__erreurs}}")
+        dire("nuit", **g); assert g["large"] == min(1920, g["ecran"]) and g["taille"] < 4e5 and g["gardes"] == 1 and g["ok"] == 25 and g["restent"] == 20 and g["images"] >= 5 and g["dernier"] and not g["erreurs"]
+
+
 def adversaires():
     """les cyclistes tirés au sort : jamais l'un dans l'autre, toujours sur la route, personne n'apparaît sous nos yeux ; de jour, de nuit, et coupés dans les Options"""
     with ouvrir("leger=1&diag=1&adversaires=1&hasard=11&ambiance=nuit") as (p, s):
@@ -202,9 +221,10 @@ def adversaires():
         p.evaluate("()=>{S.s=300;DIAG.course={s0:0,l:1e9,v:5};pelotonDepart();Object.assign(PELOTON,{neuf:false,parti:true,prochain:1e9});recruter(9);recruter(17);__b.pose(300,4)}")
         v = p.evaluate(VUE); image(p, "adversaires"); a = p.evaluate("PELOTON.corps.filter(c=>c.g.visible).length"); p.evaluate("()=>{PELOTON.voulu=false;__b.image()}"); b = p.evaluate("PELOTON.corps.filter(c=>c.g.visible||c.tache.m&&c.tache.m.visible).length")
         dire("adversaires", **v, a_l_ecran=a, coupes=b); assert a == 2 and b == 0 and not v["faux"] and not v["erreurs"]
+        p.evaluate("PELOTON.voulu=true"); j = p.evaluate(SAUTS); dire("adversaires", **j); assert not j["sauts"] and j["guidon"] < .8, j
 
 
-PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome, ambiances, adversaires)}
+PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome, ambiances, nuit, adversaires)}
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if a in PARTIES]
     if len(noms) == 1:

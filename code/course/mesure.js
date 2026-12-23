@@ -37,7 +37,6 @@ function diagAvance(dt) {   // une image du cycliste qui roule tout seul
 function diagDuo(dt, S) {   // le second cycliste, à 1,10 m, sur la même trajectoire (velo.js)
   const D2 = DIAG.duo, g = D2.g, v = DIAG.course ? DIAG.course.v : 0, relief = PISTE.PENTE[idx(S.s)] || 0; if (!D2.actif) return;
   g.position.copy(COUREUR.g.position); g.rotation.copy(COUREUR.g.rotation); g.translateX(1.1); if (v > 0) g.translateZ(.64 * Math.sin(S.s * .046) + .19 * Math.sin(S.s * .13));
-  const y = hauteur(g.position.x, g.position.z); if (Math.abs(y - g.position.y) < .45) g.position.y = y;
   g.visible = COUREUR.g.visible; tacheCoureur(g, D2.tache);
   D2.e.poser(dt, {cadence: v > 0 ? Math.max(0, 82 + 4 * Math.sin(S.s * .07) - relief * 65) : 0, vitesse: v, pente: relief, virage: -VELO.incl || 0, effort: clamp(.48 + relief * 6, .18, .94), routeBulle: v > 0, braquet: 7, nBraquets: 15});
   feuSecond(D2.e);

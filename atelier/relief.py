@@ -29,6 +29,9 @@ def ondes(x, z):   # un sol jamais tout à fait plat : de longues ondulations, s
     s = np.sin; return .5 * s(x * .061 + 1.3 * s(z * .043 + .7)) + .5 * s(z * .073 - 1.1 * s(x * .051 + 2.1) + 1.9) + .28 * s(x * .137 + z * .092 + 1.4 * s(z * .031))
 
 
+POINTE = .1
+
+
 class Relief:
     def __init__(s):
         s.lignes, s.ponts = trace.pays(); s.peau = s.tendre()
@@ -83,4 +86,6 @@ class Relief:
         for p in s.ponts:   # sous un tablier, le sol s'enfonce un peu : il ne touche jamais la route du dessus
             a, c = p["P"][p["a"]], p["P"][p["b"]]; w = (c - a)[:2]; g = np.hypot(*w); w = w / g; u, v = (x - a[0]) * w[0] + (z - a[1]) * w[1], (z - a[1]) * w[0] - (x - a[0]) * w[1]; d = a[2] + (c[2] - a[2]) * u / g - h; h = h - .55 * lisse(0, .7, u) * lisse(0, .7, g - u) * lisse(p["demi"] + 1.3, p["demi"] + .6, np.abs(v)) * lisse(1.2, .3, d)
         if not tout: return h
-        d = [i for i, l in enumerate(s.lignes) if l.sorte not in ("terre", "eau")]; return h, e, s.fondu(E, A, B, range(len(E))), s.fondu(E, A, B, d)   # la distance au bord de tout ce qui se roule, puis du goudron seul
+        d = [i for i, l in enumerate(s.lignes) if l.sorte not in ("terre", "eau")]; f, dur = s.fondu(E, A, B, range(len(E))), s.fondu(E, A, B, d)
+        f = np.minimum(dur, f + POINTE * np.exp(-np.maximum(dur, 0) / .12))   # un chemin s'ouvre franchement au bord de la route : sans ça, une aiguille de terre de quelques centimètres la longe sur un mètre (Kiki, 23/12)
+        return h, e, f, dur   # la distance au bord de tout ce qui se roule, puis du goudron seul
