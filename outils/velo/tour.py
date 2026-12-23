@@ -4,6 +4,7 @@ carte graphique par bout de 50 m, plusieurs versions l'une après l'autre.
     nom=dossier?sol_net=0        un réglage en plus pour cette version-là
     nom=dossier?adversaires=2    deux adversaires allégés à la place du deuxième cycliste (?adversaires=2&fantome=1 : en plus d'un cycliste complet ; &glisse=1 : le tableau de course change d'ordre toutes les 2 s)
     nom=dossier?sans_ecran=1     l'écran de course caché, pour savoir ce qu'il coûte
+    --calme                      sans questions à la carte graphique toutes les 2 s : pour compter les vrais trous (« trous » : à quelle seconde, combien de trames)
     --sec 40                     seulement le début du tour (~500 m) : assez pour comparer ce que coûte un effet
 Toujours deux cyclistes à l'écran (Kiki, 22/12 : c'est souvent le cas en vrai, le décor se règle avec eux) ; --seul : un seul, pour comparer.
 Jamais toucher l'écran pour le plein écran (22/12 : le toucher ouvrait le vestiaire, dont l'image 3D tournait pendant toute la mesure : essai à jeter) ;
@@ -149,7 +150,7 @@ def bilan(r, v=None, sonde="", pas=50):
     if gpu:
         d |= {"gpu_pct": round(statistics.mean(gpu)), "gpu_max": max(gpu), "mhz": round(statistics.mean(mhz)) if mhz else None, "mhz_min": min(mhz) if mhz else None, "travail_gpu": round(statistics.mean(g * m / 100 for g, m in zip(gpu, mhz))) if mhz else None, "degres": [round(deg[0]), round(deg[-1])] if deg else None}
     if v:
-        d |= {"ecran_ips": v["images_par_s"], "ecran_tard_pct": v["en_retard_pct"], "accrocs": len(v["trous"]), "en_trames": v["en_trames"]}
+        d |= {"ecran_ips": v["images_par_s"], "ecran_tard_pct": v["en_retard_pct"], "accrocs": len(v["trous"]), "trous": v["trous"], "en_trames": v["en_trames"]}
     return d, {m: (round(ips(q), 1), round(tard(q), 1), round(statistics.mean(x[1] for x in q), 1)) for m, q in sorted(B.items())}
 
 
@@ -187,7 +188,7 @@ def main():
                 vu = ex.submit(ecran.releve, sec - 4)
                 sondes = []
                 while time.time() and not vu.done():   # une question courte toutes les 2 s (adb coupe à 30 s)
-                    sondes.append(sh("cat /proc/mali/utilization; grep -o 'g_cur_opp_freq = [0-9]*' /proc/gpufreq/gpufreq_var_dump; echo T $(cat /sys/class/thermal/thermal_zone0/temp)")); time.sleep(2)
+                    sondes.append("" if "--calme" in sys.argv else sh("cat /proc/mali/utilization; grep -o 'g_cur_opp_freq = [0-9]*' /proc/gpufreq/gpufreq_var_dump; echo T $(cat /sys/class/thermal/thermal_zone0/temp)")); time.sleep(2)
                 r, v = page.result(), vu.result()
             if evaluer(SEUL):
                 raise RuntimeError(f"{nom} : mesure à jeter, {evaluer(SEUL)}")

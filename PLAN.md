@@ -38,7 +38,11 @@ impossibles à suivre, d'autres dans sa moyenne. Plus tard, sur des balades de 1
 5. **La borne devant la pancarte** (1 128 m) : à un carrefour, chaque borne à bande rouge est au milieu de l'arrondi (`securite`).
 6. **La lune** : trois aplats, un croissant d'ombre, des cratères ronds, deux anneaux pâles. **La nuit** : environ un huitième plus sombre.
 7. **Un phare pour chacun** : adversaires, fantôme, ami (`lueurDevant` de `phare.js`). Le même faisceau que le mien, posé sur la route comme un tapis de lumière : un seul dessin pour tous, 0,07 ms de calcul pour un cycliste, 0,26 pour trois (PC ralenti comme le vélo). Celui qui
-   arrive par derrière éclaire la route avant de se montrer. **Pas encore mesuré sur l'écran du vélo.**
+   arrive par derrière éclaire la route avant de se montrer. **Mesuré sur l'écran du vélo le 23/12**
+   (400 premiers mètres, deux adversaires devant) : 29,1 images/s sans leurs phares, avec, et avec un troisième phare juste derrière moi ; calcul 11,6 / 11,8 / 12,2 ms ; carte graphique 60 à 66 %, l'écart se perd dans la variation d'une mesure à l'autre. Rien à limiter la nuit.
+   Le tour entier dans le pire cas (deux adversaires, le fantôme et un phare derrière, de nuit) : 29,1 images/s, calcul 13,7 ms, carte graphique 64 %, 99 % au plus haut.
+   **Le passage le plus fragile : 440 à 660 m** (la montée boisée). Trous d'un dixième de seconde en 60 s, sans relevés (`--calme`) : 1 de jour et 3 de nuit avec deux adversaires ; 7 ou 8 de nuit avec le fantôme en plus, avec ou sans les phares des
+   autres. Les phares n'y sont donc pour rien. Le calcul y est le même qu'ailleurs : ce n'est pas le processeur, sans doute la carte graphique (pas vérifié ; mesuré jusqu'à 800 m seulement). C'est là qu'il faut alléger avant d'ajouter du décor ou un quatrième cycliste.
 8. **Les captures du ⚑** : la vraie finesse de l'écran (1920 × 1080, avant 640 × 360), ~90 Ko, serrées à côté du jeu ; sans réseau, les plus vieilles perdent leur image, jamais leur endroit.
 Contrôles ajoutés à `tests/page.py` : `nuit` (phares, lampe, signalements) et, dans `adversaires`, personne ne saute.
 
@@ -74,7 +78,7 @@ Page montrée : « Bulle B : la finition du petit col ». Même tracé, même cl
 - **Fluidité** : les montagnes, l'éclat et le ciel se peignent du plus proche au plus lointain : 111 % de l'écran au lieu de 130 ; couleurs sur 16 bits à chaque point. Image identique (six endroits, cinq ambiances). **Sur le PC, aucun gain
   mesurable** (3,03 contre 3,09 ms par image : du bruit). **À mesurer sur le vélo** : `outils/velo/tour.py`, l'ancienne et la nouvelle, avec l'accord de Kiki.
 - **Mesuré sur le vélo le 23/12** (deux cyclistes, 1920 × 1080, 45 km/h ; ancienne → nouvelle) : carte graphique 69 → 64 % (tour entier), 70 → 66 % (1 min, ordre inverse), 77 → 70 % la nuit ; images montrées en retard 7,4 → 6,1 %, 7,6 → 6,7 %, 10,7 → 9,5 % ;
-  29,1 images/s partout (le plafond), calcul inchangé (14 ms). Des trous de 6 trames (un dixième de seconde) apparaissent pendant `tour.py`, dans les deux versions : surtout ses relevés (sans eux, 1 en 54 s) ; cause du dernier inconnue.
+  29,1 images/s partout (le plafond), calcul inchangé (14 ms). Des trous de 6 trames (un dixième de seconde) apparaissent pendant `tour.py`, dans les deux versions : surtout ses relevés (sans eux, 1 en 54 s) ; les autres tombent entre 440 et 660 m (voir « Ses huit captures du 23/12 », point 7).
 - Pesé puis laissé : ne pas dessiner au loin les branches plus fines qu'un demi-point (4 % des triangles seulement). La glissière du col finit dans une courbe très douce : conforme à la règle.
 - Contrôles : tour entier regardé dans les cinq ambiances (tous les 75 m), menu, options, vestiaire, départ, ligne, fin, film ; les huit essais de `tests/page.py` et les essais Node bons.
 - **Trouvé juste après la mise en ligne, corrigé, PAS en ligne** : ouvrir le menu entre l'appel de l'écran et le calcul de l'image (`APRES`, `code/course/jeu.js`) laissait une image se calculer au menu : le cycliste y gardait
