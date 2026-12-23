@@ -17,7 +17,7 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 | 9 | Le son : pneus, chaîne, déclic, vent, cloche au sommet ; jamais de musique, coupable | |
 | 10 | Un monde vivant | |
 | 11 | Rouler à deux, avec l'ami | en ligne, pas encore essayé pour de vrai |
-| 12 | L'heure et la saison : quatre moments, la neige, la vraie heure | fait dans la nuit du 23/12, avis de Kiki attendu |
+| 12 | L'heure et la saison : quatre moments, la neige, la vraie heure | fait et mis en ligne dans la nuit du 23/12, avis de Kiki attendu |
 
 ## Les règles du moment (Kiki, 22/12 au soir)
 On arrête le code et la fluidité. On améliore le jeu par sa route et sa DA, **pas encore par le décor** : ni cabane, ni joli bâtiment. Ordre : le fantôme (fait), la base du paysage
@@ -39,7 +39,10 @@ Mode d'emploi : CLAUDE.md, « L'heure et la saison ». La fin d'après-midi est 
 - L'ambiance est notée dans les signalements et dans le rapport de sortie.
 - Contrôles : les tours entiers regardés (une image tous les 55 m, quatre ambiances), vestiaire, film de fin, fantôme, passage de la ligne ; scintillement comparé à l'après-midi (nuit 0,2 fois, brume 0,9, couchant 1,15, neige 1,5 : des herbes sombres sur du blanc) ; l'essai `ambiances`.
 - **Mesuré sur l'écran du vélo** (deux cyclistes, 1920 × 1080, 45 km/h, le premier demi-kilomètre) : 29,1 images par seconde partout ; carte graphique 69 % du temps en ligne aujourd'hui, 72 % l'après-midi, 69 % la brume, 71 % le couchant,
-  70 % la neige, 78 % la nuit (le phare). Chargement 14 à 15 s. Images montrées en retard : 8 à 9 % (9,1 % en ligne), 10,8 % la nuit.
+  70 % la neige, 78 % la nuit (le phare). Refait sur la version mise en ligne (pont refait) : 29,1 images par seconde, 75, 72 et 79 % (après-midi, neige, nuit). Chargement 14 à 15 s. Images montrées en retard : 8 à 9 % (9,1 % en ligne), 10,8 % la nuit.
+- Changer de moment au menu : 0,6 à 1 s sur l'écran du vélo, sans recharger ; captures de cet écran regardées (menu, nuit, neige, couchant, brume).
+- **Trouvé sur ces captures** : une ligne verte en travers de la route à l'entrée du pont (le contrôle d'avant n'avait regardé que la sortie). Le tablier recouvre maintenant la route de 2 cm, d'un pilier à l'autre
+  (`ouvrages.py`), et le goudron prend peu à peu sa teinte en approchant (`peindre_nappe`) : plus rien à voir, dans les deux sens. Un pont se regarde toujours **à l'entrée et à la sortie, dans les deux sens**.
 - Pas fait : la pluie (à part, plus tard), un tirage au hasard.
 
 ## Les 9 drapeaux du 22/12 au soir : corrigés et en ligne le 23/12
@@ -48,8 +51,9 @@ Mode d'emploi : CLAUDE.md, « L'heure et la saison ». La fin d'après-midi est 
   plus rien sur le goudron (`relief.py`). `regles` contrôle toute la largeur de la route.
 - **Glissières et bornes** : une règle générale, dans CLAUDE.md (`securite` et `controle` d'`ouvrages.py`) ; bornes rondes à sommet pointu, argentées dans les virages, rouges aux entrées.
 - **Le triangle noir** (juste devant lui, au pied du col, deux sorties de suite) : jamais vu sur le PC (450 images à la suite, chaque couche éteinte à part, deux moteurs graphiques comparés). Cause probable, corrigée : une pièce de vélo cachée
-  (`NULLE` de `cycliste/matieres.js`) était réduite au point (0, 0, 0, 0), dont chaque carte graphique fait ce qu'elle veut, avec un trait noir autour ; les rayons se cachent et reviennent vers 35 km/h, donc au pied du col. **À confirmer
-  sur le vélo** : s'il revient, demander « vélo libre » et relire l'image là-bas de m 285 à 345.
+  (`NULLE` de `cycliste/matieres.js`) était réduite au point (0, 0, 0, 0), dont chaque carte graphique fait ce qu'elle veut, avec un trait noir autour ; les rayons se cachent et reviennent vers 35 km/h, donc au pied du col. **Vérifié
+  sur le vélo le 23/12** : près de 3 000 images à la suite au pied du col (m 270 à 355, 30 à 41 km/h, seul puis avec un ami qui passe devant), aucun triangle, ni dans cette version ni dans celle d'avant : jamais reproduit, donc pas
+  prouvé non plus. S'il revient, un ⚑ tout de suite.
 - **Les épaules** : le deltoïde et le trapèze du cycliste repris, sur le cycliste d'aujourd'hui ; tout le reste inchangé (Kiki, 23/12).
 - Kiki ne sait plus ce que montrait le drapeau 2 (m 165). Dans une page de revue, ne plus entourer le sujet : le rond le cachait.
 Même tracé, même clé `17ycpbk` : les records restent. 176 700 triangles par image en moyenne (170 600 avant), 31 dessins comme avant ; fluidité pas mesurée sur le vélo.

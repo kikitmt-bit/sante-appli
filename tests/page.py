@@ -35,6 +35,7 @@ def bluetooth():
     with ouvrir("leger=1&faux_trainer=200") as (p, s):
         p.wait_for_function("BT.appareil && BT.pilote === 'pente'", timeout=15000)
         p.evaluate("commencer('vraie')")
+        p.wait_for_function("CHANTIER.pret && AMBIANCE.vue === AMBIANCE.cle", timeout=40000)   # un ordinateur chargé met plus longtemps à préparer le monde : les 9 s comptent à partir d'ici
         p.wait_for_timeout(9000)
         a = p.evaluate(ETAT)
         for k in range(3):
