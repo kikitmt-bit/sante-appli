@@ -2,11 +2,11 @@
 const VUE = LEGER ? {brume: 260, loin: 1000} : {brume: 400, loin: 1000};   // la brume est pleine à « brume » mètres ; la caméra s'arrête à « loin »
 const canvas = $("c"), renderer = new THREE.WebGLRenderer({canvas, antialias: false, alpha: false, stencil: false, powerPreference: "high-performance"});
 renderer.setPixelRatio(1); if (LEGER) renderer.debug.checkShaderErrors = false;
-renderer.setClearColor(0x327AB5);
+renderer.setClearColor(0x327AB5); renderer.getContext().depthRange(0, .99);   // le reste est au ciel (ciel.js, fondDuCiel)
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1.6, .5, VUE.loin);
 scene.autoUpdate = false;   // les places sont mises à jour par placer()
 /* l'ordre de dessin : ce qui cache d'abord, le ciel en dernier (il ne reste que les points encore vides) */
-const ORDRE = {cycliste: -3, feuilles: -2, troncs: -1, route: 1, terrain: 3, ciel: 10, montagnes: 11, eclat: 12, lisse: 20};
+const ORDRE = {cycliste: -3, feuilles: -2, troncs: -1, route: 1, terrain: 3, montagnes: 9, ciel: 10, eclat: 12, lisse: 20};
 
 /* la taille de l'image : celle de l'écran ; FINESSE.cran = 1 : un sixième de moins, quand l'écran ne suit pas (ecrans/ecran.js) ; ?h=720 : choisie */
 const FINESSE = {cran: 0}, IMAGE = {w: 0, h: 0, demi: {value: new THREE.Vector2(960, 540)}, taille: {value: new THREE.Vector2(1920, 1080)}};
