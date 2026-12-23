@@ -2,7 +2,7 @@
    Rien ne se simule ici : peloton.js donne la place et les secondes, fantome.js ton record. Appelé quatre fois par seconde avec le reste de l'écran (planche.js), dans un
    moment creux ; un texte n'est écrit que s'il change. Une ligne appartient à quelqu'un : quand tu le doubles, SA ligne glisse sous la tienne. Coupable dans les Options ;
    absent à deux joueurs (l'écart avec l'ami est au-dessus du profil). */
-const CLE_TABLEAU = "bulle_tableau", TABLEAU = {voulu: lireReglage(CLE_TABLEAU, 1) !== 0, ordre: [], lignes: [], haut: -1, t: 0, fa: {}};
+const CLE_TABLEAU = "bulle_tableau", TABLEAU = {voulu: PARAMS.has("tableau") ? PARAMS.get("tableau") !== "0" : lireReglage(CLE_TABLEAU, 1) !== 0, ordre: [], lignes: [], haut: -1, t: 0, fa: {}};
 const HAUT_LIGNE = 3.85, HAUT_MOI = 2.95;   // en vw
 const dureeCourte = s => { s = Math.round(s); return s < 60 ? s + " s" : Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 /* l'écart affiché ne saute pas d'une seconde à l'autre, et la tendance se lit sur quelques secondes ; g : devant toi > 0, derrière < 0 (il passe par 0 quand on se double) ; m : la mémoire de cette ligne */

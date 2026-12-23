@@ -14,7 +14,7 @@ Cette branche (`bulle-b-jeu`) n'a pas d'histoire commune avec `main` : elle ne p
 - `python outils/images_menu.py [nuit …]` : les images du menu, dans chaque ambiance.
 - `python outils/velo/tour.py --libre nom=dossier [nom=dossier …] [--sec 40]` : la mesure sur l'écran du vélo (par ADB), deux cyclistes, câble et ventilateur coupés ; il referme tout.
   Seulement quand Kiki vient de dire que le vélo est libre.
-- Adresse : `?leger=1` (réglages de l'écran du vélo), `?diag=1` (mesures : `__diag`), `?s=600` (partir du mètre 600), `?faux_trainer=200`, `?faux_cable=1`, `?faux_ami=1`, `?ambiance=nuit`, `?adversaires=0|1` (avec `?diag=1` : aucun, sauf si on le demande), `?hasard=7` (le même tirage à chaque fois).
+- Adresse : `?leger=1` (réglages de l'écran du vélo), `?diag=1` (mesures : `__diag`), `?s=600` (partir du mètre 600), `?faux_trainer=200`, `?faux_cable=1`, `?faux_ami=1`, `?ambiance=nuit`, `?adversaires=0|1` (avec `?diag=1` : aucun, sauf si on le demande), `?hasard=7` (le même tirage à chaque fois), `?tableau=0|1`.
 
 ## Ce qu'il y a dedans
 | Dossier | Rôle |
