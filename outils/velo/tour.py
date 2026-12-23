@@ -2,7 +2,7 @@
 carte graphique par bout de 50 m, plusieurs versions l'une après l'autre.
     python outils/velo/tour.py --libre nom=dossier [nom=dossier …]      (dossier = une page déjà fabriquée, avec index.html)
     nom=dossier?sol_net=0        un réglage en plus pour cette version-là
-    nom=dossier?adversaires=2    deux adversaires allégés à la place du deuxième cycliste (?adversaires=2&fantome=1 : en plus d'un cycliste complet)
+    nom=dossier?adversaires=2    deux adversaires allégés à la place du deuxième cycliste (?adversaires=2&fantome=1 : en plus d'un cycliste complet ; &glisse=1 : le tableau de course change d'ordre toutes les 2 s)
     --sec 40                     seulement le début du tour (~500 m) : assez pour comparer ce que coûte un effet
 Toujours deux cyclistes à l'écran (Kiki, 22/12 : c'est souvent le cas en vrai, le décor se règle avec eux) ; --seul : un seul, pour comparer.
 Jamais toucher l'écran pour le plein écran (22/12 : le toucher ouvrait le vestiaire, dont l'image 3D tournait pendant toute la mesure : essai à jeter) ;
@@ -52,6 +52,9 @@ SEUL = """(() => { const m = [[960, 540], [240, 135], [480, 270], [720, 405]].ma
 DEUX = """(async () => { AMI.L = {autre: {roule: true, nom: "essai"}, etatDe() {}, dire() {}, sortir() {}}; await habillerAmi(null); AMI.E = {faut: () => null};
   AMI.T = {recevoir() {}, lire: () => ({statut: "suit", s: S.s + 3, lat: 0, v: S.v, cadence: 80, libre: false, effort: .5, danse: false, sprint: false, arret: false})}; AMI.route = true;
   await new Promise(r => setTimeout(r, 1500)); return !!(AMI.g && AMI.g.visible); })()"""
+# le pire du tableau de course : quatre lignes, un écart qui change sans cesse, et l'ordre toutes les deux secondes
+GLISSE = """(() => { const f = lignesTableau; lignesTableau = dt => { const L = f(dt), n = Math.floor(performance.now() / 2000) % 2, l = (cle, nom, s) => ({cle, cote: 0, s, rond: "#3F7D5A", nom, mot: n ? "se rapproche" : "s'éloigne", ton: n ? "bien" : "gare", ecart: dureeCourte(performance.now() / 500 % 40)});
+  const M = [...L, l("x", "Lucie", -1), l("y", "Achille", -2)]; return n ? [M[1], M[0], M[3], M[2]] : M; }; })()"""
 EN_PLUS = {}   # par version : les réglages ajoutés à l'adresse
 
 
@@ -113,6 +116,8 @@ def ouvrir(nom):
                 adv = re.search(r"adversaires=([1-9])", EN_PLUS.get(nom, ""))
                 if not quoi and adv:
                     complet = "fantome=1" in EN_PLUS[nom]
+                    if "glisse=1" in EN_PLUS[nom]:
+                        evaluer(GLISSE)
                     if evaluer(f"(async () => {{ if ({str(complet).lower()}) await __diag.duo(true); return await __diag.adversaires({adv[1]}); }})()", 60) != int(adv[1]):
                         quoi = "les adversaires ne sont pas là"
                 elif not quoi and "--seul" not in sys.argv and not evaluer(DEUX, 60):

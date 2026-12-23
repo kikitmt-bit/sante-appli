@@ -38,7 +38,7 @@ def releve(sec):
             vus[round(a, 3)] = pr
         if time.time() >= fin:
             break
-        time.sleep(min(3, max(0, fin - time.time())))   # 128 images gardées par SurfaceFlinger (~4,4 s à 29 images/s) : relire toutes les 3 s
+        time.sleep(min(1, max(0, fin - time.time())))   # 128 images gardées par SurfaceFlinger : 4,4 s à 29 images/s, mais 2,2 s quand l'écran dessine à 58 (une ligne du tableau qui glisse) ; relire trop tard = des images perdues, comptées en accrocs
     t = sorted(vus)
     iv = [b - a for a, b in zip(t, t[1:])]
     if not iv or not per:

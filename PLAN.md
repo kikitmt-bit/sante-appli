@@ -15,7 +15,7 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 | 7 | Les sensations : après une dizaine de sorties, régler d'après les relevés ; caméra et danseuse au bon moment | |
 | 8 | Des lieux dont on se souvient : un repère fort par morceau, images cibles validées d'abord | |
 | 9 | Le son : pneus, chaîne, déclic, vent, cloche au sommet ; jamais de musique, coupable | |
-| 10 | Un monde vivant : des adversaires sur la route | étape 1 faite le 23/12 (cyclistes allégés, tirage au sort, trois de front), mesurée sur l'écran du vélo le 23/12 (29,1 images/s, même avec le fantôme en plus), en ligne le 23/12 (`ecddcbb`), avis de Kiki en roulant attendu ; étape 2 faite le 23/12 (le tableau de course), à mesurer sur le vélo, pas en ligne ; étape 3 : régler d'après ses vraies sorties |
+| 10 | Un monde vivant : des adversaires sur la route | étape 1 faite le 23/12 (cyclistes allégés, tirage au sort, trois de front), mesurée sur l'écran du vélo le 23/12 (29,1 images/s, même avec le fantôme en plus), en ligne le 23/12 (`ecddcbb`), avis de Kiki en roulant attendu ; étape 2 faite le 23/12 (le tableau de course), mesurée sur l'écran du vélo le 23/12 (29,1 images/s avec ou sans), pas en ligne ; étape 3 : régler d'après ses vraies sorties |
 | 11 | Rouler à deux, avec l'ami | en ligne, pas encore essayé pour de vrai |
 | 12 | L'heure et la saison : quatre moments, la neige, la vraie heure | fait et mis en ligne dans la nuit du 23/12, avis de Kiki attendu |
 
