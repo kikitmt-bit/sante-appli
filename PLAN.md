@@ -31,7 +31,7 @@ un pont au-dessus de la route de la vallée ; **la petite boucle** autour d'un g
 Le décor est entièrement refabriqué par `atelier/` (avant : relu depuis l'ancienne version). Plus riche et plus léger : 135 000 triangles par image en moyenne au lieu de 169 000, 30 dessins au lieu de 33.
 **Pas encore mesuré sur l'écran du vélo.**
 
-## La finition du petit col (matin du 23/12, demande de Kiki : « un travail de finition ») : fait, commits locaux, PAS en ligne
+## La finition du petit col (matin du 23/12, demande de Kiki : « un travail de finition ») : fait, en ligne le 23/12 au matin (`3038994`), avec son accord
 Page montrée : « Bulle B : la finition du petit col ». Même tracé, même clé `17ycpbk`.
 - **Décor** : la trace de terre sur le goudron en face des deux carrefours (le fondu « entrée de chemin » ne vaut plus que près d'un chemin) ; bord de route lissé partout ; six touffes sorties de la route ; glissières : profil fermé
   (les poteaux dépassaient au travers), bouts qui descendent sur 4,8 m, dessus qui pâlit de 40 à 80 m (il pétillait).
@@ -40,6 +40,8 @@ Page montrée : « Bulle B : la finition du petit col ». Même tracé, même cl
   mesurable** (3,03 contre 3,09 ms par image : du bruit). **À mesurer sur le vélo** : `outils/velo/tour.py`, l'ancienne et la nouvelle, avec l'accord de Kiki.
 - Pesé puis laissé : ne pas dessiner au loin les branches plus fines qu'un demi-point (4 % des triangles seulement). La glissière du col finit dans une courbe très douce : conforme à la règle.
 - Contrôles : tour entier regardé dans les cinq ambiances (tous les 75 m), menu, options, vestiaire, départ, ligne, fin, film ; les huit essais de `tests/page.py` et les essais Node bons.
+- **Trouvé juste après la mise en ligne, corrigé, PAS en ligne** : ouvrir le menu entre l'appel de l'écran et le calcul de l'image (`APRES`, `code/course/jeu.js`) laissait une image se calculer au menu : le cycliste y gardait
+  une légère teinte (3 à 4 %). Partira avec la prochaine mise en ligne.
 - Vu et laissé : une petite branche noire qui sort d'un feuillage au mètre 1613.
 
 ## L'heure et la saison (nuit du 22 au 23/12, demande de Kiki : « les 4 moments, la version neige », et un bouton au menu)

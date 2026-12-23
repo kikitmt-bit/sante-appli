@@ -66,7 +66,7 @@ function poserImage(dt) { animerVelo(dt, S); vitesseMaj(dt); cadrer(dt, S); if (
    moment et avec les chiffres. Faite pendant l'appel, elle était prête pile à l'instant où l'écran la prend, tantôt avant, tantôt après : 5 à 12 % des
    images montrées en retard, 1 à 2 % ainsi (mesuré sur le vélo, seul et à deux). horsAppel = false : tout pendant l'appel (les essais image par image). */
 let horsAppel = LEGER, aFaire = null; const APRES = new MessageChannel();
-APRES.port1.onmessage = () => { const t = aFaire; aFaire = null; if (t !== null) uneImage(t); };
+APRES.port1.onmessage = () => { const t = aFaire; aFaire = null; if (t !== null && (!MENU.ouvert || FILM.actif)) uneImage(t); };   // le menu vient de s'ouvrir : cette image n'a plus lieu d'être
 function boucle(now) {
   requestAnimationFrame(boucle); if (DIAG) diagRaf();
   if (MENU.ouvert && !FILM.actif) { mesurerImagesDepart(now); dernier = now; RENDU_TOT.pret = false; return; }
