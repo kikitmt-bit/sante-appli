@@ -59,6 +59,8 @@ Mode d'emploi : CLAUDE.md, « L'heure et la saison ». La fin d'après-midi est 
 - **Trouvé sur ces captures** : une ligne verte en travers de la route à l'entrée du pont (le contrôle d'avant n'avait regardé que la sortie). Le tablier recouvre maintenant la route de 2 cm, d'un pilier à l'autre
   (`ouvrages.py`), et le goudron prend peu à peu sa teinte en approchant (`peindre_nappe`) : plus rien à voir, dans les deux sens. Un pont se regarde toujours **à l'entrée et à la sortie, dans les deux sens**.
 - Pas fait : la pluie (à part, plus tard), un tirage au hasard.
+- **Idée de Kiki, mise de côté (23/12)** : si la nuit devient trop lourde, foncer encore un peu le paysage et afficher moins d'éléments au loin, puisqu'on ne les voit pas. Foncer seul n'allège rien : c'est ne plus dessiner
+  ce qui est loin du phare qui compte. Pas utile aujourd'hui (70 % de la carte graphique la nuit).
 
 ## Les 9 drapeaux du 22/12 au soir : corrigés et en ligne le 23/12
 - **Le pont** : la route continue 1 m sous le tablier (`Ligne.bord`), qui a les mêmes bords un peu plus sombres qu'elle : plus de ligne en travers ni de triangle vert. Les pointillés étaient justes (3 m de trait, 5 m de vide, à 1 mm près partout).
