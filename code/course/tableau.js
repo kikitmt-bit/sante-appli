@@ -20,7 +20,7 @@ function ligneAdversaire(b, dt) {
 function ligneRecord(dt) {
   const F = FANTOME, f = F.actuel; if (!f) return null; const g = S.tour > 0 ? S.t - S.tourT0 - tFantome(f, S.s) : 0, m = TABLEAU.fa; if (m.f !== f || m.tour !== S.tour) TABLEAU.fa = {f, tour: S.tour, cote: 1};
   const o = lisserEcart(TABLEAU.fa, g, dt); if (o.cote > 0 ? g < -.4 : g > .4) o.cote = -o.cote;
-  return {cle: "record", cote: o.cote, s: g, rond: "#fff", nom: f === F.record ? "Ton record" : "Ton meilleur tour", mot: Math.abs(o.vu) < .5 ? "à ta hauteur" : g > 0 ? "devant toi" : "derrière toi", ton: Math.abs(o.vu) < .5 ? "" : g > 0 ? "gare" : "bien", ecart: dureeCourte(Math.abs(o.vu))};
+  return {cle: "record", cote: o.cote, s: g, rond: "#fff", nom: f === F.record ? "Ton record" : "Meilleur tour", mot: Math.abs(o.vu) < .5 ? "à ta hauteur" : g > 0 ? "devant toi" : "derrière toi", ton: Math.abs(o.vu) < .5 ? "" : g > 0 ? "gare" : "bien", ecart: dureeCourte(Math.abs(o.vu))};
 }
 function lignesTableau(dt) {
   if (!TABLEAU.voulu || AMI.route || !S.mode) return []; const P = PELOTON, course = pelotonActif(), L = [], record = ligneRecord(dt); if (record) L.push(record);
