@@ -45,14 +45,16 @@ impossibles à suivre, d'autres dans sa moyenne. Plus tard, sur des balades de 1
 8. **Les captures du ⚑** : la vraie finesse de l'écran (1920 × 1080, avant 640 × 360), ~90 Ko, serrées à côté du jeu ; sans réseau, les plus vieilles perdent leur image, jamais leur endroit.
 Contrôles ajoutés à `tests/page.py` : `nuit` (phares, lampe, signalements) et, dans `adversaires`, personne ne saute.
 
-## Le passage de 420 à 565 m (23/12, Kiki : « Oui, allège-le ») : allégé, image identique, PAS encore mesuré sur le vélo ni en ligne
+## Le passage de 420 à 565 m (23/12, Kiki : « Oui, allège-le ») : allégé, image identique, mesuré sur le vélo ; PAS encore en ligne
 - **Vu sur l'écran du vélo** (60 s, `--calme`) : l'image se fige un dixième de seconde 1 fois de jour et 3 fois de nuit avec deux adversaires, 7 ou 8 fois de nuit avec le fantôme en plus. Presque tous ces trous tombent entre 420 et 565 m (d'abord noté 440 à
   660 : la mesure commence 4 s plus tôt que je ne le croyais). Une partie peut venir de la mesure elle-même.
 - **Cause la plus probable** : les triangles. À cet endroit, 200 000 à 235 000 par image, contre 65 000 à 185 000 avant ; la surface peinte et le calcul, eux, n'y sont pas plus grands. À 460 m, 186 000 triangles de décor envoyés, 30 000 visibles.
 - **Fait** : `atelier/visibilite.py`. Triangles par image (cycliste compris) : à 440 m 231 000 → 131 000, à 500 m 218 000 → 109 000, à 540 m 202 000 → 88 000 ; le pic du tour, vers 1 400 m, 288 000 → 221 000. Moins de feuillages à trier aussi.
 - **Contrôle** : `tests/page.py visibilite` : la même image au point près, avec et sans, à trois vitesses (200 endroits de jour le 23/12, 49 à chaque passage) ; aussi 97 endroits de nuit et 49 sous la neige. De nuit, figer d'abord la lampe du puy de Dôme (`CIEL.feu`) : elle clignote entre les deux images et fait croire à une faute.
 - Essayé puis retiré : ne lisser que les crêtes qui nous tournent le dos (2 000 à 5 000 triangles de moins, un calcul deux fois plus long).
-- **À mesurer** : `python outils/velo/tour.py --libre --calme "avant=…?adversaires=2&fantome=1&ambiance=nuit" "apres=dist?…" --sec 60`, avec l'accord de Kiki. S'il reste des trous vers 900, 1 400 et 1 750 m : les troncs au loin (47 000 triangles à 1 400 m).
+- **Mesuré sur le vélo** (23/12, « Vélo libre » ; nuit, deux adversaires et le fantôme, 60 s = les 750 premiers mètres, `--calme`, la nouvelle en dernier) : trous de 6 trames **8 → 0** (l'ancienne version en avait déjà 7 et 8 la nuit d'avant) ; images
+  en retard à l'écran 9,8 → 2,0 % ; calcul 14,1 → 13,6 ms, et 95 % des images sous 20,7 ms au lieu de 24,1 ; 29,1 images/s des deux côtés ; chargement 16 → 12 s (la nouvelle passe en second, une partie peut venir de là).
+- **Pas mesuré** : la suite du tour, dont 900, 1 400 et 1 750 m, où le gain en triangles est plus petit. S'il y reste des trous : les troncs au loin (47 000 triangles à 1 400 m).
 
 ## Le cycliste allégé (23/12, Kiki : « plus le jeu est fluide, plus on peut mettre de décor, de vie, de joueurs », carte blanche) : fait, mesuré sur le vélo le 23/12, en ligne le 23/12
 - **Triangles à chaque image** : sa tenue jaune et son vélo 51 200 → 32 500 ; avec le casque de foot US 60 000 → 35 000 ; un adversaire de près 16 000 → 13 000 (refaits avec le nouveau code, 400 Ko de moins à charger) ; toute l'image 166 000 → 138 000.
