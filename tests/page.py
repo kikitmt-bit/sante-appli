@@ -92,7 +92,7 @@ def duo():
             p.wait_for_function("AMI.attend && AMI.attend.nom === 'Tom'", timeout=15000); p.wait_for_timeout(500); image(p, "duo-accueil")
             p.evaluate("document.querySelector('#mbDuo').click()"); p.evaluate("()=>{const n=document.querySelector('#mbNom');if(n){n.value='Kiki';n.onchange();n.onblur()}}")
             p.wait_for_function("etatSalon().ok && AMI.e && AMI.photo", timeout=25000); p.wait_for_timeout(800); image(p, "duo-salon")
-            p.evaluate("document.querySelector('#mbPartir').onclick()"); p.wait_for_function("S.mode === 'vraie' && !S.pause && AMI.vu", timeout=12000); p.wait_for_timeout(11000); a = p.evaluate(ETAT)
+            p.evaluate("document.querySelector('#mbPartir').onclick()"); p.wait_for_function("S.mode === 'vraie' && !S.pause && AMI.vu", timeout=12000); p.wait_for_timeout(9000); p.wait_for_function("S.t >= 10", timeout=30000); a = p.evaluate(ETAT)   # dix secondes de jeu, pas de montre : une machine chargée en vit moins
             d = p.evaluate("({ecart:+AMI.ecart.toFixed(1),statut:AMI.statut,vu:AMI.vu,visible:AMI.g.visible,texte:texteEcartAmi(),lat:+AMI.lat.toFixed(2),appels:renderer.info.render.calls,depart:Math.round(AMI.departMs||0),tableau:!document.getElementById('pCourse').hidden})"); image(p, "duo")
             salle.kill(); p.wait_for_timeout(9000); f = p.evaluate("({statut:AMI.statut,texte:texteEcartAmi(),v:S.v,etat:AMI.L.etat})")
             dire("duo", moi=a, ami=d, sans_reseau=f)
@@ -112,7 +112,7 @@ def faux_ami():
             for x in (p, q):
                 x.evaluate("()=>{MB.ecran='duo';entrerSalon();ouvrirMenu()}"); x.wait_for_function("AMI.L.etat === 'là'", timeout=15000)
             q.evaluate("AMI.L.dire({nom:'Kiki'})"); q.wait_for_function("etatSalon().ok", timeout=20000); q.evaluate("AMI.L.partir()"); q.wait_for_function("S.mode && !S.pause", timeout=12000)
-            q.wait_for_timeout(9000)
+            q.wait_for_timeout(7000); [x.wait_for_function("S.t >= 7", timeout=30000) for x in (q, p)]   # en secondes de jeu, chacun les siennes
             a, b = p.evaluate(ETAT), q.evaluate(ETAT); n = q.evaluate("({nom:nomAmi(),statut:AMI.statut})"); image(q, "faux-ami")
             dire("faux_ami", lui=a, moi=b, vu=n)
             assert n["nom"] == "Ami d'essai" and a["dist"] > 0 and b["dist"] > 0 and not a["erreurs"] and not b["erreurs"]
@@ -190,7 +190,7 @@ SORTIE = """watts => { const vrai = dessiner, r0 = recruter; dessiner = () => {}
     const P = PELOTON, r = rangCourse(); if (P.avant < 0 || P.apres < 0 || P.avant + P.apres + enCourse() + 1 !== PARTANTS || rang0 && Math.abs(r - rang0) > 1 || P.L.length > (venu ? 7 : 5)) faux.push(Math.round(t) + " s : place " + r + " après " + rang0 + ", " + P.avant + "+" + P.L.length + "+" + P.apres); rang0 = r;
     if (++n % 8) continue; const l = lignesTableau(8 / 30), i = l.findIndex(o => o.cle === "moi"), s = l.map(o => Math.abs(o.s)); TABLEAU.ordre = l.map(o => o.cle); if (l.some((o, k) => o.cote !== Math.sign(i - k)) || s.some((x, k) => k && (k <= i ? x > s[k - 1] + .5 : x < s[k - 1] - .5))) faux.push(Math.round(t) + " s : " + l.map(o => o.nom + " " + o.s.toFixed(1)).join(", "));
     if (P.avant > 0 && !P.L.some(b => b.devant && !b.hors) || P.apres > 0 && P.L.every(b => b.devant || b.hors)) trous++; if (l.some(o => o.cle.hors)) faux.push('un engin au tableau'); for (const o of l) if (o.cle.fiche) { if (vu.has(o.cle) && n - vu.get(o.cle)[0] === 8 && t > 15) saut = Math.max(saut, Math.abs(o.s - vu.get(o.cle)[1])); vu.set(o.cle, [n, o.s]); } }
-  recruter = r0; dessiner = vrai; return {metres: Math.round(S.dist), vus: vus.size, croises, visibles, surprises, place: placeCourse(), trous: Math.round(100 * trous * 8 / n), saut: +saut.toFixed(1), faux: faux.slice(0, 5), venu, ensemble: Math.round(ensemble / 30), tous: [...vus].map(b => b.allure.nom + " " + b.fiche.modele).join(", ")}; }"""
+  recruter = r0; dessiner = vrai; return {metres: Math.round(S.dist), vus: vus.size, croises, visibles, surprises, place: {rang: rangCourse(), sur: PARTANTS}, trous: Math.round(100 * trous * 8 / n), saut: +saut.toFixed(1), faux: faux.slice(0, 5), venu, ensemble: Math.round(ensemble / 30), tous: [...vus].map(b => b.allure.nom + " " + b.fiche.modele).join(", ")}; }"""
 
 
 # un tour, les adversaires posés par le jeu : aucun ne monte ni ne descend plus vite que la route (aux bouts du pont, ils plongeaient de 40 cm : Kiki, 23/12), et mon guidon ne donne pas d'à-coup
@@ -236,7 +236,9 @@ def adversaires():
             o = p.evaluate(SORTIE, 130); dire("adversaires", **o); assert o["vus"] >= 2 and o["croises"] >= 1 and o["visibles"] <= 3 and not o["surprises"], o; assert not o["faux"] and o["trous"] <= 4 and o["saut"] < 2 and o["place"]["sur"] == 12, o
         p.evaluate("()=>{S.s=300;DIAG.course={s0:0,l:1e9,v:5};pelotonDepart();Object.assign(PELOTON,{neuf:false,parti:true,prochain:1e9});recruter(9);recruter(17);__b.pose(300,4)}")
         v = p.evaluate(VUE); image(p, "adversaires"); a = p.evaluate("PELOTON.corps.filter(c=>c.g.visible).length"); p.evaluate("()=>{PELOTON.voulu=false;__b.image()}"); b = p.evaluate("PELOTON.corps.filter(c=>c.g.visible||c.tache.m&&c.tache.m.visible).length")
-        dire("adversaires", **v, a_l_ecran=a, coupes=b); assert a == 2 and b == 0 and not v["faux"] and not v["erreurs"]
+        t = p.evaluate("()=>{PELOTON.voulu=true;TABLEAU.voulu=true;const v=lignesTableau(0).map(l=>[l.rond,l.nom,l.mot,l.ecart].join(' '));PELOTON.voulu=false;return v.join(' | ')}")
+        dire("adversaires", **v, a_l_ecran=a, coupes=b, tableau=t); assert "Toi" in t and not re.search(r"\d+e\b|n°|sur \d", t), t   # qui est autour de toi, jamais de classement
+        assert a == 2 and b == 0 and not v["faux"] and not v["erreurs"]
         p.evaluate("PELOTON.voulu=true"); j = p.evaluate(SAUTS); dire("adversaires", **j); assert not j["sauts"] and j["guidon"] < .8, j
 
 

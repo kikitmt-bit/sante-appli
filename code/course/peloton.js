@@ -2,7 +2,7 @@
    Tirés au sort à chaque sortie : jamais les mêmes, ni au même endroit, ni au même rythme. Leur force est fixée quand ils arrivent (une part de TA puissance habituelle) et
    ne change jamais selon ce que tu fais : personne ne t'attend, personne ne te rattrape par triche. Ils obéissent à la même physique que toi (physiqueVelo).
    d = à combien de mètres devant moi (− derrière) ; x = de combien il s'écarte de la trajectoire (− à gauche). cycliste/adversaire.js les dessine.
-   La place est vraie : PARTANTS au départ, dont on ne fait rouler que les plus proches ; les autres sont comptés devant (avant) ou derrière (apres). Elle ne change
+   La place n'est jamais montrée (Kiki, 24/12 : « on ne fait pas la course »), mais le compte est vrai : PARTANTS au départ, dont on ne fait rouler que les plus proches ; les autres sont comptés devant (avant) ou derrière (apres). Elle ne change
    qu'en doublant ou en se faisant doubler. Les écarts sont de vraies secondes : chacun note l'heure à laquelle il passe tous les 5 m (noter), et l'écart est le temps
    qui sépare deux passages au même endroit ; ni les côtes ni les descentes ne le faussent. course/tableau.js les écrit. */
 const PLACE_GAUCHE = 2.4, SERRE = .35;   // la chaussée libre à gauche de la trajectoire (m, partout sur ce circuit), et de combien se serre à droite celui qu'on double
@@ -37,7 +37,6 @@ function secondesAdversaire(b) {   // l'écart, toujours positif : depuis combie
   const P = PELOTON, m = P.m + b.d; return Math.max(0, P.t - (b.d > 0 ? quand(b, P.m, m) : quand(P.moi, m, P.m)));
 }
 const rangCourse = () => clamp(1 + PELOTON.avant + PELOTON.L.filter(b => b.devant && !b.hors).length, 1, PARTANTS);
-const placeCourse = () => { const P = PELOTON; return P.voulu && ADV.pret && P.parti && !AMI.route ? {rang: rangCourse(), sur: PARTANTS, doubles: P.doubles, doublePar: P.doublePar} : null; };
 
 /* un nouveau venu, à d mètres ; devant : quelqu'un que tu peux rattraper, derrière : quelqu'un qui te rattrape ; R : la rencontre de cette sortie (gens.js) */
 function recruter(d, R) {

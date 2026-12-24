@@ -88,6 +88,8 @@ Son croquis 1, « l'établi » (les rayons à gauche, les images à droite), ave
 
 ## L'arrivée en trois images (chantier 5, fait le 24/12)
 Remplace le film de fin et l'écran de résumé. Kiki, 24/12 : il passait le film à chaque fois ; « que 3 cases, les moments percutants, ne pas noyer l'information » ; les bulles font « un peu ringard » ; le classement « ça sert à rien, on ne fait pas la course avec les autres » ;
+
+**En roulant non plus, plus de place** (Kiki, 24/12) : le tableau de droite (`tableau.js`) dit qui est devant, qui est derrière et où est ton record, en secondes ; plus de « 3e », plus de « sur 12 ». Sans adversaires, la ligne « Toi » garde le temps du tour. Le compte des partants reste dans `peloton.js` (il sert à faire venir les cyclistes et au rapport de mesure), jamais à l'écran. À reporter dans `CLAUDE.md` à l'assemblage (« Le tableau de course », « La place est vraie »).
 « un joli visuel avec une stat qui correspond au visuel », « pas les mêmes à chaque sortie », et dessous les chiffres classiques.
 - **Tout est dans `code/course/arrivee.js`** (`film.js` est supprimé). À « Fin », un seul écran, tout de suite : une phrase, trois images, puis temps, distance, moyenne, dénivelé, cadence (et tours s'il y en a deux). Les boutons marchent avant même que les photos soient là.
 - **Une image = un fait vrai, sur une vraie photo du jeu**, refaite sur place : le même endroit, la même ambiance, ta tenue, ceux que tu as croisés. Jamais de bulle, d'onomatopée, de trait de vitesse **ni de place**.

@@ -1,5 +1,5 @@
 /* ============ le tableau de course, à droite : qui est juste devant, toi, qui est juste derrière, et ton record ============
-   Rien ne se simule ici : peloton.js donne la place et les secondes, fantome.js ton record. Appelé quatre fois par seconde avec le reste de l'écran (planche.js), dans un
+   Jamais de classement : chacun part à son heure, on ne fait pas la course (Kiki, 24/12). Rien ne se simule ici : peloton.js donne les secondes, fantome.js ton record. Appelé quatre fois par seconde avec le reste de l'écran (planche.js), dans un
    moment creux ; un texte n'est écrit que s'il change. Une ligne appartient à quelqu'un : quand tu le doubles, SA ligne glisse sous la tienne. Coupable dans les Options ;
    absent à deux joueurs (l'écart avec l'ami est au-dessus du profil). */
 const CLE_TABLEAU = "bulle_tableau", TABLEAU = {voulu: PARAMS.has("tableau") ? PARAMS.get("tableau") !== "0" : lireReglage(CLE_TABLEAU, 1) !== 0, ordre: [], lignes: [], haut: -1, t: 0, fa: {}};
@@ -28,8 +28,8 @@ function lignesTableau(dt) {
     let av = null, ar = null; for (const o of P.L) { if (o.hors) continue; lisserEcart(o.ecran = o.ecran || {}, secondesAdversaire(o) * (o.devant ? 1 : -1), dt); if (o.devant) { if (!av || o.d < av.d) av = o; } else if (!ar || o.d > ar.d) ar = o; }
     for (const o of P.L) if (o === av || o === ar || !o.hors && P.t - o.croise < 6) L.push(ligneAdversaire(o));
   }
-  if (!L.length) return L; const rang = course ? rangCourse() : 0;
-  L.push({cle: "moi", cote: 0, s: 0, rond: rang ? rang > 1 ? rang + "e" : "n°1" : "", nom: "Toi", mot: "", ton: "", ecart: rang ? "sur " + PARTANTS : dureeCourte(S.tour > 0 ? S.t - S.tourT0 : 0)});
+  if (!L.length) return L;
+  L.push({cle: "moi", cote: 0, s: 0, rond: "", nom: "Toi", mot: "", ton: "", ecart: course ? "" : dureeCourte(S.tour > 0 ? S.t - S.tourT0 : 0)});
   const place = l => TABLEAU.ordre.indexOf(l.cle);   // deux écarts presque égaux gardent leur ordre : rien ne clignote
   return L.sort((a, b) => b.cote - a.cote || (Math.abs(a.s - b.s) < .5 && place(a) >= 0 && place(b) >= 0 ? place(a) - place(b) : b.s - a.s));
 }

@@ -12,7 +12,7 @@ function ouvrirOptions() {
     ${!CABLE.voulu ? `<div class="m-sous">Accorder ton home trainer <em>${BT.aCalibrer ? "il demande à être calibré dans l'appli Tacx · " : ""}plus haut si tu roules trop lentement pour ton effort, plus bas sinon</em></div><div class="m-opts">${choixBoutons([.8, .9, .95, 1, 1.05, 1.1, 1.2, 1.3].map(k => [String(k), Math.round(k * 100) + " %"]), String(BT.etalon), "watts")}</div>` : ""}
     <div class="m-sous">Les images par seconde <em>en haut à droite pendant la course : vert = fluide, orange = juste, rouge = ça rame</em></div><div class="m-opts">${choixBoutons([["1", "Les afficher"], ["0", "Les cacher"]], IPS_ECRAN.voir ? "1" : "0", "ips")}</div>
     <div class="m-sous">Les adversaires <em>des cyclistes tirés au sort sur ta route, jamais les mêmes</em></div><div class="m-opts">${choixBoutons([["1", "Avec"], ["0", "Sans"]], PELOTON.voulu ? "1" : "0", "adv")}</div>
-    <div class="m-sous">Le tableau de course <em>ta place, les écarts et ton record</em></div><div class="m-opts">${choixBoutons([["1", "Avec"], ["0", "Sans"]], TABLEAU.voulu ? "1" : "0", "tab")}</div>
+    <div class="m-sous">Le tableau de course <em>qui est autour de toi, et ton record</em></div><div class="m-opts">${choixBoutons([["1", "Avec"], ["0", "Sans"]], TABLEAU.voulu ? "1" : "0", "tab")}</div>
     <div class="m-sous">Le son <em>de petits bruitages, jamais de musique</em></div><div class="m-opts">${choixBoutons([["1", "Bruitages"], ["0", "Coupé"]], SON.actif ? "1" : "0", "son")}</div>
     <div class="m-sous">Sans le vélo</div><div class="m-opts"><button class="m-opt" id="mEssai">Essayer sans pédaler<small>rien n'est enregistré</small></button></div>`;
   $("mEssai").onclick = () => { fermerOptions(); commencer("essai"); };
