@@ -11,9 +11,10 @@ const memeLecture = (lu, f) => lu.every(([k, i, v]) => { const w = i === null ? 
 function jeterFormes(o) { o.traverse(x => { if (x.isMesh && x.geometry) x.geometry.dispose(); }); }
 /* une partie du corps : [déjà faite ?, la faire]. e : un équipage, pour ses os ; f : la fiche complète (Figurine.completer) */
 function partieGardee(nom, f) { const L = ESSAYAGE.parties[nom] || (ESSAYAGE.parties[nom] = []), i = L.findIndex(p => memeLecture(p.lu, f)); if (i < 0) return null; const [p] = L.splice(i, 1); L.push(p); return p.m; }
-function fairePartie(e, nom, f) {
-  const lu = [], g = Figurine.partie(e, espionner(f, lu), nom, nom === "tete" ? 2 : 1), corps = Figurine.corpsDe(e), m = new THREE.SkinnedMesh(g, INVISIBLE), L = ESSAYAGE.parties[nom] || (ESSAYAGE.parties[nom] = []);
-  m.name = "figurine_" + nom; m.userData.partie = nom; m.frustumCulled = false; m.bind(corps.skeleton, corps.bindMatrix); eclairerCoureur({groupe: m});
+/* fin = 2 : la tête en plus fin, pour la voir de près (affinerTete, vestiaire.js) */
+function fairePartie(e, nom, f, fin = 1) {
+  const lu = [], g = Figurine.partie(e, espionner(f, lu), nom, fin), corps = Figurine.corpsDe(e), m = new THREE.SkinnedMesh(g, INVISIBLE), L = ESSAYAGE.parties[nom] || (ESSAYAGE.parties[nom] = []);
+  m.name = "figurine_" + nom; m.userData.partie = nom; m.userData.fin = fin; m.frustumCulled = false; m.bind(corps.skeleton, corps.bindMatrix); eclairerCoureur({groupe: m});
   const vus = new Set(); L.push({lu: lu.filter(([k, i]) => { const c = k + "." + i; return vus.has(c) ? false : vus.add(c); }), m}); if (L.length > ESSAYAGE.PARTIES) jeterFormes(L.shift().m); return m;
 }
 /* le vélo, avec un équipage sans corps (ses os seulement) */

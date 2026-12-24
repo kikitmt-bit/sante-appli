@@ -1,12 +1,14 @@
-"""Le vestiaire marche-t-il ? python tests/vestiaire.py [--temps] (~2 min ; --temps : seulement la vitesse, ~25 s)
+"""Le vestiaire marche-t-il ? python tests/vestiaire.py [images choix1 choix2 choix3 choix4 garder nouveautes doigt formes couleurs temps] (~2 min ; rien : tout, plusieurs parties à la fois, la vitesse seule à la fin)
 
     les images    une case par pièce dans chaque coureur/v-….webp (sinon : outils/vignettes.py)
     les choix     chaque famille s'ouvre, chaque pièce se met, « Annuler » revient exactement en arrière, « Au hasard », les tenues gardées, le fantôme, « C'est bon ! », « Ne rien garder »
+    nouveautes    ce qui n'a jamais été vu est annoncé au menu, sur les rayons, en entrant ; regardé, il ne l'est plus ; une pièce gagnée le devient toute seule
     au doigt      toucher le casque, le maillot, la roue… ouvre le bon rayon ; aucun bouton sous 60 points sur l'écran du vélo, rien qui dépasse, sur quatre tailles d'écran
     les formes    après 60 choix au hasard, les morceaux gardés en mémoire (essayage.js) sont les mêmes, au nombre près, que s'ils venaient d'être faits
     les couleurs  sur chaque pièce, chaque couleur proposée se voit
     la vitesse    sur un ordinateur ralenti quatre fois : le travail d'un choix, famille par famille, et la plus longue image figée"""
-import sys
+import os, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent.parent
@@ -47,20 +49,34 @@ TEMPS = r"""async () => {   // le travail seul (sans l'image, que cet ordinateur
     await new Promise(r => setTimeout(r, 0)); R.push([rayon.nom + " / " + f.nom, T, C]); }
   return R; }"""
 
-with ouvrir("leger=1&diag=1", dossier=None) as (p, s):
+PARTIES = ["choix1", "choix2", "choix3", "choix4", "couleurs", "doigt", "garder", "formes", "nouveautes", "images"]
+if len(sys.argv) < 2:   # tout : chaque partie dans sa fenêtre, quatre à la fois (deux sur le PC de Kiki : 7,7 Go) ; la vitesse se mesure seule, à la fin
+    with ouvrir("leger=1&diag=1"):   # fabrique la page une fois
+        pass
+    seule = lambda n: (lambda t, r: (n, r.returncode, r.stdout + r.stderr[-1500:], time.time() - t))(time.time(), subprocess.run([sys.executable, __file__, n], capture_output=True, text=True))
+    with ThreadPoolExecutor(4 if os.environ.get("BULLE_CHROME") else 2) as ex:
+        R = list(ex.map(seule, PARTIES))
+    R.append(seule("temps"))
+    for n, code, texte, t in R:
+        print(f"{n} ({t:.0f} s)\n{texte.rstrip()}")
+    print("TOUT EST BON" if not any(c for _, c, _, _ in R) else "RATÉ : " + ", ".join(n for n, c, _, _ in R if c)); sys.exit(any(c for _, c, _, _ in R))
+veut = lambda *n: any(x in sys.argv[1:] for x in n)
+
+with ouvrir("leger=1&diag=1", dossier="dist") as (p, s):
     p.wait_for_function("COUREUR.etat === 'pret'"); p.set_default_timeout(20000)
     p.evaluate("window.viderEssayage0 = () => { for (const n in ESSAYAGE.parties) for (const q of ESSAYAGE.parties[n]) if (!q.m.parent) jeterFormes(q.m); ESSAYAGE.parties = {}; }")
     ouvre = lambda: (p.evaluate("ouvrirVestiaire()"), p.wait_for_function(ATTENDRE))
-    if "--temps" not in sys.argv:
-        print("Les images")
+    etat = lambda: p.evaluate("etatVestiaire()")
+    if veut("images"):
         N = p.evaluate("Object.fromEntries([['rayons', RAYONS.length], ['fantome', FANTOMES_V().length], ...RAYONS.flatMap(r => r.familles.map(f => [f.images || f.k, Object.keys(piecesDe(f).choix).length]))])")
         faux = [n for n, k in N.items() if not (f := ICI / "coureur" / f"v-{n}.webp").exists() or Image.open(f).size != (288 * k, 192)]
         vrai(not faux, f"{len(N)} bandes, {sum(N.values())} pièces" + (f" ; à refaire : {faux}" if faux else ""))
 
-        print("Les choix")
-        ouvre(); etat = lambda: p.evaluate("etatVestiaire()"); depart = etat(); p.wait_for_function(ATTENDRE)
-        rate, vus = [], 0
-        for r in range(p.evaluate("RAYONS.length")):
+    if veut(*(C := {"choix1": [0], "choix2": [1], "choix3": [2, 3, 4], "choix4": [5, 6, 7, 8]})):
+        ouvre(); p.evaluate("VEST.r.render = () => {}"); depart = etat();   # rien n'est peint : ici on compte des choix (une image coûte une demi-seconde sans carte graphique)
+        p.wait_for_function(ATTENDRE)
+        rate, vus = [], 0; vrai(p.evaluate("RAYONS.length") == 9, "neuf rayons")
+        for r in [r for c, L in C.items() if veut(c) for r in L]:
             p.click(f"[data-rayon='{r}']")
             for f in range(p.evaluate("RAYONS[VEST.rayon].familles.length")):
                 if p.query_selector(f"[data-fam='{f}']"): p.click(f"[data-fam='{f}']")
@@ -76,7 +92,8 @@ with ouvrir("leger=1&diag=1", dossier=None) as (p, s):
                     if etat() == avant: rate.append((r, f, "teinte", i))
                     p.click(".v-annuler")
         vrai(not rate and etat() == depart, f"{vus} choix posés puis annulés" + (f" ; ratés : {rate}" if rate else ""))
-        p.click(".v-tout"); p.click(".v-hasard"); h = etat(); p.wait_for_function(ATTENDRE); vrai(h != depart, "« Au hasard » change la tenue")
+    if veut("garder"):
+        ouvre(); depart = etat(); p.wait_for_function(ATTENDRE); p.click(".v-hasard"); h = etat(); p.wait_for_function(ATTENDRE); vrai(h != depart, "« Au hasard » change la tenue")
         p.click("[data-ranger='1']"); p.click(".v-annuler"); vrai(etat() == depart, "« Annuler » la rend"); p.click("[data-mettre='1']"); p.wait_for_function(ATTENDRE)
         vrai(p.evaluate("JSON.stringify([VEST.fc, VEST.fv])") == p.evaluate("h => JSON.stringify(JSON.parse(h).slice(0, 2))", h), "une tenue gardée se remet telle quelle")
         poids = p.evaluate("localStorage.getItem(Object.keys(localStorage).find(k => k.includes('bulle_tenues'))).length"); vrai(2000 < poids < 60000, f"elle pèse {poids / 1000:.0f} ko, avec son image")
@@ -85,10 +102,17 @@ with ouvrir("leger=1&diag=1", dossier=None) as (p, s):
         p.click("[data-rayon='0']"); vrai(p.evaluate("VEST.qui") == "moi", "ouvrir un rayon revient à moi")
         voulu = p.evaluate("JSON.stringify([VEST.fc, VEST.fv, VEST.G])"); p.click(".v-ok"); p.wait_for_function("!VEST.el", timeout=60000)
         vrai(p.evaluate("JSON.stringify([...(t => [t.corps, t.velo])(tenueBulle(lireTenue(), false, true)), GARDEROBE])") == voulu, "« C'est bon ! » garde tout")
+    if veut("nouveautes"):
+        p.evaluate("for (const R of RAYONS) for (const f of R.familles) marquerVues(f)"); tout, au_menu = lambda: p.evaluate("neuvesToutes().length"), lambda: p.evaluate("majNouveautes(), [mbNeuf.hidden, mbNeuf.textContent]")
+        vrai(tout() == 0 and au_menu()[0], "tout a été ouvert : plus rien de nouveau, ni au vestiaire ni au menu")
+        p.evaluate("""NOUVEAU.vus.delete("barbe:guidon"); NOUVEAU.vus.delete("velo.guidon:papillon"); NOUVEAU.vus.delete("marques:creme"); garderVus(); NOUVEAU.vus = null"""); vrai(tout() == 3 and au_menu() == [False, "3 nouveautés"], "trois pièces jamais vues : le menu les annonce, même après une relecture")
+        ouvre(); vrai(p.locator("[data-neuf]").count() == 3 and p.locator(".v-compte:not([hidden])").count() == 2, "le vestiaire les montre en entrant, et sur leurs rayons"); av = etat(); q = p.locator("[data-neuf*='creme']"); q.click(); p.wait_for_function(ATTENDRE)
+        vrai("creme" in p.evaluate("VEST.fc.marques") and p.locator(".v-neuf").count() == 1, "toucher une nouveauté ouvre son rayon et la met"); p.click(".v-annuler"); vrai(etat() == av, "« Annuler » la retire"); p.click(".v-tout"); vrai(p.locator("[data-neuf]").count() == 2, "une fois regardée, elle n'est plus nouvelle")
+        p.evaluate("GAINS['barbe:guidon'] = {dit: 'essai', ok: () => window.__gagne}; NOUVEAU.n = null"); vrai(tout() == 1, "une pièce à gagner n'est pas annoncée"); p.evaluate("window.__gagne = true"); vrai(tout() == 2, "gagnée, elle devient nouvelle toute seule"); p.evaluate("delete GAINS['barbe:guidon']"); p.click(".v-sortir"); p.wait_for_function("!VEST.el")
         ouvre(); avant = p.evaluate("JSON.stringify([lireTenue(), GARDEROBE])"); p.click(".v-hasard"); vrai(p.locator(".v-sortir").inner_text() == "Ne rien garder", "« Fermer » prévient quand on a changé quelque chose"); p.click(".v-sortir")
         vrai(p.evaluate("!VEST.el && !VEST.r") and avant == p.evaluate("JSON.stringify([lireTenue(), GARDEROBE])"), "« Ne rien garder » ne garde rien, et rend la mémoire")
 
-        print("Au doigt")
+    if veut("doigt"):
         ouvre(); p.evaluate("ouvrirRayon(null); dessinerVestiaire()"); p.wait_for_timeout(900)
         faux = []
         for nom, ou, r in [("le casque", "_vv.setFromMatrixPosition(VEST.e.os.head.matrixWorld).add({x:0,y:.14,z:0})", 0), ("le dos", "_vv.setFromMatrixPosition(VEST.e.os.spine_03.matrixWorld).add({x:0,y:.05,z:-.05})", 2), ("la cuisse", "_vv.setFromMatrixPosition(VEST.e.os.thigh_l.matrixWorld).add({x:0,y:-.1,z:.1})", 3),
@@ -109,20 +133,20 @@ with ouvrir("leger=1&diag=1", dossier=None) as (p, s):
             u = sorted({str(m) for m in mal}); vrai(not u, f"{L} × {H} : boutons assez grands, rien qui dépasse" + (f" ; {u[:6]}" if u else ""))
         p.set_viewport_size({"width": 1920, "height": 1080})
 
-        print("Les formes")
-        F = p.evaluate(FORMES, 60); vrai(not F["faux"], f"{F['gardees']} morceaux resservis, {F['refaites']} refaits, tous exacts" + (f" ; {F['faux'][:5]}" if F["faux"] else ""))
-        n, rien = p.evaluate(TEINTES); vrai(not rien, f"{n} couleurs posées, toutes se voient" + (f" ; sauf : {rien}" if rien else ""))
-        p.evaluate("fermerVestiaire()")
-
-    print("La vitesse (ordinateur ralenti quatre fois)")
-    ouvre(); p.wait_for_timeout(500); p.evaluate("cancelAnimationFrame(VEST.raf)")
-    cdp = p.context.new_cdp_session(p); cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
-    R = p.evaluate(TEMPS); cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
-    tout = [t for _, T, C in R for t in T + C]
-    for nom, T, C in R:
-        m = lambda L, i: f"{sum(x[i] for x in L) / len(L):4.0f} (au pire {max(x[i] for x in L):4.0f})" if L else "      -        "
-        print(f"  {nom:24} une pièce {m(T, 0)} ms, une couleur {m(C, 0)} ms, d'un seul tenant {max(x[1] for x in T + C):4.0f} ms")
-    moy = sum(t[0] for t in tout) / len(tout); vrai(moy < 150, f"{moy:.0f} ms par choix en moyenne, {sum(t[0] < 150 for t in tout) * 100 // len(tout)} % sous 150 ms, le pire {max(t[0] for t in tout):.0f}")
+    if veut("formes"):
+        ouvre(); p.evaluate("cancelAnimationFrame(VEST.raf)"); F = p.evaluate(FORMES, 60); vrai(not F["faux"], f"{F['gardees']} morceaux resservis, {F['refaites']} refaits, tous exacts" + (f" ; {F['faux'][:5]}" if F["faux"] else ""))
+    if veut("couleurs"):
+        ouvre(); p.evaluate("cancelAnimationFrame(VEST.raf)"); n, rien = p.evaluate(TEINTES); vrai(not rien, f"{n} couleurs posées, toutes se voient" + (f" ; sauf : {rien}" if rien else ""))
+    if veut("temps"):   # un ordinateur ralenti quatre fois
+        fin = "Figurine.corpsDe(VEST.e).parent.children.filter(o => o.userData.partie === 'tete').map(o => o.userData.fin).join()"
+        ouvre(); p.wait_for_timeout(900); vrai(p.evaluate(fin) == "1", "de loin, la tête du jeu"); p.click("[data-rayon='1']"); p.wait_for_function(fin + " === '2'"); vrai(True, "de près, elle s'affine dès qu'on s'arrête"); p.locator(".v-piece").nth(2).click(); p.wait_for_function(ATTENDRE)
+        vrai(p.evaluate(fin) == "1", "un choix se voit d'abord tout de suite"); p.wait_for_function(fin + " === '2'"); p.click(".v-annuler"); p.wait_for_function(ATTENDRE); p.wait_for_function(fin + " === '2'"); p.evaluate("cancelAnimationFrame(VEST.raf)")
+        cdp = p.context.new_cdp_session(p); cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
+        R = p.evaluate(TEMPS); cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
+        tout = [t for _, T, C in R for t in T + C]
+        for nom, T, C in R:
+            m = lambda L, i: f"{sum(x[i] for x in L) / len(L):4.0f} (au pire {max(x[i] for x in L):4.0f})" if L else "      -        "
+            print(f"  {nom:24} une pièce {m(T, 0)} ms, une couleur {m(C, 0)} ms, d'un seul tenant {max(x[1] for x in T + C):4.0f} ms")
+        moy = sum(t[0] for t in tout) / len(tout); vrai(moy < 150, f"{moy:.0f} ms par choix en moyenne, {sum(t[0] < 150 for t in tout) * 100 // len(tout)} % sous 150 ms, le pire {max(t[0] for t in tout):.0f}")
     e = p.evaluate("__erreurs"); vrai(not e, "aucune erreur dans la page" + (f" : {e[:3]}" if e else ""))
-print("TOUT EST BON" if not ERR else f"{len(ERR)} RATÉS")
 sys.exit(bool(ERR))

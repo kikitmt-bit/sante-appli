@@ -53,10 +53,11 @@ function matiereTrait(sorte, deux, lisse, vole) {   // vole : une cape, un drap 
 const matiereCouture = deux => matiere({skinning: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, transparent: true, uniforms: AVEC_VENT({uTaille: IMAGE.taille}),
   vertexShader: `${OS(deux)} ${TISSU} attribute vec3 aAutre, aN, aN2; attribute float aCote, aFl, aFl2; attribute vec4 aSkI2, aSkW2; uniform vec2 uTaille;
     vec4 ecran(vec3 p, mat4 os) { return projectionMatrix * modelViewMatrix * vec4((os * vec4(p, 1.)).xyz, 1.); }
+    float dos(vec3 p, vec3 n, mat4 os) { return dot(mat3(modelViewMatrix) * (os * vec4(n, 0.)).xyz, (modelViewMatrix * vec4((os * vec4(p, 1.)).xyz, 1.)).xyz); }
     void main() { vec4 a = ecran(tissu(position, aN, aFl), osDe(skinIndex, skinWeight)), b = ecran(tissu(aAutre, aN2, aFl2), osDe(aSkI2, aSkW2));
       vec2 d = (b.xy / b.w - a.xy / a.w) * uTaille; float l = length(d), k = sign(aCote), h = .65 * uTaille.y / 1080.; d = l > 1e-3 ? d / l : vec2(1., 0.);
       a.xy += (vec2(-d.y, d.x) * k * h - d * h) * 2. / uTaille * a.w;
-      if (abs(aCote) > 1.5) { vec4 v = modelViewMatrix * vec4((osDe(skinIndex, skinWeight) * vec4(position, 1.)).xyz, 1.); if (dot(mat3(modelViewMatrix) * (osDe(skinIndex, skinWeight) * vec4(aN, 0.)).xyz, v.xyz) > 0.) a = vec4(2., 2., 2., 1.); }   // un dessin à plat, vu de derrière : on ne le voit pas, sa couture non plus (elle flottait au-dessus de l'épaule)
+      if (abs(aCote) > 1.5 && max(dos(position, aN, osDe(skinIndex, skinWeight)), dos(aAutre, aN2, osDe(aSkI2, aSkW2))) > 0.) a = vec4(2., 2., 2., 1.);   /* un dessin à plat, vu de derrière : on ne le voit pas, sa couture non plus (elle flottait au-dessus de l'épaule) ; les deux bouts décident ensemble, sinon le trait s'étire à travers l'image */
       gl_Position = a; }`,
   fragmentShader: `${LUMIERE} void main() { gl_FragColor = vec4(${NOIR}, .55); }`});
 /* le voile des roues qui tournent vite : coureur.js règle uAlpha selon la vitesse */
@@ -112,7 +113,7 @@ function coutures(o) {
   const garde = uneSeule(P, cles, [...aretes.values()].filter(A => (A.t.length === 1 ? !(sansFil(A.ia) && sansFil(A.ib)) : A.t.length === 2 && ecartCouleur(A.t[0], A.t[1]) > .12 && !(sansFil(A.ia) > 1 && sansFil(A.ib) > 1)) && !(tete.has(osPrincipal(A.ia)) && tete.has(osPrincipal(A.ib)))));
   if (!garde.length) return;
   const r = new THREE.BufferGeometry(), index = [], col = (nom, k, valeur) => { const D = new Float32Array(garde.length * 4 * k); garde.forEach((A, i) => { for (let q = 0; q < 4; q++) for (let c = 0; c < k; c++) D[(4 * i + q) * k + c] = valeur(q < 2 ? A.ia : A.ib, q < 2 ? A.ib : A.ia, c, q); }); r.setAttribute(nom, new THREE.BufferAttribute(D, k)); };
-  col("position", 3, (i, j, c) => lire(P, i, c)); col("aAutre", 3, (i, j, c) => lire(P, j, c)); col("aCote", 1, (i, j, c, q) => (q % 2 ? 1 : -1) * (K && K.getX(i) >= 4 ? 2 : 1)); col("aN", 3, (i, j, c) => lire(N, i, c)); col("aN2", 3, (i, j, c) => lire(N, j, c));
+  col("position", 3, (i, j, c) => lire(P, i, c)); col("aAutre", 3, (i, j, c) => lire(P, j, c)); col("aCote", 1, (i, j, c, q) => (q % 2 ? 1 : -1) * (K && K.getX(i) >= 4 && K.getX(j) >= 4 ? 2 : 1)); col("aN", 3, (i, j, c) => lire(N, i, c)); col("aN2", 3, (i, j, c) => lire(N, j, c));
   col("skinIndex", 4, (i, j, c) => lire(SI, i, c)); col("skinWeight", 4, (i, j, c) => lire(SW, i, c)); col("aSkI2", 4, (i, j, c) => lire(SI, j, c)); col("aSkW2", 4, (i, j, c) => lire(SW, j, c));
   col("aFl", 1, i => FL ? FL.getX(i) : 0); col("aFl2", 1, (i, j) => FL ? FL.getX(j) : 0);
   garde.forEach((A, k) => { const v = 4 * k; index.push(v, v + 1, v + 2, v, v + 2, v + 3); }); r.setIndex(index);

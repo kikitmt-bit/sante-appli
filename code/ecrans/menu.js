@@ -4,7 +4,7 @@
    « Rouler à deux » quand la salle répond, tes sorties, ton coureur. Les Options : options.js. Le salon à deux : salon.js. */
 const MENU = {ouvert: false, feuille: null, sur: 0, jet: 0};
 const MB = {ecran: AMI.salon ? "duo" : "accueil", reprise: null, charge: 0, photo: false, dossier: DOSSIER_MENU};
-const CLE_SORTIES = "bulle_sorties", CLE_PHOTO = "bulle_photo", DESSIN = 4, ENCRE = "#172a38";
+const CLE_SORTIES = "bulle_sorties", CLE_PHOTO = "bulle_photo", DESSIN = 5, ENCRE = "#172a38";
 const escM = t => String(t === undefined || t === null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const kmBulle = m => (m / 1000).toFixed(m < 99950 ? 1 : 0).replace(".", ",") + " km";
 const ptsBulle = q => q.map(p => p.join(",")).join(" ");

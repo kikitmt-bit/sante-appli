@@ -4,12 +4,12 @@
    Sans rayon ouvert : tes tenues gardées. « Mon fantôme » : sa tenue à lui, sur ton double.
    Ce qui se range où : rayons.js. Habiller vite : essayage.js. Rien n'est gardé avant « C'est bon ! » (lireTenue, ecrireTenue : figurine.js), sauf les tenues qu'on range exprès.
    L'image a son propre petit moteur 3D, défait en fermant : rien ne reste en mémoire. */
-const VEST = {el: null, r: null, scene: null, cam: null, e: null, g: null, raf: 0, t: 0, fc: null, fv: null, G: null, qui: "moi", rayon: null, fam: 0, teinte: 0, passe: [], depart: "", travail: null, vue: null, tourne: 0, monte: 0, elan: 1, halte: null, glisse: null, sur: -1, marge: 0, sans: "null", regardee: null};
+const VEST = {el: null, r: null, scene: null, cam: null, e: null, g: null, raf: 0, t: 0, fc: null, fv: null, G: null, qui: "moi", rayon: null, fam: 0, teinte: 0, passe: [], depart: "", travail: null, vue: null, tourne: 0, monte: 0, elan: 1, halte: null, glisse: null, sur: -1, marge: 0, sans: "null", regardee: null, calme: 0, fiche: null};
 const CLE_TENUES = "bulle_tenues_v1", CASIERS = 4;   // les tenues gardées : [{corps, velo, image}, …], quatre places
 const copieDe = o => JSON.parse(JSON.stringify(o)), etatVestiaire = () => JSON.stringify([VEST.fc, VEST.fv, VEST.G]);
 async function ouvrirVestiaire() {
   if (VEST.el) return;
-  Object.assign(VEST, {fc: null, fv: null, G: null, qui: "moi", rayon: null, fam: 0, teinte: 0, passe: [], travail: null, vue: null, tourne: 0, monte: 0, elan: 1, halte: null, glisse: null, sur: -1, sans: "null", regardee: null});
+  Object.assign(VEST, {fc: null, fv: null, G: null, qui: "moi", rayon: null, fam: 0, teinte: 0, passe: [], travail: null, vue: null, tourne: 0, monte: 0, elan: 1, halte: null, glisse: null, sur: -1, sans: "null", regardee: null, fiche: null});
   const el = VEST.el = document.createElement("div"); el.id = "vestiaire"; el.className = "moi";
   el.innerHTML = `<nav class="v-rail" aria-label="Les rayons">${RAYONS.map((R, i) => `<button data-rayon="${i}" aria-pressed="false">${vignetteV("rayons", i, RAYONS.length)}<span>${R.nom}</span><b class="v-compte" hidden></b></button>`).join("")}</nav>
     <section class="v-scene"><canvas aria-label="Ton cycliste : glisse pour tourner autour, touche une pièce pour la changer"></canvas><img class="v-attente" src="${escM(photoBulle())}" alt="">
@@ -126,7 +126,13 @@ function rangerTenue(i) {   // une place déjà prise demande un deuxième appui
 /* ---- l'essayage : une étape par image, jamais plus, pour que rien ne se fige ; la nouvelle tenue s'affiche d'un coup, quand tout est prêt ---- */
 function essayer() {
   const t = VEST.qui === "moi" ? {corps: Object.assign({}, VEST.fc, (sansV() || [])[0]), velo: VEST.fv} : tenueFantome(copieDe({corps: VEST.fc, velo: VEST.fv}), VEST.G);
-  VEST.travail = {f: Figurine.completer(t.corps), velo: copieDe(t.velo), cle: JSON.stringify(t.velo), e: null, piece: null, parties: {}, t0: performance.now(), pas: 0};
+  VEST.calme = performance.now(); VEST.travail = {f: Figurine.completer(t.corps), velo: copieDe(t.velo), cle: JSON.stringify(t.velo), e: null, piece: null, parties: {}, t0: performance.now(), pas: 0};
+}
+/* un choix se voit d'abord avec la tête du jeu, tout de suite ; vue de près et dès qu'on s'arrête une demi-seconde, elle se refait deux fois plus fine */
+function affinerTete() {
+  const f = VEST.fiche, montees = VEST.e ? Figurine.corpsDe(VEST.e).parent.children.filter(o => o.userData.partie) : [], vieille = montees.find(o => o.userData.partie === "tete"); if (!vieille || vieille.userData.fin > 1) return;
+  const m = fairePartie(VEST.e, "tete", f, 2); ESSAYAGE.parties.tete = ESSAYAGE.parties.tete.filter(p => p.m !== vieille);   // la même, moins fine, ne servira plus
+  monterParties(VEST.e, montees.map(o => o === vieille ? m : o), f); jeterFormes(vieille);
 }
 function avancerEssayage() {
   const T = VEST.travail; if (!T) return; T.pas++; const t0 = performance.now(), encore = () => performance.now() - t0 < 8;   // un appareil rapide fait tout d'un coup
@@ -139,12 +145,12 @@ function avancerEssayage() {
     if (vieux) { for (const k of ["angle", "t", "dist", "dChaine", "cad", "fatigue", "prochainRegard", "lunettes"]) e[k] = vieux[k]; Object.assign(e.s, vieux.s); VEST.scene.remove(vieux.groupe); }
     VEST.scene.add(e.groupe); VEST.e = e; VEST.g = e.groupe;
   }
-  monterParties(e, Figurine.PARTIES.map(n => T.parties[n]), T.f); direVestiaire(""); VEST.ms = performance.now() - T.t0;
+  VEST.fiche = T.f; monterParties(e, Figurine.PARTIES.map(n => T.parties[n]), T.f); direVestiaire(""); VEST.ms = performance.now() - T.t0;
   const a = VEST.el.querySelector(".v-attente"); if (a) a.remove();
 }
 
 /* ---- l'image ---- */
-function viserVestiaire() { const f = VEST.qui === "moi" && famille(); VEST.but = VUES[f ? f.vue : "tout"]; VEST.tourne = VEST.monte = 0; const s = JSON.stringify(sansV()); if (VEST.fc && s !== VEST.sans) { VEST.sans = s; essayer(); } }
+function viserVestiaire() { const f = VEST.qui === "moi" && famille(); VEST.but = VUES[f ? f.vue : "tout"]; VEST.tourne = VEST.monte = 0; VEST.calme = performance.now(); const s = JSON.stringify(sansV()); if (VEST.fc && s !== VEST.sans) { VEST.sans = s; essayer(); } }
 const _vv = new THREE.Vector3();
 function milieuVue(V, e, v) { const q = V.c(e); if (typeof q[0] === "number") return v.set(...q); v.setFromMatrixPosition(q[0].matrixWorld); v.x += q[1]; v.y += q[2]; v.z += q[3]; return v; }
 /* la caméra suit sa visée en douceur ; net : tout de suite */
@@ -178,6 +184,7 @@ function apercuVestiaire() {
   let avant = performance.now();
   const boucle = now => {
     if (!VEST.r) return; VEST.raf = requestAnimationFrame(boucle); const dt = Math.min(.05, (now - avant) / 1000); avant = now;
+    if (!VEST.travail && VEST.rayon !== null && VEST.rayon < 2 && now - VEST.calme > 500 && !VEST.glisse) affinerTete();
     avancerEssayage(); const e = VEST.e, T = e && tailleVestiaire(); if (!T) return;
     poserVestiaire(e, dt); e.coureur.visible = !VEST.but.seul;
     cadrerVestiaire(dt, T[0] / T[1]); peindreVestiaire(...T);

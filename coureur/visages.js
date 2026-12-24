@@ -24,7 +24,7 @@ const VISAGES = (function () {
     petit: { nom: "Petit", arete: [.0015, .0065, .0070, .014], bout: [-.0262, .0142, 1.28], ailes: [.0118, -.0300, .0074] },
     retrousse: { nom: "Retroussé", arete: [.002, .0100, .0072, .018], bout: [-.0215, .0148, 1.62], ailes: [.0128, -.0315, .0088] },
     droit: { nom: "Droit", arete: [.0085, .0130, .0090, .030], bout: [-.0285, .0152, 1.48], ailes: [.0128, -.0340, .0086] },
-    busque: { nom: "Busqué", arete: [.0060, .0125, .0095, .027], bosse: [-.0060, .0070], bout: [-.0310, .0155, 1.55], ailes: [.0135, -.0355, .0092] },
+    busque: { nom: "Busqué", arete: [.0060, .0125, .0095, .027], bosse: [-.0060, .0054], bout: [-.0310, .0155, 1.55], ailes: [.0135, -.0355, .0092] },
     large: { nom: "Large", arete: [.003, .0100, .0120, .019], bout: [-.0285, .0185, 1.24], ailes: [.0205, -.0325, .0122] },
   };
   const RX = .112, RY = .119;   // la courbure du visage à cet endroit : des degrés aux mètres
@@ -162,14 +162,14 @@ const VISAGES = (function () {
 
   /* ---------- les petits détails, un par endroit (lieu) ; N : la surface du nez, lobes : le bas de chaque oreille qu'on voit ---------- */
   // une bande posée en travers du nez, qui en suit la forme : l sa demi-longueur, y(x) son milieu, h(x) sa demi-hauteur, x de -1 à 1 (degrés)
-  const surNez = (o, N, l, y, h, eps, col) => o.mettre(o.nappe((x, k, e) => N(l * x, y(x) + k * h(x), e), { u0: -1, u1: 1, nu: 16, haut: 1, bas: -1, nv: 4, eps, bords: false, col, lisse: true, muet: true }), "joue", { appui: "libre" });
+  const surNez = (o, N, l, y, h, eps, col) => o.mettre(o.nappe((x, k, e) => N(l * x, y(x) + k * h(x), e), { u0: -1, u1: 1, nu: 16, haut: 1, bas: -1, nv: 4, eps, bords: false, col, lisse: true, muet: true }), "marque", { appui: "libre" });
   const MARQUES = {
     rousseur: { nom: "Taches de rousseur", lieu: "joues", faire(o) { const c = o.melange(o.peau, "#7A3416", .42);
-      for (const s of [1, -1]) for (const [x, y, r] of [[25, -8.5, .95], [30.5, -6.5, .75], [35.5, -9.5, 1.05], [41, -7.5, .8], [28.5, -13, .8], [34, -14.5, .95], [40, -13.5, 1], [45.5, -11, .7]]) o.tache(ovale(s * x, y, r * 1.15, r, 6), .0034, c, "joue"); } },
-    supporter: { nom: "Aux couleurs du maillot", lieu: "joues", faire(o) { for (const s of [1, -1]) o.f.couleurs.slice(0, 3).forEach((c, k) => { const x = 28.5 + 5.6 * k; o.trait([[s * x, -9 - .6 * k, 4.7], [s * (x + .5), -14, 5], [s * (x + 1.4), -20 + .5 * k, 4.7]], .0034, c, "joue"); }); } },
-    grain: { nom: "Grain de beauté", lieu: "bouche", faire(o) { o.tache(ovale(-20.5, -26.5, 1.25, 1.15, 8), .0034, o.melange(o.peau, "#2E1710", .82), "joue"); } },
+      for (const s of [1, -1]) for (const [x, y, r] of [[25, -8.5, .95], [30.5, -6.5, .75], [35.5, -9.5, 1.05], [41, -7.5, .8], [28.5, -13, .8], [34, -14.5, .95], [40, -13.5, 1], [45.5, -11, .7]]) o.tache(ovale(s * x, y, r * 1.15, r, 6), .0034, c, "marque"); } },
+    supporter: { nom: "Aux couleurs du maillot", lieu: "joues", faire(o) { for (const s of [1, -1]) o.f.couleurs.slice(0, 3).forEach((c, k) => { const x = 28.5 + 5.6 * k; o.trait([[s * x, -9 - .6 * k, 4.7], [s * (x + .5), -14, 5], [s * (x + 1.4), -20 + .5 * k, 4.7]], .0034, c, "marque"); }); } },
+    grain: { nom: "Grain de beauté", lieu: "bouche", faire(o) { o.tache(ovale(-20.5, -26.5, 1.25, 1.15, 8), .0034, o.melange(o.peau, "#2E1710", .82), "marque"); } },
     creme: { nom: "Crème solaire", lieu: "nez", faire(o, N) { const y = (NEZ[o.f.nez] || NEZ.rond).bout[0] / D / RY + 4.5; surNez(o, N, 7.6, x => y - 1.2 * x * x, x => 3.4 * Math.pow(1 - Math.pow(Math.abs(x), 3.4), .5) + .2, .0012, "#FFFDF4");
-      for (const s of [1, -1]) o.trait(Array.from({ length: 6 }, (_, k) => { const x = k / 5; return [s * (25 + 15 * x), -9.5 - 2.2 * x + 1.5 * Math.sin(x * PI), 3.6 * Math.pow(Math.sin(PI * (.08 + .84 * x)), .5)]; }), .0034, "#FFFDF4", "joue"); } },
+      for (const s of [1, -1]) o.trait(Array.from({ length: 6 }, (_, k) => { const x = k / 5; return [s * (25 + 15 * x), -9.5 - 2.2 * x + 1.5 * Math.sin(x * PI), 3.6 * Math.pow(Math.sin(PI * (.08 + .84 * x)), .5)]; }), .0034, "#FFFDF4", "marque"); } },
     pansement: { nom: "Pansement", lieu: "nez", faire(o, N) { const y = x => -5 + 1.2 * x - .8 * x * x, h = x => 3.3 * Math.pow(1 - Math.pow(Math.abs(x), 14), .5) + .1; surNez(o, N, 13, y, h, .0012, "#F6DDB4"); surNez(o, N, 4.4, x => y(x * 4.4 / 13), () => 2.9, .0019, "#DDA873"); } },
     boucle: { nom: "Boucles d'oreilles", lieu: "oreilles", faire(o, N, lobes) { for (const [s, p] of lobes) o.piece(new THREE.TorusGeometry(.0072, .0017, 4, 10 * o.fin).rotateY(PI / 2 - s * .35).translate(p.x + s * .0012, p.y - .0050, p.z), "#F2B632", "boucle"); } },
   };

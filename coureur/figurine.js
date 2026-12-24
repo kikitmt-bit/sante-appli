@@ -148,7 +148,7 @@ window.Figurine = (function () {
     + " transformed += objectNormal * oF * wF * .012; transformed.z -= lF * (.1 + .015 * oF); transformed.y += lF * .03; }\n";
   const flotter = vs => FLOTTE_TETE + vs.replace("#include <begin_vertex>", "#include <begin_vertex>" + FLOTTE_DEC);
   // à plat sur le tissu (quelques millimètres, moins qu'un point à la distance du jeu) : pas de trait d'encre à soi, celui du tissu suffit (coupe + 4 ; matieres.js)
-  const PLAT = /^(dessin|tour|antenne|tricot|chevron|chiffre|cretes|puy|soleil|patte|fermeture|tirette|lisere|peau|rabat|bouton|bande claire|epingle|ruban|doublure|monture|branche|pont|verre|ecran|plaquette|reflet|paupiere|oeil|iris|pupille|sourcil|narine|bouche|levre|dents|langue|joue|meche|aeration|trou|rebord|filet|molette|serrage|passant|boucle|sangle|elastique)$/;
+  const PLAT = /^(dessin|tour|antenne|tricot|chevron|chiffre|cretes|puy|soleil|patte|fermeture|tirette|lisere|peau|rabat|bouton|bande claire|epingle|ruban|doublure|monture|branche|pont|verre|ecran|plaquette|reflet|paupiere|oeil|iris|pupille|sourcil|narine|bouche|levre|dents|langue|joue|marque|meche|aeration|trou|rebord|filet|molette|serrage|passant|boucle|sangle|elastique)$/;
   /* deux sommets identiques n'en font qu'un : le même résultat, au bit près, que mergeVertices de three.js (qui compare des textes : dix fois plus lent) */
   function souder(g, tolerance) {
     const noms = Object.keys(g.attributes), A = noms.map(n => g.attributes[n]), n = g.attributes.position.count, k = Math.pow(10, Math.log10(1 / tolerance)), t = A.reduce((s, a) => s + a.itemSize, 0), K = new Int32Array(n * t); let d = 0;
@@ -513,6 +513,7 @@ window.Figurine = (function () {
       {
         const enPlus = (COUPE.ep ? COUPE.ep(PI, 1.4) : 0) + (COUPE.couvre || 0);   // un haut épais arrondit l'épaule ; un gilet la couvre jusqu'à la manche
         const bosse = (a, dir, x, y, z, os, dedans, coul) => { let g = new THREE.SphereGeometry(1, 12, 8).scale(x, y, z); g.applyMatrix4(new THREE.Matrix4().compose(a, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir), V(1, 1, 1))); g = trier(g, p => dedans ? Gb.distTorse(p) < -.016 : dansTube(p, ep, co, ra + am - .004, (rb - ra) * manche, manche || 1));   // au fond du torse ou dans la manche, rien ne se voit
+          const N = g.attributes.normal, n = V(); for (let i = 0; i < N.count; i++) { n.fromBufferAttribute(N, i); const k = n.dot(dir); n.addScaledVector(dir, -.85 * k); if (dedans) n.y = Math.max(n.y, .25); n.normalize(); N.setXYZ(i, n.x, n.y, n.z); }   // les deux bouts se fondent dans la manche et dans le torse : la lumière les lit comme la suite, sinon une écharde d'ombre près de l'aisselle
           A.mettre(garderLisse(g), coul, os + c); };
         const dA = co.clone().sub(ep).normalize(), cou = V(s * .085, 1.468, -.004), bout = ep.clone().add(V(-s * .002, -.006, 0)), dT = bout.clone().sub(cou), long = dT.length();
         bosse(ep.clone().addScaledVector(dA, .034).add(V(-s * .010, -.002, 0)), dA, .060 * bras + ample * .8, .092, .058 * bras + ample * .8, "upperarm_", false, colM);
@@ -1025,7 +1026,7 @@ window.Figurine = (function () {
       for (const [p0, l] of [[-34, 9], [-20, 3.5]]) h.mettre(nappe(Vz, { u0: p0, u1: p0 + l, nu: 1, haut: u => cadre(u) - .002, bas: yN + .008, nv: 3, eps: .003, bords: false, col: (u, v, i, j) => ["#5A7090", "#7FB0DC", "#A8E0F4"][j] }), "reflet", { appui: "libre" });
     }
     // la jugulaire : la coque du menton et une sangle de chaque côté, jusqu'à la pression sur la joue du casque
-    if (f.barbe !== "longue") h.mettre(nappe(T, { u0: -24, u1: 24, nu: 6, haut: -52, bas: -80, nv: 3, eps: (VISAGES.BARBES[f.barbe] || {}).sous || .013, fond: 0, col: blanc, colBord: "#C9C4BA", lisse: true }), "mentonniere");
+    if (!["longue", "bouc"].includes(f.barbe)) h.mettre(nappe(T, { u0: -24, u1: 24, nu: 6, haut: -52, bas: -80, nv: 3, eps: (VISAGES.BARBES[f.barbe] || {}).sous || .013, fond: 0, col: blanc, colBord: "#C9C4BA", lisse: true }), "mentonniere");
     for (const s of [-1, 1]) { h.mettre(Gb.balayer([T(s * 22, -62, .015), T(s * 38, -54, .022), S(s * 54, -42, .007), S(s * 62, -38, .006)], Gb.RUBAN(.014, .0035), blanc), "jugulaire", { appui: "libre" }); ovale(s * 63, -38, 3.2, 3.2, .0095, sombre ? blanc : noir, "pression"); }
   }
 

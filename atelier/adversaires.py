@@ -106,8 +106,8 @@ class Teintes:
         v = [-1, 0, *ca]
         if np.abs(ca - cb).max() > .012:   # une part k de cette pièce, plus une couleur fixe
             E = []
-            for i, n in enumerate(s.noms): d = s.a[n] - s.b[n]; k = (ca - cb) @ d / (d @ d); E.append((np.abs(ca - cb - k * d).max(), i, k))
-            e, i, k = min(E); assert e < .016 and .04 < k < 1.05, f"une couleur d'origine inconnue : {ca * 255} / {cb * 255}, au mieux {s.noms[i]} ({k:.2f} fois, à {e:.3f} près)"; v = [i, k, *(ca - k * s.a[n] for n in (s.noms[i],))]; v = [i, k, *np.where(np.abs(v[2]) < .02, 0, v[2])]
+            for i, n in enumerate(s.noms): d = s.a[n] - s.b[n]; k = (ca - cb) @ d / (d @ d); reste = ca - k * s.a[n]; E.append((not (.04 < k < 1.05 and reste.min() > -.015 and reste.max() < 1.015 - k), np.abs(ca - cb - k * d).max(), i, k))   # le reste : une couleur fixe, à sa juste part (sinon une peau rosie passe pour des cheveux)
+            non, e, i, k = min(E); assert e < .016 and not non, f"une couleur d'origine inconnue : {ca * 255} / {cb * 255}, au mieux {s.noms[i]} ({k:.2f} fois, à {e:.3f} près)"; v = [i, k, *(ca - k * s.a[n] for n in (s.noms[i],))]; v = [i, k, *np.where(np.abs(v[2]) < .02, 0, v[2])]
         proche = [j for j, w in enumerate(s.table) if w[0] == v[0] and np.abs(np.subtract(w[1:], v[1:])).max() < .03]; s.cles[cle] = proche[0] if proche else len(s.table)
         if not proche: s.table.append([round(float(x), 3) for x in v])
         return s.cles[cle]
