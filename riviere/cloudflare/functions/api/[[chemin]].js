@@ -1,7 +1,8 @@
 /* ============ Pathetico : le petit serveur de Cloudflare (étape 18 du plan, lot 2, 29/11) ============
    Il tourne chez Cloudflare (Pages Functions, formule gratuite), sur la même adresse que le jeu, donc derrière la même porte (Access).
      GET  /api/moi          ce que la page reçoit au démarrage : lien de la montre, mètres par coup, dernières séances, records, couleurs du
-                            dresseur, circuit du jour et son classement (comme l'appli Streamlit)
+                            dresseur, circuit du jour et son classement (comme l'appli Streamlit) ; (24/12) sa dernière pesée, pour les
+                            côtes du jeu de vélo : la sienne seulement
      GET  /api/velo         (15/12) les sorties à vélo du joueur, pour l'accueil du Menu perso du vélo (logique.js : statsVelo) : jour par jour,
                             et les dernières ; avec celles qui attendent encore d'être rangées
      POST /api/seance       une séance finie : déposée telle quelle dans la boîte du joueur (data/riviere/a_ranger/ de son dossier) ; le calcul
@@ -19,14 +20,15 @@
                             envoie des morceaux (GitHub a refusé 39 Mo : 403) (« nom.partie1sur6 »…), à recoller dans l'ordre ; 800 Mo au plus.
    Qui parle : l'adresse vérifiée par Access (jeton signé, contrôlé ici) ; Kiki = PROPRIETAIRE_ID, un ami = son identifiant (sha256 de
    « sante:<adresse> », comme app.py) s'il est inscrit (data/joueurs.json). Chacun ne lit et n'écrit que son dossier ; des autres, seulement
-   leurs records et leur carte du dresseur (le classement du jour), comme dans l'appli. Jamais aucune donnée de santé.
+   leurs records et leur carte du dresseur (le classement du jour), comme dans l'appli. Jamais aucune donnée de santé d'un autre ; de lui-même,
+   seulement son poids (GET /api/moi).
    Secrets (posés par .github/workflows/pathetico.yml) : GITHUB_TOKEN (lecture et écriture du dépôt privé), PROPRIETAIRE_ID, FCM_COMPTE (facultatif). */
-import {donneesDuJoueur, envoiValide, signalementValide, statsVelo, KIKI} from "../../logique.js";
+import {donneesDuJoueur, envoiValide, poidsValide, signalementValide, statsVelo, KIKI} from "../../logique.js";
 
 const DEPOT = "kikitmt-bit/sante", BRANCHE = "data";
 const EQUIPE = "nameless-wood-938d.cloudflareaccess.com";                                   // la porte d'entrée (Zero Trust)
 const AUD = "59e3ac9e993c51033569d55497d170041e3c627c82598632865413c6528aebdb";             // l'application « Pathetico » d'Access
-const FICHIERS = {seances: "data/rameur/seances.json", autres: "data/machines/seances.json", records: "data/riviere/records.json", lien: "data/riviere/lien.json"};
+const FICHIERS = {seances: "data/rameur/seances.json", autres: "data/machines/seances.json", records: "data/riviere/records.json", lien: "data/riviere/lien.json", poids: "data/riviere/poids.json"};
 
 const BRANCHE_FICHIERS = "fichiers", FICHIER_MAX = 95e6;   // (en base64 : ~70 Mo de fichier ; GitHub en accepte 100 au plus)
 const PAGE_ENVOI = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Envoyer un fichier</title>
@@ -162,9 +164,10 @@ const nomUnique = () => new Date().toISOString().replace(/[-:T]/g, "").slice(0, 
 
 async function moi(qui, gh) {
   const p = qui.prefixe;
-  const [seances, autres, records, lien, dresseur, registre, jourAuj, jourHier] = await Promise.all([
+  const [seances, autres, records, lien, dresseur, registre, jourAuj, jourHier, pese] = await Promise.all([
     gh.lire(p + FICHIERS.seances), gh.lire(p + FICHIERS.autres), gh.lire(p + FICHIERS.records), gh.lire(p + FICHIERS.lien),
-    gh.lire(`data/dresseurs/${qui.joueur}.json`), gh.lire("data/joueurs.json"), gh.lire(`data/riviere/jour/${dateParis(0)}.json`), gh.lire(`data/riviere/jour/${dateParis(-1)}.json`)]);
+    gh.lire(`data/dresseurs/${qui.joueur}.json`), gh.lire("data/joueurs.json"), gh.lire(`data/riviere/jour/${dateParis(0)}.json`), gh.lire(`data/riviere/jour/${dateParis(-1)}.json`),
+    gh.lire(p + FICHIERS.poids).catch(() => null)]);
   const jour = jourAuj || jourHier;
   let recordsDeTous = {}, dresseursDeTous = {};
   if (jour) {   // le classement du jour : le meilleur tour de chaque joueur, et sa carte (pseudo, couleurs)
@@ -172,7 +175,7 @@ async function moi(qui, gh) {
     const lus = await Promise.all(tous.map(i => Promise.all([gh.lire((i === KIKI ? "" : `data/joueurs/${i}/`) + FICHIERS.records).catch(() => null), gh.lire(`data/dresseurs/${i}.json`).catch(() => null)])));
     tous.forEach((i, k) => { recordsDeTous[i] = lus[k][0]; dresseursDeTous[i] = lus[k][1]; });
   }
-  return {api: true, inscrit: true, ...donneesDuJoueur({joueur: qui.joueur, seances, autres, records, dresseur, lien: (lien || {}).lien, jour, recordsDeTous, dresseursDeTous})};
+  return {api: true, inscrit: true, poids: poidsValide(pese), ...donneesDuJoueur({joueur: qui.joueur, seances, autres, records, dresseur, lien: (lien || {}).lien, jour, recordsDeTous, dresseursDeTous})};
 }
 
 /* les sorties à vélo, celles qui viennent d'être déposées comprises (20 au plus : montre.py les range toutes les quelques minutes) */

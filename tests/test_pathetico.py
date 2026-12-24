@@ -53,6 +53,46 @@ class LeServeurCalculeCommeLAppli(unittest.TestCase):
         self.assertEqual(js["lien"], "abc")
 
 
+class LePoidsPourLeVelo(unittest.TestCase):
+    """(24/12) la dernière pesée, écrite par montre.py dans le dossier du joueur, donnée par le serveur à lui seul (chiffres inventés)"""
+    @staticmethod
+    def chercher(resumes, notees=None, jour="2026-01-10"):
+        import datetime as dt
+
+        import montre
+        fichiers = {"data/pesees.json": notees}
+        for j, r in resumes.items():
+            fichiers.setdefault(f"data/resume/{j[:4]}.json", {})[j] = r
+        return montre.dernier_poids(lambda chemins: {c: fichiers.get(c) for c in chemins}, dt.date.fromisoformat(jour))
+
+    def test_la_derniere_pesee(self):
+        pese = lambda g: {"weight": [{"weight": {"weightGrams": g, "sampleTime": {}}}]}  # noqa: E731
+        self.assertIsNone(self.chercher({"2026-01-09": {"steps:jour": []}}))
+        self.assertEqual(self.chercher({"2025-12-28": pese(61000), "2025-12-30": pese(62340), "2026-01-09": {}}), {"kg": 62.3, "jour": "2025-12-30"})   # l'an dernier compte
+        self.assertEqual(self.chercher({"2026-01-05": pese(62000), "2026-01-06": pese(5)}), {"kg": 62.0, "jour": "2026-01-05"})                         # une pesée absurde est sautée
+        notee = {"pesees": [{"jour": "2026-01-08", "quand": "2026-01-08T07:30:00+01:00", "heures": 7, "minutes": 30, "kg": 61.5}]}
+        self.assertEqual(self.chercher({"2026-01-05": pese(62000)}, notee), {"kg": 61.5, "jour": "2026-01-08"})                                          # notée à la main aussi
+
+    def test_un_souci_ne_gene_pas_la_montre(self):
+        import contextlib
+        import datetime as dt
+        import io
+
+        import montre
+        with contextlib.redirect_stdout(io.StringIO()) as sortie:
+            montre.ecrire_poids(None, lambda chemins: 1 / 0, dt.date(2026, 1, 10))
+        self.assertEqual(sortie.getvalue(), "fichier du vélo : échec (ZeroDivisionError)\n")
+
+    @unittest.skipUnless(NODE, "node absent")
+    def test_ce_que_le_serveur_donne(self):
+        cas = [None, {}, {"kg": "62"}, {"kg": 4}, {"kg": 62.3, "jour": "2025-12-30", "autre": 1}, {"kg": 62.3, "jour": "hier"}]
+        script = ("import {poidsValide} from '" + (RACINE / "riviere/cloudflare/logique.js").as_uri() + "';"
+                  "let t = ''; process.stdin.on('data', c => t += c); process.stdin.on('end', () => console.log(JSON.stringify(JSON.parse(t).map(x => poidsValide(x) ?? null))));")
+        r = subprocess.run([NODE, "--input-type=module", "-e", script], input=json.dumps(cas), capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), [None, None, None, None, {"kg": 62.3, "jour": "2025-12-30"}, {"kg": 62.3, "jour": None}])
+
+
 class LeCoeurPendantLaVideo(unittest.TestCase):
     """(16/12) riviere/coeur.js : la montre réveillée au bon moment, jamais pour rien."""
     @unittest.skipUnless(NODE, "node absent")

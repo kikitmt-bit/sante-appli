@@ -68,6 +68,9 @@ export function pourLeJeu(fichierJour, classe) {
   return circuits.length ? {jour: fichierJour.jour ?? null, circuits, classement: classe || {}} : null;
 }
 
+/* (24/12) la dernière pesée du joueur (écrite par montre.py), pour le jeu de vélo : {kg, jour}, ou null si le fichier manque ou ne va pas */
+export const poidsValide = p => p && typeof p.kg === "number" && p.kg >= 20 && p.kg <= 300 ? {kg: p.kg, jour: /^\d{4}-\d\d-\d\d$/.test(p.jour) ? p.jour : null} : null;
+
 /* tout ce que la page reçoit, à partir des fichiers déjà lus (seances_rameur.page_tablette) */
 export function donneesDuJoueur({joueur, seances, autres, records, dresseur, lien, jour, recordsDeTous, dresseursDeTous}) {
   const s = (seances || {}).seances || [], a = ((autres || {}).seances || []).filter(x => x.source !== "ajout");  // "ajout" = sortie dehors : compte dans Poké Fit, jamais ici

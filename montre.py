@@ -30,6 +30,7 @@ from pokedex import LEGENDAIRES, POKEMON
 MONTRE = "data/pokemon/montre.json"
 JOURS_OUVERTES = 14  # plus vieilles : comptées ouvertes (comme sur le téléphone)
 DEPOT = "kikitmt-bit/sante"
+POIDS_VELO = "data/riviere/poids.json"  # la dernière pesée, pour le jeu de vélo (ecrire_poids)
 PRONOS = "kikitmt-bit/bada-bing-nfl"  # le concours de pronos NFL (pronos_data.json), pour la case du bas du cadran
 JOUEUR = "Kiki"
 
@@ -290,6 +291,30 @@ def calculer_gestes(lire, aujourd, ami=None):
     return {"jours": pokemon.gestes_du(f.get(pokemon.GESTES), (f.get(pokemon.OUVERTES) or {}).get("ouvertes", {}), ami, aujourd)}
 
 
+def dernier_poids(lire, aujourd):
+    """La dernière pesée du joueur, celle que Poké Fit affiche (balance ou notée à la main) : {"kg", "jour"}, ou None. Cherchée sur cette année et la précédente."""
+    f = lire([f"data/resume/{aujourd.year - 1}.json", f"data/resume/{aujourd.year}.json", pesees.FICHIER])
+    resumes = pesees.fusionner({**(f[f"data/resume/{aujourd.year - 1}.json"] or {}), **(f[f"data/resume/{aujourd.year}.json"] or {})}, f[pesees.FICHIER])
+    for jour in sorted(resumes, reverse=True):
+        r = resumes[jour]
+        if jour <= str(aujourd) and isinstance(r, dict) and (r.get("weight") or r.get("weight:jour")):
+            kg = chiffres.stats_jour(r)["poids"]
+            if kg and pesees.KG_MIN <= kg <= pesees.KG_MAX:
+                return {"kg": round(kg, 1), "jour": jour}
+    return None
+
+
+def ecrire_poids(session, lire, aujourd, prefixe=""):
+    """(24/12, Kiki) Le poids du joueur pour le jeu de vélo (Bulle B : les côtes), dans son dossier privé : le petit serveur ne le donne qu'à lui.
+    Un petit fichier à part : les résumés (4 à 9 Mo) sont trop lourds pour Cloudflare. Rien dans le journal (public), et un souci ici ne gêne pas la montre."""
+    try:
+        p = dernier_poids(lire, aujourd)
+        if p:
+            ecrire_github(session, json.dumps(p), prefixe + POIDS_VELO, lambda a, b: json.loads(a) == json.loads(b))
+    except Exception as e:
+        print(f"fichier du vélo : échec ({type(e).__name__})")
+
+
 def calculer_amis(session, aujourd, points=None):
     """Pour chaque ami : sa mission du jour et ses captures figées, dans son dossier. Dépôt public : ni identifiant ni
     message d'erreur dans le journal ; un ami en panne ne gêne pas les autres. points : reçoit ses points d'effort de chaque jour (raid.py)."""
@@ -303,6 +328,7 @@ def calculer_amis(session, aujourd, points=None):
             texte = json.dumps(calculer_missions(lire, aujourd, ami, missions.materiel_de(dresseur, ami)), ensure_ascii=False, indent=0)
             ecrire_github(session, texte, prefixe + missions.FICHIER, pareil)
             ecrire_github(session, json.dumps(calculer_gestes(lire, aujourd, ami), ensure_ascii=False, indent=0), prefixe + pokemon.GESTES, pareil)
+            ecrire_poids(session, lire, aujourd, prefixe)
             lire = chiffres.chez(lecteur_github(session), prefixe)  # relire (la mission vient d'être écrite)
             joueur = {"id": ami, "debut": dt.date.fromisoformat(info["debut"])}
             captures, etat = pokemon.charger_jeu(lire, aujourd, joueur)
@@ -405,6 +431,7 @@ def main(args):
         print("missions :", ecrire_github(session, texte_m, missions.FICHIER, lambda a, b: json.loads(a) == json.loads(b)))
         texte_g = json.dumps(calculer_gestes(lire, maintenant.date()), ensure_ascii=False, indent=0)
         print("pompes et tractions :", ecrire_github(session, texte_g, pokemon.GESTES, lambda a, b: json.loads(a) == json.loads(b)))
+        ecrire_poids(session, lire, maintenant.date())
         lire = lecteur_github(session)  # relire (la mission vient d'être écrite)
         d = contenu(lire, maintenant)
         # Les pronos NFL (autre dépôt privé : il faut que le jeton SANTE_TOKEN y ait accès en lecture)
