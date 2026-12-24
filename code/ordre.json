@@ -1,6 +1,6 @@
-["monde/outils", "monde/route", "monde/image", "monde/soleil", "monde/ambiances", "monde/matieres", "monde/ciel", "monde/blocs", "monde/phare",
+["monde/outils", "monde/route", "monde/image", "monde/soleil", "monde/ambiances", "vie/temps", "monde/matieres", "monde/ciel", "monde/blocs", "monde/phare",
  "cycliste/matieres", "cycliste/velo", "cycliste/camera", "cycliste/figurine", "cycliste/second", "cycliste/adversaire", "vie/betes",
  "course/records", "course/son", "course/jeu",
  "appareils/montre", "appareils/bluetooth", "appareils/tacx", "appareils/jambes", "appareils/journal", "appareils/faux_velo", "appareils/cable",
  "course/seance", "monde/monde", "ecrans/ecran", "course/duo", "course/ami", "ecrans/menu", "ecrans/options", "ecrans/salon",
- "cycliste/essayage", "cycliste/rayons", "cycliste/nouveautes", "cycliste/vestiaire", "appareils/velo_test", "course/fantome", "course/peloton", "course/gens", "course/tableau", "course/arrivee", "course/partage", "course/vitesse", "course/sons_sols", "course/sons_velo", "course/sons_nature", "course/sons_klaxon", "vie/vie", "vie/loin", "vie/ciels", "ecrans/signaler", "course/mesure", "course/planche"]
+ "cycliste/essayage", "cycliste/rayons", "cycliste/nouveautes", "cycliste/vestiaire", "appareils/velo_test", "course/fantome", "course/peloton", "course/gens", "course/tableau", "course/arrivee", "course/partage", "course/vitesse", "course/sons_sols", "course/sons_velo", "course/sons_nature", "course/sons_klaxon", "vie/vie", "vie/loin", "vie/ciels", "vie/pluie", "ecrans/signaler", "course/mesure", "course/planche"]

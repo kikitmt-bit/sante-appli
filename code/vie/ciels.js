@@ -12,14 +12,13 @@ const CIELS_VIE = {
   pommele: {chance: JOURNEE(2, 1, 3, 1, 1), vent: .6, ombre: .06, vite: .05},
   voiles: {chance: JOURNEE(2, .5, 3, 1.2, 2), vent: 1.3, ombre: 0, vite: .09},
   grand: {chance: JOURNEE(1.2, 0, 1.5, .5, .5), vent: 1.5, ombre: .13, vite: .04},
-  pur: {chance: JOURNEE(1.6, 1.5, 1.5, 3, 2), vent: .35, ombre: 0, vite: .04},
-  couvert: {chance: {}, vent: 1.2, ombre: 0, vite: .10}
+  pur: {chance: JOURNEE(1.6, 1.5, 1.5, 3, 2), vent: .35, ombre: 0, vite: .04}
 };
 /* les nuages de chaque heure : les deux tons, l'or du soleil (sa hauteur, sa couleur, sa force), la brume qui monte (sa couleur, jusqu'où), leur force : les nombres d'atelier/ambiances.py */
 const TEINTES_CIEL = {
   jour: [[.886, .835, .804], [1, .965, .835], .5, [1, .88, .62], .25, null, 1], brume: [[.835, .872, .876], [.95, .945, .91], .27, [1, .90, .66], .42, [[.885, .895, .86], .42], .75],
   soir: [[.52, .31, .50], [1, .68, .46], .143, [1, .60, .26], .9, null, 1], nuit: [[.058, .097, .18], [.16, .222, .348], .183, [.25, .33, .5], .5, null, 1],
-  neige: [[.735, .80, .885], [.965, .98, 1], .40, [1, .95, .84], .22, [[.87, .91, .95], .10], 1], pluie: [[.475, .525, .565], [.735, .765, .775], .4, [0, 0, 0], 0, [[.72, .755, .765], .10], 1]
+  neige: [[.735, .80, .885], [.965, .98, 1], .40, [1, .95, .84], .22, [[.87, .91, .95], .10], 1]
 };
 /* ---- quelques mots de plus dans les matières ---- */
 const BRISE = `uniform highp float uHeure; uniform float uSouffle, uNuee; uniform highp vec2 uPasse;
@@ -37,12 +36,13 @@ if (ajouterMots(MATIERES.touffes, "vertexShader", [["attribute vec3 aC;", BRISE 
 { const batir0 = construireCiel, ciel0 = ciel;
   construireCiel = (...a) => { batir0(...a);
     if (ajouterMots(CIEL.dome.material, "fragmentShader", [["uniform sampler2D uFond, uNuages;", "uniform sampler2D uFond, uNuages; uniform highp float uDecale;"], ["vec2(vU.x, vU.y / .7330383)", "vec2(vU.x + uDecale, vU.y / .7330383)"]])) CIEL.dome.material.uniforms.uDecale = TEMPS.decale;
+    ajouterMots(CIEL.eclat.material, "fragmentShader", [["varying vec2 vU;", "varying vec2 vU; uniform mediump float uGris;"], ["* .6), 1.);", "* .6) * (1. - uGris), 1.);"]]);
     if (ajouterMots(CIEL.astre.material, "vertexShader", [["uniform float uAz;", "uniform float uAz, uDecale;"], ["vN = vec2((a + uAz) / 6.2831853,", "vN = vec2((a + uAz) / 6.2831853 + uDecale,"]])) CIEL.astre.material.uniforms.uDecale = TEMPS.decale; };
   ciel = (...a) => { ciel0(...a); if (CIEL.etoiles && ajouterMots(CIEL.etoiles.material, "vertexShader", [["attribute float eclat;", "attribute float eclat; uniform sampler2D uNuages; uniform highp float uDecale;"], ["gl_PointSize = vP; }", "highp float az = atan(-position.z, position.x) / 6.2831853; vec2 q = vec2(az + uDecale, asin(position.y / 2900.) / .7330383); float n = q.y < 1. ? texture2D(uNuages, q).a : 0.; if (n > .35) vP = 0.; gl_PointSize = vP; }"]])) Object.assign(CIEL.etoiles.material.uniforms, {uDecale: TEMPS.decale, uNuages: CIEL.images.uNuages}); }; }
 /* ---- choisir et peindre ---- */
 function tirerCiel() {
-  const h = AMBIANCE.cle; if (h === "pluie") return "couvert"; if (CIEL_VEUT && CIELS_VIE[CIEL_VEUT]) return CIEL_VEUT; if (!VIE.voulue || PARAMS.has("diag")) return "origine";
-  const avant = lireReglage(CLE_CIEL, "") || ""; return auSort(Object.entries(CIELS_VIE).map(([k, c]) => [k, (c.chance[h] || 0) * (k === avant ? .12 : 1)]).filter(l => l[1] > 0)) || "origine";
+  const h = AMBIANCE.cle; if (CIEL_VEUT && CIELS_VIE[CIEL_VEUT]) return CIEL_VEUT; if (!VIE.voulue || PARAMS.has("diag")) return "origine";
+  const avant = lireReglage(CLE_CIEL, "") || ""; return auSort(Object.entries(CIELS_VIE).map(([k, c]) => [k, (c.chance[h === "pluie" ? "jour" : h] || 0) * (k === avant ? .12 : 1)]).filter(l => l[1] > 0)) || "origine";
 }
 async function peindreCiel(nom) {
   const N = CIEL.images.uNuages, h = AMBIANCE.vue || AMBIANCE.cle; if (!TEMPS.cible || N.value !== TEMPS.cible.texture) { if (TEMPS.base && TEMPS.base !== N.value) TEMPS.base.dispose(); TEMPS.base = N.value; }
@@ -64,5 +64,5 @@ function changerCiel() { TEMPS.file = TEMPS.file.then(async () => { const n = ti
 /* ---- à chaque image ---- */
 function cielMaj(dt) {
   if (!VIE.voulue) { TEMPS.vent.value = TEMPS.ombre.value = 0; return; } const t = TEMPS.temps.value += dt, C = CIELS_VIE[TEMPS.nom]; TEMPS.decale.value += (TEMPS.sens || 1) * C.vite / 360 * dt;
-  TEMPS.vent.value = PARAMS.has("diag") && !CIEL_VEUT ? 0 : TEMPS.force * (.75 + .35 * Math.sin(t * .13) + .25 * Math.sin(t * .31 + 1.3)); TEMPS.ombre.value = TEMPS.nuee || 0; const v = 4.5 * dt; TEMPS.passe.value.x += Math.cos(TEMPS.cap || 0) * v; TEMPS.passe.value.y += Math.sin(TEMPS.cap || 0) * v;
+  TEMPS.vent.value = PARAMS.has("diag") && !CIEL_VEUT ? 0 : TEMPS.force * (1 + .7 * METEO.pluie) * (.75 + .35 * Math.sin(t * .13) + .25 * Math.sin(t * .31 + 1.3)); TEMPS.ombre.value = (TEMPS.nuee || 0) * (1 - METEO.gris.value); const v = 4.5 * dt; TEMPS.passe.value.x += Math.cos(TEMPS.cap || 0) * v; TEMPS.passe.value.y += Math.sin(TEMPS.cap || 0) * v;
 }

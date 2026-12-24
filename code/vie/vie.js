@@ -156,8 +156,8 @@ async function troupe(nom, n) {   // l'espèce est lue, et part à la carte grap
   return T1;
 }
 function tirerScene() {
-  if (VIE_VEUT && SCENES[VIE_VEUT] && SCENES[VIE_VEUT].chance && !VIE.force) return VIE_VEUT; const h = AMBIANCE.cle, G = VIE.L.lieux;
-  const L = Object.entries(SCENES).filter(([k, F]) => F.chance && G[F.genre] && G[F.genre].n && !VIE.scenes.some(s => s.nom === k)).map(([k, F]) => [k, (F.chance[h] === undefined ? F.chance.jour : F.chance[h]) * (VIE.vus.includes(k) ? .22 : 1) * (VIE.derniers.includes(k) ? .55 : 1)]).filter(l => l[1] > 0); return L.length ? auSort(L) : null;
+  if (VIE_VEUT && SCENES[VIE_VEUT] && SCENES[VIE_VEUT].chance && !VIE.force) return VIE_VEUT; const G = VIE.L.lieux;
+  const L = Object.entries(SCENES).filter(([k, F]) => F.chance && G[F.genre] && G[F.genre].n && !VIE.scenes.some(s => s.nom === k)).map(([k, F]) => [k, chanceVie(k, F.chance) * (VIE.vus.includes(k) ? .22 : 1) * (VIE.derniers.includes(k) ? .55 : 1)]).filter(l => l[1] > 0); return L.length ? auSort(L) : null;
 }
 function lieuPour(F) { const [a, b] = F.avance || [70, 420], ok = (G, i, d) => d >= F.de && d <= F.a && (!F.large || G.l[i] >= F.large) && (!F.ici || F.ici({m: G.m[i], l: G.l[i], d})) && VIE.scenes.every(s => s.F.fond || Math.hypot(s.lieu.x - G.x[i], s.lieu.z - G.z[i]) > 45); return trouverLieu(F.genre, a, b, ok, F.cache !== false, F.vu); }
 function nouvelleScene(voulue, la) {
@@ -167,7 +167,7 @@ function nouvelleScene(voulue, la) {
 }
 const encoreVisible = sc => { const G = VIE.L.lieux[sc.lieu.genre]; if (!G) return false; const ici = Math.floor(S.s / VIE.L.bout); return !!(seVoitDe(G, sc.lieu.i, ici) || seVoitDe(G, sc.lieu.i, ici + 1)); };
 function finir(sc) { VIE.scenes = VIE.scenes.filter(s => s !== sc); }
-function vieDepart() { VIE.scenes = []; VIE.derniers = lireReglage(CLE_VIE_VUS, []) || []; VIE.vus = []; VIE.m = 0; VIE.sAvant = null; VIE.prochain = VIE_VEUT ? 0 : entre2(20, 180); VIE.force = false; VIE.bruit = -1; VIE.t0 = VIE.t; loinDepart(); for (const t of VIE.troupes.values()) t.poser([]); }
+function vieDepart() { VIE.scenes = []; VIE.derniers = lireReglage(CLE_VIE_VUS, []) || []; VIE.vus = []; VIE.m = 0; VIE.sAvant = null; VIE.prochain = VIE_VEUT ? 0 : entre2(20, 180); VIE.force = false; VIE.bruit = -1; VIE.t0 = VIE.t; pluieDepart().catch(e => console.warn("la nature : la pluie,", e)); loinDepart(); for (const t of VIE.troupes.values()) t.poser([]); }
 const V_VIE = new THREE.Vector3();
 function vieMaj(dt) {
   if (!VIE.L || !S.mode || MENU.ouvert) return; if (!VIE.voulue) { if (VIE.scenes.length) { VIE.scenes = []; for (const t of VIE.troupes.values()) t.poser([]); } return; }
@@ -187,5 +187,5 @@ function vieMaj(dt) {
   for (const [nom, t] of VIE.troupes) { const L = listes.get(nom); if (L) { t.vu = VIE.t; t.poser(L); t.vide = false; } else if (!t.vide) { t.poser([]); t.vide = true; } } TACHES_VIE.montrer(); VIE.vues = n;
 }
 function vieBruit() { VIE.bruit = VIE.t + .15; }   // un coup de klaxon : ce qui a peur s'en va
-{ const poser0 = poserImage, partir0 = pelotonDepart; poserImage = dt => { poser0(dt); vieMaj(dt); cielMaj(dt); }; pelotonDepart = () => { partir0(); vieDepart(); }; if (typeof klaxonner === "function") { const k0 = klaxonner; klaxonner = () => { vieBruit(); return k0(); }; } }
+{ const poser0 = poserImage, partir0 = pelotonDepart; poserImage = dt => { poser0(dt); vieMaj(dt); cielMaj(dt); pluieMaj(dt); }; pelotonDepart = () => { partir0(); vieDepart(); }; if (typeof klaxonner === "function") { const k0 = klaxonner; klaxonner = () => { vieBruit(); return k0(); }; } }
 quandMonde(() => { if (VIE.voulue && !VIE.L) lireLieux().catch(e => console.warn("la nature :", e)); });

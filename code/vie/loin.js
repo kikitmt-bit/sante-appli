@@ -50,7 +50,7 @@ Object.assign(SCENES, {
 });
 /* ---- le programme de la sortie ---- */
 function loinDepart() {
-  VIE.rares = []; const h = AMBIANCE.cle, avant = VIE.derniers; for (const [nom, R] of Object.entries(RARES)) { if (R.ici && !R.ici()) continue; const voulu = VIE_VEUT === nom; if (!voulu && (VIE_VEUT || Math.random() > (R.chance[h] === undefined ? R.chance.jour : R.chance[h]) * (avant.includes(nom) ? .4 : 1))) continue;
+  VIE.rares = []; const avant = VIE.derniers; for (const [nom, R] of Object.entries(RARES)) { if (R.ici && !R.ici()) continue; const voulu = VIE_VEUT === nom; if (!voulu && (VIE_VEUT || Math.random() > chanceVie(nom, R.chance) * (avant.includes(nom) ? .4 : 1))) continue;
     const ou = R.ou && R.ou(); VIE.rares.push({nom, m: ou && !voulu ? entre2(ou[0], ou[1]) : 0, essais: 0}); }
   if (!VIE_VEUT && VIE.rares.length > 2) VIE.rares.length = 2;
 }
