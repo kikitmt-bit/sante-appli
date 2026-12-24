@@ -10,6 +10,7 @@ from essai import ouvrir
 
 (D / "sons").mkdir(parents=True, exist_ok=True)
 o = (JEU / "coureur/sons.bin").read_bytes(); n = struct.unpack("<I", o[:4])[0]; T = json.loads(o[4:4 + n])
+T.pop("eau"); shutil.rmtree(D / "sons"); (D / "sons").mkdir()   # aucune eau bruyante sur ce circuit
 for k, (a, t, _) in T.items(): (D / "sons" / f"{k}.mp3").write_bytes(o[4 + n + a: 4 + n + a + t])
 C = JEU / "code/course"; g = (C / "gens.js").read_text("utf-8"); i = g.index("const MOTEUR = "); moteur = g[i: g.index("\n}\n", i) + 3]
 ordre = [x for x in json.loads((JEU / "code/ordre.json").read_text("utf-8")) if re.search(r"/sons?(_\w+)?$", x)]

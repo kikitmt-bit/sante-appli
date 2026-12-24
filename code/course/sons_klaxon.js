@@ -2,7 +2,7 @@
    Chaque pièce qui va sur le guidon (ACCESSOIRES_VELO, lieu « guidon ») a son bruit. Une touche à l'écran, ou K au clavier. Pas de pièce sur le guidon : pas de touche.
    Ceux qu'on croise répondent parfois, d'un signe de la main ou d'un coup de sonnette ; à deux, ton ami entend le tien, avec le son de ta pièce à toi.
    Un klaxon de plus : sa pièce dans coureur/accessoires.js, son bruit « k_nom » dans atelier/sons.py, une ligne ici, et outils/vignettes.py klaxons plus. À gagner un jour : GAINS (rayons.js), "extras:trompe". */
-const KLAXONS = {sonnette: .7, klaxon: .85, grelots: .6, clarine: .75, canard: .8, trompe: .85};   // sa force
+const KLAXONS = {sonnette: .17, klaxon: .48, grelots: .43, clarine: .5, canard: .26, trompe: .4};   // sa force : tous pareils à l'oreille, sans faire sursauter
 const klaxonDe = f => (f && f.extras || []).find(x => x in KLAXONS) || null, KLAXON = {t: 0, n: 0, reponse: 0};
 function sonKlaxon(k, o = {}) { return k in KLAXONS && sonUn("k_" + k, KLAXONS[k] * (o.vol || 1), Object.assign({bus: "sortie", vit: .985 + .03 * Math.random()}, o)); }
 function klaxonner() {

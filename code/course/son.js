@@ -5,7 +5,11 @@
      sonUn(nom, volume, …)       un son qui passe
    Qui s'en sert : sons_velo.js (le vélo qu'on a, le sol), sons_nature.js (oiseaux, eau, vent), sons_klaxon.js, sons_sols.js (ce qu'il y a le long de chaque circuit). Essai : tests/sons.py.
    Réglage : riviere_son (0 : coupé) et bulle_son_v1 (« tout », « discret », « nature » : le vélo se tait, on n'entend que dehors). */
-const SON_CHOIX = {tout: ["Tout", 1, 1], discret: ["Discret", .45, .6], nature: ["Nature seule", 0, 1]};   // nom, volume du vélo, volume de la nature
+const SON_CHOIX = {tout: ["Normal", 1, 1], discret: ["Discret", .5, .5], nature: ["Nature seule", 0, 1]};   // nom, volume du vélo, volume de la nature
+/* LA RÈGLE (Kiki, 24/12, après écoute : « trop bruyant », « restons sobres ») : un son auquel on ne fait pas attention, même au bout d'une heure. La route ne s'entend presque pas ; c'est le changement
+   qu'on remarque (des planches, des pavés, comme les bandes qui vibrent au bord de l'autoroute). Rien ne tourne en boucle à part la route et l'air ; ce qui est rare dehors est rare ici.
+   La force de chaque bruit est réglée d'après ce que l'oreille entend (dB pondérés, tests/sons.py force) : la route vers −55, des planches −35, un oiseau −40, un klaxon −27. Un bruit de plus se règle pareil. */
+const FORCE = {crampons: .1, carbone: .05, charrette: .06, libre: .075, chaine_vieille: .05, couine: .022, craque: .08, vent: .16, vitesse: .08, souffle: .005, frole: .055, electrique: .13, feuilles: .03, grillons: .045, eau: .1};
 const SON = {ctx: null, actif: lireReglage("riviere_son", 1) !== 0, choix: lireReglage("bulle_son_v1", "tout"), bruit: null, sortie: null, velo: null, nature: null, table: null, octets: null, lu: false, tampons: {}, L: {}, vu: 0, fin: 0, tic: 0, dort: false};
 if (!SON_CHOIX[SON.choix]) SON.choix = "tout";
 function sonMonter(ctx) {   // le contexte du son, et ses deux bus : le vélo, la nature

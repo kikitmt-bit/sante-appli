@@ -63,6 +63,6 @@ function sonMoteur(b) {
     const s = c.createBufferSource(), bas = c.createBiquadFilter(), g = c.createGain(), ou = c.createStereoPanner(); s.buffer = t; s.loop = true; bas.type = "lowpass"; bas.frequency.value = 420; g.gain.value = 0; s.connect(bas); bas.connect(g); g.connect(ou); ou.connect(SON.sortie); s.start(); MOTEUR.n = {s, bas, g, ou};
   }
   const n = MOTEUR.n, t = n.g.context.currentTime; if (!b) { n.g.gain.setTargetAtTime(0, t, .3); n.s.stop(t + 1.5); MOTEUR.n = null; return; }
-  const loin = Math.hypot(b.d, 2), pente = PISTE.PENTE[idx(S.s + b.d)] || 0; n.g.gain.setTargetAtTime(S.pause ? .032 : .14 / (1 + Math.pow(loin / 9, 1.6)), t, .15); n.bas.frequency.setTargetAtTime(b.d > 0 ? 330 : 460, t, .3); n.ou.pan.setTargetAtTime(clamp((b.x - PELOTON.moi.x) / Math.max(2, loin) * .8, -.6, .6), t, .2);
+  const loin = Math.hypot(b.d, 2), pente = PISTE.PENTE[idx(S.s + b.d)] || 0; n.g.gain.setTargetAtTime(S.pause ? .016 : .07 / (1 + Math.pow(loin / 9, 1.6)), t, .15); n.bas.frequency.setTargetAtTime(b.d > 0 ? 330 : 460, t, .3); n.ou.pan.setTargetAtTime(clamp((b.x - PELOTON.moi.x) / Math.max(2, loin) * .8, -.6, .6), t, .2);
   n.s.playbackRate.setTargetAtTime(b.arret ? .62 : .8 + .022 * b.v - .9 * clamp(pente, -.05, .1) + (b.d > 0 ? -.03 : .03), t, .4);
 }

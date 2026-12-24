@@ -207,11 +207,6 @@ def libre_vieille(h):   # un vieux clou : tac, tac… et un cliquet qui traîne
 
 
 @son(3.2)
-def chaine(h):   # quatre tours de pédale à 75 tr/min : la chaîne qui file, un peu plus fort quand on appuie
-    t = temps(3.2); a = passe(semis(h, 3.2, 150, (1500, 3600), (.0008, .0022), .3, .4), 900, 4300); b = souffle(h, 3.2, bosse(1100, .5)); return (a / a.std() + .5 * b) * (.55 + .45 * np.sin(PI2 * 2.5 * t) ** 2)
-
-
-@son(3.2)
 def chaine_vieille(h):   # une chaîne sèche : plus basse, avec un petit frottement à chaque tour ; elle ne grince pas ici (« couine », rarement)
     t = temps(3.2); a = passe(semis(h, 3.2, 110, (900, 2400), (.0015, .004), .5, .6), 600, 3000); tour = np.clip(np.sin(PI2 * 1.25 * t), 0, 1) ** 6; return a / a.std() * (.5 + .3 * np.sin(PI2 * 2.5 * t) ** 2) + .45 * souffle(h, 3.2, bosse(1300, .35)) * tour
 
