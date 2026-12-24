@@ -2,7 +2,7 @@
 
 Branche de travail du compte en ligne (`claude/sweet-franklin-8qa82l`). La consigne est dans le cerveau de Kiki (`CHANTIER-GARAGE.md`).
 
-**Au 24/12, midi : le garage est en ligne** (`bulle-b-jeu` = 8939cb5), à la demande de Kiki. **Depuis : « Les retouches »** (jambes, coudes, chaîne, rondeurs au vestiaire, étiquette), sur cette branche seulement ; en ligne quand Kiki aura dit oui.
+**Au 24/12, midi : le garage est en ligne** (`bulle-b-jeu` = 8939cb5), à la demande de Kiki. **Depuis : « Les retouches »** (jambes, coudes, chaîne, rondeurs au vestiaire, étiquette), en ligne aussi depuis le 24/12 après-midi, avec son accord (`bulle-b-jeu` = bb54653 ; retour en arrière : `git revert --no-edit bb54653`).
 Ce qui reste à mesurer sur le vélo : « Pas vérifié », en bas.
 
 ## Le socle du vélo (étape 2, fait)
