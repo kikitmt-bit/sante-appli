@@ -93,7 +93,7 @@ function toucherVestiaire(ev) {
   if (d.qui) { VEST.qui = d.qui; viserVestiaire(); VEST.sans = JSON.stringify(sansV()); essayer(); }
   else if (d.rayon) { const change = VEST.qui !== "moi"; VEST.qui = "moi"; ouvrirRayon(+d.rayon); if (change) essayer(); }
   else if (k === "v-tout") ouvrirRayon(null);
-  else if (d.fam) { VEST.fam = +d.fam; VEST.teinte = 0; viserVestiaire(); }
+  else if (d.fam) { VEST.fam = +d.fam; VEST.teinte = 0; viserVestiaire(); if (SON.table && RAYONS[VEST.rayon].familles[VEST.fam].images === "klaxons") for (const k in KLAXONS) sonTampon("k_" + k); }   // dépliés d'avance : ils sonnent au toucher
   else if (d.teinte) VEST.teinte = +d.teinte;
   else if (d.neuf) {   // une nouveauté : son rayon s'ouvre, et on la porte déjà ; « Annuler » la retire
     const [r, i, v] = d.neuf.split("."), g = RAYONS[r].familles[i], F = g.velo ? VEST.fv : VEST.fc, avant = etatVestiaire(); ouvrirRayon(+r); VEST.fam = +i; poserPiece(g, F, v, true); if (v in KLAXONS) sonKlaxon(v); viserVestiaire();

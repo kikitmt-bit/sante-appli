@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Les sons de Bulle B</title>
+<meta name="claude:search" content="Page d'écoute des bruitages d'un jeu de vélo dessiné comme une bande dessinée. On lance un tour du petit col et on change le sol, le vélo, l'heure, l'allure ; on fait passer une trottinette ou une mobilette, on essaie six klaxons, puis on coche les sons à revoir. Table d'écoute, essai de sons, soundboard.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Londrina;font-weight:900;font-display:swap;src:url(londrina-900.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(barlow-600.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:700;font-display:swap;src:url(barlow-700.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#fff6da,#13222d);--ink:light-dark(#172a38,#fff6da);--carte:light-dark(#fffaf0,#1e3442);--trait:light-dark(#172a38,#5d7683);--doux:light-dark(#4c5a60,#b9c6cb);--jaune:#ffd43f;--rouge:light-dark(#c43d28,#ff8b73);--mont:light-dark(#98be92,#4d7a5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 17px/1.45 Barlow,"Arial Narrow",sans-serif;overflow-x:clip}
+h1,h2{font:900 44px/1 Londrina,Impact,sans-serif;margin:0;text-wrap:balance}h2{font-size:34px}h3{font:700 18px/1.2 Barlow,sans-serif;margin:0 0 10px}
+p{margin:8px 0 0;max-width:62ch}.doux{color:var(--doux)}
+.band{padding:clamp(28px,4vw,52px) max(16px,calc(50vw - 600px))}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--rouge);outline-offset:3px}
+#decor{position:relative;background:#a9cbd6 center/cover;border-bottom:4px solid var(--trait);min-height:clamp(330px,38vw,480px);display:flex;align-items:flex-end;padding:20px max(16px,calc(50vw - 600px)) 24px}
+#titre{background:#fff6da;color:#172a38;border:4px solid #172a38;box-shadow:7px 7px 0 #172a38;padding:18px 20px 20px;max-width:430px}
+#jouer{margin-top:16px;background:var(--jaune);color:#172a38;border:3px solid #172a38;font:900 28px/1 Londrina,Impact,sans-serif;padding:14px 22px;min-height:58px;width:100%}
+#jouer[aria-pressed=true]{background:#c43d28;color:#fffaf0}
+#bKlaxon{position:absolute;right:max(16px,calc(50vw - 600px));bottom:28px;width:76px;height:76px;background:#fff6da;color:#172a38;border:4px solid #172a38;box-shadow:5px 5px 0 #172a38;display:grid;place-items:center;padding:0}
+#bKlaxon[hidden]{display:none}#bKlaxon svg{width:46px;height:46px}
+#route{padding-top:22px;padding-bottom:0}#route svg{display:block;width:100%;height:150px;cursor:pointer;touch-action:manipulation;border-bottom:3px solid var(--trait)}
+#route text{font:600 14px Barlow,sans-serif;fill:var(--ink)}
+#entend{display:flex;flex-wrap:wrap;gap:6px 22px;min-height:58px;padding:12px 0 0;align-content:flex-start}
+#entend span{display:grid;gap:3px;width:138px;font-size:15px;line-height:1.2}#entend i{display:block;height:7px;background:var(--rouge);width:0;transition:width .25s}
+.regl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:26px 34px;margin-top:20px}
+.choix{display:flex;flex-wrap:wrap;gap:8px}.choix button{background:var(--carte);border:2px solid var(--trait);padding:9px 14px;min-height:46px}
+.choix button[aria-pressed=true]{background:var(--jaune);color:#172a38;border-color:#172a38}
+#klaxons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(45%,165px),1fr));gap:14px;margin-top:20px}
+#klaxons button{background:#fffaf0;color:#172a38;border:3px solid #172a38;padding:0;display:grid;text-align:center}#klaxons button:active,#klaxons [aria-pressed=true]{background:var(--jaune)}
+#klaxons i{aspect-ratio:3/2;background:url(klaxons.webp) 0 0/600% 100%;border-bottom:3px solid #172a38}#klaxons b{padding:10px 6px}
+.fonce{background:light-dark(#cfe3e6,#1a3140);border-block:4px solid var(--trait)}
+.vues{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:24px;margin-top:20px}figure{margin:0}figure img{width:100%;display:block;border:3px solid var(--trait)}figcaption{margin-top:8px}
+#liste{columns:3 300px;column-gap:34px;margin-top:20px}#liste section{break-inside:avoid;margin-bottom:22px}
+.son{display:flex;gap:8px;align-items:stretch;margin-bottom:6px}.son button{background:var(--carte);border:2px solid var(--trait);min-height:44px;padding:6px 12px;text-align:left}.son button:first-child{flex:1}
+.son button:first-child[aria-pressed=true]{background:var(--jaune);color:#172a38}.son button:last-child{flex:none;color:var(--doux)}.son button:last-child[aria-pressed=true]{background:#c43d28;color:#fffaf0;border-color:#c43d28}
+#avis{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin-top:8px}#copier{background:var(--jaune);color:#172a38;border:3px solid #172a38;font-weight:700;padding:12px 18px;min-height:50px}
+#texte{width:100%;margin-top:14px;font:600 16px/1.45 Barlow,sans-serif;background:var(--carte);color:var(--ink);border:2px solid var(--trait);padding:12px;min-height:110px}
+@media(max-width:600px){h1{font-size:38px}#decor{min-height:400px}#titre{max-width:none;width:calc(100% - 7px);margin-top:150px}#bKlaxon{top:24px;bottom:auto}}
+@media(prefers-reduced-motion:reduce){#entend i{transition:none}}
+</style></head><body>
+<header id="decor"><div id="titre"><h1>Les sons de Bulle B</h1><p>Un tour du petit col, avec les vrais bruits du jeu. Mets un casque ou monte un peu le son.</p><button id="jouer" aria-pressed="false">Écouter le tour</button></div>
+<button id="bKlaxon" aria-label="Klaxonner" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">__ICONE__</svg></button></header>
+<div class="band" id="route"><svg id="profil" preserveAspectRatio="none" role="img" aria-label="Le profil du petit col : touche un endroit pour y aller"></svg><div id="entend" aria-live="off"></div></div>
+<main>
+<div class="band"><h2>Change ce que tu veux en roulant</h2><p class="doux">Sans rien toucher, tout suit le circuit : le sol, la pente, l'allure et les vitesses. Touche le profil au-dessus pour aller ailleurs.</p><div class="regl" id="regl"></div></div>
+<div class="band fonce"><h2>Six klaxons pour ton guidon</h2><p>Touche-les pour les entendre. Celui que tu choisis se met sur le vélo, et le bouton cloche en haut de la page le fait sonner.</p><div id="klaxons"></div></div>
+<div class="band"><h2>Ce qui change à l'écran</h2><div class="vues"><figure><img src="course.webp" alt="L'écran de course, avec une petite cloche en haut à droite" loading="lazy"><figcaption>En roulant : une petite cloche en haut à droite, à côté du drapeau. Sans klaxon sur le guidon, elle n'est pas là.</figcaption></figure><figure><img src="vestiaire.webp" alt="Le vestiaire, onglet Klaxon du guidon, avec les six pièces" loading="lazy"><figcaption>Au vestiaire : un onglet Klaxon, avec le guidon. On entend chaque klaxon en le choisissant.</figcaption></figure></div></div>
+<div class="band fonce"><h2>Chaque son, un par un</h2><p>Ici les sons sont seuls et plus forts que dans le jeu. Coche « À revoir » sur ceux qui ne te plaisent pas, puis copie la liste et colle-la dans notre discussion.</p><div id="liste"></div>
+<div id="avis"><button id="copier">Copier ma liste</button><span id="compte" role="status"></span></div><textarea id="texte" aria-label="Ma liste" readonly></textarea></div>
+</main>
+<script>
+/* ce que le son demande au jeu : ici, un faux vélo qui suit la vraie pente du petit col */
+const $ = id => document.getElementById(id), PARAMS = new URLSearchParams(""), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lisse = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const lireReglage = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, ecrireReglage = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const PENTE5 = __PENTE__, LONG = __LONG__, PISTE = {PENTE: new Proxy({}, {get: (o, i) => PENTE5[Math.floor(i / 5)] || 0})};
+const idx = s => { const i = Math.round(s) % LONG; return i < 0 ? i + LONG : i; }, ecart = (a, b) => { const d = a - b; return d - LONG * Math.round(d / LONG); };
+const auSort = L => { let t = Math.random() * L.reduce((s, x) => s + x[1], 0); for (const [k, p] of L) if ((t -= p) <= 0) return k; return null; };
+const COL = {id: "velo-col"}, S = {mode: null, pause: false, t: 0, s: 0}, AMBIANCE = {cle: "jour"}, VENT = {dit: 0}, VELO = {danse: false, cadence: 0}, BT = {braquet: 6}, M = {d: 0}, AMI = {route: false}, ARRIVEE = {photo: null}, COUREUR = {e: 1}, PELOTON = {voulu: true, L: [], moi: {x: 0, v: 0}};
+const DOSSIER_COUREUR = "", lireFichier = () => {}, plusTard = f => f(), cadence = () => VELO.cadence; let FICHE = {}; const tenueBulle = () => ({velo: FICHE});
+</script>
+<script src="jeu.js"></script>
+<script>{
+SON.actif = true; SON.choix = "tout"; SON.table = __TABLE__; SON.lu = true;
+const pris = {};   // ici chaque son est un petit fichier à part
+sonTampon = n => { const T = SON.tampons; if (T[n]) return T[n]; if (!pris[n] && SON.table[n]) { pris[n] = 1; fetch("sons/" + n + ".mp3").then(r => r.arrayBuffer()).then(o => SON.ctx.decodeAudioData(o)).then(b => { T[n] = b; sonAttendu(); }).catch(() => { pris[n] = 0; }); } return null; };
+const DU_CIRCUIT = solEn, R = {sol: "", velo: "beau", heure: "jour", allure: "", pedale: "", choix: "tout"}; solEn = s => R.sol || DU_CIRCUIT(s);
+const NOMS = {lisse: "Beau goudron", grain: "Goudron fatigué", pont: "Pont de pierre", pave: "Pavés", gravier: "Graviers", terre: "Terre", herbe: "Herbe", bois: "Planches de bois", terrasse: "Terrasse", neige: "Neige", crampons: "Crampons", carbone: "Roue pleine",
+  libre_fine: "Roue libre fine", libre_douce: "Roue libre douce", libre_forte: "Roue libre de VTT", libre_vieille: "Vieille roue libre", chaine: "Chaîne", chaine_vieille: "Vieille chaîne", vitesse_fine: "Vitesse, vélo de route", vitesse_forte: "Vitesse, VTT", vitesse_ronde: "Vitesse, vélo de ville", vitesse_vieille: "Vitesse, vieux vélo",
+  couine: "Couinement", craque: "Craquement", vent: "Vent aux oreilles", frole: "On te double", electrique: "Trottinette électrique", eau: "Ruisseau", feuilles: "Feuilles", grillons: "Grillons", mesange: "Mésange", pinson: "Pinson", merle: "Merle", merle2: "Merle, autre air", rougegorge: "Rouge-gorge", coucou: "Coucou", tourterelle: "Tourterelle", pic: "Pic", buse: "Buse", alouette: "Alouette", chouette: "Chouette", troupeau: "Troupeau au loin",
+  k_sonnette: "Sonnette", k_klaxon: "Klaxon à poire", k_grelots: "Grelots", k_clarine: "Cloche de vache", k_canard: "Canard", k_trompe: "Trompe d'auto"};
+const VELOS = {beau: ["Beau vélo de route", {}], vtt: ["VTT à crampons", {cadre: "vtt", largeur: "vtt", pneus: "crampons"}], ville: ["Vélo de ville", {cadre: "ville"}], pleine: ["Roues pleines", {roues: "pleine"}], clou: ["Vieux clou rouillé", {cadre: "clou", finition: "rouille", selle: "cuir"}], charrette: ["Roues en bois", {cadre: "bambou", roues: "bois"}]};
+const G = [["sol", "Le sol", [["", "Celui du circuit"], ...Object.keys(SOLS).map(k => [k, NOMS[k]])]], ["velo", "Le vélo", Object.entries(VELOS).map(([k, v]) => [k, v[0]])],
+  ["heure", "L'heure", [["jour", "Fin d'après-midi"], ["brume", "Matin brumeux"], ["soir", "Coucher de soleil"], ["nuit", "Nuit étoilée"], ["neige", "Neige"]]],
+  ["allure", "L'allure", [["", "Selon la pente"], ["2.5", "9 km/h"], ["5", "18 km/h"], ["8", "29 km/h"], ["12", "43 km/h"]]], ["pedale", "Les jambes", [["", "Selon la pente"], ["1", "Je pédale"], ["0", "Roue libre"]]],
+  ["clic", "Une vitesse", [["-1", "Descendre"], ["1", "Monter"]]], ["passe", "Quelqu'un te double", [["trottinette", "Trottinette électrique"], ["mobilette", "Mobilette"], ["cycliste", "Cycliste"]]],
+  ["choix", "Le réglage des Options", [["tout", "Tout"], ["discret", "Discret"], ["nature", "Nature seule"]]]];
+$("regl").innerHTML = G.map(([k, t, L]) => `<div><h3>${t}</h3><div class="choix">${L.map(([v, n]) => `<button data-g="${k}" data-v="${v}"${k in R ? ` aria-pressed="${R[k] === v}"` : ""}>${n}</button>`).join("")}</div></div>`).join("");
+let klaxon = "sonnette", marche = false, v = 0, avant = 0, clic = 0, essai = null;
+const habiller = () => { FICHE = Object.assign({}, VELOS[R.velo][1], {extras: [klaxon]}); COUREUR.e++; };
+const decor = () => { AMBIANCE.cle = R.heure; $("decor").style.backgroundImage = `url(decor-${R.heure}.webp)`; }; habiller(); decor();
+$("regl").onclick = e => { const b = e.target.closest("button"); if (!b) return; const {g, v: q} = b.dataset;
+  if (g === "clic") { rouler(true); BT.braquet = clamp(BT.braquet + +q, 1, 16); clic = performance.now() + 9000; return; }
+  if (g === "passe") { rouler(true); PELOTON.L = [{d: q === "cycliste" ? -14 : -38, v: 0, x: -1.3, mieux: {trottinette: 3.2, mobilette: 6, cycliste: 2.4}[q], allure: {moteur: {trottinette: "electrique", mobilette: 1}[q]}}]; return; }
+  R[g] = q; for (const x of $("regl").querySelectorAll(`[data-g="${g}"]`)) x.setAttribute("aria-pressed", x === b); if (g === "velo") habiller(); if (g === "heure") { decor(); NATURE.dans = 1.5; NATURE.derniers = []; } if (g === "choix") { SON.choix = q; if (SON.ctx) sonDoser(); } rouler(true); };
+function rouler(oui) {
+  if (oui) { finEssai(); if (!SON.ctx) sonMonter(new (window.AudioContext || window.webkitAudioContext)()); SON.dort = false; SON.ctx.resume().catch(() => {}); if (!marche) { marche = true; S.mode = "libre"; avant = performance.now(); NATURE.dans = Math.min(NATURE.dans, 3); } }
+  else { marche = false; S.mode = null; } $("jouer").textContent = marche ? "Arrêter" : "Écouter le tour"; $("jouer").setAttribute("aria-pressed", marche); majKlaxon(); }
+$("jouer").onclick = () => rouler(!marche);
+const tenue = q => { let a = .5, b = 14; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (m * (85 * 9.81 * (q + .005) + .2 * m * m) < 135) a = m; else b = m; } return Math.min(a, 12.5); };   // l'allure de 135 W dans cette pente
+setInterval(() => { if (!marche) return; const now = performance.now(), dt = Math.min(.25, (now - avant) / 1000); avant = now; if (dt <= 0) return; const q = PISTE.PENTE[idx(S.s)], but = R.allure ? +R.allure : tenue(q); v += (but - v) * (1 - Math.exp(-dt / 2.5)); S.s = (S.s + v * dt) % LONG; S.t += dt; PELOTON.moi.v = v;
+  const pedale = R.pedale ? R.pedale === "1" : q > -.025; VELO.cadence = pedale ? clamp(62 + 3 * v, 55, 88) : 0;
+  if (now > clic) { const b = clamp(Math.round(1.5 + v * 1.1), 1, 16); if (Math.abs(b - BT.braquet) > .9) { BT.braquet += Math.sign(b - BT.braquet); clic = now + 2600; } }
+  const b = PELOTON.L[0]; if (b) { b.d += b.mieux * dt; b.v = v + b.mieux; if (b.d > 75) { PELOTON.L = []; sonMoteur(null); } else if (b.allure.moteur) sonMoteur(b); }
+  sonMaj(dt, {course: true, v, pente: q, libre: !pedale, pedale}); }, 50);
+/* le profil : la pente, les arbres, le ruisseau, le point où l'on est */
+const alt = [0]; for (const q of PENTE5) alt.push(alt[alt.length - 1] + q * 5); const bas = Math.min(...alt), haut = Math.max(...alt);
+const dessine = () => { const W = $("profil").clientWidth || 600, H = 150, X = m => m / LONG * W, Y = a => 118 - (a - bas) / (haut - bas) * 82, y = m => Y(alt[Math.min(alt.length - 1, Math.round(m / 5))]); $("profil").setAttribute("viewBox", `0 0 ${W} ${H}`);
+  let h = `<path d="M0 ${H}${alt.map((a, i) => `L${X(i * 5).toFixed(1)} ${Y(a).toFixed(1)}`).join("")}L${W} ${H}Z" style="fill:var(--mont)"/><path d="M${alt.map((a, i) => `${X(i * 5).toFixed(1)} ${Y(a).toFixed(1)}`).join("L")}" style="fill:none;stroke:var(--ink);stroke-width:3"/>`;
+  for (const [a, b, c] of SONS_ICI.bois) for (let m = a; m <= b; m += 11 / W * LONG / c) h += `<circle cx="${X(m).toFixed(1)}" cy="${(y(m) - 8).toFixed(1)}" r="6" style="fill:light-dark(#3f7a4c,#79b083);stroke:var(--ink);stroke-width:1.5"/>`;
+  for (const [m] of SONS_ICI.eaux) h += `<circle cx="${X(m)}" cy="${y(m) + 13}" r="6" style="fill:#3f97c4;stroke:var(--ink);stroke-width:1.5"/>`;
+  h += `<text x="${X(62) + 11}" y="${y(62) + 18}">Ruisseau</text><text x="${X(1100)}" y="16" text-anchor="middle">Là-haut</text><g id="ici"><path d="M0-30V0" style="stroke:var(--rouge);stroke-width:3"/><circle r="8" style="fill:var(--jaune);stroke:#172a38;stroke-width:3"/></g>`; $("profil").innerHTML = h; dessine.y = y; dessine.X = X; };
+const taille = new ResizeObserver(dessine); taille.observe($("profil")); dessine();
+$("profil").onclick = e => { const r = $("profil").getBoundingClientRect(); S.s = clamp((e.clientX - r.left) / r.width, 0, .999) * LONG; rouler(true); };
+/* ce qu'on entend en ce moment */
+let vus = ""; setInterval(() => { const g = $("ici"); if (g) g.setAttribute("transform", `translate(${dessine.X(S.s)} ${dessine.y(S.s)})`);
+  const L = marche ? Object.entries(SON.L).filter(([, l]) => l.vol > .004).map(([n]) => n).sort() : [], cle = L.join(); if (cle !== vus) { vus = cle; $("entend").innerHTML = L.map(n => `<span>${NOMS[n]}<i data-n="${n}"></i></span>`).join("") || (marche ? "" : "<b class=doux>Ici s'affichera ce que tu entends.</b>"); }
+  for (const i of $("entend").querySelectorAll("i")) i.style.width = Math.min(100, Math.sqrt((SON.L[i.dataset.n] || {vol: 0}).vol) * 150) + "%"; }, 250); $("entend").innerHTML = "<b class=doux>Ici s'affichera ce que tu entends.</b>";
+/* les klaxons */
+$("klaxons").innerHTML = Object.keys(KLAXONS).map((k, i) => `<button data-k="${k}" aria-pressed="${k === klaxon}"><i style="background-position:${i * 20}% 0"></i><b>${NOMS["k_" + k]}</b></button>`).join("");
+const eveil = () => { if (!SON.ctx) sonMonter(new (window.AudioContext || window.webkitAudioContext)()); SON.dort = false; SON.fin = performance.now() + 4000; return SON.ctx.resume().catch(() => {}); };
+$("klaxons").onclick = e => { const b = e.target.closest("button"); if (!b) return; klaxon = b.dataset.k; habiller(); for (const x of $("klaxons").children) x.setAttribute("aria-pressed", x === b); eveil().then(() => sonKlaxon(klaxon)); };
+/* chaque son, seul */
+const F = [["Les sols", Object.keys(SOLS)], ["Les roues", ["crampons", "carbone", "libre_fine", "libre_douce", "libre_forte", "libre_vieille"]], ["La mécanique", ["chaine", "chaine_vieille", "vitesse_fine", "vitesse_forte", "vitesse_ronde", "vitesse_vieille", "couine", "craque"]], ["Autour de toi", ["vent", "eau", "feuilles", "grillons", "frole", "electrique"]],
+  ["Les animaux", ["mesange", "pinson", "merle", "merle2", "rougegorge", "coucou", "tourterelle", "pic", "buse", "alouette", "chouette", "troupeau"]], ["Les klaxons", Object.keys(KLAXONS).map(k => "k_" + k)]], revoir = new Set(lireReglage("ecoute_revoir", []));
+$("liste").innerHTML = F.map(([t, L]) => `<section><h3>${t}</h3>${L.map(n => `<div class="son"><button data-son="${n}" aria-pressed="false">${NOMS[n]}</button><button data-r="${n}" aria-pressed="${revoir.has(n)}" aria-label="À revoir : ${NOMS[n]}">À revoir</button></div>`).join("")}</section>`).join("");
+function finEssai() { if (!essai) return; const {s, g, b} = essai; essai = null; b.setAttribute("aria-pressed", "false"); g.gain.setTargetAtTime(0, SON.ctx.currentTime, .08); setTimeout(() => { try { s.stop(); } catch (e) {} }, 500); }
+const ecouter1 = async (n, b) => { const meme = essai && essai.n === n; finEssai(); if (marche) rouler(false); if (meme) return; await eveil(); let t; for (let k = 0; k < 100 && !(t = sonTampon(n)); k++) await new Promise(f => setTimeout(f, 40)); if (!t) return; if (SON.ctx.state !== "running") await SON.ctx.resume();
+  finEssai(); const c = SON.ctx, s = c.createBufferSource(), g = c.createGain(), d = SON.table[n][2]; s.buffer = t; g.gain.value = d ? .75 : .5; if (d) { s.loop = true; s.loopStart = SON_BORD; s.loopEnd = SON_BORD + d; } s.connect(g); g.connect(SON.sortie); s.start(0, d ? SON_BORD : 0); const moi = essai = {n, s, g, b}; b.setAttribute("aria-pressed", "true");
+  SON.fin = performance.now() + (d ? 7000 : t.duration * 1000 + 500); setTimeout(() => { if (essai === moi) finEssai(); }, d ? 6000 : t.duration * 1000 + 100); };
+const compter = () => { const L = F.flatMap(f => f[1]).filter(n => revoir.has(n)); $("compte").textContent = L.length ? `${L.length} à revoir` : "Rien à revoir pour l'instant."; $("texte").value = L.length ? "Sons de Bulle B à revoir : " + L.map(n => NOMS[n]).join(", ") + "." : "Sons de Bulle B : rien à revoir."; }; compter();
+$("liste").onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.son) return void ecouter1(b.dataset.son, b); const n = b.dataset.r; if (!revoir.delete(n)) revoir.add(n); b.setAttribute("aria-pressed", revoir.has(n)); ecrireReglage("ecoute_revoir", [...revoir]); compter(); };
+$("copier").onclick = async () => { try { await navigator.clipboard.writeText($("texte").value); $("compte").textContent = "Liste copiée."; } catch (e) { $("texte").focus(); $("texte").select(); $("compte").textContent = "Copie le texte ci-dessous."; } };
+}</script></body></html>
