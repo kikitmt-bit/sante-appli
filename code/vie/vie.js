@@ -167,7 +167,7 @@ function nouvelleScene(voulue, la) {
 }
 const encoreVisible = sc => { const G = VIE.L.lieux[sc.lieu.genre]; if (!G) return false; const ici = Math.floor(S.s / VIE.L.bout); return !!(seVoitDe(G, sc.lieu.i, ici) || seVoitDe(G, sc.lieu.i, ici + 1)); };
 function finir(sc) { VIE.scenes = VIE.scenes.filter(s => s !== sc); }
-function vieDepart() { VIE.scenes = []; VIE.derniers = lireReglage(CLE_VIE_VUS, []) || []; VIE.vus = []; VIE.m = 0; VIE.sAvant = null; VIE.prochain = VIE_VEUT ? 0 : entre2(20, 180); VIE.force = false; VIE.bruit = -1; VIE.t0 = VIE.t; pluieDepart().catch(e => console.warn("la nature : la pluie,", e)); loinDepart(); for (const t of VIE.troupes.values()) t.poser([]); }
+function vieDepart() { VIE.scenes = []; VIE.derniers = lireReglage(CLE_VIE_VUS, []) || []; VIE.vus = []; VIE.m = 0; VIE.sAvant = null; VIE.prochain = VIE_VEUT ? 0 : entre2(20, 180); VIE.force = false; VIE.bruit = -1; VIE.t0 = VIE.t; pluieDepart().catch(e => console.warn("la nature : la pluie,", e)); lueursDepart(); loinDepart(); for (const t of VIE.troupes.values()) t.poser([]); }
 const V_VIE = new THREE.Vector3();
 function vieMaj(dt) {
   if (!VIE.L || !S.mode || MENU.ouvert) return; if (!VIE.voulue) { if (VIE.scenes.length) { VIE.scenes = []; for (const t of VIE.troupes.values()) t.poser([]); } return; }
@@ -187,5 +187,5 @@ function vieMaj(dt) {
   for (const [nom, t] of VIE.troupes) { const L = listes.get(nom); if (L) { t.vu = VIE.t; t.poser(L); t.vide = false; } else if (!t.vide) { t.poser([]); t.vide = true; } } TACHES_VIE.montrer(); VIE.vues = n;
 }
 function vieBruit() { VIE.bruit = VIE.t + .15; }   // un coup de klaxon : ce qui a peur s'en va
-{ const poser0 = poserImage, partir0 = pelotonDepart; poserImage = dt => { poser0(dt); vieMaj(dt); cielMaj(dt); pluieMaj(dt); }; pelotonDepart = () => { partir0(); vieDepart(); }; if (typeof klaxonner === "function") { const k0 = klaxonner; klaxonner = () => { vieBruit(); return k0(); }; } }
+{ const poser0 = poserImage, partir0 = pelotonDepart; poserImage = dt => { poser0(dt); vieMaj(dt); cielMaj(dt); pluieMaj(dt); lueursMaj(dt); }; pelotonDepart = () => { partir0(); vieDepart(); }; if (typeof klaxonner === "function") { const k0 = klaxonner; klaxonner = () => { vieBruit(); return k0(); }; } }
 quandMonde(() => { if (VIE.voulue && !VIE.L) lireLieux().catch(e => console.warn("la nature :", e)); });

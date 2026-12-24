@@ -69,8 +69,8 @@ def beau():
 
 
 def pur():
-    """presque rien : quelques petits nuages posés sur l'horizon, deux traînées"""
-    T = Toile(); h = np.random.default_rng(11); champ(T, h, 26, 7.5, 16, .8, 1.6); f = monts(X * .16 + 3, Z * 1.5 + .6 * monts(X * .3, Z * .3, 4), 9, 3) - .66 - .25 * lisse(8, 2.0, R); m = bord(f) * lisse(9, 6, R) * lisse(1.2, 1.8, R); T.ton = np.where(T.a > 0, T.ton, 1); T.a = np.maximum(T.a, m * .7); T.ecrire("pur", (.0, .07))
+    """presque rien : quelques petits nuages posés sur l'horizon"""
+    T = Toile(); champ(T, np.random.default_rng(11), 26, 7.5, 16, .8, 1.6); T.ecrire("pur", (.0, .07))
 
 
 def pommele():
