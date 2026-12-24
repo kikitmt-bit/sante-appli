@@ -8,7 +8,7 @@ const TRAIN = {voie: null, p: 0, v: 0, bras: 1, L: [], QUAI: 184, DERRIERE: 31, 
   const lieuVoie = s => { const P = TRAIN.voie.p, x = clamp(s / 2, 0, P.length - 1.001), i = Math.floor(x), f = x - i; return [lerp(P[i][0], P[i + 1][0], f), lerp(P[i][1], P[i + 1][1], f)]; };
   const vu = (o, v) => { o.visible = v && MORCEAU.ici === 0; };
   TRAIN.maj = dt => {
-    const T = TRAIN, V = T.voie; if (!V || MORCEAU.ici !== 0) return; const s = S.s, but = V.croix + T.DERRIERE + 6, course = !!S.mode && !MENU.ouvert;
+    const T = TRAIN, V = T.voie; if (!V || MORCEAU.ici !== 0) return; const s = S.s > LONG - 30 ? S.s - LONG : S.s, but = V.croix + T.DERRIERE + 6, course = !!S.mode && !MENU.ouvert;
     if (s < 6 || !course) { if (s < 6 || T.p === 0) { T.p = T.QUAI; T.v = 0; } }
     else if (s > 340 || T.p === 0) T.p = V.bout + 60;
     else if (T.p < V.bout + 60) {   // en route

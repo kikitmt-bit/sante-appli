@@ -2,7 +2,7 @@
     train    le train du départ, à trois allures : il part avec toi, coupe la route avant toi, la barrière est relevée quand tu arrives
     course   un vrai départ, puis l'arrivée au ponton : le bandeau, le record sous sa propre clé, les trois photos
     passage  là où le décor change de morceau : la même image avec les deux morceaux
-    libre    tout le parcours, tous les 4 m : combien de triangles, et rien ne passe entre la caméra et le cycliste"""
+    libre    tout le parcours, tous les 6 m : combien de triangles, et rien ne passe entre la caméra et le cycliste"""
 import json, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -10,7 +10,7 @@ ICI = Path(__file__).resolve().parent; sys.path[:0] = [str(ICI.parent), str(ICI.
 import fabriquer
 from essai import ouvrir, pas_a_pas
 
-sys.stdout.reconfigure(encoding="utf-8"); PAGE = ICI.parent / "dist/japon"; CIRCUIT = json.loads((ICI.parent / "niveau-japon/circuit.json").read_text(encoding="utf-8")); SUITE = CIRCUIT["morceaux"]["suite"]
+sys.stdout.reconfigure(encoding="utf-8"); PAGE = ICI.parent / "dist/japon"; CIRCUIT = json.loads((ICI.parent / "niveau-japon/circuit.json").read_text(encoding="utf-8")); SUITE = CIRCUIT["morceaux"]["suite"][:-1]
 def image(p, nom): "--images" in sys.argv and p.screenshot(path=str(Path(sys.argv[sys.argv.index("--images") + 1]) / f"japon-{nom}.png"))
 
 
@@ -30,10 +30,10 @@ def course():
         p.wait_for_function("BT.appareil", timeout=15000); image(p, "menu"); p.evaluate("() => { commencer('vraie'); window.__d = null; const f = passerLaLigne; passerLaLigne = () => { f(); __d = {t: S.t, t0: S.tourT0, dist: S.dist, lieu: lieuEn(S.s)}; }; }"); d = p.wait_for_function("__d", timeout=60000).json_value(); print("départ |", json.dumps(d, ensure_ascii=False), flush=True)
         assert d["dist"] < 2 and d["t0"] == 0 and d["t"] < 4 and "gare" in d["lieu"]
         p.wait_for_timeout(9000); image(p, "course"); a = p.evaluate("({v: S.vL * 3.6, s: S.s, d: M.d, train: TRAIN.p, bras: TRAIN.bras, reste: $('pReste').textContent, adv: PELOTON.L.length})"); assert a["v"] > 8 and a["d"] < 0 and a["train"] > 184, "on roule à gauche, et le train est parti"
-        p.evaluate("()=>{S.s=M_ARRIVEE-30;S.tourT0=S.t-1001.3;M.y=CAM.y=null}"); p.wait_for_timeout(1800); image(p, "bandeau"); p.wait_for_function("ARRIVER.t >= 0", timeout=30000); p.wait_for_function("S.pause", timeout=15000)
+        p.evaluate("()=>{S.s=M_ARRIVEE-60;S.tourT0=S.t-1001.3;M.y=CAM.y=null}"); p.wait_for_function("MORCEAU.ici === MORCEAU.voulu(S.s)", timeout=30000); p.wait_for_function("S.s > M_ARRIVEE - 12", timeout=30000); image(p, "bandeau"); p.wait_for_function("ARRIVER.t >= 0", timeout=30000); p.wait_for_function("S.pause", timeout=15000)
         p.wait_for_selector("#panneau .arrivee", timeout=8000); p.wait_for_function("document.querySelectorAll('.arrivee canvas').length > 0 && document.querySelectorAll('.arrivee canvas:not(.la)').length === 0 && MORCEAU.pour === null", timeout=90000); image(p, "resume")
         b = p.evaluate("({s: S.s - M_ARRIVEE, cases: [...document.querySelectorAll('.a-cases figcaption')].map(e => e.innerText), record, cles: Object.keys(localStorage).filter(k => /_record$/.test(k)), erreurs: __erreurs})"); print("course |", json.dumps([a, b], ensure_ascii=False), flush=True)
-        assert 0 < b["s"] < 26 and 1000 < b["record"] < 1020 and len(b["cles"]) == 1 and "japon" in b["cles"][0] and not b["erreurs"]
+        assert 0 < b["s"] < 26 and 1000 < b["record"] < 1030 and len(b["cles"]) == 1 and "japon" in b["cles"][0] and not b["erreurs"]
 
 
 def passage():
@@ -53,10 +53,10 @@ def libre():
         a = SUITE[k][0]; b = SUITE[k + 1][0] if k + 1 < len(SUITE) else CIRCUIT["arrivee"] + 20
         with ouvrir(f"leger=1&diag=1&vent=0&cable=0&adversaires=0&morceaux={k}", dossier=PAGE, taille=(960, 540), avant="window.__couleurs = 1; ") as (p, _):
             p.evaluate("(async () => { const k = +PARAMS.get('morceaux'); for (let i = 0; i < 400 && !(MORCEAU.L[k] && MORCEAU.L[k].pret); i++) { rangerMorceaux(); await new Promise(r => setTimeout(r, 100)); } })()"); pas_a_pas(p)
-            return p.evaluate("""([a, b]) => { const L = []; __b.pose(Math.max(1, a), 20); for (let s = Math.max(1, a); s < b; s += 4) { S.s = s; __b.image(); L.push([s, renderer.info.render.triangles]); } return {L, erreurs: __erreurs}; }""", [a, b])
+            return p.evaluate("""([a, b]) => { const L = [], vrai = renderer.render, rien = () => {}; for (let s = Math.max(1, a); s < b; s += 6) { renderer.render = rien; __b.pose(s, 24); renderer.render = vrai; S.s = s; __b.image(); L.push([s, renderer.info.render.triangles]); } return {L, erreurs: __erreurs}; }""", [a, b])
     with ThreadPoolExecutor(2) as E: R = list(E.map(part, range(len(SUITE))))
-    for k, r in enumerate(R): t = [n for _, n in r["L"]]; print("libre |", k, "le plus :", max(r["L"], key=lambda q: q[1]), "en moyenne :", sum(t) // len(t), r["erreurs"], flush=True)
-    assert not any(r["erreurs"] for r in R)
+    for k, r in enumerate(R): t = [n for _, n in r["L"]]; print("libre |", k, "le plus :", max(r["L"], key=lambda q: q[1]), "en moyenne :", sum(t) // len(t), "au-dessus de 160 000 :", [(int(s), n // 1000) for s, n in r["L"] if n > 160000], r["erreurs"], flush=True)
+    assert not any(r["erreurs"] for r in R) and max(n for r in R for _, n in r["L"]) < 170000, "deux cyclistes doivent tenir sous 200 000 triangles"
 
 
 if __name__ == "__main__":

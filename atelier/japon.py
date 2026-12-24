@@ -1,6 +1,6 @@
 """Fabrique niveau-japon/ : le parcours japonais, 5,2 km.   python atelier/japon.py [--essai : fichiers moins serrés] [5 : n'emballe que le morceau 5] [images : refait aussi le ciel et les dessins]
 Le pays : japon_pays.py ; les lieux : japon_lieux.py ; ce qui pousse : japon_semis.py ; les matières du jeu : code/monde/japon.js. Rien ici ne touche au petit col ni à la voie verte."""
-import hashlib, json, os, shutil, sys, time
+import json, os, shutil, sys, time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
@@ -22,12 +22,26 @@ def fenetre(k):
     a, b = ROULES[k]; Q = J.P[max(0, int(a) - 30):min(N, int(b) + 60)]; c = (Q.min(0) + Q.max(0)) / 2; return [int(round(c[0] - COTE / 2)), int(round(-c[1] - COTE / 2))]
 
 
+ELAN = 20   # les mètres d'avant la ligne, à la fin de route.bin ; N + ELAN est un multiple de 8 (les bouts de route)
 def piste():
     """route.bin : place, cap, pente, courbure, la trajectoire (à gauche de la route : on roule à gauche), l'ombre des arbres, la place de chaque côté"""
     import japon_lieux as K, japon_semis as S
     s = semis(); C = s["C"]; X, Z, Y = J.P[:, 0], -J.P[:, 1], J.h - J.ALT0; H = np.unwrap(np.arctan2(J.TA[:, 0], J.TA[:, 1])); u = np.arange(N); ligne = -(1.42 + .10 * np.sin(u * .021) + .05 * np.sin(u * .053 + 1)); q = J.pos(np.minimum(u, N - 1.01), -ligne); v = S.voile(C, *q.T, J.h + 1.2)
     for a, b in ((J.VT[0], J.VT[1]), (TU, SO)): v = np.where((u > a) & (u < b), 0, v)
-    om = J.gaussian_filter1d(1 - v, 1.5); (SORTIE / "route.bin").write_bytes(np.concatenate([X, Z, Y, H, J.PENTE, J.gaussian_filter1d(np.gradient(H), 1.), ligne, om, np.full(N, J.DEMI), np.full(N, J.DEMI)]).astype("<f4").tobytes())
+    om = J.gaussian_filter1d(1 - v, 1.5); L = [X, Z, Y, H, J.PENTE, J.gaussian_filter1d(np.gradient(H), 1.), ligne, om, np.full(N, J.DEMI), np.full(N, J.DEMI)]
+    k = np.arange(-ELAN, 0.); avant = [X[0] + J.TA[0, 0] * k, Z[0] - J.TA[0, 1] * k, Y[0] + 0 * k, *(np.full(ELAN, v[0]) for v in L[3:])]; avant[4] *= 0; avant[5] *= 0   # le jeu ne connaît que des boucles : les derniers points sont l'élan, juste avant la ligne de départ (comme la voie verte)
+    A = np.stack([np.r_[a, b] for a, b in zip(L, avant)]).astype("<f4"); (SORTIE / "route.bin").write_bytes(A.tobytes()); return A
+
+
+def empreinte(A):
+    """la même que empreinteTrace de records.js : elle finit la clé des records"""
+    h = 2166136261
+    def mix(v): nonlocal h; h = ((h ^ (int(v) & 0xffffffff)) * 16777619) & 0xffffffff
+    mix(A.shape[1]); mix(1)
+    for i in range(0, A.shape[1], 10): [mix(np.floor(float(A[j, i]) + .5)) for j in (0, 1, 2)]
+    s = ""
+    while h: h, r = divmod(h, 36); s = "0123456789abcdefghijklmnopqrstuvwxyz"[r] + s
+    return s
 
 
 def semis():
@@ -66,7 +80,7 @@ def morceau(k, essai=False):
     if a < J.PN + 700 and b > J.PN - 300: V, I = MO.riviere(); paquet.maille("jeau", 1, {"position": W.jeu(*V.T)}, I)
     V, I = W.lacs(a, b); paquet.maille("jeau", 1, {"position": W.jeu(*V.T)}, I); compte["eau"] = len(I); compte["herbe"] = F.herbe(paquet, sol, C, a, b, None, im); dire(k, "nappes", compte)
     # ce qui se voit : pour l'instant, tout, depuis les bouts de route où ce morceau sert
-    bouts = np.arange(0, -(-N // 8)) * 8 + 4; ici = (bouts > a - 20) & (bouts < b + 20); ligne = np.packbits(ici, bitorder="little")
+    bouts = np.arange(0, -(-(N + ELAN) // 8)) * 8 + 4; ici = (bouts > a - 20) & (bouts < b + 20) | ((k == 0) & (bouts > N)); ligne = np.packbits(ici, bitorder="little")
     for m in paquet.mailles: m["vue"] = paquet.tableau(np.tile(ligne, m["carreaux"]["n"] // 7))
     x0, z0 = fenetre(k); g = np.arange(COTE + 1.); X, Z = np.meshgrid(x0 + g, z0 + g); x, y = X.ravel(), -Z.ravel(); h = J.sol(x, y); d, u, o = J.place(x, y); q = d < 11.9; h[q] = J.bande(u[q], o[q]); h = np.clip(np.round((h - J.ALT0 + 3) / .004), 0, 65535).astype("<u2"); plus = {}
     if not k: plus = vide(paquet); w = MO.wagon(); [B.emballer_mobile(paquet, q, i) for i, q in enumerate((w, w, MO.bras(), MO.bras()))]; plus["voie"] = dict(p=[[round(float(x), 2), round(float(-y), 2)] for x, y in J.VOIE[::2]], h=round(J.HV - J.ALT0, 3), croix=J.VCROIX, bout=J.VBOUT, bras=[[*map(float, W.jeu(*J.pos(q, o), float(J.bande(q, o)) + .95)), float(np.arctan2(*J.TA[int(q)][::-1])), s] for q, o, s in ((J.CROIX - 9.5, 4.25, -1), (J.CROIX + 9.5, -4.25, 1))])
@@ -98,8 +112,8 @@ IMAGES = ["nuages", "ciel", "mont", "ouvrages", "feuilles", "foret", "rides", "g
 
 
 def circuit(faits):
-    Y = J.h; d = int(round(np.clip(np.diff(Y[:AR]), 0, None).sum())); e = hashlib.sha256(np.round(np.concatenate([J.P.ravel(), Y]), 1).tobytes()).hexdigest()[:6]; suite = [[0, 0]] + [[int(ROULES[k][0]), k] for k in range(1, len(ROULES))]; x0, z0 = fenetre(0)
-    (SORTIE / "circuit.json").write_text(json.dumps(dict(id="japon", nom="Le Japon", m=AR, d=d, elan=.5, arrivee=AR, demi=J.DEMI, cle=f"velo_japon_{N}m_{e}", altitude=836, note="Le Japon, 5,2 km, l'après-midi : deux lacs, un village, un portail rouge et une grande montagne. On roule à gauche. Le relief vient de l'Autorité géospatiale du Japon, les rives de © les contributeurs d'OpenStreetMap.", lieux=[list(l) for l in LIEUX], x0=x0, z0=z0, n=COTE + 1, japon=True, morceaux=dict(suite=suite, fenetres=[fenetre(k) for k in range(len(ROULES))])), ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    Y = J.h; d = int(round(np.clip(np.diff(Y[:AR]), 0, None).sum())); e = empreinte(piste()); suite = [[0, 0]] + [[int(ROULES[k][0]), k] for k in range(1, len(ROULES))] + [[N, 0]]; x0, z0 = fenetre(0)
+    (SORTIE / "circuit.json").write_text(json.dumps(dict(id="japon", nom="Le Japon", m=AR, d=d, elan=.5, arrivee=AR, demi=J.DEMI, cle=f"velo_japon_{N + ELAN}m_{e}", altitude=836, note="Le Japon, 5,2 km, l'après-midi : deux lacs, un village, un portail rouge et une grande montagne. On roule à gauche. Le relief vient de l'Autorité géospatiale du Japon, les rives de © les contributeurs d'OpenStreetMap.", lieux=[list(l) for l in LIEUX], x0=x0, z0=z0, n=COTE + 1, japon=True, morceaux=dict(suite=suite, fenetres=[fenetre(k) for k in range(len(ROULES))])), ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
 
 
 def principal():
@@ -107,7 +121,7 @@ def principal():
     if "images" in sys.argv or not (SORTIE / "reflets.webp").exists():
         with ProcessPoolExecutor(4) as E: [dire("image", n) for n in E.map(image, IMAGES)]
         dire("image", image("reflets"))
-    semis(); lieux(); circuit(None); piste(); dire("semis, route"); L = seuls or list(range(len(ROULES)))
+    semis(); lieux(); circuit(None); dire("semis, route"); L = seuls or list(range(len(ROULES)))
     if len(L) == 1: morceau(L[0], essai)
     else:
         with ProcessPoolExecutor(2) as E:

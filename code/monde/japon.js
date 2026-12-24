@@ -8,7 +8,7 @@
 const JAPON = {foret: {value: null}, bati: {value: null}, reflets: {value: null}, rides: {value: null}, mont: {value: null}, temps: {get value() { return T % 3600; }}, volcan: null};
 AMBIANCES.jour = Object.assign({}, AMBIANCES.jour, {eclat: false, glsl: JOUR.replace(/vec3 fini\(.*\n/, "").replace(/vec3 perso\(.*\n/, "") + `
   /* la brume : bleue, dorée vers le soleil ; plus épaisse au ras de l'eau que sur les crêtes */
-  vec4 brumeJ(vec3 w, float d) { vec3 r = normalize(w - cameraPosition); float s = max(dot(r, SOLEIL), 0.), f = max((1. - exp(-max(d - 30., 0.) / 800.)) * clamp(1. - w.y / 330., .30, 1.), 1. - exp(-max(d - 300., 0.) / 4200.));
+  vec4 brumeJ(vec3 w, float d) { vec3 r = normalize(w - cameraPosition); float s = max(dot(r, SOLEIL), 0.), f = max((1. - exp(-max(d - 30., 0.) / 800.)) * clamp(1. - w.y / 210., .20, 1.), 1. - exp(-max(d - 300., 0.) / 4200.));
     vec3 c = mix(mix(vec3(.53, .72, .87), vec3(.70, .83, .92), smoothstep(200., 3500., d)), vec3(.98, .94, .84), smoothstep(.42, 1., s) * .8); f = min(f, .9); return vec4(c * f, 1. - f); }
   vec3 fini(vec3 c, float d, vec3 w) { vec4 b = brumeJ(w, d); return c * b.a + b.rgb; }
   vec3 perso(vec3 c, vec3 d, float z) { vec4 b = brumeJ(cameraPosition + d, z); return c * b.a + b.rgb; }`});

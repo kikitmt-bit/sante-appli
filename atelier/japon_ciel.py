@@ -17,7 +17,10 @@ def fond():
     h = np.random.default_rng(8); V = np.zeros((512, 2048)); X = a[None]
     for i in range(9):
         a0, e0, l0, w0 = h.uniform(0, 360), h.uniform(28, 56), h.uniform(22, 46), h.uniform(1.2, 3.4); q = (X - a0 + 180) % 360 - 180; ligne = e0 + 5 * np.sin(q * .045 + i) + q * h.uniform(-.09, .09); n = J.bruit(q * 1. + 200, (e - ligne) * 7 + 90 + i * 40, 9, 60 + i, 4); V = np.maximum(V, np.exp(-((e - ligne) / w0) ** 2) * liss(l0, l0 * .3, np.abs(q)) * liss(-.12, .30, n))
-    return np.clip(C * (1 - .55 * V[..., None]) + v3(250, 253, 255) * .55 * V[..., None], 0, 255)
+    W_ = np.zeros((512, 2048))   # et de fines traînées, plus bas : des cheveux d'ange, un peu courbés, tout autour
+    for i in range(26):
+        a0, e0, l0, w0 = h.uniform(0, 360), h.uniform(13, 34), h.uniform(9, 22), h.uniform(.25, .75); q = (X - a0 + 180) % 360 - 180; ligne = e0 + .012 * q * q * (-1) ** i * .5 + q * h.uniform(.05, .24); n = J.bruit(q * 1.5 + 300, (e - ligne) * 16 + 130 + i * 40, 9, 40 + i % 9, 4); W_ = np.maximum(W_, np.exp(-((e - ligne) / (w0 * (1 + .06 * np.abs(q)))) ** 2) * liss(l0, l0 * .15, np.abs(q)) * liss(-.20, .26, n) * h.uniform(.35, .8))
+    V = 1 - (1 - .55 * V) * (1 - .62 * W_); return np.clip(C * (1 - V[..., None]) + v3(250, 253, 255) * V[..., None], 0, 255)
 
 
 def nuage(I, A, az, bas, larg, haut, n, gros, graine, loin=0.):
@@ -30,7 +33,7 @@ def nuage(I, A, az, bas, larg, haut, n, gros, graine, loin=0.):
         if not len(j): continue
         X, Y = np.meshgrid(i / k, j / k); U, V = (X - az - a) / r, (Y - e) / r; nz, nz2 = J.bruit(X * .28 + a * .15 + 500, Y * .35 + 50, 1, 60 + graine % 5, 5) * 1.25, J.bruit(X * 1.05 + 500, Y * 1.05 + 50, 1, 66, 3) * 1.25
         d = np.sqrt(U * U + (V * 1.12) ** 2) + nz * .95 + nz2 * .22; al = liss(1.02, .86, d) * liss(-.95, -.05, V + nz * .6 + v * 1.2); w = np.sqrt(np.clip(1 - d * d, 0, 1)); li = -cote * U + .70 * V + .22 * w + nz * 1.2 + nz2 * .5
-        c = v3(178, 202, 232) + (v3(222, 234, 246) - v3(178, 202, 232)) * liss(-.60, -.05, li + v * .5)[..., None]; c = c + (CLAIR - c) * liss(-.12, .20, li + v * .38 - .06)[..., None]; c = c + (v3(224, 235, 243) - c) * (liss(9, 0, Y) * .45 + loin * (1 - liss(9, 0, Y) * .45))[..., None]
+        c = v3(160, 190, 228) + (v3(214, 229, 245) - v3(160, 190, 228)) * liss(-.70, .0, li + v * .5)[..., None]; c = c + (CLAIR - c) * liss(-.12, .46, li + v * .42 - .16)[..., None]; c = c + (v3(224, 235, 243) - c) * (liss(9, 0, Y) * .45 + loin * (1 - liss(9, 0, Y) * .45))[..., None]
         ii = i % W; q = al * (.97 - .3 * loin); J_, I_ = np.ix_(j, ii); I[J_, I_] = I[J_, I_] * (1 - q[..., None]) + c * q[..., None]; A[J_, I_] = 1 - (1 - A[J_, I_]) * (1 - q)
 
 
