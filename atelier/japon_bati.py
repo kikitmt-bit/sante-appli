@@ -10,7 +10,7 @@ teinte = lambda r, v, b: v3(r, v, b) / 235.   # une couleur unie, posée sur la 
 
 
 class Bati:
-    def __init__(s): s.P, s.U, s.N, s.C, s.O = [], [], [], [], []; s.fils = []; s.rep()
+    def __init__(s): s.P, s.U, s.N, s.C, s.O, s.E = [], [], [], [], [], []; s.fils = []; s.propre = False; s.rep()   # propre : la couleur donnée est déjà la bonne, le soleil n'y entre pas (dans un tunnel)
     def rep(s, x=0., y=0., h=0., cap=0.): s.o = v3(x, y, h); c, k = np.cos(cap), np.sin(cap); s.m = np.array([[c, k, 0], [-k, c, 0], [0, 0, 1]]); return s
     def monde(s, p): return np.asarray(p, float) @ s.m + s.o
     def tris(s, P, U, C, N=None, ombre=True):
@@ -18,7 +18,7 @@ class Bati:
         P = np.asarray(P, float).reshape(-1, 3, 3); n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); l = np.linalg.norm(n, axis=1); k = l > 1e-9; P, n, l = P[k], n[k], l[k]
         if not len(P): return
         U = np.asarray(U, float).reshape(-1, 3, 2)[k]; N = np.repeat((n / l[:, None])[:, None], 3, 1) if N is None else np.asarray(N, float).reshape(-1, 3, 3)[k]; C = np.broadcast_to(np.asarray(C, float), (len(k), 3, 3))[k] if np.ndim(C) < 3 else np.asarray(C, float).reshape(-1, 3, 3)[k]
-        s.P.append(s.monde(P)); s.U.append(U); s.N.append(N @ s.m); s.C.append(C); s.O.append(np.full(len(P), bool(ombre)))
+        s.P.append(s.monde(P)); s.U.append(U); s.N.append(N @ s.m); s.C.append(C); s.O.append(np.full(len(P), bool(ombre and not s.propre))); s.E.append(np.full(len(P), s.propre))
     def quad(s, a, b, c, d, bande="blanc", u=(0, 1), v=(0, 1), t=(1, 1, 1), ombre=True):
         """a, b, c, d : en bas à gauche, en bas à droite, en haut à droite, en haut à gauche, vu de dehors"""
         A, B, C, D = (np.asarray(p, float) for p in (a, b, c, d)); q = [M.uv(bande, u[i], v[j]) for i, j in ((0, 0), (1, 0), (1, 1), (0, 1))]; s.tris([[A, B, C], [A, C, D]], [[q[0], q[1], q[2]], [q[0], q[2], q[3]]], t, None, ombre)
@@ -49,7 +49,7 @@ class Bati:
     def tourne(s, profil, k=6, o=(0, 0), bande="blanc", t=(1, 1, 1), lisse=False, w0=0.):
         """une forme tournée autour de la verticale : profil = [(rayon, hauteur)] ; k côtés"""
         a = np.linspace(0, 2 * np.pi, k + 1) + w0; R, H = np.array(profil, float).T; P = np.stack([o[0] + R[:, None] * np.cos(a), o[1] + R[:, None] * np.sin(a), np.broadcast_to(H[:, None], (len(R), k + 1))], 2); l = np.r_[0, np.cumsum(np.hypot(np.diff(R), np.diff(H)))]; s.grille(P, bande, a * max(R.max(), .2), l if bande != "blanc" else l * 0 + .5, t, lisse)
-    def ajouter(s, B): s.P += B.P; s.U += B.U; s.N += B.N; s.C += B.C; s.O += B.O; s.fils += B.fils; return s
+    def ajouter(s, B): s.P += B.P; s.U += B.U; s.N += B.N; s.C += B.C; s.O += B.O; s.E += B.E; s.fils += B.fils; return s
     def tout(s): return tuple(np.concatenate(v) for v in (s.P, s.U, s.N, s.C, s.O))
 
 
@@ -125,6 +125,13 @@ def murs(b, seulement=lambda u: True):
         if not seulement((u0 + u1) / 2): continue
         u = ruban(u0, u1); z = J.alt(u) - .05; H = J.mur(u, c)[1]; R = np.array([0, .30, .62, 1.]); P = np.stack([au_bord(u, c * (o + .10 * r + .02), z - .12 + (H + .12) * r) for r in R]); V = np.stack([np.maximum(H * r, 0) for r in R]); u_ = u if c < 0 else -u; b.grille(P if c > 0 else P, "pierre", u_ if c < 0 else u_, V, 1., True, dedans=c < 0)
         q = [au_bord(u, c * (o + .12 + x), z + H + y) for x, y in ((0, -.01), (.34, .05), (.5, -.25))]; b.grille(np.stack(q), "pierre", u_, np.array([1.9, 2.2, 2.35]), v3(.92, 1.02, .74), True, dedans=c < 0)   # le dessus : la terre et la mousse
+
+def caniveau(b, u0, u1, c, o, u_max=9e9):
+    """le caniveau de béton au pied du mur : deux lèvres claires, la rigole à l'ombre, une grille de fonte tous les 9 m"""
+    u = ruban(u0, u1, 2.5); z = J.alt(u); prof = [(-.62, -.06), (-.60, .015), (-.46, .02), (-.44, -.12), (-.18, -.12), (-.16, .02), (.03, .025)]; t = np.array([.86, 1.10, 1.08, .44, .46, 1.02, 1.06])[:, None, None] * v3(1.08, 1.06, 1.0)
+    b.grille(np.stack([au_bord(u, c * (o + x), z + y) for x, y in prof]), "beton", u, np.array([.05, .12, .30, .45, .75, .9, 1.1]), np.broadcast_to(t, (7, len(u), 3)), False, dedans=c > 0)
+    for q in np.arange(u0 + 4, u1 - 1, 9.): x, y = J.pos(q, c * (o - .31)); b.rep(float(x), float(y), float(J.alt(q)) + .005, float(np.arctan2(*J.TA[int(q)][::-1]))); b.quad((-.45, -.15, 0), (.45, -.15, 0), (.45, .15, 0), (-.45, .15, 0), "blanc", t=teinte(92, 92, 94)); [b.quad((a - .022, -.13, .004), (a + .022, -.13, .004), (a + .022, .13, .004), (a - .022, .13, .004), "blanc", t=teinte(44, 46, 50)) for a in np.arange(-.38, .39, .095)]
+    b.rep()
 
 ACIER = teinte(214, 216, 216)
 def glissiere(b, u0, u1, c, o):
@@ -222,10 +229,10 @@ def miroir(b, x, y, h, cap):
 def emballer(paquet, b, C, portee, pres, arbres=True, bloc=None):
     """les faces du bâti, éclairées -> une matière « jbati », et leurs arêtes lissées près de la route"""
     import emballage, japon_semis as S
-    P, U, N, T, O = b.tout(); Q, m = P.reshape(-1, 3), len(P); v = S.voile(C, Q[:, 0], Q[:, 1], Q[:, 2] + .4).reshape(m, 3) if arbres else np.ones((m, 3)); L = eclairer(P, N, T, v)
+    P, U, N, T, O = b.tout(); Q, m = P.reshape(-1, 3), len(P); v = S.voile(C, Q[:, 0], Q[:, 1], Q[:, 2] + .4).reshape(m, 3) if arbres else np.ones((m, 3)); L = np.where(np.concatenate(b.E)[:, None, None], T, eclairer(P, N, T, v))
     G = np.stack([Q[:, 0], Q[:, 2] - J.ALT0, -Q[:, 1]], 1); U = U.reshape(-1, 2); K = emballage.octets(np.c_[L.reshape(-1, 3) * 127.5, np.zeros(len(Q))]); cle = np.c_[np.round(G * 1000), np.round(U * 40000), K[:, :3]].astype(np.int64); _, u, i = np.unique(cle, axis=0, return_index=True, return_inverse=True); n = paquet.maille("jbati", 0, {"position": G[u], "uv": U[u], "aC": K[u]}, i.ravel(), portee=portee)
     if pres is not None:
-        moyen = moyennes()[np.clip((U[:, 1] * 2048).astype(int), 0, 2047)] / 255.; F = (L.reshape(-1, 3) * moyen).reshape(m, 3, 3).mean(1); A, I = emballage.aretes(G.reshape(m, 3, 3), np.clip(F, 0, 1), pres); len(I) and paquet.maille("lisseAretes", 21, A, I, portee=min(portee, 90))
+        moyen = moyennes()[np.clip((U[:, 1] * 2048).astype(int), 0, 2047)] / 255.; F = (L.reshape(-1, 3) * moyen).reshape(m, 3, 3).mean(1); G3 = G.reshape(m, 3, 3); A, I = emballage.aretes(G3, np.clip(F, 0, 1), pres) if pres(G3[:, :, 0].mean(1), G3[:, :, 2].mean(1)).any() else ({}, []); len(I) and paquet.maille("lisseAretes", 21, A, I, portee=min(portee, 90))
     return n
 _MOY = None
 def moyennes():
@@ -233,6 +240,10 @@ def moyennes():
     global _MOY
     if _MOY is None: _MOY = J.garder("ouvrages", lambda: dict(i=M.dessiner()), "japon_motifs.py")["i"].mean(1)
     return _MOY
+def emballer_mobile(paquet, b, num):
+    """ce qui bouge (le train, les barrières) : dans son propre repère, avec ses normales ; japon_vie.js le place et la carte graphique l'éclaire"""
+    import emballage
+    P, U, N, T, O = b.tout(); f = lambda Q: np.stack([Q[..., 0], Q[..., 2], -Q[..., 1]], -1).reshape(-1, 3); n = len(P) * 3; paquet.maille("jmobile", 0, {"position": f(P), "uv": U.reshape(-1, 2), "aC": emballage.octets(np.c_[T.reshape(-1, 3) * 127.5, np.zeros(n)]), "aN": np.c_[np.round(f(N) * 127), np.zeros(n)].astype("i1"), "aV": np.full((n, 1), float(num))}, np.arange(n).reshape(-1, 3), portee=9e4)
 def emballer_fils(paquet, b):
     """les fils : des rubans d'un point et quart au moins, plus pâles quand ils sont plus fins (matière « jfils »)"""
     if not b.fils: return 0

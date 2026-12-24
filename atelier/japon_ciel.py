@@ -96,7 +96,7 @@ def touffes():
     for k in range(8):
         C, A = np.full((n, n), .7, "f4"), np.zeros((n, n), "f4"); K = np.ones((n, n, 3), "f4"); nb, l0, l1, w, ev = [(46, .62, .96, 8, .55), (60, .34, .6, 8, .8), (40, .6, .95, 6, .45), (44, .42, .72, 8, .7), (44, .42, .74, 8, .7), (26, .8, .98, 11, .22), (54, .5, .8, 6, .95), (70, .25, .45, 9, .9)][k]; tete = []
         for i in range(nb):
-            x0 = h.uniform(.16, .84); a = (x0 - .5) * ev * 1.7 + h.normal(0, .14); L = h.uniform(l0, l1) * n * (1 - .35 * abs(x0 - .5)); t = np.linspace(0, 1, 9); cx = x0 * n + np.sin(a) * L * t + a * 70 * t ** 2.4; cy = n - 2 - np.cos(a) * L * t + abs(a) * 46 * t ** 2.6; ww = w * S / 2.4 * (1 - t ** 1.5) + .6; P = np.r_[np.c_[cx - ww, cy], np.c_[cx + ww, cy][::-1]]; ton = np.clip(h.normal(.66, .13), .3, 1)
+            x0 = h.uniform(.16, .84); a = (x0 - .5) * ev * 1.7 + h.normal(0, .14); L = h.uniform(l0, l1) * n * (1 - .35 * abs(x0 - .5)); t = np.linspace(0, 1, 9); pied = n - 2 - h.uniform(0, .11) * n * (.35 + 1.3 * abs(x0 - .5)); cx = x0 * n + np.sin(a) * L * t + a * 70 * t ** 2.4; cy = pied - np.cos(a) * L * t + abs(a) * 46 * t ** 2.6; ww = w * S / 2.4 * (1 - t ** 1.5) * np.clip(.25 + t * 5, 0, 1) + .6; P = np.r_[np.c_[cx - ww, cy], np.c_[cx + ww, cy][::-1]]; ton = np.clip(h.normal(.66, .13), .3, 1)
             q = [np.round(P * 16).astype(np.int32)]; cv2.fillPoly(A, q, 1., cv2.LINE_AA, 4); cv2.fillPoly(C, q, float(ton), cv2.LINE_AA, 4); tete.append((cx[-1], cy[-1]))
         y = 1 - np.arange(n) / n; C = C * (.86 + .50 * np.clip(y * 1.35, 0, 1))[:, None]; K = C[..., None] * v3(1, 1, 1)
         if k in (2, 3, 4):

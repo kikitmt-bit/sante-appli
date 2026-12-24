@@ -3,14 +3,14 @@ Repère de l'atelier : x vers l'est, y vers le nord, h l'altitude, en mètres lo
 Dans le jeu : X = x, Z = -y, Y = h - ALT0. Le long de la route : u, le mètre ; o, l'écart à l'axe, positif à GAUCHE. On roule à gauche, le lac est à gauche."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import hashlib, sys
+import hashlib, os, sys
 import cv2, numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter1d, map_coordinates
 from scipy.spatial import cKDTree
 
 ICI = Path(__file__).resolve().parent; GARDE = ICI.parent / "dist" / "japon-garde"; GARDE.mkdir(parents=True, exist_ok=True)
-B = np.load(ICI / "japon/base.npz"); V = B["V"]; ALT0 = 830.; BAS, HAUT = 831.2, 900.4   # l'eau des deux lacs
+B = np.load(ICI / "japon/base.npz"); V = B["V"]; ALT0 = 830.; BAS, HAUT = 834.3, 900.4   # l'eau des deux lacs
 DEMI = 3.25   # la demi-largeur du goudron ; la ligne blanche est à 2,85
 AZ, EL = np.radians(290), np.radians(33); SOLEIL = np.array([np.cos(EL) * np.cos(AZ), np.cos(EL) * np.sin(AZ), np.sin(EL)])   # vers le soleil (x, y, h) : le même que code/monde/japon.js
 liss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
@@ -20,7 +20,10 @@ def garder(nom, f, *cles):
     """le résultat de f, gardé dans dist/ tant que rien de ce dont il dépend ne change"""
     c = hashlib.md5(repr([(ICI / k).read_bytes() if isinstance(k, str) and k.endswith((".py", ".npz")) else k for k in cles]).encode()).hexdigest()[:10]; p = GARDE / f"{nom}-{c}.npz"
     if not p.exists():
-        r = f(); [v.unlink() for v in GARDE.glob(nom + "-??????????.npz")]; np.savez(p, **r)
+        r = f(); t = p.with_name(f"en-cours-{os.getpid()}-{nom}.npz"); np.savez(t, **r); os.replace(t, p)
+        for v in GARDE.glob(nom + "-??????????.npz"):
+            try: v == p or v.unlink()
+            except OSError: pass   # un autre programme le lit encore
     with np.load(p, allow_pickle=True) as z: return {k: z[k] for k in z.files}
 
 
@@ -56,6 +59,7 @@ MURS = [(L1 - 36, L1 + 32, -1, 4.6, 2.2, "moussu"), (L1 + 50, L2 - 28, 1, 4.9, 1
         (SO + 3, SO + 97, 1, 4.7, 2.2, "moussu"), (SO + 3, SO + 104, -1, 4.7, 2.6, "moussu"), (r["pointe"] - 48, r["pointe"] + 7, -1, 5.2, 2.4, "moussu"), (AR - 332, AR - 366 + 128, -1, 5.2, .9, "moussu")]
 GLISSIERES = [(SV + 53, L1 + 12, 1, 3.95), (L1 + 42, L2 - 14, -1, 3.95), (L2 + 16, RA + 2, 1, 3.95), (SO + 99, LA + 40, 1, 3.95)]
 GARDE_CORPS = [(476, VT[0] - 3, 1, 4.1), (VT[1] + 4, 1192, 1, 4.1)]   # l'ancienne route : fer noir au bord de l'eau
+QUAIS = [(462, VT[0] - 2, 4.55), (VT[1] + 2, 1196, 4.55)]   # l'ancienne route : à gauche, un quai de pierre qui plonge dans le lac
 RONDINS = [(1238, 1430, 1, 4.3), (1662, 1882, 1, 4.3), (r["rive"], AR - 24, 1, 4.2)]   # barrières basses en bois
 def mur(u, cote):
     """l'écart et la hauteur du mur au mètre u (0 : pas de mur) ; ses bouts descendent en 4 m"""
@@ -65,12 +69,22 @@ def mur(u, cote):
     return O, H
 
 
+# ---- la voie ferrée : le long de la route, entre elle et le lac, puis elle la coupe au passage à niveau et entre dans la montagne
+def _voie():
+    a = pos(np.arange(0, 188, 4.), np.full(47, 15.6)); a = np.r_[a[0] - TA[0] * np.arange(120, 0, -4.)[:, None], a]; c, t, g = P[CROIX], TA[CROIX], GA[CROIX]; k = np.array([[-52, 14.8], [-36, 12.2], [-20, 8.2], [0, 0], [16, -9.5], [30, -21], [42, -34], [52, -48], [60, -63], [66, -78], [71, -94]], float); q = c + k[:, :1] * t + k[:, 1:] * g
+    A = np.r_[a, q]; d = np.r_[0, np.cumsum(np.hypot(*np.diff(A, axis=0).T))]; s = np.arange(0, d[-1], 1.); return np.stack([gaussian_filter1d(np.interp(s, d, A[:, i]), 9, mode="nearest") for i in (0, 1)], 1)
+VOIE = _voie(); VOIE_T = np.gradient(VOIE, axis=0); VOIE_T /= np.hypot(*VOIE_T.T)[:, None]; _av = cKDTree(VOIE); VCROIX = int(_av.query(P[CROIX])[1]); HV = float(h[CROIX]) + .02   # le mètre de la voie où elle coupe la route ; la hauteur du rail
+VBOUT = VCROIX + 62   # la bouche du tunnel du train
+def voie(x, y): d, i = _av.query(np.stack([np.ravel(x), np.ravel(y)], 1), workers=-1); return d.reshape(np.shape(x)), i.reshape(np.shape(x))
+
+
 # ---- les lacs
 def _dedans(poly, x0, y0, nx, ny, pas):
-    M = np.zeros((ny, nx), np.uint8); cv2.fillPoly(M, [np.round((poly - [x0, y0]) / pas).astype(np.int32)], 1); return ((cv2.distanceTransform(M, cv2.DIST_L2, 5) - cv2.distanceTransform(1 - M, cv2.DIST_L2, 5)) * pas).astype("f4")
+    f = 4; M = np.zeros((ny * f, nx * f), np.uint8); cv2.fillPoly(M, [np.round((poly - [x0, y0]) / pas * f).astype(np.int32)], 1); return ((cv2.distanceTransform(M, cv2.DIST_L2, 5) - cv2.distanceTransform(1 - M, cv2.DIST_L2, 5)) * pas / f).astype("f4")[::f, ::f]   # dessiné quatre fois plus fin : la rive au demi-mètre près
 def _lacs():
-    x0, y0, nx, ny, p = -4200, -3200, 1500, 1160, 5.; return dict(bas=np.maximum(_dedans(B["bas"], x0, y0, nx, ny, p), _dedans(B["baie"], x0, y0, nx, ny, p)), haut=_dedans(B["haut"], x0, y0, nx, ny, p))
-_LACS = garder("lacs", _lacs, "japon/base.npz", 1)
+    x0, y0, nx, ny, p = -4200, -3200, 1500, 1160, 5.; q = lambda a, b, o: (lambda u: np.r_[pos(u, np.full(len(u), o - .4)), pos(u[::-1], 30 + 45 * np.sin(np.pi * np.linspace(0, 1, len(u))) ** .6)])(np.arange(a, b, 2.))   # le lac vient lécher le quai
+    return dict(bas=np.maximum.reduce([_dedans(v, x0, y0, nx, ny, p) for v in (B["bas"], B["baie"], *(q(*k) for k in QUAIS))]), haut=_dedans(B["haut"], x0, y0, nx, ny, p))
+_LACS = garder("lacs", _lacs, "japon/base.npz", 3, repr(QUAIS))
 def eau(x, y):
     """les distances signées aux deux rives (positives dans l'eau) : lac du bas, lac d'en haut"""
     c = [(np.ravel(y) + 3200) / 5., (np.ravel(x) + 4200) / 5.]; return tuple(map_coordinates(_LACS[k], c, order=1, mode="nearest").reshape(np.shape(x)) for k in ("bas", "haut"))
@@ -109,11 +123,12 @@ def hauteur_calculee(x, y):
     pr, t, g = P[PN], TA[PN], GA[PN]; la = (x - pr[0]) * g[0] + (y - pr[1]) * g[1]; al = (x - pr[0]) * t[0] + (y - pr[1]) * t[1] + 7 * np.sin(la / 26.); rv = liss(8.5, 4., np.abs(al)) * (la < 120) * (la > -420); z = z * (1 - rv) + np.minimum(z, h[PN] - 3.1 + np.maximum(0, -la) * .045 - np.maximum(0, la) * .03) * rv   # la rivière sous le pont
     lp, ap = le_long(x, y); m = liss(16, 7, np.abs(ap)) * liss(-2.7, -.2, lp) * liss(67, 50, lp); z = z * (1 - m) + (HPO + .35 + np.clip(lp - 1.3, 0, 35.5) * .356) * m   # l'escalier du sanctuaire monte avec la pente, puis un replat
     for q_, sg, a0, a1, pt in ((PO - 50, 1, 0., 1.5, .158), (PO - 25, 1, 0., 1.5, .158), (PO, 1, .05, 1.5, .158), (R["belvedere"] - 30, -1, .25, 2.2, .13), (R["belvedere"] + 20, -1, .35, 2.4, .13)):   # la vue du portail et celle du belvédère : le sol reste sous le regard jusqu'au lac
-        v = ((x - P[q_][0]) + 1j * (y - P[q_][1])) / (TA[q_][0] + 1j * TA[q_][1]); a = np.angle(v) * sg; L = np.abs(v); m = liss(a0 - .12, a0 + .1, a) * liss(a1 + .2, a1 - .1, a) * liss(7, 16, L) * liss(640, 560, L); z = z - m * np.maximum(0, z - np.maximum(h[q_] - .6 - pt * L, 833.5 + .012 * L))
+        v = ((x - P[q_][0]) + 1j * (y - P[q_][1])) / (TA[q_][0] + 1j * TA[q_][1]); a = np.angle(v) * sg; L = np.abs(v); m = liss(a0 - .12, a0 + .1, a) * liss(a1 + .2, a1 - .1, a) * liss(7, 16, L) * liss(640, 560, L); z = z - m * np.maximum(0, z - np.maximum(h[q_] - .6 - pt * L, BAS + 2.3 + .012 * L))
     pl = h[u] - .45 - np.maximum(d0 - 4.6, 0) * (.72 + .55 * bruit(x, y, 34, 61, 2)); z = np.where((eb < -1) & (eh < -1) & (np.abs(u - PN) > 26) & (np.abs(al) > 9), np.maximum(z, pl), z)   # un talus n'est jamais une falaise : 36 degrés au plus sous la route
     q = liss(13, 4.2, d0) * (1 - liss(6, 4.5, np.abs(al)) * (np.abs(la) < 30)); z = z * (1 - q) + (h[u] - .12) * q
     for a, b, hm in ((*VT, 16.), (TU, SO, 42.)):   # au-dessus des tunnels, la montagne passe
         m = liss(0, 14, np.minimum(u - a, b - u).astype(float)) * liss(70 if hm > 20 else 34, 4, d0); z = np.where((u > a) & (u < b), z * (1 - m) + np.maximum(z, h[u] + hm * (.75 + bruit(x, y, 30, 9))) * m, z)
+    dv, iv = voie(x, y); q = liss(8.5, 2.6, dv) * (iv < VBOUT + 1) * liss(3.5, 9, d0); z = z * (1 - q) + (HV - .28) * q; m = liss(VBOUT, VBOUT + 9, iv.astype(float)) * liss(26, 6, dv); z = z * (1 - m) + np.maximum(z, HV + 13) * m   # la plate-forme du train, puis la montagne au-dessus de son tunnel
     # les rizières en marches : sous le portail (le haut de la vallée) et de part et d'autre du pont
     f = riziere(x, y, d0, u, cote, eb); s = np.where(f > 0, 1.1, 1.); zz = np.floor(z / s) * s + .12; z = z * (1 - f) + zz * f
     return z.reshape(sh)
@@ -145,11 +160,19 @@ def sol(x, y):
 
 # ---- la bande de 12 m de chaque côté de la route : le profil en travers, exact
 BORD = 12.
+TUNNELS = (VT, (TU, SO))
+def couvert(u): u = np.asarray(u, float); return np.logical_or.reduce([(u > a) & (u < b) for a, b in TUNNELS])
+def couverture(u, o, z=None):
+    """le dessus d'un tunnel : la montagne, ou, près des bouches, la terre jetée sur la voûte"""
+    if z is None: x_, y_ = np.moveaxis(pos(u, o), -1, 0); z = sol(x_, y_)
+    a = np.abs(o); return np.where(a > 11.5, z, np.maximum(z, alt(u) + 6.5 - np.maximum(0, a - 5.2) * 1.05))
 def bande(u, o):
     """la hauteur du sol au mètre u, à l'écart o (|o| <= 12). Le mur est une marche entre son pied et 25 cm derrière"""
     u, o = np.broadcast_arrays(np.asarray(u, float), np.asarray(o, float)); a = np.abs(o); y = alt(u); x_, y_ = np.moveaxis(pos(u, o), -1, 0); z = sol(x_, y_)
     for c in (1, -1):
         O, H = mur(u, c); m = (o * c > 0); base = np.where(H > 0, O, 3.9); plus = H * (1 - liss(O + 1, BORD, a)); t = liss(base, base + 5.5, a); y = np.where(m, np.where(a <= base + .01, y - .03 * liss(DEMI, 3.9, a), np.maximum((alt(u) - .05) * (1 - t) + z * t, -9e9) + plus * liss(base, base + .25, a)), y)
+    for a0, a1, q in QUAIS: y = np.where((u > a0) & (u < a1) & (o > q), np.minimum(y, BAS - 1.2), y)   # le quai tombe droit dans l'eau
+    for a0, a1 in TUNNELS: y = np.where((u > a0 + .4) & (u < a1 - .4) & (a > 4.6), couverture(u, o, z), np.where((u > a0) & (u < a1) & (a <= 4.6), alt(u), y))   # au-dessus des tunnels
     pont = liss(7.5, 5.5, np.abs(u - PN)); return np.where((a > 4.1) & (pont > 0), y * (1 - pont) + np.minimum(y, z) * pont, y)
 
 

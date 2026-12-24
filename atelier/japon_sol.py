@@ -2,7 +2,7 @@
 en haut, la route et ses 9 m de chaque côté, déroulées en bandes (12,5 cm par point en travers) ; en dessous, le pays vu d'en haut (45 cm par point). Un seul dessin par point : la route coûte le même prix que l'herbe."""
 import cv2, numpy as np
 from scipy.ndimage import gaussian_filter
-import japon_pays as J, japon_semis as S
+import japon_riz as RZ, japon_pays as J, japon_semis as S
 from japon_pays import AR, L1, L2, LA, N, PN, PO, R, RA, SO, SV, TU, VI, VT, bruit, liss
 
 T = 2048; RU, RO = .16, .125; LARGEUR = 144; PAS = .45   # mètres par point : le long, en travers, le pays ; LARGEUR : une bande, avec 8 points de marge de chaque côté
@@ -19,7 +19,7 @@ class Sol:
     """places : les cours des maisons [(x, y, rayon)] ; sols : des fonctions (x, y, d, u, o) -> (couleur, force) posées par les lieux (japon_lieux.py)"""
     def __init__(s, cours=(), sols=()): s.cours, s.sols = [c for c in cours], list(sols)
 
-    def teinte(s, x, y, d, u, o, z=None):
+    def teinte(s, x, y, d, u, o, z=None, dessus=None):
         """-> la couleur au soleil (n, 3), et la part d'herbe (n) : de 0 (goudron, eau, terre) à 1"""
         n1, n2, n3 = bruit(x, y, 38, 21), bruit(x, y, 7, 22, 3), bruit(x, y, 1.6, 23, 2); lim = S.ouvert(u, o); foret = liss(-4, 2.5, d - lim + n2 * 5); foret = np.where((d > 40) & (lim > 200), 0, foret)
         C = HERBE + (HERBE2 - HERBE) * np.clip(.42 + n1 * 1.5 + n2 * .9, 0, 1)[:, None]; C = C * (1 + .16 * n3)[:, None]; b = SOUS * (1 + .5 * n2 + .25 * n3)[:, None]; C = C * (1 - foret[:, None]) + b * foret[:, None]; vert = np.ones(len(x))
@@ -35,26 +35,35 @@ class Sol:
         # les champs du départ : de longues planches cultivées
         k = (u < 252) & (d > 9.5) & (d < 46) & (o < 0)
         if k.any(): b = np.floor(u[k] / 23.); q = np.mod(np.sin(b * 91.7) * 313.1, 1); w = np.mod(o[k], 1.4) / 1.4; c = np.where((q > .7)[:, None], v3(186, 160, 112), np.where((q > .4)[:, None], v3(120, 178, 62), v3(170, 198, 78))); c = c * (.86 + .22 * np.abs(w - .5) * 2)[:, None]; e = liss(.06, .02, np.mod(u[k] / 23., 1))[:, None]; C[k] = c * (1 - e) + HERBE * e; vert[k] *= .4
+        dv, iv = J.voie(x, y); f = (liss(4.2, 2.4, dv) * (iv < J.VBOUT) * liss(3.6, 4.2, d))[:, None] * .9; C = C * (1 - f) + v3(150, 142, 122) * (1 + .3 * n3 + .2 * n2)[:, None] * f; vert = vert * (1 - f[:, 0])   # le long des rails
         # les cours des maisons : terre battue et gravier clair
         if len(s.cours):
             A = np.array(s.cours, float); t_ = J.cKDTree(A[:, :2]); dm, im = t_.query(np.stack([x, y], 1), distance_upper_bound=30); im = np.minimum(im, len(A) - 1); f = liss(1.5, -1.5, dm - A[im, 2] + n2 * 7); f = np.where(np.isfinite(dm), f, 0)[:, None] * .9; C = C * (1 - f) + GRAVIER * (1 + .22 * n3 + .1 * n2)[:, None] * f; vert = vert * (1 - f[:, 0])
         for g in s.sols: c, f = g(x, y, d, u, o); C = C * (1 - f[:, None]) + c * f[:, None]; vert = vert * (1 - f)
         # la rive : galets et sable
         e, _ = J.eau_ici(x, y); f = (liss(-5.5, -1.5, e + n2 * 4) * liss(3.8, 5.5, d))[:, None]; g = v3(188, 176, 140) * (1 + .35 * n3)[:, None]; g = np.where((e > .5)[:, None], v3(96, 128, 116), g); C = C * (1 - f) + g * f; vert = vert * (1 - f[:, 0])
+        C, vert = RZ.peinture(u, o, C, vert, n2, n3)
+        if dessus is not None: a = np.where(dessus, 30., a)   # au-dessus d'un tunnel : pas de route
         # la route : l'ancienne route du lac est brun-rouge, le virage au sol rouge a sa résine ; ailleurs, un goudron clair et chaud
         c = GOUDRON * (1 + .10 * bruit(x, y, 9, 41, 3) + .07 * n2 + .05 * n3)[:, None]; f = (liss(VT[1] + 4, VT[1] + 18, u) * liss(1196, 1180, u))[:, None]; c = c * (1 - f) + v3(158, 120, 96) * (1 + .14 * n2 + .08 * n3)[:, None] * f
         f = (liss(L1 - 27, L1 - 24, u) * liss(L1 + 27, L1 + 24, u))[:, None]; c = c * (1 - f) + v3(176, 92, 70) * (1 + .12 * n2 + .08 * n3)[:, None] * f; usure = np.exp(-((np.abs(a - 1.55) - .75) / .28) ** 2) * .05; c = c * (1 - usure)[:, None]; f = liss(J.DEMI + .07, J.DEMI - .07, a)[:, None]; C = C * (1 - f) + c * f; vert = vert * (1 - f[:, 0])
+        f = (liss(.05, .0, np.abs(u - (J.CROIX - 13.2)) - .22) * liss(.02, .07, o) * liss(3.0, 2.95, o))[:, None] * (.86 + .1 * n3)[:, None]; C = C * (1 - f) + v3(232, 230, 220) * f   # l'arrêt devant le passage à niveau
         return C, vert
 
     def lumiere(s, x, y, voile):
         """la part de soleil : la pente, puis les ombres (voile de 0 à 1)"""
         nx, ny, nz = normale(x, y); k = (nx * J.SOLEIL[0] + ny * J.SOLEIL[1] + nz * J.SOLEIL[2]) / J.SOLEIL[2]; return liss(-.15, .85, k) * voile, .84 + .16 * np.clip(k, 0, 1.9)
 
-    def couleur(s, x, y, voile, d=None, u=None, o=None, plat=None):
+    def couleur(s, x, y, voile, d=None, u=None, o=None, plat=None, dessus=None):
         if d is None: d, u, o = J.place(x, y)
-        C, vert = s.teinte(x, y, d, u, o); l, g = s.lumiere(x, y, voile)
+        C, vert = s.teinte(x, y, d, u, o, None, dessus); l, g = s.lumiere(x, y, voile)
+        r = RZ.dedans(u, o); l, g = np.where(r, voile, l), np.where(r, 1., g)
         if plat is not None: l, g = np.where(plat, voile, l), np.where(plat, 1., g)
-        l = l[:, None]; return C * g[:, None] * (l + (1 - l) * O_), vert
+        l = l[:, None]; C = C * g[:, None] * (l + (1 - l) * O_)
+        if plat is not None:   # la route sous un tunnel : le jour des bouches, les lampes
+            k = J.couvert(u) & (np.abs(o) < 4.6)
+            if k.any(): import japon_moments; c = s.teinte(x[k], y[k], d[k], u[k], o[k])[0]; f = liss(J.DEMI + .04, J.DEMI + .16, np.abs(o[k]))[:, None]; C[k] = (c * (1 - f) + v3(150, 146, 138) * (1 + .3 * bruit(x[k], y[k], 1.6, 23, 2))[:, None] * f) * japon_moments.lueur(u[k]) * 1.05; vert[k] = 0
+        return C, vert
 
 
 # ---- les ombres : chaque bouquet de feuilles, chaque pan de toit, porté au sol le long du soleil
@@ -107,7 +116,7 @@ def peindre(sol, im, blobs, faces, C):
     M = ombres(im, blobs, faces, C); xr, yr, ur, or_, xp, yp = im.places(); I = np.zeros((T, T, 3), "f4"); n = len(xr); t = np.linspace(0, n, 9).astype(int)
     from concurrent.futures import ThreadPoolExecutor
     def bande_(a, b): x, y, u, o = xr[a:b], yr[a:b], ur[a:b], or_[a:b]; v = (1 - M[:im.y0].ravel()[a:b]) * voiler(x, y, C, np.abs(o)); return sol.couleur(x, y, v, np.abs(o), u, o, np.abs(o) < np.where(o > 0, J.mur(u, 1)[0], J.mur(u, -1)[0]) + .3)[0]
-    def pays_(a, b): x, y = xp[a:b], yp[a:b]; d, u, o = J.place(x, y); v = (1 - M[im.y0:].ravel()[a:b]) * voiler(x, y, C, d); return sol.couleur(x, y, v, d, u, o)[0]
+    def pays_(a, b): x, y = xp[a:b], yp[a:b]; d, u, o = J.place(x, y); v = (1 - M[im.y0:].ravel()[a:b]) * voiler(x, y, C, d); return sol.couleur(x, y, v, d, u, o, None, J.couvert(u) & (d < 12))[0]
     with ThreadPoolExecutor(4) as E:
         A = list(E.map(bande_, t[:-1], t[1:])); t = np.linspace(0, len(xp), 13).astype(int); B = list(E.map(pays_, t[:-1], t[1:]))
     I[:im.y0] = np.concatenate(A).reshape(im.y0, T, 3); I[im.y0:] = np.concatenate(B).reshape(im.haut, T, 3); return np.clip(np.round(I), 0, 255).astype("u1")

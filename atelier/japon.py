@@ -1,6 +1,6 @@
 """Fabrique niveau-japon/ : le parcours japonais, 5,2 km.   python atelier/japon.py [--essai : fichiers moins serrés] [5 : n'emballe que le morceau 5] [images : refait aussi le ciel et les dessins]
 Le pays : japon_pays.py ; les lieux : japon_lieux.py ; ce qui pousse : japon_semis.py ; les matières du jeu : code/monde/japon.js. Rien ici ne touche au petit col ni à la voie verte."""
-import hashlib, json, os, sys, time
+import hashlib, json, os, shutil, sys, time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
@@ -10,10 +10,10 @@ import emballage, visibilite, japon_pays as J
 from japon_pays import AR, L1, L2, LA, N, PN, PO, R, RA, SO, SV, TU, VI, liss
 
 visibilite.cases = lambda *a: None   # le calcul du petit col ne sert pas ici
-SORTIE = J.ICI.parent / "niveau-japon"; T0 = time.time(); COTE = 768
+SORTIE = J.ICI.parent / "niveau-japon"; BRUT = J.ICI.parent / "dist/japon-brut"; T0 = time.time(); COTE = 768
 def dire(*a): print(f"{time.time() - T0:6.1f} s", *a, flush=True)
 # les morceaux : les mètres où l'on y roule
-ROULES = [(0, 700), (700, 1420), (1420, 2140), (2140, 2700), (2700, 3215), (3215, 3690), (3690, 4150), (4150, 4780), (4780, N)]
+from japon_roules import ROULES
 LIEUX = [(0, "La gare du lac"), (300, "Au bord du lac"), (570, "Le vieux tunnel"), (640, "L'ancienne route"), (1200, "La cabane du pêcheur"), (1425, "Les bambous"), (1880, "Le pont rouge"), (2190, "Le village"), (2600, "Les cèdres"), (2980, "Le belvédère"), (3100, "La montée"), (3330, "Le portail rouge"), (3690, "Les lanternes"), (4030, "Le tunnel"), (4200, "Le lac d'en haut"), (4820, "L'auberge"), (5060, "Le ponton")]
 
 
@@ -39,11 +39,11 @@ def semis():
 def lieux():
     import japon_lieux as K
     def f(): L = K.ouvrages(); a = np.empty(len(L), object); a[:] = L; return dict(o=a)
-    return J.garder("lieux", f, "japon_lieux.py", "japon_bati.py", "japon_motifs.py", "japon_pays.py")["o"]
+    return J.garder("lieux", f, "japon_lieux.py", "japon_moments.py", "japon_bati.py", "japon_motifs.py", "japon_pays.py")["o"]
 
 
 def morceau(k, essai=False):
-    import japon_bati as B, japon_lieux as K, japon_nappe as W, japon_semis as S, japon_sol as G, japon_vert as F
+    import japon_bati as B, japon_lieux as K, japon_moments as MO, japon_riz as RZ, japon_nappe as W, japon_semis as S, japon_sol as G, japon_vert as F
     a, b = ROULES[k]; s = semis(); T, C = s["T"], s["C"]; paquet = emballage.Paquet(); A = J.cKDTree(J.P[int(max(0, a - 10)):int(min(N, b + 40)):3]); im = G.Image(a, b); sol = G.Sol(K.cours()); compte = {}
     # ce qui est bâti à portée
     tout, faces = B.Bati(), []; lots = {}
@@ -51,7 +51,7 @@ def morceau(k, essai=False):
         P = np.concatenate(o.P); d = A.query(P[:: max(1, len(P) // 60), 0, :2])[0].min()
         if d > portee: continue
         proche = d < 90; m = lots.setdefault((portee, proche), B.Bati()); m.ajouter(o)
-        if d < 260: faces += [p for p, om in zip(o.P, o.O)]
+        if d < 260: faces += [p[om] for p, om in zip(o.P, o.O) if om.any()]
     fl = F.Bouquets(); [F.massif(fl, C, *m) for m in K.massifs() if A.query([m[:2]])[0][0] < 160]; vert, compte["bouquets"] = F.arbres(T, C, a, b, lots.setdefault((160., False), B.Bati())); dire(k, "arbres")
     for (portee, proche), m in lots.items():
         if not m.P: continue
@@ -62,13 +62,15 @@ def morceau(k, essai=False):
     V, U, O, I = W.ruban(im); paquet.maille("jsol", 1, {"position": W.jeu(*V.T), "uv": U, "aO": O[:, None]}, I); compte["route"] = len(I)
     V, I, D = W.pays(im, a, b); A_, Bv, ok = im.pays(V[:, 0], V[:, 1]); t = ok[I].all(1); G_ = W.jeu(*V.T); paquet.maille("jsol", 1, {"position": G_, "uv": np.stack([A_, Bv], 1) / 2048., "aO": np.full((len(V), 1), 9.)}, I[t]); c, bois = W.lointain(V, D); compte["pays"] = int(t.sum()); compte["loin"] = int((~t).sum())
     ok2 = np.zeros(len(V), bool); ok2[I[t].ravel()] = True; loin = V.copy(); loin[:, 2] += np.where(ok2, 0, bois * (4 + 5 * J.bruit(V[:, 0], V[:, 1], 40, 54, 2)) * liss(300, 500, D)); paquet.maille("jloin", 3, *W.projeter(W.jeu(*loin.T), emballage.octets(np.c_[c, bois * 255]), I[~t]))
+    if a < RZ.U1 + 420 and b > RZ.U0 - 420: _, _, V, I = RZ.nappe(); paquet.maille("jeau", 1, {"position": W.jeu(*V.T)}, I)
+    if a < J.PN + 700 and b > J.PN - 300: V, I = MO.riviere(); paquet.maille("jeau", 1, {"position": W.jeu(*V.T)}, I)
     V, I = W.lacs(a, b); paquet.maille("jeau", 1, {"position": W.jeu(*V.T)}, I); compte["eau"] = len(I); compte["herbe"] = F.herbe(paquet, sol, C, a, b, None, im); dire(k, "nappes", compte)
     # ce qui se voit : pour l'instant, tout, depuis les bouts de route où ce morceau sert
     bouts = np.arange(0, -(-N // 8)) * 8 + 4; ici = (bouts > a - 20) & (bouts < b + 20); ligne = np.packbits(ici, bitorder="little")
     for m in paquet.mailles: m["vue"] = paquet.tableau(np.tile(ligne, m["carreaux"]["n"] // 7))
     x0, z0 = fenetre(k); g = np.arange(COTE + 1.); X, Z = np.meshgrid(x0 + g, z0 + g); x, y = X.ravel(), -Z.ravel(); h = J.sol(x, y); d, u, o = J.place(x, y); q = d < 11.9; h[q] = J.bande(u[q], o[q]); h = np.clip(np.round((h - J.ALT0 + 3) / .004), 0, 65535).astype("<u2"); plus = {}
-    if not k: plus = vide(paquet)
-    n = paquet.ecrire(SORTIE / f"monde{f'-{k}' if k else ''}.gz", 1 if essai else 9, **plus, relief=paquet.tableau(h)); dire(k, "écrit", n // 1024, "Ko"); return compte
+    if not k: plus = vide(paquet); w = MO.wagon(); [B.emballer_mobile(paquet, q, i) for i, q in enumerate((w, w, MO.bras(), MO.bras()))]; plus["voie"] = dict(p=[[round(float(x), 2), round(float(-y), 2)] for x, y in J.VOIE[::2]], h=round(J.HV - J.ALT0, 3), croix=J.VCROIX, bout=J.VBOUT, bras=[[*map(float, W.jeu(*J.pos(q, o), float(J.bande(q, o)) + .95)), float(np.arctan2(*J.TA[int(q)][::-1])), s] for q, o, s in ((J.CROIX - 9.5, 4.25, -1), (J.CROIX + 9.5, -4.25, 1))])
+    BRUT.mkdir(exist_ok=True); f = f"monde{f'-{k}' if k else ''}.gz"; n = paquet.ecrire(BRUT / f, 1, **plus, relief=paquet.tableau(h)); shutil.copy(BRUT / f, SORTIE / f); dire(k, "écrit", n // 1024, "Ko"); return compte
 
 
 def vide(paquet):
@@ -105,10 +107,15 @@ def principal():
     if "images" in sys.argv or not (SORTIE / "reflets.webp").exists():
         with ProcessPoolExecutor(4) as E: [dire("image", n) for n in E.map(image, IMAGES)]
         dire("image", image("reflets"))
-    semis(); circuit(None); piste(); dire("semis, route"); L = seuls or list(range(len(ROULES)))
+    semis(); lieux(); circuit(None); piste(); dire("semis, route"); L = seuls or list(range(len(ROULES)))
     if len(L) == 1: morceau(L[0], essai)
     else:
-        with ProcessPoolExecutor(2) as E: list(E.map(morceau, L, [essai] * len(L)))
+        with ProcessPoolExecutor(2) as E:
+            F = [(k, E.submit(morceau, k, essai)) for k in L]; rates = 0
+            for k, f in F:
+                try: f.result()
+                except Exception: import traceback; rates += 1; dire(k, "RATÉ"); traceback.print_exc(file=sys.stdout)   # les autres continuent
+            assert not rates, f"{rates} morceaux ratés"
     dire("fini", sum(f.stat().st_size for f in SORTIE.iterdir()) // 1024, "Ko")
 
 

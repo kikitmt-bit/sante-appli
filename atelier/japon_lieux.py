@@ -1,7 +1,7 @@
 """Le parcours japonais, les lieux : ce qui est posé, où, dans quel ordre. Les emplacements ont été réglés sur la maquette et sur les points de vue (PLAN-JAPON.md) ; les formes sont dans japon_bati.py."""
 from functools import lru_cache
 import numpy as np
-import japon_pays as J, japon_bati as B
+import japon_pays as J, japon_bati as B, japon_moments as O
 from japon_pays import AR, BASE, HPO, L1, L2, LA, MONTE, N, PN, PO, R, RA, SO, SV, TU, VI, VT, liss
 
 CAP = lambda u: float(np.arctan2(*J.TA[int(np.clip(u, 0, N - 1))][::-1]))
@@ -30,9 +30,13 @@ def maisons():
             d, u, o = J.place(np.array([x]), np.array([y])); x, y = np.array([x, y]) + (np.array([x, y]) - J.P[int(u[0])]) / d[0] * 6
         poser(x, y, CAP(u[0]) + g.uniform(-.14, .14) + (1.5708 if i % 4 == 2 else 0), g.uniform(11, 14.5), g.uniform(8, 9.2), 1 + (i in (3, 6, 8)), [1, 0, 1, 2, 3, 1, 0, 4, 1, 2, 1, 3, 0, 1][i], i % 5 != 4, "hameau")
     for u, o in ((AR - 562, -20), (AR - 502, -17), (AR - 252, -20), (AR - 212, -24), (AR - 107, -22)): x, y = J.pos(u, o); poser(x, y, CAP(u) + np.pi, 11.7, 8.1, 1, g.integers(0, 6), True, "rive")
+    x, y = J.pos(2414., -10.4); poser(x, y, CAP(2414), 12.6, 8.1, 2, 0, True, "lieu", facade="boutique")   # l'épicerie
+    x, y = J.pos(AR - 347., -11.2); poser(x, y, CAP(AR - 347), 16.2, 8.1, 2, 1, False, "lieu")   # l'auberge
+    x, y = J.pos(47., 8.7); poser(x, y, CAP(47), 9.9, 3.6, 1, 0, False, "lieu", auvent=False)   # la gare
     return L
+def hors(x, y): return O.hors_maisons(x, y, maisons())
 def cours(): return [(m["x"], m["y"], .5 * m["l"] + 2.2) for m in maisons()]
-def places(): return [(m["x"], m["y"], .5 * m["l"] + 4.2) for m in maisons()]
+def places(): return [(m["x"], m["y"], .5 * m["l"] + 4.2) for m in maisons()] + [(*map(float, q), 5.) for q in J.VOIE[J.VCROIX:J.VBOUT, :][::3]] + [(*map(float, J.pos(u, o)), r) for u, o, r in ((2312., 6., 4.5), (1216., 14., 9.))]
 
 
 def massifs():
@@ -42,7 +46,7 @@ def massifs():
         for u in np.linspace(a, b, n) + g.uniform(-.9, .9, n): oo = o + g.uniform(-.7, .7); x, y = J.pos(u, oo); d, uu, o2 = J.place(x, y); e = g.uniform(*r); L.append((float(x), float(y), float(J.bande(uu, o2)[0]) - .1, e, e * g.uniform(.72, .9), cs[g.integers(0, len(cs))]))
     bleu, mauve, rose, blanc = ("bleu", "bleu", "mauve"), ("bleu", "mauve", "mauve"), ("mauve", "rose"), ("blanc", "blanc")
     rang(PO - 25, PO - 8.5, -6.3, 8, [bleu, mauve, bleu, rose], (1.0, 1.7)); rang(PO - 22, PO - 10, -8.8, 4, [bleu, mauve], (1.1, 1.7)); rang(PO + 8.5, PO + 34, -6.4, 9, [bleu, mauve, blanc], (.9, 1.6)); rang(PO - 62, PO - 40, 5.0, 4, [blanc, rose], (.5, .8)); rang(PO - 30, PO - 18, 5.1, 3, [blanc], (.45, .7)); rang(20, 130, 5.4, 22, [bleu, mauve, rose, blanc]); rang(2250, 2300, -5.6, 7, [bleu, rose]); rang(L2 - 61, L2 - 21, 6.6, 6, [mauve, blanc]); rang(AR - 322, AR - 292, -6.6, 7, [bleu, mauve, blanc])
-    return L
+    return L + O.verdure(maisons())
 
 
 @lru_cache(None)
@@ -50,8 +54,8 @@ def ouvrages():
     """[(nom, Bati, portée en mètres, u0, u1)] : u0-u1, les mètres de route qu'il longe (pour ne garder que ceux d'un morceau)"""
     L = []; neuf = lambda: B.Bati()
     for m in maisons():
-        b = neuf(); B.maison(b, m["x"], m["y"], m["h"], m["cap"], m["l"], m["p"], m["niveaux"], m["couleur"], m["quatre"], m["graine"]); u = float(J.place(m["x"], m["y"])[1][0]); L.append((m["ou"], b, 700., u, u))
-    for u0, u1, c, o, *_ in J.MURS: b = neuf(); B.murs(b, lambda q, k=(u0 + u1) / 2: abs(q - k) < .1); L.append(("mur", b, 230., u0, u1))
+        b = neuf(); B.maison(b, m["x"], m["y"], m["h"], m["cap"], m["l"], m["p"], m["niveaux"], m["couleur"], m["quatre"], m["graine"], m.get("auvent", True), m.get("facade", "facade")); u = float(J.place(m["x"], m["y"])[1][0]); L.append((m["ou"], b, 700., u, u))
+    for u0, u1, c, o, *_ in J.MURS: b = neuf(); B.murs(b, lambda q, k=(u0 + u1) / 2: abs(q - k) < .1); L.append(("mur", b, 230., u0, u1)); b = neuf(); B.caniveau(b, u0, u1, c, o); L.append(("caniveau", b, 90., u0, u1))
     for q in J.GLISSIERES:
         for a in np.arange(q[0], q[1], 60.): b = neuf(); e = min(a + 60, q[1]); B.glissiere(b, a, e, q[2], q[3]); L.append(("glissiere", b, 190., a, e))
     for q in J.GARDE_CORPS:
@@ -65,4 +69,4 @@ def ouvrages():
     for k, s in ((1.3 + 18 * .62, 1), (1.3 + 18 * .62, -1), (1.3 + 38 * .62, 1), (1.3 + 38 * .62, -1)): x, y = at(k) + J.TRAVERS * s * 2.6; B.lanterne(b, x, y, HPO + .33 + (k - 1.3) * .355, cap, .9)
     L.append(("portail", b, 420., PO - 5, PO + 5)); b = neuf(); B.sanctuaire(b, *at(1.3 + n * .62 + 9.4), HPO + .30 + n * .22, cap); L.append(("sanctuaire", b, 420., PO - 5, PO + 5))
     for u, o, c in ((L1 + 2, 6.0, np.pi), (L2 + 4, -6.0, np.pi), (PO + 44, 4.7, np.pi)): b = neuf(); x, y = J.pos(u, o); B.miroir(b, x, y, float(J.bande(u, o)), CAP(u) + c); L.append(("miroir", b, 200., u, u))
-    return L
+    return O.ajouter(L, maisons())

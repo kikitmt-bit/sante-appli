@@ -13,7 +13,11 @@ leger = lambda code: BOUT.sub("", SEUL.sub("", code))
 
 
 JAPON = (   # le parcours japonais : son soleil, sa vue jusqu'à la grande montagne
-    (r"const az = 212 \* Math\.PI / 180, el = 31 \*", "const az = 290 * Math.PI / 180, el = 33 *"), (r"\{brume: 260, loin: 1000\} : \{brume: 400, loin: 1000\}", "{brume: 260, loin: 12000} : {brume: 400, loin: 12000}"))
+    (r"const az = 212 \* Math\.PI / 180, el = 31 \*", "const az = 290 * Math.PI / 180, el = 33 *"), (r"\{brume: 260, loin: 1000\} : \{brume: 400, loin: 1000\}", "{brume: 260, loin: 12000} : {brume: 400, loin: 12000}"),
+    # on roule à gauche : on double par la droite, celui qu'on double se serre à gauche
+    (r"j\.but = SERRE;", "j.but = -SERRE;"), (r"i\.but = Math\.min\(i\.but, j\.but - \(i === F && j === moi \? 1\.2 : large\)\)", "i.but = Math.max(i.but, j.but + (i === F && j === moi ? 1.2 : large))"), (r"libre = Math\.min\(r\.lat, M\.d - 1\.2\)", "libre = Math.max(r.lat, M.d + 1.2)"),
+    (r"clamp\(lerp\(r\.lat, libre, pres\), -2\.4, \.5\)", "clamp(lerp(r.lat, libre, pres), -2.2, 1.6)"), (r"second\.lat = trajectoire\(c\.s\) - 1\.25", "second.lat = trajectoire(c.s) + 1.25"),
+    (r'c\.plan === "passe" \? -1\.1 : SERRE', 'c.plan === "passe" ? 1.1 : -SERRE'), (r'regard: c\.plan === "passe" \? -\.9 : \.9', 'regard: c.plan === "passe" ? .9 : -.9'))
 
 
 def modules():
@@ -24,7 +28,7 @@ def modules():
 def lire_jeu(circuit=None):
     """le code du jeu, sans ses commentaires. Pour un autre circuit, on y change le nom, les lieux et les records : un texte introuvable arrête tout. La page du petit col n'en sait rien"""
     c = json.loads((ICI / circuit / "circuit.json").read_text(encoding="utf-8")) if circuit else {}; js = lambda v: json.dumps(v, ensure_ascii=False)
-    plus = [*(["monde/japon"] if c.get("japon") else ["monde/maisons", "monde/eau"]), "monde/suite", "course/ligne_arrivee", *(["course/a_gauche"] if c.get("japon") else []), "ecrans/visite"] if circuit else []   # les modules des autres circuits
+    plus = [*(["monde/japon"] if c.get("japon") else ["monde/maisons", "monde/eau"]), "monde/suite", "course/ligne_arrivee", *(["monde/japon_vie"] if c.get("japon") else []), "ecrans/visite"] if circuit else []   # les modules des autres circuits
     jeu = "\n".join(leger(f.read_text(encoding="utf-8")) for f in modules() + [ICI / "code" / (n + ".js") for n in plus])
     if not circuit:
         return jeu

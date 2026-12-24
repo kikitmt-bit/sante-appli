@@ -1,10 +1,10 @@
 """Le parcours japonais, les nappes d'un morceau : la route et ses 12 m de chaque côté (des rangs en travers), le pays autour (des triangles de plus en plus grands), le lointain, les deux lacs."""
 import numpy as np
 from scipy.spatial import Delaunay, cKDTree
-import japon_pays as J, japon_semis as S
+import japon_riz as RZ, japon_pays as J, japon_semis as S
 from japon_pays import liss, bruit
 
-jeu = lambda x, y, z: np.stack([x, z - J.ALT0, -y], 1)
+jeu = lambda x, y, z: np.stack([x, z - J.ALT0, -y], -1)
 
 
 def ruban(im):
@@ -16,10 +16,14 @@ def ruban(im):
         if b - a < .5: continue
         u = B.ruban(a, b, 2.); m = len(u); W = {c: J.mur(u, c)[0] for c in (1, -1)}
         def col(c): w = W[c]; o = np.ones(m); return [3.25 * o, 3.9 * o, w, w + .25, w * .5 + 3.2, 6.6 * o, 8. * o]
-        G = [-q for q in col(-1)[::-1]] + [np.full(m, v) for v in (-2.85, -1.4, 0, 1.4, 2.85)] + col(1); o = np.stack(G, 1); n = o.shape[1]; uu = np.repeat(u[:, None], n, 1); q = J.pos(uu.ravel(), o.ravel()); z = J.bande(uu, o).ravel(); A, Bv = im.route(uu.ravel(), o.ravel(), k); V.append(np.c_[q, z]); U.append(np.c_[A, Bv]); O.append(o.ravel()); i = (np.arange(m - 1)[:, None] * n + np.arange(n - 1)).ravel() + n0; I.append(np.concatenate([np.c_[i, i + 1, i + n + 1], np.c_[i, i + n + 1, i + n]])); n0 += m * n
+        G = [-q for q in col(-1)[::-1]] + [np.full(m, v) for v in (-2.85, -1.4, 0, 1.4, 2.85)] + col(1); o = np.stack(G, 1); n = o.shape[1]; uu = np.repeat(u[:, None], n, 1); q = J.pos(uu.ravel(), o.ravel()); z = RZ.creuser(uu, o, J.bande(uu, o)).ravel(); A, Bv = im.route(uu.ravel(), o.ravel(), k); V.append(np.c_[q, z]); U.append(np.c_[A, Bv]); O.append(o.ravel()); i = (np.arange(m - 1)[:, None] * n + np.arange(n - 1)).ravel(); g = ~((np.abs(uu[:-1, :-1].ravel() - J.PN) < 6.8) & (np.minimum(np.abs(o[:-1, :-1]), np.abs(o[:-1, 1:])).ravel() > 3.8) & (np.maximum(np.abs(o[:-1, :-1]), np.abs(o[:-1, 1:])).ravel() < 4.6)); i = i[g] + n0; I.append(np.concatenate([np.c_[i, i + 1, i + n + 1], np.c_[i, i + n + 1, i + n]])); n0 += m * n   # sous le pont, on voit à travers
     u = B.ruban(im.a, im.b, 2.); m = len(u)
     for c in (1, -1):   # de 8 à 12 m, et une petite jupe dessous pour qu'aucun jour ne passe
-        o = np.stack([np.full(m, v * c) for v in (8., 10., 12., 12.7)], 1); uu = np.repeat(u[:, None], 4, 1); q = J.pos(uu.ravel(), o.ravel()); z = J.bande(uu, np.clip(o, -12, 12)).ravel(); z = np.where(np.abs(o.ravel()) > 12.1, J.sol(*q.T) - .5, z); A, Bv, ok = im.pays(*q.T); V.append(np.c_[q, z]); U.append(np.c_[A, Bv]); O.append(np.full(m * 4, 9. * c)); i = (np.arange(m - 1)[:, None] * 4 + np.arange(3)).ravel() + n0; t = np.concatenate([np.c_[i, i + 1, i + 5], np.c_[i, i + 5, i + 4]]); I.append(t if c > 0 else t[:, ::-1]); n0 += 4 * m
+        o = np.stack([np.full(m, v * c) for v in (8., 10., 12., 12.7)], 1); uu = np.repeat(u[:, None], 4, 1); q = J.pos(uu.ravel(), o.ravel()); z = J.bande(uu, np.clip(o, -12, 12)).ravel(); z = RZ.creuser(uu.ravel(), o.ravel(), np.where(np.abs(o.ravel()) > 12.1, J.sol(*q.T) - .5, z)); A, Bv, ok = im.pays(*q.T); V.append(np.c_[q, z]); U.append(np.c_[A, Bv]); O.append(np.full(m * 4, 9. * c)); i = (np.arange(m - 1)[:, None] * 4 + np.arange(3)).ravel() + n0; t = np.concatenate([np.c_[i, i + 1, i + 5], np.c_[i, i + 5, i + 4]]); I.append(t if c > 0 else t[:, ::-1]); n0 += 4 * m
+    for a, b in J.TUNNELS:   # le dessus des tunnels, entre les deux bords
+        a, b = max(a + .5, im.a), min(b - .5, im.b)
+        if b - a < 4: continue
+        u = np.linspace(a, b, int((b - a) / 3) + 2); m = len(u); o = np.stack([np.full(m, v) for v in (-4.76, -2.4, 0., 2.4, 4.76)], 1); uu = np.repeat(u[:, None], 5, 1); q = J.pos(uu.ravel(), o.ravel()); A, Bv, ok = im.pays(*q.T); V.append(np.c_[q, J.couverture(uu, o).ravel()]); U.append(np.c_[A, Bv]); O.append(np.full(m * 5, 9.)); i = (np.arange(m - 1)[:, None] * 5 + np.arange(4)).ravel() + n0; I.append(np.concatenate([np.c_[i, i + 1, i + 6], np.c_[i, i + 6, i + 5]])); n0 += 5 * m
     V, U, O, I = (np.concatenate(v) for v in (V, U, O, I)); return V, U / 2048., O, I
 
 
@@ -31,14 +35,16 @@ def pays(im, u0, u1):
         R = min(b + 420, 8200); gx = np.arange(-R, R, pas); X, Y = np.meshgrid(gx, gx); X = X + .5 * pas * (np.arange(len(gx)) % 2)[:, None]; q = np.stack([X.ravel(), Y.ravel()], 1) + c + g.uniform(-.22, .22, (X.size, 2)) * pas; d = A.query(q)[0]; q, d = q[(d >= a) & (d < b)], d[(d >= a) & (d < b)]; dr, u, o = J.place(*q.T); hors = (dr > 12 + pas * .35) | (u < im.a - 1) | (u > im.b + 1); r.append(q[hors])
         if a >= 45 and a < 900: pass
     u = B.ruban(im.a, im.b, 2.); bords = np.concatenate([J.pos(u, np.full(len(u), 12.)), J.pos(u, np.full(len(u), -12.)), J.pos(u, np.full(len(u), 10.)), J.pos(u, np.full(len(u), -10.))]); e = [J.pos(np.full(9, q), np.linspace(-12, 12, 9)) for q in (im.a, im.b)]; Q = np.concatenate([*r, bords, *e]); T = Delaunay(Q).simplices; m = Q[T].mean(1); d, u_, o = J.place(*m.T); T = T[(d > 11.6) | (u_ < im.a - .2) | (u_ > im.b + .2)]
-    ab = Q[T[:, 1]] - Q[T[:, 0]]; ac = Q[T[:, 2]] - Q[T[:, 0]]; T = np.where((ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0] < 0)[:, None], T[:, ::-1], T); z = J.sol(*Q.T); d, u_, o = J.place(*Q.T); k = (d < 12.2) & (u_ > im.a - .5) & (u_ < im.b + .5); z[k] = J.bande(u_[k], np.clip(o[k], -12, 12)); return np.c_[Q, z], T, A.query(Q)[0]
+    ab = Q[T[:, 1]] - Q[T[:, 0]]; ac = Q[T[:, 2]] - Q[T[:, 0]]; T = np.where((ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0] < 0)[:, None], T[:, ::-1], T); z = J.sol(*Q.T); d, u_, o = J.place(*Q.T); k = (d < 12.2) & (u_ > im.a - .5) & (u_ < im.b + .5); z[k] = J.bande(u_[k], np.clip(o[k], -12, 12)); z = RZ.creuser(u_, o, z); Q = np.c_[Q, z]
+    if u0 < RZ.U1 + 420 and u1 > RZ.U0 - 420: V, t, *_ = RZ.nappe(); T = np.concatenate([T, t + len(Q)]); Q = np.concatenate([Q, V])   # les rizières au bord de la route
+    return Q, T, A.query(Q[:, :2])[0]
 
 
 VERTS = np.array([(82, 128, 62), (140, 182, 68), (46, 92, 62)], float)
 def lointain(V, D):
     """la couleur du pays au loin : des bois clairs et sombres, des prés ; -> couleur (n, 3), la part de bois (n)"""
     x, y, z = V.T; n = bruit(x, y, 260, 51, 4); f = bruit(x, y, 70, 52, 3); d, u, o = J.place(x, y); e = np.where(z - J.sol(x, y) > -9e9, 0, 0); a = 6. + D * .02; gx, gy = (J.sol(x + a, y) - J.sol(x - a, y)) / (2 * a), (J.sol(x, y + a) - J.sol(x, y - a)) / (2 * a); w = np.sqrt(1 + gx ** 2 + gy ** 2); l = (-gx * J.SOLEIL[0] - gy * J.SOLEIL[1] + J.SOLEIL[2]) / w; lum = liss(.12, .74, l)
-    t = np.clip(.5 + 1.6 * n + .8 * f, 0, 1)[:, None]; C = VERTS[2] * (1 - t) + VERTS[0] * t; C = C + (VERTS[1] - C) * liss(.12, .34, f + .4 * n)[:, None] * .8; b1, b2 = J.eau(x, y); rive = np.maximum(b1, b2); pente = np.hypot(gx, gy); pre = liss(.16, .05, pente) * liss(-260, -30, rive) * liss(-.05, .1, bruit(x, y, 130, 53, 3)); pre = np.where(rive > 0, 1, pre); C = C * (1 - pre[:, None]) + np.array([146, 188, 74]) * pre[:, None]; S_ = np.array([.44, .62, .86]); C = C * (S_ + (1.12 - S_) * lum[:, None]); C = C * (1 - (1 - np.array([.62, .72, .86])) * liss(.03, .16, bruit(x, y, 520, 55, 2))[:, None]); return C, 1 - pre   # l'ombre de quelques nuages passe sur les versants
+    t = np.clip(.5 + 1.6 * n + .8 * f, 0, 1)[:, None]; C = VERTS[2] * (1 - t) + VERTS[0] * t; C = C + (VERTS[1] - C) * liss(.12, .34, f + .4 * n)[:, None] * .8; b1, b2 = J.eau(x, y); rive = np.maximum(b1, b2); pente = np.hypot(gx, gy); pre = liss(.16, .05, pente) * liss(-260, -30, rive) * liss(-.05, .1, bruit(x, y, 130, 53, 3)); pre = np.where(rive > 0, 1, pre); C = C * (1 - pre[:, None]) + np.array([146, 188, 74]) * pre[:, None]; S_ = np.array([.44, .62, .86]); C = C * (S_ + (1.12 - S_) * lum[:, None]); C = C * (1 - (1 - np.array([.76, .84, .94])) * liss(.03, .16, bruit(x, y, 520, 55, 2))[:, None]); return C, 1 - pre   # l'ombre de quelques nuages passe sur les versants
 
 
 def projeter(P, C, I):

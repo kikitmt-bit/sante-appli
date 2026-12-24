@@ -39,14 +39,18 @@ MATIERES.jfils = lisere({uniforms: {uDemi: IMAGE.demi}, vertexShader: `${LUMIERE
   fragmentShader: "precision mediump float; varying vec4 vC; void main() { gl_FragColor = vC; }"});
 /* l'eau : chaque point renvoie un rayon vers le ciel ; reflets.webp dit ce qu'il y a de ce côté (l'azimut en largeur, la hauteur de 0 à 45 degrés ; en bas le premier lac, en haut le second) */
 MATIERES.jeau = jmatiere(`uniform float uTemps; varying highp vec4 vR; varying highp vec2 vG; varying highp vec3 vD; varying vec4 vB; varying vec3 vK;
-    void main() { vec3 d = position - cameraPosition; vec4 q = viewMatrix * vec4(position, 1.); float l = length(d), cap = atan(viewMatrix[0][2], viewMatrix[2][2]); vD = vec3(d.x, -d.y, d.z); vB = brumeJ(position, -q.z * .75); vK = vec3(step(30., position.y), 1. / (1. + l * .010), 0.);
+    void main() { vec3 d = position - cameraPosition; vec4 q = viewMatrix * vec4(position, 1.); float l = length(d), cap = atan(viewMatrix[0][2], viewMatrix[2][2]); vD = vec3(d.x, -d.y, d.z); vB = brumeJ(position, -q.z * .75); vK = vec3(step(30., position.y), 1. / (1. + l * .010), smoothstep(4.7, 5.4, position.y) * (1. - step(30., position.y)));
+     
       vec2 e = vec2(position.x * .82 + position.z * .57, (position.z * .82 - position.x * .57) * .5); vG = e / 150. + vec2(uTemps * .002, uTemps * .0016); vR = vec4(e / 34. + vec2(uTemps * .006, uTemps * .004), (mat2(.94, .34, -.34, .94) * e) / 13. + vec2(-uTemps * .011, uTemps * .007)); gl_Position = projectionMatrix * q; }`,
   `uniform sampler2D uReflets, uRides; varying highp vec4 vR; varying highp vec2 vG; varying highp vec3 vD; varying vec4 vB; varying vec3 vK;
-    void main() { vec2 r = (texture2D(uRides, vR.xy).rg + texture2D(uRides, vR.zw).rg - 1.0039) * mix(.45, 1., vK.y) + (texture2D(uRides, vG).rg - .502) * mix(1.6, .5, vK.y); highp vec3 d = normalize(vD); highp float a = atan(-d.z, d.x) * .15915494; float e = asin(clamp(d.y, 0., 1.)) * 1.2732395, p = .028 + .11 * vK.y;
+    void main() { vec2 r = (texture2D(uRides, vR.xy).rg + texture2D(uRides, vR.zw).rg - 1.0039) * mix(.45, 1., vK.y) + (texture2D(uRides, vG).rg - .502) * mix(1.6, .5, vK.y); r *= 1. - .72 * vK.z; highp vec3 d = normalize(vD); highp float a = atan(-d.z, d.x) * .15915494; float e = asin(clamp(d.y, 0., 1.)) * 1.2732395, p = .028 + .11 * vK.y;
       float h = clamp(e * .9 + .06 + abs(r.y) * p * 1.6 + r.y * p, .006, .99); vec3 c = texture2D(uReflets, vec2(a + r.x * .02 * vK.y, (vK.x + h) * .5), -1.).rgb; float f = pow(1. - clamp(d.y, 0., 1.), 3.);
-      c = mix(vec3(.30, .57, .68), mix(c, vec3(.68, .85, .94), .5), .40 + .60 * f); float s = max(dot(normalize(vec2(d.x, d.z)), normalize(vec2(SOLEIL.x, SOLEIL.z))), 0.);
-      c += vec3(1., .97, .88) * smoothstep(.30, .52, r.y + .24 * r.x) * (.20 + .75 * s * s * s) * (.55 + .45 * f); gl_FragColor = vec4(c * vB.a + vB.rgb, 1.); }`, {uReflets: JAPON.reflets, uRides: JAPON.rides, uTemps: JAPON.temps});
+      c = mix(mix(vec3(.30, .57, .68), vec3(.40, .50, .42), vK.z), mix(c, vec3(.68, .85, .94), .5 - .4 * vK.z), .40 + .25 * vK.z + (.60 - .25 * vK.z) * f); float s = max(dot(normalize(vec2(d.x, d.z)), normalize(vec2(SOLEIL.x, SOLEIL.z))), 0.);
+      c += vec3(1., .97, .88) * smoothstep(.30, .52, r.y + .24 * r.x) * (.20 + .75 * s * s * s) * (.55 + .45 * f) * (1. - vK.z); gl_FragColor = vec4(c * vB.a + vB.rgb, 1.); }`, {uReflets: JAPON.reflets, uRides: JAPON.rides, uTemps: JAPON.temps});
 MATIERES.jeau.fragmentShader = MATIERES.jeau.fragmentShader.replace("precision mediump float;", "precision highp float; const vec3 SOLEIL = " + glsl(SOLEIL) + ";");
+/* ce qui bouge (japon_vie.js) : le train, les barrières ; éclairé à chaque image, comme l'atelier éclaire le reste */
+MATIERES.jmobile = jmatiere("attribute vec4 aC, aN; varying highp vec2 vU; varying vec4 vB; varying vec3 vC; void main() { vec4 w = modelMatrix * vec4(position, 1.), q = viewMatrix * w; vec3 n = normalize(mat3(modelMatrix) * aN.xyz); float s = dot(n, SOLEIL), l = smoothstep(-.02, .42, s); vU = uv; vB = brumeJ(w.xyz, -q.z); vC = aC.rgb * 2. * mix(vec3(.46, .56, .74) * (.9 + .1 * n.y), vec3(.9 + .18 * clamp(s, 0., 1.)), l) * vB.a; gl_Position = projectionMatrix * q; }",
+  "uniform sampler2D uBati; varying highp vec2 vU; varying vec4 vB; varying vec3 vC; void main() { gl_FragColor = vec4(texture2D(uBati, vU).rgb * vC + vB.rgb, 1.); }", {uBati: JAPON.bati}); JAPON.mobiles = [];
 Object.assign(IMAGES, {ouvrages: [JAPON.bati, {ani: 4, repete: true}], foret: [JAPON.foret, {repete: true, ani: 2}], reflets: [JAPON.reflets, {repete: true, loin: false}], rides: [JAPON.rides, {repete: true, ani: 4}], mont: [JAPON.mont, {}]});
 IMAGES.grain[1] = {repete: true, ani: 4}; IMAGES.chemins[1] = {ani: 4};
 
@@ -67,7 +71,7 @@ IMAGES.grain[1] = {repete: true, ani: 4}; IMAGES.chemins[1] = {ani: 4};
 /* les bouquets se peignent du plus proche au plus lointain, carreau par carreau : ce qui est caché derrière ne coûte presque rien */
 {
   const lister0 = listerBloc, poser0 = poserMaille;
-  poserMaille = (g, m, o, b) => { if (b && (m === MATIERES.jfeuilles || m === MATIERES.jherbe)) b.trie = true; return poser0(g, m, o, b); };
+  poserMaille = (g, m, o, b) => { if (m === MATIERES.jmobile) { const q = poser0(g, m, o, null); q.userData.num = g.attributes.aV.array[0]; q.visible = false; q.matrixWorldNeedsUpdate = false; JAPON.mobiles.push(q); return q; } if (b && (m === MATIERES.jfeuilles || m === MATIERES.jherbe)) b.trie = true; return poser0(g, m, o, b); };
   listerBloc = (b, x, y, z) => {
     if (!b.trie) return lister0(b, x, y, z); const P = b.boules, o = b.octets, L = b.cles || (b.cles = new Float64Array(P.length / 7)); let n = 0, vus = 0;
     for (let i = 0, c = 0; i < P.length; i += 7, c++) { if (!decouvert(b.vue, c, BLOCS.bout)) continue; const d = Math.hypot(P[i] - x, P[i + 1] - y, P[i + 2] - z); if (d - P[i + 3] > P[i + 6] + 2.1 || !dansLeChamp(P[i], P[i + 1], P[i + 2], P[i + 3] + 2.1 + .075 * d)) continue; L[n++] = Math.floor(Math.max(0, d - P[i + 3] * .5) * 8) * 65536 + c; }
