@@ -5,7 +5,9 @@ carte graphique par bout de 50 m, plusieurs versions l'une après l'autre.
     nom=dossier?adversaires=2    deux adversaires allégés à la place du deuxième cycliste (?adversaires=2&fantome=1 : en plus d'un cycliste complet ; &glisse=1 : le tableau de course change d'ordre toutes les 2 s)
     nom=dossier?sans_ecran=1     l'écran de course caché, pour savoir ce qu'il coûte
     --calme                      sans questions à la carte graphique toutes les 2 s : pour compter les vrais trous (« trous » : à quelle seconde, combien de trames)
-    --sec 40                     seulement le début du tour (~500 m) : assez pour comparer ce que coûte un effet
+    --sec 40                     seulement le début du tour (~500 m) : assez pour comparer ce que coûte un effet ; 560 au plus
+    --de 1450                    partir de ce mètre du tour, pour ne mesurer qu'une partie d'un long circuit
+    nom=dossier?tous=0           la voie verte : ses décors lus et oubliés en roulant, comme en vrai
 Toujours deux cyclistes à l'écran (Kiki, 22/12 : c'est souvent le cas en vrai, le décor se règle avec eux) ; --seul : un seul, pour comparer.
 Jamais toucher l'écran pour le plein écran (22/12 : le toucher ouvrait le vestiaire, dont l'image 3D tournait pendant toute la mesure : essai à jeter) ;
 SEUL refuse de mesurer si autre chose que la course est affiché.
@@ -37,7 +39,7 @@ TOUR = """(async () => { const v = %s, F = [], d0 = dessiner, r0 = window.reques
   dessiner = function () { vu = true; return d0.apply(this, arguments); };
   const neuf = typeof uneImage === "function", u0 = neuf && uneImage; if (neuf) uneImage = t => { const a = performance.now(); u0(t); F.push([S.s, a, performance.now() - a]); }; else
   window.requestAnimationFrame = f => r0(t => { vu = false; const a = performance.now(); f(t); if (vu) F.push([S.s, a, performance.now() - a]); });
-  __diag.course(0, LONG * 2, v); await new Promise(r => setTimeout(r, 4000)); const s0 = S.s; F.length = 0;
+  __diag.course(%s, LONG * 2, v); await new Promise(r => setTimeout(r, 4000)); const s0 = S.s; F.length = 0;
   await new Promise(r => setTimeout(r, %s)); dessiner = d0; if (neuf) uneImage = u0; else window.requestAnimationFrame = r0; DIAG.course.v = 0;
   return {L: LONG, s0, F: F.map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, Math.round(q[2] * 10) / 10]), blocs: !!window.__blocs, ordres: window.__blocs ? __blocs.multi : null, lisse: !!window.__lisse,
     ecran: [innerWidth, innerHeight, renderer.domElement.width, renderer.domElement.height], erreurs: window.__erreurs || []}; })()"""
@@ -175,7 +177,9 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     if "--libre" not in sys.argv:
         raise SystemExit("Demande d'abord à Kiki si le vélo est libre, puis relance avec --libre.")
-    court = int(sys.argv[sys.argv.index("--sec") + 1]) if "--sec" in sys.argv else 0; pages = lire_pages(sys.argv[1:])
+    court = int(sys.argv[sys.argv.index("--sec") + 1]) if "--sec" in sys.argv else 0; pages = lire_pages(sys.argv[1:]); de = int(sys.argv[sys.argv.index("--de") + 1]) if "--de" in sys.argv else 0
+    if court > 560:
+        raise SystemExit("pas plus de 560 s d'un coup (la page ne répond plus après 10 min) : mesurer le tour en deux fois, avec --de")
     cdp.adb("connect", cdp.VELO)
     if "mali" not in sh("ls /proc/mali/utilization"):
         raise SystemExit("l'écran du vélo ne répond pas (adb connect 192.168.0.42:5555)")
@@ -184,7 +188,7 @@ def main():
         for nom in pages:
             charge = ouvrir(nom); sec = court or round((Path(__file__).resolve().parents[2] / "niveau/route.bin").stat().st_size / 40 / VITESSE) + 1
             with concurrent.futures.ThreadPoolExecutor(3) as ex:
-                page = ex.submit(evaluer, TOUR % (VITESSE, sec * 1000), sec + 40); time.sleep(5)
+                page = ex.submit(evaluer, TOUR % (VITESSE, de, sec * 1000), sec + 40); time.sleep(5)
                 vu = ex.submit(ecran.releve, sec - 4)
                 sondes = []
                 while time.time() and not vu.done():   # une question courte toutes les 2 s (adb coupe à 30 s)

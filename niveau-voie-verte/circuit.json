@@ -1,0 +1,247 @@
+{
+ "id": "voie-verte",
+ "nom": "La voie verte",
+ "m": 7389,
+ "d": 14,
+ "elan": 0.5,
+ "arrivee": 7389,
+ "demi": 2.05,
+ "cle": "velo_voie-verte_7467m_18udy85",
+ "altitude": 245,
+ "note": "Un essai : 7,4 km, du club de l'aviron au portail de Saint-Yorre, dans un seul sens, l'après-midi seulement. Le tracé vient de la carte © les contributeurs d'OpenStreetMap.",
+ "lieux": [
+  [
+   0,
+   "Le club de l'aviron"
+  ],
+  [
+   69,
+   "La terrasse"
+  ],
+  [
+   104,
+   "Le talus"
+  ],
+  [
+   205,
+   "Le bois de la rive"
+  ],
+  [
+   301,
+   "Les prés"
+  ],
+  [
+   430,
+   "La grande haie"
+  ],
+  [
+   656,
+   "Le petit sentier"
+  ],
+  [
+   880,
+   "Le bois de la presqu'île"
+  ],
+  [
+   1110,
+   "Le grand virage"
+  ],
+  [
+   1205,
+   "La grande prairie"
+  ],
+  [
+   1440,
+   "La ligne droite"
+  ],
+  [
+   1625,
+   "Le bord de l'Allier"
+  ],
+  [
+   1870,
+   "Le jardin"
+  ],
+  [
+   2060,
+   "Le petit parc"
+  ],
+  [
+   2190,
+   "La petite route"
+  ],
+  [
+   2385,
+   "Les grands sapins"
+  ],
+  [
+   2655,
+   "Le grand pré"
+  ],
+  [
+   2990,
+   "Le coteau"
+  ],
+  [
+   3145,
+   "Le bois du coteau"
+  ],
+  [
+   3225,
+   "Le viaduc d'Abrest"
+  ],
+  [
+   3335,
+   "Le vieux talus"
+  ],
+  [
+   3561,
+   "La passerelle"
+  ],
+  [
+   3625,
+   "Le bois d'Abrest"
+  ],
+  [
+   4141,
+   "L'ail des ours"
+  ],
+  [
+   4395,
+   "Le grand platane"
+  ],
+  [
+   4500,
+   "La passerelle de bois"
+  ],
+  [
+   4536,
+   "Le bois frais"
+  ],
+  [
+   4891,
+   "Au bord de l'eau"
+  ],
+  [
+   5182,
+   "Les fougères"
+  ],
+  [
+   5634,
+   "Les genêts"
+  ],
+  [
+   5748,
+   "Le belvédère"
+  ],
+  [
+   5815,
+   "Le bois du saule"
+  ],
+  [
+   6255,
+   "La placette"
+  ],
+  [
+   6330,
+   "L'avenue des Sources"
+  ],
+  [
+   6393,
+   "La petite côte"
+  ],
+  [
+   6598,
+   "Le pré aux deux maisons"
+  ],
+  [
+   6688,
+   "Les grands troncs"
+  ],
+  [
+   6785,
+   "Le parc"
+  ],
+  [
+   7051,
+   "L'allée de platanes"
+  ],
+  [
+   7375,
+   "Le portail"
+  ],
+  [
+   7451,
+   "Le club de l'aviron"
+  ]
+ ],
+ "x0": -720,
+ "z0": -110,
+ "n": 1153,
+ "morceaux": {
+  "suite": [
+   [
+    0,
+    0
+   ],
+   [
+    1674,
+    1
+   ],
+   [
+    2864,
+    2
+   ],
+   [
+    4004,
+    3
+   ],
+   [
+    5084,
+    4
+   ],
+   [
+    5974,
+    5
+   ],
+   [
+    6854,
+    6
+   ],
+   [
+    7451,
+    0
+   ]
+  ],
+  "fenetres": [
+   [
+    -720,
+    -110
+   ],
+   [
+    -333,
+    817
+   ],
+   [
+    306,
+    1654
+   ],
+   [
+    1026,
+    2473
+   ],
+   [
+    1440,
+    3328
+   ],
+   [
+    1494,
+    4129
+   ],
+   [
+    1377,
+    4975
+   ]
+  ]
+ }
+}
