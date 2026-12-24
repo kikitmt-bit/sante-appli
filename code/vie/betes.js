@@ -65,7 +65,7 @@ class Troupe {
     liste.slice(0, this.n).forEach((b, i) => {
       b.os(this.os, i * E.n * 12); const h = b.fin || 0, d = b.vise2, j = b.fin = Math.max(i < VIE_MAX[0] ? 0 : i < VIE_MAX[1] ? 1 : 2, d > VIE_FINESSES.loin * (h === 2 ? .92 : 1) ? 2 : d > VIE_FINESSES.milieu * (h ? .9 : 1) ? 1 : 0), f = this.formes[j], k = f.g.instanceCount++; f.pres = Math.min(f.pres, b.loin - (E.rayon || 0) * b.taille); f.qui.setXY(k, i, b.robe * P); f.bain.setXYZ(k, b.bain.x, b.bain.y, b.bain.z);
     });
-    for (const f of this.formes) { const vu = f.g.instanceCount > 0; f.L.forEach((o, i) => o.visible = vu && (i === 0 || f.pres < 92)); if (vu) f.qui.needsUpdate = f.bain.needsUpdate = true; } this.g.visible = liste.length > 0; if (liste.length) this.image.needsUpdate = true;
+    for (const f of this.formes) { const vu = f.g.instanceCount > 0; f.L.forEach((o, i) => o.visible = vu && (i === 0 || f.pres < (E.nom === "papillon" ? 0 : 92))); if (vu) f.qui.needsUpdate = f.bain.needsUpdate = true; } this.g.visible = liste.length > 0; if (liste.length) this.image.needsUpdate = true;
   }
   jeter() { scene.remove(this.g); this.image.dispose(); for (const f of this.formes) f.g.dispose(); for (const m of this.matieres) m.dispose(); }
 }
