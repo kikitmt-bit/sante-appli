@@ -4,7 +4,7 @@
      lireEspece(nom)               le fichier, une fois
      new Troupe(E, n)              n bêtes au plus de cette espèce : .poser(liste) à chaque image, .jeter()
      nouvelleBete(E, {…})          {x, y, z, cap, robe, taille}, ses gestes : .aller("brouter", 2) */
-const VIE_FINESSES = {pres: 0, milieu: 16, loin: 44}, ESPECES = new Map();
+const VIE_FINESSES = {pres: 0, milieu: 9.5, loin: 32}, VIE_MAX = [1, 3], ESPECES = new Map();
 const lireEspece = nom => { if (!ESPECES.has(nom)) ESPECES.set(nom, (async () => {
   const E = await deballer(await lireFichier(`vie-${nom}.gz`, () => {}, DOSSIER_COUREUR)), n = E.os.length, noms = E.os.map(o => o[0]); E.nom = nom; E.n = n; E.rang = Object.fromEntries(noms.map((o, i) => [o, i]));
   E.parents = E.os.map(o => o[1] ? E.rang[o[1]] : -1); E.pivots = Float32Array.from(E.os.flatMap(o => o[2])); E.postures = Object.fromEntries(Object.entries(E.postures).map(([k, a]) => [k, Float32Array.from(a, v => v / 4096)]));
@@ -12,6 +12,7 @@ const lireEspece = nom => { if (!ESPECES.has(nom)) ESPECES.set(nom, (async () =>
   for (const a of Object.values(E.allures)) a.q = Float32Array.from(deplierNombres(a.q, n * 3 + 3), v => v / 4096);
   return E; })().catch(e => { ESPECES.delete(nom); throw e; })); return ESPECES.get(nom); };
 
+// VIE_MAX : dans une troupe, une seule bête au plus en finesse de près, et trois en tout qui ne sont pas « loin » : un troupeau ne doit pas coûter plus qu'un cycliste
 const PIECES_VIE = 48;   // les couleurs d'une espèce : ses pièces, fois ses robes
 const OS_VIE = `attribute vec4 aP, aN, aOs; attribute vec2 iQui; uniform highp sampler2D uOs; uniform highp vec3 uGrille;
   mat4 lireOs(float o) { float x = (o * 3. + .5) * uGrille.x, y = (iQui.x + .5) * uGrille.y; return mat4(texture2D(uOs, vec2(x, y)), texture2D(uOs, vec2(x + uGrille.x, y)), texture2D(uOs, vec2(x + 2. * uGrille.x, y)), vec4(0., 0., 0., 1.)); }
@@ -57,9 +58,10 @@ class Troupe {
   }
   /* les bêtes à dessiner : leurs os, leur finesse ; celles qui ne sont pas dans la liste ne coûtent rien */
   poser(liste) {
-    const E = this.E, P = E.pieces.length; for (const f of this.formes) f.g.instanceCount = 0;
+    const E = this.E, P = E.pieces.length; for (const f of this.formes) f.g.instanceCount = 0; for (const b of liste) { b.vise2 = b.loin / (b.taille * (E.vue || 1)); }
+    if (liste.length > 1) liste.sort((a, b) => a.vise2 - b.vise2);
     liste.slice(0, this.n).forEach((b, i) => {
-      b.os(this.os, i * E.n * 12); const d = b.loin / (b.taille * (E.vue || 1)), f = this.formes[d > VIE_FINESSES.loin ? 2 : d > VIE_FINESSES.milieu ? 1 : 0], k = f.g.instanceCount++; f.qui.setXY(k, i, b.robe * P); f.bain.setXYZ(k, b.bain.x, b.bain.y, b.bain.z);
+      b.os(this.os, i * E.n * 12); const h = b.fin || 0, d = b.vise2, j = b.fin = Math.max(i < VIE_MAX[0] ? 0 : i < VIE_MAX[1] ? 1 : 2, d > VIE_FINESSES.loin * (h === 2 ? .92 : 1) ? 2 : d > VIE_FINESSES.milieu * (h ? .9 : 1) ? 1 : 0), f = this.formes[j], k = f.g.instanceCount++; f.qui.setXY(k, i, b.robe * P); f.bain.setXYZ(k, b.bain.x, b.bain.y, b.bain.z);
     });
     for (const f of this.formes) { const vu = f.g.instanceCount > 0; for (const o of f.L) o.visible = vu; if (vu) f.qui.needsUpdate = f.bain.needsUpdate = true; } this.g.visible = liste.length > 0; if (liste.length) this.image.needsUpdate = true;
   }

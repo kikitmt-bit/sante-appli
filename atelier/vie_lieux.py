@@ -124,21 +124,26 @@ def voir(circuit, D, C):
     return r
 
 
-def choisir(C, V, D, espace, combien):
+CLASSES = {"pres": [(.34, lambda c: c[:, 5] < 9), (.36, lambda c: (c[:, 5] >= 9) & (c[:, 5] < 30)), (.30, lambda c: (c[:, 5] >= 30) & (c[:, 3] > 4))],   # le bord de la route, le pré, plus loin
+           "eau": [(.4, lambda c: c[:, 3] < 2.6), (.6, lambda c: c[:, 3] >= 2.6)], "perchoirs": [(.75, lambda c: c[:, 3] < .14), (.25, lambda c: c[:, 3] >= .14)]}   # la rive, l'eau ; une barrière, un mur
+
+
+def choisir(genre, C, V, D, espace, combien):
     """garde des endroits bien répartis : près de la route, serrés ; loin, espacés"""
-    R = D["R"]; ok = V.sum(1) >= 2; C, V = C[ok], V[ok]; rng = np.random.default_rng(3); o = np.argsort(rng.random(len(C)) - .35 * np.minimum(C[:, 3], 8) / 8); pris = []; X = np.zeros((0, 2))
-    for i in o:
-        e = espace * (1 + C[i, 5] / 45)
-        if len(X) and (np.hypot(*(X - C[i, [0, 2]]).T) < e).any(): continue
-        pris.append(i); X = np.r_[X, [C[i, [0, 2]]]]
-        if len(pris) >= combien: break
+    R = D["R"]; ok = V.sum(1) >= 2; C, V = C[ok], V[ok]; rng = np.random.default_rng(3); pris = []; X = np.zeros((0, 2))
+    for part, classe in CLASSES.get(genre, [(1, lambda c: np.ones(len(c), bool))]):
+        n = 0; L = np.nonzero(classe(C))[0]
+        for i in rng.permutation(L):
+            if len(X) and (np.hypot(*(X - C[i, [0, 2]]).T) < espace * (1 + C[i, 5] / 45)).any(): continue
+            pris.append(i); X = np.r_[X, [C[i, [0, 2]]]]; n += 1
+            if n >= combien * part: break
     C, V = C[pris], V[pris]; d = np.hypot(C[:, 0, None] - R["x"], C[:, 2, None] - R["z"]); m = d.argmin(1); a, h = d.min(1), R["h"][m]; cote = np.sign((C[:, 0] - R["x"][m]) * np.cos(h) + (C[:, 2] - R["z"][m]) * np.sin(h)); o = np.argsort(m); return C[o], V[o], (a * cote)[o], m[o]
 
 
 def main(circuit):
     t = time.time(); D = lire(circuit); C = candidats(D); print(circuit, {k: len(c) for k, c in C.items()}, f"{time.time() - t:.0f} s", flush=True); V = voir(circuit, D, C); print(f"  vu : {time.time() - t:.0f} s", flush=True); Q = emballage.Paquet(); S = {}; k_ = D["n"] / 2300
     for k, espace, n in (("pres", 5, 420), ("eau", 5, 260), ("perchoirs", 1.4, 260), ("troncs", 1.5, 200)):
-        c, v, a, m = choisir(C[k], V[k], D, espace, int(n * k_)); dm = lambda x: Q.tableau(np.round(np.asarray(x), 1).astype("f4")); S[k] = dict(n=len(c), x=dm(c[:, 0]), y=Q.tableau(np.round(c[:, 1], 2).astype("f4")), z=dm(c[:, 2]), l=Q.tableau(np.clip(np.round(c[:, 3] * (100 if k in ("perchoirs", "troncs") else 10)), 0, 255).astype("u1")), o=Q.tableau(np.round(c[:, 4] * 15).astype("u1")), d=dm(a), m=Q.tableau(m.astype("u2")), v=Q.tableau(np.packbits(v, axis=1, bitorder="little").ravel())); print(f"  {k:10} {len(c)}")
+        c, v, a, m = choisir(k, C[k], V[k], D, espace, int(n * k_)); dm = lambda x: Q.tableau(np.round(np.asarray(x), 1).astype("f4")); S[k] = dict(n=len(c), x=dm(c[:, 0]), y=Q.tableau(np.round(c[:, 1], 2).astype("f4")), z=dm(c[:, 2]), l=Q.tableau(np.clip(np.round(c[:, 3] * (100 if k in ("perchoirs", "troncs") else 10)), 0, 255).astype("u1")), o=Q.tableau(np.round(c[:, 4] * 15).astype("u1")), d=dm(a), m=Q.tableau(m.astype("u2")), v=Q.tableau(np.packbits(v, axis=1, bitorder="little").ravel())); print(f"  {k:10} {len(c)}")
     L = D["libre"]; h, w = L.shape; L = L[:h // 2 * 2, :w // 2 * 2]; L = L[::2, ::2] & L[1::2, ::2] & L[::2, 1::2] & L[1::2, 1::2]; libre = dict(x0=int(D["x0"]), z0=int(D["z0"]), pas=2, w=L.shape[1], h=L.shape[0], bits=Q.tableau(np.packbits(L.ravel(), bitorder="little")))
     o = Q.ecrire(ICI / "coureur" / f"vie-lieux-{circuit}.gz", lieux=S, libre=libre, bout=BOUT, long=D["n"]); np.savez_compressed(ICI / "dist" / f"vie-{circuit}.npz", libre=L, x0=D["x0"], z0=D["z0"], G=D["G"], obs=D["obs"], mare=D["eau"] >= 0, X=D["R"]["x"], Z=D["R"]["z"], **{k: C_[:, [0, 2]] for k, C_ in C.items()}, **{k + "_vu": v.sum(1) for k, v in V.items()}); print(f"  {o // 1024} Ko, {time.time() - t:.0f} s")
 
