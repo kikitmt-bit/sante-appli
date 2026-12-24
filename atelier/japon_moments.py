@@ -119,14 +119,23 @@ def bouche(b, u, s):
     y = np.array([-11.7, -5.4, 5.4, 11.7]); z = haut(y); b.grille(np.stack([np.c_[y * 0 + e, y, z + h] for e, h in ((a - .5, .26), (a + .22, .26), (a + .22, -.02), (a, -.06))]), "bloc", y + 20, np.array([.4, .75, .4, .35]), T * 1.08, False)
     R1, R0 = _arche(17, 4.78, 2.0, 3.88), A; f = lambda Q, e: np.c_[Q[:, 0] * 0 + e, -Q[:, 0], Q[:, 1]]; l = np.r_[0, np.cumsum(np.hypot(*np.diff(R1, axis=0).T))]; b.grille(np.stack([f(R0, a - .5), f(R0, a + .16), f(R1, a + .16), f(R1, a)]), "bloc", l, np.array([.02, .36, .42, .76]), T * 1.10, False); b.boite(a, a + .30, -.36, .36, 5.2, 6.35, "beton", T * 1.12)
 
+haut_ancien = lambda y: 6.75 - np.maximum(0, np.abs(y) - 5.1) * .82   # le dessus du mur, puis ses ailes qui descendent dans le talus
+def ancienne_bouche(b, u, s):
+    """la tête du vieux tunnel : un mur en pierres du pays, une arche en pierre taillée et sa clef, un couronnement, deux contreforts"""
+    ici(b, u, 0, 0, 0 if s > 0 else np.pi); A = _arche(17, 4.2, 2.0, 3.3); T = v3(.94, .93, .88); Y, Z = A[1:-1].T; a = .15; haut = haut_ancien
+    paroi(b, -Y + 20, np.c_[Y * 0 + a, -Y, Z], np.c_[Y * 0 + a, -Y, haut(Y)], "pierre", T)
+    for k in (1, -1):
+        y = np.linspace(4.2, 11.8, 13) * k; paroi(b, y + 20, np.c_[y * 0 + a, y, y * 0 - 3.2], np.c_[y * 0 + a, y, haut(y)], "pierre", T, k < 0)
+        y0, y1 = sorted((k * 5.15, k * 6.05)); [b.boite(a - .2, a + .34 + .07 * (i % 2), y0 - .07 * (i % 2), y1 + .07 * (i % 2), q, q + .74, "beton", T * (.98 + .10 * (i % 2)), "gdah") for i, q in enumerate(np.arange(-1.6, haut(5.6) - .5, .74))]; b.boite(a - .25, a + .52, y0 - .12, y1 + .12, haut(5.6) + .02, haut(5.6) + .44, "beton", T * 1.14)   # des pierres d'angle, une longue, une courte
+    y = np.array([-11.9, -5.1, 5.1, 11.9]); z = haut(y); b.grille(np.stack([np.c_[y * 0 + e, y, z + h] for e, h in ((a - .5, .30), (a + .24, .30), (a + .24, 0.), (a, -.05))]), "bloc", y + 20, np.array([.4, .75, .4, .35]), T * 1.08, False)
+    R1, R0 = _arche(17, 4.86, 2.0, 3.97), A; f = lambda Q, e: np.c_[Q[:, 0] * 0 + e, -Q[:, 0], Q[:, 1]]; l = np.r_[0, np.cumsum(np.hypot(*np.diff(R1, axis=0).T))] * .8; b.grille(np.stack([f(R0, a - .5), f(R0, a + .14), f(R1, a + .14), f(R1, a)]), "bloc", l, np.array([.02, .36, .42, .76]), T * 1.10, False); b.boite(a, a + .26, -.34, .34, 5.22, 6.32, "bloc", T * 1.14)
+
 def vieux_tunnel():
     """48 m taillés dans la roche : des parois brutes, un trou de lumière au bout"""
-    b = Bati(); u = np.unique(np.r_[np.arange(VT[0], VT[1], 2.4), VT[1]]); A = _arche(11, 4.25, 2.0, 3.3); n, m = len(A), len(u); g = np.random.default_rng(4); d = g.normal(0, 1, (n, m)); d[:, [0, -1]] *= .3; d[0] = d[-1] = 0; Q = A - [0, 1.8]; Q /= np.linalg.norm(Q, axis=1, keepdims=True); A2 = A[:, None] + Q[:, None] * (np.abs(d) * .30)[..., None]; b.propre = True
+    b = Bati(); u = np.unique(np.r_[np.arange(VT[0], VT[1], 2.4), VT[1]]); A = _arche(11, 4.25, 2.0, 3.3); n, m = len(A), len(u); g = np.random.default_rng(4); d = g.normal(0, 1, (n, m)); d[:, [0, -1]] *= .3; d[0] = d[-1] = 0; Q = A - [0, 1.8]; Q /= np.linalg.norm(Q, axis=1, keepdims=True); A2 = A[:, None] - Q[:, None] * (np.abs(d) * .17)[..., None]; b.propre = True
     t = lueur(u)[None] * (.86 + .26 * g.random((n, m)))[..., None] * v3(.98, .94, .86) * 1.1; b.grille(np.stack([au_bord(u, A2[i, :, 0], J.alt(u) + A2[i, :, 1]) for i in range(n)]), "beton", u, np.tile([.05, 1.4], 7)[:n], t, False, dedans=True); b.propre = False
-    for q, s in ((VT[0], -1), (VT[1], 1)):   # la roche autour des bouches : des anneaux de plus en plus larges, bosselés
-        ici(b, q, 0, 0, 0 if s > 0 else np.pi); k = 15; r = np.array([0, .7, 1.7, 3.2, 5.2, 7.6]); B0 = _arche(k, 4.2, 2.0, 3.3)[1:-1] if False else np.r_[[(4.2, -1.)], _arche(k - 2, 4.2, 2.0, 3.3)[1:-1], [(-4.2, -1.)]]; D = B0 - [0, 1.2]; D /= np.linalg.norm(D, axis=1, keepdims=True); D[[0, -1]] = [[1, 0], [-1, 0]]; a = np.array([-.4, .7, 1.0, .5, -1.2, -3.8])[:, None] + g.normal(0, .42, (6, k)); a[0] = -.4
-        P = B0[None] + D[None] * r[:, None, None] * (1 + g.normal(0, .07, (6, k)))[..., None] * [1.0, .82]; P[:, [0, -1], 1] = -1.; C = teinte(166, 156, 140) * (1 + g.normal(0, .07, (6, k)))[..., None]; w = liss(3., 8., P[..., 1] + g.normal(0, .8, (6, k)))[..., None] * .62; C = C * (1 - w) + teinte(122, 154, 72) * w; b.grille(np.stack([a, -P[..., 0], P[..., 1]], 2), "beton", np.arange(k) * 1.1, np.tile([.1, 1.4], 3), C, False)
-    for i in range(34): s = 1 if i % 2 else -1; q = (VT[1] + g.uniform(1, 9)) if i % 4 < 2 else (VT[0] - g.uniform(1, 9)); o = s * g.uniform(4.9, 9); x, y = J.pos(q, o); rocher(b, x, y, float(J.bande(q, o)) - .1, g.uniform(.3, 1.0), i + 50, .6)
+    for q, s in ((VT[0], -1), (VT[1], 1)): ancienne_bouche(b, q, s)
+    for i in range(34): s = 1 if i % 2 else -1; q = (VT[1] + g.uniform(1, 9)) if i % 4 < 2 else (VT[0] - g.uniform(1, 9)); o = s * g.uniform(5.2, 9); x, y = J.pos(q, o); rocher(b, x, y, float(J.bande(q, o)) - .1, g.uniform(.25, .75), i + 50, .6)
     b.rep(); return b
 def tunnel_train():
     b = Bati(); i = VBOUT; b.rep(*VOIE[i], HV, float(np.arctan2(*VOIE_T[i][::-1])) + np.pi); T = v3(.96, .96, .92); A = _arche(13, 2.2, 3.0, 1.9); Y, Z = A[1:-1].T; haut = lambda y: 7.2 - np.maximum(0, np.abs(y) - 3.2) * .9; paroi(b, -Y + 20, np.c_[Y * 0, -Y, Z], np.c_[Y * 0, -Y, haut(Y)], "bloc", T)
@@ -300,5 +309,5 @@ def verdure(M_):
             for k in range(5): d > .6 and poser(u + (k - 2) * .8, o + (i - 1.5) * .9 * np.sign(o), .26, .26 + .1 * (i % 2), None)
         if d > .6: [poser(u + (k - 2.5) * .8, o + 2.6 * np.sign(o), .24, 1.75, (("jaune", "jaune"))) for k in range(6)]
     for q, s in ((VT[0], -1), (VT[1], 1)):   # le lierre et les fougères qui pendent des bouches
-        for i in range(26): t = g.uniform(.15, np.pi - .15); r = g.uniform(1.4, 4.2); x, y = J.pos(q + s * g.uniform(.6, 1.3), (4.2 + r) * np.cos(t)); V.append((float(x), float(y), float(J.alt(q)) + 2 + (3.3 + r * .9) * np.sin(t) - .4, g.uniform(.5, 1.0), g.uniform(.45, .8), None))
+        for i in range(64): o = g.uniform(-10.5, 10.5); bas = g.uniform(-.25, .45) if i < 42 else g.uniform(.5, 1.9) * (np.abs(o) > 4.9); x, y = J.pos(q + s * g.uniform(.2, .55), o); V.append((float(x), float(y), float(J.alt(q)) + float(haut_ancien(o)) - bas - .1, g.uniform(.42, .85), g.uniform(.4, .75), None))
     return V

@@ -15,6 +15,10 @@ def normale(x, y, e=2.5):
     dx, dy = (J.sol(x + e, y) - J.sol(x - e, y)) / (2 * e), (J.sol(x, y + e) - J.sol(x, y - e)) / (2 * e); n = np.sqrt(1 + dx * dx + dy * dy); return -dx / n, -dy / n, 1 / n
 
 
+def fleuri(x, y, u):
+    """les fleurs des champs : à partir de quelle valeur du semis (blanches quand il monte, roses quand il descend) ; de vraies prairies fleuries à quelques endroits, ailleurs presque rien -> le semis, le seuil"""
+    return bruit(x, y, 6, 71, 2) + .55 * bruit(x, y, 27, 77, 2), np.interp(u, [0, 90, 110, 235, 262, 1090, 1120, 1395, 1430, 1672, 1700, 1905, 1925, 2960, 2985, 3070, 3090, 4420, 4450, 4800, 4830, 5228], [.42, .42, .22, .22, .42, .42, .20, .20, .42, .42, .06, .06, .42, .42, .13, .13, .42, .42, .17, .17, .40, .40])
+
 class Sol:
     """places : les cours des maisons [(x, y, rayon)] ; sols : des fonctions (x, y, d, u, o) -> (couleur, force) posées par les lieux (japon_lieux.py)"""
     def __init__(s, cours=(), sols=()): s.cours, s.sols = [c for c in cours], list(sols)
@@ -26,6 +30,7 @@ class Sol:
         # les prés de près : des touffes plus sombres, des nappes d'herbes mûres ; sur une pente raide, de petites marches qui suivent la colline
         p = (1 - foret) * liss(5, 9, d); w = bruit(x, y, 2.3, 24, 2); C = C * (1 - .20 * liss(.04, .20, w) * p + .09 * liss(-.06, -.22, w) * p)[:, None]; f = (.55 * liss(.10, .30, bruit(x, y, 19, 25, 3)) * p)[:, None]; C = C * (1 - f) + v3(192, 200, 92) * (1 + .22 * n3)[:, None] * f
         nx, ny, nz = normale(x, y); q = liss(.93, .84, nz) * p; h_ = np.mod(J.sol(x, y) / 1.5 + n2 * .9 + n1 * .8, 1); C = C * (1 - (.26 * liss(.30, .06, h_) - .10 * liss(.45, .75, h_)) * q)[:, None]
+        w, q = fleuri(x, y, u); q = np.where(q < .3, q, 9); e = p * liss(95, 60, d); C = C + (v3(222, 226, 176) - C) * (.34 * liss(q - .02, q + .10, w) * e)[:, None]; C = C + (v3(224, 170, 176) - C) * (.34 * liss(q + .01, q + .13, -w) * e)[:, None]   # une prairie en fleurs, vue de loin
         # le bas-côté : terre et gravier contre le goudron, mousse, puis l'herbe
         a = np.abs(o); m = (1 - liss(3.7, 4.7, a + n2 * 1.6))[:, None]; t = TERRE * (1 + .3 * n3 + .2 * n2)[:, None]; mo = liss(-.22, .06, bruit(x, y, 3.2, 31, 2))[:, None]; t = t * (1 - mo) + MOUSSE * (1 + .3 * n3)[:, None] * mo; C = C * (1 - m) + t * m; vert = vert * (1 - .75 * m[:, 0])
         f = (liss(1430, 1440, u) * liss(1662, 1652, u) * liss(4.0, 5.2, d) * liss(34, 24, d) * np.clip(.55 + 1.2 * n2, .1, .95))[:, None]; C = C * (1 - f) + v3(158, 142, 82) * (1 + .4 * n3)[:, None] * f; vert = vert * (1 - .6 * f[:, 0])   # le sol des bambous : des feuilles sèches

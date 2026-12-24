@@ -7,6 +7,12 @@ from japon_pays import liss, bruit
 jeu = lambda x, y, z: np.stack([x, z - J.ALT0, -y], -1)
 
 
+def rangs(a, b):
+    """les mètres de la nappe le long de la route ; à la bouche d'un tunnel, la marche du talus se fait juste derrière le mur, jamais devant"""
+    import japon_bati as B
+    t = np.array([q for v in J.TUNNELS for q in (v[0], v[0] + .05, v[1] - .05, v[1])]); return np.unique(np.r_[B.ruban(a, b, 2.), t[(t > a) & (t < b)]])
+
+
 def ruban(im):
     """la route : -> sommets (x, y, z), leur place dans l'image, l'écart à l'axe, les triangles. Deux dessins : jusqu'à 8 m les bandes déroulées, au-delà le pays vu d'en haut"""
     import japon_bati as B
@@ -14,10 +20,10 @@ def ruban(im):
     for k in range(im.bandes):
         a, b = im.a + k * im.par, min(im.a + (k + 1) * im.par, im.b)
         if b - a < .5: continue
-        u = B.ruban(a, b, 2.); m = len(u); W = {c: J.mur(u, c)[0] for c in (1, -1)}
+        u = rangs(a, b); m = len(u); W = {c: J.mur(u, c)[0] for c in (1, -1)}
         def col(c): w = W[c]; o = np.ones(m); return [3.25 * o, 3.9 * o, w, w + .25, w * .5 + 3.2, 6.6 * o, 8. * o]
         G = [-q for q in col(-1)[::-1]] + [np.full(m, v) for v in (-2.85, -1.4, 0, 1.4, 2.85)] + col(1); o = np.stack(G, 1); n = o.shape[1]; uu = np.repeat(u[:, None], n, 1); q = J.pos(uu.ravel(), o.ravel()); z = RZ.creuser(uu, o, J.bande(uu, o)).ravel(); A, Bv = im.route(uu.ravel(), o.ravel(), k); V.append(np.c_[q, z]); U.append(np.c_[A, Bv]); O.append(o.ravel()); i = (np.arange(m - 1)[:, None] * n + np.arange(n - 1)).ravel(); g = ~((np.abs(uu[:-1, :-1].ravel() - J.PN) < 6.8) & (np.minimum(np.abs(o[:-1, :-1]), np.abs(o[:-1, 1:])).ravel() > 3.8) & (np.maximum(np.abs(o[:-1, :-1]), np.abs(o[:-1, 1:])).ravel() < 4.6)); i = i[g] + n0; I.append(np.concatenate([np.c_[i, i + 1, i + n + 1], np.c_[i, i + n + 1, i + n]])); n0 += m * n   # sous le pont, on voit à travers
-    u = B.ruban(im.a, im.b, 2.); m = len(u)
+    u = rangs(im.a, im.b); m = len(u)
     for c in (1, -1):   # de 8 à 12 m, et une petite jupe dessous pour qu'aucun jour ne passe
         o = np.stack([np.full(m, v * c) for v in (8., 10., 12., 12.7)], 1); uu = np.repeat(u[:, None], 4, 1); q = J.pos(uu.ravel(), o.ravel()); z = J.bande(uu, np.clip(o, -12, 12)).ravel(); z = RZ.creuser(uu.ravel(), o.ravel(), np.where(np.abs(o.ravel()) > 12.1, J.sol(*q.T) - .5, z)); A, Bv, ok = im.pays(*q.T); V.append(np.c_[q, z]); U.append(np.c_[A, Bv]); O.append(np.full(m * 4, 9. * c)); i = (np.arange(m - 1)[:, None] * 4 + np.arange(3)).ravel() + n0; t = np.concatenate([np.c_[i, i + 1, i + 5], np.c_[i, i + 5, i + 4]]); I.append(t if c > 0 else t[:, ::-1]); n0 += 4 * m
     for a, b in J.TUNNELS:   # le dessus des tunnels, entre les deux bords

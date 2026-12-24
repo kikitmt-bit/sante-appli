@@ -92,17 +92,21 @@ def grain():
 
 
 def touffes():
-    """huit touffes, 1024 × 512 : herbes hautes, herbe courte, à épis, fleurs blanches, fleurs mauves, roseaux, carex, trèfle ; l'image est claire, la couleur vient du sol"""
+    """huit touffes, 1024 × 512 : herbes hautes, herbe courte, à épis, fleurs blanches, fleurs mauves, roseaux, carex, trèfle ; l'image est claire, la couleur vient du sol, sauf les fleurs, qui ont la leur"""
     h = np.random.default_rng(9); S = 4; n = 256 * S; O = []
     for k in range(8):
         C, A = np.full((n, n), .7, "f4"), np.zeros((n, n), "f4"); K = np.ones((n, n, 3), "f4"); nb, l0, l1, w, ev = [(46, .62, .96, 8, .55), (60, .34, .6, 8, .8), (40, .6, .95, 6, .45), (44, .42, .72, 8, .7), (44, .42, .74, 8, .7), (26, .8, .98, 11, .22), (54, .5, .8, 6, .95), (70, .25, .45, 9, .9)][k]; tete = []
         for i in range(nb):
             x0 = h.uniform(.16, .84); a = (x0 - .5) * ev * 1.7 + h.normal(0, .14); L = h.uniform(l0, l1) * n * (1 - .35 * abs(x0 - .5)); t = np.linspace(0, 1, 9); pied = n - 2 - h.uniform(0, .11) * n * (.35 + 1.3 * abs(x0 - .5)); cx = x0 * n + np.sin(a) * L * t + a * 70 * t ** 2.4; cy = pied - np.cos(a) * L * t + abs(a) * 46 * t ** 2.6; ww = w * S / 2.4 * (1 - t ** 1.5) * np.clip(.25 + t * 5, 0, 1) + .6; P = np.r_[np.c_[cx - ww, cy], np.c_[cx + ww, cy][::-1]]; ton = np.clip(h.normal(.66, .13), .3, 1)
             q = [np.round(P * 16).astype(np.int32)]; cv2.fillPoly(A, q, 1., cv2.LINE_AA, 4); cv2.fillPoly(C, q, float(ton), cv2.LINE_AA, 4); tete.append((cx[-1], cy[-1]))
-        y = 1 - np.arange(n) / n; C = C * (.86 + .50 * np.clip(y * 1.35, 0, 1))[:, None]; K = C[..., None] * v3(1, 1, 1)
-        if k in (2, 3, 4):
-            for x, yy in tete[:: 1 if k == 2 else 2]:
-                for _ in range(9 if k == 2 else 6): r = h.uniform(9, 14); a, b = (h.normal(0, 7), h.uniform(0, 80)) if k == 2 else (h.normal(0, 15), h.normal(0, 13)); c = {2: (1.15, 1.02, .62), 3: (1.9, 1.75, 2.6), 4: (1.5, 1.05, 2.9)}[k]; q = (int((x + a) * 16), int((yy + b) * 16)); cv2.ellipse(K, q, (int(r * 10), int(r * 16)), 0, 0, 360, tuple(float(v) * h.uniform(.8, 1) * .5 for v in c), -1, cv2.LINE_AA, 4); cv2.ellipse(A, q, (int(r * 10), int(r * 16)), 0, 0, 360, 1., -1, cv2.LINE_AA, 4)
+        y = 1 - np.arange(n) / n; C = C * (.86 + .50 * np.clip(y * 1.35, 0, 1))[:, None]; K = C[..., None] * v3(1, 1, 1) if k not in (3, 4) else C[..., None] * v3(.80, 1.02, .42)   # les fleurs : tiges vertes
+        ovale = lambda q, r, r2, c: [cv2.ellipse(I_, (int(q[0] * 16), int(q[1] * 16)), (int(r * 16), int(r2 * 16)), 0, 0, 360, v, -1, cv2.LINE_AA, 4) for I_, v in ((K, c), (A, 1.))]
+        if k == 2:
+            for x, yy in tete:
+                for _ in range(9): r = h.uniform(9, 14); ovale((x + h.normal(0, 7), yy + h.uniform(0, 80)), r * .62, r, tuple(v * h.uniform(.8, 1) * .5 for v in (1.15, 1.02, .62)))
+        if k in (3, 4):   # des marguerites et des boutons d'or ; des cosmos roses, blancs et pourpres : une corolle un peu penchée, son cœur, un côté à l'ombre
+            for j, (x, yy) in enumerate(tete[::2]):
+                r = h.uniform(25, 35) if j % 3 else h.uniform(15, 22); x = float(np.clip(x, r + 24, n - r - 24)); c = [(1.56, 1.54, 1.44), (1.56, 1.54, 1.44), (1.58, 1.28, .30)][j % 3] if k == 3 else [(1.58, .84, 1.10), (1.56, 1.40, 1.46), (1.22, .36, .74), (1.58, 1.06, 1.26)][j % 4]; ovale((x, yy + r * .14), r, r * .66, tuple(v * .78 for v in c)); ovale((x - r * .06, yy - r * .04), r * .92, r * .56, c); ovale((x, yy - r * .02), r * .30, r * .20, (1.5, 1.14, .24))
         f = lambda q: cv2.GaussianBlur(q, (0, 0), 12); m = (A > .5).astype("f4"); w_ = f(m) + 1e-4; K = np.where(m[..., None] > 0, K, f(K * m[..., None]) / w_[..., None]); O.append(np.dstack([cv2.resize(K, (256, 256), interpolation=cv2.INTER_AREA) * 160, cv2.resize(cv2.GaussianBlur(A, (0, 0), 1.2), (256, 256), interpolation=cv2.INTER_AREA) * 255]))
     return np.clip(np.concatenate([np.concatenate(O[:4], 1), np.concatenate(O[4:], 1)]), 0, 255)
 
