@@ -29,7 +29,17 @@ Une famille = un fichier, une pièce = une ligne ou un petit bloc dans ce fichie
 - **Le corps est plus léger, sans changement visible** (984 points différents sur 1,8 million, sur les bords) : le trait d'encre du tronc et des mollets a moins d'étages, le buste n'est plus fait sous le short ni sous l'écharpe, l'épaule n'a plus ce qui est enfermé dans la manche.
 - **Le poids** : la tenue de base passe de 37 201 à 33 587 triangles ; la plus lourde possible, avec sept accessoires et la rouille, 46 847 (47 000 au plus). `tests/poids.py` ne prenait pas toujours l'accessoire le plus lourd de chaque emplacement : corrigé.
 
+## Les habits (étape 4, faits ; Kiki n'a pas encore choisi)
+- **`coureur/habits.js`** : tout ce qui se porte. **La coupe et le dessin du haut se choisissent à part** : `HAUTS` (huit coupes) et `MOTIFS` (quinze dessins), toute coupe va avec tout dessin. Puis `BAS`, `CHAUSSETTES`, `CHAUSSURES`, `GANTS`, `PLUS`.
+  **`coureur/chapeaux.js`** : `COIFFES` et `LUNETTES`. Chaque fichier explique son vocabulaire en tête ; `etabli` (`figurine.js`) donne de quoi poser une forme sur le tissu (`forme`, `rond`, `bande`, `lame`, `ruban`…).
+- **Un petit plus par endroit** (`lieu` : le dos, le cou) : le dernier choisi prend la place. Avant, le dossard et le sac à dos pouvaient aller ensemble ; plus maintenant.
+- **Un pan de tissu qui vole** (`voile`) : l'écharpe, les bouts du bandeau ; il part avec le vent de la vitesse, et n'a pas de trait d'encre (il resterait en l'air).
+- **Moins lourd, sans changement visible** : ce qui est à plat sur le tissu (dessins, boutons, montures : `PLAT`) n'a plus son propre trait d'encre, il était caché sous celui du tissu (186 points différents sur 2,3 millions) ; le tissu et ses dessins ne sont
+  plus fabriqués sous la salopette, un sac ou un dossard (`cache`). La tenue de base passe de 33 587 à 32 915 triangles ; la plus lourde possible : 46 952 (47 000 au plus). **Il ne reste donc presque plus de marge** : une pièce plus lourde que la plus lourde de son emplacement demande d'alléger ailleurs.
+- **Corrigé en passant** : la tache noire sur la joue avec le casque de route (la sangle passait par le visage), le short trop bouffant, la poignée qui traversait la main nue. `Figurine.controler`, périmé, est retiré : `tests/habits.py` le remplace.
+
 ## Les essais
+- `python tests/habits.py [N] [--voir]` (~45 s) : toute coupe avec tout dessin, chaque pièce, puis N tenues au hasard ; une pièce avalée par une autre se voit au nombre de points qu'il en reste.
 - `python tests/melanges.py [N]` : toutes les pièces deux à deux (3 092 paires), puis N vélos au hasard, toutes les peintures sur tous les cadres ; plusieurs fenêtres à la fois ; rien dans un pneu (même fourche enfoncée ou vélo penché), rien dans les pieds, 90 cm de large au plus ; puis les mains et les pieds
   avec chaque guidon. À lancer dès qu'on touche au vélo, avec `tests/poids.py`.
 - `outils/studio.py` : photographier un vélo ou une tenue, de près et de dos à la distance du jeu.
@@ -41,5 +51,5 @@ Une famille = un fichier, une pièce = une ligne ou un petit bloc dans ce fichie
 - La vitesse sur l'écran du vélo : à mesurer par le compte du PC, avec deux roues avant et la tenue la plus lourde.
 - Les peintures brillante, caméléon et rouillée sur la vraie carte graphique du vélo (elle distingue `mediump` et `highp`) : regarder si le reflet ne pétille pas.
 - `DESSIN` (`code/ecrans/menu.js`) n'est pas encore monté : il le sera une seule fois, à la fin, pour que la photo du menu se refasse.
-- `Figurine.controler` est périmé (il signale des contacts voulus) : à revoir avec les habits.
+- L'écharpe et le bandeau qui volent : regardés en images fixes, pas en mouvement sur le vélo.
 - `coureur/adversaires.gz` n'est pas refait : il le sera une seule fois, à la fin.
