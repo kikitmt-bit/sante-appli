@@ -37,32 +37,44 @@ window.Coureur = (function () {
     tour(os).premultiply(_q.setFromUnitVectors(_b, _d)); ecrire(os);
   }
   function tournerMonde(os, axe, angle) { tour(os).premultiply(_q.setFromAxisAngle(axe, angle)); ecrire(os); }
-  /* (8/12, lot 2b) les mains serrent le guidon : chaque doigt se replie en trois phalanges autour de la barre (vers la paume, d'après
-     le haut du vélo), le pouce passe dessous. Appelé après que la main vise sa prise : la pose de repos est remise à chaque image.
-     Les doigts repliés, eux, restent en place (vus de la main, ils ne changent pas) : refaits seulement quand ils vont vers les freins ou en reviennent. */
-  const SERRE = [[1, 1.0], [2, 1.1], [3, .55]], DOIGTS = ["index", "middle", "ring", "pinky"], _qd = new THREE.Quaternion();
-  function deplier(os, c) { for (const d of [...DOIGTS, "thumb"]) for (let k = 1; k < 4; k++) { const o = os[d + "_0" + k + "_" + c]; if (o) reposer(o); } os["hand_" + c].__serre = null; }
-  function serrer(os, vo, c, s, haut, frein = 0) {
-    if (!os["index_01_" + c]) return;
-    const main = os["hand_" + c], sgc = c === "l" ? -1 : 1;
-    const ax = pos(os["middle_01_" + c]).sub(pos(main)).normalize(), L = () => pos(os["index_01_" + c]).sub(pos(os["pinky_01_" + c])).normalize();
-    // 1. la main tourne sur elle-même pour que son dos regarde où le guidon le veut (dessus pour une barre, dehors sur les cocottes) :
-    //    chaque prise du vélo porte ce « dos » (userData.dos, repère du vélo, il tourne avec le guidon) ; sans lui, la main ne tourne pas
-    const D = new THREE.Vector3(); let n = 0;
-    for (const m of MAINS) { const b = vo[(m === "cocottes" ? "cocotte" : m === "haut" ? "cintre" : "bas") + "_" + c], w = s[m];
-      if (w > .001 && b && b.userData.dos) { D.addScaledVector(new THREE.Vector3(...b.userData.dos).applyQuaternion(quat(b, _qd)), w); n += w; } }
-    if (n > 0) { D.addScaledVector(ax, -D.dot(ax)); if (D.lengthSq() > 1e-6) { D.normalize();
-      const B = ax.clone().cross(L()).multiplyScalar(sgc).normalize(), ang = Math.atan2(B.clone().cross(D).dot(ax), B.dot(D)); tournerMonde(main, ax, ang); } }
-    // 2. les doigts se replient vers la paume (à l'opposé du dos), en trois phalanges ; le pouce passe dessous
-    if (main.__serre != null && Math.abs(main.__serre - frein) < .004) return;
-    deplier(os, c); main.__serre = frein;
-    const Lm = L(), B = ax.clone().cross(Lm).multiplyScalar(sgc).normalize(), sg = Math.sign(Lm.clone().cross(ax).dot(B)) || 1;
-    for (const d of DOIGTS) for (const [k, a] of SERRE) { const o = os[d + "_0" + k + "_" + c];
-      // (lot 2c) avant un virage serré : l'index et le majeur s'allongent vers le levier de frein (moins repliés, sauf la dernière phalange)
-      const f = d === "index" ? frein : d === "middle" ? frein * .8 : 0, ak = a * (1 - f * (k === 1 ? .75 : k === 2 ? .55 : .2));
-      if (o) { tournerMonde(o, Lm, -sg * ak); o.__t = false; } }
-    const t1 = os["thumb_01_" + c];
-    if (t1 && os["thumb_03_" + c]) { const t = pos(os["thumb_03_" + c]).sub(pos(t1)); tournerMonde(t1, ax, (ax.clone().cross(t).dot(B) > 0 ? -1 : 1) * .6); t1.__t = false; }
+  /* ---------- la prise : la barre dans la paume, les doigts refermés autour, le pouce dessous ----------
+     Tout se dit dans le repère de la main : F vers les doigts, N le dos de la main, L vers l'index (mesurer : une fois par main, sur le squelette au repos).
+     saisir(H, B, A) : H, la main ; B, la barre { p, axe (vers l'index), r, dos } ; A, la direction de l'avant-bras → où va le poignet, comment la main est tournée, et chaque doigt.
+     La main roule autour de la barre et la prend un peu en biais pour que le poignet reste souple ; chaque phalange se replie jusqu'à toucher la barre. Calculé une fois par
+     prise et par posture, puis gardé dans le repère du guidon : en route, les mains ne glissent jamais dessus et rien n'est refait. */
+  const DOIGTS = ["index", "middle", "ring", "pinky"], PAUME = { f: .088, n: .0215, doigt: .0115 }, _M4 = new THREE.Matrix4();
+  const repere = (F, N) => Q().setFromRotationMatrix(_M4.makeBasis(F, N, F.clone().cross(N)));
+  const auPlan = (v, n) => v.clone().addScaledVector(n, -v.dot(n) / n.lengthSq()), angleAutour = (a, b, n) => Math.atan2(a.clone().cross(b).dot(n), a.dot(b));
+  function mesurer(os, c) {
+    const W = pos(os["hand_" + c]), sg = c === "l" ? 1 : -1, F = pos(os["middle_01_" + c]).sub(W).normalize(), L = auPlan(pos(os["index_01_" + c]).sub(pos(os["pinky_01_" + c])), F).normalize(), N = L.clone().cross(F).multiplyScalar(sg);
+    const inv = repere(F, N).invert(), H = { sg, main: inv.clone().multiply(tour(os["hand_" + c])), D: {} };
+    for (const d of [...DOIGTS, "thumb"]) { const O = [1, 2, 3].map(k => os[d + "_0" + k + "_" + c]), J = O.map(o => pos(o).sub(W).applyQuaternion(inv));   // les jointures : (f, n, l), l compté vers l'index à gauche, à l'opposé à droite
+      H.D[d] = O.map((o, k) => { const u = J[Math.min(2, k + 1)].clone().sub(J[Math.min(1, k)]).normalize(), n = auPlan(V(0, 1, 0), u).normalize();
+        return { nom: d + "_0" + (k + 1) + "_" + c, p: J[k], l: k < 2 ? J[k + 1].distanceTo(J[k]) : d === "thumb" ? .026 : .030, u, r: repere(u, n).invert().multiply(inv).multiply(tour(o)) }; }); }
+    H.l0 = (H.D.index[0].p.z + H.D.pinky[0].p.z) / 2; return H;
+  }
+  // la rotation de chaque phalange, vue de son parent, d'après sa direction dans le repère de la main
+  function plier(H, dirs) { const R = {}; for (const d in dirs) { let par = H.main; H.D[d].forEach((o, k) => { const u = dirs[d][k], n = d === "thumb" ? auPlan(V(0, 1, 0), u) : V(-u.y, u.x, 0), q = repere(u, n.normalize()).multiply(o.r); R[o.nom] = par.clone().invert().multiply(q); par = q; }); } return R; }
+  const doigtPlie = L => { let a = 0; return L.map(x => { a += x; return V(Math.cos(a), -Math.sin(a), 0); }); };
+  // des mains toutes faites : ouverte (un salut), poing (la victoire), pouce levé
+  const mainFaite = (H, plis, pouce) => plier(H, Object.assign(Object.fromEntries(DOIGTS.map((d, i) => [d, doigtPlie(plis[i])])), { thumb: pouce.map(([f, n, l]) => V(f, n, l * H.sg).normalize()) }));
+  const FAITES = { ouverte: [[[.02, .06, .05], [0, .05, .05], [.03, .06, .05], [.08, .08, .06]], [[.55, -.25, .8], [.75, -.12, .6], [.85, -.05, .45]]], souple: [[[.35, .45, .3], [.42, .5, .32], [.5, .55, .35], [.58, .6, .35]], [[.8, -.45, .45], [.9, -.4, .15], [.95, -.35, 0]]],
+    index: [[[.12, .12, .08], [1.15, 1.5, .9], [1.3, 1.6, .95], [1.4, 1.6, .95]], [[.8, -.5, .35], [.7, -.65, -.2], [.4, -.7, -.6]]],
+    poing: [[[1.35, 1.65, .95], [1.4, 1.65, .95], [1.42, 1.65, .95], [1.45, 1.6, .95]], [[.75, -.6, .55], [.62, -.7, -.25], [.25, -.55, -.8]]], pouce: [[[1.35, 1.65, .95], [1.4, 1.65, .95], [1.42, 1.65, .95], [1.45, 1.6, .95]], [[.45, -.1, .9], [.1, .05, 1], [-.05, .1, 1]]] };
+  function saisir(H, B, A, droit) {
+    const T = B.axe.clone().normalize(), N = auPlan(B.dos, T).normalize(), F = N.clone().cross(T).multiplyScalar(H.sg), tourne = (n, a) => { _q.setFromAxisAngle(n, a); F.applyQuaternion(_q); N.applyQuaternion(_q); };
+    const a = auPlan(A, T); if (!droit && a.length() > .25) { const x = angleAutour(F, a, T); tourne(T, Math.abs(x) < .8 ? .55 * x : x - .36 * Math.sign(x)); }   // au-delà d'un pli confortable, elle roule autant qu'il faut
+    const b = auPlan(A, N); if (!droit && b.length() > .25) tourne(N.clone(), Math.max(-.55, Math.min(.55, .62 * angleAutour(F, b, N))));
+    const K = F.clone().cross(N), t = T.dot(F) / (T.dot(K) || 1), biais = Math.hypot(1, t), rb = B.r * (1 + biais) / 2, n0 = -(PAUME.n + B.r), G = { q: repere(F, N).multiply(H.main), p: B.p.clone().addScaledVector(F, -PAUME.f).addScaledVector(N, -n0).addScaledVector(K, -H.l0), d: null, f: null };
+    const dirs = {}, frein = {}, loinDe = (f, n, ang, l, cf) => { const c = Math.cos(ang), s = -Math.sin(ang), k = Math.max(0, Math.min(l, (cf - f) * c + (n0 - n) * s)); return Math.hypot(f + c * k - cf, n + s * k - n0); };
+    DOIGTS.forEach((d, i) => { const J = H.D[d], cf = PAUME.f + (J[0].p.z - H.l0) * t, ro = rb + PAUME.doigt; let f = J[0].p.x, n = J[0].p.y, a = -.25; const P = [];
+      J.forEach((o, k) => { const max = a + [1.75, 1.9, 1.3][k], a0 = a; while (a < max && loinDe(f, n, a, o.l, cf) > ro) a += .03; if (k && a - a0 < .12) a = a0 + .12; P.push(a - (k ? a0 : 0)); f += o.l * Math.cos(a); n -= o.l * Math.sin(a); });
+      dirs[d] = doigtPlie(P); const w = [1, .8, 0, 0][i]; frein[d] = doigtPlie([P[0] * (1 - .62 * w), P[1] * (1 - .5 * w), P[2] * (1 - .15 * w)]); });
+    // le pouce : de l'autre côté de la barre, puis dessous, vers l'index
+    const J = H.D.thumb, ro = rb + .0135, lp = H.D.index[0].p.z, sur = (phi, l) => V(PAUME.f + (l - H.l0) * t - ro * Math.cos(phi), n0 - ro * Math.sin(phi), l), P0 = J[0].p.clone(), but = sur(.75, lp + H.sg * .006), v = but.clone().sub(P0), D = Math.min(v.length(), (J[0].l + J[1].l) * .985), u = v.normalize(), x = (J[0].l ** 2 - J[1].l ** 2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, J[0].l ** 2 - x * x)), pole = auPlan(V(-.5, .1, H.sg), u).normalize();
+    const coude = P0.clone().addScaledVector(u, x).addScaledVector(pole, h), fin = P0.clone().addScaledVector(u, D), bout = sur(1.75, lp - H.sg * .012);
+    dirs.thumb = [coude.clone().sub(P0).normalize(), fin.clone().sub(coude).normalize(), bout.sub(fin).normalize()];
+    G.d = plier(H, dirs); G.f = Object.assign({}, G.d, plier(H, Object.assign(frein, { thumb: dirs.thumb }))); return G;
   }
   function deuxOs(haut, milieu, bout, cible, pole) {   // la jambe ou le bras : le genou (coude) placé pour que le bout touche la cible
     const H = pos(haut), L1 = H.distanceTo(pos(milieu)), L2 = pos(milieu).distanceTo(pos(bout));
@@ -102,58 +114,85 @@ window.Coureur = (function () {
       return [1, I.nP - 1 - (b - ns - 1)]; }
     return [I.nR - 1, Math.round((n - b) / Math.max(1, n - 1) * (I.nP - 1))];
   }
-  const PRIO = { boire: 1, etirer: 1, salut: 2, fete: 3, feteRecord: 3 };
+  const ASSISE = { haut: .09, avant: .04 }, PEDALE = .0;   // les hanches au-dessus de la selle ; le dessus de la pédale au-dessus de l'accroche « appui »
+  const PRIO = { boire: 1, etirer: 1, lunettes: 1, paysage: 1, secouer: 1, salut: 2, fete: 3, feteRecord: 3 };
 
   /* (lot 2c) les gestes sur le vélo, de temps en temps et seulement quand la route s'y prête : boire au bidon (sur le plat, à allure
      régulière, en ligne droite) et s'étirer (après une côte). Ils s'appliquent après la pose (jambes, bras) et la retouchent. */
+  /* Un geste : duree ; faire(e, t, w, A), appelé une fois le corps posé (t : son temps, w : 0 → 1 → 0 au début et à la fin, A : les axes) ; corps(…), avant les bras et les jambes, pour ce que le buste y met ;
+     redresse : de combien il se relève ; mains : la prise de l'autre main ; enAir : les mains qui lâchent. Un bras va vers sa place (_bras), puis la main se tourne et se ferme (_main) : la barre est lâchée et reprise en douceur. */
+  const part = (t, a, b) => ent((t - a) / (b - a)), entre = (t, a, b, c, d) => part(t, a, b) * (1 - part(t, c, d));
   const GESTES = {
-    boire: { duree: 4.4, faire(e, t, w, A) {   // la main droite va chercher le bidon dans son porte-bidon, boit, le remet
+    boire: { enAir: () => "r", duree: 4.8, corps(e, t, w, A) {   // il se penche un peu du côté du bidon pour l'attraper, puis se redresse pour boire
+      const va = entre(t, .1, .7, .95, 1.5) + entre(t, 3.0, 3.5, 3.8, 4.5), boit = entre(t, 1.2, 1.8, 2.9, 3.4);
+      tournerMonde(e.os.spine_01, A.cote, .16 * va - .08 * boit); tournerMonde(e.os.spine_02, A.devant, .12 * va); tournerMonde(e.os.spine_03, A.haut, -.10 * va); tournerMonde(e.os.neck_01, A.cote, .10 * va);
+    }, faire(e, t, w, A) {   // la main droite va chercher le bidon dans son porte-bidon, boit, le remet
       const b = e._bidonVelo; if (!b) return;
-      const tenu = t > .72 && t < 3.58, leve = ent((t - .75) / .8) * (1 - ent((t - 2.8) / .8)), wb = ent(t / .7) * (1 - ent((t - 3.6) / .8));
-      const M = frais(b.mesh.parent), centre = b.centre.clone().applyMatrix4(M), axe = b.axe.clone().transformDirection(M);
-      const prise = centre.clone().addScaledVector(axe, .02).addScaledVector(A.haut, .055).addScaledVector(A.cote, -.035);
-      const bouche = pos(e.os.head).addScaledVector(A.devant, .1).addScaledVector(A.haut, -.045);
-      const cible = prise.lerp(bouche.clone().addScaledVector(A.devant, .07).addScaledVector(A.haut, -.02), leve);   // le poignet devant la bouche, le bidon cul en l'air
-      e._bras("r", cible, wb, A.cote.clone().multiplyScalar(-1).addScaledVector(A.haut, -.5).addScaledVector(A.devant, -.3));
-      const tete = ent((t - 1.6) / .5) * (1 - ent((t - 2.8) / .5));
-      tournerMonde(e.os.neck_01, A.cote, -.22 * tete); tournerMonde(e.os.head, A.cote, -.28 * tete);
-      // le bidon suit la paume (sa matrice posée à la main, remise à zéro quand il retourne dans son porte-bidon)
-      const m = b.mesh;
-      if (tenu) { const paume = pos(e.os.hand_r).lerp(pos(e.os.middle_01_r), .7), D = axe.clone().lerp(bouche.clone().sub(paume).normalize(), leve).normalize();
-        paume.lerp(bouche.clone().addScaledVector(D, -.085), .55 * leve);   // à la bouche, le bidon glisse dans la main : le bouchon aux lèvres
-        const inv = new THREE.Matrix4().copy(frais(m.parent)).invert(), pl = paume.applyMatrix4(inv), Dl = D.transformDirection(inv);
-        const q = new THREE.Quaternion().setFromUnitVectors(b.axe, Dl);
-        m.matrixAutoUpdate = false; m.matrix.makeTranslation(-b.centre.x, -b.centre.y, -b.centre.z).premultiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).premultiply(new THREE.Matrix4().makeTranslation(pl.x, pl.y, pl.z));
-        m.updateMatrixWorld(true); }
+      const tenu = t > .82 && t < 3.72, leve = entre(t, .9, 1.7, 2.9, 3.65), W = part(t, 0, .75) * (1 - part(t, 3.8, 4.6)), M = frais(b.mesh.parent), C0 = b.centre.clone().applyMatrix4(M), U0 = b.axe.clone().transformDirection(M);
+      const tete = entre(t, 1.55, 1.95, 2.75, 3.15); tournerMonde(e.os.neck_01, A.cote, -.20 * tete); tournerMonde(e.os.head, A.cote, -.30 * tete); tournerMonde(e.os.head, A.haut, -.10 * tete);
+      const T = tour(e.os.head), bouche = V(0, 1.647, .152).sub(e.teteRepos).applyQuaternion(_q.copy(T).multiply(e.teteInv)).add(pos(e.os.head));
+      const U1 = A.devant.clone().multiplyScalar(-.80).addScaledVector(A.haut, -.42 - .25 * tete).addScaledVector(A.cote, .22).normalize(), C1 = bouche.clone().addScaledVector(U1, -(b.haut || .1) - .004);
+      const C = C0.clone().lerp(C1, leve).addScaledVector(A.cote, -.11 * Math.sin(Math.PI * leve)).addScaledVector(A.devant, .05 * Math.sin(Math.PI * leve)), U = U0.clone().applyQuaternion(Q().slerp(Q().setFromUnitVectors(U0, U1), leve));
+      const G = saisir(e.mainsH.r, { p: C.clone().addScaledVector(U, .012), axe: U, r: b.r || .036, dos: A.cote.clone().multiplyScalar(-1).addScaledVector(A.devant, .15) }, U, true), va = G.p.clone().addScaledVector(A.cote, -.07 * (1 - part(t, .35, .75) * (1 - part(t, 3.75, 4.1))));
+      e._bras("r", va, W, A.cote.clone().multiplyScalar(-.9).addScaledVector(A.haut, -.6 + .2 * leve).addScaledVector(A.devant, -.45 * (1 - leve)));
+      e._main("r", G.q, FAITE(e, "r", "souple"), W); e._main("r", null, G.d, entre(t, .55, .8, 3.72, 3.95));
+      // le bidon suit la main (sa matrice posée à la main, remise à zéro quand il retourne dans son porte-bidon)
+      if (tenu) { const m = b.mesh, inv = new THREE.Matrix4().copy(frais(m.parent)).invert(), pl = C.applyMatrix4(inv), q = Q().setFromUnitVectors(b.axe, U.transformDirection(inv));
+        m.matrixAutoUpdate = false; m.matrix.makeTranslation(-b.centre.x, -b.centre.y, -b.centre.z).premultiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).premultiply(new THREE.Matrix4().makeTranslation(pl.x, pl.y, pl.z)); m.updateMatrixWorld(true); }
       else e._rangerBidon();
     } },
-    // (lot 2d) un petit signe de la main au fantôme qu'on double (la main de son côté lâche le guidon, la tête se tourne vers lui)
-    salut: { duree: 2.2, lache: true, faire(e, t, w, A) {
-      const c = e.salutCote || "r", sg = c === "l" ? 1 : -1, leve = ent((t - .1) / .45) * (1 - ent((t - 1.55) / .45));
-      const cible = pos(e.os["upperarm_" + c]).addScaledVector(A.cote, sg * .3).addScaledVector(A.devant, .2).addScaledVector(A.haut, .1);
-      e._bras(c, cible, leve, A.cote.clone().multiplyScalar(sg).addScaledVector(A.haut, -.6));
-      tournerMonde(e.os["hand_" + c], A.devant, sg * .45 * Math.sin(Math.max(0, t - .45) * 11) * leve);
-      tournerMonde(e.os.neck_01, A.haut, sg * .32 * leve); tournerMonde(e.os.head, A.haut, sg * .28 * leve);
+    // (lot 2d) un signe de la main à quelqu'un qu'on double (la main de son côté lâche le guidon, la tête se tourne vers lui) ; une fois sur trois, le pouce levé
+    salut: { enAir: e => e.salutCote || "r", duree: 2.3, redresse: .12, corps(e, t, w, A) { const sg = e.salutCote === "l" ? 1 : -1; tournerMonde(e.os.spine_03, A.haut, sg * .14 * w); }, faire(e, t, w, A) {
+      const c = e.salutCote || "r", sg = c === "l" ? 1 : -1, W = entre(t, .05, .55, 1.65, 2.25), pouce = e.variante % 3 === 0, bat = pouce ? .10 * Math.sin(Math.max(0, t - .5) * 7) : .38 * Math.sin(Math.max(0, t - .45) * 11.5) * entre(t, .4, .65, 1.45, 1.7);
+      const dehors = A.cote.clone().multiplyScalar(sg), E = pos(e.os["upperarm_" + c]);
+      e._bras(c, E.addScaledVector(dehors, pouce ? .16 : .27 + .05 * bat).addScaledVector(A.devant, pouce ? .34 : .20).addScaledVector(A.haut, pouce ? .06 : .16), W, dehors.clone().addScaledVector(A.haut, -.9).addScaledVector(A.devant, -.2));
+      if (pouce) e._main(c, e._versMain(c, A.devant.clone().addScaledVector(dehors, .55).addScaledVector(A.haut, .1 + bat), dehors.clone().addScaledVector(A.devant, -.5)), FAITE(e, c, "pouce"), W);
+      else e._main(c, e._versMain(c, A.haut.clone().addScaledVector(dehors, .18 + bat), A.devant.clone().multiplyScalar(-.75).addScaledVector(dehors, -.65)), FAITE(e, c, "ouverte"), W);
+      tournerMonde(e.os.neck_01, A.haut, sg * .32 * W); tournerMonde(e.os.head, A.haut, sg * .30 * W); tournerMonde(e.os.head, A.cote, .10 * Math.sin(Math.PI * part(t, .5, 1.1)) * w);
     } },
-    // (lot 2d) au passage de la ligne : le bras gauche levé, poing serré ; sur un record, les deux bras au ciel, redressé, qui secouent de joie
-    fete: { duree: 2.8, redresse: .35, faire(e, t, w, A) {
-      const leve = ent((t - .15) / .5) * (1 - ent((t - 2.2) / .5));
-      e._bras("l", pos(e.os.head).addScaledVector(A.haut, .4).addScaledVector(A.cote, .2).addScaledVector(A.devant, .12 + .03 * Math.sin(t * 8)), leve, A.cote.clone().addScaledVector(A.devant, -.4));
-      tournerMonde(e.os.head, A.cote, -.1 * leve);
+    // (lot 2d) au passage de la ligne : le poing gauche, serré, qui tire deux fois vers le bas ; sur un record, les deux bras au ciel, redressé, les mains ouvertes, qui secouent de joie
+    fete: { enAir: () => "l", duree: 2.8, redresse: .35, faire(e, t, w, A) {
+      const W = entre(t, .1, .55, 2.2, 2.75), tire = Math.pow(Math.max(0, Math.sin((t - .55) * 5.4)), 2) * entre(t, .5, .6, 1.75, 1.9), E = pos(e.os.upperarm_l);
+      e._bras("l", E.addScaledVector(A.haut, .46 - .26 * tire).addScaledVector(A.cote, .13 + .06 * tire).addScaledVector(A.devant, .12 + .06 * tire), W, A.cote.clone().addScaledVector(A.devant, .15).addScaledVector(A.haut, -.5));
+      e._main("l", e._versMain("l", A.haut.clone().addScaledVector(A.devant, .12), A.cote.clone().multiplyScalar(.5).addScaledVector(A.devant, -.8)), FAITE(e, "l", "poing"), W);
+      tournerMonde(e.os.spine_03, A.cote, .07 * tire); tournerMonde(e.os.head, A.cote, (-.14 + .10 * tire) * W);
     } },
-    feteRecord: { duree: 3.4, redresse: .75, lache: "deux", faire(e, t, w, A) {
-      const leve = ent((t - .2) / .55) * (1 - ent((t - 2.8) / .5)), sec = .035 * Math.sin(t * 9) * leve;
-      for (const c of ["l", "r"]) { const sg = c === "l" ? 1 : -1;
-        e._bras(c, pos(e.os.head).addScaledVector(A.haut, .42 + sec * sg).addScaledVector(A.cote, sg * .26).addScaledVector(A.devant, .06), leve, A.cote.clone().multiplyScalar(sg).addScaledVector(A.devant, -.4)); }
-      tournerMonde(e.os.neck_01, A.cote, -.12 * leve); tournerMonde(e.os.head, A.cote, -.16 * leve);
+    feteRecord: { enAir: () => "lr", duree: 3.6, redresse: .8, faire(e, t, w, A) {
+      const W = entre(t, .15, .7, 2.9, 3.5), bat = Math.sin(t * 8.5) * entre(t, .7, .9, 2.6, 2.9), poing = part(t, .9, 1.2);
+      for (const c of ["l", "r"]) { const sg = c === "l" ? 1 : -1, E = pos(e.os["upperarm_" + c]), dehors = A.cote.clone().multiplyScalar(sg);
+        e._bras(c, E.addScaledVector(A.haut, .455 + .02 * bat * sg).addScaledVector(dehors, .15 + .02 * bat).addScaledVector(A.devant, .05), W, dehors.clone().addScaledVector(A.devant, .25));
+        e._main(c, e._versMain(c, A.haut.clone().addScaledVector(dehors, .30 + .16 * bat * sg), A.devant.clone().multiplyScalar(-1).addScaledVector(dehors, .2)), FAITE(e, c, "ouverte"), W); if (e.variante % 2) e._main(c, null, FAITE(e, c, "poing"), W * poing); }
+      tournerMonde(e.os.neck_01, A.cote, -.12 * W); tournerMonde(e.os.head, A.cote, -.18 * W); tournerMonde(e.os.head, A.devant, .08 * bat);
     } },
-    etirer: { duree: 4.6, mains: "haut", redresse: .12, faire(e, t, w, A) {   // redressé, le dos qui s'étire, le bras gauche au ciel, la nuque qui roule
-      tournerMonde(e.os.spine_02, A.cote, -.1 * w);
-      const bras = ent((t - 1.2) / .6) * (1 - ent((t - 3.1) / .6));
-      e._bras("l", pos(e.os.head).addScaledVector(A.haut, .45).addScaledVector(A.cote, .12).addScaledVector(A.devant, .04), bras, A.cote.clone().addScaledVector(A.devant, -.3));
-      tournerMonde(e.os.head, A.devant, .2 * Math.sin(Math.max(0, t - .8) * 2.2) * w);
+    // après une côte : redressé, le dos qui s'étire, la nuque qui roule ; un bras au ciel, ou la main au creux des reins
+    etirer: { enAir: () => "l", duree: 4.6, mains: "haut", redresse: .25, corps(e, t, w, A) { tournerMonde(e.os.spine_02, A.cote, -.12 * w); tournerMonde(e.os.spine_03, A.devant, (e.variante % 2 ? .02 : -.12) * entre(t, .8, 1.5, 3.0, 3.7)); }, faire(e, t, w, A) {
+      const W = entre(t, .6, 1.4, 3.2, 4.1), E = pos(e.os.upperarm_l);
+      if (e.variante % 2) { const R = pos(e.os.spine_01), dos = A.devant.clone().multiplyScalar(-1);   // la main au creux des reins, le coude dehors
+        e._bras("l", R.addScaledVector(A.cote, .165).addScaledVector(dos, .115).addScaledVector(A.haut, .045), W, A.cote.clone().addScaledVector(dos, .7).addScaledVector(A.haut, -.2));
+        e._main("l", e._versMain("l", A.cote.clone().multiplyScalar(-1).addScaledVector(A.haut, -.55), dos.clone().addScaledVector(A.haut, .35)), FAITE(e, "l", "souple"), W); }
+      else { e._bras("l", E.addScaledVector(A.haut, .475).addScaledVector(A.cote, .02 + .05 * Math.sin(t * 2)).addScaledVector(A.devant, .03), W, A.cote.clone().addScaledVector(A.devant, -.3));
+        e._main("l", e._versMain("l", A.haut.clone().addScaledVector(A.cote, -.25), A.cote.clone().multiplyScalar(.6).addScaledVector(A.devant, -.8)), FAITE(e, "l", "ouverte"), W); }
+      tournerMonde(e.os.neck_01, A.cote, -.08 * w); tournerMonde(e.os.head, A.devant, .22 * Math.sin(Math.max(0, t - .8) * 2.2) * w);
+    } },
+    // il remonte ses lunettes d'un doigt (ou s'essuie le front, sans lunettes)
+    lunettes: { enAir: () => "r", duree: 2.2, faire(e, t, w, A) {
+      const W = entre(t, .05, .7, 1.35, 2.1), pousse = entre(t, .7, .9, 1.1, 1.3), q = _q.copy(tour(e.os.head)).multiply(e.teteInv).clone(), T = p => V(...p).sub(e.teteRepos).applyQuaternion(q).add(pos(e.os.head));
+      const devant = V(0, 0, 1).applyQuaternion(q), haut = V(0, 1, 0).applyQuaternion(q), cote = V(-1, 0, 0).applyQuaternion(q), front = !e.lunettes, x = front ? .07 * Math.cos(t * 3.2) : 0;   // la main droite, le bout de l'index sur le pont
+      const F = haut.clone().multiplyScalar(.55).addScaledVector(cote, -.8).addScaledVector(devant, -.25).normalize(), but = T(front ? [x, 1.775, .150] : [-.010, 1.722 + .006 * pousse, .172 + .016 * (1 - pousse)]);
+      e._bras("r", but.addScaledVector(F, front ? -.13 : -.197).addScaledVector(devant, .02), W, cote.clone().addScaledVector(A.haut, -.9).addScaledVector(A.devant, .1));
+      e._main("r", e._versMain("r", F, devant.clone().addScaledVector(haut, .3)), FAITE(e, "r", front ? "souple" : "index"), W);
+      tournerMonde(e.os.head, A.cote, (.07 - .05 * pousse) * W);
+    } },
+    // il se relève un peu et regarde le paysage, d'un côté puis de l'autre
+    paysage: { duree: 5.2, mains: "haut", redresse: .16, corps(e, t, w, A) { const y = e.variante % 2 ? 1 : -1, r = y * (entre(t, .5, 1.2, 2.2, 2.9) - .7 * entre(t, 2.5, 3.2, 4.0, 4.7)); tournerMonde(e.os.spine_03, A.haut, .16 * r); tournerMonde(e.os.neck_01, A.haut, .30 * r); tournerMonde(e.os.head, A.haut, .38 * r); tournerMonde(e.os.head, A.cote, -.08 * w); }, faire() { } },
+    // une main fatiguée : elle lâche le guidon et se secoue sur le côté
+    secouer: { enAir: e => e.variante % 2 ? "l" : "r", duree: 2.6, faire(e, t, w, A) {
+      const c = e.variante % 2 ? "l" : "r", sg = c === "l" ? 1 : -1, W = entre(t, .05, .6, 1.8, 2.5), v = entre(t, .55, .75, 1.6, 1.85), b = Math.sin(t * 21) * v, dehors = A.cote.clone().multiplyScalar(sg), E = pos(e.os["upperarm_" + c]);
+      e._bras(c, E.addScaledVector(dehors, .13).addScaledVector(A.devant, .10).addScaledVector(A.haut, -.44 + .008 * b), W, dehors.clone().addScaledVector(A.devant, -.8));
+      e._main(c, e._versMain(c, A.haut.clone().multiplyScalar(-1).addScaledVector(A.devant, .2 + .42 * b), dehors.clone().addScaledVector(A.devant, .2)), FAITE(e, c, "souple"), W);
     } },
   };
+  const FAITE = (e, c, n) => e.mainsH[c][n];
 
   /* les 53 os (squelette.js) et « corps », qui les tient : la figurine s'y attache */
   function squelette() {
@@ -180,7 +219,8 @@ window.Coureur = (function () {
       // (lot 2c) la prise du guidon décidée seule (avec un temps de réflexion), les gestes de temps en temps, la fourche, le flou des roues
       this.prise = "cocottes"; this.priseT = 0; this.gestesAuto = true; this.prochainGeste = 60 + hasard() * 90; this.cote = 0; this.plat = 0; this.dist = 0;
       this.fz = 0; this.fv = 0;
-      this.prochainRegard = 6 + hasard() * 12; this.regardT = -1;
+      this.balance = Math.max(.35, 1 - 2.6 * Math.max(0, this.vo.cocotte_l.getWorldPosition(V()).y - this.vo.selle.getWorldPosition(V()).y - .15));   // plus les mains sont hautes, moins le vélo balance en danseuse
+      this.variante = 0; this.lunettes = true; this.prochainRegard = 6 + hasard() * 12; this.regardT = -1;
       this.geste = null;
       // les pièces qui tournent : leur repos, et l'axe du côté (x du vélo) vu de leur parent
       this.tourne = {};
@@ -196,7 +236,7 @@ window.Coureur = (function () {
         if (tg === "detail" || tg === "chape" || tg === "chapeAv") this.details.push(n);
         if (n.userData.tag === "rayons") this.rayons.push(n);
         if (n.userData.voile) { n.material = n.material.clone(); this.voiles.push(n); }
-        if (n.userData.bidon) { const b = n.userData.bidon, v3 = o => new THREE.Vector3(o.x, o.y, o.z); this._bidonVelo = { mesh: n, centre: v3(b.centre), axe: v3(b.axe).normalize() }; } });
+        if (n.userData.bidon) { const b = n.userData.bidon, v3 = o => new THREE.Vector3(o.x, o.y, o.z); this._bidonVelo = { mesh: n, centre: v3(b.centre), axe: v3(b.axe).normalize(), r: b.r, haut: b.haut }; } });
       if (this.infoChaine) { const I = this.infoChaine; this.vit = { r: Math.floor(I.def / I.nP), p: I.def % I.nP }; }
       const fb = this.vo.fourche_bas;
       if (fb && fb.userData.course) { const a = fb.userData.axe; this.fourche = { os: fb, axe: new THREE.Vector3(a.x, a.y, a.z).normalize(), course: fb.userData.course, repos: fb.position.clone() }; }
@@ -213,9 +253,11 @@ window.Coureur = (function () {
       this.coureur.updateMatrixWorld(true); for (const [n] of this.reposC) n.__p = n.__r = false;
       const o = this.os;
       this.longBras = pos(o.upperarm_l).distanceTo(pos(o.lowerarm_l)) + pos(o.lowerarm_l).distanceTo(pos(o.hand_l));
-      this.pied = pos(o.foot_l).distanceTo(pos(o.ball_l));
+      this.teteRepos = this.coureur.worldToLocal(pos(o.head)); { const f = pos(o.foot_l), b = pos(o.ball_l), y = this.coureur.position.y; this.semelle = { l: b.z - f.z, hb: b.y - y, hf: f.y - y }; }   // du talon à la plante, et la hauteur de chacune au-dessus de la semelle (à plat, au repos)
       this.hHanche = this.coureur.worldToLocal(pos(o.thigh_l)).y; this.milieu = pos(o.thigh_l).add(pos(o.thigh_r)).multiplyScalar(.5);
       this.racine = this.reposC[0][0]; this.coureur.__w = Q(); for (const [n] of this.reposC) n.__p = n.__r = true;
+      this.mainsH = { l: mesurer(o, "l"), r: mesurer(o, "r") }; this.teteInv = tour(o.head).clone().invert(); this.prises = {}; this.tenue = { l: null, r: null };   // les deux mains, leurs prises (saisir), et comment elles sont fermées en ce moment
+      for (const c of ["l", "r"]) for (const n in FAITES) this.mainsH[c][n] = mainFaite(this.mainsH[c], ...FAITES[n]);
       // les pièces du vélo qui ne bougent pas sur leur os : leur matrice locale est faite une fois
       this.velo.traverse(n => { if (n.isMesh && n !== this.chape && n !== this.chapeAv && !n.userData.bidon) { n.updateMatrix(); n.matrixAutoUpdate = false; } });
     }
@@ -225,10 +267,23 @@ window.Coureur = (function () {
     // un bras vers une cible, mélangé avec la pose qu'il a déjà (w = 0 : rien ne change)
     _bras(c, cible, w, pole) {
       if (w <= 0) return;
-      const os = this.os, ici = pos(os["hand_" + c]);
-      deuxOs(os["upperarm_" + c], os["lowerarm_" + c], os["hand_" + c], ici.lerp(cible, w), pole);
+      const os = this.os, ici = pos(os["hand_" + c]), E = pos(os["upperarm_" + c]), but = ici.clone().lerp(cible, w).addScaledVector(this._axes().cote, (c === "l" ? .32 : -.32) * w * (1 - w) * Math.min(1, ici.distanceTo(cible) / .5)), u = but.clone().sub(E).normalize();   // elle passe un peu au large du corps
+      const avant = auPlan(pos(os["lowerarm_" + c]).sub(E), ici.sub(E)); if (avant.lengthSq() > 1e-8) avant.normalize();   // le coude part d'où il est
+      deuxOs(os["upperarm_" + c], os["lowerarm_" + c], os["hand_" + c], but, auPlan(avant.lerp(auPlan(pole, u).normalize(), w), u));
     }
-    jouer(nom) { if (GESTES[nom]) { this._rangerBidon(); this.geste = { nom, t: 0 }; } }
+    // la main tournée vers q et fermée comme d (null : comme elle est), mélangée avec ce qu'elle a déjà
+    _main(c, q, d, w) {
+      if (w <= 0) return; const os = this.os, h = os["hand_" + c]; if (q) { tour(h).slerp(q, w); ecrire(h); }
+      if (d) { for (const n in d) { const o = os[n]; tourner(o, _q.copy(o.quaternion).slerp(d[n], w)); o.__m = o.__p = o.__r = true; perimer(o); } this.tenue[c] = null; }
+    }
+    // une main tournée d'après ses doigts et son dos (monde)
+    _versMain(c, F, N) { const f = F.clone().normalize(); return repere(f, auPlan(N, f).normalize()).multiply(this.mainsH[c].main); }
+    // les doigts se ferment sur ce que tient la main : rien à refaire tant que rien ne change
+    _fermer(c, L, frein) {
+      const cle = L.map(([G, w]) => G.n + ":" + w.toFixed(2)).join() + (frein > .01 ? frein.toFixed(2) : ""); if (this.tenue[c] === cle) return; this.tenue[c] = cle;
+      for (const n in L[0][0].d) { const o = this.os[n]; let t = 0; for (const [G, w] of L) { t += w; _r.copy(G.d[n]); if (frein > .01) _r.slerp(G.f[n], frein); if (t === w) _q.copy(_r); else _q.slerp(_r, w / t); } tourner(o, _q); o.__m = o.__p = o.__r = true; perimer(o); }
+    }
+    jouer(nom) { if (GESTES[nom]) { this._rangerBidon(); this.geste = { nom, t: 0 }; this.variante = Math.floor(hasard() * 12); } }
     /* (lot 2d) le niveau de détail selon la distance à la caméra : 0 = tout (moins de ~12 m) ; 1 = sans chaîne, câbles, dérailleurs, cassette,
        rayons (un voile à la place), doigts au repos ; 2 = en plus la figurine allégée (au-delà de ~30 m). Rien d'autre ne change. */
     detail(n) {
@@ -241,6 +296,9 @@ window.Coureur = (function () {
     _gestePossible(nom, o, vitesse, pente) {
       const s = this.s, calme = s.danse < .05 && s.pied < .05 && Math.abs(s.incline) < .05 && (o.virageProche || 0) < .1;
       if (nom === "boire") return calme && !!this._bidonVelo && this._bidonVelo.mesh.visible && Math.abs(pente) < .02 && vitesse > 4 && vitesse < 13;
+      if (nom === "paysage") return calme && vitesse > 3 && vitesse < 11 && pente < .03;
+      if (nom === "lunettes" && this.grille) return false;
+      if (nom === "lunettes" || nom === "secouer") return calme && vitesse > 2.5 && vitesse < 12 && pente < .05;
       return calme && vitesse > 2.5 && pente < .02;
     }
 
@@ -256,7 +314,8 @@ window.Coureur = (function () {
         const calme = o.calme !== false;
         if (this.cote >= 20 && this.plat > 3) { if (calme && this._gestePossible("etirer", o, vitesse, pente)) { this.cote = 0; this.jouer("etirer"); } else if (this.plat > 20) this.cote = 0; }
         else if (this.plat > 3 && this.cote < 20) this.cote = Math.max(0, this.cote - dt);
-        if (!this.geste && this.t > this.prochainGeste) { if (calme && this._gestePossible("boire", o, vitesse, pente)) { this.jouer("boire"); this.prochainGeste = this.t + 60 + hasard() * 90; } else this.prochainGeste = this.t + 5; }
+        if (!this.geste && this.t > this.prochainGeste) { const L = calme ? ["boire", "boire", "lunettes", "paysage", "secouer"].filter(n => n !== this.dernier && this._gestePossible(n, o, vitesse, pente)) : [];   // jamais deux fois le même à la suite
+          if (L.length) { this.dernier = L[Math.floor(hasard() * L.length)]; this.jouer(this.dernier); this.prochainGeste = this.t + 45 + hasard() * 70; } else this.prochainGeste = this.t + 5; }
       }
       // (lot 2d) ce que le jeu demande : fêter le passage de la ligne, saluer le fantôme qu'on double, regarder derrière quand il revient
       const veutG = o.fete === "record" ? "feteRecord" : o.fete ? "fete" : o.salut && !(vitesse < .35) ? "salut" : null;
@@ -301,7 +360,7 @@ window.Coureur = (function () {
       // le pédalier : il tourne, ou il se range (à plat en roue libre, pédale droite en haut devant à l'arrêt)
       const a0 = this.angle;
       if (libre || arret) { this.cad = lisser(this.cad, 45, dt, .6);
-        const per = arret ? 2 * Math.PI : Math.PI, cible = arret ? A_ARRET : A_PLAT;
+        const tourne = !arret && Math.abs(s.incline) > .13, per = arret || tourne ? 2 * Math.PI : Math.PI, cible = arret ? A_ARRET : tourne ? (s.incline > 0 ? Math.PI : 0) : A_PLAT;   // dans un virage en roue libre : le pied du dehors en bas
         let d = (((cible - this.angle) % per) + per) % per; if (d > per / 2) d -= per;
         this.angle += d * (1 - Math.exp(-dt / .25));
       } else { this.cad = lisser(this.cad, o.cadence == null ? (danse ? 68 : 88) : o.cadence, dt, .45); this.angle += this.cad / 60 * 2 * Math.PI * dt; }   // (lot 2d) la cadence du vélo arrive par à-coups (une fois par seconde) : les jambes changent de rythme en douceur
@@ -310,9 +369,8 @@ window.Coureur = (function () {
       if (this.vo.moulin) { this.tourVent = (this.tourVent || 0) + Math.min(9, vitesse * .9) * dt; this._tourner("moulin", -this.tourVent); }   // le moulin à vent : jamais plus d'un tour et demi par seconde
       /* (lot 2c) la cheville travaille : talon bas pendant la poussée (vers 100° après le point haut), pointe basse en remontant (vers 280°),
          un peu plus pointe basse en danseuse, à peu près à plat en roue libre ; la pédale suit la semelle */
-      const pointe = th => (.30 - .2 * Math.cos(th - Math.PI - 1.75)) * (1 - s.libre) + .12 * s.libre + .1 * s.danse;
-      this.inclPied = th => .2 + pointe(th);
-      this._tourner("pedale_l", -this.angle + this.inclPied(this.angle) - .44); this._tourner("pedale_r", -this.angle + this.inclPied(this.angle + Math.PI) - .44);
+      this.inclPied = th => (.12 - .2 * Math.cos(th - Math.PI - 1.75)) * (1 - s.libre) - .06 * s.libre + .1 * s.danse;   // la semelle : 0 à plat, + le talon levé
+      this._tourner("pedale_l", -this.angle + this.inclPied(this.angle)); this._tourner("pedale_r", -this.angle + this.inclPied(this.angle + Math.PI));
       // (lot 2d) les vitesses : quand la vitesse engagée change (et seulement en pédalant), la chape du dérailleur glisse et la chaîne passe de
       // pignon en pignon (~0,1 s chacun) ; un changement de plateau d'abord (~0,35 s). La chaîne avance avec le plateau où elle est.
       if (this.majChaine && this.niveau === 0) {
@@ -348,7 +406,7 @@ window.Coureur = (function () {
         const a = this.fz * .96 / .99; this.velo.rotation.x = a; this.velo.position.y = -.41 * a;   // l'avant s'abaisse d'autant (autour de la roue arrière)
       }
       // le vélo balance sous le danseur (du côté opposé à la jambe qui pousse) ; le tout penche dans les virages et à l'arrêt
-      this.velo.rotation.z = -(.15 + .1 * s.sprint) * s.danse * Math.sin(this.angle);   // (lot 2d) au sprint, le vélo balance plus fort   // (lot 2c) dans un virage, le coureur penche un peu moins que le vélo (le buste, plus bas)
+      this.velo.rotation.z = -(.15 + .1 * s.sprint) * this.balance * s.danse * Math.sin(this.angle);   // (lot 2d) au sprint, le vélo balance plus fort   // (lot 2c) dans un virage, le coureur penche un peu moins que le vélo (le buste, plus bas)
       this.pivot.rotation.z = -(s.incline + .15 * s.pied);
       // deux roues avant : elles penchent avec le vélo, mais chacune monte ou descend pour rester posée par terre
       for (const b of this.bras) { const d = -b.x * Math.tan(this.velo.rotation.z + this.pivot.rotation.z), a = Math.asin(Math.max(-.6, Math.min(.6, d / b.l))); b.bras.rotation.z = a; b.train.rotation.z = -a; }
@@ -356,38 +414,49 @@ window.Coureur = (function () {
 
       const os = this.os, vo = this.vo, G = this.groupe, { cote, devant, haut } = this._axes();
       // où sont les hanches : assis, en danseuse, debout au-dessus du cadre
-      const selle = pos(vo.selle);
-      const H = {
-        assis: selle.clone().add(haut.clone().multiplyScalar(.09)).add(devant.clone().multiplyScalar(.04)),
-        danse: selle.clone().add(haut.clone().multiplyScalar(.075)).add(devant.clone().multiplyScalar(.27)),   // debout sur les pédales : les hanches à peine plus haut que la selle, devant le pédalier
-        pied: G.localToWorld(V().set(.04, this.hHanche - .06, G.worldToLocal(selle.clone()).z + .3)),
+      const selle = pos(vo.selle), versAvant = (S, m) => { const g = G.worldToLocal(pos(vo.cocotte_l)); return Math.max(.0, Math.min(m, .62 * (g.z - S.z) - .06 - 1.1 * Math.max(0, g.y - S.y - .12))); };
+      const ouSont = {
+        assis: () => pos(vo.selle).addScaledVector(V(0, 1, 0).transformDirection(this.pivot.matrixWorld), ASSISE.haut).addScaledVector(devant, ASSISE.avant),
+        // debout sur les pédales : devant la selle (moins loin si le guidon revient vers lui), presque tendu quand une pédale est en bas ; le vélo balance dessous, lui reste au milieu, porté vers la jambe qui pousse
+        danse: () => { const S = G.worldToLocal(pos(vo.selle)); return G.localToWorld(V().set(.32 * S.x, S.y + .078 + .014 * Math.cos(2 * this.angle), S.z + versAvant(S, .27))); },
+        pied: () => G.localToWorld(V().set(.04, this.hHanche - .06, G.worldToLocal(pos(vo.selle)).z + .3)),
       };
+      const H = { assis: ouSont.assis(), danse: ouSont.danse(), pied: ouSont.pied() };
       const wA = Math.max(0, 1 - s.danse - s.pied), poidsH = { assis: wA, danse: s.danse, pied: s.pied };
       const hanches = V(); for (const k in H) hanches.add(H[k].clone().multiplyScalar(poidsH[k]));
-      // où vont les poignets : derrière les cocottes, sur le haut du cintre, en bas du cintre
-      const P = {
-        cocottes: c => pos(vo["cocotte_" + c]).add(devant.clone().multiplyScalar(-.055)).add(haut.clone().multiplyScalar(.015)),
-        haut: c => pos(vo["cintre_" + c]).add(devant.clone().multiplyScalar(-.035)).add(haut.clone().multiplyScalar(.025)),
-        bas: c => pos(vo["bas_" + c]).add(devant.clone().multiplyScalar(-.05)).add(haut.clone().multiplyScalar(.01)),
-      };
-      const poignet = c => { const p = V(); for (const m of MAINS) p.add(P[m](c).multiplyScalar(s[m])); return p.multiplyScalar(1 / (s.cocottes + s.haut + s.bas)); };
       const placer = h => { const C = this.coureur; for (const L of this.reposC) if (L[0].__t) reposer(L[0]);   // au repos, le milieu des hanches amené en h
         C.position.copy(this.pivot.worldToLocal(_a.copy(h))).sub(this.milieu); C.updateMatrix(); C.matrixWorld.multiplyMatrices(this.pivot.matrixWorld, C.matrix); quat(C, C.__w); this.racine.__p = this.racine.__r = true; perimer(this.racine); };
-      const pencher = a => { tournerMonde(os.pelvis, cote, a * .55); tournerMonde(os.spine_01, cote, a * .17); tournerMonde(os.spine_02, cote, a * .15); tournerMonde(os.spine_03, cote, a * .13); };
-      // le buste : pour chaque façon d'être (assis, danseuse, debout) et chaque prise du cintre, l'angle qui amène les épaules à 92 %
-      // de la longueur des bras des poignets (cherché une fois par dichotomie)
+      const pencher = a => { const x = V(1, 0, 0).transformDirection(this.pivot.matrixWorld); tournerMonde(os.pelvis, x, a * .55); tournerMonde(os.spine_01, x, a * .17); tournerMonde(os.spine_02, x, a * .15); tournerMonde(os.spine_03, x, a * .13); };   // autour de l'axe du vélo, même penché dans un virage
+      // où vont les coudes : vers le dehors et vers le bas, un peu plus écartés en danseuse ; sur les repose-coudes s'il y en a
+      const versLeCoude = (c, B, dan) => { const sg = c === "l" ? 1 : -1; return cote.clone().multiplyScalar(sg * (.32 + .25 * dan)).addScaledVector(haut, -.6).addScaledVector(devant, -.45); };
+      const barre = (c, m) => { const b = vo[(m === "cocottes" ? "cocotte_" : m === "haut" ? "cintre_" : "bas_") + c], P0 = b.userData.prise || { axe: [1, 0, 0], r: .018, dos: [0, 1, 0] }, q = quat(b, Q()), sg = c === "l" ? 1 : -1, axe = V().fromArray(P0.axe);
+        if (axe.z - sg * axe.x < 0) axe.negate(); return { os: b, p: pos(b), axe: axe.applyQuaternion(q), dos: V().fromArray(P0.dos).applyQuaternion(q), r: P0.r, plie: P0.plie, coude: P0.coude && this.velo.localToWorld(V().fromArray(P0.coude)) }; };
+      /* le buste et les mains : pour chaque façon d'être (assis, danseuse, debout) et chaque prise, l'angle qui amène les épaules à 92 % de la longueur des bras des poignets (cherché une fois par dichotomie),
+         puis la prise de chaque main d'après l'avant-bras ainsi trouvé (deux tours suffisent) */
       const penche = (etat, m) => {
         const k = etat + ":" + m; if (this.penches[k] != null) return this.penches[k];
-        const mains = P[m]("l").add(P[m]("r")).multiplyScalar(.5);
-        let bas = -.2, hautA = 1.6;
-        for (let i = 0; i < 14; i++) { const a = (bas + hautA) / 2; placer(H[etat]); pencher(a);
-          const ep = pos(os.upperarm_l).add(pos(os.upperarm_r)).multiplyScalar(.5);
-          if (ep.distanceTo(mains) > this.longBras * ({ assis: .92, danse: .78, pied: .86 })[etat]) bas = a; else hautA = a; }   // en danseuse les coudes plient davantage, le buste reste plus haut
-        return (this.penches[k] = (bas + hautA) / 2);
+        const rv = this.velo.rotation.z, rp = this.pivot.rotation.z, droit = (a, b) => { this.velo.rotation.z = a; this.pivot.rotation.z = b; this.pivot.updateWorldMatrix(false, false); this.velo.updateMatrixWorld(true); }; droit(0, 0);   // cherché vélo bien droit : la même prise à gauche et à droite
+        const ici = ouSont[etat](), selleY = pos(vo.selle).y;
+        const B = { l: barre("l", m), r: barre("r", m) }, G = {}, dan = etat === "danse" ? 1 : 0; let a = 0;
+        for (const c of ["l", "r"]) G[c] = saisir(this.mainsH[c], B[c], devant.clone().multiplyScalar(.75).addScaledVector(haut, -.6));
+        for (let tour_ = 0; tour_ < 2; tour_++) {
+          const mains = G.l.p.clone().add(G.r.p).multiplyScalar(.5), part = B.l.plie && etat === "assis" ? B.l.plie : { assis: .92, danse: .78 + .10 * ent((B.l.p.y - selleY - .1) / .2), pied: .86 }[etat];   // en danseuse les coudes plient davantage, le buste reste plus haut
+          let bas = -.2, hautA = 1.6;
+          for (let i = 0; i < 14; i++) { a = (bas + hautA) / 2; placer(ici); pencher(a);
+            const ep = pos(os.upperarm_l).add(pos(os.upperarm_r)).multiplyScalar(.5);
+            if (ep.distanceTo(mains) > this.longBras * part) bas = a; else hautA = a; }
+          for (const c of ["l", "r"]) { const E = pos(os["upperarm_" + c]), W = G[c].p, L1 = pos(os["lowerarm_" + c]).distanceTo(E), L2 = this.longBras - L1, v = W.clone().sub(E), d = Math.min(v.length(), this.longBras * .999), u = v.normalize(), x = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+            const pl = B[c].coude ? B[c].coude.clone().sub(E) : versLeCoude(c, B[c], dan), co = E.clone().addScaledVector(u, x).addScaledVector(auPlan(pl, u).normalize(), Math.sqrt(Math.max(0, L1 * L1 - x * x)));
+            G[c] = saisir(this.mainsH[c], B[c], W.clone().sub(co).normalize()); }
+        }
+        for (const c of ["l", "r"]) { const g = G[c], b = B[c].os; g.n = k; g.os = b; g.p.applyMatrix4(_M4.copy(b.matrixWorld).invert()); g.q.premultiply(quat(b, Q()).invert()); g.coude = B[c].coude ? 1 : 0; }   // gardée dans le repère du guidon
+        droit(rv, rp); this.prises[k] = G; return (this.penches[k] = a);
       };
       let lean = 0;
       for (const e in poidsH) if (poidsH[e] > .001) for (const m of MAINS) if (s[m] > .001) lean += poidsH[e] * s[m] * penche(e, m);
       lean /= (s.cocottes + s.haut + s.bas);
+      // la prise de chaque main en ce moment : une seule, ou le passage de l'une à l'autre
+      const tenues = c => { const L = []; for (const e in poidsH) if (poidsH[e] > .001) for (const m of MAINS) if (s[m] > .001) L.push([this.prises[e + ":" + m][c], poidsH[e] * s[m]]); const n = L.reduce((t, x) => t + x[1], 0); for (const x of L) x[1] /= n; return L; };
       if(o.routeBulle && !GV)lean+=this.appuiRoute*(1-s.pied)*(1-s.danse);
       lean += (.1 * fat + .12 * s.sprint) * (1 - s.pied);   // (lot 2d) fatigué, il se tasse ; au sprint, il plonge sur le guidon
       if (GV && GV.redresse) lean *= 1 - GV.redresse * ent(this.geste.t / .8) * ent((GV.duree - this.geste.t) / .8);
@@ -405,6 +474,11 @@ window.Coureur = (function () {
       const ef = s.effort * (1 - s.libre) * (1 - s.pied), hausse = (.07 * ef * ef + .04 * s.danse) * (1 - .6 * fat), avance = .05 * ef + .06 * s.danse;
       if (os.clavicle_l && os.clavicle_r) { tournerMonde(os.clavicle_l, devant, hausse); tournerMonde(os.clavicle_r, devant, -hausse); tournerMonde(os.clavicle_l, haut, -avance); tournerMonde(os.clavicle_r, haut, avance); }
       if (s.danse > .01) tournerMonde(os.spine_03, haut, .06 * s.danse * Math.sin(this.angle));
+      const poignet = c => { const W = V(); for (const [G, w] of tenues(c)) W.addScaledVector(_a.copy(G.p).applyMatrix4(G.os.matrixWorld), w); return W; };
+      if (GV && GV.corps) GV.corps(this, this.geste.t, ent(this.geste.t / .6) * ent((GV.duree - this.geste.t) / .6), { cote, devant, haut });
+      // jamais plus relevé (ou plus tourné) que le bras qui tient ne le permet : sinon la main ne toucherait plus la barre
+      const enAir = GV && GV.enAir ? GV.enAir(this) : "";
+      for (const c of ["l", "r"]) if (!enAir.includes(c)) { const W = poignet(c); for (let i = 0; i < 4; i++) { const trop = pos(os["upperarm_" + c]).distanceTo(W) - this.longBras * .985; if (trop < .001) break; const a = Math.min(.25, trop * 2.2); pencher(a); lean += a; } }
       // la tête : relevée vers la route, l'horizon gardé dans les virages ; de temps en temps un coup d'œil derrière l'épaule gauche
       tournerMonde(os.neck_01, cote, -lean * .38); tournerMonde(os.head, cote, -lean * .42 + .04 + .06 * s.effort + .025 * ef * Math.sin(2 * this.angle) + .2 * fat - .06 * s.sprint);   // (lot 2d) fatigué, la tête tombe   // (lot 2c) la tête marque chaque coup de pédale quand ça force
       tournerMonde(os.head, devant, s.incline * .35 - .05 * s.danse * Math.sin(this.angle));
@@ -420,32 +494,29 @@ window.Coureur = (function () {
       if (arret && this.arretT > 2.5) { const r = ent((this.arretT - 2.5) / .8), y = Math.sin((this.arretT - 2.5) * .55) * .5 * r;
         tournerMonde(os.neck_01, haut, y * .5); tournerMonde(os.head, haut, y * .5); }
       // les jambes : la plante du pied sur la pédale (la cheville derrière et au-dessus) ; à l'arrêt le pied gauche à terre
+      const ouvre = sg => .9 * s.libre * Math.max(0, Math.min(1, (s.incline * sg - .1) / .2));   // … et le genou du dedans qui s'ouvre
       const solPied = s.pied > .01 ? ent((s.pied - .15) / .7) : 0;
       for (const c of ["l", "r"]) {
-        const appui = pos(vo["appui_" + c]);
-        const th = this.angle + (c === "r" ? Math.PI : 0), incl = this.inclPied(th);
-        let chev = appui.clone().add(haut.clone().multiplyScalar(Math.sin(incl) * this.pied + .02)).add(devant.clone().multiplyScalar(-Math.cos(incl) * this.pied));
-        let bout = appui.clone().add(haut.clone().multiplyScalar(.02));
+        // la semelle posée à plat sur la pédale : la plante juste au-dessus de l'axe, la cheville derrière
+        const P = this.semelle, th = this.angle + (c === "r" ? Math.PI : 0), i = this.inclPied(th), long = devant.clone().multiplyScalar(Math.cos(i)).addScaledVector(haut, -Math.sin(i)), dessus = haut.clone().multiplyScalar(Math.cos(i)).addScaledVector(devant, Math.sin(i));
+        const bout = pos(vo["appui_" + c]).addScaledVector(dessus, P.hb + PEDALE), chev = bout.clone().addScaledVector(long, -P.l).addScaledVector(dessus, P.hf - P.hb);
         if (c === "l" && solPied > 0) {   // le pied gauche posé au sol, à plat, à côté du vélo
-          const zSel = G.worldToLocal(selle.clone()).z, terre = G.localToWorld(V().set(.27, .085, zSel + .42));
-          chev.lerp(terre.clone().add(haut.clone().multiplyScalar(.07 * Math.sin(Math.PI * solPied))), solPied);
-          bout.lerp(terre.clone().add(devant.clone().multiplyScalar(this.pied)).add(haut.clone().multiplyScalar(-.055)), solPied);
+          const zSel = G.worldToLocal(selle.clone()).z, terre = G.localToWorld(V().set(.27, P.hf, zSel + .42));
+          chev.lerp(terre.clone().addScaledVector(haut, .07 * Math.sin(Math.PI * solPied)), solPied);
+          bout.lerp(terre.clone().addScaledVector(devant, P.l).addScaledVector(haut, P.hb - P.hf), solPied);
         }
-        const pole = devant.clone().add(cote.clone().multiplyScalar(c === "l" ? .12 + .3 * solPied : -.12)).add(haut.clone().multiplyScalar(.15 * s.danse));
+        const pole = devant.clone().add(cote.clone().multiplyScalar(c === "l" ? .12 + .3 * solPied + ouvre(1) : -.12 - ouvre(-1))).add(haut.clone().multiplyScalar(.15 * s.danse));
         deuxOs(os["thigh_" + c], os["calf_" + c], os["foot_" + c], chev, pole);
         aligner(os["foot_" + c], os["ball_" + c], bout);
       }
-      // les bras : les poignets à leur prise, les coudes souples (plus pliés en danseuse)
+      // les bras : la main bien posée sur sa barre (sa place et sa rotation suivent le guidon), les coudes souples ; d'une prise à l'autre, elle se soulève un peu
       for (const c of ["l", "r"]) {
-        const sg = c === "l" ? 1 : -1, cible = poignet(c);
-        deuxOs(os["upperarm_" + c], os["lowerarm_" + c], os["hand_" + c], cible,
-          cote.clone().multiplyScalar(sg * (.32 + .25 * s.danse)).add(haut.clone().multiplyScalar(-.6)).add(devant.clone().multiplyScalar(-.45)));
-        const prise = V(); for (const m of MAINS) prise.add((m === "cocottes" ? pos(vo["cocotte_" + c]).add(devant.clone().multiplyScalar(.04)).add(haut.clone().multiplyScalar(-.02))
-          : m === "haut" ? pos(vo["cintre_" + c]).add(devant.clone().multiplyScalar(.06)).add(haut.clone().multiplyScalar(-.03))
-          : pos(vo["bas_" + c]).add(devant.clone().multiplyScalar(.07))).multiplyScalar(s[m]));
-        if (os["middle_01_" + c]) aligner(os["hand_" + c], os["middle_01_" + c], prise.multiplyScalar(1 / (s.cocottes + s.haut + s.bas)));
-        const lache = GV && GV.lache && (GV.lache === "deux" || (c === "l") === (this.salutCote === "l")) && this.geste.t > .25 && this.geste.t < GV.duree - .35;
-        if (this.niveau === 0 && !lache) serrer(os, vo, c, s, haut, s.frein * (1 - s.haut)); else if (os["hand_" + c].__serre != null) deplier(os, c);
+        const L = tenues(c), W = V(), q = Q(), h = os["hand_" + c]; let t = 0, coude = 0, vers = null;
+        for (const [G, w] of L) { t += w; W.addScaledVector(_a.copy(G.p).applyMatrix4(G.os.matrixWorld), w); quat(G.os, _r).multiply(G.q); if (t === w) q.copy(_r); else q.slerp(_r, w / t); if (G.coude) { coude += w; vers = G; } }
+        const pole = versLeCoude(c, null, s.danse); if (coude > .01) { const E = pos(os["upperarm_" + c]); pole.normalize().lerp(this.velo.localToWorld(V().fromArray(vers.os.userData.prise.coude)).sub(E).normalize(), coude); }
+        const fort = Math.max(...L.map(x => x[1])); if (fort < .98) W.addScaledVector(haut, .05 * Math.min(1, (1 - fort) * 2.2));
+        deuxOs(os["upperarm_" + c], os["lowerarm_" + c], h, W, pole);
+        h.__w.copy(q); ecrire(h); this._fermer(c, L, s.frein * (1 - s.haut) * (1 - s.pied));
       }
       if (GV) { const g = this.geste; g.t += dt * (g.vite ? 3 : 1);
         const w = ent(g.t / .6) * ent((GV.duree - g.t) / .6), ax = { cote, devant, haut };

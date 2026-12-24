@@ -365,12 +365,19 @@ window.VeloPop = (function () {
         L.push([tubeG(a.clone().sub(d), a.clone().add(d), G.r + .007, G.r + .007, 8), noir, "fort"], [tubeG(a, b, .0085, .0075, 6), noir, "fort"], [tubeG(b, e, .006, .0045, 6), "#C9CED6", "fort"]); nom("guidon"); } }
     if (G.faire) G.faire({ gd, C1: c.cadre, C2: c.cadre2, tube: (pts, r, hex, n = 8) => { const q = pts.map(A); q.length > 2 ? chemin(L, q, r, hex, "fort", n) : tube(L, q, r, hex, { n }); }, boite: (q, w, h, d, hex) => L.push([boiteG(A(q), w, h, d), hex, "fort"]), boule: (q, r, hex) => L.push([bouleG(A(q), r), hex, "fort"]),
       anneau: (pts, r, hex) => { const q = pts.map(A); q.push(q[0].clone(), q[1].clone()); const g = tuyau(q, r, 6, 0); g.userData.contour = contourTube(q, r, 6, 4); L.push([g, hex, "fort"]); } });
-    const acc = s => { const m = G.mains(s); return Object.fromEntries(Object.entries(m).map(([k, q]) => { const p = A(q); return [k, [p.z, p.y, p.x]]; })); };
-    return acc;
+    return s => prises(f, s);
   }
-  /* comment la main tient chaque prise : la direction du dos de la main (repère du vélo ; x vers le dehors avec s) : dessus pour une barre
-     qu'on tient paume en bas, vers le dehors sur des cocottes ou des poignées tournées vers l'avant (Coureur : serrer) */
-  const dosMains = (f, s) => GUIDONS_VELO[f.guidon].dos(s);
+  /* ce que tient chaque main, pour chaque prise (Coureur : saisir) : p, le milieu de la main, sur l'axe de la barre ; axe, la direction de la barre, vers l'index ; r, son rayon ;
+     dos, où regarde le dos de la main ; coude et plie : voir guidons.js. Dans le repère du vélo */
+  function prises(f, s) {
+    const G = GUIDONS_VELO[f.guidon], A = auGuidon(f), dos = G.dos(s), L = guidonLigne(f, s), l = [0], R = {}; L.forEach((p, i) => { if (i) l.push(l[i - 1] + p.distanceTo(L[i - 1])); });
+    for (const [m, q] of Object.entries(G.mains(s))) { let p, d, r = q.r;
+      if (q.de) { const a = A(q.de), b = A(q.a); p = a.clone().lerp(b, .5); d = b.sub(a).normalize(); }
+      else { const v = A(q); let mieux = 1e9; for (let i = 1; i < L.length; i++) { const u = L[i].clone().sub(L[i - 1]), t = Math.max(0, Math.min(1, v.clone().sub(L[i - 1]).dot(u) / u.lengthSq())), c = L[i - 1].clone().addScaledVector(u, t), e = c.distanceTo(v); if (e < mieux) { mieux = e; p = c; const w = l[i - 1] + t * u.length(), ici = x => { const k = Math.max(1, l.findIndex(y => y >= x - 1e-9)); return L[k - 1].clone().lerp(L[k], (x - l[k - 1]) / (l[k] - l[k - 1])); }, bout = l[l.length - 1]; d = ici(Math.min(bout, w + .035)).sub(ici(Math.max(0, w - .035))).normalize(); r = G.poignee && w > G.poignee * bout ? G.rPoignee || G.r + .001 : G.r; } } }
+      if (d.z - s * d.x < 0) d.negate();
+      R[m] = { p, axe: d.toArray(), r, dos: dos[m], plie: q.plie, coude: q.coude && A(q.coude).toArray() }; }
+    return R;
+  }
   /* le pneu, d'une seule peau lisse de 40 pans, du sommet à la jante. Jamais deux anneaux l'un dans l'autre : leurs facettes se dépassaient, en tirets orange qui
      tournaient avec la roue (Kiki, 23/12). Le flanc de couleur est peint par la matière (matieres.js) : « motif » = sa sorte (1 caramel, 2 crème) + la place
      sur le tour du boudin (0 au sommet, 0,5 au plus large, 1 à la jante) */
@@ -526,7 +533,7 @@ window.VeloPop = (function () {
     L.push([tubeG(p0, p1, rb, rb, 12), "#F2F0E8", "fort", "bidon"]);                                                       // le corps
     L.push([tubeG(p1, p1.clone().addScaledVector(ax, .022), rb * .82, rb * .82, 12), c.cadre, "fort", "bidon"]);           // le bouchon
     L.push([tubeG(p1.clone().addScaledVector(ax, .022), p1.clone().addScaledVector(ax, .036), .009, .006, 8), "#1C1C22", "fort", "bidon"]);   // la tétine
-    BIDON = { centre: p0.clone().lerp(p1, .5), axe: ax.clone(), n: n.clone() };   // (lot 2c) d'où le coureur le prend
+    BIDON = { centre: p0.clone().lerp(p1, .5), axe: ax.clone(), n: n.clone(), r: rb, haut: p0.distanceTo(p1) / 2 + .036 };   // (lot 2c) d'où le coureur le prend
     for (const k of [.22, .72]) {   // le porte-bidon : deux colliers et leurs vis dans le tube
       const q = p0.clone().addScaledVector(ax, lb * k);
       L.push([tubeG(q.clone().addScaledVector(ax, -.008), q.clone().addScaledVector(ax, .008), rb + .005, rb + .005, 12), "#2A2B30", "fort"]);
@@ -798,8 +805,7 @@ window.VeloPop = (function () {
     freins(parOs.velo, parOs.direction, parOs.fourche_bas, f, c); const tr = transmission(parOs.velo, f);
     if (deux) { nom("bras"); brasAvant(parOs.bras_l, 1, c); brasAvant(parOs.bras_r, -1, c); }
     NOM = ""; if (CONTROLE) { CONTROLE = verifier(parOs, f, A, deux); return null; }
-    for (const [s, k] of [[1, "l"], [-1, "r"]]) { const a = acc(s), dm = dosMains(f, s);
-      for (const m of ["cocotte", "cintre", "bas"]) bone(m + "_" + k, P(a[m][0], a[m][1], a[m][2]), dir).userData.dos = dm[m]; }
+    for (const [s, k] of [[1, "l"], [-1, "r"]]) { const a = acc(s); for (const m of ["cocotte", "cintre", "bas"]) bone(m + "_" + k, a[m].p, dir).userData.prise = a[m]; }
     const O = V3(0, 0, 0); roue(parOs.roue_av, f, c, deux ? Object.assign(V3(0, 0, 0), { s: -1 }) : O, true, ROUES.av); roue(parOs.roue_ar, f, c, O, false, ROUES.ar);
     if (deux) roue(parOs.roue_av2, f, c, O, true, ROUES.av);
     if (parOs.moulin) bone("moulin", parOs.moulin.centre, velo);
@@ -828,7 +834,7 @@ window.VeloPop = (function () {
         if (tag) m.userData.tag = tag;
         if (voile) { m.userData.voile = ROUES_VELO[f.roues].voile || 1; m.visible = false; m.renderOrder = 2; }
         if (tag === "plate") m.visible = false;   // les pédales automatiques par défaut (Figurine.habiller choisit selon les chaussures)
-        if (tag === "bidon" && BIDON) m.userData.bidon = { centre: BIDON.centre.clone().sub(o), axe: BIDON.axe.clone(), n: BIDON.n.clone() };
+        if (tag === "bidon" && BIDON) m.userData.bidon = { centre: BIDON.centre.clone().sub(o), axe: BIDON.axe.clone(), n: BIDON.n.clone(), r: BIDON.r, haut: BIDON.haut };
         if (m.visible) triangles += geo.attributes.position.count / 3; }
     }
     // la chaîne : un maillage qui bouge (ses maillons avancent avec le pédalier)

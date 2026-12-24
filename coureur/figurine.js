@@ -102,7 +102,7 @@ window.Figurine = (function () {
         const a = pt(r0, k), b = pt(r0, (k + 1) % n), c = pt(r1, (k + 1) % n), d = pt(r1, k), col = coul(r0, k);
         const N=(j,c)=>marche ? nm : lisse ? normaleAnneau(j,c) : nrm(R[j],c,sl);
         const na=N(i,k),nb=N(i,(k+1)%n),nc=N(i+1,(k+1)%n),nd=N(i+1,k);
-        tri(a, b, c, col, na, nb, nc); tri(a, c, d, col, na, nc, nd); muet.push(r0.m, r0.m, r1.m, r0.m, r1.m, r1.m);
+        tri(a, b, c, col, na, nb, nc); tri(a, c, d, col, na, nc, nd); for (const r of [r0, r0, r1, r0, r1, r1]) muet.push(r.m || 0);
       }
     }
     const bout = (r, k, sg) => { const v = V(...nrm(r, k, 0)).multiplyScalar(.55).add(V(0, sg * .85, 0)).normalize(); return v.toArray(); };
@@ -188,7 +188,7 @@ window.Figurine = (function () {
   // fin(os) : une case plus petite pour cet os, et ses couleurs comptent (la tête : le nez, le menton, un pompon gardent leur propre contour)
   function alleger(g, cell, uni, long, fin) {
     const P = g.attributes.position, SI = g.attributes.skinIndex, C = g.attributes.color, FL = g.attributes.flotte, n = P.count, cles = new Map(), rep = new Int32Array(n), som = [];
-    const q = i => C && (!uni || fin && fin(SI.getX(i))) ? Math.round(C.getX(i) * 12) * 169 + Math.round(C.getY(i) * 12) * 13 + Math.round(C.getZ(i) * 12) : 0;   // une couleur ne bave jamais sur sa voisine
+    const q = i => C && (!uni || fin && fin(SI.getX(i)) < cell) ? Math.round(C.getX(i) * 12) * 169 + Math.round(C.getY(i) * 12) * 13 + Math.round(C.getZ(i) * 12) : 0;   // une couleur ne bave jamais sur sa voisine
     for (let i = 0; i < n; i++) { const os = SI.getX(i), c = fin && fin(os) || cell, k = os + (FL && Math.abs(FL.getX(i)) > .31 ? "v" : "") + ":" + q(i) + ":" + Math.floor(P.getX(i) / c + (c < cell ? .5 : 0)) + ":" + Math.floor(P.getY(i) / (long && long(os) || c)) + ":" + Math.floor(P.getZ(i) / c);
       let j = cles.get(k); if (j === undefined) { j = som.length; cles.set(k, j); som.push([i, 0, 0, 0, 0]); }
       const s = som[j]; s[1] += P.getX(i); s[2] += P.getY(i); s[3] += P.getZ(i); s[4]++; rep[i] = j; }
@@ -386,6 +386,7 @@ window.Figurine = (function () {
     for (const [n, p, q, s] of e.reposC) { n.position.copy(p); n.quaternion.copy(q); n.scale.copy(s); }
     e.groupe.updateMatrixWorld(true);
     let corps = null; e.coureur.traverse(n => { if (n.name === "corps") corps = n; });
+    e.lunettes = f.lunettes !== "aucune" || f.tete === "aero"; e.grille = f.tete === "foot";   // ce que sa main trouve devant son visage (coureur.js : lunettes)
     if (e.figurine) { e.figurine.parent.remove(e.figurine); e.figurine.geometry.dispose(); }
     if (e.figurineLoin) { e.figurineLoin.parent.remove(e.figurineLoin); e.figurineLoin.geometry.dispose(); e.figurineLoin = null; }
     const inv = new THREE.Matrix4().copy(corps.matrixWorld).invert(), P = nom => V().setFromMatrixPosition(e.os[nom].matrixWorld).applyMatrix4(inv);
@@ -461,7 +462,7 @@ window.Figurine = (function () {
 
     /* les bras : une épaule ronde, la manche, le poignet, la main */
     for (const [s, c] of [[1, "l"], [-1, "r"]]) {
-      const ep = P("upperarm_" + c), co = P("lowerarm_" + c), po = P("hand_" + c), M1 = P("middle_01_" + c), M3 = P("middle_03_" + c);
+      const ep = P("upperarm_" + c), co = P("lowerarm_" + c), po = P("hand_" + c);
       const manche = COUPE.fin === .5 && profil ? .566 : COUPE.fin, colM = uni ? c1 : COUPE.fin ? c1 : peau, colPoignet = c2, ample = COUPE.ample || 0, sorteP = COUPE.poignet || "bande";
       const bras = profil ? profil.bras : 1;
       const ra = .054 * bras, rb = (profil ? .042 : .046)*bras, rc = (profil ? .041 : .044)*bras, rd = profil ? .031 : .036, am = .008 + ample, rt = t => ra - (ra - rb) * t;
@@ -510,7 +511,7 @@ window.Figurine = (function () {
       if (profil && manche < 1) anneauxA.splice(1,0,[.20,.046*bras,.049*bras,peau,-.003],[.46,.039*bras,.041*bras,peau]);
       if (MOTIF.rayes && manche >= 1) anneauxA = teinter(anneauxA, rayer(LA, .06), colM);
       anneauxA = lelong(anneauxA); A.mettre(fuseau(co, po, F, anneauxA,8,[true,true],false,!!profil), null, "lowerarm_" + c);
-      main(A, f, c, s, po, M1, M3, P("index_01_" + c), P("pinky_01_" + c), P("thumb_01_" + c), P("thumb_03_" + c), P("middle_02_" + c), e.os["index_02_" + c] ? P("index_02_" + c) : null);
+      main(A, f, c, s, P);
     }
 
     /* les jambes */
@@ -598,33 +599,49 @@ window.Figurine = (function () {
   }
 
 
-  /* ---------- la main : un gant (paume, bloc des doigts, pouce), qui suit les os des doigts ---------- */
-  function main(A, f, c, s, po, M1, M3, I1, P1, T1, T3, M2, I2) {
-    const d = M1.clone().sub(po), lat = I1.clone().sub(P1).normalize(), ax = d.clone().normalize(), nrm = ax.clone().cross(lat).normalize();
-    const cadre = (C, X, Y, Z) => new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(C);
-    const gant = f.gants, peau = f.peau, colG = f.gants_couleur, X = lat.clone().cross(nrm).normalize().multiplyScalar(-1);   // X ≈ en travers, Y = le long, Z = dos de la main
-    const dos = nrm.clone(), Ymain = ax, Xmain = Ymain.clone().cross(dos).normalize();
-    const cPaume = gant === "aucun" ? peau : colG, moufle = gant === "moufles", cDoigts = gant === "longs" || moufle ? colG : peau;
-    A.mettre(placer(pave(moufle ? .106 : .098, d.length() + .035, moufle ? .064 : .056, .018, 2), cadre(po.clone().addScaledVector(ax, d.length() * .55).addScaledVector(dos, .008), Xmain, Ymain, dos)), cPaume, "hand_" + c);
-    if (gant === "mitaines") A.mettre(placer(pave(.06, .02, .01, .004), cadre(po.clone().addScaledVector(ax, d.length() * .45).addScaledVector(dos, .037), Xmain, Ymain, dos)), eclaircir(colG, .25), "hand_" + c);   // le scratch du dos
-    const dd = M3.clone().sub(M1).normalize(), Xd = dd.clone().cross(dos).normalize(), dosD = Xd.clone().cross(dd).normalize();
-    // les doigts en deux morceaux (8/12) : la première phalange suit middle_01, le reste middle_02 ; ils se replient sur le guidon (Coureur : serrer)
-    const l1 = M2.clone().sub(M1).dot(dd), d1 = l1 + .016, d2 = .1 - l1 + .004;
-    /* (lot 2c, « des blocs ») l'index à part, sur ses os (il se tend vers le levier de frein), les trois autres doigts ensemble ; un petit jour
-       entre les deux. sI : le côté de l'index dans le repère des doigts */
-    const sI = Math.sign(Xd.dot(lat)) || 1, oI = sI * .035, oR = -sI * .013, os1 = I2 ? "index_01_" + c : "middle_01_" + c, os2 = I2 ? "index_02_" + c : "middle_02_" + c;
-    if (moufle) {   // les quatre doigts ensemble, bien au chaud, et le poignet côtelé
-      A.mettre(placer(pave(.100, d1 + .012, .052, .024, 2), cadre(M1.clone().addScaledVector(dd, -.009 + d1 / 2), Xd, dd, dosD)), colG, "middle_01_" + c); A.mettre(placer(pave(.096, d2, .048, .023, 2), cadre(M1.clone().addScaledVector(dd, l1 - .006 + d2 / 2), Xd, dd, dosD)), colG, "middle_02_" + c);
-      A.mettre(fuseau(po.clone().addScaledVector(ax, -.030), po.clone().addScaledVector(ax, .022), dos, [[0, .046, .044, f.couleurs[1]], [1, .046, .042, f.couleurs[1]]], 8), null, "hand_" + c);
-    } else {
-    A.mettre(placer(pave(.066, d1, .04, .016, 2), cadre(M1.clone().addScaledVector(dd, -.005 + d1 / 2).addScaledVector(Xd, oR), Xd, dd, dosD)), cDoigts, "middle_01_" + c);
-    A.mettre(placer(pave(.064, d2, .036, .015, 2), cadre(M1.clone().addScaledVector(dd, l1 - .006 + d2 / 2).addScaledVector(Xd, oR), Xd, dd, dosD)), cDoigts, "middle_02_" + c);
-    A.mettre(placer(pave(.024, d1, .036, .011, 2), cadre(M1.clone().addScaledVector(dd, -.005 + d1 / 2).addScaledVector(Xd, oI), Xd, dd, dosD)), cDoigts, os1);
-    A.mettre(placer(pave(.022, d2 - .006, .032, .01, 2), cadre(M1.clone().addScaledVector(dd, l1 - .006 + (d2 - .006) / 2).addScaledVector(Xd, oI), Xd, dd, dosD)), cDoigts, os2); }
-    if (gant === "mitaines") { A.mettre(placer(pave(.07, .026, .044, .01, 2), cadre(M1.clone().addScaledVector(dd, .005).addScaledVector(Xd, oR), Xd, dd, dosD)), colG, "middle_01_" + c);   // le bout de mitaine
-      A.mettre(placer(pave(.028, .026, .04, .009, 2), cadre(M1.clone().addScaledVector(dd, .005).addScaledVector(Xd, oI), Xd, dd, dosD)), colG, os1); }
-    const tb = T3.clone().sub(T1).normalize();
-    A.mettre(fuseau(T1, T3.clone().addScaledVector(tb, .02), dos, [[0, moufle ? .026 : .022, moufle ? .026 : .022, cDoigts], [1, moufle ? .024 : .019, moufle ? .024 : .019, cDoigts]], 6), null, "thumb_01_" + c);
+  /* ---------- la main : une paume galbée, quatre doigts et un pouce, d'une seule peau qui plie avec les os ----------
+     boyau(anneaux, n) : une peau tendue sur une suite d'anneaux { p, x, z, rx, rz, c, os, os2, w } (son milieu, ses deux axes, ses deux rayons, sa couleur, l'os qu'il suit et la part du deuxième) ;
+     deux anneaux au même endroit font une marche (le bord d'une mitaine). Le bout est fermé, arrondi. */
+  function boyau(R, n = 6) {
+    const pos = [], nor = [], cou = [], o1 = [], o2 = [], w2 = [], q = (r, k) => { const a = (k + .5) / n * 2 * PI; return r.p.clone().addScaledVector(r.x, r.rx * Math.sin(a)).addScaledVector(r.z, r.rz * Math.cos(a)); };
+    const nm = (r, k) => { const a = (k + .5) / n * 2 * PI; return r.x.clone().multiplyScalar(Math.sin(a) / r.rx).addScaledVector(r.z, Math.cos(a) / r.rz).normalize(); };
+    const met = (r, p, m, c) => { pos.push(p.x, p.y, p.z); nor.push(m.x, m.y, m.z); cou.push(c); o1.push(r.os); o2.push(r.os2 || r.os); w2.push(r.os2 ? r.w : 0); };
+    for (let i = 0; i < R.length - 1; i++) { const a = R[i], b = R[i + 1], e = b.p.clone().sub(a.p), marche = e.length() < .0015, axe = marche ? a.x.clone().cross(a.z).multiplyScalar(b.rx < a.rx ? -1 : 1) : null;
+      for (let k = 0; k < n; k++) { const k2 = (k + 1) % n, A = q(a, k), B = q(a, k2), C = q(b, k2), D = q(b, k), N = (r, h) => marche ? axe : nm(r, h);
+        for (const [r, P, h] of [[a, A, k], [a, B, k2], [b, C, k2], [a, A, k], [b, C, k2], [b, D, k]]) met(r, P, N(r, h), a.c); } }
+    const f = R[R.length - 1], av = f.p.clone().sub(R[R.length - 2].p).normalize(), bout = f.p.clone().addScaledVector(av, f.pointe == null ? Math.min(f.rx, f.rz) * .55 : f.pointe);
+    for (let k = 0; k < n; k++) { const k2 = (k + 1) % n, m = h => nm(f, h).multiplyScalar(.6).add(av).normalize(); met(f, q(f, k), m(k), f.c); met(f, q(f, k2), m(k2), f.c); met(f, bout, av, f.c); }
+    // tout regarde dehors, à la main gauche comme à la droite
+    const u = V(pos[3] - pos[0], pos[4] - pos[1], pos[5] - pos[2]).cross(V(pos[6] - pos[0], pos[7] - pos[1], pos[8] - pos[2])), dehors = q(R[0], 0).sub(R[0].p);
+    if (u.dot(dehors) < 0) for (let i = 0; i < pos.length / 3; i += 3) { for (const [T, d] of [[pos, 3], [nor, 3], [cou, 1], [o1, 1], [o2, 1], [w2, 1]]) for (let e = 0; e < d; e++) { const t = T[(i + 1) * d + e]; T[(i + 1) * d + e] = T[(i + 2) * d + e]; T[(i + 2) * d + e] = t; } }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); Object.assign(g.userData, { normales: nor, couleurs: cou, os: o1, os2: o2, w2 }); return g;
+  }
+  function main(A, f, c, s, P) {
+    const W = P("hand_" + c), m1 = P("middle_01_" + c), F = m1.clone().sub(W).normalize(), L = P("index_01_" + c).sub(P("pinky_01_" + c)); L.addScaledVector(F, -L.dot(F)).normalize();   // F : vers les doigts ; L : vers l'index
+    const N = s > 0 ? L.clone().cross(F) : F.clone().cross(L), sorte = f.gants, peau = f.peau, G = f.gants_couleur, nue = sorte === "aucun", moufle = sorte === "moufles", H = "hand_" + c, cP = nue ? peau : G, cD = sorte === "longs" || moufle ? G : peau, e = nue ? 0 : .0012;
+    const dans = p => { const d = p.clone().sub(W); return [d.dot(F), d.dot(N), d.dot(L)]; }, K = ["index", "middle", "ring", "pinky"].map(d => ({ d, J: [1, 2, 3].map(k => P(d + "_0" + k + "_" + c)) })), l0 = (dans(K[0].J[0])[2] + dans(K[3].J[0])[2]) / 2, pente = (dans(K[0].J[0])[0] - dans(K[3].J[0])[0]) / (dans(K[0].J[0])[2] - dans(K[3].J[0])[2]);
+    // la paume : du poignet aux phalanges, plus large et plus fine vers les doigts, coupée en biais comme la ligne des phalanges
+    const an = (ff, rx, rz, l, biais, n0 = 0, plus = {}) => Object.assign({ p: W.clone().addScaledVector(F, ff).addScaledVector(L, l).addScaledVector(N, n0), x: L.clone().addScaledVector(F, pente * biais).normalize(), z: N, rx: rx + e, rz: rz + e, c: cP, os: H }, plus), lp = l0 * .6;
+    // le poignet : la peau (ou le gant long) continue celle du bras ; une mitaine ou une moufle a son bord net, et sa bande
+    const cB = moufle ? f.couleurs[1] : eclaircir(G, .28), rB = moufle ? .0400 : .0350, haut = nue || sorte === "longs" ? [an(-.014, nue ? .0302 : .0345, nue ? .0302 : .0345, 0, 0, 0, { os: "lowerarm_" + c }), an(.014, nue ? .0312 : .0345, nue ? .0280 : .0310, 0, 0)]
+      : [an(moufle ? -.012 : .002, .0270, .0270, 0, 0, 0, { c: cB }), an(moufle ? -.012 : .002, rB, rB - .0015, 0, 0, 0, { c: cB }), an(.021, .0350, .0300, lp * .3, 0)];
+    A.mettre(boyau([...haut, an(.052, .0425, .0265, lp, .2, -.001), an(.086, .0480, .0245, l0, .8), an(.108, .0470, .0195, l0, 1, .001, { pointe: .006 })], 10), null, H, { nom: "main" });
+    // les doigts : chacun ses trois phalanges, la jointure un peu plus large
+    const doigt = (J, r, os, cols, long) => { const u = [J[1].clone().sub(J[0]).normalize(), J[2].clone().sub(J[1]).normalize()]; u.push(u[1]); const B = u.map(d => { const z = N.clone().addScaledVector(d, -N.dot(d)).normalize(); return { z, x: d.clone().cross(z).normalize() }; });
+      const a = (j, t, k, c0, o2, w) => { const l = j < 2 ? J[j + 1].distanceTo(J[j]) : long; return { p: J[j].clone().addScaledVector(u[j], l * t), x: B[j].x, z: B[j].z, rx: r * k, rz: r * k, c: c0, os: os[j], os2: o2, w }; };
+      const [c1, c2] = cols, bord = c1 !== c2, L_ = [Object.assign(a(0, -.25, .98, c1), { os: H }), a(0, .12, 1.04, c1, H, .35)];
+      if (bord) L_.push(a(0, .62, 1.10, c2));   // la couleur change net au bord de la mitaine
+      L_.push(Object.assign(a(1, 0, 1.0, c2, os[0], .5)), Object.assign(a(2, 0, .94, c2, os[1], .5)), Object.assign(a(2, .72, .84, c2)));
+      return boyau(L_, 6); };
+    if (moufle) { const C = (j, t) => { const q = V(); for (const d of [K[1], K[2]]) q.add(d.J[j]); return q.multiplyScalar(.5).addScaledVector(F, t); }, r = (p, rx, rz, os, o2, w, x = {}) => Object.assign({ p, x: L, z: N, rx, rz, c: G, os, os2: o2, w }, x), o = k => "middle_0" + k + "_" + c;
+      A.mettre(boyau([r(C(0, -.02), .047, .027, H), r(C(0, .008), .049, .028, o(1), H, .4), r(C(1, 0), .047, .027, o(2), o(1), .5), r(C(2, 0), .043, .024, o(3), o(2), .5), r(C(2, .022), .031, .018, o(3), null, 0, { pointe: .008 })], 10), null, H, { nom: "main" }); }
+    else K.forEach(({ d, J }, i) => { const r = [.0126, .0128, .0124, .0112][i]; A.mettre(doigt(J, r + e * .5, [1, 2, 3].map(k => d + "_0" + k + "_" + c), sorte === "mitaines" ? [G, peau] : [cD, cD], [.024, .026, .025, .021][i]), null, H, { nom: "main" }); });
+    // le pouce : il sort du gras de la main
+    const T = [1, 2, 3].map(k => P("thumb_0" + k + "_" + c)), to = k => "thumb_0" + k + "_" + c, uT = [T[1].clone().sub(T[0]).normalize(), T[2].clone().sub(T[1]).normalize()], cadre = d => { const z = N.clone().addScaledVector(d, -N.dot(d)).normalize(); return { x: d.clone().cross(z).normalize(), z }; }, B = uT.map(cadre), kT = moufle ? 1.45 : 1, cT = sorte === "mitaines" ? peau : cD;
+    const t = (p, b, r, c0, os, os2, w, x = {}) => Object.assign({ p, x: b.x, z: b.z, rx: r * kT, rz: r * kT, c: c0, os, os2, w }, x), L3 = [t(T[0].clone().addScaledVector(uT[0], -.010), B[0], .0195, cP, H), t(T[0].clone().addScaledVector(uT[0], .012), B[0], .0185, cP, to(1), H, .3)];
+    if (sorte === "mitaines") L3.push(t(T[0].clone().lerp(T[1], .82), B[0], .0172, peau, to(1)));
+    L3.push(t(T[1], B[1], .0150, cT, to(2), to(1), .5), t(T[2], B[1], .0145, cT, to(3), to(2), .5), t(T[2].clone().addScaledVector(uT[1], .019), B[1], .0118, cT, to(3)));
+    A.mettre(boyau(L3, 6), null, H, { nom: "main" });
   }
 
   /* ---------- la chaussure : une vraie chaussure (semelle, empeigne, talon, serrage), selon la fiche ---------- */
@@ -753,7 +770,7 @@ window.Figurine = (function () {
       mettre(nappe(Gb.relief(T, E, .8, .8), { u0: -84, u1: 84, nu: 20, haut: u => bord(Math.abs(u)), bas: u => bas(Math.abs(u)), nv: 7, eps: 0, fond: (u, v) => -E(u, v), col: cc, lisse: true, muet: true }), "barbe");
     }
     if (f.barbe !== "aucune") { const crocs = f.barbe === "moustache", l = crocs ? 24 : 19, n = 7;
-      for (const s of [1, -1]) { const mi = x => -26.4 - 2.6 * Math.sin(x * PI * .8) + (crocs ? 6.5 * Math.pow(x, 3.2) : -2.6 * x * x), ep = x => 3.5 * Math.pow(1 - x, crocs ? .62 : .5) * (.72 + .28 * lis(0, .22, x)) + .3;
+      for (const s of [1, -1]) { const mi = x => -26.4 - 2.6 * Math.sin(x * PI * .8) + (crocs ? 6.5 * Math.pow(Math.max(0, x), 3.2) : -2.6 * x * x), ep = x => 3.5 * Math.pow(Math.max(0, 1 - x), crocs ? .62 : .5) * (.72 + .28 * lis(0, .22, x)) + .3;
         const S = Gb.relief((x, k, e) => T(s * l * x, mi(x) + k * ep(x), e), (x, k) => .003 + .0135 * Math.sqrt(Math.max(0, 1 - k * k)) * Math.pow(1 - x * .82, .6) * (.8 + .2 * lis(0, .2, x)), .02, .06);
         mettre(nappe(S, { u0: 0, u1: 1, nu: n, haut: 1, bas: -1, nv: 4, eps: 0, bords: false, col: cc, lisse: true, muet: true }), "moustache", { appui: "libre" }); } }
 

@@ -3,8 +3,8 @@
     python tests/melanges.py [N]     toutes les pièces deux à deux, puis N vélos tirés au sort (1 000 sans rien dire) ; plusieurs fenêtres à la fois
 
 Ce qui est regardé (`verifier` de coureur/velopop.js) : aucune pièce dans un pneu, même quand la fourche s'enfonce ou que le vélo penche sur ses deux roues avant ;
-aucun accessoire là où passent les pieds ni dans un autre accessoire ; l'avant ne dépasse pas 90 cm ; rien sous la route. Puis, cycliste assis : les mains sur le
-guidon et les pieds sur les pédales, avec chaque guidon, chaque position et chaque avant. Et chaque peinture se pose sur chaque cadre et chaque avant. Le même tirage à chaque fois : un défaut se retrouve."""
+aucun accessoire là où passent les pieds ni dans un autre accessoire ; l'avant ne dépasse pas 90 cm ; rien sous la route. Puis, cycliste en selle : chaque main
+posée sur sa barre, les doigts refermés dessus, le poignet souple, les pieds sur les pédales, les mains loin des cuisses, tout un tour de pédale, avec chaque guidon, chaque position, chaque avant et chaque prise (danseuse et virage compris). Et chaque peinture se pose sur chaque cadre et chaque avant. Le même tirage à chaque fois : un défaut se retrouve."""
 import os
 import sys
 import time
@@ -27,10 +27,20 @@ PEINDRE = """([M, DE]) => { const P = VeloPop.PIECES, B = equipementPuys(false).
   for (const cadre in P.cadre.choix) for (const avant in P.avant.choix) for (const finition in P.finition.choix) { if (rang++ % DE !== M) continue; n++; const v = VeloPop.fabriquer(Object.assign({}, B, {cadre, avant, finition})).scene;
     v.traverse(o => { if (!o.isMesh) return; for (const k of ["position", "normal", "color", "motif"]) { const a = o.geometry.attributes[k]; if (a && !a.array.every(x => x === x)) R.push(`${finition} sur ${cadre} (${avant}) : ${k} faux`); } o.geometry.dispose(); }); }
   return {n, R}; }"""
-ASSIS = """async ([M, DE]) => { const P = VeloPop.PIECES, B = equipementPuys(false), R = []; let n = 0, pire = 0; let rang = 0; const v = new THREE.Vector3(), w = new THREE.Vector3();
+ASSIS = """async ([M, DE]) => { const P = VeloPop.PIECES, B = equipementPuys(false), R = []; let n = 0, pire = 0, rang = 0; const V = () => new THREE.Vector3(), au = o => V().setFromMatrixPosition(o.matrixWorld), deg = 180 / Math.PI, coin = (a, o, b) => a.clone().sub(o).angleTo(b.clone().sub(o)) * deg;
+  const loin = (p, a, b) => { const d = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(d) / d.lengthSq())); return p.distanceTo(a.clone().addScaledVector(d, t)); };
   for (const guidon in P.guidon.choix) for (const position in P.position.choix) for (const avant in P.avant.choix) { if (rang++ % DE !== M) continue; const e = await Coureur.equipage({velo: VeloPop.fabriquer(Object.assign({}, B.velo, {guidon, position, avant}))}); e.gestesAuto = false; e.prochainRegard = 1e9;
-    for (const mains of ["cocottes", "haut", "bas"]) { for (let i = 0; i < 40; i++) e.poser(1 / 30, {cadence: 80, vitesse: 6, effort: .4, mains, danse: false}); e.groupe.updateMatrixWorld(true); n++;
-      for (const c of ["l", "r"]) { const a = e.vo[{cocottes: "cocotte_", haut: "cintre_", bas: "bas_"}[mains] + c].getWorldPosition(v), m = e.os["hand_" + c].getWorldPosition(w), d = a.distanceTo(m), p = e.vo["appui_" + c].getWorldPosition(v).distanceTo(e.os["ball_" + c].getWorldPosition(w)); pire = Math.max(pire, d); if (d > .125) R.push(`${guidon} ${position} ${avant} ${mains} : la main ${c} à ${(d * 100).toFixed(0)} cm du guidon`); if (p > .06) R.push(`${guidon} ${position} ${avant} : le pied ${c} à ${(p * 100).toFixed(0)} cm de la pédale`); } }
+    for (const m of ["cocottes", "haut", "bas", "danse", "virage"]) { const prise = {haut: "cintre_", bas: "bas_", virage: "bas_"}[m] || "cocotte_", o = {cadence: 80, vitesse: 6, effort: .4, mains: {haut: "haut", bas: "bas", virage: "bas"}[m] || "cocottes", danse: m === "danse", virage: m === "virage" ? .3 : 0};
+      for (let i = 0; i < 40; i++) e.poser(1 / 30, o);
+      for (let k = 0; k < 8; k++) { e.poser(1 / 11, o); e.groupe.updateMatrixWorld(true); n++; const dit = q => R.push(`${guidon} ${position} ${avant} ${m} : ${q}`);
+        for (const c of ["l", "r"]) { const O = x => au(e.os[x + "_" + c]), b = e.vo[prise + c], q = b.userData.prise, a = au(b), T = V().fromArray(q.axe).transformDirection(b.matrixWorld), main = O("hand"), co = O("lowerarm"), dd = O("middle_01"), nom = c === "l" ? "gauche" : "droite";
+          const axe = p => { const d = p.clone().sub(a); return d.addScaledVector(T, -d.dot(T)).length(); }, tenu = a.distanceTo(main), plie = 180 - coin(co, main, dd); pire = Math.max(pire, tenu);
+          if (tenu > .115 || tenu < .075) dit(`la main ${nom} à ${(tenu * 100).toFixed(1)} cm de sa barre`);
+          if (plie > (m === "danse" ? 76 : 60)) dit(`le poignet ${nom} plié de ${plie.toFixed(0)} degrés`);
+          for (const d of ["index", "middle", "ring", "pinky", "thumb"]) { const x = axe(O(d + "_03")); if (x < q.r + .004 || x > q.r + .034) dit(`${d} ${nom} : ${x < q.r + .004 ? "dans la barre" : "ne touche pas la barre"} (${((x - q.r) * 100).toFixed(1)} cm)`); }
+          const pied = au(e.vo["appui_" + c]).distanceTo(O("ball")); if (pied > .02) dit(`le pied ${nom} à ${(pied * 100).toFixed(1)} cm de la pédale`);
+          const g = coin(O("thigh"), O("calf"), O("foot")); if (g > 177 || g < 55) dit(`le genou ${nom} à ${g.toFixed(0)} degrés`);
+          for (const h of ["l", "r"]) { const x = loin(au(e.os["middle_01_" + h]), O("thigh"), O("calf")); if (x < .075) dit(`une main dans la cuisse (${(x * 100).toFixed(1)} cm)`); } } } }
     e.groupe.traverse(o => o.geometry && o.geometry.dispose()); }
   return {n, pire, R}; }"""
 
