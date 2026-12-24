@@ -19,29 +19,27 @@ def fond():
     return np.clip(C * (1 - .55 * V[..., None]) + v3(250, 253, 255) * .55 * V[..., None], 0, 255)
 
 
-def cumulus(I, A, az, bas, larg, haut, graine, k=24., loin=0.):
-    """un grand nuage : des centaines de boules éclairées par le soleil. az, bas, larg, haut en degrés ; k : points par degré ; loin : fondu dans l'air (0 à 1)"""
-    h = np.random.default_rng(graine); W = I.shape[1]; w, H = int(larg * k * 1.35), int(haut * k * 1.25); Z, N_ = np.full((H, w), -9., "f4"), np.zeros((H, w, 3), "f4"); B = []
-    tours = [(0., 1., .36)] + [(h.uniform(-.62, .62), h.uniform(.34, .82), h.uniform(.14, .28)) for _ in range(6)]
-    for x0, y0, l in tours:
-        for i in range(int(90 * l / .3)): t = h.random() ** .8; r = l * (.62 - .34 * t) * h.uniform(.55, 1.05); B.append((x0 * (1 - .15 * t) + h.normal(0, l * (.62 - .36 * t)), t * y0 * .92, r * h.uniform(.55, 1.), h.uniform(-1, 1) * l))
-    for x, y, r, z in B:
-        cx, cy, R = (x * larg / 2) * k + w / 2, y * haut * k, r * haut * k * .42; x0, x1, y0, y1 = max(0, int(cx - R)), min(w, int(cx + R) + 1), max(0, int(cy - R)), min(H, int(cy + R) + 1)
-        if x1 <= x0 or y1 <= y0: continue
-        u, v = (np.arange(x0, x1) - cx)[None] / R, (np.arange(y0, y1) - cy)[:, None] / R; q = 1 - u * u - v * v; zz = z * haut * k * .5 + R * np.sqrt(np.maximum(q, 0)); c = Z[y0:y1, x0:x1]; m = (q > 0) & (zz > c); c[m] = zz[m]; n = N_[y0:y1, x0:x1]; n[m] = np.stack(np.broadcast_arrays(u, v, np.sqrt(np.maximum(q, 0))), -1)[m]
-    a = (Z > -8).astype("f4"); a = cv2.GaussianBlur(a, (0, 0), 1.1); f = lambda s: cv2.GaussianBlur(N_, (0, 0), s) / np.maximum(cv2.GaussianBlur((Z > -8).astype("f4"), (0, 0), s), .05)[..., None]; n = .5 * f(1.2) + .30 * f(5) + .5 * f(16); n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-3)
-    d = np.radians((az - SAZ + 180) % 360 - 180); L = v3(np.sin(d) * .8, .62, -.25 + .55 * (np.cos(d) < .2)); L /= np.linalg.norm(L); l = n @ L; y = (np.arange(H) / (haut * k))[:, None]; l = l + .30 * (y - .35); s = liss(-.42, .10, l); s = .55 * s + .45 * liss(-.02, .24, l)   # deux paliers doux, comme peints
-    C = OMBRE + (CLAIR - OMBRE) * s[..., None]; b = liss(.30, .0, y)[..., None]; C = C * (1 - .72 * b) + BAS * .72 * b; C = C * (1 - loin) + v3(214, 231, 240) * loin; a = a * liss(-.0, .11, y) * (1 - .25 * loin)
-    c0 = int((az % 360) / 360 * W - w / 2); r0 = int(bas * k); r1 = min(I.shape[0], r0 + H); i = np.arange(c0, c0 + w) % W; a = a[: r1 - r0, :, None]; I[r0:r1, i] = I[r0:r1, i] * (1 - a) + C[: r1 - r0] * a; A[r0:r1, i] = 1 - (1 - A[r0:r1, i]) * (1 - a[..., 0])
+def nuage(I, A, az, bas, larg, haut, n, gros, graine, loin=0.):
+    """un grand nuage : n boules aux bords déchiquetés, posées du haut vers le bas. az, bas, larg (demi-largeur), haut, gros (rayon d'une boule) en degrés ; loin : fondu dans l'air (0 à 1)"""
+    rn = np.random.default_rng(graine); H, W = A.shape; k = W / 360; B = []; soleil = np.radians((SAZ - az + 180) % 360 - 180); cote = -np.sin(soleil) * .66   # l'azimut croît vers la gauche de celui qui regarde
+    for i in range(n): t = np.clip(rn.normal(0, .42), -1, 1); top = (1 - t * t) ** .7 * (.55 + .45 * np.sin(t * 5 + graine * 1.7) ** 2); v = rn.random() ** .8 * top; B.append((t * larg, bas + v * haut, gros * (.55 + .75 * rn.random()) * (1.15 - .5 * v) * (1 - .45 * abs(t)), v))
+    B.sort(key=lambda b: -b[1] + rn.normal(0, 1.))
+    for a, e, r, v in B:
+        m = r * 1.35; i = np.arange(int((az + a - m) * k), int((az + a + m) * k) + 1); j = np.arange(max(0, int((e - m) * k)), min(H, int((e + m) * k) + 1))
+        if not len(j): continue
+        X, Y = np.meshgrid(i / k, j / k); U, V = (X - az - a) / r, (Y - e) / r; nz, nz2 = J.bruit(X * .28 + a * .15 + 500, Y * .35 + 50, 1, 60 + graine % 5, 5) * 1.25, J.bruit(X * 1.05 + 500, Y * 1.05 + 50, 1, 66, 3) * 1.25
+        d = np.sqrt(U * U + (V * 1.12) ** 2) + nz * .95 + nz2 * .22; al = liss(1.02, .86, d) * liss(-.95, -.05, V + nz * .6 + v * 1.2); w = np.sqrt(np.clip(1 - d * d, 0, 1)); li = -cote * U + .70 * V + .22 * w + nz * 1.2 + nz2 * .5
+        c = v3(170, 194, 226) + (v3(215, 229, 244) - v3(170, 194, 226)) * liss(-.55, .05, li + v * .5)[..., None]; c = c + (CLAIR - c) * liss(-.02, .30, li + v * .35 - .1)[..., None]; c = c + (v3(224, 235, 243) - c) * (liss(9, 0, Y) * .45 + loin * (1 - liss(9, 0, Y) * .45))[..., None]
+        ii = i % W; q = al * (.97 - .3 * loin); J_, I_ = np.ix_(j, ii); I[J_, I_] = I[J_, I_] * (1 - q[..., None]) + c * q[..., None]; A[J_, I_] = 1 - (1 - A[J_, I_]) * (1 - q)
 
 
 def nuages():
     """4096 × 768, de 0 à 42 degrés, en couleur et en transparence. Le plus beau est posé là où la route le regarde : au portail, il monte derrière les cèdres"""
-    k = 4096 / 360; k2 = 2.; I, A = np.zeros((int(42 * k * k2), int(4096 * k2), 3), "f4") + 240, np.zeros((int(42 * k * k2), int(4096 * k2)), "f4"); h = np.random.default_rng(4)
-    cap = np.degrees(np.arctan2(*J.TA[J.PO - 30][::-1])) % 360
-    for i in range(34): cumulus(I, A, h.uniform(0, 360), h.uniform(1.2, 4), h.uniform(12, 26), h.uniform(3, 6.5), 100 + i, k * k2, h.uniform(.35, .7))   # la rangée du fond
-    for az, b, l, H, g in ((cap - 2, 6, 34, 27, 1), (cap + 46, 4, 38, 17, 2), (cap + 86, 5, 26, 10, 3), (cap - 62, 5, 40, 24, 4), (cap - 118, 4, 34, 19, 5), (cap + 128, 6, 40, 25, 6), (cap - 158, 5, 30, 15, 7)): cumulus(I, A, az, b, l, H, g, k * k2, .06)
-    sz = (4096, 768); a = cv2.resize(A, sz, interpolation=cv2.INTER_AREA); c = cv2.resize(I, sz, interpolation=cv2.INTER_AREA); return np.dstack([np.clip(c, 0, 255), np.clip(a, 0, 1) * 255])
+    W, H = 6144, 717; I, A = np.zeros((H, W, 3), "f4") + 236, np.zeros((H, W), "f4"); h = np.random.default_rng(4); cap = np.degrees(np.arctan2(*J.TA[J.PO - 30][::-1])) % 360
+    for i in range(26): nuage(I, A, h.uniform(0, 360), h.uniform(1.5, 4), h.uniform(6, 13), h.uniform(2.5, 6), 34, h.uniform(1.2, 2.), 100 + i, h.uniform(.35, .7))   # la rangée du fond
+    # azimut, bas, demi-largeur, hauteur, boules, grosseur
+    for i, q in enumerate(((cap - 4, 7, 12, 25, 120, 3.4), (cap + 30, 6, 13, 13, 95, 2.9), (cap + 15, 4.5, 7, 5, 50, 1.6), (cap + 66, 5, 15, 9, 90, 2.4), (cap - 44, 6, 14, 20, 110, 3.2), (cap - 78, 5, 11, 9, 70, 2.2), (cap - 112, 5, 15, 17, 105, 3.), (cap + 104, 6, 13, 19, 110, 3.1), (cap + 141, 5, 15, 12, 95, 2.6), (cap + 178, 6, 14, 21, 110, 3.2), (cap - 146, 5, 11, 9, 70, 2.2))): nuage(I, A, *q, 11 + i)
+    a = np.pad(A, ((0, 0), (8, 8)), mode="wrap"); c = np.pad(I, ((0, 0), (8, 8), (0, 0)), mode="wrap"); f = 4096 / W; sz = (int(round(a.shape[1] * f)), 768); a, c = cv2.resize(a, sz, interpolation=cv2.INTER_AREA), cv2.resize(c, sz, interpolation=cv2.INTER_AREA); m = (sz[0] - 4096) // 2; return np.dstack([np.clip(c, 0, 255), np.clip(a, 0, 1) * 255])[:, m:m + 4096]
 
 
 def montagne():

@@ -12,6 +12,10 @@ BOUT = re.compile(r'(?<=[;{},)\]])[ \t]{2,}//[^\n`"]*$', re.M)  # un commentaire
 leger = lambda code: BOUT.sub("", SEUL.sub("", code))
 
 
+JAPON = (   # le parcours japonais : son soleil, sa vue jusqu'à la grande montagne
+    (r"const az = 212 \* Math\.PI / 180, el = 31 \*", "const az = 290 * Math.PI / 180, el = 33 *"), (r"\{brume: 260, loin: 1000\} : \{brume: 400, loin: 1000\}", "{brume: 260, loin: 12000} : {brume: 400, loin: 12000}"))
+
+
 def modules():
     """les modules du jeu, dans l'ordre où la page les lit"""
     return [ICI / "code" / (n + ".js") for n in json.loads((ICI / "code/ordre.json").read_text(encoding="utf-8"))]
@@ -19,10 +23,14 @@ def modules():
 
 def lire_jeu(circuit=None):
     """le code du jeu, sans ses commentaires. Pour un autre circuit, on y change le nom, les lieux et les records : un texte introuvable arrête tout. La page du petit col n'en sait rien"""
-    jeu = "\n".join(leger(f.read_text(encoding="utf-8")) for f in modules() + ([ICI / "code/monde/maisons.js", ICI / "code/monde/eau.js", ICI / "code/monde/suite.js", ICI / "code/course/ligne_arrivee.js", ICI / "code/ecrans/visite.js"] if circuit else []))
+    c = json.loads((ICI / circuit / "circuit.json").read_text(encoding="utf-8")) if circuit else {}; js = lambda v: json.dumps(v, ensure_ascii=False)
+    plus = [*(["monde/japon"] if c.get("japon") else ["monde/maisons", "monde/eau"]), "monde/suite", "course/ligne_arrivee", *(["course/a_gauche"] if c.get("japon") else []), "ecrans/visite"] if circuit else []   # les modules des autres circuits
+    jeu = "\n".join(leger(f.read_text(encoding="utf-8")) for f in modules() + [ICI / "code" / (n + ".js") for n in plus])
     if not circuit:
         return jeu
-    c = json.loads((ICI / circuit / "circuit.json").read_text(encoding="utf-8")); js = lambda v: json.dumps(v, ensure_ascii=False)
+    for avant, apres in JAPON if c.get("japon") else ():
+        assert len(re.findall(avant, jeu)) == 1, f"{avant} : introuvable ou en double dans le jeu"
+        jeu = re.sub(avant, lambda _: apres, jeu)
     for avant, apres in (
             (r"const LIEUX = .*\n", f"const LIEUX = {js(c['lieux'])};\n"), (r"n: 577, x0: -76, z0: -386,", f"n: {c['n']}, x0: {c['x0']}, z0: {c['z0']},"),
             (r"const ELAN = 40;", f"const ELAN = {c['elan']};"), (r"const COL = .*\n", f"const COL = {js({k: c[k] for k in ('id', 'nom', 'm', 'd')})};\n"), (r"const CLE_CIRCUIT = .*\n", f"const CLE_CIRCUIT = {js(c['cle'])};\n"), (r"Le petit col ne s'est pas", "Le circuit ne s'est pas"),

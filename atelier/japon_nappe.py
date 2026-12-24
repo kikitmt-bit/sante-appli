@@ -1,0 +1,51 @@
+"""Le parcours japonais, les nappes d'un morceau : la route et ses 12 m de chaque côté (des rangs en travers), le pays autour (des triangles de plus en plus grands), le lointain, les deux lacs."""
+import numpy as np
+from scipy.spatial import Delaunay, cKDTree
+import japon_pays as J, japon_semis as S
+from japon_pays import liss, bruit
+
+jeu = lambda x, y, z: np.stack([x, z - J.ALT0, -y], 1)
+
+
+def ruban(im):
+    """la route : -> sommets (x, y, z), leur place dans l'image, l'écart à l'axe, les triangles. Deux dessins : jusqu'à 8 m les bandes déroulées, au-delà le pays vu d'en haut"""
+    import japon_bati as B
+    V, U, O, I = [], [], [], []; n0 = 0
+    for k in range(im.bandes):
+        a, b = im.a + k * im.par, min(im.a + (k + 1) * im.par, im.b)
+        if b - a < .5: continue
+        u = B.ruban(a, b, 2.); m = len(u); W = {c: J.mur(u, c)[0] for c in (1, -1)}
+        def col(c): w = W[c]; o = np.ones(m); return [3.25 * o, 3.9 * o, w, w + .25, w * .5 + 3.2, 6.6 * o, 8. * o]
+        G = [-q for q in col(-1)[::-1]] + [np.full(m, v) for v in (-2.85, -1.4, 0, 1.4, 2.85)] + col(1); o = np.stack(G, 1); n = o.shape[1]; uu = np.repeat(u[:, None], n, 1); q = J.pos(uu.ravel(), o.ravel()); z = J.bande(uu, o).ravel(); A, Bv = im.route(uu.ravel(), o.ravel(), k); V.append(np.c_[q, z]); U.append(np.c_[A, Bv]); O.append(o.ravel()); i = (np.arange(m - 1)[:, None] * n + np.arange(n - 1)).ravel() + n0; I.append(np.concatenate([np.c_[i, i + 1, i + n + 1], np.c_[i, i + n + 1, i + n]])); n0 += m * n
+    u = B.ruban(im.a, im.b, 2.); m = len(u)
+    for c in (1, -1):   # de 8 à 12 m, et une petite jupe dessous pour qu'aucun jour ne passe
+        o = np.stack([np.full(m, v * c) for v in (8., 10., 12., 12.7)], 1); uu = np.repeat(u[:, None], 4, 1); q = J.pos(uu.ravel(), o.ravel()); z = J.bande(uu, np.clip(o, -12, 12)).ravel(); z = np.where(np.abs(o.ravel()) > 12.1, J.sol(*q.T) - .5, z); A, Bv, ok = im.pays(*q.T); V.append(np.c_[q, z]); U.append(np.c_[A, Bv]); O.append(np.full(m * 4, 9. * c)); i = (np.arange(m - 1)[:, None] * 4 + np.arange(3)).ravel() + n0; t = np.concatenate([np.c_[i, i + 1, i + 5], np.c_[i, i + 5, i + 4]]); I.append(t if c > 0 else t[:, ::-1]); n0 += 4 * m
+    V, U, O, I = (np.concatenate(v) for v in (V, U, O, I)); return V, U / 2048., O, I
+
+
+def pays(im, u0, u1):
+    """autour : les points sont serrés près de la route, espacés au loin -> sommets, triangles, la distance de chaque sommet au morceau"""
+    import japon_bati as B
+    g = np.random.default_rng(int(u0) + 7); A = cKDTree(J.P[int(max(0, u0 - 20)):int(min(J.N, u1 + 60)):4]); c = J.P[int((u0 + u1) / 2)]; r = [np.empty((0, 2))]
+    for pas, a, b in ((4.5, 0, 45), (8, 45, 130), (16, 130, 340), (34, 340, 900), (80, 900, 2300), (210, 2300, 7600)):
+        R = min(b + 420, 8200); gx = np.arange(-R, R, pas); X, Y = np.meshgrid(gx, gx); X = X + .5 * pas * (np.arange(len(gx)) % 2)[:, None]; q = np.stack([X.ravel(), Y.ravel()], 1) + c + g.uniform(-.22, .22, (X.size, 2)) * pas; d = A.query(q)[0]; q, d = q[(d >= a) & (d < b)], d[(d >= a) & (d < b)]; dr, u, o = J.place(*q.T); hors = (dr > 12 + pas * .35) | (u < im.a - 1) | (u > im.b + 1); r.append(q[hors])
+        if a >= 45 and a < 900: pass
+    u = B.ruban(im.a, im.b, 2.); bords = np.concatenate([J.pos(u, np.full(len(u), 12.)), J.pos(u, np.full(len(u), -12.)), J.pos(u, np.full(len(u), 10.)), J.pos(u, np.full(len(u), -10.))]); e = [J.pos(np.full(9, q), np.linspace(-12, 12, 9)) for q in (im.a, im.b)]; Q = np.concatenate([*r, bords, *e]); T = Delaunay(Q).simplices; m = Q[T].mean(1); d, u_, o = J.place(*m.T); T = T[(d > 11.6) | (u_ < im.a - .2) | (u_ > im.b + .2)]
+    ab = Q[T[:, 1]] - Q[T[:, 0]]; ac = Q[T[:, 2]] - Q[T[:, 0]]; T = np.where((ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0] < 0)[:, None], T[:, ::-1], T); z = J.sol(*Q.T); d, u_, o = J.place(*Q.T); k = (d < 12.2) & (u_ > im.a - .5) & (u_ < im.b + .5); z[k] = J.bande(u_[k], np.clip(o[k], -12, 12)); return np.c_[Q, z], T, A.query(Q)[0]
+
+
+VERTS = np.array([(84, 128, 62), (122, 166, 62), (52, 96, 60)], float)
+def lointain(V, D):
+    """la couleur du pays au loin : des bois clairs et sombres, des prés ; -> couleur (n, 3), la part de bois (n)"""
+    x, y, z = V.T; n = bruit(x, y, 260, 51, 4); f = bruit(x, y, 70, 52, 3); d, u, o = J.place(x, y); e = np.where(z - J.sol(x, y) > -9e9, 0, 0); a = 6. + D * .02; gx, gy = (J.sol(x + a, y) - J.sol(x - a, y)) / (2 * a), (J.sol(x, y + a) - J.sol(x, y - a)) / (2 * a); w = np.sqrt(1 + gx ** 2 + gy ** 2); l = (-gx * J.SOLEIL[0] - gy * J.SOLEIL[1] + J.SOLEIL[2]) / w; lum = liss(.12, .74, l)
+    t = np.clip(.5 + 1.6 * n + .8 * f, 0, 1)[:, None]; C = VERTS[2] * (1 - t) + VERTS[0] * t; C = C + (VERTS[1] - C) * liss(.12, .34, f + .4 * n)[:, None] * .8; b1, b2 = J.eau(x, y); rive = np.maximum(b1, b2); pente = np.hypot(gx, gy); pre = liss(.16, .05, pente) * liss(-260, -30, rive) * liss(-.05, .1, bruit(x, y, 130, 53, 3)); pre = np.where(rive > 0, 1, pre); C = C * (1 - pre[:, None]) + np.array([146, 188, 74]) * pre[:, None]; S_ = np.array([.44, .62, .86]); C = C * (S_ + (1.10 - S_) * lum[:, None]); return C, 1 - pre
+
+
+def lacs(u0, u1):
+    """l'eau : un plan par lac, à petites mailles près du morceau ; la rive est l'endroit où le sol passe dessous"""
+    A = cKDTree(J.P[int(max(0, u0 - 20)):int(min(J.N, u1 + 60)):4]); V, I, k0 = [], [], 0
+    for lac, niv in ((0, J.BAS), (1, J.HAUT)):
+        for pas, a, b in ((48, 0, 330), (192, 330, 1e5)):
+            gx, gy = np.arange(-4224, 3264, pas), np.arange(-3264, 2496, pas); X, Y = np.meshgrid(gx + pas / 2, gy + pas / 2); X0, Y0 = np.floor(X / 192) * 192 + 96, np.floor(Y / 192) * 192 + 96; D = A.query(np.stack([X0.ravel(), Y0.ravel()], 1))[0].reshape(X.shape); e = J.eau(X, Y)[lac]; k = (e > -pas * .75 - 6) & ((X > -820) if lac == 0 else (X < -820)) & (D >= a) & (D < b)
+            for x, y in zip(X[k], Y[k]): h = pas / 2; V += [(x - h, y - h, niv), (x + h, y - h, niv), (x + h, y + h, niv), (x - h, y + h, niv)]; I += [(k0, k0 + 1, k0 + 2), (k0, k0 + 2, k0 + 3)]; k0 += 4
+    return np.array(V, float).reshape(-1, 3), np.array(I, int).reshape(-1, 3)

@@ -93,13 +93,12 @@ def ombres(im, blobs, faces, C):
             q, e = r[i] * .6 * np.sqrt(h.random()), h.uniform(0, 6.283); uu, oo = u[i] + q * np.cos(e) * 1.3, o[i] + q * np.sin(e); k = np.floor((uu - im.a) / im.par); rr = r[i] * h.uniform(.28, .5)
             for kk in {k, np.floor((uu - rr * 2 - im.a) / im.par), np.floor((uu + rr * 2 - im.a) / im.par)}:
                 if 0 <= kk < im.bandes: A, B = im.route(uu, oo, kk); y0 = int(kk * LARGEUR); cv2.ellipse(M[y0:y0 + LARGEUR], (int(A * 16), int((B - y0) * 16)), (int(rr / RU * 16 * 1.35), int(rr / RO * 16)), ang - cap[i], 0, 360, 255, -1, cv2.LINE_AA, 4)
-    for F in faces:   # les maisons, les murs, les poteaux
-        n = len(F); q = np.linspace(0, 1, 9)[:-1]; E = np.concatenate([F[i] + (F[(i + 1) % n] - F[i]) * q[:, None] for i in range(n)]); X, Y, t = porter(*E.T); A, B, k = im.pays(X, Y)
-        if k.all(): cv2.fillPoly(M[im.y0:], [np.round(np.c_[A, B - im.y0] * 16).astype(np.int32)], 255, cv2.LINE_AA, 4)
-        d, u, o = J.place(X, Y)
-        if d.min() < 10 and u.max() - u.min() < 60:
-            for kk in range(int((u.min() - im.a) // im.par), int((u.max() - im.a) // im.par) + 1):
-                if 0 <= kk < im.bandes: A, B = im.route(u, o, kk); y0 = int(kk * LARGEUR); cv2.fillPoly(M[y0:y0 + LARGEUR], [np.round(np.c_[A, B - y0] * 16).astype(np.int32)], 255, cv2.LINE_AA, 4)
+    if len(faces):   # les maisons, les murs, les poteaux : chaque triangle qui regarde le soleil, porté au sol d'un seul coup
+        F = np.asarray(faces); w = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0]) @ J.SOLEIL; F = F[np.abs(w) > 2e-4]; X, Y, t = porter(*F.reshape(-1, 3).T); A, B, k = im.pays(X, Y); k = k.reshape(-1, 3).all(1); Q = np.round(np.stack([A, B - im.y0], 1).reshape(-1, 3, 2) * 16).astype(np.int32)
+        for q in Q[k]: cv2.fillConvexPoly(M[im.y0:], q, 255, cv2.LINE_AA, 4)
+        d, u, o = (v.reshape(-1, 3) for v in J.place(X, Y)); pres = np.flatnonzero((d.min(1) < 10) & (np.ptp(u, axis=1) < 60)); k0, k1 = np.floor((u.min(1) - im.a) / im.par).astype(int), np.floor((u.max(1) - im.a) / im.par).astype(int)
+        for i in pres:
+            for kk in range(max(0, k0[i]), min(im.bandes - 1, k1[i]) + 1): A, B = im.route(u[i], o[i], kk); y0 = int(kk * LARGEUR); cv2.fillConvexPoly(M[y0:y0 + LARGEUR], np.round(np.c_[A, B - y0] * 16).astype(np.int32), 255, cv2.LINE_AA, 4)
     M = M.astype("f4") / 255; M[:im.y0] = cv2.GaussianBlur(M[:im.y0], (0, 0), .8); M[im.y0:] = cv2.GaussianBlur(M[im.y0:], (0, 0), .7); return M
 
 
