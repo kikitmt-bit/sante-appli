@@ -4,14 +4,14 @@
    Sans rayon ouvert : tes tenues gardées. « Mon fantôme » : sa tenue à lui, sur ton double.
    Ce qui se range où : rayons.js. Habiller vite : essayage.js. Rien n'est gardé avant « C'est bon ! » (lireTenue, ecrireTenue : figurine.js), sauf les tenues qu'on range exprès.
    L'image a son propre petit moteur 3D, défait en fermant : rien ne reste en mémoire. */
-const VEST = {el: null, r: null, scene: null, cam: null, e: null, g: null, raf: 0, t: 0, fc: null, fv: null, G: null, qui: "moi", rayon: null, fam: 0, teinte: 0, passe: [], depart: "", travail: null, vue: null, tourne: 0, monte: 0, elan: 1, halte: null, glisse: null, sur: -1, marge: 0, sans: "null"};
+const VEST = {el: null, r: null, scene: null, cam: null, e: null, g: null, raf: 0, t: 0, fc: null, fv: null, G: null, qui: "moi", rayon: null, fam: 0, teinte: 0, passe: [], depart: "", travail: null, vue: null, tourne: 0, monte: 0, elan: 1, halte: null, glisse: null, sur: -1, marge: 0, sans: "null", regardee: null};
 const CLE_TENUES = "bulle_tenues_v1", CASIERS = 4;   // les tenues gardées : [{corps, velo, image}, …], quatre places
 const copieDe = o => JSON.parse(JSON.stringify(o)), etatVestiaire = () => JSON.stringify([VEST.fc, VEST.fv, VEST.G]);
 async function ouvrirVestiaire() {
   if (VEST.el) return;
-  Object.assign(VEST, {fc: null, fv: null, G: null, qui: "moi", rayon: null, fam: 0, teinte: 0, passe: [], travail: null, vue: null, tourne: 0, monte: 0, elan: 1, halte: null, glisse: null, sur: -1, sans: "null"});
+  Object.assign(VEST, {fc: null, fv: null, G: null, qui: "moi", rayon: null, fam: 0, teinte: 0, passe: [], travail: null, vue: null, tourne: 0, monte: 0, elan: 1, halte: null, glisse: null, sur: -1, sans: "null", regardee: null});
   const el = VEST.el = document.createElement("div"); el.id = "vestiaire"; el.className = "moi";
-  el.innerHTML = `<nav class="v-rail" aria-label="Les rayons">${RAYONS.map((R, i) => `<button data-rayon="${i}" aria-pressed="false">${vignetteV("rayons", i, RAYONS.length)}<span>${R.nom}</span></button>`).join("")}</nav>
+  el.innerHTML = `<nav class="v-rail" aria-label="Les rayons">${RAYONS.map((R, i) => `<button data-rayon="${i}" aria-pressed="false">${vignetteV("rayons", i, RAYONS.length)}<span>${R.nom}</span><b class="v-compte" hidden></b></button>`).join("")}</nav>
     <section class="v-scene"><canvas aria-label="Ton cycliste : glisse pour tourner autour, touche une pièce pour la changer"></canvas><img class="v-attente" src="${escM(photoBulle())}" alt="">
       <div class="v-dessus"><div class="v-qui"><button data-qui="moi" aria-pressed="true">Moi</button><button data-qui="fantome" aria-pressed="false">Mon fantôme</button></div><span></span><button class="v-sortir">Fermer</button><button class="v-ok" disabled>C'est bon !</button></div>
       <div class="v-dessous"><button class="v-tout" hidden>Voir en entier</button><button class="v-annuler" disabled>↶ Annuler</button><button class="v-hasard" disabled>Au hasard</button></div><p class="v-etat" role="status" hidden></p></section>
@@ -27,7 +27,7 @@ async function ouvrirVestiaire() {
 }
 function direVestiaire(t) { const p = VEST.el && VEST.el.querySelector(".v-etat"); if (p) { p.hidden = !t; p.textContent = t || ""; } }
 function fermerVestiaire() {
-  const el = VEST.el; if (!el) return; cancelAnimationFrame(VEST.raf); VEST.raf = 0; VEST.travail = null; viderEssayage();
+  const el = VEST.el; if (!el) return; if (VEST.regardee) marquerVues(VEST.regardee); majNouveautes(); cancelAnimationFrame(VEST.raf); VEST.raf = 0; VEST.travail = null; viderEssayage();
   if (VEST.r) { VEST.r.dispose(); if (VEST.r.forceContextLoss) VEST.r.forceContextLoss(); }
   Object.assign(VEST, {el: null, r: null, scene: null, cam: null, e: null, g: null}); el.remove();
 }
@@ -52,26 +52,30 @@ const teintesDe = f => (f.teintes || []).filter(([, , , quand]) => !quand || qua
 const lireTeinte = (f, [k, i]) => { const F = f.velo ? VEST.fv : VEST.fc; return i === null ? F[k] : F[k][i]; };
 function dessinerVestiaire() {
   const el = VEST.el; if (!el || !VEST.fc) return; const f = famille(), moi = VEST.qui === "moi", P = el.querySelector(".v-panneau"), haut = P.scrollTop, N = P.querySelector(".v-nuancier"), cote = N ? N.scrollLeft : 0;
+  const regarde = moi ? f : null; if (VEST.regardee && VEST.regardee !== regarde) marquerVues(VEST.regardee); VEST.regardee = regarde;   // en quittant une famille, ses pièces ne sont plus nouvelles
+  const neuves = neuvesToutes(); el.querySelectorAll(".v-compte").forEach((b, i) => { const n = neuves.filter(q => q.r === i).length; b.hidden = !n; b.textContent = n; });
   el.className = moi ? "moi" : "fantome"; el.querySelectorAll("[data-qui]").forEach(b => b.setAttribute("aria-pressed", b.dataset.qui === VEST.qui));
   el.querySelectorAll("[data-rayon]").forEach(b => b.setAttribute("aria-pressed", moi && +b.dataset.rayon === VEST.rayon));
   el.querySelector(".v-tout").hidden = !f || !moi; el.querySelector(".v-annuler").disabled = !VEST.passe.length; el.querySelector(".v-hasard").hidden = !moi;
   el.querySelector(".v-sortir").textContent = etatVestiaire() === VEST.depart ? "Fermer" : "Ne rien garder";
-  P.innerHTML = !moi ? panneauFantome() : f ? panneauRayon(f) : panneauTenues(); P.scrollTop = haut; if (cote && P.querySelector(".v-nuancier")) P.querySelector(".v-nuancier").scrollLeft = cote;
+  P.innerHTML = !moi ? panneauFantome() : f ? panneauRayon(f) : panneauTenues(neuves); P.scrollTop = haut; if (cote && P.querySelector(".v-nuancier")) P.querySelector(".v-nuancier").scrollLeft = cote;
   VEST.marge = el.querySelector(".v-dessus").offsetHeight * 2.8 / Math.max(1, el.querySelector(".v-scene").clientHeight);   // la part de l'image que prennent les boutons du haut et du bas
 }
 function panneauRayon(f) {
   const R = RAYONS[VEST.rayon], p = piecesDe(f), F = f.velo ? VEST.fv : VEST.fc, L = Object.entries(p.choix), T = teintesDe(f), n = Math.min(VEST.teinte, T.length - 1);
   const mis = v => p.plusieurs ? (F[f.k] || []).includes(v) : F[f.k] === v, C = n < 0 ? null : lireTeinte(f, T[n]), sienne = C && Figurine.PIECES[T[n][0]], nuancier = sienne && sienne.couleurs || Object.keys(TEINTES);
-  return `<h2>${R.titre}</h2>${R.familles.length > 1 ? `<div class="v-onglets">${R.familles.map((g, i) => `<button data-fam="${i}" aria-pressed="${i === VEST.fam}">${g.nom}</button>`).join("")}</div>` : ""}${sansV() ? `<p>${sansV()[1]}</p>` : ""}
-    <div class="v-grille${L.length > 12 ? " trois quatre" : L.length > 6 ? " trois" : ""}">${L.map(([v, nom], i) => pieceOuverte(f.k, v) ? `<button class="v-piece" data-v="${v}" aria-pressed="${mis(v)}">${vignetteV(f.images || f.k, i, L.length)}<span>${escM(nom)}</span></button>`
+  return `<h2>${R.titre}</h2>${R.familles.length > 1 ? `<div class="v-onglets${R.familles.length > 5 ? " deux" : ""}">${R.familles.map((g, i) => `<button data-fam="${i}" aria-pressed="${i === VEST.fam}">${g.nom}${i !== VEST.fam && neuvesDe(g).length ? `<i class="v-point"></i>` : ""}</button>`).join("")}</div>` : ""}${sansV() ? `<p>${sansV()[1]}</p>` : ""}
+    <div class="v-grille${L.length > 12 ? " trois quatre" : L.length > 6 ? " trois" : ""}">${L.map(([v, nom], i) => pieceOuverte(f.k, v) ? `<button class="v-piece" data-v="${v}" aria-pressed="${mis(v)}">${vignetteV(f.images || f.k, i, L.length)}${estNeuve(f, v) ? NEUF : ""}<span>${escM(nom)}</span></button>`
       : `<button class="v-piece" disabled>${vignetteV(f.images || f.k, i, L.length)}<span>${escM(GAINS[f.k + ":" + v].dit)}</span></button>`).join("")}</div>
     ${n < 0 ? "" : `<div class="v-teintes"><div class="v-pots">${T.length < 2 ? `<span><i style="background:${C}"></i>${T[0][2]}</span>` : T.map((t, i) => `<button data-teinte="${i}" aria-pressed="${i === n}"><i style="background:${lireTeinte(f, t)}"></i>${t[2]}</button>`).join("")}</div>
       <div class="v-nuancier${sienne && sienne.couleurs ? " large" : ""}">${nuancier.map((c, i) => `<button data-c="${c}" aria-label="${TEINTES[c] || "Teinte " + (i + 1)}" aria-pressed="${c.toLowerCase() === String(C).toLowerCase()}" style="background:${c}"></button>`).join("")}</div></div>`}`;
 }
 const tenuesGardees = () => { const L = lireReglage(CLE_TENUES, []); return Array.from({length: CASIERS}, (_, i) => Array.isArray(L) && L[i] && L[i].corps && L[i].velo ? L[i] : null); };
-function panneauTenues() {
-  return `<h2>Tes tenues</h2><p>Choisis un rayon à gauche, ou touche directement ton casque, ton cadre, tes roues… Glisse le doigt pour tourner autour.</p>
-    <div class="v-casiers">${tenuesGardees().map((t, i) => `<div><button class="v-tenue" data-mettre="${i}" ${t ? `aria-label="Mettre la tenue ${i + 1}"` : `disabled aria-label="Place ${i + 1}, vide"`}>${t && t.image ? `<img src="${escM(t.image)}" alt="">` : `<b>${i + 1}</b>`}</button>
+const NEUF = `<em class="v-neuf">Nouveau</em>`;
+const aLaUne = N => N.length ? `<h2>Du nouveau</h2><div class="v-grille trois">${N.slice(0, 6).map(({r, i, f, v}) => { const C = Object.entries(piecesDe(f).choix), k = C.findIndex(([c]) => c === v); return `<button class="v-piece" data-neuf="${r}.${i}.${v}">${vignetteV(f.images || f.k, k, C.length)}${NEUF}<span>${escM(piecesDe(f).plusieurs ? C[k][1] : f.nom + " : " + C[k][1].toLowerCase())}</span></button>`; }).join("")}</div>` : "";
+function panneauTenues(neuves) {
+  return `${aLaUne(neuves)}<h2>Tes tenues</h2>${neuves.length ? "" : `<p>Choisis un rayon à gauche, ou touche directement ton casque, ton cadre, tes roues… Glisse le doigt pour tourner autour.</p>`}
+    <div class="v-casiers${neuves.length ? " bas" : ""}">${tenuesGardees().map((t, i) => `<div><button class="v-tenue" data-mettre="${i}" ${t ? `aria-label="Mettre la tenue ${i + 1}"` : `disabled aria-label="Place ${i + 1}, vide"`}>${t && t.image ? `<img src="${escM(t.image)}" alt="">` : `<b>${i + 1}</b>`}</button>
       <button data-ranger="${i}">${VEST.sur === i ? "Remplacer ?" : "Garder ici"}</button></div>`).join("")}</div>`;
 }
 const FANTOMES_V = () => [["simple", "Tout en blanc"], ...Object.entries(FANTOMES.TENUES).map(([k, t]) => [k, t.nom])];
@@ -91,11 +95,15 @@ function toucherVestiaire(ev) {
   else if (k === "v-tout") ouvrirRayon(null);
   else if (d.fam) { VEST.fam = +d.fam; VEST.teinte = 0; viserVestiaire(); }
   else if (d.teinte) VEST.teinte = +d.teinte;
+  else if (d.neuf) {   // une nouveauté : son rayon s'ouvre, et on la porte déjà ; « Annuler » la retire
+    const [r, i, v] = d.neuf.split("."), g = RAYONS[r].familles[i], F = g.velo ? VEST.fv : VEST.fc, avant = etatVestiaire(); ouvrirRayon(+r); VEST.fam = +i; poserPiece(g, F, v, true); viserVestiaire();
+    if (etatVestiaire() !== avant) { VEST.passe.push(avant); essayer(); }
+  }
   else if (k === "v-annuler") { [VEST.fc, VEST.fv, VEST.G] = JSON.parse(VEST.passe.pop()); essayer(); }
   else if ("ranger" in d) rangerTenue(+d.ranger);
   else {
     const avant = etatVestiaire(), F = f && (f.velo ? VEST.fv : VEST.fc);
-    if (d.v) { if (piecesDe(f).plusieurs) { const lieux = piecesDe(f).lieux, L = F[f.k] || []; F[f.k] = L.includes(d.v) ? L.filter(x => x !== d.v) : [...L.filter(x => lieux[x] !== lieux[d.v]), d.v]; } else F[f.k] = d.v; }   // un seul petit plus par endroit : il prend la place de l'autre
+    if (d.v) poserPiece(f, F, d.v);
     else if (d.c) { const [c, i] = teintesDe(f)[Math.min(VEST.teinte, teintesDe(f).length - 1)]; if (i === null) F[c] = d.c; else F[c][i] = d.c; }
     else if (d.mettre) { const t = tenueBulle(tenuesGardees()[+d.mettre], false, true); VEST.fc = t.corps; VEST.fv = t.velo; }
     else if (d.fantome) VEST.G.tenue = d.fantome;
@@ -103,6 +111,10 @@ function toucherVestiaire(ev) {
     if (etatVestiaire() !== avant) { VEST.passe.push(avant); if (VEST.passe.length > 40) VEST.passe.shift(); essayer(); }
   }
   dessinerVestiaire();
+}
+function poserPiece(f, F, v, garder) {   // un seul petit plus par endroit : il prend la place de l'autre ; toucher un petit plus qu'on porte l'enlève (sauf garder)
+  const P = piecesDe(f); if (!P.plusieurs) return void (F[f.k] = v);
+  const L = F[f.k] || [], mis = L.includes(v); if (!mis || !garder) F[f.k] = mis ? L.filter(x => x !== v) : [...L.filter(x => P.lieux[x] !== P.lieux[v]), v];
 }
 function ouvrirRayon(i) { VEST.rayon = i; VEST.fam = VEST.teinte = 0; VEST.el.querySelector(".v-panneau").scrollTop = 0; viserVestiaire(); const b = i !== null && VEST.el.querySelector(`[data-rayon="${i}"]`); if (b) b.scrollIntoView({block: "nearest", inline: "nearest"}); }
 function rangerTenue(i) {   // une place déjà prise demande un deuxième appui

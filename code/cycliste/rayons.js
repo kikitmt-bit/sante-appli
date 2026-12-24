@@ -4,12 +4,14 @@
                sans(fiche) : ce qu'on ôte le temps de choisir, parce que ça cache la pièce, et la phrase qui le dit ;
                teintes : [clé, numéro ou null, nom, quand] : ce qui se peint avec elle ; quand(fiche) : seulement si la pièce choisie prend cette couleur
      VUES      a : l'angle autour du vélo (0 : de face, 180 : de dos, 270 : côté chaîne), e : la hauteur du regard (degrés), r : la moitié de la hauteur qu'on voit (m), l : la moitié de la largeur qu'on veut voir (m), c : ce qu'on vise ; seul : le vélo sans son cycliste, qui cacherait la pièce
-     GAINS     un jour, une pièce pourra se gagner : "tete:foot": {dit: "10 tours", ok: () => …}. Aujourd'hui, tout est ouvert. */
+     GAINS     un jour, une pièce pourra se gagner : "tete:foot": {dit: "10 tours", ok: () => …}. Aujourd'hui, tout est ouvert. Ce qui vient de s'ouvrir est « nouveau » (nouveautes.js). */
 const GAINS = {}, pieceOuverte = (k, v) => { const g = GAINS[k + ":" + v]; return !g || g.ok(); };
 const VUES = {
   tout: {a: 235, e: 5, r: 1, l: 1.04, c: () => [0, .80, 0]},
   tete: {a: 306, e: 7, r: .30, l: .28, c: e => [e.os.head, .02, .085, .01]},
   visage: {a: 328, e: 1, r: .23, l: .22, c: e => [e.os.head, .02, .07, .03]},
+  nez: {a: 304, e: 1, r: .17, l: .16, c: e => [e.os.head, 0, .05, .085]},
+  oreille: {a: 312, e: 2, r: .21, l: .2, c: e => [e.os.head, 0, .07, .02]},
   coiffure: {a: 262, e: 8, r: .28, l: .26, c: e => [e.os.head, 0, .08, 0]},
   haut: {a: 214, e: 14, r: .46, l: .42, c: e => [e.os.spine_03, 0, .04, .06]},
   dos: {a: 200, e: 16, r: .42, l: .36, c: e => [e.os.spine_03, 0, .02, 0]},
@@ -27,6 +29,7 @@ const VUES = {
   charge: {seul: true, a: 232, e: 12, r: .7, l: .95, c: () => [0, .66, -.05]},
 };
 const TETE_NUE = f => f.tete !== "aucun" || f.lunettes !== "aucune" ? [{tete: "aucun", lunettes: "aucune"}, "Sans casque ni lunettes, le temps de choisir."] : null;
+const OREILLE_NUE = f => { const [q, dit] = TETE_NUE(f) || [{}, ""], c = /^(longue|afro)$/.test(f.coiffure); return c ? [Object.assign({}, q, {coiffure: "courte"}), "Les cheveux courts, le temps de choisir."] : dit ? [q, dit] : null; };
 const DOS_LIBRE = f => (f.extras || []).length ? [{extras: []}, "Sans rien sur le dos, le temps de choisir."] : null;
 const PIEDS_LIBRES = f => /^(pantalon|salopette)$/.test(f.bas) ? [{bas: "short"}, "En short, le temps de choisir."] : null;
 /* la troisième couleur du haut ne sert ni à ces coupes (pas de liseré de manche), ni à ces dessins : ensemble, sa pastille ne changerait rien, on ne la montre pas */
@@ -40,6 +43,9 @@ const RAYONS = [
     {k: "barbe", nom: "Barbe", vue: "visage", sans: TETE_NUE},
     {k: "yeux", nom: "Yeux", vue: "visage", sans: TETE_NUE, teintes: [["iris", null, "Leur couleur", f => !/^(points|rieurs)$/.test(f.yeux)]]},
     {k: "bouche", nom: "Bouche", vue: "visage", sans: TETE_NUE},
+    {k: "nez", nom: "Nez", vue: "nez", sans: TETE_NUE},
+    {k: "oreilles", nom: "Oreilles", vue: "oreille", sans: OREILLE_NUE},
+    {k: "marques", nom: "Détails", vue: "visage", sans: TETE_NUE},
     {k: "profilBD", nom: "Allure", vue: "tout", choix: {fin: "Fine", sport: "Sportive", solide: "Solide"}, teintes: [["peau", null, "Ta peau"]]}]},
   {nom: "Haut", titre: "En haut", image: "haut", familles: [
     {k: "haut", nom: "Hauts", vue: "haut", teintes: [["couleurs", 0, "Tissu"], ["couleurs", 1, "Dessin"], ["couleurs", 2, "Détail", DETAIL]]},
@@ -92,7 +98,7 @@ function tirerTenue(corps, velo, rayon) {
   for (const x of ["corps", "velo"]) for (const k in A[x]) { if (!prend(x, k)) continue; let v = un(A[x][k].split(" ")), Q = P[x][k];
     if (rayon) { if (Q.plusieurs) v = Object.keys(Q.choix).filter(() => Math.random() < .3).join() || "-"; else v = un(Object.keys(Q.choix)); }   // un seul rayon : tout le rayon
     F[x][k] = Q.plusieurs ? v.split(",").filter(q => q in Q.choix && pieceOuverte(k, q)) : v in Q.choix && pieceOuverte(k, v) ? v : F[x][k]; }
-  if (rayon && cles.corps.has("coiffure")) { const V = Figurine.auHasard(1 + Math.floor(Math.random() * 99999)); for (const k of ["peau", "yeux", "iris", "bouche", "coiffure", "cheveux", "barbe"]) corps[k] = V[k]; return; }
+  if (rayon && cles.corps.has("coiffure")) { const V = Figurine.auHasard(1 + Math.floor(Math.random() * 99999)); for (const k of ["peau", "yeux", "iris", "bouche", "nez", "oreilles", "marques", "coiffure", "cheveux", "barbe"]) corps[k] = V[k]; return; }
   // les couleurs : un seul rayon prend celles de ce qu'on porte déjà
   const [m1, m2, m3] = corps.couleurs;
   if (prend("corps", "haut")) corps.couleurs = [p, c, a]; if (prend("corps", "tete")) corps.tete_couleur = rayon ? un([m1, m2, m3]) : un([c, c, p]);

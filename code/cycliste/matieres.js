@@ -54,8 +54,10 @@ const matiereCouture = deux => matiere({skinning: true, side: THREE.DoubleSide, 
   vertexShader: `${OS(deux)} ${TISSU} attribute vec3 aAutre, aN, aN2; attribute float aCote, aFl, aFl2; attribute vec4 aSkI2, aSkW2; uniform vec2 uTaille;
     vec4 ecran(vec3 p, mat4 os) { return projectionMatrix * modelViewMatrix * vec4((os * vec4(p, 1.)).xyz, 1.); }
     void main() { vec4 a = ecran(tissu(position, aN, aFl), osDe(skinIndex, skinWeight)), b = ecran(tissu(aAutre, aN2, aFl2), osDe(aSkI2, aSkW2));
-      vec2 d = (b.xy / b.w - a.xy / a.w) * uTaille; float l = length(d), h = .65 * uTaille.y / 1080.; d = l > 1e-3 ? d / l : vec2(1., 0.);
-      a.xy += (vec2(-d.y, d.x) * aCote * h - d * h) * 2. / uTaille * a.w; gl_Position = a; }`,
+      vec2 d = (b.xy / b.w - a.xy / a.w) * uTaille; float l = length(d), k = sign(aCote), h = .65 * uTaille.y / 1080.; d = l > 1e-3 ? d / l : vec2(1., 0.);
+      a.xy += (vec2(-d.y, d.x) * k * h - d * h) * 2. / uTaille * a.w;
+      if (abs(aCote) > 1.5) { vec4 v = modelViewMatrix * vec4((osDe(skinIndex, skinWeight) * vec4(position, 1.)).xyz, 1.); if (dot(mat3(modelViewMatrix) * (osDe(skinIndex, skinWeight) * vec4(aN, 0.)).xyz, v.xyz) > 0.) a = vec4(2., 2., 2., 1.); }   // un dessin à plat, vu de derrière : on ne le voit pas, sa couture non plus (elle flottait au-dessus de l'épaule)
+      gl_Position = a; }`,
   fragmentShader: `${LUMIERE} void main() { gl_FragColor = vec4(${NOIR}, .55); }`});
 /* le voile des roues qui tournent vite : coureur.js règle uAlpha selon la vitesse */
 const matiereVoile = () => matiere({vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: {uAlpha: {value: 0}},
@@ -110,7 +112,7 @@ function coutures(o) {
   const garde = uneSeule(P, cles, [...aretes.values()].filter(A => (A.t.length === 1 ? !(sansFil(A.ia) && sansFil(A.ib)) : A.t.length === 2 && ecartCouleur(A.t[0], A.t[1]) > .12 && !(sansFil(A.ia) > 1 && sansFil(A.ib) > 1)) && !(tete.has(osPrincipal(A.ia)) && tete.has(osPrincipal(A.ib)))));
   if (!garde.length) return;
   const r = new THREE.BufferGeometry(), index = [], col = (nom, k, valeur) => { const D = new Float32Array(garde.length * 4 * k); garde.forEach((A, i) => { for (let q = 0; q < 4; q++) for (let c = 0; c < k; c++) D[(4 * i + q) * k + c] = valeur(q < 2 ? A.ia : A.ib, q < 2 ? A.ib : A.ia, c, q); }); r.setAttribute(nom, new THREE.BufferAttribute(D, k)); };
-  col("position", 3, (i, j, c) => lire(P, i, c)); col("aAutre", 3, (i, j, c) => lire(P, j, c)); col("aCote", 1, (i, j, c, q) => q % 2 ? 1 : -1); col("aN", 3, (i, j, c) => lire(N, i, c)); col("aN2", 3, (i, j, c) => lire(N, j, c));
+  col("position", 3, (i, j, c) => lire(P, i, c)); col("aAutre", 3, (i, j, c) => lire(P, j, c)); col("aCote", 1, (i, j, c, q) => (q % 2 ? 1 : -1) * (K && K.getX(i) >= 4 ? 2 : 1)); col("aN", 3, (i, j, c) => lire(N, i, c)); col("aN2", 3, (i, j, c) => lire(N, j, c));
   col("skinIndex", 4, (i, j, c) => lire(SI, i, c)); col("skinWeight", 4, (i, j, c) => lire(SW, i, c)); col("aSkI2", 4, (i, j, c) => lire(SI, j, c)); col("aSkW2", 4, (i, j, c) => lire(SW, j, c));
   col("aFl", 1, i => FL ? FL.getX(i) : 0); col("aFl2", 1, (i, j) => FL ? FL.getX(j) : 0);
   garde.forEach((A, k) => { const v = 4 * k; index.push(v, v + 1, v + 2, v, v + 2, v + 3); }); r.setIndex(index);
@@ -131,7 +133,7 @@ function tracer(groupe) {
   const L = []; groupe.traverse(o => { if (o.isMesh && o.geometry && !o.userData.trait && cerne(o)) L.push(o); });
   for (const o of L) {
     if (!o.isSkinnedMesh) { const g = o.geometry.userData.contour || o.geometry; lisserNormales(g); accrocher(o, "trait", g, une("trait-piece", () => matiereTrait("piece"))); continue; }
-    const droit = o.skeleton.bones.map(b => /^(spine|pelvis|calf)/.test(b.name) ? .056 : 0), tete = o.skeleton.bones.findIndex(b => b.name === "head"), doigt = o.skeleton.bones.map(b => /_0[123]_[lr]$/.test(b.name)), g = Figurine.alleger(cernee(o.geometry), .036, true, i => droit[i], i => i === tete ? .029 : doigt[i] ? .05 : .036), deux = deuxPoids(g.attributes.skinWeight), fl = g.attributes.flotte;
+    const droit = o.skeleton.bones.map(b => /^(spine|pelvis|calf)/.test(b.name) ? .056 : 0), tete = o.skeleton.bones.findIndex(b => b.name === "head"), doigt = o.skeleton.bones.map(b => /_0[123]_[lr]$/.test(b.name)), g = Figurine.alleger(cernee(o.geometry), .036, true, i => droit[i], i => i === tete ? .029 / (o.geometry.userData.fin || 1) : doigt[i] ? .05 : .036), deux = deuxPoids(g.attributes.skinWeight), fl = g.attributes.flotte;
     const vole = !!fl && fl.array.some(v => Math.abs(v) > .31), genre = (deux ? "2" : "") + (vole ? "-vole" : "");
     for (const n in g.attributes) if (!(vole ? /^(position|skin|flotte)/ : /^(position|skin)/).test(n)) g.deleteAttribute(n); lisserNormales(g);
     accrocher(o, "trait", g, une("trait" + genre, () => matiereTrait("corps", deux, false, vole))); accrocher(o, "lisere", g, une("lisere" + genre, () => matiereTrait("corps", deux, true, vole)), ORDRE.lisse + 3);

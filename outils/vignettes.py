@@ -20,9 +20,12 @@ FAMILLES = {
     "tete": ("corps", "tete", v(306, 1.75, [0, 1.525, .35], 7.8), {}, False),
     "lunettes": ("corps", "lunettes", v(318, 1.55, [0, 1.475, .37], 5.0), dict(tete="aucun"), False),
     "coiffure": ("corps", "coiffure", v(262, 1.67, [0, 1.52, .30], 7.8), NU, False),
-    "barbe": ("corps", "barbe", v(322, 1.45, [0, 1.42, .37], 5.0), NU, False),
+    "barbe": ("corps", "barbe", v(326, 1.42, [0, 1.435, .39], 3.7), NU, False),
     "yeux": ("corps", "yeux", v(338, 1.45, [0, 1.475, .4], 3.1), NU, False),
     "bouche": ("corps", "bouche", v(338, 1.40, [0, 1.42, .4], 3.1), NU, False),
+    "nez": ("corps", "nez", v(300, 1.47, [0, 1.475, .425], 2.7), NU, False),
+    "oreilles": ("corps", "oreilles", v(316, 1.5, [0, 1.485, .36], 4.6), NU, False),
+    "marques": ("corps", "marques", v(334, 1.47, [0, 1.47, .40], 3.4), NU, False),
     "profilBD": ("corps", "profilBD", v(235, 1.3, [0, .84, 0], 15.2, 7), {}, False),
     "haut": ("corps", "haut", v(222, 1.85, [0, 1.14, .13], 13.5), dict(motif="uni", couleurs=["#D95134", "#F5E9CA", "#F29D43"]), False),
     "motif": ("corps", "motif", v(196, 2.15, [0, 1.16, .06], 10.6), PUYS, False),
@@ -49,6 +52,7 @@ FAMILLES = {
     "fantome": ("fantome", "", v(228, 1.4, [0, .86, 0], 15.4, 7), {}, False),
     "rayons": ("rayons", "", None, {}, False),
 }
+TETES = {"tete", "lunettes", "coiffure", "barbe", "yeux", "bouche", "nez", "oreilles", "marques"}   # vues de près : la tête en plus fin, comme au vestiaire
 # les images du menu de gauche : une par rayon, dans l'ordre
 RAYONS = [dict(vue=v(306, 1.72, [0, 1.47, .35], 7.6)), dict(vue=v(330, 1.45, [0, 1.45, .39], 4.6), corps=NU), dict(vue=v(205, 2.0, [0, 1.15, .1], 12)), dict(vue=v(252, 1.0, [0, .72, .0], 13, 3.8)),
           dict(vue=v(270, .75, [0, .55, .02], 6.2, 9.4), seul=True), dict(vue=v(262, .45, [0, .336, -.5], 7.6, 5.6), seul=True), dict(vue=v(312, 1.45, [0, .92, .5], 12, 2.6), seul=True),
@@ -62,7 +66,7 @@ def bande(nom):
         P = lambda **o: cases.append(Image.open(io.BytesIO(st.photo(w=L, h=H, q=1, fond="", ombre=False, **o))).convert("RGBA"))
         if sorte == "rayons":
             for r in RAYONS:
-                P(**r)
+                P(fin=2, **r)
         elif sorte == "fantome":
             for t in st.page.evaluate("['simple', ...Object.keys(FANTOMES.TENUES)].map(k => tenueFantome(copieDe(equipementPuys(false)), {tenue: k}))"):
                 P(vue=vue, corps=t["corps"], velo=t["velo"])
@@ -70,8 +74,8 @@ def bande(nom):
             objet = {"corps": "Figurine", "velo": "VeloPop"}[sorte]
             liste = ["fin", "sport", "solide"] if k == "profilBD" else st.page.evaluate("([o, k]) => Object.keys(window[o].PIECES[k].choix)", [objet, k])
             for c in liste:
-                choix = {**plus, k: [c] if k == "extras" else c}
-                P(vue=vue[c] if c in vue else vue, seul=seul, **{sorte: choix})
+                choix = {**plus, k: [c] if k in ("extras", "marques") else c}
+                P(vue=vue[c] if c in vue else vue, seul=seul, fin=2 if nom in TETES else 1, **{sorte: choix})
     im = Image.new("RGBA", (L * len(cases), H))
     for i, c in enumerate(cases):
         im.paste(c, (i * L, 0))

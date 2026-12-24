@@ -130,7 +130,10 @@ window.Gabarit = (function () {
      bords = { haut, bas, gauche, droite } (true : un rebord jusqu'à « fond », 0 = la peau ; par défaut, tous les bords ouverts) ; false : aucun rebord (une peinture) ;
      cache(u, v) : vrai là où une autre pièce la recouvre toujours ; une case cachée à ses quatre coins n'est pas faite
      (ces coins portent « coupe » : la découpe est sous l'autre pièce, on n'y coud rien) ; muet : aucune couture, ni au bord ni entre deux couleurs (coupe = 2). */
+  let FIN = 1;   // 2 : deux fois plus de cases dans chaque sens (la tête vue de près, au vestiaire)
+  const finesse = (k, faire) => { const a = FIN; FIN = k; try { return faire(); } finally { FIN = a; } };
   function nappe(f, o) {
+    if (FIN > 1) { const c = o.col, k = FIN; o = Object.assign({}, o, { nu: o.nu * k, nv: o.nv * k, col: typeof c === "function" ? (u, v, i, j) => c(u, v, Math.floor(i / k), Math.floor(j / k)) : c }); }
     const nu = o.nu, nv = o.nv, E = typeof o.eps === "function" ? o.eps : () => o.eps ?? 0, C = typeof o.col === "function" ? o.col : () => o.col;
     const H = typeof o.haut === "function" ? o.haut : () => o.haut, B = typeof o.bas === "function" ? o.bas : () => o.bas, F = typeof o.fond === "function" ? o.fond : () => o.fond ?? 0;
     const tous = o.bords !== false, bords = Object.assign({ haut: tous, bas: tous, gauche: tous && !o.boucle, droite: tous && !o.boucle }, o.bords || {});
@@ -199,7 +202,7 @@ window.Gabarit = (function () {
     const nn = V().subVectors(b.p, a.p).cross(V().subVectors(c.p, a.p)); if (nn.lengthSq() < 1e-14) return;
     if (ref && nn.dot(ref) < 0) { const t = b; b = c; c = t; nn.negate(); }
     nn.normalize(); if (lisse) this.lisse = true;
-    for (const s of [a, b, c]) { this.pos.push(s.p.x, s.p.y, s.p.z); this.cols.push(col); this.os.push(s.os); this.os2.push(s.os2 || null); this.w2.push(s.w2 || 0); this.coupe.push(+s.coupe || 0); const n = lisse ? s.n : nn; this.nor.push(n.x, n.y, n.z); }
+    for (const s of [a, b, c]) { this.pos.push(s.p.x, s.p.y, s.p.z); this.cols.push(s.col || col); this.os.push(s.os); this.os2.push(s.os2 || null); this.w2.push(s.w2 || 0); this.coupe.push(+s.coupe || 0); const n = lisse ? s.n : nn; this.nor.push(n.x, n.y, n.z); }
   };
   Fabrique.prototype.quad = function (a, b, c, d, col, ref, lisse) { this.tri(a, b, c, col, ref, lisse); this.tri(a, c, d, col, ref, lisse); };
   Fabrique.prototype.fin = function () {
@@ -207,5 +210,5 @@ window.Gabarit = (function () {
     g.userData.couleurs = this.cols; g.userData.os = this.os; if (this.w2.some(w => w > 0)) { g.userData.os2 = this.os2; g.userData.w2 = this.w2; } if (this.lisse) g.userData.normales = this.nor; if (this.coupe.some(c => c)) g.userData.coupe = this.coupe; return g;
   };
 
-  return { Fabrique, glisser, autour, osTorse, TETE, TORSE, DESSOUS, coque, moule, dirDe, angles, tete, torse, section, angleDe, formeTete, distTorse, normaleTete, relief, nappe, balayer, chemin, repere, RUBAN, ROND, courbe, lis, cl, D };
+  return { finesse, Fabrique, glisser, autour, osTorse, TETE, TORSE, DESSOUS, coque, moule, dirDe, angles, tete, torse, section, angleDe, formeTete, distTorse, normaleTete, relief, nappe, balayer, chemin, repere, RUBAN, ROND, courbe, lis, cl, D };
 })();

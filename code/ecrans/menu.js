@@ -61,7 +61,7 @@ function accueilBulle(reprise, attend) {
     <button id="mGo"><span class="mb-remplir"><span class="m-plein"></span></span><svg width="352" height="136" viewBox="836 586 352 136" aria-hidden="true"><polygon points="${ptsBulle(Q.rouler)}" fill="none" stroke="${ENCRE}" stroke-width="6" stroke-linejoin="round"/><path d="M886 626v56l46-28z" fill="${ENCRE}"/></svg><b>Rouler</b><small id="mGoTxt"></small></button>
     ${duo ? `<div class="mb-duo" style="font-size:${Math.min(40, Math.round(600 / texteDuo.length))}px">${escM(texteDuo)}</div>${zoneBulle("mbDuo", Q.duo, texteDuo)}` : ""}
     <div id="mbSorties">${sortiesBulle()}</div>
-    <h2 class="mb-coureur">Ton coureur</h2><div class="mb-tenue">Tenue et vélo</div>${zoneBulle("mbCoureur", Q.coureur, "Ton coureur : tenue et vélo")}`;
+    <h2 class="mb-coureur">Ton coureur</h2><div class="mb-tenue">Tenue et vélo</div><div class="mb-neuf" id="mbNeuf" hidden></div>${zoneBulle("mbCoureur", Q.coureur, "Ton coureur : tenue et vélo")}`;
 }
 
 /* ---- tes sorties : GET /api/velo ; la dernière réponse est gardée sur l'appareil ----
@@ -126,7 +126,7 @@ function majCoeurBulle() {
 }
 /* (16/12) ailleurs que sur le vélo de Kiki (câble) : relier un home trainer (jeu/tacx.js), puis son nom */
 function majRelierBulle() { const b = $("mbRelier"); if (!b) return; b.textContent = BT.appareil ? (BT.nom || "Connexion…") : "Relier mon home trainer"; b.classList.toggle("on", !!BT.appareil); }
-setInterval(() => { majCoeurBulle(); majRelierBulle(); }, 1000);
+setInterval(() => { majCoeurBulle(); majRelierBulle(); majNouveautes(); }, 1000);
 function majFantomeBulle() {
   const b = $("mbFantome"); if (!b) return; const oui = FANTOME.choix !== "aucun";
   b.setAttribute("aria-checked", oui); b.querySelector("span").textContent = oui ? "Avec ton fantôme" : "Sans fantôme";

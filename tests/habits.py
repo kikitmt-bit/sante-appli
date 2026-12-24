@@ -19,12 +19,14 @@ PARTS = 4 if os.environ.get("BULLE_CHROME") else 2   # deux fenêtres sur le PC 
 JS = r"""async ([part, parts, N]) => {
   const B = equipementPuys(false).corps, P = Figurine.PIECES, copie = o => JSON.parse(JSON.stringify(o)), noms = k => Object.keys(P[k].choix), T = [];
   for (const haut of noms("haut")) for (const motif of noms("motif")) T.push({haut, motif});
-  for (const k of ["bas", "chaussettes", "chaussures", "gants", "tete", "lunettes", "coiffure", "barbe"]) for (const v of noms(k)) T.push({[k]: v}, {[k]: v, haut: "pull", motif: "uni"});
+  for (const k of ["bas", "chaussettes", "chaussures", "gants", "tete", "lunettes", "coiffure", "barbe", "nez", "oreilles"]) for (const v of noms(k)) T.push({[k]: v}, {[k]: v, haut: "pull", motif: "uni"});
+  for (const x of noms("marques")) for (const nez of noms("nez")) T.push({nez, marques: [x], lunettes: "aucune"});
+  for (const barbe of noms("barbe")) for (const tete of noms("tete")) T.push({barbe, tete});
   for (const x of noms("extras")) for (const haut of noms("haut")) T.push({haut, motif: "uni", extras: [x]});
   for (const tete of noms("tete")) for (const lunettes of noms("lunettes")) T.push({tete, lunettes});
   for (const bas of noms("bas")) for (const haut of noms("haut")) T.push({bas, haut, motif: "uni"});
   let g = 20261224; const r = () => (g = (g * 1103515245 + 12345) % 2147483648) / 2147483648, un = L => L[Math.floor(r() * L.length)];
-  for (let i = 0; i < N; i++) { const c = {}; for (const k of ["haut", "motif", "bas", "chaussettes", "chaussures", "gants", "tete", "lunettes", "coiffure", "barbe"]) c[k] = un(noms(k)); c.extras = noms("extras").filter(() => r() < .35); c.profilBD = un(["fin", "sport", "solide"]); T.push(c); }
+  for (let i = 0; i < N; i++) { const c = {}; for (const k of ["haut", "motif", "bas", "chaussettes", "chaussures", "gants", "tete", "lunettes", "coiffure", "barbe", "nez", "oreilles"]) c[k] = un(noms(k)); c.marques = noms("marques").filter(() => r() < .3); c.extras = noms("extras").filter(() => r() < .35); c.profilBD = un(["fin", "sport", "solide"]); T.push(c); }
   const W = 260, cv = document.createElement("canvas"), rr = new THREE.WebGLRenderer({canvas: cv, antialias: false}); rr.setSize(W, W, false); rr.setClearColor(0, 1);
   const cible = new THREE.WebGLRenderTarget(W, W), px = new Uint8Array(W * W * 4), cam = new THREE.OrthographicCamera(-.5, .5, .5, -.5, .1, 10), sc = new THREE.Scene(), mat = new THREE.MeshBasicMaterial({vertexColors: true});
   const VUES = [[0, .1], [Math.PI, .1], [Math.PI, 1.1], [Math.PI / 2, .1], [-Math.PI / 2, .1], [.8, .3], [-.8, .3], [2.4, .5], [-2.4, .5], [0, -.5], [Math.PI, -.4]];

@@ -27,9 +27,12 @@ window.Figurine = (function () {
     yeux: { nom: "Yeux", choix: noms(VISAGES.YEUX) },
     iris: { nom: "Couleur des yeux", couleurs: ["#3A2A1E", "#3A78C8", "#3E9A5A", "#8A5A2E", "#7A4AC8"] },
     bouche: { nom: "Bouche", choix: noms(VISAGES.BOUCHES) },
+    nez: { nom: "Nez", choix: noms(VISAGES.NEZ) },
+    oreilles: { nom: "Oreilles", choix: noms(VISAGES.OREILLES) },
+    marques: { nom: "Petits détails", plusieurs: true, choix: noms(VISAGES.MARQUES), lieux: Object.fromEntries(Object.entries(VISAGES.MARQUES).map(([k, p]) => [k, p.lieu])) },
     coiffure: { nom: "Coiffure", choix: { rase: "Rasé", courte: "Courte", meche: "Mèche", crete: "Crête", queue: "Queue de cheval", afro: "Afro", longue: "Carré", chignon: "Chignon" } },   // (lot 2e) l'identifiant « longue » est gardé (choix sur l'appareil) : c'est maintenant un carré
     cheveux: { nom: "Cheveux", couleurs: ["#2A1E18", "#6A4228", "#B87A3A", "#E8C060", "#C8442E", "#E8E4DC", "#3A7AE0", "#E85AA0"] },
-    barbe: { nom: "Barbe", choix: { aucune: "Aucune", courte: "Courte", moustache: "Moustache", longue: "Longue" } },
+    barbe: { nom: "Barbe", choix: noms(VISAGES.BARBES) },
     tete: { nom: "Sur la tête", choix: { route: "Casque de route", aero: "Casque aéro", foot: "Casque de foot US", casquette: "Casquette", envers: "Casquette à l'envers", ...noms(CHAPEAUX.COIFFES), aucun: "Rien" } },
     lunettes: { nom: "Lunettes", choix: { aucune: "Aucune", sport: "De sport", rondes: "Rondes", ...noms(CHAPEAUX.LUNETTES) } },
     haut: { nom: "Haut", choix: noms(HABITS.HAUTS) },
@@ -41,7 +44,7 @@ window.Figurine = (function () {
     extras: { nom: "Petits plus", plusieurs: true, choix: noms(HABITS.PLUS), lieux: Object.fromEntries(Object.entries(HABITS.PLUS).map(([k, p]) => [k, p.lieu])) },
   };
   const COULEURS = ["#E8483C", "#F2C230", "#2FA8B8", "#3A63C8", "#1E2B48", "#2B9A5E", "#E9579B", "#8A5CD0", "#F2F0E8", "#1C1C22", "#F08A2C", "#7FD34E"];
-  const FICHE_DEFAUT = { peau: "#EDBB94", yeux: "ovales", iris: "#3A2A1E", bouche: "sourire", coiffure: "courte", cheveux: "#6A4228", barbe: "aucune",
+  const FICHE_DEFAUT = { peau: "#EDBB94", yeux: "ovales", iris: "#3A2A1E", bouche: "sourire", nez: "rond", oreilles: "normales", marques: [], coiffure: "courte", cheveux: "#6A4228", barbe: "aucune",
     tete: "route", tete_couleur: "#F2F0E8", lunettes: "sport", haut: "maillot", motif: "uni", couleurs: ["#E8483C", "#F2F0E8", "#1C1C22"], numero: 23,
     bas: "cuissard", bas_couleurs: ["#1C1C22", "#E8483C"], chaussettes: "basses", chaussettes_couleur: "#F2F0E8", chaussures: "velo", chaussures_couleur: "#F2F0E8",
     gants: "mitaines", gants_couleur: "#1C1C22", extras: [] };
@@ -145,7 +148,7 @@ window.Figurine = (function () {
     + " transformed += objectNormal * oF * wF * .012; transformed.z -= lF * (.1 + .015 * oF); transformed.y += lF * .03; }\n";
   const flotter = vs => FLOTTE_TETE + vs.replace("#include <begin_vertex>", "#include <begin_vertex>" + FLOTTE_DEC);
   // à plat sur le tissu (quelques millimètres, moins qu'un point à la distance du jeu) : pas de trait d'encre à soi, celui du tissu suffit (coupe + 4 ; matieres.js)
-  const PLAT = /^(dessin|tricot|chevron|chiffre|cretes|puy|soleil|patte|fermeture|tirette|lisere|peau|rabat|bouton|bande claire|epingle|ruban|doublure|monture|branche|pont|verre|ecran|plaquette|reflet|paupiere|oeil|iris|pupille|sourcil|narine|bouche|levre|dents|langue|joue|meche|aeration|trou|rebord|filet|molette|serrage|passant|boucle|sangle|elastique)$/;
+  const PLAT = /^(dessin|tour|antenne|tricot|chevron|chiffre|cretes|puy|soleil|patte|fermeture|tirette|lisere|peau|rabat|bouton|bande claire|epingle|ruban|doublure|monture|branche|pont|verre|ecran|plaquette|reflet|paupiere|oeil|iris|pupille|sourcil|narine|bouche|levre|dents|langue|joue|meche|aeration|trou|rebord|filet|molette|serrage|passant|boucle|sangle|elastique)$/;
   /* deux sommets identiques n'en font qu'un : le même résultat, au bit près, que mergeVertices de three.js (qui compare des textes : dix fois plus lent) */
   function souder(g, tolerance) {
     const noms = Object.keys(g.attributes), A = noms.map(n => g.attributes[n]), n = g.attributes.position.count, k = Math.pow(10, Math.log10(1 / tolerance)), t = A.reduce((s, a) => s + a.itemSize, 0), K = new Int32Array(n * t); let d = 0;
@@ -391,7 +394,8 @@ window.Figurine = (function () {
   /* la fiche complète, un seul petit plus par endroit (le dernier choisi) */
   function completer(fiche = {}) {
     const f = Object.assign({}, FICHE_DEFAUT, fiche); f.couleurs = (fiche.couleurs || FICHE_DEFAUT.couleurs).slice(); f.bas_couleurs = (fiche.bas_couleurs || FICHE_DEFAUT.bas_couleurs).slice();
-    f.extras = new Set((fiche.extras || FICHE_DEFAUT.extras).filter((k, i, L) => HABITS.PLUS[k] && !L.slice(i + 1).some(q => HABITS.PLUS[q] && HABITS.PLUS[q].lieu === HABITS.PLUS[k].lieu))); return f;
+    f.extras = new Set((fiche.extras || FICHE_DEFAUT.extras).filter((k, i, L) => HABITS.PLUS[k] && !L.slice(i + 1).some(q => HABITS.PLUS[q] && HABITS.PLUS[q].lieu === HABITS.PLUS[k].lieu)));
+    const Q = VISAGES.MARQUES; f.marques = new Set((fiche.marques || []).filter((k, i, L) => Q[k] && !L.slice(i + 1).some(q => Q[q] && Q[q].lieu === Q[k].lieu))); return f;
   }
   // la pose de repos (pose en A) le temps de la construction
   function auRepos(e, faire) {
@@ -408,19 +412,19 @@ window.Figurine = (function () {
   function poser(e, corps, g, materiau, nom) {   // un maillage accroché à son squelette
     const m = new THREE.SkinnedMesh(g, materiau); m.name = nom; m.frustumCulled = false; m.bind(corps.skeleton, corps.bindMatrix); m.position.copy(corps.position); m.quaternion.copy(corps.quaternion); m.scale.copy(corps.scale); corps.parent.add(m); return m;
   }
-  function habiller(e, fiche = {}) {
+  function habiller(e, fiche = {}, fin = 1) {
     const f = completer(fiche), corps = corpsDe(e); accorder(e, f);
     if (e.figurine) { e.figurine.parent.remove(e.figurine); e.figurine.geometry.dispose(); }
     if (e.figurineLoin) { e.figurineLoin.parent.remove(e.figurineLoin); e.figurineLoin.geometry.dispose(); e.figurineLoin = null; }
     return auRepos(e, () => {
-      const A = e.atelier = tailler(e, f, corps), m = e.figurine = poser(e, corps, A.tisser(corps.skeleton), rigide(Coureur.MATERIAU), "figurine"); m.userData.triangles = m.geometry.index.count / 3;
+      const A = e.atelier = tailler(e, f, corps, undefined, fin), m = e.figurine = poser(e, corps, A.tisser(corps.skeleton), rigide(Coureur.MATERIAU), "figurine"); m.geometry.userData.fin = fin; m.userData.triangles = m.geometry.index.count / 3;
       // (lot 2d) la version allégée, pour le loin : même squelette, même matériau, cachée tant que le jeu ne la demande pas (Coureur : detail(2))
       const ml = e.figurineLoin = poser(e, corps, alleger(m.geometry, .036), m.material, "figurine_loin"); ml.userData.triangles = ml.geometry.index.count / 3; ml.visible = e.niveau === 2; m.visible = e.niveau !== 2; return m; });
   }
   /* une partie du corps seule, pour le vestiaire (essayage.js), qui ne refait que ce qui change : sa forme, prête à être accrochée au squelette. f : la fiche complète */
   const PARTIES = ["torse", "tete", "bras", "jambes"];
-  const partie = (e, f, nom) => auRepos(e, () => { const corps = corpsDe(e); return tailler(e, f, corps, n => n === nom).tisser(corps.skeleton); });
-  function tailler(e, f, corps, veut = () => true) {
+  const partie = (e, f, nom, fin) => auRepos(e, () => { const corps = corpsDe(e), g = tailler(e, f, corps, n => n === nom, fin).tisser(corps.skeleton); g.userData.fin = fin; return g; });
+  function tailler(e, f, corps, veut = () => true, fin = 1) {   // fin : 2, la tête en plus fin (gabarit.js, finesse)
     const profil = Object.prototype.hasOwnProperty.call(profilsBD,f.profilBD) ? profilsBD[f.profilBD] : null;
     const inv = new THREE.Matrix4().copy(corps.matrixWorld).invert(), P = nom => V().setFromMatrixPosition(e.os[nom].matrixWorld).applyMatrix4(inv);
     const A = new Atelier(e.os), peau = f.peau, F = V(0, 0, 1);
@@ -495,8 +499,8 @@ window.Figurine = (function () {
     }
     /* le cou et la tête */
     if (veut("tete")) {
-      A.mettre(fuseau(V(0, 1.49, .008), V(0, 1.63, .035), F, [[0, .068, .062, peau], [.3, .066, .06, peau], [1, .054, .051, peau]], 10, [false, false]), null, "neck_01");
-      faireTete(A, f);
+      A.mettre(fuseau(V(0, 1.49, .008), V(0, 1.63, .035), F, [[0, .068, .062, peau], [.3, .066, .06, peau], [1, .054, .051, peau]], 10 * fin, [false, false]), null, "neck_01");
+      Gb.finesse(fin, () => faireTete(A, f, fin));
     }
 
     /* les bras : une épaule ronde, la manche, le poignet, la main */
@@ -758,7 +762,7 @@ window.Figurine = (function () {
   }
   // les mèches au trait : des chemins [côté, hauteur], des deux côtés (un : d'un seul)
   const MECHES = {
-    courte: [{ un: 1, p: [[-20, 37], [-25, 50], [-42, 66]] }, { un: 1, p: [[-3, 36], [-2, 54], [-18, 74]] }, { un: 1, p: [[14, 38], [24, 56], [34, 74]] }, { un: 1, p: [[33, 40], [52, 52], [84, 64]] }, { un: 1, p: [[-52, 34], [-72, 44], [-104, 50]] }, [[84, 24], [106, 30], [130, 28]], [[150, 34], [158, 20], [160, 4]]],
+    courte: [{ un: 1, p: [[-20, 37], [-25, 50], [-42, 66]] }, { un: 1, p: [[-3, 36], [-2, 54], [-18, 74]] }, { un: 1, p: [[14, 38], [24, 56], [34, 74]] }, { un: 1, p: [[36, 39], [43, 52], [57, 64]] }, { un: 1, p: [[-52, 34], [-72, 44], [-104, 50]] }, [[84, 24], [106, 30], [130, 28]], [[150, 34], [158, 20], [160, 4]]],
     meche: [{ un: 1, p: [[-34, 36], [-16, 50], [16, 58]] }, { un: 1, p: [[-8, 32], [10, 44], [40, 50]] }, { un: 1, p: [[14, 26], [30, 36], [58, 40]] }, { un: 1, p: [[-60, 34], [-84, 40], [-116, 34]] }, [[100, 30], [124, 14], [132, -12]], [[158, 30], [166, 4], [162, -24]]],
     longue: [[[22, 32], [28, 48], [34, 66]], [[62, 44], [80, 16], [85, -14]], [[112, 40], [122, 8], [120, -22]], [[158, 40], [164, 6], [160, -24]], { un: 1, p: [[2, 34], [3, 52], [0, 72]] }],
     queue: [[[16, 40], [40, 58], [120, 66]], [[48, 32], [84, 42], [140, 44]], [[104, 18], [130, 22], [158, 28]], [[150, -14], [160, 4], [166, 20]]],
@@ -772,39 +776,43 @@ window.Figurine = (function () {
     for (let lon = o.lonA ?? -180; lon <= (o.lonB ?? 180); lon += 4) for (let lat = o.bord ? o.bord(Math.abs(lon)) : o.lat0; lat <= (o.bord ? 90 : o.lat1); lat += 3) m = Math.max(m, epsCheveux(cv, lon, lat));
     return m; }
 
-  function faireTete(A, f) {
+  const TETE_NU = 28, TETE_NV = 15;   // les cases de la peau du visage
+  /* la peau telle qu'elle est dessinée : des facettes, un peu en dedans de la vraie forme. Ce qui est peint dessus (un œil, un sourcil) s'y pose au plus près ; sinon, de profil, il flotte devant le visage */
+  function peauFacettes(fin) {
+    const nu = TETE_NU * fin, nv = TETE_NV * fin, G = new Map(), coin = (i, j) => { const k = i * 1000 + j; let s = G.get(k); if (!s) G.set(k, s = T(-180 + 360 * i / nu, 90 - 180 * j / nv).p); return s; }, C = Gb.TETE.C, a = V(), b = V(), n = V();
+    return (lon, lat, eps = 0) => { const s = T(lon, lat), d = s.p.clone().sub(C), x = (lon + 180) * nu / 360, y = (90 - lat) * nv / 180, i = Math.floor(x), j = Math.min(nv - 1, Math.floor(y)); let t = 0;
+      const p = coin(i, j), r = coin(i + 1, j + 1), [q1, q2] = x - i >= y - j && j > 0 || j === nv - 1 ? [coin(i + 1, j), r] : [r, coin(i, j + 1)];   // celui des deux triangles de la case qui est sous ce point
+      n.crossVectors(a.subVectors(q1, p), b.subVectors(q2, p)); t = a.subVectors(p, C).dot(n) / d.dot(n);
+      return { p: C.clone().addScaledVector(d, t || 1).addScaledVector(s.n, eps), n: s.n.y < 0 ? V(s.n.x, s.n.y * .3, s.n.z).normalize() : s.n, os: "head" }; };   // la même ombre que la peau (Tv)
+  }
+  function faireTete(A, f, fin = 1) {
     const peau = f.peau, cv = coiffureVue(f), cc = f.cheveux, M = (nom, o) => meta(nom, "tete", o), sombre = "#16131F";
     const mettre = (g, nom, o) => A.mettre(g, null, null, M(nom, o));
     // peindre à plat sur le visage : une tache (son contour, en degrés ; autour de m, son milieu), un trait (des points [lon, lat, épaisseur])
     const tri = (L, col, nom) => { const F = new Gb.Fabrique(); for (const [a, b, c] of L) F.tri(a, b, c, col, a.n.clone().add(b.n).add(c.n), true); F.coupe.fill(2); mettre(F.fin(), nom, { appui: "libre" }); };
-    const tache = (L, eps, col, nom, m) => { const n = L.length, P = L.map(([u, v]) => T(u, v, eps)), M = T(...(m || [0, 1].map(i => L.reduce((t, q) => t + q[i], 0) / n)), eps); tri(P.map((a, k) => [M, a, P[(k + 1) % n]]), col, nom); };
-    const trait = (L, eps, col, nom, S = T) => { const P = L.map(([u, v, l], k) => { const a = L[Math.max(0, k - 1)], b = L[Math.min(L.length - 1, k + 1)], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1; return [1, -1].map(s => S(u - s * dy / d * l / 2 / (S === T ? 1 : Math.max(.3, Math.cos(v * Gb.D))), v + s * dx / d * l / 2, eps)); });
+    const peauVue = peauFacettes(fin), leve = f.barbe === "ombre" ? .0022 : 0, plat = e => .0004 + e * .36 + leve;   // les épaisseurs de visages.js ne disent qu'un ordre : elles sont serrées contre la peau
+    const tache = (L, eps, col, nom, m) => { eps = plat(eps); const n = L.length, q = m || [0, 1].map(i => L.reduce((t, z) => t + z[i], 0) / n), P = L.map(([u, v]) => peauVue(u, v, eps)), M = peauVue(q[0], q[1], eps);
+      if (!L.some(([u, v]) => Math.hypot(u - q[0], v - q[1]) > 5.4)) return tri(P.map((a, k) => [M, a, P[(k + 1) % n]]), col, nom);
+      const R = L.map(([u, v]) => peauVue(q[0] + .52 * (u - q[0]), q[1] + .52 * (v - q[1]), eps)); tri(P.flatMap((a, k) => { const l = (k + 1) % n; return [[M, R[k], R[l]], [R[k], a, P[l]], [R[k], P[l], R[l]]]; }), col, nom); };   // une grande tache a un rang de plus : elle suit la rondeur
+    const trait = (L, eps, col, nom, S = peauVue) => { if (S === peauVue) eps = plat(eps); const P = L.map(([u, v, l], k) => { const a = L[Math.max(0, k - 1)], b = L[Math.min(L.length - 1, k + 1)], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1; return [1, -1].map(s => S(u - s * dy / d * l / 2 / (S === peauVue ? 1 : Math.max(.3, Math.cos(v * Gb.D))), v + s * dx / d * l / 2, eps)); });
       tri(P.slice(1).flatMap(([c, d], k) => { const [a, b] = P[k]; return [[a, b, d], [a, d, c]]; }), col, nom); };
     const bande = (u0, u1, haut, bas, eps, col, nom, nu = 8) => mettre(nappe(T, { u0, u1, nu, haut, bas, nv: 1, eps, col }), nom, { enfonce: true });
-    const o = { A, f, V, T, peau, nappe, relief: Gb.relief, repere, Fabrique: Gb.Fabrique, mettre, tache, trait, melange, assombrir };
+    const o = { A, f, V, T, peau, nappe, relief: Gb.relief, repere, Fabrique: Gb.Fabrique, mettre, tache, trait, melange, assombrir, courbe, peauVue, fin, piece: (g, c, nom) => A.mettre(g, c, "head", M(nom, { appui: "libre" })) }, lobes = [];
 
     // la tête nue
     // l'ombre du visage : sous le nez et le menton, la normale regarde moins vers le bas (sinon une ombre en barbe sur le bas du visage)
     const Tv = (lon, lat, e) => { const t = T(lon, lat, e); if (t.n.y < 0) t.n = V(t.n.x, t.n.y * .3, t.n.z).normalize(); return t; };
     // (sous les cheveux, rien : ils couvrent tout le crâne, jusqu'à leur ligne)
     const crane = ligneDe(cv), CASQUE = couvert(f) ? BORD[f.tete] : () => 90;
-    mettre(nappe(Tv, { u0: -180, u1: 180, nu: 28, boucle: true, haut: 90, bas: -90, nv: 15, eps: 0, col: peau, lisse: true, cache: (u, v) => v > crane(Math.abs(u)) + 4 }), "tete", { appui: "libre" });
-    if (!cv.longue && cv.sorte !== "afro" && !COIFFE(f).oreilles && !["aero", "foot"].includes(f.tete)) for (const s of [-1, 1]) VISAGES.oreille(o, s);   // sous les cheveux longs ou un casque qui les couvre, on ne les voit pas
-    VISAGES.nez(o); VISAGES.joues(o);
+    mettre(nappe(Tv, { u0: -180, u1: 180, nu: TETE_NU, boucle: true, haut: 90, bas: -90, nv: TETE_NV, eps: 0, col: peau, lisse: true, cache: (u, v) => v > crane(Math.abs(u)) + 4 }), "tete", { appui: "libre" });
+    if (!cv.longue && cv.sorte !== "afro" && !COIFFE(f).oreilles && !["aero", "foot"].includes(f.tete)) for (const s of [-1, 1]) lobes.push([s, VISAGES.oreille(o, s)]);   // sous les cheveux longs ou un casque qui les couvre, on ne les voit pas
+    const dessusNez = VISAGES.nez(o); VISAGES.joues(o);
     // derrière un écran (les lunettes de sport, la visière de l'aéro), les yeux ne se voient jamais
     const masque = f.lunettes === "sport" || f.tete === "aero" || !!(CHAPEAUX.LUNETTES[f.lunettes] || {}).masque, bouche = VISAGES.BOUCHES[f.bouche] || VISAGES.BOUCHES.sourire;
     if (!masque) for (const s of [1, -1]) (VISAGES.YEUX[f.yeux] || VISAGES.YEUX.ovales).oeil(o, s);
     VISAGES.sourcils(o, bouche.humeur, f.yeux === "grands"); bouche.faire(o);
-    // la barbe : de la patte au menton, elle suit la mâchoire ; la moustache : deux lames bombées, en crocs quand elle est seule
-    if (f.barbe === "courte" || f.barbe === "longue") {
-      const longue = f.barbe === "longue", bord = courbe([[0, -40.5], [13, -39.5], [24, -31], [40, -21], [60, -9], [74, 6], [82, 12]]), bas = courbe([[0, -90], [44, -86], [64, -56], [76, -32], [84, -10]]);
-      const E = (u, lat) => { const a = Math.abs(u); return (.012 + (longue ? .062 * lis(-46, -88, lat) * (1 - lis(30, 70, a)) : .004 * lis(-40, -60, lat)) + .0022 * Math.cos(u * .42) * lis(-36, -56, lat)) * (.4 + .6 * lis(bord(a) + 1, bord(a) - 9, lat)) * (.5 + .5 * lis(84, 72, a)); };
-      mettre(nappe(Gb.relief(T, E, .8, .8), { u0: -84, u1: 84, nu: 20, haut: u => bord(Math.abs(u)), bas: u => bas(Math.abs(u)), nv: 7, eps: 0, fond: (u, v) => -E(u, v), col: cc, lisse: true, muet: true }), "barbe");
-    }
-    if (f.barbe !== "aucune") { const crocs = f.barbe === "moustache", l = crocs ? 24 : 19, n = 7;
-      for (const s of [1, -1]) { const mi = x => -26.4 - 2.6 * Math.sin(x * PI * .8) + (crocs ? 6.5 * Math.pow(Math.max(0, x), 3.2) : -2.6 * x * x), ep = x => 3.5 * Math.pow(Math.max(0, 1 - x), crocs ? .62 : .5) * (.72 + .28 * lis(0, .22, x)) + .3;
-        const S = Gb.relief((x, k, e) => T(s * l * x, mi(x) + k * ep(x), e), (x, k) => .003 + .0135 * Math.sqrt(Math.max(0, 1 - k * k)) * Math.pow(1 - x * .82, .6) * (.8 + .2 * lis(0, .2, x)), .02, .06);
-        mettre(nappe(S, { u0: 0, u1: 1, nu: n, haut: 1, bas: -1, nv: 4, eps: 0, bords: false, col: cc, lisse: true, muet: true }), "moustache", { appui: "libre" }); } }
+    (VISAGES.BARBES[f.barbe] || VISAGES.BARBES.aucune).faire?.(o);
+    for (const k of f.marques) VISAGES.MARQUES[k].faire(o, dessusNez, lobes);
 
     // les cheveux : une calotte jusqu'à la ligne des cheveux, d'épaisseur variable (mèche, afro…)
     const colC = cv.sorte === "rase" || cv.sorte === "crete" ? melange(cc, peau, .3) : cc, ligne = ligneDe(cv);
@@ -821,7 +829,7 @@ window.Figurine = (function () {
     mettre(nappe(SC, { u0: -180, u1: 180, nu: couvre ? 48 : 72, boucle: true, bords: { haut: false, bas: true }, haut: couvre ? u => Math.max(basC(u) + .5, hautC(u)) : 90, bas: basC, nv: couvre ? 2 : cv.sorte === "afro" ? 10 : 8, col: colC, eps: 0, fond: (u, lat) => -EC(u, lat), lisse: true, muet: true, cache: couvre && ((u, v) => v >= hautC(u) - .01) }), "cheveux");
     if (!couvre || COIFFE(f).cheveux) { const M = MECHES[cv.sorte] || [], fin = COIFFE(f).cheveux ? 30 : -90;   // quelques mèches au trait, comme à l'encre
       for (const m of M) for (const s of m.un ? [1] : [1, -1]) { const L = m.p || m; if (L.some(([, v]) => v < fin)) continue; const P = []; for (let i = 0; i < L.length - 1; i++) for (let k = 0; k < 3; k++) { const t = k / 3, a = L[i], b = L[i + 1], c = L[i + 2] || b, z = L[i - 1] || a, h = q => .5 * (2 * a[q] + (b[q] - z[q]) * t + (2 * z[q] - 5 * a[q] + 4 * b[q] - c[q]) * t * t + (3 * a[q] - z[q] - 3 * b[q] + c[q]) * t * t * t); P.push([s * h(0), h(1)]); } P.push([s * L[L.length - 1][0], L[L.length - 1][1]]);
-        trait(P.map(([a, b], k) => [a, b, 1.7 * Math.pow(Math.sin(PI * (k + .4) / P.length), .8)]), .0012, assombrir(cc, .74), "meche", SC); } }
+        trait(P.map(([a, b], k) => [a, b, 1.7 * Math.pow(Math.sin(PI * (k + .4) / P.length), .8)]), fin > 1 ? .0026 : .0012, assombrir(cc, .74), "meche", SC); } }
     if (cv.sorte === "crete") {   // la crête : une bande du front à la nuque, des pointes plantées dedans
       mettre(nappe(T, { u0: -9, u1: 9, nu: 2, haut: 89, bas: 22, nv: 6, eps: .02, col: cc }), "crete");
       mettre(nappe(T, { u0: 171, u1: 189, nu: 2, haut: 89, bas: 6, nv: 6, eps: .02, col: cc }), "crete");
@@ -1017,7 +1025,7 @@ window.Figurine = (function () {
       for (const [p0, l] of [[-34, 9], [-20, 3.5]]) h.mettre(nappe(Vz, { u0: p0, u1: p0 + l, nu: 1, haut: u => cadre(u) - .002, bas: yN + .008, nv: 3, eps: .003, bords: false, col: (u, v, i, j) => ["#5A7090", "#7FB0DC", "#A8E0F4"][j] }), "reflet", { appui: "libre" });
     }
     // la jugulaire : la coque du menton et une sangle de chaque côté, jusqu'à la pression sur la joue du casque
-    if (f.barbe !== "longue") h.mettre(nappe(T, { u0: -24, u1: 24, nu: 6, haut: -52, bas: -80, nv: 3, eps: f.barbe === "courte" ? .02 : .013, fond: 0, col: blanc, colBord: "#C9C4BA", lisse: true }), "mentonniere");
+    if (f.barbe !== "longue") h.mettre(nappe(T, { u0: -24, u1: 24, nu: 6, haut: -52, bas: -80, nv: 3, eps: (VISAGES.BARBES[f.barbe] || {}).sous || .013, fond: 0, col: blanc, colBord: "#C9C4BA", lisse: true }), "mentonniere");
     for (const s of [-1, 1]) { h.mettre(Gb.balayer([T(s * 22, -62, .015), T(s * 38, -54, .022), S(s * 54, -42, .007), S(s * 62, -38, .006)], Gb.RUBAN(.014, .0035), blanc), "jugulaire", { appui: "libre" }); ovale(s * 63, -38, 3.2, 3.2, .0095, sombre ? blanc : noir, "pression"); }
   }
 
@@ -1059,7 +1067,7 @@ window.Figurine = (function () {
   // une fiche tirée au hasard (pour les pelotons, et pour s'amuser au vestiaire)
   function auHasard(graine = 1) {
     let s = graine * 9301 + 49297; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280, un = o => { const k = Object.keys(o); return k[Math.floor(r() * k.length)]; }, coul = L => L[Math.floor(r() * L.length)];
-    return { peau: coul(PIECES.peau.couleurs), yeux: un(PIECES.yeux.choix), iris: coul(PIECES.iris.couleurs), bouche: un(PIECES.bouche.choix), coiffure: un(PIECES.coiffure.choix), cheveux: coul(PIECES.cheveux.couleurs),
+    return { peau: coul(PIECES.peau.couleurs), yeux: un(PIECES.yeux.choix), iris: coul(PIECES.iris.couleurs), bouche: un(PIECES.bouche.choix), nez: un(PIECES.nez.choix), oreilles: un(PIECES.oreilles.choix), marques: r() < .35 ? [un(PIECES.marques.choix)] : [], coiffure: un(PIECES.coiffure.choix), cheveux: coul(PIECES.cheveux.couleurs),
       barbe: r() < .6 ? "aucune" : un(PIECES.barbe.choix), tete: r() < .7 ? "route" : un(PIECES.tete.choix), tete_couleur: coul(COULEURS), lunettes: un(PIECES.lunettes.choix), haut: r() < .7 ? "maillot" : un(PIECES.haut.choix),
       motif: un(PIECES.motif.choix), couleurs: [coul(COULEURS), coul(COULEURS), coul(COULEURS)], numero: 1 + Math.floor(r() * 98), bas: r() < .75 ? "cuissard" : un(PIECES.bas.choix), bas_couleurs: ["#1C1C22", coul(COULEURS)],
       chaussettes: un(PIECES.chaussettes.choix), chaussettes_couleur: coul(COULEURS), chaussures: r() < .7 ? "velo" : un(PIECES.chaussures.choix), chaussures_couleur: coul(COULEURS), gants: un(PIECES.gants.choix), gants_couleur: coul(COULEURS),
