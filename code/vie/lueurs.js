@@ -1,5 +1,5 @@
 /* ============ trois petites choses rares : l'étoile filante, l'avion et sa traînée, les lucioles ============
-   Une étoile filante, la nuit : un trait, moins d'une seconde, deux ou trois par sortie, toujours là où l'on regarde. Un avion très haut, une sortie sur six : un point blanc qui avance à peine, et derrière lui une traînée qui s'efface.
+   Le haut de l'image est à 0,30 radian : tout passe plus bas. Une étoile filante, la nuit : un trait, moins d'une seconde, deux ou trois par sortie, toujours là où l'on regarde. Un avion très haut, une sortie sur six : un point blanc qui avance à peine, et derrière lui une traînée qui s'efface.
    Des lucioles, une nuit sur trois, dans l'herbe au pied des arbres : de petites lueurs qui respirent lentement ; rien ne clignote. Un dessin chacune, et seulement quand on les voit.
      ?vie=etoile, avion, lucioles : à coup sûr, tout de suite. */
 const RARETES = {etoile: null, avion: null, lucioles: null, dansEtoile: 1e9, tEtoile: -1, avionDans: 1e9, tAvion: -1, coin: null, veille: false, t: 0};
@@ -42,9 +42,9 @@ function lueursDepart() {
 }
 function lueursMaj(dt) {
   const L = RARETES; if (!S.mode || !VIE.voulue) return; L.t += dt;
-  if (L.etoile && (L.dansEtoile -= dt) < 0) { L.dansEtoile = 70 + 170 * Math.random(); L.tEtoile = 0; const z = azCamera() + (Math.random() - .5) * .5, h = .22 + .14 * Math.random(), s = Math.random() < .5 ? -1 : 1; L.trait = [[z, h], [z + s * (.16 + .1 * Math.random()), h - .05 - .06 * Math.random()]]; }
+  if (L.etoile && (L.dansEtoile -= dt) < 0) { L.dansEtoile = 70 + 170 * Math.random(); L.tEtoile = 0; const z = azCamera() + (Math.random() - .5) * .5, h = .19 + .09 * Math.random(), s = Math.random() < .5 ? -1 : 1; L.trait = [[z, h], [z + s * (.16 + .1 * Math.random()), h - .04 - .04 * Math.random()]]; }
   if (L.tEtoile >= 0) { const [a, b] = L.trait, t = L.tEtoile += dt, k = Math.min(1, t / .55), q = Math.max(0, k - .55), entre2p = x => [a[0] + (b[0] - a[0]) * x, a[1] + (b[1] - a[1]) * x]; tendre(L.etoile, entre2p(q), entre2p(k + .001), .0002, .0021); L.etoile.material.uniforms.uA.value = lisse(0, .12, t) * (1 - lisse(.5, .85, t)); L.etoile.visible = t < .85; if (t > .85) L.tEtoile = -1; }
-  if (L.avion && (L.avionDans -= dt) < 0 && !toutDroit()) L.avionDans = 2; else if (L.avion && L.avionDans < 0) { L.avionDans = 1e9; L.tAvion = 0; const s = Math.random() < .5 ? -1 : 1, z = azCamera() - s * .25; L.vol = {z, h: .24 + .1 * Math.random(), s, monte: (Math.random() - .5) * .10}; }
+  if (L.avion && (L.avionDans -= dt) < 0 && !toutDroit()) L.avionDans = 2; else if (L.avion && L.avionDans < 0) { L.avionDans = 1e9; L.tAvion = 0; const s = Math.random() < .5 ? -1 : 1, z = azCamera() - s * .25; L.vol = {z, h: .17 + .08 * Math.random(), s, monte: (Math.random() - .5) * .08}; }
   if (L.tAvion >= 0) { const v = L.vol, t = L.tAvion += dt, x = t * .0085, q = Math.max(0, x - .17), p = u => [v.z + v.s * u, v.h + v.monte * u]; tendre(L.avion, p(q), p(x + .002), .0034, .0009); const f = lisse(0, 6, t) * (1 - lisse(DUREE_AVION - 12, DUREE_AVION, t)) * (AMBIANCE.vue === "pluie" ? 1 - METEO.gris.value : 1); L.avion.material.uniforms.uA.value = f; L.avion.visible = f > .01; if (t > DUREE_AVION) L.tAvion = -1; }
   if (L.veille) { const c = L.coin; if (!c || ecart(c.s, S.s) < -30) { L.cherche = (L.cherche || 0) - dt; if (L.cherche <= 0) { L.cherche = 3; const l = trouverLieu("pres", VIE_VEUT ? 30 : 80, 420, (G, i, d) => d >= 6 && d <= 24, false, 5) || null; if (l) { l.s = l.m; semerLucioles(l); } else L.coin = null; } }
     const d = L.coin ? ecart(L.coin.s, S.s) : 1e9; L.lucioles.visible = d < 85 && d > -30; if (L.lucioles.visible) L.lucioles.material.uniforms.uHeure.value = L.t % 3600; }
