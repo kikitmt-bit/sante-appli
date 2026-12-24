@@ -29,7 +29,7 @@ function enVue(x, z) { const G = VIE.L.lieux.pres, ici = Math.floor(S.s / VIE.L.
 function autour(lieu, r, serre, prises, ecart = 0, essais = 40) {
   for (let k = 0; k < essais; k++) { const a = Math.random() * 6.283, d = r * Math.sqrt(Math.random()), x = lieu.x + Math.cos(a) * d, z = lieu.z + Math.sin(a) * d; if (libreEn(x, z) && prises.every(p => Math.hypot(p.x - x, p.z - z) > serre) && (ecart <= 4 || loinDeRoute(x, z, ecart)) && !enVue(x, z)) return {x, z}; } return null;
 }
-const auSol = (b, enfonce = .015) => { b.y = hauteur(b.x, b.z) - enfonce * b.taille; const h = .4 * b.taille, c = Math.sin(b.cap), s = Math.cos(b.cap), p = (hauteur(b.x + c * h, b.z + s * h) - hauteur(b.x - c * h, b.z - s * h)) / (2 * h), q = (hauteur(b.x + s * h, b.z - c * h) - hauteur(b.x - s * h, b.z + c * h)) / (2 * h); b.pav = p; b.pco = q; b.tangage = -Math.atan(p) * .85; b.roulis = Math.atan(q) * .35; b.pose = true; };
+const auSol = (b, enfonce = Math.min(.015, .018 * (b.E.long || 1))) => { b.y = hauteur(b.x, b.z) - enfonce * b.taille; const h = .4 * b.taille, c = Math.sin(b.cap), s = Math.cos(b.cap), p = (hauteur(b.x + c * h, b.z + s * h) - hauteur(b.x - c * h, b.z - s * h)) / (2 * h), q = (hauteur(b.x + s * h, b.z - c * h) - hauteur(b.x - s * h, b.z + c * h)) / (2 * h); b.pav = p; b.pco = q; b.tangage = -Math.atan(p) * .85; b.roulis = Math.atan(q) * .35; b.pose = true; };
 /* marcher dans l'herbe : jusqu'où, tout droit, sans rencontrer une route, un arbre ou une clôture */
 function champLibre(x, z, cap, max) { const dx = Math.sin(cap), dz = Math.cos(cap); let l = 0; while (l < max && libreEn(x + dx * (l + 2), z + dz * (l + 2))) l += 1.5; return l; }
 /* on ne s'efface jamais sous nos yeux : hors du champ, ou si loin que ce n'est plus qu'un point */
