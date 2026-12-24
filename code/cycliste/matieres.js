@@ -10,7 +10,7 @@ const FLOTTE = window.FLOTTE_U = {uVent: {value: 0}, uTF: {value: 0}};   // le v
 const OS = deux => `#include <skinning_pars_vertex>
   mat4 osDe(vec4 i, vec4 w) { return bindMatrixInverse * (w.x * getBoneMatrix(i.x) + w.y * getBoneMatrix(i.y)${deux ? "" : " + w.z * getBoneMatrix(i.z) + w.w * getBoneMatrix(i.w)"}) * bindMatrix; }`;
 const TISSU = `uniform float uVent, uTF;
-  vec3 tissu(vec3 p, vec3 n, float f) { if (f <= 0.) return p; return p + n * (sin(uTF * 13. + p.y * 26. + p.x * 9.) * .6 + sin(uTF * 21. + p.y * 47. - p.x * 5.) * .4) * f * uVent * .012; }`;
+  vec3 tissu(vec3 p, vec3 n, float f) { if (f == 0.) return p; return p + n * (sin(uTF * 13. + p.y * 26. + p.x * 9.) * .6 + sin(uTF * 21. + p.y * 47. - p.x * 5.) * .4) * f * uVent * .012; }`;
 const AVEC_VENT = o => Object.assign(o, FLOTTE);
 
 /* le flanc de couleur d'un pneu (VeloPop, pneuG), peint sur le noir : il commence sous l'endroit le plus large, donc on ne le voit jamais droit derrière. Son bord est
@@ -88,16 +88,16 @@ function uneSeule(P, cles, L) {
     if (seule) { garde.push(A); const k = q.join(); cases.has(k) ? cases.get(k).push(A) : cases.set(k, [A]); } }
   return garde;
 }
-/* les coutures : les arêtes entre deux couleurs du corps (le col, les manches, le cuissard, les gants), sauf sur la tête */
+/* les coutures : les arêtes entre deux couleurs du corps (le col, les manches, le cuissard, les gants), sauf sur la tête ; coupe = 1 : un bord caché sous une autre pièce, 2 : un petit dessin sans couture ; + 4 : à plat sur le tissu, sans trait d'encre (tracer) */
 function coutures(o) {
-  const g = o.geometry, {position: P, color: C, skinIndex: SI, skinWeight: SW, nLisse: N, flotte: FL, coupe: K} = g.attributes, I = g.index, n = P.count; if (!C || !SI) return;
+  const g = o.geometry, {position: P, color: C, skinIndex: SI, skinWeight: SW, nLisse: N, flotte: FL, coupe: K} = g.attributes, I = g.index, n = P.count, sansFil = i => K ? K.getX(i) % 4 : 0; if (!C || !SI) return;
   const cles = Array.from({length: n}, (_, i) => cleCoin(P, i)), tete = new Set(); o.skeleton.bones.forEach((b, i) => { if (/head|neck|jaw|eye|tete|cou/i.test(b.name)) tete.add(i); });
   const nt = (I ? I.count : n) / 3, id = j => I ? I.getX(j) : j, aretes = new Map();
   for (let t = 0; t < nt; t++) for (let e = 0; e < 3; e++) { const ia = id(3 * t + e), ib = id(3 * t + (e + 1) % 3), a = cles[ia], b = cles[ib], k = a < b ? a + "|" + b : b + "|" + a;
     let A = aretes.get(k); if (!A) aretes.set(k, A = {ia, ib, t: []}); A.t.push(id(3 * t)); }
   const osPrincipal = i => { let m = 0, b = 0; for (let c = 0; c < 4; c++) { const w = lire(SW, i, c); if (w > m) { m = w; b = lire(SI, i, c); } } return b; };
   const ecartCouleur = (i, j) => Math.max(Math.abs(C.getX(i) - C.getX(j)), Math.abs(C.getY(i) - C.getY(j)), Math.abs(C.getZ(i) - C.getZ(j)));
-  const garde = uneSeule(P, cles, [...aretes.values()].filter(A => (A.t.length === 1 ? !(K && K.getX(A.ia) && K.getX(A.ib)) : A.t.length === 2 && ecartCouleur(A.t[0], A.t[1]) > .12) && !(tete.has(osPrincipal(A.ia)) && tete.has(osPrincipal(A.ib)))));
+  const garde = uneSeule(P, cles, [...aretes.values()].filter(A => (A.t.length === 1 ? !(sansFil(A.ia) && sansFil(A.ib)) : A.t.length === 2 && ecartCouleur(A.t[0], A.t[1]) > .12 && !(sansFil(A.ia) > 1 && sansFil(A.ib) > 1)) && !(tete.has(osPrincipal(A.ia)) && tete.has(osPrincipal(A.ib)))));
   if (!garde.length) return;
   const r = new THREE.BufferGeometry(), index = [], col = (nom, k, valeur) => { const D = new Float32Array(garde.length * 4 * k); garde.forEach((A, i) => { for (let q = 0; q < 4; q++) for (let c = 0; c < k; c++) D[(4 * i + q) * k + c] = valeur(q < 2 ? A.ia : A.ib, q < 2 ? A.ib : A.ia, c, q); }); r.setAttribute(nom, new THREE.BufferAttribute(D, k)); };
   col("position", 3, (i, j, c) => lire(P, i, c)); col("aAutre", 3, (i, j, c) => lire(P, j, c)); col("aCote", 1, (i, j, c, q) => q % 2 ? 1 : -1); col("aN", 3, (i, j, c) => lire(N, i, c)); col("aN2", 3, (i, j, c) => lire(N, j, c));
@@ -114,11 +114,16 @@ function accrocher(o, nom, g, m, ordre = o.renderOrder) {
 }
 /* ce qui est cerné : le corps (sa forme simplifiée, sans ses couleurs), les pneus, le cadre et la fourche */
 const cerne = o => !o.userData.voile && (o.isSkinnedMesh ? /^figurine/.test(o.name) : o.userData.tag === "pneu" || o.name === "piece_fort" && o.parent && /^(direction|velo)$/.test(o.parent.name));
+// la même forme sans ce qui est à plat sur le tissu (figurine.js, PLAT) : son trait serait caché sous celui du tissu
+function cernee(g) { const K = g.attributes.coupe; if (!K || !g.index) return g; const J = g.index.array, L = J.filter((v, i) => !(K.getX(J[i - i % 3]) >= 4)); if (L.length === J.length) return g;
+  const r = new THREE.BufferGeometry(); for (const n in g.attributes) r.setAttribute(n, g.attributes[n]); r.setIndex(new THREE.BufferAttribute(L, 1)); return r; }
 function tracer(groupe) {
   const L = []; groupe.traverse(o => { if (o.isMesh && o.geometry && !o.userData.trait && cerne(o)) L.push(o); });
   for (const o of L) {
     if (!o.isSkinnedMesh) { const g = o.geometry.userData.contour || o.geometry; lisserNormales(g); accrocher(o, "trait", g, une("trait-piece", () => matiereTrait("piece"))); continue; }
-    const droit = o.skeleton.bones.map(b => /^(spine|pelvis|calf)/.test(b.name) ? .056 : 0), g = Figurine.alleger(o.geometry, .036, true, i => droit[i]), deux = deuxPoids(g.attributes.skinWeight); for (const n in g.attributes) if (!/^(position|skin)/.test(n)) g.deleteAttribute(n); lisserNormales(g);
+    const droit = o.skeleton.bones.map(b => /^(spine|pelvis|calf)/.test(b.name) ? .056 : 0), g = Figurine.alleger(cernee(o.geometry), .036, true, i => droit[i]), deux = deuxPoids(g.attributes.skinWeight), fl = g.attributes.flotte;
+    if (fl) { const J = g.index.array, garde = []; for (let t = 0; t < J.length; t += 3) if (![0, 1, 2].some(k => Math.abs(fl.getX(J[t + k])) > .31)) garde.push(J[t], J[t + 1], J[t + 2]); if (garde.length < J.length) g.setIndex(garde); }   // un pan qui vole n'a pas de trait (il resterait en l'air sans lui), seulement ses coutures
+    for (const n in g.attributes) if (!/^(position|skin)/.test(n)) g.deleteAttribute(n); lisserNormales(g);
     accrocher(o, "trait", g, une("trait" + deux, () => matiereTrait("corps", deux))); accrocher(o, "lisere", g, une("lisere" + deux, () => matiereTrait("corps", deux, true)), ORDRE.lisse + 3);
   }
 }
