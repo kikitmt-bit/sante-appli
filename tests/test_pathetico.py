@@ -133,6 +133,17 @@ class LesSortiesAVelo(unittest.TestCase):
             ["route", "Pathetico", 900, 5000, None, "jour-velo-2026-12-14"], ["route", "Bulle", 600, 3100, 110, "velo-col"], ["route", "Bulle", 430, 1700, 54, "velo-col"], ["redzone", "Red Zone", 1200, None, None, None]])
 
 
+class LesCircuitsDeBulle(unittest.TestCase):
+    @unittest.skipUnless(NODE, "node absent")
+    def test_leur_nom_au_menu_perso(self):
+        """(24/12) la voie verte de Bulle B s'affiche « Bulle », comme le petit col"""
+        script = ("import {sortieVelo} from '" + (RACINE / "riviere/cloudflare/logique.js").as_uri() + "';"
+                  "console.log(JSON.stringify(['velo-col', 'voie-verte', 'jour-velo-2026-12-14'].map(niveau => sortieVelo({debut: '2026-12-24T18:00:00+01:00', actif_s: 1000, jeu: {mode: 'riviere', niveau, dist: 7389, deniv: 14}}).nom)));")
+        r = subprocess.run([NODE, "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), ["Bulle", "Bulle", "Pathetico"])
+
+
 class LaBoiteSeRange(unittest.TestCase):
     def test_ranger_puis_effacer(self):
         depot = {f"{seances_rameur.BOITE}/1.json": json.dumps([{"seance": {"id": "2026-11-29-180000", "machine": "velo", "debut": "2026-11-29T18:00:00+01:00", "capteur": {"distance": 5000}}}]),
