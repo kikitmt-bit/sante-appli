@@ -13,7 +13,7 @@ const lireEspece = nom => { if (!ESPECES.has(nom)) ESPECES.set(nom, (async () =>
   return E; })().catch(e => { ESPECES.delete(nom); throw e; })); return ESPECES.get(nom); };
 
 // VIE_MAX : dans une troupe, une seule bête au plus en finesse de près, et trois en tout qui ne sont pas « loin » : un troupeau ne doit pas coûter plus qu'un cycliste
-const AIR_VIE = {ballon: .30, parapente: .26, autorail: .8};   // haut dans le ciel, l'air est plus clair qu'au ras du sol : l'air compté, une part du vrai
+const AIR_VIE = {ballon: .30, parapente: .17, autorail: .8};   // haut dans le ciel, l'air est plus clair qu'au ras du sol : l'air compté, une part du vrai (la moitié encore le matin : le ballon est au-dessus de la brume)
 const PIECES_VIE = 48;   // les couleurs d'une espèce : ses pièces, fois ses robes
 const OS_VIE = `attribute vec4 aP, aN, aOs; attribute vec2 iQui; uniform highp sampler2D uOs; uniform highp vec3 uGrille;
   mat4 lireOs(float o) { float x = (o * 3. + .5) * uGrille.x, y = (iQui.x + .5) * uGrille.y; return mat4(texture2D(uOs, vec2(x, y)), texture2D(uOs, vec2(x + uGrille.x, y)), texture2D(uOs, vec2(x + 2. * uGrille.x, y)), vec4(0., 0., 0., 1.)); }
@@ -60,7 +60,7 @@ class Troupe {
   }
   /* les bêtes à dessiner : leurs os, leur finesse ; celles qui ne sont pas dans la liste ne coûtent rien */
   poser(liste, apres = 0) {   // apres : une autre troupe est plus près ; c'est elle qui a la finesse de près
-    const E = this.E, P = E.pieces.length; for (const f of this.formes) { f.g.instanceCount = 0; f.pres = 1e9; } for (const b of liste) { b.vise2 = b.loin / (b.taille * (E.vue || 1)); }
+    const E = this.E, P = E.pieces.length; for (const f of this.formes) { f.g.instanceCount = 0; f.pres = 1e9; } if (AIR_VIE[E.nom] < .5) this.matieres[0].uniforms.uAir.value = AIR_VIE[E.nom] * (AMBIANCE.cle === "brume" ? .5 : 1); for (const b of liste) { b.vise2 = b.loin / (b.taille * (E.vue || 1)); }
     if (liste.length > 1) liste.sort((a, b) => a.vise2 - b.vise2);
     liste.slice(0, this.n).forEach((b, i) => {
       b.os(this.os, i * E.n * 12); const h = b.fin || 0, d = b.vise2, j = b.fin = Math.max(i + apres < VIE_MAX[0] ? 0 : i + apres < VIE_MAX[1] ? 1 : 2, d > VIE_FINESSES.loin * (h === 2 ? .92 : 1) ? 2 : d > VIE_FINESSES.milieu * (h ? .9 : 1) ? 1 : 0), f = this.formes[j], k = f.g.instanceCount++; f.pres = Math.min(f.pres, b.loin - (E.rayon || 0) * b.taille); f.qui.setXY(k, i, b.robe * P); f.bain.setXYZ(k, b.bain.x, b.bain.y, b.bain.z);
