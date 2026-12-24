@@ -13,7 +13,7 @@ function denivele(b) {   // les montées du tour sur la distance faite, depuis l
   return Math.round(haut);
 }
 function fermerPanneau() { $("panneau").hidden = true; $("panneau").innerHTML = ""; }
-function majBoutons() { $("bAuto").hidden = S.mode !== "essai"; $("bFin").hidden = !S.mode || S.pause; $("hPret").hidden = !(S.mode === "vraie" && !S.lance && !S.pause); }
+function majBoutons() { $("bAuto").hidden = S.mode !== "essai"; $("bFin").hidden = !S.mode || S.pause; majKlaxon(); $("hPret").hidden = !(S.mode === "vraie" && !S.lance && !S.pause); }
 
 /* le départ : tout est remis à zéro, avant la ligne */
 function commencer(mode) {

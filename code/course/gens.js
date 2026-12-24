@@ -17,7 +17,7 @@ const GENS = {
   nino: {nom: "Nino", quand: {jour: 1.2, soir: .6, neige: .6}, vient: "derriere", force: [1.5, 1.7], ensuite: [[9, 15], .42], monte: 0, cadence: [100, 112], descente: 8, salue: 1, debout: 0, taille: .82},
 };
 const ENGINS = {
-  trottinette: {nom: "la trottinette", hors: true, quand: {jour: 1, soir: 1, brume: .5}, vient: "derriere", cote: true, vitesse: 6.9, peine: 1.2, cadence: [38, 42], descente: 6.9, salue: .5, debout: 0, taille: .97},
+  trottinette: {nom: "la trottinette", hors: true, quand: {jour: 1, soir: 1, brume: .5}, vient: "derriere", cote: true, vitesse: 6.9, peine: 1.2, cadence: [38, 42], descente: 6.9, salue: .5, debout: 0, taille: .97, moteur: "electrique"},
   mobilette: {nom: "la mobilette", hors: true, quand: {nuit: 1}, vient: "derriere", vitesse: 12.5, peine: 2.2, cadence: [44, 48], descente: 12.5, salue: .6, debout: 0, moteur: 1},
 };
 const vitesseEngin = (G, pente) => G.vitesse * (1 - clamp(pente, 0, .12) * (G.peine || 0));   // un moteur : la même allure partout, un peu moins dans une côte
@@ -55,6 +55,7 @@ function placeRencontre() {
 /* le petit moteur de la mobilette : « peut-peut-peut », grave et doux, fabriqué une fois ; il vient de derrière à gauche, passe et s'éloigne. Coupé avec les bruitages (Options) */
 const MOTEUR = {n: null};
 function sonMoteur(b) {
+  if (b && b.allure.moteur === "electrique") b = null;   // celle-là siffle : sons_velo.js
   const c = SON.ctx; if (!MOTEUR.n && (!b || !c || !SON.actif || c.state !== "running")) return;
   if (!MOTEUR.n) {
     const f = c.sampleRate, N = 22, T = Math.floor(f / N), t = c.createBuffer(1, T * N, f), d = t.getChannelData(0);   // une seconde : 22 explosions, jamais tout à fait pareilles
@@ -62,6 +63,6 @@ function sonMoteur(b) {
     const s = c.createBufferSource(), bas = c.createBiquadFilter(), g = c.createGain(), ou = c.createStereoPanner(); s.buffer = t; s.loop = true; bas.type = "lowpass"; bas.frequency.value = 420; g.gain.value = 0; s.connect(bas); bas.connect(g); g.connect(ou); ou.connect(SON.sortie); s.start(); MOTEUR.n = {s, bas, g, ou};
   }
   const n = MOTEUR.n, t = n.g.context.currentTime; if (!b) { n.g.gain.setTargetAtTime(0, t, .3); n.s.stop(t + 1.5); MOTEUR.n = null; return; }
-  const loin = Math.hypot(b.d, 2), pente = PISTE.PENTE[idx(S.s + b.d)] || 0; n.g.gain.setTargetAtTime(S.pause ? .05 : .22 / (1 + Math.pow(loin / 9, 1.6)), t, .15); n.bas.frequency.setTargetAtTime(b.d > 0 ? 330 : 460, t, .3); n.ou.pan.setTargetAtTime(clamp((b.x - PELOTON.moi.x) / Math.max(2, loin) * .8, -.6, .6), t, .2);
+  const loin = Math.hypot(b.d, 2), pente = PISTE.PENTE[idx(S.s + b.d)] || 0; n.g.gain.setTargetAtTime(S.pause ? .032 : .14 / (1 + Math.pow(loin / 9, 1.6)), t, .15); n.bas.frequency.setTargetAtTime(b.d > 0 ? 330 : 460, t, .3); n.ou.pan.setTargetAtTime(clamp((b.x - PELOTON.moi.x) / Math.max(2, loin) * .8, -.6, .6), t, .2);
   n.s.playbackRate.setTargetAtTime(b.arret ? .62 : .8 + .022 * b.v - .9 * clamp(pente, -.05, .1) + (b.d > 0 ? -.03 : .03), t, .4);
 }

@@ -4,7 +4,7 @@
    Un état = [version, n° d'ordre, heure d'envoi (ms), s (cm sur le circuit), écart latéral (cm, + = à droite), vitesse (cm/s), cadence,
    drapeaux, effort (0-100), compteur de gestes, geste, tours faits]. Drapeaux : 1 roue libre, 2 danseuse, 4 sprint, 8 pied à terre, puis les mains. */
 const DUO = (() => {
-  const VERSION = 1, GESTES = ["", "boire", "etirer", "salut", "fete", "feteRecord"], MAINS = [null, "cocottes", "haut", "bas"];
+  const VERSION = 1, GESTES = ["", "boire", "etirer", "salut", "fete", "feteRecord", "klaxon"], MAINS = [null, "cocottes", "haut", "bas"];
 
   function coder(e, seq, t) {
     const f = (e.libre ? 1 : 0) | (e.danse ? 2 : 0) | (e.sprint ? 4 : 0) | (e.arret ? 8 : 0) | (Math.max(0, MAINS.indexOf(e.mains || null)) << 4);

@@ -1,0 +1,121 @@
+"""Les sons du jeu : python tests/sons.py [boucles melange silences klaxon] [--ecoute dossier]   (~40 s ; rien : tout, plusieurs parties à la fois ; --ecoute : les sorties en .wav)
+
+    boucles     chaque son se lit, chaque nom demandé par le code existe, aucune boucle n'a de couture
+    melange     des sorties de quatre-vingts secondes fabriquées par le vrai mélangeur (sonMaj) : jamais trop fort, le roulement s'efface quand rien ne change et revient quand le sol change, un clic à chaque vitesse
+    silences    menu, pause, « Nature seule », « Coupé » : ce qui doit se taire se tait ; le nombre de boucles à la fois et le temps pris à chaque image
+    klaxon      pas de pièce sur le guidon : pas de touche ; la touche, la lettre K, l'ami qui l'entend, un cycliste qui répond"""
+import base64, json, subprocess, sys, wave
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+ICI = Path(__file__).resolve().parent
+sys.path.insert(0, str(ICI.parent / "outils"))
+from essai import ouvrir
+
+# le vrai mélangeur, dans un contexte qui fabrique le son d'avance, bien plus vite que le vrai temps ; faire(t) : ce qui se passe à la seconde t
+ECOUTER = """window.ecouter = async (sec, faire) => {
+  const R = 32000, c = new OfflineAudioContext(2, sec * R, R); if (!SON.table) { SON.lu = false; await sonLire(); } sonReveiller = () => {}; sonMonter(c); SON.actif = true; for (const n in SON.table) sonTampon(n);
+  for (let k = 0; k < 400 && Object.keys(SON.table).some(n => !SON.tampons[n]); k++) await new Promise(f => setTimeout(f, 20)); const muets = Object.keys(SON.table).filter(n => !SON.tampons[n]); if (muets.length) throw new Error("illisibles : " + muets);
+  Object.assign(SV, {sol: null, frais: 0, vLent: 0, braquet: 0, couine: 5, craque: 5, danse: false, pedale: false, moi: new Map(), equipage: COUREUR.e}); Object.assign(NATURE, {dans: 2, derniers: []}); SON.tic = 0; window.__max = 0;
+  S.mode = "essai"; S.pause = false; S.t = 1; const pas = .125;
+  for (let t = 0; t < sec; t += pas) c.suspend(t).then(() => { S.t += pas; const e = Object.assign({course: true, v: 0, pente: 0, libre: false, pedale: true}, faire(t)); S.s = (S.s + e.v * pas) % LONG; SON.dort = true; sonMaj(pas, e); __max = Math.max(__max, Object.keys(SON.L).length); c.resume(); });
+  const b = await c.startRendering(), g = b.getChannelData(0), d = b.getChannelData(1), o = new Int16Array(g.length * 2); for (let i = 0; i < g.length; i++) { o[2 * i] = Math.max(-1, Math.min(1, g[i])) * 32767; o[2 * i + 1] = Math.max(-1, Math.min(1, d[i])) * 32767; }
+  let s = ""; const u = new Uint8Array(o.buffer); for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); S.mode = null; return btoa(s); };
+window.velo = q => { SV.p = sonDuVelo(Object.assign({}, equipementPuys(false).velo, q)); SV.equipage = COUREUR.e; };"""
+
+
+def dire(nom, **k):
+    print(nom, "|", json.dumps(k, ensure_ascii=False)[:1500], flush=True)
+
+
+def lire(p, nom, sec, depart, faire):
+    x = np.frombuffer(base64.b64decode(p.evaluate(f"async () => {{ BT.cadence = 75; BT.vu = 1e12; VENT.dit = 0; AMBIANCE.cle = 'jour'; PELOTON.L = []; {depart}; return await ecouter({sec}, t => {{ {faire} }}); }}")), "<i2").reshape(-1, 2) / 32768
+    if "--ecoute" in sys.argv:
+        d = Path(sys.argv[sys.argv.index("--ecoute") + 1]); d.mkdir(parents=True, exist_ok=True)
+        with wave.open(str(d / f"sortie-{nom}.wav"), "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(32000); w.writeframes((x * 32767).astype("<i2").tobytes())
+    return x
+
+
+def force(x, a, b, bas=0, haut=16000):
+    """la force entendue entre deux secondes (dB), entre deux hauteurs (Hz)"""
+    y = x[int(a * 32000): int(b * 32000)].mean(1); X = np.abs(np.fft.rfft(y)) ** 2; f = np.fft.rfftfreq(len(y), 1 / 32000); return round(float(10 * np.log10(X[(f >= bas) & (f < haut)].sum() * 2 / len(y) ** 2 + 1e-12)), 1)
+
+
+def page():
+    return ouvrir("leger=1&diag=1&adversaires=1", dossier=str(ICI.parent / "dist"), avant="")
+
+
+def boucles():
+    with page() as (p, s):
+        p.evaluate(ECOUTER)
+        manque = p.evaluate("""async () => { await sonLire(); const N = new Set(Object.keys(SON.table)), V = [], voir = n => N.has(n) || V.push(n), P = VeloPop.PIECES;
+          Object.keys(SOLS).forEach(voir); Object.keys(CHANTEURS).forEach(voir); for (const h in CHANTS) Object.keys(CHANTS[h]).forEach(n => { voir(n); if (!CHANTEURS[n]) V.push("force de " + n); }); Object.keys(KLAXONS).forEach(k => voir("k_" + k));
+          for (const k in SONS_CIRCUITS) for (const [, n] of SONS_CIRCUITS[k].sols) if (!SOLS[n]) V.push("sol " + n);
+          for (const x in P.extras.lieux) if (P.extras.lieux[x] === "guidon" && !(x in KLAXONS)) V.push("pas de bruit pour " + x);
+          for (const cadre in P.cadre.choix) for (const finition of ["satine", "rouille"]) for (const roues in P.roues.choix) { const q = sonDuVelo({cadre, finition, roues}); voir(q.libre); voir(q.chaine); voir(q.vitesse); } return V; }""")
+        R = p.evaluate("""async () => { const R = {}, T = SON.table; await ecouter(1, () => ({})); for (const n in T) { const d = T[n][2]; if (!d) continue; const c = new OfflineAudioContext(1, 32000 * d * 2.2, 32000), s = c.createBufferSource(); s.buffer = SON.tampons[n]; s.loop = true; s.loopStart = SON_BORD; s.loopEnd = SON_BORD + d; s.connect(c.destination); s.start(0, SON_BORD);
+          const x = (await c.startRendering()).getChannelData(0); let q = []; for (let i = 1; i < x.length; i++) q.push(Math.abs(x[i] - x[i - 1])); const j = Math.round(d * 32000), ici = Math.max(...q.slice(j - 60, j + 60)), autres = []; for (let k = 0; k < 400; k++) { const a = Math.floor(j * .1 + k / 400 * j * .8); autres.push(Math.max(...q.slice(a, a + 120))); } autres.sort((a, b) => a - b);
+          R[n] = +(ici / autres[395]).toFixed(2); } return R; }""")   # la plus grande marche autour de la couture, face à celles du reste de la boucle
+        dire("boucles", manque=manque, coutures=R); assert not manque and max(R.values()) < 1.6 and not p.evaluate("__erreurs.length"), (manque, R)
+
+
+def melange():
+    plat = "BT.braquet = t < 40 ? 6 : 7; const e = {v: Math.min(7, t * 1.5), pedale: true}; return e;"
+    with page() as (p, s):
+        p.evaluate(ECOUTER); R = {}
+        x = lire(p, "plat", 80, "velo({}); S.s = 250", "NATURE.dans = 99; " + plat); R["plat"] = dict(debut=force(x, 5, 10), apres=force(x, 65, 75), clic=round(float(np.abs(x[40 * 32000: int(40.3 * 32000)]).max()), 3), pointe=round(float(np.abs(x).max()), 2))
+        a = R["plat"]; assert a["debut"] - a["apres"] > 4 and -48 < a["apres"] < -32 and a["debut"] < -26 and .06 < a["clic"] < .25, a   # le roulement s'efface, sans disparaître
+        x = lire(p, "vieux-clou", 80, "velo({cadre: 'clou', finition: 'rouille', roues: 'bois', selle: 'cuir'}); S.s = 250", "NATURE.dans = 99; BT.braquet = 6; const roue = t % 20 > 15; return {v: 6, pedale: !roue, libre: roue};"); R["vieux clou"] = dict(debut=force(x, 5, 10), apres=force(x, 65, 75), pointe=round(float(np.abs(x).max()), 2))
+        a = R["vieux clou"]; assert a["apres"] < -31 and a["pointe"] < .35, a   # une heure de vieux vélo : jamais plus fort qu'un beau
+        for sol in p.evaluate("Object.keys(SOLS)"):
+            x = lire(p, "sol-" + sol, 6, f"velo({{}}); S.s = 250; __sol0 = window.__sol0 || solEn; solEn = () => '{sol}'", "NATURE.dans = 99; return {v: 6};"); R[sol] = dict(force=force(x, 1, 6), aigu=force(x, 1, 6, 5000), pointe=round(float(np.abs(x).max()), 2)); assert -37 < R[sol]["force"] < -28 and R[sol]["aigu"] < -50, (sol, R[sol])
+        x = lire(p, "changement", 70, "velo({}); S.s = 250; solEn = s => s < 550 ? 'lisse' : 'gravier'", "NATURE.dans = 99; return {v: 6};"); R["le sol change"] = dict(avant=force(x, 42, 48), apres=force(x, 51, 56)); assert R["le sol change"]["apres"] - R["le sol change"]["avant"] > 5, R["le sol change"]; p.evaluate("solEn = __sol0")
+        x = lire(p, "tour", 200, "velo({}); S.s = LONG - 40", "BT.braquet = 6; const q = PISTE.PENTE[idx(S.s)], v = q > .03 ? 8 : q < -.03 ? 14 : 9; return {v, pente: q, pedale: q > -.03, libre: q <= -.03};"); R["un tour"] = dict(force=force(x, 0, 200), pointe=round(float(np.abs(x).max()), 2), boucles=p.evaluate("__max"))
+        a = R["un tour"]; assert a["pointe"] < .6 and a["force"] < -26 and a["boucles"] <= 9, a
+        dire("melange", **R); assert not p.evaluate("__erreurs.length")
+
+
+def silences():
+    with page() as (p, s):
+        p.evaluate(ECOUTER); R = {}
+        for nom, avant, e in (("nature seule", "sonRegler('nature')", "{v: 6}"), ("discret", "sonRegler('discret')", "{v: 6}"), ("tout", "sonRegler('tout')", "{v: 6}"), ("pause", "", "{v: 0, course: false, pedale: false}")):
+            R[nom] = force(lire(p, nom.replace(" ", "-"), 8, avant + "; velo({}); S.s = 250", f"NATURE.dans = 99; return {e};"), 1, 8)
+        nuit = lire(p, "nuit", 60, "velo({}); S.s = 250", "AMBIANCE.cle = 'nuit'; return {v: 0, course: false, pedale: false};"); R["nuit, arrêté"] = force(nuit, 5, 60)
+        vent = [force(lire(p, f"vent-{v}", 6, f"velo({{}}); S.s = 1300; VENT.dit = {v}", f"VENT.dit = {v}; NATURE.dans = 99; return {{v: 15, pedale: false, libre: true}};"), 2, 6, 60, 500) for v in (0, 60)]
+        R["le vent, sans puis avec le ventilateur"] = vent
+        assert R["nature seule"] < -70 and R["pause"] < -70 and 4 < R["tout"] - R["discret"] < 10 and R["nuit, arrêté"] < -34 and vent[0] - vent[1] > 4, R
+        # le vrai jeu, le vrai contexte
+        p.evaluate("()=>{sonRegler('tout');SON.ctx=null;SON.dort=false}");
+        p.reload(); p.wait_for_function("CHANTIER.pret && COUREUR.etat === 'pret'"); p.mouse.click(3, 3); p.evaluate("commencer('essai')"); p.wait_for_function("SON.table && SON.ctx.state === 'running' && Object.keys(SON.L).length >= 0 && S.mode", timeout=30000)
+        p.evaluate("""()=>{const f=sonMaj;window.__c=[];sonMaj=(dt,e)=>{S.v=6;S.vL=6;const t=performance.now();f(dt,e);__c.push(performance.now()-t)}}"""); p.wait_for_function("Object.values(SON.L).some(l => l.vol > .01) && __c.length > 40", timeout=30000)
+        R["ms par image"] = p.evaluate("+(__c.reduce((a, b) => a + b, 0) / __c.length).toFixed(3)"); p.evaluate("()=>{ouvrirMenu()}"); p.wait_for_function("!Object.keys(SON.L).length", timeout=8000)   # le menu s'ouvre : tout s'arrête
+        p.wait_for_function("SON.ctx.state === 'suspended' && SON.dort", timeout=14000); assert p.evaluate("sonUn('k_sonnette', .1) || !!SON.attend"); p.wait_for_function("SON.ctx.state === 'running'", timeout=4000)   # il dort, un son le réveille
+        p.evaluate("sonRegler('0')"); p.wait_for_function("SON.ctx.state === 'suspended'"); assert p.evaluate("localStorage.getItem('riviere_son')") == "0"
+        dire("silences", **R); assert R["ms par image"] < .5 and not p.evaluate("__erreurs.length"), R
+
+
+def klaxon():
+    with page() as (p, s):
+        p.mouse.click(3, 3); p.evaluate("()=>{window.__joues=[];const f=sonUn;sonUn=(n,v,o)=>{__joues.push([n,+v.toFixed(2)]);return f(n,v,o)}}"); p.evaluate("commencer('essai')"); p.wait_for_function("S.mode && SON.table", timeout=30000); p.wait_for_timeout(500)
+        assert not p.is_visible("#bKlaxon"); p.keyboard.press("k"); assert not p.evaluate("__joues.some(j => /^k_/.test(j[0]))")   # rien sur le guidon : ni touche, ni bruit
+        R = {}
+        for k in p.evaluate("Object.keys(KLAXONS)"):
+            p.evaluate("k => {__joues.length=0;SV.p.klaxon=k;majKlaxon()}", k); p.wait_for_selector("#bKlaxon", state="visible"); p.click("#bKlaxon"); p.wait_for_timeout(300); p.keyboard.press("k"); p.wait_for_timeout(300); R[k] = p.evaluate("__joues.filter(j => /^k_/.test(j[0])).map(j => j[0])"); assert set(R[k]) == {"k_" + k} and len(R[k]) > 1, R
+        coups = p.evaluate("S.dist"); p.click("#bKlaxon"); p.wait_for_timeout(200); assert p.evaluate("S.v") < 2.8 and p.evaluate("S.dist") - coups < 3   # klaxonner n'est pas pédaler
+        r = p.evaluate("""async () => { __joues.length = 0; const signes = [], b = {d: 8, x: .2, hors: false, allure: {salue: 1}, corps: {saluer: c => signes.push(c)}}; PELOTON.voulu = true; hud = () => {}; const L = PELOTON.L; PELOTON.L = [b]; pelotonRouler = pelotonPoser = () => {}; KLAXON.t = 0; KLAXON.reponse = -1e9; const h = Math.random; Math.random = () => .1; klaxonner(); Math.random = h; await new Promise(f => setTimeout(f, 700)); PELOTON.L = [];
+          const n = AMI.geste.n; AMI.route = true; AMI.L = {etat: "là", autre: {nom: "Tom", roule: true}, etatDe() {}, dire() {}}; KLAXON.t = 0; klaxonner(); const dit = {...AMI.geste}; const m = DUO.decoder(DUO.coder({s: 5, geste: dit}, 1, 1)); __joues.length = 0; AMI.tenue = JSON.stringify({velo: {extras: ["bidon", "canard"]}}); AMI.ecart = 12; AMI.lat = 0; klaxonAmi(); AMI.route = false; return {signes, plus: dit.n - n, recu: m.geste.nom, sien: __joues.map(j => j[0])}; }""")
+        dire("klaxon", sons=R, erreurs=p.evaluate("__erreurs"), **r); assert r["signes"] and r["plus"] == 1 and r["recu"] == "klaxon" and r["sien"] == ["k_canard"] and not p.evaluate("__erreurs.length"), r
+
+
+PARTIES = {f.__name__: f for f in (boucles, melange, silences, klaxon)}
+if __name__ == "__main__":
+    noms = [a for a in sys.argv[1:] if a in PARTIES]
+    if len(noms) == 1:
+        PARTIES[noms[0]](); print(noms[0], ": tout va bien")
+    else:
+        import fabriquer; fabriquer.page(ICI.parent / "dist"); suite = sys.argv[sys.argv.index("--ecoute"):] if "--ecoute" in sys.argv else []
+        with ThreadPoolExecutor(4) as ex: R = list(ex.map(lambda n: (n, subprocess.run([sys.executable, __file__, n, *suite], capture_output=True, text=True, encoding="utf-8")), noms or PARTIES))
+        for n, r in R: print(r.stdout.strip() if not r.returncode else f"{n} : RATÉ\n{r.stdout}{r.stderr[-1800:]}")
+        sys.exit(any(r.returncode for _, r in R))

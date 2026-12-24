@@ -85,7 +85,8 @@ function amiSurRoute(dt) {
     if (r.total !== null) AMI.tours = Math.round((r.total - S.s) / LONG) - S.tour; AMI.rejoindre = 0; }   // il a déjà fait des tours sans moi : je reprends son compte
   AMI.sA = r.s; AMI.ecart = ecart(r.s, S.s);   // ecart : au plus court sur la boucle (pour le voir, pour s'abriter)
   AMI.avance = r.total === null ? AMI.ecart : r.total - (S.tour + AMI.tours) * LONG - S.s;   // avance : la vraie, tours compris (pour le dire) ; à plus d'un demi-tour devant, il s'affichait « derrière » (Kiki, 24/12)
-  roulerSecond(AMI, Object.assign({}, r, {geste: r.gesteAJouer}), dt);
+  const klaxon = r.gesteAJouer === "klaxon"; if (klaxon) klaxonAmi();
+  roulerSecond(AMI, Object.assign({}, r, {geste: klaxon ? "" : r.gesteAJouer}), dt);
 }
 /* la ligne au-dessus du profil (planche.js) */
 function texteEcartAmi() {
