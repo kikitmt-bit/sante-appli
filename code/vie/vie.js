@@ -182,7 +182,7 @@ function vieMaj(dt) {
     for (const b of sc.betes) {
       if (b.absent) continue; const dx = b.x - a.x, dz = b.z - a.z; b.dMoi = Math.hypot(dx, dz); b.devant = dx * fx + dz * fz; const vue = b.vue; b.vue = false; if (!(sc.F.vieMax && sc.t > sc.F.vieMax) && b.devant > -(sc.F.garde || 26) || vue && (sc.F.cache === false ? b.dMoi < (sc.F.porte || 330) : encoreVisible(sc))) reste = 1; if (b.dMoi > (sc.F.porte || 420)) continue; sc.F.gestes(b, dt, sc); if (b.pasLa) continue;
       // ce que la caméra voit
-      const x = b.x - px, y = b.y + .5 * b.taille - py, z = b.z - pz, w = -(e[8] * x + e[9] * y + e[10] * z), r = (b.E.rayon || 1.6) * b.taille; if (w < -r) continue; if (Math.abs(e[0] * x + e[1] * y + e[2] * z) > Math.max(w, 0) * tan * camera.aspect + r * 1.4 || Math.abs(e[4] * x + e[5] * y + e[6] * z) > Math.max(w, 0) * tan + r * 1.4) continue;
+      const x = b.x - px, y = b.y + .5 * Math.min(1, b.E.rayon || 1) * b.taille - py, z = b.z - pz, w = -(e[8] * x + e[9] * y + e[10] * z), r = (b.E.rayon || 1.6) * b.taille; if (w < -r) continue; if (Math.abs(e[0] * x + e[1] * y + e[2] * z) > Math.max(w, 0) * tan * camera.aspect + r * 1.4 || Math.abs(e[4] * x + e[5] * y + e[6] * z) > Math.max(w, 0) * tan + r * 1.4) continue;
       b.vue = true; b.loin = Math.max(.1, w); if (w / Math.max(.25, b.E.rayon || 1.6) > (sc.F.fond ? 400 : 300)) continue; if (!listes.has(b.troupe)) listes.set(b.troupe, []); listes.get(b.troupe).push(b); n++; if (b.pose && b.E.long && w < 90) TACHES_VIE.noter(b.x, b.y + .03, b.z, b.cap, b.E.long * .52 * b.taille, b.E.large * .8 * b.taille, b.pav || 0, b.pco || 0, .36 * (1 - .75 * sc.lieu.o));
     }
     if (!reste) finir(sc);
