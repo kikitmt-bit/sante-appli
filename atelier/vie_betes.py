@@ -293,7 +293,7 @@ def ecureuil():
     s.tube("oreille_g", [(.011, .134, .086, .0065, .004), (.0135, .147, .084, .004, .003), (.0150, .163, .081, .0008, .0008)], miroir=True, part=s.part("oreille", .0012, (90, 40, 16))); s.boule("tete", (.0175, .122, .101), (.004, .0055, .0055), miroir=True, part=s.part("oeil", .0009, (50, 24, 0)))
     s.zone("ventre", lambda p: np.where(p[:, 2] > .088, .108 - p[:, 1], .070 + .30 * np.maximum(0, p[:, 2] - .02) - p[:, 1] - 1.6 * np.maximum(0, np.abs(p[:, 0]) - .011) - 2 * np.maximum(0, -.05 - p[:, 2]) - 3 * np.maximum(0, .055 - p[:, 1]))); s.zone("nez", lambda p: .0042 - np.linalg.norm(p - [0, .1145, .1265], axis=1))
     robes = {"roux": dict(robe="#B5532A", ventre="#F2E7D6", nez="#3A2420", queue="#A9491F", oreille="#8E3E1E", oeil="#120C0A"), "brun": dict(robe="#6E4632", ventre="#EADFCE", nez="#2A1C18", queue="#5E3A28", oreille="#4E3022", oeil="#0E0A08")}
-    pose = assis(OS, PIEDS, 52, .020, 0, z_ar=.030, canon=-84, cou1=(28, 0, 0), tete=(18, 0, 0), queue1=(38, 0, 0), queue2=(4, 0, 0), queue3=(-4, 0, 0))
+    pose = assis(OS, PIEDS, 52, .003, 0, z_ar=.078, canon=-54, cou1=(28, 0, 0), tete=(18, 0, 0), queue1=(38, 0, 0), queue2=(4, 0, 0), queue3=(-4, 0, 0))
     for c in "gd": pose[f"av1_{c}"] = (34, 0, 0); pose[f"av2_{c}"] = (-78, 0, 14 if c == "d" else -14); pose[f"av3_{c}"] = (-24, 0, 0)
     def file(u): c = np.cos(2 * np.pi * (u - .05)); return {"place": (0, .014 + .012 * np.sin(4 * np.pi * u), 0), "corps": (-3 - 12 * c, 0, 0), "bassin": (24 * c + 4, 0, 0), "cou1": (4 + 8 * c, 0, 0), "queue1": (-46 - 8 * c, 0, 0), "queue2": (-12 - 10 * c, 0, 0), "queue3": (10 - 10 * c, 0, 0)}
     bond = allure(OS, PIEDS, 16, .10, .30, (.022, .020), {"av_g": .44, "av_d": .48, "ar_g": .94, "ar_d": .97}, {}, av=(-28, 44, 80), ar=(-22, 50, 66), corps=file)
@@ -329,8 +329,8 @@ def marmotte():
     s.tube("queue1", [(0, .13, -.185, .026, .026), (0, .11, -.27, .030, .030)], fond=.02); s.tube("queue2", [(0, .11, -.27, .030, .030), (0, .095, -.35, .024, .024)], fond=.01); s.boule("oreille_g", (.040, .220, .186), (.014, .013, .006), miroir=True, part=s.part("oreille", .002, (60, 26, 0))); s.boule("tete", (.036, .200, .232), (.007, .0095, .0095), miroir=True, part=s.part("oeil", .0018, (50, 24, 0)))
     s.zone("ventre", lambda p: np.where(p[:, 2] > .17, .165 - p[:, 1], .11 - p[:, 1] - 1.0 * np.maximum(0, np.abs(p[:, 0]) - .05))); s.zone("truffe", lambda p: .012 - np.linalg.norm(p - [0, .184, .273], axis=1)); s.zone("museau", lambda p: .034 - np.linalg.norm(p - [0, .170, .262], axis=1)); s.zone("bout", lambda p: -.29 - p[:, 2])
     robes = {"brune": dict(robe="#8C6A49", ventre="#C79A62", truffe="#1C1413", museau="#D9CDBB", bout="#3A2A22", oreille="#6E5138", oeil="#120C0A")}
-    guet = {"place": (0, .03, -.06), "corps": (-78, 0, 0), "cou1": (38, 0, 0), "cou2": (18, 0, 0), "tete": (22, 0, 0), "av1_g": (82, 0, 0), "av1_d": (82, 0, 0), "av2_g": (-76, 0, 0), "av2_d": (-76, 0, 0), "av3_g": (50, 0, 0), "av3_d": (50, 0, 0), "queue1": (62, 0, 0), "queue2": (14, 0, 0)}
-    for i in (0, 1): guet = pied(OS, PIEDS, guet, "ar", i, .035, 0, -84)
+    guet = {"place": (0, .080, -.06), "corps": (-78, 0, 0), "cou1": (38, 0, 0), "cou2": (18, 0, 0), "tete": (22, 0, 0), "av1_g": (82, 0, 0), "av1_d": (82, 0, 0), "av2_g": (-76, 0, 0), "av2_d": (-76, 0, 0), "av3_g": (50, 0, 0), "av3_d": (50, 0, 0), "queue1": (62, 0, 0), "queue2": (14, 0, 0)}
+    for i in (0, 1): guet = pied(OS, PIEDS, guet, "ar", i, .135, .004, -52)
     course = allure(OS, PIEDS, 16, .16, .36, (.035, .03), {"av_g": .42, "av_d": .52, "ar_g": .92, "ar_d": .98}, {}, av=(-24, 40, 70), ar=(-18, 42, 56), corps=lambda u: {"place": (0, .012, 0), "corps": (-8 * np.cos(2 * np.pi * (u - .05)), 0, 0), "bassin": (14 * np.cos(2 * np.pi * (u - .05)), 0, 0)})
     ecrire("marmotte", s, robes, {"debout": {}, "guet": guet, "broute": {"cou1": (22, 0, 0), "tete": (22, 0, 0)}}, {"course": course}, long=.5, large=.2, vue=.35)
 
