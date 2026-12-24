@@ -25,14 +25,17 @@ const TRAIN = {voie: null, p: 0, v: 0, bras: 1, L: [], QUAI: 184, DERRIERE: 31, 
 Object.assign(SONS_ICI, {sols: [[0, "lisse"], [577, "pont"], [625, "grain"], [1196, "lisse"], [1926, "pont"], [1952, "lisse"], [4034, "pont"], [4199, "lisse"]], eaux: [[1939, 0, 3, .3]],
   bois: [[300, 480, .4], [640, 1190, .5], [1430, 1662, 1], [2690, 2760, .6], [3205, 3300, .7], [3420, 3480, .4], [3690, 4034, 1], [4205, 4420, .6], [4620, 4830, .4], [4900, 5200, .5]], hauts: []});
 {
-  const nature0 = sonNature, T = TRAIN; let tinte = 0, coup = 0, rail = null;
+  const nature0 = sonNature, T = TRAIN; let tinte = 0, coup = 0, rail = null, joint = 0;
   sonNature = (dt, e) => {
     nature0(dt, e); if (!T.voie || !SON.ctx || !S.mode) return; const c = SON.ctx, t = c.currentTime, ici = MORCEAU.ici === 0 && S.s < 420;
     if (ici && T.bras < .5 && T.p > T.QUAI + 45 && (tinte -= dt) <= 0) {   // deux cloches qui se répondent
       tinte = .52; const d = Math.abs(267 - S.s), f = .030 / (1 + Math.pow(d / 45, 2)); coup ^= 1;
       if (f > .0008) for (const [h, k] of [[1, 1], [2.76, .35]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = (coup ? 705 : 660) * h; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(f * k, t + .006); g.gain.exponentialRampToValueAtTime(1e-4, t + .42 / h); o.connect(g); g.connect(SON.nature); o.start(t); o.stop(t + .5); } }
-    const q = T.voie.p[Math.min(T.voie.p.length - 1, Math.max(0, Math.round(T.p / 2)))], ou = at(S.s), loin = ici && q ? Math.hypot(q[0] - ou.x, q[1] - ou.z) : 999, v = ici && T.p < T.voie.bout + 20 ? Math.min(1, T.v / 12) * .075 / (1 + Math.pow(loin / 22, 2)) : 0;
-    if (v > .001 && !rail) { const s = c.createBufferSource(), g = c.createGain(), b = c.createBiquadFilter(); s.buffer = SON.bruit; s.loop = true; b.type = "lowpass"; b.frequency.value = 210; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(SON.nature); s.start(); rail = {s, g, c}; }
+    const q = T.voie.p[Math.min(T.voie.p.length - 1, Math.max(0, Math.round(T.p / 2)))], ou = at(S.s), loin = ici && q ? Math.hypot(q[0] - ou.x, q[1] - ou.z) : 999, v = ici && T.p < T.voie.bout + 20 ? Math.min(1, T.v / 9) * .30 / (1 + Math.pow(loin / 20, 2)) : 0;
+    if (v > .001 && !rail) { const s = c.createBufferSource(), g = c.createGain(), b = c.createBiquadFilter(); s.buffer = SON.bruit; s.loop = true; b.type = "lowpass"; b.frequency.value = 260; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(SON.nature); s.start(); rail = {s, g, c}; }
+    if (v > .004 && Math.floor(T.p / 12.5) !== joint) {   // les roues passent un joint des rails : ta-tam
+      for (const [q_, f] of [[0, 1], [2.1 / Math.max(2, T.v), .8]]) { const s = c.createBufferSource(), g = c.createGain(), b = c.createBiquadFilter(), a = t + .02 + q_; s.buffer = SON.bruit; b.type = "bandpass"; b.frequency.value = 340; b.Q.value = 1.1; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(v * 1.1 * f, a + .008); g.gain.exponentialRampToValueAtTime(1e-4, a + .11); s.connect(b); b.connect(g); g.connect(SON.nature); s.start(a, Math.random()); s.stop(a + .13); } }
+    joint = Math.floor(T.p / 12.5);
     if (rail) { if (rail.c !== c || v <= .001 && rail.muet) { try { rail.s.stop(); } catch (_) {} rail = null; } else { rail.g.gain.setTargetAtTime(v, t, .35); rail.muet = v <= .001; } }
   };
 }
