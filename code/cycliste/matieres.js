@@ -66,12 +66,21 @@ const FAITES = new Map(), une = (cle, faire) => { if (!FAITES.has(cle)) FAITES.s
 const rigide = () => une("piece", () => matiereCorps("piece"));
 
 /* ---- les formes ---- */
-const cleCoin = (P, i) => Math.round(P.getX(i) * 2e3) + "," + Math.round(P.getY(i) * 2e3) + "," + Math.round(P.getZ(i) * 2e3);   // au demi-millimètre
+/* le numéro de l'endroit de chaque coin, au demi-millimètre : deux coins au même endroit ont le même. Rangé dans une table de nombres (des textes coûtaient cinq fois plus) */
+function coins(P) {
+  const n = P.count, A = P.array, t = P.itemSize, Q = new Int32Array(n * 3), id = new Int32Array(n); let taille = 1024, m = 0; while (taille < n * 2) taille *= 2; const table = new Int32Array(taille).fill(-1);
+  for (let i = 0; i < n; i++) { const x = Q[i * 3] = Math.round(A[i * t] * 2e3), y = Q[i * 3 + 1] = Math.round(A[i * t + 1] * 2e3), z = Q[i * 3 + 2] = Math.round(A[i * t + 2] * 2e3);
+    let h = Math.imul(Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791), 2654435761), p = (h ^ h >>> 15) & taille - 1, j;
+    while ((j = table[p]) >= 0 && !(Q[j * 3] === x && Q[j * 3 + 1] === y && Q[j * 3 + 2] === z)) p = p + 1 & taille - 1;
+    if (j < 0) { table[p] = i; id[i] = m++; } else id[i] = id[j]; }
+  return {id, m};
+}
 function lisserNormales(g) {   // nLisse : la même normale pour tous les coins au même endroit ; le trait et la limite de l'ombre en courbe
   if (g.attributes.nLisse) return; if (!g.attributes.normal) g.computeVertexNormals();
-  const P = g.attributes.position, N = g.attributes.normal, n = P.count, cles = new Map(), sommes = [], qui = new Int32Array(n), a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { const k = cleCoin(P, i); let j = cles.get(k); if (j === undefined) { cles.set(k, j = sommes.length); sommes.push([0, 0, 0]); } qui[i] = j; const s = sommes[j]; s[0] += N.getX(i); s[1] += N.getY(i); s[2] += N.getZ(i); }
-  for (let i = 0; i < n; i++) { const s = sommes[qui[i]], l = Math.hypot(...s) || 1; for (let c = 0; c < 3; c++) a[i * 3 + c] = s[c] / l; }
+  const P = g.attributes.position, N = g.attributes.normal.array, n = P.count, {id, m} = coins(P), S = new Float64Array(m * 3), a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const j = id[i] * 3; S[j] += N[i * 3]; S[j + 1] += N[i * 3 + 1]; S[j + 2] += N[i * 3 + 2]; }
+  for (let j = 0; j < m * 3; j += 3) { const l = Math.hypot(S[j], S[j + 1], S[j + 2]) || 1; S[j] /= l; S[j + 1] /= l; S[j + 2] /= l; }
+  for (let i = 0; i < n; i++) { const j = id[i] * 3; a[i * 3] = S[j]; a[i * 3 + 1] = S[j + 1]; a[i * 3 + 2] = S[j + 2]; }
   g.setAttribute("nLisse", new THREE.BufferAttribute(a, 3));
 }
 const POIDS = new WeakMap();
@@ -92,9 +101,9 @@ function uneSeule(P, cles, L) {
 /* les coutures : les arêtes entre deux couleurs du corps (le col, les manches, le cuissard, les gants), sauf sur la tête ; coupe = 1 : un bord caché sous une autre pièce, 2 : un petit dessin sans couture ; + 4 : à plat sur le tissu, sans trait d'encre (tracer) */
 function coutures(o) {
   const g = o.geometry, {position: P, color: C, skinIndex: SI, skinWeight: SW, nLisse: N, flotte: FL, coupe: K} = g.attributes, I = g.index, n = P.count, sansFil = i => K ? K.getX(i) % 4 : 0; if (!C || !SI) return;
-  const cles = Array.from({length: n}, (_, i) => cleCoin(P, i)), tete = new Set(); o.skeleton.bones.forEach((b, i) => { if (/head|neck|jaw|eye|tete|cou/i.test(b.name)) tete.add(i); });
+  const cles = coins(P).id, tete = new Set(); o.skeleton.bones.forEach((b, i) => { if (/head|neck|jaw|eye|tete|cou/i.test(b.name)) tete.add(i); });
   const nt = (I ? I.count : n) / 3, id = j => I ? I.getX(j) : j, aretes = new Map();
-  for (let t = 0; t < nt; t++) for (let e = 0; e < 3; e++) { const ia = id(3 * t + e), ib = id(3 * t + (e + 1) % 3), a = cles[ia], b = cles[ib], k = a < b ? a + "|" + b : b + "|" + a;
+  for (let t = 0; t < nt; t++) for (let e = 0; e < 3; e++) { const ia = id(3 * t + e), ib = id(3 * t + (e + 1) % 3), a = cles[ia], b = cles[ib], k = a < b ? a * 1e6 + b : b * 1e6 + a;
     let A = aretes.get(k); if (!A) aretes.set(k, A = {ia, ib, t: []}); A.t.push(id(3 * t)); }
   const osPrincipal = i => { let m = 0, b = 0; for (let c = 0; c < 4; c++) { const w = lire(SW, i, c); if (w > m) { m = w; b = lire(SI, i, c); } } return b; };
   const ecartCouleur = (i, j) => Math.max(Math.abs(C.getX(i) - C.getX(j)), Math.abs(C.getY(i) - C.getY(j)), Math.abs(C.getZ(i) - C.getZ(j)));
@@ -133,7 +142,7 @@ const SERRES = new WeakMap();
 function resserrer(g, noms) {
   let R = SERRES.get(g); if (!R) SERRES.set(g, R = new Map()); const cle = noms.join(); if (R.has(cle)) return R.get(cle); R.set(cle, g);
   const A = noms.map(n => g.attributes[n]), n = g.attributes.position.count; if (n < 6 || !A.every(a => a && !a.isInterleavedBufferAttribute && a.array.length === n * a.itemSize)) return g;
-  const fin = {position: 1e5, normal: 512, nLisse: 512}, B = A.map((a, k) => new Uint32Array(Float32Array.from(a.array, fin[noms[k]] ? v => Math.round(v * fin[noms[k]]) + 0 : v => v).buffer)), T = A.map(a => a.itemSize);
+  const fin = {position: 1e5, normal: 512, nLisse: 512}, B = A.map((a, k) => { const f = fin[noms[k]], S = a.array, D = new Float32Array(S.length); if (f) for (let i = 0; i < S.length; i++) D[i] = Math.round(S[i] * f) + 0; else D.set(S); return new Uint32Array(D.buffer); }), T = A.map(a => a.itemSize);
   let taille = 1024; while (taille < n * 2) taille *= 2; const table = new Int32Array(taille).fill(-1), garde = [], ind = new Uint32Array(n);
   const pareil = (i, r) => { for (let a = 0; a < B.length; a++) for (let c = 0; c < T[a]; c++) if (B[a][r * T[a] + c] !== B[a][i * T[a] + c]) return false; return true; };
   for (let i = 0; i < n; i++) { let h = 2166136261; for (let a = 0; a < B.length; a++) for (let c = 0; c < T[a]; c++) h = Math.imul(h ^ B[a][i * T[a] + c], 16777619);
@@ -149,12 +158,12 @@ function eclairerCoureur(e) {
   const L = []; e.groupe.traverse(o => { if (o.isMesh && o.geometry && !o.userData.trait) L.push(o); });
   for (const o of L) { lisserNormales(o.geometry);
     if (!o.isSkinnedMesh) o.material = o.userData.voile ? une("voile", matiereVoile) : rigide();
-    else if (o === e.figurine || o === e.figurineLoin) { const deux = deuxPoids(o.geometry.attributes.skinWeight); o.material = une("corps" + deux, () => matiereCorps("corps", deux)); } }
+    else if (/^figurine/.test(o.name)) { const deux = deuxPoids(o.geometry.attributes.skinWeight); o.material = une("corps" + deux, () => matiereCorps("corps", deux)); } }
   for (const o of L) if (o.isSkinnedMesh) coutures(o);
   tracer(e.groupe);
   e.groupe.traverse(o => { if (!o.isMesh || !o.geometry) return; const A = o.geometry.attributes;   // après les traits et les coutures, qui partent des formes d'origine
     if (o.name === "trait" && !o.isSkinnedMesh) o.geometry = resserrer(o.geometry, ["position", "nLisse"]);
-    else if (o.name === "figurine") o.geometry = resserrer(o.geometry, ["position", "color", "skinIndex", "skinWeight", "nLisse"].concat(A.flotte ? ["flotte"] : []));
+    else if (/^figurine(?!_loin)/.test(o.name)) o.geometry = resserrer(o.geometry, ["position", "color", "skinIndex", "skinWeight", "nLisse"].concat(A.flotte ? ["flotte"] : []));
     else if (o.material === rigide() && o.name !== "chaine") o.geometry = resserrer(o.geometry, ["position", "normal", "color", "motif"]); });   // la chaîne bouge ses coins elle-même
 }
 

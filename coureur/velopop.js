@@ -131,11 +131,16 @@ window.VeloPop = (function () {
     if (!s.l) { const d = s.B.clone().sub(s.A); s.l = d.length() || 1e-9; s.d = d.divideScalar(s.l); }
     const u = x - s.A.x, v = y - s.A.y, w = z - s.A.z, t = u * s.d.x + v * s.d.y + w * s.d.z; if (t < e || t > s.l - e) return false; const r = s.a + (s.b - s.a) * t / s.l - e; return r > 0 && u * u + v * v + w * w - t * t < r * r;
   }
+  // la boîte qui contient un volume plein (un peu large) : un coin dehors n'a pas besoin du vrai calcul
+  const boiteDe = s => s.boite_ || (s.boite_ = s.C ? [s.C.x - s.x, s.C.y - s.y, s.C.z - s.z, s.C.x + s.x, s.C.y + s.y, s.C.z + s.z] : (r => [Math.min(s.A.x, s.B.x) - r, Math.min(s.A.y, s.B.y) - r, Math.min(s.A.z, s.B.z) - r, Math.max(s.A.x, s.B.x) + r, Math.max(s.A.y, s.B.y) + r, Math.max(s.A.z, s.B.z) + r])(Math.max(s.a, s.b)));
   function enfouis(L) {
-    const S = []; L.forEach(([g, , mat, tag], k) => { if (mat === "fort" && !tag) for (const s of g.userData.pleins || []) S.push([k, s]); });
-    L.forEach((q, k) => { const g = q[0]; if (q[2] === "voile" || q[3] && q[3] !== "rayons" && q[3] !== "detail") return; const P = g.attributes.position.array, I = g.index ? g.index.array : null, n = I ? I.length : P.length / 3, garde = [];
+    const S = []; L.forEach(([g, , mat, tag], k) => { if (mat === "fort" && !tag) for (const s of g.userData.pleins || []) S.push([k, s, boiteDe(s)]); });
+    L.forEach((q, k) => { const g = q[0]; if (q[2] === "voile" || q[3] && q[3] !== "rayons" && q[3] !== "detail") return; const P = g.attributes.position.array, I = g.index ? g.index.array : null, n = I ? I.length : P.length / 3, garde = []; let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+      for (let i = 0; i < P.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+      const pres = S.filter(([j, , b]) => j !== k && b[0] <= x1 && b[3] >= x0 && b[1] <= y1 && b[4] >= y0 && b[2] <= z1 && b[5] >= z0); if (!pres.length) return;
+      const cache = (a, b, c) => { const x = P[a], y = P[a + 1], z = P[a + 2]; for (const [, s, B] of pres) if (x >= B[0] && x <= B[3] && y >= B[1] && y <= B[4] && z >= B[2] && z <= B[5] && dedans(s, x, y, z) && dedans(s, P[b], P[b + 1], P[b + 2]) && dedans(s, P[c], P[c + 1], P[c + 2])) return true; return false; };
       for (let i = 0; i < n; i += 3) { const a = I ? I[i] * 3 : i * 3, b = I ? I[i + 1] * 3 : i * 3 + 3, c = I ? I[i + 2] * 3 : i * 3 + 6;
-        if (!S.some(([j, s]) => j !== k && dedans(s, P[a], P[a + 1], P[a + 2]) && dedans(s, P[b], P[b + 1], P[b + 2]) && dedans(s, P[c], P[c + 1], P[c + 2]))) garde.push(a / 3, b / 3, c / 3); }
+        if (!cache(a, b, c)) garde.push(a / 3, b / 3, c / 3); }
       if (garde.length < n) g.setIndex(garde); });
     return L.filter(([g]) => !g.index || g.index.count);
   }

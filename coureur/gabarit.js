@@ -18,6 +18,16 @@ window.Gabarit = (function () {
   // une courbe par points [[x, y], …] (x croissants), lissée entre les points
   const courbe = pts => x => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + (y1 - y0) * lis(x0, x1, x); } return pts[pts.length - 1][1]; };
 
+  /* un gabarit ne change jamais : le point et la normale d'une direction déjà demandée se relisent (la même tenue les redemande des milliers de fois, et la suivante aussi).
+     Une table de taille fixe (2 Mo) : une place par direction, la dernière venue garde la place. Le résultat est le même au bit près. */
+  function memoire(calcul) {
+    const N = 32768, cles = new Int32Array(N * 4), val = new Float64Array(N * 6), plein = new Uint8Array(N), d = new Float64Array(2), b = new Int32Array(d.buffer);
+    return (u, v) => { d[0] = u; d[1] = v; let h = 0; for (let i = 0; i < 4; i++) { h = Math.imul(h ^ b[i] ^ b[i] >>> 16, 2654435761); h ^= h >>> 15; } h &= N - 1; const k = h * 4, q = h * 6;
+      if (!plein[h] || cles[k] !== b[0] || cles[k + 1] !== b[1] || cles[k + 2] !== b[2] || cles[k + 3] !== b[3]) { cles[k] = b[0]; cles[k + 1] = b[1]; cles[k + 2] = b[2]; cles[k + 3] = b[3]; plein[h] = 1;
+        const { p, n } = calcul(u, v); val[q] = p.x; val[q + 1] = p.y; val[q + 2] = p.z; val[q + 3] = n.x; val[q + 4] = n.y; val[q + 5] = n.z; }
+      return { p: V(val[q], val[q + 1], val[q + 2]), n: V(val[q + 3], val[q + 4], val[q + 5]) }; };
+  }
+
   /* ===================== la tête ===================== */
   /* (refaite le 25/12, Kiki : « la tête, c'est vraiment pas notre point fort » : avant, un cube arrondi, écrasé après coup)
      Une vraie tête : le crâne rond, l'arrière plein, les joues, la mâchoire qui s'affine et un menton. Vue du centre C, chaque
@@ -35,10 +45,8 @@ window.Gabarit = (function () {
   const formeTete = p => G(p.x - TETE.C.x, p.y - TETE.C.y, p.z - TETE.C.z);
   function normaleTete(p) { const h = 1e-3, x = p.x - TETE.C.x, y = p.y - TETE.C.y, z = p.z - TETE.C.z;
     return V(G(x + h, y, z) - G(x - h, y, z), G(x, y + h, z) - G(x, y - h, z), G(x, y, z + h) - G(x, y, z - h)).normalize(); }
-  function tete(lon, lat, eps = 0) {
-    const L = lon * D, B = cl(lat, -90, 90) * D, d = V(Math.sin(L) * Math.cos(B), Math.sin(B), Math.cos(L) * Math.cos(B));
-    const p = TETE.C.clone().addScaledVector(d, 1 / G(d.x, d.y, d.z)), n = normaleTete(p); return { p: p.addScaledVector(n, eps), n, os: "head" };
-  }
+  const surTete = memoire((lon, lat) => { const L = lon * D, B = cl(lat, -90, 90) * D, d = V(Math.sin(L) * Math.cos(B), Math.sin(B), Math.cos(L) * Math.cos(B)), p = TETE.C.clone().addScaledVector(d, 1 / G(d.x, d.y, d.z)); return { p, n: normaleTete(p) }; });
+  function tete(lon, lat, eps = 0) { const { p, n } = surTete(lon, lat); return { p: p.addScaledVector(n, eps), n, os: "head" }; }
   /* une surface qui a du relief : f gonflée de E(u, v), avec ses VRAIES normales (un nez, des cheveux, des sourcils : le cel shading les lit) */
   function relief(f, E, hu = .5, hv = .5) {
     const P = (u, v, e) => f(u, v, E(u, v) + e).p;
@@ -100,11 +108,10 @@ window.Gabarit = (function () {
       return t < .5 ? { os: M[i][0], os2: M[i + 1][0], w2: t } : { os: M[i + 1][0], os2: M[i][0], w2: 1 - t }; }
     return { os: M[M.length - 1][0], os2: null, w2: 0 };
   }
-  function torse(u, y, eps = 0) {
+  const surTorse = memoire((u, y) => {
     const h = 1e-3, p = torse0(u, y), du = torse0(u + h, y).sub(torse0(u - h, y)), dv = torse0(u, y + h).sub(torse0(u, y - h)), n = du.cross(dv).normalize();
-    if (n.dot(V(p.x, 0, p.z - section(y)[2])) < 0) n.negate();
-    return Object.assign({ p: p.addScaledVector(n, eps), n }, osTorse(y));
-  }
+    if (n.dot(V(p.x, 0, p.z - section(y)[2])) < 0) n.negate(); return { p, n }; });
+  function torse(u, y, eps = 0) { const { p, n } = surTorse(u, y); return Object.assign({ p: p.addScaledVector(n, eps), n }, osTorse(y)); }
   // sur le tissu, le long d'une ligne de niveau : l'angle où l'on arrive en partant de u, dx mètres plus loin ; et n angles à égale distance les uns des autres
   const pasTorse = (u, y) => torse0(u - .02, y).distanceTo(torse0(u + .02, y)) / .04;
   function glisser(u, y, dx) { const n = Math.max(1, Math.ceil(Math.abs(dx) / .03)), h = dx / n; for (let k = 0; k < n; k++) { const m = u + h / 2 / pasTorse(u, y); u += h / pasTorse(m, y); } return u; }
@@ -129,7 +136,7 @@ window.Gabarit = (function () {
     const tous = o.bords !== false, bords = Object.assign({ haut: tous, bas: tous, gauche: tous && !o.boucle, droite: tous && !o.boucle }, o.bords || {});
     const ni = o.boucle ? nu : nu + 1, U = i => o.u0 + (o.u1 - o.u0) * i / nu, Vv = (i, j) => { const u = U(i); return H(u) + (B(u) - H(u)) * j / nv; };
     const P = [], P0 = [];
-    for (let i = 0; i < ni; i++) { P.push([]); P0.push([]); for (let j = 0; j <= nv; j++) { const u = U(i), v = Vv(i, j); P[i].push(f(u, v, E(u, v))); P0[i].push(f(u, v, F(u, v))); } }
+    for (let i = 0; i < ni; i++) { P.push([]); P0.push([]); for (let j = 0; j <= nv; j++) { const u = U(i), v = Vv(i, j); P[i].push(f(u, v, E(u, v))); P0[i].push(bords.haut && !j || bords.bas && j === nv || bords.gauche && !i || bords.droite && i === nu ? f(u, v, F(u, v)) : null); } }   // P0 : le pied des rebords, seulement là où il y en a un
     const I = i => o.boucle ? ((i % nu) + nu) % nu : i;
     const geo = new Fabrique();
     const cache = o.cache && ((i, j) => o.cache(U(i), Vv(i, j)));

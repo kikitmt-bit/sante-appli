@@ -32,9 +32,9 @@ const BLANC = "#FCFCFA";
 /* sa garde-robe à lui (coureur/fantomes.js), gardée sur l'appareil. tenue : "simple" (tes habits de route, tout en blanc) ou une des TENUES ; velo : "mien" (le tien, repeint) ou "sien". ?fantome=drap pour essayer */
 const CLE_GARDEROBE = "bulle_fantome_v1", GARDEROBE = {tenue: "simple", velo: "sien"};
 try { Object.assign(GARDEROBE, JSON.parse(localStorage.getItem(CLE_GARDEROBE) || "{}")); } catch (e) {} if (PARAMS.get("fantome")) GARDEROBE.tenue = PARAMS.get("fantome");
-function tenueFantome() {
-  const t = tenueBulle(), T = FANTOMES.TENUES[GARDEROBE.tenue];
-  if (T) { Object.assign(t.corps, T.corps); Object.assign(t.velo, T.velo, GARDEROBE.velo === "sien" ? T.son : null); t.velo.extras = t.velo.extras.filter(k => k !== "sacoche"); return t; }
+function tenueFantome(t = tenueBulle(), G = GARDEROBE) {   // t : ta tenue (une copie, qu'on repeint)
+  const T = FANTOMES.TENUES[G.tenue];
+  if (T) { Object.assign(t.corps, T.corps); Object.assign(t.velo, T.velo, G.velo === "sien" ? T.son : null); t.velo.extras = t.velo.extras.filter(k => k !== "sacoche"); return t; }
   Object.assign(t.corps, {haut: "maillot", motif: "uni", couleurs: [BLANC, BLANC, BLANC], bas: "cuissard", bas_couleurs: [BLANC, BLANC], chaussettes: "hautes", chaussettes_couleur: BLANC,
     chaussures: "velo", chaussures_couleur: BLANC, tete: "route", tete_couleur: BLANC, gants: "mitaines", gants_couleur: BLANC, extras: []});
   return t;

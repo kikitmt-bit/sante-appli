@@ -528,6 +528,7 @@ window.Coureur = (function () {
     }
   }
 
-  async function equipage({ velo }) { return new Equipage(velo); }   // velo : ce que rend VeloPop.fabriquer
-  return { equipage, MATERIAU };
+  const monter = velo => new Equipage(velo);   // velo : ce que rend VeloPop.fabriquer
+  async function equipage({ velo }) { return monter(velo); }
+  return { equipage, monter, MATERIAU };
 })();

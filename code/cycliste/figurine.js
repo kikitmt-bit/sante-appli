@@ -41,9 +41,9 @@ function ecrireTenue(t){
   const part=(s,vieux)=>Object.fromEntries(Object.entries(t[s]).filter(([k])=>D_ORIGINE[s].includes(k)===vieux));
   return ecrireReglage(CLE_GARAGE,{corps:part("corps",false),velo:part("velo",false)})&&ecrireReglage(CLE_TENUE_BULLE,{corps:part("corps",true),velo:part("velo",true)});
 }
-function tenueBulle(choix=lireTenue(),ami=false){   // ami : celle reçue de l'autre joueur (ami.js) ; sans choix, l'équipement du compagnon
+function tenueBulle(choix=lireTenue(),ami=false,essai=false){   // essai : une tenue gardée au vestiaire, relue telle quelle ; ami : celle reçue de l'autre joueur (ami.js) ; sans choix, l'équipement du compagnon
   const base=equipementPuys(ami);
-  if(!choix || !ami && (PARAMS.has("diag")))return base;
+  if(!choix || !ami && !essai && (PARAMS.has("diag")))return base;
   const corps=ficheCompletee(choix.corps,base.corps,Figurine.PIECES);
   const velo=ficheCompletee(choix.velo,base.velo,VeloPop.PIECES);
   if(!["fin","sport","solide"].includes(corps.profilBD))corps.profilBD=base.corps.profilBD;
