@@ -18,12 +18,14 @@ const jmatiere = (vs, fs, u = {}, plus = {}) => matiere(Object.assign({side: deu
 MATIERES.jsol = jmatiere(`attribute float aO; varying highp vec4 vU; varying vec4 vB; varying highp float vO; varying float vK;
     void main() { vec4 q = viewMatrix * vec4(position, 1.); vU = vec4(uv, position.xz * .125); vO = aO; vB = brumeJ(position, -q.z); vK = clamp(1.25 + q.z * .022, 0., 1.); gl_Position = projectionMatrix * q; }`,
   `uniform sampler2D uChemins, uGrain; varying highp vec4 vU; varying vec4 vB; varying highp float vO; varying float vK;
-    void main() { vec3 c = texture2D(uChemins, vU.xy).rgb; vec2 g = (texture2D(uGrain, vU.zw).rg - .5) * vK; highp float a = abs(vO), f = max(fwidth(vO), 1e-4); float r = clamp((3.25 - a) / f + .5, 0., 1.);
-      c *= 1. + mix(g.g * vec3(.34, .30, .14), vec3(g.r * 1.0), r);
+    void main() { vec2 g = (texture2D(uGrain, vU.zw).rg - .5) * vK; highp float a = abs(vO), f = max(fwidth(vO), 1e-4), e = 3.24 + g.r * .55 + g.g * .22; float r = clamp((e - a) / f + .5, 0., 1.);
+      highp float w = (a > e ? .30 : -.24) * clamp(1.6 - abs(a - e) * 2.4, 0., 1.); vec3 c = texture2D(uChemins, vec2(vU.x, vU.y + sign(vO) * w * .00390625)).rgb;
+
+      c *= 1. + mix(g.g * vec3(.34, .30, .14), vec3(g.r * .62), r);
       float l = clamp((.08 - abs(a - 2.85)) / f + .5, 0., 1.) * min(1., .16 / f) * (1. + min(0., g.r * 1.6)); c = mix(c, min(c * vec3(1.62, 1.66, 1.62) + .04, vec3(.97, .95, .87)), l);
       gl_FragColor = vec4(c * vB.a + vB.rgb, 1.); }`, {uChemins: SOL.chemins, uGrain: SOL.grain});
 MATIERES.jloin = jmatiere("attribute vec4 aC; varying highp vec2 vU; varying vec4 vB; varying vec4 vC; void main() { vec4 q = viewMatrix * vec4(position, 1.); vU = uv; vB = brumeJ(position, -q.z); vC = aC; gl_Position = projectionMatrix * q; }",
-  "uniform sampler2D uForet; varying highp vec2 vU; varying vec4 vB; varying vec4 vC; void main() { vec3 c = vC.rgb * mix(vec3(1.), texture2D(uForet, vU).rgb * 1.98, vC.a * .8); gl_FragColor = vec4(c * vB.a + vB.rgb, 1.); }", {uForet: JAPON.foret});
+  "uniform sampler2D uForet; varying highp vec2 vU; varying vec4 vB; varying vec4 vC; void main() { vec3 c = vC.rgb * mix(vec3(1.), texture2D(uForet, vU).rgb * (.42 + 1.16 * texture2D(uForet, vU.yx * .19 + .37).g) * 1.98, vC.a * .86); gl_FragColor = vec4(c * vB.a + vB.rgb, 1.); }", {uForet: JAPON.foret});
 MATIERES.jbati = jmatiere("attribute vec4 aC; varying highp vec2 vU; varying vec4 vB; varying vec3 vC; void main() { vec4 q = viewMatrix * vec4(position, 1.); vU = uv; vB = brumeJ(position, -q.z); vC = aC.rgb * 2. * vB.a; gl_Position = projectionMatrix * q; }",
   "uniform sampler2D uBati; varying highp vec2 vU; varying vec4 vB; varying vec3 vC; void main() { gl_FragColor = vec4(texture2D(uBati, vU).rgb * vC + vB.rgb, 1.); }", {uBati: JAPON.bati});
 { const vs = "attribute vec2 aCoin; attribute vec4 aS, aK; varying highp vec2 vU; varying vec3 vS, vC; void main() { vec4 q = viewMatrix * vec4(position, 1.); vU = uv; vec4 b = brumeJ(position, -q.z); vS = aS.rgb * b.a + b.rgb; vC = aK.rgb * b.a + b.rgb; q.xy += aCoin * 12.; gl_Position = projectionMatrix * q; }";

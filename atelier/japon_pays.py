@@ -61,6 +61,7 @@ GLISSIERES = [(SV + 53, L1 + 12, 1, 3.95), (L1 + 42, L2 - 14, -1, 3.95), (L2 + 1
 GARDE_CORPS = [(476, VT[0] - 3, 1, 4.1), (VT[1] + 4, 1192, 1, 4.1)]   # l'ancienne route : fer noir au bord de l'eau
 QUAIS = [(462, VT[0] - 2, 4.55), (VT[1] + 2, 1196, 4.55)]   # l'ancienne route : à gauche, un quai de pierre qui plonge dans le lac
 RONDINS = [(1238, 1430, 1, 4.3), (1662, 1882, 1, 4.3), (r["rive"], AR - 24, 1, 4.2)]   # barrières basses en bois
+def sur_quai(u): return np.any([(u > a) & (u < b) for a, b, _ in QUAIS], 0)
 def mur(u, cote):
     """l'écart et la hauteur du mur au mètre u (0 : pas de mur) ; ses bouts descendent en 4 m"""
     u = np.asarray(u, float); O, H = np.full(u.shape, 4.5), np.zeros(u.shape)

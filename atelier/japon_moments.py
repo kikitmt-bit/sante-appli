@@ -13,7 +13,7 @@ def paroi(b, s, P0, P1, bande, t=(1, 1, 1), dedans=False):
     m = M.BANDES[bande][2]; P0, P1 = np.asarray(P0, float), np.asarray(P1, float); z0, z1 = P0[:, 2], P1[:, 2]; base = z0.min(); f = lambda z: P0 + (P1 - P0) * ((z - z0) / np.maximum(z1 - z0, 1e-6))[:, None]
     for k in range(int(np.ceil((z1.max() - base) / m - 1e-6))):
         a, c = np.clip(base + k * m, z0, z1), np.clip(base + (k + 1) * m, z0, z1)
-        if (c - a).max() > .01: b.grille(np.stack([f(a), f(c)]), bande, s, np.stack([a, c]) - base - k * m, t, False, dedans=dedans)
+        if (c - a).max() > .01: b.grille(np.stack([f(a), f(c)]), bande, s, np.stack([a, c]) - base - k * m, t, False, False, dedans=dedans)
 def bruit1(*c): return np.sin(np.dot(c, (12.9898, 78.233, 37.719)[:len(c)])) * 43758.5453 % 1
 
 
@@ -69,7 +69,7 @@ def passage_a_niveau():
         b.boite(.06, .12, -.48, .48, 2.02, 2.14, "blanc", n)
         for s in (-.34, .34): b.tourne([(0, 1.9), (.15, 1.9), (.15, 2.26), (0, 2.26)], 10, (.10, s), t=n); b.boite(.2, .26, s - .09, s + .09, 1.99, 2.17, "blanc", teinte(222, 58, 44))
         b.boite(-.28, .06, -.16, .16, .55, 1.15, "blanc", teinte(214, 210, 196)); b.boite(-.30, .08, -.18, .18, -.3, .55, "bloc")
-    b.rep(); return b
+    b.rep(); q = np.linspace(.12, 2.72, 5); f = lambda u: au_bord(np.full(5, u), q, float(J.alt(u)) + .012); b.grille(np.stack([f(CROIX - 13.4), f(CROIX - 12.98)])[:, ::-1], "beton", q, np.array([.1, .5]), v3(1.22, 1.22, 1.24), False, False); return b   # et la ligne d'arrêt
 def bras():
     """un bras de barrière, couché : 6,6 m, jaune et noir ; il tourne autour de (0, 0, 0)"""
     b = Bati(); n = teinte(52, 54, 60)
@@ -102,7 +102,10 @@ def grand_tunnel():
     f = np.linspace(0, 1, len(A)); lum = .80 + .30 * np.sin(np.pi * f); b.grille(np.stack([au_bord(u, a, J.alt(u) + z) for a, z in A]), "beton", u, np.r_[0, np.cumsum(np.hypot(*np.diff(A, axis=0).T))] % 1.6 * 0 + np.tile([.05, 1.5], 7)[:len(A)], t[None] * lum[:, None, None] * 1.25, True, dedans=True)
     for c in (1, -1):
         b.grille(np.stack([au_bord(u, c * 3.55, J.alt(u) - .05), au_bord(u, c * 3.55, J.alt(u) + .2), au_bord(u, c * 4.2, J.alt(u) + .2)]), "beton", u, np.array([0, .25, .9]), t * 1.15, False, dedans=c < 0)
-        for q in np.arange(TU + 11.5, SO - 2, 11.): ici(b, q, c * 3.62, 4.1); b.boite(-.42, .42, *sorted((0, c * .16)), -.10, .10, "blanc", teinte(255, 214, 138) * 1.08); b.boite(-.5, .5, *sorted((c * .14, c * .24)), -.16, .16, "blanc", teinte(150, 96, 60))
+        for q in np.arange(TU + 11.5, SO - 2, 11.): ici(b, q, c * 2.84, 4.18); b.boite(-.42, .42, *sorted((0, c * .16)), -.10, .10, "blanc", teinte(255, 236, 178) * 1.10); b.boite(-.5, .5, *sorted((c * .14, c * .24)), -.16, .16, "blanc", teinte(150, 96, 60))
+        b.grille(np.stack([au_bord(u, c * 4.205, J.alt(u) + .95), au_bord(u, c * 4.205, J.alt(u) + 1.15)]), "blanc", u * 0, np.full(2, .5), t * v3(1.0, .96, .86), False, dedans=c < 0)   # un filet clair le long du mur
+    A2 = A * [.993, 1] - [0, .02]   # les joints du béton, tous les 5,50 m
+    for q in np.arange(TU + 6, SO - 3, 5.5): b.grille(np.stack([au_bord(np.full(len(A2), x), A2[:, 0], J.alt(x) + A2[:, 1]) for x in (q, q + .07)]), "blanc", A2[:, 0] * 0, np.full(2, .5), lueur(q)[0] * v3(.56, .50, .46), False)
     b.propre = False
     for q, s in ((TU, -1), (SO, 1)): bouche(b, q, s)
     b.rep(); return b
@@ -144,12 +147,12 @@ def quais():
 def rives():
     """des rochers semés sur les autres rives, près de la route"""
     L = []; g = np.random.default_rng(77)
-    for a, e, m in ((300, 460, 60), (1200, 1290, 40), (1300, 1660, 120), (1660, 1930, 60), (LA + 60, AR + 20, 190)):
+    for a, e, m in ((300, 460, 60), (1200, 1290, 40), (1300, 1660, 120), (1660, 1930, 60), (LA + 60, AR + 24, 560)):
         for q in np.arange(a, e, 80.):
             b = Bati(); f = min(q + 80, e); n = int(m * (f - q) / (e - a))
             for _ in range(n):
                 u = g.uniform(q, f); o = np.arange(4.8, 70, .7); w = J.eau_ici(*J.pos(np.full(len(o), u), o).T)[0]; k = np.flatnonzero(w > -.4)
-                if len(k): d = o[k[0]] + g.normal(0, 1.1); r = g.uniform(.25, .95); d > 4.6 + r and rocher(b, *J.pos(u, d), float(J.eau_ici(*J.pos(u, d))[1]) - .3 * r, r, int(u * 7), .3)
+                if len(k): d = o[k[0]] + g.normal(0, 1.1); r = g.uniform(.12, .5) if g.random() < .72 else g.uniform(.5, 1.0); d > 4.6 + r and rocher(b, *J.pos(u, d), float(J.eau_ici(*J.pos(u, d))[1]) - .3 * r, r, int(u * 7), .3)
             b.P and L.append(("rochers", b, 120., q, f))
     return L
 
@@ -178,7 +181,7 @@ def cabane():
 
 def ponton():
     """à l'arrivée : un long ponton vers le large, trois barques"""
-    b = Bati(); u = AR - 9; Z = J.HAUT + .62; p, q = J.pos(u, 4.4), J.pos(u + 7, 27.); passerelle(b, p, q, 2.2, float(J.alt(u)) - .12, Z, J.HAUT - 2, 2.8); d = (q - p) / np.hypot(*(q - p)); n = np.array([-d[1], d[0]]); passerelle(b, q - n * 4.2, q + n * 4.2, 3., Z + .015, Z + .015, J.HAUT - 2, 2.1); c = float(np.arctan2(*d[::-1]))
+    b = Bati(); u = AR + 11; Z = J.HAUT + .62; p, q = J.pos(u, 4.4), J.pos(u + 5, 29.); passerelle(b, p, q, 2.2, float(J.alt(u)) - .12, Z, J.HAUT - 2, 2.8); d = (q - p) / np.hypot(*(q - p)); n = np.array([-d[1], d[0]]); passerelle(b, q - n * 4.2, q + n * 4.2, 3., Z + .015, Z + .015, J.HAUT - 2, 2.1); c = float(np.arctan2(*d[::-1]))
     for k, w, a, col in ((9., 1.75, .08, teinte(226, 224, 212)), (15., -1.75, 3.0, teinte(94, 138, 168)), (16.5, 1.8, .1, teinte(196, 96, 66)), (22., -4.0, 1.2, teinte(214, 190, 120))): barque(b, *(p + d * k + n * w), J.HAUT - .12, c + a, col)
     for s in (-1, 1): x, y = q + n * s * 3.7 + d * 1.1; b.rep(x, y, Z); b.tube([(0, 0, 0), (0, 0, 1.5)], .05, 6, "bois", BOIS_S); b.tourne([(.06, 1.45), (.17, 1.52), (.17, 1.78), (.24, 1.80), (0, 1.98)], 6, t=teinte(255, 222, 150), lisse=False)
     b.rep(); return b
@@ -192,8 +195,8 @@ def pont():
         for k in q: ici(b, k, o); b.boite(-.09, .09, -.09, .09, -.3, 1.12, "blanc", VERMILLON, "gdaeh"); b.tourne([(.115, 1.10), (.115, 1.17), (.06, 1.20), (.115, 1.28), (.10, 1.37), (.015, 1.50), (0, 1.5)], 8, t=LAQUE, lisse=True)
         b.rep()
         for z, e, f in ((.98, .055, .07), (.62, .035, .05), (.26, .035, .05)): u = np.arange(u0, u1 + .1, 2.4); b.grille(np.stack([au_bord(u, o - c * e, J.alt(u) + z - f), au_bord(u, o - c * e, J.alt(u) + z + f), au_bord(u, o + c * e, J.alt(u) + z + f), au_bord(u, o + c * e, J.alt(u) + z - f), au_bord(u, o - c * e, J.alt(u) + z - f)]), "blanc", u * 0, np.full(5, .5), VERMILLON * (1.05 if z > .9 else .95), False, dedans=c < 0)
-        u = np.linspace(PN - 8.5, PN + 8.5, 9); arc = 1.15 - .55 * np.sin(np.linspace(0, np.pi, 9)); b.grille(np.stack([au_bord(u, o + c * .16, J.alt(u) - arc), au_bord(u, o + c * .16, J.alt(u) + .06), au_bord(u, o - c * .16, J.alt(u) + .06), au_bord(u, o - c * .16, J.alt(u) - arc)]), "blanc", u * 0, np.full(4, .5), VERMILLON * .9, False, dedans=c < 0)
-    u = np.linspace(PN - 8.5, PN + 8.5, 9); b.grille(np.stack([au_bord(u, -3.8, J.alt(u) - .5), au_bord(u, 3.8, J.alt(u) - .5)]), "bois", u, np.array([0, .3]), BOIS_S * .8, False, dedans=True)
+        u = np.linspace(PN - 8.5, PN + 8.5, 9); arc = 1.15 - .55 * np.sin(np.linspace(0, np.pi, 9)); b.grille(np.stack([au_bord(u, o + c * .16, J.alt(u) - arc), au_bord(u, o + c * .16, J.alt(u) + .06), au_bord(u, o - c * .16, J.alt(u) + .06), au_bord(u, o - c * .16, J.alt(u) - arc)]), "blanc", u * 0, np.full(4, .5), VERMILLON * .9, False, False, dedans=c < 0)
+    u = np.linspace(PN - 8.5, PN + 8.5, 9); b.grille(np.stack([au_bord(u, -3.8, J.alt(u) - .5), au_bord(u, 3.8, J.alt(u) - .5)]), "bois", u, np.array([0, .3]), BOIS_S * .8, False, False, dedans=True)
     for s in (1, -1): ici(b, PN + s * 6.9, 0); y = np.array([-4.35, 4.35]); paroi(b, y + 5, np.c_[y * 0, y, y * 0 - 4.4], np.c_[y * 0, y, y * 0 - .1], "bloc", v3(1, 1, .96), s > 0); [paroi(b, e + 5, np.c_[e, e * 0 + k * 4.35, e * 0 - 4.4], np.c_[e, e * 0 + k * 4.35, e * 0 + .1], "bloc", v3(1, 1, .96), k > 0) for e in (np.array([0., 5.8])[::s] * s,) for k in (1, -1)]; [b.boite(*sorted((-s * .15, s * 5.8)), *sorted((k * 3.85, k * 4.5)), -.02, .14, "beton", v3(1.1, 1.08, 1)) for k in (1, -1)]
     g = np.random.default_rng(5); p, t, n = J.P[PN], J.TA[PN], J.GA[PN]
     for i in range(90): la = g.uniform(-70, 46); al = g.choice([-1, 1]) * g.uniform(2.6, 5.4); x, y = p + n * la + t * (al - 7 * np.sin(la / 26.)); abs(la) > 5 and rocher(b, x, y, lit(la) + .05, g.uniform(.25, .9), i + 300, .35)
@@ -231,7 +234,7 @@ def hors_maisons(x, y, M_, bord=1.0):
     d, u, o = J.place(x, y)
     for m in M_:
         D, U, O = (float(v[0]) for v in J.place(m["x"], m["y"]))
-        if m["ou"] == "village" and D < 13.5: w = min(4.55, D - m["p"] / 2 - .55); bon &= ~((np.sign(o) == np.sign(O)) & (np.abs(u - U) < m["l"] / 2 + 2.5) & (np.abs(np.abs(o) - w - .1) < .45))
+        if m["ou"] == "village" and D < 13.5 and not galerie(m): w = min(4.55, D - m["p"] / 2 - .55); bon &= ~((np.sign(o) == np.sign(O)) & (np.abs(u - U) < m["l"] / 2 + 2.5) & (np.abs(np.abs(o) - w - .1) < .45))
     return bon
 
 
@@ -240,7 +243,7 @@ def clotures(M_):
     L, H = [], []
     for m in M_:
         d, u, o = (float(v[0]) for v in J.place(m["x"], m["y"]))
-        if m["ou"] != "village" or d > 13.5: continue
+        if m["ou"] != "village" or d > 13.5 or galerie(m): continue
         c = np.sign(o); k = m["graine"] % 4; b = Bati(); a0, a1 = u - m["l"] / 2 - 2.2, u + m["l"] / 2 + 2.2; e = u + (m["graine"] % 3 - 1) * 2.4; w = c * min(4.55, d - m["p"] / 2 - .55)
         for p, q in ((a0, e - 1.15), (e + 1.15, a1)):
             if q - p < 1.2: continue
@@ -271,9 +274,18 @@ def auberge():
     b.rep(); return b
 
 
+def galerie(m):
+    """une maison du village, au bord de la rue : une galerie de bois (vrai), ou une clôture (faux)"""
+    return m["niveaux"] == 1 and m["graine"] % 2 == 1
+def rue():
+    L = []
+    for c in (1, -1):
+        for a in np.arange(VI + 2, SV + 34, 60.): b = Bati(); e = min(a + 60, SV + 34); B.dalles(b, a, e, c); L.append(("dalles", b, 110., a, e))
+    return L
 def ajouter(L, M_):
+    L += rue()
     L += [("voie", voie_ferree(), 260., 0, CROIX + 10), ("gare", gare(), 420., 0, 90), ("passage", passage_a_niveau(), 260., CROIX - 10, CROIX + 10), ("tunnel du train", tunnel_train(), 300., CROIX, CROIX + 10), ("vieux tunnel", vieux_tunnel(), 330., VT[0], VT[1]), ("grand tunnel", grand_tunnel(), 330., TU, SO),
-          ("cabane", cabane(), 420., 1210, 1222), ("ponton", ponton(), 420., AR - 12, AR), ("pont", pont(), 300., PN - 14, PN + 14), ("epicerie", epicerie(), 220., 2404, 2420), ("abri", abri_bus(), 300., 2308, 2316), ("auberge", auberge(), 300., AR - 355, AR - 338)]
+          ("cabane", cabane(), 420., 1210, 1222), ("ponton", ponton(), 420., AR, AR + 16), ("pont", pont(), 300., PN - 14, PN + 14), ("epicerie", epicerie(), 220., 2404, 2420), ("abri", abri_bus(), 300., 2308, 2316), ("auberge", auberge(), 300., AR - 355, AR - 338)]
     c, H = clotures(M_); L += quais() + rives() + c + lanternes(); return L
 
 

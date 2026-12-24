@@ -6,7 +6,7 @@ from japon_pays import bruit, liss
 
 T, M = 2048, 8
 # nom : hauteur en points, longueur en mètres pour les 2048 points, hauteur en mètres ; un dessin qui se répète aussi en hauteur a un quatrième nombre
-BANDES = {"pierre": (400, 10., 2.4), "bloc": (128, 9.6, .8, 1), "tuile": (160, 12., 1.25, 1), "facade": (288, 14.4, 2.7), "etage": (224, 14.4, 2.2), "planches": (128, 9.6, 1.6), "enduit": (48, 9.6, .8, 1), "bois": (48, 6., .3), "beton": (64, 12., 1.6, 1), "tole": (64, 8., 1.2, 1),
+BANDES = {"pierre": (304, 10., 2.4), "the": (96, 12., 1.3), "bloc": (128, 9.6, .8, 1), "tuile": (160, 12., 1.25, 1), "facade": (288, 14.4, 2.7), "etage": (224, 14.4, 2.2), "planches": (128, 9.6, 1.6), "enduit": (48, 9.6, .8, 1), "bois": (48, 6., .3), "beton": (64, 12., 1.6, 1), "tole": (64, 8., 1.2, 1),
           "blanc": (32, 1., 1., 1), "boutique": (272, 14.4, 2.7), "train": (192, 20., 3.2)}
 Y0, _y = {}, 0
 for _k, _v in BANDES.items(): Y0[_k] = _y; _y += _v[0]
@@ -36,6 +36,8 @@ def dessiner():
     X, Y, n, l, m = grille("pierre"); W = tour(X, Y, .5, 1, 3) * .10; num, b, q = pierres(X + W, Y + tour(X, Y, .5, 2, 3) * .10, l, m, .33, .84); f = tour(X, Y, .05, 3, 3); g = np.random.default_rng(5); t = g.normal(1, .085, 900)[num]; te = g.random(900)[num]
     C = v3(238, 222, 170) + (v3(206, 198, 172) - v3(238, 222, 170)) * liss(.55, .75, te)[..., None] + (v3(222, 190, 140) - v3(206, 198, 172)) * liss(.86, .94, te)[..., None]; bosse = np.clip(-.30 * q[..., 0] / .165 + .42 * q[..., 1] / .165, -1, 1); C = C * (t * (1 + .20 * f) * (1 + .10 * bosse))[..., None]; r = liss(.034, .008, b); C = C * (1 - .16 * liss(.065, .025, b) * (bosse < .1))[..., None]; C = C * (1 - r[..., None]) + v3(104, 90, 66) * r[..., None]
     mo = liss(.02, .16, tour(X, Y, .85, 4, 4) + .10 * liss(1.4, 2.4, Y) + .07 * liss(.5, .0, Y) - .02 * b); mc = v3(148, 172, 58) * (1 + .7 * tour(X, Y, .09, 5, 3) + .12 * bosse)[..., None]; mo = mo[..., None] * .92; C = C * (1 - mo) + (mc * (1 - .42 * r[..., None])) * mo; poser("pierre", C)
+    # les théiers taillés : une foule de petites feuilles, claires sur le dessus
+    X, Y, n, l, m = grille("the"); f = tour(X, Y, .055, 31, 2); k = tour(X, Y, .16, 32, 3); t = np.clip(.5 + 1.5 * f + .7 * k, 0, 1); h_ = liss(.05, 1.05, Y); C = v3(38, 78, 40) * (1 - t)[..., None] + v3(106, 156, 58) * t[..., None]; D = v3(84, 134, 46) * (1 - t)[..., None] + v3(188, 218, 92) * t[..., None]; poser("the", C * (1 - h_)[..., None] + D * h_[..., None])
     # la pierre taillée : marches, socles, têtes de tunnel
     X, Y, n, l, m = grille("bloc"); rang = np.floor(Y / .4); q = np.mod(X + rang * .4, .8); jo = np.minimum(np.minimum(q, .8 - q), np.minimum(np.mod(Y, .4), .4 - np.mod(Y, .4))); num = (np.floor((X + rang * .4) / .8) * 7 + rang * 31).astype(int) % 97; t = g.normal(1, .05, 97)[num]; C = v3(206, 204, 190) * (t * (1 + .22 * tour(X, Y, .06, 6)) * (1 + .18 * tour(X, Y, .8, 7)))[..., None]; r = liss(.018, .006, jo)[..., None] * .6; C = C * (1 - r) + v3(98, 96, 88) * r; mo = liss(.10, .24, tour(X, Y, .7, 8, 4))[..., None] * .6; poser("bloc", C * (1 - mo) + v3(150, 168, 84) * mo)
     # les tuiles : des canaux de 30 cm, cinq rangs dans la hauteur du dessin

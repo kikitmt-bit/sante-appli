@@ -21,6 +21,9 @@ class Bati:
         s.P.append(s.monde(P)); s.U.append(U); s.N.append(N @ s.m); s.C.append(C); s.O.append(np.full(len(P), bool(ombre and not s.propre))); s.E.append(np.full(len(P), s.propre))
     def quad(s, a, b, c, d, bande="blanc", u=(0, 1), v=(0, 1), t=(1, 1, 1), ombre=True):
         """a, b, c, d : en bas à gauche, en bas à droite, en haut à droite, en haut à gauche, vu de dehors"""
+        P = np.array((a, b, c, a, c, d), float); e, f, g = P[1] - P[0], P[2] - P[0], P[5] - P[0]; n = np.array(((e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]), (f[1] * g[2] - f[2] * g[1], f[2] * g[0] - f[0] * g[2], f[0] * g[1] - f[1] * g[0]))); l = np.sqrt((n * n).sum(1)); t = np.asarray(t, float)
+        if l.min() > 1e-9 and t.ndim < 2:   # le chemin court : une face ordinaire
+            h, lo, ha = M.BANDES[bande][:3]; w0, w1 = u[0] / lo, u[1] / lo; z0, z1 = ((M.Y0[bande] + M.M + (1 - q / ha) * (h - 2 * M.M)) / M.T for q in v); r = np.array((w0, z0)), np.array((w1, z0)), np.array((w1, z1)), np.array((w0, z1)); s.P.append((P @ s.m + s.o).reshape(2, 3, 3)); s.U.append(np.array((r[0], r[1], r[2], r[0], r[2], r[3])).reshape(2, 3, 2)); s.N.append(np.repeat((n / l[:, None] @ s.m)[:, None], 3, 1)); s.C.append(np.broadcast_to(t, (2, 3, 3))); s.O.append(np.full(2, bool(ombre and not s.propre))); s.E.append(np.full(2, s.propre)); return
         A, B, C, D = (np.asarray(p, float) for p in (a, b, c, d)); q = [M.uv(bande, u[i], v[j]) for i, j in ((0, 0), (1, 0), (1, 1), (0, 1))]; s.tris([[A, B, C], [A, C, D]], [[q[0], q[1], q[2]], [q[0], q[2], q[3]]], t, None, ombre)
     def grille(s, P, bande, u, v, t=(1, 1, 1), lisse=True, ombre=True, dedans=False):
         """une nappe P (m, n, 3) ; u (n) le long, v (m) en hauteur ; vue du côté où les colonnes vont vers la droite et les rangs vers le haut"""
@@ -62,13 +65,13 @@ def eclairer(P, N, C, voile):
 BRUN, ARDOISE, ROUILLE, VERT = teinte(176, 124, 108), teinte(120, 136, 158), teinte(196, 118, 90), teinte(120, 162, 142)
 def toit(b, l, p, c, haut, deb, couleur, quatre=True, n=4, relief=.22):
     """l : le long du faîte (axe a) ; p : la profondeur ; c : la hauteur du bas ; haut : la montée ; deb : le débord"""
-    A, W = l / 2 + deb, p / 2 + deb; t = np.linspace(0, 1, n + 1); z = c + haut * (t - relief * np.sin(np.pi * t)); f = (A - W * .72) if quatre else A; a = A + (f - A) * t; w = W * (1 - t); pente = np.hypot(W, haut); k = M.BANDES["tuile"][2]; v = t * np.round(pente / k) * k
+    A, W = l / 2 + deb, p / 2 + deb; k = M.BANDES["tuile"][2]; rangs = max(1, int(np.round(np.hypot(W, haut) / k))); t = np.unique(np.round(np.r_[np.linspace(0, 1, n + 1), np.arange(rangs + 1) / rangs], 6)); n = len(t) - 1; z = c + haut * (t - relief * np.sin(np.pi * t)); f = (A - W * .72) if quatre else A; a = A + (f - A) * t; w = W * (1 - t); v = t * rangs * k   # les tuiles reprennent à chaque rang entier du dessin
     for sg in (1, -1):
         P = np.stack([np.stack([sg * -a, sg * a], 1), np.stack([-sg * w, -sg * w], 1), np.stack([z, z], 1)], 2); q = np.stack([-a, a], 1)
-        for i in range(n): s_ = v[i:i + 2]; b.grille(P[i:i + 2], "tuile", q[i:i + 2], np.stack([s_ - v[i] + np.mod(v[i], k)] * 2, 1), couleur, False)
+        for i in range(n): s_ = v[i:i + 2]; b.grille(P[i:i + 2], "tuile", q[i:i + 2], np.stack([s_ - np.floor(v[i] / k + 1e-4) * k] * 2, 1), couleur, False)
         if quatre:
             P = np.stack([np.stack([sg * a, sg * a], 1), np.stack([-sg * w, sg * w], 1), np.stack([z, z], 1)], 2); q = np.stack([-w, w], 1)
-            for i in range(n): s_ = v[i:i + 2]; b.grille(P[i:i + 2], "tuile", q[i:i + 2], np.stack([s_ - v[i] + np.mod(v[i], k)] * 2, 1), couleur, False)
+            for i in range(n): s_ = v[i:i + 2]; b.grille(P[i:i + 2], "tuile", q[i:i + 2], np.stack([s_ - np.floor(v[i] / k + 1e-4) * k] * 2, 1), couleur, False)
     ep = .13; bas = c - ep; sombre = couleur * .62   # l'épaisseur, et le dessous
     for (x0, y0), (x1, y1) in (((-A, -W), (A, -W)), ((A, -W), (A, W)), ((A, W), (-A, W)), ((-A, W), (-A, -W))):
         if quatre or x0 != x1: b.quad((x0, y0, bas), (x1, y1, bas), (x1, y1, c + .02), (x0, y0, c + .02), "blanc", t=sombre)
@@ -133,7 +136,14 @@ def caniveau(b, u0, u1, c, o, u_max=9e9):
     for q in np.arange(u0 + 4, u1 - 1, 9.): x, y = J.pos(q, c * (o - .31)); b.rep(float(x), float(y), float(J.alt(q)) + .005, float(np.arctan2(*J.TA[int(q)][::-1]))); b.quad((-.45, -.15, 0), (.45, -.15, 0), (.45, .15, 0), (-.45, .15, 0), "blanc", t=teinte(92, 92, 94)); [b.quad((a - .022, -.13, .004), (a + .022, -.13, .004), (a + .022, .13, .004), (a - .022, .13, .004), "blanc", t=teinte(44, 46, 50)) for a in np.arange(-.38, .39, .095)]
     b.rep()
 
-ACIER = teinte(214, 216, 216)
+def dalles(b, u0, u1, c, o0=3.32, o1=3.84):
+    """la rue du village : le caniveau couvert de dalles de béton, une grille toutes les dix"""
+    q = np.arange(u0, u1, .62); g = np.random.default_rng(int(u0) + (c > 0)); x0, x1 = au_bord(q, c * o0, J.alt(q) + .012), au_bord(q, c * o1, J.alt(q) + .022); e0, e1 = au_bord(q + .59, c * o0, J.alt(q + .59) + .012), au_bord(q + .59, c * o1, J.alt(q + .59) + .022); ton = g.normal(1.12, .06, len(q))
+    for i in range(len(q)):
+        P = (x0[i], e0[i], e1[i], x1[i]) if c > 0 else (e0[i], x0[i], x1[i], e1[i])
+        if i % 10 == 5: b.quad(*P, "blanc", t=teinte(86, 88, 92)); [b.quad(*((np.array(P[0]) + (np.array(P[1]) - P[0]) * f0 + [0, 0, .004]), (np.array(P[0]) + (np.array(P[1]) - P[0]) * f1 + [0, 0, .004]), (np.array(P[3]) + (np.array(P[2]) - P[3]) * f1 + [0, 0, .004]), (np.array(P[3]) + (np.array(P[2]) - P[3]) * f0 + [0, 0, .004])), "blanc", t=teinte(40, 42, 46)) for f0, f1 in ((.1, .24), (.38, .52), (.66, .80))]
+        else: b.quad(*P, "beton", (i * .62 % 9, i * .62 % 9 + .59), (.3, .82), v3(1, .985, .94) * ton[i])
+ACIER = teinte(246, 243, 234)
 def glissiere(b, u0, u1, c, o):
     u = ruban(u0, u1, 2.); z = J.alt(u) + 0.; prof = [(.0, .40), (-.07, .455), (-.07, .505), (.0, .55), (.0, .59), (-.07, .635), (-.07, .685), (.0, .74)]; bout = np.minimum(1, np.minimum(u - u0, u1 - u) / 2.)[None]
     P = np.stack([au_bord(u, c * (o + x), z + y - .22 * (1 - bout[0])) for x, y in prof]); C = np.array([.80, 1.0, 1.05, .74, .78, 1.0, 1.06, 1.1])[:, None, None] * ACIER; b.grille(P, "blanc", u * 0, np.full(8, .5), np.broadcast_to(C, (*P.shape[:2], 3)), True, dedans=c < 0); b.grille(P[[7, 0]], "blanc", u * 0, np.full(2, .5), ACIER * .8, True, dedans=c < 0)

@@ -33,17 +33,17 @@ def piste():
 def semis():
     import japon_lieux as K, japon_semis as S
     def f(): T = S.semer(K.places()); return dict(C=S.canopee(T), **{k: v for k, v in T.items()})
-    r = J.garder("semis", f, "japon_semis.py", "japon_pays.py", "japon_lieux.py"); return dict(T={k: v for k, v in r.items() if k != "C"}, C=r["C"])
+    r = J.garder("semis", f, "japon_semis.py", "japon_pays.py", "japon_lieux.py", "japon_the.py"); return dict(T={k: v for k, v in r.items() if k != "C"}, C=r["C"])
 
 
 def lieux():
     import japon_lieux as K
     def f(): L = K.ouvrages(); a = np.empty(len(L), object); a[:] = L; return dict(o=a)
-    return J.garder("lieux", f, "japon_lieux.py", "japon_moments.py", "japon_bati.py", "japon_motifs.py", "japon_pays.py")["o"]
+    return J.garder("lieux", f, "japon_lieux.py", "japon_moments.py", "japon_bati.py", "japon_motifs.py", "japon_pays.py", "japon_the.py")["o"]
 
 
 def morceau(k, essai=False):
-    import japon_bati as B, japon_lieux as K, japon_moments as MO, japon_riz as RZ, japon_nappe as W, japon_semis as S, japon_sol as G, japon_vert as F
+    import japon_bati as B, japon_lieux as K, japon_moments as MO, japon_riz as RZ, japon_the as TH, japon_nappe as W, japon_semis as S, japon_sol as G, japon_vert as F
     a, b = ROULES[k]; s = semis(); T, C = s["T"], s["C"]; paquet = emballage.Paquet(); A = J.cKDTree(J.P[int(max(0, a - 10)):int(min(N, b + 40)):3]); im = G.Image(a, b); sol = G.Sol(K.cours()); compte = {}
     # ce qui est bâti à portée
     tout, faces = B.Bati(), []; lots = {}
@@ -52,7 +52,7 @@ def morceau(k, essai=False):
         if d > portee: continue
         proche = d < 90; m = lots.setdefault((portee, proche), B.Bati()); m.ajouter(o)
         if d < 260: faces += [p[om] for p, om in zip(o.P, o.O) if om.any()]
-    fl = F.Bouquets(); [F.massif(fl, C, *m) for m in K.massifs() if A.query([m[:2]])[0][0] < 160]; vert, compte["bouquets"] = F.arbres(T, C, a, b, lots.setdefault((160., False), B.Bati())); dire(k, "arbres")
+    fl = F.Bouquets(); [F.massif(fl, C, *m) for m in K.massifs() if A.query([m[:2]])[0][0] < 160]; F.legumes(fl, C, [p for p in TH.legumes()[0] if A.query([p[:2]])[0][0] < 60]); vert, compte["bouquets"] = F.arbres(T, C, a, b, lots.setdefault((160., False), B.Bati())); dire(k, "arbres")
     for (portee, proche), m in lots.items():
         if not m.P: continue
         n = B.emballer(paquet, m, C, portee, (lambda x, z: J.cKDTree(J.P[int(max(0, a - 10)):int(min(N, b + 60)):3]).query(np.stack([x, -z], 1))[0] < 45) if proche else None); compte["bâti"] = compte.get("bâti", 0) + n[0]; compte["fils"] = compte.get("fils", 0) + B.emballer_fils(paquet, m)

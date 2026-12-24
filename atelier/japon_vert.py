@@ -7,7 +7,8 @@ from japon_pays import liss
 CASE_DE = {"feuillu": "feuillu", "cedre": "cedre", "erable": "erable", "pin": "pin", "bambou": "bambou", "buisson": "buis"}
 def combien(d, sorte):
     """le nombre de bouquets d'un arbre, selon sa distance à la route où l'on roule"""
-    n = 84 if d < 13 else 46 if d < 24 else 28 if d < 45 else 15 if d < 80 else 8 if d < 160 else 4 if d < 420 else 0
+    n = 112 if d < 13 else 62 if d < 24 else 36 if d < 45 else 18 if d < 80 else 8 if d < 160 else 4 if d < 420 else 0
+    if sorte == 1 and 8 <= n < 60: n *= 1.45   # les cèdres font le fond du décor : plus fins
     return max(3, int(n * {0: 1., 1: 1.05, 2: 1.1, 3: .7, 4: .30, 5: .34}[sorte])) if n else 0
 
 
@@ -36,7 +37,7 @@ def arbres(T, C, u0, u1, b):
                 for te in np.unique(T["teinte"][q]): e = np.repeat(T["teinte"][q] == te, len(P)); so[e], cl[e] = A.couleurs(te, L[e], F[e], g, .06, v[e])
                 ton = np.repeat(np.clip(g.normal(1, .11, N), .74, 1.22), len(P))[:, None] * np.repeat(1 + g.normal(0, .04, (N, 3)), len(P), 0); c0, nb = D.CASES[CASE_DE[nom]]; a = {"cedre": .16, "pin": .10, "bambou": .3}.get(nom, .55); s.mettre(X, taille, taille * (.92 if nom != "pin" else 1.), g.normal(0, a, len(X)), c0 + g.integers(0, nb, len(X)), so * ton, cl * ton, g.random(len(X))); compte += len(X)
     for i in np.flatnonzero((d < 60) & (T["sorte"] != 5)):   # les troncs
-        k, H = T["sorte"][i], T["h"][i]; x, y, z = T["x"][i], T["y"][i], T["z"][i]; w = g.uniform(0, 6.28); e = H * {0: .024, 1: .017, 2: .022, 3: .026, 4: .0045}[k]; te = {1: (.60, .40, .32), 3: (.62, .44, .36), 4: (.62, .82, .36)}.get(k, (.56, .46, .40)); h1 = {4: .96, 1: .55}.get(k, .62); p = .05 * H if k != 1 else 0
+        k, H = T["sorte"][i], T["h"][i]; x, y, z = T["x"][i], T["y"][i], T["z"][i]; w = g.uniform(0, 6.28); e = H * {0: .024, 1: .017, 2: .022, 3: .026, 4: .0045}[k]; te = {1: (.78, .54, .42), 3: (.80, .58, .46), 4: (.62, .82, .36)}.get(k, (.80, .64, .54)); h1 = {4: .96, 1: .55}.get(k, .62); p = .05 * H if k != 1 else 0
         if k == 4: P = [(x + .13 * H * q ** 2.2 * np.cos(T["graine"][i] * 1.7), y + .13 * H * q ** 2.2 * np.sin(T["graine"][i] * 1.7), z + H * q) for q in (0, .3, .6, .8, h1)]; b.tube(P, [e, e, e * .8, e * .6, e * .3], 6 if d[i] < 16 else 4, "blanc", v3(*te) * 1.05, False, ombre=False)
         else: b.tube([(x, y, z - .3), (x + p * .3 * np.cos(w), y + p * .3 * np.sin(w), z + H * h1 * .45), (x + p * np.cos(w), y + p * np.sin(w), z + H * h1)], [e * 1.5, e, e * .5], 7 if d[i] < 20 else 4, "bois" if d[i] < 30 else "blanc", v3(*te), False, ombre=False)
     return s, compte
@@ -45,6 +46,11 @@ v3 = lambda *c: np.array(c, float)
 
 # ---- les massifs de fleurs : des boules serrées sur un coussin de feuilles
 FLEURS = {"bleu": ((92, 110, 206), (186, 196, 250)), "mauve": ((140, 98, 196), (224, 190, 246)), "rose": ((198, 104, 160), (252, 198, 224)), "blanc": ((168, 178, 206), (255, 252, 240)), "azalee": ((196, 72, 104), (252, 168, 178)), "jaune": ((200, 158, 40), (255, 232, 110))}
+def legumes(s, C, L):
+    """les plantes du potager : quelques feuilles chacune"""
+    g = np.random.default_rng(5)
+    for x, y, z, r, haut, te, n in L:
+        q = g.normal(size=(n, 3)); q /= np.linalg.norm(q, axis=1, keepdims=True); q[:, 2] = np.abs(q[:, 2]); P = q * [r * .6, r * .6, haut * .8] + [x, y, z + haut * .12]; v = S.voile(C, *P.T); l = np.clip((q @ J.SOLEIL) * .6 + .55, 0, 1); a, b = A.couleurs(te, l, .5 + .5 * q[:, 2], g, .06, v); t = max(r, haut * .22) * g.uniform(.85, 1.15, n); s.mettre(P, t, t * .9, g.normal(0, .5, n), D.CASES["buis"][0] + g.integers(0, 2, n), a, b, g.random(n))
 def massif(s, C, x, y, z, r, haut, couleurs, graine=0, dense=1.):
     """un buisson fleuri, de rayon r"""
     g = np.random.default_rng(graine + abs(int(x * 7 + y * 3))); so = J.SOLEIL; n = int(26 * r * r * dense + 14); q = g.normal(size=(n, 3)); q /= np.linalg.norm(q, axis=1, keepdims=True); q[:, 2] = np.abs(q[:, 2]) * 1.05 - .05; k = g.uniform(.80, 1., n)[:, None]; P = q * k * [r, r, haut] + [x, y, z]; v = S.voile(C, *P.T); l = np.clip((q @ so) * .72 + .42, 0, 1)
@@ -55,12 +61,17 @@ def massif(s, C, x, y, z, r, haut, couleurs, graine=0, dense=1.):
 
 def herbe(paquet, sol, C, u0, u1, M, im):
     """les touffes : serrées au bord de la route, plus grandes et plus rares dans les prés. Leur couleur est celle du sol où elles poussent"""
-    import japon_lieux as K_
+    import japon_lieux as K_, japon_the as TH
     g = np.random.default_rng(int(u0) + 3); X, Y, W, H, K = [], [], [], [], []
     def semer(dens, a, b, larg, haut, sortes, cote):
-        n = int((u1 - u0 + 60) * (b - a) * dens); u = g.uniform(u0 - 15, u1 + 45, n); o = cote * g.uniform(a, b, n); k = (u > 0) & (u < J.N - 2); u, o = u[k], o[k]; q = J.pos(u, o); d, uu, oo = J.place(*q.T); k = (d > a - .15) & (d > 3.18) & ((d > 3.8) | (J.bruit(*q.T, 2.6, 74, 2) > -.02)); m, h_ = J.mur(uu, cote); k &= ~((h_ > .1) & (d - m > -.80) & (d - m < .16)); q, d = q[k], d[k]; n = len(q); s = J.bruit(q[:, 0], q[:, 1], 6, 71, 2); p = np.where(s > .19, 3, np.where(s < -.21, 4, 0)); t = np.where(p > 0, np.where(g.random(n) < .55, p, 0), np.asarray(sortes)[g.integers(0, len(sortes), n)]); e = g.uniform(.75, 1.25, n) * (1 + .5 * J.bruit(q[:, 0], q[:, 1], 4, 72, 2)); X.append(q[:, 0]); Y.append(q[:, 1]); W.append(larg * e); H.append(haut * e * g.uniform(.85, 1.15, n)); K.append(t)
+        n = int((u1 - u0 + 60) * (b - a) * dens); u = g.uniform(u0 - 15, u1 + 45, n); o = cote * g.uniform(a, b, n); k = (u > 0) & (u < J.N - 2); u, o = u[k], o[k]; q = J.pos(u, o); d, uu, oo = J.place(*q.T); k = (d > a - .15) & (d > 3.18) & ((d > 3.8) | (J.bruit(*q.T, 2.6, 74, 2) > -.02)); m, h_ = J.mur(uu, cote); k &= ~((h_ > .1) & (d - m > -.80) & (d - m < .16)); q, d = q[k], d[k]; n = len(q); s = J.bruit(q[:, 0], q[:, 1], 6, 71, 2); p = np.where(s > .11, 3, np.where(s < -.13, 4, 0)); t = np.where(p > 0, np.where(g.random(n) < .55, p, 0), np.asarray(sortes)[g.integers(0, len(sortes), n)]); e = g.uniform(.75, 1.25, n) * (1 + .5 * J.bruit(q[:, 0], q[:, 1], 4, 72, 2)); X.append(q[:, 0]); Y.append(q[:, 1]); W.append(larg * e); H.append(haut * e * g.uniform(.85, 1.15, n)); K.append(t)
     for c in (1, -1): semer(7.0, 3.2, 3.9, .34, .15, [1, 1, 7, 6], c); semer(6.0, 3.8, 4.9, .50, .34, [1, 1, 7, 6], c); semer(5.6, 4.7, 8.5, .74, .60, [0, 1, 6, 0, 6, 1, 2], c); semer(2.6, 8.5, 14, 1.05, .74, [0, 6, 0, 1, 6, 2], c); semer(.55, 14, 34, 1.7, .85, [0, 6, 6, 0], c)
-    X, Y, W, H, K = (np.concatenate(v) for v in (X, Y, W, H, K)); d, u, o = J.place(X, Y); k = ~RZ.dedans(u, o) & ~(J.couvert(u) & (d < 4.7)) & K_.hors(X, Y); X, Y, W, H, K, d, u, o = (q[k] for q in (X, Y, W, H, K, d, u, o)); z = J.sol(X, Y); k = d < 11.9; z[k] = J.bande(u[k], o[k]); v = S.voile(C, X, Y, z + .2); c, vert = sol.couleur(X, Y, v, d, u, o); f = (S.lire_canopee(C, X, Y) - z) > 2; e, _ = J.eau_ici(X, Y); k = ((vert > .55) | (d < 4.3)) & (e < -1.2) & (g.random(len(X)) < np.where(f & (d > 9), .25, 1.)); X, Y, z, W, H, K, c = (q[k] for q in (X, Y, z, W, H, K, c)); c = c * g.normal(1.06, .06, len(c))[:, None]; f = (np.clip((5.2 - np.hypot(0, d[k])) / 1.4, 0, 1) * .62)[:, None]; l = c.sum(1, keepdims=True) / G.HERBE.sum(); c = c * (1 - f) + G.HERBE * np.minimum(l * 1.02, 1.05) * f   # contre le goudron, la terre ne déteint pas sur l'herbe
+    X, Y, W, H, K = (np.concatenate(v) for v in (X, Y, W, H, K)); d, u, o = J.place(X, Y); rue = (u > J.VI) & (u < J.SV - 4); k = ~RZ.dedans(u, o) & ~TH.dedans(d, u, o) & ~((np.abs(u - J.PN) < 14.5) & (d < 4.5)) & ~(rue & ((d < 3.92) | ((d < 13) & (g.random(len(d)) < .45)))) & ~(J.couvert(u) & (d < 4.7)) & K_.hors(X, Y); H = np.where(rue & (d < 16), H * .55, H); X, Y, W, H, K, d, u, o = (q[k] for q in (X, Y, W, H, K, d, u, o)); z = J.sol(X, Y); k = d < 11.9; z[k] = J.bande(u[k], o[k]); v = S.voile(C, X, Y, z + .2); c, vert = sol.couleur(X, Y, v, d, u, o); f = (S.lire_canopee(C, X, Y) - z) > 2; e, _ = J.eau_ici(X, Y); k = ((vert > .55) | (d < 4.3)) & ((e < -1.2) | ((o > 0) & (d < 4.42) & J.sur_quai(u))) & (g.random(len(X)) < np.where(f & (d > 9), .25, 1.)); X, Y, z, W, H, K, c = (q[k] for q in (X, Y, z, W, H, K, c)); c = c * g.normal(1.06, .06, len(c))[:, None]; f = (np.clip((5.2 - np.hypot(0, d[k])) / 1.4, 0, 1) * .62)[:, None]; l = c.sum(1, keepdims=True) / G.HERBE.sum(); c = c * (1 - f) + G.HERBE * np.minimum(l * 1.02, 1.05) * f   # contre le goudron, la terre ne déteint pas sur l'herbe
+    U, O = np.meshgrid(np.arange(max(1, u0 - 15), min(J.N - 2, u1 + 45), .30), np.arange(4.9, 46, .7), indexing="ij"); E = []   # des roseaux au bord de l'eau, par bouquets
+    for co in (1, -1):
+        q = J.pos(U.ravel(), co * O.ravel()); e = J.eau_ici(*q.T)[0].reshape(U.shape); i = (e > -1.1).argmax(1); m = np.flatnonzero((e.max(1) > -1.1) & ~J.sur_quai(U[:, 0])); m = np.repeat(m, 2); oo = O[m, i[m]] + g.uniform(-.2, 2.9, len(m)); P = J.pos(U[m, 0], co * oo); d_, uu, _ = J.place(*P.T); m2 = (J.bruit(*P.T, 15, 93, 2) + .5 * J.bruit(*P.T, 4, 94, 2) > .09) & (d_ > 5.2) & (np.abs(uu - 1216) > 9) & ~((uu > J.AR - 30) & (uu < J.AR + 22)); E.append(P[m2])
+    P = np.concatenate(E); n = len(P)
+    if n: v = S.voile(C, *P.T, J.sol(*P.T) + .6)[:, None]; cc = v3(158, 186, 88) * g.normal(1, .08, (n, 1)); X, Y, z, W, H, K, c = (np.concatenate(v_) for v_ in zip((X, Y, z, W, H, K, c), (*P.T, J.sol(*P.T), g.uniform(.8, 1.4, n), g.uniform(.95, 1.65, n), np.full(n, 5), cc * (v + (1 - v) * G.O_))))
     p = RZ.pousses(u0, u1, g)
     if p: u, o, zz, w, h_, t, cc = p; q = J.pos(u, o); v = S.voile(C, *q.T, zz + .2)[:, None]; X, Y, z, W, H, K, c = (np.concatenate(v_) for v_ in zip((X, Y, z, W, H, K, c), (*q.T, zz, w, h_, t, cc * (v + (1 - v) * G.O_))))
     n = len(X); r = lambda q: np.repeat(q, 4, 0); q = np.tile(np.array([[0, 0], [255, 0], [255, 255], [0, 255]]), (n, 1)); i = np.arange(n)[:, None] * 4; paquet.maille("jherbe", 2, {"position": r(np.stack([X, z - J.ALT0 - .03 - H * .10, -Y], 1)), "aC": emballage.octets(np.c_[r(c), r(K)]), "aQ": emballage.octets(np.c_[q, r(W * 100), r(H * 100)])}, np.concatenate([i + [0, 1, 2], i + [0, 2, 3]]), portee=62); return n

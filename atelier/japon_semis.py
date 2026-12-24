@@ -1,7 +1,7 @@
 """Le parcours japonais, ce qui pousse : où sont les arbres, les buissons, les fleurs et l'herbe. Tout est semé une seule fois pour tout le pays ; chaque morceau du décor y prend ce qui le concerne."""
 import numpy as np
 from scipy.ndimage import map_coordinates, maximum_filter
-import japon_pays as J
+import japon_the as TH, japon_pays as J
 from japon_pays import AR, L1, L2, LA, N, PN, PO, R, RA, SO, SV, TU, VI, VT, liss
 
 SORTES = ["feuillu", "cedre", "erable", "pin", "bambou", "buisson"]
@@ -31,17 +31,19 @@ def semer(places):
     for pas, a, b in ((6.4, 0, 60), (7.6, 60, 130), (10.5, 130, 420), (17, 420, 1250)):
         X, Y = np.meshgrid(np.arange(-3000, 2300, pas), np.arange(-2300, 1800, pas)); x, y = X.ravel() + g.uniform(-.42, .42, X.size) * pas, Y.ravel() + g.uniform(-.42, .42, X.size) * pas; d, u, o = J.place(x, y); k = (d > max(a, 4)) & (d <= b); x, y, d, u, o = (v[k] for v in (x, y, d, u, o))
         ced = ((u > 2640) & (u < SO - 100) & (d < 150) & (J.bruit(x, y, 45, 8, 2) > -.16)) | ((u > PO - 66) & (u < RA + 8) & (o < 0) & (d < 95)) | (J.bruit(x, y, 210, 12, 2) > .10); gros = 1. if b <= 130 else 1.2 if b <= 420 else 1.75; hh = np.where(ced, g.uniform(11, 17.5, len(x)), g.uniform(6.2, 10.5, len(x))) * gros; z = J.sol(x, y)
-        tun = ((u > TU + 2) & (u < SO - 2)) | (np.abs(u - R["vieux tunnel"]) < 21); lim = ouvert(u, o); k = libre(x, y, u, o, d, z, hh, places) & ((d > lim) | (tun & (d > 8.5))) & ~((u > 1428) & (u < 1662) & (d < 24)) & (J.riziere(x, y, d, u, o) < .1)
+        tun = ((u > TU + 2) & (u < SO - 2)) | (np.abs(u - R["vieux tunnel"]) < 21); lim = ouvert(u, o); k = libre(x, y, u, o, d, z, hh, places) & ((d > lim) | (tun & (d > 8.5))) & ~((u > 1428) & (u < 1662) & (d < 24)) & (J.riziere(x, y, d, u, o) < .1) & ~TH.dedans(d, u, o)
         pre = (d < lim + 9) & ~tun; hh = np.where(pre & ced, hh * g.uniform(.6, .95, len(x)), hh); noter(x[k], y[k], np.where(ced, 1, 0)[k], hh[k], np.where(ced, "cedre", np.select([(w := g.random(len(x))) < .32, w < .60], ["clair", "bleu"], "feuillu"))[k])
+    # au-dessus des tunnels : la forêt continue
+    x, y = g.uniform(-14, 14, 900), None; u = np.r_[g.uniform(TU + 9, SO - 9, 700), g.uniform(VT[0] + 7, VT[1] - 7, 200)]; o = g.uniform(-8.6, 8.6, 900); q = J.pos(u, o); x, y = q.T; z = J.sol(x, y); k = (z > J.alt(u) + 8.5) & (g.random(900) < .30); ced = g.random(900) < .6; hh = np.where(ced, g.uniform(9, 14, 900), g.uniform(6, 9, 900)); noter(x[k], y[k], np.where(ced, 1, 0)[k], hh[k], np.where(ced, "cedre", "feuillu")[k])
     # la lisière : des buissons au pied des premiers arbres, plus clairs, qui cachent les troncs
     u = np.repeat(np.arange(0, N - 1, 2.3), 2); o = np.tile([1, -1], len(u) // 2); u = u + g.uniform(-1, 1, len(u)); lim = ouvert(u, o); k = lim < 60; u, o, lim = u[k], o[k], lim[k]; a = lim - .6 + g.uniform(-1.2, 1.6, len(u)); q = J.pos(u, o * a); x, y = q.T; d = J.place(x, y)[0]; z = J.sol(x, y); hh = g.uniform(1.1, 2.7, len(u)) * np.clip((a - 3.6) / 3.4, .45, 1)
-    k = libre(x, y, u, o, d, z, hh, places) & (d > 4.7) & (g.random(len(u)) < .8) & ~((u > TU - 6) & (u < SO + 4)) & (np.abs(u - R["vieux tunnel"]) > 27) & ~((u > 1428) & (u < 1662)) & (np.abs(u - PN) > 14); noter(x[k], y[k], 5, hh[k], np.where(g.random(len(u)) < .5, "clair", "buisson")[k])
+    k = libre(x, y, u, o, d, z, hh, places) & (d > 4.7) & (g.random(len(u)) < .8) & ~((u > TU - 6) & (u < SO + 4)) & (np.abs(u - R["vieux tunnel"]) > 27) & ~((u > 1428) & (u < 1662)) & (np.abs(u - PN) > 14) & ~TH.dedans(d, u, o); noter(x[k], y[k], 5, hh[k], np.where(g.random(len(u)) < .5, "clair", "buisson")[k])
     # des arbres seuls dans les prés, des buissons sur les talus ouverts
-    x, y = g.uniform(-1000, 1500, 9000), g.uniform(-420, 900, 9000); d, u, o = J.place(x, y); z = J.sol(x, y); hh = np.where(g.random(9000) < .4, g.uniform(4.5, 8.5, 9000), g.uniform(1.2, 2.6, 9000)); lim = ouvert(u, o); k = (d < lim) & (d > 10) & (d < 330) & (lim > 40) & libre(x, y, u, o, d, z, hh, places) & (J.riziere(x, y, d, u, o) < .1) & (J.bruit(x, y, 55, 77, 2) > .04); noter(x[k], y[k], np.where(hh > 3, 0, 5)[k], hh[k], np.where(g.random(9000) < .5, "clair", "feuillu")[k])
+    x, y = g.uniform(-1000, 1500, 9000), g.uniform(-420, 900, 9000); d, u, o = J.place(x, y); z = J.sol(x, y); hh = np.where(g.random(9000) < .4, g.uniform(4.5, 8.5, 9000), g.uniform(1.2, 2.6, 9000)); lim = ouvert(u, o); k = (d < lim) & (d > 10) & (d < 330) & (lim > 40) & libre(x, y, u, o, d, z, hh, places) & (J.riziere(x, y, d, u, o) < .1) & ~TH.dedans(d, u, o) & (J.bruit(x, y, 55, 77, 2) > .04); noter(x[k], y[k], np.where(hh > 3, 0, 5)[k], hh[k], np.where(g.random(9000) < .5, "clair", "feuillu")[k])
     # les talus raides sous la route : couverts de buissons, puis d'arbres là où ils ne cachent rien
     m = 60000; u = g.uniform(1660, N - 3, m); o = np.where(g.random(m) < .5, 1, -1) * g.uniform(5.4, 62, m); x, y = J.pos(u, o).T; d, u, o = J.place(x, y); z = J.sol(x, y); pe = np.hypot(J.sol(x + 2, y) - J.sol(x - 2, y), J.sol(x, y + 2) - J.sol(x, y - 2)) / 4; q = d > 26; hh = np.where(q & (g.random(m) < .6), g.uniform(4.5, 8.5, m), g.uniform(.9, 2.3, m)); lim = ouvert(u, o); pied = np.where(o > 0, J.mur(u, 1)[0] + (J.mur(u, 1)[1] > .1) * 1.2, J.mur(u, -1)[0] + (J.mur(u, -1)[1] > .1) * 1.2)
-    k = (pe > .40) & (d > np.maximum(5.4, pied)) & (d < lim) & (g.random(m) < np.where(q, .16, .34)) & libre(x, y, u, o, d, z, np.where(d < 9, hh * .6, hh), places) & ~((u > TU - 6) & (u < SO + 4)); noter(x[k], y[k], np.where(hh > 3, 0, 5)[k], hh[k], np.where(g.random(m) < .5, "clair", "buisson")[k])
-    q = J.pos(PO - 33., 10.5); noter([q[0]], [q[1]], 0, 12.5, "feuillu", 2); q = J.pos(PO - 92., 11.); noter([q[0]], [q[1]], 0, 11, "clair", 4)   # au portail, le grand arbre de gauche
+    k = (pe > .40) & (d > np.maximum(5.4, pied)) & (d < lim) & (g.random(m) < np.where(q, .16, .34)) & libre(x, y, u, o, d, z, np.where(d < 9, hh * .6, hh), places) & ~((u > TU - 6) & (u < SO + 4)) & ~TH.dedans(d, u, o); noter(x[k], y[k], np.where(hh > 3, 0, 5)[k], hh[k], np.where(g.random(m) < .5, "clair", "buisson")[k])
+    q = J.pos(PO - 31., 14.); noter([q[0]], [q[1]], 0, 13.5, "feuillu", 2); q = J.pos(PO - 92., 11.); noter([q[0]], [q[1]], 0, 11, "clair", 4)   # au portail, le grand arbre de gauche
     # posés à la main : érables au-dessus de l'ancienne route, pins au bord du lac d'en haut
     def rang(a, b, o, pas, s, haut, teinte):
         q = a
@@ -49,8 +51,8 @@ def semer(places):
             p = J.pos(q, o + g.uniform(-.8, .8)); e, _ = J.eau_ici(p[0], p[1])
             if e < .5 and not any(np.hypot(p[0] - X, p[1] - Y) < r_ for X, Y, r_ in places): noter([p[0]], [p[1]], s, haut * g.uniform(.8, 1.08), teinte)
             q += pas * g.uniform(.7, 1.4)
-    rang(500, 560, 7.5, 15, 2, 8, "erable"); rang(645, 1180, 6.9, 19, 2, 7.6, "erable"); rang(1670, 1860, 7.6, 26, 3, 8.5, "pin"); rang(AR - 572, AR - 42, 6.4, 34, 3, 9, "pin"); rang(130, 240, -9.5, 16, 2, 5.5, "erable"); rang(2120, 2190, -8.5, 26, 2, 6.5, "erable")
-    u = np.repeat(np.arange(1434, 1656, 1.15), 11); m = len(u); o = np.tile([-4.9, -6.2, -8, -10.5, -13.5, -17, 4.8, 6., 7.6, 9.5, 12.], m // 11) + g.uniform(-.8, .8, m); q = J.pos(u + g.uniform(-1, 1, m), o); e, _ = J.eau_ici(*q.T); d = J.place(*q.T)[0]; k = (e < -.6) & (d > 4.5) & (g.random(m) < .62); noter(q[k, 0], q[k, 1], 4, g.uniform(10.5, 14.5, k.sum()), "bambou")   # le passage dans les bambous
+    rang(492, 562, -6.2, 15, 2, 8.6, "erable"); rang(640, 1190, -5.9, 13.5, 2, 9., "erable"); rang(1670, 1860, 7.6, 26, 3, 8.5, "pin"); rang(AR - 572, AR - 42, 6.4, 34, 3, 9, "pin"); rang(130, 240, -9.5, 16, 2, 5.5, "erable"); rang(2120, 2190, -8.5, 26, 2, 6.5, "erable")
+    u = np.repeat(np.arange(1434, 1656, 1.1), 14); m = len(u); o = np.tile([-4.9, -6.2, -7.8, -9.8, -12, -14.5, -17.5, -21, 4.8, 6., 7.6, 9.5, 12., 15.], m // 14) + g.uniform(-.8, .8, m); q = J.pos(u + g.uniform(-1, 1, m), o); e, _ = J.eau_ici(*q.T); d = J.place(*q.T)[0]; k = (e < -.6) & (d > 4.5) & (g.random(m) < .62); noter(q[k, 0], q[k, 1], 4, g.uniform(10.5, 14.5, k.sum()), "bambou")   # le passage dans les bambous
     x, y, haut, sorte, teinte, graine = (np.concatenate([l[i] for l in L]) for i in range(6)); d, u, o = J.place(x, y); T = dict(x=x, y=y, z=hauteur_pied(x, y, d, u, o), h=haut, sorte=sorte, teinte=teinte, graine=graine, d=d, u=u, o=o); return T
 def hauteur_pied(x, y, d, u, o): z = J.sol(x, y); k = d < 11.9; z[k] = J.bande(u[k], o[k]); return z - .15
 

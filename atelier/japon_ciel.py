@@ -42,6 +42,7 @@ def _moitie(m):
         q = (h.uniform(0, 360), h.uniform(.6, 2.2), h.uniform(4, 9), h.uniform(1.2, 3.), 26, h.uniform(.8, 1.4), 100 + i, h.uniform(.35, .7)); ici(q[0], q[2] + 3) and nuage(I, A, *q)   # la rangée du fond
     # azimut, bas, demi-largeur, hauteur, boules, grosseur
     for i, q in enumerate(((cap - 9, 5, 9, 19, 125, 2.8), (cap + 47, 5, 10, 13, 100, 2.5), (cap + 31, 3.6, 5, 3.6, 40, 1.2), (cap + 78, 4, 8, 7, 62, 1.9), (cap - 42, 4, 9, 11, 88, 2.3), (cap - 64, 3.6, 6, 4.5, 44, 1.4), (cap - 92, 4, 11, 18, 125, 2.9), (cap - 128, 4, 8, 7, 62, 1.9), (cap + 111, 4, 11, 16, 118, 2.8), (cap + 137, 3.6, 6, 4.5, 44, 1.4), (cap + 161, 4, 10, 14, 105, 2.6), (cap - 156, 4, 7, 6, 52, 1.6))): ici(q[0], q[2] + 5) and nuage(I, A, *q, 11 + i)
+    nb, et, st, _ = cv2.connectedComponentsWithStats((A > .30).astype('u1')); petit = np.isin(et, np.flatnonzero(st[:, 4] < 3200)); A = A * (1 - cv2.GaussianBlur(cv2.dilate(petit.astype('f4') * (et > 0), np.ones((15, 15))), (0, 0), 3))   # pas de petites boules détachées
     a = m * 4096; return np.clip(np.dstack([cv2.resize(I[:, a:a + 4096], (4096, 512), interpolation=cv2.INTER_AREA), cv2.resize(A[:, a:a + 4096], (4096, 512), interpolation=cv2.INTER_AREA) * 255]), 0, 255)
 def nuages():
     with ProcessPoolExecutor(2) as E: return np.concatenate(list(E.map(_moitie, (0, 1))))
@@ -57,14 +58,14 @@ def montagne():
 
 
 def forets():
-    """la canopée vue d'en haut, 1024 × 1024, 128 m de côté, répétée : des cimes éclairées, à peine colorées ; multipliée par la couleur du versant (128 = rien)"""
-    n = 1024; h = np.random.default_rng(6); Z = np.full((n, n), 0., "f4"); T = np.zeros((n, n), "f4"); m = 8.; s = J.SOLEIL
-    for i in np.argsort(h.random(1500)):
-        cx, cy, r, z = h.uniform(0, n), h.uniform(0, n), h.uniform(2.4, 4.6) * m, h.uniform(0, 3.4) * m; R = int(r) + 1; i_ = np.arange(int(cx) - R, int(cx) + R + 1); j_ = np.arange(int(cy) - R, int(cy) + R + 1); u, v = (i_ - cx)[None] / r, (j_ - cy)[:, None] / r; a = np.arctan2(v, u); e = np.hypot(u, v) * (1 + .10 * np.sin(5 * a + i) + .06 * np.sin(11 * a + 2 * i)); q = np.sqrt(np.clip(1 - e * e, 0, 1)); zz = z + r * q * 1.1; J_, I_ = np.ix_(j_ % n, i_ % n); c = Z[J_, I_]; k = (e < 1) & (zz > c)
-        l = u * s[0] + v * s[1] + q * s[2]; ton = h.uniform(.86, 1.14); Z[J_, I_] = np.where(k, zz, c); T[J_, I_] = np.where(k, (.42 + .95 * np.clip(l, -.3, 1)) * ton * (.62 + .38 * q), T[J_, I_])
+    """la canopée vue d'en haut, 1024 × 1024, 128 m de côté, répétée : des cimes en touches de feuilles, vertes et chaudes au soleil, bleutées à l'ombre ; multipliée par la couleur du versant (128 = rien)"""
+    n = 1024; h = np.random.default_rng(6); Z = np.zeros((n, n), "f4"); L = np.full((n, n), -.6, "f4"); K = np.ones((n, n), "f4"); m = 8.; s = J.SOLEIL; f = h.normal(0, 1, (n, n)).astype("f4"); fl = lambda k: (lambda q: q / q.std())(cv2.GaussianBlur(np.pad(f, 64, mode="wrap"), (0, 0), k)[64:-64, 64:-64]); f1, f2 = fl(1.5), fl(3.6)
+    for i in np.argsort(h.random(1300)):
+        cx, cy, r, z = h.uniform(0, n), h.uniform(0, n), h.uniform(2.6, 5.6) * m, h.uniform(0, 3.6) * m; R = int(r * 1.25) + 1; i_ = np.arange(int(cx) - R, int(cx) + R + 1); j_ = np.arange(int(cy) - R, int(cy) + R + 1); J_, I_ = np.ix_(j_ % n, i_ % n); u, v = (i_ - cx)[None] / r, (j_ - cy)[:, None] / r
+        e = np.hypot(u, v) * (1 + .11 * f2[J_, I_] + .05 * f1[J_, I_]); q = np.sqrt(np.clip(1 - e * e, 0, 1)); zz = z + r * q * 1.05 + 2.2 * f2[J_, I_]; c = Z[J_, I_]; k = (e < 1) & (zz > c); Z[J_, I_] = np.where(k, zz, c); L[J_, I_] = np.where(k, u * s[0] + v * s[1] + q * s[2] - .30 * (1 - q), L[J_, I_]); K[J_, I_] = np.where(k, h.uniform(.84, 1.16), K[J_, I_])
     Z = np.pad(Z, 64, mode="wrap"); o = np.ones_like(Z); g = s[:2] / np.hypot(*s[:2]); p = s[2] / np.hypot(*s[:2])
-    for d in (6, 12, 20, 30, 42): o *= 1 - .22 * liss(0, 10, np.roll(Z, (-int(round(g[1] * d)), -int(round(g[0] * d))), (0, 1)) - Z - p * d)
-    T = T * o[64:-64, 64:-64]; f = np.random.default_rng(2).normal(0, 1, (n, n)).astype("f4"); T = T * (1 + .22 * cv2.GaussianBlur(f, (0, 0), 1.5) * 2.4); T = np.where(T <= 0, .22, T); T = T / T.mean(); return np.clip(np.stack([T * 132 * (.92 + .10 * T), T * 128, T * 118 * (1.10 - .12 * T)], 2), 0, 255)
+    for d in (6, 12, 20, 30): o *= 1 - .30 * liss(0, 12, np.roll(Z, (-int(round(g[1] * d)), -int(round(g[0] * d))), (0, 1)) - Z - p * d)
+    l = L * .9 + .22 * f1 + .20 * f2; t = liss(.02, .62, l) * (.35 + .65 * o[64:-64, 64:-64]); t2 = liss(.55, 1.0, l) * o[64:-64, 64:-64]; a, b, c = np.array([.52, .64, .80]), np.array([1.10, 1.08, .92]), np.array([1.62, 1.42, .86]); T = a + (b - a) * t[..., None] + (c - b) * t2[..., None] * .8; T *= K[..., None]; return np.clip(128 * T / T[..., 1].mean(), 0, 255)
 
 
 def rides():

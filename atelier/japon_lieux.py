@@ -1,7 +1,7 @@
 """Le parcours japonais, les lieux : ce qui est posé, où, dans quel ordre. Les emplacements ont été réglés sur la maquette et sur les points de vue (PLAN-JAPON.md) ; les formes sont dans japon_bati.py."""
 from functools import lru_cache
 import numpy as np
-import japon_pays as J, japon_bati as B, japon_moments as O
+import japon_pays as J, japon_bati as B, japon_moments as O, japon_the as TH
 from japon_pays import AR, BASE, HPO, L1, L2, LA, MONTE, N, PN, PO, R, RA, SO, SV, TU, VI, VT, liss
 
 CAP = lambda u: float(np.arctan2(*J.TA[int(np.clip(u, 0, N - 1))][::-1]))
@@ -54,7 +54,7 @@ def ouvrages():
     """[(nom, Bati, portée en mètres, u0, u1)] : u0-u1, les mètres de route qu'il longe (pour ne garder que ceux d'un morceau)"""
     L = []; neuf = lambda: B.Bati()
     for m in maisons():
-        b = neuf(); B.maison(b, m["x"], m["y"], m["h"], m["cap"], m["l"], m["p"], m["niveaux"], m["couleur"], m["quatre"], m["graine"], m.get("auvent", True), m.get("facade", "facade")); u = float(J.place(m["x"], m["y"])[1][0]); L.append((m["ou"], b, 700., u, u))
+        b = neuf(); B.maison(b, m["x"], m["y"], m["h"], m["cap"], m["l"], m["p"], m["niveaux"], m["couleur"], m["quatre"], m["graine"], m.get("auvent", O.galerie(m) if m["ou"] == "village" else True), m.get("facade", "facade")); u = float(J.place(m["x"], m["y"])[1][0]); L.append((m["ou"], b, 700., u, u))
     for u0, u1, c, o, *_ in J.MURS: b = neuf(); B.murs(b, lambda q, k=(u0 + u1) / 2: abs(q - k) < .1); L.append(("mur", b, 230., u0, u1)); b = neuf(); B.caniveau(b, u0, u1, c, o); L.append(("caniveau", b, 90., u0, u1))
     for q in J.GLISSIERES:
         for a in np.arange(q[0], q[1], 60.): b = neuf(); e = min(a + 60, q[1]); B.glissiere(b, a, e, q[2], q[3]); L.append(("glissiere", b, 190., a, e))
@@ -69,4 +69,6 @@ def ouvrages():
     for k, s in ((1.3 + 18 * .62, 1), (1.3 + 18 * .62, -1), (1.3 + 38 * .62, 1), (1.3 + 38 * .62, -1)): x, y = at(k) + J.TRAVERS * s * 2.6; B.lanterne(b, x, y, HPO + .33 + (k - 1.3) * .355, cap, .9)
     L.append(("portail", b, 420., PO - 5, PO + 5)); b = neuf(); B.sanctuaire(b, *at(1.3 + n * .62 + 9.4), HPO + .30 + n * .22, cap); L.append(("sanctuaire", b, 420., PO - 5, PO + 5))
     for u, o, c in ((L1 + 2, 6.0, np.pi), (L2 + 4, -6.0, np.pi), (PO + 44, 4.7, np.pi)): b = neuf(); x, y = J.pos(u, o); B.miroir(b, x, y, float(J.bande(u, o)), CAP(u) + c); L.append(("miroir", b, 200., u, u))
-    return O.ajouter(L, maisons())
+    L += TH.rangs(B.Bati); b = neuf()   # le thé ; les tuteurs des haricots, au potager
+    for u, o in TH.legumes()[1]: x, y = J.pos(u, o); z = float(J.bande(np.array([u]), np.array([o]))[0]) if o < 11.9 else float(J.sol(np.array([x]), np.array([y]))[0]); k = J.GA[int(u)]; [b.tube([(*(np.array([x, y]) + k * s * .22), z - .1), (*(np.array([x, y]) - k * s * .05), z + 1.75)], .014, 4, t=B.v3(.80, .72, .48), bouts=False, ombre=False) for s in (1, -1)]
+    L.append(("potager", b, 60., 2287, 2338)); return O.ajouter(L, maisons())
