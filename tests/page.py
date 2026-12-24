@@ -315,7 +315,26 @@ def partage():
         p.evaluate("()=>{D.api=false;ARRIVEE.carte={L:[{}]}}"); assert p.evaluate("boutonPartager()") == ""
 
 
-PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee, partage)}
+def options():
+    """ton poids dans les Options : celui de Poké Fit d'abord, puis réglé au doigt ou au clavier, gardé au prochain lancement"""
+    moi = {"api": True, "inscrit": True, "poids": {"kg": 62.4, "jour": "2026-01-02"}}
+    lu = "() => ({kg: $('mKg').value, masse: MASSE, auto: $('mPese').classList.contains('on'), main: $('mRegle').classList.contains('on'), garde: localStorage.getItem('bulle_poids'), erreurs: __erreurs})"
+    with ouvrir("leger=1", reponses={"/api/moi": moi}, tactile=True) as (p, s):
+        p.evaluate("ouvrirOptions()"); a = p.evaluate(lu); image(p, "options")
+        p.locator("#mPlus").tap(); b = p.evaluate(lu)
+        p.fill("#mKg", "71,5"); p.keyboard.press("Enter"); c = p.evaluate(lu); image(p, "options_main")
+        p.fill("#mKg", "7"); p.keyboard.press("Enter"); d = p.evaluate(lu)
+        haut = p.evaluate("[...document.querySelectorAll('#mPoids button')].map(b => Math.round(b.getBoundingClientRect().height))")
+        p.reload(); p.wait_for_function("typeof MENU !== 'undefined' && MENU.ouvert && CHANTIER.pret", timeout=30000); p.evaluate("ouvrirOptions()"); e = p.evaluate(lu)
+        p.locator("#mPese").tap(); f = p.evaluate(lu)
+        dire("options", pokefit=a, plus=b, clavier=c, impossible=d, relance=e, retour=f, hauteurs=haut)
+        assert a["kg"] == "62,4" and a["masse"] == 72.4 and a["auto"] and not a["main"] and a["garde"] is None
+        assert b["kg"] == "63" and b["masse"] == 73 and b["main"] and not b["auto"]
+        assert c["masse"] == 81.5 and d["masse"] == 81.5 and d["kg"] == "71,5" and e["masse"] == 81.5 and e["main"]
+        assert f["masse"] == 72.4 and f["auto"] and f["garde"] is None and min(haut) >= 40 and not f["erreurs"]
+
+
+PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee, partage, options)}
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if a in PARTIES]
     if len(noms) == 1:

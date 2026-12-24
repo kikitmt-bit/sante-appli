@@ -2,7 +2,7 @@
    const {S, H, api} = require("./appareils.cjs")({...}) ; H.t : l'heure (ms), qu'on avance soi-même ; H.pente : la pente sous la roue. */
 const fs = require("node:fs"), path = require("node:path"), lire = n => fs.readFileSync(path.join(__dirname, "../code", n + ".js"), "utf8");
 const CODE = [...["montre", "bluetooth", "tacx", "jambes", "journal", "faux_velo", "cable"].map(n => "appareils/" + n), "cycliste/velo"].map(lire).join("\n");
-const NOMS = "BT MONTRE JAMBES BOITE CABLE COMMANDE_CABLE STATS_ORDRES VENT VELO MASSE brancherCable fauxCable fauxHomeTrainer relierCapteur capteursMaj jambesMaj changerVitesse appliquerChargeCable tableNiveau developpement forceRoute physiqueVelo pedalageReel pagePente pagePoids messageFEC rapportVelo ventMaj recu coeurDuVelo animerVelo".split(" ");
+const NOMS = "BT MONTRE JAMBES BOITE CABLE COMMANDE_CABLE STATS_ORDRES VENT VELO MASSE PESEE reglerPoids poidsVoulu brancherCable fauxCable fauxHomeTrainer relierCapteur capteursMaj jambesMaj changerVitesse appliquerChargeCable tableNiveau developpement forceRoute physiqueVelo pedalageReel pagePente pagePoids messageFEC rapportVelo ventMaj recu coeurDuVelo animerVelo".split(" ");
 module.exports = function (plus = {}, reglages = {}) {
   const H = {t: 0, pente: 0, flux: null, app: null, intervalles: [], ordres: []}, S = {mode: "vraie", lance: false, pause: false, fige: false, s: 0, t: 0, v: 0, vd: 0, vL: 0, tour: 1, wat: []};
   const vecteur = () => ({set() {}, x: 0, y: 0, z: 0});

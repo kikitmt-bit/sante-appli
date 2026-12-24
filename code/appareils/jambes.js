@@ -21,7 +21,20 @@ function aspirationVelo() {
   const derriere = d => d > 0 && d < 10 ? .28 * Math.min(1, d) * (1 - d / 10) : 0;   // d : à combien de mètres devant il roule
   return AMI.route && AMI.vu ? derriere(AMI.ecart) * clamp(AMI.ecart - 1, 0, 1) : 0;   // de front : rien ; dans sa roue : à l'abri
 }
-const MASSE = clamp(+lireReglage("riviere_masse", 85) || 85, 40, 160);   // toi et ton vélo (kg)
+/* (24/12, Kiki) ton poids : celui que tu as réglé dans les Options, sinon ta dernière pesée de Poké Fit (D.poids, que le serveur ne donne qu'à toi ;
+   gardée sur l'appareil pour rouler pareil sans réseau), sinon 75 kg. Ton vélo compte pour 10 kg de plus, comme sur le Tacx (pagePoids). */
+const PESEE = {cle: "bulle_poids", garde: "bulle_poids_pokefit", velo: 10, base: 75, min: 30, max: 150, main: 0, pese: null};
+const poidsLu = x => { const kg = Math.round(+x * 10) / 10; return kg >= PESEE.min && kg <= PESEE.max ? kg : 0; };
+let MASSE = 85;   // toi et ton vélo (kg)
+const poidsVoulu = () => PESEE.main || (PESEE.pese ? PESEE.pese.kg : PESEE.base);
+function reglerPoids(kg) {   // 0 : celui de Poké Fit
+  PESEE.main = poidsLu(kg); ecrireReglage(PESEE.cle, PESEE.main || null); MASSE = poidsVoulu() + PESEE.velo;
+  if (BT.fec) ecrireFEC(pagePoids(MASSE), "poids");   // un Tacx déjà relié calcule avec, lui aussi
+}
+{ const p = D.horsLigne ? lireReglage(PESEE.garde, null) : D.poids, kg = p && poidsLu(p.kg);
+  if (kg) PESEE.pese = {kg, jour: String(p.jour || "")};
+  if (!D.horsLigne && D.inscrit) ecrireReglage(PESEE.garde, PESEE.pese);
+  PESEE.main = poidsLu(lireReglage(PESEE.cle, 0)); MASSE = poidsVoulu() + PESEE.velo; }
 function forceRoute(v, pente, abri = 0) {
   const poidsNormal = MASSE * 9.81 / Math.sqrt(1 + pente * pente);
   return poidsNormal * (pente + .005) + 0.192 * (1 - abri) * v * v;

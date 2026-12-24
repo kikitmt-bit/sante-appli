@@ -10,7 +10,7 @@ Cette branche (`bulle-b-jeu`) n'a pas d'histoire commune avec `main` : elle ne p
 - `python fabriquer.py [dossier]` : fabrique la page (par défaut `dist/`) ; `code/ordre.json` = l'ordre des fichiers.
 - `python tests/page.py [bluetooth cable tacx duo faux_ami ligne fantome ambiances adversaires] [--images dossier]` : le jeu entier dans Chrome sans fenêtre, avec de faux appareils (~1 min 40).
 - `python tests/poids.py` : le poids de chaque pièce du vestiaire (~35 s) ; à lancer dès qu'on touche à une pièce du cycliste ou du vélo.
-- `node tests/cable.cjs`, `coeur_vent.cjs`, `resistance.cjs`, `tacx.cjs`, `salle.mjs` : les règles seules, sans image. `page.py` a aussi besoin de node dans le PATH (duo, faux_ami).
+- `node tests/cable.cjs`, `coeur_vent.cjs`, `resistance.cjs`, `tacx.cjs`, `masse.cjs`, `salle.mjs` : les règles seules, sans image. `page.py` a aussi besoin de node dans le PATH (duo, faux_ami).
 - `outils/essai.py` : ouvrir le jeu dans un script ; `outils/salle_locale.mjs 8791 --ami` puis `?salle=8791` : rouler à deux sur ce PC.
 - `python outils/images_menu.py [nuit …]` : les images du menu, dans chaque ambiance.
 - `python outils/velo/tour.py --libre nom=dossier [nom=dossier …] [--sec 40]` : la mesure sur l'écran du vélo (par ADB), deux cyclistes, câble et ventilateur coupés ; il referme tout. PC au repos ; 560 s au plus (`--de 1450` : partir de ce mètre).
@@ -114,6 +114,7 @@ Valables pour le petit col et pour tout circuit à venir, tiré au sort compris.
   attente (`pkm_rameur`, lue par Poké Fit). La clé finit par l'empreinte du tracé : changer la route remet les records à zéro. Une donnée nouvelle = une clé nouvelle.
 - **La résistance, les 16 rapports, la vitesse d'après les watts** (`jambes.js`) : validés par Kiki (« sensations très bien »). Rien n'y change sans
   `resistance.cjs` et `tacx.cjs` ; changer alors la date `RESISTANCE`.
+- **Ton poids** (Kiki, 24/12 ; `PESEE` et `MASSE` de `jambes.js`, réglage dans les Options) : celui réglé à la main (`bulle_poids`), sinon la dernière pesée de Poké Fit (`D.poids`, écrite par `montre.py` de `main` dans le dossier privé du joueur, donnée par `/api/moi` à lui seul), sinon 75 kg ; plus 10 kg de vélo. Jamais envoyé à l'autre joueur, jamais dans le dépôt.
 - **Le câble du vélo** : un ordre toutes les 500 ms au plus vite, jamais de pente à 0 % pile en Bluetooth (le vélo l'ignore), ventilateur 1 km/h = 1,5 %, éteint en pause.
 - **La fluidité se mesure avec DEUX cyclistes à l'écran.** L'écran du vélo : 1920 × 1080, 30 images par seconde ; ce qui coûte, ce sont les points peints, les dessins, et les triangles au-delà de 200 000 par image (petits trous : `PLAN.md`, « Le passage de 420 à 565 m »).
 - **Le fond se peint après le reste, du plus proche au plus lointain** (`fondDuCiel` de `ciel.js`, `ORDRE` d'`image.js`) : le décor occupe la profondeur de 0 à 0,99, le ciel et les montagnes de 0,99 à 1. Une matière nouvelle du ciel passe par là, sinon elle disparaît ou se repeint pour rien.
