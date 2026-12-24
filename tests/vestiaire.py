@@ -92,10 +92,11 @@ with ouvrir("leger=1&diag=1", dossier=None) as (p, s):
         ouvre(); p.evaluate("ouvrirRayon(null); dessinerVestiaire()"); p.wait_for_timeout(900)
         faux = []
         for nom, ou, r in [("le casque", "_vv.setFromMatrixPosition(VEST.e.os.head.matrixWorld).add({x:0,y:.14,z:0})", 0), ("le dos", "_vv.setFromMatrixPosition(VEST.e.os.spine_03.matrixWorld).add({x:0,y:.05,z:-.05})", 2), ("la cuisse", "_vv.setFromMatrixPosition(VEST.e.os.thigh_l.matrixWorld).add({x:0,y:-.1,z:.1})", 3),
-                           ("la roue avant", "_vv.setFromMatrixPosition(VEST.e.vo.roue_av.matrixWorld).add({x:0,y:-.1,z:.15})", 5), ("la roue arrière", "_vv.setFromMatrixPosition(VEST.e.vo.roue_ar.matrixWorld).add({x:0,y:-.1,z:-.15})", 5), ("le cadre", "_vv.set(0,.52,.12)", 4), ("la main", "_vv.setFromMatrixPosition(VEST.e.vo.cocotte_l.matrixWorld)", None)]:
+                           ("la roue avant", "_vv.setFromMatrixPosition(VEST.e.vo.roue_av.matrixWorld).add({x:0,y:-.1,z:.15})", 5), ("la roue arrière", "_vv.setFromMatrixPosition(VEST.e.vo.roue_ar.matrixWorld).add({x:0,y:-.1,z:-.15})", 5), ("le cadre", "_vv.set(0,.56,.02)", 4), ("la main", "_vv.setFromMatrixPosition(VEST.e.vo.cocotte_l.matrixWorld)", None)]:
             p.evaluate("ouvrirRayon(null); dessinerVestiaire()"); p.wait_for_timeout(700)
             x, y = p.evaluate("() => { VEST.e.groupe.updateMatrixWorld(true); const v = " + ou + ".project(VEST.cam), c = VEST.r.domElement.getBoundingClientRect(); return [c.x + (v.x * .5 + .5) * c.width, c.y + (.5 - v.y * .5) * c.height]; }"); p.mouse.click(x, y)
             a = p.evaluate("VEST.rayon"); (a == r or r is None and a in (2, 6)) or faux.append((nom, a))
+        # le cadre : au milieu, là où aucun genou ne passe devant (sinon c'est la jambe qu'on touche)
         vrai(not faux, "toucher une pièce ouvre son rayon" + (f" ; raté : {faux}" if faux else ""))
         for L, H, mini in [(1920, 1080, 60), (1366, 768, 0), (844, 390, 0), (390, 844, 0)]:
             p.set_viewport_size({"width": L, "height": H}); mal = []
