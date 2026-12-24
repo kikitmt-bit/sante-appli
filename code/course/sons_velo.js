@@ -15,7 +15,7 @@ function profilSon() {   // refait quand le cycliste a été refait (au départ,
   if (SV.equipage !== COUREUR.e || !SV.p) { SV.equipage = COUREUR.e; let f = {}; try { f = tenueBulle().velo; } catch (e) {} SV.p = sonDuVelo(f); SV.presque = false; plusTard(majKlaxon); }
   return SV.p;
 }
-/* le petit clic du changement de vitesse : tout de suite, à l'image même ; un peu plus aigu en montant */
+/* le petit clac du changement de vitesse, à peine audible : tout de suite, à l'image même ; un peu plus aigu en montant */
 function sonVitesse(e) {
   const b = BT.braquet, avant = SV.braquet; SV.braquet = b; if (!e.course || S.t < .3 || !avant || avant === b || !SON.table) return;
   sonUn(profilSon().vitesse, FORCE.vitesse, {vit: (b > avant ? 1.05 : .95) * (.97 + .06 * Math.random())});

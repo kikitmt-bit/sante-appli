@@ -5,6 +5,7 @@ Demandé par Kiki : des bruits qui suivent le vélo qu'on a, le sol, les oiseaux
 ## La règle (Kiki, 24/12, après une première écoute : « trop bruyant »)
 « Restons sobres » : un accompagnement **auquel on ne fait pas attention**, même sur un long circuit ; jamais une nuisance. Comme en voiture : on n'entend plus la route, et les bandes qui vibrent réveillent.
 - **La route ne s'entend presque pas.** L'herbe, la terre et la neige non plus. Une chaîne en bon état et un petit ruisseau ne font **aucun** bruit.
+- **Changer de vitesse** : un seul petit clac, à peine plus fort que la route (« même en vrai, ça ne fait pratiquement aucun bruit »).
 - **C'est le changement qu'on remarque** : planches, terrasse, pavés, graviers (`marque` dans `SOLS`), nettement en entrant, puis de moins en moins.
 - **Ce qui est rare dehors est rare ici** : un oiseau toutes les une à deux minutes, au loin ; les grillons quelques secondes, la nuit ou au couchant, dans les prés, une poignée de fois par heure ; un vieux vélo couine ou frotte deux secondes, puis plus rien pendant des minutes.
 - **La force se règle d'après l'oreille**, pas à volume égal : l'oreille entend mal les graves, donc des planches (pondération A). Tout est dans `FORCE` (`son.js`), `SOLS`, `CHANTEURS`, `KLAXONS`.

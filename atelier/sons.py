@@ -211,30 +211,29 @@ def chaine_vieille(h):   # une chaîne sèche : plus basse, avec un petit frotte
     t = temps(3.2); a = passe(semis(h, 3.2, 110, (900, 2400), (.0015, .004), .5, .6), 600, 3000); tour = np.clip(np.sin(PI2 * 1.25 * t), 0, 1) ** 6; return a / a.std() * (.5 + .3 * np.sin(PI2 * 2.5 * t) ** 2) + .45 * souffle(h, 3.2, bosse(1300, .35)) * tour
 
 
-def clics(h, L, d, bruit=.0):
-    """un changement de vitesse : [(s, force, modes), …]"""
-    s = poser(d, [(t, a * tinte([(f * np.exp(h.normal(0, .02)), b, q) for f, b, q in M], .09, .0003)) for t, a, M in L]); return s + bruit * coup(h.normal(size=len(s)), 1500, 4000) * np.exp(-((temps(d) - .09) / .03) ** 2)
-
-
-MANETTE = [(2500, 1, .002), (1250, .5, .003)]
-@son()
-def vitesse_fine(h):   # un vélo de route : la manette, puis la chaîne qui se pose
-    return clics(h, [(.004, .55, MANETTE), (.075, 1, [(1650, 1, .0045), (3100, .5, .0018), (820, .6, .007)]), (.103, .3, MANETTE), (.128, .16, MANETTE)], .3, .02)
+def clac(h, modes):
+    """un changement de vitesse : un seul petit « clac », rond et très court (Kiki, 24/12 : « même en vrai, ça ne fait pratiquement aucun bruit »)"""
+    return coup(tinte([(f * np.exp(h.normal(0, .02)), a, q) for f, a, q in modes], .1, .0012), None, 3200)
 
 
 @son()
-def vitesse_forte(h):   # un tout-terrain : « tchac »
-    return clics(h, [(.004, .7, [(1900, 1, .003), (900, .6, .005)]), (.062, 1, [(1150, 1, .008), (2300, .5, .003), (520, .9, .012)]), (.088, .35, [(1500, 1, .003)])], .32, .035)
+def vitesse_fine(h):   # un vélo de route
+    return clac(h, [(1500, 1, .004), (2600, .25, .0016), (780, .5, .006)])
 
 
 @son()
-def vitesse_ronde(h):   # dans le moyeu : un seul petit « toc »
-    return clics(h, [(.004, .5, [(1700, 1, .002)]), (.05, 1, [(760, 1, .009), (1480, .4, .004), (380, .6, .012)])], .25)
+def vitesse_forte(h):   # un tout-terrain : plus plein
+    return clac(h, [(1050, 1, .006), (2000, .3, .0025), (500, .7, .009)])
 
 
 @son()
-def vitesse_vieille(h):   # un vieux dérailleur : il hésite, puis « clonc »
-    return clics(h, [(.004, .5, [(1100, 1, .005)]), (.09, .28, [(1500, 1, .003)]), (.135, .34, [(1350, 1, .003)]), (.19, 1, [(590, 1, .016), (1180, .5, .007), (310, .8, .02)])], .42, .03)
+def vitesse_ronde(h):   # dans le moyeu : « toc »
+    return clac(h, [(760, 1, .008), (1480, .3, .004), (380, .6, .011)])
+
+
+@son()
+def vitesse_vieille(h):   # un vieux dérailleur : « cloc »
+    return clac(h, [(620, 1, .011), (1240, .35, .005), (320, .6, .014)])
 
 
 @son()

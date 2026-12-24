@@ -72,8 +72,8 @@ def melange():
     plat = "BT.braquet = t < 40 ? 6 : 7; const e = {v: Math.min(7, t * 1.5), pedale: true}; return e;"
     with page() as (p, s):
         p.evaluate(ECOUTER); R = {}
-        x = lire(p, "plat", 80, "velo({}); S.s = 250", "NATURE.dans = 99; " + plat); R["plat"] = dict(debut=oreille(x, 5, 10), apres=oreille(x, 65, 75), clic=round(float(np.abs(x[40 * 32000: int(40.3 * 32000)]).max()), 3), pointe=round(float(np.abs(x).max()), 2))
-        a = R["plat"]; assert a["debut"] < -48 and -64 < a["apres"] < -52 and .03 < a["clic"] < .1 and a["pointe"] < .12, a   # la route : on ne l'entend presque pas
+        x = lire(p, "plat", 80, "velo({}); S.s = 250", "NATURE.dans = 99; " + plat); R["plat"] = dict(debut=oreille(x, 5, 10), apres=oreille(x, 65, 75), clac=max(oreille(x, 39.9 + k / 40, 39.95 + k / 40) for k in range(16)), pointe=round(float(np.abs(x).max()), 2))
+        a = R["plat"]; assert a["debut"] < -48 and -64 < a["apres"] < -52 and 2 < a["clac"] - a["apres"] < 12 and a["clac"] < -45 and a["pointe"] < .06, a   # la route et le clac d'une vitesse : on ne les entend presque pas
         x = lire(p, "vieux-clou", 80, "velo({cadre: 'clou', finition: 'rouille', roues: 'bois', selle: 'cuir'}); S.s = 250", "NATURE.dans = 99; BT.braquet = 6; const roue = t % 20 > 15; return {v: 6, pedale: !roue, libre: roue};"); R["vieux clou"] = dict(fort=max(oreille(x, t, t + 2) for t in range(4, 78, 2)), souvent=float(np.median([oreille(x, t, t + 2) for t in range(4, 78, 2)])), pointe=round(float(np.abs(x).max()), 2))
         a = R["vieux clou"]; assert a["souvent"] < -47 and a["fort"] < -37 and a["pointe"] < .2, a   # une heure de vieux vélo ne casse pas la tête
         marque = p.evaluate("Object.fromEntries(Object.entries(SOLS).map(([k, v]) => [k, !!v.marque]))")
