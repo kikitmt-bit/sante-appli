@@ -436,6 +436,67 @@ def k_trompe(h):   # l'auto d'autrefois : « a-ou-ga »
     d = 1.05; p = glisse([(0, 190), (.16, 330), (.3, 470), (.56, 485), (.7, 330), (1.05, 215)], d); s = sum(np.sin(k * p + .5 * k) / k ** .75 for k in range(1, 13)); s = coup(s, 330, 1900) * (1 + .22 * np.sin(PI2 * 38 * temps(d))); return dehors(s * fenetre(d, .05, .2) * np.interp(temps(d), [0, .14, .2, .32, .6, 1.05], [.8, 1, .62, 1, 1, .7]), h, .12, .35)
 
 
+# ---- le temps qu'il fait et les bêtes du monde vivant (code/vie/sons_vie.js) : au loin, rares, jamais au premier plan ----
+@son(9)
+def pluie(h):   # la pluie sur l'herbe et la route : un froissement doux, et de petites gouttes par-dessus
+    d, L, ou = 9, [], []
+    for _ in range(int(130 * d)): f = np.exp(h.uniform(np.log(900), np.log(3600))); L.append(h.lognormal(0, .6) * grain(h, f, 3, .02, .8)); ou.append(h.uniform(0, d))
+    a = rond(d, ou, L); return passe(.55 * a / a.std() + souffle(h, d, lambda f: bosse(1900, .95)(f) + .25 * bosse(600, .7)(f)) * houle(h, d, .7, .75), None, 5200)
+
+
+@son(4)
+def mouille(h):   # le pneu sur la route mouillée : un chuintement fin
+    return souffle(h, 4, lambda f: bosse(2900, .55)(f) + .18 * bosse(1200, .6)(f)) * houle(h, 4, 3, .72)
+
+
+@son()
+def tonnerre(h):   # très loin, derrière les collines : un roulement qui s'éteint
+    d = 6.5; t = temps(d); e = sum(a * np.exp(-.5 * ((t - c) / np.where(t < c, w * .45, w)) ** 2) for c, a, w in [(.6, 1, .5), (1.5, .75, .6), (2.4, .5, .7), (3.6, .3, .9)]); s = coup(h.normal(size=len(t)), 42, 190, 3); return dehors(s * e * (1 + .3 * np.sin(PI2 * 3.1 * t + 1)), h, .4, 1.2)
+
+
+def lisse_(t, a, b):
+    u = np.clip((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u)
+
+
+def voix(p, formants, n=22, pente=1.15):
+    """une gorge : une note et ses harmoniques, à travers des formants [(Hz, largeur, force)]"""
+    f0 = np.gradient(p) * FS / PI2; s = 0
+    for k in range(1, n): f = f0 * k; s = s + np.sin(k * p + 1.7 * k) / k ** pente * sum(a * np.exp(-.5 * ((f - c) / w) ** 2) for c, w, a in formants) * (f < 7000)
+    return s
+
+
+@son()
+def vache(h):   # une vache, de l'autre côté du pré : « meuuuh »
+    d = 1.9; t = temps(d); p = glisse([(0, 118), (.35, 138), (1.0, 152), (1.5, 143), (1.9, 108)], d) + .05 * np.sin(PI2 * 5.2 * t); a, b = voix(p, [(250, 130, 1), (900, 200, .08)]), voix(p, [(430, 170, 1), (1050, 240, .35), (2300, 400, .06)]); u = lisse_(t, .18, .62) * (1 - .55 * lisse_(t, 1.35, 1.85))
+    s = a * (1 - u) * .9 + b * u + .02 * coup(h.normal(size=len(t)), 300, 1300) * u; return dehors(s * fenetre(d, .16, .42), h, .35, .9)
+
+
+@son()
+def mouton(h):   # une brebis : « bêêê »
+    d = .85; t = temps(d); p = glisse([(0, 268), (.12, 300), (.6, 290), (.85, 250)], d) + .30 * np.sin(PI2 * 8.2 * t); s = voix(p, [(650, 200, 1), (1450, 260, .55), (2500, 420, .16)]) * (1 - .42 * (.5 + .5 * np.sin(PI2 * 8.2 * t + .8))); return dehors(s * fenetre(d, .05, .24), h, .35, .8)
+
+
+@son()
+def grues(h):   # un vol de grues, très haut : des appels roulés qui se répondent
+    L = []
+    for t0, f, a in [(.05, 640, .9), (.55, 590, .6), (.86, 700, .5), (1.35, 640, 1), (1.72, 565, .55), (2.25, 690, .7), (2.9, 610, .45)]:
+        d = h.uniform(.34, .5); t = temps(d); p = glisse([(0, f * .86), (.08, f), (d * .7, f * 1.05), (d, f * .9)], d); L.append((t0, a * voix(p, [(1000, 380, 1), (1900, 420, .4), (700, 200, .7)], 9) * (.45 + .55 * (np.sin(PI2 * h.uniform(27, 33) * t) > -.2)) * fenetre(d, .04, .14)))
+    return dehors(coup(poser(3.6, L), 380, 2600), h, .55, 1.3)
+
+
+@son()
+def marmotte(h):   # le sifflet de la marmotte, adouci par la distance
+    d = .2; p = glisse([(0, 2050), (.05, 2350), (.2, 2130)], d); s = (np.sin(p) + .12 * np.sin(2 * p)) * fenetre(d, .014, .10); return dehors(poser(1.1, [(.005, s), (.62, .7 * s)]), h, .5, 1.)
+
+
+@son(6)
+def train(h):   # l'autorail sur son viaduc : un ronron grave, et les joints des rails, tac-tam… tac-tam
+    d = 6; g = [(95, 1, .10), (170, .6, .07), (410, .25, .03), (900, .08, .012)]; ou, L = [], []
+    for k in range(6):
+        for u, a in ((0, .8), (.13, 1), (.46, .55), (.59, .7)): ou.append(k + u + h.normal(0, .004)); L.append(a * tinte([(f * h.uniform(.97, 1.03), q, r) for f, q, r in g], .5, .004))
+    a = rond(d, ou, L); m = rond(d, [0], [np.sin(PI2 * 74 * temps(d)) + .5 * np.sin(PI2 * 111 * temps(d) + 1) + .22 * np.sin(PI2 * 222 * temps(d))]); return passe(.9 * a / a.std() + .7 * m / m.std() * houle(h, d, 2, .8) + .5 * souffle(h, d, lambda f: bosse(420, .9)(f)), None, 1600)
+
+
 # ---- la mise en paquet ----
 def faire(nom):
     f, d = SONS[nom]; h = np.random.default_rng(sum(ord(c) * 31 ** i for i, c in enumerate(nom)) % 2 ** 32); s = f(h); s = s - s.mean()

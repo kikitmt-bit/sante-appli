@@ -145,7 +145,7 @@ const SCENES = {
 /* ---- la mise en scène ---- */
 class Scene {
   constructor(nom, lieu) { this.nom = nom; this.F = SCENES[nom]; this.lieu = lieu; this.betes = []; this.pret = false; this.t = 0; }
-  bete(nom, o) { const E = VIE.troupes.get(nom).E, b = new Bete(E, o); b.troupe = nom; b.phase0 = Math.random() * 6.283; b.rythme = entre2(.93, 1.07); b.dMoi = 99; b.devant = 99; b.taille *= this.F.grand || 1; baigner(o.ombre === undefined ? this.lieu.o : o.ombre, b.bain); if (AMBIANCE.cle === "nuit") { b.bain.x *= .34; b.bain.y *= .40; b.bain.z *= .60; }; if (!o.fixe) auSol(b); this.betes.push(b); return b; }
+  bete(nom, o) { const E = VIE.troupes.get(nom).E, b = new Bete(E, o); b.troupe = nom; b.phase0 = Math.random() * 6.283; b.rythme = entre2(.93, 1.07); b.dMoi = 99; b.devant = 99; b.taille *= this.F.grand || 1; baigner(o.ombre === undefined ? this.lieu.o : o.ombre, b.bain); if (AMBIANCE.cle === "nuit") { b.bain.x *= .25; b.bain.y *= .33; b.bain.z *= .52; }; if (!o.fixe) auSol(b); this.betes.push(b); return b; }
 }
 async function troupe(nom, n) {   // l'espèce est lue, et part à la carte graphique petit bout par petit bout, avant qu'on en ait besoin
   if (VIE.troupes.has(nom)) { const t = VIE.troupes.get(nom); t.vu = VIE.t; return t; }
