@@ -64,7 +64,7 @@ def bande(nom):
             for r in RAYONS:
                 P(**r)
         elif sorte == "fantome":
-            for t in st.page.evaluate("['simple', ...Object.keys(FANTOMES.TENUES)].map(k => tenueFantome(copieDe(equipementPuys(false)), {tenue: k, velo: 'sien'}))"):
+            for t in st.page.evaluate("['simple', ...Object.keys(FANTOMES.TENUES)].map(k => tenueFantome(copieDe(equipementPuys(false)), {tenue: k}))"):
                 P(vue=vue, corps=t["corps"], velo=t["velo"])
         else:
             objet = {"corps": "Figurine", "velo": "VeloPop"}[sorte]

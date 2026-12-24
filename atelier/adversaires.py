@@ -2,7 +2,7 @@
 
 Un adversaire est un vrai cycliste du jeu, photographié en volume dans une page sans fenêtre (adversaires.js) : son corps et son vélo n'y font plus qu'une forme, et ses
 gestes sont enregistrés une fois pour toutes. Les habitués de la route (GENS) ont chacun leur fichier, coureur/gens-….gz, lu seulement quand le tirage les choisit :
-python atelier/adversaires.py gens [odette …]. Le jeu n'a plus qu'à les relire (code/cycliste/adversaire.js). Les couleurs ne sont pas dans la forme : chaque point sait seulement
+python atelier/adversaires.py gens [nino …]. Le jeu n'a plus qu'à les relire (code/cycliste/adversaire.js). Les couleurs ne sont pas dans la forme : chaque point sait seulement
 de quelle pièce il est, donc un même modèle change de maillot, de peau et de vélo sans rien refabriquer.
     MODELES    les silhouettes : une tenue, un vélo, une façon de se tenir, quatre dessins de maillot
     POSTURES   les vélos sur lesquels les gestes sont enregistrés"""
@@ -30,8 +30,6 @@ MODELES = {   # posture, corps, vélo, dessins du maillot (quatre au plus)
 C = lambda a, b, j="#1C1C22", s="#1C1C22", g="#1C1C22", p="#F2C230": dict(cadre=a, cadre2=b, jante=j, selle=s, guidoline=g, pneu=p)
 CREME, NOIR, CUIR, ACIER = "#F5E9CA", "#1C1C22", "#8A5230", "#C9CED6"
 GENS = {
-    "odette": (dict(yeux="rieurs", bouche="sourire", profilBD="fin", peau="#F6D2B4", coiffure="chignon", cheveux="#DADCE2", tete="bandeau", tete_couleur="#B8322E", lunettes="rondes", haut="maillot", motif="bandes", couleurs=["#B8322E",CREME,"#24354B"], bas="cuissard", bas_couleurs=["#24354B",CREME], chaussettes="basses", chaussettes_couleur=CREME, chaussures="velo", chaussures_couleur=CREME, gants="mitaines", gants_couleur=CREME, extras=["boyau"]),
-      dict(cadre="ancien", avant="ancienne", selle="cuir", guidon="cintre", position="sport", roues="rayons", pneus="creme", couleurs=C("#2C6E74",CREME,ACIER,CUIR,CREME), extras=["bidon"])),
     "gilbert": (dict(bouche="effort", profilBD="solide", barbe="courte", tete="aero", tete_couleur="#D7F23A", lunettes="ski", haut="long", motif="eclair", couleurs=["#D7F23A","#E9579B",NOIR], bas="cuissard", bas_couleurs=[NOIR,"#E9579B"], chaussettes="hautes", chaussettes_couleur="#E9579B", chaussures="velo", chaussures_couleur="#D7F23A", gants="longs", gants_couleur="#E9579B", extras=["dossard"]),
       dict(cadre="aero", finition="cameleon", roues="pleine", pneus="couleur", guidon="chrono", position="course", couleurs=C("#E9579B","#D7F23A","#1C1C22","#D7F23A","#D7F23A","#D7F23A"), extras=["bidon","fanion"])),
     "marcel": (dict(yeux="mi", bouche="malin", profilBD="solide", barbe="moustache", cheveux="#6A4228", tete="casquette", tete_couleur="#24406E", lunettes="aucune", haut="chemise", motif="uni", couleurs=["#8FB4DC","#F2C230","#F2C230"], bas="pantalon", bas_couleurs=["#24406E","#F2C230"], chaussures="souliers", chaussures_couleur="#3A2A1E", gants="aucun", extras=[]),

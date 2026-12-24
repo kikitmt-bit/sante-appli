@@ -6,9 +6,8 @@
      vient    "devant" : tu le rattrapes ; "derriere" : il te rattrape            cote   vrai : seulement dans une montée
      force    sa part de ta puissance ; ensuite [secondes après t'avoir passé, nouvelle force] : il a présumé de ses jambes (décidé d'avance)
      debout   sa part du temps en danseuse dans les côtes ; taille ; quitte : il s'efface, hors de vue, dès que ça descend
-   ?rencontre=odette (ou trottinette, mobilette) le fait venir tout de suite ; ?rencontre=0 : personne. */
+   ?rencontre=nino (ou trottinette, mobilette) le fait venir tout de suite ; ?rencontre=0 : personne. */
 const GENS = {
-  odette: {nom: "Odette", quand: {jour: 1, soir: 1, brume: 1, neige: .3}, vient: "derriere", cote: true, force: [1.35, 1.55], monte: .12, cadence: [84, 92], descente: 11, salue: 1, debout: .7},
   gilbert: {nom: "Gilbert", quand: {jour: 1, soir: 1, brume: .4}, vient: "derriere", cote: true, force: [1.9, 2.2], ensuite: [[18, 34], .5], monte: 0, cadence: [96, 104], descente: 14, salue: .2, debout: 0},
   marcel: {nom: "Marcel", quand: {jour: .8, brume: 2, neige: 1, soir: .3}, vient: "devant", force: [.58, .7], monte: .04, cadence: [58, 66], descente: 8, salue: 1, debout: 0},
   sami: {nom: "Sami", quand: {soir: 2, nuit: 3, jour: .4, neige: .8}, vient: "derriere", force: [1.45, 1.75], monte: .05, cadence: [92, 100], descente: 15, salue: 0, debout: .35},

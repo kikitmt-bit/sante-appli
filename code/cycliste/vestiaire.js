@@ -76,10 +76,9 @@ function panneauTenues() {
 }
 const FANTOMES_V = () => [["simple", "Tout en blanc"], ...Object.entries(FANTOMES.TENUES).map(([k, t]) => [k, t.nom])];
 function panneauFantome() {
-  const L = FANTOMES_V(), son = (FANTOMES.TENUES[VEST.G.tenue] || {}).son;
+  const L = FANTOMES_V();
   return `<h2>Ton fantôme</h2><p>Il refait ton meilleur tour à côté de toi. C'est ton double : ton corps, ton visage. Sa tenue est à lui.</p>
-    <div class="v-grille">${L.map(([k, nom], i) => `<button class="v-piece" data-fantome="${k}" aria-pressed="${VEST.G.tenue === k}">${vignetteV("fantome", i, L.length)}<span>${escM(nom)}</span></button>`).join("")}</div>
-    ${son ? `<div class="v-onglets"><button data-sonvelo="mien" aria-pressed="${VEST.G.velo !== "sien"}">Sur mon vélo</button><button data-sonvelo="sien" aria-pressed="${VEST.G.velo === "sien"}">Sur son vélo</button></div>` : ""}`;
+    <div class="v-grille">${L.map(([k, nom], i) => `<button class="v-piece" data-fantome="${k}" aria-pressed="${VEST.G.tenue === k}">${vignetteV("fantome", i, L.length)}<span>${escM(nom)}</span></button>`).join("")}</div>`;
 }
 
 /* ---- les choix ---- */
@@ -99,7 +98,7 @@ function toucherVestiaire(ev) {
     if (d.v) { if (piecesDe(f).plusieurs) { const lieux = piecesDe(f).lieux, L = F[f.k] || []; F[f.k] = L.includes(d.v) ? L.filter(x => x !== d.v) : [...L.filter(x => lieux[x] !== lieux[d.v]), d.v]; } else F[f.k] = d.v; }   // un seul petit plus par endroit : il prend la place de l'autre
     else if (d.c) { const [c, i] = teintesDe(f)[Math.min(VEST.teinte, teintesDe(f).length - 1)]; if (i === null) F[c] = d.c; else F[c][i] = d.c; }
     else if (d.mettre) { const t = tenueBulle(tenuesGardees()[+d.mettre], false, true); VEST.fc = t.corps; VEST.fv = t.velo; }
-    else if (d.fantome) VEST.G.tenue = d.fantome; else if (d.sonvelo) VEST.G.velo = d.sonvelo;
+    else if (d.fantome) VEST.G.tenue = d.fantome;
     else if (k === "v-hasard") tirerTenue(VEST.fc, VEST.fv, f && RAYONS[VEST.rayon]);
     if (etatVestiaire() !== avant) { VEST.passe.push(avant); if (VEST.passe.length > 40) VEST.passe.shift(); essayer(); }
   }

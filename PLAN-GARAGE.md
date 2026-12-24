@@ -2,7 +2,7 @@
 
 Branche de travail du compte en ligne. Rien ici n'est en ligne ; c'est le compte du PC qui assemble. La consigne est dans le cerveau de Kiki (`CHANTIER-GARAGE.md`).
 
-**Au 24/12 : tout est fait** (vélo, habits, vestiaire, têtes, mains et gestes, fantôme, personnages, engins), et ses quinze « je jette » sont appliqués. Il reste à Kiki à choisir son fantôme et ses personnages, et au compte du PC à
+**Au 24/12 : tout est fait** (vélo, habits, vestiaire, têtes, mains et gestes, fantôme, personnages, engins), et ses quinze « je jette » sont appliqués. Il a gardé deux fantômes et sept personnages. Il reste au compte du PC à
 mesurer sur le vélo (« Pas vérifié », en bas). Au 24/12, la branche s'assemble avec `bulle-b-jeu` sans conflit.
 
 ## Le socle du vélo (étape 2, fait)
@@ -70,14 +70,14 @@ Son croquis 1, « l'établi » (les rayons à gauche, les images à droite), ave
 - **Ajouter une pièce** : sa ligne dans le catalogue (elle apparaît seule au vestiaire), `python outils/vignettes.py <famille>`, `python fabriquer.py`, puis `tests/vestiaire.py`, `tests/poids.py`, et `tests/habits.py` ou `tests/melanges.py`.
 - Une couleur qui ne changerait rien n'est pas proposée ; l'essai pose chaque couleur sur chaque pièce.
 
-## Le fantôme (étape 6, faite ; Kiki n'a pas encore choisi)
-- **`coureur/fantomes.js`** : trois garde-robes de fantôme (`liseres`, `autrefois`, `drap`), toutes blanches, avec un liseré bleu pâle qui luit la nuit (`luit`, `matieres.js`). Même physique, même route, jamais transparent. Tant que Kiki n'a pas choisi, le fantôme reste celui de toujours.
-- La garde-robe est gardée dans `bulle_fantome_v1` (`GARDEROBE`, `fantome.js`) ; `?fantome=liseres|autrefois|drap` pour essayer.
+## Le fantôme (étape 6, faite ; votes de Kiki appliqués)
+- **`coureur/fantomes.js`** : ses deux garde-robes, la combinaison (`liseres`, celle de départ) et le drap (`drap`), toutes blanches, avec un liseré bleu pâle qui luit la nuit (`luit`, `matieres.js`). « Tout en blanc » (`simple`) reste au choix. Son vélo est le tien, repeint. Même physique, même route, jamais transparent.
+- La garde-robe est gardée dans `bulle_fantome_v1` (`GARDEROBE`, `fantome.js`) ; `?fantome=liseres|drap|simple` pour essayer.
 - Quatre pièces de plus au vestiaire, nées des personnages : caisse de livreur, cape, boyau de rechange, chignon ; puis l'étui à guitare. `drap()` (`figurine.js`) fait une nappe à deux faces ; une cape ondule, et son trait d'encre avec elle.
 
-## Les rencontres (étapes 7 et 8, faites ; Kiki n'a pas encore choisi ses 4 ou 5)
-- **`code/course/gens.js`** : qui, quand, à quelle allure. Environ une sortie sur trois, un des huit habitués ; une sur dix, un engin (la trottinette le jour, la mobilette la nuit) ; jamais les deux, jamais le même deux fois de suite (`bulle_rencontres_v1`).
-  Pour en retirer un : effacer sa ligne dans `GENS`. Pour le voir : `?rencontre=odette` (gilbert, marcel, sami, lucie, titi, augustin, nino, trottinette, mobilette) ; `?rencontre=0` : personne.
+## Les rencontres (étapes 7 et 8, faites ; Kiki a tout gardé sauf Odette)
+- **`code/course/gens.js`** : qui, quand, à quelle allure. Environ une sortie sur trois, un des sept habitués ; une sur dix, un engin (la trottinette le jour, la mobilette la nuit) ; jamais les deux, jamais le même deux fois de suite (`bulle_rencontres_v1`).
+  Pour en retirer un : effacer sa ligne dans `GENS`. Pour le voir : `?rencontre=nino` (gilbert, marcel, sami, lucie, titi, augustin, trottinette, mobilette) ; `?rencontre=0` : personne.
 - **Un habitué est un adversaire comme un autre** : même physique, sa place compte. Sa force est tirée au départ et fixée quand il arrive ; Gilbert et Nino craquent un temps décidé d'avance après t'avoir passé. Aucun élastique.
 - **Un engin est hors course** (`hors`) : ni place, ni tableau. Il se double comme les autres.
 - **Leur fichier (240 à 400 Ko) n'est lu que s'ils sont tirés** : `coureur/gens-….gz`, faits par `python atelier/adversaires.py gens [nom …]`. Les fiches sont dans `atelier/adversaires.py` (`GENS`, `ENGINS`), les engins et leurs gestes dans `atelier/adversaires.js` (`ENGINS`, `GESTES_ENGIN`) : le cycliste du jeu

@@ -1,13 +1,12 @@
 /* ============ la garde-robe du fantôme ============
    Le fantôme, c'est toi : ton corps, ton visage, tes cheveux. Seuls ses habits et la peinture de son vélo sont à lui, et ne se voient nulle part ailleurs (reserve).
    Ce qui dit « fantôme » d'un coup d'oeil, dans toutes ses tenues : tout en blanc, un liseré pâle, et la nuit ce liseré luit (LISERE : matieres.js reconnaît cette couleur-là, à la valeur près).
-     TENUES_FANTOME   nom, corps et velo : ce qui change par rapport à toi ; son : les pièces de son vélo à lui (sinon c'est le tien, repeint)
+     TENUES_FANTOME   nom, corps et velo : ce qui change par rapport à toi (son vélo est le tien, repeint)
    Une tenue de plus = une ligne de TENUES_FANTOME, et au besoin une pièce ci-dessous (même vocabulaire que habits.js et chapeaux.js). */
 const FANTOMES = (function () {
   "use strict";
   const PI = Math.PI, BLANC = "#FCFCFA", LISERE = "#A9E4F0", NOIR = "#1C1C22";
   const lis = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const milieu = u => Math.abs(Math.atan2(Math.sin(u), Math.cos(u))), dent = x => { const t = ((x % 1) + 1) % 1; return 1 - Math.abs(2 * t - 1); };   // comme dans habits.js
   const paires = f => { for (const s of [1, -1]) f(s); };
   /* le petit fantôme brodé : un corps rond, trois festons, deux yeux */
   const broderie = (o, F, k) => { const H = [], n = 9; for (let i = 0; i <= n; i++) { const a = PI * i / n; H.push([-k * .62 * Math.cos(a), k * (.32 + .62 * Math.sin(a))]); }
@@ -24,12 +23,6 @@ const FANTOMES = (function () {
   });
   Object.assign(HABITS.HAUTS, {
     combinaison: { ...HABITS.HAUTS.long, nom: "Combinaison", reserve: true, poches: false },
-    /* le maillot de laine d'autrefois : col rabattu, trois boutons, deux poches devant */
-    ancien: { nom: "Laine blanche", reserve: true, fin: .72, ep: () => .004, ample: .003, poignet: "cotes", ourlet: .045, faire(o) {
-      const bas = u => { const a = milieu(u); return a > .95 ? 1.482 : 1.482 - .034 * lis(.95, .5, a) + .05 * lis(.46, .12, a); };
-      for (const s of [1, -1]) o.nappe({ u0: s > 0 ? .10 : -PI, u1: s > 0 ? PI : -.10, nu: 12, haut: 1.524, bas, nv: 2, eps: (u, y) => .010 - .003 * lis(1.49, 1.524, y), col: o.c2, lisse: true }, "col");
-      for (let k = 0; k < 3; k++) o.bouton(o.TS(0, 1.445 - k * .036, .003), .006, o.c2);
-      paires(s => { const a = s > 0 ? .28 : -1.0, b = s > 0 ? 1.0 : -.28; o.bande(a, b, 4, () => 1.394, u => 1.366 - .012 * dent((u - a) / (b - a)), .004, o.sombre(o.c1, .78), "rabat"); o.bouton(o.TS(s * .64, 1.366, .005), .006, o.c2); }); } },
     /* sous le drap : des manches larges, rien d'autre */
     drap: { nom: "Drap", reserve: true, fin: 1, ep: () => .010, ample: .018, poignet: "libre", faire() {} },
   });
@@ -62,8 +55,6 @@ const FANTOMES = (function () {
   const base = { couleurs: [BLANC, LISERE, LISERE], bas_couleurs: [BLANC, LISERE], tete_couleur: BLANC, chaussettes_couleur: BLANC, chaussures_couleur: BLANC, gants_couleur: BLANC, extras: [] };
   const TENUES = {
     liseres: { nom: "La combinaison", corps: { ...base, haut: "combinaison", motif: "liseres", bas: "collant", tete: "aero", lunettes: "aucune", gants: "longs", chaussures: "velo", chaussettes: "basses" }, velo: { ...PEINT, pneus: "bande" } },
-    autrefois: { nom: "Le coureur d'autrefois", corps: { ...base, haut: "ancien", motif: "uni", bas: "golf", tete: "boudins", lunettes: "autrefois", gants: "aucun", chaussures: "souliers", chaussettes: "hautes", extras: ["boyau"] }, velo: { ...PEINT, pneus: "flancs" },
-      son: { cadre: "ancien", avant: "ancienne", selle: "cuir", guidon: "cintre", roues: "rayons", extras: ["lampes"] } },
     drap: { nom: "Le drap", corps: { ...base, haut: "drap", motif: "uni", bas: "cuissard", tete: "drap", lunettes: "aucune", gants: "mitaines", chaussures: "velo", chaussettes: "hautes", extras: ["drap"] }, velo: { ...PEINT, pneus: "flancs" } },
   };
   return { BLANC, LISERE, TENUES };
