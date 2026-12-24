@@ -1,12 +1,13 @@
 # Le parcours japonais (chantier 15) : le plan
 
-**État (24/12, 17 h 50) : étape 1 montrée à Kiki, on attend son accord. Rien n'est construit.**
+**État (24/12, 17 h 55) : étape 1 ACCEPTÉE par Kiki (« carte blanche, le plan a l'air très bien pensé »), sauf la lumière qui changeait dans le tunnel. Étape 2 en cours.**
 Page montrée (privée) : https://claude.ai/artifact/U4jjNfjQXcK2mqPDaCqkGM : carte en relief, profil, 16 moments en croquis, trois questions.
 Style à atteindre : `essai-japon/image-essai.jpg` du cerveau (validée par Kiki). Les croquis de la page ne jugent que la route et les points de vue.
 
 ## Ce que Kiki veut
 - Un monde riche et détaillé, chaque plan soigné, une balade exceptionnelle de A à Z. Ne pas se presser.
 - Assez court (15 à 20 min), un peu de dénivelé, une récompense en haut. **On roule à gauche.**
+- Ses priorités (24/12, soir) : « des décors magnifiques, des détails partout, une diversité, des beaux lieux, des belles architectures, des belles routes ».
 - Pas de personne ni d'animal ajoutés sans demander (les animaux = chantier 16, l'autre compte).
 - Dépôt public : jamais d'image de la vidéo, de coordonnée GPS ni de donnée ici.
 
@@ -36,7 +37,7 @@ La rive du premier lac, le vieux tunnel et le relief viennent de la vraie route 
 | 5203 | 16. L'arrivée au ponton, montagne en face, bandeau à damier | 35:20 | barques |
 
 ## Le fil conducteur
-La grande montagne se fait attendre : dans les nuages au départ, son sommet au portail, entière à la sortie du tunnel. La lumière change dans le tunnel (après-midi bleu, puis dorée) : **à confirmer par Kiki, puis à montrer sur une image finie**.
+La grande montagne se fait attendre : dans les nuages au départ, son sommet au portail, entière à la sortie du tunnel. **Une seule lumière du départ à l'arrivée**, celle de l'image validée (Kiki, 24/12 : un ciel qui passe du bleu au doré en un tunnel de vingt secondes, « un peu abrupt »). Plus tard peut-être, une lumière qui avance très lentement sur toute la sortie : à lui proposer sur image, jamais d'office.
 
 ## Les points de vue déjà réglés (à garder en construisant)
 - Le portail : la route y va vers le sud-ouest, l'œil est à ~896 m ; la branche du belvédère doit rester à 861-869 m et le sol entre les deux sous une ligne de −15 %, sinon le village et le lac disparaissent (premier tracé : le lac était derrière l'épaule).
@@ -47,7 +48,7 @@ La grande montagne se fait attendre : dans les nuages au départ, son sommet au 
 `C:/Users/kikit/Documents/bulle-b-japon/` : `parcours.py` (tracé et profil), `terrain.py` (le sol, les deux lacs), `maquette.py` (objets, arbres), `web/maquette.js` (three.js), `rendu.py` + `vues.json` (les vues), `gouache.py` (l'air de croquis), `visi.py <mètre>` (la carte de ce qu'on voit), `donnees.py` et `page/` (la page). Copie des scripts dans le cerveau, `projets/bulle-b/japon/`.
 
 ## Les étapes
-1. Tracé, profil, moments : **montré, attend l'accord**.
+1. Tracé, profil, moments : **accepté le 24/12**.
 2. Dans le vrai moteur, 400 m autour du portail (3230 à 3690) au plus près de l'image validée, en roulant à gauche ; capture à côté de l'image. Montrer à Kiki.
 3. Le mesurer sur le vélo (« vélo libre ? » d'abord), avec deux cyclistes : 30 images/s, ~200 000 triangles au plus.
 4. Le reste, morceau par morceau, dans l'ordre où il se voit le plus : village et rizières, sortie du tunnel et lac d'en haut, ancienne route et vieux tunnel, bambous, gare et train, rampe et tunnel, arrivée. Chaque morceau regardé tous les 10 m avant de passer au suivant.
