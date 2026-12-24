@@ -120,6 +120,28 @@ def faux_ami():
         salle.kill()
 
 
+def loin():
+    """à deux, loin l'un de l'autre : « devant » et « derrière » tiennent compte des tours (Kiki, 24/12 : un ami à plus d'un demi-tour devant s'affichait « derrière ») ; et quand je reviens dans la course après une coupure"""
+    with ouvrir("leger=1&faux_trainer=200") as (p, s):
+        r = p.evaluate("""async () => { const dors = ms => new Promise(f => setTimeout(f, ms)), vus = [], envoyes = [];
+          AMI.L = {etat: "là", autre: {nom: "Tom", roule: true}, joueurs: [], fiche: {}, dire() {}, etatDe(m) { envoyes.push(m); return true; }, sortir() {}}; prendreRoute(); let seq = 0, d = 0, ancien = false;
+          const moi = () => (S.tour + (AMI.tours || 0)) * LONG + S.s, emettre = () => { const t = moi() + d, m = DUO.coder({s: (t % LONG + LONG) % LONG, tour: Math.floor(t / LONG), v: S.vd, lat: 0}, ++seq, performance.now()); AMI.T.recevoir(ancien ? m.slice(0, 11) : m, performance.now()); }, h = setInterval(emettre, 100);
+          const voir = async x => { d = x; await dors(900); vus.push([x, texteEcartAmi(), Math.round(AMI.ecart)]); };
+          S.s = 900; S.tour = 3; await dors(1500); for (const x of [0, 300, -300, 1090, 1200, 1500, 2197, 5000, -1200, -2197, -5000]) await voir(x);
+          S.s = LONG - 3; S.tour = 3; await voir(1500);   // je passe la ligne pendant ce temps
+          ancien = true; S.s = 900; await voir(300); ancien = false;   // son jeu n'a pas encore la nouvelle version : comme avant
+          clearInterval(h); const dernier = envoyes[envoyes.length - 1];
+          // la page a été rechargée : je repars de zéro, lui en est à son 5e tour
+          S.tour = 0; S.lance = false; S.v = 0; rejoindreAmi(); const lui = 5 * LONG + 700; seq = 0; const h2 = setInterval(() => AMI.T.recevoir(DUO.coder({s: lui % LONG, tour: 5, v: 0, lat: 0}, ++seq, performance.now()), performance.now()), 100); await dors(1500); clearInterval(h2);
+          return {vus, dernier, retour: [texteEcartAmi(), AMI.tours, Math.round(S.s)], erreurs: __erreurs}; }""")
+        dire("loin", **r)
+        for x, texte, ecart in r["vus"]:
+            m = re.match(r"([\d,]+) (k?m) (devant|derrière)$", texte); vu = 0 if texte == "à côté de toi" else float(m[1].replace(",", ".")) * (1000 if m[2] == "km" else 1) * (1 if m[3] == "devant" else -1)
+            assert abs(vu - x) < max(12, abs(x) * .04), (x, texte)
+        assert len(r["dernier"]) == 12 and re.fullmatch(r"\[[-\d,]{10,160}\]", json.dumps(r["dernier"], separators=(",", ":"))), r["dernier"]   # la salle ne laisse passer que ça
+        assert r["retour"][1] == 5 and re.search(r"côté|^\d\d? m ", r["retour"][0]) and not r["erreurs"], r["retour"]
+
+
 def ligne():
     """le passage de la ligne : le vélo garde son cap (il faisait un tour sur lui-même, drapeau de Kiki du 22/12), et la route ne saute nulle part sur le tour"""
     with ouvrir("leger=1") as (p, s):
@@ -315,7 +337,7 @@ def partage():
         p.evaluate("()=>{D.api=false;ARRIVEE.carte={L:[{}]}}"); assert p.evaluate("boutonPartager()") == ""
 
 
-PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee, partage)}
+PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, loin, ligne, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee, partage)}
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if a in PARTIES]
     if len(noms) == 1:

@@ -32,7 +32,7 @@ if (ami) {
     change: l => { const moi = l.joueurs.find(j => j.id === l.moi); if (moi && moi.circuit !== l.fiche.circuit) { l.fiche.circuit = moi.circuit; pret = 0; } }});
   setTimeout(() => L.entrer({nom: "Tom", circuit: "velo-col", pret: 0}), 500);
   setInterval(() => { if (L.etat === "là" && pret < 100) { pret = Math.min(100, pret + 20); L.dire({pret}); } }, 1000);
-  setInterval(() => { if (!t0 || !toi) return; const t = (Date.now() - t0) / 1000; if (e.s == null) e.s = toi.s;
+  setInterval(() => { if (!t0 || !toi) return; const t = (Date.now() - t0) / 1000; if (e.s == null) e.s = toi.s; e.tour = toi.tour;
     const voulu = 9 * Math.sin(t / 9), d = toi.s + voulu - e.s; e.v = t < 0 ? 0 : Math.max(0, toi.v + (Math.abs(d) > 200 ? 0 : d * .4)); e.s += Math.abs(d) > 200 ? d : e.v / 30; e.cadence = e.v > .2 ? 74 : 0; e.arret = e.v < .1;
     if (Math.floor(t) % 25 === 12 && e.geste.n < Math.floor(t / 25) + 1) e.geste = {n: e.geste.n + 1, nom: "boire"};
     coupe = ami.endsWith("coupe") && t % 40 > 32; const m = E.faut(e, performance.now()); if (m && !coupe) L.etatDe(m); }, 33);

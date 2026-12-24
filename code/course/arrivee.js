@@ -42,7 +42,7 @@ function arriveeMoments(b = bilanDe()) {
   const record = tours.filter(m => m.record).pop(), T = tours.map(m => m.tl), ecartT = Math.max(...T) - Math.min(...T);
   if (record) ajoute("record", 130, record, chrono(record.tl), record.avant ? enSecondes(record.avant - record.tl) + " de mieux que l'ancien record" : "Le premier temps à battre", {rare: true});
   else if (T.length > 1) { const m = tours[T.indexOf(Math.min(...T))]; ecartT < 5 ? ajoute("tour", 66, m, `${T.length} tours à ${enSecondes(ecartT)} près`, "Réglé comme une horloge", {plan: "seul"}) : ajoute("tour", 46, m, chrono(m.tl), `Tour ${m.n}, le meilleur des ${T.length}`, {plan: "seul"}); }
-  if (AMI.route && AMI.e) { const d = AMI.ecart, m = Math.abs(d); ajoute("ami", 120, {t: S.t - 1, s: S.s, v: 5}, "Avec " + nomAmi(), m < 15 ? "Côte à côte jusqu'au bout" : metres(m) + (d > 0 ? " m devant toi à la fin" : " m derrière toi à la fin"), {rare: true}); }
+  if (AMI.route && AMI.e) { const d = AMI.avance, m = Math.abs(d); ajoute("ami", 120, {t: S.t - 1, s: S.s, v: 5}, "Avec " + nomAmi(), m < 15 ? "Côte à côte jusqu'au bout" : metres(m) + (d > 0 ? " m devant toi à la fin" : " m derrière toi à la fin"), {rare: true}); }
   const doubles = [];   // les autres : une rencontre compte beaucoup, un inconnu presque pas, et jamais quand c'est lui qui passe
   for (const b of new Set(A.L.filter(m => m.b).map(m => m.b))) {
     const H = A.L.filter(m => m.b === b), m = H[H.length - 1], avant = H[H.length - 2], habitue = b.fiche.rencontre, plus = {plan: b.devant ? "passe" : "double", b, rare: !!habitue}, sorte = habitue ? "rencontre" : "cyclistes";

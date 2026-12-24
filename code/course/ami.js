@@ -7,7 +7,7 @@
 const FAUX_AMI = PARAMS.has("faux_ami");
 const AMI_LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname) && /^\d+$/.test(PARAMS.get("salle") || "") ? "//localhost:" + PARAMS.get("salle") + "/?qui=" + encodeURIComponent(PARAMS.get("qui") || (FAUX_AMI ? "essai" : "kiki")) : null;
 const SALLE_API = "/api/salle" + (FAUX_AMI ? "?faux_ami=1" : "");
-const AMI = Object.assign(SECOND(), {L: null, ouverte: !!lireLS("bulle_salle", false), attend: null, salon: false, route: false, ecart: 0, statut: "attente", tenue: undefined, photo: null,
+const AMI = Object.assign(SECOND(), {L: null, ouverte: !!lireLS("bulle_salle", false), attend: null, salon: false, route: false, ecart: 0, avance: 0, tours: 0, statut: "attente", tenue: undefined, photo: null,
   T: null, E: DUO.Emetteur(), geste: {n: 0, nom: ""}, gesteVu: null});
 try { AMI.salon = sessionStorage.getItem("bulle_duo") === "1"; } catch (e) {}   // la page a été rechargée : on revient dans le salon
 const nomMoi = () => FAUX_AMI ? "Ami d'essai" : lireReglage("bulle_nom", "") || (D.dresseur || {}).nom || "";
@@ -58,7 +58,7 @@ async function habillerAmi(tenue) {
 
 /* ---- le départ : les deux pages le reçoivent ensemble ; on est déjà sur la route, arrêtés, pendant le compte à rebours ---- */
 function prendreRoute() {
-  Object.assign(AMI, {route: true, vu: false, ecart: 0, T: DUO.Tampon({L: LONG, avance: true}), E: DUO.Emetteur(), lat: 0, incl: 0});
+  Object.assign(AMI, {route: true, vu: false, ecart: 0, avance: 0, tours: 0, T: DUO.Tampon({L: LONG, avance: true}), E: DUO.Emetteur(), lat: 0, incl: 0});
   commencer("vraie");   // (avant, AMI.route : pas de fantôme à deux)
 }
 function departAmi(m) {
@@ -76,13 +76,15 @@ function amiSurRoute(dt) {
   const now = performance.now(), P = COUREUR.pose, E = COUREUR.e;
   if (P && E) {   // ce que je fais
     if (E.geste && E.geste !== AMI.gesteVu) AMI.geste = {n: AMI.geste.n + 1, nom: E.geste.nom}; AMI.gesteVu = E.geste;
-    const arret = S.pause || !(S.vd > .1), m = AMI.E.faut({s: S.s, lat: M.d, v: S.vd || 0, cadence: P.cadence, libre: !P.cadence, danse: P.danse, sprint: P.sprint, arret, effort: P.effort, geste: AMI.geste}, now);
+    const arret = S.pause || !(S.vd > .1), m = AMI.E.faut({s: S.s, tour: S.tour + AMI.tours, lat: M.d, v: S.vd || 0, cadence: P.cadence, libre: !P.cadence, danse: P.danse, sprint: P.sprint, arret, effort: P.effort, geste: AMI.geste}, now);
     if (m) AMI.L.etatDe(m);
   }
   const r = AMI.T.lire(now, dt); AMI.statut = r.statut;
   if (r.statut === "attente" || r.statut === "parti" || AMI.L.autre && !AMI.L.autre.roule) return cacherSecond(AMI);
-  if (AMI.rejoindre) { if (now < AMI.rejoindre && !S.lance) { S.s = (r.s + clamp(r.v * 5, 4, 40)) % LONG; M.y = CAM.y = null; } AMI.rejoindre = 0; }
-  AMI.sA = r.s; AMI.ecart = ecart(r.s, S.s);
+  if (AMI.rejoindre) { if (now < AMI.rejoindre && !S.lance) { S.s = (r.s + clamp(r.v * 5, 4, 40)) % LONG; M.y = CAM.y = null; }
+    if (r.total !== null) AMI.tours = Math.round((r.total - S.s) / LONG) - S.tour; AMI.rejoindre = 0; }   // il a déjà fait des tours sans moi : je reprends son compte
+  AMI.sA = r.s; AMI.ecart = ecart(r.s, S.s);   // ecart : au plus court sur la boucle (pour le voir, pour s'abriter)
+  AMI.avance = r.total === null ? AMI.ecart : r.total - (S.tour + AMI.tours) * LONG - S.s;   // avance : la vraie, tours compris (pour le dire) ; à plus d'un demi-tour devant, il s'affichait « derrière » (Kiki, 24/12)
   roulerSecond(AMI, Object.assign({}, r, {geste: r.gesteAJouer}), dt);
 }
 /* la ligne au-dessus du profil (planche.js) */
@@ -90,5 +92,5 @@ function texteEcartAmi() {
   if (AMI.L.etat !== "là") return "connexion coupée…";
   if (!AMI.L.autre) return "déconnecté"; if (!AMI.L.autre.roule) return "s'est arrêté";
   if (!AMI.vu) return S.pause ? "" : "connexion coupée…";
-  const d = AMI.ecart, m = Math.abs(d); return m < 2.5 ? "à côté de toi" : (m < 1000 ? Math.round(m) + " m " : (m / 1000).toFixed(1).replace(".", ",") + " km ") + (d > 0 ? "devant" : "derrière");
+  const d = AMI.avance, m = Math.abs(d); return m < 2.5 ? "à côté de toi" : (m < 1000 ? Math.round(m) + " m " : (m / 1000).toFixed(1).replace(".", ",") + " km ") + (d > 0 ? "devant" : "derrière");
 }

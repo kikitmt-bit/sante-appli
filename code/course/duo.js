@@ -2,19 +2,19 @@
    L'état et le tampon viennent du banc d'essai du 13/12 (14H-4), essayé sur l'écran du vélo et sous de mauvaises connexions simulées.
    La liaison parle à la salle (serveur/salle.js). L'écran et l'ami sur la route : ami.js et menu.js.
    Un état = [version, n° d'ordre, heure d'envoi (ms), s (cm sur le circuit), écart latéral (cm, + = à droite), vitesse (cm/s), cadence,
-   drapeaux, effort (0-100), compteur de gestes, geste]. Drapeaux : 1 roue libre, 2 danseuse, 4 sprint, 8 pied à terre, puis les mains. */
+   drapeaux, effort (0-100), compteur de gestes, geste, tours faits]. Drapeaux : 1 roue libre, 2 danseuse, 4 sprint, 8 pied à terre, puis les mains. */
 const DUO = (() => {
   const VERSION = 1, GESTES = ["", "boire", "etirer", "salut", "fete", "feteRecord"], MAINS = [null, "cocottes", "haut", "bas"];
 
   function coder(e, seq, t) {
     const f = (e.libre ? 1 : 0) | (e.danse ? 2 : 0) | (e.sprint ? 4 : 0) | (e.arret ? 8 : 0) | (Math.max(0, MAINS.indexOf(e.mains || null)) << 4);
     return [VERSION, seq, Math.round(t), Math.round(e.s * 100), Math.round((e.lat || 0) * 100), Math.round((e.v || 0) * 100), Math.round(e.cadence || 0),
-      f, Math.round((e.effort == null ? .5 : e.effort) * 100), (e.geste && e.geste.n) | 0, Math.max(0, GESTES.indexOf(e.geste ? e.geste.nom : ""))];
+      f, Math.round((e.effort == null ? .5 : e.effort) * 100), (e.geste && e.geste.n) | 0, Math.max(0, GESTES.indexOf(e.geste ? e.geste.nom : "")), e.tour | 0];
   }
   function decoder(m) {
     if (!Array.isArray(m) || m[0] !== VERSION || m.length < 11) return null;
     return {seq: m[1], t: m[2], s: m[3] / 100, lat: m[4] / 100, v: m[5] / 100, cadence: m[6], libre: !!(m[7] & 1), danse: !!(m[7] & 2), sprint: !!(m[7] & 4),
-      arret: !!(m[7] & 8), mains: MAINS[(m[7] >> 4) & 3], effort: m[8] / 100, geste: {n: m[9], nom: GESTES[m[10]] || ""}};
+      arret: !!(m[7] & 8), mains: MAINS[(m[7] >> 4) & 3], effort: m[8] / 100, geste: {n: m[9], nom: GESTES[m[10]] || ""}, tour: m.length > 11 ? m[11] : null};   // tour : absent si son jeu est plus ancien que le mien
   }
 
   /* L'émetteur : 10 messages par seconde ; tout de suite quand quelque chose de discret change (un geste, la danseuse, la roue libre, l'arrêt),
@@ -82,7 +82,8 @@ const DUO = (() => {
         if (gesteVu === null) gesteVu = dernier.n;
         else if (dernier.n > gesteVu) { gesteVu = dernier.n; if (dernier.nom) { gesteAJouer = dernier.nom; bilan.gestes++; } }
         vLisse += (r.v - vLisse) * Math.min(1, dt * 3);
-        return Object.assign(r, {s: o.avance ? mod(sAff + vLisse * (retard + 60) / 1000) : sAff, statut, retard, gesteAJouer});
+        const s = o.avance ? mod(sAff + vLisse * (retard + 60) / 1000) : sAff, ref = a || b;   // total : ses mètres depuis sa première ligne, tours compris (même quand la ligne passe entre deux messages)
+        return Object.assign(r, {s, statut, retard, gesteAJouer, total: ref.tour === null ? null : ref.tour * L + ref.s + dS(ref.s, s)});
       }
     };
   }
