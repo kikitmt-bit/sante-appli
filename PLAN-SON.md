@@ -22,7 +22,7 @@ Réglage (Options) : Tout, Discret, Nature seule, Coupé. Clé neuve `bulle_son_
 ## Ajouter
 - **Un circuit (la voie verte)** : une ligne dans `SONS_CIRCUITS`, avec l'identifiant du circuit. Sans elle il roule déjà, sur un beau goudron avec des oiseaux. `?sol=bois` essaie un sol partout.
 - **Un klaxon** : sa pièce (`coureur/accessoires.js`, lieu « guidon »), son bruit `k_nom` (`atelier/sons.py`), sa ligne dans `KLAXONS`, puis `python outils/vignettes.py klaxons`.
-- **Un klaxon à gagner** : `GAINS` de `rayons.js`, par exemple `"extras:trompe"`. Aujourd'hui tout est ouvert : à Kiki de dire lesquels se gagnent, et comment.
+- **Rien à gagner pour l'instant** (Kiki, 24/12) : les six klaxons sont ouverts, il n'y a pas encore de système pour débloquer. Kiki choisira plus tard, pour tout le vestiaire, ce qui est là d'office et ce qui se débloque (`GAINS` de `rayons.js`, par exemple `"extras:trompe"`).
 
 ## À faire avant la mise en ligne
 1. L'avis de Kiki sur les sons (page d'écoute).
