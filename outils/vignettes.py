@@ -52,7 +52,6 @@ FAMILLES = {
     "fantome": ("fantome", "", v(228, 1.4, [0, .86, 0], 15.4, 7), {}, False),
     "rayons": ("rayons", "", None, {}, False),
 }
-TETES = {"tete", "lunettes", "coiffure", "barbe", "yeux", "bouche", "nez", "oreilles", "marques"}   # vues de près : la tête en plus fin, comme au vestiaire
 # les images du menu de gauche : une par rayon, dans l'ordre
 RAYONS = [dict(vue=v(306, 1.72, [0, 1.47, .35], 7.6)), dict(vue=v(330, 1.45, [0, 1.45, .39], 4.6), corps=NU), dict(vue=v(205, 2.0, [0, 1.15, .1], 12)), dict(vue=v(252, 1.0, [0, .72, .0], 13, 3.8)),
           dict(vue=v(270, .75, [0, .55, .02], 6.2, 9.4), seul=True), dict(vue=v(262, .45, [0, .336, -.5], 7.6, 5.6), seul=True), dict(vue=v(312, 1.45, [0, .92, .5], 12, 2.6), seul=True),
@@ -69,13 +68,13 @@ def bande(nom):
                 P(fin=2, **r)
         elif sorte == "fantome":
             for t in st.page.evaluate("['simple', ...Object.keys(FANTOMES.TENUES)].map(k => tenueFantome(copieDe(equipementPuys(false)), {tenue: k}))"):
-                P(vue=vue, corps=t["corps"], velo=t["velo"])
+                P(vue=vue, fin=2, corps=t["corps"], velo=t["velo"])
         else:
             objet = {"corps": "Figurine", "velo": "VeloPop"}[sorte]
             liste = ["fin", "sport", "solide"] if k == "profilBD" else st.page.evaluate("([o, k]) => Object.keys(window[o].PIECES[k].choix)", [objet, k])
             for c in liste:
                 choix = {**plus, k: [c] if k in ("extras", "marques") else c}
-                P(vue=vue[c] if c in vue else vue, seul=seul, fin=2 if nom in TETES else 1, **{sorte: choix})
+                P(vue=vue[c] if c in vue else vue, seul=seul, fin=2, **{sorte: choix})
     im = Image.new("RGBA", (L * len(cases), H))
     for i, c in enumerate(cases):
         im.paste(c, (i * L, 0))

@@ -65,14 +65,14 @@ function panneauRayon(f) {
   const R = RAYONS[VEST.rayon], p = piecesDe(f), F = f.velo ? VEST.fv : VEST.fc, L = Object.entries(p.choix), T = teintesDe(f), n = Math.min(VEST.teinte, T.length - 1);
   const mis = v => p.plusieurs ? (F[f.k] || []).includes(v) : F[f.k] === v, C = n < 0 ? null : lireTeinte(f, T[n]), sienne = C && Figurine.PIECES[T[n][0]], nuancier = sienne && sienne.couleurs || Object.keys(TEINTES);
   return `<h2>${R.titre}</h2>${R.familles.length > 1 ? `<div class="v-onglets${R.familles.length > 5 ? " deux" : ""}">${R.familles.map((g, i) => `<button data-fam="${i}" aria-pressed="${i === VEST.fam}">${g.nom}${i !== VEST.fam && neuvesDe(g).length ? `<i class="v-point"></i>` : ""}</button>`).join("")}</div>` : ""}${sansV() ? `<p>${sansV()[1]}</p>` : ""}
-    <div class="v-grille${L.length > 12 ? " trois quatre" : L.length > 6 ? " trois" : ""}">${L.map(([v, nom], i) => pieceOuverte(f.k, v) ? `<button class="v-piece" data-v="${v}" aria-pressed="${mis(v)}">${vignetteV(f.images || f.k, i, L.length)}${estNeuve(f, v) ? NEUF : ""}<span>${escM(nom)}</span></button>`
+    <div class="v-grille${L.length > 12 ? " trois quatre" : L.length > 6 ? " trois" : ""}">${L.map(([v, nom], i) => pieceOuverte(f.k, v) ? `<button class="v-piece" data-v="${v}" aria-pressed="${mis(v)}">${vignetteV(f.images || f.k, i, L.length)}<span${estNeuve(f, v) ? NEUF : ""}>${escM(nom)}</span></button>`
       : `<button class="v-piece" disabled>${vignetteV(f.images || f.k, i, L.length)}<span>${escM(GAINS[f.k + ":" + v].dit)}</span></button>`).join("")}</div>
     ${n < 0 ? "" : `<div class="v-teintes"><div class="v-pots">${T.length < 2 ? `<span><i style="background:${C}"></i>${T[0][2]}</span>` : T.map((t, i) => `<button data-teinte="${i}" aria-pressed="${i === n}"><i style="background:${lireTeinte(f, t)}"></i>${t[2]}</button>`).join("")}</div>
       <div class="v-nuancier${sienne && sienne.couleurs ? " large" : ""}">${nuancier.map((c, i) => `<button data-c="${c}" aria-label="${TEINTES[c] || "Teinte " + (i + 1)}" aria-pressed="${c.toLowerCase() === String(C).toLowerCase()}" style="background:${c}"></button>`).join("")}</div></div>`}`;
 }
 const tenuesGardees = () => { const L = lireReglage(CLE_TENUES, []); return Array.from({length: CASIERS}, (_, i) => Array.isArray(L) && L[i] && L[i].corps && L[i].velo ? L[i] : null); };
-const NEUF = `<em class="v-neuf">Nouveau</em>`;
-const aLaUne = N => N.length ? `<h2>Du nouveau</h2><div class="v-grille trois">${N.slice(0, 6).map(({r, i, f, v}) => { const C = Object.entries(piecesDe(f).choix), k = C.findIndex(([c]) => c === v); return `<button class="v-piece" data-neuf="${r}.${i}.${v}">${vignetteV(f.images || f.k, k, C.length)}${NEUF}<span>${escM(piecesDe(f).plusieurs ? C[k][1] : f.nom + " : " + C[k][1].toLowerCase())}</span></button>`; }).join("")}</div>` : "";
+const NEUF = ` class="v-neuf" title="Nouveau"`;   // un point rouge devant le nom, comme sur les onglets : il ne cache rien de l'image
+const aLaUne = N => N.length ? `<h2>Du nouveau</h2><div class="v-grille trois">${N.slice(0, 6).map(({r, i, f, v}) => { const C = Object.entries(piecesDe(f).choix), k = C.findIndex(([c]) => c === v); return `<button class="v-piece" data-neuf="${r}.${i}.${v}">${vignetteV(f.images || f.k, k, C.length)}<span>${escM(piecesDe(f).plusieurs ? C[k][1] : f.nom + " : " + C[k][1].toLowerCase())}</span></button>`; }).join("")}</div>` : "";
 function panneauTenues(neuves) {
   return `${aLaUne(neuves)}<h2>Tes tenues</h2>${neuves.length ? "" : `<p>Choisis un rayon à gauche, ou touche directement ton casque, ton cadre, tes roues… Glisse le doigt pour tourner autour.</p>`}
     <div class="v-casiers${neuves.length ? " bas" : ""}">${tenuesGardees().map((t, i) => `<div><button class="v-tenue" data-mettre="${i}" ${t ? `aria-label="Mettre la tenue ${i + 1}"` : `disabled aria-label="Place ${i + 1}, vide"`}>${t && t.image ? `<img src="${escM(t.image)}" alt="">` : `<b>${i + 1}</b>`}</button>
@@ -128,11 +128,26 @@ function essayer() {
   const t = VEST.qui === "moi" ? {corps: Object.assign({}, VEST.fc, (sansV() || [])[0]), velo: VEST.fv} : tenueFantome(copieDe({corps: VEST.fc, velo: VEST.fv}), VEST.G);
   VEST.calme = performance.now(); VEST.travail = {f: Figurine.completer(t.corps), velo: copieDe(t.velo), cle: JSON.stringify(t.velo), e: null, piece: null, parties: {}, t0: performance.now(), pas: 0};
 }
-/* un choix se voit d'abord avec la tête du jeu, tout de suite ; vue de près et dès qu'on s'arrête une demi-seconde, elle se refait deux fois plus fine */
-function affinerTete() {
-  const f = VEST.fiche, montees = VEST.e ? Figurine.corpsDe(VEST.e).parent.children.filter(o => o.userData.partie) : [], vieille = montees.find(o => o.userData.partie === "tete"); if (!vieille || vieille.userData.fin > 1) return;
-  const m = fairePartie(VEST.e, "tete", f, 2); ESSAYAGE.parties.tete = ESSAYAGE.parties.tete.filter(p => p.m !== vieille);   // la même, moins fine, ne servira plus
-  monterParties(VEST.e, montees.map(o => o === vieille ? m : o), f); jeterFormes(vieille);
+/* un choix se voit d'abord avec les formes du jeu, tout de suite. Dès qu'on s'arrête une demi-seconde, tout se refait deux fois plus rond (les roues, les épaules, le visage) : un
+   morceau à la fois, celui qu'on regarde d'abord, avec un répit entre deux pour qu'un doigt passe toujours avant. En roulant, rien ne change : le jeu garde ses formes légères. */
+const REGARDE = ["tete", "tete", "torse", "jambes"];
+function affiner() {
+  const e = VEST.e, f = VEST.fiche; if (!e || !f) return; VEST.calme = performance.now() - 380;
+  const montees = Figurine.corpsDe(e).parent.children.filter(o => o.userData.partie), gros = montees.filter(o => o.userData.fin < 2), veloVu = VEST.but.seul || VEST.rayon > 3;
+  const vieille = gros.find(o => o.userData.partie === REGARDE[VEST.rayon]) || gros[0], P = VEST.pieceFine;
+  if (e.fin < 2 && (veloVu || !vieille)) {   // le vélo, en deux temps : ses pièces, puis ses os
+    if (!P || P.cle !== VEST.cleVelo) return void (VEST.pieceFine = {cle: VEST.cleVelo, piece: VeloPop.fabriquer(JSON.parse(VEST.cleVelo), undefined, 2)});
+    VEST.pieceFine = null; const n = faireVelo(P.cle, P.piece); monterEquipage(n); monterParties(e, []); jeterFormes(e.velo); return monterParties(n, montees, f);
+  }
+  if (!vieille) return void (VEST.calme = Infinity);   // tout est fin, jusqu'au prochain choix
+  const nom = vieille.userData.partie, m = fairePartie(e, nom, f, 2); ESSAYAGE.parties[nom] = ESSAYAGE.parties[nom].filter(p => p.m !== vieille);   // la même, moins fine, ne servira plus
+  monterParties(e, montees.map(o => o === vieille ? m : o), f); jeterFormes(vieille);
+}
+/* un autre vélo prend la place, dans la même pose */
+function monterEquipage(e) {
+  const vieux = VEST.e; if (vieux === e) return;
+  if (vieux) { for (const k of ["angle", "t", "dist", "dChaine", "cad", "fatigue", "prochainRegard", "lunettes"]) e[k] = vieux[k]; Object.assign(e.s, vieux.s); VEST.scene.remove(vieux.groupe); }
+  VEST.scene.add(e.groupe); VEST.e = e; VEST.g = e.groupe;
 }
 function avancerEssayage() {
   const T = VEST.travail; if (!T) return; T.pas++; const t0 = performance.now(), encore = () => performance.now() - t0 < 8;   // un appareil rapide fait tout d'un coup
@@ -140,11 +155,7 @@ function avancerEssayage() {
     if (!T.e && !(T.e = veloGarde(T.cle))) { if (!T.piece) { T.piece = VeloPop.fabriquer(T.velo); if (!encore()) return; } T.e = faireVelo(T.cle, T.piece); if (!encore()) return; }
     for (const n of Figurine.PARTIES) if (!T.parties[n] && !(T.parties[n] = partieGardee(n, T.f))) { T.parties[n] = fairePartie(T.e, n, T.f); if (!encore()) return; }
   } catch (err) { VEST.travail = null; direVestiaire("Cette pièce ne se montre pas. Essaie-en une autre."); console.warn("vestiaire :", err); return; }
-  VEST.travail = null; const e = T.e, vieux = VEST.e;
-  if (vieux !== e) {
-    if (vieux) { for (const k of ["angle", "t", "dist", "dChaine", "cad", "fatigue", "prochainRegard", "lunettes"]) e[k] = vieux[k]; Object.assign(e.s, vieux.s); VEST.scene.remove(vieux.groupe); }
-    VEST.scene.add(e.groupe); VEST.e = e; VEST.g = e.groupe;
-  }
+  VEST.travail = null; const e = T.e; monterEquipage(e); VEST.cleVelo = T.cle;
   VEST.fiche = T.f; monterParties(e, Figurine.PARTIES.map(n => T.parties[n]), T.f); direVestiaire(""); VEST.ms = performance.now() - T.t0;
   const a = VEST.el.querySelector(".v-attente"); if (a) a.remove();
 }
@@ -184,7 +195,7 @@ function apercuVestiaire() {
   let avant = performance.now();
   const boucle = now => {
     if (!VEST.r) return; VEST.raf = requestAnimationFrame(boucle); const dt = Math.min(.05, (now - avant) / 1000); avant = now;
-    if (!VEST.travail && VEST.rayon !== null && VEST.rayon < 2 && now - VEST.calme > 500 && !VEST.glisse) affinerTete();
+    if (!VEST.travail && now - VEST.calme > 500 && !VEST.glisse) try { affiner(); } catch (err) { VEST.calme = Infinity; console.warn("vestiaire, l'arrondi :", err); }   // au pire, on garde les formes du jeu
     avancerEssayage(); const e = VEST.e, T = e && tailleVestiaire(); if (!T) return;
     poserVestiaire(e, dt); e.coureur.visible = !VEST.but.seul;
     cadrerVestiaire(dt, T[0] / T[1]); peindreVestiaire(...T);

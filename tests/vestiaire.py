@@ -22,6 +22,9 @@ def vrai(c, quoi):
     if not c:
         ERR.append(quoi)
 
+# chaque étape de l'arrondi (affiner), sur une tenue neuve
+ARRONDIR = """async () => { const L = []; viderEssayage0(); essayer(); while (VEST.travail) avancerEssayage(); VEST.e.fin = 1; for (let k = 0; k < 12; k++) { const e = VEST.e, G = () => Figurine.corpsDe(VEST.e).parent.children.filter(o => o.userData.partie && o.userData.fin > 1).map(o => o.userData.partie), a = G();
+  const t = performance.now(); affiner(); const d = performance.now() - t; if (VEST.calme === Infinity) break; L.push([G().find(n => !a.includes(n)) || (VEST.e === e ? "le vélo" : "ses os"), d]); await new Promise(r => setTimeout(r, 30)); } return L; }"""
 ATTENDRE = "() => VEST.e && !VEST.travail"
 FORMES = r"""async N => {
   const emp = g => { let x = 2166136261; const A = g.attributes; for (const k of Object.keys(A).sort()) { const a = A[k].array, u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); for (let i = 0; i < u.length; i++) x = Math.imul(x ^ u[i], 16777619); } return x >>> 0; };
@@ -138,10 +141,11 @@ with ouvrir("leger=1&diag=1", dossier="dist") as (p, s):
     if veut("couleurs"):
         ouvre(); p.evaluate("cancelAnimationFrame(VEST.raf)"); n, rien = p.evaluate(TEINTES); vrai(not rien, f"{n} couleurs posées, toutes se voient" + (f" ; sauf : {rien}" if rien else ""))
     if veut("temps"):   # un ordinateur ralenti quatre fois
-        fin = "Figurine.corpsDe(VEST.e).parent.children.filter(o => o.userData.partie === 'tete').map(o => o.userData.fin).join()"
-        ouvre(); p.wait_for_timeout(900); vrai(p.evaluate(fin) == "1", "de loin, la tête du jeu"); p.click("[data-rayon='1']"); p.wait_for_function(fin + " === '2'"); vrai(True, "de près, elle s'affine dès qu'on s'arrête"); p.locator(".v-piece").nth(2).click(); p.wait_for_function(ATTENDRE)
-        vrai(p.evaluate(fin) == "1", "un choix se voit d'abord tout de suite"); p.wait_for_function(fin + " === '2'"); p.click(".v-annuler"); p.wait_for_function(ATTENDRE); p.wait_for_function(fin + " === '2'"); p.evaluate("cancelAnimationFrame(VEST.raf)")
+        fins = "[...Figurine.corpsDe(VEST.e).parent.children.filter(o => o.userData.partie).map(o => o.userData.partie + o.userData.fin), 'velo' + (VEST.e.fin || 1)].sort().join()"
+        tout = "bras2,jambes2,tete2,torse2,velo2"; ouvre(); p.wait_for_function(f"{fins} === '{tout}'"); vrai(True, "tout s'arrondit dès qu'on s'arrête, le vélo aussi"); p.click("[data-rayon='1']"); p.wait_for_timeout(200); p.locator(".v-piece").nth(2).click(); p.wait_for_function(ATTENDRE)
+        vrai(p.evaluate(fins) == tout.replace("tete2", "tete1"), "un choix se voit d'abord tout de suite, et ne touche pas au reste"); p.wait_for_function(f"{fins} === '{tout}'"); p.click(".v-annuler"); p.wait_for_function(ATTENDRE); p.wait_for_function(f"{fins} === '{tout}'"); p.evaluate("cancelAnimationFrame(VEST.raf)")
         cdp = p.context.new_cdp_session(p); cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
+        A = p.evaluate(ARRONDIR); print("  arrondir, morceau par morceau : " + ", ".join(f"{n} {t:.0f}" for n, t in A) + " ms"); vrai(max(t for _, t in A) < 450, f"aucun ne fige l'image plus de {max(t for _, t in A):.0f} ms")
         R = p.evaluate(TEMPS); cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
         tout = [t for _, T, C in R for t in T + C]
         for nom, T, C in R:

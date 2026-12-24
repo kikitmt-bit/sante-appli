@@ -262,8 +262,6 @@ body.au-menu #planche { display:none }
 .v-point { position:absolute;right:.28em;top:.28em;width:.5em;height:.5em;border-radius:50%;background:var(--rouge) }
 .v-rail .v-compte { position:absolute;right:.35em;top:.35em;min-width:1.5em;box-sizing:border-box;padding:.12em .35em;border-radius:1em;background:var(--rouge);color:#fff;font-size:.86em;line-height:1.26;text-align:center }
 .v-compte[hidden] { display:none }
-.v-neuf { position:absolute;left:0;top:0;padding:.2em .5em .24em;background:var(--rouge);color:#fff;font-style:normal;font-size:.8em;line-height:1 }
-.v-grille.trois .v-neuf { font-size:.7em }
 .v-casiers.bas .v-tenue { aspect-ratio:3/2!important }
 .v-grille { flex:0 1 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55em;min-height:0 }
 .v-grille.trois { grid-template-columns:repeat(3,minmax(0,1fr)) }
@@ -271,6 +269,8 @@ body.au-menu #planche { display:none }
 #vestiaire .v-piece { position:relative;display:flex;flex-direction:column;justify-content:flex-end;padding:0;overflow:hidden;min-height:4.4em }
 .v-piece .v-img { width:100%;aspect-ratio:3/2;min-height:0;flex:0 1 auto }
 .v-piece span { flex:none;display:grid;place-content:center;min-height:2em;padding:.1em .2em;border-top:.12em solid var(--encre);background:var(--papier);font-size:.92em;line-height:1 }
+.v-piece .v-neuf { display:flex;align-items:center;justify-content:center;gap:.45em }
+.v-neuf::before { content:"";flex:none;width:.6em;height:.6em;border-radius:50%;background:var(--rouge) }
 .v-grille.trois .v-piece span { font-size:.8em }
 .v-grille.quatre .v-piece span { font-size:.74em }
 #vestiaire .v-piece[aria-pressed=true] { border-color:var(--rouge);box-shadow:0 0 0 .1em var(--rouge) }

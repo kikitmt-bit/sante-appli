@@ -85,6 +85,8 @@ window.VeloPop = (function () {
 
   /* ---------- outils : des géométries peintes (couleur par sommet), posées puis fusionnées par os et par matériau ---------- */
   const couleur = h => new THREE.Color(h);
+  let FIN = 1;   // 2 : deux fois plus de côtés à tout ce qui est rond, pour voir le vélo de près (fabriquer, affiner de vestiaire.js)
+  const pans = n => n < 6 ? n : n * FIN;   // un rayon de roue (quatre côtés) reste ce qu'il est
   function peint(g, hex) {
     const { lisse, teintes } = g.userData, I = g.index; g = I ? g.toNonIndexed() : g; Object.assign(g.userData, { lisse, teintes: teintes && I ? Float32Array.from({ length: I.count * 3 }, (_, i) => teintes[I.getX((i / 3) | 0) * 3 + i % 3]) : teintes }); if (g.attributes.uv) g.deleteAttribute("uv"); if (g.attributes.uv2) g.deleteAttribute("uv2");
     const n = g.attributes.position.count, a = new Float32Array(n * 3);
@@ -99,6 +101,7 @@ window.VeloPop = (function () {
      de sauter d'une facette à l'autre), aucune rotule ni bout caché aux raccords. r : son rayon, ou un rayon par point ; {x, y} : un tube ovale (x en largeur, y dans le plan du vélo). bouts : 0 ouvert, 1 fermé au départ, 2 à l'arrivée,
      3 des deux côtés. Un bout enfermé dans une autre pièce est retiré tout seul (enfouis). */
   function tuyau(pts, r, n = 8, bouts = 3) {
+    n = pans(n);
     const m = pts.length, R = k => Array.isArray(r) ? r[k] : r, X = k => R(k).x || R(k), Y = k => R(k).y || R(k), p = [], no = [], ix = [], d = k => pts[Math.min(m - 1, k + 1)].clone().sub(pts[Math.max(0, k - 1)]).normalize();
     let ax = d(0), u = Math.abs(ax.x) > .9 ? V3(0, 1, 0) : V3(1, 0, 0); u.addScaledVector(ax, -u.dot(ax)).normalize();
     for (let k = 0; k < m; k++) {
@@ -116,13 +119,13 @@ window.VeloPop = (function () {
   }
   /* la forme qui sert au trait d'encre d'un tube : six côtés, sans bouts. Le trait est dessiné deux fois ; son contour, à l'écran, est le même */
   const bord = (n, f) => Math.max(...Array.from({ length: n }, (_, i) => Math.abs(f((i + .5) / n * 2 * PI))));   // jusqu'où va un tube à n côtés, en largeur (cos) et dans le plan du vélo (sin)
-  const contourTube = (pts, r, n, m) => { m = Math.min(n, m); const kx = bord(n, Math.cos) / bord(m, Math.cos), ky = bord(n, Math.sin) / bord(m, Math.sin), k = q => ({ x: (q.x || q) * kx, y: (q.y || q) * ky }); return tuyau(pts, Array.isArray(r) ? r.map(k) : k(r), m, 0); };
+  const contourTube = (pts, r, n, m) => { m = Math.min(n, m); const N = pans(n), M = pans(m), kx = bord(N, Math.cos) / bord(M, Math.cos), ky = bord(N, Math.sin) / bord(M, Math.sin), k = q => ({ x: (q.x || q) * kx, y: (q.y || q) * ky }); return tuyau(pts, Array.isArray(r) ? r.map(k) : k(r), m, 0); };
   const cerner = (g, pts, r, n) => { if (n > 6) g.userData.contour = contourTube(pts, r, n, 6); return g; };
   // un tube droit de A à B
   function tubeG(A, B, r1, r2 = r1, n = 8, bouts = 3) {
     return cerner(tuyau([A, B], [r1, r2], n, bouts), [A, B], [r1, r2], n);
   }
-  const bouleG = (C, r, sx = 1, sy = 1, sz = 1, det = 1) => { const g = rond(new THREE.IcosahedronGeometry(r, det).scale(sx, sy, sz).translate(C.x, C.y, C.z)); g.userData.pleins = [{ C, x: r * sx * .93, y: r * sy * .93, z: r * sz * .93 }]; return g; };
+  const bouleG = (C, r, sx = 1, sy = 1, sz = 1, det = 1) => { const g = rond(new THREE.IcosahedronGeometry(r, det && det + FIN - 1).scale(sx, sy, sz).translate(C.x, C.y, C.z)); g.userData.pleins = [{ C, x: r * sx * .93, y: r * sy * .93, z: r * sz * .93 }]; return g; };
   const boiteG = (C, w, h, d) => { const g = new THREE.BoxGeometry(w, h, d).translate(C.x, C.y, C.z); g.userData.pleins = [{ C, boite: true, x: w / 2, y: h / 2, z: d / 2 }]; return g; };
   /* ce qui est enfermé dans une autre pièce ne se voit jamais : un triangle dont les trois coins sont dans le même volume plein (tous convexes : il y est donc en entier)
      est retiré. Seules les pièces sans étiquette cachent, car les autres bougent ou s'effacent. Vaut pour toute nouvelle pièce, sans rien y faire. */
@@ -145,7 +148,7 @@ window.VeloPop = (function () {
     return L.filter(([g]) => !g.index || g.index.count);
   }
   const rond = g => { g.userData.lisse = true; return g; };   // ses vraies normales, pas une par facette : sinon chaque pan s'allume et s'éteint en tournant
-  const anneauG = (C, Rr, r, n = 24, k = 6) => rond(new THREE.TorusGeometry(Rr, r, k, n).rotateY(PI / 2).translate(C.x, C.y, C.z));   // dans le plan du vélo
+  const anneauG = (C, Rr, r, n = 24, k = 6) => rond(new THREE.TorusGeometry(Rr, r, k, n * FIN).rotateY(PI / 2).translate(C.x, C.y, C.z));   // dans le plan du vélo
   const disqueG = (C, r, e, n = 24, bouts = 3) => tuyau([C.clone().add(V3(-e / 2, 0, 0)), C.clone().add(V3(e / 2, 0, 0))], r, n, bouts);   // bouts : 1 la face de droite (côté chaîne), 2 celle de gauche
   // un tube courbe
   function chemin(L, pts, r, hex, mat = "fort", n = 8, bouts = 3) {
@@ -198,7 +201,7 @@ window.VeloPop = (function () {
   }
   /* un garde-boue : une coque qui suit la roue w de l'angle a0 à l'angle a1 (0 : vers l'avant, PI / 2 : en haut), bombée ; hex : une couleur, ou une peinture par zones */
   function coqueRoue(L, w, a0, a1, hex, { n = 12, large = w.W + .011, haut = .013, jeu = .011, x = 0, C = P(...w.C), trait = true, tag } = {}) {
-    const r0 = w.R + jeu, bande = profil => { const m = profil.length, p = [], no = [], ix = [];
+    n *= FIN; const r0 = w.R + jeu, bande = profil => { const m = profil.length, p = [], no = [], ix = [];
       for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, ca = Math.cos(a), sa = Math.sin(a), fin = i === 0 || i === n ? .8 : 1;
         for (const [px, py, nx, nr] of profil) { const r = r0 + py * haut, l = Math.hypot(nx, nr); p.push(C.x + x + px * large * fin, C.y + sa * r, C.z + ca * r); no.push(nx / l, sa * nr / l, ca * nr / l); } }
       const s = a1 > a0; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * m + j, b = i * m + (j + 1) % m, c = a + m, d = b + m; s ? ix.push(a, c, b, b, c, d) : ix.push(a, b, c, b, d, c); }
@@ -362,7 +365,7 @@ window.VeloPop = (function () {
   const DECALE = .3;   // la bande s'arrête bien avant l'endroit le plus large du pneu
   // la coupe du boudin à l'angle a (0 : au sommet) ; les crampons : une coupe presque carrée, aux épaules franches, qui se reconnaît de dos
   const boudin = (a, W, carre) => { const s = Math.sin(a), c = Math.cos(a), k = carre ? 1 / Math.max(Math.abs(s), Math.abs(c)) ** .55 : 1; return [s * W * k, c * W * k]; };
-  function pneuG(C, Rc, W, flanc, carre, n = 40) {
+  function pneuG(C, Rc, W, flanc, carre, n = 40 * FIN) {
     const demi = [0, 40, 78, 112, 135].map(d => { const a = d / 180 * PI, [x, y] = boudin(a, W, carre); return [x, y, d / 180, Math.sin(a), Math.cos(a)]; });
     demi.push([W * .4, -W - .009, .95, 1, 0]);   // le talon, enfoncé dans la jante
     const profil = demi.slice(1).reverse().map(q => [-q[0], q[1], q[2], -q[3], q[4]]).concat(demi), m = profil.length, p = [], no = [], mo = [], ix = [];
@@ -373,7 +376,7 @@ window.VeloPop = (function () {
     g.setIndex(ix); g.userData.lisse = true; return g;
   }
   /* la forme qui sert au trait d'encre du pneu (dessinée deux fois : tracer, matieres.js) : seulement la moitié du boudin qui se découpe sur le décor, 320 triangles au lieu de 800, même contour */
-  function contourPneu({ Rc, W }, carre, n = 40) {
+  function contourPneu({ Rc, W }, carre, n = 40 * FIN) {
     const p = [], no = [], ix = [];
     for (let i = 0; i <= n; i++) { const a = i / n * PI * 2, ca = Math.cos(a), sa = Math.sin(a); for (let j = -2; j < 3; j++) { const [x, y] = boudin(j * PI / 4, 1, carre); p.push(x * W, sa * (Rc + y * W), ca * (Rc + y * W)); no.push(Math.sin(j * PI / 4), sa * Math.cos(j * PI / 4), ca * Math.cos(j * PI / 4)); } }
     for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const a = i * 5 + j, b = a + 5; ix.push(a, a + 1, b, b, a + 1, b + 1); }
@@ -387,7 +390,7 @@ window.VeloPop = (function () {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); return g;
   }
   // une forme tournée autour de l'axe : [[rayon, demi-épaisseur], …] du bord vers le centre, les deux faces
-  function tourneG(C, profil, n = 28) {
+  function tourneG(C, profil, n = 28 * FIN) {
     const Q = profil.map(([r, x]) => [r, -x]).concat(profil.slice().reverse()), m = Q.length, no = Q.map((_, j) => { const f = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; }; return f(Q[j < m / 2 ? Math.max(0, j - 1) : Math.max(m / 2, j - 1)], Q[j < m / 2 ? Math.min(m / 2 - 1, j + 1) : Math.min(m - 1, j + 1)]); }), p = [], nn = [], ix = [];
     for (let i = 0; i <= n; i++) { const a = i / n * PI * 2, ca = Math.cos(a), sa = Math.sin(a); Q.forEach(([r, x], j) => { p.push(C.x + x, C.y + sa * r, C.z + ca * r); nn.push(-no[j][1], no[j][0] * sa, no[j][0] * ca); }); }
     for (let i = 0; i < n; i++) for (let j = 0; j < m - 1; j++) { const a = i * m + j, b = a + m; ix.push(a, b, a + 1, b, b + 1, a + 1); }
@@ -682,10 +685,10 @@ window.VeloPop = (function () {
   function chaine(tr, CP) {
     const tabs = tr.configs.map(trace), L = tabs[tr.defaut].L;
     const lien = Math.round(L / .0254), pas = L / lien, nv = lien * 8, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), idx = [];
-    const c1 = couleur("#8E949C"), c2 = couleur("#3E4148");
+    const c1 = couleur("#6E747D"), c2 = couleur(FIN > 1 ? "#454952" : "#676C75");   // en roulant, une teinte presque unie : de loin, des maillons contrastés feraient un pointillé qui scintille
     for (let i = 0; i < lien; i++) for (let f2 = 0; f2 < 2; f2++) { const b = (i * 2 + f2) * 4, k = i % 2 ? c2 : c1;
       for (let q = 0; q < 4; q++) { nor[(b + q) * 3] = f2 ? 1 : -1; col[(b + q) * 3] = k.r; col[(b + q) * 3 + 1] = k.g; col[(b + q) * 3 + 2] = k.b; }
-      idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+      if (f2) idx.push(b, b + 1, b + 2, b, b + 2, b + 3); else idx.push(b, b + 2, b + 1, b, b + 3, b + 2); }   // chaque flasque regarde dehors : jusqu'au 24/12, celle de droite regardait le cadre, et le vélo semblait sans chaîne
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
     g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("motif", new THREE.BufferAttribute(new Float32Array(nv), 1)); g.setIndex(idx);
     const D = { tabs, lien, def: tr.defaut }; CHAINES.set(g.uuid, D); majChaine(g, D, 0);
@@ -752,7 +755,8 @@ window.VeloPop = (function () {
   const controler = f => { CONTROLE = []; try { fabriquer(f); return CONTROLE; } finally { CONTROLE = null; } };   // la liste des défauts : vide = propre
 
   /* ---------- l'assemblage : os, accroches, maillages ---------- */
-  function fabriquer(fiche = {}, CP) {
+  function fabriquer(fiche, CP, fin = 1) { const a = FIN; FIN = fin; try { const q = fabriquerEn(fiche, CP); if (q) q.scene.userData.fin = fin; return q; } finally { FIN = a; } }
+  function fabriquerEn(fiche = {}, CP) {
     const f = Object.assign({}, FICHE_DEFAUT, fiche), c0 = Object.assign({}, FICHE_DEFAUT.couleurs, fiche.couleurs || {}), c = (FINITIONS_VELO[f.finition] || {}).teintes ? FINITIONS_VELO[f.finition].teintes(c0) : c0;
     f.extras = (L => L.filter((x, i) => x in PIECES.extras.choix && !L.slice(i + 1).some(y => PIECES.extras.lieux[y] === PIECES.extras.lieux[x])))([].concat(f.extras || []));   // une seule par emplacement
     for (const k in PIECES) if (!PIECES[k].plusieurs && !(f[k] in PIECES[k].choix)) f[k] = FICHE_DEFAUT[k];   // une pièce retirée du catalogue, encore gardée sur un appareil : celle par défaut

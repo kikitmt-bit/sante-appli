@@ -1,9 +1,9 @@
 # Le garage (chantier 14) : où j'en suis
 
-Branche de travail du compte en ligne. Rien ici n'est en ligne ; c'est le compte du PC qui assemble. La consigne est dans le cerveau de Kiki (`CHANTIER-GARAGE.md`).
+Branche de travail du compte en ligne (`claude/sweet-franklin-8qa82l`). La consigne est dans le cerveau de Kiki (`CHANTIER-GARAGE.md`).
 
-**Au 24/12 : tout est fait** (vélo, habits, vestiaire, têtes, mains et gestes, fantôme, personnages, engins), et ses quinze « je jette » sont appliqués. Il a gardé deux fantômes et sept personnages. Il reste au compte du PC à
-mesurer sur le vélo (« Pas vérifié », en bas). Au 24/12, la branche s'assemble avec `bulle-b-jeu` sans conflit.
+**Au 24/12, midi : le garage est en ligne** (`bulle-b-jeu` = 8939cb5), à la demande de Kiki. **Depuis : « Les retouches »** (jambes, coudes, chaîne, rondeurs au vestiaire, étiquette), sur cette branche seulement ; en ligne quand Kiki aura dit oui.
+Ce qui reste à mesurer sur le vélo : « Pas vérifié », en bas.
 
 ## Le socle du vélo (étape 2, fait)
 - **Ce qui ne bouge jamais** : la selle, les pédales, le guidon. Tout le reste se mesure à partir d'eux (`coureur/velopop.js`), donc le coureur est toujours bien assis.
@@ -61,15 +61,24 @@ Kiki : « le talon fait une espèce de grosse bosse exagérée ». Il dépassait
 Kiki : « le nez que tu as mis est bien, donc rester dans le même style, un style un peu sobre », et carte blanche pour les détails.
 - **21 pièces nouvelles** (`visages.js`) : cinq nez de plus (`NEZ` : l'arête, la bosse, le bout, les ailes), trois oreilles (`OREILLES` : taille, écart), sept barbes et moustaches (`BARBES`, `LAMES`), six petits détails (`MARQUES` : un seul par endroit, `lieu`). Champs nouveaux de la fiche : `nez`, `oreilles`, `marques` ; une tenue gardée sans eux prend les valeurs de base.
 - **Ce qui est peint sur la peau suit ses facettes** (`peauFacettes`, `plat`), sinon on le voit flotter de profil. Une marque s'appelle « marque » : ni trait ni couture autour (`PLAT`).
-- **La tête en plus fin** (`finesse` de `gabarit.js`, 2 : deux fois plus de cases dans chaque sens) : au vestiaire et pour les vignettes, jamais en jeu. Un choix se voit d'abord avec la tête du jeu, tout de suite ; `affinerTete` (`vestiaire.js`) la refait une demi-seconde après le dernier geste, dans les rayons Tête et Visage seulement.
+- **La tête en plus fin** (`finesse` de `gabarit.js`, 2 : deux fois plus de cases dans chaque sens) : au vestiaire et pour les vignettes, jamais en jeu. Depuis, tout le cycliste et son vélo en font autant : voir « Les retouches ».
 - **La couture d'un dessin à plat vu de derrière ne se dessine plus** (`matiereCouture`) : c'était le trait perdu au-dessus de l'épaule. Les deux bouts d'un trait décident ensemble, sinon il s'étire à travers l'image.
 - Les habitués ont leur visage à eux (`GENS` d'`adversaires.py`). `Teintes.une` sait maintenant qu'une peau rosie n'est pas des cheveux. `DESSIN` passe à 5.
 
 ## Ce qui est nouveau est mis en avant (24/12, `code/cycliste/nouveautes.js`)
-- Une pièce est nouvelle tant qu'on n'a pas quitté sa famille après l'avoir ouverte. On le voit au menu (« 21 nouveautés »), sur le rayon (un compte), sur l'onglet (un point), sur la pièce (« Nouveau »), et l'entrée du vestiaire en montre six ; en toucher une ouvre son rayon et la met. Rien ne clignote.
+- Une pièce est nouvelle tant qu'on n'a pas quitté sa famille après l'avoir ouverte. On le voit au menu (« 21 nouveautés »), sur le rayon (un compte), sur l'onglet (un point), sur la pièce (un point rouge devant son nom ; avant, une étiquette « Nouveau » posée sur l'image cachait des visages), et l'entrée du vestiaire en montre six ; en toucher une ouvre son rayon et la met. Rien ne clignote.
 - Gardé : `bulle_vus_v1` (clé nouvelle), les pièces déjà vues. La première fois, tout passe pour déjà vu sauf `ARRIVAGE`. **Une pièce ajoutée plus tard s'annonce toute seule**, sans rien écrire.
 - **Une pièce gagnée aussi** : tant que `GAINS` la ferme, elle n'est notée nulle part ; le jour où elle s'ouvre, elle est nouvelle.
 - **Gagner des pièces en roulant : rien n'est codé.** Trois croquis et trois règles (au temps, aux défis, les deux) sont montrés à Kiki, qui choisit. `GAINS` reste vide.
+
+## Les retouches (24/12 après-midi, Kiki : « fais toutes les retouches que tu as signalées »)
+- **La chaîne** (`chaine` de `velopop.js`) ne se voyait pas : ses deux faces regardaient en dedans. En roulant, sa teinte est presque unie (de loin, des maillons contrastés feraient un pointillé qui scintille) : de dos, deux points de l'image changent quand elle tourne. Au vestiaire, on voit ses maillons.
+- **Les jambes, vues de dos** (`G`, `anneauxC` de `figurine.js`) : le genou se resserre, le mollet gonfle (plus haut dehors, plus bas et plus rond dedans : `dx`), la cheville est fine. Avant, une colonne. Chaussettes, collant et baskets suivent (`galbe`). Le bas du mollet reste plus fin que le col de la chaussure : sinon une chaussette de couleur ressort à travers (vu avec des rouges ; regarder un tour de pédale entier).
+- **Coudes et genoux ronds** : `fuseau(…, bouts)` accepte 2, un bout en boule. Deux tubes bout à bout y tournent l'un sur l'autre sans faire d'angle.
+- **Tout est deux fois plus rond au vestiaire**, et sur la photo du menu : `VeloPop.fabriquer(fiche, CP, 2)`, `Figurine.partie(…, 2)` ; `doux` fait passer une courbe par les anneaux d'un bras ou d'une jambe. **En roulant, rien ne change** : le jeu garde ses formes légères.
+  Un choix se voit d'abord tout de suite, puis `affiner` (`vestiaire.js`) arrondit un morceau à la fois, celui qu'on regarde d'abord, dès qu'on s'arrête une demi-seconde. Sur un ordinateur ralenti quatre fois : 0,1 à 0,45 s par morceau (la tête, comme avant). Cinq morceaux fins gardés par sorte (`FINES`).
+- **Le poids** (`tests/poids.py`) : la tenue de base passe de 33 436 à 34 173 triangles, la plus lourde de 43 811 à 44 728 (limite 47 000). À mesurer sur l'écran du vélo : moi et deux adversaires.
+- **Un pli, un trait sur la peau** : jamais en roulant, plus fin qu'un point, il pétille. Le pli derrière le genou n'existe qu'au vestiaire.
 
 ## Les mains et les gestes (refaits le 24/12)
 - **La main** (`figurine.js`) : une paume, quatre doigts et un pouce, d'une seule peau. **La prise** (`coureur.js`, `saisir`) : chaque doigt se replie jusqu'à toucher la barre ; calculée une fois par prise et par posture, puis gardée dans le repère du guidon. En route, rien n'est refait et la main ne glisse jamais.
@@ -145,7 +154,7 @@ Kiki veut envoyer l'image de fin à ses amis, mais le vélo n'a ni WhatsApp ni M
 - `outils/studio.py` : photographier un vélo ou une tenue, de près et de dos à la distance du jeu.
 
 ## Fichiers touchés hors du dossier du cycliste (pour l'assemblage)
-- `code/ecrans/menu.js` et `code/course/ami.js` : un mot chacun, `lireReglage(CLE_TENUE_BULLE, null)` devient `lireTenue()`. Dans `menu.js`, `DESSIN` passe à 5 : la photo du menu se refait ; deux petits ajouts pour l'étiquette des nouveautés (`mbNeuf`, `majNouveautes`).
+- `code/ecrans/menu.js` et `code/course/ami.js` : un mot chacun, `lireReglage(CLE_TENUE_BULLE, null)` devient `lireTenue()`. Dans `menu.js`, `DESSIN` passe à 6 : la photo du menu se refait, et en plus fin ; deux petits ajouts pour l'étiquette des nouveautés (`mbNeuf`, `majNouveautes`).
 - L'arrivée : `film.js` retiré ; un ou deux mots dans `jeu.js`, `ami.js`, `mesure.js`, `vitesse.js`, `peloton.js`, `cable.js`, `ecran.js`, `velo.js`, `figurine.js` (la condition du film) ; la fin de `seance.js` et la partie « film » de `page.css` refaites.
 - Le partage : une ligne dans `seance.js` (le bouton), une dans `serveur/salle.js` ; **et trois fichiers et deux réglages à poser dans `main`** (`serveur/LISEZMOI.md`).
 - `code/ordre.json` : les nouveaux fichiers. `outils/essai.py` : deux réglages pour jouer les essais en ligne, sans effet sur le PC.
@@ -153,7 +162,7 @@ Kiki veut envoyer l'image de fin à ses amis, mais le vélo n'a ni WhatsApp ni M
 ## Pas vérifié : à faire sur l'écran du vélo
 - **La vitesse** : la tenue la plus lourde, moi et deux adversaires, puis une rencontre (`?rencontre=nino`, sa cape ; `?rencontre=mobilette&ambiance=nuit`).
 - **L'arrivée** : combien de temps prennent les trois photos après « Fin » (0,5 à 2 s ici, sans carte graphique), et si l'écran tient d'un seul coup en 1920 × 1080.
-- **Le vestiaire au doigt** : ouverture, vitesse d'un choix, la petite pause quand la tête s'affine (0,4 s sur un ordinateur ralenti quatre fois), tourner autour, défiler dans les images.
+- **Le vestiaire au doigt** : ouverture, vitesse d'un choix, les petites pauses quand tout s'arrondit (0,1 à 0,45 s par morceau sur un ordinateur ralenti quatre fois), tourner autour, défiler dans les images.
 - Les peintures brillante, caméléon et rouillée sur sa carte graphique (elle distingue `mediump` et `highp`) : le reflet ne doit pas pétiller.
 - L'écharpe, le bandeau, la cape et le drap en mouvement : regardés en images fixes seulement.
 - **Le son de la mobilette** : personne ne l'a écouté.

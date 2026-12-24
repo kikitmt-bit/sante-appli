@@ -29,8 +29,8 @@ JS = r"""() => {
   const ombre = new THREE.Mesh(new THREE.CircleGeometry(.5, 40).rotateX(-Math.PI / 2).scale(.55, 1, 1.9), new THREE.MeshBasicMaterial({color: 0x1B2440, transparent: true, opacity: .3, depthWrite: false})); ombre.position.y = .002;
   window.__studio = {
     async equiper(corps, velo, fin) { const B = equipementPuys(false), c = Object.assign(copie(B.corps), corps), v = Object.assign(copie(B.velo), velo, {couleurs: Object.assign({}, B.velo.couleurs, velo.couleurs)});
-      const e = await Coureur.equipage({velo: VeloPop.fabriquer(v)}); Figurine.habiller(e, c, fin); eclairerCoureur(e); e.gestesAuto = false; e.prochainRegard = 1e9; return e; },
-    /* o : {corps, velo, fin (2 : la tête en plus fin, comme au vestiaire), vue: {a, h, c, d, f} ou "dos", w, h, pose, seul (le vélo sans son cycliste), fond} */
+      const e = await Coureur.equipage({velo: VeloPop.fabriquer(v, undefined, fin)}); Figurine.habiller(e, c, fin); eclairerCoureur(e); e.gestesAuto = false; e.prochainRegard = 1e9; return e; },
+    /* o : {corps, velo, fin (2 : tout en plus fin, comme au vestiaire), vue: {a, h, c, d, f} ou "dos", w, h, pose, seul (le vélo sans son cycliste), fond} */
     async photo(o) {
       const e = o.e || await this.equiper(o.corps || {}, o.velo || {}, o.fin), sc = new THREE.Scene(); sc.add(e.groupe); e.groupe.rotation.y = (o.rot || 0) * Math.PI / 180; e.groupe.updateMatrixWorld(true); const dos = o.vue === "dos", r = moteur(!dos), W = dos ? 1920 : o.w * 2, H = dos ? 1080 : o.h * 2;
       const p = Object.assign({cadence: 80, vitesse: 2, pente: 0, effort: .35, virage: 0, danse: false, vent: 0}, o.pose); e.angle = o.tour == null ? 1.9 : o.tour; for (let k = 0; k < (o.images || 45); k++) { const a = e.angle; e.poser(1 / 30, p); if (!o.libre) e.angle = a; } e.poser(0, p);

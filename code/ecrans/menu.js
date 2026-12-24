@@ -4,7 +4,7 @@
    « Rouler à deux » quand la salle répond, tes sorties, ton coureur. Les Options : options.js. Le salon à deux : salon.js. */
 const MENU = {ouvert: false, feuille: null, sur: 0, jet: 0};
 const MB = {ecran: AMI.salon ? "duo" : "accueil", reprise: null, charge: 0, photo: false, dossier: DOSSIER_MENU};
-const CLE_SORTIES = "bulle_sorties", CLE_PHOTO = "bulle_photo", DESSIN = 5, ENCRE = "#172a38";
+const CLE_SORTIES = "bulle_sorties", CLE_PHOTO = "bulle_photo", DESSIN = 6, ENCRE = "#172a38";
 const escM = t => String(t === undefined || t === null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const kmBulle = m => (m / 1000).toFixed(m < 99950 ? 1 : 0).replace(".", ",") + " km";
 const ptsBulle = q => q.map(p => p.join(",")).join(" ");
@@ -110,8 +110,8 @@ async function majPhotoBulle() {
   if (MB.photo || p && tenue === p.tenue && p.dessin === DESSIN || !p && tenue === "null" || COUREUR.etat !== "pret" || !CHANTIER.pret || !MENU.ouvert || VEST.el) return;
   MB.photo = true; let e = null;
   try {
-    const f = tenueBulle(); e = await Coureur.equipage({velo: VeloPop.fabriquer(f.velo)});
-    Figurine.habiller(e, f.corps); eclairerCoureur(e);
+    const f = tenueBulle(); e = await Coureur.equipage({velo: VeloPop.fabriquer(f.velo, undefined, 2)});
+    Figurine.habiller(e, f.corps, 2); eclairerCoureur(e);
     ecrireLS(CLE_PHOTO, {tenue, dessin: DESSIN, image: photoDe(e)});   // DESSIN : à monter d'un cran quand le cycliste ou le vélo change d'allure, la photo gardée se refait
   } catch (err) { console.warn("photo du coureur :", err); ecrireLS(CLE_PHOTO, {tenue, dessin: DESSIN, image: p && p.image || ""}); }   // jamais deux essais pour la même tenue
   if (e) libererApercuBulle(e);
