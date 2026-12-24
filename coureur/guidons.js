@@ -4,7 +4,7 @@
      centre            où passe son milieu (défaut [0, 0]) ; il reste droit sur 5 cm de chaque côté : le compteur s'y accroche
      ligne(s)          la ligne d'un côté, du milieu vers le bout ; tour : le nombre de points de sa courbe
      poignee           à partir d'où (0 à 1) c'est la guidoline ou la poignée ; avant : `tube`, la couleur du métal
-     faire(o)          ce qu'il a de plus (o.tube, o.boite, o.boule, o.anneau, en mêmes mesures)
+     faire(o)          ce qu'il a de plus (o.tube, o.boite, o.boule, en mêmes mesures)
      levier(s)         la lame du frein : [le collier, le coude, le bout]
      mains(s)          les trois prises : cocotte (la prise de tous les jours et la danseuse), cintre (assis dans une côte), bas (vite, en descente) : le milieu de la main, sur la ligne du guidon (la direction et
                        l'épaisseur de la barre sont lues dessus : coureur.js y ferme la main) ; ou, si on tient autre chose que la ligne : { de, a, r }, le bout de barre tenu et son rayon ; coude : où se pose le coude, plie : de combien le bras est tendu (défaut .92)
@@ -72,12 +72,5 @@ const GUIDONS_VELO = (function () {
       levier: s => [[.0, 0, s * .16], [-.0, -.034, s * .165], [.03, -.04, s * .262]],
       mains: s => ({ cocotte: [.06, .005, s * .283], cintre: [0, 0, s * .15], bas: [.075, .006, s * .285] }), dos: s => ({ cocotte: [s * .85, .5, 0], cintre: [s * .25, 1, 0], bas: [s * .8, .6, 0] }) },
 
-    /* un vrai volant, à trois branches */
-    volant: { nom: "Volant", r: .0125, droit: true, tube: NOIR, poignee: 1, cloche: .055,
-      ligne: s => [[0, 0, 0], [0, 0, s * .075]],
-      faire(o) { const R = .165, C = [.02, .085, 0], a = .62, n = 28, pt = (t, r) => [C[0] + Math.sin(t) * r * Math.sin(a), C[1] + Math.sin(t) * r * Math.cos(a), Math.cos(t) * r], pi = Math.PI;   // le cercle, penché vers le coureur
-        o.tube([[0, 0, 0], [C[0] + .012, C[1] - .02, 0]], .015, NOIR); o.boule(C, .036, NOIR); o.boule([C[0] - .02, C[1] + .014, 0], .022, o.C2);
-        for (const t of [-.12, pi + .12, -pi / 2]) o.tube([pt(t, .02), pt(t, R)], .0095, CHROME, 6); o.anneau(Array.from({ length: n }, (_, i) => pt(i / n * 2 * pi, R)), .0155, o.gd); },
-      mains: s => { const p = t => [.02 + Math.sin(t) * .165 * .581, .085 + Math.sin(t) * .165 * .814, s * Math.cos(t) * .165], q = t => ({ de: p(t - .14), a: p(t + .14), r: .0155 }); return { cocotte: q(.36), cintre: q(.3), bas: q(.1) }; }, dos: s => ({ cocotte: [s * .75, .65, 0], cintre: [s * .8, .6, 0], bas: [s * .9, .4, 0] }) },
   };
 })();

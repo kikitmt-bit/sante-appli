@@ -69,14 +69,6 @@ const CHAPEAUX = (function () {
         const w = 7.4; o.mettre(o.nappe(F, { u0: a, u1: z, nu: 9, haut: u + w, bas: u - w, nv: 4, lisse: false, bords: false, eps: (v, x) => { const k = (x - u) / w; return .022 * Math.sqrt(Math.max(0, 1 - k * k)) * lis(a - 2, a + 9, v) * lis(z + 2, z - 9, v) + .001; }, col: o.hc }), "boudin", { appui: "libre" }); }
       paires(s => o.ruban(S, [[s * 96, b(96) + 5], [s * 96, 50], [s * 96, 88]], .020, f, "travers", .0195));
       o.sangles(S, b, 74, 116); return { S, relief: .023 }; } },
-    /* le casque bol du BMX : rond, un bord caoutchouc, dix trous */
-    bol: { nom: "Casque bol", bord: [[0, 29], [60, 24], [90, 13], [135, -4], [180, -14]], faire(o) {
-      const S = o.moule((a, lat) => .032 - .006 * Math.pow(lis(o.bord(a) + 14, o.bord(a) - 2, lat), 2)), F = meridien(o, S), b = u => o.bord(Math.abs(u));
-      o.dome(S, b, { nu: 36, nv: 7, col: o.hc, tour: "#2A2A30", colBord: "#2A2A30" }, "bol");
-      const trou = (v, u, rv, ru) => { for (const [k, e, c] of [[1.28, .0012, o.sombre(o.hc, .76)], [1, .0024, "#22252D"]]) { const h = x => ru * k * Math.sqrt(Math.max(0, 1 - Math.pow((x - v) / (rv * k), 2))); o.mettre(o.nappe(F, { u0: v - rv * k, u1: v + rv * k, nu: 6, haut: x => u + h(x), bas: x => u - h(x), nv: 1, eps: e, bords: false, muet: true, col: c }), k > 1 ? "rebord" : "trou", { appui: "libre" }); } };
-      for (const [v, u] of [[62, 13], [90, 13], [118, 13], [76, 38], [106, 38]]) paires(s => trou(v, s * u, 8.5, 4.2));
-      o.mettre(o.nappe(S, { ...TOUR, nu: 36, haut: u => b(u) + 15.5, bas: u => b(u) + 11, nv: 1, eps: .0016, bords: false, muet: true, col: o.c1 === o.hc ? o.c2 : o.c1 }), "filet", { appui: "libre" });
-      o.sangles(S, b, 66, 118); return { S, relief: .002 }; } },
     /* le chapeau de paille : une calotte plate, son ruban, un large bord qui ondule */
     paille: { nom: "Chapeau de paille", couleur: "#E3BE72", bord: [[0, 27], [90, 17], [180, 6]], faire(o) {
       const N = 26, S = o.moule((a, lat) => .019 + .030 * Math.exp(-Math.pow((lat - 58) / 15, 2)) + .006 * lis(66, 86, lat)), b = o.bordPlan(S, 27, 7), p = o.nuance(o.hc);

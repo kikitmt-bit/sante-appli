@@ -46,12 +46,6 @@ const HABITS = (function () {
       for (const s of [1, -1]) o.nappe({ u0: s > 0 ? .30 : -PI, u1: s > 0 ? PI : -.30, nu: 14, haut: 1.524, bas, nv: 3, eps: (u, y) => .012 - .003 * lis(1.49, 1.524, y), col: o.clair(o.c1, .14), lisse: true }, "col");
       o.bande(-.05, .05, 1, () => 1.405, () => .985, .0022, o.nuance(o.c1), "patte", 8);
       for (let k = 0; k < 5; k++) o.bouton(o.TS(0, 1.375 - k * .085, .003), .0065, o.c2 === o.c1 ? "#F2F0E8" : o.c2); } },
-    /* le maillot de laine d'autrefois : col rabattu, trois boutons, deux poches devant */
-    laine: { nom: "Maillot de laine", fin: .72, ep: () => .004, ample: .003, poignet: "cotes", poches: true, ourlet: .045, faire(o) {
-      const bas = u => { const a = milieu(u); return a > .95 ? 1.482 : 1.482 - .034 * lis(.95, .5, a) + .05 * lis(.46, .12, a); };
-      for (const s of [1, -1]) o.nappe({ u0: s > 0 ? .10 : -PI, u1: s > 0 ? PI : -.10, nu: 12, haut: 1.524, bas, nv: 2, eps: (u, y) => .010 - .003 * lis(1.49, 1.524, y), col: o.c2, lisse: true }, "col");
-      for (let k = 0; k < 3; k++) o.bouton(o.TS(0, 1.445 - k * .036, .003), .006, o.c2);
-      paires(s => { const a = s > 0 ? .28 : -1.0, b = s > 0 ? 1.0 : -.28; o.bande(a, b, 4, () => 1.394, u => 1.366 - .012 * dent((u - a) / (b - a)), .004, o.sombre(o.c1, .78), "rabat"); o.bouton(o.TS(s * .64, 1.366, .005), .006, o.c2); }); } },
     /* le gros pull : col roulé, bords côtelés */
     pull: { nom: "Gros pull", fin: 1, ep: (u, y) => .013 + .005 * lis(1.15, 1.0, y), ample: .010, poignet: "cotes", ourlet: .055, faire(o) { o.colRoule(); } },
     debardeur: { nom: "Débardeur", fin: 0, faire(o) { o.tour(1.522, 1.500, .007, o.c2, "col"); } },
@@ -72,7 +66,6 @@ const HABITS = (function () {
       for (let j = 0; j < 7; j++) { const y = 1.448 - j * .073, n = 13; for (const u of o.autour(n, j % 2 / 2, y)) if (!(milieu(u) < .14 || AISSELLE(u, y))) o.rond(o.ici(u, y), .0235, o.c2, .0025, { n: 9 }); } },
       bras(o, B) { for (const [t, a] of [[.12, 1.2], [.12, 2.6], [.30, .5], [.30, 1.9], [.30, 3.3], [.48, 1.2], [.48, 2.6], [.66, .5], [.66, 1.9], [.66, 3.3], [.84, 1.2], [.84, 2.6]]) if (t < B.fin - .07) o.rond(B.ici(t, a), .0215, o.c2, .003, { n: 9 }); } },
     echarpe: { nom: "Écharpe" }, puys: { nom: "Chaîne des Puys" },
-    rayures: { nom: "Marinière", muet: true, peinture: o => (u, y) => y < 1.45 && RANG(y) % 2 ? o.c2 : o.c1, rayes: .0248 },
     damier: { nom: "Damier", muet: true, peinture: o => (u, y) => (Math.floor(u / (PI / 12)) + Math.floor(RANG(y) / 2)) & 1 ? o.c2 : o.c1 },
     /* de grands V qui descendent des épaules, devant comme derrière */
     chevrons: { nom: "Chevrons", dessus(o) { const y = u => { const a = milieu(u); return .20 * Math.min(a, PI - a) / (PI / 2); };
@@ -118,9 +111,6 @@ const HABITS = (function () {
   const large = o => [[0, .072, .072, o.b1], [.22, o.rh + .012, o.rh + .012, o.b1], [1, o.rg + .02, o.rg + .02, o.b1]];
   const BAS = {
     cuissard: { nom: "Cuissard" }, short: { nom: "Short" }, pantalon: { nom: "Pantalon" },
-    /* le collant d'hiver : comme le cuissard, jusqu'à la cheville, une bande sur toute la jambe */
-    collant: { nom: "Collant long", cuisse: o => [[0, .07, .07, o.b1], [.13, o.rr(.13), o.rr(.13), o.cote], [.4, o.rr(.4) * 1.02, o.rr(.4) * 1.08, o.cote, .004], [.84, o.rg + .008, o.rg + .010, o.cote, .003], [1, o.rg + .004, o.rg + .004, o.b1]],
-      mollet: o => [[0, .062, .062, o.cote], ...[.12, .29, .43, .6, .8].map(t => o.galbe(t, .005, o.cote)), o.galbe(.93, .007, o.b2), o.galbe(.965, .007, o.colS), o.galbe(1, .004, o.colS)] },
     /* la culotte de golf : bouffante jusque sous le genou, une bande boutonnée, puis la chaussette */
     golf: { nom: "Culotte de golf", hautes: .2, cuisse: o => [[0, .072, .072, o.b1], [.22, o.rh + .012, o.rh + .012, o.b1], [.6, o.rh + .012, o.rh + .016, o.b1], [.9, o.rg + .030, o.rg + .034, o.b1], [1, o.rg + .026, o.rg + .028, o.b1]],
       mollet: o => [[0, o.rg + .026, o.rg + .028, o.b1], [.09, o.rg + .026, o.rg + .030, o.b1, -.006], [.17, o.rg + .008, o.rg + .014, o.b1, -.010], [.17, o.rg + .011, o.rg + .018, o.b2, -.010], [.22, o.rg + .010, o.rg + .018, o.b2, -.012], [.22, o.rg, o.rg + .004, o.colS, -.012], ...o.mollet.filter(r => r[0] > .24)] },
@@ -145,28 +135,17 @@ const HABITS = (function () {
     souliers: { nom: "Souliers de cuir", semelle: ["#4A3222", .012], faire(o) { const f = o.sombre(o.col, .74);
       o.forme(o.pied.map(([t, x, z]) => [t, x * .97, z * .96]), o.col); o.forme([[.76, .049, .0305], [.86, .0445, .0245], [1, .030, .0168]], f, .0022, undefined, undefined, [false, true]); o.forme([[0, .040, .036], [.16, .046, .043], [.27, .048, .041]], f, .0022, undefined, undefined, [true, false]);
       for (let i = 0; i < 4; i++) o.pave(.044 - i * .003, .005, .008, .002, 0, .094 - i * .0105, .36 + i * .075, "#E8DCC0", -.32); o.pave(.080, .012, .070, .004, 0, -.006, .13, "#4A3222", 0); } },
-    /* les bottes de pluie : une tige large et droite, un rebord clair, une grosse semelle */
-    bottes: { nom: "Bottes de pluie", semelle: ["#F0E6CE", .022], faire(o) { o.forme(o.pied.map(([t, x, z]) => [t, x + .003, z + (t < .5 ? .012 : .008)]), o.col); o.forme([[0, .043, .020], [.2, .050, .022], [.3, .051, .018]], o.sombre(o.col, .82), .003, undefined, undefined, [true, false]); },
-      tige: o => { const r = o.large ? .076 : .066, b = o.sombre(o.col, .82); return [...o.mollet.filter(x => x[0] < .40), o.enPlace(.40), [.40, r - .012, r - .012, b, -.006], [.40, r + .003, r + .003, b, -.006], [.445, r + .003, r + .003, b, -.006], [.445, r, r, o.col, -.006], [.78, .058, .060, o.col, -.006], [1, .054, .058, o.col, -.002]]; } },
     /* les sandales : semelle de liège, trois brides ; on voit la chaussette (ou le pied) */
     sandales: { nom: "Sandales", semelle: ["#C79A62", .020], faire(o) { const c = o.nu ? o.f.peau : o.colS; o.forme(o.pied.map(([t, x, z]) => [t, x * .92, z * .92]), c);
       for (const [t, l, x, z] of [[.24, .020, .0475, .0535], [.50, .026, .049, .045], [.74, .026, .049, .0305]]) o.forme([[t - l / o.lg / 2, x, z], [t + l / o.lg / 2, x, z * .97]], o.col, .0015, undefined, undefined, [false, false]);
       o.pave(.010, .012, .016, .003, o.s * .049, .040, .50, LAITON, 0); } },
   };
-  const GANTS = { mitaines: { nom: "Mitaines" }, longs: { nom: "Longs" }, moufles: { nom: "Moufles" }, aucun: { nom: "Sans" } };
+  const GANTS = { mitaines: { nom: "Mitaines" }, longs: { nom: "Longs" }, aucun: { nom: "Sans" } };
 
   /* ---------- les petits plus ---------- lieu : un seul par endroit (le dernier choisi prend la place) */
   const sousLe = (u, y, y0, l, h) => Math.abs(y - y0) < h && PI - milieu(u) < l / .135;   // caché sous un sac ou un dossard : l et h, sa demi-largeur et sa demi-hauteur sûres
   const PLUS = {
     dossard: { nom: "Dossard", lieu: "dos", cache: (u, y) => sousLe(u, y, 1.2, .070, .062) }, sac: { nom: "Sac à dos", lieu: "dos", cache: (u, y) => sousLe(u, y, 1.21, .085, .10) },
-    /* le sac du coursier : en travers du dos, son grand rabat, deux bandes claires */
-    coursier: { nom: "Sac de coursier", lieu: "dos", cache: (u, y) => sousLe(u, y, 1.125, .115, .062), faire(o) { const c = o.c3, noir = "#24262E", s = o.TO(PI, 1.125, o.couche(PI, 1.125)), M = o.repere(s).multiply(new THREE.Matrix4().makeRotationZ(-.22));
-      const L = [], cles = [[PI + .95, 1.06], [PI + .3, 1.24], [PI - .42, 1.44], [1.95, 1.488], [1.2, 1.496], [.58, 1.462], [0, 1.32], [-.75, 1.165], [-1.55, 1.06]];
-      for (let i = 0; i < cles.length - 1; i++) for (let k = 0; k < 3; k++) { const [a, b] = [cles[i], cles[i + 1]], t = k / 3, u = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, m = milieu(u); L.push(o.TO(u, y, o.couche(u, y, false) + .004 + .012 * Math.max(0, 1 - Math.abs(m - 1.45) / .6))); }
-      o.ruban(L, .036, .006, noir, "sangle");
-      o.bloc(M, .335, .215, .095, .038, 0, 0, .046, noir, s, "corps du sac"); o.bloc(M, .345, .165, .030, .013, 0, .035, .092, c, s, "rabat");
-      for (const x of [-.095, .095]) { o.bloc(M, .024, .175, .008, .003, x, .008, .107, noir, s, "sangle"); o.bloc(M, .036, .024, .010, .003, x, -.052, .108, "#C9CED6", s, "boucle"); }
-      o.bloc(M, .120, .020, .006, .002, 0, .062, .107, "#F2F1EA", s, "bande claire"); } },
     /* la grande caisse du livreur : un cube sur le dos, son couvercle, une bande claire tout autour */
     caisse: { nom: "Caisse de livreur", lieu: "dos", cache: (u, y) => sousLe(u, y, 1.24, .13, .15), faire(o) { const c = o.c3, noir = "#24262E", s = o.TO(PI, 1.24, o.couche(PI, 1.24)), M = o.repere(s).multiply(new THREE.Matrix4().makeRotationX(.10));
       paires(k => { const L = [[2.72, 1.33], [2.35, 1.46], [1.60, 1.492], [.9, 1.478], [.58, 1.40], [.62, 1.28], [1.0, 1.19], [1.6, 1.16], [2.5, 1.15]].map(([u, y]) => o.TO(k * u, y, o.couche(u, y, false) + .008)); o.ruban(L, .036, .007, noir, "sangle"); });

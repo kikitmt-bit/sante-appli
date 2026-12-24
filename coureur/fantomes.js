@@ -7,6 +7,7 @@ const FANTOMES = (function () {
   "use strict";
   const PI = Math.PI, BLANC = "#FCFCFA", LISERE = "#A9E4F0", NOIR = "#1C1C22";
   const lis = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const milieu = u => Math.abs(Math.atan2(Math.sin(u), Math.cos(u))), dent = x => { const t = ((x % 1) + 1) % 1; return 1 - Math.abs(2 * t - 1); };   // comme dans habits.js
   const paires = f => { for (const s of [1, -1]) f(s); };
   /* le petit fantôme brodé : un corps rond, trois festons, deux yeux */
   const broderie = (o, F, k) => { const H = [], n = 9; for (let i = 0; i <= n; i++) { const a = PI * i / n; H.push([-k * .62 * Math.cos(a), k * (.32 + .62 * Math.sin(a))]); }
@@ -23,9 +24,19 @@ const FANTOMES = (function () {
   });
   Object.assign(HABITS.HAUTS, {
     combinaison: { ...HABITS.HAUTS.long, nom: "Combinaison", reserve: true, poches: false },
-    ancien: { ...HABITS.HAUTS.laine, nom: "Laine blanche", reserve: true, poches: false },
+    /* le maillot de laine d'autrefois : col rabattu, trois boutons, deux poches devant */
+    ancien: { nom: "Laine blanche", reserve: true, fin: .72, ep: () => .004, ample: .003, poignet: "cotes", ourlet: .045, faire(o) {
+      const bas = u => { const a = milieu(u); return a > .95 ? 1.482 : 1.482 - .034 * lis(.95, .5, a) + .05 * lis(.46, .12, a); };
+      for (const s of [1, -1]) o.nappe({ u0: s > 0 ? .10 : -PI, u1: s > 0 ? PI : -.10, nu: 12, haut: 1.524, bas, nv: 2, eps: (u, y) => .010 - .003 * lis(1.49, 1.524, y), col: o.c2, lisse: true }, "col");
+      for (let k = 0; k < 3; k++) o.bouton(o.TS(0, 1.445 - k * .036, .003), .006, o.c2);
+      paires(s => { const a = s > 0 ? .28 : -1.0, b = s > 0 ? 1.0 : -.28; o.bande(a, b, 4, () => 1.394, u => 1.366 - .012 * dent((u - a) / (b - a)), .004, o.sombre(o.c1, .78), "rabat"); o.bouton(o.TS(s * .64, 1.366, .005), .006, o.c2); }); } },
     /* sous le drap : des manches larges, rien d'autre */
     drap: { nom: "Drap", reserve: true, fin: 1, ep: () => .010, ample: .018, poignet: "libre", faire() {} },
+  });
+  /* le bas de la combinaison : jusqu'à la cheville, une bande sur toute la jambe */
+  Object.assign(HABITS.BAS, {
+    collant: { nom: "Collant", reserve: true, cuisse: o => [[0, .07, .07, o.b1], [.13, o.rr(.13), o.rr(.13), o.cote], [.4, o.rr(.4) * 1.02, o.rr(.4) * 1.08, o.cote, .004], [.84, o.rg + .008, o.rg + .010, o.cote, .003], [1, o.rg + .004, o.rg + .004, o.b1]],
+      mollet: o => [[0, .062, .062, o.cote], ...[.12, .29, .43, .6, .8].map(t => o.galbe(t, .005, o.cote)), o.galbe(.93, .007, o.b2), o.galbe(.965, .007, o.colS), o.galbe(1, .004, o.colS)] },
   });
   Object.assign(HABITS.PLUS, {
     /* le dos du drap : il tombe des épaules, s'évase en plis et finit en festons qui volent derrière la selle */
