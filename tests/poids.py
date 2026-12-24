@@ -22,7 +22,9 @@ PESER = """async () => {
     for (const c in P[k].choix) { const t = {corps: copie(B.corps), velo: copie(B.velo)}; t[sorte][k] = P[k].plusieurs ? [c] : c; L.push([c, await peser(t.corps, t.velo)]); }
     if (P[k].plusieurs) { const t = {corps: copie(B.corps), velo: copie(B.velo)}; t[sorte][k] = []; L.push(["rien", await peser(t.corps, t.velo)]); }
     L.sort((a, b) => a[1] - b[1]); R.push([sorte, k, L]); lourd[sorte][k] = P[k].plusieurs ? L.map(x => x[0]).filter(c => c !== "rien") : L[L.length - 1][0]; }
-  return {base: await peser(B.corps, B.velo), pieces: R, lourd: await peser(lourd.corps, lourd.velo), tenue: lourd, erreurs: __erreurs}; }"""
+  // le fantôme : chaque tenue de sa garde-robe, avec son vélo ou avec le plus lourd des tiens
+  const F = []; for (const [k, T] of Object.entries(FANTOMES.TENUES)) for (const [nom, velo] of [["son vélo", Object.assign(copie(B.velo), T.velo, T.son)], ["le plus lourd des tiens", Object.assign(copie(lourd.velo), T.velo)]]) F.push([`${T.nom}, ${nom}`, await peser(Object.assign(copie(B.corps), T.corps), velo)]);
+  return {fantomes: F, base: await peser(B.corps, B.velo), pieces: R, lourd: await peser(lourd.corps, lourd.velo), tenue: lourd, erreurs: __erreurs}; }"""
 
 if __name__ == "__main__":
     with ouvrir("leger=1&diag=1") as (p, s):
@@ -35,6 +37,9 @@ if __name__ == "__main__":
     print(f"la tenue de base : {r['base']:.0f} ; la plus lourde possible : {r['lourd']:.0f}")
     if r["lourd"] > TENUE:
         trop.append(f"la tenue la plus lourde : {r['lourd']:.0f} triangles, {TENUE} au plus")
+    for nom, n in r["fantomes"]:
+        print(f"le fantôme, {nom} : {n:.0f}")
+        trop += [f"le fantôme, {nom} : {n:.0f} triangles, {TENUE} au plus"] if n > TENUE else []
     trop += r["erreurs"]
     print("\n".join(["TROP LOURD :"] + trop) if trop else "BON : aucune pièce trop lourde")
     sys.exit(bool(trop))

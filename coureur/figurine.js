@@ -21,13 +21,13 @@ window.Figurine = (function () {
   const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
   /* ---------- le catalogue (ce qui se choisit ; plus tard, ce qui se gagne) ---------- */
-  const noms = L => Object.fromEntries(Object.entries(L).map(([k, p]) => [k, p.nom]));
+  const noms = L => Object.fromEntries(Object.entries(L).filter(([, p]) => !p.reserve).map(([k, p]) => [k, p.nom]));   // reserve : la garde-robe du fantôme (fantomes.js)
   const PIECES = {
     peau: { nom: "Peau", couleurs: ["#F6D2B4", "#EDBB94", "#D49A6E", "#B47A50", "#8A5636", "#5E3A24"] },
     yeux: { nom: "Yeux", choix: { points: "Points", ovales: "Ovales", grands: "Grands yeux BD", mi: "Mi-clos" } },
     iris: { nom: "Couleur des yeux", couleurs: ["#3A2A1E", "#3A78C8", "#3E9A5A", "#8A5A2E", "#7A4AC8"] },
     bouche: { nom: "Bouche", choix: { sourire: "Sourire", dents: "Grand sourire", o: "Oh !", neutre: "Sérieux" } },
-    coiffure: { nom: "Coiffure", choix: { rase: "Rasé", courte: "Courte", meche: "Mèche", crete: "Crête", queue: "Queue de cheval", afro: "Afro", longue: "Carré" } },   // (lot 2e) l'identifiant « longue » est gardé (choix sur l'appareil) : c'est maintenant un carré
+    coiffure: { nom: "Coiffure", choix: { rase: "Rasé", courte: "Courte", meche: "Mèche", crete: "Crête", queue: "Queue de cheval", afro: "Afro", longue: "Carré", chignon: "Chignon" } },   // (lot 2e) l'identifiant « longue » est gardé (choix sur l'appareil) : c'est maintenant un carré
     cheveux: { nom: "Cheveux", couleurs: ["#2A1E18", "#6A4228", "#B87A3A", "#E8C060", "#C8442E", "#E8E4DC", "#3A7AE0", "#E85AA0"] },
     barbe: { nom: "Barbe", choix: { aucune: "Aucune", courte: "Courte", moustache: "Moustache", longue: "Longue" } },
     tete: { nom: "Sur la tête", choix: { route: "Casque de route", aero: "Casque aéro", foot: "Casque de foot US", casquette: "Casquette", envers: "Casquette à l'envers", ...noms(CHAPEAUX.COIFFES), aucun: "Rien" } },
@@ -281,6 +281,14 @@ window.Figurine = (function () {
       const A = pt(k, -1), B = pt(k, 1), C = pt(k + 1, 1), D = pt(k + 1, -1); for (let T of [[A, B, C], [A, C, D]]) { if (B.p.clone().sub(A.p).cross(C.p.clone().sub(A.p)).dot(A.n) < 0) T = [T[0], T[2], T[1]]; F.tri(...T, typeof c === "function" ? c(k) : c, null, true); for (const v of T) fl.push(s * w(v.i)); } }
     const g = F.fin(); g.userData.flotte = fl; return g;
   }
+  /* un drap, une cape : une nappe à deux faces. P(u, t) → un point du squelette, u de -1 à 1 en travers, t de 0 en haut à 1 en bas ; col(i, j) sa couleur ; vent(t) : combien elle ondule (sous .3 elle garde son trait d'encre) */
+  function drap(P, nu, nv, col, vent) {
+    const F = new Gb.Fabrique(), fl = [], G = [], u = i => i / nu * 2 - 1;
+    for (let i = 0; i <= nu; i++) { G.push([]); for (let j = 0; j <= nv; j++) { const e = .01, a = P(u(i) + e, j / nv).p.clone().sub(P(u(i) - e, j / nv).p), b = P(u(i), Math.min(1, j / nv + e)).p.clone().sub(P(u(i), Math.max(0, j / nv - e)).p), q = P(u(i), j / nv), n = a.cross(b).normalize(); if (n.dot(q.n) < 0) n.negate(); G[i].push(Object.assign({}, q, { n, w: vent(j / nv) })); } }
+    for (const s of [1, -1]) { const pt = q => Object.assign({}, q, { p: q.p.clone().addScaledVector(q.n, s * .0016), n: q.n.clone().multiplyScalar(s), coupe: s < 0 ? 6 : 0 });   // l'envers n'a ni trait ni couture : ceux de l'endroit suffisent
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const [A, B, C, D] = [G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1]].map(pt);
+        for (let T of [[A, B, C], [A, C, D]]) { if (B.p.clone().sub(A.p).cross(C.p.clone().sub(A.p)).dot(A.n) < 0) T = [T[0], T[2], T[1]]; F.tri(...T, s > 0 ? col(i, j) : assombrir(col(i, j), .86), null, true); for (const v of T) fl.push(s * v.w); } } }
+    const g = F.fin(); g.userData.flotte = fl; return g; }
   /* l'établi des habits (habits.js) : de quoi poser une forme sur le tissu. TS : le tissu du haut, en (angle, hauteur, épaisseur) ; une « feuille » F(x, y, e) : le tissu mis à plat, en mètres */
   function etabli(A, f, TS, plus) {
     const [c1, c2, c3] = f.couleurs, [b1, b2] = f.bas_couleurs, H = HABITS.HAUTS[f.haut];
@@ -288,7 +296,7 @@ window.Figurine = (function () {
     // la feuille posée en u0, y0 : x mètres le long du tour, y vers le haut ; elle passe par-dessus les poches
     const ici = (u0, y0) => (x, y, e = 0) => { const u = Gb.glisser(u0, y0 + y, x); return TS(u, y0 + y, e + relief(u, y0 + y)); };
     const triangles = (T, c, nom, muet) => { const F = new Gb.Fabrique(); T = T.filter(t => !t.every(q => q.sous)); if (!T.length) return; for (const [a, b, d] of T) F.tri(a, b, d, c, V().add(a.n).add(b.n).add(d.n), true); if (muet) F.coupe.fill(2); poser(F.fin(), nom); };
-    const o = { A, f, c1, c2, c3, b1, b2, TS, TO, V, voile, brut: nappe, repere, glisser: Gb.glisser, bloc: (M, x, y, z, r, dx, dy, dz, c, p, nom) => A.mettre(placer(pave(x, y, z, r).translate(dx, dy, dz), M), c, p, meta(nom, "libre")), col: plus.uni || c1, peinture: plus.peinture, sombre: assombrir, clair: eclaircir, melange, nuance, feuille: melange(c1, "#3E9A5A", .62), autour: Gb.autour, couche: (u, y, capuche) => couche(f, u, y, capuche), ici,
+    const o = { A, f, c1, c2, c3, b1, b2, TS, TO, V, voile, drap: (P, nu, nv, col, vent, nom) => poser(drap(P, nu, nv, col, vent), nom), brut: nappe, balayer, ROND: Gb.ROND, repere, glisser: Gb.glisser, bloc: (M, x, y, z, r, dx, dy, dz, c, p, nom) => A.mettre(placer(pave(x, y, z, r).translate(dx, dy, dz), M), c, p, meta(nom, "libre")), col: plus.uni || c1, peinture: plus.peinture, sombre: assombrir, clair: eclaircir, melange, nuance, feuille: melange(c1, "#3E9A5A", .62), autour: Gb.autour, couche: (u, y, capuche) => couche(f, u, y, capuche), ici,
       dos: ici(PI, 0), devant: ici(0, 0), tour: (y0, y1, e, c, nom) => A.mettre(plus.surTissu(Object.assign({ haut: y0, bas: y1, nv: 1, eps: e, col: c }, TOUR)), null, null, meta(nom, "torse")),
       nappe: (q, nom) => poser(plus.surTissu(q), nom), poser,
       bande: (u0, u1, nu, haut, bas, eps, col, nom, nv = 1, q = {}) => poser(plus.surTissu(Object.assign({ u0, u1, nu, haut, bas, nv, eps, col, lisse: true, bords: false }, q)), nom),
@@ -485,7 +493,9 @@ window.Figurine = (function () {
       const LB = ep.distanceTo(co), LA = co.distanceTo(po), pasR = MOTIF.rayes, rayer = (L, t0) => { const B = []; for (let t = t0; t < 1; t += 2 * pasR / L) B.push([t, t + pasR / L, c2]); return B; };
       if (MOTIF.rayes) anneauxB = teinter(anneauxB, rayer(LB, .17).map(([a, b, q]) => [a, Math.min(b, manche), q]).filter(([a, b]) => b > a), colM);   // jamais sur la peau
       if (MOTIF.anneaux && !uni && manche >= .5) anneauxB = teinter(anneauxB, MOTIF.anneaux.map(([a, b, k]) => [a, b, f.couleurs[k - 1]]), colM);
-      A.mettre(fuseau(ep, co, F, anneauxB,8,[true,true],false,!!profil), null, "upperarm_" + c);
+      // une bande tout le long de la manche, côté dehors (une facette du tube : aucun triangle de plus)
+      const lelong = L => MOTIF.cote && !uni && manche >= 1 ? L.map(([t, x, z, q, ...r]) => [t, x, z, q === colM ? k => k === (s > 0 ? 5 : 2) ? c2 : colM : q, ...r]) : L;
+      anneauxB = lelong(anneauxB); A.mettre(fuseau(ep, co, F, anneauxB,8,[true,true],false,!!profil), null, "upperarm_" + c);
       if (MOTIF.bras) {   // la manche mise à plat : t le long du bras, a autour (0 : devant, PI / 2 : dehors, PI : derrière)
         const Y = co.clone().sub(ep).normalize(), Z = F.clone().addScaledVector(Y, -F.dot(Y)).normalize(), X = V(s, 0, 0); X.addScaledVector(Y, -X.dot(Y)).normalize();
         const feuille = (t0, a0) => (x, y, e = 0) => { const t = t0 - y / LB, r = rt(t) + am, a = a0 + x / r, n = X.clone().multiplyScalar(Math.sin(a)).addScaledVector(Z, Math.cos(a)); return { p: ep.clone().addScaledVector(Y, t * LB).addScaledVector(n, r + e), n, os: "upperarm_" + c }; };
@@ -498,7 +508,7 @@ window.Figurine = (function () {
         : [[0, rc, rc, peau], [1, rd, rd, peau]];
       if (profil && manche < 1) anneauxA.splice(1,0,[.20,.046*bras,.049*bras,peau,-.003],[.46,.039*bras,.041*bras,peau]);
       if (MOTIF.rayes && manche >= 1) anneauxA = teinter(anneauxA, rayer(LA, .06), colM);
-      A.mettre(fuseau(co, po, F, anneauxA,8,[true,true],false,!!profil), null, "lowerarm_" + c);
+      anneauxA = lelong(anneauxA); A.mettre(fuseau(co, po, F, anneauxA,8,[true,true],false,!!profil), null, "lowerarm_" + c);
       main(A, f, c, s, po, M1, M3, P("index_01_" + c), P("pinky_01_" + c), P("thumb_01_" + c), P("thumb_03_" + c), P("middle_02_" + c), e.os["index_02_" + c] ? P("index_02_" + c) : null);
     }
 
@@ -776,7 +786,7 @@ window.Figurine = (function () {
     // les cheveux : une calotte jusqu'à la ligne des cheveux, d'épaisseur variable (mèche, afro…)
     const colC = cv.sorte === "rase" || cv.sorte === "crete" ? melange(cc, peau, .3) : cc, ligne = ligneDe(cv);
     // la frange : la courte a une ligne nette ; la mèche une longue mèche qui retombe sur le front, de son côté gauche (aussi sous un casque)
-    const frange = ["queue", "longue"].includes(cv.sorte), meche = cv.c === "meche" && cv.sorte !== "rase";
+    const frange = ["queue", "longue", "chignon"].includes(cv.sorte), meche = cv.c === "meche" && cv.sorte !== "rase";
     const dent = u => { const x = ((u / 15) % 1 + 1) % 1; return 1 - Math.abs(x * 2 - 1); };   // 1, 0, 1, 0… d'une colonne à l'autre
     const basC = u => ligne(Math.abs(u)) - (adulte && cv.c!=="rase" && Math.abs(u)>100 ? 5*dent(u)*lis(100,135,Math.abs(u)) : 0) - (frange ? 4.5 * dent(u) * (1 - lis(46, 72, Math.abs(u))) : 0) - (meche ? (cv.sorte === "plaque" ? 8 : 10.5) * Math.exp(-Math.pow((u - 24) / 15, 2)) + (adulte ? .65 : 2.5) * dent(u * 1.5) * (1 - lis(30, 60, Math.abs(u))) : 0);
     // sous un casque, ils s'arrêtent un peu au-dessus de son bord
@@ -790,6 +800,10 @@ window.Figurine = (function () {
         const s = T(lon, lat, .02), ax = s.n.clone().add(V(0, 0, -.35)).normalize(), h = .11 - Math.abs(lat - 60) * .0006;
         A.mettre(placer(new THREE.ConeGeometry(.03, h, 6), new THREE.Matrix4().compose(s.p.clone().addScaledVector(ax, h / 2 - .008), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), ax), V(1, 1, 1))), cc, "head", M("pointe", { enfonce: true }));
       }
+    }
+    const rive = couvert(f) ? BORD[f.tete](180) : 90; if (cv.c === "chignon" && rive > -30) {   // le chignon : une boule, une mèche enroulée autour ; bas sur la nuque sous un couvre-chef
+      const r = T(180, couvert(f) ? Math.min(-12, rive - 8) : 26, .030), R = repere(r); A.mettre(placer(boule(.044, 1, 1.08, .96, .86), R), cc, "head", M("chignon", { enfonce: true }));
+      mettre(balayer(Array.from({ length: 11 }, (_, k) => { const a = k / 10 * 2 * PI; return { p: V(.034 * Math.sin(a), .030 * Math.cos(a), .022).applyMatrix4(R), n: r.n, os: "head" }; }), Gb.ROND(.011, 5), nuance(cc)), "chignon", { enfonce: true });
     }
     if (cv.queue) {   // la queue de cheval : elle part de la nuque, sous le bord de tout couvre-chef
       const r = T(180, -18, epsCheveux(cv, 180, -18)), n = r.n, B = (t) => r.p.clone().addScaledVector(n, -.012 + .075 * Math.sin(t * PI * .6)).add(V(0, -.2 * t, 0));
