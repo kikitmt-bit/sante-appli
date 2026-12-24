@@ -14,7 +14,7 @@ SORTIE = J.ICI.parent / "niveau-japon"; BRUT = J.ICI.parent / "dist/japon-brut";
 def dire(*a): print(f"{time.time() - T0:6.1f} s", *a, flush=True)
 # les morceaux : les mètres où l'on y roule
 from japon_roules import ROULES
-LIEUX = [(0, "La gare du lac"), (300, "Au bord du lac"), (570, "Le vieux tunnel"), (640, "L'ancienne route"), (1200, "La cabane du pêcheur"), (1425, "Les bambous"), (1880, "Le pont rouge"), (2190, "Le village"), (2600, "Les cèdres"), (2980, "Le belvédère"), (3100, "La montée"), (3330, "Le portail rouge"), (3690, "Les lanternes"), (4030, "Le tunnel"), (4200, "Le lac d'en haut"), (4820, "L'auberge"), (5060, "Le ponton")]
+LIEUX = [(0, "La gare du lac"), (300, "Au bord du lac"), (570, "Le vieux tunnel"), (640, "L'ancienne route"), (1200, "La cabane du pêcheur"), (1425, "Les bambous"), (1880, "Le pont rouge"), (2190, "Le village"), (2600, "Le vallon de thé"), (2980, "Le belvédère"), (3100, "La montée"), (3330, "Le portail rouge"), (3690, "Les lanternes"), (4030, "Le tunnel"), (4200, "Le lac d'en haut"), (4820, "L'auberge"), (5060, "Le ponton")]
 
 
 def fenetre(k):

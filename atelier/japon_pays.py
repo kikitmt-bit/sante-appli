@@ -55,7 +55,7 @@ L1, L2, PO, RA, TU, SO, LA, AR, VI, SV, PN = (r[k] for k in ("lacet 1", "lacet 2
 VT = (r["vieux tunnel"] - 24, r["vieux tunnel"] + 24)
 CROIX = 267   # le passage à niveau
 # du mètre, au mètre, côté, écart à l'axe, hauteur au milieu, sorte
-MURS = [(L1 - 36, L1 + 32, -1, 4.6, 2.2, "moussu"), (L1 + 50, L2 - 28, 1, 4.9, 1.9, "moussu"), (L2 - 36, L2 + 27, 1, 4.6, 1.6, "moussu"), (L2 + 30, PO - 7, -1, 4.35, 1.5, "moussu"), (PO + 7, RA - 6, -1, 4.35, 1.9, "moussu"), (RA + 6, TU - 14, -1, 4.6, 2.4, "moussu"),
+MURS = [(L1 - 36, L1 + 32, -1, 4.6, 2.2, "moussu"), (L1 + 50, L2 + 27, 1, 4.75, 1.8, "moussu"), (L2 + 30, PO - 7, -1, 4.35, 1.5, "moussu"), (PO + 7, RA - 6, -1, 4.35, 1.9, "moussu"), (RA + 6, TU - 14, -1, 4.6, 2.4, "moussu"),
         (SO + 3, SO + 97, 1, 4.7, 2.2, "moussu"), (SO + 3, SO + 104, -1, 4.7, 2.6, "moussu"), (r["pointe"] - 48, r["pointe"] + 7, -1, 5.2, 2.4, "moussu"), (AR - 332, AR - 366 + 128, -1, 5.2, .9, "moussu")]
 GLISSIERES = [(SV + 53, L1 + 12, 1, 3.95), (L1 + 42, L2 - 14, -1, 3.95), (L2 + 16, RA + 2, 1, 3.95), (SO + 99, LA + 40, 1, 3.95)]
 GARDE_CORPS = [(476, VT[0] - 3, 1, 4.1), (VT[1] + 4, 1192, 1, 4.1)]   # l'ancienne route : fer noir au bord de l'eau
@@ -142,10 +142,22 @@ def riziere(x, y, d, u, cote, eb=None):
 
 
 GRILLES = (("fine", -2560, 1840, -1000, 1160, 2.5), ("moyenne", -3700, 2900, -2700, 2100, 12.), ("large", -11000, 10000, -9000, 7600, 60.))
+def adoucir(Z, gx, gy, p, s=.86):
+    """entre deux branches de la route, à des hauteurs différentes, le relief faisait des falaises : là où ça monte trop raide, le pied est remonté et le haut abaissé de moitié, en une vraie pente"""
+    b_ = 90; A = np.pad(Z, b_, mode="edge"); C = A.copy()   # une marge : le bord d'en face ne doit pas déborder ici
+    for _ in range(26):
+        for a, b in ((1, 0), (0, 1), (1, 1), (1, -1)):
+            e = s * p * np.hypot(a, b)
+            for q in (1, -1): A = np.maximum(A, np.roll(A, (a * q, b * q), (0, 1)) - e); C = np.minimum(C, np.roll(C, (a * q, b * q), (0, 1)) + e)
+    A, C = A[b_:-b_, b_:-b_], C[b_:-b_, b_:-b_]; X, Y = np.meshgrid(gx, gy); d, i = arbre.query(np.stack([X.ravel(), Y.ravel()], 1), workers=-1); d, i = d.reshape(Z.shape), i.reshape(Z.shape); eb, eh = eau(X, Y); dv, _ = voie(X, Y); lp, ap = le_long(X, Y)
+    k = liss(13, 30, d) * liss(420, 260, d) * liss(-4, -14, np.maximum(eb, eh)) * liss(16, 40, dv) * np.where((np.abs(ap) < 26) & (lp > -9) & (lp < 80), 0, 1); k[:27] = k[-27:] = 0; k[:, :27] = k[:, -27:] = 0
+    for a, b in ((577., 625.), (4034., 4199.)): k = k * liss(20, 50, np.maximum(a - i, i - b))   # pas au-dessus des tunnels
+    return (Z * (1 - k) + (A + C) / 2 * k).astype("f4")
 def _grilles():
     r_ = {}; E = ThreadPoolExecutor(6)
     for n, x0, x1, y0, y1, p in GRILLES:
         gx, gy = np.arange(x0, x1 + p, p), np.arange(y0, y1 + p, p); r_[n] = np.concatenate(list(E.map(lambda L: hauteur_calculee(*np.meshgrid(gx, L)), np.array_split(gy, max(1, len(gy) * len(gx) // 120000))))).astype("f4")
+        if n == "fine": r_[n] = adoucir(r_[n], gx, gy, p)
     return r_
 _G = None
 def sol(x, y):

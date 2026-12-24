@@ -26,7 +26,8 @@ La rive du premier lac, le vieux tunnel et le relief viennent de la vraie route 
 | 1430-1660 | 6. Le passage dans les bambous | ajout | tiges hautes des deux côtés, rayures de soleil sur la route |
 | 1939 | 7. Le pont rouge et les rizières pleines d'eau | ajout | terrasses, reflets du ciel |
 | 2207-2567 | 8. Le village | 24:50, 26:10 | tuiles, murets, potagers, épicerie, abri de bus en tôle, miroir orange, fils |
-| 2742 | 9. Le virage au sol rouge (premier lacet) | 27:20 | cèdres, mur de pierre, miroir |
+| 2609-2888 | le vallon de thé (ajouté le 24/12 au soir) | ajout | des haies rondes qui suivent la route, dans le creux du lacet, et sur la grande pente au-dessus |
+| 2742 | 9. Le virage au sol rouge (premier lacet) | 27:20 | mur de pierre, miroir |
 | 3039 | 10. Le belvédère | ajout | trouée à droite : toits, rizières, tout le premier lac |
 | 3238 | deuxième lacet, sous les cèdres | 28:10 | |
 | 3419 | 11. **Le portail rouge = l'image validée** | 26:20 | lac et village en bas à GAUCHE, portail, escalier, hortensias à droite, sommet de la montagne dans l'axe ; replat jusqu'à 3687 |
