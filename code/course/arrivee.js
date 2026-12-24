@@ -96,7 +96,7 @@ const PLANS = {
   effort: [[[2.7, -.75, .5], [.1, 0, 1.2], 44], [[1.9, -2, .7], [.1, 0, 1.12], 42]],   // en danseuse
   coeur: [[[1.35, -.62, 1.5], [0, .02, 1.36], 31], [[1.05, -1.05, 1.34], [0, .02, 1.36], 32]],
   cadence: [[[.6, -1.45, .38], [.02, 0, .47], 42], [[-.75, -1.4, .55], [.02, 0, .45], 42]],
-  pente: [[[-3, -1.1, .55], [3, .1, 1.45], 50], [[-2.4, 1.3, .5], [3, -.25, 1.5], 52]],
+  pente: [[[-3, -1.1, .55], [3, .1, 1.45], 50], [[-2.5, .7, .5], [3, -.35, 1.5], 52]],
   denivele: [[[3.5, -1.3, 1.35], [-6, .5, 1.05], 52], [[3.2, 1.1, 1.25], [-6, -.9, 1], 52]],
   descente: [[[-3.6, .9, 1.7], [8, -.4, .2], 58]],
   col: [[[-3.6, -1.5, 1.5], [6, -.55, 1.7], 58]],
@@ -106,12 +106,12 @@ const PLANS = {
   double: [[[3.7, -.1, .75], [-.4, -.3, 1], 40]],
   ami: [[[4.2, -.3, .95], [.2, -.6, 1.05], 40]],
 };
-function photographier(c, toile) {
+function photographier(c, toile, larg = 1080, haut = larg) {   // larg × haut : plus petite si l'écran l'est
   const A = ARRIVEE, E = COUREUR.e, P = PELOTON.moi, F = FANTOME_C, {s, v, vd, vn} = S, garde = {M: {...M}, VELO: {incl: VELO.incl, tangage: VELO.tangage, danse: VELO.danse, cadence: VELO.cadence}, x: P.x, vx: P.vx, cam: {p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, aspect: camera.aspect}, auto: E.gestesAuto, vF: F.v};
-  const N = Math.min(IMAGE.w, IMAGE.h, 1080), {w, h} = IMAGE, x = c.plan === "double" ? -.72 : 0, ici = q => { const p = pose(c.s + q[0], trajectoire(c.s) + q[1]); return new THREE.Vector3(p.x, p.y + q[2], p.z); };
+  const {w, h} = IMAGE, k = Math.min(1, w / larg, h / haut), W = Math.round(larg * k), H = Math.round(haut * k), x = c.plan === "double" ? -.72 : 0, ici = q => { const p = pose(c.s + q[0], trajectoire(c.s) + q[1]); return new THREE.Vector3(p.x, p.y + q[2], p.z); };
   let corps = null; A.photo = true; A.danse = c.plan === "effort";
   try {
-    const [de, vers, angle, roulis] = c.vue, o = ici(de); o.y = Math.max(o.y, hauteur(o.x, o.z) + .3); camera.position.copy(o); camera.lookAt(ici(vers)); if (roulis) camera.rotateZ(roulis); camera.fov = angle; camera.aspect = 1; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    const [de, vers, angle, roulis] = c.vue, o = ici(de); o.y = Math.max(o.y, hauteur(o.x, o.z) + .3); camera.position.copy(o); camera.lookAt(ici(vers)); if (roulis) camera.rotateZ(roulis); camera.fov = angle; camera.aspect = W / H; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     S.s = c.s; S.vd = S.v = c.v; S.vn = clamp((c.v - 2.5) / 7, 0, 1.2); BLOCS.vue = BLOCS.vueCartes = null; E._rangerBidon(); E.geste = null; E.gestesAuto = false;
     if (c.b) { const R = c.b.fiche.rencontre; PELOTON.L.forEach(rendreCorps); corps = R ? RENCONTRE.corps : PELOTON.corps.find(k => !k.pris); if (!corps) PELOTON.corps.push(corps = nouvelAdversaire(PELOTON.corps.length)); corps.habiller(c.b.fiche); corps.g.scale.setScalar(c.b.allure.taille || 1); }
     cacherSecond(F); const second = c.plan === "ami" ? AMI : c.plan === "record" && c.avant && F.e && FANTOME.choix !== "aucun" ? F : null, geste = {record: "feteRecord", content: "salut"}[c.plan], fin = 34, dt = 1 / 24;
@@ -127,7 +127,7 @@ function photographier(c, toile) {
     }
     if (c.plan === "coeur") { const o = ici([0, 0, 1.42]), d = E.os.head.getWorldPosition(new THREE.Vector3()).sub(o); d.y += .07; camera.position.add(d); camera.updateMatrixWorld(); }   // le gros plan suit la tête, où que le guidon et le virage la mettent
     traitsMaj(0, 0); if (LAMPE.feux && c.vue[0][0] > 0) LAMPE.feux.visible = false;   // de face, le feu rouge brillerait à travers lui
-    IMAGE.taille.value.set(N, N); IMAGE.demi.value.set(N / 2, N / 2); renderer.setViewport(0, 0, N, N); dessiner(); toile.width = toile.height = N; toile.getContext("2d").drawImage(renderer.domElement, 0, renderer.domElement.height - N, N, N, 0, 0, N, N);
+    IMAGE.taille.value.set(W, H); IMAGE.demi.value.set(W / 2, H / 2); renderer.setViewport(0, 0, W, H); dessiner(); toile.width = W; toile.height = H; toile.getContext("2d").drawImage(renderer.domElement, 0, renderer.domElement.height - H, W, H, 0, 0, W, H);
   } finally {   // tout comme avant : la course reprend où elle en était
     A.photo = A.danse = false; Object.assign(S, {s, v, vd, vn}); Object.assign(M, garde.M); Object.assign(VELO, garde.VELO); Object.assign(P, {x: garde.x, vx: garde.vx, ax: 0}); if (corps) corps.cacher(); cacherSecond(F); cacherSecond(AMI); Object.assign(F, {v: garde.vF, avant: null});
     E._rangerBidon(); E.geste = null; E.gestesAuto = garde.auto; COUREUR.vPrec = null; BLOCS.vue = BLOCS.vueCartes = null; IMAGE.taille.value.set(w, h); IMAGE.demi.value.set(w / 2, h / 2); renderer.setViewport(0, 0, w, h);
@@ -139,6 +139,7 @@ function ouvrirArrivee(b, {titre, note = "", boutons, discrets = "", L = arrivee
   const p = $("panneau"), gen = ++ARRIVEE.gen; if (COUREUR.etat !== "pret" || !CHANTIER.pret) L = [];
   const rpm = cadenceBulle(b), un = x => x.toFixed(1).replace(".", ","); ARRIVEE.montre = L;
   const chiffres = [["Temps", fmt(b.t)], ["Distance", b.dist < 1000 ? metres(b.dist) + " m" : kmBulle(b.dist)], ...(b.t > 0 ? [["Moyenne", un(b.dist / b.t * 3.6) + " km/h"]] : []), ["Dénivelé", "+" + metres(denivele(b)) + " m"], ...(rpm ? [["Cadence", Math.round(rpm) + " tr/min"]] : []), ...(b.tours.length > 1 ? [["Tours", b.tours.length]] : [])];
+  ARRIVEE.carte = {L, titre, chiffres};   // pour l'image à partager (partage.js)
   p.innerHTML = `<div class="arrivee" style="--n:${L.length}"><header><h1>${titre}</h1><div>${discrets}</div></header>
     ${L.length ? `<div class="a-cases">${L.map(c => `<figure><canvas></canvas><figcaption><b>${escM(c.dit)}</b><span>${escM(c.detail)}</span></figcaption></figure>`).join("")}</div>` : ""}
     <footer><dl>${chiffres.map(([a, v]) => `<div><dt>${a}</dt><dd>${v}</dd></div>`).join("")}</dl><p id="aNote">${note}</p><div class="a-choix">${boutons}</div></footer></div>`; p.hidden = false;

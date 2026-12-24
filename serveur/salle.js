@@ -14,6 +14,7 @@ const json = (o, status = 200) => new Response(JSON.stringify(o), {status, heade
 /* une connexion morte sans le dire (Wi-Fi coupé) : la page envoie « ping » toutes les 20 s ; plus rien depuis 65 s = parti */
 const MUET = 65000;
 
+export {Partage} from "./partage.js";   // (24/12) la boîte du partage de Bulle B : une autre classe, la salle n'en sait rien
 export class Salle {
   constructor(ctx) { this.ctx = ctx; ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong")); }   // répondu sans réveiller la salle
   /* les présents : une connexion par joueur (la dernière) */

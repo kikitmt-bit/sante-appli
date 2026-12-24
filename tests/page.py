@@ -291,7 +291,30 @@ def arrivee():
         p.click("#gMenu"); p.wait_for_function("MENU.ouvert"); assert not p.evaluate("__erreurs.length"), p.evaluate("__erreurs")
 
 
-PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee)}
+def partage():
+    """« Partager », une fois la sortie enregistrée : l'image en hauteur, à la première personne, envoyée une seule fois ; le code à scanner ; une panne se dit et se rattrape ; sans serveur, pas de bouton"""
+    fin = "document.querySelector('#bFin').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))"
+    with ouvrir("leger=1&adversaires=1&hasard=3", taille=(1280, 720), reponses={"/api/moi": {"api": True, "inscrit": True}, "/api/seance": {"ok": True, "ids": []}}) as (p, s):
+        envois = []; p.on("request", lambda r: envois.append((r.method, r.headers.get("content-type"), r.post_data_buffer)) if r.url.endswith("/api/partage") else None)
+        p.evaluate("()=>{" + FAUSSE_SORTIE + "}"); p.evaluate("()=>{window.__boucle=boucle;boucle=()=>{}}"); p.evaluate("async()=>{await __sortie({min:8,w:245,qui:'nino',apres:300,force:1.2});boucle=__boucle;requestAnimationFrame(boucle)}"); p.wait_for_timeout(300)
+        # tout ce que l'arrivée sait dire, passé à la première personne
+        dits = p.evaluate("""async () => { const R = new Set(), b = bilanDe(), h = hasard; for (let i = 0; i < 60; i++) for (const m of arriveeMoments(b)) R.add(aMoi(m.dit)).add(aMoi(m.detail)); for (const t of [...HAUTEURS, ...ENERGIES]) R.add(aMoi(t[1])); return [...R]; }""")
+        assert len(dits) > 20 and not [t for t in dits if re.search(r"(?<!\w)([Tt]u|[Tt]a|[Tt]on|[Tt]es|[Tt]oi|t')(?!\w)", t)], dits
+        p.evaluate(fin); assert not p.evaluate("!!document.querySelector('#gPartager')"); p.click("#fGarder"); p.wait_for_selector("#gPartager")
+        p.wait_for_function("document.querySelectorAll('.arrivee canvas.la').length === 3", timeout=40000)
+        p.evaluate("()=>{window.__ecrits=[];const f=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...a){__ecrits.push([t,Math.round(a[0]+this.measureText(t).width)]);return f.call(this,t,...a)}}")
+        p.click("#gPartager"); p.wait_for_selector(".p-code button", timeout=60000); panne = p.evaluate("document.querySelector('.p-dit h1').textContent"); assert "pas partie" in panne and not p.evaluate("!!document.querySelector('.p-code svg')")   # le serveur ne connaît pas encore /api/partage
+        s.reponses["/api/partage"] = {"ok": True}; p.click(".p-code button"); p.wait_for_selector(".p-code svg"); image(p, "partage")
+        ecrits = p.evaluate("__ecrits"); mots = [t for t, _ in ecrits]; dire("partage", panne=panne, ecrits=mots, ko=[len(x[2]) // 1024 for x in envois]); assert max(d for _, d in ecrits) <= 1041 and mots[-8::2] == ["Temps", "Distance", "Moyenne", "Dénivelé"] and len(mots) == 14, ecrits   # rien ne déborde ; un titre, un lieu, le grand et son détail, deux petits, quatre chiffres
+        assert len(envois) == 2 and all(m == "POST" and t == "image/jpeg" and o[:3] == b"\xff\xd8\xff" and 60e3 < len(o) < 1.5e6 for m, t, o in envois)
+        t = p.evaluate("""() => { const t = document.querySelector('.p-image canvas'), g = t.getContext('2d'), n = (x, y, l, h) => { const d = g.getImageData(x, y, l, h).data, s = new Set(); for (let i = 0; i < d.length; i += 64) s.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return s.size; }; return [t.width, t.height, n(60, 240, 950, 460), n(60, 925, 440, 200), n(580, 925, 440, 200)]; }""")
+        assert t[:2] == [1080, 1440] and min(t[2:]) > 20, t   # trois vraies photos
+        p.click(".p-dit > button"); assert p.evaluate("!document.querySelector('.partage') && !document.querySelector('.arrivee').hidden"); p.click("#gPartager"); p.wait_for_selector(".p-code svg"); assert len(envois) == 2; p.click(".p-dit > button")   # déjà partie : pas deux fois
+        p.click("#gMenu"); p.wait_for_function("MENU.ouvert"); v = p.evaluate(VUE); assert not v["faux"] and not v["erreurs"] and not p.evaluate("Object.keys(localStorage).some(k => /partage/.test(k))"), v
+        p.evaluate("()=>{D.api=false;ARRIVEE.carte={L:[{}]}}"); assert p.evaluate("boutonPartager()") == ""
+
+
+PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee, partage)}
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if a in PARTIES]
     if len(noms) == 1:

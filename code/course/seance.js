@@ -64,7 +64,7 @@ function garder(b) {
   envoyerRapportAuto(); ecrireLS(ENCOURS, null); arriveeRetenir();
   const p = $("panneau"), dire = t => { const e = p.querySelector("#aNote"); if (e) e.textContent = t; }; p.querySelector(".arrivee header div").remove();   // la même page : seuls les boutons changent
   dire(D.inscrit ? "Séance gardée, je l'envoie…" : D.horsLigne ? "Séance gardée sur cet appareil : elle partira au prochain lancement." : D.api ? "Séance gardée sur cet appareil : ton compte n'est pas encore inscrit à Poké Fit." : "Un essai hors ligne : elle reste sur cet appareil.");
-  p.querySelector(".a-choix").innerHTML = `<button class="fort" id="gMenu">Retour au menu</button>`; p.querySelector("#gMenu").onclick = ouvrirMenu;
+  p.querySelector(".a-choix").innerHTML = `${boutonPartager()}<button class="fort" id="gMenu">Retour au menu</button>`; p.querySelector("#gMenu").onclick = ouvrirMenu; relierPartager(p);
   if (D.inscrit) envoyerSeances().then(ok => { if (ok) chargerSorties(); dire(ok ? "Séance envoyée : elle compte dans Poké Fit d'ici quelques minutes." : "Séance gardée, pas encore envoyée (réseau ?) : elle repartira au prochain lancement."); });
   return null;
 }

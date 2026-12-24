@@ -88,9 +88,10 @@ Son croquis 1, « l'établi » (les rayons à gauche, les images à droite), ave
 
 ## L'arrivée en trois images (chantier 5, fait le 24/12)
 Remplace le film de fin et l'écran de résumé. Kiki, 24/12 : il passait le film à chaque fois ; « que 3 cases, les moments percutants, ne pas noyer l'information » ; les bulles font « un peu ringard » ; le classement « ça sert à rien, on ne fait pas la course avec les autres » ;
+« un joli visuel avec une stat qui correspond au visuel », « pas les mêmes à chaque sortie », et dessous les chiffres classiques.
 
 **En roulant non plus, plus de place** (Kiki, 24/12) : le tableau de droite (`tableau.js`) dit qui est devant, qui est derrière et où est ton record, en secondes ; plus de « 3e », plus de « sur 12 ». Sans adversaires, la ligne « Toi » garde le temps du tour. Le compte des partants reste dans `peloton.js` (il sert à faire venir les cyclistes et au rapport de mesure), jamais à l'écran. À reporter dans `CLAUDE.md` à l'assemblage (« Le tableau de course », « La place est vraie »).
-« un joli visuel avec une stat qui correspond au visuel », « pas les mêmes à chaque sortie », et dessous les chiffres classiques.
+
 - **Tout est dans `code/course/arrivee.js`** (`film.js` est supprimé). À « Fin », un seul écran, tout de suite : une phrase, trois images, puis temps, distance, moyenne, dénivelé, cadence (et tours s'il y en a deux). Les boutons marchent avant même que les photos soient là.
 - **Une image = un fait vrai, sur une vraie photo du jeu**, refaite sur place : le même endroit, la même ambiance, ta tenue, ceux que tu as croisés. Jamais de bulle, d'onomatopée, de trait de vitesse **ni de place**.
 - **Seize sortes de stats, chacune avec sa prise de vue** (`PLANS`) : record (bras en l'air, le fantôme derrière), rencontre, ami, col (le panneau), descente (penché dans le virage), pointe de vitesse, minute la plus forte (en danseuse), puissance moyenne, électricité produite, cadence (les jambes de près),
@@ -103,17 +104,28 @@ Remplace le film de fin et l'écran de résumé. Kiki, 24/12 : il passait le fil
 - **Voir l'écran sans rouler** : `__arriveeEssai()` dans la console. L'essai : `python tests/page.py arrivee` (~40 s), dont quinze sorties qui se suivent.
 - Dans `CLAUDE.md` et `code/monde/blocs.js`, « film de fin » reste écrit : au compte du PC de le changer à l'assemblage.
 
+## Partager sa sortie (24/12, `code/course/partage.js`)
+Kiki veut envoyer l'image de fin à ses amis, mais le vélo n'a ni WhatsApp ni Messenger. Donc : **le vélo fabrique l'image, le téléphone la partage.** Croquis montrés, image 1 choisie (« très bien »).
+- **Le chemin** : « Enregistrer », puis « Partager » (jamais avant : l'écran de fin reste léger) ; l'image se fait, part à `/api/partage`, et un code à scanner s'affiche. Le téléphone ouvre la même adresse, derrière la même porte (Access), voit l'image, et « Partager » donne le fichier aux applis du téléphone (`navigator.share`). « Garder l'image » marche partout.
+- **L'image** : JPEG 1080 × 1440, 250 Ko environ. Le moment au plus gros score en grand, les deux autres dessous, quatre chiffres. Les trois photos sont refaites à ces formats par `photographier(c, toile, larg, haut)`, avec la même prise de vue qu'à l'écran. Elle parle à la première personne (`aMoi` : « J'ai repris Nino »). **Le cœur peut y être** (Kiki, 24/12 : « c'est pas grave ») ; s'il n'en veut pas ce jour-là, il n'envoie pas.
+- **Ce qui est gardé** : la dernière image seulement, une boîte par joueur, dans le Worker de la salle à deux ; rien sur l'appareil, rien dans GitHub.
+- **Le code à scanner** (`codeQR`) est fait sur place, sans bibliothèque ; `tests/partage.mjs` le compare carré par carré à un autre fabricant.
+- **Le serveur** : prêt dans `serveur/`, à poser dans `main` par le compte du PC ; les quatre étapes sont dans `serveur/LISEZMOI.md`. Tant qu'il n'est pas posé, « Partager » répond « L'image n'est pas partie » : **poser le serveur avant, ou en même temps que le jeu.**
+- **Pas vérifié** : la connexion et le partage sur le vrai téléphone de Kiki ; la durée de l'image sur l'écran du vélo (trois photos de plus, faites seulement quand il touche « Partager »).
+
 ## Les essais
 - `python tests/habits.py [N] [--voir]` (~45 s) : toute coupe avec tout dessin, chaque pièce, puis N tenues au hasard ; une pièce avalée par une autre se voit au nombre de points qu'il en reste.
 - `python tests/vestiaire.py` (~2 min ; `--temps` : la vitesse seule, ~20 s) : images, choix posés puis annulés, hasard, tenues gardées, fantôme, boutons sur quatre tailles d'écran, formes gardées contre formes refaites, chaque couleur se voit, vitesse.
 - `python tests/melanges.py [N]` : toutes les pièces deux à deux (2 503 paires), puis N vélos au hasard, toutes les peintures sur tous les cadres ; plusieurs fenêtres à la fois ; rien dans un pneu (même fourche enfoncée ou vélo penché), rien dans les pieds, 90 cm de large au plus ; puis les mains et les pieds
   avec chaque guidon. À lancer dès qu'on touche au vélo, avec `tests/poids.py`.
 - `python tests/page.py rencontres` (~30 s) : dix sorties de sept minutes, une par rencontre, puis 20 000 tirages.
+- `python tests/page.py partage` (~30 s) : l'image, l'envoi, la panne, le code ; `node tests/partage.mjs` : le code à scanner, la première personne, la boîte du serveur.
 - `outils/studio.py` : photographier un vélo ou une tenue, de près et de dos à la distance du jeu.
 
 ## Fichiers touchés hors du dossier du cycliste (pour l'assemblage)
 - `code/ecrans/menu.js` et `code/course/ami.js` : un mot chacun, `lireReglage(CLE_TENUE_BULLE, null)` devient `lireTenue()`. Dans `menu.js`, `DESSIN` passe à 3 : la photo du menu se refait.
 - L'arrivée : `film.js` retiré ; un ou deux mots dans `jeu.js`, `ami.js`, `mesure.js`, `vitesse.js`, `peloton.js`, `cable.js`, `ecran.js`, `velo.js`, `figurine.js` (la condition du film) ; la fin de `seance.js` et la partie « film » de `page.css` refaites.
+- Le partage : une ligne dans `seance.js` (le bouton), une dans `serveur/salle.js` ; **et trois fichiers et deux réglages à poser dans `main`** (`serveur/LISEZMOI.md`).
 - `code/ordre.json` : les nouveaux fichiers. `outils/essai.py` : deux réglages pour jouer les essais en ligne, sans effet sur le PC.
 
 ## Pas vérifié : à faire sur l'écran du vélo
