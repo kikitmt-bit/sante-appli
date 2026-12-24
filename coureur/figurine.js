@@ -143,7 +143,7 @@ window.Figurine = (function () {
     + " transformed += objectNormal * oF * wF * .012; transformed.z -= lF * (.1 + .015 * oF); transformed.y += lF * .03; }\n";
   const flotter = vs => FLOTTE_TETE + vs.replace("#include <begin_vertex>", "#include <begin_vertex>" + FLOTTE_DEC);
   // à plat sur le tissu (quelques millimètres, moins qu'un point à la distance du jeu) : pas de trait d'encre à soi, celui du tissu suffit (coupe + 4 ; matieres.js)
-  const PLAT = /^(dessin|tricot|chevron|chiffre|cretes|puy|soleil|patte|fermeture|tirette|lisere|peau|rabat|bouton|bande claire|epingle|ruban|monture|branche|pont|verre|ecran|plaquette|reflet|paupiere|oeil|iris|pupille|sourcil|narine|bouche|levre|dents|aeration|trou|rebord|filet|molette|serrage|passant|boucle)$/;
+  const PLAT = /^(dessin|tricot|chevron|chiffre|cretes|puy|soleil|patte|fermeture|tirette|lisere|peau|rabat|bouton|bande claire|epingle|ruban|doublure|monture|branche|pont|verre|ecran|plaquette|reflet|paupiere|oeil|iris|pupille|sourcil|narine|bouche|levre|dents|aeration|trou|rebord|filet|molette|serrage|passant|boucle)$/;
   function Atelier(os) { this.os = os; this.pieces = []; }
   Atelier.prototype.mettre = function (g, col, nomOs, fiche) { this.pieces.push([g, col, nomOs, fiche]); return this; };
   Atelier.prototype.maillage = function (squelette, materiau) {
@@ -241,7 +241,7 @@ window.Figurine = (function () {
     if (f.motif==="puys" && y>1.10 && y<1.50) e=Math.max(e,.005);
     if (y >= OURLET(u) && y <= OURLET(u) + HOURLET) e = Math.max(e, .0065);
     if (f.motif === "echarpe" && Math.abs(y - ECHARPE(u)) <= LECH) e = Math.max(e, .0035);
-    if (HABITS.HAUTS[f.haut].poches && dansPoche(u, y)) e = Math.max(e, .011);
+    if (HABITS.HAUTS[f.haut].poches && !(HABITS.MOTIFS[f.motif] || {}).muet && dansPoche(u, y)) e = Math.max(e, .011);
     if (f.bas === "short" && y < OURLET(u) && y > .86) e = Math.max(e, SHORT(u, y));
     const H = HABITS.HAUTS[f.haut]; if (H.relief && capuche) e = Math.max(e, H.relief(u, y));
     return e + tissu(f, u, y);
@@ -284,7 +284,7 @@ window.Figurine = (function () {
   /* l'établi des habits (habits.js) : de quoi poser une forme sur le tissu. TS : le tissu du haut, en (angle, hauteur, épaisseur) ; une « feuille » F(x, y, e) : le tissu mis à plat, en mètres */
   function etabli(A, f, TS, plus) {
     const [c1, c2, c3] = f.couleurs, [b1, b2] = f.bas_couleurs, H = HABITS.HAUTS[f.haut];
-    const poser = (g, nom, os = null) => A.mettre(g, null, os, meta(nom, "torse", { appui: "libre" })), relief = (u, y) => H.poches && dansPoche(u, y) ? .0112 : 0;
+    const poser = (g, nom, os = null) => A.mettre(g, null, os, meta(nom, "torse", { appui: "libre" })), relief = (u, y) => H.poches && !plus.muet && dansPoche(u, y) ? .0112 : 0;
     // la feuille posée en u0, y0 : x mètres le long du tour, y vers le haut ; elle passe par-dessus les poches
     const ici = (u0, y0) => (x, y, e = 0) => { const u = Gb.glisser(u0, y0 + y, x); return TS(u, y0 + y, e + relief(u, y0 + y)); };
     const triangles = (T, c, nom, muet) => { const F = new Gb.Fabrique(); T = T.filter(t => !t.every(q => q.sous)); if (!T.length) return; for (const [a, b, d] of T) F.tri(a, b, d, c, V().add(a.n).add(b.n).add(d.n), true); if (muet) F.coupe.fill(2); poser(F.fin(), nom); };
@@ -392,7 +392,7 @@ window.Figurine = (function () {
     {
       const peint = peintureTorse(f), liser = c2 !== c1 ? c2 : f.couleurs[2];
       // la bande élastique du bas : épaisse en bas, elle rejoint le maillot en haut (aucune marche sur le dessus)
-      const hO = COUPE.ourlet || HOURLET, cO = COUPE.poignet === "cotes" ? (u, y, i) => i % 2 ? nuance(c1) : c1 : (u, y, i, j) => peint(u, OURLET(u) + .02, i, j), libre = COUPE.poignet === "libre";   // côtelée, ou le bas libre d'une chemise
+      const hO = COUPE.ourlet || HOURLET, cO = COUPE.poignet === "cotes" ? (u, y, i) => i % 2 ? nuance(c1) : c1 : MOTIF.muet ? c1 : (u, y, i, j) => peint(u, OURLET(u) + .02, i, j), libre = COUPE.poignet === "libre";   // côtelée, ou le bas libre d'une chemise
       if (!HABITS.BAS[bas].buste) A.mettre(nappe(TS, Object.assign({}, TOUR, { haut: u => OURLET(u) + hO, bas: u => OURLET(u) - (libre ? .012 : 0), nv: 3, col: cO, fond: COUPE.ep ? (u, y) => -tissu(f, u, y) : 0,
         eps: libre ? .0012 : (u, y) => { const d = (y - OURLET(u)) / hO * .03; return d < .026 ? .0065 - .0035 * d / .026 : .003 - .0025 * (d - .026) / .004; }, bords: { haut: false, bas: true }, lisse: true })), null, null, meta("ourlet", "torse"));
       if (motif === "echarpe") for (const [a, b, nv, col, bords] of [[LECH, LECH - .0145, 1, f.couleurs[2], { bas: false }], [LECH - .0145, .0145 - LECH, 3, c2, false], [.0145 - LECH, -LECH, 1, f.couleurs[2], { haut: false }]])   // un galon, la bande, un galon
@@ -417,12 +417,13 @@ window.Figurine = (function () {
           haut:u=>1.37-.049*Math.abs(u),bas:u=>1.347-.049*Math.abs(u),eps:.004,col:c2,lisse:true}),null,null,meta("chevron","torse"));
       }
       // les trois poches : un peu bombées vers le bas, le liseré en haut
-      if (COUPE.poches) for (const k of [-1, 0, 1]) { const uc = PI + k * POCHES.dU * 2.08;
-        A.mettre(surTissu({ u0: uc - POCHES.dU, u1: uc + POCHES.dU, nu: 4, haut: POCHES.haut, bas: POCHES.bas, nv: 4, lisse: true, muet: MOTIF.muet, bords: { haut: false, bas: false, gauche: false, droite: false },   // sans pied rentré dans le tissu : la couture suit le bord qu'on voit
+      if (COUPE.poches && !MOTIF.muet) for (const k of [-1, 0, 1])   // une marinière ou un damier d'un seul tenant : des poches y feraient des marches
+       { const uc = PI + k * POCHES.dU * 2.08;
+        A.mettre(surTissu({ u0: uc - POCHES.dU, u1: uc + POCHES.dU, nu: 4, haut: POCHES.haut, bas: POCHES.bas, nv: 4, lisse: true, bords: { haut: false, bas: false, gauche: false, droite: false },   // sans pied rentré dans le tissu : la couture suit le bord qu'on voit
           eps: (u, y) => .0045 + .0065 * lis(POCHES.haut, POCHES.bas + .02, y) * (1 - Math.pow((angle0(u - uc)) / POCHES.dU, 2)),
-          col: (u, y, i, j) => j || MOTIF.muet ? peint(u, y, i, j) : profil ? assombrir(c1,.77) : liser }), null, null, meta("poche", "torse")); }
+          col: (u, y, i, j) => j ? peint(u, y, i, j) : profil ? assombrir(c1,.77) : liser }), null, null, meta("poche", "torse")); }
     }
-    const o = etabli(A, f, TS, { tour, uni, peinture: peintureTorse(f), surTissu });
+    const o = etabli(A, f, TS, { tour, uni, peinture: peintureTorse(f), muet: MOTIF.muet, surTissu });
     if (MOTIF.dessus) MOTIF.dessus(o);
     COUPE.faire(o);
     if (bas === "short") A.mettre(nappe(TO, Object.assign({ haut: u => OURLET(u) + .004, bas: .86, nv: 3, eps: SHORT, col: b1, lisse: true, muet: true }, TOUR)), null, null, meta("short", "torse"));
@@ -482,8 +483,8 @@ window.Figurine = (function () {
       }
       // le dessin continue sur la manche : des rayures d'un bout à l'autre, ou quelques anneaux
       const LB = ep.distanceTo(co), LA = co.distanceTo(po), pasR = MOTIF.rayes, rayer = (L, t0) => { const B = []; for (let t = t0; t < 1; t += 2 * pasR / L) B.push([t, t + pasR / L, c2]); return B; };
-      if (MOTIF.rayes) anneauxB = teinter(anneauxB, rayer(LB, .17), colM);
-      if (MOTIF.anneaux && !uni) anneauxB = teinter(anneauxB, MOTIF.anneaux.map(([a, b, k]) => [a, b, f.couleurs[k - 1]]), colM);
+      if (MOTIF.rayes) anneauxB = teinter(anneauxB, rayer(LB, .17).map(([a, b, q]) => [a, Math.min(b, manche), q]).filter(([a, b]) => b > a), colM);   // jamais sur la peau
+      if (MOTIF.anneaux && !uni && manche >= .5) anneauxB = teinter(anneauxB, MOTIF.anneaux.map(([a, b, k]) => [a, b, f.couleurs[k - 1]]), colM);
       A.mettre(fuseau(ep, co, F, anneauxB,8,[true,true],false,!!profil), null, "upperarm_" + c);
       if (MOTIF.bras) {   // la manche mise à plat : t le long du bras, a autour (0 : devant, PI / 2 : dehors, PI : derrière)
         const Y = co.clone().sub(ep).normalize(), Z = F.clone().addScaledVector(Y, -F.dot(Y)).normalize(), X = V(s, 0, 0); X.addScaledVector(Y, -X.dot(Y)).normalize();
@@ -593,8 +594,8 @@ window.Figurine = (function () {
     const gant = f.gants, peau = f.peau, colG = f.gants_couleur, X = lat.clone().cross(nrm).normalize().multiplyScalar(-1);   // X ≈ en travers, Y = le long, Z = dos de la main
     const dos = nrm.clone(), Ymain = ax, Xmain = Ymain.clone().cross(dos).normalize();
     const cPaume = gant === "aucun" ? peau : colG, moufle = gant === "moufles", cDoigts = gant === "longs" || moufle ? colG : peau;
-    A.mettre(placer(pave(.098, d.length() + .035, .048, .018, 2), cadre(po.clone().addScaledVector(ax, d.length() * .55), Xmain, Ymain, dos)), cPaume, "hand_" + c);
-    if (gant === "mitaines") A.mettre(placer(pave(.06, .02, .01, .004), cadre(po.clone().addScaledVector(ax, d.length() * .45).addScaledVector(dos, .025), Xmain, Ymain, dos)), eclaircir(colG, .25), "hand_" + c);   // le scratch du dos
+    A.mettre(placer(pave(moufle ? .106 : .098, d.length() + .035, moufle ? .064 : .056, .018, 2), cadre(po.clone().addScaledVector(ax, d.length() * .55).addScaledVector(dos, .008), Xmain, Ymain, dos)), cPaume, "hand_" + c);
+    if (gant === "mitaines") A.mettre(placer(pave(.06, .02, .01, .004), cadre(po.clone().addScaledVector(ax, d.length() * .45).addScaledVector(dos, .037), Xmain, Ymain, dos)), eclaircir(colG, .25), "hand_" + c);   // le scratch du dos
     const dd = M3.clone().sub(M1).normalize(), Xd = dd.clone().cross(dos).normalize(), dosD = Xd.clone().cross(dd).normalize();
     // les doigts en deux morceaux (8/12) : la première phalange suit middle_01, le reste middle_02 ; ils se replient sur le guidon (Coureur : serrer)
     const l1 = M2.clone().sub(M1).dot(dd), d1 = l1 + .016, d2 = .1 - l1 + .004;

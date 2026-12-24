@@ -63,6 +63,7 @@ const CHAPEAUX = (function () {
     boudins: { nom: "Casque à boudins", couleur: "#8A5230", bord: [[0, 30], [60, 25], [90, 17], [135, 2], [180, -6]], faire(o) {
       const S = o.coque({ m: 2.25, A: 1, B: .98, Cz: 1.12, decal: o.V(0, .002, -.010) }, o.aContenir(o.bord, .005)), b = u => o.bord(Math.abs(u)), F = meridien(o, S), f = o.sombre(o.hc, .78);
       o.mettre(o.nappe(S, { ...TOUR, nu: 36, haut: u => b(u) + 9, bas: b, nv: 1, eps: .006, fond: (u, v) => v > b(u) + 4 ? 0 : o.DESSOUS, bords: { haut: true, bas: true }, col: f, colBord: o.sombre(o.hc, .5) }), "bandeau");
+      o.mettre(o.nappe(S, { ...TOUR, nu: 18, haut: 90, bas: b, nv: 4, eps: -.003, bords: false, muet: true, lisse: true, col: o.sombre(o.hc, .34) }), "doublure", { appui: "libre" });   // le cuir sombre entre les boudins
       const lat = (v, u) => { const U = u * D, W = v * D; return o.angles(o.V(Math.sin(U), Math.cos(U) * Math.sin(W), Math.cos(U) * Math.cos(W))); };
       for (const u of [-57, -38, -19, 0, 19, 38, 57]) { let a = 10, z = 190; const bas = v => { const [lo, la] = lat(v, u); return la < b(lo) + 7.5; }; while (a < 90 && bas(a)) a += 1; while (z > 90 && bas(z)) z -= 1;
         const w = 7.4; o.mettre(o.nappe(F, { u0: a, u1: z, nu: 9, haut: u + w, bas: u - w, nv: 4, lisse: false, bords: false, eps: (v, x) => { const k = (x - u) / w; return .022 * Math.sqrt(Math.max(0, 1 - k * k)) * lis(a - 2, a + 9, v) * lis(z + 2, z - 9, v) + .001; }, col: o.hc }), "boudin", { appui: "libre" }); }
