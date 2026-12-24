@@ -29,7 +29,7 @@ script_name = "bulle-salle"
 ```
 4. Publier comme d'habitude (`pathetico.yml` publie la salle, puis la page). Formule gratuite, aucun secret nouveau, rien dans GitHub.
 
-Tant que ce n'est pas fait, « Partager » répond « L'image n'est pas partie » ; la sortie, elle, est enregistrée normalement.
+Tant que ce n'est pas fait, le bouton « Partager » ne se montre pas (le jeu demande d'abord `/api/partage`) ; une fois fait, il apparaît tout seul, sans toucher au jeu.
 
 Essayé le 24/12 avec ces étapes exactes dans le moteur de Cloudflare (workerd) sur une copie de `main` : dépôt, lecture, image remplacée, chacun la sienne, refus d'un inconnu, d'une autre page, d'un fichier trop gros ou qui n'est pas une image ;
 la salle à deux répond comme avant. Pas essayé : la vraie porte d'entrée (Access) sur un téléphone, et le partage vers WhatsApp ou Messenger.

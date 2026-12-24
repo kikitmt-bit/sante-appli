@@ -42,8 +42,9 @@ function codeQR(texte) {
 const dessinQR = M => `<svg viewBox="-4 -4 ${M.length + 8} ${M.length + 8}" shape-rendering="crispEdges" role="img" aria-label="Code à scanner"><path fill="${CARTE.encre}" d="${M.flatMap((l, y) => l.map((x, c) => x ? `M${c} ${y}h1v1h-1z` : "")).join("")}"/></svg>`;
 
 /* ---- l'écran ---- à la place de l'arrivée, qui revient à « Fermer » */
-const boutonPartager = () => D.api && ARRIVEE.carte && ARRIVEE.carte.L.length ? `<button id="gPartager">Partager</button>` : "";
-const relierPartager = p => { const b = p.querySelector("#gPartager"); if (b) b.onclick = ouvrirPartage; };
+const boutonPartager = () => D.api && ARRIVEE.carte && ARRIVEE.carte.L.length ? `<button id="gPartager" hidden>Partager</button>` : "";
+const relierPartager = p => { const b = p.querySelector("#gPartager"); if (!b) return; b.onclick = ouvrirPartage;
+  fetch("/api/partage", {credentials: "same-origin"}).then(r => { b.hidden = !r.ok; }).catch(() => {}); };   // tant que le serveur ne connaît pas le partage, le bouton ne se montre pas
 async function ouvrirPartage() {
   const c = ARRIVEE.carte, p = $("panneau"), a = p.querySelector(".arrivee"), e = document.createElement("div"); e.className = "partage";
   e.innerHTML = `<div class="p-image"></div><div class="p-dit"><h1></h1><div class="p-code"></div><p></p><button>Fermer</button></div>`; a.hidden = true; p.append(e); e.querySelector("button").onclick = () => { e.remove(); a.hidden = false; };

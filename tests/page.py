@@ -292,18 +292,19 @@ def arrivee():
 
 
 def partage():
-    """« Partager », une fois la sortie enregistrée : l'image en hauteur, à la première personne, envoyée une seule fois ; le code à scanner ; une panne se dit et se rattrape ; sans serveur, pas de bouton"""
+    """« Partager », une fois la sortie enregistrée : l'image en hauteur, à la première personne, envoyée une seule fois ; le code à scanner ; une panne se dit et se rattrape ; sans serveur, ou s'il ne connaît pas encore le partage, pas de bouton"""
     fin = "document.querySelector('#bFin').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))"
     with ouvrir("leger=1&adversaires=1&hasard=3", taille=(1280, 720), reponses={"/api/moi": {"api": True, "inscrit": True}, "/api/seance": {"ok": True, "ids": []}}) as (p, s):
-        envois = []; p.on("request", lambda r: envois.append((r.method, r.headers.get("content-type"), r.post_data_buffer)) if r.url.endswith("/api/partage") else None)
+        envois = []; p.on("request", lambda r: envois.append((r.method, r.headers.get("content-type"), r.post_data_buffer)) if r.url.endswith("/api/partage") and r.method == "POST" else None)
         p.evaluate("()=>{" + FAUSSE_SORTIE + "}"); p.evaluate("()=>{window.__boucle=boucle;boucle=()=>{}}"); p.evaluate("async()=>{await __sortie({min:8,w:245,qui:'nino',apres:300,force:1.2});boucle=__boucle;requestAnimationFrame(boucle)}"); p.wait_for_timeout(300)
         # tout ce que l'arrivée sait dire, passé à la première personne
         dits = p.evaluate("""async () => { const R = new Set(), b = bilanDe(), h = hasard; for (let i = 0; i < 60; i++) for (const m of arriveeMoments(b)) R.add(aMoi(m.dit)).add(aMoi(m.detail)); for (const t of [...HAUTEURS, ...ENERGIES]) R.add(aMoi(t[1])); return [...R]; }""")
         assert len(dits) > 20 and not [t for t in dits if re.search(r"(?<!\w)([Tt]u|[Tt]a|[Tt]on|[Tt]es|[Tt]oi|t')(?!\w)", t)], dits
-        p.evaluate(fin); assert not p.evaluate("!!document.querySelector('#gPartager')"); p.click("#fGarder"); p.wait_for_selector("#gPartager")
+        p.evaluate(fin); assert not p.evaluate("!!document.querySelector('#gPartager')"); p.click("#fGarder"); p.wait_for_selector("#gPartager", state="attached"); p.wait_for_timeout(500); assert not p.is_visible("#gPartager")   # le serveur ne connaît pas encore /api/partage
+        s.reponses["/api/partage"] = {"ok": True}; p.evaluate("relierPartager(document.querySelector('#panneau'))"); p.wait_for_selector("#gPartager"); del s.reponses["/api/partage"]   # il le connaît, puis tombe en panne
         p.wait_for_function("document.querySelectorAll('.arrivee canvas.la').length === 3", timeout=40000)
         p.evaluate("()=>{window.__ecrits=[];const f=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...a){__ecrits.push([t,Math.round(a[0]+this.measureText(t).width)]);return f.call(this,t,...a)}}")
-        p.click("#gPartager"); p.wait_for_selector(".p-code button", timeout=60000); panne = p.evaluate("document.querySelector('.p-dit h1').textContent"); assert "pas partie" in panne and not p.evaluate("!!document.querySelector('.p-code svg')")   # le serveur ne connaît pas encore /api/partage
+        p.click("#gPartager"); p.wait_for_selector(".p-code button", timeout=60000); panne = p.evaluate("document.querySelector('.p-dit h1').textContent"); assert "pas partie" in panne and not p.evaluate("!!document.querySelector('.p-code svg')")
         s.reponses["/api/partage"] = {"ok": True}; p.click(".p-code button"); p.wait_for_selector(".p-code svg"); image(p, "partage")
         ecrits = p.evaluate("__ecrits"); mots = [t for t, _ in ecrits]; dire("partage", panne=panne, ecrits=mots, ko=[len(x[2]) // 1024 for x in envois]); assert max(d for _, d in ecrits) <= 1041 and mots[-8::2] == ["Temps", "Distance", "Moyenne", "Dénivelé"] and len(mots) == 14, ecrits   # rien ne déborde ; un titre, un lieu, le grand et son détail, deux petits, quatre chiffres
         assert len(envois) == 2 and all(m == "POST" and t == "image/jpeg" and o[:3] == b"\xff\xd8\xff" and 60e3 < len(o) < 1.5e6 for m, t, o in envois)
