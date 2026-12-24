@@ -1,10 +1,11 @@
 """Le contrôle des mélanges du vélo : tout va avec tout, rien ne se touche.
 
-    python tests/melanges.py [N]     toutes les pièces deux à deux, puis N vélos tirés au sort (1 000 sans rien dire) ; quatre fenêtres à la fois
+    python tests/melanges.py [N]     toutes les pièces deux à deux, puis N vélos tirés au sort (1 000 sans rien dire) ; plusieurs fenêtres à la fois
 
 Ce qui est regardé (`verifier` de coureur/velopop.js) : aucune pièce dans un pneu, même quand la fourche s'enfonce ou que le vélo penche sur ses deux roues avant ;
 aucun accessoire là où passent les pieds ni dans un autre accessoire ; l'avant ne dépasse pas 90 cm ; rien sous la route. Puis, cycliste assis : les mains sur le
 guidon et les pieds sur les pédales, avec chaque guidon, chaque position et chaque avant. Et chaque peinture se pose sur chaque cadre et chaque avant. Le même tirage à chaque fois : un défaut se retrouve."""
+import os
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -33,7 +34,7 @@ ASSIS = """async ([M, DE]) => { const P = VeloPop.PIECES, B = equipementPuys(fal
     e.groupe.traverse(o => o.geometry && o.geometry.dispose()); }
   return {n, pire, R}; }"""
 
-PARTS = 4   # quatre fenêtres à la fois : le même travail, partagé
+PARTS = 4 if os.environ.get("BULLE_CHROME") else 2   # combien de fenêtres à la fois : le même travail, partagé (deux sur le PC de Kiki : 7,7 Go)
 
 
 def morceau(q):
