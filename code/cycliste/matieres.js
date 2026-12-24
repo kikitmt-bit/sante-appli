@@ -122,7 +122,7 @@ function tracer(groupe) {
   const L = []; groupe.traverse(o => { if (o.isMesh && o.geometry && !o.userData.trait && cerne(o)) L.push(o); });
   for (const o of L) {
     if (!o.isSkinnedMesh) { const g = o.geometry.userData.contour || o.geometry; lisserNormales(g); accrocher(o, "trait", g, une("trait-piece", () => matiereTrait("piece"))); continue; }
-    const droit = o.skeleton.bones.map(b => /^(spine|pelvis|calf)/.test(b.name) ? .056 : 0), g = Figurine.alleger(cernee(o.geometry), .036, true, i => droit[i]), deux = deuxPoids(g.attributes.skinWeight), fl = g.attributes.flotte;
+    const droit = o.skeleton.bones.map(b => /^(spine|pelvis|calf)/.test(b.name) ? .056 : 0), tete = o.skeleton.bones.findIndex(b => b.name === "head"), g = Figurine.alleger(cernee(o.geometry), .036, true, i => droit[i], i => i === tete && .029), deux = deuxPoids(g.attributes.skinWeight), fl = g.attributes.flotte;
     const vole = !!fl && fl.array.some(v => Math.abs(v) > .31), genre = (deux ? "2" : "") + (vole ? "-vole" : "");
     for (const n in g.attributes) if (!(vole ? /^(position|skin|flotte)/ : /^(position|skin)/).test(n)) g.deleteAttribute(n); lisserNormales(g);
     accrocher(o, "trait", g, une("trait" + genre, () => matiereTrait("corps", deux, false, vole))); accrocher(o, "lisere", g, une("lisere" + genre, () => matiereTrait("corps", deux, true, vole)), ORDRE.lisse + 3);

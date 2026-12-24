@@ -21,14 +21,14 @@ const CHAPEAUX = (function () {
   const COIFFES = {
     /* le bonnet : des côtes de laine, un revers, un gros pompon */
     bonnet: { nom: "Bonnet à pompon", oreilles: true, bord: [[0, 27], [48, 23], [78, -10], [110, -19], [180, -24]], faire(o) {
-      const S = o.coque({ m: 2.25, A: 1, B: 1.1, Cz: 1.1, decal: o.V(0, .006, -.012) }, o.aContenir(o.bord, .007)), b = u => o.bord(Math.abs(u)), h = u => 13 + 5 * lis(60, 100, Math.abs(u));
+      const S = o.moule((a, lat) => .021 + .012 * lis(35, 80, lat) + .006 * lis(110, 180, a) * lis(-20, 20, lat)), b = u => o.bord(Math.abs(u)), h = u => 13 + 5 * lis(60, 100, Math.abs(u));
       o.mettre(o.nappe(S, { ...TOUR, nu: 36, haut: 90, bas: u => b(u) + h(u) - 3, nv: 5, eps: 0, bords: false, col: (u, v, i) => i % 2 ? o.nuance(o.hc) : o.hc }), "bonnet");
       o.mettre(o.nappe(S, { ...TOUR, nu: 36, haut: u => b(u) + h(u), bas: b, nv: 2, eps: (u, v) => .0105 - .003 * Math.abs((v - b(u)) / h(u) * 2 - 1), fond: (u, v) => v > b(u) + h(u) / 2 ? 0 : o.DESSOUS, bords: { haut: true, bas: true }, col: (u, v, i) => i % 2 ? o.nuance(o.c1) : o.c1, colBord: o.sombre(o.c1, .7) }), "revers");
-      const t = S(180, 84, .030); o.poser(o.boule(.050, 1), t.p, o.c2, "pompon");
+      const t = S(180, 84, .026); o.poser(o.sphere(.046), t.p, o.c2, "pompon");
       return { S, relief: .0125 }; } },
     /* le bonnet péruvien : la pointe, les cache-oreilles, les cordons tressés */
     peruvien: { nom: "Bonnet péruvien", oreilles: true, bord: [[0, 27], [50, 24], [66, 2], [80, -34], [92, -43], [104, -34], [120, -17], [180, -22]], faire(o) {
-      const S0 = o.coque({ m: 2.2, A: 1, B: 1.16, Cz: 1.08, decal: o.V(0, .004, -.012) }, o.aContenir(u => Math.max(-20, o.bord(u)), .006)), b = u => o.bord(Math.abs(u));
+      const S0 = o.moule((a, lat) => .020 + .030 * Math.pow(lis(30, 90, lat), 1.4)), b = u => o.bord(Math.abs(u));
       const S = (lon, lat, e = 0) => { const a = S0(lon, lat, e), k = lis(8, -26, lat); if (e <= o.DESSOUS + 1e-6 || k <= 0) return a; const t = o.T(lon, lat, .010 + e); return { p: a.p.lerp(t.p, k), n: a.n.lerp(t.n, k).normalize(), os: "head" }; };
       o.dome(S, u => b(u), { nu: 48, nv: 8, col: o.hc, colBord: o.sombre(o.hc, .6) }, "bonnet");
       const zig = (l0, h, n, c) => o.mettre(o.nappe(S, { ...TOUR, nu: n * 2, haut: u => l0 + h * dent(u / 360 * n), bas: u => l0 - 3.4 + h * dent(u / 360 * n), nv: 1, eps: .0026, bords: false, muet: true, col: c }), "tricot", { appui: "libre" });
@@ -37,12 +37,12 @@ const CHAPEAUX = (function () {
         const p = S(s * 92, -42.5, 0).p, q = k => ({ p: p.clone().add(o.V(s * (.004 + .012 * k), -.112 * k + .004, .016 * k)), n: o.V(0, 0, 1), os: "head" });
         o.mettre(o.balayer([q(0), q(.35), q(.7), q(1)], o.ROND(.0058, 4), k => k % 2 ? o.c2 : o.c1), "cordon", { appui: "libre" });
         o.mettre(o.balayer([q(.97), q(1.09), q(1.32)], o.ROND(.012, 5), o.c2, k => [.55, 1.1, .8][k]), "gland", { appui: "libre" }); });
-      const h = S(180, 86, .016); o.poser(o.boule(.030, 1), h.p, o.c2, "pompon");
+      const h = S(180, 86, .014); o.poser(o.sphere(.028, 9, 6), h.p, o.c2, "pompon");
       return { S, relief: .003 }; } },
     /* le béret : une galette de laine qui tombe d'un côté, sa petite queue au milieu */
     beret: { nom: "Béret", couleur: "#253443", bord: [[0, 30], [60, 25], [90, 17], [135, 6], [180, 1]], faire(o) {
-      const b = u => o.bord(Math.abs(u)), rive = u => o.T(u, b(u), o.eps(u, b(u)) + .0055).p, C = o.V(-.030, 1.838, .010);
-      const bout = (u, r) => { const s = Math.sin(u * D), c = Math.cos(u * D); return o.V(C.x + s * .204 * r, C.y + (.030 * s + .012 * c) * r, C.z + c * (c > 0 ? .182 : .200) * r); };
+      const b = u => o.bord(Math.abs(u)), rive = u => o.T(u, b(u), o.eps(u, b(u)) + .0055).p, C = o.V(-.024, 1.828, .014);
+      const bout = (u, r) => { const s = Math.sin(u * D), c = Math.cos(u * D); return o.V(C.x + s * .158 * r, C.y + (.026 * s + .012 * c) * r, C.z + c * (c > 0 ? .150 : .172) * r); };
       const P = (u, t) => { if (t < .4) { const k = Math.max(0, t / .4), a = rive(u), z = bout(u, 1), s = Math.sin(k * PI / 2), y = 1 - Math.cos(k * PI / 2); return o.V(a.x + (z.x - a.x) * s, a.y + (z.y - a.y) * y, a.z + (z.z - a.z) * s); }
         const k = Math.min(1, (t - .4) / .6), q = bout(u, Math.cos(k * PI / 2)); q.y += .050 * Math.pow(Math.sin(k * PI / 2), 1.15); return q; };
       const S = surface(o, P, o.V(-.01, 1.80, 0));
@@ -61,17 +61,17 @@ const CHAPEAUX = (function () {
       return {}; } },
     /* le casque à boudins des coureurs d'autrefois : des rouleaux de cuir de l'avant à l'arrière, un bandeau, une bande en travers */
     boudins: { nom: "Casque à boudins", couleur: "#8A5230", bord: [[0, 30], [60, 25], [90, 17], [135, 2], [180, -6]], faire(o) {
-      const S = o.coque({ m: 2.25, A: 1, B: .98, Cz: 1.12, decal: o.V(0, .002, -.010) }, o.aContenir(o.bord, .005)), b = u => o.bord(Math.abs(u)), F = meridien(o, S), f = o.sombre(o.hc, .78);
+      const S = o.moule(() => .019), b = u => o.bord(Math.abs(u)), F = meridien(o, S), f = o.sombre(o.hc, .78);
       o.mettre(o.nappe(S, { ...TOUR, nu: 36, haut: u => b(u) + 9, bas: b, nv: 1, eps: .006, fond: (u, v) => v > b(u) + 4 ? 0 : o.DESSOUS, bords: { haut: true, bas: true }, col: f, colBord: o.sombre(o.hc, .5) }), "bandeau");
       o.mettre(o.nappe(S, { ...TOUR, nu: 18, haut: 90, bas: b, nv: 4, eps: -.003, bords: false, muet: true, lisse: true, col: o.sombre(o.hc, .34) }), "doublure", { appui: "libre" });   // le cuir sombre entre les boudins
       const lat = (v, u) => { const U = u * D, W = v * D; return o.angles(o.V(Math.sin(U), Math.cos(U) * Math.sin(W), Math.cos(U) * Math.cos(W))); };
       for (const u of [-57, -38, -19, 0, 19, 38, 57]) { let a = 10, z = 190; const bas = v => { const [lo, la] = lat(v, u); return la < b(lo) + 7.5; }; while (a < 90 && bas(a)) a += 1; while (z > 90 && bas(z)) z -= 1;
         const w = 7.4; o.mettre(o.nappe(F, { u0: a, u1: z, nu: 9, haut: u + w, bas: u - w, nv: 4, lisse: false, bords: false, eps: (v, x) => { const k = (x - u) / w; return .022 * Math.sqrt(Math.max(0, 1 - k * k)) * lis(a - 2, a + 9, v) * lis(z + 2, z - 9, v) + .001; }, col: o.hc }), "boudin", { appui: "libre" }); }
-      paires(s => o.ruban(S, [[s * 96, b(96) + 5], [s * 96, 50], [s * 96, 88]], .020, f, "travers", .0225));
-      o.sangles(S, b, 74, 116); return { S, relief: .008 }; } },
+      paires(s => o.ruban(S, [[s * 96, b(96) + 5], [s * 96, 50], [s * 96, 88]], .020, f, "travers", .0195));
+      o.sangles(S, b, 74, 116); return { S, relief: .023 }; } },
     /* le casque bol du BMX : rond, un bord caoutchouc, dix trous */
     bol: { nom: "Casque bol", bord: [[0, 29], [60, 24], [90, 13], [135, -4], [180, -14]], faire(o) {
-      const S = o.coque({ m: 2.12, A: 1, B: .95, Cz: 1.1, decal: o.V(0, .004, -.012) }, o.aContenir(o.bord, .014, o.oreilles.filter(q => q[1] > 4))), F = meridien(o, S), b = u => o.bord(Math.abs(u));
+      const S = o.moule((a, lat) => .032 - .006 * Math.pow(lis(o.bord(a) + 14, o.bord(a) - 2, lat), 2)), F = meridien(o, S), b = u => o.bord(Math.abs(u));
       o.dome(S, b, { nu: 36, nv: 7, col: o.hc, tour: "#2A2A30", colBord: "#2A2A30" }, "bol");
       const trou = (v, u, rv, ru) => { for (const [k, e, c] of [[1.28, .0012, o.sombre(o.hc, .76)], [1, .0024, "#22252D"]]) { const h = x => ru * k * Math.sqrt(Math.max(0, 1 - Math.pow((x - v) / (rv * k), 2))); o.mettre(o.nappe(F, { u0: v - rv * k, u1: v + rv * k, nu: 6, haut: x => u + h(x), bas: x => u - h(x), nv: 1, eps: e, bords: false, muet: true, col: c }), k > 1 ? "rebord" : "trou", { appui: "libre" }); } };
       for (const [v, u] of [[62, 13], [90, 13], [118, 13], [76, 38], [106, 38]]) paires(s => trou(v, s * u, 8.5, 4.2));
@@ -79,10 +79,10 @@ const CHAPEAUX = (function () {
       o.sangles(S, b, 66, 118); return { S, relief: .002 }; } },
     /* le chapeau de paille : une calotte plate, son ruban, un large bord qui ondule */
     paille: { nom: "Chapeau de paille", couleur: "#E3BE72", bord: [[0, 27], [90, 17], [180, 6]], faire(o) {
-      const N = 26, S = o.coque({ m: 3, A: 1, B: .98, Cz: 1.06, decal: o.V(0, -.006, -.006) }, o.aContenir(o.bord, .006)), b = o.bordPlan(S, 30, 9), p = o.nuance(o.hc);
+      const N = 26, S = o.moule((a, lat) => .019 + .030 * Math.exp(-Math.pow((lat - 58) / 15, 2)) + .006 * lis(66, 86, lat)), b = o.bordPlan(S, 27, 7), p = o.nuance(o.hc);
       o.mettre(o.nappe(S, { ...TOUR, nu: N, haut: 90, bas: u => b(u) - 1, nv: 7, eps: 0, bords: false, muet: true, col: (u, v, i, j) => j % 2 ? p : o.hc }), "calotte");
       o.mettre(o.nappe(S, { ...TOUR, nu: N, haut: u => b(u) + 15, bas: b, nv: 2, eps: .006, bords: { bas: false, haut: true }, col: o.c1 }), "ruban");
-      const B = (u, v, e) => { const s = S(u, b(u) + .6, -.002), w = o.V(s.p.x - S.centre.x, 0, s.p.z - S.centre.z).normalize(), n = o.V(w.x * .2, 1, w.z * .2).normalize(); return { p: s.p.clone().addScaledVector(w, .088 * v).add(o.V(0, -.016 * v * v + .007 * v * Math.sin(u * D * 3 + 1), 0)).addScaledVector(n, e), n, os: "head" }; };
+      const B = (u, v, e) => { const s = S(u, b(u) + .6, -.002), w = o.V(s.p.x - S.centre.x, 0, s.p.z - S.centre.z).normalize(), n = o.V(w.x * .2, 1, w.z * .2).normalize(); return { p: s.p.clone().addScaledVector(w, .078 * v).add(o.V(0, -.016 * v * v + .007 * v * Math.sin(u * D * 3 + 1), 0)).addScaledVector(n, e), n, os: "head" }; };
       o.plaque(B, { ...TOUR, nu: N, haut: 0, bas: 1, nv: 3, ep: .0035, muet: true, col: (u, v, i, j) => j % 2 ? p : o.hc, colBord: o.sombre(o.hc, .7), bords: { haut: false, bas: true } }, "bord");
       return { S: null }; } },
   };

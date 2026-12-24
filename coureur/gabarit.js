@@ -19,21 +19,31 @@ window.Gabarit = (function () {
   const courbe = pts => x => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + (y1 - y0) * lis(x0, x1, x); } return pts[pts.length - 1][1]; };
 
   /* ===================== la tête ===================== */
-  const TETE = { C: V(0, 1.722, .045), a: .125, b: .145, c: .136, m: 4, rond: 1.6, menton: .14 };
-  // l'exposant selon la direction : 4 (carré, « jeu vidéo ») pour le visage et la mâchoire, plus rond vers le sommet du crâne
-  // (les casques et les cheveux y sont plus beaux) ; il ne dépend que de la direction, donc G reste croissant le long d'un rayon
-  const expo = (x, y, z) => { const r = Math.sqrt(x * x + y * y + z * z) || 1; return TETE.m - TETE.rond * lis(.09, .87, y / r); };
+  /* (refaite le 25/12, Kiki : « la tête, c'est vraiment pas notre point fort » : avant, un cube arrondi, écrasé après coup)
+     Une vraie tête : le crâne rond, l'arrière plein, les joues, la mâchoire qui s'affine et un menton. Vue du centre C, chaque
+     direction a sa largeur A, sa profondeur devant (AV) et derrière (AR), selon la hauteur e = sin(latitude), reliées en
+     super-ellipse. G ne dépend que de la direction, à la distance près : la peau se calcule d'un coup, sans tâtonner. */
+  const TETE = { C: V(0, 1.716, .036), haut: .134, bas: .133,
+    A: courbe([[-1, .060], [-.80, .070], [-.55, .0835], [-.25, .0925], [.12, .0965], [.6, .0955], [1, .090]]),
+    AV: courbe([[-1, .150], [-.82, .146], [-.66, .1185], [-.48, .1135], [-.2, .1115], [.15, .1125], [.6, .108], [1, .1]]),
+    AR: courbe([[-1, .070], [-.6, .088], [-.3, .104], [0, .116], [.25, .121], [.6, .118], [1, .1]]),
+    m: courbe([[-1, 2.7], [-.5, 2.5], [0, 2.3], [1, 2.2]]) };
   function G(x, y, z) {   // 1 sur la peau, < 1 dedans ; ~ la distance au centre rapportée à la taille
-    const s = 1 - TETE.menton * cl(-y / TETE.b, 0, 1), m = expo(x, y, z);
-    return Math.pow(Math.pow(Math.abs(x / (TETE.a * s)), m) + Math.pow(Math.abs(y / TETE.b), m) + Math.pow(Math.abs(z / (TETE.c * s)), m), 1 / m);
+    const r = Math.sqrt(x * x + y * y + z * z) || 1, e = y / r, h = Math.sqrt(x * x + z * z) || 1, c = TETE.AR(e) + (TETE.AV(e) - TETE.AR(e)) * lis(-.6, .6, z / h), m = TETE.m(e);
+    return Math.pow(Math.pow(Math.abs(x / TETE.A(e)), m) + Math.pow(Math.abs(y / (y > 0 ? TETE.haut : TETE.bas)), m) + Math.pow(Math.abs(z / c), m), 1 / m);
   }
   const formeTete = p => G(p.x - TETE.C.x, p.y - TETE.C.y, p.z - TETE.C.z);
-  function normaleTete(p) { const h = 1e-4, x = p.x - TETE.C.x, y = p.y - TETE.C.y, z = p.z - TETE.C.z;
+  function normaleTete(p) { const h = 1e-3, x = p.x - TETE.C.x, y = p.y - TETE.C.y, z = p.z - TETE.C.z;
     return V(G(x + h, y, z) - G(x - h, y, z), G(x, y + h, z) - G(x, y - h, z), G(x, y, z + h) - G(x, y, z - h)).normalize(); }
-  function jusquALaPeau(o, d) { let lo = 0, hi = .45; for (let k = 0; k < 28; k++) { const t = (lo + hi) / 2; if (formeTete(o.clone().addScaledVector(d, t)) < 1) lo = t; else hi = t; } return o.clone().addScaledVector(d, (lo + hi) / 2); }
   function tete(lon, lat, eps = 0) {
     const L = lon * D, B = cl(lat, -90, 90) * D, d = V(Math.sin(L) * Math.cos(B), Math.sin(B), Math.cos(L) * Math.cos(B));
-    const p = jusquALaPeau(TETE.C, d), n = normaleTete(p); return { p: p.addScaledVector(n, eps), n, os: "head" };
+    const p = TETE.C.clone().addScaledVector(d, 1 / G(d.x, d.y, d.z)), n = normaleTete(p); return { p: p.addScaledVector(n, eps), n, os: "head" };
+  }
+  /* une surface qui a du relief : f gonflée de E(u, v), avec ses VRAIES normales (un nez, des cheveux, des sourcils : le cel shading les lit) */
+  function relief(f, E, hu = .5, hv = .5) {
+    const P = (u, v, e) => f(u, v, E(u, v) + e).p;
+    return (u, v, e = 0) => { const s = f(u, v, 0), v1 = Math.min(v, 89), p = P(u, v, e), n = P(u + hu, v1, e).sub(P(u - hu, v1, e)).cross(P(u, v1 + hv, e).sub(P(u, v1 - hv, e)));
+      if (v > 89.5 || n.lengthSq() < 1e-16) n.copy(s.n); else { n.normalize(); if (n.dot(s.n) < 0) n.negate(); } return { p, n, os: s.os }; };
   }
 
   /* ===================== les coques (casques, casquette) =====================
@@ -58,6 +68,12 @@ window.Gabarit = (function () {
       return { p: p.addScaledVector(n, eps), n, os: "head" };
     };
     f.k = k; f.centre = Cs; f.point = point; return f;
+  }
+
+  /* un moule : la tête elle-même, épaissie de E(lon, lat) mètres (les cheveux plaqués, le rembourrage, la coque). Un casque ou un bonnet y épouse toujours le crâne : jamais ovale, jamais gros. Même mode d'emploi qu'une coque. */
+  function moule(E, dessous) {
+    const S = relief(tete, (u, v) => E(Math.abs(u) > 180 ? 360 - Math.abs(u) : Math.abs(u), v, u), 1.5, 1.5), f = (lon, lat, eps = 0) => eps <= DESSOUS + 1e-6 ? dessous(lon, lat) : S(lon, lat, eps);
+    f.centre = TETE.C.clone(); f.point = (lon, lat) => f(lon, lat).p; f.k = .135; return f;
   }
 
   /* ===================== le torse ===================== */
@@ -184,5 +200,5 @@ window.Gabarit = (function () {
     g.userData.couleurs = this.cols; g.userData.os = this.os; if (this.w2.some(w => w > 0)) { g.userData.os2 = this.os2; g.userData.w2 = this.w2; } if (this.lisse) g.userData.normales = this.nor; if (this.coupe.some(c => c)) g.userData.coupe = this.coupe; return g;
   };
 
-  return { Fabrique, glisser, autour, osTorse, TETE, TORSE, DESSOUS, coque, dirDe, angles, tete, torse, section, angleDe, formeTete, distTorse, normaleTete, nappe, balayer, chemin, repere, RUBAN, ROND, courbe, lis, cl, D };
+  return { Fabrique, glisser, autour, osTorse, TETE, TORSE, DESSOUS, coque, moule, dirDe, angles, tete, torse, section, angleDe, formeTete, distTorse, normaleTete, relief, nappe, balayer, chemin, repere, RUBAN, ROND, courbe, lis, cl, D };
 })();
