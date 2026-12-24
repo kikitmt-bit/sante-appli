@@ -3,7 +3,7 @@
    des montgolfières, des parapentes devant le puy de Dôme. Le plus souvent : une chose, ou rien. Mêmes bêtes que les autres (betes.js), mêmes règles : rien n'apparaît sous nos yeux.
      ?vie=train, aviron, tracteur, ballon, parapente : celui-là, à coup sûr. */
 const VOIE = () => typeof M_ARRIVEE !== "undefined";
-const VIADUC = {a: [667, 2112], b: [563, 2406], l: 312, y: 17.5, sous: 3262};   // l'axe des rails, du coteau à l'autre rive ; on passe dessous au mètre 3262
+const VIADUC = {a: [667, 2112], b: [563, 2406], l: 312, y: 17.5, sous: 3262, vu: 48};   // l'axe des rails, du coteau à l'autre rive ; on passe dessous au mètre 3262 ; à moins de 48 m, les rails sont au-dessus de l'image
 /* chance : par sortie ; ou : à quels mètres de la route (null : dès le départ) */
 const RARES = {
   train: {ici: VOIE, chance: JOURNEE(.1, .1, .1, .12, .1)},
@@ -24,7 +24,7 @@ function coinDeCiel(essais, cherche) {
     if (v > note) { note = v; mieux = p; } } mieux.note = note; return mieux; }
 Object.assign(SCENES, {
   train: {especes: {autorail: 2}, cache: false, fond: true, porte: 900, garde: 700, vieMax: 60, gestes(b, dt, sc) {
-      sc.k = sc.k === undefined ? VIADUC.l + 210 : sc.k; if (b === sc.betes[0]) { const reste = VIADUC.sous - 4 - S.s, veut = reste > 0 ? sc.k / Math.max(.5, reste / Math.max(3, S.v || 0)) : 16; sc.v = lerp(sc.v || 16, clamp(veut, 11, 20), 1 - Math.exp(-dt / 2)); sc.k -= sc.v * dt; }   // il se règle un peu sur nous, pour passer au-dessus quand on arrive dessous
+      sc.k = sc.k === undefined ? VIADUC.l + 210 : sc.k; if (b === sc.betes[0]) { const reste = VIADUC.sous - VIADUC.vu - S.s, veut = reste > 0 ? sc.k / Math.max(.5, reste / Math.max(3, S.v || 0)) : 16; sc.v = lerp(sc.v || 16, clamp(veut, 11, 20), 1 - Math.exp(-dt / 2)); sc.k -= sc.v * dt; }   // il se règle un peu sur nous, pour traverser sous nos yeux, juste avant qu'on arrive dessous
       const t = sc.k + b.derriere, [ax, az] = VIADUC.a, [bx, bz] = VIADUC.b; b.x = ax + (bx - ax) * t / VIADUC.l; b.z = az + (bz - az) * t / VIADUC.l; b.y = VIADUC.y; if (t < -170) b.absent = true; b.avancer(0); },
     installe(sc) { const cap = Math.atan2(VIADUC.a[0] - VIADUC.b[0], VIADUC.a[1] - VIADUC.b[1]); for (const k of [0, 1]) { const b = sc.bete("autorail", {x: VIADUC.b[0], y: VIADUC.y, z: VIADUC.b[1], fixe: true, cap: cap + k * Math.PI}); b.derriere = k * 21.9; } }},
   aviron: {especes: {aviron: 2, rameur: 4}, genre: "eau", ici: i => i.l >= 40, de: 10, a: 110, vu: 8, avance: [90, 420], porte: 460, garde: 70, gestes(b, dt, sc) {
@@ -57,6 +57,6 @@ function loinDepart() {
 function loinMaj() {
   if (!VIE.L || !VIE.rares || ARRIVEE.photo) return;
   for (const r of VIE.rares) { if (r.fait || r.quand > VIE.t) continue; const ici = VOIE() ? S.s : VIE.m;
-    if (r.nom === "train") { const v = Math.max(3, S.v || 0), reste = VIADUC.sous - S.s; if (reste < 40) r.fait = true; if (reste > 32 * v) continue; } else if (ici < r.m) continue;
+    if (r.nom === "train") { const v = Math.max(3, S.v || 0), reste = VIADUC.sous - VIADUC.vu - S.s; if (reste < 0) r.fait = true; if (reste > 32 * v) continue; } else if (ici < r.m) continue;
     const F = SCENES[r.nom]; r.quand = VIE.t + 3; if (F.fond) { r.fait = nouvelleScene(r.nom, {x: 0, y: 0, z: 0, o: 0, genre: "rien"}); } else { r.fait = nouvelleScene(r.nom); if (++r.essais > 25) r.fait = true; } if (r.fait) VIE.vus = [r.nom, ...VIE.vus]; }
 }
