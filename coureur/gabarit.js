@@ -94,6 +94,9 @@ window.Gabarit = (function () {
   function glisser(u, y, dx) { const n = Math.max(1, Math.ceil(Math.abs(dx) / .03)), h = dx / n; for (let k = 0; k < n; k++) { const m = u + h / 2 / pasTorse(u, y); u += h / pasTorse(m, y); } return u; }
   function autour(n, dec, y) { const N = 96, S = [0]; for (let k = 0; k < N; k++) S.push(S[k] + torse0(-PI + 2 * PI * k / N, y).distanceTo(torse0(-PI + 2 * PI * (k + 1) / N, y)));
     return Array.from({ length: n }, (_, i) => { const l = ((i + dec) / n % 1) * S[N]; let k = 0; while (k < N - 1 && S[k + 1] < l) k++; return -PI + 2 * PI * (k + (l - S[k]) / (S[k + 1] - S[k])) / N; }); }
+  // la distance (m) au torse, approchée (négative dedans)
+  function distTorse(p) { if (p.y > TORSE.haut || p.y < TORSE.bas) return 1; const [rx, rz0, dz] = section(p.y), x = p.x, z = p.z - dz, rz = z < 0 ? rz0 * (1 + fesses(p.y) * Math.pow(Math.min(1, -z / Math.hypot(x, z) || 0), 1.5)) : rz0;
+    const g = Math.pow(Math.pow(Math.abs(x / rx), MT) + Math.pow(Math.abs(z / rz), MT), 1 / MT); return (g - 1) * Math.min(rx, rz); }
   // u (radians) pour une demi-largeur en mètres, au milieu du devant (ou du dos) : l'arc vaut à peu près le rayon × l'angle
   const angleDe = (m, y) => m / section(y)[1];
 
@@ -181,5 +184,5 @@ window.Gabarit = (function () {
     g.userData.couleurs = this.cols; g.userData.os = this.os; if (this.w2.some(w => w > 0)) { g.userData.os2 = this.os2; g.userData.w2 = this.w2; } if (this.lisse) g.userData.normales = this.nor; if (this.coupe.some(c => c)) g.userData.coupe = this.coupe; return g;
   };
 
-  return { Fabrique, glisser, autour, osTorse, TETE, TORSE, DESSOUS, coque, dirDe, angles, tete, torse, section, angleDe, formeTete, normaleTete, nappe, balayer, chemin, repere, RUBAN, ROND, courbe, lis, cl, D };
+  return { Fabrique, glisser, autour, osTorse, TETE, TORSE, DESSOUS, coque, dirDe, angles, tete, torse, section, angleDe, formeTete, distTorse, normaleTete, nappe, balayer, chemin, repere, RUBAN, ROND, courbe, lis, cl, D };
 })();
