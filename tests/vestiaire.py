@@ -34,7 +34,7 @@ TEINTES = r"""async () => {   // pour chaque pièce, chaque couleur proposée ch
   const emp = o => { let x = 2166136261; o.traverse(m => { const a = m.isMesh && m.geometry.attributes.color; if (!a) return; const u = new Uint8Array(a.array.buffer, a.array.byteOffset, a.array.byteLength); for (let i = 0; i < u.length; i++) x = Math.imul(x ^ u[i], 16777619); }); return x >>> 0; };
   const fait = () => { essayer(); while (VEST.travail) avancerEssayage(); return emp(VEST.e.groupe); }, dep = JSON.stringify([VEST.fc, VEST.fv]), R = []; let n = 0;
   for (const [ri, r] of RAYONS.entries()) for (const [fi, f] of r.familles.entries()) { VEST.rayon = ri; VEST.fam = fi; const P = piecesDe(f); if (P.plusieurs) continue;
-    for (const v of Object.keys(P.choix)) { [VEST.fc, VEST.fv] = JSON.parse(dep); const F = f.velo ? VEST.fv : VEST.fc; F[f.k] = v; const T = teintesDe(f), a = T.length && fait();
+    for (const v of Object.keys(P.choix)) for (const coupe of f.k === "motif" ? ["maillot", "long"] : [null]) { [VEST.fc, VEST.fv] = JSON.parse(dep); if (coupe) VEST.fc.haut = coupe; const F = f.velo ? VEST.fv : VEST.fc; F[f.k] = v; const T = teintesDe(f), a = T.length && fait();
       for (const [k, i, nom] of T) { const O = i === null ? F : F[k], c = i === null ? k : i, vieux = O[c]; O[c] = "#12AB34"; n++; if (fait() === a) R.push(f.nom + " " + v + " : " + nom); O[c] = vieux; } }
     await new Promise(r => setTimeout(r)); }
   [VEST.fc, VEST.fv] = JSON.parse(dep); VEST.rayon = null; fait(); return [n, R]; }"""

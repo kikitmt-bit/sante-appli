@@ -50,6 +50,13 @@ Kiki : « la tête, c'est vraiment pas notre point fort » ; il a lui-même dema
 - **Le crâne** (`TETE`, `gabarit.js`) : une vraie forme (crâne rond, arrière plein, joues, mâchoire, menton), plus un cube arrondi. **Un casque, un bonnet ou des cheveux sont la tête elle-même, épaissie** (`moule`) : ils épousent toujours le crâne, jamais ovales, jamais gros.
 - **Le visage** (`visages.js`) : nez rond, oreilles à ourlet, `YEUX` (six), `BOUCHES` (sept) ; une bouche porte son humeur (`HUMEURS`), donc les sourcils disent la même chose qu'elle.
 
+## Les pieds (refaits le 24/12)
+Kiki : « le talon fait une espèce de grosse bosse exagérée ». Il dépassait de 5 cm derrière la jambe, qui se plantait au milieu de la chaussure.
+- **`chaussure`** (`figurine.js`) : le talon finit à 1,5 cm du tendon ; un col entoure la cheville (`col_`, `ouverture` pour une pièce de `habits.js`), plus long que la jambe n'est épaisse : elle plie dedans sans le traverser.
+- **Une chaussure montante** (baskets) : sa tige est portée par la jambe, jamais par le pied, et un rond (`cheville`) fait le joint. Portée par le pied, la tige partait en arrière à chaque tour de pédale.
+- **`bande(t, l, couleur)`** : une sangle ou une bride qui épouse le pied ; **`lacet(t, l, couleur)`** : un lacet posé dans la pente ; `t` va du talon (0) à la pointe (1).
+- Les adversaires et les habitués sont refaits avec ces pieds. `DESSIN` passe à 4.
+
 ## Les mains et les gestes (refaits le 24/12)
 - **La main** (`figurine.js`) : une paume, quatre doigts et un pouce, d'une seule peau. **La prise** (`coureur.js`, `saisir`) : chaque doigt se replie jusqu'à toucher la barre ; calculée une fois par prise et par posture, puis gardée dans le repère du guidon. En route, rien n'est refait et la main ne glisse jamais.
 - **Un guidon neuf** dit seulement où vont les mains (`mains`) et où regarde leur dos (`dos`) : tout le reste s'adapte. `tests/melanges.py` assoit un cycliste sur chaque guidon avec chaque cadre et vérifie paumes, doigts, poignets, pieds et genoux.
@@ -123,7 +130,7 @@ Kiki veut envoyer l'image de fin à ses amis, mais le vélo n'a ni WhatsApp ni M
 - `outils/studio.py` : photographier un vélo ou une tenue, de près et de dos à la distance du jeu.
 
 ## Fichiers touchés hors du dossier du cycliste (pour l'assemblage)
-- `code/ecrans/menu.js` et `code/course/ami.js` : un mot chacun, `lireReglage(CLE_TENUE_BULLE, null)` devient `lireTenue()`. Dans `menu.js`, `DESSIN` passe à 3 : la photo du menu se refait.
+- `code/ecrans/menu.js` et `code/course/ami.js` : un mot chacun, `lireReglage(CLE_TENUE_BULLE, null)` devient `lireTenue()`. Dans `menu.js`, `DESSIN` passe à 4 : la photo du menu se refait.
 - L'arrivée : `film.js` retiré ; un ou deux mots dans `jeu.js`, `ami.js`, `mesure.js`, `vitesse.js`, `peloton.js`, `cable.js`, `ecran.js`, `velo.js`, `figurine.js` (la condition du film) ; la fin de `seance.js` et la partie « film » de `page.css` refaites.
 - Le partage : une ligne dans `seance.js` (le bouton), une dans `serveur/salle.js` ; **et trois fichiers et deux réglages à poser dans `main`** (`serveur/LISEZMOI.md`).
 - `code/ordre.json` : les nouveaux fichiers. `outils/essai.py` : deux réglages pour jouer les essais en ligne, sans effet sur le PC.

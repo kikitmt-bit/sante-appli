@@ -602,6 +602,9 @@ window.Figurine = (function () {
         Object.assign(oj, { galbe: an, mollet: anneauxM });
         if (B.mollet) anneauxM = B.mollet(oj);
       }
+      // la tige d'une basket montante suit la jambe, pas le pied : portée par le pied, elle partait en arrière dès que la cheville pliait
+      if (f.chaussures === "baskets" && !/^(pantalon|salopette)$/.test(bas)) { const t0 = .79, haut = anneauxM.filter(r => r[0] < t0), blanc = "#F6F2EA", a = oj.galbe, d = anneauxM.find(r => r[0] >= t0) || haut[haut.length - 1];
+        anneauxM = [...haut, a(t0, .005, d[3]), a(t0, .012, blanc), a(t0 + .03, .012, blanc), a(t0 + .03, .0105, f.chaussures_couleur), a(1, .008, f.chaussures_couleur)]; }
       // une basket montante sous un pantalon : sa tige, c'est le bas du mollet, à sa couleur (à part, elle ressortait de la jambe)
       if (f.chaussures === "baskets" && /^(pantalon|salopette)$/.test(bas)) for (const [i, r] of anneauxM.entries()) if (i >= anneauxM.length - 2) anneauxM[i] = [r[0], r[1] + .005, r[2] + .006, f.chaussures_couleur];
       A.mettre(fuseau(ge, ch.clone().add(V(0, .02, 0)), F, anneauxM,8,[true,true],false,!!profil), null, "calf_" + c);
@@ -671,7 +674,9 @@ window.Figurine = (function () {
   /* ---------- la chaussure : une vraie chaussure (semelle, empeigne, talon, serrage), selon la fiche ---------- */
   function chaussure(A, f, c, s, ch, bo) {
     const sorte = f.chaussures, col = f.chaussures_couleur, os = "foot_" + c;
-    const talon = ch.z - .07, bout = bo.z + .085, lg = bout - talon, cz = (talon + bout) / 2, x = (ch.x + bo.x) / 2, y0 = 0;
+    /* (24/12, Kiki : « le talon fait une espèce de grosse bosse ») le talon dépassait de 5 cm derrière la jambe : il finit maintenant à 1,5 cm du tendon, et
+       un col entoure la cheville. Le col est plus long que la jambe n'est épaisse : la cheville joue de 25° dedans sans le traverser. */
+    const talon = ch.z - .042, bout = bo.z + .085, lg = bout - talon, cz = (talon + bout) / 2, x = (ch.x + bo.x) / 2, y0 = 0;
     /* (8/12, avant : deux pavés empilés, « des cailloux » de près) une seule forme galbée, du talon à la pointe : une suite de sections
        ovales posées à plat sur la semelle (le talon haut, le cou-de-pied, l'avant qui s'affine, la pointe arrondie) */
     const CH = HABITS.CHAUSSURES[sorte], [semelle, hs] = CH.semelle || (sorte === "baskets" ? ["#F6F2EA", .03] : ["#22232A", .016]);
@@ -679,25 +684,28 @@ window.Figurine = (function () {
     // forme(profil, couleur, plus) : profil = [t, demi-largeur, demi-hauteur] du talon (0) à la pointe (1), posé sur la semelle
     const forme = (profil, coul, plus = 0, z0 = talon, z1 = bout, b = [true, true]) => A.mettre(fuseau(V(x, y0 + hs, z0), V(x, y0 + hs, z1), H,
       profil.map(([t, rx, rz, cc]) => [t, rx + plus, rz + plus, cc || coul, rz]), 10, b), null, os);
-    const pied = [[0, .04, .046], [.18, .047, .056], [.42, .05, .048], [.66, .051, .034], [.86, .046, .025], [1, .03, .017]];
+    const pied = [[0, .034, .035], [.08, .042, .043], [.22, .046, .049], [.40, .048, .045], [.62, .050, .034], [.85, .045, .025], [1, .03, .017]];
+    const col_ = (c0, haut = .118, dedans = "#2A2730") => A.mettre(fuseau(V(x, y0 + .078, ch.z + .003), V(x, y0 + haut, ch.z + .001), V(0, 0, 1), [[0, .044, .054, c0], [1, .0455, .053, c0], [1, .012, .012, dedans]], 12, [false, false]), null, os);   // le col, et le noir de l'ouverture
+    const coupe = t => { let i = 0; while (i < pied.length - 2 && pied[i + 1][0] < t) i++; const [t0, x0, z0] = pied[i], [t1, x1, z1] = pied[i + 1], k = (t - t0) / (t1 - t0); return [x0 + (x1 - x0) * k, z0 + (z1 - z0) * k]; };   // la section du pied à cet endroit
+    // une bande qui fait le tour (sangle, bride) ; un lacet, posé sur le dessus et couché dans sa pente
+    const bande = (t, l, c0, k = 1, plus = .0016) => forme([t - l, t + l].map(q => [q, ...coupe(q).map(v => v * k)]), c0, plus, talon, bout, [false, false]);
+    const lacet = (t, l, c0) => { const h = q => 2 * coupe(q)[1], p = Math.atan2(h(t - .05) - h(t + .05), .1 * lg); A.mettre(placer(pave(l, .006, .009, .002), new THREE.Matrix4().makeRotationX(p).setPosition(x, y0 + hs + h(t) + .0005, talon + lg * t)), c0, os); };
+    const cheville = c0 => A.mettre(en(boule(.047, 1, .94, 1, 1), x, ch.y + .010, ch.z - .001), c0, os);   // le rond de la cheville : la jambe tourne dessus sans s'ouvrir
     // la semelle : la même silhouette, plate
     A.mettre(fuseau(V(x, y0, talon - .004), V(x, y0, bout + .004), H, pied.map(([t, rx]) => [t, rx + .004, hs / 2, semelle, hs / 2]), 12), null, os);
-    if (CH.faire) CH.faire({ f, col, s, pied, lg, sombre: assombrir, colS: f.chaussettes_couleur, nu: f.chaussettes === "aucune", forme: (P, c0, plus = 0, z0 = talon, z1 = bout, b) => forme(P, c0, plus, z0, z1, b),
+    if (CH.faire) CH.faire({ f, col, s, pied, lg, bande, lacet, cheville, ouverture: col_, sombre: assombrir, colS: f.chaussettes_couleur, nu: f.chaussettes === "aucune", forme: (P, c0, plus = 0, z0 = talon, z1 = bout, b) => forme(P, c0, plus, z0, z1, b),
       pave: (a, b, d, r, dx, y, t, c0, rot) => A.mettre(placer(pave(a, b, d, r), new THREE.Matrix4().makeRotationX(-rot).setPosition(x + dx, y0 + hs + y, talon + lg * t)), c0, os) });   // t : du talon (0) à la pointe (1)
     else if (sorte === "velo") {   // la chaussure de vélo : fine et basse, un talon renforcé, deux sangles, une molette, la cale sous l'avant
-      forme(pied, colU);
-      forme([[0, .042, .03], [.2, .048, .034], [.3, .049, .03]], "#1C1C22", .003, talon - .002, talon + lg * .3, [true, false]);   // le talon renforcé
-      for (const t of [.56, .7]) { const z = talon + lg * t, r = pied.find(p => p[0] >= t) || pied[3];
-        A.mettre(placer(pave(.106, .012, .026, .005), new THREE.Matrix4().makeRotationX(-.3).setPosition(x, y0 + hs + 2 * r[2] * .92, z)), "#1C1C22", os); }
-      A.mettre(placer(new THREE.CylinderGeometry(.015, .015, .012, 10).rotateZ(PI / 2).rotateY(0), new THREE.Matrix4().setPosition(x + s * .05, y0 + hs + .05, talon + lg * .38)), "#1C1C22", os);   // la molette, sur le côté
+      forme(pied, colU); col_(colU);
+      for (const t of [.50, .66]) bande(t, .020, "#1C1C22");   // les deux sangles font le tour
+      A.mettre(placer(new THREE.CylinderGeometry(.015, .015, .012, 10).rotateZ(PI / 2).rotateY(0), new THREE.Matrix4().setPosition(x + s * .046, y0 + hs + .046, talon + lg * .33)), "#1C1C22", os);   // la molette, sur le côté
       A.mettre(en(pave(.05, .012, .06, .004), x, y0 - .006, bo.z - .005), "#1C1C22", os);   // la cale
     } else if (sorte === "baskets") {   // la basket montante : semelle épaisse, la tige qui monte au-dessus de la cheville, le bout blanc, les lacets
       forme(pied, colU);
-      forme([[0, .046, .045], [.5, .052, .05], [1, .05, .045]], colU, 0, talon + .005, talon + .11);
-      if (!/^(pantalon|salopette)$/.test(f.bas)) A.mettre(fuseau(V(x, y0 + hs + .06, talon + .045), V(x, y0 + hs + .14, talon + .05), V(0, 0, 1), [[0, .055, .058, colU], [1, .05, .052, colU], [1, .052, .054, "#F6F2EA"], [1.06, .052, .054, "#F6F2EA"]], 10, [false, false]), null, os);   // la tige, son col blanc
-      forme([[.82, .047, .022], [1, .031, .016]], "#F6F2EA", .002, talon, bout, [false, true]);   // le bout
-      for (let i = 0; i < 4; i++) A.mettre(en(pave(.05, .006, .01, .003), x, y0 + hs + .098 - i * .012, talon + lg * (.36 + i * .08)), "#F6F2EA", os);
-      A.mettre(en(boule(.02, 0, 1, 1, .3), x + s * .053, y0 + hs + .05, talon + lg * .42), eclaircir(col, .5), os);   // la pastille sur le côté
+      cheville(colU);
+      forme([[.79, ...coupe(.79)], ...pied.slice(-2)], "#F6F2EA", .002, talon, bout, [false, true]);   // le bout
+      for (let i = 0; i < 4; i++) lacet(.42 + i * .085, .046 - i * .002, "#F6F2EA");
+      A.mettre(en(boule(.02, 0, 1, 1, .3), x + s * .0495, y0 + hs + .046, talon + lg * .34), eclaircir(col, .5), os);   // la pastille sur le côté
     }
   }
 

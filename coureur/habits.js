@@ -133,12 +133,12 @@ const HABITS = (function () {
     velo: { nom: "Vélo" }, baskets: { nom: "Baskets montantes" },
     /* les souliers de cuir : bout rapporté, lacets, petit talon */
     souliers: { nom: "Souliers de cuir", semelle: ["#4A3222", .012], faire(o) { const f = o.sombre(o.col, .74);
-      o.forme(o.pied.map(([t, x, z]) => [t, x * .97, z * .96]), o.col); o.forme([[.76, .049, .0305], [.86, .0445, .0245], [1, .030, .0168]], f, .0022, undefined, undefined, [false, true]); o.forme([[0, .040, .036], [.16, .046, .043], [.27, .048, .041]], f, .0022, undefined, undefined, [true, false]);
-      for (let i = 0; i < 4; i++) o.pave(.044 - i * .003, .005, .008, .002, 0, .094 - i * .0105, .36 + i * .075, "#E8DCC0", -.32); o.pave(.080, .012, .070, .004, 0, -.006, .13, "#4A3222", 0); } },
+      o.forme(o.pied, o.col); o.ouverture(o.col, .114); o.forme([[.76, .0475, .0291], ...o.pied.slice(-2)], f, .0018, undefined, undefined, [false, true]); o.bande(.735, .008, o.sombre(o.col, .6), 1, .0024);
+      for (let i = 0; i < 4; i++) o.lacet(.43 + i * .07, .040 - i * .002, "#E8DCC0"); o.pave(.080, .012, .070, .004, 0, -.006, .13, "#4A3222", 0); } },
     /* les sandales : semelle de liège, trois brides ; on voit la chaussette (ou le pied) */
-    sandales: { nom: "Sandales", semelle: ["#C79A62", .020], faire(o) { const c = o.nu ? o.f.peau : o.colS; o.forme(o.pied.map(([t, x, z]) => [t, x * .92, z * .92]), c);
-      for (const [t, l, x, z] of [[.24, .020, .0475, .0535], [.50, .026, .049, .045], [.74, .026, .049, .0305]]) o.forme([[t - l / o.lg / 2, x, z], [t + l / o.lg / 2, x, z * .97]], o.col, .0015, undefined, undefined, [false, false]);
-      o.pave(.010, .012, .016, .003, o.s * .049, .040, .50, LAITON, 0); } },
+    sandales: { nom: "Sandales", semelle: ["#C79A62", .020], faire(o) { const c = o.nu ? o.f.peau : o.colS; o.forme(o.pied.map(([t, x, z]) => [t, x * .92, z * .92]), c); o.cheville(c);
+      for (const [t, l] of [[.36, .036], [.54, .048], [.74, .050]]) o.bande(t, l, o.col, .92, .0024);
+      o.pave(.010, .012, .016, .003, o.s * .046, .036, .54, LAITON, 0); } },
   };
   const GANTS = { mitaines: { nom: "Mitaines" }, longs: { nom: "Longs" }, aucun: { nom: "Sans" } };
 

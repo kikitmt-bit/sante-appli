@@ -29,6 +29,8 @@ const VUES = {
 const TETE_NUE = f => f.tete !== "aucun" || f.lunettes !== "aucune" ? [{tete: "aucun", lunettes: "aucune"}, "Sans casque ni lunettes, le temps de choisir."] : null;
 const DOS_LIBRE = f => (f.extras || []).length ? [{extras: []}, "Sans rien sur le dos, le temps de choisir."] : null;
 const PIEDS_LIBRES = f => /^(pantalon|salopette)$/.test(f.bas) ? [{bas: "short"}, "En short, le temps de choisir."] : null;
+/* la troisième couleur du haut ne sert ni à ces coupes (pas de liseré de manche), ni à ces dessins : ensemble, sa pastille ne changerait rien, on ne la montre pas */
+const DETAIL = c => !(["long", "veste", "chemise", "pull", "debardeur"].includes(c.haut) && ["uni", "flancs", "bicolore", "pois", "damier", "squelette"].includes(c.motif));
 const RAYONS = [
   {nom: "Tête", titre: "Sur la tête", image: "tete", familles: [
     {k: "tete", nom: "Casques", vue: "tete", teintes: [["tete_couleur", null, "Sa couleur", f => f.tete !== "aucun"]]},
@@ -40,8 +42,8 @@ const RAYONS = [
     {k: "bouche", nom: "Bouche", vue: "visage", sans: TETE_NUE},
     {k: "profilBD", nom: "Allure", vue: "tout", choix: {fin: "Fine", sport: "Sportive", solide: "Solide"}, teintes: [["peau", null, "Ta peau"]]}]},
   {nom: "Haut", titre: "En haut", image: "haut", familles: [
-    {k: "haut", nom: "Hauts", vue: "haut", teintes: [["couleurs", 0, "Tissu"], ["couleurs", 1, "Dessin"], ["couleurs", 2, "Détail"]]},
-    {k: "motif", nom: "Dessins", vue: "dos", sans: DOS_LIBRE, teintes: [["couleurs", 0, "Tissu"], ["couleurs", 1, "Dessin"], ["couleurs", 2, "Détail"]]},
+    {k: "haut", nom: "Hauts", vue: "haut", teintes: [["couleurs", 0, "Tissu"], ["couleurs", 1, "Dessin"], ["couleurs", 2, "Détail", DETAIL]]},
+    {k: "motif", nom: "Dessins", vue: "dos", sans: DOS_LIBRE, teintes: [["couleurs", 0, "Tissu"], ["couleurs", 1, "Dessin"], ["couleurs", 2, "Détail", DETAIL]]},
     {k: "extras", nom: "Au dos", images: "dos", vue: "dos"},
     {k: "gants", nom: "Gants", vue: "mains", teintes: [["gants_couleur", null, "Leur couleur", f => f.gants !== "aucun"]]}]},
   {nom: "Jambes", titre: "En bas", image: "bas", familles: [
