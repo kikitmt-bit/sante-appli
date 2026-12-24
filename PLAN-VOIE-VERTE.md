@@ -22,6 +22,12 @@ Une seule ambiance : plein jour, normal. Nuit, neige : plus tard ou jamais, « o
 - [x] **15. Le chrono part au premier coup de pédale**, devant la grille verte (plus à 120 m), et s'arrête au portail. **Un seul sens** : plus de retour. **Fait** (`ligne_arrivee.js`, `piste` de `voie_verte.py`) : 7 389 m, dans un seul sens ; le vélo s'arrête seul en 13 m, puis les trois images de la fin.
 - [x] **16. Les zones vides** : regarder la vidéo et ajouter de la décoration (table, banc, poubelle… permis maintenant) ; toujours des paysages différents. Revoir les bâtiments faibles. **Fait** : tables, bancs, poubelles, bornes (`MEUBLES`, `voie_mobilier.py`), fleurs et arbustes là où il n'y avait que de la pelouse (`PLUS`). Le parc reste une grande pelouse, comme dans la vidéo.
 
+### En ligne depuis le 24/12/2026 (900dd02 sur `bulle-b-jeu`), avec l'accord de Kiki
+- Adresse : `/bulle-b/voie-verte/` (sur le vélo : `?machine=velo&cable=1`, comme la tuile du Menu perso). Aucun lien n'y mène encore : le prochain écran à dessiner, croquis d'abord, est le choix du circuit au menu.
+- Envoyée en un seul commit (53 Mo au lieu de 167) ; l'historique détaillé est sur le PC, branche `voie-verte-histoire`. `voie-verte` repart de ce commit. Revenir en arrière : `git revert --no-edit 900dd02` sur `bulle-b-jeu`, puis publier (le petit col n'en dépend pas).
+- La branche du son (`claude/admiring-newton-0urkv8`, 9c61a0e) se réunit sans conflit avec celle-ci et se fabrique (essayé à blanc) ; ses bruits n'ont pas été écoutés sur la voie verte.
+- Pour plus tard : ses fichiers ne sont pas gardés d'office par l'appareil (`_headers` de `riviere/outils/pathetico.py`, dans `main`, ne connaît que `/bulle-b/niveau-*`) : il redemande à chaque fois s'ils ont changé, sans les relire.
+
 ### L'assemblage avec le jeu en ligne (`origin/bulle-b-jeu`, bb54653 : garage, vestiaire, visages, fin de sortie en trois images, partage) : fait le 24/12, sur le PC seulement
 - La page du petit col fabriquée ici est, au caractère près, celle du jeu en ligne (`cmp` des deux `index.html`).
 - **Deux choses, deux noms** : `M_ARRIVEE` est le mètre de la ligne (`fabriquer.py`), `ARRIVEE` l'écran de fin (`arrivee.js`) ; la classe de la page est `au-bout`, car `.arrivee` est cet écran.
