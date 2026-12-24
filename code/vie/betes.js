@@ -8,6 +8,7 @@ const VIE_FINESSES = {pres: 0, milieu: 16, loin: 44}, ESPECES = new Map();
 const lireEspece = nom => { if (!ESPECES.has(nom)) ESPECES.set(nom, (async () => {
   const E = await deballer(await lireFichier(`vie-${nom}.gz`, () => {}, DOSSIER_COUREUR)), n = E.os.length, noms = E.os.map(o => o[0]); E.nom = nom; E.n = n; E.rang = Object.fromEntries(noms.map((o, i) => [o, i]));
   E.parents = E.os.map(o => o[1] ? E.rang[o[1]] : -1); E.pivots = Float32Array.from(E.os.flatMap(o => o[2])); E.postures = Object.fromEntries(Object.entries(E.postures).map(([k, a]) => [k, Float32Array.from(a, v => v / 4096)]));
+  E.caches = Object.fromEntries(Object.entries(E.caches || {}).map(([k, L]) => [k, L.map(o => E.rang[o])]));
   for (const a of Object.values(E.allures)) a.q = Float32Array.from(deplier(a.q, n * 3 + 3), v => v / 4096);
   return E; })().catch(e => { ESPECES.delete(nom); throw e; })); return ESPECES.get(nom); };
 
@@ -54,7 +55,7 @@ class Troupe {
 /* une bête : où elle est, sa posture (elle passe de l'une à l'autre en douceur), son allure, et ce que ses gestes ajoutent par-dessus (oreilles, queue, regard) */
 class Bete {
   constructor(E, o) {
-    this.E = E; Object.assign(this, {x: 0, y: 0, z: 0, cap: 0, tangage: 0, roulis: 0, robe: 0, taille: 1, loin: 10, bain: new THREE.Vector3(1, 1, 1), phase: Math.random(), marche: 0, allure: Object.keys(E.allures)[0]}, o);
+    this.E = E; Object.assign(this, {x: 0, y: 0, z: 0, cap: 0, tangage: 0, roulis: 0, robe: 0, taille: 1, loin: 10, bain: new THREE.Vector3(1, 1, 1), phase: Math.random(), marche: 0, rythme: 1, allure: Object.keys(E.allures)[0]}, o);
     const n = E.n * 3 + 3; this.q = new Float32Array(n); this.de = new Float32Array(n); this.plus = new Float32Array(n); this.a = this.posture || Object.keys(E.postures)[0]; this.t = 1; this.duree = 1; this.q.set(E.postures[this.a]); this.base = this.q.slice();
   }
   aller(nom, duree = 1) { if (nom === this.a) return; this.de.set(this.base); this.a = nom; this.t = 0; this.duree = duree; }
@@ -62,7 +63,7 @@ class Bete {
   /* v : sa vitesse au sol (m/s) ; marche : 0 à l'arrêt, 1 quand toute son allure compte */
   avancer(dt, v = 0) {
     const E = this.E, n = this.q.length, B = this.base, A = E.postures[this.a]; this.t = Math.min(1, this.t + dt / this.duree); const k = this.t * this.t * (3 - 2 * this.t); for (let i = 0; i < n; i++) B[i] = this.de[i] + (A[i] - this.de[i]) * k; if (this.t >= 1) B.set(A);
-    const C = E.allures[this.allure], q = this.q; if (C && this.marche > .001) { this.phase = (this.phase + v * dt / (C.pas * this.taille)) % 1; const f = this.phase * C.n, i0 = Math.floor(f) % C.n, i1 = (i0 + 1) % C.n, w = f - Math.floor(f), m = this.marche; for (let i = 0; i < n; i++) { const c = C.q[i0 * n + i] + (C.q[i1 * n + i] - C.q[i0 * n + i]) * w; q[i] = B[i] + (c - B[i]) * m; } } else q.set(B);
+    const C = E.allures[this.allure], q = this.q; if (C && this.marche > .001) { this.phase = (this.phase + (C.hz ? C.hz * this.rythme * dt : v * dt / (C.pas * this.taille))) % 1; const f = this.phase * C.n, i0 = Math.floor(f) % C.n, i1 = (i0 + 1) % C.n, w = f - Math.floor(f), m = this.marche; for (let i = 0; i < n; i++) { const c = C.q[i0 * n + i] + (C.q[i1 * n + i] - C.q[i0 * n + i]) * w; q[i] = B[i] + (c - B[i]) * m; } } else q.set(B);
     for (let i = 0; i < n; i++) q[i] += this.plus[i]; this.plus.fill(0);
   }
   /* ses os, en trois lignes de quatre nombres chacun, déjà à leur place dans le monde */
@@ -76,6 +77,7 @@ class Bete {
       let tx = px - a0 * px - a1 * py - a2 * pz, ty = py - b0 * px - b1 * py - b2 * pz, tz = pz - c0 * px - c1 * py - c2 * pz; if (E.parents[b] < 0) { tx += q[n * 3]; ty += q[n * 3 + 1]; tz += q[n * 3 + 2]; }
       for (let r = 0; r < 3; r++) { const u = M[p + r * 4], v = M[p + r * 4 + 1], w = M[p + r * 4 + 2], j = i + r * 4; M[j] = u * a0 + v * b0 + w * c0; M[j + 1] = u * a1 + v * b1 + w * c1; M[j + 2] = u * a2 + v * b2 + w * c2; M[j + 3] = u * tx + v * ty + w * tz + M[p + r * 4 + 3]; }
     }
+    for (const b of E.caches[this.cachee || this.a] || []) for (let r = 0, i = b * 12, k = b * 3; r < 12; r += 4) { M[i + r + 3] += M[i + r] * P[k] + M[i + r + 1] * P[k + 1] + M[i + r + 2] * P[k + 2]; M[i + r] = M[i + r + 1] = M[i + r + 2] = 0; }   // une aile repliée ou ouverte : jamais les deux ; l'autre tient dans un point
     for (let i = 0; i < n * 12; i++) V[o + i] = M[i];
   }
 }

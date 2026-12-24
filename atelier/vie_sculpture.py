@@ -100,8 +100,8 @@ def _emballer(V):
 
 
 class Sculpture:
-    def __init__(s, nom, os, pas=.008, triangles=(4200, 1500, 420)):
-        s.nom, s.os, s.pas, s.triangles, s.volumes, s.parts, s.zones, s.noms = nom, os, pas, triangles, [], [], [], list(os)
+    def __init__(s, nom, os, pas=.008, triangles=(4200, 1500, 420), lisse=1.):
+        s.nom, s.os, s.pas, s.triangles, s.volumes, s.parts, s.zones, s.noms, s.lisse = nom, os, pas, triangles, [], [], [], list(os), lisse   # lisse : la lumière glisse sur les petits reliefs (la laine)
 
     def _v(s, os, sorte, d, fond=.04, carre=2., miroir=False, signe=1): return dict(os=os, sorte=sorte, d=d, fond=fond, carre=carre, miroir=miroir, signe=signe)
     def tube(s, os, A, courber=True, part=None, **k): v = s._v(os, 0, courbe(A) if courber else np.asarray(A, float), **k); (s.volumes if part is None else part).append(v); return s
@@ -119,12 +119,12 @@ class Sculpture:
             for m in ([1, -1] if v["miroir"] else [1]): q = c * [m, 1, 1]; B += [q.min(0) - r, q.max(0) + r]
         B = np.array(B); a, b = B.min(0) - pas * 4, B.max(0) + pas * 4; G = [np.arange(a[i], b[i] + pas, pas) for i in range(3)]
         F = _grille(*G, pas, *E); P, I, *_ = marching_cubes(F, 0.); P = np.stack([np.interp(P[:, i], np.arange(len(G[i])), G[i]) for i in range(3)], 1); I = I[:, ::-1].copy(); R = []
-        for n in cibles:
+        for n, large in zip(cibles, (2.6, 4, 7)):
             if not n: R.append(None); continue
             p, i = s._alleger(P, I, n)
             p = p.astype(float); h = 1e-3
             for _ in range(2): N = s._normale(p, E, h); f = _points(p, *E); p -= N * np.clip(f, -pas, pas)[:, None]   # chaque sommet revient sur la peau
-            N = un(s._normale(p, E, h) + 2 * s._normale(p, E, pas * 2.6)); t = p[i]; g = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); dehors = (g * N[i].mean(1)).sum(1).mean() > 0; R.append((p, N, i if dehors else i[:, ::-1]))
+            N = un(s._normale(p, E, h) + 2 * s.lisse * s._normale(p, E, pas * large * s.lisse)); t = p[i]; g = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); dehors = (g * N[i].mean(1)).sum(1).mean() > 0; R.append((p, N, i if dehors else i[:, ::-1]))
         return R
 
     def _alleger(s, P, I, n):
@@ -161,6 +161,7 @@ class Sculpture:
         """{finesse: (P, N, os, part, pièce, triangles)} ; pièces : la liste des noms, « robe » en premier"""
         doux = doux or s.pas * 6; pieces = ["robe"]; F = {k: [] for k in ("pres", "milieu", "loin")}
         for V, piece, pas, cibles in [(s.volumes, "robe", s.pas, s.triangles)] + [(p["volumes"], p["piece"], p["pas"], p["triangles"]) for p in s.parts]:
+            cibles = [round(n * k) for n, k in zip(cibles, (.8, .58, .62))]
             if piece not in pieces: pieces.append(piece)
             for nom, m in zip(F, s._mailler(V, pas, cibles)):
                 if m is None: continue
