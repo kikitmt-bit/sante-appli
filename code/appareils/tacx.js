@@ -15,7 +15,7 @@ Object.assign(BT, {reel: false, fec: null, tFec: 0, aCalibrer: false, etalon: cl
 function messageFEC(page) { const b = [0xA4, 9, 0x4F, 5, ...page]; b.push(b.reduce((x, o) => x ^ o, 0)); return b; }
 const deuxOctets = n => [n & 255, n >> 8 & 255];
 const pagePente = centiemes => [51, 255, 255, 255, 255, ...deuxOctets(clamp(Math.round(centiemes), -2000, 2000) + 20000), 100];   // roulement 0,005 (par 0,00005), comme forceRoute
-const pageAir = () => [50, 255, 255, 255, 255, 38, 127, 100];   // 0,38 kg/m = 1,2 × 0,32 (forceRoute), pas de vent, pas d'abri
+const pageAir = () => [50, 255, 255, 255, 255, Math.round(AIR * 200), 127, 100];   // en centièmes de kg/m : 38 = 1,2 × 0,32 (forceRoute), pas de vent, pas d'abri
 function pagePoids(masse) { const velo = 200; return [55, ...deuxOctets(Math.round((masse - 10) * 100)), 255, (velo & 15) << 4 | 15, velo >> 4, 70, 0]; }   // le vélo compte pour 10 kg
 
 function lireFEC(d) {

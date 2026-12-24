@@ -1,10 +1,11 @@
-"""Les sons du jeu : python tests/sons.py [boucles melange silences rarete klaxon] [--ecoute dossier]   (~40 s ; rien : tout, plusieurs parties à la fois ; --ecoute : les sorties en .wav)
+"""Les sons du jeu : python tests/sons.py [boucles melange silences rarete klaxon voie] [--ecoute dossier]   (~40 s ; rien : tout, plusieurs parties à la fois ; --ecoute : les sorties en .wav)
 
     boucles     chaque son se lit, chaque nom demandé par le code existe, aucune boucle n'a de couture
     melange     des sorties fabriquées par le vrai mélangeur (sonMaj), mesurées comme l'oreille entend : la route ne s'entend presque pas, des planches ou des pavés se remarquent, puis s'effacent
     rarete      deux heures de sortie, à chaque ambiance : combien d'oiseaux, combien de grillons
     silences    menu, pause, « Nature seule », « Coupé » : ce qui doit se taire se tait ; le nombre de boucles à la fois et le temps pris à chaque image
-    klaxon      pas de pièce sur le guidon : pas de touche ; la touche, la lettre K, l'ami qui l'entend, un cycliste qui répond"""
+    klaxon      pas de pièce sur le guidon : pas de touche ; la touche, la lettre K, l'ami qui l'entend, un cycliste qui répond
+    voie        la voie verte (dist/voie-verte) : ses sols au bon endroit, les planches et le belvédère se remarquent, le reste non"""
 import base64, json, subprocess, sys, wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -126,13 +127,22 @@ def klaxon():
         dire("klaxon", sons=R, erreurs=p.evaluate("__erreurs"), **r); assert r["signes"] and r["plus"] == 1 and r["recu"] == "klaxon" and r["sien"] == ["k_canard"] and not p.evaluate("__erreurs.length"), r
 
 
-PARTIES = {f.__name__: f for f in (boucles, melange, silences, rarete, klaxon)}
+def voie():
+    with ouvrir("leger=1&diag=1", dossier=str(ICI.parent / "dist/voie-verte"), avant="") as (p, s):
+        p.evaluate(ECOUTER); R = {"sols": p.evaluate("[20, 1000, 2300, 3000, 3596, 4518, 5775, 6370, 7300].map(solEn).join(' ')")}
+        assert R["sols"] == "gravier lisse grain terre bois bois terrasse lisse gravier" and p.evaluate("SONS_ICI.sols.every(([m], i, L) => !i || m > L[i - 1][0]) && SONS_ICI.sols[SONS_ICI.sols.length - 1][0] < M_ARRIVEE"), R
+        for nom, s, a, b in (("passerelle", 4510, 0, 2), ("belvédère", 5752, 0, 5), ("allée du parc", 6924, 0, 4)):   # vingt secondes à 7 m/s avant d'y entrer
+            x = lire(p, "voie-" + nom, 28, f"velo({{}}); S.s = {s - 140}", "NATURE.dans = 99; return {v: 7};"); o = R[nom] = dict(avant=oreille(x, 14, 19), dessus=max(oreille(x, 20.2 + a + k, 21.2 + a + k) for k in range(b - a))); assert 8 < o["dessus"] - o["avant"] < 26 and o["avant"] < -46 and o["dessus"] < -32, (nom, o)
+        dire("voie", **R); assert not p.evaluate("__erreurs.length")
+
+
+PARTIES = {f.__name__: f for f in (boucles, melange, silences, rarete, klaxon, voie)}
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if a in PARTIES]
     if len(noms) == 1:
         PARTIES[noms[0]](); print(noms[0], ": tout va bien")
     else:
-        import fabriquer; fabriquer.page(ICI.parent / "dist"); suite = sys.argv[sys.argv.index("--ecoute"):] if "--ecoute" in sys.argv else []
+        import fabriquer; fabriquer.tout(ICI.parent / "dist"); suite = sys.argv[sys.argv.index("--ecoute"):] if "--ecoute" in sys.argv else []
         with ThreadPoolExecutor(4) as ex: R = list(ex.map(lambda n: (n, subprocess.run([sys.executable, __file__, n, *suite], capture_output=True, text=True, encoding="utf-8")), noms or PARTIES))
         for n, r in R: print(r.stdout.strip() if not r.returncode else f"{n} : RATÉ\n{r.stdout}{r.stderr[-1800:]}")
         sys.exit(any(r.returncode for _, r in R))

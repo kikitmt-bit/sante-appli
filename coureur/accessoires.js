@@ -25,12 +25,12 @@ const ACCESSOIRES_VELO = (function () {
       o.d.tube([[u - .03, w, x], [u + .03, w, x], [u + .085, w + .004, x], [u + .115, w + .006, x], [u + .128, w + .007, x]], [.0085, .009, .015, .026, .037], "#E0B44A", 10); o.d.tube([[u + .1275, w + .007, x], [u + .1285, w + .007, x]], .031, "#6B4A1C", 10, false);
       o.d.boule([u - .055, w - .001, x], [.026, .024, .033], "#B5331F"); o.d.tube([[u, v, x], [u, w, x]], .006, ACIER, 5, false); } },
 
-    /* quatre grelots en rang, cousus sur un manchon de cuir rouge ; chacun a sa fente */
-    grelots: { nom: "Grelots", lieu: "guidon", faire(o) { const L = [-1.5, -.5, .5, 1.5].map(k => o.barre(-o.cloche + k * .031)), [a, b] = [L[0], L[3]]; o.d.tube([o.barre(-o.cloche - .062), a, L[1], L[2], b, o.barre(-o.cloche + .062)], .0195, "#A8322A", 8);
+    /* quatre grelots en rang, cousus sur un manchon de cuir rouge ; chacun a sa fente ; assez loin du milieu pour laisser la place aux lampes d'autrefois (la clarine aussi) */
+    grelots: { nom: "Grelots", lieu: "guidon", faire(o) { const c = Math.max(o.cloche, .12), L = [-1.5, -.5, .5, 1.5].map(k => o.barre(-c + k * .031)), [a, b] = [L[0], L[3]]; o.d.tube([o.barre(-c - .062), a, L[1], L[2], b, o.barre(-c + .062)], .0195, "#A8322A", 8);
       for (const [u, v, x] of L) { o.d.boule([u + .004, v + .031, x], [.0155, .0155, .0155], "#E8B93E"); o.d.tube([[u + .004, v + .0325, x], [u + .004, v + .0355, x]], .0162, "#5A3A18", 9, false); } } },
 
     /* une clarine : la cloche des vaches, pendue à son collier */
-    clarine: { nom: "Cloche de vache", lieu: "guidon", faire(o) { const [u, v, x] = o.barre(-o.cloche), a = u + .024, w = v - .014; o.d.tube([[u - .017, v, x], [u, v + .02, x], [a, v + .002, x], [a, w - .006, x]], .0065, CUIR, 6);
+    clarine: { nom: "Cloche de vache", lieu: "guidon", faire(o) { const [u, v, x] = o.barre(-Math.max(o.cloche, .084)), a = u + .024, w = v - .014; o.d.tube([[u - .017, v, x], [u, v + .02, x], [a, v + .002, x], [a, w - .006, x]], .0065, CUIR, 6);
       o.d.tube([[a, w - .004, x], [a, w - .012, x], [a, w - .034, x], [a, w - .062, x], [a, w - .068, x]], [.012, .0215, .0275, .031, .034], "#C98F3C", 12); o.d.tube([[a, w - .0675, x], [a, w - .0685, x]], .029, "#5A3A18", 12, false); o.d.boule([a, w - .07, x], [.0085, .0085, .0085], ACIER, { det: 0 }); } },
 
     /* le canard de bain, posé sur la barre : il regarde la route */

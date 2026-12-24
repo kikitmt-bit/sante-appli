@@ -18,6 +18,7 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 | 10 | Un monde vivant : des adversaires sur la route | étape 1 faite le 23/12 (cyclistes allégés, tirage au sort, trois de front), mesurée sur l'écran du vélo le 23/12 (29,1 images/s, même avec le fantôme en plus), en ligne le 23/12 (`ecddcbb`), avis de Kiki en roulant attendu ; étape 2 faite le 23/12 (le tableau de course), mesurée sur l'écran du vélo le 23/12 (29,1 images/s avec ou sans), en ligne le 23/12 (`2a41917`), avis de Kiki en roulant attendu ; étape 3 : régler d'après ses vraies sorties |
 | 11 | Rouler à deux, avec l'ami | en ligne, pas encore essayé pour de vrai |
 | 12 | L'heure et la saison : quatre moments, la neige, la vraie heure | fait et mis en ligne dans la nuit du 23/12, avis de Kiki attendu |
+| 13 | La voie verte de Vichy à Saint-Yorre, d'après une vidéo et un tracé GPS | proposé le 23/12 : `PLAN-VOIE-VERTE.md` ; d'abord un essai, la première minute |
 
 **Le sommet du petit col reste nu (Kiki, 23/12).** Essayés sur images et vidéo : un passage entre deux murs de basalte (« on ne sait pas ce qu'ils foutent là »), un lac, une forêt serrée. Refusés : un petit col, en haut, c'est souvent sec et vide. Ne rien poser là sans qu'il le demande ; s'il change d'avis, la forêt.
 

@@ -8,6 +8,8 @@
 const SONS_CIRCUITS = {
   "velo-col": {sols: [[0, "lisse"], [51, "pont"], [73, "lisse"], [236, "grain"], [2003, "lisse"]],   // la grande route est neuve, la petite route du col est fatiguée ; le pont de pierre
     bois: [[455, 560, .35], [590, 692, 1], [842, 916, .9], [1190, 1395, .4], [1695, 1765, .5], [1842, 2000, .6]], hauts: [[700, 840], [925, 1260]]},
+  "voie-verte": {sols: [[0, "gravier"], [78, "terre"], [450, "lisse"], [2190, "grain"], [2470, "lisse"], [2750, "terre"], [3593, "bois"], [3599, "terre"], [4510, "bois"], [4526, "terre"], [5752, "terrasse"], [5802, "terre"], [6361, "lisse"], [6382, "terre"], [6924, "gravier"]],   // la cour du club, le béton clair des prés, la petite route usée, le sable rose, les deux passerelles, le belvédère, l'avenue des Sources, l'allée du parc
+    bois: [[205, 301, .7], [430, 656, .4], [880, 1110, .9], [2385, 2655, .5], [3145, 3225, .8], [3625, 4500, .8], [4536, 4891, 1], [5182, 5634, .6], [5815, 6255, .9], [6688, 6785, .7], [6785, 7375, .3]]},   // l'Allier est calme : on ne l'entend pas
 };
 /* vol : la force du sol ; marque : un sol qu'on remarque en y entrant (les autres arrivent sans bruit) ; vit : ce que la vitesse change à sa hauteur (0 : rien, 1 : tout, comme des planches) ; pneu : ce que la largeur du pneu y fait ; crampons : leur ronron ne s'entend que sur du dur */
 const SOLS = {

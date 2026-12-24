@@ -222,6 +222,11 @@ body.au-menu #planche { display:none }
 .m-feuille small { display:block;font-size:.72em;letter-spacing:.03em }
 .m-petit { font-size:.85em }
 .m-opts { display:flex;flex-wrap:wrap;gap:8px }
+.m-poids { display:flex;align-items:stretch;border:3px solid var(--encre);background:var(--clair);font-weight:700 }
+.m-poids.on { background:var(--jaune) }
+#menu .m-feuille .m-poids button { min-width:2.4em;border:0;background:none;font-size:1.2em }
+.m-poids label { display:flex;align-items:center;gap:.3em;padding:0 .7em;border:solid var(--encre);border-width:0 3px }
+.m-poids input { width:2.6em;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:right;user-select:text }
 #menu .m-feuille button { padding:.25em .8em;border:3px solid var(--encre);background:var(--clair);font-weight:700 }
 #menu .m-feuille button.on { background:var(--jaune) }
 #menu .m-feuille .m-fermer { position:absolute;right:12px;top:10px;width:2.1em;height:2.1em;padding:0;text-align:center }

@@ -49,7 +49,7 @@ FAMILLES = {
         bidon=v(264, .75, [0, .55, .1], 5, 5), sacoche=v(232, 1.05, [0, .86, -.24], 6, 3.4), pompe=v(264, .75, [0, .58, .08], 6, 5),
         sacoches=v(232, .9, [0, .55, -.52], 11, 4), cageot=v(232, 1.0, [0, .78, -.5], 11, 4), valise=v(232, 1.0, [0, .78, -.5], 11, 4),
         garde=v(262, .6, [0, .4, -.45], 9, 5.6), lampes=v(306, 1.0, [0, .82, .5], 7.6, 3.4), fanion=v(240, 1.1, [0, 1.0, -.42], 14, 5), moulin=v(240, 1.05, [0, 1.0, -.42], 11, 4)), dict(extras=[]), True),
-    "klaxons": ("velo", "extras", {**dict.fromkeys(("sonnette", "klaxon", "grelots", "canard", "trompe"), v(322, 1.5, [-.085, .926, .47], 4.5, 2.6)), "clarine": v(200, 1.5, [-.09, .893, .45], 4.6, 2.6)}, dict(extras=[]), True),
+    "klaxons": ("velo", "extras", {**dict.fromkeys(("sonnette", "klaxon", "canard", "trompe"), v(322, 1.5, [-.085, .926, .47], 4.5, 2.6)), "grelots": v(322, 1.5, [-.115, .926, .47], 4.5, 2.6), "clarine": v(200, 1.5, [-.09, .893, .45], 4.6, 2.6)}, dict(extras=[]), True),
     "fantome": ("fantome", "", v(228, 1.4, [0, .86, 0], 15.4, 7), {}, False),
     "rayons": ("rayons", "", None, {}, False),
 }

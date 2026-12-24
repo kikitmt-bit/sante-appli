@@ -27,18 +27,20 @@ En entrant sur des planches : −38, puis −42 après quinze secondes. `tests/s
 | `code/course/sons_velo.js` | pneus, roues, roue libre, vitesses, vieux vélo, trottinette électrique |
 | `code/course/sons_nature.js` | oiseaux, feuilles, grillons, selon l'heure et l'endroit ; une eau vraiment bruyante (barrage, cascade), s'il y en a une un jour |
 | `code/course/sons_klaxon.js` | la touche cloche (ou K), les six klaxons, l'ami qui l'entend, ceux qu'on croise qui répondent |
-| `tests/sons.py` | les essais (40 s) ; `outils/ecoute/fabriquer.py dossier` : la page où l'on écoute tout sans pédaler |
+| `tests/sons.py` | les essais (50 s) ; `outils/ecoute/fabriquer.py dossier` : la page où l'on écoute tout sans pédaler |
 
 Le roulement s'efface en une quinzaine de secondes quand rien ne change (`LASSE`). Le vent du jeu baisse quand le vrai ventilateur souffle. Une pièce ne change que l'image et le son, jamais l'effort.
 
 Réglage (Options) : Normal, Discret, Nature seule, Coupé. Clé neuve `bulle_son_v1` ; `riviere_son` (coupé ou non) n'a pas changé.
 
 ## Ajouter
-- **Un circuit (la voie verte)** : une ligne dans `SONS_CIRCUITS`, avec l'identifiant du circuit. Sans elle il roule déjà, sur un beau goudron avec des oiseaux. `?sol=bois` essaie un sol partout.
+- **Un circuit** : une ligne dans `SONS_CIRCUITS`, avec l'identifiant du circuit. Sans elle il roule déjà, sur un beau goudron avec des oiseaux. `?sol=bois` essaie un sol partout.
 - **Un klaxon** : sa pièce (`coureur/accessoires.js`, lieu « guidon »), son bruit `k_nom` (`atelier/sons.py`), sa ligne dans `KLAXONS`, puis `python outils/vignettes.py klaxons`.
 - **Rien à gagner pour l'instant** (Kiki, 24/12) : les six klaxons sont ouverts, il n'y a pas encore de système pour débloquer. Kiki choisira plus tard, pour tout le vestiaire, ce qui est là d'office et ce qui se débloque (`GAINS` de `rayons.js`, par exemple `"extras:trompe"`).
 
-## À faire avant la mise en ligne
-1. L'avis de Kiki sur les sons (page d'écoute).
-2. Mesurer sur l'écran du vélo, avec deux cyclistes : `tour.py --libre avec=dist "sans=…"`, le même tour avec et sans le son.
-3. La trottinette électrique et la mobilette, à écouter dans le jeu : `?rencontre=trottinette`, `?rencontre=mobilette`.
+## Où on en est
+Mis en ligne le 24/12 avec l'accord de Kiki (page d'écoute entendue, puis tout baissé). La voie verte a ses sols dans `SONS_CIRCUITS` : si son tracé change, les mètres sont à revoir (`python tests/sons.py voie`).
+
+## Reste à faire
+1. Mesurer sur l'écran du vélo, avec deux cyclistes : `tour.py --libre avec=dist "sans=…"`, le même tour avec et sans le son (pas encore fait).
+2. La trottinette électrique et la mobilette, à écouter dans le jeu : `?rencontre=trottinette`, `?rencontre=mobilette`.

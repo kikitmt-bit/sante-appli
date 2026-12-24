@@ -21,10 +21,28 @@ function aspirationVelo() {
   const derriere = d => d > 0 && d < 10 ? .28 * Math.min(1, d) * (1 - d / 10) : 0;   // d : à combien de mètres devant il roule
   return AMI.route && AMI.vu ? derriere(AMI.ecart) * clamp(AMI.ecart - 1, 0, 1) : 0;   // de front : rien ; dans sa roue : à l'abri
 }
-const MASSE = clamp(+lireReglage("riviere_masse", 85) || 85, 40, 160);   // toi et ton vélo (kg)
+/* (24/12, Kiki) ton poids : celui que tu as réglé dans les Options, sinon ta dernière pesée de Poké Fit (D.poids, que le serveur ne donne qu'à toi ;
+   gardée sur l'appareil pour rouler pareil sans réseau), sinon 75 kg. Ton vélo compte pour 10 kg de plus, comme sur le Tacx (pagePoids). */
+const PESEE = {cle: "bulle_poids", garde: "bulle_poids_pokefit", velo: 10, base: 75, min: 30, max: 150, main: 0, pese: null};
+const poidsLu = x => { const kg = Math.round(+x * 10) / 10; return kg >= PESEE.min && kg <= PESEE.max ? kg : 0; };
+const poidsVoulu = () => PESEE.main || (PESEE.pese ? PESEE.pese.kg : PESEE.base);
+/* ta taille (cm), réglée dans les Options, sinon 175 : avec ton poids, elle dit ta surface face au vent (Bassett, 1999), donc ta vitesse sur le plat.
+   0,192 = 1,2 × 0,32 / 2, l'air d'avant ce réglage : c'est toujours celui d'un cycliste de 75 kg et 1,75 m. */
+const TAILLE = {cle: "bulle_taille", base: 175, min: 120, max: 220, main: 0};
+const tailleLue = x => { const cm = Math.round(+x < 3 ? x * 100 : +x); return cm >= TAILLE.min && cm <= TAILLE.max ? cm : 0; };   // 1,75 ou 175
+const tailleVoulue = () => TAILLE.main || TAILLE.base, surface = (cm, kg) => .0293 * Math.pow(cm / 100, .725) * Math.pow(kg, .425) + .0604;
+let MASSE = 85, AIR = .192;   // toi et ton vélo (kg) ; la force de l'air = AIR × vitesse²
+function corpsMaj() { MASSE = poidsVoulu() + PESEE.velo; AIR = .192 * surface(tailleVoulue(), poidsVoulu()) / surface(TAILLE.base, PESEE.base); }
+function corpsRegle() { corpsMaj(); if (BT.fec) { ecrireFEC(pagePoids(MASSE), "poids"); ecrireFEC(pageAir(), "air"); } }   // un Tacx déjà relié calcule avec, lui aussi
+function reglerPoids(kg) { PESEE.main = poidsLu(kg); ecrireReglage(PESEE.cle, PESEE.main || null); corpsRegle(); }   // 0 : celui de Poké Fit
+function reglerTaille(cm) { TAILLE.main = tailleLue(cm); ecrireReglage(TAILLE.cle, TAILLE.main || null); corpsRegle(); }
+{ const p = D.horsLigne ? lireReglage(PESEE.garde, null) : D.poids, kg = p && poidsLu(p.kg);
+  if (kg) PESEE.pese = {kg, jour: String(p.jour || "")};
+  if (!D.horsLigne && D.inscrit) ecrireReglage(PESEE.garde, PESEE.pese);
+  PESEE.main = poidsLu(lireReglage(PESEE.cle, 0)); TAILLE.main = tailleLue(lireReglage(TAILLE.cle, 0)); corpsMaj(); }
 function forceRoute(v, pente, abri = 0) {
   const poidsNormal = MASSE * 9.81 / Math.sqrt(1 + pente * pente);
-  return poidsNormal * (pente + .005) + 0.192 * (1 - abri) * v * v;
+  return poidsNormal * (pente + .005) + AIR * (1 - abri) * v * v;
 }
 // Le câble démarre sur la pente sous la roue. Le réglage historique reste disponible pour FTMS.
 function lireDelaiVelo(nom, defaut) {

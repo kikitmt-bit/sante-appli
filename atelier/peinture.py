@@ -4,7 +4,7 @@ import numpy as np
 from scipy import ndimage
 from relief import X0, Z0, COTE, GX, GZ, GL, GH, lisse
 
-N = 1024; PX = COTE / N; VERS = np.array([np.cos(-.56), np.sin(-.56)])   # les ombres partent vers l'est-nord-est
+N = round(COTE / .5625); PX = COTE / N; VERS = np.array([np.cos(-.56), np.sin(-.56)])   # les ombres partent vers l'est-nord-est
 marche = lambda a, l, x: lisse(a, a + l, x)
 
 
