@@ -35,7 +35,7 @@ function rapportVelo() {
   const st = J.st || {vit: {}, eSom: 0, eN: 0, nMin: Infinity, nMax: -Infinity, rl: 0};   // (9/12) les totaux tenus par journalJambes : plus de relecture de tout le journal
   const parVit = st.vit, ecart = st.eN ? Math.round(st.eSom / st.eN * 100) : 0, niv = st.nMax >= st.nMin ? [st.nMin, st.nMax] : [];
   return ["RAPPORT DU VÉLO (calibrage des vitesses) · " + dateRapport(), "appareil : " + (BT.nom || "?") + " · circuit : " + COL.id + " · " + fmt(S.t) + " · ambiance " + AMBIANCE.cle,
-    "masse " + MASSE + " kg · dureté des pentes " + Math.round(BT.difficulte * 100) + " % · boîte " + BOITE.n + " vitesses de " + BOITE.min + " à " + BOITE.max + " m · résistance " + RESISTANCE + " · gain appris " + J.gain.toFixed(2) + " · anticipation " + delaiResistance() + " s",
+    "masse " + MASSE + " kg · air " + AIR.toFixed(3) + " · dureté des pentes " + Math.round(BT.difficulte * 100) + " % · boîte " + BOITE.n + " vitesses de " + BOITE.min + " à " + BOITE.max + " m · résistance " + RESISTANCE + " · gain appris " + J.gain.toFixed(2) + " · anticipation " + delaiResistance() + " s",
     "Départ : " + (Number.isFinite(CHANTIER.jouableMs) ? CHANTIER.jouableMs + " ms entre Jouer et la première image jouable" : "non mesuré") + " · construction : " + CHANTIER.ms + " ms · étapes : " + CHANTIER.etapes.map(([nom, ms]) => nom + " " + ms + " ms").join(", "),
     pageEtMemoire(),
     ...(CHANTIER.imagesDepart?.n ? ["Fluidité sur " + (CHANTIER.imagesDepart.ms / 1000).toFixed(1) + " s actives : " + CHANTIER.imagesDepart.n + " intervalles, " + CHANTIER.imagesDepart.lentes + " au-dessus de 50 ms, pire " + Math.round(CHANTIER.imagesDepart.max) + " ms."] : []),

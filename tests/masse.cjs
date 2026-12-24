@@ -1,5 +1,5 @@
 // node tests/masse.cjs
-// Ton poids : d'où il vient (Options, Poké Fit, 75 kg), ce qu'il change sur la route, et ce que reçoit un Tacx.
+// Ton poids et ta taille : d'où ils viennent (Options, Poké Fit, 75 kg et 1,75 m), et ce qu'ils changent sur la route.
 const assert = require("node:assert/strict"), creer = require("./appareils.cjs");
 const total = (D = {}, reglages = {}) => { const M = creer({D}, reglages); return {M, kg: M.api.MASSE, r: M.reglages}; };
 
@@ -14,8 +14,15 @@ assert.equal(total({poids: {kg: 62.4}}, {bulle_poids: 90}).kg, 100);
 const b = total({poids: {kg: 62.4}}); b.M.api.reglerPoids(90); assert.deepEqual([b.r.bulle_poids, b.M.api.poidsVoulu()], [90, 90]); b.M.api.reglerPoids(0); assert.deepEqual([b.r.bulle_poids, b.M.api.poidsVoulu()], [null, 62.4]);
 b.M.api.reglerPoids(5000); assert.equal(b.M.api.poidsVoulu(), 62.4);
 
-// même effort (150 W) : 20 kg de plus se sentent dans une côte à 7 %, presque pas sur le plat
-const vitesse = (kg, pente) => { const {M} = total({poids: {kg}}); let v = 5; for (let k = 0; k < 4000; k++) v = M.api.physiqueVelo(v, 150, pente, .1); return v * 3.6; };
-const cote = 1 - vitesse(85, .07) / vitesse(65, .07), plat = 1 - vitesse(85, 0) / vitesse(65, 0);
-assert(cote > .15 && cote < .25 && plat > 0 && plat < .06, `côte ${cote}, plat ${plat}`); assert(vitesse(85, -.05) > vitesse(65, -.05));   // et en descente, plus lourd va plus vite
-console.log(`poids : bon (20 kg de plus : ${Math.round(cote * 100)} % moins vite à 7 %, ${Math.round(plat * 100)} % sur le plat)`);
+// la taille : 175 cm sans réglage (l'air d'avant, le Tacx aussi), en centimètres ou en mètres, un chiffre impossible est ignoré
+const t0 = total(); assert.equal(t0.M.api.AIR, .192); assert.equal(t0.M.api.pageAir()[5], 38);
+for (const [x, cm] of [[190, 190], [1.9, 190], ["1.62", 162], [19, 175], [900, 175], ["?", 175], [0, 175]]) { t0.M.api.reglerTaille(x); assert.equal(t0.M.api.tailleVoulue(), cm, String(x)); }
+t0.M.api.reglerTaille(190); assert.equal(t0.r.bulle_taille, 190); assert(total({}, {bulle_taille: 190}).M.api.AIR > .2);
+
+// même effort (150 W)
+const vitesse = (kg, cm, pente) => { const {M} = total({poids: {kg}}, {bulle_taille: cm}); let v = 5; for (let k = 0; k < 4000; k++) v = M.api.physiqueVelo(v, 150, pente, .1); return v * 3.6; };
+const perd = (a, b) => 1 - b / a, dit = x => (100 * x).toFixed(1).replace(".", ",") + " %";
+const cote = perd(vitesse(65, 175, .07), vitesse(85, 175, .07)), plat = perd(vitesse(65, 175, 0), vitesse(85, 175, 0)), grand = perd(vitesse(75, 160, 0), vitesse(75, 190, 0)), grandCote = perd(vitesse(75, 160, .07), vitesse(75, 190, .07));
+assert(cote > .15 && cote < .25 && plat > .02 && plat < .08, `poids : côte ${cote}, plat ${plat}`); assert(vitesse(85, 175, -.05) > vitesse(65, 175, -.05));   // et en descente, plus lourd va plus vite
+assert(grand > .02 && grand < .05 && grandCote >= 0 && grandCote < .005, `taille : plat ${grand}, côte ${grandCote}`);
+console.log(`poids et taille : bon (20 kg de plus : ${dit(cote)} moins vite à 7 %, ${dit(plat)} sur le plat ; 30 cm de plus : ${dit(grandCote)} à 7 %, ${dit(grand)} sur le plat)`);

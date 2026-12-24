@@ -316,21 +316,24 @@ def partage():
 
 
 def options():
-    """ton poids dans les Options : celui de Poké Fit d'abord, puis réglé au doigt ou au clavier, gardé au prochain lancement"""
+    """ton poids et ta taille dans les Options : le poids de Poké Fit d'abord, puis réglés au doigt ou au clavier, gardés au prochain lancement"""
     moi = {"api": True, "inscrit": True, "poids": {"kg": 62.4, "jour": "2026-01-02"}}
-    lu = "() => ({kg: $('mKg').value, masse: MASSE, auto: $('mPese').classList.contains('on'), main: $('mRegle').classList.contains('on'), garde: localStorage.getItem('bulle_poids'), erreurs: __erreurs})"
+    lu = "() => ({kg: $('mKgLu').value, masse: MASSE, auto: $('mPese').classList.contains('on'), main: $('mKgRegle').classList.contains('on'), garde: localStorage.getItem('bulle_poids'), erreurs: __erreurs})"
     with ouvrir("leger=1", reponses={"/api/moi": moi}, tactile=True) as (p, s):
         p.evaluate("ouvrirOptions()"); a = p.evaluate(lu); image(p, "options")
-        p.locator("#mPlus").tap(); b = p.evaluate(lu)
-        p.fill("#mKg", "71,5"); p.keyboard.press("Enter"); c = p.evaluate(lu); image(p, "options_main")
-        p.fill("#mKg", "7"); p.keyboard.press("Enter"); d = p.evaluate(lu)
-        haut = p.evaluate("[...document.querySelectorAll('#mPoids button')].map(b => Math.round(b.getBoundingClientRect().height))")
-        p.reload(); p.wait_for_function("typeof MENU !== 'undefined' && MENU.ouvert && CHANTIER.pret", timeout=30000); p.evaluate("ouvrirOptions()"); e = p.evaluate(lu)
+        p.locator("#mKgPlus").tap(); b = p.evaluate(lu)
+        p.fill("#mKgLu", "71,5"); p.keyboard.press("Enter"); c = p.evaluate(lu); image(p, "options_main")
+        p.fill("#mKgLu", "7"); p.keyboard.press("Enter"); d = p.evaluate(lu)
+        cm = "() => [$('mCmLu').value, AIR, $('mCmRegle').classList.contains('on'), localStorage.getItem('bulle_taille')]"; g = p.evaluate(cm)
+        p.locator("#mCmPlus").tap(); g += p.evaluate(cm); p.fill("#mCmLu", "1,9"); p.keyboard.press("Enter"); h = p.evaluate(cm); image(p, "options_taille")
+        haut = p.evaluate("[...document.querySelectorAll('#mPoids button, #mTaille button')].map(b => Math.round(b.getBoundingClientRect().height))")
+        p.reload(); p.wait_for_function("typeof MENU !== 'undefined' && MENU.ouvert && CHANTIER.pret", timeout=30000); p.evaluate("ouvrirOptions()"); e = p.evaluate(lu); k = p.evaluate(cm)
         p.locator("#mPese").tap(); f = p.evaluate(lu)
-        dire("options", pokefit=a, plus=b, clavier=c, impossible=d, relance=e, retour=f, hauteurs=haut)
+        dire("options", pokefit=a, plus=b, clavier=c, impossible=d, relance=e, retour=f, hauteurs=haut, taille=[g, h, k])
         assert a["kg"] == "62,4" and a["masse"] == 72.4 and a["auto"] and not a["main"] and a["garde"] is None
         assert b["kg"] == "63" and b["masse"] == 73 and b["main"] and not b["auto"]
         assert c["masse"] == 81.5 and d["masse"] == 81.5 and d["kg"] == "71,5" and e["masse"] == 81.5 and e["main"]
+        assert g[0] == "175" and not g[2] and g[3] is None and g[4] == "176" and g[6] and h[0] == "190" and h[1] > g[1] and k == h
         assert f["masse"] == 72.4 and f["auto"] and f["garde"] is None and min(haut) >= 40 and not f["erreurs"]
 
 
