@@ -170,6 +170,11 @@ body.au-menu #planche { display:none }
 #menu .mb-heures :is(i,svg) { display:block;width:100%;height:80px;background-size:500% 100%;border-bottom:4px solid var(--encre) }
 #menu .mb-heures span { flex:1;display:grid;place-items:center;font-size:21px;font-weight:700;line-height:1;white-space:nowrap }
 #menu .mb-heures [aria-checked=true] { background:var(--jaune);box-shadow:0 0 0 4px var(--jaune) }
+.mb-circuits { right:66px;top:130px;display:flex;gap:14px }
+#menu .mb-circuits button { flex:none;width:244px;height:192px;padding:0;border:4px solid var(--encre);background:var(--clair);display:flex;flex-direction:column;overflow:hidden }
+.mb-circuits i { display:block;width:100%;height:132px;background-size:cover;background-position:center;border-bottom:4px solid var(--encre) }
+.mb-circuits span { flex:1;display:grid;place-items:center;font-size:28px;font-weight:700;line-height:1;white-space:nowrap }
+#menu .mb-circuits [aria-checked=true] { background:var(--jaune);box-shadow:0 0 0 5px var(--jaune) }
 .mb-avis { left:760px;top:130px;width:500px;background:var(--papier);border:5px solid var(--encre);padding:14px 20px 16px;display:grid;gap:10px }
 .mb-avis div { display:flex;gap:12px }
 #mGo { left:836px;top:586px;width:352px;height:136px;padding:0 }
