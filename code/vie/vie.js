@@ -191,5 +191,10 @@ function vieMaj(dt) {
   for (const [nom, t] of VIE.troupes) { const L = listes.get(nom); if (L) { t.vu = VIE.t; t.poser(L, lourd + (premiere && nom !== premiere ? 1 : 0)); t.vide = false; } else if (!t.vide) { t.poser([]); t.vide = true; } } TACHES_VIE.montrer(); VIE.vues = n;
 }
 function vieBruit() { VIE.bruit = VIE.t + .15; }   // un coup de klaxon : ce qui a peur s'en va
-{ const poser0 = poserImage, partir0 = pelotonDepart; poserImage = dt => { poser0(dt); vieMaj(dt); cielMaj(dt); pluieMaj(dt); lueursMaj(dt); }; pelotonDepart = () => { partir0(); vieDepart(); }; if (typeof klaxonner === "function") { const k0 = klaxonner; klaxonner = () => { vieBruit(); return k0(); }; } }
+/* la nature est un décor : si elle se trompe, elle se coupe toute seule, et la sortie continue sans elle */
+let naturePanne = false;
+function sansRisque(f) {
+  if (naturePanne) return; try { f(); } catch (e) { naturePanne = true; console.warn("la nature s'arrête là :", e);
+    try { VIE.voulue = false; VIE.scenes = []; for (const t of VIE.troupes.values()) t.poser([]); METEO.pluie = METEO.neige = METEO.arc = METEO.gris.value = METEO.mouille.value = 0; for (const k of ["gouttes", "flocons", "ronds", "flaques", "plafond", "arc"]) if (PLUIE[k]) PLUIE[k].visible = false; for (const k of ["etoile", "avion", "lucioles"]) if (RARETES[k]) RARETES[k].visible = false; if (CIEL.dome) CIEL.dome.visible = true; } catch (_) {} } }
+{ const poser0 = poserImage, partir0 = pelotonDepart; poserImage = dt => { poser0(dt); sansRisque(() => { vieMaj(dt); cielMaj(dt); pluieMaj(dt); lueursMaj(dt); }); }; pelotonDepart = () => { partir0(); sansRisque(vieDepart); }; if (typeof klaxonner === "function") { const k0 = klaxonner; klaxonner = () => { vieBruit(); return k0(); }; } }
 quandMonde(() => { if (VIE.voulue && !VIE.L) lireLieux().catch(e => console.warn("la nature :", e)); });

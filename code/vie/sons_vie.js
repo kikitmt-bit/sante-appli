@@ -22,4 +22,4 @@ function sonVie(dt, e) {
   }
   if (train > .02) sonBoucle("train", FORCE_VIE.train * train, {cote: clamp(Math.sin(Math.atan2(d0.x, -d0.z) - at(S.s).h) * .7, -.7, .7), bus: "nature", doux: .5});
 }
-{ const nature0 = sonNature; sonNature = (dt, e) => { const h = AMBIANCE.vue === "pluie" && METEO.pluie > .15; if (h) NATURE.dans = Math.max(NATURE.dans, 12); nature0(dt, e); sonVie(dt, e); }; }   // sous la pluie, plus un oiseau ; ils reprennent un peu après
+{ const nature0 = sonNature; sonNature = (dt, e) => { const h = AMBIANCE.vue === "pluie" && METEO.pluie > .15; if (h) NATURE.dans = Math.max(NATURE.dans, 12); nature0(dt, e); sansRisque(() => sonVie(dt, e)); }; }   // sous la pluie, plus un oiseau ; ils reprennent un peu après
