@@ -113,13 +113,13 @@ body.au-menu #planche { display:none }
 .a-cases figcaption { flex:1;display:grid;align-content:center;gap:.15em;padding:.55em .8em .7em;border-top:.23em solid var(--encre) }
 .a-cases b { font:var(--titre);font-size:2em }
 .a-cases span { font-size:1.15em;color:var(--gris) }
-.arrivee dl { display:flex;gap:2.2em }
+.arrivee dl { display:flex;flex-wrap:wrap;gap:.5em 2.2em }
 .arrivee dt { color:var(--gris) }
 .arrivee dd { font:var(--titre);font-size:2.1em;white-space:nowrap }
 #aNote { flex:1;max-width:24em;color:var(--gris) }
-.a-choix { display:flex;gap:.7em }
-@media (max-height:560px) { .arrivee { gap:.7em;padding-block:.8em } .arrivee h1 { font-size:2.2em } .a-cases b { font-size:1.45em } }
-@media (orientation:portrait) { .arrivee { justify-content:flex-start } .a-cases { grid-template-columns:minmax(0,30em) } .a-cases canvas { aspect-ratio:4/3;object-fit:cover } .arrivee h1 { font-size:2.3em } .arrivee footer { flex-direction:column;align-items:stretch } #aNote { flex:none } .a-choix button { flex:1 } .arrivee dl { justify-content:space-between;gap:1em } }
+.a-choix { display:flex;flex:none;gap:.7em }
+@media (max-height:560px) { .arrivee { gap:.7em;padding-block:.8em } .arrivee h1 { font-size:2.2em } .a-cases b { font-size:1.45em } .arrivee dl { column-gap:1.3em } .arrivee dd { font-size:1.5em } }
+@media (orientation:portrait) { .arrivee { justify-content:flex-start } .a-cases { grid-template-columns:minmax(0,30em) } .a-cases canvas { aspect-ratio:4/3;object-fit:cover } .arrivee h1 { font-size:2.3em } .arrivee footer { flex-direction:column;align-items:stretch } #aNote { flex:none } .a-choix button { flex:1 } .arrivee dl { display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:.7em 1em } }
 
 /* ---- le menu ---- */
 #menu { position:fixed;inset:0;z-index:4;overflow:hidden;background:var(--papier);font-variant-numeric:tabular-nums }

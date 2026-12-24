@@ -27,7 +27,7 @@ function commencer(mode) {
   M.y = null; CAM.y = null; sonDemarrer(); eveiller(); fermerPanneau(); majAuto(); majBoutons(); fantomeChoisi(); pelotonDepart(); arriveeDepart();
   if (mode === "essai") annoncer("ESSAI : TOUCHE L'ÉCRAN");
 }
-const bilanDe = () => ({machine: "velo", debutMur: S.debutMur, t: S.t, pedales: S.pedales, wat: (S.wat || []).map(w => Math.round(w / 60)), dist: S.dist, tours: S.tours.slice(), capteur: !!S.capteurVu, maj: Date.now(), place: placeCourse()});
+const bilanDe = () => ({machine: "velo", debutMur: S.debutMur, t: S.t, pedales: S.pedales, wat: (S.wat || []).map(w => Math.round(w / 60)), dist: S.dist, tours: S.tours.slice(), capteur: !!S.capteurVu, maj: Date.now()});
 setInterval(() => { if (S.mode === "vraie" && S.lance && !S.pause) ecrireLS(ENCOURS, bilanDe()); }, 10000);   // un onglet fermé, une coupure : le menu propose de la récupérer
 function mettrePause() { S.pause = true; $("annonce").classList.remove("vu"); S.pauseDebut = performance.now(); majBoutons(); }
 function reprendre() { S.suiviPedales = false; S.pauseTot += performance.now() - S.pauseDebut; S.pause = false; fermerPanneau(); majBoutons(); }
@@ -61,7 +61,7 @@ function garder(b) {
       meilleur_tour: b.tours.length ? r1(Math.min(...b.tours)) : null, temps_tours: b.tours.map(r1), segments: [], heure: "jour", meteo: "beau"}};
   const deja = (lireLS(ATTENTE, []) || []).filter(a => a.seance && a.seance.id !== s.id), recs = recordsAEnvoyer();
   if (!ecrireLS(ATTENTE, [...deja, {seance: s, ...(recs ? {records: recs} : {})}])) return "Impossible de garder la séance sur cet appareil (plus de place ?).";
-  envoyerRapportAuto(); ecrireLS(ENCOURS, null);
+  envoyerRapportAuto(); ecrireLS(ENCOURS, null); arriveeRetenir();
   const p = $("panneau"), dire = t => { const e = p.querySelector("#aNote"); if (e) e.textContent = t; }; p.querySelector(".arrivee header div").remove();   // la même page : seuls les boutons changent
   dire(D.inscrit ? "Séance gardée, je l'envoie…" : D.horsLigne ? "Séance gardée sur cet appareil : elle partira au prochain lancement." : D.api ? "Séance gardée sur cet appareil : ton compte n'est pas encore inscrit à Poké Fit." : "Un essai hors ligne : elle reste sur cet appareil.");
   p.querySelector(".a-choix").innerHTML = `<button class="fort" id="gMenu">Retour au menu</button>`; p.querySelector("#gMenu").onclick = ouvrirMenu;

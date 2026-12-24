@@ -11,7 +11,7 @@ function animerVelo(dt, S) {
   M.d += (trajectoire(S.s) + dx - M.d) * clamp(dt * 4, 0, 1); M.y = at(S.s).y;
   const v = Math.max(0, S.vd || 0), virage = PISTE.COURB[idx(S.s + 3)], pente = PISTE.PENTE[idx(S.s)], pr = ARRIVEE.photo ? null : pedalageReel();   // pr : ce que dit le vrai vélo (null sans lui)
   const roule = v > .25 || !!(pr && pr.engage), libre = pr ? roule && !pr.engage : pente < -.035 && v > 5;   // libre : la roue libre
-  VELO.danse = roule && pente > (VELO.danse ? .085 : .10);
+  VELO.danse = roule && (ARRIVEE.photo ? ARRIVEE.danse : pente > (VELO.danse ? .085 : .10));
   if (pr && dt > 0) noterAnimationCable(roule && !libre);
   VELO.cadence = roule && !libre ? (pr ? pr.cad : v / TOUR_PEDALE * (1 + clamp(pente / .08, 0, 1) * .9) * 60) : 0;
   const incl = roule ? clamp(Math.atan(v * v * virage / 9.8) * 1.5, -.42, .42) : .12;   // à l'arrêt, il s'appuie sur son pied à terre

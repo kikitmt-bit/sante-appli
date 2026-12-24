@@ -86,17 +86,19 @@ Son croquis 1, « l'établi » (les rayons à gauche, les images à droite), ave
 - **Corrigé en passant** : les plus tranquilles s'arrêtaient net au milieu d'une côte raide (la physique du jeu ne tient pas sous 4 km/h) ; ils montent maintenant au pas (`AU_PAS`).
 - Le moteur de la mobilette (`sonMoteur`) : fabriqué par le code, coupé avec les bruitages. **Personne ne l'a encore écouté** : seul son niveau est vérifié (plus discret que le vent).
 
-## L'arrivée en trois cases (chantier 5, fait le 24/12)
-Remplace le film de fin et l'écran de résumé (Kiki : il passait le film à chaque fois ; « que 3 cases, les moments percutants, ne pas noyer l'information » ; les bulles font « un peu ringard »).
-- **Tout est dans `code/course/arrivee.js`** (`film.js` est supprimé). À « Fin », un seul écran, tout de suite : une phrase, trois cases au plus, le temps, la distance, la place, les boutons. Les boutons marchent avant même que les photos soient là.
-- **Une case = un fait vrai, sur une vraie photo du jeu**, refaite sur place : le même endroit, la même ambiance, ta tenue, ceux que tu as croisés. Jamais de bulle, d'onomatopée ni de trait de vitesse. Rien n'est gardé ni envoyé.
-- **Le choix** (`arriveeMoments`) : record, ami, première place, une rencontre, quelqu'un qu'on a repris, le col, la minute la plus forte (si elle dépasse l'habitude), la pointe de vitesse… Une seule case par sorte et par personne, à 25 m l'une de l'autre au moins, avec un peu de hasard ; sous 25 points
-  une case n'a pas sa place : une sortie d'une minute n'en a souvent que deux.
-- **La phrase du haut** (`arriveeTitre`) dit autre chose que les cases : record, en tête, tout près du record, puis où l'on en est dans la semaine.
-- **Une nouvelle sorte de moment** : `moment("nom", {…})` là où il arrive, une ligne `ajoute(…)` dans `arriveeMoments`, une prise de vue dans `PLANS`. Marche sur tout circuit : le col vient du relief, et un circuit plat n'en a pas.
+## L'arrivée en trois images (chantier 5, fait le 24/12)
+Remplace le film de fin et l'écran de résumé. Kiki, 24/12 : il passait le film à chaque fois ; « que 3 cases, les moments percutants, ne pas noyer l'information » ; les bulles font « un peu ringard » ; le classement « ça sert à rien, on ne fait pas la course avec les autres » ;
+« un joli visuel avec une stat qui correspond au visuel », « pas les mêmes à chaque sortie », et dessous les chiffres classiques.
+- **Tout est dans `code/course/arrivee.js`** (`film.js` est supprimé). À « Fin », un seul écran, tout de suite : une phrase, trois images, puis temps, distance, moyenne, dénivelé, cadence (et tours s'il y en a deux). Les boutons marchent avant même que les photos soient là.
+- **Une image = un fait vrai, sur une vraie photo du jeu**, refaite sur place : le même endroit, la même ambiance, ta tenue, ceux que tu as croisés. Jamais de bulle, d'onomatopée, de trait de vitesse **ni de place**.
+- **Seize sortes de stats, chacune avec sa prise de vue** (`PLANS`) : record (bras en l'air, le fantôme derrière), rencontre, ami, col (le panneau), descente (penché dans le virage), pointe de vitesse, minute la plus forte (en danseuse), puissance moyenne, électricité produite, cadence (les jambes de près),
+  cœur (le visage de près), pente, mètres grimpés (la vallée derrière), cyclistes doublés, meilleur tour, plus longue sortie (pouce levé). Une stat sans vraie mesure (cadence, cœur, watts) n'est jamais montrée.
+- **Le choix** (`arriveeMoments`) : ce qui est notable passe d'abord (`rare` : record, rencontre, ami, meilleure valeur battue, plus longue sortie) ; une stat ordinaire laisse sa place si elle est passée aux trois dernières sorties (`USURE`) ; jamais deux fois la même sorte, et on évite deux gros plans ou deux paysages.
+  Un inconnu compte très peu, et jamais quand c'est lui qui passe.
+- **Ce qui est gardé** : `bulle_arrivee_v1` (clé nouvelle, sur l'appareil seulement, au bouton « Enregistrer ») : les sortes montrées aux trois dernières sorties, et les meilleures valeurs du circuit (vitesse, minute, cadence, col, descente). Jamais le cœur, jamais une image. Une meilleure valeur ne s'annonce qu'à partir de la quatrième sortie gardée.
+- **Une nouvelle sorte** : `moment("nom", {…})` là où elle arrive (ou une mesure dans `arriveeNoter`), une ligne `ajoute(…)` ou `stat(…)` dans `arriveeMoments`, une prise de vue dans `PLANS`. Marche sur tout circuit : le col, la descente et l'endroit le plus raide viennent du relief.
 - En roulant, aucune image : quelques nombres notés. Une photo est faite d'une traite, puis tout est remis comme avant (`photographier`) : « Reprendre » marche.
-- Ne sont plus à l'écran : la cadence moyenne et la liste des tours.
-- **Voir l'écran sans rouler** : `__arriveeEssai()` dans la console. L'essai : `python tests/page.py arrivee` (~40 s).
+- **Voir l'écran sans rouler** : `__arriveeEssai()` dans la console. L'essai : `python tests/page.py arrivee` (~40 s), dont quinze sorties qui se suivent.
 - Dans `CLAUDE.md` et `code/monde/blocs.js`, « film de fin » reste écrit : au compte du PC de le changer à l'assemblage.
 
 ## Les essais
