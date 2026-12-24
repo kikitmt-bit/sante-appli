@@ -2,41 +2,73 @@
 
 Branche de travail du compte en ligne. Rien ici n'est en ligne ; c'est le compte du PC qui assemble. La consigne est dans le cerveau de Kiki (`CHANTIER-GARAGE.md`).
 
+**Au 24/12 : tout est fait** (vélo, habits, vestiaire, têtes, mains et gestes, fantôme, personnages, engins), et ses quinze « je jette » sont appliqués. Il reste à Kiki à choisir son fantôme et ses personnages, et au compte du PC à
+mesurer sur le vélo (« Pas vérifié », en bas). Au 24/12, la branche s'assemble avec `bulle-b-jeu` sans conflit.
+
 ## Le socle du vélo (étape 2, fait)
 - **Ce qui ne bouge jamais** : la selle, les pédales, le guidon. Tout le reste se mesure à partir d'eux (`coureur/velopop.js`), donc le coureur est toujours bien assis.
 - **Chaque roue a sa taille** (`TAILLES`, 33,6 ou 25,4 cm de rayon), `ROUES.av` et `ROUES.ar` : rayon, largeur, axe, places. Aucune longueur n'est écrite pour une roue de 33,6 cm. `coureur.js` fait tourner chaque roue à sa vitesse
   (`userData.rayons`).
-- **L'avant** (`AVANTS`) : fourche fine, suspendue, ou deux roues. À deux roues, chacune monte et descend au bout de son bras (`bras_l`, `bras_r`) : quand le vélo penche, elles penchent avec lui et restent posées par terre.
+- **L'avant** (`AVANTS`) : la fourche seule, ou deux roues. Plus aucune pièce n'a deux roues avant (Kiki a jeté le trois-roues et le triporteur), mais le socle sait toujours le faire : à deux roues, chacune monte et descend au bout de son bras (`bras_l`, `bras_r`) : quand le vélo penche, elles penchent avec lui et restent posées par terre.
 - **Un accessoire par emplacement** (`PIECES.extras.lieux`) : le dernier choisi prend la place.
 - **Ce qui est gardé** : `bulle_vestiaire_v1` garde son format ; tout emplacement nouveau va dans `bulle_garage_v1`. Seules `lireTenue` et `ecrireTenue` (`code/cycliste/figurine.js`) y touchent.
 - **Le trait noir d'un pneu** a sa propre forme, plus simple (`contourPneu`) : 960 triangles de moins par roue, même contour. La tenue de base passe de 39 121 à 37 201.
 
-## Les pièces du vélo (étape 3, faites ; Kiki n'a pas encore choisi)
+## Les pièces du vélo (étape 3, faites ; votes de Kiki appliqués)
 Une famille = un fichier, une pièce = une ligne ou un petit bloc dans ce fichier. En ajouter ou en retirer une ne demande rien ailleurs. Une pièce retirée, encore gardée sur un appareil, redevient celle de base.
 
 | Fichier de `coureur/` | Ce qu'il y a dedans |
 |---|---|
 | `cadres.js` | dix cadres, en plus de celui de route (dans `velopop.js`) |
 | `roues.js` | dix roues ; `voile` : ce qui s'efface à grande vitesse |
-| `guidons.js` | dix guidons ; chacun dit où vont les mains et comment elles se tournent (`mains`, `dos`), et où se pose la sonnette (`cloche`) |
-| `selles.js` | sept selles |
-| `accessoires.js` | douze accessoires, plus le bidon, la sonnette et la petite sacoche. `lieu` : un seul par emplacement ; `porte` : vient avec un porte-bagages ; `attache(…)` : ce qui se fixe sur le vélo a le droit d'y toucher |
+| `guidons.js` | neuf guidons ; chacun dit où vont les mains et comment elles se tournent (`mains`, `dos`), et où se pose la sonnette (`cloche`) |
+| `selles.js` | cinq selles |
+| `accessoires.js` | neuf accessoires, plus le bidon, la sonnette et la petite sacoche. `lieu` : un seul par emplacement ; `porte` : vient avec un porte-bagages ; `attache(…)` : ce qui se fixe sur le vélo a le droit d'y toucher |
 | `finitions.js` | sept peintures. Elles travaillent sur les formes déjà faites, donc vont sur tous les cadres et toutes les fourches |
 
-- Les pneus (sept sortes, quatre largeurs), les avants (six) et le compteur restent dans `velopop.js`.
+- Les pneus (sept sortes, quatre largeurs), les fourches et le compteur restent dans `velopop.js`.
 - **Le reflet, le caméléon et la rouille** passent par `motif` (`code/cycliste/matieres.js`), le même calcul que le flanc des pneus : aucune opération de plus par point.
 - **Le moulin à vent** tourne avec la vitesse, au plus un tour et demi par seconde.
 - **Le corps est plus léger, sans changement visible** (984 points différents sur 1,8 million, sur les bords) : le trait d'encre du tronc et des mollets a moins d'étages, le buste n'est plus fait sous le short ni sous l'écharpe, l'épaule n'a plus ce qui est enfermé dans la manche.
-- **Le poids** : la tenue de base passe de 37 201 à 33 587 triangles ; la plus lourde possible, avec sept accessoires et la rouille, 46 847 (47 000 au plus). `tests/poids.py` ne prenait pas toujours l'accessoire le plus lourd de chaque emplacement : corrigé.
+- **Le poids** : la tenue de base passe de 37 201 à 33 587 triangles ; la plus lourde, à cette étape, 46 847 (47 000 au plus). `tests/poids.py` ne prenait pas toujours l'accessoire le plus lourd de chaque emplacement : corrigé.
 
-## Les habits (étape 4, faits ; Kiki n'a pas encore choisi)
-- **`coureur/habits.js`** : tout ce qui se porte. **La coupe et le dessin du haut se choisissent à part** : `HAUTS` (huit coupes) et `MOTIFS` (quinze dessins), toute coupe va avec tout dessin. Puis `BAS`, `CHAUSSETTES`, `CHAUSSURES`, `GANTS`, `PLUS`.
+## Les habits (étape 4, faits ; votes de Kiki appliqués)
+- **`coureur/habits.js`** : tout ce qui se porte. **La coupe et le dessin du haut se choisissent à part** : `HAUTS` (sept coupes) et `MOTIFS` (quatorze dessins), toute coupe va avec tout dessin. Puis `BAS`, `CHAUSSETTES`, `CHAUSSURES`, `GANTS`, `PLUS`.
   **`coureur/chapeaux.js`** : `COIFFES` et `LUNETTES`. Chaque fichier explique son vocabulaire en tête ; `etabli` (`figurine.js`) donne de quoi poser une forme sur le tissu (`forme`, `rond`, `bande`, `lame`, `ruban`…).
 - **Un petit plus par endroit** (`lieu` : le dos, le cou) : le dernier choisi prend la place. Avant, le dossard et le sac à dos pouvaient aller ensemble ; plus maintenant.
 - **Un pan de tissu qui vole** (`voile`) : l'écharpe, les bouts du bandeau ; il part avec le vent de la vitesse, et n'a pas de trait d'encre (il resterait en l'air).
 - **Moins lourd, sans changement visible** : ce qui est à plat sur le tissu (dessins, boutons, montures : `PLAT`) n'a plus son propre trait d'encre, il était caché sous celui du tissu (186 points différents sur 2,3 millions) ; le tissu et ses dessins ne sont
-  plus fabriqués sous la salopette, un sac ou un dossard (`cache`). La tenue de base passe de 33 587 à 32 915 triangles ; la plus lourde possible : 46 952 (47 000 au plus). **Il ne reste donc presque plus de marge** : une pièce plus lourde que la plus lourde de son emplacement demande d'alléger ailleurs.
+  plus fabriqués sous la salopette, un sac ou un dossard (`cache`). La tenue de base passe de 33 587 à 32 915 triangles ; la plus lourde possible, à cette étape : 46 952.
 - **Corrigé en passant** : la tache noire sur la joue avec le casque de route (la sangle passait par le visage), le short trop bouffant, la poignée qui traversait la main nue. `Figurine.controler`, périmé, est retiré : `tests/habits.py` le remplace.
+
+## Les votes de Kiki (24/12, page « Les nouvelles pièces »)
+Quinze pièces retirées : triporteur, deux roues avant, volant, siège de tracteur, peau de mouton, panier fleuri, panier à pain, grand sac de selle, maillot de laine, marinière, collant, bottes, casque bol, sac de coursier, moufles. Gardées sur un appareil,
+elles redeviennent celles de base. **Le poids aujourd'hui : 32 952 triangles pour la tenue de base, 43 313 pour la plus lourde possible** (47 000 au plus) : il y a de nouveau de la place.
+
+## Les têtes (refaites le 24/12)
+Kiki : « la tête, c'est vraiment pas notre point fort » ; il a lui-même demandé qu'on y touche.
+- **Le crâne** (`TETE`, `gabarit.js`) : une vraie forme (crâne rond, arrière plein, joues, mâchoire, menton), plus un cube arrondi. **Un casque, un bonnet ou des cheveux sont la tête elle-même, épaissie** (`moule`) : ils épousent toujours le crâne, jamais ovales, jamais gros.
+- **Le visage** (`visages.js`) : nez rond, oreilles à ourlet, `YEUX` (six), `BOUCHES` (sept) ; une bouche porte son humeur (`HUMEURS`), donc les sourcils disent la même chose qu'elle.
+
+## Les mains et les gestes (refaits le 24/12)
+- **La main** (`figurine.js`) : une paume, quatre doigts et un pouce, d'une seule peau. **La prise** (`coureur.js`, `saisir`) : chaque doigt se replie jusqu'à toucher la barre ; calculée une fois par prise et par posture, puis gardée dans le repère du guidon. En route, rien n'est refait et la main ne glisse jamais.
+- **Un guidon neuf** dit seulement où vont les mains (`mains`) et où regarde leur dos (`dos`) : tout le reste s'adapte. `tests/melanges.py` assoit un cycliste sur chaque guidon avec chaque cadre et vérifie paumes, doigts, poignets, pieds et genoux.
+- **Les gestes** (`GESTES`) : boire, s'étirer, saluer, fêter, remettre ses lunettes, regarder le paysage, secouer une main. Un geste lâche la barre et la reprend en douceur (`_bras`, `_main`). Les semelles sont à plat sur les pédales ; dans un virage en roue libre, la pédale intérieure est en haut.
+
+## Le vestiaire (étape 5, refait le 24/12 ; carte blanche de Kiki)
+Son croquis 1, « l'établi » (les rayons à gauche, les images à droite), avec l'idée du 3 : on touche directement une pièce sur le cycliste.
+
+| Fichier de `code/cycliste/` | Rôle |
+|---|---|
+| `vestiaire.js` | l'écran : rayons, images, couleurs, annuler (40 choix), au hasard, quatre tenues gardées (`bulle_tenues_v1`), moi ou mon fantôme |
+| `rayons.js` | ce qui se range où, d'où on le regarde (`VUES`), ce qu'on ôte le temps de choisir (`sans`), les couleurs de chaque pièce (`teintes`), les harmonies du hasard ; `GAINS` : de quoi dire un jour comment une pièce se gagne (aujourd'hui tout est ouvert) |
+| `essayage.js` | habiller vite : le corps en quatre parties, le vélo d'un bloc, chacun gardé en mémoire. Aucune liste à tenir : pendant qu'une partie se fabrique, on note ce qu'elle lit de la fiche (`espionner`) ; tant que rien de tout ça n'a changé, elle resservira |
+
+- **La vitesse**, sur un ordinateur ralenti quatre fois : 60 ms par choix en moyenne, 97 % sous 150 ms, 175 au pire (l'allure du corps, qui refait tout). Avant : 1 500 à 1 750.
+- **Habiller un cycliste va 2,5 fois plus vite partout**, donc au chargement aussi, avec des formes identiques.
+- **Les images des pièces** : `python outils/vignettes.py [famille …]` (toutes : ~45 s), une bande `coureur/v-<famille>.webp` par famille, 1,1 Mo en tout.
+- **Ajouter une pièce** : sa ligne dans le catalogue (elle apparaît seule au vestiaire), `python outils/vignettes.py <famille>`, `python fabriquer.py`, puis `tests/vestiaire.py`, `tests/poids.py`, et `tests/habits.py` ou `tests/melanges.py`.
+- Une couleur qui ne changerait rien n'est pas proposée ; l'essai pose chaque couleur sur chaque pièce.
 
 ## Le fantôme (étape 6, faite ; Kiki n'a pas encore choisi)
 - **`coureur/fantomes.js`** : trois garde-robes de fantôme (`liseres`, `autrefois`, `drap`), toutes blanches, avec un liseré bleu pâle qui luit la nuit (`luit`, `matieres.js`). Même physique, même route, jamais transparent. Tant que Kiki n'a pas choisi, le fantôme reste celui de toujours.
@@ -56,17 +88,19 @@ Une famille = un fichier, une pièce = une ligne ou un petit bloc dans ce fichie
 
 ## Les essais
 - `python tests/habits.py [N] [--voir]` (~45 s) : toute coupe avec tout dessin, chaque pièce, puis N tenues au hasard ; une pièce avalée par une autre se voit au nombre de points qu'il en reste.
-- `python tests/melanges.py [N]` : toutes les pièces deux à deux (3 092 paires), puis N vélos au hasard, toutes les peintures sur tous les cadres ; plusieurs fenêtres à la fois ; rien dans un pneu (même fourche enfoncée ou vélo penché), rien dans les pieds, 90 cm de large au plus ; puis les mains et les pieds
+- `python tests/vestiaire.py` (~2 min ; `--temps` : la vitesse seule, ~20 s) : images, choix posés puis annulés, hasard, tenues gardées, fantôme, boutons sur quatre tailles d'écran, formes gardées contre formes refaites, chaque couleur se voit, vitesse.
+- `python tests/melanges.py [N]` : toutes les pièces deux à deux (2 503 paires), puis N vélos au hasard, toutes les peintures sur tous les cadres ; plusieurs fenêtres à la fois ; rien dans un pneu (même fourche enfoncée ou vélo penché), rien dans les pieds, 90 cm de large au plus ; puis les mains et les pieds
   avec chaque guidon. À lancer dès qu'on touche au vélo, avec `tests/poids.py`.
 - `python tests/page.py rencontres` (~30 s) : dix sorties de sept minutes, une par rencontre, puis 20 000 tirages.
 - `outils/studio.py` : photographier un vélo ou une tenue, de près et de dos à la distance du jeu.
 
 ## Fichiers touchés hors du dossier du cycliste (pour l'assemblage)
-- `code/ecrans/menu.js` et `code/course/ami.js` : un mot chacun, `lireReglage(CLE_TENUE_BULLE, null)` devient `lireTenue()`.
+- `code/ecrans/menu.js` et `code/course/ami.js` : un mot chacun, `lireReglage(CLE_TENUE_BULLE, null)` devient `lireTenue()`. Dans `menu.js`, `DESSIN` passe à 3 : la photo du menu se refait.
+- `code/ordre.json` : les nouveaux fichiers. `outils/essai.py` : deux réglages pour jouer les essais en ligne, sans effet sur le PC.
 
-## Pas vérifié
-- La vitesse sur l'écran du vélo : à mesurer par le compte du PC, avec deux roues avant et la tenue la plus lourde.
-- Les peintures brillante, caméléon et rouillée sur la vraie carte graphique du vélo (elle distingue `mediump` et `highp`) : regarder si le reflet ne pétille pas.
-- `DESSIN` (`code/ecrans/menu.js`) n'est pas encore monté : il le sera une seule fois, à la fin, pour que la photo du menu se refasse.
-- L'écharpe et le bandeau qui volent : regardés en images fixes, pas en mouvement sur le vélo.
-- `coureur/adversaires.gz` n'est pas refait : il le sera une seule fois, à la fin.
+## Pas vérifié : à faire sur l'écran du vélo
+- **La vitesse** : la tenue la plus lourde, moi et deux adversaires, puis une rencontre (`?rencontre=nino`, sa cape ; `?rencontre=mobilette&ambiance=nuit`).
+- **Le vestiaire au doigt** : ouverture, vitesse d'un choix, tourner autour, défiler dans les images.
+- Les peintures brillante, caméléon et rouillée sur sa carte graphique (elle distingue `mediump` et `highp`) : le reflet ne doit pas pétiller.
+- L'écharpe, le bandeau, la cape et le drap en mouvement : regardés en images fixes seulement.
+- **Le son de la mobilette** : personne ne l'a écouté.
