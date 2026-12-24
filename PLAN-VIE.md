@@ -25,12 +25,22 @@ Reprendre après une coupure : `git status`, puis la première case non cochée.
 - [x] 3. Mouton, cheval, chevreuil, renard, lièvre, chat, écureuil, hérisson, marmotte
 - [x] 4. Les oiseaux : milan qui tourne, héron, canards, chouette, petits oiseaux qui s'envolent, hirondelles, grues en V
 - [x] 5. Le tirage : qui est là, où, selon l'heure et le circuit ; `code/vie/vie.js` ; petit col et voie verte
-- [ ] 6. Au loin : le train du viaduc, les rameurs, le tracteur, la montgolfière, les parapentes du puy de Dôme, l'avion et sa traînée, l'étoile filante
-- [ ] 7. Les ciels : plusieurs sortes de nuages, qui avancent ; le vent dans les arbres et l'herbe
-- [ ] 8. La pluie et l'averse qui passe, l'arc-en-ciel
-- [ ] 9. Le menu : « au hasard » et la pluie (montrer avant à Kiki), l'option « La nature »
-- [ ] 10. Les sons qui vont avec, sobres (`PLAN-SON.md`)
+- [x] 6. Au loin : le train du viaduc, les rameurs, le tracteur, la montgolfière, les parapentes du puy de Dôme, l'avion et sa traînée, l'étoile filante
+- [x] 7. Les ciels : plusieurs sortes de nuages, qui avancent ; le vent dans les arbres et l'herbe
+- [x] 8. La pluie et l'averse qui passe, l'arc-en-ciel
+- [x] 9. Le menu : « au hasard » et la pluie (montrer avant à Kiki), l'option « La nature »
+- [x] 10. Les sons qui vont avec, sobres (`PLAN-SON.md`)
 - [ ] 11. Essais (`tests/vie.py` et tous les autres), poids, triangles, temps de calcul
 - [ ] 12. La page pour Kiki : chaque bête en image et en mouvement, les ciels, la pluie ; garder ou jeter
+
+## Où est quoi (`code/vie/`, dans l'ordre de `ordre.json`)
+- `temps.js` (entre `monde/ambiances` et `monde/matieres`) : l'ambiance « pluie » (« Averses ») ; `METEO` (gris, mouillé, pluie, arc, neige), que toutes les matières savent lire.
+- `ciels.js` : six ciels (`coureur/vie-ciel-*.webp`, faits par `python atelier/vie_ciels.py`), le vent dans les arbres et l'herbe, les ombres des nuages. `?ciel=beau|pommele|voiles|grand|pur|origine`.
+- `pluie.js` : l'averse passe et repart ; gouttes, ronds dans l'eau, flaques, route mouillée, arc-en-ciel, neige qui tombe (une sortie de neige sur deux). `?temps=averse|soleil|arc|neige`. Tout est préparé avant le départ.
+- `betes.js` : dessiner une troupe en un seul dessin, trois finesses ; une seule bête à la fois en finesse de près, aucune si l'image est déjà chargée (186 000 triangles).
+- `vie.js` : `SCENES` (qui, où, à quelle heure, ses gestes), le tirage, les places. `loin.js` : train, rameurs, tracteur, ballons, parapentes. `lueurs.js` : étoile filante, avion, lucioles. `?vie=0|1|<nom>`.
+- `sons_vie.js` : meuglement, bêlement, pluie, tonnerre lointain, train. `menu_vie.js` : « Averses », « Au hasard », « La nature » dans les Options.
+- Voir : `python outils/vie_scene.py dossier vaches heron@voie-verte` (une image), `python outils/vie_film.py dossier renard --fuite 1` (un petit film : du vélo, puis de près), `python outils/vie_menu.py` (l'image « Averses » du menu).
+- Seul fichier d'avant touché : `code/cycliste/adversaire.js` (`deplier` renommé `deplierNombres`). Sur la voie verte, `suite.js` a une fonction du même nom : les adversaires n'y arrivaient jamais. **La version en ligne a encore ce défaut** (`?adversaires=1` seulement : ils y sont coupés d'office).
 
 ## Notes
