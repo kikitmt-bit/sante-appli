@@ -70,7 +70,7 @@ def morceau(k, essai=False):
     for (portee, proche), m in lots.items():
         if not m.P: continue
         n = B.emballer(paquet, m, C, portee, (lambda x, z: J.cKDTree(J.P[int(max(0, a - 10)):int(min(N, b + 60)):3]).query(np.stack([x, -z], 1))[0] < 45) if proche else None); compte["bâti"] = compte.get("bâti", 0) + n[0]; compte["fils"] = compte.get("fils", 0) + B.emballer_fils(paquet, m)
-    fleurs = [l for l in fl.L]; vert.emballer(paquet); fl.L and fl.emballer(paquet, 170); dire(k, "bâti", compte)
+    fleurs = [l for l in fl.L + vert.fins.L]; vert.emballer(paquet); vert.fins.L and vert.fins.emballer(paquet, 240); fl.L and fl.emballer(paquet, 170); dire(k, "bâti", compte)
     # le sol : son image, puis ses nappes
     P = np.concatenate([l[0] for l in vert.L + fleurs]); r = np.concatenate([l[1] for l in vert.L + fleurs]); d = A.query(P[:, :2])[0]; q = d < 170; n = 6000; img = G.peindre(sol, im, (*P[q].T, r[q] * .8), np.concatenate(faces) if faces else [], C); Image.fromarray(img).save(SORTIE / f"chemins{f'-{k}' if k else ''}.webp", "WEBP", quality=90, method=3 if essai else 6); dire(k, "sol peint")
     V, U, O, I = W.ruban(im); paquet.maille("jsol", 1, {"position": W.jeu(*V.T), "uv": U, "aO": O[:, None]}, I); compte["route"] = len(I)
