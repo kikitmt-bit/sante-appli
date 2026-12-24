@@ -8,3 +8,9 @@ compatibility_date = "2026-11-01"
 name = "SALLE"
 class_name = "Salle"
 script_name = "bulle-salle"
+
+# (24/12) Le partage de Bulle B (functions/api/partage.js) : même Worker, une autre boîte.
+[[durable_objects.bindings]]
+name = "PARTAGE"
+class_name = "Partage"
+script_name = "bulle-salle"

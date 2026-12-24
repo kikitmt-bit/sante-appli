@@ -12,3 +12,12 @@ class_name = "Salle"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Salle"]
+
+# (24/12) La boîte du partage de Bulle B : la dernière image de sortie de chacun (partage.js), que son téléphone vient chercher.
+[[durable_objects.bindings]]
+name = "PARTAGE"
+class_name = "Partage"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Partage"]
