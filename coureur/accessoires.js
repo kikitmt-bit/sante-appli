@@ -25,6 +25,24 @@ const ACCESSOIRES_VELO = (function () {
       o.d.tube([[u - .03, w, x], [u + .03, w, x], [u + .085, w + .004, x], [u + .115, w + .006, x], [u + .128, w + .007, x]], [.0085, .009, .015, .026, .037], "#E0B44A", 10); o.d.tube([[u + .1275, w + .007, x], [u + .1285, w + .007, x]], .031, "#6B4A1C", 10, false);
       o.d.boule([u - .055, w - .001, x], [.026, .024, .033], "#B5331F"); o.d.tube([[u, v, x], [u, w, x]], .006, ACIER, 5, false); } },
 
+    /* quatre grelots en rang, cousus sur un manchon de cuir rouge ; chacun a sa fente */
+    grelots: { nom: "Grelots", lieu: "guidon", faire(o) { const L = [-1.5, -.5, .5, 1.5].map(k => o.barre(-o.cloche + k * .031)), [a, b] = [L[0], L[3]]; o.d.tube([o.barre(-o.cloche - .062), a, L[1], L[2], b, o.barre(-o.cloche + .062)], .0195, "#A8322A", 8);
+      for (const [u, v, x] of L) { o.d.boule([u + .004, v + .031, x], [.0155, .0155, .0155], "#E8B93E"); o.d.tube([[u + .004, v + .0325, x], [u + .004, v + .0355, x]], .0162, "#5A3A18", 9, false); } } },
+
+    /* une clarine : la cloche des vaches, pendue à son collier */
+    clarine: { nom: "Cloche de vache", lieu: "guidon", faire(o) { const [u, v, x] = o.barre(-o.cloche), a = u + .024, w = v - .014; o.d.tube([[u - .017, v, x], [u, v + .02, x], [a, v + .002, x], [a, w - .006, x]], .0065, CUIR, 6);
+      o.d.tube([[a, w - .004, x], [a, w - .012, x], [a, w - .034, x], [a, w - .062, x], [a, w - .068, x]], [.012, .0215, .0275, .031, .034], "#C98F3C", 12); o.d.tube([[a, w - .0675, x], [a, w - .0685, x]], .029, "#5A3A18", 12, false); o.d.boule([a, w - .07, x], [.0085, .0085, .0085], ACIER, { det: 0 }); } },
+
+    /* le canard de bain, posé sur la barre : il regarde la route */
+    canard: { nom: "Canard", lieu: "guidon", faire(o) { const [u, v, x] = o.barre(-o.cloche), w = v + .036, J = "#F5C62E"; o.d.tube([[u, v, x], [u, v + .02, x]], .007, ACIER, 5, false);
+      o.d.boule([u - .003, w, x], [.04, .0255, .029], J); o.d.tube([[u - .032, w + .004, x], [u - .047, w + .02, x], [u - .05, w + .029, x]], [.015, .009, .003], J, 7); o.d.boule([u + .02, w + .037, x], [.0225, .0225, .0215], J);
+      o.d.tube([[u + .036, w + .034, x], [u + .046, w + .033, x], [u + .057, w + .035, x]], [.011, .0095, .006], "#E8752A", 7); paires(s => o.d.boule([u + .034, w + .044, x + s * .0135], [.0045, .0055, .0045], NOIR, { det: 0 })); } },
+
+    /* la trompe des autos d'autrefois : le tuyau fait une boucle, le pavillon regarde devant, la poire noire vers toi */
+    trompe: { nom: "Trompe d'auto", lieu: "guidon", faire(o) { const [u, v, x] = o.barre(-o.cloche), w = v + .046, L = "#D9A23C"; o.d.tube([[u, v, x], [u, w, x]], .006, ACIER, 5, false); const T = []; for (let k = 0; k <= 12; k++) { const a = -PI / 2 + k / 12 * 2 * PI; T.push([u + .001 * k + Math.cos(a) * .024, w + .022 + Math.sin(a) * .024, x + .012 - k * .002]); }
+      o.d.tube([[u - .05, w - .002, x + .012], ...T], .0068, L, 7); o.d.tube([[u + .012, w - .002, x - .012], [u + .055, w, x - .012], [u + .095, w + .003, x - .012], [u + .118, w + .005, x - .012], [u + .13, w + .006, x - .012]], [.007, .0105, .019, .03, .045], L, 14); o.d.tube([[u + .1293, w + .006, x - .012], [u + .1303, w + .006, x - .012]], .038, "#5E3E16", 14, false);
+      o.d.boule([u - .073, w - .002, x + .012], [.031, .025, .025], NOIR); } },
+
     sacoches: { nom: "Sacoches", lieu: "arriere", porte: true, faire(o) { porte(o); const { AR } = o, u = AR[0] - .1, C = o.CS; paires(s => { const x = s * .138;
         o.v.bloc([u, H - .15, x], [.135, .148, .042], C, [.8, .92]); o.v.bloc([u, H - .045, x + s * .004], [.14, .052, .046], o.sombre(C), [1, 1]); for (const d of [-.075, .06]) { o.v.boite([u + d, H - .11, x + s * .049], .006, .15, .02, CUIR); o.v.boite([u + d, H - .135, x + s * .052], .006, .02, .026, "#D9A25A"); }
         o.v.boite([u - .139, H - .1, x], .036, .03, .006, "#D84D37"); }); } },

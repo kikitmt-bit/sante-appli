@@ -46,9 +46,10 @@ FAMILLES = {
     "compteur": ("velo", "compteur", v(334, 2.15, [0, .935, .51], 4.4, 2.0), {}, True),
     "selle": ("velo", "selle", v(236, 1.25, [0, .955, -.19], 6.0, 3.0), dict(extras=[], couleurs=dict(selle="#7A4A2A")), True),
     "plus": ("velo", "extras", dict(
-        bidon=v(264, .75, [0, .55, .1], 5, 5), sonnette=v(318, 1.45, [0, .93, .46], 6, 2.6), sacoche=v(232, 1.05, [0, .86, -.24], 6, 3.4), pompe=v(264, .75, [0, .58, .08], 6, 5),
-        klaxon=v(318, 1.45, [0, .935, .46], 6.4, 2.6), sacoches=v(232, .9, [0, .55, -.52], 11, 4), cageot=v(232, 1.0, [0, .78, -.5], 11, 4), valise=v(232, 1.0, [0, .78, -.5], 11, 4),
+        bidon=v(264, .75, [0, .55, .1], 5, 5), sacoche=v(232, 1.05, [0, .86, -.24], 6, 3.4), pompe=v(264, .75, [0, .58, .08], 6, 5),
+        sacoches=v(232, .9, [0, .55, -.52], 11, 4), cageot=v(232, 1.0, [0, .78, -.5], 11, 4), valise=v(232, 1.0, [0, .78, -.5], 11, 4),
         garde=v(262, .6, [0, .4, -.45], 9, 5.6), lampes=v(306, 1.0, [0, .82, .5], 7.6, 3.4), fanion=v(240, 1.1, [0, 1.0, -.42], 14, 5), moulin=v(240, 1.05, [0, 1.0, -.42], 11, 4)), dict(extras=[]), True),
+    "klaxons": ("velo", "extras", {**dict.fromkeys(("sonnette", "klaxon", "grelots", "canard", "trompe"), v(322, 1.5, [-.085, .926, .47], 4.5, 2.6)), "clarine": v(200, 1.5, [-.09, .893, .45], 4.6, 2.6)}, dict(extras=[]), True),
     "fantome": ("fantome", "", v(228, 1.4, [0, .86, 0], 15.4, 7), {}, False),
     "rayons": ("rayons", "", None, {}, False),
 }
@@ -71,7 +72,7 @@ def bande(nom):
                 P(vue=vue, fin=2, corps=t["corps"], velo=t["velo"])
         else:
             objet = {"corps": "Figurine", "velo": "VeloPop"}[sorte]
-            liste = ["fin", "sport", "solide"] if k == "profilBD" else st.page.evaluate("([o, k]) => Object.keys(window[o].PIECES[k].choix)", [objet, k])
+            liste = ["fin", "sport", "solide"] if k == "profilBD" else st.page.evaluate("([o, k, i]) => { const f = RAYONS.flatMap(r => r.familles).find(f => f.images === i); return Object.keys(f ? piecesDe(f).choix : window[o].PIECES[k].choix); }", [objet, k, nom])
             for c in liste:
                 choix = {**plus, k: [c] if k in ("extras", "marques") else c}
                 P(vue=vue[c] if c in vue else vue, seul=seul, fin=2, **{sorte: choix})

@@ -47,7 +47,7 @@ async function validerVestiaire() {
 const vignetteV = (nom, i, n) => `<i class="v-img" style="background-image:url(${COUREUR_BASE}v-${nom}.webp);background-size:${n * 100}% 100%;background-position:${n > 1 ? i / (n - 1) * 100 : 0}% 0"></i>`;
 const sansV = () => { const f = VEST.qui === "moi" && famille(); return f && f.sans ? f.sans(VEST.fc) : null; };
 const famille = () => VEST.rayon === null ? null : RAYONS[VEST.rayon].familles[VEST.fam];
-const piecesDe = f => f.choix ? {nom: f.nom, choix: f.choix} : (f.velo ? VeloPop : Figurine).PIECES[f.k];
+const piecesDe = f => { if (f.choix) return {nom: f.nom, choix: f.choix}; const P = (f.velo ? VeloPop : Figurine).PIECES[f.k]; return f.lieux ? Object.assign({}, P, {choix: Object.fromEntries(Object.entries(P.choix).filter(([v]) => f.lieux.includes(P.lieux[v])))}) : P; };
 const teintesDe = f => (f.teintes || []).filter(([, , , quand]) => !quand || quand(f.velo ? VEST.fv : VEST.fc));
 const lireTeinte = (f, [k, i]) => { const F = f.velo ? VEST.fv : VEST.fc; return i === null ? F[k] : F[k][i]; };
 function dessinerVestiaire() {
@@ -96,14 +96,14 @@ function toucherVestiaire(ev) {
   else if (d.fam) { VEST.fam = +d.fam; VEST.teinte = 0; viserVestiaire(); }
   else if (d.teinte) VEST.teinte = +d.teinte;
   else if (d.neuf) {   // une nouveauté : son rayon s'ouvre, et on la porte déjà ; « Annuler » la retire
-    const [r, i, v] = d.neuf.split("."), g = RAYONS[r].familles[i], F = g.velo ? VEST.fv : VEST.fc, avant = etatVestiaire(); ouvrirRayon(+r); VEST.fam = +i; poserPiece(g, F, v, true); viserVestiaire();
+    const [r, i, v] = d.neuf.split("."), g = RAYONS[r].familles[i], F = g.velo ? VEST.fv : VEST.fc, avant = etatVestiaire(); ouvrirRayon(+r); VEST.fam = +i; poserPiece(g, F, v, true); if (v in KLAXONS) sonKlaxon(v); viserVestiaire();
     if (etatVestiaire() !== avant) { VEST.passe.push(avant); essayer(); }
   }
   else if (k === "v-annuler") { [VEST.fc, VEST.fv, VEST.G] = JSON.parse(VEST.passe.pop()); essayer(); }
   else if ("ranger" in d) rangerTenue(+d.ranger);
   else {
     const avant = etatVestiaire(), F = f && (f.velo ? VEST.fv : VEST.fc);
-    if (d.v) poserPiece(f, F, d.v);
+    if (d.v) { poserPiece(f, F, d.v); if (d.v in KLAXONS && F.extras.includes(d.v)) sonKlaxon(d.v); }   // un klaxon s'essaie à l'oreille
     else if (d.c) { const [c, i] = teintesDe(f)[Math.min(VEST.teinte, teintesDe(f).length - 1)]; if (i === null) F[c] = d.c; else F[c][i] = d.c; }
     else if (d.mettre) { const t = tenueBulle(tenuesGardees()[+d.mettre], false, true); VEST.fc = t.corps; VEST.fv = t.velo; }
     else if (d.fantome) VEST.G.tenue = d.fantome;

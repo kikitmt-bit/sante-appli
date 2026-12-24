@@ -3,6 +3,7 @@
      RAYONS    le menu de gauche. familles : k (la clé du catalogue), velo (elle est sur le vélo), images (leur nom), vue,
                sans(fiche) : ce qu'on ôte le temps de choisir, parce que ça cache la pièce, et la phrase qui le dit ;
                teintes : [clé, numéro ou null, nom, quand] : ce qui se peint avec elle ; quand(fiche) : seulement si la pièce choisie prend cette couleur
+               lieux : cette famille ne montre que ce qui va à ces endroits du vélo (les petits plus sont rangés en deux familles)
      VUES      a : l'angle autour du vélo (0 : de face, 180 : de dos, 270 : côté chaîne), e : la hauteur du regard (degrés), r : la moitié de la hauteur qu'on voit (m), l : la moitié de la largeur qu'on veut voir (m), c : ce qu'on vise ; seul : le vélo sans son cycliste, qui cacherait la pièce
      GAINS     un jour, une pièce pourra se gagner : "tete:foot": {dit: "10 tours", ok: () => …}. Aujourd'hui, tout est ouvert. Ce qui vient de s'ouvrir est « nouveau » (nouveautes.js). */
 const GAINS = {}, pieceOuverte = (k, v) => { const g = GAINS[k + ":" + v]; return !g || g.ok(); };
@@ -24,6 +25,7 @@ const VUES = {
   roues: {seul: true, a: 262, e: 4, r: .42, l: .42, c: e => [e.vo.roue_ar, 0, .03, 0]},
   pneus: {seul: true, a: 226, e: 10, r: .24, l: .28, c: e => [e.vo.roue_ar, -.03, .17, -.16]},
   guidon: {a: 318, e: 26, r: .27, l: .34, c: e => [e.vo.direction, 0, .06, .1]},
+  klaxon: {seul: true, a: 318, e: 20, r: .17, l: .21, c: e => [e.vo.direction, -.06, .1, .06]},
   compteur: {a: 330, e: 40, r: .15, l: .2, c: e => [e.vo.direction, 0, .1, .06]},
   selle: {seul: true, a: 236, e: 12, r: .24, l: .27, c: e => [e.vo.selle, 0, -.03, .03]},
   charge: {seul: true, a: 232, e: 12, r: .7, l: .95, c: () => [0, .66, -.05]},
@@ -68,9 +70,10 @@ const RAYONS = [
   {nom: "Guidon", titre: "Le guidon", image: "guidon", familles: [
     {k: "guidon", velo: true, nom: "Guidons", vue: "guidon", teintes: [["couleurs", "guidoline", "Poignées"]]},
     {k: "position", velo: true, nom: "Position", vue: "tout"},
-    {k: "compteur", velo: true, nom: "Compteur", vue: "compteur"}]},
+    {k: "compteur", velo: true, nom: "Compteur", vue: "compteur"},
+    {k: "extras", velo: true, nom: "Klaxon", images: "klaxons", vue: "klaxon", lieux: ["guidon"]}]},
   {nom: "Selle", titre: "La selle", image: "selle", familles: [{k: "selle", velo: true, nom: "Selles", vue: "selle", teintes: [["couleurs", "selle", "Sa couleur"]]}]},
-  {nom: "En plus", titre: "Sur le vélo", image: "plus", familles: [{k: "extras", velo: true, nom: "Petits plus", images: "plus", vue: "charge"}]},
+  {nom: "En plus", titre: "Sur le vélo", image: "plus", familles: [{k: "extras", velo: true, nom: "Petits plus", images: "plus", vue: "charge", lieux: ["cadre", "arriere", "roues", "lampe", "mat"]}]},
 ];
 /* les teintes : celles du jeu, et quatre qui manquaient (le crème, le bleu pétrole des Puys, le cuir, le gris). La peau, les yeux et les cheveux ont les leurs */
 const TEINTES = {"#E8483C": "rouge", "#F08A2C": "orange", "#F2C230": "jaune", "#7FD34E": "vert clair", "#2B9A5E": "vert", "#2FA8B8": "turquoise", "#3A63C8": "bleu", "#1E2B48": "bleu nuit",
@@ -84,11 +87,11 @@ const ALLURES_TENUE = {
   course: {corps: {tete: "route route aero casquette", lunettes: "sport sport soleil", haut: "maillot maillot maillot long gilet debardeur", motif: "bandes flancs bicolore pois echarpe puys damier chevrons rayons eclair", bas: "cuissard", chaussettes: "basses hautes rayees", chaussures: "velo", gants: "mitaines mitaines longs", extras: "- - - dossard boyau"},
     velo: {cadre: "route route aero gravel", finition: "satine mat brillant deux degrade cameleon", roues: "rayons hautes batons3 branches5 turbine pleine", pneus: "noir creme bande couleur", largeur: "route", taille: "grandes", avant: "cadre", selle: "course fendue", guidon: "cintre cintre chrono", position: "course sport", compteur: "gps relief", extras: "bidon bidon,sacoche bidon,pompe -"}},
   balade: {corps: {tete: "beret paille casquette route aucun", lunettes: "aucune rondes soleil", haut: "chemise pull chemise veste", motif: "uni fleurs damier jacquard uni", bas: "short golf pantalon salopette", chaussettes: "hautes basses rayees", chaussures: "souliers baskets sandales", gants: "aucun aucun mitaines", extras: "- - foulard guitare sac"},
-    velo: {cadre: "ville ancien pliant bambou clou", finition: "satine brillant deux rouille", roues: "rayons bois marguerite", pneus: "creme ivoire couleur", largeur: "route chemin", taille: "grandes grandes petites", avant: "cadre", selle: "cuir confort", guidon: "retour moustache papillon", position: "droite", compteur: "aucun rond", extras: "sonnette,cageot,garde sonnette,sacoches lampes,garde,valise sonnette,moulin klaxon,cageot"}},
+    velo: {cadre: "ville ancien pliant bambou clou", finition: "satine brillant deux rouille", roues: "rayons bois marguerite", pneus: "creme ivoire couleur", largeur: "route chemin", taille: "grandes grandes petites", avant: "cadre", selle: "cuir confort", guidon: "retour moustache papillon", position: "droite", compteur: "aucun rond", extras: "sonnette,cageot,garde sonnette,sacoches lampes,garde,valise sonnette,moulin klaxon,cageot clarine,cageot trompe,valise"}},
   montagne: {corps: {tete: "bonnet peruvien route bandeau", lunettes: "ski sport soleil", haut: "veste pull long", motif: "jacquard chevrons bandes puys uni", bas: "cuissard pantalon golf", chaussettes: "hautes rayees", chaussures: "velo baskets", gants: "longs", extras: "- sac echarpe foulard"},
     velo: {cadre: "vtt gravel vtt", finition: "mat satine deux", roues: "rayons etoile branches5", pneus: "crampons", largeur: "vtt chemin vtt", taille: "grandes", avant: "cadre suspendue", selle: "course fendue", guidon: "plat cornes", position: "sport droite", compteur: "gps relief", extras: "bidon bidon,garde bidon,sacoche"}},
   rue: {corps: {tete: "envers boudins casquette foot", lunettes: "soleil aucune autrefois", haut: "debardeur maillot veste", motif: "eclair squelette damier rayons pois", bas: "short pantalon", chaussettes: "depareillees rayees hautes", chaussures: "baskets", gants: "aucun mitaines longs", extras: "- - sac caisse cape"},
-    velo: {cadre: "bmx chopper pliant", finition: "brillant cameleon deux", roues: "etoile ajouree marguerite batons3", pneus: "couleur bande flancs", largeur: "chemin ballon", taille: "petites petites derriere", avant: "cadre chopper", selle: "banane course", guidon: "bmx haut plat", position: "droite", compteur: "aucun", extras: "fanion klaxon - sonnette"}},
+    velo: {cadre: "bmx chopper pliant", finition: "brillant cameleon deux", roues: "etoile ajouree marguerite batons3", pneus: "couleur bande flancs", largeur: "chemin ballon", taille: "petites petites derriere", avant: "cadre chopper", selle: "banane course", guidon: "bmx haut plat", position: "droite", compteur: "aucun", extras: "fanion klaxon - sonnette canard grelots"}},
 };
 /* tirer une tenue. rayon : seulement ce rayon-là (sinon tout, sauf le visage, qui est le tien) ; change le corps et le vélo donnés */
 function tirerTenue(corps, velo, rayon) {
@@ -96,6 +99,8 @@ function tirerTenue(corps, velo, rayon) {
   if (rayon) for (const x of ["corps", "velo"]) cles[x] = new Set(rayon.familles.filter(f => !!f.velo === (x === "velo")).map(f => f.k));
   const prend = (x, k) => !rayon || cles[x].has(k), F = {corps, velo}, P = {corps: Figurine.PIECES, velo: VeloPop.PIECES};
   for (const x of ["corps", "velo"]) for (const k in A[x]) { if (!prend(x, k)) continue; let v = un(A[x][k].split(" ")), Q = P[x][k];
+    const G = rayon && rayon.familles.find(g => g.k === k && g.lieux);   // une famille qui ne range que certains endroits ne change rien aux autres
+    if (G) { const C = Object.keys(piecesDe(G).choix); F[x][k] = (F[x][k] || []).filter(q => !C.includes(q)).concat(G.lieux.map(l => un(["", ...C.filter(q => Q.lieux[q] === l && pieceOuverte(k, q))])).filter(Boolean)); continue; }
     if (rayon) { if (Q.plusieurs) v = Object.keys(Q.choix).filter(() => Math.random() < .3).join() || "-"; else v = un(Object.keys(Q.choix)); }   // un seul rayon : tout le rayon
     F[x][k] = Q.plusieurs ? v.split(",").filter(q => q in Q.choix && pieceOuverte(k, q)) : v in Q.choix && pieceOuverte(k, v) ? v : F[x][k]; }
   if (rayon && cles.corps.has("coiffure")) { const V = Figurine.auHasard(1 + Math.floor(Math.random() * 99999)); for (const k of ["peau", "yeux", "iris", "bouche", "nez", "oreilles", "marques", "coiffure", "cheveux", "barbe"]) corps[k] = V[k]; return; }
