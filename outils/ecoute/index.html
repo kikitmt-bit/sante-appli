@@ -45,7 +45,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webk
 <button id="bKlaxon" aria-label="Klaxonner" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">__ICONE__</svg></button></header>
 <div class="band" id="route"><svg id="profil" preserveAspectRatio="none" role="img" aria-label="Le profil du petit col : touche un endroit pour y aller"></svg><div id="entend" aria-live="off"></div></div>
 <main>
-<div class="band"><h2>Change ce que tu veux en roulant</h2><p class="doux">Sans rien toucher, tout suit le circuit : la pente, l'allure et les vitesses. Un sol différent dure sept secondes, puis tu retrouves le goudron.</p><div class="regl" id="regl"></div></div>
+<div class="band"><h2>Change ce que tu veux en roulant</h2><p class="doux">Sans rien toucher, tout suit la pente du circuit. Les vitesses ne changent que si tu les changes, comme dans le jeu. Un sol différent dure sept secondes, puis tu retrouves le goudron.</p><div class="regl" id="regl"></div></div>
 <div class="band fonce"><h2>Six klaxons pour ton guidon</h2><p>Touche-les pour les entendre. Celui que tu choisis se met sur le vélo, et le bouton cloche en haut de la page le fait sonner.</p><div id="klaxons"></div></div>
 <div class="band"><h2>Ce qui change à l'écran</h2><div class="vues"><figure><img src="course.webp" alt="L'écran de course, avec une petite cloche en haut à droite" loading="lazy"><figcaption>En roulant : une petite cloche en haut à droite, à côté du drapeau. Sans klaxon sur le guidon, elle n'est pas là.</figcaption></figure><figure><img src="vestiaire.webp" alt="Le vestiaire, onglet Klaxon du guidon, avec les six pièces" loading="lazy"><figcaption>Au vestiaire : un onglet Klaxon, avec le guidon. On entend chaque klaxon en le choisissant.</figcaption></figure></div></div>
 <div class="band fonce"><h2>Chaque son, un par un</h2><p>Chacun est joué seul, à la force qu'il a dans le jeu. La plupart sont rares ou très courts en roulant. Coche « À revoir » sur ceux qui ne te plaisent pas, puis copie la liste et colle-la dans notre discussion.</p><div id="liste"></div>
@@ -79,11 +79,11 @@ const G = [["sol", "Passe quelques secondes sur…", ["bois", "terrasse", "pave"
   ["clic", "Une vitesse", [["-1", "Descendre"], ["1", "Monter"]]], ["passe", "Quelqu'un te double", [["trottinette", "Trottinette électrique"], ["mobilette", "Mobilette"], ["cycliste", "Cycliste"]]],
   ["choix", "Le réglage des Options", [["tout", "Normal"], ["discret", "Discret"], ["nature", "Nature seule"]]]];
 $("regl").innerHTML = G.map(([k, t, L]) => `<div><h3>${t}</h3><div class="choix">${L.map(([v, n]) => `<button data-g="${k}" data-v="${v}"${k in R ? ` aria-pressed="${R[k] === v}"` : ""}>${n}</button>`).join("")}</div></div>`).join("");
-let klaxon = "sonnette", marche = false, v = 0, avant = 0, clic = 0, essai = null, retour = 0;
+let klaxon = "sonnette", marche = false, v = 0, avant = 0, essai = null, retour = 0;
 const habiller = () => { FICHE = Object.assign({}, VELOS[R.velo][1], {extras: [klaxon]}); COUREUR.e++; };
 const decor = () => { AMBIANCE.cle = R.heure; $("decor").style.backgroundImage = `url(decor-${R.heure}.webp)`; }; habiller(); decor();
 $("regl").onclick = e => { const b = e.target.closest("button"); if (!b) return; const {g, v: q} = b.dataset;
-  if (g === "clic") { rouler(true); BT.braquet = clamp(BT.braquet + +q, 1, 16); clic = performance.now() + 9000; return; }
+  if (g === "clic") { rouler(true); BT.braquet = clamp(BT.braquet + +q, 1, 16); return; }
   if (g === "sol") { rouler(true); R.sol = q; clearTimeout(retour); const marque = () => { for (const x of $("regl").querySelectorAll("[data-g=sol]")) x.setAttribute("aria-pressed", x.dataset.v === R.sol); }; marque(); retour = setTimeout(() => { R.sol = ""; marque(); }, 7000); return; }
   if (g === "passe") { rouler(true); PELOTON.L = [{d: q === "cycliste" ? -14 : -38, v: 0, x: -1.3, mieux: {trottinette: 3.2, mobilette: 6, cycliste: 2.4}[q], allure: {moteur: {trottinette: "electrique", mobilette: 1}[q]}}]; return; }
   R[g] = q; for (const x of $("regl").querySelectorAll(`[data-g="${g}"]`)) x.setAttribute("aria-pressed", x === b); if (g === "velo") habiller(); if (g === "heure") { decor(); NATURE.dans = 1.5; NATURE.derniers = []; } if (g === "choix") { SON.choix = q; if (SON.ctx) sonDoser(); } rouler(true); };
@@ -94,7 +94,6 @@ $("jouer").onclick = () => rouler(!marche);
 const tenue = q => { let a = .5, b = 14; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (m * (85 * 9.81 * (q + .005) + .2 * m * m) < 135) a = m; else b = m; } return Math.min(a, 12.5); };   // l'allure de 135 W dans cette pente
 setInterval(() => { if (!marche) return; const now = performance.now(), dt = Math.min(.25, (now - avant) / 1000); avant = now; if (dt <= 0) return; const q = PISTE.PENTE[idx(S.s)], but = R.allure ? +R.allure : tenue(q); v += (but - v) * (1 - Math.exp(-dt / 2.5)); S.s = (S.s + v * dt) % LONG; S.t += dt; PELOTON.moi.v = v;
   const pedale = R.pedale ? R.pedale === "1" : q > -.025; VELO.cadence = pedale ? clamp(62 + 3 * v, 55, 88) : 0;
-  if (now > clic) { const b = clamp(Math.round(1.5 + v * 1.1), 1, 16); if (Math.abs(b - BT.braquet) > .9) { BT.braquet += Math.sign(b - BT.braquet); clic = now + 2600; } }
   const b = PELOTON.L[0]; if (b) { b.d += b.mieux * dt; b.v = v + b.mieux; if (b.d > 75) { PELOTON.L = []; sonMoteur(null); } else if (b.allure.moteur) sonMoteur(b); }
   sonMaj(dt, {course: true, v, pente: q, libre: !pedale, pedale}); }, 50);
 /* le profil : la pente, les arbres, le point où l'on est */
@@ -105,10 +104,13 @@ const dessine = () => { const W = $("profil").clientWidth || 600, H = 150, X = m
   h += `<text x="${X(1100)}" y="16" text-anchor="middle">Là-haut</text><g id="ici"><path d="M0-30V0" style="stroke:var(--rouge);stroke-width:3"/><circle r="8" style="fill:var(--jaune);stroke:#172a38;stroke-width:3"/></g>`; $("profil").innerHTML = h; dessine.y = y; dessine.X = X; };
 const taille = new ResizeObserver(dessine); taille.observe($("profil")); dessine();
 $("profil").onclick = e => { const r = $("profil").getBoundingClientRect(); S.s = clamp((e.clientX - r.left) / r.width, 0, .999) * LONG; rouler(true); };
-/* ce qu'on entend en ce moment */
+/* ce qu'on entend en ce moment ; un bruit qui passe garde son nom affiché deux secondes */
+const passes = {}, unSeul = sonUn; sonUn = (n, vol, o) => { const oui = unSeul(n, vol, o); if (oui) passes[n] = performance.now() + 2000 + (o && o.dans || 0) * 1000; return oui; };
+NOMS.souffle = "Ton souffle en côte"; let soufflait = 0;
 let vus = ""; setInterval(() => { const g = $("ici"); if (g) g.setAttribute("transform", `translate(${dessine.X(S.s)} ${dessine.y(S.s)})`);
-  const L = marche ? Object.entries(SON.L).filter(([, l]) => l.vol > .004).map(([n]) => n).sort() : [], cle = L.join(); if (cle !== vus) { vus = cle; $("entend").innerHTML = L.map(n => `<span>${NOMS[n]}<i data-n="${n}"></i></span>`).join("") || (marche ? "" : "<b class=doux>Ici s'affichera ce que tu entends.</b>"); }
-  for (const i of $("entend").querySelectorAll("i")) i.style.width = Math.min(100, Math.sqrt((SON.L[i.dataset.n] || {vol: 0}).vol) * 150) + "%"; }, 250); $("entend").innerHTML = "<b class=doux>Ici s'affichera ce que tu entends.</b>";
+  if (SV.souffle > soufflait) passes.souffle = performance.now() + 2000; soufflait = SV.souffle;
+  const L = [...(marche ? Object.entries(SON.L).filter(([, l]) => l.vol > .004).map(([n]) => n).sort() : []), ...Object.keys(passes).filter(n => passes[n] > performance.now())], cle = L.join(); if (cle !== vus) { vus = cle; $("entend").innerHTML = L.map(n => `<span>${NOMS[n]}<i data-n="${n}"></i></span>`).join("") || (marche ? "" : "<b class=doux>Ici s'affichera ce que tu entends.</b>"); }
+  for (const i of $("entend").querySelectorAll("i")) i.style.width = Math.min(100, Math.sqrt((SON.L[i.dataset.n] || {vol: .12}).vol) * 150) + "%"; }, 250); $("entend").innerHTML = "<b class=doux>Ici s'affichera ce que tu entends.</b>";
 /* les klaxons */
 $("klaxons").innerHTML = Object.keys(KLAXONS).map((k, i) => `<button data-k="${k}" aria-pressed="${k === klaxon}"><i style="background-position:${i * 20}% 0"></i><b>${NOMS["k_" + k]}</b></button>`).join("");
 const eveil = () => { if (!SON.ctx) sonMonter(new (window.AudioContext || window.webkitAudioContext)()); SON.dort = false; SON.fin = performance.now() + 4000; return SON.ctx.resume().catch(() => {}); };
