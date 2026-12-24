@@ -38,10 +38,27 @@ Une famille = un fichier, une pièce = une ligne ou un petit bloc dans ce fichie
   plus fabriqués sous la salopette, un sac ou un dossard (`cache`). La tenue de base passe de 33 587 à 32 915 triangles ; la plus lourde possible : 46 952 (47 000 au plus). **Il ne reste donc presque plus de marge** : une pièce plus lourde que la plus lourde de son emplacement demande d'alléger ailleurs.
 - **Corrigé en passant** : la tache noire sur la joue avec le casque de route (la sangle passait par le visage), le short trop bouffant, la poignée qui traversait la main nue. `Figurine.controler`, périmé, est retiré : `tests/habits.py` le remplace.
 
+## Le fantôme (étape 6, faite ; Kiki n'a pas encore choisi)
+- **`coureur/fantomes.js`** : trois garde-robes de fantôme (`liseres`, `autrefois`, `drap`), toutes blanches, avec un liseré bleu pâle qui luit la nuit (`luit`, `matieres.js`). Même physique, même route, jamais transparent. Tant que Kiki n'a pas choisi, le fantôme reste celui de toujours.
+- La garde-robe est gardée dans `bulle_fantome_v1` (`GARDEROBE`, `fantome.js`) ; `?fantome=liseres|autrefois|drap` pour essayer.
+- Quatre pièces de plus au vestiaire, nées des personnages : caisse de livreur, cape, boyau de rechange, chignon ; puis l'étui à guitare. `drap()` (`figurine.js`) fait une nappe à deux faces ; une cape ondule, et son trait d'encre avec elle.
+
+## Les rencontres (étapes 7 et 8, faites ; Kiki n'a pas encore choisi ses 4 ou 5)
+- **`code/course/gens.js`** : qui, quand, à quelle allure. Environ une sortie sur trois, un des huit habitués ; une sur dix, un engin (la trottinette le jour, la mobilette la nuit) ; jamais les deux, jamais le même deux fois de suite (`bulle_rencontres_v1`).
+  Pour en retirer un : effacer sa ligne dans `GENS`. Pour le voir : `?rencontre=odette` (gilbert, marcel, sami, lucie, titi, augustin, nino, trottinette, mobilette) ; `?rencontre=0` : personne.
+- **Un habitué est un adversaire comme un autre** : même physique, sa place compte. Sa force est tirée au départ et fixée quand il arrive ; Gilbert et Nino craquent un temps décidé d'avance après t'avoir passé. Aucun élastique.
+- **Un engin est hors course** (`hors`) : ni place, ni tableau. Il se double comme les autres.
+- **Leur fichier (240 à 400 Ko) n'est lu que s'ils sont tirés** : `coureur/gens-….gz`, faits par `python atelier/adversaires.py gens [nom …]`. Les fiches sont dans `atelier/adversaires.py` (`GENS`, `ENGINS`), les engins et leurs gestes dans `atelier/adversaires.js` (`ENGINS`, `GESTES_ENGIN`) : le cycliste du jeu
+  se pose tout seul sur l'engin, qui a les mêmes prises qu'un vélo. Les refaire si le cycliste change.
+- **Deux à l'écran, toujours** : une rencontre a sa place réservée (`aLEcran`), les autres attendent hors de vue.
+- **Corrigé en passant** : les plus tranquilles s'arrêtaient net au milieu d'une côte raide (la physique du jeu ne tient pas sous 4 km/h) ; ils montent maintenant au pas (`AU_PAS`).
+- Le moteur de la mobilette (`sonMoteur`) : fabriqué par le code, coupé avec les bruitages. **Personne ne l'a encore écouté** : seul son niveau est vérifié (plus discret que le vent).
+
 ## Les essais
 - `python tests/habits.py [N] [--voir]` (~45 s) : toute coupe avec tout dessin, chaque pièce, puis N tenues au hasard ; une pièce avalée par une autre se voit au nombre de points qu'il en reste.
 - `python tests/melanges.py [N]` : toutes les pièces deux à deux (3 092 paires), puis N vélos au hasard, toutes les peintures sur tous les cadres ; plusieurs fenêtres à la fois ; rien dans un pneu (même fourche enfoncée ou vélo penché), rien dans les pieds, 90 cm de large au plus ; puis les mains et les pieds
   avec chaque guidon. À lancer dès qu'on touche au vélo, avec `tests/poids.py`.
+- `python tests/page.py rencontres` (~30 s) : dix sorties de sept minutes, une par rencontre, puis 20 000 tirages.
 - `outils/studio.py` : photographier un vélo ou une tenue, de près et de dos à la distance du jeu.
 
 ## Fichiers touchés hors du dossier du cycliste (pour l'assemblage)

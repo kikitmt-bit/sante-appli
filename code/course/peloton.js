@@ -103,7 +103,7 @@ function pelotonRouler(dt) {
   // 4. la relève : ceux qu'on ne reverra plus s'en vont, un autre arrive là où l'on ne voit pas
   for (const b of P.L) { b.arret = arret; b.oubli = b.d > -6 && b.d < PORTEE ? 0 : b.oubli + dt; }
   const menace = b => !b.hors && b.d < 0 && (b.d > -110 || b.vl > moi.v), poursuivi = P.L.some(menace);   // celui que tu as semé reste au tableau jusqu'à ce qu'un autre arrive derrière
-  P.L = P.L.filter(b => { const parti = b.d < -400 || b.d > 900 || b.d < -110 && !menace(b) && poursuivi || b.oubli > (b.fiche.rencontre ? 200 : 100) && (b.d > 0 || poursuivi) || b.d > 480 && b.vl > moi.v || b.hors && Math.abs(b.d) > PORTEE + 20 || b.allure.quitte && b.d > 25 && !b.corps && (PISTE.PENTE[idx(S.s + b.d)] || 0) < -.01; if (parti) { rendreCorps(b); if (!b.hors) { if (b.devant) P.avant++; else P.apres++; } } return !parti; });
+  P.L = P.L.filter(b => { const parti = b.d < -400 || b.d > 900 || b.d < -110 && !menace(b) && poursuivi || b.oubli > (b.fiche.rencontre ? 200 : 100) && (b.d > 0 || poursuivi) || b.d > 480 && b.vl > moi.v || b.hors && (b.d > 700 || b.d < -110) || b.allure.quitte && b.d > 25 && !b.corps && (PISTE.PENTE[idx(S.s + b.d)] || 0) < -.01; if (parti) { rendreCorps(b); if (!b.hors) { if (b.devant) P.avant++; else P.apres++; } } return !parti; });
   const ici = arret ? 0 : placeRencontre(); if (ici && !P.L.some(b => Math.abs(b.d - ici) < 12)) { RENCONTRE.venue = true; recruter(ici, RENCONTRE); }
   const devant = P.L.filter(b => b.d > 0 && !b.hors).length, personne = P.avant > 0 && !P.L.some(b => !b.hors && b.d > 0 && b.d < 480 && b.force < 1), seul = P.prochain < 1e6 && (personne || P.apres > 0 && !P.L.some(menace));   // seul : plus personne que tu puisses rattraper, ou plus personne derrière
   if (seul) P.prochain = Math.min(P.prochain, 4);
@@ -118,6 +118,7 @@ function prendreCorps(b) {   // une rencontre a son corps à elle ; les autres s
 /* après la caméra : poser ceux qu'on voit */
 const _adv = {d: new THREE.Vector3(), c: new THREE.Vector3()};
 function pelotonPoser(dt) {
+  const moteur = pelotonActif() ? PELOTON.L.find(b => b.allure.moteur && Math.abs(b.d) < 120) : null; if (moteur || MOTEUR.n) sonMoteur(moteur);
   if (!pelotonActif()) return; const P = PELOTON, moi = P.moi; feuxAdversaires(null); let pres = 16;
   for (const b of P.L) {
     lueurDevant(S.s + b.d, trajectoire(S.s + b.d) + b.x);

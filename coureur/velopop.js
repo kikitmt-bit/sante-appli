@@ -841,5 +841,5 @@ window.VeloPop = (function () {
     racine.userData.triangles = Math.round(triangles); racine.userData.fiche = f;
     return { scene: racine, animations: [] };
   }
-  return { fabriquer, controler, lienChaine, PIECES, COULEURS, FICHE_DEFAUT };
+  return { fabriquer, controler, lienChaine, PIECES, COULEURS, FICHE_DEFAUT, outils: { tuyau, tubeG, boiteG, bouleG, disqueG, anneauG, courbe, peint, enfouis } };   // outils : atelier/adversaires.js s'en sert pour les engins (gens.js)
 })();

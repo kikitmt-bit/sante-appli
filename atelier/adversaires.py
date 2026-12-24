@@ -47,18 +47,23 @@ GENS = {
     "nino": (dict(profilBD="fin", cheveux="#B87A3A", coiffure="meche", tete="bol", tete_couleur="#3A63C8", lunettes="aucune", haut="maillot", motif="eclair", couleurs=["#3A63C8","#F2C230","#D8342C"], bas="short", bas_couleurs=["#D8342C","#F2C230"], chaussettes="depareillees", chaussettes_couleur="#F2C230", chaussures="baskets", chaussures_couleur="#D8342C", gants="aucun", extras=["cape"], bouche="dents", yeux="grands"),
       dict(cadre="bmx", taille="petites", guidon="bmx", roues="batons3", pneus="crampons", position="droite", couleurs=C("#D8342C","#F2C230","#F2C230",NOIR,NOIR), extras=["moulin"])),
 }
+# autre chose qu'un vélo, très rarement (ENGINS de code/course/gens.js) : l'engin (dessiné dans adversaires.js), ses couleurs, son conducteur
+ENGINS = {
+    "trottinette": (dict(profilBD="fin", peau="#EDBB94", cheveux="#6A4228", coiffure="queue", tete="bol", tete_couleur="#F2F0E8", lunettes="aucune", haut="veste", motif="uni", couleurs=["#F2B83A", "#F5E9CA", "#D84D37"], bas="pantalon", bas_couleurs=["#4A6FA5", "#24354B"], chaussettes="basses", chaussures="baskets", chaussures_couleur="#D84D37", gants="aucun", extras=["sac"]), ["#2FA8A0", "#F5E9CA", NOIR]),
+    "mobilette": (dict(profilBD="sport", peau="#EDBB94", barbe="courte", cheveux="#2A1E18", coiffure="longue", tete="bol", tete_couleur="#F5E9CA", lunettes="autrefois", haut="pull", motif="uni", couleurs=["#E8DCC0", "#F5E9CA", "#C93B2E"], bas="pantalon", bas_couleurs=["#3A4A6A", NOIR], chaussettes="basses", chaussures="souliers", chaussures_couleur="#4A2C1B", gants="longs", gants_couleur="#4A2C1B", extras=["guitare", "echarpe"]), ["#8CC3C9", "#F5E9CA"]),
+}
 
 
 def photographier_gens(noms):
     """gardés dans dist/, chacun tant que lui et le cycliste du jeu ne changent pas"""
     code = b"".join(f.read_bytes() for f in sorted((ICI.parent / "coureur").glob("*.js"))) + (ICI / "adversaires.js").read_bytes(); d = ICI.parent / "dist"
-    cle = {n: d / f"gens-{n}-{hashlib.md5(code + repr((GENS[n], N)).encode()).hexdigest()[:10]}.pkl" for n in noms}; a_faire = [n for n in noms if not cle[n].exists()]
+    cle = {n: d / f"gens-{n}-{hashlib.md5(code + repr((GENS.get(n) or ENGINS[n], N)).encode()).hexdigest()[:10]}.pkl" for n in noms}; a_faire = [n for n in noms if not cle[n].exists()]
     if a_faire:
         sys.path.insert(0, str(ICI.parent / "outils")); import essai
         with essai.ouvrir("leger=1&diag=1") as (p, _):
             p.evaluate((ICI / "adversaires.js").read_text(encoding="utf-8"))
             for n in a_faire:
-                corps, velo = GENS[n]; f = dict(corps=dict(CORPS, **corps), velo=dict(ROUTE, **velo)); r = p.evaluate("async ([f,n,m])=>[await ATELIER_ADV.posture(f,n,true),await ATELIER_ADV.modele(f,[m])]", [f, N, corps.get("motif", "uni")])
+                corps, velo = GENS.get(n) or ENGINS[n]; f = dict(corps=dict(CORPS, **corps), velo=dict(ROUTE, **velo)) if n in GENS else dict(corps=dict(CORPS, **corps), engin=n, teintes=velo); r = p.evaluate("async ([f,n])=>[await ATELIER_ADV.postureEngin(f,n),await ATELIER_ADV.modeleEngin(f)]", [f, N]) if n in ENGINS else p.evaluate("async ([f,n,m])=>[await ATELIER_ADV.posture(f,n,true),await ATELIER_ADV.modele(f,[m])]", [f, N, corps.get("motif", "uni")])
                 assert not p.evaluate("__erreurs.length"), p.evaluate("__erreurs"); [v.unlink() for v in d.glob(f"gens-{n}-*.pkl")]; cle[n].write_bytes(pickle.dumps(r))
     return {n: pickle.loads(cle[n].read_bytes()) for n in noms}
 
@@ -166,13 +171,13 @@ def ecrire(sortie, P, M, posture, T, **plus):
         print(f"  {nom:12}", "  ".join(f"{k} {len(f[5])} triangles, {len(f[0])} sommets" for k, f in F.items()))
     for nom, p in P.items():
         a = lire(p["poses"]).reshape(-1, len(p["os"]) - 4, 12); assert np.abs(a).max() < 3.99
-        postures[nom] = {"poses": serrer(Q, np.round(a * 8192).astype("i2").reshape(len(a), -1), a[0].size), **{k: p[k] for k in ("ou", "roue_av", "roue_ar", "tete", "cou", "rayons")}}
+        postures[nom] = {"poses": serrer(Q, np.round(a * 8192).astype("i2").reshape(len(a), -1), a[0].size), **{k: p[k] for k in ("ou", "roue_av", "roue_ar", "tete", "cou", "rayons", "feu") if k in p}}
     poids = Q.ecrire(sortie, modeles=modeles, postures=postures, os=next(iter(P.values()))["os"], N=N, teintes=T.table, pieces=T.noms); print(f"{sortie.name} : {poids // 1024} Ko (déplié : {len(Q.blob) // 1024} Ko), {len(T.table)} teintes")
 
 
 def gens(noms):
     for n, (p, m) in photographier_gens(noms).items():
-        T = Teintes(({}, {})); ecrire(SORTIE.with_name(f"gens-{n}.gz"), {n: p}, {n: m}, {n: n}, T, pastille=GENS[n][0]["couleurs"][0]); assert len(T.table) <= TEINTES, f"{n} : {len(T.table)} teintes, {TEINTES} au plus"
+        T = Teintes(({}, {})); ecrire(SORTIE.with_name(f"gens-{n}.gz"), {n: p}, {n: m}, {n: n}, T, pastille=(GENS.get(n) or ENGINS[n])[0]["couleurs"][0]); assert len(T.table) <= TEINTES, f"{n} : {len(T.table)} teintes, {TEINTES} au plus"
 
 
 def principal():
@@ -180,4 +185,4 @@ def principal():
 
 
 if __name__ == "__main__":
-    t0 = time.time(); gens(sys.argv[2:] or list(GENS)) if "gens" in sys.argv[1:2] else (principal(), gens(list(GENS))); print(f"{time.time() - t0:.0f} s")
+    t0 = time.time(); gens(sys.argv[2:] or [*GENS, *ENGINS]) if "gens" in sys.argv[1:2] else (principal(), gens([*GENS, *ENGINS])); print(f"{time.time() - t0:.0f} s")

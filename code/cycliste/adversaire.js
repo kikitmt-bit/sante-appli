@@ -75,7 +75,7 @@ class Adversaire {
     const v = formeAdversaire(this.P, this.modele, "voile"); if (v) this.voile.geometry = v; this.sansVoile = !v;
   }
   baigner(ombre) { baigner(ombre, this.u.uBain.value); }   // sous les arbres, il s'assombrit comme moi
-  pointVelo(p) { const V = this.u.uOs.value, i = 22 * 12, {x, y, z} = p, l = k => V[i + k] * x + V[i + k + 1] * y + V[i + k + 2] * z + V[i + k + 3]; return p.set(l(0), l(4), l(8)); }   // un point du vélo, là où il est penché
+  pointVelo(p) { if (this.posture.feu) p.set(...this.posture.feu); const V = this.u.uOs.value, i = 22 * 12, {x, y, z} = p, l = k => V[i + k] * x + V[i + k + 1] * y + V[i + k + 2] * z + V[i + k + 3]; return p.set(l(0), l(4), l(8)); }   // un point du vélo, là où il est penché
   saluer(cote) { this.signe = {t: 0, cote}; }   // un signe de la main ("l" ou "r")
   jeter(sesFormes) {   // il ne reviendra pas ; sesFormes : elles servent encore à d'autres
     this.cacher(); scene.remove(this.g); if (this.tache.m) scene.remove(this.tache.m); for (const o of this.g.children) o.material.dispose(); if (!sesFormes) for (const g of this.P.formes.values()) g && g.dispose(); }
