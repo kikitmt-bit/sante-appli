@@ -43,7 +43,7 @@ Une famille = un fichier, une pièce = une ligne ou un petit bloc dans ce fichie
 
 ## Les votes de Kiki (24/12, page « Les nouvelles pièces »)
 Quinze pièces retirées : triporteur, deux roues avant, volant, siège de tracteur, peau de mouton, panier fleuri, panier à pain, grand sac de selle, maillot de laine, marinière, collant, bottes, casque bol, sac de coursier, moufles. Gardées sur un appareil,
-elles redeviennent celles de base. **Le poids aujourd'hui : 32 952 triangles pour la tenue de base, 43 313 pour la plus lourde possible** (47 000 au plus) : il y a de nouveau de la place.
+elles redeviennent celles de base. **Le poids aujourd'hui : 33 436 triangles pour la tenue de base, 43 811 pour la plus lourde possible** (47 000 au plus) : il y a de nouveau de la place.
 
 ## Les têtes (refaites le 24/12)
 Kiki : « la tête, c'est vraiment pas notre point fort » ; il a lui-même demandé qu'on y touche.
@@ -56,6 +56,20 @@ Kiki : « le talon fait une espèce de grosse bosse exagérée ». Il dépassait
 - **Une chaussure montante** (baskets) : sa tige est portée par la jambe, jamais par le pied, et un rond (`cheville`) fait le joint. Portée par le pied, la tige partait en arrière à chaque tour de pédale.
 - **`bande(t, l, couleur)`** : une sangle ou une bride qui épouse le pied ; **`lacet(t, l, couleur)`** : un lacet posé dans la pente ; `t` va du talon (0) à la pointe (1).
 - Les adversaires et les habitués sont refaits avec ces pieds. `DESSIN` passe à 4.
+
+## Un visage à soi (24/12)
+Kiki : « le nez que tu as mis est bien, donc rester dans le même style, un style un peu sobre », et carte blanche pour les détails.
+- **21 pièces nouvelles** (`visages.js`) : cinq nez de plus (`NEZ` : l'arête, la bosse, le bout, les ailes), trois oreilles (`OREILLES` : taille, écart), sept barbes et moustaches (`BARBES`, `LAMES`), six petits détails (`MARQUES` : un seul par endroit, `lieu`). Champs nouveaux de la fiche : `nez`, `oreilles`, `marques` ; une tenue gardée sans eux prend les valeurs de base.
+- **Ce qui est peint sur la peau suit ses facettes** (`peauFacettes`, `plat`), sinon on le voit flotter de profil. Une marque s'appelle « marque » : ni trait ni couture autour (`PLAT`).
+- **La tête en plus fin** (`finesse` de `gabarit.js`, 2 : deux fois plus de cases dans chaque sens) : au vestiaire et pour les vignettes, jamais en jeu. Un choix se voit d'abord avec la tête du jeu, tout de suite ; `affinerTete` (`vestiaire.js`) la refait une demi-seconde après le dernier geste, dans les rayons Tête et Visage seulement.
+- **La couture d'un dessin à plat vu de derrière ne se dessine plus** (`matiereCouture`) : c'était le trait perdu au-dessus de l'épaule. Les deux bouts d'un trait décident ensemble, sinon il s'étire à travers l'image.
+- Les habitués ont leur visage à eux (`GENS` d'`adversaires.py`). `Teintes.une` sait maintenant qu'une peau rosie n'est pas des cheveux. `DESSIN` passe à 5.
+
+## Ce qui est nouveau est mis en avant (24/12, `code/cycliste/nouveautes.js`)
+- Une pièce est nouvelle tant qu'on n'a pas quitté sa famille après l'avoir ouverte. On le voit au menu (« 21 nouveautés »), sur le rayon (un compte), sur l'onglet (un point), sur la pièce (« Nouveau »), et l'entrée du vestiaire en montre six ; en toucher une ouvre son rayon et la met. Rien ne clignote.
+- Gardé : `bulle_vus_v1` (clé nouvelle), les pièces déjà vues. La première fois, tout passe pour déjà vu sauf `ARRIVAGE`. **Une pièce ajoutée plus tard s'annonce toute seule**, sans rien écrire.
+- **Une pièce gagnée aussi** : tant que `GAINS` la ferme, elle n'est notée nulle part ; le jour où elle s'ouvre, elle est nouvelle.
+- **Gagner des pièces en roulant : rien n'est codé.** Trois croquis et trois règles (au temps, aux défis, les deux) sont montrés à Kiki, qui choisit. `GAINS` reste vide.
 
 ## Les mains et les gestes (refaits le 24/12)
 - **La main** (`figurine.js`) : une paume, quatre doigts et un pouce, d'une seule peau. **La prise** (`coureur.js`, `saisir`) : chaque doigt se replie jusqu'à toucher la barre ; calculée une fois par prise et par posture, puis gardée dans le repère du guidon. En route, rien n'est refait et la main ne glisse jamais.
@@ -122,15 +136,16 @@ Kiki veut envoyer l'image de fin à ses amis, mais le vélo n'a ni WhatsApp ni M
 
 ## Les essais
 - `python tests/habits.py [N] [--voir]` (~45 s) : toute coupe avec tout dessin, chaque pièce, puis N tenues au hasard ; une pièce avalée par une autre se voit au nombre de points qu'il en reste.
-- `python tests/vestiaire.py` (~2 min ; `--temps` : la vitesse seule, ~20 s) : images, choix posés puis annulés, hasard, tenues gardées, fantôme, boutons sur quatre tailles d'écran, formes gardées contre formes refaites, chaque couleur se voit, vitesse.
+- `python tests/vestiaire.py` (~1 min 30 ici, quatre fenêtres à la fois ; `python tests/vestiaire.py temps` : une seule partie, leurs noms sont en tête du fichier) : images, choix posés puis annulés, hasard, tenues gardées, fantôme, boutons sur quatre tailles d'écran, formes gardées contre formes refaites, chaque couleur se voit, nouveautés, vitesse.
 - `python tests/melanges.py [N]` : toutes les pièces deux à deux (2 503 paires), puis N vélos au hasard, toutes les peintures sur tous les cadres ; plusieurs fenêtres à la fois ; rien dans un pneu (même fourche enfoncée ou vélo penché), rien dans les pieds, 90 cm de large au plus ; puis les mains et les pieds
   avec chaque guidon. À lancer dès qu'on touche au vélo, avec `tests/poids.py`.
+- `python tests/page.py bluetooth` demande plus de 8 km/h au bout de huit secondes ; dans la session en ligne (sans carte graphique), on obtient de 7,9 à 8,5, avant comme après ces changements : il rate parfois sans raison. Rien changé, à regarder sur le PC.
 - `python tests/page.py rencontres` (~30 s) : dix sorties de sept minutes, une par rencontre, puis 20 000 tirages.
 - `python tests/page.py partage` (~30 s) : l'image, l'envoi, la panne, le code ; `node tests/partage.mjs` : le code à scanner, la première personne, la boîte du serveur.
 - `outils/studio.py` : photographier un vélo ou une tenue, de près et de dos à la distance du jeu.
 
 ## Fichiers touchés hors du dossier du cycliste (pour l'assemblage)
-- `code/ecrans/menu.js` et `code/course/ami.js` : un mot chacun, `lireReglage(CLE_TENUE_BULLE, null)` devient `lireTenue()`. Dans `menu.js`, `DESSIN` passe à 4 : la photo du menu se refait.
+- `code/ecrans/menu.js` et `code/course/ami.js` : un mot chacun, `lireReglage(CLE_TENUE_BULLE, null)` devient `lireTenue()`. Dans `menu.js`, `DESSIN` passe à 5 : la photo du menu se refait ; deux petits ajouts pour l'étiquette des nouveautés (`mbNeuf`, `majNouveautes`).
 - L'arrivée : `film.js` retiré ; un ou deux mots dans `jeu.js`, `ami.js`, `mesure.js`, `vitesse.js`, `peloton.js`, `cable.js`, `ecran.js`, `velo.js`, `figurine.js` (la condition du film) ; la fin de `seance.js` et la partie « film » de `page.css` refaites.
 - Le partage : une ligne dans `seance.js` (le bouton), une dans `serveur/salle.js` ; **et trois fichiers et deux réglages à poser dans `main`** (`serveur/LISEZMOI.md`).
 - `code/ordre.json` : les nouveaux fichiers. `outils/essai.py` : deux réglages pour jouer les essais en ligne, sans effet sur le PC.
@@ -138,7 +153,7 @@ Kiki veut envoyer l'image de fin à ses amis, mais le vélo n'a ni WhatsApp ni M
 ## Pas vérifié : à faire sur l'écran du vélo
 - **La vitesse** : la tenue la plus lourde, moi et deux adversaires, puis une rencontre (`?rencontre=nino`, sa cape ; `?rencontre=mobilette&ambiance=nuit`).
 - **L'arrivée** : combien de temps prennent les trois photos après « Fin » (0,5 à 2 s ici, sans carte graphique), et si l'écran tient d'un seul coup en 1920 × 1080.
-- **Le vestiaire au doigt** : ouverture, vitesse d'un choix, tourner autour, défiler dans les images.
+- **Le vestiaire au doigt** : ouverture, vitesse d'un choix, la petite pause quand la tête s'affine (0,4 s sur un ordinateur ralenti quatre fois), tourner autour, défiler dans les images.
 - Les peintures brillante, caméléon et rouillée sur sa carte graphique (elle distingue `mediump` et `highp`) : le reflet ne doit pas pétiller.
 - L'écharpe, le bandeau, la cape et le drap en mouvement : regardés en images fixes seulement.
 - **Le son de la mobilette** : personne ne l'a écouté.
