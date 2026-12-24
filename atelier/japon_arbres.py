@@ -13,6 +13,14 @@ def cache(P, B, moi):
     v = P[:, None] - B[None, :, :3]; b = (v * SOLEIL).sum(2); d2 = (v ** 2).sum(2) - b ** 2; r = B[None, :, 3]; l = np.sqrt(np.maximum(0, r ** 2 * .92 - d2)); dans = np.clip(np.minimum(2 * l, l - b), 0, None); return np.exp(-1.15 * (dans / r.mean()).sum(1))
 
 
+def cimes(P, t):
+    """jamais un bouquet détaché en l'air : chacun touche ceux d'en dessous"""
+    haut = -1.
+    for i in np.argsort(P[:, 2]):
+        if haut > 0: P[i, 2] = min(P[i, 2], haut + .52 * t[i])
+        haut = max(haut, P[i, 2] + .52 * t[i])
+
+
 @lru_cache(None)
 def modele(sorte, graine, n):
     """n bouquets -> P (n, 3), taille (n), lumière (n) de 0 à 1, profondeur (n) de 0 (au cœur, en bas) à 1 ; l'arbre fait 1 m de haut"""
@@ -25,7 +33,7 @@ def modele(sorte, graine, n):
         P[:, 2] = np.maximum(P[:, 2], .02 if sorte == "buisson" else .2); return P, t, np.clip(lum * 1.35, 0, 1), np.clip(.55 * prof + .45 * liss(zc - rz, zc + rz * .5, P[:, 2]), 0, 1)
     if sorte == "cedre":   # un grand fuseau aux masses étagées
         t = h.random(n) ** .80; z = .11 + .89 * t; e = np.clip((1 - t), 0, 1) ** .88; a = h.uniform(0, 6.283, n); lobe = np.sin(a * 2 + t * 11 + graine * 1.9) * .6 + np.sin(a * 3 - t * 23 + graine) * .4; masse = .90 + .20 * lobe * (t < .88); r_ = .168 * np.clip(e, .045, None) * masse * h.uniform(.55, 1.06, n)
-        P = np.c_[r_ * np.cos(a), r_ * np.sin(a), z - r_ * .22]; nn = np.c_[np.cos(a), np.sin(a), np.full(n, .5)]; nn /= np.linalg.norm(nn, axis=1, keepdims=True); lum = np.clip((nn @ s) * .92 + .34 + .22 * lobe, 0, 1) * (.50 + .50 * r_ / np.maximum(.168 * np.clip(e, .045, None) * masse, 1e-3)); ta = (.140 / np.sqrt(n / 40.) + .010) * (.30 + .95 * e) * h.uniform(.85, 1.2, n); return P, ta, np.clip(lum * 1.2, 0, 1), np.clip(.35 + .5 * r_ / .168 + .3 * t, 0, 1)
+        P = np.c_[r_ * np.cos(a), r_ * np.sin(a), z - r_ * .22]; nn = np.c_[np.cos(a), np.sin(a), np.full(n, .5)]; nn /= np.linalg.norm(nn, axis=1, keepdims=True); lum = np.clip((nn @ s) * .92 + .34 + .22 * lobe, 0, 1) * (.50 + .50 * r_ / np.maximum(.168 * np.clip(e, .045, None) * masse, 1e-3)); ta = (.140 / np.sqrt(n / 40.) + .010) * (.30 + .95 * e) * h.uniform(.85, 1.2, n); cimes(P, ta); return P, ta, np.clip(lum * 1.2, 0, 1), np.clip(.35 + .5 * r_ / .168 + .3 * t, 0, 1)
     if sorte == "pin":   # un pin tordu : des nuages d'aiguilles plats
         k = 7; B = np.array([(np.cos(i * 2.4 + graine) * (.10 + .24 * (1 - i / k)), np.sin(i * 2.4 + graine) * (.10 + .24 * (1 - i / k)), .46 + .5 * i / (k - 1), .15 * (1.25 - .6 * i / k)) for i in range(k)]); i = h.integers(0, k, n); q = boule(h, n); q[:, 2] = np.abs(q[:, 2]) * .36; P = B[i, :3] + q * B[i, 3:4] * h.uniform(.3, 1.1, n)[:, None]; lum = np.clip(q @ s * .5 + .62, 0, 1) * (.45 + .55 * cache(P + s * .03, B * [1, 1, 1, .7], i)); return P, np.full(n, .62 / np.sqrt(n / 3.)) * h.uniform(.85, 1.2, n), np.clip(lum * 1.3, 0, 1), np.clip(.5 + q[:, 2], 0, 1)
     if sorte == "bambou":   # le plumet d'une tige : le haut penche

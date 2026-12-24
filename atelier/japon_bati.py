@@ -132,7 +132,8 @@ def murs(b, seulement=lambda u: True):
 def caniveau(b, u0, u1, c, o, u_max=9e9):
     """le caniveau de béton au pied du mur : deux lèvres claires, la rigole à l'ombre, une grille de fonte tous les 9 m"""
     u = ruban(u0, u1, 2.5); z = J.alt(u); prof = [(-.62, -.06), (-.60, .015), (-.46, .02), (-.44, -.12), (-.18, -.12), (-.16, .02), (.03, .025)]; t = np.array([.86, 1.10, 1.08, .44, .46, 1.02, 1.06])[:, None, None] * v3(1.08, 1.06, 1.0)
-    b.grille(np.stack([au_bord(u, c * (o + x), z + y) for x, y in prof]), "beton", u, np.array([.05, .12, .30, .45, .75, .9, 1.1]), np.broadcast_to(t, (7, len(u), 3)), False, dedans=c > 0)
+    T_ = J.TA[np.clip(u, 0, J.N - 1).astype(int)]; s = c * (-T_[:, 1] * J.SOLEIL[0] + T_[:, 0] * J.SOLEIL[1]); k = np.where(s > .02, liss(0, .35, J.mur(u, c)[1] - .32 * J.SOLEIL[2] / np.maximum(s, .02)), 0)[None, :, None]   # du côté du soleil, le mur fait de l'ombre au caniveau
+    b.grille(np.stack([au_bord(u, c * (o + x), z + y) for x, y in prof]), "beton", u, np.array([.05, .12, .30, .45, .75, .9, 1.1]), np.broadcast_to(t, (7, len(u), 3)) * (1 - k * (1 - OMBRE)), False, dedans=c < 0)
     for q in np.arange(u0 + 4, u1 - 1, 9.): x, y = J.pos(q, c * (o - .31)); b.rep(float(x), float(y), float(J.alt(q)) + .005, float(np.arctan2(*J.TA[int(q)][::-1]))); b.quad((-.45, -.15, 0), (.45, -.15, 0), (.45, .15, 0), (-.45, .15, 0), "blanc", t=teinte(92, 92, 94)); [b.quad((a - .022, -.13, .004), (a + .022, -.13, .004), (a + .022, .13, .004), (a - .022, .13, .004), "blanc", t=teinte(44, 46, 50)) for a in np.arange(-.38, .39, .095)]
     b.rep()
 

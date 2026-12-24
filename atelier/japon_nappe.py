@@ -10,7 +10,7 @@ jeu = lambda x, y, z: np.stack([x, z - J.ALT0, -y], -1)
 def rangs(a, b):
     """les mètres de la nappe le long de la route ; à la bouche d'un tunnel, la marche du talus se fait juste derrière le mur, jamais devant"""
     import japon_bati as B
-    t = np.array([q for v in J.TUNNELS for q in (v[0], v[0] + .05, v[1] - .05, v[1])]); return np.unique(np.r_[B.ruban(a, b, 2.), t[(t > a) & (t < b)]])
+    t = np.array([q for v in J.TUNNELS for q in (v[0], v[0] + .05, v[1] - .05, v[1])] + [J.QUAIS[1][1] - .02, J.QUAIS[1][1]]); return np.unique(np.r_[B.ruban(a, b, 2.), t[(t > a) & (t < b)]])
 
 
 def ruban(im):
@@ -46,8 +46,9 @@ def pays(im, u0, u1):
         R = min(b + 420, 8200); q = semis(pas, R, .22); d = A.query(q)[0]; q, d = q[(d >= a) & (d < b)], d[(d >= a) & (d < b)]; dr, u, o = J.place(*q.T); hors = (dr > 12 + pas * .35) | (u < im.a - 1) | (u > im.b + 1); r.append(q[hors])
     for pas, a, b, e, s in ((4., 45, 150, 4., .9), (8., 130, 340, 8., 2.4)):   # et serrés là où le sol se plie : au pied et en haut des pentes raides
         R = b + 420; q = semis(pas, R, .2); d = A.query(q)[0]; q = q[(d >= a) & (d < b)]; z0 = 2 * J.sol(*q.T); pli = np.maximum(np.abs(J.sol(q[:, 0] + e, q[:, 1]) + J.sol(q[:, 0] - e, q[:, 1]) - z0), np.abs(J.sol(q[:, 0], q[:, 1] + e) + J.sol(q[:, 0], q[:, 1] - e) - z0)); q = q[pli > s]; dr, u, o = J.place(*q.T); r.append(q[(dr > 12 + pas * .35) | (u < im.a - 1) | (u > im.b + 1)])
-    u = B.ruban(im.a, im.b, 2.); bords = np.concatenate([J.pos(u, np.full(len(u), 12.)), J.pos(u, np.full(len(u), -12.)), J.pos(u, np.full(len(u), 10.)), J.pos(u, np.full(len(u), -10.))]); e = [J.pos(np.full(9, q), np.linspace(-12, 12, 9)) for q in (im.a, im.b)]; Q = np.concatenate([*r, bords, *e]); T = Delaunay(Q).simplices; m = Q[T].mean(1); d, u_, o = J.place(*m.T); T = T[(d > 11.6) | (u_ < im.a - .2) | (u_ > im.b + .2)]
-    ab = Q[T[:, 1]] - Q[T[:, 0]]; ac = Q[T[:, 2]] - Q[T[:, 0]]; T = np.where((ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0] < 0)[:, None], T[:, ::-1], T); z = J.sol(*Q.T); d, u_, o = J.place(*Q.T); k = (d < 12.2) & (u_ > im.a - .5) & (u_ < im.b + .5); z[k] = J.bande(u_[k], np.clip(o[k], -12, 12)); z = RZ.creuser(u_, o, z); Q = np.c_[Q, z]
+    u = B.ruban(im.a, im.b, 2.); bords = np.concatenate([J.pos(u, np.full(len(u), 12.)), J.pos(u, np.full(len(u), -12.)), J.pos(u, np.full(len(u), 10.)), J.pos(u, np.full(len(u), -10.))]); e = [J.pos(np.full(9, q), np.linspace(-12, 12, 9)) for q in (im.a, im.b)]; fq = J.QUAIS[1][1]; coupe = im.a < fq < im.b; e += [J.pos(np.full(9, fq + q), np.linspace(10, 16, 9)) for q in (-.4, .3)] * coupe; Q = np.concatenate([*r, bords, *e]); T = Delaunay(Q).simplices; m = Q[T].mean(1); d, u_, o = J.place(*m.T); T = T[(d > 11.6) | (u_ < im.a - .2) | (u_ > im.b + .2)]
+    ab = Q[T[:, 1]] - Q[T[:, 0]]; ac = Q[T[:, 2]] - Q[T[:, 0]]; T = np.where((ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0] < 0)[:, None], T[:, ::-1], T); z = J.sol(*Q.T); d, u_, o = J.place(*Q.T); k = (d < 12.2) & (u_ > im.a - .5) & (u_ < im.b + .5); z[k] = J.bande(u_[k], np.clip(o[k], -12, 12)); z = np.where(coupe & (u_ > fq - 12) & (u_ < fq - .1) & (o > 9.) & (o < 16.5), np.minimum(z, J.BAS - 1.2), z); z = RZ.creuser(u_, o, z);   # au bout du quai, la rive s'arrête au mur
+    Q = np.c_[Q, z]
     if u0 < RZ.U1 + 420 and u1 > RZ.U0 - 420: V, t, *_ = RZ.nappe(); T = np.concatenate([T, t + len(Q)]); Q = np.concatenate([Q, V])   # les rizières au bord de la route
     return Q, T, A.query(Q[:, :2])[0]
 
