@@ -36,7 +36,7 @@ def bluetooth():
         p.wait_for_function("BT.appareil && BT.pilote === 'pente'", timeout=15000)
         p.evaluate("commencer('vraie')")
         p.wait_for_function("CHANTIER.pret && AMBIANCE.vue === AMBIANCE.cle", timeout=40000)   # un ordinateur chargé met plus longtemps à préparer le monde : les 9 s comptent à partir d'ici
-        p.wait_for_timeout(9000)
+        p.wait_for_function("S.t >= 8", timeout=30000)   # huit secondes de sortie, pas de montre : sur une machine chargée, le jeu en vit moins
         a = p.evaluate(ETAT)
         for k in range(3):
             p.keyboard.press("ArrowUp"); p.wait_for_timeout(150)
@@ -44,7 +44,7 @@ def bluetooth():
         c = p.evaluate(ETAT); image(p, "bluetooth")
         ordres = p.evaluate("__faux.commandes.filter(x => x.op === 0x11).length")
         p.evaluate("S.s = 420; __faux.stop()"); p.wait_for_timeout(6000); d = p.evaluate(ETAT)   # dans la montée : au départ, ça descend, et sans pédaler on y prend de la vitesse
-        dire("bluetooth", apres9s=a, rapports=[a["braquet"], b["braquet"], c["braquet"]], ordres=ordres, arret=d)
+        dire("bluetooth", apres8s=a, rapports=[a["braquet"], b["braquet"], c["braquet"]], ordres=ordres, arret=d)
         assert a["lance"] and a["v"] > 8 and a["watts"] > 80 and b["braquet"] == a["braquet"] + 3 and c["braquet"] == b["braquet"] - 1
         assert ordres >= 4 and d["cadence"] == 0 and d["v"] < c["v"] and not d["erreurs"]
         p.evaluate("__faux.couper()"); p.wait_for_timeout(1500); assert not p.evaluate("__erreurs.length")
@@ -252,7 +252,42 @@ def rencontres():
         dire("rencontres", **t); assert vus >= len(noms) - 2 and all(.25 < v["gens"] < .4 for v in t.values()), t; assert not p.evaluate("__erreurs.length"), p.evaluate("__erreurs")
 
 
-PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome, ambiances, nuit, visibilite, adversaires, rencontres)}
+# une sortie entière en une seconde, sans image : la vraie physique, le vrai peloton, les vrais tours ; o : {min, w (watts), qui (une rencontre), apres (à quel mètre), force (la fin plus dure)}
+FAUSSE_SORTIE = """window.__sortie = async o => { const attendre = async f => { while (!f()) await new Promise(r => setTimeout(r, 30)); }; await attendre(() => ADV.pret); rencontreVoulue = o.qui || "0"; ecrireReglage("riviere_watts_moy", 170); commencer("vraie");
+  if (o.qui) await attendre(() => RENCONTRE.pret && RENCONTRE.nom === o.qui); RENCONTRE.apres = o.apres || 300; Object.assign(S, {lance: true, capteurVu: true, debutMur: Date.now() - o.min * 6e4}); let v = 0;
+  for (let k = 0; k < o.min * 600; k++) { const p = PISTE.PENTE[idx(S.s)], w = p < -.04 ? 0 : o.w * (1 + .12 * Math.sin(k / 370) + .08 * Math.sin(k / 110)) * (o.force && k > o.min * 300 ? o.force : 1), m = Math.floor(k / 600); S.t = k / 10; v = Math.min(15, physiqueVelo(v, w, p, .1));
+    S.v = S.v1 = S.v2 = S.vd = S.vL = v; S.s += v * .1; S.dist += v * .1; while (S.wat.length <= m) S.wat.push(0); S.wat[m] += w * .1; if (S.s >= LONG) { S.s -= LONG; passerLaLigne(); } M.d = trajectoire(S.s); if (k % 5 === 0) { cadrer(.5, S); camera.updateMatrixWorld(); }
+    pelotonRouler(.1); arriveeNoter(); if (S.tour > 0 && S.t - S.tourT0 - FANTOME.derniere >= .5) { FANTOME.derniere = S.t - S.tourT0; FANTOME.trace.push(FANTOME.derniere, S.s); } }
+  S.t0 = performance.now() - S.t * 1000; S.pauseTot = 0; }"""
+
+
+def arrivee():
+    """la fin d'une sortie en trois cases : des moments vrais, dans l'ordre, jamais deux fois le même ; de vraies photos ; la course reprend où elle en était ; rien n'est gardé que la séance"""
+    with ouvrir("leger=1&adversaires=1&hasard=3", taille=(960, 540), reponses={"/api/moi": {"api": True, "inscrit": True}, "/api/seance": {"ok": True, "ids": []}}) as (p, s):
+        p.evaluate("()=>{" + FAUSSE_SORTIE + "}"); p.evaluate("()=>{window.__boucle=boucle;boucle=()=>{}}")
+        r = p.evaluate("""async () => { const R = []; let i = 0; for (const min of [1, 2, 3, 5, 5.5, 6, 8, 12, 17]) for (const qui of [null, ["nino", "gilbert", "marcel", "mobilette", "titi"][i % 5]]) { i++; await __sortie({min, qui, w: 190 + i * 37 % 80, force: i % 4 === 3 ? 1.3 : 1, apres: 150 + i * 97 % 700});
+          S.pause = true; const b = bilanDe(); R.push({min, titre: arriveeTitre(b), L: arriveeMoments().map(m => ({t: m.t, s: m.s, sorte: m.sorte, plan: m.plan, score: m.score, qui: m.b ? m.b.nom : "", dit: m.dit, detail: m.detail, faits: m.b ? ARRIVEE.L.filter(x => x.b === m.b).length : 0, dernier: m.b ? m.b.devant : null}))}); } return R; }""")
+        for o in r:
+            L = o["L"]; assert 1 <= len(L) <= 3 and o["titre"], o; assert all(c["score"] > 25 for c in L) or len(L) == 1, o; assert [c["t"] for c in L] == sorted(c["t"] for c in L), o
+            assert len({c["dit"] for c in L}) == len(L) and len({c["qui"] for c in L if c["qui"]}) == sum(1 for c in L if c["qui"]), o
+            assert not re.search(r"undefined|NaN|null|Infinity|-\d", o["titre"] + " ".join(c["dit"] + " " + c["detail"] for c in L)), o; assert all(c["dernier"] == (c["plan"] == "passe") and c["faits"] for c in L if c["qui"]), o
+            assert any("ancien record" in c["detail"] for c in L) == (o["titre"] == "Nouveau record !") and any("premier temps" in c["detail"] for c in L) == (o["titre"] == "Premier record !"), o   # la phrase et la case disent la même chose
+        dire("arrivee", sorties=len(r), cases=sum(len(o["L"]) for o in r), trois=sum(len(o["L"]) == 3 for o in r), sortes=sorted({c["sorte"] for o in r for c in o["L"]}), exemple=[r[9]["titre"]] + [c["dit"] + " : " + c["detail"] for c in r[9]["L"]])
+        p.evaluate("async()=>{await __sortie({min:8,w:245,qui:'nino',apres:300,force:1.2});boucle=__boucle;requestAnimationFrame(boucle)}"); p.wait_for_timeout(300)
+        cles = p.evaluate("Object.keys(localStorage).sort()"); etat = "[S.s,S.dist,S.t,M.d,camera.fov,camera.aspect,PELOTON.L.length,IMAGE.taille.value.x,...renderer.getViewport(new THREE.Vector4()).toArray()].map(x=>Math.round(x*1000)/1000)"
+        p.evaluate("()=>{const f=photographier;window.__av=[];photographier=(...x)=>{const a=JSON.stringify(%s);f(...x);__av.push(a===JSON.stringify(%s)&&!ARRIVEE.photo)};document.querySelector('#bFin').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))}" % (etat, etat))
+        assert p.evaluate("S.pause && document.querySelectorAll('#fGarder,#fReprendre,#fJeter').length") == 3   # les boutons sont là avant les photos
+        p.wait_for_function("document.querySelectorAll('.arrivee canvas.la').length === 3", timeout=40000); image(p, "arrivee"); dist = p.evaluate("S.dist")
+        c = p.evaluate("""() => [...document.querySelectorAll('.arrivee canvas')].map(t => { const c = document.createElement('canvas'); c.width = c.height = 24; const x = c.getContext('2d'); x.drawImage(t, 0, 0, 24, 24); const d = x.getImageData(0, 0, 24, 24).data, n = new Set(); for (let i = 0; i < d.length; i += 4) n.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return n.size; })""")
+        dire("arrivee", couleurs=c, comme_avant=p.evaluate("__av"), titre=p.evaluate("document.querySelector('.arrivee h1').textContent"), cases=p.evaluate("[...document.querySelectorAll('.a-cases figcaption')].map(e=>e.innerText.replace('\\n',' : '))"))
+        assert min(c) > 25 and all(p.evaluate("__av")); p.click("#fReprendre"); p.wait_for_timeout(700); v = p.evaluate(VUE); assert not v["faux"] and p.evaluate("!S.pause && document.querySelector('#panneau').hidden") and 0 <= p.evaluate("S.dist") - dist < 40, v
+        p.evaluate("document.querySelector('#bFin').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))"); p.click("#fGarder"); p.wait_for_selector("#gMenu"); p.wait_for_function("/envoyée/.test(document.querySelector('#aNote').textContent)")   # sans attendre les photos
+        envoi = [x for x in s.recu if x[0] == "POST" and x[1] == "/api/seance"]; assert len(envoi) == 1 and not re.search("image|canvas|moment", envoi[0][2]), envoi
+        neuves = set(p.evaluate("Object.keys(localStorage)")) - set(cles); dire("arrivee", cles_nouvelles=sorted(neuves)); assert neuves <= {"pkm_rameur", "riviere_encours", "riviere_rapport_velo"}, neuves
+        p.click("#gMenu"); p.wait_for_function("MENU.ouvert"); assert not p.evaluate("__erreurs.length"), p.evaluate("__erreurs")
+
+
+PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee)}
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if a in PARTIES]
     if len(noms) == 1:

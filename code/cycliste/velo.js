@@ -9,7 +9,7 @@ const trajectoire = s => entre(PISTE.LIGNE, s);   // où il roule : il tient sa 
 function animerVelo(dt, S) {
   pelotonRouler(dt); const dx = PELOTON.moi.x;   // dx : je m'écarte pour doubler, ou je me serre (peloton.js)
   M.d += (trajectoire(S.s) + dx - M.d) * clamp(dt * 4, 0, 1); M.y = at(S.s).y;
-  const v = Math.max(0, S.vd || 0), virage = PISTE.COURB[idx(S.s + 3)], pente = PISTE.PENTE[idx(S.s)], pr = pedalageReel();   // pr : ce que dit le vrai vélo (null sans lui)
+  const v = Math.max(0, S.vd || 0), virage = PISTE.COURB[idx(S.s + 3)], pente = PISTE.PENTE[idx(S.s)], pr = ARRIVEE.photo ? null : pedalageReel();   // pr : ce que dit le vrai vélo (null sans lui)
   const roule = v > .25 || !!(pr && pr.engage), libre = pr ? roule && !pr.engage : pente < -.035 && v > 5;   // libre : la roue libre
   VELO.danse = roule && pente > (VELO.danse ? .085 : .10);
   if (pr && dt > 0) noterAnimationCable(roule && !libre);

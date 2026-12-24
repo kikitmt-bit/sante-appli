@@ -72,7 +72,7 @@ function rejoindreAmi() { prendreRoute(); AMI.rejoindre = performance.now() + 40
 
 /* ---- sur la route, à chaque image (appelé après la pose de mon coureur) ---- */
 function amiSurRoute(dt) {
-  if (!AMI.route || !S.mode || FILM.actif || MENU.ouvert) return cacherSecond(AMI);
+  if (!AMI.route || !S.mode || ARRIVEE.photo || MENU.ouvert) return cacherSecond(AMI);
   const now = performance.now(), P = COUREUR.pose, E = COUREUR.e;
   if (P && E) {   // ce que je fais
     if (E.geste && E.geste !== AMI.gesteVu) AMI.geste = {n: AMI.geste.n + 1, nom: E.geste.nom}; AMI.gesteVu = E.geste;

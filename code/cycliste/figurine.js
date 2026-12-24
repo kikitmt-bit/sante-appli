@@ -130,7 +130,7 @@ function poserCoureur(dt, S, e) {
 const _cl = (x, a, b) => Math.max(a, Math.min(b, x));
 function coureurSuitTes(dt, S, e, v, pente) {
   const C = COUREUR, r = {danse: !!VELO.danse, effort: undefined, sprint: false, braquet: undefined, n: 0, fete: null, salut: null, regard: null};
-  const vrai = JAMBES.actif;
+  const vrai = JAMBES.actif && !ARRIVEE.photo;
   const acc = dt > 0 ? (v - (C.vPrec == null ? v : C.vPrec)) / dt : 0; C.vPrec = v; C.accL = (C.accL || 0) + (_cl(acc, -6, 6) - (C.accL || 0)) * _cl(dt * 2, 0, 1);
   r.n = BOITE.n;
     if (vrai && !BT.reel) r.braquet = BT.braquet;

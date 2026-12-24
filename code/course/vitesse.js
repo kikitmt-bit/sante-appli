@@ -67,13 +67,13 @@ function sonVelo(dt, v, pente, libre, pedale) {   // construit au premier besoin
 function noteSommet(txt) { clearTimeout(VIT.noteT); VIT.note = txt; VIT.noteT = setTimeout(() => { VIT.note = ""; }, 4000); }
 function sommetMaj() {
   if (S.tour !== VIT.tour) { VIT.tour = S.tour; VIT.vus.clear(); }
-  if (!S.mode || FILM.actif) return;
+  if (!S.mode) return;
   const d = (SOMMET - idx(S.s) + LONG) % LONG; if (d > COL_LONG) return;
   if (d <= 500 && d > 440 && !VIT.vus.has(500)) { VIT.vus.add(500); noteSommet("SOMMET À 500 m"); }
   if (d <= 2 && !VIT.vus.has(0)) { VIT.vus.add(0); noteSommet("LE PETIT COL · " + Math.round(ALTITUDE + Math.max(...PISTE.Y) - Math.min(...PISTE.Y)) + " m"); }
 }
 function vitesseMaj(dt) {   // à chaque image (jeu.js), avant le cadrage
-  const course = !!(S.mode && !S.pause && !FILM.actif && !MENU.ouvert);
+  const course = !!(S.mode && !S.pause && !MENU.ouvert);
   VIT.v = course ? S.vL : 0;
   traitsMaj(dt, lisse(11.1, 18, VIT.v));   // 40 → 65 km/h
   const pedale = JAMBES.actif ? JAMBES.engage : cadence() > 12;

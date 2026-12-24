@@ -30,7 +30,7 @@ const REPOS = {t: performance.now(), on: false, pause: false, ms: (PARAMS.has("v
 function pedaleEnCe() { return CABLE.nTrames > 0 && performance.now() - CABLE.tTour < 3000 || BT.cadence > 0 || S.v > .3 || S.auto; }
 function sortirVeille() { REPOS.t = performance.now(); if (!REPOS.on) return; REPOS.on = false; const e = $("veille"); if (e) e.hidden = true; if (REPOS.pause && S.pause) reprendre(); REPOS.pause = false; eveiller(); }
 function veilleMaj(now) {
-  if (!REPOS.ms || FILM.actif || pedaleEnCe()) { sortirVeille(); return false; }
+  if (!REPOS.ms || pedaleEnCe()) { sortirVeille(); return false; }
   if (!REPOS.on && now - REPOS.t > REPOS.ms) {
     REPOS.on = true; if (S.mode && S.lance && !S.pause) { mettrePause(); REPOS.pause = true; } try { if (VEILLE.verrou) VEILLE.verrou.release(); } catch (e) {}
     let e = $("veille"); if (!e) { e = document.createElement("div"); e.id = "veille"; e.innerHTML = "<b>En veille</b><span>Pédale ou touche l'écran pour reprendre</span>"; document.body.appendChild(e); }

@@ -13,7 +13,7 @@ const assert = require("node:assert/strict"), monde = require("./appareils.cjs")
   const n = dits.length; for (let k = 0; k < 8; k++) await a(120); assert.equal(dits.length - n, 2);   // vitesse stable : un signe de vie toutes les 2 s
   S.pause = true; assert.equal(await a(30), 0); const m = dits.length; await a(30); assert.equal(dits.length, m); S.pause = false;
   assert.equal(await a(30), 45); S.mode = null; assert.equal(await a(30), 0); S.mode = "vraie"; M.m.document.hidden = true; assert.equal(await a(30), 0); M.m.document.hidden = false;
-  assert.equal(await a(30), 45); M.m.FILM.actif = true; assert.equal(await a(30), 0); M.m.FILM.actif = false;
+  assert.equal(await a(30), 45);
   statut = 200; const q = dits.length; for (let k = 0; k < 120; k++) await a(30); assert.ok(dits.length - q < 10);   // ancien programme : on n'insiste pas
   CABLE.voulu = false; const z = dits.length; H.t += 1e6; await a(30); assert.equal(dits.length, z);   // ailleurs que sur l'écran du vélo : rien
   console.log("cœur et ventilateur : tout va bien");

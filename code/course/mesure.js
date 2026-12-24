@@ -2,7 +2,7 @@
 /* celle de toute la sortie, par bouts de 50 m : images, retards (plus de 50 ms) et temps de calcul du jeu (hors carte graphique) ; elle part avec le rapport du vélo (journal.js) */
 const FLUIDE = {bouts: [], avant: 0, n: 0, lentes: 0};
 function mesurerTour(debut) {
-  const fin = performance.now(), actif = S.mode && !S.pause && !MENU.ouvert && !FILM.actif && !document.hidden;
+  const fin = performance.now(), actif = S.mode && !S.pause && !MENU.ouvert && !document.hidden;
   if (actif && FLUIDE.avant) { const k = Math.floor(S.s / 50), b = FLUIDE.bouts[k] || (FLUIDE.bouts[k] = {n: 0, ms: 0, lentes: 0, calcul: 0}), dt = fin - FLUIDE.avant; b.n++; b.ms += dt; b.calcul += fin - debut; FLUIDE.n++; if (dt > 50) { b.lentes++; FLUIDE.lentes++; } }
   FLUIDE.avant = actif ? fin : 0;
 }

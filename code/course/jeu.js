@@ -24,7 +24,7 @@ function passerLaLigne() {
   if (S.tour === 0) { S.tour = 1; S.tourT0 = S.t; fantomeDepart(); annoncer("TOP CHRONO !"); return; }
   const t = S.t - S.tourT0, vraie = S.mode === "vraie" && !PARAMS.has("s"), mieux = !record || t < record, bravo = mieux && S.mode === "vraie";
   S.tours.push(t); S.tour++; S.tourT0 = S.t; S.fete = {n: S.tour - 1, record: bravo};
-  fantomeTour(t, mieux && vraie); filmEvenement({n: S.tour - 1, tl: t, record: bravo});
+  moment("tour", {n: S.tour - 1, tl: t, record: bravo, avant: record}); fantomeTour(t, mieux && vraie);
   if (mieux && vraie) { record = t; try { localStorage.setItem(CLE_RECORD, String(t)); } catch (e) {} }
   annoncer("TOUR " + (S.tour - 1) + " · " + chrono(t) + (bravo ? " · RECORD !" : ""));
 }
@@ -37,7 +37,7 @@ const ENTRE = {file: [], t: -1e9};
 function plusTard(f) { ENTRE.file.push(f); }
 function entreDeux(now) {
   ENTRE.t = now;
-  if (!FILM.actif && S.mode) { if (now - hudT <= HUD_MS) return; hudT = now; hud(); }
+  if (S.mode) { if (now - hudT <= HUD_MS) return; hudT = now; hud(); }
   for (const f of ENTRE.file.splice(0)) f();
 }
 const RENDU_TOT = {pret: false, fait: false};   // l'image est calculée d'avance : dès que l'écran la demande, il n'y a plus qu'à la dessiner
@@ -47,7 +47,7 @@ let T = 0, dernier = performance.now(), hudT = 0;
 function mesurerImagesDepart(now) {
   const m = CHANTIER.imagesDepart;
   if (!m || m.ms >= 60000) return;
-  if (!S.mode || S.pause || MENU.ouvert || FILM.actif || document.hidden) { m.precedente = null; return; }
+  if (!S.mode || S.pause || MENU.ouvert || document.hidden) { m.precedente = null; return; }
   if (m.precedente !== null) { const dt = now - m.precedente; m.ms += dt; m.n++; m.max = Math.max(m.max, dt); if (dt > 50) m.lentes++; }
   m.precedente = now;
 }
@@ -59,41 +59,40 @@ function avancer(now, dt) {   // une image de course : la vitesse du vélo, puis
   if (JAMBES.actif) S.v1 = S.v2 = S.v;
   else { const f = 1 - Math.exp(-dt / .25); if (!S.capteur) S.v *= Math.exp(-dt / 2.2); S.v1 += (S.v - S.v1) * f; S.v2 += (S.v1 - S.v2) * f; }
   const pas = S.v2 * dt; S.s += pas; S.dist += pas; S.vd = S.v2;
-  if (S.lance) filmNoter();
+  if (S.lance) arriveeNoter();
 }
-function poserImage(dt) { animerVelo(dt, S); vitesseMaj(dt); cadrer(dt, S); if (FILM.actif) filmCadrer(); else animerFantome(dt); pelotonPoser(dt); }
+function poserImage(dt) { animerVelo(dt, S); vitesseMaj(dt); cadrer(dt, S); animerFantome(dt); pelotonPoser(dt); }
 /* (22/12) sur l'écran du vélo, l'image se fait juste APRÈS l'appel de l'écran, pas pendant : elle est alors livrée à l'appel d'entre-deux, toujours au même
    moment et avec les chiffres. Faite pendant l'appel, elle était prête pile à l'instant où l'écran la prend, tantôt avant, tantôt après : 5 à 12 % des
    images montrées en retard, 1 à 2 % ainsi (mesuré sur le vélo, seul et à deux). horsAppel = false : tout pendant l'appel (les essais image par image). */
 let horsAppel = LEGER, aFaire = null; const APRES = new MessageChannel();
-APRES.port1.onmessage = () => { const t = aFaire; aFaire = null; if (t !== null && (!MENU.ouvert || FILM.actif)) uneImage(t); };   // le menu vient de s'ouvrir : cette image n'a plus lieu d'être
+APRES.port1.onmessage = () => { const t = aFaire; aFaire = null; if (t !== null && !MENU.ouvert) uneImage(t); };   // le menu vient de s'ouvrir : cette image n'a plus lieu d'être
 function boucle(now) {
   requestAnimationFrame(boucle); if (DIAG) diagRaf();
-  if (MENU.ouvert && !FILM.actif) { mesurerImagesDepart(now); dernier = now; RENDU_TOT.pret = false; return; }
+  if (MENU.ouvert) { mesurerImagesDepart(now); dernier = now; RENDU_TOT.pret = false; return; }
   if (veilleMaj(now)) { dernier = now; RENDU_TOT.pret = false; return; }
   if (now - dernier < 1000 / (DIAG && DIAG.ips || IMAGES_MAX) - 1.2) { entreDeux(now); return; }
   if (horsAppel) { if (aFaire === null) APRES.port2.postMessage(0); aFaire = now; } else uneImage(now);
 }
 function uneImage(now) {
   const debutImage = performance.now(); if (DIAG) diagDebut();
-  if (RENDU_TOT.pret && !FILM.actif) { dessiner(); RENDU_TOT.fait = true; if (DIAG) diagPart("dessin"); }
+  if (RENDU_TOT.pret) { dessiner(); RENDU_TOT.fait = true; if (DIAG) diagPart("dessin"); }
   const ecoule = (now - dernier) / 1000, vraiDt = clamp(ecoule, 0, 1), dt = Math.min(vraiDt, .05);
   dernier = now; if (!S.fige) T += dt;
   if (DIAG && DIAG.course && S.mode) diagAvance(vraiDt);
-  else if (FILM.actif) filmAvance(vraiDt);
   else if (!S.fige && S.mode && !S.pause) avancer(now, vraiDt);
   else S.vd = 0;
-  S.vL = JAMBES.actif && S.mode && !S.pause && !FILM.actif ? S.v2 : lerp(S.vL, S.v2, clamp(dt / 1.2, 0, 1)); S.vn = clamp((S.vL - 2.5) / 7, 0, 1.2);
+  S.vL = JAMBES.actif && S.mode && !S.pause ? S.v2 : lerp(S.vL, S.v2, clamp(dt / 1.2, 0, 1)); S.vn = clamp((S.vL - 2.5) / 7, 0, 1.2);
   if (S.s >= LONG) { S.s -= LONG; passerLaLigne(); }
   poserImage(dt); if (DIAG) diagPart("logique");
   if (!RENDU_TOT.fait) dessiner(); RENDU_TOT.pret = true; RENDU_TOT.fait = false; if (DIAG) diagPart("dessin");
-  if (CHANTIER.clic != null && S.mode && !MENU.ouvert && !S.pause && !FILM.actif) {
+  if (CHANTIER.clic != null && S.mode && !MENU.ouvert && !S.pause) {
     CHANTIER.jouableMs = Math.round(performance.now() - CHANTIER.clic); CHANTIER.clic = null; performance.mark("jouable");
     CHANTIER.imagesDepart = {ms: 0, n: 0, lentes: 0, max: 0, precedente: null};
   }
   mesurerImagesDepart(performance.now()); mesurerTour(debutImage);
   const entreRecent = S.mode && now - ENTRE.t < 80;
-  if (!FILM.actif && (!LEGER || now - hudT > HUD_MS) && !entreRecent) { hudT = now; hud(); }
+  if ((!LEGER || now - hudT > HUD_MS) && !entreRecent) { hudT = now; hud(); }
   if (!entreRecent && ENTRE.file.length) for (const f of ENTRE.file.splice(0)) f();
   if (DIAG) { diagPart("hud"); diagFin(now, ecoule); }
   compterImages(vraiDt, ecoule);

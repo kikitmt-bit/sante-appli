@@ -86,6 +86,19 @@ Son croquis 1, « l'établi » (les rayons à gauche, les images à droite), ave
 - **Corrigé en passant** : les plus tranquilles s'arrêtaient net au milieu d'une côte raide (la physique du jeu ne tient pas sous 4 km/h) ; ils montent maintenant au pas (`AU_PAS`).
 - Le moteur de la mobilette (`sonMoteur`) : fabriqué par le code, coupé avec les bruitages. **Personne ne l'a encore écouté** : seul son niveau est vérifié (plus discret que le vent).
 
+## L'arrivée en trois cases (chantier 5, fait le 24/12)
+Remplace le film de fin et l'écran de résumé (Kiki : il passait le film à chaque fois ; « que 3 cases, les moments percutants, ne pas noyer l'information » ; les bulles font « un peu ringard »).
+- **Tout est dans `code/course/arrivee.js`** (`film.js` est supprimé). À « Fin », un seul écran, tout de suite : une phrase, trois cases au plus, le temps, la distance, la place, les boutons. Les boutons marchent avant même que les photos soient là.
+- **Une case = un fait vrai, sur une vraie photo du jeu**, refaite sur place : le même endroit, la même ambiance, ta tenue, ceux que tu as croisés. Jamais de bulle, d'onomatopée ni de trait de vitesse. Rien n'est gardé ni envoyé.
+- **Le choix** (`arriveeMoments`) : record, ami, première place, une rencontre, quelqu'un qu'on a repris, le col, la minute la plus forte (si elle dépasse l'habitude), la pointe de vitesse… Une seule case par sorte et par personne, à 25 m l'une de l'autre au moins, avec un peu de hasard ; sous 25 points
+  une case n'a pas sa place : une sortie d'une minute n'en a souvent que deux.
+- **La phrase du haut** (`arriveeTitre`) dit autre chose que les cases : record, en tête, tout près du record, puis où l'on en est dans la semaine.
+- **Une nouvelle sorte de moment** : `moment("nom", {…})` là où il arrive, une ligne `ajoute(…)` dans `arriveeMoments`, une prise de vue dans `PLANS`. Marche sur tout circuit : le col vient du relief, et un circuit plat n'en a pas.
+- En roulant, aucune image : quelques nombres notés. Une photo est faite d'une traite, puis tout est remis comme avant (`photographier`) : « Reprendre » marche.
+- Ne sont plus à l'écran : la cadence moyenne et la liste des tours.
+- **Voir l'écran sans rouler** : `__arriveeEssai()` dans la console. L'essai : `python tests/page.py arrivee` (~40 s).
+- Dans `CLAUDE.md` et `code/monde/blocs.js`, « film de fin » reste écrit : au compte du PC de le changer à l'assemblage.
+
 ## Les essais
 - `python tests/habits.py [N] [--voir]` (~45 s) : toute coupe avec tout dessin, chaque pièce, puis N tenues au hasard ; une pièce avalée par une autre se voit au nombre de points qu'il en reste.
 - `python tests/vestiaire.py` (~2 min ; `--temps` : la vitesse seule, ~20 s) : images, choix posés puis annulés, hasard, tenues gardées, fantôme, boutons sur quatre tailles d'écran, formes gardées contre formes refaites, chaque couleur se voit, vitesse.
@@ -96,10 +109,12 @@ Son croquis 1, « l'établi » (les rayons à gauche, les images à droite), ave
 
 ## Fichiers touchés hors du dossier du cycliste (pour l'assemblage)
 - `code/ecrans/menu.js` et `code/course/ami.js` : un mot chacun, `lireReglage(CLE_TENUE_BULLE, null)` devient `lireTenue()`. Dans `menu.js`, `DESSIN` passe à 3 : la photo du menu se refait.
+- L'arrivée : `film.js` retiré ; un ou deux mots dans `jeu.js`, `ami.js`, `mesure.js`, `vitesse.js`, `peloton.js`, `cable.js`, `ecran.js`, `velo.js`, `figurine.js` (la condition du film) ; la fin de `seance.js` et la partie « film » de `page.css` refaites.
 - `code/ordre.json` : les nouveaux fichiers. `outils/essai.py` : deux réglages pour jouer les essais en ligne, sans effet sur le PC.
 
 ## Pas vérifié : à faire sur l'écran du vélo
 - **La vitesse** : la tenue la plus lourde, moi et deux adversaires, puis une rencontre (`?rencontre=nino`, sa cape ; `?rencontre=mobilette&ambiance=nuit`).
+- **L'arrivée** : combien de temps prennent les trois photos après « Fin » (0,5 à 2 s ici, sans carte graphique), et si l'écran tient d'un seul coup en 1920 × 1080.
 - **Le vestiaire au doigt** : ouverture, vitesse d'un choix, tourner autour, défiler dans les images.
 - Les peintures brillante, caméléon et rouillée sur sa carte graphique (elle distingue `mediump` et `highp`) : le reflet ne doit pas pétiller.
 - L'écharpe, le bandeau, la cape et le drap en mouvement : regardés en images fixes seulement.

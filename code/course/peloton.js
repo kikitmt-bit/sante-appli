@@ -19,7 +19,7 @@ const regime = (w, pente, fin) => { let v = 5; for (let k = 0; k < 60; k++) v = 
 const roulant = o => Object.assign({d: 0, v: 0, x: 0, vx: 0, but: 0, passe: new Set(), m0: 0, T: []}, o), CLE_ADVERSAIRES = "bulle_adversaires";
 const PELOTON = {L: [], moi: roulant({}), fantome: roulant({}), corps: [], prochain: 0, neuf: true, parti: false, proche: null, avant: 0, apres: 0, t: 0, m: 0, doubles: 0, doublePar: 0, faits: [], noms: new Set(), voulu: PARAMS.has("adversaires") ? PARAMS.get("adversaires") !== "0" : !PARAMS.has("diag") && lireReglage(CLE_ADVERSAIRES, 1) !== 0};
 const hasard = PARAMS.has("hasard") ? (g => () => (g = g * 16807 % 2147483647) / 2147483647)(+PARAMS.get("hasard") || 1) : Math.random, entreDe = (a, b) => a + (b - a) * hasard();
-const pelotonActif = () => PELOTON.voulu && ADV.pret && !!S.mode && !FILM.actif && !AMI.route && !MENU.ouvert;
+const pelotonActif = () => PELOTON.voulu && ADV.pret && !!S.mode && !ARRIVEE.photo && !AMI.route && !MENU.ouvert;
 function pelotonDepart() {
   const P = PELOTON, rang = 5 + Math.floor(hasard() * 5); P.L.forEach(rendreCorps);
   Object.assign(P, {L: [], neuf: true, parti: false, prochain: 20, avant: rang - 1, apres: PARTANTS - rang, t: 0, m: 0, doubles: 0, doublePar: 0, faits: [], noms: new Set()});
@@ -81,7 +81,7 @@ function pelotonRouler(dt) {
     const w = b.libre ? 0 : b.w * (b.fin && P.t > b.fin ? b.allure.ensuite[1] / b.force : 1) * (1 + .07 * Math.sin(b.t / 9 + b.phi) + .05 * Math.sin(b.t / 23 + 2 * b.phi)) * (pente > .03 ? 1 + b.allure.monte : 1) * (b.pousse > 0 ? 1.35 : 1);
     b.vl = b.hors ? vitesseEngin(b.allure, pente) : clamp(physiqueVelo(b.vl, w, pente, dt), Math.min(AU_PAS, b.vl + dt), Math.max(b.allure.descente, b.vl - 1.5 * dt)); if (b.d > PORTEE && b.vl < moi.v && b.d < PORTEE + 6 && vus(b) >= VUS) b.vl = moi.v;   // il attend son tour hors de vue
     b.v += clamp(Math.min(b.vl, b.plafond) - b.v, -3.5 * dt, 1.4 * dt); b.v = Math.max(0, b.v); b.d += (b.v - moi.v) * dt; noter(b, P.m + b.d);
-    if (b.devant ? b.d < -1.2 : b.d > 1.2) { b.devant = !b.devant; b.croise = P.t; if (b.tient && b.devant) { b.fin = P.t + b.tient; b.tient = 0; } if (b.hors) continue; if (b.devant) P.doublePar++; else P.doubles++; P.faits.push(`${Math.round(P.m)} m ${b.devant ? "passé par" : "doublé"} ${b.allure.nom} ×${b.force.toFixed(2)}`); }   // une place de gagnée, ou de perdue
+    if (b.devant ? b.d < -1.2 : b.d > 1.2) { b.devant = !b.devant; b.croise = P.t; moment(b.devant ? "passe" : "double", {b, vb: b.v, chasse: b.t}); if (b.tient && b.devant) { b.fin = P.t + b.tient; b.tient = 0; } if (b.hors) continue; if (b.devant) P.doublePar++; else P.doubles++; P.faits.push(`${Math.round(P.m)} m ${b.devant ? "passé par" : "doublé"} ${b.allure.nom} ×${b.force.toFixed(2)}`); }   // une place de gagnée, ou de perdue
   }
   // 2. qui double qui : celui qui arrive de derrière passe à gauche ; il attend dans la roue s'il n'y a pas la place
   for (const b of P.L) b.plafond = 99;

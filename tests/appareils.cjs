@@ -6,7 +6,7 @@ const NOMS = "BT MONTRE JAMBES BOITE CABLE COMMANDE_CABLE STATS_ORDRES VENT VELO
 module.exports = function (plus = {}, reglages = {}) {
   const H = {t: 0, pente: 0, flux: null, app: null, intervalles: [], ordres: []}, S = {mode: "vraie", lance: false, pause: false, fige: false, s: 0, t: 0, v: 0, vd: 0, vL: 0, tour: 1, wat: []};
   const vecteur = () => ({set() {}, x: 0, y: 0, z: 0});
-  const m = {S, D: {}, COL: {id: "velo-col"}, AMBIANCE: {cle: "jour"}, AMI: {route: false, vu: null}, FILM: {actif: false}, CHANTIER: {etapes: []}, DIAG: null, AbortController, THREE: {Group: class { constructor() { this.position = vecteur(); this.rotation = vecteur(); } }},
+  const m = {S, D: {}, COL: {id: "velo-col"}, AMBIANCE: {cle: "jour"}, AMI: {route: false, vu: null}, ARRIVEE: {photo: false}, CHANTIER: {etapes: []}, DIAG: null, AbortController, THREE: {Group: class { constructor() { this.position = vecteur(); this.rotation = vecteur(); } }},
     PISTE: {PENTE: new Proxy({}, {get: (_, k) => typeof H.pente === "function" ? H.pente(+k) : H.pente}), COURB: new Proxy({}, {get: () => 0}), LIGNE: null}, idx: s => s, entre: () => 0, at: () => ({x: 0, y: 0, z: 0, h: 0}), pose: () => ({x: 0, y: 0, z: 0}),
     poserCoureur() {}, amiSurRoute() {}, pelotonRouler() {}, PELOTON: {moi: {x: 0, vx: 0}}, bancTrame() {}, rapportFluide: () => "", performance: {now: () => H.t}, document: {getElementById: () => null, hidden: false, addEventListener() {}}, navigator: {userAgent: "", bluetooth: {requestDevice: async () => H.app}},
     window: {}, addEventListener() {}, localStorage: {getItem: () => null, setItem() {}}, PARAMS: new URLSearchParams(), $: () => null, clamp: (x, a, b) => Math.max(a, Math.min(b, x)), fmt: String,

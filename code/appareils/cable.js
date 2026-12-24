@@ -161,7 +161,7 @@ const forceVent = v => clamp(Math.round(v * 3.6 * 1.5), 1, 100);
 async function ventMaj() {
   const ici = performance.now();
   if (!VENT.voulu || !CABLE.voulu || CABLE.faux || VENT.enCours || ici < VENT.prochain) return;
-  const course = !!(S.mode && S.lance && !S.pause && !S.fige && !FILM.actif && !document.hidden), f = course ? forceVent(S.vL || 0) : 0;
+  const course = !!(S.mode && S.lance && !S.pause && !S.fige && !document.hidden), f = course ? forceVent(S.vL || 0) : 0;
   if (f === VENT.dit && (f === 0 || ici - VENT.t < 2000)) return;   // rien de neuf : juste un signe de vie toutes les 2 s
   VENT.enCours = true;
   const controle = new AbortController(), delai = setTimeout(() => controle.abort(), 1800);

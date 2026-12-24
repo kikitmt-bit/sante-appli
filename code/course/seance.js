@@ -12,7 +12,6 @@ function denivele(b) {   // les montées du tour sur la distance faite, depuis l
   for (let d = 5; d <= b.dist; d += 5) { const n = at((LONG - ELAN + d) % LONG).y; if (n > y) haut += n - y; y = n; }
   return Math.round(haut);
 }
-function panneau(html) { const p = $("panneau"); p.innerHTML = `<div class="boite">${html}</div>`; p.hidden = false; return p; }
 function fermerPanneau() { $("panneau").hidden = true; $("panneau").innerHTML = ""; }
 function majBoutons() { $("bAuto").hidden = S.mode !== "essai"; $("bFin").hidden = !S.mode || S.pause; $("hPret").hidden = !(S.mode === "vraie" && !S.lance && !S.pause); }
 
@@ -25,7 +24,7 @@ function commencer(mode) {
     lance: false, pause: false, capteur: false, capteurVu: false, debutMur: 0, t0: performance.now(), pauseTot: 0, auto: mode === "essai" && PARAMS.get("auto") === "1"});
   BT.braquet = BOITE.depart; BT.v = 0; BT.nRep = 0; BT.figee = false; for (const k in STATS_ORDRES) STATS_ORDRES[k] = 0;   // chaque sortie repart avec le braquet de départ et un journal neuf
   Object.assign(JAMBES, {lignes: [], tLigne: -1, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, accroche: 0, envoye: null, st: null, drapeau: false});
-  M.y = null; CAM.y = null; sonDemarrer(); eveiller(); fermerPanneau(); majAuto(); majBoutons(); fantomeChoisi(); pelotonDepart(); filmDepart();
+  M.y = null; CAM.y = null; sonDemarrer(); eveiller(); fermerPanneau(); majAuto(); majBoutons(); fantomeChoisi(); pelotonDepart(); arriveeDepart();
   if (mode === "essai") annoncer("ESSAI : TOUCHE L'ÉCRAN");
 }
 const bilanDe = () => ({machine: "velo", debutMur: S.debutMur, t: S.t, pedales: S.pedales, wat: (S.wat || []).map(w => Math.round(w / 60)), dist: S.dist, tours: S.tours.slice(), capteur: !!S.capteurVu, maj: Date.now(), place: placeCourse()});
@@ -33,38 +32,23 @@ setInterval(() => { if (S.mode === "vraie" && S.lance && !S.pause) ecrireLS(ENCO
 function mettrePause() { S.pause = true; $("annonce").classList.remove("vu"); S.pauseDebut = performance.now(); majBoutons(); }
 function reprendre() { S.suiviPedales = false; S.pauseTot += performance.now() - S.pauseDebut; S.pause = false; fermerPanneau(); majBoutons(); }
 $("bFin").addEventListener("pointerdown", e => { e.stopPropagation();
-  if (FILM.actif) return; const b = bilanDe(); mettrePause();
-  if (S.mode === "essai" || !b.capteur) return filmJouer(finEssai);   // d'abord le film de la sortie (film.js), puis le résumé
-  if (S.lance) ecrireLS(ENCOURS, b); filmJouer(() => ouvrirFin(bilanDe(), false)); });
+  const b = bilanDe(); mettrePause(); if (S.mode === "essai" || !b.capteur) return finEssai();
+  if (S.lance) ecrireLS(ENCOURS, b); ouvrirFin(b, false); });
 
-/* la fin */
+/* la fin : trois cases, les chiffres, les boutons (arrivee.js) */
 const cadenceBulle = b => b.t > 0 && b.pedales > 0 ? Math.round(b.pedales * 600 / b.t) / 10 : null;   // la moyenne en mouvement et en roue libre, pauses exclues
-function resume(b) {
-  const rpm = cadenceBulle(b), meilleur = b.tours.length ? Math.min(...b.tours) : 0;
-  return `<div class="chiffres"><div><small>TEMPS</small>${fmt(b.t)}</div><div><small>TOURS</small>${b.tours.length}</div>
-    <div><small>CADENCE</small>${rpm == null ? "—" : Math.round(rpm) + '<span> tr/min</span>'}</div><div><small>DISTANCE</small>${metres(b.dist)} m</div></div>
-    ${b.tours.length ? `<div class="tours">${b.tours.map((t, i) => `<span class="${t === meilleur && b.tours.length > 1 ? "mieux" : ""}">Tour ${i + 1} · ${chrono(t)}</span>`).join("")}</div>` : `<p class="petit">Aucun tour complet.</p>`}${b.place ? `<p>Tu finis à la <b>${b.place.rang === 1 ? "1re" : b.place.rang + "e"} place</b> sur ${b.place.sur}${b.place.doubles ? " · " + b.place.doubles + (b.place.doubles > 1 ? " doublés" : " doublé") : ""}${b.place.doublePar ? " · " + b.place.doublePar + (b.place.doublePar > 1 ? " t'ont doublé" : " t'a doublé") : ""}</p>` : ""}`;
-}
+const BOUTON_REPRENDRE = `<button id="fReprendre">Reprendre</button>`;
 function finEssai() {
-  const essai = S.mode === "essai";
-  const p = panneau(`<h1>${essai ? "Fin de l'essai" : "Fin de la séance"}</h1>${resume(bilanDe())}<p class="petit">${essai ? "Un essai n'est jamais enregistré." : "Aucun vélo n'a donné ta vitesse : sans lui, je ne sais pas ce que tu as vraiment fait, cette séance ne comptera nulle part."}</p>
-    <div class="choix"><button class="fort" id="fMenu">▶ ${essai ? "Retour au menu" : "Terminer (rien n'est gardé)"}</button><button id="fReprendre">Reprendre</button>${filmRevoirBouton()}${boutonRapportVelo()}</div>`);
-  relierRapportVelo(p);
-  if (p.querySelector("#fFilm")) p.querySelector("#fFilm").onclick = () => { fermerPanneau(); filmJouer(finEssai); };
-  p.querySelector("#fMenu").onclick = () => { ecrireLS(ENCOURS, null); ouvrirMenu(); };
-  p.querySelector("#fReprendre").onclick = reprendre;
+  const essai = S.mode === "essai", b = bilanDe();
+  const p = ouvrirArrivee(b, {titre: arriveeTitre(b), note: essai ? "Un essai n'est jamais enregistré." : "Aucun vélo n'a donné ta vitesse : cette séance ne comptera nulle part.", boutons: `${BOUTON_REPRENDRE}<button class="fort" id="fMenu">${essai ? "Retour au menu" : "Terminer"}</button>`, discrets: boutonRapportVelo()});
+  relierRapportVelo(p); p.querySelector("#fMenu").onclick = () => { ecrireLS(ENCOURS, null); ouvrirMenu(); }; p.querySelector("#fReprendre").onclick = reprendre;
 }
-function ouvrirFin(b, recuperee) {
+function ouvrirFin(b, recuperee) {   // recuperee : une sortie coupée, reprise depuis le menu ; ses moments sont perdus, pas ses chiffres
   if (!aDuContenu(b)) { ecrireLS(ENCOURS, null); ouvrirMenu(); return; }
-  let jeter = 0;
-  const p = panneau(`<h1>${recuperee ? "Séance interrompue" : "Fin de la séance"}</h1>
-    <div class="choix"><button id="fJeter">✕ Annuler la séance (elle ne comptera pas)</button></div>${resume(b)}
-    <p class="petit">Distance mesurée par ton vélo.</p><p class="alerte" id="fErreur"></p>
-    <div class="choix"><button class="fort" id="fGarder">▶ Enregistrer la séance</button>${recuperee ? "" : `<button id="fReprendre">Reprendre</button>${filmRevoirBouton()}`}${boutonRapportVelo()}</div>`);
-  relierRapportVelo(p);
-  if (!recuperee) { p.querySelector("#fReprendre").onclick = reprendre; const f = p.querySelector("#fFilm"); if (f) f.onclick = () => { fermerPanneau(); filmJouer(() => ouvrirFin(b, false)); }; }
+  const p = ouvrirArrivee(b, {titre: recuperee ? "Séance interrompue" : arriveeTitre(b), boutons: `${recuperee ? "" : BOUTON_REPRENDRE}<button class="fort" id="fGarder">Enregistrer</button>`, discrets: `${boutonRapportVelo()}<button id="fJeter">Annuler la séance</button>`, ...(recuperee ? {L: []} : {})});
+  relierRapportVelo(p); if (!recuperee) p.querySelector("#fReprendre").onclick = reprendre; let jeter = 0;
   p.querySelector("#fJeter").onclick = e => { if (++jeter < 2) { e.target.textContent = "Sûr ? Touche encore : rien ne sera gardé"; return; } ecrireLS(ENCOURS, null); ouvrirMenu(); };
-  p.querySelector("#fGarder").onclick = () => { const err = garder(b); if (err) p.querySelector("#fErreur").textContent = err; };
+  p.querySelector("#fGarder").onclick = () => { const err = garder(b); if (err) p.querySelector("#aNote").textContent = err; };
 }
 
 /* l'enregistrement : le même format que toutes les séances du dépôt privé (seances_rameur.py) */
@@ -78,10 +62,10 @@ function garder(b) {
   const deja = (lireLS(ATTENTE, []) || []).filter(a => a.seance && a.seance.id !== s.id), recs = recordsAEnvoyer();
   if (!ecrireLS(ATTENTE, [...deja, {seance: s, ...(recs ? {records: recs} : {})}])) return "Impossible de garder la séance sur cet appareil (plus de place ?).";
   envoyerRapportAuto(); ecrireLS(ENCOURS, null);
-  const p = panneau(`<h1>Séance gardée !</h1>${resume(b)}<p id="gEnvoi">${D.inscrit ? "Je l'envoie…" : D.horsLigne ? "Le serveur n'a pas répondu au démarrage : elle reste sur cet appareil et partira au prochain lancement." : D.api ? "Ton compte n'est pas encore inscrit à Poké Fit : elle reste sur cet appareil." : "Un essai hors ligne : elle reste sur cet appareil."}</p>
-    <div class="choix"><button class="fort" id="gMenu">▶ Retour au menu</button></div>`);
-  p.querySelector("#gMenu").onclick = ouvrirMenu;
-  if (D.inscrit) envoyerSeances().then(ok => { if (ok) chargerSorties(); const e = p.querySelector("#gEnvoi"); if (e) e.textContent = ok ? "Envoyée ! Elle compte dans Poké Fit d'ici quelques minutes." : "Pas encore envoyée (réseau ?) : elle reste sur cet appareil et repartira au prochain lancement."; });
+  const p = $("panneau"), dire = t => { const e = p.querySelector("#aNote"); if (e) e.textContent = t; }; p.querySelector(".arrivee header div").remove();   // la même page : seuls les boutons changent
+  dire(D.inscrit ? "Séance gardée, je l'envoie…" : D.horsLigne ? "Séance gardée sur cet appareil : elle partira au prochain lancement." : D.api ? "Séance gardée sur cet appareil : ton compte n'est pas encore inscrit à Poké Fit." : "Un essai hors ligne : elle reste sur cet appareil.");
+  p.querySelector(".a-choix").innerHTML = `<button class="fort" id="gMenu">Retour au menu</button>`; p.querySelector("#gMenu").onclick = ouvrirMenu;
+  if (D.inscrit) envoyerSeances().then(ok => { if (ok) chargerSorties(); dire(ok ? "Séance envoyée : elle compte dans Poké Fit d'ici quelques minutes." : "Séance gardée, pas encore envoyée (réseau ?) : elle repartira au prochain lancement."); });
   return null;
 }
 async function envoyerSeances() {
