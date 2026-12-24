@@ -95,6 +95,9 @@ Cinq ambiances, choisies au menu par de petites images, plus « Vraie heure » :
 - Vraie heure (`ambianceDehors`) : la hauteur du soleil au milieu de la France, d'après l'horloge de l'appareil. Rien ne demande où l'on est. Jamais de neige tirée toute seule.
 - Le phare et les feux rouges : `phare.js` ; un feu par cycliste, accroché au vélo. Mon phare se calcule à chaque point du sol ; ceux des autres sont un maillage posé sur la route (`lueurDevant`), avec une rangée de coins sur chaque bord du goudron (`PISTE.GAUCHE`, `PISTE.DROITE`, écrits par `niveau.py`).
 
+## Le choix du circuit (Kiki, 24/12, croquis A)
+Deux vignettes en haut à droite du menu (`CIRCUITS` de `menu.js`) : chaque circuit est une page ; toucher une vignette y va en gardant les réglages de l'adresse. **Un circuit de plus** : une ligne dans `CIRCUITS`, sa vignette `menu/<id>-p.webp` (480 × 270), sa page dans `fabriquer.py`. L'essai : `python tests/voie_verte.py choix` (après `python fabriquer.py`).
+
 ## Les règles d'un circuit (Kiki, 22/12 : « c'est le b.a.-ba, on en aura partout, il faut être carré »)
 Valables pour le petit col et pour tout circuit à venir, tiré au sort compris. Elles sont écrites une fois pour toutes les routes, jamais route par route ; `regles`, `bosses` et `marge` de `niveau.py` arrêtent la fabrication sinon.
 - **Une route, un marquage.** La grande route a une ligne pointillée d'un bout à l'autre : un trait de 3 m tous les 8 m, les mêmes partout, sur le pont, devant un chemin et devant un carrefour. La petite route n'en a pas.

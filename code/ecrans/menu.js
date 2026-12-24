@@ -39,6 +39,19 @@ function choisirHeure(k) {
   const f = imageBulle(), im = new Image(); im.onload = () => { if (f === imageBulle() && $("mbCol")) $("mbCol").setAttribute("href", f); }; im.src = f;
 }
 
+/* ---- le choix du circuit (24/12, Kiki) : chaque circuit est une page, avec son décor ; le premier est à la racine, les autres dans leur dossier.
+   Un circuit de plus : une ligne ici, sa vignette dans menu/ (<id>-p.webp, 480 x 270), sa page dans fabriquer.py ---- */
+const CIRCUITS = [["velo-col", "Le petit col", ""], ["voie-verte", "La voie verte", "voie-verte/"]];
+const vignetteBulle = id => MB.dossier + id + "-p.webp", circuitDe = id => CIRCUITS.find(c => c[0] === id);
+const circuitsBulle = () => `<div class="mb-circuits" id="mbCircuits" role="radiogroup" aria-label="Le circuit">${CIRCUITS.map(([id, nom]) => `<button data-circuit="${id}" role="radio" aria-checked="${id === COL.id}"><i style="background-image:url(${vignetteBulle(id)})"></i><span>${nom}</span></button>`).join("")}</div>`;
+function adresseCircuit(id) {   // la même adresse, avec ses réglages (câble, menu du vélo…), sauf le mètre de départ
+  const u = new URL((COL.id === CIRCUITS[0][0] ? "./" : "../") + circuitDe(id)[2], location.href), q = new URLSearchParams(location.search); q.delete("s"); u.search = q; return u.href;
+}
+function choisirCircuit(b) {
+  if (!b || b.dataset.circuit === COL.id) return;
+  $("mbCircuits").querySelectorAll("button").forEach(x => { x.setAttribute("aria-checked", x === b); x.disabled = true; }); b.querySelector("span").textContent = "J'y vais…";
+  location.replace(adresseCircuit(b.dataset.circuit));   // « retour » ramène au Menu perso, pas au circuit d'avant
+}
 /* ---- l'accueil ---- */
 const CASES_BULLE = {
   col: [[40, 104], [1880, 104], [1880, 744], [40, 744]], rouler: [[842, 592], [1182, 592], [1164, 716], [842, 716]], duo: [[1578, 644], [1880, 644], [1880, 744], [1564, 744]],
@@ -57,7 +70,7 @@ function accueilBulle(reprise, attend) {
       <button class="mb-fantome" id="mbFantome" role="switch"><img id="mbPhotoF" src="${escM(photoBulle())}" alt=""><span></span><i></i></button></section>
     ${reprise || attend ? `<div class="mb-avis">${attend ? `<p>Une sortie attend d'être envoyée : recharge la page.</p>` : ""}
       ${reprise ? `<p><b>Sortie interrompue · ${fmt(reprise.t)}</b></p><div><button class="mb-bt on" id="mReprise">La récupérer</button><button class="mb-bt" id="mJeter">L'effacer</button></div>` : ""}</div>` : ""}
-    ${heuresBulle()}
+    ${circuitsBulle()}${heuresBulle()}
     <button id="mGo"><span class="mb-remplir"><span class="m-plein"></span></span><svg width="352" height="136" viewBox="836 586 352 136" aria-hidden="true"><polygon points="${ptsBulle(Q.rouler)}" fill="none" stroke="${ENCRE}" stroke-width="6" stroke-linejoin="round"/><path d="M886 626v56l46-28z" fill="${ENCRE}"/></svg><b>Rouler</b><small id="mGoTxt"></small></button>
     ${duo ? `<div class="mb-duo" style="font-size:${Math.min(40, Math.round(600 / texteDuo.length))}px">${escM(texteDuo)}</div>${zoneBulle("mbDuo", Q.duo, texteDuo)}` : ""}
     <div id="mbSorties">${sortiesBulle()}</div>
@@ -76,9 +89,9 @@ function sortiesBulle() {
   const D0 = lireLS(CLE_SORTIES, null) || {}, lundi = new Date(); lundi.setDate(lundi.getDate() - (lundi.getDay() + 6) % 7); const k = isoLocal(lundi.getTime()).slice(0, 10);
   const [t, m, d] = (D0.jours || []).filter(j => j[0] >= k).reduce((s, j) => [s[0] + j[1], s[1] + j[2], s[2] + j[3]], [0, 0, 0]), l = routesBulle().slice(0, 4);
   let cases = "", textes = "";
-  l.forEach((x, i) => { const g = 330 + i * 248, q = [[g + 18, 786], [g + 246, 786], [g + 228, 906], [g, 906]], c = x[6] === COL.id;
-    cases += caseBulle("s" + i, q, c ? dansCase(MB.dossier + "velo-col-p.webp", q) : `<path d="M${g} 906v-30l70-38 50 22 60-40 70 46v40z" fill="#d99a4e" stroke="${ENCRE}" stroke-width="4"/>`, 4, "#9fd0d8");
-    textes += `<div class="mb-s" style="left:${g + 2}px"><b>${quandBulle(x[0])}</b><span>${escM(c ? COL.nom : x[2])}</span><em>${x[4] ? kmBulle(x[4]) + " · " : ""}${Math.max(1, Math.round(x[3] / 60))} min</em></div>`; });
+  l.forEach((x, i) => { const g = 330 + i * 248, q = [[g + 18, 786], [g + 246, 786], [g + 228, 906], [g, 906]], c = circuitDe(x[6]);
+    cases += caseBulle("s" + i, q, c ? dansCase(vignetteBulle(c[0]), q) : `<path d="M${g} 906v-30l70-38 50 22 60-40 70 46v40z" fill="#d99a4e" stroke="${ENCRE}" stroke-width="4"/>`, 4, "#9fd0d8");
+    textes += `<div class="mb-s" style="left:${g + 2}px"><b>${quandBulle(x[0])}</b><span>${escM(c ? c[1] : x[2])}</span><em>${x[4] ? kmBulle(x[4]) + " · " : ""}${Math.max(1, Math.round(x[3] / 60))} min</em></div>`; });
   return `<svg class="mb-fond" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">${caseBulle("sorties", CASES_BULLE.sorties, "", 6, "#fffaf0")}${cases}</svg>${textes}
     <div class="mb-semaine"><h2>Tes sorties</h2>${!D0.v ? "</div>" : `<p>Cette semaine</p><strong>${!m ? "0 km" : m < 9950 ? kmBulle(m) : Math.round(m / 1000) + " km"}</strong><b>+${Math.round(d)} m · ${Math.round(t / 60)} min</b></div>`}${l.length ? "" : `<div class="mb-vide">${D0.v ? "Ta prochaine sortie s'affichera ici." : D.api && !D.horsLigne ? "Je vais chercher tes sorties…" : "Tes sorties s'afficheront ici une fois en ligne."}</div>`}`;
 }
@@ -150,6 +163,7 @@ function ouvrirMenu() {
   $("mRegl").onclick = ouvrirOptions; brancherRelierBulle();
   if ($("mbDuo")) $("mbDuo").onclick = () => { MB.ecran = "duo"; ouvrirMenu(); };
   $("mbCoureur").onclick = ouvrirVestiaire;
+  $("mbCircuits").onclick = e => choisirCircuit(e.target.closest("button"));
   $("mbHeures").onclick = e => { const b = e.target.closest("button"); if (b) choisirHeure(b.dataset.heure); };
   if (AMBIANCE.choix === "dehors" && ambianceDehors() !== AMBIANCE.cle) choisirHeure("dehors");   // la nuit est tombée pendant la sortie
   $("mbFantome").onclick = () => { choisirFantome(FANTOME.choix === "aucun" ? "record" : "aucun"); majFantomeBulle(); };

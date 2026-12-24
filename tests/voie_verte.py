@@ -1,4 +1,4 @@
-"""La page d'essai de la voie verte (dist/voie-verte, faite par python fabriquer.py) :   python tests/voie_verte.py [libre course passage oubli menu] [3 : libre, dans ce morceau du décor seulement] [--images dossier]
+"""La page d'essai de la voie verte (dist/voie-verte, faite par python fabriquer.py) :   python tests/voie_verte.py [libre course photos passage oubli menu choix] [3 : libre, dans ce morceau du décor seulement] [--images dossier]
     libre    toute la balade, tous les 3 m : rien (tronc, mur, branche, feuillage) ne passe entre la caméra et le cycliste, ni à moins de 40 cm de la caméra ; la route ne saute nulle part ; pas plus de 200 000 triangles
     course   un vrai départ avec un faux home trainer : le chrono part au premier coup de pédale, devant la grille du club ; le bandeau à damier est au portail, et en le passant la balade finit toute seule : le vélo s'arrête, le record s'écrit sous sa propre clé, jamais sous celle du petit col
     passage  là où le décor change de morceau : la même image avec les deux morceaux
@@ -104,11 +104,27 @@ def photos():
 def menu():
     with ouvrir("leger=1", dossier=PAGE) as (p, s):
         p.wait_for_timeout(2500); image(p, "menu"); t = p.evaluate("document.querySelector('#menu').innerText"); r = p.evaluate("fetch(imageBulle()).then(r => r.ok)"); print("menu |", " / ".join(t.split("\n"))[:400], flush=True)
-        assert "La voie verte" in t and "seul sens" in t and "tour" not in t.lower().replace("autour", "") and "OpenStreetMap" in t and "col" not in t.lower() and r and not p.evaluate("__erreurs.length")
+        assert "La voie verte" in t and "seul sens" in t and "tour" not in t.lower().replace("autour", "") and "OpenStreetMap" in t and "col" not in t.lower().replace("le petit col", "", 1) and r and not p.evaluate("__erreurs.length")
+
+
+def choix():
+    """les vignettes du menu : du petit col à la voie verte et retour, avec les réglages de l'adresse ; chaque sortie a l'image et le nom de son circuit"""
+    from datetime import date
+    jour = date.today().isoformat(); velo = {"jours": [[jour, 1500, 9600, 80]], "dernieres": [[jour + "T18:00:00", "route", "Pathetico", 1000, 7389, 14, "voie-verte"], [jour + "T17:00:00", "route", "Bulle", 400, 2250, 67, "velo-col"], [jour + "T09:00:00", "route", "Pathetico", 400, 2250, 10, "autre"]]}
+    lu = "() => ({id: COL.id, q: location.search, chemin: location.pathname, choisi: [...document.querySelectorAll('#mbCircuits [aria-checked=true]')].map(b => b.innerText.trim()), noms: [...document.querySelectorAll('.mb-s span')].map(e => e.textContent), erreurs: __erreurs, hist: history.length})"
+    pret = "typeof MENU !== 'undefined' && MENU.ouvert && CHANTIER.pret && COUREUR.etat === 'pret' && document.querySelectorAll('.mb-s').length === 3"
+    with ouvrir("leger=1&machine=velo", dossier=ICI.parent / "dist", reponses={"/api/moi": {"api": True, "inscrit": True}, "/api/velo": velo}, tactile=True) as (p, s):
+        p.wait_for_function(pret); a = p.evaluate(lu); image(p, "choix-col"); p.locator("[data-circuit=velo-col]").tap(); p.wait_for_timeout(300); assert p.evaluate("COL.id") == "velo-col"
+        p.locator("[data-circuit=voie-verte]").tap(); p.wait_for_function("typeof COL !== 'undefined' && COL.id === 'voie-verte'"); p.wait_for_function(pret); b = p.evaluate(lu); image(p, "choix-voie")
+        images = p.evaluate("Promise.all([...document.querySelectorAll('#mbCircuits i')].map(i => fetch(getComputedStyle(i).backgroundImage.slice(5, -2)).then(r => r.ok)))")
+        p.locator("[data-circuit=velo-col]").tap(); p.wait_for_function("typeof COL !== 'undefined' && COL.id === 'velo-col'"); p.wait_for_function(pret); c = p.evaluate(lu); print("choix |", json.dumps([a, b, c, images], ensure_ascii=False), flush=True)
+    assert a["choisi"] == c["choisi"] == ["Le petit col"] and b["choisi"] == ["La voie verte"] and all(images)
+    assert b["q"] == c["q"] == "?leger=1&machine=velo" and b["chemin"] == "/voie-verte/" and c["chemin"] == "/" and a["hist"] == b["hist"] == c["hist"]
+    assert a["noms"] == b["noms"] == ["La voie verte", "Le petit col", "Pathetico"] and not a["erreurs"] + b["erreurs"] + c["erreurs"]
 
 
 if __name__ == "__main__":
-    P = {f.__name__: f for f in (libre, course, photos, passage, oubli, menu)}; N = [a for a in sys.argv[1:] if a in P] or list(P); faux = 0
+    P = {f.__name__: f for f in (libre, course, photos, passage, oubli, menu, choix)}; N = [a for a in sys.argv[1:] if a in P] or list(P); faux = 0
     with ThreadPoolExecutor(3) as E:
         for n, f in [(n, E.submit(P[n])) for n in N]:
             try: f.result(); print(n, ": bon")
