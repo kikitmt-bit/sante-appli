@@ -30,8 +30,8 @@ Reprendre après une coupure : `git status`, puis la première case non cochée.
 - [x] 8. La pluie et l'averse qui passe, l'arc-en-ciel
 - [x] 9. Le menu : « au hasard » et la pluie (montrer avant à Kiki), l'option « La nature »
 - [x] 10. Les sons qui vont avec, sobres (`PLAN-SON.md`)
-- [ ] 11. Essais (`tests/vie.py` et tous les autres), poids, triangles, temps de calcul
-- [ ] 12. La page pour Kiki : chaque bête en image et en mouvement, les ciels, la pluie ; garder ou jeter
+- [x] 11. Essais (`tests/vie.py` et tous les autres), poids, triangles, temps de calcul
+- [x] 12. La page pour Kiki : chaque bête en image et en mouvement, les ciels, la pluie ; garder ou jeter
 
 ## Où est quoi (`code/vie/`, dans l'ordre de `ordre.json`)
 - `temps.js` (entre `monde/ambiances` et `monde/matieres`) : l'ambiance « pluie » (« Averses ») ; `METEO` (gris, mouillé, pluie, arc, neige), que toutes les matières savent lire.
@@ -48,3 +48,8 @@ Reprendre après une coupure : `git status`, puis la première case non cochée.
 - Seul fichier d'avant touché : `code/cycliste/adversaire.js` (`deplier` renommé `deplierNombres`). Sur la voie verte, `suite.js` a une fonction du même nom : les adversaires n'y arrivaient jamais. **La version en ligne a encore ce défaut** (`?adversaires=1` seulement : ils y sont coupés d'office).
 
 ## Notes
+- **Un circuit de plus** : la nature ne se pose que sur les circuits de `LIEUX_VIE` (`vie.js`), reconnus à leur nom (`COL.id`). Ailleurs, rien : ni bêtes, ni ciel tiré au sort, ni réglage dans les Options. Pour l'y amener : `python atelier/vie_lieux.py` pour ce circuit, une ligne dans `LIEUX_VIE`, et choisir ses bêtes (`SCENES`) : pas de vache de Salers au Japon.
+- La page à regarder (privée, à Kiki) : « Le monde vivant de Bulle B », avec Garder, À revoir, Jeter sous chaque film. Elle garde ses réponses. Jeter une bête : retirer sa ligne de `SCENES`, puis son fichier `coureur/vie-….gz`.
+- Essais du 24/12 au soir : tous bons (petit col à toute heure, voie verte morceau par morceau, à deux, fantôme, adversaires, vestiaire, appareils). Calcul de la nature : 0,04 à 0,2 ms par image sur une machine sans carte graphique ; 22 000 triangles au plus.
+- **Pas encore fait, sur l'écran du vélo** (compte du PC, vélo libre) : la fluidité avec la nature et l'averse, deux cyclistes (`?vie=0` contre `?vie=1`, puis `?ambiance=pluie&temps=averse`) ; écouter les sons en roulant.
+- Deux essais butent sur la lenteur de cette machine : `voie_verte.py photos` dépasse son délai, et rate de la même façon sur la version en ligne ; `vestiaire.py temps` a dépassé deux fois sur sept sa limite de 450 ms, jamais en six passages de la version en ligne, mais quatre mesures alternées donnent la même vitesse (117 ms contre 119 par choix). À repasser sur le PC.

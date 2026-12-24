@@ -2,7 +2,7 @@
    Au départ, on tire au sort ce que cette sortie-là aura d'exceptionnel (RARES) : l'autorail sur le viaduc d'Abrest, une fois sur dix ; un ou deux bateaux du club ; un tracteur qui rentre son foin ;
    des montgolfières, des parapentes devant le puy de Dôme. Le plus souvent : une chose, ou rien. Mêmes bêtes que les autres (betes.js), mêmes règles : rien n'apparaît sous nos yeux.
      ?vie=train, aviron, tracteur, ballon, parapente : celui-là, à coup sûr. */
-const VOIE = () => typeof M_ARRIVEE !== "undefined";
+const VOIE = () => COL.id === "voie-verte";
 const VIADUC = {a: [667, 2112], b: [563, 2406], l: 312, y: 17.5, sous: 3262, vu: 48};   // l'axe des rails, du coteau à l'autre rive ; on passe dessous au mètre 3262 ; à moins de 48 m, les rails sont au-dessus de l'image
 /* chance : par sortie ; ou : à quels mètres de la route (null : dès le départ) */
 const RARES = {

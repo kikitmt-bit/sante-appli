@@ -5,11 +5,12 @@
    Elles nous entendent venir : les vaches lèvent la tête, les oiseaux s'envolent, le chevreuil s'enfuit. On les coupe dans les Options.
      ?vie=0 : personne ; ?vie=heron : celui-là d'abord, tout de suite ; un essai (?diag) : personne, sauf si on le demande. */
 const CLE_VIE = "bulle_vie", CLE_VIE_VUS = "bulle_vie_vus", VIE_VEUT = (v => v && v !== "1" && v !== "0" ? v : null)(PARAMS.get("vie"));
-const VIE = {voulue: PARAMS.has("vie") ? PARAMS.get("vie") !== "0" : !PARAMS.has("diag") && lireReglage(CLE_VIE, 1) !== 0, L: null, troupes: new Map(), scenes: [], prochain: 0, m: 0, sAvant: null, vus: [], derniers: [], moi: new THREE.Vector3(), t: 0, dit: 0, vues: 0, triangles: 0};
+const LIEUX_VIE = {"velo-col": "petit-col", "voie-verte": "voie-verte"}[COL.id];   // les circuits où la nature sait où se poser ; ailleurs (un nouveau circuit), rien : ni bêtes, ni ciel tiré au sort
+const VIE = {voulue: !!LIEUX_VIE && (PARAMS.has("vie") ? PARAMS.get("vie") !== "0" : !PARAMS.has("diag") && lireReglage(CLE_VIE, 1) !== 0), L: null, troupes: new Map(), scenes: [], prochain: 0, m: 0, sAvant: null, vus: [], derniers: [], moi: new THREE.Vector3(), t: 0, dit: 0, vues: 0, triangles: 0};
 const entre2 = (a, b) => a + (b - a) * Math.random(), parmi = L => L[Math.floor(Math.random() * L.length)], versZero = (v, k) => v * k, tourner = (a, b, k) => { let d = (b - a) % 6.28318; if (d > 3.14159) d -= 6.28318; if (d < -3.14159) d += 6.28318; return a + d * k; };
 /* ---- les endroits ---- */
 async function lireLieux() {
-  const L = await deballer(await lireFichier(`vie-lieux-${typeof M_ARRIVEE === "undefined" ? "petit-col" : "voie-verte"}.gz`, () => {}, DOSSIER_COUREUR)); L.ligne = Math.ceil(Math.ceil(L.long / L.bout) / 8); L.bouts = Math.ceil(L.long / L.bout); return VIE.L = L;
+  const L = await deballer(await lireFichier(`vie-lieux-${LIEUX_VIE}.gz`, () => {}, DOSSIER_COUREUR)); L.ligne = Math.ceil(Math.ceil(L.long / L.bout) / 8); L.bouts = Math.ceil(L.long / L.bout); return VIE.L = L;
 }
 const seVoitDe = (G, i, bout) => { const L = VIE.L, b = ((bout % L.bouts) + L.bouts) % L.bouts; return G.v[i * L.ligne + (b >> 3)] >> (b & 7) & 1; };
 const libreEn = (x, z) => { const q = VIE.L.libre, i = Math.floor((x - q.x0) / q.pas), j = Math.floor((z - q.z0) / q.pas), k = j * q.w + i; return i >= 0 && j >= 0 && i < q.w && j < q.h && !!(q.bits[k >> 3] >> (k & 7) & 1); };
