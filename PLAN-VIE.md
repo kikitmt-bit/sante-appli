@@ -24,7 +24,7 @@ Reprendre après une coupure : `git status`, puis la première case non cochée.
 - [x] 2. La vache (Salers et autres robes) : brouter, regarder, ruminer couchée, marcher. L'étalon de qualité : la regarder de près et à la distance du jeu
 - [x] 3. Mouton, cheval, chevreuil, renard, lièvre, chat, écureuil, hérisson, marmotte
 - [x] 4. Les oiseaux : milan qui tourne, héron, canards, chouette, petits oiseaux qui s'envolent, hirondelles, grues en V
-- [ ] 5. Le tirage : qui est là, où, selon l'heure et le circuit ; `code/vie/vie.js` ; petit col et voie verte
+- [x] 5. Le tirage : qui est là, où, selon l'heure et le circuit ; `code/vie/vie.js` ; petit col et voie verte
 - [ ] 6. Au loin : le train du viaduc, les rameurs, le tracteur, la montgolfière, les parapentes du puy de Dôme, l'avion et sa traînée, l'étoile filante
 - [ ] 7. Les ciels : plusieurs sortes de nuages, qui avancent ; le vent dans les arbres et l'herbe
 - [ ] 8. La pluie et l'averse qui passe, l'arc-en-ciel

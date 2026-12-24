@@ -304,7 +304,7 @@ def marmotte():
     ecrire("marmotte", s, robes, {"debout": {}, "guet": guet, "broute": {"cou1": (22, 0, 0), "tete": (22, 0, 0)}}, {"course": course}, long=.5, large=.2, vue=.35)
 
 
-import vie_oiseaux  # noqa: E402,F401
+import vie_oiseaux, vie_engins  # noqa: E402,F401
 
 if __name__ == "__main__":
     for n in sys.argv[1:] or ESPECES: t = time.time(); ESPECES[n](); print(f"{'':12} {time.time() - t:.1f} s")

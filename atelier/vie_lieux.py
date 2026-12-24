@@ -5,7 +5,7 @@
 Le tirage au sort (code/vie/vie.js) choisit ensuite dedans. Rien n'est écrit à la main : un nouveau circuit n'a qu'à passer par ici.
 
 Le fichier : prés, eau, perchoirs, troncs = {n, x, y, z (m), l (la place libre autour, dm ; le rayon ou la largeur, cm, pour un tronc ou un perchoir), o (l'ombre, 0 à 15), d (son écart à la route, + à droite), m (à quel mètre), v (d'où on le voit, un bit par bout de 8 m)} ;
-libre : une carte d'un bit par carré de 2 m, là où l'on peut marcher."""
+libre, large : une carte d'un bit par carré de 2 m, là où l'on peut marcher ; une autre, de 4 m, là où un bateau passe."""
 import base64, gzip, json, os, struct, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -145,7 +145,8 @@ def main(circuit):
     for k, espace, n in (("pres", 5, 420), ("eau", 5, 260), ("perchoirs", 1.4, 260), ("troncs", 1.5, 200)):
         c, v, a, m = choisir(k, C[k], V[k], D, espace, int(n * k_)); dm = lambda x: Q.tableau(np.round(np.asarray(x), 1).astype("f4")); S[k] = dict(n=len(c), x=dm(c[:, 0]), y=Q.tableau(np.round(c[:, 1], 2).astype("f4")), z=dm(c[:, 2]), l=Q.tableau(np.clip(np.round(c[:, 3] * (100 if k in ("perchoirs", "troncs") else 10)), 0, 255).astype("u1")), o=Q.tableau(np.round(c[:, 4] * 15).astype("u1")), d=dm(a), m=Q.tableau(m.astype("u2")), v=Q.tableau(np.packbits(v, axis=1, bitorder="little").ravel())); print(f"  {k:10} {len(c)}")
     L = D["libre"]; h, w = L.shape; L = L[:h // 2 * 2, :w // 2 * 2]; L = L[::2, ::2] & L[1::2, ::2] & L[::2, 1::2] & L[1::2, 1::2]; libre = dict(x0=int(D["x0"]), z0=int(D["z0"]), pas=2, w=L.shape[1], h=L.shape[0], bits=Q.tableau(np.packbits(L.ravel(), bitorder="little")))
-    o = Q.ecrire(ICI / "coureur" / f"vie-lieux-{circuit}.gz", lieux=S, libre=libre, bout=BOUT, long=D["n"]); np.savez_compressed(ICI / "dist" / f"vie-{circuit}.npz", libre=L, x0=D["x0"], z0=D["z0"], G=D["G"], obs=D["obs"], mare=D["eau"] >= 0, X=D["R"]["x"], Z=D["R"]["z"], **{k: C_[:, [0, 2]] for k, C_ in C.items()}, **{k + "_vu": v.sum(1) for k, v in V.items()}); print(f"  {o // 1024} Ko, {time.time() - t:.0f} s")
+    B = np.nan_to_num(D["eau"], nan=-1)[:h // 4 * 4, :w // 4 * 4]; B = B.reshape(h // 4, 4, w // 4, 4).min((1, 3)) > 3.2; large = dict(x0=int(D["x0"]), z0=int(D["z0"]), pas=4, w=B.shape[1], h=B.shape[0], bits=Q.tableau(np.packbits(B.ravel(), bitorder="little")))   # là où une coque passe
+    o = Q.ecrire(ICI / "coureur" / f"vie-lieux-{circuit}.gz", lieux=S, libre=libre, large=large, bout=BOUT, long=D["n"]); np.savez_compressed(ICI / "dist" / f"vie-{circuit}.npz", libre=L, x0=D["x0"], z0=D["z0"], G=D["G"], obs=D["obs"], mare=D["eau"] >= 0, X=D["R"]["x"], Z=D["R"]["z"], **{k: C_[:, [0, 2]] for k, C_ in C.items()}, **{k + "_vu": v.sum(1) for k, v in V.items()}); print(f"  {o // 1024} Ko, {time.time() - t:.0f} s")
 
 
 if __name__ == "__main__":

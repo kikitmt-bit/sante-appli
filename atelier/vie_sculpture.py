@@ -41,12 +41,25 @@ def _boule(px, py, pz, c, r, R):
 
 
 @nb.njit(fastmath=True, cache=True)
+def _boite(px, py, pz, c, r, a, R):
+    """une boîte aux coins arrondis (a) : pour ce qui n'est pas vivant, un tracteur, un train"""
+    x, y, z = px - c[0], py - c[1], pz - c[2]; u, v, w = abs(R[0, 0] * x + R[1, 0] * y + R[2, 0] * z) - r[0] + a, abs(R[0, 1] * x + R[1, 1] * y + R[2, 1] * z) - r[1] + a, abs(R[0, 2] * x + R[1, 2] * y + R[2, 2] * z) - r[2] + a
+    return (max(u, 0.) ** 2 + max(v, 0.) ** 2 + max(w, 0.) ** 2) ** .5 + min(max(u, max(v, w)), 0.) - a
+
+
+@nb.njit(fastmath=True, cache=True)
+def _roue(px, py, pz, c, r, a):
+    """une roue, son axe en travers ; r : sa demi-largeur, son rayon"""
+    u, v = abs(px - c[0]) - r[0] + a, ((py - c[1]) ** 2 + (pz - c[2]) ** 2) ** .5 - r[1] + a; return (max(u, 0.) ** 2 + max(v, 0.) ** 2) ** .5 + min(max(u, v), 0.) - a
+
+
+@nb.njit(fastmath=True, cache=True)
 def _champ(px, py, pz, sorte, debut, fin, D, fond, e, miroir, signe, boite):
     f = 1e9
     for i in range(len(sorte)):
         x = abs(px) if miroir[i] else px; c = boite[i]
         if signe[i] > 0 and f < 1e8 and max(max(c[0] - x, x - c[3]), max(max(c[1] - py, py - c[4]), max(c[2] - pz, pz - c[5]))) > max(f, 0.) + fond[i] + .002: continue   # trop loin pour compter
-        d = _tube(x, py, pz, D[debut[i]:fin[i]], e[i]) if sorte[i] == 0 else _boule(x, py, pz, D[debut[i], :3], D[debut[i] + 1, :3], D[debut[i] + 2:debut[i] + 5, :3])
+        d = _tube(x, py, pz, D[debut[i]:fin[i]], e[i]) if sorte[i] == 0 else (_boule(x, py, pz, D[debut[i], :3], D[debut[i] + 1, :3], D[debut[i] + 2:debut[i] + 5, :3]) if sorte[i] == 1 else (_boite(x, py, pz, D[debut[i], :3], D[debut[i] + 1, :3], D[debut[i], 3], D[debut[i] + 2:debut[i] + 5, :3]) if sorte[i] == 2 else _roue(x, py, pz, D[debut[i], :3], D[debut[i] + 1, :3], D[debut[i], 3])))
         k = fond[i]
         if signe[i] < 0: h = max(k - abs(-d - f), 0.) / max(k, 1e-9); f = max(f, -d) + h * h * k * .25   # creuser
         else: h = max(k - abs(d - f), 0.) / max(k, 1e-9); f = min(f, d) - h * h * k * .25
@@ -95,7 +108,7 @@ def rotation(x=0, y=0, z=0):
 def _emballer(V):
     D, debut, fin = [], [], []
     for v in V: debut.append(len(D)); D += [list(np.r_[l, np.zeros(5 - len(l))]) for l in v["d"]]; fin.append(len(D))
-    c = lambda k, t: np.array([v[k] for v in V], t); boite = np.array([np.r_[(q := np.asarray([l[:3] for l in (v["d"] if v["sorte"] == 0 else v["d"][:1])], float)).min(0) - (r := max(max(l[3:5]) for l in v["d"]) * 1.45 if v["sorte"] == 0 else max(v["d"][1])), q.max(0) + r] for v in V])
+    c = lambda k, t: np.array([v[k] for v in V], t); boite = np.array([np.r_[(q := np.asarray([l[:3] for l in (v["d"] if v["sorte"] == 0 else v["d"][:1])], float)).min(0) - (r := max(max(l[3:5]) for l in v["d"]) * 1.45 if v["sorte"] == 0 else max(v["d"][1]) if v["sorte"] == 1 else float(np.linalg.norm(v["d"][1]))), q.max(0) + r] for v in V])
     return c("sorte", "i8"), np.array(debut, "i8"), np.array(fin, "i8"), np.array(D, float), c("fond", float), c("carre", float), c("miroir", bool), c("signe", "i8"), boite
 
 
@@ -106,16 +119,22 @@ class Sculpture:
     def _v(s, os, sorte, d, fond=.04, carre=2., miroir=False, signe=1): return dict(os=os, sorte=sorte, d=d, fond=fond, carre=carre, miroir=miroir, signe=signe)
     def tube(s, os, A, courber=True, part=None, **k): v = s._v(os, 0, courbe(A) if courber else np.asarray(A, float), **k); (s.volumes if part is None else part).append(v); return s
     def boule(s, os, c, r, tourne=(0, 0, 0), part=None, **k): v = s._v(os, 1, [list(c), list(r if np.ndim(r) else (r, r, r)), *rotation(*tourne).tolist()], **k); (s.volumes if part is None else part).append(v); return s
+    def boite(s, os, c, r, coin=.05, tourne=(0, 0, 0), part=None, **k): v = s._v(os, 2, [[*c, coin], list(r), *rotation(*tourne).tolist()], **{"fond": .001, **k}); (s.volumes if part is None else part).append(v); return s   # r : les trois demi-côtés
+    def roue(s, os, c, large, rayon, coin=.04, part=None, **k): v = s._v(os, 3, [[*c, coin], [large, rayon, rayon]], **{"fond": .001, **k}); (s.volumes if part is None else part).append(v); return s
     def part(s, piece, pas=None, triangles=(200, 80, 0)):
         """une pièce à part (corne, oreille, œil) ; triangles : pour les trois finesses, 0 : absente"""
         p = dict(piece=piece, volumes=[], pas=pas or s.pas, triangles=triangles); s.parts.append(p); return p["volumes"]
     def zone(s, piece, g, parts=()): s.zones.append((piece, g, parts))
 
+    def decoupe(s, piece, plans, dedans, parts=()):
+        """une couleur aux bords bien droits (des fenêtres, les fuseaux d'un ballon) : on coupe d'abord le long de chaque plan ((nx, ny, nz), distance), puis dedans(milieux) dit quels triangles changent de couleur"""
+        s.zones.append((piece, (plans, dedans), parts))
+
     # ---- de la pâte aux triangles
     def _mailler(s, V, pas, cibles):
         E = _emballer(V); B = []
         for v in V:
-            d = np.asarray([np.r_[l, np.zeros(5 - len(l))] for l in v["d"]]); c, r = (d[:, :3], d[:, 3:].max()) if v["sorte"] == 0 else (d[:1, :3], d[1, :3].max())
+            d = np.asarray([np.r_[l, np.zeros(5 - len(l))] for l in v["d"]]); c, r = (d[:, :3], d[:, 3:].max()) if v["sorte"] == 0 else (d[:1, :3], d[1, :3].max() if v["sorte"] == 1 else np.linalg.norm(d[1, :3]))
             for m in ([1, -1] if v["miroir"] else [1]): q = c * [m, 1, 1]; B += [q.min(0) - r, q.max(0) + r]
         B = np.array(B); a, b = B.min(0) - pas * 4, B.max(0) + pas * 4; G = [np.arange(a[i], b[i] + pas, pas) for i in range(3)]
         F = _grille(*G, pas, *E); P, I, *_ = marching_cubes(F, 0.); P = np.stack([np.interp(P[:, i], np.arange(len(G[i])), G[i]) for i in range(3)], 1); I = I[:, ::-1].copy(); R = []
@@ -141,6 +160,7 @@ class Sculpture:
         for v in V:
             for cote, m in (("", 1), ("_d", -1)) if v["miroir"] else (("", 1),):
                 o = v["os"]; o = o[:-2] + cote if cote and o.endswith("_g") else o; w = dict(v, miroir=False, fond=0.); f = _points(P * [m, 1, 1], *_emballer([w])); k = s.noms.index(o); D[:, k] = np.minimum(D[:, k], f)
+        if n == 1: return np.zeros((len(P), 2), "i8"), np.ones(len(P))   # d'un seul bloc
         o = np.argsort(D, 1)[:, :2]; d = np.take_along_axis(D, o, 1); w = np.clip(.5 + (d[:, 1] - d[:, 0]) / (2 * doux), .5, 1); w = .5 + .5 * (lambda t: t * t * (3 - 2 * t))((w - .5) * 2); return o, w
 
     def couper(s, P, N, O, W, C, I, g, piece, de):
@@ -155,7 +175,7 @@ class Sculpture:
             ab, ac = milieu(a, b), milieu(a, c); m = len(mi)
             for x, cote in ((ab, a), (ac, a), (ab, b), (ac, b)): P2.append(x[0]); N2.append(x[1]); O2.append(x[2]); W2.append(x[3]); C2.append(C[cote]); V2.append(S[cote])
             i0, i1, i2, i3 = (base + k * m + r for k in range(4)); J += [np.stack([a, i0, i1], 1), np.stack([i2, b, c], 1), np.stack([i2, c, i3], 1)]
-        P, N, O, W, C, S, I = np.concatenate(P2), np.concatenate(N2), np.concatenate(O2), np.concatenate(W2), np.concatenate(C2), np.concatenate(V2), np.concatenate(J); C = np.where(S, piece, C); return P, N, O, W, C, I
+        P, N, O, W, C, S, I = np.concatenate(P2), np.concatenate(N2), np.concatenate(O2), np.concatenate(W2), np.concatenate(C2), np.concatenate(V2), np.concatenate(J); C = C if piece is None else np.where(S, piece, C); return P, N, O, W, C, I
 
     def fabriquer(s, doux=None):
         """{finesse: (P, N, os, part, pièce, triangles)} ; pièces : la liste des noms, « robe » en premier"""
@@ -169,6 +189,10 @@ class Sculpture:
                 for q, g, parts in s.zones:
                     if piece == "robe" and not parts or piece in parts:
                         if q not in pieces: pieces.append(q)
+                        if isinstance(g, tuple):
+                            for n, l, *ou in g[0]:   # ou : les triangles que ce plan concerne, d'après leur milieu
+                                m = ou[0](P[I].mean(1)) if ou else np.ones(len(I), bool); reste = I[~m]; P, N, O, W, C, i = s.couper(P, N, O, W, C, I[m], lambda p: p @ np.array(n, float) - l, None, list(range(len(pieces)))); I = np.concatenate([reste, i])
+                            d = g[1](P[I].mean(1)); a, i = np.unique(I[d], return_inverse=True); I = np.concatenate([I[~d], i.reshape(-1, 3) + len(P)]); P, N, O, W, C = (np.concatenate([v, v[a]]) for v in (P, N, O, W, C)); C = C.copy(); C[len(C) - len(a):] = pieces.index(q); continue
                         P, N, O, W, C, I = s.couper(P, N, O, W, C, I, g, pieces.index(q), list(range(len(pieces))))
                 F[nom].append((P, N, O, W, C, I))
         R = {}

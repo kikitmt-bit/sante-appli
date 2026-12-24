@@ -14,11 +14,11 @@ async function lireLieux() {
 const seVoitDe = (G, i, bout) => { const L = VIE.L, b = ((bout % L.bouts) + L.bouts) % L.bouts; return G.v[i * L.ligne + (b >> 3)] >> (b & 7) & 1; };
 const libreEn = (x, z) => { const q = VIE.L.libre, i = Math.floor((x - q.x0) / q.pas), j = Math.floor((z - q.z0) / q.pas), k = j * q.w + i; return i >= 0 && j >= 0 && i < q.w && j < q.h && !!(q.bits[k >> 3] >> (k & 7) & 1); };
 /* un endroit devant nous, de a à b mètres, qu'on ne voit pas encore mais qu'on verra ; ok(G, i, d) : ce que la bête demande (d : à combien de la route) */
-function trouverLieu(genre, a, b, ok, cachee = true) {
+function trouverLieu(genre, a, b, ok, cachee = true, mini = 3) {
   const G = VIE.L.lieux[genre], ici = Math.floor(S.s / VIE.L.bout), L = []; if (!G) return null;
   for (let i = 0; i < G.n; i++) {
     const av = typeof M_ARRIVEE === "undefined" ? ((G.m[i] - S.s) % LONG + LONG) % LONG : G.m[i] - S.s; if (av < a || av > b || !ok(G, i, Math.abs(G.d[i]))) continue;
-    if (cachee && (seVoitDe(G, i, ici) || seVoitDe(G, i, ici + 1) || seVoitDe(G, i, ici - 1))) continue; let vu = 0; for (let k = 1; k * VIE.L.bout < av + 16; k++) vu += seVoitDe(G, i, ici + k); if (vu >= 3) L.push(i);
+    if (cachee && (seVoitDe(G, i, ici) || seVoitDe(G, i, ici + 1) || seVoitDe(G, i, ici - 1))) continue; let vu = 0; for (let k = 1; k * VIE.L.bout < av + 16; k++) vu += seVoitDe(G, i, ici + k); if (vu >= mini) L.push(i);
   }
   if (!L.length) return null; const i = parmi(L); return {genre, i, x: G.x[i], y: G.y[i], z: G.z[i], l: G.l[i], o: G.o[i] / 15, d: G.d[i], m: G.m[i]};
 }
@@ -156,31 +156,31 @@ async function troupe(nom, n) {   // l'espèce est lue, et part à la carte grap
   return T1;
 }
 function tirerScene() {
-  if (VIE_VEUT && SCENES[VIE_VEUT] && !VIE.force) return VIE_VEUT; const h = AMBIANCE.cle, G = VIE.L.lieux;
-  const L = Object.entries(SCENES).filter(([k, F]) => G[F.genre] && G[F.genre].n && !VIE.scenes.some(s => s.nom === k)).map(([k, F]) => [k, (F.chance[h] === undefined ? F.chance.jour : F.chance[h]) * (VIE.vus.includes(k) ? .22 : 1) * (VIE.derniers.includes(k) ? .55 : 1)]).filter(l => l[1] > 0); return L.length ? auSort(L) : null;
+  if (VIE_VEUT && SCENES[VIE_VEUT] && SCENES[VIE_VEUT].chance && !VIE.force) return VIE_VEUT; const h = AMBIANCE.cle, G = VIE.L.lieux;
+  const L = Object.entries(SCENES).filter(([k, F]) => F.chance && G[F.genre] && G[F.genre].n && !VIE.scenes.some(s => s.nom === k)).map(([k, F]) => [k, (F.chance[h] === undefined ? F.chance.jour : F.chance[h]) * (VIE.vus.includes(k) ? .22 : 1) * (VIE.derniers.includes(k) ? .55 : 1)]).filter(l => l[1] > 0); return L.length ? auSort(L) : null;
 }
-function lieuPour(F) { const [a, b] = F.avance || [70, 420], ok = (G, i, d) => d >= F.de && d <= F.a && (!F.large || G.l[i] >= F.large) && (!F.ici || F.ici({m: G.m[i], l: G.l[i], d})) && VIE.scenes.every(s => Math.hypot(s.lieu.x - G.x[i], s.lieu.z - G.z[i]) > 45); return trouverLieu(F.genre, a, b, ok, F.cache !== false); }
+function lieuPour(F) { const [a, b] = F.avance || [70, 420], ok = (G, i, d) => d >= F.de && d <= F.a && (!F.large || G.l[i] >= F.large) && (!F.ici || F.ici({m: G.m[i], l: G.l[i], d})) && VIE.scenes.every(s => s.F.fond || Math.hypot(s.lieu.x - G.x[i], s.lieu.z - G.z[i]) > 45); return trouverLieu(F.genre, a, b, ok, F.cache !== false, F.vu); }
 function nouvelleScene(voulue, la) {
   const nom = voulue || tirerScene(); if (!nom) return false; const F = SCENES[nom], lieu = la || lieuPour(F); if (!lieu) return false; const sc = new Scene(nom, lieu); VIE.scenes.push(sc);
   (async () => { for (const [e, n] of Object.entries(F.especes)) await troupe(e, n); if (!VIE.scenes.includes(sc)) return; if (!la && (F.cache !== false ? encoreVisible(sc) : F.ciel && F.ciel(sc.lieu))) { sc.lieu = lieuPour(F); if (!sc.lieu || F.ciel && F.ciel(sc.lieu)) return finir(sc); } F.installe(sc); sc.pret = true; if (!sc.betes.length) finir(sc); else { VIE.vus = [nom, ...VIE.vus.filter(k => k !== nom)].slice(0, 6); if (nom === VIE_VEUT) VIE.force = true; } })().catch(e => { console.warn("la nature :", e); finir(sc); });
   return true;
 }
-const encoreVisible = sc => { const G = VIE.L.lieux[sc.lieu.genre], ici = Math.floor(S.s / VIE.L.bout); return !!(seVoitDe(G, sc.lieu.i, ici) || seVoitDe(G, sc.lieu.i, ici + 1)); };
+const encoreVisible = sc => { const G = VIE.L.lieux[sc.lieu.genre]; if (!G) return false; const ici = Math.floor(S.s / VIE.L.bout); return !!(seVoitDe(G, sc.lieu.i, ici) || seVoitDe(G, sc.lieu.i, ici + 1)); };
 function finir(sc) { VIE.scenes = VIE.scenes.filter(s => s !== sc); }
-function vieDepart() { VIE.scenes = []; VIE.derniers = lireReglage(CLE_VIE_VUS, []) || []; VIE.vus = []; VIE.m = 0; VIE.sAvant = null; VIE.prochain = VIE_VEUT ? 0 : entre2(20, 180); VIE.force = false; VIE.bruit = -1; for (const t of VIE.troupes.values()) t.poser([]); }
+function vieDepart() { VIE.scenes = []; VIE.derniers = lireReglage(CLE_VIE_VUS, []) || []; VIE.vus = []; VIE.m = 0; VIE.sAvant = null; VIE.prochain = VIE_VEUT ? 0 : entre2(20, 180); VIE.force = false; VIE.bruit = -1; VIE.t0 = VIE.t; loinDepart(); for (const t of VIE.troupes.values()) t.poser([]); }
 const V_VIE = new THREE.Vector3();
 function vieMaj(dt) {
   if (!VIE.L || !S.mode || MENU.ouvert) return; if (!VIE.voulue) { if (VIE.scenes.length) { VIE.scenes = []; for (const t of VIE.troupes.values()) t.poser([]); } return; }
   VIE.t += dt; const a = at(S.s), listes = new Map(), e = camera.matrixWorld.elements, tan = Math.tan(camera.fov * Math.PI / 360) * 1.06; VIE.moi.set(a.x, a.y, a.z); if (VIE.sAvant !== null) { const d = ecart(S.s, VIE.sAvant); if (Math.abs(d) < 60) VIE.m += Math.max(0, d); } VIE.sAvant = S.s;
-  if (VIE.m >= VIE.prochain && VIE.scenes.length < 4 && !ARRIVEE.photo) { const ok = nouvelleScene(); VIE.prochain = VIE.m + (ok ? entre2(170, 480) : 25); if (ok) ecrireReglage(CLE_VIE_VUS, VIE.vus.slice(0, 4)); }
+  loinMaj(); if (VIE.m >= VIE.prochain && VIE.scenes.filter(s => !s.F.fond).length < 4 && !ARRIVEE.photo) { const ok = nouvelleScene(); VIE.prochain = VIE.m + (ok ? entre2(170, 480) : 25); if (ok) ecrireReglage(CLE_VIE_VUS, VIE.vus.slice(0, 4)); }
   if (!TACHES_VIE.o) TACHES_VIE.faire(); TACHES_VIE.n = 0; const fx = Math.sin(a.h), fz = -Math.cos(a.h), px = e[12], py = e[13], pz = e[14]; let n = 0;
   for (const sc of VIE.scenes) {
     if (!sc.pret) continue; sc.t += dt; let reste = 0;
     for (const b of sc.betes) {
-      if (b.absent) continue; const dx = b.x - a.x, dz = b.z - a.z; b.dMoi = Math.hypot(dx, dz); b.devant = dx * fx + dz * fz; const vue = b.vue; b.vue = false; if (!(sc.F.vieMax && sc.t > sc.F.vieMax) && b.devant > -(sc.F.garde || 26) || vue && (sc.F.cache === false ? b.dMoi < 330 : encoreVisible(sc))) reste = 1; if (b.dMoi > 420) continue; sc.F.gestes(b, dt, sc);
+      if (b.absent) continue; const dx = b.x - a.x, dz = b.z - a.z; b.dMoi = Math.hypot(dx, dz); b.devant = dx * fx + dz * fz; const vue = b.vue; b.vue = false; if (!(sc.F.vieMax && sc.t > sc.F.vieMax) && b.devant > -(sc.F.garde || 26) || vue && (sc.F.cache === false ? b.dMoi < (sc.F.porte || 330) : encoreVisible(sc))) reste = 1; if (b.dMoi > (sc.F.porte || 420)) continue; sc.F.gestes(b, dt, sc); if (b.pasLa) continue;
       // ce que la caméra voit
       const x = b.x - px, y = b.y + .5 * b.taille - py, z = b.z - pz, w = -(e[8] * x + e[9] * y + e[10] * z), r = (b.E.rayon || 1.6) * b.taille; if (w < -r) continue; if (Math.abs(e[0] * x + e[1] * y + e[2] * z) > Math.max(w, 0) * tan * camera.aspect + r * 1.4 || Math.abs(e[4] * x + e[5] * y + e[6] * z) > Math.max(w, 0) * tan + r * 1.4) continue;
-      b.vue = true; b.loin = Math.max(.1, w); if (w / Math.max(.25, b.E.rayon || 1.6) > 300) continue; if (!listes.has(b.troupe)) listes.set(b.troupe, []); listes.get(b.troupe).push(b); n++; if (b.pose && b.E.long && w < 90) TACHES_VIE.noter(b.x, b.y + .03, b.z, b.cap, b.E.long * .52 * b.taille, b.E.large * .8 * b.taille, b.pav || 0, b.pco || 0, .36 * (1 - .75 * sc.lieu.o));
+      b.vue = true; b.loin = Math.max(.1, w); if (w / Math.max(.25, b.E.rayon || 1.6) > (sc.F.fond ? 400 : 300)) continue; if (!listes.has(b.troupe)) listes.set(b.troupe, []); listes.get(b.troupe).push(b); n++; if (b.pose && b.E.long && w < 90) TACHES_VIE.noter(b.x, b.y + .03, b.z, b.cap, b.E.long * .52 * b.taille, b.E.large * .8 * b.taille, b.pav || 0, b.pco || 0, .36 * (1 - .75 * sc.lieu.o));
     }
     if (!reste) finir(sc);
   }

@@ -13,19 +13,21 @@ const lireEspece = nom => { if (!ESPECES.has(nom)) ESPECES.set(nom, (async () =>
   return E; })().catch(e => { ESPECES.delete(nom); throw e; })); return ESPECES.get(nom); };
 
 // VIE_MAX : dans une troupe, une seule bête au plus en finesse de près, et trois en tout qui ne sont pas « loin » : un troupeau ne doit pas coûter plus qu'un cycliste
+const AIR_VIE = {ballon: .30, parapente: .26, autorail: .8};   // haut dans le ciel, l'air est plus clair qu'au ras du sol : l'air compté, une part du vrai
 const PIECES_VIE = 48;   // les couleurs d'une espèce : ses pièces, fois ses robes
 const OS_VIE = `attribute vec4 aP, aN, aOs; attribute vec2 iQui; uniform highp sampler2D uOs; uniform highp vec3 uGrille;
   mat4 lireOs(float o) { float x = (o * 3. + .5) * uGrille.x, y = (iQui.x + .5) * uGrille.y; return mat4(texture2D(uOs, vec2(x, y)), texture2D(uOs, vec2(x + uGrille.x, y)), texture2D(uOs, vec2(x + 2. * uGrille.x, y)), vec4(0., 0., 0., 1.)); }
   void plier(out vec3 lieu, out vec3 normale) { float w = aP.w / 16384.; mat4 m = lireOs(aOs.x) * w + lireOs(aOs.y) * (1. - w); lieu = (vec4(aP.xyz * uGrille.z, 1.) * m).xyz; normale = (vec4(aN.xyz, 0.) * m).xyz; }\n`;
 const MATIERES_VIE = {
-  corps: {vertexShader: `${LUMIERE} attribute vec3 iBain; ${OS_VIE} uniform vec3 uPieces[${PIECES_VIE}]; uniform float uOeil; varying vec3 vClair, vSombre; varying float vJour;
+  corps: {vertexShader: `${LUMIERE} attribute vec3 iBain; ${OS_VIE} uniform vec3 uPieces[${PIECES_VIE}]; uniform float uOeil, uLueur, uAir; varying vec3 vClair, vSombre; varying float vJour;
     void main() { vec3 w, n; plier(w, n); vec4 q = viewMatrix * vec4(w, 1.); vJour = max(dot(normalize(n), SOLEIL), 0.); vec3 couleur = uPieces[int(aOs.z + iQui.y + .5)];
-      vec3 clair = couleur * vec3(1., .985882, .965294), sombre = couleur * vec3(.66, .69, .84); float l = dot(clair, vec3(.3, .59, .11)); clair += (1. - clair) * vec3(.4, .4, .3) * l * l; vec3 b = w - cameraPosition;
-      vClair = perso(clair * iBain, b, -q.z); vSombre = perso(sombre * mix(vec3(1.), iBain, .74), b, -q.z);
-      @NUIT float ph = phare(w); vec3 eclat = couleur * vec3(1.5, 1.34, 1.02) * ph; vClair += eclat; vSombre += eclat * .72; if (abs(aOs.z - uOeil) < .5) { vClair = vSombre = mix(vClair, vec3(.86, .95, .58), min(1., ph * 5.)); } NUIT@ gl_Position = projectionMatrix * q; }`,
+      vec3 clair = couleur * vec3(1., .985882, .965294), sombre = couleur * vec3(.66, .69, .84); float l = dot(clair, vec3(.3, .59, .11)); clair += (1. - clair) * vec3(.4, .4, .3) * l * l; vec3 b = (w - cameraPosition) * uAir; float z = -q.z * uAir;
+      vClair = perso(clair * iBain, b, z); vSombre = perso(sombre * mix(vec3(1.), iBain, .74), b, z);
+      @NUIT float ph = phare(w); vec3 eclat = couleur * vec3(1.5, 1.34, 1.02) * ph; vClair += eclat; vSombre += eclat * .72; if (abs(aOs.z - uOeil) < .5) { vClair = vSombre = mix(vClair, vec3(.86, .95, .58), min(1., ph * 5.)); } if (abs(aOs.z - uLueur) < .5) vClair = vSombre = vec3(1., .85, .55); NUIT@ gl_Position = projectionMatrix * q; }`,
     fragmentShader: "precision mediump float; varying vec3 vClair, vSombre; varying float vJour; void main() { gl_FragColor = vec4(mix(vSombre, vClair, clamp((vJour - .2) / max(fwidth(vJour), 1e-4) + .5, 0., 1.)), 1.); }"},
   trait: lisse => ({side: THREE.BackSide, vertexShader: `${OS_VIE} ${TRAIT_LOIN(lisse)}
-    void main() { vec3 w, n; plier(w, n); vec4 v = viewMatrix * vec4(w, 1.), q = projectionMatrix * v; vec2 d = (mat3(viewMatrix) * n).xy; float l = length(d); if (l > 1e-4) q.xy += d / l * epais(v.z) * uTaille.y / 1080. * 2. / uTaille * q.w;
+    void main() { vec3 w, n; plier(w, n); vec4 v = viewMatrix * vec4(w, 1.), q = projectionMatrix * v; vec2 d = (mat3(viewMatrix) * n).xy; float l = length(d); float e = epais(v.z); if (e < .22) { gl_Position = vec4(2., 2., 2., 1.); return; }   /* passé 90 m, le trait ne ferait plus que des points noirs */
+      if (l > 1e-4) q.xy += d / l * e * uTaille.y / 1080. * 2. / uTaille * q.w;
       vec4 r = projectionMatrix * vec4(v.xy, v.z - .04, 1.); q.z = r.z / r.w * q.w; gl_Position = q; }`, ...ENCRE_TRAIT(lisse)})
 };
 function formeBete(E, nom, qui, bain) {
@@ -48,9 +50,9 @@ const TACHES_VIE = {n: 0, max: 72, g: null, o: null, a: null, b: null,
 class Troupe {
   constructor(E, n) {
     this.E = E; this.n = n; const L = E.n * 3; this.os = new Float32Array(L * n * 4); this.image = new THREE.DataTexture(this.os, L, n, THREE.RGBAFormat, THREE.FloatType); this.image.internalFormat = "RGBA32F"; this.g = new THREE.Group(); this.g.name = "bete"; this.g.matrixAutoUpdate = false; scene.add(this.g);
-    const u = {uOs: {value: this.image}, uGrille: {value: new THREE.Vector3(1 / L, 1 / n, E.pas)}, uTaille: IMAGE.taille, uOeil: {value: E.pieces.indexOf("oeil")}, uPieces: {value: Array.from({length: PIECES_VIE}, () => new THREE.Vector3())}}; this.robes = Object.keys(E.robes);
+    const u = {uOs: {value: this.image}, uGrille: {value: new THREE.Vector3(1 / L, 1 / n, E.pas)}, uTaille: IMAGE.taille, uOeil: {value: E.pieces.indexOf("oeil")}, uLueur: {value: E.pieces.indexOf("lampe")}, uAir: {value: AIR_VIE[E.nom] || 1}, uPieces: {value: Array.from({length: PIECES_VIE}, () => new THREE.Vector3())}}; this.robes = Object.keys(E.robes);
     this.robes.forEach((r, i) => E.pieces.forEach((p, k) => { const c = new THREE.Color(E.robes[r][p] || E.robes[r].robe); u.uPieces.value[i * E.pieces.length + k].set(c.r, c.g, c.b); }));
-    const de = (o, noms) => Object.assign({uniforms: Object.fromEntries(noms.map(k => [k, u[k]]))}, o), M = this.matieres = [matiere(de(MATIERES_VIE.corps, ["uOs", "uGrille", "uPieces", "uOeil"])), matiere(de(MATIERES_VIE.trait(false), ["uOs", "uGrille", "uTaille"])), lisere(de(MATIERES_VIE.trait(true), ["uOs", "uGrille", "uTaille"]))];
+    const de = (o, noms) => Object.assign({uniforms: Object.fromEntries(noms.map(k => [k, u[k]]))}, o), M = this.matieres = [matiere(de(MATIERES_VIE.corps, ["uOs", "uGrille", "uPieces", "uOeil", "uLueur", "uAir"])), matiere(de(MATIERES_VIE.trait(false), ["uOs", "uGrille", "uTaille"])), lisere(de(MATIERES_VIE.trait(true), ["uOs", "uGrille", "uTaille"]))];
     this.formes = Object.keys(VIE_FINESSES).map(nom => {
       const qui = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2), bain = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3), g = formeBete(E, nom, qui, bain); qui.usage = bain.usage = THREE.DynamicDrawUsage;
       const L = M.slice(0, nom === "loin" ? 2 : 3).map((m, i) => { const o = new THREE.Mesh(g, m); o.name = "bete"; o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = i === 2 ? ORDRE.lisse + 3 : 0; o.visible = false; this.g.add(o); return o; }); return {nom, g, qui, bain, L};
@@ -58,12 +60,12 @@ class Troupe {
   }
   /* les bêtes à dessiner : leurs os, leur finesse ; celles qui ne sont pas dans la liste ne coûtent rien */
   poser(liste) {
-    const E = this.E, P = E.pieces.length; for (const f of this.formes) f.g.instanceCount = 0; for (const b of liste) { b.vise2 = b.loin / (b.taille * (E.vue || 1)); }
+    const E = this.E, P = E.pieces.length; for (const f of this.formes) { f.g.instanceCount = 0; f.pres = 1e9; } for (const b of liste) { b.vise2 = b.loin / (b.taille * (E.vue || 1)); }
     if (liste.length > 1) liste.sort((a, b) => a.vise2 - b.vise2);
     liste.slice(0, this.n).forEach((b, i) => {
-      b.os(this.os, i * E.n * 12); const h = b.fin || 0, d = b.vise2, j = b.fin = Math.max(i < VIE_MAX[0] ? 0 : i < VIE_MAX[1] ? 1 : 2, d > VIE_FINESSES.loin * (h === 2 ? .92 : 1) ? 2 : d > VIE_FINESSES.milieu * (h ? .9 : 1) ? 1 : 0), f = this.formes[j], k = f.g.instanceCount++; f.qui.setXY(k, i, b.robe * P); f.bain.setXYZ(k, b.bain.x, b.bain.y, b.bain.z);
+      b.os(this.os, i * E.n * 12); const h = b.fin || 0, d = b.vise2, j = b.fin = Math.max(i < VIE_MAX[0] ? 0 : i < VIE_MAX[1] ? 1 : 2, d > VIE_FINESSES.loin * (h === 2 ? .92 : 1) ? 2 : d > VIE_FINESSES.milieu * (h ? .9 : 1) ? 1 : 0), f = this.formes[j], k = f.g.instanceCount++; f.pres = Math.min(f.pres, b.loin - (E.rayon || 0) * b.taille); f.qui.setXY(k, i, b.robe * P); f.bain.setXYZ(k, b.bain.x, b.bain.y, b.bain.z);
     });
-    for (const f of this.formes) { const vu = f.g.instanceCount > 0; for (const o of f.L) o.visible = vu; if (vu) f.qui.needsUpdate = f.bain.needsUpdate = true; } this.g.visible = liste.length > 0; if (liste.length) this.image.needsUpdate = true;
+    for (const f of this.formes) { const vu = f.g.instanceCount > 0; f.L.forEach((o, i) => o.visible = vu && (i === 0 || f.pres < 92)); if (vu) f.qui.needsUpdate = f.bain.needsUpdate = true; } this.g.visible = liste.length > 0; if (liste.length) this.image.needsUpdate = true;
   }
   jeter() { scene.remove(this.g); this.image.dispose(); for (const f of this.formes) f.g.dispose(); for (const m of this.matieres) m.dispose(); }
 }
