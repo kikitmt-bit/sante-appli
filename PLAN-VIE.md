@@ -41,6 +41,10 @@ Reprendre après une coupure : `git status`, puis la première case non cochée.
 - `vie.js` : `SCENES` (qui, où, à quelle heure, ses gestes), le tirage, les places. `loin.js` : train, rameurs, tracteur, ballons, parapentes. `lueurs.js` : étoile filante, avion, lucioles. `?vie=0|1|<nom>`.
 - `sons_vie.js` : meuglement, bêlement, pluie, tonnerre lointain, train. `menu_vie.js` : « Averses », « Au hasard », « La nature » dans les Options.
 - Voir : `python outils/vie_scene.py dossier vaches heron@voie-verte` (une image), `python outils/vie_film.py dossier renard --fuite 1` (un petit film : du vélo, puis de près), `python outils/vie_menu.py` (l'image « Averses » du menu).
+- **Le haut de l'image, vu du vélo, est à 0,30 radian au-dessus de l'horizon** : ce qui vole doit passer plus bas, sinon personne ne le voit (grues à 0,23, avion et étoile filante sous 0,28 ; le train traverse 48 m avant le viaduc, pas au-dessus de nos têtes).
+- Une bête qui attend plus loin sur la route reste, même si un lacet la met un moment derrière nous à vol d'oiseau.
+- Le veau a son propre corps (`veau` de `atelier/vie_betes.py`), jamais une petite vache à cornes ; il se tient près de sa mère.
+- Les ombres des bêtes sont un peu rapprochées de l'œil (`TACHES_VIE`), sinon une pente les coupe.
 - Seul fichier d'avant touché : `code/cycliste/adversaire.js` (`deplier` renommé `deplierNombres`). Sur la voie verte, `suite.js` a une fonction du même nom : les adversaires n'y arrivaient jamais. **La version en ligne a encore ce défaut** (`?adversaires=1` seulement : ils y sont coupés d'office).
 
 ## Notes
