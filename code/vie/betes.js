@@ -1,0 +1,82 @@
+/* ============ les bêtes : une forme par espèce, pliée par la carte graphique ============
+   Chaque espèce est un petit fichier (coureur/vie-….gz, fabriqué par atelier/vie_betes.py) : trois finesses, des os, des postures, des allures. Toutes les bêtes d'une espèce se dessinent d'un seul
+   coup : leurs os sont rangés dans une petite image (une ligne par bête, trois points par os), que la carte graphique lit pour plier la forme. Même lumière et même trait que les cyclistes.
+     lireEspece(nom)               le fichier, une fois
+     new Troupe(E, n)              n bêtes au plus de cette espèce : .poser(liste) à chaque image, .jeter()
+     nouvelleBete(E, {…})          {x, y, z, cap, robe, taille}, ses gestes : .aller("brouter", 2) */
+const VIE_FINESSES = {pres: 0, milieu: 16, loin: 44}, ESPECES = new Map();
+const lireEspece = nom => { if (!ESPECES.has(nom)) ESPECES.set(nom, (async () => {
+  const E = await deballer(await lireFichier(`vie-${nom}.gz`, () => {}, DOSSIER_COUREUR)), n = E.os.length, noms = E.os.map(o => o[0]); E.nom = nom; E.n = n; E.rang = Object.fromEntries(noms.map((o, i) => [o, i]));
+  E.parents = E.os.map(o => o[1] ? E.rang[o[1]] : -1); E.pivots = Float32Array.from(E.os.flatMap(o => o[2])); E.postures = Object.fromEntries(Object.entries(E.postures).map(([k, a]) => [k, Float32Array.from(a, v => v / 4096)]));
+  for (const a of Object.values(E.allures)) a.q = Float32Array.from(deplier(a.q, n * 3 + 3), v => v / 4096);
+  return E; })().catch(e => { ESPECES.delete(nom); throw e; })); return ESPECES.get(nom); };
+
+const PIECES_VIE = 48;   // les couleurs d'une espèce : ses pièces, fois ses robes
+const OS_VIE = `attribute vec4 aP, aN, aOs; attribute vec2 iQui; uniform highp sampler2D uOs; uniform highp vec3 uGrille;
+  mat4 lireOs(float o) { float x = (o * 3. + .5) * uGrille.x, y = (iQui.x + .5) * uGrille.y; return mat4(texture2D(uOs, vec2(x, y)), texture2D(uOs, vec2(x + uGrille.x, y)), texture2D(uOs, vec2(x + 2. * uGrille.x, y)), vec4(0., 0., 0., 1.)); }
+  void plier(out vec3 lieu, out vec3 normale) { float w = aP.w / 16384.; mat4 m = lireOs(aOs.x) * w + lireOs(aOs.y) * (1. - w); lieu = (vec4(aP.xyz * uGrille.z, 1.) * m).xyz; normale = (vec4(aN.xyz, 0.) * m).xyz; }\n`;
+const MATIERES_VIE = {
+  corps: {vertexShader: `${LUMIERE} attribute vec3 iBain; ${OS_VIE} uniform vec3 uPieces[${PIECES_VIE}]; varying vec3 vClair, vSombre; varying float vJour;
+    void main() { vec3 w, n; plier(w, n); vec4 q = viewMatrix * vec4(w, 1.); vJour = max(dot(normalize(n), SOLEIL), 0.); vec3 couleur = uPieces[int(aOs.z + iQui.y + .5)];
+      vec3 clair = couleur * vec3(1., .985882, .965294), sombre = couleur * vec3(.66, .69, .84); float l = dot(clair, vec3(.3, .59, .11)); clair += (1. - clair) * vec3(.4, .4, .3) * l * l; vec3 b = w - cameraPosition;
+      vClair = perso(clair * iBain, b, -q.z); vSombre = perso(sombre * mix(vec3(1.), iBain, .74), b, -q.z); gl_Position = projectionMatrix * q; }`,
+    fragmentShader: "precision mediump float; varying vec3 vClair, vSombre; varying float vJour; void main() { gl_FragColor = vec4(mix(vSombre, vClair, clamp((vJour - .2) / max(fwidth(vJour), 1e-4) + .5, 0., 1.)), 1.); }"},
+  trait: lisse => ({side: THREE.BackSide, vertexShader: `${OS_VIE} ${TRAIT_LOIN(lisse)}
+    void main() { vec3 w, n; plier(w, n); vec4 v = viewMatrix * vec4(w, 1.), q = projectionMatrix * v; vec2 d = (mat3(viewMatrix) * n).xy; float l = length(d); if (l > 1e-4) q.xy += d / l * epais(v.z) * uTaille.y / 1080. * 2. / uTaille * q.w;
+      vec4 r = projectionMatrix * vec4(v.xy, v.z - .04, 1.); q.z = r.z / r.w * q.w; gl_Position = q; }`, ...ENCRE_TRAIT(lisse)})
+};
+function formeBete(E, nom, qui, bain) {
+  const o = E.formes[nom], g = new THREE.InstancedBufferGeometry(), garde = E.gardes = E.gardes || {}, t = (k, a, n, norme) => garde[nom + k] = garde[nom + k] || new THREE.BufferAttribute(deplier(a, n), n, norme);
+  for (const [k, [a, n]] of Object.entries(o.a)) g.setAttribute(k, t(k, a, n, k === "aN")); g.setIndex(t("i", o.i, 1)); g.setAttribute("iQui", qui); g.setAttribute("iBain", bain); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); return g;
+}
+const TACHE_VIE = {g: null, m: null};   // l'ombre à ses pieds, comme sous le vélo
+class Troupe {
+  constructor(E, n) {
+    this.E = E; this.n = n; const L = E.n * 3; this.os = new Float32Array(L * n * 4); this.image = new THREE.DataTexture(this.os, L, n, THREE.RGBAFormat, THREE.FloatType); this.image.internalFormat = "RGBA32F"; this.g = new THREE.Group(); this.g.name = "bete"; this.g.matrixAutoUpdate = false; scene.add(this.g);
+    const u = {uOs: {value: this.image}, uGrille: {value: new THREE.Vector3(1 / L, 1 / n, E.pas)}, uTaille: IMAGE.taille, uPieces: {value: Array.from({length: PIECES_VIE}, () => new THREE.Vector3())}}; this.robes = Object.keys(E.robes);
+    this.robes.forEach((r, i) => E.pieces.forEach((p, k) => { const c = new THREE.Color(E.robes[r][p] || E.robes[r].robe); u.uPieces.value[i * E.pieces.length + k].set(c.r, c.g, c.b); }));
+    const de = (o, noms) => Object.assign({uniforms: Object.fromEntries(noms.map(k => [k, u[k]]))}, o), M = this.matieres = [matiere(de(MATIERES_VIE.corps, ["uOs", "uGrille", "uPieces"])), matiere(de(MATIERES_VIE.trait(false), ["uOs", "uGrille", "uTaille"])), lisere(de(MATIERES_VIE.trait(true), ["uOs", "uGrille", "uTaille"]))];
+    this.formes = Object.keys(VIE_FINESSES).map(nom => {
+      const qui = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2), bain = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3), g = formeBete(E, nom, qui, bain); qui.usage = bain.usage = THREE.DynamicDrawUsage;
+      const L = M.slice(0, nom === "loin" ? 2 : 3).map((m, i) => { const o = new THREE.Mesh(g, m); o.name = "bete"; o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = i === 2 ? ORDRE.lisse + 3 : 0; o.visible = false; this.g.add(o); return o; }); return {nom, g, qui, bain, L};
+    });
+  }
+  /* les bêtes à dessiner : leurs os, leur finesse ; celles qui ne sont pas dans la liste ne coûtent rien */
+  poser(liste) {
+    const E = this.E, P = E.pieces.length; for (const f of this.formes) f.g.instanceCount = 0;
+    liste.slice(0, this.n).forEach((b, i) => {
+      b.os(this.os, i * E.n * 12); const d = b.loin / (b.taille * (E.vue || 1)), f = this.formes[d > VIE_FINESSES.loin ? 2 : d > VIE_FINESSES.milieu ? 1 : 0], k = f.g.instanceCount++; f.qui.setXY(k, i, b.robe * P); f.bain.setXYZ(k, b.bain.x, b.bain.y, b.bain.z);
+    });
+    for (const f of this.formes) { const vu = f.g.instanceCount > 0; for (const o of f.L) o.visible = vu; if (vu) f.qui.needsUpdate = f.bain.needsUpdate = true; } this.g.visible = liste.length > 0; if (liste.length) this.image.needsUpdate = true;
+  }
+  jeter() { scene.remove(this.g); this.image.dispose(); for (const f of this.formes) f.g.dispose(); for (const m of this.matieres) m.dispose(); }
+}
+/* une bête : où elle est, sa posture (elle passe de l'une à l'autre en douceur), son allure, et ce que ses gestes ajoutent par-dessus (oreilles, queue, regard) */
+class Bete {
+  constructor(E, o) {
+    this.E = E; Object.assign(this, {x: 0, y: 0, z: 0, cap: 0, tangage: 0, roulis: 0, robe: 0, taille: 1, loin: 10, bain: new THREE.Vector3(1, 1, 1), phase: Math.random(), marche: 0, allure: Object.keys(E.allures)[0]}, o);
+    const n = E.n * 3 + 3; this.q = new Float32Array(n); this.de = new Float32Array(n); this.plus = new Float32Array(n); this.a = this.posture || Object.keys(E.postures)[0]; this.t = 1; this.duree = 1; this.q.set(E.postures[this.a]); this.base = this.q.slice();
+  }
+  aller(nom, duree = 1) { if (nom === this.a) return; this.de.set(this.base); this.a = nom; this.t = 0; this.duree = duree; }
+  ajouter(os, x = 0, y = 0, z = 0) { const i = this.E.rang[os] * 3; if (i >= 0) { this.plus[i] += x; this.plus[i + 1] += y; this.plus[i + 2] += z; } }
+  /* v : sa vitesse au sol (m/s) ; marche : 0 à l'arrêt, 1 quand toute son allure compte */
+  avancer(dt, v = 0) {
+    const E = this.E, n = this.q.length, B = this.base, A = E.postures[this.a]; this.t = Math.min(1, this.t + dt / this.duree); const k = this.t * this.t * (3 - 2 * this.t); for (let i = 0; i < n; i++) B[i] = this.de[i] + (A[i] - this.de[i]) * k; if (this.t >= 1) B.set(A);
+    const C = E.allures[this.allure], q = this.q; if (C && this.marche > .001) { this.phase = (this.phase + v * dt / (C.pas * this.taille)) % 1; const f = this.phase * C.n, i0 = Math.floor(f) % C.n, i1 = (i0 + 1) % C.n, w = f - Math.floor(f), m = this.marche; for (let i = 0; i < n; i++) { const c = C.q[i0 * n + i] + (C.q[i1 * n + i] - C.q[i0 * n + i]) * w; q[i] = B[i] + (c - B[i]) * m; } } else q.set(B);
+    for (let i = 0; i < n; i++) q[i] += this.plus[i]; this.plus.fill(0);
+  }
+  /* ses os, en trois lignes de quatre nombres chacun, déjà à leur place dans le monde */
+  os(V, o) {
+    const E = this.E, n = E.n, q = this.q, P = E.pivots, W = Bete.W, s = this.taille; if (W.length < (n + 1) * 12) Bete.W = new Float64Array((n + 1) * 12);
+    { const m = Bete.monde, e = Bete.e; e.set(this.tangage, this.cap, this.roulis, "YXZ"); m.makeRotationFromEuler(e); const T = m.elements, i = n * 12; for (let r = 0; r < 3; r++) { for (let c = 0; c < 3; c++) Bete.W[i + r * 4 + c] = T[c * 4 + r] * s; Bete.W[i + r * 4 + 3] = r === 0 ? this.x : r === 1 ? this.y : this.z; } }
+    const M = Bete.W;
+    for (let b = 0; b < n; b++) {
+      const x = q[b * 3], y = q[b * 3 + 1], z = q[b * 3 + 2], cx = Math.cos(x), sx = Math.sin(x), cy = Math.cos(y), sy = Math.sin(y), cz = Math.cos(z), sz = Math.sin(z), px = P[b * 3], py = P[b * 3 + 1], pz = P[b * 3 + 2], p = (E.parents[b] < 0 ? n : E.parents[b]) * 12, i = b * 12;
+      const a0 = cy * cz + sy * sx * sz, a1 = sy * sx * cz - cy * sz, a2 = sy * cx, b0 = cx * sz, b1 = cx * cz, b2 = -sx, c0 = cy * sx * sz - sy * cz, c1 = sy * sz + cy * sx * cz, c2 = cy * cx;
+      let tx = px - a0 * px - a1 * py - a2 * pz, ty = py - b0 * px - b1 * py - b2 * pz, tz = pz - c0 * px - c1 * py - c2 * pz; if (E.parents[b] < 0) { tx += q[n * 3]; ty += q[n * 3 + 1]; tz += q[n * 3 + 2]; }
+      for (let r = 0; r < 3; r++) { const u = M[p + r * 4], v = M[p + r * 4 + 1], w = M[p + r * 4 + 2], j = i + r * 4; M[j] = u * a0 + v * b0 + w * c0; M[j + 1] = u * a1 + v * b1 + w * c1; M[j + 2] = u * a2 + v * b2 + w * c2; M[j + 3] = u * tx + v * ty + w * tz + M[p + r * 4 + 3]; }
+    }
+    for (let i = 0; i < n * 12; i++) V[o + i] = M[i];
+  }
+}
+Bete.W = new Float64Array(26 * 12); Bete.monde = new THREE.Matrix4(); Bete.e = new THREE.Euler();

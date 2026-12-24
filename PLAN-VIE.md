@@ -20,8 +20,8 @@ Reprendre après une coupure : `git status`, puis la première case non cochée.
 - Tout se coupe dans les Options (« La nature »), et `?vie=0`.
 
 ## Les étapes
-- [ ] 1. L'atelier des bêtes : sculpter en volumes fondus, os, gestes, trois finesses ; la matière (même lumière et même trait que les cyclistes)
-- [ ] 2. La vache (Salers et autres robes) : brouter, regarder, ruminer couchée, marcher. L'étalon de qualité : la regarder de près et à la distance du jeu
+- [x] 1. L'atelier des bêtes : sculpter en volumes fondus, os, gestes, trois finesses ; la matière (même lumière et même trait que les cyclistes)
+- [x] 2. La vache (Salers et autres robes) : brouter, regarder, ruminer couchée, marcher. L'étalon de qualité : la regarder de près et à la distance du jeu
 - [ ] 3. Mouton, cheval, chevreuil, renard, lièvre, chat, écureuil, hérisson, marmotte
 - [ ] 4. Les oiseaux : milan qui tourne, héron, canards, chouette, petits oiseaux qui s'envolent, hirondelles, grues en V
 - [ ] 5. Le tirage : qui est là, où, selon l'heure et le circuit ; `code/vie/vie.js` ; petit col et voie verte
