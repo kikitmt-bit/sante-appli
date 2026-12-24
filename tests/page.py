@@ -182,15 +182,15 @@ CROISEMENTS = """N => { const vrai = dessiner; dessiner = () => {}; DIAG.course 
     if (pire < 9) pires.push(+pire.toFixed(2)); }
   FANTOME_C.vu = false; FANTOME.sG = null; dessiner = vrai; return {croisements: pires.length, pire: Math.min(...pires), gauche: +gauche.toFixed(2)}; }"""
 # une sortie de sept minutes à 130 W, sans dessiner : combien on en croise, et personne n'apparaît sous nos yeux
-SORTIE = """() => { const vrai = dessiner, r0 = recruter; dessiner = () => {}; DIAG.course = null; S.s = LONG - ELAN; S.dist = 0; pelotonDepart(); let v = 0, surprises = 0, croises = 0, visibles = 0, faux = [], saut = 0, n = 0, trous = 0, rang0 = 0; const vus = new Set(), avant = new Map(), vu = new Map(); TABLEAU.ordre = [];
-  recruter = d => { if (S.dist > 5 && seVoit(d)) surprises++; return r0(d); };
-  for (let t = 0; t < 420; t += 1 / 30) { v = t < 2 ? 0 : physiqueVelo(v, 130, PISTE.PENTE[idx(S.s)], 1 / 30); S.vd = S.v2 = S.v = v; S.s += v / 30; S.dist += v / 30; if (S.s >= LONG) S.s -= LONG; poserImage(1 / 30);
-    for (const b of PELOTON.L) { const a = avant.get(b); if (a * b.d < 0) croises++; avant.set(b, b.d); if (b.corps) vus.add(b); } visibles = Math.max(visibles, PELOTON.L.filter(b => b.corps && b.d > -4).length);
+SORTIE = """watts => { const vrai = dessiner, r0 = recruter; dessiner = () => {}; DIAG.course = null; S.s = LONG - ELAN; S.dist = 0; pelotonDepart(); let v = 0, surprises = 0, croises = 0, visibles = 0, faux = [], saut = 0, n = 0, trous = 0, rang0 = 0, venu = null, lui = null, ensemble = 0; const enCourse = () => PELOTON.L.filter(b => !b.hors).length, vus = new Set(), avant = new Map(), vu = new Map(); TABLEAU.ordre = [];
+  recruter = (d, R) => { if (S.dist > 5 && seVoit(d)) surprises++; const b = r0(d, R); if (R) venu = {d: Math.round(d), force: +b.force.toFixed(2)}, lui = b; return b; };
+  for (let t = 0; t < 420; t += 1 / 30) { v = t < 2 ? 0 : physiqueVelo(v, watts, PISTE.PENTE[idx(S.s)], 1 / 30); S.vd = S.v2 = S.v = v; S.s += v / 30; S.dist += v / 30; if (S.s >= LONG) S.s -= LONG; poserImage(1 / 30);
+    for (const b of PELOTON.L) { const a = avant.get(b); if (a * b.d < 0) croises++; avant.set(b, b.d); if (b.corps) { vus.add(b); if (b === lui && b.d > -4) ensemble++; if (b !== lui && b.fiche.rencontre) faux.push('deux rencontres'); } } visibles = Math.max(visibles, PELOTON.L.filter(b => b.corps && b.d > -4).length);
     // le tableau de course : le compte est toujours bon, la place ne bouge que d'un cran, les écarts rangés et sans saut, toujours quelqu'un devant et derrière s'il en reste
-    const P = PELOTON, r = rangCourse(); if (P.avant < 0 || P.apres < 0 || P.avant + P.apres + P.L.length + 1 !== PARTANTS || rang0 && Math.abs(r - rang0) > 1 || P.L.length > 5) faux.push(Math.round(t) + " s : place " + r + " après " + rang0 + ", " + P.avant + "+" + P.L.length + "+" + P.apres); rang0 = r;
+    const P = PELOTON, r = rangCourse(); if (P.avant < 0 || P.apres < 0 || P.avant + P.apres + enCourse() + 1 !== PARTANTS || rang0 && Math.abs(r - rang0) > 1 || P.L.length > (venu ? 7 : 5)) faux.push(Math.round(t) + " s : place " + r + " après " + rang0 + ", " + P.avant + "+" + P.L.length + "+" + P.apres); rang0 = r;
     if (++n % 8) continue; const l = lignesTableau(8 / 30), i = l.findIndex(o => o.cle === "moi"), s = l.map(o => Math.abs(o.s)); TABLEAU.ordre = l.map(o => o.cle); if (l.some((o, k) => o.cote !== Math.sign(i - k)) || s.some((x, k) => k && (k <= i ? x > s[k - 1] + .5 : x < s[k - 1] - .5))) faux.push(Math.round(t) + " s : " + l.map(o => o.nom + " " + o.s.toFixed(1)).join(", "));
-    if (P.avant > 0 && !P.L.some(b => b.devant) || P.apres > 0 && P.L.every(b => b.devant)) trous++; for (const o of l) if (o.cle.fiche) { if (vu.has(o.cle) && n - vu.get(o.cle)[0] === 8 && t > 15) saut = Math.max(saut, Math.abs(o.s - vu.get(o.cle)[1])); vu.set(o.cle, [n, o.s]); } }
-  recruter = r0; dessiner = vrai; return {metres: Math.round(S.dist), vus: vus.size, croises, visibles, surprises, place: placeCourse(), trous: Math.round(100 * trous * 8 / n), saut: +saut.toFixed(1), faux: faux.slice(0, 5), tous: [...vus].map(b => b.allure.nom + " " + b.fiche.modele).join(", ")}; }"""
+    if (P.avant > 0 && !P.L.some(b => b.devant && !b.hors) || P.apres > 0 && P.L.every(b => b.devant || b.hors)) trous++; if (l.some(o => o.cle.hors)) faux.push('un engin au tableau'); for (const o of l) if (o.cle.fiche) { if (vu.has(o.cle) && n - vu.get(o.cle)[0] === 8 && t > 15) saut = Math.max(saut, Math.abs(o.s - vu.get(o.cle)[1])); vu.set(o.cle, [n, o.s]); } }
+  recruter = r0; dessiner = vrai; return {metres: Math.round(S.dist), vus: vus.size, croises, visibles, surprises, place: placeCourse(), trous: Math.round(100 * trous * 8 / n), saut: +saut.toFixed(1), faux: faux.slice(0, 5), venu, ensemble: Math.round(ensemble / 30), tous: [...vus].map(b => b.allure.nom + " " + b.fiche.modele).join(", ")}; }"""
 
 
 # un tour, les adversaires posés par le jeu : aucun ne monte ni ne descend plus vite que la route (aux bouts du pont, ils plongeaient de 40 cm : Kiki, 23/12), et mon guidon ne donne pas d'à-coup
@@ -233,14 +233,26 @@ def adversaires():
     with ouvrir("leger=1&diag=1&adversaires=1&hasard=11&ambiance=nuit") as (p, s):
         pas_a_pas(p); c = p.evaluate(CROISEMENTS, 60); dire("adversaires", **c); assert c["croisements"] > 25 and c["pire"] > .8 and c["gauche"] > -2.7, c
         for k in range(2):
-            o = p.evaluate(SORTIE); dire("adversaires", **o); assert o["vus"] >= 2 and o["croises"] >= 1 and o["visibles"] <= 3 and not o["surprises"], o; assert not o["faux"] and o["trous"] <= 4 and o["saut"] < 2 and o["place"]["sur"] == 12, o
+            o = p.evaluate(SORTIE, 130); dire("adversaires", **o); assert o["vus"] >= 2 and o["croises"] >= 1 and o["visibles"] <= 3 and not o["surprises"], o; assert not o["faux"] and o["trous"] <= 4 and o["saut"] < 2 and o["place"]["sur"] == 12, o
         p.evaluate("()=>{S.s=300;DIAG.course={s0:0,l:1e9,v:5};pelotonDepart();Object.assign(PELOTON,{neuf:false,parti:true,prochain:1e9});recruter(9);recruter(17);__b.pose(300,4)}")
         v = p.evaluate(VUE); image(p, "adversaires"); a = p.evaluate("PELOTON.corps.filter(c=>c.g.visible).length"); p.evaluate("()=>{PELOTON.voulu=false;__b.image()}"); b = p.evaluate("PELOTON.corps.filter(c=>c.g.visible||c.tache.m&&c.tache.m.visible).length")
         dire("adversaires", **v, a_l_ecran=a, coupes=b); assert a == 2 and b == 0 and not v["faux"] and not v["erreurs"]
         p.evaluate("PELOTON.voulu=true"); j = p.evaluate(SAUTS); dire("adversaires", **j); assert not j["sauts"] and j["guidon"] < .8, j
 
 
-PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome, ambiances, nuit, visibilite, adversaires)}
+def rencontres():
+    """les habitués de la route (gens.js) : chacun arrive sans qu'on le voie apparaître, tient sa place dans la course, repart ; leur fichier n'est lu que s'ils sont tirés ; une sortie sur trois environ, une sur dix pour un engin, jamais deux fois de suite le même"""
+    with ouvrir("leger=1&diag=1&adversaires=1&hasard=7") as (p, s):
+        pas_a_pas(p); p.wait_for_function("ADV.pret"); assert not p.evaluate("RENCONTRE.nom || performance.getEntriesByType('resource').some(r => /gens-/.test(r.name))")
+        vus = 0; noms = p.evaluate("[...Object.keys(GENS), ...Object.keys(ENGINS)]")
+        for n in noms:
+            p.evaluate("n=>{rencontreVoulue=n;JAMBES.pref=200;pelotonDepart()}", n); p.wait_for_function("n=>RENCONTRE.pret&&RENCONTRE.nom===n", arg=n); o = p.evaluate(SORTIE, 200); o.pop("tous"); dire("rencontres " + n, **o); vus += o["ensemble"] > 5
+            assert o["visibles"] <= 3 and not o["surprises"] and not o["faux"] and o["trous"] <= 6 and o["place"]["sur"] == 12, o
+        t = p.evaluate("""() => { const N = 4000, r = {}; for (const k of ["jour", "brume", "soir", "nuit", "neige"]) { AMBIANCE.cle = k; let g = 0, e = 0, suite = 0, avant = null; const qui = {}; for (let i = 0; i < N; i++) { const n = hasardRencontre(); if (n) { qui[n] = (qui[n] || 0) + 1; if (GENS[n]) g++; else e++; if (n === avant) suite++; } avant = n || avant; } r[k] = {gens: +(g / N).toFixed(2), engins: +(e / N).toFixed(2), suite: +(suite / (g + e || 1)).toFixed(2), qui}; } AMBIANCE.cle = "jour"; return r; }""")
+        dire("rencontres", **t); assert vus >= len(noms) - 2 and all(.25 < v["gens"] < .4 for v in t.values()), t; assert not p.evaluate("__erreurs.length"), p.evaluate("__erreurs")
+
+
+PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, ligne, fantome, ambiances, nuit, visibilite, adversaires, rencontres)}
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if a in PARTIES]
     if len(noms) == 1:

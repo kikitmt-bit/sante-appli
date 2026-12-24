@@ -32,7 +32,7 @@ const FANTOMES = (function () {
     drap: { nom: "Drap", lieu: "dos", reserve: true, faire(o) { const L = .90, nu = 30, nv = 11, fest = u => Math.abs(Math.sin((u * 2.5 + .5) * PI));
       const P = (u, t) => { const y = 1.512 - t * (L - .085 * (1 - fest(u)) * lis(.6, 1, t) - .06 * u * u * t), a = 1.22 + .22 * lis(.1, .55, t), yy = Math.max(.985, y), k = Math.max(0, .985 - y), pli = .022 * lis(.25, 1, t) * Math.cos(u * 2.5 * 2 * PI);
         const q = o.TO(PI + u * a, yy, o.couche(PI + u * a, yy) + .010 + .030 * lis(.05, .5, t) + pli); const p = q.p.clone(); p.y = y; p.x += u * (.03 * t + .10 * k); p.z -= k * (.16 + .10 * (1 - u * u)) - k * k * .35; return { p, n: q.n, os: k > 0 ? "spine_01" : q.os, os2: k > 0 ? null : q.os2, w2: k > 0 ? 0 : q.w2 }; };
-      o.drap(P, nu, nv, (i, j) => j === nv - 1 ? o.c2 : o.c1, t => .28 * lis(.35, 1, t), "voile du drap");
+      o.drap(P, nu, nv, (i, j) => j === nv - 1 ? o.c2 : o.c1, t => 1.7 * lis(.3, 1, t), "voile du drap");
       // du bas de la cagoule aux épaules : le cou ne se voit pas
       const C = (u, v) => { const a = PI * u, e = o.TO(a, 1.462, o.couche(a, 1.462) + .013), h = o.V(.098 * Math.sin(a), 1.606, .026 + .104 * Math.cos(a)), k = Math.pow(v, 1.5), p = o.V(h.x + (e.p.x - h.x) * k, h.y + (e.p.y - h.y) * v, h.z + (e.p.z - h.z) * k); return { p, n: o.V(Math.sin(a), .3, Math.cos(a)), os: "spine_03", os2: "head", w2: 1 - lis(.1, .9, v) }; };
       o.drap(C, 20, 4, () => o.c1, () => 0, "cou du drap"); } },

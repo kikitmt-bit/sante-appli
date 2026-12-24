@@ -25,8 +25,8 @@ function ligneRecord(dt) {
 function lignesTableau(dt) {
   if (!TABLEAU.voulu || AMI.route || !S.mode) return []; const P = PELOTON, course = pelotonActif(), L = [], record = ligneRecord(dt); if (record) L.push(record);
   if (course) {   // le plus proche de chaque côté, et celui qui vient de te doubler, ou que tu viens de doubler, pendant quelques secondes
-    let av = null, ar = null; for (const o of P.L) { lisserEcart(o.ecran = o.ecran || {}, secondesAdversaire(o) * (o.devant ? 1 : -1), dt); if (o.devant) { if (!av || o.d < av.d) av = o; } else if (!ar || o.d > ar.d) ar = o; }
-    for (const o of P.L) if (o === av || o === ar || P.t - o.croise < 6) L.push(ligneAdversaire(o));
+    let av = null, ar = null; for (const o of P.L) { if (o.hors) continue; lisserEcart(o.ecran = o.ecran || {}, secondesAdversaire(o) * (o.devant ? 1 : -1), dt); if (o.devant) { if (!av || o.d < av.d) av = o; } else if (!ar || o.d > ar.d) ar = o; }
+    for (const o of P.L) if (o === av || o === ar || !o.hors && P.t - o.croise < 6) L.push(ligneAdversaire(o));
   }
   if (!L.length) return L; const rang = course ? rangCourse() : 0;
   L.push({cle: "moi", cote: 0, s: 0, rond: rang ? rang > 1 ? rang + "e" : "n°1" : "", nom: "Toi", mot: "", ton: "", ecart: rang ? "sur " + PARTANTS : dureeCourte(S.tour > 0 ? S.t - S.tourT0 : 0)});

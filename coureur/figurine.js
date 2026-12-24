@@ -184,9 +184,9 @@ window.Figurine = (function () {
      position moyenne ; les triangles qui s'écrasent disparaissent. Faite une fois à l'habillage, pour n'importe quelle tenue. uni : sans regarder les couleurs, pour
      le trait d'encre, qui n'en a pas (matieres.js) : ce qui est peint sur le corps s'y fond. long(os) : la hauteur d'une case pour cet os (le tronc et les jambes, presque droits, en demandent peu). */
   function alleger(g, cell, uni, long) {
-    const P = g.attributes.position, SI = g.attributes.skinIndex, C = g.attributes.color, n = P.count, cles = new Map(), rep = new Int32Array(n), som = [];
+    const P = g.attributes.position, SI = g.attributes.skinIndex, C = g.attributes.color, FL = g.attributes.flotte, n = P.count, cles = new Map(), rep = new Int32Array(n), som = [];
     const q = i => C && !uni ? Math.round(C.getX(i) * 12) * 169 + Math.round(C.getY(i) * 12) * 13 + Math.round(C.getZ(i) * 12) : 0;   // une couleur ne bave jamais sur sa voisine
-    for (let i = 0; i < n; i++) { const k = SI.getX(i) + ":" + q(i) + ":" + Math.floor(P.getX(i) / cell) + ":" + Math.floor(P.getY(i) / (long && long(SI.getX(i)) || cell)) + ":" + Math.floor(P.getZ(i) / cell);
+    for (let i = 0; i < n; i++) { const k = SI.getX(i) + (FL && Math.abs(FL.getX(i)) > .31 ? "v" : "") + ":" + q(i) + ":" + Math.floor(P.getX(i) / cell) + ":" + Math.floor(P.getY(i) / (long && long(SI.getX(i)) || cell)) + ":" + Math.floor(P.getZ(i) / cell);
       let j = cles.get(k); if (j === undefined) { j = som.length; cles.set(k, j); som.push([i, 0, 0, 0, 0]); }
       const s = som[j]; s[1] += P.getX(i); s[2] += P.getY(i); s[3] += P.getZ(i); s[4]++; rep[i] = j; }
     const m = som.length, out = new THREE.BufferGeometry();
@@ -274,14 +274,14 @@ window.Figurine = (function () {
     };
   }
 
-  // un pan de tissu qui vole : deux faces à trois millimètres l'une de l'autre, qui ondulent ensemble (flotte : sa force ; négative sur l'envers). l(k) la demi-largeur, c(k) la couleur, w(k) la force du vent au point k
+  // un pan de tissu qui vole : deux faces à trois millimètres l'une de l'autre, qui ondulent ensemble (flotte : sa force ; négative sur l'envers). l(k) la demi-largeur, c(k) la couleur, w(k) la force du vent au point k. Sans trait d'encre : trop mince
   function voile(pts, l, c, w) {
     const F = new Gb.Fabrique(), N = pts.length, fl = [], S = pts.map((q, k) => { const t = pts[Math.min(N - 1, k + 1)].p.clone().sub(pts[Math.max(0, k - 1)].p).normalize(), n = q.n.clone().addScaledVector(t, -q.n.dot(t)).normalize(), x = t.clone().cross(n); return { q, n, x }; });
-    for (const s of [1, -1]) for (let k = 0; k < N - 1; k++) { const pt = (i, m) => { const a = S[i]; return { p: a.q.p.clone().addScaledVector(a.x, m * l(i)).addScaledVector(a.n, s * .0015), n: a.n.clone().multiplyScalar(s), os: a.q.os, os2: a.q.os2, w2: a.q.w2, i }; };
+    for (const s of [1, -1]) for (let k = 0; k < N - 1; k++) { const pt = (i, m) => { const a = S[i]; return { p: a.q.p.clone().addScaledVector(a.x, m * l(i)).addScaledVector(a.n, s * .0015), n: a.n.clone().multiplyScalar(s), os: a.q.os, os2: a.q.os2, w2: a.q.w2, i, coupe: 4 }; };
       const A = pt(k, -1), B = pt(k, 1), C = pt(k + 1, 1), D = pt(k + 1, -1); for (let T of [[A, B, C], [A, C, D]]) { if (B.p.clone().sub(A.p).cross(C.p.clone().sub(A.p)).dot(A.n) < 0) T = [T[0], T[2], T[1]]; F.tri(...T, typeof c === "function" ? c(k) : c, null, true); for (const v of T) fl.push(s * w(v.i)); } }
     const g = F.fin(); g.userData.flotte = fl; return g;
   }
-  /* un drap, une cape : une nappe à deux faces. P(u, t) → un point du squelette, u de -1 à 1 en travers, t de 0 en haut à 1 en bas ; col(i, j) sa couleur ; vent(t) : combien elle ondule (sous .3 elle garde son trait d'encre) */
+  /* un drap, une cape : une nappe à deux faces. P(u, t) → un point du squelette, u de -1 à 1 en travers, t de 0 en haut à 1 en bas ; col(i, j) sa couleur ; vent(t) : combien elle ondule (son trait d'encre ondule avec elle : matieres.js) */
   function drap(P, nu, nv, col, vent) {
     const F = new Gb.Fabrique(), fl = [], G = [], u = i => i / nu * 2 - 1;
     for (let i = 0; i <= nu; i++) { G.push([]); for (let j = 0; j <= nv; j++) { const e = .01, a = P(u(i) + e, j / nv).p.clone().sub(P(u(i) - e, j / nv).p), b = P(u(i), Math.min(1, j / nv + e)).p.clone().sub(P(u(i), Math.max(0, j / nv - e)).p), q = P(u(i), j / nv), n = a.cross(b).normalize(); if (n.dot(q.n) < 0) n.negate(); G[i].push(Object.assign({}, q, { n, w: vent(j / nv) })); } }

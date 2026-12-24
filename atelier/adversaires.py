@@ -1,7 +1,8 @@
 """Fabrique coureur/adversaires.gz : les cyclistes qu'on croise, allégés.   python atelier/adversaires.py   (~40 s ; à refaire si figurine.js, velopop.js ou coureur.js changent)
 
 Un adversaire est un vrai cycliste du jeu, photographié en volume dans une page sans fenêtre (adversaires.js) : son corps et son vélo n'y font plus qu'une forme, et ses
-gestes sont enregistrés une fois pour toutes. Le jeu n'a plus qu'à les relire (code/cycliste/adversaire.js). Les couleurs ne sont pas dans la forme : chaque point sait seulement
+gestes sont enregistrés une fois pour toutes. Les habitués de la route (GENS) ont chacun leur fichier, coureur/gens-….gz, lu seulement quand le tirage les choisit :
+python atelier/adversaires.py gens [odette …]. Le jeu n'a plus qu'à les relire (code/cycliste/adversaire.js). Les couleurs ne sont pas dans la forme : chaque point sait seulement
 de quelle pièce il est, donc un même modèle change de maillot, de peau et de vélo sans rien refabriquer.
     MODELES    les silhouettes : une tenue, un vélo, une façon de se tenir, quatre dessins de maillot
     POSTURES   les vélos sur lesquels les gestes sont enregistrés"""
@@ -11,6 +12,7 @@ import numpy as np
 import emballage
 
 ICI = Path(__file__).resolve().parent; SORTIE = ICI.parent / "coureur/adversaires.gz"; N = 24   # N : les poses d'un tour de manivelle
+TEINTES = 64   # les couleurs différentes d'un modèle, au plus (TEINTES_ADV d'adversaire.js : le même programme sert à tous)
 ROUTE = dict(cadre="route", guidon="cintre", selle="course", pneus="noir", largeur="route", compteur="gps", regrouperJantes=True, finitionPuys=True)
 CORPS = dict(profilBD="sport", haut="maillot", bas="cuissard", tete="route", lunettes="sport", coiffure="courte", barbe="aucune", chaussettes="hautes", chaussures="velo", gants="mitaines", yeux="ovales", bouche="neutre", extras=[])
 POSTURES = {"sport": dict(ROUTE, position="sport", roues="batons3", extras=[]), "aero": dict(ROUTE, position="course", roues="batons3", extras=[]), "droit": dict(ROUTE, cadre="vtt", largeur="vtt", guidon="plat", position="droite", roues="branches5", extras=[])}
@@ -24,9 +26,46 @@ MODELES = {   # posture, corps, vélo, dessins du maillot (quatre au plus)
 }
 
 
+# les habitués de la route : qui ils sont (corps, vélo, vraies couleurs) ; ce qu'ils font : code/course/gens.js. Personne de réel, ni par le nom, ni par le visage, ni par le maillot
+C = lambda a, b, j="#1C1C22", s="#1C1C22", g="#1C1C22", p="#F2C230": dict(cadre=a, cadre2=b, jante=j, selle=s, guidoline=g, pneu=p)
+CREME, NOIR, CUIR, ACIER = "#F5E9CA", "#1C1C22", "#8A5230", "#C9CED6"
+GENS = {
+    "odette": (dict(profilBD="fin", peau="#F6D2B4", coiffure="chignon", cheveux="#DADCE2", tete="bandeau", tete_couleur="#B8322E", lunettes="rondes", haut="laine", motif="bandes", couleurs=["#B8322E",CREME,"#24354B"], bas="cuissard", bas_couleurs=["#24354B",CREME], chaussettes="basses", chaussettes_couleur=CREME, chaussures="velo", chaussures_couleur=CREME, gants="mitaines", gants_couleur=CREME, extras=["boyau"], bouche="sourire"),
+      dict(cadre="ancien", avant="ancienne", selle="cuir", guidon="cintre", position="sport", roues="rayons", pneus="creme", couleurs=C("#2C6E74",CREME,ACIER,CUIR,CREME), extras=["bidon"])),
+    "gilbert": (dict(profilBD="solide", barbe="courte", tete="aero", tete_couleur="#D7F23A", lunettes="ski", haut="long", motif="eclair", couleurs=["#D7F23A","#E9579B",NOIR], bas="collant", bas_couleurs=[NOIR,"#E9579B"], chaussettes="hautes", chaussettes_couleur="#E9579B", chaussures="velo", chaussures_couleur="#D7F23A", gants="longs", gants_couleur="#E9579B", extras=["dossard"], bouche="o"),
+      dict(cadre="aero", finition="cameleon", roues="pleine", pneus="couleur", guidon="chrono", position="course", couleurs=C("#E9579B","#D7F23A","#1C1C22","#D7F23A","#D7F23A","#D7F23A"), extras=["bidon","fanion"])),
+    "marcel": (dict(profilBD="solide", barbe="moustache", cheveux="#6A4228", tete="casquette", tete_couleur="#24406E", lunettes="aucune", haut="chemise", motif="uni", couleurs=["#8FB4DC","#F2C230","#F2C230"], bas="pantalon", bas_couleurs=["#24406E","#F2C230"], chaussures="souliers", chaussures_couleur="#3A2A1E", gants="aucun", extras=["coursier"]),
+      dict(cadre="ville", guidon="retour", position="droite", roues="rayons", pneus="noir", selle="cuir", couleurs=C("#F2C230","#24406E",ACIER,CUIR,CUIR), extras=["sacoches","sonnette","lampes"])),
+    "sami": (dict(profilBD="fin", peau="#8A5636", cheveux="#2A1E18", coiffure="afro", tete="bol", tete_couleur="#F2F0E8", lunettes="aucune", haut="veste", motif="uni", couleurs=["#2B3240","#3FC1A8","#3FC1A8"], bas="pantalon", bas_couleurs=["#3A3D46",NOIR], chaussures="baskets", chaussures_couleur="#F2F0E8", gants="mitaines", extras=["caisse"]),
+      dict(cadre="gravel", guidon="plat", position="sport", roues="batons3", pneus="flancs", couleurs=C(NOIR,"#3FC1A8",NOIR,NOIR,"#3FC1A8","#3FC1A8"), extras=[])),
+    "lucie": (dict(profilBD="fin", cheveux="#C8442E", coiffure="longue", tete="paille", lunettes="rondes", haut="long", motif="rayures", couleurs=[CREME,"#24406E","#C93B2E"], bas="salopette", bas_couleurs=["#4E7A46","#C9D6A8"], chaussures="bottes", chaussures_couleur="#F2C230", gants="aucun", extras=["foulard"]),
+      dict(cadre="ville", guidon="retour", position="droite", roues="rayons", pneus="ivoire", selle="cuir", couleurs=C("#9AD0C2",CREME,CREME,CUIR,CUIR), extras=["panier","cageot","sonnette"])),
+    "titi": (dict(profilBD="fin", peau="#D49A6E", cheveux="#2A1E18", tete="casquette", tete_couleur="#F2F0E8", lunettes="sport", haut="maillot", motif="pois", couleurs=["#F2F0E8","#E8702C","#E8702C"], bas="cuissard", bas_couleurs=["#E8702C","#F2F0E8"], chaussettes="basses", chaussettes_couleur="#F2F0E8", chaussures="velo", chaussures_couleur="#E8702C", gants="mitaines", gants_couleur="#F2F0E8", extras=[]),
+      dict(cadre="route", roues="branches5", pneus="flancs", position="sport", couleurs=C("#F2F0E8","#E8702C","#E8702C","#E8702C","#F2F0E8","#E8702C"), extras=[])),
+    "augustin": (dict(profilBD="sport", barbe="moustache", cheveux="#6A5A48", tete="boudins", tete_couleur="#8A5E3A", lunettes="autrefois", haut="laine", motif="bandes", couleurs=["#B8A886","#5E4A36","#5E4A36"], bas="golf", bas_couleurs=["#6E6250","#4A3E30"], chaussettes="hautes", chaussettes_couleur="#D8CBAA", chaussures="souliers", chaussures_couleur="#4A3222", gants="aucun", extras=["boyau"]),
+      dict(cadre="ancien", finition="rouille", avant="ancienne", selle="cuir", guidon="moustache", position="sport", roues="rayons", pneus="creme", couleurs=C("#5B6350","#B8A886","#A8926A",CUIR,CUIR), extras=["lampes","longue"])),
+    "nino": (dict(profilBD="fin", cheveux="#B87A3A", coiffure="meche", tete="bol", tete_couleur="#3A63C8", lunettes="aucune", haut="maillot", motif="eclair", couleurs=["#3A63C8","#F2C230","#D8342C"], bas="short", bas_couleurs=["#D8342C","#F2C230"], chaussettes="depareillees", chaussettes_couleur="#F2C230", chaussures="baskets", chaussures_couleur="#D8342C", gants="aucun", extras=["cape"], bouche="dents", yeux="grands"),
+      dict(cadre="bmx", taille="petites", guidon="bmx", roues="batons3", pneus="crampons", position="droite", couleurs=C("#D8342C","#F2C230","#F2C230",NOIR,NOIR), extras=["moulin"])),
+}
+
+
+def photographier_gens(noms):
+    """gardés dans dist/, chacun tant que lui et le cycliste du jeu ne changent pas"""
+    code = b"".join(f.read_bytes() for f in sorted((ICI.parent / "coureur").glob("*.js"))) + (ICI / "adversaires.js").read_bytes(); d = ICI.parent / "dist"
+    cle = {n: d / f"gens-{n}-{hashlib.md5(code + repr((GENS[n], N)).encode()).hexdigest()[:10]}.pkl" for n in noms}; a_faire = [n for n in noms if not cle[n].exists()]
+    if a_faire:
+        sys.path.insert(0, str(ICI.parent / "outils")); import essai
+        with essai.ouvrir("leger=1&diag=1") as (p, _):
+            p.evaluate((ICI / "adversaires.js").read_text(encoding="utf-8"))
+            for n in a_faire:
+                corps, velo = GENS[n]; f = dict(corps=dict(CORPS, **corps), velo=dict(ROUTE, **velo)); r = p.evaluate("async ([f,n,m])=>[await ATELIER_ADV.posture(f,n,true),await ATELIER_ADV.modele(f,[m])]", [f, N, corps.get("motif", "uni")])
+                assert not p.evaluate("__erreurs.length"), p.evaluate("__erreurs"); [v.unlink() for v in d.glob(f"gens-{n}-*.pkl")]; cle[n].write_bytes(pickle.dumps(r))
+    return {n: pickle.loads(cle[n].read_bytes()) for n in noms}
+
+
 def photographies():
     """gardées dans dist/ tant que le cycliste du jeu et les listes ci-dessus ne changent pas"""
-    cle = hashlib.md5(b"".join((ICI.parent / f).read_bytes() for f in ("atelier/adversaires.js", "coureur/figurine.js", "coureur/velopop.js", "coureur/coureur.js", "coureur/gabarit.js")) + repr((POSTURES, MODELES, CORPS, N)).encode()).hexdigest()[:10]; c = ICI.parent / "dist" / f"adversaires-{cle}.pkl"
+    cle = hashlib.md5(b"".join((ICI.parent / f).read_bytes() for f in ["atelier/adversaires.js", *sorted(str(f.relative_to(ICI.parent)) for f in (ICI.parent / "coureur").glob("*.js"))]) + repr((POSTURES, MODELES, CORPS, N)).encode()).hexdigest()[:10]; c = ICI.parent / "dist" / f"adversaires-{cle}.pkl"
     if not c.exists(): r = photographier(); [v.unlink() for v in c.parent.glob("adversaires-*.pkl")]; c.write_bytes(pickle.dumps(r))
     return pickle.loads(c.read_bytes())
 
@@ -85,7 +124,7 @@ def alleger(P, N, B, W, T, case, dur):
     c = groupes(np.c_[np.floor(P / case[:, None]), B, T])[1].ravel(); n = c.max() + 1; somme = lambda v: np.stack([np.bincount(c, x, n) for x in v.reshape(len(v), -1).T], 1); nb = np.bincount(c, minlength=n)[:, None]
     F = P.reshape(-1, 3, 3); g = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0]); aire = np.repeat(np.linalg.norm(g, axis=1), 3); g = np.repeat(un(g), 3, 0); g *= np.sqrt(aire)[:, None]; m = somme(P) / nb; r = P - m[c]
     A = somme(g[:, :, None] * g[:, None]).reshape(-1, 3, 3); s = np.trace(A, axis1=1, axis2=2)[:, None, None] * .08 + 1e-12; x = np.linalg.solve(A + s * np.eye(3), somme(g * (g * r).sum(1)[:, None])[:, :, None])[:, :, 0]
-    cm = np.zeros(n); cm[c] = case; l = np.linalg.norm(x, axis=1); x *= np.minimum(1, .8 * cm / np.maximum(l, 1e-9))[:, None]; Q = m + x; w = (somme(W) / nb)[:, 0]
+    cm = np.zeros(n); cm[c] = case; l = np.linalg.norm(x, axis=1); x *= np.minimum(1, .8 * cm / np.maximum(l, 1e-9))[:, None]; Q = m + x; w = somme(W) / nb
     d, i = groupes(np.c_[c, np.round(N * 1.3) * dur[:, None]]); i = i.ravel(); K = np.stack([np.bincount(i, N[:, k], len(d)) for k in range(3)], 1)
     I = i.reshape(-1, 3); J = c.reshape(-1, 3); I = I[(J[:, 0] != J[:, 1]) & (J[:, 1] != J[:, 2]) & (J[:, 0] != J[:, 2])]; I = I[groupes(np.sort(I, 1))[0]]; vu, I = np.unique(I, return_inverse=True); X, K, B, w, T, I = Q[c[d]][vu], un(K)[vu], B[d][vu], w[c[d]][vu], T[d][vu], I.reshape(-1, 3)
     h = np.floor((X[I].mean(1) + 2) / .02).astype(np.int64); r = np.zeros(len(I), np.int64)   # les triangles voisins se suivent, et leurs sommets aussi : la carte graphique les garde en mémoire, et le fichier se serre mieux
@@ -94,15 +133,15 @@ def alleger(P, N, B, W, T, case, dur):
 
 
 def attributs(P, N, B, W, T=None):
-    """20 octets par sommet : la place (1/8192 m) et le poids du premier os ; la normale ; les deux os ; la pièce, pour chacun des quatre dessins"""
-    A = {"aP": np.c_[np.round(P * 8192), np.round(W * 8192)].astype("i2"), "aN": np.c_[np.round(N * 127), np.zeros(len(P))].astype("i1"), "aOs": np.c_[B, np.zeros((len(P), 2))].astype("u1")}
+    """20 octets par sommet : la place (1/8192 m) et le poids du premier os ; la normale et l'ondulation (une cape) ; les deux os ; la pièce, pour chacun des quatre dessins"""
+    A = {"aP": np.c_[np.round(P * 8192), np.round(W[:, 0] * 8192)].astype("i2"), "aN": np.c_[np.round(N * 127), np.round(W[:, 1] / 2 * 127)].astype("i1"), "aOs": np.c_[B, np.zeros((len(P), 2))].astype("u1")}
     if T is not None: A["aPiece"] = np.c_[T, np.zeros((len(P), 4 - T.shape[1]))].astype("u1")
     return A
 
 
 def modeler(m, T):
-    f = m["formes"]; P, N, O = (lire(f[k]).reshape(-1, 3).astype(float) for k in "PNO"); S = lire(f["S"], "u1").copy(); S[np.repeat(lire(f["V"], "u1") == 0, 3)] = 5; B, W = O[:, :2].astype(int), O[:, 2]; n = f["n"]; assert all(c["n"] == n for L in m["motifs"] for c in L), f"{[L[0]['n'] // 3 for L in m['motifs']]} triangles : un dessin de maillot change la forme : le mettre dans un autre modèle"
-    C = np.stack([T.lire(*(lire(c["C"]).reshape(-1, 3) for c in L)) for L in m["motifs"]], 1); C = np.c_[C, np.repeat(C[:, :1], 4 - C.shape[1], 1)]
+    f = m["formes"]; P, N, O = (lire(f[k]).reshape(-1, 3).astype(float) for k in "PNO"); S = lire(f["S"], "u1").copy(); S[np.repeat(lire(f["V"], "u1") == 0, 3)] = 5; B, W = O[:, :2].astype(int), np.c_[O[:, 2], lire(f["F"])]; n = f["n"]; assert all(c["n"] == n for L in m["motifs"] for c in L), f"{[L[0]['n'] // 3 for L in m['motifs']]} triangles : un dessin de maillot change la forme : le mettre dans un autre modèle"
+    C = np.stack([T.lire(*(lire(c["C"]).reshape(-1, 3) for c in (L * 2)[:2])) for L in m["motifs"]], 1); C = np.c_[C, np.repeat(C[:, :1], 4 - C.shape[1], 1)]
     corps = O[:, 0] < 22; L = np.where(corps[:, None], 0, N); L[corps] = lisses(P[corps], N[corps]); K = np.zeros_like(N)
     for s in (0, 2, 3): K[S == s] = lisses(P[S == s], N[S == s])
     # trois finesses : de près (moins de 12 m), à mi-distance, au loin (plus de 35 m). Ce qui est cerné d'un trait : le corps, les pneus, le cadre (sortes 0, 2, 3)
@@ -120,16 +159,25 @@ def serrer(Q, a, n=1):
     a = np.asarray(a); b = a.reshape(-1, n).T; e = b.copy(); e[:, 1:] = b[:, 1:] - b[:, :-1]; return Q.tableau(e.ravel())
 
 
-def principal():
-    t0 = time.time(); P, M, temoins = photographies(); print(f"{time.time() - t0:.0f} s  les cyclistes sont photographiés"); Q = emballage.Paquet(); T = Teintes(temoins); modeles, postures = {}, {}
+def ecrire(sortie, P, M, posture, T, **plus):
+    Q = emballage.Paquet(); modeles, postures = {}, {}
     for nom, m in M.items():
-        F = modeler(m, T); modeles[nom] = {"posture": MODELES[nom][0], "formes": {k: {"a": {n: [serrer(Q, v, v.shape[1]), v.shape[1]] for n, v in attributs(*f[:5]).items()}, "i": serrer(Q, f[5].astype("u2").ravel())} for k, f in F.items()}}
+        F = modeler(m, T); modeles[nom] = {**plus, "posture": posture[nom], "formes": {k: {"a": {n: [serrer(Q, v, v.shape[1]), v.shape[1]] for n, v in attributs(*f[:5]).items()}, "i": serrer(Q, f[5].astype("u2").ravel())} for k, f in F.items()}}
         print(f"  {nom:12}", "  ".join(f"{k} {len(f[5])} triangles, {len(f[0])} sommets" for k, f in F.items()))
     for nom, p in P.items():
         a = lire(p["poses"]).reshape(-1, len(p["os"]) - 4, 12); assert np.abs(a).max() < 3.99
-        postures[nom] = {"poses": serrer(Q, np.round(a * 8192).astype("i2").reshape(len(a), -1), a[0].size), **{k: p[k] for k in ("ou", "roue_av", "roue_ar", "tete", "cou")}}
-    poids = Q.ecrire(SORTIE, modeles=modeles, postures=postures, os=next(iter(P.values()))["os"], N=N, teintes=T.table, pieces=T.noms); print(f"{time.time() - t0:.0f} s  {SORTIE.name} : {poids // 1024} Ko (déplié : {len(Q.blob) // 1024} Ko), {len(T.table)} teintes")
+        postures[nom] = {"poses": serrer(Q, np.round(a * 8192).astype("i2").reshape(len(a), -1), a[0].size), **{k: p[k] for k in ("ou", "roue_av", "roue_ar", "tete", "cou", "rayons")}}
+    poids = Q.ecrire(sortie, modeles=modeles, postures=postures, os=next(iter(P.values()))["os"], N=N, teintes=T.table, pieces=T.noms); print(f"{sortie.name} : {poids // 1024} Ko (déplié : {len(Q.blob) // 1024} Ko), {len(T.table)} teintes")
+
+
+def gens(noms):
+    for n, (p, m) in photographier_gens(noms).items():
+        T = Teintes(({}, {})); ecrire(SORTIE.with_name(f"gens-{n}.gz"), {n: p}, {n: m}, {n: n}, T, pastille=GENS[n][0]["couleurs"][0]); assert len(T.table) <= TEINTES, f"{n} : {len(T.table)} teintes, {TEINTES} au plus"
+
+
+def principal():
+    P, M, temoins = photographies(); T = Teintes(temoins); ecrire(SORTIE, P, M, {n: m[0] for n, m in MODELES.items()}, T); assert len(T.table) <= TEINTES, f"{len(T.table)} teintes, {TEINTES} au plus"
 
 
 if __name__ == "__main__":
-    principal()
+    t0 = time.time(); gens(sys.argv[2:] or list(GENS)) if "gens" in sys.argv[1:2] else (principal(), gens(list(GENS))); print(f"{time.time() - t0:.0f} s")

@@ -13,7 +13,9 @@ const ALLURES = [
   {nom: "compagnon", part: .42, force: [.78, 1.18], monte: .03, cadence: [76, 88], descente: 14, salue: .7, modeles: ["rouleur", "grimpeuse", "costaud", "randonneuse"]},
   {nom: "costaud", part: .22, force: [1.22, 1.55], monte: .06, cadence: [82, 92], descente: 17, salue: .45, modeles: ["rouleur", "grimpeuse", "costaud"]},
   {nom: "fusée", part: .14, force: [1.8, 2.4], monte: 0, cadence: [92, 102], descente: 21, salue: .1, modeles: ["fusee"]}];
-const PARTANTS = 12, NOMS = {elle: "Lucie Inès Jeanne Zoé Clara Agathe Margot Salomé Élise Nina Rose Louise Alice Camille Mila Léonie Anouk Capucine".split(" "), lui: "Marius Hugo Gaspard Basile Léon Oscar Achille Sacha Félix Émile Jules Côme Bruno Nino Victor Lucien Ferdinand Gustave".split(" ")};
+const PARTANTS = 12, NOMS = {elle: "Lucie Inès Jeanne Zoé Clara Agathe Margot Salomé Élise Nina Rose Louise Alice Camille Mila Léonie Anouk Capucine".split(" "), lui: "Marius Hugo Gaspard Basile Léon Oscar Achille Sacha Félix Émile Jules Côme Bruno Tino Victor Lucien Ferdinand Gustave".split(" ")};
+const AU_PAS = 1.15, habituelle = () => clamp(+lireReglage("riviere_watts_moy", 0) || JAMBES.pref, 70, 300);   // personne ne monte à moins de 4 km/h : à si petite allure, la physique du jeu arrêtait les plus tranquilles au milieu de la côte
+const regime = (w, pente, fin) => { let v = 5; for (let k = 0; k < 60; k++) v = physiqueVelo(v, w, pente, .5); return clamp(v, AU_PAS, fin); };   // la vitesse qu'on finit par tenir
 const roulant = o => Object.assign({d: 0, v: 0, x: 0, vx: 0, but: 0, passe: new Set(), m0: 0, T: []}, o), CLE_ADVERSAIRES = "bulle_adversaires";
 const PELOTON = {L: [], moi: roulant({}), fantome: roulant({}), corps: [], prochain: 0, neuf: true, parti: false, proche: null, avant: 0, apres: 0, t: 0, m: 0, doubles: 0, doublePar: 0, faits: [], noms: new Set(), voulu: PARAMS.has("adversaires") ? PARAMS.get("adversaires") !== "0" : !PARAMS.has("diag") && lireReglage(CLE_ADVERSAIRES, 1) !== 0};
 const hasard = PARAMS.has("hasard") ? (g => () => (g = g * 16807 % 2147483647) / 2147483647)(+PARAMS.get("hasard") || 1) : Math.random, entreDe = (a, b) => a + (b - a) * hasard();
@@ -22,6 +24,7 @@ function pelotonDepart() {
   const P = PELOTON, rang = 5 + Math.floor(hasard() * 5); P.L.forEach(rendreCorps);
   Object.assign(P, {L: [], neuf: true, parti: false, prochain: 20, avant: rang - 1, apres: PARTANTS - rang, t: 0, m: 0, doubles: 0, doublePar: 0, faits: [], noms: new Set()});
   P.moi.m0 = -400; P.moi.T = Array.from({length: 81}, (_, k) => k - 80);   // avant le départ : comme si j'étais arrivé à 5 m/s
+  rencontreDepart();
 }
 /* l'heure des passages, tous les 5 m : noter(c, m) quand c arrive au mètre m de la sortie ; quand(c, m) la redonne */
 const PASSAGE = 5;
@@ -33,20 +36,21 @@ function quand(c, m, ici) {
 function secondesAdversaire(b) {   // l'écart, toujours positif : depuis combien de temps celui de devant est passé où se trouve l'autre
   const P = PELOTON, m = P.m + b.d; return Math.max(0, P.t - (b.d > 0 ? quand(b, P.m, m) : quand(P.moi, m, P.m)));
 }
-const rangCourse = () => clamp(1 + PELOTON.avant + PELOTON.L.filter(b => b.devant).length, 1, PARTANTS);
+const rangCourse = () => clamp(1 + PELOTON.avant + PELOTON.L.filter(b => b.devant && !b.hors).length, 1, PARTANTS);
 const placeCourse = () => { const P = PELOTON; return P.voulu && ADV.pret && P.parti && !AMI.route ? {rang: rangCourse(), sur: PARTANTS, doubles: P.doubles, doublePar: P.doublePar} : null; };
 
-/* un nouveau venu, à d mètres ; devant : quelqu'un que tu peux rattraper, derrière : quelqu'un qui te rattrape */
-function recruter(d) {
-  const devant = d > 0, A = ALLURES.filter(a => devant ? a.force[0] < .95 : a.force[1] > 1.1); let t = hasard() * A.reduce((s, a) => s + a.part, 0), a = A[0]; for (a of A) if ((t -= a.part) <= 0) break;
-  const f = devant ? entreDe(a.force[0], Math.min(a.force[1], .95)) : entreDe(Math.max(a.force[0], 1.03), a.force[1]), pris = PELOTON.L.map(b => b.fiche), libres = a.modeles.filter(m => !pris.some(p => p.modele === m));
-  let fiche; for (let k = 0; k < 6; k++) { fiche = ficheAdversaire(hasard, (libres.length ? libres : a.modeles)[Math.floor(hasard() * (libres.length || a.modeles.length))]); if (!pris.some(p => p.couleurs.couleurs0 === fiche.couleurs.couleurs0)) break; }
-  const pente = PISTE.PENTE[idx(S.s + d)] || 0, w = clamp(+lireReglage("riviere_watts_moy", 0) || JAMBES.pref, 70, 300) * f; let v = PELOTON.parti ? 5 : 0; if (v) for (let k = 0; k < 60; k++) v = physiqueVelo(v, w, pente, .5);   // il roule déjà, à son allure
-  const b = roulant({d, v: Math.min(v, a.descente), vl: v, allure: a, force: f, w, fiche, perso: entreDe(-.18, .06), cadence: entreDe(...a.cadence), phi: entreDe(0, 6.28), t: 0, sage: entreDe(6, 20), pousse: 0, plafond: 99, oubli: 0, incl: 0, corps: null, place: new THREE.Vector3()});
-  const P = PELOTON, elle = /euse$/.test(fiche.modele) || fiche.modele === "fusee" && hasard() < .5, noms = NOMS[elle ? "elle" : "lui"], neufs = noms.filter(n => !P.noms.has(n)); b.nom = (neufs.length ? neufs : noms)[Math.floor(hasard() * (neufs.length || noms.length))]; P.noms.add(b.nom);
-  b.devant = devant; if (devant) P.avant--; else P.apres--; b.m0 = P.m + Math.min(0, d); b.T = [P.t];
+/* un nouveau venu, à d mètres ; devant : quelqu'un que tu peux rattraper, derrière : quelqu'un qui te rattrape ; R : la rencontre de cette sortie (gens.js) */
+function recruter(d, R) {
+  const devant = d > 0, A = R ? [Object.assign({part: 1, modeles: [R.nom]}, R.fiche)] : ALLURES.filter(a => devant ? a.force[0] < .95 : a.force[1] > 1.1); let t = hasard() * A.reduce((s, a) => s + a.part, 0), a = A[0]; for (a of A) if ((t -= a.part) <= 0) break;
+  const f = R ? R.force : devant ? entreDe(a.force[0], Math.min(a.force[1], .95)) : entreDe(Math.max(a.force[0], 1.03), a.force[1]), pris = PELOTON.L.map(b => b.fiche), libres = a.modeles.filter(m => !pris.some(p => p.modele === m));
+  let fiche; if (R) fiche = {modele: R.nom, rencontre: true, dessin: 0, couleurs: {couleurs0: R.corps.P.modeles[R.nom].pastille}}; else for (let k = 0; k < 6; k++) { fiche = ficheAdversaire(hasard, (libres.length ? libres : a.modeles)[Math.floor(hasard() * (libres.length || a.modeles.length))]); if (!pris.some(p => p.couleurs.couleurs0 === fiche.couleurs.couleurs0)) break; }
+  const pente = PISTE.PENTE[idx(S.s + d)] || 0, w = R ? puissanceRencontre() : habituelle() * f, v = a.hors ? vitesseEngin(a, pente) : PELOTON.parti ? regime(w, pente, a.descente) : 0;   // il roule déjà, à son allure
+  const b = roulant({d, v, vl: v, allure: a, force: f, w, fiche, perso: entreDe(-.18, .06), cadence: entreDe(...a.cadence), phi: entreDe(0, 6.28), t: 0, sage: entreDe(6, 20), pousse: 0, plafond: 99, oubli: 0, incl: 0, corps: null, hors: !!a.hors, place: new THREE.Vector3()});
+  if (a.ensuite) Object.assign(b, {tient: entreDe(...a.ensuite[0]), fin: PELOTON.t + 400});   // il a présumé de ses jambes : combien de temps il tient après t'avoir passé, c'est décidé ici, quoi que tu fasses ensuite
+  const P = PELOTON, elle = /euse$/.test(fiche.modele) || fiche.modele === "fusee" && hasard() < .5, noms = R ? [a.nom] : NOMS[elle ? "elle" : "lui"], neufs = noms.filter(n => !P.noms.has(n)); b.nom = (neufs.length ? neufs : noms)[Math.floor(hasard() * (neufs.length || noms.length))]; P.noms.add(b.nom);
+  b.devant = devant; if (!b.hors) { if (devant) P.avant--; else P.apres--; } b.m0 = P.m + Math.min(0, d); b.T = [P.t];
   if (devant) {   // il est déjà passé par ici : à quelle heure, à son allure
-    let u = 5; for (let m = 0; m < d; m += PASSAGE) { const p = PISTE.PENTE[idx(S.s + m)] || 0; let q = 0; for (let k = 0; k < 3; k++) { const h = PASSAGE / 3 / Math.max(.8, u); u = Math.min(physiqueVelo(u, w, p, h), a.descente); q += h; } b.T.push(b.T[b.T.length - 1] + q); }
+    let u = 5; for (let m = 0; m < d; m += PASSAGE) { const p = PISTE.PENTE[idx(S.s + m)] || 0; let q = 0; for (let k = 0; k < 3; k++) { const h = PASSAGE / 3 / Math.max(.8, u); u = clamp(physiqueVelo(u, w, p, h), AU_PAS, a.descente); q += h; } b.T.push(b.T[b.T.length - 1] + q); }
     b.T.length = Math.floor(d / PASSAGE) + 1; const fin = b.T[b.T.length - 1] + (d % PASSAGE) / Math.max(.8, u) - P.t; b.T = b.T.map(t => t - fin);
   }
   b.x = b.perso; P.L.push(b); return b;
@@ -70,14 +74,14 @@ function pelotonRouler(dt) {
   }
   if (S.vd > .3 && !S.pause) P.parti = true; const arret = S.pause || !P.parti, R = [moi, ...P.L]; moi.v = S.vd || 0; if (!arret) { P.t += dt; P.m += moi.v * dt; noter(moi, P.m); }
   const F = P.fantome, C = FANTOME_C; if (C.vu && FANTOME.sG !== null) { F.d = ecart(FANTOME.sG, S.s); F.v = C.v; R.push(F); if (Math.abs(F.d) < (F.passe.has(moi) ? 11 : 9)) F.passe.add(moi); else F.passe.delete(moi); } else F.passe.clear();   // il se tient toujours à ma gauche (second.js)
-  const vus = b => P.L.reduce((n, o) => n + (o !== b && o.d > -4 && o.d < PORTEE ? 1 : 0), 0);
+  const vus = aLEcran;   // gens.js
   // 1. chacun roule à son allure (vl), sauf quand quelqu'un le retient (plafond)
   if (!arret && dt > 0) for (const b of P.L) {
-    const pente = PISTE.PENTE[idx(S.s + b.d)] || 0; b.t += dt; b.libre = pente < -.02 && b.vl > b.allure.descente * .8; if (b.pousse > 0) b.pousse -= dt;
-    const w = b.libre ? 0 : b.w * (1 + .07 * Math.sin(b.t / 9 + b.phi) + .05 * Math.sin(b.t / 23 + 2 * b.phi)) * (pente > .03 ? 1 + b.allure.monte : 1) * (b.pousse > 0 ? 1.35 : 1);
-    b.vl = Math.min(physiqueVelo(b.vl, w, pente, dt), Math.max(b.allure.descente, b.vl - 1.5 * dt)); if (b.d > PORTEE && b.vl < moi.v && b.d < PORTEE + 6 && vus(b) >= VUS) b.vl = moi.v;   // il attend son tour hors de vue
+    const pente = PISTE.PENTE[idx(S.s + b.d)] || 0; b.t += dt; b.libre = !b.hors && pente < -.02 && b.vl > b.allure.descente * .8; if (b.pousse > 0) b.pousse -= dt;
+    const w = b.libre ? 0 : b.w * (b.fin && P.t > b.fin ? b.allure.ensuite[1] / b.force : 1) * (1 + .07 * Math.sin(b.t / 9 + b.phi) + .05 * Math.sin(b.t / 23 + 2 * b.phi)) * (pente > .03 ? 1 + b.allure.monte : 1) * (b.pousse > 0 ? 1.35 : 1);
+    b.vl = b.hors ? vitesseEngin(b.allure, pente) : clamp(physiqueVelo(b.vl, w, pente, dt), Math.min(AU_PAS, b.vl + dt), Math.max(b.allure.descente, b.vl - 1.5 * dt)); if (b.d > PORTEE && b.vl < moi.v && b.d < PORTEE + 6 && vus(b) >= VUS) b.vl = moi.v;   // il attend son tour hors de vue
     b.v += clamp(Math.min(b.vl, b.plafond) - b.v, -3.5 * dt, 1.4 * dt); b.v = Math.max(0, b.v); b.d += (b.v - moi.v) * dt; noter(b, P.m + b.d);
-    if (b.devant ? b.d < -1.2 : b.d > 1.2) { b.devant = !b.devant; b.croise = P.t; if (b.devant) P.doublePar++; else P.doubles++; P.faits.push(`${Math.round(P.m)} m ${b.devant ? "passé par" : "doublé"} ${b.allure.nom} ×${b.force.toFixed(2)}`); }   // une place de gagnée, ou de perdue
+    if (b.devant ? b.d < -1.2 : b.d > 1.2) { b.devant = !b.devant; b.croise = P.t; if (b.tient && b.devant) { b.fin = P.t + b.tient; b.tient = 0; } if (b.hors) continue; if (b.devant) P.doublePar++; else P.doubles++; P.faits.push(`${Math.round(P.m)} m ${b.devant ? "passé par" : "doublé"} ${b.allure.nom} ×${b.force.toFixed(2)}`); }   // une place de gagnée, ou de perdue
   }
   // 2. qui double qui : celui qui arrive de derrière passe à gauche ; il attend dans la roue s'il n'y a pas la place
   for (const b of P.L) b.plafond = 99;
@@ -98,14 +102,18 @@ function pelotonRouler(dt) {
   for (let k = 0; k < 3; k++) for (const i of R) for (const j of i.passe) i.but = Math.min(i.but, j.but - (i === F && j === moi ? 1.2 : large)); for (const c of R) glisser(c, c.but, dt);
   // 4. la relève : ceux qu'on ne reverra plus s'en vont, un autre arrive là où l'on ne voit pas
   for (const b of P.L) { b.arret = arret; b.oubli = b.d > -6 && b.d < PORTEE ? 0 : b.oubli + dt; }
-  const menace = b => b.d < 0 && (b.d > -110 || b.vl > moi.v), poursuivi = P.L.some(menace);   // celui que tu as semé reste au tableau jusqu'à ce qu'un autre arrive derrière
-  P.L = P.L.filter(b => { const parti = b.d < -400 || b.d > 900 || b.d < -110 && !menace(b) && poursuivi || b.oubli > 100 && (b.d > 0 || poursuivi) || b.d > 480 && b.vl > moi.v; if (parti) { rendreCorps(b); if (b.devant) P.avant++; else P.apres++; } return !parti; });
-  const devant = P.L.filter(b => b.d > 0).length, personne = P.avant > 0 && !P.L.some(b => b.d > 0 && b.d < 480 && b.force < 1), seul = P.prochain < 1e6 && (personne || P.apres > 0 && !P.L.some(menace));   // seul : plus personne que tu puisses rattraper, ou plus personne derrière
+  const menace = b => !b.hors && b.d < 0 && (b.d > -110 || b.vl > moi.v), poursuivi = P.L.some(menace);   // celui que tu as semé reste au tableau jusqu'à ce qu'un autre arrive derrière
+  P.L = P.L.filter(b => { const parti = b.d < -400 || b.d > 900 || b.d < -110 && !menace(b) && poursuivi || b.oubli > (b.fiche.rencontre ? 200 : 100) && (b.d > 0 || poursuivi) || b.d > 480 && b.vl > moi.v || b.hors && Math.abs(b.d) > PORTEE + 20 || b.allure.quitte && b.d > 25 && !b.corps && (PISTE.PENTE[idx(S.s + b.d)] || 0) < -.01; if (parti) { rendreCorps(b); if (!b.hors) { if (b.devant) P.avant++; else P.apres++; } } return !parti; });
+  const ici = arret ? 0 : placeRencontre(); if (ici && !P.L.some(b => Math.abs(b.d - ici) < 12)) { RENCONTRE.venue = true; recruter(ici, RENCONTRE); }
+  const devant = P.L.filter(b => b.d > 0 && !b.hors).length, personne = P.avant > 0 && !P.L.some(b => !b.hors && b.d > 0 && b.d < 480 && b.force < 1), seul = P.prochain < 1e6 && (personne || P.apres > 0 && !P.L.some(menace));   // seul : plus personne que tu puisses rattraper, ou plus personne derrière
   if (seul) P.prochain = Math.min(P.prochain, 4);
-  if (!arret && moi.v > 1.5 && (P.prochain -= dt) < 0) { const d = P.avant > 0 && (personne || !seul && devant < 2 && (P.apres < 1 || hasard() < .5)) ? entreDe(90, 420) : P.apres > 0 ? -entreDe(85, 190) : 0;
-    if (!d || P.L.length > 3 && !seul) P.prochain = 10; else if (P.L.some(b => Math.abs(b.d - d) < 12) || d > 0 && (seVoit(d) || d < PORTEE + 5 && vus(null) >= VUS)) P.prochain = .5; else { recruter(d); P.prochain = entreDe(15, 45); } }
+  if (!arret && moi.v > 1.5 && (P.prochain -= dt) < 0) { const attend = rencontreAttend(), d = P.avant > 0 && (personne || !seul && devant < 2 && (P.apres < 1 || hasard() < .5)) ? entreDe(90, 420) : P.apres > 0 ? -entreDe(85, 190) : 0;
+    if (!d || P.L.length > 3 && !seul || attend && d > 0 && !personne) P.prochain = 10; else if (P.L.some(b => Math.abs(b.d - d) < 12) || d > 0 && (seVoit(d) || d < PORTEE + 5 && vus(null) >= VUS)) P.prochain = .5; else { recruter(d); P.prochain = entreDe(15, 45); } }
 }
 function rendreCorps(b) { if (b.corps) { b.corps.cacher(); b.corps.pris = false; b.corps = null; } }
+function prendreCorps(b) {   // une rencontre a son corps à elle ; les autres se partagent ceux qui sont libres
+  const P = PELOTON; b.corps = b.fiche.rencontre ? RENCONTRE.corps : P.corps.find(c => !c.pris); if (!b.corps) P.corps.push(b.corps = nouvelAdversaire(P.corps.length)); b.corps.pris = true; b.corps.habiller(b.fiche); b.corps.g.scale.setScalar(b.allure.taille || 1);
+}
 
 /* après la caméra : poser ceux qu'on voit */
 const _adv = {d: new THREE.Vector3(), c: new THREE.Vector3()};
@@ -117,12 +125,12 @@ function pelotonPoser(dt) {
     const s = S.s + b.d, p = pose(s, trajectoire(s) + b.x); b.place.set(p.x, p.y, p.z); if (Math.abs(b.d) < pres) { pres = Math.abs(b.d); P.proche = b; }
     const loin = _adv.d.copy(b.place).sub(camera.position).length(), vu = loin < PORTEE && _adv.d.dot(camera.getWorldDirection(_adv.c)) > -1.5, avant = b.avant; b.avant = b.d;
     if (!vu) { rendreCorps(b); continue; }
-    if (!b.corps) { b.corps = P.corps.find(c => !c.pris); if (!b.corps) P.corps.push(b.corps = nouvelAdversaire(P.corps.length)); b.corps.pris = true; b.corps.habiller(b.fiche); }
+    if (!b.corps) prendreCorps(b);
     const pente = PISTE.PENTE[idx(s)] || 0, g = b.corps.g; b.incl += ((b.v > .25 ? clamp(Math.atan(b.v * b.v * (PISTE.COURB[idx(s + 3)] || 0) / 9.8) * 1.5, -.42, .42) : .1) - b.incl) * clamp(dt * 4, 0, 1);
     g.position.copy(b.place); g.rotation.set(-Math.atan(pente), Math.PI - p.h - Math.atan2(b.vx, Math.max(2, b.v)), b.incl); g.visible = true; b.corps.baigner(entre(PISTE.OMBRE, s));
     // il t'entend arriver, ou il te regarde en passant ; souvent un signe de la main
     const cote = moi.x < b.x ? 1 : -1, passe = moi.passe.has(b) || b.passe.has(moi); if (passe && !b.salue && (moi.passe.has(b) ? b.d < 1.5 + 2.4 * Math.max(.2, moi.v - b.v) : b.d > .8)) { b.salue = true; if (hasard() < b.allure.salue) b.corps.saluer(cote > 0 ? "l" : "r"); }
-    const danse = pente > .06 && (b.pousse > 0 || Math.sin(b.t / 7 + b.phi * 3) > .55) || b.pousse > 0 && pente > .02;
+    const danse = b.allure.debout !== undefined ? pente > .035 && !b.libre && .5 + .5 * Math.sin(b.t / 6 + b.phi) < b.allure.debout : pente > .06 && (b.pousse > 0 || Math.sin(b.t / 7 + b.phi * 3) > .55) || b.pousse > 0 && pente > .02;
     b.corps.poser(dt, {v: b.v, cadence: b.cadence * (1 - clamp(pente - .03, 0, .06) * 3) * (danse ? .85 : 1), libre: b.libre || b.v < b.vl - 1.5, pente, danse, arret: b.arret || b.v < .3, regard: passe && b.d < 6 && b.d > -1.5 ? cote * clamp(1.15 - b.d * .12, .35, 1) : 0}, loin);
     g.updateMatrixWorld(true); g.aJour = true; tacheCoureur(g, b.corps.tache); feuxAdversaires(b.corps);
   }

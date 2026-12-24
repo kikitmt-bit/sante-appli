@@ -40,10 +40,10 @@ function matiereCorps(sorte, deux) {
 const TRAIT_LOIN = lisse => `uniform vec2 uTaille; ${lisse ? "varying float vTrait;" : ""}
   float epais(float z) { float k = clamp(projectionMatrix[1][1] * uTaille.y * .0078 / max(-z, .1), 0., 1.); ${lisse ? "vTrait = .5 * mix(.3, 1., k); return mix(.7, 2.05, k);" : "return 1.15 * k;"} }`;
 const ENCRE_TRAIT = lisse => ({fragmentShader: `${LUMIERE} ${lisse ? "varying float vTrait;" : ""} void main() { gl_FragColor = vec4(${NOIR}, ${lisse ? "vTrait" : "1."}); }`});
-function matiereTrait(sorte, deux, lisse) {
-  const corps = sorte === "corps", o = {side: THREE.BackSide, skinning: corps, uniforms: {uTaille: IMAGE.taille}, vertexShader: `${placeDe(sorte)} ${corps ? OS(deux) : ""} attribute vec3 nLisse; ${TRAIT_LOIN(lisse)}
+function matiereTrait(sorte, deux, lisse, vole) {   // vole : une cape, un drap ; le trait ondule avec le tissu
+  const corps = sorte === "corps", o = {side: THREE.BackSide, skinning: corps, uniforms: vole ? AVEC_VENT({uTaille: IMAGE.taille}) : {uTaille: IMAGE.taille}, vertexShader: `${placeDe(sorte)} ${corps ? OS(deux) : ""} ${vole ? TISSU + " attribute float flotte;" : ""} attribute vec3 nLisse; ${TRAIT_LOIN(lisse)}
     void main() {
-      ${corps ? "mat4 os = osDe(skinIndex, skinWeight); vec3 n = (os * vec4(nLisse, 0.)).xyz; vec4 p = os * vec4(position, 1.); p.w = 1.;" : "vec3 n = nLisse; vec4 p = vec4(position, 1.);"}
+      ${corps ? "mat4 os = osDe(skinIndex, skinWeight); vec3 n = (os * vec4(nLisse, 0.)).xyz; vec4 p = os * vec4(" + (vole ? "tissu(position, nLisse, flotte)" : "position") + ", 1.); p.w = 1.;" : "vec3 n = nLisse; vec4 p = vec4(position, 1.);"}
       vec4 v = viewMatrix * PLACE * p, q = projectionMatrix * v; vec2 d = (mat3(viewMatrix) * mat3(PLACE) * n).xy; float l = length(d);
       if (l > 1e-4) q.xy += d / l * epais(v.z) * uTaille.y / 1080. * 2. / uTaille * q.w;
       vec4 r = projectionMatrix * vec4(v.xy, v.z - .04, 1.); q.z = r.z / r.w * q.w; gl_Position = q; }`, ...ENCRE_TRAIT(lisse)};
@@ -123,9 +123,9 @@ function tracer(groupe) {
   for (const o of L) {
     if (!o.isSkinnedMesh) { const g = o.geometry.userData.contour || o.geometry; lisserNormales(g); accrocher(o, "trait", g, une("trait-piece", () => matiereTrait("piece"))); continue; }
     const droit = o.skeleton.bones.map(b => /^(spine|pelvis|calf)/.test(b.name) ? .056 : 0), g = Figurine.alleger(cernee(o.geometry), .036, true, i => droit[i]), deux = deuxPoids(g.attributes.skinWeight), fl = g.attributes.flotte;
-    if (fl) { const J = g.index.array, garde = []; for (let t = 0; t < J.length; t += 3) if (![0, 1, 2].some(k => Math.abs(fl.getX(J[t + k])) > .31)) garde.push(J[t], J[t + 1], J[t + 2]); if (garde.length < J.length) g.setIndex(garde); }   // un pan qui vole n'a pas de trait (il resterait en l'air sans lui), seulement ses coutures
-    for (const n in g.attributes) if (!/^(position|skin)/.test(n)) g.deleteAttribute(n); lisserNormales(g);
-    accrocher(o, "trait", g, une("trait" + deux, () => matiereTrait("corps", deux))); accrocher(o, "lisere", g, une("lisere" + deux, () => matiereTrait("corps", deux, true)), ORDRE.lisse + 3);
+    const vole = !!fl && fl.array.some(v => Math.abs(v) > .31), genre = (deux ? "2" : "") + (vole ? "-vole" : "");
+    for (const n in g.attributes) if (!(vole ? /^(position|skin|flotte)/ : /^(position|skin)/).test(n)) g.deleteAttribute(n); lisserNormales(g);
+    accrocher(o, "trait", g, une("trait" + genre, () => matiereTrait("corps", deux, false, vole))); accrocher(o, "lisere", g, une("lisere" + genre, () => matiereTrait("corps", deux, true, vole)), ORDRE.lisse + 3);
   }
 }
 /* les coins en double (mêmes valeurs dans tous ces attributs, au centième de millimètre et au dixième de degré près) ne sont gardés qu'une fois */
