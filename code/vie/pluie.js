@@ -88,7 +88,8 @@ function chanceVie(nom, C) { const h = AMBIANCE.cle; if (h === "neige" && METEO.
 async function pluieDepart() {
   const P = PLUIE, h = AMBIANCE.vue; P.plan = []; P.etape = null; P.arcT = 0; P.arcVeut = false; METEO.pluie = METEO.arc = 0; METEO.gris.value = METEO.mouille.value = 0;
   METEO.neige = h === "neige" && VIE.voulue ? TEMPS_VEUT === "neige" ? .9 : PARAMS.has("diag") || Math.random() < .5 ? 0 : entrePluie([.35, 1]) : 0; if (METEO.neige && !P.flocons) { P.flocons = flocons(); envoyerTemps([P.flocons]); }
-  if (!enPluie()) return; if (!P.image) { P.image = "lit"; P.image = texture(await bitmap(await lireFichier("vie-ciel-couvert.webp", () => {}, DOSSIER_COUREUR)), {rg: true, repete: true, loin: false}); P.plafond = plafond(); P.arc = arcEnCiel(); P.arc.matrixAutoUpdate = false; P.gouttes = gouttes(); P.ronds = ronds(); }
+  if (!enPluie()) return; P.prete = P.prete || (async () => { P.image = texture(await bitmap(await lireFichier("vie-ciel-couvert.webp", () => {}, DOSSIER_COUREUR)), {rg: true, repete: true, loin: false}); P.plafond = plafond(); P.arc = arcEnCiel(); P.arc.matrixAutoUpdate = false; P.gouttes = gouttes(); P.ronds = ronds(); })();
+  try { await P.prete; } catch (e) { P.prete = null; return console.warn("la nature : pas de pluie,", e); } if (!enPluie()) return;   // deux départs coup sur coup attendent la même image
   if (P.flaques) { scene.remove(P.flaques); P.flaques.geometry.dispose(); P.flaques.material.dispose(); } P.flaques = flaques();
   envoyerTemps([P.plafond, P.arc, P.gouttes, P.ronds, P.flaques]); P.plan = [...parmi(PREVISIONS)]; suivante(true);
   if (TEMPS_VEUT) { const [g, p, m, a] = {averse: [1, 1, 1, 0], soleil: [0, 0, .8, 0], arc: [.12, .2, 1, 1]}[TEMPS_VEUT] || [0, 0, 0, 0]; P.vise = {gris: g, pluie: p}; P.reste = 1e9; METEO.gris.value = g; METEO.pluie = p; METEO.mouille.value = m; METEO.arc = a; if (a) { P.arcT = 1e9; placerArc(); } }

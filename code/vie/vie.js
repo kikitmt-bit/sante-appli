@@ -56,7 +56,8 @@ function paisible(b, dt, sc) {
   else { b.regarde = false;
     if (b.quand < 0) { if (b.etat === "marche") { b.etat = "broute"; b.quand = entre2(9, 24); b.aller("brouter", 1.4); } else if (Math.random() < .55) { let c = null; for (let k = 0; k < 6 && c === null; k++) { const a = b.cap + entre2(-1.1, 1.1); if (champLibre(b.x, b.z, a, 6) >= 6 && Math.hypot(b.x + Math.sin(a) * 4 - sc.lieu.x, b.z + Math.cos(a) * 4 - sc.lieu.z) < (F.rayon || 12) && sc.betes.every(o => o === b || Math.hypot(o.x - b.x - Math.sin(a) * 3, o.z - b.z - Math.cos(a) * 3) > (F.serre || 3) * .8)) c = a; } if (c !== null) { b.etat = "marche"; b.vers = c; b.quand = entre2(2.5, 5); b.aller("debout", 1.2); } else b.quand = entre2(4, 9); }
       else if (Math.random() < .5 && b.etat !== "leve") { b.etat = "leve"; b.aller("debout", 1.5); b.quand = entre2(3, 7); } else { b.etat = "broute"; b.aller("brouter", 1.6); b.quand = entre2(9, 24); } }
-    if (b.etat === "marche" && b.t > .6) v = F.pas || .55; }
+    if (b.etat === "marche" && b.t > .6) { v = F.pas || .55; const sx = Math.sin(b.vers), sz = Math.cos(b.vers), L = b.E.long * b.taille;   // une autre bête sur son chemin : elle s'arrête là et broute
+      if (sc.betes.some(o => { const x = o.x - b.x, z = o.z - b.z; return o !== b && x * sx + z * sz > 0 && Math.hypot(x, z) < .62 * (L + o.E.long * o.taille); })) { v = 0; b.etat = "broute"; b.quand = entre2(9, 24); b.aller("brouter", 1.4); } } }
   b.marche = lerp(b.marche, v > 0 ? 1 : 0, 1 - Math.exp(-dt / .35)); b.v = lerp(b.v || 0, v, 1 - Math.exp(-dt / .4)); if (b.v > .02) { b.cap = tourner(b.cap, b.vers, 1 - Math.exp(-dt / 1.1)); b.x += Math.sin(b.cap) * b.v * dt; b.z += Math.cos(b.cap) * b.v * dt; auSol(b); }
   if (b.a === "brouter" && b.t >= 1) { const w = T * 1.15 + b.phase0; b.ajouter("tete", .05 * Math.sin(w * 2.3), .16 * Math.sin(w * .5)); b.ajouter("cou1", 0, .10 * Math.sin(w * .31)); b.ajouter("machoire", .05 * Math.max(0, Math.sin(w * 4))); } else if (b.a === "debout") b.ajouter("machoire", .04 * Math.max(0, Math.sin(T * 6.2 + b.phase0)));
   petitsGestes(b, dt); b.avancer(dt, b.v);
@@ -184,7 +185,9 @@ function vieMaj(dt) {
     }
     if (!reste) finir(sc);
   }
-  for (const [nom, t] of VIE.troupes) { const L = listes.get(nom); if (L) { t.vu = VIE.t; t.poser(L); t.vide = false; } else if (!t.vide) { t.poser([]); t.vide = true; } } TACHES_VIE.montrer(); VIE.vues = n;
+  const tri = renderer.info.render.triangles; VIE.lourd = tri > (VIE.lourd ? 172000 : 186000); const lourd = VIE.lourd ? 1 : 0;   // une image déjà chargée (voie verte) : pas de finesse de près
+  let premiere = null, mieux = 1e9; if (listes.size > 1) for (const [nom, L] of listes) for (const b of L) { const v = b.loin / (b.taille * (b.E.vue || 1)); if (v < mieux) { mieux = v; premiere = nom; } }
+  for (const [nom, t] of VIE.troupes) { const L = listes.get(nom); if (L) { t.vu = VIE.t; t.poser(L, lourd + (premiere && nom !== premiere ? 1 : 0)); t.vide = false; } else if (!t.vide) { t.poser([]); t.vide = true; } } TACHES_VIE.montrer(); VIE.vues = n;
 }
 function vieBruit() { VIE.bruit = VIE.t + .15; }   // un coup de klaxon : ce qui a peur s'en va
 { const poser0 = poserImage, partir0 = pelotonDepart; poserImage = dt => { poser0(dt); vieMaj(dt); cielMaj(dt); pluieMaj(dt); lueursMaj(dt); }; pelotonDepart = () => { partir0(); vieDepart(); }; if (typeof klaxonner === "function") { const k0 = klaxonner; klaxonner = () => { vieBruit(); return k0(); }; } }
