@@ -17,7 +17,7 @@ def planche():
         q = lambda P: [np.round(P * 16).astype(np.int32)]; cv2.fillPoly(t, q(Q), float(np.clip(ton, 0, 1)), cv2.LINE_AA, 4); cv2.fillPoly(a, q(Q), 1., cv2.LINE_AA, 4)
         if nervure: D = np.r_[np.c_[k * l, prof * w * .1], np.c_[k[::-1] * l, -prof[::-1] * w]]; D = np.c_[x + D[:, 0] * c - D[:, 1] * s, y + D[:, 0] * s + D[:, 1] * c]; cv2.fillPoly(t, q(D), float(np.clip(ton - nervure, 0, 1)), cv2.LINE_AA, 4)
     ton = lambda v, x, bruit=.16: .5 - .42 * v - .14 * x + h.normal(0, bruit)   # la lumière vient d'en haut à gauche
-    def feuillu(k, nb=230, l=(27, 46), w=(.42, .62), haut=.9):
+    def feuillu(k, nb=430, l=(20, 33), w=(.42, .62), haut=.9):
         def f(t, a):
             lob = [(.42 * np.cos(e), .36 * np.sin(e), h.uniform(.36, .5)) for e in h.uniform(0, 6.283) + np.arange(5) * 1.257 + h.normal(0, .2, 5)]
             for _ in range(nb // 2): q, e = .66 * np.sqrt(h.random()), h.uniform(0, 6.283); m = h.uniform(*l) * 1.1; feuille(t, a, n / 2 + q * np.cos(e) * n * .5, n / 2 + q * np.sin(e) * haut * n * .5, m, m * w[1], h.uniform(0, 3.14), .16 - .2 * q * np.sin(e) + h.normal(0, .05))   # le fond du bouquet, à l'ombre
@@ -27,7 +27,7 @@ def planche():
             for x, y in Q: m = h.uniform(*l); feuille(t, a, n / 2 + x * n * .5, n / 2 + y * n * .5, m, m * h.uniform(*w), h.uniform(0, np.pi), ton(y, x), nervure=.10)
         case(k, f)
     for i in range(4): feuillu(CASES["feuillu"][0] + i)
-    for i in range(2): feuillu(CASES["buis"][0] + i, 420, (17, 27), (.5, .75), .82)
+    for i in range(2): feuillu(CASES["buis"][0] + i, 620, (14, 22), (.5, .75), .82)
     def erable(t, a):   # de petites feuilles à cinq doigts, en étages plats
         for i in range(330):
             x, y = h.uniform(-.82, .82), h.choice([-.6, -.32, -.02, .28, .55]) + h.normal(0, .07); x *= np.sqrt(max(.05, 1 - (y / .95) ** 2)); w = h.uniform(0, 6.283); v = ton(y, x, .15); m = h.uniform(24, 36)

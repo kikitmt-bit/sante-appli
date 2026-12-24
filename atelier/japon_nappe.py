@@ -34,11 +34,17 @@ def pays(im, u0, u1):
     ab = Q[T[:, 1]] - Q[T[:, 0]]; ac = Q[T[:, 2]] - Q[T[:, 0]]; T = np.where((ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0] < 0)[:, None], T[:, ::-1], T); z = J.sol(*Q.T); d, u_, o = J.place(*Q.T); k = (d < 12.2) & (u_ > im.a - .5) & (u_ < im.b + .5); z[k] = J.bande(u_[k], np.clip(o[k], -12, 12)); return np.c_[Q, z], T, A.query(Q)[0]
 
 
-VERTS = np.array([(84, 128, 62), (122, 166, 62), (52, 96, 60)], float)
+VERTS = np.array([(82, 128, 62), (140, 182, 68), (46, 92, 62)], float)
 def lointain(V, D):
     """la couleur du pays au loin : des bois clairs et sombres, des prés ; -> couleur (n, 3), la part de bois (n)"""
     x, y, z = V.T; n = bruit(x, y, 260, 51, 4); f = bruit(x, y, 70, 52, 3); d, u, o = J.place(x, y); e = np.where(z - J.sol(x, y) > -9e9, 0, 0); a = 6. + D * .02; gx, gy = (J.sol(x + a, y) - J.sol(x - a, y)) / (2 * a), (J.sol(x, y + a) - J.sol(x, y - a)) / (2 * a); w = np.sqrt(1 + gx ** 2 + gy ** 2); l = (-gx * J.SOLEIL[0] - gy * J.SOLEIL[1] + J.SOLEIL[2]) / w; lum = liss(.12, .74, l)
-    t = np.clip(.5 + 1.6 * n + .8 * f, 0, 1)[:, None]; C = VERTS[2] * (1 - t) + VERTS[0] * t; C = C + (VERTS[1] - C) * liss(.12, .34, f + .4 * n)[:, None] * .8; b1, b2 = J.eau(x, y); rive = np.maximum(b1, b2); pente = np.hypot(gx, gy); pre = liss(.16, .05, pente) * liss(-260, -30, rive) * liss(-.05, .1, bruit(x, y, 130, 53, 3)); pre = np.where(rive > 0, 1, pre); C = C * (1 - pre[:, None]) + np.array([146, 188, 74]) * pre[:, None]; S_ = np.array([.44, .62, .86]); C = C * (S_ + (1.10 - S_) * lum[:, None]); return C, 1 - pre
+    t = np.clip(.5 + 1.6 * n + .8 * f, 0, 1)[:, None]; C = VERTS[2] * (1 - t) + VERTS[0] * t; C = C + (VERTS[1] - C) * liss(.12, .34, f + .4 * n)[:, None] * .8; b1, b2 = J.eau(x, y); rive = np.maximum(b1, b2); pente = np.hypot(gx, gy); pre = liss(.16, .05, pente) * liss(-260, -30, rive) * liss(-.05, .1, bruit(x, y, 130, 53, 3)); pre = np.where(rive > 0, 1, pre); C = C * (1 - pre[:, None]) + np.array([146, 188, 74]) * pre[:, None]; S_ = np.array([.44, .62, .86]); C = C * (S_ + (1.12 - S_) * lum[:, None]); C = C * (1 - (1 - np.array([.62, .72, .86])) * liss(.03, .16, bruit(x, y, 520, 55, 2))[:, None]); return C, 1 - pre   # l'ombre de quelques nuages passe sur les versants
+
+
+def projeter(P, C, I):
+    """la forêt vue d'en haut s'étirerait sur une pente raide : chaque triangle la reçoit du côté qu'il regarde le plus -> attributs (avec leur place dans l'image, en 128 m), triangles"""
+    T = P[I]; n = np.abs(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])); n[:, 1] *= .82; f = n.argmax(1); q = T.copy(); uv = np.where(f[:, None, None] == 1, q[:, :, [0, 2]], np.where(f[:, None, None] == 0, q[:, :, [2, 1]], q[:, :, [0, 1]])).reshape(-1, 2) / 128.
+    c = np.c_[I.ravel(), np.repeat(f, 3)]; _, u, v = np.unique(c[:, 0] * 3 + c[:, 1], return_index=True, return_inverse=True); return {"position": P[I.ravel()[u]], "uv": uv[u], "aC": C[I.ravel()[u]]}, v.reshape(-1, 3)
 
 
 def lacs(u0, u1):

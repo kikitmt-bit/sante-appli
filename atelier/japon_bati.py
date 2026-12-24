@@ -5,7 +5,7 @@ import japon_pays as J, japon_motifs as M
 from japon_pays import liss
 
 v3 = lambda *c: np.array(c, float)
-OMBRE = v3(.40, .54, .80)   # ce que devient une couleur à l'ombre (comme japon_sol.py)
+OMBRE = v3(.46, .56, .74)   # ce que devient une couleur à l'ombre
 teinte = lambda r, v, b: v3(r, v, b) / 235.   # une couleur unie, posée sur la bande « blanc »
 
 
@@ -124,10 +124,9 @@ def murs(b, seulement=lambda u: True):
     for u0, u1, c, o, hm, _ in J.MURS:
         if not seulement((u0 + u1) / 2): continue
         u = ruban(u0, u1); z = J.alt(u) - .05; H = J.mur(u, c)[1]; R = np.array([0, .30, .62, 1.]); P = np.stack([au_bord(u, c * (o + .10 * r + .02), z - .12 + (H + .12) * r) for r in R]); V = np.stack([np.maximum(H * r, 0) for r in R]); u_ = u if c < 0 else -u; b.grille(P if c > 0 else P, "pierre", u_ if c < 0 else u_, V, 1., True, dedans=c < 0)
-        for a, d, e in ((-.05, .36, .13),):   # la pierre plate du dessus
-            q = [au_bord(u, c * (o + .10 + x), z + H + y) for x, y in ((a, -.05), (a, e), (d, e), (d, -.1))]; b.grille(np.stack(q[:2]), "bloc", u, np.array([.42, .62]), 1.02, True, dedans=c < 0); b.grille(np.stack(q[1:3]), "bloc", u, np.array([.42, .78]), 1.04, True, dedans=c < 0)
+        q = [au_bord(u, c * (o + .12 + x), z + H + y) for x, y in ((0, -.01), (.34, .05), (.5, -.25))]; b.grille(np.stack(q), "pierre", u_, np.array([1.9, 2.2, 2.35]), v3(.92, 1.02, .74), True, dedans=c < 0)   # le dessus : la terre et la mousse
 
-ACIER = teinte(204, 212, 222)
+ACIER = teinte(214, 216, 216)
 def glissiere(b, u0, u1, c, o):
     u = ruban(u0, u1, 2.); z = J.alt(u) + 0.; prof = [(.0, .40), (-.07, .455), (-.07, .505), (.0, .55), (.0, .59), (-.07, .635), (-.07, .685), (.0, .74)]; bout = np.minimum(1, np.minimum(u - u0, u1 - u) / 2.)[None]
     P = np.stack([au_bord(u, c * (o + x), z + y - .22 * (1 - bout[0])) for x, y in prof]); C = np.array([.80, 1.0, 1.05, .74, .78, 1.0, 1.06, 1.1])[:, None, None] * ACIER; b.grille(P, "blanc", u * 0, np.full(8, .5), np.broadcast_to(C, (*P.shape[:2], 3)), True, dedans=c < 0); b.grille(P[[7, 0]], "blanc", u * 0, np.full(2, .5), ACIER * .8, True, dedans=c < 0)

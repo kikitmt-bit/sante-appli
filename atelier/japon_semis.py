@@ -17,7 +17,7 @@ def libre(x, y, u, o, d, z, haut, places):
     eb, eh = J.eau(x, y); bon = ((eb < -3.5) | (x < -820)) & ((eh < -3.5) | (x > -820)); la, al = J.le_long(x, y); bon &= ~((np.abs(al) < 4.6) & (la > -9) & (la < 58)) & ~((np.abs(al) < 13) & (la > 34) & (la < 58))
     for X, Y, r_ in places: bon &= np.hypot(x - X, y - Y) > r_
     for q in (PO - 60, PO - 48, PO - 22, PO + 8):   # la vue du portail : rien ne dépasse entre la route, le village et le lac
-        v = ((x - J.P[q][0]) + 1j * (y - J.P[q][1])) / (J.TA[q][0] + 1j * J.TA[q][1]); a, L = np.angle(v), np.abs(v); bon &= ~((a > .03) & (a < 1.25) & (L < 470) & (z + haut > J.h[q] + 2.3 - .125 * L))
+        v = ((x - J.P[q][0]) + 1j * (y - J.P[q][1])) / (J.TA[q][0] + 1j * J.TA[q][1]); a, L = np.angle(v), np.abs(v); bon &= ~((a > .09) & (a < 1.25) & (L < 470) & (z + haut > J.h[q] + 2.3 - .125 * L))
     b = R["belvedere"]
     for q in (b - 25, b + 10, b + 40):
         v = ((x - J.P[q][0]) + 1j * (y - J.P[q][1])) / (J.TA[q][0] + 1j * J.TA[q][1]); a, L = -np.angle(v), np.abs(v); bon &= ~((a > .3) & (a < 2.3) & (L < 520) & (z + haut > J.h[q] + 1.9 - .085 * L))
@@ -30,14 +30,18 @@ def semer(places):
     def noter(x, y, sorte, haut, teinte, graine=None): x, y = np.ravel(x), np.ravel(y); n = len(x); L.append((x, y, np.broadcast_to(np.asarray(haut, float), n).copy(), np.broadcast_to(sorte, n).copy(), np.broadcast_to(teinte, n).copy(), g.integers(0, 6, n) if graine is None else np.broadcast_to(graine, n).copy()))
     for pas, a, b in ((6.4, 0, 60), (7.6, 60, 130), (10.5, 130, 420), (17, 420, 1250)):
         X, Y = np.meshgrid(np.arange(-3000, 2300, pas), np.arange(-2300, 1800, pas)); x, y = X.ravel() + g.uniform(-.42, .42, X.size) * pas, Y.ravel() + g.uniform(-.42, .42, X.size) * pas; d, u, o = J.place(x, y); k = (d > max(a, 4)) & (d <= b); x, y, d, u, o = (v[k] for v in (x, y, d, u, o))
-        ced = ((u > 2640) & (u < SO - 100) & (d < 150) & (J.bruit(x, y, 45, 8, 2) > -.16)) | (J.bruit(x, y, 210, 12, 2) > .10); gros = 1. if b <= 130 else 1.2 if b <= 420 else 1.75; hh = np.where(ced, g.uniform(11, 17.5, len(x)), g.uniform(6.2, 10.5, len(x))) * gros; z = J.sol(x, y)
+        ced = ((u > 2640) & (u < SO - 100) & (d < 150) & (J.bruit(x, y, 45, 8, 2) > -.16)) | ((u > PO - 66) & (u < RA + 8) & (o < 0) & (d < 95)) | (J.bruit(x, y, 210, 12, 2) > .10); gros = 1. if b <= 130 else 1.2 if b <= 420 else 1.75; hh = np.where(ced, g.uniform(11, 17.5, len(x)), g.uniform(6.2, 10.5, len(x))) * gros; z = J.sol(x, y)
         tun = ((u > TU + 2) & (u < SO - 2)) | (np.abs(u - R["vieux tunnel"]) < 21); lim = ouvert(u, o); k = libre(x, y, u, o, d, z, hh, places) & ((d > lim) | (tun & (d > 8.5))) & ~((u > 1428) & (u < 1662) & (d < 24)) & (J.riziere(x, y, d, u, o) < .1)
-        pre = (d < lim + 9) & ~tun; hh = np.where(pre & ced, hh * g.uniform(.6, .95, len(x)), hh); noter(x[k], y[k], np.where(ced, 1, 0)[k], hh[k], np.where(ced, "cedre", np.where(g.random(len(x)) < .34, "clair", "feuillu"))[k])
+        pre = (d < lim + 9) & ~tun; hh = np.where(pre & ced, hh * g.uniform(.6, .95, len(x)), hh); noter(x[k], y[k], np.where(ced, 1, 0)[k], hh[k], np.where(ced, "cedre", np.select([(w := g.random(len(x))) < .32, w < .60], ["clair", "bleu"], "feuillu"))[k])
     # la lisière : des buissons au pied des premiers arbres, plus clairs, qui cachent les troncs
     u = np.repeat(np.arange(0, N - 1, 2.3), 2); o = np.tile([1, -1], len(u) // 2); u = u + g.uniform(-1, 1, len(u)); lim = ouvert(u, o); k = lim < 60; u, o, lim = u[k], o[k], lim[k]; a = lim - .6 + g.uniform(-1.2, 1.6, len(u)); q = J.pos(u, o * a); x, y = q.T; d = J.place(x, y)[0]; z = J.sol(x, y); hh = g.uniform(1.1, 2.7, len(u)) * np.clip((a - 3.6) / 3.4, .45, 1)
     k = libre(x, y, u, o, d, z, hh, places) & (d > 4.7) & (g.random(len(u)) < .8) & ~((u > TU - 6) & (u < SO + 4)) & (np.abs(u - R["vieux tunnel"]) > 27) & ~((u > 1428) & (u < 1662)) & (np.abs(u - PN) > 14); noter(x[k], y[k], 5, hh[k], np.where(g.random(len(u)) < .5, "clair", "buisson")[k])
     # des arbres seuls dans les prés, des buissons sur les talus ouverts
     x, y = g.uniform(-1000, 1500, 9000), g.uniform(-420, 900, 9000); d, u, o = J.place(x, y); z = J.sol(x, y); hh = np.where(g.random(9000) < .4, g.uniform(4.5, 8.5, 9000), g.uniform(1.2, 2.6, 9000)); lim = ouvert(u, o); k = (d < lim) & (d > 10) & (d < 330) & (lim > 40) & libre(x, y, u, o, d, z, hh, places) & (J.riziere(x, y, d, u, o) < .1) & (J.bruit(x, y, 55, 77, 2) > .04); noter(x[k], y[k], np.where(hh > 3, 0, 5)[k], hh[k], np.where(g.random(9000) < .5, "clair", "feuillu")[k])
+    # les talus raides sous la route : couverts de buissons, puis d'arbres là où ils ne cachent rien
+    m = 60000; u = g.uniform(1660, N - 3, m); o = np.where(g.random(m) < .5, 1, -1) * g.uniform(5.4, 62, m); x, y = J.pos(u, o).T; d, u, o = J.place(x, y); z = J.sol(x, y); pe = np.hypot(J.sol(x + 2, y) - J.sol(x - 2, y), J.sol(x, y + 2) - J.sol(x, y - 2)) / 4; q = d > 26; hh = np.where(q & (g.random(m) < .6), g.uniform(4.5, 8.5, m), g.uniform(.9, 2.3, m)); lim = ouvert(u, o); pied = np.where(o > 0, J.mur(u, 1)[0] + (J.mur(u, 1)[1] > .1) * 1.2, J.mur(u, -1)[0] + (J.mur(u, -1)[1] > .1) * 1.2)
+    k = (pe > .40) & (d > np.maximum(5.4, pied)) & (d < lim) & (g.random(m) < np.where(q, .16, .34)) & libre(x, y, u, o, d, z, np.where(d < 9, hh * .6, hh), places) & ~((u > TU - 6) & (u < SO + 4)); noter(x[k], y[k], np.where(hh > 3, 0, 5)[k], hh[k], np.where(g.random(m) < .5, "clair", "buisson")[k])
+    q = J.pos(PO - 33., 10.5); noter([q[0]], [q[1]], 0, 12.5, "feuillu", 2); q = J.pos(PO - 92., 11.); noter([q[0]], [q[1]], 0, 11, "clair", 4)   # au portail, le grand arbre de gauche
     # posés à la main : érables au-dessus de l'ancienne route, pins au bord du lac d'en haut
     def rang(a, b, o, pas, s, haut, teinte):
         q = a
@@ -64,5 +68,5 @@ def lire_canopee(C, x, y): return map_coordinates(C, [(np.asarray(y) - CY) / CP,
 def voile(C, x, y, z, loin=(3.5, 6.5, 10.5, 16, 24, 34)):
     """la part de soleil qui passe entre les arbres voisins, en un point (x, y) à la hauteur z"""
     s = J.SOLEIL / np.hypot(*J.SOLEIL[:2]); v = np.ones(np.shape(x))
-    for L in loin: v *= 1 - .52 * liss(-1.2, 2.2, lire_canopee(C, x + s[0] * L, y + s[1] * L) - (z + s[2] * L))
+    for L in loin: v *= 1 - .40 * liss(-1.2, 2.2, lire_canopee(C, x + s[0] * L, y + s[1] * L) - (z + s[2] * L))
     return v

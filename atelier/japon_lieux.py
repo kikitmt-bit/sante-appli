@@ -25,6 +25,9 @@ def maisons():
     for i, (D, an) in enumerate(((112, 33), (140, 52), (146, 23), (170, 37), (182, 62), (196, 14), (204, 28), (212, 48), (246, 19), (258, 34), (268, 9), (150, 74), (118, 66), (290, 26))):
         a = np.radians(an); x, y = J.P[q] + D * (np.cos(a) * t + np.sin(a) * k); d, u, o = J.place(x, y)
         if d[0] < 14: x, y = np.array([x, y]) + (np.array([x, y]) - J.P[int(u[0])]) / d[0] * (15 - d[0])
+        for _ in range(14):   # jamais sur le talus : on descend jusqu'au plat
+            if np.hypot(J.sol(x + 5, y) - J.sol(x - 5, y), J.sol(x, y + 5) - J.sol(x, y - 5)) < 2.6: break
+            d, u, o = J.place(np.array([x]), np.array([y])); x, y = np.array([x, y]) + (np.array([x, y]) - J.P[int(u[0])]) / d[0] * 6
         poser(x, y, CAP(u[0]) + g.uniform(-.14, .14) + (1.5708 if i % 4 == 2 else 0), g.uniform(11, 14.5), g.uniform(8, 9.2), 1 + (i in (3, 6, 8)), [1, 0, 1, 2, 3, 1, 0, 4, 1, 2, 1, 3, 0, 1][i], i % 5 != 4, "hameau")
     for u, o in ((AR - 562, -20), (AR - 502, -17), (AR - 252, -20), (AR - 212, -24), (AR - 107, -22)): x, y = J.pos(u, o); poser(x, y, CAP(u) + np.pi, 11.7, 8.1, 1, g.integers(0, 6), True, "rive")
     return L

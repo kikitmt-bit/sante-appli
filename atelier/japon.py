@@ -36,12 +36,18 @@ def semis():
     r = J.garder("semis", f, "japon_semis.py", "japon_pays.py", "japon_lieux.py"); return dict(T={k: v for k, v in r.items() if k != "C"}, C=r["C"])
 
 
+def lieux():
+    import japon_lieux as K
+    def f(): L = K.ouvrages(); a = np.empty(len(L), object); a[:] = L; return dict(o=a)
+    return J.garder("lieux", f, "japon_lieux.py", "japon_bati.py", "japon_motifs.py", "japon_pays.py")["o"]
+
+
 def morceau(k, essai=False):
     import japon_bati as B, japon_lieux as K, japon_nappe as W, japon_semis as S, japon_sol as G, japon_vert as F
     a, b = ROULES[k]; s = semis(); T, C = s["T"], s["C"]; paquet = emballage.Paquet(); A = J.cKDTree(J.P[int(max(0, a - 10)):int(min(N, b + 40)):3]); im = G.Image(a, b); sol = G.Sol(K.cours()); compte = {}
     # ce qui est bâti à portée
     tout, faces = B.Bati(), []; lots = {}
-    for nom, o, portee, u0, u1 in K.ouvrages():
+    for nom, o, portee, u0, u1 in lieux():
         P = np.concatenate(o.P); d = A.query(P[:: max(1, len(P) // 60), 0, :2])[0].min()
         if d > portee: continue
         proche = d < 90; m = lots.setdefault((portee, proche), B.Bati()); m.ajouter(o)
@@ -55,7 +61,7 @@ def morceau(k, essai=False):
     P = np.concatenate([l[0] for l in vert.L + fleurs]); r = np.concatenate([l[1] for l in vert.L + fleurs]); d = A.query(P[:, :2])[0]; q = d < 170; n = 6000; img = G.peindre(sol, im, (*P[q].T, r[q] * .8), np.concatenate(faces) if faces else [], C); Image.fromarray(img).save(SORTIE / f"chemins{f'-{k}' if k else ''}.webp", "WEBP", quality=90, method=3 if essai else 6); dire(k, "sol peint")
     V, U, O, I = W.ruban(im); paquet.maille("jsol", 1, {"position": W.jeu(*V.T), "uv": U, "aO": O[:, None]}, I); compte["route"] = len(I)
     V, I, D = W.pays(im, a, b); A_, Bv, ok = im.pays(V[:, 0], V[:, 1]); t = ok[I].all(1); G_ = W.jeu(*V.T); paquet.maille("jsol", 1, {"position": G_, "uv": np.stack([A_, Bv], 1) / 2048., "aO": np.full((len(V), 1), 9.)}, I[t]); c, bois = W.lointain(V, D); compte["pays"] = int(t.sum()); compte["loin"] = int((~t).sum())
-    ok2 = np.zeros(len(V), bool); ok2[I[t].ravel()] = True; loin = V.copy(); loin[:, 2] += np.where(ok2, 0, bois * (4 + 5 * J.bruit(V[:, 0], V[:, 1], 40, 54, 2)) * liss(300, 500, D)); paquet.maille("jloin", 3, {"position": W.jeu(*loin.T), "aC": emballage.octets(np.c_[c, bois * 255])}, I[~t])
+    ok2 = np.zeros(len(V), bool); ok2[I[t].ravel()] = True; loin = V.copy(); loin[:, 2] += np.where(ok2, 0, bois * (4 + 5 * J.bruit(V[:, 0], V[:, 1], 40, 54, 2)) * liss(300, 500, D)); paquet.maille("jloin", 3, *W.projeter(W.jeu(*loin.T), emballage.octets(np.c_[c, bois * 255]), I[~t]))
     V, I = W.lacs(a, b); paquet.maille("jeau", 1, {"position": W.jeu(*V.T)}, I); compte["eau"] = len(I); compte["herbe"] = F.herbe(paquet, sol, C, a, b, None, im); dire(k, "nappes", compte)
     # ce qui se voit : pour l'instant, tout, depuis les bouts de route où ce morceau sert
     bouts = np.arange(0, -(-N // 8)) * 8 + 4; ici = (bouts > a - 20) & (bouts < b + 20); ligne = np.packbits(ici, bitorder="little")
@@ -73,15 +79,18 @@ def vide(paquet):
 
 # ---- les images communes à tous les morceaux
 def _ecrire(nom, a, q=90, **k): a = np.asarray(a); Image.fromarray(np.clip(np.round(a), 0, 255).astype("u1")).save(SORTIE / (nom + ".webp"), "WEBP", **(dict(quality=q, method=6, exact=True) | k))
+def ciel(nom, K):   # gardé tant que son dessin ne change pas
+    import inspect; return J.garder(nom, lambda: dict(i=getattr(K, nom)().astype("f4")), "".join(inspect.getsource(getattr(K, n)) for n in ([nom, "_moitie", "nuage"] if nom == "nuages" else [nom])))["i"]
 def image(nom):
     import japon_ciel as K
     if nom == "feuilles": import japon_planche as D; p = D.planche() * 255; _ecrire(nom, np.dstack([p, p[..., :1] * 0]), 94)
     elif nom == "ouvrages": import japon_bati as B; B.moyennes(); _ecrire(nom, J.garder("ouvrages", None, "japon_motifs.py")["i"], 90)
-    elif nom == "nuages": _ecrire(nom, J.garder("nuages", lambda: dict(i=K.nuages().astype("f4")), "japon_ciel.py", "japon_pays.py")["i"], 90, alpha_quality=90)
-    elif nom == "ciel": _ecrire(nom, J.garder("fond", lambda: dict(i=K.fond().astype("f4")), "japon_ciel.py", "japon_pays.py")["i"], 94)
-    elif nom == "mont": _ecrire(nom, J.garder("mont", lambda: dict(i=K.montagne().astype("f4")), "japon_ciel.py", "japon_pays.py")["i"], 92)
-    elif nom == "reflets": g = lambda n: J.garder(n, None, "japon_ciel.py", "japon_pays.py")["i"]; _ecrire(nom, K.reflets(g("fond"), g("nuages"), g("mont")), 88)
-    else: _ecrire(nom, {"foret": K.forets, "rides": K.rides, "grain": K.grain, "touffes": K.touffes}[nom](), 92)
+    elif nom == "nuages": _ecrire(nom, ciel("nuages", K), 90, alpha_quality=90)
+    elif nom == "ciel": _ecrire(nom, ciel("fond", K), 94)
+    elif nom == "mont": _ecrire(nom, ciel("montagne", K), 92)
+    elif nom == "reflets": _ecrire(nom, K.reflets(ciel("fond", K), ciel("nuages", K), ciel("montagne", K)), 88)
+    elif nom in ("rides", "grain"): _ecrire(nom, {"rides": K.rides, "grain": K.grain}[nom](), lossless=True)   # deux dessins indépendants dans le rouge et le vert : une image serrée les mélangerait
+    else: _ecrire(nom, {"foret": K.forets, "touffes": K.touffes}[nom](), 92)
     return nom
 IMAGES = ["nuages", "ciel", "mont", "ouvrages", "feuilles", "foret", "rides", "grain", "touffes"]
 

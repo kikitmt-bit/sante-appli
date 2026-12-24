@@ -110,6 +110,7 @@ def hauteur_calculee(x, y):
     lp, ap = le_long(x, y); m = liss(16, 7, np.abs(ap)) * liss(-2.7, -.2, lp) * liss(67, 50, lp); z = z * (1 - m) + (HPO + .35 + np.clip(lp - 1.3, 0, 35.5) * .356) * m   # l'escalier du sanctuaire monte avec la pente, puis un replat
     for q_, sg, a0, a1, pt in ((PO - 50, 1, 0., 1.5, .158), (PO - 25, 1, 0., 1.5, .158), (PO, 1, .05, 1.5, .158), (R["belvedere"] - 30, -1, .25, 2.2, .13), (R["belvedere"] + 20, -1, .35, 2.4, .13)):   # la vue du portail et celle du belvédère : le sol reste sous le regard jusqu'au lac
         v = ((x - P[q_][0]) + 1j * (y - P[q_][1])) / (TA[q_][0] + 1j * TA[q_][1]); a = np.angle(v) * sg; L = np.abs(v); m = liss(a0 - .12, a0 + .1, a) * liss(a1 + .2, a1 - .1, a) * liss(7, 16, L) * liss(640, 560, L); z = z - m * np.maximum(0, z - np.maximum(h[q_] - .6 - pt * L, 833.5 + .012 * L))
+    pl = h[u] - .45 - np.maximum(d0 - 4.6, 0) * (.72 + .55 * bruit(x, y, 34, 61, 2)); z = np.where((eb < -1) & (eh < -1) & (np.abs(u - PN) > 26) & (np.abs(al) > 9), np.maximum(z, pl), z)   # un talus n'est jamais une falaise : 36 degrés au plus sous la route
     q = liss(13, 4.2, d0) * (1 - liss(6, 4.5, np.abs(al)) * (np.abs(la) < 30)); z = z * (1 - q) + (h[u] - .12) * q
     for a, b, hm in ((*VT, 16.), (TU, SO, 42.)):   # au-dessus des tunnels, la montagne passe
         m = liss(0, 14, np.minimum(u - a, b - u).astype(float)) * liss(70 if hm > 20 else 34, 4, d0); z = np.where((u > a) & (u < b), z * (1 - m) + np.maximum(z, h[u] + hm * (.75 + bruit(x, y, 30, 9))) * m, z)
@@ -121,7 +122,7 @@ def hauteur_calculee(x, y):
 def riziere(x, y, d, u, cote, eb=None):
     """1 dans les rizières, 0 dehors"""
     eb = eau(x, y)[0] if eb is None else eb; e = PO - 45; v = ((x - P[e][0]) + 1j * (y - P[e][1])) / (TA[e][0] + 1j * TA[e][1]); a, L = np.degrees(np.angle(v)), np.abs(v)
-    haut = liss(2, 7, a) * liss(84, 78, a) * liss(38, 50, L) * liss(345, 325, L) * liss(9, 14, d); n = liss(-.16, -.1, bruit(x, y, 60, 44, 2)); bas = ((u > 1955) & (u < 2222) & (cote > 0) & (d < 150) & (eb < -7)) | ((u > 1955) & (u < 2190) & (cote < 0) & (d < 100)); return np.maximum(haut * n, bas * liss(8, 12, d))
+    haut = liss(2, 7, a) * liss(84, 78, a) * liss(38, 50, L) * liss(345, 325, L) * liss(9, 14, d) * liss(2, 9, d - 4.6 - (h[np.clip(u, 0, N - 1).astype(int)] - h[e] + .6 + .158 * L) / .70); n = liss(-.16, -.1, bruit(x, y, 60, 44, 2)); bas = ((u > 1955) & (u < 2222) & (cote > 0) & (d < 150) & (eb < -7)) | ((u > 1955) & (u < 2190) & (cote < 0) & (d < 100)); return np.maximum(haut * n, bas * liss(8, 12, d))
 
 
 GRILLES = (("fine", -2560, 1840, -1000, 1160, 2.5), ("moyenne", -3700, 2900, -2700, 2100, 12.), ("large", -11000, 10000, -9000, 7600, 60.))

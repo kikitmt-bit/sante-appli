@@ -1,5 +1,6 @@
 """Le parcours japonais, le ciel : le bleu, les grands nuages d'été, la grande montagne, et ce que l'eau en reflète. Des images toutes faites (colonne : l'azimut, 0 = l'est, vers le nord ; première ligne en bas)."""
 import cv2, numpy as np
+from concurrent.futures import ProcessPoolExecutor
 from scipy.ndimage import gaussian_filter
 import japon_pays as J
 from japon_pays import liss
@@ -10,7 +11,7 @@ CLAIR, OMBRE, BAS = v3(255, 252, 244), v3(196, 214, 236), v3(226, 236, 240)
 
 def fond():
     """2048 × 512, de -6 à 70 degrés"""
-    e = np.linspace(-6, 70, 512)[:, None]; a = (np.arange(2048) + .5) / 2048 * 360; H = [(-6, (214, 232, 236)), (0, (206, 229, 239)), (5, (182, 219, 242)), (12, (142, 199, 242)), (22, (98, 170, 234)), (36, (62, 138, 219)), (52, (44, 112, 199)), (70, (34, 92, 178))]
+    e = np.linspace(-6, 70, 512)[:, None]; a = (np.arange(2048) + .5) / 2048 * 360; H = [(-6, (206, 228, 236)), (0, (194, 223, 238)), (4, (166, 211, 241)), (9, (130, 192, 241)), (16, (92, 166, 233)), (28, (58, 135, 218)), (46, (44, 112, 199)), (70, (34, 92, 178))]
     C = np.stack([np.interp(e[:, 0], [k for k, _ in H], [c[i] for _, c in H]) for i in range(3)], 1)[:, None] * np.ones((1, 2048, 1)); d = np.radians((a - SAZ + 180) % 360 - 180); g = np.cos(np.radians(e)) * np.cos(np.radians(SEL)) * np.cos(d) + np.sin(np.radians(e)) * np.sin(np.radians(SEL)); l = np.clip(g, 0, 1) ** 9 * .42; C = C * (1 - l[..., None]) + v3(255, 246, 222) * l[..., None]
     # de longs voiles d'altitude, étirés
     h = np.random.default_rng(8); V = np.zeros((512, 2048)); X = a[None]
@@ -29,17 +30,21 @@ def nuage(I, A, az, bas, larg, haut, n, gros, graine, loin=0.):
         if not len(j): continue
         X, Y = np.meshgrid(i / k, j / k); U, V = (X - az - a) / r, (Y - e) / r; nz, nz2 = J.bruit(X * .28 + a * .15 + 500, Y * .35 + 50, 1, 60 + graine % 5, 5) * 1.25, J.bruit(X * 1.05 + 500, Y * 1.05 + 50, 1, 66, 3) * 1.25
         d = np.sqrt(U * U + (V * 1.12) ** 2) + nz * .95 + nz2 * .22; al = liss(1.02, .86, d) * liss(-.95, -.05, V + nz * .6 + v * 1.2); w = np.sqrt(np.clip(1 - d * d, 0, 1)); li = -cote * U + .70 * V + .22 * w + nz * 1.2 + nz2 * .5
-        c = v3(170, 194, 226) + (v3(215, 229, 244) - v3(170, 194, 226)) * liss(-.55, .05, li + v * .5)[..., None]; c = c + (CLAIR - c) * liss(-.02, .30, li + v * .35 - .1)[..., None]; c = c + (v3(224, 235, 243) - c) * (liss(9, 0, Y) * .45 + loin * (1 - liss(9, 0, Y) * .45))[..., None]
+        c = v3(178, 202, 232) + (v3(222, 234, 246) - v3(178, 202, 232)) * liss(-.60, -.05, li + v * .5)[..., None]; c = c + (CLAIR - c) * liss(-.12, .20, li + v * .38 - .06)[..., None]; c = c + (v3(224, 235, 243) - c) * (liss(9, 0, Y) * .45 + loin * (1 - liss(9, 0, Y) * .45))[..., None]
         ii = i % W; q = al * (.97 - .3 * loin); J_, I_ = np.ix_(j, ii); I[J_, I_] = I[J_, I_] * (1 - q[..., None]) + c * q[..., None]; A[J_, I_] = 1 - (1 - A[J_, I_]) * (1 - q)
 
 
-def nuages():
-    """4096 × 768, de 0 à 42 degrés, en couleur et en transparence. Le plus beau est posé là où la route le regarde : au portail, il monte derrière les cèdres"""
-    W, H = 6144, 717; I, A = np.zeros((H, W, 3), "f4") + 236, np.zeros((H, W), "f4"); h = np.random.default_rng(4); cap = np.degrees(np.arctan2(*J.TA[J.PO - 30][::-1])) % 360
-    for i in range(26): nuage(I, A, h.uniform(0, 360), h.uniform(1.5, 4), h.uniform(6, 13), h.uniform(2.5, 6), 34, h.uniform(1.2, 2.), 100 + i, h.uniform(.35, .7))   # la rangée du fond
+def _moitie(m):
+    """4096 × 1024, de 0 à 32 degrés, en couleur et en transparence, en deux rangées : l'azimut de 0 à 180 degrés en bas, de 180 à 360 au-dessus (deux fois plus fin que d'un seul tenant). Entre deux grands nuages, du bleu"""
+    W, H = 8192, 728; I, A = np.zeros((H, W, 3), "f4") + 236, np.zeros((H, W), "f4"); h = np.random.default_rng(4); cap = np.degrees(np.arctan2(*J.TA[J.PO - 30][::-1])) % 360
+    ici = lambda az, l: np.abs((az - 90 - 180 * m + 180) % 360 - 180) < 94 + l   # ce nuage touche-t-il cette moitié ?
+    for i in range(24):
+        q = (h.uniform(0, 360), h.uniform(.6, 2.2), h.uniform(4, 9), h.uniform(1.2, 3.), 26, h.uniform(.8, 1.4), 100 + i, h.uniform(.35, .7)); ici(q[0], q[2] + 3) and nuage(I, A, *q)   # la rangée du fond
     # azimut, bas, demi-largeur, hauteur, boules, grosseur
-    for i, q in enumerate(((cap - 4, 7, 12, 25, 120, 3.4), (cap + 30, 6, 13, 13, 95, 2.9), (cap + 15, 4.5, 7, 5, 50, 1.6), (cap + 66, 5, 15, 9, 90, 2.4), (cap - 44, 6, 14, 20, 110, 3.2), (cap - 78, 5, 11, 9, 70, 2.2), (cap - 112, 5, 15, 17, 105, 3.), (cap + 104, 6, 13, 19, 110, 3.1), (cap + 141, 5, 15, 12, 95, 2.6), (cap + 178, 6, 14, 21, 110, 3.2), (cap - 146, 5, 11, 9, 70, 2.2))): nuage(I, A, *q, 11 + i)
-    a = np.pad(A, ((0, 0), (8, 8)), mode="wrap"); c = np.pad(I, ((0, 0), (8, 8), (0, 0)), mode="wrap"); f = 4096 / W; sz = (int(round(a.shape[1] * f)), 768); a, c = cv2.resize(a, sz, interpolation=cv2.INTER_AREA), cv2.resize(c, sz, interpolation=cv2.INTER_AREA); m = (sz[0] - 4096) // 2; return np.dstack([np.clip(c, 0, 255), np.clip(a, 0, 1) * 255])[:, m:m + 4096]
+    for i, q in enumerate(((cap - 9, 5, 9, 19, 125, 2.8), (cap + 47, 5, 10, 13, 100, 2.5), (cap + 31, 3.6, 5, 3.6, 40, 1.2), (cap + 78, 4, 8, 7, 62, 1.9), (cap - 42, 4, 9, 11, 88, 2.3), (cap - 64, 3.6, 6, 4.5, 44, 1.4), (cap - 92, 4, 11, 18, 125, 2.9), (cap - 128, 4, 8, 7, 62, 1.9), (cap + 111, 4, 11, 16, 118, 2.8), (cap + 137, 3.6, 6, 4.5, 44, 1.4), (cap + 161, 4, 10, 14, 105, 2.6), (cap - 156, 4, 7, 6, 52, 1.6))): ici(q[0], q[2] + 5) and nuage(I, A, *q, 11 + i)
+    a = m * 4096; return np.clip(np.dstack([cv2.resize(I[:, a:a + 4096], (4096, 512), interpolation=cv2.INTER_AREA), cv2.resize(A[:, a:a + 4096], (4096, 512), interpolation=cv2.INTER_AREA) * 255]), 0, 255)
+def nuages():
+    with ProcessPoolExecutor(2) as E: return np.concatenate(list(E.map(_moitie, (0, 1))))
 
 
 def montagne():
@@ -93,7 +98,7 @@ def touffes():
         for i in range(nb):
             x0 = h.uniform(.16, .84); a = (x0 - .5) * ev * 1.7 + h.normal(0, .14); L = h.uniform(l0, l1) * n * (1 - .35 * abs(x0 - .5)); t = np.linspace(0, 1, 9); cx = x0 * n + np.sin(a) * L * t + a * 70 * t ** 2.4; cy = n - 2 - np.cos(a) * L * t + abs(a) * 46 * t ** 2.6; ww = w * S / 2.4 * (1 - t ** 1.5) + .6; P = np.r_[np.c_[cx - ww, cy], np.c_[cx + ww, cy][::-1]]; ton = np.clip(h.normal(.66, .13), .3, 1)
             q = [np.round(P * 16).astype(np.int32)]; cv2.fillPoly(A, q, 1., cv2.LINE_AA, 4); cv2.fillPoly(C, q, float(ton), cv2.LINE_AA, 4); tete.append((cx[-1], cy[-1]))
-        y = 1 - np.arange(n) / n; C = C * (.55 + .75 * np.clip(y * 1.35, 0, 1))[:, None]; K = C[..., None] * v3(1, 1, 1)
+        y = 1 - np.arange(n) / n; C = C * (.86 + .50 * np.clip(y * 1.35, 0, 1))[:, None]; K = C[..., None] * v3(1, 1, 1)
         if k in (2, 3, 4):
             for x, yy in tete[:: 1 if k == 2 else 2]:
                 for _ in range(9 if k == 2 else 6): r = h.uniform(9, 14); a, b = (h.normal(0, 7), h.uniform(0, 80)) if k == 2 else (h.normal(0, 15), h.normal(0, 13)); c = {2: (1.15, 1.02, .62), 3: (1.9, 1.75, 2.6), 4: (1.5, 1.05, 2.9)}[k]; q = (int((x + a) * 16), int((yy + b) * 16)); cv2.ellipse(K, q, (int(r * 10), int(r * 16)), 0, 0, 360, tuple(float(v) * h.uniform(.8, 1) * .5 for v in c), -1, cv2.LINE_AA, 4); cv2.ellipse(A, q, (int(r * 10), int(r * 16)), 0, 0, 360, 1., -1, cv2.LINE_AA, 4)
@@ -105,7 +110,7 @@ def reflets(ciel, nua, mont):
     """ce que l'eau renvoie : 2048 × 256, de 0 à 45 degrés de haut, tout autour, vu du milieu de chacun des deux lacs (moitié gauche de l'image : lac du bas ; en deux images superposées)"""
     R = []
     for c, eau in (((600., -150.), J.BAS), ((-1900., -900.), J.HAUT)):
-        W, H = 2048, 256; az = (np.arange(W) + .5) / W * 360; el = (np.arange(H) + .5) / H * 45; f = ciel[np.round((el + 6) / 76 * 511).astype(int)]; n = nua[np.round(np.clip(el / 42, 0, 1) * 767).astype(int)][:, ::2]; I = f * (1 - n[..., 3:] / 255) + n[..., :3] * n[..., 3:] / 255
+        W, H = 2048, 256; az = (np.arange(W) + .5) / W * 360; el = (np.arange(H) + .5) / H * 45; f = ciel[np.round((el + 6) / 76 * 511).astype(int)]; n = nua[np.round(np.clip(el / 32, 0, 1) * 511).astype(int)[:, None] + 512 * (az >= 180), (az % 180 / 180 * 4096).astype(int)]; n = n * (el < 31.5)[:, None, None]; I = f * (1 - n[..., 3:] / 255) + n[..., :3] * n[..., 3:] / 255
         v = MONT - c; am = np.degrees(np.arctan2(v[1], v[0])); X = ((az - am + 180) % 360 - 180); k = np.abs(X) < 39.9; j = np.round((-X[k] + 40) / 80 * 2047).astype(int); m = mont[np.clip(np.round(el / 14 * 511).astype(int), 0, 511)][:, j]; m[el > 13.9] = 0; I[:, k] = I[:, k] * (1 - m[..., 3:] / 255) + m[..., :3] * m[..., 3:] / 255
         r = np.geomspace(60, 9000, 90); a = np.radians(az)[:, None]; x, y = c[0] + np.cos(a) * r, c[1] + np.sin(a) * r; e, _ = J.eau_ici(x, y); z = np.where(e > 0, eau, J.sol(x, y) + 9 * (e < -4)); t = np.degrees(np.arctan2(z - eau, r)); mx = np.maximum.accumulate(t, 1)
         for q in range(89, 0, -1):   # du plus loin au plus proche : chaque crête, dans son air

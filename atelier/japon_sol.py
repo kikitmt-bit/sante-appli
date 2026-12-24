@@ -6,7 +6,7 @@ import japon_pays as J, japon_semis as S
 from japon_pays import AR, L1, L2, LA, N, PN, PO, R, RA, SO, SV, TU, VI, VT, bruit, liss
 
 T = 2048; RU, RO = .16, .125; LARGEUR = 144; PAS = .45   # mètres par point : le long, en travers, le pays ; LARGEUR : une bande, avec 8 points de marge de chaque côté
-O_ = np.array([.40, .54, .80])   # ce que devient une couleur à l'ombre
+O_ = np.array([.44, .57, .84])   # ce que devient une couleur à l'ombre
 v3 = lambda *c: np.array(c, float)
 HERBE, HERBE2, SOUS, GOUDRON, TERRE, MOUSSE, GRAVIER = v3(126, 172, 54), v3(158, 204, 74), v3(92, 122, 54), v3(147, 142, 130), v3(168, 158, 116), v3(142, 168, 66), v3(186, 176, 146)
 
@@ -24,7 +24,7 @@ class Sol:
         n1, n2, n3 = bruit(x, y, 38, 21), bruit(x, y, 7, 22, 3), bruit(x, y, 1.6, 23, 2); lim = S.ouvert(u, o); foret = liss(-4, 2.5, d - lim + n2 * 5); foret = np.where((d > 40) & (lim > 200), 0, foret)
         C = HERBE + (HERBE2 - HERBE) * np.clip(.42 + n1 * 1.5 + n2 * .9, 0, 1)[:, None]; C = C * (1 + .16 * n3)[:, None]; b = SOUS * (1 + .5 * n2 + .25 * n3)[:, None]; C = C * (1 - foret[:, None]) + b * foret[:, None]; vert = np.ones(len(x))
         # le bas-côté : terre et gravier contre le goudron, mousse, puis l'herbe
-        a = np.abs(o); m = (1 - liss(3.7, 4.7, a + n2 * 1.6))[:, None]; t = TERRE * (1 + .3 * n3 + .2 * n2)[:, None]; mo = liss(-.05, .22, bruit(x, y, 3.2, 31, 2))[:, None]; t = t * (1 - mo) + MOUSSE * (1 + .3 * n3)[:, None] * mo; C = C * (1 - m) + t * m; vert = vert * (1 - .75 * m[:, 0])
+        a = np.abs(o); m = (1 - liss(3.7, 4.7, a + n2 * 1.6))[:, None]; t = TERRE * (1 + .3 * n3 + .2 * n2)[:, None]; mo = liss(-.22, .06, bruit(x, y, 3.2, 31, 2))[:, None]; t = t * (1 - mo) + MOUSSE * (1 + .3 * n3)[:, None] * mo; C = C * (1 - m) + t * m; vert = vert * (1 - .75 * m[:, 0])
         # les rizières : des marches d'herbe rase, des rangs de riz ou de l'eau
         z = J.sol(x, y) if z is None else z; r = J.riziere(x, y, d, u, o)
         if (r > .3).any():
@@ -106,7 +106,7 @@ def peindre(sol, im, blobs, faces, C):
     """l'image du morceau, prête pour le jeu"""
     M = ombres(im, blobs, faces, C); xr, yr, ur, or_, xp, yp = im.places(); I = np.zeros((T, T, 3), "f4"); n = len(xr); t = np.linspace(0, n, 9).astype(int)
     from concurrent.futures import ThreadPoolExecutor
-    def bande_(a, b): x, y, u, o = xr[a:b], yr[a:b], ur[a:b], or_[a:b]; v = (1 - M[:im.y0].ravel()[a:b]) * voiler(x, y, C, np.abs(o)); return sol.couleur(x, y, v, np.abs(o), u, o, np.abs(o) < 3.6)[0]
+    def bande_(a, b): x, y, u, o = xr[a:b], yr[a:b], ur[a:b], or_[a:b]; v = (1 - M[:im.y0].ravel()[a:b]) * voiler(x, y, C, np.abs(o)); return sol.couleur(x, y, v, np.abs(o), u, o, np.abs(o) < np.where(o > 0, J.mur(u, 1)[0], J.mur(u, -1)[0]) + .3)[0]
     def pays_(a, b): x, y = xp[a:b], yp[a:b]; d, u, o = J.place(x, y); v = (1 - M[im.y0:].ravel()[a:b]) * voiler(x, y, C, d); return sol.couleur(x, y, v, d, u, o)[0]
     with ThreadPoolExecutor(4) as E:
         A = list(E.map(bande_, t[:-1], t[1:])); t = np.linspace(0, len(xp), 13).astype(int); B = list(E.map(pays_, t[:-1], t[1:]))
