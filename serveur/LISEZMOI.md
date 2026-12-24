@@ -8,7 +8,7 @@ Le vrai serveur est dans `main` (`riviere/cloudflare`), commun avec les autres j
 | `partage.js` | `riviere/cloudflare/salle/partage.js` | la boîte : la dernière image de chacun, rien d'autre |
 | `pages_partage.js` | `riviere/cloudflare/functions/api/partage.js` | `/api/partage` : le vélo dépose, le téléphone ouvre et partage |
 
-## Ouvrir le partage (24/12, à faire une fois, par le compte du PC, avec l'accord de Kiki)
+## Ouvrir le partage (**fait le 24/12**, avec l'accord de Kiki : `main`, efc0960)
 1. Copier les trois fichiers à leur place.
 2. À la fin de `riviere/cloudflare/salle/wrangler.toml` :
 ```toml
