@@ -16,7 +16,7 @@ const VUES = {
   mains: {a: 312, e: 20, r: .25, l: .36, c: e => [e.vo.cocotte_l, -.24, -.02, -.04]},
   bas: {a: 252, e: 4, r: .5, l: .46, c: e => [e.vo.pedalier, -.06, .36, 0]},
   pieds: {a: 256, e: 8, r: .33, l: .32, c: e => [e.vo.pedalier, -.08, .07, .04]},
-  velo: {seul: true, a: 270, e: 4, r: .6, l: .95, c: () => [0, .56, 0]},
+  velo: {seul: true, a: 270, e: 4, r: .62, l: 1.08, c: () => [0, .58, .04]},
   peinture: {seul: true, a: 262, e: 6, r: .36, l: .42, c: () => [0, .62, .06]},
   avant: {seul: true, a: 292, e: 6, r: .44, l: .42, c: e => [e.vo.roue_av, 0, .16, 0]},
   roues: {seul: true, a: 262, e: 4, r: .42, l: .42, c: e => [e.vo.roue_ar, 0, .03, 0]},
@@ -36,7 +36,7 @@ const RAYONS = [
   {nom: "Visage", titre: "Ton visage", image: "visage", familles: [
     {k: "coiffure", nom: "Cheveux", vue: "coiffure", sans: TETE_NUE, teintes: [["cheveux", null, "Leur couleur"]]},
     {k: "barbe", nom: "Barbe", vue: "visage", sans: TETE_NUE},
-    {k: "yeux", nom: "Yeux", vue: "visage", sans: TETE_NUE, teintes: [["iris", null, "Leur couleur"]]},
+    {k: "yeux", nom: "Yeux", vue: "visage", sans: TETE_NUE, teintes: [["iris", null, "Leur couleur", f => !/^(points|rieurs)$/.test(f.yeux)]]},
     {k: "bouche", nom: "Bouche", vue: "visage", sans: TETE_NUE},
     {k: "profilBD", nom: "Allure", vue: "tout", choix: {fin: "Fine", sport: "Sportive", solide: "Solide"}, teintes: [["peau", null, "Ta peau"]]}]},
   {nom: "Haut", titre: "En haut", image: "haut", familles: [
@@ -45,15 +45,15 @@ const RAYONS = [
     {k: "extras", nom: "Au dos", images: "dos", vue: "dos"},
     {k: "gants", nom: "Gants", vue: "mains", teintes: [["gants_couleur", null, "Leur couleur", f => f.gants !== "aucun"]]}]},
   {nom: "Jambes", titre: "En bas", image: "bas", familles: [
-    {k: "bas", nom: "Bas", vue: "bas", teintes: [["bas_couleurs", 0, "Tissu"], ["bas_couleurs", 1, "Bande"]]},
+    {k: "bas", nom: "Bas", vue: "bas", teintes: [["bas_couleurs", 0, "Tissu"], ["bas_couleurs", 1, "Bande", f => f.bas !== "pantalon"]]},
     {k: "chaussettes", nom: "Chaussettes", vue: "pieds", sans: PIEDS_LIBRES, teintes: [["chaussettes_couleur", null, "Leur couleur", f => f.chaussettes !== "aucune"]]},
     {k: "chaussures", nom: "Chaussures", vue: "pieds", teintes: [["chaussures_couleur", null, "Leur couleur"]]}]},
   {nom: "Cadre", titre: "Le cadre", image: "cadre", familles: [
-    {k: "cadre", velo: true, nom: "Cadres", vue: "velo", teintes: [["couleurs", "cadre", "Cadre"], ["couleurs", "cadre2", "Filet"]]},
-    {k: "finition", velo: true, nom: "Peinture", vue: "peinture", teintes: [["couleurs", "cadre", "Cadre"], ["couleurs", "cadre2", "Filet"]]},
+    {k: "cadre", velo: true, nom: "Cadres", vue: "velo", teintes: [["couleurs", "cadre", "Cadre"], ["couleurs", "cadre2", "Filet", f => f.finition !== "mat"]]},
+    {k: "finition", velo: true, nom: "Peinture", vue: "peinture", teintes: [["couleurs", "cadre", "Cadre"], ["couleurs", "cadre2", "Filet", f => f.finition !== "mat"]]},
     {k: "avant", velo: true, nom: "Fourche", vue: "avant"}]},
   {nom: "Roues", titre: "Les roues", image: "roues", familles: [
-    {k: "roues", velo: true, nom: "Roues", vue: "roues", teintes: [["couleurs", "jante", "Jantes"]]},
+    {k: "roues", velo: true, nom: "Roues", vue: "roues", teintes: [["couleurs", "jante", "Jantes", f => f.roues !== "bois"]]},
     {k: "pneus", velo: true, nom: "Pneus", vue: "pneus", teintes: [["couleurs", "pneu", "Leur couleur", f => /^(couleur|flancs|bande)$/.test(f.pneus)]]},
     {k: "largeur", velo: true, nom: "Largeur", vue: "pneus"},
     {k: "taille", velo: true, nom: "Taille", vue: "velo"}]},

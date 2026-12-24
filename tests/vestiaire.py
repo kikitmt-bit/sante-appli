@@ -4,6 +4,7 @@
     les choix     chaque famille s'ouvre, chaque pièce se met, « Annuler » revient exactement en arrière, « Au hasard », les tenues gardées, le fantôme, « C'est bon ! », « Ne rien garder »
     au doigt      toucher le casque, le maillot, la roue… ouvre le bon rayon ; aucun bouton sous 60 points sur l'écran du vélo, rien qui dépasse, sur quatre tailles d'écran
     les formes    après 60 choix au hasard, les morceaux gardés en mémoire (essayage.js) sont les mêmes, au nombre près, que s'ils venaient d'être faits
+    les couleurs  sur chaque pièce, chaque couleur proposée se voit
     la vitesse    sur un ordinateur ralenti quatre fois : le travail d'un choix, famille par famille, et la plus longue image figée"""
 import sys
 from pathlib import Path
@@ -29,6 +30,14 @@ FORMES = r"""async N => {
     for (const [j, n] of Figurine.PARTIES.entries()) { if (!L[n]) { faux.push([i, n, "absente"]); continue; } avant[j] ? gardees++ : refaites++; if (!avant[j]) continue;
       const neuf = fairePartie(autre, n, T.f); ESSAYAGE.parties[n].pop(); if (tous(neuf) !== tous(L[n])) faux.push([i, n, "différente"]); jeterFormes(neuf); } }
   return {faux, gardees, refaites}; }"""
+TEINTES = r"""async () => {   // pour chaque pièce, chaque couleur proposée change au moins un point de l'image
+  const emp = o => { let x = 2166136261; o.traverse(m => { const a = m.isMesh && m.geometry.attributes.color; if (!a) return; const u = new Uint8Array(a.array.buffer, a.array.byteOffset, a.array.byteLength); for (let i = 0; i < u.length; i++) x = Math.imul(x ^ u[i], 16777619); }); return x >>> 0; };
+  const fait = () => { essayer(); while (VEST.travail) avancerEssayage(); return emp(VEST.e.groupe); }, dep = JSON.stringify([VEST.fc, VEST.fv]), R = []; let n = 0;
+  for (const [ri, r] of RAYONS.entries()) for (const [fi, f] of r.familles.entries()) { VEST.rayon = ri; VEST.fam = fi; const P = piecesDe(f); if (P.plusieurs) continue;
+    for (const v of Object.keys(P.choix)) { [VEST.fc, VEST.fv] = JSON.parse(dep); const F = f.velo ? VEST.fv : VEST.fc; F[f.k] = v; const T = teintesDe(f), a = T.length && fait();
+      for (const [k, i, nom] of T) { const O = i === null ? F : F[k], c = i === null ? k : i, vieux = O[c]; O[c] = "#12AB34"; n++; if (fait() === a) R.push(f.nom + " " + v + " : " + nom); O[c] = vieux; } }
+    await new Promise(r => setTimeout(r)); }
+  [VEST.fc, VEST.fv] = JSON.parse(dep); VEST.rayon = null; fait(); return [n, R]; }"""
 TEMPS = r"""async () => {   // le travail seul (sans l'image, que cet ordinateur-ci dessine sans carte graphique) : pour chaque pièce, le total et le plus long morceau d'un seul tenant
   const R = []; const essaie = () => { essayer(); let t = 0, max = 0; while (VEST.travail) { const a = performance.now(); avancerEssayage(); const d = performance.now() - a; t += d; max = Math.max(max, d); } return [t, max]; };
   const depart = JSON.stringify([VEST.fc, VEST.fv]); for (let i = 0; i < 3; i++) { viderEssayage0(); essaie(); }
@@ -102,6 +111,7 @@ with ouvrir("leger=1&diag=1", dossier=None) as (p, s):
 
         print("Les formes")
         F = p.evaluate(FORMES, 60); vrai(not F["faux"], f"{F['gardees']} morceaux resservis, {F['refaites']} refaits, tous exacts" + (f" ; {F['faux'][:5]}" if F["faux"] else ""))
+        n, rien = p.evaluate(TEINTES); vrai(not rien, f"{n} couleurs posées, toutes se voient" + (f" ; sauf : {rien}" if rien else ""))
         p.evaluate("fermerVestiaire()")
 
     print("La vitesse (ordinateur ralenti quatre fois)")
@@ -113,7 +123,6 @@ with ouvrir("leger=1&diag=1", dossier=None) as (p, s):
         m = lambda L, i: f"{sum(x[i] for x in L) / len(L):4.0f} (au pire {max(x[i] for x in L):4.0f})" if L else "      -        "
         print(f"  {nom:24} une pièce {m(T, 0)} ms, une couleur {m(C, 0)} ms, d'un seul tenant {max(x[1] for x in T + C):4.0f} ms")
     moy = sum(t[0] for t in tout) / len(tout); vrai(moy < 150, f"{moy:.0f} ms par choix en moyenne, {sum(t[0] < 150 for t in tout) * 100 // len(tout)} % sous 150 ms, le pire {max(t[0] for t in tout):.0f}")
-    rien = [n for n, T, C in R if any(t[0] < 1 for t in C)]; vrai(not rien, "chaque couleur proposée se voit" + (f" ; sauf : {rien}" if rien else ""))
     e = p.evaluate("__erreurs"); vrai(not e, "aucune erreur dans la page" + (f" : {e[:3]}" if e else ""))
 print("TOUT EST BON" if not ERR else f"{len(ERR)} RATÉS")
 sys.exit(bool(ERR))
