@@ -41,8 +41,8 @@ class Sol:
             rang = .5 + .5 * np.cos(w * 2 * np.pi / 1.5); c = v3(112, 178, 56) * (1 - rang[:, None]) + v3(162, 216, 82) * rang[:, None]; c = c * (.90 + .2 * h_)[:, None]; c[h_ > .82] *= [1.24, 1.02, .82]; e = g > .66; c[e] = v3(176, 214, 214) * (1 - .10 * rang[e])[:, None]
             f = np.mod(z[k] / 1.1, 1); bord = np.maximum(liss(.045, .012, np.mod(q / 31. + niv * .37, 1)), liss(.30, .12, np.minimum(np.abs(f - .11), 1))); dig = v3(120, 164, 60) * (1 + .3 * n2[k] + .2 * n3[k])[:, None]; pente = 1 - liss(.05, .16, np.abs(np.hypot(*normale(X, Y, 1.3)[:2])))
             p = np.maximum(liss(.04, .014, np.mod(q / 31. + niv * .37, 1)), 1 - pente)[:, None]; c = c * (1 - p) + dig * p; fr = liss(.3, .7, r[k])[:, None]; C[k] = C[k] * (1 - fr) + c * fr; vert[k] = vert[k] * (1 - fr[:, 0] * (.25 + .75 * e))
-        # les champs du départ : de longues planches cultivées
-        k = (u < 252) & (d > 9.5) & (d < 46) & (o < 0)
+        # les champs du départ, et ceux du creux à la sortie du village : de longues planches cultivées
+        k = (u < 252) & (d > 9.5) & (d < 46) & (o < 0) | (u > 2576) & (u < 2737) & (d > 20) & (d < 58) & (o > 0)
         if k.any(): b = np.floor(u[k] / 23.); q = np.mod(np.sin(b * 91.7) * 313.1, 1); w = np.mod(o[k], 1.4) / 1.4; c = np.where((q > .7)[:, None], v3(186, 160, 112), np.where((q > .4)[:, None], v3(120, 178, 62), v3(170, 198, 78))); c = c * (.86 + .22 * np.abs(w - .5) * 2)[:, None]; e = liss(.06, .02, np.mod(u[k] / 23., 1))[:, None]; C[k] = c * (1 - e) + HERBE * e; vert[k] *= .4
         dv, iv = J.voie(x, y); f = (liss(4.2, 2.4, dv) * (iv < J.VBOUT) * liss(3.6, 4.2, d))[:, None] * .9; C = C * (1 - f) + v3(150, 142, 122) * (1 + .3 * n3 + .2 * n2)[:, None] * f; vert = vert * (1 - f[:, 0])   # le long des rails
         # les cours des maisons : terre battue et gravier clair
@@ -108,10 +108,10 @@ def ombres(im, blobs, faces, C):
     M = np.zeros((T, T), "u1"); x, y, z, r = blobs; X, Y, t = porter(x, y, z); d, u, o = J.place(X, Y); g = 1 / J.SOLEIL[2]; ang = np.degrees(np.arctan2(J.SOLEIL[1], J.SOLEIL[0]))
     a, b, dedans = im.pays(X, Y); w = ang - np.degrees(np.arctan2(im.e[1], im.e[0]))
     for i in np.flatnonzero(dedans): cv2.ellipse(M, (int(a[i] * 16), int(b[i] * 16)), (max(8, int(r[i] / PAS * 16 * 1.25)), max(8, int(r[i] / PAS * 16 * .95))), w, 0, 360, 255, -1, cv2.LINE_AA, 4)
-    M[:im.y0] = 0; pres = np.flatnonzero((np.abs(o) < 10.5) & (u > im.a - 5) & (u < im.b + 5)); cap = np.degrees(np.arctan2(*J.TA[np.clip(u, 0, N - 1).astype(int)].T[::-1])); h = np.random.default_rng(3)
+    M[:im.y0] = 0; pres = np.flatnonzero((np.abs(o) < 10.5) & (u > im.a - 5) & (u < im.b + 5)); cap = np.degrees(np.arctan2(*J.TA[np.clip(u, 0, N - 1).astype(int)].T[::-1])); from japon_vert import Alea, nom_de; noms = nom_de(x, y) + np.round((z + 100) * 20).astype(np.uint64); H = np.stack([Alea(noms, 50 + j).random((len(x), 3)) for j in range(6)], 1)   # les trous de lumière restent à la même place d'un morceau à l'autre
     for i in pres:   # sur la route : des petits ronds de feuilles, pas une tache
-        for _ in range(6):
-            q, e = r[i] * .85 * np.sqrt(h.random()), h.uniform(0, 6.283); uu, oo = u[i] + q * np.cos(e) * 1.3, o[i] + q * np.sin(e); k = np.floor((uu - im.a) / im.par); rr = max(.13, r[i] * h.uniform(.14, .34))
+        for h in H[i]:
+            q, e = r[i] * .85 * np.sqrt(h[0]), h[1] * 6.283; uu, oo = u[i] + q * np.cos(e) * 1.3, o[i] + q * np.sin(e); k = np.floor((uu - im.a) / im.par); rr = max(.13, r[i] * (.14 + .20 * h[2]))
             for kk in {k, np.floor((uu - rr * 2 - im.a) / im.par), np.floor((uu + rr * 2 - im.a) / im.par)}:
                 if 0 <= kk < im.bandes: A, B = im.route(uu, oo, kk); y0 = int(kk * LARGEUR); cv2.ellipse(M[y0:y0 + LARGEUR], (int(A * 16), int((B - y0) * 16)), (int(rr / RU * 16 * 1.35), int(rr / RO * 16)), ang - cap[i], 0, 360, 255, -1, cv2.LINE_AA, 4)
     if len(faces):   # les maisons, les murs, les poteaux : chaque triangle qui regarde le soleil, porté au sol d'un seul coup

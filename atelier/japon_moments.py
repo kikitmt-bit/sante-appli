@@ -93,7 +93,7 @@ def wagon():
 def _arche(n, w=4.2, z0=2.0, dz=3.3): t = np.linspace(0, np.pi, n); return np.r_[[(w, -.3)], np.c_[w * np.cos(t), z0 + dz * np.sin(t)], [(-w, -.3)]]
 def lueur(u):
     """la lumière sous un tunnel, au mètre u : le jour qui entre par les bouches ; dans le grand, les lampes orange -> (n, 3)"""
-    u = np.atleast_1d(np.asarray(u, float)); L = np.ones((len(u), 3)); k = (u > VT[0]) & (u < VT[1]); a, b = u - VT[0], VT[1] - u; j = np.exp(-a / 5.5) + np.exp(-b / 5.5); L[k] = (v3(.15, .17, .21) + v3(.80, .84, .90) * j[:, None])[k]
+    u = np.atleast_1d(np.asarray(u, float)); L = np.ones((len(u), 3)); k = (u > VT[0]) & (u < VT[1]); a, b = u - VT[0], VT[1] - u; j = np.exp(-a / 5.5) + np.exp(-b / 5.5); L[k] = (v3(.23, .25, .29) + v3(.76, .80, .86) * j[:, None])[k]
     k = (u > TU) & (u < SO); a, b = u - TU, SO - u; j = np.exp(-a / 7.) + np.exp(-b / 7.); p = np.exp(-((np.mod(a - 6, 11.) - 5.5) / 2.6) ** 2); L[k] = (v3(1.02, .64, .33) * (.56 + .34 * p)[:, None] + v3(.62, .72, .84) * j[:, None])[k]; return np.minimum(L, 1.05)
 
 def grand_tunnel():
@@ -132,8 +132,15 @@ def ancienne_bouche(b, u, s):
 
 def vieux_tunnel():
     """48 m taillés dans la roche : des parois brutes, un trou de lumière au bout"""
-    b = Bati(); u = np.unique(np.r_[np.arange(VT[0], VT[1], 2.4), VT[1]]); A = _arche(11, 4.25, 2.0, 3.3); n, m = len(A), len(u); g = np.random.default_rng(4); d = g.normal(0, 1, (n, m)); d[:, [0, -1]] *= .3; d[0] = d[-1] = 0; Q = A - [0, 1.8]; Q /= np.linalg.norm(Q, axis=1, keepdims=True); A2 = A[:, None] - Q[:, None] * (np.abs(d) * .17)[..., None]; b.propre = True
-    t = lueur(u)[None] * (.86 + .26 * g.random((n, m)))[..., None] * v3(.98, .94, .86) * 1.1; b.grille(np.stack([au_bord(u, A2[i, :, 0], J.alt(u) + A2[i, :, 1]) for i in range(n)]), "beton", u, np.tile([.05, 1.4], 7)[:n], t, False, dedans=True); b.propre = False
+    b = Bati(); g = np.random.default_rng(4); A = _arche(13, 4.25, 2.0, 3.3); n, m = len(A), 45; u = np.linspace(VT[0], VT[1], m); fin = np.minimum(1, np.minimum(u - VT[0], VT[1] - u) / 1.6)   # aux deux bouts, la roche rejoint l'arche
+    U = u + g.uniform(-.34, .34, (n, m)) * (fin > 0); Q = A - [0, 1.8]; Q /= np.linalg.norm(Q, axis=1, keepdims=True); l = np.r_[0, np.cumsum(np.hypot(*np.diff(A, axis=0).T))]; gros = J.bruit(U, np.broadcast_to(l[:, None], U.shape), 3.4, 81, 2); d = np.clip(.20 + .55 * gros + g.uniform(-.17, .17, (n, m)), 0, .62) * fin; d[[0, -1]] = d[[1, -2]] * .6 + .10 * fin
+    B_ = A[:, None] - Q[:, None] * d[..., None]; V = np.stack([au_bord(U[i], B_[i, :, 0], J.alt(U[i]) + B_[i, :, 1]) for i in range(n)]); K = np.stack([V[:-1, :-1], V[:-1, 1:], V[1:, 1:], V[1:, :-1]], 2).reshape(-1, 4, 3); W = np.stack([U[:-1, :-1], U[:-1, 1:], U[1:, 1:], U[1:, :-1]], 2).reshape(-1, 4); biais = g.random(len(K)) < .5
+    I = np.where(biais[:, None], [[0, 1, 2, 0, 2, 3]], [[0, 1, 3, 1, 2, 3]]).reshape(-1, 2, 3); r = np.arange(len(K))[:, None, None]; P, q = K[r, I].reshape(-1, 3, 3), W[r, I].reshape(-1, 3).mean(1); N_ = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); N_ /= np.linalg.norm(N_, axis=1, keepdims=True); c = P.mean(1); axe = np.c_[J.pos(q, q * 0), J.alt(q) + 1.8]; k = ((axe - c) * N_).sum(1) < 0; P[k] = P[k][:, ::-1]; N_[k] *= -1
+    T_ = J.TA[np.clip(q, 0, J.N - 1).astype(int)]; f = (N_[:, :2] * T_).sum(1); e0, e1 = np.exp(-(q - VT[0]) / 6.5), np.exp(-(VT[1] - q) / 6.5); jour = e0 * (.42 + .95 * np.maximum(0, -f)) + e1 * (.42 + .95 * np.maximum(0, f)); h = c[:, 2] - J.alt(q)   # chaque facette prend le jour de la bouche qu'elle regarde
+    C = (v3(.27, .28, .30) * (1 + .35 * np.maximum(0, -N_[:, 2]))[:, None] + v3(.88, .90, .90) * jour[:, None]) * v3(1.12, 1.02, .88) * (g.normal(1, .07, len(P)) * (.80 + .20 * J.liss(-.2, 1.6, h)))[:, None]; mo = (J.liss(.05, .3, J.bruit(q, h + c[:, 0] * .3, 2.6, 83, 2)) * J.liss(9, 2, np.minimum(q - VT[0], VT[1] - q)) * .55)[:, None]; C = C * (1 - mo) + C * v3(.82, 1.06, .52) * mo
+    b.propre = True; b.tris(P, M.uv("beton", (P[:, :, :2] * T_[:, None]).sum(2), np.clip(P[:, :, 2] - J.alt(q)[:, None], .1, 1.5) % 1.5), np.repeat(np.clip(C * 1.22, 0, 1.25)[:, None], 3, 1), None, False)
+    for i in range(26): s = 1 if i % 2 else -1; q = VT[0] + 1.5 + 45 * (i + g.random()) / 26; rocher(b, *J.pos(q, s * g.uniform(3.72, 4.05)), float(J.alt(q)) - .12, g.uniform(.14, .34), i + 90, 0, lueur(q)[0] * v3(1.05, .98, .86) * .9)   # des pierres tombées au pied des parois
+    b.propre = False
     for q, s in ((VT[0], -1), (VT[1], 1)): ancienne_bouche(b, q, s)
     for i in range(34): s = 1 if i % 2 else -1; q = (VT[1] + g.uniform(1, 9)) if i % 4 < 2 else (VT[0] - g.uniform(1, 9)); o = s * g.uniform(5.2, 9); x, y = J.pos(q, o); rocher(b, x, y, float(J.bande(q, o)) - .1, g.uniform(.25, .75), i + 50, .6)
     b.rep(); return b
@@ -148,7 +155,7 @@ def quais():
     L = []
     for a, e, o in J.QUAIS:
         for q in np.arange(a, e, 60.):
-            f = min(q + 60, e); u = B.ruban(q, f, 3.); z = J.alt(u) - .07; n = len(u); b = Bati(); P = np.stack([au_bord(u, o + d, np.where(True, z + k, 0) if k > -9 else np.full(n, J.BAS - .6)) for d, k in ((-.12, .0), (.16, .02), (.18, -.22), (.62, -99))]); H = z - .22 - (J.BAS - .6); b.grille(P[:3], "bloc", u, np.array([.02, .30, .55]), v3(1.02, 1.02, .97), False); b.grille(P[2:], "pierre", -u, np.stack([np.minimum(H, 2.36), H * 0]), v3(.90, .90, .86), True, dedans=True); L.append(("quai", b, 200., q, f))
+            f = min(q + 60, e); u = B.ruban(q, f, 3.); z = J.alt(u) - .07; n = len(u); b = Bati(); P = np.stack([au_bord(u, o + d, np.where(True, z + k, 0) if k > -9 else np.full(n, J.BAS - .6)) for d, k in ((-.12, .0), (.16, .02), (.18, -.22), (.62, -99))]); H = z - .22 - (J.BAS - .6); b.grille(P[:3], "bloc", u, np.array([.02, .30, .55]), v3(1.02, 1.02, .97), False); b.grille(P[2:], "pierre", -u, np.stack([np.minimum(H, 2.36), H * 0]), v3(.90, .90, .86), True, dedans=True); L.append(("quai", b, 700., q, f))   # il se voit de loin, par-dessus le lac
             g = np.random.default_rng(int(q)); b = Bati()
             for _ in range(int((f - q) / 2.6)): k, w = g.uniform(q, f), abs(g.normal(0, 1.6)) + .9; r = g.uniform(.35, 1.0) * (1 if w < 2 else .8); rocher(b, *J.pos(k, o + w), J.BAS - .34 * r, r, int(k * 9), .25)
             L.append(("rochers", b, 120., q, f))

@@ -1,6 +1,6 @@
 # Le parcours japonais (chantier 15) : le plan
 
-**État (24/12, 17 h 55) : étape 1 ACCEPTÉE par Kiki (« carte blanche, le plan a l'air très bien pensé »), sauf la lumière qui changeait dans le tunnel. Étape 2 en cours.**
+**État (24/12, soir) : étape 1 acceptée par Kiki (« carte blanche, le plan a l'air très bien pensé »), sauf la lumière qui changeait dans le tunnel. Tout le parcours est construit dans le vrai jeu (étapes 2, 4 et 5), sur le PC seulement. Restent : son avis, la mesure sur le vélo, la mise en ligne, avec son accord.**
 Page montrée (privée) : https://claude.ai/artifact/U4jjNfjQXcK2mqPDaCqkGM : carte en relief, profil, 16 moments en croquis, trois questions.
 Style à atteindre : `essai-japon/image-essai.jpg` du cerveau (validée par Kiki). Les croquis de la page ne jugent que la route et les points de vue.
 
@@ -20,10 +20,11 @@ La rive du premier lac, le vieux tunnel et le relief viennent de la vraie route 
 | 0-200 | 1. La petite gare du lac | ajout | quai, hortensias, train rouge et crème qui part avec toi, entre route et lac |
 | 265 | 2. Le passage à niveau | ajout | le train coupe la route et entre dans la montagne à droite ; la barrière se relève devant toi |
 | 460-580 | la route file vers la grande montagne, tête dans les nuages | 19:30 | nuages devant elle |
-| 601 | 3. Le vieux tunnel taillé dans la roche (48 m) | 21:50 | roche brute, fraîcheur, sortie sur le lac |
+| 601 | 3. Le vieux tunnel taillé dans la roche (48 m) | 21:50 | bouches en pierres du pays avec une arche, lierre, roche brute dedans, sortie sur le lac |
 | 480-1180 | 4. L'ancienne route brun-rouge au ras de l'eau, érables, garde-corps noir | 21:20 | reflets, feuilles au-dessus de la route |
 | 1215 | 5. La cabane du pêcheur sur pilotis | ajout | passerelle, barques |
 | 1430-1660 | 6. Le passage dans les bambous | ajout | tiges hautes des deux côtés, rayures de soleil sur la route |
+| 1700-1905 | le pré en fleurs (ajouté le 24/12 au soir) | ajout | cosmos, marguerites et boutons d'or des deux côtés, la montagne et le pont rouge devant |
 | 1939 | 7. Le pont rouge et les rizières pleines d'eau | ajout | terrasses, reflets du ciel |
 | 2207-2567 | 8. Le village | 24:50, 26:10 | tuiles, murets, potagers, épicerie, abri de bus en tôle, miroir orange, fils |
 | 2609-2888 | le vallon de thé (ajouté le 24/12 au soir) | ajout | des haies rondes qui suivent la route, dans le creux du lacet, et sur la grande pente au-dessus |
@@ -55,3 +56,13 @@ La grande montagne se fait attendre : dans les nuages au départ, son sommet au 
 4. Le reste, morceau par morceau, dans l'ordre où il se voit le plus : village et rizières, sortie du tunnel et lac d'en haut, ancienne route et vieux tunnel, bambous, gare et train, rampe et tunnel, arrivée. Chaque morceau regardé tous les 10 m avant de passer au suivant.
 5. Rouler à gauche partout (peloton, dépassements par la droite, caméra, panneaux, phare), réglage du circuit, les deux autres circuits inchangés.
 6. Le son, l'image du menu, la mesure finale, puis la mise en ligne avec son accord.
+
+## Comment c'est fait (24/12)
+- **Fabriquer** : `python atelier/japon.py [--essai] [0 … 8] [images]` (deux morceaux à la fois, ~2 min la paire ; sans numéro : les neuf), puis `python outils/japon_vues.py [0 … 8] [--essai]` (30 s par morceau) : il roule tout le parcours et retire ce qui ne se voit jamais. Les deux, toujours : sans le second, deux fois trop de triangles. `--essai` : fichiers moins serrés. Toujours refabriquer ensemble deux morceaux voisins si l'on change un tirage au sort.
+- **Regarder** : `python outils/japon_voir.py dossier 3374 …` (une image par mètre), `python outils/japon_film.py film.webm`, `python outils/japon_accueil.py` (l'image du menu et sa vignette). Rouler : `python fabriquer.py`, puis `dist/japon/`.
+- **Vérifier** : `python tests/japon.py [train course doubler passage libre]`.
+- **Les fichiers** : `japon_pays.py` (la route, le relief, les lacs, ce qui borde la route), `japon_roules.py` (les neuf morceaux), `japon_sol.py` (l'image du sol, les ombres), `japon_nappe.py` (route, pays, lointain, eau), `japon_semis.py` (où poussent les arbres), `japon_arbres.py`, `japon_vert.py` (arbres, herbe, fleurs), `japon_ciel.py` (nuages, montagne), `japon_planche.py` et `japon_motifs.py` (les dessins des feuillages et des ouvrages), `japon_bati.py` (les outils pour bâtir), `japon_lieux.py` (gare, village, auberge…), `japon_moments.py` (train, tunnels, pont, portail, ponton…), `japon_riz.py`, `japon_the.py` ; dans le jeu, `code/monde/japon.js` (les matières) et `japon_vie.js` (le train, les barrières, les sons, les adversaires).
+- **Ce qui est tiré au sort est attaché à la chose** (`Alea` : à l'arbre, à la touffe, au point du sol), jamais au morceau : sinon tout change de couleur d'un coup au passage d'un morceau au suivant (30 % de l'image avant, moins de 5 % après).
+- **Les 20 derniers mètres de `route.bin` sont l'élan**, juste avant le départ (LONG = 5248, l'arrivée est à 5203).
+- **Rouler à gauche** : `JAPON` de `fabriquer.py`. Les adversaires suivent le réglage des Options, comme au petit col ; ils attendent à la barrière quand le train passe et mettent pied à terre au ponton.
+- **Le poids** : un cycliste, 96 000 à 113 000 triangles en moyenne, 161 000 au plus (les bambous) ; deux cyclistes tiennent donc sous 200 000.

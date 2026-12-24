@@ -42,7 +42,8 @@ class Bouquets:
 
 def arbres(T, C, u0, u1, b):
     """les arbres à moins de 420 m du morceau -> leurs bouquets ; les troncs vont dans b (japon_bati)"""
-    Q = cKDTree(J.P[int(max(0, u0 - 10)):int(min(J.N, u1 + 130)):3]); d = Q.query(np.stack([T["x"], T["y"]], 1))[0]; noms = nom_de(T["x"], T["y"]); s = Bouquets(); n = np.array([combien(a, k) for a, k in zip(d, T["sorte"])]); compte = 0
+    Q = cKDTree(J.P[int(max(0, u0 - 10)):int(min(J.N, u1 + 130)):3]); d = Q.query(np.stack([T["x"], T["y"]], 1))[0]; noms = nom_de(T["x"], T["y"]); s = Bouquets(); dc = cKDTree(J.P[int(max(0, u0 - 420)):int(min(J.N, u1 + 420)):3]).query(np.stack([T["x"], T["y"]], 1))[0]; bleuir = J.liss(70, 300, dc)   # avec la distance, un arbre prend peu à peu la couleur du pays au loin : la même dans deux morceaux voisins, quel que soit son nombre de cartes
+    pays_ = lambda q: W.lointain(np.c_[T["x"][q], T["y"][q], T["z"][q]], np.full(len(q), 160.))[0]; n = np.array([combien(a, k) for a, k in zip(d, T["sorte"])]); compte = 0
     for k, nom in enumerate(S.SORTES):
         for m in np.unique(n[(T["sorte"] == k) & (n > 0)]):
             for gr in range(6):
@@ -51,10 +52,14 @@ def arbres(T, C, u0, u1, b):
                 loin = m <= 4 and nom in ("feuillu", "cedre", "erable"); H = T["h"][q]
                 g = Alea(noms[q])
                 if loin:   # très loin : l'arbre entier sur une ou deux cartes
-                    x, y, z = T["x"][q], T["y"][q], T["z"][q]; c0, nb = D.CASES["loinc" if nom == "cedre" else "loinf"]; v = S.voile(C, x, y, z + H * .75); l = np.clip(.80 * v + .08, 0, 1); c = W.lointain(np.c_[x, y, z], np.full(len(q), 160.))[0] * (.55 + .5 * l)[:, None] * g.normal(1, .08, (len(q), 1)); so, cl = c * (.46 if nom == "cedre" else .52), c * (1.16 if nom == "cedre" else 1.46); w = H * (.50 if nom == "cedre" else .46); s.mettre(np.c_[x, y, z + H * (.5 if nom == "cedre" else .58)], w, H * (.52 if nom == "cedre" else .46), g.normal(0, .05, len(q)), c0 + g.integers(0, nb, len(q)), so, cl, g.random(len(q))); compte += len(q); continue
-                P, t, lum, prof = A.modele(nom, gr, int(m)); N = len(q); X = (P[None] * H[:, None, None] + np.stack([T["x"][q], T["y"][q], T["z"][q]], 1)[:, None]).reshape(-1, 3); v = S.voile(C, *X.T); taille = (t[None] * H[:, None]).ravel(); so, cl = np.zeros((N * len(P), 3)), np.zeros((N * len(P), 3)); L = np.tile(lum, N); F = np.tile(prof, N)
+                    x, y, z = T["x"][q], T["y"][q], T["z"][q]; c0, nb = D.CASES["loinc" if nom == "cedre" else "loinf"]; v = S.voile(C, x, y, z + H * .75); l = np.clip(.80 * v + .08, 0, 1); ton = g.normal(1, .08, (len(q), 1)); c = pays_(q) * (.55 + .5 * l)[:, None]; so, cl = c * (.46 if nom == "cedre" else .52), c * (1.16 if nom == "cedre" else 1.46); e = bleuir[q][:, None]
+                    for te in np.unique(T["teinte"][q]): i = np.flatnonzero(T["teinte"][q] == te); un = np.ones(len(i)); so[i] = so[i] * e[i] + A.couleurs(te, .30 * un, un, Alea(noms[q][i], 7), 0, v[i])[0] * (1 - e[i]); cl[i] = cl[i] * e[i] + A.couleurs(te, .66 * un, un, Alea(noms[q][i], 7), 0, v[i])[1] * (1 - e[i])
+                    so, cl = so * ton, cl * ton; w = H * (.52 if nom == "cedre" else .58); s.mettre(np.c_[x, y, z + H * (.5 if nom == "cedre" else .56)], w, H * (.52 if nom == "cedre" else .50), g.normal(0, .05, len(q)), c0 + g.integers(0, nb, len(q)), so, cl, g.random(len(q))); compte += len(q); continue
+                P, t, lum, prof = A.modele(nom, gr, int(m)); N = len(q); X = (P[None] * H[:, None, None] + np.stack([T["x"][q], T["y"][q], T["z"][q]], 1)[:, None]).reshape(-1, 3); v = S.voile(C, *X.T); taille = (t[None] * H[:, None]).ravel() * (1.14 if m <= 12 and nom == "feuillu" else 1.); so, cl = np.zeros((N * len(P), 3)), np.zeros((N * len(P), 3)); L = np.tile(lum, N); F = np.tile(prof, N)
                 un, carte = np.repeat(noms[q], len(P)), np.tile(np.arange(len(P)), N)
                 for te in np.unique(T["teinte"][q]): e = np.repeat(T["teinte"][q] == te, len(P)); so[e], cl[e] = A.couleurs(te, L[e], F[e], Alea(un[e], carte[e]), .06, v[e])
+                e = np.repeat(bleuir[q], len(P))[:, None]
+                if e.max() > 0: c = np.repeat(pays_(q), len(P), 0) * (.50 + .55 * np.clip(L * v, 0, 1))[:, None]; f_ = .46 if nom == "cedre" else .52, 1.16 if nom == "cedre" else 1.46; so, cl = so * (1 - e) + c * f_[0] * e, cl * (1 - e) + c * f_[1] * e
                 ton = np.repeat(np.clip(g.normal(1, .11, N), .74, 1.22), len(P))[:, None] * np.repeat(1 + g.normal(0, .04, (N, 3)), len(P), 0); g = Alea(un, carte + 1000); c0, nb = D.CASES[CASE_DE[nom]]; a = {"cedre": .16, "pin": .10, "bambou": .3}.get(nom, .55); s.mettre(X, taille, taille * (.92 if nom != "pin" else 1.), g.normal(0, a, len(X)), c0 + g.integers(0, nb, len(X)), so * ton, cl * ton, g.random(len(X))); compte += len(X)
     for i in np.flatnonzero((d < 60) & (T["sorte"] != 5)):   # les troncs
         k, H = T["sorte"][i], T["h"][i]; x, y, z = T["x"][i], T["y"][i], T["z"][i]; w = float(noms[i] % np.uint64(628)) / 100; e = H * {0: .024, 1: .017, 2: .022, 3: .026, 4: .0045}[k]; te = {1: (.78, .54, .42), 3: (.80, .58, .46), 4: (.62, .82, .36)}.get(k, (.80, .64, .54)); h1 = {4: .96, 1: .55}.get(k, .62); p = .05 * H if k != 1 else 0
