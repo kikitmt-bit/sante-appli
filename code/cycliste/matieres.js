@@ -15,20 +15,21 @@ const AVEC_VENT = o => Object.assign(o, FLOTTE);
 
 /* le flanc de couleur d'un pneu (VeloPop, pneuG), peint sur le noir : il commence sous l'endroit le plus large, donc on ne le voit jamais droit derrière. Son bord est
    fondu sur un point, et trop fin à l'écran il s'efface dans le noir au lieu de sortir en tirets qui scintillent */
+/* motif, la sorte de peinture : 1 à 4 les flancs des pneus ; 5 à 7 les finitions du cadre (coureur/finitions.js) : 5 un reflet du soleil, 6 une teinte qui change avec l'angle, 7 la rouille */
 const FLANC = "float w = fwidth(vFlanc.a), f = clamp((vFlanc.a - .56) / max(w, 1e-3) + .5, 0., 1.) * (1. - smoothstep(.1, .3, w)); c = mix(c, vFlanc.rgb * mix(vec3(.66, .69, .84), vec3(1.), j), f);";
 /* sorte : "corps" (un squelette), "piece" (une pièce du vélo à elle seule), ou le nombre de pièces fondues ensemble (veloEnUn) */
 const placeDe = sorte => typeof sorte === "number" ? `attribute float aOs; uniform mat4 uPlaces[${sorte}];\n#define PLACE uPlaces[int(aOs + .5)]\n` : "#define PLACE modelMatrix\n";
 function matiereCorps(sorte, deux) {
   const corps = sorte === "corps";
-  return matiere({vertexColors: true, skinning: corps, uniforms: corps ? AVEC_VENT({uBain: BAIN}) : {uBain: BAIN}, vertexShader: `${placeDe(sorte)} ${LUMIERE} uniform vec3 uBain; varying vec3 vClair, vSombre; varying float vJour; ${corps ? "" : "attribute float motif; varying vec4 vFlanc;"}
+  return matiere({vertexColors: true, skinning: corps, uniforms: corps ? AVEC_VENT({uBain: BAIN}) : {uBain: BAIN}, vertexShader: `${placeDe(sorte)} ${LUMIERE} uniform vec3 uBain; varying vec3 vClair, vSombre; varying float vJour; ${corps ? "" : "attribute float motif; varying vec4 vFlanc; vec3 arc(float h) { return .16 + .7 * clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }"}
     ${corps ? OS(deux) + TISSU + " attribute vec3 nLisse; attribute float flotte;" : ""}
     void main() {
       ${corps ? "mat4 os = osDe(skinIndex, skinWeight); vec3 n = (os * vec4(nLisse, 0.)).xyz; vec4 p = os * vec4(tissu(position, nLisse, flotte), 1.); p.w = 1.;" : "vec3 n = normal; vec4 p = vec4(position, 1.);"}
       vec4 w = PLACE * p, q = viewMatrix * w; vJour = max(dot(normalize(mat3(PLACE) * n), SOLEIL), 0.);
-      ${corps ? "" : "const vec3 GOMME = vec3(.1137, .1137, .1333);"} vec3 teinte = ${corps ? "color" : "motif >= 3. && motif < 4. ? GOMME : color"}, clair = teinte * vec3(1., .985882, .965294), sombre = teinte * vec3(.66, .69, .84); float l = dot(clair, vec3(.3, .59, .11)); clair += (1. - clair) * vec3(.4, .4, .3) * l * l;   // les couleurs claires (la peau) un peu plus lumineuses
+      ${corps ? "" : "const vec3 GOMME = vec3(.1137, .1137, .1333); vec3 regard = normalize(cameraPosition - w.xyz), droit = normalize(mat3(PLACE) * n);"} vec3 teinte = ${corps ? "color" : "motif < 3. ? color : motif < 4. ? GOMME : motif >= 6. && motif < 7. ? mix(color, arc(fract(motif)), smoothstep(.9, .35, dot(droit, regard))) : color"}, clair = teinte * vec3(1., .985882, .965294), sombre = teinte * vec3(.66, .69, .84); float l = dot(clair, vec3(.3, .59, .11)); clair += (1. - clair) * vec3(.4, .4, .3) * l * l;   // les couleurs claires (la peau) un peu plus lumineuses
       vec3 b = w.xyz - cameraPosition;
       vClair = perso(clair * uBain, b, -q.z); vSombre = perso(sombre * mix(vec3(1.), uBain, .74), b, -q.z); gl_Position = projectionMatrix * q;
-      ${corps ? "" : "vFlanc = motif < 1. ? vec4(0.) : vec4(perso((motif < 2. ? vec3(.72, .475, .286) : motif < 3. ? vec3(.94, .886, .76) : motif < 4. ? color : GOMME) * uBain, b, -q.z), fract(motif));"} }`,
+      ${corps ? "" : "vFlanc = motif < 1. ? vec4(0.) : vec4(perso((motif < 2. ? vec3(.72, .475, .286) : motif < 3. ? vec3(.94, .886, .76) : motif < 4. ? color : motif < 5. ? GOMME : motif < 6. ? mix(color, vec3(1.), .78) : vec3(.56, .29, .15)) * uBain, b, -q.z), motif >= 6. && motif < 7. ? 0. : motif >= 5. && motif < 6. ? clamp(.56 + (dot(droit, normalize(SOLEIL + regard)) - .93) * 3., 0., 1.) : fract(motif));"} }`,
     fragmentShader: `precision mediump float; varying vec3 vClair, vSombre; varying float vJour; ${corps ? "" : "varying vec4 vFlanc;"} void main() { float j = clamp((vJour - .2) / max(fwidth(vJour), 1e-4) + .5, 0., 1.); vec3 c = mix(vSombre, vClair, j);
       ${corps ? "" : FLANC} gl_FragColor = vec4(c, 1.); }`});
 }

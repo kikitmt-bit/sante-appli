@@ -66,6 +66,7 @@ window.VeloPop = (function () {
   /* ---------- le catalogue des pièces (nom affiché, et « gagner » : comment on l'obtient, à décider avec Kiki) ---------- */
   const PIECES = {
     cadre: { nom: "Cadre", choix: Object.assign({ route: "Route" }, ...Object.keys(CADRES_VELO).map(k => ({ [k]: CADRES_VELO[k].nom }))) },
+    finition: { nom: "Peinture", choix: Object.fromEntries(Object.keys(FINITIONS_VELO).map(k => [k, FINITIONS_VELO[k].nom])) },
     roues: { nom: "Roues", choix: Object.fromEntries(Object.keys(ROUES_VELO).map(k => [k, ROUES_VELO[k].nom])) },
     pneus: { nom: "Pneus", choix: { noir: "Noirs", creme: "Flancs caramel", ivoire: "Flancs crème", flancs: "Flancs de couleur", bande: "Bande de couleur", couleur: "Tout en couleur", crampons: "À crampons" } },
     taille: { nom: "Taille des roues", choix: { grandes: "Grandes", petites: "Petites", devant: "Grande devant", derriere: "Grande derrière" } },
@@ -79,16 +80,17 @@ window.VeloPop = (function () {
       lieux: Object.assign({ bidon: "cadre", sonnette: "guidon", sacoche: "arriere" }, ...Object.keys(ACCESSOIRES_VELO).map(k => ({ [k]: ACCESSOIRES_VELO[k].lieu }))) },   // une seule pièce par emplacement : la dernière choisie prend la place
   };
   const COULEURS = ["#E8483C", "#F2C230", "#2FA8B8", "#3A63C8", "#1E2B48", "#2B9A5E", "#E9579B", "#8A5CD0", "#F2F0E8", "#1C1C22", "#F08A2C", "#7FD34E"];
-  const FICHE_DEFAUT = { cadre: "route", roues: "batons3", pneus: "creme", largeur: "route", taille: "grandes", avant: "cadre", selle: "course", guidon: "cintre", position: "sport", compteur: "gps",
+  const FICHE_DEFAUT = { cadre: "route", finition: "satine", roues: "batons3", pneus: "creme", largeur: "route", taille: "grandes", avant: "cadre", selle: "course", guidon: "cintre", position: "sport", compteur: "gps",
     extras: ["bidon"], couleurs: { cadre: "#E8483C", cadre2: "#F2F0E8", jante: "#1C1C22", selle: "#F2F0E8", guidoline: "#F2F0E8", pneu: "#F2C230" } };
 
   /* ---------- outils : des géométries peintes (couleur par sommet), posées puis fusionnées par os et par matériau ---------- */
   const couleur = h => new THREE.Color(h);
   function peint(g, hex) {
-    const lisse = g.userData.lisse; g = g.index ? g.toNonIndexed() : g; g.userData.lisse = lisse; if (g.attributes.uv) g.deleteAttribute("uv"); if (g.attributes.uv2) g.deleteAttribute("uv2");
+    const { lisse, teintes } = g.userData, I = g.index; g = I ? g.toNonIndexed() : g; Object.assign(g.userData, { lisse, teintes: teintes && I ? Float32Array.from({ length: I.count * 3 }, (_, i) => teintes[I.getX((i / 3) | 0) * 3 + i % 3]) : teintes }); if (g.attributes.uv) g.deleteAttribute("uv"); if (g.attributes.uv2) g.deleteAttribute("uv2");
     const n = g.attributes.position.count, a = new Float32Array(n * 3);
     if (typeof hex === "function") { const q = g.attributes.position.array, T = {};   // une peinture par zones : la couleur de chaque triangle, d'après son milieu (x, y, z du vélo)
       for (let i = 0; i < n; i += 3) { const k = i * 3, h = hex((q[k] + q[k + 3] + q[k + 6]) / 3, (q[k + 1] + q[k + 4] + q[k + 7]) / 3, (q[k + 2] + q[k + 5] + q[k + 8]) / 3), c = T[h] = T[h] || couleur(h); for (let j = 0; j < 3; j++) a.set([c.r, c.g, c.b], k + j * 3); } }
+    else if (g.userData.teintes) a.set(g.userData.teintes);   // une couleur par coin (la peinture dégradée)
     else { const c = couleur(hex); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } }
     g.setAttribute("color", new THREE.BufferAttribute(a, 3)); if (!g.attributes.motif) g.setAttribute("motif", new THREE.BufferAttribute(new Float32Array(n), 1));
     if (!g.userData.lisse) g.computeVertexNormals(); return g;
@@ -772,7 +774,7 @@ window.VeloPop = (function () {
 
   /* ---------- l'assemblage : os, accroches, maillages ---------- */
   function fabriquer(fiche = {}, CP) {
-    const f = Object.assign({}, FICHE_DEFAUT, fiche), c = Object.assign({}, FICHE_DEFAUT.couleurs, fiche.couleurs || {});
+    const f = Object.assign({}, FICHE_DEFAUT, fiche), c0 = Object.assign({}, FICHE_DEFAUT.couleurs, fiche.couleurs || {}), c = (FINITIONS_VELO[f.finition] || {}).teintes ? FINITIONS_VELO[f.finition].teintes(c0) : c0;
     f.extras = (L => L.filter((x, i) => x in PIECES.extras.choix && !L.slice(i + 1).some(y => PIECES.extras.lieux[y] === PIECES.extras.lieux[x])))([].concat(f.extras || []));   // une seule par emplacement
     for (const k in PIECES) if (!PIECES[k].plusieurs && !(f[k] in PIECES[k].choix)) f[k] = FICHE_DEFAUT[k];   // une pièce retirée du catalogue, encore gardée sur un appareil : celle par défaut
     const A = AVANTS[avantDe(f)], T = TAILLES[f.taille], deux = !!A.xs;
@@ -803,6 +805,8 @@ window.VeloPop = (function () {
     if (parOs.moulin) bone("moulin", parOs.moulin.centre, velo);
     pedalier(parOs.pedalier, f, c); pedale(parOs.pedale_l, 1); pedale(parOs.pedale_r, -1);
     let triangles = 0;
+    const F = FINITIONS_VELO[f.finition];
+    if (F.peindre) for (const n in parOs) if (/^(velo|direction|fourche_bas|bras_)/.test(n)) { const L = liste(); for (const q of parOs[n]) { const peinte = q[2] === "fort" && !q[3] && (q[1] === c.cadre || q[1] === c.cadre2) && /^(cadre|bases|haubans|fourche|bras|extra garde)/.test(q.nom); nom(q.nom); for (const [g, hex] of peinte ? F.peindre(q[0], q[1], { C1: c.cadre, C2: c.cadre2, dir: { O: HT_HAUT, D: D_DIR } }) : [[q[0], q[1]]]) L.push([g, hex, q[2], ...q.slice(3)]); } parOs[n] = L; }
     for (const n in parOs) {
       parOs[n] = enfouis(parOs[n]); const b = os[n], o = b.userData.monde, parMat = {};
       // les pièces sont écrites dans le repère du vélo (direction : idem) ; les roues, le pédalier et les pédales autour de leur centre
