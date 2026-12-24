@@ -26,7 +26,7 @@ const MATIERES_VIE = {
       @NUIT float ph = phare(w); vec3 eclat = couleur * vec3(1.5, 1.34, 1.02) * ph; vClair += eclat; vSombre += eclat * .72; if (abs(aOs.z - uOeil) < .5) { vClair = vSombre = mix(vClair, vec3(.86, .95, .58), min(1., ph * 5.)); } if (abs(aOs.z - uLueur) < .5) vClair = vSombre = vec3(1., .85, .55); NUIT@ gl_Position = projectionMatrix * q; }`,
     fragmentShader: "precision mediump float; varying vec3 vClair, vSombre; varying float vJour; void main() { gl_FragColor = vec4(mix(vSombre, vClair, clamp((vJour - .2) / max(fwidth(vJour), 1e-4) + .5, 0., 1.)), 1.); }"},
   trait: lisse => ({side: THREE.BackSide, vertexShader: `${OS_VIE} ${TRAIT_LOIN(lisse)}
-    void main() { vec3 w, n; plier(w, n); vec4 v = viewMatrix * vec4(w, 1.), q = projectionMatrix * v; vec2 d = (mat3(viewMatrix) * n).xy; float l = length(d); float e = epais(v.z); if (e < .22) { gl_Position = vec4(2., 2., 2., 1.); return; }   /* passé 90 m, le trait ne ferait plus que des points noirs */
+    void main() { vec3 w, n; plier(w, n); vec4 v = viewMatrix * vec4(w, 1.), q = projectionMatrix * v; vec2 d = (mat3(viewMatrix) * n).xy; float l = length(d); float e = epais(v.z); if (e < .22) e = 0.;   /* passé 90 m, le trait ne ferait plus que des points noirs : il rentre sous la bête. Jamais retiré point par point : un long train serait coupé en deux, et des éclats noirs s'étireraient */
       if (l > 1e-4) q.xy += d / l * e * uTaille.y / 1080. * 2. / uTaille * q.w;
       vec4 r = projectionMatrix * vec4(v.xy, v.z - .04, 1.); q.z = r.z / r.w * q.w; gl_Position = q; }`, ...ENCRE_TRAIT(lisse)})
 };
