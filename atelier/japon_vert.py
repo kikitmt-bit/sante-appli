@@ -65,6 +65,10 @@ def arbres(T, C, u0, u1, b):
     for i in np.flatnonzero((d < 60) & (T["sorte"] != 5)):   # les troncs
         k, H = T["sorte"][i], T["h"][i]; x, y, z = T["x"][i], T["y"][i], T["z"][i]; w = float(noms[i] % np.uint64(628)) / 100; e = H * {0: .024, 1: .017, 2: .022, 3: .026, 4: .0045}[k]; te = {1: (.78, .54, .42), 3: (.80, .58, .46), 4: (.62, .82, .36)}.get(k, (.80, .64, .54)); h1 = {4: .96, 1: .55}.get(k, .62); p = .05 * H if k != 1 else 0
         if k == 4: P = [(x + .13 * H * q ** 2.2 * np.cos(T["graine"][i] * 1.7), y + .13 * H * q ** 2.2 * np.sin(T["graine"][i] * 1.7), z + H * q) for q in ((0, .32, .62, .86) if d[i] < 9 else (0, .42, .80))]; b.tube(P, [e, e, e * .8, e * .5][:len(P)], 5 if d[i] < 9 else 4 if d[i] < 16 else 3, "blanc", v3(*te) * 1.05, False, ombre=False)
+        elif k == 3:   # un pin : un tronc qui se tord, une branche vers chaque nuage d'aiguilles
+            gr = T["graine"][i]; n_ = 7; B_ = [(np.cos(j * 2.4 + gr) * (.10 + .24 * (1 - j / n_)), np.sin(j * 2.4 + gr) * (.10 + .24 * (1 - j / n_)), .46 + .5 * j / (n_ - 1)) for j in range(n_)]; axe = lambda f: (x + H * (.035 * np.sin(f * 5.5 + w) + .05 * f * np.cos(w)), y + H * (.035 * np.cos(f * 4.6 + w) + .05 * f * np.sin(w)), z + H * f)
+            F_ = (0., .18, .36, .54, .72, .92); b.tube([(x, y, z - .3)] + [axe(f) for f in F_[1:]], [e * r_ for r_ in (1.5, 1.1, .95, .75, .5, .16)], 8 if d[i] < 20 else 5, "bois" if d[i] < 30 else "blanc", v3(*te), True, ombre=False)
+            for j, (bx, by, bz) in enumerate(B_[:6] if d[i] < 45 else ()): f = max(.30, bz - .13); a_ = np.array(axe(f)); c_ = np.array([x + bx * H, y + by * H, z + (bz + .012) * H]); b.tube([a_, a_ * .45 + c_ * .55 + [0, 0, -.018 * H], c_], [e * .42 * (1.1 - .1 * j), e * .28, e * .12], 5 if d[i] < 20 else 4, "bois" if d[i] < 30 else "blanc", v3(*te) * .94, True, ombre=False)
         else: b.tube([(x, y, z - .3), (x + p * .3 * np.cos(w), y + p * .3 * np.sin(w), z + H * h1 * .45), (x + p * np.cos(w), y + p * np.sin(w), z + H * h1)], [e * 1.5, e, e * .5], 7 if d[i] < 20 else 4, "bois" if d[i] < 30 else "blanc", v3(*te), False, ombre=False)
     return s, compte
 v3 = lambda *c: np.array(c, float)
