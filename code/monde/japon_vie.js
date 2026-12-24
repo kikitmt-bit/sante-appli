@@ -17,6 +17,8 @@ const TRAIN = {voie: null, p: 0, v: 0, bras: 1, L: [], QUAI: 184, DERRIERE: 31, 
     for (let i = 0; i < 2; i++) { const o = T.L[i], q = T.p - i * 20.75; if (!o) return; vu(o, q < V.bout + 12); const a = lieuVoie(q + 6.6), b = lieuVoie(q - 6.6); _m.makeRotationY(Math.atan2(-(a[1] - b[1]), a[0] - b[0])); _m.setPosition((a[0] + b[0]) / 2, V.h, (a[1] + b[1]) / 2); o.matrixWorld.copy(_m); }
     for (let i = 0; i < 2; i++) { const o = T.L[2 + i], [x, y, z, cap, c] = V.bras[i], e = T.bras * T.bras * (3 - 2 * T.bras); vu(o, s < 420); _m.makeRotationY(cap + (c < 0 ? Math.PI : 0)); _m.multiply(_r.makeRotationX(e * 1.45)); _m.setPosition(x, y, z); o.matrixWorld.copy(_m); }
   };
+  // les autres cyclistes (peloton.js, par JAPON de fabriquer.py) : à combien ils peuvent rouler, d mètres devant toi. Ils s'arrêtent à la barrière fermée, repartent quand elle se relève, et mettent pied à terre au ponton, juste après la ligne
+  TRAIN.attendre = d => { const s = (S.s > LONG - 30 ? S.s - LONG : S.s) + d, e = 258 - s, fin = M_ARRIVEE + 13 - s; return TRAIN.bras < .9 && e > -2 && e < 45 ? Math.max(0, e * .6) : fin < 45 ? Math.max(0, fin * .3) : 99; };
   poserImage = dt => { poser0(dt); TRAIN.maj(dt); };
 }
 /* ce qu'on entend : le tintement du passage à niveau et le roulement du train (faits ici, sans fichier, de près seulement), les tunnels et le pont qui résonnent, le vent dans les bambous et les cèdres. Sobre, comme le reste (son.js) */

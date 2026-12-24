@@ -17,6 +17,7 @@ JAPON = (   # le parcours japonais : son soleil, sa vue jusqu'à la grande monta
     # on roule à gauche : on double par la droite, celui qu'on double se serre à gauche
     (r"j\.but = SERRE;", "j.but = -SERRE;"), (r"i\.but = Math\.min\(i\.but, j\.but - \(i === F && j === moi \? 1\.2 : large\)\)", "i.but = Math.max(i.but, j.but + (i === F && j === moi ? 1.2 : large))"), (r"libre = Math\.min\(r\.lat, M\.d - 1\.2\)", "libre = Math.max(r.lat, M.d + 1.2)"),
     (r"clamp\(lerp\(r\.lat, libre, pres\), -2\.4, \.5\)", "clamp(lerp(r.lat, libre, pres), -2.2, 1.6)"), (r"second\.lat = trajectoire\(c\.s\) - 1\.25", "second.lat = trajectoire(c.s) + 1.25"),
+    (r"for \(const b of P\.L\) b\.plafond = 99;", "for (const b of P.L) b.plafond = TRAIN.attendre(b.d);"),
     (r'c\.plan === "passe" \? -1\.1 : SERRE', 'c.plan === "passe" ? 1.1 : -SERRE'), (r'regard: c\.plan === "passe" \? -\.9 : \.9', 'regard: c.plan === "passe" ? .9 : -.9'))
 
 
@@ -30,6 +31,7 @@ def lire_jeu(circuit=None):
     c = json.loads((ICI / circuit / "circuit.json").read_text(encoding="utf-8")) if circuit else {}; js = lambda v: json.dumps(v, ensure_ascii=False)
     plus = [*(["monde/japon"] if c.get("japon") else ["monde/maisons", "monde/eau"]), "monde/suite", "course/ligne_arrivee", *(["monde/japon_vie"] if c.get("japon") else []), "ecrans/visite"] if circuit else []   # les modules des autres circuits
     jeu = "\n".join(leger(f.read_text(encoding="utf-8")) for f in modules() + [ICI / "code" / (n + ".js") for n in plus])
+    noms = re.findall(r"^(?:async )?function (\w+)", jeu, re.M); deux = {n for n in noms if noms.count(n) > 1}; assert not deux, f"deux fonctions du même nom, la seconde efface la première : {deux}"   # la voie verte roulait sans adversaires (24/12)
     if not circuit:
         return jeu
     for avant, apres in JAPON if c.get("japon") else ():
@@ -42,7 +44,7 @@ def lire_jeu(circuit=None):
             (r"\nnoterAmbiance\(.*\n", '\nnoterAmbiance("jour");\n'), (r"const heuresBulle = (?s:.*?)</div>`;\n", "const heuresBulle = () => `<div class=\"mb-heures\" id=\"mbHeures\" style=\"font:600 22px/1.35 Barlow;width:700px;padding:12px 18px;background:var(--clair);border:4px solid var(--encre)\">" + c["note"] + "</div>`;\n"), (r"const imageBulle = .*\n", 'const imageBulle = () => DOSSIER_NIVEAU + "accueil.webp";\n'),   # l'après-midi seulement
             (r"const SOL = \{", f"const SOL = {{origine: {{value: new THREE.Vector2({c['x0']}, {c['z0']})}}, "), (r"`\$\{LUMIERE\} attribute vec4 aSoleil;", "`${LUMIERE} uniform vec2 uOrigine; attribute vec4 aSoleil;"), (r"vec2\(\$\{RELIEF\.x0\}\., \$\{RELIEF\.z0\}\.\)", "uOrigine"), (r"\{uDemi: IMAGE\.demi\}, peint", "{uDemi: IMAGE.demi, uOrigine: SOL.origine}, peint"),   # plusieurs morceaux de décor (suite.js)
             (r"suivreCiel\(\); majBlocs\(camera\);", "suivreCiel(); choisirMorceau(); majBlocs(camera);"), (r"return Math\.floor\(\(\(\(s % LONG\) \+ LONG\) % LONG\) / BOUT\);", "const b = Math.floor((((s % LONG) + LONG) % LONG) / BOUT); return MORCEAU.sait(b) ? b : -1;"), (r'await batirMonde\(\); \$\("charge"\)\.hidden = true;', 'await batirMonde(); await MORCEAU.suivant; $("charge").hidden = true;'),
-            (r'voulu: PARAMS\.has\("adversaires"\) \?', 'voulu: PARAMS.get("adversaires") !== "1" ? false : PARAMS.has("adversaires") ?'),
+            *([] if c.get("japon") else [(r'voulu: PARAMS\.has\("adversaires"\) \?', 'voulu: PARAMS.get("adversaires") !== "1" ? false : PARAMS.has("adversaires") ?')]),   # la voie verte se roule seul
             # un départ, une arrivée (ligne_arrivee.js) : ni tour, ni ligne au retour
             (r"barre\.max = LONG", "barre.max = M_ARRIVEE"), (r"const s = j \* w / 612 % LONG", "const s = Math.min(M_ARRIVEE, j * w / 612)"), (r"\[1000, 2000, LONG\]", "[1000, 2000, M_ARRIVEE]"), (r"for \(let d = LONG - a; d < w; d \+= LONG\)", "for (let d = M_ARRIVEE - a; d < w; d += LONG)"),
             (r"DIAG\.course, x = S\.s,", "DIAG.course, x = S.s > M_ARRIVEE + 40 ? 0 : S.s,"), (r"y = py\(Y\[idx\(S\.s\)\]\), k", "y = py(Y[idx(x)]), k"), (r"TOUR COMPLET", "TOUTE LA BALADE"), (r'texte\("vTour", .*\n', 'texte("vTour", texteArrivee());\n'),

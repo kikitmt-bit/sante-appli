@@ -1,6 +1,6 @@
 """Le parcours japonais, ce qui se voit vraiment :   python outils/japon_vues.py [morceaux]
 Roule dans le vrai jeu, deux mètres par deux mètres, et note chaque triangle du décor qui apparaît à l'écran (une image où chaque triangle a sa couleur) : dans sa trace, en doublant, et depuis les bords, pour les photos de la fin. L'image est plus large que l'écran du vélo : une fenêtre ou un écran très large (21/9) ne montre jamais un trou sur les côtés.
-Puis réécrit les fichiers de niveau-japon/ : les feuilles, l'herbe et les ouvrages jamais vus s'en vont ; un carreau n'est dessiné que depuis les bouts de route d'où on le voit. L'original reste dans dist/japon-brut/."""
+Puis réécrit les fichiers de niveau-japon/ : les feuilles, l'herbe et les ouvrages jamais vus s'en vont (une feuille qui ne montre jamais plus de quelques points aussi) ; un carreau n'est dessiné que depuis les bouts de route d'où on le voit. L'original reste dans dist/japon-brut/."""
 import base64, gzip, json, shutil, struct, sys, time
 from pathlib import Path
 import numpy as np
@@ -18,15 +18,15 @@ VOIR = """async ([k, u0, u1, lignes]) => {
     const m0 = marque(o.material), m = m0.clone(); m.onBeforeCompile = m0.onBeforeCompile; m.customProgramCacheKey = m0.customProgramCacheKey; m.uniforms = Object.assign({}, o.material.uniforms, {uNum: {value: i + 1}}); const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = o.renderOrder; q.onBeforeRender = o.onBeforeRender; q.userData = o.userData; q.matrixAutoUpdate = false; q.matrixWorld.copy(o.matrixWorld); S1.children.push(q); L.push({nom: noms(o), vu: new Uint8Array(n), T, bouts: new Uint8Array(b.combien * lignes)}); });
   const gl = renderer.getContext(), A = new Uint8Array(W * H * 4), Q = new Uint32Array(A.buffer), cam = camera.clone(); let images = 0;
   const noter = bout => { renderer.setRenderTarget(cible); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(S1, cam); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, A); renderer.setRenderTarget(null); images++; let avant = 0;
-    for (let i = 0; i < Q.length; i++) { const v = Q[i]; if (v === avant) continue; avant = v; const m = v >>> 24; if (!m) continue; const l = L[m - 1], n = v & 0xffffff; if (!l || n >= l.vu.length) continue; l.vu[n] = 1; if (bout >= 0) for (let b = Math.max(0, bout - 1); b <= bout + 1; b++) l.bouts[l.T[n] * lignes + (b >> 3)] |= 1 << (b & 7); } };
+    for (let i = 0; i < Q.length; i++) { const v = Q[i]; if (v === avant) continue; avant = v; const m = v >>> 24; if (!m) continue; const l = L[m - 1], n = v & 0xffffff; if (!l || n >= l.vu.length) continue; if (l.vu[n] < 255) l.vu[n]++; if (bout >= 0) for (let b = Math.max(0, bout - 1); b <= bout + 1; b++) l.bouts[l.T[n] * lignes + (b >> 3)] |= 1 << (b & 7); } };
   const comme = () => { cam.copy(camera); cam.matrixAutoUpdate = false; cam.matrixWorld.copy(camera.matrixWorld); cam.matrixWorldInverse.copy(camera.matrixWorldInverse); cam.projectionMatrix.copy(camera.projectionMatrix); cam.projectionMatrix.elements[0] = cam.projectionMatrix.elements[5] * H / W; }, V = new THREE.Vector3();
   const bouger = (dx, dy) => { cam.matrixAutoUpdate = true; V.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(dx); cam.position.copy(camera.position).add(V); cam.position.y += dy; cam.quaternion.copy(camera.quaternion); cam.updateMatrixWorld(true); };
   const t0 = performance.now(), s0 = k ? u0 : LONG - 2; __b.pose(s0, 10);
   for (let s = k ? u0 : -2, j = 0; s < u1; s += 2, j++) { S.s = (s + LONG) % LONG; __b.image(); const p = camera.position, bout = auxYeux(p.x, p.y, p.z), b = bout < 0 ? Math.max(0, Math.floor((s - 6) / 8)) : bout; comme(); noter(b); if (j % 3 === 0) { bouger(1.7, .4); noter(b); } if (j % 6 === 3) { bouger(-.8, -.4); noter(b); } }
   cam.fov = 60; cam.updateProjectionMatrix();
   for (let s = Math.max(4, u0); s < u1; s += 14) for (const [o, h, w] of [[2.6, 1.3, 2.7], [-2.6, 1.6, -2.7], [2.8, 1.5, 1.6], [-2.8, 1.5, -1.6], [0, 1.4, 3.1]]) { const p = pose(s, o); cam.matrixAutoUpdate = true; cam.position.set(p.x, p.y + h, p.z); const a = at(s).h; cam.lookAt(p.x + Math.sin(a + w) * 9, p.y + h + .4, p.z - Math.cos(a + w) * 9); cam.updateMatrixWorld(true); noter(-1); }
-  const b64 = a => { let o = ""; for (let i = 0; i < a.length; i += 32768) o += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(o); }, bits = v => { const q = new Uint8Array(Math.ceil(v.length / 8)); for (let i = 0; i < v.length; i++) if (v[i]) q[i >> 3] |= 1 << (i & 7); return q; };
-  return {images, ms: Math.round(performance.now() - t0), L: L.map(l => ({nom: l.nom, n: l.vu.length, vu: b64(bits(l.vu)), bouts: b64(l.bouts)}))}; }"""
+  const b64 = a => { let o = ""; for (let i = 0; i < a.length; i += 32768) o += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(o); }, bits = (v, assez) => { const q = new Uint8Array(Math.ceil(v.length / 8)); for (let i = 0; i < v.length; i++) if (v[i] >= assez) q[i >> 3] |= 1 << (i & 7); return q; };
+  return {images, ms: Math.round(performance.now() - t0), L: L.map(l => ({nom: l.nom, n: l.vu.length, vu: b64(bits(l.vu, l.nom === "jfeuilles" ? 9 : l.nom === "jherbe" ? 4 : 1)), bouts: b64(l.bouts)}))}; }"""
 
 
 def lire(f):

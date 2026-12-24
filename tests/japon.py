@@ -1,7 +1,8 @@
-"""Le parcours japonais (dist/japon) :   python tests/japon.py [train course passage libre] [--images dossier]
+"""Le parcours japonais (dist/japon) :   python tests/japon.py [train course doubler passage libre] [--images dossier]
     train    le train du départ, à trois allures : il part avec toi, coupe la route avant toi, la barrière est relevée quand tu arrives
     course   un vrai départ, puis l'arrivée au ponton : le bandeau, le record sous sa propre clé, les trois photos
     passage  là où le décor change de morceau : la même image avec les deux morceaux
+    doubler  les adversaires : jamais l'un dans l'autre, on double par la droite, ils attendent à la barrière quand le train passe
     libre    tout le parcours, tous les 6 m : combien de triangles, et rien ne passe entre la caméra et le cycliste"""
 import json, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -36,6 +37,21 @@ def course():
         assert 0 < b["s"] < 26 and 1000 < b["record"] < 1030 and len(b["cles"]) == 1 and "japon" in b["cles"][0] and not b["erreurs"]
 
 
+def doubler():
+    sys.path[:0] = [str(ICI)]; import page as PC
+    t = PC.CROISEMENTS
+    for a, b in (("Math.min(PELOTON.fantome.x, Math.abs(df) < 6 ? m - 1.2 : 9)", "Math.max(PELOTON.fantome.x, Math.abs(df) < 6 ? m + 1.2 : -9)"), ("gauche = Math.min(gauche, C[i].x)", "gauche = Math.max(gauche, C[i].x)")): assert t.count(a) == 1; t = t.replace(a, b)
+    with ouvrir("leger=1&diag=1&adversaires=1&hasard=11&vent=0&cable=0&morceaux=0", dossier=PAGE, taille=(1290, 726)) as (p, _):
+        pas_a_pas(p); c = p.evaluate(t, 60); print("doubler |", json.dumps(c), flush=True); assert c["croisements"] > 25 and c["pire"] > .8 and c["gauche"] < 2.9, "à droite du goudron"
+        r = p.evaluate("""v => { S.mode = S.mode || 'essai'; MENU.ouvert = false; DIAG.course = null; S.s = 1; S.dist = 0; TRAIN.p = 0; pelotonDepart(); Object.assign(PELOTON, {neuf: false, parti: true, prochain: 1e9}); const b = recruter(95), L = [], vrai = dessiner; dessiner = () => {}; let mini = 9, pris = 0, photo = null;
+          for (let t = 0; S.s < 330; t += 1 / 30) { S.vd = S.v2 = S.v = v; S.s += v / 30; S.dist += v / 30; poserImage(1 / 30); const o = S.s + b.d; mini = Math.min(mini, b.v); if (TRAIN.p > TRAIN.voie.croix - 8 && TRAIN.p < TRAIN.voie.croix + 27) { if (o > 261 && o < 275) pris++; L.push(+o.toFixed(1)); } } dessiner = vrai; return {mini: +mini.toFixed(2), pris, attend: [L[0], L[L.length - 1]], fin: +(S.s + b.d).toFixed(0), erreurs: __erreurs}; }""", 6.); print("doubler | la barrière", json.dumps(r), flush=True)
+        assert r["mini"] < .4 and r["pris"] == 0 and r["fin"] > 300 and not r["erreurs"], "un adversaire attend que le train soit passé"
+        p.evaluate("v => { S.s = 1; S.dist = 0; TRAIN.p = 0; pelotonDepart(); Object.assign(PELOTON, {neuf: false, parti: true, prochain: 1e9}); recruter(95); for (let t = 0; !(TRAIN.p > TRAIN.voie.croix + 2 && S.s > 150) && t < 60; t += 1 / 30) { S.vd = S.v2 = S.v = v; S.s += v / 30; S.dist += v / 30; poserImage(1 / 30); } dessiner(); }", 6.); image(p, "barriere")
+        r = p.evaluate("""() => { DIAG.course = null; S.s = M_ARRIVEE - 160; S.dist = 5000; S.mode = 'essai'; pelotonDepart(); Object.assign(PELOTON, {neuf: false, parti: true, prochain: 1e9}); const L = [recruter(40), recruter(75)], vrai = dessiner; dessiner = () => {}; let v = 6; const vus = [];
+          for (let t = 0; t < 45; t += 1 / 30) { if (S.s > M_ARRIVEE) v = Math.max(0, v - 2.2 / 30); S.vd = S.v2 = S.v = v; S.s += v / 30; S.dist += v / 30; poserImage(1 / 30); vus.push(Math.max(...L.map(b => S.s + b.d))); } dessiner = vrai; dessiner(); return {moi: +(S.s - M_ARRIVEE).toFixed(1), eux: L.map(b => [+(S.s + b.d - M_ARRIVEE).toFixed(1), +b.v.toFixed(2), +b.x.toFixed(2)]), loin: +(Math.max(...vus) - M_ARRIVEE).toFixed(1), erreurs: __erreurs}; }"""); print("doubler | l'arrivée", json.dumps(r), flush=True); assert r["loin"] < 15 and all(e[1] < .3 for e in r["eux"]), "arrivés avant toi, ils s'arrêtent au ponton"
+        p.evaluate("() => { S.s = 420; DIAG.course = {s0: 0, l: 1e9, v: 7}; pelotonDepart(); Object.assign(PELOTON, {neuf: false, parti: true, prochain: 1e9}); const b = recruter(5); Object.defineProperty(b, 'vl', {get: () => 4.6, set() {}}); b.v = 4.6; for (let t = 0; t < 1.7; t += 1 / 30) { S.vd = S.v2 = S.v = 7; S.s += 7 / 30; poserImage(1 / 30); } dessiner(); }"); image(p, "doubler")
+
+
 def passage():
     def deux(k):
         with ouvrir(f"leger=1&diag=1&vent=0&cable=0&adversaires=0&morceaux={k},{k + 1}", dossier=PAGE, taille=(1290, 726)) as (p, _):
@@ -60,6 +76,6 @@ def libre():
 
 
 if __name__ == "__main__":
-    fabriquer.page(PAGE, "niveau-japon"); T = dict(train=train, course=course, passage=passage, libre=libre)
+    fabriquer.page(PAGE, "niveau-japon"); T = dict(train=train, course=course, doubler=doubler, passage=passage, libre=libre)
     for n in [n for n in sys.argv[1:] if n in T] or T: T[n]()
     print("tout va bien")
