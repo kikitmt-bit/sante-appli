@@ -8,7 +8,7 @@ from grece_trace import PLACES, demi, droite, paquets, tirer
 from relief import lisse
 
 QUAI, ROUTE, RUELLE, TERRE = 1, 2, 3, 4   # ce qui se roule : le quai en grandes dalles, la route en béton clair, les ruelles en pierres aux joints blancs, les chemins de terre
-U_QUAI, U_RUELLE = 176, 1352   # au mètre de l'axe : la fin du quai, le début des ruelles
+U_QUAI, U_TROTTOIR, U_RUELLE = 176, 1186, 1352   # au mètre de l'axe : la fin du quai, les premières maisons du village, le début des ruelles
 
 
 def sorte(R, x, z):
@@ -25,7 +25,7 @@ def pave(R, x, z, f):
     """ce qui est pavé sans se rouler, au bord des ruelles et des places du village ; f : la distance au bord de ce qui se roule"""
     k = (f >= 0) & (f < PAVE); i = np.flatnonzero(k)
     if not len(i): return k
-    a, b = x[i], z[i]; d, u = R.voie.place(a, b, 60.)[:2]; q = (d - demi(u) < PAVE + .02) & (((u > U_RUELLE) & (u < 2668)) | (u > 3950))
+    a, b = x[i], z[i]; d, u = R.voie.place(a, b, 60.)[:2]; q = (d - demi(u) < PAVE + .02) & (((u > U_TROTTOIR) & (u < 2668)) | (u > 3950))
     for nom, P in PLACES.items():
         if nom != "quai": q |= grece_trace.polygone(P, a, b) < PAVE + .02
     l = R.branches["haute"]; q |= l.place(a, b, 60.)[0] - l.demi < PAVE + .02; k[i] = q; return k

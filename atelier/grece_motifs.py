@@ -7,7 +7,7 @@ from motifs import Feuille, BORD, F, L, H
 
 # nom : (largeur, hauteur en mètres, points par mètre, se répète ?)
 TAILLES = {"garage": (2.2, 2.3, 104, 0), "porte2": (1.3, 2.2, 112, 0), "vitree": (1.3, 2.2, 112, 0), "marches": (.8, 2.56, 100, 1), "eau": (4., 4., 60, 1), "pierre": (4., 3., 80, 1), "porte": (1., 2.1, 112, 0), "chaume": (2., 2., 96, 1), "roseau": (1.6, 1.6, 100, 1), "volet": (.5, 1.1, 124, 0), "fenetre": (.9, 1.1, 124, 0), "volets": (1., 1.1, 124, 0),
-           "blocs": (4.8, 1.6, 80, 1), "bois": (1.2, 1.2, 104, 1), "balustre": (1.2, .9, 124, 1), "drapeau": (1.5, 1., 108, 0), "rayures": (.96, .96, 100, 1), "lunette": (1.3, .65, 112, 0), "portillon": (1., 1., 108, 0), "taverne": (2.4, .5, 112, 0), "oia": (1.2, .6, 124, 0), "cafe": (1.6, .5, 112, 0), "petite": (.6, .6, 120, 0)}
+           "blocs": (4.8, 1.6, 80, 1), "bois": (1.2, 1.2, 104, 1), "balustre": (1.2, .9, 124, 1), "drapeau": (1.5, 1., 108, 0), "rayures": (.96, .96, 100, 1), "lunette": (1.3, .65, 112, 0), "portillon": (1., 1., 108, 0), "taverne": (2.4, .5, 112, 0), "oia": (1.2, .6, 124, 0), "cafe": (1.6, .5, 112, 0), "petite": (.6, .6, 120, 0), "colombes": (2.4, 1.8, 88, 1)}
 MOTIFS = {}
 def ranger():
     x = y = 2 + BORD; rang = 0
@@ -145,6 +145,18 @@ def bois():
     return m
 
 
+def colombes():
+    """le haut d'un pigeonnier : des triangles, des losanges et des soleils découpés dans le mur blanc"""
+    m = Feuille("colombes", 1.); tri = lambda x, y, l, h: m.poly([(x, y), (x + l, y), (x + l / 2, y + h)], 0.)
+    for i in range(6): tri(i * .4 + .03, .06, .34, .30); m.poly([(i * .4 + .2, .06 + .17), (i * .4 + .13, .06 + .03), (i * .4 + .27, .06 + .03)], .55)
+    for i in range(4):
+        x = i * .6 + .3; m.poly([(x, .46), (x + .24, .72), (x, .98), (x - .24, .72)], 0.); m.poly([(x, .58), (x + .13, .72), (x, .86), (x - .13, .72)], 1.)
+        for c in (-1, 1): m.poly([(x + c * .30, .46), (x + c * .30, .66), (x + c * .11, .46)], .0); m.poly([(x + c * .30, .98), (x + c * .30, .78), (x + c * .11, .98)], .0)
+    for i in range(6): tri(i * .4 + .03, 1.09, .34, .26)
+    for i in range(12): m.bloc(i * .2 + .04, 1.46, i * .2 + .16, 1.66, 0.)
+    return m
+
+
 def drapeau():
     """neuf bandes bleues et blanches, la croix blanche en haut du côté du mât"""
     m = Feuille("drapeau", .5)
@@ -170,7 +182,7 @@ def ecrit(nom, texte, haut, fond=1., lettre=0., filet=True):
 
 def planche():
     P = np.zeros((H, L, 2)); P[..., 0] = .5; P[..., 1] = 1.
-    M = {f.__name__: f() for f in (porte, porte2, vitree, fenetre, petite, volet, volets, lunette, garage, pierre, blocs, marches, chaume, roseau, balustre, eau, bois, drapeau, rayures, portillon)}; M.update(taverne=ecrit("taverne", "ΤΑΒΕΡΝΑ", .62), cafe=ecrit("cafe", "ΚΑΦΕΝΕΙΟ", .5), oia=ecrit("oia", "ΟΙΑ", .62, 0., 1.))
+    M = {f.__name__: f() for f in (porte, porte2, vitree, fenetre, petite, volet, volets, lunette, garage, pierre, blocs, marches, chaume, roseau, balustre, eau, bois, drapeau, rayures, portillon, colombes)}; M.update(taverne=ecrit("taverne", "ΤΑΒΕΡΝΑ", .62), cafe=ecrit("cafe", "ΚΑΦΕΝΕΙΟ", .5), oia=ecrit("oia", "ΟΙΑ", .62, 0., 1.))
     for nom, m in M.items(): x, y, l, h = MOTIFS[nom][:4]; a = getattr(m, "fini", None); a = m.rendre() if a is None else a; P[y - BORD:y + h + BORD, x - BORD:x + l + BORD] = np.pad(a, ((BORD, BORD), (BORD, BORD), (0, 0)), "wrap" if TAILLES[nom][3] else "edge")
     return P
 

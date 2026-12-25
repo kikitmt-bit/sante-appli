@@ -133,7 +133,7 @@ def regarder(L, scene, yeux, serres, route, loin=1500.):
                 v = Q[i, (j + o + r * 5) % m] - Y_[j]; l = np.linalg.norm(v, axis=1); vus[i[scene.S.run(Y_[j].astype("f4"), (v / l[:, None]).astype("f4"), query="DISTANCE") > l - np.maximum(.08, .002 * l)], q] = True
     i = 0
     for b in L:
-        n = len(b.cartes); b.vus = vus[i:i + n].any(0) if n else np.ones(len(yeux), bool)
+        n = len(b.cartes); b.vus = vus[i:i + n].any(0) if n else np.array([np.hypot(E[:, 0] - b.lieu[0], E[:, 2] - b.lieu[1]).min() < 560 for E in yeux])
         for c, v in zip(b.cartes, vus[i:i + n]): c.vus = v
         i += n
     return vus.any(1).mean()
@@ -211,7 +211,7 @@ def aretes(T, C, gros=.45):
 
 LOD = 150.   # en deçà, la version fine ; au-delà, la simple (code/monde/grece.js, listerBloc)
 PRES, LOIN = 1e5 + LOD, lambda m=0: -(LOD + 1000 * m)   # comment le paquet le dit ; m : au-delà, plus rien
-PORTEE = {"fin": 125., "toujours": 520., "grilles": 170., "aretine": 46.}
+PORTEE = {"fin": 125., "toujours": 520., "flot": 420., "grilles": 170., "aretine": 46.}
 
 
 def alleger(c):
@@ -229,6 +229,17 @@ def emballer(paquet, L, I):
     o = emballage.octets; G, Ar = {}, {"pres": ([], []), "loin": ([], [])}; q16 = lambda U: np.round(U * 65535).astype("u2"); morceau = paquet.k
     def ajouter(nom, lot, A, lieu): G.setdefault((nom, lot), []).append((A, lieu))
     def arete(lot, P, C): Ar[lot][0].append(P); Ar[lot][1].append(np.clip(C, 0, 1))
+    flots, bords, eau = [], ([], []), []   # les barques ; leurs arêtes ; ce que l'eau reflète
+    def refleter(P, C, flot=(0, 0, 99)): eau.append((P * [1, -1, 1], np.clip(C, 0, 1), np.tile(np.array(flot, "f4"), (len(P), 3, 1))))
+    for b in L:
+        if getattr(b, "flot", None) is not None:   # une barque
+            P, _, X, _ = b.tri("pleins"); C = np.clip(X[0] * b.lum["pleins"], 0, 1); f = np.tile(np.array(b.flot, "f4"), (len(P), 3, 1)); ajouter("barques", "flot", {"position": P, "pigment": np.concatenate([o(C * 255), np.full((*C.shape[:2], 1), 255, "u1")], 2), "aFlot": f}, b.lieu); bords[0].append(P); bords[1].append(C); flots.append(b.flot); refleter(P, C, b.flot); continue
+        if getattr(b, "reflet", False):
+            for c in b.cartes:
+                s = alleger(c)
+                if s is not None: P, q, T = s; refleter(P[T], np.broadcast_to(lire(I, uv(c, q)[T]) * np.asarray(c.ton), (len(T), 3, 3)))
+            for q in ("loins", "dessins")[:1 if b.loins else 2]:
+                if getattr(b, q): P, N, X, _ = b.tri(q); refleter(P + N * .02, np.repeat(X[1][:, :, 1:2] * b.lum[q][:, :, None], 1, 2)[:, :, 0])
     for b in L:
         for c in b.cartes:
             if not c.vus[morceau]: continue
@@ -248,7 +259,11 @@ def emballer(paquet, L, I):
         portee = PORTEE["grilles"] if nom == "grilles" else PRES if lot == "pres" else LOIN(0 if nom == "blanc" else 760) if lot == "loin" else PORTEE[lot]; plus = dict(lod=lot in ("pres", "loin"))
         if nom == "blanc":
             n = np.cumsum([0] + [len(A[0]) for A, _ in M]); paquet.maille(nom, -1, {"position": np.concatenate([A[0] for A, _ in M]), "uv": np.concatenate([A[1] for A, _ in M]), "aTon": np.concatenate([A[2] for A, _ in M])}, np.concatenate([A[3] + i for (A, _), i in zip(M, n)]), portee, case=np.concatenate([np.broadcast_to(l, (len(A[3]), 2)) for A, l in M]), **plus)
+        elif nom == "barques": A, J = souder({k: np.concatenate([A[k] for A, _ in M]) for k in M[0][0]}); paquet.maille(nom, -1, A, J, 420., case=np.concatenate([np.broadcast_to(l, (len(A["position"]), 2)) for A, l in M]))
         else: A, J = souder({k: np.concatenate([A[k] for A, _ in M]) for k in M[0][0]}); paquet.maille(nom, 21 if nom == "grilles" else -1, A, J, portee, case=np.concatenate([np.broadcast_to(l, (len(A["position"]), 2)) for A, l in M]), **plus)
+    if eau: P, C, f = (np.concatenate(q) for q in zip(*eau)); A, J = souder({"position": P.astype("f4"), "pigment": np.concatenate([o(C * 255), np.full((*C.shape[:2], 1), 255, "u1")], 2), "aFlot": f}); paquet.maille("reflet", 11, A, J, 260.)
+    if flots:
+        A, J, long = aretes(np.concatenate(bords[0]), np.concatenate(bords[1])); m = (A["position"] + A["aB"]) / 2; F = np.array(flots, "f4"); A["aFlot"] = F[np.linalg.norm(m[:, None, [0, 2]] - F[None, :, :2], axis=2).argmin(1)]; k = np.flatnonzero(long > .12); B = {n: v.reshape(len(long), 4, -1)[k].reshape(-1, *v.shape[1:]) for n, v in A.items()}; z = np.arange(len(k))[:, None] * 4; paquet.maille("lisseBarque", 21, B, np.concatenate([z + [0, 1, 2], z + [2, 1, 3]]), 120.)
     for lot, (T, C) in Ar.items():
         if not T: continue
         A, J, long = aretes(np.concatenate(T), np.concatenate(C)); m = (A["position"][::4] + A["aB"][::4]) / 2; pres = paquet.R.arbre.query(m[:, [0, 2]])[0]

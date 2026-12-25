@@ -57,6 +57,19 @@ MATIERES.blanc = matiere({side: THREE.FrontSide, uniforms: {uClarte: GRECE.clart
 /* le bord des murs : comme lisseAretes, mais jusqu'à quatre cents mètres ; du blanc sur la mer bleue fait des marches d'escalier de très loin */
 MATIERES.lisseBlanc = lisere({uniforms: {uDemi: IMAGE.demi}, vertexShader: MATIERES.lisseAretes.vertexShader.replace("(80. - length(v)) * .06", "(430. - length(v)) * .02"), fragmentShader: MATIERES.lisseAretes.fragmentShader});
 
+/* ---- les barques ---- elles se balancent à peine ; aFlot : le milieu de la barque et l'angle de sa quille (plus de 9 : ce qui ne bouge pas). Leur reflet : la même forme, retournée sous l'eau, mangée par les rides */
+const FLOT = `attribute vec3 aFlot; uniform highp float uTemps;
+    vec3 flotter(vec3 p) { if (aFlot.z > 9.) return p; highp float f = aFlot.x * .37 + aFlot.y * .61; float roule = .030 * sin(uTemps * 1.15 + f) + .012 * sin(uTemps * 1.9 + f * 2.), tangue = .010 * sin(uTemps * .83 + f * 1.3);
+      vec2 k = vec2(cos(aFlot.z), sin(aFlot.z)), t = vec2(-k.y, k.x), e = p.xz - aFlot.xy; p.xz -= t * (p.y * roule); p.y = max(p.y + .030 * sin(uTemps * .95 + f * 1.7) + dot(e, t) * roule + dot(e, k) * tangue, 0.); return p; }`;
+MATIERES.barques = matiere({side: deux, uniforms: {uTemps: GRECE.temps}, vertexShader: `${LUMIERE} attribute vec4 pigment; varying vec3 vC; ${FLOT} void main() { vec3 p = flotter(position); vec4 q = viewMatrix * vec4(p, 1.); vC = fini(pigment.rgb, -q.z, p); gl_Position = projectionMatrix * q; }`,
+  fragmentShader: "precision mediump float; varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.); }"});
+MATIERES.reflet = matiere({side: deux, uniforms: {uTemps: GRECE.temps, uRides: GRECE.rides}, vertexShader: `${LUMIERE} attribute vec4 pigment; varying vec3 vC; varying highp vec3 vR; ${FLOT}
+    void main() { vec3 p = flotter(vec3(position.x, -position.y, position.z)); p.y = -p.y; vec4 q = viewMatrix * vec4(p, 1.); vC = mix(fini(pigment.rgb, -q.z, p), vec3(.12, .42, .56), .46); vR = p; gl_Position = projectionMatrix * q; }`,
+  fragmentShader: `precision mediump float; uniform sampler2D uRides; uniform highp float uTemps; varying vec3 vC; varying highp vec3 vR;
+    void main() { highp vec3 c = cameraPosition; highp float k = c.y / max(c.y - vR.y, .01); highp vec2 w = c.xz + (vR.xz - c.xz) * k; float a = texture2D(uRides, w.yx * .101 + vec2(-uTemps * .014, uTemps * .010)).g, b = texture2D(uRides, w * .043 + vec2(uTemps * .0085, uTemps * .005)).r;
+      if (a + b < .72 + min(-vR.y, 9.) * .065) discard; gl_FragColor = vec4(vC, 1.); }`});
+MATIERES.lisseBarque = lisere({uniforms: {uDemi: IMAGE.demi, uTemps: GRECE.temps}, vertexShader: MATIERES.lisseAretes.vertexShader.replace(/\bposition\b/g, "pA").replace("vec4(aB, 1.)", "vec4(pB, 1.)").replace("void main() {", `${FLOT} void main() { vec3 pA = flotter(position), pB = flotter(aB);`).replace("(80. - length(v)) * .06", "(130. - length(v)) * .05"), fragmentShader: MATIERES.lisseAretes.fragmentShader});
+
 /* deux finesses pour ce qui est bâti (atelier/grece_formes.py, LOD) : la 7e valeur d'un carreau dit laquelle. 100 000 + d : à moins de d mètres de son milieu ; -(d + 1000 m) : au-delà de d, et jusqu'à m (0 : sans fin) ; sinon, comme partout */
 listerBloc = function (b, x, y, z) {
   const P = b.boules, D = b.debuts, N = b.nombres, o = b.octets; let n = 0, fin = -1e9, vus = 0;
