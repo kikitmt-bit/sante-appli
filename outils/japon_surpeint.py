@@ -4,7 +4,7 @@ C'est ce qui coûte sur l'écran du vélo (outils/velo/detail.py le mesure pour 
 import sys
 from pathlib import Path
 ICI = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(ICI), str(ICI / "outils"), str(ICI / "atelier")]
-import essai; from japon_vues import ALLURE; from japon_roules import ROULES
+import essai; from alleger import ALLURE; from japon_roules import ROULES
 COMPTE = """([s, v]) => { const allure = ALLURE; __b.pose(s, 3); let R = {}; allure(v, () => { dessiner(); const W = 960, H = 540, cible = new THREE.WebGLRenderTarget(W, H), gl = renderer.getContext(), A = new Uint8Array(W * H * 4);
   const lire = () => { gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, A); let t = 0; for (let i = 0; i < A.length; i += 4) t += A[i]; return t / (W * H); }, vider = () => { renderer.setRenderTarget(cible); renderer.setClearColor(0, 0); renderer.clear(); };
   for (const nom of ['jfeuilles', 'jherbe']) { const M = MATIERES[nom], L = scene.children.filter(o => o.visible && o.material === M), copie = () => { const q = M.clone(); q.uniforms = M.uniforms; q.onBeforeCompile = M.onBeforeCompile; q.customProgramCacheKey = M.customProgramCacheKey; return q; }, c = copie(); c.fragmentShader = 'precision mediump float; void main() { gl_FragColor = vec4(1. / 255.); }'; Object.assign(c, {blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true, depthWrite: false, depthFunc: THREE.LessEqualDepth});
