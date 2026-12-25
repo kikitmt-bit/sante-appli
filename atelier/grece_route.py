@@ -27,7 +27,7 @@ def muret(v, P, haut=.78, large=.36, ton=BLANC, bouts=(1, 1), pied=.35, rond=.09
     for a, c in zip(coupe, coupe[1:]):
         K = k[(k >= a) & (k <= c)]
         if len(K) < 2: continue
-        m = K[len(K) // 2]; b = v.poser((0, 0), (1, 0), P[m, [0, 2]]); T = P[K, 1] + haut; profil = [(e, B[0][K]), (e, T - rond), (0, T), (-e, T - rond), (-e, B[1][K])]
+        m = K[len(K) // 2]; b = v.poser((0, 0), (1, 0), P[m, [0, 2]]); b.muret = True; T = P[K, 1] + haut; profil = [(e, B[0][K]), (e, T - rond), (0, T), (-e, T - rond), (-e, B[1][K])]
         if pierre: profil = [(e, B[0][K]), (e, T), (-e, T), (-e, B[1][K])]
         G = np.stack([np.c_[P[K, 0] + N[K, 0] * o, y, P[K, 2] + N[K, 1] * o] for o, y in profil], 1)
         if pierre: panneaux(b, G, u[K])
@@ -50,13 +50,16 @@ def panneaux(b, G, u):
 
 def le_long(v, u0, u1, cote, ecart=.32, **k):
     """un muret au bord de la route, du mètre u0 au mètre u1 de l'axe"""
-    u = np.arange(u0, u1 + .01, .5); Q = v.point(u, cote * (demi(u) + ecart)); muret(v, np.c_[Q[:, 0], v.y(u), Q[:, 1]], **k)
+    u = np.arange(u0, u1 + .01, .5); Q = v.point(u, cote * (demi(u) + ecart)); libre = np.all([polygone(P, *Q.T) > .1 for P in PLACES.values()], 0); i = np.flatnonzero(np.diff(np.r_[False, libre, False])); y = v.y(u)   # jamais en travers d'une place
+    for a, b in zip(i[::2], i[1::2]):
+        if b - a > 3: muret(v, np.c_[Q[a:b, 0], y[a:b], Q[a:b, 1]], **k)
 
 
 def parapet(v, u0, u1, cote, trous=(), **k):
     """le même, avec des passages : trous = [(début, fin)]"""
     a = u0
     for b, c in sorted(trous):
+        if c <= u0 or b >= u1: continue
         if b > a + 1.2: le_long(v, a, b, cote, **k)
         a = max(a, c)
     if u1 > a + 1.2: le_long(v, a, u1, cote, **k)
@@ -65,3 +68,13 @@ def parapet(v, u0, u1, cote, trous=(), **k):
 def autour(v, P, y, **k):
     """un muret le long d'une ligne brisée, à la hauteur y"""
     Q = tirer(P, .5); muret(v, np.c_[Q[:, 0], np.full(len(Q), y), Q[:, 1]], **k)
+
+
+def marches(v, u, cote=1, d0=None, loin=13., large=1.5):
+    """un petit escalier blanc qui quitte la ruelle et suit la pente entre les maisons ; il laisse sa place libre (v.pris) et rend son ouverture dans le parapet"""
+    d0 = demi(u) + .05 if d0 is None else d0; P, n = (q for q in v.axe(float(u))); n = n * cote; s = np.arange(d0, loin, .1); g = v.sol(P + n * s[:, None]); g[0] = v.y(u); g = np.minimum.accumulate(np.minimum(g, v.y(u))); m = int((g[0] - g[-1]) / .17); b = v.poser(P + n * d0, (n[1], -n[0]), P + n * 5); b.muret = True; L = [(0., g[0])]
+    for i in range(1, m + 1): x = s[np.argmax(g <= g[0] - i * .17 + 1e-6)] - d0; x = max(x, L[-1][0] + .24); L += [(x, L[-1][1]), (x, g[0] - i * .17)]
+    L.append((L[-1][0] + .6, L[-1][1])); L = np.array(L); e = large / 2; b.ruban(np.c_[np.full(len(L), -e), L[:, 1] + .03, L[:, 0]], S * large, PERLE, 1)
+    for c in (-1, 1): q = P + n * (L[::2, :1] + d0) + np.array([-n[1], n[0]]) * c * (e + .11); muret(v, np.c_[q[:, 0], L[::2, 1], q[:, 1]], haut=.30, large=.22, pied=.5, rond=.05)
+    for c in (-1, 1): p = b.poser(np.array([c * (e + .2), 0, .28])); k = v.poser(p[[0, 2]], (n[1], -n[0]), P); k.muret = True; y = g[0]; k.bloc((-.2, y - .4, -.2), (.2, y + 1.05, .2), BLANC, "b"); k.bloc((-.26, y + 1.05, -.26), (.26, y + 1.15, .26), BLANC, "b")
+    v.pris += [(P + n * (d0 + 2.5), 4.4), (P + n * (d0 + 6.5), 4.6), (P + n * (d0 + 10), 4.6)]; return u - e - .32, u + e + .32

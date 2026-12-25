@@ -23,9 +23,9 @@ def forme(x, y, l, h, arc=0., n=8, plus=0.):
 def ouvrir(b, x, y, l, h, sorte, tons, arc=0., prof=.2, cadre=None, volets=None, rebord=None, o=0., loin=False, seuil=0):
     """une porte ou une fenêtre : son creux, son dessin au fond ; rend le trou à faire dans le mur (aucun, vue de loin : elle est posée dessus)"""
     F = forme(x, y, l, h, arc, 5 if loin else 8)
-    if sorte: b.dessin((0, 0, o + .03 if loin else o - prof), S, Y, F, sorte, tons)
+    if sorte: b.dessin((0, 0, o + .03 if loin else o - prof), S, Y, F, sorte, tons, sort=0. if loin else prof + .03)
     if loin: return None
-    L = np.c_[F, np.full(len(F), o)]; f = b.fin; b.ruban(np.r_[L, L[:1]], -O * prof, b.ton if getattr(b, "ton", None) is not None else BLANC); b.fin = 1
+    L = np.c_[F, np.full(len(F), o)]; f = b.fin; b.pres = True; b.ruban(np.r_[L, L[:1]], -O * prof, b.ton if getattr(b, "ton", None) is not None else BLANC); b.pres = False; b.fin = 1
     if cadre is not None: G = forme(x, y, l, h, arc, 8, .13); G[:2, 1] = y; b.plan((0, 0, o + .035), S, Y, bande(F, G), cadre)
     if rebord is not None: b.bloc((x - .10, y - .09, o), (x + l + .10, y, o + .09), rebord, "bd")
     for i in range(seuil): b.bloc((x - .16 - .06 * i, y - .17 * (i + 1), o - .02), (x + l + .16 + .06 * i, y - .17 * i, o + .30 + .28 * i), BLANC, "bd")
@@ -46,7 +46,7 @@ def mur(b, F, trous, ton, o=0., dos=False, bords=(-S, S, None, Y)):
 
 def porte(b, x, y, tons, l=1.0, h=2.1, arc=0., sorte="porte", loin=False, **k):
     """une porte ; ronde du haut, elle garde son imposte en éventail"""
-    if arc and not loin and l > .95 and arc > .3: F = ouvrir(b, x, y, l, h, None, None, arc, **k); p = k.get("prof", .2); o = k.get("o", 0.); b.dessin((0, 0, o - p), S, Y, forme(x, y, l, h - arc), sorte, tons); G = forme(x, y, l, h, arc)[2:]; b.dessin((0, 0, o - p), S, Y, G, "lunette", verre(tons)); return F
+    if arc and not loin and l > .95 and arc > .3: F = ouvrir(b, x, y, l, h, None, None, arc, **k); p = k.get("prof", .2); o = k.get("o", 0.); b.dessin((0, 0, o - p), S, Y, forme(x, y, l, h - arc), sorte, tons, sort=p + .03); G = forme(x, y, l, h, arc)[2:]; b.dessin((0, 0, o - p), S, Y, G, "lunette", verre(tons), sort=p + .03); return F
     return ouvrir(b, x, y, l, h, sorte, tons, arc, loin=loin, **k)
 fenetre = lambda b, x, y, tons, l=.85, h=1.05, arc=0., sorte="fenetre", **k: ouvrir(b, x, y, l, h, sorte, verre(tons) if sorte in ("fenetre", "vitree", "petite", "lunette") else tons, arc, **k)
 
@@ -61,8 +61,8 @@ def corps(b, w, p, bas, haut, ton, facade=True, dos=True, sans=""):
 
 def terrasse(b, w, p, haut, ton, acr=.42, e=.24, sol=None, x=0., o=0.):
     """un toit plat et son muret, vus d'en haut"""
-    b.plan((x, haut, o), S, -O, (w, p), ton, [np.array([(e, e), (e, p - e), (w - e, p - e), (w - e, e)])]); a, c = w - 2 * e, p - 2 * e; y = haut - acr; t = ton if sol is None else sol
-    b.plan((x + e, y, o - e), S, -O, (a, c), t); b.plan((x + w - e, y, o - e), -S, Y, (a, acr), ton); b.plan((x + e, y, o - p + e), S, Y, (a, acr), ton); b.plan((x + e, y, o - e), -O, Y, (c, acr), ton); b.plan((x + w - e, y, o - p + e), O, Y, (c, acr), ton)
+    b.plan((x, haut, o), S, -O, (w, p), ton, [np.array([(e, e), (e, p - e), (w - e, p - e), (w - e, e)])]); a, c = w - 2 * e, p - 2 * e; y = haut - acr; t = ton if sol is None else sol; b.pres = True
+    b.plan((x + e, y, o - e), S, -O, (a, c), t); b.plan((x + w - e, y, o - e), -S, Y, (a, acr), ton); b.plan((x + e, y, o - p + e), S, Y, (a, acr), ton); b.plan((x + e, y, o - e), -O, Y, (c, acr), ton); b.plan((x + w - e, y, o - p + e), O, Y, (c, acr), ton); b.pres = False
 
 
 def toit(b, w, p, haut, ton): b.plan((0, haut, 0), S, -O, (w, p), ton, bords=(-S, S, O, -O))

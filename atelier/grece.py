@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage
-import emballage, foret, grece_ciel, grece_formes, grece_lumiere, grece_motifs, grece_nappe, grece_paquet, grece_peinture, grece_village, motifs, niveau, planche, relief, trace
+import emballage, foret, grece_ciel, grece_formes, grece_lumiere, grece_motifs, grece_nappe, grece_paquet, grece_peinture, grece_plantes, grece_village, motifs, niveau, planche, relief, trace
 from grece_trace import FENETRES, bruit, demi, droite, paquets
 from niveau import dire
 from relief import lisse
@@ -51,11 +51,11 @@ def normales(P, T):
     n = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); M = np.zeros_like(P); [np.add.at(M, T[:, i], n) for i in range(3)]; return M / np.maximum(np.linalg.norm(M, axis=1, keepdims=True), 1e-9)
 
 
-def peindre(R, scene, x0, z0, pas, n, m, falaise, fenetre=True):
+def peindre(R, scene, x0, z0, pas, n, m, falaise, fenetre=True, bati=None):
     """une image du sol, n lignes, m colonnes. fenetre : ce que la couleur des triangles sera multipliée ; sinon, la couleur elle-même (pays.webp)"""
     X, Z = np.meshgrid(x0 + (np.arange(m) + .5) * pas, z0 + (np.arange(n) + .5) * pas); x, z = X.ravel(), Z.ravel(); h, f = R.hauteur(x, z, True)[:2]; H = h.reshape(X.shape); gz, gx = np.gradient(ndimage.gaussian_filter(H, .8), pas); raide = np.hypot(gx, gz).ravel();
-    with ThreadPoolExecutor(4) as E: C = np.concatenate(list(E.map(lambda i: grece_peinture.couleurs(R, x[i:i + 60000], z[i:i + 60000], h[i:i + 60000], raide[i:i + 60000], falaise), range(0, len(x), 60000))))
-    roule = f < 0; S = grece_nappe.sorte(R, x[roule], z[roule]); g = np.concatenate([grece_peinture.nuance(R, x[roule][i:i + 60000], z[roule][i:i + 60000], S[i:i + 60000]) for i in range(0, roule.sum(), 60000)])[:, None]; bord = lisse(1.1, 0, f)[:, None]; C = C * (1 - bord) + grece_peinture.SOL * bord   # tout contre la route, la terre : le bord reste net
+    with ThreadPoolExecutor(4) as E: C = np.concatenate(list(E.map(lambda i: grece_peinture.couleurs(R, x[i:i + 60000], z[i:i + 60000], h[i:i + 60000], raide[i:i + 60000], falaise, bati), range(0, len(x), 60000))))
+    tour = grece_nappe.pave(R, x, z, f); roule = (f < 0) | tour; S = grece_nappe.sorte(R, x[roule], z[roule]); S[tour[roule]] = grece_nappe.RUELLE; g = np.concatenate([grece_peinture.nuance(R, x[roule][i:i + 60000], z[roule][i:i + 60000], S[i:i + 60000]) for i in range(0, roule.sum(), 60000)])[:, None]; bord = lisse(1.1, 0, f)[:, None]; C = C * (1 - bord) + grece_peinture.SOL * bord   # tout contre la route, la terre : le bord reste net
     A = np.stack([grece_peinture.ROULE[k] for k in range(1, 5)]); C[roule] = grece_peinture.SOL * g if fenetre else A[S - 1] * g
     pied = scene.S.run(np.c_[x, np.full(len(x), 900.), z].astype("f4"), np.broadcast_to(np.array([0, -1, 0], "f4"), (len(x), 3)), query="DISTANCE"); y = np.where(pied < 1e4, np.maximum(900. - pied, h - 2), h); y = np.where(np.abs(y - h) > 2.2, h, y)   # posé sur les triangles, pas dedans
     N3 = np.stack([-gx, np.ones_like(gx), -gz], -1).reshape(-1, 3); N3 /= np.linalg.norm(N3, axis=1, keepdims=True); L = grece_lumiere.ton(scene.clarte(np.c_[x, y, z] + N3 * (.06 + .10 * pas), N3, 20, 5)[0]); return (C * L).reshape(n, m, 3), f.reshape(X.shape), S
@@ -63,38 +63,42 @@ def peindre(R, scene, x0, z0, pas, n, m, falaise, fenetre=True):
 
 def assembler(R, scene, v, I, k, essai):
     """le paquet du morceau k"""
-    x0, z0 = FENETRES[k]; paquet = grece_paquet.Paquet(R, k); P, h, T = nappe(R, k); grece_paquet.sol(R, paquet, scene, P, h, T, x0, z0); L = [b for b in v.L if (b.vue & (v.yeux[1] == k)).any()]; grece_formes.emballer(paquet, L, I); dire(f"morceau {k} :", len(L), "maisons et murets sur", len(v.L)); route = np.frombuffer((SORTIE / "route.bin").read_bytes(), "<f4").reshape(10, -1)[:4]; u = R.voie.place(*R.chemin[:2])[1]; a, b = ROULES[k]; paquet.regards(scene, route, (u >= a - 24) & (u <= b + 24)); plus = {}; bout = f"-{k}" if k else ""
+    x0, z0 = FENETRES[k]; paquet = grece_paquet.Paquet(R, k); P, h, T = nappe(R, k); grece_paquet.sol(R, paquet, scene, P, h, T, x0, z0); L = [b for b in v.L if b.vus[k]]; grece_formes.emballer(paquet, L, I); v.jardin.emballer(paquet, k); dire(f"morceau {k} :", len(L), "maisons et murets sur", len(v.L)); route = np.frombuffer((SORTIE / "route.bin").read_bytes(), "<f4").reshape(10, -1)[:4]; u = R.voie.place(*R.chemin[:2])[1]; a, b = ROULES[k]; paquet.regards(scene, route, (u >= a - 24) & (u <= b + 24)); plus = {}; bout = f"-{k}" if k else ""
     if not k:
         p, c, q, i = grece_ciel.iles(); t = paquet.tableau; vide = {"a": {"position": [t(np.zeros(9, "f4")), 3], "uv": [t(np.zeros(6, "f4")), 2]}, "i": t(np.zeros(3, "u2")), "image": t(np.zeros(16, "u1")), "w": 2, "h": 2}
-        plus = dict(montagnes={"a": {"position": [t(p.ravel()), 3], "teinte": [t(c.ravel()), 3], "aCouche": [t(q.ravel()), 4]}, "i": t(i.ravel())}, sommet=vide, palette=np.round(planche.PALETTE, 6).tolist())
+        plus = dict(montagnes={"a": {"position": [t(p.ravel()), 3], "teinte": [t(c.ravel()), 3], "aCouche": [t(q.ravel()), 4]}, "i": t(i.ravel())}, sommet=vide, palette=np.round(grece_plantes.PALETTE, 6).tolist())
     g = np.arange(COTE + 1.); X, Z = np.meshgrid(x0 + g, z0 + g); G = np.round((np.maximum(R.hauteur(X, Z), -2.9) + 3) / .004); G = np.minimum(G, 65535); n = paquet.ecrire(SORTIE / f"monde{bout}.gz", 1 if essai else 9, **plus, relief=paquet.tableau(G.astype("<u2").ravel())); dire(f"monde{bout}.gz", n // 1024, "Ko", paquet.compte)
 
 
 def eclairer(R, scene, v):
     """clarte.webp : la lumière de tout ce qui est blanc ; les petites pièces et les dessins gardent la leur"""
-    X, Z, _ = R.chemin; X, Z, Y, H = np.frombuffer((SORTIE / "route.bin").read_bytes(), "<f4").reshape(10, -1)[:4]; s = np.arange(0, R.arrivee + 8, 9); u = R.voie.place(X[s], Z[s])[1]; q = np.searchsorted([a for a, _ in ROULES], u, "right") - 1; E = [np.c_[X[s] - np.sin(H[s]) * r + np.cos(H[s]) * c, Y[s] + h, Z[s] + np.cos(H[s]) * r + np.sin(H[s]) * c] for r, c, h in ((5.5, 0, 2.3), (6.5, -1.4, 3.5), (6.5, 1.4, 3.5))]
-    a = np.arange(8) * np.pi / 4; tour = lambda s, r, h: np.c_[X[s] + r * np.cos(a), np.full(8, Y[s] + h), Z[s] + r * np.sin(a)]; E += [tour(12, 14, 6), tour(R.arrivee - 6, 16, 8), tour(R.arrivee - 6, 30, 22)]; v.yeux = np.concatenate(E), np.r_[q, q, q, np.zeros(8, int), np.full(16, 3)]   # et autour du départ et de l'arrivée : le menu, le film de fin
-    p = grece_formes.regarder(v.L, scene, v.yeux[0]); dire(f"{p:.0%} des faces se voient"); I, note = grece_formes.cuire(v.L, scene, lambda x, z: R.arbre.query(np.c_[x, z])[0]); dire("la lumière des murs", note); grece_formes.eclairer(v.L, scene); dire("la lumière des petites pièces")
+    X, Z, Y, H = np.frombuffer((SORTIE / "route.bin").read_bytes(), "<f4").reshape(10, -1)[:4]
+    def yeux(k, pas, places):   # la caméra, le long du morceau k, un peu à gauche, un peu à droite ; et autour du départ et de l'arrivée : le menu, le film de fin
+        s = np.arange(0, R.arrivee + 8, pas); u = R.voie.place(X[s], Z[s])[1]; s = s[(u > ROULES[k][0] - 30) & (u < ROULES[k][1] + 30)]; a = np.arange(8) * np.pi / 4; tour = lambda s, r, h: np.c_[X[s] + r * np.cos(a), np.full(8, Y[s] + h), Z[s] + r * np.sin(a)]
+        return np.concatenate([np.c_[X[s] - np.sin(H[s]) * r + np.cos(H[s]) * c, Y[s] + h, Z[s] + np.cos(H[s]) * r + np.sin(H[s]) * c] for r, c, h in places] + ([tour(12, 14, 6)] if not k else []) + ([tour(R.arrivee - 6, 16, 8), tour(R.arrivee - 6, 30, 22)] if k == 3 else []))
+    dist = lambda x, z: R.arbre.query(np.c_[x, z])[0]; m = range(len(FENETRES)); p = grece_formes.regarder(v.L, scene, [yeux(k, 9, ((5.5, 0, 2.3), (6.5, -1.4, 3.5), (6.5, 1.4, 3.5))) for k in m], [yeux(k, 3, ((4.6, 0, 1.9), (7.4, -1.5, 3.7), (7.4, 1.5, 3.7), (6, 0, 2.8))) for k in m], dist)
+    dire(f"{p:.0%} des faces se voient"); I, note = grece_formes.cuire(v.L, scene, dist); dire("la lumière des murs", note); grece_formes.eclairer(v.L, scene); v.jardin.eclairer(scene); dire("la lumière des petites pièces et des plantes")
     Image.fromarray(np.clip(np.round(I * .75 * 255), 0, 255).astype("u1")).save(SORTIE / "clarte.webp", "WEBP", quality=93, method=4); dire("clarte", (SORTIE / "clarte.webp").stat().st_size // 1024, "Ko"); return I
 
 
-def images(R, scene, seuls, essai):
+def images(R, scene, v, seuls, essai):
     """les images peintes : chaque fenêtre, l'île entière, le bord de l'eau"""
-    fal = grece_ciel.falaise(); ecrire("falaise", fal, 90)
-    for k in seuls: x0, z0 = FENETRES[k]; I, _, _ = peindre(R, scene, x0, z0, PX, N, N, fal); nom = "chemins" + (f"-{k}" if k else "") + ".webp"; Image.fromarray(np.dstack([np.clip(np.round(I / grece_peinture.SOL * 128), 0, 255), np.zeros((N, N))]).astype("u1")).save(SORTIE / nom, "WEBP", quality=90, method=0 if essai else 5, exact=True); dire(nom, (SORTIE / nom).stat().st_size // 1024, "Ko")
-    I, _, _ = peindre(R, scene, relief.GX, relief.GZ, 2., relief.GH // 2, relief.GL // 2, fal, False); ecrire("pays", I * 255, 90); ecrire("rive", grece_peinture.rive(R) * 255, 95)
+    fal = grece_ciel.falaise(); ecrire("falaise", fal, 90); bati = grece_village.emprise(v, relief.GX, relief.GZ, relief.GL, relief.GH)
+    for k in seuls: x0, z0 = FENETRES[k]; I, _, _ = peindre(R, scene, x0, z0, PX, N, N, fal, bati=bati); nom = "chemins" + (f"-{k}" if k else "") + ".webp"; Image.fromarray(np.dstack([np.clip(np.round(I / grece_peinture.SOL * 128), 0, 255), np.zeros((N, N))]).astype("u1")).save(SORTIE / nom, "WEBP", quality=90, method=0 if essai else 5, exact=True); dire(nom, (SORTIE / nom).stat().st_size // 1024, "Ko")
+    I, _, _ = peindre(R, scene, relief.GX, relief.GZ, 2., relief.GH // 2, relief.GL // 2, fal, False, bati); ecrire("pays", I * 255, 90); ecrire("rive", grece_peinture.rive(R) * 255, 95)
 
 
 def fixes():
     """ce qui ne dépend pas du terrain"""
-    ecrire("ciel", grece_ciel.ciel(), 95); Image.fromarray(grece_ciel.nuages()).save(SORTIE / "nuages.webp", "WEBP", quality=92, method=4, exact=True); ecrire("rides", grece_ciel.rides(), 92); d = grece_ciel.dalles(); ecrire("dalles", np.dstack([d, d[..., :1] * 0 + 128]), 92); Image.fromarray(motifs.image(grece_motifs.planche())).save(SORTIE / "facades.webp", "WEBP", quality=95, method=6)
+    Image.fromarray(planche.image(grece_plantes.dessiner())).save(SORTIE / "feuilles.webp", "WEBP", quality=94, method=6); Image.fromarray(grece_plantes.touffes()).save(SORTIE / "touffes.webp", "WEBP", quality=94, method=6, exact=True)
+    ecrire("ciel", grece_ciel.ciel(), 95); Image.fromarray(grece_ciel.nuages()).save(SORTIE / "nuages.webp", "WEBP", quality=92, method=4, exact=True); ecrire("rides", grece_ciel.rides(), 92); [ecrire(nom, np.dstack([d, d[..., :1] * 0 + 128]), 93) for nom, d in (("dalles", grece_ciel.dalles()), ("quai", grece_ciel.quai()))]; Image.fromarray(motifs.image(grece_motifs.planche())).save(SORTIE / "facades.webp", "WEBP", quality=95, method=6)
 
 
 def principal():
     SORTIE.mkdir(exist_ok=True); essai = "--essai" in sys.argv; seuls = [int(a) for a in sys.argv[1:] if a.isdigit()] or list(range(len(FENETRES))); quoi = {a[2:] for a in sys.argv[1:] if a.startswith("--")} - {"essai"}
-    R = grece_trace.Lieu(); dire("le lieu"); v = grece_village.batir(R); dire("bâti :", len(v.L), "maisons et murets,", len(v.plantes), "plantes"); T = sol_entier(R); B, C = grece_formes.triangles(v.L); scene = grece_lumiere.Scene(np.r_[T, B], np.r_[np.full((len(T), 3), .62), C]); dire("la scène,", len(T), "triangles de sol,", len(B), "de murs"); Y = piste(R, scene)
+    R = grece_trace.Lieu(); dire("le lieu"); v = grece_village.batir(R); dire("bâti :", len(v.L), "maisons et murets,", len(v.plantes), "plantes"); T = sol_entier(R); B, C = grece_formes.triangles(v.L); F = v.jardin.ombres(); scene = grece_lumiere.Scene(np.r_[T, B, F], np.r_[np.full((len(T), 3), .62), C, np.tile([[.36, .46, .28]], (len(F), 1))]); dire("la scène,", len(T), "triangles de sol,", len(B), "de murs"); Y = piste(R, scene)
     if not quoi or "fixes" in quoi: fixes()
-    if not quoi or "images" in quoi: images(R, scene, seuls, essai)
+    if not quoi or "images" in quoi: images(R, scene, v, seuls, essai)
     if not quoi or "monde" in quoi:
         I = eclairer(R, scene, v)
         for k in seuls: assembler(R, scene, v, I, k, essai)

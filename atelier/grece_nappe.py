@@ -20,6 +20,17 @@ def sorte(R, x, z):
     return S
 
 
+PAVE = .93   # au village, les dalles vont jusqu'au pied des murs : 90 cm de plus que ce qui se roule (une arête de la nappe y passe)
+def pave(R, x, z, f):
+    """ce qui est pavé sans se rouler, au bord des ruelles et des places du village ; f : la distance au bord de ce qui se roule"""
+    k = (f >= 0) & (f < PAVE); i = np.flatnonzero(k)
+    if not len(i): return k
+    a, b = x[i], z[i]; d, u = R.voie.place(a, b, 60.)[:2]; q = (d - demi(u) < PAVE + .02) & (((u > U_RUELLE) & (u < 2668)) | (u > 3950))
+    for nom, P in PLACES.items():
+        if nom != "quai": q |= grece_trace.polygone(P, a, b) < PAVE + .02
+    l = R.branches["haute"]; q |= l.place(a, b, 60.)[0] - l.demi < PAVE + .02; k[i] = q; return k
+
+
 def aretes(R):
     """les lignes que la nappe doit suivre, à l'intérieur de ce qui se roule : là où deux sols différents se touchent"""
     L = []

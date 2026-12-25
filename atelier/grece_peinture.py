@@ -9,7 +9,7 @@ from relief import lisse
 V = lambda *c: np.array(c, float) / 255
 SOL = V(182, 160, 122)   # la terre au bord des routes ; les coins des triangles ont cette couleur, l'image peinte dit le reste
 ROULE = {QUAI: V(196, 184, 166), ROUTE: V(178, 172, 164), RUELLE: V(196, 191, 183), TERRE: V(203, 181, 143)}
-HERBE, OCRE, BUISSON, POUSSIERE, MOUILLE, SEL, PIERRE, CIMENT = V(198, 172, 112), V(176, 142, 98), V(122, 124, 86), V(200, 182, 150), V(92, 78, 74), V(170, 148, 130), V(150, 134, 114), V(204, 197, 184)
+HERBE, OCRE, BUISSON, POUSSIERE, MOUILLE, SEL, PIERRE, CIMENT, CHAUX = V(198, 172, 112), V(176, 142, 98), V(122, 124, 86), V(200, 182, 150), V(92, 78, 74), V(170, 148, 130), V(150, 134, 114), V(204, 197, 184), V(216, 208, 194)
 SOLIDE = [(-300, -70), (-170, -40), (-60, -76), (120, -110), (330, -104), (520, -120), (640, -100), (700, 20), (560, 60), (300, 60), (110, 90), (0, 122), (-110, 150), (-200, 140), (-300, 60), (-316, -10)]   # le village : le sol y est clair, tassé, cimenté par endroits
 
 
@@ -22,13 +22,14 @@ def coupe(R, x, z, h):
     port = x + .35 * np.clip(z, -400, 400) < -262; q = R.couche(x, z, h); C, P, k = grece_ciel.HAUT_C, grece_ciel.HAUT_P, grece_ciel.PART; return (x + z) / 256, np.where(port, k + .004 + (1 - k - .008) * np.clip(q / P, 0, 1), (k - .004) * np.clip(q / C, 0, 1) + .001)
 
 
-def couleurs(R, x, z, h, raide, falaise):
-    """la couleur de ce qui ne se roule pas, en chaque point ; falaise : son image"""
+def couleurs(R, x, z, h, raide, falaise, bati=None):
+    """la couleur de ce qui ne se roule pas, en chaque point ; falaise : son image ; bati(x, z) : la distance à la maison la plus proche"""
     n1, n2, n3, n4 = bruit(x, z, 58, 61), bruit(x, z, 21, 62), bruit(x, z, 7.5, 63), bruit(x, z, 3.2, 64); mer = R.eau(x, z); C = SOL + (HERBE - SOL) * lisse(-.9, .7, n1 + .5 * n2)[:, None]
     def poser(ton, k): C[:] = C + (np.asarray(ton) - C) * np.clip(k, 0, 1)[:, None]
     poser(OCRE, lisse(.5, 1.6, -n1 + .4 * n2) * .75); village = lisse(26, -14, polygone(SOLIDE, x, z)); poser(BUISSON, lisse(.62, 1.05, n2 * .7 + n3 * .75 + .25 * n4) * .62 * (1 - .75 * village))   # les coussins de thym et de genêt
     q = h / 3.1 + .55 * bruit(x, z, 90, 65) + .12 * n2; t = q - np.floor(q); zone = lisse(-.35, .35, bruit(x, z, 170, 66)) * lisse(.05, .10, raide) * lisse(.42, .28, raide) * lisse(20, 45, mer) * (1 - village); large = np.clip(1.5 * raide / 3.1, .02, .3); poser(PIERRE, lisse(large, large * .5, t) * zone * .85); poser(C * 1.09, lisse(.75, .98, t) * zone * .5)   # les murets des vieilles terrasses, qui suivent la pente
     poser(POUSSIERE, village * .55); poser(CIMENT, village * lisse(-.1, .7, n2 + .4 * n3) * .7); u, v = coupe(R, x, z, h); H, L = falaise.shape[:2]; r = falaise[np.clip((v * H).astype(int), 0, H - 1), (u * L).astype(int) % L] / 255.; poser(r, lisse(.50, .74, raide)); poser(r * .5 + V(196, 172, 140) * .5, lisse(.34, .5, raide) * (1 - lisse(.5, .74, raide)))   # la roche, et ses éboulis
+    if bati is not None: poser(CHAUX * (1 + .035 * n3 + .02 * n4)[:, None], lisse(9., 2.2, bati(x, z)) * .92)   # entre les maisons : de petites cours, des marches, tout est cimenté et passé à la chaux
     poser(SEL, lisse(4.2, 1.6, h + .5 * n3) * lisse(-.2, .2, mer) * .7); poser(MOUILLE, lisse(1.15, .35, h + .25 * n3) * .9); return C
 
 

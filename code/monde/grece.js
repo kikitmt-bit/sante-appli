@@ -23,30 +23,30 @@ AMBIANCES.jour.glsl = `
 camera.far = 3600; camera.updateProjectionMatrix();
 
 delete MATIERES.eau; delete IMAGES.eau;   // la rivière d'un autre circuit
-const GRECE = {cote: RELIEF.n - 1, pays: {value: null}, falaise: {value: null}, dalles: {value: null}, clarte: {value: null}, rides: {value: null}, rive: {value: null}, temps: {get value() { return T % 6000; }},
+const GRECE = {cote: RELIEF.n - 1, pays: {value: null}, falaise: {value: null}, dalles: {value: null}, quai: {value: null}, clarte: {value: null}, rides: {value: null}, rive: {value: null}, temps: {get value() { return T % 6000; }},
   cadre: {value: new THREE.Vector4(-1000, -1100, 4096, 1700)}};   // cadre : le coin et la taille du pays, pour les deux images qui le couvrent en entier
-IMAGES.pays = [GRECE.pays, {ani: 2}]; IMAGES.falaise = [GRECE.falaise, {repete: true, ani: 4}]; IMAGES.dalles = [GRECE.dalles, {rg: true, repete: true, ani: 4}];
+IMAGES.pays = [GRECE.pays, {ani: 2}]; IMAGES.falaise = [GRECE.falaise, {repete: true, ani: 4}]; IMAGES.dalles = [GRECE.dalles, {rg: true, repete: true, ani: 4}]; IMAGES.quai = [GRECE.quai, {rg: true, repete: true, ani: 4}];
 IMAGES.clarte = [GRECE.clarte, {loin: false}]; IMAGES.rides = [GRECE.rides, {repete: true, ani: 2}]; IMAGES.rive = [GRECE.rive, {loin: false}];
 
-/* ---- le sol ---- sol : l'image peinte (la lumière, les nuances) et le grain ; dalles : les pierres et leurs joints blancs ; pays : hors de la fenêtre peinte, l'île entière à deux mètres par point.
+/* ---- le sol ---- sol : l'image peinte (la lumière, les nuances) et le grain ; dalles, quai : les pierres et leurs joints (rouge : le ton ; vert : du bleuté au doré) ; pays : hors de la fenêtre peinte, l'île entière à deux mètres par point.
    roche : là où c'est raide, les couches de la falaise, d'après la hauteur ; la lumière y est aux coins des triangles. crete : la même nappe un pixel plus haut, à moitié transparente : le bord des collines est lisse */
 const terre = ({loin = false, detail = "", roche = false, crete = false}) => {
   const vs = `${LUMIERE} uniform vec2 uOrigine, uDemi; uniform highp vec4 uCadre; attribute vec4 aSoleil; ${roche ? "attribute vec4 aRoche; attribute vec2 aCouche; varying vec4 vRoche; varying highp vec2 vCouche;" : ""}
     varying vec3 vClair, vVoile; ${loin ? "varying highp vec2 vSol;" : "varying highp vec4 vSol; varying float vPres;"}
     void main() { vec4 mv = viewMatrix * vec4(position, 1.); float d = -mv.z, b = voile(d); gl_Position = projectionMatrix * mv; vVoile = AIR * b;
-      ${loin ? "vClair = vec3(1. - b); vSol = (position.xz - uCadre.xy) / uCadre.zw;" : `vClair = reglage(aSoleil.rgb) * 1.9921875 * (1. - b); vPres = clamp(1.7 - .04 * d, 0., 1.); vSol = vec4((position.xz - uOrigine) / ${GRECE.cote}., position.xz * ${detail === "dalles" ? ".25" : ".27"});`}
+      ${loin ? "vClair = vec3(1. - b); vSol = (position.xz - uCadre.xy) / uCadre.zw;" : `vClair = reglage(aSoleil.rgb) * 1.9921875 * (1. - b); vPres = clamp(1.7 - .04 * d, 0., 1.); vSol = vec4((position.xz - uOrigine) / ${GRECE.cote}., position.xz * ${detail ? ".2" : ".27"});`}
       ${roche ? "vRoche = vec4(aRoche.rgb * 1.3 * (1. - b), aRoche.a); vCouche = aCouche;" : ""}
       ${crete ? "gl_Position.y += gl_Position.w / uDemi.y; float r = gl_Position.w * 1.01 + .1; gl_Position.z = (projectionMatrix[3].z / r - projectionMatrix[2].z) * gl_Position.w;" : ""} }`;
   const fs = `precision mediump float; varying vec3 vClair, vVoile; ${loin ? "varying highp vec2 vSol; uniform sampler2D uPays;" : "varying highp vec4 vSol; varying float vPres; uniform sampler2D uChemins, uDetail; uniform vec2 uForce;"}
     ${roche ? "varying vec4 vRoche; varying highp vec2 vCouche; uniform sampler2D uFalaise;" : ""}
     void main() { ${loin ? "vec3 c = texture2D(uPays, vSol).rgb * vClair;" : "vec3 c = texture2D(uChemins, vSol.xy).rgb * vClair;"}
-      ${loin || roche ? "" : detail === "dalles" ? "vec2 g = texture2D(uDetail, vSol.zw).rg; c *= .74 + .52 * g.r;" : "vec2 g = (texture2D(uDetail, vSol.zw).rg - .5) * vPres; c *= 1. + g.r * uForce.x;"}
-      ${roche ? "c = mix(c, texture2D(uFalaise, vCouche).rgb * vRoche.rgb, smoothstep(.3, .7, vRoche.a));" : ""}
+      ${loin || roche ? "" : detail ? "vec2 g = texture2D(uDetail, vSol.zw).rg; c *= (.74 + .52 * g.r) * mix(vec3(.95, 1., 1.07), vec3(1.05, 1., .93), g.g);" : "vec2 g = (texture2D(uDetail, vSol.zw).rg - .5) * vPres; c *= 1. + g.r * uForce.x;"}
+      ${roche ? `c = mix(c, texture2D(uFalaise, vCouche).rgb * vRoche.rgb${loin ? "" : " * (1. + (texture2D(uFalaise, vCouche * vec2(7., 5.) + .37).g - .36) * vPres * 1.1)"}, smoothstep(.3, .7, vRoche.a));` : ""}
       gl_FragColor = vec4(c + vVoile, ${crete ? ".5" : "1."}); }`;
-  const o = {vertexShader: vs, fragmentShader: fs, uniforms: {uOrigine: SOL.origine, uDemi: IMAGE.demi, uCadre: GRECE.cadre, uPays: GRECE.pays, uChemins: SOL.chemins, uDetail: detail === "dalles" ? GRECE.dalles : SOL.grain, uForce: SOL.force, uFalaise: GRECE.falaise}};
+  const o = {vertexShader: vs, fragmentShader: fs, uniforms: {uOrigine: SOL.origine, uDemi: IMAGE.demi, uCadre: GRECE.cadre, uPays: GRECE.pays, uChemins: SOL.chemins, uDetail: detail ? GRECE[detail] : SOL.grain, uForce: SOL.force, uFalaise: GRECE.falaise}};
   return crete ? lisere(Object.assign(o, {side: THREE.FrontSide})) : matiere(Object.assign(o, {side: deux}));
 };
-Object.assign(MATIERES, {sol: terre({}), dalles: terre({detail: "dalles"}), roche: terre({roche: true}), pays: terre({loin: true}), paysRoche: terre({loin: true, roche: true}),
+Object.assign(MATIERES, {sol: terre({}), dalles: terre({detail: "dalles"}), quai: terre({detail: "quai"}), roche: terre({roche: true}), pays: terre({loin: true}), paysRoche: terre({loin: true, roche: true}),
   creteSol: terre({crete: true}), creteRoche: terre({roche: true, crete: true}), cretePays: terre({loin: true, crete: true}), cretePaysRoche: terre({loin: true, roche: true, crete: true})});
 
 /* ---- les murs blancs ---- la couleur de l'enduit aux coins, et une image de la lumière reçue (clarte.webp), huit points par mètre : ombres portées douces, coins, reflets d'un mur sur l'autre */
@@ -56,6 +56,18 @@ MATIERES.blanc = matiere({side: THREE.FrontSide, uniforms: {uClarte: GRECE.clart
 
 /* le bord des murs : comme lisseAretes, mais jusqu'à quatre cents mètres ; du blanc sur la mer bleue fait des marches d'escalier de très loin */
 MATIERES.lisseBlanc = lisere({uniforms: {uDemi: IMAGE.demi}, vertexShader: MATIERES.lisseAretes.vertexShader.replace("(80. - length(v)) * .06", "(430. - length(v)) * .02"), fragmentShader: MATIERES.lisseAretes.fragmentShader});
+
+/* deux finesses pour ce qui est bâti (atelier/grece_formes.py, LOD) : la 7e valeur d'un carreau dit laquelle. 100 000 + d : à moins de d mètres de son milieu ; -(d + 1000 m) : au-delà de d, et jusqu'à m (0 : sans fin) ; sinon, comme partout */
+listerBloc = function (b, x, y, z) {
+  const P = b.boules, D = b.debuts, N = b.nombres, o = b.octets; let n = 0, fin = -1e9, vus = 0;
+  for (let i = 0, c = 0; i < P.length; i += 7, c++) { const q = P[i + 6], d = Math.hypot(P[i] - x, P[i + 1] - y, P[i + 2] - z);
+    if (q < 0 ? d <= -q % 1000 || (q <= -1000 && d > Math.floor(-q / 1000)) : q > 1e5 && q < 1e6 ? d > q - 1e5 : d - P[i + 3] > q + 2.1) continue;
+    if (!decouvert(b.vue, c, BLOCS.bout) || !dansLeChamp(P[i], P[i + 1], P[i + 2], P[i + 3] + 2.1 + .075 * d)) continue;
+    const a = P[i + 4], m = P[i + 5];
+    if (a - fin <= (q < 0 || (q > 1e5 && q < 1e6) ? 0 : BLOCS.trou)) { vus += a + m - fin; N[n - 1] = a + m - D[n - 1] / o; } else { D[n] = a * o; N[n++] = m; vus += m; }   // deux finesses : jamais un carreau de trop, il serait dessiné deux fois
+    fin = a + m; }
+  b.n = n; b.vus = vus; b.pret = true;
+};
 
 /* ---- la mer et les îles au loin ---- tout au fond de l'image, entre le décor et le ciel : une nappe sans fin autour de la caméra, à la hauteur zéro ; les îles sont à leur vraie place, à leur vraie distance, et la mer cache leur pied */
 const FOND = "gl_Position.z = max(gl_Position.w - 10., -gl_Position.w);";   // la même profondeur pour la mer et les îles : la plus proche gagne

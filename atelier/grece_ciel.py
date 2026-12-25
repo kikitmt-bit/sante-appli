@@ -58,13 +58,27 @@ def falaise():
     return octets(np.concatenate(S))
 
 
+def pierres(pts, poids, n, cote, tordu):
+    """des pierres plates autour de points (0 à 1, sans raccord), plus ou moins grosses -> la distance au joint, en mètres, et le numéro de la pierre"""
+    X, Y = np.meshgrid((np.arange(n) + .5) / n, (np.arange(n) + .5) / n); X, Y = X + tordu * tuile(n, n, 15, 15, 3) + tordu * .3 * tuile(n, n, 5, 5, 5), Y + tordu * tuile(n, n, 15, 15, 4) + tordu * .3 * tuile(n, n, 5, 5, 6); a1, a2, k1 = np.full((n, n), 9.), np.full((n, n), 9.), np.zeros((n, n), int); P1 = np.zeros((n, n, 2)); P2 = np.zeros((n, n, 2))
+    for i, ((x, y), w) in enumerate(zip(pts, poids)):
+        a, b = (x - X + .5) % 1 - .5, (y - Y + .5) % 1 - .5; d = a * a + b * b - w; m = d < a1; q = ~m & (d < a2); a2 = np.where(m, a1, np.where(q, d, a2)); P2 = np.where(m[..., None], P1, np.where(q[..., None], np.dstack([a, b]), P2)); a1 = np.where(m, d, a1); k1 = np.where(m, i, k1); P1 = np.where(m[..., None], np.dstack([a, b]), P1)
+    return (a2 - a1) / 2 / np.maximum(np.linalg.norm(P1 - P2, axis=2), 1e-4) * cote, k1
+
+
 def dalles():
-    """4 mètres sur 4, sans raccord, 1024 points : des pierres plates, chacune son ton, et de larges joints peints à la chaux. Rouge : le ton ; vert : le joint"""
-    n = 1024; h = np.random.default_rng(8); P = []
-    g = 8; pts = np.array([((i + .5 + h.uniform(-.34, .34)) / g, (j + .5 + h.uniform(-.34, .34)) / g) for j in range(g) for i in range(g)]); X, Y = np.meshgrid((np.arange(n) + .5) / n, (np.arange(n) + .5) / n); X = X + .0042 * tuile(n, n, 22, 22, 3) + .0014 * tuile(n, n, 6, 6, 5); Y = Y + .0042 * tuile(n, n, 22, 22, 4) + .0014 * tuile(n, n, 6, 6, 6); D = []
-    for x, y in pts: a, b = (X - x + .5) % 1 - .5, (Y - y + .5) % 1 - .5; D.append(np.hypot(a, b))
-    D = np.array(D); o = np.argpartition(D, 1, 0)[:2]; d = np.take_along_axis(D, o, 0); d.sort(0); k = D.argmin(0); bord = (d[1] - d[0]) * 4 / 2; ton = h.uniform(-1, 1, len(pts))[k]   # en mètres, la distance au joint
-    c = .46 + .085 * ton + .028 * tuile(n, n, 5, 5, 9) - .05 * lisse(.10, .035, bord); j = lisse(.048, .034, bord); r = c * (1 - j) + (.93 + .03 * tuile(n, n, 8, 8, 10)) * j; r = ndimage.gaussian_filter(r, .7, mode="wrap"); return octets(np.dstack([r, j]))
+    """les ruelles : 5 mètres sur 5, sans raccord, 1024 points : des pierres plates de toutes les tailles, chacune son ton, et des joints fins peints à la chaux. Rouge : le ton ; vert : du bleuté au doré"""
+    n = 1024; h = np.random.default_rng(21); g = 10; pts = np.array([((i + .5 * (j % 2) + .25 + h.uniform(-.30, .30)) / g, (j + .5 + h.uniform(-.30, .30)) / g) for j in range(g) for i in range(g)]) % 1; bord, k = pierres(pts, h.uniform(0, .0034, len(pts)), n, 5., .0020)
+    t, c = h.uniform(-1, 1, len(pts))[k], h.uniform(-1, 1, len(pts))[k]; s = .47 + .075 * t + .022 * tuile(n, n, 6, 6, 9) + .016 * tuile(n, n, 1.4, 1.4, 11) - .07 * lisse(.055, .018, bord); large = .021 + .006 * tuile(n, n, 24, 24, 12); j = lisse(large + .008, large - .006, bord); r = s * (1 - j) + (.80 + .035 * tuile(n, n, 7, 7, 10)) * j
+    return octets(np.dstack([ndimage.gaussian_filter(r, .7, mode="wrap"), ndimage.gaussian_filter(.5 + (.30 * c + .06 * tuile(n, n, 20, 20, 13)) * (1 - j), 1., mode="wrap")]))
+
+
+def quai():
+    """le quai : 5 mètres sur 5 : des rangs de grandes dalles taillées, le joint fin et creux"""
+    n = 1024; h = np.random.default_rng(5); X, Y = np.meshgrid((np.arange(n) + .5) / n * 5, (np.arange(n) + .5) / n * 5); X, Y = X + .006 * tuile(n, n, 14, 14, 3), Y + .006 * tuile(n, n, 14, 14, 4); rangs = np.cumsum([0, .62, .48, .70, .55, .66, .50, .78, .71]); rangs = rangs / rangs[-1] * 5; q = np.clip(np.searchsorted(rangs, Y % 5, "right") - 1, 0, 7); dy = np.minimum(Y % 5 - rangs[q], rangs[q + 1] - Y % 5); dx, k = np.zeros((n, n)), np.zeros((n, n), int)
+    for i in range(8): l = h.uniform(.7, 1.45, 5); l = np.r_[0, np.cumsum(l / l.sum() * 5)]; x = (X + h.uniform(0, 5)) % 5; m = np.clip(np.searchsorted(l, x, "right") - 1, 0, 4); w = q == i; dx = np.where(w, np.minimum(x - l[m], l[m + 1] - x), dx); k = np.where(w, i * 5 + m, k)
+    bord = np.minimum(dx, dy); r = 1 / (1 / np.maximum(dx, 1e-3) ** 6 + 1 / np.maximum(dy, 1e-3) ** 6) ** (1 / 6); t, c = h.uniform(-1, 1, 40)[k], h.uniform(-1, 1, 40)[k]; s = .50 + .055 * t + .028 * tuile(n, n, 9, 9, 9) + .016 * tuile(n, n, 1.4, 1.4, 11) + .05 * lisse(.05, .02, r) ; j = lisse(.014, .006, np.minimum(bord, r)); s = s * (1 - j) + .16 * j
+    return octets(np.dstack([ndimage.gaussian_filter(s, .7, mode="wrap"), ndimage.gaussian_filter(.5 + .26 * c * (1 - j), 1., mode="wrap")]))
 
 
 # ---- les îles d'en face ----
