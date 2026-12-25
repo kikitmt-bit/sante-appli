@@ -17,9 +17,10 @@ PALETTE = [*C((76, 92, 74), (128, 144, 108), (184, 196, 150)), *C((30, 60, 50), 
            *C((150, 120, 70), (206, 174, 108), (240, 216, 156)), *C((88, 98, 66), (134, 140, 92), (180, 176, 124)), *C((50, 92, 50), (94, 142, 66), (164, 194, 92)), *C((38, 82, 50), (84, 134, 64), (250, 208, 60))]
 # nom : (x, y, largeur, hauteur dans la planche, largeur et hauteur en mètres d'une plante ordinaire, couleurs, de combien il passe devant ce qui le touche)
 DESSINS = {"olivier1": (0, 0, 512, 416, 4.6, 3.74, OLIVE, .7), "olivier2": (512, 0, 512, 416, 4.8, 3.9, OLIVE, .7), "cypres1": (1024, 0, 120, 512, 1.75, 7.5, CYPRES, .3), "cypres2": (1144, 0, 136, 512, 2.1, 7.9, CYPRES, .3), "tamaris": (1280, 0, 448, 384, 4.8, 4.1, VERTE, .6), "palme": (1728, 0, 320, 320, 3.6, 3.6, OLIVE, .4),
-           "bougain1": (0, 512, 256, 256, 1.5, 1.5, BOUGAIN, .5), "bougain2": (256, 512, 256, 256, 1.5, 1.5, BOUGAIN, .5), "bougain3": (512, 512, 256, 320, 1.4, 1.75, BOUGAIN, .5), "citronnier": (768, 512, 256, 256, 2.1, 2.1, CITRON, .4), "figuier": (1024, 512, 320, 256, 3.2, 2.56, VERTE, .5), "caprier": (1344, 512, 256, 192, 1.2, .9, VERTE, .3),
+           "bougain1": (0, 512, 256, 256, 1.5, 1.5, BOUGAIN, .5), "bougain2": (256, 512, 256, 256, 1.5, 1.5, BOUGAIN, .5), "bougain3": (512, 512, 256, 320, 1.4, 1.75, BOUGAIN, .5), "citronnier": (768, 512, 256, 256, 2.1, 2.1, CITRON, .4), "figuier": (1024, 512, 320, 256, 3.2, 2.56, VERTE, .5), "caprier": (1344, 512, 256, 144, 1.2, .68, VERTE, .1),
            "barbarie1": (1600, 384, 224, 224, 1.7, 1.7, GRASSE, .2), "barbarie2": (1824, 384, 224, 224, 1.9, 1.9, GRASSE, .2), "agave": (1600, 608, 256, 160, 1.6, 1., GRASSE, .1), "vigne1": (1344, 704, 256, 112, 1.35, .59, VERTE, .1), "vigne2": (1600, 768, 256, 112, 1.35, .59, VERTE, .1), "laurier": (1856, 608, 192, 224, 1.7, 1.98, GERANIUM, .3),
            "geranium1": (0, 832, 160, 160, .62, .62, GERANIUM, .05), "geranium2": (160, 832, 160, 160, .62, .62, GERANIUM, .05), "basilic": (320, 848, 128, 128, .42, .42, VERTE, .05), "thym1": (512, 848, 224, 112, .9, .45, THYM, .05), "thym2": (736, 848, 224, 112, .9, .45, THYM, .05), "epis": (960, 832, 224, 176, 1.1, .86, DOREE, .05), "genet": (1184, 832, 160, 160, 1.1, 1.1, THYM, .1)}
+AU_SOL = ("thym", "genet", "epis", "caprier", "barbarie", "agave", "vigne")   # ce qui pousse au ras du sol
 SOLEIL_GAUCHE = .35   # dans les dessins, la lumière vient d'en haut, un peu de la gauche
 
 
@@ -31,10 +32,11 @@ def olivier(g_, trous=6):
 
 
 def cypres(g_, large):
-    """un cyprès : une flamme sombre et serrée, faite de petits plumeaux qui montent"""
-    l, h = int(120 + 16 * (large > 1)), 512; t = Toile(l, h, g_); g = t.g; prof = lambda y: (l / 2 - 5) * np.clip(np.sin(np.pi * np.clip((y + .015) / 1.015, 0, 1) ** .66), 0, 1) ** .58 * (1 - .28 * lisse(.55, 1, y)); t.tige([(l / 2, 0), (l / 2 + 1, 26), (l / 2, 60)], 13, 9, 0.); t.poly(np.r_[[(l / 2 - prof(y) * .84, 6 + y * (h - 24)) for y in np.linspace(0, 1, 40)], [(l / 2 + prof(y) * .84, 6 + y * (h - 24)) for y in np.linspace(1, 0, 40)]], 0.); B = []
+    """un cyprès : une flamme sombre et serrée, faite de petits plumeaux qui montent ; son bas s'arrondit sur un tronc court"""
+    l, h = int(120 + 16 * (large > 1)), 512; t = Toile(l, h, g_); g = t.g; prof = lambda y: (l / 2 - 5) * np.clip(np.sin(np.pi * np.clip((y + .015) / 1.015, 0, 1) ** .66), 0, 1) ** .58 * (1 - .28 * lisse(.55, 1, y)) * np.sqrt(1 - (1 - np.clip(y / .055, 0, 1)) ** 2); B = []
+    t.tige([(l / 2, 0), (l / 2 + 1, 26), (l / 2, 60)], 6.5, 5.5, 0.); t.poly(np.r_[[(l / 2 - prof(y) * .84, 15 + y * (h - 33)) for y in np.linspace(0, 1, 90)], [(l / 2 + prof(y) * .84, 15 + y * (h - 33)) for y in np.linspace(1, 0, 90)]], 0.)
     for i in range(1500): y = g.random() ** .9; u = g.uniform(-1, 1); B.append((g.random() + .3 * (1 - abs(u)), y, u))
-    for q, y, u in sorted(B): w = prof(y); x = l / 2 + u * w * .92; lum = -.75 * u + g.uniform(-.55, .55) + .25 * (y - .5); m = g.uniform(17, 34) * (.7 + .3 * w / (l / 2)); t.feuille(x, 5 + y * (h - 34), np.pi / 2 - u * .34 + g.uniform(-.14, .14), m, 7.5, 1. if lum > .52 else .5 if lum > -.18 else 0.)
+    for q, y, u in sorted(B): w = prof(y); x = l / 2 + u * w * .92; lum = -.75 * u + g.uniform(-.55, .55) + .25 * (y - .5); m = g.uniform(17, 34) * (.7 + .3 * w / (l / 2)); t.feuille(x, 13 + y * (h - 42), np.pi / 2 - u * .34 + g.uniform(-.14, .14), m, 7.5, 1. if lum > .52 else .5 if lum > -.18 else 0.)
     return t
 
 
@@ -85,7 +87,9 @@ def citronnier(g_):
 def figuier(g_): t = Toile(320, 256, g_); g = t.g; P = [(160 + 104 * np.cos(i * 2.4) * np.sqrt((i + .5) / 13), 128 + 80 * np.sin(i * 2.4) * np.sqrt((i + .5) / 13), g.uniform(36, 48), g.uniform(28, 38)) for i in range(13)]; t.feuillu(sorted(P, key=lambda q: -q[1]), 27, 19, .8); return t
 
 
-def caprier(g_): t = Toile(256, 192, g_); g = t.g; P = [(g.uniform(50, 206), g.uniform(70, 150), g.uniform(30, 44), g.uniform(24, 36)) for _ in range(9)]; t.feuillu(sorted(P, key=lambda q: -q[1]), 13, 11, .8); [t.feuille(g.uniform(30, 226), g.uniform(30, 80), -np.pi / 2 + g.uniform(-.8, .8), 14, 11, .5) for _ in range(40)]; return t
+def caprier(g_):
+    """un câprier : un coussin de feuilles rondes, couché sur la pente"""
+    t = Toile(256, 144, g_); g = t.g; P = [(128 + 84 * np.cos(i * 2.4) * np.sqrt((i + .5) / 13), 58 + 34 * np.sin(i * 2.4) * np.sqrt((i + .5) / 13), g.uniform(26, 38), g.uniform(20, 28)) for i in range(13)]; t.feuillu(sorted(P, key=lambda q: -q[1]), 13, 11, .85, sombre=-.25); t.pied(.16); return t
 
 
 def barbarie(g_, n):
@@ -118,14 +122,19 @@ def vigne(g_):
 
 
 def laurier(g_):
-    t = Toile(192, 224, g_); g = t.g; [t.tige([(96 + u * 20, 2), (96 + u * 40, 80), (96 + u * 58, 160)], 3, 2, 0.) for u in (-1, -.5, 0, .5, 1)]; P = [(96 + 52 * np.cos(i * 2.4) * np.sqrt((i + .5) / 12), 116 + 70 * np.sin(i * 2.4) * np.sqrt((i + .5) / 12), g.uniform(24, 32), g.uniform(26, 34)) for i in range(12)]; t.feuillu(sorted(P, key=lambda q: -q[1]), 21, 5, .75, hauts=False)
-    for _ in range(30): q, r = g.uniform(0, 6.283), np.sqrt(g.random()); x, y = 96 + 70 * r * np.cos(q), 124 + 84 * r * np.sin(q); [t.fleur(x + g.uniform(-7, 7), y + g.uniform(-5, 5), g.uniform(3.6, 5.2), 1., .9, 5) for _ in range(4)]
+    """un laurier-rose : des rameaux dressés, des feuilles longues et étroites, les fleurs par bouquets au bout"""
+    t = Toile(192, 224, g_); g = t.g; [t.tige([(96 + u * 12, 2), (96 + u * 34, 70), (96 + u * 56, 150)], 2.4, 1.6, 0.) for u in (-1, -.5, 0, .5, 1)]
+    P = [(96 + 54 * np.cos(i * 2.4) * np.sqrt((i + .5) / 15), 118 + 72 * np.sin(i * 2.4) * np.sqrt((i + .5) / 15), g.uniform(20, 28), g.uniform(24, 32)) for i in range(15)] + [(96 + u * 34, 36 + 6 * abs(u), 17, 20) for u in (-1, 0, 1)]
+    for x, y, a, b in sorted(P, key=lambda q: -q[1] + g.uniform(-12, 12)):
+        t.feuillu([(x, y, a, b)], 19, 4.6, .8, hauts=False, sombre=.02)
+        for _ in range(2 if y > 48 else 0): q = g.uniform(.5, 2.64); u, v = x + a * .8 * np.cos(q), y + b * .86 * np.sin(q); [t.fleur(u + g.normal() * 5.5, v + g.normal() * 4.2, g.uniform(3.2, 4.6), 1., .92, 5) for _ in range(g.integers(5, 9))]
     return t
 
 
 def geranium(g_):
-    t = Toile(160, 160, g_); g = t.g; P = [(80 + 42 * np.cos(i * 2.4) * np.sqrt((i + .5) / 9), 58 + 30 * np.sin(i * 2.4) * np.sqrt((i + .5) / 9), g.uniform(20, 28), g.uniform(17, 23)) for i in range(9)]; t.feuillu(sorted(P, key=lambda q: -q[1]), 13, 12, .85, hauts=False)
-    for _ in range(13): x = 80 + g.uniform(-56, 56); y = 70 + g.uniform(4, 66) * (1 - abs(x - 80) / 90); t.tige([(80 + (x - 80) * .6, 50), (x, y - 8), (x, y)], 1.1, 1., 0.); [t.fleur(x + g.uniform(-7, 7), y + g.uniform(-5, 6), g.uniform(4., 5.6), 1., .95, 5) for _ in range(9)]
+    """un géranium : des feuilles rondes, et ses fleurs en boules au bout de tiges fines, à toutes les hauteurs"""
+    t = Toile(160, 160, g_); g = t.g; P = [(80 + 44 * np.cos(i * 2.4) * np.sqrt((i + .5) / 11), 60 + 34 * np.sin(i * 2.4) * np.sqrt((i + .5) / 11), g.uniform(17, 24), g.uniform(15, 20)) for i in range(11)]; t.feuillu(sorted(P, key=lambda q: -q[1]), 12, 11, .9, hauts=False, sombre=-.02)
+    for u in np.linspace(-1, 1, 11) + g.uniform(-.08, .08, 11): x = 80 + u * 54; y = 84 + g.uniform(-26, 34) * (1 - .55 * u * u) - 16 * u * u; t.tige([(80 + (x - 80) * .7, 50), (x, y - 8), (x, y)], 1., .9, 0.); [t.fleur(x + 6.5 * np.sqrt(r) * np.cos(q), y + 5.4 * np.sqrt(r) * np.sin(q), g.uniform(3., 4.2), 1., .95, 5) for r, q in zip(np.linspace(.1, 1, 9), np.arange(9) * 2.4)]
     return t
 
 
@@ -139,9 +148,17 @@ def genet(g_):
     return t
 
 
+def epi(t, x, u, m, evase, taille=1.):
+    """une tige qui se penche, et son épi, mince et barbu, qui retombe au bout"""
+    g = t.g; a = np.pi / 2 - u * evase; b = a - u * .20; P = t.tige([(x, 2), (x + np.cos(a) * m * .5, 2 + np.sin(a) * m * .54), (x + np.cos(b) * m, 2 + np.sin(b) * m)], 1., .7, .5 if g.random() < .6 else 0.); p, d = P[-1], np.arctan2(*(P[-1] - P[-3])[::-1]); c = 1 if u > 0 else -1; n = int(g.integers(7, 10))
+    for k in range(n): b = d - c * k * .045; p = p + 3.5 * taille * np.array([np.cos(b), np.sin(b)]); e = taille * (1 - .5 * abs(k / n - .35)); [t.feuille(*p, b + v * .40, 8.5 * e, 3. * e, 1. if v * c > 0 or k % 3 else .5) for v in (-1, 1)]
+    t.feuille(*p, d - c * n * .045, 9 * taille, 2.4 * taille, 1.)
+
+
 def epis(g_):
-    t = Toile(224, 176, g_); g = t.g; t.brins(110, 66, 158, 2, 50, 108, 3.4, (0., .5, .5, 1.), .5, .5)
-    for i in range(46): u = g.uniform(-1, 1); m = g.uniform(92, 158) * (1 - .25 * u * u); a = np.pi / 2 - u * .40; x = 112 + u * 40; Q = t.tige([(x, 2), (x + np.cos(a) * m * .5, 2 + np.sin(a) * m * .53), (x + np.cos(a - u * .2) * m * .98, 2 + np.sin(a - u * .2) * m * .94)], 1.2, .8, .5); [t.feuille(*q, a + c * .4, 11, 3.4, 1.) for q in Q[-5:] for c in (-1, 0, 1)]
+    """l'herbe dorée : une touffe de brins fins, et des épis minces au-dessus"""
+    t = Toile(224, 176, g_); g = t.g; t.brins(150, 82, 142, 2, 34, 104, 2.6, (0., 0., .5, .5, 1.), .62, .6)
+    for u in sorted(g.uniform(-1, 1, 34), key=lambda u: -abs(u) + g.uniform(-.6, .6)): epi(t, 112 + u * 24, u, g.uniform(84, 132) * (1 - .32 * u * u), .46)
     return t
 
 
@@ -164,9 +181,9 @@ def touffes():
     puis les fleurs des champs : coquelicots (2), marguerites jaunes (2), lavande de mer, marguerites blanches, coquelicots et marguerites mêlés, herbe fraîche en fleur"""
     import cv2
     from scipy import ndimage
-    def brins(g_, n, l0, l1, epi):
+    def brins(g_, n, l0, l1, n_epis):
         t = Toile(256, 160, g_); g = t.g; t.brins(n, 60, 196, 1, l0, l1, 4.2, (0., .5, .5, 1.), .75, .6)
-        for i in range(epi): u = g.uniform(-1, 1); m = g.uniform(l1 * .8, l1 * 1.12) * (1 - .2 * u * u); a = np.pi / 2 - u * .6; x = 128 + u * 52; Q = t.tige([(x, 1), (x + np.cos(a) * m * .5, 1 + np.sin(a) * m * .52), (x + np.cos(a) * m, 1 + np.sin(a) * m * .93)], 1.1, .8, .5); [t.feuille(*q, a + c * .4, 10, 3.6, 1.) for q in Q[-4:] for c in (-1, 0, 1)]
+        for u in g.uniform(-1, 1, n_epis): epi(t, 128 + u * 44, u, g.uniform(l1 * .72, l1 * 1.02) * (1 - .24 * u * u), .60)
         return t
     def coussin(g_, fleurs=0, r=3.4, l=9, w=3.4):
         t = Toile(256, 160, g_); g = t.g; P = [(128 + 78 * np.cos(i * 2.4) * np.sqrt((i + .5) / 11), 58 + 32 * np.sin(i * 2.4) * np.sqrt((i + .5) / 11), g.uniform(28, 40), g.uniform(24, 34)) for i in range(11)]; t.feuillu(sorted(P, key=lambda q: -q[1]), l, w, .9, hauts=not fleurs); [t.fleur(128 + 96 * v * np.cos(q), 66 + 52 * v * np.sin(q), g.uniform(r * .8, r * 1.3), 1., .9, 5) for q, v in zip(g.uniform(-.3, 3.44, fleurs), np.sqrt(g.random(fleurs)))]; t.pied(.12); return t
@@ -239,7 +256,7 @@ class Jardin:
         elif sorte in ("thym", "genet", "epis", "laurier"): n = "thym" + str(g.integers(1, 3)) if sorte == "thym" else sorte; d = DESSINS[n]; s.carte(n, x, y - .06 * k, z, d[4] * k, d[5] * k, T, 6 if sorte != "epis" else 0)
         elif sorte == "vigne": s.carte(f"vigne{g.integers(1, 3)}", x, y - .06, z, 1.35 * k, .59 * k, T, 5)
         elif sorte == "cypres": n = f"cypres{g.integers(1, 3)}"; d = DESSINS[n]; s.carte(n, x, y - .12, z, d[4] * k, d[5] * k * g.uniform(.9, 1.1), T, 40)
-        elif sorte == "caprier": s.carte("caprier", x, y - .45 * k, z, 1.2 * k, .9 * k, T, 5)
+        elif sorte == "caprier": s.carte("caprier", x, y - .06 * k, z, 1.2 * k, .68 * k, T, 5)
         elif sorte == "citronnier": s.carte("citronnier", x, y + .62 * k, z, 2.1 * k, 2.1 * k, T, 24); s.tronc(x, z, [(x, y - .3, z), (x + .04, y + .6 * k, z), (x - .02, y + 1.3 * k, z)], [.07 * k, .055 * k, .03 * k], (.42, .34, .27))
         elif sorte in ("olivier", "figuier", "tamaris"):
             d = DESSINS[sorte + ("1" if sorte == "olivier" else "")]; haut = {"olivier": .95, "figuier": .45, "tamaris": 1.35}[sorte] * k; nom = lambda: sorte + str(g.integers(1, 3)) if sorte == "olivier" else sorte; E = {"olivier": (.55, .50, .43), "figuier": (.58, .55, .50), "tamaris": (.62, .56, .50)}[sorte]
@@ -314,14 +331,50 @@ class Jardin:
         for r, t in regarder(K, range(1, 14), n):   # un morceau qui s'arrête en plein sur la face d'un mur
             v = (t > r - avance(b)) & D; q, aire = morceaux(v); c = np.pad((D & ~v & (t > r - avance(b) - .15)).reshape(q.shape), ((0, 0), (1, 1), (1, 1))); bord = (q > 0) & (t < r + .15).reshape(q.shape) & (c[:, :-2, 1:-1] | c[:, 2:, 1:-1] | c[:, 1:-1, :-2] | c[:, 1:-1, 2:]); touche = np.zeros(len(aire), bool); touche[np.unique(q[bord])] = True; touche[0] = False
             perce |= touche[q].any((1, 2)); vu = np.maximum(vu, v.sum(1) / D.sum(1))
-        parties = set(K[perce & (vu < .35)]); s.oter(parties); return len(change), len(parties)
+        parties = set(K[perce & (vu < .35)]); s.oter(parties); ecartees, otees = s.derriere(regarder, dessin, avance, n); s.suivre_la_pente(regarder, dessin, avance, n); return len(change), len(parties) + otees, ecartees
+    def derriere(s, regarder, dessin, avance, n):
+        """une plante derrière un mur (son pied nous est caché) dont un côté passe au travers : elle s'éloigne de la route, en suivant le sol, jusqu'à ne plus dépasser ; faute de place, elle s'en va -> (écartées, ôtées)"""
+        K = np.array([i for i, q in enumerate(s.B) if q in ("vigne", "bougainvillier", "laurier", "genet", "thym", "epis", "caprier", "barbarie", None)]); axe = np.abs(np.tile((np.arange(n) + .5) / n - .5, n)) < .13
+        def perce(K):
+            b, D, mal = np.array([s.K[i][7] for i in K]), np.stack([dessin(s.K[i][0]) for i in K]), np.zeros(len(K), bool)
+            for r, t in regarder(K, range(1, 9), n):
+                v = (t > r - avance(b)) & D; c = np.pad((D & ~v & (t > r - avance(b) - .15)).reshape(-1, n, n), ((0, 0), (1, 1), (1, 1))); bord = v.reshape(c.shape[0], n, n) & (t < r + .15).reshape(-1, n, n) & (c[:, :-2, 1:-1] | c[:, 2:, 1:-1] | c[:, 1:-1, :-2] | c[:, 1:-1, 2:])
+                mal |= bord.any((1, 2)) & ((v & axe).sum(1) < .25 * (D & axe).sum(1)) & (v.sum(1) > .03 * D.sum(1))
+            return mal
+        K = K[perce(K)]; n0 = len(K); X, Z = (np.array([s.K[i][j] for i in K], float) for j in (1, 3)); gx, gz = s.R.place_axe(X, Z)[4:6]; base = {i: (s.K[i], s.O.get(i)) for i in K}; ici = {i: float(s.v.sol([x, z])[0]) for i, x, z in zip(K, X, Z)}; libre = {i: s.murs.libre(s.K[i][1:4], (g, 0, h), [.2, .5]) for i, g, h in zip(K, gx, gz)}; vers = {i: np.array([g, 0, h]) for i, g, h in zip(K, gx, gz)}
+        for loin in (.2, .4, .6, .8, 1., 1.3):
+            for i in K: (nom, x, y, z, *q), o = base[i]; u = min(loin, max(0., libre[i] - .2)); d = vers[i] * u; d[1] = float(s.v.sol([x + d[0], z + d[2]])[0]) - ici[i]; s.K[i] = (nom, x + d[0], y + d[1], z + d[2], *q); s.O.update({i: o + d} if o is not None else {})
+            K = K[perce(K)]
+            if not len(K): break
+        s.oter(set(K)); return n0 - len(K), len(K)
+    def pente(s, x, z):
+        """de combien le sol monte vers l'est et vers le sud ; une plante basse n'en suit qu'un tiers quand c'est raide (règle de Kiki : ni coupée droit par le sol, ni couchée en traînée) -> (de combien elle penche, à quel point c'est un talus : 0 à 1)"""
+        x, z = np.asarray(x, float), np.asarray(z, float); h = lambda a, b: s.v.sol(np.c_[x + a, z + b]); g = np.c_[h(.4, 0) - h(-.4, 0), h(0, .4) - h(0, -.4)] / .8; g *= np.minimum(1, .9 / np.maximum(np.hypot(*g.T), 1e-6))[:, None]; k = np.clip((np.hypot(*g.T) - .12) / .3, 0, 1); return g * (1 - .7 * k[:, None]), k
+    def suivre_la_pente(s, regarder, dessin, avance, n):
+        """les plantes basses posées sur le sol : elles penchent, et passent devant lui ; jamais devant un mur"""
+        s.pose = np.zeros((len(s.K), 2)); K = np.flatnonzero(np.isin(s.B, AU_SOL)); X = np.array([s.K[i][1:4] for i in K], float); m = np.abs(s.v.sol(X[:, [0, 2]]) - X[:, 1]) < .3; K, X = K[m], X[m]; g, k = s.pente(X[:, 0], X[:, 2]); s.pose[K] = g   # une plante en pot, elle, reste droite
+        for i, e in zip(K, k):
+            nom, x, y, z, l, a, ton, b, miroir = s.K[i]; rond = s.B[i] in ("thym", "caprier", "vigne"); s.K[i] = nom, x, y - .09 * e * a, z, l * (1 - .12 * e * rond), a * (1 + .2 * e * rond), ton, max(b, l * (.10 + .45 * e)), miroir
+        b = np.array([s.K[i][7] for i in K]); doute = np.zeros(len(K), bool)
+        for r, t in regarder(K, (1, 2, 3, 4, 5, 7, 9, 13), 9): doute |= ((t > r - avance(b)) & (t < r - .01)).any(1)
+        K, b = K[doute], b[doute]; D = np.stack([dessin(s.K[i][0]) for i in K]); garde = b.copy()
+        for r, t in regarder(K, range(1, 14), n):
+            for e in (.6, .4, .25, .15, .08, .03): f = (((t > r - avance(garde)) & (t < r - .01) & D).sum(1) > .02 * D.sum(1)) & (garde > e); garde = np.where(f, e, garde)
+        for i, e in zip(K, garde): q = list(s.K[i]); q[7] = float(e); s.K[i] = tuple(q)
+        s.sur_pente = int((k > .5).sum())
     def eclairer(s, scene):
         """la lumière de chaque carte : au soleil, ou à l'ombre d'un mur (bleutée)"""
         P = np.array([k[1:4] for k in s.K]); l, a = np.array([k[4:6] for k in s.K]).T; v = np.zeros(len(P)); B = np.cross(SOL, [0, 1., 0]); B /= np.linalg.norm(B)
         for u, w in ((0, .62), (.28, .5), (-.28, .5), (0, .85), (0, .3)): Q = P + np.c_[0 * a, a * w, 0 * a] + SOL * (.62 * np.maximum(l, a * .6))[:, None] + B * (u * l)[:, None]; v += scene.libre(Q.astype("f4"), np.broadcast_to(SOL.astype("f4"), Q.shape)) / 5
         ombre, plein = np.array(((.56, .63, .80), (1., 1., 1.)) if not SOIR else ((.60, .55, .70), (1.06, .88, .72)))
         if SOIR: plein = np.where(np.array([DESSINS[k[0]][6] == DOREE for k in s.K])[:, None], (1., .93, .88), plein)   # une herbe déjà dorée virait à l'orange vif
-        s.ton = np.array([k[6] for k in s.K]) * (ombre * (1 - v[:, None]) + plein * v[:, None])
+        au_sol = np.array([.68, .61, .69] if SOIR else [.70, .74, .80]); s.ton = np.array([k[6] for k in s.K]) * (np.where(np.isin(s.B, AU_SOL)[:, None], au_sol, ombre) * (1 - v[:, None]) + plein * v[:, None])   # au ras du sol, l'ombre est claire comme lui : sinon, une plante basse y ressemble à une pierre bleue
+        T = np.array(s.touffe, float).reshape(-1, 6); v = np.mean([scene.libre((T[:, :3] + np.outer(T[:, 4] * h, [0, 1, 0]) + SOL * (.35 * T[:, 3:4])).astype("f4"), np.broadcast_to(SOL.astype("f4"), (len(T), 3))) for h in (.35, .75)], 0)[:, None]   # les petites touffes aussi
+        plein = np.where(T[:, 5:] < 3, (1., .93, .88), (1.06, .88, .72)) if SOIR else 1.; s.ton_touffes = au_sol * (1 - v) + plein * v
+        g, k = s.pente(T[:, 0], T[:, 2]); l, u = T[:, 3], s.v.R.voie.place(T[:, 0], T[:, 2])[1]; b = np.minimum(l * (.10 + .5 * k), .5); P = T[:, :3] + np.outer(T[:, 4] * .5, [0, 1, 0])
+        for d in (2, 5, 9, 15, 28, 45):   # une touffe passe devant le sol, jamais devant un mur
+            w = np.maximum(u - d, 0); c = s.v.axe(w)[0]; D = np.c_[c[:, 0], s.v.y(w) + 2.9, c[:, 1]] - P; D /= np.linalg.norm(D, axis=1, keepdims=True); r = scene.socle.S.run(P.astype("f4"), D.astype("f4"), output=1); b = np.where(r["primID"] >= scene.sol, np.clip(r["tfar"] - .06, 0, b), b)
+        s.pose_touffes = np.c_[g, b]; T[:, 1] -= .15 * np.hypot(*g.T) / (1 - .7 * k) * k * l; s.touffe = [tuple(t) for t in T]
     def emballer(s, paquet, morceau):
         """les cartes de ce morceau : le jeu les range à chaque image, de la plus proche à la plus lointaine ; une petite plante ne se dessine que de près"""
         from emballage import octets
@@ -333,12 +386,12 @@ class Jardin:
             X, Y, L_, H_, _, _, genre, _ = DESSINS[nom]
             if nom not in coins:
                 q = coins[nom] = contour(planche_, X, Y, L_, H_, 4 if max(l, a) < 1.2 else 8); u, v = q[1:-1] - q[0], q[2:] - q[0]; e = np.abs(u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]); t = alea.choice(len(e), 16, p=e / e.sum()); w = alea.dirichlet([1, 1, 1], 16); semis[nom] = q[0] + u[t] * w[:, :1] + v[t] * w[:, 1:2]
-            q = coins[nom]; m = len(q); off, sem = (np.c_[(o[:, 0] - .5) * l * (-1 if miroir else 1), o[:, 1] * a] for o in (q, semis[nom])); points.append(sem); P.append(np.tile((x, y, z), (m, 1))); F.append(off); U.append(np.c_[(X + q[:, 0] * L_) / L, 1 - (Y + (1 - q[:, 1]) * H_) / H]); G.append(np.tile(s.ton[i], (m, 1))); B.append(np.full((m, 1), biais)); Q.append(np.tile((0, 0, genre), (m, 1))); I += [v for j in range(1, m - 1) for v in (k, k + j, k + j + 1)]; k += m; deb.append(len(I)); ray.append(np.hypot(*off.T).max()); garde.append((x, y, z, loin, biais))
+            q = coins[nom]; m = len(q); off, sem = (np.c_[(o[:, 0] - .5) * l * (-1 if miroir else 1), o[:, 1] * a] for o in (q, semis[nom])); points.append(sem); P.append(np.tile((x, y, z), (m, 1))); F.append(off); U.append(np.c_[(X + q[:, 0] * L_) / L, 1 - (Y + (1 - q[:, 1]) * H_) / H]); G.append(np.tile(s.ton[i], (m, 1))); B.append(np.full((m, 1), biais)); Q.append(np.tile((*s.pose[i], genre), (m, 1))); I += [v for j in range(1, m - 1) for v in (k, k + j, k + j + 1)]; k += m; deb.append(len(I)); ray.append(np.hypot(*off.T).max()); garde.append((x, y, z, loin, biais))
         A = {n: np.concatenate(v).astype("f4") for n, v in zip(("position", "offset", "uv", "pigment", "bias", "pose"), (P, F, U, G, B, Q))}; E = np.array(garde); c = E[:, :3]
         paquet.bouquets[len(paquet.mailles)] = c, np.array(points), E[:, 3], E[:, 4], np.array(ray); paquet.boites[len(paquet.mailles)] = None; paquet.compte["feuilles"] = len(I) // 3
         paquet.mailles.append({"matiere": "feuilles", "ordre": -2, "a": paquet.attributs(A), "i": paquet.tableau(np.array(I, "u2" if k < 65536 else "u4")), "cartes": {"x": f(c[:, 0]), "y": f(c[:, 1]), "z": f(c[:, 2]), "r": f(ray), "deb": paquet.tableau(np.array(deb, "u4"))}})
-        T = np.array(s.touffe).reshape(-1, 6); T = T[paquet.pres(T[:, [0, 2]]) < 66]; n = len(T); r4 = lambda v: np.repeat(v, 4, 0)
-        if n: paquet.maille("touffes", 0, {"position": r4(T[:, :3]), "aC": np.c_[np.tile([[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]], (n, 1)), r4(T[:, 5:])], "aS": r4(T[:, 3:5])}, np.arange(n)[:, None, None] * 4 + np.array([[0, 1, 2], [0, 2, 3]]), portee=58)
+        T = np.array(s.touffe).reshape(-1, 6); m = paquet.pres(T[:, [0, 2]]) < 66; T, ton, pose = T[m], s.ton_touffes[m], s.pose_touffes[m]; n = len(T); r4 = lambda v: np.repeat(v, 4, 0)
+        if n: paquet.maille("touffes", 0, {"position": r4(T[:, :3]), "aC": np.c_[np.tile([[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]], (n, 1)), r4(T[:, 5:])], "aS": r4(T[:, 3:5]), "aP": r4(pose), "aL": r4(np.uint8(np.clip(np.c_[ton, np.ones(n)] * 200, 0, 255)))}, np.arange(n)[:, None, None] * 4 + np.array([[0, 1, 2], [0, 2, 3]]), portee=58)
 
 
 def contour(P, x, y, l, h, cotes=8):

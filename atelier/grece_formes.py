@@ -226,16 +226,17 @@ def hauteurs(scene, P):
 
 def cuire(L, scene, distance, rayons=40):
     """la lumière de toutes les cartes -> l'image (1 = un mur blanc en plein soleil), et ce qu'elle occupe"""
-    K, plein, force = serrer(L, distance); P, N, E, ou = [], [], [], []; I = np.zeros((TAILLE, TAILLE, 3), "f4"); vu = np.ones((TAILLE, TAILLE), bool)
+    K, plein, force = serrer(L, distance); P, N, E, ou, carre = [], [], [], [], []; I = np.zeros((TAILLE, TAILLE, 3), "f4"); vu = np.ones((TAILLE, TAILLE), bool)
     for c in K:
         i, j = np.meshgrid(np.arange(c.nx), np.arange(c.ny)); a, b = i.ravel() / (c.nx - 1) * c.l, j.ravel() / (c.ny - 1) * c.h; k = c.dedans(a, b); x, y = c.x + i.ravel(), c.y + j.ravel()
         if k is not None:
             if not k.any(): k[:] = True
             vu[y[~k], x[~k]] = False; a, b, x, y = a[k], b[k], x[k], y[k]
-        p, n, e = c.points(a, b); P.append(p + n * e); N.append(n); ou.append(np.c_[y, x])
-    P, N, ou = np.concatenate(P), np.concatenate(N), np.concatenate(ou); A, B = scene.clarte(P, N, rayons, 8, .02, separe=True); J = np.zeros_like(I); i, j = ou.T; I[i, j], J[i, j] = A, B
-    H = hauteurs(scene, P); q = H < 0; vu[i[q], j[q]] = False
-    for c in K:   # hors de la face (l'arrondi d'une voûte, le trou d'une porte, le pied sous la terre) : la lumière du plus proche ; et le ciel, lissé d'un point de l'image à l'autre
+        p, n, e = c.points(a, b); P.append(p + n * e); N.append(n); ou.append(np.c_[y, x]); u, v = .5 * c.l / (c.nx - 1), .5 * c.h / (c.ny - 1)   # u, v : la moitié du morceau de mur que ce point représente ; il s'arrête au bord de la face
+        g, d, m, h = (c.points(*q)[0] for q in ((np.maximum(a - u, 0), b), (np.minimum(a + u, c.l), b), (a, np.maximum(b - v, 0)), (a, np.minimum(b + v, c.h)))); carre.append(np.stack([g + m - 2 * p, d - g, h - m], 1).astype("f4"))
+    P, N, ou = np.concatenate(P), np.concatenate(N), np.concatenate(ou); A, B = scene.clarte(P, N, rayons, 12, .02, separe=True, carre=np.concatenate(carre)); J = np.zeros_like(I); i, j = ou.T; I[i, j], J[i, j] = A, B
+    H = hauteurs(scene, P); q = (H < 0) | scene.couvert(P, N); vu[i[q], j[q]] = False
+    for c in K:   # hors de la face (l'arrondi d'une voûte, le trou d'une porte, le pied sous la terre, le mur derrière un volet) : la lumière du plus proche ; et le ciel, lissé d'un point de l'image à l'autre
         z = np.s_[c.y:c.y + c.ny, c.x:c.x + c.nx]; m = vu[z]
         if not m.all():
             if m.any(): q = ndimage.distance_transform_edt(~m, return_distances=False, return_indices=True); I[z], J[z] = I[z][q[0], q[1]], J[z][q[0], q[1]]

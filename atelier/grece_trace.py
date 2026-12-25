@@ -42,7 +42,7 @@ COLLINES = [(2000, 74, 36, 150), (-440, 20, 15, 62), (-396, 170, 15, 66), (-440,
 # les places : des polygones pavés, à la hauteur de la route en face
 PLACES = {"quai": [(-379.6, 264), (-380.2, 226), (-383, 188.2), (-404, 153.4), (-438.6, 137), (-468.6, 131), (-476.4, 150), (-491, 171), (-494.4, 181.4), (-503.4, 184.4), (-510.4, 176.6), (-507.6, 166), (-498.6, 162.4), (-484, 142.2), (-480.4, 130.8), (-486, 122), (-480, 113), (-434, 119), (-392, 137), (-366, 180), (-363, 226), (-363, 262)],
           "moulins": [(-296, -14), (-277, -27), (-268, 4), (-262, 30), (-278.5, 27.5), (-306, 8)], "vue": [(-201, 97), (-168, 100), (-140, 92), (-146, 122), (-168, 130), (-192, 122)], "eglise": [(-21, 14), (15.6, 14), (15.8, 8.4), (25.6, 8.4), (25.8, 14), (46, 14), (44, 38), (30, 46), (0, 44), (-14, 34)],
-          "cap": [(1196, 52), (1226, 56), (1262, 64), (1256, 88), (1230, 92), (1204, 78)], "parvis": [(1996, 10), (1940, 14), (1888, 28), (1884, 50), (1936, 54), (1992, 34)]}
+          "cap": [(1196, 52), (1187.2, 44.2), (1226, 56), (1262, 64), (1256, 88), (1230, 92), (1204, 78)], "parvis": [(1996, 10), (1940, 14), (1888, 28), (1884, 50), (1936, 54), (1992, 34)]}
 
 
 def bruit(x, z, taille, graine, n=64):
@@ -206,7 +206,7 @@ class Lieu:
         for nom, l in s.branches.items():   # règle (Kiki, 24/12 : « jamais de bosse en face d'un croisement ») : seul le coin entre deux routes s'arrondit ; le bord d'en face continue tout droit
             d, i = s.place(l, x, z)[:2]; c = np.interp(i, np.arange(len(l.cote)), l.cote); coin = lisse(.9, 3.2, c) * lisse(-.6, .6, v) + lisse(-.9, -3.2, c) * lisse(.6, -.6, v)
             f = fondre(f, d - l.demi, 6. if l.sorte == "route" else 3., coin)
-        for nom, P in PLACES.items(): f = fondre(f, polygone(P, x, z), 3.)
+        for nom, P in PLACES.items(): f = fondre(f, polygone(P, x, z), 3. if nom in ("quai", "parvis") else 1.)   # les autres ont un muret tout autour : ses pavés ne dépassent pas derrière lui
         return f
 
     def lire(s, G, x, z): return ndimage.map_coordinates(G, [np.asarray(z) - relief.GZ, np.asarray(x) - relief.GX], order=1, mode="nearest")

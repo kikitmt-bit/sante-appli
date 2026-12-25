@@ -267,12 +267,19 @@ def batir(R):
 
 def place(v, nom, k, ouverts=(), **o):
     """le parapet d'une place, juste dehors de son bord ; il s'ouvre là où passe un chemin"""
-    from grece_route import muret
+    from grece_route import muret, pilier
     from grece_trace import tirer
     P = np.array(PLACES[nom], float); c = P.mean(0); L = np.array([P[i] if np.ndim(i) == 0 else i for i in k], float); L = L + un(L - c) * .35; Q = tirer(L, .4); d = un(c - Q); y = v.sol(Q + d * 1.1); e, u = v.R.voie.place(*Q.T, 60.)[:2]; libre = e > demi(u) + .34
     for l in v.R.branches.values(): libre &= l.place(*Q.T, 60.)[0] > l.demi + .3
     for a, b, r in ouverts: libre &= np.hypot(Q[:, 0] - a, Q[:, 1] - b) > r
-    i = np.flatnonzero(np.diff(np.r_[False, libre, False])); [muret(v, np.c_[Q[a:b, 0], y[a:b], Q[a:b, 1]], **o) for a, b in zip(i[::2], i[1::2]) if b - a > 5]
+    i = np.flatnonzero(np.diff(np.r_[False, libre, False])); fins = [p for P, _, _ in v.bords for p in (P[0], P[-1])]; loin = lambda p, q: np.hypot(p[..., 0] - q[..., 0], p[..., 2] - q[..., 2])
+    for a, b in zip(i[::2], i[1::2]):
+        L = np.c_[Q[a:b, 0], y[a:b], Q[a:b, 1]]
+        if len(L) < 6: continue
+        for debut in (True, False):   # là où il retrouve le muret de la route : il va jusqu'à lui, et un petit pilier blanc tient l'angle
+            p = min(fins, key=lambda p: loin(p, L[0 if debut else -1]))
+            if loin(p, L[0 if debut else -1]) < 1.6: L = L[loin(L, p) > .45]; L = np.r_[p[None], L] if debut else np.r_[L, p[None]]; pilier(v, float(v.R.voie.place(p[[0]], p[[2]])[1][0]), 1)
+        muret(v, L, **o)
 
 
 def massif(v, q):

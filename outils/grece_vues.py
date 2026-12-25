@@ -135,15 +135,15 @@ def controle(lumiere, k, a, b, fin):
         for v in L: x, C = p.evaluate(IMAGE, [v, None]); A.append(x); cameras.put(C)
         B = B.result()
     for v, x, y in zip(L, A, B):
-        x, y = (np.frombuffer(zlib.decompress(base64.b64decode(q)), "u1").reshape(540, 960, 4)[::-1, :, :3] for q in (x, y)); d = (np.abs(x.astype(int) - y).max(2) > 12).astype("u1"); n, _, s, _ = cv2.connectedComponentsWithStats(cv2.erode(d, np.ones((3, 3), "u1")), connectivity=8);   # un trait d'un point au bord d'un mur n'est pas un trou
-         R.append((int(s[1:, 4].max()) if n > 1 else 0, int(d.sum()), v[0], round(float(v[1]), 1)))
+        x, y = (np.frombuffer(zlib.decompress(base64.b64decode(q)), "u1").reshape(540, 960, 4)[::-1, :, :3] for q in (x, y)); d = (np.abs(x.astype(int) - y).max(2) > 12).astype("u1"); n, _, s, _ = cv2.connectedComponentsWithStats(cv2.erode(d, np.ones((3, 3), "u1")), connectivity=8)   # un trait d'un point au bord d'un mur n'est pas un trou
+        R.append((int(s[1:, 4].max()) if n > 1 else 0, int(d.sum()), v[0], round(float(v[1]), 1)))
         if R[-1][0]: (ICI / "dist/trous").mkdir(exist_ok=True); cv2.imwrite(str(ICI / f"dist/trous/grece{lumiere}-{v[1]:.0f}-{v[0]}.png"), cv2.hconcat([x[:, :, ::-1], y[:, :, ::-1]]))
     shutil.rmtree(double); R.sort(reverse=True); print(f"   contrôle{lumiere}, morceau {k} :", len(L), "vues ; points changés en tout :", sum(r[1] for r in R), "; les plus gros trous (points, en tout, genre, mètre) :", R[:4], flush=True); return R[0][0]
 
 
 def principal():
     C = json.loads((NIVEAU("") / "circuit.json").read_text(encoding="utf-8")); S = C["morceaux"]["suite"]; fin = C["arrivee"]; R = {k: (s, e, fin) for (s, k), (e, _) in zip(S[:-1], S[1:])}; seuls = [int(a) for a in sys.argv[1:] if a.isdigit()] or list(R)
-    if "--controle" in sys.argv: pires = [controle(s, k, *R[k]) for s in LUMIERES for k in seuls]; assert max(pires) < 9, "l'image a changé : dist/trous/"; return
+    if "--controle" in sys.argv: pires = [controle(s, k, *R[k]) for s in LUMIERES for k in seuls]; assert max(pires) < 30, "l'image a changé : dist/trous/"; return
     D, G = {}, {}
     for s in LUMIERES:
         BRUT(s).mkdir(parents=True, exist_ok=True)

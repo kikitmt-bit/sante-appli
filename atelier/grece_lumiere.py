@@ -34,12 +34,19 @@ class Scene:
         """vrai où rien n'arrête le rayon"""
         o, d = np.ascontiguousarray(P, "f4"), np.ascontiguousarray(D, "f4"); return s.S.run(o, d, query="OCCLUDED") != 0 if loin is None else s.S.run(o, d, query="DISTANCE") > loin
 
-    def soleil(s, P, N, n=6, large=.016, flou=0.):
-        """la part du soleil qui arrive, de 0 à 1 (sans l'inclinaison) ; large : la moitié de sa taille, en radians : le bord des ombres ; flou : le côté du carré que chaque point représente, en mètres"""
+    def couvert(s, P, N, epais=.12):
+        """ce point est caché : quelque chose est posé dessus (un encadrement, un volet, un pot) ; une feuille ne compte pas"""
+        return getattr(s, "socle", s).S.run(np.ascontiguousarray(P, "f4"), np.ascontiguousarray(N, "f4"), query="DISTANCE") < epais
+
+    def soleil(s, P, N, n=6, large=.016, flou=0., carre=None):
+        """la part du soleil qui arrive, de 0 à 1 (sans l'inclinaison) ; large : la moitié de sa taille, en radians : le bord des ombres ; flou : le côté du carré que chaque point représente, en mètres,
+        ou carre : ce carré lui-même (n, 3, 3), un coin et deux côtés, dont ne compte que ce qui se voit. Un seul rayon par point ferait des marches d'escalier au bord d'une ombre en biais"""
         if SOIR: n, large = 3 * n, 2.5 * large   # le soir, les ombres sont longues : leur bord s'étale, jamais une marche d'escalier sur un mur
-        T, B = repere(SOL[None]); v = np.zeros(len(P)); k = np.flatnonzero(N @ SOL > 0); U, W = repere(N[k]) if flou else (0, 0)
-        for i in range(n): r, a = np.sqrt((i + .5) / n) * large, i * 2.399963; v[k] += s.libre(P[k] + (U * (((i * .7549) % 1 - .5) * flou) + W * (((i * .5698 + .5) % 1 - .5) * flou) if flou else 0), np.broadcast_to((SOL + r * np.cos(a) * T[0] + r * np.sin(a) * B[0]).astype("f4"), (len(k), 3)))
-        return v / n
+        T, B = repere(SOL[None]); v, poids = np.zeros(len(P)), np.zeros(len(P)); k = np.flatnonzero(N @ SOL > 0); U, W = repere(N[k]) if flou else (0, 0)
+        for i in range(n):
+            r, a, x, y = np.sqrt((i + .5) / n) * large, i * 2.399963, (i * .7549) % 1, (i * .5698 + .5) % 1; Q = P[k] + (U * ((x - .5) * flou) + W * ((y - .5) * flou) if flou else carre[k, 0] + carre[k, 1] * x + carre[k, 2] * y if carre is not None else 0); m = np.ones(len(k)) if carre is None else 1. - s.couvert(Q, N[k])
+            v[k] += m * s.libre(Q, np.broadcast_to((SOL + r * np.cos(a) * T[0] + r * np.sin(a) * B[0]).astype("f4"), (len(k), 3))); poids[k] += m
+        return v / np.maximum(poids, 1)
 
     def ambiant(s, P, N, n=32, renvoi=True):
         """le ciel, et ce que tout le reste renvoie (le soleil une fois, le ciel à peu près)"""
@@ -55,8 +62,8 @@ class Scene:
             E += L
         return E / n
 
-    def clarte(s, P, N, n=32, soleil=6, large=.016, paquet=60000, separe=False, flou=0.):
+    def clarte(s, P, N, n=32, soleil=6, large=.016, paquet=60000, separe=False, flou=0., carre=None):
         """la clarté reçue en chaque point, et la part du soleil ; separe : ce que donne le ciel, puis ce que donne le soleil"""
-        def un(i): p, m = P[i:i + paquet], N[i:i + paquet]; v = s.soleil(p, m, soleil, large, flou); return s.ambiant(p, m, n), SOLEIL * (np.maximum(m @ SOL, 0) * v)[:, None], v
+        def un(i): p, m = P[i:i + paquet], N[i:i + paquet]; v = s.soleil(p, m, soleil, large, flou, None if carre is None else carre[i:i + paquet]); return s.ambiant(p, m, n), SOLEIL * (np.maximum(m @ SOL, 0) * v)[:, None], v
         with ThreadPoolExecutor(4) as E: L = list(E.map(un, range(0, len(P), paquet)))
         a, b, v = (np.concatenate(q) for q in zip(*L)) if L else (np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0)); return (a, b) if separe else (a + b, v)
