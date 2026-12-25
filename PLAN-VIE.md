@@ -100,3 +100,4 @@ Kiki (`d4_`) : tout gardé, les trois cloches comprises, sauf la vache blanche e
 
 ## Validé par Kiki (25/12, 14 h 20)
 Cinquième passe (`e5_`) : les sept choses gardées, rien à revoir ni à jeter. **Plus rien n'attend un choix d'image dans le monde vivant.** Reste, avant la mise en ligne : l'accord de Kiki, et la mesure sur l'écran du vélo par le compte du PC (`?vie=0` contre `?vie=1`, deux cyclistes ; puis l'averse).
+- Dernière série, le 25/12 après midi : 44 essais du jeu entier (petit col, voie verte, Japon, à deux, vestiaire, appareils), tous bons, à deux réserves près, les mêmes qu'avant ce chantier. `japon.py course` dépasse ses délais sur une machine sans carte graphique : le décor se déplie d'un bout par image, à 5 images par seconde il lui faut plus de deux minutes ; même chose sur la version en ligne, et bon avec un délai plus long. `page.py visibilite` coupé en quatre : un quart est à 0,804 pour une limite de 0,8 ; les quatre ensemble font 0,74.
