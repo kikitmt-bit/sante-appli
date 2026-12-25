@@ -17,10 +17,14 @@
   [
    "grece-soir",
    "Couchant"
+  ],
+  [
+   "grece-nuit",
+   "Nuit étoilée"
   ]
  ],
  "adversaires": true,
- "note": "Du petit port au monastère, par le village blanc et le bord de la falaise. Dans un seul sens. D'après une vraie île : carte © les contributeurs d'OpenStreetMap, hauteurs Terrain Tiles.",
+ "note": "Du petit port au monastère, dans un seul sens. Carte © les contributeurs d'OpenStreetMap, hauteurs Terrain Tiles.",
  "modules": [
   "monde/grece"
  ],
@@ -159,6 +163,7 @@
     -576
    ]
   ],
-  "soir": true
+  "soir": true,
+  "nuit": false
  }
 }

@@ -18,7 +18,7 @@ VOIR = """async ([s, sens, oeil]) => { const n = COUREUR.g; if (sens === '') __b
 
 
 SOIR = next(("-" + h for h in ("soir", "nuit") if "--" + h in sys.argv), ""); ICI, PAGE = R / ("niveau-grece" + SOIR), R / ("dist/grece" + SOIR)
-ACCUEIL, VIGNETTE = "352,103.4,-42:455,93,-37:40", (560, 0, 1698, 640)   # l'œil de l'accueil ; ce que la vignette en garde
+ACCUEIL, VIGNETTE = ("-271.3,75.7,-30.5:-368.3,82.5,-6.3:40", (268, 20, 1148, 515)) if SOIR == "-nuit" else ("352,103.4,-42:455,93,-37:40", (560, 0, 1698, 640))   # l'œil de l'accueil ; ce que la vignette en garde ; la nuit : la lune se montre entre le titre et les vignettes du menu
 PRENDRE = """async ([o, s, W, H]) => { window.requestAnimationFrame = () => 1; __b.pose(s, 3); COUREUR.g.visible = false; scene.traverse(q => { if (/tache|feux|fantome/.test(q.name)) q.visible = false; });
   IMAGE.demi.value.set(W / 2, H / 2); IMAGE.taille.value.set(W, H); renderer.setSize(W, H, false); camera.position.set(o[0], o[1], o[2]); camera.up.set(0, 1, 0); camera.lookAt(o[3], o[4], o[5]); camera.fov = o[6] || 40; camera.aspect = W / H; camera.updateProjectionMatrix(); BLOCS.vue = BLOCS.vueCartes = null; dessiner(); dessiner();
   const gl = renderer.getContext(), A = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, A);

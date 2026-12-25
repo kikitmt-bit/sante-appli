@@ -20,8 +20,8 @@ AMBIANCES.jour.glsl = `
   vec3 air(vec3 c, float d) { return c; }
   vec3 auLoin(vec3 c, float d) { return mix(c, AIR, voile(d)); }
   ${NUIT ? "uniform highp mat4 uPhare; float phare(vec3 w) { vec4 p = uPhare * vec4(w, 1.); vec2 q = p.xy / max(p.w, .01); float f = max(0., 1. - p.w / 62.); return (1. - smoothstep(.45, 1.05, length(q * vec2(1., .8)))) * step(.3, p.w) * f * f; }" : "float phare(vec3 w) { return 0.; }"}
-  vec3 fini(vec3 c, float d, vec3 w) { return mix(c, AIR, voile(d))${NUIT ? " + c * vec3(1.15, 1., .72) * phare(w)" : ""}; }   // l'atelier donne ses couleurs finies : ici, l'air seulement ; la nuit, mon phare
-  vec3 finiPoint(vec3 c, float d, float p) { return mix(c, AIR, voile(d))${NUIT ? " + c * vec3(1.15, 1., .72) * p" : ""}; }
+  vec3 fini(vec3 c, float d, vec3 w) { return mix(c, AIR, voile(d))${NUIT ? " + c * vec3(.80, .70, .50) * phare(w)" : ""}; }   // l'atelier donne ses couleurs finies : ici, l'air seulement ; la nuit, mon phare
+  vec3 finiPoint(vec3 c, float d, float p) { return mix(c, AIR, voile(d))${NUIT ? " + c * vec3(.80, .70, .50) * p" : ""}; }
   float voileA(float d) { return voile(d); }
   vec3 perso(vec3 c, vec3 d, float z) { return c; }
   void teinterSol(vec3 s, float d, float herbe, inout vec3 clair, inout vec3 ombre, inout vec3 voil) { float b = voile(d); clair = ombre = s * 1.9921875 * (1. - b); voil = AIR * b; }   // les ombres sont déjà dans l'image peinte
@@ -168,7 +168,9 @@ if (SOIR || NUIT) { const suivre0 = suivreCiel, d = new THREE.Vector3(); suivreC
 /* la nuit : mon phare est un tapis de lumière sur la route, comme celui des autres (phare.js) ; sous une lanterne, un cycliste prend sa couleur (l'« ombre » de la route : au-dessus de zéro, la lanterne ; au-dessous, l'ombre de la lune) */
 if (NUIT) {
   const eclairer0 = eclairerRoute, creer0 = creerLueurs; eclairerRoute = (g, e) => { eclairer0(g, e); if (LAMPE.on) lueurDevant(S.s, M.d); };
-  creerLueurs = () => { creer0(); const m = LUEURS.m.material; m.vertexShader = m.vertexShader.replace("vec3(.44, .405, .34)", "vec3(.25, .22, .165)").replace("vec3(.43, .455, .25)", "vec3(.24, .235, .13)"); };   // plus doux qu'au petit col : ici, les rues sont éclairées
+  creerLueurs = () => { creer0(); const m = LUEURS.m.material; m.vertexShader = m.vertexShader.replace("vec3(.44, .405, .34)", "vec3(.25, .22, .165)").replace("vec3(.43, .455, .25)", "vec3(.24, .235, .13)"); m.transparent = false; LUEURS.m.renderOrder = -3.7; };   // plus doux qu'au petit col : ici, les rues sont éclairées
+  { const maille0 = poserMaille, bord = MATIERES.lisseRoute; poserMaille = (g, m, ordre, bloc) => maille0(g, m, m === bord ? -3.8 : ordre === 1 ? -4 : ordre, bloc); Object.assign(bord, {transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor}); }   // le sol, puis le tapis de lumière, et seulement après ce qui pousse et ce qui est bâti : peint en dernier, le tapis passait sur le pied des plantes
+  { const r = MATIERES.lisseRoute; r.fragmentShader = r.fragmentShader.replace(/@NUIT c \+=.*?NUIT@/, ""); r.vertexShader = r.vertexShader.replace("reglage(matSol(aSoleil.rgb))", "lune(aSoleil.rgb, .5)"); }   // le bord lissé de la route : la couleur du sol, et le même tapis de lumière que lui ; avec le phare du petit col en plus, il faisait un filet clair
   baigner = (o, v = BAIN.value) => { const b = AMBIANCES.jour.bain, l = Math.max(o || 0, 0), n = 1 + Math.min(o || 0, 0) * 1.1; v.set(b[0] * n + .92 * l, b[1] * n + .50 * l, b[2] * n + .14 * l); };
 }
 const cielSeul = construireCiel;
