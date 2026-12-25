@@ -1,0 +1,85 @@
+/* ============ l'île grecque : sa lumière, sa mer, sa roche, ses maisons blanches ============
+   Lu par la page de l'île seulement (niveau-grece/circuit.json, « modules »). La lumière est calculée par l'atelier (atelier/grece_lumiere.py) : le soleil, les ombres, la clarté que
+   les murs blancs se renvoient. Ici, une image ou deux par point, jamais plus de quatre pour la mer. L'air est très clair : on voit tout le chemin déjà fait, à deux kilomètres. */
+AMBIANCES.jour.glsl = `
+  const vec3 SOLEIL = ${glsl(SOLEIL)}, BRUME = vec3(.80, .885, .935), LUEUR = vec3(1., .93, .80), AIR = vec3(.665, .785, .885); const float B0 = 900., B1 = 9000.;
+  vec3 brumeVers(vec3 d) { return mix(BRUME, LUEUR, min(pow(max(dot(normalize(d), SOLEIL), 0.), 5.) * .6, 1.)); }
+  vec3 reglage(vec3 c) { float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.15); c = c * vec3(1.05, 1., .96) + vec3(0., .01, .04) * (1. - c);
+    return c + vec3(-.03, 0., .055) * (1. - smoothstep(0., .55, l)) + vec3(.05, .02, -.03) * smoothstep(.45, 1., l); }
+  float voile(float d) { return .60 * (1. - exp(-max(d - 20., 0.) * .00062)); }   // ce que l'air cache : 5 % à 150 m, un quart à un kilomètre
+  const vec3 FA = AIR, FB = AIR, FC = AIR, VO = AIR;
+  vec3 matSol(vec3 c) { return c; }
+  vec3 mont(vec3 c, float y) { return c; }
+  vec3 etalonner(vec3 c) { return reglage(c); }
+  vec3 air(vec3 c, float d) { return c; }
+  vec3 auLoin(vec3 c, float d) { return mix(c, AIR, voile(d)); }
+  vec3 fini(vec3 c, float d, vec3 w) { return mix(reglage(c), AIR, voile(d)); }
+  vec3 finiPoint(vec3 c, float d, float p) { return mix(reglage(c), AIR, voile(d)); }
+  float phare(vec3 w) { return 0.; }
+  vec3 perso(vec3 c, vec3 d, float z) { return c; }
+  const vec3 OMBRE_SOL = vec3(.50, .56, .74);   // une ombre sur le sol : bleutée, claire, le ciel et les murs l'éclairent
+  void teinterSol(vec3 s, float d, float herbe, inout vec3 clair, inout vec3 ombre, inout vec3 voil) { float b = voile(d); clair = s * 1.9921875 * (1. - b); ombre = clair * OMBRE_SOL; voil = AIR * b; }
+  void teinterLoin(float d, inout vec3 clair, inout vec3 voil) {}`;
+camera.far = 3600; camera.updateProjectionMatrix();
+
+delete MATIERES.eau; delete IMAGES.eau;   // la rivière d'un autre circuit
+const GRECE = {cote: RELIEF.n - 1, pays: {value: null}, falaise: {value: null}, dalles: {value: null}, clarte: {value: null}, rides: {value: null}, rive: {value: null}, temps: {get value() { return T % 6000; }},
+  cadre: {value: new THREE.Vector4(-1000, -1100, 4096, 1700)}};   // cadre : le coin et la taille du pays, pour les deux images qui le couvrent en entier
+IMAGES.pays = [GRECE.pays, {ani: 2}]; IMAGES.falaise = [GRECE.falaise, {repete: true, ani: 4}]; IMAGES.dalles = [GRECE.dalles, {rg: true, repete: true, ani: 4}];
+IMAGES.clarte = [GRECE.clarte, {loin: false}]; IMAGES.rides = [GRECE.rides, {repete: true, ani: 2}]; IMAGES.rive = [GRECE.rive, {loin: false}];
+
+/* ---- le sol ---- sol : l'image peinte (la lumière, les nuances) et le grain ; dalles : les pierres et leurs joints blancs ; pays : hors de la fenêtre peinte, l'île entière à deux mètres par point.
+   roche : là où c'est raide, les couches de la falaise, d'après la hauteur ; la lumière y est aux coins des triangles. crete : la même nappe un pixel plus haut, à moitié transparente : le bord des collines est lisse */
+const terre = ({loin = false, detail = "", roche = false, crete = false}) => {
+  const vs = `${LUMIERE} uniform vec2 uOrigine, uDemi; uniform highp vec4 uCadre; attribute vec4 aSoleil; ${roche ? "attribute vec4 aRoche; attribute vec2 aCouche; varying vec4 vRoche; varying highp vec2 vCouche;" : ""}
+    varying vec3 vClair, vVoile; ${loin ? "varying highp vec2 vSol;" : "varying highp vec4 vSol; varying float vPres;"}
+    void main() { vec4 mv = viewMatrix * vec4(position, 1.); float d = -mv.z, b = voile(d); gl_Position = projectionMatrix * mv; vVoile = AIR * b;
+      ${loin ? "vClair = vec3(1. - b); vSol = (position.xz - uCadre.xy) / uCadre.zw;" : `vClair = reglage(aSoleil.rgb) * 1.9921875 * (1. - b); vPres = clamp(1.7 - .04 * d, 0., 1.); vSol = vec4((position.xz - uOrigine) / ${GRECE.cote}., position.xz * ${detail === "dalles" ? ".25" : ".27"});`}
+      ${roche ? "vRoche = vec4(aRoche.rgb * 1.3 * (1. - b), aRoche.a); vCouche = aCouche;" : ""}
+      ${crete ? "gl_Position.y += gl_Position.w / uDemi.y; float r = gl_Position.w * 1.01 + .1; gl_Position.z = (projectionMatrix[3].z / r - projectionMatrix[2].z) * gl_Position.w;" : ""} }`;
+  const fs = `precision mediump float; varying vec3 vClair, vVoile; ${loin ? "varying highp vec2 vSol; uniform sampler2D uPays;" : "varying highp vec4 vSol; varying float vPres; uniform sampler2D uChemins, uDetail; uniform vec2 uForce;"}
+    ${roche ? "varying vec4 vRoche; varying highp vec2 vCouche; uniform sampler2D uFalaise;" : ""}
+    void main() { ${loin ? "vec3 c = texture2D(uPays, vSol).rgb * vClair;" : "vec3 c = texture2D(uChemins, vSol.xy).rgb * vClair;"}
+      ${loin || roche ? "" : detail === "dalles" ? "vec2 g = texture2D(uDetail, vSol.zw).rg; c *= .74 + .52 * g.r;" : "vec2 g = (texture2D(uDetail, vSol.zw).rg - .5) * vPres; c *= 1. + g.r * uForce.x;"}
+      ${roche ? "c = mix(c, texture2D(uFalaise, vCouche).rgb * vRoche.rgb, smoothstep(.3, .7, vRoche.a));" : ""}
+      gl_FragColor = vec4(c + vVoile, ${crete ? ".5" : "1."}); }`;
+  const o = {vertexShader: vs, fragmentShader: fs, uniforms: {uOrigine: SOL.origine, uDemi: IMAGE.demi, uCadre: GRECE.cadre, uPays: GRECE.pays, uChemins: SOL.chemins, uDetail: detail === "dalles" ? GRECE.dalles : SOL.grain, uForce: SOL.force, uFalaise: GRECE.falaise}};
+  return crete ? lisere(Object.assign(o, {side: THREE.FrontSide})) : matiere(Object.assign(o, {side: deux}));
+};
+Object.assign(MATIERES, {sol: terre({}), dalles: terre({detail: "dalles"}), roche: terre({roche: true}), pays: terre({loin: true}), paysRoche: terre({loin: true, roche: true}),
+  creteSol: terre({crete: true}), creteRoche: terre({roche: true, crete: true}), cretePays: terre({loin: true, crete: true}), cretePaysRoche: terre({loin: true, roche: true, crete: true})});
+
+/* ---- les murs blancs ---- la couleur de l'enduit aux coins, et une image de la lumière reçue (clarte.webp), huit points par mètre : ombres portées douces, coins, reflets d'un mur sur l'autre */
+MATIERES.blanc = matiere({side: THREE.FrontSide, uniforms: {uClarte: GRECE.clarte}, vertexShader: `${LUMIERE} attribute vec3 aTon; varying vec3 vC, vV; varying highp vec2 vU;
+    void main() { vec4 q = viewMatrix * vec4(position, 1.); float b = voile(-q.z); vC = aTon * 1.3333 * (1. - b); vV = AIR * b; vU = uv; gl_Position = projectionMatrix * q; }`,
+  fragmentShader: "precision mediump float; uniform sampler2D uClarte; varying vec3 vC, vV; varying highp vec2 vU; void main() { gl_FragColor = vec4(texture2D(uClarte, vU).rgb * vC + vV, 1.); }"});
+
+/* ---- la mer et les îles au loin ---- tout au fond de l'image, entre le décor et le ciel : une nappe sans fin autour de la caméra, à la hauteur zéro ; les îles sont à leur vraie place, à leur vraie distance, et la mer cache leur pied */
+const FOND = "gl_Position.z = max(gl_Position.w - 10., -gl_Position.w);";   // la même profondeur pour la mer et les îles : la plus proche gagne
+MATIERES.mer = matiere({side: deux, uniforms: {uRides: GRECE.rides, uRive: GRECE.rive, uCadre: GRECE.cadre, uTemps: GRECE.temps}, vertexShader: `${LUMIERE} varying highp vec4 vP; varying vec3 cA, cB, cC, vS; varying vec4 vK;
+    void main() { vec3 w = vec3(position.x + cameraPosition.x, 0., position.z + cameraPosition.z), d = w - cameraPosition; float r = length(d.xz), l = length(d), rase = -d.y / l;
+      vec2 v = d.xz / max(r, .01); vec3 h = normalize(SOLEIL - d / l); float eclat = exp(-dot(h.xz, h.xz) / (h.y * h.y) * 11.), face = max(dot(v, normalize(SOLEIL.xz)), 0.);
+      float loin = 1. - exp(-r * .00022), bout = 1. - exp(-r * .00006); vec3 ciel = mix(vec3(.70, .835, .925), vec3(.97, .90, .78), pow(face, 6.) * .55);
+      cA = mix(vec3(.050, .235, .425), vec3(.225, .475, .665), loin); cB = mix(vec3(.085, .335, .540), vec3(.300, .555, .735), loin); cC = mix(vec3(.225, .520, .690), vec3(.430, .660, .805), loin);
+      cA = mix(cA, ciel, bout * .9); cB = mix(cB, ciel, bout * .9); cC = mix(cC, ciel, bout * .9); vS = vec3(1., .92, .74) * eclat * .62;
+      vP = vec4(w.xz, (w.xz - uCadre.xy) / uCadre.zw); vK = vec4(1. / (1. + r * .010), .30 + .55 * loin, clamp(r * .0022, .16, 1.), 1. / (1. + r * .0012));
+      gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); ${FOND} }`.replace("varying highp vec4 vP;", "uniform highp vec4 uCadre; varying highp vec4 vP;"),
+  fragmentShader: `precision mediump float; uniform sampler2D uRides, uRive; uniform highp float uTemps; varying highp vec4 vP; varying vec3 cA, cB, cC, vS; varying vec4 vK;
+    void main() { highp vec2 p = vP.xy; float a = texture2D(uRides, p * .043 + vec2(uTemps * .0085, uTemps * .005)).r, b = texture2D(uRides, p.yx * .101 + vec2(-uTemps * .014, uTemps * .010)).g, g = texture2D(uRides, p * vec2(.0009, .0017) + vec2(uTemps * .0002, 0.)).b;
+      float n = a + b - 1., f = .40 + n * .95 * vK.x + (g - .5) * .95 + n * .10, w = .06 + vK.z; vec3 c = mix(mix(cA, cB, clamp((f - .33) / w + .5, 0., 1.)), cC, clamp((f - .72) / w + .5, 0., 1.));
+      vec4 q = texture2D(uRive, vP.zw); float d = q.r * q.r * 64.; c = mix(c, vec3(.135, .565, .620) * (.86 + .34 * n * vK.x + .10), q.g * exp(-d * .075) * .85); c = mix(c, vec3(.42, .79, .77), q.g * exp(-d * .30) * .55);   // près du bord, l'eau est claire : turquoise
+      float onde = 1.05 + .55 * sin(uTemps * .6 + g * 26. + a * 3.) + n * 1.7; c = mix(c, vec3(.93, .97, .98), q.b * clamp((onde - d) * 1.4, 0., 1.) * .88 + q.b * clamp(1. - abs(d - onde - 2.6 - 1.2 * a) * 1.7, 0., 1.) * .30 * vK.w);   // l'écume, au bord des rochers
+      gl_FragColor = vec4(c + vS * clamp(.42 + n * 2.1 * vK.w, 0., 1.4), 1.); }`});
+const ILES = {uniforms: {uFalaise: GRECE.falaise}, side: THREE.BackSide, depthFunc: THREE.LessDepth, vertexShader: `${LUMIERE} attribute vec3 teinte; attribute vec4 aCouche; varying vec3 vC, vV, vL; varying highp vec2 vCouche; varying float vR;
+    void main() { float d = distance(position, cameraPosition), b = .80 * (1. - exp(-d * .000105)); vC = teinte * (1. - b); vV = AIR * b; vL = vec3(1.06, .99, .92) * aCouche.w * (1. - b); vR = aCouche.z; vCouche = aCouche.xy; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); ${FOND} }`,
+  fragmentShader: "precision mediump float; uniform sampler2D uFalaise; varying vec3 vC, vV, vL; varying highp vec2 vCouche; varying float vR; void main() { gl_FragColor = vec4(mix(vC, texture2D(uFalaise, vCouche).rgb * vL, clamp(vR * 2.4 - .7, 0., 1.)) + vV, 1.); }"};
+function nappeMer() {   // des anneaux, de plus en plus larges : 2 900 triangles
+  const R = [0, 4, 8, 14, 24, 40, 64, 100, 160, 250, 400, 640, 1000, 1600, 2600, 4200, 7000, 12000, 25000, 60000], n = 72, P = [], I = [];
+  R.forEach((r, i) => { for (let j = 0; j <= n; j++) { const a = j / n * 2 * Math.PI; P.push(Math.cos(a) * r, 0, Math.sin(a) * r); if (i && j < n) { const k = i * (n + 1) + j, m = k - n - 1; I.push(m, k, k + 1, m, k + 1, m + 1); } } });
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); return g;
+}
+const cielSeul = construireCiel;
+construireCiel = (iles, sommet) => {   // la même suite que partout, puis la mer ; les montagnes du fond sont les îles d'en face
+  cielSeul(iles, sommet); CIEL.montagnes.material = matiere(ILES); CIEL.sommet.visible = false; scene.remove(CIEL.sommet);
+  const m = CIEL.mer = new THREE.Mesh(nappeMer(), MATIERES.mer); m.name = "ciel"; m.frustumCulled = false; m.renderOrder = ORDRE.montagnes + .5; scene.add(fondDuCiel(m));
+};

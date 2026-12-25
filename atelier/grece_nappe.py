@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 import numpy as np
+from scipy.spatial import cKDTree
 import grece_trace, maillage, relief
 from grece_trace import PLACES, demi, droite, paquets, tirer
 from relief import lisse
@@ -32,17 +33,19 @@ def aretes(R):
     p, w = R.axe[U_RUELLE], n[U_RUELLE]; d = demi(U_RUELLE); garder(tirer([p - w * d, p + w * d], .25), dedans); return L
 
 
-def surface(R):
-    champ = lambda g, L: SimpleNamespace(lignes=L, hauteur=lambda x, z, t: (0, 0, paquets(g, x, z), 0)); bord = lambda P: SimpleNamespace(P=tirer([*P, P[0]], .5))
+LOIN = 380.   # passé cette distance de ce qu'on roule, plus de bord de route dans la nappe : l'image du pays le montre assez
+def surface(R, u0, u1):
+    """la nappe vue depuis la route, du mètre u0 au mètre u1 de l'axe : serrée près d'elle, large au loin"""
+    champ = lambda g, L: SimpleNamespace(lignes=L, hauteur=lambda x, z, t: (0, 0, paquets(g, x, z), 0)); bord = lambda P: SimpleNamespace(P=tirer([*P, P[0]], .5)); X, Z, _ = R.chemin; u = R.voie.place(X, Z)[1]; i = (u >= u0 - 40) & (u <= u1 + 40); chemin = X[i], Z[i]; A = cKDTree(np.c_[chemin]); pres = lambda p, d: A.query(p)[0] < d
     with ThreadPoolExecutor(2) as E: K, W = (j.result() for j in (E.submit(maillage.contours, champ(R.roule, [*R.lignes, *(bord(P) for P in PLACES.values())]), (0, .9)), E.submit(maillage.contours, champ(R.eau, [R.rive, *(bord(I) for I in grece_trace.ilots())]), (0,))))
-    terre = lambda p, d: R.eau(*p.T) > d; L = []
+    L = []; suites = lambda k: (lambda i: zip(i[::2], i[1::2]))(np.flatnonzero(np.diff(np.r_[False, k, False])))
     for v, tol in ((0, .01), (.9, .04)):   # le bord de ce qui se roule, puis l'accotement ; jamais tout contre l'eau, qui a déjà son arête
-        for p, f in K[v]: k = terre(p, .35 if v == 0 else .9); i = np.flatnonzero(np.diff(np.r_[False, k, False])); L += [(maillage.simplifier(p, True, tol, 3.5), True)] if k.all() and f else [(maillage.simplifier(p[a:b], False, tol, 3.5), False) for a, b in zip(i[::2], i[1::2]) if b - a > 4]
-    L += [(maillage.simplifier(p, f, .06, 5.), f) for p, f in W[0]] + aretes(R)
-    G = SimpleNamespace(chemin=R.chemin)
+        for p, f in K[v]: k = (R.eau(*p.T) > (.35 if v == 0 else .9)) & pres(p, LOIN if v == 0 else 160); L += [(maillage.simplifier(p, True, tol, 3.5), True)] if k.all() and f else [(maillage.simplifier(p[a:b], False, tol, 3.5), False) for a, b in suites(k) if b - a > 4]
+    for p, f in W[0]:   # le rivage : fin près de nous
+        k = pres(p, LOIN); p = np.r_[p, p[:1]] if f else p; k = np.r_[k, k[:1]] if f else k; c = np.r_[0, np.flatnonzero(np.diff(k)) + 1, len(p) - 1]; q = [maillage.simplifier(p[a:b + 1], False, *((.06, 5.) if k[(a + b) // 2] else (1.1, 60.))) for a, b in zip(c, c[1:]) if b > a]; L.append((np.concatenate([*(s[:-1] for s in q[:-1]), q[-1]]), False))
+    L += [(p, f) for p, f in aretes(R) if pres(p, 200).any()]; gz, gx = np.gradient(R.T)
     def hauteur(x, z, tout=False):   # avec la pente du sol : une falaise a droit à des triangles plus grands qu'un pré
         if not tout: return R.hauteur(x, z)
-        h, f, _, _ = R.hauteur(x, z, True); a, b = (R.lire(R.pentes[i], x, z) for i in (0, 1)); return h, f, np.clip(f, -50, 900) + 100 + 1000 * np.round(np.clip(np.hypot(a, b), 0, 3) * 10), f
-    gz, gx = np.gradient(R.T); R.pentes = gx, gz
-    def tolerance(d, c): raide, f = np.floor(c / 1000) / 10, c % 1000 - 100; return np.where(f < .95, .014 + .0008 * d, (.045 + .0042 * d + 1.2e-5 * d * d) * (1 + 1.5 * raide))
-    P, h, T, _ = maillage.tisser(SimpleNamespace(hauteur=hauteur), L, R.chemin, tolerance, vite=True); c = P[T].mean(1); T = T[R.eau(*c.T) > 0]; return P, h, T   # dans l'eau : rien
+        h, f, _, _ = R.hauteur(x, z, True); return h, f, np.clip(f, -50, 900) + 100 + 1000 * np.round(np.clip(np.hypot(R.lire(gx, x, z), R.lire(gz, x, z)), 0, 3) * 10), f
+    def tolerance(d, c): raide, f = np.floor(c / 1000) / 10, c % 1000 - 100; return np.where((f < .95) & (d < LOIN), .014 + .0009 * d, (.05 + .0045 * d + 1.2e-5 * np.minimum(d, 900) ** 2) * (1 + 1.4 * raide))
+    P, h, T, _ = maillage.tisser(SimpleNamespace(hauteur=hauteur), L, chemin, tolerance, vite=True); c = P[T].mean(1); T = T[R.eau(*c.T) > 0]; return P, h, T   # dans l'eau : rien

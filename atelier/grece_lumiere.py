@@ -1,0 +1,58 @@
+"""La lumière de l'île, calculée par lancer de rayons (embreex : pip install embreex) : le soleil avec ses ombres un peu douces, le ciel bleu, et la clarté que le sol et les murs blancs se renvoient.
+Tout se compte en clarté réelle ; « ton » en fait ce qu'on voit : 1 = un mur blanc en plein soleil. Une couleur éclairée = sa couleur x ton(clarté)."""
+from concurrent.futures import ThreadPoolExecutor
+import numpy as np
+
+SOL = np.array([-.727, .515, .454]); SOL /= np.linalg.norm(SOL)   # vers le soleil : ouest-sud-ouest, 31 degrés
+SOLEIL, ZENITH, HORIZON = np.array([1.34, 1.08, .72]), np.array([.17, .30, .62]), np.array([.42, .53, .70]); CIEL = .5 * (ZENITH + HORIZON)
+ton = lambda E: np.power(1 - np.exp(-1.35 * np.maximum(E, 0)), .4545) / .905
+vrai = lambda c: np.power(np.clip(c, 0, 1), 2.2)   # d'une couleur d'écran à une part de lumière renvoyée
+
+
+def fibonacci(n, graine=0):
+    """n directions bien réparties dans l'hémisphère, plus serrées vers le haut (comme la lumière reçue)"""
+    i = np.arange(n) + .5; r = np.sqrt(i / n); a = i * 2.399963 + graine; return np.c_[r * np.cos(a), np.sqrt(1 - r * r), r * np.sin(a)]
+
+
+def repere(N):
+    """deux directions d'équerre à chaque normale"""
+    a = np.where(np.abs(N[:, 1:2]) < .9, [[0, 1., 0]], [[1., 0, 0]]); T = np.cross(a, N); T /= np.linalg.norm(T, axis=1, keepdims=True); return T, np.cross(N, T)
+
+
+class Scene:
+    """des triangles (n, 3, 3) et leur couleur d'écran (n, 3), de 0 à 1"""
+    def __init__(s, T, C):
+        from embreex import rtcore_scene
+        from embreex.mesh_construction import TriangleMesh
+        s.S = rtcore_scene.EmbreeScene(); s.T = np.ascontiguousarray(T, "f4"); TriangleMesh(s.S, s.T); s.C = vrai(np.asarray(C, float)).astype("f4"); E = s.T[:, 1] - s.T[:, 0]; F = s.T[:, 2] - s.T[:, 0]; n = np.cross(E, F); s.N = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+        s.S.run(np.zeros((1, 3), "f4"), np.array([[0, 1, 0]], "f4"), query="OCCLUDED")   # le premier appel range la scène ; ensuite, quatre fils à la fois
+
+    def libre(s, P, D, loin=None):
+        """vrai où rien n'arrête le rayon"""
+        o, d = np.ascontiguousarray(P, "f4"), np.ascontiguousarray(D, "f4"); return s.S.run(o, d, query="OCCLUDED") != 0 if loin is None else s.S.run(o, d, query="DISTANCE") > loin
+
+    def soleil(s, P, N, n=6, large=.016):
+        """la part du soleil qui arrive, de 0 à 1 (sans l'inclinaison) ; large : la moitié de sa taille, en radians : le bord des ombres"""
+        T, B = repere(SOL[None]); v = np.zeros(len(P)); k = np.flatnonzero(N @ SOL > 0)
+        for i in range(n): r, a = np.sqrt((i + .5) / n) * large, i * 2.399963; v[k] += s.libre(P[k], np.broadcast_to((SOL + r * np.cos(a) * T[0] + r * np.sin(a) * B[0]).astype("f4"), (len(k), 3)))
+        return v / n
+
+    def ambiant(s, P, N, n=32, renvoi=True):
+        """le ciel, et ce que tout le reste renvoie (le soleil une fois, le ciel à peu près)"""
+        T, B = repere(N); E = np.zeros((len(P), 3)); tour = np.random.default_rng(len(P)).uniform(0, 6.2832, len(P)); co, si = np.cos(tour)[:, None], np.sin(tour)[:, None]; T, B = T * co + B * si, B * co - T * si   # chaque point tourne ses rayons : le bruit ne fait pas de bandes
+        for a, h, b in fibonacci(n):
+            D = (T * a + N * h + B * b).astype("f4"); r = s.S.run(np.ascontiguousarray(P, "f4"), D, output=1); q = r["primID"]; ciel = q < 0; y = np.maximum(D[:, 1], 0)[:, None]; L = np.where(ciel[:, None], HORIZON + (ZENITH - HORIZON) * np.sqrt(y), 0.)
+            L[ciel & (D[:, 1] < 0)] = (.10, .20, .33)   # vers le bas, sans rien toucher : la mer
+            k = np.flatnonzero(~ciel)
+            if len(k):
+                M = s.N[q[k]]; M = np.where(((M * D[k]).sum(1) > 0)[:, None], -M, M); j = np.maximum(M @ SOL, 0); X = P[k] + D[k] * r["tfar"][k][:, None] + M * .03; v = np.zeros(len(k)); m = np.flatnonzero(j > 0)
+                if renvoi: v[m] = s.libre(X[m], np.broadcast_to(SOL.astype("f4"), (len(m), 3)))
+                L[k] = s.C[q[k]] * (SOLEIL * (j * v)[:, None] + CIEL * (.55 + .25 * M[:, 1:2]) + .12)
+            E += L
+        return E / n
+
+    def clarte(s, P, N, n=32, soleil=6, large=.016, paquet=60000):
+        """la clarté reçue en chaque point, et la part du soleil"""
+        def un(i): p, m = P[i:i + paquet], N[i:i + paquet]; v = s.soleil(p, m, soleil, large); return s.ambiant(p, m, n) + SOLEIL * (np.maximum(m @ SOL, 0) * v)[:, None], v
+        with ThreadPoolExecutor(4) as E: L = list(E.map(un, range(0, len(P), paquet)))
+        return tuple(np.concatenate(v) for v in zip(*L)) if L else (np.zeros((0, 3)), np.zeros(0))
