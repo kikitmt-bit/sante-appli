@@ -114,7 +114,7 @@ def _emballer(V):
 
 class Sculpture:
     def __init__(s, nom, os, pas=.008, triangles=(4200, 1500, 420), lisse=1.):
-        s.nom, s.os, s.pas, s.triangles, s.volumes, s.parts, s.zones, s.noms, s.lisse = nom, os, pas, triangles, [], [], [], list(os), lisse   # lisse : la lumière glisse sur les petits reliefs (la laine)
+        s.nom, s.os, s.pas, s.triangles, s.volumes, s.parts, s.zones, s.noms, s.lisse, s.souples = nom, os, pas, triangles, [], [], [], list(os), lisse, {}   # lisse : la lumière glisse sur les petits reliefs (la laine) ; souples : {os : sur combien de mètres sa peau suit aussi l'os voisin} (la hanche, l'épaule)
 
     def _v(s, os, sorte, d, fond=.04, carre=2., miroir=False, signe=1): return dict(os=os, sorte=sorte, d=d, fond=fond, carre=carre, miroir=miroir, signe=signe)
     def tube(s, os, A, courber=True, part=None, **k): v = s._v(os, 0, courbe(A) if courber else np.asarray(A, float), **k); (s.volumes if part is None else part).append(v); return s
@@ -181,7 +181,7 @@ class Sculpture:
             for cote, m in (("", 1), ("_d", -1)) if v["miroir"] else (("", 1),):
                 o = v["os"]; o = o[:-2] + cote if cote and o.endswith("_g") else o; w = dict(v, miroir=False, fond=0.); f = _points(P * [m, 1, 1], *_emballer([w])); k = s.noms.index(o); D[:, k] = np.minimum(D[:, k], f)
         if n == 1: return np.zeros((len(P), 2), "i8"), np.ones(len(P))   # d'un seul bloc
-        o = np.argsort(D, 1)[:, :2]; d = np.take_along_axis(D, o, 1); w = np.clip(.5 + (d[:, 1] - d[:, 0]) / (2 * doux), .5, 1); w = .5 + .5 * (lambda t: t * t * (3 - 2 * t))((w - .5) * 2); return o, w
+        o = np.argsort(D, 1)[:, :2]; d = np.take_along_axis(D, o, 1); S = np.array([max(doux, s.souples.get(k, 0)) for k in s.noms]); doux = np.maximum(S[o[:, 0]], S[o[:, 1]]); w = np.clip(.5 + (d[:, 1] - d[:, 0]) / (2 * doux), .5, 1); w = .5 + .5 * (lambda t: t * t * (3 - 2 * t))((w - .5) * 2); return o, w
 
     def couper(s, P, N, O, W, C, I, g, piece, de):
         """coupe les triangles le long de g = 0 : la limite de couleur est nette à toutes les finesses ; de : les pièces concernées"""
