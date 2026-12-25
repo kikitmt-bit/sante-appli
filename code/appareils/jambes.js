@@ -10,7 +10,7 @@ function penteTrainer(s) {
 /* Développement en mètres par tour. (22/12, Kiki : « de la moulinette en vitesse 1 ») 16 rapports : la 1re à 1,5 m (62 tr/min à 120 W dans 9 %, entre un
    vélo de route et un VTT), puis ~14 % entre deux, comme une vraie cassette ; de plus grands pas vers le haut, pour appuyer encore dans une descente à
    70 km/h. Pourquoi 16 et pas 30 : le frein n'a que 32 crans ; à 30 rapports, un rapport ne vaut plus que 0,9 cran sur le plat. */
-const RESISTANCE = "22/12";   // la version des sensations, écrite dans chaque rapport : la changer dès que jambesMaj ou les rapports changent
+const RESISTANCE = "25/12";   // la version des sensations, écrite dans chaque rapport : la changer dès que jambesMaj ou les rapports changent
 const DEVELOPPEMENTS = [1.5, 1.74, 2, 2.28, 2.59, 2.94, 3.34, 3.8, 4.34, 5, 5.8, 6.8, 8.05, 9.65, 11.7, 14.2];
 const BOITE = {n: DEVELOPPEMENTS.length, depart: 6, min: DEVELOPPEMENTS[0], max: DEVELOPPEMENTS[DEVELOPPEMENTS.length - 1]};
 const developpement = k => DEVELOPPEMENTS[k - 1];
@@ -89,7 +89,7 @@ function jambesMaj(dt, pente) {
   // estimer la puissance de la charge courante ; la roue libre coupe aussi cette estimation.
   const puissance = BT.wattsVus ? J.pw : (cad > 15 ? Math.max(35, J.pc) : 0);
   // Avant le premier coup de pédale, le vélo reste à l'arrêt, même en descente.
-  BT.v = S.lance || cad > 15 ? physiqueVelo(v, puissance * acc, pente, dt, abri) : 0;
+  BT.v = S.lance || cad > 15 ? physiqueVelo(v, puissance * acc, pente, dt, abri, vj) : 0;
 
   const pa = J.pa = penteRessentie(S.s + (S.vd || 0) * delaiResistance());
   const route = Math.max(0, forceRoute(v, pa, abri));
@@ -107,12 +107,12 @@ function jambesMaj(dt, pente) {
   const tire = .5 * lisse((vj / Math.max(v, .5) - 1) / .25) * Math.max(0, .97 * J.pf / Math.max(v, 1.5) - route) * (1 - lance) * clamp(1 + pa / .02, 0, 1);
   const inertie = clamp(2 * ecart + 2 * Math.max(0, ecart - 1.5) + 2 * Math.min(0, ecart), -.25 * route * bras, Math.max(.2 * route * bras, 30 - tenue * bras)) + tire * bras * clamp((v - 1.5) / 1.5, 0, 1);
   J.cor = acc < .1 ? 0 : J.cor + clamp(inertie - J.cor, -3 * dt, 3 * dt);
-  /* Un appui propre à chaque rapport : le minimum à plat ; en descente, de quoi appuyer sur les grands (Kiki, 1/12 : « bombarder »), rien sur les petits.
-     (22/12) Il suit la taille du rapport, comme sur un vrai vélo : un rapport de moins = la même part de force en moins (avant : 27 % pour 18 %).
-     En descente il reste là même si la roue file plus vite que tes jambes (avant, passer du dernier rapport au précédent à 65 km/h le faisait disparaître). */
-  const descente = clamp(-pa / .035, 0, 1), appui = Math.max(9.4 + 1.3 * (dev - 1.9), 32 * dev / BOITE.max * descente);
-  const tenu = Math.max(acc, descente * lisse((vj / Math.max(v, .5) - .3) / .25));
-  J.vise = Math.max(acc * (tenue * bras + J.cor), tenu * appui) * cad * 2 * Math.PI / 60;
+  /* Un appui propre à chaque rapport à plat. En descente (25/12, Kiki : « le maître mot, c'est le réalisme ») : sur un vrai vélo, quand la roue file plus
+     vite que tes jambes, tu pédales dans le vide ; l'appui revient à mesure que tu la rattrapes. Donc : grand rapport et bonne cadence, tu appuies encore ;
+     plus c'est raide et rapide, plus c'est léger. Il monte sur une large plage (r de 0,65 à 1,05) : plus court, il ferait des secousses. */
+  const descente = clamp(-pa / .035, 0, 1), r = vj / Math.max(v, .5);
+  const appui = (9.4 + 1.3 * (dev - 1.9)) * (1 - descente) + 11 * dev / BOITE.max * (1 + clamp((r - .65) / .4, 0, 1)) * descente;
+  J.vise = acc * Math.max(tenue * bras + J.cor, appui) * cad * 2 * Math.PI / 60;
   J.pc += (J.vise - J.pc) * (1 - Math.exp(-dt / (J.tSaut < .3 ? .08 : .25)));
   J.pcL += (J.pc - J.pcL) * clamp(dt / 4, 0, 1); J.cadL += (cad - J.cadL) * clamp(dt / 4, 0, 1);
   const stable = Math.abs(J.pc - J.pcL) < .15 * J.pc && Math.abs(cad - J.cadL) < 8 && Math.abs(vj - v) < .1 * v + .3;   // n'apprendre que sur un effort régulier
@@ -130,10 +130,11 @@ function jambesMaj(dt, pente) {
   addEventListener("keydown", e => { if (!S.mode || e.target.closest && e.target.closest("input")) return;
     if (MOINS.includes(e.key)) { e.preventDefault(); changerVitesse(-1); } else if (PLUS.includes(e.key)) { e.preventDefault(); changerVitesse(1); } }); }
 
-/* la physique d'un vélo : des watts, un poids, une pente, de l'air → une vitesse (m/s). Elle s'intègre : l'élan existe, une côte se sent */
-function physiqueVelo(v, watts, pente, dt, abri = 0) {
+/* la physique d'un vélo : des watts, un poids, une pente, de l'air → une vitesse (m/s). Elle s'intègre : l'élan existe, une côte se sent.
+   jambes : la vitesse que demandent les jambes ; sous 1,2 m/s c'est elle qui donne la force (25/12 : avant, sous ~100 W à 9 %, le vélo restait bloqué alors qu'on pédalait) */
+function physiqueVelo(v, watts, pente, dt, abri = 0, jambes = 1.2) {
   const m = MASSE;
-  const force = .97 * watts / Math.max(v, 1.2) - forceRoute(v, pente, abri);
+  const force = .97 * watts / Math.max(v, clamp(jambes, .3, 1.2)) - forceRoute(v, pente, abri);
   return clamp(v + force / m * dt, 0, 25);
 }
 /* (16/12) ta puissance moyenne sur tes 3 dernières minutes entières : pour mettre deux vélos d'accord (Options) */

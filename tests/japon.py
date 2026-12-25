@@ -10,7 +10,7 @@ from pathlib import Path
 ICI = Path(__file__).resolve().parent; sys.path[:0] = [str(ICI.parent), str(ICI.parent / "outils")]
 import fabriquer
 from essai import ouvrir, pas_a_pas
-from japon_vues import ALLURE
+from alleger import ALLURE
 
 sys.stdout.reconfigure(encoding="utf-8"); PAGE = ICI.parent / "dist/japon"; CIRCUIT = json.loads((ICI.parent / "niveau-japon/circuit.json").read_text(encoding="utf-8")); SUITE = CIRCUIT["morceaux"]["suite"][:-1]
 def image(p, nom): "--images" in sys.argv and p.screenshot(path=str(Path(sys.argv[sys.argv.index("--images") + 1]) / f"japon-{nom}.png"))

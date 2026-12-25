@@ -9,7 +9,7 @@ Le décor est en morceaux (voie_trace.FENETRES) : chacun un paquet complet, fait
 le sol, les maisons et les plantes sont faits une seule fois pour tout le pays, puis partagés selon la distance.
 Le reste (surface en triangles, lumière du sol, mise en paquet, ce qui se voit) est fait par les mêmes fichiers que le petit col, qui n'est jamais touché. Le ciel, le grain et les touffes sont les siens."""
 import voie_trace   # le premier : il pose la fenêtre du pays
-import ast, hashlib, inspect, json, os, sys
+import ast, hashlib, inspect, json, os, shutil, sys
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 from pathlib import Path
@@ -20,7 +20,7 @@ from niveau import dire
 from relief import lisse
 from voie_trace import paquets
 
-ICI = Path(__file__).resolve().parent; SORTIE = niveau.SORTIE = ICI.parent / "niveau-voie-verte"
+ICI = Path(__file__).resolve().parent; SORTIE = niveau.SORTIE = ICI.parent / "niveau-voie-verte"; BRUT = ICI.parent / "dist/voie-verte-brut"   # les fichiers entiers ; ensuite, toujours : python outils/alleger.py voie-verte
 SABLE, BETON, HERBE, ACCOTEMENT, BERGE, EAU = (np.array(c, float) for c in ((196, 187, 177), (186, 184, 178), (152, 162, 111), (143, 151, 104), (104, 118, 84), (98, 134, 142)))
 BRUME = 1000   # mesuré : à 800 m, il manquait des arbres dans la lisière du fond ; à 1 000, 21 points de l'image changent au pire
 LIEUX = [[0, "Le club de l'aviron"], [68, "La terrasse"], [104, "Le talus"], [205, "Le bois de la rive"], [300, "Les prés"], [430, "La grande haie"], [655, "Le petit sentier"], [880, "Le bois de la presqu'île"], [1110, "Le grand virage"], [1205, "La grande prairie"], [1440, "La ligne droite"], [1625, "Le bord de l'Allier"], [1870, "Le jardin"], [2060, "Le petit parc"], [2190, "La petite route"], [2385, "Les grands sapins"], [2655, "Le grand pré"], [2990, "Le coteau"], [3145, "Le bois du coteau"], [3225, "Le viaduc d'Abrest"], [3335, "Le vieux talus"], [3560, "La passerelle"], [3625, "Le bois d'Abrest"], [4140, "L'ail des ours"], [4395, "Le grand platane"], [4500, "La passerelle de bois"], [4535, "Le bois frais"], [4890, "Au bord de l'eau"], [5182, "Les fougères"], [5634, "Les genêts"], [5748, "Le belvédère"], [5815, "Le bois du saule"], [6255, "La placette"], [6330, "L'avenue des Sources"], [6392, "La petite côte"], [6597, "Le pré aux deux maisons"], [6687, "Les grands troncs"], [6785, "Le parc"], [7050, "L'allée de platanes"], [7375, "Le portail"]]   # le long du chemin, depuis le départ
@@ -146,7 +146,7 @@ def assembler(k, essai):
     if not k:
         p, c, i = horizon(); plus = dict(montagnes={"a": {"position": [paquet.tableau(p.astype("f4").ravel()), 3], "teinte": [paquet.tableau(c.astype("f4").ravel()), 3]}, "i": paquet.tableau(i.astype("u4").ravel())}, sommet=voie_horizon.panneau(paquet), palette=np.round(planche.PALETTE, 6).tolist())
         niveau.ecrire_image("feuilles", planche.image(foret.PLANCHE)); Image.fromarray(voie_peinture.rides()).save(SORTIE / "eau.webp", "WEBP", quality=92, method=6); Image.fromarray(motifs.image(motifs.planche())).save(SORTIE / "facades.webp", "WEBP", lossless=True, exact=True)
-    niveau.ecrire_image("chemins" + bout, peint.image()); n = paquet.ecrire(SORTIE / f"monde{bout}.gz", 1 if essai else 9, **plus, relief=paquet.tableau(G.astype("<u2").ravel())); dire(k, f"monde{bout}.gz", n // 1024, "Ko")
+    niveau.ecrire_image("chemins" + bout, peint.image()); n = paquet.ecrire(SORTIE / f"monde{bout}.gz", 1 if essai else 9, **plus, relief=paquet.tableau(G.astype("<u2").ravel())); BRUT.mkdir(parents=True, exist_ok=True); shutil.copy(SORTIE / f"monde{bout}.gz", BRUT); dire(k, f"monde{bout}.gz", n // 1024, "Ko")
 
 
 def principal():

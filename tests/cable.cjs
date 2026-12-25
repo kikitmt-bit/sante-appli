@@ -48,10 +48,10 @@ async function simuler() {
     return commande.niveau;
   }
   BT.cadence = 65;
-  for (const v of [7, 14]) {
+  for (const v of [7, 14]) {   // en descente, plus le rapport est grand plus on appuie ; à 50 km/h les plus petits tournent dans le vide (cran 1), comme en vrai
     const niveaux = [];
     for (const k of [13, 14, 15]) niveaux.push(await stabiliser(k, v));
-    assert.ok(niveaux[0] < niveaux[1] && niveaux[1] < niveaux[2], niveaux.join(" / "));
+    assert.ok(niveaux[0] <= niveaux[1] && niveaux[1] <= niveaux[2] && niveaux[0] < niveaux[2], niveaux.join(" / "));
   }
   // (21/12) en côte, la résistance suit le rapport tout de suite et ne disparaît jamais : c'était le trou de 3 s à chaque rapport plus facile
   H.pente = pente = .07;
@@ -66,12 +66,16 @@ async function simuler() {
     BT.braquet = apres; BT.v = v; api.jambesMaj(.02, pente);
     assert.ok(visee() > .72 * juste(apres, v) && visee() < 1.3 * juste(apres, v), avant + " → " + apres + " : " + visee() + " au lieu de " + juste(apres, v));
   }
-  // en descente, un rapport de moins enlève la même part de force que de développement (22/12), jamais un trou
-  H.pente = pente = -.1;
-  for (const n of [api.BOITE.n, api.BOITE.n - 1]) {
-    const force = k => { BT.cadence = 78; BT.braquet = k; BT.v = 18; for (let i = 0; i < 200; i++) api.jambesMaj(.02, pente); return visee(); };
-    const a = force(n), b = force(n - 1), r = api.developpement(n - 1) / api.developpement(n);
-    assert.ok(Math.abs(b / a - r) < .06, "descente, rapport " + n + " : " + a + " puis " + b);
+  // en descente (25/12, le réalisme d'abord) : léger quand la roue file plus vite que les jambes, l'appui revient quand on la rattrape, jamais plus dur sur un rapport plus petit
+  H.pente = pente = -.08;
+  { const force = (k, cad, v) => { BT.cadence = cad; BT.braquet = k; BT.v = v; JAMBES.dev = 0; for (let i = 0; i < 200; i++) { BT.v = v; api.jambesMaj(.02, pente); } return visee(); }, n = api.BOITE.n;
+    const calme = force(n, 70, 18), appuie = force(n, 82, 18), vite = force(n, 70, 21), dessous = force(n - 1, 70, 18);
+    assert.ok(calme > 13 && calme < 22, "descente à 65 km/h, dernier rapport : " + calme);
+    assert.ok(appuie > calme + 2 && vite < calme - 1 && dessous < calme, "descente : " + [calme, appuie, vite, dessous]); }
+  // peu de watts dans une forte pente : tant que les jambes tournent, le vélo avance (25/12 : il restait bloqué à 0)
+  for (const [p, w, cad] of [[.093, 95, 42], [.12, 120, 44], [.14, 145, 43]]) {
+    let v = 0; const vj = api.developpement(1) * cad / 60; for (let i = 0; i < 1500; i++) v = api.physiqueVelo(v, w, p, .02, 0, vj);
+    assert.ok(v > .8 && v < 1.3, "à " + p * 100 + " %, " + w + " W : " + v + " m/s");
   }
   H.pente = pente = .07;
   // repartir à l'arrêt dans une côte à 7 % : jamais bien plus que la pente elle-même, pendant tout le départ
