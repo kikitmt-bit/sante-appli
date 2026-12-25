@@ -4,6 +4,7 @@ Tout se compte en clarté réelle ; « ton » en fait ce qu'on voit : 1 = un mur
 from concurrent.futures import ThreadPoolExecutor
 import sys
 import numpy as np
+from scipy.spatial import cKDTree
 
 HEURE = "nuit" if "--nuit" in sys.argv else "soir" if "--soir" in sys.argv else "jour"; SOIR, NUIT = HEURE == "soir", HEURE == "nuit"
 def selon(jour, soir, nuit=None): return jour if HEURE == "jour" else soir if SOIR or nuit is None else nuit
@@ -12,6 +13,11 @@ SOL = selon(np.array([-.727, .515, .454]), np.array([-.848 * np.cos(HAUT), np.si
 SOLEIL, ZENITH, HORIZON, MER = (np.array(c) for c in selon(((1.34, 1.08, .72), (.17, .30, .62), (.42, .53, .70), (.10, .20, .33)), ((1.42, .52, .10), (.15, .19, .43), (.50, .36, .42), (.22, .20, .30)), ((.115, .175, .360), (.018, .034, .125), (.034, .058, .165), (.010, .020, .065)))); CIEL = .5 * (ZENITH + HORIZON); FOND = selon(.12, .12, .010)   # FOND : ce qui traîne partout, renvoi après renvoi
 ton = lambda E: np.power(1 - np.exp(-1.35 * np.maximum(E, 0)), .4545) / .905
 vrai = lambda c: np.power(np.clip(c, 0, 1), 2.2)   # d'une couleur d'écran à une part de lumière renvoyée
+
+
+def hasard(i, j, k):
+    """un nombre de 0 à 1 pour la case (i, j, k) du pays, toujours le même : deux images du même endroit s'accordent"""
+    h = (np.asarray(i, np.int64) * 374761393 + np.asarray(j, np.int64) * 668265263 + np.asarray(k, np.int64) * 1442695041).astype(np.uint64) & np.uint64(0xffffffff); h = ((h ^ (h >> np.uint64(13))) * np.uint64(1274126177)) & np.uint64(0xffffffff); return ((h ^ (h >> np.uint64(16))) & np.uint64(0xffffffff)).astype(float) / 2 ** 32
 
 
 def fibonacci(n, graine=0):
@@ -56,12 +62,12 @@ class Scene:
         for q in lampes: k |= np.linalg.norm(m - q["p"], axis=1) < q["portee"] + r
         k = np.flatnonzero(k); s.recu = np.zeros((len(m), 3), "f4")
         if len(k): s.recu[k] = s.feux(np.einsum("ij,kjl->kil", w, s.T[k]).reshape(-1, 3), np.repeat(s.N[k], 6, 0), 1, deux=True).reshape(-1, 6, 3).mean(1)
+        s.recu /= np.maximum(s.recu.max(1, keepdims=True), 1); s.autour = cKDTree(np.array([q["p"] for q in lampes]))   # tout contre la flamme, un mur brûle : un rayon tombé là ferait une tache claire en face
 
     def feux(s, P, N, n=8, deux=False, flou=0., carre=None, boule=False):
         """ce que les lampes donnent en chaque point, avec les ombres : n rayons, de n endroits de son carré vers n endroits de la flamme ; deux : les deux côtés de chaque triangle comptent ; boule : une plante, qui en prend de partout"""
         E = np.zeros((len(P), 3))
         if not s.lampes or not len(P): return E
-        from scipy.spatial import cKDTree
         A = cKDTree(P); large = flou if carre is None else np.linalg.norm(carre, axis=2).max()
         for q in s.lampes:
             i = np.array(A.query_ball_point(q["p"], q["portee"] + large), int)
@@ -69,16 +75,24 @@ class Scene:
             U, W = repere(N[i]) if flou else (0, 0); e = np.zeros(len(i))
             for j in range(n):
                 x, y = (j * .7549) % 1, (j * .5698 + .5) % 1; Q = P[i] + (U * ((x - .5) * flou) + W * ((y - .5) * flou) if flou else carre[i, 0] + carre[i, 1] * x + carre[i, 2] * y if carre is not None else 0); a = j * 2.399963; D = q["p"] + q.get("taille", .05) * np.array([np.cos(a), .9 * np.sin(1.7 * a), np.sin(a)]) - Q; l = np.maximum(np.linalg.norm(D, axis=1), 1e-3); D /= l[:, None]; c = (N[i] * D).sum(1) if not boule else np.full(len(i), .5); m = np.sign(c) if deux else 1.; c = c * m
-                f = np.maximum(c, 0) / (l * l + .05) * np.maximum(1 - (l / q["portee"]) ** 4, 0) ** 2 * (1 - q.get("chapeau", .6) * np.clip((-D[:, 1] - .1) * 1.4, 0, 1))   # son chapeau garde la lumière en bas
+                f = np.maximum(c, 0) / (l * l + q.get("doux", .05)) * np.maximum(1 - (l / q["portee"]) ** 4, 0) ** 2 * (1 - q.get("chapeau", .6) * np.clip((-D[:, 1] - .1) * 1.4, 0, 1))   # son chapeau garde la lumière en bas
                 if q.get("vers") is not None: f *= .45 + .55 * np.clip(.35 - (D @ q["vers"]) * 1.3, 0, 1)
                 if q.get("vise") is not None: w = np.clip((-(D @ q["vise"]) - q["cone"] + .22) / .44, 0, 1); f *= w * w * (3 - 2 * w)
+                if q.get("rond") is not None: o, r1, r2 = q["rond"]; f *= np.clip((r2 - np.hypot(Q[:, 0] - o[0], Q[:, 2] - o[1])) / (r2 - r1), 0, 1)
                 k = np.flatnonzero(f > 1e-5); Q = Q[k] + (N[i[k]] * (m[k] if deux else 1.)[:, None] * .03 if deux else 0); e[k] += f[k] * s.libre(Q, D[k], l[k] - q.get("garde", .20))
             E[i] += (e / n)[:, None] * q["couleur"]
         return E
 
     def ambiant(s, P, N, n=32, renvoi=True):
-        """le ciel, et ce que tout le reste renvoie (le soleil une fois, le ciel à peu près)"""
-        T, B = repere(N); E = np.zeros((len(P), 3)); tour = np.random.default_rng(len(P)).uniform(0, 6.2832, len(P)); co, si = np.cos(tour)[:, None], np.sin(tour)[:, None]; T, B = T * co + B * si, B * co - T * si   # chaque point tourne ses rayons : le bruit ne fait pas de bandes
+        """le ciel, et ce que tout le reste renvoie ; près d'une lanterne, beaucoup plus de rayons : ce qui renvoie le plus est tout petit"""
+        if s.recu is None: return s.hemisphere(P, N, n, renvoi)
+        E = np.zeros((len(P), 3)); pres = s.autour.query(P, distance_upper_bound=13.)[0] < 13.
+        for m, r in ((pres, max(60, 2 * n)), (~pres, n)): E[m] = s.hemisphere(P[m], N[m], r, renvoi) if m.any() else 0.
+        return E
+
+    def hemisphere(s, P, N, n, renvoi=True):
+        """n rayons par point : le ciel, et ce que tout le reste renvoie (le soleil une fois, le ciel à peu près)"""
+        T, B = repere(N); E = np.zeros((len(P), 3)); tour = 6.2832 * hasard(*np.floor(P * [32, 8, 32] + .5).T); co, si = np.cos(tour)[:, None], np.sin(tour)[:, None]; T, B = T * co + B * si, B * co - T * si   # chaque point tourne ses rayons : le bruit ne fait pas de bandes
         for a, h, b in fibonacci(n):
             D = (T * a + N * h + B * b).astype("f4"); r = s.S.run(np.ascontiguousarray(P, "f4"), D, output=1); q = r["primID"]; ciel = q < 0; y = np.maximum(D[:, 1], 0)[:, None]; L = np.where(ciel[:, None], HORIZON + (ZENITH - HORIZON) * np.sqrt(y), 0.)
             L[ciel & (D[:, 1] < 0)] = MER   # vers le bas, sans rien toucher : la mer

@@ -4,7 +4,7 @@ Une carte = un dessin tourné vers la caméra, en trois tons (0 sombre, 1/2 moye
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import planche
-from grece_lumiere import SOIR, SOL, selon, ton as eclat
+from grece_lumiere import NUIT, SOIR, SOL, selon, ton as eclat
 from grece_trace import bruit, demi
 from relief import lisse
 from scipy.spatial import cKDTree
@@ -375,11 +375,11 @@ class Jardin:
         """la lumière de chaque carte : au soleil, ou à l'ombre d'un mur (bleutée)"""
         P = np.array([k[1:4] for k in s.K]); l, a = np.array([k[4:6] for k in s.K]).T; v = np.zeros(len(P)); B = np.cross(SOL, [0, 1., 0]); B /= np.linalg.norm(B)
         for u, w in ((0, .62), (.28, .5), (-.28, .5), (0, .85), (0, .3)): Q = P + np.c_[0 * a, a * w, 0 * a] + SOL * (.62 * np.maximum(l, a * .6))[:, None] + B * (u * l)[:, None]; v += scene.libre(Q.astype("f4"), np.broadcast_to(SOL.astype("f4"), Q.shape)) / 5
-        ombre, plein = np.array(selon(((.56, .63, .80), (1., 1., 1.)), ((.60, .55, .70), (1.06, .88, .72)), ((.165, .215, .375), (.345, .425, .625))))
+        ombre, plein = np.array(selon(((.56, .63, .80), (1., 1., 1.)), ((.60, .55, .70), (1.06, .88, .72)), ((.152, .215, .410), (.318, .425, .690)))); paille = lambda m: np.where(np.asarray(m)[:, None], (.93, 1., 1.16), 1.) if NUIT else 1.   # la nuit, une herbe dorée devient grise et bleue, comme la terre
         if SOIR: plein = np.where(np.array([DESSINS[k[0]][6] == DOREE for k in s.K])[:, None], (1., .93, .88), plein)   # une herbe déjà dorée virait à l'orange vif
-        au_sol = np.array(selon([.70, .74, .80], [.68, .61, .69], [.235, .285, .430])); s.ton = np.array([k[6] for k in s.K]) * ajouter_lampes(scene, P + np.c_[0 * a, a * .5, 0 * a], np.where(np.isin(s.B, AU_SOL)[:, None], au_sol, ombre) * (1 - v[:, None]) + plein * v[:, None])   # au ras du sol, l'ombre est claire comme lui : sinon, une plante basse y ressemble à une pierre bleue
+        au_sol = np.array(selon([.70, .74, .80], [.68, .61, .69], [.216, .285, .475])); s.ton = np.array([k[6] for k in s.K]) * ajouter_lampes(scene, P + np.c_[0 * a, a * .5, 0 * a], (np.where(np.isin(s.B, AU_SOL)[:, None], au_sol, ombre) * (1 - v[:, None]) + plein * v[:, None]) * paille([DESSINS[k[0]][6] == DOREE for k in s.K]))   # au ras du sol, l'ombre est claire comme lui : sinon, une plante basse y ressemble à une pierre bleue
         T = np.array(s.touffe, float).reshape(-1, 6); v = np.mean([scene.libre((T[:, :3] + np.outer(T[:, 4] * h, [0, 1, 0]) + SOL * (.35 * T[:, 3:4])).astype("f4"), np.broadcast_to(SOL.astype("f4"), (len(T), 3))) for h in (.35, .75)], 0)[:, None]   # les petites touffes aussi
-        plein = np.where(T[:, 5:] < 3, (1., .93, .88), (1.06, .88, .72)) if SOIR else plein if not SOIR and selon(0, 0, 1) else 1.; s.ton_touffes = ajouter_lampes(scene, T[:, :3] + [0, .2, 0], au_sol * (1 - v) + plein * v)
+        plein = np.where(T[:, 5:] < 3, (1., .93, .88), (1.06, .88, .72)) if SOIR else plein if not SOIR and selon(0, 0, 1) else 1.; s.ton_touffes = ajouter_lampes(scene, T[:, :3] + [0, .2, 0], (au_sol * (1 - v) + plein * v) * paille(T[:, 5] < 3))
         g, k = s.pente(T[:, 0], T[:, 2]); l, u = T[:, 3], s.v.R.voie.place(T[:, 0], T[:, 2])[1]; b = np.minimum(l * (.10 + .5 * k), .5); P = T[:, :3] + np.outer(T[:, 4] * .5, [0, 1, 0])
         for d in (2, 5, 9, 15, 28, 45):   # une touffe passe devant le sol, jamais devant un mur
             w = np.maximum(u - d, 0); c = s.v.axe(w)[0]; D = np.c_[c[:, 0], s.v.y(w) + 2.9, c[:, 1]] - P; D /= np.linalg.norm(D, axis=1, keepdims=True); r = scene.socle.S.run(P.astype("f4"), D.astype("f4"), output=1); b = np.where(r["primID"] >= scene.sol, np.clip(r["tfar"] - .06, 0, b), b)

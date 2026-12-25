@@ -38,7 +38,7 @@ def posee(v, b, y):
 BLANCHE = np.array((1.06, .82, .52))   # les lumières cachées sont moins dorées que les lanternes : sous une lumière orange, un dôme bleu devient noir
 def cachee(v, b, p, vers, force, portee, cone=.45, **k):
     """la nuit seulement : une lampe qu'on ne voit pas, au pied d'une église ou d'un moulin ; vers : où elle regarde ; cone : où finit sa lumière"""
-    v.lampes.append(dict(p=b.poser(np.array(p, float)), couleur=BLANCHE * force, portee=portee, vise=b.tourner(un(np.array(vers, float))), cone=cone, chapeau=0., taille=.22, garde=.35, nuit=True, **k))
+    v.lampes.append(dict(p=b.poser(np.array(p, float)), couleur=BLANCHE * force, portee=portee, vise=b.tourner(un(np.array(vers, float))), cone=cone, chapeau=0., taille=.22, garde=.35, doux=.35, nuit=True, **k))
 
 
 def eclairer(v, scene):
@@ -48,11 +48,13 @@ def eclairer(v, scene):
         for c, r in getattr(b, "domes", []):   # du côté de la route : deux lumières au bord du toit
             m = b.poser(c); p, u = v.R.voie.place(m[[0]], m[[2]])[:2]; q = v.axe(float(u[0]))[0] - m[[0, 2]]
             if float(p[0]) > 260: continue
+            bas = lambda P: scene.S.run(P.astype("f4"), np.tile(np.array([[0, -1, 0]], "f4"), (len(P), 1)), query="DISTANCE")
             q = np.array([q[0], 0., q[1]]); a = np.arctan2(q @ b.tourner(S), q @ b.tourner(O))
             for s in (a - .75, a + .75):
                 d = np.array([np.sin(s), 0, np.cos(s)]); e = 2.6
                 while e > 1.1 and not scene.libre(b.poser(c + d * (r + e) - Y * .9)[None].astype("f4"), b.tourner(-d)[None].astype("f4"), e - .15).all(): e -= .5   # un mur entre elle et le dôme : plus près
-                cachee(v, b, c + d * (r + e) - Y * .9, -d * (r * .3 + e) + Y * (.9 + r * .55), .55 * (e + .4) ** 2, r * 2 + 6.)
+                k = np.arange(.5, 2.7, .1); t = bas(b.poser(c + d * (r + k)[:, None] - Y * .9)); w = np.flatnonzero(np.abs(t - t[0]) > .12); toit = k[w[0] - 1] if len(w) else k[-1]   # jusqu'où va la terrasse, avant son muret
+                cachee(v, b, c + d * (r + e) - Y * .9, -d * (r * .3 + e) + Y * (.9 + r * .55), .55 * (e + .4) ** 2, r * 2 + 6., rond=(m[[0, 2]], r + .15, r + max(toit, .6) + .12))   # elle n'éclaire que le dôme et la terrasse autour : rien sur les murets, ni chez les voisins
         for x, y, o, e, w in getattr(b, "clochers", []): cachee(v, b, (x, y + .1, o + 1.7), (0, .75, -1), 1.9, 9.); cachee(v, b, (x, y + .1, o - e - 1.7), (0, .75, 1), 1.3, 9.)
         if getattr(b, "facades", None): w, y, h = b.facades; [cachee(v, b, (x, y + .25, 1.6 + h * .30), (0, .42 * h, -1.6 - h * .30), .30 * (1.6 + h * .30) ** 2, h * 1.6 + 4.) for x in ((w / 2,) if w < 8 else (w * .2, w * .8))]
         if getattr(b, "tour", None): y, r, h = b.tour; [cachee(v, b, (np.sin(a) * (r + 2.6), y + .35, np.cos(a) * (r + 2.6)), (-np.sin(a), .85, -np.cos(a)), 2.9, 14.) for a in (-.9, .9, np.pi)]

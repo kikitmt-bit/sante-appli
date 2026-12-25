@@ -11,6 +11,7 @@ AMBIANCES.jour.glsl = `
   vec3 brumeVers(vec3 d) { return mix(BRUME, LUEUR, min(pow(max(dot(normalize(d), SOLEIL), 0.), 5.) * .6, 1.)); }
   vec3 reglage(vec3 c) { float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.15); c = c * vec3(1.05, 1., .96) + vec3(0., .01, .04) * (1. - c);
     return c + vec3(-.03, 0., .055) * (1. - smoothstep(0., .55, l)) + vec3(.05, .02, -.03) * smoothstep(.45, 1., l); }
+  vec3 lune(vec3 c, float k) { return ${NUIT ? "mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, k) * vec3(.97, 1., 1.06)" : "c"}; }   // sous la lune, l'œil voit moins les couleurs, et tout tire vers le bleu : la terre, les enduits ; la lumière des lanternes garde la sienne
   float voile(float d) { return .60 * (1. - exp(-max(d - 20., 0.) * .00062)); }   // ce que l'air cache : 5 % à 150 m, un quart à un kilomètre
   const vec3 FA = AIR, FB = AIR, FC = AIR, VO = AIR;
   vec3 matSol(vec3 c) { return c; }
@@ -41,7 +42,7 @@ const terre = ({loin = false, detail = "", roche = false, crete = false}) => {
   const vs = `${LUMIERE} uniform vec2 uOrigine, uDemi, uForce; uniform highp vec4 uCadre; attribute vec4 aSoleil; ${roche ? "attribute vec4 aRoche; attribute vec2 aCouche; varying vec4 vRoche; varying highp vec2 vCouche;" : ""}
     varying vec3 vClair, vVoile; ${loin ? "varying highp vec2 vSol;" : "varying highp vec4 vSol; varying float vPres;"} ${grain ? "varying vec4 vGrain;" : ""}
     void main() { vec4 mv = viewMatrix * vec4(position, 1.); float d = -mv.z, b = voile(d); gl_Position = projectionMatrix * mv; vVoile = AIR * b;
-      ${loin ? "vClair = vec3(1. - b); vSol = (position.xz - uCadre.xy) / uCadre.zw;" : `vClair = reglage(aSoleil.rgb) * 1.9921875 * (1. - b); vPres = clamp(1.7 - .04 * d, 0., 1.); vSol = vec4((position.xz - uOrigine) / ${GRECE.cote}., position.xz * ${detail ? ".2" : "mix(.135135, .27, step(.25, aSoleil.a))"});`}
+      ${loin ? `vClair = ${NUIT ? "lune(vec3(.714, .627, .478), .5) / vec3(.714, .627, .478)" : "vec3(1.)"} * (1. - b); vSol = (position.xz - uCadre.xy) / uCadre.zw;` : `vClair = ${NUIT && !detail ? "lune(aSoleil.rgb, .5)" : "reglage(aSoleil.rgb)"} * 1.9921875 * (1. - b); vPres = clamp(1.7 - .04 * d, 0., 1.); vSol = vec4((position.xz - uOrigine) / ${GRECE.cote}., position.xz * ${detail ? ".2" : "mix(.135135, .27, step(.25, aSoleil.a))"});`}
       ${grain ? "float nu = 1. - step(.25, aSoleil.a); vGrain = vec4(mix(vec3(uForce.x * vPres), " + selon("vec3(1.5, 1.4, .95)", "vec3(1.1, 1.05, .8)") + " * uForce.y * clamp(1.6 - .024 * d, 0., 1.), nu), nu);" : ""}
       ${roche ? "vRoche = vec4(aRoche.rgb * 1.3 * (1. - b), aRoche.a); vCouche = aCouche;" : ""}
       ${crete ? "gl_Position.y += gl_Position.w / uDemi.y; float r = gl_Position.w * 1.01 + .1; gl_Position.z = (projectionMatrix[3].z / r - projectionMatrix[2].z) * gl_Position.w;" : ""} }`;
@@ -61,7 +62,7 @@ Object.assign(MATIERES, {sol: terre({}), dalles: terre({detail: "dalles"}), quai
 /* ---- les murs blancs ---- la couleur de l'enduit aux coins, et une image de la lumière reçue (clarte.webp), huit points par mètre : ombres portées douces, coins, reflets d'un mur sur l'autre.
    aTon.w : deux faces au même endroit, celle-ci passe derrière (ecarter, atelier/grece_formes.py) : sa profondeur recule de quelques crans de la carte graphique, un peu plus de près, où les murs se voient de biais */
 MATIERES.blanc = matiere({side: THREE.FrontSide, uniforms: {uClarte: GRECE.clarte}, vertexShader: `${LUMIERE} attribute vec4 aTon; varying vec3 vC, vV; varying highp vec2 vU;
-    void main() { vec4 q = viewMatrix * vec4(position, 1.); float b = voile(-q.z); vC = aTon.rgb * 1.3333 * (1. - b); vV = AIR * b; vU = uv; gl_Position = projectionMatrix * q; gl_Position.z += aTon.w * gl_Position.w * mix(.002, .0004, clamp(-q.z * .0125, 0., 1.)); }`,
+    void main() { vec4 q = viewMatrix * vec4(position, 1.); float b = voile(-q.z); vC = lune(aTon.rgb, .74) * 1.3333 * (1. - b); vV = AIR * b; vU = uv; gl_Position = projectionMatrix * q; gl_Position.z += aTon.w * gl_Position.w * mix(.002, .0004, clamp(-q.z * .0125, 0., 1.)); }`,
   fragmentShader: "precision mediump float; uniform sampler2D uClarte; varying vec3 vC, vV; varying highp vec2 vU; void main() { gl_FragColor = vec4(texture2D(uClarte, vU).rgb * vC + vV, 1.); }"});
 
 /* le bord des murs : comme lisseAretes, mais jusqu'à quatre cents mètres ; du blanc sur la mer bleue fait des marches d'escalier de très loin. aM.w : le bord d'une face seule, qui ne se voit pas de dos */

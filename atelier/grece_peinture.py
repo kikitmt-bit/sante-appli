@@ -3,6 +3,7 @@ import threading
 import cv2, numpy as np
 from scipy import ndimage
 import grece_ciel, grece_nappe, grece_trace, relief
+from grece_lumiere import hasard
 from grece_nappe import QUAI, ROUTE, RUELLE, TERRE
 from grece_trace import bruit, demi, paquets, polygone
 from relief import lisse
@@ -58,11 +59,6 @@ def couleurs(R, x, z, h, raide, falaise, bati=None, herbe=None):
     poser(POUSSIERE, village * .55); poser(CIMENT, village * lisse(-.1, .7, n2 + .4 * n3) * .7); u, v = coupe(R, x, z, h, raideur(R, x, z, 3.)); H, L = falaise.shape[:2]; r = falaise[np.clip((v * H).astype(int), 0, H - 1), (u * L).astype(int) % L] / 255.; pres = lisse(70, 30, axe); raide = raide - talus(R, x, z); poser(r, lisse(.68 + .14 * pres, .98 + .18 * pres, raide)); poser(r * .4 + V(196, 172, 140) * .6, lisse(.46, .68, raide) * (1 - lisse(.68, .98, raide)) * (1 - .55 * pres))   # la roche, et ses éboulis ; près de la route, c'est la matière « roche » qui la peint, d'un trait net
     if bati is not None: d = bati(x, z); poser(CHAUX * (1 + .035 * n3 + .02 * n4)[:, None], (lisse(9., 2.2, d) * village + lisse(2.9, 1.1, d + .9 * n4) * (1 - village)) * .92)   # entre les maisons du village, tout est cimenté et passé à la chaux ; une maison des champs a seulement sa bordure
     poser(SEL, lisse(4.2, 1.6, h + .5 * n3) * lisse(-.2, .2, mer) * .7); poser(MOUILLE, lisse(1.15, .35, h + .25 * n3) * .9); return C
-
-
-def hasard(i, j, k):
-    """un nombre de 0 à 1 pour la case (i, j) du pays, toujours le même : deux images du même endroit s'accordent"""
-    h = (i.astype(np.int64) * 374761393 + j.astype(np.int64) * 668265263 + k * 1442695041).astype(np.uint64) & np.uint64(0xffffffff); h = ((h ^ (h >> np.uint64(13))) * np.uint64(1274126177)) & np.uint64(0xffffffff); return ((h ^ (h >> np.uint64(16))) & np.uint64(0xffffffff)).astype(float) / 2 ** 32
 
 
 def buissonner(R, C, x0, z0, pas):
