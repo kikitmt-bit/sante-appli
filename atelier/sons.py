@@ -444,11 +444,9 @@ def pluie(h):   # la pluie sur l'herbe et la route : un froissement doux, et de 
     a = rond(d, ou, L); return passe(.55 * a / a.std() + souffle(h, d, lambda f: bosse(1900, .95)(f) + .25 * bosse(600, .7)(f)) * houle(h, d, .7, .75), None, 5200)
 
 
-@son(6)
-def mouille(h):   # le pneu sur la route mouillée : l'eau qui s'ouvre et se referme derrière la roue, un « chhh » grave et doux (Kiki, 25/12 : le premier sifflait) ; et de petites gouttes qui retombent
-    d, L, ou = 6, [], []
-    for _ in range(int(26 * d)): L.append(h.lognormal(0, .5) * grain(h, np.exp(h.uniform(np.log(700), np.log(1900))), 4, .016, .55)); ou.append(h.uniform(0, d))
-    a = rond(d, ou, L); return passe(souffle(h, d, lambda f: bosse(980, .85)(f) + .30 * bosse(2100, .55)(f)) * houle(h, d, 5, .62) * houle(h, d, .6, .7) + .16 * a / a.std(), 260, 3000)
+@son(8)
+def mouille(h):   # la route mouillée : la même route, plus feutrée, avec un filet d'eau sous le pneu ; ni goutte, ni battement, rien d'aigu (Kiki, 25/12 : les deux premiers étaient « à revoir »)
+    d = 8; return passe(souffle(h, d, lambda f: bosse(520, .60)(f) + .20 * bosse(1250, .45)(f)) * houle(h, d, .45, .78), 220, 2000)
 
 
 @son()
@@ -472,13 +470,37 @@ def chemin(P, d):
     t = temps(d); x = np.interp(t, *zip(*P)); k = int(.09 * FS); return np.convolve(np.pad(x, k, "edge"), np.hanning(2 * k + 1) / np.hanning(2 * k + 1).sum(), "valid")
 
 
+def gorge(h, f0, d, tube, bouche, rauque, souffle_=.02):
+    """une vraie gorge : des bouffées d'air, une par battement, jamais deux pareilles, dans un tube dont les résonances bougent.
+    f0(t) : la note ; tube : [(Hz bouche fermée, Hz ouverte, largeur)] ; bouche(t) : 0 fermée, 1 ouverte ; rauque : de combien un battement sur deux est plus faible"""
+    n = int(d * FS); s = np.zeros(n); T = 0.; k = 0; derive = 0.
+    while T < d - .02:   # le battement : l'air s'ouvre un chemin, puis se referme d'un coup ; c'est ce coup qui sonne
+        derive = .92 * derive + .008 * h.normal(); f = f0(T) * (1 + derive + .004 * h.normal()); N = FS / f; i = int(T * FS); m = int(N * .62); u = np.arange(m) / m; o = bouche(T); g = (1 - rauque * o * (k % 2)) * (1 + .06 * h.normal())
+        x = np.where(u < .70, .5 * (1 - np.cos(np.pi * u / .70)), np.cos(np.pi / 2 * (u - .70) / .30)); x = x + souffle_ * (1 + 2 * o) * h.normal(size=m) * x; e = min(n, i + m) - i; s[i: i + e] += g * x[:e]; T += 1 / f; k += 1
+    s = np.diff(s, prepend=0.); y = [0.] * n; x = s.tolist(); B = [bouche(i / FS) for i in range(0, n, 64)]
+    for a, b, w in tube:   # les résonances, l'une après l'autre ; elles glissent quand la bouche s'ouvre
+        y1 = y2 = 0.; y = [0.] * n
+        for i in range(n):
+            if i % 64 == 0: F = a + (b - a) * B[i // 64]; r = np.exp(-np.pi * w / FS); c1 = float(2 * r * np.cos(PI2 * F / FS)); c2 = float(-r * r); g = 1 - c1 - c2
+            v = g * x[i] + c1 * y1 + c2 * y2; y2 = y1; y1 = v; y[i] = v
+        x = y
+    return np.array(y)
+
+
 @son()
-def vache(h):   # une vache, de l'autre côté du pré : la gorge d'abord fermée (« mmm »), la bouche qui s'ouvre, la note qui monte puis retombe (Kiki, 25/12 : la première sonnait comme une corne)
-    d = 2.35; t = temps(d); n = len(t); lent = lambda f1: (lambda s: s / s.std())(souffle(h, d, lambda f: (f < f1) * 1.))
-    f0 = chemin([(0, 88), (.45, 96), (.95, 142), (1.45, 151), (1.9, 128), (2.35, 92)], d) * (1 + .010 * lent(9) + .006 * lent(38)); p = PI2 * np.cumsum(f0) / FS; o = chemin([(0, 0), (.38, .04), (.85, .85), (1.4, 1), (1.85, .55), (2.35, .12)], d)
-    F = [(225 + 150 * o, 62, 1.), (560 + 170 * o, 88, .10 + .62 * o), (930 + 130 * o, 120, .03 + .34 * o), (1330 + 60 * o, 160, .15 * o), (1750, 210, .06 * o)]; s = 0   # une grande gorge : une résonance tous les 330 Hz environ
-    for k in range(1, 20): f = f0 * k; s = s + np.sin(k * p + 2.3 * k * k) / k ** .9 * sum(a / (1 + ((f - c) / w) ** 2) for c, w, a in F)
-    rauque = 1 + .16 * o * np.sin(p / 2 + .6) + .07 * lent(30); s = s * rauque + .03 * o * coup(h.normal(size=n), 350, 1400); e = chemin([(0, 0), (.12, .35), (.5, .5), (1.05, 1), (1.6, .85), (2.05, .32), (2.35, 0)], d); return dehors(coup(s * e, 70, 1700), h, .42, 1.1)
+def vache(h):   # une vache, de l'autre côté du pré (Kiki, 25/12 : la première sonnait comme une corne, la deuxième n'allait pas non plus) : basse, courte, la bouche fermée d'abord, puis qui s'ouvre à moitié
+    d = 1.9; c = lambda P: (lambda t: float(np.interp(t, *zip(*P)))); f0 = c([(0, 92), (.35, 98), (.75, 121), (1.15, 126), (1.5, 108), (1.9, 84)]); o = c([(0, 0), (.42, .02), (.72, .7), (1.15, .85), (1.5, .45), (1.9, .05)])
+    s = gorge(h, f0, d, [(190, 265, 55), (420, 560, 80), (760, 905, 110), (1120, 1240, 150), (1500, 1580, 210)], o, .16); e = chemin([(0, 0), (.10, .30), (.45, .45), (.85, 1), (1.2, .92), (1.55, .42), (1.9, 0)], d)
+    return dehors(coup(s * e[:len(s)], 75, 1250), h, .5, 1.2)
+
+
+@son()
+def clarines(h):   # un troupeau qui broute, là-bas : deux ou trois cloches de tôle, graves et mates, au hasard des pas
+    L = []
+    for f, n, a in ((392, 5, 1.), (466, 4, .7), (311, 3, .8)):
+        M = [(f, 1, .42), (f * 1.52, .5, .26), (f * 2.31, .24, .14), (f * 3.38, .09, .07)]; t = h.uniform(.05, .9)
+        for _ in range(n): L.append((t, a * h.uniform(.35, 1) * tinte([(q * (1 + .002 * h.normal()), b * h.uniform(.7, 1.2), r) for q, b, r in M], 1.6, .003))); t += h.choice([.31, .62, .95, 1.4]) * h.uniform(.85, 1.2)
+    return dehors(coup(poser(6.2, L), 200, 1900), h, .45, 1.1)
 
 
 @son(6)
