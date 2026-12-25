@@ -30,10 +30,11 @@ function choisirMorceau() {   // à chaque image, juste avant de choisir ce qui 
 const quatreImages = async () => { for (let i = 0; i < (MORCEAU.presse ? 1 : 4); i++) await souffler(); };   // pressé : le jeu n'a pas commencé, rien ne bouge encore à l'écran
 const RIEN = new THREE.MeshBasicMaterial();   // gardée : la refaire à chaque morceau coûtait 40 ms
 async function envoyerMailles(mailles) {   // chaque tableau de nombres part seul : le moteur le garde pour le vrai maillage
-  const cible = new THREE.WebGLRenderTarget(4, 4), petite = new THREE.Scene(), partis = new Set(), petites = []; petite.autoUpdate = false;
+  const cible = new THREE.WebGLRenderTarget(4, 4), petite = new THREE.Scene(), partis = new Set(), petites = []; let octets = 0; petite.autoUpdate = false;
   for (const o of mailles) for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) {
     if (partis.has(a)) continue; partis.add(a); const g = new THREE.BufferGeometry(), des = a === o.geometry.index; g.setAttribute("position", des ? o.geometry.attributes.position : a); if (des) g.setIndex(a); g.setDrawRange(0, 3); g.boundingSphere = o.geometry.boundingSphere;
-    petites.push(g); const m = new THREE.Mesh(g, RIEN); m.frustumCulled = false; petite.children = [m]; renderer.setRenderTarget(cible); renderer.render(petite, camera); renderer.setRenderTarget(null); await quatreImages();
+    petites.push(g); const m = new THREE.Mesh(g, RIEN); m.frustumCulled = false; petite.children = [m]; renderer.setRenderTarget(cible); renderer.render(petite, camera); renderer.setRenderTarget(null);
+    if (!MORCEAU.presse || (octets += a.array.byteLength) > 2e6) { octets = 0; await quatreImages(); }   // pressé : rien ne bouge à l'écran, deux mégaoctets d'un coup
   }
   cible.dispose(); return petites;   // rendues avec le morceau, quand on l'oublie : pas avant, elles partagent ses tableaux
 }
@@ -47,11 +48,17 @@ async function envoyerSol(image) {   // l'image du sol, par bandes ; ses version
   }
   return t;
 }
-async function deplierMonde(blob) {   // par tranches de 96 Ko, une par image : déplié d'un coup, il arrêtait l'image 0,2 s sur le vélo (24/12)
+async function deplierMonde(blob) {   // en roulant : par tranches de 96 Ko, une par image ; déplié d'un coup, il arrêtait l'image 0,2 s sur le vélo (24/12)
   const [a, b] = new Uint8Array(await blob.slice(0, 2).arrayBuffer()); if (a !== 0x1f || b !== 0x8b) return blob;
-  const d = new DecompressionStream("gzip"), w = d.writable.getWriter(), entier = new Response(d.readable).blob();
-  const verser = async () => { for (let i = 0, pas; i < blob.size; i += pas) { pas = (MORCEAU.presse ? 16 : 1) * 96 * 1024; await w.write(await blob.slice(i, i + pas).arrayBuffer()); await souffler(); } await w.close(); };   // relu à chaque tranche : les photos de la fin pressent une lecture commencée en roulant
-  return (await Promise.all([entier, verser()]))[0];
+  if (!MORCEAU.presse) {
+    const d = new DecompressionStream("gzip"), w = d.writable.getWriter(), entier = new Response(d.readable).blob(), pas = 96 * 1024; let i = 0;
+    for (; i < blob.size && !MORCEAU.presse; i += pas) { await w.write(await blob.slice(i, i + pas).arrayBuffer()); await souffler(); }
+    if (i >= blob.size) { await w.close(); return entier; }
+    entier.catch(() => {}); w.abort().catch(() => {});   // les photos de la fin pressent une lecture commencée en roulant : on recommence, d'un trait
+  }
+  const d = new DecompressionStream("gzip"), w = d.writable.getWriter(), r = d.readable.getReader(), L = [], tout = blob.arrayBuffer().then(x => { w.write(x); return w.close(); });   // pressé : rien ne bouge, tout de suite ; bout par bout, il attendait l'écran à chaque fois (dix secondes par morceau)
+  for (;;) { const {done, value} = await r.read(); if (done) break; L.push(value); }
+  await tout; return new Blob(L);
 }
 async function lireMorceau(k) {
   const bout = k ? `-${k}` : "", [paquet, image] = await Promise.all([lireFichier(`monde${bout}.gz`, () => {}).then(deplierMonde).then(deballer), lireFichier(`chemins${bout}.webp`, () => {}).then(bitmap)]); await quatreImages();

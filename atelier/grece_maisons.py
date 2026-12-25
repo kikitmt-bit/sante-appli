@@ -20,7 +20,7 @@ def forme(x, y, l, h, arc=0., n=8, plus=0.):
     t = np.linspace(0, np.pi, n + 1); return np.array([(x0, y0), (x1, y0), *np.c_[(x0 + x1) / 2 + (x1 - x0) / 2 * np.cos(t), y1 + (arc + plus) * np.sin(t)]])
 
 
-def ouvrir(b, x, y, l, h, sorte, tons, arc=0., prof=.2, cadre=None, volets=None, rebord=None, o=0., loin=False, seuil=0):
+def ouvrir(b, x, y, l, h, sorte, tons, arc=0., prof=.2, cadre=None, volets=None, rebord=None, o=0., loin=False, seuil=0, pied=None):
     """une porte ou une fenêtre : son creux, son dessin au fond ; rend le trou à faire dans le mur (aucun, vue de loin : elle est posée dessus)"""
     F = forme(x, y, l, h, arc, 5 if loin else 8)
     if sorte: b.dessin((0, 0, o + .03 if loin else o - prof), S, Y, F, sorte, tons, sort=0. if loin else prof + .03)
@@ -28,7 +28,7 @@ def ouvrir(b, x, y, l, h, sorte, tons, arc=0., prof=.2, cadre=None, volets=None,
     L = np.c_[F, np.full(len(F), o)]; f = b.fin; b.pres = True; b.ruban(np.r_[L, L[:1]], -O * prof, b.ton if getattr(b, "ton", None) is not None else BLANC); b.pres = False; b.fin = 1
     if cadre is not None: G = forme(x, y, l, h, arc, 8, .13); G[:2, 1] = y; b.plan((0, 0, o + .035), S, Y, bande(F, G), cadre)
     if rebord is not None: b.bloc((x - .10, y - .09, o), (x + l + .10, y, o + .09), rebord, "bd")
-    for i in range(seuil): b.bloc((x - .16 - .06 * i, y - .17 * (i + 1), o - .02), (x + l + .16 + .06 * i, y - .17 * i, o + .30 + .28 * i), BLANC, "bd")
+    for i in range(seuil): b.bloc((x - .16 - .06 * i, y - .17 * (i + 1) if pied is None or i < seuil - 1 else min(pied, y - .17 * (i + 1)), o - .02), (x + l + .16 + .06 * i, y - .17 * i - .012, o + .30 + .28 * i), BLANC, "bd")   # un doigt plus bas que le creux de la porte : jamais deux sols au même endroit
     b.fin = f
     if volets is not None: b.dessin((x - .03 - l * .52, y, o + .045), S, Y, (l * .52, h - arc), "volet", volets); b.dessin((x + l + .03, y, o + .045), S, Y, (l * .52, h - arc), "volet", volets)
     return F
@@ -45,18 +45,20 @@ def mur(b, F, trous, ton, o=0., dos=False, bords=(-S, S, None, Y)):
 
 
 def monter(b, x, y, l, h, o, prof, n, arc=0.):
-    """le sol monte devant la porte, ou jusque dans son creux : la porte et ses marches montent avec lui, jamais à moitié enterrées -> sa hauteur, sa taille, le nombre de marches"""
-    if getattr(b, "rue", None) is None: return y, h, n
-    sol = lambda k: b.rue.sol(b.poser(np.array([(s, 0., q) for s in np.linspace(x - .2, x + l + .2, 5) for q in k]))[:, [0, 2]]); d = float(sol((o - prof, o + .02, o + .32)).max()) + .06 - y
-    if .8 < d: return y, h, n   # une cour creusée dans la pente : son mur cache tout
-    d = max(d, 0.); y += d; h = max(h - d, min(h, 1.95 + arc * .5))
-    while n < 5 and y - .17 * n > float(sol((o + .32 + .28 * (n - 1),)).min()) + .03: n += 1
-    return y, h, n
+    """le sol monte devant la porte, ou jusque dans son creux : la porte et ses marches montent avec lui, jamais à moitié enterrées -> sa hauteur, sa taille, le nombre de marches, le bas de la dernière : dans une rue en pente, c'est elle qui rattrape le sol, jamais une marche de plus qui ne sortirait que d'un coin"""
+    if getattr(b, "rue", None) is None: return y, h, n, None
+    sol = lambda *k: b.rue.sol(b.poser(np.array([(s, 0., q) for s in np.linspace(x - .2, x + l + .2, 5) for q in k]))[:, [0, 2]]); d = float(sol(o - prof - .05, o - prof / 2, o + .02, o + .32).max()) + .10 - y
+    if .8 < d: return y, h, n, None   # une cour creusée dans la pente : son mur cache tout
+    d = max(d, 0.); y += d; h = max(h - d, min(h, 1.95 + arc * .5)); bord = lambda n: sol(o + .32 + .28 * (n - 1))
+    if not n: return y, h, 0, None   # sur une terrasse : de plain-pied
+    n = 1
+    while n < 5 and y - .17 * n > float(bord(n).mean()) + .06: n += 1
+    return y, h, n, float(bord(n).min()) - .06
 
 
 def porte(b, x, y, tons, l=1.0, h=2.1, arc=0., sorte="porte", loin=False, **k):
     """une porte ; ronde du haut, elle garde son imposte en éventail"""
-    if k.get("seuil") and not loin: b.portes = [*getattr(b, "portes", []), (x, x + l)]; y, h, k["seuil"] = monter(b, x, y, l, h, k.get("o", 0.), k.get("prof", .2), k["seuil"], arc)
+    if k.get("seuil") is not None and not loin: b.portes = [*getattr(b, "portes", []), (x, x + l)]; y, h, k["seuil"], k["pied"] = monter(b, x, y, l, h, k.get("o", 0.), k.get("prof", .2), k["seuil"], arc)
     if arc and not loin and l > .95 and arc > .3: F = ouvrir(b, x, y, l, h, None, None, arc, **k); p = k.get("prof", .2); o = k.get("o", 0.); b.dessin((0, 0, o - p), S, Y, forme(x, y, l, h - arc), sorte, tons, sort=p + .03); G = forme(x, y, l, h, arc)[2:]; b.dessin((0, 0, o - p), S, Y, G, "lunette", verre(tons), sort=p + .03); return F
     return ouvrir(b, x, y, l, h, sorte, tons, arc, loin=loin, **k)
 fenetre = lambda b, x, y, tons, l=.85, h=1.05, arc=0., sorte="fenetre", **k: ouvrir(b, x, y, l, h, sorte, verre(tons) if sorte in ("fenetre", "vitree", "petite", "lunette") else tons, arc, **k)

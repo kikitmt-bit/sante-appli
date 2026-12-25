@@ -69,7 +69,8 @@ class Paquet(emballage.Paquet):
                     touche = np.zeros(len(i), bool)
                     for w in range(q, q + 4): v = C[i] + x * S[i, w, :1] + [0, 1, 0] * S[i, w, 1:] - O[j]; l = np.linalg.norm(v, axis=1); g = np.flatnonzero(~touche); touche[g] = scene.socle.S.run(O[j[g]], (v[g] / l[g, None]).astype("f4"), query="DISTANCE") > l[g] - np.maximum(np.maximum(.35, biais[i[g]] + .1), .006 * l[g])   # biais : une plante se dessine un peu devant sa place
                     V[i[touche], j[touche]] = True
-            return k, V
+            W = V.copy(); q = np.flatnonzero(np.diff(ici) == 1); W[:, q] |= V[:, q + 1]; W[:, q + 1] |= V[:, q]   # une plante arrive un bout de route trop tôt et part un bout trop tard, jamais l'inverse
+            return k, W
         with ThreadPoolExecutor(4) as E:
             for k, V in [*E.map(un, s.lots), *E.map(plantes, s.bouquets)]:
                 T = np.zeros((len(V), nb), bool); T[:, ici] = V; v, t = V.sum(), V.size; s.mailles[k]["vue"] = s.tableau(np.packbits(T, axis=1, bitorder="little").ravel()); part[0] += v; part[1] += t

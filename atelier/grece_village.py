@@ -37,7 +37,7 @@ def percer(b, w, y, t, g, etage=0, porte_=None, cadre=None, volets=.4, marge=.7,
     n = max(1, int((w - marge) / 2.25)); X = (np.arange(n) + .5) * (w - .5) / n + .25; T = []; q = int(g.integers(n)) if porte_ is None else porte_; v = volets > g.random(); sorte = tirage(g, ("porte", 5), ("porte2", 3), ("vitree", 2)); arc = g.random() < .35
     for i, x in enumerate(X):
         if i == q and not etage:
-            l = 1.15 if sorte != "porte" else 1.; h = 2.45 if arc else 2.12; z = max(b.rue_y(x) + .16, y - .3) if getattr(b, "rue_y", None) else y; T.append(porte(b, x - l / 2, z, verre(t) if sorte == "vitree" else t, l, h, l / 2 if arc else 0., sorte, cadre=cadre, seuil=1))
+            l = 1.15 if sorte != "porte" else 1.; h = 2.45 if arc else 2.12; z = max(b.rue_y(x) + .16, y - .3) if getattr(b, "rue_y", None) else y; T.append(porte(b, x - l / 2, z, verre(t) if sorte == "vitree" else t, l, h, l / 2 if arc else 0., sorte, cadre=cadre, seuil=int(getattr(b, "rue_y", None) is not None)))
         elif g.random() < .13 and not etage: T.append(fenetre(b, x - .28, y + 1.35, t, .56, .56, sorte="petite"))
         else: l, h = (.85, 1.25) if not etage else (.8, 1.2); a = .4 if arc and not v else 0.; T.append(fenetre(b, x - l / 2, y + .92, t, l, h, a, cadre=cadre, volets=t if v and w / n > 2. else None, rebord=None if cadre is not None or a else BLANC))
     return T

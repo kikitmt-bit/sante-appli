@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage
 import relief
-FENETRES = [(-756, -576), (-117, -576), (585, -576), (1269, -576)]   # le coin de chaque fenêtre ; de l'une à l'autre, un nombre entier de points peints
+FENETRES = [(-756, -576), (135, -576), (837, -576), (1269, -576)]   # le coin de chaque fenêtre ; de l'une à l'autre, un nombre entier de points peints ; la route finit à deux cents mètres au moins du bord d'en face : au passage, ce qui est devant est peint pareil des deux côtés
 MORCEAU = int(os.environ.get("GRECE_MORCEAU", 0)); (relief.X0, relief.Z0), relief.COTE = FENETRES[MORCEAU], 1152; relief.GX, relief.GZ, relief.GL, relief.GH = -1000, -1100, 4096, 1700
 import trace
 from relief import lisse
