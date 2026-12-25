@@ -2,6 +2,7 @@
 import numpy as np
 from vie_betes import cote, ecrire, espece, un
 from vie_gestes import tendre
+from vie_quatre_pattes import profil
 from vie_sculpture import Sculpture
 
 
@@ -55,39 +56,42 @@ def sculpter(*a, **k):
 
 @espece
 def heron():
-    """Le héron cendré : planté au bord de l'eau, le cou en S ; il s'envole lentement, le cou rentré, les pattes derrière."""
-    OS = oiseau((0, .56, 0), [(0, .60, .13), (0, .73, .205), (0, .86, .165)], (0, .985, .175), (.055, .615, .07), (.36, .62), (0, .53, -.20), (.032, .50, -.02), (.034, .27, -.055))
-    s = sculpter("heron", OS, pas=.006, triangles=(1700, 700, 240)); s.tube("corps", [(0, .50, -.22, .035, .035), (0, .525, -.13, .068, .072), (0, .56, 0, .080, .092), (0, .59, .10, .058, .072)], fond=.03)
-    s.tube("cou1", [(0, .60, .12, .040, .052), (0, .665, .185, .027, .034), (0, .73, .205, .022, .026)], fond=.03); s.tube("cou2", [(0, .73, .205, .022, .026), (0, .80, .190, .019, .022), (0, .86, .165, .018, .021)], fond=.01); s.tube("cou3", [(0, .86, .165, .018, .021), (0, .93, .158, .018, .020), (0, .985, .175, .021, .022)], fond=.01)
-    s.tube("tete", [(0, .990, .172, .023, .024), (0, .997, .205, .024, .024), (0, .990, .240, .016, .016)], fond=.012)
-    s.tube("tete", [(0, .990, .235, .011, .013), (0, .980, .30, .007, .009), (0, .968, .375, .002, .002)], part=s.part("bec", .003, (90, 40, 18))); h = s.part("huppe", .003, (110, 50, 0)); s.tube("tete", [(0, 1.012, .20, .012, .010), (0, 1.012, .16, .013, .010), (0, .985, .10, .007, .006), (0, .955, .045, .002, .002)], part=h)
-    s.boule("tete", (.0215, .999, .222), (.004, .006, .006), miroir=True, part=s.part("oeil", .0015, (40, 18, 0)))
-    P = s.part("patte", .004, (420, 190, 70)); s.tube("patte1_g", [(.032, .52, -.02, .022, .030), (.033, .42, -.04, .011, .013), (.034, .27, -.055, .0085, .0085)], miroir=True, part=P); s.tube("patte2_g", [(.034, .27, -.055, .0085, .0085), (.034, .12, -.035, .0062, .0062), (.034, .012, -.02, .0065, .0065)], miroir=True, part=P, fond=.004); s.tube("patte2_g", [(.034, .008, -.06, .0055, .005), (.034, .010, -.02, .0065, .006), (.036, .008, .055, .005, .0045)], miroir=True, part=P, fond=.006); s.tube("patte2_g", [(.034, .010, -.02, .005, .005), (.060, .008, .035, .0045, .0045)], miroir=True, part=P, fond=.004)
-    s.tube("pli_g", [(.050, .60, .085, .022, .045), (.070, .57, .0, .026, .072), (.055, .515, -.13, .020, .058), (.022, .465, -.25, .008, .020)], miroir=True, part=s.part("pli", .005, (320, 140, 50))); s.tube("queue", [(0, .53, -.19, .040, .016), (0, .505, -.30, .038, .009)], part=s.part("robe", .005, (70, 30, 12)))
+    """Le héron cendré : planté au bord de l'eau, le cou en S, le sourcil noir ; il s'envole lentement, le cou rentré, les pattes derrière."""
+    OS = oiseau((0, .56, 0), [(0, .60, .11), (0, .72, .205), (0, .845, .150)], (0, .965, .160), (.055, .615, .07), (.36, .62), (0, .53, -.20), (.032, .50, -.02), (.034, .27, -.055))
+    s = sculpter("heron", OS, pas=.0052, triangles=(2400, 900, 280), lisse=1.8); s.tube("corps", [(0, .488, -.235, .030, .026), (0, .520, -.140, .066, .068), (0, .560, 0, .080, .090), (0, .594, .095, .058, .072)], fond=.03)
+    s.tube("cou1", [(0, .598, .095, .044, .060), (0, .655, .180, .028, .037), (0, .72, .206, .0225, .027)], fond=.035); s.tube("cou2", [(0, .72, .206, .0225, .027), (0, .785, .182, .020, .024), (0, .845, .150, .019, .023)], fond=.01); s.tube("cou3", [(0, .845, .150, .019, .023), (0, .905, .138, .0185, .022), (0, .965, .158, .021, .024)], fond=.01)
+    s.tube("tete", [(0, .970, .150, .0215, .0225), (0, .981, .186, .0245, .0250), (0, .975, .226, .0165, .0170)], fond=.012); s.tube("cou1", [(0, .610, .150, .020, .030), (0, .540, .165, .013, .018), (0, .475, .150, .003, .004)], fond=.02)   # les longues plumes du poitrail
+    s.tube("tete", [(0, .974, .220, .0125, .0140), (0, .967, .290, .0082, .0098), (0, .957, .372, .0015, .0015)], part=s.part("bec", .0028, (110, 50, 20))); s.tube("tete", [(.007, .993, .176, .009, .008), (.006, .978, .118, .0075, .0065), (.003, .948, .060, .0045, .0040), (0, .915, .015, .0012, .0012)], miroir=True, part=s.part("huppe", .0026, (130, 56, 0)))
+    s.oeil("tete", (.0235, .983, .202), .0068, 1., reflet=0); s.oeil("tete", (.0240, .983, .203), .0036, 1., sort=.95, reflet=0, piece="pupille", triangles=(40, 0, 0)); s.trait("cou2", [(.009, .640, .215), (.009, .720, .232), (.008, .790, .206), (.008, .850, .172), (.008, .905, .160)], .0030, piece="pupille", miroir=True, triangles=(50, 0, 0))
+    P = s.part("patte", .004, (460, 200, 74)); s.tube("patte1_g", [(.032, .52, -.02, .024, .034), (.033, .42, -.04, .0115, .0135), (.034, .30, -.053, .0078, .0078), (.034, .27, -.055, .0098, .0098)], miroir=True, part=P); s.tube("patte2_g", [(.034, .27, -.055, .0098, .0098), (.034, .235, -.050, .0066, .0066), (.034, .12, -.035, .0062, .0062), (.034, .012, -.02, .0068, .0068)], miroir=True, part=P, fond=.004); s.tube("patte2_g", [(.034, .007, -.062, .0050, .0045), (.034, .010, -.02, .0065, .006), (.034, .008, .062, .0048, .0042)], miroir=True, part=P, fond=.006)
+    for x in (.064, .008): s.tube("patte2_g", [(.034, .010, -.02, .005, .005), (x, .008, .040, .0044, .0042)], miroir=True, part=P, fond=.004)
+    s.tube("pli_g", [(.046, .606, .090, .020, .042), (.070, .574, .0, .024, .072), (.058, .520, -.13, .019, .060), (.024, .458, -.270, .007, .018)], miroir=True, part=s.part("pli", .0048, (380, 160, 54))); s.tube("queue", [(0, .525, -.19, .036, .015), (0, .488, -.31, .032, .008)], part=s.part("robe", .005, (70, 30, 12)))
     aile(s.part("aile", .0065, (620, 280, 100)), OS, [(.055, .615, .0, .115, .015), (.20, .615, -.005, .135, .013), (.36, .615, .0, .130, .012), (.50, .615, -.025, .115, .010), (.62, .615, -.05, .095, .009), (.76, .615, -.085, .062, .008), (.86, .615, -.12, .022, .007)])
-    s.zone("cou", lambda p: p[:, 1] - .62 - .9 * np.maximum(0, .16 - p[:, 2])); s.zone("remige", lambda p: np.maximum(np.abs(p[:, 0]) - .60, -.055 + .06 * np.abs(p[:, 0]) - p[:, 2]), ["aile"]); s.zone("remige", lambda p: .505 + .18 * (p[:, 2] + .13) - p[:, 1], ["pli"]); s.zone("epaule", lambda p: p[:, 2] - .068, ["pli"])
-    robes = {"cendre": dict(robe="#A3AFBC", cou="#E8E9E6", bec="#E0A03C", huppe="#23262E", oeil="#1A1714", patte="#8A7A5C", pli="#8593A3", remige="#343A46", epaule="#23262E", aile="#97A4B2"), "aigrette": dict(robe="#F5F4EE", cou="#F8F7F2", bec="#2C2A2C", huppe="#F5F4EE", oeil="#1A1714", patte="#2C2A2C", pli="#F2F1EA", remige="#ECEAE2", epaule="#F2F1EA", aile="#F5F4EE")}
-    bout = (0, .968, .375); chaine = ("cou1", "cou2", "cou3")
-    guette = {"corps": (16, 0, 0), "cou1": (24, 0, 0), "cou2": (22, 0, 0), "cou3": (-26, 0, 0), "tete": (-10, 0, 0), "patte1_g": (-16, 0, 0), "patte1_d": (-16, 0, 0)}
-    pique = {"corps": (44, 0, 0), "place": (0, -.03, 0), "cou1": (50, 0, 0), "cou2": (34, 0, 0), "cou3": (-6, 0, 0), "tete": (-20, 0, 0), "patte1_g": (-44, 0, 0), "patte1_d": (-44, 0, 0)}
-    repos = {"corps": (-14, 0, 0), "cou1": (-40, 0, 0), "cou2": (-46, 0, 0), "cou3": (96, 0, 0), "tete": (8, 0, 0), "patte1_g": (14, 0, 0), "patte1_d": (-52, 0, 0), "patte2_d": (118, 0, 0)}
+    s.zone("cou", lambda p: p[:, 1] - .62 - .9 * np.maximum(0, .16 - p[:, 2])); s.zone("cou", lambda p: np.minimum(p[:, 2] - .118, .62 - p[:, 1])); s.zone("remige", lambda p: np.maximum(np.abs(p[:, 0]) - .60, -.055 + .06 * np.abs(p[:, 0]) - p[:, 2]), ["aile"]); s.zone("remige", lambda p: .500 + .22 * (p[:, 2] + .13) - p[:, 1], ["pli"]); s.zone("epaule", lambda p: p[:, 2] - .070, ["pli"])
+    robes = {"cendre": dict(robe="#A3AFBC", cou="#EDEEEA", bec="#E0A03C", huppe="#23262E", oeil="#E9C94C", pupille="#1D1B20", patte="#8A7A5C", pli="#8593A3", remige="#343A46", epaule="#23262E", aile="#97A4B2"), "aigrette": dict(robe="#F5F4EE", cou="#F8F7F2", bec="#2C2A2C", huppe="#F5F4EE", oeil="#E9C94C", pupille="#F8F7F2", patte="#2C2A2C", pli="#F2F1EA", remige="#ECEAE2", epaule="#F2F1EA", aile="#F5F4EE")}
+    guette = {"corps": (16, 0, 0), "cou1": (26, 0, 0), "cou2": (30, 0, 0), "cou3": (-34, 0, 0), "tete": (-10, 0, 0), "patte1_g": (-16, 0, 0), "patte1_d": (-16, 0, 0)}
+    pique = {"corps": (44, 0, 0), "place": (0, -.03, 0), "cou1": (50, 0, 0), "cou2": (44, 0, 0), "cou3": (-16, 0, 0), "tete": (-20, 0, 0), "patte1_g": (-44, 0, 0), "patte1_d": (-44, 0, 0)}
+    repos = {"corps": (-10, 0, 0), "cou1": (-10, 0, 0), "cou2": (-12, 0, 0), "cou3": (30, 0, 0), "tete": (4, 0, 0), "patte1_g": (10, 0, 0), "patte1_d": (-52, 0, 0), "patte2_d": (118, 0, 0)}
     vol = dict(cou1=(46, 0, 0), cou2=(-96, 0, 0), cou3=(84, 0, 0), tete=(-32, 0, 0), patte1_g=(80, 0, 0), patte1_d=(80, 0, 0), patte2_g=(14, 0, 0), patte2_d=(14, 0, 0)); posees = ["debout", "guette", "pique", "repos"]
     ecrire("heron", s, robes, {"debout": {}, "guette": guette, "pique": pique, "repos": repos, "plane": ouvertes(6, -8, -4, 4, **vol)}, {"vol": (battre(20, 10, 34, corps=.05, **vol), -1.9)}, long=.7, large=.2, vue=.7, caches={**{k: AILES for k in posees}, "plane": PLIS})
 
 
 @espece
 def canard():
-    """Le colvert : il flotte (y = 0 : la surface de l'eau), se tourne, plonge la tête, la queue en l'air."""
-    OS = oiseau((0, .05, 0), [(0, .085, .13), (0, .135, .165)], (0, .185, .175), (.050, .105, .06), (.17, .30), (0, .085, -.17), (.035, .02, -.04), (.035, -.03, -.05))
-    s = sculpter("canard", OS, pas=.0036, triangles=(1500, 620, 220)); s.tube("corps", [(0, .085, -.20, .022, .014), (0, .070, -.13, .062, .046), (0, .055, -.03, .080, .066), (0, .055, .07, .074, .066), (0, .070, .135, .046, .046)], fond=.02)
-    s.tube("cou1", [(0, .080, .125, .036, .040), (0, .135, .165, .025, .027)], fond=.02); s.tube("cou2", [(0, .135, .165, .025, .027), (0, .185, .175, .026, .028)], fond=.01); s.boule("tete", (0, .200, .185), (.029, .030, .036), fond=.012)
-    s.tube("tete", [(0, .196, .212, .013, .013), (0, .187, .245, .014, .007), (0, .184, .272, .012, .004)], part=s.part("bec", .002, (80, 36, 14))); s.boule("tete", (.0255, .208, .198), (.004, .0055, .0055), miroir=True, part=s.part("oeil", .0012, (40, 18, 0)))
-    s.tube("pli_g", [(.056, .100, .085, .018, .026), (.074, .088, .0, .018, .040), (.052, .092, -.12, .016, .030), (.012, .108, -.21, .006, .010)], miroir=True, part=s.part("pli", .003, (300, 130, 50))); s.tube("queue", [(0, .088, -.17, .034, .012), (0, .100, -.25, .022, .006)], part=s.part("queue", .003, (70, 30, 12)))
+    """Le colvert : il flotte (y = 0 : la surface de l'eau), se tourne, plonge la tête, la queue en l'air. Le mâle a la boucle noire au-dessus de la queue, la femelle est brune, un trait sombre sur l'œil."""
+    OS = oiseau((0, .05, 0), [(0, .088, .105), (0, .138, .136)], (0, .178, .142), (.050, .100, .05), (.17, .30), (0, .090, -.17), (.035, .02, -.04), (.035, -.03, -.05))
+    s = sculpter("canard", OS, pas=.0031, triangles=(2300, 860, 260), lisse=2.); profil(s, "corps", [(-.212, .112, .074, .018), (-.165, .112, .032, .044), (-.090, .112, -.004, .068), (-.005, .118, -.020, .078), (.070, .120, -.018, .075), (.122, .108, .008, .056), (.146, .088, .034, .032)], carre=2.2, fond=.02)
+    s.tube("cou1", [(0, .082, .104, .038, .042), (0, .122, .128, .027, .030), (0, .142, .137, .0235, .026)], fond=.025); s.tube("cou2", [(0, .142, .137, .0235, .026), (0, .178, .143, .0245, .0265)], fond=.01); s.boule("tete", (0, .196, .150), (.0265, .0280, .0345), tourne=(8, 0, 0), fond=.012); s.boule("tete", (.0105, .186, .150), (.0190, .0190, .0270), miroir=True, fond=.010)
+    s.tube("tete", [(0, .1935, .176, .0105, .0120), (0, .1870, .200, .0108, .0070), (0, .1835, .222, .0128, .0046), (0, .1835, .238, .0100, .0034), (0, .1840, .243, .0040, .0020)], part=s.part("bec", .0018, (130, 56, 18))); s.oeil("tete", (.0255, .204, .165), .0062, 1.)
+    s.tube("corps", [(0, .110, -.170, .0060, .0050), (0, .126, -.196, .0056, .0046), (0, .143, -.196, .0046, .0040), (0, .147, -.180, .0016, .0016)], part=s.part("boucle", .0018, (60, 24, 0)))
+    s.tube("pli_g", [(.054, .102, .072, .014, .022), (.0725, .087, .0, .0145, .037), (.0600, .092, -.105, .0135, .031), (.0200, .116, -.215, .0055, .0095)], miroir=True, part=s.part("pli", .0028, (380, 160, 54))); s.tube("queue", [(0, .092, -.18, .030, .011), (0, .106, -.258, .017, .005)], part=s.part("queue", .003, (70, 30, 12)))
     aile(s.part("aile", .0036, (420, 190, 70)), OS, [(.045, .105, .02, .058, .010), (.17, .105, .015, .062, .008), (.30, .105, .0, .050, .007), (.40, .105, -.02, .030, .006), (.46, .105, -.035, .009, .005)])
-    s.zone("poitrail", lambda p: p[:, 2] - .062 - .5 * (p[:, 1] - .06)); s.zone("collier", lambda p: p[:, 1] - .118 - .35 * (.165 - p[:, 2])); s.zone("tete", lambda p: p[:, 1] - .134 - .35 * (.165 - p[:, 2])); s.zone("cul", lambda p: -.125 - p[:, 2])
-    s.zone("miroir", lambda p: np.minimum(.030 - np.abs(p[:, 2] + .050), .078 - .10 * p[:, 2] - p[:, 1]), ["pli"]); s.zone("miroir", lambda p: np.minimum(-.012 - p[:, 2], .30 - np.abs(p[:, 0])), ["aile"])
-    robes = {"male": dict(robe="#B9B7B0", poitrail="#6B3E2A", collier="#F0EEE6", tete="#1F6B4A", cul="#2A2728", bec="#D9B93C", oeil="#141110", pli="#9A938A", queue="#EDEAE2", aile="#9A8F82", miroir="#3C5FA8"), "femelle": dict(robe="#A5835C", poitrail="#94714C", collier="#94714C", tete="#A98A64", cul="#8A6946", bec="#C08A4A", oeil="#141110", pli="#7E5F41", queue="#B49872", aile="#84664A", miroir="#3C5FA8")}
-    barbote = {"corps": (78, 0, 0), "place": (0, -.045, .02), "cou1": (20, 0, 0), "queue": (-20, 0, 0)}; boit = {"cou1": (44, 0, 0), "cou2": (24, 0, 0), "tete": (-24, 0, 0)}; dort = {"cou1": (-22, 0, 0), "cou2": (-30, 90, 0), "tete": (0, 78, 0)}
+    s.zone("poitrail", lambda p: p[:, 2] - .058 - .35 * (p[:, 1] - .06)); s.zone("collier", lambda p: p[:, 1] - .117 - .35 * (.132 - p[:, 2])); s.zone("tete", lambda p: p[:, 1] - .1285 - .35 * (.132 - p[:, 2])); s.zone("cul", lambda p: -.138 - p[:, 2])
+    s.zone("lisere", lambda p: np.minimum(.036 - np.abs(p[:, 2] + .068), .086 - p[:, 1]), ["pli"]); s.zone("miroir", lambda p: np.minimum(.029 - np.abs(p[:, 2] + .068), .086 - p[:, 1]), ["pli"]); s.zone("miroir", lambda p: np.minimum(-.012 - p[:, 2], .30 - np.abs(p[:, 0])), ["aile"])
+    s.trait("tete", [(.018, .198, .182), (.026, .203, .166), (.026, .201, .146), (.018, .200, .126)], .0022, piece="mouche", miroir=True)
+    robes = {"male": dict(robe="#C6C4BC", poitrail="#6B3E2A", collier="#F0EEE6", tete="#1F6B4A", mouche="#1B5C40", cul="#2A2728", boucle="#2A2728", bec="#D9B93C", oeil="#141110", reflet="#FFFFFF", pli="#9A938A", lisere="#F0EEE6", queue="#EDEAE2", aile="#9A8F82", miroir="#3C5FA8"),
+             "femelle": dict(robe="#A5835C", poitrail="#9A774F", collier="#B5946C", tete="#B5946C", mouche="#5E4530", cul="#94714C", boucle="#A5835C", bec="#C08A4A", oeil="#141110", reflet="#FFFFFF", pli="#7E5F41", lisere="#EDE6D8", queue="#B49872", aile="#84664A", miroir="#3C5FA8")}
+    barbote = {"corps": (72, 0, 0), "place": (0, -.060, .02), "cou1": (20, 0, 0), "queue": (-16, 0, 0)}; boit = {"cou1": (44, 0, 0), "cou2": (24, 0, 0), "tete": (-24, 0, 0)}; dort = {"cou1": (-22, 0, 0), "cou2": (-30, 90, 0), "tete": (0, 78, 0)}
     vol = dict(cou1=(34, 0, 0), cou2=(26, 0, 0), tete=(-50, 0, 0)); ecrire("canard", s, robes, {"nage": {}, "barbote": barbote, "boit": boit, "dort": dort, "plane": ouvertes(8, -6, 0, 3, **vol)}, {"vol": (battre(14, 8, 44, corps=.012, tangage=-8, **vol), -6.5)}, long=.42, large=.2, vue=.35, caches={**{k: AILES for k in ("nage", "barbote", "boit", "dort")}, "plane": PLIS})
 
 
@@ -119,31 +123,33 @@ def milan():
 
 @espece
 def effraie():
-    """La dame blanche : la nuit, posée sur un piquet, elle tourne la tête pour te suivre ; puis elle s'en va sans un bruit."""
-    OS = oiseau((0, .13, 0), [(0, .215, .01)], (0, .235, .012), (.045, .195, .01), (.20, .33), (0, .09, -.045), (.022, .065, .01), (.022, .030, .012))
-    s = sculpter("effraie", OS, pas=.0032, triangles=(1300, 560, 200)); s.tube("corps", [(0, .060, -.022, .030, .030), (0, .115, .0, .056, .052), (0, .180, .006, .056, .052), (0, .225, .008, .044, .040)], fond=.02); s.boule("tete", (0, .262, .012), (.056, .052, .046), fond=.012); s.boule("tete", (.020, .262, .045), (.030, .036, .014), tourne=(0, 14, 0), miroir=True, fond=.006)
-    s.tube("tete", [(0, .262, .054, .006, .007), (0, .245, .064, .004, .005), (0, .236, .063, .0012, .0012)], part=s.part("bec", .0014, (40, 18, 0))); s.boule("tete", (.020, .264, .0575), (.0075, .009, .004), miroir=True, part=s.part("oeil", .0014, (60, 26, 10)))
-    P = s.part("patte", .0025, (180, 80, 24)); s.tube("patte1_g", [(.022, .075, .010, .015, .016), (.022, .030, .012, .009, .009)], miroir=True, part=P); s.tube("patte2_g", [(.022, .030, .012, .008, .008), (.022, .008, .012, .007, .007), (.023, .006, .036, .004, .004)], miroir=True, part=P, fond=.004)
-    s.tube("pli_g", [(.050, .195, .012, .016, .034), (.060, .135, -.008, .017, .040), (.034, .065, -.045, .013, .028), (.010, .015, -.068, .005, .010)], miroir=True, part=s.part("pli", .003, (260, 110, 40))); s.tube("queue", [(0, .08, -.045, .030, .010), (0, .03, -.075, .024, .006)], part=s.part("robe", .003, (60, 26, 10)))
+    """La dame blanche : la nuit, posée sur un piquet, elle tourne la tête pour te suivre ; puis elle s'en va sans un bruit. Un grand visage en cœur, le corps fin, les ailes longues."""
+    OS = oiseau((0, .13, 0), [(0, .208, .004)], (0, .228, .006), (.045, .195, .01), (.20, .33), (0, .09, -.045), (.020, .070, .01), (.021, .032, .012))
+    s = sculpter("effraie", OS, pas=.0029, triangles=(2000, 760, 230), lisse=1.8); s.tube("corps", [(0, .055, -.040, .020, .022), (0, .100, -.018, .042, .044), (0, .155, -.002, .054, .053), (0, .205, .004, .051, .046), (0, .232, .006, .044, .038)], fond=.02)
+    s.boule("tete", (0, .264, .006), (.0560, .0470, .0440), fond=.016); s.boule("tete", (.0215, .268, .034), (.0330, .0350, .0190), tourne=(0, 16, 0), miroir=True, fond=.008); s.boule("tete", (0, .238, .036), (.0220, .0200, .0150), fond=.012)
+    s.tube("tete", [(0, .280, .0500, .0028, .0050), (0, .262, .0590, .0044, .0062), (0, .246, .0610, .0040, .0052), (0, .238, .0580, .0010, .0012)], part=s.part("bec", .0013, (70, 30, 0))); s.oeil("tete", (.0205, .268, .052), .0088, 1., piece="oeil", triangles=(120, 50, 14))
+    s.tube("patte1_g", [(.019, .090, .000, .017, .020), (.021, .050, .010, .0105, .0115), (.021, .028, .012, .0080, .0085)], miroir=True, fond=.014); P = s.part("patte", .0022, (200, 84, 24)); s.tube("patte2_g", [(.021, .032, .012, .0060, .0062), (.021, .009, .012, .0066, .0062)], miroir=True, part=P)
+    for x in (.011, .021, .031): s.tube("patte2_g", [(.021, .009, .010, .0045, .0045), (x, .006, .034, .0032, .0034), (x, -.002, .040, .0010, .0010)], miroir=True, part=P, fond=.003)
+    s.tube("pli_g", [(.0480, .206, .004, .0125, .0320), (.0565, .150, -.012, .0145, .0400), (.0390, .080, -.044, .0125, .0300), (.0125, .004, -.074, .0050, .0110)], miroir=True, part=s.part("pli", .0028, (320, 134, 46))); s.tube("queue", [(0, .085, -.050, .026, .010), (0, .032, -.078, .020, .005)], part=s.part("robe", .003, (60, 26, 10)))
     aile(s.part("aile", .004, (460, 200, 70)), OS, [(.04, .195, -.01, .066, .010), (.20, .195, .0, .075, .008), (.33, .195, .002, .070, .007), (.43, .195, -.012, .045, .006), (.48, .195, -.025, .014, .005)])
-    s.zone("ventre", lambda p: np.where(p[:, 1] < .222, p[:, 2] - .010 + .10 * np.abs(p[:, 0]), -1)); s.zone("face", lambda p: np.minimum(p[:, 2] - .036, .044 - np.linalg.norm((np.c_[np.abs(p[:, 0]) - .012, p[:, 1] - .264]) * [1., .95], axis=1))); s.zone("dessous", lambda p: .195 - p[:, 1], ["aile"])
-    robes = {"dame": dict(robe="#D3A463", ventre="#F6EFE2", face="#FAF6EE", bec="#D9B7A6", oeil="#120E10", patte="#E6D9C6", pli="#C08E50", aile="#C99A5A", dessous="#F6EFE2"), "hulotte": dict(robe="#7A5A40", ventre="#CDB595", face="#B59A7C", bec="#C9B26A", oeil="#120E10", patte="#A58A6C", pli="#644832", aile="#6E503A", dessous="#BFA686")}
+    def coeur(p, plus): x, y = np.abs(p[:, 0]), p[:, 1]; return np.minimum(p[:, 2] - .026, np.maximum(.0300 + plus - np.hypot(x - .0215, y - .2725), np.minimum((1.02 * (y - .2185 + plus * 1.4) - x) * .7, .274 - y)))   # le visage en cœur
+    s.zone("ventre", lambda p: np.where(p[:, 1] < .222, p[:, 2] + .004 - .16 * np.abs(p[:, 0]), -1)); s.zone("cercle", lambda p: coeur(p, .0040)); s.zone("face", lambda p: coeur(p, 0)); s.zone("dessous", lambda p: .195 - p[:, 1], ["aile"]); s.zone("gris", lambda p: .118 + .5 * (p[:, 2] + .03) - p[:, 1], ["pli"])
+    robes = {"dame": dict(robe="#D3A463", ventre="#F8F2E6", cercle="#A87840", face="#FBF8F1", bec="#D9B7A6", oeil="#120E10", reflet="#FFFFFF", patte="#D9C6B0", pli="#CB9A58", gris="#A98C68", aile="#C99A5A", dessous="#F6EFE2"), "hulotte": dict(robe="#7A5A40", ventre="#CDB595", cercle="#4E3828", face="#BFA486", bec="#C9B26A", oeil="#120E10", reflet="#FFFFFF", patte="#A58A6C", pli="#6E503A", gris="#5A4230", aile="#6E503A", dessous="#BFA686")}
     vol = des_deux(des_deux({}, "patte1", 60), "patte2", 20); vol.update(corps=(66, 0, 0), cou1=(-30, 0, 0), tete=(-36, 0, 0))
-    def voler(q): q = dict(q); a = q["corps"]; q["corps"] = (a[0] + 66, 0, 0); return {**{k: v for k, v in vol.items() if k != "corps"}, **q}
     A = ouvertes(10, -8, -2, 0); plane = {**vol, **{k: (v[0] - 66, v[1], v[2]) if k.startswith("aile1") else v for k, v in A.items()}}
     B = [{**vol, **{k: ((v[0] - 66, v[1], v[2]) if k.startswith("aile1") else (66 + v[0], 0, 0) if k == "corps" else v) for k, v in q.items()}} for q in battre(16, 12, 36, corps=.018)]
     ecrire("effraie", s, robes, {"perchee": {}, "plane": plane}, {"vol": (B, -2.6)}, long=.12, large=.12, vue=.35, caches={"perchee": AILES, "plane": PLIS})
 
 
-def petit(nom, robes, longue=0., pas=.0013, k=1., **plus):
-    """un petit oiseau posé ; k : sa taille ; longue : une longue queue (la pie)"""
+def petit(nom, robes, pas=.0012, k=1., **plus):
+    """un petit oiseau posé ; k : sa taille"""
     z = lambda *p: tuple(np.array(p, float) * k); OS = oiseau(z(0, .045, 0), [z(0, .066, .022)], z(0, .076, .030), z(.014, .060, .012), (.048 * k, .078 * k), z(0, .044, -.034), z(.010, .030, 0), z(.011, .016, -.006))
-    s = sculpter(nom, OS, pas=pas * k, triangles=(800, 360, 140)); T = lambda os, L, **o: s.tube(os, [z(*p) for p in L], **o)
-    T("corps", [(0, .040, -.036, .010, .010), (0, .044, -.014, .020, .020), (0, .051, .008, .022, .023), (0, .062, .020, .017, .018)], fond=.01 * k); s.boule("tete", z(0, .078, .030), z(.0165, .0160, .0180), fond=.010 * k); T("tete", [(0, .076, .044, .0050, .0055), (0, .0745, .054 + longue * .05, .0032, .0036), (0, .073, .062 + longue * .11, .0008, .0008)], part=s.part("bec", .0009 * k, (40, 18, 6)))
-    s.boule("tete", z(.0140, .081, .0385), z(.0026, .0034, .0034), miroir=True, part=s.part("oeil", .0007 * k, (36, 16, 0))); P = s.part("patte", .0011 * k, (130, 60, 0)); T("patte1_g", [(.010, .032, 0, .005, .006), (.011, .016, -.006, .0020, .0020)], miroir=True, part=P); T("patte2_g", [(.011, .016, -.006, .0018, .0018), (.011, .0025, .001, .0018, .0018), (.012, .0018, .012, .0014, .0012)], miroir=True, part=P, fond=.002 * k)
-    T("pli_g", [(.0165, .061, .014, .0060, .0125), (.0205, .051, -.006, .0060, .0145), (.0120, .043, -.032, .0045, .0085), (.0035, .040, -.050, .0015, .0025)], miroir=True, part=s.part("pli", .0012 * k, (180, 80, 26))); T("queue", [(0, .043, -.032, .0085, .0045), (0, .040, -.062 - longue * .35, .0105, .0024), (0, .038, -.078 - longue, .0065 if longue else .0100, .0016)], part=s.part("queue", .0012 * k, (80, 36, 12)))
+    s = sculpter(nom, OS, pas=pas * k, triangles=(1100, 460, 150), lisse=1.8); T = lambda os, L, **o: s.tube(os, [z(*p) for p in L], **o)
+    T("corps", [(0, .040, -.036, .010, .010), (0, .044, -.014, .020, .020), (0, .051, .008, .022, .023), (0, .062, .020, .017, .018)], fond=.01 * k); s.boule("tete", z(0, .078, .030), z(.0165, .0160, .0180), fond=.010 * k); T("tete", [(0, .076, .044, .0050, .0055), (0, .0745, .054, .0032, .0036), (0, .073, .062, .0008, .0008)], part=s.part("bec", .0009 * k, (40, 18, 6)))
+    s.oeil("tete", z(.0145, .0805, .0380), .0036 * k, 1., reflet=.34); P = s.part("patte", .0011 * k, (130, 60, 0)); T("patte1_g", [(.010, .032, 0, .005, .006), (.011, .016, -.006, .0020, .0020)], miroir=True, part=P); T("patte2_g", [(.011, .016, -.006, .0018, .0018), (.011, .0025, .001, .0018, .0018), (.012, .0018, .012, .0014, .0012)], miroir=True, part=P, fond=.002 * k)
+    T("pli_g", [(.0165, .061, .014, .0060, .0125), (.0205, .051, -.006, .0060, .0145), (.0120, .043, -.032, .0045, .0085), (.0035, .040, -.050, .0015, .0025)], miroir=True, part=s.part("pli", .0012 * k, (180, 80, 26))); T("queue", [(0, .043, -.032, .0085, .0045), (0, .040, -.062, .0105, .0024), (0, .038, -.078, .0100, .0016)], part=s.part("queue", .0012 * k, (80, 36, 12)))
     aile(s.part("aile", .0014 * k, (300, 130, 46)), OS, [z(.012, .060, .0, .0235, .0030), z(.048, .060, .002, .0245, .0026), z(.078, .060, -.004, .0190, .0024), z(.102, .060, -.014, .0085, .0020), z(.112, .060, -.020, .0030, .0018)])
-    s.zone("ventre", lambda p: (.050 + .25 * np.maximum(0, p[:, 2] / k - .0) - p[:, 1] / k) * k); s.zone("gorge", lambda p: k * np.minimum(p[:, 2] / k - .012 - .30 * np.maximum(0, p[:, 1] / k - .070), np.minimum(p[:, 1] / k - .046, .083 - p[:, 1] / k + .9 * (p[:, 2] / k - .040)))); s.zone("calotte", lambda p: k * (p[:, 1] / k - .0855 + .06 * np.abs(p[:, 2] / k - .03) * 0)); s.zone("barre", lambda p: k * (.0035 - np.abs(p[:, 1] / k - .0565 - .5 * (p[:, 2] / k - .005))), ["pli"]); s.zone("bout", lambda p: np.abs(p[:, 0]) - .070 * k, ["aile"])
+    s.zone("ventre", lambda p: (.050 + .25 * np.maximum(0, p[:, 2] / k - .0) - p[:, 1] / k) * k); s.zone("gorge", lambda p: k * np.minimum(p[:, 2] / k - .012 - .30 * np.maximum(0, p[:, 1] / k - .070), np.minimum(p[:, 1] / k - .046, .083 - p[:, 1] / k + .9 * (p[:, 2] / k - .040)))); s.zone("calotte", lambda p: k * (p[:, 1] / k - .0855 + .06 * np.abs(p[:, 2] / k - .03) * 0)); s.zone("barre", lambda p: k * (.0035 - np.abs(p[:, 1] / k - .0565 - .5 * (p[:, 2] / k - .005))), ["pli"])
     picore = {"corps": (46, 0, 0), "place": (0, -.004 * k, 0), "cou1": (14, 0, 0), "queue": (-10, 0, 0)}; des_deux(picore, "patte1", -46); chante = {"corps": (-14, 0, 0), "cou1": (-14, 0, 0), "tete": (-12, 0, 0)}; des_deux(chante, "patte1", 14); vol = des_deux(dict(corps=(18, 0, 0), tete=(-12, 0, 0)), "patte1", 70)
     B = [{**vol, **q, "corps": (18 + q["corps"][0], 0, 0)} for q in battre(10, 10, 58, corps=.006 * k, plie=1.)]
     ecrire(nom, s, robes, {"perche": {}, "picore": picore, "chante": chante, "file": {**vol, "corps": (24, 0, 0)}, "plane": {**vol, **ouvertes(8, -4, 0, 3)}}, {"vol": (B, -plus.pop("hz", 11))}, long=0, large=0, caches={**{k_: AILES for k_ in ("perche", "picore", "chante", "file")}, "plane": PLIS}, **plus)
@@ -153,21 +159,39 @@ def petit(nom, robes, longue=0., pas=.0013, k=1., **plus):
 def passereau():
     """Les petits oiseaux des haies : rouge-gorge, mésange bleue, pinson, moineau. Même forme, d'autres couleurs."""
     N = "#1C1716"; petit("passereau", {
-        "rougegorge": dict(robe="#8A6E50", ventre="#EDE3D2", gorge="#D9622B", calotte="#8A6E50", bec=N, oeil=N, patte="#7A5A44", pli="#7C6248", barre="#7C6248", queue="#7A5F46", aile="#7C6248", bout="#5E4A38"),
-        "mesange": dict(robe="#8FA35A", ventre="#F0CE4A", gorge="#F0CE4A", calotte="#3F7FC4", bec=N, oeil=N, patte="#5A6A7C", pli="#4A84C0", barre="#EFEDE4", queue="#4A84C0", aile="#5B8FC2", bout="#3A5E86"),
-        "pinson": dict(robe="#8E5A3E", ventre="#D99A7C", gorge="#D08464", calotte="#7A8FA6", bec="#8A8E98", oeil=N, patte="#8A6A54", pli="#3E3532", barre="#F1ECE0", queue="#3A3230", aile="#4A3E3A", bout="#2C2624"),
-        "moineau": dict(robe="#A07B54", ventre="#CFC2AE", gorge="#4A3A32", calotte="#7E7268", bec="#4A3E38", oeil=N, patte="#A5806A", pli="#8A5E3C", barre="#E8DCC6", queue="#7A5C42", aile="#8A6648", bout="#6A4E38")}, vue=.16)
+        "rougegorge": dict(robe="#8A6E50", ventre="#EDE3D2", gorge="#D9622B", calotte="#8A6E50", bec=N, oeil=N, reflet="#FFFFFF", patte="#7A5A44", pli="#7C6248", barre="#7C6248", queue="#7A5F46", aile="#7C6248"),
+        "mesange": dict(robe="#8FA35A", ventre="#F0CE4A", gorge="#F0CE4A", calotte="#3F7FC4", bec=N, oeil=N, reflet="#FFFFFF", patte="#5A6A7C", pli="#4A84C0", barre="#EFEDE4", queue="#4A84C0", aile="#5B8FC2"),
+        "pinson": dict(robe="#8E5A3E", ventre="#D99A7C", gorge="#D08464", calotte="#7A8FA6", bec="#8A8E98", oeil=N, reflet="#FFFFFF", patte="#8A6A54", pli="#3E3532", barre="#F1ECE0", queue="#3A3230", aile="#4A3E3A"),
+        "moineau": dict(robe="#A07B54", ventre="#CFC2AE", gorge="#4A3A32", calotte="#7E7268", bec="#4A3E38", oeil=N, reflet="#FFFFFF", patte="#A5806A", pli="#8A5E3C", barre="#E8DCC6", queue="#7A5C42", aile="#8A6648")}, vue=.16)
+
+
+def corvide(nom, robes, k, pie, hz):
+    """la pie et la corneille : le corps couché, le front plat, un bec fort, la « culotte » de plumes, de vrais doigts"""
+    z = lambda *p: tuple(np.array(p, float) * k); OS = oiseau(z(0, .175, 0), [z(0, .222, .078)], z(0, .258, .104), z(.045, .215, .055), (.17 * k, .28 * k), z(0, .165, -.115), z(.030, .125, .002), z(.034, .062, -.022))
+    s = sculpter(nom, OS, pas=.0036 * k, triangles=(1900, 720, 230), lisse=1.8); T = lambda os, L, **o: s.tube(os, [z(*p) for p in L], **{"fond": .02 * k, **o})
+    T("corps", [(0, .152, -.140, .020, .018), (0, .166, -.080, .044, .042), (0, .184, 0, .057, .057), (0, .210, .058, .051, .053), (0, .232, .084, .041, .043)]); T("cou1", [(0, .220, .074, .043, .046), (0, .258, .103, .034, .036)], fond=.025 * k); s.boule("tete", z(0, .272, .114), z(.0315, .0300, .0390), tourne=(6, 0, 0), fond=.014 * k); s.boule("tete", z(0, .270, .140), z(.0200, .0195, .0240), fond=.014 * k)
+    T("tete", [(0, .2700, .150, .0118, .0135), (0, .2670, .178, .0082, .0112), (0, .2590, .204, .0040, .0050), (0, .2550, .210, .0012, .0014)] if not pie else [(0, .2690, .150, .0105, .0120), (0, .2660, .176, .0068, .0088), (0, .2590, .198, .0016, .0018)], part=s.part("bec", .0021 * k, (90, 40, 14))); s.oeil("tete", z(.0290, .2790, .136), .0062 * k, 1.)
+    T("patte1_g", [(.030, .142, .004, .024, .031), (.033, .098, -.010, .0145, .0180), (.034, .066, -.021, .0074, .0080)], miroir=True); P = s.part("patte", .0028 * k, (260, 110, 36)); T("patte2_g", [(.034, .068, -.022, .0055, .0055), (.034, .012, .000, .0055, .0055)], miroir=True, part=P)
+    for x, a in ((.034, .046), (.056, .032), (.014, .036)): T("patte2_g", [(.034, .009, .000, .0052, .0050), (x, .006, a, .0036, .0036)], miroir=True, part=P, fond=.004 * k)
+    T("patte2_g", [(.034, .009, .000, .0050, .0050), (.034, .006, -.034, .0034, .0034)], miroir=True, part=P, fond=.004 * k)
+    T("pli_g", [(.043, .220, .060, .0145, .0320), (.0580, .196, .0, .0165, .0450), (.0440, .170, -.090, .0135, .0340), (.0150, .148, -.165 if pie else -.200, .0060, .0120)], miroir=True, part=s.part("pli", .0034 * k, (380, 160, 54)))
+    T("queue", [(0, .160, -.110, .024, .013), (0, .152, -.200, .027, .009), (0, .148, -.340, .023, .0070), (0, .146, -.425, .008, .0045)] if pie else [(0, .160, -.110, .030, .014), (0, .146, -.190, .033, .009), (0, .138, -.240, .030, .006)], part=s.part("queue", .0034 * k, (120, 50, 18)))
+    aile(s.part("aile", .0040 * k, (420, 180, 60)), OS, [z(.040, .215, .02, .078, .010), z(.17, .215, .025, .082, .008), z(.28, .215, .005, .070, .007), z(.37, .215, -.035, .040, .006), z(.42, .215, -.065, .012, .005)])
+    s.zone("ventre", lambda p: k * np.minimum(.186 + .30 * p[:, 2] / k - p[:, 1] / k, np.minimum(p[:, 1] / k - .112 - .1 * (p[:, 2] / k < -.05), .062 - p[:, 2] / k))); s.zone("epaule", lambda p: k * np.minimum(p[:, 1] / k - .2035 - .10 * (p[:, 2] / k), .040 - np.abs(p[:, 2] / k - .010)), ["pli"]); s.zone("reflets", lambda p: k * (.178 + .36 * p[:, 2] / k - p[:, 1] / k), ["pli"]); s.zone("bout", lambda p: np.abs(p[:, 0]) - .275 * k, ["aile"])
+    picore = {"corps": (50, 0, 0), "place": (0, -.018 * k, 0), "cou1": (20, 0, 0), "queue": (-14, 0, 0)}; des_deux(picore, "patte1", -50); chante = {"corps": (-10, 0, 0), "cou1": (-10, 0, 0), "tete": (-8, 0, 0)}; des_deux(chante, "patte1", 10); vol = des_deux(dict(corps=(16, 0, 0), cou1=(18, 0, 0), tete=(-24, 0, 0)), "patte1", 70)
+    B = [{**vol, **q, "corps": (16 + q["corps"][0], 0, 0)} for q in battre(12, 10, 48, corps=.018 * k, plie=.9)]
+    ecrire(nom, s, robes, {"perche": {}, "picore": picore, "chante": chante, "plane": {**vol, **ouvertes(8, -4, 0, 3)}}, {"vol": (B, -hz)}, long=.30 * k, large=.13 * k, vue=.4, caches={**{q: AILES for q in ("perche", "picore", "chante")}, "plane": PLIS})
 
 
 @espece
 def pie():
-    """La pie, et la corneille : au milieu du pré ou au bord de la route ; elle s'envole quand on arrive."""
-    N = "#1B1C24"; petit("pie", {"pie": dict(robe=N, ventre="#F3F1EA", gorge=N, calotte=N, bec=N, oeil="#0C0B0C", patte=N, pli=N, barre="#F3F1EA", queue="#1F4A4A", aile="#23262F", bout="#F3F1EA")}, longue=.055, k=2.5, vue=.4, hz=6)
+    """La pie : noire et blanche, l'épaule blanche, l'aile bleue, une très longue queue verte ; elle sautille au milieu du pré."""
+    N = "#22232C"; corvide("pie", {"pie": dict(robe=N, ventre="#F6F4EE", bec="#1A1A20", oeil="#0B0A0B", reflet="#FFFFFF", patte="#1A1A20", pli=N, epaule="#F6F4EE", reflets="#2B4C80", queue="#23544E", aile="#262A36", bout="#F3F1EA")}, .74, True, 6)
 
 
 @espece
 def corneille():
-    N = "#24232A"; petit("corneille", {"noire": dict(robe=N, ventre=N, gorge=N, calotte=N, bec="#17161A", oeil="#0C0B0C", patte="#17161A", pli="#1F1E25", barre="#1F1E25", queue="#1F1E25", aile="#24232A", bout="#1B1A20")}, longue=.012, k=2.9, vue=.5, hz=4)
+    N = "#2C2B34"; corvide("corneille", {"noire": dict(robe=N, ventre=N, bec="#1C1B20", oeil="#0B0A0B", reflet="#FFFFFF", patte="#1C1B20", pli="#292831", epaule="#292831", reflets="#24232B", queue="#25242D", aile="#2A2932", bout="#201F27")}, 1.05, False, 4)
 
 
 @espece
