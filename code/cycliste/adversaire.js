@@ -7,12 +7,12 @@
      ficheAdversaire(hasard, …)    une allure tirée au sort (modèle, dessin du maillot, couleurs) */
 const ADV = {pret: false, attend: [], P: null, matieres: null, corps: []};
 const quandAdversaires = f => ADV.pret ? f() : ADV.attend.push(f);
-function deplier(a, n) {   // les colonnes et les écarts de serrer (atelier/adversaires.py) redeviennent un tableau
+function deplierNombres(a, n) {   // les colonnes et les écarts de serrer (atelier/adversaires.py) redeviennent un tableau
   const N = a.length / n, r = new a.constructor(a.length); for (let c = 0; c < n; c++) for (let i = 0, v = 0; i < N; i++) r[i * n + c] = v = v + a[c * N + i] << 16 >> 16; return r;
 }
 /* tout est déplié et envoyé à la carte graphique avant le départ, forme par forme : rien n'accroche quand quelqu'un arrive */
 let chargementAdversaires = null, fichierAdversaires = null; const lireAdversaires = () => fichierAdversaires = fichierAdversaires || lireFichier("adversaires.gz", () => {}, DOSSIER_COUREUR).catch(e => { fichierAdversaires = null; throw e; }); const preparerAdversaires = () => chargementAdversaires = chargementAdversaires || chargerAdversaires().catch(e => { console.warn("les adversaires :", e); chargementAdversaires = null; });
-function deplierPostures(P) { for (const p of Object.values(P.postures)) { const n = P.os.length - 4; p.poses = Float32Array.from(deplier(p.poses, n * 12), v => v / 8192); } P.formes = new Map(); return P; }
+function deplierPostures(P) { for (const p of Object.values(P.postures)) { const n = P.os.length - 4; p.poses = Float32Array.from(deplierNombres(p.poses, n * 12), v => v / 8192); } P.formes = new Map(); return P; }
 async function chargerAdversaires() {
   const P = ADV.P = deplierPostures(await deballer(await lireAdversaires())), essai = new Adversaire(0);
   for (const m of Object.keys(P.modeles)) await envoyerFormes(essai, ficheAdversaire(Math.random, m));
@@ -30,8 +30,8 @@ async function envoyerFormes(essai, fiche) {
 /* une forme d'un modèle (pres, milieu, loin, leur trait, le voile des roues), envoyée une fois à la carte graphique */
 function formeAdversaire(P, modele, nom) {
   const cle = modele + "/" + nom; if (P.formes.has(cle)) return P.formes.get(cle); const o = P.modeles[modele].formes[nom]; if (!o) return null;
-  const g = new THREE.BufferGeometry(); for (const [k, [a, n]] of Object.entries(o.a)) g.setAttribute(k, new THREE.BufferAttribute(deplier(a, n), n, k === "aN"));
-  g.setIndex(new THREE.BufferAttribute(deplier(o.i, 1), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); P.formes.set(cle, g); return g;
+  const g = new THREE.BufferGeometry(); for (const [k, [a, n]] of Object.entries(o.a)) g.setAttribute(k, new THREE.BufferAttribute(deplierNombres(a, n), n, k === "aN"));
+  g.setIndex(new THREE.BufferAttribute(deplierNombres(o.i, 1), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); P.formes.set(cle, g); return g;
 }
 /* les matières : la lumière et le trait du cycliste (matieres.js), avec des os lus dans uOs (trois lignes de matrice par os) et des couleurs lues dans uPieces */
 const TEINTES_ADV = 64;   // au plus, pour tous (atelier/adversaires.py) : un seul programme sert à tous
