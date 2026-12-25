@@ -45,9 +45,18 @@ def percer(b, w, y, t, g, etage=0, porte_=None, cadre=None, volets=.4, marge=.7,
 
 def devant(v, b, w, g, libre=1.):
     """au pied de la façade : un banc de maçonnerie, des pots, une bougainvillée"""
-    if libre > .55 and g.random() < .5: x = g.uniform(.2, max(.3, w - 2.6)); l = g.uniform(1.4, 2.2); z = b.rue_y(x + l / 2); banc(b, x, min(x + l, w - .1), z, 0., .40, .42)
+    pris = [(a - .32, c + .32) for a, c in getattr(b, "portes", [])]; sol = lambda x, o: float(v.sol(b.poser(np.array([[x, 0., o]]))[:, [0, 2]])[0])
+    def caler(a, c):   # à côté des portes et de ce qui est déjà là, au plus près de l'endroit voulu ; pas de place : rien
+        S = [s for s in sorted((0., *(q - c for q, _ in pris), *(q - a for _, q in pris)), key=abs) if a + s > .08 and c + s < w - .08 and all(c + s <= q + 1e-6 or a + s >= r - 1e-6 for q, r in pris)]
+        if S: pris.append((a + S[0], c + S[0]))
+        return S[0] if S else None
+    if libre > .55 and g.random() < .5:
+        x = g.uniform(.2, max(.3, w - 2.6)); l = min(x + g.uniform(1.4, 2.2), w - .1) - x; s = caler(x, x + l)
+        if s is not None: x += s; banc(b, x, x + l, max(sol(x + l / 2, .2), b.rue_y(x + l / 2) - .1), 0., .40, .42)
     b.fin = 1
-    for _ in range(int(g.integers(0, 4))): x = g.uniform(.25, w - .25); r = g.uniform(.15, .24); p = pot(b, (x, b.rue_y(x) + .02, .30), r, r * 1.8, tirage(g, (TERRE, 6), (BLANC, 2), (BLEU[1], 2))); v.plantes.append((tirage(g, ("geranium", 5), ("basilic", 2), ("agave", 1)), *p, r * 3.2, None))
+    for _ in range(int(g.integers(0, 4))):
+        x = g.uniform(.25, w - .25); r = g.uniform(.15, .24); t = tirage(g, (TERRE, 6), (BLANC, 2), (BLEU[1], 2)); q = tirage(g, ("geranium", 5), ("basilic", 2), ("agave", 1)); s = caler(x - r - .1, x + r + .1)
+        if s is not None: x += s; v.plantes.append((q, *pot(b, (x, max(sol(x, .30), sol(x, .30 + r), b.rue_y(x) - .1) + .01, .30), r, r * 1.8, t), r * 3.2, None))
     b.fin = 0
 
 

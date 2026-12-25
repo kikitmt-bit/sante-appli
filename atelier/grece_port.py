@@ -157,8 +157,12 @@ def grand_escalier(v):
     sol = v.sol; F0, F1 = (126.5, 4.15), (171., 24.4); m = 46; u, y = np.linspace(F0[0], F1[0], m), np.linspace(F0[1], F1[1], m); D = np.arange(9., 30., .1); d = np.empty(m)
     for i in range(m): h = sol(v.point(np.full(len(D), u[i]), D)); d[i] = D[np.argmax(h >= y[i] - .08)] if (h >= y[i] - .08).any() else D[-1]
     d = ndimage.gaussian_filter1d(d, 2.5) - 1.0; P = np.c_[v.point(u, d)[:, 0], y, v.point(u, d)[:, 1]]; volee(v, P, large=1.5, pierre=-1, cotes=(1, 0))
+    p, n = v.axe(F0[0]); e = np.array([n[1], -n[0]])
+    for u0, q0, q1, L in ((119.3, 10.4, 10.9, (("figuier", 121.2, 13.2, .75), ("agave", 123.4, 11.9, .9), ("geranium", 122.3, 11.5, .8), ("caprier", 124.3, 12.6, 1.))), (133.3, 9.35, 9.9, (("bougainvillier", 130.9, 11., 2.3), ("agave", 129.2, 10.7, .85), ("geranium", 131.9, 10.1, .85), ("agave", 132.6, 10.5, .6)))):   # au pied de la falaise, de chaque côté des marches : un muret tient la terre, un petit jardin derrière
+        a = v.point(u0, q0); A = a + (p + n * q1 + e * 1.14 * np.sign((a - p) @ e) - a) * np.linspace(0, 1, 7)[:, None]; muret(v, np.c_[A[:, 0], np.full(7, 1.9), A[:, 1]], haut=.46, large=.34, pied=.5)
+        for sorte, u_, e_, k_ in L: x, z = v.point(u_, e_); v.plantes.append((sorte, x, float(sol([x, z])[0]), z, k_, None))
     # le départ : de vraies marches, entre les maisons du quai
-    p, n = v.axe(F0[0]); a = p + n * 8.6; e = np.array([n[1], -n[0]]); b = v.poser(a - e * 1.0, e, a); b.rue_y = None; k = 13; escalier(b, (2.0, 1.9, 0.), O, 2.0, k, marche=(F0[1] - 1.9) / k, giron=.30, joue=True); q = p + n * (8.6 + k * .30 + .85); palier(v, q, F0[1], 2.6, sens=e); R_ = [P[:, [0, 2]]]
+    a = p + n * 8.6; b = v.poser(a - e * 1.0, e, a); b.rue_y = None; k = 13; escalier(b, (2.0, 1.9, 0.), O, 2.0, k, marche=(F0[1] - 1.9) / k, giron=.30, joue=True); q = p + n * (8.6 + k * .30 + .85); palier(v, q, F0[1], 2.6, sens=e); R_ = [P[:, [0, 2]]]
     for c in (-1.18, 1.18): A = np.array([a + e * c + n * x for x in (0, k * .30)]); muret(v, np.c_[A[:, 0], [1.9 + .1, F0[1]], A[:, 1]], haut=.55, large=.34, pied=.6, rond=.08)
     # les lacets, sur la pente
     L = [(P[-1, 0], P[-1, 2]), (-448., 101.), (-386., 92.), (-403., 50.), (-350., 54.), (-354., 18.), (-311., 13.5)]; L[1] = tuple(np.array(L[0]) + [2.5, -5.]); T = tirer(L, .5); i0 = [int(np.hypot(*(T - np.array(q)).T).argmin()) for q in L]

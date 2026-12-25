@@ -28,6 +28,11 @@ def talus(R, x, z):
     D = ndimage.map_coordinates(R.deniveles, [(np.asarray(z) - relief.GZ) / 4, (np.asarray(x) - relief.GX) / 4], order=1, mode="nearest"); return .9 * np.maximum(lisse(16, 9, D), lisse(8.5, 5, R.roule(x, z)))
 
 
+def roche(R, x, z, raide, f):
+    """où la pente montre sa roche : 0 la terre, 1 la roche ; f : la distance à ce qui se roule"""
+    return lisse(.66, 1.08, raide - talus(R, x, z)) * lisse(.4, 1.6, f)
+
+
 def coupe(R, x, z, h, vers=None):
     """où l'on est dans l'image de la falaise : (u, v). Le port et la côte ouest ont leur pile rouge, la caldeira la sienne. vers : la pente (gx, gz) ; u suit la falaise dans les deux sens, jamais une roche étirée"""
     long = x + z if vers is None else np.where(vers[0] * vers[1] > 0, x - z, x + z)

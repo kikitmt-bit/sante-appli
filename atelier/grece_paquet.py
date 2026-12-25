@@ -15,7 +15,7 @@ melange = lambda i, j: (np.floor(i).astype(np.int64) + 4096) * 16384 + np.floor(
 
 
 class Paquet(emballage.Paquet):
-    def __init__(s, R, k): super().__init__(); s.R, s.k, s.compte, s.lots, s.faces = R, k, {}, {}, {}   # faces : les triangles de chaque maille, et leur carreau
+    def __init__(s, R, k): super().__init__(); s.R, s.k, s.compte, s.lots, s.faces, s.bouquets = R, k, {}, {}, {}, {}   # faces : les triangles de chaque maille, et leur carreau ; bouquets : les cartes des plantes
 
     def maille(s, matiere, ordre, A, I, portee=np.inf, case=None, finesse=0, lod=False, **plus):
         """case : pour chaque triangle, un point (x, z) qui dit son carreau (une maison reste entière) ; finesse : 1, dessinée de près seulement ; 2, au loin seulement ; lod : la distance se compte du milieu du carreau, le même pour les deux versions"""
@@ -42,14 +42,14 @@ class Paquet(emballage.Paquet):
 
     def regards(s, scene, route, roule, brume=3400.):
         """pour chaque carreau, un bit par bout de route de 8 m : le voit-on ? D'abord les rayons tirés dans l'image du jeu (grece_camera.py) : ce qu'ils touchent se voit, avec tout ce qui partage sa case (ses traits, ses fenêtres, sa version simple ; l'herbe, avec son sol).
-        Puis, pour le tout petit et les plantes, des rayons de la caméra vers 32 points de chaque carreau ; rien ne cache à travers les feuilles. Tout ce qui est à moins de 30 m reste"""
+        Puis, pour le tout petit, des rayons de la caméra vers 32 points de chaque carreau ; pour une plante, vers 16 points de sa carte, tournée vers la caméra. Rien ne cache à travers les feuilles. Tout ce qui est à moins de 30 m reste, 16 pour une plante"""
         cam = grece_camera.Camera(route); n = len(cam.X); nb = -(-n // visibilite.BOUT); ici = np.flatnonzero(roule[np.minimum(np.arange(0, n, 8) + 4, n - 1)]); part = [0, 0]
-        cle = lambda k: melange(s.lots[k][1][:, 0] / 32, s.lots[k][1][:, 1] / 32) * 2 + (s.mailles[k]["matiere"] in SOLS); toutes = np.unique(np.concatenate([cle(k) for k in s.lots if s.mailles[k]["matiere"] != "feuilles"])); L = sorted(s.faces)
+        cle = lambda k: melange(s.lots[k][1][:, 0] / 32, s.lots[k][1][:, 1] / 32) * 2 + (s.mailles[k]["matiere"] in SOLS); toutes = np.unique(np.concatenate([cle(k) for k in s.lots])); L = sorted(s.faces)
         T, qui = np.concatenate([s.faces[k][0] for k in L]), np.concatenate([np.searchsorted(toutes, cle(k))[s.faces[k][1]] for k in L]); mur, perce = (np.concatenate([np.full(len(s.faces[k][0]), s.mailles[k]["matiere"] in M) for k in L]) for M in ({"blanc"}, AJOURES)); vu = cam.bouts(grece_camera.Corps(T, mur, perce), qui, len(toutes), ici)
         places = [(b * 8 + d, c, e) for d, c, e in ((1., 0, 2.9), (5., -1.4, 3.2), (9., 1.4, 2.6)) for b in [ici]]; yeux = [np.array([cam.place(m, c, e) for m in M], "f4") for M, c, e in places]
         def un(k):
             E, cases, fin, bas, haut = s.lots[k]; m, p = E.shape[:2]; V = np.zeros((m, len(ici)), bool); C = E.mean(1); r = np.linalg.norm(E - C[:, None], axis=2).max(1)
-            if s.mailles[k]["matiere"] != "feuilles": V |= vu[np.searchsorted(toutes, cle(k))]
+            V |= vu[np.searchsorted(toutes, cle(k))]
             for O in yeux:
                 d = np.linalg.norm(C[:, None] - O[None], axis=2); V |= d - r[:, None] < min(30, p * 2); i, j = np.nonzero(~V & (d - r[:, None] < np.minimum(brume, np.broadcast_to(haut, m) + 34)[:, None]) & (d + r[:, None] > bas - 34))
                 for q in range(0, p, 4):   # quatre points à la fois ; dès qu'un point se voit, le carreau se voit
@@ -58,9 +58,21 @@ class Paquet(emballage.Paquet):
                     touche = np.zeros(len(i), bool)
                     for w in range(q, q + 4): v = E[i, w] + [0, .12, 0] - O[j]; l = np.linalg.norm(v, axis=1); g = np.flatnonzero(~touche); touche[g] = scene.socle.S.run(O[j[g]], (v[g] / l[g, None]).astype("f4"), query="DISTANCE") > l[g] - np.maximum(.35, .006 * l[g])
                     V[i[touche], j[touche]] = True
-            T = np.zeros((m, nb), bool); T[:, ici] = V; return k, T, V.sum(), V.size
+            return k, V
+        def plantes(k):
+            C, S, haut, biais, ray = s.bouquets[k]; n, p = S.shape[:2]; V = np.zeros((n, len(ici)), bool)
+            for O in yeux:
+                d = np.linalg.norm(C[:, None] - O[None], axis=2) - ray[:, None]; V |= d < 16; i, j = np.nonzero(~V & (d < haut[:, None] + 34)); v = C[i] - O[j]; x = np.c_[-v[:, 2], np.zeros(len(i)), v[:, 0]] / np.maximum(np.hypot(v[:, 0], v[:, 2]), .1)[:, None]
+                for q in range(0, p, 4):
+                    k2 = ~V[i, j]; i, j, x = i[k2], j[k2], x[k2]
+                    if not len(i): break
+                    touche = np.zeros(len(i), bool)
+                    for w in range(q, q + 4): v = C[i] + x * S[i, w, :1] + [0, 1, 0] * S[i, w, 1:] - O[j]; l = np.linalg.norm(v, axis=1); g = np.flatnonzero(~touche); touche[g] = scene.socle.S.run(O[j[g]], (v[g] / l[g, None]).astype("f4"), query="DISTANCE") > l[g] - np.maximum(np.maximum(.35, biais[i[g]] + .1), .006 * l[g])   # biais : une plante se dessine un peu devant sa place
+                    V[i[touche], j[touche]] = True
+            return k, V
         with ThreadPoolExecutor(4) as E:
-            for k, T, v, t in E.map(un, s.lots): s.mailles[k]["vue"] = s.tableau(np.packbits(T, axis=1, bitorder="little").ravel()); part[0] += v; part[1] += t
+            for k, V in [*E.map(un, s.lots), *E.map(plantes, s.bouquets)]:
+                T = np.zeros((len(V), nb), bool); T[:, ici] = V; v, t = V.sum(), V.size; s.mailles[k]["vue"] = s.tableau(np.packbits(T, axis=1, bitorder="little").ravel()); part[0] += v; part[1] += t
         s.compte["vu"] = f"{part[0] / max(part[1], 1):.0%}"
 
 
@@ -68,8 +80,10 @@ def sol(R, paquet, scene, P, h, T, x0, z0):
     """la nappe : ce qui se roule, le sol, la roche ; dans la fenêtre peinte, puis au-delà"""
     S = np.c_[P[:, 0], h, P[:, 1]]; n = np.cross(S[T[:, 1]] - S[T[:, 0]], S[T[:, 2]] - S[T[:, 0]])[:, 1]; T = np.where((n < 0)[:, None], T[:, ::-1], T); c = P[T].mean(1); c1 = relief.COTE; D = ((P[:, 0] > x0 + 1) & (P[:, 0] < x0 + c1 - 1) & (P[:, 1] > z0 + 1) & (P[:, 1] < z0 + c1 - 1))[T].all(1)
     fc, fp = paquets(R.roule, *c.T), paquets(R.roule, *P.T); route = fc < 0; K = np.zeros(len(T), int); K[route] = grece_nappe.sorte(R, *c[route].T); tour = grece_nappe.pave(R, *c.T, fc); K[tour] = grece_nappe.RUELLE; route |= tour; N = np.zeros_like(S); m = np.cross(S[T[:, 1]] - S[T[:, 0]], S[T[:, 2]] - S[T[:, 0]]); [np.add.at(N, T[:, i], m) for i in range(3)]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
-    raide = np.hypot(N[:, 0], N[:, 2]) / np.maximum(N[:, 1], .05); g3 = np.hypot(*grece_peinture.raideur(R, *P.T, 3.)); r = lisse(.66, 1.08, np.minimum(raide, 1.3 * g3) - grece_peinture.talus(R, *P.T)) * lisse(.4, 1.6, fp);   # la pente sur six mètres compte aussi : le petit talus d'une route n'est pas une falaise
-    roche = (r[T].max(1) > .28) & ~route; vus = np.unique(T[roche]); L = np.ones((len(P), 3)); L[vus] = grece_lumiere.ton(scene.clarte(S[vus] + N[vus] * .35, N[vus], 40, 6)[0]); aR = octets(np.c_[np.clip(L / 1.3, 0, 1), r] * 255)
+    raide = np.hypot(N[:, 0], N[:, 2]) / np.maximum(N[:, 1], .05); g3 = np.hypot(*grece_peinture.raideur(R, *P.T, 3.)); r = grece_peinture.roche(R, *P.T, np.minimum(raide, 1.3 * g3), fp);   # la pente sur six mètres compte aussi : le petit talus d'une route n'est pas une falaise
+    roche = (r[T].max(1) > .28) & ~route; i = np.flatnonzero(D & ~route & ((raide[T].max(1) > .4) | roche)); roche[i] = False; q = np.clip(np.ceil(np.linalg.norm(P[T[i]] - P[np.roll(T[i], 1, 1)], axis=2).max(1)), 1, 8).astype(int)   # dans la fenêtre peinte, c'est l'image qui dit où est la roche : un triangle en porte s'il y en a un peu quelque part dedans, tous les mètres
+    for n_ in np.unique(q): W = np.array([(a, b, n_ - a - b) for a in range(n_ + 1) for b in range(n_ + 1 - a)]) / n_; j = i[q == n_]; p = np.einsum("wk,tkd->twd", W, P[T[j]]); m = p.reshape(-1, 2); roche[j] = (grece_peinture.roche(R, *m.T, np.minimum(np.hypot(*grece_peinture.raideur(R, *m.T)), 1.3 * np.hypot(*grece_peinture.raideur(R, *m.T, 3.))), paquets(R.roule, *m.T)).reshape(p.shape[:2]) > .06).any(1)
+    vus = np.unique(T[roche]); L = np.ones((len(P), 3)); L[vus] = grece_lumiere.ton(scene.clarte(S[vus] + N[vus] * .35, N[vus], 40, 6)[0]); aR = octets(np.c_[np.clip(L / 1.3, 0, 1), r] * 255)
     port = c[:, 0] + .35 * np.clip(c[:, 1], -400, 400) < -262; q = R.couche(P[:, 0], P[:, 1], h); import grece_ciel as G
     gx, gz = grece_peinture.raideur(R, *c.T, 3.); n = len(P); quatre = [np.c_[(P[:, 0] + s * P[:, 1]) / 256, np.where(b, G.PART + .004 + (1 - G.PART - .008) * np.clip(q / G.HAUT_P, 0, 1), (G.PART - .004) * np.clip(q / G.HAUT_C, 0, 1) + .001)] for s in (1, -1) for b in (False, True)]; S2, C2, R2 = np.tile(S, (4, 1)), np.concatenate(quatre), np.tile(aR, (4, 1)); T2 = T + n * (port + 2 * (gx * gz > 0))[:, None]   # chaque sommet quatre fois : dans la pile de la caldeira ou celle du port, et l'image qui suit la pente dans un sens ou dans l'autre
     ton = lambda c, n: octets(np.c_[np.tile(c, (n, 1)), np.full(n, 1 / 3)] * 255); terre = ton(grece_peinture.SOL, 4 * n)

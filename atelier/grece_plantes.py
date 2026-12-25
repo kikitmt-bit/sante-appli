@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import planche
 from grece_lumiere import SOIR, SOL, ton as eclat
-from grece_trace import bruit
+from grece_trace import bruit, demi
 from relief import lisse
 from scipy.spatial import cKDTree
 from voie_dessins import Toile
@@ -231,8 +231,10 @@ class Jardin:
         else: raise KeyError(sorte)
     def grimper(s, P, ton=None, w=1.2):
         """une bougainvillée qui suit une ligne de points (le dessus d'une porte, le haut d'un mur)"""
-        g = s.g; T = (1, 1, 1) if ton is None else ton; s.pied = None
-        for i, p in enumerate(P): q = w * g.uniform(.8, 1.2); s.carte("bougain3" if g.random() < .4 else f"bougain{g.integers(1, 3)}", p[0], p[1] - q * .55, p[2], q, q * (1.2 if g.random() < .4 else 1), np.array(T) * g.uniform(.95, 1.05), 9, biais=.45)
+        g = s.g; T = (1, 1, 1) if ton is None else ton; s.pied = None; P = np.asarray(P, float); D, U, _, C, gx, gz = s.R.place_axe(P[:, 0], P[:, 2]); place = D - C * (demi(U) - 1.6)   # jusqu'à la ligne du cycliste
+        for i, p in enumerate(P):
+            q = w * g.uniform(.8, 1.2); m = max(0., 1.12 + .62 * q - place[i]); r = min(m, .25); q -= (m - r) / .62; x, z = p[0] + gx[i] * r, p[2] + gz[i] * r   # dans une ruelle étroite, elle se serre contre son mur, puis se fait plus petite : rien au-dessus de la route
+            s.carte("bougain3" if g.random() < .4 else f"bougain{g.integers(1, 3)}", x, p[1] - q * .55, z, q, q * (1.2 if g.random() < .4 else 1), np.array(T) * g.uniform(.95, 1.05), 9, biais=.45)
 
     # ---- la lumière, le paquet ----
     def ombres(s): return np.concatenate(s.O).astype("f4") if s.O else np.zeros((0, 3, 3), "f4")
@@ -257,17 +259,17 @@ class Jardin:
     def emballer(s, paquet, morceau):
         """les cartes de ce morceau : le jeu les range à chaque image, de la plus proche à la plus lointaine ; une petite plante ne se dessine que de près"""
         from emballage import octets
-        coins = {}; f = lambda v: paquet.tableau(np.array(v, "f4")); g = paquet.pres(np.array([(k[1], k[3]) for k in s.K]))   # la distance à ce qu'on roule dans ce morceau
-        P, F, U, G, B, Q, I, deb, ray, garde = [], [], [], [], [], [], [], [0], [], []; k = 0; planche_ = dessiner()
+        coins, semis = {}, {}; f = lambda v: paquet.tableau(np.array(v, "f4")); g = paquet.pres(np.array([(k[1], k[3]) for k in s.K])); alea = np.random.default_rng(7)   # g : la distance à ce qu'on roule dans ce morceau
+        P, F, U, G, B, Q, I, deb, ray, garde, points = [], [], [], [], [], [], [], [0], [], [], []; k = 0; planche_ = dessiner()
         for i, (nom, x, y, z, l, a, _, biais, miroir) in enumerate(s.K):
-            loin = 60 + 95 * max(l, a)
-            if g[i] > loin: continue
+            loin = max(60, 350 * max(l, a))   # tant qu'elle fait plus de deux points à l'écran
+            if g[i] > loin + 36: continue
             X, Y, L_, H_, _, _, genre, _ = DESSINS[nom]
-            if nom not in coins: coins[nom] = contour(planche_, X, Y, L_, H_, 4 if max(l, a) < 1.2 else 8)
-            q = coins[nom]; m = len(q); off = np.c_[(q[:, 0] - .5) * l * (-1 if miroir else 1), q[:, 1] * a]; P.append(np.tile((x, y, z), (m, 1))); F.append(off); U.append(np.c_[(X + q[:, 0] * L_) / L, 1 - (Y + (1 - q[:, 1]) * H_) / H]); G.append(np.tile(s.ton[i], (m, 1))); B.append(np.full((m, 1), biais)); Q.append(np.tile((0, 0, genre), (m, 1))); I += [v for j in range(1, m - 1) for v in (k, k + j, k + j + 1)]; k += m; deb.append(len(I)); ray.append(np.hypot(*off.T).max()); garde.append((x, y, z, l, a, loin))
-        A = {n: np.concatenate(v).astype("f4") for n, v in zip(("position", "offset", "uv", "pigment", "bias", "pose"), (P, F, U, G, B, Q))}; E = np.array(garde); c = E[:, :3]; h = E[:, 4]; w = E[:, 3]
-        t = np.linspace(0, 6.283, 5)[:4]; pts = np.concatenate([c[:, None] + np.stack([w[:, None] * .3 * np.cos(t), h[:, None] * [.95, .7, .45, .25], w[:, None] * .3 * np.sin(t)], -1), c[:, None] + np.stack([w[:, None] * [0, .4, -.4, 0], h[:, None] * [.5, .6, .6, .9], w[:, None] * [0, -.4, .4, 0]], -1)], 1).astype("f4")
-        paquet.lots[len(paquet.mailles)] = pts, c[:, [0, 2]], 0, 0., E[:, 5]; paquet.boites[len(paquet.mailles)] = None; paquet.compte["feuilles"] = len(I) // 3
+            if nom not in coins:
+                q = coins[nom] = contour(planche_, X, Y, L_, H_, 4 if max(l, a) < 1.2 else 8); u, v = q[1:-1] - q[0], q[2:] - q[0]; e = np.abs(u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]); t = alea.choice(len(e), 16, p=e / e.sum()); w = alea.dirichlet([1, 1, 1], 16); semis[nom] = q[0] + u[t] * w[:, :1] + v[t] * w[:, 1:2]
+            q = coins[nom]; m = len(q); off, sem = (np.c_[(o[:, 0] - .5) * l * (-1 if miroir else 1), o[:, 1] * a] for o in (q, semis[nom])); points.append(sem); P.append(np.tile((x, y, z), (m, 1))); F.append(off); U.append(np.c_[(X + q[:, 0] * L_) / L, 1 - (Y + (1 - q[:, 1]) * H_) / H]); G.append(np.tile(s.ton[i], (m, 1))); B.append(np.full((m, 1), biais)); Q.append(np.tile((0, 0, genre), (m, 1))); I += [v for j in range(1, m - 1) for v in (k, k + j, k + j + 1)]; k += m; deb.append(len(I)); ray.append(np.hypot(*off.T).max()); garde.append((x, y, z, loin, biais))
+        A = {n: np.concatenate(v).astype("f4") for n, v in zip(("position", "offset", "uv", "pigment", "bias", "pose"), (P, F, U, G, B, Q))}; E = np.array(garde); c = E[:, :3]
+        paquet.bouquets[len(paquet.mailles)] = c, np.array(points), E[:, 3], E[:, 4], np.array(ray); paquet.boites[len(paquet.mailles)] = None; paquet.compte["feuilles"] = len(I) // 3
         paquet.mailles.append({"matiere": "feuilles", "ordre": -2, "a": paquet.attributs(A), "i": paquet.tableau(np.array(I, "u2" if k < 65536 else "u4")), "cartes": {"x": f(c[:, 0]), "y": f(c[:, 1]), "z": f(c[:, 2]), "r": f(ray), "deb": paquet.tableau(np.array(deb, "u4"))}})
         T = np.array(s.touffe).reshape(-1, 6); T = T[paquet.pres(T[:, [0, 2]]) < 66]; n = len(T); r4 = lambda v: np.repeat(v, 4, 0)
         if n: paquet.maille("touffes", 0, {"position": r4(T[:, :3]), "aC": np.c_[np.tile([[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]], (n, 1)), r4(T[:, 5:])], "aS": r4(T[:, 3:5])}, np.arange(n)[:, None, None] * 4 + np.array([[0, 1, 2], [0, 2, 3]]), portee=58)

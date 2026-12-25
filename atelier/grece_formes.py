@@ -143,6 +143,11 @@ def triangles(L):
     return np.concatenate(T).astype("f4"), np.concatenate(C).astype("f4")
 
 
+def ecrans(L):
+    """ce qui fait de l'ombre sans être dessiné plein : le toit de cannes d'une tonnelle ; l'ombre d'une canne serait plus fine que le grain de la lumière, elle ferait des taches"""
+    Q = [np.asarray(q, float) for b in L for q in getattr(b, "ecrans", [])]; return np.array([q[[0, i, i + 1]] for q in Q for i in range(1, len(q) - 1)], "f4").reshape(-1, 3, 3)
+
+
 def proprietaires(L):
     """à qui est chaque triangle de « triangles » : le numéro de sa carte, puis, pour les petites pièces, celui de sa maison après toutes les cartes -> les numéros, combien de cartes"""
     n = sum(len(b.cartes) for b in L); Q, i = [], 0

@@ -20,8 +20,8 @@ class Corps:
         for k in (np.flatnonzero(a), np.flatnonzero(~a)):
             if len(k): S = rtcore_scene.EmbreeScene(); TriangleMesh(S, np.ascontiguousarray(T[k])); S.run(np.zeros((1, 3), "f4"), np.array([[0, 1, 0]], "f4"), query="OCCLUDED"); s.L.append((S, k, N[k], mur[k], perce[k]))
 
-    def toucher(s, o, D, dos=False, fois=7):
-        """ce qui se voit au bout de ces rayons, tirés d'un seul œil : les numéros des triangles ; dos : plutôt les murs vus de dos avant cela, et combien de fois (des trous dans le décor)"""
+    def toucher(s, o, D, dos=False, fois=7, chacun=False):
+        """ce qui se voit au bout de ces rayons, tirés d'un seul œil : les numéros des triangles ; dos : plutôt les murs vus de dos avant cela, et combien de fois (des trous dans le décor) ; chacun : aussi, pour chaque rayon, ce qu'il touche (-1 : le ciel)"""
         n = len(D); D = np.ascontiguousarray(D, "f4"); o = np.asarray(o, "f4"); loin, qui, travers = np.full(n, np.inf), np.full(n, -1), []
         for S, num, N, mur, perce in s.L:
             k, d = np.arange(n), np.zeros(n, "f4")
@@ -30,7 +30,7 @@ class Corps:
                 w = np.flatnonzero(~passe); w = w[l[w] < loin[k[w]]]; loin[k[w]], qui[k[w]] = l[w], num[p[w]]; w = derriere if dos else perce[p] & ~derriere; travers.append((k[w], num[p[w]], l[w])); d[k[passe]] = l[passe] + .002; k = k[passe]
                 if not len(k): break
         if dos: return np.concatenate([p[l < loin[k] - .15] for k, p, l in travers])
-        return np.unique(np.concatenate([qui[qui >= 0], *(p[l < loin[k]] for k, p, l in travers)]))
+        vus = np.unique(np.concatenate([qui[qui >= 0], *(p[l < loin[k]] for k, p, l in travers)])); return (vus, qui) if chacun else vus
 
 
 class Camera:
@@ -73,10 +73,13 @@ class Camera:
         return V
 
     def bouts(s, C, qui, combien, L, longueur=8., images=6):
-        """d'où se voit chaque chose : pour chaque bout de route (L : leurs numéros), six images, sur sa longueur et deux mètres de plus : le jeu ne refait sa liste que tous les deux mètres -> (combien, bouts), des oui ou non"""
+        """d'où se voit chaque chose : pour chaque bout de route (L : leurs numéros), six images, sur sa longueur et deux mètres de plus : le jeu ne refait sa liste que tous les deux mètres. Entre deux rayons voisins qui ne touchent pas la même chose, quatre de plus : une crête au loin ne fait qu'un point de haut -> (combien, bouts), des oui ou non"""
         V = np.zeros((combien, len(L)), bool); G = np.random.default_rng(12).integers(0, 2 ** 31, (len(L), 2))
+        def une_image(m, g, x=288, y=162):
+            o, D = s.en_roulant(m, g, (x, y)); vus, q = C.toucher(o, D, chacun=True); q, D = np.where(q < 0, -1, qui[q]).reshape(y, x), D.reshape(y, x, 3); a, b = q[1:] != q[:-1], q[:, 1:] != q[:, :-1]; A, B = np.r_[D[1:][a], D[:, 1:][b]], np.r_[D[:-1][a], D[:, :-1][b]]
+            t = ((np.arange(4) + g.random((len(A), 4))) / 4)[..., None]; return np.r_[qui[vus], qui[C.toucher(o, un(A[:, None] * t + B[:, None] * (1 - t)).reshape(-1, 3))]]
         def un_bout(j):
-            g = np.random.default_rng(G[j]); M = L[j] * longueur - .3 + (np.arange(images) + g.random(images)) / images * (longueur + 2.8); return j, np.unique(np.concatenate([qui[C.toucher(*s.en_roulant(m, g, (288, 162)))] for m in M]))
+            g = np.random.default_rng(G[j]); M = L[j] * longueur - .3 + (np.arange(images) + g.random(images)) / images * (longueur + 2.8); return j, np.unique(np.concatenate([une_image(m, g) for m in M]))
         with ThreadPoolExecutor(4) as E:
             for j, q in E.map(un_bout, range(len(L))): V[q, j] = True
         return V
