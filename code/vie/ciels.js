@@ -1,18 +1,21 @@
 /* ============ le ciel et le vent : jamais deux fois le même temps ============
    Cinq ciels (coureur/vie-ciel-….webp, dessinés par atelier/vie_ciels.py) en plus de celui de l'heure : beau, pommelé, voiles, pur, et couvert pour la pluie.
    Un seul dessin sans couleur par ciel : la carte graphique le peint une fois aux couleurs de l'heure, dans une image, avant le départ ; ensuite il ne coûte rien de plus que l'ancien.
-   Les nuages glissent à peine, comme en vrai (un degré par minute : on ne les voit pas bouger, mais une demi-heure plus tard le ciel a changé), leur ombre passe sur les prés, les arbres et les herbes bougent. Les matières du décor restent où elles sont (code/monde) : on y ajoute ces quelques mots d'ici.
+   Les nuages avancent, ou pas : cela se tire au sort à chaque sortie (`bouge`). Souvent ils ne bougent pas du tout, ou presque pas ; de temps en temps ils glissent d'un degré par minute, et une demi-heure plus tard
+   le ciel a changé (Kiki, 25/12 : « il faut pas que ça donne une règle absolue, à régler avec parcimonie »). Un circuit peut avoir sa façon à lui : NUAGES_DU_CIRCUIT. Leur ombre passe sur les prés à la même allure, les arbres et les herbes bougent. Les matières du décor restent où elles sont (code/monde) : on y ajoute ces quelques mots d'ici.
      ?ciel=beau : celui-là. ?vie=0, ou l'option « La nature » coupée : l'ancien ciel, immobile. */
 const CLE_CIEL = "bulle_vie_ciel", CIEL_VEUT = PARAMS.get("ciel");
 const TEMPS = {temps: {value: 0}, vent: {value: 0}, decale: {value: 0}, passe: {value: new THREE.Vector2()}, ombre: {value: 0}, force: 1, cible: null, base: null, nom: "origine", vues: 0, suivant: null, file: Promise.resolve()};
-/* chance : par ambiance ; vent : la force de la brise ; ombre : celle des nuages sur les prés ; vite : le chemin des nuages, en degrés par seconde */
+/* chance : par ambiance ; vent : la force de la brise ; ombre : celle des nuages sur les prés ; vite : le chemin des nuages au plus vite, en degrés par seconde ; bouge : la chance qu'ils soient immobiles, qu'ils bougent à peine (le quart), qu'ils avancent */
 const CIELS_VIE = {
-  origine: {chance: JOURNEE(2, 3, 2.5, 1, 2), vent: .8, ombre: .10, vite: .014},
-  beau: {chance: JOURNEE(3, 0, 2, 2, 1.5), vent: 1, ombre: .14, vite: .018},
-  pommele: {chance: JOURNEE(2, 1, 3, 1, 1), vent: .6, ombre: .06, vite: .014},
-  voiles: {chance: JOURNEE(2, .5, 3, 1.2, 2), vent: 1.3, ombre: 0, vite: .022},
-  pur: {chance: JOURNEE(1.6, 1.5, 1.5, 3, 2), vent: .35, ombre: 0, vite: .012}
+  origine: {chance: JOURNEE(2, 3, 2.5, 1, 2), vent: .8, ombre: .10, vite: .014, bouge: [5, 4, 1]},
+  beau: {chance: JOURNEE(3, 0, 2, 2, 1.5), vent: 1, ombre: .14, vite: .018, bouge: [3, 4, 3]},
+  pommele: {chance: JOURNEE(2, 1, 3, 1, 1), vent: .6, ombre: .06, vite: .014, bouge: [5, 4, 1]},
+  voiles: {chance: JOURNEE(2, .5, 3, 1.2, 2), vent: 1.3, ombre: 0, vite: .022, bouge: [3, 4, 3]},
+  pur: {chance: JOURNEE(1.6, 1.5, 1.5, 3, 2), vent: .35, ombre: 0, vite: .012, bouge: [8, 2, 0]}
 };
+/* un circuit où le ciel est toujours immobile : [1, 0, 0] ; où il court : [0, 0, 1] ; rien d'écrit : chaque ciel fait comme ci-dessus.   ?nuages=0, .25 ou 1 : pour voir */
+const NUAGES_DU_CIRCUIT = {}, NUAGES_VEUT = PARAMS.get("nuages");
 /* les nuages de chaque heure : les deux tons, l'or du soleil (sa hauteur, sa couleur, sa force), la brume qui monte (sa couleur, jusqu'où), leur force : les nombres d'atelier/ambiances.py */
 const TEINTES_CIEL = {
   jour: [[.886, .835, .804], [1, .965, .835], .5, [1, .88, .62], .25, null, 1], brume: [[.835, .872, .876], [.95, .945, .91], .27, [1, .90, .66], .42, [[.885, .895, .86], .42], .75],
@@ -54,7 +57,7 @@ async function peindreCiel(nom) {
         if (p.z > 0.) n = mix(n, r, 1. - smoothstep(0., p.z, y)); float f = t.a * p.w; gl_FragColor = vec4(min(n, 1.) * f, f); }`}), o = new THREE.Mesh(g, m), sc = new THREE.Scene(); o.frustumCulled = false; sc.add(o);
     const gl = renderer.getContext(), avant = renderer.getRenderTarget(); renderer.setRenderTarget(TEMPS.cible); renderer.render(sc, camera); renderer.setRenderTarget(avant); im.dispose(); if (im.image.close) im.image.close(); g.dispose(); m.dispose(); N.value = TEMPS.cible.texture; if (TEMPS.base) TEMPS.base.dispose();   // l'ancienne quitte la carte graphique ; elle y revient si on la redemande
   } else if (TEMPS.base) N.value = TEMPS.base;
-  TEMPS.nom = nom; const C = CIELS_VIE[nom]; TEMPS.sens = Math.random() < .5 ? -1 : 1; TEMPS.decale.value = h === "nuit" && nom === "origine" ? 0 : (Math.random() - .5) * (nom === "origine" ? .02 : 1); TEMPS.cap = Math.random() * 6.283; TEMPS.passe.value.set(Math.random() * 600, Math.random() * 600);
+  TEMPS.nom = nom; const C = CIELS_VIE[nom], [fixe, peu, oui] = NUAGES_DU_CIRCUIT[CLE_CIRCUIT] || C.bouge; TEMPS.allure = NUAGES_VEUT !== null ? +NUAGES_VEUT || 0 : auSort([[0, fixe], [.25, peu], [1, oui]].filter(l => l[1] > 0)); TEMPS.sens = Math.random() < .5 ? -1 : 1; TEMPS.decale.value = h === "nuit" && nom === "origine" ? 0 : (Math.random() - .5) * (nom === "origine" ? .02 : 1); TEMPS.cap = Math.random() * 6.283; TEMPS.passe.value.set(Math.random() * 600, Math.random() * 600);
   TEMPS.force = VIE.voulue ? C.vent * (.7 + .6 * Math.random()) : 0; if (h === "brume") TEMPS.force *= .35; TEMPS.nuee = VIE.voulue && !PARAMS.has("diag") || CIEL_VEUT ? C.ombre * (h === "nuit" ? .6 : h === "brume" ? 0 : 1) : 0;
 }
 function changerCiel() { TEMPS.file = TEMPS.file.then(async () => { const n = tirerCiel(); if (n !== TEMPS.nom || TEMPS.pour !== AMBIANCE.cle) await peindreCiel(n); TEMPS.pour = AMBIANCE.cle; if (!CIEL_VEUT && !PARAMS.has("diag")) ecrireReglage(CLE_CIEL, n); }).catch(e => console.warn("la nature : le ciel,", e)); return TEMPS.file; }
@@ -62,6 +65,6 @@ function changerCiel() { TEMPS.file = TEMPS.file.then(async () => { const n = ti
   const menu0 = ouvrirMenu; ouvrirMenu = (...a) => { const r = menu0(...a); if (CHANTIER.pret) changerCiel(); return r; }; }   // et pour la sortie d'après
 /* ---- à chaque image ---- */
 function cielMaj(dt) {
-  if (!VIE.voulue) { TEMPS.vent.value = TEMPS.ombre.value = 0; return; } const t = TEMPS.temps.value += dt, C = CIELS_VIE[TEMPS.nom]; TEMPS.decale.value += (TEMPS.sens || 1) * C.vite / 360 * dt;
-  TEMPS.vent.value = PARAMS.has("diag") && !CIEL_VEUT ? 0 : TEMPS.force * (1 + .7 * METEO.pluie) * (.75 + .35 * Math.sin(t * .13) + .25 * Math.sin(t * .31 + 1.3)); TEMPS.ombre.value = (TEMPS.nuee || 0) * (1 - METEO.gris.value); const v = 4.5 * dt; TEMPS.passe.value.x += Math.cos(TEMPS.cap || 0) * v; TEMPS.passe.value.y += Math.sin(TEMPS.cap || 0) * v;
+  if (!VIE.voulue) { TEMPS.vent.value = TEMPS.ombre.value = 0; return; } const t = TEMPS.temps.value += dt, C = CIELS_VIE[TEMPS.nom], va = Math.max(TEMPS.allure || 0, METEO.pluie > .05 ? .25 : 0);   /* sous l'averse, ils avancent toujours un peu */ TEMPS.decale.value += (TEMPS.sens || 1) * C.vite * va / 360 * dt;
+  TEMPS.vent.value = PARAMS.has("diag") && !CIEL_VEUT ? 0 : TEMPS.force * (1 + .7 * METEO.pluie) * (.75 + .35 * Math.sin(t * .13) + .25 * Math.sin(t * .31 + 1.3)); TEMPS.ombre.value = (TEMPS.nuee || 0) * (1 - METEO.gris.value); const v = 4.5 * va * dt; TEMPS.passe.value.x += Math.cos(TEMPS.cap || 0) * v; TEMPS.passe.value.y += Math.sin(TEMPS.cap || 0) * v;
 }

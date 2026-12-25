@@ -131,8 +131,15 @@ def beau():
 
 
 def pur():
-    """presque rien : quelques petits nuages loin devant"""
-    cumulus("pur", 5, 1.15, .69, .75, 6., 14., (.0, .05))
+    """presque rien : un grand ciel vide, et quelques longs nuages plats, couchés au ras de l'horizon (Kiki, 25/12 : les petites boules seules au milieu du ciel étaient « à revoir »)"""
+    T = Toile(); h = np.random.default_rng(11); onde = lambda a, g, k: monts(a * k + 40, np.zeros_like(a) + g * 1.7, 3, 4, .6); J = slice(0, int(.32 / HAUT * H)); L = []
+    for az in np.arange(8) * 2 * np.pi / 8:   # huit bancs tout autour, un long et parfois un ou deux courts, à côté et un peu plus haut, jamais empilés
+        m = az + h.normal() * .16; e = .100 + .080 * h.random() ** 1.3; l = .20 + .22 * h.random(); L.append((m, e, l)); c = h.choice((-1, 1)); L += [(m + c * (l * (.55 + .5 * q) + .06 * h.random()), e + .026 + .022 * q + .012 * h.random(), l * (.42 - .14 * q)) for q in range(int(h.integers(0, 3)))]
+    for m, e, l in sorted(L, key=lambda q: -q[1]):
+        g = h.random() * 90; x = ((U[:1] - m + np.pi) % (2 * np.pi) - np.pi) / l; b = Y[J, :1] - e; r = np.maximum(0, np.abs(x) + .22 * (onde(x, g + 7, 2.2) - .5)); env = np.clip(1 - r ** 1.5, 0, 1); f = l / .3
+        dos = (.007 + .010 * f) * env ** .7 * np.clip(2.6 * onde(x, g, 5. * f) - .55, .12, 1.7); ventre = -.0030 * env * (.3 + 1.4 * onde(x, g + 3, 4. * f)); d = np.where(np.abs(x) < 1.15, np.minimum(dos - b, b - ventre), -1); a = np.clip(d / (PT * 1.3) + .5, 0, 1) * (env > .02)
+        w = np.clip((b - ventre - .0035 - (dos - ventre) * .22 * onde(x + .04, g + 5, 7. * f)) / (PT * 1.5) + .5, 0, 1); T.ton[J] = T.ton[J] * (1 - a) + (.60 + .40 * w) * a; T.a[J] = np.maximum(T.a[J], a)
+    T.ecrire("pur", (.0, .02))
 
 
 def pommele():
