@@ -494,13 +494,26 @@ def vache(h):   # une vache, de l'autre côté du pré (Kiki, 25/12 : la premiè
     return dehors(coup(s * e[:len(s)], 75, 1250), h, .5, 1.2)
 
 
+def tole(h, f, d=.7, mat=1., etoffe=0.):
+    """une cloche de tôle rivetée : beaucoup de partiels serrés, sans rapport simple entre eux, qui s'éteignent vite, et le petit choc du battant ; etoffe : ses aigus en moins"""
+    M = [(1, 1., .15), (1.27, .62, .12), (1.61, .72, .10), (2.08, .40, .07), (2.55, .34, .055), (3.17, .22, .04), (3.9, .13, .028), (4.7, .07, .02)]; t = temps(d)
+    s = tinte([(f * q * (1 + .012 * h.normal()), a * h.uniform(.55, 1.2) * np.exp(-etoffe * (q - 1)), r * mat * h.uniform(.85, 1.15)) for q, a, r in M], d, .0016)
+    return s + .35 * coup(h.normal(size=len(t)), 500, 1700) * np.exp(-t / .006) * np.minimum(1, t / .001)
+
+
+def battant(h, n, serre=(.16, .34), pause=(1.1, 2.4)):
+    """deux ou trois coups rapprochés quand elle tire sur l'herbe, puis plus rien : [(s, force), …]"""
+    T = []; t = .06
+    while len(T) < n:
+        for k in range(h.integers(1, 4)): T.append((t, (1, .55, .35)[k] * h.uniform(.7, 1))); t += h.uniform(*serre)
+        t += h.uniform(*pause)
+    return T[:n]
+
+
 @son()
-def clarines(h):   # un troupeau qui broute, là-bas : deux ou trois cloches de tôle, graves et mates, au hasard des pas
-    L = []
-    for f, n, a in ((392, 5, 1.), (466, 4, .7), (311, 3, .8)):
-        M = [(f, 1, .42), (f * 1.52, .5, .26), (f * 2.31, .24, .14), (f * 3.38, .09, .07)]; t = h.uniform(.05, .9)
-        for _ in range(n): L.append((t, a * h.uniform(.35, 1) * tinte([(q * (1 + .002 * h.normal()), b * h.uniform(.7, 1.2), r) for q, b, r in M], 1.6, .003))); t += h.choice([.31, .62, .95, 1.4]) * h.uniform(.85, 1.2)
-    return dehors(coup(poser(6.2, L), 200, 1900), h, .45, 1.1)
+def clarines(h):   # un troupeau qui broute, là-bas : trois cloches de tôle, mates, fondues dans l'air (deuxième version : la première, trop grave, sonnait comme un xylophone)
+    L = [(t + o, v * g * tole(h, f, mat=.85, etoffe=.25)) for f, o, v in ((470, 0, 1.), (610, .55, .7), (805, 1.2, .45)) for t, g in battant(h, 4)]
+    return dehors(coup(poser(6.4, L), 230, 1700, 1), h, .60, 1.3)
 
 
 @son(6)
