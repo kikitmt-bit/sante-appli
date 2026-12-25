@@ -67,7 +67,7 @@ def cable():
         dire("cable", monte=a, guidon=[a["braquet"], b, c], coeur=[a["coeur"], m["coeur"]], niveaux=w["ordres"][:14], vents=w["vents"][-6:], v=round(w["v"], 1), arret=[d["cadence"], d["v"]], lignes=lignes, ecart_min=min(ec), vent_pause=fin)
         assert a["v"] > 5 and max(w["ordres"]) >= 8 and b == a["braquet"] + 1 and c == a["braquet"] and w["seances"] >= 5
         assert [a["coeur"], m["coeur"]] == [95, 142] and not any(repos) and abs(w["vents"][-1] - w["v"] * 1.5) < 4 and fin == 0
-        assert d["cadence"] == 0 and min(ec) >= 480 and lignes >= 20 and "résistance 22/12" in rapport and not d["erreurs"]
+        assert d["cadence"] == 0 and min(ec) >= 480 and lignes >= 20 and "résistance 25/12" in rapport and not d["erreurs"]
 
 
 def tacx():
