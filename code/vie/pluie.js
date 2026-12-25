@@ -72,8 +72,8 @@ function arcEnCiel() {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
   return fondDuCiel(poserTemps(g, {side: THREE.DoubleSide, depthWrite: false, ...SUR_LE_CIEL, uniforms: {uArc: {value: 0}}, vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.)).xyww; }",
     fragmentShader: `precision mediump float; uniform float uArc; varying vec2 vU; void main() { float x = vU.x, e = 1. - x;   /* des lavis : du rouge, dehors, au violet, chacun fondu dans le suivant ; plus fort au pied de l'arc, presque rien en haut */
-      vec3 c = vec3(.93, .47, .42) * smoothstep(.34, .06, abs(e - .16)) + vec3(.97, .83, .45) * smoothstep(.24, .02, abs(e - .36)) + vec3(.52, .80, .56) * smoothstep(.24, .02, abs(e - .54)) + vec3(.44, .62, .88) * smoothstep(.26, .02, abs(e - .74)); float s = smoothstep(.34, .06, abs(e - .16)) + smoothstep(.24, .02, abs(e - .36)) + smoothstep(.24, .02, abs(e - .54)) + smoothstep(.26, .02, abs(e - .74)); c = mix(vec3(.93, .93, .90), c / max(s, .001), .82);
-      gl_FragColor = vec4(c, uArc * .44 * smoothstep(0., .30, x) * smoothstep(1., .72, x) * mix(1., .28, smoothstep(.16, .46, abs(vU.y - .5) < .5 ? .5 - abs(vU.y - .5) : 0.))); }`}, ORDRE.ciel + .36));
+      vec3 c = vec3(.93, .47, .42) * smoothstep(.34, .06, abs(e - .16)) + vec3(.97, .83, .45) * smoothstep(.24, .02, abs(e - .36)) + vec3(.52, .80, .56) * smoothstep(.24, .02, abs(e - .54)) + vec3(.44, .62, .88) * smoothstep(.26, .02, abs(e - .74)); float s = smoothstep(.34, .06, abs(e - .16)) + smoothstep(.24, .02, abs(e - .36)) + smoothstep(.24, .02, abs(e - .54)) + smoothstep(.26, .02, abs(e - .74)); c = mix(vec3(.93, .93, .90), c / max(s, .001), .92);
+      gl_FragColor = vec4(c, uArc * .46 * smoothstep(0., .30, x) * smoothstep(1., .72, x) * mix(1., .62, smoothstep(.16, .46, abs(vU.y - .5) < .5 ? .5 - abs(vU.y - .5) : 0.))); }`}, ORDRE.ciel + .36));
 }
 /* où le mettre : en face du soleil, à cinquante degrés près, là où la route des prochaines trente secondes regarde le plus : on ne le manque pas */
 /* le soleil est revenu dans notre dos, mais devant, la pluie n'est pas finie : l'arc se détache sur ce qui reste du gris */
@@ -94,10 +94,10 @@ async function pluieDepart() {
   try { await P.prete; } catch (e) { P.prete = null; return console.warn("la nature : pas de pluie,", e); } if (!enPluie()) return;   // deux départs coup sur coup attendent la même image
   if (P.flaques) { scene.remove(P.flaques); P.flaques.geometry.dispose(); P.flaques.material.dispose(); } P.flaques = flaques();
   envoyerTemps([P.plafond, P.arc, P.gouttes, P.ronds, P.flaques]); P.plan = [...parmi(PREVISIONS)]; suivante(true);
-  if (TEMPS_VEUT) { const [g, p, m, a] = {averse: [1, 1, 1, 0], soleil: [0, 0, .8, 0], arc: [.34, .12, 1, 1]}[TEMPS_VEUT] || [0, 0, 0, 0]; P.vise = {gris: g, pluie: p}; P.reste = 1e9; METEO.gris.value = g; METEO.pluie = p; METEO.mouille.value = m; METEO.arc = a; if (a) { P.arcT = 1e9; placerArc(); } }
+  if (TEMPS_VEUT) { const [g, p, m, a] = {averse: [1, 1, 1, 0], soleil: [0, 0, .8, 0], arc: [.25, .12, 1, 1]}[TEMPS_VEUT] || [0, 0, 0, 0]; P.vise = {gris: g, pluie: p}; P.reste = 1e9; METEO.gris.value = g; METEO.pluie = p; METEO.mouille.value = m; METEO.arc = a; if (a) { P.arcT = 1e9; placerArc(); } }
 }
 function suivante(debut) {
-  const P = PLUIE; if (!P.plan.length) P.plan = [...PREVISIONS[0]]; const e = P.etape = P.plan.shift(), [d, g, p, arc] = ETAPES[e]; P.reste = entrePluie(d) * (debut && e === "soleil" ? .45 : 1); P.vise = {gris: arc ? Math.max(g, .34) : g, pluie: entrePluie(p)}; P.plafond.material.uniforms.uCote.value = Math.random() * 6.283;
+  const P = PLUIE; if (!P.plan.length) P.plan = [...PREVISIONS[0]]; const e = P.etape = P.plan.shift(), [d, g, p, arc] = ETAPES[e]; P.reste = entrePluie(d) * (debut && e === "soleil" ? .45 : 1); P.vise = {gris: arc ? Math.max(g, .25) : g, pluie: entrePluie(p)}; P.plafond.material.uniforms.uCote.value = Math.random() * 6.283;
   if (debut) { METEO.gris.value = g; METEO.pluie = P.vise.pluie; METEO.mouille.value = Math.min(1, P.vise.pluie * 1.3); } if (arc && Math.random() < arc) { P.arcT = entrePluie([70, 110]); placerArc(); }
 }
 /* ---- à chaque image ---- */

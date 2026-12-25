@@ -38,12 +38,12 @@ def tete_lievre(s, r, couche=0.):
     o = s.part("oreille", .0022, (420, 170, 60)); r.tube("oreille_g", [(.012, .028, -.004, .0085, .008), (.019, .062, -.014, .0150, .0070), (.026, .104, -.026, .0155, .0055), (.030, .142, -.036, .0085, .0035), (.0305, .156, -.040, .002, .0015)], miroir=True, part=o)
     r.oeil("tete", (.030, .010, .034), .0108, .92)
     r.trait("tete", [(.0, -.021, .0925), (.008, -.0235, .084), (.015, -.0215, .070)], .0013, miroir=True)
-    r.zone("cerne", lambda p: loin(np.c_[np.abs(p[:, 0]), p[:, 1:]], (.028, .009, .034), (.022, .0165, .0200)) * .018); r.zone("menton", lambda p: np.minimum(-.0225 - p[:, 1] + .16 * (p[:, 2] - .05), loin(p, (0, -.030, .060), (.040, .022, .048)) * .02)); r.zone("nez", lambda p: loin(p, (0, -.006, .094), (.0085, .0075, .010)) * .008)
+    r.zone("cerne", lambda p: loin(np.c_[np.abs(p[:, 0]), p[:, 1:]], (.028, .009, .034), (.022, .0135, .0168)) * .018); r.zone("menton", lambda p: np.minimum(-.0225 - p[:, 1] + .16 * (p[:, 2] - .05), loin(p, (0, -.030, .060), (.040, .022, .048)) * .02)); r.zone("nez", lambda p: loin(p, (0, -.006, .094), (.0085, .0075, .010)) * .008)
     r.zone("pointe", lambda p: p[:, 1] - .128, ["oreille"]); r.zone("pavillon", lambda p: np.minimum(np.minimum(p[:, 2] + .001 + .27 * p[:, 1], .0098 - np.abs(np.abs(p[:, 0]) - .012 - .13 * (p[:, 1] - .03))), np.minimum(p[:, 1] - .045, .122 - p[:, 1])), ["oreille"])
 
 
-ROBES_LIEVRE = {"brun": dict(robe="#A8825A", ventre="#EFE4D2", houppe="#F6F0E4", nez="#5A3C32", oreille="#9E7A54", pavillon="#D8BDA0", pointe="#231B19", oeil="#1C120C", reflet="#FFFFFF", cerne="#DCC6A6", menton="#EADCC6", trait="#5E4430", nuque="#8E6A48"),
-                "lapin": dict(robe="#8C7B69", ventre="#E6DCCB", houppe="#F6F0E4", nez="#4A3A34", oreille="#7F6D5B", pavillon="#C9AE9C", pointe="#6E5E4E", oeil="#130D0B", reflet="#FFFFFF", cerne="#C2B29C", menton="#DDD0BC", trait="#4A3D34", nuque="#A07C5C")}
+ROBES_LIEVRE = {"brun": dict(robe="#A8825A", ventre="#EFE4D2", houppe="#F6F0E4", nez="#5A3C32", oreille="#9E7A54", pavillon="#D8BDA0", pointe="#231B19", oeil="#1C120C", reflet="#FFFFFF", cerne="#C6A97F", menton="#EADCC6", trait="#5E4430", nuque="#8E6A48"),
+                "lapin": dict(robe="#8C7B69", ventre="#E6DCCB", houppe="#F6F0E4", nez="#4A3A34", oreille="#7F6D5B", pavillon="#C9AE9C", pointe="#6E5E4E", oeil="#130D0B", reflet="#FFFFFF", cerne="#A99781", menton="#DDD0BC", trait="#4A3D34", nuque="#A07C5C")}
 
 
 @espece
