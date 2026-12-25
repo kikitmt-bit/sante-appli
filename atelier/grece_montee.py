@@ -69,7 +69,9 @@ def batir(v):
     # la route de la falaise : la mer à gauche, derrière un muret blanc ; à droite, des maisons creusées dans la roche rouge
     le_long(v, 236, 638, -1, haut=.60, large=.40)
     for u, L in ((298, ((5.4, g_voute), (4.8, g_voute), (5.8, g_cube))), (392, ((5.2, g_voute), (6.2, g_cour_basse)))):
-        for w, f in L: f(v, lot(u, u + w), g); u += w
+        for i, (w, f) in enumerate(L):
+            b = f(v, k := lot(u, u + w), g); u += w
+            if not i: flanc(v, k, g)
     # le premier lacet : une chapelle dans l'axe de la route, la mer derrière
     y = float(v.sol([-458., -338.])[0]); petite_chapelle(v, (-460.4, -335.4), (1, 0), y + .35, 4.8, 6.4, 3.2); [v.plantes.append(("cypres", x, float(v.sol([x, z])[0]), z, k, None)) for x, z, k in ((-463.4, -336.6, .95), (-452.6, -337.4, 1.1), (-451.2, -341.5, .8))]; place = v.poser((-462., -331.), (1, 0)); place.rue_y = None; place.bloc((0, y - 1.5, 0), (8., y + .33, -4.6), PERLE, "b"); le_long(v, 662, 706, -1, haut=.60, large=.40)
     # la deuxième rampe : des plots blanchis, le vide à droite ; à gauche les terrasses
@@ -83,6 +85,11 @@ def batir(v):
     le_long(v, 1112, 1172, -1, haut=.60, large=.40); [v.plantes.append(("cypres", *(lambda p: (p[0], float(v.sol(p)[0]), p[1]))(v.point(u, -d)), k, None)) for u, d, k in ((1118, 6.4, 1.), (1130, 6.8, 1.2), (1142, 6.4, .9), (1154, 6.9, 1.1))]; plots(v, 1150, 1296, 1); sanctuaire(v, *v.point(1176., -4.6), v.axe(1176.)[1])
     gauche(v, 1200, 1272, 61, [(1216, 7.4, .5, g_etage), (1238, 9., .12, g_cour)], .22); suite = R.branches["suite"]; ruelle(v, suite, 30, 170, 4.4, 62)
     return None
+
+
+def flanc(v, b, g, h=1.15):
+    """le côté d'une maison qu'on voit en arrivant : une petite fenêtre, un bougainvillier au coin, un agave à son pied"""
+    w = b.w; t = peinture(g); q = v.autre(b, w, 0., -np.pi / 2); q.lieu = b.lieu; q.rue_y = None; y = b.y0 + .1; q.dessin((0, 0, .03), S, Y, forme(.75, y + h, .72, .82), "fenetre", verre(t), sort=.01); q.bloc((.66, y + h - .10, 0), (1.56, y + h, .10), BLANC, "bd"); [q.dessin((x, y + h, .045), S, Y, (.38, .82), "volet", t) for x in (.36, 1.48)]; v.plante(b, "bougainvillier", (w + .55, float(v.sol(b.poser(np.array([w + .55, 0, -.35]))[[0, 2]])[0]), -.35), 2.0, roses(g)); v.plante(b, "agave", (w + .9, b.rue_y(w), .75), .8)
 
 
 def g_cour_basse(v, b, g):

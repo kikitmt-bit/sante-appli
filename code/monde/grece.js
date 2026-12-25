@@ -41,7 +41,8 @@ const terre = ({loin = false, detail = "", roche = false, crete = false}) => {
     ${roche ? "varying vec4 vRoche; varying highp vec2 vCouche; uniform sampler2D uFalaise;" : ""}
     void main() { ${loin ? "vec3 c = texture2D(uPays, vSol).rgb * vClair;" : "vec3 c = texture2D(uChemins, vSol.xy).rgb * vClair;"}
       ${loin || roche ? "" : detail ? "vec2 g = texture2D(uDetail, vSol.zw).rg; c *= (.74 + .52 * g.r) * mix(vec3(.95, 1., 1.07), vec3(1.05, 1., .93), g.g);" : "vec2 g = (texture2D(uDetail, vSol.zw).rg - .5) * vPres; c *= 1. + g.r * uForce.x;"}
-      ${roche ? `c = mix(c, texture2D(uFalaise, vCouche).rgb * vRoche.rgb${loin ? "" : " * (1. + (texture2D(uFalaise, vCouche * vec2(7., 5.) + .37).g - .36) * vPres * 1.1)"}, smoothstep(.3, .7, vRoche.a));` : ""}
+      ${!roche ? "" : loin ? "c = mix(c, texture2D(uFalaise, vCouche).rgb * vRoche.rgb, smoothstep(.3, .7, vRoche.a));" : `float g = (texture2D(uFalaise, vCouche * vec2(7., 5.) + .37).g - .36) * vPres, w = .20 - .13 * min(vPres, 1.);
+      c = mix(c, texture2D(uFalaise, vCouche).rgb * vRoche.rgb * (1. + g * 1.1), smoothstep(.5 - w, .5 + w, vRoche.a + g * .9));`}
       gl_FragColor = vec4(c + vVoile, ${crete ? ".5" : "1."}); }`;
   const o = {vertexShader: vs, fragmentShader: fs, uniforms: {uOrigine: SOL.origine, uDemi: IMAGE.demi, uCadre: GRECE.cadre, uPays: GRECE.pays, uChemins: SOL.chemins, uDetail: detail ? GRECE[detail] : SOL.grain, uForce: SOL.force, uFalaise: GRECE.falaise}};
   return crete ? lisere(Object.assign(o, {side: THREE.FrontSide})) : matiere(Object.assign(o, {side: deux}));

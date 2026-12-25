@@ -18,14 +18,18 @@ def arcades(b, x0, x1, y, h, n, o=0., e=.5, haut=2.7, large=None, ton=BLANC, ret
     return X
 
 
-def galerie(v, A, B, n, y, prof=3., h=4.3, t=BLEU, etage=False, fond=4.6):
+def bout_de_galerie(v, b, x, tour, y, bas, prof, fond, haut, h, t, g=None):
+    """le mur du bout : l'arche de la galerie, ouverte, puis le mur des chambres et sa fenêtre"""
+    q = v.autre(b, x, 0. if tour < 0 else -prof - fond, tour); q.lieu = b.lieu; q.rue_y = None; q.ton = BLANC; a, c = (0., prof) if tour < 0 else (fond, fond + prof); arcades(q, a, c, y, h, 1, 0., .45, 3.2, prof - .95); q.plan((a, bas, 0), S, Y, (prof, y - bas), BLANC); q.plan((a, y + h, 0), S, Y, (prof, haut - y - h), BLANC); r = prof if tour < 0 else 0.
+    mur(q, [(r, bas), (r + fond, bas), (r + fond, haut), (r, haut)], [fenetre(q, r + fond / 2 - .45, y + 1.15, t, .9, 1.25, .45, volets=t)], BLANC)
+
+
+def galerie(v, A, B, n, y, prof=3., h=4.3, t=BLEU, fond=4.6):
     """un long bâtiment et sa galerie d'arcades : les cellules des moines ; la façade va de A à B, on la regarde de sa droite"""
-    A, B = np.array(A, float), np.array(B, float); b = v.poser(A, B - A, (A + B) / 2); b.rue_y = None; b.ton = BLANC; w = float(np.hypot(*(B - A))); bas = v.dessous(b, 0, w, 0, -prof - fond)[0] - .8; b.bloc((-.02, bas, .55), (w + .02, y, 0), PERLE, "bd"); X = arcades(b, 0, w, y, h, n); b.plan((0, bas, 0), S, Y, (w, y - bas), BLANC); b.plan((0, y + .02, 0), S, -O, (w, prof), PERLE); b.plan((0, y + h - .35, -prof), S, O, (w, prof), BLANC)
-    k = v.autre(b, 0, -prof); k.rue_y = None; k.ton = BLANC; T = [porte(k, x - .5, y + .04, t, 1., 2.25, .5) if i % 2 == 0 else fenetre(k, x - .4, y + 1.0, t, .8, 1.2, .4) for i, x in enumerate(X)]; H = 2.9 if etage else 0; mur(k, [(0, y - .1), (w, y - .1), (w, y + h), (0, y + h)], T, BLANC)
-    for x, c in ((0, 1), (w, -1)): b.plan((x, bas, -prof - fond) if c > 0 else (x, bas, 0), O if c > 0 else -O, Y, (prof + fond, y + h - bas), BLANC, bords=(-O, O, None, Y) if c > 0 else (O, -O, None, Y)); k.plan((x, y, 0) if c < 0 else (x, y, prof), O if c < 0 else -O, Y, (prof, h - .3), BLANC)
-    b.plan((w, bas, -prof - fond), -S, Y, (w, y + h - bas), BLANC)
-    if not etage: terrasse(b, w, prof + fond, y + h + .4, BLANC, .5, sol=PERLE); b.plan((0, y + h, 0), S, Y, (w, .4), BLANC); b.plan((w, y + h, -prof - fond), -S, Y, (w, .4), BLANC); [b.plan((x, y + h, -prof - fond) if c > 0 else (x, y + h, 0), O if c > 0 else -O, Y, (prof + fond, .4), BLANC) for x, c in ((0, 1), (w, -1))]
-    else: terrasse(b, w, prof, y + h + .5, BLANC, .5, sol=PERLE); b.plan((0, y + h, 0), S, Y, (w, .5), BLANC); [b.plan((x, y + h, -prof) if c > 0 else (x, y + h, 0), O if c > 0 else -O, Y, (prof, .5), BLANC) for x, c in ((0, 1), (w, -1))]; k.fin = 0; U = [porte(k, x - .45, y + h + .02, t, .9, 2.1) if i % 3 == 1 else fenetre(k, x - .4, y + h + .95, t, .8, 1.15, volets=t) for i, x in enumerate(X)]; cube(k, w, fond, y + h, y + h - .05, y + h + H + .4, BLANC, U, simple=True)
+    A, B = np.array(A, float), np.array(B, float); b = v.poser(A, B - A, (A + B) / 2); b.rue_y = None; b.ton = BLANC; w = float(np.hypot(*(B - A))); bas = v.dessous(b, 0, w, 0, -prof - fond)[0] - .8; b.bloc((-.02, bas, .55), (w + .02, y, 0), PERLE, "bd"); X = arcades(b, 0, w, y, h, n); b.plan((0, bas, 0), S, Y, (w, y - bas), BLANC); b.plan((0, y + .02, 0), S, -O, (w, prof), PERLE); b.plan((0, y + h - .35, -prof), S, O, (w, prof), BLANC); haut = y + h + .42
+    k = v.autre(b, 0, -prof); k.lieu = b.lieu; k.rue_y = None; k.ton = BLANC; mur(k, [(0, y - .1), (w, y - .1), (w, y + h), (0, y + h)], [porte(k, x - .5, y + .04, t, 1., 2.25, .5) if i % 2 == 0 else fenetre(k, x - .4, y + 1.0, t, .8, 1.2, .4) for i, x in enumerate(X)], BLANC)
+    b.plan((w, bas, -prof - fond), -S, Y, (w, haut - bas), BLANC); terrasse(b, w, prof + fond, haut, BLANC, .42, sol=PERLE); b.plan((0, y + h, 0), S, Y, (w, .42), BLANC); b.bloc((-.08, y + h - .02, .10), (w + .08, y + h + .10, 0), BLANC, "d"); b.fin = 1; [cheminee(b, x, -prof - fond + 1., haut - .42) for x in np.arange(5., w, 9.)]; b.fin = 0
+    for x, tour in ((w, -np.pi / 2), (0., np.pi / 2)): bout_de_galerie(v, b, x, tour, y, bas, prof, fond, haut, h, t)
     return b
 
 
@@ -34,8 +38,8 @@ def tour_cloches(v, x, z, sens, y, l=3.5, bas=7.2, etages=((3.5, 1.5, 2.7), (3.0
     b = v.poser(np.array([x, z]) - un(np.array(sens, float)) * l / 2 - np.array([-sens[1], sens[0]]) / np.hypot(*sens) * -l / 2, sens, (x, z)); b.rue_y = None; b.ton = BLANC; pied = v.dessous(b, 0, l, 0, -l)[0] - .8; cube(b, l, l, y, pied, y + bas, BLANC, [porte(b, l / 2 - .5, y + .1, BLEU, 1., 2.3, .5)], simple=True); yy = y + bas; w = l
     for h, a, ha in etages:
         b.bloc(((l - w) / 2 - .14, yy - .10, -(l - w) / 2 + .14), ((l + w) / 2 + .14, yy + .12, -(l + w) / 2 - .14), BLANC); w2 = w - .30; m = (l - w2) / 2
-        for i, c in enumerate(((m, -m, 0.), (l - m, -m, np.pi / 2 * -1), (l - m, -l + m, np.pi), (m, -l + m, np.pi / 2))):
-            q = v.autre(b, c[0], c[1], (0, np.pi / 2 * -1, np.pi, np.pi / 2)[i] * -1); q.lieu = b.lieu; q.rue_y = None; arcades(q, 0, w2, yy + .12, h, 1, 0., .45, ha, a)
+        for x_, o_, tour in ((m, -m, 0.), (l - m, -m, -np.pi / 2), (l - m, -l + m, np.pi), (m, -l + m, np.pi / 2)):
+            q = v.autre(b, x_, o_, tour); q.lieu = b.lieu; q.rue_y = None; arcades(q, 0, w2, yy + .12, h, 1, 0., .45, ha, a)
         b.plan((m + .4, yy + .14, -m - .4), S, -O, (w2 - .8, w2 - .8), PERLE); b.plan((m, yy + .12 + h, -m), S, -O, (w2, w2), BLANC); b.fin = 1; cloche(b, (l / 2, yy + .12 + ha + .25, -l / 2), .38); b.fin = 0; yy += h + .12; w = w2
     b.bloc(((l - w) / 2 - .16, yy - .04, -(l - w) / 2 + .16), ((l + w) / 2 + .16, yy + .18, -(l + w) / 2 - .16), BLANC); c = (l / 2, yy + .14, -l / 2); cylindre(b, c, w * .42, w * .42, .55, BLANC, 16); coupole(b, (c[0], c[1] + .53, c[2]), w * .46, COUPOLE, 18, 6, 1.1); croix(b, (c[0], c[1] + .48 + w * .50, c[2]), 1.1, e=.10); return b
 
@@ -55,24 +59,37 @@ def eglise_en_croix(v, o, sens, y, w=14.6, l=18.4, h=6.8):
     n = 14; t = np.linspace(0, np.pi, n); G = np.stack([np.stack([w / 2 + 2.9 * np.cos(t), np.full(n, q), -l - 2.7 * np.sin(t)], 1) for q in (bas, y + 5.6)], 1); b.grille(G, BLANC, -1); coupole(b, (w / 2, y + 5.6, -l), 2.85, BLANC, 22, 5, .62); return b
 
 
+def arche_du_chemin(v, u, y, large=5.7, w=9.4, e=1.25):
+    """le portail du monastère, par-dessus la route : une grande arche blanche, ses deux épaules, une cloche au sommet"""
+    p, a = v.axe(float(u)); m = p + a * .15; b = v.poser(m - a * w / 2, a, m); b.rue_y = None; b.ton = BLANC; x = (w - large) / 2; F = np.r_[[(0, y - 1.8), (w, y - 1.8), (w, y + 5.7)], [(w - .62, y + 5.7)], arche(w - 1.24, y + 5.9, 1.7, 16, .62), [(.62, y + 5.7), (0, y + 5.7)]]; T = forme(x, y - .05, large, 5.65, 2.75, 20); dos = lambda q: np.c_[w - q[:, 0], q[:, 1]]; mur(b, F, [T], BLANC); b.plan((w, 0, -e), -S, Y, dos(F), BLANC, [dos(T)[::-1]])
+    q = np.c_[T, np.zeros(len(T))]; b.ruban(np.r_[q[1:], q[:1]], -O * e, BLANC); z = np.c_[F[2:], np.zeros(len(F) - 2)]; b.ruban(np.r_[[(w, y - 1.8, 0)], z, [(0, y - 1.8, 0)]], -O * e, BLANC, -1)
+    for c, s in ((-.10, x), (w - x, w + .10)): b.bloc((c, y + 2.72, .10), (s, y + 2.92, -e - .10), BLANC); b.bloc((c, y - .3, .10), (s, y + .42, -e - .10), BLANC, "b")
+    for c, s in ((-.10, .66), (w - .66, w + .10)): b.bloc((c, y + 5.62, .10), (s, y + 5.80, -e - .10), BLANC)
+    clocher(b, w / 2 - 1.05, -e / 2 + .28, y + 7.42, 2.1, .56, etages=(1,), h=2.2, arche_=.95); return b, m - a * w / 2, m + a * w / 2
+
+
 def monastere(v, g):
-    """tout en haut : le parvis, l'enceinte et son porche, l'église en croix, le clocher, les cellules et leur galerie ; et au nord du parvis, la longue galerie au soleil"""
-    o, e = np.array([1938., 55.4]), un(np.array([56., -20.])); f = np.array([-e[1], e[0]]); q = lambda s, d: o + e * s + f * d; y = 151.05
-    eglise_en_croix(v, q(12.4, 25.4), f * -1, y); tour_cloches(v, *q(9.4, 8.6), e, y)   # la façade regarde l'ouest
-    # l'enceinte ; le porche s'ouvre sur le parvis
-    m = lambda L, h=2.5: (lambda P: muret(v, np.c_[P[:, 0], np.full(len(P), y), P[:, 1]], haut=h, large=.46, pied=.6, rond=.12))(tirer(L, .6)); m([q(0, .3), q(16.8, .3)]); m([q(22.2, .3), q(43.4, .3)]); m([q(0, .3), q(0, 36.)]); m([q(0, 36.), q(43.4, 36.)], 1.0)
-    b = v.poser(q(16.8, .75), e, q(19.5, 0)); b.rue_y = None; b.ton = BLANC; w = 5.4; F = np.r_[[(0, y - 1.6), (w, y - 1.6)], [(w, y + 4.1)], arche(w, y + 4.1, 1.0, 10)[1:-1], [(0, y + 4.1)]]; T = [forme(w / 2 - 1.15, y, 2.3, 3.5, 1.15, 12)]; back = lambda a: np.c_[w - a[:, 0], a[:, 1]]; mur(b, F, T, BLANC); b.plan((w, 0, -1.1), -S, Y, back(F), BLANC, [back(t)[::-1] for t in T]); [b.ruban(np.r_[np.c_[t, 0 * t[:, 0]][1:], np.c_[t, 0 * t[:, 0]][:1]], -O * 1.1, BLANC) for t in T]; z = np.c_[F[1:], np.zeros(len(F) - 1)]; b.ruban(np.r_[z, [z[-1] * [1, 0, 1] + Y * (y - 1.6)]], -O * 1.1, BLANC, -1); clocher(b, w / 2 - .85, -.28, y + 4.95, 1.7, .5, etages=(1,), h=1.9, arche_=.75); croix_ = None
-    # les cellules, à l'est de la cour : deux étages, la galerie au soleil de l'ouest ; et au nord du parvis, la longue galerie
-    galerie(v, q(43.6, 1.), q(43.6, 34.6), 9, y, etage=True); galerie(v, (1986.5, 8.2), (1946.5, 11.0), 11, 150.95)
-    # la cour : des dalles claires, un puits, des cyprès, un citronnier
-    c = v.poser(q(.3, .3), e, q(20, 18)); c.rue_y = None; c.muret = True; c.bloc((0, y - 3., 0.), (43.2, y + .02, 35.6), PERLE, "b"); p = v.poser(q(6.4, 19.5), e); p.rue_y = None; cylindre(p, (0, y, 0), .95, .90, .85, BLANC, 18); disque(p, (0, y + .82, 0), .90, V(.16, .22, .30), 18); cylindre(p, (0, y + .80, 0), .97, .97, .12, BLANC, 18)
-    for s, d, k in ((2.6, 3.2, 1.25), (2.6, 32.6, 1.35), (14.6, 3., 1.0), (24.6, 3., 1.05), (37.8, 4.0, 1.3), (37.8, 32.4, 1.2), (2.4, 13.5, 1.1)): v.plantes.append(("cypres", *(lambda p: (p[0], y, p[1]))(q(s, d)), k, None))
-    for s, d, n, k in ((5.6, 26.4, "citronnier", 1.1), (31.5, 3.2, "bougainvillier", 2.9), (39.6, 18.6, "olivier", 1.0), (9.8, 33.4, "palmier", 1.1)): v.plantes.append((n, *(lambda p: (p[0], y, p[1]))(q(s, d)), k, roses(g) if n[0] == "b" else None))
-    for s in (3.6, 9.8, 27.2, 34.2, 40.4): b = v.poser(q(s, -.55), e); b.rue_y = None; b.fin = 1; r = .30; pp = pot(b, (0, y - .12, 0), r, .55, TERRE if s < 30 else BLANC); v.plantes.append(("geranium" if s != 9.8 else "agave", *pp, 1.15, None))
-    # le bout du parvis : un muret, un olivier, le drapeau, face à toute la balade
-    place(v, "parvis", (1, 2, 3, 4)); k = v.poser((1903., 41.), (1, 0)); k.rue_y = None; h = float(v.sol([1903., 41.])[0]); place_ronde(k, (0, h - .3, 0), 1.7, .78); v.plantes.append(("olivier", 1903., h + .46, 41., 1.3, None)); k = v.poser((1888.4, 33.2), (.9, .43)); k.rue_y = None; fanion(k, (0, float(v.sol([1888.4, 33.2])[0]), 0), 8.5)
-    for x, z in ((1942.4, 13.9), (1990.2, 10.3)): v.plantes.append(("cypres", x, float(v.sol([x, z - 3.4])[0]), z - 3.4, 1.15, None))
-    for x, z in ((1926., 48.5), (1914., 49.6)): b = v.poser((x, z), (1, .02)); b.rue_y = None; h = float(v.sol([x, z])[0]); banc(b, -1.1, 1.1, h, 0, .46, .44)
+    """tout en haut : l'arche par-dessus la route, le parvis ; à droite la longue galerie au soleil, le clocher et l'église en croix ; à gauche et au bout, un muret, la mer et toute l'île derrière soi"""
+    o, e = np.array([1912., 16.]), un(np.array([.9975, -.071])); f = np.array([-e[1], e[0]]); q = lambda s, d: o + e * s + f * d; y = 151.0; haie = lambda L, h=2.4: (lambda P: muret(v, np.c_[P[:, 0], np.full(len(P), y), P[:, 1]], haut=h, large=.46, pied=.9, rond=.12))(tirer(L, .6))
+    eglise_en_croix(v, q(0, 0), e, y); tour_cloches(v, *q(16.5, -1.25), e, y); b, gauche_, droite_ = arche_du_chemin(v, 4115.5, 150.75)
+    # du clocher à la galerie, un mur et sa porte bleue ; derrière, les cyprès du cloître
+    b = v.poser(q(18.2, -.6), e, q(22, 0)); b.rue_y = None; b.ton = BLANC; w = 8.; bas = v.dessous(b, 0, w, 0, -1)[0] - .8; F = np.r_[[(0, bas), (w, bas), (w, y + 3.3)], arche(w, y + 3.3, .9, 12)[1:-1], [(0, y + 3.3)]]; mur(b, F, [porte(b, w / 2 - .95, y + .03, BLEU, 1.9, 2.95, .95, sorte="porte2", prof=.3, seuil=1)], BLANC); b.plan((w, 0, -.6), -S, Y, np.c_[w - F[:, 0], F[:, 1]], BLANC); z = np.c_[F[1:], np.zeros(len(F) - 1)]; b.ruban(np.r_[z, [z[-1] * [1, 0, 1] + Y * bas]], -O * .6, BLANC, -1)
+    galerie(v, q(26.2, 0), q(68.2, 0), 12, y)
+    for s, d, k in ((21.6, -5.5, 1.35), (24.4, -9.5, 1.15), (31, -11.5, 1.2), (38.5, -11., 1.3), (46., -11.8, 1.15), (53.5, -11., 1.35), (61., -11.6, 1.2), (67.6, -11., 1.3)): c = q(s, d); v.plantes.append(("cypres", c[0], float(v.sol(c)[0]), c[1], k, None))
+    # l'enceinte : haute du côté de la route, basse du côté de la vue
+    haie([droite_, q(68.4, .1)]); haie([gauche_, (1989.6, 35.6)]); place(v, "parvis", ((1989.4, 35.2), 4, 3, 2, tuple(q(-.3, 3.4)))); haie([q(-.3, 3.4), q(-.3, .2)], .78)
+    for (x, z), s, k in ((droite_ + [1.5, -.7], "bougainvillier", 2.6), (gauche_ + [1.7, 1.1], "bougainvillier", 2.3), ((1987.6, 33.4), "citronnier", 1.1), ((1983., 13.9), "bougainvillier", 1.9)): v.plantes.append((s, x, float(v.sol([x, z])[0]), z, k, roses(g) if s[0] == "b" else None))
+    for s in np.arange(29.8, 66., 7.): b = v.poser(q(s - .1, .62), e); b.rue_y = None; b.fin = 1; v.plantes.append(("geranium" if int(s) % 2 else "basilic", *pot(b, (0, y, .12), .26, .46, TERRE if int(s) % 3 else BLANC), 1.0, None)); b.fin = 0
+    # le parvis : un olivier dans son banc rond, deux bancs face à la mer, le drapeau, des jarres
+    k = v.poser((1935., 43.5), (1, 0)); k.rue_y = None; h = float(v.sol([1935., 43.5])[0]); place_ronde(k, (0, h - .3, 0), 1.8, .78); v.plantes.append(("olivier", 1935., h + .46, 43.5, 1.45, None)); k = v.poser((1889.2, 46.4), (.2, .98)); k.rue_y = None; fanion(k, (0, float(v.sol([1889.2, 46.4])[0]), 0), 8.5)
+    for (x, z), s in (((1962., 43.1), (.941, -.336)), ((1950., 47.3), (.941, -.336)), ((1911., 50.6), (.997, .08)), ((1899., 49.7), (.997, .08))): b = v.poser((x, z), s); b.rue_y = None; h = float(v.sol([x, z])[0]); banc(b, -1.1, 1.1, h, 0, .46, .44)
+    for x, z in ((1886.6, 30.2), (1981.8, 36.2), (1908.4, 22.8)): b = v.poser((x, z), (1, 0)); b.rue_y = None; b.fin = 1; v.plantes.append(("agave", *pot(b, (0, float(v.sol([x, z])[0]), 0), .42, .78, TERRE), 1.1, None)); b.fin = 0
+    # le jardin des moines : une oliveraie, fermée par un muret de pierres sèches
+    mur_sec(v, [(2046., 66.), (2036., 92.), (1992., 104.), (1932., 92.), (1892., 60.), (1885.6, 51.6)], .8); le_long(v, 4030, 4113, -1, haut=.62, large=.40); le_long(v, 4096, 4113, 1, haut=.62, large=.40)
+    for i, x in enumerate(np.arange(1908., 2046., 10.)):
+        for j, z in enumerate(np.arange(48., 100., 10.)):
+            p = np.array([x + 2.2 * np.sin(i * 7 + j * 3), z + 2. * np.sin(i * 3 + j * 5)])
+            if float(polygone(np.array([(2040., 40.), (2032., 88.), (1992., 99.), (1934., 87.), (1902., 60.), (1936., 59.), (1996., 38.), (2030., 24.)]), *p[:, None])[0]) < -1.5: v.plantes.append(("olivier", p[0], float(v.sol(p)[0]), p[1], .85 + .25 * np.sin(i * 5 + j * 2) ** 2, None))
 
 
 def batir(v):
@@ -89,9 +106,9 @@ def batir(v):
     # les murets des vignes et des champs
     for a, b, d in ((2676, 2722, -11.), (2676, 2722, -24.), (2764, 2984, -10.5), (2770, 2890, -22.), (2925, 2985, -23.), (2790, 2960, -46.), (3100, 3270, -11.), (3110, 3180, -24.), (3310, 3440, -12.), (3300, 3430, -26.), (3490, 3640, -13.), (3500, 3700, -28.), (3720, 3880, -12.), (3730, 3860, -27.), (3900, 4020, -14.)): mur_sec(v, longe(v, a, b, d))
     # la dernière montée : les plots, un muret, puis le blanc jusqu'en haut
-    plots(v, 3096, 3424, 1); parapet(v, 3430, 3716, 1, haut=.58, large=.44, pierre=True); le_long(v, 3722, 4096, 1, haut=.62, large=.40); sanctuaire(v, *v.point(3426., 4.4), -v.axe(3426.)[1]); sanctuaire(v, *v.point(3900., -4.8), v.axe(3900.)[1])
+    plots(v, 3096, 3424, 1); parapet(v, 3430, 3716, 1, haut=.58, large=.44, pierre=True); le_long(v, 3722, 4097, 1, haut=.62, large=.40); sanctuaire(v, *v.point(3426., 4.4), -v.axe(3426.)[1]); sanctuaire(v, *v.point(3900., -4.8), v.axe(3900.)[1])
     for u in np.arange(3512, 3700, 9.5): c = v.point(float(u), -6.2 - .8 * np.sin(u)); v.plantes.append(("cypres", c[0], float(v.sol(c)[0]), c[1], .95 + .28 * np.sin(u * 1.7), None))
-    for u in np.arange(3960, 4084, 12.): c = v.point(float(u), 6.4); v.plantes.append(("cypres", c[0], float(v.sol(c)[0]), c[1], .95 + .2 * np.sin(u * 1.3), None))
+    for u in np.arange(3960, 4100, 12.): c = v.point(float(u), 6.4); v.plantes.append(("cypres", c[0], float(v.sol(c)[0]), c[1], .95 + .2 * np.sin(u * 1.3), None))
     vignes(v, g); monastere(v, g)
 
 

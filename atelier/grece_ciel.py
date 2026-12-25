@@ -20,10 +20,10 @@ def ciel():
 
 
 def nuages():
-    """de 0 à 42 degrés : quelques petits nuages ronds, bas sur l'horizon, et de fines traînées très haut. Trois tons, comme ceux du petit col ; la couleur est déjà multipliée par la transparence"""
+    """de 0 à 42 degrés : quelques petits nuages ronds, bas sur l'horizon, et de fines traînées au-dessus (jamais plus haut que 24 degrés : elles deviendraient des anneaux). Trois tons, comme ceux du petit col ; la couleur est déjà multipliée par la transparence"""
     H, L = 768, 4096; h = np.random.default_rng(77); C, A = np.zeros((H, L + 800, 3)), np.zeros((H, L + 800)); px = L / 360; py = H / 42
     u, y = np.meshgrid((np.arange(L + 800) + .5) / L * 6.2832, (np.arange(H) + .5) / H * 42)
-    t = np.zeros((H, L)); f = np.stack([tuile(H, L, 7, 120, 90 + k) * (.6 ** k) for k in range(3)]).sum(0) + .8 * tuile(H, L, 40, 260, 95); f = f / f.std(); vv = (np.arange(H) + .5)[:, None] / H * 42; k = lisse(.75, 2.1, f) * lisse(13, 21, vv) * lisse(42, 33, vv) * .42; k = np.c_[k, k[:, :800]]; C, A = mele(C, V(.965, .98, 1.), k * 0 + 1) * k[..., None], k.copy()   # les traînées
+    t = np.zeros((H, L)); f = np.stack([tuile(H, L, 6, 74, 90 + k) * (.6 ** k) for k in range(3)]).sum(0) + .8 * tuile(H, L, 34, 190, 95); f = f / f.std(); vv = (np.arange(H) + .5)[:, None] / H * 42; k = lisse(.85, 2.1, f) * lisse(9, 13, vv) * lisse(24, 16, vv) * .36; k = np.c_[k, k[:, :800]]; C, A = mele(C, V(.965, .98, 1.), k * 0 + 1) * k[..., None], k.copy()   # les traînées
     # (azimut, pied, largeur, hauteur), en degrés : 0 = l'est, 90 = le nord, 180 = l'ouest, 270 = le sud
     for az, pied, l, g in ((18, 2.6, 26, 5.4), (47, 4.4, 15, 3.2), (66, 2.0, 22, 3.6), (96, 5.2, 19, 4.6), (121, 2.2, 28, 4.2), (150, 6.4, 13, 2.9), (236, 3.0, 24, 3.4), (268, 6.8, 15, 3.0), (291, 2.4, 30, 4.8), (322, 5.4, 17, 3.7), (343, 9.0, 12, 2.4)):
         n = int(l * 2.6); s = h.uniform(-1, 1, n); haut = (1 - np.abs(s) ** 1.7) ** .8 * (.72 + .28 * np.sin(s * 5.1 + az)); r = (.16 + .20 * haut * h.uniform(.55, 1.15, n)) * g; cx = az + s * l / 2 * .92; cy = pied + haut * g * h.uniform(.15, .8, n)   # des boules, plus grosses au milieu

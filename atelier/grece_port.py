@@ -9,7 +9,7 @@ from grece_route import PIERRES, le_long, muret, panneaux
 from grece_trace import PLACES, QUAI, demi, droite, tirer
 from grece_village import g_cafe, g_cube, g_voute, murs, parcelle, peinture, tirage
 
-ROUGES = T3((.42, .28, .24), (.63, .45, .38), (.80, .62, .53))   # la pierre rouge du port
+ROUGES = T3((.50, .31, .25), (.74, .50, .40), (.90, .68, .56))   # la pierre rouge du port
 VERTE, BLEUE, ROUILLE, SAFRAN, TURQUOISE = VERT, BLEU, T3((.32, .10, .05), (.74, .30, .16), (.92, .54, .36)), JAUNE, TURQ
 bord = lambda v, u: next(d for d in np.arange(3., 14., .05) if v.R.eau(*v.point(u, -d)[:, None])[0] < .02)   # la distance de l'axe au bord du quai
 
@@ -88,7 +88,7 @@ def bateau(v, x, z, cap, l=5.2, bande=BLEU, carene=ROUGE, bois=V(.70, .52, .34),
     B = .5 * W * np.maximum(1 - np.abs(t) ** 2.5, 0) ** .72; H = F_ * (1 + .70 * np.maximum(t, 0) ** 2.3 + .38 * np.maximum(-t, 0) ** 2.3); X = lambda f: t * l / 2 * (.90 + .10 * f); large = lambda f: B * (.70 + .30 * f ** .7) * (1 - .18 * (1 - f) * np.abs(t) ** 2)
     rangs = [(-.10 / F_, None), (.20, carene[1]), (.70, BLANC), (.80, bande[1]), (1., BLANC * .99)]; G = [np.stack([np.stack([X(max(f, 0)), H * f if f > 0 else np.full(n, -.10), c * large(max(f, 0))], 1) for f, _ in rangs], 0) for c in (1, -1)]
     def nappe(A, C, tours=1):   # une grille (m, n, 3), une couleur par rang, des normales rondes
-        d = np.gradient(A, axis=1), np.gradient(A, axis=0); N = un(np.cross(d[0], d[1])) * tours
+        d = np.gradient(A, axis=1), np.gradient(A, axis=0); N = np.cross(d[0], d[1]); N[:, 0], N[:, -1] = (np.where(np.linalg.norm(N[:, i], axis=1)[:, None] < 1e-4, N[:, j], N[:, i]) for i, j in ((0, 1), (-1, -2))); N = un(N) * tours   # au bout pointu, la normale d'à côté
         for i in range(len(A) - 1):
             for j in range(A.shape[1] - 1):
                 Q = (A[i, j], A[i, j + 1], A[i + 1, j + 1], A[i + 1, j]); M = (N[i, j], N[i, j + 1], N[i + 1, j + 1], N[i + 1, j])

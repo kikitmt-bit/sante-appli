@@ -5,10 +5,10 @@
     grece_peinture.py  les couleurs du sol                     code/monde/grece.js  la mer, les matières
 Le décor est en morceaux (grece_trace.FENETRES), échangés en roulant par code/monde/suite.js. Il faut numpy, scipy, opencv, Pillow, embreex. Rien n'y touche aux autres circuits."""
 import grece_trace   # le premier : il pose la fenêtre du pays
-import json, sys, time
+import json, multiprocessing, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import numpy as np
+import cv2, numpy as np
 from PIL import Image
 from scipy import ndimage
 import emballage, foret, grece_ciel, grece_formes, grece_lumiere, grece_motifs, grece_nappe, grece_paquet, grece_peinture, grece_plantes, grece_village, motifs, niveau, planche, relief, trace
@@ -58,7 +58,7 @@ def peindre(R, scene, x0, z0, pas, n, m, falaise, fenetre=True, bati=None):
     tour = grece_nappe.pave(R, x, z, f); roule = (f < 0) | tour; S = grece_nappe.sorte(R, x[roule], z[roule]); S[tour[roule]] = grece_nappe.RUELLE; g = np.concatenate([grece_peinture.nuance(R, x[roule][i:i + 60000], z[roule][i:i + 60000], S[i:i + 60000]) for i in range(0, roule.sum(), 60000)])[:, None]; bord = lisse(1.1, 0, f)[:, None]; C = C * (1 - bord) + grece_peinture.SOL * bord   # tout contre la route, la terre : le bord reste net
     A = np.stack([grece_peinture.ROULE[k] for k in range(1, 5)]); C[roule] = grece_peinture.SOL * g if fenetre else A[S - 1] * g
     pied = scene.S.run(np.c_[x, np.full(len(x), 900.), z].astype("f4"), np.broadcast_to(np.array([0, -1, 0], "f4"), (len(x), 3)), query="DISTANCE"); y = np.where(pied < 1e4, np.maximum(900. - pied, h - 2), h); y = np.where(np.abs(y - h) > 2.2, h, y)   # posé sur les triangles, pas dedans
-    N3 = np.stack([-gx, np.ones_like(gx), -gz], -1).reshape(-1, 3); N3 /= np.linalg.norm(N3, axis=1, keepdims=True); L = grece_lumiere.ton(scene.clarte(np.c_[x, y, z] + N3 * (.06 + .10 * pas), N3, 20, 5)[0]); return (C * L).reshape(n, m, 3), f.reshape(X.shape), S
+    N3 = np.stack([-gx, np.ones_like(gx), -gz], -1).reshape(-1, 3); N3 /= np.linalg.norm(N3, axis=1, keepdims=True); L = grece_lumiere.ton(scene.clarte(np.c_[x, y, z] + N3 * (.06 + .10 * pas), N3, 20, 12 if fenetre else 5, flou=pas * 1.25)[0]); return (C * L).reshape(n, m, 3), f.reshape(X.shape), S
 
 
 def assembler(R, scene, v, I, k, essai):
@@ -94,14 +94,20 @@ def fixes():
     ecrire("ciel", grece_ciel.ciel(), 95); Image.fromarray(grece_ciel.nuages()).save(SORTIE / "nuages.webp", "WEBP", quality=92, method=4, exact=True); ecrire("rides", grece_ciel.rides(), 92); [ecrire(nom, np.dstack([d, d[..., :1] * 0 + 128]), 93) for nom, d in (("dalles", grece_ciel.dalles()), ("quai", grece_ciel.quai()))]; Image.fromarray(motifs.image(grece_motifs.planche())).save(SORTIE / "facades.webp", "WEBP", quality=95, method=6)
 
 
+def a_part(f, *a):
+    """le même travail, dans un autre processus : les morceaux se font en même temps"""
+    def g(): cv2.setNumThreads(1); f(*a)
+    sys.stdout.flush(); p = multiprocessing.get_context("fork").Process(target=g); p.start(); return p
+
+
 def principal():
     SORTIE.mkdir(exist_ok=True); essai = "--essai" in sys.argv; seuls = [int(a) for a in sys.argv[1:] if a.isdigit()] or list(range(len(FENETRES))); quoi = {a[2:] for a in sys.argv[1:] if a.startswith("--")} - {"essai"}
     R = grece_trace.Lieu(); dire("le lieu"); v = grece_village.batir(R); dire("bâti :", len(v.L), "maisons et murets,", len(v.plantes), "plantes"); T = sol_entier(R); B, C = grece_formes.triangles(v.L); F = v.jardin.ombres(); scene = grece_lumiere.Scene(np.r_[T, B, F], np.r_[np.full((len(T), 3), .62), C, np.tile([[.36, .46, .28]], (len(F), 1))]); dire("la scène,", len(T), "triangles de sol,", len(B), "de murs"); Y = piste(R, scene)
-    if not quoi or "fixes" in quoi: fixes()
-    if not quoi or "images" in quoi: images(R, scene, v, seuls, essai)
-    if not quoi or "monde" in quoi:
-        I = eclairer(R, scene, v)
-        for k in seuls: assembler(R, scene, v, I, k, essai)
+    L = []
+    if not quoi or "fixes" in quoi: L.append(a_part(fixes))
+    if not quoi or "images" in quoi: L.append(a_part(images, R, scene, v, seuls, essai))
+    if not quoi or "monde" in quoi: I = eclairer(R, scene, v); L += [a_part(assembler, R, scene, v, I, k, essai) for k in seuls]
+    [p.join() for p in L]; assert not any(p.exitcode for p in L), "un des morceaux n'est pas fini"
     X, Z = R.chemin[:2]; e = niveau.empreinte(X, Z, Y); m = len(Y); d = int(round(np.maximum(np.diff(Y[:R.arrivee]), 0).sum())); u = R.voie.place(X, Z)[1]; morceaux = dict(suite=[[0, 0], *([int(np.flatnonzero(u >= ROULES[k][0])[0]), k] for k in range(1, len(FENETRES))), [R.saut, 0]], fenetres=FENETRES)
     (SORTIE / "circuit.json").write_text(json.dumps(dict(id="grece", nom="L'île grecque", m=R.arrivee, d=d, elan=.5, arrivee=R.arrivee, demi=round(float(demi(R.portail)), 2), cle=f"velo_grece_{m}m_{e}", altitude=2, note=f"{R.arrivee / 1000:.1f} km, +{d} m".replace(".", ",") + " : du petit port au monastère, par le village blanc et le bord de la falaise. Dans un seul sens, l'après-midi seulement. Le tracé et le relief viennent d'une vraie île : carte © les contributeurs d'OpenStreetMap, hauteurs Terrain Tiles.", modules=["monde/grece"], lieux=LIEUX + [[R.saut, LIEUX[0][1]]], x0=FENETRES[0][0], z0=FENETRES[0][1], n=COTE + 1, morceaux=morceaux), ensure_ascii=False, indent=1), encoding="utf-8", newline="\n"); dire("balade", R.arrivee, "m ; +", d, "m ; empreinte", e, morceaux["suite"])
 

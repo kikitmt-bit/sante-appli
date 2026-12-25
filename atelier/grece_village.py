@@ -210,7 +210,7 @@ ESCALIERS = (1514, 1655, 1722, 1872, 1930, 1996, 2046, 2118, 2184, 2262, 2316, 2
 DROITES = ((1338, (6.4, 5.2), "cv"), (1690, (6.2, 5.), "cv"), (1838, (5.4,), "v"), (1948, (6.6, 5.2), "cv"), (2068, (5.2, 6.6, 7.2), "vce"), (2206, (6., 5.4), "cv"), (2352, (5.2, 6.8), "vc"), (2468, (7.2, 5.4), "ev"), (2570, (6.4,), "c"))   # quelques maisons à droite, entre deux grandes vues
 def batir(R):
     """le village entier -> la Rue : v.L les maisons, v.jardin ce qui y pousse"""
-    import grece_bout, grece_lieux as LI, grece_montee, grece_port, grece_route as RO
+    import grece_bout, grece_lieux as LI, grece_montee, grece_port, grece_rochers, grece_route as RO
     v = Rue(R); v.libre = [grece_port.batir(v)]; grece_montee.batir(v); grece_bout.batir(v); g = np.random.default_rng(3); y = lambda u: float(v.y(u))
     # la place des moulins, au bout du village, et les deux moulins sur le ciel
     LI.moulin(v, -312.5, -6., (.96, .28)); LI.moulin(v, -297., -37., (.90, .44), r=2.85, h=5.9); v.pris += [(np.array([-312., -6.]), 12.), (np.array([-297., -37.]), 12.)]
@@ -232,7 +232,7 @@ def batir(R):
     # le parapet, face à la mer
     RO.parapet(v, 1330, 1392, 1, trous); RO.parapet(v, 1444, 1558, 1, trous); RO.parapet(v, 1622, 1764, 1, trous); RO.parapet(v, 1812, 2664, 1, trous)
     for nom, k, o in (("moulins", (1, 0, 5, 4), [(-303.4, 10.2, 1.25)]), ("vue", (0, 5, 4, 3, 2), []), ("eglise", ((-14., 24.6), 5, 4, 3, 2), [])): place(v, nom, k, o)
-    places(v, g); planter(v); return v
+    places(v, g); grece_rochers.batir(v); planter(v); return v
 
 
 def place(v, nom, k, ouverts=(), **o):
