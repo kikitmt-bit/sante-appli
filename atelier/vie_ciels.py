@@ -1,9 +1,10 @@
-"""Les ciels : fabrique coureur/vie-ciel-….webp, des nuages sans couleur (le ton, et l'opacité).   python atelier/vie_ciels.py [beau pommele voiles grand pur couvert]   (~20 s)
+"""Les ciels : fabrique coureur/vie-ciel-….webp, des nuages sans couleur (le ton, et l'opacité).   python atelier/vie_ciels.py [beau pommele voiles pur couvert]   (~1 min)
 Le jeu les peint aux couleurs de l'heure (code/vie/ciels.js) : un seul dessin sert le matin, le soir, la nuit et sous la neige. Même découpe que niveau/nuages.webp : tout le tour, de l'horizon à 42°.
 Même style : des aplats au bord net, deux ou trois tons, rien de flou ; les nuages rapetissent vers l'horizon."""
 import sys, time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+import numba as nb
 import numpy as np
 from PIL import Image
 
@@ -32,6 +33,60 @@ def bord(f, de=1.2):
 def plus_haut(f, k=.055):
     """le même dessin, vu un peu plus bas : ce qui est au bord d'en bas d'un nuage est à l'ombre"""
     y = np.clip((Y - .004 - k * Y) / HAUT * H - .5, 0, H - 1.001); j = y.astype(int); w = y - j; i = np.arange(W)[None]; return f[j, i] * (1 - w) + f[j + 1, i] * w
+
+
+# ---------------------------------------------------------------- les cumulus (Kiki, 25/12 : les premiers, des boules empilées, étaient « à revoir ») : un vrai volume, une base plate, un dos bombé ;
+# de chaque point de l'image on avance tout droit jusqu'au premier nuage, on regarde s'il est tourné vers le soleil, et on ne garde que trois tons
+@nb.njit(cache=True,inline='always')
+def hache(i,j,k,g):
+    n=(i*374761393+j*668265263+k*2147483647+g*1274126177)&0xffffffff; n=((n^(n>>13))*1274126177)&0xffffffff; return ((n^(n>>16))&0xffff)/65535.
+@nb.njit(cache=True)
+def boules(x,y,z,g):
+    """la distance à la boule la plus proche : des bosses rondes"""
+    i0,j0,k0=int(np.floor(x)),int(np.floor(y)),int(np.floor(z)); m=9.
+    for i in range(i0-1,i0+2):
+        for j in range(j0-1,j0+2):
+            for k in range(k0-1,k0+2):
+                a=i+.15+.7*hache(i,j,k,g)-x; b=j+.15+.7*hache(i,j,k,g+1)-y; c=k+.15+.7*hache(i,j,k,g+2)-z; d=a*a+b*b+c*c
+                if d<m: m=d
+    return 1-min(1.,m*1.35)
+@nb.njit(cache=True)
+def doux(x,z,g):
+    i,j=int(np.floor(x)),int(np.floor(z)); u,v=x-i,z-j; u=u*u*u*(u*(u*6-15)+10); v=v*v*v*(v*(v*6-15)+10)
+    return (hache(i,j,0,g)*(1-u)+hache(i+1,j,0,g)*u)*(1-v)+(hache(i,j+1,0,g)*(1-u)+hache(i+1,j+1,0,g)*u)*v
+@nb.njit(cache=True)
+def nuage(x,h,z,g,taille,seuil,epais,detail):
+    """> 0 : dans un nuage. h : au-dessus de la base (0 à 1)"""
+    c=.60*doux(x/taille,z/taille,g)+.28*doux(x/taille*2.1+7,z/taille*2.1,g+5)+.12*doux(x/taille*.33+3,z/taille*.33,g+9)-seuil
+    if c<-.05: return c*3-.02
+    f=min(c*4.2,.55+c)+detail*(.40*(boules(x*2.1/taille*1.5,h*epais*2.1/taille*1.5,z*2.1/taille*1.5,g+11)-.62)+.12*(boules(x*4.9/taille*1.5,h*epais*4.9/taille*1.5,z*4.9/taille*1.5,g+17)-.62))
+    return f-1.0*h**1.5-(.10 if h<.04 else 0.)*(1-h/.04)
+@nb.njit(parallel=True,cache=True)
+def tracer(W, H, HAUT, g,taille,seuil,epais,detail,pres,loin,L,su,sy):
+    ton=np.ones((H,W)); a=np.zeros((H,W)); prof=np.zeros((H,W))
+    for j in nb.prange(H):
+        el=(j+.5+sy)/H*HAUT+.030; ta=np.tan(el)
+        for i in range(W):
+            u=(i+.5+su)/W*2*np.pi; cu,sv=np.cos(u),np.sin(u); r=1/ta; fin=(1+epais)/ta; 
+            if r<pres*.6 or r>loin*1.3: continue
+            pas=.012*r+.012; avant=-1.
+            while r<fin:
+                h=(r*ta-1)/epais; s=seuil+.25*max(0.,1-(r-pres*.6)/(pres*.5))+.20*max(0.,(r-loin)/(loin*.3)); d=nuage(r*cu,h,r*sv,g,taille,s,epais,detail)
+                if d>0:
+                    if avant<0 and r>1/ta+1e-6:
+                        r0,r1=r-pas,r
+                        for _ in range(7):
+                            rm=(r0+r1)/2
+                            if nuage(rm*cu,(rm*ta-1)/epais,rm*sv,g,taille,s,epais,detail)>0: r1=rm
+                            else: r0=rm
+                        r=r1; h=(r*ta-1)/epais
+                    e=.05*taille; x,z=r*cu,r*sv; 
+                    nx=nuage(x-e,h,z,g,taille,s,epais,detail*.75)-nuage(x+e,h,z,g,taille,s,epais,detail*.75); nz=nuage(x,h,z-e,g,taille,s,epais,detail*.75)-nuage(x,h,z+e,g,taille,s,epais,detail*.75); q=e/epais; nh=nuage(x,max(h-q,.05),z,g,taille,s,epais,detail*.75)-nuage(x,h+q,z,g,taille,s,epais,detail*.75)
+                    n=np.sqrt(nx*nx+nz*nz+nh*nh)+1e-9; ec=(nx*L[0]+nh*L[1]+nz*L[2])/n
+                    if h<.05: ec=-1.
+                    ton[j,i]=ec+.35*(h-.35); a[j,i]=1; prof[j,i]=r; break
+                avant=d; r+=pas
+    return ton,a,prof
 
 
 class Toile:
@@ -63,14 +118,21 @@ def champ(T, h, n, pres, loin, l, serre=1.):
     for x, z, w, r, az in sorted(L, key=lambda q: -q[3]): el = np.arctan(1 / r) - .035; T.nuage(az, max(.004, el), w / r, w / r * (.48 + .36 * h.random()), h, 4 + 3 * w / l)
 
 
+def cumulus(nom, hasard, taille, seuil, epais, pres, loin, fondu):
+    """taille : celle des nuages ; seuil : plus il est haut, plus il y a de bleu ; epais : leur hauteur ; pres, loin : où il y en a (1 = la hauteur de leur base au-dessus de nous)"""
+    A, E = np.radians(212), np.radians(34); L = np.array([np.cos(A) * np.cos(E), np.sin(E), np.sin(A) * np.cos(E)]); T = np.zeros((H, W)); Q = np.zeros((H, W))
+    for u, v in ((-.25, -.25), (.25, .25), (-.25, .25), (.25, -.25)): t, a, _ = tracer(W, H, HAUT, hasard, taille, seuil, epais, 1., pres, loin, L, u, v); T += np.where(t > .38, 1., np.where(t > -.05, .62, .22)) * a; Q += a
+    s = Toile(); s.ton, s.a = np.where(Q > 0, T / np.maximum(Q, 1), 1), Q / 4; s.ecrire(nom, fondu)
+
+
 def beau():
-    """le beau temps : des cumulus bien ronds, à la base plate, beaucoup de bleu"""
-    T = Toile(); champ(T, np.random.default_rng(5), 120, 2.3, 15, .62, .95); T.ecrire("beau", (.0, .07))
+    """le beau temps : des cumulus au dos bombé, à la base plate, beaucoup de bleu"""
+    cumulus("beau", 3, 1.2, .635, .8, 3., 15., (.0, .05))
 
 
 def pur():
-    """presque rien : quelques petits nuages posés sur l'horizon"""
-    T = Toile(); champ(T, np.random.default_rng(11), 26, 7.5, 16, .8, 1.6); T.ecrire("pur", (.0, .07))
+    """presque rien : quelques petits nuages loin devant"""
+    cumulus("pur", 5, 1.15, .69, .75, 6., 14., (.0, .05))
 
 
 def pommele():
@@ -85,20 +147,12 @@ def voiles():
     T.a = .50 * bord(f + .035) + .42 * bord(f - .030); T.ton = np.ones_like(f); champ(T, np.random.default_rng(3), 14, 8, 15, .7, 1.6); T.ecrire("voiles", (.02, .11))
 
 
-def grand():
-    """de l'orage au loin : deux grandes tours sur l'horizon, des petits cumulus ailleurs. On ne les entendra pas"""
-    T = Toile(); h = np.random.default_rng(29); champ(T, h, 46, 3.2, 14, .62, 1.3)
-    for az, k in ((.95, 1.), (2.9, .72), (4.35, 1.15), (5.6, .6)):
-        for dx, l, e, n in ((.02, .17, .27, 8), (-.09, .15, .22, 6), (.12, .17, .17, 6), (.0, .30, .09, 11)): T.nuage(az + dx * k, .012, l * k * 1.25, e * k, h, n, ourle=True)
-    T.ecrire("grand", (.0, .05))
-
-
 def couvert():
     """la pluie : un plafond bas, sans un trou, des ventres plus sombres qui avancent"""
     T = Toile(); w = monts(X * .55, Z * .55, 51, 2); f = monts(X * .50 + .9 * w, Z * .72 + .7 * w, 61, 4, .48); g = monts(X * .9 + 5, Z * 1.3 + w, 71, 3); T.a[:] = 1; T.ton = .30 + .36 * bord(f - .47 + .02) + .20 * bord(f - .585) - .22 * bord(.40 - f) + .10 * bord(g - .60); T.ton = T.ton * lisse(.03, .16, Y) + .72 * (1 - lisse(.03, .16, Y)); T.ecrire("couvert", (.0, .012))
 
 
-CIELS = dict(beau=beau, pommele=pommele, voiles=voiles, grand=grand, pur=pur, couvert=couvert)
+CIELS = dict(beau=beau, pommele=pommele, voiles=voiles, pur=pur, couvert=couvert)
 def un(n): t = time.time(); CIELS[n](); return n, time.time() - t
 
 

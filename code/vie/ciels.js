@@ -1,18 +1,17 @@
 /* ============ le ciel et le vent : jamais deux fois le même temps ============
-   Six ciels (coureur/vie-ciel-….webp, dessinés par atelier/vie_ciels.py) en plus de celui de l'heure : beau, pommelé, voiles, grand (de l'orage au loin), pur, et couvert pour la pluie.
+   Cinq ciels (coureur/vie-ciel-….webp, dessinés par atelier/vie_ciels.py) en plus de celui de l'heure : beau, pommelé, voiles, pur, et couvert pour la pluie.
    Un seul dessin sans couleur par ciel : la carte graphique le peint une fois aux couleurs de l'heure, dans une image, avant le départ ; ensuite il ne coûte rien de plus que l'ancien.
-   Les nuages avancent, leur ombre passe sur les prés, les arbres et les herbes bougent. Les matières du décor restent où elles sont (code/monde) : on y ajoute ces quelques mots d'ici.
+   Les nuages glissent à peine, comme en vrai (un degré par minute : on ne les voit pas bouger, mais une demi-heure plus tard le ciel a changé), leur ombre passe sur les prés, les arbres et les herbes bougent. Les matières du décor restent où elles sont (code/monde) : on y ajoute ces quelques mots d'ici.
      ?ciel=beau : celui-là. ?vie=0, ou l'option « La nature » coupée : l'ancien ciel, immobile. */
 const CLE_CIEL = "bulle_vie_ciel", CIEL_VEUT = PARAMS.get("ciel");
 const TEMPS = {temps: {value: 0}, vent: {value: 0}, decale: {value: 0}, passe: {value: new THREE.Vector2()}, ombre: {value: 0}, force: 1, cible: null, base: null, nom: "origine", vues: 0, suivant: null, file: Promise.resolve()};
 /* chance : par ambiance ; vent : la force de la brise ; ombre : celle des nuages sur les prés ; vite : le chemin des nuages, en degrés par seconde */
 const CIELS_VIE = {
-  origine: {chance: JOURNEE(2, 3, 2.5, 1, 2), vent: .8, ombre: .10, vite: .05},
-  beau: {chance: JOURNEE(3, 0, 2, 2, 1.5), vent: 1, ombre: .17, vite: .07},
-  pommele: {chance: JOURNEE(2, 1, 3, 1, 1), vent: .6, ombre: .06, vite: .05},
-  voiles: {chance: JOURNEE(2, .5, 3, 1.2, 2), vent: 1.3, ombre: 0, vite: .09},
-  grand: {chance: JOURNEE(1.2, 0, 1.5, .5, .5), vent: 1.5, ombre: .13, vite: .04},
-  pur: {chance: JOURNEE(1.6, 1.5, 1.5, 3, 2), vent: .35, ombre: 0, vite: .04}
+  origine: {chance: JOURNEE(2, 3, 2.5, 1, 2), vent: .8, ombre: .10, vite: .014},
+  beau: {chance: JOURNEE(3, 0, 2, 2, 1.5), vent: 1, ombre: .14, vite: .018},
+  pommele: {chance: JOURNEE(2, 1, 3, 1, 1), vent: .6, ombre: .06, vite: .014},
+  voiles: {chance: JOURNEE(2, .5, 3, 1.2, 2), vent: 1.3, ombre: 0, vite: .022},
+  pur: {chance: JOURNEE(1.6, 1.5, 1.5, 3, 2), vent: .35, ombre: 0, vite: .012}
 };
 /* les nuages de chaque heure : les deux tons, l'or du soleil (sa hauteur, sa couleur, sa force), la brume qui monte (sa couleur, jusqu'où), leur force : les nombres d'atelier/ambiances.py */
 const TEINTES_CIEL = {
