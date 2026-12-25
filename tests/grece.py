@@ -52,13 +52,13 @@ def menu():
 TRAITS = """L => L.map(m => { renderer.render = () => {}; __b.pose(m, 24); renderer.render = __vrai; BLOCS.vue = BLOCS.vueCartes = null; const gl = renderer.getContext(), W = renderer.domElement.width, H = renderer.domElement.height;
   const lire = v => { MATIERES.lisseBlanc.visible = v; dessiner(); const A = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, A); return A; }, A = lire(true), B = lire(false); MATIERES.lisseBlanc.visible = true; let n = 0;
   for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) { const i = (y * W + x) * 4, d = Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])); if (d < 9) continue; let uni = true;
-    for (let c = 0; c < 3 && uni; c++) { let lo = 255, hi = 0; for (let v = -2; v < 3; v++) for (let u = -2; u < 3; u++) { const q = B[i + c + (v * W + u) * 4]; lo = Math.min(lo, q); hi = Math.max(hi, q); } uni = hi - lo < 14; }
+    for (let c = 0; c < 3 && uni; c++) { let lo = 255, hi = 0; for (let v = -2; v < 3; v++) for (let u = -2; u < 3; u++) { const q = B[i + c + (v * W + u) * 4]; lo = Math.min(lo, q); hi = Math.max(hi, q); } uni = hi - lo < (NUIT ? 7 : 14); }
     if (uni) n += d; }
   return [n, m]; })"""
 
 
 def traits():
-    """le lissage du bord des murs ne pose jamais un trait au milieu d'une surface unie : la même vue avec et sans lui (points touchés là où tout est uni autour, fois leur écart de couleur)"""
+    """le lissage du bord des murs ne pose jamais un trait au milieu d'une surface unie : la même vue avec et sans lui (points touchés là où tout est uni autour, fois leur écart de couleur). La nuit, tout est deux fois moins contrasté : « uni » demande deux fois plus près"""
     def voir(suite):
         s0, s1, k = suite
         with ouvrir(f"leger=0&diag=1&s={s0 + 20}&vent=0&cable=0&adversaires=0&morceaux={k}", dossier=PAGE, taille=(1920, 1080)) as (p, _):

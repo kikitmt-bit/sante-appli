@@ -11,7 +11,7 @@ AMBIANCES.jour.glsl = `
   vec3 brumeVers(vec3 d) { return mix(BRUME, LUEUR, min(pow(max(dot(normalize(d), SOLEIL), 0.), 5.) * .6, 1.)); }
   vec3 reglage(vec3 c) { float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.15); c = c * vec3(1.05, 1., .96) + vec3(0., .01, .04) * (1. - c);
     return c + vec3(-.03, 0., .055) * (1. - smoothstep(0., .55, l)) + vec3(.05, .02, -.03) * smoothstep(.45, 1., l); }
-  vec3 lune(vec3 c, float k) { return ${NUIT ? "mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, k) * vec3(.97, 1., 1.06)" : "c"}; }   // sous la lune, l'œil voit moins les couleurs, et tout tire vers le bleu : la terre, les enduits ; la lumière des lanternes garde la sienne
+  const vec3 LUNE = vec3(.97, 1., 1.06); vec3 lune(vec3 c, float k) { return ${NUIT ? "mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, k) * LUNE" : "c"}; }   // sous la lune, l'œil voit moins les couleurs, et tout tire vers le bleu : la terre, les enduits ; la lumière des lanternes garde la sienne
   float voile(float d) { return .60 * (1. - exp(-max(d - 20., 0.) * .00062)); }   // ce que l'air cache : 5 % à 150 m, un quart à un kilomètre
   const vec3 FA = AIR, FB = AIR, FC = AIR, VO = AIR;
   vec3 matSol(vec3 c) { return c; }
@@ -21,6 +21,7 @@ AMBIANCES.jour.glsl = `
   vec3 auLoin(vec3 c, float d) { return mix(c, AIR, voile(d)); }
   ${NUIT ? "uniform highp mat4 uPhare; float phare(vec3 w) { vec4 p = uPhare * vec4(w, 1.); vec2 q = p.xy / max(p.w, .01); float f = max(0., 1. - p.w / 62.); return (1. - smoothstep(.45, 1.05, length(q * vec2(1., .8)))) * step(.3, p.w) * f * f; }" : "float phare(vec3 w) { return 0.; }"}
   vec3 fini(vec3 c, float d, vec3 w) { return mix(c, AIR, voile(d))${NUIT ? " + c * vec3(.80, .70, .50) * phare(w)" : ""}; }   // l'atelier donne ses couleurs finies : ici, l'air seulement ; la nuit, mon phare
+  vec3 bati(vec3 c, float d, vec3 w) { return mix(c, AIR, voile(d)); }   // ce qui est bâti : mon phare n'éclaire que le sol, les plantes et les autres (aucun mur ne le reçoit : les portes et les bords des murs non plus)
   vec3 finiPoint(vec3 c, float d, float p) { return mix(c, AIR, voile(d))${NUIT ? " + c * vec3(.80, .70, .50) * p" : ""}; }
   float voileA(float d) { return voile(d); }
   vec3 perso(vec3 c, vec3 d, float z) { return c; }
@@ -157,6 +158,7 @@ function nappeMer() {   // des anneaux, de plus en plus larges : 2 900 triangles
   for (const k in RARES) delete RARES[k]; for (const k in CIELS_VIE) if (k !== "origine") delete CIELS_VIE[k]; CIELS_VIE.origine.ombre = 0; NUAGES_DU_CIRCUIT[CLE_CIRCUIT] = SOIR || NUIT ? [1, 0, 0] : [5, 4, 0];
   SCENES.moineaux.ici = SCENES.petits.ici = i => i.b > 0; SCENES.papillons.ici = i => i.l < 12;   // derrière eux, rien : ils ne s'envolent pas dans un mur ; les papillons sur les fleurs, pas sur une place
   if (SOIR || NUIT) for (const T of [CHANTS, SILENCES, GRILLONS]) T.jour = T[selon("jour", "soir", "nuit")];   // les oiseaux de l'heure, et parfois les grillons (sons_nature.js)
+  if (SOIR || NUIT) for (const g of [...Object.values(GENS), ...Object.values(ENGINS)]) g.quand.jour = g.quand[selon("jour", "soir", "nuit")] || 0;   // les habitués de l'heure (gens.js)
   if (SOIR) { PAR_HEURE.jour = PAR_HEURE.soir; const depart = lueursDepart; lueursDepart = () => { depart(); if (RARETES.avion) RARETES.avion.material.uniforms.uC.value.set(1, .80, .62); }; }   // au couchant : les rencontres d'un soir ; la traînée d'un avion prend sa couleur
   if (NUIT) { for (const k of ICI) if (k !== "chat") delete SCENES[k].chance; PAR_HEURE.jour = .4; }   // la nuit, les oiseaux dorment : un chat, une fois de temps en temps
   const poser = SCENES.chat.installe; SCENES.chat.installe = sc => { poser(sc); for (const b of sc.betes) if (b.robe === 3) b.robe = Math.floor(Math.random() * 3); }; }   // pas de chat blanc sur un mur blanc : on n'en verrait que les yeux
@@ -171,6 +173,8 @@ if (NUIT) {
   creerLueurs = () => { creer0(); const m = LUEURS.m.material; m.vertexShader = m.vertexShader.replace("vec3(.44, .405, .34)", "vec3(.25, .22, .165)").replace("vec3(.43, .455, .25)", "vec3(.24, .235, .13)"); m.transparent = false; LUEURS.m.renderOrder = -3.7; };   // plus doux qu'au petit col : ici, les rues sont éclairées
   { const maille0 = poserMaille, bord = MATIERES.lisseRoute; poserMaille = (g, m, ordre, bloc) => maille0(g, m, m === bord ? -3.8 : ordre === 1 ? -4 : ordre, bloc); Object.assign(bord, {transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor}); }   // le sol, puis le tapis de lumière, et seulement après ce qui pousse et ce qui est bâti : peint en dernier, le tapis passait sur le pied des plantes
   { const r = MATIERES.lisseRoute; r.fragmentShader = r.fragmentShader.replace(/@NUIT c \+=.*?NUIT@/, ""); r.vertexShader = r.vertexShader.replace("reglage(matSol(aSoleil.rgb))", "lune(aSoleil.rgb, .5)"); }   // le bord lissé de la route : la couleur du sol, et le même tapis de lumière que lui ; avec le phare du petit col en plus, il faisait un filet clair
+  for (const k of ["troncs", "dessins", "grilles", "drapeau", "barques", "ailes", "lisseBlanc", "lisseBarque", "lisseRoue"]) { const m = MATIERES[k]; if (!/\bfini\(/.test(m.vertexShader)) throw Error(k); m.vertexShader = m.vertexShader.replace(/\bfini\(/g, "bati("); }
+  MATIERES.lisseBlanc.vertexShader = MATIERES.lisseBlanc.vertexShader.replace("bati(vC,", "bati(vC * LUNE,");   // le bleu de la lune, comme les murs qu'il borde
   baigner = (o, v = BAIN.value) => { const b = AMBIANCES.jour.bain, l = Math.max(o || 0, 0), n = 1 + Math.min(o || 0, 0) * 1.1; v.set(b[0] * n + .92 * l, b[1] * n + .50 * l, b[2] * n + .14 * l); };
 }
 const cielSeul = construireCiel;

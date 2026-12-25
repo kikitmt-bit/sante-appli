@@ -4,7 +4,7 @@ Une face vue de dos ne se dessine pas dans le jeu : le rayon la traverse."""
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
-un = lambda v: v / np.linalg.norm(v, axis=-1, keepdims=True)
+un = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 # les photos de la fin (PLANS d'arrivee.js) : d'où l'on regarde et vers où (devant, à droite, au-dessus de la route), l'angle ; elles regardent souvent en arrière
 PHOTOS = [((2.5, -1.5, .42), (.1, 0, 1.02), 44), ((2.3, -.7, 1.15), (0, 0, 1.2), 38), ((.5, -3.2, .8), (.1, 0, .92), 38), ((2.9, -1, .5), (0, .05, .92), 58), ((2.6, -1.3, .4), (0, 0, .95), 56), ((1.9, -2, .7), (.1, 0, 1.12), 42), ((1.05, -1.05, 1.34), (0, .02, 1.36), 32),
           ((-.75, -1.4, .55), (.02, 0, .45), 42), ((-3, -1.1, .55), (3, .1, 1.45), 50), ((-2.5, .7, .5), (3, -.35, 1.5), 52), ((3.5, -1.3, 1.35), (-6, .5, 1.05), 52), ((3.2, 1.1, 1.25), (-6, -.9, 1), 52), ((4.7, .45, .8), (.6, -.92, 1.03), 41), ((3.7, -.1, .75), (-.4, -.3, 1), 40)]
