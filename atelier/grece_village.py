@@ -336,7 +336,7 @@ def planter(v):
             k = {"bougainvillier": h.uniform(1.6, 2.4), "agave": h.uniform(.65, 1.05), "barbarie": h.uniform(.7, 1.1), "cypres": h.uniform(.55, 1.), "olivier": h.uniform(.7, 1.05), "figuier": h.uniform(.7, 1.), "tamaris": h.uniform(.6, .9)}.get(f, h.uniform(.8, 1.25)); J.planter(f, x, float(v.sol([x, z])[0]), z, k, roses(h) if f[0] == "b" and f[1] == "o" else None)
     for q in v.plantes: J.grimper(*q[1:]) if q[0] == "grimper" else J.planter(*q[:4], q[4] if q[4] is not None else 1., q[5])
     for i, q in enumerate(SEMIS): talus(*q, 200 + i)
-    J.ecartees = J.degager()
+    J.ecartees = J.degager(); J.recollees = J.recoller(v.L)
     u, c = (np.concatenate(q) for q in zip(*((np.arange(a, b, p), np.full(len(np.arange(a, b, p)), s)) for a, b, s, p in ((1322, 2668, 1, .22), (1322, 2668, -1, .5), (190, 1322, 1, .20), (190, 1322, -1, .20), (2664, 4112, 1, .21), (2664, 4112, -1, .21))))); n = len(u); d = demi(u) + .95 + 17 * g.random(n) ** 1.7; P = v.point(u + g.random(n), d * c); y = v.sol(P); l = g.uniform(.35, .85, n)   # les petites touffes, au pied de tout ça
     k = (bati(*P.T) > .35) & (v.R.roule(*P.T) > .85) & (v.R.eau(*P.T) > 1.5); s = g.choice(8, n, p=(.22, .10, .17, .16, .12, .11, .05, .07)); J.touffe += [(x, h - .03, z, a, a * .63, q) for (x, z), h, a, q in zip(P[k], y[k], l[k], s[k])]
     # les fleurs des champs, au printemps : réunies en plages, une couleur par plage ; ni au port, ni sur la falaise rouge

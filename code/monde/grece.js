@@ -53,9 +53,10 @@ const terre = ({loin = false, detail = "", roche = false, crete = false}) => {
 Object.assign(MATIERES, {sol: terre({}), dalles: terre({detail: "dalles"}), quai: terre({detail: "quai"}), roche: terre({roche: true}), pays: terre({loin: true}), paysRoche: terre({loin: true, roche: true}),
   creteSol: terre({crete: true}), creteRoche: terre({roche: true, crete: true}), cretePays: terre({loin: true, crete: true}), cretePaysRoche: terre({loin: true, roche: true, crete: true})});
 
-/* ---- les murs blancs ---- la couleur de l'enduit aux coins, et une image de la lumière reçue (clarte.webp), huit points par mètre : ombres portées douces, coins, reflets d'un mur sur l'autre */
-MATIERES.blanc = matiere({side: THREE.FrontSide, uniforms: {uClarte: GRECE.clarte}, vertexShader: `${LUMIERE} attribute vec3 aTon; varying vec3 vC, vV; varying highp vec2 vU;
-    void main() { vec4 q = viewMatrix * vec4(position, 1.); float b = voile(-q.z); vC = aTon * 1.3333 * (1. - b); vV = AIR * b; vU = uv; gl_Position = projectionMatrix * q; }`,
+/* ---- les murs blancs ---- la couleur de l'enduit aux coins, et une image de la lumière reçue (clarte.webp), huit points par mètre : ombres portées douces, coins, reflets d'un mur sur l'autre.
+   aTon.w : deux faces au même endroit, celle-ci passe derrière (ecarter, atelier/grece_formes.py) : sa profondeur recule de quelques crans de la carte graphique, un peu plus de près, où les murs se voient de biais */
+MATIERES.blanc = matiere({side: THREE.FrontSide, uniforms: {uClarte: GRECE.clarte}, vertexShader: `${LUMIERE} attribute vec4 aTon; varying vec3 vC, vV; varying highp vec2 vU;
+    void main() { vec4 q = viewMatrix * vec4(position, 1.); float b = voile(-q.z); vC = aTon.rgb * 1.3333 * (1. - b); vV = AIR * b; vU = uv; gl_Position = projectionMatrix * q; gl_Position.z += aTon.w * gl_Position.w * mix(.002, .0004, clamp(-q.z * .0125, 0., 1.)); }`,
   fragmentShader: "precision mediump float; uniform sampler2D uClarte; varying vec3 vC, vV; varying highp vec2 vU; void main() { gl_FragColor = vec4(texture2D(uClarte, vU).rgb * vC + vV, 1.); }"});
 
 /* le bord des murs : comme lisseAretes, mais jusqu'à quatre cents mètres ; du blanc sur la mer bleue fait des marches d'escalier de très loin. aM.w : le bord d'une face seule, qui ne se voit pas de dos */

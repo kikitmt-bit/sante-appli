@@ -269,8 +269,7 @@ class Jardin:
         """une plante basse trop près d'un mur qui la cache : chaque carte s'en écarte de sa demi-largeur, ou rapetisse (une plante en pot ne quitte pas son pot, ni une branche son arbre), et elle ne s'avance plus vers nous ; coincé entre deux murs, un bouquet s'en va -> combien"""
         n, parties = 0, set()
         for i, (nom, x, y, z, l, a, ton, biais, miroir) in enumerate(s.K):
-            if s.B[i] is None: continue
-            x0, z0, l0 = x, z, l; loin, petit = (.12, .7) if s.B[i] in ("geranium", "basilic", "agave") else (.35, .8) if s.B[i] in TIGES else (.8, .55)
+            x0, z0, l0 = x, z, l; loin, petit = (.12, .7) if s.B[i] in ("geranium", "basilic", "agave") else (.35, .8) if s.B[i] in TIGES else (.5, .55) if s.B[i] is None else (.8, .55)
             for _ in range(2):
                 h = [a * q for q in (.15, .35, .6, .85)]; q = s.murs.devant((x, y, z), l * .44 + biais, h); manque = l * .44 - q[0] if q else 0.
                 if manque < .03 or s.B[i] in ("palmier", "cypres", "citronnier"): break
@@ -278,8 +277,39 @@ class Jardin:
             if q is None and l == l0 and x == x0: continue
             n += l != l0 or x != x0; s.K[i] = nom, x, y, z, l, a, ton, min(biais, max(.02, q[0] - l * .44 + .04)) if q else biais, miroir
             if i in s.O: s.O[i] = s.O[i] + np.array([x - x0, 0, z - z0])
-            if s.B[i] == "bougainvillier" and (q := s.murs.devant((x, y, z), l * .44, [a * h for h in (.15, .35, .6, .85)])) and l * .44 - q[0] > .08: parties.add(i)
-        reste = [i for i in range(len(s.K)) if i not in parties]; s.O = {j: s.O[i] for j, i in enumerate(reste) if i in s.O}; s.K, s.B = [s.K[i] for i in reste], [s.B[i] for i in reste]; return n
+            if s.B[i] in ("bougainvillier", None) and (q := s.murs.devant((x, y, z), l * .44, [a * h for h in (.15, .35, .6, .85)])) and l * .44 - q[0] > .08: parties.add(i)
+        s.oter(parties); return n
+    def oter(s, parties): reste = [i for i in range(len(s.K)) if i not in parties]; s.O = {j: s.O[i] for j, i in enumerate(reste) if i in s.O}; s.K, s.B = [s.K[i] for i in reste], [s.B[i] for i in reste]
+    def recoller(s, L):
+        """une carte se dessine un peu en avant de sa place (son biais), pour ne pas être tranchée par ce qu'elle touche ; mais par le creux d'une fenêtre, au coin d'un mur ou au travers, un bout de fleur s'y montrait tout seul, détaché de sa plante. Vue de la route, tous les deux mètres, de 2 à 40 mètres avant elle, chaque carte garde le plus grand biais sans morceau détaché ; et un bouquet à cheval sur un mur, dont on ne verrait jamais que des bouts, s'en va -> (biais changés, bouquets ôtés)"""
+        import grece_formes, grece_lumiere
+        from scipy import ndimage
+        T, C = grece_formes.triangles(L)[:2]; S = grece_lumiere.Scene(T, C).S; planche, vides = dessiner(), {}; plat = np.zeros((3, 3, 3), int); plat[1] = 1; n = 25; biais = lambda K: np.array([s.K[i][7] for i in K])
+        avance = lambda b: (b * 1.35 + .03)[:, None]   # au bord de l'image, le biais compte davantage : il se prend le long de l'axe de la caméra
+        def regarder(k, reculs, n):   # par œil, puis par carte et par point du dessin (n sur n) : sa distance, et celle du premier mur
+            P, l, a, w = np.array([s.K[i][1:4] for i in k], float), *(np.array([s.K[i][j] for i in k], float) for j in (4, 5)), np.array([-1 if s.K[i][8] else 1 for i in k]); j = s.murs.A.query(P[:, [0, 2]])[1]; x, h = (q.ravel() for q in np.meshgrid((np.arange(n) + .5) / n - .5, (np.arange(n) + .5) / n))
+            for r_ in reculs:
+                E = s.murs.E[np.maximum(j - r_, 0)]; d = (P - E)[:, [0, 2]]; d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6); Q = np.repeat(P[:, None], n * n, 1); X = x * (l * w)[:, None]; Q[..., 0] += -d[:, 1:] * X; Q[..., 2] += d[:, :1] * X; Q[..., 1] += h * a[:, None]
+                D = Q - E[:, None]; r = np.linalg.norm(D, axis=2); yield r, S.run(np.repeat(E, n * n, 0).astype("f4"), (D / r[..., None]).reshape(-1, 3).astype("f4"), query="DISTANCE").reshape(r.shape)
+        def dessin(nom):   # ce qui n'est pas vide, de bas en haut
+            if nom not in vides: x, y, l, h = DESSINS[nom][:4]; v = planche[y:y + h, x:x + l, 1] > .46; vides[nom] = np.array([[v[j * h // n:(j + 1) * h // n, i * l // n:(i + 1) * l // n].mean() > .15 for i in range(n)] for j in range(n)])[::-1].ravel()
+            return vides[nom]
+        def morceaux(v): q, m = ndimage.label(v.reshape(-1, n, n), plat); return q, np.bincount(q.ravel(), minlength=m + 1)
+        garde = np.full(len(s.K), 9.); essais = (9., .45, .3, .2, .12, .06, .02); K = np.array([i for i, q in enumerate(s.K) if q[7] > .05]); b = biais(K); doute = np.zeros(len(K), bool)
+        for r, t in regarder(K, (1, 2, 3, 4, 5, 7, 9, 13, 19), 9): doute |= ((t > r - avance(b)) & (t < r - .01)).any(1)
+        K, b = K[doute], b[doute]; D = np.stack([dessin(s.K[i][0]) for i in K])
+        for r, t in regarder(K, range(1, 21), n):
+            vrai = (t > r - .01) & D
+            for e, moins in zip(essais, (*essais[1:], .02)): q, aire = morceaux((t > r - avance(np.minimum(b, e))) & D); aire[np.unique(q[vrai.reshape(q.shape)])] = 0; aire[0] = 0; faux = (aire[q] > 0).any((1, 2)); garde[K] = np.where(faux & (garde[K] >= e), moins, garde[K])
+        change = [i for i, q in enumerate(s.K) if garde[i] < q[7]]
+        for i in change: q = list(s.K[i]); q[7] = float(garde[i]); s.K[i] = tuple(q)
+        K = np.array([i for i, q in enumerate(s.B) if q in ("bougainvillier", "caprier", "thym", None)]); b = biais(K); doute = np.zeros(len(K), bool)
+        for r, t in regarder(K, (1, 2, 3, 4, 5, 7, 9, 13), 9): c = t <= r - avance(b); doute |= (c & (t > r - avance(b) - .3)).any(1) & (~c & (t < r + .3)).any(1)
+        K, b = K[doute], b[doute]; D = np.stack([dessin(s.K[i][0]) for i in K]); perce, vu = np.zeros(len(K), bool), np.zeros(len(K))
+        for r, t in regarder(K, range(1, 14), n):   # un morceau qui s'arrête en plein sur la face d'un mur
+            v = (t > r - avance(b)) & D; q, aire = morceaux(v); c = np.pad((D & ~v & (t > r - avance(b) - .15)).reshape(q.shape), ((0, 0), (1, 1), (1, 1))); bord = (q > 0) & (t < r + .15).reshape(q.shape) & (c[:, :-2, 1:-1] | c[:, 2:, 1:-1] | c[:, 1:-1, :-2] | c[:, 1:-1, 2:]); touche = np.zeros(len(aire), bool); touche[np.unique(q[bord])] = True; touche[0] = False
+            perce |= touche[q].any((1, 2)); vu = np.maximum(vu, v.sum(1) / D.sum(1))
+        parties = set(K[perce & (vu < .35)]); s.oter(parties); return len(change), len(parties)
     def eclairer(s, scene):
         """la lumière de chaque carte : au soleil, ou à l'ombre d'un mur (bleutée)"""
         P = np.array([k[1:4] for k in s.K]); l, a = np.array([k[4:6] for k in s.K]).T; v = np.zeros(len(P)); B = np.cross(SOL, [0, 1., 0]); B /= np.linalg.norm(B)
