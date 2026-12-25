@@ -17,14 +17,16 @@ class Paquet:
         """A : {nom: tableau (sommets, n)} ; un tableau d'octets est lu de 0 à 1 (ou de -1 à 1) par la carte graphique"""
         return {k: [s.tableau(v.ravel()), v.shape[1]] + ([1] if v.dtype.kind in "iu" else []) for k, v in A.items()}
 
-    def maille(s, matiere, ordre, A, I, portee=np.inf, **plus):
-        """un maillage, rangé par carreaux : un sommet partagé par deux carreaux existe deux fois. portee : la distance au-delà de laquelle il n'est plus dessiné"""
+    def maille(s, matiere, ordre, A, I, portee=np.inf, cle=None, rang=None, **plus):
+        """un maillage, rangé par carreaux : un sommet partagé par deux carreaux existe deux fois. portee : la distance au-delà de laquelle il n'est plus dessiné
+        cle, rang (le Japon) : par triangle, son carreau s'il n'est pas de 32 m, et sa place dans le carreau, le plus petit d'abord ; portee est alors par triangle aussi"""
         A = {k: np.asarray(v) if np.asarray(v).dtype.kind in "iu" else np.asarray(v, "f4") for k, v in A.items()}; I = np.asarray(I, np.int64).reshape(-1, 3); P = A["position"]
         c = np.floor(P[I][:, :, [0, 2]].mean(1) / 32).astype(np.int64) + 2048; r = np.zeros(len(I), np.int64)
         for b in range(12): r |= ((c[:, 0] >> b & 1) << 2 * b) | ((c[:, 1] >> b & 1) << 2 * b + 1)   # les carreaux voisins restent voisins
-        o = np.argsort(r, kind="stable"); I, r = I[o], r[o]; _, r = np.unique(r, return_inverse=True); v, I = np.unique((r[:, None] * len(P) + I).ravel(), return_inverse=True); q, v = v // len(P), v % len(P); A = {k: a[v] for k, a in A.items()}; P = A["position"]
+        if cle is not None: r = np.asarray(cle, np.int64)
+        o = np.argsort(r, kind="stable") if rang is None else np.lexsort((rang, r)); I, r = I[o], r[o]; portee = np.broadcast_to(portee, len(o))[o]; _, r = np.unique(r, return_inverse=True); v, I = np.unique((r[:, None] * len(P) + I).ravel(), return_inverse=True); q, v = v // len(P), v % len(P); A = {k: a[v] for k, a in A.items()}; P = A["position"]
         B = []
-        for k in range(r.max() + 1): p = P[q == k]; m = (p.min(0) + p.max(0)) / 2; t = np.nonzero(r == k)[0]; B.append([*m, np.sqrt(((p - m) ** 2).sum(1).max()), t[0] * 3, len(t) * 3, portee])
+        for k in range(r.max() + 1): p = P[q == k]; m = (p.min(0) + p.max(0)) / 2; t = np.nonzero(r == k)[0]; B.append([*m, np.sqrt(((p - m) ** 2).sum(1).max()), t[0] * 3, len(t) * 3, portee[t[0]]])
         Q, J = P, I.reshape(-1, 3); Q, J, r = (np.r_[P, A["aB"]], np.r_[J, J + len(P)], np.r_[r, r]) if "aB" in A else (Q, J, r)   # une arête lissée : ses deux bouts
         s.boites[len(s.mailles)] = visibilite.cases(Q, J, r, 1.6 if matiere == "touffes" else .3);   # une touffe pousse au-dessus de son pied
         s.mailles.append({"matiere": matiere, "ordre": ordre, "a": s.attributs(A), "i": s.tableau(I.astype("u2" if len(P) < 65536 else "u4")), "carreaux": s.tableau(np.array(B, "f4").ravel()), **plus}); return len(I) // 3, len(P)
