@@ -195,19 +195,38 @@ def touffes():
     return np.clip(np.round(P * 255), 0, 255).astype("u1")
 
 
+TIGES = {"olivier": (2.05, .95, 3.74), "figuier": (1.42, .45, 2.56), "tamaris": (2.12, 1.35, 4.1), "citronnier": (.93, .62, 2.1), "palmier": (2., 3.35, 4.1), "cypres": (.86, 0., 7.6)}   # un arbre d'une pièce : la demi-largeur de son feuillage, où il commence, sa hauteur
+
+
+class Murs:
+    """les murs, et d'où on les voit : une carte regarde toujours la caméra ; plantée trop près derrière un mur, sa moitié passerait au travers, en petits bouts de feuilles"""
+    def __init__(s, v):
+        from grece_formes import bouge
+        from grece_lumiere import Scene
+        T = np.concatenate([c.coins()[0][c.T] for b in v.L if not bouge(b) for c in b.cartes if not c.fin]); T = T[np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) > 1e-5]; s.S = Scene(T, np.full((len(T), 3), .5)); X, Z = v.R.chemin[:2]; s.E = np.c_[X, v.y(v.R.voie.place(X, Z)[1]) + 2.7, Z][:v.R.arrivee:2].astype(float); s.A = cKDTree(s.E[:, [0, 2]]); a = np.arange(24) * np.pi / 12; s.D = np.c_[np.cos(a), 0 * a, np.sin(a)].astype("f4")
+    def devant(s, p, r, hauts):
+        """le mur le plus proche, à moins de r mètres de l'axe d'une plante, à la hauteur de son feuillage, et qui passe entre elle et nous -> (sa distance, la direction qui s'en éloigne), ou rien"""
+        e, j = s.A.query([p[0], p[2]], 16, distance_upper_bound=90.); j = j[e < 90]; O = np.repeat(np.array([[p[0], p[1] + h, p[2]] for h in hauts], "f4"), 24, 0); D = np.tile(s.D, (len(hauts), 1)); q = s.S.S.run(O, D, output=1); k = np.flatnonzero((q["primID"] >= 0) & (q["tfar"] < 2.5 * r))
+        if not len(k) or not len(j): return None
+        n = s.S.N[q["primID"][k]].astype(float); m = np.abs(n[:, 1]) < .5; k, n = k[m], n[m] * [1, 0, 1]; n /= np.linalg.norm(n, axis=1, keepdims=True); c = (n * D[k]).sum(1); n *= -np.sign(c)[:, None]; t = q["tfar"][k]; d = t * np.abs(c); H = O[k] + D[k] * t[:, None]
+        m = (d < r) & ((((s.E[j] - H[:, None]) * n[:, None]).sum(-1) < -.2).mean(1) > .3); return (float(d[m].min()), n[m][d[m].argmin()]) if m.any() else None   # la moitié des yeux les plus proches, ou presque, sont de l'autre côté
+    def libre(s, p, n, hauts): return float(s.S.S.run(np.array([[p[0], p[1] + h, p[2]] for h in hauts], "f4"), np.tile(np.asarray(n, "f4"), (len(hauts), 1)), query="DISTANCE").min())
+
+
 class Jardin:
     """tout ce qui est planté : les cartes, les troncs (dans une maison à part, éclairés comme le reste), et des feuilles éparses pour les ombres"""
-    def __init__(s, rue): s.v, s.R, s.g = rue, rue.R, np.random.default_rng(77); s.K, s.O, s.touffe, s.B, s.pied = [], [], [], [], None   # B : d'où part chaque carte (le pied de sa plante) ; None : elle grimpe sur un mur
+    def __init__(s, rue): s.v, s.R, s.g = rue, rue.R, np.random.default_rng(77); s.K, s.O, s.touffe, s.B, s.pied, s.murs = [], {}, [], [], None, Murs(rue)   # B : pour chaque carte, sa sorte de plante ; None : elle grimpe sur un mur
     def carte(s, nom, x, y, z, l, a, ton=(1, 1, 1), ombre=12, miroir=None, biais=None):
         """un dessin planté en (x, y, z), large de l, haut de a ; ombre : combien de feuilles l'imitent pour la lumière"""
         d = DESSINS[nom]; g = s.g; s.B.append(s.pied); s.K.append((nom, x, y, z, l, a, np.array(ton, float) * g.uniform(.95, 1.05), d[7] * l / d[4] if biais is None else biais, g.random() < .5 if miroir is None else miroir))
         if ombre:
             q = g.standard_normal((ombre, 3)); q /= np.linalg.norm(q, axis=1)[:, None]; c = np.array([x, y + a * .54, z]) + q * np.sqrt(g.random((ombre, 1))) * [l * .40, a * .40, l * .40]; u = g.standard_normal((ombre, 3)); w = np.cross(u, g.standard_normal((ombre, 3))); r = min(l, a) * .16 * np.sqrt(20 / max(ombre, 6)); u = u / np.linalg.norm(u, axis=1)[:, None] * r; w = w / np.linalg.norm(w, axis=1)[:, None] * r
-            s.O.append(np.stack([c - u - w, c + u - w, c + w * 1.2], 1))
+            s.O[len(s.K) - 1] = np.stack([c - u - w, c + u - w, c + w * 1.2], 1)
     def tronc(s, x, z, L, r, ton): b = s.v.poser((0, 0), (1, 0), (x, z)); b.rue_y = None; b.piece("tube", [np.array(p, float) for p in L], r, np.array(ton), n=5); return b
     def planter(s, sorte, x, y, z, k=1., ton=None):
         """une plante à sa place ; k : sa taille (pour un pot : la largeur du feuillage, en mètres)"""
-        g = s.g; T = (1, 1, 1) if ton is None else ton; a = g.uniform(0, 6.283); c = np.cos(a), np.sin(a); s.pied = (x, y + .55, z)
+        g = s.g; T = (1, 1, 1) if ton is None else ton; a = g.uniform(0, 6.283); c = np.cos(a), np.sin(a); s.pied = sorte
+        if sorte in TIGES: x, y, z, k = s.reculer(sorte, x, y, z, k)
         if sorte == "geranium": s.carte(f"geranium{g.integers(1, 3)}", x, y - .10 * k, z, k * 1.25, k * 1.25, T, 4)
         elif sorte == "basilic": s.carte("basilic", x, y - .08 * k, z, k * 1.05, k * 1.05, T, 4)
         elif sorte == "agave": s.carte("agave", x, y - .06, z, 1.6 * k, 1.0 * k, T, 10)
@@ -237,20 +256,30 @@ class Jardin:
             s.carte("bougain3" if g.random() < .4 else f"bougain{g.integers(1, 3)}", x, p[1] - q * .55, z, q, q * (1.2 if g.random() < .4 else 1), np.array(T) * g.uniform(.95, 1.05), 9, biais=.45)
 
     # ---- la lumière, le paquet ----
-    def ombres(s): return np.concatenate(s.O).astype("f4") if s.O else np.zeros((0, 3, 3), "f4")
-    def degager(s, scene):
-        """une plante derrière un muret, vue de la route : une carte regarde toujours la caméra, sa moitié passerait à travers le mur. Elle s'en écarte de sa demi-largeur, ou rapetisse ; et elle ne s'avance plus vers nous -> combien"""
-        E = np.concatenate(scene.yeux); A = cKDTree(E[:, [0, 2]]); k = np.array([i for i, p in enumerate(s.B) if p is not None and s.K[i][5] > .7]); D = np.array([s.B[i] for i in k]); d, j = A.query(D[:, [0, 2]], 12, distance_upper_bound=26.); derriere = np.zeros(len(k)); n = np.zeros(len(k))
-        for c in range(12): q = np.flatnonzero(d[:, c] < 26); V = D[q] - E[j[q, c]]; r = np.linalg.norm(V, axis=1); h = r - scene.socle.S.run(np.ascontiguousarray(E[j[q, c]], "f4"), np.ascontiguousarray(V / r[:, None], "f4"), query="DISTANCE"); derriere[q] += (h > .04) & (h < 2.6); n[q] += 1
-        q = np.flatnonzero(derriere > .45 * np.maximum(n, 1)); total = 0
-        for i, jj, dd in zip(k[q], j[q], d[q]):
-            nom, x, y, z, l, a, ton, biais, miroir = s.K[i]; e = E[jj[dd < 26]]; P = np.array([(x, y + a * h, z) for h in (.3, .5, .7, .88)]); o = np.repeat(e, 4, 0); V = np.tile(P, (len(e), 1)) - o; r = np.linalg.norm(V, axis=1); V /= r[:, None]; t = scene.socle.S.run(np.ascontiguousarray(o, "f4"), np.ascontiguousarray(V, "f4"), output=1); f = t["primID"]; g = np.where(f < 0, -1., r - t["tfar"]); m = (g > 0) & (g < 2.6) & (f >= scene.sol)
-            if not m.any(): continue
-            N = scene.socle.N[f[m]].copy(); N[:, 1] = 0; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6); c = -(N * V[m]).sum(1); N *= np.sign(c)[:, None]; loin = g[m] * np.abs(c); w = loin.argmin(); manque = l * .44 - loin[w]; total += 1
-            if manque > 0:
-                libre = float(scene.socle.S.run(np.array([[x, y + a * .5, z]], "f4"), -N[w:w + 1].astype("f4"), query="DISTANCE")[0]) - .1; u = min(manque, max(libre, 0.), .7); x, z = x - N[w, 0] * u, z - N[w, 2] * u; reste = max(.55, 1 - (manque - u) / (l * .44)); l, a = l * reste, a * reste
-            s.K[i] = nom, x, y, z, l, a, ton, min(biais, max(.02, loin[w] * .6)), miroir
-        return total
+    def ombres(s): return np.concatenate(list(s.O.values())).astype("f4")
+    def reculer(s, sorte, x, y, z, k):
+        """un arbre trop près d'un mur qui le cache s'en éloigne tout entier, ou il est un peu plus petit"""
+        l, bas, haut = TIGES[sorte]; sol = lambda: float(s.v.sol([x, z])[0]); pose = abs(y - sol()) < .06; k0 = k
+        for _ in range(2):
+            h = [(bas + haut * q) * k for q in (.15, .35, .6, .85)]; q = s.murs.devant((x, y, z), l * k, h)
+            if q is None or l * k - q[0] < .03: break
+            u = min(l * k - q[0], max(0., s.murs.libre((x, y, z), q[1], h) - .3), 1.2); x, z, k = x + q[1][0] * u, z + q[1][2] * u, max(.6 * k0, min(k, (q[0] + u) / l))
+        return x, sol() if pose else y, z, k
+    def degager(s):
+        """une plante basse trop près d'un mur qui la cache : chaque carte s'en écarte de sa demi-largeur, ou rapetisse (une plante en pot ne quitte pas son pot, ni une branche son arbre), et elle ne s'avance plus vers nous ; coincé entre deux murs, un bouquet s'en va -> combien"""
+        n, parties = 0, set()
+        for i, (nom, x, y, z, l, a, ton, biais, miroir) in enumerate(s.K):
+            if s.B[i] is None: continue
+            x0, z0, l0 = x, z, l; loin, petit = (.12, .7) if s.B[i] in ("geranium", "basilic", "agave") else (.35, .8) if s.B[i] in TIGES else (.8, .55)
+            for _ in range(2):
+                h = [a * q for q in (.15, .35, .6, .85)]; q = s.murs.devant((x, y, z), l * .44 + biais, h); manque = l * .44 - q[0] if q else 0.
+                if manque < .03 or s.B[i] in ("palmier", "cypres", "citronnier"): break
+                u = min(manque, max(0., s.murs.libre((x, y, z), q[1], h) - .15), loin); e = max(l0 * petit / l, min(1., 1 - (manque - u) / (l * .44))); x, z, l, a = x + q[1][0] * u, z + q[1][2] * u, l * e, a * e
+            if q is None and l == l0 and x == x0: continue
+            n += l != l0 or x != x0; s.K[i] = nom, x, y, z, l, a, ton, min(biais, max(.02, q[0] - l * .44 + .04)) if q else biais, miroir
+            if i in s.O: s.O[i] = s.O[i] + np.array([x - x0, 0, z - z0])
+            if s.B[i] == "bougainvillier" and (q := s.murs.devant((x, y, z), l * .44, [a * h for h in (.15, .35, .6, .85)])) and l * .44 - q[0] > .08: parties.add(i)
+        reste = [i for i in range(len(s.K)) if i not in parties]; s.O = {j: s.O[i] for j, i in enumerate(reste) if i in s.O}; s.K, s.B = [s.K[i] for i in reste], [s.B[i] for i in reste]; return n
     def eclairer(s, scene):
         """la lumière de chaque carte : au soleil, ou à l'ombre d'un mur (bleutée)"""
         P = np.array([k[1:4] for k in s.K]); l, a = np.array([k[4:6] for k in s.K]).T; v = np.zeros(len(P)); B = np.cross(SOL, [0, 1., 0]); B /= np.linalg.norm(B)

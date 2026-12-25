@@ -58,8 +58,8 @@ MATIERES.blanc = matiere({side: THREE.FrontSide, uniforms: {uClarte: GRECE.clart
     void main() { vec4 q = viewMatrix * vec4(position, 1.); float b = voile(-q.z); vC = aTon * 1.3333 * (1. - b); vV = AIR * b; vU = uv; gl_Position = projectionMatrix * q; }`,
   fragmentShader: "precision mediump float; uniform sampler2D uClarte; varying vec3 vC, vV; varying highp vec2 vU; void main() { gl_FragColor = vec4(texture2D(uClarte, vU).rgb * vC + vV, 1.); }"});
 
-/* le bord des murs : comme lisseAretes, mais jusqu'à quatre cents mètres ; du blanc sur la mer bleue fait des marches d'escalier de très loin */
-MATIERES.lisseBlanc = lisere({uniforms: {uDemi: IMAGE.demi}, vertexShader: MATIERES.lisseAretes.vertexShader.replace("(80. - length(v)) * .06", "(430. - length(v)) * .02"), fragmentShader: MATIERES.lisseAretes.fragmentShader});
+/* le bord des murs : comme lisseAretes, mais jusqu'à quatre cents mètres ; du blanc sur la mer bleue fait des marches d'escalier de très loin. aM.w : le bord d'une face seule, qui ne se voit pas de dos */
+MATIERES.lisseBlanc = lisere({uniforms: {uDemi: IMAGE.demi}, vertexShader: MATIERES.lisseAretes.vertexShader.replace("(80. - length(v)) * .06", "(430. - length(v)) * .02").replace("f * j > 0. ||", "f * j > 0. || (aM.w > 0. && f < 0.) ||"), fragmentShader: MATIERES.lisseAretes.fragmentShader});
 
 /* ---- les barques ---- elles se balancent à peine ; aFlot : le milieu de la barque et l'angle de sa quille (plus de 9 : ce qui ne bouge pas). Leur reflet : la même forme, retournée sous l'eau, mangée par les rides */
 const FLOT = `attribute vec3 aFlot; uniform highp float uTemps;
@@ -111,10 +111,11 @@ const FOND = "gl_Position.z = max(gl_Position.w - 10., -gl_Position.w);";   // l
 MATIERES.mer = matiere({side: deux, uniforms: {uRides: GRECE.rides, uRive: GRECE.rive, uCadre: GRECE.cadre, uTemps: GRECE.temps}, vertexShader: `${LUMIERE} varying highp vec4 vP; varying vec3 cA, cB, cC, vS; varying vec4 vK;
     void main() { vec3 w = vec3(position.x + cameraPosition.x, 0., position.z + cameraPosition.z), d = w - cameraPosition; float r = length(d.xz), l = length(d), rase = -d.y / l;
       vec2 v = d.xz / max(r, .01); vec3 h = normalize(SOLEIL - d / l); float eclat = exp(-dot(h.xz, h.xz) / (h.y * h.y) * 11.), face = max(dot(v, normalize(SOLEIL.xz)), 0.);
-      float loin = 1. - exp(-r * .00022), bout = 1. - exp(-r * .00006); ${selon(`vec3 ciel = mix(vec3(.70, .835, .925), vec3(.97, .90, .78), pow(face, 6.) * .55);
+      float loin = 1. - exp(-r * ${selon(".00022", ".00050")}), bout = 1. - exp(-r * ${selon(".00006", ".00010")}); ${selon(`vec3 ciel = mix(vec3(.70, .835, .925), vec3(.97, .90, .78), pow(face, 6.) * .55);
       cA = mix(vec3(.050, .235, .425), vec3(.225, .475, .665), loin); cB = mix(vec3(.085, .335, .540), vec3(.300, .555, .735), loin); cC = mix(vec3(.225, .520, .690), vec3(.430, .660, .805), loin);`,
       `vec3 ciel = mix(vec3(.86, .67, .69), vec3(1., .75, .47), pow(face, 5.) * .85);
-      cA = mix(vec3(.080, .160, .335), vec3(.405, .365, .520), loin); cB = mix(vec3(.140, .235, .430), vec3(.545, .455, .585), loin); cC = mix(vec3(.400, .400, .560), vec3(.760, .590, .625), loin);`)}
+      float or = pow(face, 3.) * .8;
+      cA = mix(vec3(.085, .165, .345), mix(vec3(.385, .350, .530), vec3(.560, .390, .440), or), loin); cB = mix(vec3(.155, .235, .435), mix(vec3(.560, .450, .600), vec3(.790, .540, .470), or), loin); cC = mix(vec3(.430, .400, .565), mix(vec3(.800, .600, .650), vec3(1., .720, .480), or), loin);`)}
       cA = mix(cA, ciel, bout * .9); cB = mix(cB, ciel, bout * .9); cC = mix(cC, ciel, bout * .9); vS = ${selon("vec3(1., .92, .74) * eclat * .62", "vec3(1., .66, .30) * eclat * .85")};
       vP = vec4(w.xz, (w.xz - uCadre.xy) / uCadre.zw); vK = vec4(1. / (1. + r * .010), .30 + .55 * loin, clamp(r * .0022, .16, 1.), 1. / (1. + r * .0012));
       gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); ${FOND} }`.replace("varying highp vec4 vP;", "uniform highp vec4 uCadre; varying highp vec4 vP;"),
@@ -135,6 +136,8 @@ function nappeMer() {   // des anneaux, de plus en plus larges : 2 900 triangles
 /* au menu, deux images à la place de celles du petit col : l'après-midi, le couchant ; chacune est une page, les records sont les mêmes */
 choisirHeure = k => { if (k === (SOIR ? "grece-soir" : "grece")) return; const u = new URL("../" + k + "/", location.href), q = new URLSearchParams(location.search); q.delete("s"); u.search = q; location.replace(u.href); };
 
+/* le soleil couchant reste rond, et de la même taille, jusqu'au bord de l'image : son disque suit le plan de l'image, pas l'œil */
+if (SOIR) { const suivre0 = suivreCiel, d = new THREE.Vector3(); suivreCiel = () => { suivre0(); if (CIEL.dome && CIEL.astre.visible) { CIEL.astre.quaternion.copy(camera.quaternion); CIEL.astre.scale.setScalar(2800 * Math.tan(2.5 * Math.PI / 180) * Math.max(camera.getWorldDirection(d).dot(CIEL.versAstre), .2)); } }; }
 const cielSeul = construireCiel;
 construireCiel = (iles, sommet) => {   // la même suite que partout, puis la mer ; les montagnes du fond sont les îles d'en face
   cielSeul(iles, sommet); CIEL.montagnes.material = matiere(ILES); CIEL.sommet.visible = false; scene.remove(CIEL.sommet);

@@ -36,6 +36,7 @@ class Scene:
 
     def soleil(s, P, N, n=6, large=.016, flou=0.):
         """la part du soleil qui arrive, de 0 à 1 (sans l'inclinaison) ; large : la moitié de sa taille, en radians : le bord des ombres ; flou : le côté du carré que chaque point représente, en mètres"""
+        if SOIR: n, large = 3 * n, 2.5 * large   # le soir, les ombres sont longues : leur bord s'étale, jamais une marche d'escalier sur un mur
         T, B = repere(SOL[None]); v = np.zeros(len(P)); k = np.flatnonzero(N @ SOL > 0); U, W = repere(N[k]) if flou else (0, 0)
         for i in range(n): r, a = np.sqrt((i + .5) / n) * large, i * 2.399963; v[k] += s.libre(P[k] + (U * (((i * .7549) % 1 - .5) * flou) + W * (((i * .5698 + .5) % 1 - .5) * flou) if flou else 0), np.broadcast_to((SOL + r * np.cos(a) * T[0] + r * np.sin(a) * B[0]).astype("f4"), (len(k), 3)))
         return v / n

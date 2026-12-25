@@ -50,9 +50,10 @@ def p_remise(v, b, g, t=BLEU, k=0):
     T = [porte(b, x, y, t, l, 2.42, sorte="garage", prof=.28)]; z0 = x + l + .30 if k % 2 else .22
     if w - l > 1.75: T.append(fenetre(b, z0, y + 1.0, t, w - l - 1.2, .95, rebord=t[1]))
     cube(b, w, 7.2, y, b.bas, y + h, c, T, simple=True); b.fin = 1; F = forme(x, y, l, 2.42); G = forme(x, y, l, 2.42, 0, 8, .16); G[:2, 1] = y; b.plan((0, 0, .03), S, Y, bande(F, G), t[1]); b.fin = 0
+    b.recule = 1.35; a = next((a for a in v.lots if getattr(a, "recule", 0) and a.cote * b.cote > 0 and abs(a.u1 - b.u0) < .02), None); w1 = w + (float((a.o - v.O(a) * 1.35 - (b.o + b.e * w - v.O(b) * 1.35)) @ b.e) if a else 0.)   # le quai tourne un peu : en retrait, l'étage va jusqu'à celui du voisin, sans fente ni marche
     z = y + h; q = v.autre(b, 0, -1.35); q.rue_y = None; q.ton = c; H = g.uniform(2.75, 3.15); n = 2 if w > 4.4 else 1; U = [porte(q, w * .30 - .45, z + .02, t, .95, 2.1)] + [fenetre(q, w * .72 - .42, z + .85, t, .85, 1.1, volets=t if w > 4.6 else None, rebord=t[1])][:n]
-    if g.random() < .26 and w > 4.4: voute(q, w, 5.6, z - .1, z + H - .75, 1.25, c, U)
-    else: cube(q, w, 5.6, z, z - .1, z + H, c, U)
+    if g.random() < .26 and w > 4.4: voute(q, w1, 5.6, z - .1, z + H - .75, 1.25, c, U)
+    else: cube(q, w1, 5.6, z, z - .1, z + H, c, U)
     balustrade(b, .08, w - .08, -1.35, -.09, z, t, cotes=0)
     if g.random() < .6: b.fin = 1; r = .16; p = pot(b, (.35 if k % 2 else w - .35, z, -.55), r, .30, tirage(g, (TERRE, 3), (BLANC, 1))); v.plantes.append((tirage(g, ("geranium", 4), ("basilic", 2)), *p, .6, None)); b.fin = 0
 
@@ -179,10 +180,10 @@ def batir(v):
     g = np.random.default_rng(19); quai(v); feu(v); flotte(v); lot = lambda a, b, r=4.6: v.lot(a, b, 1, r, 7.)
     from grece_lieux import petite_chapelle, place_ronde
     # à droite du quai : les tavernes et les maisons, le dos dans la falaise
-    p_maison(v, lot(1.5, 10.6), g); p_taverne(v, lot(10.8, 21.6), g, BLEU); g_voute(v, lot(21.8, 27.4), g); p_maison(v, lot(27.6, 36.8), g); p_taverne(v, lot(37., 48.4), g, TURQ, "taverne", CREME); u = 48.6
-    for i in range(4): p_remise(v, lot(u, u + 4.9), g, COULEURS[i], i); u += 5.
-    p_maison(v, lot(68.8, 78.), g); p_taverne(v, lot(78.6, 90.), g, BLEU, "cafe"); g_voute(v, lot(90.4, 96.4), g); p_maison(v, lot(96.6, 106.), g); p_remise(v, lot(106.2, 111.6), g, ROUGE, 1); g_cube(v, lot(111.8, 119.4), g); u = 133.2
-    for i in range(9): w = g.uniform(4.5, 5.6); n = len(v.L); p_remise(v, lot(u, u + w), g, COULEURS[(i + 4) % 12], i); u += w + .06; [setattr(b, "reflet", True) for b in v.L[n:]]
+    p_maison(v, lot(1.5, 10.7), g); p_taverne(v, lot(10.7, 21.7), g, BLEU); g_voute(v, lot(21.7, 27.5), g); p_maison(v, lot(27.5, 36.9), g); p_taverne(v, lot(36.9, 48.6), g, TURQ, "taverne", CREME); u = 48.6   # mur contre mur : une fente de dix centimètres se voit comme une ligne en pointillés
+    for i in range(4): p_remise(v, lot(u, u + 5.), g, COULEURS[i], i); u += 5.
+    p_maison(v, lot(68.6, 78.3), g); p_taverne(v, lot(78.3, 90.2), g, BLEU, "cafe"); g_voute(v, lot(90.2, 96.5), g); p_maison(v, lot(96.5, 106.1), g); p_remise(v, lot(106.1, 111.7), g, ROUGE, 1); g_cube(v, lot(111.7, 119.4), g); u = 133.2
+    for i in range(9): w = g.uniform(4.5, 5.6); n = len(v.L); p_remise(v, lot(u, u + w), g, COULEURS[(i + 4) % 12], i); u += w; [setattr(b, "reflet", True) for b in v.L[n:]]
     # au bout du quai, derrière le départ
     p_maison(v, parcelle(v, (-363.3, 262.2), (-372.4, 262.2)), g); muret(v, [(x, 1.9, 262.4) for x in np.linspace(-372.6, -379.7, 15)], haut=.62)
     # au bord de l'eau : des tamaris, des tables à l'ombre

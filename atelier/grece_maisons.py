@@ -167,6 +167,12 @@ def tonnelle(b, x0, x1, o0, o1, y, h=2.5, poteau=BLANC, mur_=True, toile=False, 
     b.fin = 1; k = max(2, int((x1 - x0) / .9)); [b.piece("poutre", (x, y + h + .19, o0), (x, y + h + .19, o1 + .25), .09, .10, BOIS) for x in np.linspace(x0, x1, k + 1)]; b.fin = f
     b.ecrans = [*getattr(b, "ecrans", []), b.poser(np.array([(x0 - .1, y + h + .235, o0), (x1 + .1, y + h + .235, o0), (x1 + .1, y + h + .235, o1 + .3), (x0 - .1, y + h + .235, o1 + .3)]))]
     b.carreler((x0 - .1, y + h + .25, o1 + .3), S, -O, (x1 - x0 + .2, o1 + .3 - o0), "rayures" if toile else "roseau", np.array([BLANC * .9, BLEU[1], BLANC]) if toile else CANNE, grille=not toile)
+    if toile: ourlet(b, [(x0 - .1, y + h + .25, o0), (x0 - .1, y + h + .25, o1 + .3), (x1 + .1, y + h + .25, o1 + .3), (x1 + .1, y + h + .25, o0)], BLEU[1])
+
+
+def ourlet(b, P, ton, e=.04):
+    """le bord d'une toile rayée : un jonc uni ; sans lui, le bord change de couleur à chaque rayure et fait des pointillés"""
+    [b.piece("poutre", p, q, e, e, ton) for p, q in zip(P, P[1:])]
 
 
 def chaise(b, x, o, y, sens=0., ton=BLEU[1]):

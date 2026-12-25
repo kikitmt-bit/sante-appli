@@ -1,4 +1,4 @@
-"""La page de l'île grecque (dist/grece, faite par python fabriquer.py) :   python tests/grece.py [libre course photos passage oubli menu mer doubler visibilite] [3 : libre, dans ce morceau du décor seulement] [--images dossier]
+"""La page de l'île grecque (dist/grece, faite par python fabriquer.py) :   python tests/grece.py [libre course photos passage oubli menu mer doubler visibilite traits couchant] [3 : libre, dans ce morceau du décor seulement] [--soir : les mêmes, sur la page du couchant] [--images dossier]
     Les mêmes essais que la voie verte (tests/voie_verte.py), sur cette page-ci : rien entre la caméra et le cycliste, un vrai départ et une vraie arrivée sous l'arche du monastère, le décor qui change de morceau
     sans que rien ne se voie, l'accueil ; et ce qui n'est qu'à l'île : les barques, leurs reflets et la mer se dessinent sans erreur, jamais rien sous l'eau"""
 import json, sys
@@ -9,12 +9,13 @@ ICI = Path(__file__).resolve().parent; sys.path[:0] = [str(ICI), str(ICI.parent 
 import voie_verte as VV
 from essai import ouvrir, pas_a_pas
 
-PAGE = VV.PAGE = ICI.parent / "dist/grece"; C = VV.CIRCUIT = json.loads((ICI.parent / "niveau-grece/circuit.json").read_text(encoding="utf-8")); VV.FIN, VV.FENETRES = C["arrivee"] + 24, C["morceaux"]["fenetres"]
+SOIR = "-soir" * ("--soir" in sys.argv); PAGE = VV.PAGE = ICI.parent / ("dist/grece" + SOIR); C = VV.CIRCUIT = json.loads((ICI.parent / f"niveau-grece{SOIR}/circuit.json").read_text(encoding="utf-8")); VV.FIN, VV.FENETRES = C["arrivee"] + 24, C["morceaux"]["fenetres"]
 VV.SUITE = [(s, min(e, VV.FIN), k) for (s, k), e in zip(C["morceaux"]["suite"][:-1], [q[0] for q in C["morceaux"]["suite"][1:-1]] + [VV.FIN])]
 VV.LIBRE = VV.LIBRE.replace("[MATIERES.troncs, MATIERES.dessins, MATIERES.grilles]", "[MATIERES.troncs, MATIERES.dessins, MATIERES.grilles, MATIERES.blanc]"); assert "MATIERES.blanc" in VV.LIBRE
 VV.image = lambda p, nom: "--images" in sys.argv and p.screenshot(path=str(Path(sys.argv[sys.argv.index("--images") + 1]) / f"grece-{nom}.png"))
 VV.PAREIL = .25   # sa falaise a des triangles un peu différents d'un morceau à l'autre : des lignes d'un point de large au bord des ombres, jamais une surface
 libre, passage, oubli = VV.libre, VV.passage, VV.oubli
+PIRE_TRAIT, MOYEN_TRAIT = 9000, 900   # essai « traits » ; avant la correction du 25/12 : 72 000 et 5 100
 
 
 def course():
@@ -48,6 +49,24 @@ def menu():
         assert "grecque" in t and "seul sens" in t and "OpenStreetMap" in t and r and not p.evaluate("__erreurs.length")
 
 
+TRAITS = """L => L.map(m => { renderer.render = () => {}; __b.pose(m, 24); renderer.render = __vrai; BLOCS.vue = BLOCS.vueCartes = null; const gl = renderer.getContext(), W = renderer.domElement.width, H = renderer.domElement.height;
+  const lire = v => { MATIERES.lisseBlanc.visible = v; dessiner(); const A = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, A); return A; }, A = lire(true), B = lire(false); MATIERES.lisseBlanc.visible = true; let n = 0;
+  for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) { const i = (y * W + x) * 4, d = Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])); if (d < 9) continue; let uni = true;
+    for (let c = 0; c < 3 && uni; c++) { let lo = 255, hi = 0; for (let v = -2; v < 3; v++) for (let u = -2; u < 3; u++) { const q = B[i + c + (v * W + u) * 4]; lo = Math.min(lo, q); hi = Math.max(hi, q); } uni = hi - lo < 14; }
+    if (uni) n += d; }
+  return [n, m]; })"""
+
+
+def traits():
+    """le lissage du bord des murs ne pose jamais un trait au milieu d'une surface unie : la même vue avec et sans lui (points touchés là où tout est uni autour, fois leur écart de couleur)"""
+    def voir(suite):
+        s0, s1, k = suite
+        with ouvrir(f"leger=0&diag=1&s={s0 + 20}&vent=0&cable=0&adversaires=0&morceaux={k}", dossier=PAGE, taille=(1920, 1080)) as (p, _):
+            p.evaluate("MORCEAU.suivant"); pas_a_pas(p); p.evaluate("() => { window.__vrai = renderer.render; }"); L = list(range(s0 + 20, s1, 45)); return [r for i in range(0, len(L), 6) for r in p.evaluate(TRAITS, L[i:i + 6])]
+    with ThreadPoolExecutor(3) as E: R = sorted((r for L in E.map(voir, VV.SUITE) for r in L), reverse=True)
+    print("traits |", len(R), "vues ; en tout", sum(n for n, _ in R), "; les pires (écart, mètre) :", R[:5], flush=True); assert R[0][0] < PIRE_TRAIT and sum(n for n, _ in R) / len(R) < MOYEN_TRAIT, "des traits fins sur des murs unis"
+
+
 def mer():
     """les barques, leurs reflets, l'eau : tout se dessine ; les barques bougent, et rien ne dépasse sous la mer"""
     with ouvrir("leger=1&diag=1&vent=0&cable=0&morceaux=0", dossier=PAGE, taille=(1290, 726)) as (p, _):
@@ -56,6 +75,20 @@ def mer():
           return {bouge: +(n / A.length * 400).toFixed(2), matieres: M, bas: +bas.toFixed(3), rates: renderer.info.programs.filter(q => q.diagnostics && !q.diagnostics.runnable).length, erreurs: __erreurs}; }"""); print("mer |", json.dumps(r), flush=True)
         assert r["bouge"] > .3 and "barques" in r["matieres"] and "reflet" in r["matieres"] and not r["rates"] and not r["erreurs"]
 
+
+
+def couchant():
+    """au menu, deux images : l'après-midi, le couchant ; de l'une à l'autre et retour, avec les réglages de l'adresse et les mêmes records ; de là, le petit col et retour. Le soleil du soir est rond et se voit"""
+    pret = "typeof MENU !== 'undefined' && MENU.ouvert && CHANTIER.pret && COUREUR.etat === 'pret'"; fini = lambda p, d: (p.wait_for_function(f"location.pathname === '/{d}/' && {pret}"), p.wait_for_timeout(300))
+    lu = "() => ({soir: SOIR, id: COL.id, cle: CLE_CIRCUIT, record: +record || 0, q: location.search, choisies: [...document.querySelectorAll('#mbHeures [aria-checked=true]')].map(b => b.innerText.trim()), noms: [...document.querySelectorAll('#mbHeures button')].map(b => b.innerText.trim()), circuit: document.querySelector('#mbCircuits [aria-checked=true]').innerText.trim(), erreurs: __erreurs, hist: history.length})"
+    with ouvrir("leger=1&machine=velo", dossier=ICI.parent / "dist", tactile=True) as (p, _):
+        p.wait_for_function(pret); p.locator("[data-circuit=grece]").tap(); fini(p, "grece"); a = p.evaluate(lu); p.evaluate("localStorage.setItem(CLE_RECORD, '1234')"); VV.image(p, "menu-jour")
+        images = p.evaluate("Promise.all([...document.querySelectorAll('#mbHeures i')].map(i => fetch(getComputedStyle(i).backgroundImage.slice(5, -2)).then(r => r.ok)))")
+        p.locator("[data-heure=grece-soir]").tap(); fini(p, "grece-soir"); b = p.evaluate(lu); VV.image(p, "menu-soir"); fond = p.evaluate("fetch(imageBulle()).then(r => r.ok)"); soleil = p.evaluate("CIEL.astre.visible && !CIEL.eclat.visible")
+        p.locator("[data-heure=grece]").tap(); fini(p, "grece"); c = p.evaluate(lu); p.locator("[data-heure=grece-soir]").tap(); fini(p, "grece-soir"); p.locator("[data-circuit=velo-col]").tap(); p.wait_for_function(f"typeof COL !== 'undefined' && COL.id === 'velo-col' && {pret}"); d = p.evaluate("[location.pathname, location.search, __erreurs.length]")
+    print("couchant |", json.dumps([a, b, c, d, images, fond, soleil], ensure_ascii=False), flush=True)
+    assert a["choisies"] == c["choisies"] == ["Après-midi"] and b["choisies"] == ["Couchant"] and not a["soir"] and b["soir"] and len(images) == 2 and all(images) and fond and soleil and d == ["/", "?leger=1&machine=velo", 0]
+    assert a["cle"] == b["cle"] == c["cle"] and b["record"] == c["record"] == 1234 and a["q"] == b["q"] == c["q"] == "?leger=1&machine=velo" and a["hist"] == b["hist"] == c["hist"] and b["circuit"] == "L'île grecque" and not a["erreurs"] + b["erreurs"] + c["erreurs"]
 
 
 def visibilite():
@@ -82,7 +115,7 @@ def doubler():
 
 
 if __name__ == "__main__":
-    P = {f.__name__: f for f in (libre, course, photos, passage, oubli, menu, mer, doubler, visibilite)}; N = [a for a in sys.argv[1:] if a in P] or list(P); faux = 0
+    P = {f.__name__: f for f in (libre, course, photos, passage, oubli, menu, mer, doubler, visibilite, traits, couchant)}; N = [a for a in sys.argv[1:] if a in P] or list(P); faux = 0
     with ThreadPoolExecutor(3) as E:
         for n, f in [(n, E.submit(P[n])) for n in N]:
             try: f.result(); print(n, ": bon", flush=True)

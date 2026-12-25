@@ -18,7 +18,15 @@ aire = lambda F: (F[:, 0] * np.roll(F[:, 1], -1) - F[:, 1] * np.roll(F[:, 0], -1
 def decouper(F, trous=()):
     """les triangles d'un polygone percé -> points, numéros (dans le sens inverse des aiguilles)"""
     R = [np.asarray(q, float) for q in (F, *trous)]; V = np.concatenate(R); T = mapbox_earcut.triangulate_float64(V, np.cumsum([len(q) for q in R]).astype("u4")).reshape(-1, 3).astype(int)
-    a, b, c = (V[T[:, i]] for i in range(3)); p, q = b - a, c - a; s = p[:, 0] * q[:, 1] - p[:, 1] * q[:, 0]; T = np.where((s < 0)[:, None], T[:, ::-1], T); return V, T[np.abs(s) > 1e-9]
+    a, b, c = (V[T[:, i]] for i in range(3)); p, q = b - a, c - a; s = p[:, 0] * q[:, 1] - p[:, 1] * q[:, 0]; T = np.where((s < 0)[:, None], T[:, ::-1], T); return V, recoudre(V, T[np.abs(s) > 1e-9])
+
+
+def recoudre(V, T):
+    """le découpage saute parfois un coin (deux fenêtres à la même hauteur : un seul grand côté sous les deux) : il s'y ouvrirait une fente d'un point, et on y verrait un bord. Un triangle qui a un coin sur un de ses côtés se coupe là"""
+    while True:
+        a = V[T]; d = V[np.roll(T, -1, 1)] - a; l = np.maximum(np.hypot(d[..., 0], d[..., 1]), 1e-9)[..., None]; w = V[None, None] - a[:, :, None]; t = (w * d[:, :, None]).sum(-1) / l; m = (np.abs(w[..., 0] * d[:, :, None, 1] - w[..., 1] * d[:, :, None, 0]) < 1e-4 * l) & (t > 1e-3) & (l - t > 1e-3); q = m.reshape(len(T), -1); n = np.flatnonzero(q.any(1))
+        if not len(n): return T
+        j, k = np.divmod(q[n].argmax(1), len(V)); A, B, C = T[n, j], T[n, (j + 1) % 3], T[n, (j + 2) % 3]; T = np.r_[np.delete(T, n, 0), np.c_[A, k, C], np.c_[k, B, C]]
 
 
 class Plan:
@@ -124,8 +132,45 @@ def ecarter(L, pas=.015):
         a, b = (q.ravel() for q in np.meshgrid(x0 + (np.arange(9) + .5) / 9 * (x1 - x0), y0 + (np.arange(9) + .5) / 9 * (y1 - y0))); Q = c.o + (a + c.a0[0])[:, None] * c.u + (b + c.a0[1])[:, None] * c.v; e, f = (Q - d.o) @ d.u - d.a0[0], (Q - d.o) @ d.v - d.a0[1]; m = (np.abs((Q - d.o) @ d.n) < .008) & (e > 0) & (e < d.l) & (f > 0) & (f < d.h)
         for g, u, w in ((c, a, b), (d, e, f)): z = g.dedans(u, w); m &= True if z is None else z
         if m.any(): vus.setdefault(int(k), []).append(int(i))
-    for k in sorted(vus): pris = {rang[i] for i in vus[k]}; rang[k] = next(n for n in range(len(pris) + 1) if n not in pris); C[k].o = C[k].o - C[k].n * pas * rang[k]
-    return int((rang > 0).sum())
+    for k in sorted(vus): pris = {rang[i] for i in vus[k]}; rang[k] = next(n for n in range(len(pris) + 1) if n not in pris)
+    voisins = {}
+    for i, k in np.unique(np.concatenate(paires), axis=0): voisins.setdefault(int(k), []).append(int(i)); voisins.setdefault(int(i), []).append(int(k))
+    suivre(L, [(C[k], pas * rang[k], [C[i] for i in voisins[k] if rang[i] < rang[k]]) for k in np.flatnonzero(rang)]); return int((rang > 0).sum())
+
+
+def suivre(L, reculs, juste=.004):
+    """une face recule : ce qui s'arrêtait contre elle (le mur d'à côté, une marche, une terrasse) s'arrête là aussi, sur cette longueur-là ; sinon il dépasserait d'un centimètre, et on verrait un trait en pointillé. reculs : (la face, de combien, celles du même plan qui restent devant)"""
+    from scipy.spatial import cKDTree
+    E = [e for b in L if not bouge(b) and getattr(b, "flot", None) is None for e in b.cartes]; X = [e.coins()[0] for e in E]; m = np.array([(x.min(0) + x.max(0)) / 2 for x in X]); r = np.array([np.linalg.norm(x.max(0) - x.min(0)) / 2 for x in X]); A = cKDTree(m); refaits = {}
+    def dans(f, P, bord):
+        x, y = (P - f.o) @ f.u - f.a0[0], (P - f.o) @ f.v - f.a0[1]; q = (x > -bord) & (x < f.l + bord) & (y > -bord) & (y < f.h + bord); z = None if f.droit else f.dedans(np.clip(x, 1e-3, f.l - 1e-3), np.clip(y, 1e-3, f.h - 1e-3)); return q if z is None else q & z
+    for c, d, devant in reculs:
+        M = c.o + (c.a0[0] + c.l / 2) * c.u + (c.a0[1] + c.h / 2) * c.v; rc = np.hypot(c.l, c.h) / 2; tire = lambda P: dans(c, P, .01) & ~np.any([dans(f, P, .002) for f in devant], axis=0) if devant else dans(c, P, .01)
+        for j in A.query_ball_point(M, rc + r.max()):
+            e = E[j]
+            if e is c or np.linalg.norm(m[j] - M) > rc + r[j] + .02: continue
+            if type(e) is Grille:
+                P = e.G.reshape(-1, 3); s = (P - c.o) @ c.n; q = np.abs(s) < juste
+                if q.any() and s.max() < juste and not q.all(): q[q] = tire(P[q]); e.G = (P - np.where(q[:, None], c.n * d, 0)).reshape(e.G.shape)
+                continue
+            place = lambda V: e.o + V[:, :1] * e.u + V[:, 1:] * e.v; P = place(e.F); s = (P - c.o) @ c.n; q = np.abs(s) < juste
+            if q.sum() < 2 or s.max() > juste or q.all(): continue   # il traverse, il ne touche que d'un coin, ou il est dans le même plan
+            F, n, k = [], len(P), np.array([-c.n @ e.u, -c.n @ e.v]) * d; bouts = {}
+            for i in np.flatnonzero(q & np.roll(q, -1)):   # un bord contre la face : les morceaux à raccourcir
+                a, b = e.F[i], e.F[(i + 1) % n]; g = int(np.clip(np.hypot(*(b - a)) / .02, 4, 600)); w = np.linspace(0, 1, g + 1); z = tire(place(a + (b - a) * np.clip(w, 1e-4, 1 - 1e-4)[:, None])); bouts[i] = [(w[x[0]], w[x[-1]]) for x in np.split(np.arange(g + 1), np.flatnonzero(np.diff(z)) + 1) if z[x[0]] and len(x) > 1]
+            if not any(bouts.values()): continue
+            for i in range(n):
+                a, b = e.F[i], e.F[(i + 1) % n]; avant = bouts.get((i - 1) % n, []); ici = bouts.get(i, []); va, vb = bool(avant) and avant[-1][1] == 1, bool(ici) and ici[0][0] == 0
+                if va: F.append(a + k)
+                if not (va or vb) or (va != vb and (i in bouts) and ((i - 1) % n in bouts)): F.append(a)
+                if vb and not va: F.append(a + k)
+                for x, y in ici:
+                    if x > 0: F += [a + (b - a) * x, a + (b - a) * x + k]
+                    if y < 1: F += [a + (b - a) * y + k, a + (b - a) * y]
+            e.F = np.array(F); refaits[j] = e
+    for e in refaits.values(): e.V, e.T = decouper(e.F, e.trous); e.a0 = e.F.min(0); e.l, e.h = e.F.max(0) - e.a0; e.droit = len(e.F) == 4 and not e.trous and abs(abs(aire(e.F)) - e.l * e.h) < 1e-6
+    for c, d, _ in reculs: c.o = c.o - c.n * d
+    global SUIVIS; SUIVIS = len(refaits)
 
 
 # ---- la lumière ----
@@ -202,6 +247,12 @@ def serrer(L, distance, force=1.):
         force *= max(.6, min(.97, np.sqrt(TAILLE / (y + rang))))
 
 
+def hauteurs(scene, P):
+    """à combien de mètres au-dessus du sol sont ces points ; moins que zéro : dessous"""
+    if not hasattr(scene, "terre"): scene.terre = grece_lumiere.Scene(scene.T[:scene.sol], np.full((scene.sol, 3), .5))
+    P = np.ascontiguousarray(P, "f4"); d = lambda y: scene.terre.S.run(P, np.tile(np.array([[0, y, 0]], "f4"), (len(P), 1)), query="DISTANCE"); haut = d(1.); return np.where(haut < 60, -haut, np.minimum(d(-1.), 99.))
+
+
 def cuire(L, scene, distance, rayons=40):
     """la lumière de toutes les cartes -> l'image (1 = un mur blanc en plein soleil), et ce qu'elle occupe"""
     K, plein, force = serrer(L, distance); P, N, E, ou = [], [], [], []; I = np.zeros((TAILLE, TAILLE, 3), "f4"); vu = np.ones((TAILLE, TAILLE), bool)
@@ -212,14 +263,15 @@ def cuire(L, scene, distance, rayons=40):
             vu[y[~k], x[~k]] = False; a, b, x, y = a[k], b[k], x[k], y[k]
         p, n, e = c.points(a, b); P.append(p + n * e); N.append(n); ou.append(np.c_[y, x])
     P, N, ou = np.concatenate(P), np.concatenate(N), np.concatenate(ou); A, B = scene.clarte(P, N, rayons, 8, .02, separe=True); J = np.zeros_like(I); i, j = ou.T; I[i, j], J[i, j] = A, B
-    for c in K:   # hors de la face (l'arrondi d'une voûte, le trou d'une porte) : la lumière du plus proche ; et le ciel, lissé d'un point de l'image à l'autre
-        z = np.s_[c.y:c.y + c.ny, c.x:c.x + c.nx]
-        if not c.droit:
-            m = vu[z]
-            if not m.all(): q = ndimage.distance_transform_edt(~m, return_distances=False, return_indices=True); I[z], J[z] = I[z][q[0], q[1]], J[z][q[0], q[1]]
+    H = hauteurs(scene, P); q = H < 0; vu[i[q], j[q]] = False
+    for c in K:   # hors de la face (l'arrondi d'une voûte, le trou d'une porte, le pied sous la terre) : la lumière du plus proche ; et le ciel, lissé d'un point de l'image à l'autre
+        z = np.s_[c.y:c.y + c.ny, c.x:c.x + c.nx]; m = vu[z]
+        if not m.all():
+            if m.any(): q = ndimage.distance_transform_edt(~m, return_distances=False, return_indices=True); I[z], J[z] = I[z][q[0], q[1]], J[z][q[0], q[1]]
         if min(c.nx, c.ny) > 3: I[z] = ndimage.gaussian_filter(I[z], (1., 1., 0), mode="nearest")
     I = ton(I + J).astype("f4"); plat = np.abs(N[:, 1]) > .7; a, b = np.where(plat, P[:, 0], P[:, 0] + P[:, 2]), np.where(plat, P[:, 2], P[:, 1] * 1.6)   # la chaux passée au pinceau : à peine quelques nuances
-    I[i, j] *= (1 + .010 * bruit(a, b, 1.7, 91) + .006 * bruit(a, b, .5, 92))[:, None]; return I, dict(cartes=len(K), rempli=round(float(plein), 2), serre=round(float(force), 2), points=len(P))
+    pied = np.where(np.abs(N[:, 1]) < .7, np.clip(.88 + .27 * H, .76, 1), 1)[:, None] ** (1.05, .95, .8)   # au ras du sol, une ombre douce ; en ligne droite de part et d'autre du sol, pour suivre une pente sans marches d'escalier
+    I[i, j] *= (1 + .010 * bruit(a, b, 1.7, 91) + .006 * bruit(a, b, .5, 92))[:, None] * pied; return I, dict(cartes=len(K), rempli=round(float(plein), 2), serre=round(float(force), 2), points=len(P))
 
 
 def uv(c, q): return np.c_[c.x + .5 + q[:, 0] / max(c.l, 1e-9) * (c.nx - 1), c.y + .5 + q[:, 1] / max(c.h, 1e-9) * (c.ny - 1)] / TAILLE
@@ -227,7 +279,8 @@ def uv(c, q): return np.c_[c.x + .5 + q[:, 0] / max(c.l, 1e-9) * (c.nx - 1), c.y
 
 def aux_coins(scene, P, N, rayons=24):
     """la lumière aux coins de triangles (n, 3, 3), prise un peu vers leur milieu"""
-    d = P.mean(1, keepdims=True) - P; Q = P + d * np.clip(.12 / np.maximum(np.linalg.norm(d, axis=2, keepdims=True), 1e-6), .04, .5); K = np.round(np.concatenate([Q, N], 2).reshape(-1, 6) * 100).astype(np.int64); _, u, w = np.unique(K, axis=0, return_index=True, return_inverse=True)
+    d = P.mean(1, keepdims=True) - P; Q = P + d * np.clip(.12 / np.maximum(np.linalg.norm(d, axis=2, keepdims=True), 1e-6), .04, .5); h = hauteurs(scene, Q.reshape(-1, 3)).reshape(Q.shape[:2]); Q[..., 1] += np.where((h < 0) & (h > -1.5), .04 - h, 0)   # un pied enterré prend la lumière du ras du sol
+    K = np.round(np.concatenate([Q, N], 2).reshape(-1, 6) * 100).astype(np.int64); _, u, w = np.unique(K, axis=0, return_index=True, return_inverse=True)
     return ton(scene.clarte(Q.reshape(-1, 3)[u] + N.reshape(-1, 3)[u] * .03, N.reshape(-1, 3)[u], rayons, 6, .03)[0])[w.ravel()].reshape(-1, 3, 3)
 
 
@@ -246,35 +299,63 @@ def lire(I, U):
     x, y = U[..., 0] * TAILLE - .5, U[..., 1] * TAILLE - .5; return np.stack([ndimage.map_coordinates(I[..., k], [y, x], order=1, mode="nearest") for k in range(3)], -1)
 
 
-def aretes(T, C, gros=.45):
-    """les arêtes à lisser : T des triangles (n, 3, 3), C la couleur vue à chaque coin (n, 3, 3) ; comme emballage.aretes, avec une couleur à chaque bout"""
-    _, I = np.unique(np.round(T.reshape(-1, 3) * 200).astype(np.int64), axis=0, return_inverse=True); I = I.reshape(-1, 3); V = np.zeros((I.max() + 1, 3)); V[I.ravel()] = T.reshape(-1, 3); k = (I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2]); I, C = I[k], C[k]; n = len(I)
+def aretes(T, C, gros=.45, U=None, ton=None, devant=False):
+    """les arêtes à lisser : T des triangles (n, 3, 3), C la couleur vue à chaque coin (n, 3, 3) ; comme emballage.aretes, avec une couleur à chaque bout. U (n, 3, 2), ton (n, 3) : la place de chaque coin dans l'image de la lumière, et la couleur du mur
+    -> aussi, pour chaque arête et chacune de ses deux faces, cette place à chaque bout et ce ton.
+    devant : chaque triangle tourne dans le bon sens, on ne le voit que de face ; le bord d'une face seule est alors marqué (aM.w) : vu de dos, il ne se dessine pas"""
+    _, I = np.unique(np.round(T.reshape(-1, 3) * 200).astype(np.int64), axis=0, return_inverse=True); I = I.reshape(-1, 3); V = np.zeros((I.max() + 1, 3)); V[I.ravel()] = T.reshape(-1, 3); k = (I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2]); I, C = I[k], C[k]; n = len(I); U, ton = (None, None) if U is None else (U[k], ton[k])
     t = np.tile(np.arange(n), 3); e = np.repeat(np.arange(3), n); a, b, c = (I[t, (e + j) % 3] for j in range(3)); cle = np.minimum(a, b).astype(np.int64) * len(V) + np.maximum(a, b); o = np.argsort(cle, kind="stable"); _, d, m = np.unique(cle[o], return_index=True, return_counts=True); d, m = d[m < 3], m[m < 3]; f, g = o[d], np.where(m == 2, o[np.minimum(d + 1, len(o) - 1)], o[d])
     p, q = V[a[f]], V[b[f]]; long = np.linalg.norm(q - p, axis=1); x = un(q - p)
     def face(h): w = V[c[h]] - p; u = un(w - x * (w * x).sum(1)[:, None]); return u, np.cross(x, u)
     def bouts(h, A, B): z = a[h] == A; ca, cb = C[t[h], e[h]], C[t[h], (e[h] + 1) % 3]; return np.where(z[:, None], ca, cb), np.where(z[:, None], cb, ca)
-    (u, N), (v, M) = face(f), face(g); deux = m == 2; M = -M; v = np.where(deux[:, None], v, u); s = -(u + v); garde = (deux | (long > gros)) & ~(deux & ((N * M).sum(1) > .996)) & (np.linalg.norm(s, axis=1) > 1e-3); s = un(s); z = deux & ((N * s).sum(1) < 0); N[z] *= -1; M[z] *= -1
+    (u, N), (v, M) = face(f), face(g); deux = m == 2; M = -M; v = np.where(deux[:, None], v, u); s = -(u + v); garde = (deux | (long > gros)) & ~(deux & ((N * M).sum(1) > .996)) & (np.linalg.norm(s, axis=1) > 1e-3); s = un(s); z = deux & ((N * s).sum(1) < 0)
+    if devant: garde &= ~(z & ((M * s).sum(1) < 0))   # un creux n'est jamais un bord
+    else: N[z] *= -1; M[z] *= -1
     fa, fb = bouts(f, a[f], b[f]); ga, gb = bouts(g, a[f], b[f]); f, g, p, q, N, M, s, fa, fb, ga, gb, long = (y[garde] for y in (f, g, p, q, N, M, s, fa, fb, ga, gb, long)); r4 = lambda y: np.repeat(y, 4, 0); sg = lambda y: np.c_[r4(np.round(y * 127)), np.zeros(len(y) * 4)].astype("i1"); k = np.arange(len(p))[:, None] * 4
     deux_bouts = lambda A, B: np.stack([A, A, B, B], 1).reshape(-1, 3) * 255; o = emballage.octets
-    return {"position": r4(p), "aB": r4(q), "aN": sg(N), "aM": sg(M), "aO": sg(s), "aC": o(np.c_[deux_bouts(fa, fb), np.tile(np.arange(4), len(p))]), "aD": o(np.c_[deux_bouts(ga, gb), np.zeros(len(p) * 4)])}, np.concatenate([k + [0, 1, 2], k + [2, 1, 3]]), long
+    def place(h): z = I[t[h], e[h]] == a_; ua, ub = U[t[h], e[h]], U[t[h], (e[h] + 1) % 3]; return np.where(z[:, None], ua, ub), np.where(z[:, None], ub, ua), ton[t[h]]
+    a_ = a[f]; suite = () if U is None else (place(f), place(g)); return {"position": r4(p), "aB": r4(q), "aN": sg(N), "aM": np.c_[sg(M)[:, :3], r4(~deux[garde] & devant).astype("i1")], "aO": sg(s), "aC": o(np.c_[deux_bouts(fa, fb), np.tile(np.arange(4), len(p))]), "aD": o(np.c_[deux_bouts(ga, gb), np.zeros(len(p) * 4)])}, np.concatenate([k + [0, 1, 2], k + [2, 1, 3]]), long, *([suite] if suite else [])
 
 
-def contours(A, yeux, passages, bas, haut, scene):
+def contours(A, yeux, passages, bas, haut, scene, suite=None, I=None):
     """ces arêtes (A, faite par aretes), coupées à ce qui s'en voit de la route : le bord de quelque chose (une seule de leurs deux faces regarde l'œil, à deux degrés près, l'œil est entre bas et haut mètres), et derrière ce bord, plus loin, autre chose.
-    Une arête cachée par un mur, ou posée dans le même plan que lui, ferait un trait fin en travers. Plus de la moitié s'en va. passages : les yeux près d'un changement de morceau ; là, les deux morceaux doivent choisir les mêmes traits"""
-    P, Q = A["position"][::4].astype("f4"), A["aB"][::4].astype("f4"); M, long = (P + Q) / 2, np.linalg.norm(Q - P, axis=1); N1, N2, S_ = (A[k][::4, :3].astype("f4") / 127 for k in ("aN", "aM", "aO")); E = yeux.astype("f4"); O_ = E.mean(0); M, E0 = M - O_, E - O_; e2 = (E0 ** 2).sum(1); K = 24; choix = np.zeros((len(P), K), np.int32); bon = np.zeros((len(P), K), bool); lu = np.flatnonzero(passages)
+    Une arête cachée par un mur, ou posée dans le même plan que lui, ferait un trait fin en travers ; et juste à côté du bord, c'est bien sa face que l'œil voit : le sol d'une terrasse qui dépasse d'un doigt de son mur n'a pas de bord. Plus de la moitié s'en va. passages : les yeux près d'un changement de morceau ; là, les deux morceaux doivent choisir les mêmes traits.
+    suite, I (aretes, clarte.webp) : la lumière lue tout le long du trait ; il se coupe là où elle change : une ombre au milieu d'un long mur n'assombrit pas tout son bord"""
+    P, Q = A["position"][::4].astype("f4"), A["aB"][::4].astype("f4"); M, long = (P + Q) / 2, np.linalg.norm(Q - P, axis=1); N1, N2, S_ = (A[k][::4, :3].astype("f4") / 127 for k in ("aN", "aM", "aO")); E = yeux.astype("f4"); O_ = E.mean(0); M, E0 = M - O_, E - O_; e2 = (E0 ** 2).sum(1); K = 24; seul = A["aM"][::4, 3] > 0; choix = np.zeros((len(P), K), np.int32); bon = np.zeros((len(P), K), bool); lu = np.flatnonzero(passages)
     def repartis(m, n):   # n yeux de cette liste, bien répartis le long de la route
         c = m.cumsum(1, dtype=np.int32); t = c[:, -1:]; return np.stack([(c > np.floor((j + .5) / n * t)).argmax(1) for j in range(n)], 1)
     for i in range(0, len(P), 6144):
-        q = slice(i, i + 6144); p = M[q]; d = np.sqrt(np.maximum((p ** 2).sum(1)[:, None] + e2 - 2 * p @ E0.T, 1e-3)); e = d * .035; u, v = (n[q] @ E0.T - (n[q] * p).sum(1)[:, None] for n in (N1, N2)); m = (((u > -e) & (v < e)) | ((u < e) & (v > -e))) & (d > bas) & (d < haut + long[q][:, None] / 2)
+        q = slice(i, i + 6144); p = M[q]; d = np.sqrt(np.maximum((p ** 2).sum(1)[:, None] + e2 - 2 * p @ E0.T, 1e-3)); e = d * .035; u, v = (n[q] @ E0.T - (n[q] * p).sum(1)[:, None] for n in (N1, N2)); m = (((u > -e) & (v < e)) | ((u < e) & (v > -e))) & (d > bas) & (d < haut + long[q][:, None] / 2) & (~seul[q][:, None] | (u > 0))
         r = np.where(m, 1 / d, 0); c = np.c_[np.argpartition(-r, 3, 1)[:, :4], repartis(m, 12), lu[repartis(m[:, lu], 8)] if len(lu) else repartis(m, 8)]; choix[q] = c; bon[q] = np.take_along_axis(m, c, 1)   # les quatre yeux les plus proches, douze répartis, huit au passage d'un morceau à l'autre
-    k = np.flatnonzero(bon.any(1)); n = np.clip(np.ceil(long[k] / .35), 4, 40).astype(int); J = np.repeat(k, n); deb = np.r_[0, np.cumsum(n)]; t = (np.arange(len(J)) - np.repeat(deb[:-1], n) + .5) / np.repeat(n, n); X = P[J] + (Q[J] - P[J]) * t[:, None].astype("f4"); T = un(Q - P)[J]; vu = np.zeros(len(J), bool); dehors, fond = (.03, .025) if haut < 300 else (.15, .12)
+    k = np.flatnonzero(bon.any(1)); n = np.clip(np.ceil(long[k] / .35), 4, 40).astype(int); J = np.repeat(k, n); deb = np.r_[0, np.cumsum(n)]; t = (np.arange(len(J)) - np.repeat(deb[:-1], n) + .5) / np.repeat(n, n); X = P[J] + (Q[J] - P[J]) * t[:, None].astype("f4"); T = un(Q - P)[J]; vu = np.zeros(len(J), bool); colle = np.zeros((len(J), 3)); dehors, fond, dedans, marge = (.03, .025, .008, .006) if haut < 300 else (.15, .12, .04, .12)
     for c in range(K):
-        w = np.flatnonzero(~vu & bon[J, c]); oeil = E[choix[J[w], c]]; D = X[w] - oeil; r = np.linalg.norm(D, axis=1); s = np.cross(D, T[w]); s /= np.maximum(np.linalg.norm(s, axis=1, keepdims=True), 1e-6); s *= np.where((s * S_[J[w]]).sum(1) < 0, -1, 1)[:, None]; D = X[w] + s * dehors - oeil; l = np.linalg.norm(D, axis=1); D /= l[:, None]
-        vu[w] = scene.S.run(np.ascontiguousarray(oeil, "f4"), np.ascontiguousarray(D, "f4"), query="DISTANCE") > l + fond
-    bout = np.zeros(len(J), bool); bout[deb[:-1]] = True; avant = np.r_[False, vu[:-1]] & ~bout; apres = np.r_[vu[1:], False] & ~np.r_[bout[1:], True]; vu |= avant & apres; avant = np.r_[False, vu[:-1]] & ~bout; apres = np.r_[vu[1:], False] & ~np.r_[bout[1:], True]   # un seul point caché entre deux points vus : du bruit
-    a, b = np.flatnonzero(vu & ~avant), np.flatnonzero(vu & ~apres); i = J[a]; pas = 1 / np.repeat(n, n); ta, tb = t[a] - pas[a] / 2, t[b] + pas[b] / 2; ta[ta < 1e-6], tb[tb > 1 - 1e-6] = 0, 1; W = np.stack([ta, ta, tb, tb], 1).reshape(-1, 1); I = (i[:, None] * 4 + np.arange(4)).ravel(); R = {q: A[q][I] for q in A}; Pa, Pb = A["position"][I], A["aB"][I]; ta, tb = np.repeat(ta, 4)[:, None], np.repeat(tb, 4)[:, None]; R["position"], R["aB"] = Pa + (Pb - Pa) * ta, Pa + (Pb - Pa) * tb
-    for q in ("aC", "aD"): c = A[q].reshape(-1, 4, A[q].shape[1])[i].astype("f4"); c = np.repeat(c[:, :1, :3], 4, 1), np.repeat(c[:, 2:3, :3], 4, 1); R[q] = R[q].copy(); R[q][:, :3] = np.clip(np.round((c[0] + (c[1] - c[0]) * W.reshape(-1, 4, 1)).reshape(-1, 3)), 0, 255)
+        w = np.flatnonzero((~vu | seul[J]) & bon[J, c]); oeil = E[choix[J[w], c]]; D = X[w] - oeil; r = np.linalg.norm(D, axis=1); s = np.cross(D, T[w]); s /= np.maximum(np.linalg.norm(s, axis=1, keepdims=True), 1e-6); s *= np.where((s * S_[J[w]]).sum(1) < 0, -1, 1)[:, None]; D = X[w] + s * dehors - oeil; l = np.linalg.norm(D, axis=1); D /= l[:, None]
+        q = scene.S.run(np.ascontiguousarray(oeil, "f4"), np.ascontiguousarray(D, "f4"), query="INTERSECT", output=True); G = un(q["Ng"].astype(float)); q = np.where(q["primID"] >= 0, q["tfar"], 1e9); H = D * np.minimum(q, 1e5)[:, None] + oeil - X[w]; pose = (q < l + 8) & (np.abs((H * G).sum(1)) < .018); v = (q > l + fond) & ~pose
+        k = np.flatnonzero(pose & seul[J[w]] & (np.abs((G * N1[J[w]]).sum(1)) < .99) & ~colle[w].any(1)); colle[w[k]] = G[k] * np.where((G[k] * D[k]).sum(1) > 0, -1, 1)[:, None]   # posé sur ce qui est derrière : le coin de deux murs, pas un bord ; le jeu ne le dessine que d'où l'on ne voit pas l'autre mur
+        for N_ in (N1[J[w]], N2[J[w]]): v &= (((oeil - X[w]) * N_).sum(1) <= 0) | (np.abs((H * N_).sum(1)) > fond)   # le même mur qui continue, vu en biais : pas un bord
+        k = np.flatnonzero(v & ~vu[w]); v &= vu[w]; x, o = X[w[k]], oeil[k]; a, b = N1[J[w[k]]], N2[J[w[k]]]; F = np.where((((o - x) * a).sum(1) >= ((o - x) * b).sum(1))[:, None], a, b); D = x - s[k] * np.maximum(dedans, .0004 * l[k])[:, None] - o; D /= np.linalg.norm(D, axis=1, keepdims=True); c_ = (D * F).sum(1); plan = ((x - o) * F).sum(1) / np.minimum(c_, -1e-6)
+        q = scene.S.run(np.ascontiguousarray(o, "f4"), np.ascontiguousarray(D, "f4"), query="INTERSECT", output=True); e = np.where(q["primID"] >= 0, plan - q["tfar"], -1.); m = np.where(np.abs((un(q["Ng"].astype(float)) * F).sum(1)) > .9995, .006, marge)
+        v[k] = (c_ < -1e-4) & (e * -c_ < m) & (e < 20 * m); vu[w] |= v   # e : de combien autre chose passe devant cette face
+    bout = np.zeros(len(J), bool); bout[deb[:-1]] = True; a = np.roll(colle, 1, 0); b = np.roll(colle, -1, 0); m = ~bout & ~np.r_[bout[1:], True] & ((a * b).sum(1) > .99); colle[m] = a[m]; coupe = bout | (np.linalg.norm(colle - np.roll(colle, 1, 0), axis=1) > .1); avant = np.r_[False, vu[:-1]] & ~bout; apres = np.r_[vu[1:], False] & ~np.r_[bout[1:], True]; vu |= avant & apres; avant = np.r_[False, vu[:-1]] & ~coupe; apres = np.r_[vu[1:], False] & ~np.r_[coupe[1:], True]   # un seul point caché entre deux points vus : du bruit
+    a, b = np.flatnonzero(vu & ~avant), np.flatnonzero(vu & ~apres); i = J[a]; pas = 1 / np.repeat(n, n); ta, tb = t[a] - pas[a] / 2, t[b] + pas[b] / 2; ta[ta < 1e-6], tb[tb > 1 - 1e-6] = 0, 1
+    B = np.stack([A[q].reshape(-1, 4, A[q].shape[1])[:, [0, 2], :3] for q in ("aC", "aD")], 1).astype("f4")   # les deux faces, à chaque bout
+    def couleur(e, t):
+        c = B[e, :, 0] + (B[e, :, 1] - B[e, :, 0]) * t[:, None, None]
+        for q, (ua, ub, ton) in enumerate(suite or ()): k = np.flatnonzero(np.isfinite(ua[e, 0])); c[k, q] = np.clip(lire(I, ua[e[k]] + (ub[e[k]] - ua[e[k]]) * t[k, None]) * ton[e[k]] * 255, 0, 255)
+        return c.reshape(-1, 6)
+    m = b - a + 1; deb = np.r_[0, np.cumsum(m + 1)]; rang = np.repeat(np.arange(len(a)), m + 1); j = np.arange(len(rang)) - deb[rang]; f = j / m[rang]; ici = ta[rang] + (tb - ta)[rang] * f; C = couleur(i[rang], ici); debut, fin = C[deb[:-1]], C[deb[1:] - 1]; ecart = np.abs(C - debut[rang] - (fin - debut)[rang] * f[:, None]).max(1); seuil = 16 if haut < 300 else 32; coupes = []
+    pire = np.maximum.reduceat(ecart, deb[:-1]) if len(a) else np.zeros(0)
+    for r_ in range(len(a)):
+        pile = [(deb[r_], deb[r_] + m[r_])]
+        while pile:
+            x, y = pile.pop()
+            if pire[r_] > seuil and y - x > 1: e = np.abs(C[x:y + 1] - C[x] - (C[y] - C[x]) * (np.arange(y - x + 1) / (y - x))[:, None]).max(1); k = int(e.argmax())
+            else: e = None
+            if e is not None and e[k] > seuil: pile += [(x, x + k), (x + k, y)]
+            else: coupes.append((x, y))
+    x, y = np.array(coupes, int).reshape(-1, 2).T; M = np.repeat(colle[a[rang[x]]], 4, 0); i = i[rang[x]]; I_ = (i[:, None] * 4 + np.arange(4)).ravel(); R = {q: A[q][I_] for q in A}; Pa, Pb = A["position"][I_], A["aB"][I_]; ta, tb = np.repeat(ici[x], 4)[:, None], np.repeat(ici[y], 4)[:, None]; R["position"], R["aB"] = Pa + (Pb - Pa) * ta, Pa + (Pb - Pa) * tb
+    R["aM"] = np.where((M != 0).any(1)[:, None], np.c_[np.round(M * 127), np.ones(len(M))], R["aM"]).astype("i1")
+    for q, k in (("aC", 0), ("aD", 3)): R[q] = R[q].copy(); R[q][:, :3] = np.clip(np.round(np.stack([C[x, k:k + 3], C[x, k:k + 3], C[y, k:k + 3], C[y, k:k + 3]], 1).reshape(-1, 3)), 0, 255)
     return R
 
 
@@ -318,11 +399,22 @@ def tourniquet(paquet, b):
     k = (F[:, 0, 3] == 0) | (F[:, 0, 3] > .04); A, J, long = aretes(P[k], np.broadcast_to(C[k], P[k].shape)); paquet.maille("lisseRoue", 21, {**A, **fixe(len(A["position"]))}, J, 85., case=ici(np.size(J) // 3))
 
 
+def ton_du_bord(U, tons):
+    """la couleur du tour d'un dessin (n, 3, 2 ; n, 3, 3 tons, 3) : le bois d'une porte, le fond blanc d'une enseigne ; l'arête la prend"""
+    if not hasattr(ton_du_bord, "image"):
+        P = grece_motifs.planche()[..., 0]; I = np.full(P.shape, .5)
+        for x, y, l, h, *_ in grece_motifs.MOTIFS.values(): q = P[y:y + h, x:x + l]; I[y:y + h, x:x + l] = np.round(2 * np.median(np.concatenate([q[0], q[-1], q[:, 0], q[:, -1]]))) / 2
+        ton_du_bord.image = I
+    I = ton_du_bord.image; c = U.mean(1) * [I.shape[1], I.shape[0]]; k = np.round(2 * I[np.clip(c[:, 1].astype(int), 0, I.shape[0] - 1), np.clip(c[:, 0].astype(int), 0, I.shape[1] - 1)]).astype(int); return tons[np.arange(len(k)), :, k]
+
+
 def emballer(paquet, L, I):
     """les maisons L dans le paquet, éclairées par l'image I ; seulement ce qui se voit de ce morceau"""
-    o = emballage.octets; G, Ar = {}, {"pres": ([], []), "loin": ([], [])}; q16 = lambda U: np.round(U * 65535).astype("u2"); morceau = paquet.k
+    o = emballage.octets; G, Ar = {}, {"pres": ([], [], [], []), "loin": ([], [], [], [])}; q16 = lambda U: np.round(U * 65535).astype("u2"); morceau = paquet.k
     def ajouter(nom, lot, A, lieu): G.setdefault((nom, lot), []).append((A, lieu))
-    def arete(lot, P, C): Ar[lot][0].append(P); Ar[lot][1].append(np.clip(C, 0, 1))
+    def arete(lot, P, C, U=None, ton=1., N=None):
+        if N is not None: e = ((np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]) * N[:, 0]).sum(1) < 0)[:, None, None]; P, C = np.where(e, P[:, ::-1], P), np.where(e, C[:, ::-1], C)
+        [L_.append(q) for L_, q in zip(Ar[lot], (P, np.clip(C, 0, 1), np.full((len(P), 3, 2), np.nan) if U is None else U, np.broadcast_to(ton, (len(P), 3))))]
     flots, bords, eau = [], ([], []), []   # les barques ; leurs arêtes ; ce que l'eau reflète
     def refleter(P, C, flot=(0, 0, 99)): eau.append((P * [1, -1, 1], np.clip(C, 0, 1), np.tile(np.array(flot, "f4"), (len(P), 3, 1))))
     for b in L:
@@ -342,18 +434,18 @@ def emballer(paquet, L, I):
         if bouge(b): continue
         for c in b.cartes:
             if not c.vus[morceau]: continue
-            ton_ = np.asarray(c.ton); P, q = c.coins(); U = uv(c, q); ajouter("blanc", "fin" if c.fin else "pres", (P, q16(U), np.broadcast_to(o(ton_ * 255), (len(P), 3)), c.T), c.lieu); arete("pres", P[c.T], lire(I, U[c.T]) * ton_); s = alleger(c, paquet.scene.socle)
-            if s is not None: P, q, T = s; U = uv(c, q); ajouter("blanc", "loin", (P, q16(U), np.broadcast_to(o(ton_ * 255), (len(P), 3)), T), c.lieu); arete("loin", P[T], lire(I, U[T]) * ton_)
+            ton_ = np.asarray(c.ton); P, q = c.coins(); U = uv(c, q); ajouter("blanc", "fin" if c.fin else "pres", (P, q16(U), np.broadcast_to(o(ton_ * 255), (len(P), 3)), c.T), c.lieu); arete("pres", P[c.T], lire(I, U[c.T]) * ton_, U[c.T], ton_); s = alleger(c, paquet.scene.socle)
+            if s is not None: P, q, T = s; U = uv(c, q); ajouter("blanc", "loin", (P, q16(U), np.broadcast_to(o(ton_ * 255), (len(P), 3)), T), c.lieu); arete("loin", P[T], lire(I, U[T]) * ton_, U[T], ton_)
         for q in ("pleins", "dessins", "grilles", "loins"):
             if not getattr(b, q): continue
-            P, _, X, F = b.tri(q); E = b.lum[q]
+            P, N, X, F = b.tri(q); E = b.lum[q]
             for f in (0, 1, 2):
                 k = F == f
                 if not k.any(): continue
                 lot = "loin" if q == "loins" else ("toujours", "fin", "pres")[f]
-                if q == "pleins": C = np.clip(X[0][k] * E[k], 0, 1); ajouter("troncs", lot, {"position": P[k], "pigment": np.concatenate([o(C * 255), np.full((*C.shape[:2], 1), 255, "u1")], 2)}, b.lieu); arete("pres", P[k], C)
+                if q == "pleins": C = np.clip(X[0][k] * E[k], 0, 1); ajouter("troncs", lot, {"position": P[k], "pigment": np.concatenate([o(C * 255), np.full((*C.shape[:2], 1), 255, "u1")], 2)}, b.lieu); arete("pres", P[k], C, N=N[k])
                 else: C = np.clip(X[1][k] * E[k][:, :, None], 0, 1); C[:, :, 0] = np.where((np.abs(X[1][k][:, :, 0] - LAMPE) < 1e-6).all(2, keepdims=True), LAMPE, C[:, :, 0]) if SOIR else C[:, :, 0]; ajouter("dessins" if q == "loins" else q, lot, {"position": P[k], "uv": X[0][k], "tonA": o(C[:, :, 0] * 255), "tonB": o(C[:, :, 1] * 255), "tonC": o(C[:, :, 2] * 255)}, b.lieu)
-                if q == "dessins" and f != 1 and not getattr(b, "sobre", False): arete("pres", P[k], C[:, :, 1])
+                if q == "dessins" and f != 1 and not getattr(b, "sobre", False): arete("pres", P[k], ton_du_bord(X[0][k], C), N=N[k])
     for (nom, lot), M in sorted(G.items()):
         portee = PORTEE["grilles"] if nom == "grilles" else PRES if lot == "pres" else LOIN(0 if nom == "blanc" else 760) if lot == "loin" else PORTEE[lot]; plus = dict(lod=lot in ("pres", "loin"))
         if nom == "blanc":
@@ -363,10 +455,10 @@ def emballer(paquet, L, I):
     if eau: P, C, f = (np.concatenate(q) for q in zip(*eau)); A, J = souder({"position": P.astype("f4"), "pigment": np.concatenate([o(C * 255), np.full((*C.shape[:2], 1), 255, "u1")], 2), "aFlot": f}); paquet.maille("reflet", 11, A, J, 260.)
     if flots:
         A, J, long = aretes(np.concatenate(bords[0]), np.concatenate(bords[1])); m = (A["position"] + A["aB"]) / 2; F = np.array(flots, "f4"); A["aFlot"] = F[np.linalg.norm(m[:, None, [0, 2]] - F[None, :, :2], axis=2).argmin(1)]; k = np.flatnonzero(long > .12); B = {n: v.reshape(len(long), 4, -1)[k].reshape(-1, *v.shape[1:]) for n, v in A.items()}; z = np.arange(len(k))[:, None] * 4; paquet.maille("lisseBarque", 21, B, np.concatenate([z + [0, 1, 2], z + [2, 1, 3]]), 120.)
-    for lot, (T, C) in Ar.items():
+    for lot, (T, C, U, tons) in Ar.items():
         if not T: continue
-        A, J, long = aretes(np.concatenate(T), np.concatenate(C)); m = (A["position"][::4] + A["aB"][::4]) / 2; pres = paquet.R.arbre.query(m[:, [0, 2]])[0]
+        A, J, long, suite = aretes(np.concatenate(T), np.concatenate(C), U=np.concatenate(U), ton=np.concatenate(tons), devant=True); m = (A["position"][::4] + A["aB"][::4]) / 2; pres = paquet.R.arbre.query(m[:, [0, 2]])[0]
         for k, d, l in ((long > .9, PRES, True), ((long <= .9) & (long > .2) & (pres < 50), PORTEE["aretine"], False)) if lot == "pres" else ((long > 1.2, LOIN(430), True),):
             if not k.any(): continue
-            B = contours({n: v.reshape(len(k), 4, -1)[k].reshape(-1, *v.shape[1:]) for n, v in A.items()}, paquet.yeux, paquet.passages, *((LOD - 40, 480) if lot == "loin" else (0, LOD + 40) if l else (0, PORTEE["aretine"] + 30)), paquet.scene); z = np.arange(len(B["position"]) // 4)[:, None] * 4
+            B = contours({n: v.reshape(len(k), 4, -1)[k].reshape(-1, *v.shape[1:]) for n, v in A.items()}, paquet.yeux, paquet.passages, *((LOD - 40, 480) if lot == "loin" else (0, LOD + 40) if l else (0, PORTEE["aretine"] + 30)), paquet.scene, [[q[k] for q in s] for s in suite], I); z = np.arange(len(B["position"]) // 4)[:, None] * 4
             if len(z): paquet.maille("lisseBlanc", 21, B, np.concatenate([z + [0, 1, 2], z + [2, 1, 3]]), d, lod=l)

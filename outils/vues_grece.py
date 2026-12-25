@@ -50,7 +50,7 @@ def main():
     h = next((x[4:] for x in sys.argv if x.startswith("--h=")), "726"); S = Path(a[0]); S.mkdir(parents=True, exist_ok=True); C = json.loads((ICI / "circuit.json").read_text(encoding="utf-8")); X = np.frombuffer((ICI / "route.bin").read_bytes(), "<f4").reshape(10, -1); P = {}
     for i, nom in enumerate(a[1:]): v, n = lire(nom, C, X); P.setdefault([k for m, k in C["morceaux"]["suite"] if m <= v[0]][-1], []).append((v, n if ":" not in n else f"oeil{i}"))
     def voir(k):
-        with ouvrir(f"leger={int('--leger' in sys.argv)}&diag=1&s=30&vent=0&cable=0&morceaux={k}", dossier=str(PAGE), taille=(int(int(h) * 16 / 9), int(h))) as (p, _):
+        with ouvrir(f"leger={int('--leger' in sys.argv)}&diag=1&s={P[k][0][0][0]}&vent=0&cable=0&morceaux={k}", dossier=str(PAGE), taille=(int(int(h) * 16 / 9), int(h))) as (p, _):
             p.evaluate("MORCEAU.suivant"); pas_a_pas(p); L = []
             for v, nom in P[k]: b, W, H, t, d, q = p.evaluate(VOIR, list(v)); Image.fromarray(np.frombuffer(zlib.decompress(base64.b64decode(b)), np.uint8).reshape(H, W, 4)[::-1, :, :3].copy()).save(S / f"{nom}.png"); L.append(f"{nom} : {t} triangles, {d} dessins" + ("  " + " ".join(f"{a}:{n}" for a, n in sorted(q.items(), key=lambda e: -e[1]) if n) if "--detail" in sys.argv else ""))
             return L + [f"morceau {k}, erreurs : " + str(p.evaluate("[...__erreurs, ...renderer.info.programs.filter(q => q.diagnostics && !q.diagnostics.runnable).map(q => q.name + ' ' + q.diagnostics.programLog + q.diagnostics.vertexShader.log + q.diagnostics.fragmentShader.log)]"))]

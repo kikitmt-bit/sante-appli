@@ -13,7 +13,7 @@ peinture = lambda g: tirage(g, (BLEU, 50), (TURQ, 14), (VERT, 10), (BRUN, 9), (G
 
 class Rue:
     """de quoi poser une maison au bord de la route"""
-    def __init__(s, R): s.R, s.L, s.plantes, s.n = R, [], [], droite(R.axe); s.pris = []; s.bords = []
+    def __init__(s, R): s.R, s.L, s.plantes, s.n = R, [], [], droite(R.axe); s.pris = []; s.bords = []; s.lots = []
     def axe(s, u): i = np.clip(np.floor(u).astype(int), 0, s.R.n - 2); f = np.asarray(u - i)[..., None]; return s.R.axe[i] * (1 - f) + s.R.axe[i + 1] * f, un(s.n[i] * (1 - f) + s.n[i + 1] * f)
     def point(s, u, d): p, n = s.axe(np.asarray(u, float)); return p + n * np.asarray(d)[..., None]
     def y(s, u): return np.interp(u, np.arange(s.R.n), s.R.y)
@@ -24,7 +24,12 @@ class Rue:
         """une parcelle au bord de la route, sa façade vers elle : s va de 0 à b.w ; b.rue_y(s) : la hauteur de la route en face"""
         a, c = (u0, u1) if cote < 0 else (u1, u0); d = lambda u: cote * (demi(u) + recul); A, B = s.point(a, d(a)), s.point(c, d(c)); b = s.poser(A, B - A, (A + B) / 2); u = np.arange(u0 - 2, u1 + 2.5); q = s.axe(u)[0] - A; o = q @ s.O(b); k = (demi(u) + .12 - o).max()
         if k > 0: b.o = b.o - s.O(b) * k
-        b.w = float(np.hypot(*(B - A))); b.u0, b.u1, b.cote = u0, u1, cote; b.rue_y = lambda t: s.y(np.interp(t, [0, b.w], [a, c])); b.bas = s.dessous(b, 0, b.w, 0, -prof)[0] - .6; b.y0 = float(b.rue_y(b.w / 2)); return b
+        larg = float(np.hypot(*(B - A)))
+        for a_ in s.lots:   # mur contre mur : une marche de deux ou trois centimètres entre deux façades ne fait qu'une ligne en pointillés ; elles s'alignent
+            if a_.cote * cote > 0 and (abs(a_.u1 - u0) < .02 or abs(a_.u0 - u1) < .02):
+                apres = abs(a_.u1 - u0) < .02; p, q = (z.o + z.e * l * oui for z, l, oui in ((a_, a_.w, apres == (cote < 0)), (b, larg, apres != (cote < 0)))); m = float((q - p) @ s.O(b))
+                if abs(m) < .07: b.o = b.o - s.O(b) * m; break
+        b.w = float(np.hypot(*(B - A))); b.u0, b.u1, b.cote = u0, u1, cote; b.rue_y = lambda t: s.y(np.interp(t, [0, b.w], [a, c])); b.bas = s.dessous(b, 0, b.w, 0, -prof)[0] - .6; b.y0 = float(b.rue_y(b.w / 2)); s.lots.append(b); return b
     def O(s, b): return np.array([-b.e[1], b.e[0]])
     def autre(s, b, s0, o, tour=0.):
         """un deuxième corps, posé en (s0, o) dans le repère du premier"""
@@ -114,7 +119,7 @@ def g_passage(v, b, g):
 def g_cafe(v, b, g):
     """un café : la grande vitrine, le store, trois tables bleues ; il lui faut 2,6 m devant"""
     w = b.w; y = b.y0 + .1; t = tirage(g, (BLEU, 3), (TURQ, 2)); b.ton = BLANC; d = v.dessous(b, 0, w, 0, 2.75, 9)[1] + .06; T = [porte(b, .7, d + .04, verre(t), 1.2, 2.25, sorte="vitree"), fenetre(b, 2.5, y + .75, t, 1.5, 1.5), fenetre(b, 4.5, y + .75, t, 1.5, 1.5)]; cube(b, w, 7, y, b.bas, y + 3.7, BLANC, T); b.dessin((w / 2 - .9, y + 2.72, .05), S, Y, (1.8, .55), "cafe", [t[1], t[1], BLANC])
-    b.bloc((0, b.bas, 2.75), (w, d, 0), PERLE, "bd"); z = y + 2.62; b.carreler((.3, z - .55, 1.9), S, un(np.array([0, .55, -1.9])), (w - .6, np.hypot(.55, 1.9)), "rayures", np.array([t[1], t[1], BLANC])); b.fin = 1
+    b.bloc((0, b.bas, 2.75), (w, d, 0), PERLE, "bd"); z = y + 2.62; b.carreler((.3, z - .55, 1.9), S, un(np.array([0, .55, -1.9])), (w - .6, np.hypot(.55, 1.9)), "rayures", np.array([t[1], t[1], BLANC])); ourlet(b, [(.3, z, 0), (.3, z - .55, 1.9), (w - .3, z - .55, 1.9), (w - .3, z, 0)], t[1]); b.fin = 1
     for x in (1.2, 3.4, 5.6):
         if x < w - .7: q = d + .01; table(b, x, 1.25, q, t[1]); chaise(b, x - .72, 1.25, q, -np.pi / 2, t[1]); chaise(b, x + .72, 1.25, q, np.pi / 2, t[1])
     b.fin = 0
@@ -228,7 +233,7 @@ def ruelle(v, ligne, u0, u1, demi_, graine, cotes=(-1, 1)):
     P = ligne.P; n = droite(P[:, :2]); g = np.random.default_rng(graine)
     for c in cotes:
         u = u0
-        while u < u1: l = g.uniform(5.5, 8); a, b = (u, u + l) if c < 0 else (u + l, u); q = [P[int(min(k, len(P) - 1)), :2] + n[int(min(k, len(P) - 1))] * c * (demi_ + .35) for k in (a, b)]; f = tirage(g, (g_cube, 4), (g_voute, 2), (g_etage, 2)); f(v, parcelle(v, *q), g); u += l + .02
+        while u < u1: l = g.uniform(5.5, 8); a, b = (u, u + l) if c < 0 else (u + l, u); q = [P[int(min(k, len(P) - 1)), :2] + n[int(min(k, len(P) - 1))] * c * (demi_ + .35) for k in (a, b)]; f = tirage(g, (g_cube, 4), (g_voute, 2), (g_etage, 2)); f(v, parcelle(v, *q), g); u += l
 
 
 ESCALIERS = (1514, 1655, 1722, 1872, 1930, 1996, 2046, 2118, 2184, 2262, 2316, 2408, 2446, 2540, 2606)   # les petits escaliers qui descendent entre les maisons
@@ -331,6 +336,7 @@ def planter(v):
             k = {"bougainvillier": h.uniform(1.6, 2.4), "agave": h.uniform(.65, 1.05), "barbarie": h.uniform(.7, 1.1), "cypres": h.uniform(.55, 1.), "olivier": h.uniform(.7, 1.05), "figuier": h.uniform(.7, 1.), "tamaris": h.uniform(.6, .9)}.get(f, h.uniform(.8, 1.25)); J.planter(f, x, float(v.sol([x, z])[0]), z, k, roses(h) if f[0] == "b" and f[1] == "o" else None)
     for q in v.plantes: J.grimper(*q[1:]) if q[0] == "grimper" else J.planter(*q[:4], q[4] if q[4] is not None else 1., q[5])
     for i, q in enumerate(SEMIS): talus(*q, 200 + i)
+    J.ecartees = J.degager()
     u, c = (np.concatenate(q) for q in zip(*((np.arange(a, b, p), np.full(len(np.arange(a, b, p)), s)) for a, b, s, p in ((1322, 2668, 1, .22), (1322, 2668, -1, .5), (190, 1322, 1, .20), (190, 1322, -1, .20), (2664, 4112, 1, .21), (2664, 4112, -1, .21))))); n = len(u); d = demi(u) + .95 + 17 * g.random(n) ** 1.7; P = v.point(u + g.random(n), d * c); y = v.sol(P); l = g.uniform(.35, .85, n)   # les petites touffes, au pied de tout ça
     k = (bati(*P.T) > .35) & (v.R.roule(*P.T) > .85) & (v.R.eau(*P.T) > 1.5); s = g.choice(8, n, p=(.22, .10, .17, .16, .12, .11, .05, .07)); J.touffe += [(x, h - .03, z, a, a * .63, q) for (x, z), h, a, q in zip(P[k], y[k], l[k], s[k])]
     # les fleurs des champs, au printemps : réunies en plages, une couleur par plage ; ni au port, ni sur la falaise rouge
