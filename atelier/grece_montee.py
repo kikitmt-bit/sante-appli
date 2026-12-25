@@ -4,7 +4,7 @@ import numpy as np
 from grece_formes import Bati, O, S, Y, un
 from grece_lieux import petite_chapelle, place_ronde
 from grece_maisons import *
-from grece_route import le_long, muret, parapet
+from grece_route import le_long, muret, parapet, pilier
 from grece_trace import demi, droite, tirer
 from grece_village import g_cafe, g_cour, g_cube, g_etage, g_voute, gauche, murs, peinture, percer, roses, ruelle, tirage
 
@@ -32,7 +32,7 @@ def longe(v, u0, u1, d, pas=2.):
 
 def sanctuaire(v, x, z, vers):
     """une petite chapelle de bord de route, haute comme une boîte aux lettres : un pilier blanc, une maisonnette et son dôme bleu"""
-    e = un(np.array(vers, float)); b = v.poser((x, z), (e[1], -e[0])); b.rue_y = None; b.ton = BLANC; y = float(v.sol([x, z])[0]); b.bloc((-.34, y - .4, -.26), (.34, y + 1.0, .26), BLANC, "b"); b.bloc((-.44, y + 1.0, -.34), (.44, y + 1.10, .34), BLANC); b.bloc((-.36, y + 1.10, -.28), (.36, y + 1.70, .28), BLANC, "b"); b.dessin((0, 0, .30), S, Y, forme(-.17, y + 1.18, .34, .44, .17), "vitree", verre(BLEU)); b.fin = 1; coupole(b, (0, y + 1.68, 0), .27, COUPOLE, 10, 4); croix(b, (0, y + 1.93, 0), .26, e=.035); b.fin = 0
+    e = un(np.array(vers, float)); b = v.poser((x, z), (e[1], -e[0])); b.rue_y = None; b.nu = True; b.ton = BLANC; y = float(v.sol([x, z])[0]); b.bloc((-.34, y - .4, -.26), (.34, y + 1.0, .26), BLANC, "b"); b.bloc((-.44, y + 1.0, -.34), (.44, y + 1.10, .34), BLANC); b.bloc((-.36, y + 1.10, -.28), (.36, y + 1.70, .28), BLANC, "b"); b.dessin((0, 0, .30), S, Y, forme(-.17, y + 1.18, .34, .44, .17), "vitree", verre(BLEU)); b.fin = 1; coupole(b, (0, y + 1.68, 0), .27, COUPOLE, 10, 4); croix(b, (0, y + 1.93, 0), .26, e=.035); b.fin = 0
 
 
 def aire(v, x, z, r=6.2):
@@ -65,6 +65,7 @@ def ferme(v, x, z, vers, g, w=8.2, cour=True):
 
 
 def batir(v):
+    from grece_haltes import fontaine
     g = np.random.default_rng(29); R = v.R; lot = lambda a, b, r=1.5, c=1: v.lot(a, b, c, r, 5.4)
     # la route de la falaise : la mer à gauche, derrière un muret blanc ; à droite, des maisons creusées dans la roche rouge
     le_long(v, 236, 638, -1, haut=.60, large=.40)
@@ -82,7 +83,7 @@ def batir(v):
     parapet(v, 934, 1112, -1, haut=.60, large=.40, pierre=True); aire(v, -371., -182.); pigeonnier(v, -352., -214., (.1, 1.)); ferme(v, -318., -232., (.35, 1.), g, 7.4)
     for d, a, b in ((-13., 950, 1050), (-26., 960, 1040), (11., 944, 1030), (22., 940, 1090), (34., 960, 1110)): mur_sec(v, longe(v, a, b, d))
     # le troisième lacet, et l'arrivée au village
-    le_long(v, 1112, 1172, -1, haut=.60, large=.40); [v.plantes.append(("cypres", *(lambda p: (p[0], float(v.sol(p)[0]), p[1]))(v.point(u, -d)), k, None)) for u, d, k in ((1118, 6.4, 1.), (1130, 6.8, 1.2), (1142, 6.4, .9), (1154, 6.9, 1.1))]; plots(v, 1150, 1296, 1); sanctuaire(v, *v.point(1176., -4.6), v.axe(1176.)[1])
+    trou = fontaine(v, -259.3, -258.6, (-.48, .88), g); parapet(v, 1112, 1172, -1, [tuple(trou)], haut=.60, large=.40); [pilier(v, u, -1, .80) for u in (trou[0] - .1, trou[1] + .1)]; [v.plantes.append(("cypres", *(lambda p: (p[0], float(v.sol(p)[0]), p[1]))(v.point(u, -d)), k, None)) for u, d, k in ((1116, 6.4, 1.), (1144, 6.6, .9), (1155, 6.9, 1.1))]; plots(v, 1150, 1296, 1); sanctuaire(v, *v.point(1176., -4.6), v.axe(1176.)[1])
     gauche(v, 1200, 1272, 61, [(1216, 7.4, .5, g_etage), (1238, 9., .12, g_cour)], .22); suite = R.branches["suite"]; ruelle(v, suite, 30, 170, 4.4, 62)
     return None
 

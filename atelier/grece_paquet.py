@@ -90,12 +90,12 @@ def sol(R, paquet, scene, P, h, T, x0, z0):
     vus = np.unique(T[roche]); L = np.ones((len(P), 3)); L[vus] = grece_lumiere.ton(scene.clarte(S[vus] + N[vus] * .35, N[vus], 40, 6)[0]); aR = octets(np.c_[np.clip(L / 1.3, 0, 1), r] * 255)
     port = c[:, 0] + .35 * np.clip(c[:, 1], -400, 400) < -262; q = R.couche(P[:, 0], P[:, 1], h); import grece_ciel as G
     gx, gz = grece_peinture.raideur(R, *c.T, 3.); n = len(P); quatre = [np.c_[(P[:, 0] + s * P[:, 1]) / 256, np.where(b, G.PART + .004 + (1 - G.PART - .008) * np.clip(q / G.HAUT_P, 0, 1), (G.PART - .004) * np.clip(q / G.HAUT_C, 0, 1) + .001)] for s in (1, -1) for b in (False, True)]; S2, C2, R2 = np.tile(S, (4, 1)), np.concatenate(quatre), np.tile(aR, (4, 1)); T2 = T + n * (port + 2 * (gx * gz > 0))[:, None]   # chaque sommet quatre fois : dans la pile de la caldeira ou celle du port, et l'image qui suit la pente dans un sens ou dans l'autre
-    ton = lambda c, n: octets(np.c_[np.tile(c, (n, 1)), np.full(n, 1 / 3)] * 255); terre = ton(grece_peinture.SOL, 4 * n)
+    ton = lambda c, n, a=1 / 3: octets(np.c_[np.tile(c, (n, 1)), np.full(n, a)] * 255); terre = ton(grece_peinture.SOL, 4 * n, 1 / 6)   # un sixième : la terre et son dessin de brins et de cailloux ; un tiers : ce qui se roule, le grain du goudron
     _, car = np.unique(np.floor(c / 32).astype(int) @ [4096, 1], return_inverse=True); pente = raide[T].max(1) > .16; bosse = (np.bincount(car, pente) > 0)[car]
     for dedans, sol_, roche_, ordre in ((D, "sol", "roche", 1), (~D, "pays", "paysRoche", 3)):
         A = {"position": S, "aSoleil": terre[:n]} if dedans is D else {"position": S}; B = {"position": S2, "aRoche": R2, "aCouche": C2, **({"aSoleil": terre} if dedans is D else {})}; Q = sol_[0].upper() + sol_[1:]; M = roche_[0].upper() + roche_[1:]; k = dedans & ~roche & (~route if dedans is D else True)
         paquet.maille(sol_, ordre, A, T[k & bosse][:, ::-1], crete="crete" + Q); paquet.maille(sol_, ordre, A, T[k & ~bosse][:, ::-1]); paquet.maille(roche_, ordre, B, T2[dedans & roche][:, ::-1], crete="crete" + M)   # les crêtes comptent sur ce sens-là
-    for s, mat in ((grece_nappe.QUAI, "quai"), (grece_nappe.ROUTE, "sol"), (grece_nappe.RUELLE, "dalles"), (grece_nappe.TERRE, "sol")): paquet.maille(mat, 1, {"position": S, "aSoleil": ton(grece_peinture.ROULE[s], n)}, T[D & (K == s)][:, ::-1])
+    for s, mat in ((grece_nappe.QUAI, "quai"), (grece_nappe.ROUTE, "sol"), (grece_nappe.RUELLE, "dalles"), (grece_nappe.TERRE, "sol")): paquet.maille(mat, 1, {"position": S, "aSoleil": ton(grece_peinture.ROULE[s], n, 1 / 6 if s == grece_nappe.TERRE else 1 / 3)}, T[D & (K == s)][:, ::-1])
     I, J, U, Q = [], [], [], []   # le bord de ce qui se roule, lissé
     for s in range(1, 5):
         t = T[D & (K == s)]

@@ -30,7 +30,7 @@ def couper(P, y=0.):
 
 def rocher(v, x, z, r, ton, g, enfoui=.32, eau=False, fin=0):
     """un rocher de rayon r, couché, des facettes nettes, le pied dans le sol ; eau : coupé à la surface de la mer, mouillé en bas"""
-    S, F = BOULE; b = v.poser((x, z), (np.cos(a := g.uniform(0, 6.3)), np.sin(a))); b.rue_y = None; b.fin = fin; P = S.copy()
+    S, F = BOULE; b = v.poser((x, z), (np.cos(a := g.uniform(0, 6.3)), np.sin(a))); b.rue_y = None; b.nu = True; b.fin = fin; P = S.copy()
     for _ in range(7): d = un(g.normal(0, 1, 3) * [1, .7, 1]); h = g.uniform(.58, .84); k = P @ d; P -= np.maximum(k - h, 0)[:, None] * d   # des coups de ciseau
     P = P * r * np.array([g.uniform(.95, 1.35), g.uniform(.62, .92), g.uniform(.80, 1.1)]) * (1 + .05 * g.normal(0, 1, (len(P), 1))); sol = max(float(v.sol([(x + a_ * r * .75, z + c_ * r * .75) for a_, c_ in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]).min()), 0.); P[:, 1] += sol + r * (.62 - enfoui); C = ton * g.uniform(.90, 1.10); Q = b.poser(P); dehors = P[:, 1] > v.sol(Q[:, [0, 2]]) - .06
     for t in F:

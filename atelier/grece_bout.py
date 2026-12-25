@@ -106,7 +106,7 @@ def batir(v):
     for u, d, t in ((3186., -40., .2), (3232., -52., -.1)): c = v.point(u, d); n = v.axe(u)[1]; moulin(v, *c, un(n + [t, 0]), r=2.9, h=6.); v.pris.append((c, 9.))
     for u, d in ((2866., 19.), (3344., 17.)): c = v.point(u, d); n = v.axe(u)[1]; petite_chapelle(v, c - np.array([n[1], -n[0]]) * 2.1, (n[1], -n[0]), float(v.sol(c)[0]) + .4, 4.2, 5.6, 2.8)
     # les murets des vignes et des champs
-    for a, b, d in ((2676, 2722, -11.), (2676, 2722, -24.), (2764, 2984, -10.5), (2770, 2890, -22.), (2925, 2985, -23.), (2790, 2960, -46.), (3100, 3270, -11.), (3110, 3180, -24.), (3310, 3440, -12.), (3300, 3430, -26.), (3490, 3640, -13.), (3500, 3700, -28.), (3720, 3880, -12.), (3730, 3860, -27.), (3900, 4020, -14.)): mur_sec(v, longe(v, a, b, d))
+    for a, b, d in ((2676, 2722, -11.), (2676, 2722, -24.), (2764, 2984, -10.5), (2770, 2890, -22.), (2925, 2985, -23.), (2790, 2960, -46.), (3100, 3270, -11.), (3110, 3180, -24.), (3310, 3440, -12.), (3300, 3430, -26.), (3490, 3640, -13.), (3500, 3700, -28.), (3720, 3880, -12.), (3730, 3769.2, -27.), (3774.8, 3860, -27.), (3900, 4020, -14.)): mur_sec(v, longe(v, a, b, d))
     # la dernière montée : les plots, un muret, puis le blanc jusqu'en haut
     plots(v, 3096, 3424, 1); parapet(v, 3430, 3719, 1, haut=.58, large=.44, pierre=True); pilier(v, 3719, 1); le_long(v, 3719, 4113, 1, haut=.62, large=.40); sanctuaire(v, *v.point(3426., 4.4), -v.axe(3426.)[1]); sanctuaire(v, *v.point(3900., -4.8), v.axe(3900.)[1])
     for u in np.arange(3512, 3700, 9.5): c = v.point(float(u), -6.2 - .8 * np.sin(u)); v.plantes.append(("cypres", c[0], float(v.sol(c)[0]), c[1], .95 + .28 * np.sin(u * 1.7), None))
@@ -114,9 +114,10 @@ def batir(v):
     vignes(v, g); monastere(v, g)
 
 
+VIGNES = ((2668, 2722, 5.5, 34), (2768, 2822, 5., 44), (2846, 2886, 5., 40), (2916, 2966, 5., 44), (3104, 3170, 5., 30), (3306, 3436, 5., 34))   # de u0 à u1, à gauche de la route, de d0 à d1 mètres de l'axe
 def vignes(v, g):
     """les vignes de l'île : chaque pied tressé en corbeille, au ras du sol, en rangs"""
-    for u0, u1, d0, d1 in ((2668, 2722, 5.5, 34), (2768, 2822, 5., 44), (2846, 2886, 5., 40), (2916, 2966, 5., 44), (3104, 3170, 5., 30), (3306, 3436, 5., 34)):
+    for u0, u1, d0, d1 in VIGNES:
         for u in np.arange(u0, u1, 2.5):
             for d in np.arange(d0, d1, 2.7):
                 if g.random() < .06: continue

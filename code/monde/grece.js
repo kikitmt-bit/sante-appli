@@ -20,8 +20,7 @@ AMBIANCES.jour.glsl = `
   vec3 finiPoint(vec3 c, float d, float p) { return mix(c, AIR, voile(d)); }
   float phare(vec3 w) { return 0.; }
   vec3 perso(vec3 c, vec3 d, float z) { return c; }
-  const vec3 OMBRE_SOL = ${selon("vec3(.50, .56, .74)", "vec3(.60, .54, .70)")};   // une ombre sur le sol : bleutée, claire, le ciel et les murs l'éclairent
-  void teinterSol(vec3 s, float d, float herbe, inout vec3 clair, inout vec3 ombre, inout vec3 voil) { float b = voile(d); clair = s * 1.9921875 * (1. - b); ombre = clair * OMBRE_SOL; voil = AIR * b; }
+  void teinterSol(vec3 s, float d, float herbe, inout vec3 clair, inout vec3 ombre, inout vec3 voil) { float b = voile(d); clair = ombre = s * 1.9921875 * (1. - b); voil = AIR * b; }   // les ombres sont déjà dans l'image peinte
   void teinterLoin(float d, inout vec3 clair, inout vec3 voil) {}`;
 camera.far = 3600; camera.updateProjectionMatrix();
 
@@ -29,23 +28,26 @@ delete MATIERES.eau; delete IMAGES.eau;   // la rivière d'un autre circuit
 const GRECE = {cote: RELIEF.n - 1, pays: {value: null}, falaise: {value: null}, dalles: {value: null}, quai: {value: null}, clarte: {value: null}, rides: {value: null}, rive: {value: null}, temps: {get value() { return T % 6000; }},
   cadre: {value: new THREE.Vector4(-1000, -1100, 4096, 1700)}};   // cadre : le coin et la taille du pays, pour les deux images qui le couvrent en entier
 IMAGES.pays = [GRECE.pays, {ani: 2}]; IMAGES.falaise = [GRECE.falaise, {repete: true, ani: 4}]; IMAGES.dalles = [GRECE.dalles, {rg: true, repete: true, ani: 4}]; IMAGES.quai = [GRECE.quai, {rg: true, repete: true, ani: 4}];
-IMAGES.clarte = [GRECE.clarte, {loin: false}]; IMAGES.rides = [GRECE.rides, {repete: true, ani: 2}]; IMAGES.rive = [GRECE.rive, {loin: false}];
+IMAGES.grain[1] = {repete: true, ani: 4}; IMAGES.clarte = [GRECE.clarte, {loin: false}]; IMAGES.rides = [GRECE.rides, {repete: true, ani: 2}]; IMAGES.rive = [GRECE.rive, {loin: false}];
 
-/* ---- le sol ---- sol : l'image peinte (la lumière, les nuances) et le grain ; dalles, quai : les pierres et leurs joints (rouge : le ton ; vert : du bleuté au doré) ; pays : hors de la fenêtre peinte, l'île entière à deux mètres par point.
-   roche : là où c'est raide, les couches de la falaise, d'après la hauteur ; la lumière y est aux coins des triangles, et la quatrième couche de l'image peinte dit où elle commence. crete : la même nappe un pixel plus haut, à moitié transparente : le bord des collines est lisse */
+/* ---- le sol ---- sol : l'image peinte (la lumière, les nuances) et, de près, le grain du goudron ou le dessin de la terre (atelier/grece_terre.py) : des cailloux partout, des brins d'herbe là où la quatrième couche de l'image peinte dit qu'il y en a
+   (0 : l'herbe dorée, un demi : la terre nue, 1 : la roche) ; dalles, quai : les pierres et leurs joints (rouge : le ton ; vert : du bleuté au doré) ; pays : hors de la fenêtre peinte, l'île entière à deux mètres par point.
+   roche : là où c'est raide, les couches de la falaise, d'après la hauteur ; la lumière y est aux coins des triangles, et la quatrième couche dit où elle commence. crete : la même nappe un pixel plus haut, à moitié transparente : le bord des collines est lisse */
 const terre = ({loin = false, detail = "", roche = false, crete = false}) => {
-  const vs = `${LUMIERE} uniform vec2 uOrigine, uDemi; uniform highp vec4 uCadre; attribute vec4 aSoleil; ${roche ? "attribute vec4 aRoche; attribute vec2 aCouche; varying vec4 vRoche; varying highp vec2 vCouche;" : ""}
-    varying vec3 vClair, vVoile; ${loin ? "varying highp vec2 vSol;" : "varying highp vec4 vSol; varying float vPres;"}
+  const grain = !loin && !detail, dessin = "vec3 g3 = texture2D(uDetail, vSol.zw).rgb; c *= 1. + mix(g3.r - .5, (g3.g - .5) * clamp(g3.b * 5. - q.a * 8., 0., 1.), vGrain.a) * vGrain.rgb;";
+  const vs = `${LUMIERE} uniform vec2 uOrigine, uDemi, uForce; uniform highp vec4 uCadre; attribute vec4 aSoleil; ${roche ? "attribute vec4 aRoche; attribute vec2 aCouche; varying vec4 vRoche; varying highp vec2 vCouche;" : ""}
+    varying vec3 vClair, vVoile; ${loin ? "varying highp vec2 vSol;" : "varying highp vec4 vSol; varying float vPres;"} ${grain ? "varying vec4 vGrain;" : ""}
     void main() { vec4 mv = viewMatrix * vec4(position, 1.); float d = -mv.z, b = voile(d); gl_Position = projectionMatrix * mv; vVoile = AIR * b;
-      ${loin ? "vClair = vec3(1. - b); vSol = (position.xz - uCadre.xy) / uCadre.zw;" : `vClair = reglage(aSoleil.rgb) * 1.9921875 * (1. - b); vPres = clamp(1.7 - .04 * d, 0., 1.); vSol = vec4((position.xz - uOrigine) / ${GRECE.cote}., position.xz * ${detail ? ".2" : ".27"});`}
+      ${loin ? "vClair = vec3(1. - b); vSol = (position.xz - uCadre.xy) / uCadre.zw;" : `vClair = reglage(aSoleil.rgb) * 1.9921875 * (1. - b); vPres = clamp(1.7 - .04 * d, 0., 1.); vSol = vec4((position.xz - uOrigine) / ${GRECE.cote}., position.xz * ${detail ? ".2" : "mix(.135135, .27, step(.25, aSoleil.a))"});`}
+      ${grain ? "float nu = 1. - step(.25, aSoleil.a); vGrain = vec4(mix(vec3(uForce.x * vPres), vec3(1.5, 1.4, .95) * uForce.y * clamp(1.6 - .024 * d, 0., 1.), nu), nu);" : ""}
       ${roche ? "vRoche = vec4(aRoche.rgb * 1.3 * (1. - b), aRoche.a); vCouche = aCouche;" : ""}
       ${crete ? "gl_Position.y += gl_Position.w / uDemi.y; float r = gl_Position.w * 1.01 + .1; gl_Position.z = (projectionMatrix[3].z / r - projectionMatrix[2].z) * gl_Position.w;" : ""} }`;
-  const fs = `precision mediump float; varying vec3 vClair, vVoile; ${loin ? "varying highp vec2 vSol; uniform sampler2D uPays;" : "varying highp vec4 vSol; varying float vPres; uniform sampler2D uChemins, uDetail; uniform vec2 uForce;"}
+  const fs = `precision mediump float; varying vec3 vClair, vVoile; ${loin ? "varying highp vec2 vSol; uniform sampler2D uPays;" : "varying highp vec4 vSol; varying float vPres; uniform sampler2D uChemins, uDetail;"} ${grain ? "varying vec4 vGrain;" : ""}
     ${roche ? "varying vec4 vRoche; varying highp vec2 vCouche; uniform sampler2D uFalaise;" : ""}
     void main() { ${loin ? "vec3 c = texture2D(uPays, vSol).rgb * vClair;" : "vec4 q = texture2D(uChemins, vSol.xy); vec3 c = q.rgb * vClair;"}
-      ${loin || roche ? "" : detail ? "vec2 g = texture2D(uDetail, vSol.zw).rg; c *= (.74 + .52 * g.r) * mix(vec3(.95, 1., 1.07), vec3(1.05, 1., .93), g.g);" : "vec2 g = (texture2D(uDetail, vSol.zw).rg - .5) * vPres; c *= 1. + g.r * uForce.x;"}
+      ${loin ? "" : detail ? "vec2 g = texture2D(uDetail, vSol.zw).rg; c *= (.74 + .52 * g.r) * mix(vec3(.95, 1., 1.07), vec3(1.05, 1., .93), g.g);" : dessin}
       ${!roche ? "" : loin ? "c = mix(c, texture2D(uFalaise, vCouche).rgb * vRoche.rgb, smoothstep(.3, .7, vRoche.a));" : `float g = (texture2D(uFalaise, vCouche * vec2(7., 5.) + .37).g - .36) * vPres, w = .20 - .13 * min(vPres, 1.);
-      c = mix(c, texture2D(uFalaise, vCouche).rgb * vRoche.rgb * (1. + g * 1.1), smoothstep(.5 - w, .5 + w, q.a + g * .9));`}
+      c = mix(c, texture2D(uFalaise, vCouche).rgb * vRoche.rgb * (1. + g * 1.1), smoothstep(.5 - w, .5 + w, q.a * 2. - 1. + g * .9));`}
       gl_FragColor = vec4(c + vVoile, ${crete ? ".5" : "1."}); }`;
   const o = {vertexShader: vs, fragmentShader: fs, uniforms: {uOrigine: SOL.origine, uDemi: IMAGE.demi, uCadre: GRECE.cadre, uPays: GRECE.pays, uChemins: SOL.chemins, uDetail: detail ? GRECE[detail] : SOL.grain, uForce: SOL.force, uFalaise: GRECE.falaise}};
   return crete ? lisere(Object.assign(o, {side: THREE.FrontSide})) : matiere(Object.assign(o, {side: deux}));

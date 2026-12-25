@@ -2,7 +2,8 @@
 
     grece_trace.py     la route, le rivage, le relief          grece_lumiere.py   le soleil, les ombres, la clarté des murs blancs
     grece_nappe.py     la surface, en triangles                grece_ciel.py      le ciel, la roche, les dalles, les îles au loin
-    grece_peinture.py  les couleurs du sol                     code/monde/grece.js  la mer, les matières
+    grece_peinture.py  les couleurs du sol                     grece_terre.py     la terre vue de près : brins et cailloux
+    grece_haltes.py    terrasses, fontaine, ruches, moulin     code/monde/grece.js  la mer, les matières
 Le décor est en morceaux (grece_trace.FENETRES), échangés en roulant par code/monde/suite.js. Il faut numpy, scipy, opencv, Pillow, embreex. Rien n'y touche aux autres circuits."""
 import grece_trace   # le premier : il pose la fenêtre du pays
 import json, multiprocessing, sys, time
@@ -11,7 +12,7 @@ from pathlib import Path
 import cv2, numpy as np
 from PIL import Image
 from scipy import ndimage
-import emballage, foret, grece_camera, grece_ciel, grece_formes, grece_lumiere, grece_motifs, grece_nappe, grece_paquet, grece_peinture, grece_plantes, grece_village, motifs, niveau, planche, relief, trace
+import emballage, foret, grece_camera, grece_ciel, grece_formes, grece_lumiere, grece_motifs, grece_nappe, grece_paquet, grece_peinture, grece_plantes, grece_terre, grece_village, motifs, niveau, planche, relief, trace
 from grece_trace import FENETRES, bruit, demi, droite, paquets
 from niveau import dire
 from relief import lisse
@@ -52,15 +53,18 @@ def normales(P, T):
     n = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); M = np.zeros_like(P); [np.add.at(M, T[:, i], n) for i in range(3)]; return M / np.maximum(np.linalg.norm(M, axis=1, keepdims=True), 1e-9)
 
 
-def peindre(R, scene, x0, z0, pas, n, m, falaise, fenetre=True, bati=None):
-    """une image du sol, n lignes, m colonnes. fenetre : ce que la couleur des triangles sera multipliée ; sinon, la couleur elle-même (pays.webp) -> l'image, et où est la roche : le bord de la falaise est net, à un demi-mètre près, quels que soient les triangles"""
+def peindre(R, scene, x0, z0, pas, n, m, falaise, fenetre=True, bati=None, jardin=None):
+    """une image du sol, n lignes, m colonnes. fenetre : ce que la couleur des triangles sera multipliée ; sinon, la couleur elle-même (pays.webp) -> l'image, et ce qu'est le sol, de 0 à 1 : 0 l'herbe dorée, un demi la terre nue, 1 la roche.
+    Le bord de la falaise est net, à un demi-mètre près, quels que soient les triangles. jardin : une ombre douce au pied de chaque plante"""
     X, Z = np.meshgrid(x0 + (np.arange(m) + .5) * pas, z0 + (np.arange(n) + .5) * pas); x, z = X.ravel(), Z.ravel(); h, f = R.hauteur(x, z, True)[:2]; H = h.reshape(X.shape); gz, gx = np.gradient(ndimage.gaussian_filter(H, .8), pas); raide = np.hypot(gx, gz).ravel(); gz3, gx3 = np.gradient(ndimage.gaussian_filter(H, 2.6 / pas), pas); raide = np.minimum(raide, 1.3 * np.hypot(gx3, gz3).ravel())
-    with ThreadPoolExecutor(4) as E: C = np.concatenate(list(E.map(lambda i: grece_peinture.couleurs(R, x[i:i + 60000], z[i:i + 60000], h[i:i + 60000], raide[i:i + 60000], falaise, bati), range(0, len(x), 60000))))
+    with ThreadPoolExecutor(4) as E: herbe = np.concatenate(list(E.map(lambda i: grece_peinture.garrigue(R, x[i:i + 60000], z[i:i + 60000], f[i:i + 60000]), range(0, len(x), 60000)))); C = np.concatenate(list(E.map(lambda i: grece_peinture.couleurs(R, x[i:i + 60000], z[i:i + 60000], h[i:i + 60000], raide[i:i + 60000], falaise, bati, herbe[i:i + 60000]), range(0, len(x), 60000)))); C = grece_peinture.buissonner(R, C.reshape(n, m, 3), x0, z0, pas).reshape(-1, 3)
     tour = grece_nappe.pave(R, x, z, f); roule = (f < 0) | tour; S = grece_nappe.sorte(R, x[roule], z[roule]); S[tour[roule]] = grece_nappe.RUELLE; g = np.concatenate([grece_peinture.nuance(R, x[roule][i:i + 60000], z[roule][i:i + 60000], S[i:i + 60000]) for i in range(0, roule.sum(), 60000)])[:, None]; bord = lisse(1.1, 0, f)[:, None]; C = C * (1 - bord) + grece_peinture.SOL * bord   # tout contre la route, la terre : le bord reste net
     A = np.stack([grece_peinture.ROULE[k] for k in range(1, 5)]); C[roule] = grece_peinture.SOL * g if fenetre else A[S - 1] * g
     r = scene.socle.S.run(np.c_[x, np.full(len(x), 900.), z].astype("f4"), np.broadcast_to(np.array([0, -1, 0], "f4"), (len(x), 3)), output=1); y = np.where(r["primID"] < 0, h, 900. - r["tfar"]); muret = (r["primID"] >= scene.sol) & (y - h > .12) & (y - h < 2.6); y = np.where(muret | (np.abs(y - h) > 2.2), h, y)   # posé sur les triangles, pas dedans
     N3 = np.stack([-gx, np.ones_like(gx), -gz], -1).reshape(-1, 3); N3 /= np.linalg.norm(N3, axis=1, keepdims=True); L = grece_lumiere.ton(scene.clarte(np.c_[x, y, z] + N3 * (.06 + .10 * pas), N3, 20, 12 if fenetre else 5, flou=pas * 1.25)[0]).astype("f4"); m3 = muret.reshape(n, m); L = L.reshape(n, m, 3); q = cv2.erode(np.where(m3[..., None], 9., L).astype("f4"), np.ones((3, 3), "u1")); L = np.where(m3[..., None] & (q < 8), q, L).reshape(-1, 3)   # sous un muret : la lumière de son pied, du côté de l'ombre
-    return (C * L).reshape(n, m, 3), np.concatenate([grece_peinture.roche(R, x[i:i + 60000], z[i:i + 60000], raide[i:i + 60000], f[i:i + 60000]) for i in range(0, len(x), 60000)]).reshape(X.shape) if fenetre else None
+    I = (C * L).reshape(n, m, 3)
+    if not fenetre: return I, None
+    r = np.concatenate([grece_peinture.roche(R, x[i:i + 60000], z[i:i + 60000], raide[i:i + 60000], f[i:i + 60000]) for i in range(0, len(x), 60000)]); a = .5 + .5 * r - .5 * herbe * (1 - r); a[f < 0] = .5; return I if jardin is None else jardin.pieds(I, x0, z0, pas), a.reshape(X.shape)
 
 
 def degager(R, scene, Y):
@@ -96,7 +100,7 @@ def eclairer(R, scene, v):
 def images(R, scene, v, seuls, essai):
     """les images peintes : chaque fenêtre, l'île entière, le bord de l'eau (à qualité 90, le pavé prenait des taches roses et vertes)"""
     fal = grece_ciel.falaise(); SOIR or ecrire("falaise", fal, 90); bati = grece_village.emprise(v, relief.GX, relief.GZ, relief.GL, relief.GH)
-    for k in seuls: x0, z0 = FENETRES[k]; I, roche = peindre(R, scene, x0, z0, PX, N, N, fal, bati=bati); nom = "chemins" + (f"-{k}" if k else "") + ".webp"; Image.fromarray(np.dstack([np.clip(np.round(I / grece_peinture.SOL * 128), 0, 255), np.round(roche * 255)]).astype("u1")).save(SORTIE / nom, "WEBP", quality=98, method=0 if essai else 5, exact=True); dire(nom, (SORTIE / nom).stat().st_size // 1024, "Ko")
+    for k in seuls: x0, z0 = FENETRES[k]; I, roche = peindre(R, scene, x0, z0, PX, N, N, fal, bati=bati, jardin=v.jardin); nom = "chemins" + (f"-{k}" if k else "") + ".webp"; Image.fromarray(np.dstack([np.clip(np.round(I / grece_peinture.SOL * 128), 0, 255), np.round(roche * 42.5) * 6]).astype("u1")).save(SORTIE / nom, "WEBP", quality=98, method=0 if essai else 5, exact=True); dire(nom, (SORTIE / nom).stat().st_size // 1024, "Ko")
     I, _ = peindre(R, scene, relief.GX, relief.GZ, 2., relief.GH // 2, relief.GL // 2, fal, False, bati); ecrire("pays", I * 255, 90); SOIR or ecrire("rive", grece_peinture.rive(R) * 255, 95)
 
 
@@ -105,7 +109,7 @@ def fixes():
     ecrire("ciel", grece_ciel.ciel(), 0); Image.fromarray(grece_ciel.nuages()).save(SORTIE / "nuages.webp", "WEBP", quality=92, method=4, exact=True)
     if SOIR: return
     Image.fromarray(planche.image(grece_plantes.dessiner())).save(SORTIE / "feuilles.webp", "WEBP", quality=94, method=6); Image.fromarray(grece_plantes.touffes()).save(SORTIE / "touffes.webp", "WEBP", quality=94, method=6, exact=True)
-    ecrire("rides", grece_ciel.rides(), 92); [ecrire(nom, np.dstack([d, d[..., :1] * 0 + 128]), 93) for nom, d in (("dalles", grece_ciel.dalles()), ("quai", grece_ciel.quai()))]; Image.fromarray(motifs.image(grece_motifs.planche())).save(SORTIE / "facades.webp", "WEBP", quality=95, method=6)
+    ecrire("rides", grece_ciel.rides(), 92); [ecrire(nom, np.dstack([d, d[..., :1] * 0 + 128]), 93) for nom, d in (("dalles", grece_ciel.dalles()), ("quai", grece_ciel.quai()))]; ecrire("grain", grece_terre.grain(), 92); Image.fromarray(motifs.image(grece_motifs.planche())).save(SORTIE / "facades.webp", "WEBP", quality=95, method=6)
 
 
 def a_part(f, *a):

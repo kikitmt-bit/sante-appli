@@ -240,8 +240,8 @@ ESCALIERS = (1514, 1655, 1722, 1872, 1930, 1996, 2046, 2118, 2184, 2262, 2316, 2
 DROITES = ((1338, (6.4, 5.2), "cv"), (1690, (6.2, 5.), "cv"), (1838, (5.4,), "v"), (1948, (6.6, 5.2), "cv"), (2068, (5.2, 6.6, 7.2), "vce"), (2206, (6., 5.4), "cv"), (2352, (5.2, 6.8), "vc"), (2468, (7.2, 5.4), "ev"), (2570, (6.4,), "c"))   # quelques maisons à droite, entre deux grandes vues
 def batir(R):
     """le village entier -> la Rue : v.L les maisons, v.jardin ce qui y pousse"""
-    import grece_bout, grece_lieux as LI, grece_montee, grece_port, grece_rochers, grece_route as RO
-    v = Rue(R); v.libre = [grece_port.batir(v)]; grece_montee.batir(v); grece_bout.batir(v); g = np.random.default_rng(3); y = lambda u: float(v.y(u))
+    import grece_bout, grece_haltes, grece_lieux as LI, grece_montee, grece_port, grece_rochers, grece_route as RO
+    v = Rue(R); v.libre = [grece_port.batir(v)]; grece_montee.batir(v); grece_bout.batir(v); grece_haltes.batir(v); g = np.random.default_rng(3); y = lambda u: float(v.y(u))
     # la place des moulins, au bout du village, et les deux moulins sur le ciel
     LI.moulin(v, -312.5, -6., (.96, .28)); LI.moulin(v, -297., -37., (.90, .44), r=2.85, h=5.9); v.pris += [(np.array([-312., -6.]), 12.), (np.array([-297., -37.]), 12.)]
     rangee(v, (-276.2, -12.3), (-267.6, 3.8), 41, (g_voute, g_cube, g_capitaine)); rangee(v, (-267.6, 4.), (-261.6, 29.6), 42, (g_cube, g_cour, g_voute)); q = v.point(1466., -2.75); rangee(v, (-261.7, 29.9), q, 46, (g_cube,)); massif(v, q)
@@ -321,14 +321,19 @@ def places(v, g):
 
 BORD = (("agave", 4), ("barbarie", 2.5), ("bougainvillier", 2.2), ("laurier", 2), ("thym", 4), ("genet", 2), ("epis", 2.5)); ARBRES = (("cypres", 5), ("olivier", 2), ("figuier", 1), ("citronnier", 1)); CHAMP = (("olivier", 3), ("figuier", 1), ("barbarie", 3), ("cypres", 1.2), ("agave", 2), ("epis", 2), ("genet", 2))
 ROCHE = (("barbarie", 4), ("agave", 3), ("caprier", 3), ("thym", 3), ("genet", 2), ("epis", 2)); GREVE = (("thym", 4), ("epis", 4), ("genet", 2), ("agave", 1.5), ("tamaris", .7)); PRES = (("olivier", 6), ("figuier", 1.2), ("barbarie", 1.6), ("cypres", .9)); FLEURS = (("epis", 5), ("thym", 4), ("genet", 2.5), ("agave", 2), ("barbarie", 1.5))
-ESPACE = {"agave": .9, "barbarie": 1.1, "bougainvillier": 1.2, "laurier": 1., "genet": .7, "thym": .6, "epis": .6, "caprier": .6, "olivier": 2.6, "figuier": 2., "cypres": 1.2, "citronnier": 1.2, "tamaris": 2.2}
+ESPACE = {"agave": .9, "barbarie": 1.1, "bougainvillier": 1.2, "laurier": 1., "genet": .7, "thym": .6, "epis": .6, "caprier": .6, "olivier": 2.6, "figuier": 2., "cypres": 1.2, "citronnier": 1.2, "tamaris": 2.2, "hampe": .6}
 #        de u0 à u1, côté, de d0 à d1 mètres du bord, un essai tous les « pas » mètres, quoi
 SEMIS = [(1326, 1392, 1, .9, 9, 1.5, BORD), (1326, 1392, 1, 4, 52, 5, ARBRES), (1326, 1392, -1, 4, 40, 5.5, CHAMP), *(q for a, b in ((1444, 1560), (1622, 1762), (1812, 2662)) for q in ((a, b, 1, .9, 9, 1.0, BORD), (a, b, 1, 4, 52, 5, ARBRES), (a, b, -1, 4, 40, 5.5, CHAMP))),
          (4, 186, 1, 17.5, 36, 2.2, ROCHE), (206, 640, 1, 1.0, 12, 1.8, ROCHE), (206, 640, 1, 9, 30, 3.5, ROCHE), (232, 655, -1, 1.2, 16, 2.0, GREVE), (650, 700, 1, 1., 20, 2., FLEURS), (700, 890, 1, 1., 24, 1.6, FLEURS), (700, 890, -1, 1., 12, 1.6, FLEURS), (700, 890, -1, 6, 46, 3.2, PRES), (700, 890, 1, 10, 26, 6., PRES),
          (890, 1112, 1, 1., 14, 1.6, FLEURS), (890, 1112, 1, 7, 44, 3.4, PRES), (930, 1112, -1, 1., 14, 1.6, FLEURS), (930, 1112, -1, 7, 60, 2.4, PRES), *((a, b, c, 1.1, 15, 1.35, FLEURS) for a, b, c in ((2664, 3012, 1), (3012, 3100, -1), (3092, 3720, 1), (3092, 3720, -1), (3720, 4112, 1), (3720, 4112, -1))), (2664, 3012, -1, .9, 4.2, 2.2, FLEURS), (2664, 3012, 1, 4, 26, 5., ROCHE), (2664, 3090, -1, 13, 62, 6.5, PRES), (3092, 3440, 1, 6, 30, 5., PRES), (3440, 3720, 1, 6, 28, 6., ROCHE), (3100, 3500, -1, 7, 60, 3.6, PRES), (3500, 3720, -1, 11, 60, 4., PRES),
          (3720, 4040, -1, 8, 52, 3.2, PRES), (3720, 4112, 1, 7, 46, 4., PRES), (1112, 1300, -1, 1.2, 12, 2., FLEURS), (1112, 1300, -1, 6, 40, 5., PRES), (1165, 1326, 1, 1., 12, 1.5, FLEURS), (1165, 1326, 1, 7, 50, 3.2, PRES)]
+FAMILLES = (("thym", "thym", "genet"), ("thym", "epis", "thym"), ("genet", "epis", "thym"), ("agave", "thym", "epis"), ("thym", "thym", "caprier"), ("epis", "epis", "thym"))
+#        de u0 à u1, côté, de d0 à d1 mètres du bord, un bouquet tous les « pas » mètres : des coussins serrés, le plus gros au milieu, comme dans la vraie garrigue
+BOUQUETS = [(206, 640, 1, 1.4, 11, 11.), (232, 655, -1, 1.6, 13, 10.), (650, 890, 1, 1.5, 20, 9.), (700, 890, -1, 1.5, 24, 10.), (890, 1112, 1, 1.5, 22, 9.), (930, 1112, -1, 1.5, 24, 11.), (1112, 1300, -1, 1.5, 18, 12.), (1165, 1326, 1, 1.5, 18, 12.),
+            (2664, 3012, 1, 1.4, 14, 10.), (3012, 3100, -1, 1.4, 16, 9.), (3092, 3720, 1, 1.5, 16, 9.), (3092, 3720, -1, 1.4, 22, 9.), (3720, 4112, 1, 1.5, 22, 9.), (3720, 4112, -1, 1.4, 24, 9.)]
 def planter(v):
     """le jardin : les pots et les cours, puis ce qui pousse entre les maisons, au bord de la route et dans les champs"""
+    from grece_peinture import garrigue
     from grece_plantes import Jardin
     J = v.jardin = Jardin(v); g = np.random.default_rng(91); bati = emprise(v, -640, -460, 2800, 880, True); roule = lambda x, z: float(v.R.roule(np.array([x]), np.array([z]))[0]); libre = lambda x, z, e: bati([x], [z])[0] > e and roule(x, z) > max(e, .75) + .1; pris = {}
     def place(x, z, r):   # deux arbres ne se touchent pas
@@ -344,9 +349,20 @@ def planter(v):
     seules = [q for q in v.plantes if q[0] in ("grimper", "geranium", "basilic", "agave") or not J.murs.dedans(q[1:4])]; J.enfermees = len(v.plantes) - len(seules); v.plantes = seules   # derrière un mur de jardin, il y avait parfois la maison du voisin
     for q in v.plantes: J.grimper(*q[1:]) if q[0] == "grimper" else J.planter(*q[:4], q[4] if q[4] is not None else 1., q[5])
     for i, q in enumerate(SEMIS): talus(*q, 200 + i)
+    def bouquets(u0, u1, cote, d0, d1, pas, graine):
+        h = np.random.default_rng(graine); u = u0
+        while u < u1:
+            u += h.uniform(.55, 1.45) * pas; d = demi(u) + d0 + (d1 - d0) * h.random() ** 1.25; c = v.point(u, d * cote); F = FAMILLES[h.integers(len(FAMILLES))]; n = h.integers(4, 9); r = h.uniform(.9, 2.0)
+            for i in range(n):
+                a = i * 2.4 + h.normal(0, .3) + u; q = r * np.sqrt((i + .15) / n); x, z = c + q * np.array([np.cos(a), np.sin(a)]); f = F[0] if i < 2 else F[h.integers(3)]; k = h.uniform(1.0, 1.45) if i < 2 else h.uniform(.55, 1.05)
+                if libre(x, z, .55 * ESPACE[f] * k) and v.R.eau(np.array([x]), np.array([z]))[0] > 2.5 and place(x, z, .30 * k): J.planter(f, x, float(v.sol([x, z])[0]), z, k * (.75 if f == "agave" else 1.))
+    for i, q in enumerate(BOUQUETS): bouquets(*q, 400 + i)
     J.ecartees = J.degager(); J.recollees = J.recoller(v.L)
     u, c = (np.concatenate(q) for q in zip(*((np.arange(a, b, p), np.full(len(np.arange(a, b, p)), s)) for a, b, s, p in ((1322, 2668, 1, .22), (1322, 2668, -1, .5), (190, 1322, 1, .20), (190, 1322, -1, .20), (2664, 4112, 1, .21), (2664, 4112, -1, .21))))); n = len(u); d = demi(u) + .95 + 17 * g.random(n) ** 1.7; P = v.point(u + g.random(n), d * c); y = v.sol(P); l = g.uniform(.35, .85, n)   # les petites touffes, au pied de tout ça
     k = (bati(*P.T) > .35) & (v.R.roule(*P.T) > .85) & (v.R.eau(*P.T) > 1.5); s = g.choice(8, n, p=(.22, .10, .17, .16, .12, .11, .05, .07)); J.touffe += [(x, h - .03, z, a, a * .63, q) for (x, z), h, a, q in zip(P[k], y[k], l[k], s[k])]
+    # l'herbe dorée, en plages : serrée au cœur d'une plage, de plus en plus rare loin de la route ; là même où le sol est peint en doré
+    u, c = (np.concatenate(q) for q in zip(*((np.arange(a, b, p), np.full(len(np.arange(a, b, p)), s)) for a, b, s, p in ((206, 1322, 1, .055), (232, 1322, -1, .055), (2664, 4112, 1, .055), (2664, 4112, -1, .055))))); n = len(u); d = demi(u) + 1.1 + 25 * g.random(n) ** 1.35; P = v.point(u + g.random(n), d * c); q = garrigue(v.R, *P.T)
+    k = (g.random(n) < .92 * q ** 1.3) & (bati(*P.T) > .35) & (v.R.roule(*P.T) > .95) & (v.R.eau(*P.T) > 2.); y = v.sol(P); l = g.uniform(.45, 1.0, n) * (.78 + .30 * q); s = g.choice(6, n, p=(.36, .16, .35, .05, .03, .05)); J.touffe += [(x, h - .03, z, a, a * .63, e) for (x, z), h, a, e in zip(P[k], y[k], l[k], s[k])]; v.herbes = int(k.sum())
     # les fleurs des champs, au printemps : réunies en plages, une couleur par plage ; ni au port, ni sur la falaise rouge
     u, c = (np.concatenate(q) for q in zip(*((np.arange(a, b, p), np.full(len(np.arange(a, b, p)), s)) for a, b, s, p in ((646, 1322, 1, .075), (646, 1322, -1, .075), (1322, 2660, 1, .12), (2664, 4112, 1, .075), (2664, 4112, -1, .075))))); n = len(u); d = demi(u) + 1.05 + 19 * g.random(n) ** 1.45; P = v.point(u + g.random(n), d * c); B = np.array([bruit(*P.T, t, s) for t, s in ((15., 301), (17., 302), (13., 303), (15., 304))]); q = B.argmax(0)
     k = (B.max(0) + g.normal(0, .13, n) > 1.42) & (bati(*P.T) > .35) & (v.R.roule(*P.T) > .95) & (v.R.eau(*P.T) > 3.); s = np.array([(8, 9, 9, 14), (10, 11, 11, 14), (12, 12, 12, 15), (13, 13, 15, 15)])[q, g.integers(0, 4, n)]; l = g.uniform(.46, .80, n); y = v.sol(P); J.touffe += [(x, h - .03, z, a, a * .63, e) for (x, z), h, a, e in zip(P[k], y[k], l[k], s[k])]; v.fleurs = int(k.sum())
@@ -369,7 +385,7 @@ def flancs(v, graine=61):
             if not len(i): continue
             i = i[np.linspace(0, len(i) - 1, min(len(i), 16)).astype(int)]; o = m - k * l / 2; sol = max(float(v.sol(o + k * s + nx * .3)[0]) for s in (l * .2, l * .5, l * .8))
             if haut - sol < 2.7: continue
-            saint = getattr(b, "saint", False); cols = [l / 2] if l < 5.2 or saint else [l * .29, l * .71] if l < 10.5 else [l * .2, l * .5, l * .8]; rangs = [sol + 1.6] if saint else [*np.arange(sol + 1.15, haut - 1.42, 3.)] or [haut - 1.85]; haute = haut - 2.0
+            saint = getattr(b, "saint", False); cols = [l / 2] if l < 5.2 or saint else [l * .29, l * .71] if l < 10.5 else [l * .2, l * .5, l * .8]; rangs = [sol + 1.6] if saint else [*np.arange(sol + 1.15, haut - 1.42, 3.)] or [haut - 1.85]; haute = haut - 2.0; rangs += [haute] * int(not saint and haute - rangs[-1] > 1.75)
             for y in rangs + ([haute] if not saint and haute - rangs[-1] > .4 else []): W += [(len(M), x, y, y == haute and y not in rangs) for x in cols]   # la dernière rangée : au ras du toit, pour un mur caché en bas
             M.append((b, o, k, nx, l, i, float(d.min()), sol, haut))
     m, x, y, secours = (np.array(q) for q in zip(*W)); O, K_, N = (np.array([q[j] for q in M])[m] for j in (1, 2, 3)); d3 = lambda q: np.c_[q[:, 0], np.zeros(len(q)), q[:, 1]]; c0 = O + K_ * x[:, None]; c0 = np.c_[c0[:, 0], y + .55, c0[:, 1]]; N, K_ = d3(N), d3(K_); bon = np.ones(len(m), bool); vu = np.zeros(len(m), int)
@@ -403,10 +419,10 @@ def flancs(v, graine=61):
 
 
 def emprise(v, x0, z0, l, h, mur=False):
-    """la distance à la maison la plus proche, un point par mètre -> bati(x, z)"""
+    """la distance à la maison la plus proche, un point par mètre -> bati(x, z) ; mur : aussi aux murets, et à ce qui est posé à même la terre (« nu » : rochers, ruches, moulin)"""
     import cv2
     from scipy import ndimage
     from grece_formes import triangles
-    T, _ = triangles([b for b in v.L if mur or not getattr(b, "muret", False)]); P = T[:, :, [0, 2]] - [x0, z0]; a = P[:, 1] - P[:, 0]; b = P[:, 2] - P[:, 0]; k = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) > .2; M = np.zeros((int(h), int(l)), np.uint8)
+    T, _ = triangles([b for b in v.L if mur or not (getattr(b, "muret", False) or getattr(b, "nu", False))]); P = T[:, :, [0, 2]] - [x0, z0]; a = P[:, 1] - P[:, 0]; b = P[:, 2] - P[:, 0]; k = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) > .2; M = np.zeros((int(h), int(l)), np.uint8)
     for p in np.round(P[k] * 16).astype(np.int32): cv2.fillConvexPoly(M, p, 1, shift=4)
     D = cv2.distanceTransform(1 - M, cv2.DIST_L2, 5); return lambda x, z: ndimage.map_coordinates(D, [np.asarray(z) - z0, np.asarray(x) - x0], order=1, mode="nearest")

@@ -8,10 +8,20 @@ from grece_trace import bruit, demi, paquets, polygone
 from relief import lisse
 
 V = lambda *c: np.array(c, float) / 255
+VERS = np.array([-.848, .530])   # le soleil vu d'en haut (x, z), l'après-midi comme au couchant
 SOL = V(182, 160, 122)   # la terre au bord des routes ; les coins des triangles ont cette couleur, l'image peinte dit le reste
 ROULE = {QUAI: V(196, 184, 166), ROUTE: V(178, 172, 164), RUELLE: V(196, 191, 183), TERRE: V(203, 181, 143)}
-HERBE, OCRE, BUISSON, POUSSIERE, MOUILLE, SEL, PIERRE, CIMENT, CHAUX = V(198, 172, 112), V(176, 142, 98), V(122, 124, 86), V(200, 182, 150), V(92, 78, 74), V(170, 148, 130), V(150, 134, 114), V(204, 197, 184), V(216, 208, 194)
+HERBE, DORE, OCRE, BUISSON, POUSSIERE, MOUILLE, SEL, PIERRE, CIMENT, CHAUX = V(198, 172, 112), V(213, 187, 121), V(176, 142, 98), V(122, 124, 86), V(200, 182, 150), V(92, 78, 74), V(170, 148, 130), V(150, 134, 114), V(204, 197, 184), V(216, 208, 194)
 SOLIDE = [(-300, -70), (-170, -40), (-60, -76), (120, -110), (330, -104), (520, -120), (640, -100), (700, 20), (560, 60), (300, 60), (110, 90), (0, 122), (-110, 150), (-200, 140), (-300, 60), (-316, -10)]   # le village : le sol y est clair, tassé, cimenté par endroits
+
+
+def garrigue(R, x, z, f=None):
+    """l'herbe dorée, de 0 (la terre nue) à 1 : réunie en plages, loin du goudron (règle de Kiki), presque rien dans les vignes et au village. Le même calcul sert à la couleur du sol, au dessin de la terre (grece_terre.py) et au semis des touffes :
+    tout tombe au même endroit. f : la distance au bord de ce qui se roule"""
+    from grece_bout import VIGNES
+    x, z = np.asarray(x, float).ravel(), np.asarray(z, float).ravel(); f = paquets(R.roule, x, z) if f is None else f; n = .60 * bruit(x, z, 58, 61) + .62 * bruit(x, z, 21, 62) + .46 * bruit(x, z, 7.5, 63) + .24 * bruit(x, z, 3.2, 64)
+    D, U, _, c = R.voie.place(x, z, 60.)[:4]; d = -D * c; vigne = sum(lisse(a - 2, a + 1, U) * lisse(b + 2, b - 1, U) * lisse(p - 1.5, p, d) * lisse(q + 2, q, d) for a, b, p, q in VIGNES)
+    return (.12 + .88 * lisse(-.42, .74, n)) * lisse(.5, 2.9, f) * lisse(1.5, 5., R.eau(x, z)) * (1 - .8 * vigne) * (1 - .92 * lisse(26, -14, polygone(SOLIDE, x, z)))
 
 
 def raideur(R, x, z, pas=1.):
@@ -39,15 +49,25 @@ def coupe(R, x, z, h, vers=None):
     port = x + .35 * np.clip(z, -400, 400) < -262; q = R.couche(x, z, h); C, P, k = grece_ciel.HAUT_C, grece_ciel.HAUT_P, grece_ciel.PART; return long / 256, np.where(port, k + .004 + (1 - k - .008) * np.clip(q / P, 0, 1), (k - .004) * np.clip(q / C, 0, 1) + .001)
 
 
-def couleurs(R, x, z, h, raide, falaise, bati=None):
-    """la couleur de ce qui ne se roule pas, en chaque point ; falaise : son image ; bati(x, z) : la distance à la maison la plus proche"""
+def couleurs(R, x, z, h, raide, falaise, bati=None, herbe=None):
+    """la couleur de ce qui ne se roule pas, en chaque point ; falaise : son image ; bati(x, z) : la distance à la maison la plus proche ; herbe : garrigue(…)"""
     n1, n2, n3, n4 = bruit(x, z, 58, 61), bruit(x, z, 21, 62), bruit(x, z, 7.5, 63), bruit(x, z, 3.2, 64); mer = R.eau(x, z); C = SOL + (HERBE - SOL) * lisse(-.9, .7, n1 + .5 * n2)[:, None]
     def poser(ton, k): C[:] = C + (np.asarray(ton) - C) * np.clip(k, 0, 1)[:, None]
-    poser(OCRE, lisse(.5, 1.6, -n1 + .4 * n2) * .75); village = lisse(26, -14, polygone(SOLIDE, x, z)); poser(BUISSON, lisse(.62, 1.05, n2 * .7 + n3 * .75 + .25 * n4) * .62 * (1 - .75 * village))   # les coussins de thym et de genêt
+    poser(OCRE, lisse(.5, 1.6, -n1 + .4 * n2) * .75); village = lisse(26, -14, polygone(SOLIDE, x, z)); axe = R.arbre.query(np.c_[x, z])[0]; poser(DORE, (garrigue(R, x, z) if herbe is None else herbe) * .9)
     q = h / 3.1 + .55 * bruit(x, z, 90, 65) + .12 * n2; t = q - np.floor(q); zone = lisse(-.35, .35, bruit(x, z, 170, 66)) * lisse(.05, .10, raide) * lisse(.42, .28, raide) * lisse(20, 45, mer) * (1 - village); large = np.clip(1.5 * raide / 3.1, .02, .3); poser(PIERRE, lisse(large, large * .5, t) * zone * .85); poser(C * 1.09, lisse(.75, .98, t) * zone * .5)   # les murets des vieilles terrasses, qui suivent la pente
-    poser(POUSSIERE, village * .55); poser(CIMENT, village * lisse(-.1, .7, n2 + .4 * n3) * .7); u, v = coupe(R, x, z, h, raideur(R, x, z, 3.)); H, L = falaise.shape[:2]; r = falaise[np.clip((v * H).astype(int), 0, H - 1), (u * L).astype(int) % L] / 255.; pres = lisse(70, 30, R.arbre.query(np.c_[x, z])[0]); raide = raide - talus(R, x, z); poser(r, lisse(.68 + .14 * pres, .98 + .18 * pres, raide)); poser(r * .4 + V(196, 172, 140) * .6, lisse(.46, .68, raide) * (1 - lisse(.68, .98, raide)) * (1 - .55 * pres))   # la roche, et ses éboulis ; près de la route, c'est la matière « roche » qui la peint, d'un trait net
-    if bati is not None: poser(CHAUX * (1 + .035 * n3 + .02 * n4)[:, None], lisse(9., 2.2, bati(x, z)) * .92)   # entre les maisons : de petites cours, des marches, tout est cimenté et passé à la chaux
+    poser(POUSSIERE, village * .55); poser(CIMENT, village * lisse(-.1, .7, n2 + .4 * n3) * .7); u, v = coupe(R, x, z, h, raideur(R, x, z, 3.)); H, L = falaise.shape[:2]; r = falaise[np.clip((v * H).astype(int), 0, H - 1), (u * L).astype(int) % L] / 255.; pres = lisse(70, 30, axe); raide = raide - talus(R, x, z); poser(r, lisse(.68 + .14 * pres, .98 + .18 * pres, raide)); poser(r * .4 + V(196, 172, 140) * .6, lisse(.46, .68, raide) * (1 - lisse(.68, .98, raide)) * (1 - .55 * pres))   # la roche, et ses éboulis ; près de la route, c'est la matière « roche » qui la peint, d'un trait net
+    if bati is not None: d = bati(x, z); poser(CHAUX * (1 + .035 * n3 + .02 * n4)[:, None], (lisse(9., 2.2, d) * village + lisse(2.9, 1.1, d + .9 * n4) * (1 - village)) * .92)   # entre les maisons du village, tout est cimenté et passé à la chaux ; une maison des champs a seulement sa bordure
     poser(SEL, lisse(4.2, 1.6, h + .5 * n3) * lisse(-.2, .2, mer) * .7); poser(MOUILLE, lisse(1.15, .35, h + .25 * n3) * .9); return C
+
+
+def buissonner(R, C, x0, z0, pas):
+    """les coussins de thym et de genêt, au loin seulement (près de la route, ce sont de vraies plantes) : dessinés un par un sur l'image du sol, ronds, un côté au soleil, l'autre à l'ombre ; peints d'un grand coup de pinceau, ils faisaient des taches"""
+    from grece_bout import VIGNES
+    n, m = C.shape[:2]; t = 2.9 if pas < 1 else 9.; g = np.random.default_rng(int(abs(x0) * 7 + abs(z0))); X, Z = np.meshgrid(np.arange(x0, x0 + m * pas, t), np.arange(z0, z0 + n * pas, t)); P = np.c_[X.ravel(), Z.ravel()] + g.uniform(.1, .9, (X.size, 2)) * t; x, z = P.T; axe = R.arbre.query(P)[0]; D, U, _, c = R.voie.place(x, z, 60.)[:4]; d = -D * c
+    k = lisse(-.35, 1.15, .75 * bruit(x, z, 21, 62) + .65 * bruit(x, z, 7.5, 63)) * lisse(34, 62, axe) * (1 - .9 * lisse(26, -14, polygone(SOLIDE, x, z))); garde = (g.random(len(P)) < .75 * k) & (paquets(R.roule, x, z) > 1.6) & (paquets(R.eau, x, z) > 5) & (np.hypot(*raideur(R, x, z, 2.)) < .62) & ~np.any([(U > a - 2) & (U < b + 2) & (d > p) & (d < q + 2) for a, b, p, q in VIGNES], axis=0); P = P[garde]; r = (.42 + .85 * g.random(len(P)) ** 2) * (1 if pas < 1 else 2.2)
+    for (x, z), r, v in zip(P, r, g.uniform(.86, 1.16, len(P))):
+        e = 1.9 * r + pas; i0, i1, j0, j1 = max(0, int((z - e - z0) / pas)), min(n, int((z + e - z0) / pas) + 2), max(0, int((x - e - x0) / pas)), min(m, int((x + e - x0) / pas) + 2); a, b = (x0 + (np.arange(j0, j1) + .5) * pas - x) / r, ((z0 + (np.arange(i0, i1) + .5) * pas - z) / r)[:, None]; w = .5 * pas / r; o = np.hypot(a + VERS[0] * .55, b + VERS[1] * .55); q = np.hypot(a, b) * (1 + .09 * np.sin(5 * np.arctan2(b, a) + 9 * v)); I = C[i0:i1, j0:j1]; I *= 1 - .26 * lisse(1.12 + w, .82 - w, o)[..., None]; k = lisse(1 + w, 1 - w, q)[..., None] * .85; I += (BUISSON * v * (1 + .24 * np.clip(a * VERS[0] + b * VERS[1], -1, 1))[..., None] - I) * k
+    return C
 
 
 def nuance(R, x, z, S):

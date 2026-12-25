@@ -269,6 +269,9 @@ class Jardin:
         elif sorte == "bougainvillier":   # contre un mur, ou sur un tronc : des bouquets qui se chevauchent, le plus haut au milieu
             s.tronc(x, z, [(x, y - .3, z), (x + c[0] * .10, y + .6 * k * .4, z + c[1] * .10), (x, y + .5 * k, z)], [.05, .04, .03], (.45, .37, .30))
             for i in range(int(4 + 1.6 * k)): q = i * 2.4 + a; r = np.sqrt((i + .4) / (4 + 1.6 * k)) * .42 * k; w = g.uniform(1.05, 1.45) * (.6 + .16 * k); s.carte(f"bougain{g.integers(1, 3)}", x + np.cos(q) * r, y + k * .60 - .5 * w + .30 * k * np.sin(i * 1.9), z + np.sin(q) * r, w, w, T, 10)
+        elif sorte == "hampe":   # un agave en fleur : au milieu de ses feuilles, un mât de quatre mètres et ses plateaux de fleurs, de plus en plus petits vers le haut
+            h = 4.3 * k; q = np.array([c[0], 0, c[1]]) * .10 * k; p = np.array([x, y - .2, z]); at = lambda t: p + q * t * t * 3 + [0, (h + .2) * t, 0]; s.tronc(x, z, [at(t) for t in (0, .35, .7, 1.)], [.075 * k, .06 * k, .045 * k, .02 * k], (.56, .56, .37)); s.carte("agave", x, y - .06, z, 1.75 * k, 1.1 * k, T, 10)
+            for i in range(10): t = .50 + .052 * i; w = (.74 - .055 * i) * k; r = (.46 - .040 * i) * k; o = at(t) + [np.cos(a + i * 2.4) * r, 0, np.sin(a + i * 2.4) * r]; s.tronc(x, z, [at(t - .035), o], [.018 * k, .014 * k], (.56, .56, .37)); s.carte(f"thym{1 + i % 2}", *o - [0, w * .10, 0], w, w * .42, (1.12, 1.16, .62), 3, biais=.12)
         else: raise KeyError(sorte)
     def grimper(s, P, ton=None, w=1.2):
         """une bougainvillée qui suit une ligne de points (le dessus d'une porte, le haut d'un mur)"""
@@ -375,6 +378,15 @@ class Jardin:
         for d in (2, 5, 9, 15, 28, 45):   # une touffe passe devant le sol, jamais devant un mur
             w = np.maximum(u - d, 0); c = s.v.axe(w)[0]; D = np.c_[c[:, 0], s.v.y(w) + 2.9, c[:, 1]] - P; D /= np.linalg.norm(D, axis=1, keepdims=True); r = scene.socle.S.run(P.astype("f4"), D.astype("f4"), output=1); b = np.where(r["primID"] >= scene.sol, np.clip(r["tfar"] - .06, 0, b), b)
         s.pose_touffes = np.c_[g, b]; T[:, 1] -= .15 * np.hypot(*g.T) / (1 - .7 * k) * k * l; s.touffe = [tuple(t) for t in T]
+    def pieds(s, I, x0, z0, pas):
+        """une ombre douce au pied de tout ce qui pousse, sur l'image du sol : sans elle, un buisson a l'air posé par-dessus ; du côté opposé au soleil, plus longue le soir"""
+        n, m = I.shape[:2]; F = np.zeros((n, m), "f4"); P = np.array([(k[1], k[2], k[3], k[4], k[5]) for k, b in zip(s.K, s.B) if b not in (None, "geranium", "basilic", "palmier", "hampe")], float); P = P[np.abs(s.v.sol(P[:, [0, 2]]) - P[:, 1]) < .35]; T = np.array(s.touffe, float).reshape(-1, 6); e = -SOL[[0, 2]] / np.hypot(*SOL[[0, 2]]); long = .62 if SOIR else .24
+        L = np.r_[np.c_[P[:, [0, 2]], P[:, 3] * .43, np.minimum(P[:, 4], 1.2), np.interp(P[:, 3], [.6, 2.4], [.44, .27])], np.c_[T[:, [0, 2]], T[:, 3] * .40, T[:, 4], np.full(len(T), .24)]]; L = L[(L[:, 0] > x0 - 3) & (L[:, 0] < x0 + m * pas + 3) & (L[:, 1] > z0 - 3) & (L[:, 1] < z0 + n * pas + 3)]
+        for x, z, r, h, f in L:
+            a, b = r + h * long * .5, r * .72; cx, cz = x + e[0] * h * long * .62, z + e[1] * h * long * .62; q = 1.9 * a; i0, i1, j0, j1 = max(0, int((cz - q - z0) / pas)), min(n, int((cz + q - z0) / pas) + 2), max(0, int((cx - q - x0) / pas)), min(m, int((cx + q - x0) / pas) + 2)
+            if i0 >= i1 or j0 >= j1: continue
+            X, Z = x0 + (np.arange(j0, j1) + .5) * pas - cx, (z0 + (np.arange(i0, i1) + .5) * pas - cz)[:, None]; d = ((X * e[0] + Z * e[1]) / a) ** 2 + ((-X * e[1] + Z * e[0]) / b) ** 2; F[i0:i1, j0:j1] = np.maximum(F[i0:i1, j0:j1], f * np.exp(-1.5 * d ** 1.4))
+        return I * (1 - F[..., None] * np.array([1., .90, .70]))
     def emballer(s, paquet, morceau):
         """les cartes de ce morceau : le jeu les range à chaque image, de la plus proche à la plus lointaine ; une petite plante ne se dessine que de près"""
         from emballage import octets
