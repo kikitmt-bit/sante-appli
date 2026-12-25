@@ -147,9 +147,9 @@ def dalles(b, u0, u1, c, o0=3.32, o1=3.84):
 ACIER = teinte(246, 243, 234)
 def glissiere(b, u0, u1, c, o, debut=None, fin=None):
     # le creux de la lisse reste devant la tôle du dos : au même endroit, les deux clignotaient
-    u = ruban(u0, u1, 2.); z = J.alt(u) + 0.; prof = [(.0, .40), (-.075, .455), (-.075, .505), (-.028, .55), (-.028, .59), (-.075, .635), (-.075, .685), (.0, .74)]; bout = np.minimum(1, np.minimum(u - (u0 if debut is None else debut), (u1 if fin is None else fin) - u) / 2.)[None]   # debut, fin : les vrais bouts de la glissière, quand on la fait en plusieurs fois ; elle ne plonge que là
-    P = np.stack([au_bord(u, c * (o + x), z + y - .22 * (1 - bout[0])) for x, y in prof]); C = np.array([.80, 1.0, 1.05, .74, .78, 1.0, 1.06, 1.1])[:, None, None] * ACIER; b.grille(P, "blanc", u * 0, np.full(8, .5), np.broadcast_to(C, (*P.shape[:2], 3)), True, dedans=c < 0); b.grille(P[[7, 0]], "blanc", u * 0, np.full(2, .5), ACIER * .8, True, dedans=c < 0)
-    for q in np.arange(u0 + 1, u1, 2.): x, y = J.pos(q, c * (o + .10)); t = J.TA[int(q)]; b.rep(x, y, float(J.alt(q)), np.arctan2(t[1], t[0])); b.boite(-.055, .055, -.05, .05, -.5, .72, "blanc", ACIER * .86, "gdaeh"); b.boite(-.06, .06, *sorted((0, -c * .12)), .50, .64, "blanc", ACIER * .7, "gdaeht")
+    u = ruban(u0, u1, 2.); z = J.alt(u) + 0.; prof = [(.0, .40), (-.075, .455), (-.075, .505), (-.028, .55), (-.028, .59), (-.075, .635), (-.075, .685), (.0, .74)]; bout = np.minimum(1, np.minimum(u - (u0 if debut is None else debut), (u1 if fin is None else fin) - u) / 7.); plonge = lambda t: .84 * (1 - t) ** 1.6   # debut, fin : les vrais bouts de la glissière, quand on la fait en plusieurs fois ; là, et là seulement, elle s'enfonce dans le sol en 7 m, comme les vraies
+    P = np.stack([au_bord(u, c * (o + x), z + y - plonge(bout)) for x, y in prof]); C = np.array([.80, 1.0, 1.05, .74, .78, 1.0, 1.06, 1.1])[:, None, None] * ACIER; b.grille(P, "blanc", u * 0, np.full(8, .5), np.broadcast_to(C, (*P.shape[:2], 3)), True, dedans=c < 0); b.grille(P[[7, 0]], "blanc", u * 0, np.full(2, .5), ACIER * .8, True, dedans=c < 0)
+    for q in np.arange(u0 + 1, u1, 2.): x, y = J.pos(q, c * (o + .10)); t = J.TA[int(q)]; b.rep(x, y, float(J.alt(q)), np.arctan2(t[1], t[0])); e = float(plonge(np.interp(q, u, bout))); e < .5 and (b.boite(-.055, .055, -.05, .05, -.5, .72 - e, "blanc", ACIER * .86, "gdaeh"), b.boite(-.06, .06, *sorted((0, -c * .12)), .50 - e, .64 - e, "blanc", ACIER * .7, "gdaeht"))
     b.rep()
 
 def garde_corps(b, u0, u1, c, o):

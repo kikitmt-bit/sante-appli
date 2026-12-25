@@ -113,7 +113,7 @@ IMAGES = ["nuages", "ciel", "mont", "ouvrages", "feuilles", "foret", "rides", "g
 
 def circuit(faits):
     Y = J.h; d = int(round(np.clip(np.diff(Y[:AR]), 0, None).sum())); e = empreinte(piste()); suite = [[0, 0]] + [[int(ROULES[k][0]), k] for k in range(1, len(ROULES))] + [[N, 0]]; x0, z0 = fenetre(0)
-    (SORTIE / "circuit.json").write_text(json.dumps(dict(id="japon", nom="Le Japon", m=AR, d=d, elan=.5, arrivee=AR, demi=J.DEMI, cle=f"velo_japon_{N + ELAN}m_{e}", altitude=836, note="Le Japon, 5,2 km, l'après-midi : deux lacs, un village, un portail rouge et une grande montagne. On roule à gauche. Le relief vient de l'Autorité géospatiale du Japon, les rives de © les contributeurs d'OpenStreetMap.", lieux=[list(l) for l in LIEUX], x0=x0, z0=z0, n=COTE + 1, japon=True, morceaux=dict(suite=suite, fenetres=[fenetre(k) for k in range(len(ROULES))])), ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    (SORTIE / "circuit.json").write_text(json.dumps(dict(id="japon", nom="Le Japon", m=AR, d=d, elan=.5, arrivee=AR, demi=J.DEMI, cle=f"velo_japon_{N + ELAN}m_{e}", altitude=836, allure=5.4, note="Le Japon, 5,2 km, l'après-midi : deux lacs, un village, un portail rouge et une grande montagne. On roule à gauche. Le relief vient de l'Autorité géospatiale du Japon, les rives de © les contributeurs d'OpenStreetMap.", lieux=[list(l) for l in LIEUX], x0=x0, z0=z0, n=COTE + 1, japon=True, morceaux=dict(suite=suite, fenetres=[fenetre(k) for k in range(len(ROULES))])), ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
 
 
 def principal():

@@ -12,6 +12,7 @@ RIVE = ((292, 6.4, 2, 8.2, "erable"), (314, 9.5, 3, 9.0, "pin"), (347, 7.2, 0, 1
     (1254, 7.4, 3, 9.0, "pin"), (1288, 7.0, 2, 8.4, "erable"), (1332, 7.6, 0, 10.0, "clair"), (1341, 11.0, 0, 8.0, "bleu"), (1384, 7.2, 3, 9.5, "pin"), (1906, 8.4, 0, 12.0, "clair"),
     (2646, 7.8, 2, 9.5, "erable"), (2694, 8.4, 0, 12.0, "clair"), (2838, -7.8, 3, 11.0, "pin"), (2912, -8.0, 2, 11.0, "erable"), (2958, -8.6, 3, 11.0, "pin"), (3112, -7.8, 0, 12.0, "clair"), (3150, -7.4, 3, 11.0, "pin"), (3196, -7.6, 2, 10.0, "erable"),
     (3276, 8.2, 2, 9.5, "erable"), (3306, 9.0, 0, 11.0, "clair"), (3566, 7.6, 3, 11.0, "pin"), (3618, 8.0, 0, 12.0, "clair"), (3652, 7.4, 2, 10.5, "erable"), (3676, 8.2, 3, 10.5, "pin"))
+ROUGES = (742, 872, 1006, 1118)   # l'ancienne route : quatre érables rouges, un à la fois (25/12) ; ils le sont tout l'été
 def ouvert(u, o):
     """jusqu'où le pays est dégagé, de ce côté de la route"""
     return np.where(o > 0, np.interp(u, _V, _E), np.interp(u, _U, _D))
@@ -66,7 +67,7 @@ def semer(places):
     # sur la rive, au soleil : le soleil est à gauche, assez bas ; leur ombre traverse la route (25/12). Entre eux, toujours une fenêtre sur le lac et sur la grande montagne
     for u_, o_, s_, h_, t_ in RIVE:
         p = J.pos(float(u_), o_); assert not any(np.hypot(p[0] - X, p[1] - Y) < r_ for X, Y, r_ in places) and J.eau_ici(p[0], p[1])[0] < .5, ("un arbre dans l'eau ou dans une maison", u_); noter([p[0]], [p[1]], s_, h_, t_, int(u_) % 6)
-    x, y, haut, sorte, teinte, graine = (np.concatenate([l[i] for l in L]) for i in range(6)); d, u, o = J.place(x, y); T = dict(x=x, y=y, z=hauteur_pied(x, y, d, u, o), h=haut, sorte=sorte, teinte=teinte, graine=graine, d=d, u=u, o=o); return T
+    x, y, haut, sorte, teinte, graine = (np.concatenate([l[i] for l in L]) for i in range(6)); d, u, o = J.place(x, y); e = np.flatnonzero((teinte == "erable") & (u > 660) & (u < 1180) & (o < 0) & (d < 8)); teinte = teinte.astype("U12"); teinte[[e[np.abs(u[e] - q).argmin()] for q in ROUGES]] = "rouge"; T = dict(x=x, y=y, z=hauteur_pied(x, y, d, u, o), h=haut, sorte=sorte, teinte=teinte, graine=graine, d=d, u=u, o=o); return T
 def hauteur_pied(x, y, d, u, o): z = J.sol(x, y); k = (d < 11.9) & ~J.couvert(u); z[k] = J.bande(u[k], o[k]); return z - .15
 
 

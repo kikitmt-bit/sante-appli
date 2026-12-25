@@ -1,6 +1,6 @@
 # Le parcours japonais (chantier 15) : le plan
 
-**État (25/12, 4 h 30) : construit en entier, mesuré sur l'écran du vélo, en ligne (Kiki, 25/12 : « publier le niveau quand tu veux »). Reste son avis après l'avoir roulé.**
+**État (25/12, 5 h 30) : construit en entier, mesuré sur l'écran du vélo, en ligne depuis 4 h 24 (Kiki, 25/12 : « publier le niveau quand tu veux »). Deuxième envoi au matin : bouts de murs et de glissières, érables rouges, durée du menu. Reste son avis après l'avoir roulé.**
 Mesuré du départ à l'arrivée, deux cyclistes, 45 km/h : 29,1 images/s en moyenne (le plafond), 28,6 au plus bas (1450 m), calcul 9,4 ms, carte graphique 77 % en moyenne et 99 % dans les bambous (27 M de tours par image), 0 erreur.
 Style à atteindre : `essai-japon/image-essai.jpg` du cerveau (validée par Kiki). Les croquis de la page ne jugent que la route et les points de vue.
 
@@ -75,3 +75,8 @@ Dans un dossier à part, sur le PC : `parcours.py` (tracé et profil), `terrain.
 - **Les murs et leur rigole** : la marche de terre commence 6 cm derrière le pied du mur, et le sol passe 20 cm sous le caniveau (`bande` de `japon_pays.py`, `col` de `japon_nappe.py`) ; sinon il bouche la rigole et remonte sur les pierres. Une glissière faite en plusieurs fois ne plonge qu'à ses vrais bouts (`debut`, `fin`).
 - **Un passage paraît vide** : des arbres posés un par un (`RIVE` de `japon_semis.py`), du côté du soleil (à gauche presque partout) pour que leur ombre traverse la route ; des massifs (`massifs` de `japon_lieux.py`) ; la densité des fleurs par mètre (`fleuri` de `japon_sol.py`).
 - **L'essayer sur le PC sans vélo** : `python outils/velo/visite.py --pc --page dist/japon` affiche une adresse : on avance comme dans une vidéo, avec pause, vitesse et saut.
+
+## Les finitions du 25/12, au matin
+- **Rien ne s'arrête en l'air** : à ses deux vrais bouts, une glissière s'enfonce dans le sol en 7 m (`plonge`, `japon_bati.py`), et un mur de pierre descend jusqu'au sol en 9 m (`mur`, `japon_pays.py`) ; avant, il restait une marche de terre lisse de 60 cm. Pour les voir : une photo tous les 40 m du parcours entier, pas seulement les beaux endroits.
+- **Quatre érables rouges** sur l'ancienne route (`ROUGES`, `japon_semis.py`), un à la fois, vers 749, 870, 1002 et 1112 m : ce passage de 500 m se répétait. Aucun coût, ce sont des arbres qui y étaient déjà.
+- **La durée au menu** (« ≈ 16 min ») : `allure` dans `circuit.json`, 5,4 m/s ici à cause des côtes ; les autres circuits gardent 7,5 m/s.

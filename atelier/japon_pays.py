@@ -63,10 +63,10 @@ QUAIS = [(462, VT[0] - 2, 4.55), (VT[1] + 2, 1196, 4.55)]   # l'ancienne route :
 RONDINS = [(1238, 1430, 1, 4.3), (1662, 1882, 1, 4.3), (r["rive"], AR - 24, 1, 4.2)]   # barrières basses en bois
 def sur_quai(u): return np.any([(u > a) & (u < b) for a, b, _ in QUAIS], 0)
 def mur(u, cote):
-    """l'écart et la hauteur du mur au mètre u (0 : pas de mur) ; ses bouts descendent en 4 m"""
+    """l'écart et la hauteur du mur au mètre u (0 : pas de mur) ; ses bouts descendent en 9 m, jusqu'au sol : jamais une marche de terre au bout d'un mur (25/12)"""
     u = np.asarray(u, float); O, H = np.full(u.shape, 4.5), np.zeros(u.shape)
     for a, b, c, o, hm, _ in MURS:
-        if c == cote: k = (u >= a) & (u <= b); O = np.where((u > a - 6) & (u < b + 6), o, O); H = np.where(k, hm * (.82 + .18 * np.sin(u * .043 + o * 9)) * (.35 + .65 * liss(0, 7, np.minimum(u - a, b - u))), H)
+        if c == cote: k = (u >= a) & (u <= b); O = np.where((u > a - 6) & (u < b + 6), o, O); H = np.where(k, hm * (.82 + .18 * np.sin(u * .043 + o * 9)) * (.05 + .95 * liss(0, 9, np.minimum(u - a, b - u))), H)
     return O, H
 
 
