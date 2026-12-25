@@ -15,18 +15,18 @@ def tuile(n, m, long, large, graine, puissance=1.):
 
 
 def ciel():
-    """de -6 à 70 degrés, la première ligne en bas : bleu franc en haut, presque blanc à l'horizon, doré du côté du soleil"""
+    """de -6 à 70 degrés, la première ligne en bas : bleu franc en haut, presque blanc à l'horizon, doré du côté du soleil. Sans grain, et gardé sans perte : un point de cette image en fait quarante à l'écran, le moindre écart y dessinait une mosaïque"""
     if SOIR: return couchant()
-    u, y = grille(512, 2048, -.1047198, 1.2217); x = ((u - AZ + .5) % 1 - .5) * 6.2832; c = mele(V(.785, .890, .945), V(.545, .770, .925), lisse(-.01, .16, y)); c = mele(c, V(.330, .615, .880), lisse(.08, .52, y)); c = mele(c, V(.175, .455, .785), lisse(.40, 1.2, y))
-    q = np.hypot(x * np.cos(y), y - .541); c = c + V(1, .90, .66) * (.34 * np.exp(-q * q * 7) + .16 * np.exp(-q * q * .9) + .30 * np.exp(-np.abs(y) * 8) * np.exp(-x * x * 1.1))[..., None] * (1 - c); return octets(np.dstack([c]) + np.random.default_rng(1).uniform(-.5, .5, c.shape) / 255)
+    u, y = grille(256, 1024, -.1047198, 1.2217); x = ((u - AZ + .5) % 1 - .5) * 6.2832; c = mele(V(.785, .890, .945), V(.545, .770, .925), lisse(-.01, .16, y)); c = mele(c, V(.330, .615, .880), lisse(.08, .52, y)); c = mele(c, V(.175, .455, .785), lisse(.40, 1.2, y))
+    q = np.hypot(x * np.cos(y), y - .541); c = c + V(1, .90, .66) * (.34 * np.exp(-q * q * 7) + .16 * np.exp(-q * q * .9) + .30 * np.exp(-np.abs(y) * 8) * np.exp(-x * x * 1.1))[..., None] * (1 - c); return octets(c)
 
 
 def couchant():
     """le même ciel quand le soleil se couche : l'or autour de lui, le rose tout autour, et, à l'opposé, l'ombre de la Terre qui monte, bleutée, sous une bande rose ; le disque est dessiné par le jeu (ciel.js, « astre »)"""
-    u, y = grille(512, 2048, -.1047198, 1.2217); x = ((u - AZ + .5) % 1 - .5) * 6.2832; pres = (.5 + .5 * np.cos(x))   # 1 : vers le soleil
+    u, y = grille(256, 1024, -.1047198, 1.2217); x = ((u - AZ + .5) % 1 - .5) * 6.2832; pres = (.5 + .5 * np.cos(x))   # 1 : vers le soleil
     bas = mele(V(.925, .690, .690), V(1., .735, .470), lisse(.35, .98, pres)); milieu = mele(V(.700, .610, .745), V(.880, .690, .680), lisse(.3, 1., pres)); c = mele(bas, milieu, lisse(.03, .30, y)); c = mele(c, V(.470, .520, .745), lisse(.20, .66, y)); c = mele(c, V(.285, .390, .660), lisse(.52, 1.25, y))
     c = mele(c, V(.565, .575, .735), lisse(.15, .0, y) * lisse(.55, .0, pres) * .72)   # l'ombre de la Terre
-    q = np.hypot(x * np.cos(y), y - .1571); c = c + V(1., .80, .46) * (.42 * np.exp(-q * q * 26) + .34 * np.exp(-q * q * 3.2) + .22 * np.exp(-np.abs(y) * 9) * np.exp(-x * x * .9))[..., None] * (1 - c); return octets(np.dstack([c]) + np.random.default_rng(1).uniform(-.5, .5, c.shape) / 255)
+    q = np.hypot(x * np.cos(y), y - .1571); c = c + V(1., .80, .46) * (.42 * np.exp(-q * q * 26) + .34 * np.exp(-q * q * 3.2) + .22 * np.exp(-np.abs(y) * 9) * np.exp(-x * x * .9))[..., None] * (1 - c); return octets(c)
 
 
 TEINTES = (V(.965, .98, 1.), V(.735, .815, .915), V(.885, .925, .965), V(1., .985, .945)) if not SOIR else (V(1., .800, .715), V(.640, .560, .710), V(.880, .670, .700), V(1., .815, .640))   # les traînées ; un nuage : son ombre, le milieu, sa lumière

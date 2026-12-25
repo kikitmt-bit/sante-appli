@@ -210,6 +210,11 @@ class Murs:
         if not len(k) or not len(j): return None
         n = s.S.N[q["primID"][k]].astype(float); m = np.abs(n[:, 1]) < .5; k, n = k[m], n[m] * [1, 0, 1]; n /= np.linalg.norm(n, axis=1, keepdims=True); c = (n * D[k]).sum(1); n *= -np.sign(c)[:, None]; t = q["tfar"][k]; d = t * np.abs(c); H = O[k] + D[k] * t[:, None]
         m = (d < r) & ((((s.E[j] - H[:, None]) * n[:, None]).sum(-1) < -.2).mean(1) > .3); return (float(d[m].min()), n[m][d[m].argmin()]) if m.any() else None   # la moitié des yeux les plus proches, ou presque, sont de l'autre côté
+    def dedans(s, p):
+        """cette plante est-elle dans une maison ? un toit au-dessus d'elle, vu par-dessous, et des murs vus de dos autour"""
+        O = np.array(p, float) + [(0, .35, 0), (.3, .35, 0), (-.3, .35, 0), (0, .35, .3), (0, .35, -.3)]; q = s.S.S.run(O.astype("f4"), np.tile([[0, 1, 0]], (5, 1)).astype("f4"), output=1); k = (q["primID"] >= 0) & (q["tfar"] > 1.2) & (q["tfar"] < 6)
+        if (k & (s.S.N[q["primID"]][:, 1] > 0)).sum() < 3: return False
+        O = np.repeat(np.array(p, float) + [(0, h, 0) for h in (.5, 1., 1.5)], 24, 0); D = np.tile(s.D, (3, 1)); q = s.S.S.run(O.astype("f4"), D, output=1); return float(((q["primID"] >= 0) & (q["tfar"] < 25) & ((s.S.N[q["primID"]] * D).sum(1) > 0)).reshape(3, -1).mean(1).min()) > .1
     def libre(s, p, n, hauts): return float(s.S.S.run(np.array([[p[0], p[1] + h, p[2]] for h in hauts], "f4"), np.tile(np.asarray(n, "f4"), (len(hauts), 1)), query="DISTANCE").min())
 
 
@@ -314,7 +319,9 @@ class Jardin:
         """la lumière de chaque carte : au soleil, ou à l'ombre d'un mur (bleutée)"""
         P = np.array([k[1:4] for k in s.K]); l, a = np.array([k[4:6] for k in s.K]).T; v = np.zeros(len(P)); B = np.cross(SOL, [0, 1., 0]); B /= np.linalg.norm(B)
         for u, w in ((0, .62), (.28, .5), (-.28, .5), (0, .85), (0, .3)): Q = P + np.c_[0 * a, a * w, 0 * a] + SOL * (.62 * np.maximum(l, a * .6))[:, None] + B * (u * l)[:, None]; v += scene.libre(Q.astype("f4"), np.broadcast_to(SOL.astype("f4"), Q.shape)) / 5
-        ombre, plein = np.array(((.56, .63, .80), (1., 1., 1.)) if not SOIR else ((.60, .55, .70), (1.12, .84, .60))); s.ton = np.array([k[6] for k in s.K]) * (ombre * (1 - v[:, None]) + plein * v[:, None])
+        ombre, plein = np.array(((.56, .63, .80), (1., 1., 1.)) if not SOIR else ((.60, .55, .70), (1.06, .88, .72)))
+        if SOIR: plein = np.where(np.array([DESSINS[k[0]][6] == DOREE for k in s.K])[:, None], (1., .93, .88), plein)   # une herbe déjà dorée virait à l'orange vif
+        s.ton = np.array([k[6] for k in s.K]) * (ombre * (1 - v[:, None]) + plein * v[:, None])
     def emballer(s, paquet, morceau):
         """les cartes de ce morceau : le jeu les range à chaque image, de la plus proche à la plus lointaine ; une petite plante ne se dessine que de près"""
         from emballage import octets

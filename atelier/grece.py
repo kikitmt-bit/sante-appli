@@ -21,7 +21,7 @@ ICI = Path(__file__).resolve().parent; SOIR = grece_lumiere.SOIR; SORTIE = nivea
 ROULES = [(0, 1985), (1985, 2690), (2690, 3440), (3440, 9999)]   # chaque morceau : le bout de l'axe qu'on y roule
 LIEUX = [[0, "Le petit port"], [205, "La route de la falaise"], [590, "Le premier lacet"], [700, "La côte rouge"], [860, "Les figuiers de barbarie"], [1085, "Le troisième lacet"], [1265, "La ruelle des moulins"], [1420, "Les moulins"], [1545, "La place du couchant"], [1640, "Les maisons blanches"], [1755, "La place de l'église"], [1850, "Les coupoles bleues"], [2090, "Le balcon"], [2420, "Le bord du volcan"], [2660, "Les vignes"], [2850, "Le vieux chemin"], [3010, "La chapelle du cap"], [3140, "La dernière montée"], [3560, "Les cyprès"], [3890, "Le grand virage"], [4010, "Le monastère"]]
 SOURCES = ("grece_trace.py", "grece_hauteurs.npy", "trace.py", "relief.py")
-ecrire = lambda nom, a, q=92: (Image.fromarray(np.clip(np.round(a), 0, 255).astype("u1")).save(SORTIE / (nom + ".webp"), "WEBP", quality=q, method=6), dire(nom, (SORTIE / (nom + ".webp")).stat().st_size // 1024, "Ko"))[1]
+ecrire = lambda nom, a, q=92: (Image.fromarray(np.clip(np.round(a), 0, 255).astype("u1")).save(SORTIE / (nom + ".webp"), "WEBP", quality=q or 100, lossless=not q, method=6), dire(nom, (SORTIE / (nom + ".webp")).stat().st_size // 1024, "Ko"))[1]
 
 
 def nappe(R, k): return niveau.garder(f"grece-nappe{k}", SOURCES + ("grece_nappe.py", "maillage.py"), lambda: grece_nappe.surface(R, *ROULES[k]))   # une par morceau : serrée près de ce qu'on y roule, large au loin
@@ -89,7 +89,7 @@ def eclairer(R, scene, v):
         return np.concatenate([np.c_[X[s] - np.sin(H[s]) * r + np.cos(H[s]) * c, Y[s] + h, Z[s] + np.cos(H[s]) * r + np.sin(H[s]) * c] for r, c, h in places] + ([tour(12, 14, 6)] if not k else []) + ([tour(R.arrivee - 6, 16, 8), tour(R.arrivee - 6, 30, 22)] if k == 3 else []))
     dist = lambda x, z: R.arbre.query(np.c_[x, z])[0]; m = range(len(FENETRES)); p = grece_formes.regarder(v.L, scene, [yeux(k, 9, ((5.5, 0, 2.3), (6.5, -1.4, 3.5), (6.5, 1.4, 3.5))) for k in m], [yeux(k, 3, ((4.6, 0, 1.9), (7.4, -1.5, 3.7), (7.4, 1.5, 3.7), (6, 0, 2.8))) for k in m], dist)
     qui, n = grece_formes.proprietaires(v.L); u = R.voie.place(X, Z)[1][:R.arrivee + 26]; q = grece_formes.garder_vus(v.L, grece_camera.Camera((X, Z, Y, H)).murs(scene, qui, n, n + len(v.L), [(np.flatnonzero(u >= a - 30)[0] - 8 * (k == 0), np.flatnonzero(u <= b + 30)[-1]) for k, (a, b) in enumerate(ROULES)], R.arrivee + 26), n); dire(q, "murs de plus, que la caméra voit")
-    scene.yeux = [yeux(k, 5, ((4.6, 0, 1.6), (6.5, -2.5, 2.4), (6.5, 2.5, 2.4), (7.4, 0, 4.2))) for k in m]; dire(f"{p:.0%} des faces se voient"); I, note = grece_formes.cuire(v.L, scene, dist); dire("la lumière des murs", note); grece_formes.eclairer(v.L, scene); v.jardin.eclairer(scene); dire("la lumière des petites pièces et des plantes ;", v.jardin.ecartees, "cartes écartées d'un mur,", "{} gardent un biais plus petit, {} bouquets à cheval sur un mur ôtés".format(*v.jardin.recollees))
+    scene.yeux = [yeux(k, 5, ((4.6, 0, 1.6), (6.5, -2.5, 2.4), (6.5, 2.5, 2.4), (7.4, 0, 4.2))) for k in m]; dire(f"{p:.0%} des faces se voient"); I, note = grece_formes.cuire(v.L, scene, dist); dire("la lumière des murs", note); grece_formes.eclairer(v.L, scene); v.jardin.eclairer(scene); dire("la lumière des petites pièces et des plantes ;", v.jardin.enfermees, "plantes ôtées d'une maison,", v.jardin.ecartees, "cartes écartées d'un mur,", "{} gardent un biais plus petit, {} bouquets à cheval sur un mur ôtés".format(*v.jardin.recollees))
     Image.fromarray(np.clip(np.round(I * .75 * 255), 0, 255).astype("u1")).save(SORTIE / "clarte.webp", "WEBP", quality=97, method=4); dire("clarte", (SORTIE / "clarte.webp").stat().st_size // 1024, "Ko"); return I
 
 
@@ -102,7 +102,7 @@ def images(R, scene, v, seuls, essai):
 
 def fixes():
     """ce qui ne dépend pas du terrain ; le soir, le ciel et les nuages seulement : fabriquer.py prend le reste dans niveau-grece/ (« base »)"""
-    ecrire("ciel", grece_ciel.ciel(), 95); Image.fromarray(grece_ciel.nuages()).save(SORTIE / "nuages.webp", "WEBP", quality=92, method=4, exact=True)
+    ecrire("ciel", grece_ciel.ciel(), 0); Image.fromarray(grece_ciel.nuages()).save(SORTIE / "nuages.webp", "WEBP", quality=92, method=4, exact=True)
     if SOIR: return
     Image.fromarray(planche.image(grece_plantes.dessiner())).save(SORTIE / "feuilles.webp", "WEBP", quality=94, method=6); Image.fromarray(grece_plantes.touffes()).save(SORTIE / "touffes.webp", "WEBP", quality=94, method=6, exact=True)
     ecrire("rides", grece_ciel.rides(), 92); [ecrire(nom, np.dstack([d, d[..., :1] * 0 + 128]), 93) for nom, d in (("dalles", grece_ciel.dalles()), ("quai", grece_ciel.quai()))]; Image.fromarray(motifs.image(grece_motifs.planche())).save(SORTIE / "facades.webp", "WEBP", quality=95, method=6)

@@ -334,6 +334,7 @@ def planter(v):
             u += h.uniform(.5, 1.5) * pas; d = demi(u) + d0 + (d1 - d0) * h.random() ** 1.3; x, z = v.point(u, d * cote); f = tirage(h, *mel); e = ESPACE[f]
             if not libre(x, z, e) or v.R.eau(np.array([x]), np.array([z]))[0] < 2.5 or not place(x, z, e): continue
             k = {"bougainvillier": h.uniform(1.6, 2.4), "agave": h.uniform(.65, 1.05), "barbarie": h.uniform(.7, 1.1), "cypres": h.uniform(.55, 1.), "olivier": h.uniform(.7, 1.05), "figuier": h.uniform(.7, 1.), "tamaris": h.uniform(.6, .9)}.get(f, h.uniform(.8, 1.25)); J.planter(f, x, float(v.sol([x, z])[0]), z, k, roses(h) if f[0] == "b" and f[1] == "o" else None)
+    seules = [q for q in v.plantes if q[0] in ("grimper", "geranium", "basilic", "agave") or not J.murs.dedans(q[1:4])]; J.enfermees = len(v.plantes) - len(seules); v.plantes = seules   # derrière un mur de jardin, il y avait parfois la maison du voisin
     for q in v.plantes: J.grimper(*q[1:]) if q[0] == "grimper" else J.planter(*q[:4], q[4] if q[4] is not None else 1., q[5])
     for i, q in enumerate(SEMIS): talus(*q, 200 + i)
     J.ecartees = J.degager(); J.recollees = J.recoller(v.L)

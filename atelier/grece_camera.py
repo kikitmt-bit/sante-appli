@@ -57,11 +57,11 @@ class Camera:
         return un(f + d * x[:, None] + h * y[:, None])
 
     def en_roulant(s, m, g, n):
-        """la caméra, au mètre m de la route, derrière un cycliste qui roule plus ou moins vite ; l'image est un peu plus large que la vraie : elle s'incline dans les virages -> l'œil, les rayons"""
+        """la caméra, au mètre m de la route, derrière un cycliste qui roule plus ou moins vite ; l'image est plus grande que la vraie : elle s'incline dans les virages, un écran très large (21/9) voit plus loin sur les côtés, un téléphone tenu debout plus haut et plus bas -> l'œil, les rayons, et ceux qui servent (une croix : les quatre coins ne se voient jamais)"""
         u = g.random(); c = g.uniform(-1.2, 1.2); pied = s.place(m, c); o = pied + [0, 2.75 + .35 * u + g.uniform(-.3, .1), 0]; a = s.avancer(m, 4.4 + 3.1 * u); d = s.place(s.avancer(a, 7.), c * .5); b = s.place(a, c); d[1] = d[1] - (d[1] - pied[1]) * .88 - .25
         a0 = np.arctan2(b[0] - o[0], b[2] - o[2]); e = np.arctan2(d[0] - o[0], d[2] - o[2]) - a0; e = (e + np.pi) % (2 * np.pi) - np.pi; l = np.hypot(d[0] - o[0], d[2] - o[2])
         if abs(e) > .2: d[0], d[2] = o[0] + np.sin(a0 + np.sign(e) * .2) * l, o[2] + np.cos(a0 + np.sign(e) * .2) * l
-        return o, s.rayons(o, d, 1.28, .75, .055, n, g)
+        x, y = (((np.arange(q) + .5) / q * 2 - 1) * t for q, t in zip(n, (1.8, 1.04))); return o, s.rayons(o, d, 1.8, 1.04, .055, n, g), ((np.abs(y)[:, None] < .78) | (np.abs(x) < .62)).ravel()
 
     def en_photo(s, m, g, n):
         """une photo de la fin, d'un cycliste au mètre m"""
@@ -71,7 +71,7 @@ class Camera:
         """qui se voit : pour chaque triangle bâti de la scène, qui : son propriétaire (les cartes d'abord, qui ne se voient que de face) ; plages : les mètres de la route de chaque morceau -> (combien, morceaux), des oui ou non"""
         M = np.arange(-8., fin, pas); G = np.random.default_rng(11).integers(0, 2 ** 31, (len(M), 2)); V = np.zeros((combien, len(plages)), bool); premier = scene.sol; n = premier + len(qui); C = Corps(scene.socle.T, np.r_[np.zeros(premier, bool), qui < cartes], np.zeros(n, bool))
         def un_oeil(i):
-            g = np.random.default_rng(G[i]); m = M[i]; p = np.concatenate([C.toucher(*s.en_roulant(m, g, (256, 144))), C.toucher(*s.en_photo(max(m, 0.), g, (72, 72)))]) - premier; return i, np.unique(qui[p[p >= 0]])
+            g = np.random.default_rng(G[i]); m = M[i]; o, D, k = s.en_roulant(m, g, (360, 208)); p = np.concatenate([C.toucher(o, D[k]), C.toucher(*s.en_photo(max(m, 0.), g, (72, 72)))]) - premier; return i, np.unique(qui[p[p >= 0]])
         with ThreadPoolExecutor(4) as E:
             for i, q in E.map(un_oeil, range(len(M))): V[np.ix_(q, [a <= M[i] <= b for a, b in plages])] = True
         return V
@@ -79,8 +79,8 @@ class Camera:
     def bouts(s, C, qui, combien, L, longueur=8., images=6):
         """d'où se voit chaque chose : pour chaque bout de route (L : leurs numéros), six images, sur sa longueur et deux mètres de plus : le jeu ne refait sa liste que tous les deux mètres. Entre deux rayons voisins qui ne touchent pas la même chose, quatre de plus : une crête au loin ne fait qu'un point de haut -> (combien, bouts), des oui ou non"""
         V = np.zeros((combien, len(L)), bool); G = np.random.default_rng(12).integers(0, 2 ** 31, (len(L), 2))
-        def une_image(m, g, x=288, y=162):
-            o, D = s.en_roulant(m, g, (x, y)); vus, q = C.toucher(o, D, chacun=True); q, D = np.where(q < 0, -1, qui[q]).reshape(y, x), D.reshape(y, x, 3); a, b = q[1:] != q[:-1], q[:, 1:] != q[:, :-1]; A, B = np.r_[D[1:][a], D[:, 1:][b]], np.r_[D[:-1][a], D[:, :-1][b]]
+        def une_image(m, g, x=405, y=225):
+            o, D, k = s.en_roulant(m, g, (x, y)); vus, r = C.toucher(o, D[k], chacun=True); q = np.full(x * y, -2); q[k] = np.where(r < 0, -1, qui[r]); q, D = q.reshape(y, x), D.reshape(y, x, 3); a, b = (q[1:] != q[:-1]) & (np.minimum(q[1:], q[:-1]) > -2), (q[:, 1:] != q[:, :-1]) & (np.minimum(q[:, 1:], q[:, :-1]) > -2); A, B = np.r_[D[1:][a], D[:, 1:][b]], np.r_[D[:-1][a], D[:, :-1][b]]
             t = ((np.arange(4) + g.random((len(A), 4))) / 4)[..., None]; return np.r_[qui[vus], qui[C.toucher(o, un(A[:, None] * t + B[:, None] * (1 - t)).reshape(-1, 3))]]
         def un_bout(j):
             g = np.random.default_rng(G[j]); M = L[j] * longueur - .3 + (np.arange(images) + g.random(images)) / images * (longueur + 2.8); return j, np.unique(np.concatenate([une_image(m, g) for m in M]))
