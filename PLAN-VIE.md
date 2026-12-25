@@ -97,3 +97,6 @@ Kiki (`d4_`) : tout gardé, les trois cloches comprises, sauf la vache blanche e
   - Les trois cloches sont dans le jeu (`clarines`, `clarine_seule`, `clarine_ronde`) : chaque troupeau a la sienne pour toute la sortie
 - [x] 27. Essais bons (17, puis 4 sur la version finale) ; page de Kiki mise à jour, réponses sous `e5_<nom>` et `mot5`. `outils/vie_film.py --qui vache_couchee` : la bête à suivre de près
   - Pas vérifié : les sons à l'oreille, la fluidité sur l'écran du vélo
+
+## Validé par Kiki (25/12, 14 h 20)
+Cinquième passe (`e5_`) : les sept choses gardées, rien à revoir ni à jeter. **Plus rien n'attend un choix d'image dans le monde vivant.** Reste, avant la mise en ligne : l'accord de Kiki, et la mesure sur l'écran du vélo par le compte du PC (`?vie=0` contre `?vie=1`, deux cyclistes ; puis l'averse).
