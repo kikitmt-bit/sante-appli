@@ -7,6 +7,11 @@ from japon_pays import AR, L1, L2, LA, N, PN, PO, R, RA, SO, SV, TU, VI, VT, lis
 SORTES = ["feuillu", "cedre", "erable", "pin", "bambou", "buisson"]
 _U = [0, 250, 262, 480, 500, 1900, 1915, 2195, 2210, 2600, 2620, L1 + 18, L1 + 33, L2 - 11, L2 + 4, PO - 78, PO - 68, PO + 42, PO + 52, TU, SO + 62, N]; _D = [46, 46, 11, 9, 7, 8, 110, 105, 80, 70, 12, 12, 60, 60, 11, 10, 12, 12, 7.5, 6.8, 9, 8.5]
 _V = [0, 470, 490, 1880, 1930, 2230, 2240, 2640, 2660, L1 + 23, L1 + 38, L2 - 11, L2 + 9, L2 + 24, RA - 11, RA + 4, TU, SO + 12, N]; _E = [90, 90, 30, 30, 400, 400, 400, 300, 14, 10, 8, 8, 8, 170, 170, 6.8, 6.8, 400, 400]
+RIVE = ((292, 6.4, 2, 8.2, "erable"), (314, 9.5, 3, 9.0, "pin"), (347, 7.2, 0, 11.0, "clair"), (356, 11.5, 0, 8.5, "bleu"), (398, 6.8, 3, 10.0, "pin"), (409, 9.2, 3, 8.2, "pin"), (447, 6.0, 2, 8.8, "erable"), (458, 5.9, 0, 9.5, "clair"),
+    (4247, 8.6, 0, 9.0, "clair"), (4272, 9.4, 2, 8.0, "erable"), (4303, 8.8, 0, 10.0, "bleu"), (4474, 7.6, 3, 9.5, "pin"), (4486, 11.0, 3, 8.0, "pin"), (4522, 6.8, 0, 10.0, "clair"), (4561, 6.4, 2, 8.4, "erable"), (4588, 6.6, 3, 9.5, "pin"), (4612, 6.2, 0, 9.0, "clair"),
+    (1254, 7.4, 3, 9.0, "pin"), (1288, 7.0, 2, 8.4, "erable"), (1332, 7.6, 0, 10.0, "clair"), (1341, 11.0, 0, 8.0, "bleu"), (1384, 7.2, 3, 9.5, "pin"), (1906, 8.4, 0, 12.0, "clair"),
+    (2646, 7.8, 2, 9.5, "erable"), (2694, 8.4, 0, 12.0, "clair"), (2838, -7.8, 3, 11.0, "pin"), (2912, -8.0, 2, 11.0, "erable"), (2958, -8.6, 3, 11.0, "pin"), (3112, -7.8, 0, 12.0, "clair"), (3150, -7.4, 3, 11.0, "pin"), (3196, -7.6, 2, 10.0, "erable"),
+    (3276, 8.2, 2, 9.5, "erable"), (3306, 9.0, 0, 11.0, "clair"), (3566, 7.6, 3, 11.0, "pin"), (3618, 8.0, 0, 12.0, "clair"), (3652, 7.4, 2, 10.5, "erable"), (3676, 8.2, 3, 10.5, "pin"))
 def ouvert(u, o):
     """jusqu'où le pays est dégagé, de ce côté de la route"""
     return np.where(o > 0, np.interp(u, _V, _E), np.interp(u, _U, _D))
@@ -58,6 +63,9 @@ def semer(places):
             q += pas * g.uniform(.7, 1.4)
     rang(492, 562, -6.2, 15, 2, 8.6, "erable"); rang(640, 1190, -5.9, 13.5, 2, 9., "erable"); rang(1670, 1860, 7.6, 26, 3, 8.5, "pin"); rang(AR - 572, AR - 42, 6.4, 34, 3, 9, "pin"); rang(130, 240, -9.5, 16, 2, 5.5, "erable"); rang(2120, 2190, -8.5, 26, 2, 6.5, "erable")
     u = np.repeat(np.arange(1434, 1656, 1.1), 14); m = len(u); o = np.tile([-4.9, -6.2, -7.8, -9.8, -12, -14.5, -17.5, -21, 4.8, 6., 7.6, 9.5, 12., 15.], m // 14) + g.uniform(-.8, .8, m); q = J.pos(u + g.uniform(-1, 1, m), o); e, _ = J.eau_ici(*q.T); d = J.place(*q.T)[0]; k = (e < -.6) & (d > 4.5) & (g.random(m) < .62); noter(q[k, 0], q[k, 1], 4, g.uniform(10.5, 14.5, k.sum()), "bambou")   # le passage dans les bambous
+    # sur la rive, au soleil : le soleil est à gauche, assez bas ; leur ombre traverse la route (25/12). Entre eux, toujours une fenêtre sur le lac et sur la grande montagne
+    for u_, o_, s_, h_, t_ in RIVE:
+        p = J.pos(float(u_), o_); assert not any(np.hypot(p[0] - X, p[1] - Y) < r_ for X, Y, r_ in places) and J.eau_ici(p[0], p[1])[0] < .5, ("un arbre dans l'eau ou dans une maison", u_); noter([p[0]], [p[1]], s_, h_, t_, int(u_) % 6)
     x, y, haut, sorte, teinte, graine = (np.concatenate([l[i] for l in L]) for i in range(6)); d, u, o = J.place(x, y); T = dict(x=x, y=y, z=hauteur_pied(x, y, d, u, o), h=haut, sorte=sorte, teinte=teinte, graine=graine, d=d, u=u, o=o); return T
 def hauteur_pied(x, y, d, u, o): z = J.sol(x, y); k = (d < 11.9) & ~J.couvert(u); z[k] = J.bande(u[k], o[k]); return z - .15
 

@@ -20,8 +20,8 @@ def ruban(im):
     for k in range(im.bandes):
         a, b = im.a + k * im.par, min(im.a + (k + 1) * im.par, im.b)
         if b - a < .5: continue
-        u = rangs(a, b); m = len(u); W = {c: J.mur(u, c)[0] for c in (1, -1)}
-        def col(c): w = W[c]; o = np.ones(m); return [3.25 * o, 3.9 * o, w, w + .25, w * .5 + 3.2, 6.6 * o, 8. * o]
+        u = rangs(a, b); m = len(u); W = {c: J.mur(u, c) for c in (1, -1)}
+        def col(c): w, H = W[c]; o = np.ones(m); k = H > 0; return [3.25 * o, np.where(k, w - .58, 3.9), np.where(k, w - .47, .5 * w + 1.95), np.where(k, w + .06, w), w + .25, w * .5 + 3.2, 6.6 * o, 8. * o]
         G = [-q for q in col(-1)[::-1]] + [np.full(m, v) for v in (-2.85, -1.4, 0, 1.4, 2.85)] + col(1); o = np.stack(G, 1); n = o.shape[1]; uu = np.repeat(u[:, None], n, 1); q = J.pos(uu.ravel(), o.ravel()); z = RZ.creuser(uu, o, J.bande(uu, o)).ravel(); A, Bv = im.route(uu.ravel(), o.ravel(), k); V.append(np.c_[q, z]); U.append(np.c_[A, Bv]); O.append(o.ravel()); i = (np.arange(m - 1)[:, None] * n + np.arange(n - 1)).ravel(); g = ~((np.abs(uu[:-1, :-1].ravel() - J.PN) < 6.8) & (np.minimum(np.abs(o[:-1, :-1]), np.abs(o[:-1, 1:])).ravel() > 3.8) & (np.maximum(np.abs(o[:-1, :-1]), np.abs(o[:-1, 1:])).ravel() < 4.6)); i = i[g] + n0; I.append(np.concatenate([np.c_[i, i + 1, i + n + 1], np.c_[i, i + n + 1, i + n]])); n0 += m * n   # sous le pont, on voit à travers
     if im.a < 1:   # la route continue derrière la ligne de départ : la caméra y est
         q, z_, b_, o_ = V[0][:n, :2], V[0][:n, 2], U[0][:n], O[0][:n]; l = np.array([-16., -8., 0.]); V.append(np.concatenate([np.c_[q + J.TA[0] * d_, z_] for d_ in l])); U.append(np.tile(b_, (3, 1))); O.append(np.tile(o_, 3)); i = (np.arange(2)[:, None] * n + np.arange(n - 1)).ravel() + n0; I.append(np.concatenate([np.c_[i, i + 1, i + n + 1], np.c_[i, i + n + 1, i + n]])); n0 += 3 * n

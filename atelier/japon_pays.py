@@ -180,12 +180,12 @@ def couverture(u, o, z=None):
     if z is None: x_, y_ = np.moveaxis(pos(u, o), -1, 0); z = sol(x_, y_)
     a = np.abs(o); return np.where(a > 11.5, z, np.maximum(z, alt(u) + 6.5 - np.maximum(0, a - 5.2) * 1.05))
 def bande(u, o):
-    """la hauteur du sol au mètre u, à l'écart o (|o| <= 12). Le mur est une marche entre son pied et 25 cm derrière"""
+    """la hauteur du sol au mètre u, à l'écart o (|o| <= 12). Le mur est une marche entre 6 et 25 cm derrière son pied : jamais devant ses pierres ; sous le caniveau, le sol est 20 cm plus bas : jamais dans la rigole"""
     u, o = np.broadcast_arrays(np.asarray(u, float), np.asarray(o, float)); a = np.abs(o); y = alt(u); x_, y_ = np.moveaxis(pos(u, o), -1, 0); z = sol(x_, y_)
     for c in (1, -1):
-        O, H = mur(u, c); m = (o * c > 0); base = np.where(H > 0, O, 3.9); plus = H * (1 - liss(O + 1, BORD, a)); t = liss(base, base + 5.5, a); y = np.where(m, np.where(a <= base + .01, y - .03 * liss(DEMI, 3.9, a), np.maximum((alt(u) - .05) * (1 - t) + z * t, -9e9) + plus * liss(base, base + .25, a)), y)
+        O, H = mur(u, c); m = (o * c > 0); base = np.where(H > 0, O, 3.9); plus = H * (1 - liss(O + 1, BORD, a)); t = liss(base, base + 5.5, a); y = np.where(m, np.where(a <= base + np.where(H > 0, .061, .01), y - np.where((H > 0) & (a > base - .5), .20, .03 * liss(DEMI, 3.9, a)), np.maximum((alt(u) - .05) * (1 - t) + z * t, -9e9) + plus * liss(base + .06, base + .25, a)), y)
     for a0, a1, q in QUAIS: y = np.where((u > a0) & (u < a1) & (o > q), np.minimum(y, BAS - 1.2), y)   # le quai tombe droit dans l'eau
-    bord = np.maximum(4.6, np.where(o > 0, mur(u, 1)[0], mur(u, -1)[0]) + .02)   # le mur d'après la sortie commence déjà dans le tunnel : sa marche reste derrière la paroi
+    bord = np.maximum(4.6, np.where(o > 0, mur(u, 1)[0], mur(u, -1)[0]) + .07)   # le mur d'après la sortie commence déjà dans le tunnel : sa marche reste derrière la paroi
     for a0, a1 in TUNNELS: y = np.where((u > a0 + .4) & (u < a1 - .4) & (a > bord), couverture(u, o, z), np.where((u > a0) & (u < a1) & (a <= bord), alt(u), y))   # au-dessus des tunnels
     pont = liss(7.5, 5.5, np.abs(u - PN)); return np.where((a > 4.1) & (pont > 0), y * (1 - pont) + np.minimum(y, z) * pont, y)
 

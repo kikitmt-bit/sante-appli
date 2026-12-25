@@ -46,6 +46,10 @@ def massifs():
         for u in np.linspace(a, b, n) + g.uniform(-.9, .9, n): oo = o + g.uniform(-.7, .7); x, y = J.pos(u, oo); d, uu, o2 = J.place(x, y); e = g.uniform(*r); L.append((float(x), float(y), float(J.bande(uu, o2)[0]) - .1, e, e * g.uniform(.72, .9), cs[g.integers(0, len(cs))]))
     bleu, mauve, rose, blanc = ("bleu", "bleu", "mauve"), ("bleu", "mauve", "mauve"), ("mauve", "rose"), ("blanc", "blanc")
     rang(PO - 25, PO - 8.5, -6.3, 8, [bleu, mauve, bleu, rose], (1.0, 1.7)); rang(PO - 22, PO - 10, -8.8, 4, [bleu, mauve], (1.1, 1.7)); rang(PO + 8.5, PO + 34, -6.4, 9, [bleu, mauve, blanc], (.9, 1.6)); rang(PO - 62, PO - 40, 5.0, 4, [blanc, rose], (.5, .8)); rang(PO - 30, PO - 18, 5.1, 3, [blanc], (.45, .7)); rang(20, 130, 5.4, 22, [bleu, mauve, rose, blanc]); rang(2250, 2300, -5.6, 7, [bleu, rose]); rang(L2 - 61, L2 - 21, 6.6, 6, [mauve, blanc]); rang(AR - 322, AR - 292, -6.6, 7, [bleu, mauve, blanc])
+    g = np.random.default_rng(25); rang(277, 306, 5.5, 8, [bleu, mauve, blanc]); rang(326, 341, 5.4, 4, [rose, blanc], (.6, 1.1)); rang(372, 394, 5.6, 6, [blanc, bleu], (.7, 1.3)); rang(436, 466, 5.3, 7, [mauve, bleu, rose], (.7, 1.3)); rang(300, 352, -5.9, 10, [bleu, bleu, mauve, blanc], (.8, 1.5)); rang(402, 432, -5.8, 6, [rose, blanc], (.7, 1.2))   # le long du premier lac, après le passage à niveau
+    rang(4322, 4352, 5.5, 8, [blanc, bleu, mauve], (.7, 1.3)); rang(4352, 4432, -6.2, 16, [bleu, mauve, bleu, blanc], (.9, 1.7)); rang(4498, 4516, 5.4, 5, [rose, blanc], (.6, 1.1)); rang(4530, 4556, 5.4, 6, [bleu, mauve], (.7, 1.3)); rang(4560, 4620, -6.1, 12, [blanc, rose, mauve], (.8, 1.5))   # le long du second
+    rang(142, 236, -5.7, 10, [blanc, rose, mauve], (.7, 1.3)); rang(1296, 1330, -6.0, 6, [bleu, blanc], (.7, 1.3)); rang(1738, 1796, -6.1, 8, [mauve, bleu, blanc], (.7, 1.4)); rang(1918, 1929, 5.6, 3, [bleu, mauve], (.8, 1.2)); rang(1916, 1929, -5.7, 3, [blanc, rose], (.8, 1.2))
+    rang(2634, 2662, -5.8, 5, [blanc, bleu], (.7, 1.2)); rang(2806, 2866, 6.5, 9, [bleu, mauve, blanc], (.8, 1.4)); rang(2902, 2966, 6.5, 9, [rose, blanc, mauve], (.8, 1.4)); rang(3052, 3108, 6.5, 8, [bleu, bleu, mauve, blanc], (.8, 1.5)); rang(3286, 3330, -6.2, 7, [blanc, bleu], (.8, 1.4)); rang(3478, 3556, -6.3, 12, [mauve, bleu, rose, blanc], (.8, 1.5)); rang(3594, 3664, -6.2, 10, [blanc, bleu, mauve], (.8, 1.4))   # la plaine, puis au-dessus des murs, dans la montée et sur la crête
     return L + O.verdure(maisons())
 
 
@@ -57,7 +61,7 @@ def ouvrages():
         b = neuf(); B.maison(b, m["x"], m["y"], m["h"], m["cap"], m["l"], m["p"], m["niveaux"], m["couleur"], m["quatre"], m["graine"], m.get("auvent", O.galerie(m) if m["ou"] == "village" else True), m.get("facade", "facade")); u = float(J.place(m["x"], m["y"])[1][0]); L.append((m["ou"], b, 700., u, u))
     for u0, u1, c, o, *_ in J.MURS: b = neuf(); B.murs(b, lambda q, k=(u0 + u1) / 2: abs(q - k) < .1); L.append(("mur", b, 230., u0, u1)); b = neuf(); B.caniveau(b, u0, u1, c, o); L.append(("caniveau", b, 90., u0, u1))
     for q in J.GLISSIERES:
-        for a in np.arange(q[0], q[1], 60.): b = neuf(); e = min(a + 60, q[1]); B.glissiere(b, a, e, q[2], q[3]); L.append(("glissiere", b, 190., a, e))
+        for a in np.arange(q[0], q[1], 60.): b = neuf(); e = min(a + 60, q[1]); B.glissiere(b, a, e, q[2], q[3], q[0], q[1]); L.append(("glissiere", b, 190., a, e))
     for q in J.GARDE_CORPS:
         for a in np.arange(q[0], q[1], 60.): b = neuf(); e = min(a + 60, q[1]); B.garde_corps(b, a, e, q[2], q[3]); L.append(("garde-corps", b, 130., a, e))
     for q in J.RONDINS:

@@ -1,8 +1,10 @@
 """Le parcours japonais, ce qui pousse dans un morceau, prêt pour le jeu : les bouquets des arbres (matière « jfeuilles »), leurs troncs, les massifs de fleurs, l'herbe (« jherbe »)."""
+from pathlib import Path
 import numpy as np
 from scipy.spatial import cKDTree
-import emballage, japon_arbres as A, japon_riz as RZ, japon_sol as G, japon_nappe as W, japon_pays as J, japon_planche as D, japon_semis as S
+import emballage, japon_arbres as A, japon_contours as CO, japon_riz as RZ, japon_sol as G, japon_nappe as W, japon_pays as J, japon_planche as D, japon_semis as S
 from japon_pays import liss
+PLANCHES = Path(__file__).resolve().parent.parent / "niveau-japon"
 
 CASE_DE = {"feuillu": "feuillu", "cedre": "cedre", "erable": "erable", "pin": "pin", "bambou": "bambou", "buisson": "buis"}
 class Alea:
@@ -34,10 +36,23 @@ class Bouquets:
     """des cartes : place, demi-largeur, demi-hauteur, angle, case de la planche, deux couleurs"""
     def __init__(s): s.L = []
     def mettre(s, P, w, h, a, case, sombre, clair, miroir=None): n = len(P); s.L.append(tuple(np.broadcast_to(np.asarray(v, float), (n, *np.shape(v)[1:]) if np.ndim(v) > 1 else (n,)).copy() for v in (P, w, h, a, case, sombre, clair, np.zeros(n) if miroir is None else miroir)))
-    def emballer(s, paquet, portee=np.inf, matiere="jfeuilles"):
-        P, w, h, a, case, so, cl, mi = (np.concatenate([l[i] for l in s.L]) for i in range(8)); n = len(P); cx, cy = np.array([-1, 1, 1, -1.]), np.array([-1, -1, 1, 1.]); x, y = cx * w[:, None], cy * h[:, None]; c, k = np.cos(a)[:, None], np.sin(a)[:, None]; X, Y = x * c - y * k, x * k + y * c
-        i, j = np.mod(case, 8), np.floor(case / 8); m = 3.; u = (i[:, None] * 256 + np.where((cx > 0) ^ (mi[:, None] > .5), 256 - m, m)) / 2048; v = (j[:, None] * 256 + np.where(cy > 0, m, 256 - m)) / 1024; r = lambda q: np.repeat(q, 4, 0); G = np.stack([P[:, 0], P[:, 2] - J.ALT0, -P[:, 1]], 1); k = np.arange(n)[:, None] * 4
-        paquet.maille(matiere, -2, {"position": r(G), "aCoin": np.round(np.stack([X, Y], 2).reshape(-1, 2) / 12 * 32767).astype("i2"), "uv": np.round(np.stack([u, v], 2).reshape(-1, 2) * 65535).astype("u2"), "aS": emballage.octets(np.c_[r(so), np.zeros(4 * n)]), "aK": emballage.octets(np.c_[r(cl), np.zeros(4 * n)])}, np.concatenate([k + [0, 1, 2], k + [0, 2, 3]]), portee=portee, trie=1); return n
+
+
+def ranger(x, y, portee=np.inf, pres=16., loin=32.):
+    """l'ordre où des cartes se peignent, la plus proche d'abord : on ne roule que dans un sens, on sait donc d'où chaque carreau se voit -> son carreau, son rang dans le carreau. Près de la route, des carreaux deux fois plus petits"""
+    d, _, _ = J.place(x, y); c = np.where(d < 60, pres, loin); i, j = np.floor(x / c).astype(np.int64), np.floor(y / c).astype(np.int64); r = np.zeros(len(x), np.int64)
+    for b in range(12): r |= (((i + 2048) >> b & 1) << 2 * b) | (((j + 2048) >> b & 1) << 2 * b + 1)
+    cle = r | (c == loin).astype(np.int64) << 24 | np.unique(np.broadcast_to(portee, len(x)), return_inverse=True)[1].astype(np.int64) << 25; _, k = np.unique(cle, return_inverse=True); n = np.bincount(k); mx, my = np.bincount(k, x) / n, np.bincount(k, y) / n
+    d, u, _ = J.place(mx, my); V = J.pos(np.clip(u - 12 - .6 * d, 0, J.N - 1), np.zeros(len(u))); return cle, np.hypot(x - V[k, 0], y - V[k, 1])   # vu d'un peu avant ; de plus loin s'il est loin de la route
+
+
+def emballer(paquet, lots):
+    """tous les bouquets en un seul maillage. lots : (des bouquets, la distance au-delà de laquelle ils ne se dessinent plus)"""
+    L = [(l, p) for b, p in lots for l in b.L]; P, w, h, a, case, so, cl, mi = (np.concatenate([l[i] for l, _ in L]) for i in range(8)); portee = np.concatenate([np.full(len(l[0]), p) for l, p in L]); n = len(P)
+    T = CO.contours(str(PLANCHES / "feuilles.webp"), 8, 4, 1, .40, 4)[case.astype(int)] * 256; m = np.where(mi > .5, -1., 1.)[:, None]; x, y = (T[..., 0] - 128) / 125 * m * w[:, None], (128 - T[..., 1]) / 125 * h[:, None]   # la carte de toujours, découpée au ras de ses feuilles
+    c, k = np.cos(a)[:, None], np.sin(a)[:, None]; X, Y = x * c - y * k, x * k + y * c; u, v = ((np.mod(case, 8) * 256)[:, None] + T[..., 0]) / 2048, ((np.floor(case / 8) * 256)[:, None] + T[..., 1]) / 1024
+    r = lambda q: np.repeat(q, 4, 0); G = np.stack([P[:, 0], P[:, 2] - J.ALT0, -P[:, 1]], 1); k = np.arange(n)[:, None] * 4; cle, rang = ranger(P[:, 0], P[:, 1], portee); deux = lambda q: np.concatenate([q, q])
+    paquet.maille("jfeuilles", -2, {"position": r(G), "aCoin": np.round(np.stack([X, Y], 2).reshape(-1, 2) / 12 * 32767).astype("i2"), "uv": np.round(np.stack([u, v], 2).reshape(-1, 2) * 65535).astype("u2"), "aS": emballage.octets(np.c_[r(so), np.zeros(4 * n)]), "aK": emballage.octets(np.c_[r(cl), np.zeros(4 * n)])}, np.concatenate([k + [0, 1, 2], k + [0, 2, 3]]), portee=deux(portee), cle=deux(cle), rang=deux(rang), trie=1); return n
 
 
 def arbres(T, C, u0, u1, b):
@@ -92,7 +107,8 @@ def massif(s, C, x, y, z, r, haut, couleurs, graine=0, dense=1.):
 def herbe(paquet, sol, C, u0, u1, M, im):
     """les touffes : serrées au bord de la route, plus grandes et plus rares dans les prés. Leur couleur est celle du sol où elles poussent"""
     L = [touffes(sol, C, 100 * i) for i in range(int(max(0, u0 - 15) // 100), int(min(J.N - 2, u1 + 66) // 100) + 1)]; u, X, Y, z, W, H, K, c = (np.concatenate(v) for v in zip(*L)); k = (u > u0 - 15) & (u < u1 + 66); X, Y, z, W, H, K, c = (v[k] for v in (X, Y, z, W, H, K, c))
-    n = len(X); r = lambda q: np.repeat(q, 4, 0); q = np.tile(np.array([[0, 0], [255, 0], [255, 255], [0, 255]]), (n, 1)); i = np.arange(n)[:, None] * 4; paquet.maille("jherbe", 2, {"position": r(np.stack([X, z - J.ALT0 - .03 - H * .10, -Y], 1)), "aC": emballage.octets(np.c_[r(c), r(K)]), "aQ": emballage.octets(np.c_[q, r(W * 100), r(H * 100)])}, np.concatenate([i + [0, 1, 2], i + [0, 2, 3]]), portee=62); return n
+    n = len(X); r = lambda q: np.repeat(q, 4, 0); t = K.astype(int); T = CO.contours(str(PLANCHES / "touffes.webp"), 4, 2, 3, .36, 4)[t % 8]; q = np.round(np.clip(np.stack([(T[..., 0] - .015) / .97, (1 - T[..., 1] - .01) / .975], 2), 0, 1) * 255).reshape(-1, 2); i = np.arange(n)[:, None] * 4; cle, rang = ranger(X, Y, loin=16.); deux = lambda q: np.concatenate([q, q])
+    paquet.maille("jherbe", 2, {"position": r(np.stack([X, z - J.ALT0 - .03 - H * .10, -Y], 1)), "aC": emballage.octets(np.c_[r(c), r(K)]), "aQ": emballage.octets(np.c_[q, r(W * 100), r(H * 100)])}, np.concatenate([i + [0, 1, 2], i + [0, 2, 3]]), portee=np.full(2 * n, 62.), cle=deux(cle), rang=deux(rang)); return n
 
 
 _POUSSES = []
@@ -101,8 +117,8 @@ def touffes(sol, C, u0):
     import japon_lieux as K_, japon_the as TH
     u1 = min(u0 + 100, J.N - 2); g = np.random.default_rng(int(u0) + 3); X, Y, W, H, K = [], [], [], [], []
     def semer(dens, a, b, larg, haut, sortes, cote):
-        n = int((u1 - u0) * (b - a) * dens); u = g.uniform(u0, u1, n); o = cote * g.uniform(a, b, n); k = (u > 0) & (u < J.N - 2); u, o = u[k], o[k]; q = J.pos(u, o); d, uu, oo = J.place(*q.T); k = (d > a - .15) & (d > 3.18) & ((d > 3.8) | (J.bruit(*q.T, 2.6, 74, 2) > -.02)); m, h_ = J.mur(uu, cote); k &= ~((h_ > .1) & (d - m > -.80) & (d - m < .16)); q, d = q[k], d[k]; n = len(q); s, th = G.fleuri(q[:, 0], q[:, 1], uu[k]); p = np.where(s > th, 3, np.where(s < -th - .03, 4, 0)); t = np.where(p > 0, np.where(g.random(n) < .5, p, 0), np.asarray(sortes)[g.integers(0, len(sortes), n)]); e = g.uniform(.75, 1.25, n) * (1 + .5 * J.bruit(q[:, 0], q[:, 1], 4, 72, 2)); X.append(q[:, 0]); Y.append(q[:, 1]); W.append(larg * e); H.append(haut * e * g.uniform(.85, 1.15, n)); K.append(t)
-    for c in (1, -1): semer(7.0, 3.2, 3.9, .34, .15, [1, 1, 7, 6], c); semer(6.0, 3.8, 4.9, .50, .34, [1, 1, 7, 6], c); semer(5.6, 4.7, 8.5, .74, .60, [0, 1, 6, 0, 6, 1, 2], c); semer(2.6, 8.5, 14, 1.05, .74, [0, 6, 0, 1, 6, 2], c); semer(.55, 14, 34, 1.7, .85, [0, 6, 6, 0], c)
+        n = int((u1 - u0) * (b - a) * dens); u = g.uniform(u0, u1, n); o = cote * g.uniform(a, b, n); k = (u > 0) & (u < J.N - 2); u, o = u[k], o[k]; q = J.pos(u, o); d, uu, oo = J.place(*q.T); k = (d > a - .15) & (d > 3.18) & ((d > 3.8) | (J.bruit(*q.T, 2.6, 74, 2) > -.14)); m, h_ = J.mur(uu, cote); k &= ~((h_ > .1) & (d - m > -.80) & (d - m < .16)); q, d = q[k], d[k]; n = len(q); s, th = G.fleuri(q[:, 0], q[:, 1], uu[k]); p = np.where(s > th, 3, np.where(s < -th - .03, 4, 0)); t = np.where(p > 0, np.where(g.random(n) < .5, p, 0), np.asarray(sortes)[g.integers(0, len(sortes), n)]); e = g.uniform(.75, 1.25, n) * (1 + .5 * J.bruit(q[:, 0], q[:, 1], 4, 72, 2)); X.append(q[:, 0]); Y.append(q[:, 1]); W.append(larg * e); H.append(haut * e * g.uniform(.85, 1.15, n)); K.append(t)
+    for c in (1, -1): semer(11.5, 3.16, 3.95, .42, .19, [1, 1, 7, 6], c); semer(8.0, 3.8, 4.9, .52, .36, [1, 1, 7, 6], c); semer(5.6, 4.7, 8.5, .74, .60, [0, 1, 6, 0, 6, 1, 2], c); semer(2.6, 8.5, 14, 1.05, .74, [0, 6, 0, 1, 6, 2], c); semer(.55, 14, 34, 1.7, .85, [0, 6, 6, 0], c)
     X, Y, W, H, K = (np.concatenate(v) for v in (X, Y, W, H, K)); d, u, o = J.place(X, Y); rue = (u > J.VI) & (u < J.SV - 4); k = ~RZ.dedans(u, o) & ~TH.dedans(d, u, o) & ~((np.abs(u - J.PN) < 14.5) & (d < 4.5)) & ~(rue & ((d < 3.92) | ((d < 13) & (g.random(len(d)) < .45)))) & ~(J.couvert(u) & (d < 4.7)) & K_.hors(X, Y); H = np.where(rue & (d < 16), H * .55, H); X, Y, W, H, K, d, u, o = (q[k] for q in (X, Y, W, H, K, d, u, o)); z = J.sol(X, Y); k = d < 11.9; z[k] = J.bande(u[k], o[k]); v = S.voile(C, X, Y, z + .2); c, vert = sol.couleur(X, Y, v, d, u, o); f = (S.lire_canopee(C, X, Y) - z) > 2; e, _ = J.eau_ici(X, Y); k = ((vert > .55) | (d < 4.3)) & ((e < -1.2) | ((o > 0) & (d < 4.42) & J.sur_quai(u))) & (g.random(len(X)) < np.where(f & (d > 9), .25, 1.)); X, Y, z, W, H, K, c = (q[k] for q in (X, Y, z, W, H, K, c)); c = c * g.normal(1.06, .06, len(c))[:, None]; f = (np.clip((5.2 - np.hypot(0, d[k])) / 1.4, 0, 1) * .62)[:, None]; l = c.sum(1, keepdims=True) / G.HERBE.sum(); c = c * (1 - f) + G.HERBE * np.minimum(l * 1.02, 1.05) * f; f = (K == 3) | (K == 4); l = np.minimum(l, 1.05); c[f] = (v3(150, 150, 150) * (l + (1 - l) * v3(-.05, 0, .30)))[f]   # une touffe fleurie porte ses vraies couleurs dans l'image ; contre le goudron, la terre ne déteint pas sur l'herbe
     U, O = np.meshgrid(np.arange(max(1, u0), u1, .30), np.arange(4.9, 46, .7), indexing="ij"); E = []   # des roseaux au bord de l'eau, par bouquets
     for co in (1, -1):

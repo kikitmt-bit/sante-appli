@@ -14,9 +14,13 @@ def potager(u, o, bord=0.):
     u, o = np.asarray(u, float), np.asarray(o, float); return np.any([(u > a + bord) & (u < b - bord) & (o > c + bord) & (o < e - bord) for a, b, c, e in POTAGERS], 0)
 def dedans(d, u, o): return the(d, u, o) | potager(u, o)
 
+def force(d, u, o):
+    """où est la terre du thé, de 0 à 1, bords adoucis"""
+    return np.max([liss(a, a + 2, u) * liss(b, b - 2, u) * liss(o0 - 1.1, o0 - .5, d) * liss(o1 + 1, o1, d) * (o * c > 0) * .85 for a, b, c, o0, o1 in THE], 0)
+
 def peinture(x, y, d, u, o, C, vert, n2, n3):
     """la terre entre les rangs, paillée au pied des théiers, brune et peignée dans les potagers"""
-    f = np.max([liss(a, a + 2, u) * liss(b, b - 2, u) * liss(o0 - 1.1, o0 - .5, d) * liss(o1 + 1, o1, d) * (o * c > 0) * .85 for a, b, c, o0, o1 in THE], 0); k = f > 0
+    f = force(d, u, o); k = f > 0
     if k.any(): f = f[:, None]; C = C * (1 - f) + v3(148, 140, 84) * (1 + .3 * n3 + .2 * n2)[:, None] * f; vert = vert * (1 - .8 * f[:, 0])
     k = potager(u, o)
     if k.any(): e = np.max([np.minimum(np.minimum(u - a, b - u), np.minimum(o - c, g - o)) for a, b, c, g in POTAGERS], 0); f = (liss(.1, .6, e + n2 * .8) * k)[:, None]; r = .5 + .5 * np.cos((o - POTAGERS[0][2]) * 2 * np.pi / 1.3); C = C * (1 - f) + v3(146, 112, 80) * ((.82 + .24 * r) * (1 + .22 * n3))[:, None] * f; vert = vert * (1 - f[:, 0])

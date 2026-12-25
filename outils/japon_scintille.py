@@ -5,8 +5,8 @@ import sys, json, base64, numpy as np, cv2
 from pathlib import Path
 ICI = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(ICI), str(ICI / 'outils'), str(ICI / 'atelier')]; sys.stdout.reconfigure(encoding='utf8')
 import essai, fabriquer; from japon_roules import ROULES
-D=ICI/'dist/scintille'; D.mkdir(exist_ok=True); page=fabriquer.page(ICI/'dist/japon', 'niveau-japon').parent; L=[]
-for k in [int(a) for a in sys.argv[1:]] or range(9):
+D=ICI/'dist/scintille'; D.mkdir(exist_ok=True); page=fabriquer.page(ICI/'dist'/next((a[7:] for a in sys.argv if a.startswith('--page=')), 'japon'), 'niveau-japon').parent; L=[]
+for k in [int(a) for a in sys.argv[1:] if a.isdigit()] or range(9):
     u0,u1=ROULES[k]
     with essai.ouvrir(f"diag=1&fige&s={max(u0,5)}&adversaires=0&morceaux={k}",dossier=page,taille=(1280,720),avant="window.__couleurs = 1; ") as (p,_):
         p.evaluate("(async () => { const k = +PARAMS.get('morceaux'); for (let i = 0; i < 900 && !(MORCEAU.L[k] && MORCEAU.L[k].pret); i++) { rangerMorceaux(); await new Promise(r => setTimeout(r, 100)); } })()"); essai.pas_a_pas(p); p.set_default_timeout(280000)

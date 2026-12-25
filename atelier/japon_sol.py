@@ -17,7 +17,7 @@ def normale(x, y, e=2.5):
 
 def fleuri(x, y, u):
     """les fleurs des champs : à partir de quelle valeur du semis (blanches quand il monte, roses quand il descend) ; de vraies prairies fleuries à quelques endroits, ailleurs presque rien -> le semis, le seuil"""
-    return bruit(x, y, 6, 71, 2) + .55 * bruit(x, y, 27, 77, 2), np.interp(u, [0, 90, 110, 235, 262, 1090, 1120, 1395, 1430, 1672, 1700, 1905, 1925, 2960, 2985, 3070, 3090, 4420, 4450, 4800, 4830, 5228], [.42, .42, .22, .22, .42, .42, .20, .20, .42, .42, .06, .06, .42, .42, .13, .13, .42, .42, .17, .17, .40, .40])
+    return bruit(x, y, 6, 71, 2) + .55 * bruit(x, y, 27, 77, 2), np.interp(u, [0, 90, 110, 235, 262, 285, 300, 470, 485, 1090, 1120, 1395, 1430, 1672, 1700, 1905, 1925, 2960, 2985, 3070, 3090, 4300, 4330, 4800, 4830, 5228], [.42, .42, .22, .22, .34, .34, .15, .15, .42, .42, .20, .20, .42, .42, .06, .06, .42, .42, .13, .13, .42, .42, .13, .13, .40, .40])
 
 class Sol:
     """places : les cours des maisons [(x, y, rayon)] ; sols : des fonctions (x, y, d, u, o) -> (couleur, force) posées par les lieux (japon_lieux.py)"""
@@ -71,7 +71,7 @@ class Sol:
         C, vert = s.teinte(x, y, d, u, o, None, dessus); l, g = s.lumiere(x, y, voile)
         r = RZ.dedans(u, o); l, g = np.where(r, voile, l), np.where(r, 1., g)
         if plat is not None: l, g = np.where(plat, voile, l), np.where(plat, 1., g)
-        l = l[:, None]; C = C * g[:, None] * (l + (1 - l) * O_)
+        l = np.maximum(l, np.minimum(voile, .62) * TH.force(d, u, o) / .85); l = l[:, None]; C = C * g[:, None] * (l + (1 - l) * O_)
         if plat is not None:   # la route sous un tunnel : le jour des bouches, les lampes
             k = J.couvert(u) & (np.abs(o) < 4.6)
             if k.any(): import japon_moments; c = s.teinte(x[k], y[k], d[k], u[k], o[k])[0]; f = liss(J.DEMI + .04, J.DEMI + .16, np.abs(o[k]))[:, None]; C[k] = (c * (1 - f) + v3(150, 146, 138) * (1 + .3 * bruit(x[k], y[k], 1.6, 23, 2))[:, None] * f) * japon_moments.lueur(u[k]) * 1.05; vert[k] = 0
