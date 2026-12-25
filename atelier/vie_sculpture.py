@@ -142,7 +142,7 @@ class Sculpture:
         P = courbe(P, 6); E = _emballer(s.volumes); r0 = r
         for _ in range(8): P = P - s._normale(P, E, 1e-3 if s.pas > .003 else 3e-4) * _points(P, *E)[:, None] * .9
         P = P - s._normale(P, E, 3e-4) * r0 * creux; t = np.linspace(0, 1, len(P)); w = r0 * (.25 + .75 * np.sin(np.pi * t) ** .6); q = next((x for x in s.parts if x["piece"] == piece), None)
-        if q is None: s.part(piece, pas or r0 * .62, (0, 0, 0)); q = s.parts[-1]
+        if q is None: s.part(piece, pas or r0 * .62, (0, 0, 0)); q = s.parts[-1]; q["suit"] = s.volumes   # il se plie comme la peau qui est dessous
         q["triangles"] = tuple(a + b * (2 if miroir else 1) for a, b in zip(q["triangles"], triangles)); q["volumes"].append(s._v(os, 0, np.c_[P, w, w], fond=r0 * .2, miroir=miroir)); return s
     def zone(s, piece, g, parts=()): s.zones.append((piece, g, parts))
 
@@ -200,12 +200,12 @@ class Sculpture:
     def fabriquer(s, doux=None):
         """{finesse: (P, N, os, part, pièce, triangles)} ; pièces : la liste des noms, « robe » en premier"""
         doux = doux or s.pas * 6; pieces = ["robe"]; F = {k: [] for k in ("pres", "milieu", "loin")}
-        for V, piece, pas, cibles in [(s.volumes, "robe", s.pas, s.triangles)] + [(p["volumes"], p["piece"], p["pas"], p["triangles"]) for p in s.parts]:
+        for V, piece, pas, cibles, suit in [(s.volumes, "robe", s.pas, s.triangles, s.volumes)] + [(p["volumes"], p["piece"], p["pas"], p["triangles"], p.get("suit")) for p in s.parts]:
             cibles = [round(n * k) for n, k in zip(cibles, (.8, .58, .62))]
             if piece not in pieces: pieces.append(piece)
             for nom, m in zip(F, s._mailler(V, pas, cibles)):
                 if m is None: continue
-                P, N, I = m; O, W = s._os(P, V, doux if piece == "robe" else pas * 4); C = np.full(len(P), pieces.index(piece))
+                P, N, I = m; O, W = s._os(P, suit, doux) if suit else s._os(P, V, doux if piece == "robe" else pas * 4); C = np.full(len(P), pieces.index(piece))
                 for q, g, parts in s.zones:
                     if piece == "robe" and not parts or piece in parts:
                         if q not in pieces: pieces.append(q)
