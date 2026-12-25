@@ -67,17 +67,19 @@ function plafond() {
       float k = uGris * 2.7 - .6 * (1. + cos(vU.x * 6.2831853 - uCote)) - (1. - t) * .45 - vU.y * .25; vec3 c = mix(vec3(.49, .54, .585), vec3(.735, .765, .78), t); c = mix(vec3(.70, .74, .755), c, smoothstep(-.01, .17, vU.y)); gl_FragColor = vec4(c, clamp(k * 5., 0., 1.)); }`}, ORDRE.ciel + .32); return fondDuCiel(o);
 }
 function arcEnCiel() {
-  const N = 72, P = [], U = [], I = [], r0 = 39.6 * Math.PI / 180, r1 = 42.8 * Math.PI / 180;
+  const N = 72, P = [], U = [], I = [], r0 = 38.6 * Math.PI / 180, r1 = 43.4 * Math.PI / 180;
   for (let i = 0; i <= N; i++) { const a = (i / N * 1.16 - .08) * Math.PI; for (const [k, r] of [[0, r0], [1, r1]]) { P.push(Math.cos(r) * 2700, Math.sin(r) * Math.sin(a) * 2700, Math.sin(r) * Math.cos(a) * 2700); U.push(k, i / N); } if (i < N) { const b = i * 2; I.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); } }   // dans le repère de l'arc : x vers son centre
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
   return fondDuCiel(poserTemps(g, {side: THREE.DoubleSide, depthWrite: false, ...SUR_LE_CIEL, uniforms: {uArc: {value: 0}}, vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.)).xyww; }",
-    fragmentShader: `precision mediump float; uniform float uArc; varying vec2 vU; void main() { float x = vU.x; vec3 c = clamp(vec3(abs(x - .02) * 4.2 - 1.75, 1.35 - abs(x - .52) * 3.4, 1.55 - abs(x - .16) * 4.2) , 0., 1.); c.r = max(c.r, .55 * (1. - smoothstep(0., .16, x)));
-      gl_FragColor = vec4(mix(vec3(1.), c, .74), uArc * .38 * smoothstep(0., .22, x) * smoothstep(1., .80, x)); }`}, ORDRE.ciel + .36));
+    fragmentShader: `precision mediump float; uniform float uArc; varying vec2 vU; void main() { float x = vU.x, e = 1. - x;   /* des lavis : du rouge, dehors, au violet, chacun fondu dans le suivant ; plus fort au pied de l'arc, presque rien en haut */
+      vec3 c = vec3(.93, .47, .42) * smoothstep(.34, .06, abs(e - .16)) + vec3(.97, .83, .45) * smoothstep(.24, .02, abs(e - .36)) + vec3(.52, .80, .56) * smoothstep(.24, .02, abs(e - .54)) + vec3(.44, .62, .88) * smoothstep(.26, .02, abs(e - .74)); float s = smoothstep(.34, .06, abs(e - .16)) + smoothstep(.24, .02, abs(e - .36)) + smoothstep(.24, .02, abs(e - .54)) + smoothstep(.26, .02, abs(e - .74)); c = mix(vec3(.93, .93, .90), c / max(s, .001), .82);
+      gl_FragColor = vec4(c, uArc * .44 * smoothstep(0., .30, x) * smoothstep(1., .72, x) * mix(1., .28, smoothstep(.16, .46, abs(vU.y - .5) < .5 ? .5 - abs(vU.y - .5) : 0.))); }`}, ORDRE.ciel + .36));
 }
 /* où le mettre : en face du soleil, à cinquante degrés près, là où la route des prochaines trente secondes regarde le plus : on ne le manque pas */
+/* le soleil est revenu dans notre dos, mais devant, la pluie n'est pas finie : l'arc se détache sur ce qui reste du gris */
 function placerArc() {
   let mieux = 32, note = -1; for (let az = -18; az <= 82; az += 5) { let n = 0; for (let k = 0; k < 16; k++) { const h = at(S.s + k * 16).h, r = Math.atan2(Math.cos(h), Math.sin(h)) * 180 / Math.PI, e = Math.abs(((az + (az < 32 ? 20 : -20) - r) % 360 + 540) % 360 - 180); n += Math.max(0, 1 - e / 34); } n -= Math.abs(az - 32) * .02; if (n > note) { note = n; mieux = az; } }
-  const o = PLUIE.arc; o.rotation.set(0, mieux * Math.PI / 180, 0); const bas = new THREE.Matrix4().makeRotationZ(-24 * Math.PI / 180); PLUIE.arcM = new THREE.Matrix4().makeRotationY(mieux * Math.PI / 180).multiply(bas);
+  const o = PLUIE.arc; o.rotation.set(0, mieux * Math.PI / 180, 0); const bas = new THREE.Matrix4().makeRotationZ(-24 * Math.PI / 180); PLUIE.arcM = new THREE.Matrix4().makeRotationY(mieux * Math.PI / 180).multiply(bas); PLUIE.plafond.material.uniforms.uCote.value = mieux * Math.PI / 180 + Math.PI;
 }
 /* préparés avant le départ, dans une image de 4 × 4 points : rien n'accroche à la première goutte */
 function envoyerTemps(L) { const enfants = scene.children, avant = renderer.getRenderTarget(), cible = new THREE.WebGLRenderTarget(4, 4), V = L.map(o => o.visible); L.forEach(o => o.visible = true); scene.children = L; try { renderer.setRenderTarget(cible); renderer.render(scene, camera); } finally { renderer.setRenderTarget(avant); scene.children = enfants; L.forEach((o, i) => o.visible = V[i]); cible.dispose(); } }
@@ -92,10 +94,10 @@ async function pluieDepart() {
   try { await P.prete; } catch (e) { P.prete = null; return console.warn("la nature : pas de pluie,", e); } if (!enPluie()) return;   // deux départs coup sur coup attendent la même image
   if (P.flaques) { scene.remove(P.flaques); P.flaques.geometry.dispose(); P.flaques.material.dispose(); } P.flaques = flaques();
   envoyerTemps([P.plafond, P.arc, P.gouttes, P.ronds, P.flaques]); P.plan = [...parmi(PREVISIONS)]; suivante(true);
-  if (TEMPS_VEUT) { const [g, p, m, a] = {averse: [1, 1, 1, 0], soleil: [0, 0, .8, 0], arc: [.12, .2, 1, 1]}[TEMPS_VEUT] || [0, 0, 0, 0]; P.vise = {gris: g, pluie: p}; P.reste = 1e9; METEO.gris.value = g; METEO.pluie = p; METEO.mouille.value = m; METEO.arc = a; if (a) { P.arcT = 1e9; placerArc(); } }
+  if (TEMPS_VEUT) { const [g, p, m, a] = {averse: [1, 1, 1, 0], soleil: [0, 0, .8, 0], arc: [.34, .12, 1, 1]}[TEMPS_VEUT] || [0, 0, 0, 0]; P.vise = {gris: g, pluie: p}; P.reste = 1e9; METEO.gris.value = g; METEO.pluie = p; METEO.mouille.value = m; METEO.arc = a; if (a) { P.arcT = 1e9; placerArc(); } }
 }
 function suivante(debut) {
-  const P = PLUIE; if (!P.plan.length) P.plan = [...PREVISIONS[0]]; const e = P.etape = P.plan.shift(), [d, g, p, arc] = ETAPES[e]; P.reste = entrePluie(d) * (debut && e === "soleil" ? .45 : 1); P.vise = {gris: g, pluie: entrePluie(p)}; P.plafond.material.uniforms.uCote.value = Math.random() * 6.283;
+  const P = PLUIE; if (!P.plan.length) P.plan = [...PREVISIONS[0]]; const e = P.etape = P.plan.shift(), [d, g, p, arc] = ETAPES[e]; P.reste = entrePluie(d) * (debut && e === "soleil" ? .45 : 1); P.vise = {gris: arc ? Math.max(g, .34) : g, pluie: entrePluie(p)}; P.plafond.material.uniforms.uCote.value = Math.random() * 6.283;
   if (debut) { METEO.gris.value = g; METEO.pluie = P.vise.pluie; METEO.mouille.value = Math.min(1, P.vise.pluie * 1.3); } if (arc && Math.random() < arc) { P.arcT = entrePluie([70, 110]); placerArc(); }
 }
 /* ---- à chaque image ---- */

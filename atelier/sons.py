@@ -444,9 +444,11 @@ def pluie(h):   # la pluie sur l'herbe et la route : un froissement doux, et de 
     a = rond(d, ou, L); return passe(.55 * a / a.std() + souffle(h, d, lambda f: bosse(1900, .95)(f) + .25 * bosse(600, .7)(f)) * houle(h, d, .7, .75), None, 5200)
 
 
-@son(4)
-def mouille(h):   # le pneu sur la route mouillée : un chuintement fin
-    return souffle(h, 4, lambda f: bosse(2900, .55)(f) + .18 * bosse(1200, .6)(f)) * houle(h, 4, 3, .72)
+@son(6)
+def mouille(h):   # le pneu sur la route mouillée : l'eau qui s'ouvre et se referme derrière la roue, un « chhh » grave et doux (Kiki, 25/12 : le premier sifflait) ; et de petites gouttes qui retombent
+    d, L, ou = 6, [], []
+    for _ in range(int(26 * d)): L.append(h.lognormal(0, .5) * grain(h, np.exp(h.uniform(np.log(700), np.log(1900))), 4, .016, .55)); ou.append(h.uniform(0, d))
+    a = rond(d, ou, L); return passe(souffle(h, d, lambda f: bosse(980, .85)(f) + .30 * bosse(2100, .55)(f)) * houle(h, d, 5, .62) * houle(h, d, .6, .7) + .16 * a / a.std(), 260, 3000)
 
 
 @son()
@@ -465,28 +467,18 @@ def voix(p, formants, n=22, pente=1.15):
     return s
 
 
-@son()
-def vache(h):   # une vache, de l'autre côté du pré : « meuuuh »
-    d = 1.9; t = temps(d); p = glisse([(0, 118), (.35, 138), (1.0, 152), (1.5, 143), (1.9, 108)], d) + .05 * np.sin(PI2 * 5.2 * t); a, b = voix(p, [(250, 130, 1), (900, 200, .08)]), voix(p, [(430, 170, 1), (1050, 240, .35), (2300, 400, .06)]); u = lisse_(t, .18, .62) * (1 - .55 * lisse_(t, 1.35, 1.85))
-    s = a * (1 - u) * .9 + b * u + .02 * coup(h.normal(size=len(t)), 300, 1300) * u; return dehors(s * fenetre(d, .16, .42), h, .35, .9)
+def chemin(P, d):
+    """une valeur qui passe en douceur par les points (s, valeur)"""
+    t = temps(d); x = np.interp(t, *zip(*P)); k = int(.09 * FS); return np.convolve(np.pad(x, k, "edge"), np.hanning(2 * k + 1) / np.hanning(2 * k + 1).sum(), "valid")
 
 
 @son()
-def mouton(h):   # une brebis : « bêêê »
-    d = .85; t = temps(d); p = glisse([(0, 268), (.12, 300), (.6, 290), (.85, 250)], d) + .30 * np.sin(PI2 * 8.2 * t); s = voix(p, [(650, 200, 1), (1450, 260, .55), (2500, 420, .16)]) * (1 - .42 * (.5 + .5 * np.sin(PI2 * 8.2 * t + .8))); return dehors(s * fenetre(d, .05, .24), h, .35, .8)
-
-
-@son()
-def grues(h):   # un vol de grues, très haut : des appels roulés qui se répondent
-    L = []
-    for t0, f, a in [(.05, 640, .9), (.55, 590, .6), (.86, 700, .5), (1.35, 640, 1), (1.72, 565, .55), (2.25, 690, .7), (2.9, 610, .45)]:
-        d = h.uniform(.34, .5); t = temps(d); p = glisse([(0, f * .86), (.08, f), (d * .7, f * 1.05), (d, f * .9)], d); L.append((t0, a * voix(p, [(1000, 380, 1), (1900, 420, .4), (700, 200, .7)], 9) * (.45 + .55 * (np.sin(PI2 * h.uniform(27, 33) * t) > -.2)) * fenetre(d, .04, .14)))
-    return dehors(coup(poser(3.6, L), 380, 2600), h, .55, 1.3)
-
-
-@son()
-def marmotte(h):   # le sifflet de la marmotte, adouci par la distance
-    d = .2; p = glisse([(0, 2050), (.05, 2350), (.2, 2130)], d); s = (np.sin(p) + .12 * np.sin(2 * p)) * fenetre(d, .014, .10); return dehors(poser(1.1, [(.005, s), (.62, .7 * s)]), h, .5, 1.)
+def vache(h):   # une vache, de l'autre côté du pré : la gorge d'abord fermée (« mmm »), la bouche qui s'ouvre, la note qui monte puis retombe (Kiki, 25/12 : la première sonnait comme une corne)
+    d = 2.35; t = temps(d); n = len(t); lent = lambda f1: (lambda s: s / s.std())(souffle(h, d, lambda f: (f < f1) * 1.))
+    f0 = chemin([(0, 88), (.45, 96), (.95, 142), (1.45, 151), (1.9, 128), (2.35, 92)], d) * (1 + .010 * lent(9) + .006 * lent(38)); p = PI2 * np.cumsum(f0) / FS; o = chemin([(0, 0), (.38, .04), (.85, .85), (1.4, 1), (1.85, .55), (2.35, .12)], d)
+    F = [(225 + 150 * o, 62, 1.), (560 + 170 * o, 88, .10 + .62 * o), (930 + 130 * o, 120, .03 + .34 * o), (1330 + 60 * o, 160, .15 * o), (1750, 210, .06 * o)]; s = 0   # une grande gorge : une résonance tous les 330 Hz environ
+    for k in range(1, 20): f = f0 * k; s = s + np.sin(k * p + 2.3 * k * k) / k ** .9 * sum(a / (1 + ((f - c) / w) ** 2) for c, w, a in F)
+    rauque = 1 + .16 * o * np.sin(p / 2 + .6) + .07 * lent(30); s = s * rauque + .03 * o * coup(h.normal(size=n), 350, 1400); e = chemin([(0, 0), (.12, .35), (.5, .5), (1.05, 1), (1.6, .85), (2.05, .32), (2.35, 0)], d); return dehors(coup(s * e, 70, 1700), h, .42, 1.1)
 
 
 @son(6)

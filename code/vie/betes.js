@@ -13,7 +13,7 @@ const lireEspece = nom => { if (!ESPECES.has(nom)) ESPECES.set(nom, (async () =>
   return E; })().catch(e => { ESPECES.delete(nom); throw e; })); return ESPECES.get(nom); };
 
 // VIE_MAX : dans une troupe, une seule bête au plus en finesse de près, et trois en tout qui ne sont pas « loin » : un troupeau ne doit pas coûter plus qu'un cycliste
-const AIR_VIE = {ballon: .30, parapente: .17, autorail: .8};   // haut dans le ciel, l'air est plus clair qu'au ras du sol : l'air compté, une part du vrai (la moitié encore le matin : le ballon est au-dessus de la brume)
+const AIR_VIE = {ballon: .30, parapente: .17, autorail: .8, tracteur: .6};   // haut dans le ciel, l'air est plus clair qu'au ras du sol : l'air compté, une part du vrai (la moitié encore le matin : le ballon est au-dessus de la brume)
 const PIECES_VIE = 48;   // les couleurs d'une espèce : ses pièces, fois ses robes
 const OS_VIE = `attribute vec4 aP, aN, aOs; attribute vec2 iQui; uniform highp sampler2D uOs; uniform highp vec3 uGrille;
   mat4 lireOs(float o) { float x = (o * 3. + .5) * uGrille.x, y = (iQui.x + .5) * uGrille.y; return mat4(texture2D(uOs, vec2(x, y)), texture2D(uOs, vec2(x + uGrille.x, y)), texture2D(uOs, vec2(x + 2. * uGrille.x, y)), vec4(0., 0., 0., 1.)); }
