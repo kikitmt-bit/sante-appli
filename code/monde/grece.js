@@ -13,8 +13,8 @@ AMBIANCES.jour.glsl = `
   vec3 etalonner(vec3 c) { return reglage(c); }
   vec3 air(vec3 c, float d) { return c; }
   vec3 auLoin(vec3 c, float d) { return mix(c, AIR, voile(d)); }
-  vec3 fini(vec3 c, float d, vec3 w) { return mix(reglage(c), AIR, voile(d)); }
-  vec3 finiPoint(vec3 c, float d, float p) { return mix(reglage(c), AIR, voile(d)); }
+  vec3 fini(vec3 c, float d, vec3 w) { return mix(c, AIR, voile(d)); }   // l'atelier donne ses couleurs finies : ici, l'air seulement
+  vec3 finiPoint(vec3 c, float d, float p) { return mix(c, AIR, voile(d)); }
   float phare(vec3 w) { return 0.; }
   vec3 perso(vec3 c, vec3 d, float z) { return c; }
   const vec3 OMBRE_SOL = vec3(.50, .56, .74);   // une ombre sur le sol : bleutée, claire, le ciel et les murs l'éclairent
@@ -53,6 +53,9 @@ Object.assign(MATIERES, {sol: terre({}), dalles: terre({detail: "dalles"}), roch
 MATIERES.blanc = matiere({side: THREE.FrontSide, uniforms: {uClarte: GRECE.clarte}, vertexShader: `${LUMIERE} attribute vec3 aTon; varying vec3 vC, vV; varying highp vec2 vU;
     void main() { vec4 q = viewMatrix * vec4(position, 1.); float b = voile(-q.z); vC = aTon * 1.3333 * (1. - b); vV = AIR * b; vU = uv; gl_Position = projectionMatrix * q; }`,
   fragmentShader: "precision mediump float; uniform sampler2D uClarte; varying vec3 vC, vV; varying highp vec2 vU; void main() { gl_FragColor = vec4(texture2D(uClarte, vU).rgb * vC + vV, 1.); }"});
+
+/* le bord des murs : comme lisseAretes, mais jusqu'à quatre cents mètres ; du blanc sur la mer bleue fait des marches d'escalier de très loin */
+MATIERES.lisseBlanc = lisere({uniforms: {uDemi: IMAGE.demi}, vertexShader: MATIERES.lisseAretes.vertexShader.replace("(80. - length(v)) * .06", "(430. - length(v)) * .02"), fragmentShader: MATIERES.lisseAretes.fragmentShader});
 
 /* ---- la mer et les îles au loin ---- tout au fond de l'image, entre le décor et le ciel : une nappe sans fin autour de la caméra, à la hauteur zéro ; les îles sont à leur vraie place, à leur vraie distance, et la mer cache leur pied */
 const FOND = "gl_Position.z = max(gl_Position.w - 10., -gl_Position.w);";   // la même profondeur pour la mer et les îles : la plus proche gagne

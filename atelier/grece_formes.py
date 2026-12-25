@@ -1,0 +1,230 @@
+"""Bâtir l'île : des murs blancs percés, des voûtes, des coupoles, des marches, dans le repère de chaque maison (s le long de la façade, y vers le haut, o vers dehors) ; puis la lumière.
+Chaque face blanche est une « carte » : un rectangle de clarte.webp, l'image de la lumière reçue, jusqu'à dix points par mètre près de la route, moins au loin. Les petites pièces (pots, bois, cordages) et les dessins
+(portes, volets) gardent la leur à leurs coins, comme dans batiment.py. fin : 0, toujours dessiné ; 1, de près seulement."""
+import cv2, numpy as np, mapbox_earcut
+from scipy import ndimage
+import batiment, emballage, grece_lumiere, grece_motifs, motifs
+from batiment import O, S, Y, souder
+from grece_lumiere import ton
+from grece_trace import bruit
+
+TAILLE = 2048   # le côté de clarte.webp
+un = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+pair = lambda n: int(max(2, np.ceil(n / 2) * 2))
+aire = lambda F: (F[:, 0] * np.roll(F[:, 1], -1) - F[:, 1] * np.roll(F[:, 0], -1)).sum() / 2
+
+
+def decouper(F, trous=()):
+    """les triangles d'un polygone percé -> points, numéros (dans le sens inverse des aiguilles)"""
+    R = [np.asarray(q, float) for q in (F, *trous)]; V = np.concatenate(R); T = mapbox_earcut.triangulate_float64(V, np.cumsum([len(q) for q in R]).astype("u4")).reshape(-1, 3).astype(int)
+    a, b, c = (V[T[:, i]] for i in range(3)); p, q = b - a, c - a; s = p[:, 0] * q[:, 1] - p[:, 1] * q[:, 0]; T = np.where((s < 0)[:, None], T[:, ::-1], T); return V, T[np.abs(s) > 1e-9]
+
+
+class Plan:
+    """une face plate : o l'origine, u et v ses directions (u x v sort du mur), dans le pays"""
+    def __init__(s, o, u, v, F, trous, ton, fin, lieu, bords): s.a0 = F.min(0); s.l, s.h = F.max(0) - s.a0; s.o, s.u, s.v, s.n = o, u, v, un(np.cross(u, v)); s.V, s.T = decouper(F, trous); s.trous = [np.asarray(t, float) for t in trous]; s.F = F; s.droit = len(F) == 4 and not len(trous) and abs(abs(aire(F)) - s.l * s.h) < 1e-6; s.ton, s.fin, s.lieu, s.bords = ton, fin, lieu, bords
+    def coins(s): return s.o + s.V[:, :1] * s.u + s.V[:, 1:] * s.v, s.V - s.a0
+    def points(s, a, b):
+        e = min(.03, s.l * .2), min(.03, s.h * .2); q = s.a0[0] + np.clip(a, e[0], s.l - e[0]), s.a0[1] + np.clip(b, e[1], s.h - e[1]); N = np.broadcast_to(s.n, (len(a), 3)).copy()
+        if s.bords is not None:   # le dernier point avant une arête prend un peu de la lumière de l'autre face : l'arête est ronde, comme un mur passé à la chaux
+            for k, n in zip((a < 1e-6, a > s.l - 1e-6, b < 1e-6, b > s.h - 1e-6), s.bords):
+                if n is not None: N[k] += np.asarray(n) * .75
+        return s.o + q[0][:, None] * s.u + q[1][:, None] * s.v, un(N), .02
+    def dedans(s, a, b):
+        """quels points de l'image sont sur la face"""
+        if s.droit: return None
+        k = np.zeros(len(a), bool)
+        for F in (s.F, *s.trous):
+            x, y = a + s.a0[0], b + s.a0[1]
+            for (x0, y0), (x1, y1) in zip(F, np.roll(F, -1, 0)):
+                if y0 != y1: k ^= ((y0 > y) != (y1 > y)) & (x < x0 + (y - y0) * (x1 - x0) / (y1 - y0))
+        return k
+
+
+class Grille:
+    """une surface courbe ou pliée : une grille de points (n, m, 3) dans le pays ; ce qui tourne de moins de 50 degrés est rond"""
+    def __init__(s, G, ton, fin, lieu):
+        s.G = G; d = lambda x, k: np.r_[0, np.cumsum(np.maximum(np.linalg.norm(np.diff(x, axis=k), axis=2).max(1 - k), 1e-3))]; s.A, s.B = d(G, 0), d(G, 1); s.l, s.h = s.A[-1], s.B[-1]; n, m = G.shape[:2]; s.ton, s.fin, s.lieu, s.droit = ton, fin, lieu, True
+        a, b = G[1:, 1:] - G[:-1, :-1], G[:-1, 1:] - G[1:, :-1]; C = un(np.cross(a, b)); s.C = np.zeros((n - 1, m - 1, 2, 2, 3))   # la normale à chaque coin de chaque case : la moyenne des cases voisines qui tournent peu
+        P = np.zeros((n + 1, m + 1, 3)); P[1:-1, 1:-1] = C
+        for i in (0, 1):
+            for j in (0, 1):
+                t = np.zeros_like(C)
+                for di in (0, 1):
+                    for dj in (0, 1): q = P[i + di:i + di + n - 1, j + dj:j + dj + m - 1]; t += q * ((q * C).sum(2, keepdims=True) > .64)
+                s.C[:, :, i, j] = un(t)
+        s.T = np.array([t for i in range(n - 1) for j in range(m - 1) for t in ((i * m + j, (i + 1) * m + j, (i + 1) * m + j + 1), (i * m + j, (i + 1) * m + j + 1, i * m + j + 1))]); p = G.reshape(-1, 3); s.T = s.T[np.linalg.norm(np.cross(p[s.T[:, 1]] - p[s.T[:, 0]], p[s.T[:, 2]] - p[s.T[:, 0]]), axis=1) > 1e-6]
+    def coins(s): return s.G.reshape(-1, 3), np.stack(np.meshgrid(s.A, s.B, indexing="ij"), -1).reshape(-1, 2)
+    def points(s, a, b):
+        e = min(.03, s.l * .2), min(.03, s.h * .2); a, b = np.clip(a, e[0], s.l - e[0]), np.clip(b, e[1], s.h - e[1]); i, j = np.clip(np.searchsorted(s.A, a) - 1, 0, len(s.A) - 2), np.clip(np.searchsorted(s.B, b) - 1, 0, len(s.B) - 2); f, g = ((a - s.A[i]) / (s.A[i + 1] - s.A[i]))[:, None], ((b - s.B[j]) / (s.B[j + 1] - s.B[j]))[:, None]
+        w = ((1 - f) * (1 - g), f * (1 - g), (1 - f) * g, f * g); G = s.G; return w[0] * G[i, j] + w[1] * G[i + 1, j] + w[2] * G[i, j + 1] + w[3] * G[i + 1, j + 1], un(w[0] * s.C[i, j, 0, 0] + w[1] * s.C[i, j, 1, 0] + w[2] * s.C[i, j, 0, 1] + w[3] * s.C[i, j, 1, 1]), .05
+    def dedans(s, a, b): return None
+
+
+class Bati(batiment.Maison):
+    """une maison, ou n'importe quel ouvrage blanc"""
+    def __init__(s, origine=(0, 0), sens=(1, 0), lieu=None): super().__init__(origine, sens); s.cartes, s.fin, s.lieu, s.fins = [], 0, np.array(origine if lieu is None else lieu, float), {}
+    def tourner(s, d): d = np.asarray(d, float); return np.stack([s.e[0] * d[..., 0] - s.e[1] * d[..., 2], d[..., 1], s.e[1] * d[..., 0] + s.e[0] * d[..., 2]], -1)
+    def _tri(s, P, N, C, cache=False): s.fins.setdefault("pleins", {})[len(s.pleins)] = s.fin; s.pleins.append((np.asarray(P, float), np.asarray(N, float), np.broadcast_to(np.asarray(C, float), (3, 3))))
+
+    # ---- le blanc ----
+    def plan(s, p, u, v, F, ton, trous=(), bords=None):
+        """une face plate ; F : (largeur, hauteur), ou un polygone ; elle regarde du côté u x v"""
+        F = np.array([(0, 0), (F[0], 0), F, (0, F[1])], float) if np.ndim(F) == 1 else np.array(F, float); F = F[::-1] if aire(F) < 0 else F
+        s.cartes.append(Plan(s.poser(np.array(p, float)), s.tourner(u), s.tourner(v), F, trous, ton, s.fin, s.lieu, None if bords is None else [None if b is None else s.tourner(np.array(b, float)) for b in bords]))
+    def grille(s, G, ton, sens=1): G = s.poser(np.array(G, float)); s.cartes.append(Grille(G if sens > 0 else G[:, ::-1], ton, s.fin, s.lieu))
+    def bloc(s, a, b, ton, sans=""):
+        """une boîte blanche, d'un coin à l'autre ; sans : d derrière, f devant, s et S les deux bouts, h le haut, b le bas"""
+        a, b = np.minimum(a, b).astype(float), np.maximum(a, b).astype(float); L, H, P = b - a
+        if "f" not in sans: s.plan((a[0], a[1], b[2]), S, Y, (L, H), ton, bords=(-S, S, None, Y))
+        if "d" not in sans: s.plan((b[0], a[1], a[2]), -S, Y, (L, H), ton, bords=(S, -S, None, Y))
+        if "S" not in sans: s.plan((b[0], a[1], b[2]), -O, Y, (P, H), ton, bords=(O, -O, None, Y))
+        if "s" not in sans: s.plan((a[0], a[1], a[2]), O, Y, (P, H), ton, bords=(-O, O, None, Y))
+        if "h" not in sans: s.plan((a[0], b[1], b[2]), S, -O, (L, P), ton, bords=(-S, S, O, -O))
+        if "b" not in sans: s.plan((a[0], a[1], a[2]), S, O, (L, P), ton)
+    def ruban(s, L, vers, ton, sens=1): L = np.array(L, float); s.grille(np.stack([L, L + np.array(vers, float)], 1), ton, sens)   # une ligne tirée le long de « vers »
+
+    # ---- les dessins ----
+    def dessin(s, p, u, v, F, motif, tons, trous=(), grille=False):
+        """un dessin de la planche, une seule fois sur toute la face (F : un polygone ou (largeur, hauteur))"""
+        F = np.array([(0, 0), (F[0], 0), F, (0, F[1])], float) if np.ndim(F) == 1 else np.array(F, float); p, u, v = np.array(p, float), np.array(u, float), np.array(v, float); V, T = decouper(F[::-1] if aire(F) < 0 else F, trous); a = V.min(0); uv = motifs.place(motif, (V - a) / (V.max(0) - a)); Q = p + V[:, :1] * u + V[:, 1:] * v; n = un(np.cross(u, v)); K = np.repeat(np.array(tons, float)[None], 3, 0)
+        for t in T: L = s.grilles if grille else s.dessins; s.fins.setdefault("grilles" if grille else "dessins", {})[len(L)] = s.fin; L.append((Q[t], np.array([n] * 3), uv[t], K))
+    def carreler(s, p, u, v, F, motif, tons, grille=False, cale=(0, 0)):
+        """un dessin qui se répète, à sa vraie taille"""
+        L = s.grilles if grille else s.dessins; n = len(L); s.surface(p, u, v, F, tons, motif=motif, cache=False, grille=grille, cale=cale)
+        for i in range(n, len(L)): s.fins.setdefault("grilles" if grille else "dessins", {})[i] = s.fin
+    def piece(s, f, *a, **k):
+        """une petite pièce de batiment.py (boite, poutre, tube, profil), sans découpe"""
+        return getattr(batiment.Maison, f)(s, *a, **{"pas": 99., **k} if f in ("boite", "poutre", "profil") else k)
+
+    def tri(s, quoi):
+        """les triangles posés dans le pays : place, normale, couleur ou (uv, tons), de près seulement ?"""
+        L = getattr(s, quoi); f = s.fins.get(quoi, {}); F = np.array([f.get(i, 0) for i in range(len(L))])
+        P, N = np.array([q[0] for q in L]), np.array([q[1] for q in L]); return s.poser(P), s.tourner(N), [np.array([q[k] for q in L]) for k in range(2, len(L[0]))], F
+
+
+# ---- la lumière ----
+def triangles(L):
+    """tout ce qui est bâti, pour la scène : des triangles et leur couleur"""
+    T, C = [], []
+    for b in L:
+        for c in b.cartes: P = c.coins()[0][c.T]; T.append(P); C.append(np.broadcast_to(np.asarray(c.ton, float), (len(P), 3)))
+        for q in ("pleins", "dessins"):
+            if getattr(b, q): P, _, X, _ = b.tri(q); T.append(P); C.append(X[0].mean(1) if q == "pleins" else X[1][:, 0].mean(1))
+    return np.concatenate(T).astype("f4"), np.concatenate(C).astype("f4")
+
+
+def regarder(L, scene, yeux, loin=1500.):
+    """quelles faces blanches se voient au moins d'un des yeux (n, 3) -> c.vue ; et b.vue, quels yeux voient la maison (approché)"""
+    K = [c for b in L for c in b.cartes]; h = np.random.default_rng(5); n = 9; Q, N = np.zeros((len(K), n, 3)), np.zeros((len(K), 3))
+    for i, c in enumerate(K): P = c.coins()[0][c.T]; e = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); a = np.linalg.norm(e, axis=1); j = h.choice(len(P), n, p=a / a.sum()); w = h.dirichlet([1, 1, 1], n); Q[i] = np.einsum("ij,ijk->ik", w, P[j]) + un(e[j]) * .04; N[i] = un(e.sum(0)) if type(c) is Plan else 0
+    vue = np.zeros((len(K), len(yeux)), bool)
+    for o in range(0, len(yeux), 24):
+        Y_ = yeux[o:o + 24]; d = Y_[None] - Q[:, 0][:, None]; l = np.linalg.norm(d, axis=2); i, j = np.nonzero((l < loin) & (((d * N[:, None]).sum(2) > 0) | (N == 0).all(1)[:, None]))
+        for q in range(n):
+            k = ~vue[i, o + j]; i, j = i[k], j[k]
+            if not len(i): break
+            r = Q[i, q] - Y_[j]; m = np.linalg.norm(r, axis=1); vue[i, o + j] = scene.S.run(Y_[j].astype("f4"), (r / m[:, None]).astype("f4"), query="DISTANCE") > m - np.maximum(.08, .002 * m)
+    i = 0
+    for b in L: b.vue = vue[i:i + len(b.cartes)].any(0) if b.cartes else np.ones(len(yeux), bool); [setattr(c, "vue", bool(vue[i + j].any())) for j, c in enumerate(b.cartes)]; i += len(b.cartes)
+    return vue.any(1).mean()
+
+
+def serrer(L, distance, force=1.):
+    """la place de chaque carte dans l'image ; distance(x, z) : jusqu'à la route"""
+    K = [c for b in L for c in b.cartes]; M = np.array([c.coins()[0].mean(0) for c in K]); d = distance(M[:, 0], M[:, 2]); D = np.interp(d, [6, 16, 30, 60, 120, 260], [10, 8.5, 6, 4, 2.4, 1.3])
+    while True:
+        T = [(pair(c.l * e * force + 1), pair(c.h * e * force + 1)) if getattr(c, "vue", True) else (2, 2) for c, e in zip(K, D)]; T = [(min(a, TAILLE), min(b, TAILLE)) for a, b in T]; x = y = rang = 0
+        for i in sorted(range(len(K)), key=lambda i: (-T[i][1], -T[i][0])):
+            a, b = T[i]
+            if x + a > TAILLE: x, y, rang = 0, y + rang, 0
+            K[i].nx, K[i].ny, K[i].x, K[i].y = a, b, x, y; x += a; rang = max(rang, b)
+        if y + rang <= TAILLE: return K, (y + rang) / TAILLE, force
+        force *= max(.6, min(.97, np.sqrt(TAILLE / (y + rang))))
+
+
+def cuire(L, scene, distance, rayons=40):
+    """la lumière de toutes les cartes -> l'image (1 = un mur blanc en plein soleil), et ce qu'elle occupe"""
+    K, plein, force = serrer(L, distance); P, N, E, ou = [], [], [], []; I = np.zeros((TAILLE, TAILLE, 3), "f4"); vu = np.ones((TAILLE, TAILLE), bool)
+    for c in K:
+        i, j = np.meshgrid(np.arange(c.nx), np.arange(c.ny)); a, b = i.ravel() / (c.nx - 1) * c.l, j.ravel() / (c.ny - 1) * c.h; k = c.dedans(a, b); x, y = c.x + i.ravel(), c.y + j.ravel()
+        if k is not None:
+            if not k.any(): k[:] = True
+            vu[y[~k], x[~k]] = False; a, b, x, y = a[k], b[k], x[k], y[k]
+        p, n, e = c.points(a, b); P.append(p + n * e); N.append(n); ou.append(np.c_[y, x])
+    P, N, ou = np.concatenate(P), np.concatenate(N), np.concatenate(ou); A, B = scene.clarte(P, N, rayons, 8, .02, separe=True); J = np.zeros_like(I); i, j = ou.T; I[i, j], J[i, j] = A, B
+    for c in K:   # hors de la face (l'arrondi d'une voûte, le trou d'une porte) : la lumière du plus proche ; et le ciel, lissé d'un point de l'image à l'autre
+        z = np.s_[c.y:c.y + c.ny, c.x:c.x + c.nx]
+        if not c.droit:
+            m = vu[z]
+            if not m.all(): q = ndimage.distance_transform_edt(~m, return_distances=False, return_indices=True); I[z], J[z] = I[z][q[0], q[1]], J[z][q[0], q[1]]
+        if min(c.nx, c.ny) > 3: I[z] = ndimage.gaussian_filter(I[z], (1., 1., 0), mode="nearest")
+    I = ton(I + J).astype("f4"); plat = np.abs(N[:, 1]) > .7; a, b = np.where(plat, P[:, 0], P[:, 0] + P[:, 2]), np.where(plat, P[:, 2], P[:, 1] * 1.6)   # la chaux passée au pinceau : à peine quelques nuances
+    I[i, j] *= (1 + .010 * bruit(a, b, 1.7, 91) + .006 * bruit(a, b, .5, 92))[:, None]; return I, dict(cartes=len(K), rempli=round(float(plein), 2), serre=round(float(force), 2), points=len(P))
+
+
+def uv(c, q): return np.c_[c.x + .5 + q[:, 0] / max(c.l, 1e-9) * (c.nx - 1), c.y + .5 + q[:, 1] / max(c.h, 1e-9) * (c.ny - 1)] / TAILLE
+
+
+def aux_coins(scene, P, N, rayons=24):
+    """la lumière aux coins de triangles (n, 3, 3), prise un peu vers leur milieu"""
+    d = P.mean(1, keepdims=True) - P; Q = P + d * np.clip(.12 / np.maximum(np.linalg.norm(d, axis=2, keepdims=True), 1e-6), .04, .5); K = np.round(np.concatenate([Q, N], 2).reshape(-1, 6) * 100).astype(np.int64); _, u, w = np.unique(K, axis=0, return_index=True, return_inverse=True)
+    return ton(scene.clarte(Q.reshape(-1, 3)[u] + N.reshape(-1, 3)[u] * .03, N.reshape(-1, 3)[u], rayons, 6, .03)[0])[w.ravel()].reshape(-1, 3, 3)
+
+
+def eclairer(L, scene):
+    """la lumière des petites pièces et des dessins, rangée dans chaque maison (b.lum)"""
+    for q in ("pleins", "dessins", "grilles"):
+        B = [b for b in L if getattr(b, q)]
+        if not B: continue
+        X = [b.tri(q) for b in B]; E = aux_coins(scene, np.concatenate([x[0] for x in X]), np.concatenate([x[1] for x in X])); i = 0
+        for b, x in zip(B, X): b.__dict__.setdefault("lum", {})[q] = E[i:i + len(x[0])]; i += len(x[0])
+
+
+# ---- dans le paquet du jeu ----
+def lire(I, U):
+    """l'image de la lumière en ces points, comme la carte graphique la lit"""
+    x, y = U[..., 0] * TAILLE - .5, U[..., 1] * TAILLE - .5; return np.stack([ndimage.map_coordinates(I[..., k], [y, x], order=1, mode="nearest") for k in range(3)], -1)
+
+
+def aretes(T, C, gros=.45):
+    """les arêtes à lisser : T des triangles (n, 3, 3), C la couleur vue à chaque coin (n, 3, 3) ; comme emballage.aretes, avec une couleur à chaque bout"""
+    _, I = np.unique(np.round(T.reshape(-1, 3) * 200).astype(np.int64), axis=0, return_inverse=True); I = I.reshape(-1, 3); V = np.zeros((I.max() + 1, 3)); V[I.ravel()] = T.reshape(-1, 3); k = (I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2]); I, C = I[k], C[k]; n = len(I)
+    t = np.tile(np.arange(n), 3); e = np.repeat(np.arange(3), n); a, b, c = (I[t, (e + j) % 3] for j in range(3)); cle = np.minimum(a, b).astype(np.int64) * len(V) + np.maximum(a, b); o = np.argsort(cle, kind="stable"); _, d, m = np.unique(cle[o], return_index=True, return_counts=True); d, m = d[m < 3], m[m < 3]; f, g = o[d], np.where(m == 2, o[np.minimum(d + 1, len(o) - 1)], o[d])
+    p, q = V[a[f]], V[b[f]]; long = np.linalg.norm(q - p, axis=1); x = un(q - p)
+    def face(h): w = V[c[h]] - p; u = un(w - x * (w * x).sum(1)[:, None]); return u, np.cross(x, u)
+    def bouts(h, A, B): z = a[h] == A; ca, cb = C[t[h], e[h]], C[t[h], (e[h] + 1) % 3]; return np.where(z[:, None], ca, cb), np.where(z[:, None], cb, ca)
+    (u, N), (v, M) = face(f), face(g); deux = m == 2; M = -M; v = np.where(deux[:, None], v, u); s = -(u + v); garde = (deux | (long > gros)) & ~(deux & ((N * M).sum(1) > .996)) & (np.linalg.norm(s, axis=1) > 1e-3); s = un(s); z = deux & ((N * s).sum(1) < 0); N[z] *= -1; M[z] *= -1
+    fa, fb = bouts(f, a[f], b[f]); ga, gb = bouts(g, a[f], b[f]); f, g, p, q, N, M, s, fa, fb, ga, gb, long = (y[garde] for y in (f, g, p, q, N, M, s, fa, fb, ga, gb, long)); r4 = lambda y: np.repeat(y, 4, 0); sg = lambda y: np.c_[r4(np.round(y * 127)), np.zeros(len(y) * 4)].astype("i1"); k = np.arange(len(p))[:, None] * 4
+    deux_bouts = lambda A, B: np.stack([A, A, B, B], 1).reshape(-1, 3) * 255; o = emballage.octets
+    return {"position": r4(p), "aB": r4(q), "aN": sg(N), "aM": sg(M), "aO": sg(s), "aC": o(np.c_[deux_bouts(fa, fb), np.tile(np.arange(4), len(p))]), "aD": o(np.c_[deux_bouts(ga, gb), np.zeros(len(p) * 4)])}, np.concatenate([k + [0, 1, 2], k + [2, 1, 3]]), long
+
+
+PORTEE = {"fin": 125., "dessins": 460., "grilles": 170., "arete": 420., "aretine": 46.}
+def emballer(paquet, L, I):
+    """les maisons L dans le paquet, éclairées par l'image I"""
+    o = emballage.octets; Ta, Ca, La = [], [], []; G = {}
+    def ajouter(nom, fin, A, lieu): G.setdefault((nom, fin), []).append((A, lieu))
+    for b in L:
+        for c in b.cartes:
+            P, q = c.coins(); U = uv(c, q); ajouter("blanc", c.fin, (P, np.round(U * 65535).astype("u2"), np.broadcast_to(o(np.asarray(c.ton) * 255), (len(P), 3)), c.T), c.lieu)
+            m = {np.ndarray: 0}.get(type(c), 0); Ta.append(P[c.T]); Ca.append(np.clip(lire(I, U[c.T]) * np.asarray(c.ton), 0, 1)); La.append(np.full((len(c.T), 3), c.fin)[:, 0])
+        for q in ("pleins", "dessins", "grilles"):
+            if not getattr(b, q): continue
+            P, _, X, F = b.tri(q); E = b.lum[q]
+            for f in (0, 1):
+                k = F == f
+                if not k.any(): continue
+                if q == "pleins": C = np.clip(X[0][k] * E[k], 0, 1); ajouter("troncs", f, {"position": P[k], "pigment": np.concatenate([o(C * 255), np.full((*C.shape[:2], 1), 255, "u1")], 2)}, b.lieu); Ta.append(P[k]); Ca.append(C)
+                else: C = np.clip(X[1][k] * E[k][:, :, None], 0, 1); ajouter(q, f, {"position": P[k], "uv": X[0][k], "tonA": o(C[:, :, 0] * 255), "tonB": o(C[:, :, 1] * 255), "tonC": o(C[:, :, 2] * 255)}, b.lieu)
+                if q == "dessins": Ta.append(P[k]); Ca.append(C[:, :, 1])
+                if q != "grilles": La.append(np.full(k.sum(), f))
+    for (nom, fin), M in sorted(G.items()):
+        portee = PORTEE["fin"] if fin else {"dessins": PORTEE["dessins"], "grilles": PORTEE["grilles"]}.get(nom, np.inf)
+        if nom == "blanc":
+            n = np.cumsum([0] + [len(A[0]) for A, _ in M]); paquet.maille(nom, -1, {"position": np.concatenate([A[0] for A, _ in M]), "uv": np.concatenate([A[1] for A, _ in M]), "aTon": np.concatenate([A[2] for A, _ in M])}, np.concatenate([A[3] + i for (A, _), i in zip(M, n)]), portee, case=np.concatenate([np.broadcast_to(l, (len(A[3]), 2)) for A, l in M]))
+        else: A, J = souder({k: np.concatenate([A[k] for A, _ in M]) for k in M[0][0]}); paquet.maille(nom, 21 if nom == "grilles" else -1, A, J, portee, case=np.concatenate([np.broadcast_to(l, (len(A["position"]), 2)) for A, l in M]))
+    if Ta:
+        A, J, long = aretes(np.concatenate(Ta), np.concatenate(Ca)); m = (A["position"][::4] + A["aB"][::4]) / 2; pres = paquet.R.arbre.query(m[:, [0, 2]])[0]
+        for k, d in ((long > .9, PORTEE["arete"]), ((long <= .9) & (long > .16) & (pres < 60), PORTEE["aretine"])):
+            if k.any(): B = {n: v.reshape(len(k), 4, -1)[k].reshape(-1, *v.shape[1:]) for n, v in A.items()}; z = np.arange(k.sum())[:, None] * 4; paquet.maille("lisseBlanc", 21, B, np.concatenate([z + [0, 1, 2], z + [2, 1, 3]]), d)

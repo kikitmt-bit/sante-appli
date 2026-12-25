@@ -35,8 +35,8 @@ FALAISE = np.array([(0, 15), (60, 19), (130, 21), (215, 21), (300, 19), (400, 17
 # le rivage, dans le sens des aiguilles : le quai (droit, à 2,6 m du bord de ce qui se roule), la jetée et sa chapelle, puis la côte
 QUAI = [(-379.6, 268), (-380.2, 226), (-383, 188.2), (-404, 153.4), (-438.6, 137), (-468.6, 131), (-476.4, 150), (-491, 171), (-494.4, 181.4), (-503.4, 184.4), (-510.4, 176.6), (-507.6, 166), (-498.6, 162.4), (-484, 142.2), (-480.4, 130.8)]
 COTE_SUD = [(-374, 276), (-366, 304), (-352, 342), (-318, 380), (-270, 394), (-228, 382), (-196, 334), (-152, 286), (-100, 240), (-50, 200), (0, 180), (60, 176), (110, 162), (170, 140), (230, 126), (300, 120), (380, 108), (440, 100), (520, 96), (612, 112), (700, 136), (790, 120), (860, 106), (930, 104), (1000, 112), (1070, 138), (1140, 180),
-            (1200, 210), (1260, 218), (1330, 230), (1420, 252), (1520, 288), (1600, 288), (1700, 272), (1800, 290), (1890, 326), (1980, 338), (2060, 326), (2130, 296), (2200, 262), (2260, 222), (2330, 180), (2420, 146), (2520, 110), (2640, 60), (2760, 0), (2850, -90), (2900, -220), (2890, -380), (2800, -520), (2650, -640), (2450, -720)]
-COTE_NORD = [(2200, -760), (1900, -800), (1600, -840), (1300, -800), (1000, -830), (700, -880), (400, -900), (100, -860), (-150, -900), (-350, -960), (-520, -930), (-606, -780), (-628, -610), (-644, -440), (-614, -366), (-556, -300), (-514, -238), (-506, -170), (-532, -96), (-550, -20), (-556, 44), (-546, 92), (-522, 122), (-498, 132)]
+            (1200, 210), (1260, 218), (1330, 230), (1420, 252), (1520, 288), (1600, 288), (1700, 272), (1800, 290), (1890, 326), (1980, 338), (2060, 326), (2130, 296), (2200, 262), (2260, 222), (2330, 180), (2420, 160), (2520, 172), (2640, 196), (2760, 222), (2900, 246), (3000, 262), (3100, 275), (3400, 240)]   # à l'est, l'île continue : la suite est au loin (grece_ciel.iles)
+COTE_NORD = [(3400, -1500), (2560, -1500), (2440, -1220), (2340, -980), (2200, -800), (1900, -800), (1600, -840), (1300, -800), (1000, -830), (700, -880), (400, -900), (100, -860), (-150, -900), (-350, -960), (-520, -930), (-606, -780), (-628, -610), (-644, -440), (-614, -366), (-556, -300), (-514, -238), (-506, -170), (-532, -96), (-550, -20), (-556, 44), (-546, 92), (-522, 122), (-498, 132)]
 ILOTS = [[(-560, 236), (-544, 226), (-528, 232), (-526, 246), (-540, 256), (-558, 250)], [(-430, 330), (-418, 322), (-408, 330), (-416, 342)], [(-636, 118), (-622, 110), (-612, 120), (-622, 132)]]
 COLLINES = [(2000, 74, 36, 150), (-440, 20, 15, 62), (-396, 170, 15, 66), (-440, 110, 8, 45)]   # (x, z, hauteur, rayon) : des buttes de plus que dans les vraies hauteurs
 # les places : des polygones pavés, à la hauteur de la route en face
@@ -80,6 +80,12 @@ def fondre(a, b, k, coin=1.):
 def tirer(P, pas=1.):
     """une ligne brisée, un point tous les « pas » mètres, ses coins gardés"""
     P = np.array(P, float); return np.concatenate([a + (b - a) * np.arange(max(1, int(round(np.hypot(*(b - a)) / pas))))[:, None] / max(1, int(round(np.hypot(*(b - a)) / pas))) for a, b in zip(P[:-1], P[1:])] + [P[-1:]])
+
+
+def caldeira():
+    """l'île au-delà de notre pays, un point tous les 25 m -> hauteurs, coin x, coin z, pas. Tout près de nous, les sommets sont abaissés comme les nôtres ; plus loin, l'île a sa vraie allure"""
+    A = np.load(ICI / "grece_iles.npz")["caldeira"].astype(float) * ECHELLE; n = A.shape; A = ndimage.gaussian_filter(ndimage.zoom(A, 4, order=1, grid_mode=False), 1.6); p = 100. * (n[0] - 1) / (A.shape[0] - 1); x = -9000 + np.arange(A.shape[1]) * p; k = .24 + .76 * lisse(3300, 6200, x)
+    return np.where(A > 108, 108 + (A - 108) * k[None], A), -9000., -3000., p
 
 
 def cote_brute():
@@ -157,8 +163,13 @@ class Lieu:
         mur = np.where(e < 90, y + haut * (.1 * lisse(4, 9, e) + .9 * lisse(9.5, 15.5, e)) * lisse(88, 40, e) + .12 * np.clip(e - 15, 0, 30), -99)
         g = np.clip(W[q] / np.maximum(W[q] + o - 4, .5), 0, 1); bas = np.where(pres & (c < 0) & (W[q] > 0), y * (.3 * lisse(0, .12, g) + .7 * g ** 1.3) * (1 + .1 * bruit(X[q], Z[q], 16, 26)), -99)   # et devant, les rochers qui descendent à la mer
         fin = lambda G: ndimage.map_coordinates(G, [(Z - relief.GZ) / 8, (X - relief.GX) / 8], order=1); T = T + fin(D / S * lisse(.02, .5, B)) * lisse(0, 16, W); T[q] = np.maximum(T[q], np.maximum(mur, bas)); G = ndimage.gaussian_filter(T, 2.6); r = np.zeros(X.shape); r[q] = np.where(e < 90, lisse(15, 24, e), 0); T = T + (G - T) * r; d = s.loin_des_routes(X.shape)
+        # du village au dernier virage, la pente plonge vers la mer dès le bord de la ruelle : les maisons y descendent en cascade
+        q = (Z > -90) & (Z < 330) & (X > -260) & (X < 2170); o, u, y, c = s.voie.place(X[q], Z[q], 110.)[:4]; e = o + (6 * bruit(X[q], Z[q], 74, 27) + 2.2 * bruit(X[q], Z[q], 24, 28)) * lisse(8, 22, o); vise = y - np.interp(e, [5, 12, 22, 32, 45, 60, 80, 110], [0, 2.2, 7.6, 14.5, 24, 36, 52, 74]); vise = np.maximum(vise, .52 * W[q]); h = np.maximum(4 - np.abs(T[q] - vise), 0) / 4
+        T[q] += (np.minimum(T[q], vise) - h * h - T[q]) * np.where((c > 0) & (o < 109), lisse(1500, 1590, u) * lisse(-262, -190, X[q]) * lisse(3990, 3880, u) * lisse(4, 9, o) * lisse(108, 88, o), 0)
         gz, gx = np.gradient(ndimage.gaussian_filter(T, 3)); raide = np.hypot(gx, gz); k = lisse(.34, .62, raide) * lisse(9, 26, d) * lisse(2, 9, W) * lisse(9, 16, T); T = T + (s.etage(X, Z, T) - T) * k   # les couches de la roche : une marche raide, une marche douce
-        T = T + (1.7 * bruit(X, Z, 74, 31) + .3 * bruit(X, Z, 17, 32)) * lisse(6, 30, d) * lisse(4, 16, W) + .7 * bruit(X, Z, 6.5, 33) * k; T = np.where(W > 0, np.maximum(T, .25 * np.minimum(W, 3)), np.maximum(-4., W * .8)); return W.astype("f4"), T.astype("f4")
+        T = T + (1.7 * bruit(X, Z, 74, 31) + .3 * bruit(X, Z, 17, 32)) * lisse(6, 30, d) * lisse(4, 16, W) + .7 * bruit(X, Z, 6.5, 33) * k; A, x0, z0, p = caldeira(); k = lisse(2700, 3080, X); q = k > 0; T[q] += (ndimage.map_coordinates(A, [(Z[q] - z0) / p, (X[q] - x0) / p], order=1) - T[q]) * k[q]   # à l'est, la hauteur de la suite de l'île
+        T = np.minimum(T, np.interp(W + .5 * bruit(X, Z, 5.5, 34) * lisse(.5, 2.5, W), [0, 1.3, 2.6, 5, 12, 40], [.05, .9, 2.5, 9, 34, 400]))   # une falaise finit toujours par un pied de rochers, jamais à pic sur la ligne de l'eau
+        T = np.where(W > 0, np.maximum(T, .25 * np.minimum(W, 3)), np.maximum(-4., W * .8)); return W.astype("f4"), T.astype("f4")
 
     COUCHES = np.r_[0, np.cumsum(np.random.default_rng(58).uniform(6.5, 13.5, 40))]   # l'épaisseur de chaque couche de la falaise
     def couche(s, x, z, h):

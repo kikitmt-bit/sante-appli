@@ -1,0 +1,67 @@
+"""Au bord de la route : les murets blancs, leur dessus rond (à la place des glissières et des bornes, comme là-bas), les murs de pierres sèches des vignes et des lacets, la grande volée de marches du port."""
+import numpy as np
+from grece_formes import Bati, O, S, Y, un
+from grece_maisons import *
+from grece_trace import PLACES, demi, droite, polygone, tirer
+
+PIERRES = V(.70, .61, .52)
+
+
+def alleger(P, tol=.03, pas=4.2):
+    """les points utiles d'une ligne (n, 3) serrée : jamais plus de « pas » mètres entre deux"""
+    garde = [0]; i = 0
+    while i < len(P) - 1:
+        j = i + 1
+        for k in range(i + 1, len(P)):
+            q = P[i:k + 1]; d = q[-1] - q[0]; l = np.linalg.norm(d)
+            if l > pas or np.linalg.norm(q - q[0] - np.outer((q - q[0]) @ d / max(l * l, 1e-9), d), axis=1).max() > tol: break
+            j = k
+        garde.append(j); i = j
+    return np.array(garde)
+
+
+def muret(v, P, haut=.78, large=.36, ton=BLANC, bouts=(1, 1), pied=.35, rond=.09, troncon=26., pierre=False, bas=None):
+    """un muret le long de P (n, 3) : y = la hauteur de ce qu'il borde ; son pied suit le sol des deux côtés"""
+    P = np.array(P, float); w = un(np.gradient(P[:, [0, 2]], axis=0)); N = np.c_[-w[:, 1], w[:, 0]]; u = np.r_[0, np.cumsum(np.hypot(*np.diff(P[:, [0, 2]], axis=0).T))]; e = large / 2
+    B = [np.minimum(v.sol(P[:, [0, 2]] + N * e * c * 1.1), P[:, 1]) - pied if bas is None else np.full(len(P), bas) for c in (1, -1)]; k = alleger(P); n = max(1, int(round(u[-1] / troncon))); coupe = [k[np.abs(u[k] - u[-1] * i / n).argmin()] for i in range(n + 1)]
+    for a, c in zip(coupe, coupe[1:]):
+        K = k[(k >= a) & (k <= c)]
+        if len(K) < 2: continue
+        m = K[len(K) // 2]; b = v.poser((0, 0), (1, 0), P[m, [0, 2]]); T = P[K, 1] + haut; profil = [(e, B[0][K]), (e, T - rond), (0, T), (-e, T - rond), (-e, B[1][K])]
+        if pierre: profil = [(e, B[0][K]), (e, T), (-e, T), (-e, B[1][K])]
+        G = np.stack([np.c_[P[K, 0] + N[K, 0] * o, y, P[K, 2] + N[K, 1] * o] for o, y in profil], 1)
+        if pierre: panneaux(b, G, u[K])
+        else: b.grille(G, ton)
+        for q, c_, fait in ((K[0], -1, a == coupe[0] and bouts[0]), (K[-1], 1, c == coupe[-1] and bouts[1])):
+            if fait: i = 0 if c_ < 0 else -1; F = G[i]; d = np.array([w[q, 0], 0, w[q, 1]]) * c_; h = np.cross(Y, d); o0 = F.mean(0) * [1, 0, 1]; b.plan(o0, h, Y, np.c_[(F - o0) @ h, F[:, 1]], ton) if not pierre else b.carreler(o0, h, Y, np.c_[(F - o0) @ h, F[:, 1]], "pierre", PIERRE)
+
+
+def panneaux(b, G, u):
+    """un mur de pierres : le dessin se suit d'un panneau à l'autre"""
+    import motifs
+    l, h = motifs.MOTIFS["pierre"][4:6]
+    for j in range(G.shape[1] - 1):
+        for i in range(len(G) - 1):
+            Q = np.array([G[i, j], G[i + 1, j], G[i + 1, j + 1], G[i, j + 1]]); n = un(np.cross(Q[1] - Q[0], Q[3] - Q[0])); u0, u1 = u[i], u[i + 1]; base = np.floor(u0 / l) * l; a = np.array([u0 - base, u1 - base])
+            if a[1] > l: a = a - (a[1] - l)
+            H = [np.linalg.norm(Q[3] - Q[0]), np.linalg.norm(Q[2] - Q[1])]; v0 = .4 * j; U = np.array([(a[0], v0), (a[1], v0), (a[1], v0 + min(H[1], h - v0)), (a[0], v0 + min(H[0], h - v0))]) / [l, h]; U = motifs.place("pierre", U)
+            for t in ((0, 1, 2), (0, 2, 3)): b.fins.setdefault("dessins", {})[len(b.dessins)] = b.fin; b.dessins.append((Q[list(t)], np.array([n] * 3), U[list(t)], np.repeat(PIERRE[None], 3, 0)))
+
+
+def le_long(v, u0, u1, cote, ecart=.32, **k):
+    """un muret au bord de la route, du mètre u0 au mètre u1 de l'axe"""
+    u = np.arange(u0, u1 + .01, .5); Q = v.point(u, cote * (demi(u) + ecart)); muret(v, np.c_[Q[:, 0], v.y(u), Q[:, 1]], **k)
+
+
+def parapet(v, u0, u1, cote, trous=(), **k):
+    """le même, avec des passages : trous = [(début, fin)]"""
+    a = u0
+    for b, c in sorted(trous):
+        if b > a + 1.2: le_long(v, a, b, cote, **k)
+        a = max(a, c)
+    if u1 > a + 1.2: le_long(v, a, u1, cote, **k)
+
+
+def autour(v, P, y, **k):
+    """un muret le long d'une ligne brisée, à la hauteur y"""
+    Q = tirer(P, .5); muret(v, np.c_[Q[:, 0], np.full(len(Q), y), Q[:, 1]], **k)

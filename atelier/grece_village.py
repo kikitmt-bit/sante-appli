@@ -1,0 +1,224 @@
+"""Le village blanc : les façades serrées à gauche de la ruelle, les terrasses et le parapet à droite, les maisons qui descendent en cascade vers la mer, l'église sur sa place, les moulins au bout.
+Tout est posé d'après la ruelle : u, le mètre de son axe ; d, l'écart (à droite, vers la mer : positif). Le hasard est toujours le même."""
+import numpy as np
+from grece_formes import Bati, O, S, Y, un
+from grece_maisons import *
+from grece_trace import PLACES, bruit, demi, droite, polygone
+
+tirage = lambda g, *c: c[g.choice(len(c), p=np.array([q[1] for q in c]) / sum(q[1] for q in c))][0]
+murs = lambda g: tirage(g, (BLANC, 81), (CREME, 7), (OCRE, 3.5), (ROSE, 4.5), (PERLE, 4))
+peinture = lambda g: tirage(g, (BLEU, 50), (TURQ, 14), (VERT, 10), (BRUN, 9), (GRIS, 9), (ROUGE, 4), (CIEL, 6))
+
+
+class Rue:
+    """de quoi poser une maison au bord de la route"""
+    def __init__(s, R): s.R, s.L, s.plantes, s.n = R, [], [], droite(R.axe); s.pris = []
+    def axe(s, u): i = np.clip(np.floor(u).astype(int), 0, s.R.n - 2); f = np.asarray(u - i)[..., None]; return s.R.axe[i] * (1 - f) + s.R.axe[i + 1] * f, un(s.n[i] * (1 - f) + s.n[i + 1] * f)
+    def point(s, u, d): p, n = s.axe(np.asarray(u, float)); return p + n * np.asarray(d)[..., None]
+    def y(s, u): return np.interp(u, np.arange(s.R.n), s.R.y)
+    def sol(s, P): P = np.atleast_2d(P); return s.R.hauteur(P[:, 0], P[:, 1])
+    def poser(s, o, sens, lieu=None): b = Bati(o, sens, lieu); b.rue = s; s.L.append(b); return b
+    def dessous(s, b, s0, s1, o0, o1, n=4): a, c = np.meshgrid(np.linspace(s0, s1, n), np.linspace(o0, o1, n)); Q = b.poser(np.stack([a.ravel(), 0 * a.ravel(), c.ravel()], 1))[:, [0, 2]]; h = s.sol(Q); return h.min(), h.max()
+    def lot(s, u0, u1, cote, recul=.25, prof=7.):
+        """une parcelle au bord de la route, sa façade vers elle : s va de 0 à b.w ; b.rue_y(s) : la hauteur de la route en face"""
+        a, c = (u0, u1) if cote < 0 else (u1, u0); d = lambda u: cote * (demi(u) + recul); A, B = s.point(a, d(a)), s.point(c, d(c)); b = s.poser(A, B - A, (A + B) / 2); u = np.arange(u0 - 2, u1 + 2.5); q = s.axe(u)[0] - A; o = q @ s.O(b); k = (demi(u) + .12 - o).max()
+        if k > 0: b.o = b.o - s.O(b) * k
+        b.w = float(np.hypot(*(B - A))); b.u0, b.u1, b.cote = u0, u1, cote; b.rue_y = lambda t: s.y(np.interp(t, [0, b.w], [a, c])); b.bas = s.dessous(b, 0, b.w, 0, -prof)[0] - .6; b.y0 = float(b.rue_y(b.w / 2)); return b
+    def O(s, b): return np.array([-b.e[1], b.e[0]])
+    def autre(s, b, s0, o, tour=0.):
+        """un deuxième corps, posé en (s0, o) dans le repère du premier"""
+        p = b.poser(np.array([s0, 0., o]))[[0, 2]]; c, k = np.cos(tour), np.sin(tour); q = s.poser(p, (b.e[0] * c - b.e[1] * k, b.e[1] * c + b.e[0] * k), b.lieu); q.rue_y = getattr(b, "rue_y", None); return q
+    def plante(s, b, sorte, p, taille=1., ton=None): q = b.poser(np.array(p, float)); s.plantes.append((sorte, *q, taille, ton))
+
+
+def percer(b, w, y, t, g, etage=0, porte_=None, cadre=None, volets=.4, marge=.7, haut=None):
+    """les portes et les fenêtres d'une façade, bien réparties : une tous les 2,2 m à peu près ; porte_ : laquelle est la porte"""
+    n = max(1, int((w - marge) / 2.25)); X = (np.arange(n) + .5) * (w - .5) / n + .25; T = []; q = int(g.integers(n)) if porte_ is None else porte_; v = volets > g.random(); sorte = tirage(g, ("porte", 5), ("porte2", 3), ("vitree", 2)); arc = g.random() < .35
+    for i, x in enumerate(X):
+        if i == q and not etage:
+            l = 1.15 if sorte != "porte" else 1.; h = 2.45 if arc else 2.12; z = max(b.rue_y(x) + .16, y - .3) if getattr(b, "rue_y", None) else y; T.append(porte(b, x - l / 2, z, verre(t) if sorte == "vitree" else t, l, h, l / 2 if arc else 0., sorte, cadre=cadre, seuil=1))
+        elif g.random() < .13 and not etage: T.append(fenetre(b, x - .28, y + 1.35, t, .56, .56, sorte="petite"))
+        else: l, h = (.85, 1.25) if not etage else (.8, 1.2); a = .4 if arc and not v else 0.; T.append(fenetre(b, x - l / 2, y + .92, t, l, h, a, cadre=cadre, volets=t if v and w / n > 2. else None, rebord=None if cadre is not None or a else BLANC))
+    return T
+
+
+def devant(v, b, w, g, libre=1.):
+    """au pied de la façade : un banc de maçonnerie, des pots, une bougainvillée"""
+    if libre > .55 and g.random() < .5: x = g.uniform(.2, max(.3, w - 2.6)); l = g.uniform(1.4, 2.2); z = b.rue_y(x + l / 2); banc(b, x, min(x + l, w - .1), z, 0., .40, .42)
+    b.fin = 1
+    for _ in range(int(g.integers(0, 4))): x = g.uniform(.25, w - .25); r = g.uniform(.15, .24); p = pot(b, (x, b.rue_y(x) + .02, .30), r, r * 1.8, tirage(g, (TERRE, 6), (BLANC, 2), (BLEU[1], 2))); v.plantes.append((tirage(g, ("geranium", 5), ("basilic", 2), ("agave", 1)), *p, r * 3.2, None))
+    b.fin = 0
+
+
+# ---- à gauche de la ruelle ----
+def g_cube(v, b, g):
+    h = g.uniform(3.2, 3.9); p = g.uniform(6, 8.5); t, c = peinture(g), murs(g); k = BLANC if c is not BLANC else tirage(g, (None, 7), (PERLE, 2), (CIEL[2], 1)); y = b.y0 + .1; b.ton = c
+    cube(b, b.w, p, y, b.bas, y + h, c, percer(b, b.w, y, t, g, cadre=k)); devant(v, b, b.w, g)
+    if g.random() < .5: b.fin = 1; cheminee(b, g.uniform(.6, b.w - 1), -g.uniform(3, p - 1), y + h - .42); b.fin = 0
+    if g.random() < .42: l = g.uniform(.45, .65) * b.w; q = v.autre(b, g.choice((0., b.w - l)), -g.uniform(2.2, 3.2)); q.rue_y = None; z = y + h - .42; q.ton = c; cube(q, l, p - 3.4, z, z - .1, z + 2.7, c, [porte(q, l / 2 - .5, z, t, .95, 2.05), fenetre(q, .35, z + .9, t, .7, .9) if l > 3.4 else None], dos=False)
+def g_etage(v, b, g):
+    h = g.uniform(5.9, 6.6); p = g.uniform(6, 8); t, c = peinture(g), murs(g); k = BLANC if c is not BLANC else None; y = b.y0 + .1; b.ton = c; s = g.random() < .7
+    cube(b, b.w, p, y, b.bas, y + h, c, percer(b, b.w, y, t, g, cadre=k, volets=.6 * s) + percer(b, b.w, y + 2.95, t, g, 1, cadre=k, volets=.6 * s)); devant(v, b, b.w, g)
+    if g.random() < .4: b.fin = 1; cheminee(b, g.uniform(.6, b.w - 1), -g.uniform(3, p - 1), y + h - .42); b.fin = 0
+def g_voute(v, b, g):
+    w = b.w; n = g.uniform(2.3, 2.8); r = min(w / 2, 2.6) * g.uniform(.72, .95); p = g.uniform(7, 9); t, c = peinture(g), murs(g); y = b.y0 + .1; b.ton = c; z = b.rue_y(w / 2) + .16; k = None if c is BLANC else BLANC
+    T = [porte(b, w / 2 - .6, z, t, 1.2, 2.5, .6, "porte2", cadre=k, seuil=1), fenetre(b, w / 2 - .5, y + n + r * .28, t, 1., .62, .5, "lunette")]
+    if w > 4.2: T += [fenetre(b, x - .36, y + .95, t, .72, 1.35, .36, cadre=k) for x in (w * .17 + .1, w * .83 - .1)]
+    voute(b, w, p, b.bas, y + n, r, c, T); devant(v, b, w, g)
+def g_capitaine(v, b, g):
+    w = b.w; c = tirage(g, (OCRE, 4), (ROSE, 3), (BRIQUE, 1.5), (CREME, 2)); t = tirage(g, (VERT, 3), (BRUN, 3), (GRIS, 2), (BLEU, 2)); y = b.y0 + .1; b.ton = c; h = 6.9; n = 3 if w > 6.4 else 2; X = (np.arange(n) + .5) * w / n; q = 1 if n == 3 else 0; T = []
+    for i, x in enumerate(X):
+        if i == q: T.append(porte(b, x - .65, b.rue_y(x) + .30, t, 1.3, 2.7, sorte="porte2", cadre=BLANC, seuil=2))
+        else: T.append(fenetre(b, x - .5, y + 1.05, t, 1., 1.75, cadre=BLANC, volets=t if w / n > 2.35 else None))
+        T.append(fenetre(b, x - .5, y + 4.25, t, 1., 1.75, cadre=BLANC, volets=t if w / n > 2.35 else None))
+    cube(b, w, 8, y, b.bas, y + h, c, T, simple=True); b.bloc((-.14, y + h - .20, .16), (w + .14, y + h + .12, -8.1), BLANC, "bd"); b.bloc((-.03, y + 3.52, .05), (w + .03, y + 3.70, .0), BLANC, "bdsS"); [b.bloc((x, b.bas, .06), (x + .42, y + h - .2, 0), BLANC, "bdh") for x in (0, w - .42)]
+    if g.random() < .6: a, m = .9, w / 2; b.plan((0, 0, .08), S, Y, [(m - w * .36, y + h + .12), (m + w * .36, y + h + .12), (m, y + h + .12 + a)], BLANC); b.plan((w, 0, -.2), -S, Y, [(w - m - w * .36, y + h + .12), (w - m + w * .36, y + h + .12), (w - m, y + h + .12 + a)], BLANC); b.ruban([(m + w * .36, y + h + .12, .08), (m, y + h + .12 + a, .08), (m - w * .36, y + h + .12, .08)], -O * .28, BLANC, -1)
+def mur_haut(v, b, x0, x1, h, ton, T=(), e=.34):
+    """un mur de jardin, percé ; son dessus suit la rue"""
+    f = lambda x: b.rue_y(x) + h; F = [(x0, b.bas), (x1, b.bas), (x1, f(x1)), (x0, f(x0))]; mur(b, F, T, ton, bords=None); b.plan((x1 + x0, 0, -e), -S, Y, [(x0, f(x1)), (x0, b.bas), (x1, b.bas), (x1, f(x0))], ton); b.ruban([(x1, f(x1), 0), (x1 * .5 + x0 * .5, f((x0 + x1) / 2) + .0, 0), (x0, f(x0), 0)], -O * e, ton, -1); [b.plan((x, b.bas, 0) if c > 0 else (x, b.bas, -e), -O * c, Y, (e, f(x) - b.bas), ton) for x, c in ((x0, -1), (x1, 1))]
+def g_cour(v, b, g):
+    """une cour fermée d'un mur, sa porte, ce qui y fleurit ; la maison est au fond"""
+    w = b.w; t, c = peinture(g), tirage(g, (BLANC, 8), (CREME, 1), (OCRE, 1)); x = g.uniform(.8, w - 2.1); z = b.rue_y(x + .6) + .16; h = g.uniform(1.75, 2.1); b.ton = c
+    k = v.autre(b, x - .45, .05); k.ton = c; k.rue_y = None; F = np.r_[[(0, b.bas), (2.1, b.bas)], arche(2.1, z + 2.45, .62, 8)]; T = [porte(k, .5, z, t, 1.1, 2.4, .55, seuil=1)]; mur(k, F, T, c); k.plan((2.1, 0, -.5), -S, Y, np.c_[2.1 - F[:, 0], F[:, 1]], c); k.ruban(np.c_[F[1:], np.zeros(len(F) - 1)], -O * .5, c, -1); k.ruban([(0, z + 2.45, 0), (0, b.bas, 0)], -O * .5, c, -1)
+    if x > .9: mur_haut(v, b, 0, x - .4, h, c)
+    if w - x - 1.65 > .3: mur_haut(v, b, x + 1.6, w, h, c)
+    y = b.y0 + .12; b.plan((0, y, -.3), S, -O, (w, 5.), PERLE); q = v.autre(b, 0, -g.uniform(4.6, 5.4)); q.rue_y = None; q.ton = c2 = murs(g); q.bas = b.bas; H = tirage(g, (3.4, 6), (6.1, 3))
+    cube(q, w, 6, y, b.bas, y + H, c2, percer(q, w, y, t, g) + (percer(q, w, y + 2.95, t, g, 1) if H > 5 else []))
+    for side in (0, w): b.plan((side, b.bas, -5.4) if side == 0 else (side, b.bas, 0), O if side == 0 else -O, Y, (5.4, y + 1.5 - b.bas), c); b.plan((side, b.bas, 0) if side == 0 else (side, b.bas, -5.4), -O if side == 0 else O, Y, (5.4, y + 1.5 - b.bas), c)
+    o = x + 2.6 if w - x > x + 1 else x - 1.2; v.plante(b, tirage(g, ("bougainvillier", 6), ("figuier", 1), ("olivier", 2), ("citronnier", 1)), (np.clip(o, .8, w - .8), y, -1.1), g.uniform(2.6, 3.4))
+def g_passage(v, b, g):
+    """un escalier entre deux maisons, une porte tout en haut, une arche au-dessus"""
+    w = b.w; y = b.rue_y(w / 2) + .02; n = 11; b.ton = BLANC; escalier(b, (0, y, -.9), -O, w, n, joue=False); b.plan((0, y, 0), S, -O, (w, .9), PERLE); z = y + n * .18; o = -.9 - n * .32; b.plan((0, z, o), S, -O, (w, 2.4), PERLE); t = peinture(g)
+    q = v.autre(b, 0, o - 2.4); q.rue_y = None; q.ton = BLANC; mur(q, [(0, z - .3), (w, z - .3), (w, z + 3.2), (0, z + 3.2)], [porte(q, w / 2 - .5, z + .02, t, 1., 2.4, .5)], BLANC); q.plan((0, z + 3.2, 0), S, -O, (w, 1), BLANC)
+    for x, c in ((0, 1), (w, -1)): b.plan((x, b.bas, o - 2.4) if c < 0 else (x, b.bas, 0), O if c < 0 else -O, Y, (-o + 2.4, z + 1.1 - b.bas), BLANC); b.plan((x, b.bas, 0) if c < 0 else (x, b.bas, o - 2.4), -O if c < 0 else O, Y, (-o + 2.4, z + 1.1 - b.bas), BLANC)
+    k = v.autre(b, 0, -.55); k.rue_y = None; h = y + 2.7; A = np.r_[[(w, h + 1.5), (0, h + 1.5), (0, h - .1)], arche(w, h - .1, .75, 8)[::-1][1:]]; k.plan((0, 0, 0), S, Y, A, BLANC); k.plan((w, 0, -.6), -S, Y, np.c_[w - A[:, 0], A[:, 1]], BLANC); B = arche(w, h - .1, .75, 8); k.ruban(np.c_[B, np.zeros(len(B))], -O * .6, BLANC, 1); k.plan((0, h + 1.5, 0), S, -O, (w, .6), BLANC)
+    b.fin = 1; [v.plantes.append(("geranium", *pot(b, (.28 if i % 2 else w - .28, y + .18 * (i * 3 + 1), -.9 - .32 * (i * 3 + .5)), .17, .30), .55, None)) for i in range(3)]; b.fin = 0
+def g_cafe(v, b, g):
+    """un café : la grande vitrine, le store, trois tables bleues ; il lui faut 2,6 m devant"""
+    w = b.w; y = b.y0 + .1; t = tirage(g, (BLEU, 3), (TURQ, 2)); b.ton = BLANC; T = [porte(b, .7, b.rue_y(1.2) + .14, verre(t), 1.2, 2.25, sorte="vitree"), fenetre(b, 2.5, y + .75, t, 1.5, 1.5), fenetre(b, 4.5, y + .75, t, 1.5, 1.5)]; cube(b, w, 7, y, b.bas, y + 3.7, BLANC, T); b.dessin((w / 2 - .9, y + 2.72, .05), S, Y, (1.8, .55), "cafe", [t[1], t[1], BLANC])
+    z = y + 2.62; b.carreler((.3, z - .55, 1.9), S, un(np.array([0, .55, -1.9])), (w - .6, np.hypot(.55, 1.9)), "rayures", np.array([t[1], t[1], BLANC])); b.fin = 1
+    for x in (1.2, 3.4, 5.6):
+        if x < w - .7: q = b.rue_y(x) + .02; table(b, x, 1.25, q, t[1]); chaise(b, x - .72, 1.25, q, -np.pi / 2, t[1]); chaise(b, x + .72, 1.25, q, np.pi / 2, t[1])
+    b.fin = 0
+def g_chapelle(v, b, g):
+    w = b.w; y = b.y0 + .1; b.ton = BLANC; z = b.rue_y(w / 2) + .16; p = 9.; cube(b, w, p, y, b.bas, y + 4.3, BLANC, [porte(b, w / 2 - .7, z, BLEU, 1.4, 2.8, .7, "porte2", cadre=PERLE, seuil=2)]); r = w * .36; c = (w / 2, y + 3.95, -p * .58); cylindre(b, c, r, r, 1.35, BLANC, 20); coupole(b, (c[0], c[1] + 1.35, c[2]), r + .1, COUPOLE, 20, 7); cylindre(b, (c[0], c[1] + 1.32 + r, c[2]), .22, .22, .34, BLANC, 8); croix(b, (c[0], c[1] + 1.6 + r, c[2]), .8); clocher(b, w / 2 - 1.25, 0., y + 4.2, 2.5); devant(v, b, w, g)
+
+
+GAUCHE = ((g_cube, 30, (5.5, 8.5)), (g_etage, 15, (5.5, 8)), (g_voute, 19, (4.6, 6.2)), (g_capitaine, 9, (6.6, 8.2)), (g_cour, 17, (7, 10.5)), (g_passage, 7, (2.2, 2.6)))
+def gauche(v, u0, u1, graine, prevu=(), vide=0.):
+    """la rangée de façades, de u0 à u1 ; prevu : (u, largeur, recul, modèle), ce qui a sa place décidée"""
+    g = np.random.default_rng(graine); u = u0; avant = None; P = sorted(prevu, key=lambda q: q[0])
+    while u < u1 - 2:
+        if P and u >= P[0][0] - 2.4: _, l, recul, f = P.pop(0)
+        else:
+            f, _, (a, c) = GAUCHE[g.choice(len(GAUCHE), p=np.array([q[1] * (q[0] is not avant or q[0] is g_cube) for q in GAUCHE]) / sum(q[1] * (q[0] is not avant or q[0] is g_cube) for q in GAUCHE))]; l = g.uniform(a, c); recul = 0.12 if f in (g_cour, g_passage) else tirage(g, (.15, 3), (.55, 4), (.9, 2))
+            if P and u + l > P[0][0] - 2.4: l = max(P[0][0] - u, 2.3); f = f if l > 4.6 else g_passage if l < 3 else g_cube
+            if vide and g.random() < vide: u += l; continue
+        b = v.lot(u, u + l, -1, recul, 8.); f(v, b, g); avant = f; u += l
+    return u
+
+
+# ---- vers la mer ----
+def cascade(v, u0, u1, rangs, graine, vide=.10, tour=1, riche=1.):
+    """les maisons qui descendent la pente ; chacune a sa terrasse devant, son dos dans la roche"""
+    R = v.R; g = np.random.default_rng(graine); interdits = [np.array(P, float) for P in PLACES.values()]
+    for j, D in enumerate(rangs):
+        u = u0 + g.uniform(0, 6)
+        while u < u1:
+            w = g.uniform(5.2, 8.6); pas = w + tirage(g, (.0, 5), (.6, 3), (2.2, 2)); a = v.axe(u + w / 2)[1]; d = D + g.uniform(-1.3, 1.3); etire = max(.75, 1 - D * tourne(v, u + w / 2)); c = v.point(u + w / 2, d); um = u + w / 2; u += pas / etire
+            t = g.uniform(-.12, .12); n = np.array([a[0] * np.cos(t) - a[1] * np.sin(t), a[1] * np.cos(t) + a[0] * np.sin(t)]); e = np.array([n[1], -n[0]]); p, terr = g.uniform(5.2, 6.4), g.uniform(3., 4.1)
+            if g.random() < vide or R.eau(*c[:, None])[0] < 34 or R.voie.place(*c[:, None])[0][0] < demi(um) + 5.5 or min(polygone(q, *np.array([c, c - n * p]).T).min() for q in interdits) < 4.5 or any(np.hypot(*(c - q)) < r for q, r in v.pris): continue
+            b = v.poser(c - e * w / 2, e, c); b.rue_y = None; y = float(v.sol(c)[0]) + .1; y = min(y, v.y(um) - 4.1) if D < 15 else y; bas, _ = v.dessous(b, 0, w, 0, terr); bas -= .8; b.bas = bas; k = murs(g); b.ton = k; h = g.uniform(2.9, 3.4); q = peinture(g); loin = d > 31
+            if y < 24: continue
+            f = g.random(); X = (w * .5 - .5,) if w < 6 else (w * .32 - .5,); T = [porte(b, X[0], y + .05, q, 1., 2.3, .5, "porte", loin=loin)] + [fenetre(b, x, y + .9, q, .75, 1.2, .37, loin=loin) for x in ((.5, w - 1.25) if w < 6 else (w * .32 + 1.2, w - 1.4))]
+            if f < .34: r = min(w / 2, 2.4) * g.uniform(.6, .85); voute(b, w, p, bas, y + h - .5, r, k, T, simple=loin, dos=False)
+            elif f < .50 and w > 6.4:   # deux voûtes côte à côte
+                m = w / 2; b2 = v.autre(b, m, 0); b2.ton = k; voute(b, m, p, bas, y + h - .5, m * .38, k, [porte(b, m / 2 - .5, y + .05, q, 1., 2.3, .5, loin=loin)], simple=loin, dos=False); voute(b2, m, p, bas, y + h - .5, m * .38, k, [fenetre(b2, m / 2 - .5, y + .8, q, 1., 1.5, .5, loin=loin)], simple=loin, dos=False)
+            elif f < .545 and D < 50: chapelle(v, b, w, p, y, bas, g)
+            else:
+                cube(b, w, p, y, bas, y + h, k, T, simple=loin, dos=False, sol=tirage(g, (None, 5), (PERLE, 3), (GRES, 1)))
+                if g.random() < .35 and not loin: b.fin = 1; cheminee(b, g.uniform(.5, w - 1), -g.uniform(1, p - 1), y + h - .42); b.fin = 0
+            mu = .5; b.plan((0, bas, terr), S, Y, (w, y + mu - bas), BLANC, bords=(-S, S, None, Y)); b.plan((0, bas, 0), O, Y, (terr, y + mu - bas), BLANC, bords=(None, O, None, Y)); b.plan((w, bas, terr), -O, Y, (terr, y + mu - bas), BLANC, bords=(O, None, None, Y))
+            sol = tirage(g, (PERLE, 5), (BLANC, 4), (GRES, 2)); x = g.random()
+            if loin: b.plan((0, y + mu, terr), S, -O, (w, terr), sol)
+            else:
+                terrasse(b, w, terr, y + mu, BLANC, mu, .2, sol, o=terr); b.fin = 1
+                if x < .17 * riche and w > 5.6: b.fin = 0; bassin(b, w - 3.4, w - .75, .9, terr - .7, y); b.fin = 1; [transat(b, .5, .5 + i * .95, y) for i in range(2)]
+                elif x < .42 * riche: parasol(b, w * .5, terr * .55, y, 1.25, ton=tirage(g, (CREME, 3), (BLANC, 3), (BLEU[2], 1))); table(b, w * .5 + .5, terr * .55, y)
+                elif x < .55 * riche: b.fin = 0; tonnelle(b, .2, min(w - .2, 4.4), 0., 2.6, y, 2.35)
+                b.fin = 0
+                if g.random() < .30: v.plante(b, tirage(g, ("bougainvillier", 5), ("agave", 2), ("figuier", 1)), (g.choice((.7, w - .7)), y, .8), g.uniform(1.5, 2.3))
+
+
+def tourne(v, u): a, b = v.axe(max(u - 9, 0.))[1], v.axe(min(u + 9, v.R.n - 2.))[1]; return (a[0] * b[1] - a[1] * b[0]) / 18.   # la courbure de la ruelle : au creux d'un virage, les maisons du bas se serrent
+
+
+def chapelle(v, b, w, p, y, bas, g):
+    """une petite église, son dôme bleu, et souvent son clocher"""
+    h = 3.5; b.ton = BLANC; cube(b, w, p, y, bas, y + h, BLANC, [porte(b, w / 2 - .6, y + .05, BLEU, 1.2, 2.5, .6, "porte2")], dos=False); r = min(w, p) * .37; c = (w / 2, y + h - .42, -p / 2); cylindre(b, c, r, r, 1.5, BLANC, 18); coupole(b, (c[0], c[1] + 1.5, c[2]), r + .1, COUPOLE, 18, 6); cylindre(b, (c[0], c[1] + 1.47 + r, c[2]), .2, .2, .3, BLANC, 8); croix(b, (c[0], c[1] + 1.7 + r, c[2]), .7)
+    if g.random() < .75: clocher(b, -.1 if g.random() < .5 else w - 2.3, 0., y + h - .1, 2.4)
+
+
+def derriere(v, u0, u1, rangs, graine, vide=.25):
+    """les toits de l'arrière, du côté des champs : des cubes simples"""
+    g = np.random.default_rng(graine)
+    for D in rangs:
+        u = u0 + g.uniform(0, 8)
+        while u < u1:
+            w = g.uniform(5.5, 10); c = v.point(u + w / 2, -D + g.uniform(-2, 2)); a = v.axe(u + w / 2)[1]; u += w + g.uniform(.5, 5)
+            if g.random() < vide or v.R.roule(*c[:, None])[0] < 9 or v.R.eau(*c[:, None])[0] < 30: continue
+            b = v.poser(c, (a[1], -a[0]) if g.random() < .7 else a, c); b.rue_y = None; p = g.uniform(5, 8); bas, haut = v.dessous(b, 0, w, 0, -p); h = tirage(g, (3.3, 5), (6., 3), (4.4, 2)); k = murs(g); b.ton = k; q = peinture(g)
+            T = [fenetre(b, x, haut + .9 + e * 2.9, q, .8, 1.2, loin=True) for x in np.arange(.9, w - 1.2, 2.6) for e in range(1 + (h > 5))]
+            if g.random() < .2: voute(b, min(w, 6), p, bas - .5, haut + 2.4, 1.9, k, simple=True)
+            else: cube(b, w, p, haut, bas - .5, haut + h, k, T, simple=D > 24)
+
+
+# ---- tout le village ----
+def parcelle(v, A, B, prof=8.):
+    """une parcelle au bord d'une place : la façade va de A à B, la place est à droite de cette ligne"""
+    A, B = np.array(A, float), np.array(B, float); b = v.poser(A, B - A, (A + B) / 2); b.w = float(np.hypot(*(B - A))); m = (A + B) / 2 + v.O(b) * 1.2; y = float(v.sol(m)[0]); b.rue_y = lambda t: y + 0. * np.asarray(t); b.y0 = y; b.bas = v.dessous(b, 0, b.w, 0, -prof)[0] - .6; return b
+
+
+def rangee(v, A, B, graine, modeles=(g_cube, g_etage, g_voute, g_cour, g_capitaine)):
+    A, B = np.array(A, float), np.array(B, float); g = np.random.default_rng(graine); l = np.hypot(*(B - A)); n = max(1, int(round(l / 7.2))); q = np.r_[0, np.cumsum(g.uniform(.8, 1.2, n))]; q /= q[-1]; avant = None
+    for a, c in zip(q, q[1:]): f = g.choice([m for m in modeles if m is not avant] or modeles); avant = f; f(v, parcelle(v, A + (B - A) * a, A + (B - A) * c), g)
+
+
+def ruelle(v, ligne, u0, u1, demi_, graine, cotes=(-1, 1)):
+    """des maisons des deux côtés d'une ruelle qui part de la nôtre"""
+    P = ligne.P; n = droite(P[:, :2]); g = np.random.default_rng(graine)
+    for c in cotes:
+        u = u0
+        while u < u1: l = g.uniform(5.5, 8); a, b = (u, u + l) if c < 0 else (u + l, u); q = [P[int(min(k, len(P) - 1)), :2] + n[int(min(k, len(P) - 1))] * c * (demi_ + .35) for k in (a, b)]; f = tirage(g, (g_cube, 4), (g_voute, 2), (g_etage, 2)); f(v, parcelle(v, *q), g); u += l + .02
+
+
+def batir(R):
+    """le village entier -> la Rue : v.L les maisons, v.plantes les plantes à poser"""
+    import grece_lieux as LI, grece_route as RO
+    v = Rue(R); g = np.random.default_rng(3); y = lambda u: float(v.y(u))
+    # la place des moulins, au bout du village, et les deux moulins sur le ciel
+    LI.moulin(v, -312.5, -6., (.96, .28)); LI.moulin(v, -297., -37., (.90, .44), r=2.85, h=5.9); v.pris += [(np.array([-312., -6.]), 12.), (np.array([-297., -37.]), 12.)]
+    rangee(v, (-281.6, -22.4), (-267.6, 3.8), 41, (g_voute, g_cube, g_capitaine)); rangee(v, (-267.6, 4.), (-261.6, 29.6), 42, (g_cube, g_cour, g_voute))
+    # la place de l'église
+    LI.grande_eglise(v, (48.5, 26.6), (0, 1), y(1788)); v.pris.append((np.array([57., 34.]), 17.)); rangee(v, (-14., 13.6), (16.4, 13.6), 43, (g_etage, g_capitaine, g_cube, g_voute)); rangee(v, (25.6, 13.6), (46.4, 13.6), 44, (g_capitaine, g_etage, g_cube)); ruelle(v, R.branches["haute"], 13, 62, 1.5, 45)
+    # les façades, à gauche
+    gauche(v, 1322, 1394, 11); gauche(v, 1474, 1764, 12, [(1500, 7.2, .5, g_chapelle), (1590, 7.6, 2.7, g_cafe), (1668, 7.4, .3, g_capitaine)]); gauche(v, 1832, 2646, 13, [(1846, 5.2, .4, g_voute), (1905, 7.6, .4, g_capitaine), (1975, 7.8, 2.7, g_cafe), (2052, 5.8, .8, g_chapelle), (2150, 7.4, .3, g_capitaine), (2236, 5.4, .5, g_voute), (2330, 6., .7, g_chapelle), (2420, 7.6, 2.7, g_cafe)], .04)
+    # quelques maisons à droite, entre deux grandes vues
+    for u0, l, f in ((1338, (6.4, 5.2), (g_cube, g_voute)), (1690, (6.2, 5.), (g_cube, g_voute)), (1838, (5.4,), (g_voute,)), (1948, (6.6, 5.2), (g_cube, g_voute)), (2068, (5.2, 6.6, 7.2), (g_voute, g_cube, g_etage)), (2206, (6., 5.4), (g_cube, g_voute)), (2352, (5.2, 6.8), (g_voute, g_cube)), (2468, (7.2, 5.4), (g_etage, g_voute)), (2570, (6.4,), (g_cube,))):
+        v.droites = getattr(v, "droites", []); a = u0
+        for w, m in zip(l, f): b = v.lot(a, a + w, 1, .35, 6.5); m(v, b, g); v.pris.append((v.point(a + w / 2, 8.), 10.5)); a += w
+        v.droites.append((u0 - .1, a + .1))
+    # la pente
+    cascade(v, 1640, 1744, (13.5, 22, 31, 40.5, 51), 21); cascade(v, 1826, 2640, (13.5, 22, 31, 40.5, 51, 62), 22); cascade(v, 1470, 1548, (13.5, 23, 33, 44), 23, .3); cascade(v, 1552, 1630, (34, 43, 53), 24, .25)
+    derriere(v, 1330, 1392, (17, 29), 31, .3); derriere(v, 1476, 1745, (17.5, 28, 40, 54), 32); derriere(v, 1840, 2600, (17.5, 28, 40), 33, .3)
+    # le parapet, face à la mer
+    RO.parapet(v, 1330, 1392, 1, v.droites); RO.parapet(v, 1474, 1546, 1); RO.parapet(v, 1622, 1746, 1, v.droites); RO.parapet(v, 1830, 2664, 1, v.droites); L = lambda nom, *k: [PLACES[nom][i] for i in k]
+    for nom, k in (("moulins", (1, 0, 5, 4)), ("vue", (0, 5, 4, 3, 2)), ("eglise", (0, 5, 4, 3, 2))): place(v, nom, k)
+    return v
+
+
+def place(v, nom, k, **o):
+    """le parapet d'une place, juste dehors de son bord"""
+    from grece_route import muret
+    from grece_trace import tirer
+    P = np.array(PLACES[nom], float); c = P.mean(0); L = P[list(k)]; L = L + un(L - c) * .35; Q = tirer(L, .5); d = un(c - Q); muret(v, np.c_[Q[:, 0], v.sol(Q + d * 1.1), Q[:, 1]], **o)

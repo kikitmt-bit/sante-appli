@@ -72,12 +72,14 @@ def iles():
     """la caldeira : l'île d'en face, le volcan, le bord qui continue vers la grande ville blanche ; et, au nord, les îles bleues. En triangles, plus serrés près de nous -> positions, couleur du dessus, (u, v, raideur, lumière), triangles"""
     from pathlib import Path
     from scipy.spatial import Delaunay
-    import relief
+    import grece_trace, relief
     F = np.load(Path(__file__).resolve().parent / "grece_iles.npz"); P, C, K, I, n = [], [], [], [], 0; SOL = np.array([-.727, .515, .454])
     for nom, x0, z0, pas, force in (("caldeira", -9000, -3000, 100., .75), ("nord", -46000, -52000, 500., .8)):
-        A = F[nom].astype(float) * force; A = ndimage.zoom(A, 4, order=1, grid_mode=False); p = pas * (F[nom].shape[0] - 1) / (A.shape[0] - 1); A = ndimage.gaussian_filter(A, 1.6); X, Z = np.meshgrid(x0 + np.arange(A.shape[1]) * p, z0 + np.arange(A.shape[0]) * p); terre = A > 2.5
+        if nom == "caldeira": A, _, _, p = grece_trace.caldeira()
+        else: A = F[nom].astype(float) * force; A = ndimage.zoom(A, 4, order=1, grid_mode=False); p = pas * (F[nom].shape[0] - 1) / (A.shape[0] - 1); A = ndimage.gaussian_filter(A, 1.6)
+        X, Z = np.meshgrid(x0 + np.arange(A.shape[1]) * p, z0 + np.arange(A.shape[0]) * p); terre = A > 2.5
         if nom == "caldeira":   # notre pays n'y est pas : il a son propre sol
-            terre &= ~((X < relief.GX + relief.GL - 30) & (Z < 640)) | (Z > 640); terre &= ~((X < 2700) & (Z < 640)); terre &= X < 7200; terre &= ~((X > 5400) & (Z < 1500))
+            terre &= ~((X < relief.GX + relief.GL - 30) & (Z > relief.GZ + 30) & (Z < 640)); terre &= ~((X < 2330 - (Z + 1100) * .5 + 60 * np.sin(Z * .02)) & (Z < 640)); terre &= X < 7200; terre &= ~((X > 5400) & (Z < 1500))
         L = []; lab, m = ndimage.label(terre); aire = ndimage.sum(terre, lab, np.arange(1, m + 1)); terre = np.isin(lab, 1 + np.flatnonzero(aire > (40 if nom == "caldeira" else 60)))
         for c in cv2.findContours(terre.astype("u1"), cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)[0]:
             c = c[:, 0].astype(float); d = np.hypot(x0 + c[:, 0].mean() * p - 800, z0 + c[:, 1].mean() * p); c = cv2.approxPolyDP(c.astype("f4")[:, None], max(.4, .0007 * d / p), True)[:, 0]; L.append(c)

@@ -51,8 +51,8 @@ class Scene:
             E += L
         return E / n
 
-    def clarte(s, P, N, n=32, soleil=6, large=.016, paquet=60000):
-        """la clarté reçue en chaque point, et la part du soleil"""
-        def un(i): p, m = P[i:i + paquet], N[i:i + paquet]; v = s.soleil(p, m, soleil, large); return s.ambiant(p, m, n) + SOLEIL * (np.maximum(m @ SOL, 0) * v)[:, None], v
+    def clarte(s, P, N, n=32, soleil=6, large=.016, paquet=60000, separe=False):
+        """la clarté reçue en chaque point, et la part du soleil ; separe : ce que donne le ciel, puis ce que donne le soleil"""
+        def un(i): p, m = P[i:i + paquet], N[i:i + paquet]; v = s.soleil(p, m, soleil, large); return s.ambiant(p, m, n), SOLEIL * (np.maximum(m @ SOL, 0) * v)[:, None], v
         with ThreadPoolExecutor(4) as E: L = list(E.map(un, range(0, len(P), paquet)))
-        return tuple(np.concatenate(v) for v in zip(*L)) if L else (np.zeros((0, 3)), np.zeros(0))
+        a, b, v = (np.concatenate(q) for q in zip(*L)) if L else (np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0)); return (a, b) if separe else (a + b, v)
