@@ -85,7 +85,15 @@ Gardés : canards, chevreuils, lièvre, renard, tracteur, ciel presque pur, nuag
   - `paupiere` pose une paupière sur l'œil. Inclinée vers le nez, elle donne un air fâché ; vers l'arrière, un air triste ; presque à plat (`penche` de −10 à −16), un regard doux ;
   - un naseau se pose sur la peau (`s.peau`) puis s'y enfonce un peu : jamais une bille ;
   - si l'inclinaison de la tête change, recaler le bout du nez (`NEZ`, `MUFLE`, `MUSEAU`), sinon la bête ne broute plus au ras de l'herbe.
-  - bêtes couchées (`couchee`) : les angles des pattes se cherchent tout seuls pour poser jarret, genou et pied au sol
-- [x] 23. L'arc-en-ciel : un voile, plus fin, plus pâle, presque effacé en haut (`arcEnCiel` de `pluie.js`). `long` est un mot réservé du langage de la carte graphique : l'arc disparaissait sans erreur. Les cloches (`clarines` de `atelier/sons.py`) : tôle, vers 500 à 800 Hz, très courtes ; deux autres au choix sur la page (`s_cloche_a`, `s_cloche_c`), pas dans le jeu
-- [x] 24. Essais bons ; page de Kiki mise à jour, réponses sous `d4_<nom>` et `mot4`. Les deux cloches de rechange : `atelier/cloches_au_choix.py`
+  - bêtes couchées : voir la cinquième passe
+- [x] 23. L'arc-en-ciel : un voile, plus fin, plus pâle, presque effacé en haut (`arcEnCiel` de `pluie.js`). `long` est un mot réservé du langage de la carte graphique : l'arc disparaissait sans erreur. Les cloches (`clarines` de `atelier/sons.py`) : tôle, vers 500 à 800 Hz, très courtes ; deux autres au choix sur la page (`s_cloche_a`, `s_cloche_c`)
+- [x] 24. Essais bons ; page de Kiki mise à jour, réponses sous `d4_<nom>` et `mot4`.
+  - Pas vérifié : les sons à l'oreille, la fluidité sur l'écran du vélo
+
+## Les choix du 25/12 après midi et la cinquième passe
+Kiki (`d4_`) : tout gardé, les trois cloches comprises, sauf la vache blanche et les bêtes couchées, à revoir ; rien à jeter.
+- [x] 25. La vache blanche (`court` de `tete_vache`, `cornes`) : ses cornes avaient la couleur de son front et retombaient comme un chapeau. Un croissant plus foncé, au-dessus des oreilles, qui remonte ; tête plus courte, touffe frisée. La limousine partage cette tête. **Une pièce claire posée sur une robe claire se perd** : lui donner sa couleur à elle.
+- [x] 26. Les bêtes couchées (`atelier/vie_couchees.py`) : sculptées couchées, quatre fichiers de plus (`vie-vache_couchee.gz`, `charolaise_couchee`, `veau_couche`, `mouton_couche`, 257 Ko en tout, lus seulement quand un troupeau est là). Une bête debout qu'on plie reste une planche. Dans le jeu : `coucher` de `pres.js`. Le veau se couche près de sa mère. Les têtes n'ont pas bougé.
+  - Les trois cloches sont dans le jeu (`clarines`, `clarine_seule`, `clarine_ronde`) : chaque troupeau a la sienne pour toute la sortie
+- [x] 27. Essais bons (17, puis 4 sur la version finale) ; page de Kiki mise à jour, réponses sous `e5_<nom>` et `mot5`. `outils/vie_film.py --qui vache_couchee` : la bête à suivre de près
   - Pas vérifié : les sons à l'oreille, la fluidité sur l'écran du vélo

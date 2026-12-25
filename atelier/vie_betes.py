@@ -60,7 +60,7 @@ def tete_basse(OS, PIEDS, museau, cible, angle, av=(.12, -.10), ar=(-.07, .06), 
     return q
 
 
-import vie_quatre_pattes, vie_oiseaux, vie_engins  # noqa: E402,F401
+import vie_quatre_pattes, vie_couchees, vie_oiseaux, vie_engins  # noqa: E402,F401
 
 if __name__ == "__main__":
     for n in sys.argv[1:] or ESPECES: t = time.time(); ESPECES[n](); print(f"{'':12} {time.time() - t:.1f} s")

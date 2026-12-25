@@ -516,6 +516,17 @@ def clarines(h):   # un troupeau qui broute, là-bas : trois cloches de tôle, m
     return dehors(coup(poser(6.4, L), 230, 1700, 1), h, .60, 1.3)
 
 
+@son()
+def clarine_seule(h):   # une seule vache, une cloche de tôle sèche : deux ou trois petits coups, puis plus rien
+    h = np.random.default_rng(7); return dehors(coup(poser(4.6, [(t, g * tole(h, 545, mat=1., etoffe=.12)) for t, g in battant(h, 6, pause=(.9, 2.))]), 260, 2600, 1), h, .30, .9)
+
+
+@son()
+def clarine_ronde(h):   # une cloche de bronze, plus douce, qui sonne un peu plus longtemps
+    h = np.random.default_rng(7); M = lambda: tinte([(655 * (1 + .001 * h.normal()), 1, .42), (655 * 2.0, .42, .26), (655 * 2.42, .26, .24), (655 * 3.05, .10, .14)], 2.2, .003)
+    return dehors(coup(poser(5.4, [(.06, .9 * M()), (.62, .45 * M()), (2.5, .8 * M()), (3.2, .35 * M())]), 240, 2200, 1), h, .30, 1.1)
+
+
 @son(6)
 def train(h):   # l'autorail sur son viaduc : un ronron grave, et les joints des rails, tac-tam… tac-tam
     d = 6; g = [(95, 1, .10), (170, .6, .07), (410, .25, .03), (900, .08, .012)]; ou, L = [], []
