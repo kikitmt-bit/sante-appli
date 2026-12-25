@@ -6,9 +6,9 @@
 const TEMPS_VEUT = PARAMS.get("temps"), GOUTTES = 1000, FLOCONS = 760, RONDS = 72, FLAQUES = 64;
 const entrePluie = ([a, b]) => a + (b - a) * Math.random();
 /* une étape : combien de secondes [de, à], le gris du ciel, la pluie [de, à], l'arc-en-ciel : sa chance */
-const ETAPES = {soleil: [[70, 170], 0, [0, 0]], couvre: [[16, 30], 1, [0, 0]], premieres: [[14, 30], 1, [.2, .35]], averse: [[45, 110], 1, [.7, 1]], calme: [[25, 60], 1, [.25, .5]], eclaircie: [[22, 34], .12, [.15, .3], .75]};
+const ETAPES = {soleil: [[70, 170], 0, [0, 0]], couvre: [[16, 30], 1, [0, 0]], premieres: [[14, 30], 1, [.2, .35]], averse: [[45, 110], 1, [.7, 1]], calme: [[25, 60], 1, [.25, .5]], eclaircie: [[22, 34], .12, [.15, .3], .5]};
 const PREVISIONS = [["soleil", "couvre", "premieres", "averse", "calme", "eclaircie"], ["averse", "eclaircie", "soleil", "couvre", "premieres", "averse", "eclaircie"], ["calme", "averse", "calme", "averse", "eclaircie", "soleil", "couvre", "averse", "calme", "eclaircie"]];
-const PLUIE = {plan: [], etape: null, reste: 0, vise: {gris: 0, pluie: 0}, arcT: 0, arcVeut: false, gouttes: null, flocons: null, ronds: null, flaques: null, plafond: null, arc: null, image: null, chute: new THREE.Vector3(), t: 0, m: 0, avant: new THREE.Vector3(), vit: new THREE.Vector3()};
+const PLUIE = {plan: [], etape: null, reste: 0, vise: {gris: 0, pluie: 0}, arcT: 0, attend: 0, arcVu: false, gouttes: null, flocons: null, ronds: null, flaques: null, plafond: null, arc: null, image: null, chute: new THREE.Vector3(), t: 0, m: 0, avant: new THREE.Vector3(), vit: new THREE.Vector3()};
 const U_PLUIE = {uChute: {value: PLUIE.chute}, uMilieu: {value: new THREE.Vector3()}, uTrait: {value: new THREE.Vector3()}, uForce: {value: 0}, uDemi: IMAGE.demi, uHeure: {value: 0}};
 const enPluie = () => AMBIANCE.vue === "pluie" && VIE.voulue !== false;
 /* ---- les gouttes et les flocons : une boîte d'air qui suit la caméra ; une goutte qui en sort rentre par l'autre côté, là où elle ne se voit pas ---- */
@@ -78,9 +78,13 @@ function arcEnCiel() {
 }
 /* où le mettre : en face du soleil, à cinquante degrés près, là où la route des prochaines trente secondes regarde le plus : on ne le manque pas */
 /* le soleil est revenu dans notre dos, mais devant, la pluie n'est pas finie : l'arc se détache sur ce qui reste du gris */
+/* d'où le verrait-on le mieux ? [part du temps où l'arc serait devant nous dans les 400 mètres qui viennent, son cap] : la route tourne, et l'on passait souvent devant sans le voir */
+function regardArc() {
+  const H = []; for (let d = 50; d < 450; d += 16) { const h = at(Math.min(S.s + d, VV ? LONG - 5 : 1e9)).h; H.push(Math.atan2(Math.cos(h), Math.sin(h)) * 180 / Math.PI); }
+  let mieux = [-1, 32]; for (let az = -18; az <= 82; az += 5) { let n = 0; for (const r of H) n += Math.abs(((az - r) % 360 + 540) % 360 - 180) < 22; n = n / H.length - Math.abs(az - 32) * .0005; if (n > mieux[0]) mieux = [n, az]; } return mieux;
+}
 function placerArc() {
-  let mieux = 32, note = -1; for (let az = -18; az <= 82; az += 5) { let n = 0; for (let k = 0; k < 16; k++) { const h = at(S.s + k * 16).h, r = Math.atan2(Math.cos(h), Math.sin(h)) * 180 / Math.PI, e = Math.abs(((az - r) % 360 + 540) % 360 - 180); n += Math.max(0, 1 - e / 34); } n -= Math.abs(az - 32) * .02; if (n > note) { note = n; mieux = az; } }
-  const o = PLUIE.arc; o.rotation.set(0, mieux * Math.PI / 180, 0); const bas = new THREE.Matrix4().makeRotationZ(-16 * Math.PI / 180); PLUIE.arcM = new THREE.Matrix4().makeRotationY(mieux * Math.PI / 180).multiply(bas); PLUIE.plafond.material.uniforms.uCote.value = mieux * Math.PI / 180 + Math.PI;
+  const cap = regardArc()[1] * Math.PI / 180; PLUIE.arc.rotation.set(0, cap, 0); PLUIE.arcM = new THREE.Matrix4().makeRotationY(cap).multiply(new THREE.Matrix4().makeRotationZ(-16 * Math.PI / 180)); PLUIE.plafond.material.uniforms.uCote.value = cap + Math.PI;
 }
 /* préparés avant le départ, dans une image de 4 × 4 points : rien n'accroche à la première goutte */
 function envoyerTemps(L) { const enfants = scene.children, avant = renderer.getRenderTarget(), cible = new THREE.WebGLRenderTarget(4, 4), V = L.map(o => o.visible); L.forEach(o => o.visible = true); scene.children = L; try { renderer.setRenderTarget(cible); renderer.render(scene, camera); } finally { renderer.setRenderTarget(avant); scene.children = enfants; L.forEach((o, i) => o.visible = V[i]); cible.dispose(); } }
@@ -89,7 +93,7 @@ const SOUS_LA_PLUIE = {canards: 1.8, cygnes: 1.2, heron: 2, herisson: 1, vaches:
 function chanceVie(nom, C) { const h = AMBIANCE.cle; if (h === "neige" && METEO.neige && /^(parapente|ballon|milan)$/.test(nom)) return 0; if (h !== "pluie") return C[h]; const k = METEO.gris.value > .4 || /^(parapente|ballon)$/.test(nom) ? nom in SOUS_LA_PLUIE ? SOUS_LA_PLUIE[nom] : .5 : 1; return (C.jour || 0) * k; }
 /* ---- au départ ---- */
 async function pluieDepart() {
-  const P = PLUIE, h = AMBIANCE.vue; P.plan = []; P.etape = null; P.arcT = 0; P.arcVeut = false; METEO.pluie = METEO.arc = 0; METEO.gris.value = METEO.mouille.value = 0;
+  const P = PLUIE, h = AMBIANCE.vue; P.plan = []; P.etape = null; P.arcT = 0; P.attend = 0; P.arcVu = false; METEO.pluie = METEO.arc = 0; METEO.gris.value = METEO.mouille.value = 0;
   METEO.neige = h === "neige" && VIE.voulue ? TEMPS_VEUT === "neige" ? .9 : PARAMS.has("diag") || Math.random() < .5 ? 0 : entrePluie([.35, 1]) : 0; if (METEO.neige && !P.flocons) { P.flocons = flocons(); envoyerTemps([P.flocons]); }
   if (!enPluie()) return; P.prete = P.prete || (async () => { P.image = texture(await bitmap(await lireFichier("vie-ciel-couvert.webp", () => {}, DOSSIER_COUREUR)), {rg: true, repete: true, loin: false}); P.plafond = plafond(); P.arc = arcEnCiel(); P.arc.matrixAutoUpdate = false; P.gouttes = gouttes(); P.ronds = ronds(); })();
   try { await P.prete; } catch (e) { P.prete = null; return console.warn("la nature : pas de pluie,", e); } if (!enPluie()) return;   // deux départs coup sur coup attendent la même image
@@ -99,14 +103,15 @@ async function pluieDepart() {
 }
 function suivante(debut) {
   const P = PLUIE; if (!P.plan.length) P.plan = [...PREVISIONS[0]]; const e = P.etape = P.plan.shift(), [d, g, p, arc] = ETAPES[e]; P.reste = entrePluie(d) * (debut && e === "soleil" ? .45 : 1); P.vise = {gris: arc ? Math.max(g, .25) : g, pluie: entrePluie(p)}; P.plafond.material.uniforms.uCote.value = Math.random() * 6.283;
-  if (debut) { METEO.gris.value = g; METEO.pluie = P.vise.pluie; METEO.mouille.value = Math.min(1, P.vise.pluie * 1.3); } if (arc && Math.random() < arc) { P.arcT = entrePluie([70, 110]); placerArc(); }
+  if (debut) { METEO.gris.value = g; METEO.pluie = P.vise.pluie; METEO.mouille.value = Math.min(1, P.vise.pluie * 1.3); } if (arc && !P.arcVu && Math.random() < arc && regardArc()[0] > .25) { P.arcVu = true;   /* un seul par sortie */ P.arcT = entrePluie([70, 110]); placerArc(); }
 }
 /* ---- à chaque image ---- */
 const vers = (a, b, dt, t) => a + (b - a) * (1 - Math.exp(-dt / t));
 function pluieMaj(dt) {
   const P = PLUIE, M0 = METEO, roule = !!S.mode, oui = roule && enPluie() && P.flaques, neige = roule && AMBIANCE.vue === "neige" && M0.neige > 0 && VIE.voulue;
   if (oui) {
-    if ((P.reste -= dt) < 0) suivante(); const g = M0.gris; g.value += clamp(P.vise.gris - g.value, -dt / 17, dt / 15); const but = P.vise.pluie * (.82 + .18 * Math.sin(P.t * .21)); M0.pluie = vers(M0.pluie, g.value > .75 || but < M0.pluie ? but : 0, dt, 5); if (M0.pluie < .012 && !P.vise.pluie) M0.pluie = 0;
+    if ((P.reste -= dt) < 0) { if (P.plan[0] === "eclaircie" && P.attend < 4 && !P.arcVu && regardArc()[0] < .4) { P.attend++; P.reste = 8; } else { P.attend = 0; suivante(); } }   // l'éclaircie attend un peu que la route tourne du bon côté
+    const g = M0.gris; g.value += clamp(P.vise.gris - g.value, -dt / 17, dt / 15); const but = P.vise.pluie * (.82 + .18 * Math.sin(P.t * .21)); M0.pluie = vers(M0.pluie, g.value > .75 || but < M0.pluie ? but : 0, dt, 5); if (M0.pluie < .012 && !P.vise.pluie) M0.pluie = 0;
     M0.mouille.value = TEMPS_VEUT ? M0.mouille.value : clamp(M0.mouille.value + dt * (M0.pluie > .03 ? M0.pluie / 16 : -(1.3 - g.value) / 150), 0, 1); P.arcT -= dt; M0.arc = vers(M0.arc, P.arcT > 0 && g.value < .55 ? 1 : 0, dt, 7);
   }
   AMBIANCES.pluie.ombre = 1 - .75 * M0.gris.value; const force = oui ? M0.pluie : neige ? M0.neige : 0, mode = neige ? P.flocons : P.gouttes;
