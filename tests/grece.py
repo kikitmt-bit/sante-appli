@@ -1,4 +1,4 @@
-"""La page de l'île grecque (dist/grece, faite par python fabriquer.py) :   python tests/grece.py [libre course photos passage oubli menu mer doubler] [3 : libre, dans ce morceau du décor seulement] [--images dossier]
+"""La page de l'île grecque (dist/grece, faite par python fabriquer.py) :   python tests/grece.py [libre course photos passage oubli menu mer doubler visibilite] [3 : libre, dans ce morceau du décor seulement] [--images dossier]
     Les mêmes essais que la voie verte (tests/voie_verte.py), sur cette page-ci : rien entre la caméra et le cycliste, un vrai départ et une vraie arrivée sous l'arche du monastère, le décor qui change de morceau
     sans que rien ne se voie, l'accueil ; et ce qui n'est qu'à l'île : les barques, leurs reflets et la mer se dessinent sans erreur, jamais rien sous l'eau"""
 import json, sys
@@ -13,6 +13,7 @@ PAGE = VV.PAGE = ICI.parent / "dist/grece"; C = VV.CIRCUIT = json.loads((ICI.par
 VV.SUITE = [(s, min(e, VV.FIN), k) for (s, k), e in zip(C["morceaux"]["suite"][:-1], [q[0] for q in C["morceaux"]["suite"][1:-1]] + [VV.FIN])]
 VV.LIBRE = VV.LIBRE.replace("[MATIERES.troncs, MATIERES.dessins, MATIERES.grilles]", "[MATIERES.troncs, MATIERES.dessins, MATIERES.grilles, MATIERES.blanc]"); assert "MATIERES.blanc" in VV.LIBRE
 VV.image = lambda p, nom: "--images" in sys.argv and p.screenshot(path=str(Path(sys.argv[sys.argv.index("--images") + 1]) / f"grece-{nom}.png"))
+VV.PAREIL = .25   # sa falaise a des triangles un peu différents d'un morceau à l'autre : des lignes d'un point de large au bord des ombres, jamais une surface
 libre, passage, oubli = VV.libre, VV.passage, VV.oubli
 
 
@@ -57,6 +58,15 @@ def mer():
 
 
 
+def visibilite():
+    """ce qu'une maison ou une colline cache n'est pas dessiné, et cela ne se voit pas : dans chaque morceau, la même image à quelques points près (une vigne d'un point, à cinq cents mètres) ; à l'arrêt, au train, à fond"""
+    import page as PC
+    for a, b, k in VV.SUITE:
+        with ouvrir(f"leger=1&diag=1&vent=0&cable=0&adversaires=0&morceaux={k}", dossier=PAGE, taille=(960, 540)) as (p, _):
+            p.evaluate("MORCEAU.suivant"); pas_a_pas(p); o = p.evaluate(PC.VISIBLE, [list(range(max(a + 5, 60), b - 5, 45)), [.5, 6.5, 17]]); f = sorted(o.pop("fautes"), key=lambda q: -q[2]); print("visibilite | morceau", k, json.dumps(o), "les pires :", f[:4], flush=True)
+            assert not o["erreurs"] and o["bouts"] == o["endroits"] and o["triangles"][0] < .75 * o["triangles"][1] and not [q for q in f if q[2] > 260], "quelque chose manque à l'image"
+
+
 def doubler():
     """les autres cyclistes : jamais l'un dans l'autre, toujours sur la route, même dans la ruelle du village ; arrivés avant toi, ils s'arrêtent sur le parvis ; coupés dans les Options, plus personne"""
     import page as PC
@@ -72,7 +82,7 @@ def doubler():
 
 
 if __name__ == "__main__":
-    P = {f.__name__: f for f in (libre, course, photos, passage, oubli, menu, mer, doubler)}; N = [a for a in sys.argv[1:] if a in P] or list(P); faux = 0
+    P = {f.__name__: f for f in (libre, course, photos, passage, oubli, menu, mer, doubler, visibilite)}; N = [a for a in sys.argv[1:] if a in P] or list(P); faux = 0
     with ThreadPoolExecutor(3) as E:
         for n, f in [(n, E.submit(P[n])) for n in N]:
             try: f.result(); print(n, ": bon", flush=True)

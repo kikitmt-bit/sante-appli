@@ -51,8 +51,8 @@ def aretes(R):
 
 LOIN = 380.   # passé cette distance de ce qu'on roule, plus de bord de route dans la nappe : l'image du pays le montre assez
 def surface(R, u0, u1):
-    """la nappe vue depuis la route, du mètre u0 au mètre u1 de l'axe : serrée près d'elle, large au loin"""
-    champ = lambda g, L: SimpleNamespace(lignes=L, hauteur=lambda x, z, t: (0, 0, paquets(g, x, z), 0)); bord = lambda P: SimpleNamespace(P=tirer([*P, P[0]], .5)); X, Z, _ = R.chemin; u = R.voie.place(X, Z)[1]; i = (u >= u0 - 40) & (u <= u1 + 40); chemin = X[i], Z[i]; A = cKDTree(np.c_[chemin]); pres = lambda p, d: A.query(p)[0] < d
+    """la nappe vue depuis la route, du mètre u0 au mètre u1 de l'axe : serrée près d'elle, large au loin ; et là où la vue est dégagée (pas à la fin du premier morceau : le village cache tout), elle est serrée bien plus loin : la falaise et la colline d'en face ne bougent pas quand un morceau remplace l'autre"""
+    champ = lambda g, L: SimpleNamespace(lignes=L, hauteur=lambda x, z, t: (0, 0, paquets(g, x, z), 0)); bord = lambda P: SimpleNamespace(P=tirer([*P, P[0]], .5)); X, Z, _ = R.chemin; u = R.voie.place(X, Z)[1]; i = (u >= u0 - 40) & (u <= u1 + {0: 40, 1985: 320}.get(u0, 1e9)); chemin = X[i], Z[i]; A = cKDTree(np.c_[chemin]); pres = lambda p, d: A.query(p)[0] < d
     with ThreadPoolExecutor(2) as E: K, W = (j.result() for j in (E.submit(maillage.contours, champ(R.roule, [*R.lignes, *(bord(P) for P in PLACES.values())]), (0, .9)), E.submit(maillage.contours, champ(R.eau, [R.rive, *(bord(I) for I in grece_trace.ilots())]), (0,))))
     L = []; suites = lambda k: (lambda i: zip(i[::2], i[1::2]))(np.flatnonzero(np.diff(np.r_[False, k, False])))
     for v, tol in ((0, .01), (.9, .04)):   # le bord de ce qui se roule, puis l'accotement ; jamais tout contre l'eau, qui a déjà son arête

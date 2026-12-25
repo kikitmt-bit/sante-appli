@@ -15,7 +15,7 @@ melange = lambda i, j: (np.floor(i).astype(np.int64) + 4096) * 16384 + np.floor(
 
 
 class Paquet(emballage.Paquet):
-    def __init__(s, R, k): super().__init__(); s.R, s.k, s.compte, s.lots, s.faces, s.bouquets = R, k, {}, {}, {}, {}   # faces : les triangles de chaque maille, et leur carreau ; bouquets : les cartes des plantes
+    def __init__(s, R, k): super().__init__(); s.R, s.k, s.compte, s.lots, s.faces, s.bouquets, s.portees = R, k, {}, {}, {}, {}, {}   # faces : les triangles de chaque maille, et leur carreau ; bouquets : les cartes des plantes ; portees : le milieu de chaque carreau, et les distances entre lesquelles il se dessine
 
     def maille(s, matiere, ordre, A, I, portee=np.inf, case=None, finesse=0, lod=False, **plus):
         """case : pour chaque triangle, un point (x, z) qui dit son carreau (une maison reste entière) ; finesse : 1, dessinée de près seulement ; 2, au loin seulement ; lod : la distance se compte du milieu du carreau, le même pour les deux versions"""
@@ -29,7 +29,9 @@ class Paquet(emballage.Paquet):
             p = P[bouts[k]:bouts[k + 1]]; p = np.r_[p, A["aB"][bouts[k]:bouts[k + 1]]] if "aB" in A else p; m = (p.min(0) + p.max(0)) / 2 if not lod else np.array([cases[k, 0], sols[k], cases[k, 1]]); B.append([*m, np.sqrt(((p - m) ** 2).sum(1).max()) + (1.2 if matiere == "touffes" else 0), tri[k] * 3, (tri[k + 1] - tri[k]) * 3, portee])
             t = P[I.reshape(-1, 3)[tri[k]:tri[k + 1]]]; aire = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) + 1e-6; j = np.r_[h.choice(len(t), 20, p=aire / aire.sum()), h.integers(0, len(t), 5)]; w = h.dirichlet([1, 1, 1], len(j)); g = np.r_[np.einsum("ij,ijk->ik", w, t[j]), p[[p[:, 1].argmax()]], p[h.integers(0, len(p), 6)]]; E.append(g[h.permutation(32)])   # surtout sur ses grandes faces : un grand mur nu ne doit pas être oublié
         if "aB" not in A and matiere != "touffes": s.faces[len(s.mailles)] = P[I.reshape(-1, 3)], r
-        p = float(portee); s.lots[len(s.mailles)] = np.array(E, "f4"), cases, finesse, (-p % 1000 if p < 0 else 0.), (np.inf if -1000 < p < 0 else -p // 1000 if p < 0 else p - 1e5 if 1e5 < p < 1e6 else p); s.boites[len(s.mailles)] = None
+        p = float(portee); bas, haut = (-p % 1000 if p < 0 else 0.), (np.inf if -1000 < p < 0 else -p // 1000 if p < 0 else p - 1e5 if 1e5 < p < 1e6 else p); s.lots[len(s.mailles)] = np.array(E, "f4"), cases, finesse, bas, haut
+        b = np.array(B, float); s.portees[len(s.mailles)] = np.c_[b[:, :3], np.full(len(b), bas - 1e3 * (bas == 0)), haut + (b[:, 3] + 2.1 if 0 <= p < 1e5 or p >= 1e6 else 0 * b[:, 3])]   # comme listerBloc (code/monde/grece.js)
+        s.boites[len(s.mailles)] = None
         s.mailles.append({"matiere": matiere, "ordre": ordre, "a": s.attributs(A), "i": s.tableau(I.astype("u2" if len(P) < 65536 else "u4")), "carreaux": s.tableau(np.array(B, "f4").ravel()), **plus}); n = len(I) // 3; s.compte[matiere] = s.compte.get(matiere, 0) + n; return n, len(P)
 
     def pres(s, P):
@@ -45,7 +47,8 @@ class Paquet(emballage.Paquet):
         Puis, pour le tout petit, des rayons de la caméra vers 32 points de chaque carreau ; pour une plante, vers 16 points de sa carte, tournée vers la caméra. Rien ne cache à travers les feuilles. Tout ce qui est à moins de 30 m reste, 16 pour une plante"""
         cam = grece_camera.Camera(route); n = len(cam.X); nb = -(-n // visibilite.BOUT); ici = np.flatnonzero(roule[np.minimum(np.arange(0, n, 8) + 4, n - 1)]); part = [0, 0]
         cle = lambda k: melange(s.lots[k][1][:, 0] / 32, s.lots[k][1][:, 1] / 32) * 2 + (s.mailles[k]["matiere"] in SOLS); toutes = np.unique(np.concatenate([cle(k) for k in s.lots])); L = sorted(s.faces)
-        T, qui = np.concatenate([s.faces[k][0] for k in L]), np.concatenate([np.searchsorted(toutes, cle(k))[s.faces[k][1]] for k in L]); mur, perce = (np.concatenate([np.full(len(s.faces[k][0]), s.mailles[k]["matiere"] in M) for k in L]) for M in ({"blanc"}, AJOURES)); vu = cam.bouts(grece_camera.Corps(T, mur, perce), qui, len(toutes), ici)
+        T, qui = np.concatenate([s.faces[k][0] for k in L]), np.concatenate([np.searchsorted(toutes, cle(k))[s.faces[k][1]] for k in L]); mur, perce = (np.concatenate([np.full(len(s.faces[k][0]), s.mailles[k]["matiere"] in M) for k in L]) for M in ({"blanc"}, AJOURES)); debut = np.cumsum([0, *(len(s.portees[k]) for k in L)]); lot = np.concatenate([a + s.faces[k][1] for a, k in zip(debut, L)])
+        vu = cam.bouts(grece_camera.Corps(T, mur, perce, lot, np.concatenate([s.portees[k] for k in L])), qui, len(toutes), ici)
         places = [(b * 8 + d, c, e) for d, c, e in ((1., 0, 2.9), (5., -1.4, 3.2), (9., 1.4, 2.6)) for b in [ici]]; yeux = [np.array([cam.place(m, c, e) for m in M], "f4") for M, c, e in places]
         def un(k):
             E, cases, fin, bas, haut = s.lots[k]; m, p = E.shape[:2]; V = np.zeros((m, len(ici)), bool); C = E.mean(1); r = np.linalg.norm(E - C[:, None], axis=2).max(1)

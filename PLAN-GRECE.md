@@ -38,7 +38,11 @@ Sources : © les contributeurs d'OpenStreetMap, Overture Maps ; hauteurs « Terr
 - `python atelier/grece.py` (6 à 7 min, quatre processeurs ; `--essai` : fichiers moins serrés) écrit `niveau-grece/`, puis `python fabriquer.py` : la page `dist/grece/`. Il faut, en plus du reste, `embreex` (les rayons) et `mapbox_earcut` (le découpage).
 - **La lumière est calculée** (`grece_lumiere.py`) : des rayons partent de chaque point des murs et du sol vers le soleil, le ciel et tout le reste ; le blanc prend le bleu du ciel à l'ombre et le doré du sol d'à côté. Elle est rangée dans `clarte.webp` (les murs), `chemins*.webp` (le sol) et dans les coins des petites pièces. Rien à calculer sur le vélo.
 - **Quatre morceaux**, échangés en roulant (`ROULES`, `FENETRES` de `grece.py`) : on garde celui d'ici et le suivant.
-- **On ne garde que ce qui se voit** : des rayons partent de la caméra, tous les trois à neuf mètres ; une face, une case, un trait qu'on ne voit jamais n'est pas dans le fichier, et chaque carreau de 32 m dit de quels bouts de route il se voit.
+- **On ne garde que ce qui se voit** : l'atelier tire les rayons de la vraie caméra du jeu (`grece_camera.py`, l'image entière, aux trois vitesses) ; une face, une case, un trait qu'on ne voit jamais n'est pas dans le fichier, et chaque carreau de 32 m dit de quels bouts de route il se voit. Pour une plante, seize points de sa carte tournée vers la caméra ; elle reste jusqu'à deux points de haut. L'essai `visibilite` compare avec tout le décor dessiné : au pire une centaine de points sur un demi-million, au ras de l'horizon.
+- **Au passage d'un morceau à l'autre, rien ne bouge** (essai `passage`) : la fenêtre peinte va deux cents mètres au moins plus loin que la fin du morceau (`FENETRES`), et le relief est serré jusqu'au bout de la route (`surface`).
+- **La limite de la roche** est peinte : la quatrième couche de `chemins*.webp` (`roche` de `grece_peinture.py`) dit au jeu où elle commence, au demi-mètre près.
+- **Une porte monte avec le sol** (`monter` de `grece_maisons.py`) : jamais de sable au-dessus de son bas ; une seule marche rattrape la pente, une terrasse est de plain-pied. Un pot, un banc se poussent à côté (`devant`). Une bougainvillée se serre contre son mur : rien au-dessus de la route (`grimper`, contrôlé par `degager` de `grece.py`).
+- Sous une pergola, une seule ombre douce : un panneau que seule la lumière voit (`ecrans`).
 - **Deux finesses** par maison : la vraie à moins de 150 m, une simple au-delà (`LOD` de `grece_formes.py`, `listerBloc` de `grece.js`).
 - Les murets attendent la fin (`v.bords`, `finir` de `grece_route.py`) : un bout libre redescend jusqu'au sol en deux mètres et demi, un bout contre un pilier reste droit.
 - Les fenêtres des murs nus qu'on voit de la route sont posées à la fin (`flancs` de `grece_village.py`), jamais sur un dessin déjà là. Deux faces au même endroit s'écartent toutes seules (`ecarter`), un feuillage ne traverse pas un muret (`degager`), un trait ne se dessine que là où il est vraiment le bord de quelque chose (`contours`).
@@ -50,6 +54,7 @@ Sources : © les contributeurs d'OpenStreetMap, Overture Maps ; hauteurs « Terr
 | `grece_nappe.py`, `grece_peinture.py`, `grece_rochers.py` | le sol, sa peinture, la falaise |
 | `grece_montee.py`, `grece_lieux.py`, `grece_village.py`, `grece_bout.py` | le port et la montée ; les moulins, les églises, les places ; le village ; la fin : vignes, cap, monastère |
 | `grece_maisons.py`, `grece_formes.py`, `grece_motifs.py`, `grece_route.py` | les maisons et leurs pièces ; leurs faces, leur lumière, leurs traits ; les dessins fins ; murets, plots, piliers |
+| `grece_camera.py`, `grece_paquet.py` | ce que la caméra du jeu voit vraiment, et ce qui part dans chaque fichier |
 | `grece_plantes.py` | bougainvilliers, oliviers, cyprès, agaves, vignes, fleurs des champs, tous dessinés par le code |
 | `grece_ciel.py` | les îles au loin, le volcan, les villages blancs sur la crête d'en face |
 | `code/monde/grece.js` | la mer, les matières, ce qui bouge |

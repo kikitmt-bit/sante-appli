@@ -12,22 +12,26 @@ PHOTOS = [((2.5, -1.5, .42), (.1, 0, 1.02), 44), ((2.3, -.7, 1.15), (0, 0, 1.2),
 
 class Corps:
     """tout ce que le jeu dessine, en triangles (n, 3, 3) ; mur : ceux qui ne se dessinent que de face ; perce : ceux au travers desquels on voit (une grille, une tonnelle).
-    Deux scènes, selon le sens des faces : un mur sans épaisseur a deux faces au même endroit, le rayon tomberait sur l'une ou l'autre au hasard"""
-    def __init__(s, T, mur, perce):
+    Deux scènes, selon le sens des faces : un mur sans épaisseur a deux faces au même endroit, le rayon tomberait sur l'une ou l'autre au hasard.
+    lot : le carreau de chaque triangle ; portee : pour chaque carreau, son milieu et les distances entre lesquelles le jeu le dessine (n, 5) : la version simple d'une maison ne cache rien de près, la fine ne cache rien de loin"""
+    def __init__(s, T, mur, perce, lot=None, portee=None):
         from embreex import rtcore_scene
         from embreex.mesh_construction import TriangleMesh
-        T = np.ascontiguousarray(T, "f4"); N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); a = N @ [.5311, .2173, .8190] > 0; s.L = []
+        T = np.ascontiguousarray(T, "f4"); N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); a = N @ [.5311, .2173, .8190] > 0; s.L = []; s.lot, s.portee = lot, portee
         for k in (np.flatnonzero(a), np.flatnonzero(~a)):
             if len(k): S = rtcore_scene.EmbreeScene(); TriangleMesh(S, np.ascontiguousarray(T[k])); S.run(np.zeros((1, 3), "f4"), np.array([[0, 1, 0]], "f4"), query="OCCLUDED"); s.L.append((S, k, N[k], mur[k], perce[k]))
 
-    def toucher(s, o, D, dos=False, fois=7, chacun=False):
+    def toucher(s, o, D, dos=False, fois=12, chacun=False):
         """ce qui se voit au bout de ces rayons, tirés d'un seul œil : les numéros des triangles ; dos : plutôt les murs vus de dos avant cela, et combien de fois (des trous dans le décor) ; chacun : aussi, pour chaque rayon, ce qu'il touche (-1 : le ciel)"""
         n = len(D); D = np.ascontiguousarray(D, "f4"); o = np.asarray(o, "f4"); loin, qui, travers = np.full(n, np.inf), np.full(n, -1), []
+        if s.lot is not None: d = np.linalg.norm(s.portee[:, :3] - o, axis=1); bas, haut = s.portee[:, 3], s.portee[:, 4]; sur, peut = (d > bas + 2.5) & (d <= haut - 2.5), (d > bas - 2.5) & (d <= haut + 2.5)   # dessiné à coup sûr ; peut-être : la liste du jeu a jusqu'à deux mètres de retard
         for S, num, N, mur, perce in s.L:
             k, d = np.arange(n), np.zeros(n, "f4")
             for _ in range(fois):
-                r = S.run(o + D[k] * d[k, None], D[k], output=1); p = r["primID"]; q = np.flatnonzero(p >= 0); k, p, l = k[q], p[q], d[k[q]] + r["tfar"][q]; derriere = ((N[p] * D[k]).sum(1) > 0) & mur[p]; passe = derriere | perce[p]
-                w = np.flatnonzero(~passe); w = w[l[w] < loin[k[w]]]; loin[k[w]], qui[k[w]] = l[w], num[p[w]]; w = derriere if dos else perce[p] & ~derriere; travers.append((k[w], num[p[w]], l[w])); d[k[passe]] = l[passe] + .002; k = k[passe]
+                r = S.run(o + D[k] * d[k, None], D[k], output=1); p = r["primID"]; q = np.flatnonzero(p >= 0); k, p, l = k[q], p[q], d[k[q]] + r["tfar"][q]; derriere = ((N[p] * D[k]).sum(1) > 0) & mur[p]; ajoure = perce[p]
+                if s.lot is not None: c = s.lot[num[p]]; derriere |= ~peut[c]; ajoure = ajoure | ~sur[c]
+                passe = derriere | ajoure
+                w = np.flatnonzero(~passe); w = w[l[w] < loin[k[w]]]; loin[k[w]], qui[k[w]] = l[w], num[p[w]]; w = derriere if dos else ajoure & ~derriere; travers.append((k[w], num[p[w]], l[w])); d[k[passe]] = l[passe] + .002; k = k[passe]
                 if not len(k): break
         if dos: return np.concatenate([p[l < loin[k] - .15] for k, p, l in travers])
         vus = np.unique(np.concatenate([qui[qui >= 0], *(p[l < loin[k]] for k, p, l in travers)])); return (vus, qui) if chacun else vus

@@ -47,6 +47,7 @@ def controler(k, r):
     assert not r["durs"] and not r["doux"] and r["saut"] < .3 and not r["erreurs"] and r["tri"] < 200000
 
 
+PAREIL = .15   # la part de l'image, en pour cent, qui peut changer au passage d'un morceau à l'autre
 def passage():
     with ouvrir("leger=1&diag=1&vent=0&cable=0&morceaux=1", dossier=PAGE, taille=(1290, 726)) as (p, _):
         p.evaluate("MORCEAU.suivant"); un, deux = p.evaluate("""() => { const L = performance.getEntriesByType("resource"), de = r => L.filter(e => r.test(e.name)); return [de(/\\/(monde\\.gz|chemins\\.webp|feuilles\\.webp)/).map(e => Math.round(e.responseEnd)), de(/\\/(monde|chemins)-1\\./).map(e => Math.round(e.startTime))]; }""")
@@ -57,7 +58,7 @@ def passage():
               for (const [r, [s, k]] of MORCEAUX.suite.slice(0, -1).entries()) if (r && paire.includes(k) && paire.includes(MORCEAUX.suite[r - 1][1])) for (const e of [-4, 4]) { __b.pose(s + e, 12); const A = [k, MORCEAUX.suite[r - 1][1]].map(i => { MORCEAU.voulu = () => i; const P = lire(); return [P, MORCEAU.ici, BLOCS.bout]; }); let n = 0, m = 0; for (let i = 0; i < A[0][0].length; i++) { const d = Math.abs(A[0][0][i] - A[1][0][i]); if (d > 24) n++; if (d > m) m = d; } R.push([s + e, A[0][1], A[1][1], A[0][2], A[1][2], +(n / A[0][0].length * 100).toFixed(3), m]); }
               MORCEAU.voulu = voulu; return {R, erreurs: __erreurs}; }""", [k, k + 1])
     with ThreadPoolExecutor(2) as E:
-        for R in E.map(deux_a_deux, range(len(FENETRES) - 1)): print("passage |", json.dumps(R), flush=True); assert len(R["R"]) == 2 and not R["erreurs"] and all(a != b and x >= 0 and y >= 0 and n < .15 for _, a, b, x, y, n, _ in R["R"]), "les deux morceaux ne montrent pas la même chose"
+        for R in E.map(deux_a_deux, range(len(FENETRES) - 1)): print("passage |", json.dumps(R), flush=True); assert len(R["R"]) == 2 and not R["erreurs"] and all(a != b and x >= 0 and y >= 0 and n < PAREIL for _, a, b, x, y, n, _ in R["R"]), "les deux morceaux ne montrent pas la même chose"
 
 
 def oubli():

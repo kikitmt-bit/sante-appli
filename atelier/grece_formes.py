@@ -290,12 +290,20 @@ def ouvert(c, t, scene):
     return (scene.S.run((c.o + c.u * m[:, :1] + c.v * m[:, 1:] + c.n * .02).astype("f4"), np.tile(-c.n, (5, 1)).astype("f4"), query="DISTANCE") > 1.2).sum() > 2
 
 
+def moins(F):
+    """un tour en deux fois moins de points : les coins, et le début et la fin de chaque arrondi, restent"""
+    if len(F) < 10: return F
+    a, b = F - np.roll(F, 1, 0), np.roll(F, -1, 0) - F; m, n = np.hypot(*a.T), np.hypot(*b.T); coin = ((a * b).sum(1) < .8 * m * n) | (m > 2 * n) | (n > 2 * m); garde, k = coin.copy(), 0; d = int(coin.argmax())
+    for i in range(len(F)): j = (d + i) % len(F); k = 0 if coin[j] else k + 1; garde[j] |= k > 0 and k % 2 == 0
+    return F[garde]
+
+
 def alleger(c, scene):
     """une carte vue de loin : sans ses trous (sauf ceux où l'on voit au travers), une courbe en deux fois moins de facettes -> points, place dans l'image, triangles ; None : elle ne compte plus"""
     if c.pres or c.fin or c.l * c.h < .45: return None
     if type(c) is Plan:
         if not c.trous and len(c.F) < 10: return *c.coins(), c.T
-        moins = lambda F: F if len(F) < 10 else np.r_[F[:2], F[2:-1][::2], F[-1:]]; V, T = decouper(moins(c.F), [moins(q) for q in c.trous if ouvert(c, q, scene)]); return c.o + V[:, :1] * c.u + V[:, 1:] * c.v, V - c.a0, T
+        V, T = decouper(moins(c.F), [moins(q) for q in c.trous if ouvert(c, q, scene)]); return c.o + V[:, :1] * c.u + V[:, 1:] * c.v, V - c.a0, T
     moitie = lambda n: np.arange(n) if n < 8 else np.unique(np.r_[np.arange(0, n, 2), n - 1]); i, j = moitie(len(c.A)), moitie(len(c.B)); n, m = len(i), len(j); G = c.G[np.ix_(i, j)]
     return G.reshape(-1, 3), np.stack(np.meshgrid(c.A[i], c.B[j], indexing="ij"), -1).reshape(-1, 2), np.array([t for a in range(n - 1) for b in range(m - 1) for t in ((a * m + b, (a + 1) * m + b, (a + 1) * m + b + 1), (a * m + b, (a + 1) * m + b + 1, a * m + b + 1))])
 
