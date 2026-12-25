@@ -26,6 +26,13 @@ def modules():
     return [ICI / "code" / (n + ".js") for n in json.loads((ICI / "code/ordre.json").read_text(encoding="utf-8"))]
 
 
+def heures(c, circuit):
+    """au menu, à la place des heures du petit col : un mot sur le circuit ; et s'il existe à plusieurs heures (« heures » : dossier, nom), une image pour chacune"""
+    H = "".join(f'<button data-heure="{d}" role="radio" aria-checked="{str("niveau-" + d == circuit).lower()}"><i style="background:url(${{MB.dossier}}{d}-p.webp) 62% 50% / cover"></i><span>{nom}</span></button>' for d, nom in c.get("heures", ()))
+    note = "font:600 22px/1.35 Barlow;padding:12px 18px;background:var(--clair);border:4px solid var(--encre)" if not H else "margin:0;font:600 19px/1.3 Barlow;padding:8px 14px;background:var(--clair);border:4px solid var(--encre);display:grid;align-items:center"
+    return f'<div class="mb-heures" id="mbHeures" style="{note};width:700px">{c["note"]}</div>' if not H else f'<div class="mb-heures" id="mbHeures" style="width:700px">{H}<p style="{note}">{c["note"]}</p></div>'
+
+
 def lire_jeu(circuit=None):
     """le code du jeu, sans ses commentaires. Pour un autre circuit, on y change le nom, les lieux et les records : un texte introuvable arrête tout. La page du petit col n'en sait rien"""
     c = json.loads((ICI / circuit / "circuit.json").read_text(encoding="utf-8")) if circuit else {}; js = lambda v: json.dumps(v, ensure_ascii=False)
@@ -41,7 +48,7 @@ def lire_jeu(circuit=None):
             (r"const LIEUX = .*\n", f"const LIEUX = {js(c['lieux'])};\n"), (r"n: 577, x0: -76, z0: -386,", f"n: {c['n']}, x0: {c['x0']}, z0: {c['z0']},"),
             (r"const ELAN = 40;", f"const ELAN = {c['elan']};"), (r"const COL = .*\n", f"const COL = {js({k: c[k] for k in ('id', 'nom', 'm', 'd')})};\n"), (r"const CLE_CIRCUIT = .*\n", f"const CLE_CIRCUIT = {js(c['cle'])};\n"), (r"Le petit col ne s'est pas", "Le circuit ne s'est pas"),
             (r"SOMMET = PISTE\.Y\.indexOf\(Math\.max\(\.\.\.PISTE\.Y\)\)", "SOMMET = -1e9"), (r"\n  sommetMaj\(\);", ""), (r"ALTITUDE = 812", f"ALTITUDE = {c['altitude']}"),   # tout est plat : pas de sommet annoncé
-            (r"\nnoterAmbiance\(.*\n", '\nnoterAmbiance("jour");\n'), (r"const heuresBulle = (?s:.*?)</div>`;\n", "const heuresBulle = () => `<div class=\"mb-heures\" id=\"mbHeures\" style=\"font:600 22px/1.35 Barlow;width:700px;padding:12px 18px;background:var(--clair);border:4px solid var(--encre)\">" + c["note"] + "</div>`;\n"), (r"const imageBulle = .*\n", 'const imageBulle = () => DOSSIER_NIVEAU + "accueil.webp";\n'),   # l'après-midi seulement
+            (r"\nnoterAmbiance\(.*\n", '\nnoterAmbiance("jour");\n'), (r"const heuresBulle = (?s:.*?)</div>`;\n", "const heuresBulle = () => `" + heures(c, circuit) + "`;\n"), (r"const imageBulle = .*\n", 'const imageBulle = () => DOSSIER_NIVEAU + "accueil.webp";\n'),   # l'après-midi seulement
             (r"const SOL = \{", f"const SOL = {{origine: {{value: new THREE.Vector2({c['x0']}, {c['z0']})}}, "), (r"`\$\{LUMIERE\} attribute vec4 aSoleil;", "`${LUMIERE} uniform vec2 uOrigine; attribute vec4 aSoleil;"), (r"vec2\(\$\{RELIEF\.x0\}\., \$\{RELIEF\.z0\}\.\)", "uOrigine"), (r"\{uDemi: IMAGE\.demi\}, peint", "{uDemi: IMAGE.demi, uOrigine: SOL.origine}, peint"),   # plusieurs morceaux de décor (suite.js)
             (r"suivreCiel\(\); majBlocs\(camera\);", "suivreCiel(); choisirMorceau(); majBlocs(camera);"), (r"return Math\.floor\(\(\(\(s % LONG\) \+ LONG\) % LONG\) / BOUT\);", "const b = Math.floor((((s % LONG) + LONG) % LONG) / BOUT); return MORCEAU.sait(b) ? b : -1;"), (r'await batirMonde\(\); \$\("charge"\)\.hidden = true;', 'await batirMonde(); await MORCEAU.suivant; $("charge").hidden = true;'),
             *([(r"for \(const b of P\.L\) b\.plafond = 99;", "for (const b of P.L) b.plafond = finDuCircuit(b.d);")] if c.get("adversaires") else []),   # ils s'arrêtent juste après la ligne
@@ -61,9 +68,9 @@ def lire_jeu(circuit=None):
     return f"const MORCEAUX = {js(c['morceaux'])}, M_ARRIVEE = {c['arrivee']}, DEMI = {c['demi']};\n" + jeu.replace(pose[0], "  { const n = scene.children.length; poserPaquet(paquet); noterMorceau(0, n, paquet); }\n") + "\nfunction poserPaquet(paquet) {\n" + pose[0] + "}\n"
 
 
-def deposer(nom, sortie, sinon=None):
-    """copie nom/ dans la page sous un nom qui change avec son contenu ; renvoie son adresse et son poids. sinon : le dossier où prendre ce que nom/ n'a pas"""
-    F = {f.name: f for d in (sinon, nom) if d for f in (ICI / d).iterdir()}
+def deposer(nom, sortie, *sinon):
+    """copie nom/ dans la page sous un nom qui change avec son contenu ; renvoie son adresse et son poids. sinon : les dossiers où prendre ce que nom/ n'a pas (le dernier passe avant)"""
+    F = {f.name: f for d in (*sinon, nom) for f in (ICI / d).iterdir()}
     F = sorted(f for f in F.values() if f.suffix not in (".txt", ".json") and f.name != "route.bin")   # la route est dans la page
     octets = {f.name: (leger(f.read_text(encoding="utf-8")).encode() if f.suffix == ".js" else f.read_bytes()) for f in F}
     d = nom + "-" + hashlib.sha256(b"".join(n.encode() + o for n, o in octets.items())).hexdigest()[:12]
@@ -80,7 +87,8 @@ def page(sortie, circuit=None):
     """la page du petit col ; circuit : le dossier d'un autre circuit (niveau-…), qui aura la sienne"""
     sortie = Path(sortie)
     sortie.mkdir(parents=True, exist_ok=True)
-    (niveau, poids), (coureur, _), (menu, _), (ambiances, _) = (deposer(*n) for n in ((circuit or "niveau", sortie, circuit and "niveau"), ("coureur", sortie), ("menu", sortie), ("ambiances", sortie)))
+    base = [b for b in [circuit and json.loads((ICI / circuit / "circuit.json").read_text(encoding="utf-8")).get("base")] if b]   # le même pays sous une autre lumière
+    (niveau, poids), (coureur, _), (menu, _), (ambiances, _) = (deposer(*n) for n in ((circuit, sortie, "niveau", *base) if circuit else ("niveau", sortie), ("coureur", sortie), ("menu", sortie), ("ambiances", sortie)))
     lieux = dict(DOSSIER_NIVEAU=niveau, DOSSIER_AMBIANCES=ambiances, POIDS_NIVEAU=poids, DOSSIER_COUREUR=coureur, DOSSIER_MENU=menu, ROUTE=base64.b64encode((ICI / (circuit or "niveau") / "route.bin").read_bytes()).decode())
     jeu = "const " + ", ".join(k + " = " + json.dumps(v) for k, v in lieux.items()) + ";\n" + lire_jeu(circuit)
     assert "</script" not in jeu, "« </script » dans un module couperait la page"

@@ -1,10 +1,13 @@
 """La lumière de l'île, calculée par lancer de rayons (embreex : pip install embreex) : le soleil avec ses ombres un peu douces, le ciel bleu, et la clarté que le sol et les murs blancs se renvoient.
+    --soir : le soleil se couche (niveau-grece-soir/) ; le même pays, une autre lumière.
 Tout se compte en clarté réelle ; « ton » en fait ce qu'on voit : 1 = un mur blanc en plein soleil. Une couleur éclairée = sa couleur x ton(clarté)."""
 from concurrent.futures import ThreadPoolExecutor
+import sys
 import numpy as np
 
-SOL = np.array([-.727, .515, .454]); SOL /= np.linalg.norm(SOL)   # vers le soleil : ouest-sud-ouest, 31 degrés
-SOLEIL, ZENITH, HORIZON = np.array([1.34, 1.08, .72]), np.array([.17, .30, .62]), np.array([.42, .53, .70]); CIEL = .5 * (ZENITH + HORIZON)
+SOIR = "--soir" in sys.argv; HAUT = np.radians(9. if SOIR else 31.)   # la hauteur du soleil ; il est à l'ouest-sud-ouest (code/monde/soleil.js)
+SOL = np.array([-.727, .515, .454]) if not SOIR else np.array([-.848 * np.cos(HAUT), np.sin(HAUT), .530 * np.cos(HAUT)]); SOL /= np.linalg.norm(SOL)   # vers le soleil
+SOLEIL, ZENITH, HORIZON, MER = (np.array(c) for c in (((1.34, 1.08, .72), (.17, .30, .62), (.42, .53, .70), (.10, .20, .33)) if not SOIR else ((1.42, .52, .10), (.15, .19, .43), (.50, .36, .42), (.22, .20, .30)))); CIEL = .5 * (ZENITH + HORIZON)
 ton = lambda E: np.power(1 - np.exp(-1.35 * np.maximum(E, 0)), .4545) / .905
 vrai = lambda c: np.power(np.clip(c, 0, 1), 2.2)   # d'une couleur d'écran à une part de lumière renvoyée
 
@@ -42,7 +45,7 @@ class Scene:
         T, B = repere(N); E = np.zeros((len(P), 3)); tour = np.random.default_rng(len(P)).uniform(0, 6.2832, len(P)); co, si = np.cos(tour)[:, None], np.sin(tour)[:, None]; T, B = T * co + B * si, B * co - T * si   # chaque point tourne ses rayons : le bruit ne fait pas de bandes
         for a, h, b in fibonacci(n):
             D = (T * a + N * h + B * b).astype("f4"); r = s.S.run(np.ascontiguousarray(P, "f4"), D, output=1); q = r["primID"]; ciel = q < 0; y = np.maximum(D[:, 1], 0)[:, None]; L = np.where(ciel[:, None], HORIZON + (ZENITH - HORIZON) * np.sqrt(y), 0.)
-            L[ciel & (D[:, 1] < 0)] = (.10, .20, .33)   # vers le bas, sans rien toucher : la mer
+            L[ciel & (D[:, 1] < 0)] = MER   # vers le bas, sans rien toucher : la mer
             k = np.flatnonzero(~ciel)
             if len(k):
                 M = s.N[q[k]]; M = np.where(((M * D[k]).sum(1) > 0)[:, None], -M, M); j = np.maximum(M @ SOL, 0); X = P[k] + D[k] * r["tfar"][k][:, None] + M * .03; v = np.zeros(len(k)); m = np.flatnonzero(j > 0)

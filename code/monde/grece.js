@@ -1,8 +1,11 @@
 /* ============ l'île grecque : sa lumière, sa mer, sa roche, ses maisons blanches ============
    Lu par la page de l'île seulement (niveau-grece/circuit.json, « modules »). La lumière est calculée par l'atelier (atelier/grece_lumiere.py) : le soleil, les ombres, la clarté que
    les murs blancs se renvoient. Ici, une image ou deux par point, jamais plus de quatre pour la mer. L'air est très clair : on voit tout le chemin déjà fait, à deux kilomètres. */
+/* le coucher de soleil (niveau-grece-soir/, fait par « python atelier/grece.py --soir ») : la même page, une autre lumière ; ici, ce qui se calcule en roulant : l'air, la mer, le disque du soleil, ce que le cycliste reçoit */
+const SOIR = !!MORCEAUX.soir, selon = (jour, soir) => SOIR ? soir : jour;
+if (SOIR) { const az = 212 * Math.PI / 180, h = 9 * Math.PI / 180; SOLEIL.set(Math.cos(h) * Math.cos(az), Math.sin(h), -Math.cos(h) * Math.sin(az)); Object.assign(AMBIANCES.jour, {eclat: false, astre: {haut: 9, rayon: 2.5}, bain: [1.1, .86, .72], traits: [1, .88, .74]}); }
 AMBIANCES.jour.glsl = `
-  const vec3 SOLEIL = ${glsl(SOLEIL)}, BRUME = vec3(.80, .885, .935), LUEUR = vec3(1., .93, .80), AIR = vec3(.665, .785, .885); const float B0 = 900., B1 = 9000.;
+  const vec3 SOLEIL = ${glsl(SOLEIL)}, BRUME = ${selon("vec3(.80, .885, .935), LUEUR = vec3(1., .93, .80), AIR = vec3(.665, .785, .885)", "vec3(.90, .72, .70), LUEUR = vec3(1., .78, .50), AIR = vec3(.785, .640, .700)")}; const float B0 = 900., B1 = 9000.;
   vec3 brumeVers(vec3 d) { return mix(BRUME, LUEUR, min(pow(max(dot(normalize(d), SOLEIL), 0.), 5.) * .6, 1.)); }
   vec3 reglage(vec3 c) { float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.15); c = c * vec3(1.05, 1., .96) + vec3(0., .01, .04) * (1. - c);
     return c + vec3(-.03, 0., .055) * (1. - smoothstep(0., .55, l)) + vec3(.05, .02, -.03) * smoothstep(.45, 1., l); }
@@ -17,7 +20,7 @@ AMBIANCES.jour.glsl = `
   vec3 finiPoint(vec3 c, float d, float p) { return mix(c, AIR, voile(d)); }
   float phare(vec3 w) { return 0.; }
   vec3 perso(vec3 c, vec3 d, float z) { return c; }
-  const vec3 OMBRE_SOL = vec3(.50, .56, .74);   // une ombre sur le sol : bleutée, claire, le ciel et les murs l'éclairent
+  const vec3 OMBRE_SOL = ${selon("vec3(.50, .56, .74)", "vec3(.60, .54, .70)")};   // une ombre sur le sol : bleutée, claire, le ciel et les murs l'éclairent
   void teinterSol(vec3 s, float d, float herbe, inout vec3 clair, inout vec3 ombre, inout vec3 voil) { float b = voile(d); clair = s * 1.9921875 * (1. - b); ombre = clair * OMBRE_SOL; voil = AIR * b; }
   void teinterLoin(float d, inout vec3 clair, inout vec3 voil) {}`;
 camera.far = 3600; camera.updateProjectionMatrix();
@@ -65,7 +68,7 @@ const FLOT = `attribute vec3 aFlot; uniform highp float uTemps;
 MATIERES.barques = matiere({side: deux, uniforms: {uTemps: GRECE.temps}, vertexShader: `${LUMIERE} attribute vec4 pigment; varying vec3 vC; ${FLOT} void main() { vec3 p = flotter(position); vec4 q = viewMatrix * vec4(p, 1.); vC = fini(pigment.rgb, -q.z, p); gl_Position = projectionMatrix * q; }`,
   fragmentShader: "precision mediump float; varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.); }"});
 MATIERES.reflet = matiere({side: deux, uniforms: {uTemps: GRECE.temps, uRides: GRECE.rides}, vertexShader: `${LUMIERE} attribute vec4 pigment; varying vec3 vC; varying highp vec3 vR; ${FLOT}
-    void main() { vec3 p = flotter(vec3(position.x, -position.y, position.z)); p.y = -p.y; vec4 q = viewMatrix * vec4(p, 1.); vC = mix(fini(pigment.rgb, -q.z, p), vec3(.12, .42, .56), .46); vR = p; gl_Position = projectionMatrix * q; }`,
+    void main() { vec3 p = flotter(vec3(position.x, -position.y, position.z)); p.y = -p.y; vec4 q = viewMatrix * vec4(p, 1.); vC = mix(fini(pigment.rgb, -q.z, p), ${selon("vec3(.12, .42, .56)", "vec3(.30, .27, .42)")}, .46); vR = p; gl_Position = projectionMatrix * q; }`,
   fragmentShader: `precision mediump float; uniform sampler2D uRides; uniform highp float uTemps; varying vec3 vC; varying highp vec3 vR;
     void main() { highp vec3 c = cameraPosition; highp float k = c.y / max(c.y - vR.y, .01); highp vec2 w = c.xz + (vR.xz - c.xz) * k; float a = texture2D(uRides, w.yx * .101 + vec2(-uTemps * .014, uTemps * .010)).g, b = texture2D(uRides, w * .043 + vec2(uTemps * .0085, uTemps * .005)).r;
       if (a + b < .72 + min(-vR.y, 9.) * .065) discard; gl_FragColor = vec4(vC, 1.); }`});
@@ -75,7 +78,7 @@ MATIERES.lisseBarque = lisere({uniforms: {uDemi: IMAGE.demi, uTemps: GRECE.temps
    de loin, une perche garde un peu plus d'un point de large. La lumière se calcule à chaque image, comme l'atelier la calcule (grece_lumiere.py, « ton ») : une voile s'éclaire et s'éteint en tournant */
 const ROUE = `attribute vec3 aMoyeu; attribute vec4 aAxe; uniform highp float uTemps;
     vec3 tourner(vec3 d) { highp float a = uTemps * .29321531 + aAxe.w; return d * cos(a) + cross(aAxe.xyz, d) * sin(a) + aAxe.xyz * (dot(aAxe.xyz, d) * (1. - cos(a))); }
-    vec3 eclairer(vec3 c, vec3 n) { vec3 e = vec3(1.34, 1.08, .72) * max(dot(n, SOLEIL), 0.) + mix(vec3(.46, .41, .36), vec3(.24, .37, .64), .5 + .5 * n.y); return min(c * pow(1. - exp(-1.35 * e), vec3(.4545)) * 1.105, 1.); }`;
+    vec3 eclairer(vec3 c, vec3 n) { vec3 e = ${selon("vec3(1.34, 1.08, .72) * max(dot(n, SOLEIL), 0.) + mix(vec3(.46, .41, .36), vec3(.24, .37, .64), .5 + .5 * n.y)", "vec3(1.42, .52, .10) * max(dot(n, SOLEIL), 0.) + mix(vec3(.40, .27, .24), vec3(.24, .22, .38), .5 + .5 * n.y)")}; return min(c * pow(1. - exp(-1.35 * e), vec3(.4545)) * 1.105, 1.); }`;
 MATIERES.ailes = matiere({side: THREE.FrontSide, uniforms: {uDemi: IMAGE.demi, uTemps: GRECE.temps}, vertexShader: `${LUMIERE} attribute vec4 pigment, aN, aFil; uniform vec2 uDemi; varying vec3 vC; ${ROUE}
     void main() { float k = aFil.w > 0. ? max(.62 * distance(aMoyeu, cameraPosition) / (projectionMatrix[1][1] * uDemi.y * aFil.w), 1.) - 1. : 0.; vec3 p = aMoyeu + tourner(position - aMoyeu + aFil.xyz * k); vec4 q = viewMatrix * vec4(p, 1.);
       vC = fini(eclairer(pigment.rgb, tourner(aN.xyz)), -q.z, p); gl_Position = projectionMatrix * q; }`, fragmentShader: "precision mediump float; varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.); }"});
@@ -108,25 +111,30 @@ const FOND = "gl_Position.z = max(gl_Position.w - 10., -gl_Position.w);";   // l
 MATIERES.mer = matiere({side: deux, uniforms: {uRides: GRECE.rides, uRive: GRECE.rive, uCadre: GRECE.cadre, uTemps: GRECE.temps}, vertexShader: `${LUMIERE} varying highp vec4 vP; varying vec3 cA, cB, cC, vS; varying vec4 vK;
     void main() { vec3 w = vec3(position.x + cameraPosition.x, 0., position.z + cameraPosition.z), d = w - cameraPosition; float r = length(d.xz), l = length(d), rase = -d.y / l;
       vec2 v = d.xz / max(r, .01); vec3 h = normalize(SOLEIL - d / l); float eclat = exp(-dot(h.xz, h.xz) / (h.y * h.y) * 11.), face = max(dot(v, normalize(SOLEIL.xz)), 0.);
-      float loin = 1. - exp(-r * .00022), bout = 1. - exp(-r * .00006); vec3 ciel = mix(vec3(.70, .835, .925), vec3(.97, .90, .78), pow(face, 6.) * .55);
-      cA = mix(vec3(.050, .235, .425), vec3(.225, .475, .665), loin); cB = mix(vec3(.085, .335, .540), vec3(.300, .555, .735), loin); cC = mix(vec3(.225, .520, .690), vec3(.430, .660, .805), loin);
-      cA = mix(cA, ciel, bout * .9); cB = mix(cB, ciel, bout * .9); cC = mix(cC, ciel, bout * .9); vS = vec3(1., .92, .74) * eclat * .62;
+      float loin = 1. - exp(-r * .00022), bout = 1. - exp(-r * .00006); ${selon(`vec3 ciel = mix(vec3(.70, .835, .925), vec3(.97, .90, .78), pow(face, 6.) * .55);
+      cA = mix(vec3(.050, .235, .425), vec3(.225, .475, .665), loin); cB = mix(vec3(.085, .335, .540), vec3(.300, .555, .735), loin); cC = mix(vec3(.225, .520, .690), vec3(.430, .660, .805), loin);`,
+      `vec3 ciel = mix(vec3(.86, .67, .69), vec3(1., .75, .47), pow(face, 5.) * .85);
+      cA = mix(vec3(.080, .160, .335), vec3(.405, .365, .520), loin); cB = mix(vec3(.140, .235, .430), vec3(.545, .455, .585), loin); cC = mix(vec3(.400, .400, .560), vec3(.760, .590, .625), loin);`)}
+      cA = mix(cA, ciel, bout * .9); cB = mix(cB, ciel, bout * .9); cC = mix(cC, ciel, bout * .9); vS = ${selon("vec3(1., .92, .74) * eclat * .62", "vec3(1., .66, .30) * eclat * .85")};
       vP = vec4(w.xz, (w.xz - uCadre.xy) / uCadre.zw); vK = vec4(1. / (1. + r * .010), .30 + .55 * loin, clamp(r * .0022, .16, 1.), 1. / (1. + r * .0012));
       gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); ${FOND} }`.replace("varying highp vec4 vP;", "uniform highp vec4 uCadre; varying highp vec4 vP;"),
   fragmentShader: `precision mediump float; uniform sampler2D uRides, uRive; uniform highp float uTemps; varying highp vec4 vP; varying vec3 cA, cB, cC, vS; varying vec4 vK;
     void main() { highp vec2 p = vP.xy; float a = texture2D(uRides, p * .043 + vec2(uTemps * .0085, uTemps * .005)).r, b = texture2D(uRides, p.yx * .101 + vec2(-uTemps * .014, uTemps * .010)).g, g = texture2D(uRides, p * vec2(.0009, .0017) + vec2(uTemps * .0002, 0.)).b;
       float n = a + b - 1., f = .40 + n * .95 * vK.x + (g - .5) * .95 + n * .10, w = .06 + vK.z; vec3 c = mix(mix(cA, cB, clamp((f - .33) / w + .5, 0., 1.)), cC, clamp((f - .72) / w + .5, 0., 1.));
-      vec4 q = texture2D(uRive, vP.zw); float d = q.r * q.r * 64.; c = mix(c, vec3(.135, .565, .620) * (.86 + .34 * n * vK.x + .10), q.g * exp(-d * .075) * .85); c = mix(c, vec3(.42, .79, .77), q.g * exp(-d * .30) * .55);   // près du bord, l'eau est claire : turquoise
-      float onde = 1.05 + .55 * sin(uTemps * .6 + g * 26. + a * 3.) + n * 1.7; c = mix(c, vec3(.93, .97, .98), q.b * clamp((onde - d) * 1.4, 0., 1.) * .88 + q.b * clamp(1. - abs(d - onde - 2.6 - 1.2 * a) * 1.7, 0., 1.) * .30 * vK.w);   // l'écume, au bord des rochers
+      vec4 q = texture2D(uRive, vP.zw); float d = q.r * q.r * 64.; c = mix(c, ${selon("vec3(.135, .565, .620)", "vec3(.215, .400, .500)")} * (.86 + .34 * n * vK.x + .10), q.g * exp(-d * .075) * .85); c = mix(c, ${selon("vec3(.42, .79, .77)", "vec3(.56, .60, .64)")}, q.g * exp(-d * .30) * .55);   // près du bord, l'eau est claire : turquoise
+      float onde = 1.05 + .55 * sin(uTemps * .6 + g * 26. + a * 3.) + n * 1.7; c = mix(c, ${selon("vec3(.93, .97, .98)", "vec3(.97, .84, .80)")}, q.b * clamp((onde - d) * 1.4, 0., 1.) * .88 + q.b * clamp(1. - abs(d - onde - 2.6 - 1.2 * a) * 1.7, 0., 1.) * .30 * vK.w);   // l'écume, au bord des rochers
       gl_FragColor = vec4(c + vS * clamp(.42 + n * 2.1 * vK.w, 0., 1.4), 1.); }`});
 const ILES = {uniforms: {uFalaise: GRECE.falaise}, side: THREE.BackSide, depthFunc: THREE.LessDepth, vertexShader: `${LUMIERE} attribute vec3 teinte; attribute vec4 aCouche; varying vec3 vC, vV, vL; varying highp vec2 vCouche; varying float vR;
-    void main() { float d = distance(position, cameraPosition), b = .80 * (1. - exp(-d * .000125)); vC = teinte * (1. - b); vV = AIR * b; vL = vec3(1.06, .99, .92) * aCouche.w * (1. - b); vR = aCouche.z; vCouche = aCouche.xy; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); ${FOND} }`,
+    void main() { float d = distance(position, cameraPosition), b = .80 * (1. - exp(-d * .000125)); vC = teinte * (1. - b); vV = AIR * b; vL = ${selon("vec3(1.06, .99, .92) * aCouche.w", "mix(vec3(.62, .55, .70), vec3(1.36, .90, .60), aCouche.w)")} * (1. - b); vR = aCouche.z; vCouche = aCouche.xy; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); ${FOND} }`,
   fragmentShader: "precision mediump float; uniform sampler2D uFalaise; varying vec3 vC, vV, vL; varying highp vec2 vCouche; varying float vR; void main() { gl_FragColor = vec4(mix(vC, texture2D(uFalaise, vCouche).rgb * vL, clamp(vR * 2.4 - .7, 0., 1.)) + vV, 1.); }"};
 function nappeMer() {   // des anneaux, de plus en plus larges : 2 900 triangles
   const R = [0, 4, 8, 14, 24, 40, 64, 100, 160, 250, 400, 640, 1000, 1600, 2600, 4200, 7000, 12000, 25000, 60000], n = 72, P = [], I = [];
   R.forEach((r, i) => { for (let j = 0; j <= n; j++) { const a = j / n * 2 * Math.PI; P.push(Math.cos(a) * r, 0, Math.sin(a) * r); if (i && j < n) { const k = i * (n + 1) + j, m = k - n - 1; I.push(m, k, k + 1, m, k + 1, m + 1); } } });
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); return g;
 }
+/* au menu, deux images à la place de celles du petit col : l'après-midi, le couchant ; chacune est une page, les records sont les mêmes */
+choisirHeure = k => { if (k === (SOIR ? "grece-soir" : "grece")) return; const u = new URL("../" + k + "/", location.href), q = new URLSearchParams(location.search); q.delete("s"); u.search = q; location.replace(u.href); };
+
 const cielSeul = construireCiel;
 construireCiel = (iles, sommet) => {   // la même suite que partout, puis la mer ; les montagnes du fond sont les îles d'en face
   cielSeul(iles, sommet); CIEL.montagnes.material = matiere(ILES); CIEL.sommet.visible = false; scene.remove(CIEL.sommet);

@@ -47,9 +47,9 @@ def grande_eglise(v, o, sens, y, w=10.4, l=15., h=6.6):
     q = np.c_[A, np.zeros(len(A))]; b.ruban(q, -O * .5, BLANC, -1); b.plan((w, 0, -.5), -S, Y, np.c_[w - A[:, 0], A[:, 1]], BLANC); corps(b, w, l, bas, y + h, BLANC); toit(b, w, l, y + h, BLANC); B = arche(w * .56, y + h, 1.5, 10, w * .22); b.ruban(np.c_[B, np.full(len(B), -.5)], -O * (l - .5), BLANC, -1); b.plan((w, 0, -l), -S, Y, np.c_[w - B[:, 0], B[:, 1]], BLANC)
     for x, c in ((-.02, -1), (w + .02, 1)):   # les fenêtres des côtés
         for o_ in (-3., -11.8): u = O if c < 0 else -O; b.dessin(np.array([x + c * .02, 0, o_]), u, Y, forme(-.45, y + 2.3, .9, 2.2, .45), "vitree", verre(BLEU))
-    c = np.array([w / 2, y + h - .1, -l * .56]); r = 3.95; cylindre(b, c, r, r, 3.3, BLANC, 28); cylindre(b, c + Y * 3.25, r + .22, r + .22, .34, BLANC, 28); disque(b, c + Y * 3.58, r + .22, BLANC, 28); coupole(b, c + Y * 3.5, r + .02, COUPOLE, 32, 9, 1.0)
+    c = np.array([w / 2, y + h - .1, -l * .56]); r = 3.95; cylindre(b, c, r, r, 3.3, BLANC, 28); cylindre(b, c + Y * 3.25, r + .22, r + .22, .34, BLANC, 28); anneau(b, c + Y * 3.25, r, r + .22, BLANC, 28); disque(b, c + Y * 3.58, r + .22, BLANC, 28); coupole(b, c + Y * 3.5, r + .02, COUPOLE, 32, 9, 1.0)
     for i in range(8): a = i * np.pi / 4 + .39; n = np.array([np.sin(a), 0, np.cos(a)]); t = np.array([np.cos(a), 0, -np.sin(a)]); b.dessin(c + n * (r + .06) - t * .45, t, Y, forme(0, .85, .9, 1.9, .45), "vitree", verre(BLEU))
-    t = c + Y * (3.5 + r); cylindre(b, t - Y * .12, .52, .46, .9, BLANC, 12); coupole(b, t + Y * .76, .56, COUPOLE, 12, 4); croix(b, t + Y * 1.25, 1.25, e=.12); a = np.linspace(0, np.pi, 11); G = np.stack([np.stack([w / 2 + 2.2 * np.cos(a), np.full(11, yy), -l - 2.0 * np.sin(a)], 1) for yy in (bas, y + 4.6)], 1); b.grille(G, BLANC, 1 if False else -1); coupole(b, (w / 2, y + 4.6, -l), 2.2, BLANC, 18, 4, .7)
+    t = c + Y * (3.5 + r); cylindre(b, t - Y * .12, .52, .46, .9, BLANC, 12); coupole(b, t + Y * .76, .56, COUPOLE, 12, 4); anneau(b, t + Y * .76, .46, .56, COUPOLE, 12); croix(b, t + Y * 1.25, 1.25, e=.12); a = np.linspace(0, np.pi, 11); G = np.stack([np.stack([w / 2 + 2.2 * np.cos(a), np.full(11, yy), -l - 2.0 * np.sin(a)], 1) for yy in (bas, y + 4.6)], 1); b.grille(G, BLANC); coupole(b, (w / 2, y + 4.6, -l), 2.2, BLANC, 18, 4, .7)
     k = v.autre(b, w + .4, -.6); k.rue_y = None; k.ton = BLANC; k.bloc((0, bas, -1.5), (5.6, y + 3.6, 0), BLANC, "b"); clocher(k, .1, -.35, y + 3.6, 5.4, .8, etages=(3, 2, 1), h=2.75, arche_=.95); k.dessin((0, 0, .03), S, Y, forme(2.2, y + .1, 1.2, 2.3, .6), "porte", BLEU); return b
 
 
@@ -71,7 +71,7 @@ def mosaique(v, x, z, r=2.6, tour=0.):
 
 def petite_chapelle(v, o, sens, y, w=4.4, p=6.2, h=3.1, clocher_=True):
     """une chapelle seule au bord du vide"""
-    b = v.poser(o, sens); b.rue_y = None; b.ton = BLANC; b.saint = True; bas = v.dessous(b, 0, w, 0, -p)[0] - .8; voute(b, w, p, bas, y + h, 1.5, BLANC, [porte(b, w / 2 - .55, y + .2, BLEU, 1.1, 2.3, .55, "porte2"), fenetre(b, w / 2 - .3, y + h + .25, BLEU, .6, .6, sorte="petite")]); c = np.array([w / 2, y + h + .35, -p * .62]); r = w * .33; cylindre(b, c, r, r, 1.75, BLANC, 18); coupole(b, c + Y * 1.75, r + .08, COUPOLE, 20, 7); cylindre(b, c + Y * (1.72 + r), .17, .17, .28, BLANC, 8); croix(b, c + Y * (1.95 + r), .75)
+    b = v.poser(o, sens); b.rue_y = None; b.ton = BLANC; b.saint = True; bas = v.dessous(b, 0, w, 0, -p)[0] - .8; voute(b, w, p, bas, y + h, 1.5, BLANC, [porte(b, w / 2 - .55, y + .2, BLEU, 1.1, 2.3, .55, "porte2"), fenetre(b, w / 2 - .3, y + h + .25, BLEU, .6, .6, sorte="petite")]); c = np.array([w / 2, y + h + .35, -p * .62]); r = w * .33; cylindre(b, c, r, r, 1.75, BLANC, 18); coupole(b, c + Y * 1.75, r + .08, COUPOLE, 20, 7); anneau(b, c + Y * 1.75, r, r + .08, COUPOLE, 20); cylindre(b, c + Y * (1.72 + r), .17, .17, .28, BLANC, 8); croix(b, c + Y * (1.95 + r), .75)
     b.bloc((w / 2 - 1.1, y - .5, .8), (w / 2 + 1.1, y + .2, 0), BLANC, "bd")
     if clocher_: clocher(b, w / 2 - .75, 0., y + h + 1.45, 1.5, .4, etages=(1,), h=1.75, arche_=.7)
     return b

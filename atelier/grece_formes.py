@@ -5,10 +5,11 @@ import cv2, numpy as np, mapbox_earcut
 from scipy import ndimage
 import batiment, emballage, grece_lumiere, grece_motifs, motifs
 from batiment import O, S, Y, souder
-from grece_lumiere import ton
+from grece_lumiere import SOIR, ton
 from grece_trace import bruit
 
 TAILLE = 2048   # le côté de clarte.webp
+VITRE, LAMPE = np.array((.11, .19, .28)), np.array((1., .80, .46))   # une vitre ; la même, quand quelqu'un a allumé
 un = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 pair = lambda n: int(max(2, np.ceil(n / 2) * 2))
 aire = lambda F: (F[:, 0] * np.roll(F[:, 1], -1) - F[:, 1] * np.roll(F[:, 0], -1)).sum() / 2
@@ -87,10 +88,14 @@ class Bati(batiment.Maison):
     # ---- les dessins ----
     def dessin(s, p, u, v, F, motif, tons, trous=(), grille=False, sort=.03):
         """un dessin de la planche, une seule fois sur toute la face (F : un polygone ou (largeur, hauteur)) ; de loin, un simple rectangle, sorti de « sort » mètres (le fond d'une porte revient au ras du mur)"""
-        F = np.array([(0, 0), (F[0], 0), F, (0, F[1])], float) if np.ndim(F) == 1 else np.array(F, float); p, u, v = np.array(p, float), np.array(u, float), np.array(v, float); V, T = decouper(F[::-1] if aire(F) < 0 else F, trous); a = V.min(0); uv = motifs.place(motif, (V - a) / (V.max(0) - a)); Q = p + V[:, :1] * u + V[:, 1:] * v; n = un(np.cross(u, v)); K = np.repeat(np.array(tons, float)[None], 3, 0)
+        F = np.array([(0, 0), (F[0], 0), F, (0, F[1])], float) if np.ndim(F) == 1 else np.array(F, float); p, u, v = np.array(p, float), np.array(u, float), np.array(v, float); V, T = decouper(F[::-1] if aire(F) < 0 else F, trous); a = V.min(0); uv = motifs.place(motif, (V - a) / (V.max(0) - a)); Q = p + V[:, :1] * u + V[:, 1:] * v; n = un(np.cross(u, v)); tons = np.array(tons, float); K = np.repeat(s.allumer(p, tons)[None], 3, 0)
         for t in T: L = s.grilles if grille else s.dessins; s.fins.setdefault("grilles" if grille else "dessins", {})[len(L)] = s.fin or (0 if grille else 2); L.append((Q[t], np.array([n] * 3), uv[t], K))
         if not s.fin and not grille:
             b = V.max(0) - (0, .10 * (V.max(0) - a)[1] if len(F) > 5 else 0); R = np.array([a, (b[0], a[1]), b, (a[0], b[1])]); U = motifs.place(motif, np.array([(0, 0), (1, 0), (1, 1), (0, 1.)])); Q = p + n * sort + R[:, :1] * u + R[:, 1:] * v; s.loins += [(Q[t], np.array([n] * 3), U[t], K) for t in ([0, 1, 2], [0, 2, 3])]
+    def allumer(s, p, tons):
+        """le soir, une vitre sur trois est allumée ; toujours les mêmes"""
+        if not SOIR or np.abs(tons[0] - VITRE).max() > 1e-6: return tons
+        q = np.floor(s.poser(np.asarray(p, float)) * 3.).astype(int); return np.r_[[LAMPE], tons[1:]] if (q[0] * 73 + q[1] * 179 + q[2] * 283) % 97 < 34 else tons
     def carreler(s, p, u, v, F, motif, tons, grille=False, cale=(0, 0)):
         """un dessin qui se répète, à sa vraie taille"""
         L = s.grilles if grille else s.dessins; n = len(L); s.surface(p, u, v, F, tons, motif=motif, cache=False, grille=grille, cale=cale)
@@ -136,6 +141,24 @@ def triangles(L):
         for q in ("pleins", "dessins"):
             if getattr(b, q): P, _, X, _ = b.tri(q); T.append(P); C.append(X[0].mean(1) if q == "pleins" else X[1][:, 0].mean(1))
     return np.concatenate(T).astype("f4"), np.concatenate(C).astype("f4")
+
+
+def proprietaires(L):
+    """à qui est chaque triangle de « triangles » : le numéro de sa carte, puis, pour les petites pièces, celui de sa maison après toutes les cartes -> les numéros, combien de cartes"""
+    n = sum(len(b.cartes) for b in L); Q, i = [], 0
+    for j, b in enumerate(L):
+        if not bouge(b): Q += [np.full(len(c.T), i + a) for a, c in enumerate(b.cartes)] + [np.full(len(b.tri(q)[0]), n + j) for q in ("pleins", "dessins") if getattr(b, q)]
+        i += len(b.cartes)
+    return np.concatenate(Q), n
+
+
+def garder_vus(L, V, n):
+    """ce que la caméra a vu (grece_camera.py, « murs ») s'ajoute à ce que « regarder » a gardé -> combien de murs elle a rattrapés"""
+    i = plus = 0
+    for j, b in enumerate(L):
+        v = V[i:i + len(b.cartes)]; i += len(b.cartes); b.vus = b.vus | v.any(0) | V[n + j]
+        for c, w in zip(b.cartes, v): plus += int((w & ~c.vus).any()); c.vus = c.vus | w
+    return plus
 
 
 def regarder(L, scene, yeux, serres, route, loin=1500.):
@@ -231,13 +254,15 @@ def aretes(T, C, gros=.45):
     return {"position": r4(p), "aB": r4(q), "aN": sg(N), "aM": sg(M), "aO": sg(s), "aC": o(np.c_[deux_bouts(fa, fb), np.tile(np.arange(4), len(p))]), "aD": o(np.c_[deux_bouts(ga, gb), np.zeros(len(p) * 4)])}, np.concatenate([k + [0, 1, 2], k + [2, 1, 3]]), long
 
 
-def contours(A, yeux, bas, haut, scene):
+def contours(A, yeux, passages, bas, haut, scene):
     """ces arêtes (A, faite par aretes), coupées à ce qui s'en voit de la route : le bord de quelque chose (une seule de leurs deux faces regarde l'œil, à deux degrés près, l'œil est entre bas et haut mètres), et derrière ce bord, plus loin, autre chose.
-    Une arête cachée par un mur, ou posée dans le même plan que lui, ferait un trait fin en travers. Plus de la moitié s'en va"""
-    P, Q = A["position"][::4].astype("f4"), A["aB"][::4].astype("f4"); M, long = (P + Q) / 2, np.linalg.norm(Q - P, axis=1); N1, N2, S_ = (A[k][::4, :3].astype("f4") / 127 for k in ("aN", "aM", "aO")); E = yeux.astype("f4"); O_ = E.mean(0); M, E0 = M - O_, E - O_; e2 = (E0 ** 2).sum(1); K = 10; choix = np.zeros((len(P), K), np.int32); bon = np.zeros((len(P), K), bool); g = np.random.default_rng(5)
+    Une arête cachée par un mur, ou posée dans le même plan que lui, ferait un trait fin en travers. Plus de la moitié s'en va. passages : les yeux près d'un changement de morceau ; là, les deux morceaux doivent choisir les mêmes traits"""
+    P, Q = A["position"][::4].astype("f4"), A["aB"][::4].astype("f4"); M, long = (P + Q) / 2, np.linalg.norm(Q - P, axis=1); N1, N2, S_ = (A[k][::4, :3].astype("f4") / 127 for k in ("aN", "aM", "aO")); E = yeux.astype("f4"); O_ = E.mean(0); M, E0 = M - O_, E - O_; e2 = (E0 ** 2).sum(1); K = 24; choix = np.zeros((len(P), K), np.int32); bon = np.zeros((len(P), K), bool); lu = np.flatnonzero(passages)
+    def repartis(m, n):   # n yeux de cette liste, bien répartis le long de la route
+        c = m.cumsum(1, dtype=np.int32); t = c[:, -1:]; return np.stack([(c > np.floor((j + .5) / n * t)).argmax(1) for j in range(n)], 1)
     for i in range(0, len(P), 6144):
         q = slice(i, i + 6144); p = M[q]; d = np.sqrt(np.maximum((p ** 2).sum(1)[:, None] + e2 - 2 * p @ E0.T, 1e-3)); e = d * .035; u, v = (n[q] @ E0.T - (n[q] * p).sum(1)[:, None] for n in (N1, N2)); m = (((u > -e) & (v < e)) | ((u < e) & (v > -e))) & (d > bas) & (d < haut + long[q][:, None] / 2)
-        a = min(4, m.shape[1]); r = np.where(m, 1 / d, 0); c = np.argpartition(-r, a - 1, 1)[:, :a]; r = np.where(m, g.random(m.shape, "f4") + .01, 0); np.put_along_axis(r, c, 0, 1); c = np.c_[c, np.argpartition(-r, K - a - 1, 1)[:, :K - a]]; choix[q] = c; bon[q] = np.take_along_axis(m, c, 1)   # les quatre yeux les plus proches, et six au hasard
+        r = np.where(m, 1 / d, 0); c = np.c_[np.argpartition(-r, 3, 1)[:, :4], repartis(m, 12), lu[repartis(m[:, lu], 8)] if len(lu) else repartis(m, 8)]; choix[q] = c; bon[q] = np.take_along_axis(m, c, 1)   # les quatre yeux les plus proches, douze répartis, huit au passage d'un morceau à l'autre
     k = np.flatnonzero(bon.any(1)); n = np.clip(np.ceil(long[k] / .35), 4, 40).astype(int); J = np.repeat(k, n); deb = np.r_[0, np.cumsum(n)]; t = (np.arange(len(J)) - np.repeat(deb[:-1], n) + .5) / np.repeat(n, n); X = P[J] + (Q[J] - P[J]) * t[:, None].astype("f4"); T = un(Q - P)[J]; vu = np.zeros(len(J), bool); dehors, fond = (.03, .025) if haut < 300 else (.15, .12)
     for c in range(K):
         w = np.flatnonzero(~vu & bon[J, c]); oeil = E[choix[J[w], c]]; D = X[w] - oeil; r = np.linalg.norm(D, axis=1); s = np.cross(D, T[w]); s /= np.maximum(np.linalg.norm(s, axis=1, keepdims=True), 1e-6); s *= np.where((s * S_[J[w]]).sum(1) < 0, -1, 1)[:, None]; D = X[w] + s * dehors - oeil; l = np.linalg.norm(D, axis=1); D /= l[:, None]
@@ -253,12 +278,19 @@ PRES, LOIN = 1e5 + LOD, lambda m=0: -(LOD + 1000 * m)   # comment le paquet le d
 PORTEE = {"fin": 125., "toujours": 520., "flot": 420., "grilles": 170., "aretine": 46.}
 
 
-def alleger(c):
-    """une carte vue de loin : sans ses trous, une courbe en deux fois moins de facettes -> points, place dans l'image, triangles ; None : elle ne compte plus"""
+def ouvert(c, t, scene):
+    """voit-on quelque chose à travers ce trou, l'air ou un mur à plus de 1,2 m ? Une arche, l'ouverture d'un clocher : il reste, même de loin"""
+    if np.prod(np.ptp(t, axis=0)) < .7: return False
+    m = t.min(0) + np.array([(.2, .3), (.8, .3), (.5, .12), (.2, .6), (.8, .6)]) * np.ptp(t, axis=0)   # cinq rayons : une cloche pend au milieu
+    return (scene.S.run((c.o + c.u * m[:, :1] + c.v * m[:, 1:] + c.n * .02).astype("f4"), np.tile(-c.n, (5, 1)).astype("f4"), query="DISTANCE") > 1.2).sum() > 2
+
+
+def alleger(c, scene):
+    """une carte vue de loin : sans ses trous (sauf ceux où l'on voit au travers), une courbe en deux fois moins de facettes -> points, place dans l'image, triangles ; None : elle ne compte plus"""
     if c.pres or c.fin or c.l * c.h < .45: return None
     if type(c) is Plan:
         if not c.trous and len(c.F) < 10: return *c.coins(), c.T
-        F = c.F if len(c.F) < 10 else np.r_[c.F[:2], c.F[2:-1][::2], c.F[-1:]]; V, T = decouper(F); return c.o + V[:, :1] * c.u + V[:, 1:] * c.v, V - c.a0, T
+        moins = lambda F: F if len(F) < 10 else np.r_[F[:2], F[2:-1][::2], F[-1:]]; V, T = decouper(moins(c.F), [moins(q) for q in c.trous if ouvert(c, q, scene)]); return c.o + V[:, :1] * c.u + V[:, 1:] * c.v, V - c.a0, T
     moitie = lambda n: np.arange(n) if n < 8 else np.unique(np.r_[np.arange(0, n, 2), n - 1]); i, j = moitie(len(c.A)), moitie(len(c.B)); n, m = len(i), len(j); G = c.G[np.ix_(i, j)]
     return G.reshape(-1, 3), np.stack(np.meshgrid(c.A[i], c.B[j], indexing="ij"), -1).reshape(-1, 2), np.array([t for a in range(n - 1) for b in range(m - 1) for t in ((a * m + b, (a + 1) * m + b, (a + 1) * m + b + 1), (a * m + b, (a + 1) * m + b + 1, a * m + b + 1))])
 
@@ -289,7 +321,7 @@ def emballer(paquet, L, I):
             P, _, X, _ = b.tri("pleins"); C = np.clip(X[0] * b.lum["pleins"], 0, 1); f = np.tile(np.array(b.flot, "f4"), (len(P), 3, 1)); ajouter("barques", "flot", {"position": P, "pigment": np.concatenate([o(C * 255), np.full((*C.shape[:2], 1), 255, "u1")], 2), "aFlot": f}, b.lieu); bords[0].append(P); bords[1].append(C); flots.append(b.flot); refleter(P, C, b.flot); continue
         if getattr(b, "reflet", False):
             for c in b.cartes:
-                s = alleger(c)
+                s = alleger(c, paquet.scene.socle)
                 if s is not None: P, q, T = s; refleter(P[T], np.broadcast_to(lire(I, uv(c, q)[T]) * np.asarray(c.ton), (len(T), 3, 3)))
             for q in ("loins", "dessins")[:1 if b.loins else 2]:
                 if getattr(b, q): P, N, X, _ = b.tri(q); refleter(P + N * .02, np.repeat(X[1][:, :, 1:2] * b.lum[q][:, :, None], 1, 2)[:, :, 0])
@@ -297,7 +329,7 @@ def emballer(paquet, L, I):
         if bouge(b): continue
         for c in b.cartes:
             if not c.vus[morceau]: continue
-            ton_ = np.asarray(c.ton); P, q = c.coins(); U = uv(c, q); ajouter("blanc", "fin" if c.fin else "pres", (P, q16(U), np.broadcast_to(o(ton_ * 255), (len(P), 3)), c.T), c.lieu); arete("pres", P[c.T], lire(I, U[c.T]) * ton_); s = alleger(c)
+            ton_ = np.asarray(c.ton); P, q = c.coins(); U = uv(c, q); ajouter("blanc", "fin" if c.fin else "pres", (P, q16(U), np.broadcast_to(o(ton_ * 255), (len(P), 3)), c.T), c.lieu); arete("pres", P[c.T], lire(I, U[c.T]) * ton_); s = alleger(c, paquet.scene.socle)
             if s is not None: P, q, T = s; U = uv(c, q); ajouter("blanc", "loin", (P, q16(U), np.broadcast_to(o(ton_ * 255), (len(P), 3)), T), c.lieu); arete("loin", P[T], lire(I, U[T]) * ton_)
         for q in ("pleins", "dessins", "grilles", "loins"):
             if not getattr(b, q): continue
@@ -307,7 +339,7 @@ def emballer(paquet, L, I):
                 if not k.any(): continue
                 lot = "loin" if q == "loins" else ("toujours", "fin", "pres")[f]
                 if q == "pleins": C = np.clip(X[0][k] * E[k], 0, 1); ajouter("troncs", lot, {"position": P[k], "pigment": np.concatenate([o(C * 255), np.full((*C.shape[:2], 1), 255, "u1")], 2)}, b.lieu); arete("pres", P[k], C)
-                else: C = np.clip(X[1][k] * E[k][:, :, None], 0, 1); ajouter("dessins" if q == "loins" else q, lot, {"position": P[k], "uv": X[0][k], "tonA": o(C[:, :, 0] * 255), "tonB": o(C[:, :, 1] * 255), "tonC": o(C[:, :, 2] * 255)}, b.lieu)
+                else: C = np.clip(X[1][k] * E[k][:, :, None], 0, 1); C[:, :, 0] = np.where((np.abs(X[1][k][:, :, 0] - LAMPE) < 1e-6).all(2, keepdims=True), LAMPE, C[:, :, 0]) if SOIR else C[:, :, 0]; ajouter("dessins" if q == "loins" else q, lot, {"position": P[k], "uv": X[0][k], "tonA": o(C[:, :, 0] * 255), "tonB": o(C[:, :, 1] * 255), "tonC": o(C[:, :, 2] * 255)}, b.lieu)
                 if q == "dessins" and f != 1 and not getattr(b, "sobre", False): arete("pres", P[k], C[:, :, 1])
     for (nom, lot), M in sorted(G.items()):
         portee = PORTEE["grilles"] if nom == "grilles" else PRES if lot == "pres" else LOIN(0 if nom == "blanc" else 760) if lot == "loin" else PORTEE[lot]; plus = dict(lod=lot in ("pres", "loin"))
@@ -323,5 +355,5 @@ def emballer(paquet, L, I):
         A, J, long = aretes(np.concatenate(T), np.concatenate(C)); m = (A["position"][::4] + A["aB"][::4]) / 2; pres = paquet.R.arbre.query(m[:, [0, 2]])[0]
         for k, d, l in ((long > .9, PRES, True), ((long <= .9) & (long > .2) & (pres < 50), PORTEE["aretine"], False)) if lot == "pres" else ((long > 1.2, LOIN(430), True),):
             if not k.any(): continue
-            B = contours({n: v.reshape(len(k), 4, -1)[k].reshape(-1, *v.shape[1:]) for n, v in A.items()}, paquet.yeux, *((LOD - 40, 480) if lot == "loin" else (0, LOD + 40) if l else (0, PORTEE["aretine"] + 30)), paquet.scene); z = np.arange(len(B["position"]) // 4)[:, None] * 4
+            B = contours({n: v.reshape(len(k), 4, -1)[k].reshape(-1, *v.shape[1:]) for n, v in A.items()}, paquet.yeux, paquet.passages, *((LOD - 40, 480) if lot == "loin" else (0, LOD + 40) if l else (0, PORTEE["aretine"] + 30)), paquet.scene); z = np.arange(len(B["position"]) // 4)[:, None] * 4
             if len(z): paquet.maille("lisseBlanc", 21, B, np.concatenate([z + [0, 1, 2], z + [2, 1, 3]]), d, lod=l)

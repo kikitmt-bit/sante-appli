@@ -2,18 +2,20 @@
 et deux finesses pour ce qui est bâti : la fine près de nous, la simple au loin."""
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
-import emballage, grece_lumiere, grece_nappe, grece_peinture, trace, visibilite
+import emballage, grece_camera, grece_lumiere, grece_nappe, grece_peinture, trace, visibilite
 from emballage import octets
 from grece_trace import FENETRES, bruit, paquets
 from relief import lisse
 import relief
 
+SOLS = {"sol", "roche", "pays", "paysRoche", "quai", "dalles", "lisseRoute", "touffes"}   # le reste est bâti
+AJOURES = {"grilles", "ailes", "drapeau", "reflet"}   # on voit au travers, ou ça bouge
 PRES = 96.   # jusqu'où la version fine se dessine ; au-delà, la simple
 melange = lambda i, j: (np.floor(i).astype(np.int64) + 4096) * 16384 + np.floor(j).astype(np.int64) + 4096
 
 
 class Paquet(emballage.Paquet):
-    def __init__(s, R, k): super().__init__(); s.R, s.k, s.compte, s.lots = R, k, {}, {}
+    def __init__(s, R, k): super().__init__(); s.R, s.k, s.compte, s.lots, s.faces = R, k, {}, {}, {}   # faces : les triangles de chaque maille, et leur carreau
 
     def maille(s, matiere, ordre, A, I, portee=np.inf, case=None, finesse=0, lod=False, **plus):
         """case : pour chaque triangle, un point (x, z) qui dit son carreau (une maison reste entière) ; finesse : 1, dessinée de près seulement ; 2, au loin seulement ; lod : la distance se compte du milieu du carreau, le même pour les deux versions"""
@@ -26,6 +28,7 @@ class Paquet(emballage.Paquet):
         for k in range(r.max() + 1):
             p = P[bouts[k]:bouts[k + 1]]; p = np.r_[p, A["aB"][bouts[k]:bouts[k + 1]]] if "aB" in A else p; m = (p.min(0) + p.max(0)) / 2 if not lod else np.array([cases[k, 0], sols[k], cases[k, 1]]); B.append([*m, np.sqrt(((p - m) ** 2).sum(1).max()) + (1.2 if matiere == "touffes" else 0), tri[k] * 3, (tri[k + 1] - tri[k]) * 3, portee])
             t = P[I.reshape(-1, 3)[tri[k]:tri[k + 1]]]; aire = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) + 1e-6; j = np.r_[h.choice(len(t), 20, p=aire / aire.sum()), h.integers(0, len(t), 5)]; w = h.dirichlet([1, 1, 1], len(j)); g = np.r_[np.einsum("ij,ijk->ik", w, t[j]), p[[p[:, 1].argmax()]], p[h.integers(0, len(p), 6)]]; E.append(g[h.permutation(32)])   # surtout sur ses grandes faces : un grand mur nu ne doit pas être oublié
+        if "aB" not in A and matiere != "touffes": s.faces[len(s.mailles)] = P[I.reshape(-1, 3)], r
         p = float(portee); s.lots[len(s.mailles)] = np.array(E, "f4"), cases, finesse, (-p % 1000 if p < 0 else 0.), (np.inf if -1000 < p < 0 else -p // 1000 if p < 0 else p - 1e5 if 1e5 < p < 1e6 else p); s.boites[len(s.mailles)] = None
         s.mailles.append({"matiere": matiere, "ordre": ordre, "a": s.attributs(A), "i": s.tableau(I.astype("u2" if len(P) < 65536 else "u4")), "carreaux": s.tableau(np.array(B, "f4").ravel()), **plus}); n = len(I) // 3; s.compte[matiere] = s.compte.get(matiere, 0) + n; return n, len(P)
 
@@ -38,19 +41,24 @@ class Paquet(emballage.Paquet):
         return s.chemin.query(P)[0]
 
     def regards(s, scene, route, roule, brume=3400.):
-        """pour chaque carreau, un bit par bout de route de 8 m : le voit-on ? Des rayons partent de la caméra vers 32 points de chaque carreau ; tout ce qui est à moins de 60 m reste ; un bout voit aussi ce que voient ses voisins"""
-        X, Z, Y, H = route; n = len(X); nb = -(-n // visibilite.BOUT); b = np.minimum(np.arange(0, n, 8) + 4, n - 1); ici = np.flatnonzero(roule[b]); a = (b[ici] - 6) % n; yeux = [np.c_[X[a] + np.cos(H[a]) * c, Y[a] + e, Z[a] + np.sin(H[a]) * c].astype("f4") for c, e in ((0, 2.2), (-1.6, 3.4), (1.6, 3.4))]; part = [0, 0]
+        """pour chaque carreau, un bit par bout de route de 8 m : le voit-on ? D'abord les rayons tirés dans l'image du jeu (grece_camera.py) : ce qu'ils touchent se voit, avec tout ce qui partage sa case (ses traits, ses fenêtres, sa version simple ; l'herbe, avec son sol).
+        Puis, pour le tout petit et les plantes, des rayons de la caméra vers 32 points de chaque carreau ; rien ne cache à travers les feuilles. Tout ce qui est à moins de 30 m reste"""
+        cam = grece_camera.Camera(route); n = len(cam.X); nb = -(-n // visibilite.BOUT); ici = np.flatnonzero(roule[np.minimum(np.arange(0, n, 8) + 4, n - 1)]); part = [0, 0]
+        cle = lambda k: melange(s.lots[k][1][:, 0] / 32, s.lots[k][1][:, 1] / 32) * 2 + (s.mailles[k]["matiere"] in SOLS); toutes = np.unique(np.concatenate([cle(k) for k in s.lots if s.mailles[k]["matiere"] != "feuilles"])); L = sorted(s.faces)
+        T, qui = np.concatenate([s.faces[k][0] for k in L]), np.concatenate([np.searchsorted(toutes, cle(k))[s.faces[k][1]] for k in L]); mur, perce = (np.concatenate([np.full(len(s.faces[k][0]), s.mailles[k]["matiere"] in M) for k in L]) for M in ({"blanc"}, AJOURES)); vu = cam.bouts(grece_camera.Corps(T, mur, perce), qui, len(toutes), ici)
+        places = [(b * 8 + d, c, e) for d, c, e in ((1., 0, 2.9), (5., -1.4, 3.2), (9., 1.4, 2.6)) for b in [ici]]; yeux = [np.array([cam.place(m, c, e) for m in M], "f4") for M, c, e in places]
         def un(k):
             E, cases, fin, bas, haut = s.lots[k]; m, p = E.shape[:2]; V = np.zeros((m, len(ici)), bool); C = E.mean(1); r = np.linalg.norm(E - C[:, None], axis=2).max(1)
+            if s.mailles[k]["matiere"] != "feuilles": V |= vu[np.searchsorted(toutes, cle(k))]
             for O in yeux:
-                d = np.linalg.norm(C[:, None] - O[None], axis=2); V |= d - r[:, None] < min(60, p * 2); i, j = np.nonzero(~V & (d - r[:, None] < np.minimum(brume, np.broadcast_to(haut, m) + 34)[:, None]) & (d + r[:, None] > bas - 34))
+                d = np.linalg.norm(C[:, None] - O[None], axis=2); V |= d - r[:, None] < min(30, p * 2); i, j = np.nonzero(~V & (d - r[:, None] < np.minimum(brume, np.broadcast_to(haut, m) + 34)[:, None]) & (d + r[:, None] > bas - 34))
                 for q in range(0, p, 4):   # quatre points à la fois ; dès qu'un point se voit, le carreau se voit
                     k2 = ~V[i, j]; i, j = i[k2], j[k2]
                     if not len(i): break
-                    vu = np.zeros(len(i), bool)
-                    for w in range(q, q + 4): v = E[i, w] + [0, .12, 0] - O[j]; l = np.linalg.norm(v, axis=1); g = np.flatnonzero(~vu); vu[g] = scene.S.run(O[j[g]], (v[g] / l[g, None]).astype("f4"), query="DISTANCE") > l[g] - np.maximum(.35, .006 * l[g])
-                    V[i[vu], j[vu]] = True
-            W = V.copy(); W[:, 1:] |= V[:, :-1]; W[:, :-1] |= V[:, 1:]; V = W; T = np.zeros((m, nb), bool); T[:, ici] = V; return k, T, V.sum(), V.size
+                    touche = np.zeros(len(i), bool)
+                    for w in range(q, q + 4): v = E[i, w] + [0, .12, 0] - O[j]; l = np.linalg.norm(v, axis=1); g = np.flatnonzero(~touche); touche[g] = scene.socle.S.run(O[j[g]], (v[g] / l[g, None]).astype("f4"), query="DISTANCE") > l[g] - np.maximum(.35, .006 * l[g])
+                    V[i[touche], j[touche]] = True
+            T = np.zeros((m, nb), bool); T[:, ici] = V; return k, T, V.sum(), V.size
         with ThreadPoolExecutor(4) as E:
             for k, T, v, t in E.map(un, s.lots): s.mailles[k]["vue"] = s.tableau(np.packbits(T, axis=1, bitorder="little").ravel()); part[0] += v; part[1] += t
         s.compte["vu"] = f"{part[0] / max(part[1], 1):.0%}"

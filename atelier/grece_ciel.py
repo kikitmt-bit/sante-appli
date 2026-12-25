@@ -1,6 +1,7 @@
 """Les images et le lointain de l'île, dessinés par le code : le ciel, les nuages, les rides de la mer, les couches de la falaise, les dalles des ruelles, et les îles d'en face (d'après les vraies hauteurs, grece_iles.npz)."""
 import cv2, numpy as np
 from scipy import ndimage
+from grece_lumiere import SOIR, SOL
 from relief import lisse
 
 V = lambda *c: np.array(c, float); mele = lambda a, b, t: a * (1 - t[..., None]) + b * t[..., None]; AZ = 212 / 360   # le soleil : ouest-sud-ouest
@@ -15,22 +16,32 @@ def tuile(n, m, long, large, graine, puissance=1.):
 
 def ciel():
     """de -6 à 70 degrés, la première ligne en bas : bleu franc en haut, presque blanc à l'horizon, doré du côté du soleil"""
+    if SOIR: return couchant()
     u, y = grille(512, 2048, -.1047198, 1.2217); x = ((u - AZ + .5) % 1 - .5) * 6.2832; c = mele(V(.785, .890, .945), V(.545, .770, .925), lisse(-.01, .16, y)); c = mele(c, V(.330, .615, .880), lisse(.08, .52, y)); c = mele(c, V(.175, .455, .785), lisse(.40, 1.2, y))
     q = np.hypot(x * np.cos(y), y - .541); c = c + V(1, .90, .66) * (.34 * np.exp(-q * q * 7) + .16 * np.exp(-q * q * .9) + .30 * np.exp(-np.abs(y) * 8) * np.exp(-x * x * 1.1))[..., None] * (1 - c); return octets(np.dstack([c]) + np.random.default_rng(1).uniform(-.5, .5, c.shape) / 255)
 
 
+def couchant():
+    """le même ciel quand le soleil se couche : l'or autour de lui, le rose tout autour, et, à l'opposé, l'ombre de la Terre qui monte, bleutée, sous une bande rose ; le disque est dessiné par le jeu (ciel.js, « astre »)"""
+    u, y = grille(512, 2048, -.1047198, 1.2217); x = ((u - AZ + .5) % 1 - .5) * 6.2832; pres = (.5 + .5 * np.cos(x))   # 1 : vers le soleil
+    bas = mele(V(.925, .690, .690), V(1., .735, .470), lisse(.35, .98, pres)); milieu = mele(V(.700, .610, .745), V(.880, .690, .680), lisse(.3, 1., pres)); c = mele(bas, milieu, lisse(.03, .30, y)); c = mele(c, V(.470, .520, .745), lisse(.20, .66, y)); c = mele(c, V(.285, .390, .660), lisse(.52, 1.25, y))
+    c = mele(c, V(.565, .575, .735), lisse(.15, .0, y) * lisse(.55, .0, pres) * .72)   # l'ombre de la Terre
+    q = np.hypot(x * np.cos(y), y - .1571); c = c + V(1., .80, .46) * (.42 * np.exp(-q * q * 26) + .34 * np.exp(-q * q * 3.2) + .22 * np.exp(-np.abs(y) * 9) * np.exp(-x * x * .9))[..., None] * (1 - c); return octets(np.dstack([c]) + np.random.default_rng(1).uniform(-.5, .5, c.shape) / 255)
+
+
+TEINTES = (V(.965, .98, 1.), V(.735, .815, .915), V(.885, .925, .965), V(1., .985, .945)) if not SOIR else (V(1., .800, .715), V(.640, .560, .710), V(.880, .670, .700), V(1., .815, .640))   # les traînées ; un nuage : son ombre, le milieu, sa lumière
 def nuages():
     """de 0 à 42 degrés : quelques petits nuages ronds, bas sur l'horizon, et de fines traînées au-dessus (jamais plus haut que 24 degrés : elles deviendraient des anneaux). Trois tons, comme ceux du petit col ; la couleur est déjà multipliée par la transparence"""
     H, L = 768, 4096; h = np.random.default_rng(77); C, A = np.zeros((H, L + 800, 3)), np.zeros((H, L + 800)); px = L / 360; py = H / 42
     u, y = np.meshgrid((np.arange(L + 800) + .5) / L * 6.2832, (np.arange(H) + .5) / H * 42)
-    t = np.zeros((H, L)); f = np.stack([tuile(H, L, 6, 74, 90 + k) * (.6 ** k) for k in range(3)]).sum(0) + .8 * tuile(H, L, 34, 190, 95); f = f / f.std(); vv = (np.arange(H) + .5)[:, None] / H * 42; k = lisse(.85, 2.1, f) * lisse(9, 13, vv) * lisse(24, 16, vv) * .36; k = np.c_[k, k[:, :800]]; C, A = mele(C, V(.965, .98, 1.), k * 0 + 1) * k[..., None], k.copy()   # les traînées
+    t = np.zeros((H, L)); f = np.stack([tuile(H, L, 6, 74, 90 + k) * (.6 ** k) for k in range(3)]).sum(0) + .8 * tuile(H, L, 34, 190, 95); f = f / f.std(); vv = (np.arange(H) + .5)[:, None] / H * 42; k = lisse(.85, 2.1, f) * lisse(9, 13, vv) * lisse(24, 16, vv) * .36; k = np.c_[k, k[:, :800]]; C, A = mele(C, TEINTES[0], k * 0 + 1) * k[..., None], k.copy()   # les traînées
     # (azimut, pied, largeur, hauteur), en degrés : 0 = l'est, 90 = le nord, 180 = l'ouest, 270 = le sud
     for az, pied, l, g in ((18, 2.6, 26, 5.4), (47, 4.4, 15, 3.2), (66, 2.0, 22, 3.6), (96, 5.2, 19, 4.6), (121, 2.2, 28, 4.2), (150, 6.4, 13, 2.9), (236, 3.0, 24, 3.4), (268, 6.8, 15, 3.0), (291, 2.4, 30, 4.8), (322, 5.4, 17, 3.7), (343, 9.0, 12, 2.4)):
         n = int(l * 2.6); s = h.uniform(-1, 1, n); haut = (1 - np.abs(s) ** 1.7) ** .8 * (.72 + .28 * np.sin(s * 5.1 + az)); r = (.16 + .20 * haut * h.uniform(.55, 1.15, n)) * g; cx = az + s * l / 2 * .92; cy = pied + haut * g * h.uniform(.15, .8, n)   # des boules, plus grosses au milieu
         i0, i1 = int((az - l * .62) % 360 * px), 0; W = int(l * 1.24 * px); x0 = az - l * .62; j0, j1 = max(0, int((pied - 1) * py)), min(H, int((pied + g * 1.75) * py)); X, Y = np.meshgrid(x0 + (np.arange(W) + .5) / px, (np.arange(j0, j1) + .5) / py); Z = np.full(X.shape, -9.)
         for a, b, q in zip(cx, cy, r): d = 1 - ((X - a) / (q * 1.7)) ** 2 - ((Y - b) / q) ** 2; Z = np.maximum(Z, np.where(d > 0, np.sqrt(np.maximum(d, 0)) * q, d * .4 * q))
-        forme = lisse(-.05, .06, Z) * lisse(pied - .25, pied + .35, Y + .22 * np.sin(X * 1.7 + az)); lo = ndimage.gaussian_filter(np.maximum(Z, 0), (3, 3)); gy, gx = np.gradient(lo, 1 / py, 1 / px); cote = np.sign(((az / 360 - AZ + .5) % 1) - .5) * .5; e = .55 * -gy + cote * gx + .55 * (Y - pied) / g + .12   # éclairé d'en haut et du côté du soleil
-        c = mele(V(.735, .815, .915), V(.885, .925, .965), lisse(.16, .24, e)); c = mele(c, V(1., .985, .945), lisse(.47, .56, e)); a = forme * .94 * lisse(pied - .4, pied + g * .34, Y) ** .55; w = slice(i0, i0 + W); C[j0:j1, w] = C[j0:j1, w] * (1 - a[..., None]) + c * a[..., None]; A[j0:j1, w] = A[j0:j1, w] * (1 - a) + a
+        forme = lisse(-.05, .06, Z) * lisse(pied - .25, pied + .35, Y + .22 * np.sin(X * 1.7 + az)); lo = ndimage.gaussian_filter(np.maximum(Z, 0), (3, 3)); gy, gx = np.gradient(lo, 1 / py, 1 / px); cote = np.sign(((az / 360 - AZ + .5) % 1) - .5) * .5; e = .55 * -gy + cote * gx + .55 * (Y - pied) / g + .12 if not SOIR else .30 * gy + cote * 1.7 * gx - .20 * (Y - pied) / g + .40   # éclairé d'en haut et du côté du soleil ; le soir, par dessous
+        c = mele(TEINTES[1], TEINTES[2], lisse(.16, .24, e)); c = mele(c, TEINTES[3], lisse(.47, .56, e)); a = forme * .94 * lisse(pied - .4, pied + g * .34, Y) ** .55; w = slice(i0, i0 + W); C[j0:j1, w] = C[j0:j1, w] * (1 - a[..., None]) + c * a[..., None]; A[j0:j1, w] = A[j0:j1, w] * (1 - a) + a
     for M in (C, A): M[:, :800] = np.where((A[:, L:] > A[:, :800])[..., None] if M.ndim == 3 else A[:, L:] > A[:, :800], M[:, L:], M[:, :800])
     return octets(np.dstack([C[:, :L], A[:, :L]]))
 
@@ -94,7 +105,7 @@ def villages(lire, graine=8):
             if g.random() > part + .15: continue
             d = g.uniform(-60, 70 * part); bx = np.interp(t, z, X) + eau * d; l, p, h = g.uniform(11, 24), g.uniform(10, 17), g.uniform(7, 13); y = float(lire(np.array([bx]), np.array([t]))[0]); v = np.array([800. - bx, 0, 0. - t]); v *= 60 / np.linalg.norm(v); bx, bz = bx + v[0], t + v[2]   # un peu vers nous : jamais mangé par la falaise
             teinte = V(1., .97, .91) if g.random() > .14 else (V(.93, .74, .60), V(.95, .84, .62))[g.integers(0, 2)]; a, b, c, e = bx - p / 2, bx + p / 2, bz - l / 2, bz + l / 2; bas, y1 = y - 12, y + h
-            for Q, lum in (([(a, bas, e), (a, y1, e), (a, y1, c), (a, bas, c)], V(1., .985, .95)), ([(b, bas, c), (b, y1, c), (b, y1, e), (b, bas, e)], V(.62, .70, .83)), ([(a, bas, c), (a, y1, c), (b, y1, c), (b, bas, c)], V(.66, .73, .85)), ([(a, y1, c), (a, y1, e), (b, y1, e), (b, y1, c)], V(.95, .93, .88))):
+            for Q, lum in zip(([(a, bas, e), (a, y1, e), (a, y1, c), (a, bas, c)], [(b, bas, c), (b, y1, c), (b, y1, e), (b, bas, e)], [(a, bas, c), (a, y1, c), (b, y1, c), (b, bas, c)], [(a, y1, c), (a, y1, e), (b, y1, e), (b, y1, c)]), (V(1., .985, .95), V(.62, .70, .83), V(.66, .73, .85), V(.95, .93, .88)) if not SOIR else (V(1.06, .84, .62), V(.60, .55, .70), V(.62, .56, .70), V(.74, .63, .70))):
                 P += Q; C += [teinte * lum] * 4; I += [(n, n + 1, n + 2), (n, n + 2, n + 3)]; n += 4
     return np.array(P), np.array(C), np.zeros((n, 4)), np.array(I), bords
 
@@ -104,7 +115,7 @@ def iles():
     from pathlib import Path
     from scipy.spatial import Delaunay
     import grece_trace, relief
-    F = np.load(Path(__file__).resolve().parent / "grece_iles.npz"); P, C, K, I, n = [], [], [], [], 0; SOL = np.array([-.727, .515, .454])
+    F = np.load(Path(__file__).resolve().parent / "grece_iles.npz"); P, C, K, I, n = [], [], [], [], 0
     for nom, x0, z0, pas, force in (("caldeira", -9000, -3000, 100., .75), ("nord", -46000, -52000, 500., .8)):
         if nom == "caldeira": A, _, _, p = grece_trace.caldeira()
         else: A = F[nom].astype(float) * force; A = ndimage.zoom(A, 4, order=1, grid_mode=False); p = pas * (F[nom].shape[0] - 1) / (A.shape[0] - 1); A = ndimage.gaussian_filter(A, 1.6)
@@ -122,9 +133,9 @@ def iles():
             if len(f) < 12: break
             Q = np.r_[Q, E[f]]
         t = T.simplices; c = Q[t].mean(1); t = t[ndimage.map_coordinates(terre.astype(float), [c[:, 1], c[:, 0]], order=1) > .5]; h = hQ; W = np.c_[x0 + Q[:, 0] * p, h - 6. * (h <= 0), z0 + Q[:, 1] * p]; gz, gx = np.gradient(ndimage.gaussian_filter(A, 1.2), p); N = np.stack([-gx, np.ones_like(gx), -gz], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True)
-        m = np.stack([ndimage.map_coordinates(N[..., i], [Q[:, 1], Q[:, 0]], order=1) for i in range(3)], 1); raide = np.hypot(m[:, 0], m[:, 2]) / np.maximum(m[:, 1], .05); jour = np.clip(m @ SOL, 0, 1) * .74 + .45; sec = V(.70, .62, .46); vert = V(.50, .54, .38); bruit = .5 + .5 * np.sin(W[:, 0] * .0051 + 2 * np.sin(W[:, 2] * .0037)); top = sec + (vert - sec) * (.55 * bruit)[:, None]
-        volcan = np.exp(-(((W[:, 0] - 2000) / 1300) ** 2 + ((W[:, 2] - 6400) / 1300) ** 2) ** 2)[:, None] if nom == "caldeira" else 0; top = top * (1 - volcan) + V(.30, .27, .27) * volcan; teinte = top * (jour[:, None] * V(1.06, 1., .92) + (1 - np.minimum(jour, 1))[:, None] * V(.10, .16, .30)); r = lisse(.30, .62, raide) * (1 - .8 * (volcan[:, 0] if nom == "caldeira" else 0)) * (nom == "caldeira")
-        if nom == "caldeira": from scipy.spatial import cKDTree; k = lisse(75, 20, cKDTree(np.concatenate(bords)).query(W[:, [0, 2]])[0]) * .75; teinte = teinte + (V(.93, .90, .85) * np.minimum(jour + .25, 1)[:, None] - teinte) * k[:, None]; r = r * (1 - k)
+        m = np.stack([ndimage.map_coordinates(N[..., i], [Q[:, 1], Q[:, 0]], order=1) for i in range(3)], 1); raide = np.hypot(m[:, 0], m[:, 2]) / np.maximum(m[:, 1], .05); jour = np.clip(m @ SOL, 0, 1) * .74 + .45 if not SOIR else np.clip(m @ SOL * 1.25, 0, 1); sec = V(.70, .62, .46); vert = V(.50, .54, .38); bruit = .5 + .5 * np.sin(W[:, 0] * .0051 + 2 * np.sin(W[:, 2] * .0037)); top = sec + (vert - sec) * (.55 * bruit)[:, None]
+        volcan = np.exp(-(((W[:, 0] - 2000) / 1300) ** 2 + ((W[:, 2] - 6400) / 1300) ** 2) ** 2)[:, None] if nom == "caldeira" else 0; top = top * (1 - volcan) + V(.30, .27, .27) * volcan; teinte = top * (jour[:, None] * V(1.06, 1., .92) + (1 - np.minimum(jour, 1))[:, None] * V(.10, .16, .30) if not SOIR else V(.66, .58, .76) + jour[:, None] * V(.72, .34, .02)); r = lisse(.30, .62, raide) * (1 - .8 * (volcan[:, 0] if nom == "caldeira" else 0)) * (nom == "caldeira")
+        if nom == "caldeira": from scipy.spatial import cKDTree; k = lisse(75, 20, cKDTree(np.concatenate(bords)).query(W[:, [0, 2]])[0]) * .75; teinte = teinte + ((V(.93, .90, .85) * np.minimum(jour + .25, 1)[:, None] if not SOIR else V(.70, .60, .70) + V(.30, .18, -.10) * jour[:, None]) - teinte) * k[:, None]; r = r * (1 - k)
         P.append(W); C.append(teinte); K.append(np.c_[(W[:, 0] + W[:, 2]) / 900, np.clip(h / 260, 0, .99) * PART, r, jour]); I.append(t + n); n += len(W)
     P, C, K, I = (np.concatenate(v) for v in (P, C, K, I)); q = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]])[:, 1]; I = np.where((q < 0)[:, None], I[:, ::-1], I); o = np.argsort(-np.hypot(P[I].mean(1)[:, 0] - 800, P[I].mean(1)[:, 2]))   # du plus loin au plus proche : ciel.js lit la liste à l'envers
     I, P, C, K = np.r_[I[o], vI + n], np.r_[P, vP], np.r_[C, vC], np.r_[K, vK]; o = np.arange(len(I))   # les maisons en dernier : dessinées avant tout le reste

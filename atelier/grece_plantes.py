@@ -4,7 +4,7 @@ Une carte = un dessin tourné vers la caméra, en trois tons (0 sombre, 1/2 moye
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import planche
-from grece_lumiere import SOL, ton as eclat
+from grece_lumiere import SOIR, SOL, ton as eclat
 from grece_trace import bruit
 from relief import lisse
 from scipy.spatial import cKDTree
@@ -253,7 +253,7 @@ class Jardin:
         """la lumière de chaque carte : au soleil, ou à l'ombre d'un mur (bleutée)"""
         P = np.array([k[1:4] for k in s.K]); l, a = np.array([k[4:6] for k in s.K]).T; v = np.zeros(len(P)); B = np.cross(SOL, [0, 1., 0]); B /= np.linalg.norm(B)
         for u, w in ((0, .62), (.28, .5), (-.28, .5), (0, .85), (0, .3)): Q = P + np.c_[0 * a, a * w, 0 * a] + SOL * (.62 * np.maximum(l, a * .6))[:, None] + B * (u * l)[:, None]; v += scene.libre(Q.astype("f4"), np.broadcast_to(SOL.astype("f4"), Q.shape)) / 5
-        s.ton = np.array([k[6] for k in s.K]) * (np.array([.56, .63, .80]) * (1 - v[:, None]) + v[:, None])
+        ombre, plein = np.array(((.56, .63, .80), (1., 1., 1.)) if not SOIR else ((.60, .55, .70), (1.12, .84, .60))); s.ton = np.array([k[6] for k in s.K]) * (ombre * (1 - v[:, None]) + plein * v[:, None])
     def emballer(s, paquet, morceau):
         """les cartes de ce morceau : le jeu les range à chaque image, de la plus proche à la plus lointaine ; une petite plante ne se dessine que de près"""
         from emballage import octets

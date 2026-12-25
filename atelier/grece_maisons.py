@@ -1,14 +1,14 @@
 """Les maisons de l'île, dans leur repère : la façade est en o = 0, la maison derrière (o négatif), y est la hauteur au-dessus de la mer. Cubes à terrasse, maisons voûtées, maisons de capitaines, chapelles à coupole bleue,
 clochers, moulins, tonnelles. Des vraies : murs épais passés à la chaux, portes en retrait, arêtes rondes, volets bleus, quelques façades ocre ou roses."""
 import numpy as np
-from grece_formes import Bati, O, S, Y, un
+from grece_formes import VITRE, Bati, O, S, Y, un
 
 V = lambda *c: np.array(c, float)
 BLANC, CREME, OCRE, ROSE, BRIQUE, PERLE, GRES, ARDOISE = V(.965, .965, .955), V(.965, .915, .81), V(.91, .74, .50), V(.89, .67, .58), V(.76, .42, .32), V(.86, .885, .90), V(.78, .70, .58), V(.47, .47, .49)
 COUPOLE, TERRE, BOIS, BRONZE, FER = V(.15, .42, .79), V(.76, .42, .27), V(.50, .37, .26), V(.55, .43, .22), V(.16, .17, .20)
 T3 = lambda a, b, c: np.array([a, b, c], float)
 BLEU, TURQ, VERT, BRUN, GRIS, ROUGE, JAUNE, CIEL = T3((.05, .17, .36), (.13, .40, .72), (.36, .63, .88)), T3((.05, .27, .33), (.14, .55, .62), (.43, .77, .79)), T3((.08, .22, .17), (.20, .46, .35), (.46, .67, .53)), T3((.20, .11, .07), (.47, .29, .18), (.69, .48, .32)), T3((.27, .34, .38), (.57, .66, .70), (.80, .86, .88)), T3((.30, .07, .06), (.68, .21, .16), (.88, .44, .33)), T3((.42, .26, .06), (.91, .68, .24), (.98, .85, .50)), T3((.20, .38, .52), (.48, .72, .86), (.74, .89, .96))
-VITRE = V(.11, .19, .28); PIERRE = T3((.46, .39, .33), (.70, .615, .525), (.86, .78, .68)); PAILLE = T3((.42, .33, .21), (.68, .56, .37), (.86, .75, .54)); CANNE = T3((.45, .34, .22), (.76, .62, .42), (.93, .81, .60)); BASSIN = T3((.10, .55, .70), (.22, .74, .84), (.62, .93, .95))
+PIERRE = T3((.46, .39, .33), (.70, .615, .525), (.86, .78, .68)); PAILLE = T3((.42, .33, .21), (.68, .56, .37), (.86, .75, .54)); CANNE = T3((.45, .34, .22), (.76, .62, .42), (.93, .81, .60)); BASSIN = T3((.10, .55, .70), (.22, .74, .84), (.62, .93, .95))
 verre = lambda t: np.array([VITRE, t[1], t[2]])
 
 
@@ -28,6 +28,8 @@ def ouvrir(b, x, y, l, h, sorte, tons, arc=0., prof=.2, cadre=None, volets=None,
     L = np.c_[F, np.full(len(F), o)]; f = b.fin; b.pres = True; b.ruban(np.r_[L, L[:1]], -O * prof, b.ton if getattr(b, "ton", None) is not None else BLANC); b.pres = False; b.fin = 1
     if cadre is not None: G = forme(x, y, l, h, arc, 8, .13); G[:2, 1] = y; b.plan((0, 0, o + .035), S, Y, bande(F, G), cadre)
     if rebord is not None: b.bloc((x - .10, y - .09, o), (x + l + .10, y, o + .09), rebord, "bd")
+    if seuil and getattr(b, "rue", None) is not None:   # le sol monte devant la porte : la marche monte avec lui, jamais à moitié enterrée
+        s, k = np.meshgrid((x - .2, x + l / 2, x + l + .2), (o + .02, o + .32)); y += max(0., float(b.rue.sol(b.poser(np.c_[s.ravel(), 0 * s.ravel(), k.ravel()])[:, [0, 2]]).max()) + .05 - y)
     for i in range(seuil): b.bloc((x - .16 - .06 * i, y - .17 * (i + 1), o - .02), (x + l + .16 + .06 * i, y - .17 * i, o + .30 + .28 * i), BLANC, "bd")
     b.fin = f
     if volets is not None: b.dessin((x - .03 - l * .52, y, o + .045), S, Y, (l * .52, h - arc), "volet", volets); b.dessin((x + l + .03, y, o + .045), S, Y, (l * .52, h - arc), "volet", volets)
@@ -79,7 +81,7 @@ def arche(w, y, r, n=10, x=0.): t = np.linspace(0, np.pi, n + 1); return np.c_[x
 
 def voute(b, w, p, bas, naissance, r, ton, trous=(), fronton=.24, e=.32, simple=False, dos=True):
     """une maison voûtée : la façade ronde dépasse un peu, la voûte file derrière"""
-    n = 6 if simple else 10; A, B = arche(w, naissance, r + fronton, n), arche(w - .1, naissance, r, n, .05); z = lambda L, o: np.c_[L, np.full(len(L), o)]; mur(b, np.r_[[(0, bas), (w, bas)], A], trous, ton)
+    n = 6 if simple else 10; A, B = arche(w, naissance, r + fronton, n), arche(w, naissance, r, n); z = lambda L, o: np.c_[L, np.full(len(L), o)]; mur(b, np.r_[[(0, bas), (w, bas)], A], trous, ton)
     b.ruban(z(A, 0), -O * e, ton, -1); b.ruban(z(B, -e), -O * (p - e), ton, -1); q = np.r_[A, B[::-1]]; b.plan((w, 0, -e), -S, Y, np.c_[w - q[:, 0], q[:, 1]], ton)
     corps(b, w, p, bas, naissance, ton, dos=False)
     if dos: q = np.r_[[(0, bas), (w, bas)], B]; b.plan((w, 0, -p), -S, Y, np.c_[w - q[:, 0], q[:, 1]], ton)
@@ -88,6 +90,9 @@ def voute(b, w, p, bas, naissance, r, ton, trous=(), fronton=.24, e=.32, simple=
 def coupole(b, c, r, ton, n=16, m=6, haut=1.02, fond=0.):
     """une demi-sphère posée en c ; fond : l'angle où elle commence"""
     a, t = np.linspace(0, 2 * np.pi, n + 1), np.linspace(fond, np.pi / 2, m + 1); G = np.stack([c[0] + r * np.cos(t)[None] * np.cos(a)[:, None], c[1] + r * haut * np.broadcast_to(np.sin(t), (n + 1, m + 1)), c[2] + r * np.cos(t)[None] * np.sin(a)[:, None]], -1); b.grille(G, ton, -1)
+
+
+def anneau(b, c, r0, r1, ton, n=16): t = np.linspace(0, 2 * np.pi, n + 1); b.grille(np.stack([np.stack([c[0] + r * np.cos(t), np.full(n + 1, c[1]), c[2] + r * np.sin(t)], -1) for r in (r0, r1)], 1), ton, -1)   # le dessous d'un rebord rond, vu d'en bas
 
 
 def cylindre(b, c, r0, r1, h, ton, n=16, de=0., a=2 * np.pi):
@@ -128,7 +133,7 @@ def escalier(b, p, sens, large, n, ton=BLANC, marche=.18, giron=.32, joue=True, 
     """n marches qui montent depuis p (le coin gauche du bas) vers « sens » ; la largeur est à droite"""
     p, d = np.array(p, float), un(np.array(sens, float)); w = np.cross(d, Y) * large; L = [p]
     for i in range(n): L += [L[-1] + Y * marche, L[-1] + Y * marche + d * giron]
-    b.ruban(L, w, sol, -1 if np.cross(d, w)[1] > 0 else 1)
+    b.ruban(L, w, sol, 1 if np.cross(d, w)[1] > 0 else -1)
     if joue:
         for q, c in ((p, -1), (p + w, 1)): H = np.array([(0, -1.2), (n * giron, -1.2), (n * giron, n * marche)] + [v for i in range(n - 1, -1, -1) for v in ((i * giron, (i + 1) * marche), (i * giron, i * marche))]); u = d if np.cross(d, Y) @ w * c > 0 else -d; b.plan(q, u, Y, H * [1 if u @ d > 0 else -1, 1], ton)
 
@@ -139,7 +144,7 @@ def pot(b, p, r=.2, h=.36, ton=TERRE):
     p = np.array(p, float); b.piece("tube", [p, p + Y * h * .82, p + Y * h * .84, p + Y * h], [r * .68, r * .94, r * 1.1, r * 1.1], ton, n=8); t = np.linspace(0, 2 * np.pi, 9)[:-1]; b.piece("profil", np.c_[r * np.cos(t), r * np.sin(t)], p + Y * h * .9, S, O, -Y * .01, (.30, .22, .17)); return b.poser(p + Y * h * .9)
 
 
-def banc(b, x0, x1, y, o0=0., p=.42, h=.45, ton=BLANC): b.bloc((x0, y - .6, o0), (x1, y + h, o0 + p), ton, "bd")
+def banc(b, x0, x1, y, o0=0., p=.42, h=.45, ton=BLANC, dos=False): b.bloc((x0, y - .6, o0), (x1, y + h, o0 + p), ton, "b" if dos else "bd")   # dos : il n'est pas contre un mur
 
 
 def tonnelle(b, x0, x1, o0, o1, y, h=2.5, poteau=BLANC, mur_=True, toile=False, pas=2.6):
