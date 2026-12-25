@@ -88,7 +88,7 @@ export function donneesDuJoueur({joueur, seances, autres, records, dresseur, lie
    Deux familles, jamais additionnées : « route » (Bulle, Pathetico : temps, mètres, dénivelé) et l'écran (vidéo, NBA, Red Zone : le temps seulement,
    leurs kilomètres ne veulent pas dire la même chose). jours = [jour, route_s, route_m, route_dénivelé, sorties sans dénivelé, vidéo_s, nba_s, redzone_s] ;
    dernieres = [début, famille, nom, secondes, mètres, dénivelé, circuit] (route seulement pour les trois derniers ; le circuit : pour le menu de Bulle), la plus récente d'abord. */
-const BULLE = ["velo-col", "velo-paysages", "velo-bourg", "velo-allier", "velo-deux-ponts", "voie-verte"];   // les parcours de Bulle (avant le 15/12, le dénivelé n'était pas noté :
+const BULLE = ["velo-col", "velo-paysages", "velo-bourg", "velo-allier", "velo-deux-ponts", "voie-verte", "japon"];   // les parcours de Bulle (avant le 15/12, le dénivelé n'était pas noté :
 const MONTEE_AVANT = {"velo-col": 54};                                                          //  un tour du petit col monte de 54 m, les autres restent « non noté »)
 export function sortieVelo(s) {
   const j = s.jeu || {}, t = Math.max(0, Math.round(s.actif_s || s.duree_s || 0)), debut = String(s.debut);
