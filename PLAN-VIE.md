@@ -38,19 +38,19 @@ Ses mots, en bref : les oiseaux sont globalement bien ; **toutes les bêtes à q
 - Gardés : moutons, chevaux, hérisson, petits, moineaux, cygnes, milan, hirondelles, papillons, grues, train, aviron, ballon, parapentes, avion, étoile, averses (deux circuits), nuages qui arrivent, neige ; ciels d'origine, pommelé, voiles ; pluie, tonnerre, train (sons) ; le menu en entier.
 - À revoir : chat, lièvre, écureuil, marmotte, renard, chevreuils, vaches, veau ; canards, corneilles, pies, héron, effraie ; arc-en-ciel, lucioles, tracteur ; ciels « beau » et « pur », les nuages qui avancent ; route mouillée et vache (sons).
 - Jetés : le ciel « grand » ; les sons des grues, de la marmotte, du mouton.
-- [ ] 13. Refaire les quatre-pattes : proportions, têtes, pattes, positions assises ; comparer à de vraies silhouettes
-- [ ] 14. Les oiseaux à revoir
-- [ ] 15. Rare, loin, à sa place, à son heure ; des clôtures autour des vaches, des chevaux et des moutons
-- [ ] 16. Ciels, arc-en-ciel, lucioles, tracteur, sons ; retirer ce qui est jeté
+- [x] 13. Refaire les quatre-pattes : proportions, têtes, pattes, positions assises. Assis et debout sont deux sculptures (`chat` et `chat_assis`…) ; le jeu passe de l'une à l'autre en un dixième de seconde (`prendre`, `muer` de `vie.js`)
+- [x] 14. Les oiseaux à revoir : canard, corneille, pie, héron, effraie
+- [x] 15. Rare, loin, à sa place, à son heure ; des clôtures fermées autour des vaches, des chevaux et des moutons (`pres.js`, `atelier/vie_lieux.py`). La fréquence se mesure : `python tests/vie.py rare` ; de jour 0,6 à 0,7 rencontre par heure, aucune plus d'une heure sur deux ; à l'aube 1,2 à 1,4
+- [x] 16. Ciels « beau » et « pur » calculés en volume (`tracer` de `atelier/vie_ciels.py`), nuages quatre fois plus lents ; arc-en-ciel sur le gris qui reste ; treize lucioles à la lisière ; tracteur resculpté ; vache et route mouillée refaites ; ciel « grand » et trois sons retirés
 - [ ] 17. Essais, puis la page mise à jour (avant / après)
 
 ## Où est quoi (`code/vie/`, dans l'ordre de `ordre.json`)
 - `temps.js` (entre `monde/ambiances` et `monde/matieres`) : l'ambiance « pluie » (« Averses ») ; `METEO` (gris, mouillé, pluie, arc, neige), que toutes les matières savent lire.
-- `ciels.js` : six ciels (`coureur/vie-ciel-*.webp`, faits par `python atelier/vie_ciels.py`), le vent dans les arbres et l'herbe, les ombres des nuages. `?ciel=beau|pommele|voiles|grand|pur|origine`.
+- `ciels.js` : cinq ciels en plus de celui de l'heure (`coureur/vie-ciel-*.webp`, faits par `python atelier/vie_ciels.py`), le vent dans les arbres et l'herbe, les ombres des nuages. `?ciel=beau|pommele|voiles|pur|origine`.
 - `pluie.js` : l'averse passe et repart ; gouttes, ronds dans l'eau, flaques, route mouillée, arc-en-ciel, neige qui tombe (une sortie de neige sur deux). `?temps=averse|soleil|arc|neige`. Tout est préparé avant le départ.
 - `betes.js` : dessiner une troupe en un seul dessin, trois finesses ; une seule bête à la fois en finesse de près, aucune si l'image est déjà chargée (186 000 triangles).
 - `vie.js` : `SCENES` (qui, où, à quelle heure, ses gestes), le tirage, les places. `loin.js` : train, rameurs, tracteur, ballons, parapentes. `lueurs.js` : étoile filante, avion, lucioles. `?vie=0|1|<nom>`.
-- `sons_vie.js` : meuglement, bêlement, pluie, tonnerre lointain, train. `menu_vie.js` : « Averses », « Au hasard », « La nature » dans les Options.
+- `pres.js` : les clôtures, et le troupeau de la sortie (un seul, une sortie sur huit). `sons_vie.js` : meuglement, pluie, tonnerre lointain, train. `menu_vie.js` : « Averses », « Au hasard », « La nature » dans les Options.
 - Voir : `python outils/vie_scene.py dossier vaches heron@voie-verte` (une image), `python outils/vie_film.py dossier renard --fuite 1` (un petit film : du vélo, puis de près), `python outils/vie_menu.py` (l'image « Averses » du menu).
 - **Le haut de l'image, vu du vélo, est à 0,30 radian au-dessus de l'horizon** : ce qui vole doit passer plus bas, sinon personne ne le voit (grues à 0,23, avion et étoile filante sous 0,28 ; le train traverse 48 m avant le viaduc, pas au-dessus de nos têtes).
 - Une bête qui attend plus loin sur la route reste, même si un lacet la met un moment derrière nous à vol d'oiseau.
