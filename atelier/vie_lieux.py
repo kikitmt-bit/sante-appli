@@ -4,7 +4,8 @@
 2. Le jeu dit ce qui se voit : à chaque bout de route de 8 m, une image de la profondeur ; un endroit caché par une haie ou une colline ne compte pas.
 Le tirage au sort (code/vie/vie.js) choisit ensuite dedans. Rien n'est écrit à la main : un nouveau circuit n'a qu'à passer par ici.
 
-Le fichier : prés, eau, perchoirs, troncs = {n, x, y, z (m), l (la place libre autour, dm ; le rayon ou la largeur, cm, pour un tronc ou un perchoir), o (l'ombre, 0 à 15), d (son écart à la route, + à droite), m (à quel mètre), v (d'où on le voit, un bit par bout de 8 m)} ;
+Le fichier : prés, eau, perchoirs, troncs = {n, x, y, z (m), l (la place libre autour, dm ; le rayon ou la largeur, cm, pour un tronc ou un perchoir), o (l'ombre, 0 à 15), d (son écart à la route, + à droite), m (à quel mètre), v (d'où on le voit, un bit par bout de 8 m), b (à combien de mètres d'un arbre), c (dans quel pré clos, 0 : aucun)} ;
+clos : les prés fermés (leur tour), et leur clôture quand c'est nous qui la posons ; maisons : un bit par bout de route, là où il y a des maisons ;
 libre, large : une carte d'un bit par carré de 2 m, là où l'on peut marcher ; une autre, de 4 m, là où un bateau passe."""
 import base64, gzip, json, os, struct, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -41,7 +42,7 @@ def peindre(T, V, x0, z0, G, H, quoi):
 def lire(circuit):
     d = ICI / ("niveau" if circuit == "petit-col" else f"niveau-{circuit}"); F = np.frombuffer((d / "route.bin").read_bytes(), "f4").reshape(10, -1); R = dict(zip("x z y h pente courb ligne ombre gauche droite".split(), F.astype(float)))
     c = json.loads((d / "circuit.json").read_text()) if (d / "circuit.json").exists() else dict(x0=-76, z0=-386, n=577); mor = c.get("morceaux"); fen = mor["fenetres"] if mor else [[c["x0"], c["z0"]]]; P = [ouvrir_paquet(d / f"monde{f'-{k}' if k else ''}.gz") for k in range(len(fen))]; n = int(len(P[0]["relief"]) ** .5)
-    x0, z0 = min(f[0] for f in fen), min(f[1] for f in fen); W, H = max(f[0] for f in fen) + n - x0, max(f[1] for f in fen) + n - z0; sol = np.full((H, W), np.nan); G = np.zeros((H, W), "f4"); Hs = np.full((H, W), -1e9); eau = np.full((H, W), -1., "f4"); He = np.full((H, W), -1e9); ombre = np.zeros((H, W), "f4"); obs = np.zeros((H, W), bool); haut = []; troncs = []
+    x0, z0 = min(f[0] for f in fen), min(f[1] for f in fen); W, H = max(f[0] for f in fen) + n - x0, max(f[1] for f in fen) + n - z0; sol = np.full((H, W), np.nan); G = np.zeros((H, W), "f4"); Hs = np.full((H, W), -1e9); eau = np.full((H, W), -1., "f4"); He = np.full((H, W), -1e9); ombre = np.zeros((H, W), "f4"); obs, bois = np.zeros((2, H, W), bool); haut = []
     for k, (p, (fx, fz)) in enumerate(zip(P, fen)):
         a, b = fz - z0, fx - x0; g = (-3 + .004 * p["relief"].astype(float)).reshape(n, n) if not mor else (p["relief"].astype(float) * c.get("pas", .004) + c.get("bas", -3)).reshape(n, n); s = sol[a:a + n, b:b + n]; s[:] = np.where(np.isnan(s), g, s)
         im = cv2.imread(str(d / f"chemins{f'-{k}' if k else ''}.webp"), cv2.IMREAD_UNCHANGED); al = cv2.resize(im[:, :, 3], (n, n), interpolation=cv2.INTER_AREA) / 255; ombre[a:a + n, b:b + n] = al
@@ -53,9 +54,11 @@ def lire(circuit):
             elif m["matiere"] in ("troncs", "dessins", "grilles"):
                 T = A["position"][I].astype(float); haut.append(T); V = T.reshape(-1, 3); milieu = np.concatenate([V, (T[:, [0, 1, 2]] + T[:, [1, 2, 0]]).reshape(-1, 3) / 2]); i, j = np.floor(milieu[:, 0] - x0).astype(int), np.floor(milieu[:, 2] - z0).astype(int); ok = (i >= 0) & (j >= 0) & (i < W) & (j < H); y = milieu[ok, 1] - sol[j[ok], i[ok]]; b = (y > .12) & (y < 3); obs[j[ok][b], i[ok][b]] = True
             elif m["matiere"] == "feuilles":
-                o, q = A["offset"], A["position"]; i, j = np.floor(q[:, 0] - x0).astype(int), np.floor(q[:, 2] - z0).astype(int); ok = (i >= 0) & (j >= 0) & (i < W) & (j < H); bas = q[ok, 1] + np.minimum(0, o[ok, 1]) - sol[j[ok], i[ok]]; b = (bas < 1.3) & (o[ok, 1] <= 0); L = np.unique(np.c_[i[ok][b], j[ok][b], np.ceil(np.abs(o[ok][b, 0]) * .8)].astype(int), axis=0)
+                o, q = A["offset"], A["position"]; i, j = np.floor(q[:, 0] - x0).astype(int), np.floor(q[:, 2] - z0).astype(int); ok = (i >= 0) & (j >= 0) & (i < W) & (j < H); grand = o[ok, 1] > 2.5; bois[j[ok][grand], i[ok][grand]] = True; bas = q[ok, 1] + np.minimum(0, o[ok, 1]) - sol[j[ok], i[ok]]; b = (bas < 1.3) & (o[ok, 1] <= 0); L = np.unique(np.c_[i[ok][b], j[ok][b], np.ceil(np.abs(o[ok][b, 0]) * .8)].astype(int), axis=0)
                 for i, j, r in L: obs[max(0, j - r):j + r + 1, max(0, i - r):i + r + 1] = True
-    return dict(R=R, x0=x0, z0=z0, sol=sol, G=G, eau=eau, He=He, ombre=ombre, obs=obs, T=np.concatenate(haut), mor=mor, n=len(R["x"]))
+    maisons = np.zeros((0, 2))
+    if circuit == "voie-verte": import voie_ouvrages, voie_trace; maisons = np.array([v[:2] for v in voie_ouvrages.VILLAGE] + [np.mean(b, 0) for b in voie_trace.BATIS], float)
+    return dict(R=R, x0=x0, z0=z0, sol=sol, G=G, eau=eau, He=He, ombre=ombre, obs=obs, bois=bois, maisons=maisons, T=np.concatenate(haut), mor=mor, n=len(R["x"]))
 
 
 def candidats(D):
@@ -124,13 +127,79 @@ def voir(circuit, D, C):
     return r
 
 
+# ---------------------------------------------------------------- les prés clos (Kiki, 25/12 : « les vaches, il faut qu'on les voie forcément derrière les clôtures »)
+def dedans(P, x, z, marge=0.):
+    """les points (x, z) dans le contour P, à plus de `marge` mètres de ses bords"""
+    x, z = np.asarray(x, float), np.asarray(z, float); Q = np.roll(P, -1, 0); n = np.zeros(x.shape, bool); d = np.full(x.shape, 1e9)
+    for (ax, az), (bx, bz) in zip(P, Q):
+        n ^= ((az > z) != (bz > z)) & (x < (bx - ax) * (z - az) / ((bz - az) or 1e-9) + ax); ux, uz = bx - ax, bz - az; k = np.clip(((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz), 0, 1); d = np.minimum(d, np.hypot(x - ax - k * ux, z - az - k * uz))
+    return n & (d > marge)
+
+
+def pres_clos(circuit, D, C, V):
+    """voie verte : les deux pâtures déjà fermées du décor. Petit col : trois prés où l'herbe est libre, qu'on voit longtemps de la route, jamais collés à elle ; leur clôture est posée ici"""
+    R = D["R"]; X = np.c_[R["x"], R["z"]]
+    if circuit == "voie-verte":
+        import voie_ouvrages as O
+        n = np.c_[np.cos(R["h"]), np.sin(R["h"])]; return [dict(P=np.r_[X[a:b + 1:9] - n[a:b + 1:9] * O.PIQUETS, (X[a:b + 1:18] - n[a:b + 1:18] * l)[::-1]], pose=False) for a, b, l in O.PATURES]
+    L, x0, z0 = D["libre"], D["x0"], D["z0"]; route = np.ones(L.shape, bool); route[np.clip(np.floor(X[:, 1] - z0).astype(int), 0, L.shape[0] - 1), np.clip(np.floor(X[:, 0] - x0).astype(int), 0, L.shape[1] - 1)] = False; loin = ndimage.distance_transform_edt(route)
+    def en(T, P): i, j = np.floor(P[..., 0] - x0).astype(int), np.floor(P[..., 1] - z0).astype(int); ok = (i >= 0) & (j >= 0) & (i < L.shape[1]) & (j < L.shape[0]); return np.where(ok, T[np.clip(j, 0, L.shape[0] - 1), np.clip(i, 0, L.shape[1] - 1)], 0)
+    c = C["pres"]; vu = V["pres"].sum(1); S = []; h = np.random.default_rng(12); I = np.nonzero((c[:, 5] > 20) & (c[:, 5] < 62) & (vu > 6))[0]
+    for i in I:
+        m = np.hypot(X[:, 0] - c[i, 0], X[:, 1] - c[i, 2]).argmin(); a = R["h"][m]; u, v = np.array([np.sin(a), -np.cos(a)]), np.array([np.cos(a), np.sin(a)]); q = c[i, [0, 2]]
+        for l, p in ((58, 36), (48, 32), (40, 26), (34, 22)):
+            G = np.stack(np.meshgrid(np.linspace(-.5, .5, l // 2), np.linspace(-.5, .5, p // 2), indexing="ij"), -1).reshape(-1, 2); K = q + G[:, :1] * l * u + G[:, 1:] * p * v
+            if en(L, K).mean() < .9: continue
+            T = np.array([(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)]); T = q + T[:, :1] * l * u + T[:, 1:] * p * v; T = T + h.uniform(-2.5, 2.5, T.shape); B = np.concatenate([a_ + (b_ - a_) * np.linspace(0, 1, 60)[:, None] for a_, b_ in zip(T, np.roll(T, -1, 0))])
+            if not all(en(L, B + d).all() for d in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))) or en(loin, B).min() < 9: continue
+            k = dedans(T, c[:, 0], c[:, 2], 3); S.append((vu[k].mean() * (l * p) ** .35, m, T)); break
+    S.sort(key=lambda s: -s[0]); pris = []
+    for note, m, T in S:
+        if all(min(abs(m - q), D["n"] - abs(m - q)) > 330 for q, _ in pris): pris.append((m, T)); print(f"  pré clos au mètre {m} : {round(np.hypot(*(T[1] - T[0])))} × {round(np.hypot(*(T[2] - T[1])))} m, note {note:.0f}")
+        if len(pris) == 3: break
+    return [dict(P=T, pose=True) for m, T in sorted(pris, key=lambda q: q[0])]
+
+
+def cloturer(D, clos):
+    """la clôture de nos prés : des piquets de châtaignier un peu de travers, deux lisses de bois, et une barrière du côté de la route. Elle fait tout le tour : elle ferme vraiment le pré"""
+    from ouvrages import Solides
+    s, x0, z0 = D["sol"], D["x0"], D["z0"]; bois = [(150, 136, 118), (132, 118, 102), (166, 152, 134)]; R = D["R"]; blocs, P_, C_, n0 = [], [], [], 0
+    def sol(q): u, v = q[0] - x0, q[1] - z0; i, j = int(u), int(v); a, b = u - i, v - j; return float((s[j, i] * (1 - a) + s[j, i + 1] * a) * (1 - b) + (s[j + 1, i] * (1 - a) + s[j + 1, i + 1] * a) * b)
+    def barre(S, a, b, h, e, c, loin=.86):   # une lisse, de a à b ; h : sa demi-hauteur, e : sa demi-épaisseur
+        a, b = np.array(a, float), np.array(b, float); u = b - a; n = np.array([-u[2], 0, u[0]]); n = n / np.linalg.norm(n) * e; H = np.array([0, h, 0]); q = [(n, -H), (n, H), (-n, H), (-n, -H)]
+        for (m, v), (m2, v2) in zip(q, q[1:] + q[:1]):   # quatre faces, tournées vers dehors
+            f = [a + m + v, b + m + v, b + m2 + v2, a + m2 + v2]; f = f if np.cross(f[1] - f[0], f[3] - f[0]) @ (m + v + m2 + v2) > 0 else f[::-1]; S.quads(*f, c, loin=loin)
+    for g, o in enumerate(clos):
+        if not o["pose"]: continue
+        S = Solides(); h = np.random.default_rng(40 + g); T = o["P"]; cotes = list(zip(T, np.roll(T, -1, 0))); rue = min(range(4), key=lambda k: np.hypot(R["x"] - (cotes[k][0] + cotes[k][1])[0] / 2, R["z"] - (cotes[k][0] + cotes[k][1])[1] / 2).min())
+        for k, (a, b) in enumerate(cotes):
+            l = np.hypot(*(b - a)); u = (b - a) / l; morceaux = [(0, l)] if k != rue else [(0, l * .62 - 1.7), (l * .62 + 1.7, l)]
+            if k == rue:   # la barrière : cinq barreaux et une écharpe, entre deux gros poteaux
+                p, q = a + u * morceaux[0][1], a + u * morceaux[1][0]; yp, yq = sol(p), sol(q); f = lambda t, y: (p[0] + (q[0] - p[0]) * t, yp + (yq - yp) * t + y, p[1] + (q[1] - p[1]) * t)
+                for y in (.28, .50, .72, .94, 1.16): barre(S, f(.04, y), f(.96, y), .035, .020, (176, 164, 146))
+                barre(S, f(.05, .30), f(.95, 1.14), .035, .024, (168, 154, 136))
+                for t in (.05, .95): S.boite(f(t, .24), (u[0] * .04, 0, u[1] * .04), (-u[1] * .024, 0, u[0] * .024), .96, (168, 154, 136))
+            for d0, d1 in morceaux:
+                m = max(1, int(round((d1 - d0) / 2.7))); q = [a + u * (d0 + (d1 - d0) * i / m) for i in range(m + 1)]
+                for i, w in enumerate(q):
+                    if k != rue and i == m: continue   # le poteau du coin n'est posé qu'une fois
+                    porte = k == rue and (d0, i) in ((0, m), (morceaux[-1][0], 0)); v = h.uniform(-.25, .25); e = np.array([np.cos(v), np.sin(v)]) * (.085 if porte else .058); S.boite((w[0], sol(w) - .3, w[1]), (e[0], 0, e[1]), (-e[1], 0, e[0]), .3 + (1.36 if porte else h.uniform(1.10, 1.22)), bois[h.integers(3)])
+                for i in range(m):
+                    for y in (.50, .92): z = h.uniform(-.03, .03, 2); barre(S, (q[i][0], sol(q[i]) + y + z[0], q[i][1]), (q[i + 1][0], sol(q[i + 1]) + y + z[1], q[i + 1][1]), .050, .020, bois[h.integers(3)])
+        t, c = S.tableaux(); t, c = t.reshape(-1, 3), c.reshape(-1, 3); f = np.repeat(S.fondus(), 3); P_.append(t.astype("f4")); C_.append(np.c_[np.clip(np.round(c * 255), 0, 255), np.round(f * 255)].astype("u1")); m = (t.max(0) + t.min(0)) / 2; blocs.append([n0, len(t), *map(float, m), float(np.linalg.norm(t - m, axis=1).max())]); n0 += len(t)
+    return (np.concatenate(P_), np.concatenate(C_), blocs) if blocs else None
+
+
 CLASSES = {"pres": [(.34, lambda c: c[:, 5] < 9), (.36, lambda c: (c[:, 5] >= 9) & (c[:, 5] < 30)), (.30, lambda c: (c[:, 5] >= 30) & (c[:, 3] > 4))],   # le bord de la route, le pré, plus loin
            "eau": [(.4, lambda c: c[:, 3] < 2.6), (.6, lambda c: c[:, 3] >= 2.6)], "perchoirs": [(.75, lambda c: c[:, 3] < .14), (.25, lambda c: c[:, 3] >= .14)]}   # la rive, l'eau ; une barrière, un mur
 
 
-def choisir(genre, C, V, D, espace, combien):
+def choisir(genre, C, V, D, espace, combien, clos=()):
     """garde des endroits bien répartis : près de la route, serrés ; loin, espacés"""
     R = D["R"]; ok = V.sum(1) >= 2; C, V = C[ok], V[ok]; rng = np.random.default_rng(3); pris = []; X = np.zeros((0, 2))
+    for o in clos if genre == "pres" else ():   # dans un pré clos : des places partout, à l'écart de la clôture et de la route
+        for i in rng.permutation(np.nonzero(dedans(o["P"], C[:, 0], C[:, 2], 4) & (C[:, 5] > 13))[0]):
+            if not len(X) or np.hypot(*(X - C[i, [0, 2]]).T).min() > 7: pris.append(i); X = np.r_[X, [C[i, [0, 2]]]]
     for part, classe in CLASSES.get(genre, [(1, lambda c: np.ones(len(c), bool))]):
         n = 0; L = np.nonzero(classe(C))[0]
         for i in rng.permutation(L):
@@ -141,12 +210,16 @@ def choisir(genre, C, V, D, espace, combien):
 
 
 def main(circuit):
-    t = time.time(); D = lire(circuit); C = candidats(D); print(circuit, {k: len(c) for k, c in C.items()}, f"{time.time() - t:.0f} s", flush=True); V = voir(circuit, D, C); print(f"  vu : {time.time() - t:.0f} s", flush=True); Q = emballage.Paquet(); S = {}; k_ = D["n"] / 2300
+    t = time.time(); D = lire(circuit); C = candidats(D); print(circuit, {k: len(c) for k, c in C.items()}, f"{time.time() - t:.0f} s", flush=True); V = voir(circuit, D, C); clos = pres_clos(circuit, D, C, V); print(f"  vu : {time.time() - t:.0f} s", flush=True); Q = emballage.Paquet(); S = {}; k_ = D["n"] / 2300
+    j, i = np.nonzero(D["bois"]); arbres = np.ones(D["sol"].shape, bool); arbres[j, i] = False; arbres = ndimage.distance_transform_edt(arbres)
     for k, espace, n in (("pres", 5, 420), ("eau", 5, 260), ("perchoirs", 1.4, 260), ("troncs", 1.5, 200)):
-        c, v, a, m = choisir(k, C[k], V[k], D, espace, int(n * k_)); dm = lambda x: Q.tableau(np.round(np.asarray(x), 1).astype("f4")); S[k] = dict(n=len(c), x=dm(c[:, 0]), y=Q.tableau(np.round(c[:, 1], 2).astype("f4")), z=dm(c[:, 2]), l=Q.tableau(np.clip(np.round(c[:, 3] * (100 if k in ("perchoirs", "troncs") else 10)), 0, 255).astype("u1")), o=Q.tableau(np.round(c[:, 4] * 15).astype("u1")), d=dm(a), m=Q.tableau(m.astype("u2")), v=Q.tableau(np.packbits(v, axis=1, bitorder="little").ravel())); print(f"  {k:10} {len(c)}")
+        c, v, a, m = choisir(k, C[k], V[k], D, espace, int(n * k_), clos); pre = sum(((g + 1) * dedans(o["P"], c[:, 0], c[:, 2]) for g, o in enumerate(clos)), np.zeros(len(c), int)); dm = lambda x: Q.tableau(np.round(np.asarray(x), 1).astype("f4")); S[k] = dict(n=len(c), x=dm(c[:, 0]), y=Q.tableau(np.round(c[:, 1], 2).astype("f4")), z=dm(c[:, 2]), l=Q.tableau(np.clip(np.round(c[:, 3] * (100 if k in ("perchoirs", "troncs") else 10)), 0, 255).astype("u1")), o=Q.tableau(np.round(c[:, 4] * 15).astype("u1")), d=dm(a), m=Q.tableau(m.astype("u2")), b=Q.tableau(np.clip(arbres[np.clip(np.floor(c[:, 2] - D["z0"]).astype(int), 0, arbres.shape[0] - 1), np.clip(np.floor(c[:, 0] - D["x0"]).astype(int), 0, arbres.shape[1] - 1)], 0, 255).astype("u1")), c=Q.tableau(pre.astype("u1")), v=Q.tableau(np.packbits(v, axis=1, bitorder="little").ravel())); print(f"  {k:10} {len(c)}" + (f", dont {(pre > 0).sum()} dans un pré clos" if pre.any() else ""))
+    for o in clos:   # personne ne traverse une clôture
+        for a, b in zip(o["P"], np.roll(o["P"], -1, 0)): q = a + (b - a) * np.linspace(0, 1, int(np.hypot(*(b - a)) * 3) + 2)[:, None]; D["libre"][np.clip(np.floor(q[:, 1] - D["z0"]).astype(int), 0, D["libre"].shape[0] - 1), np.clip(np.floor(q[:, 0] - D["x0"]).astype(int), 0, D["libre"].shape[1] - 1)] = False
     L = D["libre"]; h, w = L.shape; L = L[:h // 2 * 2, :w // 2 * 2]; L = L[::2, ::2] & L[1::2, ::2] & L[::2, 1::2] & L[1::2, 1::2]; libre = dict(x0=int(D["x0"]), z0=int(D["z0"]), pas=2, w=L.shape[1], h=L.shape[0], bits=Q.tableau(np.packbits(L.ravel(), bitorder="little")))
     B = np.nan_to_num(D["eau"], nan=-1)[:h // 4 * 4, :w // 4 * 4]; B = B.reshape(h // 4, 4, w // 4, 4).min((1, 3)) > 3.2; large = dict(x0=int(D["x0"]), z0=int(D["z0"]), pas=4, w=B.shape[1], h=B.shape[0], bits=Q.tableau(np.packbits(B.ravel(), bitorder="little")))   # là où une coque passe
-    o = Q.ecrire(ICI / "coureur" / f"vie-lieux-{circuit}.gz", lieux=S, libre=libre, large=large, bout=BOUT, long=D["n"]); np.savez_compressed(ICI / "dist" / f"vie-{circuit}.npz", libre=L, x0=D["x0"], z0=D["z0"], G=D["G"], obs=D["obs"], mare=D["eau"] >= 0, X=D["R"]["x"], Z=D["R"]["z"], **{k: C_[:, [0, 2]] for k, C_ in C.items()}, **{k + "_vu": v.sum(1) for k, v in V.items()}); print(f"  {o // 1024} Ko, {time.time() - t:.0f} s")
+    u = np.arange(0, D["n"], BOUT) + BOUT // 2; u = np.minimum(u, D["n"] - 1); M = D["maisons"]; maisons = np.packbits(np.array([len(M) > 0 and np.hypot(M[:, 0] - D["R"]["x"][q], M[:, 1] - D["R"]["z"][q]).min() < 48 for q in u]), bitorder="little")
+    o = Q.ecrire(ICI / "coureur" / f"vie-lieux-{circuit}.gz", lieux=S, libre=libre, large=large, bout=BOUT, long=D["n"], maisons=Q.tableau(maisons), clos=[Q.tableau(np.round(o["P"], 2).astype("f4").ravel()) for o in clos], **(dict(cloture=dict(position=Q.tableau(K[0].ravel()), pigment=Q.tableau(K[1].ravel()), blocs=K[2])) if (K := cloturer(D, clos)) else {})); np.savez_compressed(ICI / "dist" / f"vie-{circuit}.npz", libre=L, x0=D["x0"], z0=D["z0"], G=D["G"], obs=D["obs"], mare=D["eau"] >= 0, X=D["R"]["x"], Z=D["R"]["z"], **{k: C_[:, [0, 2]] for k, C_ in C.items()}, **{k + "_vu": v.sum(1) for k, v in V.items()}); print(f"  {o // 1024} Ko, {time.time() - t:.0f} s")
 
 
 if __name__ == "__main__":

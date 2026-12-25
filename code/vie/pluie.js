@@ -82,7 +82,7 @@ function placerArc() {
 /* préparés avant le départ, dans une image de 4 × 4 points : rien n'accroche à la première goutte */
 function envoyerTemps(L) { const enfants = scene.children, avant = renderer.getRenderTarget(), cible = new THREE.WebGLRenderTarget(4, 4), V = L.map(o => o.visible); L.forEach(o => o.visible = true); scene.children = L; try { renderer.setRenderTarget(cible); renderer.render(scene, camera); } finally { renderer.setRenderTarget(avant); scene.children = enfants; L.forEach((o, i) => o.visible = V[i]); cible.dispose(); } }
 /* qui sort sous la pluie : la part de sa chance d'un beau jour. Les canards adorent ; papillons et hirondelles attendent que ça passe */
-const SOUS_LA_PLUIE = {canards: 1.8, cygnes: 1.2, heron: 2, herisson: 1, vaches: 1, veau: .6, moutons: 1, chevaux: .9, chevreuils: 1.3, renard: .8, corneilles: 1, grues: .5, lievre: .8, aviron: .4, train: 1.2, tracteur: .5, papillons: 0, hirondelles: 0, milan: 0, parapente: 0, ballon: 0, marmotte: .2, chat: .1, ecureuil: .3};
+const SOUS_LA_PLUIE = {canards: 1.8, cygnes: 1.2, heron: 2, herisson: 1, vaches: 1, moutons: 1, chevaux: .9, chevreuils: 1.3, renard: .8, corneilles: 1, grues: .5, lievre: .8, aviron: .4, train: 1.2, tracteur: .5, papillons: 0, hirondelles: 0, milan: 0, parapente: 0, ballon: 0, marmotte: .2, chat: .1, ecureuil: .3};
 function chanceVie(nom, C) { const h = AMBIANCE.cle; if (h === "neige" && METEO.neige && /^(parapente|ballon|milan)$/.test(nom)) return 0; if (h !== "pluie") return C[h]; const k = METEO.gris.value > .4 || /^(parapente|ballon)$/.test(nom) ? nom in SOUS_LA_PLUIE ? SOUS_LA_PLUIE[nom] : .5 : 1; return (C.jour || 0) * k; }
 /* ---- au départ ---- */
 async function pluieDepart() {

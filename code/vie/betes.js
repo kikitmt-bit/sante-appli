@@ -72,10 +72,12 @@ class Troupe {
 /* une bête : où elle est, sa posture (elle passe de l'une à l'autre en douceur), son allure, et ce que ses gestes ajoutent par-dessus (oreilles, queue, regard) */
 class Bete {
   constructor(E, o) {
-    this.E = E; Object.assign(this, {x: 0, y: 0, z: 0, cap: 0, tangage: 0, roulis: 0, robe: 0, taille: 1, loin: 10, bain: new THREE.Vector3(1, 1, 1), phase: Math.random(), marche: 0, rythme: 1, allure: Object.keys(E.allures)[0]}, o);
+    this.E = E; Object.assign(this, {x: 0, y: 0, z: 0, cap: 0, tangage: 0, roulis: 0, robe: 0, taille: 1, loin: 10, bain: new THREE.Vector3(1, 1, 1), bascule: 0, leve: 0, phase: Math.random(), marche: 0, rythme: 1, allure: Object.keys(E.allures)[0]}, o);
     const n = E.n * 3 + 3; this.q = new Float32Array(n); this.de = new Float32Array(n); this.plus = new Float32Array(n); this.a = this.posture || Object.keys(E.postures)[0]; this.t = 1; this.duree = 1; this.q.set(E.postures[this.a]); this.base = this.q.slice();
   }
   aller(nom, duree = 1) { if (nom === this.a) return; this.de.set(this.base); this.a = nom; this.t = 0; this.duree = duree; }
+  /* assis et debout sont deux sculptures (le lièvre, le renard, la marmotte…) : passer de l'une à l'autre */
+  devenir(E, nom, posture) { const n = E.n * 3 + 3; this.E = E; this.troupe = nom; for (const k of ["q", "de", "plus", "base"]) this[k] = new Float32Array(n); this.a = posture; this.t = this.duree = 1; this.base.set(E.postures[posture]); this.q.set(this.base); if (!E.allures[this.allure]) this.allure = Object.keys(E.allures)[0]; }
   ajouter(os, x = 0, y = 0, z = 0) { const i = this.E.rang[os] * 3; if (i >= 0) { this.plus[i] += x; this.plus[i + 1] += y; this.plus[i + 2] += z; } }
   /* v : sa vitesse au sol (m/s) ; marche : 0 à l'arrêt, 1 quand toute son allure compte */
   avancer(dt, v = 0) {
@@ -86,7 +88,7 @@ class Bete {
   /* ses os, en trois lignes de quatre nombres chacun, déjà à leur place dans le monde */
   os(V, o) {
     const E = this.E, n = E.n, q = this.q, P = E.pivots, W = Bete.W, s = this.taille; if (W.length < (n + 1) * 12) Bete.W = new Float64Array((n + 1) * 12);
-    { const m = Bete.monde, e = Bete.e; e.set(this.tangage, this.cap, this.roulis, "YXZ"); m.makeRotationFromEuler(e); const T = m.elements, i = n * 12; for (let r = 0; r < 3; r++) { for (let c = 0; c < 3; c++) Bete.W[i + r * 4 + c] = T[c * 4 + r] * s; Bete.W[i + r * 4 + 3] = r === 0 ? this.x : r === 1 ? this.y : this.z; } }
+    { const m = Bete.monde, e = Bete.e; e.set(this.tangage + this.bascule, this.cap, this.roulis, "YXZ"); m.makeRotationFromEuler(e); const T = m.elements, i = n * 12; for (let r = 0; r < 3; r++) { for (let c = 0; c < 3; c++) Bete.W[i + r * 4 + c] = T[c * 4 + r] * s; Bete.W[i + r * 4 + 3] = r === 0 ? this.x : r === 1 ? this.y + this.leve : this.z; } }
     const M = Bete.W;
     for (let b = 0; b < n; b++) {
       const x = q[b * 3], y = q[b * 3 + 1], z = q[b * 3 + 2], cx = Math.cos(x), sx = Math.sin(x), cy = Math.cos(y), sy = Math.sin(y), cz = Math.cos(z), sz = Math.sin(z), px = P[b * 3], py = P[b * 3 + 1], pz = P[b * 3 + 2], p = (E.parents[b] < 0 ? n : E.parents[b]) * 12, i = b * 12;

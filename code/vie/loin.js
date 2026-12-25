@@ -7,10 +7,10 @@ const VIADUC = {a: [667, 2112], b: [563, 2406], l: 312, y: 17.5, sous: 3262, vu:
 /* chance : par sortie ; ou : à quels mètres de la route (null : dès le départ) */
 const RARES = {
   train: {ici: VOIE, chance: JOURNEE(.1, .1, .1, .12, .1)},
-  aviron: {ici: VOIE, chance: JOURNEE(.4, .45, .42, 0, .06), ou: () => parmi([[1, 420], [1, 420], [1180, 1700], [1750, 2050], [4250, 4900], [4250, 5200]])},
-  tracteur: {chance: JOURNEE(.3, .15, .3, 0, 0), ou: () => VOIE() ? [600, 6300] : [60, 1900]},
-  ballon: {chance: JOURNEE(.14, .34, .3, 0, .08)},
-  parapente: {ici: () => !VOIE(), chance: JOURNEE(.42, .05, .24, 0, .14)}
+  aviron: {ici: VOIE, chance: JOURNEE(.28, .34, .30, 0, .04), ou: () => parmi([[1, 420], [1, 420], [1180, 1700], [1750, 2050], [4250, 4900], [4250, 5200]])},
+  tracteur: {chance: JOURNEE(.14, .08, .14, 0, 0), ou: () => VOIE() ? [600, 6300] : [60, 1900]},
+  ballon: {chance: JOURNEE(.10, .24, .22, 0, .06)},
+  parapente: {ici: () => !VOIE(), chance: JOURNEE(.26, .04, .16, 0, .08)}
 };
 /* l'eau où un bateau passe : jusqu'où, tout droit */
 const eauLibre = (x, z) => { const q = VIE.L.large, i = Math.floor((x - q.x0) / q.pas), j = Math.floor((z - q.z0) / q.pas), k = j * q.w + i; return i >= 0 && j >= 0 && i < q.w && j < q.h && !!(q.bits[k >> 3] >> (k & 7) & 1); };
@@ -44,7 +44,7 @@ Object.assign(SCENES, {
     installe(sc) { sc.cap = Math.random() * 6.283; sc.v = entre2(.4, 1); const n = AMBIANCE.cle === "neige" ? 1 : parmi([1, 2, 2, 3, 4]), c = coinDeCiel(26, () => { const a = at(VOIE() ? entre2(700, 6200) : Math.random() * LONG), h = Math.random() * 6.283, d = entre2(300, 560); return {x: a.x + Math.sin(h) * d, z: a.z + Math.cos(h) * d, y: a.y + entre2(45, 110)}; }); sc.base = c.y - 60; for (let k = 0; k < n; k++) { const x = c.x + entre2(-130, 130) * k * .8, z = c.z + entre2(-130, 130) * k * .8, y = c.y + entre2(-22, 45) * (k ? 1 : 0); sc.bete("ballon", {x, z, y, fixe: true, ombre: 0, cap: Math.random() * 6.28, robe: (k + Math.floor(sc.v * 100)) % 4, taille: entre2(.9, 1.08)}); } }},
   parapente: {especes: {parapente: 4}, cache: false, fond: true, porte: 2600, garde: 1e9, gestes(b, dt, sc) { b.tourne += dt * b.sens * 9 / b.r; const m = T * .017 + b.phase0; b.x = b.cx + Math.sin(b.tourne) * b.r + 60 * Math.sin(m); b.z = b.cz + Math.cos(b.tourne) * b.r + 60 * Math.cos(m * 1.3); b.y = b.cy + 22 * Math.sin(T * .031 + b.phase0 * 2); b.cap = b.tourne + b.sens * 1.5708; b.roulis = -b.sens * .20; if (poseAuLoin(b, 5)) b.avancer(0); },
     installe(sc) { const p = CIEL.sommet.geometry; if (!p.boundingSphere) p.computeBoundingSphere(); const o = p.boundingSphere.center, a = Math.atan2(o.x, o.z), n = 2 + Math.floor(Math.random() * 3), c = coinDeCiel(20, () => { const d = entre2(480, 820), e = a + entre2(-.22, .22); return {x: PISTE.X[0] + Math.sin(e) * d, z: PISTE.Z[0] + Math.cos(e) * d, y: PISTE.Y[0] + d * entre2(.08, .30)}; }); for (let k = 0; k < n; k++) { const b = sc.bete("parapente", {x: 0, y: 0, z: 0, fixe: true, ombre: 0, robe: k % 3, posture: "debout"}); b.cx = c.x + entre2(-70, 70); b.cz = c.z + entre2(-70, 70); b.cy = c.y + entre2(-15, 25); b.r = entre2(24, 46); b.sens = Math.random() < .5 ? 1 : -1; b.tourne = Math.random() * 6.28; b.x = b.cx; b.z = b.cz; b.y = b.cy; } }},
-  papillons: {grand: 1.9, chance: JOURNEE(2.4, .3, 1.4, 0, 0), especes: {papillon: 6}, genre: "pres", de: 3.4, a: 6.5, porte: 60, gestes(b, dt, sc) {   // il hésite : trois directions à la fois, jamais la même
+  papillons: {grand: 1.9, chance: JOURNEE(1.4, .1, .6, 0, 0), especes: {papillon: 6}, genre: "pres", de: 3.4, a: 6.5, porte: 60, gestes(b, dt, sc) {   // il hésite : trois directions à la fois, jamais la même
       const L = sc.lieu, t = T + b.phase0 * 7; b.vers = Math.sin(t * .9) * 2.4 + Math.sin(t * .37 + 1) * 3.1; if (Math.hypot(b.x - L.x, b.z - L.z) > 2.6) b.vers = Math.atan2(L.x - b.x, L.z - b.z); b.cap = tourner(b.cap, b.vers, 1 - Math.exp(-dt / .25)); const v = .75 + .35 * Math.sin(t * 2.3); b.x += Math.sin(b.cap) * v * dt; b.z += Math.cos(b.cap) * v * dt; b.y = hauteur(b.x, b.z) + .75 + .32 * Math.sin(t * 1.7) + .16 * Math.sin(t * 4.1); b.roulis = .25 * Math.sin(t * 3.1); b.marche = 1; b.avancer(dt); },
     installe(sc) { const n = 2 + Math.floor(Math.random() * 3), r = Math.floor(Math.random() * 4); for (let k = 0; k < n; k++) { const b = sc.bete("papillon", {x: sc.lieu.x + entre2(-1.5, 1.5), z: sc.lieu.z + entre2(-1.5, 1.5), y: sc.lieu.y + .8, fixe: true, cap: Math.random() * 6.28, robe: (r + (Math.random() < .4 ? 1 : 0)) % 4}); b.allure = "vol"; } }}
 });
@@ -52,7 +52,7 @@ Object.assign(SCENES, {
 function loinDepart() {
   VIE.rares = []; const avant = VIE.derniers; for (const [nom, R] of Object.entries(RARES)) { if (R.ici && !R.ici()) continue; const voulu = VIE_VEUT === nom; if (!voulu && (VIE_VEUT || Math.random() > chanceVie(nom, R.chance) * (avant.includes(nom) ? .4 : 1))) continue;
     const ou = R.ou && R.ou(); VIE.rares.push({nom, m: ou && !voulu ? entre2(ou[0], ou[1]) : 0, essais: 0}); }
-  if (!VIE_VEUT && VIE.rares.length > 2) VIE.rares.length = 2;
+  if (!VIE_VEUT && VIE.rares.length > 1) { const k = VIE.rares.findIndex(r => r.nom === "train"); VIE.rares = [VIE.rares[Math.max(k, 0)]]; }   // une seule chose par sortie ; le train passe devant
 }
 function loinMaj() {
   if (!VIE.L || !VIE.rares || ARRIVEE.photo) return;
