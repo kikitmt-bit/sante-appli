@@ -134,7 +134,7 @@ def caniveau(b, u0, u1, c, o, u_max=9e9):
     u = ruban(u0, u1, 2.5); z = J.alt(u); prof = [(-.62, -.06), (-.60, .015), (-.46, .02), (-.44, -.12), (-.18, -.12), (-.16, .02), (.03, .025)]; t = np.array([.86, 1.10, 1.08, .44, .46, 1.02, 1.06])[:, None, None] * v3(1.08, 1.06, 1.0)
     T_ = J.TA[np.clip(u, 0, J.N - 1).astype(int)]; s = c * (-T_[:, 1] * J.SOLEIL[0] + T_[:, 0] * J.SOLEIL[1]); k = np.where(s > .02, liss(0, .35, J.mur(u, c)[1] - .32 * J.SOLEIL[2] / np.maximum(s, .02)), 0)[None, :, None]   # du côté du soleil, le mur fait de l'ombre au caniveau
     b.grille(np.stack([au_bord(u, c * (o + x), z + y) for x, y in prof]), "beton", u, np.array([.05, .12, .30, .45, .75, .9, 1.1]), np.broadcast_to(t, (7, len(u), 3)) * (1 - k * (1 - OMBRE)), False, dedans=c < 0)
-    for q in np.arange(u0 + 4, u1 - 1, 9.): x, y = J.pos(q, c * (o - .31)); b.rep(float(x), float(y), float(J.alt(q)) + .005, float(np.arctan2(*J.TA[int(q)][::-1]))); b.quad((-.45, -.15, 0), (.45, -.15, 0), (.45, .15, 0), (-.45, .15, 0), "blanc", t=teinte(92, 92, 94)); [b.quad((a - .022, -.13, .004), (a + .022, -.13, .004), (a + .022, .13, .004), (a - .022, .13, .004), "blanc", t=teinte(44, 46, 50)) for a in np.arange(-.38, .39, .095)]
+    for q in np.arange(u0 + 4, u1 - 1, 9.): x, y = J.pos(q, c * (o - .31)); b.rep(float(x), float(y), float(J.alt(q)) + .005, float(np.arctan2(*J.TA[int(q)][::-1]))); b.quad((-.45, -.15, 0), (.45, -.15, 0), (.45, .15, 0), (-.45, .15, 0), "blanc", t=teinte(92, 92, 94)); [b.quad((-.41, a - .024, .012), (.41, a - .024, .012), (.41, a + .024, .012), (-.41, a + .024, .012), "blanc", t=teinte(48, 50, 54)) for a in (-.09, 0, .09)]   # trois fentes dans le sens de la route : en travers, elles pétillaient de loin
     b.rep()
 
 def dalles(b, u0, u1, c, o0=3.32, o1=3.84):
@@ -142,11 +142,12 @@ def dalles(b, u0, u1, c, o0=3.32, o1=3.84):
     q = np.arange(u0, u1, .62); g = np.random.default_rng(int(u0) + (c > 0)); x0, x1 = au_bord(q, c * o0, J.alt(q) + .012), au_bord(q, c * o1, J.alt(q) + .022); e0, e1 = au_bord(q + .59, c * o0, J.alt(q + .59) + .012), au_bord(q + .59, c * o1, J.alt(q + .59) + .022); ton = g.normal(1.12, .06, len(q))
     for i in range(len(q)):
         P = (x0[i], e0[i], e1[i], x1[i]) if c > 0 else (e0[i], x0[i], x1[i], e1[i])
-        if i % 10 == 5: b.quad(*P, "blanc", t=teinte(86, 88, 92)); [b.quad(*((np.array(P[0]) + (np.array(P[1]) - P[0]) * f0 + [0, 0, .004]), (np.array(P[0]) + (np.array(P[1]) - P[0]) * f1 + [0, 0, .004]), (np.array(P[3]) + (np.array(P[2]) - P[3]) * f1 + [0, 0, .004]), (np.array(P[3]) + (np.array(P[2]) - P[3]) * f0 + [0, 0, .004])), "blanc", t=teinte(40, 42, 46)) for f0, f1 in ((.1, .24), (.38, .52), (.66, .80))]
+        if i % 10 == 5: b.quad(*P, "blanc", t=teinte(86, 88, 92)); [b.quad(*((np.array(P[0]) + (np.array(P[1]) - P[0]) * f0 + [0, 0, .012]), (np.array(P[0]) + (np.array(P[1]) - P[0]) * f1 + [0, 0, .012]), (np.array(P[3]) + (np.array(P[2]) - P[3]) * f1 + [0, 0, .012]), (np.array(P[3]) + (np.array(P[2]) - P[3]) * f0 + [0, 0, .012])), "blanc", t=teinte(40, 42, 46)) for f0, f1 in ((.1, .24), (.38, .52), (.66, .80))]
         else: b.quad(*P, "beton", (i * .62 % 9, i * .62 % 9 + .59), (.3, .82), v3(1, .985, .94) * ton[i])
 ACIER = teinte(246, 243, 234)
 def glissiere(b, u0, u1, c, o):
-    u = ruban(u0, u1, 2.); z = J.alt(u) + 0.; prof = [(.0, .40), (-.07, .455), (-.07, .505), (.0, .55), (.0, .59), (-.07, .635), (-.07, .685), (.0, .74)]; bout = np.minimum(1, np.minimum(u - u0, u1 - u) / 2.)[None]
+    # le creux de la lisse reste devant la tôle du dos : au même endroit, les deux clignotaient
+    u = ruban(u0, u1, 2.); z = J.alt(u) + 0.; prof = [(.0, .40), (-.075, .455), (-.075, .505), (-.028, .55), (-.028, .59), (-.075, .635), (-.075, .685), (.0, .74)]; bout = np.minimum(1, np.minimum(u - u0, u1 - u) / 2.)[None]
     P = np.stack([au_bord(u, c * (o + x), z + y - .22 * (1 - bout[0])) for x, y in prof]); C = np.array([.80, 1.0, 1.05, .74, .78, 1.0, 1.06, 1.1])[:, None, None] * ACIER; b.grille(P, "blanc", u * 0, np.full(8, .5), np.broadcast_to(C, (*P.shape[:2], 3)), True, dedans=c < 0); b.grille(P[[7, 0]], "blanc", u * 0, np.full(2, .5), ACIER * .8, True, dedans=c < 0)
     for q in np.arange(u0 + 1, u1, 2.): x, y = J.pos(q, c * (o + .10)); t = J.TA[int(q)]; b.rep(x, y, float(J.alt(q)), np.arctan2(t[1], t[0])); b.boite(-.055, .055, -.05, .05, -.5, .72, "blanc", ACIER * .86, "gdaeh"); b.boite(-.06, .06, *sorted((0, -c * .12)), .50, .64, "blanc", ACIER * .7, "gdaeht")
     b.rep()

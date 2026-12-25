@@ -117,7 +117,8 @@ def bouche(b, u, s):
     for k in (1, -1):
         y = np.linspace(4.2, 11.6, 13) * k; paroi(b, y + 20, np.c_[y * 0 + a, y, y * 0 - 1.4], np.c_[y * 0 + a, y, haut(y)], "bloc", T, k < 0)
     y = np.array([-11.7, -5.4, 5.4, 11.7]); z = haut(y); b.grille(np.stack([np.c_[y * 0 + e, y, z + h] for e, h in ((a - .5, .26), (a + .22, .26), (a + .22, -.02), (a, -.06))]), "bloc", y + 20, np.array([.4, .75, .4, .35]), T * 1.08, False)
-    R1, R0 = _arche(17, 4.78, 2.0, 3.88), A; f = lambda Q, e: np.c_[Q[:, 0] * 0 + e, -Q[:, 0], Q[:, 1]]; l = np.r_[0, np.cumsum(np.hypot(*np.diff(R1, axis=0).T))]; b.grille(np.stack([f(R0, a - .5), f(R0, a + .16), f(R1, a + .16), f(R1, a)]), "bloc", l, np.array([.02, .36, .42, .76]), T * 1.10, False); b.boite(a, a + .30, -.36, .36, 5.2, 6.35, "beton", T * 1.12)
+    # l'anneau reste en dedans de la paroi du tunnel (8 cm) : au même endroit, les deux clignotaient
+    R1, R0 = _arche(17, 4.78, 2.0, 3.88), _arche(17, 4.12, 2.0, 3.22); f = lambda Q, e: np.c_[Q[:, 0] * 0 + e, -Q[:, 0], Q[:, 1]]; l = np.r_[0, np.cumsum(np.hypot(*np.diff(R1, axis=0).T))]; b.grille(np.stack([f(R0, a - .5), f(R0, a + .16), f(R1, a + .16), f(R1, a)]), "bloc", l, np.array([.02, .36, .42, .76]), T * 1.10, False); b.boite(a, a + .30, -.36, .36, 5.2, 6.35, "beton", T * 1.12)
 
 haut_ancien = lambda y: 6.75 - np.maximum(0, np.abs(y) - 5.1) * .82   # le dessus du mur, puis ses ailes qui descendent dans le talus
 def ancienne_bouche(b, u, s):
@@ -241,7 +242,7 @@ def epicerie():
 
 def abri_bus():
     b = Bati(); ici(b, 2312, 6.0, .0); T, r = v3(1.02, 1.0, .96), v3(.98, .78, .62)   # b vers le lac : le fond ; ouvert sur la route
-    b.boite(-1.9, 1.9, -.85, .95, -.5, .08, "beton", v3(1.05, 1.05, 1.)); b.quad((1.8, .85, .08), (-1.8, .85, .08), (-1.8, .85, 2.1), (1.8, .85, 2.1), "tole", (0, 3.6), (0, 2.02), T); b.quad((-1.8, .85, .08), (1.8, .85, .08), (1.8, .85, 2.1), (-1.8, .85, 2.1), "planches", (0, 3.6), (0, 1.55), v3(1.1, 1, .9))
+    b.boite(-1.9, 1.9, -.85, .95, -.5, .08, "beton", v3(1.05, 1.05, 1.)); b.quad((1.8, .85, .08), (-1.8, .85, .08), (-1.8, .85, 2.1), (1.8, .85, 2.1), "tole", (0, 3.6), (0, 2.02), T); b.quad((-1.8, .81, .08), (1.8, .81, .08), (1.8, .81, 2.1), (-1.8, .81, 2.1), "planches", (0, 3.6), (0, 1.55), v3(1.1, 1, .9))
     for s in (1, -1): b.quad((s * 1.8, -.7, .08), (s * 1.8, .85, .08), (s * 1.8, .85, 2.1), (s * 1.8, -.7, 2.32), "tole", (0, 1.55), (0, 2.1), T); b.boite(s * 1.8 - .05, s * 1.8 + .05, -.75, -.65, .08, 2.32, "bois", BOIS_S)
     b.quad((-2.1, -1.05, 2.42), (2.1, -1.05, 2.42), (2.1, 1.1, 2.12), (-2.1, 1.1, 2.12), "tole", (0, 4.2), (0, 2.1), r); b.quad((2.1, -1.05, 2.36), (-2.1, -1.05, 2.36), (-2.1, 1.1, 2.06), (2.1, 1.1, 2.06), "tole", (0, 4.2), (0, 2.1), r * .5); b.boite(-2.1, 2.1, -1.08, -1.02, 2.32, 2.44, "bois", BOIS_S); b.boite(-1.6, 1.6, .38, .78, .48, .54, "bois", BOIS); [b.boite(a - .04, a + .04, .42, .74, .08, .48, "bois", BOIS_S) for a in (-1.4, 0, 1.4)]
     ici(b, 2308.6, 4.6); b.tube([(0, 0, -.2), (0, 0, 2.5)], .035, 8, t=BLANC); b.boite(-.30, .30, -.03, .03, 1.15, 1.65, "blanc", BLANC); a = np.linspace(0, 2 * np.pi, 17); [b.grille(np.stack([np.c_[a * 0 + e, r_ * np.cos(a), 2.55 + r_ * np.sin(a)] for r_ in (0., .30)]), "blanc", a * 0, np.full(2, .5), teinte(62, 122, 178), False, dedans=e > 0) or b.grille(np.stack([np.c_[a * 0 + e * 1.4, r_ * np.cos(a), 2.55 + r_ * np.sin(a)] for r_ in (0., .20)]), "blanc", a * 0, np.full(2, .5), BLANC, False, dedans=e > 0) for e in (-.04, .04)]

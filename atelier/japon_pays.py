@@ -185,7 +185,8 @@ def bande(u, o):
     for c in (1, -1):
         O, H = mur(u, c); m = (o * c > 0); base = np.where(H > 0, O, 3.9); plus = H * (1 - liss(O + 1, BORD, a)); t = liss(base, base + 5.5, a); y = np.where(m, np.where(a <= base + .01, y - .03 * liss(DEMI, 3.9, a), np.maximum((alt(u) - .05) * (1 - t) + z * t, -9e9) + plus * liss(base, base + .25, a)), y)
     for a0, a1, q in QUAIS: y = np.where((u > a0) & (u < a1) & (o > q), np.minimum(y, BAS - 1.2), y)   # le quai tombe droit dans l'eau
-    for a0, a1 in TUNNELS: y = np.where((u > a0 + .4) & (u < a1 - .4) & (a > 4.6), couverture(u, o, z), np.where((u > a0) & (u < a1) & (a <= 4.6), alt(u), y))   # au-dessus des tunnels
+    bord = np.maximum(4.6, np.where(o > 0, mur(u, 1)[0], mur(u, -1)[0]) + .02)   # le mur d'après la sortie commence déjà dans le tunnel : sa marche reste derrière la paroi
+    for a0, a1 in TUNNELS: y = np.where((u > a0 + .4) & (u < a1 - .4) & (a > bord), couverture(u, o, z), np.where((u > a0) & (u < a1) & (a <= bord), alt(u), y))   # au-dessus des tunnels
     pont = liss(7.5, 5.5, np.abs(u - PN)); return np.where((a > 4.1) & (pont > 0), y * (1 - pont) + np.minimum(y, z) * pont, y)
 
 

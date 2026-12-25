@@ -3,13 +3,14 @@
     course   un vrai départ, puis l'arrivée au ponton : le bandeau, le record sous sa propre clé, les trois photos
     passage  là où le décor change de morceau : la même image avec les deux morceaux
     doubler  les adversaires : jamais l'un dans l'autre, on double par la droite, ils attendent à la barrière quand le train passe
-    libre    tout le parcours, tous les 6 m : combien de triangles, et rien ne passe entre la caméra et le cycliste"""
+    libre    tout le parcours, tous les 6 m : combien de triangles, à 22 et à 43 km/h"""
 import json, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 ICI = Path(__file__).resolve().parent; sys.path[:0] = [str(ICI.parent), str(ICI.parent / "outils")]
 import fabriquer
 from essai import ouvrir, pas_a_pas
+from japon_vues import ALLURE
 
 sys.stdout.reconfigure(encoding="utf-8"); PAGE = ICI.parent / "dist/japon"; CIRCUIT = json.loads((ICI.parent / "niveau-japon/circuit.json").read_text(encoding="utf-8")); SUITE = CIRCUIT["morceaux"]["suite"][:-1]
 def image(p, nom): "--images" in sys.argv and p.screenshot(path=str(Path(sys.argv[sys.argv.index("--images") + 1]) / f"japon-{nom}.png"))
@@ -69,10 +70,10 @@ def libre():
         a = SUITE[k][0]; b = SUITE[k + 1][0] if k + 1 < len(SUITE) else CIRCUIT["arrivee"] + 20
         with ouvrir(f"leger=1&diag=1&vent=0&cable=0&adversaires=0&morceaux={k}", dossier=PAGE, taille=(960, 540), avant="window.__couleurs = 1; ") as (p, _):
             p.evaluate("(async () => { const k = +PARAMS.get('morceaux'); for (let i = 0; i < 400 && !(MORCEAU.L[k] && MORCEAU.L[k].pret); i++) { rangerMorceaux(); await new Promise(r => setTimeout(r, 100)); } })()"); pas_a_pas(p)
-            return p.evaluate("""([a, b]) => { const L = [], vrai = renderer.render, rien = () => {}; for (let s = Math.max(1, a); s < b; s += 6) { renderer.render = rien; __b.pose(s, 24); renderer.render = vrai; S.s = s; __b.image(); L.push([s, renderer.info.render.triangles]); } return {L, erreurs: __erreurs}; }""", [a, b])
+            return p.evaluate("""([a, b]) => { const allure = ALLURE, L = [], vrai = renderer.render, rien = () => {}; for (let s = Math.max(1, a); s < b; s += 6) { renderer.render = rien; __b.pose(s, 24); renderer.render = vrai; S.s = s; __b.image(); const t = renderer.info.render.triangles; let v = 0; allure(12, () => { dessiner(); v = renderer.info.render.triangles; }); L.push([s, t, v]); } return {L, erreurs: __erreurs}; }""".replace("ALLURE", ALLURE), [a, b])
     with ThreadPoolExecutor(2) as E: R = list(E.map(part, range(len(SUITE))))
-    for k, r in enumerate(R): t = [n for _, n in r["L"]]; print("libre |", k, "le plus :", max(r["L"], key=lambda q: q[1]), "en moyenne :", sum(t) // len(t), "au-dessus de 160 000 :", [(int(s), n // 1000) for s, n in r["L"] if n > 160000], r["erreurs"], flush=True)
-    assert not any(r["erreurs"] for r in R) and max(n for r in R for _, n in r["L"]) < 170000, "deux cyclistes doivent tenir sous 200 000 triangles"
+    for k, r in enumerate(R): t = [q[1] for q in r["L"]]; print("libre |", k, "le plus :", max(r["L"], key=lambda q: q[1])[:2], "à 43 km/h :", max(r["L"], key=lambda q: q[2])[::2], "en moyenne :", sum(t) // len(t), "au-dessus de 160 000 :", [(int(s), n // 1000) for s, n, _ in r["L"] if n > 160000], r["erreurs"], flush=True)
+    assert not any(r["erreurs"] for r in R) and max(n for r in R for _, n, _ in r["L"]) < 170000 and max(q[2] for r in R for q in r["L"]) < 185000, "deux cyclistes doivent tenir sous 200 000 triangles"
 
 
 if __name__ == "__main__":
