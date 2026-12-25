@@ -118,12 +118,32 @@ class Sculpture:
 
     def _v(s, os, sorte, d, fond=.04, carre=2., miroir=False, signe=1): return dict(os=os, sorte=sorte, d=d, fond=fond, carre=carre, miroir=miroir, signe=signe)
     def tube(s, os, A, courber=True, part=None, **k): v = s._v(os, 0, courbe(A) if courber else np.asarray(A, float), **k); (s.volumes if part is None else part).append(v); return s
-    def boule(s, os, c, r, tourne=(0, 0, 0), part=None, **k): v = s._v(os, 1, [list(c), list(r if np.ndim(r) else (r, r, r)), *rotation(*tourne).tolist()], **k); (s.volumes if part is None else part).append(v); return s
+    def boule(s, os, c, r, tourne=(0, 0, 0), part=None, **k): v = s._v(os, 1, [list(c), list(r if np.ndim(r) else (r, r, r)), *(tourne if np.ndim(tourne) == 2 else rotation(*tourne)).tolist()], **k); (s.volumes if part is None else part).append(v); return s
     def boite(s, os, c, r, coin=.05, tourne=(0, 0, 0), part=None, **k): v = s._v(os, 2, [[*c, coin], list(r), *rotation(*tourne).tolist()], **{"fond": .001, **k}); (s.volumes if part is None else part).append(v); return s   # r : les trois demi-côtés
     def roue(s, os, c, large, rayon, coin=.04, part=None, **k): v = s._v(os, 3, [[*c, coin], [large, rayon, rayon]], **{"fond": .001, **k}); (s.volumes if part is None else part).append(v); return s
     def part(s, piece, pas=None, triangles=(200, 80, 0)):
         """une pièce à part (corne, oreille, œil) ; triangles : pour les trois finesses, 0 : absente"""
         p = dict(piece=piece, volumes=[], pas=pas or s.pas, triangles=triangles); s.parts.append(p); return p["volumes"]
+    def peau(s, p):
+        """le point de la peau le plus proche, et la direction du dehors. À appeler quand tous les volumes sont là"""
+        P = np.array([p], float); E = _emballer(s.volumes); h = 1e-3 if s.pas > .003 else 3e-4
+        for _ in range(12): P = P - s._normale(P, E, h) * _points(P, *E)[:, None] * .8
+        return P[0], s._normale(P, E, s.pas * 2)[0]
+
+    def oeil(s, os, p, r, haut=1., penche=0., sort=.30, reflet=.30, piece="oeil", triangles=(110, 44, 0)):
+        """un œil posé sur la peau, des deux côtés : une lentille de rayon r ; haut : sa hauteur, en part de sa longueur ; penche : le coin arrière plus haut, en degrés ; un petit reflet devant et en haut"""
+        P, n = s.peau(p); av = un(np.array([0, 0, 1.]) - n * n[2]); av = av if np.isfinite(av).all() else np.array([-1., 0, 0]); ha = np.cross(n, av) * (1 if np.cross(n, av)[1] > 0 else -1); a = np.radians(penche); av, ha = av * np.cos(a) - ha * np.sin(a), ha * np.cos(a) + av * np.sin(a)
+        R = np.stack([n, ha, av], 1); s.boule(os, P + n * r * (sort - .5), (r * .5, r * haut, r), tourne=R, miroir=True, part=s.part(piece, r * .17, triangles))
+        if reflet: s.boule(os, P + n * r * (sort - .10) + ha * r * haut * .34 + av * r * .28, r * reflet, miroir=True, part=s.part("reflet", r * .09, (36, 0, 0)))
+        return P, n, R
+
+    def trait(s, os, P, r, piece="trait", triangles=(110, 44, 0), miroir=False, pas=None, creux=.35):
+        """un trait de plume posé sur la peau (le contour d'une cuisse, une bouche) : P, les points par où il passe à peu près ; il est ramené sur la peau et s'affine aux deux bouts. À appeler quand tous les volumes sont là"""
+        P = courbe(P, 6); E = _emballer(s.volumes); r0 = r
+        for _ in range(8): P = P - s._normale(P, E, 1e-3 if s.pas > .003 else 3e-4) * _points(P, *E)[:, None] * .9
+        P = P - s._normale(P, E, 3e-4) * r0 * creux; t = np.linspace(0, 1, len(P)); w = r0 * (.25 + .75 * np.sin(np.pi * t) ** .6); q = next((x for x in s.parts if x["piece"] == piece), None)
+        if q is None: s.part(piece, pas or r0 * .62, (0, 0, 0)); q = s.parts[-1]
+        q["triangles"] = tuple(a + b * (2 if miroir else 1) for a, b in zip(q["triangles"], triangles)); q["volumes"].append(s._v(os, 0, np.c_[P, w, w], fond=r0 * .2, miroir=miroir)); return s
     def zone(s, piece, g, parts=()): s.zones.append((piece, g, parts))
 
     def decoupe(s, piece, plans, dedans, parts=()):

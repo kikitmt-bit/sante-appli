@@ -10,7 +10,7 @@ from vie_gestes import PATTE, allure, cote, pied, plier, ranger, tendre
 from vie_sculpture import Sculpture, un
 
 SORTIE = Path(__file__).resolve().parent.parent / "coureur"; ESPECES = {}
-espece = lambda f: ESPECES.setdefault(f.__name__, f); sys.modules.setdefault('vie_betes', sys.modules[__name__])
+espece = lambda f: ESPECES.update({f.__name__: f}) or f; sys.modules.setdefault('vie_betes', sys.modules[__name__])
 
 
 def ecrire(nom, s, robes, postures, allures, **plus):
@@ -335,7 +335,7 @@ def marmotte():
     ecrire("marmotte", s, robes, {"debout": {}, "guet": guet, "broute": {"cou1": (22, 0, 0), "tete": (22, 0, 0)}}, {"course": course}, long=.5, large=.2, vue=.35)
 
 
-import vie_oiseaux, vie_engins  # noqa: E402,F401
+import vie_quatre_pattes, vie_oiseaux, vie_engins  # noqa: E402,F401
 
 if __name__ == "__main__":
     for n in sys.argv[1:] or ESPECES: t = time.time(); ESPECES[n](); print(f"{'':12} {time.time() - t:.1f} s")

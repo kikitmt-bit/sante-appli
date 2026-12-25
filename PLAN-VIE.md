@@ -33,6 +33,17 @@ Reprendre après une coupure : `git status`, puis la première case non cochée.
 - [x] 11. Essais (`tests/vie.py` et tous les autres), poids, triangles, temps de calcul
 - [x] 12. La page pour Kiki : chaque bête en image et en mouvement, les ciels, la pluie ; garder ou jeter
 
+## Les choix de Kiki (25/12, 1 h 40) et la deuxième passe
+Ses mots, en bref : les oiseaux sont globalement bien ; **toutes les bêtes à quatre pattes sont à retravailler** (arrière-train trop gros, visage bizarre, pattes bizarres, surtout celles qui se tiennent assises ou dressées : chat, lièvre) ; **la plupart se voient de loin** ; **les vaches forcément derrière une clôture** ; **rare** : « une balade d'une heure, il y a de grandes chances que je voie 0 animal, ou alors un de temps en temps » ; **chaque bête à sa place et à son heure**.
+- Gardés : moutons, chevaux, hérisson, petits, moineaux, cygnes, milan, hirondelles, papillons, grues, train, aviron, ballon, parapentes, avion, étoile, averses (deux circuits), nuages qui arrivent, neige ; ciels d'origine, pommelé, voiles ; pluie, tonnerre, train (sons) ; le menu en entier.
+- À revoir : chat, lièvre, écureuil, marmotte, renard, chevreuils, vaches, veau ; canards, corneilles, pies, héron, effraie ; arc-en-ciel, lucioles, tracteur ; ciels « beau » et « pur », les nuages qui avancent ; route mouillée et vache (sons).
+- Jetés : le ciel « grand » ; les sons des grues, de la marmotte, du mouton.
+- [ ] 13. Refaire les quatre-pattes : proportions, têtes, pattes, positions assises ; comparer à de vraies silhouettes
+- [ ] 14. Les oiseaux à revoir
+- [ ] 15. Rare, loin, à sa place, à son heure ; des clôtures autour des vaches, des chevaux et des moutons
+- [ ] 16. Ciels, arc-en-ciel, lucioles, tracteur, sons ; retirer ce qui est jeté
+- [ ] 17. Essais, puis la page mise à jour (avant / après)
+
 ## Où est quoi (`code/vie/`, dans l'ordre de `ordre.json`)
 - `temps.js` (entre `monde/ambiances` et `monde/matieres`) : l'ambiance « pluie » (« Averses ») ; `METEO` (gris, mouillé, pluie, arc, neige), que toutes les matières savent lire.
 - `ciels.js` : six ciels (`coureur/vie-ciel-*.webp`, faits par `python atelier/vie_ciels.py`), le vent dans les arbres et l'herbe, les ombres des nuages. `?ciel=beau|pommele|voiles|grand|pur|origine`.
