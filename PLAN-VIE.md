@@ -50,7 +50,10 @@ Ses mots, en bref : « globalement c'est mieux » ; **la marche des quatre-patte
 - [x] 18. La marche, refaite pour toutes les bêtes (`atelier/vie_marche.py`) : quatre os par patte, le pied posé reste sous la bête et ne glisse pas, chaque allure a son ordre de pose (`au_pas`, `au_trot`, `au_galop`, `BOND`). **La cadence se vérifie** : vitesse ÷ longueur d'un cycle = 0,5 à 1 par seconde au pas, 3 à 4 en fuite (avant : dix pour le lièvre). Un troupeau avance à la vitesse de ses pieds (`b.va * b.marche`)
 - [x] 19. Les formes : croupe rentrée (chevreuil, vache, veau), têtes de la vache et du veau, canard, remorque à foin (deux essieux, ridelles, dix balles)
 - [x] 20. Arc-en-ciel entier dans l'image, et **devant nous** : `regardArc` cherche si la route va dans le bon sens ; l'éclaircie attend jusqu'à 32 s ; un seul par sortie, une fois sur deux. Mesuré sur quarante sorties : 30 s devant soi au petit col, jamais dans le dos (avant, 35 fois sur 56 sur la voie verte). Ciel « pur » en longs bancs. Nuages : `bouge` de chaque ciel, tiré à chaque sortie (immobile, à peine, avance) ; `NUAGES_DU_CIRCUIT` (`ciels.js`) pour le fixer sur un circuit ; `?nuages=0|.25|1`. Sons : une gorge de vache calculée battement par battement (`gorge` de `atelier/sons.py`), les cloches du troupeau à sa place deux fois sur trois, la route mouillée plus feutrée
-- [ ] 21. Essais, page de Kiki (`c3_<nom>`, `mot3`)
+- [x] 21. Essais (25/12) : tous bons, version finale. La page de Kiki est mise à jour ; ses réponses y sont gardées sous `c3_<nom>` et `mot3`
+  - Sur la machine lente du compte en ligne, `tests/japon.py course` dépasse ses 30 s d'attente (le bout du décor met trop longtemps à arriver) ; la version en ligne échoue de la même façon. Avec 240 s d'attente, il va au bout. `fantome` et `loin` de `page.py` se passent seuls, jamais à côté d'autres calculs
+  - `devantLui` (`vie.js`) : deux bêtes d'une troupe ne se passent plus au travers en sautillant ou en fuyant (vu une fois sur une quarantaine de sorties)
+  - Pas vérifié : les sons à l'oreille, la fluidité sur l'écran du vélo
 
 ## Où est quoi (`code/vie/`, dans l'ordre de `ordre.json`)
 - `temps.js` (entre `monde/ambiances` et `monde/matieres`) : l'ambiance « pluie » (« Averses ») ; `METEO` (gris, mouillé, pluie, arc, neige), que toutes les matières savent lire.
