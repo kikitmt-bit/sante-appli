@@ -27,7 +27,7 @@ def autorail():
 @espece
 def tracteur():
     """un tracteur, sa cabine au toit clair, et un plateau de balles rondes derrière (Kiki, 25/12 : le premier était « à revoir »)"""
-    Zb = (-3.52, -4.86, -6.20); OS = {"corps": (None, (0, .8, 0)), "roue_ar": ("corps", (0, .88, -.95)), "roue_av": ("corps", (0, .56, 1.42)), "remorque": ("corps", (0, .8, -2.1)), "roue_re": ("remorque", (0, .46, -5.2))}; s = Sculpture("tracteur", OS, pas=.032, triangles=(1100, 520, 220), lisse=.12)
+    Zb = (-3.50, -4.72, -5.94); OS = {"corps": (None, (0, .8, 0)), "roue_ar": ("corps", (0, .88, -.95)), "roue_av": ("corps", (0, .56, 1.42)), "remorque": ("corps", (0, .8, -2.1)), "roue_re": ("remorque", (0, .46, -5.2))}; s = Sculpture("tracteur", OS, pas=.032, triangles=(1100, 520, 220), lisse=.12); OS["roue_rf"] = ("remorque", (0, .46, -4.15)); s.noms = list(OS)
     s.boite("corps", (0, 1.38, 1.12), (.40, .33, 1.08), .15, tourne=(4, 0, 0)); s.boite("corps", (0, 1.24, -.62), (.52, .30, .78), .10, fond=.04)
     for x in (-1, 1): s.tube("corps", [(x * .93, 1.12, -1.86, .25, .035), (x * .93, 1.66, -1.58, .27, .035), (x * .93, 1.84, -1.02, .27, .035), (x * .93, 1.74, -.46, .27, .035), (x * .93, 1.42, -.08, .25, .035)], carre=6, fond=.02)
     m = s.part("montant", .03, (900, 420, 130)); s.boite("corps", (0, .92, .75), (.26, .24, 1.15), .06, part=m); s.boite("corps", (0, .56, 1.42), (.72, .06, .07), .03, part=m)
@@ -37,13 +37,17 @@ def tracteur():
     s.tube("corps", [(.27, 1.6, 1.30, .06, .06), (.27, 2.18, 1.30, .06, .06), (.27, 2.36, 1.20, .05, .05)], part=m); o = s.part("toit", .03, (240, 120, 50)); s.boite("corps", (0, 2.62, -.60), (.78, .085, .92), .07, part=o)
     f = s.part("feu", .025, (120, 50, 0)); [s.boite("corps", (x, 1.45, 2.17), (.09, .07, .05), .03, part=f) for x in (-.24, .24)]; p = s.part("pneu", .04, (800, 380, 150)); j = s.part("jante", .032, (420, 190, 70))
     for x in (-1, 1):
-        s.roue("roue_ar", (x * .94, .88, -.95), .24, .88, .10, part=p); s.roue("roue_av", (x * .80, .56, 1.42), .17, .56, .07, part=p); s.roue("roue_ar", (x * 1.00, .88, -.95), .21, .47, .05, part=j); s.roue("roue_av", (x * .84, .56, 1.42), .15, .29, .04, part=j); s.roue("roue_re", (x * .90, .46, -5.2), .13, .46, .05, part=p); s.roue("roue_re", (x * .93, .46, -5.2), .12, .25, .04, part=j)
-    b = s.part("bois", .04, (320, 160, 70)); s.boite("remorque", (0, 1.02, -4.86), (1.08, .07, 2.12), .03, part=b); s.boite("remorque", (0, .85, -2.6), (.05, .05, .75), .03, part=b)
-    for z in (-6.94, -2.80): s.boite("remorque", (0, 1.52, z), (1.0, .46, .04), .03, part=b)
-    g = s.part("foin", .045, (760, 360, 150)); [s.roue("remorque", (0, 1.70, z), .96, .635, .10, part=g) for z in Zb]
+        s.roue("roue_ar", (x * .94, .88, -.95), .24, .88, .10, part=p); s.roue("roue_av", (x * .80, .56, 1.42), .17, .56, .07, part=p); s.roue("roue_ar", (x * 1.00, .88, -.95), .21, .47, .05, part=j); s.roue("roue_av", (x * .84, .56, 1.42), .15, .29, .04, part=j); [(s.roue(o, (x * .86, .46, z), .13, .46, .05, part=p), s.roue(o, (x * .89, .46, z), .12, .25, .04, part=j)) for o, z in (("roue_re", -5.2), ("roue_rf", -4.15))]
+    # le plateau : un plancher mince sur deux longerons, une ridelle à barreaux à chaque bout, un timon en flèche ; six balles rondes, quatre par-dessus
+    b = s.part("bois", .036, (260, 130, 60)); s.boite("remorque", (0, 1.05, -4.72), (1.10, .045, 2.16), .02, part=b); c = s.part("chassis", .030, (900, 400, 130)); [s.boite("remorque", (x, .93, -4.72), (.05, .075, 2.10), .02, part=c) for x in (-.55, .55)]
+    for x in (-1, 1): s.tube("remorque", [(x * .50, .90, -2.75, .045, .045), (x * .05, .74, -1.95, .045, .045)], part=c, carre=6)
+    for z in (-6.84, -2.60):
+        for x in (-1.0, 0, 1.0): s.boite("remorque", (x, 1.62, z), (.035, .60, .035), .015, part=c)
+        for y in (1.40, 1.80, 2.19): s.boite("remorque", (0, y, z), (1.03, .035, .03), .015, part=c)
+    g = s.part("foin", .040, (2100, 760, 230)); [s.roue("remorque", (x * .515, 1.70, z), .485, .60, .09, part=g) for x in (-1, 1) for z in Zb]; [s.roue("remorque", (x * .515, 2.74, z), .485, .60, .09, part=g) for x in (-1, 1) for z in (-4.11, -5.33)]
     s.zone("calandre", lambda q: np.minimum(q[:, 2] - 2.06, .30 - np.abs(q[:, 0]))); s.zone("filet", lambda q: np.minimum(np.minimum(.035 - np.abs(q[:, 1] - 1.33 + (q[:, 2] - 1.1) * .07), np.abs(q[:, 0]) - .36), q[:, 2] - .15))
-    s.zone("paille", lambda q: np.abs(q[:, 0]) - .90, ("foin",))
-    ecrire("tracteur", s, {k: dict(robe=c, calandre="#2B2C31", filet="#EFE6D2", toit="#EFE6D2", vitre="#4E7186", montant="#2C2C32", feu="#F7EBC2", pneu="#2F2E33", jante=d, bois="#8A6B4A", foin="#C9A24C", paille="#E2C679") for k, c, d in (("rouge", "#B5392B", "#EADFC6"), ("bleu", "#2F68AC", "#EADFC6"), ("orange", "#CF7329", "#EFE6D2"))}, RIEN, {"roule": ([{}, {}], 10.)}, long=0, large=0, vue=2.2, rayon=4)
+    s.zone("paille", lambda q: np.abs(np.abs(q[:, 0]) - .515) - .435, ("foin",))
+    ecrire("tracteur", s, {k: dict(robe=c, calandre="#2B2C31", filet="#EFE6D2", toit="#EFE6D2", vitre="#4E7186", montant="#2C2C32", feu="#F7EBC2", pneu="#2F2E33", jante=d, bois="#8A6B4A", chassis="#5C5A5E", foin="#C9A24C", paille="#E2C679") for k, c, d in (("rouge", "#B5392B", "#EADFC6"), ("bleu", "#2F68AC", "#EADFC6"), ("orange", "#CF7329", "#EFE6D2"))}, RIEN, {"roule": ([{}, {}], 10.)}, long=0, large=0, vue=2.2, rayon=4)
 
 
 @espece
