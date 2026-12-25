@@ -1,4 +1,4 @@
-"""La page de l'île grecque (dist/grece, faite par python fabriquer.py) :   python tests/grece.py [libre course photos passage oubli menu mer] [3 : libre, dans ce morceau du décor seulement] [--images dossier]
+"""La page de l'île grecque (dist/grece, faite par python fabriquer.py) :   python tests/grece.py [libre course photos passage oubli menu mer doubler] [3 : libre, dans ce morceau du décor seulement] [--images dossier]
     Les mêmes essais que la voie verte (tests/voie_verte.py), sur cette page-ci : rien entre la caméra et le cycliste, un vrai départ et une vraie arrivée sous l'arche du monastère, le décor qui change de morceau
     sans que rien ne se voie, l'accueil ; et ce qui n'est qu'à l'île : les barques, leurs reflets et la mer se dessinent sans erreur, jamais rien sous l'eau"""
 import json, sys
@@ -56,8 +56,23 @@ def mer():
         assert r["bouge"] > .3 and "barques" in r["matieres"] and "reflet" in r["matieres"] and not r["rates"] and not r["erreurs"]
 
 
+
+def doubler():
+    """les autres cyclistes : jamais l'un dans l'autre, toujours sur la route, même dans la ruelle du village ; arrivés avant toi, ils s'arrêtent sur le parvis ; coupés dans les Options, plus personne"""
+    import page as PC
+    with ouvrir("leger=1&diag=1&adversaires=1&hasard=11&vent=0&cable=0&morceaux=0", dossier=PAGE, taille=(1290, 726)) as (p, _):
+        p.evaluate("MORCEAU.suivant"); pas_a_pas(p); c = p.evaluate(PC.CROISEMENTS, 60); print("doubler |", json.dumps(c), flush=True); assert c["croisements"] > 25 and c["pire"] > .8 and c["gauche"] > -2.7, "trois de front, sur la route"
+        r = p.evaluate("""() => { DIAG.course = null; S.s = M_ARRIVEE - 160; S.dist = 4000; S.mode = 'essai'; pelotonDepart(); Object.assign(PELOTON, {neuf: false, parti: true, prochain: 1e9}); const L = [recruter(40), recruter(75)], vrai = dessiner; dessiner = () => {}; let v = 5; const vus = [];
+          for (let t = 0; t < 60; t += 1 / 30) { if (S.s > M_ARRIVEE) v = Math.max(0, v - 2.2 / 30); S.vd = S.v2 = S.v = v; S.s += v / 30; S.dist += v / 30; poserImage(1 / 30); vus.push(Math.max(...L.map(b => S.s + b.d))); } dessiner = vrai; dessiner();
+          return {moi: +(S.s - M_ARRIVEE).toFixed(1), eux: L.map(b => [+(S.s + b.d - M_ARRIVEE).toFixed(1), +b.v.toFixed(2), +b.x.toFixed(2)]), loin: +(Math.max(...vus) - M_ARRIVEE).toFixed(1), erreurs: __erreurs}; }"""); print("doubler | l'arrivée", json.dumps(r), flush=True); assert r["loin"] < 15 and all(e[1] < .3 for e in r["eux"]) and not r["erreurs"], "arrivés avant toi, ils s'arrêtent sur le parvis"
+    with ouvrir("leger=1&diag=1&adversaires=1&hasard=5&vent=0&cable=0&morceaux=1", dossier=PAGE, taille=(1290, 726)) as (p, _):
+        p.evaluate("MORCEAU.suivant"); pas_a_pas(p); p.wait_for_function("ADV.pret")
+        a = p.evaluate("""() => { S.mode = 'essai'; S.s = 2090; DIAG.course = {s0: 0, l: 1e9, v: 6}; pelotonDepart(); Object.assign(PELOTON, {neuf: false, parti: true, prochain: 1e9}); const b = recruter(6), c = recruter(14); for (const [q, v] of [[b, 4.2], [c, 4.9]]) { Object.defineProperty(q, 'vl', {get: () => v, set() {}}); q.v = v; } for (let t = 0; t < 1.9; t += 1 / 30) { S.vd = S.v2 = S.v = 6; S.s += 6 / 30; poserImage(1 / 30); } dessiner(); return {vus: PELOTON.corps.filter(c => c.g.visible).length, triangles: renderer.info.render.triangles, dessins: renderer.info.render.calls}; }"""); VV.image(p, "doubler")
+        p.evaluate("() => { PELOTON.voulu = false; poserImage(1 / 30); dessiner(); }"); b = p.evaluate("PELOTON.corps.filter(c => c.g.visible).length"); print("doubler | au balcon", json.dumps([a, b]), flush=True); assert a["vus"] == 2 and b == 0 and a["triangles"] < 200000 and not p.evaluate("__erreurs.length")
+
+
 if __name__ == "__main__":
-    P = {f.__name__: f for f in (libre, course, photos, passage, oubli, menu, mer)}; N = [a for a in sys.argv[1:] if a in P] or list(P); faux = 0
+    P = {f.__name__: f for f in (libre, course, photos, passage, oubli, menu, mer, doubler)}; N = [a for a in sys.argv[1:] if a in P] or list(P); faux = 0
     with ThreadPoolExecutor(3) as E:
         for n, f in [(n, E.submit(P[n])) for n in N]:
             try: f.result(); print(n, ": bon", flush=True)

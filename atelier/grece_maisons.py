@@ -179,10 +179,11 @@ def bassin(b, x0, x1, o0, o1, y):
     b.carreler((x0, y + .035, o1), S, -O, (x1 - x0, o1 - o0), "eau", BASSIN); e = .28; b.plan((x0 - e, y + .06, o1 + e), S, -O, (x1 - x0 + 2 * e, o1 - o0 + 2 * e), BLANC, [np.array([(e, e), (e, e + o1 - o0), (e + x1 - x0, e + o1 - o0), (e + x1 - x0, e)])])
 
 
-def fanion(b, p, h=5., l=1.35):
-    """un mât et le drapeau, un peu soulevé par le vent"""
-    p = np.array(p, float); b.piece("tube", [p, p + Y * h], .035, BLANC, n=6); f = b.fin; n = 6; x = np.linspace(0, l, n + 1); z = .09 * np.sin(x * 5.2) * x / l * 1.6; k = .9
+def fanion(v, b, p, h=5., l=1.35):
+    """un mât et le drapeau, un peu soulevé par le vent ; la toile est à part (f.vent, sa longueur) : elle ondule dans le jeu (code/monde/grece.js, « drapeau »)"""
     import motifs
+    p = np.array(p, float); b.piece("tube", [p, p + Y * h], .035, BLANC, n=6); f = v.poser(b.poser(p)[[0, 2]], b.e); f.rue_y = None; f.vent = l; n, k = 10, .9; x = np.linspace(0, l, n + 1)
+    q = lambda j, t: S * x[j] + Y * (p[1] + h - .1 - k + t * k - .05 * x[j]); m = lambda j, t: motifs.place("drapeau", np.array([x[j] / l, t])); coins = lambda g, i: [g(i, 0), g(i + 1, 0), g(i + 1, 1), g(i, 1)]
     for i in range(n):
-        q = lambda j, v: p + S * x[j] + O * z[j] + Y * (h - .1 - k + v * k - .05 * x[j]); m = lambda j, v: motifs.place("drapeau", np.array([x[j] / l, v])); Q = [q(i, 0), q(i + 1, 0), q(i + 1, 1), q(i, 1)]; U = [m(i, 0), m(i + 1, 0), m(i + 1, 1), m(i, 1)]; nn = un(np.cross(Q[1] - Q[0], Q[3] - Q[0]))
-        for t in ((0, 1, 2), (0, 2, 3)): b.fins.setdefault("dessins", {})[len(b.dessins)] = b.fin; b.dessins.append((np.array([Q[j] for j in t]), np.array([nn] * 3), np.array([U[j] for j in t]), np.repeat(np.array([BLEU[1], BLEU[1], BLANC])[None], 3, 0)))
+        Q, U = coins(q, i), coins(m, i)
+        for t in ((0, 1, 2), (0, 2, 3)): f.dessins.append((np.array([Q[j] for j in t]), np.array([O] * 3, float), np.array([U[j] for j in t]), np.repeat(np.array([BLEU[1], BLEU[1], BLANC])[None], 3, 0)))

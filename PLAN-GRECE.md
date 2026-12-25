@@ -9,7 +9,7 @@ on longe le bord de la falaise, et on finit en haut, au monastère, avec toute l
 La base est vraie : le port d'Ammoudi, sa route en lacets, Oia et son chemin de crête (Santorin). Adaptée pour rouler : hauteurs aux trois quarts, virages élargis, arrivée inventée.
 Sources : © les contributeurs d'OpenStreetMap, Overture Maps ; hauteurs « Terrain Tiles ». Rien n'est copié d'un film.
 
-## Le parcours : 4,1 km, +151 m, environ 15 min, un seul sens
+## Le parcours : 4,1 km, +151 m, environ 19 min à 143 W (22 à 120 W), un seul sens
 | Mètre | Lieu | Hauteur | Ce qu'on voit |
 |---|---|---|---|
 | 0 | le port | 2 m | quai de pierre, portes de couleur creusées dans la falaise rouge, tavernes, barques, îlot à la chapelle |
@@ -34,22 +34,35 @@ Sources : © les contributeurs d'OpenStreetMap, Overture Maps ; hauteurs « Terr
 - Le sol a ses couleurs finales dans l'image peinte ; la nappe a une couleur neutre.
 - Les maisons ont deux finesses : la fine près de la route, une simple au loin, choisies par les bits de visibilité.
 
+## Comment c'est fait
+- `python atelier/grece.py` (6 à 7 min, quatre processeurs ; `--essai` : fichiers moins serrés) écrit `niveau-grece/`, puis `python fabriquer.py` : la page `dist/grece/`. Il faut, en plus du reste, `embreex` (les rayons) et `mapbox_earcut` (le découpage).
+- **La lumière est calculée** (`grece_lumiere.py`) : des rayons partent de chaque point des murs et du sol vers le soleil, le ciel et tout le reste ; le blanc prend le bleu du ciel à l'ombre et le doré du sol d'à côté. Elle est rangée dans `clarte.webp` (les murs), `chemins*.webp` (le sol) et dans les coins des petites pièces. Rien à calculer sur le vélo.
+- **Quatre morceaux**, échangés en roulant (`ROULES`, `FENETRES` de `grece.py`) : on garde celui d'ici et le suivant.
+- **On ne garde que ce qui se voit** : des rayons partent de la caméra, tous les trois à neuf mètres ; une face, une case, un trait qu'on ne voit jamais n'est pas dans le fichier, et chaque carreau de 32 m dit de quels bouts de route il se voit.
+- **Deux finesses** par maison : la vraie à moins de 150 m, une simple au-delà (`LOD` de `grece_formes.py`, `listerBloc` de `grece.js`).
+- Les murets attendent la fin (`v.bords`, `finir` de `grece_route.py`) : un bout libre redescend jusqu'au sol en deux mètres et demi, un bout contre un pilier reste droit.
+- Les fenêtres des murs nus qu'on voit de la route sont posées à la fin (`flancs` de `grece_village.py`), jamais sur un dessin déjà là. Deux faces au même endroit s'écartent toutes seules (`ecarter`), un feuillage ne traverse pas un muret (`degager`), un trait ne se dessine que là où il est vraiment le bord de quelque chose (`contours`).
+- Les moulins tournent, les drapeaux flottent, les barques se balancent : tout se calcule sur la carte graphique, aux sommets.
+
+| Fichier | Ce qu'il fait |
+|---|---|
+| `grece_trace.py` | le tracé, le rivage, le relief |
+| `grece_nappe.py`, `grece_peinture.py`, `grece_rochers.py` | le sol, sa peinture, la falaise |
+| `grece_montee.py`, `grece_lieux.py`, `grece_village.py`, `grece_bout.py` | le port et la montée ; les moulins, les églises, les places ; le village ; la fin : vignes, cap, monastère |
+| `grece_maisons.py`, `grece_formes.py`, `grece_motifs.py`, `grece_route.py` | les maisons et leurs pièces ; leurs faces, leur lumière, leurs traits ; les dessins fins ; murets, plots, piliers |
+| `grece_plantes.py` | bougainvilliers, oliviers, cyprès, agaves, vignes, fleurs des champs, tous dessinés par le code |
+| `grece_ciel.py` | les îles au loin, le volcan, les villages blancs sur la crête d'en face |
+| `code/monde/grece.js` | la mer, les matières, ce qui bouge |
+
+**Regarder** : `python outils/vues_grece.py dossier 40 330 1420` (des mètres), `"x,y,z:x2,y2,z2"` (un œil), `--accueil` (l'image du menu et la vignette). `python outils/grece_scintille.py` : ce qui clignote. `python outils/grece_surpeint.py 1410,2657` : combien de fois les plantes repeignent l'écran. `python tests/grece.py` : les essais.
+
 ## État
-- [x] tracé, rivage, relief (`atelier/grece_trace.py`)
-- [ ] nappe (`grece_nappe.py`)
-- [ ] peinture du sol (`grece_peinture.py`)
-- [ ] mer, lumière, ciel (`code/monde/grece.js`, `grece_ciel.py`)
-- [ ] premières images dans le jeu
-- [ ] port
-- [ ] montée (murets, falaise, maisons troglodytes)
-- [ ] village (maisons, coupoles, église, moulins)
-- [ ] bord de la falaise, cap à la chapelle
-- [ ] vignes, oliviers, cyprès, bougainvilliers, plantes
-- [ ] monastère, arrivée
-- [ ] vue au loin (l'île d'en face, le volcan)
-- [ ] poids par image (moins de 200 000 triangles avec deux cyclistes)
-- [ ] essais (`tests/grece.py`), petit col et voie verte inchangés
+- [x] tracé, rivage, relief, nappe, peinture du sol, mer, ciel, vue au loin
+- [x] port, montée, village, vignes, cap, monastère, arrivée, plantes
+- [x] moulins qui tournent, drapeaux, mosaïques de galets, fleurs des champs
+- [x] les autres cyclistes, comme au petit col et au Japon (réglage des Options) ; après la ligne, ils s'arrêtent sur le parvis
 - [ ] menu, images du menu
+- [ ] essais (`tests/grece.py`), petit col et voie verte inchangés
 - [ ] page d'images pour Kiki
 
 ## Ce qui restera après

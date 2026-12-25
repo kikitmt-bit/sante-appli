@@ -22,7 +22,7 @@ def plots(v, u0, u1, cote, pas=2.3, ecart=.34):
 
 def mur_sec(v, L, haut=.72, large=.42):
     """un vieux muret de pierres sèches le long d'une ligne (x, z)"""
-    P = tirer(L, .8); y = v.sol(P); muret(v, np.c_[P[:, 0], y, P[:, 1]], haut=haut, large=large, pierre=True, pied=.4, troncon=18., bouts=(1, 1))
+    P = tirer(L, .8); y = v.sol(P); v.bords.append((np.c_[P[:, 0], y, P[:, 1]], (False, False), dict(haut=haut, large=large, pierre=True, pied=.4, troncon=18.)))
 
 
 def longe(v, u0, u1, d, pas=2.):

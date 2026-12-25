@@ -26,10 +26,11 @@ def pave(R, x, z, f):
     """ce qui est pavé sans se rouler, au bord des ruelles et des places du village ; f : la distance au bord de ce qui se roule"""
     k = (f >= 0) & (f < PAVE); i = np.flatnonzero(k)
     if not len(i): return k
-    a, b = x[i], z[i]; d, u, _, c = R.voie.place(a, b, 60.)[:4]; q = (d - demi(u) < PAVE + .02) & (((u > U_TROTTOIR) & (u < np.where(c > 0, SORTIE[1], SORTIE[-1]))) | (u > U_HAUT))
+    a, b = x[i], z[i]; d, u, _, c = R.voie.place(a, b, 60.)[:4]; 
+    pres = [np.where(((u > U_TROTTOIR) & (u < np.where(c > 0, SORTIE[1], SORTIE[-1]))) | (u > U_HAUT), d - demi(u), 99.)]
     for nom, P in PLACES.items():
-        if nom not in ("quai", "cap"): q |= grece_trace.polygone(P, a, b) < PAVE + .02
-    l = R.branches["haute"]; q |= l.place(a, b, 60.)[0] - l.demi < PAVE + .02; k[i] = q; return k
+        if nom not in ("quai", "cap"): pres.append(grece_trace.polygone(P, a, b))
+    l = R.branches["haute"]; pres.append(l.place(a, b, 60.)[0] - l.demi); pres = np.sort(np.array(pres), 0); k[i] = (pres[0] < PAVE + .02) | (pres[1] < 3.); return k   # entre deux bords pavés, l'arrondi l'est aussi
 
 
 def aretes(R):

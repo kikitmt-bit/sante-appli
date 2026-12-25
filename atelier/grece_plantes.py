@@ -7,6 +7,7 @@ import planche
 from grece_lumiere import SOL, ton as eclat
 from grece_trace import bruit
 from relief import lisse
+from scipy.spatial import cKDTree
 from voie_dessins import Toile
 
 L, H = 2048, 1024
@@ -159,7 +160,8 @@ def dessiner():
 
 
 def touffes():
-    """touffes.webp : huit petites plantes au bord du chemin, déjà en couleurs (la première ligne en haut) : herbe dorée, épis, herbe sèche, thym, thym en fleur, coussin gris-vert, petites marguerites, cailloux"""
+    """touffes.webp : seize petites plantes au bord du chemin, déjà en couleurs (la première ligne en haut) : herbe dorée, épis, herbe sèche, thym, thym en fleur, coussin gris-vert, petites marguerites, cailloux ;
+    puis les fleurs des champs : coquelicots (2), marguerites jaunes (2), lavande de mer, marguerites blanches, coquelicots et marguerites mêlés, herbe fraîche en fleur"""
     import cv2
     from scipy import ndimage
     def brins(g_, n, l0, l1, epi):
@@ -168,31 +170,44 @@ def touffes():
         return t
     def coussin(g_, fleurs=0, r=3.4, l=9, w=3.4):
         t = Toile(256, 160, g_); g = t.g; P = [(128 + 78 * np.cos(i * 2.4) * np.sqrt((i + .5) / 11), 58 + 32 * np.sin(i * 2.4) * np.sqrt((i + .5) / 11), g.uniform(28, 40), g.uniform(24, 34)) for i in range(11)]; t.feuillu(sorted(P, key=lambda q: -q[1]), l, w, .9, hauts=not fleurs); [t.fleur(128 + 96 * v * np.cos(q), 66 + 52 * v * np.sin(q), g.uniform(r * .8, r * 1.3), 1., .9, 5) for q, v in zip(g.uniform(-.3, 3.44, fleurs), np.sqrt(g.random(fleurs)))]; t.pied(.12); return t
+    def champ(g_, n, haut, r, brin, coeur=False, plat=.8):   # de l'herbe fine, puis les fleurs à toutes les hauteurs, les plus basses devant
+        t = Toile(256, 160, g_); g = t.g; t.brins(110, 54, 202, 1, haut * .35, haut * .78, 4.4, (0., .5, .5), .62, .5); F = []
+        while len(F) < n:
+            u = g.uniform(-1, 1); x, h = 128 + u * 102, haut * (1 - .42 * u * u) * g.uniform(.46, 1.)
+            if all(np.hypot(x - a, (h - b) * 1.2) > r * 1.5 for a, b in F): F.append((x, h))
+        for x, h in sorted(F, key=lambda q: -q[1]):
+            t.tige([(128 + (x - 128) * .62, 3), (128 + (x - 128) * .80, h * .5), (x, h)], 1.2, .8, .5); k = r * g.uniform(.82, 1.2)
+            if coeur: q = np.arange(18) * np.pi / 9; v = g.uniform(-.5, .5); e = k * (1 + .10 * np.cos(4 * q + v)); t.poly(np.c_[x + e * np.cos(q), h + e * plat * np.sin(q)], 1.); t.fleur(x + k * .06 * v, h - k * .14, k * .32, 0., .7, 5)   # un coquelicot : une coupe ronde, le cœur sombre
+            else: t.fleur(x, h, k, 1., plat, brin)
+        return t
     def cailloux(g_):
         t = Toile(256, 160, g_); g = t.g
         for x, r in ((70, 34), (182, 40), (126, 46), (100, 20), (160, 22)):
             a = np.arange(9) * .698 + g.uniform(-.2, .2, 9); q = r * g.uniform(.82, 1.1, 9); P = np.c_[x + q * np.cos(a), np.maximum(1, r * .5 + q * .72 * np.sin(a))]; t.poly(P, 0.); t.poly(P * [.96, .92] + [x * .04 - 1.5, r * .10], .5); t.poly(np.c_[x - r * .14 + q * .62 * np.cos(a), r * .74 + q * .36 * np.sin(a)], 1.)
         return t
     D = (*C((168, 138, 84), (210, 180, 116), (242, 220, 162)),), (*C((160, 128, 76), (212, 178, 108), (246, 224, 166)),), (*C((158, 142, 102), (196, 180, 134), (226, 212, 170)),), (*C((92, 102, 70), (138, 144, 96), (182, 180, 128)),), (*C((94, 100, 78), (136, 140, 100), (190, 148, 194)),), (*C((104, 116, 96), (148, 160, 130), (196, 204, 174)),), (*C((78, 108, 60), (124, 152, 78), (252, 214, 84)),), (*C((128, 106, 92), (176, 150, 126), (216, 194, 166)),)
-    P = np.zeros((512, 1024, 4)); T = (brins(1, 90, 60, 128, 0), brins(2, 60, 50, 100, 26), brins(3, 120, 40, 92, 0), coussin(4), coussin(5, 90), coussin(6, 0, 3, 12, 6), coussin(7, 60, 4.4), cailloux(8))
+    rouge, jaune = (*C((86, 96, 58), (134, 152, 82), (224, 62, 40)),), (*C((92, 112, 52), (142, 164, 74), (252, 204, 56)),); D += rouge, rouge, jaune, jaune, (*C((90, 98, 84), (132, 142, 108), (178, 132, 206)),), (*C((96, 108, 70), (146, 158, 98), (252, 248, 236)),), jaune, (*C((88, 112, 54), (136, 164, 76), (250, 236, 170)),)
+    P = np.zeros((1024, 1024, 4)); T = (brins(1, 90, 60, 128, 0), brins(2, 60, 50, 100, 26), brins(3, 120, 40, 92, 0), coussin(4), coussin(5, 90), coussin(6, 0, 3, 12, 6), coussin(7, 60, 4.4), cailloux(8),
+                                            champ(11, 18, 112, 10.5, 4, True), champ(21, 13, 100, 11.5, 4, True), champ(12, 34, 92, 8., 7), champ(22, 26, 104, 7.2, 7), champ(13, 44, 100, 6.4, 5), champ(14, 34, 86, 7.4, 8), champ(15, 20, 84, 7.4, 7), champ(16, 26, 74, 5.2, 6))
     for i, (p, d) in enumerate(zip(T, D)):
         a = cv2.resize(p.image().astype("f4"), (256, 256), interpolation=cv2.INTER_AREA); q = a[..., :1]; w = .10; c = d[0] + (d[1] - d[0]) * lisse(.25 - w, .25 + w, q) + (d[2] - d[1]) * lisse(.75 - w, .75 + w, q); k = a[..., 1]; j = ndimage.distance_transform_edt(k < .5, return_distances=False, return_indices=True); c = c[tuple(j)]; k[:, [0, 1, -2, -1]] = 0; k[:2] = 0; y, x = i // 4 * 256, i % 4 * 256; P[y:y + 256, x:x + 256] = np.dstack([c, k])
+    a, b = P[768:, 512:768], P[512:768, 256:512]; k = ndimage.binary_fill_holes((b[..., 3] > .5) & (b[..., 0] - b[..., 1] > .3)); P[768:, 512:768] = np.where(k[..., None], b, a)   # mêlés : des coquelicots parmi les marguerites
     return np.clip(np.round(P * 255), 0, 255).astype("u1")
 
 
 class Jardin:
     """tout ce qui est planté : les cartes, les troncs (dans une maison à part, éclairés comme le reste), et des feuilles éparses pour les ombres"""
-    def __init__(s, rue): s.v, s.R, s.g = rue, rue.R, np.random.default_rng(77); s.K, s.O, s.touffe = [], [], []
+    def __init__(s, rue): s.v, s.R, s.g = rue, rue.R, np.random.default_rng(77); s.K, s.O, s.touffe, s.B, s.pied = [], [], [], [], None   # B : d'où part chaque carte (le pied de sa plante) ; None : elle grimpe sur un mur
     def carte(s, nom, x, y, z, l, a, ton=(1, 1, 1), ombre=12, miroir=None, biais=None):
         """un dessin planté en (x, y, z), large de l, haut de a ; ombre : combien de feuilles l'imitent pour la lumière"""
-        d = DESSINS[nom]; g = s.g; s.K.append((nom, x, y, z, l, a, np.array(ton, float) * g.uniform(.95, 1.05), d[7] * l / d[4] if biais is None else biais, g.random() < .5 if miroir is None else miroir))
+        d = DESSINS[nom]; g = s.g; s.B.append(s.pied); s.K.append((nom, x, y, z, l, a, np.array(ton, float) * g.uniform(.95, 1.05), d[7] * l / d[4] if biais is None else biais, g.random() < .5 if miroir is None else miroir))
         if ombre:
             q = g.standard_normal((ombre, 3)); q /= np.linalg.norm(q, axis=1)[:, None]; c = np.array([x, y + a * .54, z]) + q * np.sqrt(g.random((ombre, 1))) * [l * .40, a * .40, l * .40]; u = g.standard_normal((ombre, 3)); w = np.cross(u, g.standard_normal((ombre, 3))); r = min(l, a) * .16 * np.sqrt(20 / max(ombre, 6)); u = u / np.linalg.norm(u, axis=1)[:, None] * r; w = w / np.linalg.norm(w, axis=1)[:, None] * r
             s.O.append(np.stack([c - u - w, c + u - w, c + w * 1.2], 1))
     def tronc(s, x, z, L, r, ton): b = s.v.poser((0, 0), (1, 0), (x, z)); b.rue_y = None; b.piece("tube", [np.array(p, float) for p in L], r, np.array(ton), n=5); return b
     def planter(s, sorte, x, y, z, k=1., ton=None):
         """une plante à sa place ; k : sa taille (pour un pot : la largeur du feuillage, en mètres)"""
-        g = s.g; T = (1, 1, 1) if ton is None else ton; a = g.uniform(0, 6.283); c = np.cos(a), np.sin(a)
+        g = s.g; T = (1, 1, 1) if ton is None else ton; a = g.uniform(0, 6.283); c = np.cos(a), np.sin(a); s.pied = (x, y + .55, z)
         if sorte == "geranium": s.carte(f"geranium{g.integers(1, 3)}", x, y - .10 * k, z, k * 1.25, k * 1.25, T, 4)
         elif sorte == "basilic": s.carte("basilic", x, y - .08 * k, z, k * 1.05, k * 1.05, T, 4)
         elif sorte == "agave": s.carte("agave", x, y - .06, z, 1.6 * k, 1.0 * k, T, 10)
@@ -216,11 +231,24 @@ class Jardin:
         else: raise KeyError(sorte)
     def grimper(s, P, ton=None, w=1.2):
         """une bougainvillée qui suit une ligne de points (le dessus d'une porte, le haut d'un mur)"""
-        g = s.g; T = (1, 1, 1) if ton is None else ton
+        g = s.g; T = (1, 1, 1) if ton is None else ton; s.pied = None
         for i, p in enumerate(P): q = w * g.uniform(.8, 1.2); s.carte("bougain3" if g.random() < .4 else f"bougain{g.integers(1, 3)}", p[0], p[1] - q * .55, p[2], q, q * (1.2 if g.random() < .4 else 1), np.array(T) * g.uniform(.95, 1.05), 9, biais=.45)
 
     # ---- la lumière, le paquet ----
     def ombres(s): return np.concatenate(s.O).astype("f4") if s.O else np.zeros((0, 3, 3), "f4")
+    def degager(s, scene):
+        """une plante derrière un muret, vue de la route : une carte regarde toujours la caméra, sa moitié passerait à travers le mur. Elle s'en écarte de sa demi-largeur, ou rapetisse ; et elle ne s'avance plus vers nous -> combien"""
+        E = np.concatenate(scene.yeux); A = cKDTree(E[:, [0, 2]]); k = np.array([i for i, p in enumerate(s.B) if p is not None and s.K[i][5] > .7]); D = np.array([s.B[i] for i in k]); d, j = A.query(D[:, [0, 2]], 12, distance_upper_bound=26.); derriere = np.zeros(len(k)); n = np.zeros(len(k))
+        for c in range(12): q = np.flatnonzero(d[:, c] < 26); V = D[q] - E[j[q, c]]; r = np.linalg.norm(V, axis=1); h = r - scene.socle.S.run(np.ascontiguousarray(E[j[q, c]], "f4"), np.ascontiguousarray(V / r[:, None], "f4"), query="DISTANCE"); derriere[q] += (h > .04) & (h < 2.6); n[q] += 1
+        q = np.flatnonzero(derriere > .45 * np.maximum(n, 1)); total = 0
+        for i, jj, dd in zip(k[q], j[q], d[q]):
+            nom, x, y, z, l, a, ton, biais, miroir = s.K[i]; e = E[jj[dd < 26]]; P = np.array([(x, y + a * h, z) for h in (.3, .5, .7, .88)]); o = np.repeat(e, 4, 0); V = np.tile(P, (len(e), 1)) - o; r = np.linalg.norm(V, axis=1); V /= r[:, None]; t = scene.socle.S.run(np.ascontiguousarray(o, "f4"), np.ascontiguousarray(V, "f4"), output=1); f = t["primID"]; g = np.where(f < 0, -1., r - t["tfar"]); m = (g > 0) & (g < 2.6) & (f >= scene.sol)
+            if not m.any(): continue
+            N = scene.socle.N[f[m]].copy(); N[:, 1] = 0; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6); c = -(N * V[m]).sum(1); N *= np.sign(c)[:, None]; loin = g[m] * np.abs(c); w = loin.argmin(); manque = l * .44 - loin[w]; total += 1
+            if manque > 0:
+                libre = float(scene.socle.S.run(np.array([[x, y + a * .5, z]], "f4"), -N[w:w + 1].astype("f4"), query="DISTANCE")[0]) - .1; u = min(manque, max(libre, 0.), .7); x, z = x - N[w, 0] * u, z - N[w, 2] * u; reste = max(.55, 1 - (manque - u) / (l * .44)); l, a = l * reste, a * reste
+            s.K[i] = nom, x, y, z, l, a, ton, min(biais, max(.02, loin[w] * .6)), miroir
+        return total
     def eclairer(s, scene):
         """la lumière de chaque carte : au soleil, ou à l'ombre d'un mur (bleutée)"""
         P = np.array([k[1:4] for k in s.K]); l, a = np.array([k[4:6] for k in s.K]).T; v = np.zeros(len(P)); B = np.cross(SOL, [0, 1., 0]); B /= np.linalg.norm(B)

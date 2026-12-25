@@ -82,6 +82,23 @@ def quai():
 
 
 # ---- les îles d'en face ----
+# les villages blancs au bord de la caldeira, vus de très loin : de quel côté est l'eau (-1 : à l'ouest), entre quels z, combien de maisons
+VILLAGES = ((-1, 2600, 3300, 90), (-1, 4050, 4700, 60), (-1, 4800, 6300, 190), (1, 3300, 3950, 46), (1, 1700, 2050, 14))
+def villages(lire, graine=8):
+    """des cubes blancs en cascade sur le bord de la falaise -> place, couleur, (u, v, 0, 0), triangles, et le bord : là, le sol lui-même est blanchi ; lire(x, z) : la hauteur"""
+    g = np.random.default_rng(graine); P, C, I, bords = [], [], [], []; n = 0
+    for eau, z0, z1, combien in VILLAGES:
+        z = np.arange(z0, z1 + 1, 20.); x = np.arange(3000., 6200., 12.) if eau < 0 else np.arange(-1200., -4200., -12.); H = lire(x[None] + 0 * z[:, None], z[:, None] + 0 * x[None]); haut = np.maximum.accumulate(H[:, ::-1], 1)[:, ::-1]; k = np.array([np.flatnonzero(h > .86 * h[:min(len(h), i + 60)].max())[0] for h, i in zip(H, (H > 60).argmax(1))]); X = ndimage.gaussian_filter1d(x[k], 1.5); bords.append(np.c_[X, z])
+        for _ in range(combien):
+            t = g.uniform(z0, z1); part = np.sin(np.pi * (t - z0) / (z1 - z0)) ** .5   # plus serré, plus bas dans la falaise au milieu du village
+            if g.random() > part + .15: continue
+            d = g.uniform(-60, 70 * part); bx = np.interp(t, z, X) + eau * d; l, p, h = g.uniform(11, 24), g.uniform(10, 17), g.uniform(7, 13); y = float(lire(np.array([bx]), np.array([t]))[0]); v = np.array([800. - bx, 0, 0. - t]); v *= 60 / np.linalg.norm(v); bx, bz = bx + v[0], t + v[2]   # un peu vers nous : jamais mangé par la falaise
+            teinte = V(1., .97, .91) if g.random() > .14 else (V(.93, .74, .60), V(.95, .84, .62))[g.integers(0, 2)]; a, b, c, e = bx - p / 2, bx + p / 2, bz - l / 2, bz + l / 2; bas, y1 = y - 12, y + h
+            for Q, lum in (([(a, bas, e), (a, y1, e), (a, y1, c), (a, bas, c)], V(1., .985, .95)), ([(b, bas, c), (b, y1, c), (b, y1, e), (b, bas, e)], V(.62, .70, .83)), ([(a, bas, c), (a, y1, c), (b, y1, c), (b, bas, c)], V(.66, .73, .85)), ([(a, y1, c), (a, y1, e), (b, y1, e), (b, y1, c)], V(.95, .93, .88))):
+                P += Q; C += [teinte * lum] * 4; I += [(n, n + 1, n + 2), (n, n + 2, n + 3)]; n += 4
+    return np.array(P), np.array(C), np.zeros((n, 4)), np.array(I), bords
+
+
 def iles():
     """la caldeira : l'île d'en face, le volcan, le bord qui continue vers la grande ville blanche ; et, au nord, les îles bleues. En triangles, plus serrés près de nous -> positions, couleur du dessus, (u, v, raideur, lumière), triangles"""
     from pathlib import Path
@@ -98,13 +115,17 @@ def iles():
         for c in cv2.findContours(terre.astype("u1"), cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)[0]:
             c = c[:, 0].astype(float); d = np.hypot(x0 + c[:, 0].mean() * p - 800, z0 + c[:, 1].mean() * p); c = cv2.approxPolyDP(c.astype("f4")[:, None], max(.4, .0007 * d / p), True)[:, 0]; L.append(c)
         Q = np.concatenate(L).astype(float); H = ndimage.gaussian_filter(np.where(terre, A, 0), .6); lire = lambda q: ndimage.map_coordinates(H, [q[:, 1], q[:, 0]], order=1); J, G = np.nonzero(terre[::2, ::2]); E = np.c_[G * 2, J * 2].astype(float); hE = lire(E); dE = np.hypot(X[J * 2, G * 2] - 800, Z[J * 2, G * 2]); tol = np.maximum(4., .0011 * dE)   # un point et demi de l'écran
+        if nom == "caldeira":   # le bord des villages, plus finement
+            sol = lambda x, z: ndimage.map_coordinates(A, [(z - z0) / p, (x - x0) / p], order=1); vP, vC, vK, vI, bords = villages(sol); B = np.concatenate([np.c_[b[::2, 0] + s * e, b[::2, 1]] for b, s in zip(bords, (v[0] for v in VILLAGES)) for e in (-70, 0, 45, 90)]); Q = np.r_[Q, (B - [x0, z0]) / p]
         for tour in range(26):
             T = Delaunay(Q); hQ = lire(Q); hQ[:sum(map(len, L))] = 0; s = T.find_simplex(E); b = np.einsum("ijk,ik->ij", T.transform[s, :2], E - T.transform[s, 2]); b = np.c_[b, 1 - b.sum(1)]; r = np.abs((hQ[T.simplices[s]] * b).sum(1) - hE) / tol; r[s < 0] = 0; o = np.lexsort((-r, s)); f = o[np.r_[True, s[o][1:] != s[o][:-1]]]; f = f[r[f] > 1]
             if len(f) < 12: break
             Q = np.r_[Q, E[f]]
         t = T.simplices; c = Q[t].mean(1); t = t[ndimage.map_coordinates(terre.astype(float), [c[:, 1], c[:, 0]], order=1) > .5]; h = hQ; W = np.c_[x0 + Q[:, 0] * p, h - 6. * (h <= 0), z0 + Q[:, 1] * p]; gz, gx = np.gradient(ndimage.gaussian_filter(A, 1.2), p); N = np.stack([-gx, np.ones_like(gx), -gz], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True)
-        m = np.stack([ndimage.map_coordinates(N[..., i], [Q[:, 1], Q[:, 0]], order=1) for i in range(3)], 1); raide = np.hypot(m[:, 0], m[:, 2]) / np.maximum(m[:, 1], .05); jour = np.clip(m @ SOL, 0, 1) * .85 + .30; sec = V(.70, .62, .46); vert = V(.50, .54, .38); bruit = .5 + .5 * np.sin(W[:, 0] * .0051 + 2 * np.sin(W[:, 2] * .0037)); top = sec + (vert - sec) * (.55 * bruit)[:, None]
+        m = np.stack([ndimage.map_coordinates(N[..., i], [Q[:, 1], Q[:, 0]], order=1) for i in range(3)], 1); raide = np.hypot(m[:, 0], m[:, 2]) / np.maximum(m[:, 1], .05); jour = np.clip(m @ SOL, 0, 1) * .74 + .45; sec = V(.70, .62, .46); vert = V(.50, .54, .38); bruit = .5 + .5 * np.sin(W[:, 0] * .0051 + 2 * np.sin(W[:, 2] * .0037)); top = sec + (vert - sec) * (.55 * bruit)[:, None]
         volcan = np.exp(-(((W[:, 0] - 2000) / 1300) ** 2 + ((W[:, 2] - 6400) / 1300) ** 2) ** 2)[:, None] if nom == "caldeira" else 0; top = top * (1 - volcan) + V(.30, .27, .27) * volcan; teinte = top * (jour[:, None] * V(1.06, 1., .92) + (1 - np.minimum(jour, 1))[:, None] * V(.10, .16, .30)); r = lisse(.30, .62, raide) * (1 - .8 * (volcan[:, 0] if nom == "caldeira" else 0)) * (nom == "caldeira")
+        if nom == "caldeira": from scipy.spatial import cKDTree; k = lisse(75, 20, cKDTree(np.concatenate(bords)).query(W[:, [0, 2]])[0]) * .75; teinte = teinte + (V(.93, .90, .85) * np.minimum(jour + .25, 1)[:, None] - teinte) * k[:, None]; r = r * (1 - k)
         P.append(W); C.append(teinte); K.append(np.c_[(W[:, 0] + W[:, 2]) / 900, np.clip(h / 260, 0, .99) * PART, r, jour]); I.append(t + n); n += len(W)
     P, C, K, I = (np.concatenate(v) for v in (P, C, K, I)); q = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]])[:, 1]; I = np.where((q < 0)[:, None], I[:, ::-1], I); o = np.argsort(-np.hypot(P[I].mean(1)[:, 0] - 800, P[I].mean(1)[:, 2]))   # du plus loin au plus proche : ciel.js lit la liste à l'envers
+    I, P, C, K = np.r_[I[o], vI + n], np.r_[P, vP], np.r_[C, vC], np.r_[K, vK]; o = np.arange(len(I))   # les maisons en dernier : dessinées avant tout le reste
     return P.astype("f4"), np.clip(C, 0, 1).astype("f4"), K.astype("f4"), I[o].astype("u4")

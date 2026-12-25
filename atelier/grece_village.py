@@ -1,6 +1,7 @@
 """Le village blanc : les façades serrées à gauche de la ruelle, les terrasses et le parapet à droite, les maisons qui descendent en cascade vers la mer, l'église sur sa place, les moulins au bout.
 Tout est posé d'après la ruelle : u, le mètre de son axe ; d, l'écart (à droite, vers la mer : positif). Le hasard est toujours le même."""
 import numpy as np
+import grece_formes
 from grece_formes import Bati, O, S, Y, un
 from grece_maisons import *
 from grece_trace import PLACES, bruit, demi, droite, polygone
@@ -12,7 +13,7 @@ peinture = lambda g: tirage(g, (BLEU, 50), (TURQ, 14), (VERT, 10), (BRUN, 9), (G
 
 class Rue:
     """de quoi poser une maison au bord de la route"""
-    def __init__(s, R): s.R, s.L, s.plantes, s.n = R, [], [], droite(R.axe); s.pris = []
+    def __init__(s, R): s.R, s.L, s.plantes, s.n = R, [], [], droite(R.axe); s.pris = []; s.bords = []
     def axe(s, u): i = np.clip(np.floor(u).astype(int), 0, s.R.n - 2); f = np.asarray(u - i)[..., None]; return s.R.axe[i] * (1 - f) + s.R.axe[i + 1] * f, un(s.n[i] * (1 - f) + s.n[i + 1] * f)
     def point(s, u, d): p, n = s.axe(np.asarray(u, float)); return p + n * np.asarray(d)[..., None]
     def y(s, u): return np.interp(u, np.arange(s.R.n), s.R.y)
@@ -232,7 +233,7 @@ def batir(R):
     # le parapet, face à la mer
     RO.parapet(v, 1330, 1397, 1, trous); RO.parapet(v, 1444, 1562, 1, trous); RO.parapet(v, 1622, 1770, 1, trous); RO.parapet(v, 1812, 2664, 1, trous)
     for nom, k, o in (("moulins", (1, 0, 5, 4), [(-303.4, 10.2, 1.25)]), ("vue", (0, 5, 4, 3, 2), []), ("eglise", ((-17.2, 25.2), 9, 8, 7, 6), [])): place(v, nom, k, o)
-    places(v, g); flancs(v); grece_rochers.batir(v); planter(v); return v
+    places(v, g); RO.finir(v); flancs(v); grece_rochers.batir(v); grece_formes.ecarter(v.L); planter(v); return v
 
 
 def place(v, nom, k, ouverts=(), **o):
@@ -268,7 +269,7 @@ def colline(v, graine):
 
 def places(v, g):
     """ce qu'il y a sur les places : un arbre et son banc rond, des tables sous les parasols, un mât, de grandes jarres"""
-    from grece_lieux import place_ronde
+    from grece_lieux import mosaique, place_ronde
     def rond(x, z, sorte, k, r=1.45): b = v.poser((x, z), (1, 0)); b.rue_y = None; h = float(v.sol([x, z])[0]); place_ronde(b, (0, h - .3, 0), r, .76); v.plantes.append((sorte, x, h + .46, z, k, None))
     def jarre(x, z, sorte="agave", k=.62, ton=TERRE): b = v.poser((x, z), (1, 0)); b.rue_y = None; h = float(v.sol([x, z])[0]); p = np.array([0, h, 0.]); b.piece("tube", [p, p + Y * .10, p + Y * .45, p + Y * .72, p + Y * .80], [.20, .24, .36, .27, .32], ton, n=10); v.plantes.append((sorte, x, h + .78, z, k, None))
     def tables(x, z, sens, n, ton, pas=2.7, toile=CREME):
@@ -278,7 +279,8 @@ def places(v, g):
     rond(-171, 119.5, "olivier", 1.05); tables(-188., 114.5, (.90, .42), 4, BLEU[1]); tables(-160., 121., (.90, -.42), 4, BLEU[1])
     rond(-1., 35.5, "olivier", 1.2, 1.6); tables(14., 37.5, (1, .04), 5, TURQ[1], toile=BLANC); [v.plantes.append(("palmier", x, float(v.sol([x, z])[0]), z, k, None)) for x, z, k in ((46.6, 25.2, 1.1), (45.8, 42.6, 1.25))]; [jarre(*q) for q in ((47.4, 29.2), (47.4, 36.2))]
     rond(-294.5, 7.5, "figuier", 1.05, 1.4); tables(-296.4, -9., (-.41, .912), 4, BLEU[1], 2.9); [jarre(*q) for q in ((-302.4, 4.6), (-293.6, -13.), (-280.2, 24.6))]   # la terrasse du moulin, face à la mer
-    b = v.poser((42.5, 39.5), (.8, .6)); b.rue_y = None; fanion(b, (0, float(v.sol([42.5, 39.5])[0]), 0), 7.5)
+    mosaique(v, 44.3, 31.8, 2.8, np.pi / 8); mosaique(v, -277., 8., 2.9)
+    b = v.poser((42.5, 39.5), (.8, .6)); b.rue_y = None; fanion(v, b, (0, float(v.sol([42.5, 39.5])[0]), 0), 7.5)
 
 
 BORD = (("agave", 4), ("barbarie", 2.5), ("bougainvillier", 2.2), ("laurier", 2), ("thym", 4), ("genet", 2), ("epis", 2.5)); ARBRES = (("cypres", 5), ("olivier", 2), ("figuier", 1), ("citronnier", 1)); CHAMP = (("olivier", 3), ("figuier", 1), ("barbarie", 3), ("cypres", 1.2), ("agave", 2), ("epis", 2), ("genet", 2))
@@ -307,6 +309,9 @@ def planter(v):
     for i, q in enumerate(SEMIS): talus(*q, 200 + i)
     u, c = (np.concatenate(q) for q in zip(*((np.arange(a, b, p), np.full(len(np.arange(a, b, p)), s)) for a, b, s, p in ((1322, 2668, 1, .22), (1322, 2668, -1, .5), (190, 1322, 1, .20), (190, 1322, -1, .20), (2664, 4112, 1, .21), (2664, 4112, -1, .21))))); n = len(u); d = demi(u) + .95 + 17 * g.random(n) ** 1.7; P = v.point(u + g.random(n), d * c); y = v.sol(P); l = g.uniform(.35, .85, n)   # les petites touffes, au pied de tout ça
     k = (bati(*P.T) > .35) & (v.R.roule(*P.T) > .85) & (v.R.eau(*P.T) > 1.5); s = g.choice(8, n, p=(.22, .10, .17, .16, .12, .11, .05, .07)); J.touffe += [(x, h - .03, z, a, a * .63, q) for (x, z), h, a, q in zip(P[k], y[k], l[k], s[k])]
+    # les fleurs des champs, au printemps : réunies en plages, une couleur par plage ; ni au port, ni sur la falaise rouge
+    u, c = (np.concatenate(q) for q in zip(*((np.arange(a, b, p), np.full(len(np.arange(a, b, p)), s)) for a, b, s, p in ((646, 1322, 1, .075), (646, 1322, -1, .075), (1322, 2660, 1, .12), (2664, 4112, 1, .075), (2664, 4112, -1, .075))))); n = len(u); d = demi(u) + 1.05 + 19 * g.random(n) ** 1.45; P = v.point(u + g.random(n), d * c); B = np.array([bruit(*P.T, t, s) for t, s in ((15., 301), (17., 302), (13., 303), (15., 304))]); q = B.argmax(0)
+    k = (B.max(0) + g.normal(0, .13, n) > 1.42) & (bati(*P.T) > .35) & (v.R.roule(*P.T) > .95) & (v.R.eau(*P.T) > 3.); s = np.array([(8, 9, 9, 14), (10, 11, 11, 14), (12, 12, 12, 15), (13, 13, 15, 15)])[q, g.integers(0, 4, n)]; l = g.uniform(.46, .80, n); y = v.sol(P); J.touffe += [(x, h - .03, z, a, a * .63, e) for (x, z), h, a, e in zip(P[k], y[k], l[k], s[k])]; v.fleurs = int(k.sum())
 
 
 def flancs(v, graine=61):
@@ -314,6 +319,7 @@ def flancs(v, graine=61):
     Des rayons partent de chaque fenêtre possible : derrière elle, le mur ; devant elle, un mètre libre ; et la route en face, d'au moins deux endroits. Sinon, pas de fenêtre"""
     from grece_formes import Plan, triangles
     from grece_lumiere import Scene
+    from scipy.spatial import cKDTree
     g = np.random.default_rng(graine); C = np.c_[v.R.chemin[:2]]; Yc = v.sol(C) + 2.1; T, K = triangles(v.L); scene = Scene(T, K); M, W, n = [], [], 0
     for b in list(v.L):
         if getattr(b, "muret", False) or getattr(b, "flot", None) is not None or b.lieu[0] > 1875: continue
@@ -331,11 +337,20 @@ def flancs(v, graine=61):
     m, x, y, secours = (np.array(q) for q in zip(*W)); O, K_, N = (np.array([q[j] for q in M])[m] for j in (1, 2, 3)); d3 = lambda q: np.c_[q[:, 0], np.zeros(len(q)), q[:, 1]]; c0 = O + K_ * x[:, None]; c0 = np.c_[c0[:, 0], y + .55, c0[:, 1]]; N, K_ = d3(N), d3(K_); bon = np.ones(len(m), bool); vu = np.zeros(len(m), int)
     for e, h in ((0, 0), (-.95, -.5), (.95, -.5), (-.95, .72), (.95, .72)):
         p = c0 + K_ * e + [0, h, 0]; r = scene.S.run((p + N * .4).astype("f4"), (-N).astype("f4"), query="DISTANCE"); bon &= np.abs(r - .4) < .05; bon &= scene.libre(p + N * .08, N, 1.05)
+    T = [b.tri("dessins")[:2] for b in v.L if b.dessins]; P = np.concatenate([q[0] for q in T]); Np = np.concatenate([q[1][:, 0] for q in T]); proche = cKDTree(P.mean(1))   # ce qui est déjà dessiné là : une porte, une fenêtre, une frise
+    for q in np.flatnonzero(bon):
+        w = np.array(proche.query_ball_point(c0[q], 3.4), int)
+        if not len(w): continue
+        w = w[Np[w] @ N[q] > .8]; D = P[w] - c0[q]; e, h, n_ = D @ K_[q], D[..., 1], D @ N[q]; bon[q] = not ((e.max(1) > -1.15) & (e.min(1) < 1.15) & (h.max(1) > -.95) & (h.min(1) < .95) & (np.abs(n_).max(1) < .6)).any()
     j = np.flatnonzero(bon); A = np.repeat(j, [len(M[q][5]) for q in m[j]]); B = np.concatenate([M[q][5] for q in m[j]]); oeil = np.c_[C[B, 0], Yc[B], C[B, 1]]; clair = np.ones(len(A), bool)
     for e, h in ((0, 0), (-.45, .4), (.45, .4)): p = c0[A] + K_[A] * e + [0, h, 0] + N[A] * .06; D = oeil - p; r = np.linalg.norm(D, axis=1); clair &= scene.libre(p, D / r[:, None], r - .6)
     np.add.at(vu, A, clair); bon &= vu >= np.minimum(2, np.array([len(M[q][5]) for q in m])); pres = np.full(len(m), 999.); np.minimum.at(pres, A[clair], np.linalg.norm(oeil - c0[A], axis=1)[clair])
+    faites = []
+    def libre(w):
+        if any(N[w] @ N[e] > .8 and abs((c0[w] - c0[e]) @ N[w]) < .6 and abs((c0[w] - c0[e]) @ K_[w]) < 2.2 and abs(y[w] - y[e]) < 1.6 for e in faites): return False   # deux murs l'un contre l'autre : une seule fenêtre
+        faites.append(w); return True
     for q, (b, o, k, nx, l, i, d, sol, haut) in enumerate(M):
-        ici = np.flatnonzero((m == q) & bon & ~secours); ici = ici if len(ici) else np.flatnonzero((m == q) & bon)
+        ici = np.flatnonzero((m == q) & bon & ~secours); ici = ici if len(ici) else np.flatnonzero((m == q) & bon); ici = np.array([w for w in ici if libre(w)], int)
         if not len(ici): continue
         t = max((np.asarray(e[3])[0] for e in b.dessins), key=lambda e: np.ptp(e[1])) if b.dessins else BLEU   # la couleur de ses volets
         d = pres[ici].min(); f = v.poser(o, k, o + k * l / 2); f.rue_y = None; f.muret = True; f.sobre = d > 42; n += 1

@@ -7,7 +7,7 @@ from motifs import Feuille, BORD, F, L, H
 
 # nom : (largeur, hauteur en mètres, points par mètre, se répète ?)
 TAILLES = {"garage": (2.2, 2.3, 104, 0), "porte2": (1.3, 2.2, 112, 0), "vitree": (1.3, 2.2, 112, 0), "marches": (.8, 2.56, 100, 1), "eau": (4., 4., 60, 1), "pierre": (4., 3., 80, 1), "porte": (1., 2.1, 112, 0), "chaume": (2., 2., 96, 1), "roseau": (1.6, 1.6, 100, 1), "volet": (.5, 1.1, 124, 0), "fenetre": (.9, 1.1, 124, 0), "volets": (1., 1.1, 124, 0),
-           "blocs": (4.8, 1.6, 80, 1), "bois": (1.2, 1.2, 104, 1), "balustre": (1.2, .9, 124, 1), "drapeau": (1.5, 1., 108, 0), "rayures": (.96, .96, 100, 1), "lunette": (1.3, .65, 112, 0), "portillon": (1., 1., 108, 0), "taverne": (2.4, .5, 112, 0), "oia": (1.2, .6, 124, 0), "cafe": (1.6, .5, 112, 0), "petite": (.6, .6, 120, 0), "colombes": (2.4, 1.8, 88, 1)}
+           "blocs": (4.8, 1.6, 80, 1), "bois": (1.2, 1.2, 104, 1), "balustre": (1.2, .9, 124, 1), "drapeau": (1.5, 1., 108, 0), "rayures": (.96, .96, 100, 1), "lunette": (1.3, .65, 112, 0), "portillon": (1., 1., 108, 0), "taverne": (2.4, .5, 112, 0), "oia": (1.2, .6, 124, 0), "cafe": (1.6, .5, 112, 0), "petite": (.6, .6, 120, 0), "colombes": (2.4, 1.8, 88, 1), "galets": (2.6, 1.4, 100, 0)}
 MOTIFS = {}
 def ranger():
     x = y = 2 + BORD; rang = 0
@@ -164,6 +164,17 @@ def drapeau():
     m.bloc(0, 4 / 9, 5 / 9, 1, .5); m.bloc(2 / 9, 4 / 9, 3 / 9, 1, 1); m.bloc(0, 6 / 9, 5 / 9, 7 / 9, 1); return m
 
 
+def galets():
+    """un huitième d'une mosaïque de galets, déroulé : en largeur, du milieu au bord ; en hauteur, un huitième de tour. Un soleil à huit branches, une moitié sombre et l'autre sable, deux filets, une ronde de vagues"""
+    m = Feuille("galets"); k = 6; X, T = np.meshgrid((np.arange(m.l * k) + .5) / m.l / k * 2.6, (np.arange(m.h * k) + .5) / m.h / k); a = (T - .5) * np.pi / 4; x, y = X * np.cos(a), X * np.sin(a); f = lambda q: q - np.floor(q)
+    rang = np.floor(X / .13); tour = np.maximum(1, np.round((rang + .5) * .13 * np.pi / 4 / .15)); I = np.where((f(X / .13) < .16) | (f(T * tour + .5 * (rang % 2)) < .15), .5, 1.)   # les galets blancs, leurs joints sable
+    def branche(I, a, bout, large, r): x, y = X * np.cos(a), np.abs(X * np.sin(a)); bx, by = r * np.cos(large), r * np.sin(large); d = np.where(x < bx, y < x * np.tan(large), y < by * (bout - x) / (bout - bx)) & (x < bout); return np.where(d, np.where(a > 0, 0., .5), I)
+    I = branche(I, np.where(T > .5, a - np.pi / 8, a + np.pi / 8), 1.34, .24, .78); I = branche(I, a, 1.80, np.pi / 8, .60); I = np.where(X < .30, np.where(X < .17, 1., 0.), I)
+    for r0, r1 in ((1.88, 1.94), (2.41, 2.47)): I = np.where((X > r0) & (X < r1), 0., I)
+    u, h = f(T * 4) * 1.15, (X - 1.99) / .37; creux = np.hypot(u - .77, h - .44) < .27; vague = (h < .10) | (u < .66) & (h < .08 + .84 * (np.minimum(u, .66) / .66) ** 2.4) | (np.hypot(u - .66, h - .50) < .42) & ~((u > .86) & (h < .58)); I = np.where((h > 0) & (h < 1), np.where((h < .10) | vague & ~creux, 0., I), I)
+    m.fini = np.dstack([I.reshape(m.h, k, m.l, k).mean((1, 3)), np.ones((m.h, m.l))]); return m
+
+
 def rayures(): m = Feuille("rayures", 1.); [m.bloc(i * .32, 0, i * .32 + .16, .96, .5) for i in range(3)]; return m
 
 
@@ -182,7 +193,7 @@ def ecrit(nom, texte, haut, fond=1., lettre=0., filet=True):
 
 def planche():
     P = np.zeros((H, L, 2)); P[..., 0] = .5; P[..., 1] = 1.
-    M = {f.__name__: f() for f in (porte, porte2, vitree, fenetre, petite, volet, volets, lunette, garage, pierre, blocs, marches, chaume, roseau, balustre, eau, bois, drapeau, rayures, portillon, colombes)}; M.update(taverne=ecrit("taverne", "ΤΑΒΕΡΝΑ", .62), cafe=ecrit("cafe", "ΚΑΦΕΝΕΙΟ", .5), oia=ecrit("oia", "ΟΙΑ", .62, 0., 1.))
+    M = {f.__name__: f() for f in (porte, porte2, vitree, fenetre, petite, volet, volets, lunette, garage, pierre, blocs, marches, chaume, roseau, balustre, eau, bois, drapeau, rayures, portillon, colombes, galets)}; M.update(taverne=ecrit("taverne", "ΤΑΒΕΡΝΑ", .62), cafe=ecrit("cafe", "ΚΑΦΕΝΕΙΟ", .5), oia=ecrit("oia", "ΟΙΑ", .62, 0., 1.))
     for nom, m in M.items(): x, y, l, h = MOTIFS[nom][:4]; a = getattr(m, "fini", None); a = m.rendre() if a is None else a; P[y - BORD:y + h + BORD, x - BORD:x + l + BORD] = np.pad(a, ((BORD, BORD), (BORD, BORD), (0, 0)), "wrap" if TAILLES[nom][3] else "edge")
     return P
 

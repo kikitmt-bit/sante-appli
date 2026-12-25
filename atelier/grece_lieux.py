@@ -17,17 +17,26 @@ def cone(b, c, r, h, tons, n=18, motif="chaume", m=2):
 
 
 def moulin(v, x, z, vers, r=3.05, h=6.4, y=None):
-    """un moulin de l'île : une tour ronde passée à la chaux, un toit de chaume, une roue de perches et ses petites voiles ; vers : où regarde la roue (x, z)"""
+    """un moulin de l'île : une tour ronde passée à la chaux, un toit de chaume, une roue de perches et ses petites voiles, qui tourne lentement dans le jeu (code/monde/grece.js, « ailes ») ; vers : où regarde la roue (x, z)"""
     e = un(np.array(vers, float)); b = v.poser((x, z), (e[1], -e[0])); b.rue_y = None; y = float(v.sol([x, z])[0]) if y is None else y; b.ton = BLANC; bas = v.dessous(b, -r, r, -r, r)[0] - .8; cylindre(b, (0, bas, 0), r + .12, r * .90, y + h - bas, BLANC, 24); cylindre(b, (0, y + h - .02, 0), r * .90 + .16, r * .90 + .16, .30, BLANC, 24); disque(b, (0, y + h + .28, 0), r * .90 + .16, BLANC, 24); cone(b, (0, y + h + .24, 0), r * 1.10, 2.5, PAILLE)
     pose = lambda a, yy, l, hh, motif, t: b.dessin(np.array([np.cos(a) * 0, 0, 0]) + rayon(a, r_ici(yy) + .05) + Y * yy - tang(a) * l / 2, tang(a), Y, forme(0, 0, l, hh, l / 2 if motif == "porte" else 0), motif, t); r_ici = lambda yy: (r + .12) + (r * .90 - r - .12) * (yy - bas) / (y + h - bas); rayon = lambda a, d: np.array([np.sin(a) * d, 0, np.cos(a) * d]); tang = lambda a: np.array([np.cos(a), 0, -np.sin(a)])
     pose(.75, y + .12, 1.05, 2.2, "porte", BLEU); [pose(a, yy, .6, .75, "petite", verre(BLEU)) for a, yy in ((-.6, y + 2.6), (2.4, y + 3.6), (.75, y + 4.2), (-2.2, y + 2.2))]
-    c = np.array([0, y + h + .55, 0.]); d = un(np.array([0, .13, 1.])); m = c + d * (r + 1.15); b.piece("poutre", c, m + d * .5, .26, .26, BOIS); g = np.cross(Y, d); g = un(g); k = np.cross(d, g); R = 4.7; B = []
+    c = np.array([0, y + h + .55, 0.]); d = un(np.array([0, .13, 1.])); m = c + d * (r + 1.15); b.piece("poutre", c, m - d * .25, .26, .26, BOIS); f = v.poser((x, z), (e[1], -e[0])); f.rue_y = None; f.roue, f.fils = (b.poser(m), b.tourner(d)), []; f.piece("poutre", m - d * .25, m + d * .5, .30, .30, BOIS); f.fils += [0.] * len(f.pleins); g = np.cross(Y, d); g = un(g); k = np.cross(d, g); R = 4.7; B = []
     for i in range(10):
-        a = i * 2 * np.pi / 10 + .16; w = g * np.cos(a) + k * np.sin(a); t = -g * np.sin(a) + k * np.cos(a); B.append(m + w * R); b.piece("poutre", m - w * .2, m + w * R, .10, .10, BOIS, haut=d)
+        a = i * 2 * np.pi / 10 + .16; w = g * np.cos(a) + k * np.sin(a); t = -g * np.sin(a) + k * np.cos(a); B.append(m + w * R); perche(f, m - w * .2, m + w * R, .05, BOIS, d)
         A = [m + w * 1.1 + d * .08, m + w * (R - .35) + d * .08, m + w * (R - .75) + t * 1.12 - d * .10, m + w * 1.3 + t * .30 + d * .02]; n = un(np.cross(A[1] - A[0], A[2] - A[0])); n = n if n @ d > 0 else -n   # la voile, à demi roulée sur sa perche
-        for q, c_ in (((0, 1, 2), 1), ((0, 2, 3), 1)): b._tri([A[j] for j in q], [n] * 3, V(.97, .95, .90)); b._tri([A[j] - d * .015 for j in q[::-1]], [-n] * 3, V(.93, .92, .90))
-    for i in range(10): b.piece("tube", [B[i], B[(i + 1) % 10]], .022, V(.62, .54, .42), n=3); b.fin = 1; b.piece("tube", [B[i], m + d * .95], .016, V(.62, .54, .42), n=3); b.fin = 0
+        for q in ((0, 1, 2), (0, 2, 3)): f._tri([A[j] for j in q], [n] * 3, V(.97, .95, .90)); f._tri([A[j] - d * .015 for j in q[::-1]], [-n] * 3, V(.93, .92, .90)); f.fils += [0., 0.]
+    for i in range(10): perche(f, B[i], B[(i + 1) % 10], .020, CORDE, d); perche(f, B[i], m + d * .95, .014, CORDE, d)
     return b
+
+
+CORDE = V(.62, .54, .42)
+def perche(f, a, b, e, ton, haut):
+    """une perche ou une corde de la roue, à quatre faces ; f.fils garde, pour chaque triangle, de combien chaque coin s'écarte du milieu : de loin, le jeu la garde assez épaisse pour qu'elle ne pétille pas"""
+    a, b = np.array(a, float), np.array(b, float); t = un(b - a); u = un(np.cross(t, haut)); w = np.cross(u, t)
+    for i in range(4):
+        p, q = ((u, w), (w, -u), (-u, -w), (-w, u))[i]; o0, o1 = (p - q) * e, (p + q) * e
+        for T, K in (((a + o0, b + o0, b + o1), (o0, o0, o1)), ((a + o0, b + o1, a + o1), (o0, o1, o1))): f._tri(T, [p] * 3, ton); f.fils.append((e, f.tourner(np.array(K))))
 
 
 def grande_eglise(v, o, sens, y, w=10.4, l=15., h=6.6):
@@ -45,6 +54,19 @@ def grande_eglise(v, o, sens, y, w=10.4, l=15., h=6.6):
 
 
 def place_ronde(b, c, r=1.5, h=.46): cylindre(b, c, r, r, h, BLANC, 20); disque(b, (c[0], c[1] + h, c[2]), r, BLANC, 20)   # le banc rond autour d'un arbre
+
+
+def mosaique(v, x, z, r=2.6, tour=0.):
+    """une mosaïque de galets au ras des dalles, comme devant les églises de l'île (grece_motifs.py, « galets ») ; jamais sous les roues : elle cacherait l'ombre du cycliste"""
+    import motifs
+    b = v.poser((x, z), (1, 0)); b.rue_y = None; b.sobre = True; n, k = 40, 6; tons = np.repeat(np.array([V(.27, .34, .43), V(.82, .73, .58), BLANC])[None], 3, 0)
+    def coin(i, j): a = tour + i * 2 * np.pi / n; q = np.array([r * j / k * np.cos(a), 0, r * j / k * np.sin(a)]); q[1] = float(v.sol([x + q[0], z + q[2]])[0]) + .02; return q
+    P = [[coin(i, j) for j in range(k + 1)] for i in range(n)]
+    for i in range(n):
+        for j in range(k):
+            t = lambda e: (i % 5 + e) / 5; Q = [(P[i][j], j, t(0 if j else .5)), (P[i][j + 1], j + 1, t(0)), (P[(i + 1) % n][j + 1], j + 1, t(1)), (P[(i + 1) % n][j], j, t(1))]
+            for T in ((0, 2, 1), (0, 3, 2)) if j else ((0, 2, 1),): b.fins.setdefault("dessins", {})[len(b.dessins)] = 1; b.dessins.append((np.array([Q[c][0] for c in T]), np.array([Y] * 3, float), motifs.place("galets", np.array([(Q[c][1] / k, Q[c][2]) for c in T])), tons))
+    return b
 
 
 def petite_chapelle(v, o, sens, y, w=4.4, p=6.2, h=3.1, clocher_=True):

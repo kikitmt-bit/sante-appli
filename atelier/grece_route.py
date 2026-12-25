@@ -3,6 +3,7 @@ import numpy as np
 from grece_formes import Bati, O, S, Y, un
 from grece_maisons import *
 from grece_trace import PLACES, demi, droite, polygone, tirer
+from relief import lisse
 
 PIERRES = V(.70, .61, .52)
 
@@ -20,14 +21,16 @@ def alleger(P, tol=.03, pas=4.2):
     return np.array(garde)
 
 
-def muret(v, P, haut=.78, large=.36, ton=BLANC, bouts=(1, 1), pied=.35, rond=.09, troncon=26., pierre=False, bas=None, tons=None):
-    """un muret le long de P (n, 3) : y = la hauteur de ce qu'il borde ; son pied suit le sol des deux côtés"""
+def muret(v, P, haut=.78, large=.36, ton=BLANC, bouts=(1, 1), pied=.35, rond=.09, troncon=26., pierre=False, bas=None, tons=None, fuite=(0, 0)):
+    """un muret le long de P (n, 3) : y = la hauteur de ce qu'il borde ; son pied suit le sol des deux côtés ; fuite : sur combien de mètres chaque bout descend au sol"""
     P = np.array(P, float); w = un(np.gradient(P[:, [0, 2]], axis=0)); N = np.c_[-w[:, 1], w[:, 0]]; u = np.r_[0, np.cumsum(np.hypot(*np.diff(P[:, [0, 2]], axis=0).T))]; e = large / 2
-    B = [np.minimum(v.sol(P[:, [0, 2]] + N * e * c * 1.1), P[:, 1]) - pied if bas is None else np.broadcast_to(np.asarray(bas, float), len(P)) for c in (1, -1)]; k = alleger(P); n = max(1, int(round(u[-1] / troncon))); coupe = [k[np.abs(u[k] - u[-1] * i / n).argmin()] for i in range(n + 1)]
+    B = [np.minimum(v.sol(P[:, [0, 2]] + N * e * c * 1.1), P[:, 1]) - pied if bas is None else np.broadcast_to(np.asarray(bas, float), len(P)) for c in (1, -1)]; r = np.ones(len(P))
+    for d, f in zip((u, u[-1] - u), fuite): r = r * lisse(-.05, f, d) if f else r
+    dessus = P[:, 1] + haut * r - .14 * (1 - r); k = alleger(np.c_[P[:, 0], dessus, P[:, 2]]); n = max(1, int(round(u[-1] / troncon))); coupe = [k[np.abs(u[k] - u[-1] * i / n).argmin()] for i in range(n + 1)]
     for a, c in zip(coupe, coupe[1:]):
         K = k[(k >= a) & (k <= c)]
         if len(K) < 2: continue
-        m = K[len(K) // 2]; b = v.poser((0, 0), (1, 0), P[m, [0, 2]]); b.muret = True; T = P[K, 1] + haut; profil = [(e, B[0][K]), (e, T - rond), (0, T), (-e, T - rond), (-e, B[1][K])]
+        m = K[len(K) // 2]; b = v.poser((0, 0), (1, 0), P[m, [0, 2]]); b.muret = True; T = dessus[K]; profil = [(e, B[0][K]), (e, T - rond), (0, T), (-e, T - rond), (-e, B[1][K])]
         if pierre: profil = [(e, B[0][K]), (e, T), (-e, T), (-e, B[1][K])]
         G = np.stack([np.c_[P[K, 0] + N[K, 0] * o, y, P[K, 2] + N[K, 1] * o] for o, y in profil], 1)
         if pierre: panneaux(b, G, u[K], PIERRE if tons is None else tons)
@@ -50,11 +53,11 @@ def panneaux(b, G, u, tons=PIERRE):
                 for t in ((0, 1, 2), (0, 2, 3)): b.fins.setdefault("dessins", {})[len(b.dessins)] = b.fin; b.dessins.append((q[list(t)], np.array([n] * 3), U[list(t)], np.repeat(tons[None], 3, 0)))
 
 
-def le_long(v, u0, u1, cote, ecart=.32, **k):
-    """un muret au bord de la route, du mètre u0 au mètre u1 de l'axe"""
+def le_long(v, u0, u1, cote, ecart=.32, net=(False, False), **k):
+    """un muret au bord de la route, du mètre u0 au mètre u1 de l'axe ; net : ce bout reste droit, au bord d'un passage (monté à la fin par « finir »)"""
     u = np.arange(u0, u1 + .01, .5); Q = v.point(u, cote * (demi(u) + ecart)); libre = np.all([polygone(P, *Q.T) > .1 for P in PLACES.values()], 0); i = np.flatnonzero(np.diff(np.r_[False, libre, False])); y = v.y(u)   # jamais en travers d'une place
     for a, b in zip(i[::2], i[1::2]):
-        if b - a > 3: muret(v, np.c_[Q[a:b, 0], y[a:b], Q[a:b, 1]], **k)
+        if b - a > 3: v.bords.append((np.c_[Q[a:b, 0], y[a:b], Q[a:b, 1]], (net[0] or a > 0, net[1] or b < len(u)), k))
 
 
 def parapet(v, u0, u1, cote, trous=(), **k):
@@ -62,9 +65,27 @@ def parapet(v, u0, u1, cote, trous=(), **k):
     a = u0
     for b, c in sorted(trous):
         if c <= u0 or b >= u1: continue
-        if b > a + 1.2: le_long(v, a, b, cote, **k)
+        if b > a + 1.2: le_long(v, a, b, cote, net=(a > u0, True), **k)
         a = max(a, c)
-    if u1 > a + 1.2: le_long(v, a, u1, cote, **k)
+    if u1 > a + 1.2: le_long(v, a, u1, cote, net=(a > u0, False), **k)
+
+
+def pilier(v, u, cote, haut=.98, l=.31):
+    """là où deux murets différents se rejoignent : un petit pilier blanc et son chapeau"""
+    p = v.point(u, cote * (demi(u) + .32)); a = v.axe(u)[1]; b = v.poser(p, (a[1], -a[0])); b.rue_y = None; b.muret = True; y = float(v.y(u)); bas = min(float(v.sol(p + a * cote * .5)[0]), y) - .4; b.bloc((-l, bas, -l), (l, y + haut, l), BLANC, "bh"); b.bloc((-l - .06, y + haut, -l - .06), (l + .06, y + haut + .09, l + .06), BLANC, "b")
+
+
+def finir(v, pres=1.0):
+    """les murets en attente, une fois tout le reste bâti : un bout qui ne touche à rien descend jusqu'au sol, jamais coupé en l'air"""
+    from grece_formes import triangles
+    from grece_lumiere import Scene
+    scene = Scene(*triangles(v.L)); a = np.arange(16) * np.pi / 8; D = np.c_[np.cos(a), 0 * a, np.sin(a)].astype("f4"); n = 0
+    for i, (P, net, k) in enumerate(v.bords):
+        fuite = []
+        for q, droit in ((P[0], net[0]), (P[-1], net[1])):
+            tient = droit or any(np.hypot(*(p[:, [0, 2]] - q[[0, 2]]).T).min() < pres for j, (p, _, _) in enumerate(v.bords) if j != i) or not all(scene.libre(np.repeat([q + [0, h, 0]], 16, 0).astype("f4"), D, pres).all() for h in (.18, .4)); fuite.append(0 if tient else min(2.6, .3 * np.hypot(*(P[-1] - P[0])[[0, 2]]) + .3)); n += not tient
+        muret(v, P, fuite=fuite, **k)
+    return n
 
 
 def autour(v, P, y, **k):
