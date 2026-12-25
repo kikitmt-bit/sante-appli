@@ -144,6 +144,7 @@ function nappeMer() {   // des anneaux, de plus en plus larges : 2 900 triangles
 { const ICI = ["chat", "hirondelles", "moineaux", "petits", "papillons"]; for (const [k, F] of Object.entries(SCENES)) if (!ICI.includes(k)) delete F.chance;
   for (const k in RARES) delete RARES[k]; for (const k in CIELS_VIE) if (k !== "origine") delete CIELS_VIE[k]; CIELS_VIE.origine.ombre = 0; NUAGES_DU_CIRCUIT[CLE_CIRCUIT] = SOIR ? [1, 0, 0] : [5, 4, 0];
   SCENES.moineaux.ici = SCENES.petits.ici = i => i.b > 0; SCENES.papillons.ici = i => i.l < 12;   // derrière eux, rien : ils ne s'envolent pas dans un mur ; les papillons sur les fleurs, pas sur une place
+  if (SOIR) for (const T of [CHANTS, SILENCES, GRILLONS]) T.jour = T.soir;   // les oiseaux du soir, et parfois les grillons (sons_nature.js)
   if (SOIR) { PAR_HEURE.jour = PAR_HEURE.soir; const depart = lueursDepart; lueursDepart = () => { depart(); if (RARETES.avion) RARETES.avion.material.uniforms.uC.value.set(1, .80, .62); }; }   // au couchant : les rencontres d'un soir ; la traînée d'un avion prend sa couleur
   const poser = SCENES.chat.installe; SCENES.chat.installe = sc => { poser(sc); for (const b of sc.betes) if (b.robe === 3) b.robe = Math.floor(Math.random() * 3); }; }   // pas de chat blanc sur un mur blanc : on n'en verrait que les yeux
 /* au menu, deux images à la place de celles du petit col : l'après-midi, le couchant ; chacune est une page, les records sont les mêmes */
