@@ -1,7 +1,7 @@
 # Le parcours japonais (chantier 15) : le plan
 
-**État (24/12, soir) : étape 1 acceptée par Kiki (« carte blanche, le plan a l'air très bien pensé »), sauf la lumière qui changeait dans le tunnel. Tout le parcours est construit dans le vrai jeu (étapes 2, 4 et 5), sur le PC seulement. Restent : son avis, la mesure sur le vélo, la mise en ligne, avec son accord.**
-Page montrée (privée) : https://claude.ai/artifact/U4jjNfjQXcK2mqPDaCqkGM : carte en relief, profil, 16 moments en croquis, trois questions.
+**État (25/12, 4 h 30) : construit en entier, mesuré sur l'écran du vélo, en ligne (Kiki, 25/12 : « publier le niveau quand tu veux »). Reste son avis après l'avoir roulé.**
+Mesuré du départ à l'arrivée, deux cyclistes, 45 km/h : 29,1 images/s en moyenne (le plafond), 28,6 au plus bas (1450 m), calcul 9,4 ms, carte graphique 77 % en moyenne et 99 % dans les bambous (27 M de tours par image), 0 erreur.
 Style à atteindre : `essai-japon/image-essai.jpg` du cerveau (validée par Kiki). Les croquis de la page ne jugent que la route et les points de vue.
 
 ## Ce que Kiki veut
@@ -47,7 +47,7 @@ La grande montagne se fait attendre : dans les nuages au départ, son sommet au 
 - Le lac est toujours à gauche au bord de l'eau : c'est pour ça que rouler à gauche est si agréable ici.
 
 ## Les fichiers de la maquette (hors dépôt)
-`C:/Users/kikit/Documents/bulle-b-japon/` : `parcours.py` (tracé et profil), `terrain.py` (le sol, les deux lacs), `maquette.py` (objets, arbres), `web/maquette.js` (three.js), `rendu.py` + `vues.json` (les vues), `gouache.py` (l'air de croquis), `visi.py <mètre>` (la carte de ce qu'on voit), `donnees.py` et `page/` (la page). Copie des scripts dans le cerveau, `projets/bulle-b/japon/`.
+Dans un dossier à part, sur le PC : `parcours.py` (tracé et profil), `terrain.py` (le sol, les deux lacs), `maquette.py` (objets, arbres), `web/maquette.js` (three.js), `rendu.py` + `vues.json` (les vues), `gouache.py` (l'air de croquis), `visi.py <mètre>` (la carte de ce qu'on voit), `donnees.py` et `page/` (la page). Copie des scripts dans le cerveau, `projets/bulle-b/japon/`.
 
 ## Les étapes
 1. Tracé, profil, moments : **accepté le 24/12**.
