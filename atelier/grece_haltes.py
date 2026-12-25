@@ -9,7 +9,7 @@ from grece_route import panneaux
 from grece_trace import demi, tirer
 from grece_village import tirage
 
-ROUGES = T3((.43, .30, .225), (.71, .49, .355), (.90, .74, .565)); VIEILLES = T3((.38, .33, .29), (.60, .53, .46), (.78, .70, .60))   # les pierres de la côte rouge ; celles du vieux moulin
+ROUGES = T3((.47, .335, .25), (.71, .50, .365), (.90, .745, .575)); VIEILLES = T3((.38, .33, .29), (.60, .53, .46), (.78, .70, .60))   # les pierres de la côte rouge ; celles du vieux moulin
 
 
 def banquette(v, u0, u1, d, haut=.60, tons=ROUGES, raide=1.05):

@@ -13,10 +13,10 @@ Sources : © les contributeurs d'OpenStreetMap, Overture Maps ; hauteurs « Terr
 | Mètre | Lieu | Hauteur | Ce qu'on voit |
 |---|---|---|---|
 | 0 | le port | 2 m | quai de pierre, portes de couleur creusées dans la falaise rouge, tavernes, barques, îlot à la chapelle |
-| 200 | la route de la falaise | 3 m | la mer à gauche, la roche rouge à droite, maisons troglodytes, murets blancs |
+| 200 | la route de la falaise | 3 m | la mer à gauche, la roche rouge à droite, maisons troglodytes, murets blancs, puis les vieilles terrasses de pierre sèche |
 | 620 | 1er lacet | 28 m | le port vu d'en haut |
-| 850 | 2e lacet | 45 m | figuiers de barbarie, agaves, herbe dorée |
-| 1100 | 3e lacet | 59 m | les moulins sur la crête |
+| 850 | 2e lacet | 45 m | figuiers de barbarie, agaves, herbe dorée ; des ruches de couleur (970) |
+| 1100 | 3e lacet | 59 m | la fontaine sous son figuier, les moulins sur la crête |
 | 1250 | on entre dans le village | 69 m | la route continue, nous prenons la ruelle à droite |
 | 1400 | les moulins | 75 m | deux moulins blancs, ailes de bois |
 | 1540 | la place du couchant | 81 m | terrasse au bout du village, vue sur la mer et le port |
@@ -24,7 +24,7 @@ Sources : © les contributeurs d'OpenStreetMap, Overture Maps ; hauteurs « Terr
 | 1800-2300 | la ruelle du bord | 93-100 m | maisons en cascade, coupoles bleues en contrebas, piscines, la mer partout |
 | 2700 | les vignes | 99 m | terrasses de pierre sèche, vignes en corbeille, oliviers |
 | 3000 | le cap à la chapelle | 99 m | une chapelle seule au bord du vide |
-| 3100-3900 | la dernière montée | 101-146 m | cyprès, murets, la falaise en couches |
+| 3100-3900 | la dernière montée | 101-146 m | des ruches (3220), des agaves en fleur, un vieux moulin sans ailes sur la crête (3700), cyprès, murets, la falaise en couches |
 | 4083 | le monastère | 151 m | grande coupole, cour blanche, l'île entière devant soi |
 
 ## Les décisions
@@ -35,13 +35,15 @@ Sources : © les contributeurs d'OpenStreetMap, Overture Maps ; hauteurs « Terr
 - Les maisons ont deux finesses : la fine près de la route, une simple au loin, choisies par les bits de visibilité.
 
 ## Comment c'est fait
-- `python atelier/grece.py` (7 à 9 min, quatre processeurs ; `--essai` : fichiers moins serrés) écrit `niveau-grece/` ; `python atelier/grece.py --soir` écrit `niveau-grece-soir/` (le même pays, une autre lumière) ; puis, toujours, `python outils/grece_vues.py` (l'alléger, plus bas) et `python fabriquer.py` : les pages `dist/grece/` et `dist/grece-soir/`. **Toujours refaire les deux ensemble.** Il faut, en plus du reste, `embreex` (les rayons) et `mapbox_earcut` (le découpage).
+- `python atelier/grece.py` (7 à 9 min, quatre processeurs ; `--essai` : fichiers moins serrés) écrit `niveau-grece/` ; `python atelier/grece.py --soir` écrit `niveau-grece-soir/` (le même pays, une autre lumière) ; puis, toujours, `python outils/grece_vues.py` (l'alléger, plus bas), `python atelier/grece_vie.py` (douze secondes : où les bêtes se posent) et `python fabriquer.py` : les pages `dist/grece/` et `dist/grece-soir/`. **Toujours refaire les deux ensemble.** Il faut, en plus du reste, `embreex` (les rayons) et `mapbox_earcut` (le découpage).
 - **La lumière est calculée** (`grece_lumiere.py`) : des rayons partent de chaque point des murs et du sol vers le soleil, le ciel et tout le reste ; le blanc prend le bleu du ciel à l'ombre et le doré du sol d'à côté. Elle est rangée dans `clarte.webp` (les murs), `chemins*.webp` (le sol) et dans les coins des petites pièces. Rien à calculer sur le vélo.
 - **Quatre morceaux**, échangés en roulant (`ROULES`, `FENETRES` de `grece.py`) : on garde celui d'ici et le suivant.
 - **On ne garde que ce qui se voit** : l'atelier tire les rayons de la vraie caméra du jeu (`grece_camera.py`, l'image entière, aux trois vitesses) ; une face, une case, un trait qu'on ne voit jamais n'est pas dans le fichier (un rayon ne s'arrête que sur ce que le jeu dessinerait à cette distance : la version simple d'une arche cachait un vrai mur), et chaque carreau de 32 m dit de quels bouts de route il se voit. Pour une plante, seize points de sa carte tournée vers la caméra ; elle reste jusqu'à deux points de haut. L'essai `visibilite` compare avec tout le décor dessiné : au pire une centaine de points sur un demi-million, au ras de l'horizon.
 - **La dernière étape : l'alléger** (la règle de Kiki du 25/12, valable pour tout niveau ; `python outils/grece_vues.py`, une vingtaine de minutes). Il roule dans le vrai jeu, chaque triangle peint d'un numéro, et note ce qui apparaît : à toutes les allures, en doublant, sur un écran très large et sur un téléphone tenu debout, par toutes les photos de la fin, et par la caméra qui tourne autour du cycliste au départ et à l'arrivée. Chaque morceau ne garde que ce qui se voit depuis sa part de la route, et ce qui le touche. Puis il repasse ailleurs, au hasard, jusqu'à ce que plus rien d'important ne manque. Le couchant a les mêmes formes : il profite du même tri, sans rouler. Le 25/12 : 1,62 million de triangles, puis 752 000 ; 35 Mo de décor, puis 21 (dans chaque lumière). `--controle` compare les mêmes images avant et après ; `--encore` repasse une fois de plus. Si seules des couleurs ont changé, il ne roule pas de nouveau.
 - **Au passage d'un morceau à l'autre, rien ne bouge** (essai `passage`) : la fenêtre peinte va deux cents mètres au moins plus loin que la fin du morceau (`FENETRES`), et le relief est serré jusqu'au bout de la route (`surface`).
-- **La limite de la roche** est peinte : la quatrième couche de `chemins*.webp` (`roche` de `grece_peinture.py`) dit au jeu où elle commence, au demi-mètre près.
+- **Ce qu'est le sol est peint** : la quatrième couche de `chemins*.webp` le dit au jeu, au demi-mètre près : 0 l'herbe dorée (`garrigue` de `grece_peinture.py`), un demi la terre nue, 1 la roche (`roche`). Sur l'herbe, le jeu ajoute le dessin des brins couchés (`grain.webp`, `grain` de `grece_terre.py`) ; sur la terre, quelques cailloux ; il s'efface à quarante mètres.
+- **Rien ne flotte** : au pied de chaque plante, une petite ombre douce, étirée à l'opposé du soleil (`pieds` de `grece_plantes.py`) ; l'herbe et les fleurs poussent en bouquets, serrés au milieu, jamais au hasard partout. Au loin, là où plus aucune plante n'est dessinée, les buissons sont peints un par un sur le sol, un côté clair, un côté à l'ombre (`buissonner`) : du bruit, là, faisait des vermicelles.
+- **Le bord lissé de la route** (`decouverts` de `grece_paquet.py`) : le jeu tire ce trait devant le sol ; sous un muret, ou juste derrière lui, il passait au travers, en pointillés au pied du mur. Un bout de bord qu'un mur cache n'est pas dans le fichier.
 - **Une porte monte avec le sol** (`monter` de `grece_maisons.py`) : jamais de sable au-dessus de son bas ; une seule marche rattrape la pente, une terrasse est de plain-pied. Un pot, un banc se poussent à côté (`devant`). Une bougainvillée se serre contre son mur : rien au-dessus de la route (`grimper`, contrôlé par `degager` de `grece.py`).
 - Sous une pergola, une seule ombre douce : un panneau que seule la lumière voit (`ecrans`).
 - **Deux finesses** par maison : la vraie à moins de 150 m, une simple au-delà (`LOD` de `grece_formes.py`, `listerBloc` de `grece.js`).
@@ -54,17 +56,19 @@ Sources : © les contributeurs d'OpenStreetMap, Overture Maps ; hauteurs « Terr
 - **Rien de plus fin qu'un point** : deux façades voisines qui ne diffèrent que de quelques centimètres s'alignent (`lot` de `grece_village.py`), les maisons du quai se touchent, une toile rayée a un ourlet uni (`ourlet` de `grece_maisons.py`) ; sinon, une ligne en pointillés.
 - **Le couchant** (`python atelier/grece.py --soir`) : le même pays, le soleil à 9° au lieu de 31. Les ombres sont longues et douces (`soleil` de `grece_lumiere.py`), des fenêtres sont allumées (`LAMPE`), le ciel est rose, la mer mauve et dorée. Dans `niveau-grece-soir/`, il n'y a que ce qui dépend de la lumière ; le reste est lu dans `niveau-grece/` (`base` de `circuit.json`). Une page à part ; le menu passe de l'une à l'autre (`heures` de `circuit.json`), les records sont les mêmes.
 - Les moulins tournent, les drapeaux flottent, les barques se balancent : tout se calcule sur la carte graphique, aux sommets.
+- **La nature de l'île** (le monde vivant de `PLAN-VIE.md`, avec les bêtes déjà validées par Kiki, et aussi rares) : un chat sur un muret ou au bord d'un toit, des hirondelles au-dessus du vide, des moineaux sur une place, de petits oiseaux sur un parapet, des papillons sur les fleurs ; la brise dans les feuilles ; parfois la traînée d'un avion. Ni averse, ni autre ciel, ni ombre de nuage : la lumière de l'île est peinte. Les places viennent de `atelier/grece_vie.py`, qui lit le décor fabriqué : un dessus plat, le vide devant ; vu en entier de la route, des pattes aux oreilles, feuillages compris ; et trente mètres libres derrière un oiseau, qui sinon s'envolerait dans un mur. Pas de chat blanc : sur un mur blanc, on n'en voyait que les yeux. On les coupe avec « La nature », dans les Options. Essai : `python tests/vie.py grece grece-soir`.
 
 | Fichier | Ce qu'il fait |
 |---|---|
 | `grece_trace.py` | le tracé, le rivage, le relief |
-| `grece_nappe.py`, `grece_peinture.py`, `grece_rochers.py` | le sol, sa peinture, la falaise |
-| `grece_montee.py`, `grece_lieux.py`, `grece_village.py`, `grece_bout.py` | le port et la montée ; les moulins, les églises, les places ; le village ; la fin : vignes, cap, monastère |
+| `grece_nappe.py`, `grece_peinture.py`, `grece_terre.py`, `grece_rochers.py` | le sol, sa peinture, son dessin vu de près, la falaise et les rochers |
+| `grece_port.py`, `grece_montee.py`, `grece_haltes.py`, `grece_lieux.py`, `grece_village.py`, `grece_bout.py` | le port ; la montée ; les terrasses, les ruches, le vieux moulin, les agaves en fleur ; les moulins, les églises, les places ; le village ; la fin : vignes, cap, monastère |
 | `grece_maisons.py`, `grece_formes.py`, `grece_motifs.py`, `grece_route.py` | les maisons et leurs pièces ; leurs faces, leur lumière, leurs traits ; les dessins fins ; murets, plots, piliers |
 | `grece_camera.py`, `grece_paquet.py` | ce que la caméra du jeu voit vraiment, et ce qui part dans chaque fichier |
 | `grece_plantes.py` | bougainvilliers, oliviers, cyprès, agaves, vignes, fleurs des champs, tous dessinés par le code |
 | `grece_ciel.py` | les îles au loin, le volcan, les villages blancs sur la crête d'en face |
-| `code/monde/grece.js` | la mer, les matières, ce qui bouge |
+| `grece_vie.py` | où les bêtes peuvent se poser |
+| `code/monde/grece.js` | la mer, les matières, ce qui bouge, les bêtes d'ici |
 
 **Regarder** : `python outils/vues_grece.py dossier 40 330 1420` (des mètres), `"x,y,z:x2,y2,z2"` (un œil), `--accueil` (l'image du menu et la vignette). `python outils/grece_scintille.py` : ce qui clignote. `python outils/grece_surpeint.py` : combien de fois les plantes repeignent l'écran, sur toute la route (au pire une demi-fois ; la limite est d'une fois et demie). `python tests/grece.py` : les essais.
 
@@ -77,6 +81,8 @@ Sources : © les contributeurs d'OpenStreetMap, Overture Maps ; hauteurs « Terr
 - [x] le couchant : le même pays, les mêmes records
 - [x] l'alléger : deux fois moins de triangles, la même image (900 vues comparées, aucun trou)
 - [x] essais : `tests/grece.py` (aussi `--soir`), petit col, voie verte et sons inchangés
+- [x] les deux montées embellies : l'herbe dorée, les terrasses, les ruches, la fontaine, le vieux moulin
+- [x] la nature de l'île, très discrète
 - [x] page d'images pour Kiki
 
 ## Ce qui reste

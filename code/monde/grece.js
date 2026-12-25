@@ -39,7 +39,7 @@ const terre = ({loin = false, detail = "", roche = false, crete = false}) => {
     varying vec3 vClair, vVoile; ${loin ? "varying highp vec2 vSol;" : "varying highp vec4 vSol; varying float vPres;"} ${grain ? "varying vec4 vGrain;" : ""}
     void main() { vec4 mv = viewMatrix * vec4(position, 1.); float d = -mv.z, b = voile(d); gl_Position = projectionMatrix * mv; vVoile = AIR * b;
       ${loin ? "vClair = vec3(1. - b); vSol = (position.xz - uCadre.xy) / uCadre.zw;" : `vClair = reglage(aSoleil.rgb) * 1.9921875 * (1. - b); vPres = clamp(1.7 - .04 * d, 0., 1.); vSol = vec4((position.xz - uOrigine) / ${GRECE.cote}., position.xz * ${detail ? ".2" : "mix(.135135, .27, step(.25, aSoleil.a))"});`}
-      ${grain ? "float nu = 1. - step(.25, aSoleil.a); vGrain = vec4(mix(vec3(uForce.x * vPres), vec3(1.5, 1.4, .95) * uForce.y * clamp(1.6 - .024 * d, 0., 1.), nu), nu);" : ""}
+      ${grain ? "float nu = 1. - step(.25, aSoleil.a); vGrain = vec4(mix(vec3(uForce.x * vPres), " + selon("vec3(1.5, 1.4, .95)", "vec3(1.1, 1.05, .8)") + " * uForce.y * clamp(1.6 - .024 * d, 0., 1.), nu), nu);" : ""}
       ${roche ? "vRoche = vec4(aRoche.rgb * 1.3 * (1. - b), aRoche.a); vCouche = aCouche;" : ""}
       ${crete ? "gl_Position.y += gl_Position.w / uDemi.y; float r = gl_Position.w * 1.01 + .1; gl_Position.z = (projectionMatrix[3].z / r - projectionMatrix[2].z) * gl_Position.w;" : ""} }`;
   const fs = `precision mediump float; varying vec3 vClair, vVoile; ${loin ? "varying highp vec2 vSol; uniform sampler2D uPays;" : "varying highp vec4 vSol; varying float vPres; uniform sampler2D uChemins, uDetail;"} ${grain ? "varying vec4 vGrain;" : ""}
@@ -139,6 +139,13 @@ function nappeMer() {   // des anneaux, de plus en plus larges : 2 900 triangles
   R.forEach((r, i) => { for (let j = 0; j <= n; j++) { const a = j / n * 2 * Math.PI; P.push(Math.cos(a) * r, 0, Math.sin(a) * r); if (i && j < n) { const k = i * (n + 1) + j, m = k - n - 1; I.push(m, k, k + 1, m, k + 1, m + 1); } } });
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); return g;
 }
+/* ---- la nature, sur l'île ---- code/vie, avec les bêtes d'ici seulement : un chat sur un muret, des hirondelles au-dessus du vide, quelques petits oiseaux, des papillons ; aussi rares qu'ailleurs, et on les coupe dans les Options.
+   Où elles se posent : coureur/vie-lieux-grece….gz (atelier/grece_vie.py). Le ciel reste celui de l'île : ni autre dessin, ni averse, ni ombre de nuage (son sol a sa propre lumière) ; la brise, elle, souffle. */
+{ const ICI = ["chat", "hirondelles", "moineaux", "petits", "papillons"]; for (const [k, F] of Object.entries(SCENES)) if (!ICI.includes(k)) delete F.chance;
+  for (const k in RARES) delete RARES[k]; for (const k in CIELS_VIE) if (k !== "origine") delete CIELS_VIE[k]; CIELS_VIE.origine.ombre = 0; NUAGES_DU_CIRCUIT[CLE_CIRCUIT] = SOIR ? [1, 0, 0] : [5, 4, 0];
+  SCENES.moineaux.ici = SCENES.petits.ici = i => i.b > 0; SCENES.papillons.ici = i => i.l < 12;   // derrière eux, rien : ils ne s'envolent pas dans un mur ; les papillons sur les fleurs, pas sur une place
+  if (SOIR) { PAR_HEURE.jour = PAR_HEURE.soir; const depart = lueursDepart; lueursDepart = () => { depart(); if (RARETES.avion) RARETES.avion.material.uniforms.uC.value.set(1, .80, .62); }; }   // au couchant : les rencontres d'un soir ; la traînée d'un avion prend sa couleur
+  const poser = SCENES.chat.installe; SCENES.chat.installe = sc => { poser(sc); for (const b of sc.betes) if (b.robe === 3) b.robe = Math.floor(Math.random() * 3); }; }   // pas de chat blanc sur un mur blanc : on n'en verrait que les yeux
 /* au menu, deux images à la place de celles du petit col : l'après-midi, le couchant ; chacune est une page, les records sont les mêmes */
 choisirHeure = k => { if (k === (SOIR ? "grece-soir" : "grece")) return; const u = new URL("../" + k + "/", location.href), q = new URLSearchParams(location.search); q.delete("s"); u.search = q; location.replace(u.href); };
 

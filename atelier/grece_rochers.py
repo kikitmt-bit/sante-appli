@@ -4,7 +4,7 @@ from grece_formes import un
 from grece_maisons import V
 from grece_trace import demi
 
-ROUGE, OCRE, GRIS, NOIR = V(.70, .345, .215), V(.70, .46, .31), V(.56, .52, .47), V(.40, .34, .32)   # la falaise du port, la terre cuite, la pierre des collines, la lave au bord de l'eau
+ROUGE, POUDRE, OCRE, GRIS, NOIR = V(.70, .345, .215), V(.60, .385, .29), V(.68, .47, .33), V(.56, .52, .47), V(.40, .34, .32)   # la falaise du port, ses blocs tombés au bord de la route (couverts de poussière), la terre cuite, la pierre des collines, la lave au bord de l'eau
 
 
 def boule():
@@ -55,7 +55,7 @@ def batir(v):
     g = np.random.default_rng(53); R = v.R; roule = lambda x, z, q: float(R.roule(np.array([x]), np.array([z]))[0]) > q * 1.3 + .7; loin = lambda x, z, q: float(bati([x], [z])[0]) > q * 1.25 + .25 and roule(x, z, q); bati = emprise(v, -640, -460, 2800, 880, True)
     u = 186.
     while u < 652:   # au pied de la falaise rouge
-        r = g.uniform(.45, 1.15); d = demi(u) + g.uniform(1.0, 2.6) + r * 1.2; groupe(v, *v.point(u, d), r, ROUGE, g, loin, g.integers(2, 6)); u += g.uniform(6, 17)
+        r = g.uniform(.45, 1.15); d = demi(u) + g.uniform(1.0, 2.6) + r * 1.2; groupe(v, *v.point(u, d), r, POUDRE, g, loin, g.integers(2, 6)); u += g.uniform(6, 17)
     for a, b, c, pas, ton in ((700, 890, -1, 26, OCRE), (890, 1112, 1, 30, GRIS), (1112, 1300, -1, 34, GRIS), (2670, 3090, -1, 40, GRIS), (3100, 3700, -1, 30, GRIS), (3700, 4030, -1, 19, GRIS), (3440, 3720, 1, 32, GRIS)):   # dans les champs, au bord des murets
         u = a + 6.
         while u < b: r = g.uniform(.35, .95); groupe(v, *v.point(u, c * (demi(u) + g.uniform(1.6, 6.5) + r)), r, ton, g, loin, g.integers(1, 4)); u += pas * g.uniform(.5, 1.5)

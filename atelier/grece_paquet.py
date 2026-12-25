@@ -80,6 +80,14 @@ class Paquet(emballage.Paquet):
         s.compte["vu"] = f"{part[0] / max(part[1], 1):.0%}"
 
 
+def decouverts(scene, p, q, dehors, ton):
+    """les bouts de bord qu'aucun mur ne cache : le jeu tire ce trait devant le sol (matieres.js) ; sous un muret, ou juste derrière lui, il passerait au travers, en pointillés"""
+    n = len(p); t = np.arange(5)[None, :, None] / 4; C = p[:, None] + (q - p)[:, None] * t; a, b = C[:, :-1].reshape(-1, 3), C[:, 1:].reshape(-1, 3); m = (a + b) / 2; d = np.repeat(dehors, 4, 0); S = scene.socle
+    r = S.S.run((m + d * .02 + [0, .03, 0]).astype("f4"), np.broadcast_to(np.array([0, 1, 0], "f4"), m.shape), output=1); k = r["primID"]; dessous = (k >= scene.sol) & (S.N[k, 1] > 0) & (r["tfar"] < 12)   # le dos d'un dessus : on est dans le mur, pas sous une arche
+    e = -d * [1, 0, 1]; e /= np.maximum(np.linalg.norm(e, axis=1, keepdims=True), 1e-9); r = S.S.run((m + [0, .25, 0]).astype("f4"), e.astype("f4"), output=1); cache = (dessous | ((r["primID"] >= scene.sol) & (r["tfar"] < 1.6))).reshape(n, 4); v = np.repeat(cache.any(1), 4) & ~cache.ravel(); w = ~cache.any(1); T = np.repeat(ton, 4, 0)
+    return np.r_[p[w], a[v]], np.r_[q[w], b[v]], np.r_[dehors[w], d[v]], np.r_[ton[w], T[v]]
+
+
 def sol(R, paquet, scene, P, h, T, x0, z0):
     """la nappe : ce qui se roule, le sol, la roche ; dans la fenêtre peinte, puis au-delà"""
     S = np.c_[P[:, 0], h, P[:, 1]]; n = np.cross(S[T[:, 1]] - S[T[:, 0]], S[T[:, 2]] - S[T[:, 0]])[:, 1]; T = np.where((n < 0)[:, None], T[:, ::-1], T); c = P[T].mean(1); c1 = relief.COTE; D = ((P[:, 0] > x0 + 1) & (P[:, 0] < x0 + c1 - 1) & (P[:, 1] > z0 + 1) & (P[:, 1] < z0 + c1 - 1))[T].all(1)
@@ -102,4 +110,4 @@ def sol(R, paquet, scene, P, h, T, x0, z0):
         if not len(t): continue
         a = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); o = np.concatenate([t[:, 2], t[:, 0], t[:, 1]]); g = np.sort(a, 1); _, i, m = np.unique(g[:, 0].astype(np.int64) * n + g[:, 1], return_index=True, return_counts=True); i = i[m == 1]; a, o = a[i], o[i]; g = ((np.abs(fp[a]).max(1) < .08) | (np.abs(fp[a] - .9).max(1) < .08)) & (R.arbre.query(P[a].mean(1))[0] < 142) & (R.eau(*P[a].mean(1).T) > .3); a, o = a[g], o[g]
         p, q, k = S[a[:, 0]], S[a[:, 1]], S[o]; d = (q - p) / np.linalg.norm(q - p, axis=1, keepdims=True); v = k - p; v = d * (v * d).sum(1)[:, None] - v; I.append(p); J.append(q); U.append(v / np.linalg.norm(v, axis=1, keepdims=True)); Q.append(np.tile(np.r_[grece_peinture.ROULE[s] * 255, 85], (len(p), 2, 1)))
-    if I: paquet.maille("lisseRoute", 20, *emballage.liseres(*(np.concatenate(v) for v in (I, J, U, Q))), portee=140)
+    if I: paquet.maille("lisseRoute", 20, *emballage.liseres(*decouverts(scene, *(np.concatenate(v) for v in (I, J, U, Q)))), portee=140)
