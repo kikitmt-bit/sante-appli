@@ -42,7 +42,7 @@ Ses mots, en bref : les oiseaux sont globalement bien ; **toutes les bêtes à q
 - [x] 14. Les oiseaux à revoir : canard, corneille, pie, héron, effraie
 - [x] 15. Rare, loin, à sa place, à son heure ; des clôtures fermées autour des vaches, des chevaux et des moutons (`pres.js`, `atelier/vie_lieux.py`). La fréquence se mesure : `python tests/vie.py rare` ; de jour 0,6 à 0,7 rencontre par heure, aucune plus d'une heure sur deux ; à l'aube 1,2 à 1,4
 - [x] 16. Ciels « beau » et « pur » calculés en volume (`tracer` de `atelier/vie_ciels.py`), nuages quatre fois plus lents ; arc-en-ciel sur le gris qui reste ; treize lucioles à la lisière ; tracteur resculpté ; vache et route mouillée refaites ; ciel « grand » et trois sons retirés
-- [ ] 17. Essais, puis la page mise à jour (avant / après)
+- [x] 17. Essais (25/12) : tous bons, `visibilite` de `page.py` en quatre morceaux (`DE=10|55|100|145 PAS=180`, le rapport de triangles se juge sur la moyenne des quatre). La page de Kiki est mise à jour, en avant / après ; ses nouvelles réponses y sont gardées sous `b_<nom>` et `mot2`
 
 ## Où est quoi (`code/vie/`, dans l'ordre de `ordre.json`)
 - `temps.js` (entre `monde/ambiances` et `monde/matieres`) : l'ambiance « pluie » (« Averses ») ; `METEO` (gris, mouillé, pluie, arc, neige), que toutes les matières savent lire.
@@ -63,4 +63,5 @@ Ses mots, en bref : les oiseaux sont globalement bien ; **toutes les bêtes à q
 - La page à regarder (privée, à Kiki) : « Le monde vivant de Bulle B », avec Garder, À revoir, Jeter sous chaque film. Elle garde ses réponses. Jeter une bête : retirer sa ligne de `SCENES`, puis son fichier `coureur/vie-….gz`.
 - Essais du 24/12 au soir : tous bons (petit col à toute heure, voie verte morceau par morceau, à deux, fantôme, adversaires, vestiaire, appareils). Calcul de la nature : 0,04 à 0,2 ms par image sur une machine sans carte graphique ; 22 000 triangles au plus.
 - **Pas encore fait, sur l'écran du vélo** (compte du PC, vélo libre) : la fluidité avec la nature et l'averse, deux cyclistes (`?vie=0` contre `?vie=1`, puis `?ambiance=pluie&temps=averse`) ; écouter les sons en roulant.
+- Regarder une bête de près dans un film : `outils/vie_film.py … --recul 3` (plus haut que long : `--recul 8.5 --vise .2`, la chouette).
 - Deux essais butent sur la lenteur de cette machine : `voie_verte.py photos` dépasse son délai, et rate de la même façon sur la version en ligne ; `vestiaire.py temps` a dépassé deux fois sur sept sa limite de 450 ms, jamais en six passages de la version en ligne, mais quatre mesures alternées donnent la même vitesse (117 ms contre 119 par choix). À repasser sur le PC.
