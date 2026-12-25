@@ -76,3 +76,16 @@ Ses mots, en bref : « globalement c'est mieux » ; **la marche des quatre-patte
 - **Pas encore fait, sur l'écran du vélo** (compte du PC, vélo libre) : la fluidité avec la nature et l'averse, deux cyclistes (`?vie=0` contre `?vie=1`, puis `?ambiance=pluie&temps=averse`) ; écouter les sons en roulant.
 - Regarder une bête de près dans un film : `outils/vie_film.py … --recul 3` (plus haut que long : `--recul 8.5 --vise .2`, la chouette).
 - Deux essais butent sur la lenteur de cette machine : `voie_verte.py photos` dépasse son délai, et rate de la même façon sur la version en ligne ; `vestiaire.py temps` a dépassé deux fois sur sept sa limite de 450 ms, jamais en six passages de la version en ligne, mais quatre mesures alternées donnent la même vitesse (117 ms contre 119 par choix). À repasser sur le PC.
+
+## Les choix du 25/12 à midi et la quatrième passe
+Kiki (`c3_`, `mot3`) : « Globalement c'est beaucoup mieux. Attention à la tête des animaux, notamment […] la vache, le veau, le mouton. L'arc-en-ciel est beaucoup trop marqué. »
+Gardés : canards, chevreuils, lièvre, renard, tracteur, ciel presque pur, nuages, son de la vache, route mouillée. À revoir : vaches, veau, moutons, chevaux, écureuil, arc, cloches.
+- [x] 22. Les têtes (`atelier/vie_quatre_pattes.py`). Ce qui clochait : museau qui pend, mâchoire noyée dans le cou, œil collé au front, bille au bout du nez du mouton. Règles à garder pour toute nouvelle bête :
+  - la mâchoire se dessine d'un trait, du dessous de l'oreille au menton : sans lui, de profil, la tête se perd dans le cou ;
+  - `paupiere` pose une paupière sur l'œil. Inclinée vers le nez, elle donne un air fâché ; vers l'arrière, un air triste ; presque à plat (`penche` de −10 à −16), un regard doux ;
+  - un naseau se pose sur la peau (`s.peau`) puis s'y enfonce un peu : jamais une bille ;
+  - si l'inclinaison de la tête change, recaler le bout du nez (`NEZ`, `MUFLE`, `MUSEAU`), sinon la bête ne broute plus au ras de l'herbe.
+  - bêtes couchées (`couchee`) : les angles des pattes se cherchent tout seuls pour poser jarret, genou et pied au sol
+- [x] 23. L'arc-en-ciel : un voile, plus fin, plus pâle, presque effacé en haut (`arcEnCiel` de `pluie.js`). `long` est un mot réservé du langage de la carte graphique : l'arc disparaissait sans erreur. Les cloches (`clarines` de `atelier/sons.py`) : tôle, vers 500 à 800 Hz, très courtes ; deux autres au choix sur la page (`s_cloche_a`, `s_cloche_c`), pas dans le jeu
+- [x] 24. Essais bons ; page de Kiki mise à jour, réponses sous `d4_<nom>` et `mot4`. Les deux cloches de rechange : `atelier/cloches_au_choix.py`
+  - Pas vérifié : les sons à l'oreille, la fluidité sur l'écran du vélo

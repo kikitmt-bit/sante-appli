@@ -485,7 +485,7 @@ def mouton():
     s.tube("queue1", [(0, .600, -.420, .034, .034), (0, .500, -.468, .034, .034), (0, .400, -.463, .026, .026)], fond=.03); s.zone("patte", lambda p: .290 - p[:, 1] - .25 * np.maximum(0, .13 - np.abs(np.abs(p[:, 2] + .05) - .27)) * 4); s.zone("sabot", lambda p: .034 - p[:, 1])
     P = Pattes(OS, PIEDS, 1.1); TIENT = dict(av=(.045, -.04), ar=(-.035, .04)); basse = P.debout(tendre(OS, {"corps": (5, 0, 0), "place": (0, -.02, 0)}, ("cou1", "cou2", "tete"), MUSEAU, (.03, .62), 38), **TIENT)
     marche = P.allure(22, .32, .65, PAS, au_pas(.70, 4., cou=(7, 1, -3), bas=.018, queue=0), leve=(.048, .040), genou=56, talon=(32, 52), place=(.005, -.02), serre=(.018, .020))
-    ecrire("mouton", s, ROBES_MOUTON, {"debout": P.debout({}, **TIENT), "brouter": basse, "couche": dict(couchee(-.265, OS), queue1=(0, 0, 0), corps=(0, 0, 4), bassin=(0, 0, 0))}, {"marche": marche}, long=1.1, large=.42, vue=.65, doux=.05)
+    ecrire("mouton", s, ROBES_MOUTON, {"debout": P.debout({}, **TIENT), "brouter": basse, "couche": dict(couchee(-.325, OS, 0.), queue1=(0, 0, 0), corps=(0, 0, 4), bassin=(0, 0, 0))}, {"marche": marche}, long=1.1, large=.42, vue=.65, doux=.05)
 
 
 # ---------------------------------------------------------------- le hérisson
