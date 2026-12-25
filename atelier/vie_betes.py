@@ -46,6 +46,8 @@ def pattes(s, OS, PIEDS, av, ar, dehors=(0, 0), fond=.05, orteil=None):
         a, b, c = (np.array(OS[n + "_g"][1], float) for n in PATTE[bout]); d = np.array(PIEDS[bout], float); m = lambda p, q, k: p + (q - p) * k; e = np.array([dehors[bout == "ar"], 0, 0]); n = [f"{x}_g" for x in PATTE[bout]]; pt = lambda p, r: (*p, *r)
         s.tube(n[0], [pt(a, R[0]), pt(m(a, b, .55) + e, R[1]), pt(b, R[2])], miroir=True, fond=fond * 1.6)
         s.tube(n[1], [pt(b, R[2]), pt(m(b, c, .5), R[3]), pt(c, R[4])], miroir=True, fond=fond)
+        if f"{bout}4_g" in OS:   # quatre os : le canon s'arrête au boulet, le pied part en avant
+            b4 = np.array(OS[f"{bout}4_g"][1], float); s.tube(n[2], [pt(c, R[4]), pt(m(c, b4, .5), R[5]), pt(b4, R[6])], miroir=True, fond=fond * .6); s.tube(f"{bout}4_g", [pt(b4, R[6]), pt(m(b4, d, .45), np.array(R[6]) * .93), pt(m(b4, d, .68), np.array(R[7]) * .92), pt(d + [0, R[7][1] * .3, 0], R[7])], miroir=True, fond=fond * .3); continue
         s.tube(n[2], [pt(c, R[4]), pt(m(c, d, .4), R[5]), pt(m(c, d, .8), R[6]), pt(d + [0, R[7][1] * .6, 0], R[7])], miroir=True, fond=fond * .6)
         if orteil: s.boule(n[2], d + [0, orteil[1] * .9, orteil[2] * .45], orteil, miroir=True, fond=fond * .5)
 

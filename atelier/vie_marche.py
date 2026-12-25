@@ -46,9 +46,9 @@ class Pattes:
             for s in (0, 1): q = p.poser(q, bout, s, Z[s])
         return q
 
-    def allure(p, n, pas, appui, quand, corps, leve=(.06, .05), genou=55., talon=(24, 52), place=(0, 0), serre=(0, 0), pointe=.34):
+    def allure(p, n, pas, appui, quand, corps, leve=(.06, .05), genou=55., talon=(24, 52), place=(0, 0), serre=(0, 0), pointe=.34, traine=0.):
         """un cycle en n postures, et les mètres qu'il parcourt. pas : la longueur parcourue pendant qu'un pied est posé ; appui : la part du cycle où il l'est ; corps(u) : ce que fait le reste ; leve : (devant, derrière) ;
-        talon : le pied quand il quitte le sol, puis en l'air ; place : le milieu du pas, devant ou derrière la place au repos ; serre : les pieds se rapprochent du milieu en marchant ; pointe : quand le pied est au plus haut"""
+        talon : le pied quand il quitte le sol, puis en l'air ; place : le milieu du pas, devant ou derrière la place au repos ; serre : les pieds se rapprochent du milieu en marchant ; pointe : quand le pied est au plus haut ; traine : au galop, de combien ceux de derrière restent en arrière avant de revenir"""
         R = []; p.rate = 0.; V = pas / appui; vol = 1 - appui
         for k in range(n):
             u0 = k / n; q = corps(u0)
@@ -57,10 +57,12 @@ class Pattes:
                     u = (u0 - quand[bout + cote(s)]) % 1
                     if u < appui: t = u / appui; z, y, a, g = pas * (.5 - t), 0., talon[0] * adoucir(np.clip((t - .74) / .26, 0, 1)), 0.
                     else:
-                        t = (u - appui) / vol; r0, r1 = -V * vol, -V * vol * .55   # il part et il arrive à la vitesse du sol : ni secousse, ni glissade
-                        z = (2 * t ** 3 - 3 * t ** 2 + 1) * -pas / 2 + (t ** 3 - 2 * t ** 2 + t) * r0 + (3 * t ** 2 - 2 * t ** 3) * pas / 2 + (t ** 3 - t ** 2) * r1; e = np.log(.5) / np.log(pointe); y = leve[i] * np.sin(np.pi * t ** e) ** 1.35
+                        t = t1 = (u - appui) / vol; r0, r1 = -V * vol, -V * vol * .55   # il part et il arrive à la vitesse du sol : ni secousse, ni glissade
+                        if traine: r0 = r1 = -V * vol * .25
+                        if traine and i: t = t1 ** (1 + traine)
+                        z = (2 * t ** 3 - 3 * t ** 2 + 1) * -pas / 2 + (t ** 3 - 2 * t ** 2 + t) * r0 + (3 * t ** 2 - 2 * t ** 3) * pas / 2 + (t ** 3 - t ** 2) * r1; t = t1; e = np.log(.5) / np.log(pointe); y = leve[i] * np.sin(np.pi * t ** e) ** 1.35
                         a = talon[0] + (talon[1] - talon[0]) * adoucir(t / .28) if t < .28 else talon[1] + (-7 - talon[1]) * adoucir((t - .28) / .52) if t < .8 else -7 * (1 - adoucir((t - .8) / .2)); g = genou * np.sin(np.pi * min(1, t / .92) ** .80) ** 1.25 if i == 0 else 0.
-                    q = p.poser(q, bout, s, z + place[i], y, a, g, -serre[i])
+                    r = p.rate; q = p.poser(q, bout, s, z + place[i], y, a, g, -serre[i]); p.rate = p.rate if u < appui else r   # en l'air, une patte tendue à fond n'est pas une faute
             R.append(q)
         if p.rate > .012: print(f"   ! un pied n'atteint pas sa place : {p.rate * 100:.1f} cm")
         return R, V

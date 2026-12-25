@@ -80,10 +80,10 @@ class Bete {
   /* assis et debout sont deux sculptures (le lièvre, le renard, la marmotte…) : passer de l'une à l'autre */
   devenir(E, nom, posture) { const n = E.n * 3 + 3; this.E = E; this.troupe = nom; for (const k of ["q", "de", "plus", "base"]) this[k] = new Float32Array(n); this.a = posture; this.t = this.duree = 1; this.base.set(E.postures[posture]); this.q.set(this.base); if (!E.allures[this.allure]) this.allure = Object.keys(E.allures)[0]; }
   ajouter(os, x = 0, y = 0, z = 0) { const i = this.E.rang[os] * 3; if (i >= 0) { this.plus[i] += x; this.plus[i + 1] += y; this.plus[i + 2] += z; } }
-  /* v : sa vitesse au sol (m/s) ; marche : 0 à l'arrêt, 1 quand toute son allure compte */
+  /* v : sa vitesse au sol (m/s) ; marche : 0 à l'arrêt, 1 quand toute son allure compte. À moitié en marche, elle fait des pas deux fois plus courts : les pieds ne glissent ni au départ ni à l'arrêt */
   avancer(dt, v = 0) {
     const E = this.E, n = this.q.length, B = this.base, A = E.postures[this.a]; this.t = Math.min(1, this.t + dt / this.duree); const k = this.t * this.t * (3 - 2 * this.t); for (let i = 0; i < n; i++) B[i] = this.de[i] + (A[i] - this.de[i]) * k; if (this.t >= 1) B.set(A);
-    const C = E.allures[this.allure], q = this.q; if (C && this.marche > .001) { this.phase = (this.phase + (C.hz ? C.hz * this.rythme * dt : v * dt / (C.pas * this.taille))) % 1; const f = this.phase * C.n, i0 = Math.floor(f) % C.n, i1 = (i0 + 1) % C.n, w = f - Math.floor(f), m = this.marche; for (let i = 0; i < n; i++) { const c = C.q[i0 * n + i] + (C.q[i1 * n + i] - C.q[i0 * n + i]) * w; q[i] = B[i] + (c - B[i]) * m; } } else q.set(B);
+    const C = E.allures[this.allure], q = this.q; if (C && this.marche > .001) { this.phase = (this.phase + (C.hz ? C.hz * this.rythme * dt : v * dt / (C.pas * this.taille * Math.max(.2, this.marche)))) % 1; const f = this.phase * C.n, i0 = Math.floor(f) % C.n, i1 = (i0 + 1) % C.n, w = f - Math.floor(f), m = this.marche; for (let i = 0; i < n; i++) { const c = C.q[i0 * n + i] + (C.q[i1 * n + i] - C.q[i0 * n + i]) * w; q[i] = B[i] + (c - B[i]) * m; } } else q.set(B);
     for (let i = 0; i < n; i++) q[i] += this.plus[i]; this.plus.fill(0);
   }
   /* ses os, en trois lignes de quatre nombres chacun, déjà à leur place dans le monde */
