@@ -41,7 +41,7 @@ function choisirHeure(k) {
 
 /* ---- le choix du circuit (24/12, Kiki) : chaque circuit est une page, avec son décor ; le premier est à la racine, les autres dans leur dossier.
    Un circuit de plus : une ligne ici, sa vignette dans menu/ (<id>-p.webp, 480 x 270), sa page dans fabriquer.py ---- */
-const CIRCUITS = [["velo-col", "Le petit col", ""], ["voie-verte", "La voie verte", "voie-verte/"], ["grece", "L'île grecque", "grece/"]];
+const CIRCUITS = [["velo-col", "Le petit col", ""], ["voie-verte", "La voie verte", "voie-verte/"], ["japon", "Le Japon", "japon/"], ["grece", "L'île grecque", "grece/"]];
 const vignetteBulle = id => MB.dossier + id + "-p.webp", circuitDe = id => CIRCUITS.find(c => c[0] === id);
 const circuitsBulle = () => `<div class="mb-circuits" id="mbCircuits" role="radiogroup" aria-label="Le circuit">${CIRCUITS.map(([id, nom]) => `<button data-circuit="${id}" role="radio" aria-checked="${id === COL.id}"><i style="background-image:url(${vignetteBulle(id)})"></i><span>${nom}</span></button>`).join("")}</div>`;
 function adresseCircuit(id) {   // la même adresse, avec ses réglages (câble, menu du vélo…), sauf le mètre de départ

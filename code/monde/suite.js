@@ -47,14 +47,14 @@ async function envoyerSol(image) {   // l'image du sol, par bandes ; ses version
   }
   return t;
 }
-async function deplier(blob) {   // par tranches de 96 Ko, une par image : déplié d'un coup, il arrêtait l'image 0,2 s sur le vélo (24/12)
+async function deplierMonde(blob) {   // par tranches de 96 Ko, une par image : déplié d'un coup, il arrêtait l'image 0,2 s sur le vélo (24/12)
   const [a, b] = new Uint8Array(await blob.slice(0, 2).arrayBuffer()); if (a !== 0x1f || b !== 0x8b) return blob;
   const d = new DecompressionStream("gzip"), w = d.writable.getWriter(), entier = new Response(d.readable).blob(), pas = (MORCEAU.presse ? 16 : 1) * 96 * 1024;
   const verser = async () => { for (let i = 0; i < blob.size; i += pas) { await w.write(await blob.slice(i, i + pas).arrayBuffer()); await souffler(); } await w.close(); };
   return (await Promise.all([entier, verser()]))[0];
 }
 async function lireMorceau(k) {
-  const bout = k ? `-${k}` : "", [paquet, image] = await Promise.all([lireFichier(`monde${bout}.gz`, () => {}).then(deplier).then(deballer), lireFichier(`chemins${bout}.webp`, () => {}).then(bitmap)]); await quatreImages();
+  const bout = k ? `-${k}` : "", [paquet, image] = await Promise.all([lireFichier(`monde${bout}.gz`, () => {}).then(deplierMonde).then(deballer), lireFichier(`chemins${bout}.webp`, () => {}).then(bitmap)]); await quatreImages();
   const n = scene.children.length, {liste, cartes} = BLOCS; BLOCS.liste = []; BLOCS.cartes = []; let m;
   try { poserPaquet(paquet); m = noterMorceau(k, n, paquet); } finally { BLOCS.liste = liste; BLOCS.cartes = cartes; }
   m.pret = false; for (const o of m.mailles) o.visible = false;

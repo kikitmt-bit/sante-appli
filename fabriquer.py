@@ -12,6 +12,15 @@ BOUT = re.compile(r'(?<=[;{},)\]])[ \t]{2,}//[^\n`"]*$', re.M)  # un commentaire
 leger = lambda code: BOUT.sub("", SEUL.sub("", code))
 
 
+JAPON = (   # le parcours japonais : son soleil, sa vue jusqu'à la grande montagne
+    (r"const az = 212 \* Math\.PI / 180, el = 31 \*", "const az = 290 * Math.PI / 180, el = 33 *"), (r"\{brume: 260, loin: 1000\} : \{brume: 400, loin: 1000\}", "{brume: 260, loin: 12000} : {brume: 400, loin: 12000}"),
+    # on roule à gauche : on double par la droite, celui qu'on double se serre à gauche
+    (r"j\.but = SERRE;", "j.but = -SERRE;"), (r"i\.but = Math\.min\(i\.but, j\.but - \(i === F && j === moi \? 1\.2 : large\)\)", "i.but = Math.max(i.but, j.but + (i === F && j === moi ? 1.2 : large))"), (r"libre = Math\.min\(r\.lat, M\.d - 1\.2\)", "libre = Math.max(r.lat, M.d + 1.2)"),
+    (r"clamp\(lerp\(r\.lat, libre, pres\), -2\.4, \.5\)", "clamp(lerp(r.lat, libre, pres), -2.2, 1.6)"), (r"second\.lat = trajectoire\(c\.s\) - 1\.25", "second.lat = trajectoire(c.s) + 1.25"),
+    (r"for \(const b of P\.L\) b\.plafond = 99;", "for (const b of P.L) b.plafond = TRAIN.attendre(b.d);"),
+    (r'c\.plan === "passe" \? -1\.1 : SERRE', 'c.plan === "passe" ? 1.1 : -SERRE'), (r'regard: c\.plan === "passe" \? -\.9 : \.9', 'regard: c.plan === "passe" ? .9 : -.9'))
+
+
 def modules():
     """les modules du jeu, dans l'ordre où la page les lit"""
     return [ICI / "code" / (n + ".js") for n in json.loads((ICI / "code/ordre.json").read_text(encoding="utf-8"))]
@@ -19,11 +28,15 @@ def modules():
 
 def lire_jeu(circuit=None):
     """le code du jeu, sans ses commentaires. Pour un autre circuit, on y change le nom, les lieux et les records : un texte introuvable arrête tout. La page du petit col n'en sait rien"""
-    c = json.loads((ICI / circuit / "circuit.json").read_text(encoding="utf-8")) if circuit else {}
-    jeu = "\n".join(leger(f.read_text(encoding="utf-8")) for f in modules() + ([ICI / "code/monde/maisons.js", ICI / "code/monde/eau.js", ICI / "code/monde/suite.js", ICI / "code/course/ligne_arrivee.js", ICI / "code/ecrans/visite.js"] if circuit else []) + [ICI / "code" / (n + ".js") for n in c.get("modules", [])])   # « modules » : ce qui n'est qu'à ce circuit
+    c = json.loads((ICI / circuit / "circuit.json").read_text(encoding="utf-8")) if circuit else {}; js = lambda v: json.dumps(v, ensure_ascii=False)
+    plus = [*(["monde/japon"] if c.get("japon") else ["monde/maisons", "monde/eau"]), "monde/suite", "course/ligne_arrivee", *(["monde/japon_vie"] if c.get("japon") else []), "ecrans/visite", *c.get("modules", [])] if circuit else []   # les modules des autres circuits ; « modules » : ce qui n'est qu'à celui-ci
+    jeu = "\n".join(leger(f.read_text(encoding="utf-8")) for f in modules() + [ICI / "code" / (n + ".js") for n in plus])
+    noms = re.findall(r"^(?:async )?function (\w+)", jeu, re.M); deux = {n for n in noms if noms.count(n) > 1}; assert not deux, f"deux fonctions du même nom, la seconde efface la première : {deux}"   # la voie verte roulait sans adversaires (24/12)
     if not circuit:
         return jeu
-    js = lambda v: json.dumps(v, ensure_ascii=False)
+    for avant, apres in JAPON if c.get("japon") else ():
+        assert len(re.findall(avant, jeu)) == 1, f"{avant} : introuvable ou en double dans le jeu"
+        jeu = re.sub(avant, lambda _: apres, jeu)
     for avant, apres in (
             (r"const LIEUX = .*\n", f"const LIEUX = {js(c['lieux'])};\n"), (r"n: 577, x0: -76, z0: -386,", f"n: {c['n']}, x0: {c['x0']}, z0: {c['z0']},"),
             (r"const ELAN = 40;", f"const ELAN = {c['elan']};"), (r"const COL = .*\n", f"const COL = {js({k: c[k] for k in ('id', 'nom', 'm', 'd')})};\n"), (r"const CLE_CIRCUIT = .*\n", f"const CLE_CIRCUIT = {js(c['cle'])};\n"), (r"Le petit col ne s'est pas", "Le circuit ne s'est pas"),
@@ -31,11 +44,11 @@ def lire_jeu(circuit=None):
             (r"\nnoterAmbiance\(.*\n", '\nnoterAmbiance("jour");\n'), (r"const heuresBulle = (?s:.*?)</div>`;\n", "const heuresBulle = () => `<div class=\"mb-heures\" id=\"mbHeures\" style=\"font:600 22px/1.35 Barlow;width:700px;padding:12px 18px;background:var(--clair);border:4px solid var(--encre)\">" + c["note"] + "</div>`;\n"), (r"const imageBulle = .*\n", 'const imageBulle = () => DOSSIER_NIVEAU + "accueil.webp";\n'),   # l'après-midi seulement
             (r"const SOL = \{", f"const SOL = {{origine: {{value: new THREE.Vector2({c['x0']}, {c['z0']})}}, "), (r"`\$\{LUMIERE\} attribute vec4 aSoleil;", "`${LUMIERE} uniform vec2 uOrigine; attribute vec4 aSoleil;"), (r"vec2\(\$\{RELIEF\.x0\}\., \$\{RELIEF\.z0\}\.\)", "uOrigine"), (r"\{uDemi: IMAGE\.demi\}, peint", "{uDemi: IMAGE.demi, uOrigine: SOL.origine}, peint"),   # plusieurs morceaux de décor (suite.js)
             (r"suivreCiel\(\); majBlocs\(camera\);", "suivreCiel(); choisirMorceau(); majBlocs(camera);"), (r"return Math\.floor\(\(\(\(s % LONG\) \+ LONG\) % LONG\) / BOUT\);", "const b = Math.floor((((s % LONG) + LONG) % LONG) / BOUT); return MORCEAU.sait(b) ? b : -1;"), (r'await batirMonde\(\); \$\("charge"\)\.hidden = true;', 'await batirMonde(); await MORCEAU.suivant; $("charge").hidden = true;'),
-            (r'voulu: PARAMS\.has\("adversaires"\) \?', 'voulu: PARAMS.get("adversaires") !== "1" ? false : PARAMS.has("adversaires") ?'),
+            *([] if c.get("japon") else [(r'voulu: PARAMS\.has\("adversaires"\) \?', 'voulu: PARAMS.get("adversaires") !== "1" ? false : PARAMS.has("adversaires") ?')]),   # la voie verte se roule seul
             # un départ, une arrivée (ligne_arrivee.js) : ni tour, ni ligne au retour
             (r"barre\.max = LONG", "barre.max = M_ARRIVEE"), (r"const s = j \* w / 612 % LONG", "const s = Math.min(M_ARRIVEE, j * w / 612)"), (r"\[1000, 2000, LONG\]", "[1000, 2000, M_ARRIVEE]"), (r"for \(let d = LONG - a; d < w; d \+= LONG\)", "for (let d = M_ARRIVEE - a; d < w; d += LONG)"),
             (r"DIAG\.course, x = S\.s,", "DIAG.course, x = S.s > M_ARRIVEE + 40 ? 0 : S.s,"), (r"y = py\(Y\[idx\(S\.s\)\]\), k", "y = py(Y[idx(x)]), k"), (r"TOUR COMPLET", "TOUTE LA BALADE"), (r'texte\("vTour", .*\n', 'texte("vTour", texteArrivee());\n'),
-            (r'texte\("pReste", .*\n', 'texte("pReste", distance(Math.max(0, M_ARRIVEE - x)) + " avant l\'arrivée");\n'), (r"min le tour<", "min<"), (r"const N = PISTE\.N, n = 60", "const N = M_ARRIVEE, n = 60"), (r"q\.reduce\(\(m, p\) => p\[1\] < m\[1\] \? p : m\)", "q[n]"), (r"l24 7-24 8z", "l-24 7 24 8z"),
+            (r'texte\("pReste", .*\n', 'texte("pReste", distance(Math.max(0, M_ARRIVEE - x)) + " avant l\'arrivée");\n'), (r"min le tour<", "min<"), (r"COL\.m / 7\.5 / 60", f"COL.m / {c.get('allure', 7.5)} / 60"), (r"const N = PISTE\.N, n = 60", "const N = M_ARRIVEE, n = 60"), (r"q\.reduce\(\(m, p\) => p\[1\] < m\[1\] \? p : m\)", "q[n]"), (r"l24 7-24 8z", "l-24 7 24 8z"),
             # la fin en trois images (arrivee.js, partage.js) : le temps de la balade en est une, et chaque photo attend le décor de l'endroit (suite.js)
             (r"else if \(T\.length > 1\) \{", "else if (T.length) { const m = tours[0], e = m.tl - m.avant; ajoute('tour', 90, m, chrono(m.tl), m.avant && e > 0 ? 'À ' + enSecondes(e) + ' de ton record' : 'Du départ à la ligne', {plan: 'seul'}); }\n  else if (T.length > 1) {"),
             (r"const suite = k => \{ if \(gen !== ARRIVEE\.gen \|\| p\.hidden \|\| k >= L\.length\) return;", "const suite = async k => { if (gen !== ARRIVEE.gen) return; if (p.hidden || k >= L.length) return decorDe(null);"),
