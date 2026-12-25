@@ -1,0 +1,164 @@
+{
+ "id": "grece",
+ "nom": "L'île grecque",
+ "m": 4083,
+ "d": 151,
+ "elan": 0.5,
+ "arrivee": 4083,
+ "demi": 2.35,
+ "cle": "velo_grece_4206m_1hd570e",
+ "altitude": 2,
+ "allure": 3.6,
+ "heures": [
+  [
+   "grece",
+   "Après-midi"
+  ],
+  [
+   "grece-soir",
+   "Couchant"
+  ]
+ ],
+ "adversaires": true,
+ "note": "Du petit port au monastère, par le village blanc et le bord de la falaise. Dans un seul sens. D'après une vraie île : carte © les contributeurs d'OpenStreetMap, hauteurs Terrain Tiles.",
+ "modules": [
+  "monde/grece"
+ ],
+ "base": "niveau-grece",
+ "lieux": [
+  [
+   0,
+   "Le petit port"
+  ],
+  [
+   205,
+   "La route de la falaise"
+  ],
+  [
+   590,
+   "Le premier lacet"
+  ],
+  [
+   700,
+   "La côte rouge"
+  ],
+  [
+   860,
+   "Les figuiers de barbarie"
+  ],
+  [
+   1085,
+   "Le troisième lacet"
+  ],
+  [
+   1265,
+   "La ruelle des moulins"
+  ],
+  [
+   1420,
+   "Les moulins"
+  ],
+  [
+   1545,
+   "La place du couchant"
+  ],
+  [
+   1640,
+   "Les maisons blanches"
+  ],
+  [
+   1755,
+   "La place de l'église"
+  ],
+  [
+   1850,
+   "Les coupoles bleues"
+  ],
+  [
+   2090,
+   "Le balcon"
+  ],
+  [
+   2420,
+   "Le bord du volcan"
+  ],
+  [
+   2660,
+   "Les vignes"
+  ],
+  [
+   2850,
+   "Le vieux chemin"
+  ],
+  [
+   3010,
+   "La chapelle du cap"
+  ],
+  [
+   3140,
+   "La dernière montée"
+  ],
+  [
+   3560,
+   "Les cyprès"
+  ],
+  [
+   3890,
+   "Le grand virage"
+  ],
+  [
+   4010,
+   "Le monastère"
+  ],
+  [
+   4170,
+   "Le petit port"
+  ]
+ ],
+ "x0": -756,
+ "z0": -576,
+ "n": 1153,
+ "morceaux": {
+  "suite": [
+   [
+    0,
+    0
+   ],
+   [
+    1950,
+    1
+   ],
+   [
+    2655,
+    2
+   ],
+   [
+    3404,
+    3
+   ],
+   [
+    4170,
+    0
+   ]
+  ],
+  "fenetres": [
+   [
+    -756,
+    -576
+   ],
+   [
+    135,
+    -576
+   ],
+   [
+    837,
+    -576
+   ],
+   [
+    1269,
+    -576
+   ]
+  ],
+  "soir": true
+ }
+}

@@ -108,7 +108,7 @@ def reporter(A, G, B):
     if [m["matiere"] for m in A] != [m["matiere"] for m in B]: return None
     for a, b, g in zip(A, B, G):
         P, Q = coins(a), coins(b)
-        if P.shape == Q.shape and np.abs(P - Q).max() < 1e-4: L.append(g); continue
+        if P.shape == Q.shape and np.abs(P - Q).max() < 2e-3: L.append(g); continue   # au millimètre près : le même calcul n'arrondit pas toujours pareil
         if "aB" not in a["a"]: return None
         cle = lambda m, P: np.round(np.c_[P[:, :3], m["a"]["aB"][0].reshape(-1, 3)[m["i"][::3]]] * 500).astype(np.int64) @ np.array([1, 100003, 10000600009, 7919, 791923757, 611953], np.int64); u, v = cle(a, P), cle(b, Q); L.append(np.isin(v, u[g]) | ~np.isin(v, u))
     return L

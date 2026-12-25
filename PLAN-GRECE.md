@@ -39,7 +39,7 @@ Sources : © les contributeurs d'OpenStreetMap, Overture Maps ; hauteurs « Terr
 - **La lumière est calculée** (`grece_lumiere.py`) : des rayons partent de chaque point des murs et du sol vers le soleil, le ciel et tout le reste ; le blanc prend le bleu du ciel à l'ombre et le doré du sol d'à côté. Elle est rangée dans `clarte.webp` (les murs), `chemins*.webp` (le sol) et dans les coins des petites pièces. Rien à calculer sur le vélo.
 - **Quatre morceaux**, échangés en roulant (`ROULES`, `FENETRES` de `grece.py`) : on garde celui d'ici et le suivant.
 - **On ne garde que ce qui se voit** : l'atelier tire les rayons de la vraie caméra du jeu (`grece_camera.py`, l'image entière, aux trois vitesses) ; une face, une case, un trait qu'on ne voit jamais n'est pas dans le fichier (un rayon ne s'arrête que sur ce que le jeu dessinerait à cette distance : la version simple d'une arche cachait un vrai mur), et chaque carreau de 32 m dit de quels bouts de route il se voit. Pour une plante, seize points de sa carte tournée vers la caméra ; elle reste jusqu'à deux points de haut. L'essai `visibilite` compare avec tout le décor dessiné : au pire une centaine de points sur un demi-million, au ras de l'horizon.
-- **La dernière étape : l'alléger** (la règle de Kiki du 25/12, valable pour tout niveau ; `python outils/grece_vues.py`, une vingtaine de minutes). Il roule dans le vrai jeu, chaque triangle peint d'un numéro, et note ce qui apparaît : à toutes les allures, en doublant, sur un écran très large et sur un téléphone tenu debout, par toutes les photos de la fin, et par la caméra qui tourne autour du cycliste au départ et à l'arrivée. Chaque morceau ne garde que ce qui se voit depuis sa part de la route, et ce qui le touche. Puis il repasse ailleurs, au hasard, jusqu'à ce que plus rien d'important ne manque. Le couchant a les mêmes formes : il profite du même tri, sans rouler. Le 25/12 : 1,63 million de triangles, puis 767 000 ; 35 Mo de décor, puis 21. `--controle` compare les mêmes images avant et après ; `--encore` repasse une fois de plus. Si seules des couleurs ont changé, il ne roule pas de nouveau.
+- **La dernière étape : l'alléger** (la règle de Kiki du 25/12, valable pour tout niveau ; `python outils/grece_vues.py`, une vingtaine de minutes). Il roule dans le vrai jeu, chaque triangle peint d'un numéro, et note ce qui apparaît : à toutes les allures, en doublant, sur un écran très large et sur un téléphone tenu debout, par toutes les photos de la fin, et par la caméra qui tourne autour du cycliste au départ et à l'arrivée. Chaque morceau ne garde que ce qui se voit depuis sa part de la route, et ce qui le touche. Puis il repasse ailleurs, au hasard, jusqu'à ce que plus rien d'important ne manque. Le couchant a les mêmes formes : il profite du même tri, sans rouler. Le 25/12 : 1,62 million de triangles, puis 752 000 ; 35 Mo de décor, puis 21 (dans chaque lumière). `--controle` compare les mêmes images avant et après ; `--encore` repasse une fois de plus. Si seules des couleurs ont changé, il ne roule pas de nouveau.
 - **Au passage d'un morceau à l'autre, rien ne bouge** (essai `passage`) : la fenêtre peinte va deux cents mètres au moins plus loin que la fin du morceau (`FENETRES`), et le relief est serré jusqu'au bout de la route (`surface`).
 - **La limite de la roche** est peinte : la quatrième couche de `chemins*.webp` (`roche` de `grece_peinture.py`) dit au jeu où elle commence, au demi-mètre près.
 - **Une porte monte avec le sol** (`monter` de `grece_maisons.py`) : jamais de sable au-dessus de son bas ; une seule marche rattrape la pente, une terrasse est de plain-pied. Un pot, un banc se poussent à côté (`devant`). Une bougainvillée se serre contre son mur : rien au-dessus de la route (`grimper`, contrôlé par `degager` de `grece.py`).
@@ -66,16 +66,20 @@ Sources : © les contributeurs d'OpenStreetMap, Overture Maps ; hauteurs « Terr
 | `grece_ciel.py` | les îles au loin, le volcan, les villages blancs sur la crête d'en face |
 | `code/monde/grece.js` | la mer, les matières, ce qui bouge |
 
-**Regarder** : `python outils/vues_grece.py dossier 40 330 1420` (des mètres), `"x,y,z:x2,y2,z2"` (un œil), `--accueil` (l'image du menu et la vignette). `python outils/grece_scintille.py` : ce qui clignote. `python outils/grece_surpeint.py 1410,2657` : combien de fois les plantes repeignent l'écran. `python tests/grece.py` : les essais.
+**Regarder** : `python outils/vues_grece.py dossier 40 330 1420` (des mètres), `"x,y,z:x2,y2,z2"` (un œil), `--accueil` (l'image du menu et la vignette). `python outils/grece_scintille.py` : ce qui clignote. `python outils/grece_surpeint.py` : combien de fois les plantes repeignent l'écran, sur toute la route (au pire une demi-fois ; la limite est d'une fois et demie). `python tests/grece.py` : les essais.
 
 ## État
 - [x] tracé, rivage, relief, nappe, peinture du sol, mer, ciel, vue au loin
 - [x] port, montée, village, vignes, cap, monastère, arrivée, plantes
 - [x] moulins qui tournent, drapeaux, mosaïques de galets, fleurs des champs
 - [x] les autres cyclistes, comme au petit col et au Japon (réglage des Options) ; après la ligne, ils s'arrêtent sur le parvis
-- [ ] menu, images du menu
-- [ ] essais (`tests/grece.py`), petit col et voie verte inchangés
-- [ ] page d'images pour Kiki
+- [x] menu, images du menu : une vignette de plus, et deux heures au choix, après-midi et couchant
+- [x] le couchant : le même pays, les mêmes records
+- [x] l'alléger : deux fois moins de triangles, la même image (900 vues comparées, aucun trou)
+- [x] essais : `tests/grece.py` (aussi `--soir`), petit col, voie verte et sons inchangés
+- [x] page d'images pour Kiki
 
-## Ce qui restera après
-La mesure sur l'écran du vélo (avec Kiki, vélo libre), les bruitages, et la mise en ligne, seulement avec son accord.
+## Ce qui reste
+- L'avis de Kiki sur les images, puis en roulant.
+- La mesure sur l'écran du vélo (avec Kiki, vélo libre). Sur un PC sans carte graphique, une image de l'île demande presque deux fois moins de calcul qu'une image du petit col (85 millièmes de seconde contre 152 ; 135 000 triangles au plus contre 206 000). Le mode de test accepte l'île : `python outils/velo/visite.py --libre --page dist/grece` (vitesse, pause, reculer, drapeau).
+- La mise en ligne, seulement avec son accord : réunir cette branche avec `bulle-b-jeu`, et ajouter le nom « L'île grecque » dans `BULLE` de `riviere/cloudflare/logique.js` (branche `main`).

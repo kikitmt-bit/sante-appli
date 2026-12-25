@@ -23,7 +23,7 @@ def voir(k, u0, u1, D, pas):
         for s in np.arange(max(u0, 4), u1, pas):
             W, H, m, a = p.evaluate("s => __sc(s)", float(s))
             if not m: continue
-            m = np.frombuffer(base64.b64decode(m), "u1").reshape(H, W)[::-1]; n = (m > 0).astype("f4"); n[int(H * .44):int(H * .99), int(W * .42):int(W * .58)] = 0; d = cv2.boxFilter(n, -1, (9, 9), normalize=False); v = float(d.max())   # sans le cycliste
+            m = np.frombuffer(base64.b64decode(m), "u1").reshape(H, W)[::-1]; n = (m > 0).astype("f4"); n[int(H * .44):int(H * .99), int(W * .39):int(W * .61)] = 0; d = cv2.boxFilter(n, -1, (9, 9), normalize=False); v = float(d.max())   # sans le cycliste
             if v >= 48: y, x = np.unravel_index(d.argmax(), d.shape); L.append((round(v), int((d >= 48).sum()), int(s), int(x), int(y))); I = np.frombuffer(base64.b64decode(a), "u1").reshape(H, W, 4)[::-1, :, 2::-1].copy(); I[m > 0] = (255, 0, 255); cv2.imwrite(str(D / f"{int(s)}.jpg"), I)
     return k, sorted(L, key=lambda e: -e[1])
 

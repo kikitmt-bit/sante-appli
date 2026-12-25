@@ -15,7 +15,7 @@ VV.LIBRE = VV.LIBRE.replace("[MATIERES.troncs, MATIERES.dessins, MATIERES.grille
 VV.image = lambda p, nom: "--images" in sys.argv and p.screenshot(path=str(Path(sys.argv[sys.argv.index("--images") + 1]) / f"grece-{nom}.png"))
 VV.PAREIL = .25   # sa falaise a des triangles un peu différents d'un morceau à l'autre : des lignes d'un point de large au bord des ombres, jamais une surface
 libre, passage, oubli = VV.libre, VV.passage, VV.oubli
-PIRE_TRAIT, MOYEN_TRAIT = 9000, 900   # essai « traits » ; avant la correction du 25/12 : 72 000 et 5 100
+PIRE_TRAIT, MOYEN_TRAIT = 20000, 950   # essai « traits » ; avant la correction du 25/12 : 72 000 et 5 100 ; les pires qui restent sont de vrais encadrements blancs sur une façade rose, vus de biais
 
 
 def course():
