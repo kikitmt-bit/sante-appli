@@ -1,4 +1,5 @@
 """Les couleurs du sol de l'île : terre sèche et herbe dorée, buissons gris-vert, murets de pierre des vieilles terrasses, roche mouillée au bord de l'eau ; et la distance à la mer, pour l'eau claire et l'écume."""
+import threading
 import cv2, numpy as np
 from scipy import ndimage
 import grece_ciel, grece_nappe, grece_trace, relief
@@ -17,6 +18,16 @@ def raideur(R, x, z, pas=1.):
     h = lambda a, b: R.hauteur(x + a, z + b); gx, gz = (h(pas, 0) - h(-pas, 0)) / (2 * pas), (h(0, pas) - h(0, -pas)) / (2 * pas); return gx, gz
 
 
+VERROU = threading.Lock()
+def talus(R, x, z):
+    """de combien une pente doit être plus raide ici pour montrer sa roche : rien sur une vraie falaise (16 mètres de haut), beaucoup sur un petit talus ou tout au bord de la route ; la roche s'arrête d'un trait net, jamais en tache ni en filet"""
+    with VERROU:
+        if not hasattr(R, "deniveles"):
+            pas = 4.; X, Z = np.meshgrid(relief.GX + np.arange(0, relief.GL + 1, pas), relief.GZ + np.arange(0, relief.GH + 1, pas)); H = np.maximum(R.hauteur(X.ravel(), Z.ravel()), 0).reshape(X.shape); rond = np.hypot(*np.mgrid[-3:4, -3:4]) <= 3.2
+            R.deniveles = ndimage.gaussian_filter(ndimage.maximum_filter(H, footprint=rond) - ndimage.minimum_filter(H, footprint=rond), 1.)
+    D = ndimage.map_coordinates(R.deniveles, [(np.asarray(z) - relief.GZ) / 4, (np.asarray(x) - relief.GX) / 4], order=1, mode="nearest"); return .9 * np.maximum(lisse(16, 9, D), lisse(8.5, 5, R.roule(x, z)))
+
+
 def coupe(R, x, z, h, vers=None):
     """où l'on est dans l'image de la falaise : (u, v). Le port et la côte ouest ont leur pile rouge, la caldeira la sienne. vers : la pente (gx, gz) ; u suit la falaise dans les deux sens, jamais une roche étirée"""
     long = x + z if vers is None else np.where(vers[0] * vers[1] > 0, x - z, x + z)
@@ -29,7 +40,7 @@ def couleurs(R, x, z, h, raide, falaise, bati=None):
     def poser(ton, k): C[:] = C + (np.asarray(ton) - C) * np.clip(k, 0, 1)[:, None]
     poser(OCRE, lisse(.5, 1.6, -n1 + .4 * n2) * .75); village = lisse(26, -14, polygone(SOLIDE, x, z)); poser(BUISSON, lisse(.62, 1.05, n2 * .7 + n3 * .75 + .25 * n4) * .62 * (1 - .75 * village))   # les coussins de thym et de genêt
     q = h / 3.1 + .55 * bruit(x, z, 90, 65) + .12 * n2; t = q - np.floor(q); zone = lisse(-.35, .35, bruit(x, z, 170, 66)) * lisse(.05, .10, raide) * lisse(.42, .28, raide) * lisse(20, 45, mer) * (1 - village); large = np.clip(1.5 * raide / 3.1, .02, .3); poser(PIERRE, lisse(large, large * .5, t) * zone * .85); poser(C * 1.09, lisse(.75, .98, t) * zone * .5)   # les murets des vieilles terrasses, qui suivent la pente
-    poser(POUSSIERE, village * .55); poser(CIMENT, village * lisse(-.1, .7, n2 + .4 * n3) * .7); u, v = coupe(R, x, z, h, raideur(R, x, z, 3.)); H, L = falaise.shape[:2]; r = falaise[np.clip((v * H).astype(int), 0, H - 1), (u * L).astype(int) % L] / 255.; pres = lisse(70, 30, R.arbre.query(np.c_[x, z])[0]); poser(r, lisse(.68 + .14 * pres, .98 + .18 * pres, raide)); poser(r * .4 + V(196, 172, 140) * .6, lisse(.46, .68, raide) * (1 - lisse(.68, .98, raide)) * (1 - .55 * pres))   # la roche, et ses éboulis ; près de la route, c'est la matière « roche » qui la peint, d'un trait net
+    poser(POUSSIERE, village * .55); poser(CIMENT, village * lisse(-.1, .7, n2 + .4 * n3) * .7); u, v = coupe(R, x, z, h, raideur(R, x, z, 3.)); H, L = falaise.shape[:2]; r = falaise[np.clip((v * H).astype(int), 0, H - 1), (u * L).astype(int) % L] / 255.; pres = lisse(70, 30, R.arbre.query(np.c_[x, z])[0]); raide = raide - talus(R, x, z); poser(r, lisse(.68 + .14 * pres, .98 + .18 * pres, raide)); poser(r * .4 + V(196, 172, 140) * .6, lisse(.46, .68, raide) * (1 - lisse(.68, .98, raide)) * (1 - .55 * pres))   # la roche, et ses éboulis ; près de la route, c'est la matière « roche » qui la peint, d'un trait net
     if bati is not None: poser(CHAUX * (1 + .035 * n3 + .02 * n4)[:, None], lisse(9., 2.2, bati(x, z)) * .92)   # entre les maisons : de petites cours, des marches, tout est cimenté et passé à la chaux
     poser(SEL, lisse(4.2, 1.6, h + .5 * n3) * lisse(-.2, .2, mer) * .7); poser(MOUILLE, lisse(1.15, .35, h + .25 * n3) * .9); return C
 

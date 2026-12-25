@@ -32,11 +32,12 @@ def rocher(v, x, z, r, ton, g, enfoui=.32, eau=False, fin=0):
     """un rocher de rayon r, couché, des facettes nettes, le pied dans le sol ; eau : coupé à la surface de la mer, mouillé en bas"""
     S, F = BOULE; b = v.poser((x, z), (np.cos(a := g.uniform(0, 6.3)), np.sin(a))); b.rue_y = None; b.fin = fin; P = S.copy()
     for _ in range(7): d = un(g.normal(0, 1, 3) * [1, .7, 1]); h = g.uniform(.58, .84); k = P @ d; P -= np.maximum(k - h, 0)[:, None] * d   # des coups de ciseau
-    P = P * r * np.array([g.uniform(.95, 1.35), g.uniform(.62, .92), g.uniform(.80, 1.1)]) * (1 + .05 * g.normal(0, 1, (len(P), 1))); sol = max(float(v.sol([(x + a_ * r * .75, z + c_ * r * .75) for a_, c_ in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]).min()), 0.); P[:, 1] += sol + r * (.62 - enfoui); C = ton * g.uniform(.90, 1.10); bas = sol - .5 * r if not eau else .0
+    P = P * r * np.array([g.uniform(.95, 1.35), g.uniform(.62, .92), g.uniform(.80, 1.1)]) * (1 + .05 * g.normal(0, 1, (len(P), 1))); sol = max(float(v.sol([(x + a_ * r * .75, z + c_ * r * .75) for a_, c_ in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]).min()), 0.); P[:, 1] += sol + r * (.62 - enfoui); C = ton * g.uniform(.90, 1.10); Q = b.poser(P); dehors = P[:, 1] > v.sol(Q[:, [0, 2]]) - .06
     for t in F:
-        for q in couper(P[t], bas):
+        if not eau and not dehors[t].any(): continue   # tout entière dans la terre
+        for q in couper(P[t], 0. if eau else -99.):
             n = np.cross(q[1] - q[0], q[2] - q[0]); l = np.linalg.norm(n)
-            if l < 1e-5 or (n[1] / l < -.35 and not eau): continue
+            if l < 1e-5: continue
             c = np.array([C * (1.04 if n[1] / l > .5 else 1.) * ((.52 + .48 * np.clip((p[1] - .15) / .7, 0, 1)) if eau else 1.) for p in q]); b._tri(q, np.array([n / l] * 3), c)
     b.fin = 0; return b
 
@@ -46,7 +47,7 @@ def groupe(v, x, z, r, ton, g, libre, n=4, **o):
     L = [(x, z, r)]
     for _ in range(n): a = g.uniform(0, 6.3); q = r * g.uniform(.28, .62); d = r + q * g.uniform(.45, 1.1); L.append((x + d * np.cos(a), z + d * np.sin(a), q))
     for a, c, q in L:
-        if libre(a, c, q): rocher(v, a, c, q, ton, g, fin=0 if q > .55 else 1, **o)
+        if libre(a, c, q) and (o.get("eau") or np.ptp(v.sol([(a, c), (a + q, c), (a - q, c), (a, c + q), (a, c - q)])) < 1.5 * q): rocher(v, a, c, q, ton, g, fin=0 if q > .55 else 1, **o)
 
 
 def batir(v):

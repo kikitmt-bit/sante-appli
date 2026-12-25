@@ -230,8 +230,8 @@ def batir(R):
     cascade(v, 1640, 1744, (10.5, 19.5, 28.5, 38, 48), 21); cascade(v, 1826, 2640, (10.5, 19.5, 28.5, 38, 48, 59), 22); cascade(v, 1470, 1548, (11, 20, 30, 41), 23, .3); cascade(v, 1552, 1630, (34, 43, 53), 24, .25); cascade(v, 1746, 1826, (36, 45, 54, 63), 25); colline(v, 26)
     derriere(v, 1330, 1392, (17, 29), 31, .3); derriere(v, 1476, 1745, (17.5, 28, 40, 54), 32); derriere(v, 1840, 2600, (17.5, 28, 40), 33, .3)
     # le parapet, face à la mer
-    RO.parapet(v, 1330, 1392, 1, trous); RO.parapet(v, 1444, 1558, 1, trous); RO.parapet(v, 1622, 1764, 1, trous); RO.parapet(v, 1812, 2664, 1, trous)
-    for nom, k, o in (("moulins", (1, 0, 5, 4), [(-303.4, 10.2, 1.25)]), ("vue", (0, 5, 4, 3, 2), []), ("eglise", ((-14., 24.6), 5, 4, 3, 2), [])): place(v, nom, k, o)
+    RO.parapet(v, 1330, 1397, 1, trous); RO.parapet(v, 1444, 1562, 1, trous); RO.parapet(v, 1622, 1770, 1, trous); RO.parapet(v, 1812, 2664, 1, trous)
+    for nom, k, o in (("moulins", (1, 0, 5, 4), [(-303.4, 10.2, 1.25)]), ("vue", (0, 5, 4, 3, 2), []), ("eglise", ((-17.2, 25.2), 9, 8, 7, 6), [])): place(v, nom, k, o)
     places(v, g); flancs(v); grece_rochers.batir(v); planter(v); return v
 
 
@@ -249,7 +249,7 @@ def massif(v, q):
     """au bout de la place des moulins, un coin de terre devant la maison rose : un petit mur le retient, des fleurs derrière"""
     from grece_route import muret
     from grece_trace import tirer
-    A = tirer([(-262.3, 30.4), (-284., 26.45)], .3); A = A[:int((v.R.voie.place(*A.T)[0] <= demi(1455) + .62).argmax())];   # jusqu'à la route, jamais de l'autre côté
+    A = tirer([(-262.2, 30.4), (-279., 27.86)], .3); A = A[:int((v.R.voie.place(*A.T)[0] <= demi(1455) + .62).argmax())];   # jusqu'à la route, jamais de l'autre côté
     u0 = float(v.R.voie.place(*A[-1:].T)[1][0]); B = v.point(np.arange(u0 + .8, 1465.2, .5), -(demi(1455) + .62)); P = np.r_[A, B]; y = v.R.plat(P[:, 0].copy(), P[:, 1].copy()); muret(v, np.c_[P[:, 0], y, P[:, 1]], haut=.50, large=.30, rond=.07); c = P.mean(0) * .5 + np.array(q) * .2 + np.array([-262.2, 30.]) * .3
     for dx, dz, s, k in ((0, 0, "bougainvillier", 1.9), (-1.9, -.9, "agave", .9), (1.4, 1.2, "geranium", 1.0), (-.6, 1.3, "geranium", .9), (2.4, -.9, "agave", .75), (-3.4, -.6, "geranium", .9)): x, z = c + [dx, dz]; v.plantes.append((s, x, float(v.sol([x, z])[0]), z, k, None))
 
@@ -277,7 +277,8 @@ def places(v, g):
         b.fin = 0
     rond(-171, 119.5, "olivier", 1.05); tables(-188., 114.5, (.90, .42), 4, BLEU[1]); tables(-160., 121., (.90, -.42), 4, BLEU[1])
     rond(-1., 35.5, "olivier", 1.2, 1.6); tables(14., 37.5, (1, .04), 5, TURQ[1], toile=BLANC); [v.plantes.append(("palmier", x, float(v.sol([x, z])[0]), z, k, None)) for x, z, k in ((46.6, 25.2, 1.1), (45.8, 42.6, 1.25))]; [jarre(*q) for q in ((47.4, 29.2), (47.4, 36.2))]
-    rond(-295.5, 6., "figuier", 1.05, 1.4); [jarre(*q) for q in ((-300.5, 1.5), (-296., -8.5))]; b = v.poser((42.5, 39.5), (.8, .6)); b.rue_y = None; fanion(b, (0, float(v.sol([42.5, 39.5])[0]), 0), 7.5)
+    rond(-294.5, 7.5, "figuier", 1.05, 1.4); tables(-296.4, -9., (-.41, .912), 4, BLEU[1], 2.9); [jarre(*q) for q in ((-302.4, 4.6), (-293.6, -13.), (-280.2, 24.6))]   # la terrasse du moulin, face à la mer
+    b = v.poser((42.5, 39.5), (.8, .6)); b.rue_y = None; fanion(b, (0, float(v.sol([42.5, 39.5])[0]), 0), 7.5)
 
 
 BORD = (("agave", 4), ("barbarie", 2.5), ("bougainvillier", 2.2), ("laurier", 2), ("thym", 4), ("genet", 2), ("epis", 2.5)); ARBRES = (("cypres", 5), ("olivier", 2), ("figuier", 1), ("citronnier", 1)); CHAMP = (("olivier", 3), ("figuier", 1), ("barbarie", 3), ("cypres", 1.2), ("agave", 2), ("epis", 2), ("genet", 2))
@@ -309,31 +310,42 @@ def planter(v):
 
 
 def flancs(v, graine=61):
-    """les murs nus qu'on voit de la route : une fenêtre ou deux par étage, leurs volets, parfois une bougainvillée au coin ; une chapelle n'a qu'une petite fenêtre ronde du haut"""
-    from grece_formes import Plan
-    g = np.random.default_rng(graine); bati = emprise(v, -640, -460, 2800, 880); C = np.c_[v.R.chemin[:2]]; n = 0
+    """les murs nus qu'on voit de la route : une fenêtre ou deux par étage, leurs volets, parfois une bougainvillée au coin ; une chapelle n'a qu'une petite fenêtre en arc.
+    Des rayons partent de chaque fenêtre possible : derrière elle, le mur ; devant elle, un mètre libre ; et la route en face, d'au moins deux endroits. Sinon, pas de fenêtre"""
+    from grece_formes import Plan, triangles
+    from grece_lumiere import Scene
+    g = np.random.default_rng(graine); C = np.c_[v.R.chemin[:2]]; Yc = v.sol(C) + 2.1; T, K = triangles(v.L); scene = Scene(T, K); M, W, n = [], [], 0
     for b in list(v.L):
         if getattr(b, "muret", False) or getattr(b, "flot", None) is not None or b.lieu[0] > 1875: continue
-        saint = getattr(b, "saint", False); t = max((np.asarray(d[3])[0] for d in b.dessins), key=lambda q: np.ptp(q[1])) if b.dessins else BLEU   # la couleur de ses volets
         for c in list(b.cartes):
             if type(c) is not Plan or c.trous or c.pres or c.fin or abs(c.v[1]) < .9: continue
-            P = c.o + c.F[:, :1] * c.u + c.F[:, 1:] * c.v; k = un(np.array([c.u[0], c.u[2]])); a = (P[:, [0, 2]] @ k).min(); l = (P[:, [0, 2]] @ k).max() - a; haut = P[:, 1].max(); nx = np.array([-k[1], k[0]]); m = P[:, [0, 2]].mean(0); m = m + k * (a + l / 2 - m @ k); rond = len(c.F) != 4
-            if l < 2.9 or haut - P[:, 1].min() < 2.6 or c.n[0] * nx[0] + c.n[2] * nx[1] < .5: continue
-            i = np.array(v.R.arbre.query_ball_point(m, 135.), int)[::3]
+            P = c.o + c.F[:, :1] * c.u + c.F[:, 1:] * c.v; k = un(np.array([c.u[0], c.u[2]])); a = (P[:, [0, 2]] @ k).min(); l = (P[:, [0, 2]] @ k).max() - a; haut = P[:, 1].max(); nx = np.array([-k[1], k[0]]); m = P[:, [0, 2]].mean(0); m = m + k * (a + l / 2 - m @ k)
+            if l < 2.7 or haut - P[:, 1].min() < 2.4 or c.n[0] * nx[0] + c.n[2] * nx[1] < .5: continue
+            i = np.array(v.R.arbre.query_ball_point(m, 135.), int); i = np.sort(i)[::3]; D = C[i] - m; d = np.linalg.norm(D, axis=1); q = D @ nx > .22 * d; i, d = i[q], d[q]
             if not len(i): continue
-            D = C[i] - m; d = np.linalg.norm(D, axis=1); q = D @ nx > .27 * d
-            if not q.any(): continue
-            j = np.flatnonzero(q)[d[q].argmin()]; d = d[j]; s = np.arange(3., d - 2.5, 1.); ouvert = bati(*(m + D[j] / d * s[:, None]).T) > .6 if len(s) else np.ones(1, bool)
-            if min(bati(*(m + nx * 1.7 + k * e)[:, None])[0] for e in (-l * .25, 0, l * .25)) < .75 or bati(*(m + nx * 3.)[:, None])[0] < 1.7 or ouvert.mean() < (.99 if d < 30 else .8): continue
-            o = m - k * l / 2; f = v.poser(o, k, m); f.rue_y = None; f.muret = True; f.sobre = d > 42; sol = max(float(v.sol(o + k * s + nx * .3)[0]) for s in (l * .2, l * .5, l * .8)); y = sol + 1.15; cols = [l / 2] if l < 5.4 or rond else [l * .29, l * .71] if l < 10.5 else [l * .2, l * .5, l * .8]; n += 1
-            if saint: f.dessin((0, 0, .03), S, Y, forme(l / 2 - .3, y + .45, .6, 1.05, .3), "petite", verre(BLEU), sort=.01); continue
-            while y + (2.6 if rond and y > sol + 2 else 1.45) < haut:
-                for x in cols:
-                    f.dessin((0, 0, .03), S, Y, forme(x - .4, y, .8, 1.1), "fenetre", verre(t), sort=.01); [f.dessin((x_, y, .045), S, Y, (.42, 1.1), "volet", t) for x_ in (x - .85, x + .43)]
-                    if not f.sobre: f.fin = 1; f.bloc((x - .52, y - .10, 0), (x + .52, y, .11), BLANC, "bd"); f.fin = 0
-                y += 3.
-            p = C[i[j]]; c0 = min((o + k * .7 + nx * .5, o + k * (l - .7) + nx * .5), key=lambda q: np.hypot(*(q - p)))
-            if g.random() < (.55 if d < 30 else .25) and float(v.R.roule(*c0[:, None])[0]) > .9 and np.ptp(v.sol(c0 + np.array([(0, 0), (.9, 0), (-.9, 0), (0, .9), (0, -.9)]))) < 1.1: v.plantes.append(("bougainvillier", c0[0], float(v.sol(c0)[0]), c0[1], g.uniform(1.9, 2.8), roses(g)))
+            i = i[np.linspace(0, len(i) - 1, min(len(i), 16)).astype(int)]; o = m - k * l / 2; sol = max(float(v.sol(o + k * s + nx * .3)[0]) for s in (l * .2, l * .5, l * .8))
+            if haut - sol < 2.7: continue
+            saint = getattr(b, "saint", False); cols = [l / 2] if l < 5.2 or saint else [l * .29, l * .71] if l < 10.5 else [l * .2, l * .5, l * .8]; rangs = [sol + 1.6] if saint else [*np.arange(sol + 1.15, haut - 1.42, 3.)] or [haut - 1.85]; haute = haut - 2.0
+            for y in rangs + ([haute] if not saint and haute - rangs[-1] > .4 else []): W += [(len(M), x, y, y == haute and y not in rangs) for x in cols]   # la dernière rangée : au ras du toit, pour un mur caché en bas
+            M.append((b, o, k, nx, l, i, float(d.min()), sol, haut))
+    m, x, y, secours = (np.array(q) for q in zip(*W)); O, K_, N = (np.array([q[j] for q in M])[m] for j in (1, 2, 3)); d3 = lambda q: np.c_[q[:, 0], np.zeros(len(q)), q[:, 1]]; c0 = O + K_ * x[:, None]; c0 = np.c_[c0[:, 0], y + .55, c0[:, 1]]; N, K_ = d3(N), d3(K_); bon = np.ones(len(m), bool); vu = np.zeros(len(m), int)
+    for e, h in ((0, 0), (-.95, -.5), (.95, -.5), (-.95, .72), (.95, .72)):
+        p = c0 + K_ * e + [0, h, 0]; r = scene.S.run((p + N * .4).astype("f4"), (-N).astype("f4"), query="DISTANCE"); bon &= np.abs(r - .4) < .05; bon &= scene.libre(p + N * .08, N, 1.05)
+    j = np.flatnonzero(bon); A = np.repeat(j, [len(M[q][5]) for q in m[j]]); B = np.concatenate([M[q][5] for q in m[j]]); oeil = np.c_[C[B, 0], Yc[B], C[B, 1]]; clair = np.ones(len(A), bool)
+    for e, h in ((0, 0), (-.45, .4), (.45, .4)): p = c0[A] + K_[A] * e + [0, h, 0] + N[A] * .06; D = oeil - p; r = np.linalg.norm(D, axis=1); clair &= scene.libre(p, D / r[:, None], r - .6)
+    np.add.at(vu, A, clair); bon &= vu >= np.minimum(2, np.array([len(M[q][5]) for q in m])); pres = np.full(len(m), 999.); np.minimum.at(pres, A[clair], np.linalg.norm(oeil - c0[A], axis=1)[clair])
+    for q, (b, o, k, nx, l, i, d, sol, haut) in enumerate(M):
+        ici = np.flatnonzero((m == q) & bon & ~secours); ici = ici if len(ici) else np.flatnonzero((m == q) & bon)
+        if not len(ici): continue
+        t = max((np.asarray(e[3])[0] for e in b.dessins), key=lambda e: np.ptp(e[1])) if b.dessins else BLEU   # la couleur de ses volets
+        d = pres[ici].min(); f = v.poser(o, k, o + k * l / 2); f.rue_y = None; f.muret = True; f.sobre = d > 42; n += 1
+        for w in ici:
+            a, h = x[w], y[w]
+            if getattr(b, "saint", False): f.dessin((0, 0, .03), S, Y, forme(a - .3, h + .1, .6, 1.05, .3), "petite", verre(BLEU), sort=.01); continue
+            f.dessin((0, 0, .03), S, Y, forme(a - .4, h, .8, 1.1), "fenetre", verre(t), sort=.01); [f.dessin((e, h, .045), S, Y, (.42, 1.1), "volet", t) for e in (a - .85, a + .43)]
+            if not f.sobre: f.fin = 1; f.bloc((a - .52, h - .10, 0), (a + .52, h, .11), BLANC, "bd"); f.fin = 0
+        p = C[i[np.linalg.norm(C[i] - o, axis=1).argmin()]]; e = min((o + k * .7 + nx * .5, o + k * (l - .7) + nx * .5), key=lambda e: np.hypot(*(e - p)))
+        if not getattr(b, "saint", False) and g.random() < (.55 if d < 30 else .25) and float(v.R.roule(*e[:, None])[0]) > .9 and scene.libre(np.array([[e[0], sol + 1.2, e[1]]]), np.array([[nx[0], 0, nx[1]]]), 1.)[0] and np.ptp(v.sol(e + np.array([(0, 0), (.9, 0), (-.9, 0), (0, .9), (0, -.9)]))) < 1.1: v.plantes.append(("bougainvillier", e[0], float(v.sol(e)[0]), e[1], g.uniform(1.9, 2.8), roses(g)))
     return n
 
 

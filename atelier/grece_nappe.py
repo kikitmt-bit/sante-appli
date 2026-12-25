@@ -9,6 +9,7 @@ from relief import lisse
 
 QUAI, ROUTE, RUELLE, TERRE = 1, 2, 3, 4   # ce qui se roule : le quai en grandes dalles, la route en béton clair, les ruelles en pierres aux joints blancs, les chemins de terre
 U_QUAI, U_TROTTOIR, U_RUELLE, U_CAP, U_HAUT = 176, 1186, 1352, 3087, 3950   # au mètre de l'axe : la fin du quai, les premières maisons du village, le début des ruelles ; après la chapelle du cap, la petite route ; puis les dalles du monastère
+SORTIE = {-1: 2650, 1: 2668}   # où finissent les dalles au pied des murs, à gauche et à droite : à la dernière maison, au début du mur de pierre
 
 
 def sorte(R, x, z):
@@ -25,7 +26,7 @@ def pave(R, x, z, f):
     """ce qui est pavé sans se rouler, au bord des ruelles et des places du village ; f : la distance au bord de ce qui se roule"""
     k = (f >= 0) & (f < PAVE); i = np.flatnonzero(k)
     if not len(i): return k
-    a, b = x[i], z[i]; d, u = R.voie.place(a, b, 60.)[:2]; q = (d - demi(u) < PAVE + .02) & (((u > U_TROTTOIR) & (u < 2668)) | (u > U_HAUT))
+    a, b = x[i], z[i]; d, u, _, c = R.voie.place(a, b, 60.)[:4]; q = (d - demi(u) < PAVE + .02) & (((u > U_TROTTOIR) & (u < np.where(c > 0, SORTIE[1], SORTIE[-1]))) | (u > U_HAUT))
     for nom, P in PLACES.items():
         if nom not in ("quai", "cap"): q |= grece_trace.polygone(P, a, b) < PAVE + .02
     l = R.branches["haute"]; q |= l.place(a, b, 60.)[0] - l.demi < PAVE + .02; k[i] = q; return k
@@ -42,6 +43,8 @@ def aretes(R):
         if not memes: garder(np.stack([np.interp(np.arange(0, len(q) - 1, .25), np.arange(len(q)), q[:, i]) for i in (0, 1)], 1), lambda p: R.roule(*p.T) < -.06)
     dedans = lambda p: R.roule(*p.T) < -.06; garder(tirer([*PLACES["quai"][16:19]], .25), dedans)   # le bout du quai, en travers de la route
     for u in (U_RUELLE, U_CAP, U_HAUT): p, w = R.axe[u], n[u]; d = demi(u) + (6. if u == U_CAP else 0); garder(tirer([p - w * d, p + w * d], .25), dedans)
+    tour = lambda p: (R.roule(*p.T) > .06) & (R.roule(*p.T) < .84)   # le bout des dalles au pied des murs : coupé d'équerre
+    for u, c in ((U_TROTTOIR, -1), (U_TROTTOIR, 1), (SORTIE[-1], -1), (SORTIE[1], 1), (U_HAUT, -1), (U_HAUT, 1)): p, w = R.axe[u], n[u] * c; garder(tirer([p + w * (demi(u) - .1), p + w * (demi(u) + 1.1)], .05), tour)
     return L
 
 
