@@ -1,4 +1,4 @@
-"""La nature : des sorties entières, sans image (sauf quand une bête arrive : là, on regarde).   python tests/vie.py [petit-col voie-verte grece grece-soir] [jour nuit …] [--page dist]
+"""La nature : des sorties entières, sans image (sauf quand une bête arrive : là, on regarde).   python tests/vie.py [petit-col voie-verte grece grece-soir grece-nuit] [jour nuit …] [--page dist]
 Jamais sur la route, jamais l'une dans l'autre, jamais une apparition sous nos yeux, jamais un troupeau hors de son pré, jamais une erreur ; ce qu'on a rencontré, ce que ça coûte.
 Dans le jeu les bêtes sont rares ; ici, on en fait venir soixante-dix fois plus, et il y a toujours un troupeau. « rare » : la vraie fréquence, sur des heures de route.   python tests/vie.py rare"""
 import argparse, json, sys
@@ -27,7 +27,7 @@ RARE = r"""async ([heures, v]) => {   // des heures de route, sans image : combi
   nouvelleScene = vraie; troupeauMaj = tr; loinMaj = lo; pluieDepart = plu; return {aucune: N.filter(n => !n).length / heures, moyenne: N.reduce((a, b) => a + b) / heures, plus: Math.max(...N), troupeaux: troupeaux / heures, Q}; }"""
 
 
-CIRCUITS = ("petit-col", "voie-verte", "grece", "grece-soir")   # l'île a ses deux heures à elle : pas d'autre ambiance
+CIRCUITS = ("petit-col", "voie-verte", "grece", "grece-soir", "grece-nuit")   # l'île a ses trois heures à elle : pas d'autre ambiance
 
 
 def rare(circuit, page):

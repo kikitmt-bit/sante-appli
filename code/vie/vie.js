@@ -6,7 +6,7 @@
    Elles nous entendent venir : les vaches lèvent la tête, les oiseaux s'envolent, le chevreuil s'enfuit. On les coupe dans les Options.
      ?vie=0 : personne ; ?vie=heron : celui-là d'abord, tout de suite ; un essai (?diag) : personne, sauf si on le demande. */
 const CLE_VIE = "bulle_vie", CLE_VIE_VUS = "bulle_vie_vus", VIE_VEUT = (v => v && v !== "1" && v !== "0" ? v : null)(PARAMS.get("vie"));
-const LIEUX_VIE = {"velo-col": "petit-col", "voie-verte": "voie-verte", grece: typeof MORCEAUX !== "undefined" && MORCEAUX.soir ? "grece-soir" : "grece"}[COL.id];   // les circuits où la nature sait où se poser ; ailleurs (un nouveau circuit), rien : ni bêtes, ni ciel tiré au sort
+const LIEUX_VIE = {"velo-col": "petit-col", "voie-verte": "voie-verte", grece: typeof MORCEAUX === "undefined" ? "" : MORCEAUX.nuit ? "grece-nuit" : MORCEAUX.soir ? "grece-soir" : "grece"}[COL.id];   // les circuits où la nature sait où se poser ; ailleurs (un nouveau circuit), rien : ni bêtes, ni ciel tiré au sort
 const VIE = {voulue: !!LIEUX_VIE && (PARAMS.has("vie") ? PARAMS.get("vie") !== "0" : !PARAMS.has("diag") && lireReglage(CLE_VIE, 1) !== 0), L: null, troupes: new Map(), scenes: [], prochain: 0, m: 0, sAvant: null, vus: [], derniers: [], moi: new THREE.Vector3(), t: 0, dit: 0, vues: 0, triangles: 0};
 const entre2 = (a, b) => a + (b - a) * Math.random(), parmi = L => L[Math.floor(Math.random() * L.length)], versZero = (v, k) => v * k, tourner = (a, b, k) => { let d = (b - a) % 6.28318; if (d > 3.14159) d -= 6.28318; if (d < -3.14159) d += 6.28318; return a + d * k; };
 /* ---- les endroits ---- */

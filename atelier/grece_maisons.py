@@ -58,7 +58,7 @@ def monter(b, x, y, l, h, o, prof, n, arc=0.):
 
 def porte(b, x, y, tons, l=1.0, h=2.1, arc=0., sorte="porte", loin=False, **k):
     """une porte ; ronde du haut, elle garde son imposte en éventail"""
-    if k.get("seuil") is not None and not loin: b.portes = [*getattr(b, "portes", []), (x, x + l)]; y, h, k["seuil"], k["pied"] = monter(b, x, y, l, h, k.get("o", 0.), k.get("prof", .2), k["seuil"], arc)
+    if k.get("seuil") is not None and not loin: b.portes = [*getattr(b, "portes", []), (x, x + l)]; y, h, k["seuil"], k["pied"] = monter(b, x, y, l, h, k.get("o", 0.), k.get("prof", .2), k["seuil"], arc); b.seuils = [*getattr(b, "seuils", []), (x, l, y, h, k.get("o", 0.))]
     if arc and not loin and l > .95 and arc > .3: F = ouvrir(b, x, y, l, h, None, None, arc, **k); p = k.get("prof", .2); o = k.get("o", 0.); b.dessin((0, 0, o - p), S, Y, forme(x, y, l, h - arc), sorte, tons, sort=p + .03); G = forme(x, y, l, h, arc)[2:]; b.dessin((0, 0, o - p), S, Y, G, "lunette", verre(tons), sort=p + .03); return F
     return ouvrir(b, x, y, l, h, sorte, tons, arc, loin=loin, **k)
 fenetre = lambda b, x, y, tons, l=.85, h=1.05, arc=0., sorte="fenetre", **k: ouvrir(b, x, y, l, h, sorte, verre(tons) if sorte in ("fenetre", "vitree", "petite", "lunette") else tons, arc, **k)
@@ -100,6 +100,7 @@ def voute(b, w, p, bas, naissance, r, ton, trous=(), fronton=.24, e=.32, simple=
 
 def coupole(b, c, r, ton, n=16, m=6, haut=1.02, fond=0.):
     """une demi-sphère posée en c ; fond : l'angle où elle commence"""
+    if r > 1.2 and ton is COUPOLE: b.domes = [*getattr(b, "domes", []), (np.array(c, float), r)]   # la nuit, une lumière cachée à son pied
     a, t = np.linspace(0, 2 * np.pi, n + 1), np.linspace(fond, np.pi / 2, m + 1); G = np.stack([c[0] + r * np.cos(t)[None] * np.cos(a)[:, None], c[1] + r * haut * np.broadcast_to(np.sin(t), (n + 1, m + 1)), c[2] + r * np.cos(t)[None] * np.sin(a)[:, None]], -1); b.grille(G, ton, -1)
 
 
@@ -122,7 +123,7 @@ def cloche(b, p, r=.24): p = np.array(p, float); b.piece("tube", [p, p - Y * r *
 
 def clocher(b, x, o, y, w=2.6, e=.55, ton=BLANC, etages=(2, 1), h=2.3, arche_=.62):
     """un clocher-mur : des arcades l'une sur l'autre, une cloche dans chacune ; (x, o) : son coin, y : son pied"""
-    L, T, k = [], [], []; larg = [w * n / etages[0] for n in etages]; yy = y
+    L, T, k = [], [], []; larg = [w * n / etages[0] for n in etages]; yy = y; b.clochers = [*getattr(b, "clochers", []), (x + w / 2, y, o, e, w)]
     for i, (n, l) in enumerate(zip(etages, larg)):
         x0 = x + (w - l) / 2; pas = l / n; a = min(arche_, pas * .52)
         for j in range(n): c = x0 + pas * (j + .5); T.append(forme(c - a / 2 - .12, yy + .45, a + .24, h - .85, a / 2 + .12)); k.append((c, yy + h - .62 - a / 4))

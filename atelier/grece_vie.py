@@ -1,4 +1,4 @@
-"""Où une bête peut se poser sur l'île : écrit coureur/vie-lieux-grece.gz et vie-lieux-grece-soir.gz, dans le format de vie_lieux.py.   python atelier/grece_vie.py   (~1 min ; à refaire quand le décor change)
+"""Où une bête peut se poser sur l'île : écrit coureur/vie-lieux-grece.gz, vie-lieux-grece-soir.gz et vie-lieux-grece-nuit.gz, dans le format de vie_lieux.py.   python atelier/grece_vie.py   (~1 min ; à refaire quand le décor change)
 Cinq rencontres, parmi celles que Kiki a validées (25/12), rares et chacune chez elle : un chat sur un muret, près des maisons ; de petits oiseaux sur un parapet ; des moineaux sur une place ;
 des papillons au-dessus des fleurs du bord de la route ; des hirondelles au-dessus du vide, là où aucun clocher ne monte. Tout est lu dans le décor fabriqué (niveau-grece/) ; ce qui se voit de la route est calculé par lancer de rayons."""
 import gzip, json, struct, sys, time
@@ -12,7 +12,7 @@ from grece_camera import un
 ICI = Path(__file__).resolve().parent.parent; NIVEAU, BOUT = ICI / "niveau-grece", 8
 TYPES = {"Float32Array": "f4", "Int8Array": "i1", "Int16Array": "i2", "Uint8Array": "u1", "Uint16Array": "u2", "Uint32Array": "u4"}
 RELIEFS = []; SOLS, MURS = {"sol", "dalles", "quai", "roche", "pays", "paysRoche"}, {"blanc", "dessins", "troncs", "barques"}
-SOLEIL = {"grece": un(np.array([-.727, .515, .454])), "grece-soir": un(np.array([-.848 * np.cos(np.radians(9.)), np.sin(np.radians(9.)), .530 * np.cos(np.radians(9.))]))}   # comme grece_lumiere.py
+SOLEIL = {"grece": un(np.array([-.727, .515, .454])), **{f"grece-{h}": un(np.array([-.848 * np.cos(a), np.sin(a), .530 * np.cos(a)])) for h, a in (("soir", np.radians(9.)), ("nuit", np.radians(17.)))}}   # comme grece_lumiere.py
 
 
 def lire(f):

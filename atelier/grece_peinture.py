@@ -60,13 +60,18 @@ def couleurs(R, x, z, h, raide, falaise, bati=None, herbe=None):
     poser(SEL, lisse(4.2, 1.6, h + .5 * n3) * lisse(-.2, .2, mer) * .7); poser(MOUILLE, lisse(1.15, .35, h + .25 * n3) * .9); return C
 
 
+def hasard(i, j, k):
+    """un nombre de 0 à 1 pour la case (i, j) du pays, toujours le même : deux images du même endroit s'accordent"""
+    h = (i.astype(np.int64) * 374761393 + j.astype(np.int64) * 668265263 + k * 1442695041).astype(np.uint64) & np.uint64(0xffffffff); h = ((h ^ (h >> np.uint64(13))) * np.uint64(1274126177)) & np.uint64(0xffffffff); return ((h ^ (h >> np.uint64(16))) & np.uint64(0xffffffff)).astype(float) / 2 ** 32
+
+
 def buissonner(R, C, x0, z0, pas):
     """les coussins de thym et de genêt, au loin seulement (près de la route, ce sont de vraies plantes) : dessinés un par un sur l'image du sol, ronds, un côté au soleil, l'autre à l'ombre ; peints d'un grand coup de pinceau, ils faisaient des taches"""
     from grece_bout import VIGNES
-    n, m = C.shape[:2]; t = 2.9 if pas < 1 else 9.; g = np.random.default_rng(int(abs(x0) * 7 + abs(z0))); X, Z = np.meshgrid(np.arange(x0, x0 + m * pas, t), np.arange(z0, z0 + n * pas, t)); P = np.c_[X.ravel(), Z.ravel()] + g.uniform(.1, .9, (X.size, 2)) * t; x, z = P.T; axe = R.arbre.query(P)[0]; D, U, _, c = R.voie.place(x, z, 60.)[:4]; d = -D * c
-    k = lisse(-.35, 1.15, .75 * bruit(x, z, 21, 62) + .65 * bruit(x, z, 7.5, 63)) * lisse(34, 62, axe) * (1 - .9 * lisse(26, -14, polygone(SOLIDE, x, z))); garde = (g.random(len(P)) < .75 * k) & (paquets(R.roule, x, z) > 1.6) & (paquets(R.eau, x, z) > 5) & (np.hypot(*raideur(R, x, z, 2.)) < .62) & ~np.any([(U > a - 2) & (U < b + 2) & (d > p) & (d < q + 2) for a, b, p, q in VIGNES], axis=0); P = P[garde]; r = (.42 + .85 * g.random(len(P)) ** 2) * (1 if pas < 1 else 2.2)
-    for (x, z), r, v in zip(P, r, g.uniform(.86, 1.16, len(P))):
-        e = 1.9 * r + pas; i0, i1, j0, j1 = max(0, int((z - e - z0) / pas)), min(n, int((z + e - z0) / pas) + 2), max(0, int((x - e - x0) / pas)), min(m, int((x + e - x0) / pas) + 2); a, b = (x0 + (np.arange(j0, j1) + .5) * pas - x) / r, ((z0 + (np.arange(i0, i1) + .5) * pas - z) / r)[:, None]; w = .5 * pas / r; o = np.hypot(a + VERS[0] * .55, b + VERS[1] * .55); q = np.hypot(a, b) * (1 + .09 * np.sin(5 * np.arctan2(b, a) + 9 * v)); I = C[i0:i1, j0:j1]; I *= 1 - .26 * lisse(1.12 + w, .82 - w, o)[..., None]; k = lisse(1 + w, 1 - w, q)[..., None] * .85; I += (BUISSON * v * (1 + .24 * np.clip(a * VERS[0] + b * VERS[1], -1, 1))[..., None] - I) * k
+    n, m = C.shape[:2]; t = 2.9 if pas < 1 else 9.; I, J = (q.ravel() for q in np.meshgrid(np.arange(int(np.floor(x0 / t)) - 2, int((x0 + m * pas) / t) + 3), np.arange(int(np.floor(z0 / t)) - 2, int((z0 + n * pas) / t) + 3))); g = lambda k: hasard(I, J, k); P = np.c_[I + .1 + .8 * g(1), J + .1 + .8 * g(2)] * t; x, z = P.T; axe = R.arbre.query(P)[0]; D, U, _, c = R.voie.place(x, z, 60.)[:4]; d = -D * c
+    k = lisse(-.35, 1.15, .75 * bruit(x, z, 21, 62) + .65 * bruit(x, z, 7.5, 63)) * lisse(34, 62, axe) * (1 - .9 * lisse(26, -14, polygone(SOLIDE, x, z))); garde = (g(3) < .75 * k) & (paquets(R.roule, x, z) > 1.6) & (paquets(R.eau, x, z) > 5) & (np.hypot(*raideur(R, x, z, 2.)) < .62) & ~np.any([(U > a - 2) & (U < b + 2) & (d > p) & (d < q + 2) for a, b, p, q in VIGNES], axis=0); P = P[garde]; r = (.42 + .85 * g(4)[garde] ** 2) * (1 if pas < 1 else 2.2)
+    for (x, z), r, v in zip(P, r, .86 + .3 * g(5)[garde]):
+        e = 1.9 * r + pas; i0, j0 = max(0, int((z - e - z0) / pas)), max(0, int((x - e - x0) / pas)); i1, j1 = max(i0, min(n, int((z + e - z0) / pas) + 2)), max(j0, min(m, int((x + e - x0) / pas) + 2)); a, b = (x0 + (np.arange(j0, j1) + .5) * pas - x) / r, ((z0 + (np.arange(i0, i1) + .5) * pas - z) / r)[:, None]; w = .5 * pas / r; o = np.hypot(a + VERS[0] * .55, b + VERS[1] * .55); q = np.hypot(a, b) * (1 + .09 * np.sin(5 * np.arctan2(b, a) + 9 * v)); I = C[i0:i1, j0:j1]; I *= 1 - .26 * lisse(1.12 + w, .82 - w, o)[..., None]; k = lisse(1 + w, 1 - w, q)[..., None] * .85; I += (BUISSON * v * (1 + .24 * np.clip(a * VERS[0] + b * VERS[1], -1, 1))[..., None] - I) * k
     return C
 
 

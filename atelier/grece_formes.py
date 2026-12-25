@@ -5,12 +5,13 @@ import cv2, numpy as np, mapbox_earcut
 from scipy import ndimage
 import batiment, emballage, grece_lumiere, grece_motifs, motifs
 from batiment import O, S, Y, souder
-from grece_lumiere import SOIR, ton
+from grece_lumiere import HEURE, ton
 from grece_trace import bruit
 
 TAILLE = 2048   # le côté de clarte.webp
 RECUL = .015   # voir ecarter
-VITRE, LAMPE = np.array((.11, .19, .28)), np.array((1., .80, .46))   # une vitre ; la même, quand quelqu'un a allumé
+VITRE, LAMPE, FLAMME = np.array((.11, .19, .28)), np.array((1., .80, .46)), np.array((1., .905, .64))   # une vitre ; la même, quand quelqu'un a allumé ; celle d'une lanterne
+allume = lambda C: (np.abs(C - LAMPE) < 1e-6).all(-1, keepdims=True) | (np.abs(C - FLAMME) < 1e-6).all(-1, keepdims=True)   # ce qui brille tout seul
 un = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 pair = lambda n: int(max(2, np.ceil(n / 2) * 2))
 aire = lambda F: (F[:, 0] * np.roll(F[:, 1], -1) - F[:, 1] * np.roll(F[:, 0], -1)).sum() / 2
@@ -102,9 +103,9 @@ class Bati(batiment.Maison):
         if not s.fin and not grille:
             b = V.max(0) - (0, .10 * (V.max(0) - a)[1] if len(F) > 5 else 0); R = np.array([a, (b[0], a[1]), b, (a[0], b[1])]); U = motifs.place(motif, np.array([(0, 0), (1, 0), (1, 1), (0, 1.)])); Q = p + n * sort + R[:, :1] * u + R[:, 1:] * v; s.loins += [(Q[t], np.array([n] * 3), U[t], K) for t in ([0, 1, 2], [0, 2, 3])]
     def allumer(s, p, tons):
-        """le soir, une vitre sur trois est allumée ; toujours les mêmes"""
-        if not SOIR or np.abs(tons[0] - VITRE).max() > 1e-6: return tons
-        q = np.floor(s.poser(np.asarray(p, float)) * 3.).astype(int); return np.r_[[LAMPE], tons[1:]] if (q[0] * 73 + q[1] * 179 + q[2] * 283) % 97 < 34 else tons
+        """le soir, une vitre sur trois est allumée ; toujours les mêmes ; la nuit, une sur deux"""
+        if HEURE == "jour" or np.abs(tons[0] - VITRE).max() > 1e-6: return tons
+        q = np.floor(s.poser(np.asarray(p, float)) * 3.).astype(int); return np.r_[[LAMPE], tons[1:]] if (q[0] * 73 + q[1] * 179 + q[2] * 283) % 97 < (34 if HEURE == "soir" else 52) else tons
     def carreler(s, p, u, v, F, motif, tons, grille=False, cale=(0, 0)):
         """un dessin qui se répète, à sa vraie taille"""
         L = s.grilles if grille else s.dessins; n = len(L); s.surface(p, u, v, F, tons, motif=motif, cache=False, grille=grille, cale=cale)
@@ -470,7 +471,7 @@ def emballer(paquet, L, I, glisse):
                 if not k.any(): continue
                 lot = "loin" if q == "loins" else ("toujours", "fin", "pres")[f]
                 if q == "pleins": C = np.clip(X[0][k] * E[k], 0, 1); ajouter("troncs", lot, {"position": P[k], "pigment": np.concatenate([o(C * 255), np.full((*C.shape[:2], 1), 255, "u1")], 2)}, b.lieu); arete("pres", P[k], C, N=N[k])
-                else: C = np.clip(X[1][k] * E[k][:, :, None], 0, 1); C[:, :, 0] = np.where((np.abs(X[1][k][:, :, 0] - LAMPE) < 1e-6).all(2, keepdims=True), LAMPE, C[:, :, 0]) if SOIR else C[:, :, 0]; ajouter("dessins" if q == "loins" else q, lot, {"position": P[k], "uv": X[0][k], "tonA": o(C[:, :, 0] * 255), "tonB": o(C[:, :, 1] * 255), "tonC": o(C[:, :, 2] * 255)}, b.lieu)
+                else: C = np.clip(X[1][k] * E[k][:, :, None], 0, 1); C[:, :, 0] = np.where(allume(X[1][k][:, :, 0]), X[1][k][:, :, 0], C[:, :, 0]) if HEURE != "jour" else C[:, :, 0]; ajouter("dessins" if q == "loins" else q, lot, {"position": P[k], "uv": X[0][k], "tonA": o(C[:, :, 0] * 255), "tonB": o(C[:, :, 1] * 255), "tonC": o(C[:, :, 2] * 255)}, b.lieu)
                 if q == "dessins" and f != 1 and not getattr(b, "sobre", False): arete("pres", P[k], ton_du_bord(X[0][k], C), N=N[k])
     for (nom, lot), M in sorted(G.items()):
         portee = PORTEE["grilles"] if nom == "grilles" else PRES if lot == "pres" else LOIN(0 if nom == "blanc" else 760) if lot == "loin" else PORTEE[lot]; plus = dict(lod=lot in ("pres", "loin"))

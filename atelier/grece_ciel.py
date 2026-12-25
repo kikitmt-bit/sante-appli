@@ -1,7 +1,7 @@
 """Les images et le lointain de l'île, dessinés par le code : le ciel, les nuages, les rides de la mer, les couches de la falaise, les dalles des ruelles, et les îles d'en face (d'après les vraies hauteurs, grece_iles.npz)."""
 import cv2, numpy as np
 from scipy import ndimage
-from grece_lumiere import SOIR, SOL
+from grece_lumiere import HAUT, NUIT, SOIR, SOL, selon
 from relief import lisse
 
 V = lambda *c: np.array(c, float); mele = lambda a, b, t: a * (1 - t[..., None]) + b * t[..., None]; AZ = 212 / 360   # le soleil : ouest-sud-ouest
@@ -17,6 +17,7 @@ def tuile(n, m, long, large, graine, puissance=1.):
 def ciel():
     """de -6 à 70 degrés, la première ligne en bas : bleu franc en haut, presque blanc à l'horizon, doré du côté du soleil. Sans grain, et gardé sans perte : un point de cette image en fait quarante à l'écran, le moindre écart y dessinait une mosaïque"""
     if SOIR: return couchant()
+    if NUIT: return nuit()
     u, y = grille(256, 1024, -.1047198, 1.2217); x = ((u - AZ + .5) % 1 - .5) * 6.2832; c = mele(V(.785, .890, .945), V(.545, .770, .925), lisse(-.01, .16, y)); c = mele(c, V(.330, .615, .880), lisse(.08, .52, y)); c = mele(c, V(.175, .455, .785), lisse(.40, 1.2, y))
     q = np.hypot(x * np.cos(y), y - .541); c = c + V(1, .90, .66) * (.34 * np.exp(-q * q * 7) + .16 * np.exp(-q * q * .9) + .30 * np.exp(-np.abs(y) * 8) * np.exp(-x * x * 1.1))[..., None] * (1 - c); return octets(c)
 
@@ -29,7 +30,13 @@ def couchant():
     q = np.hypot(x * np.cos(y), y - .1571); c = c + V(1., .80, .46) * (.42 * np.exp(-q * q * 26) + .34 * np.exp(-q * q * 3.2) + .22 * np.exp(-np.abs(y) * 9) * np.exp(-x * x * .9))[..., None] * (1 - c); return octets(c)
 
 
-TEINTES = (V(.965, .98, 1.), V(.735, .815, .915), V(.885, .925, .965), V(1., .985, .945)) if not SOIR else (V(1., .800, .715), V(.640, .560, .710), V(.880, .670, .700), V(1., .815, .640))   # les traînées ; un nuage : son ombre, le milieu, sa lumière
+def nuit():
+    """la nuit claire des îles : bleu profond, jamais noir, plus pâle au ras de la mer ; la lune éclaire le ciel autour d'elle. Ses étoiles sont celles du petit col (ambiances/nuit-etoiles.bin), la lune est dessinée par le jeu"""
+    u, y = grille(256, 1024, -.1047198, 1.2217); x = ((u - AZ + .5) % 1 - .5) * 6.2832; c = mele(V(.168, .252, .440), V(.098, .162, .335), lisse(-.02, .26, y)); c = mele(c, V(.050, .090, .220), lisse(.16, .74, y)); c = mele(c, V(.030, .056, .152), lisse(.55, 1.25, y))
+    q = np.hypot(x * np.cos(y), y - HAUT); return octets(c + V(.52, .66, .95) * (.22 * np.exp(-q * q * 34) + .13 * np.exp(-q * q * 3.6) + .10 * np.exp(-np.abs(y) * 9) * np.exp(-x * x * .9))[..., None] * (1 - c))
+
+
+TEINTES = (V(.965, .98, 1.), V(.735, .815, .915), V(.885, .925, .965), V(1., .985, .945)) if not (SOIR or NUIT) else selon(None, (V(1., .800, .715), V(.640, .560, .710), V(.880, .670, .700), V(1., .815, .640)), (V(.340, .430, .620), V(.105, .155, .290), V(.165, .230, .390), V(.360, .450, .640)))   # les traînées ; un nuage : son ombre, le milieu, sa lumière
 def nuages():
     """de 0 à 42 degrés : quelques petits nuages ronds, bas sur l'horizon, et de fines traînées au-dessus (jamais plus haut que 24 degrés : elles deviendraient des anneaux). Trois tons, comme ceux du petit col ; la couleur est déjà multipliée par la transparence"""
     H, L = 768, 4096; h = np.random.default_rng(77); C, A = np.zeros((H, L + 800, 3)), np.zeros((H, L + 800)); px = L / 360; py = H / 42
@@ -104,8 +111,9 @@ def villages(lire, graine=8):
             t = g.uniform(z0, z1); part = np.sin(np.pi * (t - z0) / (z1 - z0)) ** .5   # plus serré, plus bas dans la falaise au milieu du village
             if g.random() > part + .15: continue
             d = g.uniform(-60, 70 * part); bx = np.interp(t, z, X) + eau * d; l, p, h = g.uniform(11, 24), g.uniform(10, 17), g.uniform(7, 13); y = float(lire(np.array([bx]), np.array([t]))[0]); v = np.array([800. - bx, 0, 0. - t]); v *= 60 / np.linalg.norm(v); bx, bz = bx + v[0], t + v[2]   # un peu vers nous : jamais mangé par la falaise
-            teinte = V(1., .97, .91) if g.random() > .14 else (V(.93, .74, .60), V(.95, .84, .62))[g.integers(0, 2)]; a, b, c, e = bx - p / 2, bx + p / 2, bz - l / 2, bz + l / 2; bas, y1 = y - 12, y + h
-            for Q, lum in zip(([(a, bas, e), (a, y1, e), (a, y1, c), (a, bas, c)], [(b, bas, c), (b, y1, c), (b, y1, e), (b, bas, e)], [(a, bas, c), (a, y1, c), (b, y1, c), (b, bas, c)], [(a, y1, c), (a, y1, e), (b, y1, e), (b, y1, c)]), (V(1., .985, .95), V(.62, .70, .83), V(.66, .73, .85), V(.95, .93, .88)) if not SOIR else (V(1.06, .84, .62), V(.60, .55, .70), V(.62, .56, .70), V(.74, .63, .70))):
+            teinte = V(1., .97, .91) if g.random() > .14 else (V(.93, .74, .60), V(.95, .84, .62))[g.integers(0, 2)]; teinte = V(1.85, 1.02, .42) if NUIT and (int(t * 7) + int(d)) % 5 < 2 else teinte   # la nuit, deux maisons sur cinq ont leurs lampes allumées
+            a, b, c, e = bx - p / 2, bx + p / 2, bz - l / 2, bz + l / 2; bas, y1 = y - 12, y + h
+            for Q, lum in zip(([(a, bas, e), (a, y1, e), (a, y1, c), (a, bas, c)], [(b, bas, c), (b, y1, c), (b, y1, e), (b, bas, e)], [(a, bas, c), (a, y1, c), (b, y1, c), (b, bas, c)], [(a, y1, c), (a, y1, e), (b, y1, e), (b, y1, c)]), (V(1., .985, .95), V(.62, .70, .83), V(.66, .73, .85), V(.95, .93, .88)) if not (SOIR or NUIT) else selon(None, (V(1.06, .84, .62), V(.60, .55, .70), V(.62, .56, .70), V(.74, .63, .70)), (V(.42, .51, .70), V(.21, .27, .45), V(.23, .29, .47), V(.34, .42, .61)))):
                 P += Q; C += [teinte * lum] * 4; I += [(n, n + 1, n + 2), (n, n + 2, n + 3)]; n += 4
     return np.array(P), np.array(C), np.zeros((n, 4)), np.array(I), bords
 
@@ -133,9 +141,9 @@ def iles():
             if len(f) < 12: break
             Q = np.r_[Q, E[f]]
         t = T.simplices; c = Q[t].mean(1); t = t[ndimage.map_coordinates(terre.astype(float), [c[:, 1], c[:, 0]], order=1) > .5]; h = hQ; W = np.c_[x0 + Q[:, 0] * p, h - 6. * (h <= 0), z0 + Q[:, 1] * p]; gz, gx = np.gradient(ndimage.gaussian_filter(A, 1.2), p); N = np.stack([-gx, np.ones_like(gx), -gz], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True)
-        m = np.stack([ndimage.map_coordinates(N[..., i], [Q[:, 1], Q[:, 0]], order=1) for i in range(3)], 1); raide = np.hypot(m[:, 0], m[:, 2]) / np.maximum(m[:, 1], .05); jour = np.clip(m @ SOL, 0, 1) * .74 + .45 if not SOIR else np.clip(m @ SOL * 1.25, 0, 1); sec = V(.70, .62, .46); vert = V(.50, .54, .38); bruit = .5 + .5 * np.sin(W[:, 0] * .0051 + 2 * np.sin(W[:, 2] * .0037)); top = sec + (vert - sec) * (.55 * bruit)[:, None]
-        volcan = np.exp(-(((W[:, 0] - 2000) / 1300) ** 2 + ((W[:, 2] - 6400) / 1300) ** 2) ** 2)[:, None] if nom == "caldeira" else 0; top = top * (1 - volcan) + V(.30, .27, .27) * volcan; teinte = top * (jour[:, None] * V(1.06, 1., .92) + (1 - np.minimum(jour, 1))[:, None] * V(.10, .16, .30) if not SOIR else V(.66, .58, .76) + jour[:, None] * V(.72, .34, .02)); r = lisse(.30, .62, raide) * (1 - .8 * (volcan[:, 0] if nom == "caldeira" else 0)) * (nom == "caldeira")
-        if nom == "caldeira": from scipy.spatial import cKDTree; k = lisse(75, 20, cKDTree(np.concatenate(bords)).query(W[:, [0, 2]])[0]) * .75; teinte = teinte + ((V(.93, .90, .85) * np.minimum(jour + .25, 1)[:, None] if not SOIR else V(.70, .60, .70) + V(.30, .18, -.10) * jour[:, None]) - teinte) * k[:, None]; r = r * (1 - k)
+        m = np.stack([ndimage.map_coordinates(N[..., i], [Q[:, 1], Q[:, 0]], order=1) for i in range(3)], 1); raide = np.hypot(m[:, 0], m[:, 2]) / np.maximum(m[:, 1], .05); jour = selon(np.clip(m @ SOL, 0, 1) * .74 + .45, np.clip(m @ SOL * 1.25, 0, 1)); sec = V(.70, .62, .46); vert = V(.50, .54, .38); bruit = .5 + .5 * np.sin(W[:, 0] * .0051 + 2 * np.sin(W[:, 2] * .0037)); top = sec + (vert - sec) * (.55 * bruit)[:, None]
+        volcan = np.exp(-(((W[:, 0] - 2000) / 1300) ** 2 + ((W[:, 2] - 6400) / 1300) ** 2) ** 2)[:, None] if nom == "caldeira" else 0; top = top * (1 - volcan) + V(.30, .27, .27) * volcan; teinte = top * (jour[:, None] * V(1.06, 1., .92) + (1 - np.minimum(jour, 1))[:, None] * V(.10, .16, .30) if not (SOIR or NUIT) else selon(None, V(.66, .58, .76), V(.21, .27, .46)) + jour[:, None] * selon(None, V(.72, .34, .02), V(.20, .25, .32))); r = lisse(.30, .62, raide) * (1 - .8 * (volcan[:, 0] if nom == "caldeira" else 0)) * (nom == "caldeira")
+        if nom == "caldeira": from scipy.spatial import cKDTree; k = lisse(75, 20, cKDTree(np.concatenate(bords)).query(W[:, [0, 2]])[0]) * .75; teinte = teinte + ((V(.93, .90, .85) * np.minimum(jour + .25, 1)[:, None] if not (SOIR or NUIT) else selon(None, V(.70, .60, .70), V(.27, .32, .48)) + selon(None, V(.30, .18, -.10), V(.20, .21, .20)) * jour[:, None]) - teinte) * k[:, None]; r = r * (1 - k)
         P.append(W); C.append(teinte); K.append(np.c_[(W[:, 0] + W[:, 2]) / 900, np.clip(h / 260, 0, .99) * PART, r, jour]); I.append(t + n); n += len(W)
     P, C, K, I = (np.concatenate(v) for v in (P, C, K, I)); q = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]])[:, 1]; I = np.where((q < 0)[:, None], I[:, ::-1], I); o = np.argsort(-np.hypot(P[I].mean(1)[:, 0] - 800, P[I].mean(1)[:, 2]))   # du plus loin au plus proche : ciel.js lit la liste à l'envers
     I, P, C, K = np.r_[I[o], vI + n], np.r_[P, vP], np.r_[C, vC], np.r_[K, vK]; o = np.arange(len(I))   # les maisons en dernier : dessinées avant tout le reste

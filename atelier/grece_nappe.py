@@ -2,6 +2,8 @@
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 import grece_trace, maillage, relief
 from grece_trace import PLACES, demi, droite, paquets, tirer
@@ -50,18 +52,61 @@ def aretes(R):
 
 
 LOIN = 380.   # passé cette distance de ce qu'on roule, plus de bord de route dans la nappe : l'image du pays le montre assez
-def surface(R, u0, u1):
-    """la nappe vue depuis la route, du mètre u0 au mètre u1 de l'axe : serrée près d'elle, large au loin ; et là où la vue est dégagée (pas à la fin du premier morceau : le village cache tout), elle est serrée bien plus loin : la falaise et la colline d'en face ne bougent pas quand un morceau remplace l'autre"""
-    champ = lambda g, L: SimpleNamespace(lignes=L, hauteur=lambda x, z, t: (0, 0, paquets(g, x, z), 0)); bord = lambda P: SimpleNamespace(P=tirer([*P, P[0]], .5)); X, Z, _ = R.chemin; u = R.voie.place(X, Z)[1]; i = (u >= u0 - 40) & (u <= u1 + {0: 40, 1985: 320}.get(u0, 1e9)); chemin = X[i], Z[i]; A = cKDTree(np.c_[chemin]); pres = lambda p, d: A.query(p)[0] < d
+DEVANT = {1985: 420, 2690: 800, 3440: 3000}   # au bout de chaque morceau (en mètres de l'axe) : jusqu'où, devant, son sol est celui du suivant ; peu à la fin du premier, où le village cache tout
+def partager(R, u, suite):
+    """le sol du morceau suivant, repris tel quel devant le passage, au mètre u de l'axe : au moment où l'un remplace l'autre, pas un triangle ne bouge -> devant(p), ses points, ses arêtes, et où celles-ci passent la limite"""
+    P, A = suite; J = R.axe[u]; t = R.axe[u + 3] - R.axe[u - 3]; t = t / np.hypot(*t); devant = lambda p: ((p - J) @ t > -30) & (np.hypot(*(p - J).T) < DEVANT[u]); k = devant(P); a = k[A]; coupees = A[a[:, 0] != a[:, 1]]; coupees = np.where(k[coupees[:, :1]], coupees, coupees[:, ::-1])
+    return devant, P[k], P[A[a.all(1)]], P[coupees[:, 0]], limite(devant, P[coupees[:, 0]], P[coupees[:, 1]])
+
+
+def limite(devant, a, b):
+    """où chaque segment, de a (devant) à b (derrière), passe la limite"""
+    a, b = a.copy(), b.copy()
+    for _ in range(24): m = (a + b) / 2; k = devant(m)[:, None]; a, b = np.where(k, m, a), np.where(k, b, m)
+    return (a + b) / 2
+
+
+def reprendre(L, suite):
+    """les lignes de ce morceau s'arrêtent à la limite, celles du suivant prennent la relève au même point"""
+    devant, points, aretes_, bouts, passe = suite; M, C = [], []
+    for Q, ferme in L:
+        Q = np.r_[Q, Q[:1]] if ferme else Q; k = devant(Q)
+        if not k.any(): M.append((Q[:-1] if ferme else Q, ferme)); continue
+        for i in range(len(Q) - 1):
+            if k[i] and k[i + 1]: continue
+            a, b = Q[i], Q[i + 1]
+            if k[i] or k[i + 1]: c = limite(devant, Q[i + (not k[i])][None], Q[i + k[i]][None])[0]; C.append(c); a, b = (c, b) if k[i] else (a, c)
+            if np.hypot(*(b - a)) > .02: M.append((np.array([a, b]), False))
+    if len(C) and len(passe): d, i = cKDTree(np.array(C)).query(passe); passe = np.where((d < .3)[:, None], np.array(C)[i], passe)
+    M += [(np.array([a, b]), False) for a, b in zip(bouts, passe) if np.hypot(*(b - a)) > .02]; return M + [(e, False) for e in aretes_] + [(p[None], True) for p in points]
+
+
+def accorder(P, T, P1, T1):
+    """quatre points en carré se coupent aussi bien par une diagonale que par l'autre : ici, toujours comme dans le morceau suivant (P1, T1) -> les triangles"""
+    d, i = cKDTree(P1).query(P); i = np.where(d < .004, i, -1); a = np.sort(i[T], 1); b = np.sort(T1, 1); n = len(P1); cle = lambda q: (q[:, 0].astype(np.int64) * n + q[:, 1]) * n + q[:, 2]
+    ici = np.flatnonzero((a[:, 0] >= 0) & ~np.isin(cle(a), cle(b))); la = np.flatnonzero(np.isin(T1, i[T[ici]]).all(1) & ~np.isin(cle(b), cle(a[a[:, 0] >= 0]))); G = np.r_[a[ici], b[la]].astype(np.int64); m = len(ici)   # ceux d'ici et ceux de là-bas qui ne vont pas ensemble
+    cotes = np.concatenate([G[:, [0, 1]], G[:, [1, 2]], G[:, [0, 2]]]); c = cotes[:, 0] * n + cotes[:, 1]; qui = np.tile(np.arange(len(G)), 3); _, k = np.unique(c, return_inverse=True); lien = coo_matrix((np.ones(len(k)), (qui, k + len(G))), shape=(len(G) + k.max() + 1,) * 2); groupe = connected_components(lien, directed=False)[1][:len(G)]   # rangés par taches
+    retour = np.zeros(n, np.int64); retour[i[i >= 0]] = np.flatnonzero(i >= 0); oter, mettre = np.zeros(len(T), bool), []
+    for g in np.unique(groupe):
+        j = np.flatnonzero(groupe == g); bord = [set(), set()]
+        for x in j:
+            for e in ((0, 1), (1, 2), (0, 2)): bord[int(x >= m)] ^= {(int(G[x, e[0]]), int(G[x, e[1]]))}
+        if bord[0] == bord[1]: oter[ici[j[j < m]]] = True; mettre.append(retour[T1[la[j[j >= m] - m]]])   # le même contour : l'un remplace l'autre
+    return np.r_[T[~oter], *mettre]
+
+
+def surface(R, u0, u1, suite=None):
+    """la nappe vue depuis la route, du mètre u0 au mètre u1 de l'axe : serrée près d'elle, large au loin ; suite : les points, les arêtes et les triangles du morceau suivant, repris devant le passage -> points, hauteurs, triangles, arêtes"""
+    champ = lambda g, L: SimpleNamespace(lignes=L, hauteur=lambda x, z, t: (0, 0, paquets(g, x, z), 0)); bord = lambda P: SimpleNamespace(P=tirer([*P, P[0]], .5)); X, Z, _ = R.chemin; u = R.voie.place(X, Z)[1]; i = (u >= u0 - 40) & (u <= u1 + 40); chemin = X[i], Z[i]; A = cKDTree(np.c_[chemin]); pres = lambda p, d: A.query(p)[0] < d
     with ThreadPoolExecutor(2) as E: K, W = (j.result() for j in (E.submit(maillage.contours, champ(R.roule, [*R.lignes, *(bord(P) for P in PLACES.values())]), (0, .9)), E.submit(maillage.contours, champ(R.eau, [R.rive, *(bord(I) for I in grece_trace.ilots())]), (0,))))
     L = []; suites = lambda k: (lambda i: zip(i[::2], i[1::2]))(np.flatnonzero(np.diff(np.r_[False, k, False])))
     for v, tol in ((0, .01), (.9, .04)):   # le bord de ce qui se roule, puis l'accotement ; jamais tout contre l'eau, qui a déjà son arête
         for p, f in K[v]: k = (R.eau(*p.T) > (.35 if v == 0 else .9)) & pres(p, LOIN if v == 0 else 160); L += [(maillage.simplifier(p, True, tol, 3.5), True)] if k.all() and f else [(maillage.simplifier(p[a:b], False, tol, 3.5), False) for a, b in suites(k) if b - a > 4]
     for p, f in W[0]:   # le rivage : fin près de nous
         k = pres(p, LOIN); p = np.r_[p, p[:1]] if f else p; k = np.r_[k, k[:1]] if f else k; c = np.r_[0, np.flatnonzero(np.diff(k)) + 1, len(p) - 1]; q = [maillage.simplifier(p[a:b + 1], False, *((.06, 5.) if k[(a + b) // 2] else (1.1, 60.))) for a, b in zip(c, c[1:]) if b > a]; L.append((np.concatenate([*(s[:-1] for s in q[:-1]), q[-1]]), False))
-    L += [(p, f) for p, f in aretes(R) if pres(p, 200).any()]; gz, gx = np.gradient(R.T)
+    L += [(p, f) for p, f in aretes(R) if pres(p, 200).any()]; gz, gx = np.gradient(R.T); T1 = suite and (suite[0], suite[2]); suite = suite and partager(R, u1, suite[:2]); L = reprendre(L, suite) if suite else L
     def hauteur(x, z, tout=False):   # avec la pente du sol : une falaise a droit à des triangles plus grands qu'un pré
         if not tout: return R.hauteur(x, z)
-        h, f, _, _ = R.hauteur(x, z, True); return h, f, np.clip(f, -50, 900) + 100 + 1000 * np.round(np.clip(np.hypot(R.lire(gx, x, z), R.lire(gz, x, z)), 0, 3) * 10), f
-    def tolerance(d, c): raide, f = np.floor(c / 1000) / 10, c % 1000 - 100; return np.where((f < .95) & (d < LOIN), .014 + .0009 * d, (.05 + .0045 * d + 1.2e-5 * np.minimum(d, 900) ** 2) * (1 + 1.4 * raide))
-    P, h, T, _ = maillage.tisser(SimpleNamespace(hauteur=hauteur), L, chemin, tolerance, vite=True); c = P[T].mean(1); T = T[R.eau(*c.T) > 0]; return P, h, T   # dans l'eau : rien
+        h, f, _, _ = R.hauteur(x, z, True); return h, f, np.clip(f, -50, 900) + 100 + 1000 * np.round(np.clip(np.hypot(R.lire(gx, x, z), R.lire(gz, x, z)), 0, 3) * 10) + (1e6 * suite[0](np.c_[x, z]) if suite else 0), f
+    def tolerance(d, c): repris, c = c > 9e5, c % 1e6; raide, f = np.floor(c / 1000) / 10, c % 1000 - 100; return np.where(repris, 1e9, 1) * np.where((f < .95) & (d < LOIN), .014 + .0009 * d, (.05 + .0045 * d + 1.2e-5 * np.minimum(d, 900) ** 2) * (1 + 1.4 * raide))
+    P, h, T, A = maillage.tisser(SimpleNamespace(hauteur=hauteur), L, chemin, tolerance, vite=True); c = P[T].mean(1); T = T[R.eau(*c.T) > 0]; return P, h, accorder(P, T, *T1) if T1 else T, A   # dans l'eau : rien

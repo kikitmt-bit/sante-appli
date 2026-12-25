@@ -1,7 +1,7 @@
-"""L'île grecque, la dernière étape : l'alléger (Kiki, 25/12). Après chaque fabrication, le jour et le couchant ensemble :   python outils/grece_vues.py [morceaux] [--encore : rouler encore, pour ce qui manquerait] [--controle : seulement comparer les images, avant et après]
+"""L'île grecque, la dernière étape : l'alléger (Kiki, 25/12). Après chaque fabrication, le jour, le couchant et la nuit ensemble :   python outils/grece_vues.py [morceaux] [--encore : rouler encore, pour ce qui manquerait] [--controle : seulement comparer les images, avant et après]
 Roule dans le vrai jeu, mètre par mètre, chaque triangle du décor peint d'un numéro, et note ceux qui apparaissent : dans sa trace, en doublant, à toutes les allures ; sur un écran très large et sur un téléphone tenu debout ; par toutes les photos de la fin ; et la caméra qui tourne autour du cycliste, au départ et à l'arrivée.
 Chaque morceau du décor ne garde que ce qui se voit depuis sa part de la route, et ses voisins : un triangle qui touche un triangle vu, dans le même plan, reste. On repasse ensuite ailleurs, au hasard, jusqu'à ce que plus rien d'important ne manque : ce qui manquerait est compté, et remis.
-Il réécrit niveau-grece/ et niveau-grece-soir/ ; les originaux, et ce qui a été vu, restent dans dist/grece-brut/ : si les formes n'ont pas changé (une couleur, une lumière), on ne roule pas de nouveau. Rien d'autre ne change : ni une couleur, ni une place."""
+Il réécrit niveau-grece/, niveau-grece-soir/ et niveau-grece-nuit/ ; les originaux, et ce qui a été vu, restent dans dist/grece-brut/ : si les formes n'ont pas changé (une couleur, une lumière), on ne roule pas de nouveau. Rien d'autre ne change : ni une couleur, ni une place."""
 import base64, gzip, json, shutil, struct, sys, time, zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -11,7 +11,7 @@ ICI = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(ICI), str(ICI 
 import emballage, essai, fabriquer
 from grece_camera import PHOTOS
 
-LUMIERES = [s for s in ("", "-soir") if (ICI / f"niveau-grece{s}/monde.gz").exists()]; NIVEAU, BRUT, PAGE = (lambda s: ICI / f"niveau-grece{s}"), (lambda s: ICI / f"dist/grece{s}-brut"), (lambda s: ICI / f"dist/grece{s}")
+LUMIERES = [s for s in ("", "-soir", "-nuit") if (ICI / f"niveau-grece{s}/monde.gz").exists()]; NIVEAU, BRUT, PAGE = (lambda s: ICI / f"niveau-grece{s}"), (lambda s: ICI / f"dist/grece{s}-brut"), (lambda s: ICI / f"dist/grece{s}")
 nom = lambda k: f"monde-{k}.gz" if k else "monde.gz"
 GROS = 60   # points, sur un demi-million : un trou qu'on pourrait remarquer
 TYPES = {"Float32Array": "f4", "Int8Array": "i1", "Int16Array": "i2", "Uint8Array": "u1", "Uint16Array": "u2", "Uint32Array": "u4"}
@@ -45,7 +45,8 @@ def lire(f):
     return f(json.loads(b[4:4 + n]))
 
 
-rangees = lambda T: [m for m in T["mailles"] if "carreaux" in m]   # tout, sauf les cartes des plantes
+rangee = lambda m: "carreaux" in m and m["matiere"] != "halos"   # tout, sauf les cartes des plantes et la lueur des lanternes
+rangees = lambda T: [m for m in T["mailles"] if rangee(m)]
 coins = lambda m: m["a"]["position"][0].reshape(-1, 3)[m["i"]].reshape(-1, 9)
 
 
@@ -117,7 +118,7 @@ def reporter(A, G, B):
 def alleger(T, garde, fichier):
     P = emballage.Paquet(); f = lambda q: P.tableau(q) if isinstance(q, np.ndarray) else {a: f(v) for a, v in q.items()} if isinstance(q, dict) else [f(v) for v in q] if isinstance(q, list) else q; L = iter(garde); dit = {}
     for m in T["mailles"]:
-        if "carreaux" not in m: P.mailles.append(f(m)); continue
+        if not rangee(m): P.mailles.append(f(m)); continue
         g = next(L); I = m["i"].reshape(-1, 3).astype(np.int64); B = m["carreaux"].reshape(-1, 7); V = m["vue"].reshape(len(B), -1); t = np.repeat(np.arange(len(B)), (B[:, 5] / 3).astype(int)); a = dit.setdefault(m["matiere"], [0, 0]); a[0] += len(I); a[1] += int(g.sum())
         if not g.any(): continue
         I, t = I[g], t[g]; v, J = np.unique(I.ravel(), return_inverse=True); c, d, n = np.unique(t, return_index=True, return_counts=True); B = B[c].copy(); B[:, 4], B[:, 5] = d * 3, n * 3
@@ -159,7 +160,7 @@ def principal():
     for k in A: G[k] = [np.logical_or.reduce(q) for q in zip(*(g for j, g in V if j == k))]; np.savez_compressed(BRUT("") / f"vus-{k}.npz", *G[k])
     for s in LUMIERES:
         for k in seuls:
-            g = G[k] if not s else reporter(D["", k], G[k], D[s, k]); assert g is not None, "le couchant n'a pas les mêmes formes que le jour : refaire les deux"
+            g = G[k] if not s else reporter(D["", k], G[k], D[s, k]); assert g is not None, "le couchant ou la nuit n'a pas les mêmes formes que le jour : tout refaire"
             ko, dit = alleger(D[s, k], g, NIVEAU(s) / nom(k)); print(f"niveau-grece{s}/{nom(k)}", (BRUT(s) / nom(k)).stat().st_size // 1024, "->", ko, "Ko", {a: f"{x} -> {y}" for a, (x, y) in dit.items()}, flush=True)
         fabriquer.page(PAGE(s), f"niveau-grece{s}")
 

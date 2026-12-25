@@ -1,4 +1,4 @@
-"""L'île grecque, combien de fois les plantes repeignent l'écran :   python outils/grece_surpeint.py [metre,metre…] [--soir]   (sans mètre : toute la route, tous les 30 m, et les pires endroits)
+"""L'île grecque, combien de fois les plantes repeignent l'écran :   python outils/grece_surpeint.py [metre,metre…] [--soir, --nuit]   (sans mètre : toute la route, tous les 30 m, et les pires endroits)
 Comme outils/japon_surpeint.py, pour les feuillages et les petites touffes : les points calculés, même vides, en nombre d'écrans. « au mieux » : si tout était parfaitement rangé du plus proche au plus lointain ;
 « au pire » : si chaque carte se peignait en entier. Le vrai chiffre est entre les deux, près du premier (le jeu range les cartes). Au-delà de 1,5 écran, le vélo ralentit."""
 import json, sys
@@ -20,7 +20,7 @@ COMPTE = """s => { __b.pose(s, 3); dessiner(); const W = 960, H = 540, cible = n
 
 
 def main():
-    soir = "-soir" * ("--soir" in sys.argv); a = [x for x in sys.argv[1:] if not x.startswith("--")]; C = json.loads((ICI / f"niveau-grece{soir}/circuit.json").read_text(encoding="utf-8")); P = {}; [P.setdefault([k for m, k in C["morceaux"]["suite"] if m <= s][-1], []).append(s) for s in ([float(x) for x in a[0].split(",")] if a else range(5, 4080, 30))]
+    soir = next(("-" + h for h in ("soir", "nuit") if "--" + h in sys.argv), ""); a = [x for x in sys.argv[1:] if not x.startswith("--")]; C = json.loads((ICI / f"niveau-grece{soir}/circuit.json").read_text(encoding="utf-8")); P = {}; [P.setdefault([k for m, k in C["morceaux"]["suite"] if m <= s][-1], []).append(s) for s in ([float(x) for x in a[0].split(",")] if a else range(5, 4080, 30))]
     def voir(k):
         with ouvrir(f"leger=1&diag=1&vent=0&cable=0&adversaires=0&morceaux={k}", dossier=str(ICI / f"dist/grece{soir}"), taille=(960, 540)) as (p, _): p.evaluate("MORCEAU.suivant"); pas_a_pas(p); R = [(s, p.evaluate(COMPTE, s)) for s in P[k]]; assert not p.evaluate("__erreurs.length") and all(isinstance(r[n], dict) for _, r in R for n in ("feuilles", "touffes")), "la mesure a échoué"; return R
     with ThreadPoolExecutor(3) as E: R = [q for L in E.map(voir, sorted(P)) for q in L]

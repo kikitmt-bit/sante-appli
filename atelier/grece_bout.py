@@ -26,7 +26,7 @@ def bout_de_galerie(v, b, x, tour, y, bas, prof, fond, haut, h, t, g=None):
 
 def galerie(v, A, B, n, y, prof=3., h=4.3, t=BLEU, fond=4.6):
     """un long bâtiment et sa galerie d'arcades : les cellules des moines ; la façade va de A à B, on la regarde de sa droite"""
-    A, B = np.array(A, float), np.array(B, float); b = v.poser(A, B - A, (A + B) / 2); b.rue_y = None; b.ton = BLANC; w = float(np.hypot(*(B - A))); bas = v.dessous(b, 0, w, 0, -prof - fond)[0] - .8; b.bloc((-.02, bas, .55), (w + .02, y, 0), PERLE, "bd"); X = arcades(b, 0, w, y, h, n); b.plan((0, bas, 0), S, Y, (w, y - bas), BLANC); b.plan((0, y + .02, 0), S, -O, (w, prof), PERLE); b.plan((0, y + h - .35, -prof), S, O, (w, prof), BLANC); haut = y + h + .42
+    A, B = np.array(A, float), np.array(B, float); b = v.poser(A, B - A, (A + B) / 2); b.rue_y = None; b.ton = BLANC; w = float(np.hypot(*(B - A))); bas = v.dessous(b, 0, w, 0, -prof - fond)[0] - .8; b.bloc((-.02, bas, .55), (w + .02, y, 0), PERLE, "bd"); X = arcades(b, 0, w, y, h, n); b.arcades = (X, y, h, prof); b.plan((0, bas, 0), S, Y, (w, y - bas), BLANC); b.plan((0, y + .02, 0), S, -O, (w, prof), PERLE); b.plan((0, y + h - .35, -prof), S, O, (w, prof), BLANC); haut = y + h + .42
     k = v.autre(b, 0, -prof); k.lieu = b.lieu; k.rue_y = None; k.ton = BLANC; mur(k, [(0, y - .1), (w, y - .1), (w, y + h), (0, y + h)], [porte(k, x - .5, y + .04, t, 1., 2.25, .5) if i % 2 == 0 else fenetre(k, x - .4, y + 1.0, t, .8, 1.2, .4) for i, x in enumerate(X)], BLANC)
     b.plan((w, bas, -prof - fond), -S, Y, (w, haut - bas), BLANC); terrasse(b, w, prof + fond, haut, BLANC, .42, sol=PERLE); b.plan((0, y + h, 0), S, Y, (w, .42), BLANC); b.bloc((-.08, y + h - .02, .10), (w + .08, y + h + .10, 0), BLANC, "d"); b.fin = 1; [cheminee(b, x, -prof - fond + 1., haut - .42) for x in np.arange(5., w, 9.)]; b.fin = 0
     for x, tour in ((w, -np.pi / 2), (0., np.pi / 2)): bout_de_galerie(v, b, x, tour, y, bas, prof, fond, haut, h, t)
@@ -35,8 +35,9 @@ def galerie(v, A, B, n, y, prof=3., h=4.3, t=BLEU, fond=4.6):
 
 def tour_cloches(v, x, z, sens, y, l=3.5, bas=7.2, etages=((3.5, 1.5, 2.7), (3.0, 1.25, 2.2))):
     """un clocher carré, ouvert aux quatre vents à chaque étage"""
-    b = v.poser(np.array([x, z]) - un(np.array(sens, float)) * l / 2 - np.array([-sens[1], sens[0]]) / np.hypot(*sens) * -l / 2, sens, (x, z)); b.rue_y = None; b.ton = BLANC; pied = v.dessous(b, 0, l, 0, -l)[0] - .8; cube(b, l, l, y, pied, y + bas, BLANC, [porte(b, l / 2 - .5, y + .1, BLEU, 1., 2.3, .5)], simple=True); yy = y + bas; w = l
+    b = v.poser(np.array([x, z]) - un(np.array(sens, float)) * l / 2 - np.array([-sens[1], sens[0]]) / np.hypot(*sens) * -l / 2, sens, (x, z)); b.rue_y = None; b.ton = BLANC; b.etages = []; pied = v.dessous(b, 0, l, 0, -l)[0] - .8; cube(b, l, l, y, pied, y + bas, BLANC, [porte(b, l / 2 - .5, y + .1, BLEU, 1., 2.3, .5)], simple=True); yy = y + bas; w = l
     for h, a, ha in etages:
+        b.etages.append((l / 2, yy + .3, -l / 2))
         b.bloc(((l - w) / 2 - .14, yy - .10, -(l - w) / 2 + .14), ((l + w) / 2 + .14, yy + .12, -(l + w) / 2 - .14), BLANC); w2 = w - .30; m = (l - w2) / 2
         for x_, o_, tour in ((m, -m, 0.), (l - m, -m, -np.pi / 2), (l - m, -l + m, np.pi), (m, -l + m, np.pi / 2)):
             q = v.autre(b, x_, o_, tour); q.lieu = b.lieu; q.rue_y = None; arcades(q, 0, w2, yy + .12, h, 1, 0., .45, ha, a)
@@ -46,7 +47,7 @@ def tour_cloches(v, x, z, sens, y, l=3.5, bas=7.2, etages=((3.5, 1.5, 2.7), (3.0
 
 def eglise_en_croix(v, o, sens, y, w=14.6, l=18.4, h=6.8):
     """l'église du monastère : une croix de voûtes, la grande coupole bleue au milieu, quatre petites aux coins, un porche à trois arcades"""
-    b = v.poser(o, sens); b.rue_y = None; b.ton = BLANC; bas = v.dessous(b, -1, w + 1, 1, -l)[0] - .8; cube(b, w, l, y, bas, y + h, BLANC, [fenetre(b, x, y + 2.6, BLEU, .9, 2.2, .45, prof=.3) for x in (1.3, w - 2.2)], simple=True); a = 6.4; r = 2.5; m = (w - a) / 2; cz = -l * .56
+    b = v.poser(o, sens); b.rue_y = None; b.ton = BLANC; b.facades = (w, y, h + 2.); bas = v.dessous(b, -1, w + 1, 1, -l)[0] - .8; cube(b, w, l, y, bas, y + h, BLANC, [fenetre(b, x, y + 2.6, BLEU, .9, 2.2, .45, prof=.3) for x in (1.3, w - 2.2)], simple=True); a = 6.4; r = 2.5; m = (w - a) / 2; cz = -l * .56
     def voute_(p, d, n, L):   # une voûte de la croix : elle dépasse du mur, sa lunette vitrée au bout
         t = np.linspace(0, np.pi, 13); A = np.array([np.array(p) + un(np.cross(Y, n)) * (a / 2) * np.cos(q) + Y * (r * np.sin(q) + .9) for q in t]); A = np.r_[[A[0] - Y * .95], A, [A[-1] - Y * .95]]; b.ruban(A, -np.array(n) * L, BLANC, 1 if np.cross(A[2] - A[1], -np.array(n) * L) @ Y > 0 else -1); u = un(np.cross(Y, n)); F = np.c_[(A - np.array(p)) @ u, A[:, 1]]; b.plan(np.array(p) * [1, 0, 1], u, Y, F, BLANC); G = forme(-1.5, y + h + .55, 3., 1.75, 1.5, 10); b.dessin(np.array(p) * [1, 0, 1] + np.array(n) * .05, u, Y, G, "lunette", verre(BLEU))
     voute_((w / 2, y + h, .12), 0, O, l * .56); voute_((w / 2, y + h, -l - .12), 0, -O, l * .44); voute_((-.12, y + h, cz), 0, -S, w / 2); voute_((w + .12, y + h, cz), 0, S, w / 2)
@@ -65,7 +66,7 @@ def arche_du_chemin(v, u, y, large=5.7, w=9.4, e=1.25):
     q = np.c_[T, np.zeros(len(T))]; b.ruban(np.r_[q[1:], q[:1]], -O * e, BLANC); z = np.c_[F[2:], np.zeros(len(F) - 2)]; b.ruban(np.r_[[(w, y - 1.8, 0)], z, [(0, y - 1.8, 0)]], -O * e, BLANC, -1)
     for c, s in ((-.10, x), (w - x, w + .10)): b.bloc((c, y + 2.72, .10), (s, y + 2.92, -e - .10), BLANC); b.bloc((c, y - .3, .10), (s, y + .42, -e - .10), BLANC, "b")
     for c, s in ((-.10, .66), (w - .66, w + .10)): b.bloc((c, y + 5.62, .10), (s, y + 5.80, -e - .10), BLANC)
-    clocher(b, w / 2 - 1.05, -e / 2 + .28, y + 7.42, 2.1, .56, etages=(1,), h=2.2, arche_=.95); return b, m - a * w / 2, m + a * w / 2
+    clocher(b, w / 2 - 1.05, -e / 2 + .28, y + 7.42, 2.1, .56, etages=(1,), h=2.2, arche_=.95); v.portail = (b, y, w); return b, m - a * w / 2, m + a * w / 2
 
 
 def monastere(v, g):

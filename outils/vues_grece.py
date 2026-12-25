@@ -1,7 +1,7 @@
 """Regarder l'île grecque, dessinée par le vrai jeu : python outils/vues_grece.py dossier [vue …] [--h=540] [--leger] [--detail : les triangles de chaque matière]
 Une vue : 1200 = la caméra du jeu au mètre 1200 du parcours, cycliste compris ; 1200r, 1200g, 1200d : l'œil au même endroit, en se retournant, à gauche, à droite ; 1200v : devant, sans cycliste ;
 x,y,z:x2,y2,z2 = un œil posé n'importe où (mètres du pays) qui regarde un point ; on peut finir par :angle. Il lit dist/grece (python fabriquer.py). On ne charge que les morceaux du décor qu'il faut.
---soir : le coucher de soleil (dist/grece-soir). --accueil [œil] : refait l'image du menu (niveau-grece/accueil.webp, 1840 x 640) et la vignette du choix du circuit (menu/grece-p.webp, 480 x 270) ; un dossier avant l'œil : seulement l'y poser, pour voir."""
+--soir : le coucher de soleil (dist/grece-soir) ; --nuit : la nuit (dist/grece-nuit). --accueil [œil] : refait l'image du menu (niveau-grece/accueil.webp, 1840 x 640) et la vignette du choix du circuit (menu/grece-p.webp, 480 x 270) ; un dossier avant l'œil : seulement l'y poser, pour voir."""
 import base64, json, re, sys, zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -17,7 +17,7 @@ VOIR = """async ([s, sens, oeil]) => { const n = COUREUR.g; if (sens === '') __b
   const z = new Uint8Array(await new Response(new Blob([A]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()); let o = ''; for (let i = 0; i < z.length; i += 32768) o += String.fromCharCode(...z.subarray(i, i + 32768)); const q = {}; for (const M of BLOCS.liste) { const k = Object.keys(MATIERES).find(k => MATIERES[k] === M.material) || M.name; q[k] = (q[k] || 0) + Math.round(M.userData.bloc.vus / 3); } return [btoa(o), W, H, renderer.info.render.triangles, renderer.info.render.calls, q]; }"""
 
 
-SOIR = "-soir" * ("--soir" in sys.argv); ICI, PAGE = R / ("niveau-grece" + SOIR), R / ("dist/grece" + SOIR)
+SOIR = next(("-" + h for h in ("soir", "nuit") if "--" + h in sys.argv), ""); ICI, PAGE = R / ("niveau-grece" + SOIR), R / ("dist/grece" + SOIR)
 ACCUEIL, VIGNETTE = "352,103.4,-42:455,93,-37:40", (560, 0, 1698, 640)   # l'œil de l'accueil ; ce que la vignette en garde
 PRENDRE = """async ([o, s, W, H]) => { window.requestAnimationFrame = () => 1; __b.pose(s, 3); COUREUR.g.visible = false; scene.traverse(q => { if (/tache|feux|fantome/.test(q.name)) q.visible = false; });
   IMAGE.demi.value.set(W / 2, H / 2); IMAGE.taille.value.set(W, H); renderer.setSize(W, H, false); camera.position.set(o[0], o[1], o[2]); camera.up.set(0, 1, 0); camera.lookAt(o[3], o[4], o[5]); camera.fov = o[6] || 40; camera.aspect = W / H; camera.updateProjectionMatrix(); BLOCS.vue = BLOCS.vueCartes = null; dessiner(); dessiner();

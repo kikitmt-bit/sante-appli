@@ -9,7 +9,7 @@ ICI = Path(__file__).resolve().parent; sys.path[:0] = [str(ICI), str(ICI.parent 
 import voie_verte as VV
 from essai import ouvrir, pas_a_pas
 
-SOIR = "-soir" * ("--soir" in sys.argv); PAGE = VV.PAGE = ICI.parent / ("dist/grece" + SOIR); C = VV.CIRCUIT = json.loads((ICI.parent / f"niveau-grece{SOIR}/circuit.json").read_text(encoding="utf-8")); VV.FIN, VV.FENETRES = C["arrivee"] + 24, C["morceaux"]["fenetres"]
+SOIR = next(("-" + h for h in ("soir", "nuit") if "--" + h in sys.argv), ""); PAGE = VV.PAGE = ICI.parent / ("dist/grece" + SOIR); C = VV.CIRCUIT = json.loads((ICI.parent / f"niveau-grece{SOIR}/circuit.json").read_text(encoding="utf-8")); VV.FIN, VV.FENETRES = C["arrivee"] + 24, C["morceaux"]["fenetres"]
 VV.SUITE = [(s, min(e, VV.FIN), k) for (s, k), e in zip(C["morceaux"]["suite"][:-1], [q[0] for q in C["morceaux"]["suite"][1:-1]] + [VV.FIN])]
 VV.LIBRE = VV.LIBRE.replace("[MATIERES.troncs, MATIERES.dessins, MATIERES.grilles]", "[MATIERES.troncs, MATIERES.dessins, MATIERES.grilles, MATIERES.blanc]"); assert "MATIERES.blanc" in VV.LIBRE
 VV.image = lambda p, nom: "--images" in sys.argv and p.screenshot(path=str(Path(sys.argv[sys.argv.index("--images") + 1]) / f"grece-{nom}.png"))
@@ -78,17 +78,18 @@ def mer():
 
 
 def couchant():
-    """au menu, deux images : l'après-midi, le couchant ; de l'une à l'autre et retour, avec les réglages de l'adresse et les mêmes records ; de là, le petit col et retour. Le soleil du soir est rond et se voit"""
+    """au menu, trois images : l'après-midi, le couchant, la nuit ; de l'une à l'autre et retour, avec les réglages de l'adresse et les mêmes records ; de là, le petit col et retour. Le soleil du soir est rond et se voit, la lune aussi, et les étoiles"""
     pret = "typeof MENU !== 'undefined' && MENU.ouvert && CHANTIER.pret && COUREUR.etat === 'pret'"; fini = lambda p, d: (p.wait_for_function(f"location.pathname === '/{d}/' && {pret}"), p.wait_for_timeout(300))
-    lu = "() => ({soir: SOIR, id: COL.id, cle: CLE_CIRCUIT, record: +record || 0, q: location.search, choisies: [...document.querySelectorAll('#mbHeures [aria-checked=true]')].map(b => b.innerText.trim()), noms: [...document.querySelectorAll('#mbHeures button')].map(b => b.innerText.trim()), circuit: document.querySelector('#mbCircuits [aria-checked=true]').innerText.trim(), erreurs: __erreurs, hist: history.length})"
+    lu = "() => ({soir: SOIR, nuit: NUIT, id: COL.id, cle: CLE_CIRCUIT, record: +record || 0, q: location.search, choisies: [...document.querySelectorAll('#mbHeures [aria-checked=true]')].map(b => b.innerText.trim()), noms: [...document.querySelectorAll('#mbHeures button')].map(b => b.innerText.trim()), circuit: document.querySelector('#mbCircuits [aria-checked=true]').innerText.trim(), erreurs: __erreurs, hist: history.length})"
     with ouvrir("leger=1&machine=velo", dossier=ICI.parent / "dist", tactile=True) as (p, _):
         p.wait_for_function(pret); p.locator("[data-circuit=grece]").tap(); fini(p, "grece"); a = p.evaluate(lu); p.evaluate("localStorage.setItem(CLE_RECORD, '1234')"); VV.image(p, "menu-jour")
         images = p.evaluate("Promise.all([...document.querySelectorAll('#mbHeures i')].map(i => fetch(getComputedStyle(i).backgroundImage.slice(5, -2)).then(r => r.ok)))")
         p.locator("[data-heure=grece-soir]").tap(); fini(p, "grece-soir"); b = p.evaluate(lu); VV.image(p, "menu-soir"); fond = p.evaluate("fetch(imageBulle()).then(r => r.ok)"); soleil = p.evaluate("CIEL.astre.visible && !CIEL.eclat.visible")
+        p.locator("[data-heure=grece-nuit]").tap(); fini(p, "grece-nuit"); e = p.evaluate(lu); VV.image(p, "menu-nuit"); fond &= p.evaluate("fetch(imageBulle()).then(r => r.ok)"); soleil &= p.evaluate("CIEL.astre.visible && CIEL.etoiles.visible && !CIEL.eclat.visible")
         p.locator("[data-heure=grece]").tap(); fini(p, "grece"); c = p.evaluate(lu); p.locator("[data-heure=grece-soir]").tap(); fini(p, "grece-soir"); p.locator("[data-circuit=velo-col]").tap(); p.wait_for_function(f"typeof COL !== 'undefined' && COL.id === 'velo-col' && {pret}"); d = p.evaluate("[location.pathname, location.search, __erreurs.length]")
-    print("couchant |", json.dumps([a, b, c, d, images, fond, soleil], ensure_ascii=False), flush=True)
-    assert a["choisies"] == c["choisies"] == ["Après-midi"] and b["choisies"] == ["Couchant"] and not a["soir"] and b["soir"] and len(images) == 2 and all(images) and fond and soleil and d == ["/", "?leger=1&machine=velo", 0]
-    assert a["cle"] == b["cle"] == c["cle"] and b["record"] == c["record"] == 1234 and a["q"] == b["q"] == c["q"] == "?leger=1&machine=velo" and a["hist"] == b["hist"] == c["hist"] and b["circuit"] == "L'île grecque" and not a["erreurs"] + b["erreurs"] + c["erreurs"]
+    print("couchant |", json.dumps([a, b, e, c, d, images, fond, soleil], ensure_ascii=False), flush=True)
+    assert a["choisies"] == c["choisies"] == ["Après-midi"] and b["choisies"] == ["Couchant"] and e["choisies"] == ["Nuit étoilée"] and not a["soir"] | a["nuit"] | e["soir"] and b["soir"] and e["nuit"] and len(images) == 3 and all(images) and fond and soleil and d == ["/", "?leger=1&machine=velo", 0]
+    assert a["cle"] == b["cle"] == e["cle"] == c["cle"] and b["record"] == e["record"] == c["record"] == 1234 and a["q"] == b["q"] == c["q"] == "?leger=1&machine=velo" and a["hist"] == b["hist"] == c["hist"] and b["circuit"] == "L'île grecque" and not a["erreurs"] + b["erreurs"] + e["erreurs"] + c["erreurs"]
 
 
 def visibilite():

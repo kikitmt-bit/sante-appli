@@ -72,7 +72,7 @@ def parapet(v, u0, u1, cote, trous=(), **k):
 
 def pilier(v, u, cote, haut=.98, l=.31):
     """là où deux murets différents se rejoignent : un petit pilier blanc et son chapeau"""
-    p = v.point(u, cote * (demi(u) + .32)); a = v.axe(u)[1]; b = v.poser(p, (a[1], -a[0])); b.rue_y = None; b.muret = True; y = float(v.y(u)); bas = min(float(v.sol(p + a * cote * .5)[0]), y) - .4; b.bloc((-l, bas, -l), (l, y + haut, l), BLANC, "bh"); b.bloc((-l - .06, y + haut, -l - .06), (l + .06, y + haut + .09, l + .06), BLANC, "b")
+    p = v.point(u, cote * (demi(u) + .32)); a = v.axe(u)[1]; b = v.poser(p, (a[1], -a[0])); b.rue_y = None; b.muret = True; y = float(v.y(u)); bas = min(float(v.sol(p + a * cote * .5)[0]), y) - .4; b.bloc((-l, bas, -l), (l, y + haut, l), BLANC, "bh"); b.bloc((-l - .06, y + haut, -l - .06), (l + .06, y + haut + .09, l + .06), BLANC, "b"); v.piliers.append((b, y + haut + .09))
 
 
 def finir(v, pres=1.0):
@@ -99,5 +99,5 @@ def marches(v, u, cote=1, d0=None, loin=13., large=1.5):
     for i in range(1, m + 1): x = s[np.argmax(g <= g[0] - i * .17 + 1e-6)] - d0; x = max(x, L[-1][0] + .24); L += [(x, L[-1][1]), (x, g[0] - i * .17)]
     L.append((L[-1][0] + .6, L[-1][1])); L = np.array(L); e = large / 2; b.ruban(np.c_[np.full(len(L), -e), L[:, 1] + .03, L[:, 0]], S * large, PERLE, 1)
     for c in (-1, 1): q = P + n * (L[::2, :1] + d0) + np.array([-n[1], n[0]]) * c * (e + .11); muret(v, np.c_[q[:, 0], L[::2, 1], q[:, 1]], haut=.30, large=.22, pied=.5, rond=.05)
-    for c in (-1, 1): p = b.poser(np.array([c * (e + .2), 0, .28])); k = v.poser(p[[0, 2]], (n[1], -n[0]), P); k.muret = True; y = g[0]; k.bloc((-.2, y - .4, -.2), (.2, y + 1.05, .2), BLANC, "b"); k.bloc((-.26, y + 1.05, -.26), (.26, y + 1.15, .26), BLANC, "b")
+    for c in (-1, 1): p = b.poser(np.array([c * (e + .2), 0, .28])); k = v.poser(p[[0, 2]], (n[1], -n[0]), P); k.muret = True; y = g[0]; k.bloc((-.2, y - .4, -.2), (.2, y + 1.05, .2), BLANC, "b"); k.bloc((-.26, y + 1.05, -.26), (.26, y + 1.15, .26), BLANC, "b"); v.piliers.append((k, y + 1.15))
     v.pris += [(P + n * (d0 + 2.5), 4.4), (P + n * (d0 + 6.5), 4.6), (P + n * (d0 + 10), 4.6)]; return u - e - .32, u + e + .32
