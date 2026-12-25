@@ -436,6 +436,105 @@ def k_trompe(h):   # l'auto d'autrefois : « a-ou-ga »
     d = 1.05; p = glisse([(0, 190), (.16, 330), (.3, 470), (.56, 485), (.7, 330), (1.05, 215)], d); s = sum(np.sin(k * p + .5 * k) / k ** .75 for k in range(1, 13)); s = coup(s, 330, 1900) * (1 + .22 * np.sin(PI2 * 38 * temps(d))); return dehors(s * fenetre(d, .05, .2) * np.interp(temps(d), [0, .14, .2, .32, .6, 1.05], [.8, 1, .62, 1, 1, .7]), h, .12, .35)
 
 
+# ---- le temps qu'il fait et les bêtes du monde vivant (code/vie/sons_vie.js) : au loin, rares, jamais au premier plan ----
+@son(9)
+def pluie(h):   # la pluie sur l'herbe et la route : un froissement doux, et de petites gouttes par-dessus
+    d, L, ou = 9, [], []
+    for _ in range(int(130 * d)): f = np.exp(h.uniform(np.log(900), np.log(3600))); L.append(h.lognormal(0, .6) * grain(h, f, 3, .02, .8)); ou.append(h.uniform(0, d))
+    a = rond(d, ou, L); return passe(.55 * a / a.std() + souffle(h, d, lambda f: bosse(1900, .95)(f) + .25 * bosse(600, .7)(f)) * houle(h, d, .7, .75), None, 5200)
+
+
+@son(8)
+def mouille(h):   # la route mouillée : la même route, plus feutrée, avec un filet d'eau sous le pneu ; ni goutte, ni battement, rien d'aigu (Kiki, 25/12 : les deux premiers étaient « à revoir »)
+    d = 8; return passe(souffle(h, d, lambda f: bosse(520, .60)(f) + .20 * bosse(1250, .45)(f)) * houle(h, d, .45, .78), 220, 2000)
+
+
+@son()
+def tonnerre(h):   # très loin, derrière les collines : un roulement qui s'éteint
+    d = 6.5; t = temps(d); e = sum(a * np.exp(-.5 * ((t - c) / np.where(t < c, w * .45, w)) ** 2) for c, a, w in [(.6, 1, .5), (1.5, .75, .6), (2.4, .5, .7), (3.6, .3, .9)]); s = coup(h.normal(size=len(t)), 42, 190, 3); return dehors(s * e * (1 + .3 * np.sin(PI2 * 3.1 * t + 1)), h, .4, 1.2)
+
+
+def lisse_(t, a, b):
+    u = np.clip((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u)
+
+
+def voix(p, formants, n=22, pente=1.15):
+    """une gorge : une note et ses harmoniques, à travers des formants [(Hz, largeur, force)]"""
+    f0 = np.gradient(p) * FS / PI2; s = 0
+    for k in range(1, n): f = f0 * k; s = s + np.sin(k * p + 1.7 * k) / k ** pente * sum(a * np.exp(-.5 * ((f - c) / w) ** 2) for c, w, a in formants) * (f < 7000)
+    return s
+
+
+def chemin(P, d):
+    """une valeur qui passe en douceur par les points (s, valeur)"""
+    t = temps(d); x = np.interp(t, *zip(*P)); k = int(.09 * FS); return np.convolve(np.pad(x, k, "edge"), np.hanning(2 * k + 1) / np.hanning(2 * k + 1).sum(), "valid")
+
+
+def gorge(h, f0, d, tube, bouche, rauque, souffle_=.02):
+    """une vraie gorge : des bouffées d'air, une par battement, jamais deux pareilles, dans un tube dont les résonances bougent.
+    f0(t) : la note ; tube : [(Hz bouche fermée, Hz ouverte, largeur)] ; bouche(t) : 0 fermée, 1 ouverte ; rauque : de combien un battement sur deux est plus faible"""
+    n = int(d * FS); s = np.zeros(n); T = 0.; k = 0; derive = 0.
+    while T < d - .02:   # le battement : l'air s'ouvre un chemin, puis se referme d'un coup ; c'est ce coup qui sonne
+        derive = .92 * derive + .008 * h.normal(); f = f0(T) * (1 + derive + .004 * h.normal()); N = FS / f; i = int(T * FS); m = int(N * .62); u = np.arange(m) / m; o = bouche(T); g = (1 - rauque * o * (k % 2)) * (1 + .06 * h.normal())
+        x = np.where(u < .70, .5 * (1 - np.cos(np.pi * u / .70)), np.cos(np.pi / 2 * (u - .70) / .30)); x = x + souffle_ * (1 + 2 * o) * h.normal(size=m) * x; e = min(n, i + m) - i; s[i: i + e] += g * x[:e]; T += 1 / f; k += 1
+    s = np.diff(s, prepend=0.); y = [0.] * n; x = s.tolist(); B = [bouche(i / FS) for i in range(0, n, 64)]
+    for a, b, w in tube:   # les résonances, l'une après l'autre ; elles glissent quand la bouche s'ouvre
+        y1 = y2 = 0.; y = [0.] * n
+        for i in range(n):
+            if i % 64 == 0: F = a + (b - a) * B[i // 64]; r = np.exp(-np.pi * w / FS); c1 = float(2 * r * np.cos(PI2 * F / FS)); c2 = float(-r * r); g = 1 - c1 - c2
+            v = g * x[i] + c1 * y1 + c2 * y2; y2 = y1; y1 = v; y[i] = v
+        x = y
+    return np.array(y)
+
+
+@son()
+def vache(h):   # une vache, de l'autre côté du pré (Kiki, 25/12 : la première sonnait comme une corne, la deuxième n'allait pas non plus) : basse, courte, la bouche fermée d'abord, puis qui s'ouvre à moitié
+    d = 1.9; c = lambda P: (lambda t: float(np.interp(t, *zip(*P)))); f0 = c([(0, 92), (.35, 98), (.75, 121), (1.15, 126), (1.5, 108), (1.9, 84)]); o = c([(0, 0), (.42, .02), (.72, .7), (1.15, .85), (1.5, .45), (1.9, .05)])
+    s = gorge(h, f0, d, [(190, 265, 55), (420, 560, 80), (760, 905, 110), (1120, 1240, 150), (1500, 1580, 210)], o, .16); e = chemin([(0, 0), (.10, .30), (.45, .45), (.85, 1), (1.2, .92), (1.55, .42), (1.9, 0)], d)
+    return dehors(coup(s * e[:len(s)], 75, 1250), h, .5, 1.2)
+
+
+def tole(h, f, d=.7, mat=1., etoffe=0.):
+    """une cloche de tôle rivetée : beaucoup de partiels serrés, sans rapport simple entre eux, qui s'éteignent vite, et le petit choc du battant ; etoffe : ses aigus en moins"""
+    M = [(1, 1., .15), (1.27, .62, .12), (1.61, .72, .10), (2.08, .40, .07), (2.55, .34, .055), (3.17, .22, .04), (3.9, .13, .028), (4.7, .07, .02)]; t = temps(d)
+    s = tinte([(f * q * (1 + .012 * h.normal()), a * h.uniform(.55, 1.2) * np.exp(-etoffe * (q - 1)), r * mat * h.uniform(.85, 1.15)) for q, a, r in M], d, .0016)
+    return s + .35 * coup(h.normal(size=len(t)), 500, 1700) * np.exp(-t / .006) * np.minimum(1, t / .001)
+
+
+def battant(h, n, serre=(.16, .34), pause=(1.1, 2.4)):
+    """deux ou trois coups rapprochés quand elle tire sur l'herbe, puis plus rien : [(s, force), …]"""
+    T = []; t = .06
+    while len(T) < n:
+        for k in range(h.integers(1, 4)): T.append((t, (1, .55, .35)[k] * h.uniform(.7, 1))); t += h.uniform(*serre)
+        t += h.uniform(*pause)
+    return T[:n]
+
+
+@son()
+def clarines(h):   # un troupeau qui broute, là-bas : trois cloches de tôle, mates, fondues dans l'air (deuxième version : la première, trop grave, sonnait comme un xylophone)
+    L = [(t + o, v * g * tole(h, f, mat=.85, etoffe=.25)) for f, o, v in ((470, 0, 1.), (610, .55, .7), (805, 1.2, .45)) for t, g in battant(h, 4)]
+    return dehors(coup(poser(6.4, L), 230, 1700, 1), h, .60, 1.3)
+
+
+@son()
+def clarine_seule(h):   # une seule vache, une cloche de tôle sèche : deux ou trois petits coups, puis plus rien
+    h = np.random.default_rng(7); return dehors(coup(poser(4.6, [(t, g * tole(h, 545, mat=1., etoffe=.12)) for t, g in battant(h, 6, pause=(.9, 2.))]), 260, 2600, 1), h, .30, .9)
+
+
+@son()
+def clarine_ronde(h):   # une cloche de bronze, plus douce, qui sonne un peu plus longtemps
+    h = np.random.default_rng(7); M = lambda: tinte([(655 * (1 + .001 * h.normal()), 1, .42), (655 * 2.0, .42, .26), (655 * 2.42, .26, .24), (655 * 3.05, .10, .14)], 2.2, .003)
+    return dehors(coup(poser(5.4, [(.06, .9 * M()), (.62, .45 * M()), (2.5, .8 * M()), (3.2, .35 * M())]), 240, 2200, 1), h, .30, 1.1)
+
+
+@son(6)
+def train(h):   # l'autorail sur son viaduc : un ronron grave, et les joints des rails, tac-tam… tac-tam
+    d = 6; g = [(95, 1, .10), (170, .6, .07), (410, .25, .03), (900, .08, .012)]; ou, L = [], []
+    for k in range(6):
+        for u, a in ((0, .8), (.13, 1), (.46, .55), (.59, .7)): ou.append(k + u + h.normal(0, .004)); L.append(a * tinte([(f * h.uniform(.97, 1.03), q, r) for f, q, r in g], .5, .004))
+    a = rond(d, ou, L); m = rond(d, [0], [np.sin(PI2 * 74 * temps(d)) + .5 * np.sin(PI2 * 111 * temps(d) + 1) + .22 * np.sin(PI2 * 222 * temps(d))]); return passe(.9 * a / a.std() + .7 * m / m.std() * houle(h, d, 2, .8) + .5 * souffle(h, d, lambda f: bosse(420, .9)(f)), None, 1600)
+
+
 # ---- la mise en paquet ----
 def faire(nom):
     f, d = SONS[nom]; h = np.random.default_rng(sum(ord(c) * 31 ** i for i, c in enumerate(nom)) % 2 ** 32); s = f(h); s = s - s.mean()
