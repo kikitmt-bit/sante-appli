@@ -1,0 +1,168 @@
+{
+ "id": "japon",
+ "nom": "Le Japon",
+ "m": 5203,
+ "d": 86,
+ "elan": 0.5,
+ "arrivee": 5203,
+ "demi": 3.25,
+ "cle": "velo_japon_5248m_gr1z5s",
+ "altitude": 836,
+ "note": "Le Japon, 5,2 km, l'après-midi : deux lacs, un village, un portail rouge et une grande montagne. On roule à gauche. Le relief vient de l'Autorité géospatiale du Japon, les rives de © les contributeurs d'OpenStreetMap.",
+ "lieux": [
+  [
+   0,
+   "La gare du lac"
+  ],
+  [
+   300,
+   "Au bord du lac"
+  ],
+  [
+   570,
+   "Le vieux tunnel"
+  ],
+  [
+   640,
+   "L'ancienne route"
+  ],
+  [
+   1200,
+   "La cabane du pêcheur"
+  ],
+  [
+   1425,
+   "Les bambous"
+  ],
+  [
+   1880,
+   "Le pont rouge"
+  ],
+  [
+   2190,
+   "Le village"
+  ],
+  [
+   2600,
+   "Le vallon de thé"
+  ],
+  [
+   2980,
+   "Le belvédère"
+  ],
+  [
+   3100,
+   "La montée"
+  ],
+  [
+   3330,
+   "Le portail rouge"
+  ],
+  [
+   3690,
+   "Les lanternes"
+  ],
+  [
+   4030,
+   "Le tunnel"
+  ],
+  [
+   4200,
+   "Le lac d'en haut"
+  ],
+  [
+   4820,
+   "L'auberge"
+  ],
+  [
+   5060,
+   "Le ponton"
+  ]
+ ],
+ "x0": 751,
+ "z0": -928,
+ "n": 769,
+ "japon": true,
+ "morceaux": {
+  "suite": [
+   [
+    0,
+    0
+   ],
+   [
+    603,
+    1
+   ],
+   [
+    1420,
+    2
+   ],
+   [
+    2140,
+    3
+   ],
+   [
+    2700,
+    4
+   ],
+   [
+    3215,
+    5
+   ],
+   [
+    3690,
+    6
+   ],
+   [
+    4150,
+    7
+   ],
+   [
+    4780,
+    8
+   ],
+   [
+    5228,
+    0
+   ]
+  ],
+  "fenetres": [
+   [
+    751,
+    -928
+   ],
+   [
+    337,
+    -665
+   ],
+   [
+    -173,
+    -559
+   ],
+   [
+    -669,
+    -361
+   ],
+   [
+    -796,
+    -491
+   ],
+   [
+    -844,
+    -577
+   ],
+   [
+    -1224,
+    -392
+   ],
+   [
+    -1717,
+    -204
+   ],
+   [
+    -2142,
+    -7
+   ]
+  ]
+ }
+}
