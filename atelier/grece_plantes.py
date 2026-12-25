@@ -31,7 +31,7 @@ def olivier(g_, trous=6):
 
 def cypres(g_, large):
     """un cyprès : une flamme sombre et serrée, faite de petits plumeaux qui montent"""
-    l, h = int(120 + 16 * (large > 1)), 512; t = Toile(l, h, g_); g = t.g; prof = lambda y: (l / 2 - 5) * np.clip(np.sin(np.pi * np.clip((y + .10) / 1.10, 0, 1) ** .72), 0, 1) ** .62 * (1 - .28 * lisse(.55, 1, y)); t.poly(np.r_[[(l / 2 - prof(y) * .84, 6 + y * (h - 24)) for y in np.linspace(0, 1, 40)], [(l / 2 + prof(y) * .84, 6 + y * (h - 24)) for y in np.linspace(1, 0, 40)]], 0.); B = []
+    l, h = int(120 + 16 * (large > 1)), 512; t = Toile(l, h, g_); g = t.g; prof = lambda y: (l / 2 - 5) * np.clip(np.sin(np.pi * np.clip((y + .015) / 1.015, 0, 1) ** .66), 0, 1) ** .58 * (1 - .28 * lisse(.55, 1, y)); t.tige([(l / 2, 0), (l / 2 + 1, 26), (l / 2, 60)], 13, 9, 0.); t.poly(np.r_[[(l / 2 - prof(y) * .84, 6 + y * (h - 24)) for y in np.linspace(0, 1, 40)], [(l / 2 + prof(y) * .84, 6 + y * (h - 24)) for y in np.linspace(1, 0, 40)]], 0.); B = []
     for i in range(1500): y = g.random() ** .9; u = g.uniform(-1, 1); B.append((g.random() + .3 * (1 - abs(u)), y, u))
     for q, y, u in sorted(B): w = prof(y); x = l / 2 + u * w * .92; lum = -.75 * u + g.uniform(-.55, .55) + .25 * (y - .5); m = g.uniform(17, 34) * (.7 + .3 * w / (l / 2)); t.feuille(x, 5 + y * (h - 34), np.pi / 2 - u * .34 + g.uniform(-.14, .14), m, 7.5, 1. if lum > .52 else .5 if lum > -.18 else 0.)
     return t
@@ -110,7 +110,10 @@ def agave(g_):
 
 def vigne(g_):
     """la vigne de l'île : ses sarments tressés en panier au ras du sol, à l'abri du vent"""
-    t = Toile(256, 112, g_); g = t.g; [t.tige([(128 - 96 * np.cos(v), 20 + 6 * k), (128, 8 + 6 * k), (128 + 96 * np.cos(v), 20 + 6 * k)], 3, 2.4, 0.) for k in range(4) for v in (.1 * k,)]; P = [(128 + 88 * u, 46 + 22 * np.sqrt(1 - u * u * .8) * (1 if i % 2 else .45), g.uniform(20, 28), g.uniform(15, 21)) for i, u in enumerate(np.linspace(-1, 1, 15))]; t.feuillu(sorted(P, key=lambda q: -q[1]), 14, 11, .85); return t
+    t = Toile(256, 112, g_); g = t.g; v = np.linspace(0, 2 * np.pi, 40)[:-1]; t.poly([(128 + 104 * np.cos(q), 32 + (30 if np.sin(q) > 0 else 22) * np.sin(q)) for q in v], 0.)
+    P = [(128 + 100 * u, 15 + 6 * g.random(), g.uniform(15, 21), g.uniform(10, 13)) for u in np.linspace(-1, 1, 14)] + [(128 + 98 * u, 34 + 5 * g.normal(), g.uniform(15, 22), g.uniform(11, 15)) for u in np.linspace(-1, 1, 12)] + [(128 + 84 * u, 46 + 24 * np.sqrt(1 - u * u * .9) * g.uniform(.5, 1.), g.uniform(17, 26), g.uniform(12, 18)) for u in np.linspace(-1, 1, 12)]; t.feuillu(sorted(P, key=lambda q: -q[1]), 13, 11, .85)
+    for u in (-.72, -.2, .36, .66): x = 128 + 90 * u; h = 78 + 14 * g.random(); s = g.uniform(-9, 9); t.tige([(x, 60), (x + s * .4, h - 8), (x + s, h)], 2.6, 1.8, .5); [t.feuille(x + s * k, 60 + (h - 60) * k, 1.57 + c * 1.1, 13, 10, g.choice([.5, 1.])) for k, c in ((.45, -1), (.62, 1), (.85, -1), (1., .3))]
+    return t
 
 
 def laurier(g_):
@@ -196,7 +199,7 @@ class Jardin:
         elif sorte == "barbarie": s.carte(f"barbarie{g.integers(1, 3)}", x, y - .10, z, 1.9 * k, 1.9 * k, T, 14); s.carte(f"barbarie{g.integers(1, 3)}", x + c[0] * .7 * k, y - .12, z + c[1] * .7 * k, 1.35 * k, 1.35 * k, np.array(T) * .97, 8)
         elif sorte in ("thym", "genet", "epis", "laurier"): n = "thym" + str(g.integers(1, 3)) if sorte == "thym" else sorte; d = DESSINS[n]; s.carte(n, x, y - .06 * k, z, d[4] * k, d[5] * k, T, 6 if sorte != "epis" else 0)
         elif sorte == "vigne": s.carte(f"vigne{g.integers(1, 3)}", x, y - .06, z, 1.35 * k, .59 * k, T, 5)
-        elif sorte == "cypres": n = f"cypres{g.integers(1, 3)}"; d = DESSINS[n]; s.carte(n, x, y - .25, z, d[4] * k, d[5] * k * g.uniform(.9, 1.1), T, 40)
+        elif sorte == "cypres": n = f"cypres{g.integers(1, 3)}"; d = DESSINS[n]; s.carte(n, x, y - .12, z, d[4] * k, d[5] * k * g.uniform(.9, 1.1), T, 40)
         elif sorte == "caprier": s.carte("caprier", x, y - .45 * k, z, 1.2 * k, .9 * k, T, 5)
         elif sorte == "citronnier": s.carte("citronnier", x, y + .62 * k, z, 2.1 * k, 2.1 * k, T, 24); s.tronc(x, z, [(x, y - .3, z), (x + .04, y + .6 * k, z), (x - .02, y + 1.3 * k, z)], [.07 * k, .055 * k, .03 * k], (.42, .34, .27))
         elif sorte in ("olivier", "figuier", "tamaris"):

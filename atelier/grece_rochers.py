@@ -4,7 +4,7 @@ from grece_formes import un
 from grece_maisons import V
 from grece_trace import demi
 
-ROUGE, OCRE, GRIS, NOIR = V(.60, .33, .235), V(.68, .47, .33), V(.56, .52, .47), V(.40, .34, .32)   # la falaise du port, la terre cuite, la pierre des collines, la lave au bord de l'eau
+ROUGE, OCRE, GRIS, NOIR = V(.70, .345, .215), V(.70, .46, .31), V(.56, .52, .47), V(.40, .34, .32)   # la falaise du port, la terre cuite, la pierre des collines, la lave au bord de l'eau
 
 
 def boule():
@@ -32,7 +32,7 @@ def rocher(v, x, z, r, ton, g, enfoui=.32, eau=False, fin=0):
     """un rocher de rayon r, couché, des facettes nettes, le pied dans le sol ; eau : coupé à la surface de la mer, mouillé en bas"""
     S, F = BOULE; b = v.poser((x, z), (np.cos(a := g.uniform(0, 6.3)), np.sin(a))); b.rue_y = None; b.fin = fin; P = S.copy()
     for _ in range(7): d = un(g.normal(0, 1, 3) * [1, .7, 1]); h = g.uniform(.58, .84); k = P @ d; P -= np.maximum(k - h, 0)[:, None] * d   # des coups de ciseau
-    P = P * r * np.array([g.uniform(.95, 1.35), g.uniform(.62, .92), g.uniform(.80, 1.1)]) * (1 + .05 * g.normal(0, 1, (len(P), 1))); sol = max(float(v.sol([x, z])[0]), 0.); P[:, 1] += sol + r * (.62 - enfoui); C = ton * g.uniform(.90, 1.10); bas = sol - .5 * r if not eau else .0
+    P = P * r * np.array([g.uniform(.95, 1.35), g.uniform(.62, .92), g.uniform(.80, 1.1)]) * (1 + .05 * g.normal(0, 1, (len(P), 1))); sol = max(float(v.sol([(x + a_ * r * .75, z + c_ * r * .75) for a_, c_ in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]).min()), 0.); P[:, 1] += sol + r * (.62 - enfoui); C = ton * g.uniform(.90, 1.10); bas = sol - .5 * r if not eau else .0
     for t in F:
         for q in couper(P[t], bas):
             n = np.cross(q[1] - q[0], q[2] - q[0]); l = np.linalg.norm(n)
@@ -50,10 +50,11 @@ def groupe(v, x, z, r, ton, g, libre, n=4, **o):
 
 
 def batir(v):
-    g = np.random.default_rng(53); R = v.R; roule = lambda x, z, q: float(R.roule(np.array([x]), np.array([z]))[0]) > q * 1.3 + .7; loin = lambda x, z, q: all(np.hypot(x - b.lieu[0], z - b.lieu[1]) > 6.5 + q for b in bati) and roule(x, z, q); bati = [b for b in v.L if not getattr(b, "muret", False) and np.hypot(*(np.array(b.lieu) - R.axe[400])) < 420]
+    from grece_village import emprise
+    g = np.random.default_rng(53); R = v.R; roule = lambda x, z, q: float(R.roule(np.array([x]), np.array([z]))[0]) > q * 1.3 + .7; loin = lambda x, z, q: float(bati([x], [z])[0]) > q * 1.25 + .25 and roule(x, z, q); bati = emprise(v, -640, -460, 2800, 880, True)
     u = 186.
     while u < 652:   # au pied de la falaise rouge
-        r = g.uniform(.45, 1.15); d = demi(u) + g.uniform(1.0, 2.6) + r * 1.2; groupe(v, *v.point(u, d), r, ROUGE * (1, 1.05, 1.05) if g.random() < .7 else OCRE, g, loin, g.integers(2, 6)); u += g.uniform(6, 17)
+        r = g.uniform(.45, 1.15); d = demi(u) + g.uniform(1.0, 2.6) + r * 1.2; groupe(v, *v.point(u, d), r, ROUGE, g, loin, g.integers(2, 6)); u += g.uniform(6, 17)
     for a, b, c, pas, ton in ((700, 890, -1, 26, OCRE), (890, 1112, 1, 30, GRIS), (1112, 1300, -1, 34, GRIS), (2670, 3090, -1, 40, GRIS), (3100, 3700, -1, 30, GRIS), (3700, 4030, -1, 19, GRIS), (3440, 3720, 1, 32, GRIS)):   # dans les champs, au bord des murets
         u = a + 6.
         while u < b: r = g.uniform(.35, .95); groupe(v, *v.point(u, c * (demi(u) + g.uniform(1.6, 6.5) + r)), r, ton, g, loin, g.integers(1, 4)); u += pas * g.uniform(.5, 1.5)

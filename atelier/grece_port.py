@@ -9,7 +9,7 @@ from grece_route import PIERRES, le_long, muret, panneaux
 from grece_trace import PLACES, QUAI, demi, droite, tirer
 from grece_village import g_cafe, g_cube, g_voute, murs, parcelle, peinture, tirage
 
-ROUGES = T3((.50, .31, .25), (.74, .50, .40), (.90, .68, .56))   # la pierre rouge du port
+ROUGES = T3((.53, .27, .19), (.73, .42, .30), (.87, .57, .43))   # la pierre rouge du port
 VERTE, BLEUE, ROUILLE, SAFRAN, TURQUOISE = VERT, BLEU, T3((.32, .10, .05), (.74, .30, .16), (.92, .54, .36)), JAUNE, TURQ
 bord = lambda v, u: next(d for d in np.arange(3., 14., .05) if v.R.eau(*v.point(u, -d)[:, None])[0] < .02)   # la distance de l'axe au bord du quai
 

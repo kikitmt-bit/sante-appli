@@ -209,6 +209,14 @@ def aretes(T, C, gros=.45):
     return {"position": r4(p), "aB": r4(q), "aN": sg(N), "aM": sg(M), "aO": sg(s), "aC": o(np.c_[deux_bouts(fa, fb), np.tile(np.arange(4), len(p))]), "aD": o(np.c_[deux_bouts(ga, gb), np.zeros(len(p) * 4)])}, np.concatenate([k + [0, 1, 2], k + [2, 1, 3]]), long
 
 
+def contours(A, yeux, bas, haut):
+    """ces arêtes (A, faite par aretes) sont-elles le bord de quelque chose, vues de la route ? Une seule de leurs deux faces regarde un des yeux, à deux degrés près, et l'œil est entre bas et haut mètres. Les autres ne se dessineraient jamais : c'est plus de la moitié"""
+    a, b = A["position"][::4].astype("f4"), A["aB"][::4].astype("f4"); P, long = (a + b) / 2, np.linalg.norm(b - a, axis=1) / 2; N, M = (A[k][::4, :3].astype("f4") / 127 for k in ("aN", "aM")); E = yeux.astype("f4"); O = E.mean(0); P, E = P - O, E - O; e2 = (E ** 2).sum(1); vu = np.zeros(len(P), bool)
+    for i in range(0, len(P), 6144):
+        q = slice(i, i + 6144); p = P[q]; d = np.sqrt(np.maximum((p ** 2).sum(1)[:, None] + e2 - 2 * p @ E.T, 1e-3)); e = d * .035; u, v = (n[q] @ E.T - (n[q] * p).sum(1)[:, None] for n in (N, M)); vu[q] = ((((u > -e) & (v < e)) | ((u < e) & (v > -e))) & (d > bas) & (d < haut + long[q][:, None])).any(1)
+    return vu
+
+
 LOD = 150.   # en deçà, la version fine ; au-delà, la simple (code/monde/grece.js, listerBloc)
 PRES, LOIN = 1e5 + LOD, lambda m=0: -(LOD + 1000 * m)   # comment le paquet le dit ; m : au-delà, plus rien
 PORTEE = {"fin": 125., "toujours": 520., "flot": 420., "grilles": 170., "aretine": 46.}
@@ -254,7 +262,7 @@ def emballer(paquet, L, I):
                 lot = "loin" if q == "loins" else ("toujours", "fin", "pres")[f]
                 if q == "pleins": C = np.clip(X[0][k] * E[k], 0, 1); ajouter("troncs", lot, {"position": P[k], "pigment": np.concatenate([o(C * 255), np.full((*C.shape[:2], 1), 255, "u1")], 2)}, b.lieu); arete("pres", P[k], C)
                 else: C = np.clip(X[1][k] * E[k][:, :, None], 0, 1); ajouter("dessins" if q == "loins" else q, lot, {"position": P[k], "uv": X[0][k], "tonA": o(C[:, :, 0] * 255), "tonB": o(C[:, :, 1] * 255), "tonC": o(C[:, :, 2] * 255)}, b.lieu)
-                if q == "dessins" and f != 1: arete("pres", P[k], C[:, :, 1])
+                if q == "dessins" and f != 1 and not getattr(b, "sobre", False): arete("pres", P[k], C[:, :, 1])
     for (nom, lot), M in sorted(G.items()):
         portee = PORTEE["grilles"] if nom == "grilles" else PRES if lot == "pres" else LOIN(0 if nom == "blanc" else 760) if lot == "loin" else PORTEE[lot]; plus = dict(lod=lot in ("pres", "loin"))
         if nom == "blanc":
@@ -267,5 +275,6 @@ def emballer(paquet, L, I):
     for lot, (T, C) in Ar.items():
         if not T: continue
         A, J, long = aretes(np.concatenate(T), np.concatenate(C)); m = (A["position"][::4] + A["aB"][::4]) / 2; pres = paquet.R.arbre.query(m[:, [0, 2]])[0]
-        for k, d, l in ((long > .9, PRES, True), ((long <= .9) & (long > .16) & (pres < 55), PORTEE["aretine"], False)) if lot == "pres" else ((long > 1.2, LOIN(430), True),):
-            if k.any(): B = {n: v.reshape(len(k), 4, -1)[k].reshape(-1, *v.shape[1:]) for n, v in A.items()}; z = np.arange(k.sum())[:, None] * 4; paquet.maille("lisseBlanc", 21, B, np.concatenate([z + [0, 1, 2], z + [2, 1, 3]]), d, lod=l)
+        for k, d, l in ((long > .9, PRES, True), ((long <= .9) & (long > .2) & (pres < 50), PORTEE["aretine"], False)) if lot == "pres" else ((long > 1.2, LOIN(430), True),):
+            if k.any(): B = {n: v.reshape(len(k), 4, -1)[k].reshape(-1, *v.shape[1:]) for n, v in A.items()}; k = contours(B, paquet.yeux, *((LOD - 40, 480) if lot == "loin" else (0, LOD + 40) if l else (0, PORTEE["aretine"] + 30))); B = {n: v.reshape(len(k), 4, -1)[k].reshape(-1, *v.shape[1:]) for n, v in B.items()}
+            if k.any(): z = np.arange(k.sum())[:, None] * 4; paquet.maille("lisseBlanc", 21, B, np.concatenate([z + [0, 1, 2], z + [2, 1, 3]]), d, lod=l)

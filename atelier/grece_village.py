@@ -169,7 +169,7 @@ def tourne(v, u): a, b = v.axe(max(u - 9, 0.))[1], v.axe(min(u + 9, v.R.n - 2.))
 
 def chapelle(v, b, w, p, y, bas, g):
     """une petite église, son dôme bleu, et souvent son clocher"""
-    h = 3.5; b.ton = BLANC; cube(b, w, p, y, bas, y + h, BLANC, [porte(b, w / 2 - .6, y + .05, BLEU, 1.2, 2.5, .6, "porte2")], dos=False); r = min(w, p) * .37; c = (w / 2, y + h - .42, -p / 2); cylindre(b, c, r, r, 1.5, BLANC, 18); coupole(b, (c[0], c[1] + 1.5, c[2]), r + .1, COUPOLE, 18, 6); cylindre(b, (c[0], c[1] + 1.47 + r, c[2]), .2, .2, .3, BLANC, 8); croix(b, (c[0], c[1] + 1.7 + r, c[2]), .7)
+    h = 3.5; b.ton = BLANC; b.saint = True; cube(b, w, p, y, bas, y + h, BLANC, [porte(b, w / 2 - .6, y + .05, BLEU, 1.2, 2.5, .6, "porte2")], dos=False); r = min(w, p) * .37; c = (w / 2, y + h - .42, -p / 2); cylindre(b, c, r, r, 1.5, BLANC, 18); coupole(b, (c[0], c[1] + 1.5, c[2]), r + .1, COUPOLE, 18, 6); cylindre(b, (c[0], c[1] + 1.47 + r, c[2]), .2, .2, .3, BLANC, 8); croix(b, (c[0], c[1] + 1.7 + r, c[2]), .7)
     if g.random() < .75: clocher(b, -.1 if g.random() < .5 else w - 2.3, 0., y + h - .1, 2.4)
 
 
@@ -214,7 +214,7 @@ def batir(R):
     v = Rue(R); v.libre = [grece_port.batir(v)]; grece_montee.batir(v); grece_bout.batir(v); g = np.random.default_rng(3); y = lambda u: float(v.y(u))
     # la place des moulins, au bout du village, et les deux moulins sur le ciel
     LI.moulin(v, -312.5, -6., (.96, .28)); LI.moulin(v, -297., -37., (.90, .44), r=2.85, h=5.9); v.pris += [(np.array([-312., -6.]), 12.), (np.array([-297., -37.]), 12.)]
-    rangee(v, (-281.6, -22.4), (-267.6, 3.8), 41, (g_voute, g_cube, g_capitaine)); rangee(v, (-267.6, 4.), (-261.6, 29.6), 42, (g_cube, g_cour, g_voute)); q = v.point(1466., -2.75); rangee(v, (-261.7, 29.9), q, 46, (g_cube,)); massif(v, q)
+    rangee(v, (-276.2, -12.3), (-267.6, 3.8), 41, (g_voute, g_cube, g_capitaine)); rangee(v, (-267.6, 4.), (-261.6, 29.6), 42, (g_cube, g_cour, g_voute)); q = v.point(1466., -2.75); rangee(v, (-261.7, 29.9), q, 46, (g_cube,)); massif(v, q)
     # la place de l'église
     LI.grande_eglise(v, (48.5, 26.6), (0, 1), y(1788)); v.pris.append((np.array([57., 34.]), 17.)); rangee(v, v.point(1764.6, -2.75), (-14.05, 13.5), 47, (g_cour,)); rangee(v, (-14., 13.6), (16.4, 13.6), 43, (g_etage, g_capitaine, g_cube, g_voute)); rangee(v, (25.6, 13.6), (46.4, 13.6), 44, (g_capitaine, g_etage, g_cube)); ruelle(v, R.branches["haute"], 13, 62, 1.5, 45)
     # les façades, à gauche
@@ -232,7 +232,7 @@ def batir(R):
     # le parapet, face à la mer
     RO.parapet(v, 1330, 1392, 1, trous); RO.parapet(v, 1444, 1558, 1, trous); RO.parapet(v, 1622, 1764, 1, trous); RO.parapet(v, 1812, 2664, 1, trous)
     for nom, k, o in (("moulins", (1, 0, 5, 4), [(-303.4, 10.2, 1.25)]), ("vue", (0, 5, 4, 3, 2), []), ("eglise", ((-14., 24.6), 5, 4, 3, 2), [])): place(v, nom, k, o)
-    places(v, g); grece_rochers.batir(v); planter(v); return v
+    places(v, g); flancs(v); grece_rochers.batir(v); planter(v); return v
 
 
 def place(v, nom, k, ouverts=(), **o):
@@ -249,7 +249,8 @@ def massif(v, q):
     """au bout de la place des moulins, un coin de terre devant la maison rose : un petit mur le retient, des fleurs derrière"""
     from grece_route import muret
     from grece_trace import tirer
-    A = tirer([(-262.3, 30.4), (-284., 26.45)], .3); A = A[v.R.voie.place(*A.T)[0] > demi(1455) + .62]; u0 = float(v.R.voie.place(*A[-1:].T)[1][0]); B = v.point(np.arange(u0 + .8, 1465.2, .5), -(demi(1455) + .62)); P = np.r_[A, B]; y = v.R.plat(P[:, 0].copy(), P[:, 1].copy()); muret(v, np.c_[P[:, 0], y, P[:, 1]], haut=.50, large=.30, rond=.07); c = P.mean(0) * .5 + np.array(q) * .2 + np.array([-262.2, 30.]) * .3
+    A = tirer([(-262.3, 30.4), (-284., 26.45)], .3); A = A[:int((v.R.voie.place(*A.T)[0] <= demi(1455) + .62).argmax())];   # jusqu'à la route, jamais de l'autre côté
+    u0 = float(v.R.voie.place(*A[-1:].T)[1][0]); B = v.point(np.arange(u0 + .8, 1465.2, .5), -(demi(1455) + .62)); P = np.r_[A, B]; y = v.R.plat(P[:, 0].copy(), P[:, 1].copy()); muret(v, np.c_[P[:, 0], y, P[:, 1]], haut=.50, large=.30, rond=.07); c = P.mean(0) * .5 + np.array(q) * .2 + np.array([-262.2, 30.]) * .3
     for dx, dz, s, k in ((0, 0, "bougainvillier", 1.9), (-1.9, -.9, "agave", .9), (1.4, 1.2, "geranium", 1.0), (-.6, 1.3, "geranium", .9), (2.4, -.9, "agave", .75), (-3.4, -.6, "geranium", .9)): x, z = c + [dx, dz]; v.plantes.append((s, x, float(v.sol([x, z])[0]), z, k, None))
 
 
@@ -276,7 +277,7 @@ def places(v, g):
         b.fin = 0
     rond(-171, 119.5, "olivier", 1.05); tables(-188., 114.5, (.90, .42), 4, BLEU[1]); tables(-160., 121., (.90, -.42), 4, BLEU[1])
     rond(-1., 35.5, "olivier", 1.2, 1.6); tables(14., 37.5, (1, .04), 5, TURQ[1], toile=BLANC); [v.plantes.append(("palmier", x, float(v.sol([x, z])[0]), z, k, None)) for x, z, k in ((46.6, 25.2, 1.1), (45.8, 42.6, 1.25))]; [jarre(*q) for q in ((47.4, 29.2), (47.4, 36.2))]
-    rond(-287.5, 6.5, "figuier", .95, 1.3); [jarre(*q) for q in ((-300.5, 1.5), (-296., -8.5))]; b = v.poser((42.5, 39.5), (.8, .6)); b.rue_y = None; fanion(b, (0, float(v.sol([42.5, 39.5])[0]), 0), 7.5)
+    rond(-295.5, 6., "figuier", 1.05, 1.4); [jarre(*q) for q in ((-300.5, 1.5), (-296., -8.5))]; b = v.poser((42.5, 39.5), (.8, .6)); b.rue_y = None; fanion(b, (0, float(v.sol([42.5, 39.5])[0]), 0), 7.5)
 
 
 BORD = (("agave", 4), ("barbarie", 2.5), ("bougainvillier", 2.2), ("laurier", 2), ("thym", 4), ("genet", 2), ("epis", 2.5)); ARBRES = (("cypres", 5), ("olivier", 2), ("figuier", 1), ("citronnier", 1)); CHAMP = (("olivier", 3), ("figuier", 1), ("barbarie", 3), ("cypres", 1.2), ("agave", 2), ("epis", 2), ("genet", 2))
@@ -285,11 +286,12 @@ ESPACE = {"agave": .9, "barbarie": 1.1, "bougainvillier": 1.2, "laurier": 1., "g
 #        de u0 à u1, côté, de d0 à d1 mètres du bord, un essai tous les « pas » mètres, quoi
 SEMIS = [(1326, 1392, 1, .9, 9, 1.5, BORD), (1326, 1392, 1, 4, 52, 5, ARBRES), (1326, 1392, -1, 4, 40, 5.5, CHAMP), *(q for a, b in ((1444, 1560), (1622, 1762), (1812, 2662)) for q in ((a, b, 1, .9, 9, 1.0, BORD), (a, b, 1, 4, 52, 5, ARBRES), (a, b, -1, 4, 40, 5.5, CHAMP))),
          (4, 186, 1, 17.5, 36, 2.2, ROCHE), (206, 640, 1, 1.0, 12, 1.8, ROCHE), (206, 640, 1, 9, 30, 3.5, ROCHE), (232, 655, -1, 1.2, 16, 2.0, GREVE), (650, 700, 1, 1., 20, 2., FLEURS), (700, 890, 1, 1., 24, 1.6, FLEURS), (700, 890, -1, 1., 12, 1.6, FLEURS), (700, 890, -1, 6, 46, 3.2, PRES), (700, 890, 1, 10, 26, 6., PRES),
-         (890, 1112, 1, 1., 14, 1.6, FLEURS), (890, 1112, 1, 7, 44, 3.4, PRES), (930, 1112, -1, 1., 14, 1.6, FLEURS), (930, 1112, -1, 7, 60, 2.4, PRES), (1112, 1300, -1, 1.2, 12, 2., FLEURS), (1112, 1300, -1, 6, 40, 5., PRES), (1165, 1326, 1, 1., 12, 1.5, FLEURS), (1165, 1326, 1, 7, 50, 3.2, PRES)]
+         (890, 1112, 1, 1., 14, 1.6, FLEURS), (890, 1112, 1, 7, 44, 3.4, PRES), (930, 1112, -1, 1., 14, 1.6, FLEURS), (930, 1112, -1, 7, 60, 2.4, PRES), *((a, b, c, 1.1, 15, 1.35, FLEURS) for a, b, c in ((2664, 3012, 1), (3012, 3100, -1), (3092, 3720, 1), (3092, 3720, -1), (3720, 4112, 1), (3720, 4112, -1))), (2664, 3012, -1, .9, 4.2, 2.2, FLEURS), (2664, 3012, 1, 4, 26, 5., ROCHE), (2664, 3090, -1, 13, 62, 6.5, PRES), (3092, 3440, 1, 6, 30, 5., PRES), (3440, 3720, 1, 6, 28, 6., ROCHE), (3100, 3500, -1, 7, 60, 3.6, PRES), (3500, 3720, -1, 11, 60, 4., PRES),
+         (3720, 4040, -1, 8, 52, 3.2, PRES), (3720, 4112, 1, 7, 46, 4., PRES), (1112, 1300, -1, 1.2, 12, 2., FLEURS), (1112, 1300, -1, 6, 40, 5., PRES), (1165, 1326, 1, 1., 12, 1.5, FLEURS), (1165, 1326, 1, 7, 50, 3.2, PRES)]
 def planter(v):
     """le jardin : les pots et les cours, puis ce qui pousse entre les maisons, au bord de la route et dans les champs"""
     from grece_plantes import Jardin
-    J = v.jardin = Jardin(v); g = np.random.default_rng(91); bati = emprise(v, -640, -460, 1520, 880, True); roule = lambda x, z: float(v.R.roule(np.array([x]), np.array([z]))[0]); libre = lambda x, z, e: bati([x], [z])[0] > e and roule(x, z) > max(e, .75) + .1; pris = {}
+    J = v.jardin = Jardin(v); g = np.random.default_rng(91); bati = emprise(v, -640, -460, 2800, 880, True); roule = lambda x, z: float(v.R.roule(np.array([x]), np.array([z]))[0]); libre = lambda x, z, e: bati([x], [z])[0] > e and roule(x, z) > max(e, .75) + .1; pris = {}
     def place(x, z, r):   # deux arbres ne se touchent pas
         i, j = int(x // 6), int(z // 6)
         if any(np.hypot(x - a, z - b) < r + q for di in (-1, 0, 1) for dj in (-1, 0, 1) for a, b, q in pris.get((i + di, j + dj), ())): return False
@@ -302,8 +304,37 @@ def planter(v):
             k = {"bougainvillier": h.uniform(1.6, 2.4), "agave": h.uniform(.65, 1.05), "barbarie": h.uniform(.7, 1.1), "cypres": h.uniform(.55, 1.), "olivier": h.uniform(.7, 1.05), "figuier": h.uniform(.7, 1.), "tamaris": h.uniform(.6, .9)}.get(f, h.uniform(.8, 1.25)); J.planter(f, x, float(v.sol([x, z])[0]), z, k, roses(h) if f[0] == "b" and f[1] == "o" else None)
     for q in v.plantes: J.grimper(*q[1:]) if q[0] == "grimper" else J.planter(*q[:4], q[4] if q[4] is not None else 1., q[5])
     for i, q in enumerate(SEMIS): talus(*q, 200 + i)
-    u, c = (np.concatenate(q) for q in zip(*((np.arange(a, b, p), np.full(len(np.arange(a, b, p)), s)) for a, b, s, p in ((1322, 2668, 1, .22), (1322, 2668, -1, .5), (190, 1322, 1, .20), (190, 1322, -1, .20))))); n = len(u); d = demi(u) + .95 + 17 * g.random(n) ** 1.7; P = v.point(u + g.random(n), d * c); y = v.sol(P); l = g.uniform(.35, .85, n)   # les petites touffes, au pied de tout ça
+    u, c = (np.concatenate(q) for q in zip(*((np.arange(a, b, p), np.full(len(np.arange(a, b, p)), s)) for a, b, s, p in ((1322, 2668, 1, .22), (1322, 2668, -1, .5), (190, 1322, 1, .20), (190, 1322, -1, .20), (2664, 4112, 1, .21), (2664, 4112, -1, .21))))); n = len(u); d = demi(u) + .95 + 17 * g.random(n) ** 1.7; P = v.point(u + g.random(n), d * c); y = v.sol(P); l = g.uniform(.35, .85, n)   # les petites touffes, au pied de tout ça
     k = (bati(*P.T) > .35) & (v.R.roule(*P.T) > .85) & (v.R.eau(*P.T) > 1.5); s = g.choice(8, n, p=(.22, .10, .17, .16, .12, .11, .05, .07)); J.touffe += [(x, h - .03, z, a, a * .63, q) for (x, z), h, a, q in zip(P[k], y[k], l[k], s[k])]
+
+
+def flancs(v, graine=61):
+    """les murs nus qu'on voit de la route : une fenêtre ou deux par étage, leurs volets, parfois une bougainvillée au coin ; une chapelle n'a qu'une petite fenêtre ronde du haut"""
+    from grece_formes import Plan
+    g = np.random.default_rng(graine); bati = emprise(v, -640, -460, 2800, 880); C = np.c_[v.R.chemin[:2]]; n = 0
+    for b in list(v.L):
+        if getattr(b, "muret", False) or getattr(b, "flot", None) is not None or b.lieu[0] > 1875: continue
+        saint = getattr(b, "saint", False); t = max((np.asarray(d[3])[0] for d in b.dessins), key=lambda q: np.ptp(q[1])) if b.dessins else BLEU   # la couleur de ses volets
+        for c in list(b.cartes):
+            if type(c) is not Plan or c.trous or c.pres or c.fin or abs(c.v[1]) < .9: continue
+            P = c.o + c.F[:, :1] * c.u + c.F[:, 1:] * c.v; k = un(np.array([c.u[0], c.u[2]])); a = (P[:, [0, 2]] @ k).min(); l = (P[:, [0, 2]] @ k).max() - a; haut = P[:, 1].max(); nx = np.array([-k[1], k[0]]); m = P[:, [0, 2]].mean(0); m = m + k * (a + l / 2 - m @ k); rond = len(c.F) != 4
+            if l < 2.9 or haut - P[:, 1].min() < 2.6 or c.n[0] * nx[0] + c.n[2] * nx[1] < .5: continue
+            i = np.array(v.R.arbre.query_ball_point(m, 135.), int)[::3]
+            if not len(i): continue
+            D = C[i] - m; d = np.linalg.norm(D, axis=1); q = D @ nx > .27 * d
+            if not q.any(): continue
+            j = np.flatnonzero(q)[d[q].argmin()]; d = d[j]; s = np.arange(3., d - 2.5, 1.); ouvert = bati(*(m + D[j] / d * s[:, None]).T) > .6 if len(s) else np.ones(1, bool)
+            if min(bati(*(m + nx * 1.7 + k * e)[:, None])[0] for e in (-l * .25, 0, l * .25)) < .75 or bati(*(m + nx * 3.)[:, None])[0] < 1.7 or ouvert.mean() < (.99 if d < 30 else .8): continue
+            o = m - k * l / 2; f = v.poser(o, k, m); f.rue_y = None; f.muret = True; f.sobre = d > 42; sol = max(float(v.sol(o + k * s + nx * .3)[0]) for s in (l * .2, l * .5, l * .8)); y = sol + 1.15; cols = [l / 2] if l < 5.4 or rond else [l * .29, l * .71] if l < 10.5 else [l * .2, l * .5, l * .8]; n += 1
+            if saint: f.dessin((0, 0, .03), S, Y, forme(l / 2 - .3, y + .45, .6, 1.05, .3), "petite", verre(BLEU), sort=.01); continue
+            while y + (2.6 if rond and y > sol + 2 else 1.45) < haut:
+                for x in cols:
+                    f.dessin((0, 0, .03), S, Y, forme(x - .4, y, .8, 1.1), "fenetre", verre(t), sort=.01); [f.dessin((x_, y, .045), S, Y, (.42, 1.1), "volet", t) for x_ in (x - .85, x + .43)]
+                    if not f.sobre: f.fin = 1; f.bloc((x - .52, y - .10, 0), (x + .52, y, .11), BLANC, "bd"); f.fin = 0
+                y += 3.
+            p = C[i[j]]; c0 = min((o + k * .7 + nx * .5, o + k * (l - .7) + nx * .5), key=lambda q: np.hypot(*(q - p)))
+            if g.random() < (.55 if d < 30 else .25) and float(v.R.roule(*c0[:, None])[0]) > .9 and np.ptp(v.sol(c0 + np.array([(0, 0), (.9, 0), (-.9, 0), (0, .9), (0, -.9)]))) < 1.1: v.plantes.append(("bougainvillier", c0[0], float(v.sol(c0)[0]), c0[1], g.uniform(1.9, 2.8), roses(g)))
+    return n
 
 
 def emprise(v, x0, z0, l, h, mur=False):

@@ -81,7 +81,8 @@ def monastere(v, g):
     for (x, z), s, k in ((droite_ + [1.5, -.7], "bougainvillier", 2.6), (gauche_ + [1.7, 1.1], "bougainvillier", 2.3), ((1987.6, 33.4), "citronnier", 1.1), ((1983., 13.9), "bougainvillier", 1.9)): v.plantes.append((s, x, float(v.sol([x, z])[0]), z, k, roses(g) if s[0] == "b" else None))
     for s in np.arange(29.8, 66., 7.): b = v.poser(q(s - .1, .62), e); b.rue_y = None; b.fin = 1; v.plantes.append(("geranium" if int(s) % 2 else "basilic", *pot(b, (0, y, .12), .26, .46, TERRE if int(s) % 3 else BLANC), 1.0, None)); b.fin = 0
     # le parvis : un olivier dans son banc rond, deux bancs face à la mer, le drapeau, des jarres
-    k = v.poser((1935., 43.5), (1, 0)); k.rue_y = None; h = float(v.sol([1935., 43.5])[0]); place_ronde(k, (0, h - .3, 0), 1.8, .78); v.plantes.append(("olivier", 1935., h + .46, 43.5, 1.45, None)); k = v.poser((1889.2, 46.4), (.2, .98)); k.rue_y = None; fanion(k, (0, float(v.sol([1889.2, 46.4])[0]), 0), 8.5)
+    for x, z, r, t in ((1935., 43.5, 1.8, 1.45), (1964.5, 36.2, 1.5, 1.15), (1909.5, 42.4, 1.5, 1.2)): k = v.poser((x, z), (1, 0)); k.rue_y = None; h = float(v.sol([x, z])[0]); place_ronde(k, (0, h - .3, 0), r, .78); v.plantes.append(("olivier", x, h + .46, z, t, None))
+    k = v.poser((1889.2, 46.4), (.2, .98)); k.rue_y = None; fanion(k, (0, float(v.sol([1889.2, 46.4])[0]), 0), 8.5)
     for (x, z), s in (((1962., 43.1), (.941, -.336)), ((1950., 47.3), (.941, -.336)), ((1911., 50.6), (.997, .08)), ((1899., 49.7), (.997, .08))): b = v.poser((x, z), s); b.rue_y = None; h = float(v.sol([x, z])[0]); banc(b, -1.1, 1.1, h, 0, .46, .44)
     for x, z in ((1886.6, 30.2), (1981.8, 36.2), (1908.4, 22.8)): b = v.poser((x, z), (1, 0)); b.rue_y = None; b.fin = 1; v.plantes.append(("agave", *pot(b, (0, float(v.sol([x, z])[0]), 0), .42, .78, TERRE), 1.1, None)); b.fin = 0
     # le jardin des moines : une oliveraie, fermée par un muret de pierres sèches

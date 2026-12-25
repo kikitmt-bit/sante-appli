@@ -49,7 +49,7 @@ def place_ronde(b, c, r=1.5, h=.46): cylindre(b, c, r, r, h, BLANC, 20); disque(
 
 def petite_chapelle(v, o, sens, y, w=4.4, p=6.2, h=3.1, clocher_=True):
     """une chapelle seule au bord du vide"""
-    b = v.poser(o, sens); b.rue_y = None; b.ton = BLANC; bas = v.dessous(b, 0, w, 0, -p)[0] - .8; voute(b, w, p, bas, y + h, 1.5, BLANC, [porte(b, w / 2 - .55, y + .2, BLEU, 1.1, 2.3, .55, "porte2"), fenetre(b, w / 2 - .3, y + h + .25, BLEU, .6, .6, sorte="petite")]); c = np.array([w / 2, y + h + .35, -p * .62]); r = w * .33; cylindre(b, c, r, r, 1.75, BLANC, 18); coupole(b, c + Y * 1.75, r + .08, COUPOLE, 20, 7); cylindre(b, c + Y * (1.72 + r), .17, .17, .28, BLANC, 8); croix(b, c + Y * (1.95 + r), .75)
+    b = v.poser(o, sens); b.rue_y = None; b.ton = BLANC; b.saint = True; bas = v.dessous(b, 0, w, 0, -p)[0] - .8; voute(b, w, p, bas, y + h, 1.5, BLANC, [porte(b, w / 2 - .55, y + .2, BLEU, 1.1, 2.3, .55, "porte2"), fenetre(b, w / 2 - .3, y + h + .25, BLEU, .6, .6, sorte="petite")]); c = np.array([w / 2, y + h + .35, -p * .62]); r = w * .33; cylindre(b, c, r, r, 1.75, BLANC, 18); coupole(b, c + Y * 1.75, r + .08, COUPOLE, 20, 7); cylindre(b, c + Y * (1.72 + r), .17, .17, .28, BLANC, 8); croix(b, c + Y * (1.95 + r), .75)
     b.bloc((w / 2 - 1.1, y - .5, .8), (w / 2 + 1.1, y + .2, 0), BLANC, "bd")
     if clocher_: clocher(b, w / 2 - .75, 0., y + h + 1.45, 1.5, .4, etages=(1,), h=1.75, arche_=.7)
     return b

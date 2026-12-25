@@ -17,9 +17,10 @@ def raideur(R, x, z, pas=1.):
     h = lambda a, b: R.hauteur(x + a, z + b); gx, gz = (h(pas, 0) - h(-pas, 0)) / (2 * pas), (h(0, pas) - h(0, -pas)) / (2 * pas); return gx, gz
 
 
-def coupe(R, x, z, h):
-    """où l'on est dans l'image de la falaise : (u, v). Le port et la côte ouest ont leur pile rouge, la caldeira la sienne"""
-    port = x + .35 * np.clip(z, -400, 400) < -262; q = R.couche(x, z, h); C, P, k = grece_ciel.HAUT_C, grece_ciel.HAUT_P, grece_ciel.PART; return (x + z) / 256, np.where(port, k + .004 + (1 - k - .008) * np.clip(q / P, 0, 1), (k - .004) * np.clip(q / C, 0, 1) + .001)
+def coupe(R, x, z, h, vers=None):
+    """où l'on est dans l'image de la falaise : (u, v). Le port et la côte ouest ont leur pile rouge, la caldeira la sienne. vers : la pente (gx, gz) ; u suit la falaise dans les deux sens, jamais une roche étirée"""
+    long = x + z if vers is None else np.where(vers[0] * vers[1] > 0, x - z, x + z)
+    port = x + .35 * np.clip(z, -400, 400) < -262; q = R.couche(x, z, h); C, P, k = grece_ciel.HAUT_C, grece_ciel.HAUT_P, grece_ciel.PART; return long / 256, np.where(port, k + .004 + (1 - k - .008) * np.clip(q / P, 0, 1), (k - .004) * np.clip(q / C, 0, 1) + .001)
 
 
 def couleurs(R, x, z, h, raide, falaise, bati=None):
@@ -28,7 +29,7 @@ def couleurs(R, x, z, h, raide, falaise, bati=None):
     def poser(ton, k): C[:] = C + (np.asarray(ton) - C) * np.clip(k, 0, 1)[:, None]
     poser(OCRE, lisse(.5, 1.6, -n1 + .4 * n2) * .75); village = lisse(26, -14, polygone(SOLIDE, x, z)); poser(BUISSON, lisse(.62, 1.05, n2 * .7 + n3 * .75 + .25 * n4) * .62 * (1 - .75 * village))   # les coussins de thym et de genêt
     q = h / 3.1 + .55 * bruit(x, z, 90, 65) + .12 * n2; t = q - np.floor(q); zone = lisse(-.35, .35, bruit(x, z, 170, 66)) * lisse(.05, .10, raide) * lisse(.42, .28, raide) * lisse(20, 45, mer) * (1 - village); large = np.clip(1.5 * raide / 3.1, .02, .3); poser(PIERRE, lisse(large, large * .5, t) * zone * .85); poser(C * 1.09, lisse(.75, .98, t) * zone * .5)   # les murets des vieilles terrasses, qui suivent la pente
-    poser(POUSSIERE, village * .55); poser(CIMENT, village * lisse(-.1, .7, n2 + .4 * n3) * .7); u, v = coupe(R, x, z, h); H, L = falaise.shape[:2]; r = falaise[np.clip((v * H).astype(int), 0, H - 1), (u * L).astype(int) % L] / 255.; pres = lisse(70, 30, R.arbre.query(np.c_[x, z])[0]); poser(r, lisse(.50 + .18 * pres, .74 + .20 * pres, raide)); poser(r * .5 + V(196, 172, 140) * .5, lisse(.34, .5, raide) * (1 - lisse(.5, .74, raide)) * (1 - .75 * pres))   # la roche, et ses éboulis ; près de la route, c'est la matière « roche » qui la peint, d'un trait net
+    poser(POUSSIERE, village * .55); poser(CIMENT, village * lisse(-.1, .7, n2 + .4 * n3) * .7); u, v = coupe(R, x, z, h, raideur(R, x, z, 3.)); H, L = falaise.shape[:2]; r = falaise[np.clip((v * H).astype(int), 0, H - 1), (u * L).astype(int) % L] / 255.; pres = lisse(70, 30, R.arbre.query(np.c_[x, z])[0]); poser(r, lisse(.68 + .14 * pres, .98 + .18 * pres, raide)); poser(r * .4 + V(196, 172, 140) * .6, lisse(.46, .68, raide) * (1 - lisse(.68, .98, raide)) * (1 - .55 * pres))   # la roche, et ses éboulis ; près de la route, c'est la matière « roche » qui la peint, d'un trait net
     if bati is not None: poser(CHAUX * (1 + .035 * n3 + .02 * n4)[:, None], lisse(9., 2.2, bati(x, z)) * .92)   # entre les maisons : de petites cours, des marches, tout est cimenté et passé à la chaux
     poser(SEL, lisse(4.2, 1.6, h + .5 * n3) * lisse(-.2, .2, mer) * .7); poser(MOUILLE, lisse(1.15, .35, h + .25 * n3) * .9); return C
 
@@ -42,4 +43,4 @@ def rive(R, pas=2.):
     """rive.webp : rouge, la distance à la mer (la racine de d / 64) ; vert, combien l'eau y est claire ; bleu, l'écume (jamais au quai)"""
     X, Z = np.meshgrid(relief.GX + (np.arange(int(relief.GL / pas)) + .5) * pas, relief.GZ + (np.arange(int(relief.GH / pas)) + .5) * pas); W = -R.eau(X, Z).reshape(X.shape); d = np.clip(W, 0, 64); x, z = X.ravel(), Z.ravel()
     quai = lisse(2, 9, polygone(grece_trace.PLACES["quai"], x, z)).reshape(X.shape); clair = np.where(Z < -250, 1., np.where(X < -200, .95, .55)) * lisse(-.9, .5, bruit(X, Z, 60, 81)) * .75 + .25; clair = ndimage.gaussian_filter(clair, 6); bord = lisse(64, 40, d)
-    return np.dstack([np.sqrt(d / 64), clair * bord, quai * bord])
+    I = np.dstack([np.sqrt(d / 64), clair * bord, quai * bord]); I[[0, 1, -1, -2]] = I[:, [0, 1, -1, -2]] = (1, 0, 0); return I   # le tour de l'image : la pleine mer, elle continue au-delà

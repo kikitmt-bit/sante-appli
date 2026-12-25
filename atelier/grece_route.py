@@ -44,8 +44,10 @@ def panneaux(b, G, u, tons=PIERRE):
         for i in range(len(G) - 1):
             Q = np.array([G[i, j], G[i + 1, j], G[i + 1, j + 1], G[i, j + 1]]); n = un(np.cross(Q[1] - Q[0], Q[3] - Q[0])); u0, u1 = u[i], u[i + 1]; base = np.floor(u0 / l) * l; a = np.array([u0 - base, u1 - base])
             if a[1] > l: a = a - (a[1] - l)
-            H = [np.linalg.norm(Q[3] - Q[0]), np.linalg.norm(Q[2] - Q[1])]; v0 = .4 * j; U = np.array([(a[0], v0), (a[1], v0), (a[1], v0 + min(H[1], h - v0)), (a[0], v0 + min(H[0], h - v0))]) / [l, h]; U = motifs.place("pierre", U)
-            for t in ((0, 1, 2), (0, 2, 3)): b.fins.setdefault("dessins", {})[len(b.dessins)] = b.fin; b.dessins.append((Q[list(t)], np.array([n] * 3), U[list(t)], np.repeat(tons[None], 3, 0)))
+            v0 = .4 * j; rangs = max(1, int(np.ceil(max(np.linalg.norm(Q[3] - Q[0]), np.linalg.norm(Q[2] - Q[1])) / (h - v0 - .05)))); G0, G1 = Q[:2], Q[[3, 2]]
+            for r in range(rangs):   # un mur plus haut que le dessin : le dessin recommence, du haut vers le bas
+                q = np.r_[G1 + (G0 - G1) * (r + 1) / rangs, (G1 + (G0 - G1) * r / rangs)[::-1]]; H = np.linalg.norm(q[3] - q[0]), np.linalg.norm(q[2] - q[1]); U = motifs.place("pierre", np.array([(a[0], v0), (a[1], v0), (a[1], v0 + H[1]), (a[0], v0 + H[0])]) / [l, h])
+                for t in ((0, 1, 2), (0, 2, 3)): b.fins.setdefault("dessins", {})[len(b.dessins)] = b.fin; b.dessins.append((q[list(t)], np.array([n] * 3), U[list(t)], np.repeat(tons[None], 3, 0)))
 
 
 def le_long(v, u0, u1, cote, ecart=.32, **k):
