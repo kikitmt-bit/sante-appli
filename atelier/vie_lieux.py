@@ -155,7 +155,7 @@ def pres_clos(circuit, D, C, V):
             k = dedans(T, c[:, 0], c[:, 2], 3); S.append((vu[k].mean() * (l * p) ** .35, m, T)); break
     S.sort(key=lambda s: -s[0]); pris = []
     for note, m, T in S:
-        if all(min(abs(m - q), D["n"] - abs(m - q)) > 330 for q, _ in pris): pris.append((m, T)); print(f"  pré clos au mètre {m} : {round(np.hypot(*(T[1] - T[0])))} × {round(np.hypot(*(T[2] - T[1])))} m, note {note:.0f}")
+        if all(min(abs(m - q), D["n"] - abs(m - q)) > 330 and np.hypot(*(T.mean(0) - o.mean(0))) > 95 for q, o in pris): pris.append((m, T)); print(f"  pré clos au mètre {m} : {round(np.hypot(*(T[1] - T[0])))} × {round(np.hypot(*(T[2] - T[1])))} m, note {note:.0f}")
         if len(pris) == 3: break
     return [dict(P=T, pose=True) for m, T in sorted(pris, key=lambda q: q[0])]
 

@@ -26,7 +26,8 @@ const MATIERES_VIE = {
       @NUIT float ph = phare(w); vec3 eclat = couleur * vec3(1.5, 1.34, 1.02) * ph; vClair += eclat; vSombre += eclat * .72; if (abs(aOs.z - uOeil) < .5) { vClair = vSombre = mix(vClair, vec3(.86, .95, .58), min(1., ph * 5.)); } if (abs(aOs.z - uLueur) < .5) vClair = vSombre = vec3(1., .85, .55); NUIT@ gl_Position = projectionMatrix * q; }`,
     fragmentShader: "precision mediump float; varying vec3 vClair, vSombre; varying float vJour; void main() { gl_FragColor = vec4(mix(vSombre, vClair, clamp((vJour - .2) / max(fwidth(vJour), 1e-4) + .5, 0., 1.)), 1.); }"},
   trait: lisse => ({side: THREE.BackSide, vertexShader: `${OS_VIE} ${TRAIT_LOIN(lisse)}
-    void main() { vec3 w, n; plier(w, n); vec4 v = viewMatrix * vec4(w, 1.), q = projectionMatrix * v; vec2 d = (mat3(viewMatrix) * n).xy; float l = length(d); float e = epais(v.z); if (e < .22) e = 0.;   /* passé 90 m, le trait ne ferait plus que des points noirs : il rentre sous la bête. Jamais retiré point par point : un long train serait coupé en deux, et des éclats noirs s'étireraient */
+    void main() { vec3 w, n; plier(w, n); vec4 v = viewMatrix * vec4(w, 1.), q = projectionMatrix * v; vec2 d = (mat3(viewMatrix) * n).xy; float l = length(d); float e = epais(v.z), plein = 1.15 * clamp(projectionMatrix[1][1] * uTaille.y * .0078 / max(-v.z, .1), 0., 1.);
+      ${lisse ? "if (plein < .95) { float k = 1. - smoothstep(.7, .95, plein); e = mix(e, 1.3, k); vTrait = mix(vTrait, plein * .85, k); }" : "e *= smoothstep(.7, .95, plein);"} if (plein < .22) e = 0.;   /* dès 25 m, un trait plein serait plus fin qu'un point : il ferait des pointillés. Seul reste le liseré, large d'un point, de plus en plus léger ; passé 90 m, plus rien. Jamais retiré point par point : un long train serait coupé en deux, et des éclats noirs s'étireraient */
       if (l > 1e-4) q.xy += d / l * e * uTaille.y / 1080. * 2. / uTaille * q.w;
       vec4 r = projectionMatrix * vec4(v.xy, v.z - .04, 1.); q.z = r.z / r.w * q.w; gl_Position = q; }`, ...ENCRE_TRAIT(lisse)})
 };
@@ -55,7 +56,7 @@ class Troupe {
     const de = (o, noms) => Object.assign({uniforms: Object.fromEntries(noms.map(k => [k, u[k]]))}, o), M = this.matieres = [matiere(de(MATIERES_VIE.corps, ["uOs", "uGrille", "uPieces", "uOeil", "uLueur", "uAir"])), matiere(de(MATIERES_VIE.trait(false), ["uOs", "uGrille", "uTaille"])), lisere(de(MATIERES_VIE.trait(true), ["uOs", "uGrille", "uTaille"]))];
     this.formes = Object.keys(VIE_FINESSES).map(nom => {
       const qui = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2), bain = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3), g = formeBete(E, nom, qui, bain); qui.usage = bain.usage = THREE.DynamicDrawUsage;
-      const L = M.slice(0, nom === "loin" ? 2 : 3).map((m, i) => { const o = new THREE.Mesh(g, m); o.name = "bete"; o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = i === 2 ? ORDRE.lisse + 3 : 0; o.visible = false; this.g.add(o); return o; }); return {nom, g, qui, bain, L};
+      const L = M.map((m, i) => { const o = new THREE.Mesh(g, m); o.name = "bete"; o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = i === 2 ? ORDRE.lisse + 3 : 0; o.visible = false; this.g.add(o); return o; }); return {nom, g, qui, bain, L};
     });
   }
   /* les bêtes à dessiner : leurs os, leur finesse ; celles qui ne sont pas dans la liste ne coûtent rien */
@@ -65,7 +66,7 @@ class Troupe {
     liste.slice(0, this.n).forEach((b, i) => {
       b.os(this.os, i * E.n * 12); const h = b.fin || 0, d = b.vise2, j = b.fin = Math.max(i + apres < VIE_MAX[0] ? 0 : i + apres < VIE_MAX[1] ? 1 : 2, d > VIE_FINESSES.loin * (h === 2 ? .92 : 1) ? 2 : d > VIE_FINESSES.milieu * (h ? .9 : 1) ? 1 : 0), f = this.formes[j], k = f.g.instanceCount++; f.pres = Math.min(f.pres, b.loin - (E.rayon || 0) * b.taille); f.qui.setXY(k, i, b.robe * P); f.bain.setXYZ(k, b.bain.x, b.bain.y, b.bain.z);
     });
-    for (const f of this.formes) { const vu = f.g.instanceCount > 0; f.L.forEach((o, i) => o.visible = vu && (i === 0 || f.pres < (E.nom === "papillon" ? 0 : i === 1 ? 92 : 24))); if (vu) f.qui.needsUpdate = f.bain.needsUpdate = true; } this.g.visible = liste.length > 0; if (liste.length) this.image.needsUpdate = true;
+    for (const f of this.formes) { const vu = f.g.instanceCount > 0; f.L.forEach((o, i) => o.visible = vu && (i === 0 || f.pres < (E.nom === "papillon" ? 0 : i === 1 ? 32 : 92))); if (vu) f.qui.needsUpdate = f.bain.needsUpdate = true; } this.g.visible = liste.length > 0; if (liste.length) this.image.needsUpdate = true;
   }
   jeter() { scene.remove(this.g); this.image.dispose(); for (const f of this.formes) f.g.dispose(); for (const m of this.matieres) m.dispose(); }
 }

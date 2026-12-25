@@ -7,7 +7,7 @@ ICI = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(ICI), str(ICI 
 from essai import ouvrir, pas_a_pas
 
 LIEU = r"""async ([nom, k, v, jeu]) => {
-  const F = SCENES[nom], L = VIE.L, vrai = renderer.render, rien = function (s, c) { if (renderer.getRenderTarget()) vrai.call(renderer, s, c); }; S.mode = "essai"; VIE.voulue = true; VIE.troupeau = F.clos ? {nom, clos: k % L.clos.length, robe: k, n: 5 + k * 7, petit: k % 2 === 0, dans: 1e9} : null; VIE.prochain = 1e9; VIE.rares = []; VIE.scenes = []; for (const t of VIE.troupes.values()) t.poser([]);
+  const F = SCENES[nom], L = VIE.L, vrai = renderer.render, rien = function (s, c) { if (renderer.getRenderTarget()) vrai.call(renderer, s, c); }; S.mode = "essai"; enVue = () => false; VIE.voulue = true; VIE.troupeau = F.clos ? {nom, clos: k % L.clos.length, robe: k, n: 5 + k * 7, petit: k % 2 === 0, dans: 1e9} : null; VIE.prochain = 1e9; VIE.rares = []; VIE.scenes = []; for (const t of VIE.troupes.values()) t.poser([]);
   const zones = PARAMS.has("morceaux") ? MORCEAUX.suite.map(([m, q], i) => [m, MORCEAUX.suite[i + 1] ? MORCEAUX.suite[i + 1][0] : LONG, q]).filter(z => +PARAMS.get("morceaux") === z[2]) : [[0, LONG]];
   let g = 7919 + nom.length * 31; Math.random = () => (g = (g * 16807) % 2147483647) / 2147483647; const P = [], loin = Math.max(9, (F.fuit || 0) + 4);
   // beaucoup de places tirées au sort, et pour chacune l'endroit de la route d'où la bête se voit le mieux ; la plus belle d'abord
