@@ -60,6 +60,12 @@ def lire_jeu(circuit=None):
     return f"const MORCEAUX = {js(c['morceaux'])}, M_ARRIVEE = {c['arrivee']}, DEMI = {c['demi']};\n" + jeu.replace(pose[0], "  { const n = scene.children.length; poserPaquet(paquet); noterMorceau(0, n, paquet); }\n") + "\nfunction poserPaquet(paquet) {\n" + pose[0] + "}\n"
 
 
+def ecrire(f, octets):
+    """ce qui n'a pas changé n'est pas réécrit : un essai lancé à côté lirait un fichier à moitié vide"""
+    if not f.exists() or f.read_bytes() != octets:
+        f.write_bytes(octets)
+
+
 def deposer(nom, sortie, sinon=None):
     """copie nom/ dans la page sous un nom qui change avec son contenu ; renvoie son adresse et son poids. sinon : le dossier où prendre ce que nom/ n'a pas"""
     F = {f.name: f for d in (sinon, nom) if d for f in (ICI / d).iterdir()}
@@ -71,7 +77,7 @@ def deposer(nom, sortie, sinon=None):
             shutil.rmtree(vieux)
     (sortie / d).mkdir(exist_ok=True)
     for n, o in octets.items():
-        (sortie / d / n).write_bytes(o)
+        ecrire(sortie / d / n, o)
     return "./" + d + "/", sum(len(o) for n, o in octets.items() if not re.search(r"-\d\.", n))   # un second morceau de décor se lit plus tard, en roulant
 
 
@@ -88,7 +94,7 @@ def page(sortie, circuit=None):
     for repere, texte in (("__STYLE__", style), ("__JEU__", jeu)):
         assert html.count(repere) == 1, repere
         html = html.replace(repere, texte)
-    (sortie / "index.html").write_text(html, encoding="utf-8", newline="\n")
+    ecrire(sortie / "index.html", html.encode())
     return sortie / "index.html"
 
 
