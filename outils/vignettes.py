@@ -80,7 +80,13 @@ def bande(nom):
     for i, c in enumerate(cases):
         im.paste(c, (i * L, 0))
     f = ICI.parent / "coureur" / f"v-{nom}.webp"
-    im.save(f, quality=82, method=6, alpha_quality=90)
+    o = io.BytesIO(); im.save(o, "webp", quality=82, method=6, alpha_quality=90)
+    for essai in range(40):   # si git lit l'image au même instant, Windows refuse de l'écrire : on attend un peu
+        try:
+            f.write_bytes(o.getvalue()); break
+        except OSError:
+            if essai == 39: raise
+            time.sleep(.25)
     return nom, len(cases), f.stat().st_size
 
 
