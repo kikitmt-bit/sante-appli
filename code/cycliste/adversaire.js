@@ -42,10 +42,10 @@ const OS_ADV = n => `attribute vec4 aP, aN, aOs; uniform vec4 uOs[${n * 3}]; ${T
   #define NORMALE (mat3(modelMatrix) * plier(vec4(aN.xyz, 0.)))\n`;
 function matieresAdversaire() {
   if (ADV.matieres) return ADV.matieres; const n = ADV.P.os.length, m = TEINTES_ADV;
-  const corps = {vertexShader: `${LUMIERE} attribute vec4 aPiece; ${OS_ADV(n)} uniform vec3 uPieces[${m}], uBain; uniform vec4 uDessin; varying vec3 vClair, vSombre; varying float vJour;
+  const corps = {vertexShader: `${LUMIERE} ${TONS} attribute vec4 aPiece; ${OS_ADV(n)} uniform vec3 uPieces[${m}], uBain; uniform vec4 uDessin; varying vec3 vClair, vSombre; varying float vJour;
     void main() { vec4 w = LIEU, q = viewMatrix * w; vJour = max(dot(normalize(NORMALE), SOLEIL), 0.); vec3 couleur = uPieces[int(dot(aPiece, uDessin) + .5)];
-      vec3 clair = couleur * vec3(1., .985882, .965294), sombre = couleur * vec3(.66, .69, .84); float l = dot(clair, vec3(.3, .59, .11)); clair += (1. - clair) * vec3(.4, .4, .3) * l * l; vec3 b = w.xyz - cameraPosition;
-      vClair = perso(clair * uBain, b, -q.z); vSombre = perso(sombre * mix(vec3(1.), uBain, .74), b, -q.z); gl_Position = projectionMatrix * q; }`,
+      vec3 b = w.xyz - cameraPosition;
+      vClair = perso(tonJour(couleur) * uBain, b, -q.z); vSombre = perso(tonOmbre(couleur) * mix(vec3(1.), uBain, .74), b, -q.z); gl_Position = projectionMatrix * q; }`,
     fragmentShader: "precision mediump float; varying vec3 vClair, vSombre; varying float vJour; void main() { gl_FragColor = vec4(mix(vSombre, vClair, clamp((vJour - .2) / max(fwidth(vJour), 1e-4) + .5, 0., 1.)), 1.); }"};
   const trait = lisse => ({side: THREE.BackSide, vertexShader: `${OS_ADV(n)} ${TRAIT_LOIN(lisse)}
     void main() { vec4 v = viewMatrix * LIEU, q = projectionMatrix * v; vec2 d = (mat3(viewMatrix) * NORMALE).xy; float l = length(d); if (l > 1e-4) q.xy += d / l * epais(v.z) * uTaille.y / 1080. * 2. / uTaille * q.w;
