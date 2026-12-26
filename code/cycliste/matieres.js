@@ -18,7 +18,7 @@ const AVEC_VENT = o => Object.assign(o, FLOTTE);
 const TONS = `vec3 tonJour(vec3 t) { vec3 c = t * vec3(1., .985882, .965294); float l = dot(c, vec3(.3, .59, .11)); return c + (1. - c) * vec3(.4, .4, .3) * l * l; }
   vec3 tonOmbre(vec3 t) { float chaud = clamp((t.r - t.b) * 1.5, 0., 1.) * clamp((t.r - t.g) * 5. + .5, 0., 1.); @NUIT chaud = 0.; NUIT@ return t * mix(vec3(.66, .69, .84), vec3(.82, .72, .62), chaud); }`;
 /* un tissu noir prend un peu de lumière du côté du soleil : sans ça, un cuissard noir n'a plus de forme */
-const NOIR_CLAIR = "jour += vec3(.085, .095, .125) * (1. - smoothstep(.05, .25, dot(teinte, vec3(.3, .59, .11))));";
+const NOIR_CLAIR = "jour += vec3(.08, .082, .09) * (1. - smoothstep(.05, .25, dot(teinte, vec3(.3, .59, .11))));";
 /* le flanc de couleur d'un pneu (VeloPop, pneuG), peint sur le noir : il commence sous l'endroit le plus large, donc on ne le voit jamais droit derrière. Son bord est
    fondu sur un point, et trop fin à l'écran il s'efface dans le noir au lieu de sortir en tirets qui scintillent */
 /* motif, la sorte de peinture : 1 à 4 les flancs des pneus ; 5 à 7 les finitions du cadre (coureur/finitions.js) : 5 un reflet du soleil, 6 une teinte qui change avec l'angle, 7 la rouille */
