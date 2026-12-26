@@ -96,7 +96,7 @@ function lisserNormales(g) {   // nLisse : la même normale pour tous les coins 
    regardent ailleurs : un bord reste vif. Ce qui est posé à plat sur le dos (les poches, un dossard) prend ensuite la normale du dos juste dessous : l'ombre y continue tout droit.
    Le trait, lui, a ses propres normales (tracer). Fait une fois, à l'habillage ; ni la tête, ni les bras, ni les jambes, déjà lisses */
 function adoucir(o) {
-  const {position: P, skinIndex: SI, skinWeight: SW, nLisse: NL} = o.geometry.attributes, J = o.geometry.index; if (!J || !SI) return;
+  const {position: P, skinIndex: SI, skinWeight: SW, nLisse: NL} = o.geometry.attributes, J = o.geometry.index, U = o.geometry.userData; if (!J || !SI || U.doux) return; U.doux = true;
   const dos = o.skeleton.bones.map(b => /^(spine|clavicle|pelvis)/.test(b.name)), {id, m} = coins(P), n = P.count, N = NL.array, X = new Float32Array(m * 3), Y = new Float32Array(m * 3), Q = new Float32Array(m * 3), ok = new Uint8Array(m), A = [], B = [], W = [];
   const chef = Int32Array.from({length: m}, (_, j) => j), tete = j => { while (chef[j] !== j) j = chef[j] = chef[chef[j]]; return j; };
   for (let i = 0; i < n; i++) { const j = id[i]; for (let c = 0; c < 3; c++) { X[j * 3 + c] = N[i * 3 + c]; Q[j * 3 + c] = lire(P, i, c); } if (dos[lire(SI, i, lire(SW, i, 1) > lire(SW, i, 0) ? 1 : 0)]) ok[j] = 1; }

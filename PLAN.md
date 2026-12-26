@@ -134,6 +134,11 @@ Même tracé, même clé `17ycpbk` : les records restent. 176 700 triangles par 
 - **Les bornes** (`borne`, `atelier/ouvrages.py`) : chapeau presque plat (5 cm pour 10 de rayon), bord arrondi, corps droit jusqu'en haut, d'après la photo de Kiki ; avant, un cône de 17 cm.
 - Points qui changent d'une image à l'autre, roue seule qui tourne : 23 à 285 selon le pneu, maintenant 2 à 8. Mesuré sur le PC ; pas encore sur l'écran du vélo.
 
+## Le cycliste vivant (26/12, Kiki : « Carte blanche, mouvement, effort et ombres, plus une image pour les cheveux ; rien en ligne ») : fait sur la branche `cycliste-vivant`, pas en ligne
+Trois points séparés, à garder ou à refuser un par un : les ombres, l'effort, le mouvement (`CLAUDE.md`, « Le cycliste, son vélo, ses gestes »). Les adversaires, les habitués et les images du vestiaire sont refaits d'après lui.
+Rejoué sur de vraies sorties : avant, l'effort montré restait presque toujours le même ; après, il va du calme au bout des forces.
+Trois coiffures proposées en image (ébouriffé, au vent, dégradé), pas dans le jeu. La caricature n'a pas été demandée. Reste : son choix, puis la mesure sur l'écran du vélo.
+
 ## Le cycliste : on ne change rien d'autre pour l'instant (Kiki, 22/12 au soir)
 Essayés et mis de côté, chacun sur sa branche locale : le trait fin, l'ombre douce, les épaules et les mollets repris (`bulle-b-cycliste` ; Kiki les trouvait mieux, à lui redemander) ; les visages
 (`bulle-b-visage` : refusés ; « une tête en V, un cou tout petit » de dos). La prochaine fois : les visages TÊTE NUE, sans casque ni lunettes, et avec SA tenue (cheveux bruns, sans casque, maillot jaune uni,

@@ -10,7 +10,7 @@ Cette branche (`bulle-b-jeu`) n'a pas d'histoire commune avec `main` : elle ne p
 - `python fabriquer.py [dossier]` : fabrique la page (par défaut `dist/`) ; `code/ordre.json` = l'ordre des fichiers.
 - `python tests/page.py [bluetooth cable tacx duo faux_ami ligne fantome ambiances adversaires] [--images dossier]` : le jeu entier dans Chrome sans fenêtre, avec de faux appareils (~1 min 40).
 - `python tests/poids.py` : le poids de chaque pièce du vestiaire (~35 s) ; à lancer dès qu'on touche à une pièce du cycliste ou du vélo.
-- `node tests/cable.cjs`, `coeur_vent.cjs`, `resistance.cjs`, `tacx.cjs`, `masse.cjs`, `salle.mjs` : les règles seules, sans image. `page.py` a aussi besoin de node dans le PATH (duo, faux_ami).
+- `node tests/cable.cjs`, `coeur_vent.cjs`, `resistance.cjs`, `tacx.cjs`, `masse.cjs`, `effort.cjs`, `salle.mjs` : les règles seules, sans image. `page.py` a aussi besoin de node dans le PATH (duo, faux_ami).
 - `outils/essai.py` : ouvrir le jeu dans un script ; `outils/salle_locale.mjs 8791 --ami` puis `?salle=8791` : rouler à deux sur ce PC.
 - `python outils/images_menu.py [nuit …]` : les images du menu, dans chaque ambiance.
 - `python outils/velo/tour.py --libre nom=dossier [nom=dossier …] [--sec 40]` : la mesure sur l'écran du vélo (par ADB), deux cyclistes, câble et ventilateur coupés ; il referme tout. PC au repos ; 560 s au plus (`--de 1450` : partir de ce mètre).
@@ -68,6 +68,12 @@ longueur (records et fantôme repartent de zéro), les lieux de `code/monde/rout
 - **La pose** (`coureur.js`) : un os qui tourne se note « à refaire », avec tout ce qu'il porte ; sa place n'est calculée que si on la lit (`frais`, `tour`). Écrire une rotation par `ecrire` ou `reposer`, jamais directement : sinon l'os garde son ancienne place.
   `poser` met aussi à jour les places de tout l'équipage (`aJour` : image.js ne les refait pas).
 - **Boire et s'étirer** partent seulement au calme (`momentCalme`) : personne à moins de 25 m, et moins de triangles à l'image que la moyenne des deux dernières minutes. Une règle générale, valable sur tout circuit.
+- **Ses ombres** (26/12, `TONS`, `NOIR_CLAIR`, `adoucir` de `matieres.js`) : une couleur chaude fonce vers l'orange et le brun, jamais vers le kaki ; les autres vers le bleu, et toutes la nuit. Un noir prend un peu de lumière du côté
+  du soleil, sinon il n'a plus de forme. La limite de l'ombre descend d'un trait net dans le dos : on adoucit la forme du torse, et ce qui est posé dessus (les poches) prend celle du dos. Jamais les bras ni les jambes : ça y fait de fausses ombres.
+- **Il montre ton effort** (26/12, `code/cycliste/effort.js`) : tes watts comparés à ta puissance de tous les jours (la moyenne de tes 90 dernières minutes de pédalage, `bulle_effort_v1`), et le cœur de la montre quand il arrive (ni gardé, ni envoyé).
+  Il se met debout 10 à 16 s dans une côte quand tu forces, puis se rassied. C'est de l'image : la résistance et `JAMBES.pref` n'y sont pour rien.
+- **Il bouge assis** (26/12, `poser` de `coureur.js`) : `elan(calme, à fond, fatigue)` donne une ampleur, `onde(retard)` l'endroit du coup de pédale ; le bassin part, le dos, les épaules et la tête suivent avec retard. `RIENS` : toutes les 15 à 35 s, il se recale
+  sur la selle, décontracte les épaules ou étire sa nuque. Garder des angles de vrai cycliste (à fond, la tête bouge de 2 cm), les mains à 0 mm du cintre. Après un changement ici : `python atelier/adversaires.py`, puis `python outils/vignettes.py`.
 - **Écran de course** : chaque cadre de `#planche` garde sa propre petite couche (`will-change: transform`, `page.css`) ; sans ça, une couche transparente plein écran est recopiée à chaque image (mesuré sur le vélo le 23/12). Pour connaître son coût : `tour.py --libre avec=dist "sans=dist?sans_ecran=1"`.
 
 ## Les adversaires (chantier 10, 23/12)
