@@ -118,14 +118,13 @@ function poserCoureur(dt, S, e) {
   E.detail(dist2>900 ? 2 : dist2>144 ? 1 : 0);   // toi : presque toujours tout
   const visite = DIAG && DIAG.course;   // une mesure : le jeu avance seul
   const rpm = visite ? (DIAG.course.v > 0 ? Math.min(98, 68 + 2 * DIAG.course.v) : 0) : Math.max(8, VELO.cadence || 0);
-  E.poser(dt, COUREUR.pose = {cadence: e.roule && !e.libre ? rpm : 0, vitesse: e.roule ? Math.max(.5, e.v) : 0, pente, routeBulle: true, regardCourbe, danse: J.danse, effort: J.effort, sprint: J.sprint,
+  E.poser(dt, COUREUR.pose = {cadence: e.roule && !e.libre ? rpm : 0, vitesse: e.roule ? Math.max(.5, e.v) : 0, pente, routeBulle: true, regardCourbe, danse: J.danse, effort: J.effort, fatigue: J.fatigue, sprint: J.sprint,
     braquet: J.braquet, nBraquets: J.n, fete: J.fete, salut: J.salut, regard: J.regard,
     virage: e.roule ? -VELO.incl : 0, virageProche: proche - Math.abs(VELO.incl) * .5, calme: momentCalme(dt), choc: 0, cahots: .08});
  tacheCoureur(g); eclairerRoute(g, COUREUR.e);
 }
 /* ce que le coureur sait de TOI : la vitesse engagée (avec le vrai vélo : la tienne ; sans : celle d'un cycliste qui garde ~85 tr/min),
-   l'effort (avec les watts : comparés à ton effort habituel, JAMBES.pref ; sans : la pente et les relances), la danseuse (avec les watts : quand tu
-   forces fort en côte, ou un sprint sur le plat ; sans : la pente, ou une forte relance), la fête au passage de la ligne (S.fete), le fantôme qui
+   l'effort, la fatigue et la danseuse (avec les watts : effort.js, d'après ton allure habituelle et ton cœur ; sans : la pente et les relances), la fête au passage de la ligne (S.fete), le fantôme qui
    revient par-derrière (un coup d'œil) ou que tu doubles (un signe de la main). */
 const _cl = (x, a, b) => Math.max(a, Math.min(b, x));
 function coureurSuitTes(dt, S, e, v, pente) {
@@ -137,11 +136,9 @@ function coureurSuitTes(dt, S, e, v, pente) {
     else { const dev = v * 60 / 85; let k = 1; for (let j = 2; j <= r.n; j++) if (Math.abs(DEVELOPPEMENTS[j - 1] - dev) < Math.abs(DEVELOPPEMENTS[k - 1] - dev)) k = j;
       if (k !== C.bqVise) { C.bqVise = k; C.bqT = 0; } C.bqT = (C.bqT || 0) + dt; if (C.bq == null || (C.bqT > .8 && e.roule)) C.bq = k; r.braquet = C.bq; }
   if (vrai && BT.wattsVus) {
-    const q = (BT.puissance || 0) / Math.max(60, JAMBES.pref || 120); C.rL = C.rL == null ? q : C.rL + (q - C.rL) * _cl(dt * 1.5, 0, 1);
-    r.effort = _cl(.15 + .35 * C.rL, 0, 1);
-    const seuil = pente > .04 ? (C.danseW ? 1.3 : 1.55) : (C.danseW ? 1.9 : 2.3); C.danseW = e.roule && !e.libre && C.rL > seuil;
-    r.danse = C.danseW; r.sprint = C.danseW && pente < .04;
+    Object.assign(r, effortMaj(dt, BT.puissance || 0, e.roule && !e.libre, pente, coeurVu()));
   } else {
+    if (!ARRIVEE.photo && coeurVu()) r.fatigue = effortMaj(dt, null, false, pente, coeurVu()).fatigue;
     r.effort = _cl(.45 + pente * 7 + C.accL * .2, 0, 1);
     C.sprintS = e.roule && !e.libre && v > 6 && pente < .04 && C.accL > (C.sprintS ? .5 : 1.1); r.sprint = C.sprintS; r.danse = r.danse || r.sprint;
   }
