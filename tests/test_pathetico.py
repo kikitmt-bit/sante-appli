@@ -136,12 +136,12 @@ class LesSortiesAVelo(unittest.TestCase):
 class LesCircuitsDeBulle(unittest.TestCase):
     @unittest.skipUnless(NODE, "node absent")
     def test_leur_nom_au_menu_perso(self):
-        """(24/12) la voie verte et le Japon de Bulle B s'affichent « Bulle », comme le petit col"""
+        """(24/12) la voie verte, le Japon et l'île grecque de Bulle B s'affichent « Bulle », comme le petit col"""
         script = ("import {sortieVelo} from '" + (RACINE / "riviere/cloudflare/logique.js").as_uri() + "';"
-                  "console.log(JSON.stringify(['velo-col', 'voie-verte', 'japon', 'jour-velo-2026-12-14'].map(niveau => sortieVelo({debut: '2026-12-24T18:00:00+01:00', actif_s: 1000, jeu: {mode: 'riviere', niveau, dist: 7389, deniv: 14}}).nom)));")
+                  "console.log(JSON.stringify(['velo-col', 'voie-verte', 'japon', 'grece', 'jour-velo-2026-12-14'].map(niveau => sortieVelo({debut: '2026-12-24T18:00:00+01:00', actif_s: 1000, jeu: {mode: 'riviere', niveau, dist: 7389, deniv: 14}}).nom)));")
         r = subprocess.run([NODE, "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(json.loads(r.stdout), ["Bulle", "Bulle", "Bulle", "Pathetico"])
+        self.assertEqual(json.loads(r.stdout), ["Bulle", "Bulle", "Bulle", "Bulle", "Pathetico"])
 
 
 class LaBoiteSeRange(unittest.TestCase):
