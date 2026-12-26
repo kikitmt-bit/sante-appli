@@ -134,11 +134,13 @@ Même tracé, même clé `17ycpbk` : les records restent. 176 700 triangles par 
 - **Les bornes** (`borne`, `atelier/ouvrages.py`) : chapeau presque plat (5 cm pour 10 de rayon), bord arrondi, corps droit jusqu'en haut, d'après la photo de Kiki ; avant, un cône de 17 cm.
 - Points qui changent d'une image à l'autre, roue seule qui tourne : 23 à 285 selon le pneu, maintenant 2 à 8. Mesuré sur le PC ; pas encore sur l'écran du vélo.
 
-## Le cycliste vivant (26/12, Kiki : « Carte blanche, mouvement, effort et ombres, plus une image pour les cheveux ; rien en ligne ») : fait sur la branche `cycliste-vivant`, pas en ligne
+## Le cycliste vivant (26/12, Kiki : « Carte blanche, mouvement, effort et ombres, plus une image pour les cheveux ») : EN LIGNE le 26/12, après mesure sur le vélo
 Trois points, tous gardés par Kiki le 26/12 : les ombres, l'effort, le mouvement (`CLAUDE.md`, « Le cycliste, son vélo, ses gestes »). Les adversaires, les habitués et les images du vestiaire sont refaits d'après lui.
 Rejoué sur de vraies sorties : avant, l'effort montré restait presque toujours le même ; après, il va du calme au bout des forces.
 Sur trois coiffures proposées en image, Kiki a pris le dégradé (« Tout, coiffure 3 ») : il est au vestiaire, Visage, Cheveux. Tête nue, il pèse 300 triangles de plus que la mèche, sur 145 000 par image ; sous un casque, 200. La caricature n'a pas été demandée.
-Reste : la mesure sur l'écran du vélo (quand il est libre), puis la mise en ligne, avec son accord.
+**Mesuré sur l'écran du vélo** (la première minute de montée, 45 km/h, tête nue avec le dégradé ; ancienne version, puis nouvelle) : 29,1 images/s partout. Deux cyclistes complets : calcul 10,8 puis 11,0 ms ; avec deux adversaires en plus : 12,7 puis 12,9 ms.
+Carte graphique : 54 % des deux côtés. **Un seul passage par version ne suffit pas pour elle** : elle a varié de 10 à 14 % sans raison ; quatre relevés sur place, les deux versions en alternance, ont donné le même chiffre. Reste : l'avis de Kiki en roulant.
+Revenir en arrière : `git checkout 271ec8a -- code coureur`, puis publier ; ni les records ni les réglages ne bougent (une tenue avec le dégradé reprendrait la coiffure courte).
 
 ## Le cycliste : on ne change rien d'autre pour l'instant (Kiki, 22/12 au soir)
 Essayés et mis de côté, chacun sur sa branche locale : le trait fin, l'ombre douce, les épaules et les mollets repris (`bulle-b-cycliste` ; Kiki les trouvait mieux, à lui redemander) ; les visages
