@@ -122,7 +122,8 @@ class Bati(batiment.Maison):
 
 def ecarter(L):
     """deux faces plates au même endroit, tournées du même côté (le bout d'un muret dans le mur d'une maison) : la carte graphique hésite entre les deux, et ça raye. La plus petite passe derrière -> combien.
-    Pour les calculs (la lumière, ce qui se voit), elle recule d'un centimètre et demi ; dans le jeu, elle reste à sa place et c'est sa profondeur qui recule d'un rien (aTon.w de MATIERES.blanc) : déplacée pour de bon, le mur d'à côté dépasserait d'elle, en pointillé"""
+    Pour les calculs (la lumière, ce qui se voit), elle recule d'un centimètre et demi ; dans le jeu, elle reste à sa place et c'est sa profondeur qui recule d'un rien (aTon.w de MATIERES.blanc) : déplacée pour de bon, le mur d'à côté dépasserait d'elle, en pointillé.
+    Mais si la plus petite est vraiment devant (la joue d'un escalier contre la maison voisine, un peu de travers), c'est la grande qui passe derrière (« apres ») : sinon son coin ressortait, une lame de quelques points de large"""
     from scipy.spatial import cKDTree
     C = [c for b in L if not bouge(b) and getattr(b, "flot", None) is None for c in b.cartes if type(c) is Plan and min(c.l, c.h) > .06]; C.sort(key=lambda c: -c.l * c.h); N = np.array([c.n for c in C]); M = np.array([c.o + (c.a0[0] + c.l / 2) * c.u + (c.a0[1] + c.h / 2) * c.v for c in C]); r = np.array([np.hypot(c.l, c.h) / 2 for c in C]); paires = []
     for a, b in ((0, 1.5), (1.5, 4.), (4., 99.)):   # par taille, pour ne pas comparer chaque pot à chaque façade
@@ -132,9 +133,11 @@ def ecarter(L):
     for i, k in np.unique(np.concatenate(paires), axis=0):   # i : la plus grande
         c, d = C[i], C[k]; P = d.coins()[0] - c.o; x, y = P @ c.u - c.a0[0], P @ c.v - c.a0[1]; x0, x1, y0, y1 = max(x.min(), 0), min(x.max(), c.l), max(y.min(), 0), min(y.max(), c.h)
         if x1 - x0 < .03 or y1 - y0 < .03: continue
-        a, b = (q.ravel() for q in np.meshgrid(x0 + (np.arange(9) + .5) / 9 * (x1 - x0), y0 + (np.arange(9) + .5) / 9 * (y1 - y0))); Q = c.o + (a + c.a0[0])[:, None] * c.u + (b + c.a0[1])[:, None] * c.v; e, f = (Q - d.o) @ d.u - d.a0[0], (Q - d.o) @ d.v - d.a0[1]; m = (np.abs((Q - d.o) @ d.n) < .008) & (e > 0) & (e < d.l) & (f > 0) & (f < d.h)
+        a, b = (q.ravel() for q in np.meshgrid(x0 + (np.arange(9) + .5) / 9 * (x1 - x0), y0 + (np.arange(9) + .5) / 9 * (y1 - y0))); Q = c.o + (a + c.a0[0])[:, None] * c.u + (b + c.a0[1])[:, None] * c.v; e, f = (Q - d.o) @ d.u - d.a0[0], (Q - d.o) @ d.v - d.a0[1]; s = (Q - d.o) @ d.n; m = (e > 0) & (e < d.l) & (f > 0) & (f < d.h)
         for g, u, w in ((c, a, b), (d, e, f)): z = g.dedans(u, w); m &= True if z is None else z
-        if m.any(): vus.setdefault(int(k), []).append(int(i))
+        if not (np.abs(s[m]) < .008).any(): continue
+        if np.median(s[m]) < -.004: c.apres = getattr(c, "apres", []) + [d]
+        else: vus.setdefault(int(k), []).append(int(i))
     for k in sorted(vus): pris = {rang[i] for i in vus[k]}; rang[k] = next(n for n in range(len(pris) + 1) if n not in pris)
     for k, V in vus.items():
         for i in V: a, b = (i, k) if rang[i] < rang[k] else (k, i); C[b].dessous = getattr(C[b], "dessous", []) + [C[a]]   # b passe derrière a
@@ -166,7 +169,7 @@ def ranger(L, glisse):
         if s.any(): v, f, t = v[s], f[s], t[s]; liens.append((np.full(len(v), j), qui[f], S[v] + t * .012 + c.n * .02, np.broadcast_to(c.n, t.shape), t, (S[v] - q) @ c.n))
     J, K, O, N, t, saillie = (np.concatenate(q) for q in zip(*liens)); X = np.ascontiguousarray(P[T], "f4"); XN = np.cross(X[:, 1] - X[:, 0], X[:, 2] - X[:, 0]); R = rtcore_scene.EmbreeScene(); TriangleMesh(R, X); vu = np.zeros(len(J), bool)
     for d in (N, un(N + [0, 1., 0]), un(N + t), un(N - t + [0, .4, 0])): r = R.run(np.ascontiguousarray(O, "f4"), np.ascontiguousarray(d, "f4"), output=1); vu |= (r["primID"] < 0) | ((XN[r["primID"]] * d).sum(1) < 0)   # le dos d'un mur dans toutes les directions : on est dedans
-    B, i = np.unique(np.c_[J, K][vu], axis=0, return_inverse=True); haut = np.zeros(len(B)); np.maximum.at(haut, i.ravel(), saillie[vu]); lien = np.c_[B, 2 + np.ceil(haut / .0003 - .1).astype(int)]
+    B, i = np.unique(np.c_[J, K][vu], axis=0, return_inverse=True); haut = np.zeros(len(B)); np.maximum.at(haut, i.ravel(), saillie[vu]); lien = np.r_[np.c_[B, 2 + np.ceil(haut / .0003 - .1).astype(int)], np.array([(no[id(d)], k, 4) for k, c in enumerate(C) for d in getattr(c, "apres", ())], int).reshape(-1, 3)]
     B = np.array([(no[id(d)], k, 4) for k, c in enumerate(C) for d in getattr(c, "dessous", ())] + lien.tolist()); g = connected_components(coo_matrix((np.ones(len(B)), (B[:, 0], B[:, 1])), shape=(len(C), len(C))), connection="strong")[1]; k = (np.arange(len(B)) < len(B) - len(lien)) | (g[B[:, 0]] != g[B[:, 1]]); tourne = int((~k).sum()); B = B[k]; cran = np.zeros(len(C), int)   # deux murs qui se croisent : chacun derrière l'autre, on laisse
     while True:
         plus = cran.copy(); np.maximum.at(plus, B[:, 1], cran[B[:, 0]] + B[:, 2])
