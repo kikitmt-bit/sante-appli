@@ -135,9 +135,10 @@ Même tracé, même clé `17ycpbk` : les records restent. 176 700 triangles par 
 - Points qui changent d'une image à l'autre, roue seule qui tourne : 23 à 285 selon le pneu, maintenant 2 à 8. Mesuré sur le PC ; pas encore sur l'écran du vélo.
 
 ## Le cycliste vivant (26/12, Kiki : « Carte blanche, mouvement, effort et ombres, plus une image pour les cheveux ; rien en ligne ») : fait sur la branche `cycliste-vivant`, pas en ligne
-Trois points séparés, à garder ou à refuser un par un : les ombres, l'effort, le mouvement (`CLAUDE.md`, « Le cycliste, son vélo, ses gestes »). Les adversaires, les habitués et les images du vestiaire sont refaits d'après lui.
+Trois points, tous gardés par Kiki le 26/12 : les ombres, l'effort, le mouvement (`CLAUDE.md`, « Le cycliste, son vélo, ses gestes »). Les adversaires, les habitués et les images du vestiaire sont refaits d'après lui.
 Rejoué sur de vraies sorties : avant, l'effort montré restait presque toujours le même ; après, il va du calme au bout des forces.
-Trois coiffures proposées en image (ébouriffé, au vent, dégradé), pas dans le jeu. La caricature n'a pas été demandée. Reste : son choix, puis la mesure sur l'écran du vélo.
+Sur trois coiffures proposées en image, Kiki a pris le dégradé (« Tout, coiffure 3 ») : il est au vestiaire, Visage, Cheveux. Tête nue, il pèse 300 triangles de plus que la mèche, sur 145 000 par image ; sous un casque, 200. La caricature n'a pas été demandée.
+Reste : la mesure sur l'écran du vélo (quand il est libre), puis la mise en ligne, avec son accord.
 
 ## Le cycliste : on ne change rien d'autre pour l'instant (Kiki, 22/12 au soir)
 Essayés et mis de côté, chacun sur sa branche locale : le trait fin, l'ombre douce, les épaules et les mollets repris (`bulle-b-cycliste` ; Kiki les trouvait mieux, à lui redemander) ; les visages

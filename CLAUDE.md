@@ -74,6 +74,9 @@ longueur (records et fantôme repartent de zéro), les lieux de `code/monde/rout
   Il se met debout 10 à 16 s dans une côte quand tu forces, puis se rassied. C'est de l'image : la résistance et `JAMBES.pref` n'y sont pour rien.
 - **Il bouge assis** (26/12, `poser` de `coureur.js`) : `elan(calme, à fond, fatigue)` donne une ampleur, `onde(retard)` l'endroit du coup de pédale ; le bassin part, le dos, les épaules et la tête suivent avec retard. `RIENS` : toutes les 15 à 35 s, il se recale
   sur la selle, décontracte les épaules ou étire sa nuque. Garder des angles de vrai cycliste (à fond, la tête bouge de 2 cm), les mains à 0 mm du cintre. Après un changement ici : `python atelier/adversaires.py`, puis `python outils/vignettes.py`.
+- **Une coiffure en mèches** (26/12, « Dégradé », choisie par Kiki ; `TOUFFES` de `figurine.js`) : quelques grandes mèches en relief, chacune sa racine, sa pointe, son épaisseur et son ton, sur une couche mince ; dessous, des cheveux ras qui s'éclaircissent
+  jusqu'à la peau. De dos, le soleil n'éclaire que le flanc droit d'une mèche épaisse : une grande au milieu et des petites autour, jamais dix pareilles. Un bandeau ou l'élastique d'un masque les arrête (`serre`). À regarder de dos à la distance du jeu,
+  de profil (jamais d'angle derrière la tête) et sous chaque couvre-chef. Après une retouche : `fabriquer.py`, `outils/vignettes.py coiffure`, puis `fabriquer.py` encore, sinon le vestiaire garde les petites images d'avant.
 - **Écran de course** : chaque cadre de `#planche` garde sa propre petite couche (`will-change: transform`, `page.css`) ; sans ça, une couche transparente plein écran est recopiée à chaque image (mesuré sur le vélo le 23/12). Pour connaître son coût : `tour.py --libre avec=dist "sans=dist?sans_ecran=1"`.
 
 ## Les adversaires (chantier 10, 23/12)

@@ -30,7 +30,7 @@ window.Figurine = (function () {
     nez: { nom: "Nez", choix: noms(VISAGES.NEZ) },
     oreilles: { nom: "Oreilles", choix: noms(VISAGES.OREILLES) },
     marques: { nom: "Petits détails", plusieurs: true, choix: noms(VISAGES.MARQUES), lieux: Object.fromEntries(Object.entries(VISAGES.MARQUES).map(([k, p]) => [k, p.lieu])) },
-    coiffure: { nom: "Coiffure", choix: { rase: "Rasé", courte: "Courte", meche: "Mèche", crete: "Crête", queue: "Queue de cheval", afro: "Afro", longue: "Carré", chignon: "Chignon" } },   // (lot 2e) l'identifiant « longue » est gardé (choix sur l'appareil) : c'est maintenant un carré
+    coiffure: { nom: "Coiffure", choix: { rase: "Rasé", degrade: "Dégradé", courte: "Courte", meche: "Mèche", crete: "Crête", queue: "Queue de cheval", afro: "Afro", longue: "Carré", chignon: "Chignon" } },   // (lot 2e) l'identifiant « longue » est gardé (choix sur l'appareil) : c'est maintenant un carré
     cheveux: { nom: "Cheveux", couleurs: ["#2A1E18", "#6A4228", "#B87A3A", "#E8C060", "#C8442E", "#E8E4DC", "#3A7AE0", "#E85AA0"] },
     barbe: { nom: "Barbe", choix: noms(VISAGES.BARBES) },
     tete: { nom: "Sur la tête", choix: { route: "Casque de route", aero: "Casque aéro", foot: "Casque de foot US", casquette: "Casquette", envers: "Casquette à l'envers", ...noms(CHAPEAUX.COIFFES), aucun: "Rien" } },
@@ -160,7 +160,7 @@ window.Figurine = (function () {
     + " transformed += objectNormal * oF * wF * .012; transformed.z -= lF * (.1 + .015 * oF); transformed.y += lF * .03; }\n";
   const flotter = vs => FLOTTE_TETE + vs.replace("#include <begin_vertex>", "#include <begin_vertex>" + FLOTTE_DEC);
   // à plat sur le tissu (quelques millimètres, moins qu'un point à la distance du jeu) : pas de trait d'encre à soi, celui du tissu suffit (coupe + 4 ; matieres.js)
-  const PLAT = /^(dessin|pli|tour|antenne|tricot|chevron|chiffre|cretes|puy|soleil|patte|fermeture|tirette|lisere|peau|rabat|bouton|bande claire|epingle|ruban|doublure|monture|branche|pont|verre|ecran|plaquette|reflet|paupiere|oeil|iris|pupille|sourcil|narine|bouche|levre|dents|langue|joue|marque|meche|aeration|trou|rebord|filet|molette|serrage|passant|boucle|sangle|elastique)$/;
+  const PLAT = /^(dessin|pli|tour|antenne|tricot|chevron|chiffre|cretes|puy|soleil|patte|fermeture|tirette|lisere|peau|rabat|bouton|bande claire|epingle|ruban|doublure|monture|branche|pont|verre|ecran|plaquette|reflet|paupiere|oeil|iris|pupille|sourcil|narine|bouche|levre|dents|langue|joue|marque|meche|ras|aeration|trou|rebord|filet|molette|serrage|passant|boucle|sangle|elastique)$/;
   /* deux sommets identiques n'en font qu'un : le même résultat, au bit près, que mergeVertices de three.js (qui compare des textes : dix fois plus lent) */
   function souder(g, tolerance) {
     const noms = Object.keys(g.attributes), A = noms.map(n => g.attributes[n]), n = g.attributes.position.count, k = Math.pow(10, Math.log10(1 / tolerance)), t = A.reduce((s, a) => s + a.itemSize, 0), K = new Int32Array(n * t); let d = 0;
@@ -745,16 +745,22 @@ window.Figurine = (function () {
     // (7/12, lot 2b) deux coiffures qui se reconnaissent de dos, même sous un casque : la courte dégagée (pattes devant l'oreille,
     // tour d'oreille net, nuque courte et fine) ; la mèche longue (elle couvre la nuque jusqu'au col et dépasse du casque en épis)
     courte: courbe([[0, 33], [24, 33], [42, 35], [56, 25], [63, 20], [67, -7], [77, -8], [81, 15], [100, 15], [125, -4], [155, -15], [180, -18]]),
+    // (26/12) le dégradé : où s'arrêtent les mèches du dessus ; puis où finissent les cheveux ras de la nuque et des tempes
+    degrade: courbe([[0, 35], [30, 35], [46, 32], [60, 27], [90, 24], [120, 17], [150, 9], [180, 6]]),
+    ras: courbe([[0, 34], [30, 34], [44, 34], [56, 25], [63, 18], [67, -3], [77, -4], [81, 14], [100, 13], [125, -7], [155, -19], [180, -22]]),
     tiree: courbe([[0, 35], [30, 34], [52, 27], [72, 17], [95, 13], [120, -6], [150, -22], [180, -28]]),   // les cheveux tirés en arrière
     meche: courbe([[0, 31], [40, 27], [58, 20], [66, -4], [77, -6], [81, 14], [100, 10], [125, -22], [155, -38], [180, -44]]) };
   const COIFFE = f => CHAPEAUX.COIFFES[f.tete] || {}, couvert = f => f.tete !== "aucun" && !COIFFE(f).cheveux;
+  // ce qui serre les cheveux sans les couvrir : le bandeau, l'élastique d'un masque ; à quelle hauteur, selon le côté
+  const serre = f => { const L = [COIFFE(f).cheveux && BORD[f.tete], (CHAPEAUX.LUNETTES[f.lunettes] || {}).elastique].filter(x => x); return L.length ? a => Math.max(...L.map(h => h(a))) : null; };
   // la coiffure telle qu'on la voit : sous un couvre-chef, les cheveux sont plaqués (une couche fine), seuls dépassent queue et cheveux longs
   function coiffureVue(f) {
     const c = f.coiffure, longue = c === "longue", queue = c === "queue";
-    if (!couvert(f)) return { sorte: c, c, longue, queue, tete: f.tete };
+    if (!couvert(f)) return { sorte: c, c, longue, queue, tete: f.tete, serre: serre(f) };
     return { sorte: c === "rase" || c === "crete" ? "rase" : "plaque", c, longue, queue, tete: f.tete };
   }
-  const ligneDe = cv => cv.longue ? LIGNE.longue : cv.sorte === "afro" ? LIGNE.afro : cv.queue || cv.c === "chignon" ? LIGNE.tiree : cv.c === "meche" ? LIGNE.meche : LIGNE.courte;
+  const ligneDe = cv => cv.longue ? LIGNE.longue : cv.sorte === "afro" ? LIGNE.afro : cv.queue || cv.c === "chignon" ? LIGNE.tiree : cv.c === "meche" ? LIGNE.meche : cv.c === "degrade" ? LIGNE.degrade : LIGNE.courte;
+  const finDe = cv => cv.c === "degrade" ? LIGNE.ras : ligneDe(cv);   // plus bas, il n'y a plus un cheveu
   // des épis : des pointes régulières le long de la tête (1 au sommet de chaque épi, 0 entre deux)
   const epis = (lon, n) => Math.pow(.5 + .5 * Math.cos(lon * Gb.D * n), 2);
   // la nuque de la courte : les cheveux s'affinent vers le bas de l'arrière (une coupe dégradée)
@@ -762,9 +768,35 @@ window.Figurine = (function () {
   // la mèche sous un couvre-chef : sous le bord, les cheveux ressortent en épis (sur les côtés et derrière)
   function sousLeBord(cv, lon, lat) { const b = (BORD[cv.tete] || BORD.route)(Math.abs(lon)), a = Math.abs(lon);
     return (.012 + .009 * epis(lon, 24)) * lis(b - 3, b - 13, lat) * lis(55, 95, a); }
+  /* le dégradé (26/12, choisi par Kiki sur une image) : la nuque et les tempes rasées, qui s'éclaircissent jusqu'à la peau ; dessus, de grandes mèches qui partent d'un épi, derrière la tête.
+     Une mèche : sa racine et sa pointe [côté, hauteur], sa demi-largeur et sa courbure (degrés), son épaisseur (m), où passe sa crête, à la racine puis à la pointe (de -1 à 1 en travers), son ton.
+     C'est une lentille posée sur le crâne : ses bords et sa pointe s'enfoncent dans les cheveux du dessous, jamais un bord en l'air. Le soleil vient de devant, à droite : de dos, seul le flanc
+     droit d'une mèche épaisse le prend ; d'où une grande au milieu, et des petites autour. Aux tempes elles restent minces, sinon de face il a l'air d'un champignon. La racine de la
+     grande reste sous l'épi : plus haut, le trait d'encre perce en points noirs dans les cheveux. Une mèche dont on voit moins de 40 % ne sert à rien (tests/habits.py la refuse) */
+  const TOUFFES = [
+    // derrière : une grande au milieu, des plus petites autour ; elles tombent sur la nuque rase
+    [[172, 66], [171, -5], 22, 6, .046, -.15, .2, 1], [[196, 66], [218, 0], 18, 10, .026, -.1, .3, .92], [[212, 70], [254, 15], 19, 10, .024, 0, .3, 1], [[150, 60], [137, 3], 19, -3, .025, .5, .5, .87], [[144, 62], [107, 16], 18, -6, .019, .4, .4, 1],
+    // les côtés, serrés
+    [[142, 69], [73, 23], 20, -6, .017, -.4, -.4, .9], [[216, 78], [290, 23], 19, 9, .016, -.2, -.2, .92],
+    // devant : relevées, peignées vers sa gauche
+    [[222, 80], [324, 34], 20, 9, .022, .3, .3, 1], [[196, 84], [354, 41], 20, 10, .036, .3, .3, .92], [[156, 80], [26, 38], 20, 11, .036, .3, .3, 1]].map(([[u0, v0], [u1, v1], l, c, h, x0, x1, ton]) => {
+      const a = Gb.dirDe(u0, v0), b = Gb.dirDe(u1, v1), w = Math.acos(a.dot(b)), n = a.clone().cross(b).normalize(), q = n.clone().cross(a); return { a, q, n, w, l: l * Gb.D, c: c * Gb.D, h, x0, x1, ton }; });
+  const largeur = courbe([[0, .55], [.38, 1], [.74, .82], [1, .08]]);
+  // la hauteur d'une mèche au-dessus de ce fond, en (s, t) : s de -1 à 1 en travers, t de la racine à la pointe ; négative, elle est dedans ; k : ce qu'un bandeau ou un élastique lui laisse (elle s'arrête dessus)
+  const libre = (cv, lon, lat) => cv.serre ? lis(6, 26, lat - cv.serre(Math.abs(lon))) : 1;
+  const bosse = (m, s, t, k) => { const x = m.x0 + (m.x1 - m.x0) * t; return k * m.h * (1 - Math.pow((s - x) / (s > x ? 1 - x : 1 + x), 2)) * lis(-.02, .34, t) * lis(1.05, .50, t) - .003; };
+  const surMeche = (m, s, t) => { const k = t * m.w, e = m.c * Math.sin(PI * t) + s * m.l * largeur(t); return m.a.clone().multiplyScalar(Math.cos(k)).addScaledVector(m.q, Math.sin(k)).multiplyScalar(Math.cos(e)).addScaledVector(m.n, Math.sin(e)); };
+  // la plus haute des mèches dans une direction (sauf : sans compter celle-là)
+  function hautMeches(cv, lon, lat, sauf) { const d = Gb.dirDe(lon, lat), k = libre(cv, lon, lat); let h = 0;
+    for (const m of TOUFFES) { if (m === sauf) continue; const t = Math.atan2(d.dot(m.q), d.dot(m.a)) / m.w; if (t < 0 || t > 1) continue; const s = (Math.asin(d.dot(m.n)) - m.c * Math.sin(PI * t)) / m.l / largeur(t); if (Math.abs(s) < 1) h = Math.max(h, bosse(m, s, t, k)); }
+    return h; }
+  // les cheveux sous les mèches : une couche mince, plus haute devant et au sommet (sinon un creux à l'épi, vu de côté)
+  const fondMeches = (lon, lat) => { const l = LIGNE.degrade(Math.abs(lon)); return .003 + (.006 + .010 * lis(20, 66, lat) + .010 * lis(58, 80, lat) + .012 * Math.exp(-Math.pow(lon / 50, 2)) * lis(30, 46, lat) * lis(96, 60, lat)) * lis(l - 2, l + 14, lat); };
   function epsCheveux(cv, lon, lat) {
-    if (lat < ligneDe(cv)(Math.abs(lon)) - .05) return 0;
-    switch (cv.sorte) {
+    if (lat < finDe(cv)(Math.abs(lon)) - .05) return 0;
+    switch (cv.c === "degrade" && cv.sorte === "plaque" ? "ras" : cv.sorte) {
+      case "ras": return .003 + .009 * lis(-2, 12, lat - LIGNE.degrade(Math.abs(lon)));
+      case "degrade": return fondMeches(lon, lat) + hautMeches(cv, lon, lat);
       case "rase": case "crete": return .003;
       case "plaque": return cv.c === "meche" ? .012 + sousLeBord(cv, lon, lat) : cv.c === "courte" ? .01 * degrade(lon, lat) : .012;
       case "courte": { const a = Math.abs(lon);   // une houppe peignée sur le côté, les tempes courtes
@@ -843,9 +875,22 @@ window.Figurine = (function () {
     // sous un casque, ils s'arrêtent un peu au-dessus de son bord
     const hautC = u => CASQUE(Math.abs(u)) + 12, couvre = couvert(f);
     // l'épaisseur s'arrondit au bord (jamais une marche nette sur le front) ; ses vraies normales : les mèches prennent la lumière
-    const EC = (u, lat) => { const b = basC(u), l = ligne(Math.abs(u)), e = epsCheveux(cv, u, Math.max(lat, l)); return Math.max(.004, e * (.42 + .58 * lis(b - 1, b + 10, lat)) * (cv.sorte === "meche" ? .85 : 1)); }, tour = u => u > 180 ? u - 360 : u < -180 ? u + 360 : u;
+    const meches3D = cv.sorte === "degrade";
+    const EC = (u, lat) => { if (meches3D) return fondMeches(u, lat); const b = basC(u), l = ligne(Math.abs(u)), e = epsCheveux(cv, u, Math.max(lat, l)); return Math.max(.004, e * (.42 + .58 * lis(b - 1, b + 10, lat)) * (cv.sorte === "meche" ? .85 : 1)); }, tour = u => u > 180 ? u - 360 : u < -180 ? u + 360 : u;
     const SC = Gb.relief(T, (u, lat) => EC(tour(u), lat), 1.2, 1.2);
-    mettre(nappe(SC, { u0: -180, u1: 180, nu: couvre ? 48 : 72, boucle: true, bords: { haut: false, bas: true }, haut: couvre ? u => Math.max(basC(u) + .5, hautC(u)) : 90, bas: basC, nv: couvre ? 2 : cv.sorte === "afro" ? 10 : 8, col: colC, eps: 0, fond: (u, lat) => -EC(u, lat), lisse: true, muet: true, cache: couvre && ((u, v) => v >= hautC(u) - .01) }), "cheveux");
+    mettre(nappe(SC, { u0: -180, u1: 180, nu: couvre ? 48 : 72, boucle: true, bords: { haut: false, bas: cv.c !== "degrade" }, haut: couvre ? u => Math.max(basC(u) + .5, hautC(u)) : 90, bas: basC, nv: couvre ? 2 : cv.sorte === "afro" ? 10 : 8, col: colC, eps: 0, fond: (u, lat) => -EC(u, lat), lisse: true, muet: true, cache: couvre ? (u, v) => v >= hautC(u) - .01 : meches3D && ((u, v) => [[0, 0], [-3, 0], [3, 0], [0, -6], [0, 6]].every(([a, b]) => hautMeches(cv, tour(u + a), Math.min(90, v + b)) > .002)) }), "cheveux");
+    if (cv.c === "degrade") {   // les cheveux ras : de leur couleur à celle de la peau, tout en bas ; sous un couvre-chef aussi
+      const ras = u => LIGNE.ras(Math.abs(tour(u))), haut = u => LIGNE.degrade(Math.abs(tour(u))) + 3, part = (u, v) => (v - ras(u)) / (haut(u) - ras(u));
+      mettre(nappe((u, v, e) => Object.assign(Tv(u, v, e), { col: melange(peau, cc, .92 * lis(0, .92, part(u, v))) }), { u0: 40, u1: 320, nu: 40, haut, bas: ras, nv: 4, eps: (u, v) => .0008 + .0022 * part(u, v), bords: false, lisse: true, muet: true, cache: couvre && ((u, v) => v >= hautC(tour(u)) - .01) }), "ras", { appui: "libre" });
+    }
+    if (meches3D) for (const m of TOUFFES) {   // une mèche ; ce qui passe sous une autre n'est pas fait
+      const nu = 4 * fin, nv = 6 * fin, F = new Gb.Fabrique(), col = "#" + new THREE.Color(cc).multiply(new THREE.Color(m.ton, Math.pow(m.ton, 1.25), Math.pow(m.ton, 1.5))).getHexString();
+      const G = Array.from({ length: nu + 1 }, (_, i) => Array.from({ length: nv + 1 }, (_, j) => { const s = i / nu * 2 - 1, t = j / nv, [lon, lat] = Gb.angles(surMeche(m, s, t)), h = bosse(m, s, t, libre(cv, lon, lat)); return Object.assign(T(lon, lat, fondMeches(lon, lat) + h), { coupe: 2, cachee: hautMeches(cv, lon, lat, m) > h + .0015 }); }));
+      const N = G.map((L, i) => L.map((q, j) => { const n = G[Math.min(nu, i + 1)][j].p.clone().sub(G[Math.max(0, i - 1)][j].p).cross(L[Math.min(nv, j + 1)].p.clone().sub(L[Math.max(0, j - 1)].p)).normalize(); return n.dot(q.n) < 0 ? n.negate() : n; }));
+      G.forEach((L, i) => L.forEach((q, j) => { q.n = N[i][j]; }));
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = G[i][j], b = G[i + 1][j], c = G[i + 1][j + 1], d = G[i][j + 1]; for (const L of [[a, b, c], [a, c, d]]) if (!L.every(q => q.cachee)) F.tri(...L, col, V().add(L[0].n).add(L[1].n).add(L[2].n), true); }
+      mettre(F.fin(), "touffe", { enfonce: true });
+    }
     if (!couvre || COIFFE(f).cheveux) { const M = MECHES[cv.sorte] || [], fin = COIFFE(f).cheveux ? 30 : -90;   // quelques mèches au trait, comme à l'encre
       for (const m of M) for (const s of m.un ? [1] : [1, -1]) { const L = m.p || m; if (L.some(([, v]) => v < fin)) continue; const P = []; for (let i = 0; i < L.length - 1; i++) for (let k = 0; k < 3; k++) { const t = k / 3, a = L[i], b = L[i + 1], c = L[i + 2] || b, z = L[i - 1] || a, h = q => .5 * (2 * a[q] + (b[q] - z[q]) * t + (2 * z[q] - 5 * a[q] + 4 * b[q] - c[q]) * t * t + (3 * a[q] - z[q] - 3 * b[q] + c[q]) * t * t * t); P.push([s * h(0), h(1)]); } P.push([s * L[L.length - 1][0], L[L.length - 1][1]]);
         trait(P.map(([a, b], k) => [a, b, 1.7 * Math.pow(Math.sin(PI * (k + .4) / P.length), .8)]), fin > 1 ? .0026 : .0012, assombrir(cc, .74), "meche", SC); } }
