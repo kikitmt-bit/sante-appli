@@ -43,6 +43,7 @@ COLLINES = [(2000, 74, 36, 150), (-440, 20, 15, 62), (-396, 170, 15, 66), (-440,
 PLACES = {"quai": [(-379.6, 264), (-380.2, 226), (-383, 188.2), (-404, 153.4), (-438.6, 137), (-468.6, 131), (-476.4, 150), (-491, 171), (-494.4, 181.4), (-503.4, 184.4), (-510.4, 176.6), (-507.6, 166), (-498.6, 162.4), (-484, 142.2), (-480.4, 130.8), (-486.33, 121.75), (-481.76, 115.56), (-486, 112.2), (-434, 119), (-392, 137), (-366, 180), (-363, 226), (-363, 262)],
           "moulins": [(-296, -14), (-277, -27), (-268, 4), (-262, 30), (-278.5, 27.5), (-306, 8)], "vue": [(-201, 97), (-168, 100), (-140, 92), (-146, 122), (-168, 130), (-192, 122)], "eglise": [(-21, 14), (15.6, 14), (15.8, 8.4), (25.6, 8.4), (25.8, 14), (46, 14), (44, 38), (30, 46), (0, 44), (-14, 34)],
           "cap": [(1196, 52), (1187.2, 44.2), (1226, 56), (1262, 64), (1256, 88), (1230, 92), (1204, 78)], "parvis": [(1996, 10), (1940, 14), (1888, 28), (1884, 50), (1936, 54), (1992, 34)]}
+MURETS = {"moulins": ((1, 0, 5, 4), [(-303.4, 10.2, 1.25)]), "vue": ((0, 5, 4, 3, 2), []), "eglise": (((-17.2, 25.2), 9, 8, 7, 6), [])}   # au village, les côtés d'une place que ferme un muret (de sommet en sommet), et là où il s'ouvre (x, z, rayon)
 
 
 def bruit(x, z, taille, graine, n=64):
@@ -80,6 +81,14 @@ def fondre(a, b, k, coin=1.):
 def tirer(P, pas=1.):
     """une ligne brisée, un point tous les « pas » mètres, ses coins gardés"""
     P = np.array(P, float); return np.concatenate([a + (b - a) * np.arange(max(1, int(round(np.hypot(*(b - a)) / pas))))[:, None] / max(1, int(round(np.hypot(*(b - a)) / pas))) for a, b in zip(P[:-1], P[1:])] + [P[-1:]])
+
+
+def ligne_muret(R, nom, k, ouverts=()):
+    """la ligne du muret d'une place, juste dehors de son bord, un point tous les 40 cm -> les points, vers le dedans, ceux où il se dresse : ni sur la route, ni devant un chemin"""
+    un = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9); P = np.array(PLACES[nom], float); c = P.mean(0); L = np.array([P[i] if np.ndim(i) == 0 else i for i in k], float); L = L + un(L - c) * .35; Q = tirer(L, .4); d = un(c - Q); e, u = R.voie.place(*Q.T, 60.)[:2]; libre = e > demi(u) + .34
+    for l in R.branches.values(): libre &= l.place(*Q.T, 60.)[0] > l.demi + .3
+    for a, b, r in ouverts: libre &= np.hypot(Q[:, 0] - a, Q[:, 1] - b) > r
+    return Q, d, libre
 
 
 def caldeira():

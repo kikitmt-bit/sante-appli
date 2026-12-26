@@ -1,6 +1,6 @@
 # L'île grecque : le plan du niveau
 
-Décidé avec Kiki le 25/12 (« carte blanche », « privilégie la qualité », « un réel plaisir de rouler »). Branche `claude/elegant-ramanujan-e7dcpf`. **Rien n'est en ligne sans son accord.**
+Décidé avec Kiki le 25/12 (« carte blanche », « privilégie la qualité », « un réel plaisir de rouler »). Fait sur la branche `claude/elegant-ramanujan-e7dcpf` ; **en ligne depuis le 26/12, avec son accord** (un seul commit sur `bulle-b-jeu`).
 
 ## L'idée
 Une île blanche et bleue au-dessus de la mer, en fin d'après-midi ; ou au couchant, ou la nuit, au choix dans le menu. On part du petit port, au ras de l'eau, on monte la route en lacets, on traverse le village blanc,
@@ -36,7 +36,7 @@ Sources : © les contributeurs d'OpenStreetMap, Overture Maps ; hauteurs « Terr
 - Les maisons ont deux finesses : la fine près de la route, une simple au loin, choisies par les bits de visibilité.
 
 ## Comment c'est fait
-- `python atelier/grece.py` (10 à 15 min, quatre processeurs ; `--essai` : fichiers moins serrés) écrit `niveau-grece/` ; `python atelier/grece.py --soir` écrit `niveau-grece-soir/`, `--nuit` écrit `niveau-grece-nuit/` (le même pays, une autre lumière) ; puis, toujours, `python outils/alleger.py grece` (l'alléger, plus bas), `python atelier/grece_vie.py` (douze secondes : où les bêtes se posent) et `python fabriquer.py` : les pages `dist/grece/`, `dist/grece-soir/` et `dist/grece-nuit/`. **Toujours refaire les trois ensemble.** Il faut, en plus du reste, `embreex` (les rayons) et `mapbox_earcut` (le découpage).
+- `python atelier/grece.py` (10 à 15 min, quatre processeurs ; `--essai` : fichiers moins serrés) écrit `niveau-grece/` ; `python atelier/grece.py --soir` écrit `niveau-grece-soir/`, `--nuit` écrit `niveau-grece-nuit/` (le même pays, une autre lumière) ; puis, toujours, `python outils/alleger.py grece` (l'alléger, plus bas), `python atelier/grece_vie.py` (douze secondes : où les bêtes se posent) et `python fabriquer.py` : les pages `dist/grece/`, `dist/grece-soir/` et `dist/grece-nuit/`. **Toujours refaire les trois ensemble.** Un seul morceau se refait plus vite (`python atelier/grece.py 0 --images --monde`, cinq minutes), mais seulement si le journal annonce autant de « points » qu'avant à la ligne « la lumière des murs » : cette image-là (`clarte.webp`) sert aux quatre morceaux ; un seul mur qui se voit en plus, et tout s'y décale (26/12) : refaire alors les autres aussi (`1 2 3 --monde`). Il faut, en plus du reste, `embreex` (les rayons) et `mapbox_earcut` (le découpage).
 - **La lumière est calculée** (`grece_lumiere.py`) : des rayons partent de chaque point des murs et du sol vers le soleil, le ciel et tout le reste ; le blanc prend le bleu du ciel à l'ombre et le doré du sol d'à côté. Elle est rangée dans `clarte.webp` (les murs), `chemins*.webp` (le sol) et dans les coins des petites pièces. Rien à calculer sur le vélo.
 - **Quatre morceaux**, échangés en roulant (`ROULES`, `FENETRES` de `grece.py`) : on garde celui d'ici et le suivant.
 - **On ne garde que ce qui se voit** : l'atelier tire les rayons de la vraie caméra du jeu (`grece_camera.py`, l'image entière, aux trois vitesses) ; une face, une case, un trait qu'on ne voit jamais n'est pas dans le fichier (un rayon ne s'arrête que sur ce que le jeu dessinerait à cette distance : la version simple d'une arche cachait un vrai mur), et chaque carreau de 32 m dit de quels bouts de route il se voit. Pour une plante, seize points de sa carte tournée vers la caméra ; elle reste jusqu'à deux points de haut. L'essai `visibilite` compare avec tout le décor dessiné : au pire une centaine de points sur un demi-million, au ras de l'horizon.
@@ -64,7 +64,7 @@ Sources : © les contributeurs d'OpenStreetMap, Overture Maps ; hauteurs « Terr
 - **Une plante basse suit la pente** (`suivre_la_pente` de `grece_plantes.py`, comme sur la voie verte) : elle penche avec le sol et passe devant lui, jamais coupée droit sur un talus ; les petites touffes aussi (`aP` de `MATIERES.touffes`). Chacune a la lumière de l'endroit où elle pousse.
 - **Le bord d'une ombre sur un mur** (`soleil` de `grece_lumiere.py`) : le soleil est une moyenne sur tout le petit carré de mur que le point de l'image représente, sans ce que cache une porte ou un volet : ni marches d'escalier, ni halo sombre autour des portes.
   Le bord d'une ombre en biais est adouci de moins d'un point de l'image (`cuire`) : au couchant, il montait en petites marches sur les voûtes.
-- **Le pavé passe sous les façades** (`BORD` de `grece_nappe.py`, 1,10 m) : elles sont à 90 cm du bord de la rue au plus ; quand le pavé finissait à 90 cm lui aussi, un filet de terre se voyait au pied du mur.
+- **Le pavé passe sous les façades** (`BORD` de `grece_nappe.py`, 1,10 m) : elles sont à 90 cm du bord de la rue au plus ; quand le pavé finissait à 90 cm lui aussi, un filet de terre se voyait au pied du mur. Autour d'une place, il s'arrête au milieu du muret (`dalles`, `MURETS` de `grece_trace.py`) : derrière, c'est la terre ; un mètre de dalles dépassait dehors, bien visible en arrivant.
 - **Une facette de falaise vue par la tranche** (`terre` de `grece.js`) : l'image du sol s'y lisait de très loin, et prenait le ton moyen du pays : des pointillés de sable sur la roche rouge. Elle n'est plus jamais lue de plus loin que deux mètres.
 - **Le pied des murs** (`cuire` de `grece_formes.py`) : ce qui est sous la terre prend la lumière du ras du sol, et une ombre douce suit le sol, en ligne droite de part et d'autre : sur une pente, elle faisait des marches d'escalier.
 - **Rien de plus fin qu'un point** : deux façades voisines qui ne diffèrent que de quelques centimètres s'alignent (`lot` de `grece_village.py`), les maisons du quai se touchent, une toile rayée a un ourlet uni (`ourlet` de `grece_maisons.py`) ; sinon, une ligne en pointillés.
@@ -99,7 +99,7 @@ Sources : © les contributeurs d'OpenStreetMap, Overture Maps ; hauteurs « Terr
 - [x] menu, images du menu : une vignette de plus, et trois heures au choix, après-midi, couchant et nuit étoilée
 - [x] le couchant, la nuit : le même pays, les mêmes records
 - [x] les lanternes
-- [x] l'alléger, avec les quatre gestes de la règle : deux fois moins de triangles, et deux à trois fois moins à dessiner depuis un même endroit ; la même image (2 789 vues comparées dans les trois lumières : aucun trou là où la caméra peut aller)
+- [x] l'alléger, avec les quatre gestes de la règle : deux fois moins de triangles, et deux à trois fois moins à dessiner depuis un même endroit ; la même image (1 359 vues comparées dans les trois lumières : aucun trou là où la caméra peut aller)
 - [x] essais : `tests/grece.py` (aussi `--soir`, `--nuit`), petit col, voie verte et sons inchangés
 - [x] les deux montées embellies : l'herbe dorée, les terrasses, les ruches, la fontaine, le vieux moulin
 - [x] la nature de l'île, très discrète
@@ -107,6 +107,6 @@ Sources : © les contributeurs d'OpenStreetMap, Overture Maps ; hauteurs « Terr
 - [x] une promenade sans vélo, pour Kiki : le vrai jeu en mode de visite, dans une page privée faite par `python outils/promenade.py` (choisir l'heure, puis pause, vitesse, reculer, aller où l'on veut) ; rien de ce qu'on y fait n'est gardé ni envoyé
 
 ## Ce qui reste
-- L'avis de Kiki sur les images, puis en roulant.
-- La mesure sur l'écran du vélo (avec Kiki, vélo libre). Sur un PC sans carte graphique, une image de l'île demande presque deux fois moins de calcul qu'une image du petit col (85 millièmes de seconde contre 152 ; 135 000 triangles au plus contre 206 000). Le mode de test accepte l'île : `python outils/velo/visite.py --libre --page dist/grece` (vitesse, pause, reculer, drapeau).
-- La mise en ligne, seulement avec son accord : réunir cette branche avec `bulle-b-jeu`, et ajouter le nom « L'île grecque » dans `BULLE` de `riviere/cloudflare/logique.js` (branche `main`).
+- L'avis de Kiki, en roulant.
+- La mesure sur l'écran du vélo (avec Kiki, vélo libre). Sur un PC sans carte graphique, une image de l'île demande presque deux fois moins de calcul qu'une image du petit col (85 millièmes de seconde contre 152 ; 150 000 triangles au plus, au passage d'un morceau à l'autre, contre 206 000). Le mode de test accepte l'île : `python outils/velo/visite.py --libre --page dist/grece` (vitesse, pause, reculer, drapeau).
+- En cas d'ennui, retirer l'île de la version en ligne : `git revert --no-edit` du commit « L'île grecque, quatrième circuit » sur `bulle-b-jeu`, puis publier. Rien d'autre n'en dépend : le menu revient à trois circuits, les records des autres ne bougent pas.

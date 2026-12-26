@@ -6,7 +6,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 import grece_trace, maillage, relief
-from grece_trace import PLACES, demi, droite, paquets, tirer
+from grece_trace import MURETS, PLACES, demi, droite, ligne_muret, paquets, tirer
 from relief import lisse
 
 QUAI, ROUTE, RUELLE, TERRE = 1, 2, 3, 4   # ce qui se roule : le quai en grandes dalles, la route en béton clair, les ruelles en pierres aux joints blancs, les chemins de terre
@@ -28,9 +28,36 @@ def sorte(R, x, z):
 
 
 BORD = 1.1; PAVE = BORD + .03   # au village, les dalles vont jusqu'au pied des murs : 1,10 m de plus que ce qui se roule (une arête de la nappe y passe, à 4 cm près) ; les façades sont à 90 cm au plus : à la même distance qu'elles, un filet de terre se voyait au pied du mur
+def murets(R):
+    """les murets des places, un par bout : leurs points, et vers le dedans ; prolongés de deux mètres et demi sous celui de la rue, qui prend la suite (sinon un filet de dalles restait à l'angle)"""
+    L = []; n = droite(R.axe)
+    for nom, (q, _) in MURETS.items():   # devant l'ouverture d'un chemin aussi : un trait droit, d'un bout de mur à l'autre
+        Q, dedans, libre = ligne_muret(R, nom, q); s = np.flatnonzero(np.diff(np.r_[False, libre, False]))
+        for a, b in zip(s[::2], s[1::2]):
+            if b - a < 6: continue
+            P, D = Q[a:b], dedans[a:b]; d, u, _, c = R.voie.place(*P.T, 60.)[:4]
+            for bout, colle in ((0, lambda x, y: np.r_[y[::-1], x]), (-1, lambda x, y: np.r_[x, y])):
+                if d[bout] - demi(u[bout]) > 2.: continue
+                k = u[bout] + np.sign(u[bout] - np.median(u)) * np.arange(-2., 5., .1); lire = lambda V: np.stack([np.interp(k, np.arange(R.n), V[:, i]) for i in (0, 1)], 1); w = lire(n) * c[bout]; X = lire(R.axe) + w * (demi(k) + .32)[:, None]; i = np.flatnonzero(grece_trace.polygone(PLACES[nom], *X.T) > .1)[:27:4]; w = -w[i]; w[:1] = D[bout]; P, D = colle(P, X[i]), colle(D, w)
+            L.append((P, D))
+    return L
+
+
+def dalles(R, x, z, f=None):
+    """la distance au bord de ce qui se roule ; mais BORD, là où finissent les dalles, passe sous le muret d'une place : rien ne dépasse dehors, derrière lui"""
+    f = R.roule(x, z) if f is None else f; g = np.array(f, float)
+    if not hasattr(R, "murets"): R.murets = murets(R)
+    for P, D in R.murets:
+        i = np.flatnonzero((x > P[:, 0].min() - 2) & (x < P[:, 0].max() + 2) & (z > P[:, 1].min() - 2) & (z < P[:, 1].max() + 2)); p = np.c_[x[i], z[i]]; d, j = cKDTree(P).query(p, distance_upper_bound=2.) if len(i) else (i, i); k = np.flatnonzero(d < 2.); i, p, j = i[k], p[k], j[k]
+        w = P[1:] - P[:-1]; n = np.c_[-w[:, 1], w[:, 0]] / np.hypot(*w.T)[:, None]; n *= np.where((n * D[:-1]).sum(1) > 0, -1, 1)[:, None]; m = np.maximum(j - 1, 0), np.minimum(j, len(P) - 2)   # n : vers le dehors
+        a, b = ((p - P[k]) - w[k] * np.clip(((p - P[k]) * w[k]).sum(1) / (w[k] * w[k]).sum(1), 0, 1)[:, None] for k in m); q = np.hypot(*a.T) - np.hypot(*b.T); n = n[m[0]] * (q < 1e-6)[:, None] + n[m[1]] * (q > -1e-6)[:, None]; a = np.where(q[:, None] < 0, a, b); d = np.hypot(*a.T) * np.where((a * n).sum(1) > 0, 1, -1)   # à un angle, les deux côtés comptent
+        w = lisse(1.2, .3, np.abs(d)) * lisse(0, .2, g[i]); g[i] = g[i] * (1 - w) + (BORD + .04 + d) * w   # jamais sur ce qui se roule : les deux bords se croiseraient
+    return g
+
+
 def pave(R, x, z, f):
     """ce qui est pavé sans se rouler, au bord des ruelles et des places du village ; f : la distance au bord de ce qui se roule"""
-    k = (f >= 0) & (f < PAVE); i = np.flatnonzero(k)
+    k = (f >= 0) & (f < PAVE); k[k] = dalles(R, x[k], z[k], f[k]) < PAVE; i = np.flatnonzero(k)
     if not len(i): return k
     a, b = x[i], z[i]; d, u, _, c = R.voie.place(a, b, 60.)[:4]; 
     pres = [np.where(((u > U_TROTTOIR) & (u < np.where(c > 0, SORTIE[1], SORTIE[-1]))) | (u > U_HAUT), d - demi(u), 99.)]
@@ -103,7 +130,7 @@ def accorder(P, T, P1, T1):
 def surface(R, u0, u1, suite=None):
     """la nappe vue depuis la route, du mètre u0 au mètre u1 de l'axe : serrée près d'elle, large au loin ; suite : les points, les arêtes et les triangles du morceau suivant, repris devant le passage -> points, hauteurs, triangles, arêtes"""
     champ = lambda g, L: SimpleNamespace(lignes=L, hauteur=lambda x, z, t: (0, 0, paquets(g, x, z), 0)); bord = lambda P: SimpleNamespace(P=tirer([*P, P[0]], .5)); X, Z, _ = R.chemin; u = R.voie.place(X, Z)[1]; i = (u >= u0 - 40) & (u <= u1 + 40); chemin = X[i], Z[i]; A = cKDTree(np.c_[chemin]); pres = lambda p, d: A.query(p)[0] < d
-    with ThreadPoolExecutor(2) as E: K, W = (j.result() for j in (E.submit(maillage.contours, champ(R.roule, [*R.lignes, *(bord(P) for P in PLACES.values())]), (0, BORD)), E.submit(maillage.contours, champ(R.eau, [R.rive, *(bord(I) for I in grece_trace.ilots())]), (0,))))
+    with ThreadPoolExecutor(3) as E: K, B, W = (j.result() for j in (*(E.submit(maillage.contours, champ(g, [*R.lignes, *(bord(P) for P in PLACES.values())]), (n,)) for g, n in ((R.roule, 0), (lambda x, z: dalles(R, x, z), BORD))), E.submit(maillage.contours, champ(R.eau, [R.rive, *(bord(I) for I in grece_trace.ilots())]), (0,)))); K |= B
     L = []; suites = lambda k: (lambda i: zip(i[::2], i[1::2]))(np.flatnonzero(np.diff(np.r_[False, k, False])))
     for v, tol in ((0, .01), (BORD, .04)):   # le bord de ce qui se roule, puis l'accotement ; jamais tout contre l'eau, qui a déjà son arête
         for p, f in K[v]: k = (R.eau(*p.T) > (.35 if v == 0 else .9)) & pres(p, LOIN if v == 0 else 160); L += [(maillage.simplifier(p, True, tol, 3.5), True)] if k.all() and f else [(maillage.simplifier(p[a:b], False, tol, 3.5), False) for a, b in suites(k) if b - a > 4]

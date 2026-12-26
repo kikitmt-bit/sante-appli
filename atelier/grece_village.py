@@ -4,7 +4,7 @@ import numpy as np
 import grece_formes
 from grece_formes import Bati, O, S, Y, un
 from grece_maisons import *
-from grece_trace import PLACES, bruit, demi, droite, polygone
+from grece_trace import MURETS, PLACES, bruit, demi, droite, ligne_muret, polygone
 
 tirage = lambda g, *c: c[g.choice(len(c), p=np.array([q[1] for q in c]) / sum(q[1] for q in c))][0]
 murs = lambda g: tirage(g, (BLANC, 81), (CREME, 7), (OCRE, 3.5), (ROSE, 4.5), (PERLE, 4))
@@ -261,17 +261,14 @@ def batir(R):
     derriere(v, 1330, 1392, (17, 29), 31, .3); derriere(v, 1476, 1745, (17.5, 28, 40, 54), 32); derriere(v, 1840, 2600, (17.5, 28, 40), 33, .3)
     # le parapet, face à la mer
     RO.parapet(v, 1330, 1397, 1, trous); RO.parapet(v, 1444, 1562, 1, trous); RO.parapet(v, 1622, 1770, 1, trous); RO.parapet(v, 1812, 2664, 1, trous)
-    for nom, k, o in (("moulins", (1, 0, 5, 4), [(-303.4, 10.2, 1.25)]), ("vue", (0, 5, 4, 3, 2), []), ("eglise", ((-17.2, 25.2), 9, 8, 7, 6), [])): place(v, nom, k, o)
+    for nom, (k, o) in MURETS.items(): place(v, nom, k, o)
     places(v, g); RO.finir(v); flancs(v); grece_rochers.batir(v); v.lanternes = grece_lanternes.batir(v); grece_formes.ecarter(v.L); planter(v); v.ranges = grece_rochers.ranger(v); return v
 
 
 def place(v, nom, k, ouverts=(), **o):
     """le parapet d'une place, juste dehors de son bord ; il s'ouvre là où passe un chemin"""
     from grece_route import muret, pilier
-    from grece_trace import tirer
-    P = np.array(PLACES[nom], float); c = P.mean(0); L = np.array([P[i] if np.ndim(i) == 0 else i for i in k], float); L = L + un(L - c) * .35; Q = tirer(L, .4); d = un(c - Q); y = v.sol(Q + d * 1.1); e, u = v.R.voie.place(*Q.T, 60.)[:2]; libre = e > demi(u) + .34
-    for l in v.R.branches.values(): libre &= l.place(*Q.T, 60.)[0] > l.demi + .3
-    for a, b, r in ouverts: libre &= np.hypot(Q[:, 0] - a, Q[:, 1] - b) > r
+    Q, d, libre = ligne_muret(v.R, nom, k, ouverts); y = v.sol(Q + d * 1.1)
     i = np.flatnonzero(np.diff(np.r_[False, libre, False])); fins = [p for P, _, _ in v.bords for p in (P[0], P[-1])]; loin = lambda p, q: np.hypot(p[..., 0] - q[..., 0], p[..., 2] - q[..., 2])
     for a, b in zip(i[::2], i[1::2]):
         L = np.c_[Q[a:b, 0], y[a:b], Q[a:b, 1]]
