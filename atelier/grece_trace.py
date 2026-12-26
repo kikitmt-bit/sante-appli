@@ -28,7 +28,7 @@ LARGEURS = np.array([(0, 3.5), (190, 3.5), (232, 2.9), (1330, 2.9), (1362, 2.35)
 def demi(u): return np.interp(u, *LARGEURS.T)
 # ce qui part de notre route : (points, demi-largeur, sorte). À chaque carrefour la route continue tout droit, c'est nous qui tournons
 BRANCHES = {"suite": ([(-222, -116), (-212, -78), (-182, -58), (-148, -56), (-118, -68), (-100, -96), (-88, -134), (-52, -152), (-6, -150), (20, -178), (40, -216), (84, -216), (140, -182), (210, -156), (262, -170), (272, -240), (262, -340), (270, -480), (300, -640), (330, -800), (340, -960)], 2.9, "route"),
-            "plage": ([(-471, -306), (-486, -352), (-520, -400), (-548, -470), (-560, -560), (-556, -680), (-540, -800), (-520, -960)], 1.7, "terre"),
+            "plage": ([(-467.9, -295.4), (-486, -352), (-520, -400), (-548, -470), (-560, -560), (-556, -680), (-540, -800), (-520, -960)], 1.7, "terre"),
             "haute": ([(20, 21), (28, -18), (40, -62), (66, -110), (92, -160), (112, -199)], 1.5, "ruelle"),
             "vignes": ([(930, -52), (926, -96), (906, -170), (890, -260), (900, -360), (880, -480), (850, -620), (820, -900)], 1.6, "terre")}
 FALAISE = np.array([(0, 15), (60, 19), (130, 21), (215, 21), (300, 19), (400, 17), (470, 13), (540, 7), (590, 2), (620, 0), (9000, 0)], float)   # la falaise rouge, juste derrière la route du port : sa hauteur, au mètre de l'axe
@@ -40,7 +40,7 @@ COTE_NORD = [(3400, -1500), (2560, -1500), (2440, -1220), (2340, -980), (2200, -
 ILOTS = [[(-560, 236), (-544, 226), (-528, 232), (-526, 246), (-540, 256), (-558, 250)], [(-430, 330), (-418, 322), (-408, 330), (-416, 342)], [(-636, 118), (-622, 110), (-612, 120), (-622, 132)]]
 COLLINES = [(2000, 74, 36, 150), (-440, 20, 15, 62), (-396, 170, 15, 66), (-440, 110, 8, 45)]   # (x, z, hauteur, rayon) : des buttes de plus que dans les vraies hauteurs
 # les places : des polygones pavés, à la hauteur de la route en face
-PLACES = {"quai": [(-379.6, 264), (-380.2, 226), (-383, 188.2), (-404, 153.4), (-438.6, 137), (-468.6, 131), (-476.4, 150), (-491, 171), (-494.4, 181.4), (-503.4, 184.4), (-510.4, 176.6), (-507.6, 166), (-498.6, 162.4), (-484, 142.2), (-480.4, 130.8), (-486, 122), (-480, 113), (-434, 119), (-392, 137), (-366, 180), (-363, 226), (-363, 262)],
+PLACES = {"quai": [(-379.6, 264), (-380.2, 226), (-383, 188.2), (-404, 153.4), (-438.6, 137), (-468.6, 131), (-476.4, 150), (-491, 171), (-494.4, 181.4), (-503.4, 184.4), (-510.4, 176.6), (-507.6, 166), (-498.6, 162.4), (-484, 142.2), (-480.4, 130.8), (-486.33, 121.75), (-481.76, 115.56), (-486, 112.2), (-434, 119), (-392, 137), (-366, 180), (-363, 226), (-363, 262)],
           "moulins": [(-296, -14), (-277, -27), (-268, 4), (-262, 30), (-278.5, 27.5), (-306, 8)], "vue": [(-201, 97), (-168, 100), (-140, 92), (-146, 122), (-168, 130), (-192, 122)], "eglise": [(-21, 14), (15.6, 14), (15.8, 8.4), (25.6, 8.4), (25.8, 14), (46, 14), (44, 38), (30, 46), (0, 44), (-14, 34)],
           "cap": [(1196, 52), (1187.2, 44.2), (1226, 56), (1262, 64), (1256, 88), (1230, 92), (1204, 78)], "parvis": [(1996, 10), (1940, 14), (1888, 28), (1884, 50), (1936, 54), (1992, 34)]}
 
@@ -126,6 +126,8 @@ class Lieu:
         s.lignes = [s.voie, *s.branches.values()]; C = cote_brute(); s.rive = trace.Ligne("", np.c_[C, np.zeros(len(C))], 0); s.bords_eau = [s.rive]; s.vus = threading.local()
         for l in [*s.lignes, s.rive]: l.arbre = Arbre(l.arbre)
         for l in s.branches.values(): d, _, _, c = s.voie.place(*l.P[:, :2].T)[:4]; l.cote = d * c; l.sens = np.sign(l.cote[5:40].sum()); l.ecart = l.place(*s.axe.T)[0]
+        for l in s.branches.values():   # l'arrondi de chacun de ses deux bords, à droite puis à gauche, là où elle quitte la nôtre : grand entre les deux routes, presque rien du côté où leurs bords partent dans le même sens (il y faisait une bosse)
+            a = droite(s.axe)[int(np.hypot(*(s.axe - l.P[0, :2]).T).argmin())] @ droite(l.P[:, :2])[:7].mean(0) * l.sens; l.conges = [float(np.clip(160 * (np.sqrt(2 / max(1 + a * q, 1e-3)) - 1), .01, 6. if l.sorte == "route" else 3.)) for q in (1, -1)]
         s.chemin = s.tour(); s.arbre = trace.cKDTree(np.c_[s.chemin[0], s.chemin[1]]); s.T = None
         if terrain:
             import niveau; s.W, s.T = niveau.garder("grece-terrain", ("grece_trace.py", "grece_hauteurs.npy", "trace.py", "relief.py"), s.terrain)
@@ -204,8 +206,7 @@ class Lieu:
         """la distance au bord de ce qui se roule (négative dedans) : la route, ses branches, les places"""
         u = s.place(s.voie, x, z); f = np.where(u[0] < 1e3, u[0] - demi(u[1]), 1e3); v = u[0] * u[3]
         for nom, l in s.branches.items():   # règle (Kiki, 24/12 : « jamais de bosse en face d'un croisement ») : seul le coin entre deux routes s'arrondit ; le bord d'en face continue tout droit
-            d, i = s.place(l, x, z)[:2]; c = np.interp(i, np.arange(len(l.cote)), l.cote); coin = lisse(.9, 3.2, c) * lisse(-.6, .6, v) + lisse(-.9, -3.2, c) * lisse(.6, -.6, v)
-            f = fondre(f, d - l.demi, 6. if l.sorte == "route" else 3., coin)
+            d, i, _, q = s.place(l, x, z)[:4]; c = np.interp(i, np.arange(l.n), l.cote); f = fondre(f, d - l.demi, np.where(q > 0, *l.conges), lisse(-.6, .6, v * np.where(np.abs(c) > .9, np.sign(c), l.sens)))
         for nom, P in PLACES.items(): f = fondre(f, polygone(P, x, z), 3. if nom in ("quai", "parvis") else 1.)   # les autres ont un muret tout autour : ses pavés ne dépassent pas derrière lui
         return f
 

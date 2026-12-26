@@ -125,7 +125,7 @@ def principal():
     L = []
     if not quoi or "fixes" in quoi: L.append(a_part(fixes))
     if not quoi or "images" in quoi: L.append(a_part(images, R, scene, v, seuls, essai))
-    if not quoi or "monde" in quoi: I = eclairer(R, scene, v); v.glisse = grece_formes.glisser(v.L); L += [a_part(assembler, R, scene, v, I, k, essai) for k in seuls]
+    if not quoi or "monde" in quoi: I = eclairer(R, scene, v); v.glisse = grece_formes.glisser(v.L); dire(grece_formes.ranger(v.L, v.glisse)); L += [a_part(assembler, R, scene, v, I, k, essai) for k in seuls]
     [p.join() for p in L]; assert not any(p.exitcode for p in L), "un des morceaux n'est pas fini"
     X, Z = R.chemin[:2]; e = niveau.empreinte(X, Z, Y); m = len(Y); d = int(round(np.maximum(np.diff(Y[:R.arrivee]), 0).sum())); u = R.voie.place(X, Z)[1]; morceaux = dict(suite=[[0, 0], *([int(np.flatnonzero(u >= ROULES[k][0])[0]), k] for k in range(1, len(FENETRES))), [R.saut, 0]], fenetres=FENETRES, soir=SOIR, nuit=NUIT)
     (SORTIE / "circuit.json").write_text(json.dumps(dict(id="grece", nom="L'île grecque", m=R.arrivee, d=d, elan=.5, arrivee=R.arrivee, demi=round(float(demi(R.portail)), 2), cle=f"velo_grece_{m}m_{e}", altitude=2, allure=3.6, heures=[["grece", "Après-midi"], ["grece-soir", "Couchant"], ["grece-nuit", "Nuit étoilée"]], adversaires=True, note="Du petit port au monastère, dans un seul sens. Carte © les contributeurs d'OpenStreetMap, hauteurs Terrain Tiles.", modules=["monde/grece"], **({} if JOUR else dict(base="niveau-grece")), lieux=LIEUX + [[R.saut, LIEUX[0][1]]], x0=FENETRES[0][0], z0=FENETRES[0][1], n=COTE + 1, morceaux=morceaux), ensure_ascii=False, indent=1), encoding="utf-8", newline="\n"); dire("balade", R.arrivee, "m ; +", d, "m ; empreinte", e, morceaux["suite"])

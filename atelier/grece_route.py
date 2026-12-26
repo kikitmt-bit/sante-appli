@@ -42,7 +42,8 @@ def muret(v, P, haut=.78, large=.36, ton=BLANC, bouts=(1, 1), pied=.35, rond=.09
 def panneaux(b, G, u, tons=PIERRE):
     """un mur de pierres : le dessin se suit d'un panneau à l'autre"""
     import motifs
-    l, h = motifs.MOTIFS["pierre"][4:6]
+    l, h = motifs.MOTIFS["pierre"][4:6]; u = np.asarray(u, float); k = [np.linspace(p, q, max(1, int(np.ceil((q - p) / l - 1e-6))) + 1)[:-1] for p, q in zip(u, u[1:])]   # un panneau plus long que le dessin se coupe : il débordait sur le dessin d'à côté, un filet clair au bout du panneau
+    k = np.r_[np.concatenate(k), u[-1]]; i = np.clip(np.searchsorted(u, k, side="right") - 1, 0, len(u) - 2); w = ((k - u[i]) / np.maximum(u[i + 1] - u[i], 1e-9))[:, None, None]; G, u = G[i] * (1 - w) + G[i + 1] * w, k
     for j in range(G.shape[1] - 1):
         for i in range(len(G) - 1):
             Q = np.array([G[i, j], G[i + 1, j], G[i + 1, j + 1], G[i, j + 1]]); n = un(np.cross(Q[1] - Q[0], Q[3] - Q[0])); u0, u1 = u[i], u[i + 1]; base = np.floor(u0 / l) * l; a = np.array([u0 - base, u1 - base])

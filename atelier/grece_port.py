@@ -83,8 +83,8 @@ def p_taverne(v, b, g, t=BLEU, nom="taverne", c=BLANC):
 
 
 # ---- les barques ----
-def bateau(v, x, z, cap, l=5.2, bande=BLEU, carene=ROUGE, bois=V(.70, .52, .34), cabine=False, mat=False, dedans=V(.80, .88, .90), filets=False):
-    """une barque de l'île, pointue aux deux bouts, la proue relevée ; coupée à la ligne d'eau. cap : l'angle de sa quille, la proue devant"""
+def bateau(v, x, z, cap, l=5.2, bande=BLEU, carene=ROUGE, bois=V(.70, .52, .34), cabine=False, mat=False, dedans=V(.80, .88, .90), filets=False, sec=None):
+    """une barque de l'île, pointue aux deux bouts, la proue relevée ; coupée à la ligne d'eau, ou tirée à terre (sec : la hauteur du sol). cap : l'angle de sa quille, la proue devant"""
     b = v.poser((x, z), (np.cos(cap), np.sin(cap))); b.rue_y = None; b.flot = (x, z, cap); W = l * (.36 if l < 7 else .33); F_ = .50 + l * .042; n = 15; t = np.sin(np.linspace(-1, 1, n) * np.pi / 2) * .6 + np.linspace(-1, 1, n) * .4
     B = .5 * W * np.maximum(1 - np.abs(t) ** 2.5, 0) ** .72; H = F_ * (1 + .70 * np.maximum(t, 0) ** 2.3 + .38 * np.maximum(-t, 0) ** 2.3); X = lambda f: t * l / 2 * (.90 + .10 * f); large = lambda f: B * (.70 + .30 * f ** .7) * (1 - .18 * (1 - f) * np.abs(t) ** 2)
     rangs = [(-.10 / F_, None), (.20, carene[1]), (.70, BLANC), (.80, bande[1]), (1., BLANC * .99)]; G = [np.stack([np.stack([X(max(f, 0)), H * f if f > 0 else np.full(n, -.10), c * large(max(f, 0))], 1) for f, _ in rangs], 0) for c in (1, -1)]
@@ -96,7 +96,8 @@ def bateau(v, x, z, cap, l=5.2, bande=BLEU, carene=ROUGE, bois=V(.70, .52, .34),
                 for q in ((0, 1, 2), (0, 2, 3)):
                     P = np.array([Q[k] for k in q])
                     if np.linalg.norm(np.cross(P[1] - P[0], P[2] - P[0])) > 1e-5: b._tri(P if np.cross(P[1] - P[0], P[2] - P[0]) @ sum(M[k] for k in q) > 0 else P[::-1], np.array([M[k] for k in q])[::1 if np.cross(P[1] - P[0], P[2] - P[0]) @ sum(M[k] for k in q) > 0 else -1], C[i])
-    for c, A in zip((1, -1), G): nappe(A, [r[1] for r in rangs[1:]], -c if np.cross(np.gradient(A, axis=1)[2, n // 2], np.gradient(A, axis=0)[2, n // 2])[2] < 0 and c > 0 or np.cross(np.gradient(A, axis=1)[2, n // 2], np.gradient(A, axis=0)[2, n // 2])[2] > 0 and c < 0 else c * np.sign(c))
+    dehors = lambda A, c: c * np.sign(np.cross(np.gradient(A, axis=1)[1, n // 2], np.gradient(A, axis=0)[1, n // 2])[2])   # la coque se voit du dehors, de ses deux côtés
+    for c, A in zip((1, -1), G): nappe(A, [r[1] for r in rangs[1:]], dehors(A, c))
     e = .085; w = large(1.); wi = np.maximum(w - e, 0); xi = X(1.) * .985; fond = .20; wf = np.maximum(B * .62 - .02, 0)
     for c in (1, -1):
         A = np.stack([np.stack([X(1.), H, c * w], 1), np.stack([xi, H + .02, c * wi], 1)]); nappe(A, [bois], 1 if np.cross(A[0, n // 2 + 1] - A[0, n // 2], A[1, n // 2] - A[0, n // 2])[1] > 0 else -1)   # le plat-bord
@@ -113,8 +114,14 @@ def bateau(v, x, z, cap, l=5.2, bande=BLEU, carene=ROUGE, bois=V(.70, .52, .34),
         for c in (1, -1): [b.piece("boite", (x_, h - .62, c * k), (x_ + .46, h - .20, c * (k + .012)), VITRE * 1.3) for x_ in np.linspace(x0 + .12, x1 - .60, 3)]
         b.piece("boite", (x1, h - .62, -k + .10), (x1 + .012, h - .20, k - .10), VITRE * 1.3)
     if mat: q = l * .16 if cabine else l * .10; h = 3.5 + l * .1; b.piece("tube", [(q, fond, 0), (q, h, 0)], [.055, .035], bois, n=6); b.piece("tube", [(q, 1.35 + F_, 0), (-l * .30, 1.75 + F_ + .35, 0)], .035, bois, n=5); b.piece("tube", [(q - .05, 1.47 + F_, 0), (-l * .14, 1.75 + F_ + .02, 0), (-l * .29, 1.92 + F_ + .33, 0)], [.10, .13, .07], CREME, n=6); [b.piece("tube", [(q, h - .1, 0), p], .012, V(.55, .52, .47), n=3) for p in ((l / 2, H[-1] + .2, 0), (-l / 2, H[0] + .1, 0))]
-    if filets: q = -l * .36; [b.piece("tube", [(q + i * .16 - .2, fond + .05, j * .14), (q + i * .16 - .15, H.min() + .10 - .06 * abs(i), j * .16)], [.24, .13], V(.88, .66, .24) * (1 - .06 * ((i + j) % 2)), n=6) for i in (-1, 0, 1) for j in (-1, 0, 1)]
-    [b.piece("tube", [(x_, H.min() * .30, c * (a(x_ / (l / 2), large(.8)) + .06)), (x_, H.min() * .92, c * (a(x_ / (l / 2), large(1.)) + .05))], .085, BLANC if i % 2 else bande[1], n=6) for i, x_ in enumerate((-l * .18, l * .10)) for c in (1, -1)]; return b
+    if filets: q = -l * (.36 if l > 7 else .27); [b.piece("tube", [(q + i * .16 - .2, fond + .05, j * .14), (q + i * .16 - .15, H.min() + .10 - .06 * abs(i), j * .16)], [.24, .13], V(.88, .66, .24) * (1 - .06 * ((i + j) % 2)), n=6) for i in (-1, 0, 1) for j in (-1, 0, 1)]
+    [b.piece("tube", [(x_, H.min() * .30, c * (a(x_ / (l / 2), large(.8)) + .06)), (x_, H.min() * .92, c * (a(x_ / (l / 2), large(1.)) + .05))], .085, BLANC if i % 2 else bande[1], n=6) for i, x_ in enumerate((-l * .18, l * .10)) for c in (1, -1)]
+    if sec is not None:   # la coque entière, sa quille posée sur deux tins, et un étai de chaque côté
+        for c in (1, -1): A = np.stack([np.stack([t * l / 2 * .90 * f, np.full(n, y_), c * B * w_ * (1 - .18 * t * t)], 1) for y_, w_, f in ((-.10, .70, 1.), (-.22, .61, .985), (-.33, .43, .955), (-.42, .20, .925), (-.46, .05, .90))], 0); nappe(A, [carene[1], carene[1] * .97, carene[1] * .93, carene[1] * .90], dehors(A, c))
+        b.piece("poutre", (-l * .405, -.49, 0), (l * .405, -.49, 0), .09, .13, carene[0]); [b.piece("poutre", (s * l * .405, -.50, 0), (s * l / 2 * .935, .04, 0), .10, .10, BLANC) for s in (1, -1)]; BRUT = V(.50, .39, .28)
+        for s in (1, -1): b.piece("boite", (s * l * .23 - .10, -.74, -.46), (s * l * .23 + .10, -.55, .46), BRUT); [b.piece("poutre", (s * l * .13, -.74, c * (W * .5 + .42)), (s * l * .13, .30, c * a(s * .26, large(.3))), .08, .08, BRUT * 1.12) for c in (1, -1)]
+        b.flot, haut = None, Y * (sec + .74); b.pleins[:] = [(P + haut, *q) for P, *q in b.pleins]
+    return b
 
 
 def corde(v, p, q, mou=.35):
@@ -187,7 +194,8 @@ def batir(v):
     # au bout du quai, derrière le départ
     p_maison(v, parcelle(v, (-363.3, 262.2), (-372.4, 262.2)), g); muret(v, [(x, 1.9, 262.4) for x in np.linspace(-372.6, -379.7, 15)], haut=.62)
     # au bord de l'eau : des tamaris, des tables à l'ombre
-    for u in (16, 36, 66, 88, 116): x, z = v.point(u, -6.1 if u < 80 else -5.4); b = v.poser((x, z), (1, 0)); b.rue_y = None; place_ronde(b, (0, 1.7, 0), .95, .52); v.plantes.append(("tamaris", x, 2.2, z, .92 + .1 * np.sin(u), None)); b.piece("tube", [(0, 2.1, 0), (0, 3.0, 0)], [.22, .20], BLANC, n=8)
+    b = v.point(191.5, 6.0); bateau(v, *b, np.arctan2(.33, .944), 5.6, bande=TURQ, carene=ROUGE, filets=True, sec=float(v.sol(b)[0]))   # au bout du quai, une barque tirée au sec, au pied du talus
+    for u in (16, 36, 66, 88, 116, 147, 187): x, z = v.point(u, -6.1 if u < 80 else -5.4 if u < 180 else -6.6); b = v.poser((x, z), (1, 0)); b.rue_y = None; place_ronde(b, (0, 1.7, 0), .95, .52); v.plantes.append(("tamaris", x, 2.2, z, .92 + .1 * np.sin(u), None)); b.piece("tube", [(0, 2.1, 0), (0, 3.0, 0)], [.22, .20], BLANC, n=8)
     for u0, n, t in ((21.5, 3, BLEU), (70.5, 4, TURQ), (92.5, 3, BLEU)):
         for i in range(n): u = u0 + i * 3.1; p, k = v.axe(float(u)); b = v.poser(p - k * (6.0 if u < 80 else 5.6), (-k[1], k[0])); b.rue_y = None; parasol(b, 0, 0, 1.9, 1.35, ton=CREME if t is TURQ else BLANC); attablee(b, .62, .1, 1.9, t[1])
     # l'îlot et sa chapelle, face au port

@@ -47,7 +47,7 @@ def aire(v, x, z, r=6.2):
 def pigeonnier(v, x, z, vers, l=4.6, h=6.8):
     """un pigeonnier : une tour blanche, ses triangles et ses losanges, quatre petites cornes"""
     e = un(np.array(vers, float)); b = v.poser(np.array([x, z]) - np.array([e[1], -e[0]]) * l / 2 + e * l / 2, (e[1], -e[0]), (x, z)); b.rue_y = None; b.ton = BLANC; bas, y = v.dessous(b, 0, l, 0, -l); y = (bas + y) / 2; z1 = y + 3.1; cube(b, l, l, y, bas - .6, z1, BLANC, [porte(b, l / 2 - .55, y + .1, BLEU, 1.1, 2.1), fenetre(b, .5, y + 1.3, BLEU, .56, .56, sorte="petite")], simple=True)
-    k = v.autre(b, .22, -.22); k.rue_y = None; k.ton = BLANC; w = l - .44; cube(k, w, w, z1, z1 - .1, y + h, BLANC, simple=True); b.bloc((-.10, z1 - .06, .10), (l + .10, z1 + .10, -l - .10), BLANC); T = np.array([V(.10, .16, .25), V(.45, .53, .62), BLANC])
+    k = v.autre(b, .22, -.22); k.rue_y = None; k.ton = BLANC; w = l - .44; cube(k, w, w, z1, z1 - .1, y + h, BLANC, simple=True); b.bloc((-.10, z1 - .06, .10), (l + .10, z1 + .10, -l - .10), BLANC, "b"); T = np.array([V(.10, .16, .25), V(.45, .53, .62), BLANC])
     for p, u in (((.16, 0, .03), S), ((-.03, 0, -w + .16), O), ((w + .03, 0, -.16), -O), ((w - .16, 0, -w - .03), -S)): k.dessin(p, u, Y, forme(0, z1 + .55, w - .32, 2.55), "colombes", T, sort=.02)
     for x_ in (0, w - .42):
         for o_ in (0, -w + .42): k.bloc((x_, y + h - .02, o_ - .42), (x_ + .42, y + h + .30, o_), BLANC, "b"); a = np.array([(x_, 0, o_), (x_ + .42, 0, o_), (x_ + .42, 0, o_ - .42), (x_, 0, o_ - .42)], float) + Y * (y + h + .30); s = np.array([x_ + .21, y + h + .85, o_ - .21]); [k.grille(np.array([[a[i], s], [a[(i + 1) % 4], s]]), BLANC, 1) for i in range(4)]

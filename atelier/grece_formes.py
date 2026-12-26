@@ -136,6 +136,8 @@ def ecarter(L):
         for g, u, w in ((c, a, b), (d, e, f)): z = g.dedans(u, w); m &= True if z is None else z
         if m.any(): vus.setdefault(int(k), []).append(int(i))
     for k in sorted(vus): pris = {rang[i] for i in vus[k]}; rang[k] = next(n for n in range(len(pris) + 1) if n not in pris)
+    for k, V in vus.items():
+        for i in V: a, b = (i, k) if rang[i] < rang[k] else (k, i); C[b].dessous = getattr(C[b], "dessous", []) + [C[a]]   # b passe derrière a
     for k in np.flatnonzero(rang): C[k].rang = int(rang[k]); C[k].o = C[k].o - recul(C[k])
     return int((rang > 0).sum())
 
@@ -143,6 +145,35 @@ def ecarter(L):
 def recul(c):
     """de combien cette face a reculé pour les calculs"""
     r = getattr(c, "rang", 0); return c.n * RECUL * r if r else np.zeros(3)
+
+
+def ranger(L, glisse):
+    """l'ordre des murs qui se touchent -> c.cran : de combien de crans la profondeur de cette face recule dans le jeu (aTon.w de MATIERES.blanc). De deux faces au même endroit (ecarter), la deuxième recule de quatre crans de plus.
+    Un mur caché dont un bord touche une face par-derrière a, là, juste la même profondeur qu'elle : ses points passaient au travers, un par-ci, un par-là, et ça scintillait en roulant. Il recule de deux crans de plus qu'elle, et d'autant plus que son bord en dépasse (un cran : 0,3 mm). Un mur enfermé dans une maison ne compte pas : personne ne le voit"""
+    from embreex import rtcore_scene
+    from embreex.mesh_construction import TriangleMesh
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import cKDTree
+    C = [c for b in L if not bouge(b) and getattr(b, "flot", None) is None for c in b.cartes]; no = {id(c): i for i, c in enumerate(C)}; M = [(c.coins()[0] + recul(c), c.T) for c in C]; n = np.cumsum([0] + [len(P) for P, _ in M]); P = np.concatenate([P for P, _ in M]); P = P + glisse(P); T = np.concatenate([t + i for (_, t), i in zip(M, n)]); qui = np.repeat(np.arange(len(C)), [3 * len(t) for _, t in M])
+    E = np.stack([T, np.roll(T, -1, 1)], -1).reshape(-1, 2); _, i, m = np.unique(np.sort(E, 1) @ [len(P), 1], return_index=True, return_counts=True); i = i[m == 1]; a, b, c3 = P[E[i, 0]], P[E[i, 1]], P[np.roll(T, -2, 1).ravel()[i]]; l = np.linalg.norm(b - a, axis=1); k = l > .02; i, a, b, c3, l = i[k], a[k], b[k], c3[k], l[k]
+    e = (b - a) / l[:, None]; w = c3 - a; nf = un(np.cross(e, w)); w = un(w - e * (w * e).sum(1)[:, None]); q = np.ceil(l / .3).astype(int); de = np.repeat(np.arange(len(l)), q); S = a[de] + (b - a)[de] * ((np.arange(len(de)) - np.repeat(np.r_[0, np.cumsum(q)[:-1]], q) + .5) / q[de])[:, None]; A = cKDTree(S); qui = qui[i]   # des points le long de chaque bord ; w : vers le milieu de sa face, nf : là où elle regarde
+    G = [j for j, c in enumerate(C) if type(c) is Plan and min(c.l, c.h) > .06]; m = np.array([P[n[j]:n[j + 1]].mean(0) for j in G]); V = A.query_ball_point(m, [np.linalg.norm(P[n[j]:n[j + 1]] - q, axis=1).max() + .02 for j, q in zip(G, m)], workers=4); liens = []
+    for j, q, v in zip(G, m, V):
+        c = C[j]; v = np.array(v, int); f = de[v]; k = (qui[f] != j) & (np.abs((S[v] - q) @ c.n) < .0015) & (np.abs(e[f] @ c.n) < .01) & (w[f] @ c.n < -.05); v, f = v[k], f[k]
+        if not len(v): continue
+        t = np.cross(c.n, e[f]); t *= np.sign((t * nf[f]).sum(1))[:, None]; o = c.o + recul(c); x, y = ((S[v] + t * .012 - o) @ z - z0 for z, z0 in zip((c.u, c.v), c.a0)); z = c.dedans(x, y); s = (x > 0) & (x < c.l) & (y > 0) & (y < c.h) & (True if z is None else z)   # un mur ne se voit que du côté où il regarde : c'est à travers ce côté-là de la face qu'il passerait
+        if s.any(): v, f, t = v[s], f[s], t[s]; liens.append((np.full(len(v), j), qui[f], S[v] + t * .012 + c.n * .02, np.broadcast_to(c.n, t.shape), t, (S[v] - q) @ c.n))
+    J, K, O, N, t, saillie = (np.concatenate(q) for q in zip(*liens)); X = np.ascontiguousarray(P[T], "f4"); XN = np.cross(X[:, 1] - X[:, 0], X[:, 2] - X[:, 0]); R = rtcore_scene.EmbreeScene(); TriangleMesh(R, X); vu = np.zeros(len(J), bool)
+    for d in (N, un(N + [0, 1., 0]), un(N + t), un(N - t + [0, .4, 0])): r = R.run(np.ascontiguousarray(O, "f4"), np.ascontiguousarray(d, "f4"), output=1); vu |= (r["primID"] < 0) | ((XN[r["primID"]] * d).sum(1) < 0)   # le dos d'un mur dans toutes les directions : on est dedans
+    B, i = np.unique(np.c_[J, K][vu], axis=0, return_inverse=True); haut = np.zeros(len(B)); np.maximum.at(haut, i.ravel(), saillie[vu]); lien = np.c_[B, 2 + np.ceil(haut / .0003 - .1).astype(int)]
+    B = np.array([(no[id(d)], k, 4) for k, c in enumerate(C) for d in getattr(c, "dessous", ())] + lien.tolist()); g = connected_components(coo_matrix((np.ones(len(B)), (B[:, 0], B[:, 1])), shape=(len(C), len(C))), connection="strong")[1]; k = (np.arange(len(B)) < len(B) - len(lien)) | (g[B[:, 0]] != g[B[:, 1]]); tourne = int((~k).sum()); B = B[k]; cran = np.zeros(len(C), int)   # deux murs qui se croisent : chacun derrière l'autre, on laisse
+    while True:
+        plus = cran.copy(); np.maximum.at(plus, B[:, 1], cran[B[:, 0]] + B[:, 2])
+        if (plus == cran).all(): break
+        cran = plus
+    for c, r in zip(C, cran): c.cran = int(min(r, 255))
+    return f"{len(lien)} murs en touchent un autre par-derrière, {tourne} se croisent ; {int(cran.max())} crans au plus"
 
 
 # ---- la lumière ----
@@ -226,14 +257,14 @@ def hauteurs(scene, P):
 
 
 def cuire(L, scene, distance, rayons=40):
-    """la lumière de toutes les cartes -> l'image (1 = un mur blanc en plein soleil), et ce qu'elle occupe"""
+    """la lumière de toutes les cartes -> l'image (1 = un mur blanc en plein soleil), et ce qu'elle occupe ; prise à leur vraie place, même pour une face qui a reculé (ecarter) : derrière l'autre face d'un mur sans épaisseur, elle serait noire"""
     K, plein, force = serrer(L, distance); P, N, E, ou, carre = [], [], [], [], []; I = np.zeros((TAILLE, TAILLE, 3), "f4"); vu = np.ones((TAILLE, TAILLE), bool)
     for c in K:
         i, j = np.meshgrid(np.arange(c.nx), np.arange(c.ny)); a, b = i.ravel() / (c.nx - 1) * c.l, j.ravel() / (c.ny - 1) * c.h; k = c.dedans(a, b); x, y = c.x + i.ravel(), c.y + j.ravel()
         if k is not None:
             if not k.any(): k[:] = True
             vu[y[~k], x[~k]] = False; a, b, x, y = a[k], b[k], x[k], y[k]
-        p, n, e = c.points(a, b); P.append(p + n * e); N.append(n); ou.append(np.c_[y, x]); u, v = .5 * c.l / (c.nx - 1), .5 * c.h / (c.ny - 1)   # u, v : la moitié du morceau de mur que ce point représente ; il s'arrête au bord de la face
+        p, n, e = c.points(a, b); P.append(p + recul(c) + n * e); N.append(n); ou.append(np.c_[y, x]); u, v = .5 * c.l / (c.nx - 1), .5 * c.h / (c.ny - 1)   # u, v : la moitié du morceau de mur que ce point représente ; il s'arrête au bord de la face
         g, d, m, h = (c.points(*q)[0] for q in ((np.maximum(a - u, 0), b), (np.minimum(a + u, c.l), b), (a, np.maximum(b - v, 0)), (a, np.minimum(b + v, c.h)))); carre.append(np.stack([g + m - 2 * p, d - g, h - m], 1).astype("f4"))
     P, N, ou = np.concatenate(P), np.concatenate(N), np.concatenate(ou); A, B = scene.clarte(P, N, rayons, 12, .02, separe=True, carre=np.concatenate(carre)); J = np.zeros_like(I); i, j = ou.T; I[i, j], J[i, j] = A, B
     H = hauteurs(scene, P); q = (H < 0) | scene.couvert(P, N); vu[i[q], j[q]] = False
@@ -242,6 +273,7 @@ def cuire(L, scene, distance, rayons=40):
         if not m.all():
             if m.any(): q = ndimage.distance_transform_edt(~m, return_distances=False, return_indices=True); I[z], J[z] = I[z][q[0], q[1]], J[z][q[0], q[1]]
         if min(c.nx, c.ny) > 3: I[z] = ndimage.gaussian_filter(I[z], (1., 1., 0), mode="nearest")
+        J[z] = ndimage.gaussian_filter(J[z], (.7, .7, 0), mode="nearest")   # le bord d'une ombre en biais, sur ces points de 20 cm, montait en petites marches
     I = ton(I + J).astype("f4"); plat = np.abs(N[:, 1]) > .7; a, b = np.where(plat, P[:, 0], P[:, 0] + P[:, 2]), np.where(plat, P[:, 2], P[:, 1] * 1.6)   # la chaux passée au pinceau : à peine quelques nuances
     pied = np.where(np.abs(N[:, 1]) < .7, np.clip(.88 + .27 * H, .76, 1), 1)[:, None] ** (1.05, .95, .8)   # au ras du sol, une ombre douce ; en ligne droite de part et d'autre du sol, pour suivre une pente sans marches d'escalier
     I[i, j] *= (1 + .010 * bruit(a, b, 1.7, 91) + .006 * bruit(a, b, .5, 92))[:, None] * pied; return I, dict(cartes=len(K), rempli=round(float(plein), 2), serre=round(float(force), 2), points=len(P))
@@ -461,7 +493,7 @@ def emballer(paquet, L, I, glisse):
         if bouge(b): continue
         for c in b.cartes:
             if not c.vus[morceau]: continue
-            ton_, d = np.asarray(c.ton), recul(c); peint = np.r_[o(ton_ * 255), np.uint8(getattr(c, "rang", 0))]; P, q = c.coins(); s = alleger(c, paquet.scene.socle)
+            ton_, d = np.asarray(c.ton), recul(c); peint = np.r_[o(ton_ * 255), np.uint8(getattr(c, "cran", 0))]; P, q = c.coins(); s = alleger(c, paquet.scene.socle)
             for lot, a, P, q, T in [("pres", "fin" if c.fin else "pres", P, q, c.T)] + ([] if s is None else [("loin", "loin", *s)]): P, U = P + d, uv(c, q); ajouter("blanc", a, (P + glisse(P), q16(U), np.broadcast_to(peint, (len(P), 4)), T), c.lieu); arete(lot, P[T], lire(I, U[T]) * ton_, U[T], ton_, D=-d)
         for q in ("pleins", "dessins", "grilles", "loins"):
             if not getattr(b, q): continue

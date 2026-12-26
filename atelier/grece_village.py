@@ -106,7 +106,7 @@ def g_cour(v, b, g):
     if w - x - 1.65 > .3: mur_haut(v, b, x + 1.6, w, h, c)
     y = max(b.y0 + .12, min(v.dessous(b, 0, w, -.3, -5.3, 7)[1] + .04, b.y0 + 1.2)); b.plan((0, y, -.3), S, -O, (w, 5.), PERLE); q = v.autre(b, 0, -g.uniform(4.6, 5.4)); q.rue_y = None; q.ton = c2 = murs(g); q.bas = b.bas; H = tirage(g, (3.4, 6), (6.1, 3))
     cube(q, w, 6, y, b.bas, y + H, c2, percer(q, w, y, t, g) + (percer(q, w, y + 2.95, t, g, 1) if H > 5 else []))
-    for side in (0, w): b.plan((side, b.bas, -5.4) if side == 0 else (side, b.bas, 0), O if side == 0 else -O, Y, (5.4, y + 1.5 - b.bas), c); b.plan((side, b.bas, 0) if side == 0 else (side, b.bas, -5.4), -O if side == 0 else O, Y, (5.4, y + 1.5 - b.bas), c)
+    for i in (0, w - .18): b.bloc((i, b.bas, -5.4), (i + .18, y + 1.5, -.04), c, "bd")   # les murs de côté, un peu plus hauts parfois que celui de la rue
     o = x + 2.6 if w - x > x + 1 else x - 1.2; f = tirage(g, ("bougainvillier", 5), ("figuier", 1), ("olivier", 2), ("citronnier", 2)); v.plante(b, f, (np.clip(o, 1., w - 1.), y, -1.7), {"bougainvillier": g.uniform(2.7, 3.3), "olivier": .78, "figuier": .85, "citronnier": 1.05}[f], roses(g) if f[0] == "b" else None)
     if g.random() < .62: c = x + .6; s = 1 if g.random() < .5 else -1; v.plantes.append(("grimper", b.poser(np.array([(c + s * (i * .62 - .5), z + 2.75 + .35 * np.cos(i * .8) - .10 * i, .22 + .06 * (i % 2)) for i in range(int(g.integers(4, 7)))], float)), roses(g), 1.2))
 def g_passage(v, b, g):
@@ -262,7 +262,7 @@ def batir(R):
     # le parapet, face à la mer
     RO.parapet(v, 1330, 1397, 1, trous); RO.parapet(v, 1444, 1562, 1, trous); RO.parapet(v, 1622, 1770, 1, trous); RO.parapet(v, 1812, 2664, 1, trous)
     for nom, k, o in (("moulins", (1, 0, 5, 4), [(-303.4, 10.2, 1.25)]), ("vue", (0, 5, 4, 3, 2), []), ("eglise", ((-17.2, 25.2), 9, 8, 7, 6), [])): place(v, nom, k, o)
-    places(v, g); RO.finir(v); flancs(v); grece_rochers.batir(v); v.lanternes = grece_lanternes.batir(v); grece_formes.ecarter(v.L); planter(v); return v
+    places(v, g); RO.finir(v); flancs(v); grece_rochers.batir(v); v.lanternes = grece_lanternes.batir(v); grece_formes.ecarter(v.L); planter(v); v.ranges = grece_rochers.ranger(v); return v
 
 
 def place(v, nom, k, ouverts=(), **o):
@@ -359,13 +359,13 @@ def planter(v):
     for i, q in enumerate(BOUQUETS): bouquets(*q, 400 + i)
     J.ecartees = J.degager(); J.recollees = J.recoller(v.L)
     u, c = (np.concatenate(q) for q in zip(*((np.arange(a, b, p), np.full(len(np.arange(a, b, p)), s)) for a, b, s, p in ((1322, 2668, 1, .22), (1322, 2668, -1, .5), (190, 1322, 1, .20), (190, 1322, -1, .20), (2664, 4112, 1, .21), (2664, 4112, -1, .21))))); n = len(u); d = demi(u) + .95 + 17 * g.random(n) ** 1.7; P = v.point(u + g.random(n), d * c); y = v.sol(P); l = g.uniform(.35, .85, n)   # les petites touffes, au pied de tout ça
-    k = (bati(*P.T) > .35) & (v.R.roule(*P.T) > .85) & (v.R.eau(*P.T) > 1.5); s = g.choice(8, n, p=(.22, .10, .17, .16, .12, .11, .05, .07)); J.touffe += [(x, h - .03, z, a, a * .63, q) for (x, z), h, a, q in zip(P[k], y[k], l[k], s[k])]
+    k = (bati(*P.T) > .35) & (v.R.roule(*P.T) > .97) & (v.R.eau(*P.T) > 1.5); s = g.choice(8, n, p=(.22, .10, .17, .16, .12, .11, .05, .07)); J.touffe += [(x, h - .03, z, a, a * .63, q) for (x, z), h, a, q in zip(P[k], y[k], l[k], s[k])]
     # l'herbe dorée, en plages : serrée au cœur d'une plage, de plus en plus rare loin de la route ; là même où le sol est peint en doré
     u, c = (np.concatenate(q) for q in zip(*((np.arange(a, b, p), np.full(len(np.arange(a, b, p)), s)) for a, b, s, p in ((206, 1322, 1, .055), (232, 1322, -1, .055), (2664, 4112, 1, .055), (2664, 4112, -1, .055))))); n = len(u); d = demi(u) + 1.1 + 25 * g.random(n) ** 1.35; P = v.point(u + g.random(n), d * c); q = garrigue(v.R, *P.T)
-    k = (g.random(n) < .92 * q ** 1.3) & (bati(*P.T) > .35) & (v.R.roule(*P.T) > .95) & (v.R.eau(*P.T) > 2.); y = v.sol(P); l = g.uniform(.45, 1.0, n) * (.78 + .30 * q); s = g.choice(6, n, p=(.36, .16, .35, .05, .03, .05)); J.touffe += [(x, h - .03, z, a, a * .63, e) for (x, z), h, a, e in zip(P[k], y[k], l[k], s[k])]; v.herbes = int(k.sum())
+    k = (g.random(n) < .92 * q ** 1.3) & (bati(*P.T) > .35) & (v.R.roule(*P.T) > .97) & (v.R.eau(*P.T) > 2.); y = v.sol(P); l = g.uniform(.45, 1.0, n) * (.78 + .30 * q); s = g.choice(6, n, p=(.36, .16, .35, .05, .03, .05)); J.touffe += [(x, h - .03, z, a, a * .63, e) for (x, z), h, a, e in zip(P[k], y[k], l[k], s[k])]; v.herbes = int(k.sum())
     # les fleurs des champs, au printemps : réunies en plages, une couleur par plage ; ni au port, ni sur la falaise rouge
     u, c = (np.concatenate(q) for q in zip(*((np.arange(a, b, p), np.full(len(np.arange(a, b, p)), s)) for a, b, s, p in ((646, 1322, 1, .075), (646, 1322, -1, .075), (1322, 2660, 1, .12), (2664, 4112, 1, .075), (2664, 4112, -1, .075))))); n = len(u); d = demi(u) + 1.05 + 19 * g.random(n) ** 1.45; P = v.point(u + g.random(n), d * c); B = np.array([bruit(*P.T, t, s) for t, s in ((15., 301), (17., 302), (13., 303), (15., 304))]); q = B.argmax(0)
-    k = (B.max(0) + g.normal(0, .13, n) > 1.42) & (bati(*P.T) > .35) & (v.R.roule(*P.T) > .95) & (v.R.eau(*P.T) > 3.); s = np.array([(8, 9, 9, 14), (10, 11, 11, 14), (12, 12, 12, 15), (13, 13, 15, 15)])[q, g.integers(0, 4, n)]; l = g.uniform(.46, .80, n); y = v.sol(P); J.touffe += [(x, h - .03, z, a, a * .63, e) for (x, z), h, a, e in zip(P[k], y[k], l[k], s[k])]; v.fleurs = int(k.sum())
+    k = (B.max(0) + g.normal(0, .13, n) > 1.42) & (bati(*P.T) > .35) & (v.R.roule(*P.T) > .97) & (v.R.eau(*P.T) > 3.); s = np.array([(8, 9, 9, 14), (10, 11, 11, 14), (12, 12, 12, 15), (13, 13, 15, 15)])[q, g.integers(0, 4, n)]; l = g.uniform(.46, .80, n); y = v.sol(P); J.touffe += [(x, h - .03, z, a, a * .63, e) for (x, z), h, a, e in zip(P[k], y[k], l[k], s[k])]; v.fleurs = int(k.sum())
 
 
 def flancs(v, graine=61):

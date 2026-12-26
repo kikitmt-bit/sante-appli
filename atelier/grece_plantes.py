@@ -220,7 +220,7 @@ class Murs:
     def __init__(s, v):
         from grece_formes import bouge
         from grece_lumiere import Scene
-        T = np.concatenate([c.coins()[0][c.T] for b in v.L if not bouge(b) for c in b.cartes if not c.fin]); T = T[np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) > 1e-5]; s.S = Scene(T, np.full((len(T), 3), .5)); X, Z = v.R.chemin[:2]; s.E = np.c_[X, v.y(v.R.voie.place(X, Z)[1]) + 2.7, Z][:v.R.arrivee:2].astype(float); s.A = cKDTree(s.E[:, [0, 2]]); a = np.arange(24) * np.pi / 12; s.D = np.c_[np.cos(a), 0 * a, np.sin(a)].astype("f4")
+        T = np.concatenate([c.coins()[0][c.T] for b in v.L if not bouge(b) for c in b.cartes if not c.fin]); T = T[np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) > 1e-5]; s.S = Scene(T, np.full((len(T), 3), .5)); X, Z = v.R.chemin[:2]; s.E = np.c_[X, v.y(v.R.voie.place(X, Z)[1]) + 2.7, Z][:v.R.arrivee:2].astype(float); s.A = cKDTree(s.E[:, [0, 2]]); i = np.arange(0, 2 * len(s.E), 2); s.axe = np.c_[X[i + 12] - X[i], Z[i + 12] - Z[i]]; s.axe /= np.linalg.norm(s.axe, axis=1, keepdims=True); a = np.arange(24) * np.pi / 12; s.D = np.c_[np.cos(a), 0 * a, np.sin(a)].astype("f4")
     def devant(s, p, r, hauts):
         """le mur le plus proche, à moins de r mètres de l'axe d'une plante, à la hauteur de son feuillage, et qui passe entre elle et nous -> (sa distance, la direction qui s'en éloigne), ou rien"""
         e, j = s.A.query([p[0], p[2]], 16, distance_upper_bound=90.); j = j[e < 90]; O = np.repeat(np.array([[p[0], p[1] + h, p[2]] for h in hauts], "f4"), 24, 0); D = np.tile(s.D, (len(hauts), 1)); q = s.S.S.run(O, D, output=1); k = np.flatnonzero((q["primID"] >= 0) & (q["tfar"] < 2.5 * r))
@@ -235,10 +235,12 @@ class Murs:
     def libre(s, p, n, hauts): return float(s.S.S.run(np.array([[p[0], p[1] + h, p[2]] for h in hauts], "f4"), np.tile(np.asarray(n, "f4"), (len(hauts), 1)), query="DISTANCE").min())
 
 
-def ajouter_lampes(scene, P, C):
-    """la lumière des lanternes sur une plante, en plus de celle du ciel ; C : par combien sa couleur est multipliée"""
+def ajouter_lampes(scene, P, C, bouquets=None):
+    """la lumière des lanternes sur une plante, en plus de celle du ciel ; C : par combien sa couleur est multipliée ; bouquets : les cartes entre lesquelles elle passe en douceur (sinon, une grappe était rose vif et sa voisine presque noire)"""
     if not scene.lampes: return C
-    E = scene.feux(P, np.zeros_like(P), boule=True); k = E.any(1); C = np.array(np.broadcast_to(C, (len(P), 3))); C[k] = eclat(-np.log(1 - np.minimum(.905 * C[k], .985) ** 2.2) / 1.35 + E[k]); return np.minimum(C, 1.1)
+    E = scene.feux(P, np.zeros_like(P), boule=True)
+    if bouquets is not None: A = cKDTree(P[bouquets]); D = A.sparse_distance_matrix(A, 1.5, output_type="coo_matrix"); q = D.row != D.col; i, j, w = D.row[q], D.col[q], np.exp(-(D.data[q] / .7) ** 2); F = E[bouquets]; S, n = F.copy(), np.ones(len(F)); np.add.at(S, i, w[:, None] * F[j]); np.add.at(n, i, w); E[bouquets] = S / n[:, None]
+    k = E.any(1); C = np.array(np.broadcast_to(C, (len(P), 3))); C[k] = eclat(-np.log(1 - np.minimum(.905 * C[k], .985) ** 2.2) / 1.35 + E[k]); return np.minimum(C, 1.1)
 
 
 class Jardin:
@@ -317,11 +319,11 @@ class Jardin:
         from scipy import ndimage
         T, C = grece_formes.triangles(L)[:2]; S = grece_lumiere.Scene(T, C).S; planche, vides = dessiner(), {}; plat = np.zeros((3, 3, 3), int); plat[1] = 1; n = 25; biais = lambda K: np.array([s.K[i][7] for i in K])
         avance = lambda b: (b * 1.35 + .03)[:, None]   # au bord de l'image, le biais compte davantage : il se prend le long de l'axe de la caméra
-        def regarder(k, reculs, n):   # par œil, puis par carte et par point du dessin (n sur n) : sa distance, et celle du premier mur
+        def regarder(k, reculs, n):   # par œil, puis par carte et par point du dessin (n sur n) : sa distance, et celle du premier mur (0 : hors de l'image). Une carte est tournée comme l'image, pas vers notre œil : au bord de l'image, un de ses côtés vient bien plus près de nous que l'autre
             P, l, a, w = np.array([s.K[i][1:4] for i in k], float), *(np.array([s.K[i][j] for i in k], float) for j in (4, 5)), np.array([-1 if s.K[i][8] else 1 for i in k]); j = s.murs.A.query(P[:, [0, 2]])[1]; x, h = (q.ravel() for q in np.meshgrid((np.arange(n) + .5) / n - .5, (np.arange(n) + .5) / n))
             for r_ in reculs:
-                E = s.murs.E[np.maximum(j - r_, 0)]; d = (P - E)[:, [0, 2]]; d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6); Q = np.repeat(P[:, None], n * n, 1); X = x * (l * w)[:, None]; Q[..., 0] += -d[:, 1:] * X; Q[..., 2] += d[:, :1] * X; Q[..., 1] += h * a[:, None]
-                D = Q - E[:, None]; r = np.linalg.norm(D, axis=2); yield r, S.run(np.repeat(E, n * n, 0).astype("f4"), (D / r[..., None]).reshape(-1, 3).astype("f4"), query="DISTANCE").reshape(r.shape)
+                i = np.maximum(j - r_, 0); E, d = s.murs.E[i], s.murs.axe[i]; e = (P - E)[:, [0, 2]]; dehors = (e * d).sum(1) < .62 * np.linalg.norm(e, axis=1); Q = np.repeat(P[:, None], n * n, 1); X = x * (l * w)[:, None]; Q[..., 0] += -d[:, 1:] * X; Q[..., 2] += d[:, :1] * X; Q[..., 1] += h * a[:, None]
+                D = Q - E[:, None]; r = np.linalg.norm(D, axis=2); t = S.run(np.repeat(E, n * n, 0).astype("f4"), (D / r[..., None]).reshape(-1, 3).astype("f4"), query="DISTANCE").reshape(r.shape); t[dehors] = 0; yield r, t
         def dessin(nom):   # ce qui n'est pas vide, de bas en haut
             if nom not in vides: x, y, l, h = DESSINS[nom][:4]; v = planche[y:y + h, x:x + l, 1] > .46; vides[nom] = np.array([[v[j * h // n:(j + 1) * h // n, i * l // n:(i + 1) * l // n].mean() > .15 for i in range(n)] for j in range(n)])[::-1].ravel()
             return vides[nom]
@@ -348,7 +350,7 @@ class Jardin:
             b, D, mal = np.array([s.K[i][7] for i in K]), np.stack([dessin(s.K[i][0]) for i in K]), np.zeros(len(K), bool)
             for r, t in regarder(K, range(1, 9), n):
                 v = (t > r - avance(b)) & D; c = np.pad((D & ~v & (t > r - avance(b) - .15)).reshape(-1, n, n), ((0, 0), (1, 1), (1, 1))); bord = v.reshape(c.shape[0], n, n) & (t < r + .15).reshape(-1, n, n) & (c[:, :-2, 1:-1] | c[:, 2:, 1:-1] | c[:, 1:-1, :-2] | c[:, 1:-1, 2:])
-                mal |= bord.any((1, 2)) & ((v & axe).sum(1) < .25 * (D & axe).sum(1)) & (v.sum(1) > .03 * D.sum(1))
+                mal |= bord.any((1, 2)) & ((v & axe).sum(1) < .25 * (D & axe).sum(1)) & (v.sum(1) > .006 * D.sum(1))
             return mal
         K = K[perce(K)]; n0 = len(K); X, Z = (np.array([s.K[i][j] for i in K], float) for j in (1, 3)); gx, gz = s.R.place_axe(X, Z)[4:6]; base = {i: (s.K[i], s.O.get(i)) for i in K}; ici = {i: float(s.v.sol([x, z])[0]) for i, x, z in zip(K, X, Z)}; libre = {i: s.murs.libre(s.K[i][1:4], (g, 0, h), [.2, .5]) for i, g, h in zip(K, gx, gz)}; vers = {i: np.array([g, 0, h]) for i, g, h in zip(K, gx, gz)}
         for loin in (.2, .4, .6, .8, 1., 1.3):
@@ -377,7 +379,8 @@ class Jardin:
         for u, w in ((0, .62), (.28, .5), (-.28, .5), (0, .85), (0, .3)): Q = P + np.c_[0 * a, a * w, 0 * a] + SOL * (.62 * np.maximum(l, a * .6))[:, None] + B * (u * l)[:, None]; v += scene.libre(Q.astype("f4"), np.broadcast_to(SOL.astype("f4"), Q.shape)) / 5
         ombre, plein = np.array(selon(((.56, .63, .80), (1., 1., 1.)), ((.60, .55, .70), (1.06, .88, .72)), ((.152, .215, .410), (.318, .425, .690)))); paille = lambda m: np.where(np.asarray(m)[:, None], (.93, 1., 1.16), 1.) if NUIT else 1.   # la nuit, une herbe dorée devient grise et bleue, comme la terre
         if SOIR: plein = np.where(np.array([DESSINS[k[0]][6] == DOREE for k in s.K])[:, None], (1., .93, .88), plein)   # une herbe déjà dorée virait à l'orange vif
-        au_sol = np.array(selon([.70, .74, .80], [.68, .61, .69], [.216, .285, .475])); s.ton = np.array([k[6] for k in s.K]) * ajouter_lampes(scene, P + np.c_[0 * a, a * .5, 0 * a], (np.where(np.isin(s.B, AU_SOL)[:, None], au_sol, ombre) * (1 - v[:, None]) + plein * v[:, None]) * paille([DESSINS[k[0]][6] == DOREE for k in s.K]))   # au ras du sol, l'ombre est claire comme lui : sinon, une plante basse y ressemble à une pierre bleue
+        if SOIR: ombre = np.where(np.array([DESSINS[k[0]][6] == OLIVE for k in s.K])[:, None], (.585, .583, .592), ombre)   # dans l'ombre mauve, un olivier n'avait plus rien de vert : gris souris
+        au_sol = np.array(selon([.70, .74, .80], [.68, .61, .69], [.216, .285, .475])); s.ton = np.array([k[6] for k in s.K]) * ajouter_lampes(scene, P + np.c_[0 * a, a * .5, 0 * a], (np.where(np.isin(s.B, AU_SOL)[:, None], au_sol, ombre) * (1 - v[:, None]) + plein * v[:, None]) * paille([DESSINS[k[0]][6] == DOREE for k in s.K]), np.flatnonzero([k[0].startswith("bougain") for k in s.K]))   # au ras du sol, l'ombre est claire comme lui : sinon, une plante basse y ressemble à une pierre bleue
         T = np.array(s.touffe, float).reshape(-1, 6); v = np.mean([scene.libre((T[:, :3] + np.outer(T[:, 4] * h, [0, 1, 0]) + SOL * (.35 * T[:, 3:4])).astype("f4"), np.broadcast_to(SOL.astype("f4"), (len(T), 3))) for h in (.35, .75)], 0)[:, None]   # les petites touffes aussi
         plein = np.where(T[:, 5:] < 3, (1., .93, .88), (1.06, .88, .72)) if SOIR else plein if not SOIR and selon(0, 0, 1) else 1.; s.ton_touffes = ajouter_lampes(scene, T[:, :3] + [0, .2, 0], (au_sol * (1 - v) + plein * v) * paille(T[:, 5] < 3))
         g, k = s.pente(T[:, 0], T[:, 2]); l, u = T[:, 3], s.v.R.voie.place(T[:, 0], T[:, 2])[1]; b = np.minimum(l * (.10 + .5 * k), .5); P = T[:, :3] + np.outer(T[:, 4] * .5, [0, 1, 0])

@@ -7,7 +7,7 @@ from motifs import Feuille, BORD, F, L, H
 
 # nom : (largeur, hauteur en mètres, points par mètre, se répète ?)
 TAILLES = {"garage": (2.2, 2.3, 104, 0), "porte2": (1.3, 2.2, 112, 0), "vitree": (1.3, 2.2, 112, 0), "marches": (.8, 2.56, 100, 1), "eau": (4., 4., 60, 1), "pierre": (4., 3., 80, 1), "porte": (1., 2.1, 112, 0), "chaume": (2., 2., 96, 1), "roseau": (1.6, 1.6, 100, 1), "volet": (.5, 1.1, 124, 0), "fenetre": (.9, 1.1, 124, 0), "volets": (1., 1.1, 124, 0),
-           "blocs": (4.8, 1.6, 80, 1), "bois": (1.2, 1.2, 104, 1), "balustre": (1.2, .9, 124, 1), "drapeau": (1.5, 1., 108, 0), "rayures": (.96, .96, 100, 1), "lunette": (1.3, .65, 112, 0), "portillon": (1., 1., 108, 0), "taverne": (2.4, .5, 112, 0), "oia": (1.2, .6, 124, 0), "cafe": (1.6, .5, 112, 0), "petite": (.6, .6, 120, 0), "colombes": (2.4, 1.8, 88, 1), "galets": (2.6, 1.4, 100, 0), "lanterne": (.18, .27, 420, 0)}
+           "blocs": (4.8, 1.6, 80, 1), "bois": (1.2, 1.2, 104, 1), "balustre": (1.2, .9, 124, 1), "drapeau": (1.5, 1., 108, 0), "rayures": (.96, .96, 100, 1), "lunette": (1.3, .65, 112, 0), "portillon": (1., 1., 108, 0), "taverne": (2.4, .5, 112, 0), "oia": (1.2, .6, 124, 0), "cafe": (1.6, .5, 112, 0), "petite": (.6, .6, 120, 0), "colombes": (2.4, 1.8, 88, 1), "galets": (2.6, 1.4, 100, 0), "lanterne": (.18, .27, 420, 0), "roche": (1.8, .96, 112, 1)}
 MOTIFS = {}
 def ranger():
     x = y = 2 + BORD; rang = 0
@@ -19,9 +19,9 @@ def ranger():
 ranger(); motifs.MOTIFS = MOTIFS   # batiment.py et motifs.place lisent cette planche-ci
 
 
-def cadre(m, x0, y0, x1, y1, e=.012):
+def cadre(m, x0, y0, x1, y1, e=.012, creux=0.):
     """un panneau en creux : l'ombre en haut et à gauche, un filet clair en bas et à droite"""
-    m.bloc(x0, y0, x1, y1, 0); m.bloc(x0 + e, y0, x1, y1 - e, 1.); m.bloc(x0 + e, y0 + e, x1 - e, y1 - e, .5)
+    m.bloc(x0, y0, x1, y1, creux); m.bloc(x0 + e, y0, x1, y1 - e, 1.); m.bloc(x0 + e, y0 + e, x1 - e, y1 - e, .5)
 
 
 def porte():
@@ -39,19 +39,20 @@ def porte2():
 
 
 def vitree():
-    m = Feuille("vitree")
+    """dans un dessin vitré, le premier ton est celui des vitres, et d'elles seules : la nuit, il s'allume, et une rainure dessinée avec lui brillerait aussi ; elle prend un ton entre les deux (DOUX)"""
+    m = Feuille("vitree"); DOUX = .34
     for a in (0, .65):
         for y0, y1 in ((.60, 1.06), (1.12, 1.58), (1.64, 2.1)):
             m.bloc(a + .10, y0, a + .55, y1, 0); d = .10 * (y0 > 1.1); m.poly([(a + .16 + d, y0), (a + .26 + d, y0), (a + .46 + d * .4, y1), (a + .36 + d * .4, y1)], .5 if a else 0)
-        cadre(m, a + .10, .10, a + .55, .50, .018)
-    m.bloc(.64, 0, .66, 2.2, 0); m.bloc(.662, 0, .676, 2.2, 1); m.bloc(0, 0, 1.3, .03, 0); return m
+        cadre(m, a + .10, .10, a + .55, .50, .018, DOUX)
+    m.bloc(.64, 0, .66, 2.2, DOUX); m.bloc(.662, 0, .676, 2.2, 1); return m
 
 
 def fenetre():
     m = Feuille("fenetre"); m.bloc(.07, .07, .83, 1.03, 0)
-    m.poly([(.14, .07), (.30, .07), (.62, 1.03), (.46, 1.03)], .22)
+    m.poly([(.14, .07), (.30, .07), (.62, 1.03), (.46, 1.03)], .15)   # le reflet : assez loin du seuil du jeu (un quart), sinon il se mouchette de près
     for x0, y0, x1, y1 in ((.425, 0, .475, 1.1), (0, .66, .9, .705)): m.bloc(x0, y0, x1, y1, .5); m.bloc(x0, y1 - .014, x1, y1, 1) if y1 < 1 else m.bloc(x1 - .014, y0, x1, y1, 1)
-    m.bloc(0, 0, .9, .02, 0); return m
+    return m
 
 
 def petite():
@@ -178,6 +179,20 @@ def galets():
 def rayures(): m = Feuille("rayures", 1.); [m.bloc(i * .32, 0, i * .32 + .16, .96, .5) for i in range(3)]; return m
 
 
+def roche():
+    """une pierre brute : des éclats plus clairs ou plus sombres, quelques fentes cassées et leur filet clair, des grains"""
+    m = Feuille("roche"); g = np.random.default_rng(5); l, h = m.lm, m.hm
+    def eclat(x, y, a, b, r, ton): q = np.sort(g.uniform(0, 6.283, 7)); c, s = np.cos(r), np.sin(r); m.poly(np.c_[a * np.cos(q), b * np.sin(q)] * g.uniform(.75, 1.15, (7, 1)) @ np.array([[c, s], [-s, c]]) + [x, y], ton)
+    for _ in range(16): eclat(g.uniform(0, l), g.uniform(0, h), g.uniform(.12, .30), g.uniform(.05, .12), g.normal(.16, .22), g.choice([.40, .60, .64, .36]))
+    for i in range(6):
+        P = [np.array([(i + g.uniform(.1, .9)) / 6 * l, g.uniform(0, h)])]; a = g.choice([-1, 1]) * g.uniform(.15, .9) + (np.pi / 2 if i % 2 else 0); n = int(g.integers(3, 6))
+        for _ in range(n): a += g.normal(0, .42); P.append(P[-1] + g.uniform(.06, .15) * np.array([np.cos(a), np.sin(a)]))
+        for d, ton, e in (((.007, -.012), .86, .8), ((0, 0), .04, 1.)):
+            for j in range(n): p, q = P[j] + d, P[j + 1] + d; w = np.array([p[1] - q[1], q[0] - p[0]]) / np.hypot(*(q - p)); a0, a1 = (.0135 * e * (1 - k / n) + .002 for k in (j, j + 1)); m.poly([p + w * a0, p - w * a0, q - w * a1, q + w * a1], ton)
+    for _ in range(20): eclat(g.uniform(0, l), g.uniform(0, h), g.uniform(.012, .04), g.uniform(.008, .02), g.uniform(0, 3), g.choice([.92, .14, .9]))
+    return m
+
+
 def lanterne():
     """une vitre de lanterne et son armature de fer, plus étroite en bas ; au milieu, la flamme"""
     m = Feuille("lanterne", 0.); d = lambda y: .031 * (1 - y / .27)   # de combien le bord rentre, à cette hauteur
@@ -201,7 +216,7 @@ def ecrit(nom, texte, haut, fond=1., lettre=0., filet=True):
 
 def planche():
     P = np.zeros((H, L, 2)); P[..., 0] = .5; P[..., 1] = 1.
-    M = {f.__name__: f() for f in (porte, porte2, vitree, fenetre, petite, volet, volets, lunette, garage, pierre, blocs, marches, chaume, roseau, balustre, eau, bois, drapeau, rayures, portillon, colombes, galets, lanterne)}; M.update(taverne=ecrit("taverne", "ΤΑΒΕΡΝΑ", .62), cafe=ecrit("cafe", "ΚΑΦΕΝΕΙΟ", .5), oia=ecrit("oia", "ΟΙΑ", .62, 0., 1.))
+    M = {f.__name__: f() for f in (porte, porte2, vitree, fenetre, petite, volet, volets, lunette, garage, pierre, blocs, marches, chaume, roseau, balustre, eau, bois, drapeau, rayures, portillon, colombes, galets, lanterne, roche)}; M.update(taverne=ecrit("taverne", "ΤΑΒΕΡΝΑ", .62), cafe=ecrit("cafe", "ΚΑΦΕΝΕΙΟ", .5), oia=ecrit("oia", "ΟΙΑ", .62, 0., 1.))
     for nom, m in M.items(): x, y, l, h = MOTIFS[nom][:4]; a = getattr(m, "fini", None); a = m.rendre() if a is None else a; P[y - BORD:y + h + BORD, x - BORD:x + l + BORD] = np.pad(a, ((BORD, BORD), (BORD, BORD), (0, 0)), "wrap" if TAILLES[nom][3] else "edge")
     return P
 
