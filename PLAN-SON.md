@@ -42,5 +42,5 @@ Réglage (Options) : Normal, Discret, Nature seule, Coupé. Clé neuve `bulle_so
 Mis en ligne le 24/12 avec l'accord de Kiki (page d'écoute entendue, puis tout baissé). La voie verte a ses sols dans `SONS_CIRCUITS` : si son tracé change, les mètres sont à revoir (`python tests/sons.py voie`).
 
 ## Reste à faire
-1. Mesurer sur l'écran du vélo, avec deux cyclistes : `tour.py --libre avec=dist "sans=…"`, le même tour avec et sans le son (pas encore fait).
+1. **Fait le 26/12** : mesuré sur l'écran du vélo, petit col, 60 s, deux cyclistes (`tour.py --libre muet=dist "son=dist?son=1"`) : 29,1 images/s, calcul 11,0 ms et carte graphique 57 à 58 % avec comme sans le son. Il ne coûte rien.
 2. La trottinette électrique et la mobilette, à écouter dans le jeu : `?rencontre=trottinette`, `?rencontre=mobilette`.

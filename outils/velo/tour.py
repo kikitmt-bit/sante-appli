@@ -4,6 +4,8 @@ carte graphique par bout de 50 m, plusieurs versions l'une après l'autre.
     nom=dossier?sol_net=0        un réglage en plus pour cette version-là
     nom=dossier?adversaires=2    deux adversaires allégés à la place du deuxième cycliste (?adversaires=2&fantome=1 : en plus d'un cycliste complet ; &glisse=1 : le tableau de course change d'ordre toutes les 2 s)
     nom=dossier?sans_ecran=1     l'écran de course caché, pour savoir ce qu'il coûte
+    nom=dossier?son=1            le son en route (il s'entend sur le vélo) ; sans ça, la mesure est muette
+    nom=dossier?vie=1&ambiance=pluie&temps=averse   sous l'averse, du début à la fin ; vie=vaches : ces bêtes-là
     --calme                      sans questions à la carte graphique toutes les 2 s : pour compter les vrais trous (« trous » : à quelle seconde, combien de trames)
     --sec 40                     seulement le début du tour (~500 m) : assez pour comparer ce que coûte un effet ; 560 au plus
     --de 1450                    partir de ce mètre du tour, pour ne mesurer qu'une partie d'un long circuit
@@ -131,6 +133,12 @@ def ouvrir(nom):
                     quoi = "le deuxième cycliste n'est pas là"
                 if not quoi and "sans_ecran=1" in EN_PLUS.get(nom, "") and not evaluer(SANS_ECRAN):
                     quoi = "l'écran de course n'est pas caché"
+                if not quoi and "son=1" in EN_PLUS.get(nom, ""):
+                    evaluer("sonDemarrer()", geste=True); time.sleep(5)
+                    if not evaluer("!!(sonPret() && SON.ctx.state === 'running' && Object.keys(SON.L).length)"):
+                        quoi = "le son ne part pas"
+                if not quoi and "temps=averse" in EN_PLUS.get(nom, "") and not evaluer("METEO.pluie > .5 && !!PLUIE.gouttes && PLUIE.gouttes.visible"):
+                    quoi = "il ne pleut pas"
                 if quoi:
                     raise RuntimeError(f"{nom} : mesure refusée, {quoi}")
                 return charge
