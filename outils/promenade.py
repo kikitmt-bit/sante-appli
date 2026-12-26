@@ -1,6 +1,6 @@
-"""Une page à part où l'on se promène dans un circuit, sans vélo et sans rien mettre en ligne :   python outils/promenade.py dossier "grece=L'après-midi@84" "grece-soir=Le couchant" "grece-nuit=La nuit étoilée@27" --titre "L'île grecque"
+"""Une page à part où l'on se promène dans un circuit, sans vélo et sans rien mettre en ligne :   python outils/promenade.py dossier "grece=L'après-midi@84" "grece-soir=Le couchant" "grece-nuit=La nuit étoilée@27" --titre "L'île grecque" --sans "ambiances/(?!nuit-etoiles)|coureur/vie-(?!lieux-grece|chat|hirondelle|passereau|papillon)"
 Le vrai jeu, en mode de visite (?test=1 : vitesse, pause, reculer, toucher le trajet pour y aller). Une page d'entrée, une page par heure (ou par circuit ; @84 : quelle part de son image d'accueil on y voit, de gauche à droite), et leurs fichiers à côté : le dossier se pose tel quel.
-Prendre d'abord les pages de dist/ (python fabriquer.py). Rien ne part de cette page : ni compte, ni record, ni signalement."""
+--sans : ce que ce circuit ne demande jamais (les autres heures du petit col, les bêtes d'ailleurs), un motif sur « dossier/fichier ». Prendre d'abord les pages de dist/ (python fabriquer.py). Rien ne part de cette page : ni compte, ni record, ni signalement."""
 import html, json, re, shutil, sys
 from pathlib import Path
 
@@ -58,9 +58,9 @@ def remplacer(jeu, avant, apres):
     return jeu.replace(avant, apres)
 
 
-def promenade(sortie, pages, titre, mot, retour):
-    sortie = Path(sortie); shutil.rmtree(sortie, ignore_errors=True); sortie.mkdir(parents=True); heures = []
-    copier = lambda de, vers: (vers.mkdir(exist_ok=True), [shutil.copyfile(f, vers / re.sub(r"\.gz$", ".bin", f.name)) for f in de.iterdir() if not SANS.search(f.name)])   # .gz : certains serveurs n'en veulent pas
+def promenade(sortie, pages, titre, mot, retour, sans):
+    sortie = Path(sortie); inutile = re.compile(sans or "^$"); shutil.rmtree(sortie, ignore_errors=True); sortie.mkdir(parents=True); heures = []
+    copier = lambda de, vers: (vers.mkdir(exist_ok=True), [shutil.copyfile(f, vers / re.sub(r"\.gz$", ".bin", f.name)) for f in de.iterdir() if not SANS.search(f.name) and not inutile.search(f"{vers.name}/{f.name}")])   # .gz : certains serveurs n'en veulent pas
     for page, nom in pages:
         d = ICI / "dist" / page; jeu = (d / "index.html").read_text(encoding="utf-8")
         for cle, vers in (("DOSSIER_NIVEAU", page), ("DOSSIER_COUREUR", "coureur"), ("DOSSIER_MENU", "menu"), ("DOSSIER_AMBIANCES", "ambiances")):
@@ -76,7 +76,7 @@ def promenade(sortie, pages, titre, mot, retour):
 
 
 if __name__ == "__main__":
-    A = sys.argv[1:]; O = {"--titre": "Promenade", "--mot": "Choisis une heure, puis laisse-toi rouler.", "--retour": "Changer d'heure"}
+    A = sys.argv[1:]; O = {"--titre": "Promenade", "--mot": "Choisis une heure, puis laisse-toi rouler.", "--retour": "Changer d'heure", "--sans": ""}
     for cle in O:
         if cle in A:
             i = A.index(cle); O[cle] = A[i + 1]; del A[i:i + 2]

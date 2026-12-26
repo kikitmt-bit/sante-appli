@@ -1,5 +1,5 @@
 """L'île grecque, la dernière étape : l'alléger (Kiki, 25/12). Après chaque fabrication, le jour, le couchant et la nuit ensemble :   python outils/alleger.py grece [morceaux] [--encore : rouler encore, pour ce qui manquerait] [--controle : seulement comparer les images, avant et après ; --ailleurs=5 : en d'autres endroits, trois fois plus nombreux]
-Roule dans le vrai jeu, mètre par mètre, chaque triangle du décor peint d'un numéro, et note ceux qui apparaissent : dans sa trace, en doublant, à toutes les allures ; sur un écran très large et sur un téléphone tenu debout ; par toutes les photos de la fin ; et la caméra qui tourne autour du cycliste, au départ et à l'arrivée.
+Roule dans le vrai jeu, mètre par mètre, chaque triangle du décor peint d'un numéro, et note ceux qui apparaissent : dans sa trace, en doublant, à toutes les allures ; sur un écran très large et sur un téléphone tenu debout ; par toutes les photos de la fin ; et la caméra qui tourne autour du cycliste, au départ et à l'arrivée. Le liseré qui lisse les crêtes compte pour les triangles de sa nappe.
 Chaque morceau du décor ne garde que ce qui se voit depuis sa part de la route, et ses voisins : un triangle qui touche un triangle vu, dans le même plan, reste. On repasse ensuite ailleurs, au hasard, jusqu'à ce que plus rien d'important ne manque : ce qui manquerait est compté, et remis.
 Un deuxième passage (« d'où ») note, tous les huit mètres de route, quels carreaux de murs et de sol et quelles plantes montrent au moins un point : ils ne sont dessinés que de là. Une plante qui n'en montre jamais deux s'en va ; les touffes d'herbe sont découpées au plus près de leur dessin (les feuillages l'étaient déjà).
 Il réécrit niveau-grece/, niveau-grece-soir/ et niveau-grece-nuit/ ; les originaux, et ce qui a été vu, restent dans dist/grece-brut/ : si les formes n'ont pas changé (une couleur, une lumière), on ne roule pas de nouveau. Rien d'autre ne change : ni une couleur, ni une place."""
@@ -23,22 +23,25 @@ PLACER = """PHOTOS => { const V = new THREE.Vector3(), c = camera, vrai = render
     if (genre < 3) { V.setFromMatrixColumn(c.matrixWorld, 0); c.position.addScaledVector(V, dx); c.position.y += dy; c.rotateY(lacet); c.updateMatrixWorld(true); if (genre) { e[0] = 1 / (genre === 1 ? 1.8 : .62); e[5] = 1 / (genre === 1 ? .78 : 1.04); } }
     else { const [de, vers, angle] = genre === 3 ? PHOTOS[k] : [[Math.cos(lacet) * dx, Math.sin(lacet) * dx, dy], [.2, 0, .85], 46], ici = q => { const p = pose(s + q[0], trajectoire(s) + q[1]); return new THREE.Vector3(p.x, p.y + q[2], p.z); }, o = ici(de); o.y = Math.max(o.y, hauteur(o.x, o.z) + .3); c.position.copy(o); c.lookAt(ici(vers)); if (genre === 4) c.rotateY(k); c.updateMatrixWorld(true); const t = Math.tan(angle * Math.PI / 360); e[0] = 1 / (t * (genre === 3 ? 1.6 : 1.85)); e[5] = 1 / (t * 1.15); }
     c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); BLOCS.vue = BLOCS.vueCartes = null; }; }"""
-PREPARER = """() => { const noms = new Map(Object.entries(MATIERES).map(([k, m]) => [m, k])), PLEINES = ["blanc", "dessins", "troncs", "sol", "dalles", "quai", "roche", "pays", "paysRoche", "barques"], D = [new THREE.Scene(), new THREE.Scene()], L = [], fait = new Map(); let base = 1; D[0].autoUpdate = D[1].autoUpdate = false;
+PREPARER = """() => { const noms = new Map(Object.entries(MATIERES).map(([k, m]) => [m, k])), PLEINES = ["blanc", "dessins", "troncs", "sol", "dalles", "quai", "roche", "pays", "paysRoche", "barques"], D = [0, 1, 2].map(() => new THREE.Scene()), L = [], fait = new Map(); let base = 1; for (const s of D) s.autoUpdate = false;
   const marque = m => { if (!fait.has(m)) { const q = m.clone(); q.onBeforeCompile = m.onBeforeCompile; q.customProgramCacheKey = m.customProgramCacheKey; q.blending = THREE.NoBlending; q.transparent = false;
     q.vertexShader = q.vertexShader.replace(/void main\\(\\)/, "uniform highp float uBase; flat varying highp vec4 vNum; void main_()") + " void main() { main_(); highp float n = uBase + float(gl_VertexID / 3); vNum = vec4(mod(n, 256.), mod(floor(n / 256.), 256.), floor(n / 65536.), 255.) / 255.; }";
     q.fragmentShader = q.fragmentShader.replace(/void main\\(\\)/, "flat varying highp vec4 vNum; void main_()") + " void main() { main_(); gl_FragColor = vNum; }"; fait.set(m, q); } return fait.get(m); };
-  for (const M of BLOCS.liste) { const mat = noms.get(M.material); if (mat.startsWith("crete")) continue; const g = M.geometry, I = g.index.array, n = I.length, h = new THREE.BufferGeometry();
+  for (const M of BLOCS.liste) { const mat = noms.get(M.material), g = M.geometry, I = g.index.array, n = I.length, h = new THREE.BufferGeometry();
     for (const a in g.attributes) { const A = g.attributes[a], c = A.itemSize, t = new A.array.constructor(n * c); for (let i = 0; i < n; i++) for (let j = 0; j < c; j++) t[i * c + j] = A.array[I[i] * c + j]; h.setAttribute(a, new THREE.BufferAttribute(t, c, A.normalized)); }
-    h.setIndex(new THREE.BufferAttribute(Uint32Array.from({length: n}, (_, i) => i), 1)); h.boundingSphere = g.boundingSphere; const q0 = marque(M.material), q = q0.clone(); q.onBeforeCompile = q0.onBeforeCompile; q.customProgramCacheKey = q0.customProgramCacheKey; q.uniforms = Object.assign({}, M.material.uniforms, {uBase: {value: base}});
-    const m = new THREE.Mesh(h, q); m.frustumCulled = false; m.matrixAutoUpdate = false; m.matrixWorld.copy(M.matrixWorld); m.renderOrder = M.renderOrder; m.userData.bloc = M.userData.bloc; m.userData.bloc.octets = 4; m.onBeforeRender = voirBloc; const s = D[PLEINES.includes(mat) ? 0 : 1]; s.children.push(m); m.parent = s; L.push([mat, n / 3]); base += n / 3; }
+    h.setIndex(new THREE.BufferAttribute(Uint32Array.from({length: n}, (_, i) => i), 1)); h.boundingSphere = g.boundingSphere; M.userData.bloc.octets = 4;
+    for (const o of scene.children) if (o.geometry === g) { const q0 = marque(o.material), q = q0.clone(); q.onBeforeCompile = q0.onBeforeCompile; q.customProgramCacheKey = q0.customProgramCacheKey; q.uniforms = Object.assign({}, o.material.uniforms, {uBase: {value: base}});   // la nappe, et sa crête : le même dessin un point plus haut, qui lisse le bord des collines
+      const m = new THREE.Mesh(h, q); m.frustumCulled = false; m.matrixAutoUpdate = false; m.matrixWorld.copy(o.matrixWorld); m.renderOrder = o.renderOrder; m.userData.bloc = M.userData.bloc; m.onBeforeRender = voirBloc; const s = D[o !== M ? 1 : PLEINES.includes(mat) ? 0 : 2]; s.children.push(m); m.parent = s; }
+    L.push([mat, n / 3]); base += n / 3; }
   Object.assign(window, {__D: D, __n: base, __vus: new Uint8Array(base), __garde: null}); return L; }"""
+TAILLE = "([w, h]) => { renderer.setDrawingBufferSize(w, h, 1); IMAGE.demi.value.set(w / 2, h / 2); IMAGE.taille.value.set(w, h); }"   # les traits et les crêtes font un point de large : ils doivent savoir lequel
 VOIR = """L => { const gl = renderer.getContext(), W = renderer.domElement.width, H = renderer.domElement.height, Q = new Uint32Array(W * H), B = new Uint8Array(Q.buffer), vus = __vus, garde = __garde, fond = renderer.getClearColor(new THREE.Color()).clone(), al = renderer.getClearAlpha(), auto = renderer.autoClear, manque = [];
   const lire = v => { gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, B); let avant = 0, n = 0, ou = -1; for (let i = 0; i < Q.length; i++) { const q = Q[i]; if (q === avant) { if (garde && ou === -2) n++; continue; } avant = q; const j = q & 0xffffff; ou = -1; if (!j || j >= __n) continue; vus[j] = 1; if (garde && !garde[j]) { n++; ou = -2; if (n === 1) manque.push([0, v[0], +v[1].toFixed(1), i % W, H - 1 - Math.floor(i / W), j]); } } if (n) manque[manque.length - 1][0] = n; };
-  for (const v of L) { __placer(v); BLOCS.vueCartes = noterVue(camera); majBlocs(camera); renderer.autoClear = false; renderer.setClearColor(0, 0); renderer.clear(); renderer.render(__D[0], camera); lire(v); renderer.clearColor(); renderer.render(__D[1], camera); lire(v); renderer.setClearColor(fond, al); renderer.autoClear = auto; }
+  for (const v of L) { __placer(v); BLOCS.vueCartes = noterVue(camera); majBlocs(camera); renderer.autoClear = false; renderer.setClearColor(0, 0); renderer.clear(); for (const s of __D) { renderer.clearColor(); renderer.render(s, camera); lire(v); } renderer.setClearColor(fond, al); renderer.autoClear = auto; }
   return manque; }"""
 # le deuxième passage : à quel carreau, à quelle plante est chaque triangle ; les plantes rangées une par une (« cartes ») ont leur propre scène
 POSTES = """() => { const noms = new Map(Object.entries(MATIERES).map(([k, m]) => [m, k])), N = LIGNES_VUE * 8, C = new THREE.Scene(), Z = [], K = [], de = []; let base = 1, t = 0, k = 0; C.autoUpdate = false;
-  for (const M of BLOCS.liste) { const mat = noms.get(M.material); if (mat.startsWith("crete")) continue; const n = M.geometry.index.array.length / 3; de.push([M, mat, base, t, k]); Z.push([mat, M.userData.bloc.boules.length / 7, mat === "touffes" ? n / 2 : 0]); base += n; t += Z[Z.length - 1][1]; k += Z[Z.length - 1][2]; }
+  for (const M of BLOCS.liste) { const mat = noms.get(M.material), n = M.geometry.index.array.length / 3; de.push([M, mat, base, t, k]); Z.push([mat, M.userData.bloc.boules.length / 7, mat === "touffes" ? n / 2 : 0]); base += n; t += Z[Z.length - 1][1]; k += Z[Z.length - 1][2]; }
   const herbes = k; for (const M of BLOCS.cartes) { const c = M.userData.cartes; de.push([M, "", base, 0, k]); K.push(c.n); base += c.deb[c.n] / 3; k += c.n; }
   const carreau = new Int32Array(base).fill(-1), plante = new Int32Array(base).fill(-1);
   for (const [M, mat, b0, t0, k0] of de) { if (mat) { const P = M.userData.bloc.boules; for (let c = 0; c * 7 < P.length; c++) carreau.fill(t0 + c, b0 + P[c * 7 + 4] / 3, b0 + (P[c * 7 + 4] + P[c * 7 + 5]) / 3); if (mat === "touffes") for (let i = 0; i < M.geometry.index.array.length / 3; i++) plante[b0 + i] = k0 + (i >> 1); continue; }
@@ -77,11 +80,13 @@ def places(a, b, fin, g, pas):
     for ou in ([1.] if a < 1 else []) + ([fin + 12.] if b >= fin else []): L += [[4, ou, 0., g.uniform(2.6, 5.4), g.uniform(.85, 1.5), g.uniform(0, 2 * np.pi), g.uniform(-.45, .45)] for _ in range(pas[4])]
     return sorted(L, key=lambda v: (v[0] > 2, v[1]))
 def regards(a, b, fin, g):
-    """les vues du deuxième passage, bien plus serrées (26/12 : des géraniums qui ne se voient que sur une photo avaient perdu leurs fleurs, et un buisson qui dépasse d'un muret avait disparu). Chaque mètre, l'écran très large, qui contient tous les autres : la caméra au milieu, puis tout à gauche et tout à droite, au plus haut ; tous les trois mètres, au plus bas, et le téléphone debout ; tous les mètres et demi, les quatorze cadrages de photo"""
+    """les vues du deuxième passage, bien plus serrées (26/12 : des géraniums qui ne se voient que sur une photo avaient perdu leurs fleurs, et un buisson qui dépasse d'un muret avait disparu). D'abord, chaque mètre, exactement l'écran du vélo : une plante d'un seul point, au loin, y compte.
+    Puis, deux fois moins fin : chaque mètre, l'écran très large, la caméra au milieu, tout à gauche et tout à droite, au plus haut ; tous les trois mètres, au plus bas, et le téléphone debout ; tous les mètres et demi, les quatorze cadrages de photo"""
+    fines = [[0, m + g.random(), [.5, 6.5, 13., 17., .5][i % 5], 0., 0., 0., 0] for i, m in enumerate(np.arange(a - 16., min(b + 14, fin + 25.)))]
     COINS = [(.9, .3), (-.9, .3), (0., 0.), (.9, -.35), (-.9, -.35)]; L = []
     for i, m in enumerate(np.arange(a - 16., min(b + 14, fin + 25.))):
         L += [[1, m + g.random(), [.5, 6.5, 13., 17.][(i + j) % 4], dx, dy, g.uniform(-.03, .03), 0] for j, (dx, dy) in enumerate(COINS if i % 3 == 0 else COINS[:3])] + [[2, m, [.5, 17.][i % 2], .9 if i % 6 else -.9, .3, 0., 0]] * (i % 3 == 0)
-    return L + [[3, max(m, 0.), 6., 0., 0., 0., k] for m in np.arange(a - 6., min(b, fin + 25.), 1.5) + g.random() for k in range(len(PHOTOS))] + [v for v in places(a, b, fin, g, (1e4, 1e4, 1e4, 1e4, 200)) if v[0] == 4]
+    return fines, L + [[3, max(m, 0.), 6., 0., 0., 0., k] for m in np.arange(a - 6., min(b, fin + 25.), 1.5) + g.random() for k in range(len(PHOTOS))] + [v for v in places(a, b, fin, g, (1e4, 1e4, 1e4, 1e4, 200)) if v[0] == 4]
 
 
 def voisins(m, vu):
@@ -118,7 +123,7 @@ def rouler(k, T, a, b, fin, su=None):
             vus = np.frombuffer(base64.b64decode(p.evaluate("() => { let o = ''; for (let i = 0; i < __vus.length; i += 32768) o += String.fromCharCode(...__vus.subarray(i, i + 32768)); return btoa(o); }")), "u1").astype(bool); G = garder(T, vus); return G if su is None else [x | y for x, y in zip(su, G)]
         if su is None: L, _ = tour(TOUR); garde = bilan(); print(f"morceau {k}, de {a} à {b} : {len(L)} vues, {time.time() - t:.0f} s ; on garde {sum(q.sum() for q in garde) / sum(len(q) for q in garde):.0%} des triangles", flush=True)
         else: garde = su
-        p.evaluate("renderer.setDrawingBufferSize(960, 540, 1)")   # deux fois moins fin, trois fois plus vite : on ne cherche plus que les vrais trous
+        p.evaluate(TAILLE, [960, 540])   # deux fois moins fin, trois fois plus vite : on ne cherche plus que les vrais trous
         for _ in range(8):
             p.evaluate("b => { const t = atob(b); __garde = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) __garde[i] = t.charCodeAt(i); }", base64.b64encode(np.r_[False, np.concatenate(garde)].astype("u1").tobytes()).decode()); L, M = tour(REPASSER); garde = bilan(); M.sort(reverse=True); gros = [m for m in M if m[0] > GROS]
             print(f"   morceau {k}, de {a} à {b}, encore {len(L)} vues : plus de {GROS} points manquaient dans {len(gros)} (sur l'écran du vélo : {sum(m[1] == 0 for m in gros)}) ; les pires (points, genre, mètre, x, y, quoi) : {[(*m[:5], qui[m[5]]) for m in M[:5]]} ; {time.time() - t:.0f} s", flush=True)
@@ -162,12 +167,13 @@ def alleger(T, garde):
 
 def dou(k, T, a, b, fin):
     """le deuxième passage, du mètre a au mètre b : d'où se voit chaque carreau et chaque plante rangée à part ; et combien de points chaque plante, chaque touffe a montrés au plus"""
-    t = time.time(); L = regards(a, b, fin, np.random.default_rng(a + 9))
-    with ouvrir(k, a, PAGE(""), (960, 540)) as (p, _):
+    t = time.time(); regarder = regards(a, b, fin, np.random.default_rng(a + 9))
+    with ouvrir(k, a, PAGE("")) as (p, _):
         preparer(p, k, a); p.evaluate(PREPARER); Z, K, N = p.evaluate(POSTES); assert [z[:2] for z in Z] == [[m["matiere"], len(m["carreaux"]) // 7] for m in rangees(T)] and K == [len(m["cartes"]["x"]) for m in T["mailles"] if "cartes" in m], "le jeu ne range pas comme le fichier"
-        p.evaluate("([s, v]) => { DIAG.course.v = v; __b.pose(s, 90); }", [L[0][1], L[0][2]]); [p.evaluate(DOU, L[i:i + 24]) for i in range(0, len(L), 24)]; assert not p.evaluate("__erreurs.length") and not p.evaluate("renderer.info.programs.filter(q => q.diagnostics && !q.diagnostics.runnable).length"), "un dessin n'est pas passé"
+        for L, points in zip(regarder, ((1920, 1080), (960, 540))): p.evaluate(TAILLE, points); p.evaluate("([s, v]) => { DIAG.course.v = v; __b.pose(s, 90); }", [L[0][1], L[0][2]]); [p.evaluate(DOU, L[i:i + 24]) for i in range(0, len(L), 24)]
+        assert not p.evaluate("__erreurs.length") and not p.evaluate("renderer.info.programs.filter(q => q.diagnostics && !q.diagnostics.runnable).length"), "un dessin n'est pas passé"
         lu = lambda q, t: np.frombuffer(base64.b64decode(p.evaluate("q => { const a = new Uint8Array(__E[q].buffer); let o = ''; for (let i = 0; i < a.length; i += 32768) o += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(o); }", q)), t); R = lu("murs", "u1").reshape(-1, N), lu("feuilles", "u1").reshape(-1, N), lu("max", "u4")
-    print(f"   morceau {k}, de {a} à {b}, d'où l'on voit : {len(L)} vues, {time.time() - t:.0f} s", flush=True); return R
+    print(f"   morceau {k}, de {a} à {b}, d'où l'on voit : {sum(map(len, regarder))} vues, {time.time() - t:.0f} s", flush=True); return R
 
 
 def elargir(V):
@@ -181,7 +187,7 @@ def au_ras(aC):
     q = japon_contours.contours(str(NIVEAU("") / "touffes.webp"), 4, 4, 3, .36, 4)[C[:, 2].astype(int), np.arange(len(C)) % 4]; C[:, 0], C[:, 1] = q[:, 0] - .5, 1 - q[:, 1]; return C.ravel()
 
 
-ASSEZ, MOBILES = 2, {"ailes", "drapeau", "barques"}   # une plante montre au moins deux points (sur un demi-million), une fois ; ce qui bouge reste dessiné d'où l'atelier l'a dit
+ASSEZ, MOBILES = 2, {"ailes", "drapeau", "barques"}   # une plante montre au moins deux points, une fois ; ce qui bouge reste dessiné d'où l'atelier l'a dit
 def resserrer(T, A, R):
     """chaque carreau, chaque plante, seulement d'où il se voit. T : le jour, le couchant ou la nuit ; A : les carreaux du jour ; R : ce que le deuxième passage y a vu. Un carreau que le jour n'a pas (les traits qui lissent les murs changent un peu avec la lumière) garde ses vues de l'atelier"""
     murs, feuilles, points = R; L = []; i = h = 0; j = len(points) - len(feuilles); f = 0; A = iter(A); dit = {"plantes": [0, 0], "touffes": [0, 0], "triangles depuis un même endroit": [0, 0]}; V0, V1 = [], []
