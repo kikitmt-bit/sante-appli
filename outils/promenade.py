@@ -1,11 +1,17 @@
 """Une page à part où l'on se promène dans un circuit, sans vélo et sans rien mettre en ligne :   python outils/promenade.py dossier "grece=L'après-midi@84" "grece-soir=Le couchant" "grece-nuit=La nuit étoilée@27" --titre "L'île grecque" --sans "ambiances/(?!nuit-etoiles)|coureur/vie-(?!lieux-grece|chat|hirondelle|passereau|papillon)"
 Le vrai jeu, en mode de visite (?test=1 : vitesse, pause, reculer, toucher le trajet pour y aller). Une page d'entrée, une page par heure (ou par circuit ; @84 : quelle part de son image d'accueil on y voit, de gauche à droite), et leurs fichiers à côté : le dossier se pose tel quel.
---sans : ce que ce circuit ne demande jamais (les autres heures du petit col, les bêtes d'ailleurs), un motif sur « dossier/fichier ». Prendre d'abord les pages de dist/ (python fabriquer.py). Rien ne part de cette page : ni compte, ni record, ni signalement."""
-import html, json, re, shutil, sys
+--sans : ce que ce circuit ne demande jamais (les autres heures du petit col, les bêtes d'ailleurs), un motif sur « dossier/fichier ». Prendre d'abord les pages de dist/ (python fabriquer.py). Rien ne part de cette page : ni compte, ni record, ni signalement.
+Le décor y est rangé en texte : certains serveurs ne donnent que des pages, des images et du texte. Avec le réglage BULLE_THREE (le dossier de three.js r128, comme pour les essais), la bibliothèque est rangée à côté : la page ne demande plus rien à internet."""
+import base64, html, json, os, re, shutil, sys
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent.parent
 SANS = re.compile(r"^v-.*\.webp$|\.txt$")   # les photos du vestiaire : on n'y va pas d'ici
+EN_TEXTE = re.compile(r"\.(gz|bin)$")
+DELIER = r"""const EN_TEXTE = /\.(gz|bin)$/, delier = async b => { const t = await b.text(), M = []; if (Uint8Array.fromBase64) return new Blob([Uint8Array.fromBase64(t)]);
+  for (let i = 0; i < t.length; i += 262144) { const c = atob(t.slice(i, i + 262144)), o = new Uint8Array(c.length); for (let k = 0; k < o.length; k++) o[k] = c.charCodeAt(k); M.push(o); await new Promise(r => setTimeout(r)); } return new Blob(M); };   // par petits bouts : on continue de rouler pendant ce temps
+"""
+TROIS = ("build/three.min.js", "examples/js/utils/SkeletonUtils.js", "examples/js/utils/BufferGeometryUtils.js")
 STYLE = """
 #vDrap, #vFini { display:none!important }
 @media (max-width:1000px) { #visite { height:52px!important;gap:6px!important;font-size:13px!important;bottom:max(10px,env(safe-area-inset-bottom))!important } #visite button { min-width:48px!important } #visite svg { width:26px!important;height:26px!important }
@@ -60,13 +66,23 @@ def remplacer(jeu, avant, apres):
 
 def promenade(sortie, pages, titre, mot, retour, sans):
     sortie = Path(sortie); inutile = re.compile(sans or "^$"); shutil.rmtree(sortie, ignore_errors=True); sortie.mkdir(parents=True); heures = []
-    copier = lambda de, vers: (vers.mkdir(exist_ok=True), [shutil.copyfile(f, vers / re.sub(r"\.gz$", ".bin", f.name)) for f in de.iterdir() if not SANS.search(f.name) and not inutile.search(f"{vers.name}/{f.name}")])   # .gz : certains serveurs n'en veulent pas
+    trois = os.environ.get("BULLE_THREE")
+    if trois: (sortie / "trois").mkdir(); [shutil.copyfile(Path(trois) / f, sortie / "trois" / Path(f).name) for f in TROIS]
+
+    def copier(de, vers):
+        vers.mkdir(exist_ok=True)
+        for f in de.iterdir():
+            if SANS.search(f.name) or inutile.search(f"{vers.name}/{f.name}"): continue
+            if EN_TEXTE.search(f.name): (vers / f"{f.name}.txt").write_bytes(base64.b64encode(f.read_bytes()))
+            else: shutil.copyfile(f, vers / f.name)
     for page, nom in pages:
         d = ICI / "dist" / page; jeu = (d / "index.html").read_text(encoding="utf-8")
         for cle, vers in (("DOSSIER_NIVEAU", page), ("DOSSIER_COUREUR", "coureur"), ("DOSSIER_MENU", "menu"), ("DOSSIER_AMBIANCES", "ambiances")):
             la = re.search(rf"\b{cle} = \"\./([^\"]*)/\"", jeu).group(1); jeu = jeu.replace(f"./{la}/", f"./{vers}/")
             if not (sortie / vers).exists(): copier(d / la, sortie / vers)
-        jeu = remplacer(jeu, "const PARAMS = new URLSearchParams(location.search);", 'const PARAMS = new URLSearchParams("test=1");'); jeu = remplacer(jeu, "await fetch(dossier + nom)", 'await fetch(dossier + nom.replace(/\\.gz$/, ".bin"))')
+        jeu = remplacer(jeu, "const PARAMS = new URLSearchParams(location.search);", 'const PARAMS = new URLSearchParams("test=1");'); jeu = remplacer(jeu, "async function lireFichier(", DELIER + "async function lireFichier(")
+        jeu = remplacer(jeu, "await fetch(dossier + nom)", 'await fetch(dossier + nom + (EN_TEXTE.test(nom) ? ".txt" : ""))'); jeu = remplacer(jeu, "M.push(value); lu(value.length); }\n    return new Blob(M);", "M.push(value); lu(value.length * (EN_TEXTE.test(nom) ? .75 : 1)); }\n    return EN_TEXTE.test(nom) ? delier(new Blob(M)) : new Blob(M);")
+        if trois: jeu = remplacer(jeu, "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js", "trois/three.min.js"); jeu = remplacer(jeu, '["utils/SkeletonUtils", "utils/BufferGeometryUtils"].map(n => "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/" + n + ".js")', '["SkeletonUtils", "BufferGeometryUtils"].map(n => "trois/" + n + ".js")')
         jeu = remplacer(jeu, 'fetch("/api/moi", {credentials: "same-origin", cache: "no-store"}).then(r => r.ok ? r.json() : null).then(lancer, () => lancer(null));', "lancer(null);")
         jeu = jeu.replace("</head>", f"<style>{STYLE}</style></head>", 1); (sortie / f"{page}.html").write_text(jeu, encoding="utf-8", newline="\n"); nom, _, ou = nom.partition("@"); heures.append([f"{page}.html", nom, f"{page}/accueil.webp", int(ou or 50)])
     e = ENTREE
