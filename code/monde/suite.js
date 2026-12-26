@@ -22,7 +22,7 @@ function noterMorceau(k, n, paquet) {   // les maillages posés depuis le n-ièm
 function choisirMorceau() {   // à chaque image, juste avant de choisir ce qui se dessine
   if (MORCEAU.pour !== null && !S.pause) decorDe(null);   // on repart sans attendre les photos
   const k = MORCEAU.voulu(S.s), m = MORCEAU.L[k], ou = MORCEAU.ou(S.s), t = performance.now();
-  if (CHANTIER.pret && (ou !== MORCEAU.rang || (!m && t - MORCEAU.essai > 15000))) { MORCEAU.rang = ou; MORCEAU.essai = t; rangerMorceaux(); }   // on vient de changer de morceau ; ou le réseau avait lâché : on réessaie
+  if (CHANTIER.pret && (ou !== MORCEAU.rang || (!m && t - MORCEAU.essai > 15000))) { const passe = MORCEAU.rang >= 0 && m; MORCEAU.rang = ou; MORCEAU.essai = t; rangerMorceaux(passe); }   // on vient de changer de morceau ; ou le réseau avait lâché : on réessaie
   if (k === MORCEAU.ici || !m || !m.pret) return;
   const v = MORCEAU.L[MORCEAU.ici]; MORCEAU.ici = k; for (const o of v.mailles) o.visible = false; for (const o of m.mailles) o.visible = true;
   BLOCS.liste = m.liste; BLOCS.cartes = m.cartes; BLOCS.vue = BLOCS.vueCartes = null; RELIEF.G = m.G; [RELIEF.x0, RELIEF.z0] = MORCEAUX.fenetres[k]; SOL.origine.value.set(RELIEF.x0, RELIEF.z0); SOL.chemins.value = m.sol;
@@ -38,14 +38,23 @@ async function envoyerMailles(mailles) {   // chaque tableau de nombres part seu
   }
   cible.dispose(); return petites;   // rendues avec le morceau, quand on l'oublie : pas avant, elles partagent ses tableaux
 }
-async function envoyerSol(image) {   // l'image du sol, par bandes ; ses versions réduites se font à la dernière
-  const gl = renderer.getContext(), n = image.width, h = image.height / MORCEAU.bandes, t = new THREE.DataTexture(null, n, image.height, THREE.RGBAFormat); t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; renderer.initTexture(t); await quatreImages();
-  for (let i = 0; i < MORCEAU.bandes; i++) {
-    const b = await createImageBitmap(image, 0, i * h, n, h, {premultiplyAlpha: "none", colorSpaceConversion: "none"}); renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(t).__webglTexture);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, i * h, gl.RGBA, gl.UNSIGNED_BYTE, b); b.close();
-    if (i === MORCEAU.bandes - 1) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
-    renderer.state.unbindTexture(); await quatreImages();
+async function envoyerSol(image) {   // l'image du sol, par bandes, chacune avec ses versions réduites : faites toutes ensemble à la fin, elles arrêtaient l'image un dixième de seconde sur le vélo (26/12)
+  const gl = renderer.getContext(), etat = renderer.state, B = MORCEAU.bandes, n = image.width, H = image.height, h = H / B, fin = Math.log2(n), petit = renderer.capabilities.isWebGL2 && n === H && Number.isInteger(fin), t = new THREE.DataTexture(null, petit ? 1 : n, petit ? 1 : H, THREE.RGBAFormat);
+  t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; renderer.initTexture(t); const la = renderer.properties.get(t).__webglTexture, F = petit ? [gl.createFramebuffer(), gl.createFramebuffer()] : [];
+  const viser = (quoi, f, l) => { gl.bindFramebuffer(quoi, f); gl.framebufferTexture2D(quoi, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, la, l); }, lacher = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); etat.bindFramebuffer(gl.FRAMEBUFFER, null); };
+  const reduire = (l, y, q) => { viser(gl.READ_FRAMEBUFFER, F[0], l - 1); viser(gl.DRAW_FRAMEBUFFER, F[1], l); const x = Math.max(1, n >> l); gl.blitFramebuffer(0, 2 * y, 2 * x, 2 * (y + q), 0, y, x, y + q, gl.COLOR_BUFFER_BIT, gl.LINEAR); };   // quatre points en font un
+  if (petit) {   // la place de toutes les tailles d'un coup, effacée par la carte graphique : sinon, le navigateur peut y envoyer seize mégaoctets de noir à la première bande
+    etat.bindTexture(gl.TEXTURE_2D, la); gl.texStorage2D(gl.TEXTURE_2D, fin + 1, gl.RGBA8, n, H); etat.unbindTexture(); t.image = {data: null, width: n, height: H}; etat.setScissorTest(false); etat.buffers.color.setMask(true); viser(gl.FRAMEBUFFER, F[1], 0); gl.clear(gl.COLOR_BUFFER_BIT); lacher();
   }
+  await quatreImages();
+  for (let i = 0; i < B; i++) {
+    const b = await createImageBitmap(image, 0, i * h, n, h, {premultiplyAlpha: "none", colorSpaceConversion: "none"}); etat.bindTexture(gl.TEXTURE_2D, la);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, i * h, gl.RGBA, gl.UNSIGNED_BYTE, b); b.close();
+    if (petit) { etat.setScissorTest(false); let l = 1; for (; l <= fin && Number.isInteger(h / 2 ** l); l++) reduire(l, i * h >> l, h >> l); if (i === B - 1) for (; l <= fin; l++) reduire(l, 0, Math.max(1, H >> l)); lacher(); } else if (i === B - 1) gl.generateMipmap(gl.TEXTURE_2D);
+    if (i === B - 1) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    etat.unbindTexture(); await quatreImages();
+  }
+  for (const f of F) gl.deleteFramebuffer(f);
   return t;
 }
 async function deplierMonde(blob) {   // en roulant : par tranches de 96 Ko, une par image ; déplié d'un coup, il arrêtait l'image 0,2 s sur le vélo (24/12)
@@ -66,15 +75,24 @@ async function lireMorceau(k) {
   try { poserPaquet(paquet); m = noterMorceau(k, n, paquet); } finally { BLOCS.liste = liste; BLOCS.cartes = cartes; }
   m.pret = false; for (const o of m.mailles) o.visible = false;
   while (!m.compte.next().done) await souffler();
-  await quatreImages(); m.petites = await envoyerMailles(m.mailles); m.sol = await envoyerSol(image); image.close(); m.pret = true;
+  await quatreImages(); m.petites = await envoyerMailles(m.mailles); m.sol = await envoyerSol(image); image.close(); await essayerMailles(m); m.pret = true;
+}
+async function essayerMailles(m) {   // chaque maillage dessiné une fois, dans une image de quatre points, avec sa vraie matière et son sol, comme au chargement : au passage, tout est prêt. Avant, les trente se préparaient dans la même image (26/12)
+  const cible = new THREE.WebGLRenderTarget(4, 4), petite = new THREE.Scene(); petite.autoUpdate = false;
+  for (const o of m.mailles) {
+    if (MORCEAU.presse) break; const sol = SOL.chemins.value; petite.children = [o]; o.visible = true; SOL.chemins.value = m.sol; renderer.setRenderTarget(cible);
+    try { renderer.render(petite, camera); } finally { renderer.setRenderTarget(null); SOL.chemins.value = sol; o.visible = false; } await souffler(); await souffler();
+  }
+  cible.dispose();
 }
 async function oublierMorceau(k) {   // ses maillages quittent la scène, puis la carte graphique, quelques-uns par image
   const m = MORCEAU.L[k]; delete MORCEAU.L[k]; const partis = new Set(m.mailles); scene.children = scene.children.filter(o => !partis.has(o)); let i = 0;
-  for (const o of m.mailles) { o.parent = null; o.geometry.dispose(); if (++i % 6 === 0) await souffler(); }
+  const communes = new Set(Object.values(MATIERES)); for (const o of m.mailles) { o.parent = null; o.geometry.dispose(); if (!communes.has(o.material) && o.material.uniforms.uT) o.material.uniforms.uT.value.dispose(); if (++i % 6 === 0) await souffler(); }   // une pancarte a son image à elle
   for (const g of m.petites || []) g.dispose(); m.sol.dispose();
 }
-function rangerMorceaux() {   // lit ce qui va servir, oublie le reste ; un seul travail à la fois, qui regarde à chaque tour où l'on en est
+function rangerMorceaux(passe) {   // lit ce qui va servir, oublie le reste ; un seul travail à la fois, qui regarde à chaque tour où l'on en est. passe : on vient de changer de décor, le suivant attend une demi-seconde ; les deux dans la même image, elle s'arrêtait (26/12)
   return MORCEAU.travail = MORCEAU.travail || (async () => {
+    if (passe) for (let i = 0; i < 30 && !MORCEAU.presse; i++) await souffler();
     for (;;) {
       const U = MORCEAU.pour === null ? MORCEAU.utiles(S.s) : [MORCEAU.voulu(MORCEAU.pour)], garde = [...U, ...MORCEAU.toujours, MORCEAU.ici, MORCEAU.voulu(S.s)], vieux = Object.keys(MORCEAU.L).map(Number).find(k => !garde.includes(k)), k = U.find(k => !MORCEAU.L[k]);
       if (vieux !== undefined) await oublierMorceau(vieux); else if (k !== undefined) await lireMorceau(k); else break;
