@@ -1,6 +1,7 @@
-"""L'île grecque, la dernière étape : l'alléger (Kiki, 25/12). Après chaque fabrication, le jour, le couchant et la nuit ensemble :   python outils/grece_vues.py [morceaux] [--encore : rouler encore, pour ce qui manquerait] [--controle : seulement comparer les images, avant et après]
+"""L'île grecque, la dernière étape : l'alléger (Kiki, 25/12). Après chaque fabrication, le jour, le couchant et la nuit ensemble :   python outils/alleger.py grece [morceaux] [--encore : rouler encore, pour ce qui manquerait] [--controle : seulement comparer les images, avant et après ; --ailleurs=5 : en d'autres endroits, trois fois plus nombreux]
 Roule dans le vrai jeu, mètre par mètre, chaque triangle du décor peint d'un numéro, et note ceux qui apparaissent : dans sa trace, en doublant, à toutes les allures ; sur un écran très large et sur un téléphone tenu debout ; par toutes les photos de la fin ; et la caméra qui tourne autour du cycliste, au départ et à l'arrivée.
 Chaque morceau du décor ne garde que ce qui se voit depuis sa part de la route, et ses voisins : un triangle qui touche un triangle vu, dans le même plan, reste. On repasse ensuite ailleurs, au hasard, jusqu'à ce que plus rien d'important ne manque : ce qui manquerait est compté, et remis.
+Un deuxième passage (« d'où ») note, tous les huit mètres de route, quels carreaux de murs et de sol et quelles plantes montrent au moins un point : ils ne sont dessinés que de là. Une plante qui n'en montre jamais deux s'en va ; les touffes d'herbe sont découpées au plus près de leur dessin (les feuillages l'étaient déjà).
 Il réécrit niveau-grece/, niveau-grece-soir/ et niveau-grece-nuit/ ; les originaux, et ce qui a été vu, restent dans dist/grece-brut/ : si les formes n'ont pas changé (une couleur, une lumière), on ne roule pas de nouveau. Rien d'autre ne change : ni une couleur, ni une place."""
 import base64, gzip, json, shutil, struct, sys, time, zlib
 from concurrent.futures import ThreadPoolExecutor
@@ -35,6 +36,23 @@ VOIR = """L => { const gl = renderer.getContext(), W = renderer.domElement.width
   const lire = v => { gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, B); let avant = 0, n = 0, ou = -1; for (let i = 0; i < Q.length; i++) { const q = Q[i]; if (q === avant) { if (garde && ou === -2) n++; continue; } avant = q; const j = q & 0xffffff; ou = -1; if (!j || j >= __n) continue; vus[j] = 1; if (garde && !garde[j]) { n++; ou = -2; if (n === 1) manque.push([0, v[0], +v[1].toFixed(1), i % W, H - 1 - Math.floor(i / W), j]); } } if (n) manque[manque.length - 1][0] = n; };
   for (const v of L) { __placer(v); BLOCS.vueCartes = noterVue(camera); majBlocs(camera); renderer.autoClear = false; renderer.setClearColor(0, 0); renderer.clear(); renderer.render(__D[0], camera); lire(v); renderer.clearColor(); renderer.render(__D[1], camera); lire(v); renderer.setClearColor(fond, al); renderer.autoClear = auto; }
   return manque; }"""
+# le deuxième passage : à quel carreau, à quelle plante est chaque triangle ; les plantes rangées une par une (« cartes ») ont leur propre scène
+POSTES = """() => { const noms = new Map(Object.entries(MATIERES).map(([k, m]) => [m, k])), N = LIGNES_VUE * 8, C = new THREE.Scene(), Z = [], K = [], de = []; let base = 1, t = 0, k = 0; C.autoUpdate = false;
+  for (const M of BLOCS.liste) { const mat = noms.get(M.material); if (mat.startsWith("crete")) continue; const n = M.geometry.index.array.length / 3; de.push([M, mat, base, t, k]); Z.push([mat, M.userData.bloc.boules.length / 7, mat === "touffes" ? n / 2 : 0]); base += n; t += Z[Z.length - 1][1]; k += Z[Z.length - 1][2]; }
+  const herbes = k; for (const M of BLOCS.cartes) { const c = M.userData.cartes; de.push([M, "", base, 0, k]); K.push(c.n); base += c.deb[c.n] / 3; k += c.n; }
+  const carreau = new Int32Array(base).fill(-1), plante = new Int32Array(base).fill(-1);
+  for (const [M, mat, b0, t0, k0] of de) { if (mat) { const P = M.userData.bloc.boules; for (let c = 0; c * 7 < P.length; c++) carreau.fill(t0 + c, b0 + P[c * 7 + 4] / 3, b0 + (P[c * 7 + 4] + P[c * 7 + 5]) / 3); if (mat === "touffes") for (let i = 0; i < M.geometry.index.array.length / 3; i++) plante[b0 + i] = k0 + (i >> 1); continue; }
+    const c = M.userData.cartes, I = c.source, g = M.geometry, n = c.deb[c.n], h = new THREE.BufferGeometry(), m0 = M.material, q = m0.clone(); for (let j = 0; j < c.n; j++) plante.fill(k0 + j, b0 + c.deb[j] / 3, b0 + c.deb[j + 1] / 3);
+    for (const a in g.attributes) { const A = g.attributes[a], l = A.itemSize, s = new A.array.constructor(n * l); for (let i = 0; i < n; i++) for (let j = 0; j < l; j++) s[i * l + j] = A.array[I[i] * l + j]; h.setAttribute(a, new THREE.BufferAttribute(s, l, A.normalized)); } h.setIndex(new THREE.BufferAttribute(Uint32Array.from({length: n}, (_, i) => i), 1));
+    q.onBeforeCompile = m0.onBeforeCompile; q.customProgramCacheKey = m0.customProgramCacheKey; q.blending = THREE.NoBlending; q.transparent = false; q.uniforms = Object.assign({}, m0.uniforms, {uBase: {value: b0}});
+    q.vertexShader = m0.vertexShader.replace(/void main\\(\\)/, "uniform highp float uBase; flat varying highp vec4 vNum; void main_()") + " void main() { main_(); highp float n = uBase + float(gl_VertexID / 3); vNum = vec4(mod(n, 256.), mod(floor(n / 256.), 256.), floor(n / 65536.), 255.) / 255.; }";
+    q.fragmentShader = m0.fragmentShader.replace(/void main\\(\\)/, "flat varying highp vec4 vNum; void main_()") + " void main() { main_(); gl_FragColor = vNum; }"; const m = new THREE.Mesh(h, q); m.frustumCulled = m.matrixAutoUpdate = false; m.matrixWorld.copy(M.matrixWorld); C.children.push(m); m.parent = C; }
+  window.__E = {scenes: [...__D, C], carreau, plante, herbes, N, ici: new Uint32Array(k), max: new Uint32Array(k), murs: new Uint8Array(t * N), feuilles: new Uint8Array((k - herbes) * N)}; return [Z, K, N]; }"""
+DOU = """L => { const gl = renderer.getContext(), W = renderer.domElement.width, H = renderer.domElement.height, Q = new Uint32Array(W * H), B = new Uint8Array(Q.buffer), fond = renderer.getClearColor(new THREE.Color()).clone(), al = renderer.getClearAlpha(), auto = renderer.autoClear, {scenes, carreau, plante, herbes, N, ici, max, murs, feuilles} = __E;
+  for (const v of L) { __placer(v); BLOCS.vueCartes = noterVue(camera); majBlocs(camera); const bout = BLOCS.bout, vues = []; renderer.autoClear = false; renderer.setClearColor(0, 0); renderer.clear();
+    for (const s of scenes) { renderer.clearColor(); renderer.render(s, camera); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, B);
+      for (let i = 0, j; i < Q.length; i = j) { const q = Q[i]; for (j = i + 1; j < Q.length && Q[j] === q;) j++; const n = q & 0xffffff; if (!n || n >= carreau.length) continue; if (bout >= 0 && carreau[n] >= 0) murs[carreau[n] * N + bout] = 1; const c = plante[n]; if (c >= 0) { if (!ici[c]) vues.push(c); ici[c] += j - i; } } }
+    for (const c of vues) { if (ici[c] > max[c]) max[c] = ici[c]; ici[c] = 0; if (bout >= 0 && c >= herbes) feuilles[(c - herbes) * N + bout] = 1; } renderer.setClearColor(fond, al); renderer.autoClear = auto; } }"""
 IMAGE = """async ([v, C]) => { const c = camera; __placer(v); T = 1000 + v[1] % 97; TEMPS.decale.value = TEMPS.vent.value = 0; if (C) { c.position.fromArray(C[0]); c.quaternion.fromArray(C[1]); c.projectionMatrix.fromArray(C[2]); c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.updateMatrixWorld(true); } for (const o of scene.children) if (o.name !== "decor" && o.name !== "ciel") o.visible = false; dessiner(); dessiner(); const gl = renderer.getContext(), W = renderer.domElement.width, H = renderer.domElement.height, A = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, A);
   const z = new Uint8Array(await new Response(new Blob([A]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer()); let o = ""; for (let i = 0; i < z.length; i += 32768) o += String.fromCharCode(...z.subarray(i, i + 32768)); return [btoa(o), [c.position.toArray(), c.quaternion.toArray(), c.projectionMatrix.toArray()]]; }"""   # C : la caméra de l'autre image ; les nuages et la brise s'arrêtent
 
@@ -58,6 +76,12 @@ def places(a, b, fin, g, pas):
     L += [[3, max(m, 0.), 6., 0., 0., 0., int(g.integers(len(PHOTOS)))] for m in s(pas[3], a, b)]
     for ou in ([1.] if a < 1 else []) + ([fin + 12.] if b >= fin else []): L += [[4, ou, 0., g.uniform(2.6, 5.4), g.uniform(.85, 1.5), g.uniform(0, 2 * np.pi), g.uniform(-.45, .45)] for _ in range(pas[4])]
     return sorted(L, key=lambda v: (v[0] > 2, v[1]))
+def regards(a, b, fin, g):
+    """les vues du deuxième passage, bien plus serrées (26/12 : des géraniums qui ne se voient que sur une photo avaient perdu leurs fleurs, et un buisson qui dépasse d'un muret avait disparu). Chaque mètre, l'écran très large, qui contient tous les autres : la caméra au milieu, puis tout à gauche et tout à droite, au plus haut ; tous les trois mètres, au plus bas, et le téléphone debout ; tous les mètres et demi, les quatorze cadrages de photo"""
+    COINS = [(.9, .3), (-.9, .3), (0., 0.), (.9, -.35), (-.9, -.35)]; L = []
+    for i, m in enumerate(np.arange(a - 16., min(b + 14, fin + 25.))):
+        L += [[1, m + g.random(), [.5, 6.5, 13., 17.][(i + j) % 4], dx, dy, g.uniform(-.03, .03), 0] for j, (dx, dy) in enumerate(COINS if i % 3 == 0 else COINS[:3])] + [[2, m, [.5, 17.][i % 2], .9 if i % 6 else -.9, .3, 0., 0]] * (i % 3 == 0)
+    return L + [[3, max(m, 0.), 6., 0., 0., 0., k] for m in np.arange(a - 6., min(b, fin + 25.), 1.5) + g.random() for k in range(len(PHOTOS))] + [v for v in places(a, b, fin, g, (1e4, 1e4, 1e4, 1e4, 200)) if v[0] == 4]
 
 
 def voisins(m, vu):
@@ -115,20 +139,72 @@ def reporter(A, G, B):
     return L
 
 
-def alleger(T, garde, fichier):
-    P = emballage.Paquet(); f = lambda q: P.tableau(q) if isinstance(q, np.ndarray) else {a: f(v) for a, v in q.items()} if isinstance(q, dict) else [f(v) for v in q] if isinstance(q, list) else q; L = iter(garde); dit = {}
+def part(m, g, V):
+    """le maillage, avec les seuls triangles g ; V : d'où chaque carreau est dessiné"""
+    I = m["i"].reshape(-1, 3).astype(np.int64); B = m["carreaux"].reshape(-1, 7); t = np.repeat(np.arange(len(B)), (B[:, 5] / 3).astype(int)); I, t = I[g], t[g]; v, J = np.unique(I.ravel(), return_inverse=True); c, d, n = np.unique(t, return_index=True, return_counts=True); B = B[c].copy(); B[:, 4], B[:, 5] = d * 3, n * 3
+    return {**m, "a": {x: [w[0].reshape(-1, w[1])[v].ravel(), *w[1:]] for x, w in m["a"].items()}, "i": J.astype("u2" if len(v) < 65536 else "u4").ravel(), "carreaux": B.astype("f4").ravel(), "vue": np.ascontiguousarray(V[c]).ravel()}
+
+
+def ecrire(T, fichier, serre=9):
+    P = emballage.Paquet(); f = lambda q: P.tableau(q) if isinstance(q, np.ndarray) else {a: f(v) for a, v in q.items()} if isinstance(q, dict) else [f(v) for v in q] if isinstance(q, list) else q
+    P.mailles += [f(m) for m in T["mailles"]]; P.panneaux = f(T["panneaux"]); return P.ecrire(fichier, serre, **{a: f(v) for a, v in T.items() if a not in ("mailles", "panneaux")}) // 1024
+
+
+def alleger(T, garde):
+    """le premier passage : sans ce qui ne se voit jamais"""
+    L, R, dit = iter(garde), [], {}
     for m in T["mailles"]:
-        if not rangee(m): P.mailles.append(f(m)); continue
-        g = next(L); I = m["i"].reshape(-1, 3).astype(np.int64); B = m["carreaux"].reshape(-1, 7); V = m["vue"].reshape(len(B), -1); t = np.repeat(np.arange(len(B)), (B[:, 5] / 3).astype(int)); a = dit.setdefault(m["matiere"], [0, 0]); a[0] += len(I); a[1] += int(g.sum())
+        if not rangee(m): R.append(m); continue
+        g = next(L); a = dit.setdefault(m["matiere"], [0, 0]); a[0] += len(g); a[1] += int(g.sum())
+        if g.any(): R.append(part(m, g, m["vue"].reshape(len(m["carreaux"]) // 7, -1)))
+    return {**T, "mailles": R, "allege": True}, dit
+
+
+def dou(k, T, a, b, fin):
+    """le deuxième passage, du mètre a au mètre b : d'où se voit chaque carreau et chaque plante rangée à part ; et combien de points chaque plante, chaque touffe a montrés au plus"""
+    t = time.time(); L = regards(a, b, fin, np.random.default_rng(a + 9))
+    with ouvrir(k, a, PAGE(""), (960, 540)) as (p, _):
+        preparer(p, k, a); p.evaluate(PREPARER); Z, K, N = p.evaluate(POSTES); assert [z[:2] for z in Z] == [[m["matiere"], len(m["carreaux"]) // 7] for m in rangees(T)] and K == [len(m["cartes"]["x"]) for m in T["mailles"] if "cartes" in m], "le jeu ne range pas comme le fichier"
+        p.evaluate("([s, v]) => { DIAG.course.v = v; __b.pose(s, 90); }", [L[0][1], L[0][2]]); [p.evaluate(DOU, L[i:i + 24]) for i in range(0, len(L), 24)]; assert not p.evaluate("__erreurs.length") and not p.evaluate("renderer.info.programs.filter(q => q.diagnostics && !q.diagnostics.runnable).length"), "un dessin n'est pas passé"
+        lu = lambda q, t: np.frombuffer(base64.b64decode(p.evaluate("q => { const a = new Uint8Array(__E[q].buffer); let o = ''; for (let i = 0; i < a.length; i += 32768) o += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(o); }", q)), t); R = lu("murs", "u1").reshape(-1, N), lu("feuilles", "u1").reshape(-1, N), lu("max", "u4")
+    print(f"   morceau {k}, de {a} à {b}, d'où l'on voit : {len(L)} vues, {time.time() - t:.0f} s", flush=True); return R
+
+
+def elargir(V):
+    """un bout de route de plus de chaque côté, et huit bouts par octet"""
+    n = -(-((NIVEAU("") / "route.bin").stat().st_size // 40) // 8); V = V.astype(bool); U = V.copy(); U[:, :n] |= np.roll(V[:, :n], 1, 1) | np.roll(V[:, :n], -1, 1); return np.packbits(U, 1, bitorder="little")
+
+
+def au_ras(aC):
+    """les touffes d'herbe, découpées au plus près de leur dessin, toujours à quatre coins (comme alleger.py)"""
+    import japon_contours; C = aC.reshape(-1, 3).copy(); assert np.abs(C[:, :2] - np.tile([[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]], (len(C) // 4, 1))).max() < 1e-6, "touffes déjà découpées"
+    q = japon_contours.contours(str(NIVEAU("") / "touffes.webp"), 4, 4, 3, .36, 4)[C[:, 2].astype(int), np.arange(len(C)) % 4]; C[:, 0], C[:, 1] = q[:, 0] - .5, 1 - q[:, 1]; return C.ravel()
+
+
+ASSEZ, MOBILES = 2, {"ailes", "drapeau", "barques"}   # une plante montre au moins deux points (sur un demi-million), une fois ; ce qui bouge reste dessiné d'où l'atelier l'a dit
+def resserrer(T, A, R):
+    """chaque carreau, chaque plante, seulement d'où il se voit. T : le jour, le couchant ou la nuit ; A : les carreaux du jour ; R : ce que le deuxième passage y a vu. Un carreau que le jour n'a pas (les traits qui lissent les murs changent un peu avec la lumière) garde ses vues de l'atelier"""
+    murs, feuilles, points = R; L = []; i = h = 0; j = len(points) - len(feuilles); f = 0; A = iter(A); dit = {"plantes": [0, 0], "touffes": [0, 0], "triangles depuis un même endroit": [0, 0]}; V0, V1 = [], []
+    for m in T["mailles"]:
+        if "cartes" in m:
+            C = m["cartes"]; n = len(C["x"]); g = points[j:j + n] >= ASSEZ; deb = np.diff(C["deb"].astype(np.int64)); v, J = np.unique(m["i"].astype(np.int64)[np.repeat(g, deb)], return_inverse=True); V = feuilles[f:f + n]; j += n; f += n; dit["plantes"][0] += n; dit["plantes"][1] += int(g.sum())
+            q = lambda V: np.unpackbits(V, axis=1).sum(0); dit["plantes triées depuis un même endroit"] = [int(np.median(x[x > 0])) for x in (q(m["vue"].reshape(n, -1)), q(V[g]))]
+            L.append({**m, "a": {x: [w[0].reshape(-1, w[1])[v].ravel(), *w[1:]] for x, w in m["a"].items()}, "i": J.astype("u2" if len(v) < 65536 else "u4").ravel(), "cartes": {**{x: C[x][g] for x in "xyzr"}, "deb": np.r_[0, np.cumsum(deb[g])].astype("u4")}, "vue": np.ascontiguousarray(V[g]).ravel()}); continue
+        if not rangee(m): L.append(m); continue
+        a, B = next(A), m["carreaux"].reshape(-1, 7); V = vu = m["vue"].reshape(len(B), -1); d = np.abs(B[:, None, :4] - a[None, :, :4]).max(2) + 1e3 * (B[:, None, 6] != a[None, :, 6]); q = d.argmin(1)
+        if m["matiere"] not in MOBILES: V = vu & np.where((d.min(1) < 1.5)[:, None], murs[i:i + len(a)][q], 255).astype("u1")
+        i += len(a); V0.append(np.unpackbits(vu, axis=1).T @ (B[:, 5] / 3)); V1.append(np.unpackbits(V, axis=1).T @ (B[:, 5] / 3)); g = np.ones(len(m["i"]) // 3, bool)
+        if m["matiere"] == "touffes": g = points[h:h + len(g) // 2] >= ASSEZ; h += len(g); dit["touffes"][0] += len(g); dit["touffes"][1] += int(g.sum()); g = np.repeat(g, 2)
         if not g.any(): continue
-        I, t = I[g], t[g]; v, J = np.unique(I.ravel(), return_inverse=True); c, d, n = np.unique(t, return_index=True, return_counts=True); B = B[c].copy(); B[:, 4], B[:, 5] = d * 3, n * 3
-        P.mailles.append(f({**m, "a": {x: [w[0].reshape(-1, w[1])[v].ravel(), *w[1:]] for x, w in m["a"].items()}, "i": J.astype("u2" if len(v) < 65536 else "u4").ravel(), "carreaux": B.astype("f4").ravel(), "vue": np.ascontiguousarray(V[c]).ravel()}))
-    P.panneaux = f(T["panneaux"]); return P.ecrire(fichier, 9, allege=True, **{a: f(v) for a, v in T.items() if a not in ("mailles", "panneaux", "allege")}) // 1024, dit
+        m = part(m, g, V)
+        if m["matiere"] == "touffes": m["a"]["aC"][0] = au_ras(m["a"]["aC"][0])
+        L.append(m)
+    assert i == len(murs) and h == len(points) - len(feuilles), "le jour a changé : --encore"; x, y = sum(V0), sum(V1); dit["triangles depuis un même endroit"] = [int(np.median(q[x > 0])) for q in (x, y)]; return {**T, "mailles": L}, dit
 
 
 def controle(lumiere, k, a, b, fin):
-    """les mêmes images, par la même caméra et sans le cycliste, avec le décor d'origine et avec l'allégé, ailleurs encore : combien de points changent, et le plus gros trou"""
-    import cv2; page = PAGE(lumiere); double = page.parent / f"{page.name}-double{k}"; shutil.rmtree(double, ignore_errors=True); shutil.copytree(page, double); shutil.copy(BRUT(lumiere) / nom(k), next(double.glob(f"niveau-grece{lumiere}-*")) / nom(k)); L = places(a, b, fin, np.random.default_rng(77 + k), TOUR); L = L[::len(L) // 110]; R = []; cameras = Queue()
+    """les mêmes images, par la même caméra et sans le cycliste, avec le décor d'origine (et toutes ses plantes) et avec l'allégé, ailleurs encore : combien de points changent, et le plus gros trou"""
+    import cv2; page = PAGE(lumiere); double = page.parent / f"{page.name}-double{k}"; shutil.rmtree(double, ignore_errors=True); shutil.copytree(page, double); T = lire(BRUT(lumiere) / nom(k)); ecrire({**T, "mailles": [{**m, "vue": np.full_like(m["vue"], 255)} if "cartes" in m else m for m in T["mailles"]]}, next(double.glob(f"niveau-grece{lumiere}-*")) / nom(k), 1); g = next((int(x[11:]) for x in sys.argv if x.startswith("--ailleurs=")), 77); L = places(a, b, fin, np.random.default_rng(g + k), TOUR); L = L[::len(L) // (110 if g == 77 else 330)]; R = []; cameras = Queue()
     with ouvrir(k, a, double, (960, 540)) as (p, _), ThreadPoolExecutor(1) as E:   # deux navigateurs, chacun dans son fil : playwright n'en veut qu'un par fil
         def autre():
             with ouvrir(k, a, page, (960, 540)) as (q, _): preparer(q, k, a); return [q.evaluate(IMAGE, [v, cameras.get(timeout=200)])[0] for v in L]
@@ -155,13 +231,20 @@ def principal():
             shutil.copy(f, o); D[s, k] = T
         fabriquer.page(PAGE(s), f"niveau-grece{s}")
     A = [k for k in seuls if G.get(k) is None or "--encore" in sys.argv]
-    parts = [(k, a + (b - a) * i // n, a + (b - a) * (i + 1) // n) for k in A for a, b, _ in [R[k]] for n in [1 + (b - a) // 1200] for i in range(n)]   # un navigateur par part de route : un long morceau en a deux
-    with ThreadPoolExecutor(4) as E: V = list(E.map(lambda q: (q[0], rouler(q[0], D["", q[0]], q[1], q[2], fin, G.get(q[0]))), parts))
+    couper = lambda k: [(k, a + (b - a) * i // n, a + (b - a) * (i + 1) // n) for a, b, _ in [R[k]] for n in [1 + (b - a) // 1200] for i in range(n)]   # un navigateur par part de route : un long morceau en a deux
+    with ThreadPoolExecutor(4) as E: V = list(E.map(lambda q: (q[0], rouler(q[0], D["", q[0]], q[1], q[2], fin, G.get(q[0]))), [q for k in A for q in couper(k)]))
     for k in A: G[k] = [np.logical_or.reduce(q) for q in zip(*(g for j, g in V if j == k))]; np.savez_compressed(BRUT("") / f"vus-{k}.npz", *G[k])
+    dire = lambda ou, d: print(ou, {a: f"{x} -> {y}" for a, (x, y) in d.items()}, flush=True); jour = {k: D["", k] for k in seuls}
     for s in LUMIERES:
         for k in seuls:
-            g = G[k] if not s else reporter(D["", k], G[k], D[s, k]); assert g is not None, "le couchant ou la nuit n'a pas les mêmes formes que le jour : tout refaire"
-            ko, dit = alleger(D[s, k], g, NIVEAU(s) / nom(k)); print(f"niveau-grece{s}/{nom(k)}", (BRUT(s) / nom(k)).stat().st_size // 1024, "->", ko, "Ko", {a: f"{x} -> {y}" for a, (x, y) in dit.items()}, flush=True)
+            g = G[k] if not s else reporter(jour[k], G[k], D[s, k]); assert g is not None, "le couchant ou la nuit n'a pas les mêmes formes que le jour : tout refaire"
+            D[s, k], dit = alleger(D[s, k], g); dire(f"niveau-grece{s}/{nom(k)} :", dit)
+    [ecrire(D["", k], NIVEAU("") / nom(k), 1) for k in seuls]; fabriquer.page(PAGE(""), "niveau-grece"); C = {k: [m["carreaux"].reshape(-1, 7) for m in rangees(D["", k])] for k in seuls}; ou = lambda k: BRUT("") / f"bouts-{k}.npz"
+    with ThreadPoolExecutor(4) as E: V = list(E.map(lambda q: (q[0], dou(q[0], D["", q[0]], q[1], q[2], fin)), [q for k in seuls if k in A or not ou(k).exists() for q in couper(k)]))
+    for k in {j for j, _ in V}: m, f, x = (np.maximum.reduce(q) for q in zip(*(r for j, r in V if j == k))); np.savez_compressed(ou(k), elargir(m), elargir(f), x)
+    for s in LUMIERES:
+        for k in seuls:
+            Z = np.load(ou(k)); T, dit = resserrer(D[s, k], C[k], [Z[f"arr_{i}"] for i in range(3)]); ko = ecrire(T, NIVEAU(s) / nom(k)); dire(f"niveau-grece{s}/{nom(k)}, {(BRUT(s) / nom(k)).stat().st_size // 1024} -> {ko} Ko :", dit)
         fabriquer.page(PAGE(s), f"niveau-grece{s}")
 
 
