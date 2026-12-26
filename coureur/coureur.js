@@ -202,6 +202,7 @@ window.Coureur = (function () {
     corps.skeleton = new THREE.Skeleton(os, os.map((_, i) => new THREE.Matrix4().fromArray(Q_.repos, i * 16))); corps.bindMatrix = new THREE.Matrix4(); return racine;
   }
 
+  const RIENS = [1.2, 1.9, 2.8];   // combien de secondes dure chacun : se recaler sur la selle, décontracter les épaules, étirer sa nuque
   class Equipage {
     constructor(gV) {
       this.groupe = new THREE.Group();     // posé par le jeu : place sur la route, cap, pente
@@ -215,7 +216,7 @@ window.Coureur = (function () {
       this.angle = 0; this.t = 0; this.penches = {};
       this.s = { danse: 0, libre: 0, pied: 0, incline: 0, effort: .5, cocottes: 1, haut: 0, bas: 0, regard: 0, frein: 0, sprint: 0 };
       // (lot 2d) la cadence lissée, la fatigue, le départ en danseuse, l'arrêt, le souffle (sa phase), les regards de côté, le niveau de détail
-      this.cad = 88; this.fatigue = 0; this.departT = 0; this.arretT = 0; this.phS = 0; this.regardSg = 1; this.niveau = 0; this.salutCote = "r";
+      this.cad = 88; this.fatigue = 0; this.departT = 0; this.arretT = 0; this.phS = 0; this.regardSg = 1; this.niveau = 0; this.salutCote = "r"; this.rien = { k: 0, t: -1, dans: 12, sg: 1 };
       // (lot 2c) la prise du guidon décidée seule (avec un temps de réflexion), les gestes de temps en temps, la fourche, le flou des roues
       this.prise = "cocottes"; this.priseT = 0; this.gestesAuto = true; this.prochainGeste = 60 + hasard() * 90; this.cote = 0; this.plat = 0; this.dist = 0;
       this.fz = 0; this.fv = 0;
@@ -355,6 +356,17 @@ window.Coureur = (function () {
       else if (!arret) { const e2 = s.effort * (1 - s.libre); this.fatigue = Math.max(0, Math.min(1, this.fatigue + (e2 > .62 ? (e2 - .62) / 110 : -(.62 - e2) / 70) * dt)); }
       else this.fatigue = Math.max(0, this.fatigue - dt / 50);
       const fat = this.fatigue;
+      /* (26/12) assis, tout le corps accompagne le coup de pédale, du côté de la jambe qui pousse : le bassin d'abord, puis les épaules, puis la tête, chacun un peu en retard sur l'autre.
+         Presque rien à l'allure tranquille, beaucoup à fond, davantage encore épuisé ; plus ample quand les jambes tournent lentement.
+         elan(calme, à fond, ce qu'ajoute la fatigue) : une ampleur ; onde(retard) : où l'on en est du coup de pédale. gestesAuto : jamais deux coups de pédale pareils, sauf quand on
+         enregistre ses gestes (adversaires.js) : le tour doit se refermer */
+      const vivant = this.gestesAuto ? 1 : 0, assis = (1 - s.danse) * (1 - s.libre) * (1 - s.pied), derive = vivant * Math.sin(this.t * .29) * Math.sin(this.t * .13 + 2);
+      const ample = assis * Math.max(.75, Math.min(1.15, 1.35 - this.cad / 230)) * (1 + vivant * .2 * Math.sin(this.t * .83) * Math.sin(this.t * .37 + 1));
+      const elan = (calme, fond, use = 0) => ample * (calme + (fond - calme) * s.effort ** 1.5 + use * fat), onde = retard => Math.sin(this.angle - retard), force = ent((s.effort - .55) / .45) * assis;
+      // de petits riens, toutes les quinze à trente-cinq secondes : il se recale sur la selle, décontracte les épaules, étire sa nuque ; jamais pendant un geste
+      const R = this.rien, rien = R.t < 0 ? 0 : Math.sin(Math.PI * Math.min(1, R.t += dt / RIENS[R.k])) ** 2 * assis; if (R.t >= 1) { R.t = -1; R.dans = 15 + 20 * hasard(); }
+      if (R.t < 0 && vivant && assis > .95 && !this.geste && (R.dans -= dt) < 0) { R.t = 0; R.k = Math.floor(hasard() * 3); R.sg = hasard() < .5 ? 1 : -1; }
+      const recale = R.k === 0 ? rien : 0, souleve = R.k === 1 ? rien : 0, nuque = R.k === 2 ? rien * R.sg : 0;
       if (window.FLOTTE_U) { window.FLOTTE_U.uVent.value = o.vent != null ? o.vent : Math.max(0, Math.min(1, (vitesse - 2) / 12)); window.FLOTTE_U.uTF.value = (window.FLOTTE_U.uTF.value + dt) % 600; }
       // le pédalier : il tourne, ou il se range (à plat en roue libre, pédale droite en haut devant à l'arrêt)
       const a0 = this.angle;
@@ -405,7 +417,7 @@ window.Coureur = (function () {
         const a = this.fz * .96 / .99; this.velo.rotation.x = a; this.velo.position.y = -.41 * a;   // l'avant s'abaisse d'autant (autour de la roue arrière)
       }
       // le vélo balance sous le danseur (du côté opposé à la jambe qui pousse) ; le tout penche dans les virages et à l'arrêt
-      this.velo.rotation.z = -(.15 + .1 * s.sprint) * this.balance * s.danse * Math.sin(this.angle);   // (lot 2d) au sprint, le vélo balance plus fort   // (lot 2c) dans un virage, le coureur penche un peu moins que le vélo (le buste, plus bas)
+      this.velo.rotation.z = -(.15 + .1 * s.sprint) * this.balance * s.danse * Math.sin(this.angle) - elan(.002, .012, .004) * onde(0);   // (lot 2d) au sprint, le vélo balance plus fort   // (lot 2c) dans un virage, le coureur penche un peu moins que le vélo (le buste, plus bas)
       this.pivot.rotation.z = -(s.incline + .15 * s.pied);
       this.pivot.updateWorldMatrix(true, false); this.velo.updateMatrixWorld(true);
 
@@ -421,6 +433,7 @@ window.Coureur = (function () {
       const H = { assis: ouSont.assis(), danse: ouSont.danse(), pied: ouSont.pied() };
       const wA = Math.max(0, 1 - s.danse - s.pied), poidsH = { assis: wA, danse: s.danse, pied: s.pied };
       const hanches = V(); for (const k in H) hanches.add(H[k].clone().multiplyScalar(poidsH[k]));
+      if (assis > .001) hanches.addScaledVector(cote, .006 * derive * assis - elan(.003, .015, .006) * onde(.1)).addScaledVector(haut, elan(.0005, .005, .002) * Math.cos(2 * this.angle + .6) + .024 * recale).addScaledVector(devant, -.018 * recale);
       const placer = h => { const C = this.coureur; for (const L of this.reposC) if (L[0].__t) reposer(L[0]);   // au repos, le milieu des hanches amené en h
         C.position.copy(this.pivot.worldToLocal(_a.copy(h))).sub(this.milieu); C.updateMatrix(); C.matrixWorld.multiplyMatrices(this.pivot.matrixWorld, C.matrix); quat(C, C.__w); this.racine.__p = this.racine.__r = true; perimer(this.racine); };
       const pencher = a => { const x = V(1, 0, 0).transformDirection(this.pivot.matrixWorld); tournerMonde(os.pelvis, x, a * .55); tournerMonde(os.spine_01, x, a * .17); tournerMonde(os.spine_02, x, a * .15); tournerMonde(os.spine_03, x, a * .13); };   // autour de l'axe du vélo, même penché dans un virage
@@ -455,21 +468,23 @@ window.Coureur = (function () {
       // la prise de chaque main en ce moment : une seule, ou le passage de l'une à l'autre
       const tenues = c => { const L = []; for (const e in poidsH) if (poidsH[e] > .001) for (const m of MAINS) if (s[m] > .001) L.push([this.prises[e + ":" + m][c], poidsH[e] * s[m]]); const n = L.reduce((t, x) => t + x[1], 0); for (const x of L) x[1] /= n; return L; };
       if(o.routeBulle && !GV)lean+=this.appuiRoute*(1-s.pied)*(1-s.danse);
-      lean += (.1 * fat + .12 * s.sprint) * (1 - s.pied);   // (lot 2d) fatigué, il se tasse ; au sprint, il plonge sur le guidon
+      const recup = fat * (1 - ent((s.effort - .2) / .35)) * (1 - s.danse) * (1 - s.pied) * (1 - s.bas);
+      lean += (.1 * fat + .12 * s.sprint) * (1 - s.pied) + .10 * force - .20 * recup;   // (lot 2d) fatigué, il se tasse ; au sprint, il plonge sur le guidon ; (26/12) à fond il se couche, et juste après il se redresse pour souffler
       if (GV && GV.redresse) lean *= 1 - GV.redresse * ent(this.geste.t / .8) * ent((GV.duree - this.geste.t) / .8);
       placer(hanches);
       // le souffle (plus vite et plus fort avec l'effort, et quand il est fatigué), les épaules qui roulent avec le pédalage quand ça force
       this.phS = (this.phS + 2 * Math.PI * (.3 + .45 * s.effort + .3 * fat) * dt) % (2 * Math.PI);   // (lot 2d) la phase avance : le rythme peut changer sans à-coup
-      const souffle = Math.sin(this.phS) * (.01 + .018 * s.effort + .022 * fat);
-      pencher(lean + souffle);
-      const roule = (1 + fat) * (1 - s.libre) * (1 - s.pied);   // (lot 2d) fatigué, il se dandine davantage
-      tournerMonde(os.pelvis, devant, Math.sin(this.angle) * .035 * (1 - s.danse) * roule);
-      tournerMonde(os.spine_02, devant, Math.sin(this.angle) * (.025 + .05 * s.effort) * roule + .05 * s.danse * Math.sin(this.angle));
+      const souffle = Math.sin(this.phS) * (.01 + .018 * s.effort + .022 * fat), poumons = (.5 + .5 * Math.sin(this.phS - .4)) * (.012 + .02 * s.effort + .085 * fat) * (1 - s.danse);   // (26/12) les épaules montent avec l'air : de dos, c'est ce qui se voit
+      pencher(lean + souffle + elan(.001, .012, .006) * Math.sin(2 * this.angle - .4));
+      const roule = (1 + fat) * (1 - s.libre) * (1 - s.pied), bassin = elan(.014, .06, .02) * onde(.1), dos = elan(.006, .042, .035) * onde(.35);   // (lot 2d) fatigué, il se dandine davantage
+      if (assis > .001) { tournerMonde(os.pelvis, devant, bassin); tournerMonde(os.spine_01, haut, -elan(.01, .05, .02) * onde(.3)); }
+      tournerMonde(os.spine_02, devant, dos + s.danse * Math.sin(this.angle) * ((.025 + .05 * s.effort) * roule + .05));
       // (lot 2c) dans un virage, le buste se redresse un peu (le vélo penche davantage que le coureur)
       if (Math.abs(s.incline) > 1e-4) { tournerMonde(os.spine_01, devant, .1 * s.incline); tournerMonde(os.spine_02, devant, .08 * s.incline); tournerMonde(os.spine_03, devant, .07 * s.incline); }
       // (lot 2c) l'effort monte dans les épaules (haussées, avancées) ; en danseuse elles roulent à l'opposé du vélo
       const ef = s.effort * (1 - s.libre) * (1 - s.pied), hausse = (.07 * ef * ef + .04 * s.danse) * (1 - .6 * fat), avance = .05 * ef + .06 * s.danse;
-      if (os.clavicle_l && os.clavicle_r) { tournerMonde(os.clavicle_l, devant, hausse); tournerMonde(os.clavicle_r, devant, -hausse); tournerMonde(os.clavicle_l, haut, -avance); tournerMonde(os.clavicle_r, haut, avance); }
+      const leve = hausse + poumons + .17 * souleve, epaules = elan(0, .04, .03) * onde(.5);
+      if (os.clavicle_l && os.clavicle_r) { tournerMonde(os.clavicle_l, devant, epaules + leve); tournerMonde(os.clavicle_r, devant, epaules - leve); tournerMonde(os.clavicle_l, haut, -avance); tournerMonde(os.clavicle_r, haut, avance); }
       if (s.danse > .01) tournerMonde(os.spine_03, haut, .06 * s.danse * Math.sin(this.angle));
       const poignet = c => { const W = V(); for (const [G, w] of tenues(c)) W.addScaledVector(_a.copy(G.p).applyMatrix4(G.os.matrixWorld), w); return W; };
       if (GV && GV.corps) GV.corps(this, this.geste.t, ent(this.geste.t / .6) * ent((GV.duree - this.geste.t) / .6), { cote, devant, haut });
@@ -477,8 +492,9 @@ window.Coureur = (function () {
       const enAir = GV && GV.enAir ? GV.enAir(this) : "";
       for (const c of ["l", "r"]) if (!enAir.includes(c)) { const W = poignet(c); for (let i = 0; i < 4; i++) { const trop = pos(os["upperarm_" + c]).distanceTo(W) - this.longBras * .985; if (trop < .001) break; const a = Math.min(.25, trop * 2.2); pencher(a); lean += a; } }
       // la tête : relevée vers la route, l'horizon gardé dans les virages ; de temps en temps un coup d'œil derrière l'épaule gauche
-      tournerMonde(os.neck_01, cote, -lean * .38); tournerMonde(os.head, cote, -lean * .42 + .04 + .06 * s.effort + .025 * ef * Math.sin(2 * this.angle) + .2 * fat - .06 * s.sprint);   // (lot 2d) fatigué, la tête tombe   // (lot 2c) la tête marque chaque coup de pédale quand ça force
-      tournerMonde(os.head, devant, s.incline * .35 - .05 * s.danse * Math.sin(this.angle));
+      tournerMonde(os.neck_01, cote, -lean * .38); tournerMonde(os.head, cote, -lean * .42 + .04 + .06 * s.effort + .025 * ef * s.danse * Math.sin(2 * this.angle) + elan(.008, .05, .03) * Math.sin(2 * this.angle - .5) + .2 * fat - .06 * s.sprint);   // (lot 2d) fatigué, la tête tombe   // (lot 2c) la tête marque chaque coup de pédale quand ça force
+      if (assis > .001) tournerMonde(os.neck_01, devant, -(bassin + dos) * Math.max(.1, .65 - .35 * s.effort - .3 * fat) + .14 * nuque);   // (26/12) frais, elle reste droite ; à bout, elle suit et ballotte
+      tournerMonde(os.head, devant, s.incline * .35 - .05 * s.danse * Math.sin(this.angle) + elan(0, .05, .07) * onde(.95) + .025 * derive * assis + .2 * nuque);
       if(o.routeBulle && !GV && this.regardT<0){
         tournerMonde(os.neck_01,haut,this.vueCourbe*.38);
         tournerMonde(os.head,haut,this.vueCourbe*.62);
@@ -510,7 +526,7 @@ window.Coureur = (function () {
       for (const c of ["l", "r"]) {
         const L = tenues(c), W = V(), q = Q(), h = os["hand_" + c]; let t = 0, coude = 0, vers = null;
         for (const [G, w] of L) { t += w; W.addScaledVector(_a.copy(G.p).applyMatrix4(G.os.matrixWorld), w); quat(G.os, _r).multiply(G.q); if (t === w) q.copy(_r); else q.slerp(_r, w / t); if (G.coude) { coude += w; vers = G; } }
-        const pole = versLeCoude(c, null, s.danse); if (coude > .01) { const E = pos(os["upperarm_" + c]); pole.normalize().lerp(this.velo.localToWorld(V().fromArray(vers.os.userData.prise.coude)).sub(E).normalize(), coude); }
+        const pole = versLeCoude(c, null, Math.max(s.danse, .8 * force)); if (coude > .01) { const E = pos(os["upperarm_" + c]); pole.normalize().lerp(this.velo.localToWorld(V().fromArray(vers.os.userData.prise.coude)).sub(E).normalize(), coude); }
         const fort = Math.max(...L.map(x => x[1])); if (fort < .98) W.addScaledVector(haut, .05 * Math.min(1, (1 - fort) * 2.2));
         deuxOs(os["upperarm_" + c], os["lowerarm_" + c], h, W, pole);
         h.__w.copy(q); ecrire(h); this._fermer(c, L, s.frein * (1 - s.haut) * (1 - s.pied));

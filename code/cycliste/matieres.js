@@ -13,6 +13,12 @@ const TISSU = `uniform float uVent, uTF;
   vec3 tissu(vec3 p, vec3 n, float f) { if (f == 0.) return p; return p + n * (sin(uTF * 13. + p.y * 26. + p.x * 9.) * .6 + sin(uTF * 21. + p.y * 47. - p.x * 5.) * .4) * f * uVent * .012; }`;
 const AVEC_VENT = o => Object.assign(o, FLOTTE);
 
+/* les deux tons d'une couleur. Au soleil, une couleur claire (la peau) s'éclaire un peu. À l'ombre, une couleur chaude (un jaune, une peau, un rouge, un cuir) fonce vers l'orange et
+   le brun, jamais vers le kaki ou le gris (26/12) ; toutes les autres foncent vers le bleu, comme le décor, et la nuit toutes. Les adversaires s'en servent aussi (adversaire.js) */
+const TONS = `vec3 tonJour(vec3 t) { vec3 c = t * vec3(1., .985882, .965294); float l = dot(c, vec3(.3, .59, .11)); return c + (1. - c) * vec3(.4, .4, .3) * l * l; }
+  vec3 tonOmbre(vec3 t) { float chaud = clamp((t.r - t.b) * 1.5, 0., 1.) * clamp((t.r - t.g) * 5. + .5, 0., 1.); @NUIT chaud = 0.; NUIT@ return t * mix(vec3(.66, .69, .84), vec3(.82, .72, .62), chaud); }`;
+/* un tissu noir prend un peu de lumière du côté du soleil : sans ça, un cuissard noir n'a plus de forme */
+const NOIR_CLAIR = "jour += vec3(.08, .082, .09) * (1. - smoothstep(.05, .25, dot(teinte, vec3(.3, .59, .11))));";
 /* le flanc de couleur d'un pneu (VeloPop, pneuG), peint sur le noir : il commence sous l'endroit le plus large, donc on ne le voit jamais droit derrière. Son bord est
    fondu sur un point, et trop fin à l'écran il s'efface dans le noir au lieu de sortir en tirets qui scintillent */
 /* motif, la sorte de peinture : 1 à 4 les flancs des pneus ; 5 à 7 les finitions du cadre (coureur/finitions.js) : 5 un reflet du soleil, 6 une teinte qui change avec l'angle, 7 la rouille */
@@ -21,14 +27,14 @@ const FLANC = "float w = fwidth(vFlanc.a), f = clamp((vFlanc.a - .56) / max(w, 1
 const placeDe = sorte => typeof sorte === "number" ? `attribute float aOs; uniform mat4 uPlaces[${sorte}];\n#define PLACE uPlaces[int(aOs + .5)]\n` : "#define PLACE modelMatrix\n";
 function matiereCorps(sorte, deux) {
   const corps = sorte === "corps";
-  return matiere({vertexColors: true, skinning: corps, uniforms: corps ? AVEC_VENT({uBain: BAIN}) : {uBain: BAIN}, vertexShader: `${placeDe(sorte)} ${LUMIERE} uniform vec3 uBain; varying vec3 vClair, vSombre; varying float vJour; ${corps ? "" : "attribute float motif; varying vec4 vFlanc; vec3 arc(float h) { return .16 + .7 * clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }"}
+  return matiere({vertexColors: true, skinning: corps, uniforms: corps ? AVEC_VENT({uBain: BAIN}) : {uBain: BAIN}, vertexShader: `${placeDe(sorte)} ${LUMIERE} ${TONS} uniform vec3 uBain; varying vec3 vClair, vSombre; varying float vJour; ${corps ? "" : "attribute float motif; varying vec4 vFlanc; vec3 arc(float h) { return .16 + .7 * clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }"}
     ${corps ? OS(deux) + TISSU + " attribute vec3 nLisse; attribute float flotte;" : ""}
     void main() {
       ${corps ? "mat4 os = osDe(skinIndex, skinWeight); vec3 n = (os * vec4(nLisse, 0.)).xyz; vec4 p = os * vec4(tissu(position, nLisse, flotte), 1.); p.w = 1.;" : "vec3 n = normal; vec4 p = vec4(position, 1.);"}
       vec4 w = PLACE * p, q = viewMatrix * w; vJour = max(dot(normalize(mat3(PLACE) * n), SOLEIL), 0.);
-      ${corps ? "" : "const vec3 GOMME = vec3(.1137, .1137, .1333); vec3 regard = normalize(cameraPosition - w.xyz), droit = normalize(mat3(PLACE) * n);"} vec3 teinte = ${corps ? "color" : "motif < 3. ? color : motif < 4. ? GOMME : motif >= 6. && motif < 7. ? mix(color, arc(fract(motif)), smoothstep(.9, .35, dot(droit, regard))) : color"}, clair = teinte * vec3(1., .985882, .965294), sombre = teinte * vec3(.66, .69, .84); float l = dot(clair, vec3(.3, .59, .11)); clair += (1. - clair) * vec3(.4, .4, .3) * l * l;   // les couleurs claires (la peau) un peu plus lumineuses
-      vec3 b = w.xyz - cameraPosition;
-      vClair = perso(clair * uBain, b, -q.z); vSombre = perso(sombre * mix(vec3(1.), uBain, .74), b, -q.z); gl_Position = projectionMatrix * q;
+      ${corps ? "" : "const vec3 GOMME = vec3(.1137, .1137, .1333); vec3 regard = normalize(cameraPosition - w.xyz), droit = normalize(mat3(PLACE) * n);"} vec3 teinte = ${corps ? "color" : "motif < 3. ? color : motif < 4. ? GOMME : motif >= 6. && motif < 7. ? mix(color, arc(fract(motif)), smoothstep(.9, .35, dot(droit, regard))) : color"};
+      vec3 b = w.xyz - cameraPosition, jour = tonJour(teinte); ${corps ? NOIR_CLAIR : ""}
+      vClair = perso(jour * uBain, b, -q.z); vSombre = perso(tonOmbre(teinte) * mix(vec3(1.), uBain, .74), b, -q.z); gl_Position = projectionMatrix * q;
       @NUIT float luit = step(distance(teinte, vec3(.6627, .8941, .9412)), .01) + .3 * step(distance(teinte, vec3(.9882, .9882, .9804)), .004); vClair = mix(vClair, perso(vec3(.80, .98, 1.), b, -q.z), luit); vSombre = mix(vSombre, perso(vec3(.70, .92, .98), b, -q.z), luit); NUIT@   // le fantôme (coureur/fantomes.js) : son liseré luit, son blanc un peu
       ${corps ? "" : "vFlanc = motif < 1. ? vec4(0.) : vec4(perso((motif < 2. ? vec3(.72, .475, .286) : motif < 3. ? vec3(.94, .886, .76) : motif < 4. ? color : motif < 5. ? GOMME : motif < 6. ? mix(color, vec3(1.), .78) : vec3(.56, .29, .15)) * uBain, b, -q.z), motif >= 6. && motif < 7. ? 0. : motif >= 5. && motif < 6. ? clamp(.56 + (dot(droit, normalize(SOLEIL + regard)) - .93) * 3., 0., 1.) : fract(motif));"} }`,
     fragmentShader: `precision mediump float; varying vec3 vClair, vSombre; varying float vJour; ${corps ? "" : "varying vec4 vFlanc;"} void main() { float j = clamp((vJour - .2) / max(fwidth(vJour), 1e-4) + .5, 0., 1.); vec3 c = mix(vSombre, vClair, j);
@@ -85,6 +91,26 @@ function lisserNormales(g) {   // nLisse : la même normale pour tous les coins 
   for (let j = 0; j < m * 3; j += 3) { const l = Math.hypot(S[j], S[j + 1], S[j + 2]) || 1; S[j] /= l; S[j + 1] /= l; S[j + 2] /= l; }
   for (let i = 0; i < n; i++) { const j = id[i] * 3; a[i * 3] = S[j]; a[i * 3 + 1] = S[j + 1]; a[i * 3 + 2] = S[j + 2]; }
   g.setAttribute("nLisse", new THREE.BufferAttribute(a, 3));
+}
+/* la limite de l'ombre sur le dos : une courbe, pas une ligne brisée (26/12). La normale qui fait l'ombre est moyennée de proche en proche avec ses voisines, d'autant moins qu'elles
+   regardent ailleurs : un bord reste vif. Ce qui est posé à plat sur le dos (les poches, un dossard) prend ensuite la normale du dos juste dessous : l'ombre y continue tout droit.
+   Le trait, lui, a ses propres normales (tracer). Fait une fois, à l'habillage ; ni la tête, ni les bras, ni les jambes, déjà lisses */
+function adoucir(o) {
+  const {position: P, skinIndex: SI, skinWeight: SW, nLisse: NL} = o.geometry.attributes, J = o.geometry.index, U = o.geometry.userData; if (!J || !SI || U.doux) return; U.doux = true;
+  const dos = o.skeleton.bones.map(b => /^(spine|clavicle|pelvis)/.test(b.name)), {id, m} = coins(P), n = P.count, N = NL.array, X = new Float32Array(m * 3), Y = new Float32Array(m * 3), Q = new Float32Array(m * 3), ok = new Uint8Array(m), A = [], B = [], W = [];
+  const chef = Int32Array.from({length: m}, (_, j) => j), tete = j => { while (chef[j] !== j) j = chef[j] = chef[chef[j]]; return j; };
+  for (let i = 0; i < n; i++) { const j = id[i]; for (let c = 0; c < 3; c++) { X[j * 3 + c] = N[i * 3 + c]; Q[j * 3 + c] = lire(P, i, c); } if (dos[lire(SI, i, lire(SW, i, 1) > lire(SW, i, 0) ? 1 : 0)]) ok[j] = 1; }
+  for (let t = 0; t < J.count; t += 3) for (let e = 0; e < 3; e++) { const a = id[J.getX(t + e)], b = id[J.getX(t + (e + 1) % 3)]; if (a === b || !ok[a] && !ok[b]) continue; chef[tete(a)] = tete(b);
+    const w = 2 * (X[a * 3] * X[b * 3] + X[a * 3 + 1] * X[b * 3 + 1] + X[a * 3 + 2] * X[b * 3 + 2]) - 1; if (w > 0) { A.push(a * 3); B.push(b * 3); W.push(w); } }
+  for (let tour = 0; tour < 14; tour++) { Y.set(X); for (let k = 0; k < A.length; k++) { const a = A[k], b = B[k], w = W[k]; for (let c = 0; c < 3; c++) { Y[a + c] += w * X[b + c]; Y[b + c] += w * X[a + c]; } }
+    for (let j = 0; j < m * 3; j += 3) if (ok[j / 3]) { const l = Math.hypot(Y[j], Y[j + 1], Y[j + 2]) || 1; X[j] = Y[j] / l; X[j + 1] = Y[j + 1] / l; X[j + 2] = Y[j + 2] / l; } }
+  // la plus grande pièce est le dos ; les autres, posées dessus, cherchent son point le plus proche (à moins de 3 cm, et qui regarde du même côté)
+  const taille = new Map(); for (let j = 0; j < m; j++) if (ok[j]) taille.set(tete(j), (taille.get(tete(j)) || 0) + 1); const grand = [...taille].reduce((a, b) => b[1] > a[1] ? b : a, [-1, 0])[0], cases = new Map(), PAS = .03, k3 = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512, q = (j, c) => Math.floor(Q[j * 3 + c] / PAS);
+  for (let j = 0; j < m; j++) if (ok[j] && tete(j) === grand) { const k = k3(q(j, 0), q(j, 1), q(j, 2)); cases.has(k) ? cases.get(k).push(j) : cases.set(k, [j]); }
+  for (let j = 0; j < m; j++) if (ok[j] && tete(j) !== grand) { let d0 = PAS * PAS, v = -1;
+    for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) for (const g of cases.get(k3(q(j, 0) + x, q(j, 1) + y, q(j, 2) + z)) || []) { const a = Q[j * 3] - Q[g * 3], b = Q[j * 3 + 1] - Q[g * 3 + 1], c = Q[j * 3 + 2] - Q[g * 3 + 2], d = a * a + b * b + c * c; if (d < d0) { d0 = d; v = g; } }
+    if (v >= 0 && X[j * 3] * X[v * 3] + X[j * 3 + 1] * X[v * 3 + 1] + X[j * 3 + 2] * X[v * 3 + 2] > .6) for (let c = 0; c < 3; c++) X[j * 3 + c] = X[v * 3 + c]; }
+  for (let i = 0; i < n; i++) if (ok[id[i]]) for (let c = 0; c < 3; c++) N[i * 3 + c] = X[id[i] * 3 + c];
 }
 const POIDS = new WeakMap();
 function deuxPoids(a) { if (!a || a.itemSize !== 4) return false; if (!POIDS.has(a)) { let ok = true; for (let i = 0; i < a.count && ok; i++) ok = a.getZ(i) === 0 && a.getW(i) === 0; POIDS.set(a, ok); } return POIDS.get(a); }
@@ -161,7 +187,7 @@ function eclairerCoureur(e) {
   const L = []; e.groupe.traverse(o => { if (o.isMesh && o.geometry && !o.userData.trait) L.push(o); });
   for (const o of L) { lisserNormales(o.geometry);
     if (!o.isSkinnedMesh) o.material = o.userData.voile ? une("voile", matiereVoile) : rigide();
-    else if (/^figurine/.test(o.name)) { const deux = deuxPoids(o.geometry.attributes.skinWeight); o.material = une("corps" + deux, () => matiereCorps("corps", deux)); } }
+    else if (/^figurine/.test(o.name)) { adoucir(o); const deux = deuxPoids(o.geometry.attributes.skinWeight); o.material = une("corps" + deux, () => matiereCorps("corps", deux)); } }
   for (const o of L) if (o.isSkinnedMesh) coutures(o);
   tracer(e.groupe);
   e.groupe.traverse(o => { if (!o.isMesh || !o.geometry) return; const A = o.geometry.attributes;   // après les traits et les coutures, qui partent des formes d'origine

@@ -4,6 +4,7 @@
      bord              où il s'arrête, en [côté, hauteur] (degrés : 0 devant, 90 l'oreille, 180 derrière) : les cheveux ne sont faits qu'en dessous
      cheveux           vrai : la coiffure reste entière (un bandeau) ; oreilles : vrai s'il les couvre (elles ne sont pas faites)
      couleur           sa couleur tant qu'on n'en a pas choisi une (le crème du casque de base n'irait pas)
+     elastique         la hauteur où passe l'élastique de ces lunettes : les mèches du dégradé s'arrêtent dessus
    o, l'établi (figurine.js) : T la tête, coque, aContenir, dome, ruban, sangles, nappe, balayer ; hc la couleur du chapeau, c1 c2 c3 celles du haut.
    Après chaque retouche : tests/habits.py et tests/poids.py. */
 const CHAPEAUX = (function () {
@@ -82,14 +83,14 @@ const CHAPEAUX = (function () {
   /* ---------- les lunettes ---------- */
   const LUNETTES = {
     /* le masque de ski : un grand écran orange, son cadre, son élastique par-dessus le bonnet ou le casque */
-    ski: { nom: "Masque de ski", masque: true, faire(o) {
+    ski: { nom: "Masque de ski", masque: true, elastique: () => 4, faire(o) {
       const haut = u => 19 - 5 * lis(38, 70, Math.abs(u)), bas = u => -15 + 7 * Math.exp(-Math.pow(u / 13, 2)) + 7 * lis(44, 70, Math.abs(u)), ep = u => .030 - .014 * lis(35, 70, Math.abs(u));
       o.mettre(o.nappe(o.T, { u0: -70, u1: 70, nu: 20, haut, bas, nv: 1, eps: ep, col: "#F2EFE6", colBord: "#2A2A30" }), "cadre", { appui: "libre" });
       o.mettre(o.nappe(o.T, { u0: -62, u1: 62, nu: 20, haut: u => haut(u) - 3, bas: u => bas(u) + 3, nv: 3, eps: u => ep(u) + .003, bords: false, lisse: true, col: (u, v, i, j) => ["#7A2B4E", "#E0523A", "#F8A93C"][j] }), "ecran", { appui: "libre" });
       for (const [a, l] of [[-40, 9], [-25, 3.5]]) o.mettre(o.nappe(o.T, { u0: a, u1: a + l, nu: 1, haut: u => haut(u) - 4.5, bas: u => bas(u) + 4.5, nv: 3, eps: u => ep(u) + .005, bords: false, muet: true, col: (u, v, i, j) => ["#A45A78", "#F08A6E", "#FBCB82"][j] }), "reflet", { appui: "libre" });
       o.elastique(4, .026, [o.c1, 66], .018); } },
     /* les lunettes rondes en cuir des pionniers, avec leur élastique */
-    autrefois: { nom: "Lunettes d'autrefois", masque: true, faire(o) {
+    autrefois: { nom: "Lunettes d'autrefois", masque: true, elastique: () => 5, faire(o) {
       paires(s => { const M = o.repere(o.T(s * 21, 4, .016)), R = .036; o.mettreEn(new THREE.TorusGeometry(R, .0085, 4, 12), M, "#7A4A2A", "cuir"); o.mettreEn(new THREE.CircleGeometry(R, 12).translate(0, 0, .004), M, "#8FC4CC", "verre");
         o.mettreEn(new THREE.BoxGeometry(.012, .05, .002).rotateZ(-.6).translate(-.006, .004, .005), M, "#D5EEF0", "reflet"); });
       o.mettre(o.balayer([o.T(-7, 6, .018), o.T(0, 6.5, .021), o.T(7, 6, .018)], o.RUBAN(.012, .005), "#7A4A2A"), "pont", { appui: "libre" });
