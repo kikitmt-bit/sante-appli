@@ -145,4 +145,7 @@ def principal():
     "--page" in " ".join(sys.argv) or fabriquer.page(ICI / "dist" / CIRCUIT, NIVEAU.name)
 
 
-if __name__ == "__main__": sys.stdout.reconfigure(encoding="utf8"); principal()
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf8")
+    if "grece" in sys.argv: sys.argv.remove("grece"); import grece_vues; grece_vues.principal()   # l'île grecque a ses trois lumières, ses murs et ses photos : outils/grece_vues.py
+    else: principal()

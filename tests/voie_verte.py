@@ -47,6 +47,7 @@ def controler(k, r):
     assert not r["durs"] and not r["doux"] and r["saut"] < .3 and not r["erreurs"] and r["tri"] < 200000
 
 
+PAREIL = .15   # la part de l'image, en pour cent, qui peut changer au passage d'un morceau à l'autre
 def passage():
     with ouvrir("leger=1&diag=1&vent=0&cable=0&morceaux=1", dossier=PAGE, taille=(1290, 726)) as (p, _):
         p.evaluate("MORCEAU.suivant"); un, deux = p.evaluate("""() => { const L = performance.getEntriesByType("resource"), de = r => L.filter(e => r.test(e.name)); return [de(/\\/(monde\\.gz|chemins\\.webp|feuilles\\.webp)/).map(e => Math.round(e.responseEnd)), de(/\\/(monde|chemins)-1\\./).map(e => Math.round(e.startTime))]; }""")
@@ -57,7 +58,7 @@ def passage():
               for (const [r, [s, k]] of MORCEAUX.suite.slice(0, -1).entries()) if (r && paire.includes(k) && paire.includes(MORCEAUX.suite[r - 1][1])) for (const e of [-4, 4]) { __b.pose(s + e, 12); const A = [k, MORCEAUX.suite[r - 1][1]].map(i => { MORCEAU.voulu = () => i; const P = lire(); return [P, MORCEAU.ici, BLOCS.bout]; }); let n = 0, m = 0; for (let i = 0; i < A[0][0].length; i++) { const d = Math.abs(A[0][0][i] - A[1][0][i]); if (d > 24) n++; if (d > m) m = d; } R.push([s + e, A[0][1], A[1][1], A[0][2], A[1][2], +(n / A[0][0].length * 100).toFixed(3), m]); }
               MORCEAU.voulu = voulu; return {R, erreurs: __erreurs}; }""", [k, k + 1])
     with ThreadPoolExecutor(2) as E:
-        for R in E.map(deux_a_deux, range(len(FENETRES) - 1)): print("passage |", json.dumps(R), flush=True); assert len(R["R"]) == 2 and not R["erreurs"] and all(a != b and x >= 0 and y >= 0 and n < .15 for _, a, b, x, y, n, _ in R["R"]), "les deux morceaux ne montrent pas la même chose"
+        for R in E.map(deux_a_deux, range(len(FENETRES) - 1)): print("passage |", json.dumps(R), flush=True); assert len(R["R"]) == 2 and not R["erreurs"] and all(a != b and x >= 0 and y >= 0 and n < PAREIL for _, a, b, x, y, n, _ in R["R"]), "les deux morceaux ne montrent pas la même chose"
 
 
 def oubli():
@@ -108,7 +109,7 @@ def menu():
 
 
 def choix():
-    """les vignettes du menu : du petit col à la voie verte, au Japon et retour, avec les réglages de l'adresse ; chaque sortie a l'image et le nom de son circuit"""
+    """les vignettes du menu : du petit col à la voie verte, au Japon, à l'île grecque et retour, avec les réglages de l'adresse ; chaque sortie a l'image et le nom de son circuit"""
     from datetime import date
     jour = date.today().isoformat(); velo = {"jours": [[jour, 1500, 9600, 80]], "dernieres": [[jour + "T18:00:00", "route", "Pathetico", 1000, 7389, 14, "voie-verte"], [jour + "T17:00:00", "route", "Bulle", 400, 2250, 67, "velo-col"], [jour + "T09:00:00", "route", "Bulle", 700, 5203, 86, "japon"]]}
     lu = "() => ({id: COL.id, q: location.search, chemin: location.pathname, choisi: [...document.querySelectorAll('#mbCircuits [aria-checked=true]')].map(b => b.innerText.trim()), noms: [...document.querySelectorAll('.mb-s span')].map(e => e.textContent), erreurs: __erreurs, hist: history.length})"
@@ -118,10 +119,11 @@ def choix():
         p.locator("[data-circuit=voie-verte]").tap(); p.wait_for_function("typeof COL !== 'undefined' && COL.id === 'voie-verte'"); p.wait_for_function(pret); b = p.evaluate(lu); image(p, "choix-voie")
         images = p.evaluate("Promise.all([...document.querySelectorAll('#mbCircuits i')].map(i => fetch(getComputedStyle(i).backgroundImage.slice(5, -2)).then(r => r.ok)))")
         p.locator("[data-circuit=japon]").tap(); p.wait_for_function("typeof COL !== 'undefined' && COL.id === 'japon'"); p.wait_for_function(pret); d = p.evaluate(lu); image(p, "choix-japon")
-        p.locator("[data-circuit=velo-col]").tap(); p.wait_for_function("typeof COL !== 'undefined' && COL.id === 'velo-col'"); p.wait_for_function(pret); c = p.evaluate(lu); print("choix |", json.dumps([a, b, d, c, images], ensure_ascii=False), flush=True)
-    assert a["choisi"] == c["choisi"] == ["Le petit col"] and b["choisi"] == ["La voie verte"] and d["choisi"] == ["Le Japon"] and len(images) == 3 and all(images)
-    assert b["q"] == c["q"] == d["q"] == "?leger=1&machine=velo" and b["chemin"] == "/voie-verte/" and d["chemin"] == "/japon/" and c["chemin"] == "/" and a["hist"] == b["hist"] == c["hist"] == d["hist"]
-    assert a["noms"] == b["noms"] == d["noms"] == ["La voie verte", "Le petit col", "Le Japon"] and not a["erreurs"] + b["erreurs"] + c["erreurs"] + d["erreurs"]
+        p.locator("[data-circuit=grece]").tap(); p.wait_for_function("typeof COL !== 'undefined' && COL.id === 'grece'"); p.wait_for_function(pret); e = p.evaluate(lu); image(p, "choix-grece")
+        p.locator("[data-circuit=velo-col]").tap(); p.wait_for_function("typeof COL !== 'undefined' && COL.id === 'velo-col'"); p.wait_for_function(pret); c = p.evaluate(lu); print("choix |", json.dumps([a, b, d, e, c, images], ensure_ascii=False), flush=True)
+    assert a["choisi"] == c["choisi"] == ["Le petit col"] and b["choisi"] == ["La voie verte"] and d["choisi"] == ["Le Japon"] and e["choisi"] == ["L'île grecque"] and len(images) == 4 and all(images)
+    assert b["q"] == c["q"] == d["q"] == e["q"] == "?leger=1&machine=velo" and b["chemin"] == "/voie-verte/" and d["chemin"] == "/japon/" and e["chemin"] == "/grece/" and c["chemin"] == "/" and a["hist"] == b["hist"] == c["hist"] == d["hist"] == e["hist"]
+    assert a["noms"] == b["noms"] == d["noms"] == e["noms"] == ["La voie verte", "Le petit col", "Le Japon"] and not a["erreurs"] + b["erreurs"] + c["erreurs"] + d["erreurs"] + e["erreurs"]
 
 
 if __name__ == "__main__":

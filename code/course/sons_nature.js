@@ -17,7 +17,7 @@ function sonNature(dt, e) {
   const G = GRILLONS[h], tire = ([a, b]) => a + (b - a) * Math.random(); if (!G) N.grillons = null; else { if (N.grillons === null) N.grillons = tire(G) * .35; N.grillons -= dt; if (N.grillons < 0 && B < .1 && !hautEn(S.s) && e.v < 11) { N.grillons = tire(G); N.chantent = 10 + 8 * Math.random(); } }
   if (G && (N.chantent -= dt) > 0) sonBoucle("grillons", FORCE.grillons, {bus: "nature", doux: 2, cote: .3});
   if ((N.dans -= dt) > 0) return; const [a, b] = SILENCES[h] || SILENCES.jour; N.dans = (a + (b - a) * Math.random()) * (1 - .35 * B);
-  const haut = hautEn(S.s), L = Object.entries(CHANTS[h] || CHANTS.jour).filter(([k]) => !N.derniers.includes(k) && (!CHANTEURS[k].bois || B > .3) && (!CHANTEURS[k].haut || haut)); if (!L.length) { N.derniers = []; return; }
+  const haut = hautEn(S.s), L = Object.entries(CHANTS[h] || CHANTS.jour).filter(([k]) => !N.derniers.includes(k) && !SONS_ICI.absents.includes(k) && (!CHANTEURS[k].bois || B > .3) && (!CHANTEURS[k].haut || haut)); if (!L.length) { N.derniers = []; return; }
   const q = auSort(L), pres = .35 + .65 * Math.random(), cote = (Math.random() < .5 ? -1 : 1) * (.25 + .6 * Math.random()), voix = .95 + .1 * Math.random(); if (!sonTampon(q)) { N.dans = .6; return; }   // il se déplie : on le rappelle
   N.derniers = [q, ...N.derniers].slice(0, 2); const vol = CHANTEURS[q].vol * pres * (1 - .3 * lisse(8, 16, e.v)); sonUn(q, vol, {vit: voix, cote, bus: "nature"});
   if (Math.random() < .15 && !/^(pic|troupeau|buse|alouette)$/.test(q)) sonUn(q, vol * .4, {vit: voix * (1.02 + .04 * Math.random()), cote: -cote, bus: "nature", dans: SON.tampons[q].duration + .5 + 1.5 * Math.random()});

@@ -4,6 +4,8 @@
    Chargé par les circuits à l'essai seulement (fabriquer.py). M_ARRIVEE : le mètre de la ligne ; DEMI : la demi-largeur du passage (circuit.json). */
 const ARRIVER = {sortie: null, t: -1, v: 0, dit: "", bande: null, vue: {value: 1}};
 const freiner = (v, t) => { const T = v > 10 ? 48 / v : 4.8, u = Math.min(t, T); return {d: v * (u - u * u / (2 * T)), v: v * (1 - u / T), fini: t >= T}; };   // arrêté en 4,8 s, en 24 m au plus
+/* les autres cyclistes, sur un circuit qui en a (« adversaires » dans circuit.json) : la vitesse permise à celui qui est d mètres devant toi ; il met pied à terre juste après la ligne */
+const finDuCircuit = d => { const fin = M_ARRIVEE + 13 - (S.s > LONG - 30 ? S.s - LONG : S.s) - d; return fin < 45 ? Math.max(0, fin * .3) : 99; };
 
 function franchirArrivee() {
   const A = ARRIVER, F = FANTOME, entier = S.tour > 0, t = S.t - S.tourT0, mieux = !record || t < record, bravo = entier && mieux && S.mode === "vraie";
