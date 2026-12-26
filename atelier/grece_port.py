@@ -195,7 +195,7 @@ def batir(v):
     p_maison(v, parcelle(v, (-363.3, 262.2), (-372.4, 262.2)), g); muret(v, [(x, 1.9, 262.4) for x in np.linspace(-372.6, -379.7, 15)], haut=.62)
     # au bord de l'eau : des tamaris, des tables à l'ombre
     b = v.point(191.5, 6.0); bateau(v, *b, np.arctan2(.33, .944), 5.6, bande=TURQ, carene=ROUGE, filets=True, sec=float(v.sol(b)[0]))   # au bout du quai, une barque tirée au sec, au pied du talus
-    for u in (16, 36, 66, 88, 116, 147, 187): x, z = v.point(u, -6.1 if u < 80 else -5.4 if u < 180 else -6.6); b = v.poser((x, z), (1, 0)); b.rue_y = None; place_ronde(b, (0, 1.7, 0), .95, .52); v.plantes.append(("tamaris", x, 2.2, z, .92 + .1 * np.sin(u), None)); b.piece("tube", [(0, 2.1, 0), (0, 3.0, 0)], [.22, .20], BLANC, n=8)
+    for u in (16, 36, 66, 88, 116, 147, 187): x, z = v.point(u, -6.1 if u < 80 else -5.4 if u < 180 else -6.6); b = v.poser((x, z), (1, 0)); b.rue_y = None; place_ronde(b, (0, 1.7, 0), .95, .52); v.plantes.append(("tamaris", x, 2.2, z, .92 + .1 * np.sin(u), None, True))   # leur tronc est blanchi à la chaux (grece_plantes.py) : un manchon blanc posé autour se laissait traverser (26/12)
     for u0, n, t in ((21.5, 3, BLEU), (70.5, 4, TURQ), (92.5, 3, BLEU)):
         for i in range(n): u = u0 + i * 3.1; p, k = v.axe(float(u)); b = v.poser(p - k * (6.0 if u < 80 else 5.6), (-k[1], k[0])); b.rue_y = None; parasol(b, 0, 0, 1.9, 1.35, ton=CREME if t is TURQ else BLANC); attablee(b, .62, .1, 1.9, t[1])
     # l'îlot et sa chapelle, face au port

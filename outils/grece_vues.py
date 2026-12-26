@@ -133,14 +133,15 @@ def rouler(k, T, a, b, fin, su=None):
 
 
 def reporter(A, G, B):
-    """ce qui a été vu du décor A, pour le décor B qui a les mêmes formes (le couchant) ; None : elles ont changé, il faut rouler. Les traits qui lissent les murs dépendent un peu des couleurs : un trait inconnu reste"""
+    """ce qui a été vu du décor A, pour le décor B : le couchant et la nuit, qui ont les mêmes formes, ou une petite retouche (moins de trois triangles neufs sur cent, 26/12 : les troncs du quai) ; ce que A n'avait pas reste. None : trop de formes ont changé, il faut rouler. Les traits qui lissent les murs dépendent un peu des couleurs"""
     A, B, L = rangees(A), rangees(B), []
     if [m["matiere"] for m in A] != [m["matiere"] for m in B]: return None
     for a, b, g in zip(A, B, G):
         P, Q = coins(a), coins(b)
         if P.shape == Q.shape and np.abs(P - Q).max() < 2e-3: L.append(g); continue   # au millimètre près : le même calcul n'arrondit pas toujours pareil
-        if "aB" not in a["a"]: return None
-        cle = lambda m, P: np.round(np.c_[P[:, :3], m["a"]["aB"][0].reshape(-1, 3)[m["i"][::3]]] * 500).astype(np.int64) @ np.array([1, 100003, 10000600009, 7919, 791923757, 611953], np.int64); u, v = cle(a, P), cle(b, Q); L.append(np.isin(v, u[g]) | ~np.isin(v, u))
+        cle = lambda m, P: np.round((np.c_[P[:, :3], m["a"]["aB"][0].reshape(-1, 3)[m["i"][::3]]] if "aB" in m["a"] else P) * 500).astype(np.int64) @ np.array([1, 100003, 10000600009, 7919, 791923757, 611953, 1299709, 49979687, 86028121], np.int64)[:6 if "aB" in m["a"] else 9]; u, v = cle(a, P), cle(b, Q); neuf = ~np.isin(v, u)
+        if "aB" not in a["a"] and neuf.mean() > .03: return None
+        L.append(np.isin(v, u[g]) | neuf)
     return L
 
 
@@ -227,25 +228,28 @@ def controle(lumiere, k, a, b, fin):
 def principal():
     C = json.loads((NIVEAU("") / "circuit.json").read_text(encoding="utf-8")); S = C["morceaux"]["suite"]; fin = C["arrivee"]; R = {k: (s, e, fin) for (s, k), (e, _) in zip(S[:-1], S[1:])}; seuls = [int(a) for a in sys.argv[1:] if a.isdigit()] or list(R)
     if "--controle" in sys.argv: pires = [controle(s, k, *R[k]) for s in LUMIERES for k in seuls]; assert max(pires) < 30, "l'image a changé : dist/trous/"; return
-    D, G = {}, {}
+    D, G = {}, {}; ou = lambda k: BRUT("") / f"bouts-{k}.npz"
     for s in LUMIERES:
         BRUT(s).mkdir(parents=True, exist_ok=True)
         for k in seuls:
             f, o, vus = NIVEAU(s) / nom(k), BRUT(s) / nom(k), BRUT("") / f"vus-{k}.npz"; T = lire(f)
             if T.get("allege"): shutil.copy(o, f); T = lire(f)   # déjà fait : on repart de l'original
-            if not s and o.exists() and vus.exists(): Z = np.load(vus); G[k] = reporter(lire(o), [Z[f"arr_{i}"] for i in range(len(Z.files))], T)
+            if not s and o.exists() and vus.exists():
+                Z, O = np.load(vus), lire(o); G[k] = reporter(O, [Z[f"arr_{i}"] for i in range(len(Z.files))], T)
+                if any(len(a["i"]) != len(b["i"]) or np.abs(coins(a) - coins(b)).max() > 2e-3 for a, b in zip(rangees(O), rangees(T)) if "aB" not in a["a"]): ou(k).unlink(missing_ok=True)   # une pièce retouchée : d'où l'on voit chaque chose se recalcule
             shutil.copy(f, o); D[s, k] = T
         fabriquer.page(PAGE(s), f"niveau-grece{s}")
     A = [k for k in seuls if G.get(k) is None or "--encore" in sys.argv]
     couper = lambda k: [(k, a + (b - a) * i // n, a + (b - a) * (i + 1) // n) for a, b, _ in [R[k]] for n in [1 + (b - a) // 1200] for i in range(n)]   # un navigateur par part de route : un long morceau en a deux
     with ThreadPoolExecutor(4) as E: V = list(E.map(lambda q: (q[0], rouler(q[0], D["", q[0]], q[1], q[2], fin, G.get(q[0]))), [q for k in A for q in couper(k)]))
-    for k in A: G[k] = [np.logical_or.reduce(q) for q in zip(*(g for j, g in V if j == k))]; np.savez_compressed(BRUT("") / f"vus-{k}.npz", *G[k])
+    for k in A: G[k] = [np.logical_or.reduce(q) for q in zip(*(g for j, g in V if j == k))]
+    for k in seuls: np.savez_compressed(BRUT("") / f"vus-{k}.npz", *G[k])   # rangé comme le décor d'origine que l'on vient de garder
     dire = lambda ou, d: print(ou, {a: f"{x} -> {y}" for a, (x, y) in d.items()}, flush=True); jour = {k: D["", k] for k in seuls}
     for s in LUMIERES:
         for k in seuls:
             g = G[k] if not s else reporter(jour[k], G[k], D[s, k]); assert g is not None, "le couchant ou la nuit n'a pas les mêmes formes que le jour : tout refaire"
             D[s, k], dit = alleger(D[s, k], g); dire(f"niveau-grece{s}/{nom(k)} :", dit)
-    [ecrire(D["", k], NIVEAU("") / nom(k), 1) for k in seuls]; fabriquer.page(PAGE(""), "niveau-grece"); C = {k: [m["carreaux"].reshape(-1, 7) for m in rangees(D["", k])] for k in seuls}; ou = lambda k: BRUT("") / f"bouts-{k}.npz"
+    [ecrire(D["", k], NIVEAU("") / nom(k), 1) for k in seuls]; fabriquer.page(PAGE(""), "niveau-grece"); C = {k: [m["carreaux"].reshape(-1, 7) for m in rangees(D["", k])] for k in seuls}
     with ThreadPoolExecutor(4) as E: V = list(E.map(lambda q: (q[0], dou(q[0], D["", q[0]], q[1], q[2], fin)), [q for k in seuls if k in A or not ou(k).exists() for q in couper(k)]))
     for k in {j for j, _ in V}: m, f, x = (np.maximum.reduce(q) for q in zip(*(r for j, r in V if j == k))); np.savez_compressed(ou(k), elargir(m), elargir(f), x)
     for s in LUMIERES:

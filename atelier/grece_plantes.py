@@ -252,9 +252,9 @@ class Jardin:
         if ombre:
             q = g.standard_normal((ombre, 3)); q /= np.linalg.norm(q, axis=1)[:, None]; c = np.array([x, y + a * .54, z]) + q * np.sqrt(g.random((ombre, 1))) * [l * .40, a * .40, l * .40]; u = g.standard_normal((ombre, 3)); w = np.cross(u, g.standard_normal((ombre, 3))); r = min(l, a) * .16 * np.sqrt(20 / max(ombre, 6)); u = u / np.linalg.norm(u, axis=1)[:, None] * r; w = w / np.linalg.norm(w, axis=1)[:, None] * r
             s.O[len(s.K) - 1] = np.stack([c - u - w, c + u - w, c + w * 1.2], 1)
-    def tronc(s, x, z, L, r, ton): b = s.v.poser((0, 0), (1, 0), (x, z)); b.rue_y = None; b.piece("tube", [np.array(p, float) for p in L], r, np.array(ton), n=5); return b
-    def planter(s, sorte, x, y, z, k=1., ton=None):
-        """une plante à sa place ; k : sa taille (pour un pot : la largeur du feuillage, en mètres)"""
+    def tronc(s, x, z, L, r, ton, n=5): b = s.v.poser((0, 0), (1, 0), (x, z)); b.rue_y = None; b.piece("tube", [np.array(p, float) for p in L], r, np.array(ton), n=n); return b
+    def planter(s, sorte, x, y, z, k=1., ton=None, chaux=False):
+        """une plante à sa place ; k : sa taille (pour un pot : la largeur du feuillage, en mètres) ; chaux : un tronc bien rond, blanchi jusqu'à une ligne nette sous les branches, comme sur un quai"""
         g = s.g; T = (1, 1, 1) if ton is None else ton; a = g.uniform(0, 6.283); c = np.cos(a), np.sin(a); s.pied = sorte
         if sorte in TIGES: x, y, z, k = s.reculer(sorte, x, y, z, k)
         if sorte == "geranium": s.carte(f"geranium{g.integers(1, 3)}", x, y - .10 * k, z, k * 1.25, k * 1.25, T, 4)
@@ -270,7 +270,9 @@ class Jardin:
             d = DESSINS[sorte + ("1" if sorte == "olivier" else "")]; haut = {"olivier": .95, "figuier": .45, "tamaris": 1.35}[sorte] * k; nom = lambda: sorte + str(g.integers(1, 3)) if sorte == "olivier" else sorte; E = {"olivier": (.55, .50, .43), "figuier": (.58, .55, .50), "tamaris": (.62, .56, .50)}[sorte]
             s.carte(nom(), x, y + haut, z, d[4] * k, d[5] * k, T, 44)
             for i in range(2): q = a + i * 2.6; s.carte(nom(), x + np.cos(q) * d[4] * .26 * k, y + haut * g.uniform(.8, 1.15), z + np.sin(q) * d[4] * .26 * k, d[4] * .62 * k, d[5] * .62 * k, np.array(T) * g.uniform(.94, 1.04), 12)
-            p = np.array([x, y, z], float); m = p + [c[0] * .16 * k, haut * .62, c[1] * .16 * k]; r = {"olivier": .20, "figuier": .11, "tamaris": .17}[sorte] * k; s.tronc(x, z, [p - [0, .4, 0], p + [c[1] * .06 * k, haut * .3, -c[0] * .06 * k], m], [r * 1.35, r, r * .85], E)
+            p = np.array([x, y, z], float); m = p + [c[0] * .16 * k, haut * .62, c[1] * .16 * k]; r = {"olivier": .20, "figuier": .11, "tamaris": .17}[sorte] * k
+            if not chaux: s.tronc(x, z, [p - [0, .4, 0], p + [c[1] * .06 * k, haut * .3, -c[0] * .06 * k], m], [r * 1.35, r, r * .85], E)
+            else: q = p + (m - p) * [.62, .78, .62]; b = s.tronc(x, z, [p - [0, .03, 0], q, m, m + (m - q) * .35], np.array([1.3, 1., .95, .4]) * .185 * k, E, 10); b.pleins = [(P, N, np.full((3, 3), (.965, .965, .955)) if i < 20 else C) for i, (P, N, C) in enumerate(b.pleins)]   # blanc d'un seul trait, vingt longues faces : la lumière se prend à leurs coins, de petites faces se verraient
             for i in range(3): q = a + i * 2.1; s.tronc(x, z, [m - [0, .05, 0], m + [np.cos(q) * .45 * k, .55 * k, np.sin(q) * .45 * k], m + [np.cos(q) * .95 * k, 1.35 * k, np.sin(q) * .95 * k]], [r * .7, r * .5, r * .25], E)
         elif sorte == "palmier":
             h = 5.2 * k; q = np.array([c[0], 0, c[1]]) * .5 * k; P = [np.array([x, y - .4, z]) + q * t * t + [0, (h + .4) * t, 0] for t in (0, .12, .35, .6, .85, 1.)]; s.tronc(x, z, P, [.27 * k, .19 * k, .155 * k, .145 * k, .15 * k, .19 * k], (.55, .46, .36)); u = P[-1]; s.carte("palme", u[0], u[1] - 1.85 * k, u[2], 4.1 * k, 4.1 * k, T, 26, biais=.7)
