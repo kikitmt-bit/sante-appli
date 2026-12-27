@@ -28,7 +28,7 @@ def ouvrir(b, x, y, l, h, sorte, tons, arc=0., prof=.2, cadre=None, volets=None,
     L = np.c_[F, np.full(len(F), o)]; f = b.fin; b.pres = True; b.ruban(np.r_[L, L[:1]], -O * prof, b.ton if getattr(b, "ton", None) is not None else BLANC); b.pres = False; b.fin = 1
     if cadre is not None: G = forme(x, y, l, h, arc, 8, .13); G[:2, 1] = y; b.plan((0, 0, o + .035), S, Y, bande(F, G), cadre)
     if rebord is not None: b.bloc((x - .10, y - .09, o), (x + l + .10, y, o + .09), rebord, "bd")
-    for i in range(seuil): b.bloc((x - .16 - .06 * i, y - .17 * (i + 1) if pied is None or i < seuil - 1 else min(pied, y - .17 * (i + 1)), o - .02), (x + l + .16 + .06 * i, y - .17 * i - .012, o + .30 + .28 * i), BLANC, "bd")   # un doigt plus bas que le creux de la porte : jamais deux sols au même endroit
+    for i in range(seuil): b.bloc((x - .16 - .06 * i, y - .17 * (i + 1) if pied is None or i < seuil - 1 else min(pied, y - .17 * (i + 1)), o - .02), (x + l + .16 + .06 * i, y - .17 * i - .006, o + .30 + .28 * i), BLANC, "bd")   # à peine plus bas que le creux de la porte : jamais deux sols au même endroit ; à douze millimètres, un fin pointillé gris se voyait au pied des portes
     b.fin = f
     if volets is not None: b.dessin((x - .03 - l * .52, y, o + .045), S, Y, (l * .52, h - arc), "volet", volets); b.dessin((x + l + .03, y, o + .045), S, Y, (l * .52, h - arc), "volet", volets)
     return F

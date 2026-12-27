@@ -3,6 +3,7 @@ Chaque face blanche est une « carte » : un rectangle de clarte.webp, l'image d
 (portes, volets) gardent la leur à leurs coins, comme dans batiment.py. fin : 0, toujours dessiné ; 1, de près seulement."""
 import cv2, numpy as np, mapbox_earcut
 from scipy import ndimage
+from scipy.spatial import cKDTree
 import batiment, emballage, grece_lumiere, grece_motifs, motifs
 from batiment import O, S, Y, souder
 from grece_lumiere import HEURE, ton
@@ -35,8 +36,8 @@ class Plan:
     """une face plate : o l'origine, u et v ses directions (u x v sort du mur), dans le pays"""
     def __init__(s, o, u, v, F, trous, ton, fin, lieu, bords): s.a0 = F.min(0); s.l, s.h = F.max(0) - s.a0; s.o, s.u, s.v, s.n = o, u, v, un(np.cross(u, v)); s.V, s.T = decouper(F, trous); s.trous = [np.asarray(t, float) for t in trous]; s.F = F; s.droit = len(F) == 4 and not len(trous) and abs(abs(aire(F)) - s.l * s.h) < 1e-6; s.ton, s.fin, s.lieu, s.bords = ton, fin, lieu, bords
     def coins(s): return s.o + s.V[:, :1] * s.u + s.V[:, 1:] * s.v, s.V - s.a0
-    def points(s, a, b):
-        e = min(.03, s.l * .2), min(.03, s.h * .2); q = s.a0[0] + np.clip(a, e[0], s.l - e[0]), s.a0[1] + np.clip(b, e[1], s.h - e[1]); N = np.broadcast_to(s.n, (len(a), 3)).copy()
+    def points(s, a, b, net=.03):
+        e = min(net, s.l * .2), min(net, s.h * .2); q = s.a0[0] + np.clip(a, e[0], s.l - e[0]), s.a0[1] + np.clip(b, e[1], s.h - e[1]); N = np.broadcast_to(s.n, (len(a), 3)).copy()
         if s.bords is not None:   # le dernier point avant une arête prend un peu de la lumière de l'autre face : l'arête est ronde, comme un mur passé à la chaux
             for k, n in zip((a < 1e-6, a > s.l - 1e-6, b < 1e-6, b > s.h - 1e-6), s.bords):
                 if n is not None: N[k] += np.asarray(n) * .75
@@ -66,8 +67,8 @@ class Grille:
                 s.C[:, :, i, j] = un(t)
         s.T = np.array([t for i in range(n - 1) for j in range(m - 1) for t in ((i * m + j, (i + 1) * m + j, (i + 1) * m + j + 1), (i * m + j, (i + 1) * m + j + 1, i * m + j + 1))]); p = G.reshape(-1, 3); s.T = s.T[np.linalg.norm(np.cross(p[s.T[:, 1]] - p[s.T[:, 0]], p[s.T[:, 2]] - p[s.T[:, 0]]), axis=1) > 1e-6]
     def coins(s): return s.G.reshape(-1, 3), np.stack(np.meshgrid(s.A, s.B, indexing="ij"), -1).reshape(-1, 2)
-    def points(s, a, b):
-        e = min(.03, s.l * .2), min(.03, s.h * .2); a, b = np.clip(a, e[0], s.l - e[0]), np.clip(b, e[1], s.h - e[1]); i, j = np.clip(np.searchsorted(s.A, a) - 1, 0, len(s.A) - 2), np.clip(np.searchsorted(s.B, b) - 1, 0, len(s.B) - 2); f, g = ((a - s.A[i]) / (s.A[i + 1] - s.A[i]))[:, None], ((b - s.B[j]) / (s.B[j + 1] - s.B[j]))[:, None]
+    def points(s, a, b, net=.03):
+        e = min(net, s.l * .2), min(net, s.h * .2); a, b = np.clip(a, e[0], s.l - e[0]), np.clip(b, e[1], s.h - e[1]); i, j = np.clip(np.searchsorted(s.A, a) - 1, 0, len(s.A) - 2), np.clip(np.searchsorted(s.B, b) - 1, 0, len(s.B) - 2); f, g = ((a - s.A[i]) / (s.A[i + 1] - s.A[i]))[:, None], ((b - s.B[j]) / (s.B[j + 1] - s.B[j]))[:, None]
         w = ((1 - f) * (1 - g), f * (1 - g), (1 - f) * g, f * g); G = s.G; return w[0] * G[i, j] + w[1] * G[i + 1, j] + w[2] * G[i, j + 1] + w[3] * G[i + 1, j + 1], un(w[0] * s.C[i, j, 0, 0] + w[1] * s.C[i, j, 1, 0] + w[2] * s.C[i, j, 0, 1] + w[3] * s.C[i, j, 1, 1]), .05
     def dedans(s, a, b): return None
 
@@ -259,6 +260,28 @@ def hauteurs(scene, P):
     P = np.ascontiguousarray(P, "f4"); d = lambda y: scene.terre.S.run(P, np.tile(np.array([[0, y, 0]], "f4"), (len(P), 1)), query="DISTANCE"); haut = d(1.); return np.where(haut < 60, -haut, np.minimum(d(-1.), 99.))
 
 
+def accorder(K, I, large=.6):
+    """deux morceaux d'un même mur posés bord à bord : au joint, la même lumière des deux côtés, la moyenne, et chacun retrouve la sienne en « large » mètres. Sinon, une marche de deux ou trois pour cent trace une ligne droite au milieu d'un muret bien lisse. Une grande marche (plus de 10 à 16 %) est une vraie limite d'ombre : on n'y touche pas"""
+    def bord(c, d, k): n = c.ny if d < 2 else c.nx; r = np.arange(n); q = np.full(n, (k, (c.nx if d < 2 else c.ny) - 1 - k)[d % 2]); return (r, q) if d < 2 else (q, r)
+    X, N, V, C, B = [], [], [], [], []
+    for c in K:
+        p = c.l / max(c.nx - 1, 1), c.h / max(c.ny - 1, 1)
+        if min(c.nx, c.ny) < 4 or max(p) > .6: continue   # au loin, rien de tout ça ne se voit
+        for d in range(4):
+            j, i = bord(c, d, 0); a, b = i * p[0], j * p[1]; w = c.dedans(np.clip(a, .02, c.l - .02), np.clip(b, .02, c.h - .02)); r = np.arange(len(i)) if w is None else np.flatnonzero(w); y, x = bord(c, d, 1)
+            X.append(c.points(a[r], b[r], 0)[0]); N.append(np.broadcast_to(c.n, (len(r), 3)) if hasattr(c, "n") else c.points(a[r], b[r])[1]); V.append(I[c.y + y[r], c.x + x[r]]); C.append(np.c_[np.full(len(r), len(B)), r]); B.append((c, d, p[d // 2]))
+    X, N, V, C = (np.concatenate(q) for q in (X, N, V, C)); W = cKDTree(X).query(X, 10, distance_upper_bound=.7)[1]; n = len(X); suit = np.r_[(C[1:, 0] == C[:-1, 0]) & (C[1:, 1] == C[:-1, 1] + 1), False]; loin, autre, sien = np.full(n, .02), np.zeros((n, 3)), np.full(n, -1)
+    for w in W.T:
+        for e in (0, 1):   # entre les deux points du bord d'en face les plus proches
+            a = w - e; k = np.flatnonzero((w < n) & (a >= 0)); k = k[suit[a[k]]]; k = k[(C[a[k], 0] != C[k, 0]) & ((N[a[k]] * N[k]).sum(1) > .95)]; a = a[k]; u = X[a + 1] - X[a]; t = np.clip(((X[k] - X[a]) * u).sum(1) / np.maximum((u * u).sum(1), 1e-9), 0, 1)[:, None]; d = np.linalg.norm(X[k] - X[a] - u * t, axis=1); m = d < loin[k]; k, a, t = k[m], a[m], t[m]; loin[k], autre[k], sien[k] = d[m], V[a] * (1 - t) + V[a + 1] * t, C[a, 0]
+    k = np.flatnonzero(sien >= 0); _, q, m = np.unique(C[k, 0] * len(B) + sien[k], return_inverse=True, return_counts=True); k = k[m[q] > 2]; ecart = (autre - V) / 2; fin = np.flatnonzero(np.diff(np.r_[-1, C[k, 0], -1]))   # un joint, pas deux bords qui se croisent
+    for a, b in zip(fin[:-1], fin[1:]):
+        c, d, p = B[C[k[a], 0]]; r, e = C[k[a:b], 1], ecart[k[a:b]]; fond = min(large, (c.l, c.h)[d // 2] / 2); g = np.clip((.16 - 2 * np.abs(e).max(1)) / .06, 0, 1)[:, None]
+        for z in range(int(fond / p) + 2):
+            y, x = bord(c, d, z); y, x = c.y + y[r], c.x + x[r]; I[y, x] += (e * np.clip(1 - (z - 1) * p / fond, 0, 1) if z else V[k[a:b]] + e - I[y, x]) * g
+    return len(fin) - 1
+
+
 def cuire(L, scene, distance, rayons=40):
     """la lumière de toutes les cartes -> l'image (1 = un mur blanc en plein soleil), et ce qu'elle occupe ; prise à leur vraie place, même pour une face qui a reculé (ecarter) : derrière l'autre face d'un mur sans épaisseur, elle serait noire"""
     K, plein, force = serrer(L, distance); P, N, E, ou, carre = [], [], [], [], []; I = np.zeros((TAILLE, TAILLE, 3), "f4"); vu = np.ones((TAILLE, TAILLE), bool)
@@ -279,7 +302,7 @@ def cuire(L, scene, distance, rayons=40):
         J[z] = ndimage.gaussian_filter(J[z], (.7, .7, 0), mode="nearest")   # le bord d'une ombre en biais, sur ces points de 20 cm, montait en petites marches
     I = ton(I + J).astype("f4"); plat = np.abs(N[:, 1]) > .7; a, b = np.where(plat, P[:, 0], P[:, 0] + P[:, 2]), np.where(plat, P[:, 2], P[:, 1] * 1.6)   # la chaux passée au pinceau : à peine quelques nuances
     pied = np.where(np.abs(N[:, 1]) < .7, np.clip(.88 + .27 * H, .76, 1), 1)[:, None] ** (1.05, .95, .8)   # au ras du sol, une ombre douce ; en ligne droite de part et d'autre du sol, pour suivre une pente sans marches d'escalier
-    I[i, j] *= (1 + .010 * bruit(a, b, 1.7, 91) + .006 * bruit(a, b, .5, 92))[:, None] * pied; return I, dict(cartes=len(K), rempli=round(float(plein), 2), serre=round(float(force), 2), points=len(P))
+    I[i, j] *= (1 + .010 * bruit(a, b, 1.7, 91) + .006 * bruit(a, b, .5, 92))[:, None] * pied; n = accorder(K, I); return I, dict(cartes=len(K), rempli=round(float(plein), 2), serre=round(float(force), 2), points=len(P), joints=n)
 
 
 def uv(c, q): return np.c_[c.x + .5 + q[:, 0] / max(c.l, 1e-9) * (c.nx - 1), c.y + .5 + q[:, 1] / max(c.h, 1e-9) * (c.ny - 1)] / TAILLE
