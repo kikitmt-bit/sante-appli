@@ -95,5 +95,6 @@ function ombreAuSol(g, S) {
   TUBES.forEach((L, i) => { p.set(L[0], L[1], L[2]).applyMatrix4(M); U.uTa.value[i].set(p.x, p.y, p.z, 0); p.set(L[3], L[4], L[5]).applyMatrix4(M); U.uTb.value[i].set(p.x, p.y, p.z, 0); });
   if (X) { U.uAv.value.set(...X.av).applyMatrix4(M); U.uAr.value.set(...X.ar).applyMatrix4(M); U.uRayon.value.set(X.av[1], X.ar[1]).multiplyScalar(g.scale.x); if (X.engin) for (const k of ["uTa", "uTb"]) for (const q of U[k].value) q.set(0, -1e4, 0, 0); }
   else { U.uAr.value.set(0, .34, -.42).applyMatrix4(M); U.uAv.value.set(0, .34, .58).applyMatrix4(M); } U.uEssieu.value.set(M.elements[0], M.elements[1], M.elements[2]).normalize();
-  const avant = renderer.getRenderTarget(); renderer.setRenderTarget(S.cible); renderer.render(S.scene, S.oeil); renderer.setRenderTarget(avant);
+  const avant = renderer.getRenderTarget(), compte = renderer.info.render, vrai = Object.assign({}, compte); renderer.setRenderTarget(S.cible); renderer.render(S.scene, S.oeil); renderer.setRenderTarget(avant);
+  Object.assign(compte, vrai);   // le compteur reste celui de la vraie image : le jeu y lit si elle est chargée (CHARGE, VIE.lourd), les essais aussi
 }
