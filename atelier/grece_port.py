@@ -16,11 +16,12 @@ bord = lambda v, u: next(d for d in np.arange(3., 14., .05) if v.R.eau(*v.point(
 
 # ---- le quai ----
 def quai(v):
-    """le mur du quai, jusqu'à l'eau ; sa margelle claire ; les bornes d'amarrage"""
-    P = np.array(QUAI, float); y = 1.9; n = droite(P); c = np.array([-420., 175.]); L = tirer(P, 4.8)
-    for a, b_ in zip(L[:-1], L[1:]):
+    """le mur du quai, jusqu'à l'eau ; sa margelle claire, coupée en biais à chaque angle (des blocs droits laissaient là une encoche ouverte) ; les bornes d'amarrage"""
+    P = np.array(QUAI, float); y = 1.9; L = tirer(P, 4.8); D = np.diff(L, axis=0); biais = np.tan(np.r_[0, np.arctan2(D[:-1, 0] * D[1:, 1] - D[:-1, 1] * D[1:, 0], (D[:-1] * D[1:]).sum(1)), 0] / 2)
+    for a, b_, i0, i1 in zip(L[:-1], L[1:], biais[:-1], biais[1:]):
         d = b_ - a; l = np.hypot(*d); e = d / l; b = v.poser(a, e, (a + b_) / 2); b.muret = b.reflet = True; m = (a + b_) / 2; s = 1 if v.R.eau(*(m + np.array([-e[1], e[0]]) * .6)[:, None])[0] < 0 else -1   # de quel côté est l'eau
-        q = (lambda x: (x, 0, 0)) if s > 0 else (lambda x: (l - x, 0, 0)); u = S if s > 0 else -S; b.carreler(np.array(q(0)) + Y * 0, u, Y, (l, y - .02), "blocs", PIERRE * .96); b.bloc((-.02, y - .02, -.42 if s > 0 else -.10), (l + .02, y + .13, .10 if s > 0 else .42), PERLE, "bsS")
+        q = (lambda x: (x, 0, 0)) if s > 0 else (lambda x: (l - x, 0, 0)); u = S if s > 0 else -S; b.carreler(np.array(q(0)) + Y * 0, u, Y, (l, y - .02), "blocs", PIERRE * .96)
+        z0, z1 = (-.42, .10) if s > 0 else (-.10, .42); x0, x1, w0, w1 = i0 * z1, l - i1 * z1, i0 * z0, l - i1 * z0; b.plan((x0, y - .02, z1), S, Y, (x1 - x0, .15), PERLE, bords=(None, None, None, Y)); b.plan((w1, y - .02, z0), -S, Y, (w1 - w0, .15), PERLE, bords=(None, None, None, Y)); b.plan((0, y + .13, z1), S, -O, [(x0, 0), (x1, 0), (w1, .52), (w0, .52)], PERLE, bords=(None, None, O, -O))
     for u in (6, 19, 33, 47, 61, 78, 96, 112, 128, 146, 164): d = bord(v, u); borne(v, *v.point(u, -(d - .62)))
     for x, z in ((-485.8, 160.2), (-494.6, 178.4), (-505.2, 171.6)): borne(v, x, z)
 

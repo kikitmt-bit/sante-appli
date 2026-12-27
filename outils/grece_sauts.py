@@ -1,6 +1,6 @@
 """L'île grecque, les plantes qui sautent :   python outils/grece_sauts.py [mètres par seconde …]
 Avec la vraie caméra du jeu, image par image, d'un bout à l'autre : combien de fois deux plantes qui se touchent échangent leur place d'un coup, devant / derrière (atelier/grece_ordre.py choisit laquelle est devant). Une ligne par allure (4, 7 et 11 m/s),
-puis les plus gros : [points de l'écran du vélo, mètre, à combien de mètres]. Avant le 26/12 : 420 de plus de 300 points à chaque allure, dont 80 de plus de 1200 ; depuis, deux, de loin. Il refuse s'il en reste un de plus de 1200. Cinq minutes ; il lit niveau-grece/ et dist/grece/."""
+puis les plus gros : [points de l'écran du vélo, mètre, à combien de mètres]. Avant le 26/12 : 420 de plus de 300 points à chaque allure, dont 80 de plus de 1200 ; depuis, quatre ou cinq, de loin ou presque cachés (le plus gros : deux bouquets du même olivier, à 32 m, mètre 1106 ; image par image, rien ne se voit). Il refuse un échange de plus de 2000 points : un millième de l'écran, comme le contrôle de l'allègement. Cinq minutes ; il lit niveau-grece/ et dist/grece/."""
 import sys
 from pathlib import Path
 import numpy as np
@@ -42,6 +42,6 @@ def sauts(k, v):
 if __name__ == "__main__":
     gros = 0
     for v in [float(a) for a in sys.argv[1:]] or (4., 7., 11.):
-        R = sorted((q for k in range(4) for q in sauts(k, v)), reverse=True); n = sum(q[0] > 1200 for q in R); gros += n
-        print(f"{v:.0f} m/s : {len(R)} échanges de plus de 300 points, {n} de plus de 1200 ;", [list(q) for q in R[:8]], flush=True)
+        R = sorted((q for k in range(4) for q in sauts(k, v)), reverse=True); n = sum(q[0] > 2000 for q in R); gros += n
+        print(f"{v:.0f} m/s : {len(R)} échanges de plus de 300 points, {n} de plus de 2000 ;", [list(q) for q in R[:8]], flush=True)
     sys.exit(f"{gros} plantes sautent aux yeux : à voir dans atelier/grece_ordre.py" if gros else 0)

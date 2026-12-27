@@ -227,6 +227,9 @@ class Murs:
         if not len(k) or not len(j): return None
         n = s.S.N[q["primID"][k]].astype(float); m = np.abs(n[:, 1]) < .5; k, n = k[m], n[m] * [1, 0, 1]; n /= np.linalg.norm(n, axis=1, keepdims=True); c = (n * D[k]).sum(1); n *= -np.sign(c)[:, None]; t = q["tfar"][k]; d = t * np.abs(c); H = O[k] + D[k] * t[:, None]
         m = (d < r) & ((((s.E[j] - H[:, None]) * n[:, None]).sum(-1) < -.2).mean(1) > .3); return (float(d[m].min()), n[m][d[m].argmin()]) if m.any() else None   # la moitié des yeux les plus proches, ou presque, sont de l'autre côté
+    def cache(s, p, hauts):
+        """la part des yeux les plus proches qui ne voient pas l'axe d'une plante : un mur passe vraiment entre elle et nous (le bord d'une fenêtre derrière elle, lui, ne cache rien)"""
+        E = np.tile(s.E[s.A.query([p[0], p[2]], 16)[1]], (len(hauts), 1)); O = np.repeat([[p[0], p[1] + h, p[2]] for h in hauts], 16, 0); D = E - O; l = np.linalg.norm(D, axis=1); return float((s.S.S.run(O.astype("f4"), (D / l[:, None]).astype("f4"), query="DISTANCE") < l - .05).mean())
     def dedans(s, p):
         """cette plante est-elle dans une maison ? un toit au-dessus d'elle, vu par-dessous, et des murs vus de dos autour"""
         O = np.array(p, float) + [(0, .35, 0), (.3, .35, 0), (-.3, .35, 0), (0, .35, .3), (0, .35, -.3)]; q = s.S.S.run(O.astype("f4"), np.tile([[0, 1, 0]], (5, 1)).astype("f4"), output=1); k = (q["primID"] >= 0) & (q["tfar"] > 1.2) & (q["tfar"] < 6)
@@ -245,7 +248,7 @@ def ajouter_lampes(scene, P, C, bouquets=None):
 
 class Jardin:
     """tout ce qui est planté : les cartes, les troncs (dans une maison à part, éclairés comme le reste), et des feuilles éparses pour les ombres"""
-    def __init__(s, rue): s.v, s.R, s.g = rue, rue.R, np.random.default_rng(77); s.K, s.O, s.touffe, s.B, s.pied, s.murs, s.branches = [], {}, [], [], None, Murs(rue), []   # B : pour chaque carte, sa sorte de plante ; None : elle grimpe sur un mur
+    def __init__(s, rue): s.v, s.R, s.g = rue, rue.R, np.random.default_rng(77); s.K, s.O, s.touffe, s.B, s.pied, s.murs, s.branches, s.tiges = [], {}, [], [], None, Murs(rue), [], {}   # B : pour chaque carte, sa sorte de plante ; None : elle grimpe sur un mur ; tiges : le numéro de sa plante, et sa place le long de la tige
     def carte(s, nom, x, y, z, l, a, ton=(1, 1, 1), ombre=12, miroir=None, biais=None):
         """un dessin planté en (x, y, z), large de l, haut de a ; ombre : combien de feuilles l'imitent pour la lumière"""
         d = DESSINS[nom]; g = s.g; s.B.append(s.pied); s.K.append((nom, x, y, z, l, a, np.array(ton, float) * g.uniform(.95, 1.05), d[7] * l / d[4] if biais is None else biais, g.random() < .5 if miroir is None else miroir))
@@ -291,8 +294,9 @@ class Jardin:
     def grimper(s, P, ton=None, w=1.2):
         """une bougainvillée qui suit une ligne de points (le dessus d'une porte, le haut d'un mur)"""
         g = s.g; T = (1, 1, 1) if ton is None else ton; s.pied = None; P = np.asarray(P, float); D, U, _, C, gx, gz = s.R.place_axe(P[:, 0], P[:, 2]); place = D - C * (demi(U) - 1.6)   # jusqu'à la ligne du cycliste
+        plante = len(s.K)
         for i, p in enumerate(P):
-            q = w * g.uniform(.8, 1.2); m = max(0., 1.12 + .62 * q - place[i]); r = min(m, .25); q -= (m - r) / .62; x, z = p[0] + gx[i] * r, p[2] + gz[i] * r   # dans une ruelle étroite, elle se serre contre son mur, puis se fait plus petite : rien au-dessus de la route
+            s.tiges[len(s.K)] = plante, i; q = w * g.uniform(.8, 1.2); m = max(0., 1.12 + .62 * q - place[i]); r = min(m, .25); q -= (m - r) / .62; x, z = p[0] + gx[i] * r, p[2] + gz[i] * r   # dans une ruelle étroite, elle se serre contre son mur, puis se fait plus petite : rien au-dessus de la route
             s.carte("bougain3" if g.random() < .4 else f"bougain{g.integers(1, 3)}", x, p[1] - q * .55, z, q, q * (1.2 if g.random() < .4 else 1), np.array(T) * g.uniform(.95, 1.05), 9, biais=.45)
 
     # ---- la lumière, le paquet ----
@@ -309,6 +313,7 @@ class Jardin:
         """une plante basse trop près d'un mur qui la cache : chaque carte s'en écarte de sa demi-largeur, ou rapetisse (une plante en pot ne quitte pas son pot, ni une branche son arbre), et elle ne s'avance plus vers nous ; coincé entre deux murs, un bouquet s'en va -> combien"""
         n, parties = 0, set()
         for i, (nom, x, y, z, l, a, ton, biais, miroir) in enumerate(s.K):
+            if s.B[i] is None and s.murs.cache((x, y, z), [a * q for q in (.15, .35, .6, .85)]) < .3: continue   # rien ne la cache : le bord d'une fenêtre, derrière elle, passait pour un mur devant elle, et des bouquets partaient pour rien ; « serrer » s'occupe de sa façade
             x0, z0, l0 = x, z, l; loin, petit = (.12, .7) if s.B[i] in ("geranium", "basilic", "agave") else (.35, .8) if s.B[i] in TIGES else (.5, .55) if s.B[i] is None else (.8, .55)
             for _ in range(2):
                 h = [a * q for q in (.15, .35, .6, .85)]; q = s.murs.devant((x, y, z), l * .44 + biais, h); manque = l * .44 - q[0] if q else 0.
@@ -320,25 +325,24 @@ class Jardin:
             if s.B[i] in ("bougainvillier", None) and (q := s.murs.devant((x, y, z), l * .44, [a * h for h in (.15, .35, .6, .85)])) and l * .44 - q[0] > .08: parties.add(i)
         s.oter(parties); return n
     def serrer(s, S, planche):
-        """une plante basse, ou en pot, ou une bougainvillée tout près d'un mur ou d'un rocher : sa carte, tournée vers nous, y entrait par le côté et s'arrêtait d'un trait droit. Elle s'en écarte de ce qu'il faut (à peine, dans un pot), sinon elle est un peu plus petite ; plantée dans l'épaisseur d'un muret, elle s'en va. Où la façade touche la route, la liane reste mince : une fleur de plus entre deux, sinon c'étaient des boules le long du tronc -> combien"""
-        place = {"geranium": (.12, .7), "basilic": (.12, .7), "agave": (.12, .7), "laurier": (.35, .8), "vigne": (.8, .55), "barbarie": (.5, .7), "thym": (.6, .6), "genet": (.6, .6), "epis": (.6, .6), "caprier": (.6, .6), "bougainvillier": (.4, .7), None: (.4, .6)}; larges, n, parties, minces, H = {}, 0, set(), set(), np.array([.12, .28, .4, .5, .62, .78])
+        """une plante basse, ou en pot, ou une bougainvillée tout près d'un mur ou d'un rocher : sa carte, tournée vers nous, y entrait par le côté et s'arrêtait d'un trait droit. Elle s'en écarte de ce qu'il faut (à peine, dans un pot), sinon elle est un peu plus petite ; plantée dans l'épaisseur d'un muret, elle s'en va. Une grimpante reste d'un seul tenant : une fleur de plus dans chaque trou, sinon c'étaient des boules le long du tronc, ou un bouquet tout seul sur un mur -> combien"""
+        place = {"geranium": (.12, .7), "basilic": (.12, .7), "agave": (.12, .7), "laurier": (.35, .8), "vigne": (.8, .55), "barbarie": (.5, .7), "thym": (.6, .6), "genet": (.6, .6), "epis": (.6, .6), "caprier": (.6, .6), "bougainvillier": (.4, .7), None: (.4, .6)}; larges, parties, H = {}, set(), np.array([.12, .28, .4, .5, .62, .78])
         from grece_formes import bouge
         from grece_lumiere import Scene
         facades = np.concatenate([q for b in s.v.L if not bouge(b) for q in [c.coins()[0][c.T] for c in b.cartes] + ([b.tri("dessins")[0]] if b.dessins else [])]); facades = facades[np.linalg.norm(np.cross(facades[:, 1] - facades[:, 0], facades[:, 2] - facades[:, 0]), axis=1) > 1e-5]; facades = Scene(facades, np.full((len(facades), 3), .5)).S   # avec les vitres, les portes et les volets, sans les troncs
         def large(nom):   # à six hauteurs, jusqu'où va le dessin, de chaque côté de son milieu
             if nom not in larges: x, y, l, h = DESSINS[nom][:4]; larges[nom] = np.array([np.abs(np.flatnonzero(r) / l - .5).max() if r.any() else 0. for r in (planche[y:y + h, x:x + l, 1] > .46)[(h * (1 - H)).astype(int)]])
             return larges[nom]
-        for i, (nom, x, y, z, l, a, ton, biais, miroir) in enumerate(s.K):
-            if s.B[i] not in place: continue
-            loin, petit = place[s.B[i]]; fleur = s.B[i] in (None, "bougainvillier"); d = s.murs.axe[np.maximum(int(s.murs.A.query([x, z])[1]) - np.array([1, 2, 4, 7]), 0)]; f = np.tile(np.repeat(np.c_[d[:, 0], 0 * d[:, 0], d[:, 1]], 6, 0), (2, 1)); d = np.c_[-d[:, 1], 0 * d[:, 0], d[:, 0]]; D = np.repeat(np.r_[d, -d], 6, 0); p0 = np.array([x, y, z]); sol = lambda: float(s.v.sol([x, z])[0]); h0 = sol(); pot = fleur or s.B[i] in ("geranium", "basilic") or y - h0 > .08; bord = np.tile(H < .2, 8) & (pot and not fleur)   # le bord de son propre pot n'est pas un mur
+        def ajuster(i):   # -> 1 si elle a bougé
+            nom, x, y, z, l, a, ton, biais, miroir = s.K[i]; loin, petit = place[s.B[i]]; fleur = s.B[i] in (None, "bougainvillier"); d = s.murs.axe[np.maximum(int(s.murs.A.query([x, z])[1]) - np.array([1, 2, 4, 7]), 0)]; f = np.tile(np.repeat(np.c_[d[:, 0], 0 * d[:, 0], d[:, 1]], 6, 0), (2, 1)); d = np.c_[-d[:, 1], 0 * d[:, 0], d[:, 0]]; D = np.repeat(np.r_[d, -d], 6, 0); p0 = np.array([x, y, z]); sol = lambda: float(s.v.sol([x, z])[0]); h0 = sol(); pot = fleur or s.B[i] in ("geranium", "basilic") or y - h0 > .08; bord = np.tile(H < .2, 8) & (pot and not fleur)   # le bord de son propre pot n'est pas un mur
             def cotes():   # ce qui coupe une fleur entrée dans un creux de fenêtre, c'est la vitre ou la porte, ou la façade entre elle et nous
                 O = np.tile(np.c_[np.full(6, x), y + H * a, np.full(6, z)], (8, 1)); run = lambda O, D: (facades if fleur else S).run(O.astype("f4"), D.astype("f4"), query="DISTANCE"); t = run(O, D)
                 if fleur: vide = run(O, -f); t = np.minimum(t, np.min([np.where(vide > q, run(O - q * f, D), 99.) for q in (.3, .6)], 0))
                 return np.where(bord, 99., t).reshape(2, 4, 6)
             manque = lambda t: (np.tile(large(nom) * l, 8).reshape(t.shape) - t).max(2)   # de chaque côté : ce qui entre dans le mur ou, au-dessous de zéro, la place qui reste
             t = cotes(); q = manque(t); l0, a0 = l, a
-            if q.max() < .015: continue
-            if not pot and t[:, :, 1:4].min((1, 2)).sum() < .55: parties.add(i); continue
+            if q.max() < .015: return 0
+            if not pot and t[:, :, 1:4].min((1, 2)).sum() < .55: parties.add(i); return 0
             for _ in range(3 if fleur else 1):
                 c, k = np.unravel_index(q.argmax(), q.shape); m = -D[(c * 4 + k) * 6]; u = min(q[c, k] + .02, loin, max(0., -q[1 - c].max()))
                 if fleur: e, v, _, o, gx, gz = (float(w[0]) for w in s.R.place_axe(x, z)); w = -(m[0] * gx + m[2] * gz); u = min(u, max(0., e - o * (demi(v) - 1.6) - 1.12 - .62 * l) / w) if w > .1 else u   # jamais au-dessus du cycliste
@@ -347,14 +351,16 @@ class Jardin:
                 if e > .999 or not fleur: break
                 q = manque(cotes())
                 if q.max() < .015: break
-            y += (sol() - h0) * (not pot); s.K[i] = nom, x, y, z, l, a, ton, biais, miroir; n += 1; fleur and l < .8 * l0 and minces.add(i)
+            y += (sol() - h0) * (not pot); s.K[i] = nom, x, y, z, l, a, ton, biais, miroir
             if i in s.O: s.O[i] = np.array([x, y + .54 * a, z]) + (s.O[i] - p0 - [0, .54 * a0, 0]) * l / l0   # son ombre avec elle, à sa taille
-        for i in sorted(minces & {i - 1 for i in minces}):
-            A, B = s.K[i:i + 2]; p, q = (np.array(k[1:6]) for k in (A, B)); m = np.round(A[6] / B[6], 4)
-            if m.max() == m.min() and np.linalg.norm(p[:3] - q[:3]) < 1.3: s.K.append((B[0], *(p + q) / 2, A[6], (A[7] + B[7]) / 2, not A[8])); s.B.append(None); i in s.O and s.O.update({len(s.K) - 1: s.O[i] + (q - p)[:3] / 2})
-        s.oter(parties); return n + len(parties)
+            return 1
+        n = sum(ajuster(i) for i, b in enumerate(s.B) if b in place); s.oter(parties); L = sorted(s.tiges, key=s.tiges.get)
+        for i, j in zip(L, L[1:]):   # deux bouquets voisins d'une même plante : pas plus de quatre dixièmes de leurs largeurs entre leurs milieux
+            A, B = s.K[i], s.K[j]; p, q = (np.array(k[1:6], float) for k in (A, B)); d = (q - p)[:3] + [0, (q[4] - p[4]) / 2, 0]; m = int(np.ceil(np.linalg.norm(d) / (.38 * (p[3] + q[3])) - .08)) if s.tiges[i][0] == s.tiges[j][0] else 1
+            for t in np.arange(1, m) / max(m, 1): e = len(s.K); s.K.append((B[0], *(p + (q - p) * t), A[6], A[7] + (B[7] - A[7]) * t, not A[8])); s.B.append(None); s.tiges[e] = s.tiges[i][0], s.tiges[i][1] + t; i in s.O and s.O.update({e: s.O[i] + (q - p)[:3] * t}); n += 1 + 0 * ajuster(e)
+        return n + len(parties)
     def oter(s, parties):
-        reste = [i for i in range(len(s.K)) if i not in parties]; s.O = {j: s.O[i] for j, i in enumerate(reste) if i in s.O}; s.K, s.B = [s.K[i] for i in reste], [s.B[i] for i in reste]
+        reste = [i for i in range(len(s.K)) if i not in parties]; s.O, s.tiges = ({j: d[i] for j, i in enumerate(reste) if i in d} for d in (s.O, s.tiges)); s.K, s.B = [s.K[i] for i in reste], [s.B[i] for i in reste]
         if hasattr(s, "pose"): s.pose = s.pose[reste]   # la pente de chacune part avec elle (avant le 26/12, 3 700 plantes penchaient comme leur voisine)
     def recoller(s, L):
         """une carte se dessine un peu en avant de sa place (son biais), pour ne pas être tranchée par ce qu'elle touche ; mais par le creux d'une fenêtre, au coin d'un mur ou au travers, un bout de fleur s'y montrait tout seul, détaché de sa plante. Vue de la route, tous les deux mètres, de 2 à 40 mètres avant elle, chaque carte garde le plus grand biais sans morceau détaché ; et un bouquet à cheval sur un mur, dont on ne verrait jamais que des bouts, s'en va -> (biais changés, bouquets ôtés)"""

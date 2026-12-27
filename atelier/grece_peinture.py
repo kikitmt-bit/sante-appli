@@ -70,12 +70,22 @@ def sens(R, x, z):
     gx, gz = raideur(R, x, z, 4.); return lisse(-.5, .5, 2 * gx * gz / (gx * gx + gz * gz + 1e-6))
 
 
-def couleurs(R, x, z, h, raide, falaise, bati=None, herbe=None):
-    """la couleur de ce qui ne se roule pas, en chaque point ; falaise : son image ; bati(x, z) : la distance à la maison la plus proche ; herbe : garrigue(…)"""
+def terrasses(R, x, z, h, raide):
+    """les murets des vieilles terrasses, qui suivent la pente -> la pierre, et la terre un peu plus claire à son pied, de 0 à 1"""
+    q = h / 3.1 + .55 * bruit(x, z, 90, 65) + .12 * bruit(x, z, 21, 62); t = q - np.floor(q); zone = lisse(-.35, .35, bruit(x, z, 170, 66)) * lisse(.05, .10, raide) * lisse(.42, .28, raide) * lisse(20, 45, R.eau(x, z)) * (1 - lisse(26, -14, polygone(SOLIDE, x, z))); large = np.clip(1.5 * raide / 3.1, .02, .3); return lisse(large, large * .5, t) * zone * .85, lisse(.75, .98, t) * zone * .5
+
+
+def entiers(M, f, pas):
+    """d'un muret coupé par la route, il restait parfois deux ou trois mètres de l'autre côté : tout seuls au bord du goudron, ils faisaient une tache brune (27/12, mètre 3 735). Au-dessous de dix mètres, rien. M : la pierre de terrasses, sur toute l'image ; f : la distance à ce qui se roule -> 1 où le muret reste"""
+    L, n = ndimage.label((M > .12) & (f > 0), np.ones((3, 3))); long = [np.hypot(*(c.stop - c.start for c in o)) * pas > 10 for o in ndimage.find_objects(L)]; return ndimage.binary_dilation(np.r_[False, long][L].astype(bool), iterations=2)
+
+
+def couleurs(R, x, z, h, raide, falaise, bati=None, herbe=None, muret=1.):
+    """la couleur de ce qui ne se roule pas, en chaque point ; falaise : son image ; bati(x, z) : la distance à la maison la plus proche ; herbe : garrigue(…) ; muret : entiers(…)"""
     n1, n2, n3, n4 = bruit(x, z, 58, 61), bruit(x, z, 21, 62), bruit(x, z, 7.5, 63), bruit(x, z, 3.2, 64); mer = R.eau(x, z); C = SOL + (HERBE - SOL) * lisse(-.9, .7, n1 + .5 * n2)[:, None]
     def poser(ton, k): C[:] = C + (np.asarray(ton) - C) * np.clip(k, 0, 1)[:, None]
     poser(OCRE, lisse(.5, 1.6, -n1 + .4 * n2) * .75); village = lisse(26, -14, polygone(SOLIDE, x, z)); axe = R.arbre.query(np.c_[x, z])[0]; poser(DORE, (garrigue(R, x, z) if herbe is None else herbe) * .9)
-    q = h / 3.1 + .55 * bruit(x, z, 90, 65) + .12 * n2; t = q - np.floor(q); zone = lisse(-.35, .35, bruit(x, z, 170, 66)) * lisse(.05, .10, raide) * lisse(.42, .28, raide) * lisse(20, 45, mer) * (1 - village); large = np.clip(1.5 * raide / 3.1, .02, .3); poser(PIERRE, lisse(large, large * .5, t) * zone * .85); poser(C * 1.09, lisse(.75, .98, t) * zone * .5)   # les murets des vieilles terrasses, qui suivent la pente
+    pierre, clair = terrasses(R, x, z, h, raide); poser(PIERRE, pierre * muret); poser(C * 1.09, clair)
     poser(POUSSIERE, village * .55); poser(CIMENT, village * lisse(-.1, .7, n2 + .4 * n3) * .7); H, L = falaise.shape[:2]; j = np.clip((coupe(R, x, z, h) * H).astype(int), 0, H - 1); k = sens(R, x, z)[:, None]; r = (falaise[j, ((x + z) / 256 * L).astype(int) % L] * (1 - k) + falaise[j, ((x - z) / 256 * L).astype(int) % L] * k) / 255.; pres = lisse(70, 30, axe); raide = raide - talus(R, x, z); poser(r, lisse(.68 + .14 * pres, .98 + .18 * pres, raide)); poser(r * .4 + V(196, 172, 140) * .6, lisse(.46, .68, raide) * (1 - lisse(.68, .98, raide)) * (1 - .55 * pres))   # la roche, et ses éboulis ; près de la route, c'est la matière « roche » qui la peint, d'un trait net
     if bati is not None: d = bati(x, z); poser(CHAUX * (1 + .035 * n3 + .02 * n4)[:, None], (lisse(9., 2.2, d) * village + lisse(2.9, 1.1, d + .9 * n4) * (1 - village)) * .92)   # entre les maisons du village, tout est cimenté et passé à la chaux ; une maison des champs a seulement sa bordure
     poser(SEL, lisse(4.2, 1.6, h + .5 * n3) * lisse(-.2, .2, mer) * .7); poser(MOUILLE, lisse(1.15, .35, h + .25 * n3) * .9); return C

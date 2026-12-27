@@ -68,7 +68,7 @@ def devant(v, b, w, g, libre=1.):
 roses = lambda g: tirage(g, ((1., 1., 1.), 66), ((.88, .94, 1.22), 16), ((1.14, 1.30, .72), 12), ((1.18, 1.75, 1.45), 6))   # le rose vif, le violet, l'orangé, le rose pâle
 def grimpante(v, b, g, x0, x1, haut, o=.30, w=1.15):
     """une bougainvillée sur la façade : elle monte en x0 et file jusqu'à x1 sous le toit, ou au-dessus de la porte"""
-    y = b.rue_y(x0); s = 1 if x1 > x0 else -1; n = max(2, int(abs(x1 - x0) / .72)); L = [(x0 + g.uniform(-.12, .12), y + h, o * (.6 + .4 * h / 2)) for h in np.arange(1.25, haut - y - .3, .62)] + [(x0 + s * i * .72, haut + .16 * np.sin(i * 1.7) - .05 * i, o + .10 * g.random()) for i in range(n + 1)]
+    y = b.rue_y(x0); s = 1 if x1 > x0 else -1; n = max(2, int(abs(x1 - x0) / .72)); k = len(np.arange(1.25, haut - y - .3, .62)); L = [(x0 + g.uniform(-.12, .12), y + h, o * (.6 + .4 * h / 2)) for h in 1.25 + np.arange(k) * (haut - y - 1.25) / max(k, 1)] + [(x0 + s * i * .72, haut + .16 * np.sin(i * 1.7) - .05 * i, o + .10 * g.random()) for i in range(n + 1)]
     X = [q[0] for q in L if q[1] < y + 2.2]; u = v.R.voie.place(*b.o[:, None])[1]; m = max(X) + .12 if (v.axe(u + 1)[0] - v.axe(u)[0])[0] @ b.e > 0 else min(X) - .12   # le tronc est derrière ses premières fleurs, pour qui arrive : devant, il les coupait en deux
     v.plantes.append(("grimper", b.poser(np.array(L, float)), roses(g), w)); b.fin = 1; b.piece("tube", [(m, y - .1, o * .5), (m + .05, y + .8, o * .9), (m, y + 1.6, o * 1.3)], [.05, .04, .03], (.45, .37, .30), n=5); b.fin = 0
 
