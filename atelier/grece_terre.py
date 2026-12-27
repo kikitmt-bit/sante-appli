@@ -30,10 +30,13 @@ def grain(graine=7):
         for q in range(n): P = brin(O[q], a[q], L[q], w[q], K[q], .010); peindre(B, brin(O[q], a[q], L[q], w[q], K[q], .014) - VERS * .004, rang); peindre(T, P - VERS * .006, 74)
         for q in g.permutation(n): peindre(T, brin(O[q], a[q], L[q], w[q], K[q]), np.clip(g.normal(182, 24), 122, 238))
     # les cailloux : une ombre, une face, une lumière ; par petits groupes
+    h = np.random.default_rng(graine + 1)
     for _ in range(74):
         c = g.uniform(0, PERIODE, 2)
         for k in range(g.integers(1, 5)):
-            r = g.uniform(.013, .047) * (1.25 if k == 0 else .75); p = c + g.normal(0, .11, 2) * (k > 0); m = g.integers(6, 9); a = np.sort(g.uniform(0, 6.283, m) * .35 + np.arange(m) * 6.283 / m * 1.); F = p + r * np.c_[np.cos(a) * g.uniform(.9, 1.3), np.sin(a)] * g.uniform(.82, 1.1, (m, 1))
+            r = g.uniform(.013, .047) * (1.25 if k == 0 else .75); p = c + g.normal(0, .11, 2) * (k > 0); m = g.integers(6, 9); a = (np.arange(m) + .55 * g.random(m)) * 6.283 / m; F = r * np.c_[np.cos(a) * g.uniform(.9, 1.3), np.sin(a)] * g.uniform(.82, 1.1, (m, 1)); q = h.uniform(0, 3.14)
+            for _ in range(2): F = np.stack([F * .78 + np.roll(F, -1, 0) * .22, F * .22 + np.roll(F, -1, 0) * .78], 1).reshape(-1, 2)   # ses coins sont usés : un caillou carré se remarquait
+            F = p + F @ [[np.cos(q), np.sin(q)], [-np.sin(q), np.cos(q)]]
             for I, t in ((T, 62), (B, 255)): peindre(I, F - VERS * r * .55, t); peindre(I, F, t)
             peindre(B, F + (F - p) * .12, 255); peindre(T, F, g.uniform(150, 178)); peindre(T, p + (F - p) * .62 + VERS * r * .20, g.uniform(196, 222))
     for _ in range(70):   # de petites pousses, isolées : elles se voient partout, comme les cailloux
