@@ -38,10 +38,16 @@ def tailler(g, r, fond, usure):
 def tons(T, t): t = np.asarray(t, float)[..., None]; return np.where(t < .5, T[0] + (T[1] - T[0]) * np.clip(t * 2, 0, 1), T[1] + (T[2] - T[1]) * np.clip(t * 2 - 1, 0, 1.2))
 
 
+def coucher(u):
+    """la rotation qui amène la verticale sur u, par le plus court"""
+    a, b, c = np.cross([0, 1., 0], u); K = np.array([[0, -c, b], [c, 0, -a], [-b, a, 0]]); return np.eye(3) + K + K @ K / (1 + u[1])
+
+
 def rocher(v, x, z, r, T, eau=False, fin=0):
-    """un rocher de rayon r, de trois tons T ; sa forme ne dépend que de sa place ; eau : posé dans la mer, coupé à sa surface et mouillé en bas ; fin : un petit, dessiné de près seulement"""
+    """un rocher de rayon r, de trois tons T ; sa forme ne dépend que de sa place ; sur une pente, il se couche aux trois quarts avec le terrain (resté droit, son pied descendait en longue pointe) ; eau : posé dans la mer, coupé à sa surface et mouillé en bas ; fin : un petit, dessiné de près seulement"""
     g = np.random.default_rng([int(abs(x) * 100), int(abs(z) * 100)]); b = v.poser((x, z), (1, 0)); b.rue_y = None; b.nu = b.roche = True; b.fin = fin; h = v.sol([(x + a * r, z + c * r) for a, c in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]); y0 = 0. if eau else float(h.mean()) - .08 * r; fond = .02 * r if eau else .30 * r + .75 * float(np.ptp(h))
     F = tailler(g, r, fond, 0 if fin else .045); haut = max(q[:, 1].max() for _, q, _ in F); a = g.uniform(0, 6.283); R = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]]); f = g.uniform(.94, 1.06); _, _, l_, h_, lm, hm = motifs.MOTIFS["roche"]
+    if not eau: q = np.array([h[2] - h[1], h[4] - h[3]]) * .375 / r; R = coucher(un(np.array([q[0], 1., q[1]]))) @ R
     for n, q, use in F:
         n, q = R @ n, q @ R.T + [0, y0, 0]; c = q.mean(0); Q = np.r_[[c], q]; sol = np.zeros(len(Q)) if eau else v.sol(b.poser(Q)[:, [0, 2]]); dos = float(lisse(.30, -.15, n @ SOL)); t = min(np.clip(.5 + 1.2 * (float(n @ VERS) - .42) + g.normal(0, .04), .70 * dos, 1) + .10 * dos * (n[1] - .3) + .15 * use * (n[1] > .1), 1.05)   # dos : à l'abri du soleil, c'est déjà la lumière calculée qui l'assombrit ; peinte sombre en plus, la face devenait noire
         t = t + (.09 if abs(n[1]) < .9 else .03) * (Q[:, 1] - c[1]) / max(np.ptp(q[:, 1]), .001) * 2; pied = (.50 + .50 * np.clip((Q[:, 1] - .10) / .6, 0, 1) if eau else .70 + .30 * np.clip((Q[:, 1] - sol) / (.42 * haut), 0, 1))[:, None, None]; pied = 1 - (1 - pied) * (1 - .4 * dos)   # un peu plus clair vers le haut ; le pied s'assombrit

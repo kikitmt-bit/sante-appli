@@ -6,7 +6,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 import grece_trace, maillage, relief
-from grece_trace import MURETS, PLACES, demi, droite, ligne_muret, paquets, tirer
+from grece_trace import MURETS, MURETS_HAUT, PLACES, demi, droite, ligne_muret, paquets, tirer
 from relief import lisse
 
 QUAI, ROUTE, RUELLE, TERRE = 1, 2, 3, 4   # ce qui se roule : le quai en grandes dalles, la route en béton clair, les ruelles en pierres aux joints blancs, les chemins de terre
@@ -40,6 +40,8 @@ def murets(R):
                 if d[bout] - demi(u[bout]) > 2.: continue
                 k = u[bout] + np.sign(u[bout] - np.median(u)) * np.arange(-2., 5., .1); lire = lambda V: np.stack([np.interp(k, np.arange(R.n), V[:, i]) for i in (0, 1)], 1); w = lire(n) * c[bout]; X = lire(R.axe) + w * (demi(k) + .32)[:, None]; i = np.flatnonzero(grece_trace.polygone(PLACES[nom], *X.T) > .1)[:27:4]; w = -w[i]; w[:1] = D[bout]; P, D = colle(P, X[i]), colle(D, w)
             L.append((P, D))
+    for c, (a, b) in MURETS_HAUT.items():   # ceux de la montée du monastère sont bas : une bande de dalles se voyait derrière, ses joints en pointillé. Le bord des dalles vient en douceur sous le muret, puis s'en écarte de même devant le parvis
+        k = np.arange(max(a - 8, U_HAUT - 4), b - 8.9, .5); lire = lambda V: np.stack([np.interp(k, np.arange(R.n), V[:, i]) for i in (0, 1)], 1); w = lire(n) * c; L.append((lire(R.axe) + w * (demi(k) + .32 + (BORD - .28) * np.maximum(lisse(a, a - 6, k), lisse(b - 16, b - 10, k)))[:, None], -w))
     return L
 
 
@@ -84,7 +86,7 @@ def aretes(R):
     dedans = lambda p: R.roule(*p.T) < -.06
     for u in (U_QUAI, U_RUELLE, U_CAP, U_HAUT): p, w = R.axe[u], n[u]; d = demi(u) + (6. if u in (U_QUAI, U_CAP) else 0); garder(tirer([p - w * d, p + w * d], .25), dedans)   # en travers de la route
     tour = lambda p: (R.roule(*p.T) > .06) & (R.roule(*p.T) < .84)   # le bout des dalles au pied des murs : coupé d'équerre
-    for u, c in ((U_TROTTOIR, -1), (U_TROTTOIR, 1), (SORTIE[-1], -1), (SORTIE[1], 1), (U_HAUT, -1), (U_HAUT, 1)): p, w = R.axe[u], n[u] * c; garder(tirer([p + w * (demi(u) - .1), p + w * (demi(u) + 1.1)], .05), tour)
+    for u, c in ((U_TROTTOIR, -1), (U_TROTTOIR, 1), (SORTIE[-1], -1), (SORTIE[1], 1), (U_HAUT, -1), (U_HAUT, 1)): p, w = R.axe[u], n[u] * c; garder(tirer([p + w * (demi(u) - .1), p + w * (demi(u) + (.24 if (u, c) == (U_HAUT, 1) else 1.1))], .03), tour)   # à droite, en haut, les dalles s'arrêtent déjà sous le muret
     l = R.branches["suite"]; p, w = l.P[RUE, :2], droite(l.P[:, :2])[RUE]; [garder(tirer([p + w * c * (l.demi - .1), p + w * c * (l.demi + 1.1)], .05), tour) for c in (-1, 1)]
     return L
 
