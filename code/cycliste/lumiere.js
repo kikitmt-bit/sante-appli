@@ -4,10 +4,14 @@
    Rien n'est préparé d'avance, rien n'est relu : ça suit tous ses gestes, et le calcul se fait aux coins, pas aux points.
      ?bd=1   l'ancien dessin, pour comparer */
 const PEINT = !/[?&]bd=1/.test(location.search);
-/* [os du départ, os de l'arrivée, rayon en mètres, décalage de côté] ; la tête est une boule un peu au-dessus de son os */
-const FORMES = [["pelvis", "spine_03", .095, .062], ["pelvis", "spine_03", .095, -.062], ["head", null, .105, 0], ["upperarm_l", "lowerarm_l", .046, 0], ["upperarm_r", "lowerarm_r", .046, 0], ["lowerarm_l", "hand_l", .038, 0], ["lowerarm_r", "hand_r", .038, 0],
-  ["thigh_l", "calf_l", .074, 0], ["thigh_r", "calf_r", .074, 0], ["calf_l", "foot_l", .050, 0], ["calf_r", "foot_r", .050, 0]];
+/* [os du départ, os de l'arrivée, rayon en mètres, décalage de côté, partie du corps (figurine.js, FORMES_OS)] ; la tête est une boule un peu au-dessus de son os */
+const FORMES = [["pelvis", "spine_03", .095, .062, 0], ["pelvis", "spine_03", .095, -.062, 0], ["clavicle_l", "upperarm_l", .056, 0, 0], ["clavicle_r", "upperarm_r", .056, 0, 0], ["head", null, .105, 0, 1], ["neck_01", "head", .054, 0, 2], ["upperarm_l", "lowerarm_l", .048, 0, 3], ["upperarm_r", "lowerarm_r", .048, 0, 4], ["lowerarm_l", "hand_l", .038, 0, 5], ["lowerarm_r", "hand_r", .038, 0, 6],
+  ["thigh_l", "calf_l", .074, 0, 7], ["thigh_r", "calf_r", .074, 0, 8], ["calf_l", "foot_l", .050, 0, 9], ["calf_r", "foot_r", .050, 0, 10]];
+/* fondre : là où une autre partie du corps touche la sienne (l'épaule et le dos, le bras et l'avant-bras, la cuisse et le mollet), un coin prend la moyenne des deux orientations : la lumière passe d'un seul tenant, dans toutes les poses */
 const CREUX_GL = `uniform vec4 uFa[${FORMES.length}], uFb[${FORMES.length}];
+  vec3 fondre(vec3 p, vec3 n, float mienne) { if (abs(mienne - 1.) < .5) return n; vec3 m = n;
+    for (int i = 0; i < ${FORMES.length}; i++) { vec3 a = uFa[i].xyz, ab = uFb[i].xyz - a, d = p - a - ab * clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-5), 0., 1.); float l = max(length(d), 1e-4), g = clamp(1. - (l - uFa[i].w - .010) / .040, 0., 1.); m += d / l * g * g * step(.5, abs(uFb[i].w - mienne)); }
+    return normalize(m); }
   vec2 creux(vec3 p, vec3 n) { float ciel = 1., jour = 1.; vec3 o = p + n * .028;
     for (int i = 0; i < ${FORMES.length}; i++) { vec3 a = uFa[i].xyz, ab = uFb[i].xyz - a; float r = uFa[i].w, bb = max(dot(ab, ab), 1e-5);
       vec3 d = a + ab * clamp(dot(p - a, ab) / bb, 0., 1.) - p; float l = max(length(d), r * .9); ciel *= 1. - .82 * clamp(dot(n, d) * r * r / (l * l * l), 0., 1.);
@@ -16,23 +20,33 @@ const CREUX_GL = `uniform vec4 uFa[${FORMES.length}], uFb[${FORMES.length}];
     return vec2(ciel, jour); }`;
 /* les formes d'un squelette, à leur place du moment ; calculées une fois par image, quel que soit le nombre de dessins qui s'en servent */
 const SQUELETTES = new WeakMap(), LOIN_FORME = () => Array.from({length: FORMES.length}, () => new THREE.Vector4(0, -1e4, 0, .01)), SANS_FORMES = {a: LOIN_FORME(), b: LOIN_FORME()};
-function formesDe(sk, neuf) {
+function formesDe(sk, neuf, r3 = renderer) {   // r3 : le jeu, ou le vestiaire, qui a le sien
   let F = SQUELETTES.get(sk); const v = formesDe.v || (formesDe.v = new THREE.Vector3());
-  if (!F) { const os = n => sk.bones.find(b => b.name === n); SQUELETTES.set(sk, F = {a: LOIN_FORME(), b: LOIN_FORME(), L: FORMES.map(([x, y, r, c]) => [os(x), y && os(y), r, c]), image: -1}); }
-  const im = renderer.info.render.frame; if (F.image === im && im && !neuf) return F; F.image = im;
-  F.L.forEach(([x, y, r, c], i) => { if (!x) return; const e = x.matrixWorld.elements; v.setFromMatrixPosition(x.matrixWorld); if (!y) v.addScaledVector(haut.set(e[4], e[5], e[6]), .10); else if (c) v.addScaledVector(haut.set(e[0], e[1], e[2]), c);
-    F.a[i].set(v.x, v.y, v.z, r); if (y) { v.setFromMatrixPosition(y.matrixWorld); if (c) v.addScaledVector(haut.set(e[0], e[1], e[2]), c); } F.b[i].set(v.x, v.y, v.z, r); });
+  if (!F) { const os = n => sk.bones.find(b => b.name === n); SQUELETTES.set(sk, F = {a: LOIN_FORME(), b: LOIN_FORME(), L: FORMES.map(([x, y, r, c, q]) => [os(x), y && os(y), r, c, q]), image: -1}); }
+  const im = r3.info.render.frame; if (F.image === im && F.par === r3 && im && !neuf) return F; F.image = im; F.par = r3;
+  F.L.forEach(([x, y, r, c, q], i) => { if (!x) return; const e = x.matrixWorld.elements; v.setFromMatrixPosition(x.matrixWorld); if (!y) v.addScaledVector(haut.set(e[4], e[5], e[6]), .10); else if (c) v.addScaledVector(haut.set(e[0], e[1], e[2]), c);
+    F.a[i].set(v.x, v.y, v.z, r); if (y) { v.setFromMatrixPosition(y.matrixWorld); if (c) v.addScaledVector(haut.set(e[0], e[1], e[2]), c); } F.b[i].set(v.x, v.y, v.z, q); });
   return F;
 }
 const haut = new THREE.Vector3();
 /* avant chaque dessin : la matière est commune à tous les cyclistes, ses formes sont celles de celui qu'on dessine */
-function avecFormes(o, squelette) { o.onBeforeRender = (r, s, c, g, m) => { const sk = squelette(), F = sk ? formesDe(sk) : SANS_FORMES, U = m.uniforms; if (!U || !U.uFa) return; U.uFa.value = F.a; U.uFb.value = F.b; m.uniformsNeedUpdate = true; }; }
-/* la lumière d'un point. j : la couleur au soleil, o : à l'ombre (elles changent avec l'heure, comme avant) ; n : son orientation ; v : vers l'œil ; cr : ciel et soleil cachés.
+function avecFormes(o, squelette) { o.onBeforeRender = (r, s, c, g, m) => { const sk = squelette(), F = sk ? formesDe(sk, false, r) : SANS_FORMES, U = m.uniforms; if (!U || !U.uFa) return; U.uFa.value = F.a; U.uFb.value = F.b; m.uniformsNeedUpdate = true; }; }
+/* de quoi c'est fait (figurine.js, MAT) : (force du reflet, sa finesse, le duvet qui éclaircit les bords) ; la peau, le maillot, le lycra, la laine et le coton, le cuir et la gomme, les cheveux, la coque d'un casque, le verre */
+const SORTES_GL = `vec3 sorteDe(float s) { return s < .5 ? vec3(.07, 14., 0.) : s < 1.5 ? vec3(.05, 9., .10) : s < 2.5 ? vec3(.17, 15., .16) : s < 3.5 ? vec3(0., 8., .14) : s < 4.5 ? vec3(.24, 28., .04) : s < 5.5 ? vec3(.13, 22., .06) : s < 6.5 ? vec3(.62, 62., 0.) : vec3(1.1, 110., 0.); }`;
+/* l'image des plis, lue une fois ; en attendant, un tissu lisse */
+const PLIS = {value: (() => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 0, 255]), 1, 1, THREE.RGBAFormat); t.needsUpdate = true; return t; })()};
+const lirePlis = () => lirePlis.fait = lirePlis.fait || lireFichier("plis.webp", () => {}, DOSSIER_COUREUR).then(bitmap).then(b => { const t = texture(b, {repete: true}); if (renderer.initTexture) renderer.initTexture(t); PLIS.value = t; }).catch(e => { lirePlis.fait = null; console.warn("les plis :", e); });
+/* le relief du tissu : l'orientation du point penche selon la pente lue dans l'image ; w : la place du point, t : aTissu. Renvoie aussi le creux */
+const PLIER = `uniform sampler2D uPlis; vec4 plier(vec3 n, vec3 w, vec3 t) { vec3 r = texture2D(uPlis, t.xy).rgb; if (t.z < .01) return vec4(n, 0.); vec3 dx = dFdx(w), dy = dFdy(w), a = cross(dy, n), b = cross(n, dx); vec2 tx = dFdx(t.xy), ty = dFdy(t.xy), p = (r.xy - .502) * 1.6 * t.z;
+    vec3 gu = tx.x * a + ty.x * b, gv = tx.y * a + ty.y * b; float s = dot(dx, a) < 0. ? -1. : 1.; return vec4(normalize(n - s * (gu / max(length(gu), 1e-9) * p.x + gv / max(length(gv), 1e-9) * p.y)), r.b * t.z); }`;
+/* la lumière d'un point. j : la couleur au soleil, o : à l'ombre (elles changent avec l'heure, comme avant) ; n : son orientation ; v : vers l'œil ; cr : ciel et soleil cachés ; s : sa sorte (SORTES_GL) ; e : la couleur du reflet.
    Un bord qui s'en va fonce dans sa propre couleur : c'est ce qui le détache du décor, à la place du trait noir */
-const PEINDRE = `vec3 peindre(vec3 j, vec3 o, vec3 n, vec3 v, vec2 cr, float peau, out float d) { float nl = dot(n, SOLEIL), h = n.y * .5 + .5; d = smoothstep(-.12, .88, nl) * cr.y;
+const PEINDRE = `vec3 peindre(vec3 j, vec3 o, vec3 n, vec3 v, vec2 cr, float peau, vec3 s, vec3 e, out float d) { float nl = dot(n, SOLEIL), h = n.y * .5 + .5; d = smoothstep(-.12, .88, nl) * cr.y;
     vec3 c = mix(o * (.58 + .50 * h) * mix(.42, 1., cr.x), j * (.88 + .14 * h) * mix(.72, 1., cr.x), d);
     c += j * vec3(.10, .022, .0) * peau * exp(-pow((nl - .08) / .28, 2.)) * cr.y;
-    float f = 1. - max(dot(n, v), 0.); return c * (1. - .40 * smoothstep(.62, 1., f)); }`;
+    float nv = max(dot(n, v), 0.), f = 1. - nv, r = pow(max(dot(n, normalize(SOLEIL + v)), 0.), s.y) * step(0., nl); c += e * s.x * r * cr.y;
+    c += (o + e * .10) * s.z * f * f * f * cr.x;
+    return c * (1. - .36 * smoothstep(.62, 1., f)); }`;
 /* ---- l'ombre sur la route ----
    Floue, bleutée comme celles du décor, à la forme du cycliste et de son vélo. Elle est calculée d'après les mêmes formes simples dans une petite image de 112 × 112 points, puis posée sur la route :
    aucun triangle de plus. Nette sous les roues, de plus en plus floue en s'éloignant. Jamais plus longue que 1,1 fois ce qui la fait : au soleil couchant elle traverserait le fossé. Une roue prise par la tranche devient une ligne floue (abs(k)), jamais des pointillés.

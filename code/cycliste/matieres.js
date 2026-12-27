@@ -26,18 +26,18 @@ const FLANC = "float w = fwidth(vFlanc.a), f = clamp((vFlanc.a - .56) / max(w, 1
 /* sorte : "corps" (un squelette), "piece" (une pièce du vélo à elle seule), ou le nombre de pièces fondues ensemble (veloEnUn) */
 const placeDe = sorte => typeof sorte === "number" ? `attribute float aOs; uniform mat4 uPlaces[${sorte}];\n#define PLACE uPlaces[int(aOs + .5)]\n` : "#define PLACE modelMatrix\n";
 function matierePeinte(sorte, deux) {   // la même chose en dégradés (lumiere.js) : les deux couleurs, au soleil et à l'ombre, sont celles d'avant ; c'est leur mélange qui change
-  const corps = sorte === "corps", U = {uBain: BAIN, uFa: {value: SANS_FORMES.a}, uFb: {value: SANS_FORMES.b}};
-  return matiere({vertexColors: true, skinning: corps, uniforms: corps ? AVEC_VENT(U) : U, vertexShader: `${placeDe(sorte)} ${LUMIERE} ${TONS} ${CREUX_GL} uniform vec3 uBain; varying vec3 vJ, vO, vN, vB; varying vec4 vBrume; varying vec3 vCreux; ${corps ? "" : "attribute float motif; varying vec4 vFlanc; vec3 arc(float h) { return .16 + .7 * clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }"}
+  const corps = sorte === "corps", U = Object.assign({uBain: BAIN, uFa: {value: SANS_FORMES.a}, uFb: {value: SANS_FORMES.b}}, corps ? {uPlis: PLIS} : {}); if (corps) lirePlis();
+  return matiere({vertexColors: true, skinning: corps, uniforms: corps ? AVEC_VENT(U) : U, vertexShader: `${placeDe(sorte)} ${LUMIERE} ${TONS} ${CREUX_GL} uniform vec3 uBain; varying vec3 vJ, vO, vN, vB; varying vec4 vBrume; varying vec3 vCreux; ${corps ? SORTES_GL + " attribute vec4 aTissu; varying vec3 vTissu, vSorte, vEclat;" : "attribute float motif; varying vec4 vFlanc; vec3 arc(float h) { return .16 + .7 * clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }"}
     ${corps ? OS(deux) + TISSU + " attribute vec3 nLisse; attribute float flotte;" : ""}
     void main() {
       ${corps ? "mat4 os = osDe(skinIndex, skinWeight); vec3 n = (os * vec4(nLisse, 0.)).xyz; vec4 p = os * vec4(tissu(position, nLisse, flotte), 1.); p.w = 1.;" : "vec3 n = normal; vec4 p = vec4(position, 1.);"}
       vec4 w = PLACE * p, q = viewMatrix * w; vN = normalize(mat3(PLACE) * n); vB = w.xyz - cameraPosition;
-      ${corps ? "" : "const vec3 GOMME = vec3(.1137, .1137, .1333); vec3 regard = -normalize(vB);"} vec3 teinte = ${corps ? "color" : "motif < 3. ? color : motif < 4. ? GOMME : motif >= 6. && motif < 7. ? mix(color, arc(fract(motif)), smoothstep(.9, .35, dot(vN, regard))) : color"};
-      vec3 jour = tonJour(teinte); ${NOIR_CLAIR} vJ = jour * uBain; vO = tonOmbre(teinte) * mix(vec3(1.), uBain, .74); vCreux = vec3(creux(w.xyz, vN), ${corps ? "clamp((teinte.r - teinte.b) * 1.6, 0., 1.) * step(teinte.b, teinte.g) * step(.14, teinte.b)" : "0."}); gl_Position = projectionMatrix * q;
+      ${corps ? "float sorte = floor(aTissu.w / 16. + .01); vTissu = aTissu.xyz; vSorte = sorteDe(sorte); vN = fondre(w.xyz, vN, aTissu.w - 16. * sorte);" : "const vec3 GOMME = vec3(.1137, .1137, .1333); vec3 regard = -normalize(vB);"} vec3 teinte = ${corps ? "color" : "motif < 3. ? color : motif < 4. ? GOMME : motif >= 6. && motif < 7. ? mix(color, arc(fract(motif)), smoothstep(.9, .35, dot(vN, regard))) : color"};
+      vec3 jour = tonJour(teinte); ${NOIR_CLAIR} vJ = jour * uBain; vO = tonOmbre(teinte) * mix(vec3(1.), uBain, .74); vCreux = vec3(creux(w.xyz, vN), ${corps ? "1. - min(sorte, 1.)" : "0."}); ${corps ? "vEclat = tonJour(vec3(.92)) * uBain;" : ""} gl_Position = projectionMatrix * q;
       vec3 b0 = perso(vec3(0.), vB, -q.z); vBrume = vec4(b0, perso(vec3(1.), vB, -q.z).g - b0.g);
       @NUIT float luit = step(distance(teinte, vec3(.6627, .8941, .9412)), .01) + .3 * step(distance(teinte, vec3(.9882, .9882, .9804)), .004); vJ = mix(vJ, vec3(.80, .98, 1.), luit); vO = mix(vO, vec3(.80, .98, 1.), luit); NUIT@
       ${corps ? "" : "vFlanc = motif < 1. ? vec4(0.) : vec4((motif < 2. ? vec3(.72, .475, .286) : motif < 3. ? vec3(.94, .886, .76) : motif < 4. ? color : motif < 5. ? GOMME : motif < 6. ? mix(color, vec3(1.), .78) : vec3(.56, .29, .15)) * uBain, motif >= 6. && motif < 7. ? 0. : motif >= 5. && motif < 6. ? clamp(.56 + (dot(vN, normalize(SOLEIL + regard)) - .93) * 3., 0., 1.) : fract(motif));"} }`,
-    fragmentShader: `${LUMIERE} ${PEINDRE} varying vec3 vJ, vO, vN, vB; varying vec4 vBrume; varying vec3 vCreux; ${corps ? "" : "varying vec4 vFlanc;"} void main() { vec3 n = normalize(vN), v = -normalize(vB); float j; vec3 c = peindre(vJ, vO, n, v, vCreux.xy, vCreux.z, j);
+    fragmentShader: `${LUMIERE} ${PEINDRE} ${corps ? PLIER : ""} varying vec3 vJ, vO, vN, vB; varying vec4 vBrume; varying vec3 vCreux; ${corps ? "varying vec3 vTissu, vSorte, vEclat;" : "varying vec4 vFlanc;"} void main() { vec3 n = normalize(vN), v = -normalize(vB); vec2 cr = vCreux.xy; float j; ${corps ? "vec4 pl = plier(n, vB, vTissu); n = pl.xyz; cr.x *= 1. - .5 * pl.w;" : ""} vec3 c = peindre(vJ, vO, n, v, cr, vCreux.z, ${corps ? "vSorte, vEclat" : "vec3(0., 8., 0.), vec3(0.)"}, j);
       ${corps ? "" : FLANC + " c += vJ * (.10 + .5 * dot(vJ, vec3(.33))) * .55 * pow(max(dot(n, normalize(SOLEIL + v)), 0.), 22.) * vCreux.y;"} gl_FragColor = vec4(c * vBrume.a + vBrume.rgb, 1.); }`});
 }
 function matiereCorps(sorte, deux) {
@@ -208,7 +208,7 @@ function eclairerCoureur(e) {
   else { for (const o of L) if (o.isSkinnedMesh) coutures(o); tracer(e.groupe); }
   e.groupe.traverse(o => { if (!o.isMesh || !o.geometry) return; const A = o.geometry.attributes;   // après les traits et les coutures, qui partent des formes d'origine
     if (o.name === "trait" && !o.isSkinnedMesh) o.geometry = resserrer(o.geometry, ["position", "nLisse"]);
-    else if (/^figurine(?!_loin)/.test(o.name)) o.geometry = resserrer(o.geometry, ["position", "color", "skinIndex", "skinWeight", "nLisse"].concat(A.flotte ? ["flotte"] : []));
+    else if (/^figurine(?!_loin)/.test(o.name)) o.geometry = resserrer(o.geometry, ["position", "color", "skinIndex", "skinWeight", "nLisse"].concat(A.flotte ? ["flotte"] : [], PEINT && A.aTissu ? ["aTissu"] : []));
     else if (o.material === rigide() && o.name !== "chaine") o.geometry = resserrer(o.geometry, ["position", "normal", "color", "motif"]); });   // la chaîne bouge ses coins elle-même
 }
 
