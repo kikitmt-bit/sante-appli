@@ -47,7 +47,7 @@ function matieresAdversaire() {
       vec3 b = w.xyz - cameraPosition;
       vClair = perso(tonJour(couleur) * uBain, b, -q.z); vSombre = perso(tonOmbre(couleur) * mix(vec3(1.), uBain, .74), b, -q.z); gl_Position = projectionMatrix * q; }`,
     fragmentShader: "precision mediump float; varying vec3 vClair, vSombre; varying float vJour; void main() { gl_FragColor = vec4(mix(vSombre, vClair, clamp((vJour - .2) / max(fwidth(vJour), 1e-4) + .5, 0., 1.)), 1.); }"};
-  /* la lumière du cycliste (lumiere.js), en dégradés : ses onze formes viennent de ses matrices ; uForme : à quelle partie du corps est chaque os (-1 : le vélo) */
+  /* la lumière du cycliste (lumiere.js), en dégradés : ses quinze formes viennent de ses matrices ; uForme : à quelle partie du corps est chaque os (-1 : le vélo) */
   const peint = {vertexShader: `${LUMIERE} ${TONS} ${CREUX_GL} attribute vec4 aPiece; ${OS_ADV(n)} uniform vec3 uPieces[${m}], uBain; uniform vec4 uDessin; uniform float uForme[${n}]; varying vec3 vJ, vO, vN, vB; varying vec4 vBrume; varying vec3 vCreux, vSorte, vEclat;
     void main() { vec4 w = LIEU, q = viewMatrix * w; vN = normalize(NORMALE); vB = w.xyz - cameraPosition; vec3 teinte = uPieces[int(dot(aPiece, uDessin) + .5)]; float forme = uForme[int((aP.w > 4096. ? aOs.x : aOs.y) + .5)], peau = clamp((teinte.r - teinte.b) * 1.6, 0., 1.) * step(teinte.b, teinte.g) * step(.14, teinte.b) * step(0., forme);
       if (forme >= 0.) vN = fondre(w.xyz, vN, forme); vec3 jour = tonJour(teinte); ${NOIR_CLAIR} vJ = jour * uBain; vO = tonOmbre(teinte) * mix(vec3(1.), uBain, .74); vCreux = vec3(creux(w.xyz, vN), peau); vSorte = forme < 0. ? vec3(.30, 26., 0.) : forme == 1. ? vec3(.30, 40., 0.) : vec3(.08, 12., .10) * (1. - peau); vEclat = tonJour(vec3(.92)) * uBain;

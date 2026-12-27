@@ -1,5 +1,5 @@
 /* ============ la lumière sur le cycliste (Kiki, 27/12 : « le décor, un jeu PS4 ; le cycliste, un jeu PS2 ») ============
-   Des dégradés et des ombres douces, comme sur le décor, à la place des deux tons nets et du trait noir. Le corps se fait de l'ombre à lui-même : onze formes simples
+   Des dégradés et des ombres douces, comme sur le décor, à la place des deux tons nets et du trait noir. Le corps se fait de l'ombre à lui-même : quinze formes simples
    (dos, tête, bras, cuisses, mollets), posées sur ses os à chaque image, disent à chaque coin ce qui lui cache le ciel (les creux) et ce qui lui cache le soleil.
    Rien n'est préparé d'avance, rien n'est relu : ça suit tous ses gestes, et le calcul se fait aux coins, pas aux points.
      ?bd=1   l'ancien dessin, pour comparer */
@@ -49,11 +49,12 @@ const lirePlis = () => lirePlis.fait = lirePlis.fait || lireFichier("plis.webp",
 const PLIER = `uniform sampler2D uPlis; vec4 plier(vec3 n, vec3 w, vec3 t) { vec3 r = texture2D(uPlis, t.xy).rgb; if (t.z < .01) return vec4(n, 0.); vec3 dx = dFdx(w), dy = dFdy(w), a = cross(dy, n), b = cross(n, dx); vec2 tx = dFdx(t.xy), ty = dFdy(t.xy), p = (r.xy - .502) * 1.6 * t.z;
     vec3 gu = tx.x * a + ty.x * b, gv = tx.y * a + ty.y * b; float s = dot(dx, a) < 0. ? -1. : 1.; return vec4(normalize(n - s * (gu / max(length(gu), 1e-9) * p.x + gv / max(length(gv), 1e-9) * p.y)), r.b * t.z); }`;
 /* la lumière d'un point. j : la couleur au soleil, o : à l'ombre (elles changent avec l'heure, comme avant) ; n : son orientation ; v : vers l'œil ; cr : ciel et soleil cachés ; s : sa sorte (SORTES_GL) ; e : la couleur du reflet.
-   Un bord qui s'en va fonce dans sa propre couleur : c'est ce qui le détache du décor, à la place du trait noir */
-const PEINDRE = `vec3 peindre(vec3 j, vec3 o, vec3 n, vec3 v, vec2 cr, float peau, vec3 s, vec3 e, out float d) { float nl = dot(n, SOLEIL), h = n.y * .5 + .5; d = smoothstep(-.12, .88, nl) * cr.y;
+   Un bord qui s'en va fonce dans sa propre couleur : c'est ce qui le détache du décor, à la place du trait noir.
+   Jamais pow d'un nombre qui peut être négatif : la norme ne dit pas ce que ça vaut, chaque carte graphique fait ce qu'elle veut */
+const PEINDRE = `vec3 peindre(vec3 j, vec3 o, vec3 n, vec3 v, vec2 cr, float peau, vec3 s, vec3 e, out float d) { float nl = dot(n, SOLEIL), h = n.y * .5 + .5, rose = (nl - .08) / .28; vec3 demi = SOLEIL + v; d = smoothstep(-.12, .88, nl) * cr.y;
     vec3 c = mix(o * (.58 + .50 * h) * mix(.42, 1., cr.x), j * (.88 + .14 * h) * mix(.72, 1., cr.x), d);
-    c += j * vec3(.10, .022, .0) * peau * exp(-pow((nl - .08) / .28, 2.)) * cr.y;
-    float nv = max(dot(n, v), 0.), f = 1. - nv, r = pow(max(dot(n, normalize(SOLEIL + v)), 0.), s.y) * step(0., nl); c += e * s.x * r * cr.y;
+    c += j * vec3(.10, .022, .0) * peau * exp(-rose * rose) * cr.y;
+    float nv = max(dot(n, v), 0.), f = 1. - nv, r = pow(max(dot(n, demi) / max(length(demi), 1e-3), 0.), s.y) * step(0., nl); c += e * s.x * r * cr.y;
     c += (o + e * .10) * s.z * f * f * f * cr.x;
     return c * (1. - .36 * smoothstep(.62, 1., f)); }`;
 /* ---- l'ombre sur la route ----
