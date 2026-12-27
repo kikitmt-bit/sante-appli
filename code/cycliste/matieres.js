@@ -25,7 +25,23 @@ const NOIR_CLAIR = "jour += vec3(.08, .082, .09) * (1. - smoothstep(.05, .25, do
 const FLANC = "float w = fwidth(vFlanc.a), f = clamp((vFlanc.a - .56) / max(w, 1e-3) + .5, 0., 1.) * (1. - smoothstep(.1, .3, w)); c = mix(c, vFlanc.rgb * mix(vec3(.66, .69, .84), vec3(1.), j), f);";
 /* sorte : "corps" (un squelette), "piece" (une pièce du vélo à elle seule), ou le nombre de pièces fondues ensemble (veloEnUn) */
 const placeDe = sorte => typeof sorte === "number" ? `attribute float aOs; uniform mat4 uPlaces[${sorte}];\n#define PLACE uPlaces[int(aOs + .5)]\n` : "#define PLACE modelMatrix\n";
+function matierePeinte(sorte, deux) {   // la même chose en dégradés (lumiere.js) : les deux couleurs, au soleil et à l'ombre, sont celles d'avant ; c'est leur mélange qui change
+  const corps = sorte === "corps", U = {uBain: BAIN, uFa: {value: SANS_FORMES.a}, uFb: {value: SANS_FORMES.b}};
+  return matiere({vertexColors: true, skinning: corps, uniforms: corps ? AVEC_VENT(U) : U, vertexShader: `${placeDe(sorte)} ${LUMIERE} ${TONS} ${CREUX_GL} uniform vec3 uBain; varying vec3 vJ, vO, vN, vB; varying vec4 vBrume; varying vec3 vCreux; ${corps ? "" : "attribute float motif; varying vec4 vFlanc; vec3 arc(float h) { return .16 + .7 * clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }"}
+    ${corps ? OS(deux) + TISSU + " attribute vec3 nLisse; attribute float flotte;" : ""}
+    void main() {
+      ${corps ? "mat4 os = osDe(skinIndex, skinWeight); vec3 n = (os * vec4(nLisse, 0.)).xyz; vec4 p = os * vec4(tissu(position, nLisse, flotte), 1.); p.w = 1.;" : "vec3 n = normal; vec4 p = vec4(position, 1.);"}
+      vec4 w = PLACE * p, q = viewMatrix * w; vN = normalize(mat3(PLACE) * n); vB = w.xyz - cameraPosition;
+      ${corps ? "" : "const vec3 GOMME = vec3(.1137, .1137, .1333); vec3 regard = -normalize(vB);"} vec3 teinte = ${corps ? "color" : "motif < 3. ? color : motif < 4. ? GOMME : motif >= 6. && motif < 7. ? mix(color, arc(fract(motif)), smoothstep(.9, .35, dot(vN, regard))) : color"};
+      vec3 jour = tonJour(teinte); ${NOIR_CLAIR} vJ = jour * uBain; vO = tonOmbre(teinte) * mix(vec3(1.), uBain, .74); vCreux = vec3(creux(w.xyz, vN), ${corps ? "clamp((teinte.r - teinte.b) * 1.6, 0., 1.) * step(teinte.b, teinte.g) * step(.14, teinte.b)" : "0."}); gl_Position = projectionMatrix * q;
+      vec3 b0 = perso(vec3(0.), vB, -q.z); vBrume = vec4(b0, perso(vec3(1.), vB, -q.z).g - b0.g);
+      @NUIT float luit = step(distance(teinte, vec3(.6627, .8941, .9412)), .01) + .3 * step(distance(teinte, vec3(.9882, .9882, .9804)), .004); vJ = mix(vJ, vec3(.80, .98, 1.), luit); vO = mix(vO, vec3(.80, .98, 1.), luit); NUIT@
+      ${corps ? "" : "vFlanc = motif < 1. ? vec4(0.) : vec4((motif < 2. ? vec3(.72, .475, .286) : motif < 3. ? vec3(.94, .886, .76) : motif < 4. ? color : motif < 5. ? GOMME : motif < 6. ? mix(color, vec3(1.), .78) : vec3(.56, .29, .15)) * uBain, motif >= 6. && motif < 7. ? 0. : motif >= 5. && motif < 6. ? clamp(.56 + (dot(vN, normalize(SOLEIL + regard)) - .93) * 3., 0., 1.) : fract(motif));"} }`,
+    fragmentShader: `${LUMIERE} ${PEINDRE} varying vec3 vJ, vO, vN, vB; varying vec4 vBrume; varying vec3 vCreux; ${corps ? "" : "varying vec4 vFlanc;"} void main() { vec3 n = normalize(vN), v = -normalize(vB); float j; vec3 c = peindre(vJ, vO, n, v, vCreux.xy, vCreux.z, j);
+      ${corps ? "" : FLANC + " c += vJ * (.10 + .5 * dot(vJ, vec3(.33))) * .55 * pow(max(dot(n, normalize(SOLEIL + v)), 0.), 22.) * vCreux.y;"} gl_FragColor = vec4(c * vBrume.a + vBrume.rgb, 1.); }`});
+}
 function matiereCorps(sorte, deux) {
+  if (PEINT) return matierePeinte(sorte, deux);
   const corps = sorte === "corps";
   return matiere({vertexColors: true, skinning: corps, uniforms: corps ? AVEC_VENT({uBain: BAIN}) : {uBain: BAIN}, vertexShader: `${placeDe(sorte)} ${LUMIERE} ${TONS} uniform vec3 uBain; varying vec3 vClair, vSombre; varying float vJour; ${corps ? "" : "attribute float motif; varying vec4 vFlanc; vec3 arc(float h) { return .16 + .7 * clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }"}
     ${corps ? OS(deux) + TISSU + " attribute vec3 nLisse; attribute float flotte;" : ""}
@@ -188,8 +204,8 @@ function eclairerCoureur(e) {
   for (const o of L) { lisserNormales(o.geometry);
     if (!o.isSkinnedMesh) o.material = o.userData.voile ? une("voile", matiereVoile) : rigide();
     else if (/^figurine/.test(o.name)) { adoucir(o); const deux = deuxPoids(o.geometry.attributes.skinWeight); o.material = une("corps" + deux, () => matiereCorps("corps", deux)); } }
-  for (const o of L) if (o.isSkinnedMesh) coutures(o);
-  tracer(e.groupe);
+  if (PEINT) { for (const o of L) if (o.isSkinnedMesh) avecFormes(o, () => o.skeleton); }   // ni trait ni coutures d'encre : la lumière dit les formes
+  else { for (const o of L) if (o.isSkinnedMesh) coutures(o); tracer(e.groupe); }
   e.groupe.traverse(o => { if (!o.isMesh || !o.geometry) return; const A = o.geometry.attributes;   // après les traits et les coutures, qui partent des formes d'origine
     if (o.name === "trait" && !o.isSkinnedMesh) o.geometry = resserrer(o.geometry, ["position", "nLisse"]);
     else if (/^figurine(?!_loin)/.test(o.name)) o.geometry = resserrer(o.geometry, ["position", "color", "skinIndex", "skinWeight", "nLisse"].concat(A.flotte ? ["flotte"] : []));
@@ -210,8 +226,8 @@ function fondre(L, noms) {
 function veloEnUn(e, actuel) {
   const pieces = [], traits = [], dessins = []; e.groupe.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) { if (o.name === "trait") traits.push(o); else if (o.material === rigide() && o.name !== "chaine") pieces.push(o); } });
   const lot = (L, noms, matieres) => { const g = fondre(L, noms), places = new Float32Array(L.length * 16);   // une seule suite de nombres pour tous les dessins : three.js l'envoie telle quelle, sans la recopier
-    for (const [m, ordre] of matieres) { m.uniforms.uPlaces = {value: places}; const M = new THREE.Mesh(g, m); M.name = "velo"; M.renderOrder = ordre; M.frustumCulled = false; M.matrixAutoUpdate = false; scene.add(M); dessins.push(M); } return {L, places}; };
-  const lots = [lot(pieces, ["position", "normal", "color", "motif"], [[matiereCorps(pieces.length), ORDRE.cycliste]]), lot(traits, ["position", "nLisse"], [[matiereTrait(traits.length), ORDRE.cycliste], [matiereTrait(traits.length, false, true), ORDRE.lisse + 3]])];
+    for (const [m, ordre] of matieres) { m.uniforms.uPlaces = {value: places}; const M = new THREE.Mesh(g, m); M.name = "velo"; M.renderOrder = ordre; M.frustumCulled = false; M.matrixAutoUpdate = false; if (PEINT) avecFormes(M, () => e.figurine && e.figurine.skeleton); scene.add(M); dessins.push(M); } return {L, places}; };
+  const lots = [lot(pieces, ["position", "normal", "color", "motif"], [[matiereCorps(pieces.length), ORDRE.cycliste]])]; if (traits.length) lots.push(lot(traits, ["position", "nLisse"], [[matiereTrait(traits.length), ORDRE.cycliste], [matiereTrait(traits.length, false, true), ORDRE.lisse + 3]]));
   VELOS.push({e, actuel, lots, dessins});
 }
 function majVelos() {   // à chaque image, les pièces étant à leur place
