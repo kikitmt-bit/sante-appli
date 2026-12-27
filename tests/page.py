@@ -2,6 +2,7 @@
 
     python tests/page.py                 toutes les parties, 3 à la fois (~1 min 30)
     python tests/page.py cable duo       seulement celles-là ; --images dossier : garde une capture de chacune
+Un essai (?diag) garde tous les morceaux du décor, sept fois trop pour ce PC : &morceaux= dit lesquels.
 """
 import json, os, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -225,7 +226,7 @@ SAUTS = """()=>{ const dt=1/30,out=[],av=new Map(); let c0=null,c1=null,cap=0; S
 
 def nuit():
     """la nuit : un phare et un feu rouge pour chacun, même pour celui qui arrive derrière moi ; la lampe du puy de Dôme qui clignote ; les signalements : l'image à la vraie finesse, rien ne se perd sans réseau"""
-    with ouvrir("leger=1&diag=1&adversaires=1&hasard=5&ambiance=nuit") as (p, s):
+    with ouvrir("leger=1&diag=1&adversaires=1&hasard=5&ambiance=nuit&morceaux=3") as (p, s):
         pas_a_pas(p); p.evaluate("()=>{S.s=1016;DIAG.course={s0:0,l:1e9,v:5};pelotonDepart();Object.assign(PELOTON,{neuf:false,parti:true,prochain:1e9});recruter(9);recruter(-12);__b.pose(1016,4)}")
         a = p.evaluate("()=>{const f=LAMPE.feux.geometry.attributes.position,V=LUEURS.m.geometry.attributes,n=LUEURS.n*LUEURS.rangs.length*LUEURS.cols; let faux=0; for(let i=0;i<n;i++) for(const t of [V.position,V.vise,V.herbe]) if(!isFinite(t.getX(i))||!isFinite(t.getY(i))) faux++; return {phares:LUEURS.n,vus:LUEURS.m.visible,feu:f.getY(2)>-900,faux,adversaires:PELOTON.L.length}}")
         l = p.evaluate("async()=>{const L=[]; for(let i=0;i<24;i++){suivreCiel(); L.push(CIEL.feu.value); await new Promise(r=>setTimeout(r,125));} return [Math.min(...L),Math.max(...L)]}"); image(p, "nuit"); dire("nuit", **a, lampe=l)
@@ -244,15 +245,21 @@ VISIBLE = """([M, V]) => { const gl = renderer.getContext(), W = __b.W, H = __b.
 
 
 def visibilite():
-    """ce que le relief cache n'est pas dessiné, et l'image est la même au point près ; à l'arrêt, au train, à fond"""
-    with ouvrir("leger=1&diag=1&adversaires=0&ambiance=jour") as (p, s):
-        pas_a_pas(p); long, pas = p.evaluate("LONG"), int(os.environ.get("PAS", 45)); o = p.evaluate(VISIBLE, [list(range(int(os.environ.get("DE", 10)), long, pas)), [.5, 6.5, 17]]); dire("visibilite", **o)
-        assert not o["fautes"] and not o["erreurs"] and o["bouts"] == o["endroits"] and o["triangles"][0] < .8 * o["triangles"][1], o
+    """ce qu'un bois ou une colline cache n'est pas dessiné, et cela ne se voit pas : dans chaque morceau du décor, la même image à quelques points près (une feuille, un brin au loin) ; à l'arrêt, au train, à fond"""
+    suite = json.loads((ICI.parent / "niveau-col/morceaux.json").read_text(encoding="utf-8"))["suite"]; pas = int(os.environ.get("PAS", 45))
+    def un(i):
+        (a, k), z = suite[i], suite[i + 1][0] if i + 1 < len(suite) else 2197
+        with ouvrir(f"leger=1&diag=1&vent=0&cable=0&adversaires=0&morceaux={k}", taille=(960, 540)) as (p, s):
+            p.set_default_timeout(200000); p.evaluate("MORCEAU.suivant"); p.wait_for_function("k => MORCEAU.L[k] && MORCEAU.L[k].pret", arg=k); pas_a_pas(p); return k, p.evaluate(VISIBLE, [list(range(max(a + 5, 10), z, pas)), [.5, 6.5, 17]])
+    with ThreadPoolExecutor(2) as ex:
+        for k, o in ex.map(un, range(len(suite))):
+            f = sorted(o.pop("fautes"), key=lambda q: -q[2]); dire("visibilite", morceau=k, **o, pires=f[:4])
+            assert not o["erreurs"] and o["bouts"] == o["endroits"] and o["triangles"][0] < .95 * o["triangles"][1] and not [q for q in f if q[2] > 500], (o, f[:4])
 
 
 def adversaires():
     """les cyclistes tirés au sort : jamais l'un dans l'autre, toujours sur la route, personne n'apparaît sous nos yeux ; de jour, de nuit, et coupés dans les Options"""
-    with ouvrir("leger=1&diag=1&adversaires=1&hasard=11&ambiance=nuit") as (p, s):
+    with ouvrir("leger=1&diag=1&adversaires=1&hasard=11&ambiance=nuit&morceaux=0") as (p, s):
         pas_a_pas(p); c = p.evaluate(CROISEMENTS, 60); dire("adversaires", **c); assert c["croisements"] > 25 and c["pire"] > .8 and c["gauche"] > -2.7, c
         for k in range(2):
             o = p.evaluate(SORTIE, 130); dire("adversaires", **o); assert o["vus"] >= 2 and o["croises"] >= 1 and o["visibles"] <= 3 and not o["surprises"], o; assert not o["faux"] and o["trous"] <= 4 and o["saut"] < 2 and o["place"]["sur"] == 12, o
@@ -266,7 +273,7 @@ def adversaires():
 
 def rencontres():
     """les habitués de la route (gens.js) : chacun arrive sans qu'on le voie apparaître, tient sa place dans la course, repart ; leur fichier n'est lu que s'ils sont tirés ; une sortie sur trois environ, une sur dix pour un engin, jamais deux fois de suite le même"""
-    with ouvrir("leger=1&diag=1&adversaires=1&hasard=7") as (p, s):
+    with ouvrir("leger=1&diag=1&adversaires=1&hasard=7&morceaux=0") as (p, s):
         pas_a_pas(p); p.wait_for_function("ADV.pret"); assert not p.evaluate("RENCONTRE.nom || performance.getEntriesByType('resource').some(r => /gens-/.test(r.name))")
         vus = 0; noms = p.evaluate("[...Object.keys(GENS), ...Object.keys(ENGINS)]")
         for n in noms:

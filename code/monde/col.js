@@ -1,6 +1,6 @@
-/* ============ le petit col repeint : sa lumière et ses matières (essai du 27/12) ============
+/* ============ le petit col : sa lumière et ses matières ============
    La même façon de peindre que le parcours japonais (japon.js) : toutes les couleurs sont déjà les bonnes, soleil et ombre compris (atelier/col*.py) ; ici, il ne reste que l'air.
-   Chargé par la page d'essai seulement (outils/col_essai.py).
+   Dans la page du petit col seulement (fabriquer.py), avec suite.js : le tour est fait de sept morceaux de décor.
      jsol       la route et le pays proche : une image, un grain de près     jloin      le pays au loin, jusqu'aux volcans : une image, et la forêt vue d'en haut
      jfeuilles  les bouquets, tournés vers la caméra                         jherbe     les touffes d'herbe et de fleurs          jbati  le muret, la glissière, les troncs */
 const AUVERGNE = {foret: {value: null}, bati: {value: null}, pays: {value: null}, temps: {get value() { return T % 3600; }}};
@@ -12,7 +12,9 @@ AMBIANCES.jour = Object.assign({}, AMBIANCES.jour, {eclat: false, glsl: JOUR.rep
   vec3 air(vec3 c, float d) { return c; }
   vec3 finiPoint(vec3 c, float d, float p) { return c; }
   vec3 perso(vec3 c, vec3 d, float z) { vec4 b = brumeJ(cameraPosition + d, z); return c * b.a + b.rgb; }`});
-AMBIANCE.A = AMBIANCES.jour;
+AMBIANCE.A = AMBIANCES[AMBIANCE.cle];
+HEURES.splice(0, 9, ["jour", "Après-midi"]); noterAmbiance("jour");   // EN ATTENDANT les autres heures de ce décor
+const ARRIVER = {bande: null}; function bandeMaj() {}   // une boucle : pas de bandeau d'arrivée (suite.js)
 
 const jmatiere = (vs, fs, u = {}, plus = {}) => matiere(Object.assign({side: deux, uniforms: u, vertexShader: LUMIERE + " " + vs, fragmentShader: "precision mediump float; " + fs}, plus));
 /* le bord du goudron n'est pas une ligne droite : il s'effrite, l'herbe et la pouzzolane mordent dessus */

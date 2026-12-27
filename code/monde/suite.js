@@ -1,5 +1,5 @@
 /* ============ un circuit plus long qu'un seul décor : plusieurs morceaux, et le passage de l'un à l'autre pendant qu'on roule ============
-   La voie verte seulement (fabriquer.py). L'atelier fait un paquet complet par morceau (monde.gz, monde-1.gz…). Près d'un passage, les deux montrent exactement la même chose : on ne voit rien.
+   Le petit col aussi (fabriquer.py). L'atelier fait un paquet complet par morceau (monde.gz, monde-1.gz…). Près d'un passage, les deux montrent exactement la même chose : on ne voit rien.
    Le premier est lu comme d'habitude, et reste toujours là : c'est de là qu'on part. Ensuite, on garde celui où l'on roule et celui d'après ; les autres sont oubliés, la mémoire de l'écran du vélo est petite.
    Un morceau arrive bien avant qu'on en ait besoin, et part à la carte graphique petit bout par petit bout (un tableau, ou une bande d'image, toutes les quatre images) : jamais un gros envoi d'un coup.
    Passer de l'un à l'autre ne fait que montrer des maillages et en cacher d'autres. MORCEAUX (circuit.json) : à partir de quel mètre du tour, lequel. Dans un essai (?diag, ?fige), tous sont gardés ; ?tous=0 : comme en vrai, pour mesurer sur le vélo ; ?morceaux=3,4 : ceux-là seulement, avec le premier (la mémoire de ce PC). */

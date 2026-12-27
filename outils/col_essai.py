@@ -1,37 +1,25 @@
-"""Le petit col repeint, vu dans le vrai jeu : la page du petit col, sa route et sa caméra, avec le nouveau décor (atelier/col.py, à lancer avant).
+"""Le petit col vu dans le vrai jeu, avec le décor entier que l'atelier vient de faire (dist/col-brut, atelier/col.py à lancer avant) ou avec l'allégé (niveau-col, celui de la vraie page).
     python outils/col_essai.py dossier 930 [920 940 …]        une image par mètre du tour (dossier/0930.jpg), et pour chacune ses triangles et ses dessins
     python outils/col_essai.py dossier tour=25 [de=0 a=2197]   une image tous les 25 m, avec sept pages l'une après l'autre (un morceau de décor chacune : la mémoire de ce PC)
     python outils/col_essai.py dossier passages [morceaux=1,2] là où l'on passe d'un morceau de décor au suivant : la même vue avec l'un puis avec l'autre, et ce qui change
     python outils/col_essai.py dossier scintille [pas=12] [de=0 a=2197]   ce qui clignote : la même image, la caméra décalée de 2 mm (comme outils/grece_scintille.py) ; les points qui changent, en rose, dans le dossier
     python outils/col_essai.py dossier surpeint [pas=50] [de=0 a=2197]    combien de fois les feuilles et l'herbe repeignent l'écran (comme outils/japon_surpeint.py) : au-delà de 1,5 écran de feuilles, le vélo ralentit
-    --leger : le décor allégé (dist/col-leger, outils/alleger.py) au lieu du décor entier ; --prete : la page est déjà faite
-La page : dist/col-repeint/ (sur ce PC seulement ; elle n'est jamais envoyée avec les autres)."""
-import base64, hashlib, json, re, shutil, sys
+    --leger : le décor allégé (niveau-col, outils/alleger.py) au lieu du décor entier ; --prete : la page est déjà faite
+La page : dist/col-repeint/ (sur ce PC seulement) ; elle a un module de plus que la vraie, la visite sans vélo (?test=1)."""
+import base64, json, shutil, sys
 from pathlib import Path
 ICI = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(ICI), str(ICI / "outils"), str(ICI / "atelier")]
 import fabriquer, essai
 from col_roules import ROULES
 
-BRUT, LEGER, PAGE, LONG = ICI / "dist" / "col-brut", ICI / "dist" / "col-leger", ICI / "dist" / "col-repeint", ROULES[-1][1]
-MODULES = ("monde/col", "monde/suite", "ecrans/visite")   # ce que la page du petit col n'a pas : les matières, les morceaux, la visite sans vélo (?test=1)
-CHANGE = ((r"const az = 212 \* Math\.PI / 180, el = 31 \*", "const az = 236 * Math.PI / 180, el = 31 *"), (r"\{brume: 260, loin: 1000\} : \{brume: 400, loin: 1000\}", "{brume: 260, loin: 12000} : {brume: 400, loin: 12000}"))
-def lire_jeu():
-    """le jeu du petit col, avec son nouveau décor en sept morceaux"""
-    jeu = fabriquer.lire_jeu() + "\nconst ARRIVER = {bande: null}; function bandeMaj() {}\n" + "\n".join(fabriquer.leger((ICI / f"code/{m}.js").read_text(encoding="utf-8")) for m in MODULES)   # une boucle : pas de bandeau d'arrivée
-    for a, b in (*CHANGE, *fabriquer.plusieurs(-76, -386)): assert len(re.findall(a, jeu)) == 1, a; jeu = re.sub(a, lambda _: b, jeu)
-    return fabriquer.poseur(jeu, json.dumps({"suite": [[a, k] for k, (a, _) in enumerate(ROULES)], "fenetres": [[-76, -386]] * len(ROULES), "ani": 4}) + f", M_ARRIVEE = {LONG}, DEMI = 2.1")
+BRUT, LEGER, PAGE, LONG = ICI / "dist" / "col-brut", ICI / fabriquer.COL, ICI / "dist" / "col-repeint", ROULES[-1][1]; ROULES_ = [[a, k] for k, (a, _) in enumerate(ROULES)] + [[LONG, 0]]
 def page(sortie=PAGE, source=BRUT):
     """la page de l'essai ; source : le décor entier, ou l'allégé"""
-    PAGE = Path(sortie); PAGE.mkdir(parents=True, exist_ok=True); F = sorted(f for f in source.iterdir() if f.suffix in (".gz", ".webp")); e = hashlib.sha256(b"".join(f.name.encode() + f.read_bytes() for f in F)).hexdigest()[:12]; d = PAGE / f"{source.name}-{e}"
-    if not d.exists():
-        for v in [v for v in PAGE.iterdir() if re.fullmatch(r"(niveau|col-brut|col-leger)-[0-9a-f]{12}", v.name)]: shutil.rmtree(v)
-        d.mkdir(); [shutil.copy(f, d / f.name) for f in F]
-    (coureur, _), (menu, _), (ambiances, _) = (fabriquer.deposer(n, PAGE) for n in ("coureur", "menu", "ambiances")); poids = sum(f.stat().st_size for f in F if not re.search(r"-\d\.", f.name)); lieux = dict(DOSSIER_NIVEAU=f"./{d.name}/", DOSSIER_AMBIANCES=ambiances, POIDS_NIVEAU=poids, DOSSIER_COUREUR=coureur, DOSSIER_MENU=menu, ROUTE=base64.b64encode((ICI / "niveau" / "route.bin").read_bytes()).decode())
-    html = (ICI / "page.html").read_text(encoding="utf-8").replace("__STYLE__", (ICI / "page.css").read_text(encoding="utf-8").replace("__MENU__", menu)).replace("__JEU__", "const " + ", ".join(k + " = " + json.dumps(v) for k, v in lieux.items()) + ";\n" + lire_jeu()); (PAGE / "index.html").write_bytes(html.encode()); return PAGE
-
+    visite = fabriquer.leger((ICI / "code/ecrans/visite.js").read_text(encoding="utf-8")).replace("M_ARRIVEE", "LONG")   # une boucle : elle s'arrête à la ligne
+    return fabriquer.page(sortie, decor=source.relative_to(ICI).as_posix(), plus="\n" + visite).parent
 def preparer():
     """le dossier du décor allégé : les images du décor entier, la route, les morceaux (ce que lit outils/alleger.py) ; les paquets d'avant restent jusqu'à ce qu'il les réécrive"""
-    LEGER.mkdir(exist_ok=True); [shutil.copy(f, LEGER / f.name) for f in BRUT.iterdir() if f.suffix == ".webp" or (f.suffix == ".gz" and not (LEGER / f.name).exists())]; shutil.copy(ICI / "niveau" / "route.bin", LEGER / "route.bin"); (LEGER / "circuit.json").write_text(json.dumps({"morceaux": {"suite": [[a, k] for k, (a, _) in enumerate(ROULES)] + [[LONG, 0]]}}))
+    LEGER.mkdir(exist_ok=True); [shutil.copy(f, LEGER / f.name) for f in BRUT.iterdir() if f.suffix != ".gz" or not (LEGER / f.name).exists()]
 
 
 PRENDRE = """() => { const vrai = dessiner; window.__prendre = (s, n, type) => { dessiner = () => {}; __aller(s); for (let k = 0; k < n; k++) { S.s = s; __b.image(); } dessiner = vrai; S.s = s; RENDU_TOT.pret = false; __b.image(); dessiner(); return renderer.domElement.toDataURL(type, .92); };

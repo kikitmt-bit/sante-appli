@@ -1,9 +1,9 @@
 """Le petit col repeint (accepté sur image par Kiki le 27/12, tout le tour à valider) : la même route, le même profil, tout le reste redessiné avec les outils du parcours japonais.
     python atelier/col.py [--morceaux=3,4]     écrit les fichiers du décor dans dist/col-brut/ : monde.gz, monde-1.gz…, chemins.webp, chemins-1.webp…, et les images communes (seulement celles dont le dessin a changé)
 Ce qui borde la route, mètre par mètre : col_lieux.py ; les morceaux : col_roules.py ; le pays : col_pays.py ; ce qui pousse : col_semis.py, col_vert.py ; le sol et le pays au loin : col_sol.py, col_nappe.py ; murs, barrières, pont, bornes : col_bati.py ;
-les dessins : col_motifs.py, col_planche.py ; le ciel : col_ciel.py ; les matières du jeu : code/monde/col.js ; la page d'essai et les photos : outils/col_essai.py. Rien ici ne touche au petit col en ligne ni aux autres circuits.
+les dessins : col_motifs.py, col_planche.py ; le ciel : col_ciel.py ; les matières du jeu : code/monde/col.js ; la page d'essai et les photos : outils/col_essai.py. Ensuite, outils/alleger.py col en fait niveau-col/, le décor de la vraie page.
 Ce qui vaut pour tout le tour (les arbres, les ombres, le sol, l'herbe) est calculé une fois et gardé dans dist/col-garde/ ; chaque morceau y prend ce qu'il montre."""
-import hashlib, inspect, sys, time, types
+import hashlib, inspect, json, sys, time, types
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import cv2, numpy as np
@@ -85,6 +85,13 @@ def morceau(k):
     n = paquet.ecrire(SORTIE / f"monde{nom}.gz", 1, **plus, relief=paquet.tableau(h)); dire("morceau", k, (a, b), n // 1024, "Ko", compte); return compte
 
 
+def piste():
+    """route.bin : la route du petit col, au bit près (les records et la résistance en dépendent) ; seule l'ombre des arbres sur le cycliste est celle de ce décor. Du guidon au casque, il est à l'ombre quand l'est, derrière lui, le point du sol que touche le même rayon de soleil"""
+    A = np.frombuffer((J.ICI.parent / "niveau" / "route.bin").read_bytes(), "<f4").reshape(10, -1).copy(); u = np.arange(J.N); s = J.SOLEIL / J.SOLEIL[2]; q = J.pos(u, -A[6])
+    v = np.mean([fond().ombre(*(p := q - s[:2] * z).T, *J.place(*p.T)) for z in (.5, .8, 1.1, 1.4, 1.7)], 0); A[7] = J.gaussian_filter1d(v, 1., mode="wrap"); (SORTIE / "route.bin").write_bytes(A.astype("<f4").tobytes()); dire(f"la route : le cycliste est à l'ombre sur {(A[7] > .5).mean():.0%} du tour"); return A
+def ranger():
+    """les morceaux, pour la page (fabriquer.py, suite.js) : à partir de quel mètre du tour, lequel ; le coin de leur relief ; la finesse de leur sol"""
+    (SORTIE / "morceaux.json").write_text(json.dumps({"suite": [[a, k] for k, (a, _) in enumerate(ROULES)], "fenetres": [[-76, -386]] * len(ROULES), "ani": 4}) + "\n", encoding="utf-8", newline="\n")
 def antenne(paquet):
     """le sommet du puy de Dôme, celui du petit col (sommet.py), posé en haut du volcan"""
     import sommet
@@ -95,7 +102,7 @@ def antenne(paquet):
 def principal():
     opt = {x[2:].split("=")[0]: x.split("=")[-1] for x in sys.argv[1:] if x.startswith("--")}; SORTIE.mkdir(parents=True, exist_ok=True); J.sol(np.zeros(1), np.zeros(1)); J.champs_(np.zeros(1), np.zeros(1)); semis(); O.signes(); dire("le pays, les arbres")
     with ProcessPoolExecutor(3) as E: [n and dire("image", n) for n in E.map(image, IMAGES)]   # seules celles dont le dessin a changé sont refaites
-    ombres(); dire("les ombres"); fond(); dire("le sol"); image("pays") and dire("image pays"); touffes(); dire("l'herbe"); L = [int(k) for k in opt["morceaux"].split(",")] if opt.get("morceaux") else list(range(len(ROULES)))
+    ombres(); dire("les ombres"); fond(); dire("le sol"); image("pays") and dire("image pays"); touffes(); dire("l'herbe"); piste(); ranger(); L = [int(k) for k in opt["morceaux"].split(",")] if opt.get("morceaux") else list(range(len(ROULES)))
     if len(L) == 1: morceau(L[0])
     else:
         with ProcessPoolExecutor(2) as E: list(E.map(morceau, L))

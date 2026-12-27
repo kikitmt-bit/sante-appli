@@ -1,6 +1,6 @@
 """Fabrique Bulle B : python fabriquer.py [dossier]   (sans dossier : dist/, à côté de ce fichier)
 
-Une page (page.html, page.css, tous les modules de code/ dans l'ordre de ordre.json) et quatre dossiers posés à côté d'elle : le décor (niveau/), ce que
+Une page (page.html, page.css, tous les modules de code/ dans l'ordre de ordre.json) et quatre dossiers posés à côté d'elle : le décor (niveau-col/), ce que
 chaque heure y change (ambiances/), le cycliste (coureur/), les images et les polices du menu (menu/). Leur nom porte une empreinte de leur contenu : un appareil garde ce qui n'a pas changé.
 Rien de personnel dans la page : le jeu demande les données du joueur au serveur (/api/moi). Python seul, aucune autre dépendance."""
 import base64, hashlib, json, re, shutil, sys
@@ -12,6 +12,10 @@ BOUT = re.compile(r'(?<=[;{},)\]])[ \t]{2,}//[^\n`"]*$', re.M)  # un commentaire
 leger = lambda code: BOUT.sub("", SEUL.sub("", code))
 
 
+COL = "niveau-col"   # le décor du petit col, en sept morceaux (atelier/col.py) ; niveau/ est l'ancien : les autres circuits y prennent les images qu'ils n'ont pas
+PETIT_COL = (   # son soleil, sa vue jusqu'aux volcans
+    (r'"velo-col": "petit-col"', '"velo-col": ""'),   # EN ATTENDANT que les bêtes connaissent ce décor
+    (r"const az = 212 \* Math\.PI / 180, el = 31 \*", "const az = 236 * Math.PI / 180, el = 31 *"), (r"\{brume: 260, loin: 1000\} : \{brume: 400, loin: 1000\}", "{brume: 260, loin: 12000} : {brume: 400, loin: 12000}"))
 JAPON = (   # le parcours japonais : son soleil, sa vue jusqu'à la grande montagne
     (r"const az = 212 \* Math\.PI / 180, el = 31 \*", "const az = 290 * Math.PI / 180, el = 33 *"), (r"\{brume: 260, loin: 1000\} : \{brume: 400, loin: 1000\}", "{brume: 260, loin: 12000} : {brume: 400, loin: 12000}"),
     # on roule à gauche : on double par la droite, celui qu'on double se serre à gauche
@@ -50,18 +54,24 @@ def poseur(jeu, morceaux):
     return "const MORCEAUX = " + morceaux + ";\n" + jeu.replace(pose[0], "  { const n = scene.children.length; poserPaquet(paquet); noterMorceau(0, n, paquet); }\n") + "\nfunction poserPaquet(paquet) {\n" + pose[0] + "}\n"
 
 
-def lire_jeu(circuit=None):
-    """le code du jeu, sans ses commentaires. Pour un autre circuit, on y change le nom, les lieux et les records : un texte introuvable arrête tout. La page du petit col n'en sait rien"""
+def changer(jeu, *quoi):
+    """des textes remplacés dans le jeu, chacun une fois et une seule"""
+    for avant, apres in quoi:
+        assert len(re.findall(avant, jeu)) == 1, f"{avant} : introuvable ou en double dans le jeu"
+        jeu = re.sub(avant, lambda _: apres, jeu)
+    return jeu
+
+
+def lire_jeu(circuit=None, decor=COL):
+    """le code du jeu, sans ses commentaires. Le petit col y ajoute ses matières et ses morceaux de décor (rangés dans decor/). Pour un autre circuit, on y change aussi le nom, les lieux et les records : un texte introuvable arrête tout"""
     c = json.loads((ICI / circuit / "circuit.json").read_text(encoding="utf-8")) if circuit else {}; js = lambda v: json.dumps(v, ensure_ascii=False)
-    plus = [*(["monde/japon"] if c.get("japon") else ["monde/maisons", "monde/eau"]), "monde/suite", "course/ligne_arrivee", *(["monde/japon_vie"] if c.get("japon") else []), "ecrans/visite", *c.get("modules", [])] if circuit else []   # les modules des autres circuits ; « modules » : ce qui n'est qu'à celui-ci
+    plus = [*(["monde/japon"] if c.get("japon") else ["monde/maisons", "monde/eau"]), "monde/suite", "course/ligne_arrivee", *(["monde/japon_vie"] if c.get("japon") else []), "ecrans/visite", *c.get("modules", [])] if circuit else ["monde/col", "monde/suite"]   # les modules de ce circuit ; « modules » : ce qui n'est qu'à celui-ci
     jeu = "\n".join(leger(f.read_text(encoding="utf-8")) for f in modules() + [ICI / "code" / (n + ".js") for n in plus])
     noms = re.findall(r"^(?:async )?function (\w+)", jeu, re.M); deux = {n for n in noms if noms.count(n) > 1}; assert not deux, f"deux fonctions du même nom, la seconde efface la première : {deux}"   # la voie verte roulait sans adversaires (24/12)
     if not circuit:
-        return jeu
-    for avant, apres in JAPON if c.get("japon") else ():
-        assert len(re.findall(avant, jeu)) == 1, f"{avant} : introuvable ou en double dans le jeu"
-        jeu = re.sub(avant, lambda _: apres, jeu)
-    for avant, apres in (
+        return poseur(changer(jeu, *PETIT_COL, *plusieurs(-76, -386)), js(json.loads((ICI / decor / "morceaux.json").read_text(encoding="utf-8"))))
+    if c.get("japon"): jeu = changer(jeu, *JAPON)
+    jeu = changer(jeu, *(
             (r"const LIEUX = .*\n", f"const LIEUX = {js(c['lieux'])};\n"), (r"n: 577, x0: -76, z0: -386,", f"n: {c['n']}, x0: {c['x0']}, z0: {c['z0']},"),
             (r"const ELAN = 40;", f"const ELAN = {c['elan']};"), (r"const COL = .*\n", f"const COL = {js({k: c[k] for k in ('id', 'nom', 'm', 'd')})};\n"), (r"const CLE_CIRCUIT = .*\n", f"const CLE_CIRCUIT = {js(c['cle'])};\n"), (r"Le petit col ne s'est pas", "Le circuit ne s'est pas"),
             (r"SOMMET = PISTE\.Y\.indexOf\(Math\.max\(\.\.\.PISTE\.Y\)\)", "SOMMET = -1e9"), (r"\n  sommetMaj\(\);", ""), (r"ALTITUDE = 812", f"ALTITUDE = {c['altitude']}"),   # tout est plat : pas de sommet annoncé
@@ -74,9 +84,7 @@ def lire_jeu(circuit=None):
             (r'texte\("pReste", .*\n', 'texte("pReste", distance(Math.max(0, M_ARRIVEE - x)) + " avant l\'arrivée");\n'), (r"min le tour<", "min<"), (r"COL\.m / 7\.5 / 60", f"COL.m / {c.get('allure', 7.5)} / 60"), (r"const N = PISTE\.N, n = 60", "const N = M_ARRIVEE, n = 60"), (r"q\.reduce\(\(m, p\) => p\[1\] < m\[1\] \? p : m\)", "q[n]"), (r"l24 7-24 8z", "l-24 7 24 8z"),
             # la fin en trois images (arrivee.js, partage.js) : le temps de la balade en est une, et chaque photo attend le décor de l'endroit (suite.js)
             (r"else if \(T\.length > 1\) \{", "else if (T.length) { const m = tours[0], e = m.tl - m.avant; ajoute('tour', 90, m, chrono(m.tl), m.avant && e > 0 ? 'À ' + enSecondes(e) + ' de ton record' : 'Du départ à la ligne', {plan: 'seul'}); }\n  else if (T.length > 1) {"),
-            *plusieurs(c['x0'], c['z0'])):
-        assert len(re.findall(avant, jeu)) == 1, f"{avant} : introuvable ou en double dans le jeu"
-        jeu = re.sub(avant, lambda _: apres, jeu)
+            *plusieurs(c['x0'], c['z0'])))
     return poseur(jeu, f"{js(c['morceaux'])}, M_ARRIVEE = {c['arrivee']}, DEMI = {c['demi']}")
 
 
@@ -91,7 +99,7 @@ def deposer(nom, sortie, *sinon):
     F = {f.name: f for d in (*sinon, nom) for f in (ICI / d).iterdir()}
     F = sorted(f for f in F.values() if f.suffix not in (".txt", ".json") and f.name != "route.bin")   # la route est dans la page
     octets = {f.name: (leger(f.read_text(encoding="utf-8")).encode() if f.suffix == ".js" else f.read_bytes()) for f in F}
-    d = nom + "-" + hashlib.sha256(b"".join(n.encode() + o for n, o in octets.items())).hexdigest()[:12]
+    nom = Path(nom).name; d = nom + "-" + hashlib.sha256(b"".join(n.encode() + o for n, o in octets.items())).hexdigest()[:12]
     for vieux in sortie.glob(nom + "-????????????"):
         if vieux.name != d:
             shutil.rmtree(vieux)
@@ -101,14 +109,14 @@ def deposer(nom, sortie, *sinon):
     return "./" + d + "/", sum(len(o) for n, o in octets.items() if not re.search(r"-\d\.", n))   # un second morceau de décor se lit plus tard, en roulant
 
 
-def page(sortie, circuit=None):
-    """la page du petit col ; circuit : le dossier d'un autre circuit (niveau-…), qui aura la sienne"""
+def page(sortie, circuit=None, decor=COL, plus=""):
+    """la page du petit col ; circuit : le dossier d'un autre circuit (niveau-…), qui aura la sienne. Un essai du petit col (outils/col_essai.py) : decor, un autre dossier que le sien ; plus, un module de plus"""
     sortie = Path(sortie)
     sortie.mkdir(parents=True, exist_ok=True)
     base = [b for b in [circuit and json.loads((ICI / circuit / "circuit.json").read_text(encoding="utf-8")).get("base")] if b]   # le même pays sous une autre lumière
-    (niveau, poids), (coureur, _), (menu, _), (ambiances, _) = (deposer(*n) for n in ((circuit, sortie, "niveau", *base) if circuit else ("niveau", sortie), ("coureur", sortie), ("menu", sortie), ("ambiances", sortie)))
-    lieux = dict(DOSSIER_NIVEAU=niveau, DOSSIER_AMBIANCES=ambiances, POIDS_NIVEAU=poids, DOSSIER_COUREUR=coureur, DOSSIER_MENU=menu, ROUTE=base64.b64encode((ICI / (circuit or "niveau") / "route.bin").read_bytes()).decode())
-    jeu = "const " + ", ".join(k + " = " + json.dumps(v) for k, v in lieux.items()) + ";\n" + lire_jeu(circuit)
+    (niveau, poids), (coureur, _), (menu, _), (ambiances, _) = (deposer(*n) for n in ((circuit, sortie, "niveau", *base) if circuit else (decor, sortie), ("coureur", sortie), ("menu", sortie), ("ambiances", sortie)))
+    lieux = dict(DOSSIER_NIVEAU=niveau, DOSSIER_AMBIANCES=ambiances, POIDS_NIVEAU=poids, DOSSIER_COUREUR=coureur, DOSSIER_MENU=menu, ROUTE=base64.b64encode((ICI / (circuit or decor) / "route.bin").read_bytes()).decode())
+    jeu = "const " + ", ".join(k + " = " + json.dumps(v) for k, v in lieux.items()) + ";\n" + lire_jeu(circuit, decor) + plus
     assert "</script" not in jeu, "« </script » dans un module couperait la page"
     html = (ICI / "page.html").read_text(encoding="utf-8")
     style = (ICI / "page.css").read_text(encoding="utf-8").replace("__MENU__", menu)
