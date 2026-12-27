@@ -1,11 +1,14 @@
-"""Le petit col repeint, le sol : ses couleurs au soleil et à l'ombre, puis l'image du décor (chemins.webp, 2048 × 2048) :
-en haut, la route et ses 8 m de chaque côté, déroulées en bandes ; en dessous, le pays vu d'en haut (45 cm par point). Et pays.webp : le pays au loin, jusqu'aux volcans (3 m par point)."""
+"""Le petit col repeint, le sol : ses couleurs au soleil et à l'ombre. Tout le tour est peint une seule fois (fond), puis chaque morceau de décor y prend ce qu'il lui faut (Image) :
+l'image d'un morceau (chemins-k.webp, 2048 × 2048) porte la route et les chemins, avec 8 m de chaque côté, déroulés en bandes ; puis ses carrefours, vus d'en haut au même grain ; puis le pays vu d'en haut (45 cm par point).
+Et pays.webp : le pays au loin, jusqu'aux volcans (3 m par point)."""
 from concurrent.futures import ThreadPoolExecutor
 import cv2, numpy as np
-import col_pays as J, col_semis as S
+import col_lieux as K, col_pays as J, col_semis as S
 from col_pays import N, bruit, liss, v3
 
 T = 2048; RU, RO = .125, 1 / 12; LARGEUR = 208; PAS = .45   # mètres par point : le long, en travers, le pays ; LARGEUR : une bande, avec 8 points de marge de chaque côté
+PAYS = (-260., -160., 1424)   # le pays vu d'en haut : son coin sud-ouest, combien de rangs (2048 points de large)
+AVANT = 170; LONGS = {"VO": 75, "VE": 75, "R": 80, "F": 50, "S": 45, "B": 45, "EN": 40, "ES": 40}   # la route déroulée loin devant le morceau ; les premiers mètres des routes et des chemins qui en partent
 O_, CHAUD = v3(.44, .56, .80), v3(1.07, 1.0, .88)   # ce que devient une couleur à l'ombre ; au soleil de la fin d'après-midi
 O_ROUTE = v3(.50, .52, .66)   # à l'ombre, un goudron gris reste gris, à peine bleu
 HERBE, HERBE2, BLOND, SOUS, FEUILLES_, GOUDRON, SCORIE, MOUSSE = v3(108, 154, 54), v3(156, 192, 72), v3(212, 196, 106), v3(92, 116, 54), v3(150, 112, 74), v3(154, 153, 154), v3(152, 118, 98), v3(146, 164, 70)
@@ -14,115 +17,160 @@ HERBE, HERBE2, BLOND, SOUS, FEUILLES_, GOUDRON, SCORIE, MOUSSE = v3(108, 154, 54
 def normale(x, y, e=1.5):
     dx, dy = (J.sol(x + e, y) - J.sol(x - e, y)) / (2 * e), (J.sol(x, y + e) - J.sol(x, y - e)) / (2 * e); n = np.sqrt(1 + dx * dx + dy * dy); return -dx / n, -dy / n, 1 / n
 def fleuri(x, y): """le semis des fleurs : des nappes de marguerites quand il monte, de centaurées quand il descend"""; return bruit(x, y, 5, 71, 2) + .6 * bruit(x, y, 23, 77, 2)
-def foin(x, y, d, n2):
-    """un pré qu'on vient de faucher, en bandes droites -> sa couleur, et où il est"""
-    r = .5 + .5 * np.tanh(2.6 * np.sin((x * .42 + y * .91) * 2 * np.pi / 9.)); f = liss(33, 39, d + 5 * n2) * liss(124, 108, d + 9 * n2); return v3(146, 182, 68) + (v3(178, 198, 86) - v3(146, 182, 68)) * r[:, None], (f * .85)[:, None]
+def foin(x, y, n2):
+    """les prés qu'on vient de faucher (col_lieux.FOINS), en bandes droites -> leur couleur, et où ils sont"""
+    r = .5 + .5 * np.tanh(2.6 * np.sin((x * .42 + y * .91) * 2 * np.pi / 9.)); f = np.zeros(len(x))
+    for X, Y, a, b, w in K.FOINS: c, s = np.cos(np.radians(w)), np.sin(np.radians(w)); p, q = x - X, y - Y; e = (np.abs((p * c + q * s) / a) ** 4 + np.abs((q * c - p * s) / b) ** 4) ** .25; f = np.maximum(f, liss(1.02, .94, e + .10 * n2))
+    return v3(146, 182, 68) + (v3(178, 198, 86) - v3(146, 182, 68)) * r[:, None], (f * .85)[:, None]
 def grain():
     """le détail du sol, 8 m de côté, répété : rouge, le goudron (celui du Japon) ; vert, une herbe rase, en brins de quelques centimètres"""
-    import japon_ciel as K; n = 1024; h = np.random.default_rng(6); V = np.zeros((n, n), "f4") + .5
+    import japon_ciel as Q; n = 1024; h = np.random.default_rng(6); V = np.zeros((n, n), "f4") + .5
     for i in range(16000):
         x, y, w, l = h.uniform(0, n), h.uniform(0, n), h.uniform(0, 6.283), h.uniform(5, 13); P = np.array([(x - 1.6 * np.sin(w), y + 1.6 * np.cos(w)), (x + np.cos(w) * l, y + np.sin(w) * l), (x + 1.6 * np.sin(w), y - 1.6 * np.cos(w))]); t = float(np.clip(h.normal(.55, .17), .1, 1))
         for a in (0, -n if x > n / 2 else n):
             for b in (0, -n if y > n / 2 else n): cv2.fillPoly(V, [np.round((P + [a, b]) * 16).astype(np.int32)], t, cv2.LINE_AA, 4)
-    G = K.grain(); G[..., 1] = np.clip(V / V.mean() * .5, 0, 1) * 255; return G
+    G = Q.grain(); G[..., 1] = np.clip(V / V.mean() * .5, 0, 1) * 255; return G
 def champs(x, y):
     """la couleur des parcelles du bocage -> couleur, la part de haie"""
     n, e = J.parcelles(x, y); L = np.array([(132, 172, 62), (164, 192, 78), (204, 198, 108), (120, 162, 60), (220, 194, 112), (150, 184, 70), (186, 196, 92)], float); C = L[np.minimum((n * len(L)).astype(int), len(L) - 1)]; r = .5 + .5 * np.cos((x * np.cos(n * 9) + y * np.sin(n * 9)) * 2 * np.pi / 7.); fauche = (n > .28) & (n < .43) | (n > .57) & (n < .71); C = C * np.where(fauche, .95 + .09 * r, 1.)[:, None]; return C, liss(3.4, 1.6, e)
 
 
 class Sol:
-    def teinte(s, x, y, d, u, o):
-        """-> la couleur au soleil (n, 3), et la part d'herbe (n) : de 0 (goudron, eau, terre) à 1"""
-        n0, n1, n2, n3 = bruit(x, y, 120, 20, 3), bruit(x, y, 34, 21), bruit(x, y, 7, 22, 3), bruit(x, y, 1.6, 23, 2); fo = S.foret(x, y, d, u, o); nx, ny, nz = normale(x, y, 2.); fo = np.where(d < 60, liss(-2.5, 2., d - J.ouvert(u, o) + n2 * 4) * (o > 0), fo)
-        C = HERBE + (HERBE2 - HERBE) * np.clip(.46 + n1 * 1.4 + n2 * 1.0, 0, 1)[:, None]; sec = np.clip(liss(-.02, .26, n0 + .7 * n1) * .55 + .35 * liss(.10, .32, n2 + .5 * n1), 0, .72)[:, None] * (1 - .6 * liss(5.5, 3.5, d))[:, None]; C = C * (1 - sec) + BLOND * sec; C = C * (1 + .17 * n3)[:, None]
-        k = (d > 70) & (o < 0)
-        if k.any(): c, ha = champs(x[k], y[k]); f = (liss(70, 100, d[k]) * liss(.40, .22, np.hypot(nx, ny)[k] / nz[k]))[:, None]; c = c * (1 + .10 * n3[k] + .12 * n2[k])[:, None]; c = c * (1 - ha[:, None]) + v3(74, 104, 48) * ha[:, None]; C[k] = C[k] * (1 - f) + c * f
-        k = (o < -30) & (d < 150)   # le pré fauché, en contrebas : le foin en andains, le long de la pente
-        if k.any(): c, f = foin(x[k], y[k], d[k], n2[k]); C[k] = C[k] * (1 - f) + c * (1 + .12 * n3[k])[:, None] * f
-        p = (1 - fo) * liss(4, 8, d); w = bruit(x, y, 2.3, 24, 2); C = C * (1 - .20 * liss(.04, .20, w) * p + .10 * liss(-.06, -.22, w) * p)[:, None]   # des touffes plus sombres, d'autres plus claires
-        q = liss(.94, .84, nz) * p * liss(120, 60, d); h_ = np.mod(J.sol(x, y) / 1.3 + n2 * .9 + n1 * .8, 1); C = C * (1 - (.20 * liss(.30, .06, h_) - .10 * liss(.45, .75, h_)) * q)[:, None]   # sur une pente raide, les sentes des troupeaux : de petites marches qui suivent la colline
-        b = SOUS * (1 + .5 * n2 + .25 * n3)[:, None]; e = (liss(-.05, .16, bruit(x, y, 4.5, 28, 3)) * .85)[:, None]; b = b * (1 - e) + FEUILLES_ * (1 + .45 * n3)[:, None] * e; C = C * (1 - fo[:, None]) + b * fo[:, None]; vert = 1 - .45 * fo
+    def teinte(s, x, y, d, u, o, ch=None, axe=None, flou=.06):
+        """-> la couleur au soleil (n, 3) ; la part d'herbe (n), de 0 (goudron, eau, terre) à 1 ; l'écart au bord du goudron, compté comme sur la route du col (2,1 : le bord)
+        ch : la distance au goudron, à tout ce qui se roule, à l'eau (J.champs_) ; axe : l'écart à l'axe de la route et sa demi-largeur, pour les traces des roues ; flou : le bord du goudron"""
+        dur, f, eau = J.champs_(x, y) if ch is None else ch; e = DEMI_ + dur; z = J.sol(x, y)
+        n0, n1, n2, n3 = bruit(x, y, 120, 20, 3), bruit(x, y, 34, 21), bruit(x, y, 7, 22, 3), bruit(x, y, 1.6, 23, 2); fo = S.sous_bois(x, y, d, u, o, n2); nx, ny, nz = normale(x, y, 2.); som = K.sommet(u) * liss(75, 35, d + 14 * n2)
+        C = HERBE + (HERBE2 - HERBE) * np.clip(.46 + n1 * 1.4 + n2 * 1.0, 0, 1)[:, None]; sec = np.clip(liss(-.02, .26, n0 + .7 * n1) * .55 + .35 * liss(.10, .32, n2 + .5 * n1) + .40 * som, 0, .72 + .10 * som)[:, None] * (1 - .6 * liss(5.5, 3.5, e))[:, None]; C = C * (1 - sec) + BLOND * sec; C = C * (1 + .17 * n3)[:, None]
+        k = d > 22
+        if k.any(): c, ha = champs(x[k], y[k]); ha = ha * liss(70, 90, d[k]); g = (K.bocage(z[k], d[k] + 8 * n2[k], u[k], o[k]) * liss(.40, .22, np.hypot(nx, ny)[k] / nz[k]))[:, None]; c = c * (1 + .10 * n3[k] + .12 * n2[k])[:, None]; c = c * (1 - ha[:, None]) + v3(74, 104, 48) * ha[:, None]; C[k] = C[k] * (1 - g) + c * g
+        k = d > 12
+        if k.any(): c, g = foin(x[k], y[k], n2[k]); C[k] = C[k] * (1 - g) + c * (1 + .12 * n3[k])[:, None] * g
+        p = (1 - fo) * liss(4, 8, e); w = bruit(x, y, 2.3, 24, 2); C = C * (1 - .20 * liss(.04, .20, w) * p + .10 * liss(-.06, -.22, w) * p)[:, None]   # des touffes plus sombres, d'autres plus claires
+        q = liss(.94, .84, nz) * p * liss(120, 60, d); h_ = np.mod(z / 1.3 + n2 * .9 + n1 * .8, 1); C = C * (1 - (.20 * liss(.30, .06, h_) - .10 * liss(.45, .75, h_)) * q)[:, None]   # sur une pente raide, les sentes des troupeaux : de petites marches qui suivent la colline
+        b = SOUS * (1 + .5 * n2 + .25 * n3)[:, None]; g = (liss(-.05, .16, bruit(x, y, 4.5, 28, 3)) * .85)[:, None]; b = b * (1 - g) + FEUILLES_ * (1 + .45 * n3)[:, None] * g; C = C * (1 - fo[:, None]) + b * fo[:, None]; vert = 1 - .45 * fo
+        k = np.flatnonzero(eau < 2.2)   # le ruisseau : ses galets, son eau claire au bord, sombre au milieu, des reflets dans le sens du courant
+        if len(k):
+            a = eau[k] + .5 * n2[k]; g = liss(1.0, .2, a)[:, None]; C[k] = C[k] * (1 - g) + v3(172, 160, 136) * (1 + .5 * n3[k] + .2 * liss(.05, .2, bruit(x[k], y[k], .35, 62, 2)))[:, None] * g; g = liss(.10, -.10, eau[k] + .10 * n3[k])[:, None]; t = liss(-.05, -1.0, eau[k])[:, None]; c = v3(136, 160, 140) * (1 - t) + v3(70, 118, 128) * t; r = liss(.10, .24, bruit(x[k] * 3.1, y[k] * .55, 1., 61, 3))[:, None]; c = c * (1 - .55 * r) + v3(196, 220, 222) * .55 * r; C[k] = C[k] * (1 - g) + c * g; vert[k] *= 1 - np.maximum(liss(.9, .3, a), g[:, 0])
+        k = np.flatnonzero((f < 1.2) & (dur > -.1))   # un chemin de terre : ses deux ornières, l'herbe au milieu
+        if len(k):
+            a = f[k] + n2[k] * .7; g = (liss(.28, -.28, a) * liss(-.05, .05, dur[k]))[:, None]; h_ = (liss(.66, .98, -f[k] + .25 * n3[k]) * .70)[:, None]; c = v3(192, 166, 128) * (1 + .20 * n3[k] + .12 * n2[k] - .10 * np.exp(-((f[k] + .42) / .22) ** 2))[:, None]; c = c * (1 - h_) + v3(132, 160, 70) * (1 + .3 * n3[k])[:, None] * h_; C[k] = C[k] * (1 - g) + c * g; vert[k] *= 1 - g[:, 0]
         # le bas-côté : la pouzzolane, rouge sombre, contre le goudron ; de la mousse ; puis l'herbe
-        a = np.abs(o); m = (1 - liss(2.22, 2.72, a + n2 * 1.3))[:, None]; t = SCORIE * (1 + .34 * n3 + .2 * n2)[:, None]; mo = liss(-.24, .04, bruit(x, y, 2.6, 31, 2))[:, None]; t = t * (1 - mo) + MOUSSE * (1 + .3 * n3)[:, None] * mo; C = C * (1 - m) + t * m; vert = vert * (1 - .7 * m[:, 0])
-        # les autres routes, les chemins, le ruisseau : vus de loin
-        for l in J.LIGNES:
-            if l.nom == "C": continue
-            e = l.bord(x, -y)[0]; k = e < 3
-            if not k.any(): continue
-            c = {"terre": v3(186, 160, 124), "eau": v3(96, 134, 150)}.get(l.sorte, v3(150, 146, 140)); f = liss(.35, -.35, e[k] + (n2[k] * .8 if l.sorte == "terre" else 0))[:, None]; C[k] = C[k] * (1 - f) + c * (1 + .1 * n3[k])[:, None] * f; vert[k] *= 1 - f[:, 0]
+        m = (1 - liss(2.22, 2.72, e + n2 * 1.3))[:, None] * np.where(f < .1, .35, 1.)[:, None]; t = SCORIE * (1 + .34 * n3 + .2 * n2)[:, None]; mo = liss(-.24, .04, bruit(x, y, 2.6, 31, 2))[:, None]; t = t * (1 - mo) + MOUSSE * (1 + .3 * n3)[:, None] * mo; C = C * (1 - m) + t * m; vert = vert * (1 - .7 * m[:, 0])
         # la route : un goudron clair et chaud, les traces des roues, quelques reprises
-        c = GOUDRON * (1 + .12 * bruit(x, y, 9, 41, 3) + .08 * n2 + .05 * n3)[:, None]; usure = np.exp(-((a - .98) / .34) ** 2) * .055; rep = liss(.22, .25, bruit(u, o * 2.2, 7.5, 42, 2)); c = c * (1 + usure - .10 * rep)[:, None]; f = liss(DEMI_ + .06, DEMI_ - .06, a)[:, None]; C = C * (1 - f) + c * f; vert = vert * (1 - f[:, 0]); return C, vert
+        a, large = axe if axe is not None else (np.maximum(e, 0), np.full(len(x), DEMI_)); c = GOUDRON * (1 + .12 * bruit(x, y, 9, 41, 3) + .08 * n2 + .05 * n3)[:, None]; roue = lambda v: np.exp(-((a - v) / .34) ** 2) * .055; usure = np.where(large > 2.5, roue(.72) + roue(2.05), roue(.98)); rep = liss(.22, .25, bruit(u, o * 2.2, 7.5, 42, 2)); c = c * (1 + usure - .10 * rep)[:, None]; g = liss(DEMI_ + flou, DEMI_ - flou, e)[:, None]; C = C * (1 - g) + c * g; vert = vert * (1 - g[:, 0]); return C, vert, e
 
     def lumiere(s, x, y, voile):
         """la part de soleil : la pente, puis les ombres (voile de 0 à 1)"""
         nx, ny, nz = normale(x, y); k = (nx * J.SOLEIL[0] + ny * J.SOLEIL[1] + nz * J.SOLEIL[2]) / J.SOLEIL[2]; return liss(-.10, .85, k) * voile, .86 + .15 * np.clip(k, 0, 1.8)
 
-    def couleur(s, x, y, voile, d=None, u=None, o=None, plat=None):
+    def couleur(s, x, y, voile, d=None, u=None, o=None, ch=None, axe=None, plat=None, flou=.06):
+        """-> la couleur, soleil et ombre compris ; la part d'herbe ; l'écart au goudron. plat : où le sol est à plat (la route), éclairé comme elle"""
         if d is None: d, u, o = J.place(x, y)
-        C, vert = s.teinte(x, y, d, u, o); l, g = s.lumiere(x, y, voile)
+        C, vert, e = s.teinte(x, y, d, u, o, ch, axe, flou); l, g = s.lumiere(x, y, voile)
         if plat is not None: l, g = np.where(plat, voile, l), np.where(plat, 1., g)
-        l = l[:, None]; r = liss(DEMI_ + .10, DEMI_ - .04, np.abs(o))[:, None]; return C * g[:, None] * (l * CHAUD + (1 - l) * (O_ + (O_ROUTE - O_) * r)), vert
+        l = l[:, None]; r = liss(DEMI_ + .10, DEMI_ - .04, e)[:, None]; return C * g[:, None] * (l * CHAUD + (1 - l) * (O_ + (O_ROUTE - O_) * r)), vert, e
 DEMI_ = J.DEMI
 
 
-# ---- les ombres : chaque bouquet de feuilles, chaque pierre, porté au sol le long du soleil
+# ---- les couches : ce qui est peint une fois pour tout le tour
+def _plaques():
+    """les trois carrefours de goudron, vus d'en haut : l'intervalle du tour où la route déroulée s'arrête, le centre, les deux axes, la taille en points"""
+    L = {}
+    for nom, a, b, r, u in (("ouest", 224, 245, "VO", 214), ("est", 1984, 2005, "VE", 2016), ("col", 1127, 1149, "R", 1120)):
+        e = J.TA[u]; f = np.array([-e[1], e[0]]); R = J.RUBANS[r]; w = np.arange(a, b + 1.); v = np.arange(0, DEBUT + .6, .5); Q = np.concatenate([J.pos(w, np.full(len(w), c * 8.7)) for c in (1, -1)] + [R.pos(v, np.full(len(v), c * 8.7)) for c in (1, -1)]); q = np.c_[Q @ e, Q @ f]; m0, m1 = q.min(0) - .5, q.max(0) + .5; L[nom] = dict(a=float(a), b=float(b), ruban=r, e=e, f=f, m=m0, w=int(np.ceil((m1[0] - m0[0]) / RO)), h=int(np.ceil((m1[1] - m0[1]) / RO)))
+    return L
+DEBUT = 12.   # une route qui part d'un carrefour a sa propre bande à partir de là
+PLAQUES = _plaques()
+def dans_plaque(p, x, y): q = PLAQUES[p]; return (np.asarray(x) * q["e"][0] + np.asarray(y) * q["e"][1] - q["m"][0]) / RO, (np.asarray(x) * q["f"][0] + np.asarray(y) * q["f"][1] - q["m"][1]) / RO
+def forme(nom): return (LARGEUR, int(N / RU)) if nom == "tour" else (LARGEUR, int(LONGS[nom] / RU)) if nom in LONGS else (PLAQUES[nom]["h"], PLAQUES[nom]["w"]) if nom in PLAQUES else (PAYS[2], T)
+COUCHES = ["tour", *LONGS, *PLAQUES, "pays"]
+
+
 def porter(x, y, z):
     """où tombe l'ombre d'un point"""
     s = J.SOLEIL / J.SOLEIL[2]; X, Y = x, y
     for _ in range(4): g = J.sol(X, Y); t = np.clip(z - g, 0, 60); X, Y = x - s[0] * t, y - s[1] * t
     return X, Y, t
-
-
-class Image:
-    """l'image du décor : où tombe un point du pays, et son dessin"""
-    def __init__(s, u0, u1):
-        s.a, s.b = max(0, u0 - 40), min(N - 1, u1 + 330); s.par = (T - 8) * RU; s.bandes = int(np.ceil((s.b - s.a) / s.par)); s.y0 = s.bandes * LARGEUR; s.haut = T - s.y0
-        Q = J.P[int(max(0, u0 - 25)):int(min(N, u1 + 60))]; c = Q.mean(0); v = np.linalg.svd(Q - c, full_matrices=False)[2][0]; s.e = v; s.f = np.array([-v[1], v[0]]); q = (Q - c) @ np.stack([s.e, s.f], 1); m = (q.min(0) + q.max(0)) / 2; s.c = c + s.e * m[0] + s.f * m[1]; s.lx, s.ly = T * PAS / 2, s.haut * PAS / 2
-    def pays(s, x, y):
-        """-> la place dans l'image du pays (en points), et si l'on est dedans"""
-        a, b = (x - s.c[0]) * s.e[0] + (y - s.c[1]) * s.e[1], (x - s.c[0]) * s.f[0] + (y - s.c[1]) * s.f[1]; return (a + s.lx) / PAS, (b + s.ly) / PAS + s.y0, (np.abs(a) < s.lx - 3) & (np.abs(b) < s.ly - 3)
-    def route(s, u, o, k=None):
-        """la place d'un point de la route (en points) ; k : la bande, si l'on sait laquelle"""
-        q = np.asarray(u, float) - s.a; k = np.clip(np.floor(q / s.par), 0, s.bandes - 1) if k is None else k; return 4 + (q - k * s.par) / RU, k * LARGEUR + LARGEUR / 2 + np.asarray(o) / RO
-    def ombre(s, x, y, d, u, o):
-        """l'ombre peinte à cet endroit (0 : soleil)"""
-        r = np.zeros(len(x)); A, B, k = s.pays(x, y); r[k] = s.M[B[k].astype(int), A[k].astype(int)]; k = (np.abs(o) < 8) & (u > s.a + 1) & (u < s.b - 1); A, B = s.route(u[k], o[k]); r[k] = s.M[np.clip(B, 0, T - 1).astype(int), np.clip(A, 0, T - 1).astype(int)]; return r
-    def places(s):
-        """tous les points de l'image -> x, y, et leur mètre et leur écart pour les bandes"""
-        j, i = np.mgrid[0:s.y0, 0:T] + .5; k = np.floor(j / LARGEUR); u = np.clip(s.a + k * s.par + (i - 4) * RU, 0, N - 1.01); o = (j - k * LARGEUR - LARGEUR / 2) * RO; Q = J.pos(u.ravel(), o.ravel()); j, i = np.mgrid[s.y0:T, 0:T] + .5; a, b = i * PAS - s.lx, (j - s.y0) * PAS - s.ly
-        return Q[:, 0], Q[:, 1], u.ravel(), o.ravel(), (s.c[0] + a * s.e[0] + b * s.f[0]).ravel(), (s.c[1] + a * s.e[1] + b * s.f[1]).ravel()
-
-
-def ombres(im, blobs, bati):
-    """la carte des ombres (0 : plein soleil, 1 : à l'ombre) de toute l'image. blobs : (x, y, z, rayon) des bouquets ; bati : des triangles (n, 3, 3), et la force de leur ombre"""
+def ombres(blobs, bati):
+    """les cartes des ombres (0 : plein soleil, 255 : à l'ombre) de toutes les couches. blobs : (x, y, z, rayon) des bouquets de feuilles ; bati : des triangles (n, 3, 3), et la force de leur ombre"""
     from col_vert import Alea, nom_de
-    M = np.zeros((T, T), "u1"); x, y, z, r = blobs; X, Y, t = porter(x, y, z); d, u, o = J.place(X, Y); ang = np.degrees(np.arctan2(J.SOLEIL[1], J.SOLEIL[0])); a, b, dedans = im.pays(X, Y); w = ang - np.degrees(np.arctan2(im.e[1], im.e[0]))
-    for i in np.flatnonzero(dedans): cv2.ellipse(M, (int(a[i] * 16), int(b[i] * 16)), (max(8, int(r[i] / PAS * 16 * 1.30)), max(8, int(r[i] / PAS * 16 * .92))), w, 0, 360, 255, -1, cv2.LINE_AA, 4)
-    M[:im.y0] = 0; pres = np.flatnonzero((np.abs(o) < 10.5) & (u > im.a - 5) & (u < im.b + 5)); cap = np.degrees(np.arctan2(*J.TA[np.clip(u, 0, N - 1).astype(int)].T[::-1])); noms = nom_de(x, y) + np.round((z + 100) * 20).astype(np.uint64); H = np.stack([Alea(noms, 50 + j).random((len(x), 3)) for j in range(8)], 1); pres = pres[Alea(noms, 60).random(len(x))[pres] < .80]
-    for i in pres:   # sur la route : des petits ronds de feuilles, pas une tache
-        for h in H[i]:
-            q, e = r[i] * 1.0 * np.sqrt(h[0]), h[1] * 6.283; uu, oo = u[i] + q * np.cos(e) * 1.3, o[i] + q * np.sin(e); k = np.floor((uu - im.a) / im.par); rr = max(.09, r[i] * (.08 + .13 * h[2]))
-            for kk in {k, np.floor((uu - rr * 2 - im.a) / im.par), np.floor((uu + rr * 2 - im.a) / im.par)}:
-                if 0 <= kk < im.bandes: A, B = im.route(uu, oo, kk); y0 = int(kk * LARGEUR); cv2.ellipse(M[y0:y0 + LARGEUR], (int(A * 16), int((B - y0) * 16)), (int(rr / RU * 16 * 1.35), int(rr / RO * 16)), ang - cap[i], 0, 360, 255, -1, cv2.LINE_AA, 4)
+    M = {n: np.zeros(forme(n), "u1") for n in COUCHES}; x, y, z, r = blobs; X, Y, t = porter(x, y, z); ang = np.degrees(np.arctan2(J.SOLEIL[1], J.SOLEIL[0]))
+    def ronds(M_, A, B, ra, rb, w):
+        for a, b, p, q, v in zip(*(np.asarray(k).astype(int).tolist() for k in (A * 16, B * 16, ra * 16, rb * 16)), np.broadcast_to(w, len(A)).tolist()): cv2.ellipse(M_, (a, b), (p, q), v, 0, 360, 255, -1, cv2.LINE_AA, 4)
+    A, B = (X - PAYS[0]) / PAS, (Y - PAYS[1]) / PAS; k = (A > -8) & (A < T + 8) & (B > -8) & (B < PAYS[2] + 8); ronds(M["pays"], A[k], B[k], np.maximum(.5, r[k] / PAS * 1.30), np.maximum(.5, r[k] / PAS * .92), ang)
+    noms = nom_de(x, y) + np.round((z + 100) * 20).astype(np.uint64); garde = Alea(noms, 60).random() < .80
+    def petits(nom, u, o, ra_u, ra_o, cap, k):   # sur la route : des petits ronds de feuilles, pas une tache
+        k = np.flatnonzero(k & garde)
+        for j in range(8): h = [Alea(noms[k], 50 + j + 100 * q).random() for q in range(3)]; q, e = r[k] * np.sqrt(h[0]), h[1] * 6.283; c, s = np.cos(e) * 1.3, np.sin(e); w = np.radians(cap[k]) * 0; uu, oo = u[k] + q * c, o[k] + q * s; rr = np.maximum(.09, r[k] * (.08 + .13 * h[2])); ronds(M[nom], uu / ra_u, oo / ra_o + (LARGEUR / 2 if ra_u != ra_o else 0), rr / ra_u * 1.35, rr / ra_o, ang - cap[k])
+    d, u, o = J.place(X, Y); cap = np.degrees(np.arctan2(*J.TA[np.clip(u, 0, N - 1).astype(int)].T[::-1])); pres = np.abs(o) < 10.5; petits("tour", u, o, RU, RO, cap, pres); petits("tour", np.where(u < N / 2, u + N, u - N), o, RU, RO, cap, pres & ((u < 6) | (u > N - 6)))
+    for nom, L in LONGS.items(): R = J.RUBANS[nom]; k = np.flatnonzero(np.hypot(X - R.P[:L, 0].mean(), Y - R.P[:L, 1].mean()) < L); d_, u_, o_ = (np.full(len(X), 99.) for _ in range(3)); d_[k], u_[k], o_[k] = R.place(X[k], Y[k]); petits(nom, u_, o_, RU, RO, np.degrees(np.arctan2(*R.TA[np.clip(u_, 0, R.N - 1).astype(int)].T[::-1])), (d_ < 10.5) & (u_ < L + 2))
+    for nom, q in PLAQUES.items(): A, B = dans_plaque(nom, X, Y); petits(nom, A * RO, B * RO, RO, RO, np.full(len(X), np.degrees(np.arctan2(q["e"][1], q["e"][0]))), (A > -12) & (B > -12) & (A < q["w"] + 12) & (B < q["h"] + 12))
     for F, force in bati:
-        ton = int(255 * force); F = np.asarray(F); w = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0]) @ J.SOLEIL; F = F[np.abs(w) > 2e-4]; X, Y, t = porter(*F.reshape(-1, 3).T); A, B, k = im.pays(X, Y); k = k.reshape(-1, 3).all(1); Q = np.round(np.stack([A, B - im.y0], 1).reshape(-1, 3, 2) * 16).astype(np.int32)
-        for q in Q[k]: cv2.fillConvexPoly(M[im.y0:], q, ton, cv2.LINE_AA, 4)
-        d, u, o = (v.reshape(-1, 3) for v in J.place(X, Y)); pres = np.flatnonzero((d.min(1) < 10) & (np.ptp(u, axis=1) < 60)); k0, k1 = np.floor((u.min(1) - im.a) / im.par).astype(int), np.floor((u.max(1) - im.a) / im.par).astype(int)
-        for i in pres:
-            for kk in range(max(0, k0[i]), min(im.bandes - 1, k1[i]) + 1): A, B = im.route(u[i], o[i], kk); y0 = int(kk * LARGEUR); cv2.fillConvexPoly(M[y0:y0 + LARGEUR], np.round(np.c_[A, B - y0] * 16).astype(np.int32), ton, cv2.LINE_AA, 4)
-    M = M.astype("f4") / 255; M[:im.y0] = cv2.GaussianBlur(M[:im.y0], (0, 0), .62); M[im.y0:] = cv2.GaussianBlur(M[im.y0:], (0, 0), .7); return M
+        ton = int(255 * force); F = np.asarray(F); w = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0]) @ J.SOLEIL; F = F[np.abs(w) > 2e-4]; X, Y, t = porter(*F.reshape(-1, 3).T)
+        def poser(M_, A, B, k): Q = np.round(np.stack([A, B], -1).reshape(-1, 3, 2)[k] * 16).astype(np.int32); [cv2.fillConvexPoly(M_, q, ton, cv2.LINE_AA, 4) for q in Q]
+        A, B = (X - PAYS[0]) / PAS, (Y - PAYS[1]) / PAS; poser(M["pays"], A, B, ((A > 0) & (A < T) & (B > 0) & (B < PAYS[2])).reshape(-1, 3).all(1)); d, u, o = (v.reshape(-1, 3) for v in J.place(X, Y)); poser(M["tour"], u / RU, o / RO + LARGEUR / 2, (d.min(1) < 10) & (np.ptp(u, axis=1) < 60))
+        for nom, q in PLAQUES.items(): A, B = dans_plaque(nom, X, Y); poser(M[nom], A, B, ((A > -20) & (A < q["w"] + 20) & (B > -20) & (B < q["h"] + 20)).reshape(-1, 3).all(1))
+        for nom in ("EN", "ES"): R = J.RUBANS[nom]; d, u, o = (v.reshape(-1, 3) for v in R.place(X, Y)); poser(M[nom], u / RU, o / RO + LARGEUR / 2, (d.min(1) < 10) & (np.ptp(u, axis=1) < 30))
+    return {n: cv2.GaussianBlur(m, (0, 0), .7 if n == "pays" else .62) for n, m in M.items()}
 
 
 def voiler(x, y, C, d):
     """sous les grands bois, l'ombre des arbres trop loin pour être portés un par un"""
     v = S.voile(C, x, y, J.sol(x, y), (6, 12, 20)); dessus = liss(1.5, 5, S.lire_canopee(C, x, y) - J.sol(x, y)); v = v * (1 - .35 * dessus); return np.where(d < 70, 1 - (1 - v) * liss(8, 45, d) * .8, v)
-def peindre(sol, im, blobs, bati, C):
-    """l'image du décor, prête pour le jeu"""
-    M = im.M = ombres(im, blobs, bati); xr, yr, ur, or_, xp, yp = im.places(); I = np.zeros((T, T, 3), "f4"); t = np.linspace(0, len(xr), 13).astype(int)
-    def bande_(a, b): x, y, u, o = xr[a:b], yr[a:b], ur[a:b], or_[a:b]; v = (1 - M[:im.y0].ravel()[a:b]) * voiler(x, y, C, np.abs(o)); return sol.couleur(x, y, v, np.abs(o), u, o, np.abs(o) < np.where((o > 0) & (J.mur(u, 1)[1] > 0), J.mur(u, 1)[0] + .1, 2.6))[0]
-    def pays_(a, b): x, y = xp[a:b], yp[a:b]; d, u, o = J.place(x, y); v = (1 - M[im.y0:].ravel()[a:b]) * voiler(x, y, C, d); return sol.couleur(x, y, v, d, u, o)[0]
-    with ThreadPoolExecutor(6) as E: A = list(E.map(bande_, t[:-1], t[1:])); t = np.linspace(0, len(xp), 31).astype(int); B = list(E.map(pays_, t[:-1], t[1:]))
-    I[:im.y0] = np.concatenate(A).reshape(im.y0, T, 3); I[im.y0:] = np.concatenate(B).reshape(im.haut, T, 3); return np.clip(np.round(I), 0, 255).astype("u1")
+def _peindre(sol, C, M, nom, j0, j1, i0, i1):
+    """un bout d'une couche"""
+    j, i = np.mgrid[j0:j1, i0:i1] + .5; j, i = j.ravel(), i.ravel(); m = 1 - M[nom][j0:j1, i0:i1].ravel() / 255.; axe = None; flou = .06
+    if nom == "pays": x, y = PAYS[0] + i * PAS, PAYS[1] + j * PAS; d, u, o = J.place(x, y); ch = J.champs_(x, y); plat, flou = None, .24
+    elif nom in PLAQUES: q = PLAQUES[nom]; a, b = q["m"][0] + i * RO, q["m"][1] + j * RO; x, y = a * q["e"][0] + b * q["f"][0], a * q["e"][1] + b * q["f"][1]; d, u, o = J.place(x, y); ch = J.champs_(x, y); plat = ch[0] < .5; axe = np.full(len(x), 9.), np.full(len(x), 2.1)
+    else:
+        v, w = i * RU, (j - LARGEUR / 2) * RO; R = J if nom == "tour" else J.RUBANS[nom]; x, y = R.pos(v, w).T; d, u, o = (np.abs(w), v, w) if nom == "tour" else J.place(x, y); ch = J.champs_(x, y); large = J.demi(v) if nom == "tour" else np.full(len(x), R.demi)
+        if nom == "tour" or R.sorte in ("grande", "route"):   # loin d'un carrefour, le bord du goudron est connu au millimètre
+            libre = np.all([(v < q["a"]) | (v > q["b"]) for q in PLAQUES.values()], 0) if nom == "tour" else v > DEBUT; ch = np.stack([np.where(libre, np.abs(w) - large, ch[0]), np.where(libre, np.minimum(ch[1], np.abs(w) - large), ch[1]), ch[2]]); axe = np.abs(w), large
+        plat = ch[0] < .5
+        if nom == "tour": plat |= np.any([(w * c > 0) & ((O := J.mur(v, c))[1] > 0) & (np.abs(w) < O[0] + .1) for c in (1, -1)], 0)
+    return np.clip(np.round(sol.couleur(x, y, m * voiler(x, y, C, d), d, u, o, ch, axe, plat, flou)[0]), 0, 255).astype("u1").reshape(j1 - j0, i1 - i0, 3)
+def peindre(sol, C, M):
+    """toutes les couches, en couleur"""
+    T_ = []
+    for n in COUCHES: h, w = forme(n); T_ += [(n, 0, h, a, min(a + 512, w)) for a in range(0, w, 512)] if n != "pays" else [(n, a, min(a + 48, h), 0, w) for a in range(0, h, 48)]
+    J.champs_(np.zeros(1), np.zeros(1)); J.sol(np.zeros(1), np.zeros(1)); I = {n: np.zeros((*forme(n), 3), "u1") for n in COUCHES}
+    with ThreadPoolExecutor(6) as E:
+        for (n, a, b, c, e), r in zip(T_, E.map(lambda t: _peindre(sol, C, M, *t), T_)): I[n][a:b, c:e] = r
+    return I
+
+
+class Fond:
+    """toutes les couches peintes, et leurs ombres"""
+    def __init__(s, I, M): s.I, s.M = I, M
+    def ombre(s, x, y, d, u, o):
+        """l'ombre peinte à cet endroit (0 : soleil)"""
+        r = np.zeros(len(x)); A, B = (x - PAYS[0]) / PAS, (y - PAYS[1]) / PAS; k = (A > 0) & (A < T) & (B > 0) & (B < PAYS[2]); r[k] = s.M["pays"][B[k].astype(int), A[k].astype(int)] / 255.; k = np.abs(o) < 8; r[k] = s.M["tour"][(o[k] / RO + LARGEUR / 2).astype(int), np.minimum((u[k] / RU).astype(int), int(N / RU) - 1)] / 255.; return r
+
+
+# ---- l'image d'un morceau
+class Image:
+    """où tombe chaque chose dans l'image d'un morceau, et cette image"""
+    def __init__(s, u0, u1):
+        s.a, s.b, m = float(u0 - 40), float(u1 + AVANT), (u0 + u1) / 2; ici = lambda u: float(J.deplier(u, m))
+        for q in PLAQUES.values():   # un bout de bande ne commence ni ne finit au milieu d'un carrefour
+            a, b = ici(q["a"]), ici(q["a"]) + q["b"] - q["a"]; s.a = b if a - 3 < s.a < b else s.a; s.b = a if a < s.b < b + 3 else s.b
+        s.plaques = {n: (ici(q["a"]), ici(q["a"]) + q["b"] - q["a"]) for n, q in PLAQUES.items() if s.a - 1 < ici(q["a"]) < s.b}; s.rubans = {n: L for n, L in LONGS.items() if s.a + 4 < ici(J.RUBANS[n].u) < s.b - 12}
+        rang, col, s.bouts = 0, 0, []   # les bandes, rangées bout à bout : (quoi, de tel mètre, à tel mètre, rang, première colonne)
+        for nom, a, b in [("tour", s.a, s.b)] + [(n, DEBUT if J.RUBANS[n].sorte in ("grande", "route") else 0., float(L)) for n, L in s.rubans.items()]:
+            while a < b - .01:
+                if T - col < 40: rang, col = rang + 1, 0
+                l = min(b - a, np.floor((T - col - 8) * RU)); s.bouts.append((nom, a, a + l, rang, col)); col += int(l / RU) + 8; a += l
+        s.y1 = (rang + 1) * LARGEUR; s.y2 = s.y1 + max([PLAQUES[n]["h"] for n in s.plaques], default=0); s.px = dict(zip(s.plaques, np.cumsum([0] + [PLAQUES[n]["w"] + 4 for n in s.plaques]).tolist())); s.haut = T - s.y2; yy = J.bout(u0, u1)[:, 1].mean(); s.r0 = int(np.clip(round((160 + (yy - 130) * .35 - PAYS[1]) / PAS - s.haut / 2), 0, PAYS[2] - s.haut))   # la partie du pays qui tient dans l'image, un peu plus haut ou plus bas selon l'endroit
+        assert sum(PLAQUES[n]["w"] + 4 for n in s.plaques) <= T
+    def bande(s, b, u, o): """la place, en points, du mètre u à l'écart o, dans ce bout de bande"""; _, a, _, rang, col = b; return col + 4 + (np.asarray(u, float) - a) / RU, rang * LARGEUR + LARGEUR / 2 + np.asarray(o) / RO
+    def plaque(s, n, x, y): A, B = dans_plaque(n, x, y); return A + s.px[n], B + s.y1, (A > 1) & (B > 1) & (A < PLAQUES[n]["w"] - 1) & (B < PLAQUES[n]["h"] - 1)
+    def pays(s, x, y): """-> la place dans le pays vu d'en haut (en points), et si l'on est dedans"""; A, B = (x - PAYS[0]) / PAS, (y - PAYS[1]) / PAS - s.r0; return A, B + s.y2, (A > 3) & (A < T - 3) & (B > 3) & (B < s.haut - 3)
+    def composer(s, F):
+        I = np.zeros((T, T, 3), "u1")
+        for nom, a, b, rang, col in s.bouts: Q = F.I[nom]; n = int((b - a) / RU); i = int(round(a / RU)) + np.arange(-4, n + 4); I[rang * LARGEUR:(rang + 1) * LARGEUR, col:col + n + 8] = Q[:, np.mod(i, Q.shape[1]) if nom == "tour" else np.clip(i, 0, Q.shape[1] - 1)]
+        for n, x in s.px.items(): Q = F.I[n]; I[s.y1:s.y1 + Q.shape[0], x:x + Q.shape[1]] = Q
+        I[s.y2:] = F.I["pays"][s.r0:s.r0 + s.haut]; return I
 
 
 # ---- le pays au loin : 2048 points de 3 m, du bas du col jusqu'aux volcans
@@ -140,3 +188,7 @@ def pays_loin():
         r = 30.; cr = z - (J.sol(x + r, y) + J.sol(x - r, y) + J.sol(x, y + r) + J.sol(x, y - r)) / 4; C = C * (1 + .16 * liss(1., 7., cr) * l[:, 0] - .24 * liss(-1., -7., cr))[:, None]; return np.c_[C, b * 255]   # les crêtes prennent le soleil, les plis restent dans l'ombre
     with ThreadPoolExecutor(6) as E: I = np.concatenate(list(E.map(rang, np.array_split(np.arange(T), 64))))
     return np.clip(np.round(I.reshape(T, T, 4)), 0, 255).astype("u1")
+
+def pays_garde():
+    """le pays au loin, gardé tant que ses couleurs et le relief ne changent pas"""
+    t = J._textes(pays_loin, champs, J.boise, J.parcelles, J.nuage, J.hauteur_calculee, J.dome, J.cones, J.plateau, J.bruit); return J.garder("pays-loin", lambda: dict(i=pays_loin()), "relief.py", "trace.py", *t, repr([v.tolist() for v in (HERBE, HERBE2, O_, CHAUD, J.SOLEIL)]), repr((J.PUYS, J.DOME, J.NUAGES, LOIN)))["i"]

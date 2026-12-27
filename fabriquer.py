@@ -33,6 +33,23 @@ def heures(c, circuit):
     return f'<div class="mb-heures" id="mbHeures" style="{note};width:700px">{c["note"]}</div>' if not H else f'<div class="mb-heures" id="mbHeures" style="width:700px">{H}<p style="{note}">{c["note"]}</p></div>'
 
 
+def plusieurs(x0, z0):
+    """plusieurs morceaux de décor (suite.js) : ce que cela change dans le jeu ; x0, z0 : le coin du relief au départ"""
+    return (
+        (r"const SOL = \{", f"const SOL = {{origine: {{value: new THREE.Vector2({x0}, {z0})}}, "), (r"`\$\{LUMIERE\} attribute vec4 aSoleil;", "`${LUMIERE} uniform vec2 uOrigine; attribute vec4 aSoleil;"), (r"vec2\(\$\{RELIEF\.x0\}\., \$\{RELIEF\.z0\}\.\)", "uOrigine"), (r"\{uDemi: IMAGE\.demi\}, peint", "{uDemi: IMAGE.demi, uOrigine: SOL.origine}, peint"),
+        (r"suivreCiel\(\); majBlocs\(camera\);", "suivreCiel(); choisirMorceau(); majBlocs(camera);"), (r"return Math\.floor\(\(\(\(s % LONG\) \+ LONG\) % LONG\) / BOUT\);", "const b = Math.floor((((s % LONG) + LONG) % LONG) / BOUT); return MORCEAU.sait(b) ? b : -1;"), (r'await batirMonde\(\); \$\("charge"\)\.hidden = true;', 'await batirMonde(); await MORCEAU.suivant; $("charge").hidden = true;'),
+        # chaque photo de l'arrivée attend le décor de l'endroit
+        (r"const suite = k => \{ if \(gen !== ARRIVEE\.gen \|\| p\.hidden \|\| k >= L\.length\) return;", "const suite = async k => { if (gen !== ARRIVEE.gen) return; if (p.hidden || k >= L.length) return decorDe(null);"),
+        (r"try \{ photographier\(c, toiles\[k\]\);", "try { if (!await decorDe(c.s) || gen !== ARRIVEE.gen || p.hidden) throw 'pas de décor pour cette photo'; photoLaBas(c, () => photographier(c, toiles[k]));"),
+        (r"photographier\(c, toile, l - 2 \* e, photo\);", "if (!await decorDe(c.s)) throw 'pas de décor pour cette photo'; photoLaBas(c, () => photographier(c, toile, l - 2 * e, photo));"), (r'let x = C\.bord; quatre\.forEach', "decorDe(null); let x = C.bord; quatre.forEach"))
+
+
+def poseur(jeu, morceaux):
+    """poser un paquet : le même texte sert à chaque morceau du décor (suite.js)"""
+    pose = re.findall(r"  for \(const o of paquet\.mailles\) \{(?s:.*?)\n  \}\n  for \(const p of paquet\.panneaux\).*\n", jeu); assert len(pose) == 1
+    return "const MORCEAUX = " + morceaux + ";\n" + jeu.replace(pose[0], "  { const n = scene.children.length; poserPaquet(paquet); noterMorceau(0, n, paquet); }\n") + "\nfunction poserPaquet(paquet) {\n" + pose[0] + "}\n"
+
+
 def lire_jeu(circuit=None):
     """le code du jeu, sans ses commentaires. Pour un autre circuit, on y change le nom, les lieux et les records : un texte introuvable arrête tout. La page du petit col n'en sait rien"""
     c = json.loads((ICI / circuit / "circuit.json").read_text(encoding="utf-8")) if circuit else {}; js = lambda v: json.dumps(v, ensure_ascii=False)
@@ -49,8 +66,6 @@ def lire_jeu(circuit=None):
             (r"const ELAN = 40;", f"const ELAN = {c['elan']};"), (r"const COL = .*\n", f"const COL = {js({k: c[k] for k in ('id', 'nom', 'm', 'd')})};\n"), (r"const CLE_CIRCUIT = .*\n", f"const CLE_CIRCUIT = {js(c['cle'])};\n"), (r"Le petit col ne s'est pas", "Le circuit ne s'est pas"),
             (r"SOMMET = PISTE\.Y\.indexOf\(Math\.max\(\.\.\.PISTE\.Y\)\)", "SOMMET = -1e9"), (r"\n  sommetMaj\(\);", ""), (r"ALTITUDE = 812", f"ALTITUDE = {c['altitude']}"),   # tout est plat : pas de sommet annoncé
             (r"\nnoterAmbiance\(.*\n", '\nnoterAmbiance("jour");\n'), (r"const heuresBulle = (?s:.*?)</div>`;\n", "const heuresBulle = () => `" + heures(c, circuit) + "`;\n"), (r"const imageBulle = .*\n", 'const imageBulle = () => DOSSIER_NIVEAU + "accueil.webp";\n'),   # l'après-midi seulement
-            (r"const SOL = \{", f"const SOL = {{origine: {{value: new THREE.Vector2({c['x0']}, {c['z0']})}}, "), (r"`\$\{LUMIERE\} attribute vec4 aSoleil;", "`${LUMIERE} uniform vec2 uOrigine; attribute vec4 aSoleil;"), (r"vec2\(\$\{RELIEF\.x0\}\., \$\{RELIEF\.z0\}\.\)", "uOrigine"), (r"\{uDemi: IMAGE\.demi\}, peint", "{uDemi: IMAGE.demi, uOrigine: SOL.origine}, peint"),   # plusieurs morceaux de décor (suite.js)
-            (r"suivreCiel\(\); majBlocs\(camera\);", "suivreCiel(); choisirMorceau(); majBlocs(camera);"), (r"return Math\.floor\(\(\(\(s % LONG\) \+ LONG\) % LONG\) / BOUT\);", "const b = Math.floor((((s % LONG) + LONG) % LONG) / BOUT); return MORCEAU.sait(b) ? b : -1;"), (r'await batirMonde\(\); \$\("charge"\)\.hidden = true;', 'await batirMonde(); await MORCEAU.suivant; $("charge").hidden = true;'),
             *([(r"for \(const b of P\.L\) b\.plafond = 99;", "for (const b of P.L) b.plafond = finDuCircuit(b.d);")] if c.get("adversaires") else []),   # ils s'arrêtent juste après la ligne
             *([] if c.get("japon") or c.get("adversaires") else [(r'voulu: PARAMS\.has\("adversaires"\) \?', 'voulu: PARAMS.get("adversaires") !== "1" ? false : PARAMS.has("adversaires") ?')]),   # la voie verte se roule seul
             # un départ, une arrivée (ligne_arrivee.js) : ni tour, ni ligne au retour
@@ -59,13 +74,10 @@ def lire_jeu(circuit=None):
             (r'texte\("pReste", .*\n', 'texte("pReste", distance(Math.max(0, M_ARRIVEE - x)) + " avant l\'arrivée");\n'), (r"min le tour<", "min<"), (r"COL\.m / 7\.5 / 60", f"COL.m / {c.get('allure', 7.5)} / 60"), (r"const N = PISTE\.N, n = 60", "const N = M_ARRIVEE, n = 60"), (r"q\.reduce\(\(m, p\) => p\[1\] < m\[1\] \? p : m\)", "q[n]"), (r"l24 7-24 8z", "l-24 7 24 8z"),
             # la fin en trois images (arrivee.js, partage.js) : le temps de la balade en est une, et chaque photo attend le décor de l'endroit (suite.js)
             (r"else if \(T\.length > 1\) \{", "else if (T.length) { const m = tours[0], e = m.tl - m.avant; ajoute('tour', 90, m, chrono(m.tl), m.avant && e > 0 ? 'À ' + enSecondes(e) + ' de ton record' : 'Du départ à la ligne', {plan: 'seul'}); }\n  else if (T.length > 1) {"),
-            (r"const suite = k => \{ if \(gen !== ARRIVEE\.gen \|\| p\.hidden \|\| k >= L\.length\) return;", "const suite = async k => { if (gen !== ARRIVEE.gen) return; if (p.hidden || k >= L.length) return decorDe(null);"),
-            (r"try \{ photographier\(c, toiles\[k\]\);", "try { if (!await decorDe(c.s) || gen !== ARRIVEE.gen || p.hidden) throw 'pas de décor pour cette photo'; photoLaBas(c, () => photographier(c, toiles[k]));"),
-            (r"photographier\(c, toile, l - 2 \* e, photo\);", "if (!await decorDe(c.s)) throw 'pas de décor pour cette photo'; photoLaBas(c, () => photographier(c, toile, l - 2 * e, photo));"), (r'let x = C\.bord; quatre\.forEach', "decorDe(null); let x = C.bord; quatre.forEach")):
+            *plusieurs(c['x0'], c['z0'])):
         assert len(re.findall(avant, jeu)) == 1, f"{avant} : introuvable ou en double dans le jeu"
         jeu = re.sub(avant, lambda _: apres, jeu)
-    pose = re.findall(r"  for \(const o of paquet\.mailles\) \{(?s:.*?)\n  \}\n  for \(const p of paquet\.panneaux\).*\n", jeu); assert len(pose) == 1   # poser un paquet : le même texte sert à chaque morceau du décor (suite.js)
-    return f"const MORCEAUX = {js(c['morceaux'])}, M_ARRIVEE = {c['arrivee']}, DEMI = {c['demi']};\n" + jeu.replace(pose[0], "  { const n = scene.children.length; poserPaquet(paquet); noterMorceau(0, n, paquet); }\n") + "\nfunction poserPaquet(paquet) {\n" + pose[0] + "}\n"
+    return poseur(jeu, f"{js(c['morceaux'])}, M_ARRIVEE = {c['arrivee']}, DEMI = {c['demi']}")
 
 
 def ecrire(f, octets):

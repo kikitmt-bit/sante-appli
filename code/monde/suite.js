@@ -39,7 +39,7 @@ async function envoyerMailles(mailles) {   // chaque tableau de nombres part seu
   cible.dispose(); return petites;   // rendues avec le morceau, quand on l'oublie : pas avant, elles partagent ses tableaux
 }
 async function envoyerSol(image) {   // l'image du sol, par bandes ; ses versions réduites se font à la dernière
-  const gl = renderer.getContext(), n = image.width, h = image.height / MORCEAU.bandes, t = new THREE.DataTexture(null, n, image.height, THREE.RGBAFormat); t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; renderer.initTexture(t); await quatreImages();
+  const gl = renderer.getContext(), n = image.width, h = image.height / MORCEAU.bandes, t = new THREE.DataTexture(null, n, image.height, THREE.RGBAFormat); t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = MORCEAUX.ani || 1; t.needsUpdate = true; renderer.initTexture(t); await quatreImages();
   for (let i = 0; i < MORCEAU.bandes; i++) {
     const b = await createImageBitmap(image, 0, i * h, n, h, {premultiplyAlpha: "none", colorSpaceConversion: "none"}); renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(t).__webglTexture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, i * h, gl.RGBA, gl.UNSIGNED_BYTE, b); b.close();

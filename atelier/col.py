@@ -1,7 +1,8 @@
-"""Le petit col repeint (essai du 27/12, à valider par Kiki) : la même route, le même profil, tout le reste redessiné avec les outils du parcours japonais.
-    python atelier/col.py [dossier] [--roule=690,750]   écrit les fichiers du décor de ce bout de route (par défaut dans dist/col-brut/)
-Le pays : col_pays.py ; ce qui pousse : col_semis.py, col_vert.py ; le sol et le pays au loin : col_sol.py ; le muret, la glissière : col_bati.py ; les dessins : col_motifs.py, col_planche.py ; le ciel : col_ciel.py ;
-les matières du jeu : code/monde/col.js ; la page d'essai et la photo : outils/col_essai.py. Rien ici ne touche au petit col en ligne ni aux autres circuits."""
+"""Le petit col repeint (accepté sur image par Kiki le 27/12, tout le tour à valider) : la même route, le même profil, tout le reste redessiné avec les outils du parcours japonais.
+    python atelier/col.py [--morceaux=3,4] [--images=pays,ouvrages]     écrit les fichiers du décor dans dist/col-brut/ : monde.gz, monde-1.gz…, chemins.webp, chemins-1.webp…, et les images communes
+Ce qui borde la route, mètre par mètre : col_lieux.py ; les morceaux : col_roules.py ; le pays : col_pays.py ; ce qui pousse : col_semis.py, col_vert.py ; le sol et le pays au loin : col_sol.py, col_nappe.py ; murs, barrières, pont, bornes : col_bati.py ;
+les dessins : col_motifs.py, col_planche.py ; le ciel : col_ciel.py ; les matières du jeu : code/monde/col.js ; la page d'essai et les photos : outils/col_essai.py. Rien ici ne touche au petit col en ligne ni aux autres circuits.
+Ce qui vaut pour tout le tour (les arbres, les ombres, le sol, l'herbe) est calculé une fois et gardé dans dist/col-garde/ ; chaque morceau y prend ce qu'il montre."""
 import inspect, sys, time, types
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -12,10 +13,11 @@ import col_pays as J, col_motifs, col_semis
 # les outils du Japon travaillent sur le pays du petit col
 sys.modules.update({"japon_pays": J, "japon_motifs": col_motifs, "japon_semis": col_semis}); sys.modules.update({n: types.ModuleType(n) for n in ("japon_riz", "japon_the", "japon_lieux", "japon_moments")})
 import col_nappe, col_sol; sys.modules.update({"japon_nappe": col_nappe, "japon_sol": col_sol})
-import emballage, visibilite, japon_bati as B, japon_vert as V, col_bati, col_nappe as W, col_semis as S, col_sol as G, col_vert as F
+import emballage, visibilite, japon_bati as B, japon_vert as V, col_bati as O, col_nappe as W, col_semis as S, col_sol as G, col_vert as F
 from col_pays import liss, v3
+from col_roules import ROULES
 
-visibilite.cases = lambda *a: None; T0 = time.time()
+visibilite.cases = lambda *a: None; T0 = time.time(); B.moyennes = lambda: J.garder("ouvrages", None, "col_motifs.py")["i"].mean(1)
 def dire(*a): print(f"{time.time() - T0:6.1f} s", *a, flush=True)
 SORTIE = J.ICI.parent / "dist" / "col-brut"; V.PLANCHES = SORTIE
 
@@ -27,40 +29,51 @@ def image(nom):
     import col_ciel as C, col_planche as D, japon_ciel as K, japon_planche
     soleil = repr(J.SOLEIL.round(5).tolist())
     dessin = {"ouvrages": (col_motifs.dessiner, ["col_motifs.py"]), "feuilles": (lambda: np.dstack([(p := D.planche() * 255), p[..., :1] * 0]), [_source(D.planche), "japon_planche.py"]), "touffes": (D.touffes, [_source(D.touffes)]), "ciel": (C.fond, [_source(C.fond), soleil]), "nuages": (lambda: np.concatenate([C._moitie(0), C._moitie(1)]), [_source(C._moitie, K.nuage), repr(C.NUAGES), soleil]),
-              "foret": (K.forets, [_source(K.forets), soleil]), "grain": (G.grain, [_source(G.grain, K.grain)]), "pays": (G.pays_loin, ["col_sol.py", "col_pays.py", "col_semis.py"])}[nom]
-    i = J.garder("pays-loin" if nom == "pays" else nom, lambda: dict(i=np.asarray(dessin[0]()).astype("u1" if nom in ("ouvrages", "pays") else "f4")), *dessin[1])["i"]; _ecrire(nom, i, {"feuilles": 94, "ciel": 94, "touffes": 92, "pays": 90}.get(nom, 90), **(dict(lossless=True) if nom == "grain" else {})); return nom
+              "foret": (K.forets, [_source(K.forets), soleil]), "grain": (G.grain, [_source(G.grain, K.grain)]), "pays": (None, [])}[nom]
+    i = G.pays_garde() if nom == "pays" else J.garder(nom, lambda: dict(i=np.asarray(dessin[0]()).astype("u1" if nom == "ouvrages" else "f4")), *dessin[1])["i"]; _ecrire(nom, i, {"feuilles": 94, "ciel": 94, "touffes": 92, "pays": 90}.get(nom, 90), **(dict(lossless=True) if nom == "grain" else {})); return nom
 IMAGES = ["ouvrages", "pays", "nuages", "feuilles", "touffes", "foret", "grain", "ciel"]
 
 
+# ---- ce qui vaut pour tout le tour, calculé une fois
 def semis():
     def f(): T = S.semer(); return dict(C=S.canopee(T), **T)
-    r = J.garder("semis", f, "col_semis.py", "col_pays.py"); return {k: v for k, v in r.items() if k != "C"}, r["C"]
+    r = J.garder("semis", f, "col_semis.py", "col_lieux.py", "col_pays.py"); return {k: v for k, v in r.items() if k != "C"}, r["C"]
+def plantes(C):
+    """les genêts, les fougères, le lierre"""
+    s = V.Bouquets(); F.genets(s, C, F.ou_genets()); Q = F.ou_fougeres(); F.fougeres(s, C, Q[:, :3], Q[:, 3]); Q = F.ou_lierre(); F.bouquets(s, C, Q[:, :3], Q[:, 3], "lierre", "lierre", 7, .5, .9); return s
+_FEUILLES = (F.arbres, F.modele, F.combien, F.genets, F.fougeres, F.bouquets, F.ou_genets, F.ou_fougeres, F.ou_lierre, F.pied); _BATI = ("col_bati.py", "col_semis.py", "col_lieux.py", "col_pays.py")
+def ombres():
+    def f():
+        T, C = semis(); vert, _ = F.arbres(T, C, 0, J.N, B.Bati()); L = vert.L + vert.fins.L + plantes(C).L; P, r = (np.concatenate([l[i] for l in L]) for i in (0, 1)); k = (P[:, 0] > G.PAYS[0] - 20) & (P[:, 0] < G.PAYS[0] + 960) & (P[:, 1] > G.PAYS[1] - 40) & (P[:, 1] < G.PAYS[1] + 680); dire("bouquets", len(P)); bois, pierre = B.Bati(), B.Bati(); O.murs(pierre, (-9e9, 9e9)); O.pont(pierre); O.lisses(bois, (-9e9, 9e9)); O.bornes(bois); O.pancartes(bois)
+        return G.ombres((*P[k].T, r[k] * .8), [(np.concatenate([p[o] for p, o in zip(q.P, q.O) if o.any()]), force) for q, force in ((pierre, 1.), (bois, .66))])
+    return J.garder("ombres", f, *_BATI, *J._textes(*_FEUILLES, G.ombres, G.porter, G._plaques), repr((G.LONGS, G.PAYS, F.IMAGE)))
+def fond():
+    """le sol de tout le tour, peint, et ses ombres"""
+    M = ombres(); return G.Fond(J.garder("fond", lambda: G.peindre(G.Sol(), semis()[1], M), "col_sol.py", *_BATI, *J._textes(*_FEUILLES)), M)
+def _touffes(i): return F.touffes(G.Sol(), semis()[1], 100 * i, fond())
+def touffes():
+    def f():
+        with ProcessPoolExecutor(3) as E: L = list(E.map(_touffes, range(-(-J.N // 100))))
+        return {k: np.concatenate([l[k] for l in L]) for k in L[0]}
+    return J.garder("touffes", f, "col_vert.py", "col_sol.py", *_BATI)
 
 
-# ---- les genêts, les fougères : le mètre, l'écart, le rayon, la hauteur
-GENETS = [(717.2, 6.6, .85, 1.15), (719.4, 7.6, 1.05, 1.45), (721.8, 6.4, .70, .95), (728.6, 7.2, 1.10, 1.50), (731.0, 6.2, .75, 1.0), (739.5, 7.6, 1.15, 1.55), (742.2, 6.6, .90, 1.2), (745.6, 7.9, 1.2, 1.6), (755., 7.4, 1.1, 1.5), (708.6, 7.4, .9, 1.2),
-          (712.5, -6.4, .80, 1.0), (714.8, -7.6, 1.05, 1.30), (717.6, -6.8, .70, .85), (726.5, -8.4, 1.15, 1.35), (729.4, -7.4, .85, 1.05), (741., -8.8, 1.2, 1.4), (744.6, -7.6, .95, 1.1), (752., -9.6, 1.25, 1.45), (733., -11.4, 1.1, 1.2), (722.6, -11.8, 1.2, 1.25), (762., -7.2, 1.1, 1.25), (767., -8.8, 1.2, 1.35)]
-def poses(L): return [(*J.pos(float(u), o), float(J.bande(np.array([u]), np.array([o]))[0]) if abs(o) < 11.9 else float(J.sol(*J.pos(float(u), o)))) for u, o, *_ in L]
-def sous_bois(C, a, b):
-    """les fougères à la lisière et au-dessus du muret, le lierre qui retombe -> deux semis"""
-    g = np.random.default_rng(31); m = 560; u = g.uniform(a - 20, b + 60, m); o = g.uniform(4.6, 12.5, m); x, y = J.pos(u, o).T; lim = J.ouvert(u, np.ones(m)); k = (J.bruit(x, y, 4.2, 411, 2) > .06) & (o > lim - 4.6) & (o < lim + 1.5) | (J.bruit(x, y, 2.6, 412, 2) > .27) & (o < 6.4); u, o, x, y = u[k], o[k], x[k], y[k]; P = np.c_[x, y, J.bande(u, np.minimum(o, 11.9))]; t = g.uniform(.34, .62, len(P)) * np.where(o < 6.4, .74, 1)
-    m = 2400; u = g.uniform(a - 20, b + 60, m); O, H = J.mur(u, 1); n = np.maximum(J.bruit(u, u * 0, 2.6, 413, 2), np.max([k - .42 * np.abs(u - c) for c, k in ((704.0, .60), (727.4, .50), (752., .50))], 0)); r = g.random(m) ** 1.7; k = (H > .5) & (n > .20 + .30 * r); u, O, H, r = u[k], O[k], H[k], r[k]; q = J.pos(u, O - .05 + .12 * (1 - r) + g.normal(0, .03, len(u))); return (P, t), (np.c_[q, J.alt(u) + H * (1.12 - .95 * r)], g.uniform(.10, .17, len(u)))
-
-
-def morceau(a, b):
-    """le décor vu quand on roule entre les mètres a et b de la route du col"""
-    T, C = semis(); paquet = emballage.Paquet(); A = J.cKDTree(J.P[int(max(0, a - 10)):int(min(J.N, b + 40)):3]); im = G.Image(a, b); sol = G.Sol(); compte = {}
-    mur, lisse = B.Bati(), B.Bati(); proche = (a - 12, b + 6); col_bati.murs(mur, proche); col_bati.lisses(lisse, proche); ombre = [(np.concatenate([p[om] for p, om in zip(q.P, q.O) if om.any()]), f) for q, f in ((mur, 1.), (lisse, .66))]; troncs = B.Bati(); vert, compte["bouquets"] = F.arbres(T, C, a, b, troncs); dire("arbres", len(T["x"]), compte)
-    fl = V.Bouquets(); F.genets(fl, C, [(*p, r, h) for p, (_, _, r, h) in zip(poses(GENETS), GENETS)]); (P, t), (Q, t2) = sous_bois(C, a, b); F.fougeres(fl, C, P, t); F.bouquets(fl, C, Q, t2, "lierre", "lierre", 7, .5, .9)
-    pres = lambda x, z: J.cKDTree(J.P[int(max(0, a - 10)):int(min(J.N, b + 60)):3]).query(np.stack([x, -z], 1))[0] < 12
-    compte["muret"] = B.emballer(paquet, mur, C, 420., None); compte["glissière"] = B.emballer(paquet, lisse, C, 420., pres); compte["troncs"] = B.emballer(paquet, troncs, C, 160., None); F_ = fl.L + vert.fins.L; V.emballer(paquet, ((vert, np.inf), (vert.fins, 240.), (fl, 170.))); dire("bâti", compte)
-    P = np.concatenate([l[0] for l in vert.L + F_]); r = np.concatenate([l[1] for l in vert.L + F_]); q = A.query(P[:, :2])[0] < 170; img = G.peindre(sol, im, (*P[q].T, r[q] * .8), ombre, C); Image.fromarray(img).save(SORTIE / "chemins.webp", "WEBP", quality=92, method=3); dire("sol peint")
-    X, U, O, I = W.ruban(im); paquet.maille("jsol", 1, {"position": W.jeu(*X.T), "uv": U, "aO": O[:, None]}, I); compte["route"] = len(I)
-    X, I, D = W.pays(im, a, b); A_, Bv, ok = im.pays(X[:, 0], X[:, 1]); t = ok[I].all(1); paquet.maille("jsol", 1, {"position": W.jeu(*X.T), "uv": np.stack([A_, Bv], 1) / 2048., "aO": np.full((len(X), 1), 9.)}, I[t]); compte["pays"], compte["loin"] = int(t.sum()), int((~t).sum())
-    paquet.maille("jloin", 3, *W.projeter(W.jeu(*X.T), I[~t])); compte["herbe"] = F.herbe(paquet, sol, C, a, b, im); dire("nappes", compte)
-    for m in paquet.mailles: m["vue"] = paquet.tableau(np.full(m["carreaux"]["n"] // 7 * 35, 255, "u1"))
-    g = np.arange(577.); X_, Z_ = np.meshgrid(-76 + g, -386 + g); h = J.sol(X_.ravel(), -Z_.ravel()); h = np.clip(np.round((h + 3) / .004), 0, 65535).astype("<u2")
-    p = np.array([[0, -900, 0], [1, -900, 0], [0, -900, 1]], "f4"); t = lambda q: paquet.tableau(np.asarray(q).ravel()); n = paquet.ecrire(SORTIE / "monde.gz", 1, montagnes={"a": {"position": [t(p), 3], "teinte": [t(p * 0), 3]}, "i": t(np.arange(3, dtype="u4"))}, sommet=antenne(paquet), palette=[[.3, .5, .3]] * 27, relief=paquet.tableau(h)); dire("écrit", n // 1024, "Ko", compte)
+# ---- un morceau de décor
+def morceau(k):
+    """ce qu'on voit quand on roule dans le morceau k -> ce qu'il pèse"""
+    a, b = ROULES[k]; nom = f"-{k}" if k else ""; T, C = semis(); paquet = emballage.Paquet(); im = G.Image(a, b); compte = {}; Image.fromarray(im.composer(fond())).save(SORTIE / f"chemins{nom}.webp", "WEBP", quality=92, method=3)
+    ici = J.cKDTree(J.bout(a - 10, b + 60, 3)); pres = lambda x, z: ici.query(np.stack([x, -z], 1))[0] < 12; proche = (a - 12, b + 6); en_m = lambda q: J.deplier(q, (a + b) / 2)
+    pierre, bois, petits, blanc, troncs = (B.Bati() for _ in range(5)); O.murs(pierre, proche); O.pont(pierre, bool(((q := en_m(np.array(J.PONT_[:2]))) > a - 20).any() and (q < b + 120).any())); O.lisses(bois, proche); O.bornes(petits, lambda x, y: ici.query((x, y))[0] < 14); images = O.pancartes(bois); O.traits(blanc, lambda x, y: ici.query((x, y))[0] < 170)
+    vert, compte["bouquets"] = F.arbres(T, C, a, b, troncs); fl = plantes(C); loin = J.cKDTree(J.bout(a - 10, b + 130, 3)); fl.L = [tuple(v[q] for v in l) for l in fl.L if (q := loin.query(l[0][:, :2])[0] < 172).any()]
+    for n, q, portee, p in (("pierre", pierre, 420., None), ("bois", bois, 420., pres), ("bornes", petits, 300., pres), ("traits", blanc, 200., None), ("troncs", troncs, 160., None)): compte[n] = B.emballer(paquet, q, C, portee, p) if q.P else 0
+    for coins, q in images: P = np.array(coins); paquet.panneau(np.c_[P[:, 0], P[:, 2], -P[:, 1]], [[0, 0], [1, 0], [1, 1], [0, 1]], [0, 1, 2, 0, 2, 3], np.array(q.transpose(Image.Transpose.FLIP_TOP_BOTTOM)))
+    V.emballer(paquet, ((vert, np.inf), (vert.fins, 240.), (fl, 170.))); L = W.bandes(im); X, U, E, I = W.ruban(im, L); paquet.maille("jsol", 1, {"position": W.jeu(*X.T), "uv": U, "aO": E[:, None]}, I); compte["route"] = len(I)
+    X, I = W.pays(im, a, b, L); (P, U, E, t), I = W.etaler(im, X, I); paquet.maille("jsol", 1, {"position": W.jeu(*P.T), "uv": U, "aO": E[:, None]}, t); compte["pays"], compte["loin"] = len(t), len(I); paquet.maille("jloin", 3, *W.projeter(W.jeu(*X.T), I)); compte["herbe"] = F.herbe(paquet, touffes(), a, b)
+    v = np.arange(-(-J.N // 8)) * 8 + 4.; v = np.abs(J.deplier(v, (a + b) / 2) - (a + b) / 2) < (b - a) / 2 + 20; vue = np.packbits(np.r_[v, np.zeros(-len(v) % 8, bool)], bitorder="little")   # d'où ce morceau se voit : les bouts de route où l'on y roule
+    for m in paquet.mailles: m["vue"] = paquet.tableau(np.tile(vue, m["carreaux"]["n"] // 7))
+    g = np.arange(577.); x, y = (q.ravel() for q in np.meshgrid(-76 + g, 386 - g)); h = J.sol(x, y); d, u, o = J.place(x, y); q = d < 11.9; h[q] = J.haut(x[q], y[q], u[q], o[q]); q = (d < 3.3) & (u > J.PONT_[0] - 3) & (u < J.PONT_[1] + 3); h[q] = J.alt(u[q]); h = np.clip(np.round((h + 3) / .004), 0, 65535).astype("<u2"); plus = {}
+    if not k: p = np.array([[0, -900, 0], [1, -900, 0], [0, -900, 1]], "f4"); t = lambda q: paquet.tableau(np.asarray(q).ravel()); plus = dict(montagnes={"a": {"position": [t(p), 3], "teinte": [t(p * 0), 3]}, "i": t(np.arange(3, dtype="u4"))}, sommet=antenne(paquet), palette=[[.3, .5, .3]] * 27)
+    n = paquet.ecrire(SORTIE / f"monde{nom}.gz", 1, **plus, relief=paquet.tableau(h)); dire("morceau", k, (a, b), n // 1024, "Ko", compte); return compte
 
 
 def antenne(paquet):
@@ -71,16 +84,15 @@ def antenne(paquet):
 
 
 def principal():
-    global SORTIE
-    opt = {x[2:].split("=")[0]: x.split("=")[-1] for x in sys.argv[1:] if x.startswith("--")}; a, b = (float(v) for v in opt.get("roule", "690,750").split(",")); SORTIE.mkdir(parents=True, exist_ok=True); J.sol(np.zeros(1), np.zeros(1)); semis(); dire("pays, semis")
-    if "images" in opt: L = opt["images"].split(",") if opt["images"] != "images" else IMAGES
-    else: L = [n for n in IMAGES if not (SORTIE / (n + ".webp")).exists()]
-    if len(L) > 1 or L and L[0] == "ouvrages":
-        reste = [n for n in L if n != "ouvrages"]
-        with ProcessPoolExecutor(4) as E: [dire("image", n) for n in E.map(image, reste)]
-        L = [n for n in L if n == "ouvrages"]
-    [dire("image", image(n)) for n in L]
-    B.moyennes = lambda: J.garder("ouvrages", None, "col_motifs.py")["i"].mean(1); morceau(a, b)
+    opt = {x[2:].split("=")[0]: x.split("=")[-1] for x in sys.argv[1:] if x.startswith("--")}; SORTIE.mkdir(parents=True, exist_ok=True); J.sol(np.zeros(1), np.zeros(1)); J.champs_(np.zeros(1), np.zeros(1)); semis(); O.signes(); dire("le pays, les arbres")
+    L = [n for n in IMAGES if not (SORTIE / (n + ".webp")).exists()] if "images" not in opt else opt["images"].split(",") if opt["images"] != "images" else IMAGES
+    if L:
+        with ProcessPoolExecutor(3) as E: [dire("image", n) for n in E.map(image, L)]
+    ombres(); dire("les ombres"); fond(); dire("le sol"); touffes(); dire("l'herbe"); L = [int(k) for k in opt["morceaux"].split(",")] if opt.get("morceaux") else list(range(len(ROULES)))
+    if len(L) == 1: morceau(L[0])
+    else:
+        with ProcessPoolExecutor(2) as E: list(E.map(morceau, L))
+    dire("fini")
 
 
 if __name__ == "__main__": sys.stdout.reconfigure(encoding="utf8"); principal()
