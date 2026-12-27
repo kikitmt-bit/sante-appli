@@ -158,6 +158,7 @@ function coureurSuitTes(dt, S, e, v, pente) {
 /* la tache sous le vélo : une ellipse bleu nuit posée à plat sous les roues (1,9 × 0,55 m), bord net lissé sur un pixel */
 const TACHE_C = {m: null};
 function tacheCoureur(g, support = TACHE_C) {
+  if (PEINT) return ombreAuSol(g, support);
   if (!support.m) {
     const mat = matiere({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
       vertexShader: "varying vec2 vU; void main() { vU = position.xz * 2.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
