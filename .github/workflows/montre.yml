@@ -4,6 +4,7 @@
 # Le job « amis » relance aussi la récolte des amis (recolte-amis.yml) : les tâches programmées de GitHub ne partent que
 # 2 ou 3 fois par jour (constaté le 11/11), alors que ce fichier-ci est lancé par le script Google toutes les quelques
 # minutes. Au plus une relance toutes les 25 min, rien la nuit.
+# Le job « reveil » fait pareil pour reveil-site.yml (Streamlit endort l'appli après 12 h sans visite) : une visite toutes les 4 h, nuit comprise.
 name: Fichier de la montre
 on:
   workflow_dispatch:
@@ -51,3 +52,18 @@ jobs:
           quand=$(gh run list --workflow recolte-amis.yml --status completed -L 1 --json createdAt --jq '.[0].createdAt')
           if [ -n "$quand" ] && [ $(( $(date -u +%s) - $(date -u -d "$quand" +%s) )) -lt 1500 ]; then echo "Faite il y a moins de 25 min."; exit 0; fi
           gh workflow run recolte-amis.yml && echo "Récolte des amis relancée."
+  reveil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Garder le site éveillé
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          age() { q=$(gh run list --workflow reveil-site.yml "$@" -L 1 --json createdAt --jq '.[0].createdAt'); [ -n "$q" ] && echo $(( $(date -u +%s) - $(date -u -d "$q" +%s) )) || echo 999999; }
+          if [ "$(age --status success)" -lt 14400 ]; then echo "Visité il y a moins de 4 h."; exit 0; fi
+          if [ "$(age)" -lt 1800 ]; then echo "Visite en cours, ou ratée il y a moins de 30 min : plus tard."; exit 0; fi
+          gh workflow run reveil-site.yml && echo "Visite lancée."
