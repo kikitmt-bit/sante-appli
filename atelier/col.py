@@ -6,7 +6,7 @@ Ce qui vaut pour tout le tour (les arbres, les ombres, le sol, l'herbe) est calc
 import hashlib, inspect, sys, time, types
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-import numpy as np
+import cv2, numpy as np
 from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import col_pays as J, col_motifs, col_semis
@@ -30,10 +30,10 @@ def image(nom):
     soleil = repr(J.SOLEIL.round(5).tolist())
     dessin = {"ouvrages": (col_motifs.dessiner, ["col_motifs.py"]), "feuilles": (lambda: np.dstack([(p := D.planche() * 255), p[..., :1] * 0]), [_source(D.planche), "japon_planche.py"]), "touffes": (D.touffes, [_source(D.touffes)]), "ciel": (C.fond, [_source(C.fond), soleil]), "nuages": (lambda: np.concatenate([C._moitie(0), C._moitie(1)]), [_source(C._moitie, K.nuage), repr(C.NUAGES), soleil]),
               "foret": (K.forets, [_source(K.forets), soleil]), "grain": (G.grain, [_source(G.grain, K.grain)]), "pays": (None, [])}[nom]
-    i = (G.pays_garde() if nom == "pays" else J.garder(nom, lambda: dict(i=np.asarray(dessin[0]()).astype("u1" if nom == "ouvrages" else "f4")), *dessin[1])["i"]); note = J.GARDE / f"ecrite-{nom}.txt"; e = hashlib.md5(np.ascontiguousarray(i).tobytes()).hexdigest()
+    i = (pays() if nom == "pays" else J.garder(nom, lambda: dict(i=np.asarray(dessin[0]()).astype("u1" if nom == "ouvrages" else "f4")), *dessin[1])["i"]); note = J.GARDE / f"ecrite-{nom}.txt"; e = hashlib.md5(np.ascontiguousarray(i).tobytes()).hexdigest()
     if (SORTIE / (nom + ".webp")).exists() and note.exists() and note.read_text() == e: return None   # le fichier est déjà celui-là
     _ecrire(nom, i, {"feuilles": 94, "ciel": 94, "touffes": 92, "pays": 90}.get(nom, 90), **(dict(lossless=True) if nom == "grain" else {})); note.write_text(e); return nom
-IMAGES = ["ouvrages", "pays", "nuages", "feuilles", "touffes", "foret", "grain", "ciel"]
+IMAGES = ["ouvrages", "nuages", "feuilles", "touffes", "foret", "grain", "ciel"]
 
 
 # ---- ce qui vaut pour tout le tour, calculé une fois
@@ -46,7 +46,7 @@ def plantes(C):
 _FEUILLES = (F.arbres, F.modele, F.combien, F.genets, F.fougeres, F.bouquets, F.ou_genets, F.ou_fougeres, F.ou_lierre, F.pied); _BATI = ("col_bati.py", "col_semis.py", "col_lieux.py", "col_pays.py")
 def ombres():
     def f():
-        T, C = semis(); vert, _ = F.arbres(T, C, 0, J.N, B.Bati()); L = vert.L + vert.fins.L + plantes(C).L; P, r = (np.concatenate([l[i] for l in L]) for i in (0, 1)); k = (P[:, 0] > G.PAYS[0] - 20) & (P[:, 0] < G.PAYS[0] + 960) & (P[:, 1] > G.PAYS[1] - 40) & (P[:, 1] < G.PAYS[1] + 680); dire("bouquets", len(P)); bois, pierre = B.Bati(), B.Bati(); O.murs(pierre, (-9e9, 9e9)); O.pont(pierre, sous := B.Bati()); O.lisses(bois, (-9e9, 9e9)); O.bornes(bois); O.pancartes(bois)
+        T, C = semis(); vert, _ = F.arbres(T, C, 0, J.N, B.Bati()); L = vert.L + vert.fins.L + vert.etages.L + plantes(C).L; P, r = (np.concatenate([l[i] for l in L]) for i in (0, 1)); k = (P[:, 0] > G.PAYS[0] - 20) & (P[:, 0] < G.PAYS[0] + 960) & (P[:, 1] > G.PAYS[1] - 40) & (P[:, 1] < G.PAYS[1] + 680); dire("bouquets", len(P)); bois, pierre = B.Bati(), B.Bati(); O.murs(pierre, (-9e9, 9e9)); O.pont(pierre, sous := B.Bati()); O.lisses(bois, (-9e9, 9e9)); O.bornes(bois); O.pancartes(bois)
         return G.ombres((*P[k].T, r[k] * .8), [(np.concatenate([p[o] for p, o in zip(q.P, q.O) if o.any()]), force, q is sous) for q, force in ((sous, 1.), (pierre, 1.), (bois, .66))])
     return J.garder("ombres", f, *_BATI, *J._textes(*_FEUILLES, G.ombres, G.porter, G.dentelle, G._plaques), repr((G.LONGS, G.PAYS, F.IMAGE)))
 _FOND = []
@@ -54,6 +54,11 @@ def fond():
     """le sol de tout le tour, peint, et ses ombres"""
     if not _FOND: M = ombres(); e = hashlib.md5(b"".join(m.tobytes() for m in M.values())).hexdigest(); _FOND.append(G.Fond(J.garder("fond", lambda: G.peindre(G.Sol(), semis()[1], M), "col_sol.py", "col_semis.py", "col_lieux.py", "col_pays.py", e), M))
     return _FOND[0]
+def pays():
+    """le pays au loin et, au milieu, le vrai dessin du col, réduit : d'un morceau de décor au suivant, le sol ne change plus"""
+    L = G.pays_garde().astype("f4"); D = fond().I["pays"]; h, w = D.shape[:2]; (x0, y0, p), (X0, Y0), q = G.LOIN, G.PAYS[:2], G.PAS; i0, j0 = int(np.ceil((X0 - x0) / p)), int(np.ceil((Y0 - y0) / p)); m, n = int((X0 + w * q - x0) / p) - i0, int((Y0 + h * q - y0) / p) - j0; k = p / q
+    M = np.array([[k, 0, (x0 + (i0 + .5) * p - X0) / q - .5], [0, k, (y0 + (j0 + .5) * p - Y0) / q - .5]]); V_ = cv2.warpAffine(cv2.GaussianBlur(D, (0, 0), k * .4), M, (m, n), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE); a, b = np.arange(m), np.arange(n)[:, None]
+    f = liss(0, 12, np.minimum(np.minimum(a, m - 1 - a), np.minimum(b, n - 1 - b)))[..., None]; L[j0:j0 + n, i0:i0 + m] = L[j0:j0 + n, i0:i0 + m] * (1 - f) + np.dstack([V_, V_[..., :1] * 0.]) * f; return np.clip(np.round(L), 0, 255).astype("u1")
 def _touffes(u0): return F.touffes(G.Sol(), semis()[1], u0, fond())
 def touffes():
     def f():
@@ -71,7 +76,7 @@ def morceau(k):
     vert, compte["bouquets"] = F.arbres(T, C, a, b, troncs); fl = plantes(C); loin = J.cKDTree(J.bout(a - 10, b + 130, 3)); fl.L = [tuple(v[q] for v in l) for l in fl.L if (q := loin.query(l[0][:, :2])[0] < 172).any()]
     for n, q, portee, p in (("pierre", pierre, 420., None), ("bois", bois, 420., pres), ("bornes", petits, 300., pres), ("traits", blanc, 200., None), ("troncs", troncs, 160., None)): B.eclairer = O.eclairer_blanc if n == "bornes" else O.eclairer; compte[n] = B.emballer(paquet, q, C, portee, p) if q.P else 0
     for coins, q in images: P = np.array(coins); paquet.panneau(np.c_[P[:, 0], P[:, 2], -P[:, 1]], [[0, 0], [1, 0], [1, 1], [0, 1]], [0, 1, 2, 0, 2, 3], np.array(q.transpose(Image.Transpose.FLIP_TOP_BOTTOM)))
-    V.emballer(paquet, ((vert, np.inf), (vert.fins, 240.), (fl, 170.))); L = W.bandes(im); X, U, E, I = W.ruban(im, L); paquet.maille("jsol", 1, {"position": W.jeu(*X.T), "uv": U, "aO": E[:, None]}, I); compte["route"] = len(I)
+    V.emballer(paquet, ((vert, np.inf), (vert.cimes, np.inf), (vert.fins, 240.), (fl, 170.))); L = W.bandes(im); X, U, E, I = W.ruban(im, L); paquet.maille("jsol", 1, {"position": W.jeu(*X.T), "uv": U, "aO": E[:, None]}, I); compte["route"] = len(I)
     X, I = W.pays(im, a, b, L); (P, U, E, t), I = W.etaler(im, X, I); paquet.maille("jsol", 1, {"position": W.jeu(*P.T), "uv": U, "aO": E[:, None]}, t); compte["pays"], compte["loin"] = len(t), len(I); paquet.maille("jloin", 3, *W.projeter(W.jeu(*X.T), I)); compte["herbe"] = F.herbe(paquet, touffes(), a, b)
     v = np.arange(-(-J.N // 8)) * 8 + 4.; v = np.abs(J.deplier(v, (a + b) / 2) - (a + b) / 2) < (b - a) / 2 + 20; vue = np.packbits(np.r_[v, np.zeros(-len(v) % 8, bool)], bitorder="little")   # d'où ce morceau se voit : les bouts de route où l'on y roule
     for m in paquet.mailles: m["vue"] = paquet.tableau(np.tile(vue, m["carreaux"]["n"] // 7))
@@ -90,7 +95,7 @@ def antenne(paquet):
 def principal():
     opt = {x[2:].split("=")[0]: x.split("=")[-1] for x in sys.argv[1:] if x.startswith("--")}; SORTIE.mkdir(parents=True, exist_ok=True); J.sol(np.zeros(1), np.zeros(1)); J.champs_(np.zeros(1), np.zeros(1)); semis(); O.signes(); dire("le pays, les arbres")
     with ProcessPoolExecutor(3) as E: [n and dire("image", n) for n in E.map(image, IMAGES)]   # seules celles dont le dessin a changé sont refaites
-    ombres(); dire("les ombres"); fond(); dire("le sol"); touffes(); dire("l'herbe"); L = [int(k) for k in opt["morceaux"].split(",")] if opt.get("morceaux") else list(range(len(ROULES)))
+    ombres(); dire("les ombres"); fond(); dire("le sol"); image("pays") and dire("image pays"); touffes(); dire("l'herbe"); L = [int(k) for k in opt["morceaux"].split(",")] if opt.get("morceaux") else list(range(len(ROULES)))
     if len(L) == 1: morceau(L[0])
     else:
         with ProcessPoolExecutor(2) as E: list(E.map(morceau, L))
