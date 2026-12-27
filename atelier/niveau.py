@@ -4,7 +4,7 @@
     relief.py     les hauteurs                                 foret.py      les arbres, les buissons, l'herbe
     maillage.py   la surface, en triangles                     ouvrages.py   les ponts, les glissières, les panneaux
     planche.py    les dessins des feuillages                   emballage.py  la mise en paquet
-Le ciel, les nuages, les montagnes du fond, le grain du sol et les touffes d'herbe (niveau/*.webp, atelier/montagnes.npz) sont repris tels quels."""
+Le ciel, les nuages, les montagnes du fond et le grain du sol (niveau/*.webp, atelier/montagnes.npz) sont repris tels quels ; les touffes d'herbe viennent de herbes.py."""
 import hashlib, pickle, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -26,6 +26,11 @@ def garder(nom, sources, f):
 def bande(l, u0, u1, d0, d1):
     """un rectangle à plat le long d'une ligne : des abscisses u0 à u1, des écarts d0 à d1 (4 coins)"""
     i = lambda u: np.array([np.interp(u, np.arange(l.n), l.P[:, k]) for k in (0, 1)]); a, b = i(u0), i(u1); t = (b - a) / np.hypot(*(b - a)); n = np.array([-t[1], t[0]]); return np.array([a + n * d0, b + n * d0, b + n * d1, a + n * d1])
+
+
+def ruban(l, u0, u1, d, n=5):
+    """un long trait, large de 2 d, qui suit la courbe de la ligne : un côté à l'aller, l'autre au retour (2 n coins)"""
+    u = np.linspace(u0, u1, n); x = np.stack([np.interp(u, np.arange(l.n), l.P[:, k]) for k in (0, 1)], 1); t = np.gradient(x, axis=0); t /= np.hypot(*t.T)[:, None]; m = np.c_[-t[:, 1], t[:, 0]] * d; return np.r_[x - m, (x + m)[::-1]]
 
 
 def voies(R):
@@ -50,11 +55,11 @@ def pointilles(R):
 
 
 def marques(R):
-    """ce qui est peint à plat, (4 coins, couleur) : la ligne pointillée de la grande route, les bandes des carrefours, les reflets du ruisseau"""
+    """ce qui est peint à plat, (4 coins, ou un ruban, et la couleur) : la ligne pointillée de la grande route, les bandes des carrefours, les reflets du ruisseau"""
     L = [(q, BLANC) for q, _, pont in pointilles(R) if not pont]; E = next(l for l in R.lignes if l.sorte == "eau"); goudron = lambda q: R.hauteur(q[:, 0], q[:, 1], True)[3]; pres = trace.cKDTree(np.c_[R.chemin[0], R.chemin[1]])
     # une route qui arrive sur une autre : au milieu, un trait plein de 12 m ; en travers de la voie qui arrive, le « cédez le passage », de l'axe jusqu'au bord
     for l, u, s, w, _ in carrefours(R, "route"):
-        L.append((bande(l, u + s * (w.demi + .95), u + s * (w.demi + 13), -.055, .055), BLANC))
+        L.append((ruban(l, u + s * (w.demi + .95), u + s * (w.demi + 13), .055), BLANC))
         for k in range(8):
             d = .2 + k * .95; q = bande(l, u + s * (w.demi + .35), u + s * (w.demi + .7), -d, -d - .55)
             if goudron(q).max() < -.2: L.append((q, BLANC))
@@ -156,7 +161,8 @@ def peindre_nappe(R, paquet, peint, nappe):
     """les triangles -> trois maillages (la route, l'herbe proche, le pays au loin) et les liserés de la route"""
     P, h, T, M = nappe; c = P[T].mean(1); _, _, fc, dur = R.hauteur(c[:, 0], c[:, 1], True); route = fc < 0; S = np.c_[P[:, 0], h, P[:, 1]]; _, _, f, gd = R.hauteur(P[:, 0], P[:, 1], True)
     blanc = np.zeros(len(T), bool); teinte = np.zeros((len(T), 3)); eau = R.eau(c[:, 0], c[:, 1]) < 0
-    for q, coul in M: u, v = np.linalg.solve(np.array([q[1] - q[0], q[3] - q[0]]).T, (c - q[0]).T); k = (u > 0) & (u < 1) & (v > 0) & (v < 1); blanc |= k; teinte[k] = coul
+    for r, coul in M:
+        for j in range(len(r) // 2 - 1): q = r[[j, j + 1, -2 - j, -1 - j]]; u, v = np.linalg.solve(np.array([q[1] - q[0], q[3] - q[0]]).T, (c - q[0]).T); k = (u > -.002) & (u < 1.002) & (v > 0) & (v < 1); blanc |= k; teinte[k] = coul
     n = np.cross(S[T[:, 1]] - S[T[:, 0]], S[T[:, 2]] - S[T[:, 0]])[:, 1]; T = np.where((n > 0)[:, None], T[:, ::-1], T)   # tricoté à l'envers : la crête lissée ne peint que l'autre versant
     # une couleur par coin : à l'entrée d'un chemin, le goudron passe à la terre en fondu ; au milieu d'un chemin, un peu d'herbe entre les deux traces
     q = relief.lisse(*FONDU, gd)[:, None]; C0 = [l for l in R.lignes if l.sorte == "terre"]; d = np.min([trace.cKDTree(l.P[:, :2]).query(P)[0] - l.demi for l in C0], 0); q[d > 5] = np.minimum(q[d > 5], relief.lisse(*FONDU, 0))   # ce fondu n'existe que devant un chemin : ailleurs, jamais de terre sur le goudron

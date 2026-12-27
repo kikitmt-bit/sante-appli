@@ -46,7 +46,8 @@ numpy, scipy, opencv, Pillow), qui réécrit `niveau/` en entier. Rien ne se ret
 | `trace.py` | les routes : des points de passage (x, z, hauteur, rayon). Le ruisseau est une ligne aussi (« eau ») ; `pays()` pose le pont là où la route de la vallée le croise ; un carrefour se fait dès que deux routes se touchent |
 | `relief.py` | le paysage : `PAYSAGE` (des hauteurs à atteindre), `BOSSES` (la plaine) |
 | `foret.py` | `BOSQUETS` : où poussent les arbres, combien, lesquels ; buissons, herbe en plages, ombres |
-| `planche.py` | le dessin des arbres (chêne, hêtre, tilleul, bouleau, sapin) ; les herbes et les buissons viennent de `dessins.png` |
+| `planche.py` | le dessin des arbres (chêne, hêtre, tilleul, bouleau, sapin) ; les buissons viennent de `dessins.png` |
+| `herbes.py` | les herbes, les fleurs et la fougère du petit col et de la voie verte, dessinées par le code (27/12) : cinq cases de la planche, et les huit petites touffes de `niveau/touffes.webp` (`python atelier/herbes.py`, qu'il faut relancer si on les change ; `python atelier/herbes.py image.png` : les regarder). Une touffe part d'un pied étroit et s'ouvre en éventail : le sol n'en coupe qu'un petit bout, jamais un bord droit |
 | `ouvrages.py` | ponts, barrières (sans trait noir), panneaux |
 | `visibilite.py` | ce qui se voit depuis chaque bout de route de 8 m : le reste, caché par une colline, n'est jamais dessiné (`auxYeux` de `blocs.js`) ; hors de la route (menu, film de fin), tout se dessine |
 | `sommet.py` | le sommet du puy de Dôme, une petite image derrière la crête : ce qu'on voit, et ce qui s'allume la nuit |

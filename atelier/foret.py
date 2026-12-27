@@ -38,7 +38,7 @@ ECORCE = {"chene": (104, 78, 60), "hetre": (128, 120, 110), "tilleul": (108, 84,
 class Semis:
     def __init__(s, R, peint, S):
         s.R, s.p, s.S, s.h = R, peint, S, np.random.default_rng(2212); s.marques = ouvrages.Solides()   # ce qui est dessiné sur l'écorce : pas de contour à lisser
-        s.cartes = {k: [] for k in ("x", "y", "z", "l", "a", "dessin", "ton", "biais", "pose", "miroir")}; s.coins = {k: contour(k) for k in planche.DESSINS}; s.gx, s.gz = np.gradient(peint.H, PX)[::-1]; s.arbres, s.buissons = [], []; s.b = np.minimum(peint.f, 60)
+        s.cartes = {k: [] for k in ("x", "y", "z", "l", "a", "dessin", "ton", "biais", "pose", "miroir")}; s.coins = {k: contour(k) for k in planche.DESSINS}; s.gx, s.gz = np.gradient(peint.H, PX)[::-1]; s.arbres, s.buissons, s.pieds_nus = [], [], []; s.b = np.minimum(peint.f, 60)
         for q in R.ponts:   # rien ne pousse contre un pont, ni devant un panneau
             a, b = q["P"][q["a"], :2], q["P"][q["b"], :2]; w = (b - a) / np.hypot(*(b - a)); u, v = (peint.X - a[0]) * w[0] + (peint.Z - a[1]) * w[1], (peint.X - a[0]) * -w[1] + (peint.Z - a[1]) * w[0]; d = np.hypot(np.maximum(0, np.abs(u - np.hypot(*(b - a)) / 2) - np.hypot(*(b - a)) / 2 - 3), np.maximum(0, np.abs(v) - 3)) - 2.4; s.b = np.minimum(s.b, d)
         for x, z in R.panneaux: s.b = np.minimum(s.b, np.hypot(peint.X - x, peint.Z - z) - 3)
@@ -65,10 +65,10 @@ class Semis:
     def bouleau(s, x, y, z, k, w, penche, gros, haut, d, e):
         """le tronc d'un bouleau : blanc, fin et droit ; le pied noir et crevassé, des marques en amande, un chevron noir sous chaque branche"""
         h = s.h; n = 8 if d < 26 else 6; clair = np.array((244, 238, 224)) * e; noir = np.array((72, 66, 68)) * e; noir = noir + (clair - noir) * .5 * lisse(14, 44, d)   # plus loin, des marques moins dures : rien ne scintille
-        rayon = lambda q: gros * (1 + .38 * np.exp(-np.maximum(q, 0) / .13)) * np.interp(q, (0, haut, haut + 1.7), (1, .74, .08)); axe = lambda q: penche * np.maximum(q, 0) / haut * k
+        rayon = lambda q: gros * (1 + .38 * np.exp(-np.maximum(q, 0) / .13)) * np.interp(q, (0, haut, haut + 1.7), (1, .74, .08)); axe = lambda q: (lambda r: penche * r * (1 - .36 * r * r) * k)(np.maximum(q, 0) / haut)   # il penche, puis se redresse vers sa cime : son bout ne sort jamais du feuillage
         sur = lambda a, q, r=1.: np.stack([x + axe(q) * np.cos(w) + rayon(q) * r * np.cos(a), y + k * q, z + axe(q) * np.sin(w) + rayon(q) * r * np.sin(a)], -1)
         def bande(a, bas, dessus, c, r=1.): bas, dessus = np.broadcast_to(bas, a.shape), np.broadcast_to(dessus, a.shape); A, B = sur(a, bas, r), sur(a, dessus, r); m = (a[1:] + a[:-1]) / 2; (s.S if r == 1 else s.marques).quads(A[1:], A[:-1], B[:-1], B[1:], c * np.where(np.c_[np.cos(m), np.sin(m)] @ ouvrages.SOLEIL[[0, 2]] < 0, 1.17, 1.)[:, None])   # une écorce blanche reste claire à l'ombre
-        tour = np.linspace(0, 2 * np.pi, n + 1); Q = np.array([-1., 0, .12, .4, haut, haut + 1.7])
+        tour = np.linspace(0, 2 * np.pi, n + 1); Q = np.array([-1., 0, .12, .4, .4 * haut, .7 * haut, haut, haut + 1.7])
         for q, v in zip(Q, Q[1:]): bande(tour, q, v, clair)
         a0 = h.uniform(0, 6.28); m = 5   # le pied : des langues sombres qui montent
         for i in range(m): a = a0 + (i + np.array([-.5, -.22, 0, .22, .5])) * 2 * np.pi / m; q = h.choice((.16, .3, .55)) * h.uniform(.8, 1.2); bande(a, -.2, np.array([.04, .3 * q, q, .34 * q, .04]), noir, 1.05)
@@ -78,6 +78,19 @@ class Semis:
         for i in range(4):   # les branches, fines et sombres, et leur chevron
             q, a = haut * (.55 + .13 * i) + h.uniform(-.1, .1), a0 + i * 2.4 + h.uniform(-.3, .3); u = np.linspace(-1, 1, 5); c = -.2 * np.abs(u); bande(a + u * 1.1, q + c - .035 * (1 - np.abs(u)), q + c + .07, noir, 1.06)
             b = sur(np.array(a), np.array(q), .6); l = h.uniform(.7, 1.1) * k; s.pole(b, b + [l * np.cos(a) * .8, l * .95, l * np.sin(a) * .8], gros * .24, gros * .1, (128, 112, 104), 4, e)
+
+    def souche(s, p, f, w, haut, gros, c, e, n, tourne):
+        """le tronc d'un arbre proche : rond, il s'évase doucement vers l'herbe (27/12 : avant, un tube à six pans posé sur le pré) ; n : ses côtés ; à six, il est plus loin : moins d'étages, pas de racines (chaque arête en plus est un contour à lisser)"""
+        F = [(-.7, 1.62, .1), (0, 1.32, .09), (.16, 1.17, .06), (.42, 1.05, .03), (.85, .95, 0), (haut, .66, 0)]; F = F if n > 8 else F[::2] + F[-1:]; a = np.arange(n + 1) * 2 * np.pi / n + tourne; L = []
+        for q, r, v in F: r = gros * r * (1 + v * (n > 8) * np.cos(5 * (a - tourne))); L.append(np.array(p(np.interp(q, (0, .32, haut), (0, f * .2, f)), q, w)) + np.c_[r * np.cos(a), 0 * a, r * np.sin(a)])
+        for A, B in zip(L, L[1:]): s.S.quads(A[1:], A[:-1], B[:-1], B[1:], np.array(c) * e)
+
+    def pieds(s, g):
+        """au pied des gros arbres tout proches, du côté de la route, quelques brins à l'ombre comme le pré : ils cachent la ligne nette entre le tronc et le sol"""
+        for x, z, r in s.pieds_nus:
+            b = s.R.arbre.data[s.R.arbre.query((x, z))[1]]
+            for a in np.arctan2(b[1] - z, b[0] - x) + np.array([-1.3, -.45, .45, 1.3]) + g.uniform(-.2, .2, 4):
+                k = g.uniform(.4, .6); u, v = x + 1.15 * r * np.cos(a), z + 1.15 * r * np.sin(a); s.dedans(u, v) and s.bord(u, v) > .8 * k and s.touffe(u, v, k * 1.5, k * .95, "basse")
 
     def arbre(s, x, z, k, essence, y, d):
         """k : la taille ; d : la distance au chemin (de près, des branches ; de loin, un simple piquet)"""
@@ -89,7 +102,7 @@ class Semis:
             s.bouleau(x, y, z, k, w, h.uniform(.05, .3), gros, haut, d, e)
             if h.random() < .5: s.bouleau(x + .5 * k * np.cos(w + 2.6), y, z + .5 * k * np.sin(w + 2.6), k, w + 2.6 + h.uniform(-.4, .4), h.uniform(.2, .55), gros * h.uniform(.62, .8), haut * .97, d, e)   # souvent deux troncs du même pied
             return
-        s.pole(p(0, -1.2, 0), p(f * .2, .32, w), gros * 1.35, gros * .85, c, 6, e); s.pole(p(f * .2, .32, w), p(f, haut, w), gros * .85, gros * .66, c, 6, e)
+        s.souche(p, f, w, haut, gros, c, e, 10 if d < 16 else 6, g * 6.283); d < 14 and s.pieds_nus.append((x, z, 1.32 * gros))
         n = 4 if sorte == "chene" else 3
         for i in range(n): v = w + i * 6.283 / n + h.uniform(-.3, .3); r = h.uniform(.8, 1.25) * (1.25 if sorte == "chene" else .7); m = p(f + r * .5, haut + h.uniform(.45, .8), v); s.pole(p(f * .9, haut - .15, w), m, gros * .52, gros * .34, c, 4, e); sorte == "chene" and d < 30 and s.pole(m, p(f + r * 1.15, haut + h.uniform(1.5, 2.1), v + .15), gros * .34, gros * .18, c, 4, e)
 
@@ -114,8 +127,8 @@ class Semis:
     def pres(s, x, z): return s.cases.get((int(x // 8), int(z // 8)), [])
 
     def touffe(s, x, z, l, a, dessin):
-        gx, gz = np.clip(s.pente(x, z), -.55, .55); p = min(1, np.hypot(gx, gz) / .5); l *= 1 - .45 * p; s.carte(x, s.sol(x, z) - .05 * l, z, l, a,   # étroite en pente : son pied penché ne se voit plus
-            dessin, s.h.random(), (gx, gz))
+        gx, gz = np.clip(s.pente(x, z), -.55, .55); p = min(1, np.hypot(gx, gz) / .5); l *= 1 - .45 * p; s.carte(x, s.sol(x, z) - .03 * l, z, l, a,   # étroite en pente : son pied penché ne se voit plus
+            dessin, s.h.random(), (gx, gz), ton=np.array([.93, 1., 1.08]) if dessin == "haute" else 1.)   # l'herbe sèche : de la paille, pas de l'orange
 
     def plage(s, x, z, L, l, n, taille, sorte):
         """une plage d'herbe : une seule sorte, allongée en travers de la pente, haute et serrée au milieu, basse et rare au bord"""
@@ -148,7 +161,7 @@ def contour(nom):
 def semer(R, paquet, peint, S, vite):
     global PLANCHE
     import niveau
-    PLANCHE = niveau.garder("planche", ("planche.py", "dessins.png"), planche.planche); s = Semis(R, peint, S); h = s.h; niveau.dire("planche")
+    PLANCHE = niveau.garder("planche", ("planche.py", "dessins.png", "herbes.py", "voie_dessins.py"), planche.planche); s = Semis(R, peint, S); h = s.h; niveau.dire("planche")
     A = []
     if not vite:
         for x, z, l, w, a, n, mel, t in BOSQUETS:
@@ -196,7 +209,8 @@ def semer(R, paquet, peint, S, vite):
         for _ in range(16000):   # les petites touffes devant la roue
             x, z = cote(h.integers(n), h.choice((-1, 1)) * (1.4 + 24 * h.random() ** 1.6))
             if s.dedans(x, z) and h.random() < .07 + .3 * lisse(.3, .8, bruit(x + 31, z + 12)) and s.bord(x, z) > .3: T.append((x, s.sol(x, z) - .02, z, *(np.array([1, .63]) * h.uniform(.28, 1.2)), h.choice((0, 1, 6, 7), p=(.42, .45, .06, .07))))
-        T = np.array(T); T = T[[s.bord(x, z) > .45 * l for x, _, z, l in T[:, :4]]]; k = len(T); r4 = lambda v: np.repeat(v, 4, 0); paquet.maille("touffes", 0, {"position": r4(T[:, :3]), "aC": np.c_[np.tile([[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]], (k, 1)), r4(T[:, 5:])], "aS": r4(T[:, 3:5])}, np.arange(k)[:, None, None] * 4 + np.array([[0, 1, 2], [0, 2, 3]]), portee=62)
+        T = np.array(T); T = T[[s.bord(x, z) > .45 * l for x, _, z, l in T[:, :4]]]; k = len(T); g = np.random.default_rng(27); v = g.random(k); brin = T[:, 5] < 2; sec = brin & (v < .7 * lisse(28, 44, T[:, 1])); T[sec, 5] = g.choice((2, 3, 5), sec.sum(), p=(.45, .25, .3)); T[brin & (v > .72), 5] = 4   # dans les hauteurs, de l'herbe sèche ; partout, un peu d'herbe rase
+        s.pieds(g); r4 = lambda v: np.repeat(v, 4, 0); paquet.maille("touffes", 0, {"position": r4(T[:, :3]), "aC": np.c_[np.tile([[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]], (k, 1)), r4(T[:, 5:])], "aS": r4(T[:, 3:5])}, np.arange(k)[:, None, None] * 4 + np.array([[0, 1, 2], [0, 2, 3]]), portee=62)
         niveau.dire(len(s.buissons), "buissons,", len(s.cartes["x"]), "cartes,", k, "touffes"); feuillages(s, paquet)
     T0, C0 = S.tableaux(); T, C = (np.concatenate(v) for v in zip((T0, C0), s.marques.tableaux())); C = emballage.octets(np.c_[C.reshape(-1, 3), np.repeat(np.r_[S.fondus(), s.marques.fondus()], 3)] * 255); q = np.c_[np.round(T.reshape(-1, 3) * 500), C].astype(np.int64); _, u, v = np.unique(q, axis=0, return_index=True, return_inverse=True); paquet.maille("troncs", -1, {"position": T.reshape(-1, 3)[u], "pigment": C[u]}, v.ravel())
     paquet.maille("lisseAretes", 21, *emballage.aretes(T0, C0.mean(1), lambda x, z: R.arbre.query(np.c_[x, z])[0] < 40), portee=80); peint.planche = planche.image(PLANCHE); return np.round(planche.PALETTE, 6).tolist()

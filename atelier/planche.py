@@ -1,6 +1,6 @@
 """Les dessins des feuillages (feuilles.webp) : rouge = le ton (0 sombre, 1/2 moyen, 1 clair), vert = la découpe. Les couleurs sont dans PALETTE.
 Les arbres d'ici sont dessinés par ce fichier : une cime est faite de boules de feuillage, de la plus lointaine à la plus proche, chacune
-claire en haut, sombre dessous, au bord feuillu. Les sapins, les herbes et les buissons viennent de atelier/dessins.png."""
+claire en haut, sombre dessous, au bord feuillu. Les sapins et les buissons viennent de atelier/dessins.png ; les herbes et la fougère, de herbes.py."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
@@ -79,7 +79,10 @@ def arbres():
 def planche():
     P = np.zeros((H, L, 2)); P[..., 0] = .5; V = np.array(Image.open(ICI / "dessins.png").convert("RGB")).astype(float)[..., :2] / 255
     for nom, a in arbres().items(): x, y, l, h = DESSINS[nom][:4]; P[y:y + h, x:x + l] = a
-    P[512:, 0:1020], P[512:, 1024:] = V[512:, 0:1020], V[512:, 1024:]; return P
+    P[512:, 0:1020], P[512:, 1024:] = V[512:, 0:1020], V[512:, 1024:]
+    import herbes   # ici seulement : il se sert de ce fichier
+    for nom, a in herbes.planche_herbes().items(): x, y, l, h = DESSINS[nom][:4]; P[y:y + h, x:x + l] = a
+    return P
 
 
 def image(P):

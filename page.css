@@ -19,10 +19,10 @@ button:disabled { opacity:.45;cursor:default }
 /* ---- la course ---- */
 .hud { position:fixed;color:#fff;line-height:.92;pointer-events:none;-webkit-text-stroke:.16em var(--encre);paint-order:stroke fill;text-shadow:.06em .08em 0 var(--encre) }
 .hud small { display:block;font-size:.34em;color:var(--jaune);letter-spacing:.06em }
-#hTour { left:18%;top:3%;font:700 1.35vw/1.15 Arial,sans-serif;font-variant-numeric:tabular-nums }
+#hTour { left:18%;top:3%;font:700 1.6vw/1.15 var(--texte);font-variant-numeric:tabular-nums }
 #vTours { font-size:.8em;color:var(--jaune) }
-#hLieu { left:var(--bord);bottom:15%;font:700 1.5vw/.92 Arial,sans-serif }
-#vFps { right:calc(var(--bord) + 17vw);top:4.6%;font:700 1.1vw/1 Arial,sans-serif;text-align:right;white-space:nowrap;-webkit-text-stroke-width:.12em }
+#hLieu { left:var(--bord);bottom:15%;font:700 1.75vw/.92 var(--texte) }
+#vFps { right:calc(var(--bord) + 17vw);top:4.6%;font:700 1.25vw/1 var(--texte);text-align:right;white-space:nowrap;-webkit-text-stroke-width:.12em }
 #vFps small { display:inline;font-size:.8em }
 #vFps.ok { color:#8ce0a0 } #vFps.moyen { color:var(--jaune) } #vFps.mal { color:#ff8a8a }
 #annonce, #hPret { left:50%;transform:translateX(-50%);font:var(--titre);text-align:center;white-space:nowrap }
@@ -31,49 +31,49 @@ button:disabled { opacity:.45;cursor:default }
 @keyframes annonce { 0% { opacity:0;transform:translateX(-50%) scale(.7) } 12% { opacity:1;transform:translateX(-50%) scale(1.06) } 20% { transform:translateX(-50%) scale(1) } 80% { opacity:1 } 100% { opacity:0 } }
 #hPret { top:34vh;font-size:min(10vh,7vw) }
 #hPret small { margin-top:.3em;font:700 .34em/1 var(--texte);letter-spacing:0 }
-#planche { position:fixed;inset:0;pointer-events:none;font:700 1.32vw/1.1 Arial,sans-serif;font-variant-numeric:tabular-nums }
+#planche { position:fixed;inset:0;pointer-events:none;font:700 1.5vw/1.1 var(--texte);font-variant-numeric:tabular-nums }
 #planche>* { position:absolute;will-change:transform;background:var(--papier);color:inherit;box-sizing:border-box;border:.23vw solid;border-radius:.75vw;box-shadow:.3vw .3vw var(--encre);padding:.85vw 1.15vw;white-space:nowrap }
 #planche>button { pointer-events:auto;font:inherit }
 #planche button:active { background:#ffdf72;box-shadow:.12vw .12vw var(--encre) }
 #planche button:focus-visible { outline:3px solid #fff;outline-offset:4px }
 #planche :is(.pv,.pp,.pc) { left:1.7%;width:14%;text-align:center }
 #planche .pv { top:3%;background:#ffda50;padding:.8vw .3vw }
-#planche .pv b { font-size:3.85vw;letter-spacing:-.06em }
-#planche .pp { top:16%;font-size:1.36vw;padding:.7vw .2vw }
-#planche .pp b { display:block;color:#ad361b;font-size:2.8vw;margin-bottom:.3vw }
-#planche .pc { top:32%;display:grid;gap:.55vw;font-size:1.55vw }
-#planche .pc strong { font-size:2.05vw;color:#b63328 }
-#planche .pc small { font-size:1.25vw }
-#planche .pc b { font-size:2.25vw }
+#planche .pv b { font-size:4.6vw;line-height:.95;letter-spacing:-.02em }
+#planche .pp { top:16%;font-size:1.55vw;padding:.6vw .2vw .7vw }
+#planche .pp b { display:block;color:#ad361b;font-size:3.3vw;line-height:1;margin-bottom:.2vw }
+#planche .pc { top:32%;display:grid;gap:.5vw;font-size:1.75vw }
+#planche .pc strong { font-size:2.4vw;color:#b63328 }
+#planche .pc small { font-size:1.45vw }
+#planche .pc b { font-size:3.2vw;line-height:.95 }
 #pCad[data-zone=ok] { color:#226647 } #pCad[data-zone=bas] { color:#ab460d }
-#pRap { border-top:1px solid #bcae8c;padding-top:.6vw;font-size:1.14vw }
+#pRap { border-top:1px solid #bcae8c;padding-top:.55vw;font-size:1.4vw }
 #pRap:empty, body:not(.details) :is(#pAutres,#hTour) { display:none }
-#planche .pa { left:1.7%;top:54%;font-size:1.14vw;padding:.5vw }
+#planche .pa { left:1.7%;top:54%;font-size:1.4vw;padding:.45vw .7vw }
 #planche .pt { left:1.7%;bottom:3.5%;min-height:44px;display:flex;gap:1.45vw;text-align:left }
 #planche .pt small { display:block;color:#54605e;margin-bottom:.35vw;letter-spacing:.04em }
-#planche .pt b { font-size:1.8vw }
+#planche .pt b { font-size:2.15vw;line-height:1 }
 #pVoir { align-self:center;color:#ad361b }
 /* le tableau de course (tableau.js) : une ligne par cycliste, qui glisse quand la place change */
-#planche #pCourse { right:1.7%;top:13%;width:19.5%;padding:0;overflow:hidden;font-size:1.35vw }
+#planche #pCourse { right:1.7%;top:13%;width:19.5%;padding:0;overflow:hidden;font-size:1.5vw }
 #pCourse div { position:absolute;left:0;right:0;top:0;box-sizing:border-box;height:3.85vw;padding:0 1vw 0 .7vw;display:grid;grid-template-columns:2.5vw 1fr auto;align-items:center;gap:.5vw;background:var(--papier);border-top:1px solid #d9cca6 }
 #pCourse .glisse { transition:transform .45s ease-out }
 #pCourse i { justify-self:center;box-sizing:border-box;width:1.15vw;height:1.15vw;border:.17vw solid var(--encre);border-radius:50% }
 #pCourse span { overflow:hidden }
-#pCourse b { font-size:1.45vw }
-#pCourse small { display:block;margin-top:.2vw;font-size:1.05vw;color:#54605e }
-#pCourse strong { font-size:1.8vw }
+#pCourse b { font-size:1.75vw;line-height:1 }
+#pCourse small { display:block;margin-top:.1vw;font-size:1.25vw;color:#54605e }
+#pCourse strong { font-size:2.4vw }
 #pCourse .bien { color:#226647 } #pCourse .gare { color:#b63328 }
 #pCourse .moi { z-index:1;height:2.95vw;background:#ffda50;border-color:#ffda50 }
-#pCourse .moi i { width:auto;height:auto;border:0;font:inherit;font-size:1.8vw }
+#pCourse .moi i { width:auto;height:auto;border:0;font:inherit;font-size:2.15vw }
 #pCourse .moi small { display:none }
-#planche #pGraph { right:1.7%;bottom:3.5%;width:35%;font-size:1.2vw }
+#planche #pGraph { right:1.7%;bottom:3.5%;width:35%;font-size:1.45vw }
 #pGraph span { display:flex;justify-content:space-between }
-#pGraph #pAmi { font-size:1.45vw;border-bottom:1px solid #bcae8c;padding-bottom:.45vw;margin-bottom:.45vw }
+#pGraph #pAmi { font-size:1.7vw;border-bottom:1px solid #bcae8c;padding-bottom:.45vw;margin-bottom:.45vw }
 #pAmiNom::before { content:"";display:inline-block;width:.9vw;height:.9vw;margin-right:.5vw;border:.16vw solid var(--encre);border-radius:50%;background:#286ecd }
 #pGraph canvas { display:block;width:100%;margin:.3vw auto }
 #pGraph progress { display:block;width:100%;height:.55vw;accent-color:#ad361b }
 #planche .po { right:1.7%;top:3%;display:flex;gap:.7vw;padding:0;border:0;background:none;box-shadow:none }
-.po button { pointer-events:auto;display:grid;place-items:center;height:max(44px,2.8vw);min-width:max(44px,2.8vw);padding:0;background:#fff6dacc;border:.15vw solid;border-radius:.6vw;font:700 1.2vw Arial,sans-serif }
+.po button { pointer-events:auto;display:grid;place-items:center;height:max(44px,2.8vw);min-width:max(44px,2.8vw);padding:0;background:#fff6dacc;border:.15vw solid;border-radius:.6vw;font:700 1.4vw var(--texte) }
 #planche .po button:active { box-shadow:none }
 #bAuto { padding:0 .8vw }
 #bAuto.on { background:var(--jaune) }

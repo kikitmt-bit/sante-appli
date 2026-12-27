@@ -156,9 +156,9 @@ def repere(R, i=voie_trace.PONCEAU):
 
 
 def dalle(R):
-    """sous la grande arche, le chemin passe sur quatre dalles de ciment, au ras du sable ; un joint entre deux. Pas de tranche : trois centimètres de haut feraient un trait en escalier"""
-    i = int(np.abs(voie_trace.en_viaduc(*R.axe.T)[1]).argmin()); m, _ = repere(R, i); y = lambda s: float(np.interp(i + s, np.arange(R.n), R.y)) + .03; a, b, L = -2.2, 2.2, 4.6
-    for s in L * np.arange(-2, 2): p, q = s + .03, s + L - .03; pan(m, (p, y(p), b), (q, y(q), b), (p, y(p), a), Y, DALLE, pas=1.1)
+    """sous la grande arche, le chemin passe sur quatre dalles de ciment, au ras du sable, juste moins larges que lui ; chacune a son ton : un joint, trop fin, scintillerait. Pas de tranche : trois centimètres de haut feraient un trait en escalier"""
+    i = int(np.abs(voie_trace.en_viaduc(*R.axe.T)[1]).argmin()); m, _ = repere(R, i); y = lambda s: float(np.interp(i + s, np.arange(R.n), R.y)) + .03; b, L = voie_trace.DEMI - .1, 4.6
+    for s, ton in zip(L * np.arange(-2, 2), (1., .945, .985, .93)): p, q = s, s + L; pan(m, (p, y(p), b), (q, y(q), b), (p, y(p), -b), Y, tuple(round(c * ton) for c in DALLE), pas=1.1)
     return m, y(0)
 
 

@@ -88,7 +88,7 @@ def neige():
     n *= (1 - .10 * lisse(1.9, .9, np.abs(f - 1.1)) + .055 * lisse(1.3, .4, np.abs(f - 2.5)))[..., None]   # le bourrelet poussé par le chasse-neige : son ombre contre la route, puis son dos clair
     k = lisse(.5, -.1, p.dur)[..., None]; eau = lisse(.3, -.2, niveau.pays().eau(p.X, p.Z).reshape(p.X.shape))[..., None]; o = a[..., :3] / 128; n = n * (1 - np.maximum(k, eau)) + o * np.maximum(k, eau)
     q = np.dstack([n * 128 / 255, a[..., 3] / 255]); q[:6, :6] = np.array([133, 131, 127, 0]) / 255; ecrire("neige-chemins", q)
-    t = lire("touffes"); l = t[..., :3] @ [.3, .59, .11]; vert = (t[..., 1] > t[..., 0] * 1.04) & (t[..., 1] > t[..., 2] * 1.1); c = t[..., :3].copy(); c[vert] = mele(V(.50, .45, .34), V(.86, .80, .62), lisse(.22, .62, l))[vert]; c[~vert] = mele(V(.60, .64, .72), V(.95, .97, 1.), lisse(.5, .72, l))[~vert]; ecrire("neige-touffes", np.dstack([c, t[..., 3]]))
+    t = lire("touffes"); l = t[..., :3] @ [.3, .59, .11]; vert = (t[..., 1] > t[..., 0] * .94) & (t[..., 1] > t[..., 2] * 1.4); c = t[..., :3].copy(); c[vert] = mele(V(.50, .45, .34), V(.86, .80, .62), lisse(.22, .62, l))[vert]; c[~vert] = mele(V(.60, .64, .72), V(.95, .97, 1.), lisse(.5, .72, l))[~vert]; ecrire("neige-touffes", np.dstack([c, t[..., 3]]))
 
 
 if __name__ == "__main__":

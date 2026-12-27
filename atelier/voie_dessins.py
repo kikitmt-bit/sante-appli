@@ -236,14 +236,15 @@ def frene(graine):
 
 
 def saule(graine):
-    """un saule pleureur : un dôme, et de longs rideaux de feuilles qui tombent presque au sol"""
+    """un saule pleureur : un dôme, et de longs rideaux de feuilles qui tombent presque au sol ; sur ses bords, des rameaux de toutes les longueurs, qui s'écartent : jamais un bord droit, comme coupé"""
     t = Toile(480, 512, graine); g = t.g; [t.tige([(240, 180), (240 + u * 80, 340), (240 + u * 150, 380)], 7, 4, 0.) for u in (-1, -.4, .5, 1)]
     for x, y, a, b in ((240, 400, 150, 82), (120, 330, 92, 74), (362, 330, 92, 74), (240, 330, 130, 80)): t.boule(x, y, a, b, 12, clair=9., sombre=-.1)
-    F = [(g.uniform(-1, 1), g.random()) for _ in range(235)]
+    F = [(g.uniform(-1, 1), g.random()) for _ in range(235)]; e = np.random.default_rng(graine + 1)
     for k, (u, q) in enumerate(sorted(F, key=lambda e: -e[1])):   # les plus hauts partent du fond, les plus bas de devant
-        r = .25 + .75 * q; x = 240 + u * 215 * np.sqrt(1 - .25 * (1 - r) ** 2); haut = 486 - 150 * abs(u) ** 2.2 - 96 * (1 - q) * (1 - abs(u)); l = g.uniform(130, 290) * (.75 + .25 * abs(u)); bas = max(38 + g.uniform(0, 40), haut - l); d = u * 13; front = 1 - k / 235
+        bord = max(0., (abs(u) - .55) / .45); r = .25 + .75 * q; x = 240 + u * (202 - 34 * bord * e.random()) * np.sqrt(1 - .25 * (1 - r) ** 2); haut = 486 - 150 * abs(u) ** 2.2 - 96 * (1 - q) * (1 - abs(u)); front = 1 - k / 235
+        l = g.uniform(130, 290) * (.75 + .25 * abs(u)) * (1 - .45 * bord * e.random()); bas = max(38 + g.uniform(0, 40), haut - l); d = u * (13 + 16 * bord * e.random())
         for y in np.arange(haut, bas, -8.5):
-            f = (haut - y) / max(1, haut - bas); lum = 1.05 - f * 1.1 - .28 * u + g.uniform(-.24, .24) - .35 * front; [t.feuille(x + d * f + c * 1.5, y, -np.pi / 2 + c * .5, 17, 5.2, 1. if lum > .66 else 0. if lum < -.02 else .5) for c in (-1, 1)]
+            f = (haut - y) / max(1, haut - bas); lum = 1.05 - f * 1.1 - .28 * u + g.uniform(-.24, .24) - .35 * front; [t.feuille(x + d * f ** 1.5 + c * 1.5, y, -np.pi / 2 + c * .5, 17, 5.2, 1. if lum > .66 else 0. if lum < -.02 else .5) for c in (-1, 1)]
     return t
 
 

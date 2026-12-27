@@ -39,7 +39,7 @@ function creerPlanche() {
     for (let d = LONG - a; d < w; d += LONG) { c.fillStyle = encre; c.fillRect(px(d) - 1, 7, 2, 78); }   // la ligne
     c.fillStyle = rouge; c.fillRect(joueur - 2, 3, 4, 82); points.push([joueur, y, rouge, 10]);
     for (const [u, v, couleur, r] of points) { c.beginPath(); c.arc(u, v, r, 0, 7); c.fillStyle = couleur; c.fill(); c.strokeStyle = r === 10 ? "#fff6da" : encre; c.lineWidth = 3; c.stroke(); }
-    c.fillStyle = encre; c.font = "bold 22px Arial";
+    c.fillStyle = encre; c.font = "700 25px Barlow, Arial";
     for (let j = 0; j <= 2; j++) { c.textAlign = ["left", "center", "right"][j]; c.fillText(echelle === 2 ? distance(j * w / 2) : j ? "+" + distance(j * w / 2) : "Ici", px(j * w / 2), 110); }
   }
   const details = voir => { document.body.classList.toggle("details", voir); $("pBilan").setAttribute("aria-expanded", String(voir)); texte("pVoir", voir ? "−" : "＋"); };

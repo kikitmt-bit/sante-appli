@@ -46,7 +46,7 @@ LARGEURS = np.array([(0, 1.8), (2186, 1.8), (2212, 2.15), (2386, 2.15), (2412, 1
 def demi(u): return np.interp(u, *LARGEURS.T)
 # la cour de gravier : la grille et le mur du club à gauche, l'herbe de la rive à droite ; puis la place après la véranda
 COUR = facade((-33, 19.4), (-20, 15.2), (-11.6, 12.6), (-4.4, 10.2), (-1.2, 8.4), (-.4, -.4), (40.6, -.4), (40.6, 2.4), (61.9, 2.4), (62.3, .6), (69, -1.8), (76, -3.6), (84, -5.7), (101, -5.4), (101, -4), (84, -1.1), (77, 2.4), (70, 6.2), (68.4, 8.1), (45.6, 12.2), (45.2, 7.9), (38, 8.8), (20.9, 11.8), (10.9, 14.2), (-8.5, 18.2), (-18, 19.6), (-33, 21.6))
-DALLE = facade((45.6, 5.7), (66.4, 5.6), (67.6, 6.4), (68.4, 8.1), (45.6, 12.2))   # la terrasse de béton, à fleur du chemin
+DALLE = facade((45.6, 5.7), (66.4, 5.6), (67.6, 6.4), (68.4, 8.1), (45.6, 12.2))   # la terrasse du club, à fleur du chemin, et du même ton que lui : deux tons presque pareils faisaient une couture droite sous la roue
 CABANE = facade((73.2, -3.9), (78.8, -6.6), (77.6, -9.1), (72, -6.4))   # la petite cabane blanche, contre le talus
 STATION, PRE_CLOS = [(205.5, 252.), (180.5, 226.8)], [(152., 257.), (149.5, 227.)]   # les terrains clos des deux côtés du passage : leurs coins du fond ; le reste suit le chemin
 TOLE = (181.6, 245.)   # le coin du bâtiment bleu-gris
@@ -187,7 +187,6 @@ class Lieu:
         a, b = (s.place(l, x, z) for l in s.bords_eau); e = np.maximum.reduce([-a[0] * a[3], -b[0] * b[3], *(-polygone(P, x, z) for P in ILES)]); f = s.roule(x, z) if f is None else f; d = polygone(DALLE, x, z); u = s.place(s.voie, x, z)[1]; pres = 3.4 - 1.6 * lisse(5750, 5765, u) * lisse(5835, 5820, u); return np.maximum(np.maximum(e, (pres - f) * lisse(.5, 5, d) - 9 * lisse(5, .5, d)), .3 - f)
 
     def eau(s, x, z): return paquets(s.rive, np.asarray(x, float).ravel(), np.asarray(z, float).ravel())
-    def dalle(s, x, z): return polygone(DALLE, np.asarray(x, float).ravel(), np.asarray(z, float).ravel())
 
     def haut(s, x, z):
         """la distance au haut du talus, positive en bas ; le talus lui-même va de 0 à TALUS"""
@@ -225,7 +224,7 @@ class Lieu:
 if __name__ == "__main__":   # le plan, à regarder : python atelier/voie_trace.py image.png
     import sys
     from PIL import Image
-    L = Lieu(); g = np.arange(0, relief.COTE, 1.5); X, Z = np.meshgrid(relief.X0 + g, relief.Z0 + g); h, w, f, _ = L.hauteur(X, Z, True); C = np.stack([90 + 12 * h, 130 + 12 * h, 70 + 12 * h], 1); C[f < 0] = 214, 200, 170; C[L.dalle(X, Z) < 0] = 230, 230, 235; C[L.place(L.rail, X.ravel(), Z.ravel())[0] < 1.4] = 60, 50, 60; C[w < 0] = 90, 150, 170
+    L = Lieu(); g = np.arange(0, relief.COTE, 1.5); X, Z = np.meshgrid(relief.X0 + g, relief.Z0 + g); h, w, f, _ = L.hauteur(X, Z, True); C = np.stack([90 + 12 * h, 130 + 12 * h, 70 + 12 * h], 1); C[f < 0] = 214, 200, 170; C[polygone(DALLE, X.ravel(), Z.ravel()) < 0] = 230, 230, 235; C[L.place(L.rail, X.ravel(), Z.ravel())[0] < 1.4] = 60, 50, 60; C[w < 0] = 90, 150, 170
     im = np.clip(C, 0, 255).reshape(*X.shape, 3).astype("u1"); x, z, y = L.chemin; j, i = ((z - relief.Z0) / 1.5).astype(int), ((x - relief.X0) / 1.5).astype(int); k = (np.minimum(i, j) >= 0) & (np.maximum(i, j) < len(g)); im[j[k], i[k]] = 200, 30, 30
     for P in BATIS: im[(polygone(P, X.ravel(), Z.ravel()) < 0).reshape(X.shape)] = 120, 90, 80
     Image.fromarray(im).save(sys.argv[1]); X, Z = x, z; W = droite(np.c_[X, Z], True); D = [np.array([L.roule(X + W[:, 0] * d, Z + W[:, 1] * d) for d in np.arange(0, 5, .1) * s]) for s in (-1, 1)]; g, d = (np.r_[q < 0, np.zeros((1, len(x)), bool)].argmin(0) * .1 for q in D)

@@ -11,7 +11,7 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 | 3 | Un jeu indépendant et léger | fait, en ligne et mesuré sur l'écran du vélo le 22/12 au soir ; la correction des images en retard (ci-dessous) est en ligne depuis le 22/12 au soir |
 | 4 | La montée comme un défi : le col en 3 ou 4 morceaux, l'écart avec le fantôme, un but tiré de ses dernières sorties (jamais un seuil fixe) | |
 | 5 | La planche de BD à l'arrivée : 4 ou 5 vrais moments, ses chiffres, un album au menu | |
-| 6 | L'écran de course : trois chiffres lisibles à un mètre, les watts et l'écart plutôt que la vitesse en côte | les annonces, la fin et les options ont le lettrage du menu ; reste l'écran de course (Arial) |
+| 6 | L'écran de course : trois chiffres lisibles à un mètre, les watts et l'écart plutôt que la vitesse en côte | tout a le lettrage du menu (l'écran de course le 27/12, pas encore en ligne) ; reste la place des chiffres : un croquis d'abord |
 | 7 | Les sensations : après une dizaine de sorties, régler d'après les relevés ; caméra et danseuse au bon moment | |
 | 8 | Des lieux dont on se souvient : un repère fort par morceau, images cibles validées d'abord | |
 | 9 | Le son : pneus, chaîne, déclic, vent, cloche au sommet ; jamais de musique, coupable | |
@@ -21,6 +21,21 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 | 13 | La voie verte de Vichy à Saint-Yorre, d'après une vidéo et un tracé GPS | proposé le 23/12 : `PLAN-VOIE-VERTE.md` ; d'abord un essai, la première minute |
 
 **Le sommet du petit col reste nu (Kiki, 23/12).** Essayés sur images et vidéo : un passage entre deux murs de basalte (« on ne sait pas ce qu'ils foutent là »), un lac, une forêt serrée. Refusés : un petit col, en haut, c'est souvent sec et vide. Ne rien poser là sans qu'il le demande ; s'il change d'avis, la forêt.
+
+## L'audit du jeu entier (27/12, Kiki : « Lance tout », audit, petits défauts corrigés, trois idées de fun ; rien en ligne) : fait, PAS EN LIGNE (branche `audit-jeu`)
+Regardé : plus de 500 images par la vraie caméra (petit col tous les 25 m et ses autres heures, voie verte et Japon tous les 40 m, l'île et ses trois lumières), tous les écrans. Rien de cassé. **Le petit col a pris du retard** : à côté du Japon et de l'île, il fait prototype.
+**Corrigé** (petit col, voie verte, écran de course ; le Japon et l'île : regardés, pas touchés) :
+- L'herbe, les fleurs, la fougère : dessinées par le code (`atelier/herbes.py`). Avant, chaque touffe finissait par un bord droit. L'herbe sèche est de la paille, plus de l'orange ; de la paille aussi sous la neige (`neige` d'`ambiances.py` reconnaît le vert à `g > b × 1,4`).
+- Les gros arbres : le tronc s'évase (`souche`), des brins à l'ombre cachent la ligne nette avec le pré (`pieds`). **Chaque arête d'un tronc est aussi un contour à lisser** : à 15 côtés, les contours doublaient (156 000 à 281 000) ; 10 côtés à moins de 16 m, 6 au-delà.
+- Les bouleaux : le tronc se redresse vers sa cime, son bout ne sort plus du feuillage. Sur la voie verte, les marques de l'écorce (`s.marques`) n'étaient jamais posées : elles le sont, sans contour.
+- Le trait plein d'un carrefour suit la courbe de la route (`ruban` de `niveau.py`).
+- La voie verte : la dalle sous le viaduc a la largeur du chemin et plus de joints ; le saule n'a plus de bord coupé droit ; la terrasse du club a le ton du chemin.
+- L'écran de course : le lettrage du menu (Barlow, chiffres de même largeur), un peu plus grand, à la même place.
+Le petit col : 122 000 triangles par image en moyenne avant, 125 000 après, autant de dessins (37 endroits). Tous les essais passent (`page.py` en entier, voie verte, Japon, île, bêtes, et les sept de `node`). **À mesurer sur le vélo avant de mettre en ligne**, quand Kiki dit qu'il est libre.
+**Ce qui reste, dans l'ordre conseillé** : 1. repeindre le petit col au niveau du Japon et de l'île, en commençant par une image cible validée par Kiki ; 2. la place des chiffres de l'écran de course (chantier 6), un croquis d'abord ; 3. le tunnel du Japon vers 600 m (de grandes facettes), après sa sortie avec les drapeaux ; 4. les finitions de l'île, prêtes sur l'autre compte.
+La page avant / après, avec les croquis : son adresse est dans le cerveau partagé (`projets/bulle-b/`).
+**Trois idées en croquis, rien n'est codé** (à part de « L'échappée », le mode que Kiki creuse sur papier) : l'album (la photo de chaque bête et de chaque habitué croisé se range à sa place ; les cases vides disent quand revenir ; les rencontres restent aussi rares), la balade du jour (un circuit, une heure, un petit défi, un tampon), la poursuite (Marcel part devant, son avance est fixée une fois d'après les sorties, jamais d'élastique). Conseillé : l'album d'abord. À éviter : gagner des pièces du vestiaire en roulant, un classement, ce qui clignote.
+Pièges : `node` n'est pas dans le PATH de ce PC (celui de playwright convient : `…/site-packages/playwright/driver`) ; `numba` n'est pas installé, `atelier/vie_lieux.py` ne tourne donc pas ici (pas besoin tant qu'arbres, haies et relief ne bougent pas) ; une chose à la fois : la voie verte et le jeu ouvert ensemble ne tiennent pas dans la mémoire.
 
 ## Les adversaires (23/12, Kiki : « créer un peu de vie », « fais un gros focus sur les adversaires allégés, tu as carte blanche »)
 Ce qu'il veut : au plus trois cyclistes à l'écran, trois de front possibles (celui qui double, ou on se serre), un tirage au hasard (jamais les mêmes, au même endroit, au même rythme), certains qu'on double facilement, d'autres

@@ -21,15 +21,15 @@ from relief import lisse
 from voie_trace import paquets
 
 ICI = Path(__file__).resolve().parent; SORTIE = niveau.SORTIE = ICI.parent / "niveau-voie-verte"; BRUT = ICI.parent / "dist/voie-verte-brut"   # les fichiers entiers ; ensuite, toujours : python outils/alleger.py voie-verte
-SABLE, BETON, HERBE, ACCOTEMENT, BERGE, EAU = (np.array(c, float) for c in ((196, 187, 177), (186, 184, 178), (152, 162, 111), (143, 151, 104), (104, 118, 84), (98, 134, 142)))
+SABLE, HERBE, ACCOTEMENT, BERGE, EAU = (np.array(c, float) for c in ((196, 187, 177), (152, 162, 111), (143, 151, 104), (104, 118, 84), (98, 134, 142)))
 BRUME = 1000   # mesuré : à 800 m, il manquait des arbres dans la lisière du fond ; à 1 000, 21 points de l'image changent au pire
 LIEUX = [[0, "Le club de l'aviron"], [68, "La terrasse"], [104, "Le talus"], [205, "Le bois de la rive"], [300, "Les prés"], [430, "La grande haie"], [655, "Le petit sentier"], [880, "Le bois de la presqu'île"], [1110, "Le grand virage"], [1205, "La grande prairie"], [1440, "La ligne droite"], [1625, "Le bord de l'Allier"], [1870, "Le jardin"], [2060, "Le petit parc"], [2190, "La petite route"], [2385, "Les grands sapins"], [2655, "Le grand pré"], [2990, "Le coteau"], [3145, "Le bois du coteau"], [3225, "Le viaduc d'Abrest"], [3335, "Le vieux talus"], [3560, "La passerelle"], [3625, "Le bois d'Abrest"], [4140, "L'ail des ours"], [4395, "Le grand platane"], [4500, "La passerelle de bois"], [4535, "Le bois frais"], [4890, "Au bord de l'eau"], [5182, "Les fougères"], [5634, "Les genêts"], [5748, "Le belvédère"], [5815, "Le bois du saule"], [6255, "La placette"], [6330, "L'avenue des Sources"], [6392, "La petite côte"], [6597, "Le pré aux deux maisons"], [6687, "Les grands troncs"], [6785, "Le parc"], [7050, "L'allée de platanes"], [7375, "Le portail"]]   # le long du chemin, depuis le départ
 
 
 PLANCHERS = [(4526, 4542, 2.5, 2.5), (5768.5, 5817.5, 5.6, 2.95)]   # la passerelle de bois, le belvédère : du mètre au mètre de l'axe, jusqu'où à gauche, à droite
 def peindre(R, paquet, peint, nappe):
-    P, h, T = nappe; c = P[T].mean(1); f, w, dalle = paquets(R.roule, *c.T), R.eau(*c.T), R.dalle(*c.T); S = np.c_[P[:, 0], h, P[:, 1]]; eau = w < 0; route = (f < 0) & ~eau; dalle = route & (dalle < 0); fp, wp = paquets(R.roule, *P.T), R.eau(*P.T)
-    n = np.cross(S[T[:, 1]] - S[T[:, 0]], S[T[:, 2]] - S[T[:, 0]])[:, 1]; T = np.where((n > 0)[:, None], T[:, ::-1], T); C = np.where(eau[:, None, None], EAU, np.where(dalle[:, None, None], BETON, SABLE)) * np.ones((1, 3, 1)); plat = route | eau
+    P, h, T = nappe; c = P[T].mean(1); f, w = paquets(R.roule, *c.T), R.eau(*c.T); S = np.c_[P[:, 0], h, P[:, 1]]; eau = w < 0; route = (f < 0) & ~eau; fp, wp = paquets(R.roule, *P.T), R.eau(*P.T)
+    n = np.cross(S[T[:, 1]] - S[T[:, 0]], S[T[:, 2]] - S[T[:, 0]])[:, 1]; T = np.where((n > 0)[:, None], T[:, ::-1], T); C = np.where(eau[:, None, None], EAU, SABLE) * np.ones((1, 3, 1)); plat = route | eau
     x0, z0, c0 = relief.X0, relief.Z0, relief.COTE; D = ((P[:, 0] > x0) & (P[:, 0] < x0 + c0) & (P[:, 1] > z0) & (P[:, 1] < z0 + c0))[T].all(1); q = emballage.octets
     F = R.bords_eau[1]; b, u, _, cote = F.place(*P.T)[:4]; rive = np.c_[-voie_trace.droite(F.P[:, :2])[np.round(u).astype(int)], np.maximum(b * cote, 0), 11.5 + 2.2 * np.sin(u * .11) + 1.8 * np.sin(u * .26 + 1)]; paquet.maille("eau", 1, {"position": S, "aRive": rive, "aBord": np.maximum(-wp, 0)[:, None]}, T[eau])   # l'eau, à part : eau.js
     def dur(k, ton=1.): t, c = T[k], C[k] * ton; A = {"position": S[t.ravel()], "aSoleil": q(np.c_[c.reshape(-1, 3), np.full(len(t) * 3, 85)])}; m = np.c_[np.round(A["position"] * 1000), A["aSoleil"]].astype(np.int64); _, u, v = np.unique(m, axis=0, return_index=True, return_inverse=True); return {k: a[u] for k, a in A.items()}, v.ravel()
@@ -38,10 +38,10 @@ def peindre(R, paquet, peint, nappe):
     paquet.maille("sol", 1, sol, T[~plat & D & bosse], crete="lisseCretes"); paquet.maille("sol", 1, sol, T[~plat & D & ~bosse])
     ton = np.clip(peint.ton_loin(P[:, 0], P[:, 1]), 0, 2); sol = {"position": S, "aSoleil": q(np.c_[vert * ton, np.full(len(S), 85)])}; paquet.maille("loin", 3, sol, T[~plat & ~D & bosse], crete="lisseCretesLoin"); paquet.maille("loin", 3, sol, T[~plat & ~D & ~bosse]); paquet.maille("loin", 1, *dur(route & ~D, .72))
     pris = trace.cKDTree(np.c_[R.chemin[0], R.chemin[1]]); I, J, U, Q = [], [], [], []
-    for masque, champ in ((route, fp), (dalle, None), (eau, wp)):   # les bords lissés : une arête qui n'a cette matière que d'un côté
+    for masque, champ in ((route, fp), (eau, wp)):   # les bords lissés : une arête qui n'a cette matière que d'un côté
         t = T[masque & D]; col = C[masque & D]; a = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); o = np.concatenate([t[:, 2], t[:, 0], t[:, 1]]); s = np.sort(a, 1); _, u, m = np.unique(s[:, 0].astype(np.int64) * len(P) + s[:, 1], return_index=True, return_counts=True); u = u[m == 1]; a, o, cc = a[u], o[u], np.concatenate([col[:, [0, 1]], col[:, [1, 2]], col[:, [2, 0]]])[u]
         g = pris.query(P[a].mean(1))[0] < 142
-        if champ is not None: g &= np.abs(champ[a]).max(1) < .08
+        g &= np.abs(champ[a]).max(1) < .08
         q = R.voie.place(*P[a].mean(1).T)[1]; g &= ~np.any([(q > b) & (q < e) for b, e, *_ in PLANCHERS], 0)   # sous un plancher de bois, le bord du chemin ne se dessine pas : de loin, il passerait au travers
         a, o, cc = a[g], o[g], cc[g]; p, r, k = S[a[:, 0]], S[a[:, 1]], S[o]; d = (r - p) / np.linalg.norm(r - p, axis=1, keepdims=True); v = k - p; v = d * (v * d).sum(1)[:, None] - v; I.append(p); J.append(r); U.append(v / np.linalg.norm(v, axis=1, keepdims=True)); Q.append(np.concatenate([cc, np.full((len(cc), 2, 1), 85)], 2))
     paquet.maille("lisseRoute", 20, *emballage.liseres(*(np.concatenate(v) for v in (I, J, U, Q))), portee=140); return dict(chemin=int(route.sum()), eau=int(eau.sum()), herbe=int((~plat & D).sum()), loin=int((~D).sum()))

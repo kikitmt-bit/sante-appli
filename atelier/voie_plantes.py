@@ -329,7 +329,7 @@ def suivre(s, arbre, morceau=0):
 
 def dessins(garder):
     """la planche des feuillages, prête à servir"""
-    foret.PLANCHE = garder("planche-voie", ("planche.py", "dessins.png", "voie_dessins.py"), bouquets); planche.H = voie_dessins.HAUT; return foret.PLANCHE
+    foret.PLANCHE = garder("planche-voie", ("planche.py", "dessins.png", "herbes.py", "voie_dessins.py"), bouquets); planche.H = voie_dessins.HAUT; return foret.PLANCHE
 
 
 def semer(R, peint, garder, morceau=0, avant=None):
@@ -436,7 +436,7 @@ def semer(R, peint, garder, morceau=0, avant=None):
     for _ in range(int(8.3 * len(I))):   # les petites touffes devant la roue
         x, z = cote(I[h.integers(len(I))], h.choice((-1, 1)) * (1.2 + 15 * h.random() ** 1.6))
         if s.dedans(x, z) and s.bord(x, z) > .3 and h.random() < .1 + .4 * lisse(.3, .8, bruit(x + 31, z + 12)): T.append((x, s.sol(x, z) - .02, z, *(np.array([1, .63]) * h.uniform(.28, 1.1)), h.choice((0, 1, 6, 7), p=(.42, .45, .06, .07))))
-    T = np.array(T); T = T[(R.eau(T[:, 0], T[:, 2]) > .3) & np.array([s.bord(x, z) > .45 * l and not voie_ouvrages.sur_cale(x, z, l * .5) for x, _, z, l in T[:, :4]])]
+    T = np.array(T); T = T[(R.eau(T[:, 0], T[:, 2]) > .3) & np.array([s.bord(x, z) > .45 * l and not voie_ouvrages.sur_cale(x, z, l * .5) for x, _, z, l in T[:, :4]])]; g = np.random.default_rng(27 + morceau); T[(T[:, 5] < 2) & (g.random(len(T)) > .72), 5] = 4; s.pieds(g)   # un peu d'herbe rase, et le pied des gros arbres
     s.h = h = np.random.default_rng(4100 + morceau)   # ce qui s'ajoute après coup a son propre hasard : le reste ne bouge pas
     for x, z, l, e in voie_ouvrages.plantes_de_la_rue(R) if morceau == 1 else (): s.plante(x, z, l, e, h.uniform(.96, 1.05))
     for u0, u1, sens, d, pas, garde, a, b, mel in PLUS:
@@ -446,7 +446,7 @@ def semer(R, peint, garder, morceau=0, avant=None):
             o = onde(u + 40, d * sens); x, z, _ = s.place(u + h.uniform(-.4, .4) * pas, sens * d * (1 + h.uniform(-.2, .2)))
             if h.random() < garde * (.35 + .9 * o): s.plante(x, z, a + (b - a) * np.clip(.7 * o + h.uniform(-.1, .4), 0, 1.1), qui if h.random() < .8 else tirer(h, mel), h.uniform(.94, 1.08), .05, 0)
     V = lambda v: (*(a.astype("f4") for a in v.tableaux()), v.fondus().astype("f4")) if v.T else None
-    return dict(A=A, cartes=s.cartes, touffes=T, troncs=V(S), fines=V(s.fines), om=np.round(s.p.om * 255).astype("u1"))
+    return dict(A=A, cartes=s.cartes, touffes=T, troncs=V(S), fines=V(s.fines), marques=V(s.marques), om=np.round(s.p.om * 255).astype("u1"))
 
 
 def coins():
@@ -460,7 +460,7 @@ def deposer(paquet, moissons, pres, arbres):
     T = np.concatenate([m["touffes"] for m in moissons]); T = T[pres(T[:, 0], T[:, 2], 85)]; k = len(T); r4 = lambda v: np.repeat(v, 4, 0)
     paquet.maille("touffes", 0, {"position": r4(T[:, :3]), "aC": np.c_[np.tile([[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]], (k, 1)), r4(T[:, 5:])], "aS": r4(T[:, 3:5])}, np.arange(k)[:, None, None] * 4 + np.array([[0, 1, 2], [0, 2, 3]]), portee=62)
     paquet.basses = np.array(s.cartes["a"]) <= HAUTE; foret.feuillages(s, paquet); L = []
-    for nom, portee in (("troncs", TRONC), ("fines", PORTEE)):
-        T0, C0, F0 = (np.concatenate(v) for v in zip(*(m[nom] for m in moissons if m[nom]))); q = pres(T0[:, 0, 0], T0[:, 0, 2], portee + 60); T0, C0, F0 = T0[q], C0[q], F0[q]; L.append((T0, C0)); K = emballage.octets(np.c_[C0.reshape(-1, 3), np.repeat(F0, 3)] * 255); q = np.c_[np.round(T0.reshape(-1, 3) * 500), K].astype(np.int64); _, a, v = np.unique(q, axis=0, return_index=True, return_inverse=True); paquet.maille("troncs", -1, {"position": T0.reshape(-1, 3)[a], "pigment": K[a]}, v.ravel(), portee)
+    for noms, portee in ((("troncs",), TRONC), (("fines", "marques"), PORTEE)):   # marques : ce qui est dessiné sur l'écorce des bouleaux ; pas de contour à lisser
+        M = [(m[n], n != "marques") for n in noms for m in moissons if m[n]]; T0, C0, F0 = (np.concatenate(v) for v in zip(*(m for m, _ in M))); trait = np.concatenate([np.full(len(m[0]), t) for m, t in M]); q = pres(T0[:, 0, 0], T0[:, 0, 2], portee + 60); T0, C0, F0, trait = T0[q], C0[q], F0[q], trait[q]; L.append((T0[trait], C0[trait])); K = emballage.octets(np.c_[C0.reshape(-1, 3), np.repeat(F0, 3)] * 255); q = np.c_[np.round(T0.reshape(-1, 3) * 500), K].astype(np.int64); _, a, v = np.unique(q, axis=0, return_index=True, return_inverse=True); paquet.maille("troncs", -1, {"position": T0.reshape(-1, 3)[a], "pigment": K[a]}, v.ravel(), portee)
     T0, C0 = (np.concatenate(v) for v in zip(*L)); paquet.maille("lisseAretes", 21, *emballage.aretes(T0, C0.mean(1), arbres), portee=60)
     return dict(cartes=len(g), touffes=k, troncs=len(T0))
