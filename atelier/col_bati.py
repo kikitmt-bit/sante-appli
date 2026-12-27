@@ -4,10 +4,11 @@ import numpy as np
 import japon_bati as B, col_lieux as K, col_motifs as M, col_pays as J
 from col_pays import liss, v3
 
-CHAUD, OMBRE = v3(1.06, 1.0, .90), v3(.43, .53, .76)
-def eclairer(P, N, C, voile):
-    """la couleur de chaque sommet (1 = le plein soleil du dessin) : un soleil chaud, une ombre bleue"""
-    k = N @ J.SOLEIL; l = (liss(-.04, .50, k) * voile)[..., None]; g = (.84 + .24 * np.clip(k, 0, 1))[..., None]; ciel = (.80 + .20 * (.5 + .5 * N[..., 2]))[..., None]; return C * (OMBRE * ciel * (1 - l) + CHAUD * g * l)
+CHAUD, OMBRE, BLANC, HERBE_ = v3(1.06, 1.0, .90), v3(.45, .54, .74), v3(.70, .76, .90), v3(.13, .14, .05)
+def eclairer(P, N, C, voile, ombre=OMBRE):
+    """la couleur de chaque sommet (1 = le plein soleil du dessin) : un soleil chaud, une ombre bleue, un peu de la lumière du pré sur ce qui est debout"""
+    k = N @ J.SOLEIL; l = (liss(-.04, .50, k) * voile)[..., None]; g = (.84 + .24 * np.clip(k, 0, 1))[..., None]; ciel = (.80 + .20 * (.5 + .5 * N[..., 2]))[..., None]; pre = (.5 - .5 * N[..., 2])[..., None] * HERBE_; return C * ((ombre * ciel + pre) * (1 - l) + CHAUD * g * l)
+def eclairer_blanc(P, N, C, voile): """ce qui est peint en blanc reste clair à l'ombre"""; return eclairer(P, N, C, voile, BLANC)
 B.eclairer = eclairer
 
 
@@ -54,7 +55,8 @@ def lisses(b, pres):
 
 # ---- le pont de pierre : une arche, au-dessus du ruisseau et de son chemin
 LARGE_PONT = 3.3
-def pont(b, detail=True):
+def pont(b, dessous, detail=True):
+    """b : ce qui dépasse de la route (parapets, bornes de pierre) ; dessous : l'arche et ses murs"""
     a, z, i = J.PONT_; W, ep = LARGE_PONT, .34; r, au, fl = 5.3, 1.05, 3.3; bouts = (a - 3., z + 3.); U = np.unique(np.round(np.r_[np.arange(*bouts, 2.), bouts, i + r * np.cos(np.linspace(0, np.pi, 25))], 3)); route = J.alt(U); clef = float(J.alt(i)) - au - fl; h_ = np.random.default_rng(5)
     voute = lambda u: clef + fl * np.sqrt(np.clip(1 - ((u - i) / r) ** 2, 0, 1)); dans = lambda u: np.abs(u - i) < r - 1e-6; P = lambda u, o, y: np.concatenate([J.pos(u, np.full(len(u), o)), np.broadcast_to(y, len(u))[:, None]], 1)
     for c in (1, -1):
@@ -64,19 +66,19 @@ def pont(b, detail=True):
             for n in range(6):
                 y1 = haut_ - 1.2 * n; y0 = np.maximum(bas, y1 - 1.2)
                 if (y1 <= bas + .01).all(): break
-                y1 = np.maximum(y1, y0); b.grille(np.stack([P(u, c * W, y0), P(u, c * W, y1)]), ("pierre", "pierre2")[n % 2], (-c * u) + 2.7 * n + 300, np.stack([1.25 - (haut_ - 1.2 * n - y0), 1.25 - (haut_ - 1.2 * n - y1)]), v3(1.02, 1., .97) * (1 - .10 * n), False, dedans=c < 0)
+                y1 = np.maximum(y1, y0); dessous.grille(np.stack([P(u, c * W, y0), P(u, c * W, y1)]), ("pierre", "pierre2")[n % 2], (-c * u) + 2.7 * n + 300, np.stack([1.25 - (haut_ - 1.2 * n - y0), 1.25 - (haut_ - 1.2 * n - y1)]), v3(1.02, 1., .97) * (1 - .10 * n), False, dedans=c < 0)
         t = np.linspace(np.pi, 0, 20)   # l'anneau de pierres taillées
         for n in range(19):
-            w = t[n:n + 2]; e = c * (W + .05); L = [(i + r_ * np.cos(w), clef + (fl + q_) * np.sin(w)) for r_, q_ in ((r, 0), (r + .52, .52))]; to = TONS[h_.integers(0, len(TONS))] * 1.06; b.grille(np.stack([P(x, e, y) for x, y in L]), "roche", np.array([n * .7, n * .7 + .62]), np.array([.05, .52]), to, False, dedans=c < 0)
-        y = route; b.grille(np.stack([P(U, c * (W + .1), y - .20), P(U, c * (W + .1), y + .02)]), "roche", -c * U + 60, np.array([.1, .32]), v3(1.08, 1.05, .98), True, dedans=c < 0); b.grille(np.stack([P(U, c * (W + .1), y + .02), P(U, c * W, y + .02)]), "roche", -c * U + 60, np.array([.3, .42]), v3(1.08, 1.05, .98), True, dedans=c < 0)   # le bandeau
+            w = t[n:n + 2]; e = c * (W + .05); L = [(i + r_ * np.cos(w), clef + (fl + q_) * np.sin(w)) for r_, q_ in ((r, 0), (r + .52, .52))]; to = TONS[h_.integers(0, len(TONS))] * 1.06; dessous.grille(np.stack([P(x, e, y) for x, y in L]), "roche", np.array([n * .7, n * .7 + .62]), np.array([.05, .52]), to, False, dedans=c < 0)
+        y = route; dessous.grille(np.stack([P(U, c * (W + .1), y - .20), P(U, c * (W + .1), y + .02)]), "roche", -c * U + 60, np.array([.1, .32]), v3(1.08, 1.05, .98), True, dedans=c < 0); dessous.grille(np.stack([P(U, c * (W + .1), y + .02), P(U, c * W, y + .02)]), "roche", -c * U + 60, np.array([.3, .42]), v3(1.08, 1.05, .98), True, dedans=c < 0)   # le bandeau
         for e, d, y0 in ((c * W, c < 0, .02), (c * (W - ep), c > 0, -.14)): b.grille(np.stack([P(U, e, y + y0), P(U, e, y + .34), P(U, e, y + .66)]), "pierre2" if d == (c < 0) else "pierre", (-c if d == (c < 0) else c) * U + 200, np.array([.12, .48, .80]), v3(1.04, 1.02, 1.) * np.array([.80, 1., .96])[:, None, None], True, dedans=d)   # le parapet : dehors, puis du côté de la route
         x = bouts[0] + .55   # sa tablette : de grosses pierres plates
         while x < bouts[1] - .55 and detail: l = h_.uniform(.55, .95); m = x + l / 2; q = J.pos(m, c * (W - ep / 2)); t_ = J.TA[int(m)]; b.rep(q[0], q[1], float(J.alt(m)) + .64, np.arctan2(t_[1], t_[0])); pierre(b, l * .5 + .008, .235, .15, h_, 4); x += l + .015
         b.rep()
         if not detail: b.grille(np.stack([P(U, c * (W + .05), y + .64), P(U, c * (W + .05), y + .79), P(U, c * (W - ep - .05), y + .79), P(U, c * (W - ep - .05), y + .64)]), "roche", -c * U + 80, np.array([.05, .2, .55, .7]), v3(1.02, 1., .96), True, dedans=c < 0)
         for u in bouts: q = J.pos(u, c * (W - ep / 2)); t_ = J.TA[int(u)]; b.rep(q[0], q[1], float(J.alt(u)) - .7, np.arctan2(t_[1], t_[0])); b.boite(-.33, .33, -.33, .33, 0, 1.68, "pierre", v3(1.06, 1.03, .98), "gdae", u0=h_.uniform(0, 6)); b.boite(-.40, .40, -.40, .40, 1.68, 1.84, "roche", v3(1.1, 1.07, 1.), "gdaeh", u0=h_.uniform(0, 3)); b.rep()   # les quatre bornes de pierre, à ses bouts
-    w = np.linspace(np.pi, 0, 21); x = i + r * np.cos(w); b.grille(np.stack([P(x, -W, voute(x)), P(x, 0, voute(x)), P(x, W, voute(x))]), "roche", np.arange(21) * .8, np.array([0, 3.3, 6.6]), v3(.62, .62, .66), True, dedans=True)   # le dessous de l'arche
-    for x in (i - r, i + r): u = np.array([x, x]); s_ = 1 if x < i else -1; Q = np.stack([np.concatenate([J.pos(u, np.array([-W, W]) * s_), np.full((2, 1), float(clef) + y)], 1) for y in (-3.2, -1.6, .05)]); b.grille(Q, "pierre", np.array([0, 2 * W]), np.array([.05, .6, 1.2]), v3(.70, .70, .74), False)
+    w = np.linspace(np.pi, 0, 21); x = i + r * np.cos(w); dessous.grille(np.stack([P(x, -W, voute(x)), P(x, 0, voute(x)), P(x, W, voute(x))]), "roche", np.arange(21) * .8, np.array([0, 3.3, 6.6]), v3(.62, .62, .66), True, dedans=True)   # le dessous de l'arche
+    for x in (i - r, i + r): u = np.array([x, x]); s_ = 1 if x < i else -1; Q = np.stack([np.concatenate([J.pos(u, np.array([-W, W]) * s_), np.full((2, 1), float(clef) + y)], 1) for y in (-3.2, -1.6, .05)]); dessous.grille(Q, "pierre", np.array([0, 2 * W]), np.array([.05, .6, 1.2]), v3(.70, .70, .74), False)
 
 
 # ---- les bornes, les traits blancs, les pancartes : à la place exacte d'aujourd'hui
@@ -98,12 +100,12 @@ def bornes(b, pres=lambda x, y: True):
         k = 10 if pres(x, y) else 5; b.rep(x, y, h)
         for profil, t in (([(.1, -.35), (.1, .70)], BLANCHE), ([(.1, .70), (.1, .88)], ROUGE if entree else ARGENT), ([(.1, .88), (.1, 1.08), (.088, 1.105), (0, 1.148)], BLANCHE)): b.tourne(profil, k, t=t, lisse=True)
     b.rep()
-def traits(b, dans=lambda x, y: True):
-    """la ligne pointillée de la vallée, les traits des carrefours : des bandes blanches un centimètre au-dessus du goudron, un peu passées"""
-    S = signes(); q = S["quel"]; Q = S["traits"]
+def traits(b, dans, ombre):
+    """la ligne pointillée de la vallée, les traits des carrefours : des bandes blanches un centimètre au-dessus du goudron, un peu passées. ombre(x, y) : celle du sol, de 0 à 1"""
+    S = signes(); q = S["quel"]; Q = S["traits"]; b.propre = True; tour = lambda a, c: a[0] * c[1] - a[1] * c[0]
     for n in range(q.max() + 1):
         P = Q[q == n].reshape(-1, 2, 3) + [0, 0, .012]
-        if dans(*P.mean((0, 1))[:2]): b.grille(P.transpose(1, 0, 2), "blanc", np.zeros(len(P)), np.full(2, .5), B.teinte(222, 219, 208), False, ombre=False, dedans=(lambda a, c: a[0] * c[1] - a[1] * c[0])(P[1, 0] - P[0, 0], P[0, 1] - P[0, 0]) < 0)
+        if dans(*P.mean((0, 1))[:2]): o = ombre(P[..., 0].ravel(), P[..., 1].ravel()).reshape(-1, 2, 1); t = B.teinte(222, 219, 208) * (v3(1.02, 1., .94) * (1 - o) + v3(.52, .55, .70) * o); b.grille(P.transpose(1, 0, 2), "blanc", np.zeros(len(P)), np.full(2, .5), t.transpose(1, 0, 2), False, ombre=False, dedans=tour(P[1, 0] - P[0, 0], P[0, 1] - P[0, 0]) < 0)
 def pancartes(b):
     """au col, à l'extérieur du virage, le nom et l'altitude ; aux deux carrefours de la vallée, une flèche -> les images à poser (quatre coins, l'image)"""
     import ouvrages

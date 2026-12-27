@@ -3,7 +3,7 @@
 Ce qui borde la route, mètre par mètre : col_lieux.py ; les morceaux : col_roules.py ; le pays : col_pays.py ; ce qui pousse : col_semis.py, col_vert.py ; le sol et le pays au loin : col_sol.py, col_nappe.py ; murs, barrières, pont, bornes : col_bati.py ;
 les dessins : col_motifs.py, col_planche.py ; le ciel : col_ciel.py ; les matières du jeu : code/monde/col.js ; la page d'essai et les photos : outils/col_essai.py. Rien ici ne touche au petit col en ligne ni aux autres circuits.
 Ce qui vaut pour tout le tour (les arbres, les ombres, le sol, l'herbe) est calculé une fois et gardé dans dist/col-garde/ ; chaque morceau y prend ce qu'il montre."""
-import inspect, sys, time, types
+import hashlib, inspect, sys, time, types
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
@@ -44,28 +44,30 @@ def plantes(C):
 _FEUILLES = (F.arbres, F.modele, F.combien, F.genets, F.fougeres, F.bouquets, F.ou_genets, F.ou_fougeres, F.ou_lierre, F.pied); _BATI = ("col_bati.py", "col_semis.py", "col_lieux.py", "col_pays.py")
 def ombres():
     def f():
-        T, C = semis(); vert, _ = F.arbres(T, C, 0, J.N, B.Bati()); L = vert.L + vert.fins.L + plantes(C).L; P, r = (np.concatenate([l[i] for l in L]) for i in (0, 1)); k = (P[:, 0] > G.PAYS[0] - 20) & (P[:, 0] < G.PAYS[0] + 960) & (P[:, 1] > G.PAYS[1] - 40) & (P[:, 1] < G.PAYS[1] + 680); dire("bouquets", len(P)); bois, pierre = B.Bati(), B.Bati(); O.murs(pierre, (-9e9, 9e9)); O.pont(pierre); O.lisses(bois, (-9e9, 9e9)); O.bornes(bois); O.pancartes(bois)
-        return G.ombres((*P[k].T, r[k] * .8), [(np.concatenate([p[o] for p, o in zip(q.P, q.O) if o.any()]), force) for q, force in ((pierre, 1.), (bois, .66))])
-    return J.garder("ombres", f, *_BATI, *J._textes(*_FEUILLES, G.ombres, G.porter, G._plaques), repr((G.LONGS, G.PAYS, F.IMAGE)))
+        T, C = semis(); vert, _ = F.arbres(T, C, 0, J.N, B.Bati()); L = vert.L + vert.fins.L + plantes(C).L; P, r = (np.concatenate([l[i] for l in L]) for i in (0, 1)); k = (P[:, 0] > G.PAYS[0] - 20) & (P[:, 0] < G.PAYS[0] + 960) & (P[:, 1] > G.PAYS[1] - 40) & (P[:, 1] < G.PAYS[1] + 680); dire("bouquets", len(P)); bois, pierre = B.Bati(), B.Bati(); O.murs(pierre, (-9e9, 9e9)); O.pont(pierre, sous := B.Bati()); O.lisses(bois, (-9e9, 9e9)); O.bornes(bois); O.pancartes(bois)
+        return G.ombres((*P[k].T, r[k] * .8), [(np.concatenate([p[o] for p, o in zip(q.P, q.O) if o.any()]), force, q is sous) for q, force in ((sous, 1.), (pierre, 1.), (bois, .66))])
+    return J.garder("ombres", f, *_BATI, *J._textes(*_FEUILLES, G.ombres, G.porter, G.dentelle, G._plaques), repr((G.LONGS, G.PAYS, F.IMAGE)))
+_FOND = []
 def fond():
     """le sol de tout le tour, peint, et ses ombres"""
-    M = ombres(); return G.Fond(J.garder("fond", lambda: G.peindre(G.Sol(), semis()[1], M), "col_sol.py", *_BATI, *J._textes(*_FEUILLES)), M)
-def _touffes(i): return F.touffes(G.Sol(), semis()[1], 100 * i, fond())
+    if not _FOND: M = ombres(); e = hashlib.md5(b"".join(m.tobytes() for m in M.values())).hexdigest(); _FOND.append(G.Fond(J.garder("fond", lambda: G.peindre(G.Sol(), semis()[1], M), "col_sol.py", "col_semis.py", "col_lieux.py", "col_pays.py", e), M))
+    return _FOND[0]
+def _touffes(q): return F.touffes(G.Sol(), semis()[1], q if isinstance(q, int) else 0, fond(), None if isinstance(q, int) else q)
 def touffes():
     def f():
-        with ProcessPoolExecutor(3) as E: L = list(E.map(_touffes, range(-(-J.N // 100))))
+        with ProcessPoolExecutor(3) as E: L = list(E.map(_touffes, [*range(0, J.N, 100), *F.BORDS]))
         return {k: np.concatenate([l[k] for l in L]) for k in L[0]}
-    return J.garder("touffes", f, "col_vert.py", "col_sol.py", *_BATI)
+    return J.garder("touffes", f, "col_vert.py", "col_sol.py", "col_semis.py", "col_lieux.py", "col_pays.py", hashlib.md5(fond().M["tour"].tobytes()).hexdigest())
 
 
 # ---- un morceau de décor
 def morceau(k):
     """ce qu'on voit quand on roule dans le morceau k -> ce qu'il pèse"""
     a, b = ROULES[k]; nom = f"-{k}" if k else ""; T, C = semis(); paquet = emballage.Paquet(); im = G.Image(a, b); compte = {}; Image.fromarray(im.composer(fond())).save(SORTIE / f"chemins{nom}.webp", "WEBP", quality=92, method=3)
-    ici = J.cKDTree(J.bout(a - 10, b + 60, 3)); pres = lambda x, z: ici.query(np.stack([x, -z], 1))[0] < 12; proche = (a - 12, b + 6); en_m = lambda q: J.deplier(q, (a + b) / 2)
-    pierre, bois, petits, blanc, troncs = (B.Bati() for _ in range(5)); O.murs(pierre, proche); O.pont(pierre, bool(((q := en_m(np.array(J.PONT_[:2]))) > a - 20).any() and (q < b + 120).any())); O.lisses(bois, proche); O.bornes(petits, lambda x, y: ici.query((x, y))[0] < 14); images = O.pancartes(bois); O.traits(blanc, lambda x, y: ici.query((x, y))[0] < 170)
+    ici = J.cKDTree(J.bout(a - 10, b + 60, 3)); pres = lambda x, z: ici.query(np.stack([x, -z], 1))[0] < 12; proche = (a - 12, b + 70); en_m = lambda q: J.deplier(q, (a + b) / 2)
+    pierre, bois, petits, blanc, troncs = (B.Bati() for _ in range(5)); O.murs(pierre, proche); O.pont(pierre, pierre, bool(((q := en_m(np.array(J.PONT_[:2]))) > a - 20).any() and (q < b + 120).any())); O.lisses(bois, proche); O.bornes(petits, lambda x, y: ici.query((x, y))[0] < 14); images = O.pancartes(bois); O.traits(blanc, lambda x, y: ici.query((x, y))[0] < 170, lambda x, y: fond().ombre(x, y, *J.place(x, y)))
     vert, compte["bouquets"] = F.arbres(T, C, a, b, troncs); fl = plantes(C); loin = J.cKDTree(J.bout(a - 10, b + 130, 3)); fl.L = [tuple(v[q] for v in l) for l in fl.L if (q := loin.query(l[0][:, :2])[0] < 172).any()]
-    for n, q, portee, p in (("pierre", pierre, 420., None), ("bois", bois, 420., pres), ("bornes", petits, 300., pres), ("traits", blanc, 200., None), ("troncs", troncs, 160., None)): compte[n] = B.emballer(paquet, q, C, portee, p) if q.P else 0
+    for n, q, portee, p in (("pierre", pierre, 420., None), ("bois", bois, 420., pres), ("bornes", petits, 300., pres), ("traits", blanc, 200., None), ("troncs", troncs, 160., None)): B.eclairer = O.eclairer_blanc if n == "bornes" else O.eclairer; compte[n] = B.emballer(paquet, q, C, portee, p) if q.P else 0
     for coins, q in images: P = np.array(coins); paquet.panneau(np.c_[P[:, 0], P[:, 2], -P[:, 1]], [[0, 0], [1, 0], [1, 1], [0, 1]], [0, 1, 2, 0, 2, 3], np.array(q.transpose(Image.Transpose.FLIP_TOP_BOTTOM)))
     V.emballer(paquet, ((vert, np.inf), (vert.fins, 240.), (fl, 170.))); L = W.bandes(im); X, U, E, I = W.ruban(im, L); paquet.maille("jsol", 1, {"position": W.jeu(*X.T), "uv": U, "aO": E[:, None]}, I); compte["route"] = len(I)
     X, I = W.pays(im, a, b, L); (P, U, E, t), I = W.etaler(im, X, I); paquet.maille("jsol", 1, {"position": W.jeu(*P.T), "uv": U, "aO": E[:, None]}, t); compte["pays"], compte["loin"] = len(t), len(I); paquet.maille("jloin", 3, *W.projeter(W.jeu(*X.T), I)); compte["herbe"] = F.herbe(paquet, touffes(), a, b)

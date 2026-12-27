@@ -57,8 +57,8 @@ class Sol:
             a = f[k] + n2[k] * .7; g = (liss(.28, -.28, a) * liss(-.05, .05, dur[k]))[:, None]; h_ = (liss(.66, .98, -f[k] + .25 * n3[k]) * .70)[:, None]; c = v3(192, 166, 128) * (1 + .20 * n3[k] + .12 * n2[k] - .10 * np.exp(-((f[k] + .42) / .22) ** 2))[:, None]; c = c * (1 - h_) + v3(132, 160, 70) * (1 + .3 * n3[k])[:, None] * h_; C[k] = C[k] * (1 - g) + c * g; vert[k] *= 1 - g[:, 0]
         # le bas-côté : la pouzzolane, rouge sombre, contre le goudron ; de la mousse ; puis l'herbe
         m = (1 - liss(2.22, 2.72, e + n2 * 1.3))[:, None] * np.where(f < .1, .35, 1.)[:, None]; t = SCORIE * (1 + .34 * n3 + .2 * n2)[:, None]; mo = liss(-.24, .04, bruit(x, y, 2.6, 31, 2))[:, None]; t = t * (1 - mo) + MOUSSE * (1 + .3 * n3)[:, None] * mo; C = C * (1 - m) + t * m; vert = vert * (1 - .7 * m[:, 0])
-        # la route : un goudron clair et chaud, les traces des roues, quelques reprises
-        a, large = axe if axe is not None else (np.maximum(e, 0), np.full(len(x), DEMI_)); c = GOUDRON * (1 + .12 * bruit(x, y, 9, 41, 3) + .08 * n2 + .05 * n3)[:, None]; roue = lambda v: np.exp(-((a - v) / .34) ** 2) * .055; usure = np.where(large > 2.5, roue(.72) + roue(2.05), roue(.98)); rep = liss(.22, .25, bruit(u, o * 2.2, 7.5, 42, 2)); c = c * (1 + usure - .10 * rep)[:, None]; g = liss(DEMI_ + flou, DEMI_ - flou, e)[:, None]; C = C * (1 - g) + c * g; vert = vert * (1 - g[:, 0]); return C, vert, e
+        # la route : un goudron clair et chaud, les traces des roues
+        a, large = axe if axe is not None else (np.maximum(e, 0), np.full(len(x), DEMI_)); c = GOUDRON * (1 + .12 * bruit(x, y, 9, 41, 3) + .08 * n2 + .05 * n3)[:, None]; roue = lambda v: np.exp(-((a - v) / .34) ** 2) * .055; usure = np.where(large > 2.5, roue(.72) + roue(2.05), roue(.98)); c = c * (1 + usure)[:, None]; g = liss(DEMI_ + flou, DEMI_ - flou, e)[:, None]; C = C * (1 - g) + c * g; vert = vert * (1 - g[:, 0]); return C, vert, e
 
     def lumiere(s, x, y, voile):
         """la part de soleil : la pente, puis les ombres (voile de 0 à 1)"""
@@ -87,13 +87,20 @@ def forme(nom): return (LARGEUR, int(N / RU)) if nom == "tour" else (LARGEUR, in
 COUCHES = ["tour", *LONGS, *PLAQUES, "pays"]
 
 
+TABLIER = (J.PONT_[0] - 3.1, J.PONT_[1] + 3.1, 3.3)   # le dessus du pont : du mètre…, au mètre…, sa demi-largeur
+def tablier(u, o): return (u > TABLIER[0]) & (u < TABLIER[1]) & (np.abs(o) < TABLIER[2])
 def porter(x, y, z):
-    """où tombe l'ombre d'un point"""
+    """où tombe l'ombre d'un point : sur le sol, ou sur le pont"""
     s = J.SOLEIL / J.SOLEIL[2]; X, Y = x, y
     for _ in range(4): g = J.sol(X, Y); t = np.clip(z - g, 0, 60); X, Y = x - s[0] * t, y - s[1] * t
-    return X, Y, t
+    c = J.pos(J.PONT_[2]); k = np.flatnonzero(np.hypot(X - c[0], Y - c[1]) < 45); h_ = np.full(len(k), float(J.alt(J.PONT_[2])))
+    for _ in range(2): e = z[k] - h_; p, q = x[k] - s[0] * e, y[k] - s[1] * e; _, u, o = J.place(p, q); h_ = J.alt(u) + .02
+    m = tablier(u, o) & (z[k] > h_ - .03); X[k[m]], Y[k[m]], t[k[m]] = p[m], q[m], np.maximum(e[m], 0); return X, Y, t
+def dentelle(m, px, py):
+    """les ronds d'un feuillage deviennent une dentelle : ceux qui se touchent se fondent, les seuls s'effacent, le bord est irrégulier. px, py : la taille d'un point, en mètres"""
+    j, i = np.mgrid[0:m.shape[0], 0:m.shape[1]]; n = bruit(i * px, j * py, .46, 71, 2); v = cv2.GaussianBlur(m, (0, 0), .19 / px, sigmaY=.19 / py) / 255.; return (255 * np.clip((v - .43 - .55 * n) / .30 + .5, 0, 1)).astype("u1")
 def ombres(blobs, bati):
-    """les cartes des ombres (0 : plein soleil, 255 : à l'ombre) de toutes les couches. blobs : (x, y, z, rayon) des bouquets de feuilles ; bati : des triangles (n, 3, 3), et la force de leur ombre"""
+    """les cartes des ombres (0 : plein soleil, 255 : à l'ombre) de toutes les couches. blobs : (x, y, z, rayon) des bouquets de feuilles ; bati : des triangles (n, 3, 3), la force de leur ombre, et s'ils sont sous la route (l'arche du pont)"""
     from col_vert import Alea, nom_de
     M = {n: np.zeros(forme(n), "u1") for n in COUCHES}; x, y, z, r = blobs; X, Y, t = porter(x, y, z); ang = np.degrees(np.arctan2(J.SOLEIL[1], J.SOLEIL[0]))
     def ronds(M_, A, B, ra, rb, w):
@@ -106,12 +113,16 @@ def ombres(blobs, bati):
     d, u, o = J.place(X, Y); cap = np.degrees(np.arctan2(*J.TA[np.clip(u, 0, N - 1).astype(int)].T[::-1])); pres = np.abs(o) < 10.5; petits("tour", u, o, RU, RO, cap, pres); petits("tour", np.where(u < N / 2, u + N, u - N), o, RU, RO, cap, pres & ((u < 6) | (u > N - 6)))
     for nom, L in LONGS.items(): R = J.RUBANS[nom]; k = np.flatnonzero(np.hypot(X - R.P[:L, 0].mean(), Y - R.P[:L, 1].mean()) < L); d_, u_, o_ = (np.full(len(X), 99.) for _ in range(3)); d_[k], u_[k], o_[k] = R.place(X[k], Y[k]); petits(nom, u_, o_, RU, RO, np.degrees(np.arctan2(*R.TA[np.clip(u_, 0, R.N - 1).astype(int)].T[::-1])), (d_ < 10.5) & (u_ < L + 2))
     for nom, q in PLAQUES.items(): A, B = dans_plaque(nom, X, Y); petits(nom, A * RO, B * RO, RO, RO, np.full(len(X), np.degrees(np.arctan2(q["e"][1], q["e"][0]))), (A > -12) & (B > -12) & (A < q["w"] + 12) & (B < q["h"] + 12))
-    for F, force in bati:
-        ton = int(255 * force); F = np.asarray(F); w = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0]) @ J.SOLEIL; F = F[np.abs(w) > 2e-4]; X, Y, t = porter(*F.reshape(-1, 3).T)
+    for nom in M:
+        if nom != "pays": M[nom] = dentelle(M[nom], RO if nom in PLAQUES else RU, RO)
+    pont = np.s_[int(LARGEUR / 2 - TABLIER[2] / RO):int(LARGEUR / 2 + TABLIER[2] / RO) + 1, int(TABLIER[0] / RU):int(TABLIER[1] / RU) + 1]
+    for F, force, sous in bati:
+        dessus = M["tour"][pont].copy(); ton = int(255 * force); F = np.asarray(F); w = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0]) @ J.SOLEIL; F = F[np.abs(w) > 2e-4]; X, Y, t = porter(*F.reshape(-1, 3).T)
         def poser(M_, A, B, k): Q = np.round(np.stack([A, B], -1).reshape(-1, 3, 2)[k] * 16).astype(np.int32); [cv2.fillConvexPoly(M_, q, ton, cv2.LINE_AA, 4) for q in Q]
         A, B = (X - PAYS[0]) / PAS, (Y - PAYS[1]) / PAS; poser(M["pays"], A, B, ((A > 0) & (A < T) & (B > 0) & (B < PAYS[2])).reshape(-1, 3).all(1)); d, u, o = (v.reshape(-1, 3) for v in J.place(X, Y)); poser(M["tour"], u / RU, o / RO + LARGEUR / 2, (d.min(1) < 10) & (np.ptp(u, axis=1) < 60))
         for nom, q in PLAQUES.items(): A, B = dans_plaque(nom, X, Y); poser(M[nom], A, B, ((A > -20) & (A < q["w"] + 20) & (B > -20) & (B < q["h"] + 20)).reshape(-1, 3).all(1))
         for nom in ("EN", "ES"): R = J.RUBANS[nom]; d, u, o = (v.reshape(-1, 3) for v in R.place(X, Y)); poser(M[nom], u / RU, o / RO + LARGEUR / 2, (d.min(1) < 10) & (np.ptp(u, axis=1) < 30))
+        if sous: M["tour"][pont] = dessus   # ce qui est sous la route ne lui fait pas d'ombre
     return {n: cv2.GaussianBlur(m, (0, 0), .7 if n == "pays" else .62) for n, m in M.items()}
 
 
@@ -127,6 +138,7 @@ def _peindre(sol, C, M, nom, j0, j1, i0, i1):
         v, w = i * RU, (j - LARGEUR / 2) * RO; R = J if nom == "tour" else J.RUBANS[nom]; x, y = R.pos(v, w).T; d, u, o = (np.abs(w), v, w) if nom == "tour" else J.place(x, y); ch = J.champs_(x, y); large = J.demi(v) if nom == "tour" else np.full(len(x), R.demi)
         if nom == "tour" or R.sorte in ("grande", "route"):   # loin d'un carrefour, le bord du goudron est connu au millimètre
             libre = np.all([(v < q["a"]) | (v > q["b"]) for q in PLAQUES.values()], 0) if nom == "tour" else v > DEBUT; ch = np.stack([np.where(libre, np.abs(w) - large, ch[0]), np.where(libre, np.minimum(ch[1], np.abs(w) - large), ch[1]), ch[2]]); axe = np.abs(w), large
+        if nom == "tour": ch = np.where(tablier(v, w), np.array([-1., -1., 60.])[:, None], ch)   # sur le pont, le goudron va d'un parapet à l'autre
         plat = ch[0] < .5
         if nom == "tour": plat |= np.any([(w * c > 0) & ((O := J.mur(v, c))[1] > 0) & (np.abs(w) < O[0] + .1) for c in (1, -1)], 0)
     return np.clip(np.round(sol.couleur(x, y, m * voiler(x, y, C, d), d, u, o, ch, axe, plat, flou)[0]), 0, 255).astype("u1").reshape(j1 - j0, i1 - i0, 3)

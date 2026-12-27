@@ -73,7 +73,7 @@ def ruban(im, B_):
         a, z = J.PONT_[0] - 3.1 + k * J.N, J.PONT_[1] + 3.1 + k * J.N
         for bout in im.bouts:
             if bout[0] != "tour" or bout[2] < a + .5 or bout[1] > z - .5: continue
-            u = metres(max(a, bout[1]), min(z, bout[2]), 1.); o = np.array([-3.3, -2.8, -1.4, 0, 1.4, 2.8, 3.3]); m = len(u); uu, oo = np.repeat(u, 7), np.tile(o, m); noter(np.c_[J.pos(uu, oo), J.alt(uu) + .02], *im.bande(bout, uu, oo), np.sign(oo) * np.maximum(0, np.abs(oo) - .7), grille(m, 7))
+            u = metres(max(a, bout[1]), min(z, bout[2]), 1.); o = np.array([-3.3, -2.8, -1.4, 0, 1.4, 2.8, 3.3]); m = len(u); uu, oo = np.repeat(u, 7), np.tile(o, m); noter(np.c_[J.pos(uu, oo), J.alt(uu) + .02], *im.bande(bout, uu, oo), np.sign(oo) * np.clip(np.abs(oo) - .7, 0, 1.85), grille(m, 7))
     VV, U, O, I = (np.concatenate(v) for v in (VV, U, O, I)); return VV, U / 2048., O, I
 
 
