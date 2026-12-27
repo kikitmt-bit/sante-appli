@@ -9,7 +9,7 @@ let sortieFaite = false;
 { const menu0 = ouvrirMenu, options0 = ouvrirOptions, partir0 = commencer;
   commencer = (...a) => { sortieFaite = true; return partir0(...a); };
   ouvrirMenu = (...a) => { const r = menu0(...a); sansRisque(() => {
-    const el = $("mbHeures"); if (!el || !el.querySelector("[data-heure]")) return;   // la voie verte n'a pas (encore) ce choix
+    const el = $("mbHeures"); if (!el || !el.querySelector("[data-heure=dehors]")) return;   // la voie verte n'a pas (encore) ce choix ; l'île a le sien, ses trois heures
     const bouton = (k, nom, dit, dessin) => `<button data-heure="${k}" role="radio" aria-label="${dit}" aria-checked="${AMBIANCE.choix === k}">${dessin}<span>${nom}</span></button>`, vraie = el.querySelector("[data-heure=dehors]");
     vraie.insertAdjacentHTML("beforebegin", bouton("pluie", "Averses", "Averses", `<i style="background-image:url(${MB.dossier}pluie-p.webp);background-size:100% 100%"></i>`));
     vraie.insertAdjacentHTML("afterend", bouton("hasard", "Au hasard", "Au hasard : le jeu choisit", `<svg viewBox="0 0 116 84" aria-hidden="true"><path d="M0 0h116v84H0z" fill="#e9b44c"/><g transform="rotate(-9 58 42)"><rect x="33" y="17" width="50" height="50" rx="9" fill="#fffaf0" stroke="${ENCRE}" stroke-width="5"/>${[[46, 30], [70, 30], [58, 42], [46, 54], [70, 54]].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4.6" fill="${ENCRE}"/>`).join("")}</g></svg>`));

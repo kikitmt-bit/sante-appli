@@ -1,4 +1,4 @@
-"""La nature : des sorties entières, sans image (sauf quand une bête arrive : là, on regarde).   python tests/vie.py [petit-col voie-verte] [jour nuit …] [--page dist]
+"""La nature : des sorties entières, sans image (sauf quand une bête arrive : là, on regarde).   python tests/vie.py [petit-col voie-verte grece grece-soir grece-nuit] [jour nuit …] [--page dist]
 Jamais sur la route, jamais l'une dans l'autre, jamais une apparition sous nos yeux, jamais un troupeau hors de son pré, jamais une erreur ; ce qu'on a rencontré, ce que ça coûte.
 Dans le jeu les bêtes sont rares ; ici, on en fait venir soixante-dix fois plus, et il y a toujours un troupeau. « rare » : la vraie fréquence, sur des heures de route.   python tests/vie.py rare"""
 import argparse, json, sys
@@ -21,17 +21,20 @@ SORTIE = r"""async ([graine, de, a, v]) => {
 
 
 RARE = r"""async ([heures, v]) => {   // des heures de route, sans image : combien de rencontres, et lesquelles
-  const N = [], Q = {}, long = VV ? M_ARRIVEE : LONG; let troupeaux = 0; VIE.voulue = true; const vraie = nouvelleScene, tr = troupeauMaj, lo = loinMaj, plu = pluieDepart; troupeauMaj = loinMaj = () => {}; pluieDepart = async () => {}; let n = 0;
+  const N = [], Q = {}, seul = typeof M_ARRIVEE !== "undefined", long = seul ? M_ARRIVEE : LONG; let troupeaux = 0; VIE.voulue = true; const vraie = nouvelleScene, tr = troupeauMaj, lo = loinMaj, plu = pluieDepart; troupeauMaj = loinMaj = () => {}; pluieDepart = async () => {}; let n = 0;
   nouvelleScene = () => { const nom = tirerScene(); if (!nom || !lieuPour(SCENES[nom])) return false; n++; Q[nom] = (Q[nom] || 0) + 1; VIE.vus = [nom, ...VIE.vus.filter(k => k !== nom)].slice(0, 6); return true; };
-  for (let h = 0; h < heures; h++) { n = 0; vieDepart(); if (VIE.troupeau) troupeaux++; for (let t = 0; t < 3600; t++) { S.s = VV ? (t * v) % (long - 60) : t * v; vieMaj(1); } N.push(n); await new Promise(r => setTimeout(r, 0)); }
+  for (let h = 0; h < heures; h++) { n = 0; vieDepart(); if (VIE.troupeau) troupeaux++; for (let t = 0; t < 3600; t++) { S.s = seul ? (t * v) % (long - 60) : t * v; vieMaj(1); } N.push(n); await new Promise(r => setTimeout(r, 0)); }
   nouvelleScene = vraie; troupeauMaj = tr; loinMaj = lo; pluieDepart = plu; return {aucune: N.filter(n => !n).length / heures, moyenne: N.reduce((a, b) => a + b) / heures, plus: Math.max(...N), troupeaux: troupeaux / heures, Q}; }"""
+
+
+CIRCUITS = ("petit-col", "voie-verte", "grece", "grece-soir", "grece-nuit")   # l'île a ses trois heures à elle : pas d'autre ambiance
 
 
 def rare(circuit, page):
     R = []
     with ouvrir("leger=1&diag=1&vent=0&cable=0&adversaires=0&vie=1" + ("&morceaux=0" if circuit != "petit-col" else ""), dossier=Path(page) / (circuit if circuit != "petit-col" else ""), taille=(320, 180)) as (p, _):
         p.set_default_timeout(280000); p.wait_for_function("VIE.L"); pas_a_pas(p); p.evaluate("S.mode = 'essai'; MENU.ouvert = false")
-        for h in ("jour", "brume", "soir", "nuit", "neige"): r = p.evaluate("([k, h, v, f]) => { const c = AMBIANCE.cle; AMBIANCE.cle = k; return eval(f)([h, v]).finally(() => AMBIANCE.cle = c); }", [h, 60, 7, RARE]); R.append((circuit, h, r))
+        for h in ("jour", "brume", "soir", "nuit", "neige") if not circuit.startswith("grece") else ("jour",): r = p.evaluate("([k, h, v, f]) => { const c = AMBIANCE.cle; AMBIANCE.cle = k; return eval(f)([h, v]).finally(() => AMBIANCE.cle = c); }", [h, 60, 7, RARE]); R.append((circuit, h, r))
     return R
 
 
@@ -40,7 +43,7 @@ def sortie(circuit, ambiance, page, graine, morceau=None):
     with ouvrir(f"leger=1&diag=1&vent=0&cable=0&adversaires=0&vie=1&ambiance={ambiance}" + (f"&morceaux={morceau}" if vv else ""), dossier=Path(page) / (circuit if vv else ""), taille=(640, 360)) as (p, _):
         dits = []; p.on("console", lambda m: dits.append(m.text[:300]) if "nature" in m.text else None); p.set_default_timeout(280000)
         if vv: p.evaluate("MORCEAU.suivant")
-        p.wait_for_function("VIE.L"); pas_a_pas(p); de, a = p.evaluate("k => { const i = MORCEAUX.suite.findIndex(x => x[1] === k); return [MORCEAUX.suite[i][0] + 2, MORCEAUX.suite[i + 1][0] - 2]; }", morceau) if vv else (0, 2300)
+        p.wait_for_function("VIE.L"); pas_a_pas(p); de, a = p.evaluate("k => { const i = MORCEAUX.suite.findIndex(x => x[1] === k); return [MORCEAUX.suite[i][0] + 2, Math.min(MORCEAUX.suite[i + 1][0] - 2, M_ARRIVEE - 40)]; }", morceau) if vv else (0, 2300)
         r = p.evaluate(SORTIE, [graine, de, a, 7]); r["dits"] = dits; return circuit, ambiance, morceau, r
 
 
@@ -48,13 +51,13 @@ if __name__ == "__main__":
     A = argparse.ArgumentParser(); A.add_argument("quoi", nargs="*"); A.add_argument("--page", default=str(ICI / "dist")); A.add_argument("--graine", type=int, default=1); A.add_argument("--morceaux", default="0,1,2,3,4,5,6"); a = A.parse_args()
     if a.quoi == ["rare"]:
         with ThreadPoolExecutor(2) as T:
-            for R in T.map(lambda c: rare(c, a.page), ("petit-col", "voie-verte")):
+            for R in T.map(lambda c: rare(c, a.page), CIRCUITS):
                 for c, h, r in R: print(f"{c} {h:6} une heure : {r['moyenne']:.1f} rencontre, aucune {r['aucune']:.0%} des fois, au plus {r['plus']} ; un troupeau {r['troupeaux']:.0%} des sorties |", " ".join(f"{k} {n}" for k, n in sorted(r["Q"].items(), key=lambda q: -q[1])), flush=True)
         sys.exit()
-    circuits = [q for q in a.quoi if "-" in q] or ["petit-col", "voie-verte"]; heures = [q for q in a.quoi if "-" not in q] or ["jour", "brume", "soir", "nuit", "neige"]; L = []
+    circuits = [q for q in a.quoi if q in CIRCUITS] or ["petit-col", "voie-verte"]; heures = [q for q in a.quoi if q not in CIRCUITS] or ["jour", "brume", "soir", "nuit", "neige"]; L = []
     if "petit-col" in circuits: L += [("petit-col", h, a.page, a.graine + i) for i, h in enumerate(heures)]
     if "voie-verte" in circuits: L += [("voie-verte", "jour", a.page, a.graine + k, k) for k in map(int, a.morceaux.split(","))]
-    mal = 0
+    L += [(c, "jour", a.page, a.graine + k, k) for c in circuits if c.startswith("grece") for k in range(4) if str(k) in a.morceaux.split(",")]; mal = 0
     with ThreadPoolExecutor(3) as T:
         for c, h, m, r in T.map(lambda x: sortie(*x), L):
             ok = not (r["nRoute"] or r["surgit"] or r["erreurs"] or r["dits"] or r["collees"] or r["fantomes"] or r["dehors"]); mal += not ok
