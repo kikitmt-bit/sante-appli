@@ -22,11 +22,11 @@ def alleger(P, tol=.03, pas=4.2):
 
 
 def muret(v, P, haut=.78, large=.36, ton=BLANC, bouts=(1, 1), pied=.35, rond=.09, troncon=26., pierre=False, bas=None, tons=None, fuite=(0, 0)):
-    """un muret le long de P (n, 3) : y = la hauteur de ce qu'il borde ; son pied suit le sol des deux côtés ; fuite : sur combien de mètres chaque bout descend au sol"""
+    """un muret le long de P (n, 3) : y = la hauteur de ce qu'il borde ; son pied suit le sol des deux côtés ; fuite : sur combien de mètres chaque bout descend au sol, jusque sous le plus bas de ses deux côtés (sur un talus, il y restait une marche coupée net)"""
     P = np.array(P, float); w = un(np.gradient(P[:, [0, 2]], axis=0)); N = np.c_[-w[:, 1], w[:, 0]]; u = np.r_[0, np.cumsum(np.hypot(*np.diff(P[:, [0, 2]], axis=0).T))]; e = large / 2
     B = [np.minimum(v.sol(P[:, [0, 2]] + N * e * c * 1.1), P[:, 1]) - pied if bas is None else np.broadcast_to(np.asarray(bas, float), len(P)) for c in (1, -1)]; r = np.ones(len(P))
     for d, f in zip((u, u[-1] - u), fuite): r = r * lisse(-.05, f, d) if f else r
-    dessus = P[:, 1] + haut * r - .14 * (1 - r); k = alleger(np.c_[P[:, 0], dessus, P[:, 2]]); n = max(1, int(round(u[-1] / troncon))); coupe = [k[np.abs(u[k] - u[-1] * i / n).argmin()] for i in range(n + 1)]
+    fond = P[:, 1] - .14 if bas is not None else np.minimum(np.minimum(*B) + pied - .10, P[:, 1] - .14); dessus = (P[:, 1] + haut) * r + fond * (1 - r); k = alleger(np.c_[P[:, 0], dessus, P[:, 2]]); n = max(1, int(round(u[-1] / troncon))); coupe = [k[np.abs(u[k] - u[-1] * i / n).argmin()] for i in range(n + 1)]
     for a, c in zip(coupe, coupe[1:]):
         K = k[(k >= a) & (k <= c)]
         if len(K) < 2: continue

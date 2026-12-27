@@ -263,7 +263,9 @@ class Jardin:
         if sorte == "geranium": s.carte(f"geranium{g.integers(1, 3)}", x, y - .10 * k, z, k * 1.25, k * 1.25, T, 4)
         elif sorte == "basilic": s.carte("basilic", x, y - .08 * k, z, k * 1.05, k * 1.05, T, 4)
         elif sorte == "agave": s.carte("agave", x, y - .06, z, 1.6 * k, 1.0 * k, T, 10)
-        elif sorte == "barbarie": s.carte(f"barbarie{g.integers(1, 3)}", x, y - .10, z, 1.9 * k, 1.9 * k, T, 14); s.carte(f"barbarie{g.integers(1, 3)}", x + c[0] * .7 * k, y - .12, z + c[1] * .7 * k, 1.35 * k, 1.35 * k, np.array(T) * .97, 8)
+        elif sorte == "barbarie":
+            s.carte(f"barbarie{g.integers(1, 3)}", x, y - .10, z, 1.9 * k, 1.9 * k, T, 14); u, w = x + c[0] * .7 * k, z + c[1] * .7 * k; h, h2 = (float(s.v.sol([p, q])[0]) for p, q in ((x, z), (u, w)))
+            s.carte(f"barbarie{g.integers(1, 3)}", u, y - .12 + (h2 - h if abs(y - h) < .3 else 0), w, 1.35 * k, 1.35 * k, np.array(T) * .97, 8)   # la seconde a son propre pied : sur un talus, elle flottait ou s'enterrait d'un demi-mètre
         elif sorte in ("thym", "genet", "epis", "laurier"): n = "thym" + str(g.integers(1, 3)) if sorte == "thym" else sorte; d = DESSINS[n]; s.carte(n, x, y - .06 * k, z, d[4] * k, d[5] * k, T, 6 if sorte != "epis" else 0)
         elif sorte == "vigne": s.carte(f"vigne{g.integers(1, 3)}", x, y - .06, z, 1.35 * k, .59 * k, T, 5)
         elif sorte == "cypres": n = f"cypres{g.integers(1, 3)}"; d = DESSINS[n]; s.carte(n, x, y - .12, z, d[4] * k, d[5] * k * g.uniform(.9, 1.1), T, 40)
@@ -317,6 +319,25 @@ class Jardin:
             if i in s.O: s.O[i] = s.O[i] + np.array([x - x0, 0, z - z0])
             if s.B[i] in ("bougainvillier", None) and (q := s.murs.devant((x, y, z), l * .44, [a * h for h in (.15, .35, .6, .85)])) and l * .44 - q[0] > .08: parties.add(i)
         s.oter(parties); return n
+    def serrer(s, S, planche):
+        """une plante basse, ou en pot, tout près d'un mur ou d'un rocher : sa carte, tournée vers nous, y entrait par le côté et s'arrêtait d'un trait droit. Elle s'en écarte de ce qu'il faut (à peine, dans un pot), sinon elle est un peu plus petite ; plantée dans l'épaisseur d'un muret, elle s'en va -> combien"""
+        place = {"geranium": (.12, .7), "basilic": (.12, .7), "agave": (.12, .7), "laurier": (.35, .8), "vigne": (.8, .55), "barbarie": (.5, .7), "thym": (.6, .6), "genet": (.6, .6), "epis": (.6, .6), "caprier": (.6, .6)}; larges, n, parties, H = {}, 0, set(), np.array([.12, .28, .4, .5, .62, .78])
+        def large(nom):   # à six hauteurs, jusqu'où va le dessin, de chaque côté de son milieu
+            if nom not in larges: x, y, l, h = DESSINS[nom][:4]; larges[nom] = np.array([np.abs(np.flatnonzero(r) / l - .5).max() if r.any() else 0. for r in (planche[y:y + h, x:x + l, 1] > .46)[(h * (1 - H)).astype(int)]])
+            return larges[nom]
+        for i, (nom, x, y, z, l, a, ton, biais, miroir) in enumerate(s.K):
+            if s.B[i] not in place: continue
+            loin, petit = place[s.B[i]]; d = s.murs.axe[np.maximum(int(s.murs.A.query([x, z])[1]) - np.array([1, 2, 4, 7]), 0)]; d = np.c_[-d[:, 1], 0 * d[:, 0], d[:, 0]]; D = np.repeat(np.r_[d, -d], 6, 0); p0 = np.array([x, y, z]); sol = lambda: float(s.v.sol([x, z])[0]); h0 = sol(); pot = s.B[i] in ("geranium", "basilic") or y - h0 > .08
+            def cotes(): t = S.run(np.tile(np.c_[np.full(6, x), y + H * a, np.full(6, z)], (8, 1)).astype("f4"), D.astype("f4"), query="DISTANCE"); return np.where(np.tile(H < .2, 8) & pot, 99., t).reshape(2, 4, 6)   # le bord de son propre pot n'est pas un mur
+            manque = lambda t: (np.tile(large(nom) * l, 8).reshape(t.shape) - t).max(2)   # de chaque côté : ce qui entre dans le mur ou, au-dessous de zéro, la place qui reste
+            t = cotes(); q = manque(t)
+            if q.max() < .015: continue
+            if not pot and t[:, :, 1:4].min((1, 2)).sum() < .55: parties.add(i); continue
+            c, k = np.unravel_index(q.argmax(), q.shape); u = min(q[c, k] + .02, loin, max(0., -q[1 - c].max()))
+            if not pot: u = min(u, max(0., float(s.R.roule(np.array([x]), np.array([z]))[0]) - .45 * l))   # jamais sur la route
+            x, z = x - D[(c * 4 + k) * 6, 0] * u, z - D[(c * 4 + k) * 6, 2] * u; y += (sol() - h0) * (not pot); e = max(petit, 1 - 2 * max(0., manque(cotes()).max()) / l); s.K[i] = nom, x, y, z, l * e, a * e, ton, biais, miroir; n += 1
+            if i in s.O: s.O[i] = s.O[i] + np.array([x, y, z]) - p0
+        s.oter(parties); return n + len(parties)
     def oter(s, parties):
         reste = [i for i in range(len(s.K)) if i not in parties]; s.O = {j: s.O[i] for j, i in enumerate(reste) if i in s.O}; s.K, s.B = [s.K[i] for i in reste], [s.B[i] for i in reste]
         if hasattr(s, "pose"): s.pose = s.pose[reste]   # la pente de chacune part avec elle (avant le 26/12, 3 700 plantes penchaient comme leur voisine)
@@ -324,7 +345,7 @@ class Jardin:
         """une carte se dessine un peu en avant de sa place (son biais), pour ne pas être tranchée par ce qu'elle touche ; mais par le creux d'une fenêtre, au coin d'un mur ou au travers, un bout de fleur s'y montrait tout seul, détaché de sa plante. Vue de la route, tous les deux mètres, de 2 à 40 mètres avant elle, chaque carte garde le plus grand biais sans morceau détaché ; et un bouquet à cheval sur un mur, dont on ne verrait jamais que des bouts, s'en va -> (biais changés, bouquets ôtés)"""
         import grece_formes, grece_lumiere
         from scipy import ndimage
-        T, C = grece_formes.triangles(L)[:2]; S = grece_lumiere.Scene(T, C).S; planche, vides = dessiner(), {}; plat = np.zeros((3, 3, 3), int); plat[1] = 1; n = 25; biais = lambda K: np.array([s.K[i][7] for i in K])
+        T, C = grece_formes.triangles(L)[:2]; S = grece_lumiere.Scene(T, C).S; planche, vides = dessiner(), {}; s.serrees = s.serrer(S, planche); plat = np.zeros((3, 3, 3), int); plat[1] = 1; n = 25; biais = lambda K: np.array([s.K[i][7] for i in K])
         avance = lambda b: (b * 1.35 + .03)[:, None]   # au bord de l'image, le biais compte davantage : il se prend le long de l'axe de la caméra
         def regarder(k, reculs, n):   # par œil, puis par carte et par point du dessin (n sur n) : sa distance, et celle du premier mur (0 : hors de l'image). Une carte est tournée comme l'image, pas vers notre œil : au bord de l'image, un de ses côtés vient bien plus près de nous que l'autre
             P, l, a, w = np.array([s.K[i][1:4] for i in k], float), *(np.array([s.K[i][j] for i in k], float) for j in (4, 5)), np.array([-1 if s.K[i][8] else 1 for i in k]); j = s.murs.A.query(P[:, [0, 2]])[1]; x, h = (q.ravel() for q in np.meshgrid((np.arange(n) + .5) / n - .5, (np.arange(n) + .5) / n))
