@@ -645,7 +645,7 @@ window.Figurine = (function () {
         const an = (t, plus, col) => { const [x, z, d, e] = galbe(t); return [t, x + plus, z + plus, col, d, e]; };
         for (const [t] of G) if (t < ts) anneauxM.push(an(t, 0, peau));
         if (ts <= 1) { const t2 = Math.min(1, ts + .06);
-          anneauxM.push(an(ts, 0, peau), an(ts, .006, colS), an(t2, .006, SO.revers ? f.couleurs[0] : colS));
+          anneauxM.push(an(ts, 0, peau), an(ts, .006, colS), an(t2, .006, colS));
           if (ts + .06 < 1) { anneauxM.push(an(ts + .06, .005, colS)); for (const [t] of G) if (t > ts + .06) anneauxM.push(an(t, .005, colS)); }
           const raie = typeof SO.raies === "function" ? SO.raies(c) : SO.raies; if (raie) anneauxM = teinter(anneauxM, Array.from({ length: 5 }, (_, k) => [ts + .02 + 2 * k * raie, ts + .02 + (2 * k + 1) * raie, f.couleurs[0]]).filter(r => r[1] < .97), colS); }
         // le pli derrière le genou : de près seulement (à la distance du jeu, il serait plus fin qu'un point et pétillerait)
@@ -714,14 +714,14 @@ window.Figurine = (function () {
       const a = (j, t, k, c0, o2, w) => { const l = j < 2 ? J[j + 1].distanceTo(J[j]) : long; return { p: J[j].clone().addScaledVector(u[j], l * t), x: B[j].x, z: B[j].z, rx: r * k, rz: r * k, c: c0, os: os[j], os2: o2, w }; };
       const [c1, c2] = cols, bord = c1 !== c2, L_ = [Object.assign(a(0, -.25, .98, c1), { os: H }), a(0, .12, 1.04, c1, H, .35)];
       if (bord) L_.push(a(0, .62, 1.10, c2));   // la couleur change net au bord de la mitaine
-      L_.push(Object.assign(a(1, 0, 1.0, c2, os[0], .5)), Object.assign(a(2, 0, .94, c2, os[1], .5)), Object.assign(a(2, .72, .84, c2)));
+      L_.push(Object.assign(a(1, 0, 1.0, c2, os[0], .5)), Object.assign(a(2, 0, .94, c2, os[1], .5)), Object.assign(a(2, .60, .90, c2)), Object.assign(a(2, .94, .60, c2)));   // le bout du doigt est rond (avant : coupé net)
       return boyau(L_, 6); };
     K.forEach(({ d, J }, i) => { const r = [.0126, .0128, .0124, .0112][i]; A.mettre(doigt(J, r + e * .5, [1, 2, 3].map(k => d + "_0" + k + "_" + c), sorte === "mitaines" ? [G, peau] : [cD, cD], [.024, .026, .025, .021][i]), null, H, { nom: "main" }); });
     // le pouce : il sort du gras de la main
     const T = [1, 2, 3].map(k => P("thumb_0" + k + "_" + c)), to = k => "thumb_0" + k + "_" + c, uT = [T[1].clone().sub(T[0]).normalize(), T[2].clone().sub(T[1]).normalize()], cadre = d => { const z = N.clone().addScaledVector(d, -N.dot(d)).normalize(); return { x: d.clone().cross(z).normalize(), z }; }, B = uT.map(cadre), cT = sorte === "mitaines" ? peau : cD;
-    const t = (p, b, r, c0, os, os2, w, x = {}) => Object.assign({ p, x: b.x, z: b.z, rx: r, rz: r, c: c0, os, os2, w }, x), L3 = [t(T[0].clone().addScaledVector(uT[0], -.010), B[0], .0195, cP, H), t(T[0].clone().addScaledVector(uT[0], .012), B[0], .0185, cP, to(1), H, .3)];
-    if (sorte === "mitaines") L3.push(t(T[0].clone().lerp(T[1], .82), B[0], .0172, peau, to(1)));
-    L3.push(t(T[1], B[1], .0150, cT, to(2), to(1), .5), t(T[2], B[1], .0145, cT, to(3), to(2), .5), t(T[2].clone().addScaledVector(uT[1], .019), B[1], .0118, cT, to(3)));
+    const t = (p, b, r, c0, os, os2, w, x = {}) => Object.assign({ p, x: b.x, z: b.z, rx: r, rz: r, c: c0, os, os2, w }, x), L3 = [t(T[0].clone().addScaledVector(uT[0], -.014), B[0], .0215, cP, H), t(T[0].clone().addScaledVector(uT[0], .012), B[0], .0198, cP, to(1), H, .3)];
+    if (sorte === "mitaines") L3.push(t(T[0].clone().lerp(T[1], .82), B[0], .0174, peau, to(1)));
+    L3.push(t(T[1], B[1], .0152, cT, to(2), to(1), .5), t(T[2], B[1], .0140, cT, to(3), to(2), .5), t(T[2].clone().addScaledVector(uT[1], .011), B[1], .0143, cT, to(3)), t(T[2].clone().addScaledVector(uT[1], .023), B[1], .0094, cT, to(3)));   // la pulpe, puis un bout rond
     A.mettre(boyau(L3, 6), null, H, { nom: "main" });
   }
 
@@ -738,15 +738,15 @@ window.Figurine = (function () {
     // forme(profil, couleur, plus) : profil = [t, demi-largeur, demi-hauteur] du talon (0) à la pointe (1), posé sur la semelle
     const forme = (profil, coul, plus = 0, z0 = talon, z1 = bout, b = [true, true]) => A.mettre(fuseau(V(x, y0 + hs, z0), V(x, y0 + hs, z1), H,
       profil.map(([t, rx, rz, cc]) => [t, rx + plus, rz + plus, cc || coul, rz]), 10, b), null, os);
-    const pied = [[0, .034, .035], [.08, .042, .043], [.22, .046, .049], [.40, .048, .045], [.62, .050, .034], [.85, .045, .025], [1, .03, .017]];
-    const col_ = (c0, haut = .118, dedans = "#2A2730") => A.mettre(fuseau(V(x, y0 + .078, ch.z + .003), V(x, y0 + haut, ch.z + .001), V(0, 0, 1), [[0, .044, .054, c0], [1, .0455, .053, c0], [1, .012, .012, dedans]], 12, [false, false]), null, os);   // le col, et le noir de l'ouverture
+    const pied = [[0, .030, .040], [.07, .0395, .0455], [.20, .0440, .0505], [.38, .0455, .0465], [.60, .0480, .0345], [.83, .0445, .0255], [.95, .0345, .0200], [1, .0220, .0150]];   // (27/12, Kiki : « les pieds ont une forme un peu bizarre ») le talon monte jusque dans le col, la pointe s'arrondit
+    const col_ = (c0, haut = .118, dedans = "#2A2730") => A.mettre(fuseau(V(x, y0 + .078, ch.z + .003), V(x, y0 + haut, ch.z + .001), V(0, 0, 1), [[0, .0452, .0545, c0], [.35, .0452, .0540, c0], [1, .0425, .0500, c0], [1, .012, .012, dedans]], 12, [false, false]), null, os);   // le col, et le noir de l'ouverture
     const coupe = t => { let i = 0; while (i < pied.length - 2 && pied[i + 1][0] < t) i++; const [t0, x0, z0] = pied[i], [t1, x1, z1] = pied[i + 1], k = (t - t0) / (t1 - t0); return [x0 + (x1 - x0) * k, z0 + (z1 - z0) * k]; };   // la section du pied à cet endroit
     // une bande qui fait le tour (sangle, bride) ; un lacet, posé sur le dessus et couché dans sa pente
     const bande = (t, l, c0, k = 1, plus = .0016) => forme([t - l, t + l].map(q => [q, ...coupe(q).map(v => v * k)]), c0, plus, talon, bout, [false, false]);
     const lacet = (t, l, c0) => { const h = q => 2 * coupe(q)[1], p = Math.atan2(h(t - .05) - h(t + .05), .1 * lg); A.mettre(placer(pave(l, .006, .009, .002), new THREE.Matrix4().makeRotationX(p).setPosition(x, y0 + hs + h(t) + .0005, talon + lg * t)), c0, os); };
     const cheville = c0 => A.mettre(en(boule(.047, 1, .94, 1, 1), x, ch.y + .010, ch.z - .001), c0, os);   // le rond de la cheville : la jambe tourne dessus sans s'ouvrir
     // la semelle : la même silhouette, plate
-    A.mettre(fuseau(V(x, y0, talon - .004), V(x, y0, bout + .004), H, pied.map(([t, rx]) => [t, rx + .004, hs / 2, semelle, hs / 2]), 12), null, os);
+    A.mettre(fuseau(V(x, y0, talon - .004), V(x, y0, bout + .004), H, pied.map(([t, rx]) => [t, rx * .93, hs / 2 + .0015, semelle, hs / 2]), 12), null, os);
     if (CH.faire) CH.faire({ f, col, s, pied, lg, bande, lacet, cheville, ouverture: col_, sombre: assombrir, colS: f.chaussettes_couleur, nu: f.chaussettes === "aucune", forme: (P, c0, plus = 0, z0 = talon, z1 = bout, b) => forme(P, c0, plus, z0, z1, b),
       pave: (a, b, d, r, dx, y, t, c0, rot) => A.mettre(placer(pave(a, b, d, r), new THREE.Matrix4().makeRotationX(-rot).setPosition(x + dx, y0 + hs + y, talon + lg * t)), c0, os) });   // t : du talon (0) à la pointe (1)
     else if (sorte === "velo") {   // la chaussure de vélo : fine et basse, un talon renforcé, deux sangles, une molette, la cale sous l'avant

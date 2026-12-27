@@ -18,6 +18,10 @@ window.Gabarit = (function () {
   // une courbe par points [[x, y], …] (x croissants), lissée entre les points
   const courbe = pts => x => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + (y1 - y0) * lis(x0, x1, x); } return pts[pts.length - 1][1]; };
 
+  /* la même, sans palier à chaque point : la pente se continue d'un point à l'autre, sans jamais dépasser (27/12 : avec une lumière en dégradés, les paliers de courbe se voyaient en rides sur la joue) */
+  const douce = pts => { const n = pts.length, P = i => (pts[i + 1][1] - pts[i][1]) / (pts[i + 1][0] - pts[i][0]), m = pts.map((_, i) => { if (!i) return P(0); if (i === n - 1) return P(n - 2); const a = P(i - 1), b = P(i); return a * b <= 0 ? 0 : 2 * a * b / (a + b); });
+    return x => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1; i < n; i++) if (x <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], h = x1 - x0, t = (x - x0) / h, u = t * t, v = u * t; return y0 * (2 * v - 3 * u + 1) + m[i - 1] * h * (v - 2 * u + t) + y1 * (3 * u - 2 * v) + m[i] * h * (v - u); } return pts[n - 1][1]; }; };
+
   /* un gabarit ne change jamais : le point et la normale d'une direction déjà demandée se relisent (la même tenue les redemande des milliers de fois, et la suivante aussi).
      Une table de taille fixe (2 Mo) : une place par direction, la dernière venue garde la place. Le résultat est le même au bit près. */
   function memoire(calcul) {
@@ -33,11 +37,12 @@ window.Gabarit = (function () {
      Une vraie tête : le crâne rond, l'arrière plein, les joues, la mâchoire qui s'affine et un menton. Vue du centre C, chaque
      direction a sa largeur A, sa profondeur devant (AV) et derrière (AR), selon la hauteur e = sin(latitude), reliées en
      super-ellipse. G ne dépend que de la direction, à la distance près : la peau se calcule d'un coup, sans tâtonner. */
-  const TETE = { C: V(0, 1.716, .036), haut: .134, bas: .133,
-    A: courbe([[-1, .060], [-.80, .070], [-.55, .0835], [-.25, .0925], [.12, .0965], [.6, .0955], [1, .090]]),
-    AV: courbe([[-1, .150], [-.82, .146], [-.66, .1185], [-.48, .1135], [-.2, .1115], [.15, .1125], [.6, .108], [1, .1]]),
-    AR: courbe([[-1, .070], [-.6, .088], [-.3, .104], [0, .116], [.25, .121], [.6, .118], [1, .1]]),
-    m: courbe([[-1, 2.7], [-.5, 2.5], [0, 2.3], [1, 2.2]]) };
+  // (27/12, Kiki : « le visage paraît un peu trop poupon ») les joues un peu moins rondes, la mâchoire et le menton un peu plus marqués
+  const TETE = { C: V(0, 1.716, .036), haut: .134, bas: .1365,
+    A: douce([[-1, .060], [-.80, .0725], [-.55, .0850], [-.25, .0912], [.12, .0955], [.6, .0955], [1, .090]]),
+    AV: douce([[-1, .150], [-.82, .148], [-.66, .1205], [-.48, .1135], [-.2, .1115], [.15, .1125], [.6, .108], [1, .1]]),
+    AR: douce([[-1, .070], [-.6, .088], [-.3, .104], [0, .116], [.25, .121], [.6, .118], [1, .1]]),
+    m: douce([[-1, 2.7], [-.5, 2.6], [0, 2.3], [1, 2.2]]) };
   function G(x, y, z) {   // 1 sur la peau, < 1 dedans ; ~ la distance au centre rapportée à la taille
     const r = Math.sqrt(x * x + y * y + z * z) || 1, e = y / r, h = Math.sqrt(x * x + z * z) || 1, c = TETE.AR(e) + (TETE.AV(e) - TETE.AR(e)) * lis(-.6, .6, z / h), m = TETE.m(e);
     return Math.pow(Math.pow(Math.abs(x / TETE.A(e)), m) + Math.pow(Math.abs(y / (y > 0 ? TETE.haut : TETE.bas)), m) + Math.pow(Math.abs(z / c), m), 1 / m);

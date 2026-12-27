@@ -175,7 +175,7 @@ const VISAGES = (function () {
   };
 
   // les pommettes : à peine plus roses que la peau
-  const joues = o => { const c = o.melange(o.peau, "#E5533F", .17); for (const s of [1, -1]) o.tache(ovale(s * 35, -16.5, 8, 6.2, 14), .0014, c, "joue"); };
+  const joues = o => { if (window.JOUES_ROSES !== true) return; const c = o.melange(o.peau, "#E5533F", .17); for (const s of [1, -1]) o.tache(ovale(s * 35, -16.5, 8, 6.2, 14), .0014, c, "joue"); };
   return { YEUX, BOUCHES, NEZ, OREILLES, BARBES, MARQUES, nez, oreille, sourcils, joues, HUMEURS };
 })();
 window.VISAGES = VISAGES;

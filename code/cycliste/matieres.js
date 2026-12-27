@@ -40,6 +40,19 @@ function matierePeinte(sorte, deux) {   // la même chose en dégradés (lumiere
     fragmentShader: `${LUMIERE} ${PEINDRE} ${corps ? PLIER : ""} varying vec3 vJ, vO, vN, vB; varying vec4 vBrume; varying vec3 vCreux; ${corps ? "varying vec3 vTissu, vSorte, vEclat;" : "varying vec4 vFlanc;"} void main() { vec3 n = normalize(vN), v = -normalize(vB); vec2 cr = vCreux.xy; float j; ${corps ? "vec4 pl = plier(n, vB, vTissu); n = pl.xyz; cr.x *= 1. - .5 * pl.w;" : ""} vec3 c = peindre(vJ, vO, n, v, cr, vCreux.z, ${corps ? "vSorte, vEclat" : "vec3(0., 8., 0.), vec3(0.)"}, j);
       ${corps ? "" : FLANC + " c += vJ * (.10 + .5 * dot(vJ, vec3(.33))) * .55 * pow(max(dot(n, normalize(SOLEIL + v)), 0.), 22.) * vCreux.y;"} gl_FragColor = vec4(c * vBrume.a + vBrume.rgb, 1.); }`});
 }
+/* le bord doux (27/12) : l'écran du vélo ne lisse pas les bords des formes. La même forme retournée, gonflée d'un point, de sa propre couleur et à moitié transparente : l'escalier du bord se lit moitié moins.
+   Elle remplace le trait noir et son liseré, pour autant de triangles */
+function matiereFrange(sorte, deux) {
+  const corps = sorte === "corps", U = {uBain: BAIN, uTaille: IMAGE.taille};
+  return lisere({vertexColors: true, side: THREE.BackSide, skinning: corps, uniforms: corps ? AVEC_VENT(U) : U, vertexShader: `${placeDe(sorte)} ${LUMIERE} ${TONS} uniform vec3 uBain; uniform vec2 uTaille; varying vec4 vC;
+    ${corps ? OS(deux) + TISSU + " attribute vec3 nLisse; attribute float flotte;" : ""}
+    void main() {
+      ${corps ? "mat4 os = osDe(skinIndex, skinWeight); vec3 n = (os * vec4(nLisse, 0.)).xyz; vec4 p = os * vec4(tissu(position, nLisse, flotte), 1.); p.w = 1.;" : "vec3 n = normal; vec4 p = vec4(position, 1.);"}
+      vec4 w = PLACE * p, v = viewMatrix * w, q = projectionMatrix * v; vec3 m = normalize(mat3(PLACE) * n); vec2 d = (mat3(viewMatrix) * m).xy; float l = length(d); if (l > 1e-4) q.xy += d / l * uTaille.y / 1080. * 2. / uTaille * q.w;
+      vec4 r = projectionMatrix * vec4(v.xy, v.z - .03, 1.); q.z = r.z / r.w * q.w; gl_Position = q; vec3 teinte = color, jour = tonJour(teinte); ${NOIR_CLAIR}
+      vC = vec4(perso(mix(tonOmbre(teinte) * mix(vec3(1.), uBain, .74) * (.58 + .25 * (m.y + 1.)), jour * uBain, smoothstep(-.12, .88, dot(m, SOLEIL))) * .72, w.xyz - cameraPosition, -v.z), .5); }`,
+    fragmentShader: "varying vec4 vC; void main() { gl_FragColor = vC; }"});
+}
 function matiereCorps(sorte, deux) {
   if (PEINT) return matierePeinte(sorte, deux);
   const corps = sorte === "corps";
@@ -204,12 +217,14 @@ function eclairerCoureur(e) {
   for (const o of L) { lisserNormales(o.geometry);
     if (!o.isSkinnedMesh) o.material = o.userData.voile ? une("voile", matiereVoile) : rigide();
     else if (/^figurine/.test(o.name)) { adoucir(o); const deux = deuxPoids(o.geometry.attributes.skinWeight); o.material = une("corps" + deux, () => matiereCorps("corps", deux)); } }
-  if (PEINT) { for (const o of L) if (o.isSkinnedMesh) avecFormes(o, () => o.skeleton); }   // ni trait ni coutures d'encre : la lumière dit les formes
+  if (PEINT) for (const o of L) if (!o.isSkinnedMesh && cerne(o)) o.userData.cerne = true;
+  if (PEINT) { for (const o of L) if (o.isSkinnedMesh) { avecFormes(o, () => o.skeleton); if (FRANGE && /^figurine(?!_loin)/.test(o.name)) o.userData.frange = true; } }   // ni trait ni coutures d'encre : la lumière dit les formes
   else { for (const o of L) if (o.isSkinnedMesh) coutures(o); tracer(e.groupe); }
   e.groupe.traverse(o => { if (!o.isMesh || !o.geometry) return; const A = o.geometry.attributes;   // après les traits et les coutures, qui partent des formes d'origine
     if (o.name === "trait" && !o.isSkinnedMesh) o.geometry = resserrer(o.geometry, ["position", "nLisse"]);
     else if (/^figurine(?!_loin)/.test(o.name)) o.geometry = resserrer(o.geometry, ["position", "color", "skinIndex", "skinWeight", "nLisse"].concat(A.flotte ? ["flotte"] : [], PEINT && A.aTissu ? ["aTissu"] : []));
     else if (o.material === rigide() && o.name !== "chaine") o.geometry = resserrer(o.geometry, ["position", "normal", "color", "motif"]); });   // la chaîne bouge ses coins elle-même
+  if (PEINT) for (const o of L) if (o.userData.frange) { const deux = deuxPoids(o.geometry.attributes.skinWeight); accrocher(o, "frange", o.geometry, une("frange" + deux, () => matiereFrange("corps", deux)), ORDRE.lisse + 3); }
 }
 
 /* ---- le vélo en trois ordres de dessin : sa matière, son trait, le liseré ----
@@ -227,7 +242,7 @@ function veloEnUn(e, actuel) {
   const pieces = [], traits = [], dessins = []; e.groupe.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) { if (o.name === "trait") traits.push(o); else if (o.material === rigide() && o.name !== "chaine") pieces.push(o); } });
   const lot = (L, noms, matieres) => { const g = fondre(L, noms), places = new Float32Array(L.length * 16);   // une seule suite de nombres pour tous les dessins : three.js l'envoie telle quelle, sans la recopier
     for (const [m, ordre] of matieres) { m.uniforms.uPlaces = {value: places}; const M = new THREE.Mesh(g, m); M.name = "velo"; M.renderOrder = ordre; M.frustumCulled = false; M.matrixAutoUpdate = false; if (PEINT) avecFormes(M, () => e.figurine && e.figurine.skeleton); scene.add(M); dessins.push(M); } return {L, places}; };
-  const lots = [lot(pieces, ["position", "normal", "color", "motif"], [[matiereCorps(pieces.length), ORDRE.cycliste]])]; if (traits.length) lots.push(lot(traits, ["position", "nLisse"], [[matiereTrait(traits.length), ORDRE.cycliste], [matiereTrait(traits.length, false, true), ORDRE.lisse + 3]]));
+  const lots = [lot(pieces, ["position", "normal", "color", "motif"], [[matiereCorps(pieces.length), ORDRE.cycliste]])]; const cernes = PEINT && FRANGE ? pieces.filter(o => o.userData.cerne) : []; if (cernes.length) lots.push(lot(cernes, ["position", "normal", "color"], [[matiereFrange(cernes.length), ORDRE.lisse + 3]])); if (traits.length) lots.push(lot(traits, ["position", "nLisse"], [[matiereTrait(traits.length), ORDRE.cycliste], [matiereTrait(traits.length, false, true), ORDRE.lisse + 3]]));
   VELOS.push({e, actuel, lots, dessins});
 }
 function majVelos() {   // à chaque image, les pièces étant à leur place

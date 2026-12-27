@@ -7,6 +7,7 @@ window.ATELIER_ADV = (() => {
   const hex = (n, b) => "#" + [b ? 40 + n * 9 : 250 - n * 7, b ? 230 - n * 8 : 60 + n * 5, b ? 255 - n * 9 : 30 + n * 9].map(v => v.toString(16).padStart(2, "0")).join("");   // deux jeux de couleurs témoins : on y lit d'où vient chaque couleur
   const temoins = (C, b) => Object.fromEntries(Object.entries(C).map(([k, n]) => [k, Array.isArray(n) ? n.map(x => hex(x, b)) : hex(n, b)]));
   const CALME = {effort: .5, fatigue: 0, vent: 0, routeBulle: true, regardCourbe: 0, virage: 0, danse: false, sprint: false};
+  const formes = e => { const F = formesDe(e.figurine.skeleton, true); return F.a.map((a, i) => [a.x, a.y, a.z, F.b[i].x, F.b[i].y, F.b[i].z].map(v => +v.toFixed(4))); };   // ses formes simples dans la pose de référence, pour la lumière (code/cycliste/lumiere.js, FORMES)
   function installer(e, o) { e.gestesAuto = false; e.prochainRegard = 1e9; for (let i = 0; i < 160; i++) { e.arretT = 0; e.poser(.05, Object.assign({}, CALME, o)); } }
   function tenir(e, a, o, dt = 1e-4) { e.angle = a; e.phS = 0; e.arretT = 0; e.departT = 0; e.poser(dt, Object.assign({}, CALME, o)); e.groupe.updateMatrixWorld(true); }
   const REF = {cadence: 85, vitesse: 5, mains: "cocottes"}, b64 = a => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
@@ -90,7 +91,7 @@ window.ATELIER_ADV = (() => {
     const e = await monterEngin(f); installerEngin(e, REPOS); tenirEngin(e, REPOS, 0); const formes = coins(e), C = Float32Array.from(atob(formes.C), c => c.charCodeAt(0)), n = formes.n; return {formes, motifs: [[{C: formes.C, n}]]};
   }
   async function postureEngin(f, N) {
-    const e = await monterEngin(f), g = e.gestes, m = new THREE.Matrix4(), poses = [], ou = {}; installerEngin(e, REPOS); tenirEngin(e, REPOS, 0); const inv = OS.map(n => new THREE.Matrix4().copy(osDe(e, n).matrixWorld).invert()), lieu = n => new THREE.Vector3().setFromMatrixPosition(osDe(e, n).matrixWorld).toArray(), L = {roue_av: lieu("roue_av"), roue_ar: lieu("roue_ar"), tete: lieu("head"), cou: lieu("neck_01"), feu: e.engin.feu};
+    const e = await monterEngin(f), g = e.gestes, m = new THREE.Matrix4(), poses = [], ou = {}; installerEngin(e, REPOS); tenirEngin(e, REPOS, 0); const inv = OS.map(n => new THREE.Matrix4().copy(osDe(e, n).matrixWorld).invert()), lieu = n => new THREE.Vector3().setFromMatrixPosition(osDe(e, n).matrixWorld).toArray(), L = {roue_av: lieu("roue_av"), roue_ar: lieu("roue_ar"), tete: lieu("head"), cou: lieu("neck_01"), feu: e.engin.feu, formes: formes(e)};
     const noter = () => { for (let i = 0; i < OS.length; i++) { const t = m.multiplyMatrices(osDe(e, OS[i]).matrixWorld, inv[i]).elements; poses.push(t[0], t[4], t[8], t[12], t[1], t[5], t[9], t[13], t[2], t[6], t[10], t[14]); } }, ici = () => poses.length / 12 / OS.length;
     for (const nom of ["assis", "haut", "bas"]) { if (!g[nom]) { ou[nom] = ou.assis; continue; } ou[nom] = ici(); installerEngin(e, g[nom](0)); for (let k = 0; k < N; k++) { const G = g[nom](k / N); for (let i = 0; i < 12; i++) tenirEngin(e, G, k / N, false, .05); tenirEngin(e, G, k / N); retoucher(e, g.tete(k / N)); noter(); } } ou.danse = ou.assis;
     ou.arret = ici(); installerEngin(e, REPOS, true); tenirEngin(e, REPOS, 0, true); noter();
@@ -153,7 +154,7 @@ window.ATELIER_ADV = (() => {
     ou.arret = poses.length / 12 / OS.length; const A = {cadence: 0, vitesse: 0, mains: "cocottes"}; installer(e, A); e.arretT = 0; e.poser(1e-4, Object.assign({}, CALME, A)); e.groupe.updateMatrixWorld(true); noter();
     for (const [nom, c] of [["salut_l", "l"], ["salut_r", "r"]]) { installer(e, REF); ou[nom] = poses.length / 12 / OS.length; e.salutCote = c; e.jouer("salut"); for (let k = 0; k < 23; k++) { tenir(e, 1.2, REF, .1); noter(); } e.geste = null; }
     const lieu = n => new THREE.Vector3().setFromMatrixPosition(osDe(e, n).matrixWorld).toArray(); installer(e, REF); tenir(e, 0, REF);
-    return {poses: b64(new Float32Array(poses)), ou, os: TOUS, roue_av: lieu("roue_av"), roue_ar: lieu("roue_ar"), tete: lieu("head"), cou: lieu("neck_01"), rayons: [lieu("roue_av")[1], lieu("roue_ar")[1]]};
+    return {poses: b64(new Float32Array(poses)), ou, os: TOUS, roue_av: lieu("roue_av"), roue_ar: lieu("roue_ar"), tete: lieu("head"), cou: lieu("neck_01"), formes: formes(e), rayons: [lieu("roue_av")[1], lieu("roue_ar")[1]]};
   }
   return {modele, posture, modeleEngin, postureEngin, monterEngin, tenirEngin, installerEngin, REPOS, temoins: b => Object.assign(temoins(CLE, b), temoins(CLEV, b))};
 })();
