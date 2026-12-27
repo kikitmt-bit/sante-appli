@@ -1,7 +1,7 @@
 """Le village blanc : les façades serrées à gauche de la ruelle, les terrasses et le parapet à droite, les maisons qui descendent en cascade vers la mer, l'église sur sa place, les moulins au bout.
 Tout est posé d'après la ruelle : u, le mètre de son axe ; d, l'écart (à droite, vers la mer : positif). Le hasard est toujours le même."""
 import numpy as np
-import grece_formes
+import grece_formes, grece_ordre
 from grece_formes import Bati, O, S, Y, un
 from grece_maisons import *
 from grece_trace import MURETS, PLACES, bruit, demi, droite, ligne_muret, polygone
@@ -381,7 +381,7 @@ def planter(v):
     h, J.g = J.g, np.random.default_rng(97)   # les petits jardins fermés, avec leur propre hasard
     for f, x, z, k in v.clos: J.planter(f, x, float(v.sol([x, z])[0]), z, k, roses(J.g) if f == "bougainvillier" else None)
     J.g = h
-    J.ecartees = J.degager(); J.recollees = J.recoller(v.L)
+    J.ecartees = J.degager(); J.recollees = J.recoller(v.L); J.bouts = grece_ordre.branches(J)
     u, c = (np.concatenate(q) for q in zip(*((np.arange(a, b, p), np.full(len(np.arange(a, b, p)), s)) for a, b, s, p in ((1322, 2668, 1, .22), (1322, 2668, -1, .5), (190, 1322, 1, .20), (190, 1322, -1, .20), (2664, 4112, 1, .21), (2664, 4112, -1, .21))))); n = len(u); d = demi(u) + .95 + 17 * g.random(n) ** 1.7; P = v.point(u + g.random(n), d * c); y = v.sol(P); l = g.uniform(.35, .85, n)   # les petites touffes, au pied de tout ça
     k = (bati(*P.T) > .35) & terre(P) & (v.R.eau(*P.T) > 1.5); s = g.choice(8, n, p=(.22, .10, .17, .16, .12, .11, .05, .07)); J.touffe += [(x, h - .03, z, a, a * .63, q) for (x, z), h, a, q in zip(P[k], y[k], l[k], s[k])]
     # l'herbe dorée, en plages : serrée au cœur d'une plage, de plus en plus rare loin de la route ; là même où le sol est peint en doré

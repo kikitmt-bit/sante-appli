@@ -245,7 +245,7 @@ def ajouter_lampes(scene, P, C, bouquets=None):
 
 class Jardin:
     """tout ce qui est planté : les cartes, les troncs (dans une maison à part, éclairés comme le reste), et des feuilles éparses pour les ombres"""
-    def __init__(s, rue): s.v, s.R, s.g = rue, rue.R, np.random.default_rng(77); s.K, s.O, s.touffe, s.B, s.pied, s.murs = [], {}, [], [], None, Murs(rue)   # B : pour chaque carte, sa sorte de plante ; None : elle grimpe sur un mur
+    def __init__(s, rue): s.v, s.R, s.g = rue, rue.R, np.random.default_rng(77); s.K, s.O, s.touffe, s.B, s.pied, s.murs, s.branches = [], {}, [], [], None, Murs(rue), []   # B : pour chaque carte, sa sorte de plante ; None : elle grimpe sur un mur
     def carte(s, nom, x, y, z, l, a, ton=(1, 1, 1), ombre=12, miroir=None, biais=None):
         """un dessin planté en (x, y, z), large de l, haut de a ; ombre : combien de feuilles l'imitent pour la lumière"""
         d = DESSINS[nom]; g = s.g; s.B.append(s.pied); s.K.append((nom, x, y, z, l, a, np.array(ton, float) * g.uniform(.95, 1.05), d[7] * l / d[4] if biais is None else biais, g.random() < .5 if miroir is None else miroir))
@@ -253,6 +253,9 @@ class Jardin:
             q = g.standard_normal((ombre, 3)); q /= np.linalg.norm(q, axis=1)[:, None]; c = np.array([x, y + a * .54, z]) + q * np.sqrt(g.random((ombre, 1))) * [l * .40, a * .40, l * .40]; u = g.standard_normal((ombre, 3)); w = np.cross(u, g.standard_normal((ombre, 3))); r = min(l, a) * .16 * np.sqrt(20 / max(ombre, 6)); u = u / np.linalg.norm(u, axis=1)[:, None] * r; w = w / np.linalg.norm(w, axis=1)[:, None] * r
             s.O[len(s.K) - 1] = np.stack([c - u - w, c + u - w, c + w * 1.2], 1)
     def tronc(s, x, z, L, r, ton, n=5): b = s.v.poser((0, 0), (1, 0), (x, z)); b.rue_y = None; b.piece("tube", [np.array(p, float) for p in L], r, np.array(ton), n=n); return b
+    def branche(s, sorte, o, k, r, ton, ligne):
+        """une branche ou un petit tronc dont le bout se perd dans les feuilles ; ligne(a, serre) : ses points, s'il faut la tourner de a ou la resserrer (grece_ordre.branches)"""
+        s.branches.append((s.tronc(*o, ligne(0., 1.), r, ton), sorte, o, k, r, ligne))
     def planter(s, sorte, x, y, z, k=1., ton=None, chaux=False):
         """une plante à sa place ; k : sa taille (pour un pot : la largeur du feuillage, en mètres) ; chaux : un tronc bien rond, blanchi jusqu'à une ligne nette sous les branches, comme sur un quai"""
         g = s.g; T = (1, 1, 1) if ton is None else ton; a = g.uniform(0, 6.283); c = np.cos(a), np.sin(a); s.pied = sorte
@@ -265,7 +268,7 @@ class Jardin:
         elif sorte == "vigne": s.carte(f"vigne{g.integers(1, 3)}", x, y - .06, z, 1.35 * k, .59 * k, T, 5)
         elif sorte == "cypres": n = f"cypres{g.integers(1, 3)}"; d = DESSINS[n]; s.carte(n, x, y - .12, z, d[4] * k, d[5] * k * g.uniform(.9, 1.1), T, 40)
         elif sorte == "caprier": s.carte("caprier", x, y - .06 * k, z, 1.2 * k, .68 * k, T, 5)
-        elif sorte == "citronnier": s.carte("citronnier", x, y + .62 * k, z, 2.1 * k, 2.1 * k, T, 24); s.tronc(x, z, [(x, y - .3, z), (x + .04, y + .6 * k, z), (x - .02, y + 1.3 * k, z)], [.07 * k, .055 * k, .03 * k], (.42, .34, .27))
+        elif sorte == "citronnier": s.carte("citronnier", x, y + .62 * k, z, 2.1 * k, 2.1 * k, T, 24); s.branche(sorte, (x, z), k, [.07 * k, .055 * k, .03 * k], (.42, .34, .27), lambda t, e: [(x, y - .3, z), (x + .04, y + .6 * k * e, z), (x - .02, y + 1.3 * k * e, z)])
         elif sorte in ("olivier", "figuier", "tamaris"):
             d = DESSINS[sorte + ("1" if sorte == "olivier" else "")]; haut = {"olivier": .95, "figuier": .45, "tamaris": 1.35}[sorte] * k; nom = lambda: sorte + str(g.integers(1, 3)) if sorte == "olivier" else sorte; E = {"olivier": (.55, .50, .43), "figuier": (.58, .55, .50), "tamaris": (.62, .56, .50)}[sorte]
             s.carte(nom(), x, y + haut, z, d[4] * k, d[5] * k, T, 44)
@@ -273,11 +276,11 @@ class Jardin:
             p = np.array([x, y, z], float); m = p + [c[0] * .16 * k, haut * .62, c[1] * .16 * k]; r = {"olivier": .20, "figuier": .11, "tamaris": .17}[sorte] * k
             if not chaux: s.tronc(x, z, [p - [0, .4, 0], p + [c[1] * .06 * k, haut * .3, -c[0] * .06 * k], m], [r * 1.35, r, r * .85], E)
             else: q = p + (m - p) * [.62, .78, .62]; b = s.tronc(x, z, [p - [0, .03, 0], q, m, m + (m - q) * .35], np.array([1.3, 1., .95, .4]) * .185 * k, E, 10); b.pleins = [(P, N, np.full((3, 3), (.965, .965, .955)) if i < 20 else C) for i, (P, N, C) in enumerate(b.pleins)]   # blanc d'un seul trait, vingt longues faces : la lumière se prend à leurs coins, de petites faces se verraient
-            for i in range(3): q = a + i * 2.1; s.tronc(x, z, [m - [0, .05, 0], m + [np.cos(q) * .45 * k, .55 * k, np.sin(q) * .45 * k], m + [np.cos(q) * .95 * k, 1.35 * k, np.sin(q) * .95 * k]], [r * .7, r * .5, r * .25], E)
+            for i in range(3): s.branche(sorte, (x, z), k, [r * .7, r * .5, r * .25], E, lambda t, e, q=a + i * 2.1, u=np.array([1., 0, 1.]) * k: [m - [0, .05, 0], m + u * [np.cos(q + t) * e, 0, np.sin(q + t) * e] * .45 + [0, .55 * k, 0], m + u * [np.cos(q + t) * e, 0, np.sin(q + t) * e] * .95 + [0, 1.35 * k, 0]])
         elif sorte == "palmier":
             h = 5.2 * k; q = np.array([c[0], 0, c[1]]) * .5 * k; P = [np.array([x, y - .4, z]) + q * t * t + [0, (h + .4) * t, 0] for t in (0, .12, .35, .6, .85, 1.)]; s.tronc(x, z, P, [.27 * k, .19 * k, .155 * k, .145 * k, .15 * k, .19 * k], (.55, .46, .36)); u = P[-1]; s.carte("palme", u[0], u[1] - 1.85 * k, u[2], 4.1 * k, 4.1 * k, T, 26, biais=.7)
         elif sorte == "bougainvillier":   # contre un mur, ou sur un tronc : des bouquets qui se chevauchent, le plus haut au milieu
-            s.tronc(x, z, [(x, y - .3, z), (x + c[0] * .10, y + .6 * k * .4, z + c[1] * .10), (x, y + .5 * k, z)], [.05, .04, .03], (.45, .37, .30))
+            s.branche(sorte, (x, z), k, [.05, .04, .03], (.45, .37, .30), lambda t, e: [(x, y - .3, z), *((x + c[0] * d + np.cos(a + t) * l, y + h * k, z + c[1] * d + np.sin(a + t) * l) for d, l, h in ((.10, .2 * k * (1 - e), .24), (0, .55 * k * (1 - e), .5)))])   # il se penche vers son premier bouquet
             for i in range(int(4 + 1.6 * k)): q = i * 2.4 + a; r = np.sqrt((i + .4) / (4 + 1.6 * k)) * .42 * k; w = g.uniform(1.05, 1.45) * (.6 + .16 * k); s.carte(f"bougain{g.integers(1, 3)}", x + np.cos(q) * r, y + k * .60 - .5 * w + .30 * k * np.sin(i * 1.9), z + np.sin(q) * r, w, w, T, 10)
         elif sorte == "hampe":   # un agave en fleur : au milieu de ses feuilles, un mât de quatre mètres et ses plateaux de fleurs, de plus en plus petits vers le haut
             h = 4.3 * k; q = np.array([c[0], 0, c[1]]) * .10 * k; p = np.array([x, y - .2, z]); at = lambda t: p + q * t * t * 3 + [0, (h + .2) * t, 0]; s.tronc(x, z, [at(t) for t in (0, .35, .7, 1.)], [.075 * k, .06 * k, .045 * k, .02 * k], (.56, .56, .37)); s.carte("agave", x, y - .06, z, 1.75 * k, 1.1 * k, T, 10)
@@ -314,7 +317,9 @@ class Jardin:
             if i in s.O: s.O[i] = s.O[i] + np.array([x - x0, 0, z - z0])
             if s.B[i] in ("bougainvillier", None) and (q := s.murs.devant((x, y, z), l * .44, [a * h for h in (.15, .35, .6, .85)])) and l * .44 - q[0] > .08: parties.add(i)
         s.oter(parties); return n
-    def oter(s, parties): reste = [i for i in range(len(s.K)) if i not in parties]; s.O = {j: s.O[i] for j, i in enumerate(reste) if i in s.O}; s.K, s.B = [s.K[i] for i in reste], [s.B[i] for i in reste]
+    def oter(s, parties):
+        reste = [i for i in range(len(s.K)) if i not in parties]; s.O = {j: s.O[i] for j, i in enumerate(reste) if i in s.O}; s.K, s.B = [s.K[i] for i in reste], [s.B[i] for i in reste]
+        if hasattr(s, "pose"): s.pose = s.pose[reste]   # la pente de chacune part avec elle (avant le 26/12, 3 700 plantes penchaient comme leur voisine)
     def recoller(s, L):
         """une carte se dessine un peu en avant de sa place (son biais), pour ne pas être tranchée par ce qu'elle touche ; mais par le creux d'une fenêtre, au coin d'un mur ou au travers, un bout de fleur s'y montrait tout seul, détaché de sa plante. Vue de la route, tous les deux mètres, de 2 à 40 mètres avant elle, chaque carte garde le plus grand biais sans morceau détaché ; et un bouquet à cheval sur un mur, dont on ne verrait jamais que des bouts, s'en va -> (biais changés, bouquets ôtés)"""
         import grece_formes, grece_lumiere
