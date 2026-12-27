@@ -56,13 +56,13 @@ class Sol:
         if len(k):
             a = f[k] + n2[k] * .7; g = (liss(.28, -.28, a) * liss(-.05, .05, dur[k]))[:, None]; h_ = (liss(.66, .98, -f[k] + .25 * n3[k]) * .70)[:, None]; c = v3(192, 166, 128) * (1 + .20 * n3[k] + .12 * n2[k] - .10 * np.exp(-((f[k] + .42) / .22) ** 2))[:, None]; c = c * (1 - h_) + v3(132, 160, 70) * (1 + .3 * n3[k])[:, None] * h_; C[k] = C[k] * (1 - g) + c * g; vert[k] *= 1 - g[:, 0]
         # le bas-côté : la pouzzolane, rouge sombre, contre le goudron ; de la mousse ; puis l'herbe
-        m = (1 - liss(2.22, 2.72, e + n2 * 1.3))[:, None] * np.where(f < .1, .35, 1.)[:, None]; t = SCORIE * (1 + .34 * n3 + .2 * n2)[:, None]; mo = liss(-.24, .04, bruit(x, y, 2.6, 31, 2))[:, None]; t = t * (1 - mo) + MOUSSE * (1 + .3 * n3)[:, None] * mo; C = C * (1 - m) + t * m; vert = vert * (1 - .7 * m[:, 0])
+        m = (1 - liss(2.22, 2.72, e + n2 * 1.3))[:, None] * (np.where(f < .1, .35, 1.) * (1 - .80 * K.barriere(u, o) * (d < 6)))[:, None]; t = SCORIE * (1 + .34 * n3 + .2 * n2)[:, None]; mo = .22 + .78 * liss(-.24, .04, bruit(x, y, 2.6, 31, 2))[:, None]; t = t * (1 - mo) + MOUSSE * (1 + .3 * n3)[:, None] * mo; C = C * (1 - m) + t * m; vert = vert * (1 - .7 * m[:, 0])
         # la route : un goudron clair et chaud, les traces des roues
         a, large = axe if axe is not None else (np.maximum(e, 0), np.full(len(x), DEMI_)); c = GOUDRON * (1 + .12 * bruit(x, y, 9, 41, 3) + .08 * n2 + .05 * n3)[:, None]; roue = lambda v: np.exp(-((a - v) / .34) ** 2) * .055; usure = np.where(large > 2.5, roue(.72) + roue(2.05), roue(.98)); c = c * (1 + usure)[:, None]; g = liss(DEMI_ + flou, DEMI_ - flou, e)[:, None]; C = C * (1 - g) + c * g; vert = vert * (1 - g[:, 0]); return C, vert, e
 
     def lumiere(s, x, y, voile):
         """la part de soleil : la pente, puis les ombres (voile de 0 à 1)"""
-        nx, ny, nz = normale(x, y); k = (nx * J.SOLEIL[0] + ny * J.SOLEIL[1] + nz * J.SOLEIL[2]) / J.SOLEIL[2]; return liss(-.10, .85, k) * voile, .86 + .15 * np.clip(k, 0, 1.8)
+        nx, ny, nz = normale(x, y); k = (nx * J.SOLEIL[0] + ny * J.SOLEIL[1] + nz * J.SOLEIL[2]) / J.SOLEIL[2]; return liss(-.10, .85, k) * voile, .86 + .15 * np.clip(k, 0, 1.8) + .07 * np.clip(1 - k, 0, 1)
 
     def couleur(s, x, y, voile, d=None, u=None, o=None, ch=None, axe=None, plat=None, flou=.06):
         """-> la couleur, soleil et ombre compris ; la part d'herbe ; l'écart au goudron. plat : où le sol est à plat (la route), éclairé comme elle"""

@@ -7,11 +7,14 @@ from pathlib import Path
 import numpy as np
 ICI = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(ICI), str(ICI / "outils"), str(ICI / "atelier")]
 import fabriquer, essai
-REGLAGES = {"japon": dict(trou={2: 4, 5: 4}), "voie-verte": {}}   # trou : là où l'écran du vélo est le plus chargé, on accepte un trou un peu plus grand
+REGLAGES = {"japon": dict(trou={2: 4, 5: 4}), "voie-verte": {}, "col": {}}   # trou : là où l'écran du vélo est le plus chargé, on accepte un trou un peu plus grand
 CIRCUIT = next((a for a in sys.argv[1:] if a in REGLAGES), "japon"); BRUT, NIVEAU = ICI / f"dist/{CIRCUIT}-brut", ICI / f"niveau-{CIRCUIT}"; VUES = lambda k: ICI / f"dist/vues-{'' if CIRCUIT == 'japon' else CIRCUIT + '-'}{k}.json"
 TRI = ("jfeuilles", "jherbe", "jbati", "lisseAretes", "jfils", "troncs", "dessins", "grilles"); TELLES = ("jeau", "eau", "lisseRoute")   # TELLES : dessinées d'où l'atelier l'a dit, sans rien retirer
 ASSEZ = {"jfeuilles": 40, "jherbe": 10, "feuilles": 24, "touffes": 10}   # le plus de points (sur 1280 x 540) qu'une carte montre d'un seul coup : en dessous, elle ne sert à rien
 PART, BEAU, PAQUET, SEULE, TROU = .02, 250, 12, 4, REGLAGES[CIRCUIT].get("trou", {})   # un bouquet montre au moins 2 % de ce qu'il fait peindre, ou 250 points d'un coup ; un carreau de feuillage n'est dessiné que d'où il montre 12 points ; une carte dont le départ ouvre un trou de 2 points reste ; SEULE : un feuillage rangé à part, un par un (blocs.js, rangerCartes), se dessine d'où il montre 4 points
+faire = fabriquer.page   # (le dossier de la page, le nom du niveau) -> la page
+if CIRCUIT == "col":   # le petit col repeint, tant qu'il n'est qu'un essai sur ce PC : tout reste dans dist/
+    import col_essai; NIVEAU = col_essai.LEGER; faire = lambda sortie, _: col_essai.page(sortie, NIVEAU) / "index.html"
 nom = lambda k: f"monde-{k}.gz" if k else "monde.gz"
 dessin = lambda n: next(d / f"{n}.webp" for d in (NIVEAU, ICI / "niveau") if (d / f"{n}.webp").exists())   # ce qu'un circuit n'a pas à lui vient du petit col (fabriquer.py)
 
@@ -130,19 +133,20 @@ def controle(k, u0, u1, page):
 
 
 def principal():
+    CIRCUIT == "col" and "--controle" not in sys.argv and col_essai.preparer()
     long = (NIVEAU / "route.bin").stat().st_size // 40; suite = json.loads((NIVEAU / "circuit.json").read_text(encoding="utf-8"))["morceaux"]["suite"]; ROULES = [(a, b) for (a, _), (b, _) in zip(suite, suite[1:])]; lignes = -(-(-(-long // 8)) // 8)
     seuls = [int(a) for a in sys.argv[1:] if a.isdigit()] or range(len(ROULES)); debut = lambda k: ROULES[k][0] - 6 if k else suite[-1][0] - long - 2   # le premier morceau sert aussi sur l'élan, avant la ligne
     PAGE = ICI / "dist" / next((a[7:] for a in sys.argv if a.startswith("--page=")), CIRCUIT)   # --page=japon-2 : pour en lancer deux à la fois
-    if "--controle" in sys.argv: page = fabriquer.page(PAGE, NIVEAU.name).parent; [controle(k, *ROULES[k], page) for k in seuls]; return
-    if "--relire" in sys.argv: [print(k, alleger(k, json.loads(VUES(k).read_text())), flush=True) for k in seuls]; "--page" in " ".join(sys.argv) or fabriquer.page(PAGE, NIVEAU.name); return   # sans rouler à nouveau : pour régler ASSEZ
-    page = fabriquer.page(PAGE, NIVEAU.name).parent; [shutil.copy(BRUT / nom(k), next(page.glob(NIVEAU.name + "-*")) / nom(k)) for k in seuls]
+    if "--controle" in sys.argv: page = faire(PAGE, NIVEAU.name).parent; [controle(k, *ROULES[k], page) for k in seuls]; return
+    if "--relire" in sys.argv: [print(k, alleger(k, json.loads(VUES(k).read_text())), flush=True) for k in seuls]; "--page" in " ".join(sys.argv) or faire(PAGE, NIVEAU.name); return   # sans rouler à nouveau : pour régler ASSEZ
+    page = faire(PAGE, NIVEAU.name).parent; [shutil.copy(BRUT / nom(k), next(page.glob(NIVEAU.name + "-*")) / nom(k)) for k in seuls]
     for k in seuls:
         t = time.time(); u0, u1 = ROULES[k]
         with essai.ouvrir(f"diag=1&fige&s={max(u0, 5)}&adversaires=0&morceaux={k}", dossier=page, avant="window.__couleurs = 1; ") as (p, s):
             p.on("console", lambda m: m.type in ("error", "warning") and print("console :", m.text[:400])); p.evaluate("(async () => { const k = +PARAMS.get('morceaux'); for (let i = 0; i < 400 && !(MORCEAU.L[k] && MORCEAU.L[k].pret); i++) { rangerMorceaux(); await new Promise(r => setTimeout(r, 100)); } })()"); essai.pas_a_pas(p); p.set_default_timeout(280000); R = json.loads(VUES(k).read_text()) if "--trous" in sys.argv else p.evaluate(VOIR, [k, debut(k), u1 + 14, lignes, None])   # --trous : le deuxième passage seulement
             enleve = [base64.b64encode((~assez(l)).astype("u1").tobytes()).decode() if l["nom"] in ("jfeuilles", "feuilles") else None for l in R["L"]]; T = p.evaluate(VOIR, [k, debut(k), u1 + 14, lignes, enleve]); [l.update(trous=t) for l, t in zip(R["L"], T) if t]; VUES(k).write_text(json.dumps(R)); assert not p.evaluate("__erreurs.length"), p.evaluate("__erreurs")
         ko, dit = alleger(k, R); print(k, f"{time.time() - t:.0f} s,", R["images"], "images,", ko, "Ko", {a: f"{x} -> {y}" for a, (x, y) in dit.items()}, flush=True)
-    "--page" in " ".join(sys.argv) or fabriquer.page(ICI / "dist" / CIRCUIT, NIVEAU.name)
+    "--page" in " ".join(sys.argv) or faire(ICI / "dist" / CIRCUIT, NIVEAU.name)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 """Le petit col repeint (accepté sur image par Kiki le 27/12, tout le tour à valider) : la même route, le même profil, tout le reste redessiné avec les outils du parcours japonais.
-    python atelier/col.py [--morceaux=3,4] [--images=pays,ouvrages]     écrit les fichiers du décor dans dist/col-brut/ : monde.gz, monde-1.gz…, chemins.webp, chemins-1.webp…, et les images communes
+    python atelier/col.py [--morceaux=3,4]     écrit les fichiers du décor dans dist/col-brut/ : monde.gz, monde-1.gz…, chemins.webp, chemins-1.webp…, et les images communes (seulement celles dont le dessin a changé)
 Ce qui borde la route, mètre par mètre : col_lieux.py ; les morceaux : col_roules.py ; le pays : col_pays.py ; ce qui pousse : col_semis.py, col_vert.py ; le sol et le pays au loin : col_sol.py, col_nappe.py ; murs, barrières, pont, bornes : col_bati.py ;
 les dessins : col_motifs.py, col_planche.py ; le ciel : col_ciel.py ; les matières du jeu : code/monde/col.js ; la page d'essai et les photos : outils/col_essai.py. Rien ici ne touche au petit col en ligne ni aux autres circuits.
 Ce qui vaut pour tout le tour (les arbres, les ombres, le sol, l'herbe) est calculé une fois et gardé dans dist/col-garde/ ; chaque morceau y prend ce qu'il montre."""
@@ -30,7 +30,9 @@ def image(nom):
     soleil = repr(J.SOLEIL.round(5).tolist())
     dessin = {"ouvrages": (col_motifs.dessiner, ["col_motifs.py"]), "feuilles": (lambda: np.dstack([(p := D.planche() * 255), p[..., :1] * 0]), [_source(D.planche), "japon_planche.py"]), "touffes": (D.touffes, [_source(D.touffes)]), "ciel": (C.fond, [_source(C.fond), soleil]), "nuages": (lambda: np.concatenate([C._moitie(0), C._moitie(1)]), [_source(C._moitie, K.nuage), repr(C.NUAGES), soleil]),
               "foret": (K.forets, [_source(K.forets), soleil]), "grain": (G.grain, [_source(G.grain, K.grain)]), "pays": (None, [])}[nom]
-    i = G.pays_garde() if nom == "pays" else J.garder(nom, lambda: dict(i=np.asarray(dessin[0]()).astype("u1" if nom == "ouvrages" else "f4")), *dessin[1])["i"]; _ecrire(nom, i, {"feuilles": 94, "ciel": 94, "touffes": 92, "pays": 90}.get(nom, 90), **(dict(lossless=True) if nom == "grain" else {})); return nom
+    i = (G.pays_garde() if nom == "pays" else J.garder(nom, lambda: dict(i=np.asarray(dessin[0]()).astype("u1" if nom == "ouvrages" else "f4")), *dessin[1])["i"]); note = J.GARDE / f"ecrite-{nom}.txt"; e = hashlib.md5(np.ascontiguousarray(i).tobytes()).hexdigest()
+    if (SORTIE / (nom + ".webp")).exists() and note.exists() and note.read_text() == e: return None   # le fichier est déjà celui-là
+    _ecrire(nom, i, {"feuilles": 94, "ciel": 94, "touffes": 92, "pays": 90}.get(nom, 90), **(dict(lossless=True) if nom == "grain" else {})); note.write_text(e); return nom
 IMAGES = ["ouvrages", "pays", "nuages", "feuilles", "touffes", "foret", "grain", "ciel"]
 
 
@@ -52,10 +54,10 @@ def fond():
     """le sol de tout le tour, peint, et ses ombres"""
     if not _FOND: M = ombres(); e = hashlib.md5(b"".join(m.tobytes() for m in M.values())).hexdigest(); _FOND.append(G.Fond(J.garder("fond", lambda: G.peindre(G.Sol(), semis()[1], M), "col_sol.py", "col_semis.py", "col_lieux.py", "col_pays.py", e), M))
     return _FOND[0]
-def _touffes(q): return F.touffes(G.Sol(), semis()[1], q if isinstance(q, int) else 0, fond(), None if isinstance(q, int) else q)
+def _touffes(u0): return F.touffes(G.Sol(), semis()[1], u0, fond())
 def touffes():
     def f():
-        with ProcessPoolExecutor(3) as E: L = list(E.map(_touffes, [*range(0, J.N, 100), *F.BORDS]))
+        with ProcessPoolExecutor(3) as E: L = list(E.map(_touffes, range(0, J.N, 100)))
         return {k: np.concatenate([l[k] for l in L]) for k in L[0]}
     return J.garder("touffes", f, "col_vert.py", "col_sol.py", "col_semis.py", "col_lieux.py", "col_pays.py", hashlib.md5(fond().M["tour"].tobytes()).hexdigest())
 
@@ -87,9 +89,7 @@ def antenne(paquet):
 
 def principal():
     opt = {x[2:].split("=")[0]: x.split("=")[-1] for x in sys.argv[1:] if x.startswith("--")}; SORTIE.mkdir(parents=True, exist_ok=True); J.sol(np.zeros(1), np.zeros(1)); J.champs_(np.zeros(1), np.zeros(1)); semis(); O.signes(); dire("le pays, les arbres")
-    L = [n for n in IMAGES if not (SORTIE / (n + ".webp")).exists()] if "images" not in opt else opt["images"].split(",") if opt["images"] != "images" else IMAGES
-    if L:
-        with ProcessPoolExecutor(3) as E: [dire("image", n) for n in E.map(image, L)]
+    with ProcessPoolExecutor(3) as E: [n and dire("image", n) for n in E.map(image, IMAGES)]   # seules celles dont le dessin a changé sont refaites
     ombres(); dire("les ombres"); fond(); dire("le sol"); touffes(); dire("l'herbe"); L = [int(k) for k in opt["morceaux"].split(",")] if opt.get("morceaux") else list(range(len(ROULES)))
     if len(L) == 1: morceau(L[0])
     else:

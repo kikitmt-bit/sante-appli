@@ -58,6 +58,20 @@ def planche():
                 if h.random() < .30: continue
                 X, Y = x0 + np.cos(w) * lg * q + h.normal(0, 8), y0 + np.sin(w) * lg * q + h.normal(0, 5); v = .66 - .22 * x + .20 * q - .30 * (Y / n - .4) + h.normal(0, .13); e = h.uniform(13, 19); feuille(t, a, X, Y - e * .5, e * .9, e * .62, w + h.normal(0, .5), v + .10, .7); feuille(t, a, X + h.normal(0, 4), Y + e * .35, e * .72, e * .46, w + h.normal(0, .8), v - .16, .8)
     for i in range(2): case(CASES["genet"][0] + i, genet)
+    def loinc(t, a):   # un épicéa entier, de loin : plein, étagé, la moitié de la largeur de sa case
+        k = 13; p = lambda x, y: (n / 2 + x * n * .5, n / 2 + y * n * .49)
+        for i in range(k):
+            q = i / (k - 1); l, y0, mo = (.43 * (1 - q) ** .86 + .03) * h.uniform(.92, 1.08), .92 - 1.70 * q, .15 + .22 * (1 - q); c = [np.round(np.array([p(0, y0 - mo * 1.25), p(l * .84, y0 - .01), p(0, y0 + .02), p(-l * .84, y0 - .01)]) * 16).astype(np.int32)]; cv2.fillPoly(t, c, .17, cv2.LINE_AA, 4); cv2.fillPoly(a, c, 1., cv2.LINE_AA, 4)
+            for x in sorted(np.linspace(-1, 1, int(6 + 15 * (1 - q))) + h.normal(0, .03, int(6 + 15 * (1 - q))), key=lambda x: abs(x) + h.uniform(-.3, .3), reverse=True):
+                an = np.arctan2(mo * .49, x * l * .5); m = h.uniform(26, 36) * (.62 + .38 * (1 - q))
+                for r in np.linspace(.30, 1, int(4 + 9 * abs(x) * l / .43)): X, Y = p(x * l * r, y0 - mo * (1 - r) ** 1.2 + .035 * (1 - abs(x)) * r); [feuille(t, a, X + np.cos(an + s_ * .6) * m * .4, Y + np.sin(an + s_ * .6) * m * .4, m, m * .34, an + s_ * .6, .20 + .40 * r - .80 * x * l + h.normal(0, .08), .7) for s_ in (-1, 1)]
+    for i in range(3): case(CASES["loinc"][0] + i, loinc)
+    def loinf(t, a):   # un feuillu entier, de loin : une cime en boules, pleine
+        B = [(x + h.normal(0, .05), y + h.normal(0, .05), r * h.uniform(.9, 1.1)) for x, y, r in ((.0, .30, .52), (-.42, .22, .38), (.44, .2, .38), (-.28, -.12, .42), (.3, -.14, .42), (0, -.42, .44), (-.5, .02, .28), (.52, .0, .28))]
+        for x, y, r in B: [cv2.circle(I_, (int((n / 2 + x * n * .47) * 16), int((n / 2 + y * n * .47) * 16)), int(r * .70 * n * .47 * 16), v, -1, cv2.LINE_AA, 4) for I_, v in ((t, .20 - .06 * y), (a, 1.))]
+        for x, y, r in B:
+            for q, e in sorted([(np.sqrt(h.random()), h.uniform(0, 6.283)) for _ in range(105)], key=lambda p: -p[0] * np.sin(p[1]) + h.uniform(-.2, .2)): m = h.uniform(15, 26); u, v = q * np.cos(e), q * np.sin(e); feuille(t, a, n / 2 + (x + r * u) * n * .47, n / 2 + (y + r * v) * n * .47, m, m * .6, h.uniform(0, 3.14), .46 - .40 * v - .22 * u - .16 * y + h.normal(0, .08))
+    for i in range(3): case(CASES["loinf"][0] + i, loinf)
     return R
 
 

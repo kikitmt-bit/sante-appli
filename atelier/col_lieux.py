@@ -48,6 +48,11 @@ BUISSONS = [(_u(640), 1086, -1, 9, 82, .17), (440, 580, 1, 12, 34, .20), (670, 7
 FOINS = [(258, 176, 86, 46, 78), (58, 52, 30, 24, 20), (300, -96, 60, 26, 5), (150, -98, 44, 24, -6)]
 _courbe = lambda L: lambda u: np.interp(np.mod(u, N), *np.array(L, float).T)
 sommet = _courbe([(0, 0), (1034, 0), (1090, .8), (1120, 1), (1215, 1), (1262, .2), (1290, 0), (N, 0)])   # l'herbe rase et sèche du col
+def barriere(u, o):
+    """1 au pied d'une barrière de bois"""
+    r = np.zeros(np.shape(u))
+    for a, b, c, *_ in LISSES: r = np.maximum(r, liss(-3, 3, np.minimum(u - a, b - u)) * (o * c > 0))
+    return r
 _fleurs = _courbe([(0, 1.15), (240, 1.), (1030, 1.), (1080, .45), (1120, .12), (1210, .14), (1260, .55), (1310, 1.), (1900, 1.2), (N, 1.15)])   # combien de fleurs dans les prés
 _haut_herbe = _courbe([(0, 1.), (1030, 1.), (1090, .62), (1130, .5), (1205, .52), (1262, .9), (1300, 1.), (N, 1.)])
 # les pâtures : l'herbe y est rase, peu de fleurs. Début, fin, côté, hauteur, fleurs

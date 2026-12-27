@@ -76,7 +76,7 @@ def pont(b, dessous, detail=True):
         while x < bouts[1] - .55 and detail: l = h_.uniform(.55, .95); m = x + l / 2; q = J.pos(m, c * (W - ep / 2)); t_ = J.TA[int(m)]; b.rep(q[0], q[1], float(J.alt(m)) + .64, np.arctan2(t_[1], t_[0])); pierre(b, l * .5 + .008, .235, .15, h_, 4); x += l + .015
         b.rep()
         if not detail: b.grille(np.stack([P(U, c * (W + .05), y + .64), P(U, c * (W + .05), y + .79), P(U, c * (W - ep - .05), y + .79), P(U, c * (W - ep - .05), y + .64)]), "roche", -c * U + 80, np.array([.05, .2, .55, .7]), v3(1.02, 1., .96), True, dedans=c < 0)
-        for u in bouts: q = J.pos(u, c * (W - ep / 2)); t_ = J.TA[int(u)]; b.rep(q[0], q[1], float(J.alt(u)) - .7, np.arctan2(t_[1], t_[0])); b.boite(-.33, .33, -.33, .33, 0, 1.68, "pierre", v3(1.06, 1.03, .98), "gdae", u0=h_.uniform(0, 6)); b.boite(-.40, .40, -.40, .40, 1.68, 1.84, "roche", v3(1.1, 1.07, 1.), "gdaeh", u0=h_.uniform(0, 3)); b.rep()   # les quatre bornes de pierre, à ses bouts
+        for u in bouts: q = J.pos(u, c * (W - ep / 2)); t_ = J.TA[int(u)]; b.rep(q[0], q[1], float(J.alt(u)) - .7, np.arctan2(t_[1], t_[0])); [b.boite(-.33, .33, -.33, .33, y0, y1, "pierre", v3(1.06, 1.03, .98), "gdae", u0=h_.uniform(0, 6)) for y0, y1 in ((0, .60), (.60, 1.68))]; b.boite(-.40, .40, -.40, .40, 1.68, 1.84, "roche", v3(1.1, 1.07, 1.), "gdaeh", u0=h_.uniform(0, 3)); b.rep()   # les quatre bornes de pierre, à ses bouts
     w = np.linspace(np.pi, 0, 21); x = i + r * np.cos(w); dessous.grille(np.stack([P(x, -W, voute(x)), P(x, 0, voute(x)), P(x, W, voute(x))]), "roche", np.arange(21) * .8, np.array([0, 3.3, 6.6]), v3(.62, .62, .66), True, dedans=True)   # le dessous de l'arche
     for x in (i - r, i + r): u = np.array([x, x]); s_ = 1 if x < i else -1; Q = np.stack([np.concatenate([J.pos(u, np.array([-W, W]) * s_), np.full((2, 1), float(clef) + y)], 1) for y in (-3.2, -1.6, .05)]); dessous.grille(Q, "pierre", np.array([0, 2 * W]), np.array([.05, .6, 1.2]), v3(.70, .70, .74), False)
 
@@ -111,7 +111,7 @@ def pancartes(b):
     import ouvrages
     col, droite, _ = ouvrages.dessins(); m = J.RUBANS["R"].u; L = []
     for c, vers, large, haut_, im, pied in ((J.pos(m + 12, 5.4), J.pos(m - 20, 0.), 2.9, 1.1, col, 1.15), (np.array([-6.5, -37.]), np.array([12., -45.5]), 2.1, .525, droite, 1.35), (np.array([446.5, -42.]), np.array([437., -20.]), 2.1, .525, droite, 1.35)):
-        d = vers - c; d = d / np.hypot(*d); g = np.array([-d[1], d[0]]) * large / 2; z = float(J.RE.hauteur(np.array([c[0]]), np.array([-c[1]]))[0]); p = lambda k, y, e=0.: np.array([*(c - g * k + d * e), z + y])
+        d = vers - c; d = d / np.hypot(*d); g = np.array([-d[1], d[0]]) * large / 2; z = float(J.RE.hauteur(np.array([c[0]]), np.array([-c[1]]))[0]); p = lambda k, y, e=0.: np.array([*(c + g * k + d * e), z + y])   # k : -1 à gauche, 1 à droite, pour qui le lit
         L.append(([p(-1, pied), p(1, pied), p(1, pied + haut_), p(-1, pied + haut_)], im))
         for k in (-.62, .62): b.tube([p(k, -.5, -.07), p(k, pied + haut_ * .92, -.07)], .055, 7, "bois", BOIS * v3(.92, .90, .90))
         b.quad(p(1, pied, -.012), p(-1, pied, -.012), p(-1, pied + haut_, -.012), p(1, pied + haut_, -.012), "bois", (0, large), (.02, .48), BOIS * .82)   # le dos : des planches
