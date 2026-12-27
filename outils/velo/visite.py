@@ -1,6 +1,7 @@
 """Ouvrir un circuit à l'essai sur l'écran du vélo, en mode de test (code/ecrans/visite.js), et garder sur ce PC ce que Kiki signale (24/12).
     python outils/velo/visite.py --libre [--page dist/voie-verte] [--dans dist-club/signalements]
     python outils/velo/visite.py --pc           la même chose sans le vélo : l'adresse s'affiche, à ouvrir sur ce PC
+    --plus "ombre=0"   d'autres réglages dans l'adresse ;  --minutes 45   tout refermer seul au bout de ce temps, même sans « Fini »
 Le serveur tourne tant que Kiki regarde ; il s'arrête quand il touche « Fini » (ou Ctrl+C) : l'écran du vélo revient alors au Menu perso, tout est refermé.
 Chaque drapeau : une image (.webp) et sa fiche (.json : le mètre du tour, le lieu) dans un dossier au nom du jour et de l'heure. Rien ne part sur internet ; câble et ventilateur coupés.
 --libre = Kiki vient de dire que le vélo est libre (obligatoire). Le PC doit rester allumé."""
@@ -69,7 +70,7 @@ def main():
         raise SystemExit("Demande d'abord à Kiki si le vélo est libre, puis relance avec --libre.")
     page = (ICI / option("--page", "dist/voie-verte")).resolve(); assert (page / "index.html").is_file(), page
     dossier = ICI / option("--dans", "dist-club/signalements") / time.strftime("%Y-%m-%d_%Hh%M"); srv = serveur(page, dossier); porte = srv.server_address[1]
-    reglages = "test=1&cable=0&vent=0&ami=0&veille=60&leger=1&menu_perso=1&machine=velo"
+    reglages = "test=1&cable=0&vent=0&ami=0&veille=60&leger=1&menu_perso=1&machine=velo" + ("&" + option("--plus", "") if "--plus" in sys.argv else "")
     if pc:
         print(f"http://127.0.0.1:{porte}/?{reglages}"); FINI.wait(); return print("fini", dossier)
     cdp.adb("connect", cdp.VELO)
@@ -87,7 +88,7 @@ def main():
         if not pret:
             raise SystemExit("la page n'est pas prête au bout de 150 s")
         tour.evaluer("document.documentElement.requestFullscreen({navigationUI: 'hide'})", geste=True); print(f"prêt en {time.time() - t:.0f} s ; Kiki regarde")
-        FINI.wait(); time.sleep(1); print("fini ;", dossier if dossier.exists() else "aucun drapeau")
+        fini = FINI.wait(float(option("--minutes", 0)) * 60 or None); time.sleep(1); print("fini ;" if fini else "refermé tout seul ;", dossier if dossier.exists() else "aucun drapeau")
     finally:
         tour.rendre(srv)
 

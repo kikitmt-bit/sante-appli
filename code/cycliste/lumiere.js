@@ -45,56 +45,68 @@ const formeOs = os => { const c = /_r$/.test(os) ? 1 : 0; return /^neck/.test(os
 /* l'image des plis, lue une fois ; en attendant, un tissu lisse */
 const PLIS = {value: (() => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 0, 255]), 1, 1, THREE.RGBAFormat); t.needsUpdate = true; return t; })()};
 const lirePlis = () => lirePlis.fait = lirePlis.fait || lireFichier("plis.webp", () => {}, DOSSIER_COUREUR).then(bitmap).then(b => { const t = texture(b, {repete: true}); if (renderer.initTexture) renderer.initTexture(t); PLIS.value = t; }).catch(e => { lirePlis.fait = null; console.warn("les plis :", e); });
-/* le relief du tissu : l'orientation du point penche selon la pente lue dans l'image ; w : la place du point, t : aTissu. Renvoie aussi le creux */
-const PLIER = `uniform sampler2D uPlis; vec4 plier(vec3 n, vec3 w, vec3 t) { vec3 r = texture2D(uPlis, t.xy).rgb; if (t.z < .01) return vec4(n, 0.); vec3 dx = dFdx(w), dy = dFdy(w), a = cross(dy, n), b = cross(n, dx); vec2 tx = dFdx(t.xy), ty = dFdy(t.xy), p = (r.xy - .502) * 1.6 * t.z;
-    vec3 gu = tx.x * a + ty.x * b, gv = tx.y * a + ty.y * b; float s = dot(dx, a) < 0. ? -1. : 1.; return vec4(normalize(n - s * (gu / max(length(gu), 1e-9) * p.x + gv / max(length(gv), 1e-9) * p.y)), r.b * t.z); }`;
-/* la lumière d'un point. j : la couleur au soleil, o : à l'ombre (elles changent avec l'heure, comme avant) ; n : son orientation ; v : vers l'œil ; cr : ciel et soleil cachés ; s : sa sorte (SORTES_GL) ; e : la couleur du reflet.
+/* le relief du tissu : l'orientation du point penche selon la pente lue dans l'image ; w : la place du point, t : aTissu. Renvoie aussi le creux.
+   Aux points, tout se calcule sur 16 bits (mediump, la règle de monde/matieres.js), sauf les places et leurs pentes ; ces pentes, minuscules, sont grossies pour ne pas s'y perdre, et bornées */
+const PLIER = `uniform sampler2D uPlis; vec4 plier(vec3 n, highp vec3 w, highp vec3 t) { vec3 r = texture2D(uPlis, t.xy).rgb; float force = t.z; if (force < .01) return vec4(n, 0.);
+    vec3 dx = dFdx(w) * 100., dy = dFdy(w) * 100.; vec2 tx = dFdx(t.xy) * 30., ty = dFdy(t.xy) * 30.; dx = clamp(dx, -16., 16.); dy = clamp(dy, -16., 16.); tx = clamp(tx, -16., 16.); ty = clamp(ty, -16., 16.);
+    vec3 a = cross(dy, n), b = cross(n, dx), gu = tx.x * a + ty.x * b, gv = tx.y * a + ty.y * b; vec2 p = (r.xy - .502) * 1.6 * force;
+    gu = gu * (p.x * inversesqrt(max(dot(gu, gu), 1e-4))) + gv * (p.y * inversesqrt(max(dot(gv, gv), 1e-4))); return vec4(normalize(dot(dx, a) < 0. ? n + gu : n - gu), r.b * force); }`;
+/* la lumière d'un point. j : la couleur au soleil, o : à l'ombre (elles changent avec l'heure, comme avant) ; n : son orientation ; v : vers l'œil ; demi : entre l'œil et le soleil ; cr : ciel et soleil cachés ; s : sa sorte (SORTES_GL) ; e : la couleur du reflet.
    Un bord qui s'en va fonce dans sa propre couleur : c'est ce qui le détache du décor, à la place du trait noir.
-   Jamais pow d'un nombre qui peut être négatif : la norme ne dit pas ce que ça vaut, chaque carte graphique fait ce qu'elle veut */
-const PEINDRE = `vec3 peindre(vec3 j, vec3 o, vec3 n, vec3 v, vec2 cr, float peau, vec3 s, vec3 e, out float d) { float nl = dot(n, SOLEIL), h = n.y * .5 + .5, rose = (nl - .08) / .28; vec3 demi = SOLEIL + v; d = smoothstep(-.12, .88, nl) * cr.y;
-    vec3 c = mix(o * (.58 + .50 * h) * mix(.42, 1., cr.x), j * (.88 + .14 * h) * mix(.72, 1., cr.x), d);
-    c += j * vec3(.10, .022, .0) * peau * exp(-rose * rose) * cr.y;
-    float nv = max(dot(n, v), 0.), f = 1. - nv, r = pow(max(dot(n, demi) / max(length(demi), 1e-3), 0.), s.y) * step(0., nl); c += e * s.x * r * cr.y;
-    c += (o + e * .10) * s.z * f * f * f * cr.x;
+   Le reflet : une cloche autour de demi (l'écart q, précis même sur 16 bits). Jamais pow d'un nombre qui peut être négatif : la norme ne dit pas ce que ça vaut, chaque carte graphique fait ce qu'elle veut */
+const PEINDRE = `precision mediump float; const vec3 SOL = SOLEIL;
+  vec3 peindre(vec3 j, vec3 o, vec3 n, vec3 v, vec3 demi, vec2 cr, float peau, vec3 s, vec3 e, out float d) { float nl = dot(n, SOL), rose = nl * 3.5714 - .2857, f = 1. - max(dot(n, v), 0.); vec3 q = n - demi; d = smoothstep(-.12, .88, nl) * cr.y;
+    vec3 c = mix(o * ((.83 + .25 * n.y) * (.42 + .58 * cr.x)), j * ((.95 + .07 * n.y) * (.72 + .28 * cr.x)), d);
+    c += j * vec3(.10, .022, .0) * (peau * exp(-rose * rose) * cr.y);
+    c += e * (s.x * step(0., nl) * exp2(-.7213 * s.y * dot(q, q)) * cr.y) + (o + e * .10) * (s.z * f * f * f * cr.x);
     return c * (1. - .36 * smoothstep(.62, 1., f)); }`;
+const REFLET = "tonJour(vec3(.92)) * uBain";   // la couleur du reflet : la même partout, donc jamais recalculée d'un point à l'autre
 /* ---- l'ombre sur la route ----
-   Floue, bleutée comme celles du décor, à la forme du cycliste et de son vélo. Elle est calculée d'après les mêmes formes simples dans une petite image (144 points de côté pour toi, 96 pour les autres), puis posée sur la route :
-   aucun triangle de plus. Nette sous les roues, de plus en plus floue en s'éloignant. Jamais plus longue que 1,1 fois ce qui la fait : au soleil couchant elle traverserait le fossé. Une roue prise par la tranche devient une ligne floue (abs(k)), jamais des pointillés.
+   Floue, bleutée comme celles du décor, à la forme du cycliste et de son vélo : chacune de ses formes simples, chaque tube et chaque roue couche la sienne sur la route, le long des rayons, noire au milieu et plus rien au bord.
+   Là où plusieurs se recouvrent, une seule compte, la plus sombre. D'où trois dessins de suite, après tout le reste :
+     1. le pochoir (stencil) marque la route visible : ni derrière une roue ni derrière une jambe ;
+     2. dans la profondeur, dont plus personne n'a besoin, le plus sombre passe devant ;
+     3. ce qui est resté devant fonce la route.
+   Nette sous les roues, de plus en plus floue en s'éloignant. Jamais plus longue que 1,1 fois ce qui la fait : au soleil couchant elle traverserait le fossé. Une roue prise par la tranche devient une ligne floue (.12 au moins), jamais des pointillés.
+   Jamais dans une petite image à part (28/12, mesuré sur l'écran du vélo) : un dessin de plus avant celui de l'image, même minuscule, arrêtait l'écran 0,1 s, une fois par seconde.
      ?ombre=0   l'ovale d'avant : le choix revient à Kiki */
 const OMBRE_ROUTE = PEINT && !/[?&]ombre=0/.test(location.search);
-const TUBES = [[0, .34, -.42, 0, .27, 0], [0, .34, -.42, 0, .80, -.17], [0, .27, 0, 0, .95, -.22], [0, .80, -.17, 0, .84, .42], [0, .27, 0, 0, .70, .45], [0, .90, .42, 0, .34, .58], [-.2, .92, .5, .2, .92, .5]], COTE = 2.15;
+const TUBES = [[0, .34, -.42, 0, .27, 0], [0, .34, -.42, 0, .80, -.17], [0, .27, 0, 0, .95, -.22], [0, .80, -.17, 0, .84, .42], [0, .27, 0, 0, .70, .45], [0, .90, .42, 0, .34, .58], [-.2, .92, .5, .2, .92, .5]];
+/* les bandes de toutes les formes, les mêmes pour tous. Un coin : (quel bout de la forme, son angle autour, 0 sur l'axe et 1 au bord) ; aRang : quelle forme, puis la roue avant, la roue arrière (là, -1 est le bord intérieur) */
+function bandesOmbre(n) {
+  if (bandesOmbre.g) return bandesOmbre.g;
+  const P = [], R = [], I = [], D = 5, T = 28, coin = (x, a, b, i) => { P.push(x, a * Math.PI, b); return R.push(i) - 1; };
+  for (let i = 0; i < n; i++) { const a = coin(0, 0, 0, i), b = coin(1, 0, 0, i), t = []; for (const x of [0, 1]) for (let k = 0; k <= D; k++) t.push(coin(x, .5 + x + k / D, 1, i));
+    for (let k = 0; k < D; k++) I.push(a, t[k], t[k + 1], b, t[D + 1 + k], t[D + 2 + k]); I.push(a, t[D], t[D + 1], a, t[D + 1], b, b, t[2 * D + 1], t[0], b, t[0], a); }
+  for (let i = n; i < n + 2; i++) for (let k = 0, d = R.length; k <= T; k++) for (const b of [-1, 0, 1]) { coin(0, 2 * k / T, b, i); if (k < T && b < 1) { const j = d + 3 * k + b + 1; I.push(j, j + 3, j + 1, j + 1, j + 3, j + 4); } }
+  const g = bandesOmbre.g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("aRang", new THREE.Float32BufferAttribute(R, 1)); g.setIndex(I); return g;
+}
 function ombreAuSol(g, S) {
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
   if (!S.m) {
-    const points = g.userData.ombre ? 96 : 144;   // le tien est toujours de près ; un trait plus fin qu'un point sortirait en pointillés
-    const n = TUBES.length, v4 = () => Array.from({length: n}, () => new THREE.Vector4());
-    S.cible = new THREE.WebGLRenderTarget(points, points, {depthBuffer: false, stencilBuffer: false});
-    S.u = {uFa: {value: SANS_FORMES.a}, uFb: {value: SANS_FORMES.b}, uTa: {value: v4()}, uTb: {value: v4()}, uAv: {value: V()}, uAr: {value: V()}, uEssieu: {value: V()}, uO: {value: V()}, uU: {value: V()}, uV: {value: V()}, uVers: {value: V()}, uRayon: {value: new THREE.Vector2(.34, .34)}}; S.rang = ombreAuSol.n = (ombreAuSol.n || 0) + 1;
-    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms: S.u, depthTest: false, depthWrite: false, vertexShader: "varying vec2 vU; void main() { vU = position.xy; gl_Position = vec4(position.xy, 0., 1.); }",
-      fragmentShader: `precision highp float; varying vec2 vU; uniform vec3 uO, uU, uV, uVers, uAv, uAr, uEssieu; uniform vec2 uRayon; uniform vec4 uFa[${FORMES.length}], uFb[${FORMES.length}], uTa[${n}], uTb[${n}];
-        float bord(float e, float t) { return smoothstep(-.5, .5, e / (.062 + .075 * t)); }
-        float tige(vec3 o, vec3 a, vec3 b, float r) { vec3 ab = b - a, oa = o - a; float bb = max(dot(ab, ab), 1e-5), k = dot(uVers, ab); vec3 c = a + ab * clamp((dot(oa, ab) - dot(oa, uVers) * k) / max(bb - k * k, 1e-5), 0., 1.) - o; float t = max(dot(c, uVers), 0.); return bord(length(c - uVers * t) - r, t); }
-        float roue(vec3 o, vec3 c, float R) { float k = dot(uVers, uEssieu); k = abs(k) < .12 ? (k < 0. ? -.12 : .12) : k; float t = dot(c - o, uEssieu) / k; vec3 q = o + uVers * t - c; q -= uEssieu * dot(q, uEssieu); float hors = max(-t, 0.); return max(bord(abs(length(q) - R + .015) * abs(k) - .017, clamp(q.y + R, 0., .7)), smoothstep(0., .05, hors)); }
-        void main() { vec3 o = uO + uU * vU.x + uV * vU.y; float s = min(roue(o, uAv, uRayon.x), roue(o, uAr, uRayon.y)); for (int i = 0; i < ${FORMES.length}; i++) s = min(s, tige(o, uFa[i].xyz, uFb[i].xyz, uFa[i].w)); for (int i = 0; i < ${n}; i++) s = min(s, tige(o, uTa[i].xyz, uTb[i].xyz, .02)); gl_FragColor = vec4(vec3(1. - s), 1.); }`}));
-    q.frustumCulled = false; S.scene = new THREE.Scene(); S.scene.add(q); S.oeil = new THREE.Camera();
-    S.m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), matiere({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
-      uniforms: {tMasque: {value: S.cible.texture}, uForce: {value: 1}}, vertexShader: "varying vec2 vU; void main() { vU = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-      fragmentShader: "varying vec2 vU; uniform sampler2D tMasque; uniform float uForce; void main() { vec3 t = vec3(.50, .60, .81); @NUIT t = vec3(.62, .68, .82); NUIT@ float a = texture2D(tMasque, vU * .5 + .5).r * uForce * (1. - smoothstep(.66, 1., length(vU))); if (a < .004) discard; gl_FragColor = vec4(mix(vec3(1.), t, a), 1.); }"}));
-    S.m.frustumCulled = false; S.m.name = "tache-coureur"; scene.add(S.m);
+    const N = FORMES.length + TUBES.length, v4 = () => TUBES.map(() => new THREE.Vector4(0, -1e4, 0, .02)), rang = ombreAuSol.n = (ombreAuSol.n || 0) % 8 + 1, bit = 1 << rang - 1; S.ta = v4(); S.tb = v4();
+    S.u = {uA: {value: SANS_FORMES.a.concat(S.ta)}, uB: {value: SANS_FORMES.b.concat(S.tb)}, uVers: {value: V()}, uHaut: {value: V()}, uG: {value: V()}, uAv: {value: V()}, uAr: {value: V()}, uRayon: {value: new THREE.Vector2()}, uTravers: {value: V()}, uDresse: {value: V()}, uRelief: {value: V()}, uPlat: {value: 1}, uForce: {value: 1}};
+    const dessin = (ordre, code, plus) => { const o = new THREE.Mesh(bandesOmbre(N), matiere(Object.assign({transparent: true, depthWrite: false, colorWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: bit, stencilFuncMask: bit, stencilFunc: THREE.EqualStencilFunc, uniforms: {...S.u, uCode: {value: code}},
+      vertexShader: `uniform vec4 uA[${N}], uB[${N}]; uniform vec3 uVers, uHaut, uG, uAv, uAr, uTravers, uDresse, uRelief; uniform vec2 uRayon; uniform float uPlat, uCode; attribute float aRang; varying float vBord; invariant gl_Position;
+        void main() { float w = 1. / dot(uVers, uHaut), r, co = cos(position.y), si = sin(position.y); vec3 c, p, n;   /* c : le point de l'axe ; p : le même, vu du soleil ; n : vers le bord */
+          if (aRang < ${N}. - .5) { vec4 a = uA[int(aRang + .5)], b = uB[int(aRang + .5)]; vec3 d = b.xyz - a.xyz; d -= uVers * dot(d, uVers); float l = length(d); d = l > 1e-3 ? d / l : uRelief; p = c = mix(a.xyz, b.xyz, position.x); n = d * co + cross(uVers, d) * si; r = a.w; }
+          else { bool av = aRang < ${N}.5; float R = (av ? uRayon.x : uRayon.y) - .015; vec2 e = normalize(vec2(co, uPlat * si)); p = c = av ? uAv : uAr; c += (uTravers * e.x + uDresse * e.y) * R; p += (uTravers * e.x + uRelief * (uPlat * e.y)) * R; n = uTravers * co + uRelief * si; r = .017; }
+          float flou = .062 + .075 * max(dot(c - uG, uHaut) * w, 0.); vBord = mix(-r / flou, .5, abs(position.z)); p += n * (position.z * (r + .5 * flou)); p -= uVers * (dot(p - uG, uHaut) * w);
+          gl_Position = projectionMatrix * viewMatrix * vec4(p.x, p.y + .02, p.z, 1.); if (uCode < 0.) gl_Position.z = gl_Position.w * (uCode + .02 * clamp(vBord, -2., .5)); }`,
+      fragmentShader: "precision mediump float; varying float vBord; uniform float uForce; void main() { vec3 t = vec3(.50, .60, .81); @NUIT t = vec3(.62, .68, .82); NUIT@ gl_FragColor = vec4(mix(vec3(1.), t, uForce * (1. - smoothstep(-.5, .5, vBord))), 1.); }"}, plus)));   // vBord : -0,5 en pleine ombre, 0,5 dehors
+      o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = ORDRE.lisse + ordre; S.m.add(o); return o; }, code = -.56 - .055 * (rang - 1);   // chaque cycliste a son bit du pochoir et sa tranche de profondeur, devant celle du précédent
+    S.m = new THREE.Group(); S.m.name = "tache-coureur"; S.m.matrixAutoUpdate = false; scene.add(S.m);
+    dessin(28, 0, {stencilFunc: THREE.AlwaysStencilFunc, stencilWriteMask: bit, stencilZPass: THREE.ReplaceStencilOp, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8});
+    dessin(29 + rang * .1, code, {depthWrite: true, depthFunc: THREE.LessDepth}); dessin(29.05 + rang * .1, code, {colorWrite: true, depthFunc: THREE.EqualDepth, stencilWriteMask: bit, stencilZPass: THREE.ZeroStencilOp, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor}).onAfterRender = r => r.state.buffers.stencil.setMask(255);   // un point foncé rend son bit : jamais deux fois ; puis tout le pochoir redevient effaçable
   }
   const t = S.m, U = S.u; t.visible = g.visible; if (!t.visible) return;
-  const X = g.userData.ombre; t.material.uniforms.uForce.value = clamp(((X ? X.bain() : BAIN.value.y) - .70) / .26, 0, 1);   // sous les arbres, il est déjà à l'ombre : la sienne s'efface
+  const X = g.userData.ombre; U.uForce.value = clamp(((X ? X.bain() : BAIN.value.y) - .70) / .26, 0, 1); if (!(t.visible = U.uForce.value > 0)) return;   // sous les arbres, il est déjà à l'ombre : la sienne s'efface
   if (!X && (!S.o || !S.o.parent)) { S.o = null; g.traverse(o => { if (!S.o && o.isSkinnedMesh && /^figurine/.test(o.name)) S.o = o; }); }
-  const h = Math.hypot(SOLEIL.x, SOLEIL.z) || 1e-6, k = Math.min(1, 1.1 * SOLEIL.y / h); U.uVers.value.set(SOLEIL.x * k, SOLEIL.y, SOLEIL.z * k).normalize();
-  const loin = .78 * Math.min(1.1, h / SOLEIL.y); t.position.set(0, 0, 0); t.rotation.order = "YZX"; t.rotation.set(g.rotation.x, g.rotation.y, 0); t.scale.set(COTE, 1, COTE); t.updateMatrix(); const E = t.matrix.elements;
-  U.uU.value.set(E[0], E[1], E[2]); U.uV.value.set(E[8], E[9], E[10]);   // la route penche : le centre avance dans son plan
-  const c = V(-SOLEIL.x / h * loin, 0, -SOLEIL.z / h * loin), ux = V().copy(U.uU.value).normalize(), uz = V().copy(U.uV.value).normalize(), a = c.dot(ux), b = c.dot(uz);
-  t.position.copy(g.position).addScaledVector(ux, a).addScaledVector(uz, b); U.uO.value.copy(t.position); t.position.y += .02; t.updateMatrixWorld();
-  const loinDe = camera.position.distanceTo(g.position); if (S.fait && loinDe > 26 && (S.saute = (S.saute || S.rang) + 1) % 12) return; S.fait = true;   // au loin, son contour n'est refait que de temps en temps
-  const F = X ? X.formes() : S.o ? formesDe(S.o.skeleton, true) : SANS_FORMES, M = g.matrixWorld, p = V(); U.uFa.value = F.a; U.uFb.value = F.b;
-  TUBES.forEach((L, i) => { p.set(L[0], L[1], L[2]).applyMatrix4(M); U.uTa.value[i].set(p.x, p.y, p.z, 0); p.set(L[3], L[4], L[5]).applyMatrix4(M); U.uTb.value[i].set(p.x, p.y, p.z, 0); });
-  if (X) { U.uAv.value.set(...X.av).applyMatrix4(M); U.uAr.value.set(...X.ar).applyMatrix4(M); U.uRayon.value.set(X.av[1], X.ar[1]).multiplyScalar(g.scale.x); if (X.engin) for (const k of ["uTa", "uTb"]) for (const q of U[k].value) q.set(0, -1e4, 0, 0); }
-  else { U.uAr.value.set(0, .34, -.42).applyMatrix4(M); U.uAv.value.set(0, .34, .58).applyMatrix4(M); } U.uEssieu.value.set(M.elements[0], M.elements[1], M.elements[2]).normalize();
-  const avant = renderer.getRenderTarget(), compte = renderer.info.render, vrai = Object.assign({}, compte); renderer.setRenderTarget(S.cible); renderer.render(S.scene, S.oeil); renderer.setRenderTarget(avant);
-  Object.assign(compte, vrai);   // le compteur reste celui de la vraie image : le jeu y lit si elle est chargée (CHARGE, VIE.lourd), les essais aussi
+  const h = Math.hypot(SOLEIL.x, SOLEIL.z) || 1e-6, k = Math.min(1, 1.1 * SOLEIL.y / h), L = U.uVers.value.set(SOLEIL.x * k, SOLEIL.y, SOLEIL.z * k).normalize(), M = g.matrixWorld, p = V();
+  const F = X ? X.formes() : S.o ? formesDe(S.o.skeleton, true) : SANS_FORMES; if (S.de !== F) { S.de = F; U.uA.value = F.a.concat(S.ta); U.uB.value = F.b.concat(S.tb); }
+  if (!X || !X.engin) TUBES.forEach((q, i) => { p.set(q[0], q[1], q[2]).applyMatrix4(M); S.ta[i].set(p.x, p.y, p.z, .02); p.set(q[3], q[4], q[5]).applyMatrix4(M); S.tb[i].set(p.x, p.y, p.z, 0); }); else for (const q of [...S.ta, ...S.tb]) q.y = -1e4;
+  const av = X ? X.av : [0, .34, .58], ar = X ? X.ar : [0, .34, -.42]; U.uAv.value.set(...av).applyMatrix4(M); U.uAr.value.set(...ar).applyMatrix4(M); U.uRayon.value.set(av[1], ar[1]).multiplyScalar(g.scale.x);
+  U.uG.value.copy(g.position); new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(g.rotation.x, g.rotation.y, 0, "YZX")).extractBasis(p, U.uHaut.value, V());   // la route penche
+  // le plan des roues, vu du soleil : uTravers et uDresse sont dans ce plan ; vu de là-haut, uDresse se couche sur uRelief, uPlat fois plus court
+  const E = V(M.elements[0], M.elements[1], M.elements[2]).normalize(), d = L.dot(E), T = U.uTravers.value.crossVectors(E, L).normalize(), Q = U.uDresse.value.crossVectors(T, E); U.uRelief.value.copy(Q).multiplyScalar(d).addScaledVector(E, -L.dot(Q)).multiplyScalar(d < 0 ? -1 : 1); U.uPlat.value = Math.max(Math.abs(d), .12);
 }
