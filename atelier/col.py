@@ -15,9 +15,9 @@ import col_pays as J, col_motifs, col_semis
 # les outils du Japon travaillent sur le pays du petit col
 sys.modules.update({"japon_pays": J, "japon_motifs": col_motifs, "japon_semis": col_semis}); sys.modules.update({n: types.ModuleType(n) for n in ("japon_riz", "japon_the", "japon_lieux", "japon_moments")})
 import col_nappe, col_sol; sys.modules.update({"japon_nappe": col_nappe, "japon_sol": col_sol})
-import emballage, visibilite, japon_bati as B, japon_vert as V, col_bati as O, col_nappe as W, col_semis as S, col_sol as G, col_vert as F
+import emballage, visibilite, japon_bati as B, japon_vert as V, col_bati as O, col_clos as CL, col_nappe as W, col_semis as S, col_sol as G, col_vert as F
 from col_pays import liss, v3
-from col_roules import ROULES
+from col_roules import ROULES, SUITE
 
 visibilite.cases = lambda *a: None; T0 = time.time(); B.moyennes = lambda: J.garder("ouvrages", None, "col_motifs.py")["i"].mean(1)
 def dire(*a): print(f"{time.time() - T0:6.1f} s", *a, flush=True)
@@ -89,12 +89,12 @@ def morceau(k):
     """ce qu'on voit quand on roule dans le morceau k -> ce qu'il pèse"""
     a, b = ROULES[k]; nom = f"-{k}" if k else ""; T, C = semis(); paquet = emballage.Paquet(); im = G.Image(a, b); compte = {}; sols(k)
     ici = J.cKDTree(J.bout(a - 10, b + 60, 3)); pres = lambda x, z: ici.query(np.stack([x, -z], 1))[0] < 12; proche = (a - 12, b + 70); en_m = lambda q: J.deplier(q, (a + b) / 2)
-    pierre, bois, petits, blanc, troncs = (B.Bati() for _ in range(5)); O.murs(pierre, proche); O.pont(pierre, pierre, bool(((q := en_m(np.array(J.PONT_[:2]))) > a - 20).any() and (q < b + 120).any())); O.lisses(bois, proche); O.bornes(petits, lambda x, y: ici.query((x, y))[0] < 14); images = O.pancartes(bois); au_sol = lambda x, y: fond().ombre(x, y, *J.place(x, y)); O.traits(blanc, lambda x, y: ici.query((x, y))[0] < 170, au_sol)
+    pierre, bois, petits, blanc, troncs = (B.Bati() for _ in range(5)); O.murs(pierre, proche); O.pont(pierre, pierre, bool(((q := en_m(np.array(J.PONT_[:2]))) > a - 20).any() and (q < b + 120).any())); O.lisses(bois, proche); CL.clotures(bois, lambda x, y: ici.query((x, y))[0] < 230); O.bornes(petits, lambda x, y: ici.query((x, y))[0] < 14); images = O.pancartes(bois); au_sol = lambda x, y: fond().ombre(x, y, *J.place(x, y)); O.traits(blanc, lambda x, y: ici.query((x, y))[0] < 170, au_sol)
     vert, compte["bouquets"] = F.arbres(T, C, a, b, troncs); fl = plantes(C); loin = J.cKDTree(J.bout(a - 10, b + 130, 3)); fl.L = [tuple(v[q] for v in l) for l in fl.L if (q := loin.query(l[0][:, :2])[0] < 172).any()]
     for n, q, portee, p in (("pierre", pierre, 420., None), ("bois", bois, 420., pres), ("bornes", petits, 300., pres), ("traits", blanc, 200., None), ("troncs", troncs, 160., None)): B.eclairer = O.eclairer_blanc if n == "bornes" else O.eclairer; B.QUATRE = O.soleils_au_sol(au_sol) if n == "traits" else O.soleils; compte[n] = B.emballer(paquet, q, C, portee, p) if q.P else 0
     for coins, q in images: P = np.array(coins); paquet.panneau(np.c_[P[:, 0], P[:, 2], -P[:, 1]], [[0, 0], [1, 0], [1, 1], [0, 1]], [0, 1, 2, 0, 2, 3], np.array(q.transpose(Image.Transpose.FLIP_TOP_BOTTOM)))
     V.emballer(paquet, ((vert, np.inf), (vert.cimes, np.inf), (vert.fins, 240.), (fl, 170.))); L = W.bandes(im); X, U, E, I = W.ruban(im, L); paquet.maille("jsol", 1, {"position": W.jeu(*X.T), "uv": U, "aO": E[:, None]}, I); compte["route"] = len(I)
-    X, I = W.pays(im, a, b, L); (P, U, E, t), I = W.etaler(im, X, I); paquet.maille("jsol", 1, {"position": W.jeu(*P.T), "uv": U, "aO": E[:, None]}, t); compte["pays"], compte["loin"] = len(t), len(I); paquet.maille("jloin", 3, *W.projeter(W.jeu(*X.T), I)); compte["herbe"] = F.herbe(paquet, touffes(), a, b)
+    X, I = W.pays(im, a, b, L); (P, U, E, t), I = W.etaler(im, X, I); paquet.maille("jsol", 1, {"position": W.jeu(*P.T), "uv": U, "aO": E[:, None]}, t); compte["pays"], compte["loin"] = len(t), len(I); paquet.maille("jloin", 3, *W.projeter(W.jeu(*X.T), I)); compte["herbe"] = F.herbe(paquet, CL.brouter(touffes()), a, b)
     v = np.arange(-(-J.N // 8)) * 8 + 4.; v = np.abs(J.deplier(v, (a + b) / 2) - (a + b) / 2) < (b - a) / 2 + 20; vue = np.packbits(np.r_[v, np.zeros(-len(v) % 8, bool)], bitorder="little")   # d'où ce morceau se voit : les bouts de route où l'on y roule
     for m in paquet.mailles: m["vue"] = paquet.tableau(np.tile(vue, m["carreaux"]["n"] // 7))
     g = np.arange(577.); x, y = (q.ravel() for q in np.meshgrid(-76 + g, 386 - g)); h = J.sol(x, y); d, u, o = J.place(x, y); q = d < 11.9; h[q] = J.haut(x[q], y[q], u[q], o[q]); q = (d < 3.3) & (u > J.PONT_[0] - 3) & (u < J.PONT_[1] + 3); h[q] = J.alt(u[q]); h = np.clip(np.round((h + 3) / .004), 0, 65535).astype("<u2"); plus = {}
@@ -110,7 +110,7 @@ def piste():
     (SORTIE / "route.bin").write_bytes(A.astype("<f4").tobytes()); dire(f"la route : le cycliste est à l'ombre sur {(A[7] > .5).mean():.0%} du tour"); return A
 def ranger():
     """les morceaux, pour la page (fabriquer.py, suite.js) : à partir de quel mètre du tour, lequel ; le coin de leur relief ; la finesse de leur sol"""
-    (SORTIE / "morceaux.json").write_text(json.dumps({"suite": [[a, k] for k, (a, _) in enumerate(ROULES)], "fenetres": [[-76, -386]] * len(ROULES), "ani": 4}) + "\n", encoding="utf-8", newline="\n")
+    (SORTIE / "morceaux.json").write_text(json.dumps({"suite": SUITE, "fenetres": [[-76, -386]] * len(ROULES), "ani": 4}) + "\n", encoding="utf-8", newline="\n")
 def antenne(paquet):
     """le sommet du puy de Dôme, celui du petit col (sommet.py), posé en haut du volcan"""
     import sommet

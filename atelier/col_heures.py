@@ -24,8 +24,8 @@ def fond(nom):
         W = np.zeros((512, 2048))
         for i in range(26): a0, e0, l0, w0 = h_.uniform(0, 360), h_.uniform(12, 40), h_.uniform(10, 26), h_.uniform(.3, 1.0); x = (a - a0 + 180) % 360 - 180; ligne = e0 + .010 * x * x * (-1) ** i * .5 + x * h_.uniform(.04, .18); n = J.bruit(x * 1.5 + 300, (e - ligne) * 16 + 130 + i * 40, 9, 40 + i % 9, 4); W = np.maximum(W, np.exp(-((e - ligne) / (w0 * (1 + .06 * np.abs(x)))) ** 2) * liss(l0, l0 * .15, np.abs(x)) * liss(-.20, .26, n) * h_.uniform(.35, .8))
         W = (.62 * W)[..., None]; I = I * (1 - W) + ((v3(255, 190, 142) * (1 - t) + v3(248, 188, 186) * t) if nom == "soir" else v3(250, 253, 255)) * W
-    if nom == "nuit":   # la voie lactée, en travers, à l'opposé de la lune
-        w, u = _lactee(a, e), np.radians(a); b = np.exp(-(w / 8.) ** 2) * (.62 + .38 * np.sin(u * 7.3 + 3 * np.sin(e * .16)) * np.sin(e * .37 + 2 * np.sin(u * 4))) * liss(4, 16, e); I = I + v3(20, 24, 40) * b[..., None]
+    if nom == "nuit":   # la voie lactée, en travers, à l'opposé de la lune (des tours entiers : elle se referme)
+        w, u = _lactee(a, e), np.radians(a); b = np.exp(-(w / 8.) ** 2) * (.62 + .38 * np.sin(u * 7 + 3 * np.sin(e * .16)) * np.sin(e * .37 + 2 * np.sin(u * 4))) * liss(4, 16, e); I = I + v3(20, 24, 40) * b[..., None]
     return np.clip(I, 0, 255)
 def _lactee(a, e): return e - 40 - 22 * np.sin(np.radians(a - SAZ + 100))
 

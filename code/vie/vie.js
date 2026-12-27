@@ -22,7 +22,7 @@ function trouverLieu(genre, a, b, ok, cachee = true, mini = 3, net = null) {
     const av = typeof M_ARRIVEE === "undefined" ? ((G.m[i] - S.s) % LONG + LONG) % LONG : G.m[i] - S.s; if (av < a || av > b || !ok(G, i, Math.abs(G.d[i]))) continue;
     if (cachee && (seVoitDe(G, i, ici) || seVoitDe(G, i, ici + 1) || seVoitDe(G, i, ici - 1))) continue; let vu = 0, q = 1e9; for (let k = 1; k * VIE.L.bout < av + 16; k++) if (seVoitDe(G, i, ici + k)) { vu++; if (net) { const e = idx((ici + k + .5) * VIE.L.bout); q = Math.min(q, Math.hypot(PISTE.X[e] - G.x[i], PISTE.Z[e] - G.z[i])); } } if (vu >= mini && (!net || q >= net[0] && q <= net[1])) L.push(i);
   }
-  if (!L.length) return null; const i = parmi(L); return {genre, i, x: G.x[i], y: G.y[i], z: G.z[i], l: G.l[i], o: G.o[i] / 15, d: G.d[i], m: G.m[i], clos: G.c[i] - 1};
+  if (!L.length) return null; const i = parmi(L); return {genre, i, x: G.x[i], y: G.y[i], z: G.z[i], l: G.l[i], o: (G.os && /soir|nuit/.test(AMBIANCE.cle) ? G.os : G.o)[i] / 15, d: G.d[i], m: G.m[i], clos: G.c[i] - 1};
 }
 /* une place à côté d'un endroit, dans l'herbe, à l'écart des autres */
 const loinDeRoute = (x, z, l) => { const P = PISTE; for (let i = 0; i < P.X.length; i += 3) { const a = P.X[i] - x, b = P.Z[i] - z; if (a * a + b * b < l * l) return false; } return true; };

@@ -14,7 +14,6 @@ leger = lambda code: BOUT.sub("", SEUL.sub("", code))
 
 COL = "niveau-col"   # le décor du petit col, en sept morceaux (atelier/col.py) ; niveau/ est l'ancien : les autres circuits y prennent les images qu'ils n'ont pas
 PETIT_COL = (   # son soleil, sa vue jusqu'aux volcans
-    (r'"velo-col": "petit-col"', '"velo-col": ""'),   # EN ATTENDANT que les bêtes connaissent ce décor
     (r"const az = 212 \* Math\.PI / 180, el = 31 \*", "const az = 236 * Math.PI / 180, el = 31 *"), (r"\{brume: 260, loin: 1000\} : \{brume: 400, loin: 1000\}", "{brume: 260, loin: 12000} : {brume: 400, loin: 12000}"),
     (r"let mieux = \[-1, 32\]; for \(let az = -18; az <= 82; az \+= 5\)", "let mieux = [-1, 56]; for (let az = 6; az <= 106; az += 5)"), (r"Math\.abs\(az - 32\)", "Math.abs(az - 56)"))   # l'arc-en-ciel, en face de ce soleil
 JAPON = (   # le parcours japonais : son soleil, sa vue jusqu'à la grande montagne

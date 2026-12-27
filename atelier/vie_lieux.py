@@ -4,7 +4,7 @@
 2. Le jeu dit ce qui se voit : à chaque bout de route de 8 m, une image de la profondeur ; un endroit caché par une haie ou une colline ne compte pas.
 Le tirage au sort (code/vie/vie.js) choisit ensuite dedans. Rien n'est écrit à la main : un nouveau circuit n'a qu'à passer par ici.
 
-Le fichier : prés, eau, perchoirs, troncs = {n, x, y, z (m), l (la place libre autour, dm ; le rayon ou la largeur, cm, pour un tronc ou un perchoir), o (l'ombre, 0 à 15), d (son écart à la route, + à droite), m (à quel mètre), v (d'où on le voit, un bit par bout de 8 m), b (à combien de mètres d'un arbre), c (dans quel pré clos, 0 : aucun)} ;
+Le fichier : prés, eau, perchoirs, troncs = {n, x, y, z (m), l (la place libre autour, dm ; le rayon ou la largeur, cm, pour un tronc ou un perchoir), o (l'ombre, 0 à 15 ; os : au couchant, au petit col), d (son écart à la route, + à droite), m (à quel mètre), v (d'où on le voit, un bit par bout de 8 m), b (à combien de mètres d'un arbre), c (dans quel pré clos, 0 : aucun)} ;
 clos : les prés fermés (leur tour) ; maisons : un bit par bout de route, là où il y a des maisons ;
 libre, large : une carte d'un bit par carré de 2 m, là où l'on peut marcher ; une autre, de 4 m, là où un bateau passe."""
 import base64, gzip, json, os, struct, sys, time
@@ -186,11 +186,17 @@ def choisir(genre, C, V, D, espace, combien, clos=()):
     C, V = C[pris], V[pris]; d = np.hypot(C[:, 0, None] - R["x"], C[:, 2, None] - R["z"]); m = d.argmin(1); a, h = d.min(1), R["h"][m]; cote = np.sign((C[:, 0] - R["x"][m]) * np.cos(h) + (C[:, 2] - R["z"][m]) * np.sin(h)); o = np.argsort(m); return C[o], V[o], (a * cote)[o], m[o]
 
 
+def soir(D, c, Q):
+    """os : l'ombre au couchant et au clair de lune, là où l'atelier la connaît (le petit col) : le soleil bas n'éclaire pas les mêmes places"""
+    if "soir" not in D: return {}
+    H, W = D["sol"].shape; j, i = np.clip(np.floor(c[:, 2] - D["z0"]).astype(int), 0, H - 1), np.clip(np.floor(c[:, 0] - D["x0"]).astype(int), 0, W - 1); return dict(os=Q.tableau(np.round(D["soir"][j, i] * 15).astype("u1")))
+
+
 def main(circuit, page=None):
     t = time.time(); D = lire(circuit); C = candidats(D); print(circuit, {k: len(c) for k, c in C.items()}, f"{time.time() - t:.0f} s", flush=True); V = voir(circuit, D, C, page); clos = pres_clos(circuit, D, C, V); print(f"  vu : {time.time() - t:.0f} s", flush=True); Q = emballage.Paquet(); S = {}; k_ = D["n"] / 2300
     j, i = np.nonzero(D["bois"]); arbres = np.ones(D["sol"].shape, bool); arbres[j, i] = False; arbres = ndimage.distance_transform_edt(arbres)
     for k, espace, n in (("pres", 5, 420), ("eau", 5, 260), ("perchoirs", 1.4, 260), ("troncs", 1.5, 200)):
-        c, v, a, m = choisir(k, C[k], V[k], D, espace, int(n * k_), clos); pre = sum(((g + 1) * dedans(o["P"], c[:, 0], c[:, 2]) for g, o in enumerate(clos)), np.zeros(len(c), int)); dm = lambda x: Q.tableau(np.round(np.asarray(x), 1).astype("f4")); S[k] = dict(n=len(c), x=dm(c[:, 0]), y=Q.tableau(np.round(c[:, 1], 2).astype("f4")), z=dm(c[:, 2]), l=Q.tableau(np.clip(np.round(c[:, 3] * (100 if k in ("perchoirs", "troncs") else 10)), 0, 255).astype("u1")), o=Q.tableau(np.round(c[:, 4] * 15).astype("u1")), d=dm(a), m=Q.tableau(m.astype("u2")), b=Q.tableau(np.clip(arbres[np.clip(np.floor(c[:, 2] - D["z0"]).astype(int), 0, arbres.shape[0] - 1), np.clip(np.floor(c[:, 0] - D["x0"]).astype(int), 0, arbres.shape[1] - 1)], 0, 255).astype("u1")), c=Q.tableau(pre.astype("u1")), v=Q.tableau(np.packbits(v, axis=1, bitorder="little").ravel())); print(f"  {k:10} {len(c)}" + (f", dont {(pre > 0).sum()} dans un pré clos" if pre.any() else ""))
+        c, v, a, m = choisir(k, C[k], V[k], D, espace, int(n * k_), clos); pre = sum(((g + 1) * dedans(o["P"], c[:, 0], c[:, 2]) for g, o in enumerate(clos)), np.zeros(len(c), int)); dm = lambda x: Q.tableau(np.round(np.asarray(x), 1).astype("f4")); S[k] = dict(n=len(c), x=dm(c[:, 0]), y=Q.tableau(np.round(c[:, 1], 2).astype("f4")), z=dm(c[:, 2]), l=Q.tableau(np.clip(np.round(c[:, 3] * (100 if k in ("perchoirs", "troncs") else 10)), 0, 255).astype("u1")), o=Q.tableau(np.round(c[:, 4] * 15).astype("u1")), **soir(D, c, Q), d=dm(a), m=Q.tableau(m.astype("u2")), b=Q.tableau(np.clip(arbres[np.clip(np.floor(c[:, 2] - D["z0"]).astype(int), 0, arbres.shape[0] - 1), np.clip(np.floor(c[:, 0] - D["x0"]).astype(int), 0, arbres.shape[1] - 1)], 0, 255).astype("u1")), c=Q.tableau(pre.astype("u1")), v=Q.tableau(np.packbits(v, axis=1, bitorder="little").ravel())); print(f"  {k:10} {len(c)}" + (f", dont {(pre > 0).sum()} dans un pré clos" if pre.any() else ""))
     for o in clos:   # personne ne traverse une clôture
         for a, b in zip(o["P"], np.roll(o["P"], -1, 0)): q = a + (b - a) * np.linspace(0, 1, int(np.hypot(*(b - a)) * 3) + 2)[:, None]; D["libre"][np.clip(np.floor(q[:, 1] - D["z0"]).astype(int), 0, D["libre"].shape[0] - 1), np.clip(np.floor(q[:, 0] - D["x0"]).astype(int), 0, D["libre"].shape[1] - 1)] = False
     L = D["libre"]; h, w = L.shape; L = L[:h // 2 * 2, :w // 2 * 2]; L = L[::2, ::2] & L[1::2, ::2] & L[::2, 1::2] & L[1::2, 1::2]; libre = dict(x0=int(D["x0"]), z0=int(D["z0"]), pas=2, w=L.shape[1], h=L.shape[0], bits=Q.tableau(np.packbits(L.ravel(), bitorder="little")))

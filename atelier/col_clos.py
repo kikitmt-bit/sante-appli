@@ -5,7 +5,9 @@ import numpy as np
 import col_pays as J
 from col_bati import BOIS, v3
 
-CLOS = []   # quatre coins chacun : x, y du pays
+CLOS = [[(6.8, 67.5), (18.2, 106.4), (44.2, 101.6), (32.7, 61.6)],           # la vallée de l'ouest, à droite, vers 370 m
+        [(278.5, 46.4), (290.5, -12.3), (253.6, -18.3), (243.3, 40.4)],      # le fond de la vallée, au pied de la descente, vers 1850 m
+        [(269.8, -90.5), (220.9, -99.3), (217.6, -63.8), (262.1, -59.7)]]    # derrière les frênes, à droite du départ. Quatre coins chacun : x, y du pays. Rien vers le sommet, qui reste nu
 
 
 def sol(x, y):
@@ -24,6 +26,17 @@ def plan():
                 L += [(np.r_[P[j], z[j] + y + g.uniform(-.03, .03)], np.r_[P[j + 1], z[j + 1] + y + g.uniform(-.03, .03)]) for j in range(m) for y in (.50, .92)]
         R.append(dict(poteaux=A, lisses=L, porte=porte))
     return R
+
+
+def brouter(T):
+    """l'herbe des prés clos, telle que les bêtes la laissent : rase, sans fleurs, avec quelques touffes hautes qu'elles n'aiment pas. T : toutes les touffes du tour (col.touffes)"""
+    m = np.zeros(len(T["x"]), bool)
+    for P in CLOS:
+        P = np.array(P, float); c = P.mean(0); n = np.ones(len(m), bool)
+        for a, b in zip(P, np.roll(P, -1, 0)): u = (b - a) / np.hypot(*(b - a)); s = np.sign(u[0] * (c - a)[1] - u[1] * (c - a)[0]); n &= s * (u[0] * (T["y"] - a[1]) - u[1] * (T["x"] - a[0])) > .25
+        m |= n
+    g = np.random.default_rng(17); r, refus = g.random(len(m)), g.random(len(m)) < .06; fleur = T["k"] >= 3; ras = m & ~refus; garde = ~(ras & (fleur | (r < .30)))
+    return {k: np.where(ras, v * dict(h=.40, w=.72)[k], v)[garde] if k in "hw" else v[garde] for k, v in T.items()}
 
 
 def clotures(b, dans):

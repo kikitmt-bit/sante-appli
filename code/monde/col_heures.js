@@ -7,15 +7,18 @@
   /* l'air : pres, loin : sa couleur ; vers : du côté du soleil ; de, epais : à partir de combien de mètres, en combien il s'épaissit ; la vallée en a plus que les hauteurs */
   const air = ({pres, loin, vers, de, epais, fond = 5600, plein = .92, force = .8}) => `vec3 r = normalize(w - cameraPosition); float s = max(dot(r, ${v(bas.toArray())}), 0.), f = max((1. - exp(-max(d - ${de.toFixed(1)}, 0.) / ${epais.toFixed(1)})) * clamp(1.05 - w.y / 260., .16, 1.), 1. - exp(-max(d - 300., 0.) / ${fond.toFixed(1)}));
     vec3 c = mix(mix(${v(pres)}, ${v(loin)}, smoothstep(200., 3600., d)), ${v(vers)}, smoothstep(.38, 1., s) * ${force.toFixed(2)}); f = min(f, ${plein.toFixed(2)}); return vec4(c * f, 1. - f);`;
+  /* ce qui est peint en blanc (la dernière bande de l'image des ouvrages) : l'atelier lui a donné sa propre ombre, celle du goudron pour les traits (ils regardent le ciel : h = 7), plus claire pour les bornes. Sans cela, ils viraient à l'orange là où l'après-midi est à l'ombre */
+  const PEINT = "mix(O_J, S_J, l) / mix(h > 6.5 ? vec3(.52, .55, .70) : vec3(.695, .754, .835), vec3(1.02, 1., .94), l)";
   const heure = (cle, images, {ombre, soleil, soir = false, brume, gris = 0, sol = "return k.rgb;", loin = "return vec3(1.);", grain = 1, pied = .6, perso = "c", plus = {}}, reste = {}) => {
     const A = AMBIANCES[cle], mots = Object.assign({
-      heure: `vec3 k = c / mix(O_J, S_J, l); return ${gris ? `mix(k, vec3(dot(k, vec3(.3, .59, .11))), ${gris.toFixed(2)})` : "k"} * mix(OMBRE_J, SOLEIL_J, ${soir ? "e" : "l"})${A.lampe ? " + k * LAMPE_J * .72 * phare(w)" : ""};`, feuilles: "s = heureJ(s, l, e, w); c = heureJ(c, l, e, w);", herbe: "return heureJ(c, l, e, w) * 1.66;"}, plus);
+      heure: `vec3 k = c / mix(O_J, S_J, l); return ${gris ? `mix(k, vec3(dot(k, vec3(.3, .59, .11))), ${gris.toFixed(2)})` : "k"} * mix(OMBRE_J, SOLEIL_J, ${soir ? "e" : "l"})${A.lampe ? " + k * LAMPE_J * .72 * phare(w)" : ""};`, feuilles: "s = heureJ(s, l, e, w); c = heureJ(c, l, e, w);", herbe: "return heureJ(c, l, e, w) * 1.66;", peint: PEINT}, plus);
     const ligne = (nom, texte) => { const n = A.glsl, r = new RegExp("  vec3 " + nom + "\\(.*\\n"); A.glsl = n.replace(r, () => texte + "\n"); if (A.glsl === n) console.error("les heures du col :", cle, nom); };
     A.glsl = A.glsl.replace("uniform mat4 uPhare;", "uniform highp mat4 uPhare;");
     ligne("air", `  const vec3 O_J = vec3(.44, .56, .80), S_J = vec3(1.07, 1., .88), OMBRE_J = ${v(ombre)}, SOLEIL_J = ${v(soleil)}, LAMPE_J = vec3(1.42, 1.27, .97); const float GRAINJ = ${grain.toFixed(2)}, PIED_J = ${pied.toFixed(2)};
   vec4 brumeJ(vec3 w, float d) { ${brume} }
   vec3 air(vec3 c, float d) { vec4 b = brumeJ(cameraPosition + vec3(d, min(d * .11, 480.), 0.), d); return c * b.a + b.rgb; }`);
     ligne("fini", `  vec3 heureJ(vec3 c, float l, float e, vec3 w) { ${mots.heure} }
+  vec3 peintJ(vec3 c, float l, float h) { return c * ${mots.peint}; }
   vec3 solJ(vec4 k, float r) { ${sol} } vec3 loinJ() { ${loin} }
   void feuillesJ(inout vec3 s, inout vec3 c, float l, float e, vec3 w) { ${mots.feuilles} } vec3 herbeJ(vec3 c, float l, float e, vec3 w) { ${mots.herbe} }
   vec3 fini(vec3 c, float d, vec3 w) { vec4 b = brumeJ(w, d); return heureJ(c, .75, .6, w) * b.a + b.rgb; }`);
@@ -37,7 +40,7 @@
       herbe: "return mix(OMBRE_J, SOLEIL_J, l) * (.72 + .55 * dot(c, vec3(.3, .59, .11)));"}});
   heure("pluie", {chemins: "clair"}, {ombre: [.56, .63, .68], soleil: [.60, .665, .70], sol: "return k.rgb * mix(mix(mix(O_J, vec3(.50, .52, .66), r), S_J, k.a), mix(OMBRE_J, SOLEIL_J, k.a), uGris);", loin: "return mix(vec3(1.), vec3(.66, .73, .78), uGris);",
     brume: `${/vec4 brumeJ\(vec3 w, float d\) \{ ((?:.|\n)*?) return vec4\(c \* f, 1\. - f\); \}/.exec(AMBIANCES.jour.glsl)[1]} float g = min(1. - exp(-max(d - 15., 0.) / 340.), .96); vec3 a = mix(c * f, vec3(.665, .715, .735) * g, uGris); return vec4(a, 1. - mix(f, g, uGris));`, perso: "c * mix(vec3(1.), vec3(.80, .87, .93), uGris)",
-    plus: {heure: "return c * mix(vec3(1.), mix(OMBRE_J, SOLEIL_J, l) / mix(O_J, S_J, l), uGris);"}}, {eclat: false});
+    plus: {heure: "return c * mix(vec3(1.), mix(OMBRE_J, SOLEIL_J, l) / mix(O_J, S_J, l), uGris);", peint: `mix(vec3(1.), ${PEINT}, uGris)`}}, {eclat: false});
 }
 /* ---- le ciel : le soleil bas et la lune sont au sud-ouest, comme le soleil de l'après-midi ; ce qui passe derrière les nuages les cherche dans l'image de ce décor, sur deux rangées (col.js) ---- */
 {

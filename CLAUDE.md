@@ -12,7 +12,8 @@ Cette branche (`bulle-b-jeu`) n'a pas d'histoire commune avec `main` : elle ne p
 - `python tests/poids.py` : le poids de chaque pièce du vestiaire (~35 s) ; à lancer dès qu'on touche à une pièce du cycliste ou du vélo.
 - `node tests/cable.cjs`, `coeur_vent.cjs`, `resistance.cjs`, `tacx.cjs`, `masse.cjs`, `effort.cjs`, `salle.mjs` : les règles seules, sans image. `page.py` a aussi besoin de node dans le PATH (duo, faux_ami).
 - `outils/essai.py` : ouvrir le jeu dans un script ; `outils/salle_locale.mjs 8791 --ami` puis `?salle=8791` : rouler à deux sur ce PC.
-- `python outils/images_menu.py [nuit …]` : les images du menu, dans chaque ambiance.
+- `python outils/images_menu.py [nuit …] [--page=dist/col-repeint]` : les images du menu, dans chaque ambiance (l'averse : `python outils/vie_menu.py [page]`). La vue est `VUE`, celle de la nuit `LUNE` : elle regarde la lune, pas le volcan.
+- `python outils/col_essai.py dossier 930 945` : le petit col vu à ces mètres-là, dans le vrai jeu ; `tour=25`, `passages`, `scintille`, `surpeint` : tout est dans son en-tête. **Un essai du petit col** (`?diag=1`) charge ses sept morceaux de décor, trop pour ce PC : toujours `&morceaux=3` (ceux qu'on veut) ou `&tous=0` (comme en vrai).
 - `python outils/velo/tour.py --libre nom=dossier [nom=dossier …] [--sec 40]` : la mesure sur l'écran du vélo (par ADB), deux cyclistes, câble et ventilateur coupés ; il referme tout. PC au repos ; 560 s au plus (`--de 1450` : partir de ce mètre).
   Seulement quand Kiki vient de dire que le vélo est libre.
 - `python outils/velo/visite.py --libre` : la voie verte sur l'écran du vélo en mode de test (`?test=1`, `code/ecrans/visite.js`) : vitesse, pause, reculer, sauter, drapeau ; les images signalées arrivent dans `dist-club/signalements/`. « Fini » referme tout. `--pc` : pareil, sur ce PC.
@@ -32,13 +33,14 @@ Cette branche (`bulle-b-jeu`) n'a pas d'histoire commune avec `main` : elle ne p
 | `code/appareils` | le vélo (câble, Bluetooth, Tacx), la résistance et les 16 rapports, le ventilateur, le cœur, le rapport de sortie, les faux appareils |
 | `code/ecrans` | menu, options, salon, signaler, plein écran, veille |
 | `coureur` | le cycliste et son vélo, fabriqués par le code (squelette, gestes, habits, pièces) |
-| `niveau` | le décor **tout fait** : formes et couleurs (`monde.gz`), six images, la route (`route.bin`) |
-| `ambiances` | les images des autres heures et de la neige (ciel, nuages, lumière du sol), faites par `atelier/ambiances.py` |
+| `niveau-col` | le décor du petit col **tout fait**, en sept morceaux échangés en roulant : formes et couleurs (`monde.gz`, `monde-1.gz`…), images, la route (`route.bin`) ; fait par `atelier/col.py` puis `outils/alleger.py col` (`PLAN.md`, « Repeindre le petit col ») |
+| `ambiances-col` | ce que chaque heure y change (sols, ciels, nuages), fait par `atelier/col.py` |
+| `niveau`, `ambiances` | l'ancien décor du petit col et ses heures : les autres circuits y prennent les images qu'ils n'ont pas ; ne pas les effacer |
 | `menu` | images et polices |
-| `atelier` | refaire `niveau/` |
+| `atelier` | refaire les décors |
 | `serveur` | la salle « rouler à deux » |
 
-**Le décor n'est pas construit au chargement** : il est lu. Il est fabriqué par `python atelier/niveau.py` (40 s à 2 min ; `--essai` : fichiers moins serrés ; il faut
+**Le décor n'est pas construit au chargement** : il est lu. **Celui du petit col** se refait par `python atelier/col.py` et les fichiers `col_*.py` : l'ordre à suivre, ce que fait chaque fichier et les règles sont dans `PLAN.md`, « Repeindre le petit col ». Ce qui suit vaut pour l'ancien, gardé pour les autres circuits : il est fabriqué par `python atelier/niveau.py` (40 s à 2 min ; `--essai` : fichiers moins serrés ; il faut
 numpy, scipy, opencv, Pillow), qui réécrit `niveau/` en entier. Rien ne se retouche à la main dans `niveau/`.
 
 | Fichier de `atelier/` | Ce qu'on y change |
@@ -107,6 +109,7 @@ Cinq ambiances, choisies au menu par de petites images, plus « Vraie heure » :
 - `LUMIERE` dans un shader est remplacé par la lumière de l'ambiance quand la carte graphique le prépare ; ce qui est entre `@NUIT` et `NUIT@` n'existe que la nuit, entre `@NEIGE` et `NEIGE@` que sous la neige. Toute matière qui
   s'en sert passe par `matiere(…)`, jamais par `new THREE.ShaderMaterial` (elle disparaîtrait sans erreur ; l'essai `ambiances` compte les programmes ratés).
 - Le calcul se fait aux sommets, sauf le phare sur le sol : sur l'écran du vélo, une opération par point coûte ~0,15 ms par image.
+- **Au petit col** (28/12), ces heures passent par `code/monde/col_heures.js` : l'atelier a peint l'après-midi et noté la part de soleil de chaque chose ; on enlève cette lumière, on met celle de l'heure. Seul le sol a ses images (`ambiances-col/`).
 - **Une autre ambiance** : une ligne dans `AMBIANCES`, ses images dans `atelier/ambiances.py`, son bouton dans `HEURES` (menu.js), `python outils/images_menu.py`. Après chaque `atelier/niveau.py` : relancer `atelier/ambiances.py` (la lumière du
   couchant et de la neige est peinte sur le relief).
 - Vraie heure (`ambianceDehors`) : la hauteur du soleil au milieu de la France, d'après l'horloge de l'appareil. Rien ne demande où l'on est. Jamais de neige tirée toute seule.
@@ -144,7 +147,7 @@ Valables pour le petit col et pour tout circuit à venir, tiré au sort compris.
 - **Le fond se peint après le reste, du plus proche au plus lointain** (`fondDuCiel` de `ciel.js`, `ORDRE` d'`image.js`) : le décor occupe la profondeur de 0 à 0,99, le ciel et les montagnes de 0,99 à 1. Une matière nouvelle du ciel passe par là, sinon elle disparaît ou se repeint pour rien.
 - **Alléger est la dernière étape de tout niveau, sans exception** (Kiki, 25/12 : « il faut bien la noter pour l'appliquer sur tous les futurs niveaux ») : `python outils/alleger.py <circuit>`, puis le même avec `--controle` (l'image ne doit pas bouger : 0,1 % au plus). Il roule partout dans le vrai jeu et garde seulement ce qui se voit. Quatre gestes, dans cet ordre :
   1. **Découper** chaque plaque de feuilles au plus près du dessin, à quatre coins (`japon_contours.py`) : une plaque est vide à 70 %, et l'écran du vélo paie chaque point vide. 2. **Ranger** du plus proche au plus lointain (`ranger` de `japon_vert.py`, fait d'avance ; ou `rangerCartes` de `blocs.js`, en roulant). 3. **Retirer** ce qui ne se voit jamais. 4. **Ne montrer** un feuillage que depuis les bouts de route d'où on le voit : c'est ce qui soulage le calcul.
-  Ça ne rend pas un circuit déjà à 29 images/s plus rapide : ça fait de la place pour autre chose (décor, animaux, cyclistes). Une matière qu'on voit au travers (grillage, liseré) ne cache rien : `marque` d'`alleger.py` ne lui donne qu'une partie des points ; sinon les buissons derrière une clôture disparaissent (25/12). Toujours regarder les plus grosses taches du contrôle (`dist/trous/`), même quand la moyenne est bonne. **Un circuit qui a des bêtes** : lancer `atelier/vie_lieux.py` AVANT d'alléger (il cherche les haies et les arbres dans le décor entier, gardé dans `dist/<circuit>-brut/`) ; sur la voie verte, alléger ne découvre aucune cachette (25/12 : 18 800 repères cachés dans les prés, 58 dépassent un peu plus, de 10 points au pire). Un nouveau circuit : une ligne dans `REGLAGES`, et son atelier garde ses fichiers entiers dans `dist/<circuit>-brut/`. Les mesures : `PLAN-VOIE-VERTE.md`, « L'allègement ». Pas encore fait sur le petit col (il n'est pas en morceaux : l'outil ne le lit pas).
+  Ça ne rend pas un circuit déjà à 29 images/s plus rapide : ça fait de la place pour autre chose (décor, animaux, cyclistes). Une matière qu'on voit au travers (grillage, liseré) ne cache rien : `marque` d'`alleger.py` ne lui donne qu'une partie des points ; sinon les buissons derrière une clôture disparaissent (25/12). Toujours regarder les plus grosses taches du contrôle (`dist/trous/`), même quand la moyenne est bonne. **Un circuit qui a des bêtes** : lancer `atelier/vie_lieux.py` AVANT d'alléger (il cherche les haies et les arbres dans le décor entier, gardé dans `dist/<circuit>-brut/`) ; sur la voie verte, alléger ne découvre aucune cachette (25/12 : 18 800 repères cachés dans les prés, 58 dépassent un peu plus, de 10 points au pire). Un nouveau circuit : une ligne dans `REGLAGES`, et son atelier garde ses fichiers entiers dans `dist/<circuit>-brut/`. Les mesures : `PLAN-VOIE-VERTE.md`, « L'allègement ». Fait sur le petit col le 28/12, avec son nouveau décor (`col`).
 - **À chaque point, couleurs en `mediump`** ; `highp` seulement pour une place dans une image, une position ou une dérivée fine (la carte graphique du vélo distingue les deux, pas celle du PC : le vérifier sur le vélo).
 - **Ce qui est plus fin qu'un point au loin pétille** : `loin` de `Solides.quads` (`ouvrages.py`) dit la part de clarté qu'une face claire garde passé 80 m. Une glissière est un profil fermé : aucun poteau ne se voit au travers.
 - Ses goûts : net, sobre, rien qui clignote, pas de décoration inutile, jamais d'objet grossier, bruitages sans musique ; une pente douce se dit par un dégradé,

@@ -12,7 +12,7 @@ AMBIANCES.jour = Object.assign({}, AMBIANCES.jour, {eclat: false, glsl: JOUR.rep
   vec3 air(vec3 c, float d) { return c; }
   vec3 finiPoint(vec3 c, float d, float p) { return c; }
   vec3 perso(vec3 c, vec3 d, float z) { vec4 b = brumeJ(cameraPosition + d, z); return c * b.a + b.rgb; }
-  const float GRAINJ = 1., PIED_J = .6; vec3 heureJ(vec3 c, float l, float e, vec3 w) { return c; } vec3 solJ(vec4 k, float r) { return k.rgb; } vec3 loinJ() { return vec3(1.); }
+  const float GRAINJ = 1., PIED_J = .6; vec3 heureJ(vec3 c, float l, float e, vec3 w) { return c; } vec3 peintJ(vec3 c, float l, float h) { return c; } vec3 solJ(vec4 k, float r) { return k.rgb; } vec3 loinJ() { return vec3(1.); }
   void feuillesJ(inout vec3 s, inout vec3 c, float l, float e, vec3 w) {} vec3 herbeJ(vec3 c, float l, float e, vec3 w) { return c * 1.66; }`});
 AMBIANCE.A = AMBIANCES[AMBIANCE.cle];
 const ARRIVER = {bande: null}; function bandeMaj() {}   // une boucle : pas de bandeau d'arrivée (suite.js)
@@ -32,7 +32,7 @@ MATIERES.jsol = jmatiere(`attribute float aO; varying highp vec4 vU; varying vec
 MATIERES.jloin = jmatiere("varying highp vec4 vU; varying vec4 vB; void main() { vec4 q = viewMatrix * vec4(position, 1.); vU = vec4(uv, (vec2(position.x, -position.z) - vec2(-1700., -3100.)) / 6144.); vB = brumeJ(position, -q.z); gl_Position = projectionMatrix * q; }",
   LUMIERE + " uniform sampler2D uForet, uPays; varying highp vec4 vU; varying vec4 vB; void main() { vec4 k = texture2D(uPays, vU.zw); vec3 c = k.rgb * mix(vec3(1.), texture2D(uForet, vU.xy).rgb * (.46 + 1.08 * texture2D(uForet, vU.yx * .19 + .37).g) * 1.98, k.a * .84); gl_FragColor = vec4(c * loinJ() * vB.a + vB.rgb, 1.); }", {uForet: AUVERGNE.foret, uPays: AUVERGNE.pays});
 MATIERES.jbati = jmatiere(`attribute vec4 aC; varying highp vec2 vU; varying vec4 vB; varying vec3 vC; @NEIGE varying vec4 vN; NEIGE@
-    void main() { vec4 q = viewMatrix * vec4(position, 1.); vU = uv; vB = brumeJ(position, -q.z); float k = floor(aC.a * 255. + .5), h = floor(k * .03125), e = floor((k - h * 32.) * .125), l = (k - h * 32. - e * 8.) / 7.; vC = heureJ(aC.rgb * 2., l, e / 3., position) * vB.a;
+    void main() { vec4 q = viewMatrix * vec4(position, 1.); vU = uv; vB = brumeJ(position, -q.z); float k = floor(aC.a * 255. + .5), h = floor(k * .03125), e = floor((k - h * 32.) * .125), l = (k - h * 32. - e * 8.) / 7.; vC = aC.rgb * 2.; vC = heureJ(uv.y > .9688 ? peintJ(vC, l, h) : vC, l, e / 3., position) * vB.a;
       @NEIGE vN = vec4(mix(OMBRE_J, SOLEIL_J, l) * vec3(.94, .955, .985) * vB.a, smoothstep(.62, .92, h / 7.)); NEIGE@ gl_Position = projectionMatrix * q; }`,
   "uniform sampler2D uBati; varying highp vec2 vU; varying vec4 vB; varying vec3 vC; @NEIGE varying vec4 vN; NEIGE@ void main() { vec3 c = texture2D(uBati, vU).rgb * vC; @NEIGE c = mix(c, vN.rgb, vN.a); NEIGE@ gl_FragColor = vec4(c + vB.rgb, 1.); }", {uBati: AUVERGNE.bati});
 /* le vent : une houle lente, la même qu'au Japon */

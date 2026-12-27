@@ -14,7 +14,7 @@ ASSEZ = {"jfeuilles": 40, "jherbe": 10, "feuilles": 24, "touffes": 10}   # le pl
 PART, BEAU, PAQUET, SEULE, TROU = .02, 250, 12, 4, REGLAGES[CIRCUIT].get("trou", {})   # un bouquet montre au moins 2 % de ce qu'il fait peindre, ou 250 points d'un coup ; un carreau de feuillage n'est dessiné que d'où il montre 12 points ; une carte dont le départ ouvre un trou de 2 points reste ; SEULE : un feuillage rangé à part, un par un (blocs.js, rangerCartes), se dessine d'où il montre 4 points
 faire = fabriquer.page   # (le dossier de la page, le nom du niveau) -> la page
 if CIRCUIT == "col":   # le petit col : la page principale du jeu, qui n'a pas de circuit.json
-    import col_essai; faire = lambda sortie, _: fabriquer.page(sortie)
+    import col_essai; from col_roules import SUITE; faire = lambda sortie, _: fabriquer.page(sortie)
 nom = lambda k: f"monde-{k}.gz" if k else "monde.gz"
 dessin = lambda n: next(d / f"{n}.webp" for d in (NIVEAU, ICI / "niveau") if (d / f"{n}.webp").exists())   # ce qu'un circuit n'a pas à lui vient du petit col (fabriquer.py)
 
@@ -134,7 +134,7 @@ def controle(k, u0, u1, page):
 
 def principal():
     CIRCUIT == "col" and "--controle" not in sys.argv and col_essai.preparer()
-    long = (NIVEAU / "route.bin").stat().st_size // 40; suite = col_essai.ROULES_ if CIRCUIT == "col" else json.loads((NIVEAU / "circuit.json").read_text(encoding="utf-8"))["morceaux"]["suite"]; ROULES = [(a, b) for (a, _), (b, _) in zip(suite, suite[1:])]; lignes = -(-(-(-long // 8)) // 8)
+    long = (NIVEAU / "route.bin").stat().st_size // 40; suite = SUITE if CIRCUIT == "col" else json.loads((NIVEAU / "circuit.json").read_text(encoding="utf-8"))["morceaux"]["suite"]; ROULES = [(a, b) for (a, _), (b, _) in zip(suite, suite[1:])]; lignes = -(-(-(-long // 8)) // 8)
     seuls = [int(a) for a in sys.argv[1:] if a.isdigit()] or range(len(ROULES)); debut = lambda k: ROULES[k][0] - 6 if k else suite[-1][0] - long - 2   # le premier morceau sert aussi sur l'élan, avant la ligne
     PAGE = ICI / "dist" / next((a[7:] for a in sys.argv if a.startswith("--page=")), CIRCUIT)   # --page=japon-2 : pour en lancer deux à la fois
     if "--controle" in sys.argv: page = faire(PAGE, NIVEAU.name).parent; [controle(k, *ROULES[k], page) for k in seuls]; return
