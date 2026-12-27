@@ -58,7 +58,7 @@ function matieresAdversaire() {
       vec4 r = projectionMatrix * vec4(v.xy, v.z - .04, 1.); q.z = r.z / r.w * q.w; gl_Position = q; }`, ...ENCRE_TRAIT(lisse)});
   const voile = {side: THREE.DoubleSide, transparent: true, depthWrite: false, vertexShader: `attribute vec4 aPiece; ${OS_ADV(n)} uniform vec3 uPieces[${m}]; varying vec3 vC, vN; varying float vLoin;
     void main() { vC = uPieces[int(aPiece.x + .5)]; vN = NORMALE; vec4 q = viewMatrix * LIEU; vLoin = -q.z; gl_Position = projectionMatrix * q; }`, fragmentShader: matiereVoile().fragmentShader};
-  const bord = trait(true); if (PEINT) bord.fragmentShader = `${LUMIERE} varying float vTrait; void main() { gl_FragColor = vec4(${NOIR}, vTrait * .55); }`;   // plus de trait noir : un bord à peine foncé, qui adoucit l'escalier
+  const bord = trait(true); if (PEINT) bord.vertexShader = bord.vertexShader.replace(/vTrait = .5 \* mix\(.3, 1., k\); return mix\(.7, 2.05, k\);/, "vTrait = mix(.18, .34, k); return mix(.6, 1.1, k);");   // plus de trait noir : un bord d'un point, à peine foncé, qui adoucit l'escalier
   return ADV.matieres = {corps: PEINT ? peint : corps, trait: trait(false), lisere: bord, voile};
 }
 class Adversaire {
