@@ -285,11 +285,25 @@ def cuire(L, scene, distance, rayons=40):
 def uv(c, q): return np.c_[c.x + .5 + q[:, 0] / max(c.l, 1e-9) * (c.nx - 1), c.y + .5 + q[:, 1] / max(c.h, 1e-9) * (c.ny - 1)] / TAILLE
 
 
-def aux_coins(scene, P, N, rayons=24):
-    """la lumière aux coins de triangles (n, 3, 3), prise un peu vers leur milieu"""
+def sortir(scene, Q, P, N):
+    """les faces d'un rocher à demi pris dans un plus gros : un coin pris dedans était noir, et son noir coulait sur ce qui dépasse ; sa lumière se prend au point libre le plus proche, sur la même face -> les points, les faces prises tout entières"""
+    s = scene.socle; w = np.array([(i, j, 14 - i - j) for i in range(1, 13) for j in range(1, 14 - i)]) / 14; X = np.einsum("ij,kjl->kil", w, P)
+    def pris(p):   # vers l'extérieur de la face, ou un peu plus haut, la première chose touchée se voit par-derrière
+        n = np.repeat(N[:, :1], p.shape[1], 1).reshape(-1, 3); o = np.ascontiguousarray(p.reshape(-1, 3) + n * .03, "f4"); m = np.zeros(len(o), bool)
+        for d in (n, un(n + [0, .9, 0])): r = s.S.run(o, np.ascontiguousarray(d, "f4"), output=1); q = r["primID"]; m |= (q >= 0) & (r["tfar"] < 4) & ((s.N[q] * d).sum(1) > 0)
+        return m.reshape(p.shape[:2])
+    a, b = pris(Q), pris(X) | (hauteurs(scene, X.reshape(-1, 3)).reshape(X.shape[:2]) < .02); a &= ~b.all(1)[:, None]; d = np.linalg.norm(Q[:, :, None] - X[:, None], axis=3); d[np.broadcast_to(b[:, None], d.shape)] = np.inf; return np.where(a[..., None], np.take_along_axis(X, d.argmin(2)[..., None], 1), Q), b.all(1)
+
+
+def aux_coins(scene, P, N, rayons=24, roche=None):
+    """la lumière aux coins de triangles (n, 3, 3), prise un peu vers leur milieu ; roche : ceux qui sont à un rocher. Là, deux triangles d'une même face ont la même lumière au coin qu'ils partagent : sinon, l'ombre d'un buisson en noircit un seul, bien visible au milieu d'une face plate"""
     d = P.mean(1, keepdims=True) - P; Q = P + d * np.clip(.12 / np.maximum(np.linalg.norm(d, axis=2, keepdims=True), 1e-6), .04, .5); h = hauteurs(scene, Q.reshape(-1, 3)).reshape(Q.shape[:2]); Q[..., 1] += np.where((h < 0) & (h > -1.5), .04 - h, 0)   # un pied enterré prend la lumière du ras du sol
+    r = np.flatnonzero(roche) if roche is not None else []
+    if len(r): Q[r], pris = sortir(scene, Q[r], P[r], N[r])
     K = np.round(np.concatenate([Q, N], 2).reshape(-1, 6) * 100).astype(np.int64); _, u, w = np.unique(K, axis=0, return_index=True, return_inverse=True)
-    return ton(scene.clarte(Q.reshape(-1, 3)[u] + N.reshape(-1, 3)[u] * .03, N.reshape(-1, 3)[u], rayons, 6, .03)[0])[w.ravel()].reshape(-1, 3, 3)
+    E = ton(scene.clarte(Q.reshape(-1, 3)[u] + N.reshape(-1, 3)[u] * .03, N.reshape(-1, 3)[u], rayons, 6, .03)[0])[w.ravel()].reshape(-1, 3, 3)
+    if len(r): _, w = np.unique(np.round(np.c_[P[r].reshape(-1, 3) * 500, N[r].reshape(-1, 3) * 50]).astype(np.int64), axis=0, return_inverse=True); w = w.ravel(); k = np.repeat(~pris, 3); n = np.bincount(w, k); m = np.stack([np.bincount(w, k * E[r][..., c].ravel()) for c in range(3)], 1) / np.maximum(n, 1)[:, None]; E[r] = np.where((n[w] > 0)[:, None], m[w], E[r].reshape(-1, 3)).reshape(-1, 3, 3)
+    return E
 
 
 def eclairer(L, scene):
@@ -297,7 +311,7 @@ def eclairer(L, scene):
     for q in ("pleins", "dessins", "grilles", "loins"):
         B = [b for b in L if getattr(b, q) and getattr(b, "roue", None) is None]   # les ailes s'éclairent dans le jeu, en tournant
         if not B: continue
-        X = [b.tri(q) for b in B]; E = aux_coins(scene, np.concatenate([x[0] for x in X]), np.concatenate([x[1] for x in X])); i = 0
+        X = [b.tri(q) for b in B]; E = aux_coins(scene, np.concatenate([x[0] for x in X]), np.concatenate([x[1] for x in X]), roche=np.concatenate([np.full(len(x[0]), getattr(b, "roche", False)) for b, x in zip(B, X)])); i = 0
         for b, x in zip(B, X): b.__dict__.setdefault("lum", {})[q] = E[i:i + len(x[0])]; i += len(x[0])
 
 

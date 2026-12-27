@@ -345,15 +345,17 @@ ESPACE = {"agave": .9, "barbarie": 1.1, "bougainvillier": 1.2, "laurier": 1., "g
 SEMIS = [(1326, 1392, 1, .9, 9, 1.5, BORD), (1326, 1392, 1, 4, 52, 5, ARBRES), (1326, 1392, -1, 4, 40, 5.5, CHAMP), *(q for a, b in ((1444, 1560), (1622, 1762), (1812, 2662)) for q in ((a, b, 1, .9, 9, 1.0, BORD), (a, b, 1, 4, 52, 5, ARBRES), (a, b, -1, 4, 40, 5.5, CHAMP))),
          (4, 186, 1, 17.5, 36, 2.2, ROCHE), (206, 640, 1, 1.0, 12, 1.8, ROCHE), (206, 640, 1, 9, 30, 3.5, ROCHE), (232, 655, -1, 1.2, 16, 2.0, GREVE), (650, 700, 1, 1., 20, 2., FLEURS), (700, 890, 1, 1., 24, 1.6, FLEURS), (700, 890, -1, 1., 12, 1.6, FLEURS), (700, 890, -1, 6, 46, 3.2, PRES), (700, 890, 1, 10, 26, 6., PRES),
          (890, 1112, 1, 1., 14, 1.6, FLEURS), (890, 1112, 1, 7, 44, 3.4, PRES), (930, 1112, -1, 1., 14, 1.6, FLEURS), (930, 1112, -1, 7, 60, 2.4, PRES), *((a, b, c, 1.1, 15, 1.35, FLEURS) for a, b, c in ((2664, 3012, 1), (3012, 3100, -1), (3092, 3720, 1), (3092, 3720, -1), (3720, 4112, 1), (3720, 4112, -1))), (2664, 3012, -1, .9, 4.2, 2.2, FLEURS), (2664, 3012, 1, 4, 26, 5., ROCHE), (2664, 3090, -1, 13, 62, 6.5, PRES), (3092, 3440, 1, 6, 30, 5., PRES), (3440, 3720, 1, 6, 28, 6., ROCHE), (3100, 3500, -1, 7, 60, 3.6, PRES), (3500, 3720, -1, 11, 60, 4., PRES),
-         (3720, 4040, -1, 8, 52, 3.2, PRES), (3720, 4112, 1, 7, 46, 4., PRES), (1112, 1300, -1, 1.2, 12, 2., FLEURS), (1112, 1300, -1, 6, 40, 5., PRES), (1165, 1326, 1, 1., 12, 1.5, FLEURS), (1165, 1326, 1, 7, 50, 3.2, PRES)]
+         (3720, 4040, -1, 8, 52, 3.2, PRES), (3720, 4112, 1, 7, 46, 4., PRES), (1112, 1300, -1, 1.2, 12, 2., FLEURS), (1112, 1300, -1, 6, 40, 5., PRES), (1165, 1326, 1, 1., 12, 1.5, FLEURS), (1165, 1326, 1, 7, 50, 3.2, PRES),
+         # les talus où l'herbe dorée manque : ils restaient nus au premier plan
+         (206, 300, 1, 1.2, 8, 1.6, ROCHE), (440, 650, 1, 1.2, 12, 1.5, FLEURS), (740, 860, -1, 1.2, 12, 1.8, FLEURS), (940, 1020, 1, 1.2, 13, 1.6, FLEURS), (3110, 3190, -1, 1.2, 13, 1.7, FLEURS), (3230, 3460, -1, 1.2, 13, 1.6, FLEURS), (3590, 3760, -1, 1.2, 14, 1.6, FLEURS)]
 FAMILLES = (("thym", "thym", "genet"), ("thym", "epis", "thym"), ("genet", "epis", "thym"), ("agave", "thym", "epis"), ("thym", "thym", "caprier"), ("epis", "epis", "thym"))
 #        de u0 à u1, côté, de d0 à d1 mètres du bord, un bouquet tous les « pas » mètres : des coussins serrés, le plus gros au milieu, comme dans la vraie garrigue
-BOUQUETS = [(206, 640, 1, 1.4, 11, 11.), (232, 655, -1, 1.6, 13, 10.), (650, 890, 1, 1.5, 20, 9.), (700, 890, -1, 1.5, 24, 10.), (890, 1112, 1, 1.5, 22, 9.), (930, 1112, -1, 1.5, 24, 11.), (1112, 1300, -1, 1.5, 18, 12.), (1165, 1326, 1, 1.5, 18, 12.),
-            (2664, 3012, 1, 1.4, 14, 10.), (3012, 3100, -1, 1.4, 16, 9.), (3092, 3720, 1, 1.5, 16, 9.), (3092, 3720, -1, 1.4, 22, 9.), (3720, 4112, 1, 1.5, 22, 9.), (3720, 4112, -1, 1.4, 24, 9.)]
+BOUQUETS = [(206, 640, 1, 1.4, 11, 6.5), (232, 655, -1, 1.6, 13, 10.), (650, 890, 1, 1.5, 20, 7.), (700, 890, -1, 1.5, 24, 10.), (890, 1112, 1, 1.5, 22, 7.), (930, 1112, -1, 1.5, 24, 11.), (1112, 1300, -1, 1.5, 18, 12.), (1165, 1326, 1, 1.5, 18, 12.),
+            (2664, 3012, 1, 1.4, 14, 10.), (3012, 3100, -1, 1.4, 16, 9.), (3092, 3720, 1, 1.5, 16, 9.), (3092, 3720, -1, 1.4, 22, 7.), (3720, 4112, 1, 1.5, 22, 9.), (3720, 4112, -1, 1.4, 24, 9.)]
 def planter(v):
     """le jardin : les pots et les cours, puis ce qui pousse entre les maisons, au bord de la route et dans les champs"""
     from grece_nappe import BORD as BORD_DALLES, COIN
-    from grece_peinture import garrigue
+    from grece_peinture import garrigue, sans_herbe
     from grece_plantes import Jardin
     from scipy.spatial import cKDTree
     J = v.jardin = Jardin(v); g = np.random.default_rng(91); bati, seme = (emprise(v, -640, -460, 2800, 880, True, q) for q in (True, False)); roule = lambda x, z: float(v.R.roule(np.array([x]), np.array([z]))[0]); libre = lambda x, z, e: seme([x], [z])[0] > e and roule(x, z) > max(e, .75) + .1; terre = lambda P: np.minimum(v.R.roule(*P.T), BORD_DALLES + polygone(COIN, *P.T)) > .97; pris = {}
@@ -370,14 +372,22 @@ def planter(v):
     seules = [q for q in v.plantes if q[0] in ("grimper", "geranium", "basilic", "agave") or not J.murs.dedans(q[1:4])]; J.enfermees = len(v.plantes) - len(seules); v.plantes = seules   # derrière un mur de jardin, il y avait parfois la maison du voisin
     for q in v.plantes: J.grimper(*q[1:]) if q[0] == "grimper" else J.planter(*q[:4], q[4] if q[4] is not None else 1., *q[5:])
     for i, q in enumerate(SEMIS): talus(*q, 200 + i)
+    def bouquet(h, c, u):
+        F = FAMILLES[h.integers(len(FAMILLES))]; n = h.integers(4, 9); r = h.uniform(.9, 2.0)
+        for i in range(n):
+            a = i * 2.4 + h.normal(0, .3) + u; q = r * np.sqrt((i + .15) / n); x, z = c + q * np.array([np.cos(a), np.sin(a)]); f = F[0] if i < 2 else F[h.integers(3)]; k = h.uniform(1.0, 1.45) if i < 2 else h.uniform(.55, 1.05)
+            if libre(x, z, .55 * ESPACE[f] * k) and v.R.eau(np.array([x]), np.array([z]))[0] > 2.5 and place(x, z, .30 * k): J.planter(f, x, float(v.sol([x, z])[0]), z, k * (.75 if f == "agave" else 1.))
     def bouquets(u0, u1, cote, d0, d1, pas, graine):
         h = np.random.default_rng(graine); u = u0
-        while u < u1:
-            u += h.uniform(.55, 1.45) * pas; d = demi(u) + d0 + (d1 - d0) * h.random() ** 1.25; c = v.point(u, d * cote); F = FAMILLES[h.integers(len(FAMILLES))]; n = h.integers(4, 9); r = h.uniform(.9, 2.0)
-            for i in range(n):
-                a = i * 2.4 + h.normal(0, .3) + u; q = r * np.sqrt((i + .15) / n); x, z = c + q * np.array([np.cos(a), np.sin(a)]); f = F[0] if i < 2 else F[h.integers(3)]; k = h.uniform(1.0, 1.45) if i < 2 else h.uniform(.55, 1.05)
-                if libre(x, z, .55 * ESPACE[f] * k) and v.R.eau(np.array([x]), np.array([z]))[0] > 2.5 and place(x, z, .30 * k): J.planter(f, x, float(v.sol([x, z])[0]), z, k * (.75 if f == "agave" else 1.))
+        while u < u1: u += h.uniform(.55, 1.45) * pas; d = demi(u) + d0 + (d1 - d0) * h.random() ** 1.25; bouquet(h, v.point(u, d * cote), u)
+    def combler(u0, u1, cote, graine):   # un tour de plus : jamais dix mètres de talus, près de la route, où presque rien ne pousse
+        h, n = np.random.default_rng(graine), 0
+        for u in np.arange(u0 + 5., u1 - 3., 5.):
+            c = v.point(u, cote * (demi(u) + 5.5)); autour = sum(np.hypot(c[0] - a, c[1] - b) < 5. for i in range(-1, 2) for j in range(-1, 2) for a, b, _ in pris.get((int(c[0] // 6) + i, int(c[1] // 6) + j), ()))
+            if autour < 5: bouquet(h, v.point(u + h.uniform(-2, 2), cote * (demi(u) + h.uniform(2.4, 9.))), u); n += 1
+        return n
     for i, q in enumerate(BOUQUETS): bouquets(*q, 400 + i)
+    v.combles = sum(combler(*q[:3], 500 + i) for i, q in enumerate(BOUQUETS))
     h, J.g = J.g, np.random.default_rng(97)   # les petits jardins fermés, avec leur propre hasard
     for f, x, z, k in v.clos: J.planter(f, x, float(v.sol([x, z])[0]), z, k, roses(J.g) if f == "bougainvillier" else None)
     J.g = h
@@ -388,8 +398,10 @@ def planter(v):
     u, c = (np.concatenate(q) for q in zip(*((np.arange(a, b, p), np.full(len(np.arange(a, b, p)), s)) for a, b, s, p in ((206, 1322, 1, .055), (232, 1322, -1, .055), (2664, 4112, 1, .055), (2664, 4112, -1, .055))))); n = len(u); d = demi(u) + 1.1 + 25 * g.random(n) ** 1.35; P = v.point(u + g.random(n), d * c); q = garrigue(v.R, *P.T)
     k = (g.random(n) < .92 * q ** 1.3) & (bati(*P.T) > .35) & terre(P) & (v.R.eau(*P.T) > 2.); y = v.sol(P); l = g.uniform(.45, 1.0, n) * (.78 + .30 * q); s = g.choice(6, n, p=(.36, .16, .35, .05, .03, .05)); J.touffe += [(x, h - .03, z, a, a * .63, e) for (x, z), h, a, e in zip(P[k], y[k], l[k], s[k])]; v.herbes = int(k.sum())
     # les fleurs des champs, au printemps : réunies en plages, une couleur par plage ; ni au port, ni sur la falaise rouge
-    u, c = (np.concatenate(q) for q in zip(*((np.arange(a, b, p), np.full(len(np.arange(a, b, p)), s)) for a, b, s, p in ((646, 1322, 1, .075), (646, 1322, -1, .075), (1322, 2660, 1, .12), (2664, 4112, 1, .075), (2664, 4112, -1, .075))))); n = len(u); d = demi(u) + 1.05 + 19 * g.random(n) ** 1.45; P = v.point(u + g.random(n), d * c); B = np.array([bruit(*P.T, t, s) for t, s in ((15., 301), (17., 302), (13., 303), (15., 304))]); q = B.argmax(0)
-    k = (B.max(0) + g.normal(0, .13, n) > 1.42) & (bati(*P.T) > .35) & terre(P) & (v.R.eau(*P.T) > 3.); s = np.array([(8, 9, 9, 14), (10, 11, 11, 14), (12, 12, 12, 15), (13, 13, 15, 15)])[q, g.integers(0, 4, n)]; l = g.uniform(.46, .80, n); y = v.sol(P); J.touffe += [(x, h - .03, z, a, a * .63, e) for (x, z), h, a, e in zip(P[k], y[k], l[k], s[k])]; v.fleurs = int(k.sum())
+    v.fleurs = 0
+    for g, L in ((g, ((646, 1322, 1, .075), (646, 1322, -1, .075), (1322, 2660, 1, .12), (2664, 4112, 1, .075), (2664, 4112, -1, .075))), (np.random.default_rng(98), ((480, 646, 1, .075),))):
+        u, c = (np.concatenate(q) for q in zip(*((np.arange(a, b, p), np.full(len(np.arange(a, b, p)), s)) for a, b, s, p in L))); n = len(u); d = demi(u) + 1.05 + 19 * g.random(n) ** 1.45; P = v.point(u + g.random(n), d * c); B = np.array([bruit(*P.T, t, s) for t, s in ((15., 301), (17., 302), (13., 303), (15., 304))]); q = B.argmax(0)
+        k = (B.max(0) + g.normal(0, .13, n) > 1.42 - .5 * sans_herbe(*P.T)) & (bati(*P.T) > .35) & terre(P) & (v.R.eau(*P.T) > 3.); s = np.array([(8, 9, 9, 14), (10, 11, 11, 14), (12, 12, 12, 15), (13, 13, 15, 15)])[q, g.integers(0, 4, n)]; l = g.uniform(.46, .80, n); y = v.sol(P); J.touffe += [(x, h - .03, z, a, a * .63, e) for (x, z), h, a, e in zip(P[k], y[k], l[k], s[k])]; v.fleurs += int(k.sum())
     d = cKDTree(v.clos_ligne).query([(q[0], q[2]) for q in J.touffe])[0]; J.touffe = [q for q, e in zip(J.touffe, d) if e > .2 + .45 * q[3]]   # une touffe à cheval sur un mur de jardin dépassait du côté de la rue
 
 

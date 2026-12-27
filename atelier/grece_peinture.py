@@ -22,7 +22,13 @@ def garrigue(R, x, z, f=None):
     from grece_bout import VIGNES
     x, z = np.asarray(x, float).ravel(), np.asarray(z, float).ravel(); f = paquets(R.roule, x, z) if f is None else f; n = .60 * bruit(x, z, 58, 61) + .62 * bruit(x, z, 21, 62) + .46 * bruit(x, z, 7.5, 63) + .24 * bruit(x, z, 3.2, 64)
     D, U, _, c = R.voie.place(x, z, 60.)[:4]; d = -D * c; vigne = sum(lisse(a - 2, a + 1, U) * lisse(b + 2, b - 1, U) * lisse(p - 1.5, p, d) * lisse(q + 2, q, d) for a, b, p, q in VIGNES)
-    return (.12 + .88 * lisse(-.42, .74, n)) * lisse(.5, 2.9, f) * lisse(1.5, 5., R.eau(x, z)) * (1 - .8 * vigne) * (1 - .92 * lisse(26, -14, polygone(SOLIDE, x, z)))
+    plus = .9 * lisse(.15, .95, .85 * bruit(x, z, 17, 67) + .50 * bruit(x, z, 6.5, 68)) * lisse(34, 18, f)   # près de la route, jamais quarante mètres de talus nu : de petites plages de plus
+    return np.maximum(.12 + .88 * lisse(-.42, .74, n), plus) * lisse(.5, 2.9, f) * lisse(1.5, 5., R.eau(x, z)) * (1 - .8 * vigne) * (1 - .92 * lisse(26, -14, polygone(SOLIDE, x, z)))
+
+
+def sans_herbe(x, z):
+    """là où l'herbe dorée manque sur des dizaines de mètres (1), les fleurs prennent sa place"""
+    return lisse(.15, -.55, .60 * bruit(x, z, 58, 61) + .62 * bruit(x, z, 21, 62))
 
 
 def raideur(R, x, z, pas=1.):
@@ -40,7 +46,8 @@ def talus(R, x, z):
         if not hasattr(R, "ilots"):   # du côté du port, une seule grande falaise rouge : les pans de moins de 1 500 m², perdus dans la pente dorée, y faisaient une tache ou un trait
             X, Z = np.meshgrid(np.arange(-620., -150), np.arange(-990., 300)); H = paquets(R.hauteur, X.ravel(), Z.ravel()).reshape(X.shape); r = np.hypot(*np.gradient(H)); m = (r - .9 * paquets(base, X.ravel(), Z.ravel()).reshape(X.shape) > .4) & (X + .35 * np.clip(Z, -400, 400) < -262) & (H > -.5)
             L, n = ndimage.label(m, np.ones((3, 3))); grand = np.r_[False, ndimage.sum(np.hypot(1, r), L, np.arange(1, n + 1)) > 1500][L]; R.ilots = ndimage.gaussian_filter((ndimage.binary_dilation(m & ~grand, iterations=4) & ~ndimage.binary_dilation(grand, iterations=2)).astype(float), 1.2)
-    return .9 * base(x, z) + 1.5 * ndimage.map_coordinates(R.ilots, [z + 990, x + 620], order=1, mode="constant")
+    cap = lisse(10, 7, polygone(grece_trace.PLACES["cap"], x, z)) * lisse(7, 10, R.voie.place(x, z, 60.)[0])   # la chapelle du cap est bâtie sur la roche : sous le mur de sa terrasse, elle se montre
+    return .9 * base(x, z) * (1 - cap) + 1.5 * ndimage.map_coordinates(R.ilots, [z + 990, x + 620], order=1, mode="constant")
 
 
 def roche(R, x, z, raide, f):
