@@ -28,7 +28,7 @@ def ouvrir(b, x, y, l, h, sorte, tons, arc=0., prof=.2, cadre=None, volets=None,
     L = np.c_[F, np.full(len(F), o)]; f = b.fin; b.pres = True; b.ruban(np.r_[L, L[:1]], -O * prof, b.ton if getattr(b, "ton", None) is not None else BLANC); b.pres = False; b.fin = 1
     if cadre is not None: G = forme(x, y, l, h, arc, 8, .13); G[:2, 1] = y; b.plan((0, 0, o + .035), S, Y, bande(F, G), cadre)
     if rebord is not None: b.bloc((x - .10, y - .09, o), (x + l + .10, y, o + .09), rebord, "bd")
-    for i in range(seuil): b.bloc((x - .16 - .06 * i, y - .17 * (i + 1) if pied is None or i < seuil - 1 else min(pied, y - .17 * (i + 1)), o - .02), (x + l + .16 + .06 * i, y - .17 * i - .012, o + .30 + .28 * i), BLANC, "bd")   # un doigt plus bas que le creux de la porte : jamais deux sols au même endroit
+    for i in range(seuil): b.bloc((x - .16 - .06 * i, y - .17 * (i + 1) if pied is None or i < seuil - 1 else min(pied, y - .17 * (i + 1)), o - .02), (x + l + .16 + .06 * i, y - .17 * i - .006, o + .30 + .28 * i), BLANC, "bd")   # à peine plus bas que le creux de la porte : jamais deux sols au même endroit ; à douze millimètres, un fin pointillé gris se voyait au pied des portes
     b.fin = f
     if volets is not None: b.dessin((x - .03 - l * .52, y, o + .045), S, Y, (l * .52, h - arc), "volet", volets); b.dessin((x + l + .03, y, o + .045), S, Y, (l * .52, h - arc), "volet", volets)
     return F
@@ -65,10 +65,10 @@ fenetre = lambda b, x, y, tons, l=.85, h=1.05, arc=0., sorte="fenetre", **k: ouv
 
 
 # ---- les corps ----
-def corps(b, w, p, bas, haut, ton, facade=True, dos=True, sans=""):
-    """les murs d'une maison, sauf la façade ; p : sa profondeur"""
-    if "s" not in sans: b.plan((0, bas, -p), O, Y, (p, haut - bas), ton, bords=(-O, O, None, Y))
-    if "S" not in sans: b.plan((w, bas, 0), -O, Y, (p, haut - bas), ton, bords=(O, -O, None, Y))
+def corps(b, w, p, bas, haut, ton, facade=True, dos=True, sans="", arete=Y):
+    """les murs d'une maison, sauf la façade ; p : sa profondeur ; arete : ce qu'il y a au-dessus des côtés (rien d'autre qu'eux si une voûte les prolonge)"""
+    if "s" not in sans: b.plan((0, bas, -p), O, Y, (p, haut - bas), ton, bords=(-O, O, None, arete))
+    if "S" not in sans: b.plan((w, bas, 0), -O, Y, (p, haut - bas), ton, bords=(O, -O, None, arete))
     if dos: b.plan((w, bas, -p), -S, Y, (w, haut - bas), ton, bords=(S, -S, None, Y))
 
 
@@ -93,8 +93,8 @@ def arche(w, y, r, n=10, x=0.): t = np.linspace(0, np.pi, n + 1); return np.c_[x
 def voute(b, w, p, bas, naissance, r, ton, trous=(), fronton=.24, e=.32, simple=False, dos=True):
     """une maison voûtée : la façade ronde dépasse un peu, la voûte file derrière"""
     n = 6 if simple else 10; A, B = arche(w, naissance, r + fronton, n), arche(w, naissance, r, n); z = lambda L, o: np.c_[L, np.full(len(L), o)]; mur(b, np.r_[[(0, bas), (w, bas)], A], trous, ton)
-    b.ruban(z(A, 0), -O * e, ton, -1); b.ruban(z(B, -e), -O * (p - e), ton, -1); q = np.r_[A, B[::-1]]; b.plan((w, 0, -e), -S, Y, np.c_[w - q[:, 0], q[:, 1]], ton)
-    corps(b, w, p, bas, naissance, ton, dos=False)
+    b.ruban(z(A, 0), -O * e, ton, -1, O); b.ruban(z(B, -e), -O * (p - e), ton, -1); q = np.r_[A, B[::-1]]; b.plan((w, 0, -e), -S, Y, np.c_[w - q[:, 0], q[:, 1]], ton)
+    corps(b, w, p, bas, naissance, ton, dos=False, arete=None)
     if dos: q = np.r_[[(0, bas), (w, bas)], B]; b.plan((w, 0, -p), -S, Y, np.c_[w - q[:, 0], q[:, 1]], ton)
 
 

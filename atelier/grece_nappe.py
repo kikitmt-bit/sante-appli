@@ -6,7 +6,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 import grece_trace, maillage, relief
-from grece_trace import MURETS, PLACES, demi, droite, ligne_muret, paquets, tirer
+from grece_trace import MURETS, MURETS_HAUT, PLACES, demi, droite, ligne_muret, paquets, tirer
 from relief import lisse
 
 QUAI, ROUTE, RUELLE, TERRE = 1, 2, 3, 4   # ce qui se roule : le quai en grandes dalles, la route en béton clair, les ruelles en pierres aux joints blancs, les chemins de terre
@@ -40,24 +40,32 @@ def murets(R):
                 if d[bout] - demi(u[bout]) > 2.: continue
                 k = u[bout] + np.sign(u[bout] - np.median(u)) * np.arange(-2., 5., .1); lire = lambda V: np.stack([np.interp(k, np.arange(R.n), V[:, i]) for i in (0, 1)], 1); w = lire(n) * c[bout]; X = lire(R.axe) + w * (demi(k) + .32)[:, None]; i = np.flatnonzero(grece_trace.polygone(PLACES[nom], *X.T) > .1)[:27:4]; w = -w[i]; w[:1] = D[bout]; P, D = colle(P, X[i]), colle(D, w)
             L.append((P, D))
+    for c, (a, b) in MURETS_HAUT.items():   # ceux de la montée du monastère sont bas : une bande de dalles se voyait derrière, ses joints en pointillé. Le bord des dalles vient en douceur sous le muret, puis s'en écarte de même devant le parvis
+        k = np.arange(max(a - 8, U_HAUT - 4), b - 8.9, .5); lire = lambda V: np.stack([np.interp(k, np.arange(R.n), V[:, i]) for i in (0, 1)], 1); w = lire(n) * c; L.append((lire(R.axe) + w * (demi(k) + .32 + (BORD - .28) * np.maximum(lisse(a, a - 6, k), lisse(b - 16, b - 10, k)))[:, None], -w))
     return L
+
+
+COIN = np.array([(45.9, 13.2), (47.84, 13.2), (48.27, 17.55), (45.9, 17.55)])   # place de l'église : les dalles vont jusqu'au mur de la cour, une langue de sable y restait
+def parterre(R):
+    """le coin de terre devant la maison rose, place des moulins (« massif » de grece_village.py) : ce que son petit mur retient"""
+    A = tirer([(-262.2, 30.4), (-279., 27.86)], .3); A = A[:int((R.voie.place(*A.T)[0] <= demi(1455) + .62).argmax())]; u = np.arange(int(R.voie.place(*A[-1:].T)[1][0]) + 1, 1466); return np.r_[A, (R.axe - droite(R.axe) * (demi(1455) + .62))[u]]
 
 
 def dalles(R, x, z, f=None):
     """la distance au bord de ce qui se roule ; mais BORD, là où finissent les dalles, passe sous le muret d'une place : rien ne dépasse dehors, derrière lui"""
     f = R.roule(x, z) if f is None else f; g = np.array(f, float)
-    if not hasattr(R, "murets"): R.murets = murets(R)
+    if not hasattr(R, "murets"): R.murets, R.parterre = murets(R), parterre(R)
     for P, D in R.murets:
         i = np.flatnonzero((x > P[:, 0].min() - 2) & (x < P[:, 0].max() + 2) & (z > P[:, 1].min() - 2) & (z < P[:, 1].max() + 2)); p = np.c_[x[i], z[i]]; d, j = cKDTree(P).query(p, distance_upper_bound=2.) if len(i) else (i, i); k = np.flatnonzero(d < 2.); i, p, j = i[k], p[k], j[k]
         w = P[1:] - P[:-1]; n = np.c_[-w[:, 1], w[:, 0]] / np.hypot(*w.T)[:, None]; n *= np.where((n * D[:-1]).sum(1) > 0, -1, 1)[:, None]; m = np.maximum(j - 1, 0), np.minimum(j, len(P) - 2)   # n : vers le dehors
         a, b = ((p - P[k]) - w[k] * np.clip(((p - P[k]) * w[k]).sum(1) / (w[k] * w[k]).sum(1), 0, 1)[:, None] for k in m); q = np.hypot(*a.T) - np.hypot(*b.T); n = n[m[0]] * (q < 1e-6)[:, None] + n[m[1]] * (q > -1e-6)[:, None]; a = np.where(q[:, None] < 0, a, b); d = np.hypot(*a.T) * np.where((a * n).sum(1) > 0, 1, -1)   # à un angle, les deux côtés comptent
         w = lisse(1.2, .3, np.abs(d)) * lisse(0, .2, g[i]); g[i] = g[i] * (1 - w) + (BORD + .04 + d) * w   # jamais sur ce qui se roule : les deux bords se croiseraient
-    return g
+    pres = lambda P: np.flatnonzero((x > P[:, 0].min() - 3) & (x < P[:, 0].max() + 3) & (z > P[:, 1].min() - 3) & (z < P[:, 1].max() + 3)); i = pres(R.parterre); g[i] = np.maximum(g[i], BORD - grece_trace.polygone(R.parterre, x[i], z[i])); i = pres(COIN); g[i] = np.minimum(g[i], BORD + grece_trace.polygone(COIN, x[i], z[i])); return g
 
 
 def pave(R, x, z, f):
     """ce qui est pavé sans se rouler, au bord des ruelles et des places du village ; f : la distance au bord de ce qui se roule"""
-    k = (f >= 0) & (f < PAVE); k[k] = dalles(R, x[k], z[k], f[k]) < PAVE; i = np.flatnonzero(k)
+    k = (f >= 0) & (f < PAVE + 1.4); k[k] &= (f[k] < PAVE) | (grece_trace.polygone(COIN, x[k], z[k]) < .05); k[k] = dalles(R, x[k], z[k], f[k]) < PAVE; i = np.flatnonzero(k)
     if not len(i): return k
     a, b = x[i], z[i]; d, u, _, c = R.voie.place(a, b, 60.)[:4]; 
     pres = [np.where(((u > U_TROTTOIR) & (u < np.where(c > 0, SORTIE[1], SORTIE[-1]))) | (u > U_HAUT), d - demi(u), 99.)]
@@ -78,7 +86,7 @@ def aretes(R):
     dedans = lambda p: R.roule(*p.T) < -.06
     for u in (U_QUAI, U_RUELLE, U_CAP, U_HAUT): p, w = R.axe[u], n[u]; d = demi(u) + (6. if u in (U_QUAI, U_CAP) else 0); garder(tirer([p - w * d, p + w * d], .25), dedans)   # en travers de la route
     tour = lambda p: (R.roule(*p.T) > .06) & (R.roule(*p.T) < .84)   # le bout des dalles au pied des murs : coupé d'équerre
-    for u, c in ((U_TROTTOIR, -1), (U_TROTTOIR, 1), (SORTIE[-1], -1), (SORTIE[1], 1), (U_HAUT, -1), (U_HAUT, 1)): p, w = R.axe[u], n[u] * c; garder(tirer([p + w * (demi(u) - .1), p + w * (demi(u) + 1.1)], .05), tour)
+    for u, c in ((U_TROTTOIR, -1), (U_TROTTOIR, 1), (SORTIE[-1], -1), (SORTIE[1], 1), (U_HAUT, -1), (U_HAUT, 1)): p, w = R.axe[u], n[u] * c; garder(tirer([p + w * (demi(u) - .1), p + w * (demi(u) + (.24 if (u, c) == (U_HAUT, 1) else 1.1))], .03), tour)   # à droite, en haut, les dalles s'arrêtent déjà sous le muret
     l = R.branches["suite"]; p, w = l.P[RUE, :2], droite(l.P[:, :2])[RUE]; [garder(tirer([p + w * c * (l.demi - .1), p + w * c * (l.demi + 1.1)], .05), tour) for c in (-1, 1)]
     return L
 

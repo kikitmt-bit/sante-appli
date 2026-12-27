@@ -54,8 +54,8 @@ def ruches(v, u, d, n, g, pas=1.18):
     for i in range(n):
         c = v.point(u + (i // 2 + .5 * (i % 2)) * 2 * pas * .62 + g.normal(0, .08), d + np.sign(d) * 1.55 * (i % 2) + g.normal(0, .10)); e = -v.axe(u)[1] * np.sign(d); a = g.normal(0, .10); e = np.array([e[0] * np.cos(a) - e[1] * np.sin(a), e[0] * np.sin(a) + e[1] * np.cos(a)]); b = v.poser(c, (e[1], -e[0])); b.rue_y = None; b.nu = True; bas, haut = v.dessous(b, -.24, .24, -.21, .21); y = haut + .14; t = RUCHES[(i * 2 + i // 5) % 5]; deux = i % 3 != 1
         for q in (-.17, .17): b.bloc((q - .06, bas - .15, .19), (q + .06, y, -.19), PERLE * .82, "bh")
-        b.bloc((-.26, y, .22), (.26, y + .30, -.22), t, "b"); b.bloc((-.30, y + .02, .32), (.30, y + .05, .20), t * .9); yy = y + .30
-        if deux: b.bloc((-.26, yy + .015, .22), (.26, yy + .22, -.22), t * V(.97, .97, .96), "b"); yy += .22
+        b.bloc((-.26, y, .22), (.26, y + .30, -.22), t, "bh" if deux else "b"); b.bloc((-.30, y + .02, .32), (.30, y + .05, .20), t * .9); yy = y + .30
+        if deux: b.bloc((-.26, yy, .22), (.26, yy + .22, -.22), t * V(.93, .93, .925), "b"); yy += .22   # posées l'une sur l'autre : par le jour laissé entre les deux, on voyait le pré derrière
         b.bloc((-.31, yy, .27), (.31, yy + .075, -.27), PERLE); b.fin = 1; b.bloc((-.15, y + .055, .226), (.15, y + .085, .20), V(.16, .13, .12), "db"); b.fin = 0
 
 

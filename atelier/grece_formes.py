@@ -3,6 +3,7 @@ Chaque face blanche est une « carte » : un rectangle de clarte.webp, l'image d
 (portes, volets) gardent la leur à leurs coins, comme dans batiment.py. fin : 0, toujours dessiné ; 1, de près seulement."""
 import cv2, numpy as np, mapbox_earcut
 from scipy import ndimage
+from scipy.spatial import cKDTree
 import batiment, emballage, grece_lumiere, grece_motifs, motifs
 from batiment import O, S, Y, souder
 from grece_lumiere import HEURE, ton
@@ -35,8 +36,8 @@ class Plan:
     """une face plate : o l'origine, u et v ses directions (u x v sort du mur), dans le pays"""
     def __init__(s, o, u, v, F, trous, ton, fin, lieu, bords): s.a0 = F.min(0); s.l, s.h = F.max(0) - s.a0; s.o, s.u, s.v, s.n = o, u, v, un(np.cross(u, v)); s.V, s.T = decouper(F, trous); s.trous = [np.asarray(t, float) for t in trous]; s.F = F; s.droit = len(F) == 4 and not len(trous) and abs(abs(aire(F)) - s.l * s.h) < 1e-6; s.ton, s.fin, s.lieu, s.bords = ton, fin, lieu, bords
     def coins(s): return s.o + s.V[:, :1] * s.u + s.V[:, 1:] * s.v, s.V - s.a0
-    def points(s, a, b):
-        e = min(.03, s.l * .2), min(.03, s.h * .2); q = s.a0[0] + np.clip(a, e[0], s.l - e[0]), s.a0[1] + np.clip(b, e[1], s.h - e[1]); N = np.broadcast_to(s.n, (len(a), 3)).copy()
+    def points(s, a, b, net=.03):
+        e = min(net, s.l * .2), min(net, s.h * .2); q = s.a0[0] + np.clip(a, e[0], s.l - e[0]), s.a0[1] + np.clip(b, e[1], s.h - e[1]); N = np.broadcast_to(s.n, (len(a), 3)).copy()
         if s.bords is not None:   # le dernier point avant une arête prend un peu de la lumière de l'autre face : l'arête est ronde, comme un mur passé à la chaux
             for k, n in zip((a < 1e-6, a > s.l - 1e-6, b < 1e-6, b > s.h - 1e-6), s.bords):
                 if n is not None: N[k] += np.asarray(n) * .75
@@ -53,9 +54,9 @@ class Plan:
 
 
 class Grille:
-    """une surface courbe ou pliée : une grille de points (n, m, 3) dans le pays ; ce qui tourne de moins de 50 degrés est rond"""
-    def __init__(s, G, ton, fin, lieu):
-        s.G = G; d = lambda x, k: np.r_[0, np.cumsum(np.maximum(np.linalg.norm(np.diff(x, axis=k), axis=2).max(1 - k), 1e-3))]; s.A, s.B = d(G, 0), d(G, 1); s.l, s.h = s.A[-1], s.B[-1]; n, m = G.shape[:2]; s.ton, s.fin, s.lieu, s.droit = ton, fin, lieu, True
+    """une surface courbe ou pliée : une grille de points (n, m, 3) dans le pays ; ce qui tourne de moins de 50 degrés est rond ; bords : l'autre face, le long du premier et du dernier côté, comme pour une face plate"""
+    def __init__(s, G, ton, fin, lieu, bords=(None, None)):
+        s.G, s.bords = G, bords; d = lambda x, k: np.r_[0, np.cumsum(np.maximum(np.linalg.norm(np.diff(x, axis=k), axis=2).max(1 - k), 1e-3))]; s.A, s.B = d(G, 0), d(G, 1); s.l, s.h = s.A[-1], s.B[-1]; n, m = G.shape[:2]; s.ton, s.fin, s.lieu, s.droit = ton, fin, lieu, True
         a, b = G[1:, 1:] - G[:-1, :-1], G[:-1, 1:] - G[1:, :-1]; C = un(np.cross(a, b)); s.C = np.zeros((n - 1, m - 1, 2, 2, 3))   # la normale à chaque coin de chaque case : la moyenne des cases voisines qui tournent peu
         P = np.zeros((n + 1, m + 1, 3)); P[1:-1, 1:-1] = C
         for i in (0, 1):
@@ -66,9 +67,12 @@ class Grille:
                 s.C[:, :, i, j] = un(t)
         s.T = np.array([t for i in range(n - 1) for j in range(m - 1) for t in ((i * m + j, (i + 1) * m + j, (i + 1) * m + j + 1), (i * m + j, (i + 1) * m + j + 1, i * m + j + 1))]); p = G.reshape(-1, 3); s.T = s.T[np.linalg.norm(np.cross(p[s.T[:, 1]] - p[s.T[:, 0]], p[s.T[:, 2]] - p[s.T[:, 0]]), axis=1) > 1e-6]
     def coins(s): return s.G.reshape(-1, 3), np.stack(np.meshgrid(s.A, s.B, indexing="ij"), -1).reshape(-1, 2)
-    def points(s, a, b):
-        e = min(.03, s.l * .2), min(.03, s.h * .2); a, b = np.clip(a, e[0], s.l - e[0]), np.clip(b, e[1], s.h - e[1]); i, j = np.clip(np.searchsorted(s.A, a) - 1, 0, len(s.A) - 2), np.clip(np.searchsorted(s.B, b) - 1, 0, len(s.B) - 2); f, g = ((a - s.A[i]) / (s.A[i + 1] - s.A[i]))[:, None], ((b - s.B[j]) / (s.B[j + 1] - s.B[j]))[:, None]
-        w = ((1 - f) * (1 - g), f * (1 - g), (1 - f) * g, f * g); G = s.G; return w[0] * G[i, j] + w[1] * G[i + 1, j] + w[2] * G[i, j + 1] + w[3] * G[i + 1, j + 1], un(w[0] * s.C[i, j, 0, 0] + w[1] * s.C[i, j, 1, 0] + w[2] * s.C[i, j, 0, 1] + w[3] * s.C[i, j, 1, 1]), .05
+    def points(s, a, b, net=.03):
+        e = min(net, s.l * .2), min(net, s.h * .2); aux_bords = b < 1e-6, b > s.h - 1e-6; a, b = np.clip(a, e[0], s.l - e[0]), np.clip(b, e[1], s.h - e[1]); i, j = np.clip(np.searchsorted(s.A, a) - 1, 0, len(s.A) - 2), np.clip(np.searchsorted(s.B, b) - 1, 0, len(s.B) - 2); f, g = ((a - s.A[i]) / (s.A[i + 1] - s.A[i]))[:, None], ((b - s.B[j]) / (s.B[j + 1] - s.B[j]))[:, None]
+        w = ((1 - f) * (1 - g), f * (1 - g), (1 - f) * g, f * g); G = s.G; N = un(w[0] * s.C[i, j, 0, 0] + w[1] * s.C[i, j, 1, 0] + w[2] * s.C[i, j, 0, 1] + w[3] * s.C[i, j, 1, 1])
+        for k, n in zip(aux_bords, s.bords):
+            if n is not None: N[k] += n * .75
+        return w[0] * G[i, j] + w[1] * G[i + 1, j] + w[2] * G[i, j + 1] + w[3] * G[i + 1, j + 1], un(N), .05
     def dedans(s, a, b): return None
 
 
@@ -83,7 +87,9 @@ class Bati(batiment.Maison):
         """une face plate ; F : (largeur, hauteur), ou un polygone ; elle regarde du côté u x v"""
         F = np.array([(0, 0), (F[0], 0), F, (0, F[1])], float) if np.ndim(F) == 1 else np.array(F, float); F = F[::-1] if aire(F) < 0 else F
         s.cartes.append(Plan(s.poser(np.array(p, float)), s.tourner(u), s.tourner(v), F, trous, ton, s.fin, s.lieu, None if bords is None else [None if b is None else s.tourner(np.array(b, float)) for b in bords])); s.cartes[-1].pres = s.pres
-    def grille(s, G, ton, sens=1): G = s.poser(np.array(G, float)); s.cartes.append(Grille(G if sens > 0 else G[:, ::-1], ton, s.fin, s.lieu)); s.cartes[-1].pres = s.pres
+    def grille(s, G, ton, sens=1, bord=None):
+        """bord : l'autre face, le long du premier côté ; l'arête y est ronde"""
+        G = s.poser(np.array(G, float)); n = None if bord is None else s.tourner(bord); s.cartes.append(Grille(G if sens > 0 else G[:, ::-1], ton, s.fin, s.lieu, (n, None) if sens > 0 else (None, n))); s.cartes[-1].pres = s.pres
     def bloc(s, a, b, ton, sans=""):
         """une boîte blanche, d'un coin à l'autre ; sans : d derrière, f devant, s et S les deux bouts, h le haut, b le bas"""
         a, b = np.minimum(a, b).astype(float), np.maximum(a, b).astype(float); L, H, P = b - a
@@ -93,7 +99,7 @@ class Bati(batiment.Maison):
         if "s" not in sans: s.plan((a[0], a[1], a[2]), O, Y, (P, H), ton, bords=(-O, O, None, Y))
         if "h" not in sans: s.plan((a[0], b[1], b[2]), S, -O, (L, P), ton, bords=(-S, S, O, -O))
         if "b" not in sans: s.plan((a[0], a[1], a[2]), S, O, (L, P), ton)
-    def ruban(s, L, vers, ton, sens=1): L = np.array(L, float); s.grille(np.stack([L, L + np.array(vers, float)], 1), ton, sens)   # une ligne tirée le long de « vers »
+    def ruban(s, L, vers, ton, sens=1, bord=None): L = np.array(L, float); s.grille(np.stack([L, L + np.array(vers, float)], 1), ton, sens, bord)   # une ligne tirée le long de « vers »
 
     # ---- les dessins ----
     def dessin(s, p, u, v, F, motif, tons, trous=(), grille=False, sort=.03):
@@ -122,7 +128,8 @@ class Bati(batiment.Maison):
 
 def ecarter(L):
     """deux faces plates au même endroit, tournées du même côté (le bout d'un muret dans le mur d'une maison) : la carte graphique hésite entre les deux, et ça raye. La plus petite passe derrière -> combien.
-    Pour les calculs (la lumière, ce qui se voit), elle recule d'un centimètre et demi ; dans le jeu, elle reste à sa place et c'est sa profondeur qui recule d'un rien (aTon.w de MATIERES.blanc) : déplacée pour de bon, le mur d'à côté dépasserait d'elle, en pointillé"""
+    Pour les calculs (la lumière, ce qui se voit), elle recule d'un centimètre et demi ; dans le jeu, elle reste à sa place et c'est sa profondeur qui recule d'un rien (aTon.w de MATIERES.blanc) : déplacée pour de bon, le mur d'à côté dépasserait d'elle, en pointillé.
+    Mais si la plus petite est vraiment devant (la joue d'un escalier contre la maison voisine, un peu de travers), c'est la grande qui passe derrière (« apres ») : sinon son coin ressortait, une lame de quelques points de large"""
     from scipy.spatial import cKDTree
     C = [c for b in L if not bouge(b) and getattr(b, "flot", None) is None for c in b.cartes if type(c) is Plan and min(c.l, c.h) > .06]; C.sort(key=lambda c: -c.l * c.h); N = np.array([c.n for c in C]); M = np.array([c.o + (c.a0[0] + c.l / 2) * c.u + (c.a0[1] + c.h / 2) * c.v for c in C]); r = np.array([np.hypot(c.l, c.h) / 2 for c in C]); paires = []
     for a, b in ((0, 1.5), (1.5, 4.), (4., 99.)):   # par taille, pour ne pas comparer chaque pot à chaque façade
@@ -132,9 +139,11 @@ def ecarter(L):
     for i, k in np.unique(np.concatenate(paires), axis=0):   # i : la plus grande
         c, d = C[i], C[k]; P = d.coins()[0] - c.o; x, y = P @ c.u - c.a0[0], P @ c.v - c.a0[1]; x0, x1, y0, y1 = max(x.min(), 0), min(x.max(), c.l), max(y.min(), 0), min(y.max(), c.h)
         if x1 - x0 < .03 or y1 - y0 < .03: continue
-        a, b = (q.ravel() for q in np.meshgrid(x0 + (np.arange(9) + .5) / 9 * (x1 - x0), y0 + (np.arange(9) + .5) / 9 * (y1 - y0))); Q = c.o + (a + c.a0[0])[:, None] * c.u + (b + c.a0[1])[:, None] * c.v; e, f = (Q - d.o) @ d.u - d.a0[0], (Q - d.o) @ d.v - d.a0[1]; m = (np.abs((Q - d.o) @ d.n) < .008) & (e > 0) & (e < d.l) & (f > 0) & (f < d.h)
+        a, b = (q.ravel() for q in np.meshgrid(x0 + (np.arange(9) + .5) / 9 * (x1 - x0), y0 + (np.arange(9) + .5) / 9 * (y1 - y0))); Q = c.o + (a + c.a0[0])[:, None] * c.u + (b + c.a0[1])[:, None] * c.v; e, f = (Q - d.o) @ d.u - d.a0[0], (Q - d.o) @ d.v - d.a0[1]; s = (Q - d.o) @ d.n; m = (e > 0) & (e < d.l) & (f > 0) & (f < d.h)
         for g, u, w in ((c, a, b), (d, e, f)): z = g.dedans(u, w); m &= True if z is None else z
-        if m.any(): vus.setdefault(int(k), []).append(int(i))
+        if not (np.abs(s[m]) < .008).any(): continue
+        if np.median(s[m]) < -.004: c.apres = getattr(c, "apres", []) + [d]
+        else: vus.setdefault(int(k), []).append(int(i))
     for k in sorted(vus): pris = {rang[i] for i in vus[k]}; rang[k] = next(n for n in range(len(pris) + 1) if n not in pris)
     for k, V in vus.items():
         for i in V: a, b = (i, k) if rang[i] < rang[k] else (k, i); C[b].dessous = getattr(C[b], "dessous", []) + [C[a]]   # b passe derrière a
@@ -166,7 +175,7 @@ def ranger(L, glisse):
         if s.any(): v, f, t = v[s], f[s], t[s]; liens.append((np.full(len(v), j), qui[f], S[v] + t * .012 + c.n * .02, np.broadcast_to(c.n, t.shape), t, (S[v] - q) @ c.n))
     J, K, O, N, t, saillie = (np.concatenate(q) for q in zip(*liens)); X = np.ascontiguousarray(P[T], "f4"); XN = np.cross(X[:, 1] - X[:, 0], X[:, 2] - X[:, 0]); R = rtcore_scene.EmbreeScene(); TriangleMesh(R, X); vu = np.zeros(len(J), bool)
     for d in (N, un(N + [0, 1., 0]), un(N + t), un(N - t + [0, .4, 0])): r = R.run(np.ascontiguousarray(O, "f4"), np.ascontiguousarray(d, "f4"), output=1); vu |= (r["primID"] < 0) | ((XN[r["primID"]] * d).sum(1) < 0)   # le dos d'un mur dans toutes les directions : on est dedans
-    B, i = np.unique(np.c_[J, K][vu], axis=0, return_inverse=True); haut = np.zeros(len(B)); np.maximum.at(haut, i.ravel(), saillie[vu]); lien = np.c_[B, 2 + np.ceil(haut / .0003 - .1).astype(int)]
+    B, i = np.unique(np.c_[J, K][vu], axis=0, return_inverse=True); haut = np.zeros(len(B)); np.maximum.at(haut, i.ravel(), saillie[vu]); lien = np.r_[np.c_[B, 2 + np.ceil(haut / .0003 - .1).astype(int)], np.array([(no[id(d)], k, 4) for k, c in enumerate(C) for d in getattr(c, "apres", ())], int).reshape(-1, 3)]
     B = np.array([(no[id(d)], k, 4) for k, c in enumerate(C) for d in getattr(c, "dessous", ())] + lien.tolist()); g = connected_components(coo_matrix((np.ones(len(B)), (B[:, 0], B[:, 1])), shape=(len(C), len(C))), connection="strong")[1]; k = (np.arange(len(B)) < len(B) - len(lien)) | (g[B[:, 0]] != g[B[:, 1]]); tourne = int((~k).sum()); B = B[k]; cran = np.zeros(len(C), int)   # deux murs qui se croisent : chacun derrière l'autre, on laisse
     while True:
         plus = cran.copy(); np.maximum.at(plus, B[:, 1], cran[B[:, 0]] + B[:, 2])
@@ -256,6 +265,29 @@ def hauteurs(scene, P):
     P = np.ascontiguousarray(P, "f4"); d = lambda y: scene.terre.S.run(P, np.tile(np.array([[0, y, 0]], "f4"), (len(P), 1)), query="DISTANCE"); haut = d(1.); return np.where(haut < 60, -haut, np.minimum(d(-1.), 99.))
 
 
+def accorder(K, I, large=.6):
+    """deux morceaux d'un même mur posés bord à bord : au joint, la même lumière des deux côtés, la moyenne, et chacun retrouve la sienne en « large » mètres. Sinon, une marche de deux ou trois pour cent trace une ligne droite au milieu d'un muret bien lisse. Un petit bout posé sur un long mur fait tout le chemin : le mur, lui, ne bouge pas pour deux points. Une grande marche (plus de 10 à 16 %) est une vraie limite d'ombre : on n'y touche pas ; sauf la bande arrondie d'une façade voûtée, qui prolonge le mur : au couchant, son bord doré s'arrêtait d'un trait à la naissance de l'arc"""
+    def bord(c, d, k): n = c.ny if d < 2 else c.nx; r = np.arange(n); q = np.full(n, (k, (c.nx if d < 2 else c.ny) - 1 - k)[d % 2]); return (r, q) if d < 2 else (q, r)
+    X, N, V, C, B, M = [], [], [], [], [], []
+    for c in K:
+        p = c.l / max(c.nx - 1, 1), c.h / max(c.ny - 1, 1)
+        if min(c.nx, c.ny) < 4 or max(p) > .6: continue   # au loin, rien de tout ça ne se voit
+        for d in range(4):
+            j, i = bord(c, d, 0); a, b = i * p[0], j * p[1]; w = c.dedans(np.clip(a, .02, c.l - .02), np.clip(b, .02, c.h - .02)); r = np.arange(len(i)) if w is None else np.flatnonzero(w); y, x = bord(c, d, 1)
+            X.append(c.points(a[r], b[r], 0)[0]); N.append(np.broadcast_to(c.n, (len(r), 3)) if hasattr(c, "n") else c.points(np.clip(a[r], 1e-4, c.l - 1e-4), np.clip(b[r], 1e-4, c.h - 1e-4))[1]); V.append(I[c.y + y[r], c.x + x[r]]); C.append(np.c_[np.full(len(r), len(B)), r]); B.append((c, d, p[d // 2]))
+    X, N, V, C = (np.concatenate(q) for q in (X, N, V, C)); W = cKDTree(X).query(X, 16, distance_upper_bound=.7)[1]; n = len(X); suit = np.r_[(C[1:, 0] == C[:-1, 0]) & (C[1:, 1] == C[:-1, 1] + 1), False]; sens = un(np.where(suit[:, None], np.roll(X, -1, 0) - X, X - np.roll(X, 1, 0)))
+    for w in W.T:
+        for e in (0, 1):   # entre les deux points du bord d'en face les plus proches ; deux bords qui se suivent, pas deux bords qui se croisent
+            a = w - e; k = np.flatnonzero((w < n) & (a >= 0)); k = k[suit[a[k]]]; k = k[(C[a[k], 0] != C[k, 0]) & ((N[a[k]] * N[k]).sum(1) > .95) & (np.abs((sens[a[k]] * sens[k]).sum(1)) > .9)]; a = a[k]; u = X[a + 1] - X[a]; t = np.clip(((X[k] - X[a]) * u).sum(1) / np.maximum((u * u).sum(1), 1e-9), 0, 1)[:, None]; d = np.linalg.norm(X[k] - X[a] - u * t, axis=1); m = d < .02; M.append((k[m], C[a[m], 0], d[m], (V[a] * (1 - t) + V[a + 1] * t)[m]))
+    k, j, d, autre = (np.concatenate(q) for q in zip(*M)); o = np.lexsort((d, j, k)); o = o[np.r_[True, (np.diff(k[o]) != 0) | (np.diff(j[o]) != 0)]]; k, j, autre = k[o], j[o], autre[o]; u, q, m = np.unique(C[k, 0] * len(B) + j, return_inverse=True, return_counts=True); m = m[q]; o = np.lexsort((-m, k)); o = o[np.r_[True, np.diff(k[o]) != 0] & (m[o] > 2)]; k, j, autre = k[o], j[o], autre[o]   # pour chaque point, le bord d'en face qui en touche le plus ; moins de trois, ce n'est pas un joint
+    vus = np.unique(C[k, 0] * len(B) + j); tout = autre - V[k]; ecart = tout * np.where(np.isin(j * len(B) + C[k, 0], vus), .5, 1)[:, None]; fin = np.flatnonzero(np.diff(np.r_[-1, C[k, 0], -1]))
+    for a, b in zip(fin[:-1], fin[1:]):
+        c, d, p = B[C[k[a], 0]]; r, e = C[k[a:b], 1], ecart[a:b]; fond = min(large, (c.l, c.h)[d // 2] / 2); s = np.abs(tout[a:b]).max(1); s = s[[0, -1]].max() if type(c) is Grille and any(q is not None for q in c.bords) and b - a == (c.ny, c.nx)[d // 2] else s[:, None]; g = np.clip((.16 - s) / .06, 0, 1)
+        for z in range(int(fond / p) + 2):
+            y, x = bord(c, d, z); y, x = c.y + y[r], c.x + x[r]; I[y, x] += (e * np.clip(1 - (z - 1) * p / fond, 0, 1) if z else V[k[a:b]] + e - I[y, x]) * g
+    return len(fin) - 1
+
+
 def cuire(L, scene, distance, rayons=40):
     """la lumière de toutes les cartes -> l'image (1 = un mur blanc en plein soleil), et ce qu'elle occupe ; prise à leur vraie place, même pour une face qui a reculé (ecarter) : derrière l'autre face d'un mur sans épaisseur, elle serait noire"""
     K, plein, force = serrer(L, distance); P, N, E, ou, carre = [], [], [], [], []; I = np.zeros((TAILLE, TAILLE, 3), "f4"); vu = np.ones((TAILLE, TAILLE), bool)
@@ -276,17 +308,31 @@ def cuire(L, scene, distance, rayons=40):
         J[z] = ndimage.gaussian_filter(J[z], (.7, .7, 0), mode="nearest")   # le bord d'une ombre en biais, sur ces points de 20 cm, montait en petites marches
     I = ton(I + J).astype("f4"); plat = np.abs(N[:, 1]) > .7; a, b = np.where(plat, P[:, 0], P[:, 0] + P[:, 2]), np.where(plat, P[:, 2], P[:, 1] * 1.6)   # la chaux passée au pinceau : à peine quelques nuances
     pied = np.where(np.abs(N[:, 1]) < .7, np.clip(.88 + .27 * H, .76, 1), 1)[:, None] ** (1.05, .95, .8)   # au ras du sol, une ombre douce ; en ligne droite de part et d'autre du sol, pour suivre une pente sans marches d'escalier
-    I[i, j] *= (1 + .010 * bruit(a, b, 1.7, 91) + .006 * bruit(a, b, .5, 92))[:, None] * pied; return I, dict(cartes=len(K), rempli=round(float(plein), 2), serre=round(float(force), 2), points=len(P))
+    I[i, j] *= (1 + .010 * bruit(a, b, 1.7, 91) + .006 * bruit(a, b, .5, 92))[:, None] * pied; n = accorder(K, I); return I, dict(cartes=len(K), rempli=round(float(plein), 2), serre=round(float(force), 2), points=len(P), joints=n)
 
 
 def uv(c, q): return np.c_[c.x + .5 + q[:, 0] / max(c.l, 1e-9) * (c.nx - 1), c.y + .5 + q[:, 1] / max(c.h, 1e-9) * (c.ny - 1)] / TAILLE
 
 
-def aux_coins(scene, P, N, rayons=24):
-    """la lumière aux coins de triangles (n, 3, 3), prise un peu vers leur milieu"""
+def sortir(scene, Q, P, N):
+    """les faces d'un rocher à demi pris dans un plus gros : un coin pris dedans était noir, et son noir coulait sur ce qui dépasse ; sa lumière se prend au point libre le plus proche, sur la même face -> les points, les faces prises tout entières"""
+    s = scene.socle; w = np.array([(i, j, 14 - i - j) for i in range(1, 13) for j in range(1, 14 - i)]) / 14; X = np.einsum("ij,kjl->kil", w, P)
+    def pris(p):   # vers l'extérieur de la face, ou un peu plus haut, la première chose touchée se voit par-derrière
+        n = np.repeat(N[:, :1], p.shape[1], 1).reshape(-1, 3); o = np.ascontiguousarray(p.reshape(-1, 3) + n * .03, "f4"); m = np.zeros(len(o), bool)
+        for d in (n, un(n + [0, .9, 0])): r = s.S.run(o, np.ascontiguousarray(d, "f4"), output=1); q = r["primID"]; m |= (q >= 0) & (r["tfar"] < 4) & ((s.N[q] * d).sum(1) > 0)
+        return m.reshape(p.shape[:2])
+    a, b = pris(Q), pris(X) | (hauteurs(scene, X.reshape(-1, 3)).reshape(X.shape[:2]) < .02); a &= ~b.all(1)[:, None]; d = np.linalg.norm(Q[:, :, None] - X[:, None], axis=3); d[np.broadcast_to(b[:, None], d.shape)] = np.inf; return np.where(a[..., None], np.take_along_axis(X, d.argmin(2)[..., None], 1), Q), b.all(1)
+
+
+def aux_coins(scene, P, N, rayons=24, roche=None):
+    """la lumière aux coins de triangles (n, 3, 3), prise un peu vers leur milieu ; roche : ceux qui sont à un rocher. Là, deux triangles d'une même face ont la même lumière au coin qu'ils partagent : sinon, l'ombre d'un buisson en noircit un seul, bien visible au milieu d'une face plate"""
     d = P.mean(1, keepdims=True) - P; Q = P + d * np.clip(.12 / np.maximum(np.linalg.norm(d, axis=2, keepdims=True), 1e-6), .04, .5); h = hauteurs(scene, Q.reshape(-1, 3)).reshape(Q.shape[:2]); Q[..., 1] += np.where((h < 0) & (h > -1.5), .04 - h, 0)   # un pied enterré prend la lumière du ras du sol
+    r = np.flatnonzero(roche) if roche is not None else []
+    if len(r): Q[r], pris = sortir(scene, Q[r], P[r], N[r])
     K = np.round(np.concatenate([Q, N], 2).reshape(-1, 6) * 100).astype(np.int64); _, u, w = np.unique(K, axis=0, return_index=True, return_inverse=True)
-    return ton(scene.clarte(Q.reshape(-1, 3)[u] + N.reshape(-1, 3)[u] * .03, N.reshape(-1, 3)[u], rayons, 6, .03)[0])[w.ravel()].reshape(-1, 3, 3)
+    E = ton(scene.clarte(Q.reshape(-1, 3)[u] + N.reshape(-1, 3)[u] * .03, N.reshape(-1, 3)[u], rayons, 6, .03)[0])[w.ravel()].reshape(-1, 3, 3)
+    if len(r): _, w = np.unique(np.round(np.c_[P[r].reshape(-1, 3) * 500, N[r].reshape(-1, 3) * 50]).astype(np.int64), axis=0, return_inverse=True); w = w.ravel(); k = np.repeat(~pris, 3); n = np.bincount(w, k); m = np.stack([np.bincount(w, k * E[r][..., c].ravel()) for c in range(3)], 1) / np.maximum(n, 1)[:, None]; E[r] = np.where((n[w] > 0)[:, None], m[w], E[r].reshape(-1, 3)).reshape(-1, 3, 3)
+    return E
 
 
 def eclairer(L, scene):
@@ -294,7 +340,7 @@ def eclairer(L, scene):
     for q in ("pleins", "dessins", "grilles", "loins"):
         B = [b for b in L if getattr(b, q) and getattr(b, "roue", None) is None]   # les ailes s'éclairent dans le jeu, en tournant
         if not B: continue
-        X = [b.tri(q) for b in B]; E = aux_coins(scene, np.concatenate([x[0] for x in X]), np.concatenate([x[1] for x in X])); i = 0
+        X = [b.tri(q) for b in B]; E = aux_coins(scene, np.concatenate([x[0] for x in X]), np.concatenate([x[1] for x in X]), roche=np.concatenate([np.full(len(x[0]), getattr(b, "roche", False)) for b, x in zip(B, X)])); i = 0
         for b, x in zip(B, X): b.__dict__.setdefault("lum", {})[q] = E[i:i + len(x[0])]; i += len(x[0])
 
 
@@ -430,8 +476,8 @@ def glisser(L, pres=.004):
     k = np.linalg.norm(W - W0, axis=1) > 1e-5; A, D = cKDTree(W0[k]), np.r_[(W - W0)[k], np.zeros((1, 3))]; return lambda P: D[A.query(P, distance_upper_bound=2e-4)[1]]
 
 
-def coudre(P, U, K, T, case, pres=.0025):
-    """les murs cousus entre eux : deux coins au même endroit (à deux millimètres près) deviennent le même, et un bord prend les coins des autres faces qui tombent dessus. Sinon il reste entre deux faces une fente ou un filet bien plus fin qu'un point, et ce qui est derrière y scintille
+def coudre(P, U, K, T, case, pres=.0045):
+    """les murs cousus entre eux : deux coins au même endroit (à quatre millimètres près, comme glisser : un coin qu'il a déplacé doit retrouver son voisin) deviennent le même, et un bord prend les coins des autres faces qui tombent dessus. Sinon il reste entre deux faces une fente ou un filet bien plus fin qu'un point, et ce qui est derrière y scintille
     P, U, K : la place, l'image de la lumière et la couleur de chaque coin ; T : les triangles ; case : le carreau de chacun"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components

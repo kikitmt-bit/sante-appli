@@ -1,5 +1,5 @@
 """L'île grecque, la dernière étape : l'alléger (Kiki, 25/12). Après chaque fabrication, le jour, le couchant et la nuit ensemble :   python outils/alleger.py grece [morceaux] [--encore : rouler encore, pour ce qui manquerait] [--controle : seulement comparer les images, avant et après ; --ailleurs=5 : en d'autres endroits, trois fois plus nombreux]
-Roule dans le vrai jeu, mètre par mètre, chaque triangle du décor peint d'un numéro, et note ceux qui apparaissent : dans sa trace, en doublant, à toutes les allures ; sur un écran très large et sur un téléphone tenu debout ; par toutes les photos de la fin ; et la caméra qui tourne autour du cycliste, au départ et à l'arrivée. Le liseré qui lisse les crêtes compte pour les triangles de sa nappe.
+Roule dans le vrai jeu, mètre par mètre, chaque triangle du décor peint d'un numéro, et note ceux qui apparaissent : dans sa trace, exactement par la caméra du vélo, tous les demi-mètres, puis autour, en doublant, à toutes les allures ; sur un écran très large et sur un téléphone tenu debout ; par toutes les photos de la fin ; et la caméra qui tourne autour du cycliste, au départ et à l'arrivée. Le liseré qui lisse les crêtes compte pour les triangles de sa nappe.
 Chaque morceau du décor ne garde que ce qui se voit depuis sa part de la route, et ses voisins : un triangle qui touche un triangle vu, dans le même plan, reste. On repasse ensuite ailleurs, au hasard, jusqu'à ce que plus rien d'important ne manque : ce qui manquerait est compté, et remis.
 Un deuxième passage (« d'où ») note, tous les huit mètres de route, quels carreaux de murs et de sol et quelles plantes montrent au moins un point : ils ne sont dessinés que de là. Une plante qui n'en montre jamais deux s'en va ; les touffes d'herbe sont découpées au plus près de leur dessin (les feuillages l'étaient déjà).
 Il réécrit niveau-grece/, niveau-grece-soir/ et niveau-grece-nuit/ ; les originaux, et ce qui a été vu, restent dans dist/grece-brut/ : si les formes n'ont pas changé (une couleur, une lumière), on ne roule pas de nouveau. Rien d'autre ne change : ni une couleur, ni une place."""
@@ -79,10 +79,13 @@ def places(a, b, fin, g, pas):
     L += [[3, max(m, 0.), 6., 0., 0., 0., int(g.integers(len(PHOTOS)))] for m in s(pas[3], a, b)]
     for ou in ([1.] if a < 1 else []) + ([fin + 12.] if b >= fin else []): L += [[4, ou, 0., g.uniform(2.6, 5.4), g.uniform(.85, 1.5), g.uniform(0, 2 * np.pi), g.uniform(-.45, .45)] for _ in range(pas[4])]
     return sorted(L, key=lambda v: (v[0] > 2, v[1]))
+def exactes(a, b, fin, g, pas=.5):
+    """exactement la caméra du vélo, sans aucun décalage, à ses allures de tous les jours (26/12 : un bout de mur au loin, qu'on ne voit que pendant deux mètres, entre deux maisons, manquait)"""
+    return [[0, m + g.random() * pas, [3., 5., 7., 9.][i % 4], 0., 0., 0., 0] for i, m in enumerate(np.arange(a - 10., min(b + 14, fin + 25.), pas))]
 def regards(a, b, fin, g):
     """les vues du deuxième passage, bien plus serrées (26/12 : des géraniums qui ne se voient que sur une photo avaient perdu leurs fleurs, et un buisson qui dépasse d'un muret avait disparu). D'abord, chaque mètre, exactement l'écran du vélo : une plante d'un seul point, au loin, y compte.
     Puis, deux fois moins fin : chaque mètre, l'écran très large, la caméra au milieu, tout à gauche et tout à droite, au plus haut ; tous les trois mètres, au plus bas, et le téléphone debout ; tous les mètres et demi, les quatorze cadrages de photo"""
-    fines = [[0, m + g.random(), [.5, 6.5, 13., 17., .5][i % 5], 0., 0., 0., 0] for i, m in enumerate(np.arange(a - 16., min(b + 14, fin + 25.)))]
+    fines = sorted([[0, m + g.random(), [.5, 6.5, 13., 17., .5][i % 5], 0., 0., 0., 0] for i, m in enumerate(np.arange(a - 16., min(b + 14, fin + 25.)))] + exactes(a, b, fin, g, 1.), key=lambda v: v[1])
     COINS = [(.9, .3), (-.9, .3), (0., 0.), (.9, -.35), (-.9, -.35)]; L = []
     for i, m in enumerate(np.arange(a - 16., min(b + 14, fin + 25.))):
         L += [[1, m + g.random(), [.5, 6.5, 13., 17.][(i + j) % 4], dx, dy, g.uniform(-.03, .03), 0] for j, (dx, dy) in enumerate(COINS if i % 3 == 0 else COINS[:3])] + [[2, m, [.5, 17.][i % 2], .9 if i % 6 else -.9, .3, 0., 0]] * (i % 3 == 0)
@@ -117,8 +120,9 @@ def rouler(k, T, a, b, fin, su=None):
     with ouvrir(k, a, PAGE("")) as (p, _):
         preparer(p, k, a); noms = p.evaluate(PREPARER); assert [list(q) for q in noms] == [[m["matiere"], len(m["i"]) // 3] for m in rangees(T)], "le jeu ne range pas comme le fichier"; qui = np.repeat([""] + [q[0] for q in noms], [1] + [q[1] for q in noms]).tolist()
         def tour(pas):
-            L = places(a, b, fin, g, pas); p.evaluate("([s, v]) => { DIAG.course.v = v; __b.pose(s, 90); }", [L[0][1], L[0][2]])   # la caméra revient du bout du morceau : qu'elle ait le temps d'arriver
-            return L, [q for i in range(0, len(L), 24) for q in p.evaluate(VOIR, L[i:i + 24])]
+            M, S = [], (places(a, b, fin, g, pas), exactes(a, b, fin, g))
+            for L in S: p.evaluate("([s, v]) => { DIAG.course.v = v; __b.pose(s, 90); }", [L[0][1], L[0][2]]); M += [q for i in range(0, len(L), 24) for q in p.evaluate(VOIR, L[i:i + 24])]   # la caméra revient du bout du morceau : qu'elle ait le temps d'arriver
+            return sum(S, []), M
         def bilan():
             vus = np.frombuffer(base64.b64decode(p.evaluate("() => { let o = ''; for (let i = 0; i < __vus.length; i += 32768) o += String.fromCharCode(...__vus.subarray(i, i + 32768)); return btoa(o); }")), "u1").astype(bool); G = garder(T, vus); return G if su is None else [x | y for x, y in zip(su, G)]
         if su is None: L, _ = tour(TOUR); garde = bilan(); print(f"morceau {k}, de {a} à {b} : {len(L)} vues, {time.time() - t:.0f} s ; on garde {sum(q.sum() for q in garde) / sum(len(q) for q in garde):.0%} des triangles", flush=True)
