@@ -1,13 +1,7 @@
 /* ============ les prés clos, et le troupeau du jour ============
    Vaches, chevaux et moutons vivent derrière une clôture qui fait tout le tour (Kiki, 25/12 : « il faut que ce soit cohérent dans le monde »). Sur la voie verte, les deux pâtures du décor ;
-   au petit col, trois prés dont la clôture est posée ici (atelier/vie_lieux.py : piquets, deux lisses de bois, une barrière). Le plus souvent les prés sont vides : une sortie sur six ou sept, on tire au sort
+   au petit col, ses trois prés (atelier/col_clos.py : piquets, deux lisses de bois, une barrière). Le plus souvent les prés sont vides : une sortie sur six ou sept, on tire au sort
    un troupeau au départ, et il reste toute la sortie dans le même pré, tour après tour.   ?vie=vaches, chevaux, moutons : à coup sûr. */
-const CLOTURES = [];
-function poserClotures() {
-  const C = VIE.L.cloture; if (!C || CLOTURES.length) return;
-  for (const [de, n, x, y, z, r] of C.blocs) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(C.position.slice(de * 3, (de + n) * 3), 3)); g.setAttribute("pigment", new THREE.BufferAttribute(C.pigment.slice(de * 4, (de + n) * 4), 4, true));
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), r); const o = new THREE.Mesh(g, MATIERES.troncs); o.name = "cloture"; o.matrixAutoUpdate = false; o.renderOrder = ORDRE.troncs; scene.add(o); CLOTURES.push(o); }
-}
 const TROUPEAUX = {vaches: JOURNEE(3, 3, 3, 2, 0), chevaux: JOURNEE(1.6, 1.6, 1.8, 1, 1), moutons: JOURNEE(2, 2, 2, 1.4, 0)}, UN_TROUPEAU = JOURNEE(.16, .16, .16, .10, .06);
 const UNE_VACHE = VV ? "charolaise" : "vache";
 /* couchée, c'est une autre sculpture (atelier/vie_couchees.py) : elle rumine, la tête droite ou tournée vers son flanc */

@@ -32,7 +32,7 @@ def main():
     a = [x for x in sys.argv[1:] if not x.startswith("--")]; M = importlib.import_module(a[0]); S = Path(a[1]); S.mkdir(parents=True, exist_ok=True); W, H = 1290, 726
     if not (R / "dist/index.html").exists(): fabriquer.page(R / "dist")
     if "--garder" not in sys.argv: fabriquer_maison(M)
-    with ouvrir("leger=1&diag=1&s=100", dossier=str(R / "dist"), taille=(W, H)) as (p, _):
+    with ouvrir("leger=1&diag=1&morceaux=0&s=100", dossier=str(R / "dist"), taille=(W, H)) as (p, _):
         pas_a_pas(p); p.evaluate("t => { const e = document.createElement('script'); e.textContent = t; document.head.append(e); }", (R / "code/monde/maisons.js").read_text(encoding="utf-8")); p.evaluate(MONTER)
         for nom in a[2:] or M.VUES: c, r, f, *v = M.VUES[nom]; b = p.evaluate(VOIR, [c, r, f, v[0] if v else None]); Image.fromarray(np.frombuffer(zlib.decompress(base64.b64decode(b)), np.uint8).reshape(H, W, 4)[::-1, :, :3].copy()).save(S / f"{nom}.png")
         e = p.evaluate("[...__erreurs, ...renderer.info.programs.filter(q => q.diagnostics && !q.diagnostics.runnable).map(q => q.name)]"); assert not e, e

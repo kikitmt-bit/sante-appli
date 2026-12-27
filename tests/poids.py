@@ -27,7 +27,7 @@ PESER = """async () => {
   return {fantomes: F, base: await peser(B.corps, B.velo), pieces: R, lourd: await peser(lourd.corps, lourd.velo), tenue: lourd, erreurs: __erreurs}; }"""
 
 if __name__ == "__main__":
-    with ouvrir("leger=1&diag=1") as (p, s):
+    with ouvrir("leger=1&diag=1&morceaux=0") as (p, s):
         p.wait_for_function("COUREUR.etat === 'pret'")
         r = p.evaluate(PESER)
     trop = []

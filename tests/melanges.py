@@ -49,7 +49,7 @@ PARTS = 4 if os.environ.get("BULLE_CHROME") else 2   # combien de fenêtres à l
 
 def morceau(q):
     n, m = q
-    with ouvrir("leger=1&diag=1", dossier=PAGE) as (p, s):
+    with ouvrir("leger=1&diag=1&morceaux=0", dossier=PAGE) as (p, s):
         p.set_default_timeout(170000)
         p.wait_for_function("COUREUR.etat === 'pret'")
         return p.evaluate(MELANGER, [n, m, PARTS]), p.evaluate(ASSIS, [m, PARTS]), p.evaluate(PEINDRE, [m, PARTS]), p.evaluate("__erreurs")

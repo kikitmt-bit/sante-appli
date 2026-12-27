@@ -54,7 +54,7 @@ TEMPS = r"""async () => {   // le travail seul (sans l'image, que cet ordinateur
 
 PARTIES = ["choix1", "choix2", "choix3", "choix4", "couleurs", "doigt", "garder", "formes", "nouveautes", "images"]
 if len(sys.argv) < 2:   # tout : chaque partie dans sa fenêtre, quatre à la fois (deux sur le PC de Kiki : 7,7 Go) ; la vitesse se mesure seule, à la fin
-    with ouvrir("leger=1&diag=1"):   # fabrique la page une fois
+    with ouvrir("leger=1&diag=1&morceaux=0"):   # fabrique la page une fois
         pass
     seule = lambda n: (lambda t, r: (n, r.returncode, r.stdout + r.stderr[-1500:], time.time() - t))(time.time(), subprocess.run([sys.executable, __file__, n], capture_output=True, text=True))
     with ThreadPoolExecutor(4 if os.environ.get("BULLE_CHROME") else 2) as ex:
@@ -65,7 +65,7 @@ if len(sys.argv) < 2:   # tout : chaque partie dans sa fenêtre, quatre à la fo
     print("TOUT EST BON" if not any(c for _, c, _, _ in R) else "RATÉ : " + ", ".join(n for n, c, _, _ in R if c)); sys.exit(any(c for _, c, _, _ in R))
 veut = lambda *n: any(x in sys.argv[1:] for x in n)
 
-with ouvrir("leger=1&diag=1", dossier="dist") as (p, s):
+with ouvrir("leger=1&diag=1&morceaux=0", dossier="dist") as (p, s):
     p.wait_for_function("COUREUR.etat === 'pret'"); p.set_default_timeout(20000)
     p.evaluate("window.viderEssayage0 = () => { for (const n in ESSAYAGE.parties) for (const q of ESSAYAGE.parties[n]) if (!q.m.parent) jeterFormes(q.m); ESSAYAGE.parties = {}; }")
     ouvre = lambda: (p.evaluate("ouvrirVestiaire()"), p.wait_for_function(ATTENDRE))

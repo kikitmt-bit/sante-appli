@@ -9,7 +9,7 @@ carte graphique par bout de 50 m, plusieurs versions l'une après l'autre.
     --calme                      sans questions à la carte graphique toutes les 2 s : pour compter les vrais trous (« trous » : à quelle seconde, combien de trames)
     --sec 40                     seulement le début du tour (~500 m) : assez pour comparer ce que coûte un effet ; 560 au plus
     --de 1450                    partir de ce mètre du tour, pour ne mesurer qu'une partie d'un long circuit
-    nom=dossier?tous=0           la voie verte : ses décors lus et oubliés en roulant, comme en vrai
+Un circuit en morceaux lit et oublie ses décors en roulant, comme en vrai.
 Toujours deux cyclistes à l'écran (Kiki, 22/12 : c'est souvent le cas en vrai, le décor se règle avec eux) ; --seul : un seul, pour comparer.
 Jamais toucher l'écran pour le plein écran (22/12 : le toucher ouvrait le vestiaire, dont l'image 3D tournait pendant toute la mesure : essai à jeter) ;
 SEUL refuse de mesurer si autre chose que la course est affiché.
@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cdp  # noqa: E402
 import ecran  # noqa: E402
 
-PARAMETRES = "machine=velo&menu_perso=1&cable=0&vent=0&veille=0&leger=1&monde=bd&diag=1&ami=0&h=1080"   # h=1080 : la même finesse pour toutes les versions (le régulateur en baissait une en route, le 22/12)
+PARAMETRES = "machine=velo&menu_perso=1&cable=0&vent=0&veille=0&leger=1&monde=bd&diag=1&ami=0&h=1080&tous=0"   # h=1080 : la même finesse pour toutes les versions (le régulateur en baissait une en route, le 22/12)
 VITESSE = 12.5   # m/s (45 km/h) : le tour en 2 min
 # à chaque image du jeu : [mètre, moment, calcul de l'image en ms]
 TOUR = """(async () => { const v = %s, F = [], d0 = dessiner, r0 = window.requestAnimationFrame.bind(window); let vu = false;

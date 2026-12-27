@@ -1,7 +1,7 @@
 """Le petit col repeint, ce qui est bâti : les murets de pierre sèche, les barrières de bois au bord du vide, le pont, les bornes, les pancartes et les traits blancs. Les outils sont ceux de japon_bati.py.
 Les bornes, les pancartes et les traits sont exactement ceux du petit col (ouvrages.py, niveau.py) ; seul leur dessin change."""
 import numpy as np
-import japon_bati as B, col_lieux as K, col_motifs as M, col_pays as J
+import japon_bati as B, col_lieux as K, col_motifs as M, col_pays as J, col_semis as S
 from col_pays import liss, v3
 
 CHAUD, OMBRE, BLANC, HERBE_ = v3(1.06, 1.0, .90), v3(.45, .54, .74), v3(.70, .76, .90), v3(.13, .14, .05)
@@ -10,6 +10,19 @@ def eclairer(P, N, C, voile, ombre=OMBRE):
     k = N @ J.SOLEIL; l = (liss(-.04, .50, k) * voile)[..., None]; g = (.84 + .24 * np.clip(k, 0, 1))[..., None]; ciel = (.80 + .20 * (.5 + .5 * N[..., 2]))[..., None]; pre = (.5 - .5 * N[..., 2])[..., None] * HERBE_; return C * ((ombre * ciel + pre) * (1 - l) + CHAUD * g * l)
 def eclairer_blanc(P, N, C, voile): """ce qui est peint en blanc reste clair à l'ombre"""; return eclairer(P, N, C, voile, BLANC)
 B.eclairer = eclairer
+def soleils(C, P, N, voile):
+    """pour les autres heures (code/monde/col.js), dans un seul octet : ce que chaque sommet reçoit de soleil l'après-midi (0 à 7), au couchant (0 à 3) ; et s'il regarde le ciel, là où tient la neige (0 à 7)"""
+    x, y, z = P.reshape(-1, 3).T
+    with J.couchant(): e = S.voile(C, x, y, z + .4).reshape(voile.shape)
+    return np.round(7 * liss(-.04, .50, N @ J.SOLEIL) * voile) + 8 * np.round(3 * liss(-.04, .45, N @ J.SOIR) * e) + 32 * np.round(7 * np.clip(N[..., 2], 0, 1))
+B.QUATRE = soleils
+def soleils_au_sol(ombre):
+    """la même chose pour ce qui est peint sur la route : l'ombre est exactement celle du sol, à chaque heure. ombre(x, y) : de 0 à 1"""
+    def f(C, P, N, voile):
+        x, y, _ = P.reshape(-1, 3).T
+        with J.couchant(): e = ombre(x, y)
+        return (np.round(7 * (1 - ombre(x, y))) + 8 * np.round(3 * (1 - e)) + 32 * 7).reshape(voile.shape)
+    return f
 
 
 def _bosse(u, y, g=0): return J.bruit(u * 1., y * 1. + 50, .42, 401 + g, 3) * .085 + J.bruit(u, y + 20, 1.9, 404 + g, 2) * .10

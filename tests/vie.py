@@ -32,18 +32,17 @@ CIRCUITS = ("petit-col", "voie-verte", "grece", "grece-soir", "grece-nuit")   # 
 
 def rare(circuit, page):
     R = []
-    with ouvrir("leger=1&diag=1&vent=0&cable=0&adversaires=0&vie=1" + ("&morceaux=0" if circuit != "petit-col" else ""), dossier=Path(page) / (circuit if circuit != "petit-col" else ""), taille=(320, 180)) as (p, _):
+    with ouvrir("leger=1&diag=1&vent=0&cable=0&adversaires=0&vie=1" + "&morceaux=0", dossier=Path(page) / (circuit if circuit != "petit-col" else ""), taille=(320, 180)) as (p, _):
         p.set_default_timeout(280000); p.wait_for_function("VIE.L"); pas_a_pas(p); p.evaluate("S.mode = 'essai'; MENU.ouvert = false")
         for h in ("jour", "brume", "soir", "nuit", "neige") if not circuit.startswith("grece") else ("jour",): r = p.evaluate("([k, h, v, f]) => { const c = AMBIANCE.cle; AMBIANCE.cle = k; return eval(f)([h, v]).finally(() => AMBIANCE.cle = c); }", [h, 60, 7, RARE]); R.append((circuit, h, r))
     return R
 
 
-def sortie(circuit, ambiance, page, graine, morceau=None):
+def sortie(circuit, ambiance, page, graine, morceau):
     vv = circuit != "petit-col"
-    with ouvrir(f"leger=1&diag=1&vent=0&cable=0&adversaires=0&vie=1&ambiance={ambiance}" + (f"&morceaux={morceau}" if vv else ""), dossier=Path(page) / (circuit if vv else ""), taille=(640, 360)) as (p, _):
+    with ouvrir(f"leger=1&diag=1&vent=0&cable=0&adversaires=0&vie=1&ambiance={ambiance}" + f"&morceaux={morceau}", dossier=Path(page) / (circuit if vv else ""), taille=(640, 360)) as (p, _):
         dits = []; p.on("console", lambda m: dits.append(m.text[:300]) if "nature" in m.text else None); p.set_default_timeout(280000)
-        if vv: p.evaluate("MORCEAU.suivant")
-        p.wait_for_function("VIE.L"); pas_a_pas(p); de, a = p.evaluate("k => { const i = MORCEAUX.suite.findIndex(x => x[1] === k); return [MORCEAUX.suite[i][0] + 2, Math.min(MORCEAUX.suite[i + 1][0] - 2, M_ARRIVEE - 40)]; }", morceau) if vv else (0, 2300)
+        p.wait_for_function("k => MORCEAU.L[k] && MORCEAU.L[k].pret", arg=morceau); p.wait_for_function("VIE.L"); pas_a_pas(p); de, a = p.evaluate("k => { const L = MORCEAUX.suite, i = L.findIndex(x => x[1] === k), fin = typeof M_ARRIVEE === 'undefined' ? LONG : M_ARRIVEE - 40; return [L[i][0] + 2, Math.min(L[i + 1] ? L[i + 1][0] - 2 : fin, fin)]; }", morceau)
         r = p.evaluate(SORTIE, [graine, de, a, 7]); r["dits"] = dits; return circuit, ambiance, morceau, r
 
 
@@ -55,7 +54,7 @@ if __name__ == "__main__":
                 for c, h, r in R: print(f"{c} {h:6} une heure : {r['moyenne']:.1f} rencontre, aucune {r['aucune']:.0%} des fois, au plus {r['plus']} ; un troupeau {r['troupeaux']:.0%} des sorties |", " ".join(f"{k} {n}" for k, n in sorted(r["Q"].items(), key=lambda q: -q[1])), flush=True)
         sys.exit()
     circuits = [q for q in a.quoi if q in CIRCUITS] or ["petit-col", "voie-verte"]; heures = [q for q in a.quoi if q not in CIRCUITS] or ["jour", "brume", "soir", "nuit", "neige"]; L = []
-    if "petit-col" in circuits: L += [("petit-col", h, a.page, a.graine + i) for i, h in enumerate(heures)]
+    if "petit-col" in circuits: L += [("petit-col", h, a.page, a.graine + 7 * i + k, k) for i, h in enumerate(heures) for k in map(int, a.morceaux.split(",")) if h == "jour" or len(heures) == 1 or k % 4 == i % 4]   # le jour partout ; les autres heures, chacune dans deux morceaux
     if "voie-verte" in circuits: L += [("voie-verte", "jour", a.page, a.graine + k, k) for k in map(int, a.morceaux.split(","))]
     L += [(c, "jour", a.page, a.graine + k, k) for c in circuits if c.startswith("grece") for k in range(4) if str(k) in a.morceaux.split(",")]; mal = 0
     with ThreadPoolExecutor(3) as T:

@@ -52,7 +52,7 @@ def emballer(paquet, lots):
     T = CO.contours(str(PLANCHES / "feuilles.webp"), 8, 4, 1, .40, 4)[case.astype(int)] * 256; m = np.where(mi > .5, -1., 1.)[:, None]; x, y = (T[..., 0] - 128) / 125 * m * w[:, None], (128 - T[..., 1]) / 125 * h[:, None]   # la carte de toujours, découpée au ras de ses feuilles
     c, k = np.cos(a)[:, None], np.sin(a)[:, None]; X, Y = x * c - y * k, x * k + y * c; u, v = ((np.mod(case, 8) * 256)[:, None] + T[..., 0]) / 2048, ((np.floor(case / 8) * 256)[:, None] + T[..., 1]) / 1024
     r = lambda q: np.repeat(q, 4, 0); G = np.stack([P[:, 0], P[:, 2] - J.ALT0, -P[:, 1]], 1); k = np.arange(n)[:, None] * 4; cle, rang = ranger(P[:, 0], P[:, 1], portee); deux = lambda q: np.concatenate([q, q])
-    paquet.maille("jfeuilles", -2, {"position": r(G), "aCoin": np.round(np.stack([X, Y], 2).reshape(-1, 2) / 12 * 32767).astype("i2"), "uv": np.round(np.stack([u, v], 2).reshape(-1, 2) * 65535).astype("u2"), "aS": emballage.octets(np.c_[r(so), np.zeros(4 * n)]), "aK": emballage.octets(np.c_[r(cl), np.zeros(4 * n)])}, np.concatenate([k + [0, 1, 2], k + [0, 2, 3]]), portee=deux(portee), cle=deux(cle), rang=deux(rang), trie=1); return n
+    paquet.maille("jfeuilles", -2, {"position": r(G), "aCoin": np.round(np.stack([X, Y], 2).reshape(-1, 2) / 12 * 32767).astype("i2"), "uv": np.round(np.stack([u, v], 2).reshape(-1, 2) * 65535).astype("u2"), "aS": emballage.octets(np.c_[r(so), np.zeros(4 * n)][:, :4]), "aK": emballage.octets(np.c_[r(cl), np.zeros(4 * n)][:, :4])}, np.concatenate([k + [0, 1, 2], k + [0, 2, 3]]), portee=deux(portee), cle=deux(cle), rang=deux(rang), trie=1); return n
 
 
 def arbres(T, C, u0, u1, b):

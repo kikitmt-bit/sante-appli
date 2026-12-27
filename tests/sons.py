@@ -52,7 +52,7 @@ def oreille(x, a, b):
 
 
 def page():
-    return ouvrir("leger=1&diag=1&adversaires=1", dossier=str(ICI.parent / "dist"), avant="")
+    return ouvrir("leger=1&diag=1&morceaux=0&adversaires=1", dossier=str(ICI.parent / "dist"), avant="")
 
 
 def boucles():

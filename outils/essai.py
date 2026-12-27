@@ -1,7 +1,7 @@
 """Ouvre Bulle B dans un Chrome sans fenêtre, sans le vrai serveur ni le vrai vélo (il faut : pip install playwright, et Chrome).
 
     from essai import ouvrir
-    with ouvrir("leger=1&diag=1") as (page, serveur): page.evaluate("...")
+    with ouvrir("leger=1&diag=1&morceaux=0") as (page, serveur): page.evaluate("...")
 
 `serveur.recu` : ce que le jeu a envoyé à /api/… ; `serveur.reponses["/api/moi"]` : ce qu'on lui répond (vide au départ : hors ligne).
 Sans internet ou sans Chrome installé (une session en ligne) : BULLE_THREE = le dossier du paquet npm three@0.128.0, BULLE_CHROME = un Chromium.

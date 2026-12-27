@@ -23,7 +23,7 @@ JS = r"""() => { window.__vie = {
 
 def serveur():
     from essai import ouvrir
-    with ouvrir("leger=1&diag=1") as (p, _):
+    with ouvrir("leger=1&diag=1&morceaux=0") as (p, _):
         p.evaluate(JS)
         class S(http.server.BaseHTTPRequestHandler):
             def log_message(s, *a): pass

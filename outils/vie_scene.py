@@ -31,9 +31,9 @@ if __name__ == "__main__":
     for q in a.scenes: nom, _, amb = q.partition("/"); nom, _, c = nom.partition("@"); lots.setdefault((c or "petit-col", amb or "jour"), []).append(nom)
     def un(lot):
         (c, amb), noms = lot; vv = c != "petit-col"; R = []
-        with ouvrir(f"leger=1&diag=1&vent=0&cable=0&adversaires=0&vie=1&ambiance={amb}" + (f"&morceaux={a.morceau}" if vv else ""), dossier=ICI / a.page / (c if vv else ""), taille=(a.h * 16 // 9, a.h)) as (p, _):
+        with ouvrir(f"leger=1&diag=1&vent=0&cable=0&adversaires=0&vie=1&ambiance={amb}" + f"&morceaux={a.morceau}", dossier=ICI / a.page / (c if vv else ""), taille=(a.h * 16 // 9, a.h)) as (p, _):
             p.on("console", lambda m: print("   !", m.text[:300], flush=True) if "nature" in m.text else None)
-            if vv: p.evaluate("MORCEAU.suivant")
+            p.wait_for_function("k => MORCEAU.L[k] && MORCEAU.L[k].pret", arg=a.morceau)
             p.wait_for_function("VIE.L"); pas_a_pas(p)
             for nom in noms:
                 L = []

@@ -11,7 +11,7 @@ const VIE = {voulue: !!LIEUX_VIE && (PARAMS.has("vie") ? PARAMS.get("vie") !== "
 const entre2 = (a, b) => a + (b - a) * Math.random(), parmi = L => L[Math.floor(Math.random() * L.length)], versZero = (v, k) => v * k, tourner = (a, b, k) => { let d = (b - a) % 6.28318; if (d > 3.14159) d -= 6.28318; if (d < -3.14159) d += 6.28318; return a + d * k; };
 /* ---- les endroits ---- */
 async function lireLieux() {
-  const L = await deballer(await lireFichier(`vie-lieux-${LIEUX_VIE}.gz`, () => {}, DOSSIER_COUREUR)); L.ligne = Math.ceil(Math.ceil(L.long / L.bout) / 8); L.bouts = Math.ceil(L.long / L.bout); VIE.L = L; poserClotures(); return L;
+  const L = await deballer(await lireFichier(`vie-lieux-${LIEUX_VIE}.gz`, () => {}, DOSSIER_COUREUR)); L.ligne = Math.ceil(Math.ceil(L.long / L.bout) / 8); L.bouts = Math.ceil(L.long / L.bout); VIE.L = L; return L;
 }
 const seVoitDe = (G, i, bout) => { const L = VIE.L, b = ((bout % L.bouts) + L.bouts) % L.bouts; return G.v[i * L.ligne + (b >> 3)] >> (b & 7) & 1; };
 const libreEn = (x, z) => { const q = VIE.L.libre, i = Math.floor((x - q.x0) / q.pas), j = Math.floor((z - q.z0) / q.pas), k = j * q.w + i; return i >= 0 && j >= 0 && i < q.w && j < q.h && !!(q.bits[k >> 3] >> (k & 7) & 1); };
@@ -196,7 +196,7 @@ function finir(sc) { VIE.scenes = VIE.scenes.filter(s => s !== sc); }
 function vieDepart() { VIE.scenes = []; VIE.derniers = lireReglage(CLE_VIE_VUS, []) || []; VIE.vus = []; VIE.m = 0; VIE.sAvant = null; VIE.prochain = VIE_VEUT ? 0 : attente(); VIE.force = false; VIE.bruit = -1; VIE.t0 = VIE.t; troupeauDepart(); pluieDepart().catch(e => console.warn("la nature : la pluie,", e)); lueursDepart(); loinDepart(); for (const t of VIE.troupes.values()) t.poser([]); }
 const V_VIE = new THREE.Vector3();
 function vieMaj(dt) {
-  if (!VIE.L || !S.mode || MENU.ouvert) return; for (const o of CLOTURES) o.visible = VIE.voulue; if (!VIE.voulue) { if (VIE.scenes.length) { VIE.scenes = []; for (const t of VIE.troupes.values()) t.poser([]); } return; }
+  if (!VIE.L || !S.mode || MENU.ouvert) return; if (!VIE.voulue) { if (VIE.scenes.length) { VIE.scenes = []; for (const t of VIE.troupes.values()) t.poser([]); } return; }
   VIE.t += dt; const a = at(S.s), listes = new Map(), e = camera.matrixWorld.elements, tan = Math.tan(camera.fov * Math.PI / 360) * 1.06; VIE.moi.set(a.x, a.y, a.z); if (VIE.sAvant !== null) { const d = ecart(S.s, VIE.sAvant); if (Math.abs(d) < 60) VIE.m += Math.max(0, d); } VIE.sAvant = S.s;
   loinMaj(); troupeauMaj(); const ici = VIE.t - VIE.t0; if (ici >= VIE.prochain && VIE.scenes.filter(s => !s.F.fond).length < 3 && !ARRIVEE.photo) { const ok = nouvelleScene(); VIE.prochain = ici + (ok ? attente() : 3); if (ok) ecrireReglage(CLE_VIE_VUS, VIE.vus.slice(0, 4)); }
   if (!TACHES_VIE.o) TACHES_VIE.faire(); TACHES_VIE.n = 0; const fx = Math.sin(a.h), fz = -Math.cos(a.h), px = e[12], py = e[13], pz = e[14]; let n = 0;

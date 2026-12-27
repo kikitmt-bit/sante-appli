@@ -101,7 +101,8 @@ def canopee(T):
     return C
 def lire_canopee(C, x, y): return map_coordinates(C, [(np.asarray(y) - CY) / CP, (np.asarray(x) - CX) / CP], order=1, mode="constant", cval=-99.)
 def voile(C, x, y, z, loin=(3.5, 6.5, 10.5, 16, 24, 34)):
-    """la part de soleil qui passe entre les arbres voisins, en un point (x, y) à la hauteur z"""
-    s = J.SOLEIL / np.hypot(*J.SOLEIL[:2]); v = np.ones(np.shape(x))
-    for l in loin: v *= 1 - .40 * liss(-1.2, 2.2, lire_canopee(C, x + s[0] * l, y + s[1] * l) - (z + s[2] * l))
+    """la part de soleil qui passe entre les arbres voisins, en un point (x, y) à la hauteur z ; au couchant, le soleil est bas : ils cachent de plus loin, les collines aussi"""
+    s = J.SOLEIL / np.hypot(*J.SOLEIL[:2]); v = np.ones(np.shape(x)); bas = J.SOLEIL is J.SOIR
+    for l in (*loin, *((44, 58, 76) if bas else ())): v *= 1 - .40 * liss(-1.2, 2.2, lire_canopee(C, x + s[0] * l, y + s[1] * l) - (z + s[2] * l))
+    for l in (25, 50, 85, 130, 190, 270, 380, 520) if bas else (): v *= 1 - liss(-1.5, 3., J.sol(x + s[0] * l, y + s[1] * l) - (z + s[2] * l))
     return v * (1 - .66 * J.nuage(x, y))

@@ -45,6 +45,6 @@ if __name__ == "__main__":
     A.add_argument("--jeu", type=float, default=3); A.add_argument("--pres", type=float, default=4); A.add_argument("--v", type=float, default=6); A.add_argument("--recul", type=float, default=2.1); A.add_argument("--fuite", type=int, default=0); A.add_argument("--vise", type=float, default=0); A.add_argument("--phare", type=float, default=0); A.add_argument("--crf", type=int, default=24); A.add_argument("--h", type=int, default=720); a = A.parse_args(); D = Path(a.dossier); D.mkdir(parents=True, exist_ok=True)
     for q in a.scenes:
         nom, _, amb = q.partition("/"); nom, _, c = nom.partition("@"); c, _, m = c.partition(":"); vv = bool(c)
-        with ouvrir(f"leger=1&diag=1&vent=0&cable=0&adversaires=0&vie=1&ciel=beau&ambiance={amb or 'jour'}" + (f"&morceaux={m or 0}" if vv else ""), dossier=ICI / a.page / (c if vv else ""), taille=(a.h * 16 // 9, a.h)) as (p, _):
-            if vv: p.evaluate("MORCEAU.suivant")
+        with ouvrir(f"leger=1&diag=1&vent=0&cable=0&adversaires=0&vie=1&ciel=beau&ambiance={amb or 'jour'}" + f"&morceaux={m or 0}", dossier=ICI / a.page / (c if vv else ""), taille=(a.h * 16 // 9, a.h)) as (p, _):
+            p.wait_for_function("k => MORCEAU.L[k] && MORCEAU.L[k].pret", arg=int(m or 0))
             p.wait_for_function("VIE.L"); pas_a_pas(p); film(p, nom, D, a, nom)

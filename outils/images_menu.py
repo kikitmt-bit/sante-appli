@@ -5,10 +5,10 @@
     menu/heures.webp                             les petites vues du choix de l'heure, côte à côte (232 x 168 chacune)
 À refaire quand la route, le relief ou une ambiance change."""
 import base64, sys, zlib
-from pathlib import Path
 import numpy as np
 from PIL import Image
 from essai import ICI, ouvrir, pas_a_pas
+sys.path.insert(0, str(ICI / "atelier")); from col_roules import ROULES
 
 # mètre, écart à droite, hauteur ; mètre visé, écart, hauteur ; champ : le pont de pierre, la rivière, la vallée, le soleil ou la lune au-dessus
 VUE = [34, 13, 5, 66, -14, 3, 46]; PHARE = 47; ORDRE = ["brume", "jour", "soir", "nuit", "neige"]; W, H, K = 1840, 640, 2
@@ -21,9 +21,11 @@ PRENDRE = """async ([[m, c, h, m2, c2, h2, f], phare, W, H]) => {
   const z = new Uint8Array(await new Response(new Blob([A]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer()); let o = ""; for (let i = 0; i < z.length; i += 32768) o += String.fromCharCode(...z.subarray(i, i + 32768)); return btoa(o); }"""
 
 
-def une(nom):
-    with ouvrir("leger=0&diag=1&veille=0&vent=0&cable=0&h=1080&ambiance=" + nom, dossier=ICI / "dist") as (p, _):
-        pas_a_pas(p); a = np.frombuffer(zlib.decompress(base64.b64decode(p.evaluate(PRENDRE, [VUE, PHARE, W * K, H * K]))), np.uint8).reshape(H * K, W * K, 4)[::-1, :, :3]; assert not p.evaluate("__erreurs.length")
+def une(nom, vue=VUE, phare=PHARE, dossier=ICI / "dist", plus="", avant=None):
+    """la vue, à cette heure ; avant(p) : ce qu'on règle dans la page juste avant l'image"""
+    k = next(i for i, (a, b) in enumerate(ROULES) if a <= phare % ROULES[-1][1] < b)
+    with ouvrir(f"leger=0&diag=1&veille=0&vent=0&cable=0&h=1080&morceaux={k}&s={phare}&ambiance={nom}{plus}", dossier=dossier) as (p, _):
+        p.wait_for_function("k => MORCEAU.L[k] && MORCEAU.L[k].pret", arg=k); pas_a_pas(p); avant and avant(p); a = np.frombuffer(zlib.decompress(base64.b64decode(p.evaluate(PRENDRE, [vue, phare, W * K, H * K]))), np.uint8).reshape(H * K, W * K, 4)[::-1, :, :3]; assert not p.evaluate("__erreurs.length")
     return Image.fromarray(a).resize((W, H), Image.LANCZOS)
 
 

@@ -58,14 +58,14 @@ JS = r"""async ([part, parts, N]) => {
 
 
 def part(a):
-    with ouvrir("leger=1&diag=1", dossier="dist") as (p, s):
+    with ouvrir("leger=1&diag=1&morceaux=0", dossier="dist") as (p, s):
         p.wait_for_function("COUREUR.etat === 'pret'")
         return p.evaluate(JS, list(a))
 
 
 if __name__ == "__main__":
     t0, N = time.time(), next((int(a) for a in sys.argv[1:] if a.isdigit()), 200)
-    with ouvrir("leger=1&diag=1") as (p, s):   # fabrique la page une fois
+    with ouvrir("leger=1&diag=1&morceaux=0") as (p, s):   # fabrique la page une fois
         pass
     with ProcessPoolExecutor(PARTS) as ex:
         R = list(ex.map(part, [(k, PARTS, N) for k in range(PARTS)]))

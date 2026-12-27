@@ -62,7 +62,7 @@ class Studio:
 
 
 @contextlib.contextmanager
-def studio(adresse="leger=1&diag=1", **k):
+def studio(adresse="leger=1&diag=1&morceaux=0", **k):
     with ouvrir(adresse, **k) as (p, s):
         yield Studio(p)
         assert not p.evaluate("__erreurs.length"), p.evaluate("__erreurs")

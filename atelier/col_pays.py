@@ -3,8 +3,9 @@ Les mêmes noms que japon_pays.py : les outils du Japon (arbres, bâti, ciel) s'
 Repère de l'atelier : x vers l'est, y vers le nord, h la hauteur. Dans le jeu : X = x, Z = -y, Y = h.
 Le long du tour : u, le mètre du jeu (0 à 2197, une boucle) ; o, l'écart à l'axe de la route, positif à GAUCHE. On roule à droite."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
-import hashlib, inspect, os, sys
+import hashlib, inspect, os, sys, threading
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter1d, map_coordinates
@@ -13,7 +14,18 @@ import relief, trace
 
 ICI = Path(__file__).resolve().parent; GARDE = ICI.parent / "dist" / "col-garde"; GARDE.mkdir(parents=True, exist_ok=True)
 ALT0 = 0.; DEMI = 2.1   # la demi-largeur du goudron de la route du col ; la route de la vallée : 2,8 (demi)
-AZ, EL = np.radians(236), np.radians(31); SOLEIL = np.array([np.cos(EL) * np.cos(AZ), np.cos(EL) * np.sin(AZ), np.sin(EL)])   # la fin d'après-midi, au sud-ouest : le même que code/monde/col.js
+AZ, EL = np.radians(236), np.radians(31); APRES_MIDI = np.array([np.cos(EL) * np.cos(AZ), np.cos(EL) * np.sin(AZ), np.sin(EL)])   # la fin d'après-midi, au sud-ouest : le même que code/monde/col.js
+SOIR = np.array([np.cos(np.radians(15)) * np.cos(AZ), np.cos(np.radians(15)) * np.sin(AZ), np.sin(np.radians(15))])   # le couchant : du même côté, plus bas
+_ICI = threading.local()   # à chaque fil de calcul son heure : J.SOLEIL est celui de l'après-midi, sauf le temps d'un « with J.couchant(): »
+def __getattr__(nom):
+    if nom == "SOLEIL": return getattr(_ICI, "soleil", APRES_MIDI)
+    raise AttributeError(nom)
+@contextmanager
+def couchant():
+    """le temps d'un calcul, le soleil est celui du couchant"""
+    avant = getattr(_ICI, "soleil", APRES_MIDI); _ICI.soleil = SOIR
+    try: yield
+    finally: _ICI.soleil = avant
 liss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
 v3 = lambda *c: np.array(c, float)
 

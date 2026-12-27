@@ -238,11 +238,12 @@ def miroir(b, x, y, h, cap):
 
 
 # ---- vers le jeu
+QUATRE = None   # le petit col : ce que chaque sommet reçoit de soleil aux autres heures (col_bati.soleils), à côté de sa couleur
 def emballer(paquet, b, C, portee, pres, arbres=True, bloc=None):
     """les faces du bâti, éclairées -> une matière « jbati », et leurs arêtes lissées près de la route"""
     import emballage, japon_semis as S
     P, U, N, T, O = b.tout(); Q, m = P.reshape(-1, 3), len(P); v = S.voile(C, Q[:, 0], Q[:, 1], Q[:, 2] + .4).reshape(m, 3) if arbres else np.ones((m, 3)); L = np.where(np.concatenate(b.E)[:, None, None], T, eclairer(P, N, T, v))
-    G = np.stack([Q[:, 0], Q[:, 2] - J.ALT0, -Q[:, 1]], 1); U = U.reshape(-1, 2); K = emballage.octets(np.c_[L.reshape(-1, 3) * 127.5, np.zeros(len(Q))]); cle = np.c_[np.round(G * 1000), np.round(U * 40000), K[:, :3]].astype(np.int64); _, u, i = np.unique(cle, axis=0, return_index=True, return_inverse=True); n = paquet.maille("jbati", 0, {"position": G[u], "uv": U[u], "aC": K[u]}, i.ravel(), portee=portee)
+    G = np.stack([Q[:, 0], Q[:, 2] - J.ALT0, -Q[:, 1]], 1); U = U.reshape(-1, 2); K = emballage.octets(np.c_[L.reshape(-1, 3) * 127.5, np.zeros(len(Q)) if QUATRE is None else QUATRE(C, P, N, v).ravel()]); cle = np.c_[np.round(G * 1000), np.round(U * 40000), K].astype(np.int64); _, u, i = np.unique(cle, axis=0, return_index=True, return_inverse=True); n = paquet.maille("jbati", 0, {"position": G[u], "uv": U[u], "aC": K[u]}, i.ravel(), portee=portee)
     if pres is not None:
         moyen = moyennes()[np.clip((U[:, 1] * 2048).astype(int), 0, 2047)] / 255.; F = (L.reshape(-1, 3) * moyen).reshape(m, 3, 3).mean(1); G3 = G.reshape(m, 3, 3); A, I = emballage.aretes(G3, np.clip(F, 0, 1), pres) if pres(G3[:, :, 0].mean(1), G3[:, :, 2].mean(1)).any() else ({}, []); len(I) and paquet.maille("lisseAretes", 21, A, I, portee=min(portee, 90))
     return n
