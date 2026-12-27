@@ -35,7 +35,9 @@ const PEINDRE = `vec3 peindre(vec3 j, vec3 o, vec3 n, vec3 v, vec2 cr, float pea
     float f = 1. - max(dot(n, v), 0.); return c * (1. - .40 * smoothstep(.62, 1., f)); }`;
 /* ---- l'ombre sur la route ----
    Floue, bleutée comme celles du décor, à la forme du cycliste et de son vélo. Elle est calculée d'après les mêmes formes simples dans une petite image de 112 × 112 points, puis posée sur la route :
-   aucun triangle de plus. Nette sous les roues, de plus en plus floue en s'éloignant. Jamais plus longue que 1,1 fois ce qui la fait : au soleil couchant elle traverserait le fossé. */
+   aucun triangle de plus. Nette sous les roues, de plus en plus floue en s'éloignant. Jamais plus longue que 1,1 fois ce qui la fait : au soleil couchant elle traverserait le fossé. Une roue prise par la tranche devient une ligne floue (abs(k)), jamais des pointillés.
+     ?ombre=0   l'ovale d'avant : le choix revient à Kiki */
+const OMBRE_ROUTE = PEINT && !/[?&]ombre=0/.test(location.search);
 const TUBES = [[0, .34, -.42, 0, .27, 0], [0, .34, -.42, 0, .80, -.17], [0, .27, 0, 0, .95, -.22], [0, .80, -.17, 0, .84, .42], [0, .27, 0, 0, .70, .45], [0, .90, .42, 0, .34, .58], [-.2, .92, .5, .2, .92, .5]], COTE = 2.15;
 function ombreAuSol(g, S) {
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -47,7 +49,7 @@ function ombreAuSol(g, S) {
       fragmentShader: `precision highp float; varying vec2 vU; uniform vec3 uO, uU, uV, uVers, uAv, uAr, uEssieu; uniform vec4 uFa[${FORMES.length}], uFb[${FORMES.length}], uTa[${n}], uTb[${n}];
         float bord(float e, float t) { return smoothstep(-.5, .5, e / (.045 + .075 * t)); }
         float tige(vec3 o, vec3 a, vec3 b, float r) { vec3 ab = b - a, oa = o - a; float bb = max(dot(ab, ab), 1e-5), k = dot(uVers, ab); vec3 c = a + ab * clamp((dot(oa, ab) - dot(oa, uVers) * k) / max(bb - k * k, 1e-5), 0., 1.) - o; float t = max(dot(c, uVers), 0.); return bord(length(c - uVers * t) - r, t); }
-        float roue(vec3 o, vec3 c) { float k = dot(uVers, uEssieu); k = abs(k) < .12 ? (k < 0. ? -.12 : .12) : k; float t = dot(c - o, uEssieu) / k; vec3 q = o + uVers * t - c; q -= uEssieu * dot(q, uEssieu); float hors = max(-t, 0.); return max(bord(abs(length(q) - .325) - .016, clamp(q.y + .34, 0., .7)), smoothstep(0., .05, hors)); }
+        float roue(vec3 o, vec3 c) { float k = dot(uVers, uEssieu); k = abs(k) < .12 ? (k < 0. ? -.12 : .12) : k; float t = dot(c - o, uEssieu) / k; vec3 q = o + uVers * t - c; q -= uEssieu * dot(q, uEssieu); float hors = max(-t, 0.); return max(bord((abs(length(q) - .325) - .016) * abs(k), clamp(q.y + .34, 0., .7)), smoothstep(0., .05, hors)); }
         void main() { vec3 o = uO + uU * vU.x + uV * vU.y; float s = min(roue(o, uAv), roue(o, uAr)); for (int i = 0; i < ${FORMES.length}; i++) s = min(s, tige(o, uFa[i].xyz, uFb[i].xyz, uFa[i].w)); for (int i = 0; i < ${n}; i++) s = min(s, tige(o, uTa[i].xyz, uTb[i].xyz, .02)); gl_FragColor = vec4(vec3(1. - s), 1.); }`}));
     q.frustumCulled = false; S.scene = new THREE.Scene(); S.scene.add(q); S.oeil = new THREE.Camera();
     S.m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), matiere({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
