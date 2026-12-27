@@ -320,17 +320,23 @@ class Jardin:
             if s.B[i] in ("bougainvillier", None) and (q := s.murs.devant((x, y, z), l * .44, [a * h for h in (.15, .35, .6, .85)])) and l * .44 - q[0] > .08: parties.add(i)
         s.oter(parties); return n
     def serrer(s, S, planche):
-        """une plante basse, ou en pot, ou une bougainvillée tout près d'un mur ou d'un rocher : sa carte, tournée vers nous, y entrait par le côté et s'arrêtait d'un trait droit. Elle s'en écarte de ce qu'il faut (à peine, dans un pot), sinon elle est un peu plus petite ; plantée dans l'épaisseur d'un muret, elle s'en va -> combien"""
-        place = {"geranium": (.12, .7), "basilic": (.12, .7), "agave": (.12, .7), "laurier": (.35, .8), "vigne": (.8, .55), "barbarie": (.5, .7), "thym": (.6, .6), "genet": (.6, .6), "epis": (.6, .6), "caprier": (.6, .6), "bougainvillier": (.4, .7), None: (.4, .6)}; larges, n, parties, H = {}, 0, set(), np.array([.12, .28, .4, .5, .62, .78])
+        """une plante basse, ou en pot, ou une bougainvillée tout près d'un mur ou d'un rocher : sa carte, tournée vers nous, y entrait par le côté et s'arrêtait d'un trait droit. Elle s'en écarte de ce qu'il faut (à peine, dans un pot), sinon elle est un peu plus petite ; plantée dans l'épaisseur d'un muret, elle s'en va. Où la façade touche la route, la liane reste mince : une fleur de plus entre deux, sinon c'étaient des boules le long du tronc -> combien"""
+        place = {"geranium": (.12, .7), "basilic": (.12, .7), "agave": (.12, .7), "laurier": (.35, .8), "vigne": (.8, .55), "barbarie": (.5, .7), "thym": (.6, .6), "genet": (.6, .6), "epis": (.6, .6), "caprier": (.6, .6), "bougainvillier": (.4, .7), None: (.4, .6)}; larges, n, parties, minces, H = {}, 0, set(), set(), np.array([.12, .28, .4, .5, .62, .78])
+        from grece_formes import bouge
+        from grece_lumiere import Scene
+        facades = np.concatenate([q for b in s.v.L if not bouge(b) for q in [c.coins()[0][c.T] for c in b.cartes] + ([b.tri("dessins")[0]] if b.dessins else [])]); facades = facades[np.linalg.norm(np.cross(facades[:, 1] - facades[:, 0], facades[:, 2] - facades[:, 0]), axis=1) > 1e-5]; facades = Scene(facades, np.full((len(facades), 3), .5)).S   # avec les vitres, les portes et les volets, sans les troncs
         def large(nom):   # à six hauteurs, jusqu'où va le dessin, de chaque côté de son milieu
             if nom not in larges: x, y, l, h = DESSINS[nom][:4]; larges[nom] = np.array([np.abs(np.flatnonzero(r) / l - .5).max() if r.any() else 0. for r in (planche[y:y + h, x:x + l, 1] > .46)[(h * (1 - H)).astype(int)]])
             return larges[nom]
         for i, (nom, x, y, z, l, a, ton, biais, miroir) in enumerate(s.K):
             if s.B[i] not in place: continue
-            loin, petit = place[s.B[i]]; fleur = s.B[i] in (None, "bougainvillier"); d = s.murs.axe[np.maximum(int(s.murs.A.query([x, z])[1]) - np.array([1, 2, 4, 7]), 0)]; d = np.c_[-d[:, 1], 0 * d[:, 0], d[:, 0]]; D = np.repeat(np.r_[d, -d], 6, 0); p0 = np.array([x, y, z]); sol = lambda: float(s.v.sol([x, z])[0]); h0 = sol(); pot = fleur or s.B[i] in ("geranium", "basilic") or y - h0 > .08; bord = np.tile(H < .2, 8) & (pot and not fleur)   # le bord de son propre pot n'est pas un mur
-            def cotes(): return np.where(bord, 99., (s.murs.S.S if fleur else S).run(np.tile(np.c_[np.full(6, x), y + H * a, np.full(6, z)], (8, 1)).astype("f4"), D.astype("f4"), query="DISTANCE")).reshape(2, 4, 6)   # son propre tronc non plus
+            loin, petit = place[s.B[i]]; fleur = s.B[i] in (None, "bougainvillier"); d = s.murs.axe[np.maximum(int(s.murs.A.query([x, z])[1]) - np.array([1, 2, 4, 7]), 0)]; f = np.tile(np.repeat(np.c_[d[:, 0], 0 * d[:, 0], d[:, 1]], 6, 0), (2, 1)); d = np.c_[-d[:, 1], 0 * d[:, 0], d[:, 0]]; D = np.repeat(np.r_[d, -d], 6, 0); p0 = np.array([x, y, z]); sol = lambda: float(s.v.sol([x, z])[0]); h0 = sol(); pot = fleur or s.B[i] in ("geranium", "basilic") or y - h0 > .08; bord = np.tile(H < .2, 8) & (pot and not fleur)   # le bord de son propre pot n'est pas un mur
+            def cotes():   # ce qui coupe une fleur entrée dans un creux de fenêtre, c'est la vitre ou la porte, ou la façade entre elle et nous
+                O = np.tile(np.c_[np.full(6, x), y + H * a, np.full(6, z)], (8, 1)); run = lambda O, D: (facades if fleur else S).run(O.astype("f4"), D.astype("f4"), query="DISTANCE"); t = run(O, D)
+                if fleur: vide = run(O, -f); t = np.minimum(t, np.min([np.where(vide > q, run(O - q * f, D), 99.) for q in (.3, .6)], 0))
+                return np.where(bord, 99., t).reshape(2, 4, 6)
             manque = lambda t: (np.tile(large(nom) * l, 8).reshape(t.shape) - t).max(2)   # de chaque côté : ce qui entre dans le mur ou, au-dessous de zéro, la place qui reste
-            t = cotes(); q = manque(t); l0 = l
+            t = cotes(); q = manque(t); l0, a0 = l, a
             if q.max() < .015: continue
             if not pot and t[:, :, 1:4].min((1, 2)).sum() < .55: parties.add(i); continue
             for _ in range(3 if fleur else 1):
@@ -341,8 +347,11 @@ class Jardin:
                 if e > .999 or not fleur: break
                 q = manque(cotes())
                 if q.max() < .015: break
-            y += (sol() - h0) * (not pot); s.K[i] = nom, x, y, z, l, a, ton, biais, miroir; n += 1
-            if i in s.O: s.O[i] = s.O[i] + np.array([x, y, z]) - p0
+            y += (sol() - h0) * (not pot); s.K[i] = nom, x, y, z, l, a, ton, biais, miroir; n += 1; fleur and l < .8 * l0 and minces.add(i)
+            if i in s.O: s.O[i] = np.array([x, y + .54 * a, z]) + (s.O[i] - p0 - [0, .54 * a0, 0]) * l / l0   # son ombre avec elle, à sa taille
+        for i in sorted(minces & {i - 1 for i in minces}):
+            A, B = s.K[i:i + 2]; p, q = (np.array(k[1:6]) for k in (A, B)); m = np.round(A[6] / B[6], 4)
+            if m.max() == m.min() and np.linalg.norm(p[:3] - q[:3]) < 1.3: s.K.append((B[0], *(p + q) / 2, A[6], (A[7] + B[7]) / 2, not A[8])); s.B.append(None); i in s.O and s.O.update({len(s.K) - 1: s.O[i] + (q - p)[:3] / 2})
         s.oter(parties); return n + len(parties)
     def oter(s, parties):
         reste = [i for i in range(len(s.K)) if i not in parties]; s.O = {j: s.O[i] for j, i in enumerate(reste) if i in s.O}; s.K, s.B = [s.K[i] for i in reste], [s.B[i] for i in reste]
