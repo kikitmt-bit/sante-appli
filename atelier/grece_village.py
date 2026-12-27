@@ -69,7 +69,8 @@ roses = lambda g: tirage(g, ((1., 1., 1.), 66), ((.88, .94, 1.22), 16), ((1.14, 
 def grimpante(v, b, g, x0, x1, haut, o=.30, w=1.15):
     """une bougainvillée sur la façade : elle monte en x0 et file jusqu'à x1 sous le toit, ou au-dessus de la porte"""
     y = b.rue_y(x0); s = 1 if x1 > x0 else -1; n = max(2, int(abs(x1 - x0) / .72)); L = [(x0 + g.uniform(-.12, .12), y + h, o * (.6 + .4 * h / 2)) for h in np.arange(1.25, haut - y - .3, .62)] + [(x0 + s * i * .72, haut + .16 * np.sin(i * 1.7) - .05 * i, o + .10 * g.random()) for i in range(n + 1)]
-    v.plantes.append(("grimper", b.poser(np.array(L, float)), roses(g), w)); b.fin = 1; b.piece("tube", [(x0, y - .1, o * .4), (x0 + .07, y + .8, o * .5), (x0 - .04, y + 1.7, o * .5)], [.05, .04, .03], (.45, .37, .30), n=5); b.fin = 0
+    X = [q[0] for q in L if q[1] < y + 2.2]; u = v.R.voie.place(*b.o[:, None])[1]; m = max(X) + .12 if (v.axe(u + 1)[0] - v.axe(u)[0])[0] @ b.e > 0 else min(X) - .12   # le tronc est derrière ses premières fleurs, pour qui arrive : devant, il les coupait en deux
+    v.plantes.append(("grimper", b.poser(np.array(L, float)), roses(g), w)); b.fin = 1; b.piece("tube", [(m, y - .1, o * .5), (m + .05, y + .8, o * .9), (m, y + 1.6, o * 1.3)], [.05, .04, .03], (.45, .37, .30), n=5); b.fin = 0
 
 
 # ---- à gauche de la ruelle ----
@@ -110,8 +111,8 @@ def g_cour(v, b, g):
     o = x + 2.6 if w - x > x + 1 else x - 1.2; f = tirage(g, ("bougainvillier", 5), ("figuier", 1), ("olivier", 2), ("citronnier", 2)); v.plante(b, f, (np.clip(o, 1., w - 1.), y, -1.7), {"bougainvillier": g.uniform(2.7, 3.3), "olivier": .78, "figuier": .85, "citronnier": 1.05}[f], roses(g) if f[0] == "b" else None)
     if g.random() < .62: c = x + .6; s = 1 if g.random() < .5 else -1; v.plantes.append(("grimper", b.poser(np.array([(c + s * (i * .62 - .5), z + 2.75 + .35 * np.cos(i * .8) - .10 * i, .22 + .06 * (i % 2)) for i in range(int(g.integers(4, 7)))], float)), roses(g), 1.2))
 def g_passage(v, b, g):
-    """un escalier entre deux maisons, une porte tout en haut, une arche au-dessus"""
-    w = b.w; y = b.rue_y(w / 2) + .02; n = 11; b.ton = BLANC; escalier(b, (0, y, -.9), -O, w, n, joue=False); b.plan((0, y, 0), S, -O, (w, .9), PERLE); z = y + n * .18; o = -.9 - n * .32; b.plan((0, z, o), S, -O, (w, 2.4), PERLE); t = peinture(g)
+    """un escalier entre deux maisons, une porte tout en haut, une arche au-dessus ; son seuil suit la pente de la rue (plat, elle le coupait en biais)"""
+    w = b.w; y = b.rue_y(w / 2) + .02; n = 11; b.ton = BLANC; escalier(b, (0, y, -.9), -O, w, n, joue=False); b.grille([[(x, float(b.rue_y(x)) + .02, o) for o in (0, -.9)] for x in (0, w / 2, w)], PERLE); b.plan((0, y - .2, -.9), S, Y, (w, .2), PERLE); z = y + n * .18; o = -.9 - n * .32; b.plan((0, z, o), S, -O, (w, 2.4), PERLE); t = peinture(g)
     q = v.autre(b, 0, o - 2.4); q.rue_y = None; q.ton = BLANC; mur(q, [(0, z - .3), (w, z - .3), (w, z + 3.2), (0, z + 3.2)], [porte(q, w / 2 - .5, z + .02, t, 1., 2.4, .5)], BLANC); q.plan((0, z + 3.2, 0), S, -O, (w, 1), BLANC); q.plan((0, z - .3, -1), O, Y, (1, 3.5), BLANC); q.plan((w, z - .3, 0), -O, Y, (1, 3.5), BLANC); q.plan((w, z - .3, -1), -S, Y, (w, 3.5), BLANC)
     for x, c in ((0, 1), (w, -1)): b.plan((x, b.bas, o - 2.4) if c < 0 else (x, b.bas, 0), O if c < 0 else -O, Y, (-o + 2.4, z + 1.1 - b.bas), BLANC); b.plan((x, b.bas, 0) if c < 0 else (x, b.bas, o - 2.4), -O if c < 0 else O, Y, (-o + 2.4, z + 1.1 - b.bas), BLANC)
     k = v.autre(b, 0, -.55); k.rue_y = None; h = y + 2.7; A = np.r_[[(w, h + 1.5), (0, h + 1.5), (0, h - .1)], arche(w, h - .1, .75, 8)[::-1][1:]]; k.plan((0, 0, 0), S, Y, A, BLANC); k.plan((w, 0, -.6), -S, Y, np.c_[w - A[:, 0], A[:, 1]], BLANC); B = arche(w, h - .1, .75, 8); k.ruban(np.c_[B, np.zeros(len(B))], -O * .6, BLANC, 1); k.plan((0, h + 1.5, 0), S, -O, (w, .6), BLANC); k.plan((0, h - .1, -.6), O, Y, (.6, 1.6), BLANC); k.plan((w, h - .1, 0), -O, Y, (.6, 1.6), BLANC)

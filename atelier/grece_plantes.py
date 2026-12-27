@@ -320,22 +320,28 @@ class Jardin:
             if s.B[i] in ("bougainvillier", None) and (q := s.murs.devant((x, y, z), l * .44, [a * h for h in (.15, .35, .6, .85)])) and l * .44 - q[0] > .08: parties.add(i)
         s.oter(parties); return n
     def serrer(s, S, planche):
-        """une plante basse, ou en pot, tout près d'un mur ou d'un rocher : sa carte, tournée vers nous, y entrait par le côté et s'arrêtait d'un trait droit. Elle s'en écarte de ce qu'il faut (à peine, dans un pot), sinon elle est un peu plus petite ; plantée dans l'épaisseur d'un muret, elle s'en va -> combien"""
-        place = {"geranium": (.12, .7), "basilic": (.12, .7), "agave": (.12, .7), "laurier": (.35, .8), "vigne": (.8, .55), "barbarie": (.5, .7), "thym": (.6, .6), "genet": (.6, .6), "epis": (.6, .6), "caprier": (.6, .6)}; larges, n, parties, H = {}, 0, set(), np.array([.12, .28, .4, .5, .62, .78])
+        """une plante basse, ou en pot, ou une bougainvillée tout près d'un mur ou d'un rocher : sa carte, tournée vers nous, y entrait par le côté et s'arrêtait d'un trait droit. Elle s'en écarte de ce qu'il faut (à peine, dans un pot), sinon elle est un peu plus petite ; plantée dans l'épaisseur d'un muret, elle s'en va -> combien"""
+        place = {"geranium": (.12, .7), "basilic": (.12, .7), "agave": (.12, .7), "laurier": (.35, .8), "vigne": (.8, .55), "barbarie": (.5, .7), "thym": (.6, .6), "genet": (.6, .6), "epis": (.6, .6), "caprier": (.6, .6), "bougainvillier": (.4, .7), None: (.4, .6)}; larges, n, parties, H = {}, 0, set(), np.array([.12, .28, .4, .5, .62, .78])
         def large(nom):   # à six hauteurs, jusqu'où va le dessin, de chaque côté de son milieu
             if nom not in larges: x, y, l, h = DESSINS[nom][:4]; larges[nom] = np.array([np.abs(np.flatnonzero(r) / l - .5).max() if r.any() else 0. for r in (planche[y:y + h, x:x + l, 1] > .46)[(h * (1 - H)).astype(int)]])
             return larges[nom]
         for i, (nom, x, y, z, l, a, ton, biais, miroir) in enumerate(s.K):
             if s.B[i] not in place: continue
-            loin, petit = place[s.B[i]]; d = s.murs.axe[np.maximum(int(s.murs.A.query([x, z])[1]) - np.array([1, 2, 4, 7]), 0)]; d = np.c_[-d[:, 1], 0 * d[:, 0], d[:, 0]]; D = np.repeat(np.r_[d, -d], 6, 0); p0 = np.array([x, y, z]); sol = lambda: float(s.v.sol([x, z])[0]); h0 = sol(); pot = s.B[i] in ("geranium", "basilic") or y - h0 > .08
-            def cotes(): t = S.run(np.tile(np.c_[np.full(6, x), y + H * a, np.full(6, z)], (8, 1)).astype("f4"), D.astype("f4"), query="DISTANCE"); return np.where(np.tile(H < .2, 8) & pot, 99., t).reshape(2, 4, 6)   # le bord de son propre pot n'est pas un mur
+            loin, petit = place[s.B[i]]; fleur = s.B[i] in (None, "bougainvillier"); d = s.murs.axe[np.maximum(int(s.murs.A.query([x, z])[1]) - np.array([1, 2, 4, 7]), 0)]; d = np.c_[-d[:, 1], 0 * d[:, 0], d[:, 0]]; D = np.repeat(np.r_[d, -d], 6, 0); p0 = np.array([x, y, z]); sol = lambda: float(s.v.sol([x, z])[0]); h0 = sol(); pot = fleur or s.B[i] in ("geranium", "basilic") or y - h0 > .08; bord = np.tile(H < .2, 8) & (pot and not fleur)   # le bord de son propre pot n'est pas un mur
+            def cotes(): return np.where(bord, 99., (s.murs.S.S if fleur else S).run(np.tile(np.c_[np.full(6, x), y + H * a, np.full(6, z)], (8, 1)).astype("f4"), D.astype("f4"), query="DISTANCE")).reshape(2, 4, 6)   # son propre tronc non plus
             manque = lambda t: (np.tile(large(nom) * l, 8).reshape(t.shape) - t).max(2)   # de chaque côté : ce qui entre dans le mur ou, au-dessous de zéro, la place qui reste
-            t = cotes(); q = manque(t)
+            t = cotes(); q = manque(t); l0 = l
             if q.max() < .015: continue
             if not pot and t[:, :, 1:4].min((1, 2)).sum() < .55: parties.add(i); continue
-            c, k = np.unravel_index(q.argmax(), q.shape); u = min(q[c, k] + .02, loin, max(0., -q[1 - c].max()))
-            if not pot: u = min(u, max(0., float(s.R.roule(np.array([x]), np.array([z]))[0]) - .45 * l))   # jamais sur la route
-            x, z = x - D[(c * 4 + k) * 6, 0] * u, z - D[(c * 4 + k) * 6, 2] * u; y += (sol() - h0) * (not pot); e = max(petit, 1 - 2 * max(0., manque(cotes()).max()) / l); s.K[i] = nom, x, y, z, l * e, a * e, ton, biais, miroir; n += 1
+            for _ in range(3 if fleur else 1):
+                c, k = np.unravel_index(q.argmax(), q.shape); m = -D[(c * 4 + k) * 6]; u = min(q[c, k] + .02, loin, max(0., -q[1 - c].max()))
+                if fleur: e, v, _, o, gx, gz = (float(w[0]) for w in s.R.place_axe(x, z)); w = -(m[0] * gx + m[2] * gz); u = min(u, max(0., e - o * (demi(v) - 1.6) - 1.12 - .62 * l) / w) if w > .1 else u   # jamais au-dessus du cycliste
+                elif not pot: u = min(u, max(0., float(s.R.roule(np.array([x]), np.array([z]))[0]) - .45 * l))   # jamais sur la route
+                x, z = x + m[0] * u, z + m[2] * u; loin -= u; q = manque(cotes()); e = max(petit * l0 / l, 1 - 2 * max(0., q.max()) / l); y += .55 * a * (1 - e) * fleur; l, a = l * e, a * e
+                if e > .999 or not fleur: break
+                q = manque(cotes())
+                if q.max() < .015: break
+            y += (sol() - h0) * (not pot); s.K[i] = nom, x, y, z, l, a, ton, biais, miroir; n += 1
             if i in s.O: s.O[i] = s.O[i] + np.array([x, y, z]) - p0
         s.oter(parties); return n + len(parties)
     def oter(s, parties):
