@@ -1,5 +1,7 @@
 """Les 4 musiques de la danse au doigt (onglet Muscu, danse.js). Musiques et pas sont dans le dépôt PRIVÉ (branche « danse »), jamais dans ce dépôt public : ils sont
 protégés. L'appli les lit avec son jeton et ne les sert qu'aux personnes connectées, par le lecteur audio de Streamlit (caché) : le téléphone prend l'adresse dans ce lecteur."""
+from concurrent.futures import ThreadPoolExecutor
+
 import requests
 import streamlit as st
 
@@ -15,22 +17,37 @@ def _fichier(nom):
     return r.content
 
 
+def _tous(suffixe):
+    with ThreadPoolExecutor(len(CHANSONS)) as ex:
+        return dict(zip(CHANSONS, ex.map(lambda c: _fichier(c + suffixe), CHANSONS)))
+
+
 @st.cache_resource(show_spinner=False)
-def _lire():
-    return {c: {"sm": _fichier(f"{c}.sm").decode("utf-8", "replace"), "mp3": _fichier(f"{c}.mp3")} for c in CHANSONS}
+def _pas():
+    return {c: texte.decode("utf-8", "replace") for c, texte in _tous(".sm").items()}
+
+
+@st.cache_resource(show_spinner=False)
+def _musiques():
+    return _tous(".mp3")
 
 
 def charger():
-    """[{cle, sm, mp3}], ou [] si GitHub ne répond pas : la carte de la danse n'apparaît simplement pas (jamais gardé en cache : on réessaiera)."""
+    """[{cle, sm}] (les pas, légers : le jeu en a besoin pour s'afficher), ou [] si GitHub ne répond pas : la carte de la danse n'apparaît simplement pas (jamais gardé en cache : on réessaiera)."""
     try:
-        lu = _lire()
+        lu = _pas()
     except (requests.RequestException, KeyError):
         return []
-    return [{"cle": c, **lu[c]} for c in CHANSONS]
+    return [{"cle": c, "sm": lu[c]} for c in CHANSONS]
 
 
 def lecteurs(chansons):
-    """Les lecteurs audio cachés : c'est eux qui donnent au téléphone l'adresse de chaque musique."""
-    with st.container(key="danse"):
-        for c in chansons:
-            st.audio(c["mp3"], format="audio/mpeg")
+    """Les lecteurs audio cachés : c'est eux qui donnent au téléphone l'adresse de chaque musique. Les 4 musiques pèsent 7,5 Mo : lues après l'affichage du jeu, jamais avant (27/12)."""
+    if not chansons:
+        return
+    try:
+        lu = _musiques()
+    except (requests.RequestException, KeyError):
+        return
+    for c in chansons:
+        st.audio(lu[c["cle"]], format="audio/mpeg")

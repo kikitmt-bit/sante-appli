@@ -76,9 +76,8 @@ def afficher(lire, aujourd, joueur=None, conseil=None, anniversaire=False, joueu
     récap du matin (bilan.conseil_du_jour) ; anniversaire = c'est son anniversaire aujourd'hui (date gardée sur son téléphone) ;
     joueurs = tous les joueurs résumés pour le jeu (amis.public, soi compris : « moi »), pour la carte et l'onglet Dresseur ;
     chansons = les musiques de la danse au doigt (danse.charger) ; direct = le raccourci de la muscu, le jeu s'ouvre sur cet onglet, sans aucune scène."""
-    with st.spinner("Ouverture du Pokédex…"):
-        captures, etat = pokemon.charger_jeu(lire, aujourd, joueur, anniversaire)
-        f = lire([pokemon.OUVERTES])
+    captures, etat = pokemon.charger_jeu(lire, aujourd, joueur, anniversaire)
+    f = lire([pokemon.OUVERTES])
     # l'aperçu de Johto (Kiki seul, ?essais=1&johto=1) : la carte et les champions de la région, sans aucune capture ni rien d'enregistré
     # (et Hoenn : ?essais=1&region=2) ; ?johto=1 reste compris
     voir = 1 if st.query_params.get("johto") == "1" else int(st.query_params.get("region", 0) or 0) if str(st.query_params.get("region", "")).isdigit() else 0

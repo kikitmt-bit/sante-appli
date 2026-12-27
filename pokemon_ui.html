@@ -2,7 +2,7 @@
 L'animation d'ouverture et la fiche du Pokédex s'affichent par-dessus toute l'appli, dans la page parente
 (window.parent.document) ; la Poké Ball est en 3D (three.js), avec un repli en 2D si three.js ne charge pas. -->
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Pixelify+Sans:wght@500;700&family=Jersey+15&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script defer id="lib-3d" src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script><!-- defer : elle ne sert qu'à ouvrir une ball, le jeu s'affiche sans l'attendre (27/12) -->
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:transparent;color:#EEF2FA;font-family:Outfit,system-ui,sans-serif;overflow:hidden}
@@ -1648,6 +1648,12 @@ const crier = n => { if (!son) return; try { const a = new PW.Audio(CRI(n)); a.v
 // chaque secousse reste un suspense ; une ball de chasse ratée s'arrête plus tôt.
 const hachage = t => [...String(t)].reduce((a, x) => (a * 31 + x.charCodeAt(0)) >>> 0, 7);
 function ouvrir(c, rejouer = false, direct = false) {  // direct : on arrive de la scène du labo (la ball a déjà été choisie)
+  if (!window.THREE && !ouvrir.attendu) {  // une ball ouverte dès la première seconde : la 3D finit d'arriver (2,5 s au plus, sinon la ball à plat)
+    if (ouvrir.enAttente) return;  // un 2e toucher pendant ce temps
+    ouvrir.enAttente = true; audio(); const t0 = Date.now();
+    const suite = () => { if (!window.THREE && Date.now() - t0 < 2500) return setTimeout(suite, 60); ouvrir.attendu = true; ouvrir.enAttente = false; ouvrir(c, rejouer, direct); };
+    return suite();
+  }
   ouverture = true;
   installerStyle("pkm2-style", STYLE_VOILE); installerStyle("pkm2-ouverture", STYLE_OUVERTURE); installerStyle("pkm2-fiche-style", STYLE_FICHE); preparerScene();  // preparerScene : police pixel de la boîte de résultat
   audio();  // le toucher qui ouvre autorise le son
@@ -6282,6 +6288,7 @@ try { if (parseInt(R.partie) >= 5 && localStorage.getItem("pkm_partie_vue") !== 
   const m = JSON.parse(localStorage.getItem("pkm_danse") || "{}"); delete m.best; localStorage.setItem("pkm_danse", JSON.stringify(m)); localStorage.setItem("pkm_partie_vue", String(R.partie)); } } catch (e) {}
 P.querySelectorAll(".pkm-ecran,.pkm-entr,#pkm-intro,#pkm-badge,#pkm-voile,#pkm-evo,#pkm-dresseur,#pkm-fiche,#pkm-duel").forEach(x => x.remove());
 dessinerBarre(); dessinerRegles(); dessinerTests(); dessiner(); relierNav();
+P.body.classList.add("jeu-pret");  // le jeu est dessiné : l'écran d'attente s'en va (app.py, `chargement_html`)
 if (D.direct) montrerOnglet("muscu", false);
 { // premier lancement de la partie (le cadeau du Professeur pas encore ouvert) : on crée son dresseur, puis l'aventure
   const chen = CAPTURES.find(c => c.id.endsWith("#" + CADEAU));

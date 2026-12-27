@@ -1120,6 +1120,17 @@ def jours_anniversaire(ouvertes, figees, ami, debut, aujourd, aujourdhui_anniv):
     return sortie
 
 
+def fichiers_du_jeu(aujourd, joueur=None):
+    """Tout ce que la partie va lire, connu d'avance : demandé d'un coup, donc lu en parallèle. Sans ça, les journées minute par minute (une par
+    défi d'arène) partaient une par une, une centaine à la suite pour quatre joueurs : près de 30 s d'attente à l'ouverture (Kiki, 27/12)."""
+    debut = debut_de(joueur)
+    premier = min(max(debut, DEFI_MINUTE), max(debut, aujourd - dt.timedelta(days=1)))
+    jours = [premier + dt.timedelta(days=i) for i in range((aujourd - premier).days + 1)]
+    return ([f"data/resume/{y}.json" for y in range(debut.year, aujourd.year + 1)]
+            + [FIGEES, OUVERTES, GESTES, missions.FICHIER, seances_rameur.FICHIER, seances_rameur.AUTRES, pesees.FICHIER, seances_danse.DOSSIER]
+            + [f"data/jour/{j.year}/{j}.json" for j in jours])
+
+
 def charger_jeu(lire, aujourd, joueur=None, anniversaire=False):
     """Statistiques depuis le début du jeu et captures figées, avec la fonction `lire` de l'appli (pour un ami : lire
     donne ses fichiers à lui, voir chiffres.chez, et joueur = {"id", "debut"}). anniversaire = le joueur a ouvert l'appli le jour de
@@ -1128,7 +1139,7 @@ def charger_jeu(lire, aujourd, joueur=None, anniversaire=False):
     annees = range(debut.year, aujourd.year + 1)
     # les fichiers d'aujourd'hui et d'hier : le moment des Super / Hyper Balls pas encore figées avec leur moment
     recents = {j: f"data/jour/{j.year}/{j}.json" for j in (aujourd - dt.timedelta(days=1), aujourd) if j >= debut}
-    f = lire([f"data/resume/{y}.json" for y in annees] + [FIGEES, OUVERTES, GESTES, missions.FICHIER, seances_rameur.FICHIER, seances_rameur.AUTRES, pesees.FICHIER] + list(recents.values()))
+    f = lire(fichiers_du_jeu(aujourd, joueur))
     resumes = {}
     for y in annees:
         resumes.update(f.get(f"data/resume/{y}.json") or {})

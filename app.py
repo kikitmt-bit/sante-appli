@@ -46,6 +46,7 @@ import bilan
 import danse
 import ecran_calibrage
 import ecran_pokemon
+import equipe
 import lisible
 import pesees
 import pokemon
@@ -258,6 +259,29 @@ NAV = f"""<div class="nav-jeu">
 <button data-o="dex"><img src="data:image/svg+xml;base64,{POKEDEX}" alt="">Pokédex</button>
 <button data-o="dresseur"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAABc0lEQVR42oWSIWwiQRSGv6WIXnKCSuThtu5wsyRNdkUNjpWLwzXrrm5o0gbWgSN1OHClau/ECapoxSWsIrgb2VO9uq5o8irIbpcE2j+ZzJ+8/3/v/ZOxenpChsfbSPgA1Za2Ml4umoJKBef70U7TffKf6W0kmblULO4z7aqVitM+Q1Cp5HFKANfrdb7OPmS1TFveJ7B/3gOwbjp7m8mNduXMtiWOV7JQKr+LPI5XcmbbcqNdAQRA/o5+CCBKaXl6kp1HKS1FbbmnJ1YtbIt2XTp+SrPZ3bnWNEgZH7rUwiE9PbHyjB2/vsk4qGI1QmQxAsi5SQwdv050dwfAgXfSwjtpXf35/euyflzl+d8zX18O8bxjAF7NC9+OvgAwni05DfrvH+Aiass8daiFQ8azJR2/jklMPmU8W1ILh8xTh4uoLQCWdl3p932c80cABsxpPDxs5VsoxTleHqXbnW0mmsQwDdItYRyviOMVC6W2HsgkBoA3Z1rJs8ec3HcAAAAASUVORK5CYII=" alt="">Dresseur</button></div>"""
 
+# L'écran d'attente, sous la barre des onglets : (texte, d'où part la barre, où elle va, en combien de secondes)
+ETAPES = {1: ("Je relis tes journées…", 4, 60, 6), 2: ("Je calcule ta partie…", 60, 80, 2), 3: ("J'installe le jeu…", 80, 97, 3)}
+PAS_PIXEL = ('<svg viewBox="0 0 7 12" shape-rendering="crispEdges"><path fill="currentColor" d="M2 0h3v1h1v5h-1v1h-3v-1h-1v-5h1zM2 8h3v3h-3z"/></svg>')
+st.markdown("""<style>
+.chargement-jeu{margin:26px 4px 0;padding:18px 16px 16px;background:#F8F8E8;border:3px solid #484838;border-radius:12px 5px 12px 5px;box-shadow:3px 3px 0 rgba(10,15,35,.45);text-align:center;color:#383828}
+body.jeu-pret .chargement-jeu{display:none}
+.chargement-jeu .trace{display:flex;justify-content:center;gap:13px;height:38px;color:#484838}
+.chargement-jeu .trace svg{width:17px;height:27px;opacity:.14;animation:pas-jeu 2.4s steps(1) infinite;transform:rotate(90deg) translateX(-5px)}
+.chargement-jeu .trace svg:nth-child(even){transform:rotate(90deg) translateX(7px)}
+@keyframes pas-jeu{0%{opacity:.95}45%{opacity:.4}65%,100%{opacity:.14}}
+.chargement-jeu .dit{font-size:22px;line-height:1.15;margin:6px 0 12px}
+.chargement-jeu .barre{box-sizing:border-box;height:14px;background:#484838;border-radius:4px;padding:3px}
+.chargement-jeu .barre i{display:block;height:8px;border-radius:2px;background:#40A8F8;box-shadow:inset 0 3px 0 #7CC6FF;width:var(--a);animation:barre-jeu var(--t) cubic-bezier(.2,.7,.3,1)}
+@keyframes barre-jeu{from{width:var(--de)}}
+</style>""", unsafe_allow_html=True)
+
+
+def chargement_html(etape):
+    texte, de, a, duree = ETAPES[etape]
+    trace = "".join(PAS_PIXEL.replace("<svg", f'<svg style="animation-delay:{i * .3 - 2.4:.1f}s"') for i in range(8))
+    return (f'<div class="chargement-jeu" role="status"><div class="trace">{trace}</div><div class="dit">{texte}</div>'
+            f'<div class="barre"><i style="--de:{de}%;--a:{a}%;--t:{duree}s"></i></div></div>')
+
 
 # ---------- Lecture des fichiers (GitHub, branche data) ----------
 def _github(path):
@@ -285,40 +309,44 @@ def _recoltes_ouverture():
 
 
 def lancer_recolte(ensuite=None):
-    """La récolte de l'ouverture, en tâche de fond : le jeu s'affiche sans attendre Google. `ensuite` : lancé dans la même tâche
-    quand elle a fini (la récolte des autres, qui ne lui prend jamais son tour). -> son état, rempli quand elle finit."""
-    s, etat = st.secrets, {"fini": False, "rep": None}
+    """La récolte de l'ouverture, en tâche de fond : le jeu s'affiche sans attendre Google, les nouvelles données sont là au rechargement
+    suivant. On ne recharge jamais le jeu tout seul : il peut y avoir une ball ou une série en cours. `ensuite` : lancé dans la même tâche
+    quand elle a fini (la récolte des autres, qui ne lui prend jamais son tour)."""
+    s, moi = st.secrets, PREFIXE
     url, params = s["SCRIPT_URL"], {"cle": s.get("SCRIPT_CLE", ""), "ouverture": 1} | ({"joueur": AMI} if AMI else {})
 
     def travail():
         try:
-            etat["rep"] = requests.get(url, params=params, timeout=90).json()
-        except Exception as e:  # noqa: BLE001
-            etat["rep"] = {"ok": False, "erreur": str(e)[:120]}
-        etat["fini"] = True
+            rep = requests.get(url, params=params, timeout=90).json()
+            if rep.get("ok") and not rep.get("frais"):
+                relire(lambda k: k.startswith(moi) if moi else not k.startswith("data/joueurs/"))
+        except Exception:  # noqa: BLE001 : rien de grave, ce sera pour la prochaine ouverture
+            pass
         if ensuite:
             ensuite()
-    etat["fil"] = threading.Thread(target=travail, daemon=True)
-    etat["fil"].start()
-    return etat
+    threading.Thread(target=travail, daemon=True).start()
 
 
-@st.fragment(run_every=5)
-def suivi_recolte():
-    """Google a répondu après l'affichage : ses données seront là au prochain rechargement. On ne recharge jamais le jeu tout seul : il peut y avoir une ball ou une série en cours."""
-    etat = st.session_state.get("recolte")
-    if etat and etat["fini"]:
-        rep = etat["rep"] or {}
-        if rep.get("ok") and not rep.get("frais"):
-            oublier_fichiers()
-        del st.session_state["recolte"]
+def jour_fige(chemin, lu):
+    """Une journée minute par minute lue (`lu`, en secondes) quand la récolte n'y touchait déjà plus : elle ne reprend qu'aujourd'hui et hier.
+    Lue le jour même, elle peut être incomplète : elle sera relue."""
+    m = re.search(r"data/jour/\d{4}/(\d{4}-\d\d-\d\d)\.json$", chemin)
+    return bool(m) and m[1] < str(dt.datetime.fromtimestamp(lu, TZ).date() - dt.timedelta(days=1))
 
 
-def oublier_fichiers():
-    """Les fichiers de la personne connectée seront relus (les images restent en mémoire)."""
+def relire(garder):
+    """Dans une tâche de fond, après une récolte : les fichiers en mémoire que `garder` désigne sont relus, et la nouvelle version prend la place de
+    l'ancienne. L'ouverture suivante les trouve prêts (avant le 27/12, ils étaient jetés : elle attendait de tout relire)."""
     c = _cache()
-    for chemin in [k for k in list(c) if not k.startswith("sprites:") and k.startswith(PREFIXE)]:
-        c.pop(chemin, None)
+    chemins = [k for k in list(c) if not k.startswith(("sprites:", "__", "jeu-de:")) and not jour_fige(k, c.get(k, (0,))[0]) and garder(k)]
+
+    def un(p):
+        try:
+            c[p] = (time.time(), _github(p))
+        except (requests.RequestException, ValueError):  # l'ancienne version reste, relue à son heure
+            pass
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(un, chemins))
 
 
 def recolter_les_autres():
@@ -338,17 +366,10 @@ def recolter_les_autres():
             return
         c, maintenant_s = _cache(), time.time()
         ecrits = set(rep.get("ecrits") or [])
-        for k in list(c):
-            if k.startswith(("sprites:", "__")):  # images, et l'heure de la dernière panne de GitHub (« __panne »)
-                continue
-            if k.startswith("jeu-de:"):
-                qui = k.split(":")[1]
-                if qui in ecrits or qui == amis.KIKI:
-                    c.pop(k, None)
-            elif k.startswith("data/joueurs/"):
-                if k.split("/")[2] in ecrits:
-                    c.pop(k, None)
-            elif maintenant_s - c.get(k, (maintenant_s,))[0] > 300:  # un fichier de Kiki
+        # les fichiers des amis récoltés, et ceux de Kiki lus il y a plus de 5 min
+        relire(lambda k: k.split("/")[2] in ecrits if k.startswith("data/joueurs/") else maintenant_s - c.get(k, (maintenant_s,))[0] > 300)
+        for k in [k for k in list(c) if k.startswith("jeu-de:")]:  # leur partie sera recalculée
+            if k.split(":")[1] in ecrits or k.split(":")[1] == amis.KIKI:
                 c.pop(k, None)
     return travail
 
@@ -358,7 +379,7 @@ class Panne(Exception):
 
 
 def ecran_panne():
-    st.markdown("## Poké Fit")
+    st.markdown("## Poké Fit<style>.chargement-jeu{display:none !important}</style>", unsafe_allow_html=True)
     st.warning("Tes données ne répondent pas pour le moment (GitHub). Rien n'est perdu : réessaie dans une minute.")
     st.button("Réessayer", type="primary", width="stretch")
     st.stop()
@@ -424,6 +445,26 @@ def publier_lien():
         st.session_state.pop("lien_publie", None)
 
 
+def lire_d_avance(aujourd):
+    """Tout ce que l'ouverture va lire, demandé d'un seul coup (Kiki, 27/12) : ensuite chaque calcul trouve ses fichiers prêts, au lieu de les
+    demander l'un après l'autre. Rien n'est relu si c'est déjà en mémoire et assez récent."""
+    mes = {PREFIXE + p for p in RECENTS}
+    chemins = [PREFIXE + p for p in pokemon.fichiers_du_jeu(aujourd, JOUEUR)]
+    if not DIRECT:
+        tous = amis.joueurs(REGISTRE)
+        dresseurs = {amis.DRESSEURS.format(i) for i in tous}
+        chemins += [*dresseurs, PREFIXE + "data/profil.json", PREFIXE + seances_rameur.LIEN, equipe.FICHIER, raid.FICHIER, raid.DEGATS]
+        mes |= dresseurs
+        c = _cache()
+        chemins += [(dossier_ami(i) if i != amis.KIKI else "") + p for i, debut in tous.items()
+                    if i != (AMI or amis.KIKI) and time.time() - c.get(f"jeu-de:{i}:{aujourd}", (0,))[0] > 600
+                    for p in pokemon.fichiers_du_jeu(aujourd, {"id": i, "debut": debut} if i != amis.KIKI else None)]
+    try:
+        lire_depot(list(dict.fromkeys(chemins)), mes)
+    except Panne:  # chaque calcul dira lui-même ce qui lui manque
+        pass
+
+
 def les_joueurs(aujourd):
     """Tous les joueurs (soi compris), résumés pour le jeu ; gardés 10 min. Un joueur en panne est simplement absent."""
     moi = AMI or amis.KIKI
@@ -450,13 +491,15 @@ def les_joueurs(aujourd):
 
 def lire_depot(paths, recents=()):
     """Contenu de plusieurs fichiers (lus en parallèle). Relus après 2 min pour les plus récents, 10 min pour ceux des autres joueurs
-    (récoltés toutes les 30 min : Kiki, 09/11, le classement à jour), 1 h pour les autres. GitHub en panne : on garde la dernière
+    (récoltés toutes les 30 min : Kiki, 09/11, le classement à jour), 1 h pour les autres, une semaine pour les journées passées. GitHub en panne : on garde la dernière
     version lue et on ne réessaie qu'une minute plus tard ; sans aucune version : Panne."""
     c, now = _cache(), time.time()
 
     def age_max(p):
         if p in recents or p == raid.DEGATS:  # les dégâts du raid changent à chaque calcul
             return 120
+        if c[p][1] is not None and jour_fige(p, c[p][0]):  # elle ne bouge plus : gardée une semaine
+            return 7 * 86400
         moi = globals().get("PREFIXE", "")  # pas encore connu avant la connexion (écran du rameur)
         autre = not p.startswith(moi) if moi else p.startswith("data/joueurs/")
         return 600 if autre else 3600
@@ -472,7 +515,7 @@ def lire_depot(paths, recents=()):
         except (requests.RequestException, ValueError):
             return None, False
     if a_lire and not en_panne:
-        with ThreadPoolExecutor(8) as ex:
+        with ThreadPoolExecutor(16) as ex:
             for p, (v, ok) in zip(a_lire, ex.map(un, a_lire)):
                 if ok:
                     c[p] = (now, v)
@@ -514,9 +557,13 @@ def bloc_danse(debut, fin, un_jour, j_ref, lire_vite):
         st.markdown(contenu, unsafe_allow_html=True)
 
 
-def envoyer_rameur():
-    """Les séances que le téléphone attend d'envoyer, chacune dans le dossier du joueur. On attend sa réponse avant d'afficher quoi que ce soit : sinon la page changerait en pleine scène."""
-    texte = streamlit_js_eval(js_expressions="localStorage.getItem('pkm_rameur') || ''", key="rameur_lire")
+def lire_rameur():
+    """Les séances que le téléphone attend d'envoyer (None : il n'a pas encore répondu)."""
+    return streamlit_js_eval(js_expressions="localStorage.getItem('pkm_rameur') || ''", key="rameur_lire")
+
+
+def envoyer_rameur(texte):
+    """Ces séances, chacune dans le dossier du joueur. On attend la réponse du téléphone avant d'afficher quoi que ce soit : sinon la page changerait en pleine scène."""
     if texte is None:
         st.stop()
     if texte and st.session_state.get("rameur_envoye") != hash(texte):  # tout le texte : une 2e séance commence comme la 1re
@@ -1075,7 +1122,7 @@ if st.query_params.get("ecran") == "rameur":
     st.markdown("<style>.st-key-signalements{position:fixed;left:-9999px;top:0;width:60px}.st-key-ecran_rameur iframe{position:fixed;inset:0;width:100vw !important;height:100dvh !important;border:0;z-index:999990;background:#22315A}"
                 "header,[data-testid='stToolbar'],.st-key-outils{display:none !important}</style>", unsafe_allow_html=True)
     publier_lien()  # pour Pathetico (le jeu sur Cloudflare)
-    envoyer_rameur()  # une séance finie sur la tablette (« La Rivière ») attend sur cette machine : on l'envoie avant de relire les séances
+    envoyer_rameur(lire_rameur())  # une séance finie sur la tablette (« La Rivière ») attend sur cette machine : on l'envoie avant de relire les séances
     with st.container(key="signalements"):  # une place fixe : ce qui y apparaît ne déplace pas le cadre du jeu (il se rechargerait)
         envoyer_signalements()  # les défauts du décor signalés pendant une course (bouton ⚑)
     try:
@@ -1140,32 +1187,48 @@ with st.container(key="outils", horizontal=True):
     st.button("⚙️", key="cfg", on_click=lambda: st.session_state.update(config=True))
 if not DIRECT:
     st.markdown(NAV, unsafe_allow_html=True)
+PLACE_CHARGEMENT = st.empty()
+
+
+def avancement(etape):
+    """L'écran d'attente sous la barre des onglets, du premier instant jusqu'à ce que le jeu soit dessiné : c'est lui qui le retire (`jeu-pret`, pokemon_ui.html).
+    La barre avance avec les vraies étapes du serveur (Kiki, 27/12 : « ça charge longtemps sans indication »)."""
+    PLACE_CHARGEMENT.markdown(chargement_html(etape), unsafe_allow_html=True)
+
+
+avancement(1)
 # Les données sont récoltées à l'ouverture de l'appli, pour tout le monde (Kiki, 03/11 : plus de bouton à l'écran), au plus une fois par minute
-# par joueur (plus de bouton : Kiki, 06/11, recharger l'appli suffit). 5 s d'attente au plus, en tâche de fond ensuite : le jeu s'affiche, et les données arrivent au rechargement suivant (suivi_recolte).
+# par joueur (plus de bouton : Kiki, 06/11, recharger l'appli suffit). En tâche de fond, sans jamais l'attendre (Kiki, 27/12 : trop long à l'ouverture) : le jeu s'affiche, et les données arrivent au rechargement suivant.
 # Puis, dans la même tâche, la récolte des autres amis (recolter_les_autres, Kiki, 09/11) : classement et course de la semaine à jour.
 if not DIRECT and st.secrets.get("SCRIPT_URL") and "recolte_ouverture" not in st.session_state:
     st.session_state["recolte_ouverture"] = True
     recoltes, maintenant_s = _recoltes_ouverture(), time.time()
     if maintenant_s - recoltes.get(AMI, 0) > 60:
         recoltes[AMI] = maintenant_s
-        recolte = lancer_recolte(ensuite=recolter_les_autres() if len(REGISTRE) else None)
-        with st.spinner("Je demande tes dernières données à Google…"):
-            recolte["fil"].join(5)
-        if recolte["fini"]:
-            if (recolte["rep"] or {}).get("ok") and not recolte["rep"].get("frais"):
-                oublier_fichiers()
-        else:
-            st.session_state["recolte"] = recolte
+        lancer_recolte(ensuite=recolter_les_autres() if len(REGISTRE) else None)
 # L'âge et la taille restent sur le téléphone (carte du dresseur) : relus à l'ouverture, pour le calcul, jamais enregistrés ici
 CARTE_TEL = streamlit_js_eval(js_expressions="localStorage.getItem('pkm_dresseur') || ''", key="profil_dresseur")
-if CARTE_TEL is None:  # pas de réponse du téléphone : on attend avant d'afficher le jeu. Sinon la carte publiée ensuite change la page, qui se recharge en pleine scène (écran noir, 06/11)
+# L'apprentissage du téléphone (entraînement) : ses mesures, rangées dans le dépôt privé pour régler la détection (Kiki seul) ; et ses séances de rameur pas encore envoyées
+MESURES_TEL = streamlit_js_eval(js_expressions="localStorage.getItem('pkm_appr') || ''", key="appr_lire") if not AMI else ""
+RAMEUR_TEL = lire_rameur()
+AUJOURD = dt.datetime.now(TZ).date()
+RECENTS = {f"data/jour/{x.year}/{x}.json" for x in (AUJOURD, AUJOURD - dt.timedelta(days=1))}
+RECENTS |= {f"data/resume/{AUJOURD.year}.json", "data/profil.json", chemin_analyse("Jour", AUJOURD - dt.timedelta(days=1)), pokemon.FIGEES, pokemon.OUVERTES,
+            seances_rameur.FICHIER, seances_rameur.AUTRES, seances_danse.DOSSIER, pesees.FICHIER}
+lire_vite = avec_racine(lambda chemins: lire(chemins, RECENTS))
+pokemon.au_lancement()
+lire_d_avance(AUJOURD)
+if None in (CARTE_TEL, MESURES_TEL, RAMEUR_TEL):  # pas de réponse du téléphone : on attend avant d'afficher le jeu. Sinon la carte publiée ensuite change la page, qui se recharge en pleine scène (écran noir, 06/11)
+    # les trois questions partent ensemble, et pendant qu'il répond on prépare tout ce que le jeu va demander (27/12)
+    if not DIRECT:
+        les_joueurs(AUJOURD)
+        danse.charger()
     st.stop()
 PROFIL = bilan.lire_profil(CARTE_TEL, dt.datetime.now(TZ).date())
 if CARTE_TEL is not None:
     publier_dresseur(CARTE_TEL)
     publier_lien()  # pour Pathetico (le jeu sur Cloudflare)
-if not AMI:  # L'apprentissage du téléphone (entraînement) : ses mesures, rangées dans le dépôt privé pour régler la détection
-    MESURES_TEL = streamlit_js_eval(js_expressions="localStorage.getItem('pkm_appr') || ''", key="appr_lire")
+if not AMI:
     if MESURES_TEL and st.session_state.get("appr_envoye") != MESURES_TEL[:200]:
         try:
             ok = all(ecrire_depot(f"data/calibrage/mouvements/{m['type']}-{str(m['quand'])[:19].replace(':', '-')}.json", m, "mesures de l'apprentissage") for m in json.loads(MESURES_TEL))
@@ -1177,16 +1240,23 @@ if not AMI:  # L'apprentissage du téléphone (entraînement) : ses mesures, ran
             st.toast("✅ Mesures envoyées à Claude, merci !")
         else:
             st.toast("⚠️ Mesures pas envoyées : elles restent sur ton téléphone, recharge l'appli pour réessayer.")
-envoyer_rameur()
+envoyer_rameur(RAMEUR_TEL)
 if DIRECT:
     with st.container(key="page_jeu"):
         ecran_pokemon.afficher(avec_racine(lambda chemins: lire(chemins, {pokemon.FIGEES, pokemon.OUVERTES, seances_rameur.FICHIER, seances_rameur.AUTRES})), dt.datetime.now(TZ).date(), JOUEUR, None, PROFIL["anniversaire"], profil=PROFIL, direct=True)
     st.stop()
-page_jeu, page_sante = st.container(key="page_jeu"), st.container(key="page_sante")
+page_jeu, page_sante, page_danse = st.container(key="page_jeu"), st.container(key="page_sante"), st.container(key="danse")
+
+# Le jeu d'abord : il s'affiche pendant que le reste (la page Santé, cachée à l'ouverture, et les musiques de la danse) se prépare
+aujourd = AUJOURD
+avancement(2)
+CHANSONS, JOUEURS_JEU = danse.charger(), les_joueurs(aujourd)
+avancement(3)
+with page_jeu:
+    ecran_pokemon.afficher(lire_vite, aujourd, JOUEUR, bilan.conseil_du_jour(charger(lire_vite, "Jour", aujourd, aujourd)["stats"], aujourd, PROFIL), PROFIL["anniversaire"],
+                           JOUEURS_JEU, CHANSONS, profil=PROFIL)
 
 with page_sante:
-    pokemon.au_lancement()
-    aujourd = dt.datetime.now(TZ).date()
     st.session_state.setdefault("ref", aujourd)
     periode = st.segmented_control("Période", PERIODES, default="Jour", key="periode", width="stretch",
                                    label_visibility="collapsed") or "Jour"
@@ -1206,10 +1276,6 @@ with page_sante:
     if fin_affichee < aujourd:  # loin dans le passé : un seul geste pour revenir
         st.button("Revenir à aujourd'hui", key="retour_ajd", width="stretch", on_click=lambda: st.session_state.update(ref=dt.datetime.now(TZ).date()))
 
-    recents = {f"data/jour/{x.year}/{x}.json" for x in (aujourd, aujourd - dt.timedelta(days=1))}
-    recents |= {f"data/resume/{aujourd.year}.json", "data/profil.json",
-                chemin_analyse("Jour", aujourd - dt.timedelta(days=1)), pokemon.FIGEES, pokemon.OUVERTES, seances_rameur.FICHIER, seances_rameur.AUTRES, seances_danse.DOSSIER, pesees.FICHIER}
-    lire_vite = avec_racine(lambda chemins: lire(chemins, recents))  # noqa: E731
     with st.spinner("Lecture des données…"):
         donnees = charger(lire_vite, periode, st.session_state["ref"], aujourd)
         du_jour = (lire_vite([f"data/jour/{aujourd.year}/{aujourd}.json"]).popitem()[1] or {}).get("types", {})
@@ -1380,11 +1446,8 @@ with page_sante:
                 with g2:
                     graphique(courbe, "gras", "Masse grasse (%)", type_="ligne", couleur="#FF9E80", hauteur=150, reperes=2)
 
-CHANSONS = danse.charger()
-danse.lecteurs(CHANSONS)
-with page_jeu:
-    ecran_pokemon.afficher(lire_vite, aujourd, JOUEUR, bilan.conseil_du_jour(charger(lire_vite, "Jour", aujourd, aujourd)["stats"], aujourd, PROFIL), PROFIL["anniversaire"],
-                           les_joueurs(aujourd), CHANSONS, profil=PROFIL)
+with page_danse:
+    danse.lecteurs(CHANSONS)
 
 
 def suivi_amis(emails):
@@ -1423,7 +1486,7 @@ def configuration():
         st.caption(f"Tout ce que Google a donné pour la période choisie dans l'onglet Santé ({debut:%d/%m/%Y}"
                    f"{f' → {fin:%d/%m/%Y}' if fin != debut else ''}), tel quel (une rubrique par type).")
         jours_brut = jours[-31:]
-        bruts = lire([f"data/jour/{d.year}/{d}.json" for d in jours_brut], recents)
+        bruts = lire([f"data/jour/{d.year}/{d}.json" for d in jours_brut], RECENTS)
         detail, totaux = {}, {}
         for d in jours:
             for cle, pts in (donnees["resumes"].get(str(d)) or {}).items():
@@ -1488,8 +1551,5 @@ def configuration():
         st.success("C'est oublié : le mot de passe sera redemandé à la prochaine ouverture.")
 
 
-with st.container(key="bandeau_recolte"):
-    if st.session_state.get("recolte"):
-        suivi_recolte()
 if st.session_state.pop("config", False):  # « Paramètres », en bas de Dresseur
     configuration()
