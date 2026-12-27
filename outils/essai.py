@@ -84,8 +84,8 @@ def ouvrir(adresse="", dossier=None, taille=(1920, 1080), reponses=None, avant="
 
 
 PAS = """async () => {
-  let suite = null, t = performance.now(); window.requestAnimationFrame = f => { suite = f; return 1; }; regler = () => {}; if (typeof horsAppel !== "undefined") horsAppel = false; await new Promise(r => setTimeout(r, 200));
-  const image = () => { const f = suite; suite = null; t += 34; (f || boucle)(t); };
+  let suite = [], t = performance.now(); window.requestAnimationFrame = f => suite.push(f); regler = () => {}; if (typeof horsAppel !== "undefined") horsAppel = false; await new Promise(r => setTimeout(r, 200));
+  const image = () => { const L = suite.length ? suite : [boucle]; suite = []; t += 34; for (const f of L) f(t); };   // tout ce qui attendait l'image, comme dans un navigateur : le décor qui se charge en route en attend aussi
   __diag.course(0, 1e9, 0); image(); DIAG.course.v = 6; for (let k = 0; k < 150; k++) { S.s = 100; image(); }
   const gl = renderer.getContext(), W = renderer.domElement.width, H = renderer.domElement.height;
   window.__b = {W, H, image, pose(s, n = 8) { __aller(s); for (let k = 0; k < n; k++) { S.s = s; image(); } },
