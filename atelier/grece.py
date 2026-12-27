@@ -109,10 +109,11 @@ def images(R, scene, v, seuls, essai):
 
 def fixes():
     """ce qui ne dépend pas du terrain ; le soir et la nuit, le ciel et les nuages seulement : fabriquer.py prend le reste dans niveau-grece/ (« base »)"""
-    ecrire("ciel", grece_ciel.ciel(), 0); Image.fromarray(grece_ciel.nuages()).save(SORTIE / "nuages.webp", "WEBP", quality=92, method=4, exact=True)
+    exacte = lambda nom, a: Image.fromarray(a).save(SORTIE / (nom + ".webp"), "WEBP", lossless=True, quality=100, method=6, exact=True)   # sans perte : des dessins en aplats, plus nets, et plus légers aussi (comprimés, les lames d'un volet bavaient l'une sur l'autre)
+    ecrire("ciel", grece_ciel.ciel(), 0); exacte("nuages", grece_ciel.nuages())
     if not JOUR: return
-    Image.fromarray(planche.image(grece_plantes.dessiner())).save(SORTIE / "feuilles.webp", "WEBP", quality=94, method=6); Image.fromarray(grece_plantes.touffes()).save(SORTIE / "touffes.webp", "WEBP", quality=94, method=6, exact=True)
-    ecrire("rides", grece_ciel.rides(), 92); [ecrire(nom, np.dstack([d, d[..., :1] * 0 + 128]), 93) for nom, d in (("dalles", grece_ciel.dalles()), ("quai", grece_ciel.quai()))]; ecrire("grain", grece_terre.grain(), 92); Image.fromarray(motifs.image(grece_motifs.planche())).save(SORTIE / "facades.webp", "WEBP", quality=95, method=6)
+    exacte("feuilles", planche.image(grece_plantes.dessiner())); exacte("touffes", grece_plantes.touffes()); exacte("facades", motifs.image(grece_motifs.planche()))
+    ecrire("rides", grece_ciel.rides(), 92); [ecrire(nom, np.dstack([d, d[..., :1] * 0 + 128]), 93) for nom, d in (("dalles", grece_ciel.dalles()), ("quai", grece_ciel.quai()))]; ecrire("grain", grece_terre.grain(), 92)
 
 
 def a_part(f, *a):
