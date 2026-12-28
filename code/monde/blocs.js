@@ -43,9 +43,9 @@ function chercherVus(b, V, bout) { const C = V.C || (V.C = new Uint32Array(b.com
 function aVoir(b) { const q = BLOCS.bout; if (b.ici.bout === q) return b.ici; if (b.apres.bout !== q) return chercherVus(b, b.ici, q); const v = b.ici; b.ici = b.apres; b.apres = v; return b.ici; }
 function preparerVus() { if (BLOCS.bout < 0) return; const q = (BLOCS.bout + 1) % Math.ceil(LONG / BOUT); for (const M of BLOCS.liste) { const b = M.userData.bloc; if (b.apres.bout !== q) { chercherVus(b, b.apres, q); return; } } }
 /* les bouquets et les touffes (b.trie) se peignent du plus proche au plus lointain : ce qui est caché derrière ne coûte presque rien. Les carreaux qui se suivent dans le fichier, au même palier de distance, partent en un seul
-   ordre : un par un, il y en avait 500 par image au petit col, 900 au pire, et l'écran du vélo n'avait plus de marge pendant un chargement (28/12). SAUT (?saut=360, à essayer) : réunir aussi par-dessus tant de coins qu'on ne
+   ordre : un par un, il y en avait 500 par image au petit col, 900 au pire, et l'écran du vélo n'avait plus de marge pendant un chargement (28/12). SAUT (120 au petit col depuis le 28/12 au soir, col.js ; ?saut=0 : sans) : réunir aussi par-dessus tant de coins qu'on ne
    voit pas (derrière une colline, hors du champ ; jamais un carreau trop loin, il apparaîtrait) : deux fois moins d'ordres encore, mais quelques points changent. 0 : la même image */
-const SAUT = +PARAMS.get("saut") || 0, palier = d => d < 20 ? 0 : d < 80 ? 1 : 2;
+let SAUT = +PARAMS.get("saut") || 0; const palier = d => d < 20 ? 0 : d < 80 ? 1 : 2;
 function listerTrie(b, x, y, z) {
   const P = b.boules, o = b.octets, L = b.cles || (b.cles = new Float64Array(b.combien)), A = b.suites || (b.suites = new Int32Array(b.combien * 2)), {C, n: m} = aVoir(b); let n = 0, vus = 0, fin = -1e9, avant = -1;
   for (let j = 0; j < m; j++) { const i = C[j] * 7, d = loinDe3(P[i] - x, P[i + 1] - y, P[i + 2] - z);

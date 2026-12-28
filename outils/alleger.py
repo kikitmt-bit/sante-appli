@@ -2,7 +2,7 @@
 Roule dans le vrai jeu, deux mètres par deux mètres, et note chaque triangle du décor qui apparaît à l'écran (une image où chaque triangle a sa couleur) : dans sa trace, en doublant, et depuis les bords, pour les photos de la fin. L'image est plus large que l'écran du vélo : une fenêtre ou un écran très large (21/9) ne montre jamais un trou sur les côtés. À toutes les allures : à 45 km/h, la caméra recule et s'ouvre (54 → 74°), on voit plus haut ; et comme sur un téléphone tenu debout (92°).
 Puis réécrit les fichiers du niveau : les feuilles, l'herbe et les ouvrages jamais vus s'en vont (une feuille qui ne montre jamais plus de quelques points aussi) ; un carreau, un feuillage n'est dessiné que depuis les bouts de route d'où on le voit ; les touffes d'herbe sont découpées au plus près de leur dessin. L'original reste dans dist/<circuit>-brut/. À la fin, le contrôle (--controle) : les mêmes images avec et sans allègement, à l'arrêt, à 29 et à 47 km/h.
 Un nouveau circuit : une ligne dans REGLAGES, et son atelier garde ses fichiers entiers dans dist/<circuit>-brut/."""
-import base64, gzip, json, shutil, struct, sys, time
+import base64, gzip, json, re, shutil, struct, sys, time
 from pathlib import Path
 import numpy as np
 ICI = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(ICI), str(ICI / "outils"), str(ICI / "atelier")]
@@ -116,13 +116,18 @@ def alleger(k, R):
 
 
 PART_ = [int(x) for x in next((a[7:] for a in sys.argv if a.startswith("--part=")), "0/1").split("/")]   # --part=0/2 et --part=1/2 : le contrôle en deux moitiés, à la fois
+def recompter(page):
+    """le décor entier est plus gros que l'allégé : ses places en mémoire sont à recompter dans la page, sinon il ne se lit pas (28/12)"""
+    html = page / "index.html"; texte = html.read_text(encoding="utf-8"); dans = next(page.glob(NIVEAU.name + "-*"))
+    for n, v in fabriquer.places([f for f in map(lambda k: dans / nom(k), range(99)) if f.exists()]).items(): texte, fois = re.subn(rf"\b{n} = (\[[^\]]*\]|\{{[^}}]*\}})", lambda _: f"{n} = {json.dumps(v)}", texte, count=1); assert fois == 1, n
+    html.write_text(texte, encoding="utf-8", newline="")
 def controle(k, u0, u1, page):
-    """les mêmes images avec le décor d'origine et avec l'allégé : ce qui change, et la plus grosse tache"""
-    import cv2; double = page.parent / f"{page.name}-brut{PART_[0]}"; shutil.rmtree(double, ignore_errors=True); shutil.copytree(page, double); shutil.copy(BRUT / nom(k), next(double.glob(NIVEAU.name + "-*")) / nom(k)); vues = []; P = [(s, v) for s in np.arange(max(u0, 4), u1, 28.) for v in (0, 8, 13)][PART_[0]::PART_[1]]
+    """les mêmes images avec le décor d'origine et avec l'allégé : ce qui change, et la plus grosse tache. Le vent et les nuages, tirés au hasard à chaque ouverture, sont mis au même endroit (28/12 : ils noyaient le reste)"""
+    import cv2; double = page.parent / f"{page.name}-brut{PART_[0]}"; shutil.rmtree(double, ignore_errors=True); shutil.copytree(page, double); shutil.copy(BRUT / nom(k), next(double.glob(NIVEAU.name + "-*")) / nom(k)); recompter(double); vues = []; P = [(s, v) for s in np.arange(max(u0, 4), u1, 28.) for v in (0, 8, 13)][PART_[0]::PART_[1]]
     for d in (double, page):
         with essai.ouvrir(f"diag=1&fige&s={max(u0, 5)}&adversaires=0&morceaux={k}", dossier=d, taille=(960, 540), avant="window.__couleurs = 1; ") as (p, _):
             p.evaluate("(async () => { const k = +PARAMS.get('morceaux'); for (let i = 0; i < 900 && !(MORCEAU.L[k] && MORCEAU.L[k].pret); i++) { rangerMorceaux(); await new Promise(r => setTimeout(r, 100)); } })()"); essai.pas_a_pas(p); p.set_default_timeout(280000)
-            p.evaluate("() => { const allure = ALLURE; window.__vue = (s, v) => { __b.pose(s, 3); let o = ''; allure(v, () => { dessiner(); const gl = renderer.getContext(), {W, H} = __b, A = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, A); for (let i = 0; i < A.length; i += 32768) o += String.fromCharCode(...A.subarray(i, i + 32768)); }); return [W_(), btoa(o)]; }; window.W_ = () => [__b.W, __b.H]; }".replace("ALLURE", ALLURE)); L = []
+            p.evaluate("() => { const allure = ALLURE; window.__vue = (s, v) => { __b.pose(s, 3); let o = ''; allure(v, () => { T = 100; if (typeof TEMPS !== 'undefined') { TEMPS.temps.value = 100; TEMPS.vent.value = TEMPS.ombre.value = TEMPS.decale.value = 0; TEMPS.passe.value.set(0, 0); } dessiner(); const gl = renderer.getContext(), {W, H} = __b, A = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, A); for (let i = 0; i < A.length; i += 32768) o += String.fromCharCode(...A.subarray(i, i + 32768)); }); return [W_(), btoa(o)]; }; window.W_ = () => [__b.W, __b.H]; }".replace("ALLURE", ALLURE)); L = []
             for s, v in P: (w, h), t = p.evaluate("([s, v]) => __vue(s, v)", [float(s), v]); L.append(np.frombuffer(base64.b64decode(t), "u1").reshape(h, w, 4)[::-1, :, :3])
             vues.append(L)
     R = []
@@ -139,7 +144,8 @@ def principal():
     PAGE = ICI / "dist" / next((a[7:] for a in sys.argv if a.startswith("--page=")), CIRCUIT)   # --page=japon-2 : pour en lancer deux à la fois
     if "--controle" in sys.argv: page = faire(PAGE, NIVEAU.name).parent; [controle(k, *ROULES[k], page) for k in seuls]; return
     if "--relire" in sys.argv: [print(k, alleger(k, json.loads(VUES(k).read_text())), flush=True) for k in seuls]; "--page" in " ".join(sys.argv) or faire(PAGE, NIVEAU.name); return   # sans rouler à nouveau : pour régler ASSEZ
-    page = faire(PAGE, NIVEAU.name).parent; [shutil.copy(BRUT / nom(k), next(page.glob(NIVEAU.name + "-*")) / nom(k)) for k in seuls]
+    page = faire(PAGE, NIVEAU.name).parent; dans = next(page.glob(NIVEAU.name + "-*")); [shutil.copy(BRUT / nom(k), dans / nom(k)) for k in seuls]
+    recompter(page)
     for k in seuls:
         t = time.time(); u0, u1 = ROULES[k]
         with essai.ouvrir(f"diag=1&fige&s={max(u0, 5)}&adversaires=0&morceaux={k}", dossier=page, avant="window.__couleurs = 1; ") as (p, s):
