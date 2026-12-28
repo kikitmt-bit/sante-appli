@@ -116,7 +116,8 @@ def places(paquets):
     for k, f in enumerate(paquets):
         octets.append(int.from_bytes(f.read_bytes()[-4:], "little"))
         if k:
-            with gzip.open(f) as g: M = json.loads(g.read(int.from_bytes(g.read(4), "little")))["mailles"]
+            with gzip.open(f) as g: paquet = json.loads(g.read(int.from_bytes(g.read(4), "little")))
+            M = paquet["mailles"] + paquet["panneaux"]
             for n, A in (("v", [a[0] for o in M for a in o["a"].values()]), ("i", [o["i"] for o in M])):
                 L[n] = [max(p) for p in itertools.zip_longest(L[n], sorted((a["n"] * T.get(a["@"], 1) for a in A), reverse=True), fillvalue=0)]
     return dict(OCTETS_MONDE=octets, PLACES=L)
