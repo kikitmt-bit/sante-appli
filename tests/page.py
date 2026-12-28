@@ -227,7 +227,7 @@ SAUTS = """()=>{ const dt=1/30,out=[],av=new Map(); let c0=null,c1=null,cap=0; S
 def nuit():
     """la nuit : un phare et un feu rouge pour chacun, même pour celui qui arrive derrière moi ; la lampe du puy de Dôme qui clignote ; les signalements : l'image à la vraie finesse, rien ne se perd sans réseau"""
     with ouvrir("leger=1&diag=1&adversaires=1&hasard=5&ambiance=nuit&morceaux=3") as (p, s):
-        pas_a_pas(p); p.evaluate("()=>{S.s=1016;DIAG.course={s0:0,l:1e9,v:5};pelotonDepart();Object.assign(PELOTON,{neuf:false,parti:true,prochain:1e9});recruter(9);recruter(-12);__b.pose(1016,4)}")
+        p.wait_for_function("MORCEAU.L[3] && MORCEAU.L[3].pret"); pas_a_pas(p); p.evaluate("()=>{S.s=1016;DIAG.course={s0:0,l:1e9,v:5};pelotonDepart();Object.assign(PELOTON,{neuf:false,parti:true,prochain:1e9});recruter(9);recruter(-12);__b.pose(1016,4)}")
         a = p.evaluate("()=>{const f=LAMPE.feux.geometry.attributes.position,V=LUEURS.m.geometry.attributes,n=LUEURS.n*LUEURS.rangs.length*LUEURS.cols; let faux=0; for(let i=0;i<n;i++) for(const t of [V.position,V.vise,V.herbe]) if(!isFinite(t.getX(i))||!isFinite(t.getY(i))) faux++; return {phares:LUEURS.n,vus:LUEURS.m.visible,feu:f.getY(2)>-900,faux,adversaires:PELOTON.L.length}}")
         l = p.evaluate("async()=>{const L=[]; for(let i=0;i<24;i++){suivreCiel(); L.push(CIEL.feu.value); await new Promise(r=>setTimeout(r,125));} return [Math.min(...L),Math.max(...L)]}"); image(p, "nuit"); dire("nuit", **a, lampe=l)
         assert a["phares"] == a["adversaires"] >= 2 and a["vus"] and a["feu"] and not a["faux"] and l[0] < .2 and l[1] > .9
