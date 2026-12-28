@@ -42,8 +42,8 @@ function solVide(n, haut) { const t = new THREE.DataTexture(null, n, haut, THREE
 async function preparerJeu() {   // celui d'après, d'avance : la première fois aussi, rien à demander en roulant
   const J = nouveauJeu(), {width: n, height: haut} = MORCEAU.L[0].sol.image; J.sol = solVide(n, haut); await uneFois(); for (const des of [false, true]) for (let r = 0; r < PLACES[des ? "i" : "v"].length; r++) { tableauDe(J, des, r, 1); if (r % 4 === 3) await uneFois(); } JEUX.libres.push(J);
 }
-async function envoyerMailles(mailles, J) {   // chaque tableau de nombres part seul : le moteur le garde pour le vrai maillage. Aucun dessin (zéro triangle, rien d'effacé), et surtout pas dans une image à part : même minuscule, elle arrête l'écran du vélo 0,1 s (28/12)
-  const petite = new THREE.Scene(), petites = [], partis = new Set(), rang = new Map(), I = renderer.info, gl = renderer.getContext(), {createBuffer: faire, bufferData: remplir} = gl; let octets = 0, fois = 0; petite.autoUpdate = false;
+async function envoyerMailles(mailles, J, petites) {   // chaque tableau de nombres part seul : le moteur le garde pour le vrai maillage. Aucun dessin (zéro triangle, rien d'effacé), et surtout pas dans une image à part : même minuscule, elle arrête l'écran du vélo 0,1 s (28/12)
+  const petite = new THREE.Scene(), partis = new Set(), rang = new Map(), I = renderer.info, gl = renderer.getContext(), {createBuffer: faire, bufferData: remplir} = gl; let octets = 0, fois = 0; petite.autoUpdate = false;
   const envoye = async n => { octets += n; fois++; if (octets >= (MORCEAU.presse ? 2e6 : MORCEAU.part) || (fois === 4 && !MORCEAU.presse)) { octets = fois = 0; await uneFois(); } };   // pressé : rien ne bouge à l'écran, deux mégaoctets d'un coup
   for (const L of [new Set(mailles.flatMap(o => Object.values(o.geometry.attributes))), new Set(mailles.map(o => o.geometry.index))]) [...L].sort((p, q) => q.array.byteLength - p.array.byteLength).forEach((a, r) => rang.set(a, r));
   for (const o of mailles) for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) {
@@ -53,7 +53,6 @@ async function envoyerMailles(mailles, J) {   // chaque tableau de nombres part 
     I.autoReset = renderer.autoClear = false; try { renderer.render(petite, camera); } finally { I.autoReset = renderer.autoClear = true; gl.createBuffer = faire; gl.bufferData = remplir; }
     if (!b) await envoye(v.length); else for (let i = 0; i < v.length;) { const n = Math.min(MORCEAU.presse ? 2e6 : MORCEAU.part - octets, v.length - i); gl.bindBuffer(gl.COPY_WRITE_BUFFER, b); gl.bufferSubData(gl.COPY_WRITE_BUFFER, i, v, i, n); gl.bindBuffer(gl.COPY_WRITE_BUFFER, null); i += n; await envoye(n); }
   }
-  return petites;   // rendues avec le morceau, quand on l'oublie : pas avant, elles partagent ses tableaux
 }
 async function envoyerSol(b, J) {   // l'image du sol, par bandes ; ses versions réduites se font à la dernière
   const [, n, haut] = await demander(["image", b]), gl = renderer.getContext(), bandes = MORCEAU.presse ? 8 : 64, h = haut / bandes, t = J && J.sol || solVide(n, haut); if (J) J.sol = t; await uneFois();
@@ -104,13 +103,21 @@ const lireMonde = (nom, B, octets) => recevoir(nom, DOSSIER_NIVEAU, async L => {
 async function lireMorceau(k) {   // en roulant : l'image du sol, puis le paquet, l'un après l'autre. Un essai, qui les garde tous : sans jeu de places, chacun à sa taille
   const bout = k ? `-${k}` : "", image = lireFichier(`chemins${bout}.webp`, () => {}), J = MORCEAU.tous ? null : JEUX.libres.pop() || nouveauJeu(), B = J ? J.octets : new ArrayBuffer(OCTETS_MONDE[k]); let sol = null, m; image.catch(() => {});
   try { if (!MORCEAU.presse) sol = await envoyerSol(await image, J); await lireMonde(`monde${bout}.gz`, B, OCTETS_MONDE[k]); if (!sol) sol = await envoyerSol(await image, J); } catch (e) { if (J) JEUX.libres.push(J); else if (sol) sol.dispose(); throw e; }
-  await uneFois(); const paquet = ouvrirPaquet(B), n = scene.children.length, {liste, cartes} = BLOCS; BLOCS.liste = []; BLOCS.cartes = [];
-  try { poserPaquet(paquet); m = noterMorceau(k, n, paquet); } finally { BLOCS.liste = liste; BLOCS.cartes = cartes; }
-  Object.assign(m, {pret: false, jeu: J, sol}); for (const o of m.mailles) o.visible = false;
-  while (!m.compte.next().done) await souffler();
-  await uneFois(); m.petites = await envoyerMailles(m.mailles, J); m.pret = true;
+  let n;
+  try {
+    await uneFois(); const paquet = ouvrirPaquet(B), {liste, cartes} = BLOCS; n = scene.children.length; BLOCS.liste = []; BLOCS.cartes = [];
+    try { poserPaquet(paquet); m = noterMorceau(k, n, paquet); } finally { BLOCS.liste = liste; BLOCS.cartes = cartes; }
+    Object.assign(m, {pret: false, jeu: J, sol, petites: []}); for (const o of m.mailles) o.visible = false;
+    while (!m.compte.next().done) await souffler();
+    await uneFois(); await envoyerMailles(m.mailles, J, m.petites); m.pret = true;
+  } catch (e) {
+    // Une pose interrompue peut déjà avoir ajouté des mailles sans avoir enregistré le morceau.
+    if (!m) MORCEAU.L[k] = {jeu: J, sol, mailles: n === undefined ? [] : scene.children.slice(n).filter(o => o.name === "decor")};
+    await oublierMorceau(k); throw e;
+  }
 }
 async function oublierMorceau(k) {   // ses maillages quittent la scène, puis la carte graphique, un par un ; ses places resservent
+  if (k === MORCEAU.ici || !MORCEAU.L[k]) return;
   const m = MORCEAU.L[k], gl = renderer.getContext(), oter = gl.deleteBuffer; delete MORCEAU.L[k]; const partis = new Set(m.mailles); scene.children = scene.children.filter(o => !partis.has(o)); let i = 0;
   const jeter = g => { if (m.jeu) gl.deleteBuffer = () => {}; try { g.dispose(); } finally { gl.deleteBuffer = oter; } };
   for (const o of m.mailles) { o.parent = null; jeter(o.geometry); if (!MORCEAU.presse || ++i % 6 === 0) await souffler(); }
