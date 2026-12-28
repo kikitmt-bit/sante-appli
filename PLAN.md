@@ -42,6 +42,16 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 | 6 | Le tour du jeu : menu, options, réglages, fin de sortie, à deux, premier lancement | en dernier, quand les niveaux ne bougent plus |
 Un chantier = une conversation, une seule mise en ligne, une sortie de Kiki avant le suivant. **Jusque-là, rien de neuf** : ni niveau, ni mode, ni pièce de vestiaire ; les idées se notent (L'échappée, l'album, la poursuite) et attendent la 1.0.
 
+## LA NUIT DU 29/12 (feuille de route ; cocher au fur et à mesure, c'est ce qui permet de reprendre après une coupure)
+Kiki, 29/12 vers 0 h 45, avant de se coucher : « le vélo est libre », « carte blanche », enchaîner des vérifications et de l'optimisation, un meilleur piqué, « ajuster l'angle de caméra, le niveau de zoom ». **Limites : rien en ligne** (aucun envoi de `bulle-b-jeu`), ni route, ni records, ni résistance, ni nouveauté. **Le vélo : cette nuit seulement, jusqu'à 7 h**, câble et ventilateur coupés, tout refermer après chaque mesure ; après 7 h, redemander. Un réglage de caméra ou de netteté qui change l'image se montre à Kiki en avant / après et attend son choix. Un commit local après chaque étape.
+- [ ] 1. Vélo, petit col : l'ancien, celui du 28/12, celui d'aujourd'hui ; puis ce que coûte chaque matière (commandes : « REPRENDRE ICI », étape 2).
+- [ ] 2. Vélo, état des lieux des trois autres niveaux avec le cycliste actuel : images/s, accrocs, images en retard, carte graphique, d'un bout à l'autre.
+- [ ] 3. Le piqué : d'où vient le flou sur l'écran du vélo (définition réelle, lissage, textures au loin), deux ou trois réglages comparés en image et en coût.
+- [ ] 4. La caméra : deux ou trois cadrages (distance, hauteur, angle), leur image et leur coût.
+- [ ] 5. Selon 1 et 2 : alléger ce qui coûte le plus, image inchangée, remesurer.
+- [ ] 6. S'il reste du temps : l'herbe qui apparaît vers 60 m au Japon (`outils/apparait.py` ne lit que le petit col), dans un commit à part.
+- [ ] 7. Le bilan du matin : tableau des quatre niveaux, page avant / après, ce que Kiki a à choisir.
+
 ## Repeindre le petit col (27-28/12, Kiki : « Le résultat est super, je souhaite tout le col », puis « Oui, branche-le ») : FAIT DANS LE JEU, PAS EN LIGNE (branche `petit-col-repeint`, sur le PC, jamais envoyée)
 **REPRENDRE ICI (nuit du 28 au 29/12)** : le petit col est fini et branché dans le jeu, **pas en ligne**. ChatGPT a arrêté ; ses corrections et son cycliste peint (en ligne, `2eec5c9`) sont réunis ici. Kiki l'a essayé : « très beau, la décoration est bien garnie », mais l'herbe et certains arbres apparaissaient sous ses yeux. C'est corrigé, sur le PC :
 - **L'herbe** : au bord de la route, une touffe ne poussait qu'entre 15 et 38 m devant ; maintenant entre 56 et 79 m, et jusqu'à 190 m pour les grandes, sur 20 m. Une touffe sur cinq en moins partout (l'idée de Kiki) paie la distance. La règle est écrite à deux endroits, à changer ensemble : `jherbe` de `code/monde/col.js` et `herbe()` d'`atelier/col_vert.py`. `outils/apparait.py`, 20 endroits : 5 044 points qui changent tous les 3 m → **692**.
