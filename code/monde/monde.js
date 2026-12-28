@@ -77,6 +77,12 @@ function finirChantier() {
 function imagePeinte(p) {   // une image rangée telle quelle dans le paquet
   const im = new THREE.DataTexture(p.image, p.w, p.h, THREE.RGBAFormat); im.minFilter = p.loin ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; im.magFilter = p.loin === false ? THREE.NearestFilter : THREE.LinearFilter; im.generateMipmaps = !!p.loin; im.needsUpdate = true; return im;
 }
+/* les pancartes : la même image sert dans tous les morceaux du décor ; une seule fois dans la carte graphique, avec sa matière. Refaite à chaque morceau, elle repartait au passage, 2 Mo d'un coup, et l'ancienne n'était jamais rendue (28/12) */
+const PANCARTES = [], motsDe = v => new Uint32Array(v.buffer, v.byteOffset, v.byteLength >> 2);
+function pancarte(p) {
+  const N = motsDe(p.image), meme = q => { if (q.w !== p.w || q.mots.length !== N.length) return false; for (let i = 0; i < N.length; i++) if (q.mots[i] !== N[i]) return false; return true; }; let q = PANCARTES.find(meme);
+  if (!q) { const image = p.image.slice(); PANCARTES.push(q = {w: p.w, mots: motsDe(image), m: matierePanneau(imagePeinte(Object.assign({}, p, {image})))}); } return q.m;
+}
 async function batirMonde() {
   const t0 = performance.now(); let t = t0, octets = 0; const etape = async nom => { const n = performance.now(); CHANTIER.etapes.push([nom, Math.round(n - t)]); await souffler(); t = performance.now(); };
   const lu = n => { octets += n; avancement(.7 * octets / POIDS_NIVEAU); };
@@ -90,7 +96,7 @@ async function batirMonde() {
     if (o.crete) poserMaille(g, MATIERES[o.crete], ORDRE.lisse, bloc);   // le même maillage, un pixel plus haut : la crête lissée
     if (o.cartes) { m.userData.cartes = Object.assign(o.cartes, {n: o.cartes.x.length, vue: o.vue, source: o.i.slice(), cles: new Float64Array(o.cartes.x.length)}); g.index.usage = THREE.DynamicDrawUsage; BLOCS.cartes.push(m); poserMaille(g, MATIERES.lisseFeuilles, ORDRE.lisse + 2); }
   }
-  for (const p of paquet.panneaux) poserMaille(geometrie(p), matierePanneau(imagePeinte(p)), 0);
+  for (const p of paquet.panneaux) poserMaille(geometrie(p), pancarte(p), 0);
   await etape("pose"); avancement(.8); await toutEnvoyer(); await etape("envoi");
   if (PELOTON.voulu) { await preparerAdversaires(); await etape("adversaires"); }
   CHANTIER.ms = Math.round(performance.now() - t0); majAuto(); requestAnimationFrame(boucle);

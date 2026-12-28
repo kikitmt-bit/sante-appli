@@ -72,14 +72,8 @@ IMAGES.grain[1] = {repete: true, ani: 4}; IMAGES.chemins[1] = {ani: 4};
   };
   suivreCiel = () => { suivre0(); if (!JAPON.volcan) return; const x = MONT.x - camera.position.x, z = MONT.z - camera.position.z; JAPON.vers.value.set(Math.atan2(-z, x), MONT.d / Math.hypot(x, z)); };
 }
-/* les bouquets se peignent du plus proche au plus lointain, carreau par carreau : ce qui est caché derrière ne coûte presque rien */
+/* les bouquets et les touffes se peignent du plus proche au plus lointain (listerTrie, blocs.js) */
 {
-  const lister0 = listerBloc, poser0 = poserMaille;
+  const poser0 = poserMaille;
   poserMaille = (g, m, o, b) => { if (m === MATIERES.jmobile) { const q = poser0(g, m, o, null); q.userData.num = g.attributes.aV.array[0]; q.visible = false; q.matrixWorldNeedsUpdate = false; JAPON.mobiles.push(q); return q; } if (b && (m === MATIERES.jfeuilles || m === MATIERES.jherbe)) b.trie = true; return poser0(g, m, o, b); };
-  listerBloc = (b, x, y, z) => {
-    if (!b.trie) return lister0(b, x, y, z); const P = b.boules, o = b.octets, L = b.cles || (b.cles = new Float64Array(P.length / 7)); let n = 0, vus = 0;
-    for (let i = 0, c = 0; i < P.length; i += 7, c++) { if (!decouvert(b.vue, c, BLOCS.bout)) continue; const d = Math.hypot(P[i] - x, P[i + 1] - y, P[i + 2] - z); if (d - P[i + 3] > P[i + 6] + 2.1 || !dansLeChamp(P[i], P[i + 1], P[i + 2], P[i + 3] + 2.1 + .075 * d)) continue; L[n++] = Math.floor(Math.max(0, d - P[i + 3] * .5) * 8) * 65536 + c; }
-    const V = L.subarray(0, n).sort(); for (let j = 0; j < n; j++) { const i = (V[j] % 65536) * 7; b.debuts[j] = P[i + 4] * o; b.nombres[j] = P[i + 5]; vus += P[i + 5]; }
-    b.n = n; b.vus = vus; b.pret = true;
-  };
 }

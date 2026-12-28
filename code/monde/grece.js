@@ -113,10 +113,10 @@ MATIERES.lisseRoue = lisere({uniforms: {uDemi: IMAGE.demi, uTemps: GRECE.temps},
 
 /* deux finesses pour ce qui est bâti (atelier/grece_formes.py, LOD) : la 7e valeur d'un carreau dit laquelle. 100 000 + d : à moins de d mètres de son milieu ; -(d + 1000 m) : au-delà de d, et jusqu'à m (0 : sans fin) ; sinon, comme partout */
 listerBloc = function (b, x, y, z) {
-  const P = b.boules, D = b.debuts, N = b.nombres, o = b.octets; let n = 0, fin = -1e9, vus = 0;
-  for (let i = 0, c = 0; i < P.length; i += 7, c++) { const q = P[i + 6], d = Math.hypot(P[i] - x, P[i + 1] - y, P[i + 2] - z);
+  const P = b.boules, D = b.debuts, N = b.nombres, o = b.octets, {C, n: vis} = aVoir(b); let n = 0, fin = -1e9, vus = 0;
+  for (let j = 0; j < vis; j++) { const i = C[j] * 7, q = P[i + 6], d = loinDe3(P[i] - x, P[i + 1] - y, P[i + 2] - z);
     if (q < 0 ? d <= -q % 1000 || (q <= -1000 && d > Math.floor(-q / 1000)) : q > 1e5 && q < 1e6 ? d > q - 1e5 : d - P[i + 3] > q + 2.1) continue;
-    if (!decouvert(b.vue, c, BLOCS.bout) || !dansLeChamp(P[i], P[i + 1], P[i + 2], P[i + 3] + 2.1 + .075 * d)) continue;
+    if (!dansLeChamp(P[i], P[i + 1], P[i + 2], P[i + 3] + 2.1 + .075 * d)) continue;
     const a = P[i + 4], m = P[i + 5];
     if (a - fin <= (q < 0 || (q > 1e5 && q < 1e6) ? 0 : BLOCS.trou)) { vus += a + m - fin; N[n - 1] = a + m - D[n - 1] / o; } else { D[n] = a * o; N[n++] = m; vus += m; }   // deux finesses : jamais un carreau de trop, il serait dessiné deux fois
     fin = a + m; }

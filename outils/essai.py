@@ -56,7 +56,7 @@ def trois_local(page):
 
 
 @contextlib.contextmanager
-def ouvrir(adresse="", dossier=None, taille=(1920, 1080), reponses=None, avant="", attendre=True, tactile=False):
+def ouvrir(adresse="", dossier=None, taille=(1920, 1080), reponses=None, avant="", attendre=True, tactile=False, reglages=()):
     from playwright.sync_api import sync_playwright
     dossier = Path(dossier) if dossier else fabriquer.page(ICI / "dist").parent
     S = type("S", (Serveur,), {"recu": [], "reponses": reponses or {}})
@@ -65,7 +65,7 @@ def ouvrir(adresse="", dossier=None, taille=(1920, 1080), reponses=None, avant="
     try:
         with sync_playwright() as p:
             chrome = os.environ.get("BULLE_CHROME")
-            nav = p.chromium.launch(**({"executable_path": chrome} if chrome else {"channel": "chrome"}), headless=True, args=["--ignore-gpu-blocklist", "--enable-gpu"] + (["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if chrome else []))
+            nav = p.chromium.launch(**({"executable_path": chrome} if chrome else {"channel": "chrome"}), headless=True, args=["--ignore-gpu-blocklist", "--enable-gpu"] + (["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if chrome else []) + list(reglages))
             page = nav.new_page(viewport={"width": taille[0], "height": taille[1]}, has_touch=tactile)
             page.set_default_timeout(90000)
             page.add_init_script(AVANT + avant)

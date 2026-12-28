@@ -3,7 +3,7 @@
 Une page (page.html, page.css, tous les modules de code/ dans l'ordre de ordre.json) et quatre dossiers posés à côté d'elle : le décor (niveau-col/), ce que
 chaque heure y change (ambiances/), le cycliste (coureur/), les images et les polices du menu (menu/). Leur nom porte une empreinte de leur contenu : un appareil garde ce qui n'a pas changé.
 Rien de personnel dans la page : le jeu demande les données du joueur au serveur (/api/moi). Python seul, aucune autre dépendance."""
-import base64, hashlib, json, re, shutil, sys
+import base64, gzip, hashlib, itertools, json, re, shutil, sys
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
@@ -109,13 +109,26 @@ def deposer(nom, sortie, *sinon):
     return "./" + d + "/", sum(len(o) for n, o in octets.items() if not re.search(r"-\d\.", n))   # un second morceau de décor se lit plus tard, en roulant
 
 
+def places(paquets):
+    """ce que les morceaux du décor demandent à la mémoire (suite.js) : la taille de chacun, déplié, puis la place qu'il faut à leurs tableaux, rang par rang, du plus gros au plus petit (v : les sommets, i : les triangles) ;
+    le premier morceau n'y compte pas, il ne s'en va jamais"""
+    T, octets, L = dict(Float32Array=4, Int32Array=4, Uint32Array=4, Int16Array=2, Uint16Array=2), [], dict(v=[], i=[])
+    for k, f in enumerate(paquets):
+        octets.append(int.from_bytes(f.read_bytes()[-4:], "little"))
+        if k:
+            with gzip.open(f) as g: M = json.loads(g.read(int.from_bytes(g.read(4), "little")))["mailles"]
+            for n, A in (("v", [a[0] for o in M for a in o["a"].values()]), ("i", [o["i"] for o in M])):
+                L[n] = [max(p) for p in itertools.zip_longest(L[n], sorted((a["n"] * T.get(a["@"], 1) for a in A), reverse=True), fillvalue=0)]
+    return dict(OCTETS_MONDE=octets, PLACES=L)
+
+
 def page(sortie, circuit=None, decor=COL, plus=""):
     """la page du petit col ; circuit : le dossier d'un autre circuit (niveau-…), qui aura la sienne. Un essai du petit col (outils/col_essai.py) : decor, un autre dossier que le sien ; plus, un module de plus"""
     sortie = Path(sortie)
     sortie.mkdir(parents=True, exist_ok=True)
     base = [b for b in [circuit and json.loads((ICI / circuit / "circuit.json").read_text(encoding="utf-8")).get("base")] if b]   # le même pays sous une autre lumière
     (niveau, poids), (coureur, _), (menu, _), (ambiances, _) = (deposer(*n) for n in ((circuit, sortie, "niveau", *base) if circuit else (decor, sortie), ("coureur", sortie), ("menu", sortie), ("ambiances" if circuit else "ambiances-col", sortie)))
-    lieux = dict(DOSSIER_NIVEAU=niveau, DOSSIER_AMBIANCES=ambiances, POIDS_NIVEAU=poids, DOSSIER_COUREUR=coureur, DOSSIER_MENU=menu, ROUTE=base64.b64encode((ICI / (circuit or decor) / "route.bin").read_bytes()).decode())
+    lieux = dict(places([f for f in (sortie / niveau / f"monde{f'-{k}' if k else ''}.gz" for k in range(99)) if f.exists()]), DOSSIER_NIVEAU=niveau, DOSSIER_AMBIANCES=ambiances, POIDS_NIVEAU=poids, DOSSIER_COUREUR=coureur, DOSSIER_MENU=menu, ROUTE=base64.b64encode((ICI / (circuit or decor) / "route.bin").read_bytes()).decode())
     jeu = "const " + ", ".join(k + " = " + json.dumps(v) for k, v in lieux.items()) + ";\n" + lire_jeu(circuit, decor) + plus
     assert "</script" not in jeu, "« </script » dans un module couperait la page"
     html = (ICI / "page.html").read_text(encoding="utf-8")
