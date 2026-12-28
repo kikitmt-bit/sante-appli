@@ -29,7 +29,7 @@ def lire():
     return per, [(a / 1e6, p / 1e6) for a, p in rows if 0 < a < 9e18]
 
 
-def releve(sec):
+def releve(sec, trames=None):
     vus, per, fin = {}, None, time.time() + sec
     while True:
         p, rows = lire()
@@ -44,6 +44,9 @@ def releve(sec):
     if not iv or not per:
         return None
     k = [round(x / per) for x in iv]
+    if trames is not None:
+        # Après la dernière lecture uniquement. Horloge relative à la première présentation.
+        trames.update(per_ms=per, images=[[round(a - t[0], 3), round(a - vus[a], 3) if 0 < vus[a] < 9e12 else None] for a in t])
     c = {n: k.count(n) for n in sorted(set(k))}
     pret = sorted(a - vus[a] for a in t)   # combien de temps une image a attendu, prête, avant d'être montrée
     # une image montrée en retard laisse un écart de 3 trames ou plus ; une mise à jour du HUD seule entre deux images (Bulle : le HUD est écrit

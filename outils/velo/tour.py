@@ -7,6 +7,7 @@ carte graphique par bout de 50 m, plusieurs versions l'une après l'autre.
     nom=dossier?son=1            le son en route (il s'entend sur le vélo) ; sans ça, la mesure est muette
     nom=dossier?vie=1&ambiance=pluie&temps=averse   sous l'averse, du début à la fin ; vie=vaches : ces bêtes-là
     --calme                      sans questions à la carte graphique toutes les 2 s : pour compter les vrais trous (« trous » : à quelle seconde, combien de trames)
+    --trames                     après rangement, imprimer par image [présentation relative en ms, attente depuis image prête en ms ou null] sans lecture supplémentaire
     --sec 40                     seulement le début du tour (~500 m) : assez pour comparer ce que coûte un effet ; 560 au plus
     --de 1450                    partir de ce mètre du tour, pour ne mesurer qu'une partie d'un long circuit
 Un circuit en morceaux lit et oublie ses décors en roulant, comme en vrai.
@@ -192,12 +193,13 @@ def main():
     if "mali" not in sh("ls /proc/mali/utilization"):
         raise SystemExit("l'écran du vélo ne répond pas (adb connect 192.168.0.42:5555)")
     srv = serveur(pages); os.environ["PORT_PC"] = str(srv.server_address[1]); cdp.preparer(); R = {}
+    traces = {}
     try:
         for nom in pages:
             charge = ouvrir(nom); sec = court or round((Path(__file__).resolve().parents[2] / "niveau/route.bin").stat().st_size / 40 / VITESSE) + 1
             with concurrent.futures.ThreadPoolExecutor(3) as ex:
                 page = ex.submit(evaluer, TOUR % (VITESSE, de, sec * 1000), sec + 40); time.sleep(5)
-                vu = ex.submit(ecran.releve, sec - 4)
+                vu = ex.submit(ecran.releve, sec - 4, traces.setdefault(nom, {}) if "--trames" in sys.argv else None)
                 sondes = []
                 while time.time() and not vu.done():   # une question courte toutes les 2 s (adb coupe à 30 s)
                     sondes.append("" if "--calme" in sys.argv else sh("cat /proc/mali/utilization; grep -o 'g_cur_opp_freq = [0-9]*' /proc/gpufreq/gpufreq_var_dump; echo T $(cat /sys/class/thermal/thermal_zone0/temp)")); time.sleep(2)
@@ -216,6 +218,8 @@ def main():
             print(f"{m:5d} : " + " | ".join("{:5.1f} {:5.1f} {:5.1f}".format(*R[n]["bouts"].get(m, (0, 0, 0))) for n in noms))
     finally:
         rendre(srv)
+    if traces:
+        print("TRAMES", json.dumps(traces, separators=(",", ":")))
 
 
 if __name__ == "__main__":
