@@ -33,7 +33,7 @@ const uneFois = async () => { for (let i = 0; i < (MORCEAU.presse ? 1 : 2); i++)
 const RIEN = new THREE.MeshBasicMaterial();   // gardée : la refaire à chaque morceau coûtait 40 ms
 /* un jeu de places : la mémoire d'un morceau, dans la page (octets) et dans la carte graphique (sol ; v, les tableaux des sommets ; i, ceux des triangles), à la taille du plus gros (PLACES, notées par fabriquer.py).
    Un morceau oublié rend le sien, le suivant le reprend : deux suffisent, celui d'ici et celui d'après. Rien ne se demande plus en roulant : c'était à chaque morceau 35 Mo de zéros à écrire, et un grand ménage du navigateur (28/12) */
-const JEUX = {libres: [], faits: 0}, nouveauJeu = () => { JEUX.faits++; return {octets: new ArrayBuffer(Math.max(...OCTETS_MONDE.slice(1))), sol: null, v: [], i: []}; };
+const JEUX = {libres: [], faits: 0}, nouveauJeu = () => { JEUX.faits++; return {octets: new ArrayBuffer(Math.max(...OCTETS_MONDE.slice(MORCEAU.toujours.includes(0) ? 1 : 0))), sol: null, v: [], i: []}; };
 function tableauDe(J, des, rang, n) {   // le tableau de ce rang (du plus gros au plus petit) ; fait la première fois, ou s'il est trop petit
   const L = des ? J.i : J.v, q = L[rang], gl = renderer.getContext(), sorte = des ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER; if (q && q.n >= n) return q.b; if (q) gl.deleteBuffer(q.b);
   const p = L[rang] = {b: gl.createBuffer(), n: Math.max(n, PLACES[des ? "i" : "v"][rang] || 0)}, vao = gl.getParameter(gl.VERTEX_ARRAY_BINDING); gl.bindVertexArray(null); gl.bindBuffer(sorte, p.b); gl.bufferData(sorte, p.n, gl.STATIC_DRAW); gl.bindBuffer(sorte, null); gl.bindVertexArray(vao); return p.b;
@@ -119,7 +119,10 @@ async function oublierMorceau(k) {   // ses maillages quittent la scène, puis l
 function rangerMorceaux() {   // lit ce qui va servir, oublie le reste ; un seul travail à la fois, qui regarde à chaque tour où l'on en est
   return MORCEAU.travail = MORCEAU.travail || (async () => {
     for (;;) {
-      const U = MORCEAU.pour === null ? MORCEAU.utiles(S.s) : [MORCEAU.voulu(MORCEAU.pour)], garde = [...U, ...MORCEAU.toujours, MORCEAU.ici, MORCEAU.voulu(S.s)], vieux = Object.keys(MORCEAU.L).map(Number).find(k => !garde.includes(k)), k = U.find(k => !MORCEAU.L[k]);
+      // Un chargement peut finir après la limite. Libérer l'ancien avant de précharger la suite, même sans nouvelle image.
+      const ici = MORCEAU.voulu(S.s);
+      if (!MORCEAU.tous && ici !== MORCEAU.ici && MORCEAU.L[ici]?.pret) montrerMorceau(ici, MORCEAU.L[ici]);
+      const U = MORCEAU.pour === null ? MORCEAU.utiles(S.s) : [MORCEAU.voulu(MORCEAU.pour)], garde = [...U, ...MORCEAU.toujours, MORCEAU.ici, ici], vieux = Object.keys(MORCEAU.L).map(Number).find(k => !garde.includes(k)), k = U.find(k => !MORCEAU.L[k]);
       if (vieux !== undefined) await oublierMorceau(vieux); else if (k !== undefined) await lireMorceau(k); else if (JEUX.faits === 1 && !MORCEAU.presse && !MORCEAU.tous) await preparerJeu(); else break;
     }
   })().catch(e => console.error(e)).finally(() => { MORCEAU.travail = null; });   // sans réseau, le morceau d'ici reste là, en entier
