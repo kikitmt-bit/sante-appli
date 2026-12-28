@@ -100,7 +100,9 @@ function ombreAuSol(g, S) {
     dessin(29 + rang * .1, code, {depthWrite: true, depthFunc: THREE.LessDepth}); dessin(29.05 + rang * .1, code, {colorWrite: true, depthFunc: THREE.EqualDepth, stencilWriteMask: bit, stencilZPass: THREE.ZeroStencilOp, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor}).onAfterRender = r => r.state.buffers.stencil.setMask(255);   // un point foncé rend son bit : jamais deux fois ; puis tout le pochoir redevient effaçable
   }
   const t = S.m, U = S.u; t.visible = g.visible; if (!t.visible) return;
-  const X = g.userData.ombre; U.uForce.value = clamp(((X ? X.bain() : BAIN.value.y) - .70) / .26, 0, 1); if (!(t.visible = U.uForce.value > 0)) return;   // sous les arbres, il est déjà à l'ombre : la sienne s'efface
+  const X = g.userData.ombre, A = AMBIANCE.A, force = A.ombre === undefined ? A.lampe ? .55 : 1 : A.ombre;   // aussi forte que celles du décor à ce moment-là : pâle dans le brouillard et sous la lune, et la pluie l'efface
+  const pris = (1.005 - (X ? X.bain() : BAIN.value.y) / (A.bain ? A.bain[1] : 1)) / .255 / Math.max(force, .05);   // ce que les arbres lui prennent de soleil (baigner, à l'envers) : à l'ombre, la sienne s'efface ; en dessous de zéro, c'est la lumière d'une lanterne, et pareil
+  U.uForce.value = force * clamp(1.2 - 1.2 * Math.abs(pris), 0, 1); if (!(t.visible = U.uForce.value > .02)) return;
   if (!X && (!S.o || !S.o.parent)) { S.o = null; g.traverse(o => { if (!S.o && o.isSkinnedMesh && /^figurine/.test(o.name)) S.o = o; }); }
   const h = Math.hypot(SOLEIL.x, SOLEIL.z) || 1e-6, k = Math.min(1, 1.1 * SOLEIL.y / h), L = U.uVers.value.set(SOLEIL.x * k, SOLEIL.y, SOLEIL.z * k).normalize(), M = g.matrixWorld, p = V();
   const F = X ? X.formes() : S.o ? formesDe(S.o.skeleton, true) : SANS_FORMES; if (S.de !== F) { S.de = F; U.uA.value = F.a.concat(S.ta); U.uB.value = F.b.concat(S.tb); }
