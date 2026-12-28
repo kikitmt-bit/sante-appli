@@ -89,10 +89,14 @@ async function demander(m, donne = [], sorti = null) {   // la réponse ; sorti 
 /* le paquet d'un morceau, déplié droit à sa place, dans B ; octets : sa taille, notée par fabriquer.py. Pressé (les photos de la fin) : sans attendre l'écran */
 const rendre = b => { if (b.transfer) b.transfer(0); };   // sa mémoire tout de suite, sans attendre le ménage du navigateur
 const lireMonde = (nom, B, octets) => recevoir(nom, DOSSIER_NIVEAU, async L => {
-  const tout = new Uint8Array(B, 0, octets), ranger = (b, l) => { tout.set(new Uint8Array(b, 0, l), n); n += l; rendre(b); }; let n = 0, plie = null;
+  const tout = new Uint8Array(B, 0, octets), ranger = (b, l) => { tout.set(new Uint8Array(b, 0, l), n); n += l; rendre(b); }; let n = 0, plie = null, premier = null;
   try {
     for (;;) {
-      const {done, value: v} = await L.read(); if (done) break;
+      const {done, value} = await L.read(); if (done) break;
+      if (!value.length) continue;
+      let v = value;
+      if (premier !== null) { v = new Uint8Array(value.length + 1); v[0] = premier; v.set(value, 1); premier = null; }
+      if (plie === null && v.length === 1) { premier = v[0]; continue; }
       if (plie === null) plie = v[0] === 0x1f && v[1] === 0x8b;   // un serveur peut l'avoir déjà déplié
       if (plie) await demander(["plie", v.buffer, v.byteOffset, v.length], [v.buffer], ranger); else { tout.set(v, n); n += v.length; }
       if (!MORCEAU.presse) await souffler();
