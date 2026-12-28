@@ -175,9 +175,9 @@ const TROUPES_EN_ROUTE = new Map();   // une espèce demandée deux fois en mêm
 const troupe = (nom, n) => { let P = TROUPES_EN_ROUTE.get(nom); if (!P) { P = chargerTroupe(nom, n).finally(() => TROUPES_EN_ROUTE.delete(nom)); TROUPES_EN_ROUTE.set(nom, P); } return P; };
 async function chargerTroupe(nom, n) {   // l'espèce est lue, et part à la carte graphique petit bout par petit bout, avant qu'on en ait besoin
   if (VIE.troupes.has(nom)) { const t = VIE.troupes.get(nom); t.vu = VIE.t; return t; }
-  const E = await lireEspece(nom); if (VIE.troupes.has(nom)) return VIE.troupes.get(nom); E.rayon = Math.max(E.long || 0, (E.vue || 1) * 1.4); const T1 = new Troupe(E, n), b = new Bete(E, {}), cible = new THREE.WebGLRenderTarget(4, 4); b.avancer(0); scene.remove(T1.g);
-  for (const f of ["pres", "milieu", "loin"]) { b.fin = 0; b.loin = {pres: 0, milieu: 20, loin: 90}[f] * (E.vue || 1); T1.poser([b]); T1.g.updateMatrixWorld(true); const e = scene.children; scene.children = [T1.g]; renderer.setRenderTarget(cible); renderer.render(scene, camera); renderer.setRenderTarget(null); scene.children = e; await souffler(); await souffler(); }
-  cible.dispose(); T1.poser([]); T1.g.userData.bete = nom; scene.add(T1.g); T1.vu = VIE.t; VIE.troupes.set(nom, T1);
+  const E = await lireEspece(nom); if (VIE.troupes.has(nom)) return VIE.troupes.get(nom); E.rayon = Math.max(E.long || 0, (E.vue || 1) * 1.4); const T1 = new Troupe(E, n), b = new Bete(E, {y: -1e4}); b.avancer(0);   // dessinée très loin sous terre, avec l'image elle-même : on roule, et un dessin dans une image à part arrête l'écran du vélo 0,1 s (28/12)
+  for (const f of ["pres", "milieu", "loin"]) { b.fin = 0; b.loin = {pres: 0, milieu: 20, loin: 90}[f] * (E.vue || 1); T1.poser([b]); T1.g.updateMatrixWorld(true); for (let i = 0; i < 3; i++) await souffler(); }
+  T1.poser([]); T1.g.userData.bete = nom; T1.vu = VIE.t; VIE.troupes.set(nom, T1);
   for (const [k, t] of [...VIE.troupes].sort((a, b) => a[1].vu - b[1].vu)) { if (VIE.troupes.size <= 7) break; if (k !== nom && !VIE.scenes.some(s => s.F.especes[k])) { t.jeter(); VIE.troupes.delete(k); ESPECES.delete(k); } }
   return T1;
 }

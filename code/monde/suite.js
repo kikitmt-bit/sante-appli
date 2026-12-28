@@ -29,14 +29,14 @@ function choisirMorceau() {   // à chaque image, juste avant de choisir ce qui 
 }
 const quatreImages = async () => { for (let i = 0; i < (MORCEAU.presse ? 1 : 4); i++) await souffler(); };   // pressé : le jeu n'a pas commencé, rien ne bouge encore à l'écran
 const RIEN = new THREE.MeshBasicMaterial();   // gardée : la refaire à chaque morceau coûtait 40 ms
-async function envoyerMailles(mailles) {   // chaque tableau de nombres part seul : le moteur le garde pour le vrai maillage
-  const cible = new THREE.WebGLRenderTarget(4, 4), petite = new THREE.Scene(), partis = new Set(), petites = []; let octets = 0; petite.autoUpdate = false;
+async function envoyerMailles(mailles) {   // chaque tableau de nombres part seul : le moteur le garde pour le vrai maillage. Aucun dessin (zéro triangle, rien d'effacé), et surtout pas dans une image à part : même minuscule, elle arrête l'écran du vélo 0,1 s (28/12)
+  const petite = new THREE.Scene(), partis = new Set(), petites = [], I = renderer.info; let octets = 0; petite.autoUpdate = false;
   for (const o of mailles) for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) {
-    if (partis.has(a)) continue; partis.add(a); const g = new THREE.BufferGeometry(), des = a === o.geometry.index; g.setAttribute("position", des ? o.geometry.attributes.position : a); if (des) g.setIndex(a); g.setDrawRange(0, 3); g.boundingSphere = o.geometry.boundingSphere;
-    petites.push(g); const m = new THREE.Mesh(g, RIEN); m.frustumCulled = false; petite.children = [m]; renderer.setRenderTarget(cible); renderer.render(petite, camera); renderer.setRenderTarget(null);
+    if (partis.has(a)) continue; partis.add(a); const g = new THREE.BufferGeometry(), des = a === o.geometry.index; g.setAttribute("position", des ? o.geometry.attributes.position : a); if (des) g.setIndex(a); g.setDrawRange(0, 0); g.boundingSphere = o.geometry.boundingSphere;
+    petites.push(g); const m = new THREE.Mesh(g, RIEN); m.frustumCulled = false; petite.children = [m]; I.autoReset = renderer.autoClear = false; renderer.render(petite, camera); I.autoReset = renderer.autoClear = true;
     if (!MORCEAU.presse || (octets += a.array.byteLength) > 2e6) { octets = 0; await quatreImages(); }   // pressé : rien ne bouge à l'écran, deux mégaoctets d'un coup
   }
-  cible.dispose(); return petites;   // rendues avec le morceau, quand on l'oublie : pas avant, elles partagent ses tableaux
+  return petites;   // rendues avec le morceau, quand on l'oublie : pas avant, elles partagent ses tableaux
 }
 async function envoyerSol(image) {   // l'image du sol, par bandes ; ses versions réduites se font à la dernière
   const gl = renderer.getContext(), n = image.width, h = image.height / MORCEAU.bandes, t = new THREE.DataTexture(null, n, image.height, THREE.RGBAFormat); t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = MORCEAUX.ani || 1; t.needsUpdate = true; renderer.initTexture(t); await quatreImages();
@@ -48,20 +48,20 @@ async function envoyerSol(image) {   // l'image du sol, par bandes ; ses version
   }
   return t;
 }
-async function deplierMonde(blob) {   // en roulant : par tranches de 96 Ko, une par image ; déplié d'un coup, il arrêtait l'image 0,2 s sur le vélo (24/12)
-  const [a, b] = new Uint8Array(await blob.slice(0, 2).arrayBuffer()); if (a !== 0x1f || b !== 0x8b) return blob;
-  if (!MORCEAU.presse) {
-    const d = new DecompressionStream("gzip"), w = d.writable.getWriter(), entier = new Response(d.readable).blob(), pas = 96 * 1024; let i = 0;
-    for (; i < blob.size && !MORCEAU.presse; i += pas) { await w.write(await blob.slice(i, i + pas).arrayBuffer()); await souffler(); }
-    if (i >= blob.size) { await w.close(); return entier; }
-    entier.catch(() => {}); w.abort().catch(() => {});   // les photos de la fin pressent une lecture commencée en roulant : on recommence, d'un trait
+/* le paquet d'un morceau, déplié. En roulant, 96 Ko par image, du réseau jusqu'au paquet : lu, déplié ou recopié d'un trait, il arrêtait l'image 0,1 à 0,2 s (24/12, 28/12). Pressé (les photos de la fin) : sans attendre l'écran */
+const lireMonde = nom => recevoir(nom, DOSSIER_NIVEAU, async L => {
+  const sortis = [], doux = async () => { if (!MORCEAU.presse) await souffler(); }, garder = v => { sortis.push(v); n += v.length; }; let n = 0, k = 0, o = 0, w = null, fini = null;
+  for (;;) {
+    const {done, value} = await L.read(); if (done) break;
+    if (!fini) { fini = Promise.resolve(); if (value[0] === 0x1f && value[1] === 0x8b) { const d = new DecompressionStream("gzip"), r = d.readable.getReader(); w = d.writable.getWriter(); fini = (async () => { for (;;) { const q = await r.read(); if (q.done) return; garder(q.value); } })(); fini.catch(() => {}); } }   // un serveur peut l'avoir déjà déplié
+    for (let i = 0; i < value.length; i += 96 * 1024) { const v = value.subarray(i, i + 96 * 1024); if (w) await w.write(v); else garder(v); await doux(); }
   }
-  const d = new DecompressionStream("gzip"), w = d.writable.getWriter(), r = d.readable.getReader(), L = [], tout = blob.arrayBuffer().then(x => { w.write(x); return w.close(); });   // pressé : rien ne bouge, tout de suite ; bout par bout, il attendait l'écran à chaque fois (dix secondes par morceau)
-  for (;;) { const {done, value} = await r.read(); if (done) break; L.push(value); }
-  await tout; return new Blob(L);
-}
+  if (w) { await w.close(); await fini; }
+  const tout = new Uint8Array(n); for (const v of sortis) { tout.set(v, k); k += v.length; if ((o += v.length) > 1e6) { o = 0; await doux(); } }
+  return tout.buffer;
+});
 async function lireMorceau(k) {
-  const bout = k ? `-${k}` : "", [paquet, image] = await Promise.all([lireFichier(`monde${bout}.gz`, () => {}).then(deplierMonde).then(deballer), lireFichier(`chemins${bout}.webp`, () => {}).then(bitmap)]); await quatreImages();
+  const bout = k ? `-${k}` : "", sol = () => lireFichier(`chemins${bout}.webp`, () => {}).then(bitmap), [B, tot] = await Promise.all([lireMonde(`monde${bout}.gz`), MORCEAU.presse ? sol() : null]), paquet = ouvrirPaquet(B), image = tot || await sol(); await quatreImages();   // en roulant, l'un après l'autre
   const n = scene.children.length, {liste, cartes} = BLOCS; BLOCS.liste = []; BLOCS.cartes = []; let m;
   try { poserPaquet(paquet); m = noterMorceau(k, n, paquet); } finally { BLOCS.liste = liste; BLOCS.cartes = cartes; }
   m.pret = false; for (const o of m.mailles) o.visible = false;

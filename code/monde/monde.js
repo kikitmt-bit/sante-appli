@@ -6,19 +6,25 @@ function quandMonde(f) { if (CHANTIER.pret) return f(); CHANTIER.ensuite.push(f)
 const souffler = () => new Promise(r => { let fait = false; const ok = () => { if (!fait) { fait = true; r(); } }; requestAnimationFrame(() => setTimeout(ok, 0)); setTimeout(ok, 80); });   // rendre la main au menu
 const avancement = p => { CHANTIER.part = Math.max(CHANTIER.part, Math.min(1, p)); for (const s of CHANTIER.suivis) s(CHANTIER.part); };
 
-/* un fichier du niveau, avec trois essais ; lu : combien d'octets sont arrivés */
-async function lireFichier(nom, lu, dossier = DOSSIER_NIVEAU) {
+/* un fichier du jeu, avec trois essais ; lire : ce qu'on fait des octets à mesure qu'ils arrivent. Tout passe par ici (les pages de promenade y changent l'adresse) */
+async function recevoir(nom, dossier, lire) {
   for (let essai = 1; ; essai++) try {
     const r = await fetch(dossier + nom); if (!r.ok) throw new Error(nom + " : " + r.status);
-    const L = r.body.getReader(), M = []; for (;;) { const {done, value} = await L.read(); if (done) break; M.push(value); lu(value.length); }
-    return new Blob(M);
+    return await lire(r.body.getReader());
   } catch (e) { if (essai === 3) throw e; await new Promise(r => setTimeout(r, 700 * essai)); }
+}
+/* lu : combien d'octets sont arrivés */
+async function lireFichier(nom, lu, dossier = DOSSIER_NIVEAU) {
+  return recevoir(nom, dossier, async L => { const M = []; for (;;) { const {done, value} = await L.read(); if (done) return new Blob(M); M.push(value); lu(value.length); } });
 }
 /* le paquet : la longueur de l'en-tête, l'en-tête (JSON, où chaque tableau est {"@": sa sorte, n, o}), puis les tableaux, alignés sur 8 octets */
 const SORTES = {Float32Array, Int8Array, Int16Array, Uint8Array, Uint16Array, Uint32Array};
 async function deballer(blob) {
   const [a, b] = new Uint8Array(await blob.slice(0, 2).arrayBuffer()), serre = a === 0x1f && b === 0x8b;   // un serveur peut l'avoir déjà déplié
-  const B = await new Response(serre ? blob.stream().pipeThrough(new DecompressionStream("gzip")) : blob).arrayBuffer(), t = new DataView(B).getUint32(0, true), debut = Math.ceil((4 + t) / 8) * 8;
+  return ouvrirPaquet(await new Response(serre ? blob.stream().pipeThrough(new DecompressionStream("gzip")) : blob).arrayBuffer());
+}
+function ouvrirPaquet(B) {
+  const t = new DataView(B).getUint32(0, true), debut = Math.ceil((4 + t) / 8) * 8;
   return JSON.parse(new TextDecoder().decode(new Uint8Array(B, 4, t)), (k, v) => v && SORTES[v["@"]] ? new SORTES[v["@"]](B, debut + v.o, v.n) : v);
 }
 const bitmap = b => createImageBitmap(b, {premultiplyAlpha: "none", colorSpaceConversion: "none"});
