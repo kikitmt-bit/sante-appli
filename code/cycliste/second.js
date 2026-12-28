@@ -6,6 +6,7 @@ async function fabriquerCycliste(f) { const e = await Coureur.equipage({velo: Ve
 function monterSecond(C, nom, e) {   // le nouvel équipage prend la place de l'ancien
   if (C.e) { C.g.remove(C.e.groupe); jeterCoureur(C.e); }
   if (!C.g) { C.g = new THREE.Group(); C.g.name = nom; C.g.rotation.order = "YZX"; C.g.visible = false; scene.add(C.g); }
+  if (PEINT) e.bain = {value: new THREE.Vector3(1, 1, 1)};
   C.g.add(e.groupe); C.e = e; C.detail = -1; prechauffer(C.g); veloEnUn(e, () => C.e === e);
 }
 function cacherSecond(C) { C.vu = false; if (C.g) C.g.visible = false; if (C.tache.m) C.tache.m.visible = false; }
@@ -24,6 +25,7 @@ function roulerSecond(C, r, dt) {
   // derrière la caméra ou perdu dans la brume : ni pose ni dessin
   const loin = _second.d.copy(g.position).sub(camera.position).length();
   g.visible = loin < 240 && _second.d.dot(camera.getWorldDirection(_second.c)) > -1.5; if (!g.visible) { if (C.tache.m) C.tache.m.visible = false; return; }
+  if (PEINT && g.name !== "fantome") lumiereDuLieu(r.s, C.e.bain.value);
   const det = loin > 30 ? 2 : loin > 12 ? 1 : 0; if (det !== C.detail) C.e.detail(C.detail = det);
   if (r.geste) { C.e.salutCote = M.d > C.lat ? "r" : "l"; C.e.jouer(r.geste); }
   C.e.poser(dt, {cadence: r.libre ? 0 : r.cadence, vitesse: v, pente, effort: r.effort, danse: r.danse, sprint: r.sprint, virage: -C.incl, braquet: clamp(Math.round(v * 1.1), 1, 15), nBraquets: 15});

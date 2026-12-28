@@ -105,7 +105,7 @@ function poserCoureur(dt, S, e) {
   const pente = PISTE.PENTE[idx(S.s)] || 0, v = e.v;
   // le virage qui arrive (8 à 20 m devant) : s'il demande de pencher bien plus, les doigts vont aux freins
   let proche = 0; if (e.roule && v > 6) for (const d of [8, 14, 20]) proche = Math.max(proche, Math.atan(v * v * Math.abs(PISTE.COURB[idx(S.s + d)] || 0) / 9.8) * 1.5);
-  const ombre = entre(PISTE.OMBRE, S.s); baigner(ombre);
+  lumiereDuLieu(S.s, BAIN.value);
   const J = coureurSuitTes(dt, S, e, v, pente);
   // L'anticipation influe seulement sur la pose, jamais sur le freinage ou le câble.
   let regardCourbe=0;

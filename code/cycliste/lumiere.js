@@ -3,6 +3,34 @@
    (dos, tête, bras, cuisses, mollets), posées sur ses os à chaque image, disent à chaque coin ce qui lui cache le ciel (les creux) et ce qui lui cache le soleil.
    Rien n'est préparé d'avance, rien n'est relu : ça suit tous ses gestes, et le calcul se fait aux coins, pas aux points.
      ?bd=1   l'ancien dessin, pour comparer */
+/* Mètres de l’axe, teinte du jour diffus ou des lampes. Même trajet dans les deux sens.
+   Une moyenne spatiale suit aussi les photos, les sauts et les tours suivants, sans état à remettre à zéro. */
+const PASSAGES_COUVERTS = {japon: [[577, 625, .64, .70, .83], [4034, 4199, 1.055, .745, .48]]};
+function lumiereDuLieu(s, v, ombre = entre(PISTE.OMBRE, s)) {
+  const a = AMBIANCE.A, tunnels = PASSAGES_COUVERTS[COL.id];
+  if (!PEINT || (COL.id === "grece" && MORCEAUX.nuit)) return baigner(ombre, v);
+  const o = (.4 * ombre + .24 * (entre(PISTE.OMBRE, s - 1) + entre(PISTE.OMBRE, s + 1))
+    + .06 * (entre(PISTE.OMBRE, s - 2) + entre(PISTE.OMBRE, s + 2)));
+  const couvert = 1 - (1 - o) ** 3, force = couvert * (a.ombre ?? 1);
+  baigner(couvert, v);
+  v.x *= 1 - .16 * force; v.y *= 1 - .11 * force; v.z *= 1 + .035 * force;
+  if (!tunnels) return;
+  const x = ((s % LONG) + LONG) % LONG;
+  for (const [de, fin, r, g, b] of tunnels) {
+    const t = clamp((Math.min(x - de, fin - x) + 3) / 13, 0, 1), f = t * t * (3 - 2 * t);
+    if (f) v.set(lerp(v.x, r, f), lerp(v.y, g, f), lerp(v.z, b, f));
+  }
+}
+/* Aux sommets uniquement. Sous les arbres, compenser le bleu sur la peau.
+   Le haut du tissu reçoit une lumière diffuse, large sur les omoplates, absente des flancs. */
+const RELIEF_MAILLOT = `void lumiereTissu(vec3 jourLocal, vec3 ombreLocale, vec3 n, float peau, float tissu, inout vec3 j, inout vec3 o) {
+    float froid = clamp(uBain.b - uBain.r, 0., .38);
+    vec3 chaleur = vec3(.56, .22, -.16) * (peau * froid);
+    float haut = max(0., n.y - .24 * n.x);
+    vec3 ciel = vec3(.068, .102, .126) * uBain * (tissu * haut * (1. + 3. * froid));
+    j += jourLocal * chaleur + ciel;
+    o += ombreLocale * chaleur + ciel;
+  }`;
 const PEINT = !/[?&]bd=1/.test(location.search), FRANGE = !/[?&]frange=0/.test(location.search);   // frange : le bord doux (matieres.js)
 /* [os du départ, os de l'arrivée, rayon en mètres, décalage de côté, partie du corps (figurine.js, FORMES_OS), part de la longueur] ; la tête est une boule au-dessus de son os */
 const FORMES = [["pelvis", "spine_03", .095, .062, 0], ["pelvis", "spine_03", .095, -.062, 0], ["spine_03", "neck_01", .105, 0, 0, .6], ["clavicle_l", "upperarm_l", .056, 0, 0], ["clavicle_r", "upperarm_r", .056, 0, 0], ["head", null, .105, 0, 1], ["neck_01", "head", .054, 0, 2],
