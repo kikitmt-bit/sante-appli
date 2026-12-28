@@ -52,9 +52,14 @@ ENGINS = {
 }
 
 
+def formes():
+    """la liste des formes simples de la lumière : leurs places au repos sont enregistrées avec chaque posture"""
+    s = (ICI.parent / "code" / "cycliste" / "lumiere.js").read_text(encoding="utf-8"); return s[s.index("const FORMES"):s.index("/* fondre")].encode()
+
+
 def photographier_gens(noms):
     """gardés dans dist/, chacun tant que lui et le cycliste du jeu ne changent pas"""
-    code = b"".join(f.read_bytes() for f in sorted((ICI.parent / "coureur").glob("*.js"))) + (ICI / "adversaires.js").read_bytes(); d = ICI.parent / "dist"
+    code = b"".join(f.read_bytes() for f in sorted((ICI.parent / "coureur").glob("*.js"))) + (ICI / "adversaires.js").read_bytes() + formes(); d = ICI.parent / "dist"
     cle = {n: d / f"gens-{n}-{hashlib.md5(code + repr((GENS.get(n) or ENGINS[n], N)).encode()).hexdigest()[:10]}.pkl" for n in noms}; a_faire = [n for n in noms if not cle[n].exists()]
     if a_faire:
         sys.path.insert(0, str(ICI.parent / "outils")); import essai
@@ -68,7 +73,7 @@ def photographier_gens(noms):
 
 def photographies():
     """gardées dans dist/ tant que le cycliste du jeu et les listes ci-dessus ne changent pas"""
-    cle = hashlib.md5(b"".join((ICI.parent / f).read_bytes() for f in ["atelier/adversaires.js", *sorted(str(f.relative_to(ICI.parent)) for f in (ICI.parent / "coureur").glob("*.js"))]) + repr((POSTURES, MODELES, CORPS, N)).encode()).hexdigest()[:10]; c = ICI.parent / "dist" / f"adversaires-{cle}.pkl"
+    cle = hashlib.md5(b"".join((ICI.parent / f).read_bytes() for f in ["atelier/adversaires.js", *sorted(str(f.relative_to(ICI.parent)) for f in (ICI.parent / "coureur").glob("*.js"))]) + formes() + repr((POSTURES, MODELES, CORPS, N)).encode()).hexdigest()[:10]; c = ICI.parent / "dist" / f"adversaires-{cle}.pkl"
     if not c.exists(): r = photographier(); [v.unlink() for v in c.parent.glob("adversaires-*.pkl")]; c.write_bytes(pickle.dumps(r))
     return pickle.loads(c.read_bytes())
 
@@ -169,7 +174,7 @@ def ecrire(sortie, P, M, posture, T, **plus):
         print(f"  {nom:12}", "  ".join(f"{k} {len(f[5])} triangles, {len(f[0])} sommets" for k, f in F.items()))
     for nom, p in P.items():
         a = lire(p["poses"]).reshape(-1, len(p["os"]) - 4, 12); assert np.abs(a).max() < 3.99
-        postures[nom] = {"poses": serrer(Q, np.round(a * 8192).astype("i2").reshape(len(a), -1), a[0].size), **{k: p[k] for k in ("ou", "roue_av", "roue_ar", "tete", "cou", "rayons", "feu") if k in p}}
+        postures[nom] = {"poses": serrer(Q, np.round(a * 8192).astype("i2").reshape(len(a), -1), a[0].size), **{k: p[k] for k in ("ou", "roue_av", "roue_ar", "tete", "cou", "rayons", "feu", "formes") if k in p}}
     poids = Q.ecrire(sortie, modeles=modeles, postures=postures, os=next(iter(P.values()))["os"], N=N, teintes=T.table, pieces=T.noms); print(f"{sortie.name} : {poids // 1024} Ko (déplié : {len(Q.blob) // 1024} Ko), {len(T.table)} teintes")
 
 

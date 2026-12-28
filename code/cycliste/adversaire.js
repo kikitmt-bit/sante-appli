@@ -47,20 +47,30 @@ function matieresAdversaire() {
       vec3 b = w.xyz - cameraPosition;
       vClair = perso(tonJour(couleur) * uBain, b, -q.z); vSombre = perso(tonOmbre(couleur) * mix(vec3(1.), uBain, .74), b, -q.z); gl_Position = projectionMatrix * q; }`,
     fragmentShader: "precision mediump float; varying vec3 vClair, vSombre; varying float vJour; void main() { gl_FragColor = vec4(mix(vSombre, vClair, clamp((vJour - .2) / max(fwidth(vJour), 1e-4) + .5, 0., 1.)), 1.); }"};
+  /* la lumière du cycliste (lumiere.js), en dégradés : ses quinze formes viennent de ses matrices ; uForme : à quelle partie du corps est chaque os (-1 : le vélo) */
+  const peint = {vertexShader: `${LUMIERE} ${TONS} ${CREUX_GL} attribute vec4 aPiece; ${OS_ADV(n)} uniform vec3 uPieces[${m}], uBain; uniform vec4 uDessin; uniform float uForme[${n}]; varying vec3 vJ, vO, vN, vV, vD; varying vec4 vBrume; varying vec3 vCreux, vSorte;
+    void main() { vec4 w = LIEU, q = viewMatrix * w; vN = normalize(NORMALE); vec3 b = w.xyz - cameraPosition, demi; vV = -normalize(b); demi = SOLEIL + vV; vD = demi / max(length(demi), 1e-3); vec3 teinte = uPieces[int(dot(aPiece, uDessin) + .5)]; float forme = uForme[int((aP.w > 4096. ? aOs.x : aOs.y) + .5)], peau = clamp((teinte.r - teinte.b) * 1.6, 0., 1.) * step(teinte.b, teinte.g) * step(.14, teinte.b) * step(0., forme);
+      if (forme >= 0.) vN = fondre(w.xyz, vN, forme); vec3 jour = tonJour(teinte); ${NOIR_CLAIR} vJ = jour * uBain; vO = tonOmbre(teinte) * mix(vec3(1.), uBain, .74); vCreux = vec3(creux(w.xyz, vN), peau); vSorte = forme < 0. ? vec3(.30, 26., 0.) : forme == 1. ? vec3(.30, 40., 0.) : vec3(.08, 12., .10) * (1. - peau);
+      gl_Position = projectionMatrix * q; vec3 b0 = perso(vec3(0.), b, -q.z); vBrume = vec4(b0, perso(vec3(1.), b, -q.z).g - b0.g); }`,
+    fragmentShader: `${LUMIERE} ${PEINDRE} ${TONS} uniform highp vec3 uBain; varying vec3 vJ, vO, vN, vV, vD; varying vec4 vBrume; varying vec3 vCreux, vSorte; void main() { float j; vec3 c = peindre(vJ, vO, normalize(vN), vV, vD, vCreux.xy, vCreux.z, vSorte, ${REFLET}, j); gl_FragColor = vec4(c * vBrume.a + vBrume.rgb, 1.); }`};
   const trait = lisse => ({side: THREE.BackSide, vertexShader: `${OS_ADV(n)} ${TRAIT_LOIN(lisse)}
     void main() { vec4 v = viewMatrix * LIEU, q = projectionMatrix * v; vec2 d = (mat3(viewMatrix) * NORMALE).xy; float l = length(d); if (l > 1e-4) q.xy += d / l * epais(v.z) * uTaille.y / 1080. * 2. / uTaille * q.w;
       vec4 r = projectionMatrix * vec4(v.xy, v.z - .04, 1.); q.z = r.z / r.w * q.w; gl_Position = q; }`, ...ENCRE_TRAIT(lisse)});
   const voile = {side: THREE.DoubleSide, transparent: true, depthWrite: false, vertexShader: `attribute vec4 aPiece; ${OS_ADV(n)} uniform vec3 uPieces[${m}]; varying vec3 vC, vN; varying float vLoin;
     void main() { vC = uPieces[int(aPiece.x + .5)]; vN = NORMALE; vec4 q = viewMatrix * LIEU; vLoin = -q.z; gl_Position = projectionMatrix * q; }`, fragmentShader: matiereVoile().fragmentShader};
-  return ADV.matieres = {corps, trait: trait(false), lisere: trait(true), voile};
+  const bord = trait(true); if (PEINT) bord.vertexShader = bord.vertexShader.replace(/vTrait = .5 \* mix\(.3, 1., k\); return mix\(.7, 2.05, k\);/, "vTrait = mix(.18, .34, k); return mix(.6, 1.1, k);");   // plus de trait noir : un bord d'un point, à peine foncé, qui adoucit l'escalier
+  return ADV.matieres = {corps: PEINT ? peint : corps, trait: trait(false), lisere: bord, voile};
 }
 class Adversaire {
   constructor(i, P = ADV.P) {   // P : son fichier, déplié (adversaires.gz, ou celui d'une rencontre)
-    this.P = P; const n = P.os.length, M = matieresAdversaire(), communs = {...FLOTTE, uOs: {value: new Float32Array(n * 12)}, uPieces: {value: Array.from({length: TEINTES_ADV}, () => new THREE.Vector3())}, uDessin: {value: new THREE.Vector4(1, 0, 0, 0)}, uBain: {value: new THREE.Vector3(1, 1, 1)}, uTaille: IMAGE.taille, uAlpha: {value: 0}};
+    this.P = P; const n = P.os.length, M = matieresAdversaire(), communs = {...FLOTTE, uOs: {value: new Float32Array(n * 12)}, uPieces: {value: Array.from({length: TEINTES_ADV}, () => new THREE.Vector3())}, uDessin: {value: new THREE.Vector4(1, 0, 0, 0)}, uBain: {value: new THREE.Vector3(1, 1, 1)}, uTaille: IMAGE.taille, uAlpha: {value: 0}, uFa: {value: null}, uFb: {value: null}, uForme: {value: Float32Array.from(P.os, o => /^(velo|ped|roue|rayons)/.test(o) ? -1 : formeOs(o))}};
+    this.formes = {a: LOIN_FORME(), b: LOIN_FORME(), image: -1}; communs.uFa.value = this.formes.a; communs.uFb.value = this.formes.b;
     this.u = communs; this.g = new THREE.Group(); this.g.name = "adversaire" + i; this.g.rotation.order = "YZX"; this.g.visible = false; scene.add(this.g); this.tache = {m: null}; this.finesse = ""; this.modele = "";
     const u = noms => Object.fromEntries(noms.map(k => [k, communs[k]])), piece = (m, ordre) => { const o = new THREE.Mesh(new THREE.BufferGeometry(), m); o.frustumCulled = false; o.renderOrder = ordre; o.name = "adversaire"; this.g.add(o); return o; };
-    this.corps = piece(matiere(Object.assign({uniforms: u(["uOs", "uPieces", "uDessin", "uBain", "uVent", "uTF"])}, M.corps)), ORDRE.cycliste); this.trait = piece(matiere(Object.assign({uniforms: u(["uOs", "uTaille", "uVent", "uTF"])}, M.trait)), ORDRE.cycliste);
+    this.corps = piece(matiere(Object.assign({uniforms: u(["uOs", "uPieces", "uDessin", "uBain", "uVent", "uTF"].concat(PEINT ? ["uFa", "uFb", "uForme"] : []))}, M.corps)), ORDRE.cycliste); this.trait = piece(matiere(Object.assign({uniforms: u(["uOs", "uTaille", "uVent", "uTF"])}, M.trait)), ORDRE.cycliste);
     this.lisere = piece(lisere(Object.assign({uniforms: u(["uOs", "uTaille", "uVent", "uTF"])}, M.lisere)), ORDRE.lisse + 3); this.voile = piece(matiere(Object.assign({uniforms: u(["uOs", "uPieces", "uAlpha", "uVent", "uTF"])}, M.voile)), ORDRE.lisse + 2);
+    if (PEINT) { this.trait.visible = false; const formes = () => formesEnregistrees(this.formes, P.os, this.posture, this.u.uOs.value, this.g); avecFormes(this.corps, null, formes);
+      this.g.userData.ombre = {bain: () => this.u.uBain.value.y, formes: () => formesEnregistrees(this.formes, P.os, this.posture, this.u.uOs.value, this.g, true), get av() { return this.de.posture.roue_av; }, get ar() { return this.de.posture.roue_ar; }, get engin() { return !!this.de.posture.engin; }, de: this}; }
     this.part = new Float32Array(5); this.repartir();
   }
   repartir() { this.angle = Math.random() * 6.283; this.roue = 0; this.incl = 0; this.part.fill(0); this.part[0] = 1; this.signe = null; this.regard = 0; }
