@@ -144,7 +144,7 @@ Valables pour le petit col et pour tout circuit à venir, tiré au sort compris.
 
 ## À ne jamais casser
 - **Les clés gardées sur l'appareil** et leur format : records et fantôme (`riviere_` + `CLE_CIRCUIT` de `records.js`), réglages (`riviere_…`), vestiaire, sorties, séance en
-  attente (`pkm_rameur`, lue par Poké Fit). La clé finit par l'empreinte du tracé : changer la route remet les records à zéro. Une donnée nouvelle = une clé nouvelle.
+  attente (`pkm_rameur`, lue par Poké Fit). La clé finit par l'empreinte du tracé : changer la route remet les records à zéro. **Jusqu'à la version 1.0, les records peuvent être effacés** (Kiki, 29/12) ; pas le reste. Une donnée nouvelle = une clé nouvelle.
 - **La résistance, les 16 rapports, la vitesse d'après les watts** (`jambes.js`) : validés par Kiki (« sensations très bien »). Rien n'y change sans
   `resistance.cjs` et `tacx.cjs` ; changer alors la date `RESISTANCE`.
 - **Les 16 rapports, relus le 25/12** sur sept vraies sorties et en simulation (12 à 30 rapports) : en garder 16 ; au-delà, plus d'appuis pour moins d'effet. **En descente, le réalisme d'abord** (Kiki, 25/12) : la roue file plus vite que les jambes =
