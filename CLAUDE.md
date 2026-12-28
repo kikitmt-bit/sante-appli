@@ -1,5 +1,7 @@
 # Bulle B : le jeu de vélo de Kiki
 
+Cycliste peint · Ombres plus lisibles, maillot pétrole et plis préparés dans la texture existante. Sur PC, fichier de 31 582 à 18 644 octets, sans dessin ni triangle supplémentaire. Pas de surcoût reproductible sur quatre vues fixes du prototype. Version isolée sur 10d2aef, circuits et chargement inchangés. Toutes les pages construites, démarrage du col vérifié sur PC. Fluidité sur le vélo non mesurée.
+
 Un jeu à part entière (Kiki, 22/12/2026 : « totalement indépendant ») : home trainer, dessin de bande dessinée, **un seul circuit, le petit col**
 (2,3 km, +68 m, environ 5 à 6 min le tour). Kiki n'est pas développeur : répondre en français, simplement. **Dépôt public : jamais de donnée,
 de jeton ni de mot de passe ici.** Bulle, le jeu géré par ChatGPT (branche `pathetico-monde`, page `/monde/`), est un autre jeu : ne jamais y toucher.

@@ -48,9 +48,10 @@ function matieresAdversaire() {
       vClair = perso(tonJour(couleur) * uBain, b, -q.z); vSombre = perso(tonOmbre(couleur) * mix(vec3(1.), uBain, .74), b, -q.z); gl_Position = projectionMatrix * q; }`,
     fragmentShader: "precision mediump float; varying vec3 vClair, vSombre; varying float vJour; void main() { gl_FragColor = vec4(mix(vSombre, vClair, clamp((vJour - .2) / max(fwidth(vJour), 1e-4) + .5, 0., 1.)), 1.); }"};
   /* la lumière du cycliste (lumiere.js), en dégradés : ses quinze formes viennent de ses matrices ; uForme : à quelle partie du corps est chaque os (-1 : le vélo) */
-  const peint = {vertexShader: `${LUMIERE} ${TONS} ${CREUX_GL} attribute vec4 aPiece; ${OS_ADV(n)} uniform vec3 uPieces[${m}], uBain; uniform vec4 uDessin; uniform float uForme[${n}]; varying vec3 vJ, vO, vN, vV, vD; varying vec4 vBrume; varying vec3 vCreux, vSorte;
+  const peint = {vertexShader: `${LUMIERE} ${TONS} ${CREUX_GL} attribute vec4 aPiece; ${OS_ADV(n)} uniform vec3 uPieces[${m}], uBain; uniform vec4 uDessin; uniform float uForme[${n}]; ${RELIEF_MAILLOT} varying vec3 vJ, vO, vN, vV, vD; varying vec4 vBrume; varying vec3 vCreux, vSorte;
     void main() { vec4 w = LIEU, q = viewMatrix * w; vN = normalize(NORMALE); vec3 b = w.xyz - cameraPosition, demi; vV = -normalize(b); demi = SOLEIL + vV; vD = demi / max(length(demi), 1e-3); vec3 teinte = uPieces[int(dot(aPiece, uDessin) + .5)]; float forme = uForme[int((aP.w > 4096. ? aOs.x : aOs.y) + .5)], peau = clamp((teinte.r - teinte.b) * 1.6, 0., 1.) * step(teinte.b, teinte.g) * step(.14, teinte.b) * step(0., forme);
-      if (forme >= 0.) vN = fondre(w.xyz, vN, forme); vec3 jour = tonJour(teinte); ${NOIR_CLAIR} vJ = jour * uBain; vO = tonOmbre(teinte) * mix(vec3(1.), uBain, .74); vCreux = vec3(creux(w.xyz, vN), peau); vSorte = forme < 0. ? vec3(.30, 26., 0.) : forme == 1. ? vec3(.30, 40., 0.) : vec3(.08, 12., .10) * (1. - peau);
+      if (forme >= 0.) vN = fondre(w.xyz, vN, forme); vec3 jour = tonJour(teinte); ${NOIR_CLAIR} vec3 obscur = tonOmbre(teinte); vJ = jour * uBain; vO = obscur * mix(vec3(1.), uBain, .74);
+      lumiereTissu(teinte, jour, obscur, vN, forme == 0. ? 0. : peau, forme == 0. ? 1. - peau : 0., vJ, vO); vCreux = vec3(creux(w.xyz, vN), peau); vSorte = forme < 0. ? vec3(.30, 26., 0.) : forme == 1. ? vec3(.30, 40., 0.) : vec3(.08, 12., .10) * (1. - peau);
       gl_Position = projectionMatrix * q; vec3 b0 = perso(vec3(0.), b, -q.z); vBrume = vec4(b0, perso(vec3(1.), b, -q.z).g - b0.g); }`,
     fragmentShader: `${LUMIERE} ${PEINDRE} ${TONS} uniform highp vec3 uBain; varying vec3 vJ, vO, vN, vV, vD; varying vec4 vBrume; varying vec3 vCreux, vSorte; void main() { float j; vec3 c = peindre(vJ, vO, normalize(vN), vV, vD, vCreux.xy, vCreux.z, vSorte, ${REFLET}, j); gl_FragColor = vec4(c * vBrume.a + vBrume.rgb, 1.); }`};
   const trait = lisse => ({side: THREE.BackSide, vertexShader: `${OS_ADV(n)} ${TRAIT_LOIN(lisse)}
@@ -63,11 +64,11 @@ function matieresAdversaire() {
 }
 class Adversaire {
   constructor(i, P = ADV.P) {   // P : son fichier, déplié (adversaires.gz, ou celui d'une rencontre)
-    this.P = P; const n = P.os.length, M = matieresAdversaire(), communs = {...FLOTTE, uOs: {value: new Float32Array(n * 12)}, uPieces: {value: Array.from({length: TEINTES_ADV}, () => new THREE.Vector3())}, uDessin: {value: new THREE.Vector4(1, 0, 0, 0)}, uBain: {value: new THREE.Vector3(1, 1, 1)}, uTaille: IMAGE.taille, uAlpha: {value: 0}, uFa: {value: null}, uFb: {value: null}, uForme: {value: Float32Array.from(P.os, o => /^(velo|ped|roue|rayons)/.test(o) ? -1 : formeOs(o))}};
+    this.P = P; const n = P.os.length, M = matieresAdversaire(), communs = {...FLOTTE, uCielTissu: CIEL_TISSU, uOs: {value: new Float32Array(n * 12)}, uPieces: {value: Array.from({length: TEINTES_ADV}, () => new THREE.Vector3())}, uDessin: {value: new THREE.Vector4(1, 0, 0, 0)}, uBain: {value: new THREE.Vector3(1, 1, 1)}, uTaille: IMAGE.taille, uAlpha: {value: 0}, uFa: {value: null}, uFb: {value: null}, uForme: {value: Float32Array.from(P.os, o => /^(velo|ped|roue|rayons)/.test(o) ? -1 : formeOs(o))}};
     this.formes = {a: LOIN_FORME(), b: LOIN_FORME(), image: -1}; communs.uFa.value = this.formes.a; communs.uFb.value = this.formes.b;
     this.u = communs; this.g = new THREE.Group(); this.g.name = "adversaire" + i; this.g.rotation.order = "YZX"; this.g.visible = false; scene.add(this.g); this.tache = {m: null}; this.finesse = ""; this.modele = "";
     const u = noms => Object.fromEntries(noms.map(k => [k, communs[k]])), piece = (m, ordre) => { const o = new THREE.Mesh(new THREE.BufferGeometry(), m); o.frustumCulled = false; o.renderOrder = ordre; o.name = "adversaire"; this.g.add(o); return o; };
-    this.corps = piece(matiere(Object.assign({uniforms: u(["uOs", "uPieces", "uDessin", "uBain", "uVent", "uTF"].concat(PEINT ? ["uFa", "uFb", "uForme"] : []))}, M.corps)), ORDRE.cycliste); this.trait = piece(matiere(Object.assign({uniforms: u(["uOs", "uTaille", "uVent", "uTF"])}, M.trait)), ORDRE.cycliste);
+    this.corps = piece(matiere(Object.assign({uniforms: u(["uOs", "uPieces", "uDessin", "uBain", "uVent", "uTF"].concat(PEINT ? ["uFa", "uFb", "uForme", "uCielTissu"] : []))}, M.corps)), ORDRE.cycliste); this.trait = piece(matiere(Object.assign({uniforms: u(["uOs", "uTaille", "uVent", "uTF"])}, M.trait)), ORDRE.cycliste);
     this.lisere = piece(lisere(Object.assign({uniforms: u(["uOs", "uTaille", "uVent", "uTF"])}, M.lisere)), ORDRE.lisse + 3); this.voile = piece(matiere(Object.assign({uniforms: u(["uOs", "uPieces", "uAlpha", "uVent", "uTF"])}, M.voile)), ORDRE.lisse + 2);
     if (PEINT) { this.trait.visible = false; const formes = () => formesEnregistrees(this.formes, P.os, this.posture, this.u.uOs.value, this.g); avecFormes(this.corps, null, formes);
       this.g.userData.ombre = {bain: () => this.u.uBain.value.y, formes: () => formesEnregistrees(this.formes, P.os, this.posture, this.u.uOs.value, this.g, true), get av() { return this.de.posture.roue_av; }, get ar() { return this.de.posture.roue_ar; }, get engin() { return !!this.de.posture.engin; }, de: this}; }
@@ -84,7 +85,11 @@ class Adversaire {
     if (nom === this.finesse) return; this.finesse = nom; this.corps.geometry = formeAdversaire(this.P, this.modele, nom); this.trait.geometry = this.lisere.geometry = formeAdversaire(this.P, this.modele, nom + "T");
     const v = formeAdversaire(this.P, this.modele, "voile"); if (v) this.voile.geometry = v; this.sansVoile = !v;
   }
-  baigner(ombre) { baigner(ombre, this.u.uBain.value); }   // sous les arbres, il s'assombrit comme moi
+  baigner(ombre) {
+    let s = S.s;
+    for (const b of PELOTON.L) if (b.corps === this) { s += b.d; break; }
+    lumiereDuLieu(s, this.u.uBain.value, ombre);
+  }   // sous les arbres, il s'assombrit comme moi
   pointVelo(p) { if (this.posture.feu) p.set(...this.posture.feu); const V = this.u.uOs.value, i = 22 * 12, {x, y, z} = p, l = k => V[i + k] * x + V[i + k + 1] * y + V[i + k + 2] * z + V[i + k + 3]; return p.set(l(0), l(4), l(8)); }   // un point du vélo, là où il est penché
   saluer(cote) { this.signe = {t: 0, cote}; }   // un signe de la main ("l" ou "r")
   jeter(sesFormes) {   // il ne reviendra pas ; sesFormes : elles servent encore à d'autres

@@ -26,20 +26,21 @@ const FLANC = "float w = fwidth(vFlanc.a), f = clamp((vFlanc.a - .56) / max(w, 1
 /* sorte : "corps" (un squelette), "piece" (une pièce du vélo à elle seule), ou le nombre de pièces fondues ensemble (veloEnUn) */
 const placeDe = sorte => typeof sorte === "number" ? `attribute float aOs; uniform mat4 uPlaces[${sorte}];\n#define PLACE uPlaces[int(aOs + .5)]\n` : "#define PLACE modelMatrix\n";
 function matierePeinte(sorte, deux) {   // la même chose en dégradés (lumiere.js) : les deux couleurs, au soleil et à l'ombre, sont celles d'avant ; c'est leur mélange qui change
-  const corps = sorte === "corps", U = Object.assign({uBain: BAIN, uFa: {value: SANS_FORMES.a}, uFb: {value: SANS_FORMES.b}}, corps ? {uPlis: PLIS} : {}); if (corps) lirePlis();
-  return matiere({vertexColors: true, skinning: corps, uniforms: corps ? AVEC_VENT(U) : U, vertexShader: `${placeDe(sorte)} ${LUMIERE} ${TONS} ${CREUX_GL} uniform vec3 uBain; varying vec3 vJ, vO, vN, vV, vD; varying vec4 vBrume; varying vec3 vCreux; ${corps ? SORTES_GL + " attribute vec4 aTissu; varying vec3 vB, vTissu, vSorte;" : "attribute float motif; varying vec4 vFlanc; vec3 arc(float h) { return .16 + .7 * clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }"}
+  const corps = sorte === "corps", U = Object.assign({uBain: BAIN, uFa: {value: SANS_FORMES.a}, uFb: {value: SANS_FORMES.b}}, corps ? {uPlis: PLIS, uCielTissu: CIEL_TISSU} : {}); if (corps) lirePlis();
+  return matiere({vertexColors: true, skinning: corps, uniforms: corps ? AVEC_VENT(U) : U, vertexShader: `${placeDe(sorte)} ${LUMIERE} ${TONS} ${CREUX_GL} uniform vec3 uBain; varying vec3 vJ, vO, vN, vV, vD; varying vec4 vBrume; varying vec3 vCreux; ${corps ? RELIEF_MAILLOT + SORTES_GL + " attribute vec4 aTissu; varying vec3 vTissu, vSorte;" : "attribute float motif; varying vec4 vFlanc; vec3 arc(float h) { return .16 + .7 * clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }"}
     ${corps ? OS(deux) + TISSU + " attribute vec3 nLisse; attribute float flotte;" : ""}
     void main() {
       ${corps ? "mat4 os = osDe(skinIndex, skinWeight); vec3 n = (os * vec4(nLisse, 0.)).xyz; vec4 p = os * vec4(tissu(position, nLisse, flotte), 1.); p.w = 1.;" : "vec3 n = normal; vec4 p = vec4(position, 1.);"}
       vec4 w = PLACE * p, q = viewMatrix * w; vN = normalize(mat3(PLACE) * n); vec3 b = w.xyz - cameraPosition, regard = -normalize(b), demi = SOLEIL + regard; vV = regard; vD = demi / max(length(demi), 1e-3);
-      ${corps ? "vB = b; float sorte = floor(aTissu.w / 16. + .01); vTissu = aTissu.xyz; vSorte = sorteDe(sorte); vN = fondre(w.xyz, vN, aTissu.w - 16. * sorte);" : "const vec3 GOMME = vec3(.1137, .1137, .1333);"} vec3 teinte = ${corps ? "color" : "motif < 3. ? color : motif < 4. ? GOMME : motif >= 6. && motif < 7. ? mix(color, arc(fract(motif)), smoothstep(.9, .35, dot(vN, regard))) : color"};
-      vec3 jour = tonJour(teinte); ${NOIR_CLAIR} vJ = jour * uBain; vO = tonOmbre(teinte) * mix(vec3(1.), uBain, .74); vCreux = vec3(creux(w.xyz, vN), ${corps ? "1. - min(sorte, 1.)" : "0."}); gl_Position = projectionMatrix * q;
+      ${corps ? "float sorte = floor(aTissu.w / 16. + .01); vTissu = aTissu.xyz; if (sorte == 1.) vTissu.z *= 1.24; vSorte = sorteDe(sorte); vN = fondre(w.xyz, vN, aTissu.w - 16. * sorte);" : "const vec3 GOMME = vec3(.1137, .1137, .1333);"} vec3 teinte = ${corps ? "color" : "motif < 3. ? color : motif < 4. ? GOMME : motif >= 6. && motif < 7. ? mix(color, arc(fract(motif)), smoothstep(.9, .35, dot(vN, regard))) : color"};
+      vec3 jour = tonJour(teinte); ${NOIR_CLAIR} vec3 obscur = tonOmbre(teinte); vJ = jour * uBain; vO = obscur * mix(vec3(1.), uBain, .74);
+      ${corps ? "lumiereTissu(teinte, jour, obscur, vN, 1. - min(sorte, 1.), sorte == 1. ? 1. : 0., vJ, vO);" : ""} vCreux = vec3(creux(w.xyz, vN), ${corps ? "1. - min(sorte, 1.)" : "0."}); gl_Position = projectionMatrix * q;
       vec3 b0 = perso(vec3(0.), b, -q.z); vBrume = vec4(b0, perso(vec3(1.), b, -q.z).g - b0.g);
       @NUIT float luit = step(distance(teinte, vec3(.6627, .8941, .9412)), .01) + .3 * step(distance(teinte, vec3(.9882, .9882, .9804)), .004); vJ = mix(vJ, vec3(.80, .98, 1.), luit); vO = mix(vO, vec3(.80, .98, 1.), luit); NUIT@
       ${corps ? "" : "vFlanc = motif < 1. ? vec4(0.) : vec4((motif < 2. ? vec3(.72, .475, .286) : motif < 3. ? vec3(.94, .886, .76) : motif < 4. ? color : motif < 5. ? GOMME : motif < 6. ? mix(color, vec3(1.), .78) : vec3(.56, .29, .15)) * uBain, motif >= 6. && motif < 7. ? 0. : motif >= 5. && motif < 6. ? clamp(.56 + (dot(vN, vD) - .93) * 3., 0., 1.) : fract(motif));"} }`,
-    fragmentShader: `${LUMIERE} ${PEINDRE} ${corps ? TONS + PLIER + " uniform highp vec3 uBain; varying highp vec3 vB, vTissu; varying vec3 vSorte;" : "varying vec4 vFlanc;"} varying vec3 vJ, vO, vN, vV, vD; varying vec4 vBrume; varying vec3 vCreux;
-      void main() { vec3 n = normalize(vN); vec2 cr = vCreux.xy; float j; ${corps ? "vec4 pl = plier(n, vB, vTissu); n = pl.xyz; cr.x *= 1. - .5 * pl.w;" : ""} vec3 c = peindre(vJ, vO, n, vV, vD, cr, ${corps ? `vCreux.z, vSorte, ${REFLET}` : "0., vec3(0., 8., 0.), vec3(0.)"}, j);
-      ${corps ? "" : FLANC + " vec3 q = n - vD; c += vJ * ((.10 + .5 * dot(vJ, vec3(.33))) * .55 * exp2(-15.87 * dot(q, q)) * cr.y);"} gl_FragColor = vec4(c * vBrume.a + vBrume.rgb, 1.); }`});
+    fragmentShader: `${LUMIERE} ${corps ? PEINDRE : PEINDRE_VELO} ${corps ? TONS + PLIER + " uniform highp vec3 uBain; varying highp vec3 vTissu; varying vec3 vSorte;" : "varying vec4 vFlanc;"} varying vec3 vJ, vO, vN, vV, vD; varying vec4 vBrume; varying vec3 vCreux;
+      void main() { vec3 n = normalize(vN); vec2 cr = vCreux.xy; float j; vec3 c = peindre(vJ, vO, n, vV, vD, cr, ${corps ? `vCreux.z, vSorte, ${REFLET}` : "0., vec3(0., 8., 0.), vec3(0.)"}, j);
+      ${corps ? "c *= plier(vTissu);" : FLANC + " vec3 q = n - vD; c += vJ * ((.10 + .5 * dot(vJ, vec3(.33))) * .55 * exp2(-15.87 * dot(q, q)) * cr.y);"} gl_FragColor = vec4(c * vBrume.a + vBrume.rgb, 1.); }`});
 }
 /* le bord doux (27/12) : l'écran du vélo ne lisse pas les bords des formes. La même forme retournée, gonflée d'un point, de sa propre couleur et à moitié transparente : l'escalier du bord se lit moitié moins.
    Elle remplace le trait noir et son liseré, pour autant de triangles */
@@ -213,6 +214,14 @@ function resserrer(g, noms) {
   h.setIndex(new THREE.BufferAttribute(m < 65536 ? new Uint16Array(J) : J, 1)); if (g.boundingSphere) h.boundingSphere = g.boundingSphere.clone(); R.set(cle, h); return h;
 }
 
+/* Les matières du corps sont partagées. Le même programme prend le bain de son propriétaire au dessin. */
+function bainDuCoureur(o, e) {
+  const avant = o.onBeforeRender;
+  o.onBeforeRender = function (r, s, c, g, m, groupe) {
+    avant.call(this, r, s, c, g, m, groupe);
+    if (m.uniforms && m.uniforms.uBain) { m.uniforms.uBain = e.bain || BAIN; m.uniformsNeedUpdate = true; }
+  };
+}
 function eclairerCoureur(e) {
   const L = []; e.groupe.traverse(o => { if (o.isMesh && o.geometry && !o.userData.trait) L.push(o); });
   for (const o of L) { lisserNormales(o.geometry);
@@ -226,6 +235,7 @@ function eclairerCoureur(e) {
     else if (/^figurine(?!_loin)/.test(o.name)) o.geometry = resserrer(o.geometry, ["position", "color", "skinIndex", "skinWeight", "nLisse"].concat(A.flotte ? ["flotte"] : [], PEINT && A.aTissu ? ["aTissu"] : []));
     else if (o.material === rigide() && o.name !== "chaine") o.geometry = resserrer(o.geometry, ["position", "normal", "color", "motif"]); });   // la chaîne bouge ses coins elle-même
   if (PEINT) for (const o of L) if (o.userData.frange) { const deux = deuxPoids(o.geometry.attributes.skinWeight); accrocher(o, "frange", o.geometry, une("frange" + deux, () => matiereFrange("corps", deux)), ORDRE.lisse + 3); }
+  if (PEINT) e.groupe.traverse(o => { if (o.isMesh && o.material.uniforms?.uBain) bainDuCoureur(o, e); });
 }
 
 /* ---- le vélo en trois ordres de dessin : sa matière, son trait, le liseré ----
@@ -242,7 +252,7 @@ function fondre(L, noms) {
 function veloEnUn(e, actuel) {
   const pieces = [], traits = [], dessins = []; e.groupe.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) { if (o.name === "trait") traits.push(o); else if (o.material === rigide() && o.name !== "chaine") pieces.push(o); } });
   const lot = (L, noms, matieres) => { const g = fondre(L, noms), places = new Float32Array(L.length * 16);   // une seule suite de nombres pour tous les dessins : three.js l'envoie telle quelle, sans la recopier
-    for (const [m, ordre] of matieres) { m.uniforms.uPlaces = {value: places}; const M = new THREE.Mesh(g, m); M.name = "velo"; M.renderOrder = ordre; M.frustumCulled = false; M.matrixAutoUpdate = false; if (PEINT) avecFormes(M, () => e.figurine && e.figurine.skeleton); scene.add(M); dessins.push(M); } return {L, places}; };
+    for (const [m, ordre] of matieres) { m.uniforms.uPlaces = {value: places}; if (e.bain && m.uniforms.uBain) m.uniforms.uBain = e.bain; const M = new THREE.Mesh(g, m); M.name = "velo"; M.renderOrder = ordre; M.frustumCulled = false; M.matrixAutoUpdate = false; if (PEINT) avecFormes(M, () => e.figurine && e.figurine.skeleton); scene.add(M); dessins.push(M); } return {L, places}; };
   const lots = [lot(pieces, ["position", "normal", "color", "motif"], [[matiereCorps(pieces.length), ORDRE.cycliste]])]; const cernes = PEINT && FRANGE ? pieces.filter(o => o.userData.cerne) : []; if (cernes.length) lots.push(lot(cernes, ["position", "normal", "color"], [[matiereFrange(cernes.length), ORDRE.lisse + 3]])); if (traits.length) lots.push(lot(traits, ["position", "nLisse"], [[matiereTrait(traits.length), ORDRE.cycliste], [matiereTrait(traits.length, false, true), ORDRE.lisse + 3]]));
   VELOS.push({e, actuel, lots, dessins});
 }

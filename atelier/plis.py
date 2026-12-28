@@ -1,6 +1,6 @@
 """Le relief des habits du cycliste (27/12) : une seule image pour toute la garde-robe -> coureur/plis.webp
     python atelier/plis.py [aperçu.png]
-Rouge et vert : la pente du tissu (en travers, en long) ; bleu : les creux. Quatre bandes, chacune fait le tour de sa pièce (figurine.js, tisser, sait où chaque coin tombe) :
+Gris moyen au repos, clair sur la crête et sombre au creux. Les pentes sont converties en lumière ici, une seule fois. Quatre bandes, chacune fait le tour de sa pièce (figurine.js, tisser, sait où chaque coin tombe) :
     0 à 255    le buste    un tour (88 cm) x 68 cm, le milieu du dos au centre
     256 à 351  la manche   gauche, gauche, droite, droite ; 35 cm x 30 cm, le dehors du bras au centre (en double : une manche finit sur son propre début)
     352 à 479  la cuisse   pareil ; 52 cm x 54 cm
@@ -114,13 +114,40 @@ def cheveux():
     return np.dstack([.5 + d / PENTE, np.full(L.shape, .5), np.clip(1.15 - 1.3 * L, 0, 1)])
 
 
+def peinture(relief):
+    """Les petites pentes suivent le vêtement. Sur le dos, quelques plis larges et effilés restent lisibles de loin."""
+    ton = (relief[..., 1] - .5) * .85 - relief[..., 2] * .38
+    ton[480:] += (relief[480:, :, 0] - .5) * .4
+    y, x = np.mgrid[:256, :512]
+    dos = ton[:256]
+    dos *= .42 + .58 * lis(110, 150, abs(x - 256))
+
+    def trait(a, b, largeur, courbe, force):
+        t = (x - a[0]) / (b[0] - a[0])
+        milieu = a[1] + t * (b[1] - a[1]) + courbe * 4 * t * (1 - t)
+        rayon = largeur * np.maximum(0, np.minimum(t * 3, (1 - t) * 1.5))
+        dos[:] += force * lis(0, 2, rayon - abs(y - milieu))
+
+    # Les deux côtés du maillot se tendent différemment entre la taille et les omoplates.
+    trait((139, 43), (284, 66), 9, 6, -.18)
+    trait((146, 55), (257, 73), 5, 5, .10)
+    trait((371, 39), (252, 53), 7, -4, -.16)
+    trait((387, 68), (294, 80), 6, 1, -.13)
+    for cote in (-1, 1):
+        trait((256 + cote * 129, 188), (256 + cote * 50, 165), 8, 7, -.16)
+        trait((256 + cote * 118, 195), (256 + cote * 54, 177), 5, 5, .11)
+    return np.clip(.5 + ton, .24, .65)
+
+
 def main():
     I = np.vstack([buste(), np.hstack([manche(k) for k in (0, 0, 1, 1)]), np.hstack([cuisse(k) for k in (0, 0, 1, 1)]), cheveux()]); assert I.shape == (512, 512, 3), I.shape
-    im = Image.fromarray((np.clip(I, 0, 1) * 255 + .5).astype(np.uint8)); f = ICI / "coureur" / "plis.webp"; im.save(f, quality=92, method=6); r = np.asarray(Image.open(f).convert("RGB"), float) / 255
-    print(f"{f.name} : {f.stat().st_size // 1024} Ko ; écart moyen {np.abs(r - I).mean() * 255:.1f} sur 255 ; pente au plus {np.abs(I[..., :2] - .5).max() * PENTE:.2f}")
-    if len(sys.argv) > 1:   # vu éclairé d'en haut à gauche
-        n = np.dstack([-(r[..., 0] - .5) * PENTE, (r[..., 1] - .5) * PENTE, np.ones(r.shape[:2])]); n /= np.linalg.norm(n, axis=2)[..., None]; c = np.clip((n @ np.array([-.5, .5, .7])) * .95, 0, 1) * (1 - .4 * r[..., 2])
-        Image.fromarray((c[::-1] * 255).astype(np.uint8)).save(sys.argv[1])
+    gris = peinture(I)
+    im = Image.fromarray((gris * 255 + .5).astype(np.uint8))
+    f = ICI / "coureur" / "plis.webp"
+    im.save(f, quality=92, method=6)
+    print(f"{f.name} : {f.stat().st_size} octets")
+    if len(sys.argv) > 1:
+        im.transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(sys.argv[1])
 
 
 if __name__ == "__main__":
