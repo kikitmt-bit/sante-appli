@@ -45,7 +45,7 @@ def plusieurs(x0, z0):
         # chaque photo de l'arrivée attend le décor de l'endroit
         (r"const suite = k => \{ if \(gen !== ARRIVEE\.gen \|\| p\.hidden \|\| k >= L\.length\) return;", "const suite = async k => { if (gen !== ARRIVEE.gen) return; if (p.hidden || k >= L.length) return decorDe(null);"),
         (r"try \{ photographier\(c, toiles\[k\]\);", "try { if (!await decorDe(c.s) || gen !== ARRIVEE.gen || p.hidden) throw 'pas de décor pour cette photo'; photoLaBas(c, () => photographier(c, toiles[k]));"),
-        (r"photographier\(c, toile, l - 2 \* e, photo\);", "if (!await decorDe(c.s)) throw 'pas de décor pour cette photo'; photoLaBas(c, () => photographier(c, toile, l - 2 * e, photo));"), (r'let x = C\.bord; quatre\.forEach', "decorDe(null); let x = C.bord; quatre.forEach"))
+        (r"photographier\(c, toile, l - 2 \* e, photo\);", "try { if (!await decorDe(c.s)) throw 'pas de décor pour cette photo'; photoLaBas(c, () => photographier(c, toile, l - 2 * e, photo)); } finally { if (MORCEAU.pour === c.s) decorDe(null); }"))
 
 
 def poseur(jeu, morceaux):
