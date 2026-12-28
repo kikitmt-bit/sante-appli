@@ -16,11 +16,12 @@ bord = lambda v, u: next(d for d in np.arange(3., 14., .05) if v.R.eau(*v.point(
 
 # ---- le quai ----
 def quai(v):
-    """le mur du quai, jusqu'à l'eau ; sa margelle claire ; les bornes d'amarrage"""
-    P = np.array(QUAI, float); y = 1.9; n = droite(P); c = np.array([-420., 175.]); L = tirer(P, 4.8)
-    for a, b_ in zip(L[:-1], L[1:]):
+    """le mur du quai, jusqu'à l'eau ; sa margelle claire, coupée en biais à chaque angle (des blocs droits laissaient là une encoche ouverte) ; les bornes d'amarrage"""
+    P = np.array(QUAI, float); y = 1.9; L = tirer(P, 4.8); D = np.diff(L, axis=0); biais = np.tan(np.r_[0, np.arctan2(D[:-1, 0] * D[1:, 1] - D[:-1, 1] * D[1:, 0], (D[:-1] * D[1:]).sum(1)), 0] / 2)
+    for a, b_, i0, i1 in zip(L[:-1], L[1:], biais[:-1], biais[1:]):
         d = b_ - a; l = np.hypot(*d); e = d / l; b = v.poser(a, e, (a + b_) / 2); b.muret = b.reflet = True; m = (a + b_) / 2; s = 1 if v.R.eau(*(m + np.array([-e[1], e[0]]) * .6)[:, None])[0] < 0 else -1   # de quel côté est l'eau
-        q = (lambda x: (x, 0, 0)) if s > 0 else (lambda x: (l - x, 0, 0)); u = S if s > 0 else -S; b.carreler(np.array(q(0)) + Y * 0, u, Y, (l, y - .02), "blocs", PIERRE * .96); b.bloc((-.02, y - .02, -.42 if s > 0 else -.10), (l + .02, y + .13, .10 if s > 0 else .42), PERLE, "bsS")
+        q = (lambda x: (x, 0, 0)) if s > 0 else (lambda x: (l - x, 0, 0)); u = S if s > 0 else -S; b.carreler(np.array(q(0)) + Y * 0, u, Y, (l, y - .02), "blocs", PIERRE * .96)
+        z0, z1 = (-.42, .10) if s > 0 else (-.10, .42); x0, x1, w0, w1 = i0 * z1, l - i1 * z1, i0 * z0, l - i1 * z0; b.plan((x0, y - .02, z1), S, Y, (x1 - x0, .15), PERLE, bords=(None, None, None, Y)); b.plan((w1, y - .02, z0), -S, Y, (w1 - w0, .15), PERLE, bords=(None, None, None, Y)); b.plan((0, y + .13, z1), S, -O, [(x0, 0), (x1, 0), (w1, .52), (w0, .52)], PERLE, bords=(None, None, O, -O))
     for u in (6, 19, 33, 47, 61, 78, 96, 112, 128, 146, 164): d = bord(v, u); borne(v, *v.point(u, -(d - .62)))
     for x, z in ((-485.8, 160.2), (-494.6, 178.4), (-505.2, 171.6)): borne(v, x, z)
 
@@ -62,7 +63,8 @@ def p_maison(v, b, g):
     """une maison du port : un étage, son escalier dehors, le long de la façade, un petit palier, un balcon"""
     w = b.w; y = b.y0 + .05; c, t = tirage(g, (BLANC, 6), (CREME, 1.5), (OCRE, 1.5), (ROSE, 1)), peinture(g); b.ton = c; k = BLANC if c is not BLANC else None; h = 6.1; n = 15; m = .30; L = n * m; z = y + n * .195
     T = [porte(b, w - 1.7, y + .05, t, 1.05, 2.25, .5, seuil=1, cadre=k), fenetre(b, w - 3.6, y + .95, t, .95, 1.25, cadre=k, volets=t if w > 8.4 else None), porte(b, L + .35, z + .02, t, .95, 2.15, cadre=k), fenetre(b, w - 1.65, y + 3.75, t, .9, 1.2, cadre=k), fenetre(b, .9, y + 3.75, t, .9, 1.2, cadre=k)]; cube(b, w, 6.6, y, b.bas, y + h, c, T); P = L + 1.7
-    b.ruban([q for i in range(n) for q in ((i * m, y + i * .195, .02), (i * m, y + (i + 1) * .195, .02))] + [(L, z, .02), (P, z, .02)], O * 1.05, PERLE, -1); F = np.array([(0, b.bas), (P, b.bas), (P, z), (L, z)] + [q for i in range(n - 1, -1, -1) for q in ((i * m, y + (i + 1) * .195), (i * m, y + i * .195))]); A = forme(L * .55, y, 1.55, 1.75, .7); b.plan((0, 0, 1.07), S, Y, F, c, [A[::-1]]); b.ruban(np.c_[np.r_[A[1:], A[:1]], np.full(len(A), 1.07)], -O * 1.05, c); b.plan((P, b.bas, 1.07), -O, Y, (1.07, z - b.bas), c)
+    b.ruban([q for i in range(n) for q in ((i * m, y + i * .195, .02), (i * m, y + (i + 1) * .195, .02))] + [(L, z, .02), (P, z, .02)], O * 1.05, PERLE, -1); F = np.array([(0, b.bas), (P, b.bas), (P, z), (L, z)] + [q for i in range(n - 1, -1, -1) for q in ((i * m, y + (i + 1) * .195), (i * m, y + i * .195))]); A = forme(L * .55, y, 1.55, 1.75, .7); t0 = A.copy(); t0[:2, 1] -= .15; b.plan((0, 0, 1.07), S, Y, F, c, [t0[::-1]]); b.ruban(np.c_[np.r_[A[1:], A[:1]], np.full(len(A), 1.07)], -O * 1.05, c); b.plan((P, b.bas, 1.07), -O, Y, (1.07, z - b.bas), c)
+    for (x, _), cote in zip(A[:2], (1, -1)): q = b.poser(np.array([(x, y - .07, 1.07), (x, y - .07, .02), (x, y, .02), (x, y, 1.07)]))[::cote]; [b._tri(q[i], np.tile(b.tourner(S * cote), (3, 1)), c) for i in ([0, 1, 2], [0, 2, 3])]   # l'arche sous l'escalier s'ouvre jusque dans le quai : un bandeau de mur restait en travers du passage (26/12)
     q = np.array([(0, y + .75, 1.0), (L, z + .75, 1.0), (P, z + .75, 1.0)]); b.piece("poutre", q[0], q[1], .06, .06, t[1]); b.piece("poutre", q[1], q[2], .06, .06, t[1]); [b.piece("poutre", (x, yy, 1.0), (x, yy + .78, 1.0), .05, .05, t[1], bouts=False) for x, yy in [(i * m + .1, y + i * .195 + .19) for i in range(0, n, 3)] + [(L + .5, z), (P - .04, z)]]
     b.fin = 1; x = w - 2.55; p = pot(b, (x, y, .32), .22, .4); v.plantes.append(("geranium", *p, .75, None)); [v.plantes.append((tirage(g, ("basilic", 1), ("geranium", 2)), *pot(b, (i * m + .15, y + (i + 1) * .195, .85), .12, .22, tirage(g, (TERRE, 2), (BLANC, 1))), .42, None)) for i in range(2, n, 4)]; b.fin = 0
 

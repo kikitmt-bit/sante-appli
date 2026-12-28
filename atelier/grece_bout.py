@@ -5,7 +5,7 @@ from grece_lieux import mosaique, moulin, petite_chapelle, place_ronde
 from grece_maisons import *
 from grece_montee import aire, ferme, longe, mur_sec, pigeonnier, plots, sanctuaire
 from grece_route import autour, le_long, muret, parapet, pilier
-from grece_trace import PLACES, demi, droite, polygone, tirer
+from grece_trace import MURETS_HAUT, PLACES, demi, droite, polygone, tirer
 from grece_village import g_cube, g_voute, murs, peinture, place, roses, tirage
 
 
@@ -88,7 +88,7 @@ def monastere(v, g):
     for x, z in ((1886.6, 30.2), (1981.8, 36.2), (1908.4, 22.8)): b = v.poser((x, z), (1, 0)); b.rue_y = None; b.fin = 1; v.plantes.append(("agave", *pot(b, (0, float(v.sol([x, z])[0]), 0), .42, .78, TERRE), 1.1, None)); b.fin = 0
     mosaique(v, *q(7.3, 7.2), 2.5)
     # le jardin des moines : une oliveraie, fermée par un muret de pierres sèches
-    mur_sec(v, [(2046., 66.), (2036., 92.), (1992., 104.), (1932., 92.), (1892., 60.), (1885.6, 51.6)], .8); le_long(v, 4030, 4113, -1, haut=.62, large=.40)
+    mur_sec(v, [(2046., 66.), (2036., 92.), (1992., 104.), (1932., 92.), (1892., 60.), (1885.6, 51.6)], .8); le_long(v, *MURETS_HAUT[-1], -1, haut=.62, large=.40)
     for i, x in enumerate(np.arange(1908., 2046., 10.)):
         for j, z in enumerate(np.arange(48., 100., 10.)):
             p = np.array([x + 2.2 * np.sin(i * 7 + j * 3), z + 2. * np.sin(i * 3 + j * 5)])
@@ -109,7 +109,7 @@ def batir(v):
     # les murets des vignes et des champs
     for a, b, d in ((2676, 2722, -11.), (2676, 2722, -24.), (2764, 2984, -10.5), (2770, 2890, -22.), (2925, 2985, -23.), (2790, 2960, -46.), (3100, 3270, -11.), (3110, 3180, -24.), (3310, 3440, -12.), (3300, 3430, -26.), (3490, 3640, -13.), (3500, 3700, -28.), (3720, 3880, -12.), (3730, 3769.2, -27.), (3774.8, 3860, -27.), (3900, 4020, -14.)): mur_sec(v, longe(v, a, b, d))
     # la dernière montée : les plots, un muret, puis le blanc jusqu'en haut
-    plots(v, 3096, 3424, 1); parapet(v, 3430, 3719, 1, haut=.58, large=.44, pierre=True); pilier(v, 3719, 1); le_long(v, 3719, 4113, 1, haut=.62, large=.40); sanctuaire(v, *v.point(3426., 4.4), -v.axe(3426.)[1]); sanctuaire(v, *v.point(3900., -4.8), v.axe(3900.)[1])
+    plots(v, 3096, 3424, 1); parapet(v, 3430, 3719, 1, haut=.58, large=.44, pierre=True); pilier(v, 3719, 1); le_long(v, *MURETS_HAUT[1], 1, haut=.62, large=.40); sanctuaire(v, *v.point(3426., 4.4), -v.axe(3426.)[1]); sanctuaire(v, *v.point(3900., -4.8), v.axe(3900.)[1])
     for u in np.arange(3512, 3700, 9.5): c = v.point(float(u), -6.2 - .8 * np.sin(u)); v.plantes.append(("cypres", c[0], float(v.sol(c)[0]), c[1], .95 + .28 * np.sin(u * 1.7), None))
     for u in np.arange(3960, 4100, 12.): c = v.point(float(u), 6.4); v.plantes.append(("cypres", c[0], float(v.sol(c)[0]), c[1], .95 + .2 * np.sin(u * 1.3), None))
     vignes(v, g); monastere(v, g)
