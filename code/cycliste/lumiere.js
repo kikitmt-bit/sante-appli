@@ -70,7 +70,7 @@ const REFLET = "tonJour(vec3(.92)) * uBain";   // la couleur du reflet : la mêm
    Nette sous les roues, de plus en plus floue en s'éloignant. Jamais plus longue que 1,1 fois ce qui la fait : au soleil couchant elle traverserait le fossé. Une roue prise par la tranche devient une ligne floue (.12 au moins), jamais des pointillés.
    Jamais dans une petite image à part (28/12, mesuré sur l'écran du vélo) : un dessin de plus avant celui de l'image, même minuscule, arrêtait l'écran 0,1 s, une fois par seconde.
      ?ombre=0   l'ovale d'avant : le choix revient à Kiki */
-const OMBRE_ROUTE = PEINT && !/[?&]ombre=0/.test(location.search);
+const OMBRE_ROUTE = PEINT && /[?&]ombre=1/.test(location.search);   // refusée par Kiki le 28/12 : le jeu garde l'ovale
 const TUBES = [[0, .34, -.42, 0, .27, 0], [0, .34, -.42, 0, .80, -.17], [0, .27, 0, 0, .95, -.22], [0, .80, -.17, 0, .84, .42], [0, .27, 0, 0, .70, .45], [0, .90, .42, 0, .34, .58], [-.2, .92, .5, .2, .92, .5]];
 /* les bandes de toutes les formes, les mêmes pour tous. Un coin : (quel bout de la forme, son angle autour, 0 sur l'axe et 1 au bord) ; aRang : quelle forme, puis la roue avant, la roue arrière (là, -1 est le bord intérieur) */
 function bandesOmbre(n) {
