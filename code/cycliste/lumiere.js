@@ -23,11 +23,20 @@ function lumiereDuLieu(s, v, ombre = entre(PISTE.OMBRE, s)) {
 }
 /* Aux sommets uniquement. Sous les arbres, compenser le bleu sur la peau.
    Le haut du tissu reçoit une lumière diffuse, large sur les omoplates, absente des flancs. */
-const RELIEF_MAILLOT = `void lumiereTissu(vec3 jourLocal, vec3 ombreLocale, vec3 n, float peau, float tissu, inout vec3 j, inout vec3 o) {
+const CIEL_TISSU = {get value() { return AMBIANCE.A.lampe ? .025 : AMBIANCE.cle === "soir" || (COL.id === "grece" && MORCEAUX.soir) ? .20 : 1; }};
+const RELIEF_MAILLOT = `uniform float uCielTissu;
+  void lumiereTissu(vec3 teinte, vec3 jourLocal, vec3 ombreLocale, vec3 n, float peau, float tissu, inout vec3 j, inout vec3 o) {
     float froid = clamp(uBain.b - uBain.r, 0., .38);
     vec3 chaleur = vec3(.56, .22, -.16) * (peau * froid);
     float haut = max(0., n.y - .24 * n.x);
-    vec3 ciel = vec3(.068, .102, .126) * uBain * (tissu * haut * (1. + 3. * froid));
+    vec3 ciel = vec3(.068, .102, .126) * uBain * (tissu * haut * uCielTissu);
+    /* Sur le tissu pétrole, garder le vert dans les demi-teintes. Les blancs, rouges et bleus francs restent libres. */
+    float petrole = tissu * smoothstep(.05, .14, teinte.g - teinte.r) * (1. - smoothstep(.09, .18, teinte.b - teinte.g));
+    float ombre = smoothstep(.0, .13, froid + .14 * (1. - uCielTissu));
+    float part = petrole * ombre;
+    ciel *= mix(vec3(1.), vec3(.75, 1., .48), part);
+    j.b -= part * max(0., j.b - j.g * .96);
+    o.b -= part * max(0., o.b - o.g * .96);
     j += jourLocal * chaleur + ciel;
     o += ombreLocale * chaleur + ciel;
   }`;
