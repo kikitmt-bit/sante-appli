@@ -1,5 +1,7 @@
 # Bulle B : la suite
 
+Cycliste peint · Ombres plus lisibles, maillot pétrole et plis préparés dans la texture existante. Sur PC, fichier de 31 582 à 18 644 octets, sans dessin ni triangle supplémentaire. Pas de surcoût reproductible sur quatre vues fixes du prototype. Version isolée sur 10d2aef, circuits et chargement inchangés. Toutes les pages construites, démarrage du col vérifié sur PC. Fluidité sur le vélo non mesurée.
+
 Kiki écrit « Bulle B : chantier N ». Un seul chantier à la fois : plan court, son accord, faire, montrer, noter ici.
 Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10** : il manque surtout une raison de repartir et un moment fort à l'arrivée.
 

@@ -1,7 +1,7 @@
 /* ============ la lumière sur le cycliste (Kiki, 27/12 : « le décor, un jeu PS4 ; le cycliste, un jeu PS2 ») ============
-   Des dégradés et des ombres douces, comme sur le décor, à la place des deux tons nets et du trait noir. Le corps se fait de l'ombre à lui-même : quinze formes simples
+   Des aplats aux transitions douces, des plis peints et des bords sans trait noir. Le corps se fait de l'ombre à lui-même : quinze formes simples
    (dos, tête, bras, cuisses, mollets), posées sur ses os à chaque image, disent à chaque coin ce qui lui cache le ciel (les creux) et ce qui lui cache le soleil.
-   Rien n'est préparé d'avance, rien n'est relu : ça suit tous ses gestes, et le calcul se fait aux coins, pas aux points.
+   Ces ombres suivent tous ses gestes, le calcul se fait aux coins, pas aux points.
      ?bd=1   l'ancien dessin, pour comparer */
 /* Mètres de l’axe, teinte du jour diffus ou des lampes. Même trajet dans les deux sens.
    Une moyenne spatiale suit aussi les photos, les sauts et les tours suivants, sans état à remettre à zéro. */
@@ -27,14 +27,12 @@ const CIEL_TISSU = {get value() { return AMBIANCE.A.lampe ? .025 : AMBIANCE.cle 
 const RELIEF_MAILLOT = `uniform float uCielTissu;
   void lumiereTissu(vec3 teinte, vec3 jourLocal, vec3 ombreLocale, vec3 n, float peau, float tissu, inout vec3 j, inout vec3 o) {
     float froid = clamp(uBain.b - uBain.r, 0., .38);
-    vec3 chaleur = vec3(.56, .22, -.16) * (peau * froid);
-    float haut = max(0., n.y - .24 * n.x);
-    vec3 ciel = vec3(.068, .102, .126) * uBain * (tissu * haut * uCielTissu);
+    vec3 chaleur = vec3(.53, .24, -.09) * (peau * froid);
+    float haut = max(0., n.y - .57 * n.x);
+    vec3 ciel = vec3(.136, .175, .164) * uBain * (tissu * haut * uCielTissu);
     /* Sur le tissu pétrole, garder le vert dans les demi-teintes. Les blancs, rouges et bleus francs restent libres. */
-    float petrole = tissu * smoothstep(.05, .14, teinte.g - teinte.r) * (1. - smoothstep(.09, .18, teinte.b - teinte.g));
-    float ombre = smoothstep(.0, .13, froid + .14 * (1. - uCielTissu));
-    float part = petrole * ombre;
-    ciel *= mix(vec3(1.), vec3(.75, 1., .48), part);
+    float part = tissu * smoothstep(.05, .14, teinte.g - teinte.r) * (1. - smoothstep(.09, .18, teinte.b - teinte.g));
+    ciel *= mix(vec3(1.), vec3(.9, .8, .83), part);
     j.b -= part * max(0., j.b - j.g * .96);
     o.b -= part * max(0., o.b - o.g * .96);
     j += jourLocal * chaleur + ciel;
@@ -76,27 +74,36 @@ function formesEnregistrees(F, noms, posture, V, g, neuf) {
 /* avant chaque dessin : la matière est commune à tous les cyclistes, ses formes sont celles de celui qu'on dessine */
 function avecFormes(o, squelette, formes) { o.onBeforeRender = (r, s, c, g, m) => { const sk = squelette && squelette(), F = formes ? formes() : sk ? formesDe(sk, false, r) : SANS_FORMES, U = m.uniforms; if (!U || !U.uFa) return; U.uFa.value = F.a; U.uFb.value = F.b; m.uniformsNeedUpdate = true; }; }
 /* de quoi c'est fait (figurine.js, MAT) : (force du reflet, sa finesse, le duvet qui éclaircit les bords) ; la peau, le maillot, le lycra, la laine et le coton, le cuir et la gomme, les cheveux, la coque d'un casque, le verre */
-const SORTES_GL = `vec3 sorteDe(float s) { return s < .5 ? vec3(.07, 14., 0.) : s < 1.5 ? vec3(.05, 9., .10) : s < 2.5 ? vec3(.17, 15., .16) : s < 3.5 ? vec3(0., 8., .14) : s < 4.5 ? vec3(.24, 28., .04) : s < 5.5 ? vec3(.13, 22., .06) : s < 6.5 ? vec3(.62, 62., 0.) : vec3(1.1, 110., 0.); }`;
+const SORTES_GL = `vec3 sorteDe(float s) { return s < .5 ? vec3(.035, 10., 0.) : s < 1.5 ? vec3(.055, 9., .09) : s < 2.5 ? vec3(.045, 10., .11) : s < 3.5 ? vec3(0., 8., .14) : s < 4.5 ? vec3(.24, 28., .04) : s < 5.5 ? vec3(.13, 22., .06) : s < 6.5 ? vec3(.43, 42., 0.) : vec3(1.1, 110., 0.); }`;
 /* la partie du corps d'un os (la même table que figurine.js, FORMES_OS) */
 const formeOs = os => { const c = /_r$/.test(os) ? 1 : 0; return /^neck/.test(os) ? 2 : /^head/.test(os) ? 1 : /^upperarm/.test(os) ? 3 + c : /^(lowerarm|hand|thumb|index|middle|ring|pinky)/.test(os) ? 5 + c : /^thigh/.test(os) ? 7 + c : /^(calf|foot|ball)/.test(os) ? 9 + c : 0; };
 /* l'image des plis, lue une fois ; en attendant, un tissu lisse */
 const PLIS = {value: (() => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 0, 255]), 1, 1, THREE.RGBAFormat); t.needsUpdate = true; return t; })()};
 const lirePlis = () => lirePlis.fait = lirePlis.fait || lireFichier("plis.webp", () => {}, DOSSIER_COUREUR).then(bitmap).then(b => { const t = texture(b, {repete: true}); if (renderer.initTexture) renderer.initTexture(t); PLIS.value = t; }).catch(e => { lirePlis.fait = null; console.warn("les plis :", e); });
-/* le relief du tissu : l'orientation du point penche selon la pente lue dans l'image ; w : la place du point, t : aTissu. Renvoie aussi le creux.
-   Aux points, tout se calcule sur 16 bits (mediump, la règle de monde/matieres.js), sauf les places et leurs pentes ; ces pentes, minuscules, sont grossies pour ne pas s'y perdre, et bornées */
-const PLIER = `uniform sampler2D uPlis; vec4 plier(vec3 n, highp vec3 w, highp vec3 t) { float force = t.z; if (force < .01) return vec4(n, 0.); vec3 r = texture2D(uPlis, t.xy).rgb;
-    vec3 dx = dFdx(w) * 100., dy = dFdy(w) * 100.; vec2 tx = dFdx(t.xy) * 30., ty = dFdy(t.xy) * 30.; dx = clamp(dx, -16., 16.); dy = clamp(dy, -16., 16.); tx = clamp(tx, -16., 16.); ty = clamp(ty, -16., 16.);
-    vec3 a = cross(dy, n), b = cross(n, dx), gu = tx.x * a + ty.x * b, gv = tx.y * a + ty.y * b; vec2 p = (r.xy - .502) * 1.6 * force;
-    gu = gu * (p.x * inversesqrt(max(dot(gu, gu), 1e-4))) + gv * (p.y * inversesqrt(max(dot(gv, gv), 1e-4))); return vec4(normalize(dot(dx, a) < 0. ? n + gu : n - gu), r.b * force); }`;
+/* La crête et le creux sont déjà peints dans atelier/plis.py. Le pli suit la lumière de la tenue. */
+const PLIER = `uniform sampler2D uPlis;
+  float plier(highp vec3 t) {
+    if (t.z < .01) return 1.;
+    return 1. + t.z * (texture2D(uPlis, t.xy).r - .502);
+  }`;
 /* la lumière d'un point. j : la couleur au soleil, o : à l'ombre (elles changent avec l'heure, comme avant) ; n : son orientation ; v : vers l'œil ; demi : entre l'œil et le soleil ; cr : ciel et soleil cachés ; s : sa sorte (SORTES_GL) ; e : la couleur du reflet.
    Un bord qui s'en va fonce dans sa propre couleur : c'est ce qui le détache du décor, à la place du trait noir.
    Le reflet : une cloche autour de demi (l'écart q, précis même sur 16 bits). Jamais pow d'un nombre qui peut être négatif : la norme ne dit pas ce que ça vaut, chaque carte graphique fait ce qu'elle veut */
-const PEINDRE = `precision mediump float; const vec3 SOL = SOLEIL;
-  vec3 peindre(vec3 j, vec3 o, vec3 n, vec3 v, vec3 demi, vec2 cr, float peau, vec3 s, vec3 e, out float d) { float nl = dot(n, SOL), rose = nl * 3.5714 - .2857, f = 1. - max(dot(n, v), 0.); vec3 q = n - demi; d = smoothstep(-.12, .88, nl) * cr.y;
-    vec3 c = mix(o * ((.83 + .25 * n.y) * (.42 + .58 * cr.x)), j * ((.95 + .07 * n.y) * (.72 + .28 * cr.x)), d);
-    c += j * vec3(.10, .022, .0) * (peau * exp(-rose * rose) * cr.y);
+/* Sur le corps, deux plages de lumière reliées par une transition courte.
+   La chaleur de la peau suit cette transition, sans exponentielle. Le vélo garde son dégradé. */
+const peinture = corps => `precision mediump float; const vec3 SOL = SOLEIL;
+  vec3 peindre(vec3 j, vec3 o, vec3 n, vec3 v, vec3 demi, vec2 cr, float peau, vec3 s, vec3 e, out float d) {
+    float nl = dot(n, SOL), f = 1. - max(dot(n, v), 0.);
+    ${corps ? `d = smoothstep(.09, .40, nl) * cr.y;
+    vec3 c = mix(o * ((.97 + .13 * n.y) * (.57 + .43 * cr.x)), j * (.85 + .15 * cr.x), d);
+    c += j * vec3(.135, .077, .081) * (peau * (1. - d));
+    vec3 q = n - demi;
     c += e * (s.x * step(0., nl) * exp2(-.7213 * s.y * dot(q, q)) * cr.y) + (o + e * .10) * (s.z * f * f * f * cr.x);
-    return c * (1. - .36 * smoothstep(.62, 1., f)); }`;
+    return c * (1. - .18 * smoothstep(.72, 1., f));` : `d = smoothstep(-.12, .88, nl) * cr.y;
+    vec3 c = mix(o * ((.83 + .25 * n.y) * (.42 + .58 * cr.x)), j * ((.95 + .07 * n.y) * (.72 + .28 * cr.x)), d);
+    return c * (1. - .36 * smoothstep(.62, 1., f));`}
+  }`;
+const PEINDRE = peinture(true), PEINDRE_VELO = peinture(false);
 const REFLET = "tonJour(vec3(.92)) * uBain";   // la couleur du reflet : la même partout, donc jamais recalculée d'un point à l'autre
 /* ---- l'ombre sur la route ----
    Floue, bleutée comme celles du décor, à la forme du cycliste et de son vélo : chacune de ses formes simples, chaque tube et chaque roue couche la sienne sur la route, le long des rayons, noire au milieu et plus rien au bord.
