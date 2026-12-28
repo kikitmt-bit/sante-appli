@@ -75,7 +75,7 @@ const PLIS = {value: (() => { const t = new THREE.DataTexture(new Uint8Array([12
 const lirePlis = () => lirePlis.fait = lirePlis.fait || lireFichier("plis.webp", () => {}, DOSSIER_COUREUR).then(bitmap).then(b => { const t = texture(b, {repete: true}); if (renderer.initTexture) renderer.initTexture(t); PLIS.value = t; }).catch(e => { lirePlis.fait = null; console.warn("les plis :", e); });
 /* le relief du tissu : l'orientation du point penche selon la pente lue dans l'image ; w : la place du point, t : aTissu. Renvoie aussi le creux.
    Aux points, tout se calcule sur 16 bits (mediump, la règle de monde/matieres.js), sauf les places et leurs pentes ; ces pentes, minuscules, sont grossies pour ne pas s'y perdre, et bornées */
-const PLIER = `uniform sampler2D uPlis; vec4 plier(vec3 n, highp vec3 w, highp vec3 t) { vec3 r = texture2D(uPlis, t.xy).rgb; float force = t.z; if (force < .01) return vec4(n, 0.);
+const PLIER = `uniform sampler2D uPlis; vec4 plier(vec3 n, highp vec3 w, highp vec3 t) { float force = t.z; if (force < .01) return vec4(n, 0.); vec3 r = texture2D(uPlis, t.xy).rgb;
     vec3 dx = dFdx(w) * 100., dy = dFdy(w) * 100.; vec2 tx = dFdx(t.xy) * 30., ty = dFdy(t.xy) * 30.; dx = clamp(dx, -16., 16.); dy = clamp(dy, -16., 16.); tx = clamp(tx, -16., 16.); ty = clamp(ty, -16., 16.);
     vec3 a = cross(dy, n), b = cross(n, dx), gu = tx.x * a + ty.x * b, gv = tx.y * a + ty.y * b; vec2 p = (r.xy - .502) * 1.6 * force;
     gu = gu * (p.x * inversesqrt(max(dot(gu, gu), 1e-4))) + gv * (p.y * inversesqrt(max(dot(gv, gv), 1e-4))); return vec4(normalize(dot(dx, a) < 0. ? n + gu : n - gu), r.b * force); }`;
