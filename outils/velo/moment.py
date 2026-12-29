@@ -47,4 +47,4 @@ if __name__ == "__main__":
     ou, w, k, per, v = rouler(page, de, sec, plus); M = json.loads(F_MOMENTS.read_text()) if F_MOMENTS.exists() else {}; n = -(-a // PAS); att, L = choisir(ou, w, per, n)
     print(nom, {q: v[q] for q in ("images_par_s", "en_retard_pct", "en_trames")}, "accrocs", v["trous"])
     for i in range(de // PAS, n): q = k[(ou >= i * PAS) & (ou < (i + 1) * PAS)]; print(f"  {i * PAS:5d} m : attente {'  ? ' if att[i] is None else f'{att[i]:4.1f}'} ms, en retard {100 * (q >= 3).mean() if len(q) else 0:3.0f} %" + ("" if voir else f" -> retard {L[i]}"))
-    if not voir: v0 = M.get(nom, []); v0 += [0] * (n - len(v0)); M[nom] = [L[i] if att[i] is not None else v0[i] for i in range(n)]; F_MOMENTS.write_text("{\n" + ",\n".join(f"{json.dumps(q)}: {json.dumps(r, separators=(',', ':'))}" for q, r in sorted(M.items())) + "\n}\n", encoding="utf-8")
+    if not voir: v0 = M.get(nom, []); v0 += [0] * (n - len(v0)); M[nom] = [L[i] if att[i] is not None else v0[i] for i in range(n)]; F_MOMENTS.write_text("{\n" + ",\n".join(f"{json.dumps(q)}: {json.dumps(r, separators=(',', ':'))}" for q, r in sorted(M.items())) + "\n}\n", encoding="utf-8", newline="\n")
