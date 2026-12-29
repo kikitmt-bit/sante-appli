@@ -1,5 +1,5 @@
 /* ============ la caméra : derrière le vélo, plus loin et plus large avec la vitesse ============ */
-const CADRAGE = (PARAMS.get("cadre") || "0,0,0").split(",").map(Number);   // un essai de cadrage : mètres de recul, de hauteur, degrés d'angle, en plus
+const CADRAGE = (PARAMS.get("cadre") || "0,0,0").split(",").map(Number);   // un essai de cadrage : mètres de recul, de hauteur, degrés d'angle, en plus ; 29/12 : Kiki veut le plus fluide, la vue de toujours reste (PLAN.md, 5g)
 const CAM = {y: null, ly: 0, roulis: 0, u: null, u1: 0};
 const VITRINE = {f: 1, a: 0, l: 0}, cam_cv = new THREE.Vector3(), cam_cb = new THREE.Vector3(), cam_cr = new THREE.Vector3();
 /* avant le départ, la caméra tourne autour du cycliste ; au départ, elle glisse derrière lui */
