@@ -44,10 +44,11 @@ Un chantier = une conversation, une seule mise en ligne, une sortie de Kiki avan
 
 ## LA NUIT DU 30/12 (feuille de route ; cocher au fur et à mesure, c'est ce qui permet de reprendre après une coupure)
 Kiki, 29/12 vers 23 h 30 : carte blanche ; **la chasse aux bugs complète du petit col, puis, dès que c'est fini, la voie verte avec la même méthode** (`METHODE.md`). « Le vélo est libre toute la nuit » : cette nuit seulement, jusqu'à 7 h, tout refermer après chaque mesure ; après, redemander. À la limite d'utilisation, reprendre tout seul (rappel toutes les demi-heures, à supprimer quand tout est coché). **Rien en ligne** : aucun envoi de `bulle-b-jeu`. Ne toucher ni à la netteté, ni au style, ni à la route, ni à la résistance. L'herbe est à la main de Claude : en enlever là où c'est trop chargé. Un commit local après chaque étape. Une autre conversation travaille au vestiaire et envoie sur la même branche : `git fetch` et réunir avant toute mise en ligne.
-- [ ] A1. Petit col : la page de départ (`dist/col-nuit0`), puis tout le tour en images, à toutes les heures, seul et entouré ; un second Claude, qui ne connaît pas ce col, fait sa propre liste sans voir la mienne.
-- [ ] A2. Petit col : trier (chaque point revu dans le jeu), corriger en une fois.
+- [x] A1. Petit col : la page de départ (`dist/col-nuit0`), puis tout le tour en images, à toutes les heures, seul et entouré ; un second Claude, qui ne connaît pas ce col, fait sa propre liste sans voir la mienne.
+- [x] A2. Petit col : trier (chaque point revu dans le jeu), corriger en une fois. **Fait (52b1fc5 et suivant)** : les trous du sol (1121 à 1144 m, 1982 à 1989 m), le sol qui traversait le mur à 975 m, 50 à 400 touffes en l'air par morceau, les touffes claires dans l'ombre le soir, les échelles de touffes, les points noirs au loin, les flaques trop anguleuses. **Laissé, avec raison** : les troncs coupés par le haut de l'image, l'ombre de la clôture, le nuage de nuit coupé par une colline (187 m), la petite fente claire dans un arbre à 2175 m.
+  Première passe refusée par `passages` : 40 000 points changeaient d'un morceau à l'autre, les touffes reposées n'étant plus reconnues (`places` de `couches.py`) ; corrigé, retrié.
 - [ ] A3. Petit col : contrôles de `METHODE.md` (partie 4) contre `dist/col-nuit0`, puis le vélo, jour et nuit.
-- [ ] B1. Voie verte : la page de départ (`dist/voie-nuit0`), apprendre à la lire aux outils (`apparait`, `sauts`, `trous`, `couches`), l'état des lieux en images et en chiffres.
+- [x] B1. Voie verte : la page de départ (`dist/voie-nuit0`), apprendre à la lire aux outils (`apparait`, `sauts`, `trous`, `couches`), l'état des lieux en images et en chiffres.
 - [ ] B2. Voie verte : trier, corriger (les plantes qui poussent, les ombres des troncs, les touffes répétées, ce que l'inspection trouve).
 - [ ] B3. Voie verte : contrôles, puis le vélo, avant et après.
 - [ ] C. Les pages avant / après, `METHODE.md` complétée, le bilan pour Kiki.

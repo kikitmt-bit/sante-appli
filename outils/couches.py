@@ -77,8 +77,8 @@ def _revoir(a):
 
 PLANTES = ("jfeuilles", "jherbe")
 def places(m):
-    """à quoi l'on reconnaît une carte d'un morceau de décor à l'autre : sa place, au bit près"""
-    return np.ascontiguousarray(m["a"]["position"][0].reshape(-1, 4, 3)[:, 0].astype("f4")).view("V12").ravel()
+    """à quoi l'on reconnaît une carte d'un morceau de décor à l'autre : sa place, au bit près ; l'herbe, sans sa hauteur : elle est posée sur le sol dessiné, qui n'est pas découpé pareil partout (30/12 : sinon la même touffe était gardée ici, retirée là)"""
+    P = np.array(m["a"]["position"][0].reshape(-1, 4, 3)[:, 0], "f4"); P[:, 1] *= m["matiere"] != "jherbe"; return np.ascontiguousarray(P + 0.).view("V12").ravel()
 def sapins(m): u, v = (m["a"]["uv"][0].reshape(-1, 4, 2).mean(1) / 65535).T; return (u < .5) & (v > .25) & (v < .5) | (u > .75) & (v > .75)
 def rangs(m, loin, pic):
     """-> jusqu'à quelle distance chaque feuille reste, d'après son rang parmi ses voisines ; et à partir d'où celles qui restent grandissent (0 : jamais, les sapins, faits d'étages)"""
@@ -174,7 +174,7 @@ if __name__ == "__main__":
     depart = ICI / f"dist/couches-{circuit}"; relire = "--relire" in reste   # le décor d'avant et ce qu'on y a mesuré : --relire essaie un autre dosage (PICS, FINS) sans refaire le premier tour
     if relire:
         for f in fichiers.values(): shutil.copy2(depart / f.name, f)
-    elif circuit in CLAIR: eclaircir(fichiers, *CLAIR[circuit], FINS.get(circuit))
+    elif circuit in CLAIR: (depart / "allege").mkdir(parents=True, exist_ok=True); [shutil.copy2(f, depart / "allege" / f.name) for f in fichiers.values()]; eclaircir(fichiers, *CLAIR[circuit], FINS.get(circuit))
     import fabriquer; refaire_page = lambda: fabriquer.page(page, None if circuit == "col" else f"niveau-{circuit}"); refaire_page()
     def regarder(sans):
         L = {}

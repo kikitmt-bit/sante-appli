@@ -39,6 +39,14 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 | La route blanche la nuit, près d'un autre cycliste | sa lumière s'ajoute à mon phare | elle s'efface là où j'éclaire déjà |
 | Des touffes au pied clair et au haut sombre | le tapis de lumière coupe l'herbe | il s'éteint à un mètre de la route |
 | L'image pétille ou manque de piqué | bords non lissés ; détail plus fin qu'un point au loin | `LISSES` de `fabriquer.py` ; épaissir ou effacer au loin |
+| **Un trou dans le sol**, on voit le ciel ou le fond à travers le pré (30/12) | deux bandes de sol cousues par des points de bord qui se marchent dessus | `trous_sol.py` : les repeint en couleur vive et les compte ; 0 attendu |
+| **Des touffes en l'air** (jusqu'à 60 cm) ou enterrées | posées sur le relief calculé, alors que le sol est dessiné en triangles | les poser sur les triangles (`dessus`, `col_nappe.py`) ; contrôle : `pieds.py` |
+| Une touffe claire dans l'ombre, sombre au soleil (le soir surtout) | sa lumière est lue en un seul point du sol | la moyenne de neuf points autour de son pied |
+| Des échelles : la même touffe à intervalles réguliers le long de la route | semis à pas fixe | des paquets de tailles inégales, avec une compagne d'une autre sorte |
+| De petits points noirs en rangées dans l'herbe, au loin | l'image réduite mélange le haut d'une touffe avec le pied de celle du dessus | ne pas lire le tout haut de la case de loin (`jherbe`, `col.js`) |
+| Un buisson **coupé droit au pied**, sur terrain plat | sa carte est enfoncée dans le sol | un pied dessiné en arc (`Toile.pied`), posé au sol et passé un peu devant lui |
+| Un buisson rond penché comme un œuf sur une pente | toute la carte suit la pente | un grand buisson pousse droit ; seul le bas suit |
+| Un tronc fin planté net, comme un piquet | rien à son pied | deux ou trois touffes basses |
 
 À regarder aussi : objets qui se traversent ou flottent, pied d'une plante sur une pente, bas de l'image sur les premiers mètres d'un morceau (au petit col, un peu d'herbe y manque à 47 km/h), pluie, neige, menu, photos de fin.
 
@@ -47,6 +55,8 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 |---|---|---|
 | Ce qui apparaît | `apparait.py` | 1 209 points tous les 3 m, plus grosse tache 306 en moyenne |
 | Changements de décor | `passages` | 2 700 à 16 500 points, épars, aucun objet entier ; **toujours le relancer avant une mise en ligne** |
+| Trous dans le sol | `trous_sol.py <page>` | 0 |
+| Plantes en l'air ou enterrées | `pieds.py col` | 0 et 0, à 12 cm près |
 | Feuillages qui sautent ou clignotent | `sauts.py` | par image : feuilles 1 et 34 points, herbe 2 et 14 |
 | Ciel à travers les arbres | `trous.py` | 29 endroits sur 74 ; ceux regardés sont du vrai ciel entre des branches |
 | Rien de visible n'est caché | essai `visibilite` | passe |
@@ -81,6 +91,8 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 **L'île grecque** (4,1 km, quatre morceaux, trois lumières à refaire **toujours ensemble**) : lissée. Mêmes noms de matières que la voie verte. Le seul autre niveau avec une nuit : y vérifier la route blanche et les touffes coupées (`phare.js` et `grece.js`). L'herbe apparaît vers 58 m.
 
 ## 7. Les pièges
+- **Toucher à la place d'une plante casse sa reconnaissance d'un morceau à l'autre** (30/12). Les touffes reposées au millimètre n'étaient plus « les mêmes » pour `couches.py` : gardées ici, retirées là, 40 000 points changeaient au passage au lieu de 16 500 au plus. Rien d'autre que `passages` ne l'a vu : **toujours le lancer après avoir déplacé quoi que ce soit.**
+- Un réglage tiré au sort d'après une place (un angle, un dessin) ne doit jamais lire la hauteur : elle bouge de quelques millimètres d'un morceau à l'autre, et tout bascule.
 - Une image vide (la carte graphique du PC qui lâche) fait croire que rien ne se voit : l'outil doit le détecter et recommencer, jamais écrire.
 - Un accroc ne se voit que sur l'écran du vélo : ni le compteur du jeu, ni le PC ne le montrent.
 - Deux fabrications ou deux pages de jeu au plus à la fois sur ce PC ; PC au repos pendant une mesure ; surveiller la place sur le disque.

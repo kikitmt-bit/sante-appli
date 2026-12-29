@@ -24,23 +24,13 @@ def ouvrir_paquet(f):
     return json.loads(B[4:4 + n], object_hook=lambda d: np.frombuffer(B, TYPES[d["@"]], d["n"], o + d["o"]) if "@" in d else d)
 
 
-def _peindre(T, V, x0, z0, G, H, quoi):
+def peindre(T, V, x0, z0, G, H, quoi):
     """des triangles vus d'en haut, sur la grille d'un mètre ; V : une hauteur par coin (le plus haut gagne)"""
-    for t in range(len(T)):
-        a, b, c = T[t]; ax, az, bx, bz, cx, cz = a[0] - x0, a[2] - z0, b[0] - x0, b[2] - z0, c[0] - x0, c[2] - z0; d = (bx - ax) * (cz - az) - (cx - ax) * (bz - az)
-        if abs(d) < 1e-6: continue
-        for i in range(max(0, int(np.floor(min(ax, bx, cx) - .5))), min(G.shape[1] - 1, int(max(ax, bx, cx))) + 1):
-            for j in range(max(0, int(np.floor(min(az, bz, cz) - .5))), min(G.shape[0] - 1, int(max(az, bz, cz))) + 1):
-                px, pz = i + .5, j + .5; u = ((px - ax) * (cz - az) - (cx - ax) * (pz - az)) / d; v = ((bx - ax) * (pz - az) - (px - ax) * (bz - az)) / d
-                if u >= -1e-6 and v >= -1e-6 and u + v <= 1.000001:
-                    y = a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * v
-                    if y > H[j, i]: H[j, i] = y; G[j, i] = quoi[t] if V[t, 0] < 0 else V[t, 0] + (V[t, 1] - V[t, 0]) * u + (V[t, 2] - V[t, 0]) * v
-
-
-def peindre(*a):
-    global _peindre
-    if _peindre.__class__.__name__ == "function": import numba; _peindre = numba.njit(cache=True)(_peindre)   # sans numba, ce serait dix minutes ; le petit col n'en a pas besoin
-    _peindre(*a)
+    X, Z = T[:, :, 0] - x0, T[:, :, 2] - z0; D = (X[:, 1] - X[:, 0]) * (Z[:, 2] - Z[:, 0]) - (X[:, 2] - X[:, 0]) * (Z[:, 1] - Z[:, 0])
+    i0, i1, j0, j1 = np.maximum(0, np.ceil(X.min(1) - .501)).astype(int), np.minimum(G.shape[1] - 1, X.max(1) - .499).astype(int), np.maximum(0, np.ceil(Z.min(1) - .501)).astype(int), np.minimum(G.shape[0] - 1, Z.max(1) - .499).astype(int)
+    for t in np.flatnonzero((abs(D) >= 1e-6) & (i1 >= i0) & (j1 >= j0)):   # les autres ne couvrent le milieu d'aucun carré
+        ici = np.s_[j0[t]:j1[t] + 1, i0[t]:i1[t] + 1]; px, pz = np.arange(i0[t], i1[t] + 1) + .5 - X[t, 0], np.arange(j0[t], j1[t] + 1)[:, None] + .5 - Z[t, 0]; ux, uz, vx, vz = X[t, 1] - X[t, 0], Z[t, 1] - Z[t, 0], X[t, 2] - X[t, 0], Z[t, 2] - Z[t, 0]
+        u, v = (px * vz - vx * pz) / D[t], (ux * pz - px * uz) / D[t]; a, b, c = T[t, :, 1]; y = a + (b - a) * u + (c - a) * v; q = (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1.000001) & (y > H[ici]); H[ici][q] = y[q]; G[ici][q] = quoi[t] if V[t, 0] < 0 else (V[t, 0] + (V[t, 1] - V[t, 0]) * u + (V[t, 2] - V[t, 0]) * v)[q]
 
 
 def lire(circuit):
