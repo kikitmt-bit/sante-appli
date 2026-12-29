@@ -49,9 +49,9 @@ JS = r"""async ([part, parts, N]) => {
     const L = e.atelier.pieces; n = L.length; vus++;
     L.forEach(([g, , , m]) => { const a = g.attributes.position.array; for (let j = 0; j < a.length; j++) if (!isFinite(a[j])) { err.push([JSON.stringify(T[i]), (m && m.nom || "?") + " : un point n'existe pas", 0]); break; } });
     const ens = forme(L), Q = compter(ens, n); ens.dispose();
-    const somme = {};   // les petits dessins, un foulard : tous les morceaux du même nom ensemble (au repos, les bras le long du corps cachent les flancs)
+    const somme = {};   // les petits dessins, un foulard, un chignon (sa mèche couvre sa boule) : tous les morceaux du même nom ensemble (au repos, les bras le long du corps cachent les flancs)
     for (let k = 0; k < n; k++) { const m = L[k][3]; if (!m || !m.nom || MINI.test(m.nom) || COUVERT(m.nom, f)) continue; const g = forme(L, k), cle = m.nom + g.attributes.position.count + ":" + Array.from(g.attributes.position.array.slice(0, 12), v => v.toFixed(3)).join(); let seul = cache.get(cle); if (seul == null) { seul = compter(g, n)[k + 1]; cache.set(cle, seul); } g.dispose();
-      if (/^(dessin|foulard|gland)$/.test(m.nom)) { const S = somme[m.nom] = somme[m.nom] || [0, 0]; S[0] += Q[k + 1]; S[1] += seul; continue; }
+      if (/^(dessin|foulard|gland|chignon)$/.test(m.nom)) { const S = somme[m.nom] = somme[m.nom] || [0, 0]; S[0] += Q[k + 1]; S[1] += seul; continue; }
       if (seul > 25 && Q[k + 1] < seul * SEUIL(m.nom)) err.push([JSON.stringify(T[i]), `${m.nom} : on n'en voit que ${Math.round(100 * Q[k + 1] / seul)} %`, Q[k + 1] / seul]); }
     for (const nom in somme) { const [a, b] = somme[nom]; if (a < b * SEUIL(nom)) err.push([JSON.stringify(T[i]), `${nom} : on n'en voit que ${Math.round(100 * a / b)} %`, a / b]); } }
   rr.dispose(); return {vus, err, erreurs: __erreurs}; }"""

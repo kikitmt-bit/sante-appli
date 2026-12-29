@@ -876,7 +876,7 @@ window.Figurine = (function () {
         const m = pt(0, 0), G = [.6, 1].map(q => Array.from({ length: n }, (_, k) => pt(q, 2 * PI * (k + i * .37) / n))), col = ton[i % 3]; for (let k = 0; k < n; k++) { const l = (k + 1) % n; F.tri(m, G[0][k], G[0][l], col, m.n, true); F.quad(G[0][k], G[1][k], G[1][l], G[0][l], col, m.n, true); } });
       mettre(F.fin(), "touffe", { enfonce: true }); }
     const rive = couvert(f) ? BORD[f.tete](180) : 90; if (cv.c === "chignon" && rive > -30) {   // le chignon : une boule, une mèche enroulée autour ; bas sur la nuque sous un couvre-chef
-      const r = T(180, couvert(f) ? Math.min(-12, rive - 8) : 34, .034), R = repere(r), rond = (lon, lat, e = 0) => { const n = Gb.dirDe(lon, lat); return { p: V(n.x * (.046 + e), n.y * (.042 + e), n.z * (.038 + e)).applyMatrix4(R), n: n.transformDirection(R), os: "head" }; };
+      const r = T(180, couvert(f) ? Math.min(-12, rive - (f.tete === "aero" ? 16 : 8)) : 34, .034), R = repere(r), rond = (lon, lat, e = 0) => { const n = Gb.dirDe(lon, lat); return { p: V(n.x * (.046 + e), n.y * (.042 + e), n.z * (.038 + e)).applyMatrix4(R), n: n.transformDirection(R), os: "head" }; };
       mettre(nappe(rond, { u0: -180, u1: 180, nu: 14, boucle: true, haut: 90, bas: -90, nv: 8, eps: 0, col: cc, bords: false, lisse: true, muet: true }), "chignon", { enfonce: true });
       // une mèche qui s'enroule une fois et demie, de la base vers le haut, et rentre sous elle-même
       const tours = Array.from({ length: 23 }, (_, k) => { const t = k / 22, a = 2.4 + t * 3 * PI, m = Math.sin(PI * Math.min(1, t * 1.04)), lat = 52 * t + 6, x = Math.cos(lat * Gb.D), n = V(Math.sin(a) * x, Math.cos(a) * x, Math.sin(lat * Gb.D)); return { p: V(n.x * .044, n.y * .040, n.z * .036).multiplyScalar(.86 + .10 * m).applyMatrix4(R), n: n.transformDirection(R), os: "head" }; });
@@ -1017,7 +1017,8 @@ window.Figurine = (function () {
     // la jugulaire : une coque qui tient le menton, et une sangle de chaque côté, jusqu'à la pression sur la joue du casque
     const poil = (VISAGES.BARBES[f.barbe] || {}).sous || 0, coqueMenton = Gb.relief(T, (u, v) => .003 + poil + .0085 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u) / 25, 4)), .5) * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(v + 60) / 15, 4)), .5), 1.5, 1.5);
     if (f.barbe !== "bouc") h.mettre(nappe(coqueMenton, { u0: -25, u1: 25, nu: 8, haut: u => -45 - 5 * Math.pow(u / 25, 2), bas: -75, nv: 5, eps: 0, fond: 0, col: blanc, colBord: "#C9C4BA", lisse: true }), "mentonniere");
-    for (const s of [-1, 1]) { h.mettre(Gb.balayer([T(s * 20, -60, .009 + poil), T(s * 34, -57, .010 + poil), T(s * 48, -50, .016 + poil * .7), S(s * 61, -43, .008), S(s * 69, -39, .006)], Gb.RUBAN(.013, .0035), blanc), "jugulaire", { appui: "libre" }); pastille(s * 69, -39, .0068, .0068, .0088, "#C9CBD2", "pression", 10); }
+    for (const s of [-1, 1]) { const a = T(s * 21, -60, .010 + poil), z = S(s * 69, -39, .007), n = h.fin > 1 ? 12 : 5;   // tendue du menton à la pression, à peine bombée pour passer sur le bord
+      h.mettre(Gb.balayer(Array.from({ length: n + 1 }, (_, k) => { const t = k / n, m = a.n.clone().lerp(z.n, t).normalize(); return { p: a.p.clone().lerp(z.p, t).addScaledVector(m, (.012 + poil * .5) * Math.pow(4 * t * (1 - t), .8)), n: m, os: "head" }; }), Gb.RUBAN(.012, .0035), blanc), "jugulaire", { appui: "libre" }); pastille(s * 69, -39, .0068, .0068, .0088, "#C9CBD2", "pression", 10); }
   }
 
   /* les lunettes : posées devant les yeux, les branches passent au-dessus des oreilles */

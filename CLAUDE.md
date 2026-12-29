@@ -77,7 +77,7 @@ longueur (records et fantôme repartent de zéro), les lieux de `code/monde/rout
 
 ## Le cycliste, son vélo, ses gestes (allégés le 23/12, sans perte visible)
 - **Une nouvelle pièce du vestiaire** (Kiki, 23/12) : jolie d'abord, légère, une par une. La fabriquer dans `coureur/figurine.js` ou `velopop.js`, passer `tests/poids.py` (2 500 triangles de plus que le choix le plus léger de l'emplacement, 47 000 pour la
-  tenue la plus lourde), la regarder de dos à la distance du jeu et de près, puis la montrer à Kiki. Les pièces gag ont été retirées, sauf le casque de foot US (refait). Une pièce retirée, gardée sur un appareil, redevient celle de base.
+  tenue la plus lourde), la regarder de dos à la distance du jeu et de près, puis la montrer à Kiki. Kiki a trié tout le vestiaire le 29/12 : ce qui est retiré ne revient pas, ce qui est à refaire l'est par lots (`PLAN.md`, 8 sexies). Le casque de foot US est son préféré : il doit rester parfait. Une pièce retirée, gardée sur un appareil, redevient celle de base.
 - **Ne jamais dessiner ce qui ne se voit pas** : `enfouis` (velopop.js) retire les triangles enfermés dans une autre pièce ; `cache` (gabarit.js) ne fait pas les cases d'une nappe cachées sous une autre (le crâne sous les cheveux, les cheveux sous le casque) ;
   `tuyau` fait un tube d'un seul tenant ; pas de couture sur la tête. Un bord découpé porte `coupe` : ni couture ni trait dessus.
 - **La pose** (`coureur.js`) : un os qui tourne se note « à refaire », avec tout ce qu'il porte ; sa place n'est calculée que si on la lit (`frais`, `tour`). Écrire une rotation par `ecrire` ou `reposer`, jamais directement : sinon l'os garde son ancienne place.

@@ -1,5 +1,5 @@
 /* ============ ce qui va sur la tête : les couvre-chefs et les lunettes ============
-   Le casque de route, l'aéro et celui de foot US sont dans figurine.js ; tous les autres viennent ici (Kiki a tout retiré le 29/12 : on refait tout, en plus beau). Une pièce = un bloc.
+   Le casque de foot US est dans figurine.js ; les autres casques et toutes les lunettes sont ici (Kiki a tout trié le 29/12, puis tout a été refait). Une pièce = un bloc.
      nom, faire(o)     sa fabrication ; elle rend sa coque et son bord : l'élastique d'un masque passe par-dessus
      bord              où il s'arrête, en [côté, hauteur] (degrés : 0 devant, 90 l'oreille, 180 derrière) : les cheveux ne sont faits qu'en dessous
      cheveux           vrai : la coiffure reste entière (un bandeau) ; oreilles : vrai s'il les couvre (elles ne sont pas faites)
@@ -18,7 +18,9 @@ const CHAPEAUX = (function () {
     const F = (U, v, e) => { const u = U * D, w = v * D, [lo, la] = o.angles(o.V(Math.sin(u), Math.cos(u) * Math.sin(w), Math.cos(u) * Math.cos(w))); return S(lo, la, e); };
     const dedans = (U, v) => { const u = U * D, w = v * D, [lo, la] = o.angles(o.V(Math.sin(u), Math.cos(u) * Math.sin(w), Math.cos(u) * Math.cos(w))); return la - b(lo); };
     const Um = 90 - b(90) - .05, bout = (U, sens) => { let a = 90, z = 90 + sens * 130; for (let k = 0; k < 26; k++) { const m = (a + z) / 2; if (dedans(U, m) > 0) a = m; else z = m; } return a; };
-    const bouts = new Map(), ends = U => { const k = Math.round(U * 200) / 200; if (!bouts.has(k)) bouts.set(k, [bout(U, -1), bout(U, 1)]); return bouts.get(k); };
+    // où une colonne touche le bord, devant et derrière : cherché tous les degrés, le même des deux côtés, puis lu entre deux (chercher pour chaque point tenait la page 80 ms de plus)
+    const bouts = new Map(), pile = U => { if (!bouts.has(U)) bouts.set(U, [bout(U, -1), bout(U, 1)]); return bouts.get(U); };
+    const ends = U => { U = Math.abs(U); const k = Math.floor(U); if (k === U || k + 1 > Um - 5) return pile(U); const A = pile(k), Z = pile(k + 1), x = U - k; return [A[0] + (Z[0] - A[0]) * x, A[1] + (Z[1] - A[1]) * x]; };
     files = files.map(([c, l, L]) => [c, l, L.map(q => q.map(t => Math.round(t * N)))]);
     const ou = (U, t) => { const [a, z] = ends(U); return a + (z - a) * t; }, T = Array.from({ length: N + 1 }, (_, j) => j / N);
     const serrer = t => 1 - serre[0] * lis(.45, 0, t) - serre[1] * lis(.5, 1, t);
