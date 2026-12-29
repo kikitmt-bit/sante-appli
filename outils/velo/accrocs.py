@@ -32,3 +32,5 @@ print("étapes :", [(round(q[0]-F[0][1]),q[1],q[2]) for q in J if q[2][0] in "<>
 
 for q in J:
     if q[2][:2]=="X ": print(f"{q[2][2:]:20s} js {q[1]:6.1f} ms  trames :", [k for g,k in G if -40<g-q[0]<160])
+print("mémoire :", [(round((q[0]-F[0][1])/1000,1),q[2]) for q in J if q[2][:2]=="M "][:60])
+print("trous à (s) :", [(round((t-F[0][1])/1000,1),k) for t,k in G if k>=4 and t>F[0][1]])

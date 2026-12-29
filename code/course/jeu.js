@@ -67,7 +67,7 @@ function poserImage(dt) { animerVelo(dt, S); vitesseMaj(dt); cadrer(dt, S); anim
    images montrées en retard, 1 à 2 % ainsi (mesuré sur le vélo, seul et à deux). horsAppel = false : tout pendant l'appel (les essais image par image). */
 /* (29/12) le bon moment : prête pile quand l'écran la prend, une image passe tantôt avant, tantôt après, et ça saccade. Le temps que met la carte graphique change avec le décor : MOMENTS (moments.json, mesuré sur le vélo
    par outils/velo/moment.py) dit, tous les 50 m, de combien de ms retarder le début de l'image pour qu'elle soit prête au bon moment ; une liste sans les bords lissés, une avec (MSAA). ?retard=0 : aucun ; ?retard=8 : toujours 8 */
-const RETARD = PARAMS.get("retard"), retardIci = () => RETARD !== null ? +RETARD || 0 : MOMENTS[+MSAA][Math.floor((((S.s % LONG) + LONG) % LONG) / 50)] || 0;
+const RETARD = PARAMS.get("retard"), retardIci = () => RETARD !== null ? +RETARD || 0 : (MOMENTS[2][AMBIANCE.cle] || MOMENTS[+MSAA])[Math.floor((((S.s % LONG) + LONG) % LONG) / 50)] || 0;
 let horsAppel = LEGER && RETARD !== "dedans", aFaire = null; const APRES = new MessageChannel();
 APRES.port1.onmessage = () => { const t = aFaire; aFaire = null; if (t !== null && !MENU.ouvert) uneImage(t); };   // le menu vient de s'ouvrir : cette image n'a plus lieu d'être
 function boucle(now) {
