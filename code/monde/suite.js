@@ -30,7 +30,7 @@ function montrerMorceau(k, m) {
   BLOCS.liste = m.liste; BLOCS.cartes = m.cartes; BLOCS.vue = BLOCS.vueCartes = null; RELIEF.G = m.G; [RELIEF.x0, RELIEF.z0] = MORCEAUX.fenetres[k]; SOL.origine.value.set(RELIEF.x0, RELIEF.z0); SOL.chemins.value = m.sol;
 }
 const uneFois = async () => { for (let i = 0; i < (MORCEAU.presse ? 1 : 2); i++) await souffler(); };   // une image du jeu, deux appels de l'écran. Pressé : le jeu n'a pas commencé, rien ne bouge encore à l'écran
-const RIEN = new THREE.MeshBasicMaterial();   // gardée : la refaire à chaque morceau coûtait 40 ms
+const CHAUFFE = PARAMS.get("chauffe") !== "0", RIEN = new THREE.MeshBasicMaterial();   // gardée : la refaire à chaque morceau coûtait 40 ms
 /* un jeu de places : la mémoire d'un morceau, dans la page (octets) et dans la carte graphique (sol ; v, les tableaux des sommets ; i, ceux des triangles), à la taille du plus gros (PLACES, notées par fabriquer.py).
    Un morceau oublié rend le sien, le suivant le reprend : deux suffisent, celui d'ici et celui d'après. Rien ne se demande plus en roulant : c'était à chaque morceau 35 Mo de zéros à écrire, et un grand ménage du navigateur (28/12) */
 const JEUX = {libres: [], faits: 0}, nouveauJeu = () => { JEUX.faits++; return {octets: new ArrayBuffer(Math.max(...OCTETS_MONDE.slice(MORCEAU.toujours.includes(0) ? 1 : 0))), sol: null, v: [], i: []}; };
@@ -52,6 +52,12 @@ async function envoyerMailles(mailles, J, petites) {   // chaque tableau de nomb
     if (b) { gl.createBuffer = () => b; gl.bufferData = () => {}; }   // sa place est déjà faite : le moteur la note, et on la remplit ensuite
     I.autoReset = renderer.autoClear = false; try { renderer.render(petite, camera); } finally { I.autoReset = renderer.autoClear = true; gl.createBuffer = faire; gl.bufferData = remplir; }
     if (!b) await envoye(v.length); else for (let i = 0; i < v.length;) { const n = Math.min(MORCEAU.presse ? 2e6 : MORCEAU.part - octets, v.length - i); gl.bindBuffer(gl.COPY_WRITE_BUFFER, b); gl.bufferSubData(gl.COPY_WRITE_BUFFER, i, v, i, n); gl.bindBuffer(gl.COPY_WRITE_BUFFER, null); i += n; await envoye(n); }
+  }
+  // chaque maillage présenté d'avance avec sa vraie matière, toujours sans rien dessiner : sinon la carte graphique les découvre tous dans l'image où l'on change de morceau (29/12)
+  let i = 0; if (CHAUFFE) for (const o of mailles) {
+    const g = o.geometry, {start, count} = g.drawRange, m = new THREE.Mesh(g, o.material); m.frustumCulled = false; petite.children = [m]; g.setDrawRange(0, 0);
+    I.autoReset = renderer.autoClear = false; try { renderer.render(petite, camera); } finally { I.autoReset = renderer.autoClear = true; g.setDrawRange(start, count); }
+    if (++i % 3 === 0 && !MORCEAU.presse) await uneFois();
   }
 }
 async function envoyerSol(b, J) {   // l'image du sol, par bandes ; ses versions réduites se font à la dernière
