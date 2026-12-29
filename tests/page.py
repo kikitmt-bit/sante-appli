@@ -368,7 +368,27 @@ def options():
         assert f["masse"] == 72.4 and f["auto"] and f["garde"] is None and min(haut) >= 40 and not f["erreurs"]
 
 
-PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, loin, ligne, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee, partage, options)}
+def a_jour():
+    """une nouvelle version en ligne : la page revenue devant se recharge, à l'accueil seulement, et une seule fois"""
+    dit = {"v": None, "lu": 0}; revenir = "async () => { document.dispatchEvent(new Event('visibilitychange')); await new Promise(r => setTimeout(r, 1200)); }"
+    def repondre(r):
+        dit["lu"] += 1; r.fulfill(body=dit["v"], content_type="text/plain") if dit["v"] else r.continue_()
+    def recharge(p, avant="() => {}"):
+        """la page s'est-elle rechargée ?"""
+        p.evaluate(avant); p.evaluate("window.__moi = 1")
+        try: p.evaluate(revenir)
+        except Exception as e: assert "context was destroyed" in str(e) or "navigation" in str(e), e
+        p.wait_for_function("typeof CHANTIER !== 'undefined' && CHANTIER.pret && MENU.ouvert | !!S.mode", timeout=60000); return p.evaluate("!window.__moi")
+    with ouvrir("leger=1") as (p, s):
+        p.route("**/version.txt", repondre); R = {"pareille": recharge(p)}; lu = dit["lu"]
+        dit["v"] = "<html>connexion</html>"; R["connexion"] = recharge(p); dit["v"] = "0123456789ab"
+        R["options"] = recharge(p, "() => ouvrirOptions()"); p.evaluate("fermerOptions()")
+        R["en_sortie"] = recharge(p, "() => { S.mode = 'vraie'; MENU.ouvert = false; }"); R["en_pause"] = recharge(p, "() => { S.pause = true; }"); p.evaluate("ouvrirMenu()")
+        R["nouvelle"] = recharge(p); R["encore_la_meme"] = recharge(p); e = p.evaluate("__erreurs"); dire("a_jour", **R, lu=lu, erreurs=e)
+        assert lu == 1 and not e and [q for q, v in R.items() if v] == ["nouvelle"]
+
+
+PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, loin, ligne, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee, partage, options, a_jour)}
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if a in PARTIES]
     if len(noms) == 1:

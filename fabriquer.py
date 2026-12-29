@@ -135,7 +135,7 @@ def page(sortie, circuit=None, decor=COL, plus=""):
     base = [b for b in [circuit and json.loads((ICI / circuit / "circuit.json").read_text(encoding="utf-8")).get("base")] if b]   # le même pays sous une autre lumière
     (niveau, poids), (coureur, _), (menu, _), (ambiances, _) = (deposer(*n) for n in ((circuit, sortie, "niveau", *base) if circuit else (decor, sortie), ("coureur", sortie), ("menu", sortie), ("ambiances" if circuit else "ambiances-col", sortie)))
     M, qui = json.loads((ICI / "code/course/moments.json").read_text(encoding="utf-8")), (circuit or "niveau-col")[7:]; moments = [M.get(qui, []), M.get(qui + "+lisse", []), {q.split(":")[1]: v for q, v in M.items() if q.startswith(qui + ":")}]   # quand commencer chaque image, sur l'écran du vélo (outils/velo/moment.py)
-    lieux = dict(places([f for f in (sortie / niveau / f"monde{f'-{k}' if k else ''}.gz" for k in range(99)) if f.exists()]), MOMENTS=moments, LISSE=LISSES.get((circuit or "niveau-col")[7:], 0), DOSSIER_NIVEAU=niveau, DOSSIER_AMBIANCES=ambiances, POIDS_NIVEAU=poids, DOSSIER_COUREUR=coureur, DOSSIER_MENU=menu, ROUTE=base64.b64encode((ICI / (circuit or decor) / "route.bin").read_bytes()).decode())
+    lieux = dict(VERSION_PAGE="__VERSION__", **places([f for f in (sortie / niveau / f"monde{f'-{k}' if k else ''}.gz" for k in range(99)) if f.exists()]), MOMENTS=moments, LISSE=LISSES.get((circuit or "niveau-col")[7:], 0), DOSSIER_NIVEAU=niveau, DOSSIER_AMBIANCES=ambiances, POIDS_NIVEAU=poids, DOSSIER_COUREUR=coureur, DOSSIER_MENU=menu, ROUTE=base64.b64encode((ICI / (circuit or decor) / "route.bin").read_bytes()).decode())
     jeu = "const " + ", ".join(k + " = " + json.dumps(v) for k, v in lieux.items()) + ";\n" + lire_jeu(circuit, decor) + plus
     assert "</script" not in jeu, "« </script » dans un module couperait la page"
     html = (ICI / "page.html").read_text(encoding="utf-8")
@@ -143,7 +143,8 @@ def page(sortie, circuit=None, decor=COL, plus=""):
     for repere, texte in (("__STYLE__", style), ("__JEU__", jeu)):
         assert html.count(repere) == 1, repere
         html = html.replace(repere, texte)
-    ecrire(sortie / "index.html", html.encode())
+    version = hashlib.sha256(html.encode()).hexdigest()[:12]   # le jeu, revenu devant, la compare à la sienne et se recharge (code/ecrans/a_jour.js)
+    ecrire(sortie / "index.html", html.replace("__VERSION__", version, 1).encode()); ecrire(sortie / "version.txt", version.encode())
     return sortie / "index.html"
 
 

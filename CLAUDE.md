@@ -187,6 +187,7 @@ Valables pour le petit col et pour tout circuit à venir, tiré au sort compris.
 - **L'herbe est réunie en plages**, étalée loin de la route, jamais en bande le long du goudron (Kiki, 22/12) : `plage` de `atelier/foret.py`.
 - **La route n'est jamais une boucle fermée** (Kiki, 22/12) : à chaque carrefour, la route continue tout droit et c'est nous qui tournons ; chemins de terre, échappées. Un buisson pousse droit, son pied
   coupé par la pente. Barrière en fer sans trait noir.
+- **Le jeu se met à jour tout seul** (29/12, `code/ecrans/a_jour.js`) : le menu du vélo ne ferme pas le jeu, il ramène la page déjà ouverte. Revenue devant, elle compare `version.txt` (écrit par `fabriquer.py`) à la sienne et se recharge, à l'accueil seulement, jamais pendant une sortie. L'essai : `a_jour` de `tests/page.py`.
 - L'écran du vélo : demander « vélo libre ? » avant d'y ouvrir quoi que ce soit, tout refermer ensuite.
 
 ## Ce qui reste commun avec les autres jeux (dans `main`)
