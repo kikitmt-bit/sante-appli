@@ -73,6 +73,11 @@ ESSAIS.update({"floues": images("f(gl.TEXTURE_2D, gl.TEXTURE_MIN_LOD, %s)", "5",
 ESSAIS.update({n: (TEX % (f, "LINEAR_MIPMAP_NEAREST"), TEX % (f, "LINEAR_MIPMAP_LINEAR")) for n, f in {
     "simplesCol": "FEUILLES.page.value, MATIERES.touffes.uniforms.uT.value, MATIERES.jbati.uniforms.uBati.value, MATIERES.jloin.uniforms.uForet.value", "simplesBati": "MATIERES.jbati.uniforms.uBati.value", "simplesLoin": "MATIERES.jloin.uniforms.uForet.value"}.items()})
 
+# la fin d'une image : dire que la profondeur ne servira plus ; le début : tout effacer
+ESSAIS.update({n: ("(() => { const gl = renderer.getContext(), f = window.__des || (window.__des = dessiner); dessiner = (...a) => { %s f(...a); %s }; return 1; })()" % q, "(() => { dessiner = window.__des; return 1; })()") for n, q in {
+    "oublier": ("", "gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH, gl.STENCIL]);"), "effacer": ("renderer.state.buffers.depth.setMask(true); renderer.state.buffers.color.setMask(true); renderer.state.buffers.stencil.setMask(255); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);", ""),
+    "effacerOublier": ("renderer.state.buffers.depth.setMask(true); renderer.state.buffers.color.setMask(true); renderer.state.buffers.stencil.setMask(255); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);", "gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH, gl.STENCIL]);")}.items()})
+
 
 def mesure():
     import concurrent.futures

@@ -5,6 +5,7 @@
      jloin      le pays au loin, sous sa forêt vue d'en haut      jfeuilles  les bouquets des arbres et des fleurs, tournés vers la caméra
      jherbe     les touffes d'herbe                                jbati      tout ce qui est construit      jfils  les fils électriques, jamais plus fins qu'un point
      jeau       les deux lacs : le ciel et les montagnes s'y reflètent */
+if (!PARAMS.has("saut")) SAUT = 120;   // comme au petit col (blocs.js) : moins d'ordres de dessin, même image
 const JAPON = {foret: {value: null}, bati: {value: null}, reflets: {value: null}, rides: {value: null}, mont: {value: null}, temps: {get value() { return T % 3600; }}, volcan: null};
 AMBIANCES.jour = Object.assign({}, AMBIANCES.jour, {eclat: false, glsl: JOUR.replace(/vec3 fini\(.*\n/, "").replace(/vec3 perso\(.*\n/, "") + `
   /* la brume : bleue, dorée vers le soleil ; plus épaisse au ras de l'eau que sur les crêtes */

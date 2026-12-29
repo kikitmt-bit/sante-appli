@@ -65,15 +65,17 @@ function poserImage(dt) { animerVelo(dt, S); vitesseMaj(dt); cadrer(dt, S); anim
 /* (22/12) sur l'écran du vélo, l'image se fait juste APRÈS l'appel de l'écran, pas pendant : elle est alors livrée à l'appel d'entre-deux, toujours au même
    moment et avec les chiffres. Faite pendant l'appel, elle était prête pile à l'instant où l'écran la prend, tantôt avant, tantôt après : 5 à 12 % des
    images montrées en retard, 1 à 2 % ainsi (mesuré sur le vélo, seul et à deux). horsAppel = false : tout pendant l'appel (les essais image par image). */
-const RETARD = +PARAMS.get("retard") || 0;   // un essai (29/12) : l'image commence tant de ms après l'appel
-let horsAppel = LEGER && PARAMS.get("retard") !== "dedans", aFaire = null; const APRES = new MessageChannel();
+/* (29/12) le bon moment : prête pile quand l'écran la prend, une image passe tantôt avant, tantôt après, et ça saccade. Le temps que met la carte graphique change avec le décor : MOMENTS (moments.json, mesuré sur le vélo
+   par outils/velo/moment.py) dit, tous les 50 m, de combien de ms retarder le début de l'image pour qu'elle soit prête au bon moment ; une liste sans les bords lissés, une avec (MSAA). ?retard=0 : aucun ; ?retard=8 : toujours 8 */
+const RETARD = PARAMS.get("retard"), retardIci = () => RETARD !== null ? +RETARD || 0 : MOMENTS[+MSAA][Math.floor((((S.s % LONG) + LONG) % LONG) / 50)] || 0;
+let horsAppel = LEGER && RETARD !== "dedans", aFaire = null; const APRES = new MessageChannel();
 APRES.port1.onmessage = () => { const t = aFaire; aFaire = null; if (t !== null && !MENU.ouvert) uneImage(t); };   // le menu vient de s'ouvrir : cette image n'a plus lieu d'être
 function boucle(now) {
   requestAnimationFrame(boucle); if (DIAG) diagRaf();
   if (MENU.ouvert) { mesurerImagesDepart(now); dernier = now; RENDU_TOT.pret = false; return; }
   if (veilleMaj(now)) { dernier = now; RENDU_TOT.pret = false; return; }
   if (now - dernier < 1000 / (DIAG && DIAG.ips || IMAGES_MAX) - 1.2) { entreDeux(now); return; }
-  if (horsAppel) { if (aFaire === null) { if (RETARD) setTimeout(() => APRES.port2.postMessage(0), RETARD); else APRES.port2.postMessage(0); } aFaire = now; } else uneImage(now);
+  if (horsAppel) { if (aFaire === null) { const r = retardIci(); if (r) setTimeout(() => APRES.port2.postMessage(0), r); else APRES.port2.postMessage(0); } aFaire = now; } else uneImage(now);
 }
 function uneImage(now) {
   const debutImage = performance.now(); if (DIAG) diagDebut();
