@@ -1,6 +1,6 @@
 /* ============ l'image : la carte graphique, la caméra, la taille ============ */
 const VUE = LEGER ? {brume: 260, loin: 1000} : {brume: 400, loin: 1000};   // la brume est pleine à « brume » mètres ; la caméra s'arrête à « loin »
-const canvas = $("c"), renderer = new THREE.WebGLRenderer({canvas, antialias: false, alpha: false, stencil: true, powerPreference: "high-performance"});
+const canvas = $("c"), renderer = new THREE.WebGLRenderer({canvas, antialias: PARAMS.has("msaa"), alpha: false, stencil: true, powerPreference: "high-performance"});
 renderer.setPixelRatio(1); if (LEGER) renderer.debug.checkShaderErrors = false;
 renderer.setClearColor(0x327AB5); renderer.getContext().depthRange(0, .99);   // le reste est au ciel (ciel.js, fondDuCiel)
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1.6, .5, VUE.loin);

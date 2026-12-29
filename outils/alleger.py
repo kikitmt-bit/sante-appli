@@ -86,7 +86,7 @@ def feuillages(m, r, trou):
 
 def alleger(k, R):
     """le paquet, sans ce qui ne se voit jamais"""
-    import emballage
+    import coins, emballage
     T = lire(BRUT / nom(k)); P = emballage.Paquet(); f = lambda q: P.tableau(q) if isinstance(q, np.ndarray) else {a: f(v) for a, v in q.items()} if isinstance(q, dict) else [f(v) for v in q] if isinstance(q, list) else q; L = iter(R["L"]); dit = {}
     for m in T["mailles"]:
         if m["matiere"] == "jmobile" or not ("carreaux" in m or "cartes" in m): P.mailles.append(f(m)); continue
@@ -106,7 +106,8 @@ def alleger(k, R):
         I, t = I[garde], t[garde]; v, J_ = np.unique(I.ravel(), return_inverse=True); c, d, n = np.unique(t, return_index=True, return_counts=True); B2 = B[c].copy(); B2[:, 4], B2[:, 5] = d * 3, n * 3; A = {}
         for x, w in m["a"].items(): A[x] = [w[0].reshape(-1, w[1])[v].ravel(), *w[1:]]
         if m["matiere"] == "touffes": A["aC"][0] = au_ras(A["aC"][0], v)
-        P.mailles.append(f({**m, "a": A, "i": J_.astype("u2" if len(v) < 65536 else "u4"), "carreaux": B2.astype("f4").ravel(), "vue": np.ascontiguousarray(bouts[c]).ravel()}))
+        m = {**m, "a": A, "i": J_.astype("u2" if len(v) < 65536 else "u4"), "carreaux": B2.astype("f4").ravel(), "vue": np.ascontiguousarray(bouts[c]).ravel()}
+        P.mailles.append(f(coins.aligner(m, dessin) if m["matiere"] in ("jfeuilles", "jherbe") else m))   # quatre coins par carte, même entamée (coins.py)
     P.panneaux = f(T["panneaux"]); reste = {a: f(v) for a, v in T.items() if a not in ("mailles", "panneaux")}
     for essai_ in range(20):   # le fichier peut être occupé un instant (antivirus, git)
         try: return P.ecrire(NIVEAU / nom(k), 1 if "--essai" in sys.argv else 9, **reste) // 1024, dit

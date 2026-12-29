@@ -56,6 +56,7 @@ function listerTrie(b, x, y, z) {
   for (let j = 0; j < n; j++) L[j] = Math.floor(L[j] * 8) * 65536 + j;
   const V = L.subarray(0, n).sort();
   for (let j = 0; j < n; j++) { const r = (V[j] % 65536) * 2; b.debuts[j] = A[r] * o; b.nombres[j] = A[r + 1]; vus += A[r + 1]; }
+  let p = 0; while (p < n && V[p] < 65536 * 8 * 45) p++; b.nPres = p;   // les premiers, à moins de 45 m : les cœurs (col.js)
   b.n = n; b.vus = vus; b.pret = true;
 }
 /* les carreaux dans le champ, avec la marge de ce que la caméra peut bouger. Deux carreaux vus séparés par un petit carreau caché : un seul ordre */

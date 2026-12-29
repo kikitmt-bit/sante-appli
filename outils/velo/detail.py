@@ -1,4 +1,5 @@
 """Ce que coûte chaque matière, à quelques endroits, sur l'écran du vélo (25/12) : on roule sur place (12 m, à 45 km/h, avec la vraie caméra) et on éteint une matière à la fois.
+    « dist/japon?reglage=1 » : avec un réglage de plus dans l'adresse.
     python outils/velo/detail.py --libre dist/japon 1480,1560 [jfeuilles,sol+loin,… (« + » : ensemble) ou un essai de réglage : filtre, solAvant…]
 Pour chaque ligne : images par seconde, travail de la carte graphique par image (en millions de tours : au plus ~27 pour tenir 30 images par seconde), et l'économie quand la matière est éteinte.
 Mêmes règles que tour.py : le vélo libre, le PC au repos ; tout est refermé à la fin."""
@@ -50,8 +51,8 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     if "--libre" not in sys.argv:
         raise SystemExit("Demande d'abord à Kiki si le vélo est libre, puis relance avec --libre.")
-    a = [x for x in sys.argv[1:] if x != "--libre"]; page, metres = Path(a[0]), [int(x) for x in a[1].split(",")]; matieres = a[2].split(",") if len(a) > 2 else ["jfeuilles", "jfeuillesLisse", "jherbe", "jsol", "jloin", "jbati", "jeau", "ciel", "cyclistes"]
-    cdp.adb("connect", cdp.VELO); tour.EN_PLUS["page"] = "&tous=0"; srv = tour.serveur({"page": page}); os.environ["PORT_PC"] = str(srv.server_address[1]); cdp.preparer()
+    a = [x for x in sys.argv[1:] if x != "--libre"]; dossier, _, plus = a[0].partition("?"); plus = "&" + plus if plus else ""; page, metres = Path(dossier), [int(x) for x in a[1].split(",")]; matieres = a[2].split(",") if len(a) > 2 else ["jfeuilles", "jfeuillesLisse", "jherbe", "jsol", "jloin", "jbati", "jeau", "ciel", "cyclistes"]
+    cdp.adb("connect", cdp.VELO); tour.EN_PLUS["page"] = "&tous=0" + plus; srv = tour.serveur({"page": page}); os.environ["PORT_PC"] = str(srv.server_address[1]); cdp.preparer()
     try:
         tour.ouvrir("page")
         for m in metres:
