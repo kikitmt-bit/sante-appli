@@ -14,7 +14,7 @@
       heure: `vec3 k = c / mix(O_J, S_J, l); return ${gris ? `mix(k, vec3(dot(k, vec3(.3, .59, .11))), ${gris.toFixed(2)})` : "k"} * mix(OMBRE_J, SOLEIL_J, ${soir ? "e" : "l"})${A.lampe ? " + k * LAMPE_J * .72 * phare(w)" : ""};`, feuilles: "s = heureJ(s, l, e, w); c = heureJ(c, l, e, w);", herbe: "return heureJ(c, l, e, w) * 1.66;", peint: PEINT}, plus);
     const ligne = (nom, texte) => { const n = A.glsl, r = new RegExp("  vec3 " + nom + "\\(.*\\n"); A.glsl = n.replace(r, () => texte + "\n"); if (A.glsl === n) console.error("les heures du col :", cle, nom); };
     A.glsl = A.glsl.replace("uniform mat4 uPhare;", "uniform highp mat4 uPhare;");
-    ligne("air", `  const vec3 O_J = vec3(.44, .56, .80), S_J = vec3(1.07, 1., .88), OMBRE_J = ${v(ombre)}, SOLEIL_J = ${v(soleil)}, LAMPE_J = vec3(1.42, 1.27, .97); const float GRAINJ = ${grain.toFixed(2)}, PIED_J = ${pied.toFixed(2)};
+    ligne("air", `  const vec3 O_J = vec3(.44, .56, .80), S_J = vec3(1.07, 1., .88), OMBRE_J = ${v(ombre)}, SOLEIL_J = ${v(soleil)}, LAMPE_J = vec3(1.42, 1.27, .97); const float LUNE_J = .62; const float GRAINJ = ${grain.toFixed(2)}, PIED_J = ${pied.toFixed(2)};
   vec4 brumeJ(vec3 w, float d) { ${brume} }
   vec3 air(vec3 c, float d) { vec4 b = brumeJ(cameraPosition + vec3(d, min(d * .11, 480.), 0.), d); return c * b.a + b.rgb; }`);
     ligne("fini", `  vec3 heureJ(vec3 c, float l, float e, vec3 w) { ${mots.heure} }
@@ -32,7 +32,9 @@
       vec3 c = mix(vec3(.895, .905, .868), vec3(1., .968, .86), smoothstep(.35, 1., s) * .75); return vec4(c * f, 1. - f);`});
   heure("soir", {ciel: "soir-ciel", nuages: "soir-nuages", chemins: "soir", pays: "pays-soir"}, {ombre: [.52, .43, .62], soleil: [1.30, .84, .44], soir: true, brume: air({pres: [.62, .46, .58], loin: [.80, .56, .60], vers: [1, .68, .42], de: 40, epais: 1050, fond: 4300, plein: .90, force: .85}),
     plus: {heure: "vec3 k = c / mix(O_J, S_J, l); float m = max(k.r, max(k.g, k.b)), g = smoothstep(.40, .08, (m - min(k.r, min(k.g, k.b))) / max(m, .01)); return k * mix(OMBRE_J, mix(SOLEIL_J, vec3(1.14, .84, .64), g), e);"}});   // ce qui est gris ou blanc (la pierre, les lignes, les bornes) rosit comme la route ; le reste se dore
-  heure("nuit", {ciel: "nuit-ciel", nuages: "nuit-nuages", chemins: "clair"}, {ombre: [.105, .160, .305], soleil: [.215, .305, .49], gris: .38, sol: "return mix(k.rgb, vec3(dot(k.rgb, vec3(.3, .59, .11))), .38) * mix(OMBRE_J, SOLEIL_J, k.a);", loin: "return vec3(.17, .24, .40);", brume: air({pres: [.075, .125, .235], loin: [.105, .170, .305], vers: [.18, .26, .42], de: 40, epais: 700, fond: 3600, plein: .90, force: .7})});
+  heure("nuit", {ciel: "nuit-ciel", nuages: "nuit-nuages", chemins: "clair"}, {ombre: [.105, .160, .305], soleil: [.215, .305, .49], gris: .38, sol: "return mix(k.rgb, vec3(dot(k.rgb, vec3(.3, .59, .11))), .38) * mix(OMBRE_J, SOLEIL_J, LUNE_J);", loin: "return vec3(.17, .24, .40);", brume: air({pres: [.075, .125, .235], loin: [.105, .170, .305], vers: [.18, .26, .42], de: 40, epais: 700, fond: 3600, plein: .90, force: .7}),
+    /* pas d'ombre d'arbre au sol la nuit (Kiki, 29/12) : le sol, l'herbe et les traits de la route reçoivent tous la même lune ; les feuilles et les murs gardent leur côté clair et leur côté sombre */
+    plus: {herbe: "vec3 k = c / mix(O_J, S_J, l); return (mix(k, vec3(dot(k, vec3(.3, .59, .11))), .38) * mix(OMBRE_J, SOLEIL_J, LUNE_J) + k * LAMPE_J * .72 * phare(w)) * 1.66;"}});
   heure("neige", {ciel: "neige-ciel", nuages: "neige-nuages", chemins: "neige", pays: "pays-neige", touffes: "neige-touffes"}, {ombre: [.655, .74, .915], soleil: [.995, .98, .95], gris: .28, grain: .22, pied: 0, brume: air({pres: [.66, .78, .92], loin: [.76, .85, .94], vers: [1, .97, .90], de: 60, epais: 1500}),
     plus: {
       /* un épicéa garde ses rameaux sombres sous la neige ; un feuillu n'a plus que ses branches, givrées */
@@ -61,6 +63,24 @@
   lireFichier = (nom, lu, dossier = DOSSIER_NIVEAU) => { const h = AMBIANCE.A.images.chemins, m = h && dossier === DOSSIER_NIVEAU && /^chemins(-\d+)\.webp$/.exec(nom); return m ? lire0(h + m[1] + ".webp", lu, DOSSIER_AMBIANCES) : lire0(nom, lu, dossier); };
   habiller = async lu => {
     if (MORCEAU.L[0]) { while (MORCEAU.travail) await MORCEAU.travail; const s = S.s; S.s = 0; choisirMorceau(); S.s = s; await Promise.all(Object.keys(MORCEAU.L).map(Number).filter(k => k).map(oublierMorceau)); }
-    await habiller0(lu); if (MORCEAU.L[0]) MORCEAU.L[0].sol = SOL.chemins.value; MORCEAU.rang = -1;
+    await habiller0(lu); if (AMBIANCE.cle === "nuit") PISTE.OMBRE = new Float32Array(PISTE.OMBRE0.length);   // pas d'ombre d'arbre sur le cycliste non plus
+    if (MORCEAU.L[0]) MORCEAU.L[0].sol = SOL.chemins.value; MORCEAU.rang = -1;
+  };
+}
+/* ---- les phares des autres, la nuit (Kiki, 29/12) ; au petit col seulement, les autres circuits gardent phare.js tel quel ----
+   Leur lumière s'ajoutait à la mienne : à plusieurs, la route devenait blanche. Elle s'efface maintenant là où mon phare éclaire déjà, et ne s'additionne plus tout à fait (« écran » : jamais plus que la pleine lumière).
+   Et sur le pont, la route n'a pas de bords d'herbe (largeur zéro dans route.bin) : le halo s'y pinçait en pointe, d'où des triangles sombres. Il y garde maintenant la largeur du goudron et s'arrête aux murets.
+   Ailleurs, il s'éteint à un mètre de la route : tendu plus loin dans l'herbe, il coupait chaque touffe en deux, le pied clair et le haut sombre. */
+{
+  const PONT = [47.5, 71.9], creer0 = creerLueurs, devant0 = lueurDevant, surPont = t => { const m = (t % LONG + LONG) % LONG; return m > PONT[0] && m < PONT[1]; };
+  const bords = n => { const B = Float32Array.from(PISTE[n]); let v = B.find(x => x > 0); for (let i = 0; i < B.length; i++) if (B[i] > 0) v = B[i]; else B[i] = v; PISTE[n] = B; };
+  creerLueurs = () => { creer0(); bords("GAUCHE"); bords("DROITE"); const m = LUEURS.m.material; m.uniforms.uPhare = PHARE.uPhare; m.blendDst = THREE.OneMinusSrcColorFactor;
+    m.vertexShader = m.vertexShader.replace("varying vec3 vP;", "varying vec3 vP; varying vec4 vMoi;").replace("vP = vise;", "vP = vise; vMoi = uPhare * vec4(position, 1.);");
+    m.fragmentShader = m.fragmentShader.replace("varying vec3 vC;", "varying vec3 vC; varying highp vec4 vMoi;").replace("void main() {", "void main() { float n = clamp(1. - vMoi.w / 62., 0., 1.), moi = vMoi.w < .3 ? 0. : texture2D(uFaisceau, vMoi.xy / vMoi.w * .5 + .5).r * n * n;").replace("vec4(vC *", "vec4(vC * (1. - .9 * min(1., moi * 1.6)) *"); };
+  lueurDevant = (s, lat) => {
+    const k0 = LUEURS.n; devant0(s, lat); if (LUEURS.n === k0) return; const {m, rangs, cols} = LUEURS, P = m.geometry.attributes.position, H = m.geometry.attributes.herbe, i0 = k0 * rangs.length * cols, T_ = rangs.map(r => s + .55 + r), y = T_.map(t => at(t).y);
+    const creux = T_.map((t, r) => r + 1 < T_.length ? Math.max(0, at((t + T_[r + 1]) / 2).y - (y[r] + y[r + 1]) / 2) : 0);   // de combien la route dépasse la ligne droite entre deux rangées
+    T_.forEach((t, r) => { const plus = Math.max(creux[r], r ? creux[r - 1] : 0), pont = surPont(t) || r + 1 < T_.length && surPont(T_[r + 1]) && !surPont(t) || r > 0 && surPont(T_[r - 1]), i = i0 + r * cols;
+      for (let q = 0; q < cols; q++) { const j = i + q, bord = q < 4 ? i + 4 : q > 7 ? i + 7 : j; if (pont && bord !== j) { P.setXYZ(j, P.getX(bord), P.getY(bord), P.getZ(bord)); H.setXY(j, 0, 0); } else if (bord !== j) H.setX(j, 1), H.setY(j, q === 3 || q === 8 ? .8 : q === 2 || q === 9 ? .12 : 0); if (plus || pont) P.setY(j, P.getY(j) + plus + (pont ? .04 : 0)); } });
   };
 }

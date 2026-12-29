@@ -33,7 +33,10 @@ def polygone(pris, n, bord=1., m=40):
 @lru_cache(None)
 def contours(fichier, colonnes, lignes, canal, seuil, n):
     """par case de la planche : ses n coins, de 0 à 1 (x vers la droite, y vers le bas)"""
-    A = np.asarray(Image.open(fichier).convert("RGBA"))[..., canal]; h, l = A.shape[0] // lignes, A.shape[1] // colonnes; R = []
+    A = np.asarray(Image.open(fichier).convert("RGBA"))[..., canal]
+    if (colonnes, lignes) == (4, 2) and A.shape[0] == A.shape[1]:   # le petit col : deux jeux de huit touffes, chacune à l'endroit ou retournée ; la même découpe va aux quatre
+        A = np.maximum(A[:len(A) // 2], A[len(A) // 2:]); c = A.shape[1] // 4; A = np.maximum(A, np.concatenate([A[:, i * c:][:, :c][:, ::-1] for i in range(4)], 1))
+    h, l = A.shape[0] // lignes, A.shape[1] // colonnes; R = []
     for c in range(colonnes * lignes):
         a = A[c // colonnes * h:][:h, c % colonnes * l:][:, :l] > seuil * 255; R.append(polygone(a, n) / [l, h] if a.any() else np.array([[0, 0], [1, 0], [1, 1], [0, 1]] + [[0, 1]] * (n - 4), float))
     return np.array(R)

@@ -368,6 +368,15 @@ def options():
         assert f["masse"] == 72.4 and f["auto"] and f["garde"] is None and min(haut) >= 40 and not f["erreurs"]
 
 
+def pont():
+    """le petit pont la nuit, un cycliste devant et un derrière (Kiki, 29/12) : leur halo garde la largeur de la route, posé sur le pont, et la route ne devient jamais blanche"""
+    with ouvrir("leger=1&diag=1&adversaires=0&ambiance=nuit&morceaux=0&s=30") as (p, s):
+        pas_a_pas(p); r = p.evaluate("""() => { const gl = renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, t = new Uint8Array(W * H * 4), L = [], vrai = dessiner; __b.pose(30, 10);
+          for (const s of [36, 44, 50, 56, 63, 69, 78, 90]) { S.s = s; dessiner = () => {}; __b.image(); dessiner = vrai; LUEURS.n = 0; for (const d of [8, -6]) lueurDevant(s + d, trajectoire(s + d) - 1.6); envoyerLueurs(); dessiner(); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, t);
+            let blanc = 0; for (let i = 0; i < t.length; i += 4) if (t[i] > 249 && t[i + 1] > 244 && t[i + 2] > 224) blanc++; const P = LUEURS.m.geometry.attributes.position, C = LUEURS.cols, large = []; for (let q = 0; q < LUEURS.n * LUEURS.rangs.length; q++) large.push(Math.hypot(P.getX(q * C + 7) - P.getX(q * C + 4), P.getZ(q * C + 7) - P.getZ(q * C + 4)));
+            L.push([s, blanc, +Math.min(...large).toFixed(2)]); } return {L, erreurs: __erreurs}; }"""); dire("pont", **r); assert all(b < 200 and l > 3.5 for _, b, l in r["L"]) and not r["erreurs"]
+
+
 def a_jour():
     """une nouvelle version en ligne : la page revenue devant se recharge, à l'accueil seulement, et une seule fois"""
     dit = {"v": None, "lu": 0}; revenir = "async () => { document.dispatchEvent(new Event('visibilitychange')); await new Promise(r => setTimeout(r, 1200)); }"
@@ -388,7 +397,7 @@ def a_jour():
         assert lu == 1 and not e and [q for q, v in R.items() if v] == ["nouvelle"]
 
 
-PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, loin, ligne, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee, partage, options, a_jour)}
+PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, loin, ligne, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee, partage, options, pont, a_jour)}
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if a in PARTIES]
     if len(noms) == 1:

@@ -38,7 +38,7 @@ def image(nom):
 IMAGES = ["ouvrages", "nuages", "feuilles", "touffes", "foret", "grain", "ciel"]
 def ciel_de(nom):
     """le ciel d'une autre heure : le dégradé, les nuages ; la nuit, les étoiles ; sous la neige, les touffes"""
-    import col_ciel as C, col_heures as H; q = repr((H.CIELS[nom], H.NUIT, H.SAZ, H.LUNE)); note = J.GARDE / f"ecrite-ciel-{nom}.txt"; e = hashlib.md5((q + _source(H.fond, H.teindre, H.nuages_de, H.etoiles, H.touffes_neige, H._lactee, C._moitie)).encode()).hexdigest()
+    import col_ciel as C, col_heures as H; q = repr((H.CIELS[nom], H.NUIT, H.SAZ, H.LUNE)) + (hashlib.md5((SORTIE / "touffes.webp").read_bytes()).hexdigest() if nom == "neige" else ""); note = J.GARDE / f"ecrite-ciel-{nom}.txt"; e = hashlib.md5((q + _source(H.fond, H.teindre, H.nuages_de, H.etoiles, H.touffes_neige, H._lactee, C._moitie)).encode()).hexdigest()
     if (HEURES / f"{nom}-nuages.webp").exists() and note.exists() and note.read_text() == e: return None
     _ecrire(nom + "-ciel", H.fond(nom), 94, HEURES); N = np.concatenate([H.nuages_de(0, nom), H.nuages_de(1, nom)]) if nom == "nuit" else np.array(Image.open(SORTIE / "nuages.webp")).astype("f4"); T_ = H.teindre(N, nom); _ecrire(nom + "-nuages", T_, 88, HEURES)
     if nom == "nuit": (HEURES / "nuit-etoiles.bin").write_bytes(H.etoiles(T_))
@@ -55,12 +55,12 @@ def plantes(C):
     s = V.Bouquets(); F.genets(s, C, F.ou_genets()); Q = F.ou_fougeres(); F.fougeres(s, C, Q[:, :3], Q[:, 3]); Q = F.ou_lierre(); F.bouquets(s, C, Q[:, :3], Q[:, 3], "lierre", "lierre", 7, .5, .9); return s
 _FEUILLES = (F.arbres, F.modele, F.combien, F.genets, F.fougeres, F.bouquets, F.ou_genets, F.ou_fougeres, F.ou_lierre, F.pied); _BATI = ("col_bati.py", "col_semis.py", "col_lieux.py", "col_pays.py")
 def ombres():
-    """-> celles de l'après-midi, celles du couchant"""
+    """-> celles de l'après-midi, celles du couchant. Les troncs et les grosses branches comptent (Kiki, 29/12) : sans eux, l'ombre d'un arbre seul était une tache sur la route, loin de son pied"""
     def f():
-        T, C = semis(); vert, _ = F.arbres(T, C, 0, J.N, B.Bati()); L = vert.L + vert.fins.L + vert.etages.L + plantes(C).L; P, r = (np.concatenate([l[i] for l in L]) for i in (0, 1)); k = lambda m: (P[:, 0] > G.PAYS[0] - m) & (P[:, 0] < G.PAYS[0] + 940 + m) & (P[:, 1] > G.PAYS[1] - 20 - m) & (P[:, 1] < G.PAYS[1] + 660 + m); dire("bouquets", len(P)); bois, pierre = B.Bati(), B.Bati(); O.murs(pierre, (-9e9, 9e9)); O.pont(pierre, sous := B.Bati()); O.lisses(bois, (-9e9, 9e9)); O.bornes(bois); O.pancartes(bois)
-        bati = [(np.concatenate([p[o] for p, o in zip(q.P, q.O) if o.any()]), force, q is sous) for q, force in ((sous, 1.), (pierre, 1.), (bois, .66))]; q = k(20); M = G.ombres((*P[q].T, r[q] * .8), bati); dire("ombres de l'après-midi"); q = k(140)
+        T, C = semis(); vert, _ = F.arbres(T, C, 0, J.N, troncs := B.Bati()); L = vert.L + vert.fins.L + vert.etages.L + plantes(C).L; P, r = (np.concatenate([l[i] for l in L]) for i in (0, 1)); k = lambda m: (P[:, 0] > G.PAYS[0] - m) & (P[:, 0] < G.PAYS[0] + 940 + m) & (P[:, 1] > G.PAYS[1] - 20 - m) & (P[:, 1] < G.PAYS[1] + 660 + m); dire("bouquets", len(P)); bois, pierre = B.Bati(), B.Bati(); O.murs(pierre, (-9e9, 9e9)); O.pont(pierre, sous := B.Bati()); O.lisses(bois, (-9e9, 9e9)); O.bornes(bois); O.pancartes(bois)
+        bati = [(np.concatenate([p[o] for p, o in zip(q.P, q.O) if o.any()]), force, q is sous) for q, force in ((sous, 1.), (pierre, 1.), (bois, .66))] + [(np.concatenate(troncs.P), 1., False)]; q = k(20); M = G.ombres((*P[q].T, r[q] * .8), bati); dire("ombres de l'après-midi"); q = k(140)
         with J.couchant(): return {**M, **{"soir-" + n: m for n, m in G.ombres((*P[q].T, r[q] * .8), bati).items()}}
-    M = J.garder("ombres", f, *_BATI, *J._textes(*_FEUILLES, G.ombres, G.porter, G.dentelle, G._plaques), repr((G.LONGS, G.PAYS, F.IMAGE, J.SOIR.round(5).tolist()))); return {n: M[n] for n in G.COUCHES}, {n: M["soir-" + n] for n in G.COUCHES}
+    M = J.garder("ombres", f, *_BATI, *J._textes(*_FEUILLES, G.ombres, G.porter, G.dentelle, G._plaques), repr((G.LONGS, G.PAYS, F.IMAGE, J.SOIR.round(5).tolist(), "les troncs aussi"))); return {n: M[n] for n in G.COUCHES}, {n: M["soir-" + n] for n in G.COUCHES}
 _FOND = []
 def fond():
     """le sol de tout le tour, peint, et ses ombres"""

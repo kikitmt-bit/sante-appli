@@ -84,9 +84,11 @@ def planche():
 
 
 def touffes():
-    """huit touffes, 1024 × 512 : hautes herbes, herbe courte, graminées dorées, marguerites et boutons d'or, centaurées et œillets, digitales, gentiane jaune, trèfle et pensées. L'herbe prend la couleur du sol ; les fleurs ont la leur"""
-    h = np.random.default_rng(9); S = 4; n = 256 * S; O = []
-    for k in range(8):
+    """huit touffes, dessinées deux fois, 1024 × 1024 : hautes herbes, herbe courte, graminées dorées, marguerites et boutons d'or, centaurées et œillets, digitales, gentiane jaune, trèfle et pensées. L'herbe prend la couleur du sol ; les fleurs ont la leur"""
+    S = 4; n = 256 * S; O = []
+    for i_ in range(16):   # deux jeux de huit : la carte graphique prend l'un ou l'autre, à l'endroit ou retourné, d'après la place de la touffe (jherbe, col.js) ; avec un seul dessin par sorte, on voyait la même touffe partout (Kiki, 29/12)
+        k, deux = i_ % 8, i_ >= 8
+        if k == 0: h = np.random.default_rng(31 if deux else 9)
         A, K = np.zeros((n, n), "f4"), np.ones((n, n, 3), "f4") * .7; vert = (1, 1, 1) if k in (0, 1, 2) else (.72, .98, .38)
         def forme(P, c): q = [np.round(np.asarray(P) * 16).astype(np.int32)]; cv2.fillPoly(A, q, 1., cv2.LINE_AA, 4); cv2.fillPoly(K, q, tuple(float(v) for v in c), cv2.LINE_AA, 4)
         def ovale(x, y, r, r2, c, w=0.): [cv2.ellipse(I_, (int(x * 16), int(y * 16)), (int(r * 16), int(r2 * 16)), w, 0, 360, v, -1, cv2.LINE_AA, 4) for I_, v in ((K, tuple(float(q) for q in c)), (A, 1.))]
@@ -94,15 +96,16 @@ def touffes():
             t = np.linspace(0, 1, 11); pied = n - 2 - n * (1.05 * (x0 - .5) ** 2 + h.uniform(0, .055)); X = x0 * n + np.sin(a) * lg * t + np.sign(a) * plie * 60 * t ** 2.6 * min(1, abs(a) * 3 + .3); Y = pied - np.cos(a) * lg * t + plie * abs(a) * 70 * t ** 2.8; l = w * (1 - t ** 1.7) * np.clip(.30 + t * 4, 0, 1) + .5; to = ton * ((.90 + .22 * t) if k in (1, 7) else (.82 + .34 * t)); c = vert if c is None else c
             for i in range(10): forme([(X[i] - l[i], Y[i]), (X[i] + l[i], Y[i]), (X[i + 1] + l[i + 1], Y[i + 1]), (X[i + 1] - l[i + 1], Y[i + 1])], [min(1.6, v * to[i]) for v in c])
             return X[-1], Y[-1], a
-        nb, l0, l1, w, ev = [(170, .58, .97, 7.6, .50), (210, .32, .62, 7, .82), (140, .48, .80, 7, .50), (140, .40, .70, 7.4, .66), (140, .40, .68, 7.4, .66), (56, .28, .50, 9, .86), (24, .22, .42, 12.5, .95), (180, .22, .43, 7.6, .92)][k]   # des touffes bien pleines, à brins fins : le vide d'une carte se peint aussi, et ne cache rien (27/12 : l'herbe repeignait plus de deux fois l'écran)
+        nb, l0, l1, w, ev = [(170, .58, .97, 7.6, .50), (210, .32, .62, 7, .82), (140, .48, .80, 7, .50), (140, .40, .70, 7.4, .66), (140, .40, .68, 7.4, .66), (56, .28, .50, 9, .86), (24, .22, .42, 12.5, .95), (180, .22, .43, 7.6, .92)][k]
+        if deux: nb, l0, l1, ev = int(nb * .82), l0 * .72, l1 * .94, ev * 1.22   # le second jeu : plus ouvert, plus inégal   # des touffes bien pleines, à brins fins : le vide d'une carte se peint aussi, et ne cache rien (27/12 : l'herbe repeignait plus de deux fois l'écran)
         e_ = .30 if k in (1, 3, 4, 7) else .34; B = [(.5 + h.uniform(-e_, e_), h.random()) for _ in range(nb)]; B.sort(key=lambda p: p[1])
         for x0, prof in B: brin(x0, h.uniform(l0, l1) * n * (1 - .40 * abs(x0 - .5)), (x0 - .5) * ev * .58 / e_ + h.normal(0, .16), w * h.uniform(.8, 1.2), np.clip(.44 + .50 * prof + h.normal(0, .15), .26, 1.10))   # derrière, plus sombre ; devant, plus clair
-        tete = lambda m, lo, hi, e=.5, c=(.86, .98, .50): [brin(x, h.uniform(lo, hi) * n * (1 - .25 * abs(x - .5)), (x - .5) * e + h.normal(0, .10), 3.4, h.uniform(.7, .95), .5, c) for x in h.uniform(.16, .84, m)]
+        tete = lambda m, lo, hi, e=.5, c=(.86, .98, .50): [brin(x, h.uniform(lo, hi) * n * (1 - .25 * abs(x - .5)), (x - .5) * e + h.normal(0, .10), 3.4, h.uniform(.7, .95), .5, c) for x in h.uniform(.16, .84, int(m * (.6 if deux else 1)))]
         if k == 0:
             for x, y, a in tete(9, .72, .95, c=(1.15, 1.08, .62)): [ovale(x + h.normal(0, 7) - np.sin(a) * q * 100, y + q * 100, h.uniform(4.5, 7), h.uniform(9, 14), np.array((1.24, 1.16, .86)) * h.uniform(.8, 1.05), h.uniform(-30, 30)) for q in np.linspace(0, 1, 11)]
         if k == 2:   # des panicules fines, blondes
-            for x, y, a in tete(20, .62, .97, .6, (1.20, 1.14, .84)):
-                for q in np.linspace(0, 1, 16): d = (6 + 34 * q) * h.uniform(-1, 1); ovale(x + d - np.sin(a) * q * 150, y + q * 150 + abs(d) * .3, h.uniform(4, 6.5), h.uniform(8, 13), np.array((1.50, 1.40, 1.16)) * h.uniform(.72, 1.06), d * 1.2)
+            for x, y, a in tete(13, .62, .97, .6, (1.12, 1.08, .84)):
+                for q in np.linspace(0, 1, 16): d = (6 + 34 * q) * h.uniform(-1, 1); ovale(x + d - np.sin(a) * q * 150, y + q * 150 + abs(d) * .3, h.uniform(4, 6.5), h.uniform(8, 13), np.array((1.26, 1.19, 1.0)) * h.uniform(.72, 1.06), d * 1.2)
         if k == 3:
             for j, (x, y, a) in enumerate(tete(17, .50, .93)):
                 x = float(np.clip(x, 50, n - 50))
@@ -131,10 +134,10 @@ def touffes():
             for i in range(80): x, y = h.uniform(.10, .90) * n, n * h.uniform(.60, .95); r = h.uniform(11, 17); c = np.array((.74, 1.02, .46)) * h.uniform(.70, 1.12); [ovale(x + np.cos(e) * r * .7, y + np.sin(e) * r * .55, r * .72, r * .52, c, np.degrees(e)) for e in (-1.57, .52, 2.62)]
             for j, (x, y, a) in enumerate(tete(15, .34, .58)): c = [(.70, .46, 1.34), (1.54, 1.28, .30), (1.44, .92, 1.10)][j % 3]; r = h.uniform(12, 17); [ovale(x + dx * r, y + dy * r, r * .74, r * .62, np.array(c) * f_) for dx, dy, f_ in ((-.45, -.45, .92), (.45, -.45, .92), (-.55, .2, 1.05), (.55, .2, 1.05), (0, .55, 1.12))]; ovale(x, y + 2, r * .28, r * .24, (1.5, 1.2, .2))
         f = lambda q: cv2.GaussianBlur(q, (0, 0), 12); m = (A > .5).astype("f4"); w_ = f(m) + 1e-4; K = np.where(m[..., None] > 0, K, f(K * m[..., None]) / w_[..., None]); O.append(np.dstack([cv2.resize(K, (256, 256), interpolation=cv2.INTER_AREA) * 160, cv2.resize(cv2.GaussianBlur(A, (0, 0), 1.2), (256, 256), interpolation=cv2.INTER_AREA) * 255]))
-    return np.clip(np.concatenate([np.concatenate(O[:4], 1), np.concatenate(O[4:], 1)]), 0, 255)
+    return np.clip(np.concatenate([np.concatenate(O[j:j + 4], 1) for j in range(0, 16, 4)]), 0, 255)
 
 
 if __name__ == "__main__":
     import sys; from PIL import Image
-    if sys.argv[2:] == ["touffes"]: t = touffes(); a = t[..., 3:] / 255; fond = np.array([70, 96, 50]); c = np.clip(t[..., :3] * np.array([.86, 1.18, .42]) * 1.0, 0, 255); c[256:, :] = c[256:, :]; Image.fromarray(np.clip(np.where(a > .42, c, fond), 0, 255).astype("u1")).save(sys.argv[1])
+    if sys.argv[2:] == ["touffes"]: t = touffes(); a = t[..., 3:] / 255; fond = np.array([70, 96, 50]); c = np.clip(t[..., :3] * np.array([.86, 1.18, .42]) * 1.0, 0, 255); Image.fromarray(np.clip(np.where(a > .42, c, fond), 0, 255).astype("u1")).save(sys.argv[1])
     else: p = planche(); im = np.where(p[..., 1:] > .46, np.array([24, 70, 30]) * (1 - p[..., :1]) + np.array([200, 230, 84]) * p[..., :1], 216); Image.fromarray(im.astype("u1")).save(sys.argv[1])
