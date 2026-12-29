@@ -26,6 +26,16 @@ RANG = "(() => { for (const o of scene.children) if (o.name === 'decor' && [%s].
 ESSAIS = {"filtre": (TEX % ("FEUILLES.page.value, MATIERES.touffes.uniforms.uT.value", "LINEAR_MIPMAP_NEAREST"), TEX % ("FEUILLES.page.value, MATIERES.touffes.uniforms.uT.value", "LINEAR_MIPMAP_LINEAR")),
           "batiAvant": (RANG % ("MATIERES.jbati", "-2.5"), RANG % ("MATIERES.jbati", "0")), "solAvant": (RANG % ("MATIERES.jsol", "-2.5"), RANG % ("MATIERES.jsol", "1")), "herbeApres": (RANG % ("MATIERES.jherbe", "4"), RANG % ("MATIERES.jherbe", "2")),
           "grain": (TEX % ("SOL.grain.value, SOL.chemins.value", "LINEAR_MIPMAP_NEAREST"), TEX % ("SOL.grain.value, SOL.chemins.value", "LINEAR_MIPMAP_LINEAR"))}
+# l'image en petit : ce qui reste est le prix des triangles et du fond ; un shader changé en route, puis remis
+def shader(noms, avant, apres, ou="fragmentShader"):
+    k = json.dumps([noms, avant, apres, ou])
+    return (f"(() => {{ const [N, a, b, ou] = {k}; for (const n of N) {{ const m = MATIERES[n]; m.__v = m.__v || {{f: m.fragmentShader, v: m.vertexShader, c: m.customProgramCacheKey}}; if (!m[ou].includes(a)) throw n + ' : ' + a; m[ou] = m[ou].split(a).join(b); m.customProgramCacheKey = () => AMBIANCE.cle + b + ou; m.needsUpdate = true; }} return 1; }})()",
+            f"(() => {{ for (const n of {json.dumps(noms)}) {{ const m = MATIERES[n]; m.fragmentShader = m.__v.f; m.vertexShader = m.__v.v; m.customProgramCacheKey = m.__v.c; m.needsUpdate = true; }} return 1; }})()")
+TAILLE = "(() => { const q = %s, w = Math.round(1920 * q), h = Math.round(1080 * q); renderer.setSize(w, h, false); IMAGE.demi.value.set(w / 2, h / 2); IMAGE.taille.value.set(w, h); return 1; })()"
+ESSAIS.update({"petit": (TAILLE % .25, TAILLE % 1), "moyen": (TAILLE % .8333, TAILLE % 1),
+               "feuillesPleines": shader(["jfeuilles"], "if (f.g < .46) discard;", ""), "herbePleine": shader(["jherbe"], "if (t.a < vU.z) discard;", ""),
+               "feuillesVides": shader(["jfeuilles"], "vec4 f = texture2D(page, vU); if (f.g < .46) discard;", "vec4 f = vec4(.5);")})
+
 
 
 def mesure():
