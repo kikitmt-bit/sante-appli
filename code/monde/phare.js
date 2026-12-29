@@ -2,7 +2,7 @@
    Le phare est une petite caméra posée sur le guidon : chaque point du sol sait où il tombe dans son faisceau (une image de 128 points, faite ici), les arbres
    et les barrières le savent à leurs coins (phare, dans ambiances.js). Les autres cyclistes ont le même faisceau, posé sur la route comme un tapis de
    lumière (LUEURS) : un deuxième calcul à chaque point de l'image coûterait trop cher. Les feux rouges : un point par cycliste. */
-const LAMPE = {on: false, cam: new THREE.PerspectiveCamera(52, 1.9, .3, 70), feux: null, autre: 0, vise: new THREE.Vector3()};
+const LAMPE = {on: false, cam: new THREE.PerspectiveCamera(52, 1.9, .3, 70), feux: null, autre: 0, vise: new THREE.Vector3(), loin: 17};   // loin : à combien de mètres devant il vise
 function faisceau() {   // un faisceau de vélo : large et doux en bas, net en haut (il n'éblouit pas), plus vif au milieu
   const n = 128, D = new Uint8Array(n * n * 4), d = (a, b, x) => lisse(a, b, x);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + .5) / n * 2 - 1, y = (j + .5) / n * 2 - 1, large = 1 - d(.30 + .42 * d(-1., .05, y), .62 + .34 * d(-1., .05, y), Math.abs(x)), haut = 1 - d(.02, .5, y), bas = d(-1., -.3, y), coeur = 1 - d(.12, .55, Math.hypot(x * .8, (y + .02) * 1.35));
@@ -39,7 +39,7 @@ const _axe = {f: new THREE.Vector3(), d: new THREE.Vector3(), h: new THREE.Vecto
 /* s : le mètre du cycliste ; lat : son écart à l'axe. Même loin derrière moi : sa lumière arrive avant lui, peu à peu */
 function lueurDevant(s, lat) {
   const loin = ecart(s, S.s); if (!LAMPE.on || LUEURS.n >= LUEURS.max || loin < -64 || loin > VUE.brume) return; const {m, rangs, cols} = LUEURS, P = m.geometry.attributes.position, V = m.geometry.attributes.vise, H = m.geometry.attributes.herbe, {f, d, h, p} = _axe;
-  const ici = pose(s + .55, lat), la = pose(s + 17, trajectoire(s + 17) + lat - trajectoire(s)), y0 = ici.y + .95, tx = 1 / Math.tan(26 * Math.PI / 180); f.set(la.x - ici.x, la.y + .1 - y0, la.z - ici.z).normalize(); d.set(-f.z, 0, f.x).normalize(); h.crossVectors(d, f);
+  const ici = pose(s + .55, lat), la = pose(s + LAMPE.loin, trajectoire(s + LAMPE.loin) + lat - trajectoire(s)), y0 = ici.y + .95, tx = 1 / Math.tan(26 * Math.PI / 180); f.set(la.x - ici.x, la.y + .1 - y0, la.z - ici.z).normalize(); d.set(-f.z, 0, f.x).normalize(); h.crossVectors(d, f);
   let k = LUEURS.n++ * rangs.length * cols;
   for (const r of rangs) {
     const t = s + .55 + r, a = at(t), c = Math.cos(a.h), z = Math.sin(a.h), g = -entre(PISTE.GAUCHE, t), e = entre(PISTE.DROITE, t), l = Math.min(3.2, 1 + r * .3), sol = x => hauteur(a.x + c * x, a.z + z * x);
@@ -64,7 +64,7 @@ function poserFeu(k, x, y, z) { const p = LAMPE.feux.geometry.attributes.positio
 function feuArriere(e, k) { _feu.set(0, .80, -.27).applyMatrix4(e.velo.matrixWorld); poserFeu(k, _feu.x, _feu.y, _feu.z); }
 /* à chaque image, mon vélo étant posé */
 function eclairerRoute(g, e) {
-  if (!LAMPE.on) return; const c = LAMPE.cam, a = at(S.s), v = at(S.s + 17), d = g.position; LAMPE.vise.set(v.x, v.y + .1, v.z);
+  if (!LAMPE.on) return; const c = LAMPE.cam, a = at(S.s), v = at(S.s + LAMPE.loin), d = g.position; LAMPE.vise.set(v.x, v.y + .1, v.z);
   c.position.set(d.x + Math.sin(a.h) * .55, d.y + .95, d.z - Math.cos(a.h) * .55); c.lookAt(LAMPE.vise); c.updateMatrixWorld(); PHARE.uPhare.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
   LAMPE.feux.visible = true; feuArriere(e, 0); LUEURS.n = 0; if (LAMPE.autre-- <= 0) poserFeu(1, 0, -9999, 0);   // autre : le deuxième cycliste vient d'être posé (second.js)
 }

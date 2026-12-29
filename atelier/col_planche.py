@@ -89,11 +89,12 @@ def touffes():
     for i_ in range(16):   # deux jeux de huit : la carte graphique prend l'un ou l'autre, à l'endroit ou retourné, d'après la place de la touffe (jherbe, col.js) ; avec un seul dessin par sorte, on voyait la même touffe partout (Kiki, 29/12)
         k, deux = i_ % 8, i_ >= 8
         if k == 0: h = np.random.default_rng(31 if deux else 9)
-        A, K = np.zeros((n, n), "f4"), np.ones((n, n, 3), "f4") * .7; vert = (1, 1, 1) if k in (0, 1, 2) else (.72, .98, .38)
+        A, K = np.zeros((n, n), "f4"), np.ones((n, n, 3), "f4") * .7; bord = np.random.default_rng(700 + i_)   # aucun brin ne sort de sa case : coupé net par le bord, il faisait des murs d'herbe tout droits au loin (30/12)
+        vert = (1, 1, 1) if k in (0, 1, 2) else (.72, .98, .38)
         def forme(P, c): q = [np.round(np.asarray(P) * 16).astype(np.int32)]; cv2.fillPoly(A, q, 1., cv2.LINE_AA, 4); cv2.fillPoly(K, q, tuple(float(v) for v in c), cv2.LINE_AA, 4)
         def ovale(x, y, r, r2, c, w=0.): [cv2.ellipse(I_, (int(x * 16), int(y * 16)), (int(r * 16), int(r2 * 16)), w, 0, 360, v, -1, cv2.LINE_AA, 4) for I_, v in ((K, tuple(float(q) for q in c)), (A, 1.))]
         def brin(x0, lg, a, w, ton, plie=1., c=None):
-            t = np.linspace(0, 1, 11); pied = n - 2 - n * (1.05 * (x0 - .5) ** 2 + h.uniform(0, .055)); X = x0 * n + np.sin(a) * lg * t + np.sign(a) * plie * 60 * t ** 2.6 * min(1, abs(a) * 3 + .3); Y = pied - np.cos(a) * lg * t + plie * abs(a) * 70 * t ** 2.8; l = w * (1 - t ** 1.7) * np.clip(.30 + t * 4, 0, 1) + .5; to = ton * ((.90 + .22 * t) if k in (1, 7) else (.82 + .34 * t)); c = vert if c is None else c
+            t = np.linspace(0, 1, 11); pied = n - 2 - n * (1.05 * (x0 - .5) ** 2 + h.uniform(0, .055)); X = x0 * n + np.sin(a) * lg * t + np.sign(a) * plie * 60 * t ** 2.6 * min(1, abs(a) * 3 + .3); X = x0 * n + (X - x0 * n) * min(1., (n * bord.uniform(.40, .47) - abs(x0 * n - n / 2) * (1 if (X[-1] > x0 * n) == (x0 > .5) else -1)) / max(1., abs(X[-1] - x0 * n))); Y = pied - np.cos(a) * lg * t + plie * abs(a) * 70 * t ** 2.8; l = w * (1 - t ** 1.7) * np.clip(.30 + t * 4, 0, 1) + .5; to = ton * ((.90 + .22 * t) if k in (1, 7) else (.82 + .34 * t)); c = vert if c is None else c
             for i in range(10): forme([(X[i] - l[i], Y[i]), (X[i] + l[i], Y[i]), (X[i + 1] + l[i + 1], Y[i + 1]), (X[i + 1] - l[i + 1], Y[i + 1])], [min(1.6, v * to[i]) for v in c])
             return X[-1], Y[-1], a
         nb, l0, l1, w, ev = [(170, .58, .97, 7.6, .50), (210, .32, .62, 7, .82), (140, .48, .80, 7, .50), (140, .40, .70, 7.4, .66), (140, .40, .68, 7.4, .66), (56, .28, .50, 9, .86), (24, .22, .42, 12.5, .95), (180, .22, .43, 7.6, .92)][k]

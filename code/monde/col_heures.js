@@ -70,9 +70,10 @@
 /* ---- les phares des autres, la nuit (Kiki, 29/12) ; au petit col seulement, les autres circuits gardent phare.js tel quel ----
    Leur lumière s'ajoutait à la mienne : à plusieurs, la route devenait blanche. Elle s'efface maintenant là où mon phare éclaire déjà, et ne s'additionne plus tout à fait (« écran » : jamais plus que la pleine lumière).
    Et sur le pont, la route n'a pas de bords d'herbe (largeur zéro dans route.bin) : le halo s'y pinçait en pointe, d'où des triangles sombres. Il y garde maintenant la largeur du goudron et s'arrête aux murets.
+   Chacun vise 10 m devant lui, et non plus 17 : au carrefour de la vallée, le faisceau passait par-dessus le virage et éclairait le pré (30/12).
    Ailleurs, il s'éteint à un mètre de la route : tendu plus loin dans l'herbe, il coupait chaque touffe en deux, le pied clair et le haut sombre. */
 {
-  const PONT = [47.5, 71.9], creer0 = creerLueurs, devant0 = lueurDevant, surPont = t => { const m = (t % LONG + LONG) % LONG; return m > PONT[0] && m < PONT[1]; };
+  LAMPE.loin = 10; const PONT = [47.5, 71.9], creer0 = creerLueurs, devant0 = lueurDevant, surPont = t => { const m = (t % LONG + LONG) % LONG; return m > PONT[0] && m < PONT[1]; };
   const bords = n => { const B = Float32Array.from(PISTE[n]); let v = B.find(x => x > 0); for (let i = 0; i < B.length; i++) if (B[i] > 0) v = B[i]; else B[i] = v; PISTE[n] = B; };
   creerLueurs = () => { creer0(); bords("GAUCHE"); bords("DROITE"); const m = LUEURS.m.material; m.uniforms.uPhare = PHARE.uPhare; m.blendDst = THREE.OneMinusSrcColorFactor;
     m.vertexShader = m.vertexShader.replace("varying vec3 vP;", "varying vec3 vP; varying vec4 vMoi;").replace("vP = vise;", "vP = vise; vMoi = uPhare * vec4(position, 1.);");
