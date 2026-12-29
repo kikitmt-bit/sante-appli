@@ -5,7 +5,7 @@
    Gardé sur l'appareil : bulle_vus_v1 = ["nez:rond", "velo.cadre:vtt", …], les pièces déjà vues. */
 const CLE_VUS = "bulle_vus_v1", CUEILLIR = L => L.split(" ");
 /* la première fois, rien n'est noté : tout passe pour déjà vu, sauf ce qui arrive avec cette version-ci */
-const ARRIVAGE = {nez: CUEILLIR("petit retrousse droit busque large"), oreilles: CUEILLIR("petites grandes decollees"), marques: CUEILLIR("supporter creme rousseur pansement boucle grain"), barbe: CUEILLIR("guidon gauloise bouc brosse ombre fine favoris")};   // les plus drôles d'abord
+const ARRIVAGE = {yeux: CUEILLIR("fatigues percants malicieux normaux"), sourcils: CUEILLIR("leve epais fronces normaux"), bouche: CUEILLIR("travers bourrue souriante neutre")};   // les plus marqués d'abord
 const NOUVEAU = {vus: null, n: null};
 const cleFamille = f => (f.velo ? "velo." : "") + f.k, ouvertes = f => Object.keys(piecesDe(f).choix).filter(v => pieceOuverte(f.k, v));
 function vusVestiaire() {

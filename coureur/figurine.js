@@ -25,6 +25,7 @@ window.Figurine = (function () {
   const PIECES = {
     peau: { nom: "Peau", couleurs: ["#F6D2B4", "#EDBB94", "#D49A6E", "#B47A50", "#8A5636", "#5E3A24"] },
     yeux: { nom: "Yeux", choix: noms(VISAGES.YEUX) },
+    sourcils: { nom: "Sourcils", choix: noms(VISAGES.SOURCILS) },
     iris: { nom: "Couleur des yeux", couleurs: ["#3A2A1E", "#3A78C8", "#3E9A5A", "#8A5A2E", "#7A4AC8"] },
     bouche: { nom: "Bouche", choix: noms(VISAGES.BOUCHES) },
     nez: { nom: "Nez", choix: noms(VISAGES.NEZ) },
@@ -44,7 +45,7 @@ window.Figurine = (function () {
     extras: { nom: "Petits plus", plusieurs: true, choix: noms(HABITS.PLUS), lieux: Object.fromEntries(Object.entries(HABITS.PLUS).map(([k, p]) => [k, p.lieu])) },
   };
   const COULEURS = ["#E8483C", "#F2C230", "#2FA8B8", "#3A63C8", "#1E2B48", "#2B9A5E", "#E9579B", "#8A5CD0", "#F2F0E8", "#1C1C22", "#F08A2C", "#7FD34E"];
-  const FICHE_DEFAUT = { peau: "#EDBB94", yeux: "ovales", iris: "#3A2A1E", bouche: "sourire", nez: "rond", oreilles: "normales", marques: [], coiffure: "courte", cheveux: "#6A4228", barbe: "aucune",
+  const FICHE_DEFAUT = { peau: "#EDBB94", yeux: "fatigues", sourcils: "leve", iris: "#3A2A1E", bouche: "travers", nez: "rond", oreilles: "normales", marques: [], coiffure: "courte", cheveux: "#6A4228", barbe: "aucune",
     tete: "route", tete_couleur: "#F2F0E8", lunettes: "sport", haut: "maillot", motif: "uni", couleurs: ["#E8483C", "#F2F0E8", "#1C1C22"], numero: 23,
     bas: "cuissard", bas_couleurs: ["#1C1C22", "#E8483C"], chaussettes: "basses", chaussettes_couleur: "#F2F0E8", chaussures: "velo", chaussures_couleur: "#F2F0E8",
     gants: "mitaines", gants_couleur: "#1C1C22", extras: [] };
@@ -765,7 +766,7 @@ window.Figurine = (function () {
 
   /* ---------- la tête, sur son gabarit : visage, cheveux, barbe, couvre-chef, lunettes ----------
      Tout se place en longitude / latitude sur LA tête (Gabarit.tete) : lon 0 = le milieu du visage, ± = vers sa gauche / sa droite ;
-     lat 90 = le sommet, -90 = sous le menton. Repères : yeux lon ±21 lat 3, sourcils lat 16, nez lat -11, bouche lat -29,
+     lat 90 = le sommet, -90 = sous le menton. Repères : yeux lon ±18 lat 1, sourcils lat 16, nez lat -11, bouche lat -29,
      oreilles lon ±90 lat -2, ligne des cheveux lat 31 devant. Les cheveux ont une épaisseur en chaque point ; tout ce qui va sur la
      tête se pose AU-DESSUS (casque), d'où « eps » = l'épaisseur des cheveux dessous + une marge. */
   const LIGNE = { normale: courbe([[0, 31], [40, 26], [70, 17], [95, 14.5], [120, -8], [150, -30], [180, -38]]),
@@ -890,9 +891,9 @@ window.Figurine = (function () {
     if (!cv.longue && cv.sorte !== "afro" && !COIFFE(f).oreilles && !["aero", "foot"].includes(f.tete)) for (const s of [-1, 1]) lobes.push([s, VISAGES.oreille(o, s)]);   // sous les cheveux longs ou un casque qui les couvre, on ne les voit pas
     const dessusNez = VISAGES.nez(o); VISAGES.joues(o);
     // derrière un écran (les lunettes de sport, la visière de l'aéro), les yeux ne se voient jamais
-    const masque = f.lunettes === "sport" || f.tete === "aero" || !!(CHAPEAUX.LUNETTES[f.lunettes] || {}).masque, bouche = VISAGES.BOUCHES[f.bouche] || VISAGES.BOUCHES.sourire;
-    if (!masque) for (const s of [1, -1]) (VISAGES.YEUX[f.yeux] || VISAGES.YEUX.ovales).oeil(o, s);
-    VISAGES.sourcils(o, bouche.humeur, f.yeux === "grands"); bouche.faire(o);
+    const masque = f.lunettes === "sport" || f.tete === "aero" || !!(CHAPEAUX.LUNETTES[f.lunettes] || {}).masque;
+    if (!masque) for (const s of [1, -1]) (VISAGES.YEUX[f.yeux] || VISAGES.YEUX.fatigues).oeil(o, s);
+    (VISAGES.SOURCILS[f.sourcils] || VISAGES.SOURCILS.leve).faire(o); (VISAGES.BOUCHES[f.bouche] || VISAGES.BOUCHES.travers).faire(o);
     (VISAGES.BARBES[f.barbe] || VISAGES.BARBES.aucune).faire?.(o);
     for (const k of f.marques) VISAGES.MARQUES[k].faire(o, dessusNez, lobes);
 
@@ -1162,7 +1163,7 @@ window.Figurine = (function () {
   // une fiche tirée au hasard (pour les pelotons, et pour s'amuser au vestiaire)
   function auHasard(graine = 1) {
     let s = graine * 9301 + 49297; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280, un = o => { const k = Object.keys(o); return k[Math.floor(r() * k.length)]; }, coul = L => L[Math.floor(r() * L.length)];
-    return { peau: coul(PIECES.peau.couleurs), yeux: un(PIECES.yeux.choix), iris: coul(PIECES.iris.couleurs), bouche: un(PIECES.bouche.choix), nez: un(PIECES.nez.choix), oreilles: un(PIECES.oreilles.choix), marques: r() < .35 ? [un(PIECES.marques.choix)] : [], coiffure: un(PIECES.coiffure.choix), cheveux: coul(PIECES.cheveux.couleurs),
+    return { peau: coul(PIECES.peau.couleurs), yeux: un(PIECES.yeux.choix), sourcils: un(PIECES.sourcils.choix), iris: coul(PIECES.iris.couleurs), bouche: un(PIECES.bouche.choix), nez: un(PIECES.nez.choix), oreilles: un(PIECES.oreilles.choix), marques: r() < .35 ? [un(PIECES.marques.choix)] : [], coiffure: un(PIECES.coiffure.choix), cheveux: coul(PIECES.cheveux.couleurs),
       barbe: r() < .6 ? "aucune" : un(PIECES.barbe.choix), tete: r() < .7 ? "route" : un(PIECES.tete.choix), tete_couleur: coul(COULEURS), lunettes: un(PIECES.lunettes.choix), haut: r() < .7 ? "maillot" : un(PIECES.haut.choix),
       motif: un(PIECES.motif.choix), couleurs: [coul(COULEURS), coul(COULEURS), coul(COULEURS)], numero: 1 + Math.floor(r() * 98), bas: r() < .75 ? "cuissard" : un(PIECES.bas.choix), bas_couleurs: ["#1C1C22", coul(COULEURS)],
       chaussettes: un(PIECES.chaussettes.choix), chaussettes_couleur: coul(COULEURS), chaussures: r() < .7 ? "velo" : un(PIECES.chaussures.choix), chaussures_couleur: coul(COULEURS), gants: un(PIECES.gants.choix), gants_couleur: coul(COULEURS),

@@ -43,7 +43,8 @@ const RAYONS = [
   {nom: "Visage", titre: "Ton visage", image: "visage", familles: [
     {k: "coiffure", nom: "Cheveux", vue: "coiffure", sans: TETE_NUE, teintes: [["cheveux", null, "Leur couleur"]]},
     {k: "barbe", nom: "Barbe", vue: "visage", sans: TETE_NUE},
-    {k: "yeux", nom: "Yeux", vue: "visage", sans: TETE_NUE, teintes: [["iris", null, "Leur couleur", f => !/^(points|rieurs)$/.test(f.yeux)]]},
+    {k: "yeux", nom: "Yeux", vue: "visage", sans: TETE_NUE, teintes: [["iris", null, "Leur couleur"]]},
+    {k: "sourcils", nom: "Sourcils", vue: "visage", sans: TETE_NUE},
     {k: "bouche", nom: "Bouche", vue: "visage", sans: TETE_NUE},
     {k: "nez", nom: "Nez", vue: "nez", sans: TETE_NUE},
     {k: "oreilles", nom: "Oreilles", vue: "oreille", sans: OREILLE_NUE},
@@ -103,7 +104,7 @@ function tirerTenue(corps, velo, rayon) {
     if (G) { const C = Object.keys(piecesDe(G).choix); F[x][k] = (F[x][k] || []).filter(q => !C.includes(q)).concat(G.lieux.map(l => un(["", ...C.filter(q => Q.lieux[q] === l && pieceOuverte(k, q))])).filter(Boolean)); continue; }
     if (rayon) { if (Q.plusieurs) v = Object.keys(Q.choix).filter(() => Math.random() < .3).join() || "-"; else v = un(Object.keys(Q.choix)); }   // un seul rayon : tout le rayon
     F[x][k] = Q.plusieurs ? v.split(",").filter(q => q in Q.choix && pieceOuverte(k, q)) : v in Q.choix && pieceOuverte(k, v) ? v : F[x][k]; }
-  if (rayon && cles.corps.has("coiffure")) { const V = Figurine.auHasard(1 + Math.floor(Math.random() * 99999)); for (const k of ["peau", "yeux", "iris", "bouche", "nez", "oreilles", "marques", "coiffure", "cheveux", "barbe"]) corps[k] = V[k]; return; }
+  if (rayon && cles.corps.has("coiffure")) { const V = Figurine.auHasard(1 + Math.floor(Math.random() * 99999)); for (const k of ["peau", "yeux", "sourcils", "iris", "bouche", "nez", "oreilles", "marques", "coiffure", "cheveux", "barbe"]) corps[k] = V[k]; return; }
   // les couleurs : un seul rayon prend celles de ce qu'on porte déjà
   const [m1, m2, m3] = corps.couleurs;
   if (prend("corps", "haut")) corps.couleurs = [p, c, a]; if (prend("corps", "tete")) corps.tete_couleur = rayon ? un([m1, m2, m3]) : un([c, c, p]);

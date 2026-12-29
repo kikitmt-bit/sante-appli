@@ -41,10 +41,17 @@ function ecrireTenue(t){
   const part=(s,vieux)=>Object.fromEntries(Object.entries(t[s]).filter(([k])=>D_ORIGINE[s].includes(k)===vieux));
   return ecrireReglage(CLE_GARAGE,{corps:part("corps",false),velo:part("velo",false)})&&ecrireReglage(CLE_TENUE_BULLE,{corps:part("corps",true),velo:part("velo",true)});
 }
+/* les visages d'avant le 29/12, gardés sur un appareil : leur équivalent dans la famille d'aujourd'hui ; celui de départ devient le nouveau visage de départ */
+const VISAGE_AVANT={yeux:{grands:"normaux",points:"normaux",mi:"fatigues",rieurs:"malicieux",clin:"malicieux"},bouche:{dents:"souriante",malin:"travers",langue:"neutre",effort:"bourrue",o:"neutre"}};
+function visageActuel(c){
+  if(!c||typeof c!=="object"||"sourcils" in c)return c; const r=Object.assign({},c);
+  for(const k in VISAGE_AVANT)if(VISAGE_AVANT[k][c[k]]){r[k]=VISAGE_AVANT[k][c[k]];r.sourcils="normaux";}
+  return r;
+}
 function tenueBulle(choix=lireTenue(),ami=false,essai=false){   // essai : une tenue gardée au vestiaire, relue telle quelle ; ami : celle reçue de l'autre joueur (ami.js) ; sans choix, l'équipement du compagnon
   const base=equipementPuys(ami);
   if(!choix || !ami && !essai && (PARAMS.has("diag")))return base;
-  const corps=ficheCompletee(choix.corps,base.corps,Figurine.PIECES);
+  const corps=ficheCompletee(visageActuel(choix.corps),base.corps,Figurine.PIECES);
   const velo=ficheCompletee(choix.velo,base.velo,VeloPop.PIECES);
   if(!["fin","sport","solide"].includes(corps.profilBD))corps.profilBD=base.corps.profilBD;
   const valide=c=>typeof c==="string" && /^#[a-f0-9]{6}$/i.test(c);
@@ -63,7 +70,7 @@ function equipementPuys(ami) {
     couleurs: lac ? ["#376961","#F9EBCB","#95C9CD"] : ["#173E50","#F5E9CA","#F29D43"],
     bas_couleurs: lac ? ["#24354B","#9BC7CB"] : ["#182638","#346B6A"],
     tete_couleur: lac ? "#274354" : "#F1ECDA", chaussettes:"hautes", chaussettes_couleur:"#F5E9CA"
-  });
+  }, lac ? {yeux:"normaux",sourcils:"normaux",bouche:"souriante"} : {});
   const velo = Object.assign({}, VeloPop.FICHE_DEFAUT, lac ?
     {cadre:"vtt",largeur:"vtt",pneus:"crampons",guidon:"plat",roues:"branches5",extras:["sacoche"]} :
     {roues:"rayons",extras:["bidon","sacoche"]}, {

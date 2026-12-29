@@ -1,17 +1,16 @@
 /* ============ le visage : le nez, les oreilles, les yeux, les sourcils, la bouche, les joues ============
    (25/12, Kiki : « le nez est mal fait, les oreilles sont mal faites, les expressions sont mal faites, c'est pas très fun ») Un visage de
    bande dessinée : un vrai nez rond, des oreilles à ourlet, de grands yeux nets, une bouche et des sourcils qui jouent ensemble.
-     YEUX      yeux(o, s) dessine l'œil du côté s ; rien : c'est un œil fermé
-     BOUCHES   faire(o) la dessine ; sourcils : l'humeur qui va avec (HUMEURS), pour que tout le visage dise la même chose
+     YEUX      oeil(o, s) dessine l'œil du côté s
+     SOURCILS, BOUCHES   faire(o) les dessine ; reserve : pas proposée au vestiaire
      NEZ, OREILLES   des mesures, une seule fabrique ; BARBES, MARQUES (taches de rousseur, pansement…)   faire(o) les pose
-   Tout est en degrés sur la tête (gabarit.js : lon 0 = le milieu du visage, lat 90 = le sommet). Repères : yeux ±19.5 / 1, sourcils 16, bout du nez -13,
+   Tout est en degrés sur la tête (gabarit.js : lon 0 = le milieu du visage, lat 90 = le sommet). Repères : yeux ±18.2 / 1, sourcils 16, bout du nez -13,
    bas du nez -21, bouche -33, menton -55, oreilles ±94 / -4. L'établi o (figurine.js) : T la tête, peauVue la peau telle qu'elle est
    dessinée (des facettes : ce qui est peint à plat s'y pose, à un ou deux millimètres), tache et trait (peindre à plat), nappe, relief, mettre, piece. fin : 1 en jeu, 2 au vestiaire. */
 const VISAGES = (function () {
   "use strict";
-  const PI = Math.PI, D = PI / 180, ENCRE = "#1B1722", BLANC = "#FFFBF0", ROUGE = "#7E2430", LANGUE = "#E07A78";
+  const PI = Math.PI, D = PI / 180, ENCRE = "#1B1722", BLANC = "#FBF6E9", LANGUE = "#E07A78";
   const lis = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const OEIL = 19.5, HAUT = 1;
   // un ovale : n coins, coupé en haut à la hauteur h (une paupière) ; carre : 2 un ovale, plus : des coins plus pleins
   const ovale = (x, y, rx, ry, n = 14, q = {}) => Array.from({ length: n }, (_, k) => { const a = 2 * PI * (k + .5) / n, c = Math.cos(a), s = Math.sin(a), e = 2 / (q.carre || 2), px = Math.sign(c) * Math.pow(Math.abs(c), e), py = Math.sign(s) * Math.pow(Math.abs(s), e);
     return [x + rx * px, Math.min(q.h ?? 99, y + ry * py * (py < 0 ? q.bas || 1 : 1))]; });
@@ -112,52 +111,82 @@ const VISAGES = (function () {
     gauloise: { nom: "Gauloise", faire: o => lame(o, LAMES.tombante) },
   };
 
-  /* ---------- les yeux ---------- */
-  // la paupière du haut : un trait plein, plus épais vers la tempe, qui dépasse un peu ; h(x) son arc, x de -1 (vers le nez) à 1 (la tempe)
-  const cils = (o, s, rx, h, ep, x0 = -1, x1 = 1.12) => o.trait(Array.from({ length: 9 }, (_, k) => { const x = x0 + (x1 - x0) * k / 8; return [s * (OEIL + rx * x), h(x), ep * (.35 + .65 * lis(-1, .7, x)) * lis(1.25, .8, x) + .25]; }), .0052, ENCRE, "paupiere");
-  const ouvert = (o, s, rx, ry, q = {}) => { const x = s * OEIL, bas = q.bas || .82, regard = x - s * rx * .10, haut = q.haut ?? 1, y = HAUT, arc = t => y + ry * haut * Math.sqrt(Math.max(0, 1 - Math.min(1, t * t))), h = q.haut === undefined ? undefined : y + ry * haut;
-    const coupe = L => h === undefined ? L : L.map(([a, b]) => [a, Math.min(b, y + ry * haut * (1 - .25 * Math.pow((a - x) / rx, 2)))]);
-    o.tache(coupe(ovale(x, y, rx, ry, 16, { bas })), .0022, BLANC, "oeil"); const ri = q.iris || .56;
-    o.tache(coupe(ovale(regard, y - ry * .02, rx * ri, ry * ri * 1.02, 12)), .0032, o.f.iris, "iris"); o.tache(coupe(ovale(regard, y - ry * .02, rx * ri * .62, ry * ri * .66, 10)), .0042, ENCRE, "pupille");
-    if (haut > .5) o.tache(ovale(regard - rx * .17, y + ry * .26 * haut, rx * .16, ry * .17, 7), .0052, "#FFFFFF", "reflet");
-    cils(o, s, rx, h === undefined ? t => y + (ry + .5) * Math.sqrt(Math.max(0, 1 - Math.min(1, Math.pow(t / 1.14, 2)))) : t => y + ry * haut * (1 - .25 * t * t), q.trait || 2.1); };
-  const rieur = (o, s, l = 7.4) => o.trait(Array.from({ length: 9 }, (_, k) => { const x = -1 + k / 4; return [s * OEIL + l * x, HAUT - 2.2 + 5.6 * (1 - x * x), 2.1 * (1 - .55 * x * x)]; }), .004, ENCRE, "paupiere");
+  /* ---------- la patte des visages (29/12, la ligne « blasé » choisie par Kiki : des visages marqués, qui font passer une émotion) ----------
+     Tout est tracé par des courbes douces qui passent par quelques points [x, y, épaisseur], en degrés ; deux fois moins de coins en jeu qu'au vestiaire. Un pli de la peau est de la
+     couleur de la peau, plus chaude et plus foncée : jamais noir, jamais rouge. Les yeux, les sourcils et la bouche se choisissent chacun de leur côté : tout doit aller avec tout. */
+  const doux = (P, n) => { const R = [], N = P.length;
+    for (let i = 0; i < N - 1; i++) { const z = P[Math.max(0, i - 1)], a = P[i], b = P[i + 1], c = P[Math.min(N - 1, i + 2)]; for (let k = 0; k < n; k++) { const t = k / n; R.push(a.map((_, q) => .5 * (2 * a[q] + (b[q] - z[q]) * t + (2 * z[q] - 5 * a[q] + 4 * b[q] - c[q]) * t * t + (3 * a[q] - z[q] - 3 * b[q] + c[q]) * t * t * t))); } }
+    R.push(P[N - 1]); return R; };
+  const ligne = (o, L, col, nom = "bouche", eps = .003, n = o.fin > 1 ? 5 : 2) => o.trait(doux(L, n).map(([x, y, e]) => [x, y, Math.max(.12, e)]), eps, col, nom);
+  const clarte = o => { const n = parseInt(o.peau.slice(1), 16); return .3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255); };
+  const PLIS = [.16, .26, .44, .6, .78];   // cinq forces de pli, pas une de plus : les cyclistes qu'on croise n'ont que 64 teintes chacun (atelier/adversaires.py)
+  const creux = (o, f) => { const k = PLIS.reduce((a, b) => Math.abs(b - f) < Math.abs(a - f) ? b : a); return clarte(o) < 110 ? o.melange(o.peau, "#1A0B08", k * .85) : o.melange(o.peau, "#7A3A2A", k); };
+  const levre = o => clarte(o) < 80 ? "#C27C6E" : clarte(o) < 110 ? "#2E1012" : "#4A1A20";   // une bouche qui se lit sur toutes les peaux
+
+  /* ---------- les yeux ----------
+     cx, cy : son milieu ; r : sa demi-largeur ; haut(x), bas(x) : ses bords, x de -1 (le nez) à 1 (la tempe) ; plein : l'œil sous la paupière quand elle tombe ; creuse, fonce : la paupière,
+     jusqu'où elle monte, de combien elle est plus foncée ; ombre : celle de la paupière sur le blanc ; iris : [x, y, rx, ry] ; cil : le trait du haut ; plis : [ses points, sa force] */
+  const amande = (h, p) => x => h * Math.pow(Math.max(0, 1 - x * x), p);
+  const rond = (x, y, rx, ry, n) => Array.from({ length: n }, (_, k) => { const a = 2 * PI * (k + .5) / n; return [x + rx * Math.cos(a), y + ry * Math.sin(a)]; });
+  const oeil = q => (o, s) => {
+    const N = o.fin > 1 ? 18 : 10, n = o.fin > 1 ? 28 : 14, X = Array.from({ length: N + 1 }, (_, k) => -Math.cos(PI * k / N)), I = X.slice(1, -1).reverse(), P = L => L.map(([x, y, ...e]) => [s * (q.cx + x), q.cy + y, ...e]), au = y => [s * q.cx, q.cy + y], r = q.r;
+    const H = x => Math.max(q.bas(x), Math.min(q.haut(x), q.plein ? q.plein(x) : 99)), coupe = L => L.map(([x, y]) => { const u = Math.max(-1, Math.min(1, x / r)); return [x, Math.max(q.bas(u), Math.min(H(u), y))]; });
+    o.tache(P([...X.map(x => [x * (r + .5), Math.max(q.creuse(x), q.haut(x))]), ...I.map(x => [x * (r + .3), q.haut(x) - .4])]), .0018, creux(o, q.fonce), "oeil", au((q.creuse(0) + q.haut(0)) / 2));
+    o.tache(P([...X.map(x => [x * r, H(x)]), ...I.map(x => [x * r, q.bas(x)])]), .0024, BLANC, "oeil", au((H(0) + q.bas(0)) / 2));
+    o.tache(P([...X.map(x => [x * r, H(x)]), ...I.map(x => [x * r, Math.max(q.bas(x), H(x) - q.ombre * Math.sqrt(1 - x * x))])]), .0030, o.melange(BLANC, "#5B6B8C", .38), "oeil", au(H(0) - q.ombre / 2));
+    const [ix, iy, rx, ry] = q.iris;
+    o.tache(P(coupe(rond(ix, iy, rx, ry, n))), .0040, o.assombrir(o.f.iris, .55), "iris"); o.tache(P(coupe(rond(ix, iy, rx * .8, ry * .8, n))), .0048, o.f.iris, "iris");
+    o.tache(P(coupe(rond(ix, iy, q.pupille, q.pupille, n - 4))), .0064, ENCRE, "pupille"); o.tache(P(rond(ix - 1.3, iy + q.reflet, .78, .78, 8)), .0074, "#FFFFFF", "reflet");
+    ligne(o, P(q.cil), ENCRE, "paupiere", .0084); for (const [L, k] of q.plis) ligne(o, P(L), creux(o, k), "paupiere", .0084);
+  };
   const YEUX = {
-    ovales: { nom: "Vifs", oeil: (o, s) => ouvert(o, s, 6.7, 7, { haut: .86 }) },
-    grands: { nom: "Grands", oeil: (o, s) => ouvert(o, s, 8.8, 10.4, { iris: .60 }) },
-    points: { nom: "Points", oeil(o, s) { o.tache(ovale(s * OEIL, HAUT, 2.7, 4.2, 12), .003, ENCRE, "oeil"); o.tache(ovale(s * OEIL - .7, HAUT + 1.7, .85, 1.1, 6), .0042, "#FFFFFF", "reflet"); } },
-    mi: { nom: "Tranquilles", oeil: (o, s) => ouvert(o, s, 7.2, 7.4, { haut: .22, trait: 1.9 }) },
-    rieurs: { nom: "Rieurs", oeil: (o, s) => rieur(o, s) },
-    clin: { nom: "Clin d'œil", oeil: (o, s) => s < 0 ? rieur(o, s, 7) : ouvert(o, s, 7, 7.6) },
+    fatigues: { nom: "Fatigués", oeil: oeil({ cx: 18.2, cy: 1.2, r: 9.2, haut: x => 1.9 - 1.1 * x - x * x, plein: x => 9 * Math.sqrt(1 - x * x) + .2, bas: amande(-6.4, .55), creuse: amande(8, .55), fonce: .26, ombre: 1.5, iris: [-1, -.9, 4.2, 4.4], pupille: 1.9, reflet: 1.2,
+      cil: [[-9.6, 1, .6], [-5, 2.7, 1.7], [1, 2, 2.1], [6, .5, 2], [10.6, -1.9, .7]],
+      plis: [[[[-7.6, 6.6, .2], [-2, 8.7, .8], [4.5, 7.8, .8], [9.6, 3.6, .2]], .62], [[[-7.6, -4.8, .2], [0, -6.8, .7], [8.2, -4.2, .2]], .75], [[[-8.2, -7.4, .2], [-3, -10.6, 1.1], [3, -10.8, 1.1], [8.4, -8, .2]], .46], [[[-4.2, -13, .2], [1.5, -13.8, .8], [6.4, -11.9, .2]], .34]] }) },
+    normaux: { nom: "Normaux", oeil: oeil({ cx: 18.2, cy: 1, r: 9, haut: amande(4.5, .55), bas: amande(-5.5, .6), creuse: amande(7.2, .6), fonce: .16, ombre: 1.4, iris: [-.8, -.1, 4.1, 4.3], pupille: 1.85, reflet: 1.5,
+      cil: [[-9.4, -.1, .5], [-6.2, 3.5, 1.5], [-.5, 4.8, 2], [5.6, 3.5, 2], [10.3, -.4, .6]],
+      plis: [[[[-6.8, 6.2, .2], [-.6, 8, .8], [5.4, 6.6, .8], [9.8, 3, .2]], .54], [[[-7, -4.1, .2], [0, -5.9, .6], [7.8, -3.6, .2]], .7], [[[-5.8, -8, .2], [-.6, -9.2, .7], [4.6, -8.6, .2]], .26]] }) },
+    percants: { nom: "Perçants", oeil: oeil({ cx: 18.4, cy: .8, r: 9.4, haut: x => 2.5 + .9 * x - 1.2 * x * x, plein: x => amande(7, .55)(x) - .6 * (1 - x), bas: x => amande(-3.9, .6)(x) - .5 * (1 - x), creuse: x => amande(5.4, .6)(x) + .5 * x, fonce: .22, ombre: 1.3, iris: [-1, -.6, 3.9, 4.1], pupille: 1.75, reflet: 1.2,
+      cil: [[-9.8, -1.6, .5], [-6.4, 1.2, 1.7], [-.6, 2.7, 2.2], [5.4, 2.9, 2.2], [10.6, 1.2, .7]],
+      plis: [[[[-6.4, 4.4, .2], [0, 6.2, .8], [6, 6, .8], [10.4, 3.6, .2]], .55], [[[-7.4, -4.2, .2], [0, -4.9, .8], [8.4, -1.8, .2]], .8], [[[-7.8, -6.2, .2], [-2.4, -8.2, 1], [4.4, -7.4, .2]], .42]] }) },
+    malicieux: { nom: "Malicieux", oeil: oeil({ cx: 18.2, cy: 1, r: 9, haut: amande(4.9, .6), bas: x => -1.7 - .5 * x + 1.5 * x * x, plein: amande(9, .5), creuse: amande(6.9, .6), fonce: .16, ombre: 1.4, iris: [-.4, .5, 4.1, 4.3], pupille: 1.85, reflet: 1.4,
+      cil: [[-9.4, -.6, .5], [-6, 3.8, 1.5], [-.5, 5.2, 1.9], [5.4, 3.8, 1.9], [10.2, -.9, .6]],
+      plis: [[[[-6.6, 6.2, .2], [-.6, 8.1, .8], [5.4, 6.6, .8], [9.8, 3, .2]], .5], [[[-8.2, -1.2, .3], [-1, -2.1, 1], [8.2, -1.2, .3]], .8], [[[-7.6, -4.6, .2], [-1, -6.4, 1.2], [7.6, -4.4, .2]], .46], [[[11.8, .4, .15], [14.2, 1.6, .8], [16.4, 3.6, .15]], .42], [[[11.8, -1.8, .15], [14.4, -2.2, .8], [17, -1.8, .15]], .42]] }) },
   };
 
-  /* ---------- les sourcils : [milieu, bout du nez, bout de la tempe] (degrés), son arc ; un[1] : seulement celui de gauche ---------- */
-  const HUMEURS = { content: { h: 16, i: -.2, e: -2.2, arc: 1.6 }, ravi: { h: 18.4, i: -1.2, e: -3.2, arc: 2 }, surpris: { h: 20.5, i: -.8, e: -2.6, arc: 2.4 }, resolu: { h: 13.6, i: -2.6, e: .9, arc: .5 }, malin: { h: 14.4, i: -1.8, e: .4, arc: .8, un: { h: 19, i: -1, e: -1.6, arc: 2.2 } }, tranquille: { h: 14.6, i: .3, e: -2, arc: .9 } };
-  function sourcils(o, humeur, grands) {
-    const col = o.assombrir(o.f.cheveux, .62), H = HUMEURS[humeur] || HUMEURS.content;
-    for (const s of [1, -1]) { const q = s > 0 && H.un || H, l = 8.6, dy = grands ? 2.6 : 0;
-      o.trait(Array.from({ length: 8 }, (_, k) => { const x = -1 + 2 * k / 7, bout = x < 0 ? q.i * x * x : q.e * x * x; return [s * (OEIL + .6 + l * x), q.h + dy + bout + q.arc * (1 - x * x) - .6, (3.3 - 1.5 * lis(-.2, 1, x)) * lis(-1.35, -.8, x) * lis(1.3, .75, x)]; }), .0046, col, "sourcil"); }
-  }
+  /* ---------- les sourcils : le gauche, puis le droit s'il est différent ; du nez vers la tempe ---------- */
+  const encreSourcil = o => o.assombrir(o.f.cheveux, .62);
+  const paire = (G, D = G) => o => { for (const [s, L] of [[1, G], [-1, D]]) ligne(o, L.map(([x, y, e]) => [s * x, y, e]), encreSourcil(o), "sourcil", .0095, o.fin > 1 ? 5 : 3); };
+  const EPAIS = paire([[6.6, 13.2, 2.4], [8.4, 14.2, 4.9], [14, 15.6, 5.9], [20.5, 16, 5.5], [26.5, 14, 4], [31.5, 10, 1.4]]);
+  const SOURCILS = {
+    leve: { nom: "Un sourcil levé", faire: paire([[7.8, 14.2, 1.2], [9.4, 15.8, 3], [13, 18.6, 3.9], [19, 20.8, 3.7], [25, 19.2, 2.9], [30, 15.2, 1.2]], [[7.6, 11.2, 1.4], [9.2, 11.8, 3.2], [13.5, 13.2, 3.9], [20, 13.8, 3.6], [26, 12, 2.7], [30.5, 8.8, 1.1]]) },
+    normaux: { nom: "Normaux", faire: paire([[8, 13.6, 1.2], [9.6, 14.6, 2.9], [14, 16.4, 3.6], [20, 17.2, 3.3], [25.6, 15.6, 2.4], [30, 12.4, .9]]) },
+    fronces: { nom: "Froncés", faire: paire([[6.4, 9.6, 1.4], [8.2, 10.6, 3.6], [13.5, 13.2, 4], [20, 15.6, 3.5], [26, 15.8, 2.5], [30.6, 13.6, .8]]) },
+    epais: { nom: "Broussailleux", faire(o) { EPAIS(o); for (const s of [1, -1]) for (const [x, y, a, b] of [[8.4, 15, 9.4, 19], [13, 17, 16.4, 19.9], [19.4, 17.4, 23.6, 19.2], [25.4, 14.8, 30, 15.6]]) o.trait([[s * x, y, 3], [s * (x + a) / 2, (y + b) / 2, 1.7], [s * a, b, .15]], .0095, encreSourcil(o), "sourcil"); } },   // et quelques poils qui partent vers la tempe
+  };
 
   /* ---------- la bouche ---------- */
-  const B = -33, courbure = (l, c, dec = 0, n = 11) => Array.from({ length: n }, (_, k) => { const x = -1 + 2 * k / (n - 1); return [l * x, B - c + c * x * x * (1 + .12 * Math.abs(x)) + dec * x]; });
-  const levres = o => { const n = parseInt(o.peau.slice(1), 16), c = .3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255); return c < 95 ? "#D08478" : ROUGE; };   // sur une peau sombre, une bouche claire
-  const levre = (o, L, ep, nom = "bouche") => o.trait(L.map(([x, y], k) => [x, y, ep * (.35 + .65 * Math.sin(PI * (k + .35) / (L.length - .3)))]), .003, levres(o), nom);
-  const fossettes = (o, l, y, d = 0) => { for (const s of [1, -1]) o.trait([[s * (l + .9), y + d * s - 1.7, .4], [s * (l + 2), y + d * s + .1, 1.05], [s * (l + 2.1), y + d * s + 2, .4]], .003, levres(o), "bouche"); };
-  const ouverte = (o, l, haut, creux, q = {}) => {   // une bouche ouverte en demi-lune : le fond, la langue, les dents du haut
-    const n = 9, H = x => haut + 1.7 * x * x, X = Array.from({ length: n }, (_, k) => -1 + 2 * k / (n - 1)), Bas = x => H(x) - creux * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x), 2.3)), .62);
-    o.tache([...X.map(x => [l * x, H(x)]), ...X.slice(1, -1).reverse().map(x => [l * x, Bas(x)])], .003, "#5E1A28", "bouche", [0, haut - creux * .4]);
-    const m = X.slice(2, -2); if (!q.sansLangue) o.tache([...m.map(x => [l * x * .92, Math.max(Bas(x) + .9, haut - creux + creux * .42 * (1 - Math.pow(x / .62, 2)))]), ...m.slice().reverse().map(x => [l * x * .92, Bas(x) + .7])], .004, LANGUE, "langue");
-    const d = X.slice(1, -1); o.tache([...d.map(x => [l * x * .97, H(x) - .15]), ...d.slice().reverse().map(x => [l * x * .95, Math.max(H(x) - creux * .34, Bas(x) + .2)])], .0045, BLANC, "dents", [0, haut - creux * .14]);
+  const menton = (o, y) => ligne(o, [[-4.6, y + 1, .2], [0, y, 1.3], [4.8, y + 1.2, .2]], creux(o, .42));
+  const pli = (o, s, L, k = .6) => ligne(o, L.map(([x, y, e]) => [s * x, y, e]), creux(o, k));   // au coin de la bouche, du côté s
+  const fossettes = (o, l, y) => { for (const s of [1, -1]) pli(o, s, [[l + 1.2, y + 2.2, .2], [l + 3.2, y - .6, 1], [l + 2.8, y - 3.8, .2]]); };
+  const ouverte = (o, l, haut, creuse) => {   // une bouche ouverte en demi-lune : le fond, la langue, les dents du haut
+    const n = 9, H = x => haut + 1.7 * x * x, X = Array.from({ length: n }, (_, k) => -1 + 2 * k / (n - 1)), Bas = x => H(x) - creuse * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x), 2.3)), .62);
+    o.tache([...X.map(x => [l * x, H(x)]), ...X.slice(1, -1).reverse().map(x => [l * x, Bas(x)])], .003, "#4A1A20", "bouche", [0, haut - creuse * .4]);
+    const m = X.slice(2, -2); o.tache([...m.map(x => [l * x * .92, Math.max(Bas(x) + .9, haut - creuse + creuse * .42 * (1 - Math.pow(x / .62, 2)))]), ...m.slice().reverse().map(x => [l * x * .92, Bas(x) + .7])], .004, LANGUE, "langue");
+    const d = X.slice(1, -1); o.tache([...d.map(x => [l * x * .97, H(x) - .15]), ...d.slice().reverse().map(x => [l * x * .95, Math.max(H(x) - creuse * .34, Bas(x) + .2)])], .0045, BLANC, "dents", [0, haut - creuse * .14]);
     fossettes(o, l, haut + 1.7); };
+  const B = -33;
   const BOUCHES = {
-    sourire: { nom: "Sourire", humeur: "content", faire(o) { levre(o, courbure(12, 3.6, .5), 1.9); fossettes(o, 12, B + .4, .5); o.trait([[-4, -40.2, .5], [0, -40.8, 1.1], [4, -40.2, .5]], .002, o.assombrir(o.peau, .80), "levre"); } },
-    dents: { nom: "Grand sourire", humeur: "ravi", faire(o) { ouverte(o, 13.5, -29.6, 12.5); } },
-    malin: { nom: "En coin", humeur: "malin", faire(o) { levre(o, Array.from({ length: 11 }, (_, k) => { const x = -1 + k / 5; return [1.5 + 11 * x, B - 2.4 + 1.2 * x * x + 2.7 * x + 1.4 * Math.max(0, x) ** 3]; }), 1.9); o.trait([[12, B + .8, .5], [13.6, B + 2.4, 1.2], [13.4, B + 4.6, .5]], .003, ROUGE, "bouche"); } },
-    langue: { nom: "Concentré", humeur: "resolu", faire(o) { levre(o, courbure(11, 2, .8), 1.9); o.tache([[3.6, -33.6], [6, -32.9], [9.2, -32], [10.2, -35], [9.4, -38.6], [7, -40.2], [4.4, -39], [3.2, -36.4]], .0042, LANGUE, "langue"); o.trait([[6.6, -34.2, .4], [6.8, -36, .7], [6.7, -37.6, .3]], .0052, "#B5484E", "langue"); fossettes(o, 11, B + .1, .8); } },
-    effort: { nom: "À fond", humeur: "resolu", faire(o) { const L = ovale(0, B - 1.4, 12.5, 4.6, 16, { carre: 3 }); o.tache(L, .003, "#5E1A28", "bouche"); o.tache(ovale(0, B - 1.4, 11.4, 3.7, 16, { carre: 3 }), .004, BLANC, "dents"); o.trait([[-11, B - 1.6, .7], [0, B - 1.9, .8], [11, B - 1.6, .7]], .005, "#8A6A62", "dents"); for (const x of [-7, -2.4, 2.4, 7]) o.tache([[x - .28, B + 1.9], [x + .28, B + 1.9], [x + .28, B - 4.7], [x - .28, B - 4.7]], .005, "#8A6A62", "dents"); } },
-    o: { nom: "Oh !", humeur: "surpris", faire(o) { o.tache(ovale(0, B - 1.6, 5.6, 6.2, 14), .0028, ROUGE, "bouche"); o.tache(ovale(0, B - 1.6, 4.2, 4.9, 12), .0038, "#4A1420", "bouche"); o.tache(ovale(0, B - 4.4, 2.8, 1.7, 8), .0048, LANGUE, "langue"); } },
-    neutre: { nom: "Sérieux", humeur: "tranquille", faire(o) { levre(o, courbure(10, -.4, 0), 1.9); o.trait([[-4, -38.6, .5], [0, -39.2, 1.1], [4, -38.6, .5]], .002, o.assombrir(o.peau, .80), "levre"); } },
+    travers: { nom: "De travers", faire(o) { ligne(o, [[-13.4, -36, .9], [-9, -34.6, 1.5], [-2, -34.6, 1.7], [5, -34, 1.7], [10.5, -31.8, 1.5], [13.6, -29.2, .7]], levre(o)); pli(o, 1, [[13.6, -26, .2], [15.8, -28.6, 1], [15.6, -32, .2]]); pli(o, -1, [[13.6, -33.2, .2], [15.2, -36, .9], [14.4, -38.6, .2]]); menton(o, -40.2); } },
+    neutre: { nom: "Neutre", faire(o) { ligne(o, [[-12.4, -33.5, .7], [-7, -34, 1.5], [0, -34.1, 1.7], [7, -33.8, 1.5], [12.4, -33, .7]], levre(o)); for (const s of [1, -1]) pli(o, s, [[13.6, -31.4, .2], [14.4, -33.4, .8], [13.8, -35.4, .2]], .5); menton(o, -39.8); } },
+    souriante: { nom: "Petit sourire", faire(o) { ligne(o, [[-13.6, -31.6, .8], [-9.4, -33.6, 1.5], [-3, -34.5, 1.7], [4, -34.2, 1.7], [9.8, -32.6, 1.5], [13.6, -30.2, .7]], levre(o)); pli(o, 1, [[13.8, -26.8, .2], [15.8, -29.4, 1], [15.4, -32.6, .2]]); pli(o, -1, [[13.8, -28.4, .2], [15.6, -31, 1], [15.2, -34, .2]]); menton(o, -40); } },
+    bourrue: { nom: "Bourrue", faire(o) { ligne(o, [[-13.6, -36.4, .8], [-9.6, -34.6, 1.6], [-3, -33.8, 1.8], [4, -33.8, 1.8], [9.8, -34.4, 1.6], [13.4, -35.8, .8]], levre(o)); for (const [s, d] of [[1, .4], [-1, 0]]) pli(o, s, [[14.4, -32.8 + d, .2], [16, -36 + d, 1], [15.4, -39.6 + d, .2]]);
+      ligne(o, [[-7.4, -38.4, .2], [0, -37.6, 1.4], [7.6, -38.2, .2]], creux(o, .55)); ligne(o, [[-3.6, -43.4, .2], [0, -44, .8], [3.6, -43.4, .2]], creux(o, .3)); } },
+    // celles des habitués de la route (atelier/adversaires.py), remises dans ce style ; pas encore au vestiaire : Kiki ne les a pas vues
+    dents: { nom: "Grand sourire", reserve: true, faire(o) { ouverte(o, 13.5, -29.6, 12.5); } },
+    langue: { nom: "Concentrée", reserve: true, faire(o) { ligne(o, [[-11.4, -33.6, .8], [-5, -34.9, 1.5], [3, -34.6, 1.7], [11.4, -32, .8]], levre(o)); o.tache([[3.6, -33.6], [6, -32.9], [9.2, -32], [10.2, -35], [9.4, -38.6], [7, -40.2], [4.4, -39], [3.2, -36.4]], .0042, LANGUE, "langue"); o.trait([[6.6, -34.2, .4], [6.8, -36, .7], [6.7, -37.6, .3]], .0052, "#B5484E", "langue"); fossettes(o, 11, B + .6); } },
+    effort: { nom: "À fond", reserve: true, faire(o) { const c = "#8A6A62"; o.tache(ovale(0, B - 1.4, 12.5, 4.6, 16, { carre: 3 }), .003, "#4A1A20", "bouche"); o.tache(ovale(0, B - 1.4, 11.4, 3.7, 16, { carre: 3 }), .004, BLANC, "dents"); o.trait([[-11, B - 1.6, .7], [0, B - 1.9, .8], [11, B - 1.6, .7]], .005, c, "dents");
+      for (const x of [-7, -2.4, 2.4, 7]) o.tache([[x - .28, B + 1.9], [x + .28, B + 1.9], [x + .28, B - 4.7], [x - .28, B - 4.7]], .005, c, "dents"); fossettes(o, 12, B + .6); } },
   };
 
   /* ---------- les petits détails, un par endroit (lieu) ; N : la surface du nez, lobes : le bas de chaque oreille qu'on voit ---------- */
@@ -176,6 +205,6 @@ const VISAGES = (function () {
 
   // les pommettes : à peine plus roses que la peau
   const joues = o => { if (window.JOUES_ROSES !== true) return; const c = o.melange(o.peau, "#E5533F", .17); for (const s of [1, -1]) o.tache(ovale(s * 35, -16.5, 8, 6.2, 14), .0014, c, "joue"); };
-  return { YEUX, BOUCHES, NEZ, OREILLES, BARBES, MARQUES, nez, oreille, sourcils, joues, HUMEURS };
+  return { YEUX, SOURCILS, BOUCHES, NEZ, OREILLES, BARBES, MARQUES, nez, oreille, joues };
 })();
 window.VISAGES = VISAGES;

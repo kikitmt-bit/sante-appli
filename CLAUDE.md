@@ -98,6 +98,9 @@ longueur (records et fantôme repartent de zéro), les lieux de `code/monde/rout
 - **Une coiffure en mèches** (26/12, « Dégradé », choisie par Kiki ; `TOUFFES` de `figurine.js`) : quelques grandes mèches en relief, chacune sa racine, sa pointe, son épaisseur et son ton, sur une couche mince ; dessous, des cheveux ras qui s'éclaircissent
   jusqu'à la peau. De dos, le soleil n'éclaire que le flanc droit d'une mèche épaisse : une grande au milieu et des petites autour, jamais dix pareilles. Un bandeau ou l'élastique d'un masque les arrête (`serre`). À regarder de dos à la distance du jeu,
   de profil (jamais d'angle derrière la tête) et sous chaque couvre-chef. Après une retouche : `fabriquer.py`, `outils/vignettes.py coiffure`, puis `fabriquer.py` encore, sinon le vestiaire garde les petites images d'avant.
+- **Les visages** (29/12, la ligne « blasé » choisie par Kiki ; `coureur/visages.js`) : marqués par la vie, chacun son caractère ; le reste de la tête ne bouge pas. Yeux, sourcils et bouche se choisissent chacun de leur côté : **tout doit aller avec tout**. Des courbes douces,
+  une bouche fine et sombre (jamais du rouge à lèvres), des plis de la couleur de la peau, cinq forces au plus (`PLIS` : un cycliste croisé n'a que 64 teintes). À regarder sur la peau la plus claire et la plus foncée. Un visage d'avant, gardé sur un appareil, trouve son équivalent dans `VISAGE_AVANT` (`code/cycliste/figurine.js`).
+  Une pièce de plus : `visages.js`, `outils/vignettes.py yeux sourcils bouche`, `python atelier/adversaires.py`, `fabriquer.py`, `tests/poids.py`, `tests/habits.py`, `tests/vestiaire.py`.
 - **Écran de course** : chaque cadre de `#planche` garde sa propre petite couche (`will-change: transform`, `page.css`) ; sans ça, une couche transparente plein écran est recopiée à chaque image (mesuré sur le vélo le 23/12). Pour connaître son coût : `tour.py --libre avec=dist "sans=dist?sans_ecran=1"`.
 
 ## Les adversaires (chantier 10, 23/12)

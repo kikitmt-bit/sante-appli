@@ -22,6 +22,7 @@ FAMILLES = {
     "coiffure": ("corps", "coiffure", v(262, 1.67, [0, 1.52, .30], 7.8), NU, False),
     "barbe": ("corps", "barbe", v(326, 1.42, [0, 1.435, .39], 3.7), NU, False),
     "yeux": ("corps", "yeux", v(338, 1.45, [0, 1.475, .4], 3.1), NU, False),
+    "sourcils": ("corps", "sourcils", v(338, 1.47, [0, 1.495, .4], 3.1), NU, False),
     "bouche": ("corps", "bouche", v(338, 1.40, [0, 1.42, .4], 3.1), NU, False),
     "nez": ("corps", "nez", v(300, 1.47, [0, 1.475, .425], 2.7), NU, False),
     "oreilles": ("corps", "oreilles", v(316, 1.5, [0, 1.485, .36], 4.6), NU, False),
