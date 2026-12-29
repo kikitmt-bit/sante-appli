@@ -14,8 +14,8 @@ import numpy as np
 
 ICI = Path(__file__).resolve().parents[1]; sys.path[:0] = [str(ICI / "atelier"), str(ICI / "outils"), str(ICI)]
 ANNEAUX = [0, 22, 40, 62, 90, 130, 190]   # les mêmes dans blocs.js (ANNEAUX) : la couche r sert à partir de cette distance du carreau
-SEUILS = {"col": 10}   # à partir de combien de points (sur 1280 x 720) une carte est dessinée ; ailleurs 2. Plus haut, on la voit apparaître en roulant (outils/apparait.py)
-PICS = {"col": 40}   # et celles qui ne montrent jamais autant de points, même de près, ne se dessinent plus du tout. Au petit col, Kiki a choisi moins de plantes et des bords lissés (29/12) : 40 ne se voit pas, 100 déplume les forêts
+SEUILS = {"col": 14}   # à partir de combien de points (sur 1280 x 720) une carte est dessinée ; ailleurs 2. Plus haut, on la voit apparaître en roulant (outils/apparait.py)
+PICS = {"col": 60}   # et celles qui ne montrent jamais autant de points, même de près, ne se dessinent plus du tout. Au petit col, Kiki a choisi moins de plantes et des bords lissés (29/12) : 60 ne se voit pas et tient la fluidité d'avant (40 : 1,5 à 2,5 % d'images en retard de plus), 100 déplume les forêts
 CLAIR = {"col": (.6, 2)}   # et l'herbe éclaircie, pour de bon : une touffe simple ne reste que si moins de 2 autres sont gardées à 60 cm d'elle, les plus larges d'abord ; les espèces 3 et plus (fleurs) restent toutes. Refaire ne retire rien de plus
 MARGE = 5.   # la liste ne se refait que tous les 2 m, et l'on ne s'arrête ici que tous les 3
 VOIR = """async ([k, S_, allure_]) => { const allure = eval(allure_), gl = renderer.getContext(), W = 1280, H = 720, cible = new THREE.WebGLRenderTarget(W, H), noms = ["jfeuilles", "jherbe"], lire = renderer.getRenderTarget, px = new Uint8Array(W * H * 4), q32 = new Uint32Array(px.buffer);
