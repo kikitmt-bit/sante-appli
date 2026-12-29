@@ -13,7 +13,7 @@ DESSINS = {"peuplier1": (0, 1024, 250, 512, 5.4, 11.06, 8), "peuplier2": (250, 1
            "baliveau1": (1730, 1024, 159, 512, 1, 3.22, 7), "baliveau2": (1889, 1024, 159, 512, 1, 3.22, 8),
            "epicea1": (0, 512, 170, 512, 3.9, 11.75, 0), "epicea2": (170, 512, 170, 512, 3.9, 11.75, 0),   # à la place d'un sapin du petit col
            "aubepine1": (0, 1536, 256, 256, 1, 1, 1), "aubepine2": (256, 1536, 256, 256, 1, 1, 1), "genet": (512, 1536, 256, 256, 1, 1, 1), "sureau": (768, 1536, 256, 256, 1, 1, 1), "noisetier1": (1024, 1536, 256, 256, 1, 1, 7), "noisetier2": (1280, 1536, 256, 256, 1, 1, 0), "osier": (1536, 1536, 256, 256, 1, 1, 8), "houx": (1792, 1536, 256, 256, 1, 1, 6),
-           "ronce1": (0, 1792, 320, 160, 1, .5, 5), "ronce2": (320, 1792, 320, 160, 1, .5, 5), "ortie": (640, 1792, 320, 160, 1, .5, 5), "epis": (960, 1792, 256, 256, 1, 1, 3), "roseau": (1216, 1792, 256, 256, 1, 1, 3), "ombelle": (1472, 1792, 256, 256, 1, 1, 4), "bouton": (1728, 1792, 240, 128, 1, .533, 4), "fougere2": (1728, 1920, 240, 128, 1, .533, 6),
+           "ronce1": (0, 1792, 320, 160, 1, .5, 5), "ronce2": (320, 1792, 320, 160, 1, .5, 5), "ortie": (640, 1792, 320, 160, 1, .5, 5), "epis": (960, 1792, 256, 256, 1, 1, 3), "roseau": (1216, 1792, 256, 256, 1, 1, 3), "ombelle": (1472, 1792, 256, 256, 1, 1, 4), "bouton": (1728, 1792, 240, 128, 1, .533, 4), "fougere2": (1728, 1920, 240, 128, 1, .533, 6), "fougere3": (1792, 768, 240, 128, 1, .533, 6), "ortie2": (1792, 896, 256, 128, 1, .5, 5),   # à la place de la fougère du petit col
            "sec": (0, 1952, 320, 96, 1, .3, 3), "tapis": (320, 1952, 320, 96, 1, .3, 6), "pervenche": (640, 1952, 320, 96, 1, .3, 1), "lierre": (1968, 1792, 80, 256, 1, 3.2, 6)}   # sec : des herbes sèches couchées ; tapis : du lierre au sol ; lierre : celui qui monte le long des troncs
 FLEURI = [teinte(48, 92, 66), teinte(104, 148, 74), teinte(255, 251, 236)]
 
@@ -46,16 +46,17 @@ class Toile:
             for i in range(int(serre * 2 * np.pi * (a + b) / 2 / w * .8)): q = i * 2 * np.pi / max(1, int(serre * 2 * np.pi * (a + b) / 2 / w * .8)) + g.uniform(-.1, .1); L.append((np.sin(q) - .1, q, .93))
             for v, q, r in sorted(L, key=lambda e: e[0] + g.uniform(-.25, .25)):   # du bas vers le haut : le haut est devant
                 u = r * np.cos(q); lum = .86 * v - .3 * u + g.uniform(-.22, .22); ton = 1. if lum > clair and hauts else 0. if lum < sombre else .5; d = np.arctan2(.35 + v * .9, u * 1.1) + g.uniform(-.45, .45); m = g.uniform(.75, 1.2); s.feuille(x + a * r * np.cos(q) - np.cos(d) * l * .5 * m, y + b * r * np.sin(q) - np.sin(d) * l * .5 * m, d, l * m, w * m, ton, g.uniform(-.3, .3))
-    def brins(s, n, x0, x1, bas, l0, l1, w, tons, evase=.5, courbe=.5):
-        """des brins qui partent du sol, en éventail ; le plus haut au milieu"""
+    def brins(s, n, x0, x1, bas, l0, l1, w, tons, evase=.5, courbe=.5, creux=.12):
+        """des brins qui partent du sol, en éventail ; le plus haut au milieu. creux : leurs pieds suivent un arc, comme ceux d'un buisson (pied)"""
         g = s.g; B = sorted(((g.uniform(-1, 1), g.uniform(l0, l1), g.random()) for _ in range(n)), key=lambda e: -e[1])
-        for u, l, q in B: a = np.pi / 2 - u * evase + g.uniform(-.1, .1); s.feuille((x0 + x1) / 2 + u * (x1 - x0) / 2, bas, a, l * (1 - .32 * u * u), w * g.uniform(.8, 1.25), tons[int(q * len(tons))], -u * courbe * g.uniform(.2, 1.))
+        for u, l, q in B: a = np.pi / 2 - u * evase + g.uniform(-.1, .1); s.feuille((x0 + x1) / 2 + u * (x1 - x0) / 2, bas + creux * (x1 - x0) * (1 - np.sqrt(1 - .97 * u * u)) + g.uniform(0, 5), a, l * (1 - .32 * u * u), w * g.uniform(.8, 1.25), tons[int(q * len(tons))], -u * courbe * g.uniform(.2, 1.))
     def pied(s, creux=.2, l=0):
-        """règle : une plante ne finit jamais par un trait droit. Son bas s'arrondit vers les bords, et des feuilles y pendent"""
-        s.fin(); s.T, s.A = np.array(s.T), np.array(s.A); H, L = s.A.shape; x = np.arange(L); u = np.abs(x / L * 2 - 1); b = H * creux * u ** 2.2 + 3 * SUR * (np.sin(x / 9.) + np.sin(x / 5.3 + 1)) * (.3 + u); s.A[np.arange(H)[:, None] > H - 1 - np.maximum(b, 0)] = 0; g = s.g
-        for i in range(int(s.l / l * 1.7) if l else 0):
-            X = g.uniform(.05, .95) * s.l; k = int(np.clip(X * SUR, 0, L - 1)); y = max(b[k], 0) / SUR
-            s.feuille(X, y + l * .75, -np.pi / 2 + g.uniform(-1.1, 1.1), l * g.uniform(.8, 1.2), l * .55, 0. if g.random() < .6 else .5)
+        """règle : une plante ne finit jamais par un trait droit. On la voit d'un peu haut : son bas est un arc, plus haut sur les côtés que devant (creux : de combien, en part de sa largeur), et des feuilles y pendent"""
+        s.fin(); s.T, s.A = np.array(s.T), np.array(s.A); H, L = s.A.shape; x = np.arange(L); g = s.g; P = np.cumsum(g.uniform(.6, 1.4, 60) * max(l, 7) * 1.1 * SUR); k = np.clip(np.searchsorted(P, x), 1, len(P) - 1); c = (x - P[k - 1]) / (P[k] - P[k - 1]) * 2 - 1
+        b = s.arc(x / SUR, creux) * SUR + max(l, 7) * SUR * (.42 * c * c + .3 * g.random(len(P))[k]); s.A[np.arange(H)[:, None] > H - 1 - b] = 0; plein = s.A[::-1] > .5   # des bosses inégales, chacune large comme une feuille ou deux
+        for i in range(int(s.l / l * 2.2) if l else 0):
+            X = g.uniform(.04, .96) * s.l; k = int(np.clip(X * SUR, 0, L - 1)); y = b[k] / SUR; u = X / s.l * 2 - 1; plein[min(H - 1, int(b[k] + .8 * l * SUR)), k] and s.feuille(X, y + l * .7, -np.pi / 2 + u * .5 + g.uniform(-.8, .8), l * g.uniform(.7, 1.1), l * .55, 0. if g.random() < .45 else .5)
+    def arc(s, x, creux): return creux * s.l * (1 - np.sqrt(np.maximum(0, 1 - np.minimum(1, np.abs(x / s.l * 2 - 1)) ** 2 * .97)))
     def image(s): s.fin(); return reduire(s.T, s.A)
 
 
@@ -98,7 +99,7 @@ def noisetier(graine, l, w):
     """un noisetier : une cépée, des tiges qui s'ouvrent dès le sol, le feuillage par étages irréguliers au-dessus"""
     t = Toile(256, 256, graine); g = t.g; n = 7
     for i in range(n): u = (i + .5) / n * 2 - 1 + g.uniform(-.12, .12); t.tige([(128 + u * 40, 0), (128 + u * 62, 60), (128 + u * 88, 150)], 2.1, 1.5, 0.)
-    L = [(92, 214, 38, 30), (164, 206, 44, 32), (124, 186, 48, 34), (54, 176, 36, 30), (206, 164, 38, 32), (94, 150, 46, 32), (158, 142, 48, 34), (44, 124, 32, 28), (216, 110, 30, 28), (112, 108, 50, 32), (180, 88, 42, 28), (62, 80, 40, 28), (126, 62, 46, 26), (66, 42, 34, 24), (188, 46, 36, 24), (128, 30, 40, 22)]; t.feuillu([(x + g.uniform(-9, 9), y + g.uniform(-9, 9), a * g.uniform(.85, 1.15), b) for x, y, a, b in L if g.random() < .93 or y < 70], l, w, .85); t.pied(.13, l); return t
+    L = [(92, 214, 38, 30), (164, 206, 44, 32), (124, 186, 48, 34), (54, 176, 36, 30), (206, 164, 38, 32), (94, 150, 46, 32), (158, 142, 48, 34), (44, 124, 32, 28), (216, 110, 30, 28), (112, 108, 50, 32), (180, 88, 42, 28), (62, 80, 40, 28), (126, 62, 46, 26), (66, 42, 34, 24), (188, 46, 36, 24), (128, 30, 40, 22)]; t.feuillu([(x + g.uniform(-9, 9), y + g.uniform(-9, 9), a * g.uniform(.85, 1.15), b) for x, y, a, b in L if g.random() < .93 or y < 70], l, w, .85); t.pied(.1, l); return t
 
 
 def osier(graine):
@@ -115,7 +116,7 @@ def osier(graine):
 
 def houx(graine):
     """une masse sombre et serrée, toujours verte : houx, laurier, lierre arbustif"""
-    t = Toile(256, 256, graine); g = t.g; L = [(128, 206, 42, 34), (92, 168, 50, 38), (166, 170, 50, 38), (128, 142, 62, 40), (62, 118, 48, 40), (196, 120, 48, 40), (128, 98, 70, 44), (56, 58, 46, 42), (200, 58, 46, 42), (128, 46, 72, 42)]; t.feuillu([(x + g.uniform(-6, 6), y + g.uniform(-5, 5), a, b) for x, y, a, b in L], 10, 6.2, .75, .5, -.3, 6); return t
+    t = Toile(256, 256, graine); g = t.g; L = [(128, 206, 42, 34), (92, 168, 50, 38), (166, 170, 50, 38), (128, 142, 62, 40), (62, 118, 48, 40), (196, 120, 48, 40), (128, 98, 70, 44), (56, 58, 46, 42), (200, 58, 46, 42), (128, 46, 72, 42)]; t.feuillu([(x + g.uniform(-6, 6), y + g.uniform(-5, 5), a, b) for x, y, a, b in L], 10, 6.2, .75, .5, -.3, 6); t.pied(.12, 10); return t
 
 
 def ronce(graine):
@@ -128,16 +129,16 @@ def ronce(graine):
             if g.random() < .8:
                 a, m, lum = g.uniform(.3, 2.84), g.uniform(9, 14), q[1] / 120 + g.uniform(-.3, .3)
                 for c in (-.95, .95, 0): t.feuille(*q, a + c, m, m * .56, 1. if lum > .72 else 0. if lum < .22 else .5)
-    t.pied(.24, 11); return t
+    t.pied(.15, 11); return t
 
 
-def ortie(graine):
+def ortie(graine, l=320, n=44):
     """des orties : des tiges droites, serrées au milieu, des paires de feuilles en dents de scie, le haut plus clair"""
-    t = Toile(320, 160, graine); g = t.g; [t.boule(x, 34, 46, 30, 8, clair=9., sombre=-.1) for x in (92, 228, 160)]; X = g.permutation(np.linspace(-1, 1, 44))
+    t = Toile(l, l // 2, graine); g = t.g; e = l / 320; [t.boule(x * e, 34 * e, 46 * e, 30 * e, 8 * e, clair=9., sombre=-.1) for x in (92, 228, 160)]; X = g.permutation(np.linspace(-1, 1, n))
     for k, u in enumerate(X):
-        x = 160 + 118 * u; h = g.uniform(84, 150) * (1 - .42 * abs(u) ** 2.2); q = 26 * u; y0 = 22 * abs(u) ** 2; t.tige([(x, y0), (x + q * .4, y0 + h * .5), (x + q, y0 + h - 6)], 1.8, 1.2, 0.)
-        for j in range(8): f = .1 + .9 * j / 7; m = 21 * (1.1 - .55 * f); [t.feuille(x + q * f, y0 + (h - 6) * f, np.pi / 2 - c * (1.35 - .35 * f), m, m * .55, 1. if f > .62 and k > 10 and g.random() < .8 else 0. if f < .3 or k < 7 and abs(u) < .7 else .5, c * .5) for c in (-1, 1)]
-    t.pied(.16, 11); return t
+        x = (160 + 118 * u) * e; h = g.uniform(84, 150) * (1 - .6 * abs(u) ** 2.2) * e; q = 26 * u * e; y0 = 30 * e * (1 - np.sqrt(1 - .97 * u * u)); t.tige([(x, y0), (x + q * .4, y0 + h * .5), (x + q, y0 + h - 6)], 1.8, 1.2, 0.)
+        for j in range(8): f = .1 + .9 * j / 7; m = 21 * e * (1.1 - .55 * f); [t.feuille(x + q * f, y0 + (h - 6) * f, np.pi / 2 - c * (1.35 - .35 * f), m, m * .55, 1. if f > .62 and k > 10 and g.random() < .8 else 0. if f < .12 + .2 * g.random() or k < 7 and abs(u) < .7 else .5, c * .5) for c in (-1, 1)]
+    t.pied(.13, 11 * e); return t
 
 
 def epis(graine):
@@ -171,34 +172,36 @@ def ombelle(graine):
 def bouton(graine):
     """un coussin de petites fleurs des prés"""
     t = Toile(240, 128, graine); g = t.g; t.brins(64, 34, 206, 0, 34, 74, 8, (0., .5, .5), .8, .6)
-    for i in range(27): u = g.uniform(-1, 1); h = g.uniform(52, 112) * (1 - .35 * u * u); x = 120 + u * 88; t.tige([(x, 8), (x + u * 8, h)], 1.4, 1.2, .5); t.fleur(x + u * 8, h, g.uniform(4.6, 6.6), 1., .72, 6)
-    t.pied(.13); return t
+    for i in range(27): u = g.uniform(-1, 1); h = g.uniform(52, 112) * (1 - .35 * u * u); x = 120 + u * 88; t.tige([(x, 8 + 20 * (1 - np.sqrt(1 - .97 * u * u))), (x + u * 8, h)], 1.4, 1.2, .5); t.fleur(x + u * 8, h, g.uniform(4.6, 6.6), 1., .72, 6)
+    return t
 
 
 def sec(graine):
     """de l'herbe sèche couchée, au pied des haies"""
     t = Toile(320, 96, graine); g = t.g
-    for i in range(110): x = g.uniform(40, 280); u = (x - 160) / 130 + g.uniform(-.5, .5); l = g.uniform(38, 86); t.feuille(x, g.uniform(0, 8), np.pi / 2 - u * 1.05, l * (1 - .3 * min(1, abs(u))), 5, (0., .5, .5, 1.)[g.integers(4)], -u * .9)
-    t.pied(.14); return t
+    for i in range(110): x = g.uniform(40, 280); u = (x - 160) / 130 + g.uniform(-.5, .5); l = g.uniform(38, 86); t.feuille(x, g.uniform(0, 8) + t.arc(x, .09), np.pi / 2 - u * 1.05, l * (1 - .3 * min(1, abs(u))), 5, (0., .5, .5, 1.)[g.integers(4)], -u * .9)
+    return t
 
 
 def tapis(graine, fleurs=0):
     """ce qui court au sol dans l'ombre : du lierre, ou de la pervenche et ses fleurs"""
     t = Toile(320, 96, graine); g = t.g; [t.boule(x, 22, 50, 32, 7, clair=9., sombre=.2) for x in (62, 258, 124, 196)]
     for k in range(330): u = g.uniform(-1, 1); y = g.uniform(0, 1) ** .8 * 74 * np.sqrt(1 - u * u * .92); m = g.uniform(9, 14); lum = y / 74 + g.uniform(-.3, .3); t.feuille(160 + u * 142, y + 2, g.uniform(.4, 2.7), m, m * .72, 1. if lum > .86 and not fleurs else 0. if lum < .36 else .5)
-    t.pied(.22, 9)
+    t.pied(.125, 9)
     for k in range(fleurs): u = g.uniform(-1, 1); t.fleur(160 + u * 138, 6 + g.uniform(.15, 1) * 72 * np.sqrt(1 - u * u * .92), g.uniform(4.2, 6.2), 1., .85, 5)
     return t
 
 
 def fougere(graine):
-    """une fougère : des frondes qui s'ouvrent en couronne et retombent, leurs folioles de chaque côté"""
-    t = Toile(240, 128, graine); g = t.g; t.boule(120, 14, 46, 20, 7, clair=9., sombre=.3)
-    for k, u in enumerate(sorted(g.uniform(-1, 1, 15), key=lambda v: -abs(v))):
-        l = g.uniform(92, 116); C = t.tige([(120 + u * 8, 2), (120 + u * l * .45, 78 - 26 * abs(u)), (120 + u * l * .82, 92 - 46 * abs(u)), (120 + u * l, 72 - 52 * abs(u) + 26 * (1 - abs(u)))], 1.5, 1., 0.); d = np.gradient(C, axis=0)
-        for j in range(3, len(C)):
-            a = np.arctan2(d[j, 1], d[j, 0]); f = j / len(C); m = 25 * np.sin(np.pi * (.14 + .82 * f)) ** .8
-            for c in (-1, 1): t.feuille(*C[j], a + c * 1.05, m, 6.5, 1. if C[j, 1] > 74 and k > 5 else 0. if k < 4 or C[j, 1] < 30 else .5, -c * .3)
+    """une fougère : des frondes qui partent d'un même pied, s'ouvrent en couronne et retombent, leurs folioles de chaque côté ; quelques-unes, courtes, viennent vers nous et cachent le pied"""
+    t = Toile(240, 128, graine); g = t.g
+    def fronde(u, l, haut, k, clair):
+        C = t.tige([(120 + u * 7, 9 + 5 * abs(u)), (120 + u * l * .42, 9 + haut * (1 - .3 * abs(u))), (120 + u * l * .8, 6 + haut * (1.1 - .55 * abs(u))), (120 + u * l, haut * (.86 - .62 * abs(u)))], 1.5, 1., 0.); d = np.gradient(C, axis=0)
+        for j in range(2, len(C)):
+            a = np.arctan2(d[j, 1], d[j, 0]); f = j / len(C); m = 25 * (haut / 80) ** .5 * np.sin(np.pi * (.14 + .82 * f)) ** .8
+            for c in (-1, 1): t.feuille(*C[j], a + c * 1.05, m, 6.5, clair if C[j, 1] > haut * .86 else 0. if k < 5 or C[j, 1] < haut * .3 else .5, -c * .3)
+    for k, u in enumerate(sorted(g.uniform(-1, 1, 15), key=lambda v: -abs(v))): fronde(u, g.uniform(88, 114), g.uniform(68, 88), k, 1. if k > 5 else .5)
+    for k, u in enumerate((-.75, .7, -.3, .25)): fronde(u + g.uniform(-.12, .12), g.uniform(44, 62), g.uniform(26, 40), 9, .5)
     return t
 
 
@@ -280,6 +283,15 @@ def flore():
          "bouton": lambda: bouton(181), "sec": lambda: sec(191), "tapis": lambda: tapis(201), "pervenche": lambda: tapis(207, 46), "fougere2": lambda: fougere(221), "lierre": lambda: lierre(211)}; P = np.zeros((HAUT - 1024, 2048, 2)); P[..., 0] = .5
     with ThreadPoolExecutor(4) as E:
         for nom, a in zip(F, E.map(lambda f: f().image(), F.values())): x, y, l, h = DESSINS[nom][:4]; a[[0, -1], :, 1] = 0; a[:, [0, -1], 1] = 0; P[y - 1024:y - 1024 + h, x:x + l] = a
+    return P
+
+
+def au_pre(P):
+    """la planche du petit col, prête pour ces prés : ses buissons ont le pied rond (pied), sa fougère laisse la place à une autre d'ici et à un second pied d'orties"""
+    for k in (1, 2, 3):
+        x, y, l, h = planche.DESSINS[f"buisson{k}"][:4]; t = Toile(l, h, 240 + k); c = P[y:y + h, x:x + l]; t.T, t.A = (np.repeat(np.repeat(c[..., i], SUR, 0), SUR, 1) for i in (0, 1)); t.pied(.13, 12); P[y:y + h, x:x + l] = t.image()
+    P[768:1024, 1792:2048] = (.5, 0)
+    for nom, t in (("fougere3", fougere(227)), ("ortie2", ortie(149, 256, 37))): x, y, l, h = DESSINS[nom][:4]; a = t.image(); a[[0, -1], :, 1] = 0; a[:, [0, -1], 1] = 0; P[y:y + h, x:x + l] = a
     return P
 
 
