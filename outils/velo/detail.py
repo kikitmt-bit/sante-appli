@@ -48,9 +48,6 @@ def entre(nom, a, b):
             "(() => { listerBloc = window.__lister; BLOCS.vue = null; return 1; })()")
 for n_, m_ in (("herbe", "jherbe"), ("feuilles", "jfeuilles")):
     for a_, b_ in ((0, 30), (0, 60), (0, 100), (0, 200), (30, 9e9)): ESSAIS[f"{n_}{a_}-{b_ if b_ < 1e9 else 'fin'}"] = entre(m_, a_, b_)
-# le seuil des petits bouquets (CLAIR, col.js) changé en route, avec ce qui est dans la page
-def clair(px): return ("(() => { const m = MATIERES.jfeuilles; m.__v = m.__v || {f: m.fragmentShader, v: m.vertexShader, c: m.customProgramCacheKey}; m.vertexShader = m.__v.v.replace((540 / CLAIR).toFixed(3), %s); const cle = AMBIANCE.cle + m.vertexShader; m.customProgramCacheKey = () => cle; m.needsUpdate = true; return 1; })()" % (f"'{540 / px:.3f}'" if px else "'1e4'"), shader(["jfeuilles"], "", "")[1])
-for px_ in (0, 5, 6, 8, 10, 12): ESSAIS[f"clair{px_}"] = clair(px_)
 # le mieux possible : ne garder que les cartes de plantes dont on voit quelques points, d'un des endroits où l'on roule sur place (12 m). Coins rangés par quatre (coins.py)
 CACHEES = """(() => { const gl = renderer.getContext(), W = 960, H = 540, seuil = %d, cible = new THREE.WebGLRenderTarget(W, H), noms = %s, L = [], garde = [];
   const s0 = S.s, a = Math.floor(s0 / 12) * 12, plus = ` flat out highp int vNum;`;
