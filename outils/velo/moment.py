@@ -2,7 +2,7 @@
 
 L'écran prend une image à heure fixe, toutes les 17,2 ms. Prête pile à cet instant, elle passe tantôt avant, tantôt après : l'image saccade alors que le jeu tient ses 29 images par seconde (29/12).
 Ce qu'on mesure : combien de temps chaque image attend, prête, avant d'être montrée (4,5 à 21,7 ms). Vers 9 à 19 ms, tout va bien. Ailleurs, le jeu commence l'image un peu plus tard (0 à 9 ms ; plus, il en perdrait).
-Écrit code/course/moments.json : un retard tous les 50 m, pour ce niveau. Avec les bords lissés (--plus msaa=1), le nom finit par « +lisse ». Une heure qui coûte autrement a la sienne : col:nuit … --plus ambiance=nuit. À refaire quand le décor ou le cycliste coûtent autrement ; --voir : avec les retards du jeu, sans rien écrire, pour vérifier."""
+Écrit code/course/moments.json, sous le nom donné : un retard tous les 50 m, pour ce niveau. Avec les bords lissés, donner soi-même un nom qui finit par « +lisse » (col+lisse), sinon la liste sans lissage est écrasée. Les passages encore à plus de 12 % se retouchent à la main, puis --voir. Une heure qui coûte autrement a la sienne : col:nuit … --plus ambiance=nuit. À refaire quand le décor ou le cycliste coûtent autrement ; --voir : avec les retards du jeu, sans rien écrire, pour vérifier."""
 import concurrent.futures, json, os, sys, time
 from pathlib import Path
 

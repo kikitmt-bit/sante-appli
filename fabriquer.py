@@ -125,7 +125,7 @@ def places(paquets):
 
 # les vrais bords lissés (MSAA, code/monde/image.js) : les niveaux où l'écran du vélo en a la place, et la finesse des images vues en biais (ANI, monde.js ; 1 : celle d'avant). 0 : pas de lissage.
 # En Grèce, c'est aussi plus régulier (29/12) : trop peu chargée, la carte graphique du vélo ralentissait et réaccélérait sans cesse (800 <-> 450 MHz), et 15 % des images arrivaient en retard au lieu de 2
-LISSES = {"grece": 8, "grece-soir": 8, "grece-nuit": 8, "voie-verte": 1}
+LISSES = {"col": 1, "grece": 8, "grece-soir": 8, "grece-nuit": 8, "voie-verte": 1}
 
 
 def page(sortie, circuit=None, decor=COL, plus=""):

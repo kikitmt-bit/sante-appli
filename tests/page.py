@@ -235,8 +235,9 @@ def nuit():
         dire("nuit", **g); assert g["large"] == min(1920, g["ecran"]) and g["taille"] < 4e5 and g["gardes"] == 1 and g["ok"] == 25 and g["restent"] == 20 and g["images"] >= 5 and g["dernier"] and not g["erreurs"]
 
 
+# (sans les couches d'outils/couches.py, BLOCS.toutes : au petit col, elles retirent exprès des plantes qu'on voit à peine ; leur compte est dans outils/apparait.py)
 # l'image avec la liste de ce qui se voit d'ici (atelier/visibilite.py), puis avec tout ce qui est dans le champ ; les deux listes faites 1,9 m plus tôt : le pire moment, juste avant qu'elles se refassent
-VISIBLE = """([M, V]) => { const gl = renderer.getContext(), W = __b.W, H = __b.H, vrai = auxYeux, fautes = []; let bouts = 0, somme = [0, 0];
+VISIBLE = """([M, V]) => { const gl = renderer.getContext(), W = __b.W, H = __b.H, vrai = auxYeux, fautes = []; let bouts = 0, somme = [0, 0]; BLOCS.toutes = true;
   const compte = () => BLOCS.liste.reduce((s, q) => s + q.userData.bloc.vus / 3, 0) + BLOCS.cartes.reduce((s, q) => s + q.geometry.drawRange.count / 1.5, 0);
   M.forEach((m, k) => { DIAG.course.v = V[k % V.length]; __b.pose(m - 1.9, 20); CAM.u = null; __b.pose(m - 1.9, 1); const c = camera.position, bout = auxYeux(c.x, c.y, c.z), avant = camera.clone(); if (bout >= 0) bouts++; __b.pose(m, 1);
     const [a, b] = [bout, -1].map((q, i) => { auxYeux = () => q; BLOCS.vue = BLOCS.vueCartes = null; majBlocs(avant); somme[i] += compte(); dessiner(); const t = new Uint32Array(W * H); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(t.buffer)); return t; });
