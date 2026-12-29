@@ -123,6 +123,11 @@ def places(paquets):
     return dict(OCTETS_MONDE=octets, PLACES=L)
 
 
+# les vrais bords lissés (MSAA, code/monde/image.js) : les niveaux où l'écran du vélo en a la place, et la finesse des images vues en biais (ANI, monde.js ; 1 : celle d'avant). 0 : pas de lissage.
+# En Grèce, c'est aussi plus régulier (29/12) : trop peu chargée, la carte graphique du vélo ralentissait et réaccélérait sans cesse (800 <-> 450 MHz), et 15 % des images arrivaient en retard au lieu de 2
+LISSES = {"grece": 8, "grece-soir": 8, "grece-nuit": 8, "voie-verte": 1}
+
+
 def page(sortie, circuit=None, decor=COL, plus=""):
     """la page du petit col ; circuit : le dossier d'un autre circuit (niveau-…), qui aura la sienne. Un essai du petit col (outils/col_essai.py) : decor, un autre dossier que le sien ; plus, un module de plus"""
     sortie = Path(sortie)
@@ -130,7 +135,7 @@ def page(sortie, circuit=None, decor=COL, plus=""):
     base = [b for b in [circuit and json.loads((ICI / circuit / "circuit.json").read_text(encoding="utf-8")).get("base")] if b]   # le même pays sous une autre lumière
     (niveau, poids), (coureur, _), (menu, _), (ambiances, _) = (deposer(*n) for n in ((circuit, sortie, "niveau", *base) if circuit else (decor, sortie), ("coureur", sortie), ("menu", sortie), ("ambiances" if circuit else "ambiances-col", sortie)))
     moments = [json.loads((ICI / "code/course/moments.json").read_text(encoding="utf-8")).get((circuit or "niveau-col")[7:] + q, []) for q in ("", "+lisse")]   # quand commencer chaque image, sur l'écran du vélo (outils/velo/moment.py)
-    lieux = dict(places([f for f in (sortie / niveau / f"monde{f'-{k}' if k else ''}.gz" for k in range(99)) if f.exists()]), MOMENTS=moments, DOSSIER_NIVEAU=niveau, DOSSIER_AMBIANCES=ambiances, POIDS_NIVEAU=poids, DOSSIER_COUREUR=coureur, DOSSIER_MENU=menu, ROUTE=base64.b64encode((ICI / (circuit or decor) / "route.bin").read_bytes()).decode())
+    lieux = dict(places([f for f in (sortie / niveau / f"monde{f'-{k}' if k else ''}.gz" for k in range(99)) if f.exists()]), MOMENTS=moments, LISSE=LISSES.get((circuit or "niveau-col")[7:], 0), DOSSIER_NIVEAU=niveau, DOSSIER_AMBIANCES=ambiances, POIDS_NIVEAU=poids, DOSSIER_COUREUR=coureur, DOSSIER_MENU=menu, ROUTE=base64.b64encode((ICI / (circuit or decor) / "route.bin").read_bytes()).decode())
     jeu = "const " + ", ".join(k + " = " + json.dumps(v) for k, v in lieux.items()) + ";\n" + lire_jeu(circuit, decor) + plus
     assert "</script" not in jeu, "« </script » dans un module couperait la page"
     html = (ICI / "page.html").read_text(encoding="utf-8")

@@ -28,10 +28,11 @@ function ouvrirPaquet(B) {
   return JSON.parse(new TextDecoder().decode(new Uint8Array(B, 4, t)), (k, v) => v && SORTES[v["@"]] ? new SORTES[v["@"]](B, debut + v.o, v.n) : v);
 }
 const bitmap = b => createImageBitmap(b, {premultiplyAlpha: "none", colorSpaceConversion: "none"});
+const ANI = PARAMS.has("ani") ? +PARAMS.get("ani") : LISSE > 1 ? LISSE : 0;   // les images du sol et des murs, lues plus finement en biais (29/12) ; 0 : chacune la sienne
 function texture(image, {rg = false, repete = false, loin = true, ani = 1, simple = false} = {}) {   // loin : des versions réduites, pour ce qui est loin ; simple : une seule à la fois, sans mélanger les deux plus proches (les plantes : rien ne s'y voit, 1 à 2 M de tours de moins sur le vélo, 29/12)
   const t = new THREE.Texture(image); t.flipY = false; if (rg) { t.format = THREE.RGFormat; t.internalFormat = "RG8"; }
   t.wrapS = repete ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.wrapT = repete && loin ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  t.generateMipmaps = loin; t.minFilter = simple ? THREE.LinearMipmapNearestFilter : loin ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = ani; t.needsUpdate = true; return t;
+  t.generateMipmaps = loin; t.minFilter = simple ? THREE.LinearMipmapNearestFilter : loin ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = loin && !simple && ANI || ani; t.needsUpdate = true; return t;
 }
 const LISERES = ["lisseRoute", "lisseCretes", "lisseCretesLoin", "lisseFeuilles", "jfeuillesLisse", "lisseAretes", "lisseBlanc", "lisseBarque", "lisseRoue"];   // le lissage de la carte graphique les remplace (MSAA, image.js)
 function geometrie(o) {

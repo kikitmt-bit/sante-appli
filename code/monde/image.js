@@ -1,8 +1,8 @@
 /* ============ l'image : la carte graphique, la caméra, la taille ============ */
 const VUE = LEGER ? {brume: 260, loin: 1000} : {brume: 400, loin: 1000};   // la brume est pleine à « brume » mètres ; la caméra s'arrête à « loin »
-/* les vrais bords lissés (29/12, ?msaa=1) : la toile garde quatre échantillons par point, les bords des triangles se fondent tout seuls ; une plante découpée dit quelle part du point elle couvre (fondu, matieres.js). Les liserés « lisse… » ne servent plus.
+/* les vrais bords lissés (29/12 ; LISSE, fabriquer.py : quels niveaux ; ?msaa=1 ou 0) : la toile garde quatre échantillons par point, les bords des triangles se fondent tout seuls ; une plante découpée dit quelle part du point elle couvre (fondu, matieres.js). Les liserés « lisse… » ne servent plus.
    Mesuré sur le vélo : 1,7 à 3,5 millions de tours par image. Jamais dans une image à part : là, il coûtait 23 ms */
-const MSAA = PARAMS.has("msaa") && PARAMS.get("msaa") !== "0";
+const MSAA = PARAMS.has("msaa") ? PARAMS.get("msaa") !== "0" : LISSE > 0;
 const canvas = $("c"), renderer = new THREE.WebGLRenderer({canvas, antialias: MSAA, alpha: false, stencil: true, powerPreference: "high-performance"});
 renderer.setPixelRatio(1); if (LEGER) renderer.debug.checkShaderErrors = false;
 renderer.setClearColor(0x327AB5); renderer.getContext().depthRange(0, .99);   // le reste est au ciel (ciel.js, fondDuCiel)

@@ -38,7 +38,7 @@ function tableauDe(J, des, rang, n) {   // le tableau de ce rang (du plus gros a
   const L = des ? J.i : J.v, q = L[rang], gl = renderer.getContext(), sorte = des ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER; if (q && q.n >= n) return q.b; if (q) gl.deleteBuffer(q.b);
   const p = L[rang] = {b: gl.createBuffer(), n: Math.max(n, PLACES[des ? "i" : "v"][rang] || 0)}, vao = gl.getParameter(gl.VERTEX_ARRAY_BINDING); gl.bindVertexArray(null); gl.bindBuffer(sorte, p.b); gl.bufferData(sorte, p.n, gl.STATIC_DRAW); gl.bindBuffer(sorte, null); gl.bindVertexArray(vao); return p.b;
 }
-function solVide(n, haut) { const t = new THREE.DataTexture(null, n, haut, THREE.RGBAFormat); t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = MORCEAUX.ani || 1; t.needsUpdate = true; renderer.initTexture(t); return t; }
+function solVide(n, haut) { const t = new THREE.DataTexture(null, n, haut, THREE.RGBAFormat); t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = ANI || MORCEAUX.ani || 1; t.needsUpdate = true; renderer.initTexture(t); return t; }
 async function preparerJeu() {   // celui d'après, d'avance : la première fois aussi, rien à demander en roulant
   const J = nouveauJeu(), {width: n, height: haut} = MORCEAU.L[0].sol.image; J.sol = solVide(n, haut); await uneFois(); for (const des of [false, true]) for (let r = 0; r < PLACES[des ? "i" : "v"].length; r++) { tableauDe(J, des, r, 1); if (r % 4 === 3) await uneFois(); } JEUX.libres.push(J);
 }
