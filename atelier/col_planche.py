@@ -2,7 +2,7 @@
 import cv2, numpy as np
 
 L, H, C = 2048, 1024, 256   # la planche : 8 × 4 cases
-CASES = {"feuillu": (0, 4), "bouleau": (4, 2), "leger": (28, 2), "epicea": (8, 4), "genet": (12, 2), "tige": (14, 2), "buis": (16, 2), "loinf": (18, 3), "loinc": (21, 3), "fougere": (24, 2), "lierre": (26, 2)}   # nom : première case, combien
+CASES = {"feuillu": (0, 4), "bouleau": (4, 2), "leger": (28, 2), "epicea": (8, 4), "genet": (12, 2), "tige": (14, 2), "buis": (16, 2), "loinf": (18, 3), "loinc": (21, 3), "fougere": (24, 2), "lierre": (26, 2), "cime": (30, 2)}   # nom : première case, combien
 
 
 def planche():
@@ -58,14 +58,22 @@ def planche():
                 if h.random() < .30: continue
                 X, Y = x0 + np.cos(w) * lg * q + h.normal(0, 8), y0 + np.sin(w) * lg * q + h.normal(0, 5); v = .66 - .22 * x + .20 * q - .30 * (Y / n - .4) + h.normal(0, .13); e = h.uniform(13, 19); feuille(t, a, X, Y - e * .5, e * .9, e * .62, w + h.normal(0, .5), v + .10, .7); feuille(t, a, X + h.normal(0, 4), Y + e * .35, e * .72, e * .46, w + h.normal(0, .8), v - .16, .8)
     for i in range(2): case(CASES["genet"][0] + i, genet)
-    def loinc(t, a):   # un épicéa entier, de loin : plein, étagé, la moitié de la largeur de sa case
-        k = 13; p = lambda x, y: (n / 2 + x * n * .5, n / 2 + y * n * .49)
+    def etage(t, a, g, cx, y0, l, ht, ton0):   # le même étage de rameaux qu'epicea(), posé dans un arbre : cx, y0 le tronc en haut de l'étage ; l sa demi-largeur, ht sa retombée, en points
+        nb = int(np.clip(7 + l / 26, 7, 17)); B = [(x + g.normal(0, .06), g.uniform(-.12, .12)) for x in np.linspace(-1, 1, nb)]; B += [(x * .62, g.uniform(-.05, .16)) for x in np.linspace(-1, 1, nb // 2 + 2)]; B.sort(key=lambda b: abs(b[0]) + g.uniform(-.4, .4), reverse=True); e = np.clip(l / 440, .06, 1)
+        for x, dy in B:
+            lx, ly = x * l * .92, ht * (.80 + .34 * (1 - abs(x)) + dy); m = int(6 + 26 * e)
+            for q in np.linspace(.08, 1, m):
+                X, Y = cx + lx * q, y0 + ly * (.12 * q + .88 * q ** 1.7); ang = np.arctan2(ly * (.12 + 1.5 * q ** .7), lx + 1e-3); lg = (56 - 26 * q) * (.30 + .70 * e) * g.uniform(.8, 1.15); ton = ton0 - .20 + .46 * q ** .8 - .10 * q ** 6 + g.normal(0, .08)   # sombre sous l'étage d'au-dessus, clair au bout des rameaux
+                for s_ in (-1, 1): w = ang + s_ * g.uniform(.45, .95); feuille(t, a, X + np.cos(w) * lg * .7, Y + np.sin(w) * lg * .7, lg, 3.5 + 6 * e, w, ton - (.10 if np.sin(w) > .8 else 0), .6)
+                feuille(t, a, X, Y, 9 + 17 * e, 4 + 7 * e, ang, ton + .08, .7)
+    def sapin(t, a, g, bas, haut, large, k, tronc=0.):   # des étages empilés du pied à la pointe, serrés vers le haut, jamais deux pareils ; bas, haut : de 0 (le bas de la case) à 1
+        y_ = lambda q: n * (.985 - .97 * q); v = 1 - (1 - np.linspace(0, 1, k)) ** 1.25; pas = np.gradient(v); w0 = g.uniform(0, 6.28)
+        cv2.fillPoly(t, [np.array([[n / 2 - large * n * .30, y_(bas) - 6], [n / 2 + large * n * .30, y_(bas) - 6], [n / 2, y_(haut)]], np.int32)], .16); cv2.fillPoly(a, [np.array([[n / 2 - large * n * .30, y_(bas) - 6], [n / 2 + large * n * .30, y_(bas) - 6], [n / 2, y_(haut)]], np.int32)], 1.)   # le fond : l'ombre du dedans, jamais le ciel
         for i in range(k):
-            q = i / (k - 1); l, y0, mo = (.43 * (1 - q) ** .86 + .03) * h.uniform(.92, 1.08), .92 - 1.70 * q, .15 + .22 * (1 - q); c = [np.round(np.array([p(0, y0 - mo * 1.25), p(l * .84, y0 - .01), p(0, y0 + .02), p(-l * .84, y0 - .01)]) * 16).astype(np.int32)]; cv2.fillPoly(t, c, .17, cv2.LINE_AA, 4); cv2.fillPoly(a, c, 1., cv2.LINE_AA, 4)
-            for x in sorted(np.linspace(-1, 1, int(6 + 15 * (1 - q))) + h.normal(0, .03, int(6 + 15 * (1 - q))), key=lambda x: abs(x) + h.uniform(-.3, .3), reverse=True):
-                an = np.arctan2(mo * .49, x * l * .5); m = h.uniform(26, 36) * (.62 + .38 * (1 - q))
-                for r in np.linspace(.30, 1, int(4 + 9 * abs(x) * l / .43)): X, Y = p(x * l * r, y0 - mo * (1 - r) ** 1.2 + .035 * (1 - abs(x)) * r); [feuille(t, a, X + np.cos(an + s_ * .6) * m * .4, Y + np.sin(an + s_ * .6) * m * .4, m, m * .34, an + s_ * .6, .20 + .40 * r - .80 * x * l + h.normal(0, .08), .7) for s_ in (-1, 1)]
-    for i in range(3): case(CASES["loinc"][0] + i, loinc)
+            l = n * large * ((1 - v[i]) ** .90 + .012) * (1 + .10 * np.sin(i * 2.4 + w0) + g.normal(0, .05)); ht = n * .97 * (haut - bas) * (pas[i] * 1.35 + .035 * (1 - v[i])); y0 = y_(bas + (haut - bas) * v[i]) - ht * (.92 if i < k - 1 else .55); etage(t, a, g, n / 2 + g.normal(0, .010) * l, max(y0, y_(haut) + 16), l, ht, .40 + g.normal(0, .05) + .08 * v[i])
+        [feuille(t, a, n / 2, y_(haut) + d, 30, w, np.pi / 2, .58, .6) for d, w in ((-14, 5), (16, 8), (44, 12))]   # la flèche
+    for i in range(3): case(CASES["loinc"][0] + i, lambda t, a: sapin(t, a, np.random.default_rng(210 + i), .0, .965, .235, 13))
+    for i in range(2): case(CASES["cime"][0] + i, lambda t, a: sapin(t, a, np.random.default_rng(310 + i), .15, .965, .252, 6))   # la pointe d'un épicéa vu de près, ses rameaux du bas entiers dans la case (coupés, ils font une ligne droite en travers de l'arbre) : les mêmes étages, à la même échelle que ceux d'en dessous (avant le 29/12, un sapin entier en petit : un autre style)
     def loinf(t, a):   # un feuillu entier, de loin : une cime en boules, pleine
         B = [(x + h.normal(0, .05), y + h.normal(0, .05), r * h.uniform(.9, 1.1)) for x, y, r in ((.0, .30, .52), (-.42, .22, .38), (.44, .2, .38), (-.28, -.12, .42), (.3, -.14, .42), (0, -.42, .44), (-.5, .02, .28), (.52, .0, .28))]
         for x, y, r in B: [cv2.circle(I_, (int((n / 2 + x * n * .47) * 16), int((n / 2 + y * n * .47) * 16)), int(r * .70 * n * .47 * 16), v, -1, cv2.LINE_AA, 4) for I_, v in ((t, .20 - .06 * y), (a, 1.))]

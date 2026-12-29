@@ -96,7 +96,25 @@ PAS = """async () => {
 
 
 def pas_a_pas(page):
+    page.evaluate("() => { renderer.domElement.addEventListener('webglcontextlost', () => { window.__perdu = true; }); }")
     return page.evaluate(PAS)
+
+
+def perdue(page):
+    """la carte graphique du PC a lâché en route (mémoire pleine) : les images suivantes étaient vides, sans aucune erreur, et un outil qui compte ce qui se voit croyait que rien ne se voit (29/12 : un morceau du petit col vidé)"""
+    return page.evaluate("() => !!window.__perdu || renderer.getContext().isContextLost()")
+
+
+def reprendre(faire, fois=3):
+    """refaire une mesure perdue en route ; au bout de trois, s'arrêter"""
+    for i in range(fois):
+        try: return faire()
+        except Perdue as e:
+            if i == fois - 1: raise
+            print("à refaire :", e, flush=True)
+
+
+class Perdue(Exception): pass
 
 
 def photo(page, metre):

@@ -34,7 +34,8 @@ def modele(sorte, graine, n):
     h = np.random.default_rng(graine * 97 + len(sorte)); s = J.SOLEIL
     if sorte == "epicea":
         k = int(np.clip(n / 3.6, 6, 24)); et = np.sort(np.arange(n) * 7 % k); j = np.arange(n) - np.searchsorted(et, et); nb = np.bincount(et, minlength=k)[et]; t = 1 - (1 - np.clip((et + h.normal(0, .13, n)) / (k - 1), 0, 1)) ** 1.25; r_ = .215 * (1 - t) ** .88 + .013; a = j * 6.283 / nb + et * 1.9 + h.normal(0, .25, n); r_ = r_ * (1 + .13 * np.sin(a * 3 + et * 2.4 + graine))   # des étages de plus en plus serrés vers la pointe, chacun ses rameaux tout autour
-        P = np.c_[r_ * .46 * np.cos(a), r_ * .46 * np.sin(a), .085 + .885 * t - r_ * .10]; q = np.c_[np.cos(a), np.sin(a), np.full(n, .42)]; q /= np.linalg.norm(q, axis=1, keepdims=True); return P, r_ * h.uniform(.74, .92, n) + .014, np.clip((q @ s) * .92 + .34, 0, 1), np.clip(.45 + .55 * t, 0, 1)
+        P = np.c_[r_ * .46 * np.cos(a), r_ * .46 * np.sin(a), .085 + .885 * t - r_ * .10]; q = np.c_[np.cos(a), np.sin(a), np.full(n, .42)]; q /= np.linalg.norm(q, axis=1, keepdims=True); return P, r_ * h.uniform(.74, .92, n) + .014, np.clip((q @ s) * .36 + .46, 0, 1), np.clip(.45 + .55 * t, 0, 1)   # .36 : un côté à l'ombre sans être noir (avant le 29/12, .92 : l'arbre avait l'air coupé en deux)
+
     k = 13; w = np.arange(k) * 2.4 + graine; t = np.linspace(0, 1, k); e = np.sin(np.pi * np.clip(t * .80 + .16, 0, 1)) ** .8; B = np.c_[.128 * e * np.cos(w), .128 * e * np.sin(w), .37 + .56 * t, .058 + .052 * e] + h.normal(0, .008, (k, 4)); i = h.choice(k, n, p=(p := B[:, 3] ** 2) / p.sum()); q = A.boule(h, n); P = B[i, :3] + q * B[i, 3:4] * [1.1, 1.1, 1.2] * h.uniform(.55, 1.08, n)[:, None]   # des bouquets légers tout autour du tronc, du jour entre eux
     g = (P - [0, 0, .62]) / [.19, .19, .36]; w = q * .55 + g * .55; w /= np.linalg.norm(w, axis=1, keepdims=True) + 1e-6; lum = np.clip((w @ s) * .74 + .42, 0, 1) * (.46 + .54 * A.cache(P + s * .02, B * [1, 1, 1, .85], i)); return P, .43 / np.sqrt(n) * h.uniform(.82, 1.2, n) + .014, np.clip(.16 + lum * 1.12, 0, 1), np.clip(.5 + .5 * liss(.3, .9, P[:, 2]), 0, 1)
 
@@ -67,11 +68,11 @@ def arbres(T, C, u0, u1, b, deja=None):
     pays_ = lambda q: W.lointain(T["x"][q], T["y"][q]); n = np.array([combien(a, k) for a, k in zip(d, T["sorte"])])
     seul = (d >= 62) & (d < 230) & np.isin(T["sorte"], (0, 2)); seul[seul] = S.foret(*(T[a][seul] for a in "xyduo")) < .5; fut = seul | ((d >= 62) & (d < 130) & np.isin(T["sorte"], (0, 2)))   # un arbre seul au loin garde son tronc, sans lui sa cime flotte ; dans les bois, ceux de la lisière
     def entier(S_, q, nom, part, ton, g):   # l'arbre entier sur une carte ; part : sa seule pointe (un petit épicéa). Des étages à part, tout en haut, on voyait le ciel entre eux
-        H, x, y, z = (T[a][q] for a in ("h", "x", "y", "z")); pin = nom == "epicea"; c0, nb = D.CASES["loinc" if pin else "loinf"]; v = S.voile(C, x, y, z + H * .75); l = np.clip(.80 * v + .08, 0, 1); c = pays_(q) * (.50 + .55 * l)[:, None]; so, cl = c * (.46 if pin else .52), c * (1.16 if pin else 1.46); e = bleuir[q][:, None]; un = np.ones(len(q))
+        H, x, y, z = (T[a][q] for a in ("h", "x", "y", "z")); pin = nom == "epicea"; c0, nb = D.CASES["cime" if part < 1 else "loinc" if pin else "loinf"]; o1, o2 = (.44, .50) if part < 1 else (.40, .60) if pin else (.30, .66); v = S.voile(C, x, y, z + H * .75); l = np.clip(.80 * v + .08, 0, 1); c = pays_(q) * (.50 + .55 * l)[:, None]; so, cl = c * (.46 if pin else .52), c * (1.16 if pin else 1.46); e = bleuir[q][:, None]; un = np.ones(len(q))
         ks, kc = {"feuillu": (.68, .96), "epicea": (.82, .90), "bouleau": (.97, 1.08)}[nom] if part == 1 else (1., 1.)   # mesuré : la même clarté qu'un arbre dessiné en entier, pour que rien ne saute aux yeux quand il en devient un
-        for te in np.unique(T["teinte"][q]): i = np.flatnonzero(T["teinte"][q] == te); so[i] = so[i] * e[i] + ks * A.couleurs(te, .30 * un[i], un[i], Alea(noms[q][i], 7), 0, v[i])[0] * (1 - e[i]); cl[i] = cl[i] * e[i] + kc * A.couleurs(te, .66 * un[i], un[i], Alea(noms[q][i], 7), 0, v[i])[1] * (1 - e[i])
+        for te in np.unique(T["teinte"][q]): i = np.flatnonzero(T["teinte"][q] == te); so[i] = so[i] * e[i] + ks * A.couleurs(te, o1 * un[i], un[i], Alea(noms[q][i], 7), 0, v[i])[0] * (1 - e[i]); cl[i] = cl[i] * e[i] + kc * A.couleurs(te, o2 * un[i], un[i], Alea(noms[q][i], 7), 0, v[i])[1] * (1 - e[i])
         w = H * (.52 if pin else .30 if nom == "bouleau" else np.where(seul[q], .52, .56)); haut_ = .56 if nom != "feuillu" else np.where(seul[q], .70, .56); demi = .52 if pin else .50 if nom != "feuillu" else np.where(seul[q], .37, .50)
-        S_.mettre(np.c_[x, y, z + H * (1 - part / 2 if pin else haut_)], w * part * (1.22 if part < 1 else 1.), H * demi * part, g.normal(0, .05, len(q)), c0 + g.integers(0, nb, len(q)), *avec(so * ton, cl * ton, .52 * v, .60 * _soir(C, x, y, z + H * .75)), g.random(len(q))); return len(q)
+        S_.mettre(np.c_[x, y, z + H * (1 - part / 2 if pin else haut_)], w * part * (1.30 if part < 1 else 1.), H * demi * part, g.normal(0, .05, len(q)), c0 + g.integers(0, nb, len(q)), *avec(so * ton, cl * ton, .52 * v, .60 * _soir(C, x, y, z + H * .75)), g.random(len(q))); return len(q)
     for k, nom in enumerate(S.SORTES):
         for m in np.unique(n[(T["sorte"] == k) & (n > 0)]):
             for gr in range(6):
@@ -84,7 +85,7 @@ def arbres(T, C, u0, u1, b, deja=None):
                 e = np.repeat(bleuir[q], len(P))[:, None]
                 if e.max() > 0: c = np.repeat(pays_(q), len(P), 0) * (.50 + .55 * np.clip(L_ * v, 0, 1))[:, None]; so, cl = so * (1 - e) + c * .5 * e, cl * (1 - e) + c * 1.4 * e
                 t1 = np.clip(g.normal(1, .10, N), .76, 1.20)[:, None] * (1 + g.normal(0, .022, (N, 3))); ton = np.repeat(t1, len(P), 0)
-                if nom == "epicea": compte += entier(s.cimes, q, nom, .38, t1, g)
+                if nom == "epicea": compte += entier(s.cimes, q, nom, .42, t1, g)
                 haut = np.tile(P[:, 2] > .70, N) & (nom == "epicea"); g = Alea(un, carte + 1000); c0, nb = D.CASES[CASE_DE[nom]]; a = {"epicea": .07, "bouleau": .12}.get(nom, .55); cas = c0 + g.integers(0, nb, len(X)); cas = np.where((np.tile(P[:, 2], N) < .66) & (g.random(len(X)) < .55), cas, D.CASES["leger"][0] + g.integers(0, 2, len(X))) if nom == "bouleau" else cas; V_ = X, taille, taille * {"bouleau": 1.12, "epicea": .86}.get(nom, .92), g.normal(0, a, len(X)), cas, *avec(so * ton, cl * ton, L_ * v, Ls), g.random(len(X)); fin = (m >= 30) & (Alea(un, carte + 3000).random(len(X)) < .42)
                 for S_, k_ in ((s, ~fin & ~haut), (s.fins, fin & ~haut), (s.etages, haut)): k_.any() and S_.mettre(*(w[k_] for w in V_))
                 compte += len(X)

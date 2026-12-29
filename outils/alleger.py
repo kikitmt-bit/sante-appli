@@ -147,12 +147,15 @@ def principal():
     if "--relire" in sys.argv: [print(k, alleger(k, json.loads(VUES(k).read_text())), flush=True) for k in seuls]; "--page" in " ".join(sys.argv) or faire(PAGE, NIVEAU.name); return   # sans rouler à nouveau : pour régler ASSEZ
     page = faire(PAGE, NIVEAU.name).parent; dans = next(page.glob(NIVEAU.name + "-*")); [shutil.copy(BRUT / nom(k), dans / nom(k)) for k in seuls]
     recompter(page)
-    for k in seuls:
+    def un(k):
         t = time.time(); u0, u1 = ROULES[k]
         with essai.ouvrir(f"diag=1&fige&s={max(u0, 5)}&adversaires=0&morceaux={k}", dossier=page, avant="window.__couleurs = 1; ") as (p, s):
             p.on("console", lambda m: m.type in ("error", "warning") and print("console :", m.text[:400])); p.evaluate("(async () => { const k = +PARAMS.get('morceaux'); for (let i = 0; i < 400 && !(MORCEAU.L[k] && MORCEAU.L[k].pret); i++) { rangerMorceaux(); await new Promise(r => setTimeout(r, 100)); } })()"); essai.pas_a_pas(p); p.set_default_timeout(280000); R = json.loads(VUES(k).read_text()) if "--trous" in sys.argv else p.evaluate(VOIR, [k, debut(k), u1 + 14, lignes, None])   # --trous : le deuxième passage seulement
-            enleve = [base64.b64encode((~assez(l)).astype("u1").tobytes()).decode() if l["nom"] in ("jfeuilles", "feuilles") else None for l in R["L"]]; T = p.evaluate(VOIR, [k, debut(k), u1 + 14, lignes, enleve]); [l.update(trous=t) for l, t in zip(R["L"], T) if t]; VUES(k).write_text(json.dumps(R)); assert not p.evaluate("__erreurs.length"), p.evaluate("__erreurs")
+            enleve = [base64.b64encode((~assez(l)).astype("u1").tobytes()).decode() if l["nom"] in ("jfeuilles", "feuilles") else None for l in R["L"]]; T = p.evaluate(VOIR, [k, debut(k), u1 + 14, lignes, enleve]); [l.update(trous=t) for l, t in zip(R["L"], T) if t]; assert not p.evaluate("__erreurs.length"), p.evaluate("__erreurs")
+            if essai.perdue(p) or not all(assez(l).any() for l in R["L"] if l["max"] and l["nom"] != "lisseAretes"): raise essai.Perdue(f"morceau {k}, des images vides")   # rien n'est écrit
+            VUES(k).write_text(json.dumps(R))
         ko, dit = alleger(k, R); print(k, f"{time.time() - t:.0f} s,", R["images"], "images,", ko, "Ko", {a: f"{x} -> {y}" for a, (x, y) in dit.items()}, flush=True)
+    for k in seuls: essai.reprendre(lambda: un(k))
     "--page" in " ".join(sys.argv) or faire(ICI / "dist" / CIRCUIT, NIVEAU.name)
 
 

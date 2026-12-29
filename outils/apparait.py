@@ -1,5 +1,5 @@
 """Ce qui apparaît sous les yeux en roulant (Kiki, 28/12 : « la végétation, on la voit apparaître ») : la caméra ne bouge pas ; on compare l'image à celle qu'on aurait avec les distances de 3 m plus tôt.
-    python outils/apparait.py dossier [pas=60] [de=0 a=2197] [recul=3] [images=dossier]      le petit col ; dossier : une page déjà faite (dist, dist/col-repeint)
+    python outils/apparait.py dossier [pas=60] [de=0 a=2197] [recul=3] [images=dossier] [plus="&penche=0"]      le petit col ; dossier : une page déjà faite (dist, dist/col-repeint)
 Par endroit : combien de points changent (sur 921 600), la plus grosse tache, et la part de l'herbe ; un point compte quand il change de plus de 24 sur 255. images= : la vue, ce qui vient d'apparaître en rose."""
 import base64, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -9,6 +9,7 @@ ICI = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(ICI), str(ICI 
 import essai
 from col_roules import LONG, ROULES, lequel
 
+PLUS = next((a[5:] for a in sys.argv if a.startswith("plus=")), "")   # un réglage de plus dans l'adresse : plus="&penche=0"
 VOIR = """() => { const R = {value: new THREE.Vector3()}, h = MATIERES.jherbe, v0 = h.vertexShader, f = new THREE.Vector3(); if (!/float d = distance\\(position, cameraPosition\\)/.test(v0) || !/ - d\\) \\*/.test(v0)) throw "l'herbe ne se règle plus comme avant : voir apparait.py";
   h.uniforms.uRecul = R; h.vertexShader = "uniform highp vec3 uRecul; " + v0.replace("float d = distance(position, cameraPosition)", "float dR = distance(position, cameraPosition + uRecul), d = distance(position, cameraPosition)").replace(/ - d\\) \\*/g, " - dR) *"); h.needsUpdate = true;
   const lister = (r, quoi) => { plansDe(camera); camera.getWorldDirection(f); f.y = 0; f.normalize().multiplyScalar(-r); const p = camera.position, s = S.s, x = p.x + f.x, y = p.y, z = p.z + f.z; S.s = s - r; BLOCS.bout = auxYeux(x, y, z); S.s = s;
@@ -23,7 +24,7 @@ def taches(a, b):
 
 def morceau(d, k, M, recul, images):
     L = []
-    with essai.ouvrir(f"leger=1&diag=1&morceaux={k}&s={M[0]:.0f}&vent=0&cable=0&veille=0&adversaires=0", dossier=d, taille=(1280, 720)) as (p, _):
+    with essai.ouvrir(f"leger=1&diag=1&morceaux={k}&s={M[0]:.0f}&vent=0&cable=0&veille=0&adversaires=0{PLUS}", dossier=d, taille=(1280, 720)) as (p, _):
         p.wait_for_function("k => MORCEAU.L[k] && MORCEAU.L[k].pret", arg=k); essai.pas_a_pas(p); p.evaluate(VOIR)
         for m in M:
             w, h, *I, tri = p.evaluate("([s, r]) => __apparait(s, r)", [m, recul]); A, B, C = (np.frombuffer(base64.b64decode(i), "u1").reshape(h, w, 4)[::-1, :, 2::-1] for i in I); (nh, th, _), (n, t, e) = taches(A, B), taches(A, C); L.append((int(m), n, t, nh, th, tri))
