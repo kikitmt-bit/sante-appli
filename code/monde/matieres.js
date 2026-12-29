@@ -4,7 +4,13 @@
    chaque opération faite à chaque point de l'image coûte environ 0,15 ms. Aux points, les couleurs se calculent sur 16 bits (mediump : deux fois plus vite sur la carte
    graphique du vélo) ; seulement les places dans une image et les dérivées fines restent sur 32 (highp). */
 const NOIR = "air(etalonner(vec3(.08, .06, .07)), 1. / gl_FragCoord.w)";   // l'encre, prise elle aussi dans la brume
-const deux = THREE.DoubleSide, matiere = o => eclairee(new THREE.ShaderMaterial(Object.assign({extensions: {derivatives: true}}, o, {uniforms: Object.assign({}, o.uniforms, PHARE)})));
+/* ce qui est découpé dans une image (plantes, pancartes), avec les vrais bords lissés : au lieu de « dedans ou dehors », la part du point que la forme couvre. Lu à la toute fin, quand le texte de la matière est complet */
+const COUPE = /if \((\w\.\w) < ([\w.]+)\) discard;/;
+function fondu(m) {
+  if (!MSAA || !COUPE.test(m.fragmentShader)) return m; m.alphaToCoverage = true; const f = m.onBeforeCompile;
+  m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace(COUPE, "float aFondu = clamp(($1 - $2) / max(fwidth($1), 1e-3) + .5, 0., 1.); if (aFondu < .1) discard;").replace(/1\.\);(\s*\}\s*)$/, "aFondu);$1"); }; return m;
+}
+const deux = THREE.DoubleSide, matiere = o => fondu(eclairee(new THREE.ShaderMaterial(Object.assign({extensions: {derivatives: true}}, o, {uniforms: Object.assign({}, o.uniforms, PHARE)}))));
 /* les bords lissés : un liseré d'un pixel, de moins en moins opaque, juste autour d'une forme, donc derrière elle */
 const lisere = o => matiere(Object.assign({transparent: true, depthWrite: false, depthFunc: THREE.LessDepth, side: deux}, o));
 

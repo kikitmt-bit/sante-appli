@@ -33,11 +33,13 @@ function texture(image, {rg = false, repete = false, loin = true, ani = 1} = {})
   t.wrapS = repete ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.wrapT = repete && loin ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   t.generateMipmaps = loin; t.minFilter = loin ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = ani; t.needsUpdate = true; return t;
 }
+const LISERES = ["lisseRoute", "lisseCretes", "lisseCretesLoin", "lisseFeuilles", "jfeuillesLisse", "lisseAretes", "lisseBlanc", "lisseBarque", "lisseRoue"];   // le lissage de la carte graphique les remplace (MSAA, image.js)
 function geometrie(o) {
   const g = new THREE.BufferGeometry(); for (const [nom, [a, n, norme]] of Object.entries(o.a)) g.setAttribute(nom, new THREE.BufferAttribute(a, n, !!norme));
   if (o.i) g.setIndex(new THREE.BufferAttribute(o.i, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); return g;
 }
 function poserMaille(g, matiere, ordre, bloc) {
+  if (MSAA && LISERES.some(n => MATIERES[n] === matiere)) matiere.visible = false;
   const m = new THREE.Mesh(g, matiere); m.name = "decor"; m.renderOrder = ordre; m.frustumCulled = false; m.matrixAutoUpdate = false; scene.add(m);
   if (bloc) { m.userData.bloc = bloc; m.onBeforeRender = voirBloc; if (!BLOCS.liste.some(q => q.userData.bloc === bloc)) BLOCS.liste.push(m); }
   return m;
