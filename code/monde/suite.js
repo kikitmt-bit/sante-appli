@@ -39,9 +39,10 @@ function tableauDe(J, des, rang, n) {   // le tableau de ce rang (du plus gros a
   const p = L[rang] = {b: gl.createBuffer(), n: Math.max(n, PLACES[des ? "i" : "v"][rang] || 0)}, vao = gl.getParameter(gl.VERTEX_ARRAY_BINDING); gl.bindVertexArray(null); gl.bindBuffer(sorte, p.b); gl.bufferData(sorte, p.n, gl.STATIC_DRAW); gl.bindBuffer(sorte, null); gl.bindVertexArray(vao); return p.b;
 }
 function solVide(n, haut) { const t = new THREE.DataTexture(null, n, haut, THREE.RGBAFormat); t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = ANI || MORCEAUX.ani || 1; t.needsUpdate = true; renderer.initTexture(t);
-  // un premier point tout de suite : à la première écriture, le navigateur met à zéro toute l'image (16 Mo), et l'écran du vélo s'arrête 0,1 à 0,15 s. Ici on est au menu ; avant, c'était au premier changement de décor (29/12, chaque opération essayée seule sur le vélo)
+  // une répétition complète tout de suite (deux bandes, leurs versions réduites) : à la première écriture, le navigateur met à zéro toute l'image (16 Mo), et l'écran du vélo s'arrête 0,1 à 0,15 s. Ici on est au menu ; avant, c'était au premier changement de décor (29/12, chaque opération essayée seule sur le vélo)
   const gl = renderer.getContext(); renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(t).__webglTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); renderer.state.unbindTexture(); return t;
+  const h = haut >> 6, vide = new Uint8Array(n * h * 4); for (const y of [0, h]) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, n, h, gl.RGBA, gl.UNSIGNED_BYTE, vide); gl.generateMipmap(gl.TEXTURE_2D); }
+  renderer.state.unbindTexture(); return t;
 }
 async function preparerJeu() {   // celui d'après, d'avance : la première fois aussi, rien à demander en roulant
   const J = nouveauJeu(), {width: n, height: haut} = MORCEAU.L[0].sol.image; J.sol = solVide(n, haut); await uneFois(); for (const des of [false, true]) for (let r = 0; r < PLACES[des ? "i" : "v"].length; r++) { tableauDe(J, des, r, 1); if (r % 4 === 3) await uneFois(); } JEUX.libres.push(J);
