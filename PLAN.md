@@ -89,6 +89,10 @@ Kiki, 29/12 vers 0 h 45, avant de se coucher : « le vélo est libre », « cart
   - Contrôles sur le PC : 13 essais de `page.py`, 7 essais node, `choix` ; triangles à 1 % près de la version en ligne ; `apparait.py` 1 209 points contre 1 403 ; `trous.py` 29 endroits contre 31 ; les pages des autres circuits inchangées.
   - `code/ecrans/a_jour.js` est parti avec cette mise en ligne ; le vélo doit être redémarré une dernière fois. À vérifier sur le vélo à la mise en ligne suivante : l'accueil se recharge tout seul.
 - [ ] 8 quinquies. **La suite (Kiki, 29/12 vers 22 h), chaque étape à son signal, pas avant** : la chasse aux bugs complète du petit col, puis la voie verte avec la même méthode (`METHODE.md`), puis le Japon, puis l'île grecque.
+- [ ] 8 sexies. **Le vestiaire (Kiki, 29/12 au soir), avant la voie verte**, dans cet ordre :
+  - **Les visages d'abord** : yeux, sourcils et bouche avec plus de caractère, « marqués par la vie » ; le reste du modèle ne bouge pas. Quatre styles proposés (`atelier/croquis/visages.js`), rien dans le jeu. Attendre son choix.
+  - **Puis le tri** : lui montrer chaque pièce du vestiaire, il répond garder, à refaire ou supprimer. Les chapeaux : sans doute tous supprimés, puis refaits. Rien ne s'efface sans son avis.
+  - **Puis l'écran** : pratique avant tout ; mon vélo, mon coureur, le vélo du fantôme, le coureur du fantôme ; aperçu rapide, fluide, élégant. La disposition : carte blanche.
 - [ ] 9. **Idées de Kiki pour plus tard (29/12), rien à lancer sans sa demande** :
   - **Un niveau n'est pas obligé d'avoir toutes les météos** : si une heure ou une météo est trop lourde pour un niveau, on peut ne pas l'y proposer.
   - **Une vraie neige, d'abord au petit col** : un manteau blanc qui couvre presque toute l'herbe et toutes les fleurs, quelques brins qui dépassent à peine, un peu de neige qui déborde sur le bord de la route. But : un décor vraiment différent, et peut-être plus léger (moins de plantes à dessiner ; à mesurer).
