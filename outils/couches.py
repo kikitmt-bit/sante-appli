@@ -50,11 +50,12 @@ def ranger(m, loin):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True); circuit = sys.argv[1]; reste = sys.argv[2:]; opt = lambda n, d: reste[reste.index(n) + 1] if n in reste else d
-    J = json.loads((ICI / f"niveau-{circuit}" / "morceaux.json").read_text()); suite = J["suite"]; page = ICI / opt("--page", f"dist/{circuit}-couches")
+    page = ICI / opt("--page", f"dist/{circuit}-couches")
     if circuit == "col":
         from col_roules import LONG as long, ROULES as roules
-    else: raise SystemExit("à brancher")
+    else:   # d'un endroit à un autre : le morceau va jusqu'au suivant, et le dernier jusqu'au bout
+        c = json.loads((ICI / f"niveau-{circuit}" / "circuit.json").read_text(encoding="utf-8")); suite, long = c["morceaux"]["suite"], c["m"] + 30; roules = [(a, b) for (a, _), (b, _) in zip(suite, suite[1:])]; assert [k for _, k in suite[:-1]] == list(range(len(roules)))   # le dernier de la liste : le départ, pour la sortie suivante
     choix = [int(v) for v in reste[0].split(",")] if reste and reste[0][0].isdigit() else range(len(roules))
-    import fabriquer; fabriquer.page(page)
+    import fabriquer; fabriquer.page(page, None if circuit == "col" else f"niveau-{circuit}")
     with ProcessPoolExecutor(2) as E:
         for r in E.map(un, [(k, circuit, str(page), int(opt("--seuil", 2)), roules[k], long) for k in choix]): print(r)

@@ -16,7 +16,7 @@ import cdp  # noqa: E402
 import tour  # noqa: E402
 
 VA = "(async () => { __diag.course(%d, 12, 12.5); const t = performance.now(); while (performance.now() - t < 90000) { await new Promise(r => setTimeout(r, 300)); if (typeof MORCEAU === 'undefined' || (MORCEAU.L[MORCEAU.voulu(S.s)] && MORCEAU.ici === MORCEAU.voulu(S.s) && !MORCEAU.travail)) break; } await new Promise(r => setTimeout(r, 1500)); return Math.round(S.s); })()"
-ETEINT = "(() => { const N = '%s'.split('+'), sans = k => N.includes(k) || N.includes('rien'); for (const [k, m] of Object.entries(MATIERES)) m.visible = !sans(k); COUREUR.g.visible = AMI.route = !sans('cyclistes'); for (const k of ['dome', 'montagnes', 'sommet']) if (CIEL[k]) CIEL[k].material.visible = !sans('ciel'); return N.every(k => !k || MATIERES[k] || ['cyclistes', 'ciel', 'rien'].includes(k)); })()"
+ETEINT = "(() => { const N = '%s'.split('+'), sans = k => N.includes(k) || N.includes('rien'); for (const [k, m] of Object.entries(MATIERES)) { if (m.__vu === undefined) m.__vu = m.visible; m.visible = m.__vu && !sans(k); } COUREUR.g.visible = AMI.route = !sans('cyclistes'); for (const k of ['dome', 'montagnes', 'sommet']) if (CIEL[k]) CIEL[k].material.visible = !sans('ciel'); return N.every(k => !k || MATIERES[k] || ['cyclistes', 'ciel', 'rien'].includes(k)); })()"
 IPS = "(async () => { const a = DIAG.rafs; const m = await __diag.mesurer(%s); return [m.ips, m.calls.med, m.tri.med]; })()"
 SONDE = "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do cat /proc/mali/utilization; grep -o 'g_cur_opp_freq = [0-9]*' /proc/gpufreq/gpufreq_var_dump; sleep 0.4; done"
 
