@@ -198,4 +198,6 @@ et `riviere/VELO-PLAN.md` de `main`. Three.js r128 est lu sur internet (cdnjs, s
 
 **Mettre en ligne** : envoyer cette branche, puis `gh workflow run pathetico.yml --ref main` (~2 min). Une fois envoyée, elle part aussi en ligne dès qu'un autre jeu est publié : ne jamais l'envoyer sans l'accord de Kiki. En cas d'ennui, l'ancienne Bulle B est toujours dans la branche `bulle-b`.
 
+**Amener un niveau à la qualité du petit col : `METHODE.md`**, l'anti-sèche (l'ordre, quoi chercher, les contrôles, ce qui n'a servi à rien). La lire avant de toucher à un niveau, la compléter à chaque bug trouvé.
+
 La suite : `PLAN.md`.

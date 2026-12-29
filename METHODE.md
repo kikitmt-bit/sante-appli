@@ -1,0 +1,89 @@
+# L'anti-sèche : amener un niveau à la qualité du petit col
+
+Écrite le 29/12/2026 à la demande de Kiki. Le petit col est le modèle ; ordre prévu : **petit col (chasse aux bugs) → voie verte → Japon → île grecque**, un à la fois, au signal de Kiki.
+Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le pourquoi et l'histoire sont dans `CLAUDE.md` et `PLAN.md`. **Chaque bug trouvé ajoute une ligne à la partie 3, et un contrôle automatique quand c'est possible.**
+
+## 1. Les règles du jeu
+- **La netteté d'abord** : résolution et bords lissés ne baissent jamais. Trop lourd = moins de décor, ou un décor plus malin.
+- **La quantité d'herbe est à la main de Claude** (Kiki, 29/12) : trop chargé, on en enlève ; avec moins d'herbe, c'est resté joli.
+- Garder le style du lieu : l'herbe sèche d'un sommet n'a rien à faire au Japon ni en Grèce. Rien de neuf : ni objet, ni curiosité, ni mode.
+- Ne toucher qu'au niveau en cours : les corrections vont dans ses fichiers à lui, pas dans le code commun. Vérifier à la fin que `version.txt` des autres pages n'a pas bougé.
+- Une heure ou une météo trop lourde peut manquer à un niveau.
+- Le vélo seulement quand Kiki vient de dire qu'il est libre ; en ligne seulement avec son accord.
+- **Aller vite** : grouper les corrections, une seule fabrication, une seule série de contrôles. Kiki attend entre sa remarque et l'essai.
+
+## 2. L'ordre
+1. **État des lieux avant de toucher** : garder une copie de la page en ligne (`dist/<niveau>-avant`), la photographier et la mesurer sur le PC. Sans elle, aucun « avant / après » ni aucune comparaison honnête.
+2. **Regarder tout le parcours**, avec la liste de la partie 3 : tous les 25 m, à toutes ses heures, seul puis avec un cycliste 8 m devant et un 6 m derrière. Filmer image par image les ponts, tunnels, carrefours et changements de décor : une photo isolée ne montre pas ce qui saute.
+3. **Trouver la cause avant de corriger**, et reproduire le défaut sur le PC. Au pont, la première correction ne suffisait pas : la vraie cause était ailleurs.
+4. **Corriger l'atelier**, puis tout refaire dans l'ordre : l'atelier → où se posent les bêtes (`vie_lieux.py`, avant d'alléger) → `alleger.py` (qui range aussi les coins) → `couches.py` → `fabriquer.py`. Ne pas modifier `atelier/*.py` pendant qu'il tourne.
+5. **Les contrôles de la partie 4**, comparés à la page d'avant, jamais jugés seuls.
+6. **La page avant / après**, privée, à trait déplaçable, avec un film si ça bouge.
+7. **Le vélo** : `tour.py --libre --calme enligne=… nouveau=…`, un tour entier de jour, puis à l'heure la plus lourde. La nouvelle en dernier (l'écran est alors plus chaud : le doute est contre elle).
+8. **L'accord de Kiki, la mise en ligne**, puis sa sortie avec le drapeau. C'est elle qui clôt le niveau : l'ombre sans tronc et les touffes pareilles, c'est Kiki qui les a vues, pas les essais.
+
+## 3. Ce qu'il faut chercher (tout ce qui a été trouvé au petit col)
+| Ce qu'on voit | La cause | Le remède |
+|---|---|---|
+| L'herbe et les buissons apparaissent en roulant | coupés net à une distance ; portée trop courte | chaque plante a sa portée (`aL`) et grandit sur 20 m (`GRANDIR`) ; une touffe naît de la couleur du sol (`NAISSANCE`). Pousser sur 35 ou 50 m : essayé, pire |
+| Tout change d'un coup au passage d'un morceau de décor au suivant | une plante gardée dans un morceau, retirée dans l'autre ; un arbre dessiné autrement | juger chaque plante sur le tour entier (`couches.py`) ; le même arbre dans les deux morceaux (`finesses`) ; changer de morceau là où la vue est cachée |
+| Du ciel bleu derrière les arbres | plantes retirées, et le sol qu'elles cachaient n'est plus dessiné | refaire la liste de ce qui se voit après avoir retiré (`revoir`) ; garder les arbres lointains dès 10 points (`LOINTAINES`) |
+| Deux feuillages qui clignotent en se croisant | deux cartes à la même distance | les pencher un peu dans la profondeur (`PENCHE`) |
+| Une plante coupée par une ligne droite | le dessin touche le bord de sa case | garder tout le bas du dessin dans la case |
+| Un même arbre en deux styles, de près et de loin | deux dessins différents | les mêmes rameaux, la même clarté, la même taille |
+| La même touffe répétée | un seul dessin par sorte | deux dessins et leur miroir : quatre allures, choisies d'après la place |
+| Trop d'herbe, surtout sur un sommet | semis uniforme | moins de touffes, plus courtes, sans fleurs vives ; ailleurs l'éclaircir (`CLAIR`) et retirer ce qui ne montre jamais assez de points (`PICS`) |
+| L'ombre d'un arbre flotte sur la route | le tronc et les branches n'ont pas d'ombre | les ajouter à l'ombre peinte ; elle part du pied |
+| La nuit, des ombres d'arbres au sol | la part de soleil de l'après-midi sert encore | lumière de lune égale partout ; garder l'ovale du cycliste |
+| Des triangles sombres sur un pont la nuit | largeur de la route notée 0 : la lumière des autres passe sous le tablier | donner au pont la largeur de la route |
+| La route blanche la nuit, près d'un autre cycliste | sa lumière s'ajoute à mon phare | elle s'efface là où j'éclaire déjà |
+| Des touffes au pied clair et au haut sombre | le tapis de lumière coupe l'herbe | il s'éteint à un mètre de la route |
+| L'image pétille ou manque de piqué | bords non lissés ; détail plus fin qu'un point au loin | `LISSES` de `fabriquer.py` ; épaissir ou effacer au loin |
+
+À regarder aussi : objets qui se traversent ou flottent, pied d'une plante sur une pente, bas de l'image sur les premiers mètres d'un morceau (au petit col, un peu d'herbe y manque à 47 km/h), pluie, neige, menu, photos de fin.
+
+## 4. Les contrôles, et ce qui est bon
+| Contrôle | Outil | Petit col aujourd'hui (29/12) |
+|---|---|---|
+| Ce qui apparaît | `apparait.py` | 1 209 points tous les 3 m, plus grosse tache 306 en moyenne |
+| Changements de décor | `passages` | 2 700 à 16 500 points, épars, aucun objet entier ; **toujours le relancer avant une mise en ligne** |
+| Feuillages qui sautent ou clignotent | `sauts.py` | par image : feuilles 1 et 34 points, herbe 2 et 14 |
+| Ciel à travers les arbres | `trous.py` | 29 endroits sur 74 ; ceux regardés sont du vrai ciel entre des branches |
+| Rien de visible n'est caché | essai `visibilite` | passe |
+| Le pont la nuit | essai `pont` | passe |
+| Accrocs prévisibles | `roulage.py` | 200 ordres de dessin par image environ, rien demandé à la mémoire en roulant |
+| Le jeu entier | `page.py`, essais du niveau, `vie.py`, les essais de `node` | tout passe |
+| **Sur le vélo** | `tour.py` | 29,1 images/s ; images tardives 4,3 % de jour, 7,4 % la nuit (8 % au plus) ; 2 accrocs par tour (5 au plus) |
+
+**Une fluidité pareille à la version en ligne le même soir** compte plus qu'un chiffre seul : d'un soir à l'autre, la même page varie d'un à deux points.
+
+## 5. Rendre un niveau plus fluide
+**Ce qui a payé, dans l'ordre à essayer**
+1. `alleger.py` : découper les feuilles au plus près, ranger du plus proche au plus lointain, retirer ce qui ne se voit jamais.
+2. `couches.py` : ne plus dessiner les plantes cachées derrière d'autres.
+3. Lire les images des plantes dans une seule réduction à la fois (`simple`) : 1 à 3 millions de tours de moins par image.
+4. Moins de petites plantes : c'est ce qui paie les bords lissés.
+5. **Le bon moment** (`moment.py`, sur le vélo) : décaler chaque image de quelques millisecondes ; Grèce, 9,6 → 1,4 % d'images tardives avec les bords lissés. À refaire si le coût de l'image change.
+6. Contre les accrocs : 200 ordres de dessin par image au plus, aucune mémoire demandée en roulant, la première écriture d'une image faite au chargement, le gros travail sur le second fil.
+
+**Mesurer d'abord où ça coûte** : `detail.py` dit le prix de chaque matière ; 27 millions de tours par image au plus. Sous 60 % de charge, la carte graphique du vélo change de vitesse et ça saccade aussi : un niveau léger peut être plus net.
+
+**Essayé sans gain, ne pas refaire** : peindre d'abord le cœur plein des plantes ; réunir les petits bouquets lointains ; l'affichage direct ; oublier la profondeur en fin d'image ; ranger le sol en huit petites images ; un feuillage plus sobre au loin (les feuilles réapparaissent). Baisser la définition gagne peu, et on n'en veut pas.
+
+## 6. Ce qui change d'un niveau à l'autre
+**La voie verte** (7,4 km, sept morceaux, l'après-midi seulement) : la plus fluide des quatre (0,7 % d'images tardives le 29/12) et déjà lissée, donc de la marge. **Mais ses plantes ne passent pas par le même code** : matières `feuilles` et `touffes`, pas `jfeuilles` et `jherbe`. À faire en premier :
+- apprendre à la lire à `apparait.py`, `sauts.py` et `trous.py`, qui ne connaissent que les morceaux du petit col ; à `couches.py` aussi, qui ne range que `jfeuilles` et `jherbe` ;
+- lui donner « la plante qui grandit » (`aL`, `GRANDIR`, `NAISSANCE`), qui n'existe que dans `col.js` ; son herbe apparaît vers 60 m.
+- Pas de nuit : les points sur les phares ne la concernent pas. L'ombre des troncs, les touffes répétées et les ponts, si.
+
+**Le Japon** (5,2 km, neuf morceaux, une seule heure) : le plus chargé. Mêmes noms de matières que le petit col, code à lui (`japon.js`) ; `couches.py` et `japon_scintille.py` le connaissent. Pas encore lissé : la place se gagne d'abord en herbe. À essayer : peindre l'herbe avant le sol, comme au petit col. L'herbe apparaît à 61 m.
+
+**L'île grecque** (4,1 km, quatre morceaux, trois lumières à refaire **toujours ensemble**) : lissée. Mêmes noms de matières que la voie verte. Le seul autre niveau avec une nuit : y vérifier la route blanche et les touffes coupées (`phare.js` et `grece.js`). L'herbe apparaît vers 58 m.
+
+## 7. Les pièges
+- Une image vide (la carte graphique du PC qui lâche) fait croire que rien ne se voit : l'outil doit le détecter et recommencer, jamais écrire.
+- Un accroc ne se voit que sur l'écran du vélo : ni le compteur du jeu, ni le PC ne le montrent.
+- Deux fabrications ou deux pages de jeu au plus à la fois sur ce PC ; PC au repos pendant une mesure ; surveiller la place sur le disque.
+- Un essai qui échoue quand le PC est chargé (`cable`, `arrivee`) : le relancer seul avant de chercher un bug.
+- Un commentaire `//` dans le texte d'un shader éteint l'image sans rien dire.
+- Avant de juger un avis de Kiki, vérifier que le vélo avait bien la nouvelle version.
