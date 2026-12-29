@@ -1,4 +1,5 @@
 /* ============ la caméra : derrière le vélo, plus loin et plus large avec la vitesse ============ */
+const CADRAGE = (PARAMS.get("cadre") || "0,0,0").split(",").map(Number);   // un essai de cadrage : mètres de recul, de hauteur, degrés d'angle, en plus
 const CAM = {y: null, ly: 0, roulis: 0, u: null, u1: 0};
 const VITRINE = {f: 1, a: 0, l: 0}, cam_cv = new THREE.Vector3(), cam_cb = new THREE.Vector3(), cam_cr = new THREE.Vector3();
 /* avant le départ, la caméra tourne autour du cycliste ; au départ, elle glisse derrière lui */
@@ -21,8 +22,8 @@ function cadrer(dt, S) {
   const net = CAM.y === null || S.fige || !(dt > 0), kz = net ? 1 : 1 - Math.exp(-dt / 1.4), k = net ? 1 : 1 - Math.exp(-dt / .16);
   const uc = clamp(((S.v2 || 0) - 2.5) / 10, 0, 1);   // 0 à l'arrêt, 1 à pleine vitesse, en deux filtres pour ne jamais donner d'à-coup
   if (CAM.u === null || kz === 1) CAM.u = CAM.u1 = uc; else { CAM.u1 += (uc - CAM.u1) * kz; CAM.u += (CAM.u1 - CAM.u) * kz; }
-  const P = PISTE, B = camBD(dt, S), recul = 4.4 + CAM.u * 3.1, c = pose(S.s - recul, M.d * .6), d = pose(S.s + 7, M.d * .3);
-  const yc = c.y + 1.95 + .8 + CAM.u * .35 - (B ? B.bas : 0), yl = d.y - (d.y - c.y) * .88 - .25;
+  const P = PISTE, B = camBD(dt, S), recul = 4.4 + CAM.u * 3.1 + CADRAGE[0], c = pose(S.s - recul, M.d * .6), d = pose(S.s + 7, M.d * .3);
+  const yc = c.y + 1.95 + .8 + CAM.u * .35 + CADRAGE[1] - (B ? B.bas : 0), yl = d.y - (d.y - c.y) * .88 - .25;
   if (CAM.y === null) { CAM.y = yc; CAM.ly = yl; }
   CAM.y += (yc - CAM.y) * k; CAM.ly += (yl - CAM.ly) * k;
   camera.position.set(c.x, CAM.y + (B ? B.dy : 0), c.z); cam_cv.set(d.x, CAM.ly, d.z);
@@ -39,7 +40,7 @@ function cadrer(dt, S) {
   const roulis = clamp(-P.COURB[idx(S.s + 3)] * 1.5, -.11, .11) * (.35 + .65 * Math.min(1, S.vn));
   CAM.roulis += (roulis - CAM.roulis) * (net ? 1 : 1 - Math.exp(-dt / .35));
   camera.rotateZ((CAM.roulis + (B ? B.rz : 0)) * (1 - vit));
-  let fov = lerp(54 + CAM.u * 14 + (B ? B.fov : 0), 46, vit);
+  let fov = lerp(54 + CAM.u * 14 + CADRAGE[2] + (B ? B.fov : 0), 46, vit);
   if (camera.aspect < 1) fov = Math.min(92, 2 * Math.atan(Math.tan(fov * Math.PI / 360) / camera.aspect) * 180 / Math.PI);
   if (Math.abs(fov - camera.fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }

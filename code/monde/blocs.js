@@ -46,17 +46,20 @@ function preparerVus() { if (BLOCS.bout < 0) return; const q = (BLOCS.bout + 1) 
    ordre : un par un, il y en avait 500 par image au petit col, 900 au pire, et l'écran du vélo n'avait plus de marge pendant un chargement (28/12). SAUT (120 au petit col depuis le 28/12 au soir, col.js ; ?saut=0 : sans) : réunir aussi par-dessus tant de coins qu'on ne
    voit pas (derrière une colline, hors du champ ; jamais un carreau trop loin, il apparaîtrait) : deux fois moins d'ordres encore, mais quelques points changent. 0 : la même image */
 let SAUT = +PARAMS.get("saut") || 0; const palier = d => d < 20 ? 0 : d < 80 ? 1 : 2;
+/* les couches (outils/couches.py, 29/12) : dans chaque carreau, d'abord les cartes qui se voient de loin, à la fin celles qu'on ne voit que de près ; plus loin que ANNEAUX[r], on s'arrête à la couche r. Même image : les autres sont cachées derrière.
+   Hors de la route, sous la neige (il y a moins d'herbe devant) et avec ?couches=0 : tout */
+const ANNEAUX = [0, 22, 40, 62, 90, 130, 190]; if (PARAMS.get("couches") === "0") BLOCS.toutes = true;
+const coucheDe = d => { let r = 6; while (d < ANNEAUX[r]) r--; return r; };
 function listerTrie(b, x, y, z) {
-  const P = b.boules, o = b.octets, L = b.cles || (b.cles = new Float64Array(b.combien)), A = b.suites || (b.suites = new Int32Array(b.combien * 2)), {C, n: m} = aVoir(b); let n = 0, vus = 0, fin = -1e9, avant = -1;
+  const P = b.boules, o = b.octets, L = b.cles || (b.cles = new Float64Array(b.combien)), A = b.suites || (b.suites = new Int32Array(b.combien * 2)), {C, n: m} = aVoir(b), K = BLOCS.toutes || BLOCS.bout < 0 || AMBIANCE.cle === "neige" ? null : b.couches; let n = 0, vus = 0, fin = -1e9, avant = -1;
   for (let j = 0; j < m; j++) { const i = C[j] * 7, d = loinDe3(P[i] - x, P[i + 1] - y, P[i + 2] - z);
     if (d - P[i + 3] > P[i + 6] + 2.1) { fin = -1e9; continue; } if (!dansLeChamp(P[i], P[i + 1], P[i + 2], P[i + 3] + 2.1 + .075 * d)) continue;
-    const pres = Math.max(0, d - P[i + 3] * .5), k = palier(pres), a = P[i + 4], q = P[i + 5];
+    const pres = Math.max(0, d - P[i + 3] * .5), k = palier(pres), a = P[i + 4], q = K ? K[C[j] * 7 + coucheDe(d)] * 3 : P[i + 5]; if (!q) continue;
     if (a - fin <= SAUT && k === avant) { A[2 * n - 1] = a + q - A[2 * n - 2]; if (pres < L[n - 1]) L[n - 1] = pres; } else { A[2 * n] = a; A[2 * n + 1] = q; L[n++] = pres; }
     fin = a + q; avant = k; }
   for (let j = 0; j < n; j++) L[j] = Math.floor(L[j] * 8) * 65536 + j;
   const V = L.subarray(0, n).sort();
   for (let j = 0; j < n; j++) { const r = (V[j] % 65536) * 2; b.debuts[j] = A[r] * o; b.nombres[j] = A[r + 1]; vus += A[r + 1]; }
-  let p = 0; while (p < n && V[p] < 65536 * 8 * 45) p++; b.nPres = p;   // les premiers, à moins de 45 m : les cœurs (col.js)
   b.n = n; b.vus = vus; b.pret = true;
 }
 /* les carreaux dans le champ, avec la marge de ce que la caméra peut bouger. Deux carreaux vus séparés par un petit carreau caché : un seul ordre */

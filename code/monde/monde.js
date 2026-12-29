@@ -92,7 +92,7 @@ async function batirMonde() {
   RELIEF.G = paquet.relief; CHANTIER.palette = paquet.palette;
   brancherBlocs(); construireCiel(geometrie(paquet.montagnes), paquet.sommet); eclairerMonde();
   for (const o of paquet.mailles) {
-    const g = geometrie(o), bloc = o.carreaux && carreaux(o.carreaux, o.i.BYTES_PER_ELEMENT, o.i.length, o.vue), m = poserMaille(g, MATIERES[o.matiere], o.ordre, bloc);
+    const g = geometrie(o), bloc = o.carreaux && carreaux(o.carreaux, o.i.BYTES_PER_ELEMENT, o.i.length, o.vue), m = poserMaille(g, MATIERES[o.matiere], o.ordre, bloc); if (bloc) bloc.couches = o.couches;
     if (o.crete) poserMaille(g, MATIERES[o.crete], ORDRE.lisse, bloc);   // le même maillage, un pixel plus haut : la crête lissée
     if (o.cartes) { m.userData.cartes = Object.assign(o.cartes, {n: o.cartes.x.length, vue: o.vue, source: o.i.slice(), cles: new Float64Array(o.cartes.x.length)}); g.index.usage = THREE.DynamicDrawUsage; BLOCS.cartes.push(m); poserMaille(g, MATIERES.lisseFeuilles, ORDRE.lisse + 2); }
   }
