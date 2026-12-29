@@ -10,12 +10,12 @@ import essai
 from col_roules import LONG, ROULES, lequel
 
 PLUS = next((a[5:] for a in sys.argv if a.startswith("plus=")), "")   # un réglage de plus dans l'adresse : plus="&penche=0"
-VOIR = """() => { const R = {value: new THREE.Vector3()}, h = MATIERES.jherbe, v0 = h.vertexShader, f = new THREE.Vector3(); if (!/float d = distance\\(position, cameraPosition\\)/.test(v0) || !/ - d\\) \\*/.test(v0)) throw "l'herbe ne se règle plus comme avant : voir apparait.py";
-  h.uniforms.uRecul = R; h.vertexShader = "uniform highp vec3 uRecul; " + v0.replace("float d = distance(position, cameraPosition)", "float dR = distance(position, cameraPosition + uRecul), d = distance(position, cameraPosition)").replace(/ - d\\) \\*/g, " - dR) *"); h.needsUpdate = true;
+VOIR = """() => { const R = {value: new THREE.Vector3()}, h = MATIERES.jherbe, f = new THREE.Vector3(), OEIL = "#define OEIL cameraPosition"; for (const m of [h, MATIERES.jfeuilles]) { const v0 = m.vertexShader; if (!v0.includes(OEIL)) throw "les plantes ne grandissent plus comme avant : voir apparait.py, et GRANDIR dans col.js";
+    m.uniforms.uRecul = R; m.vertexShader = v0.replace(OEIL, "uniform highp vec3 uRecul;\\n#define OEIL (cameraPosition + uRecul)"); m.needsUpdate = true; }
   const lister = (r, quoi) => { plansDe(camera); camera.getWorldDirection(f); f.y = 0; f.normalize().multiplyScalar(-r); const p = camera.position, s = S.s, x = p.x + f.x, y = p.y, z = p.z + f.z; S.s = s - r; BLOCS.bout = auxYeux(x, y, z); S.s = s;
     for (const M of BLOCS.liste) if (quoi(M)) listerBloc(M.userData.bloc, x, y, z); for (const M of BLOCS.cartes) if (quoi(M)) rangerCartes(M, x, y, z); };
   const gl = renderer.getContext(), lire = () => { RENDU_TOT.pret = false; dessiner(); const {W, H} = __b, A = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, A); let o = ""; for (let i = 0; i < A.length; i += 32768) o += String.fromCharCode(...A.subarray(i, i + 32768)); return btoa(o); };
-  window.__apparait = (s, r) => { R.value.set(0, 0, 0); __b.pose(s, 20); const d0 = dessiner, tout = () => true, herbe = M => M.material === h; lister(0, tout); const a = lire(); let tri = renderer.info.render.triangles; lister(r, herbe); R.value.copy(f); const b = lire(); lister(r, tout); const c = lire(); R.value.set(0, 0, 0); lister(0, tout); return [__b.W, __b.H, a, b, c, tri]; }; }"""
+  window.__apparait = (s, r) => { R.value.set(0, 0, 0); __b.pose(s, 20); const d0 = dessiner, tout = () => true, herbe = M => M.material === h; lister(0, tout); const a = lire(); let tri = renderer.info.render.triangles; const loin = () => R.value.copy(f), ici = () => R.value.set(0, 0, 0); lister(r, tout); loin(); const c = lire(); const F = MATIERES.jfeuilles; ici(); lister(0, tout); lister(r, herbe); F.uniforms.uRecul = {value: new THREE.Vector3()}; loin(); const b = lire(); F.uniforms.uRecul = R; R.value.set(0, 0, 0); lister(0, tout); return [__b.W, __b.H, a, b, c, tri]; }; }"""
 
 
 def taches(a, b):

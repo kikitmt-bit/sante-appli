@@ -46,15 +46,15 @@ function preparerVus() { if (BLOCS.bout < 0) return; const q = (BLOCS.bout + 1) 
    ordre : un par un, il y en avait 500 par image au petit col, 900 au pire, et l'écran du vélo n'avait plus de marge pendant un chargement (28/12). SAUT (120 au petit col depuis le 28/12 au soir, col.js ; ?saut=0 : sans) : réunir aussi par-dessus tant de coins qu'on ne
    voit pas (derrière une colline, hors du champ ; jamais un carreau trop loin, il apparaîtrait) : deux fois moins d'ordres encore, mais quelques points changent. 0 : la même image */
 let SAUT = +PARAMS.get("saut") || 0; const palier = d => d < 20 ? 0 : d < 80 ? 1 : 2;
-/* les couches (outils/couches.py, 29/12) : dans chaque carreau, d'abord les cartes qui se voient de loin, à la fin celles qu'on ne voit que de près ; plus loin que ANNEAUX[r], on s'arrête à la couche r. Même image : les autres sont cachées derrière.
+/* les couches (outils/couches.py, 29/12) : dans chaque carreau, d'abord les cartes qui se voient de loin, à la fin celles qu'on ne voit que de près ; plus loin que ANNEAUX[r], on s'arrête à la couche r. 7 couches : le Japon ; 13 : le petit col, où chaque carte finit de rapetisser d'elle-même avant qu'on l'arrête (aL, col.js ; ALLONGE : toutes en entier).
    Hors de la route, sous la neige (il y a moins d'herbe devant) et avec ?couches=0 : tout */
-const ANNEAUX = [0, 22, 40, 62, 90, 130, 190]; if (PARAMS.get("couches") === "0") BLOCS.toutes = true;
-const coucheDe = d => { let r = 6; while (d < ANNEAUX[r]) r--; return r; };
+const ANNEAUX = {7: [0, 22, 40, 62, 90, 130, 190], 13: [0, 14, 24, 34, 44, 56, 70, 86, 104, 126, 150, 180, 230]}, ALLONGE = {value: 0}; if (PARAMS.get("couches") === "0") BLOCS.toutes = true;
+const coucheDe = (d, A) => { let r = A.length - 1; while (d < A[r]) r--; return r; };
 function listerTrie(b, x, y, z) {
-  const P = b.boules, o = b.octets, L = b.cles || (b.cles = new Float64Array(b.combien)), A = b.suites || (b.suites = new Int32Array(b.combien * 2)), {C, n: m} = aVoir(b), K = BLOCS.toutes || BLOCS.bout < 0 || AMBIANCE.cle === "neige" ? null : b.couches; let n = 0, vus = 0, fin = -1e9, avant = -1;
+  const P = b.boules, o = b.octets, L = b.cles || (b.cles = new Float64Array(b.combien)), A = b.suites || (b.suites = new Int32Array(b.combien * 2)), {C, n: m} = aVoir(b), K = BLOCS.toutes || BLOCS.bout < 0 || AMBIANCE.cle === "neige" ? null : b.couches, N = K ? K.length / b.combien : 0, R = ANNEAUX[N]; let n = 0, vus = 0, fin = -1e9, avant = -1;
   for (let j = 0; j < m; j++) { const i = C[j] * 7, d = loinDe3(P[i] - x, P[i + 1] - y, P[i + 2] - z);
     if (d - P[i + 3] > P[i + 6] + 2.1) { fin = -1e9; continue; } if (!dansLeChamp(P[i], P[i + 1], P[i + 2], P[i + 3] + 2.1 + .075 * d)) continue;
-    const pres = Math.max(0, d - P[i + 3] * .5), k = palier(pres), a = P[i + 4], q = K ? K[C[j] * 7 + coucheDe(d)] * 3 : P[i + 5]; if (!q) continue;
+    const pres = Math.max(0, d - P[i + 3] * .5), k = palier(pres), a = P[i + 4], q = K ? K[C[j] * N + coucheDe(d, R)] * 3 : P[i + 5]; if (!q) continue;
     if (a - fin <= SAUT && k === avant) { A[2 * n - 1] = a + q - A[2 * n - 2]; if (pres < L[n - 1]) L[n - 1] = pres; } else { A[2 * n] = a; A[2 * n + 1] = q; L[n++] = pres; }
     fin = a + q; avant = k; }
   for (let j = 0; j < n; j++) L[j] = Math.floor(L[j] * 8) * 65536 + j;
@@ -83,7 +83,7 @@ function rangerCartes(M, x, y, z) {
 }
 function majBlocs(cam) {   // jamais les deux à la même image, sauf quand la caméra a sauté ailleurs (le départ, le film de fin)
   const e = cam.matrixWorld.elements, x = e[12], y = e[13], z = e[14], sol = aBouge(BLOCS.vue, cam, 2, .99966), arbres = aBouge(BLOCS.vueCartes, cam, 2.4, .99939);   // 3° ; 4°
-  if (!sol && !arbres) { preparerVus(); return; } plansDe(cam); BLOCS.bout = auxYeux(x, y, z);
+  if (!sol && !arbres) { preparerVus(); return; } plansDe(cam); BLOCS.bout = auxYeux(x, y, z); ALLONGE.value = BLOCS.toutes || BLOCS.bout < 0 || AMBIANCE.cle === "neige" ? 1e4 : 0;
   if (sol) { BLOCS.vue = noterVue(cam); for (const M of BLOCS.liste) listerBloc(M.userData.bloc, x, y, z); }
   if (arbres && (!sol || aBouge(BLOCS.vueCartes, cam, 3, .99878))) { BLOCS.vueCartes = noterVue(cam); for (const M of BLOCS.cartes) rangerCartes(M, x, y, z); }   // 5,7°
 }
