@@ -80,6 +80,14 @@ Kiki, 29/12 vers 0 h 45, avant de se coucher : « le vélo est libre », « cart
   - **Le prix** : 5 à 15 % de triangles en plus, les mêmes points repeints, un peu moins d'ordres de dessin. S'il fallait encore alléger : `PIC_SAPIN` ou `VU_FEUILLE` (pas essayés).
   - Essais passés : tout `page.py`, bêtes, choix du circuit, Japon, six de `node`. `cable` peut échouer quand le PC est chargé (il compte des ordres à la seconde) : le relancer seul. L'essai `visibilite` compare maintenant la vraie image du jeu ; avant, il allumait toutes les plantes et ne pouvait pas voir ces trous.
   - **Reste** : son avis en roulant, puis l'essai de netteté au Japon (demander d'abord).
+- [ ] 8 quater. **Les drapeaux de Kiki du 29/12 au soir** (petit col ; plan proposé, accord attendu avant de commencer). Causes trouvées sur le PC :
+  - **Ombre d'arbre sans tronc** (107 à 153 m) : `ombres()` de `atelier/col.py` jette les troncs (`vert, _ = F.arbres(…, B.Bati())`) ; les ajouter à `bati`, puis tout refaire (sol, plantes, `alleger.py`, `couches.py`).
+  - **Touffes jaunes toutes pareilles** (1 104 m) : la case 2 de `touffes.webp` (graminées dorées), tirée exprès au sommet (`som`, `semis` des touffes dans `col_vert.py`) ; un seul dessin par sorte. Vers le sommet : moins de touffes, rases, passe-partout ; plusieurs dessins par sorte.
+  - **La nuit, plus d'ombre d'arbre au sol** : `heure("nuit")` de `col_heures.js` se sert de la part de soleil (`k.a`).
+  - **Pont la nuit** (39 à 80 m) : triangles sombres sur le tablier, reproduits ; ce sont les tapis de lumière des autres cyclistes (`lueurDevant`, `phare.js`), pas mon phare. Seul : rien.
+  - **Route blanche** : les tapis s'ajoutent à mon phare (`blendDst: One`) ; seul, 0 point brûlé ; un cycliste 8 m devant et un 6 m derrière, jusqu'à 1,3 % de l'image. Vaut pour tous les circuits qui se servent de `phare.js`.
+  - À regarder aussi : le pied clair des petites touffes la nuit (444 m).
+  - `code/ecrans/a_jour.js` (da5520f, en local) part avec cette mise en ligne.
 - [ ] 9. **Idées de Kiki pour plus tard (29/12), rien à lancer sans sa demande** :
   - **Un niveau n'est pas obligé d'avoir toutes les météos** : si une heure ou une météo est trop lourde pour un niveau, on peut ne pas l'y proposer.
   - **Une vraie neige, d'abord au petit col** : un manteau blanc qui couvre presque toute l'herbe et toutes les fleurs, quelques brins qui dépassent à peine, un peu de neige qui déborde sur le bord de la route. But : un décor vraiment différent, et peut-être plus léger (moins de plantes à dessiner ; à mesurer).
