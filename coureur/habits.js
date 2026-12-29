@@ -52,7 +52,6 @@ const HABITS = (function () {
   };
 
   /* ---------- les dessins ---------- */
-  const RANG = y => Math.floor((1.525 - y) / (.695 / 28));   // le rang de tissu à cette hauteur
   const AISSELLE = (u, y) => y > 1.36 && Math.abs(milieu(u) - 1.55) < .16;   // sous le bras : rien ne s'y voit jamais
   // une fleur à cinq pétales, son coeur et parfois une feuille
   const fleur = (o, F, r, tourne, c, coeur, feuille) => {
@@ -60,21 +59,14 @@ const HABITS = (function () {
     o.rond(F, r, c, .0034, { n: 15, tourne, bord: k => [1, .93, .52][k % 3] }); o.rond(F, r * .3, coeur, .0052, { n: 6, tourne });
   };
   const MOTIFS = {
-    uni: { nom: "Uni" }, bandes: { nom: "Bande" }, flancs: { nom: "Flancs" }, bicolore: { nom: "Bicolore" },
+    uni: { nom: "Uni" }, bandes: { nom: "Bande" },
     /* des pois bien ronds, en quinconce, serrés pareil tout autour */
     pois: { nom: "Pois", dessus(o) {
       for (let j = 0; j < 7; j++) { const y = 1.448 - j * .073, n = 13; for (const u of o.autour(n, j % 2 / 2, y)) if (!(milieu(u) < .14 || AISSELLE(u, y))) o.rond(o.ici(u, y), .0235, o.c2, .0025, { n: 9 }); } },
       bras(o, B) { for (const [t, a] of [[.12, 1.2], [.12, 2.6], [.30, .5], [.30, 1.9], [.30, 3.3], [.48, 1.2], [.48, 2.6], [.66, .5], [.66, 1.9], [.66, 3.3], [.84, 1.2], [.84, 2.6]]) if (t < B.fin - .07) o.rond(B.ici(t, a), .0215, o.c2, .003, { n: 9 }); } },
-    echarpe: { nom: "Écharpe" }, puys: { nom: "Chaîne des Puys" },
-    damier: { nom: "Damier", muet: true, peinture: o => (u, y) => (Math.floor(u / (PI / 12)) + Math.floor(RANG(y) / 2)) & 1 ? o.c2 : o.c1 },
     /* de grands V qui descendent des épaules, devant comme derrière */
     chevrons: { nom: "Chevrons", dessus(o) { const y = u => { const a = milieu(u); return .20 * Math.min(a, PI - a) / (PI / 2); };
       for (const [h, l, c] of [[1.30, .034, o.c2], [1.245, .034, o.c3], [1.19, .034, o.c2]]) o.bande(-PI, PI, 32, u => h + y(u), u => h - l + y(u), .003, c, "chevron", 1, { boucle: true }); } },
-    /* un soleil qui se lève dans le bas du dos, ses rayons jusqu'aux épaules */
-    rayons: { nom: "Soleil levant", dessus(o) { const y0 = 1.125, R = (a, r) => [r * Math.sin(a), y0 + r * Math.cos(a)];
-      for (const F of [o.dos, o.devant]) { for (let k = -3; k <= 3; k++) { const a = k * .435, long = Math.min(.285 / Math.max(.2, Math.cos(a)), .150 / Math.max(.01, Math.abs(Math.sin(a)))), L = [];
-        for (let i = 0; i < 5; i++) L.push(R(a - .115, .098 + (long - .098) * i / 4)); for (let i = 4; i >= 0; i--) L.push(R(a + .115, .098 + (long - .098) * i / 4)); o.lame(F, L, o.c2, .0065); }
-        o.lame(F, Array.from({ length: 18 }, (_, i) => i < 9 ? R(-PI / 2 + i * PI / 16 , .078) : [R(PI / 2 - (i - 9) * PI / 16, .078)[0], y0]), o.c3, .0065); } } },
     /* un grand éclair dans le dos, un petit sur le coeur */
     eclair: { nom: "Éclair", dessus(o) { const E = [[-.02, 1], [.52, 1], [.16, .22], [.55, .22], [-.36, -1], [-.06, -.08], [-.5, -.08]];
       const pose = (F, x, y, k, c, e) => o.forme(F, E.map(([a, b]) => [x + a * k, y + b * k]), c, e, { fin: .06 });
@@ -92,14 +84,6 @@ const HABITS = (function () {
       o.bande(-PI, PI, 48, u => 1.262 - zig(u), u => 1.250 - zig(u), .0028, o.c2, "tricot", 1, { boucle: true, muet: true });
       o.bande(-PI, PI, 24, () => 1.222, () => 1.212, .0028, o.c3, "tricot", 1, { boucle: true, muet: true }); },
       anneaux: [[.34, .40, 2], [.44, .47, 3]] },
-    /* les os, peints : la colonne et les côtes derrière, les côtes et le sternum devant */
-    squelette: { nom: "Squelette", dessus(o) {
-      for (const [F, cote] of [[o.dos, 1], [o.devant, 0]]) {
-        for (let k = 0; k < 5; k++) { const y = 1.405 - k * .049, l = [.128, .138, .138, .128, .108][k], n = 5, H = [], B = [], x0 = cote ? .026 : .022;
-          for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (l - x0) * t, c = y + (cote ? .02 : -.004) * Math.sin(PI * t * .8) - (cote ? .034 : -.03) * t * t, e = .0095 * (1 - .35 * t); H.push([x, c + e]); B.push([x, c - e]); }
-          paires(s => o.lame(F, [...H, ...B.slice().reverse()].map(([x, z]) => [s * x, z]), o.c2, .003)); }
-        if (cote) { for (let k = 0; k < 8; k++) { const y = 1.44 - k * .0455; o.forme(F, [[-.009, .015], [.009, .015], [.017, .004], [.009, -.013], [-.009, -.013], [-.017, .004]].map(([x, z]) => [x, y + z]), o.c2, .0036, { muet: true, fin: 0 }); } }
-        else o.forme(F, [[-.013, 1.425], [.013, 1.425], [.010, 1.36], [.012, 1.24], [0, 1.205], [-.012, 1.24], [-.010, 1.36]], o.c2, .0036, { fin: .05 }); } } },
   };
 
   /* cache(u, y) d'un bas ou d'un petit plus : vrai là où il couvre toujours le haut (rien ne s'y fabrique) */
@@ -124,8 +108,8 @@ const HABITS = (function () {
           for (let i = 0; i < cles.length - 1; i++) for (let k = 0; k < 3; k++) { const a = cles[i], b = cles[i + 1], t = k / 3; L.push(pt(...a.map((x, q) => x + (b[q] - x) * t))); } L.push(pt(...cles[cles.length - 1]));
           o.ruban(L, .030, .005, o.b1, "bretelle"); o.bouton(pt(s * .42, 1.268, .016), .011, LAITON); }); } },
   };
-  /* ---------- les chaussettes : ts, où elles commencent (0 le genou, 1 la cheville) ; raies : des anneaux de la première couleur du haut ; couleur(o, côté) ---------- */
-  const CHAUSSETTES = { basses: { nom: "Basses", ts: .78 }, hautes: { nom: "Hautes", ts: .45, revers: true }, rayees: { nom: "Rayées", ts: .42, raies: .078 }, depareillees: { nom: "Dépareillées", ts: .45, couleur: (o, c) => c === "l" ? o.colS : o.f.couleurs[2], raies: c => c === "l" ? .078 : 0 }, aucune: { nom: "Sans", ts: 2 } };
+  /* ---------- les chaussettes : ts, où elles commencent (0 le genou, 1 la cheville) ; raies : des anneaux de la première couleur du haut ---------- */
+  const CHAUSSETTES = { basses: { nom: "Basses", ts: .78 }, hautes: { nom: "Hautes", ts: .45, revers: true }, rayees: { nom: "Rayées", ts: .42, raies: .078 } };
 
   /* ---------- les chaussures ----------
      o.forme(profil, couleur, plus, z0, z1, bouts) : des sections ovales du talon (0) à la pointe (1), posées sur la semelle ; o.semelle(couleur, épaisseur) la pose d'abord ; o.pave ; tige(o) : la chaussure monte sur le mollet (des anneaux, comme un bas) */
@@ -145,29 +129,12 @@ const HABITS = (function () {
   /* ---------- les petits plus ---------- lieu : un seul par endroit (le dernier choisi prend la place) */
   const sousLe = (u, y, y0, l, h) => Math.abs(y - y0) < h && PI - milieu(u) < l / .135;   // caché sous un sac ou un dossard : l et h, sa demi-largeur et sa demi-hauteur sûres
   const PLUS = {
-    dossard: { nom: "Dossard", lieu: "dos", cache: (u, y) => sousLe(u, y, 1.2, .070, .062) }, sac: { nom: "Sac à dos", lieu: "dos", cache: (u, y) => sousLe(u, y, 1.21, .085, .10) },
-    /* la grande caisse du livreur : un cube sur le dos, son couvercle, une bande claire tout autour */
-    caisse: { nom: "Caisse de livreur", lieu: "dos", cache: (u, y) => sousLe(u, y, 1.24, .13, .15), faire(o) { const c = o.c3, noir = "#24262E", s = o.TO(PI, 1.24, o.couche(PI, 1.24)), M = o.repere(s).multiply(new THREE.Matrix4().makeRotationX(.10));
-      paires(k => { const L = [[2.72, 1.33], [2.35, 1.46], [1.60, 1.492], [.9, 1.478], [.58, 1.40], [.62, 1.28], [1.0, 1.19], [1.6, 1.16], [2.5, 1.15]].map(([u, y]) => o.TO(k * u, y, o.couche(u, y, false) + .008)); o.ruban(L, .036, .007, noir, "sangle"); });
-      o.bloc(M, .40, .40, .30, .026, 0, .035, .165, c, s, "corps du sac"); o.bloc(M, .414, .075, .314, .018, 0, .205, .165, o.sombre(c, .78), s, "rabat");
-      o.bloc(M, .406, .030, .306, .010, 0, -.055, .165, "#F2F1EA", s, "bande claire"); o.bloc(M, .09, .024, .02, .006, 0, .250, .165, noir, s, "boucle"); } },
-    /* l'étui à guitare, manche en l'air, en travers du dos */
-    guitare: { nom: "Étui à guitare", lieu: "dos", cache: (u, y) => sousLe(u, y, 1.20, .10, .13), faire(o) { const c = o.c3 === o.c1 ? "#3A3F4C" : o.c3, noir = "#24262E", s = o.TO(PI, 1.20, o.couche(PI, 1.20)), M = o.repere(s).multiply(new THREE.Matrix4().makeRotationX(.05)).multiply(new THREE.Matrix4().makeRotationZ(.30));
-      const D = [[0, -.255], [.085, -.245], [.150, -.195], [.172, -.125], [.150, -.050], [.112, .005], [.112, .050], [.132, .105], [.120, .160], [.075, .200], [.044, .235], [.038, .420], [.052, .450], [.056, .540], [.030, .575]], T = [...D, ...D.slice(1).reverse().map(([x, y]) => [-x, y])], n = T.length;
-      const etui = (k, z0, z1, b) => { const p = [], ix = [], tour = (m, z) => { for (const [x, y] of T) { const l = Math.hypot(x, y) || 1; p.push(x * k - Math.sign(x) * Math.min(Math.abs(x), m), y * k - Math.sign(y) * m, z); } }; tour(b, z0); tour(0, z0 + b); tour(0, z1 - b); tour(b, z1);
-        for (let r = 0; r < 3; r++) for (let i = 0; i < n; i++) { const A = r * n + i, B = r * n + (i + 1) % n; ix.push(A, B + n, A + n, A, B, B + n); } const q = T.map(([x, y]) => new THREE.Vector2(x, y)); for (const [a, b2, d] of THREE.ShapeUtils.triangulateShape(q, [])) { const g = [a, b2, d], e = new THREE.Vector2().subVectors(q[b2], q[a]).cross(new THREE.Vector2().subVectors(q[d], q[a])) > 0; ix.push(...(e ? g : [a, d, b2]).map(i => i + 3 * n)); }
-        const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
-      paires(k => { const L = [[2.72, 1.33], [2.35, 1.46], [1.60, 1.492], [.9, 1.478], [.58, 1.40], [.62, 1.28], [1.0, 1.19], [1.6, 1.16], [2.5, 1.15]].map(([u, y]) => o.TO(k * u, y, o.couche(u, y, false) + .008)); o.ruban(L, .032, .007, noir, "sangle"); });
-      o.objet(M, etui(1, .008, .112, .018), c, s, "corps du sac"); o.bloc(M, .016, .30, .012, .004, .0, -.02, .113, o.sombre(c, .72), s, "sangle"); o.bloc(M, .115, .075, .018, .008, 0, -.145, .112, o.sombre(c, .72), s, "sangle"); for (const y of [.262, .395]) o.bloc(M, .092, .020, .122, .004, 0, y, .058, noir, s, "sangle"); } },
+    dossard: { nom: "Dossard", lieu: "dos", cache: (u, y) => sousLe(u, y, 1.2, .070, .062) },
     /* la cape de super-héros : elle tombe des épaules, s'évase et vole derrière la selle */
     cape: { nom: "Cape", lieu: "dos", cache: (u, y) => y > 1.0 && y < 1.44 && PI - milieu(u) < .95, faire(o) { const c = o.c3 === o.c1 ? "#C93B2E" : o.c3, L = .80;
       o.drap((u, t) => { const y = 1.508 - t * (L - .05 * u * u), a = .92 + .42 * lis(.05, .6, t), yy = Math.max(.985, y), k = Math.max(0, .985 - y), v = PI + u * a, q = o.TO(v, yy, o.couche(v, yy) + .012 + .030 * lis(.05, .5, t) + .020 * lis(.2, 1, t) * Math.cos(u * 4 * PI)), p = q.p.clone();
         p.y = y; p.x += u * (.03 * t + .10 * k); p.z -= k * .34 - k * k * .3; return { p, n: q.n, os: k > 0 ? "spine_01" : q.os, os2: k > 0 ? null : q.os2, w2: k > 0 ? 0 : q.w2 }; }, 16, 6, () => c, t => 1.7 * lis(.25, 1, t), "cape");
       o.poser(o.brut(o.cou(.030), { u0: -PI, u1: PI, nu: 14, boucle: true, haut: .026, bas: -.010, nv: 2, eps: (u, v) => (o.f.haut === "pull" ? .016 : .006) + .008 * Math.sin(PI * Math.min(1, Math.max(0, (v + .010) / .036))), fond: -.012, col: c, colBord: o.sombre(c, .6), bords: { haut: true, bas: false }, lisse: true }), "foulard"); } },
-    /* le boyau de rechange, croisé en huit autour des épaules, comme autrefois */
-    boyau: { nom: "Boyau de rechange", lieu: "dos", faire(o) { const c = ["#A9E4F0"].includes(o.c3) ? o.c3 : "#C79A62", cles = [[PI + 1.12, 1.175], [PI + .60, 1.232], [PI, 1.328], [PI - .55, 1.430], [PI - 1.02, 1.487], [1.5, 1.507], [.98, 1.462], [.72, 1.36], [.76, 1.25], [1.1, 1.18], [1.6, 1.165], [PI - 1.12, 1.175]];
-      paires(s => { const L = []; for (let i = 0; i < cles.length - 1; i++) for (let k = 0, n = i < 4 ? 3 : 1; k < n; k++) { const [a, b] = [cles[i], cles[i + 1]], t = k / n, u = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, v = s > 0 ? u : 2 * PI - u, croise = s > 0 ? .020 * Math.exp(-Math.pow((u - PI) / .25, 2)) : 0; L.push(o.TO(v, y, o.couche(v, y) + .013 + croise)); }
-        o.poser(o.balayer(L, o.ROND(.0165, 4), c), "boyau"); }); } },
     /* le foulard : noué devant, la pointe dans le dos, des pois */
     foulard: { nom: "Foulard", lieu: "cou", faire(o) { const c = o.c3 === o.c1 ? "#C93B2E" : o.c3, S = (u, y, e) => o.TO(u, y, o.couche(u, y) + e);
       o.poser(o.brut(S, { u0: PI - 1.15, u1: PI + 1.15, nu: 10, haut: 1.507, bas: u => 1.492 - .150 * Math.pow(Math.max(0, 1 - Math.abs(u - PI) / 1.15), 1.15), nv: 5, eps: .007, fond: .001, col: c, lisse: true }), "foulard");
@@ -175,11 +142,6 @@ const HABITS = (function () {
       for (const [x, y] of [[0, 1.388], [0, 1.445], [.045, 1.425], [-.045, 1.425], [.088, 1.462], [-.088, 1.462]]) { const F = (a, b, e) => { const u = o.glisser(PI, y + b, x + a); return S(u, y + b, e); }; o.rond(F, .0095, "#F4EBD5", .010, { n: 6 }); }
       const n = S(0, 1.482, .020); o.noeud(n, .020, o.sombre(c, .86), 1.15, .9, .8);
       paires(s => o.ruban([S(s * .06, 1.476, .020), S(s * .22, 1.440, .018), S(s * .34, 1.398, .012)], .030, .005, c, "pointe")); } },
-    /* l'écharpe de laine : enroulée, rayée au bout, et un pan qui vole derrière dès qu'on roule */
-    echarpe: { nom: "Écharpe", lieu: "cou", faire(o) { const c = o.c3 === o.c1 ? "#C93B2E" : o.c3, d = o.c2;
-      for (const [h, b, e, k] of [[.052, .012, .016, 1], [.020, -.014, .021, .92]]) o.poser(o.brut(o.cou(.052), { u0: -PI, u1: PI, nu: 24, boucle: true, haut: h, bas: b, nv: 3, eps: (u, v) => .003 + e * Math.sin(PI * Math.min(1, Math.max(0, (v - b) / (h - b)))), fond: -.014, col: k === 1 ? c : o.sombre(c, k), colBord: o.sombre(c, .6), bords: { haut: true, bas: false }, lisse: true }), "echarpe");
-      const p0 = o.TO(PI - .30, 1.492, .030).p, N = 9, pts = Array.from({ length: N }, (_, k) => { const t = k / (N - 1); return { p: o.V(p0.x + .030 * t + .012 * Math.sin(t * 5), p0.y - .40 * t, p0.z - .014 - .085 * t - .020 * Math.sin(t * 6.2)), n: o.V(-.12, .20 + .12 * Math.cos(t * 6.2), -1).normalize(), os: "spine_03" }; });
-      o.poser(o.voile(pts, k => .036 + .008 * Math.min(1, k / 2), k => k === 5 || k === 7 ? d : c, k => 3.4 * Math.pow(k / (N - 1), 1.2)), "pan"); } },
   };
 
   return { HAUTS, MOTIFS, BAS, CHAUSSETTES, CHAUSSURES, GANTS, PLUS };

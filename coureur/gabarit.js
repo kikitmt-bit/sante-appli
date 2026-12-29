@@ -215,5 +215,5 @@ window.Gabarit = (function () {
     g.userData.couleurs = this.cols; g.userData.os = this.os; if (this.w2.some(w => w > 0)) { g.userData.os2 = this.os2; g.userData.w2 = this.w2; } if (this.lisse) g.userData.normales = this.nor; if (this.coupe.some(c => c)) g.userData.coupe = this.coupe; return g;
   };
 
-  return { finesse, Fabrique, glisser, autour, osTorse, TETE, TORSE, DESSOUS, coque, moule, dirDe, angles, tete, torse, section, angleDe, formeTete, distTorse, normaleTete, relief, nappe, balayer, chemin, repere, RUBAN, ROND, courbe, lis, cl, D };
+  return { finesse, Fabrique, glisser, autour, osTorse, TETE, TORSE, DESSOUS, coque, moule, dirDe, angles, tete, torse, section, angleDe, formeTete, distTorse, normaleTete, relief, nappe, balayer, chemin, repere, RUBAN, ROND, courbe, douce, lis, cl, D };
 })();

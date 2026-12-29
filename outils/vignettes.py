@@ -25,7 +25,7 @@ FAMILLES = {
     "sourcils": ("corps", "sourcils", v(338, 1.47, [0, 1.495, .4], 3.1), NU, False),
     "bouche": ("corps", "bouche", v(338, 1.40, [0, 1.42, .4], 3.1), NU, False),
     "nez": ("corps", "nez", v(300, 1.47, [0, 1.475, .425], 2.7), NU, False),
-    "oreilles": ("corps", "oreilles", v(316, 1.5, [0, 1.485, .36], 4.6), NU, False),
+    "oreilles": ("corps", "oreilles", v(284, 1.5, [0, 1.50, .28], 4.2), NU, False),
     "marques": ("corps", "marques", v(334, 1.47, [0, 1.47, .40], 3.4), NU, False),
     "profilBD": ("corps", "profilBD", v(235, 1.3, [0, .84, 0], 15.2, 7), {}, False),
     "haut": ("corps", "haut", v(222, 1.85, [0, 1.14, .13], 13.5), dict(motif="uni", couleurs=["#D95134", "#F5E9CA", "#F29D43"]), False),

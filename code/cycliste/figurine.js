@@ -66,7 +66,7 @@ function equipementPuys(ami) {
   
   const lac = ami;
   const corps = Object.assign({}, Figurine.FICHE_DEFAUT, {
-    profilBD: lac ? "fin" : "sport", motif: "puys", haut: lac ? "long" : "maillot",
+    profilBD: lac ? "fin" : "sport", motif: "uni", haut: lac ? "long" : "maillot",
     couleurs: lac ? ["#376961","#F9EBCB","#95C9CD"] : ["#173E50","#F5E9CA","#F29D43"],
     bas_couleurs: lac ? ["#24354B","#9BC7CB"] : ["#182638","#346B6A"],
     tete_couleur: lac ? "#274354" : "#F1ECDA", chaussettes:"hautes", chaussettes_couleur:"#F5E9CA"
