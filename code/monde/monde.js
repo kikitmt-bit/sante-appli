@@ -28,10 +28,10 @@ function ouvrirPaquet(B) {
   return JSON.parse(new TextDecoder().decode(new Uint8Array(B, 4, t)), (k, v) => v && SORTES[v["@"]] ? new SORTES[v["@"]](B, debut + v.o, v.n) : v);
 }
 const bitmap = b => createImageBitmap(b, {premultiplyAlpha: "none", colorSpaceConversion: "none"});
-function texture(image, {rg = false, repete = false, loin = true, ani = 1} = {}) {   // loin : des versions réduites, pour ce qui est loin
+function texture(image, {rg = false, repete = false, loin = true, ani = 1, simple = false} = {}) {   // loin : des versions réduites, pour ce qui est loin ; simple : une seule à la fois, sans mélanger les deux plus proches (les plantes : rien ne s'y voit, 1 à 2 M de tours de moins sur le vélo, 29/12)
   const t = new THREE.Texture(image); t.flipY = false; if (rg) { t.format = THREE.RGFormat; t.internalFormat = "RG8"; }
   t.wrapS = repete ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.wrapT = repete && loin ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  t.generateMipmaps = loin; t.minFilter = loin ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = ani; t.needsUpdate = true; return t;
+  t.generateMipmaps = loin; t.minFilter = simple ? THREE.LinearMipmapNearestFilter : loin ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = ani; t.needsUpdate = true; return t;
 }
 const LISERES = ["lisseRoute", "lisseCretes", "lisseCretesLoin", "lisseFeuilles", "jfeuillesLisse", "lisseAretes", "lisseBlanc", "lisseBarque", "lisseRoue"];   // le lissage de la carte graphique les remplace (MSAA, image.js)
 function geometrie(o) {
@@ -45,7 +45,7 @@ function poserMaille(g, matiere, ordre, bloc) {
   return m;
 }
 /* les images : celles du niveau, sauf celles que l'ambiance remplace (ambiances/) */
-const IMAGES = {chemins: [SOL.chemins], grain: [SOL.grain, {rg: true, repete: true, ani: 2}], feuilles: [FEUILLES.page, {rg: true}], touffes: [MATIERES.touffes.uniforms.uT], nuages: [CIEL.images.uNuages, {repete: true, loin: false}], ciel: [CIEL.images.uFond, {repete: true, loin: false}]}, PORTE = {};
+const IMAGES = {chemins: [SOL.chemins], grain: [SOL.grain, {rg: true, repete: true, ani: 2}], feuilles: [FEUILLES.page, {rg: true, simple: true}], touffes: [MATIERES.touffes.uniforms.uT, {simple: true}], nuages: [CIEL.images.uNuages, {repete: true, loin: false}], ciel: [CIEL.images.uFond, {repete: true, loin: false}]}, PORTE = {};
 async function habiller(lu = () => {}) {   // ne lit que ce qui change ; l'ancienne image quitte la carte graphique
   const {A, cle} = AMBIANCE, octets = f => f ? lireFichier(f, lu, DOSSIER_AMBIANCES).then(b => b.arrayBuffer()) : null;
   const [ombres, etoiles, ...recues] = await Promise.all([octets(A.ombres), octets(A.etoiles), ...Object.keys(IMAGES).map(async n => { const f = A.images[n] || n; if (PORTE[n] === f) return null; return [n, f, await bitmap(await lireFichier(f + ".webp", lu, A.images[n] ? DOSSIER_AMBIANCES : DOSSIER_NIVEAU))]; })]);

@@ -64,6 +64,15 @@ REMETTRE = "(() => { for (const q of window.__cachees) if (q.o.__i) { q.o.geomet
 ESSAIS.update({"sansEcran": ("(() => { document.querySelector('#planche').style.visibility = 'hidden'; return 1; })()", "(() => { document.querySelector('#planche').style.visibility = ''; return 1; })()"), "trou0": ("(() => { BLOCS.trou = 0; BLOCS.vue = null; return 1; })()", "(() => { BLOCS.trou = 900; BLOCS.vue = null; return 1; })()"),
                "unCycliste": ("(() => { AMI.route = false; return 1; })()", "(() => { AMI.route = true; return 1; })()")})
 
+# ce que coûte la lecture des images dans la mémoire : toutes remplacées par leur réduction n° 5 (floues), ou toutes lues sans mélanger deux réductions
+def images(quoi, valeur, avant):
+    f = "(() => { const gl = renderer.getContext(), T = new Set(); for (const m of Object.values(MATIERES)) for (const u of Object.values(m.uniforms || {})) if (u && u.value && u.value.isTexture) T.add(u.value); for (const t of T) { const w = renderer.properties.get(t).__webglTexture; if (!w || !t.generateMipmaps) continue; renderer.state.bindTexture(gl.TEXTURE_2D, w); gl.texParameter%s; } renderer.state.unbindTexture(); return T.size; })()"
+    return f % (quoi % valeur), f % (quoi % avant)
+ESSAIS.update({"floues": images("f(gl.TEXTURE_2D, gl.TEXTURE_MIN_LOD, %s)", "5", "-1000"), "simples": images("i(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.%s)", "LINEAR_MIPMAP_NEAREST", "LINEAR_MIPMAP_LINEAR")})
+
+ESSAIS.update({n: (TEX % (f, "LINEAR_MIPMAP_NEAREST"), TEX % (f, "LINEAR_MIPMAP_LINEAR")) for n, f in {
+    "simplesCol": "FEUILLES.page.value, MATIERES.touffes.uniforms.uT.value, MATIERES.jbati.uniforms.uBati.value, MATIERES.jloin.uniforms.uForet.value", "simplesBati": "MATIERES.jbati.uniforms.uBati.value", "simplesLoin": "MATIERES.jloin.uniforms.uForet.value"}.items()})
+
 
 def mesure():
     import concurrent.futures
