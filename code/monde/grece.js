@@ -152,15 +152,15 @@ function nappeMer() {   // des anneaux, de plus en plus larges : 2 900 triangles
   R.forEach((r, i) => { for (let j = 0; j <= n; j++) { const a = j / n * 2 * Math.PI; P.push(Math.cos(a) * r, 0, Math.sin(a) * r); if (i && j < n) { const k = i * (n + 1) + j, m = k - n - 1; I.push(m, k, k + 1, m, k + 1, m + 1); } } });
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); return g;
 }
-/* ---- la nature, sur l'île ---- code/vie, avec les bêtes d'ici seulement : un chat sur un muret, des hirondelles au-dessus du vide, quelques petits oiseaux, des papillons ; aussi rares qu'ailleurs, et on les coupe dans les Options.
+/* ---- la nature, sur l'île ---- code/vie, avec les bêtes d'ici seulement : un chat sur un muret, des hirondelles au-dessus du vide, quelques petits oiseaux, des papillons ; mêmes degrés de rareté qu'ailleurs (PAR_HEURE de vie.js), et on les coupe dans les Options.
    Où elles se posent : coureur/vie-lieux-grece….gz (atelier/grece_vie.py). Le ciel reste celui de l'île : ni autre dessin, ni averse, ni ombre de nuage (son sol a sa propre lumière) ; la brise, elle, souffle. */
 { const ICI = ["chat", "hirondelles", "moineaux", "petits", "papillons"]; for (const [k, F] of Object.entries(SCENES)) if (!ICI.includes(k)) delete F.chance;
   for (const k in RARES) delete RARES[k]; for (const k in CIELS_VIE) if (k !== "origine") delete CIELS_VIE[k]; CIELS_VIE.origine.ombre = 0; NUAGES_DU_CIRCUIT[CLE_CIRCUIT] = SOIR || NUIT ? [1, 0, 0] : [5, 4, 0];
   SCENES.moineaux.ici = SCENES.petits.ici = i => i.b > 0; SCENES.papillons.ici = i => i.l < 12;   // derrière eux, rien : ils ne s'envolent pas dans un mur ; les papillons sur les fleurs, pas sur une place
   if (SOIR || NUIT) for (const T of [CHANTS, SILENCES, GRILLONS]) T.jour = T[selon("jour", "soir", "nuit")];   // les oiseaux de l'heure, et parfois les grillons (sons_nature.js)
   if (SOIR || NUIT) for (const g of [...Object.values(GENS), ...Object.values(ENGINS)]) g.quand.jour = g.quand[selon("jour", "soir", "nuit")] || 0;   // les habitués de l'heure (gens.js)
-  if (SOIR) { PAR_HEURE.jour = PAR_HEURE.soir; const depart = lueursDepart; lueursDepart = () => { depart(); if (RARETES.avion) RARETES.avion.material.uniforms.uC.value.set(1, .80, .62); }; }   // au couchant : les rencontres d'un soir ; la traînée d'un avion prend sa couleur
-  if (NUIT) { for (const k of ICI) if (k !== "chat") delete SCENES[k].chance; PAR_HEURE.jour = .4; }   // la nuit, les oiseaux dorment : un chat, une fois de temps en temps
+  if (SOIR) { for (const H of Object.values(PAR_HEURE)) H.jour = H.soir; const depart = lueursDepart; lueursDepart = () => { depart(); if (RARETES.avion) RARETES.avion.material.uniforms.uC.value.set(1, .80, .62); }; }   // au couchant : les rencontres d'un soir ; la traînée d'un avion prend sa couleur
+  if (NUIT) { for (const k of ICI) if (k !== "chat") delete SCENES[k].chance; PAR_HEURE.peu.jour = .4; }   // la nuit, les oiseaux dorment : un chat, une fois de temps en temps
   const poser = SCENES.chat.installe; SCENES.chat.installe = sc => { poser(sc); for (const b of sc.betes) if (b.robe === 3) b.robe = Math.floor(Math.random() * 3); }; }   // pas de chat blanc sur un mur blanc : on n'en verrait que les yeux
 /* au menu, trois images à la place de celles du petit col : l'après-midi, le couchant, la nuit ; chacune est une page, les records sont les mêmes */
 choisirHeure = k => { if (k === selon("grece", "grece-soir", "grece-nuit")) return; const u = new URL("../" + k + "/", location.href), q = new URLSearchParams(location.search); q.delete("s"); u.search = q; location.replace(u.href); };
