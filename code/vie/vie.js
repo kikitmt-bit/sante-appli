@@ -173,7 +173,7 @@ const PAR_HEURE = {courant: {jour: 3, brume: 3, soir: 2.6, nuit: .15, neige: 2, 
 const attente = d => -Math.log(1 - Math.random()) * 3600 / (PAR_HEURE[d][AMBIANCE.cle] || PAR_HEURE[d].jour);   // au hasard, sans mémoire : une petite sortie a autant de chances, minute pour minute, qu'une grande
 class Scene {
   constructor(nom, lieu) { this.nom = nom; this.F = SCENES[nom]; this.lieu = lieu; this.betes = []; this.pret = false; this.t = 0; }
-  bete(nom, o) { const E = VIE.troupes.get(nom).E, b = new Bete(E, o); b.troupe = nom; b.phase0 = Math.random() * 6.283; b.rythme = entre2(.93, 1.07); b.dMoi = 99; b.devant = 99; b.taille *= this.F.grand || 1; baigner(o.ombre === undefined ? this.lieu.o : o.ombre, b.bain); if (AMBIANCE.cle === "nuit") { b.bain.x *= .25; b.bain.y *= .33; b.bain.z *= .52; }; if (!o.fixe) auSol(b); this.betes.push(b); return b; }
+  bete(nom, o) { const E = VIE.troupes.get(nom).E, b = new Bete(E, o); b.troupe = nom; b.phase0 = Math.random() * 6.283; b.rythme = entre2(.93, 1.07); b.dMoi = 99; b.devant = 99; b.taille *= this.F.grand || 1; baigner(o.ombre === undefined ? this.lieu.o : o.ombre, b.bain); if (AMBIANCE.cle === "nuit") { b.bain.x *= .25; b.bain.y *= .33; b.bain.z *= .52; }; if (!o.fixe) auSol(b); b.nid = [b.x, b.y, b.z]; this.betes.push(b); return b; }
 }
 const TROUPES_EN_ROUTE = new Map();   // une espèce demandée deux fois en même temps (la vache, et la vache avec son veau) n'est chargée qu'une fois : sinon une troupe fantôme reste à l'image
 const troupe = (nom, n) => { let P = TROUPES_EN_ROUTE.get(nom); if (!P) { P = chargerTroupe(nom, n).finally(() => TROUPES_EN_ROUTE.delete(nom)); TROUPES_EN_ROUTE.set(nom, P); } return P; };

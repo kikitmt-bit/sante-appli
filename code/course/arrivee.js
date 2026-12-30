@@ -10,7 +10,7 @@ const CLE_ARRIVEE = "bulle_arrivee_v1", ARRIVEE = {photo: false, danse: false, g
 const PIED = (() => { let k = 0; for (let i = 1; i <= SOMMET; i++) if (PISTE.Y[i] <= PISTE.Y[k]) k = i; return k; })(), COL_VRAI = PISTE.Y[SOMMET] - PISTE.Y[PIED] > 30;   // le bas de la montée ; un circuit plat n'a pas de col
 const [RAIDE, PLONGE] = [1, -1].map(signe => { let mieux = 0, ou = 0; for (let i = 0; i < LONG - 40; i += 4) { const p = signe * (PISTE.Y[i + 40] - PISTE.Y[i]); if (p > mieux) { mieux = p; ou = i + 20; } } return {s: ou, pente: mieux / 40}; });   // les 40 m les plus raides, en montée et en descente
 
-function arriveeDepart() { Object.assign(ARRIVEE, {L: [], montre: [], valeurs: {}, fen: [], jambes: [], minutes: [], vite: null, cadence: null, coeur: null, avant: null, pied: null, haut: null, prochain: 0, habitude: habituelle(), gen: ARRIVEE.gen + 1}); }
+function arriveeDepart() { Object.assign(ARRIVEE, {L: [], montre: [], valeurs: {}, fen: [], jambes: [], minutes: [], vite: null, cadence: null, coeur: null, avant: null, pied: null, haut: null, prochain: 0, habitude: habituelle(), gen: ARRIVEE.gen + 1}); PHOTO.faite = []; }
 function moment(sorte, o) { ARRIVEE.L.push({sorte, t: S.t, s: S.s, v: S.vd || 0, ...o}); }
 function arriveeNoter() {   // à chaque image d'une sortie lancée, hors pause
   const A = ARRIVEE, s = S.s, a = A.avant, ici = {t: S.t, s, v: S.vd || 0}; A.avant = s;
@@ -143,10 +143,10 @@ function ouvrirArrivee(b, {titre, note = "", boutons, discrets = "", L = arrivee
   p.innerHTML = `<div class="arrivee" style="--n:${L.length}"><header><h1>${titre}</h1><div>${discrets}</div></header>
     ${L.length ? `<div class="a-cases">${L.map(c => `<figure><canvas></canvas><figcaption><b>${escM(c.dit)}</b><span>${escM(c.detail)}</span></figcaption></figure>`).join("")}</div>` : ""}
     <footer><dl>${chiffres.map(([a, v]) => `<div><dt>${a}</dt><dd>${v}</dd></div>`).join("")}</dl><p id="aNote">${note}</p><div class="a-choix">${boutons}</div></footer></div>`; p.hidden = false;
-  const toiles = [...p.querySelectorAll("canvas")], vues = new Set();
-  const suite = k => { if (gen !== ARRIVEE.gen || p.hidden || k >= L.length) return;   // une photo à la fois : les boutons répondent déjà
+  const toiles = [...p.querySelectorAll("canvas")], vues = new Set(), finPhotos = () => { if (gen === ARRIVEE.gen && !p.hidden) developperArrivee(); };   // puis celles des animaux (vie/photo.js)
+  const suite = k => { if (gen !== ARRIVEE.gen || p.hidden || k >= L.length) return finPhotos();   // une photo à la fois : les boutons répondent déjà
     const c = L[k], V = PLANS[c.plan].slice().sort(() => hasard() - .5); c.vue = V.find(v => !vues.has(v)) || V[0]; vues.add(c.vue);   // pas deux fois la même prise de vue
     try { photographier(c, toiles[k]); toiles[k].classList.add("la"); } catch (e) { console.error(e); } setTimeout(suite, 30, k + 1); };
-  setTimeout(suite, 60, 0); return p;
+  photosArrivee(); setTimeout(suite, 60, 0); return p;
 }
 window.__arriveeEssai = L => { if (!S.mode) commencer("essai"); mettrePause(); Object.assign(S, {t: 312, dist: LONG}); return ouvrirArrivee(bilanDe(), {titre: "Un essai", boutons: "", L}); };

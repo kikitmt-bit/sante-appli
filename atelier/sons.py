@@ -394,6 +394,11 @@ def troupeau(h):   # deux ou trois clarines, au loin, sans aucun rythme
     return dehors(coup(poser(3.4, L), 250, 2400), h, .5, .9)
 
 
+@son()
+def declic(h):   # l'appareil photo : le miroir qui monte, puis qui retombe ; feutré
+    souffle_ = lambda d: h.normal(0, .5, int(d * FS)) * np.exp(-temps(d) / (d / 4)); return coup(poser(.22, [(.006, souffle_(.03)), (.078, .7 * souffle_(.035)), (.004, clac(h, [(1250, .7, .012), (2350, .45, .008), (640, .5, .016)])), (.074, .8 * clac(h, [(980, .8, .014), (1900, .4, .009), (520, .5, .018)]))]), 350, 5000)
+
+
 # ---- les klaxons : courts, francs, jamais stridents ----
 @son()
 def k_sonnette(h):   # la sonnette de ville : « dring-dring »
