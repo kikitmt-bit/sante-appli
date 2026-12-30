@@ -10,7 +10,7 @@ from essai import ouvrir, pas_a_pas
 SORTIE = r"""async ([graine, de, a, v]) => {
   const vrai = renderer.render, rien = function (s, c) { if (renderer.getRenderTarget()) vrai.call(renderer, s, c); }, gl = renderer.getContext(), W = __b.W, H = __b.H, R = {vues: {}, route: [], surgit: [], collees: [], temps: 0, images: 0, max: 0, tri: 0, scenes: [], dehors: 0}; let g = 7919 * graine + 13; Math.random = () => (g = (g * 16807) % 2147483647) / 2147483647;
   const lire = () => { dessiner(); const P = new Uint8Array(4 * W * H); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, P); return P; }, maj0 = vieMaj, cacher = (oui, sc) => { for (const [k, t] of VIE.troupes) if (sc.F.especes[k] && !VIE.scenes.some(x => x !== sc && x.F.especes[k])) t.g.visible = !oui && !t.vide; };
-  vieMaj = dt => { const t = performance.now(); maj0(dt); const d = performance.now() - t; R.temps += d; R.images++; R.max = Math.max(R.max, d); }; renderer.render = rien; VIE.voulue = true; S.s = de; __b.pose(de, 6); for (const q in PAR_HEURE) { PAR_HEURE[q] = 70; UN_TROUPEAU[q] = 1; } vieDepart(); if (VIE.troupeau) VIE.troupeau.clos = graine % VIE.L.clos.length; VIE.prochain = 0; const connues = new Set(); let s = de, k = 0;
+  vieMaj = dt => { const t = performance.now(); maj0(dt); const d = performance.now() - t; R.temps += d; R.images++; R.max = Math.max(R.max, d); }; renderer.render = rien; VIE.voulue = true; S.s = de; __b.pose(de, 6); for (const H of Object.values(PAR_HEURE)) for (const q in H) { H[q] = 70 / 3; UN_TROUPEAU[q] = 1; } vieDepart(); if (VIE.troupeau) VIE.troupeau.clos = graine % VIE.L.clos.length; for (const d in VIE.prochain) VIE.prochain[d] = 0; const connues = new Set(); let s = de, k = 0;
   while (s < a) {
     s += v * .034; S.s = s; S.v = v; __b.image(); k++; if (k % 60 === 0) await new Promise(r => setTimeout(r, 0)); if (VIE.scenes.some(x => !x.pret)) await new Promise(r => setTimeout(r, 4));
     for (const sc of VIE.scenes) if (sc.pret && !connues.has(sc)) { connues.add(sc); R.scenes.push([Math.round(s), sc.nom, sc.betes.length, Math.round(Math.hypot(sc.lieu.x - VIE.moi.x, sc.lieu.z - VIE.moi.z))]); __b.image(); if (sc.betes.some(b => b.vue) && !(sc.F.fond && VIE.t - VIE.t0 < 1.2)) { renderer.render = vrai; const A = lire(); cacher(true, sc); const B = lire(); cacher(false, sc); renderer.render = rien; let n = 0; for (let i = 0; i < A.length; i += 4) if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) > 60) n++; if (n > 12 * W * H / 230400) R.surgit.push([Math.round(s), sc.nom, n]); } }
@@ -21,10 +21,10 @@ SORTIE = r"""async ([graine, de, a, v]) => {
 
 
 RARE = r"""async ([heures, v]) => {   // des heures de route, sans image : combien de rencontres, et lesquelles
-  const N = [], Q = {}, seul = typeof M_ARRIVEE !== "undefined", long = seul ? M_ARRIVEE : LONG; let troupeaux = 0; VIE.voulue = true; const vraie = nouvelleScene, tr = troupeauMaj, lo = loinMaj, plu = pluieDepart; troupeauMaj = loinMaj = () => {}; pluieDepart = async () => {}; let n = 0;
-  nouvelleScene = () => { const nom = tirerScene(); if (!nom || !lieuPour(SCENES[nom])) return false; n++; Q[nom] = (Q[nom] || 0) + 1; VIE.vus = [nom, ...VIE.vus.filter(k => k !== nom)].slice(0, 6); return true; };
+  const N = [], Q = {}, D = {courant: 0, peu: 0, rare: 0}, seul = typeof M_ARRIVEE !== "undefined", long = seul ? M_ARRIVEE : LONG; let troupeaux = 0; VIE.voulue = true; const vraie = nouvelleScene, tr = troupeauMaj, lo = loinMaj, plu = pluieDepart; troupeauMaj = loinMaj = () => {}; pluieDepart = async () => {}; let n = 0;
+  nouvelleScene = (_, la, d) => { const nom = tirerScene(d); if (!nom || !lieuPour(SCENES[nom])) return false; n++; Q[nom] = (Q[nom] || 0) + 1; D[degre(nom)]++; VIE.vus = [nom, ...VIE.vus.filter(k => k !== nom)].slice(0, 6); return true; };
   for (let h = 0; h < heures; h++) { n = 0; vieDepart(); if (VIE.troupeau) troupeaux++; for (let t = 0; t < 3600; t++) { S.s = seul ? (t * v) % (long - 60) : t * v; vieMaj(1); } N.push(n); await new Promise(r => setTimeout(r, 0)); }
-  nouvelleScene = vraie; troupeauMaj = tr; loinMaj = lo; pluieDepart = plu; return {aucune: N.filter(n => !n).length / heures, moyenne: N.reduce((a, b) => a + b) / heures, plus: Math.max(...N), troupeaux: troupeaux / heures, Q}; }"""
+  nouvelleScene = vraie; troupeauMaj = tr; loinMaj = lo; pluieDepart = plu; return {aucune: N.filter(n => !n).length / heures, moyenne: N.reduce((a, b) => a + b) / heures, plus: Math.max(...N), troupeaux: troupeaux / heures, Q, D}; }"""
 
 
 CIRCUITS = ("petit-col", "voie-verte", "grece", "grece-soir", "grece-nuit")   # l'île a ses trois heures à elle : pas d'autre ambiance
@@ -34,7 +34,7 @@ def rare(circuit, page):
     R = []
     with ouvrir("leger=1&diag=1&vent=0&cable=0&adversaires=0&vie=1" + "&morceaux=0", dossier=Path(page) / (circuit if circuit != "petit-col" else ""), taille=(320, 180)) as (p, _):
         p.set_default_timeout(280000); p.wait_for_function("VIE.L"); pas_a_pas(p); p.evaluate("S.mode = 'essai'; MENU.ouvert = false")
-        for h in ("jour", "brume", "soir", "nuit", "neige") if not circuit.startswith("grece") else ("jour",): r = p.evaluate("([k, h, v, f]) => { const c = AMBIANCE.cle; AMBIANCE.cle = k; return eval(f)([h, v]).finally(() => AMBIANCE.cle = c); }", [h, 60, 7, RARE]); R.append((circuit, h, r))
+        for h in ("jour", "brume", "soir", "nuit", "neige", "pluie") if not circuit.startswith("grece") else ("jour",): r = p.evaluate("([k, h, v, f]) => { const c = AMBIANCE.cle; AMBIANCE.cle = k; return eval(f)([h, v]).finally(() => AMBIANCE.cle = c); }", [h, 60, 7, RARE]); R.append((circuit, h, r))
     return R
 
 
@@ -51,7 +51,7 @@ if __name__ == "__main__":
     if a.quoi == ["rare"]:
         with ThreadPoolExecutor(2) as T:
             for R in T.map(lambda c: rare(c, a.page), CIRCUITS):
-                for c, h, r in R: print(f"{c} {h:6} une heure : {r['moyenne']:.1f} rencontre, aucune {r['aucune']:.0%} des fois, au plus {r['plus']} ; un troupeau {r['troupeaux']:.0%} des sorties |", " ".join(f"{k} {n}" for k, n in sorted(r["Q"].items(), key=lambda q: -q[1])), flush=True)
+                for c, h, r in R: print(f"{c} {h:6} une heure : {r['moyenne']:.1f} rencontre, aucune {r['aucune']:.0%} des fois, au plus {r['plus']} ; un troupeau {r['troupeaux']:.0%} des sorties | par heure : " + ", ".join(f"{k} {n / 60:.2f}" for k, n in r["D"].items()) + " |", " ".join(f"{k} {n}" for k, n in sorted(r["Q"].items(), key=lambda q: -q[1])), flush=True)
         sys.exit()
     circuits = [q for q in a.quoi if q in CIRCUITS] or ["petit-col", "voie-verte"]; heures = [q for q in a.quoi if q not in CIRCUITS] or ["jour", "brume", "soir", "nuit", "neige"]; L = []
     if "petit-col" in circuits: L += [("petit-col", h, a.page, a.graine + 7 * i + k, k) for i, h in enumerate(heures) for k in map(int, a.morceaux.split(",")) if h == "jour" or len(heures) == 1 or k % 4 == i % 4]   # le jour partout ; les autres heures, chacune dans deux morceaux

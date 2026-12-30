@@ -1,5 +1,5 @@
 /* ============ la nature : qui est là aujourd'hui, où, et ce qu'il fait ============
-   Rare (Kiki, 25/12 : « une balade d'une heure, il y a de grandes chances que je voie zéro animal, ou alors un de temps en temps ») : PAR_HEURE dit combien de rencontres en une heure de route, selon la lumière ;
+   Rare (Kiki, 25/12 : « une balade d'une heure, il y a de grandes chances que je voie zéro animal, ou alors un de temps en temps ») : le 30/12, un peu moins rare, surtout les oiseaux : trois degrés de rareté. PAR_HEURE dit combien de rencontres en une heure de route, selon le degré et la lumière ;
    plus à l'aube et au soir qu'en plein jour. Le moment venu, on tire au sort une petite scène (SCENES : un héron, un renard, un lièvre…), selon l'heure et le pays, et un endroit
    plus loin sur la route où cette bête vivrait vraiment : le renard à la lisière, le chat près des maisons, le lièvre en plein pré ; et toujours assez loin (coureur/vie-lieux-….gz, fait par atelier/vie_lieux.py). Elle s'installe tant qu'on ne voit pas encore l'endroit, et s'en va quand il est
    derrière nous : jamais rien n'apparaît ni ne disparaît sous nos yeux. Personne n'est jamais sur la route. Ce qu'on a vu la dernière fois a moins de chances de revenir.
@@ -7,7 +7,7 @@
      ?vie=0 : personne ; ?vie=heron : celui-là d'abord, tout de suite ; un essai (?diag) : personne, sauf si on le demande. */
 const CLE_VIE = "bulle_vie", CLE_VIE_VUS = "bulle_vie_vus", VIE_VEUT = (v => v && v !== "1" && v !== "0" ? v : null)(PARAMS.get("vie"));
 const LIEUX_VIE = {"velo-col": "petit-col", "voie-verte": "voie-verte", grece: typeof MORCEAUX === "undefined" ? "" : MORCEAUX.nuit ? "grece-nuit" : MORCEAUX.soir ? "grece-soir" : "grece"}[COL.id];   // les circuits où la nature sait où se poser ; ailleurs (un nouveau circuit), rien : ni bêtes, ni ciel tiré au sort
-const VIE = {voulue: !!LIEUX_VIE && (PARAMS.has("vie") ? PARAMS.get("vie") !== "0" : !PARAMS.has("diag") && lireReglage(CLE_VIE, 1) !== 0), L: null, troupes: new Map(), scenes: [], prochain: 0, m: 0, sAvant: null, vus: [], derniers: [], moi: new THREE.Vector3(), t: 0, dit: 0, vues: 0, triangles: 0};
+const VIE = {voulue: !!LIEUX_VIE && (PARAMS.has("vie") ? PARAMS.get("vie") !== "0" : !PARAMS.has("diag") && lireReglage(CLE_VIE, 1) !== 0), L: null, troupes: new Map(), scenes: [], prochain: {}, m: 0, sAvant: null, vus: [], derniers: [], moi: new THREE.Vector3(), t: 0, dit: 0, vues: 0, triangles: 0};
 const entre2 = (a, b) => a + (b - a) * Math.random(), parmi = L => L[Math.floor(Math.random() * L.length)], versZero = (v, k) => v * k, tourner = (a, b, k) => { let d = (b - a) % 6.28318; if (d > 3.14159) d -= 6.28318; if (d < -3.14159) d += 6.28318; return a + d * k; };
 /* ---- les endroits ---- */
 async function lireLieux() {
@@ -165,8 +165,12 @@ const SCENES = {
       for (let k = 0; k < n; k++) { const [x, z] = aile(k, mieux), b = sc.bete("grue", {x: x + entre2(-.5, .5), z: z + entre2(-.5, .5), y: sc.haut, fixe: true, cap: sc.cap, posture: "plane"}); b.allure = "vol"; b.dy = entre2(-.6, .6); b.rythme = entre2(.9, 1.1); } }}
 };
 /* ---- la mise en scène ---- */
-const PAR_HEURE = {jour: .6, brume: 1.2, soir: 1.2, nuit: 1, neige: .7, pluie: .3};   // combien de rencontres en une heure de route : le jour, presque une heure sur deux n'en a aucune
-const attente = () => -Math.log(1 - Math.random()) * 3600 / (PAR_HEURE[AMBIANCE.cle] || .6);   // au hasard, sans mémoire : une petite sortie a autant de chances, minute pour minute, qu'une grande
+/* Trois degrés de rareté (Kiki, 30/12 : « les oiseaux, on aura tendance à les voir un petit peu plus »). Chacun a son propre tirage : croiser des moineaux n'enlève aucune chance de croiser un renard.
+   PAR_HEURE : combien de rencontres en une heure de route, selon le degré et la lumière ; dans un degré, qui vient, c'est `chance` de SCENES. Le jour : trois fois des oiseaux courants, une fois un autre animal.
+   L'aube et le soir : deux fois plus de chevreuils, de renards, de lièvres ; la nuit : le hérisson et la chouette, presque plus d'oiseaux ; la pluie : la moitié. Une bête absente de DEGRES est « peu courante ». */
+const DEGRES = {petits: "courant", moineaux: "courant", pies: "courant", corneilles: "courant", canards: "courant", hirondelles: "courant", chevreuils: "rare", renard: "rare", herisson: "rare", effraie: "rare", grues: "rare"}, degre = nom => DEGRES[nom] || "peu";
+const PAR_HEURE = {courant: {jour: 3, brume: 3, soir: 2.6, nuit: .15, neige: 2, pluie: 1.5}, peu: {jour: .7, brume: .8, soir: .8, nuit: .3, neige: .5, pluie: .35}, rare: {jour: .3, brume: .45, soir: .55, nuit: .9, neige: .35, pluie: .15}};
+const attente = d => -Math.log(1 - Math.random()) * 3600 / (PAR_HEURE[d][AMBIANCE.cle] || PAR_HEURE[d].jour);   // au hasard, sans mémoire : une petite sortie a autant de chances, minute pour minute, qu'une grande
 class Scene {
   constructor(nom, lieu) { this.nom = nom; this.F = SCENES[nom]; this.lieu = lieu; this.betes = []; this.pret = false; this.t = 0; }
   bete(nom, o) { const E = VIE.troupes.get(nom).E, b = new Bete(E, o); b.troupe = nom; b.phase0 = Math.random() * 6.283; b.rythme = entre2(.93, 1.07); b.dMoi = 99; b.devant = 99; b.taille *= this.F.grand || 1; baigner(o.ombre === undefined ? this.lieu.o : o.ombre, b.bain); if (AMBIANCE.cle === "nuit") { b.bain.x *= .25; b.bain.y *= .33; b.bain.z *= .52; }; if (!o.fixe) auSol(b); this.betes.push(b); return b; }
@@ -181,24 +185,24 @@ async function chargerTroupe(nom, n) {   // l'espèce est lue, et part à la car
   for (const [k, t] of [...VIE.troupes].sort((a, b) => a[1].vu - b[1].vu)) { if (VIE.troupes.size <= 7) break; if (k !== nom && !VIE.scenes.some(s => s.F.especes[k])) { t.jeter(); VIE.troupes.delete(k); ESPECES.delete(k); } }
   return T1;
 }
-function tirerScene() {
-  if (VIE_VEUT && SCENES[VIE_VEUT] && SCENES[VIE_VEUT].chance && !VIE.force) return VIE.scenes.some(s => s.nom === VIE_VEUT) ? null : VIE_VEUT; const G = VIE.L.lieux;
-  const L = Object.entries(SCENES).filter(([k, F]) => F.chance && G[F.genre] && G[F.genre].n && !VIE.scenes.some(s => s.nom === k)).map(([k, F]) => [k, chanceVie(k, F.chance) * (VIE.vus.includes(k) ? .22 : 1) * (VIE.derniers.includes(k) ? .55 : 1)]).filter(l => l[1] > 0); return L.length ? auSort(L) : null;
+function tirerScene(d) {
+  if (VIE_VEUT && SCENES[VIE_VEUT] && SCENES[VIE_VEUT].chance && !VIE.force && degre(VIE_VEUT) === d) return VIE.scenes.some(s => s.nom === VIE_VEUT) ? null : VIE_VEUT; const G = VIE.L.lieux;
+  const L = Object.entries(SCENES).filter(([k, F]) => F.chance && degre(k) === d && G[F.genre] && G[F.genre].n && !VIE.scenes.some(s => s.nom === k)).map(([k, F]) => [k, chanceVie(k, F.chance) * (VIE.vus.includes(k) ? .22 : 1) * (VIE.derniers.includes(k) ? .55 : 1)]).filter(l => l[1] > 0); return L.length ? auSort(L) : null;
 }
 function lieuPour(F) { const [a, b] = F.avance || [70, 420], ok = (G, i, d) => d >= F.de && d <= F.a && (!F.large || G.l[i] >= F.large) && (F.clos ? G.c[i] && (!VIE.troupeau || G.c[i] === VIE.troupeau.clos + 1) : F.genre !== "pres" || !G.c[i]) && (!F.ici || F.ici({m: G.m[i], l: G.l[i], b: G.b[i], d})) && VIE.scenes.every(s => s.F.fond || Math.hypot(s.lieu.x - G.x[i], s.lieu.z - G.z[i]) > 45); return trouverLieu(F.genre, a, b, ok, F.cache !== false, F.vu, F.net); }
-function nouvelleScene(voulue, la) {
-  const nom = voulue || tirerScene(); if (!nom) return false; const F = SCENES[nom], lieu = la || lieuPour(F); if (!lieu) return false; const sc = new Scene(nom, lieu); VIE.scenes.push(sc);
-  (async () => { for (const [e, n] of Object.entries(F.especes)) await troupe(e, n); if (!VIE.scenes.includes(sc)) return; if (!la && (F.cache !== false ? encoreVisible(sc) : F.ciel && F.ciel(sc.lieu))) { sc.lieu = lieuPour(F); if (!sc.lieu || F.ciel && F.ciel(sc.lieu)) { VIE.prochain = Math.min(VIE.prochain, VIE.t - VIE.t0 + 3); return finir(sc); } } F.installe(sc); sc.pret = true; if (!sc.betes.length) finir(sc); else { VIE.vus = [nom, ...VIE.vus.filter(k => k !== nom)].slice(0, 6); if (nom === VIE_VEUT) VIE.force = true; } })().catch(e => { console.warn("la nature :", e); finir(sc); });
+function nouvelleScene(voulue, la, d) {   // d : le degré de rareté dont c'est le tour ; sans lui, une scène demandée (troupeau, choses du lointain)
+  const nom = voulue || tirerScene(d); if (!nom) return false; const F = SCENES[nom], lieu = la || lieuPour(F); if (!lieu) return false; const sc = new Scene(nom, lieu); VIE.scenes.push(sc);
+  (async () => { for (const [e, n] of Object.entries(F.especes)) await troupe(e, n); if (!VIE.scenes.includes(sc)) return; if (!la && (F.cache !== false ? encoreVisible(sc) : F.ciel && F.ciel(sc.lieu))) { sc.lieu = lieuPour(F); if (!sc.lieu || F.ciel && F.ciel(sc.lieu)) { if (d) VIE.prochain[d] = Math.min(VIE.prochain[d], VIE.t - VIE.t0 + 3); return finir(sc); } } F.installe(sc); sc.pret = true; if (!sc.betes.length) finir(sc); else { VIE.vus = [nom, ...VIE.vus.filter(k => k !== nom)].slice(0, 6); if (nom === VIE_VEUT) VIE.force = true; } })().catch(e => { console.warn("la nature :", e); finir(sc); });
   return true;
 }
 const encoreVisible = sc => { const G = VIE.L.lieux[sc.lieu.genre]; if (!G) return false; const ici = Math.floor(S.s / VIE.L.bout); return !!(seVoitDe(G, sc.lieu.i, ici) || seVoitDe(G, sc.lieu.i, ici + 1)); };
 function finir(sc) { VIE.scenes = VIE.scenes.filter(s => s !== sc); }
-function vieDepart() { VIE.scenes = []; VIE.derniers = lireReglage(CLE_VIE_VUS, []) || []; VIE.vus = []; VIE.m = 0; VIE.sAvant = null; VIE.prochain = VIE_VEUT ? 0 : attente(); VIE.force = false; VIE.bruit = -1; VIE.t0 = VIE.t; troupeauDepart(); pluieDepart().catch(e => console.warn("la nature : la pluie,", e)); lueursDepart(); loinDepart(); for (const t of VIE.troupes.values()) t.poser([]); }
+function vieDepart() { VIE.scenes = []; VIE.derniers = lireReglage(CLE_VIE_VUS, []) || []; VIE.vus = []; VIE.m = 0; VIE.sAvant = null; for (const d in PAR_HEURE) VIE.prochain[d] = VIE_VEUT && degre(VIE_VEUT) === d ? 0 : attente(d); VIE.force = false; VIE.bruit = -1; VIE.t0 = VIE.t; troupeauDepart(); pluieDepart().catch(e => console.warn("la nature : la pluie,", e)); lueursDepart(); loinDepart(); for (const t of VIE.troupes.values()) t.poser([]); }
 const V_VIE = new THREE.Vector3();
 function vieMaj(dt) {
   if (!VIE.L || !S.mode || MENU.ouvert) return; if (!VIE.voulue) { if (VIE.scenes.length) { VIE.scenes = []; for (const t of VIE.troupes.values()) t.poser([]); } return; }
   VIE.t += dt; const a = at(S.s), listes = new Map(), e = camera.matrixWorld.elements, tan = Math.tan(camera.fov * Math.PI / 360) * 1.06; VIE.moi.set(a.x, a.y, a.z); if (VIE.sAvant !== null) { const d = ecart(S.s, VIE.sAvant); if (Math.abs(d) < 60) VIE.m += Math.max(0, d); } VIE.sAvant = S.s;
-  loinMaj(); troupeauMaj(); const ici = VIE.t - VIE.t0; if (ici >= VIE.prochain && VIE.scenes.filter(s => !s.F.fond).length < 3 && !ARRIVEE.photo) { const ok = nouvelleScene(); VIE.prochain = ici + (ok ? attente() : 3); if (ok) ecrireReglage(CLE_VIE_VUS, VIE.vus.slice(0, 4)); }
+  loinMaj(); troupeauMaj(); const ici = VIE.t - VIE.t0; for (const d in PAR_HEURE) if (ici >= VIE.prochain[d] && VIE.scenes.filter(s => !s.F.fond).length < 3 && !ARRIVEE.photo) { const ok = nouvelleScene(null, null, d); VIE.prochain[d] = ici + (ok ? attente(d) : 3); if (ok) ecrireReglage(CLE_VIE_VUS, VIE.vus.slice(0, 4)); }
   if (!TACHES_VIE.o) TACHES_VIE.faire(); TACHES_VIE.n = 0; const fx = Math.sin(a.h), fz = -Math.cos(a.h), px = e[12], py = e[13], pz = e[14]; let n = 0;
   for (const sc of VIE.scenes) {
     if (!sc.pret) continue; sc.t += dt; let reste = 0;
