@@ -44,13 +44,13 @@ FAMILLES = {
     "taille": ("velo", "taille", v(270, .75, [0, .5, 0], 8.8, 9.4), {}, True),
     "guidon": ("velo", "guidon", v(312, 1.55, [0, .93, .48], 13, 2.6), dict(compteur="aucun"), True),
     "position": ("velo", "position", v(270, .95, [0, .87, 0], 11, 9.4), {}, False),
-    "compteur": ("velo", "compteur", v(334, 2.15, [0, .935, .51], 4.4, 2.0), {}, True),
+    "compteur": ("velo", "compteur", v(200, 2.0, [0, .925, .50], 4.2, 2.0), {}, True),
     "selle": ("velo", "selle", v(236, 1.25, [0, .955, -.19], 6.0, 3.0), dict(extras=[], couleurs=dict(selle="#7A4A2A")), True),
     "plus": ("velo", "extras", dict(
         bidon=v(264, .75, [0, .55, .1], 5, 5), sacoche=v(232, 1.05, [0, .86, -.24], 6, 3.4), pompe=v(264, .75, [0, .58, .08], 6, 5),
         sacoches=v(232, .9, [0, .55, -.52], 11, 4), cageot=v(232, 1.0, [0, .78, -.5], 11, 4), valise=v(232, 1.0, [0, .78, -.5], 11, 4),
-        garde=v(262, .6, [0, .4, -.45], 9, 5.6), lampes=v(306, 1.0, [0, .82, .5], 7.6, 3.4), fanion=v(240, 1.1, [0, 1.0, -.42], 14, 5), moulin=v(240, 1.05, [0, 1.0, -.42], 11, 4)), dict(extras=[]), True),
-    "klaxons": ("velo", "extras", {**dict.fromkeys(("sonnette", "klaxon", "canard", "trompe"), v(322, 1.5, [-.085, .926, .47], 4.5, 2.6)), "grelots": v(322, 1.5, [-.115, .926, .47], 4.5, 2.6), "clarine": v(200, 1.5, [-.09, .893, .45], 4.6, 2.6)}, dict(extras=[]), True),
+        garde=v(262, .6, [0, .4, -.45], 9, 5.6), lampes=v(306, 1.0, [0, .82, .5], 7.6, 3.4), fanion=v(214, 1.2, [-.10, 1.10, -.42], 14, 5), moulin=v(206, 1.15, [-.14, 1.02, -.42], 10, 4)), dict(extras=[]), True),
+    "klaxons": ("velo", "extras", {**dict.fromkeys(("sonnette", "klaxon", "canard", "trompe"), v(24, 1.25, [-.10, .925, .48], 4.4, 2.6)), "grelots": v(24, 1.25, [-.11, .925, .48], 4.4, 2.6), "clarine": v(200, 1.35, [-.09, .855, .46], 5.6, 2.6)}, dict(extras=[]), True),
     "fantome": ("fantome", "", v(228, 1.4, [0, .86, 0], 15.4, 7), {}, False),
     "rayons": ("rayons", "", None, {}, False),
 }

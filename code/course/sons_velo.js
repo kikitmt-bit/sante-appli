@@ -7,7 +7,7 @@ const SV = {equipage: undefined, p: null, presque: false, sol: null, frais: 0, v
 function sonDuVelo(f) {   // f : la fiche du vélo ; ce que ses pièces font entendre
   const use = f.finition === "rouille" || f.cadre === "clou", vtt = /^(vtt|gravel|bmx)$/.test(f.cadre) || /^(vtt|ballon)$/.test(f.largeur), ville = /^(ville|ancien|pliant|bambou|chopper)$/.test(f.cadre);
   return {use, large: {chemin: .35, vtt: .75, ballon: 1}[f.largeur] || 0, petites: f.taille === "petites", crampons: f.pneus === "crampons", charrette: f.roues === "bois",
-    creux: {pleine: 1, turbine: .75, batons3: .65, hautes: .6, branches5: .5, ajouree: .45, etoile: .35, marguerite: .35}[f.roues] || 0,   // une roue pleine résonne, des rayons non
+    creux: {pleine: 1, turbine: .75, batons3: .65, hautes: .6, branches5: .5, ajouree: .45, etoile: .35, marguerite: .35, cerisier: .4}[f.roues] || 0,   // une roue pleine résonne, des rayons non
     libre: use ? "libre_vieille" : vtt ? "libre_forte" : ville ? "libre_douce" : "libre_fine", couine: use, craque: /^(cuir|confort)$/.test(f.selle) || /^(bambou|clou)$/.test(f.cadre) || f.roues === "bois",
     vitesse: use || f.cadre === "ancien" ? "vitesse_vieille" : /^(ville|bmx|pliant|chopper)$/.test(f.cadre) ? "vitesse_ronde" : vtt ? "vitesse_forte" : "vitesse_fine", klaxon: klaxonDe(f)};
 }
