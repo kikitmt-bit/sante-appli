@@ -37,12 +37,12 @@ const HABITS = (function () {
       for (const [y, l] of [[1.243, .026], [1.205, .008]]) o.bande(-PI, PI, 36, () => y + l, () => y, .0025, clair, "bande claire", 1, { boucle: true });
       o.bande(PI - .36, PI + .36, 6, () => 1.112, () => 1.106, .003, f, "poche du gilet"); o.bande(PI + .30, PI + .36, 1, () => 1.109, () => 1.092, .005, clair, "tirette"); } },
     /* la veste : sa capuche rabattue forme une vraie poche de tissu dans le haut du dos, ouverte autour du cou (on en voit la doublure) */
-    veste: { nom: "Veste à capuche", fin: 1, relief: CAPUCHE.ep, ep: (u, y) => .010 + .005 * lis(1.2, 1.0, y), ample: .007, poignet: "cotes", ourlet: .04, faire(o) {
+    veste: { nom: "Veste à capuche", fin: 1, relief: CAPUCHE.ep, cache: (u, y) => PI - milieu(u) < 1.3 && y > CAPUCHE.bas(PI - milieu(u)) + .015 && y < 1.47, ep: (u, y) => .010 + .005 * lis(1.2, 1.0, y), ample: .007, poignet: "cotes", ourlet: .04, faire(o) {
       const fonce = o.sombre(o.c1, .62), dedans = o.c2 === o.c1 ? o.sombre(o.c1, .5) : o.sombre(o.c2, .82);
       o.zip(1.462, .985);
       o.encolure((d, u) => { const k = CAPUCHE.gonfle(d), b = CAPUCHE.bas(d); return [[.004, 1.494 - .004 * k], [.010 + .022 * k, 1.508 + .004 * k, .1], [.020 + .038 * k, 1.522 + .020 * k, .15], [.030 + .056 * k, 1.520 + .022 * k, .1], [.040 + .062 * k, 1.504 + .008 * k],
           o.TS(u, b + (1.47 - b) * .66, .008 + .046 * k), o.TS(u, b + (1.47 - b) * .30, .008 + .036 * k), o.TS(u, b + (1.47 - b) * .06, .007 + .018 * k), o.TS(u, b, .0045)]; },
-        { nu: 28, nv: 16, col: (u, t, i, j) => j < 4 ? dedans : j === 5 ? o.c2 : j === 15 ? o.sombre(o.c1, .74) : o.c1, bords: { bas: true, haut: false }, fond: -.004, colBord: fonce }, "capuche");
+        { nu: 28, nv: 14, col: (u, t, i, j) => j < 3 ? dedans : j === 4 ? o.c2 : j === 13 ? o.sombre(o.c1, .74) : o.c1, bords: { bas: true, haut: false }, fond: -.004, colBord: fonce }, "capuche");
       o.bande(PI - 1.5, PI + 1.5, 20, u => CAPUCHE.bas(Math.abs(u - PI)) + .004, u => CAPUCHE.bas(Math.abs(u - PI)) - .012 * lis(1.5, .9, Math.abs(u - PI)), .0022, o.sombre(o.c1, .78), "patte");
       paires(s => { const L = [[s * .20, 1.478, .010], [s * .23, 1.43, .007], [s * .21, 1.365, .006]]; o.cordon(L, .0032, o.c2); o.bouton(o.TS(s * .21, 1.360, .007), .006, o.sombre(o.c2, .7)); });
       paires(s => o.bande(s > 0 ? .30 : -1.02, s > 0 ? 1.02 : -.30, 6, u => 1.115 - .085 * lis(.55, 1.02, Math.abs(u)), u => 1.108 - .085 * lis(.55, 1.02, Math.abs(u)), .003, fonce, "poche")); } },
@@ -57,11 +57,11 @@ const HABITS = (function () {
       for (let k = 0; k < 5; k++) o.bouton(o.TS(0, 1.372 - k * .085, .003), .0062, o.c2 === o.c1 ? "#F2F0E8" : o.c2); } },
     /* le gros pull : col roulé, bords côtelés, trois torsades dans le dos (quand il est uni) */
     pull: { nom: "Gros pull", fin: 1, ep: (u, y) => .013 + .005 * lis(1.15, 1.0, y), ample: .010, poignet: "cotes", ourlet: .055, faire(o) { const f = o.sombre(o.c1, .80);
-      o.encolure(() => [[.003, 1.498], [.007, 1.525, .3], [.016, 1.541, .4], [.027, 1.535, .3], [.031, 1.514, .15], [.026, 1.500], [.044, 1.484]], { nu: 32, nv: 7, col: (u, t, i, j) => j < 1 ? o.sombre(o.c1, .5) : i % 2 ? f : o.c1 });
+      o.encolure(() => [[.003, 1.498], [.007, 1.525, .3], [.016, 1.541, .4], [.027, 1.535, .3], [.031, 1.514, .15], [.026, 1.500], [.044, 1.484]], { nu: 28, nv: 7, col: (u, t, i, j) => j < 1 ? o.sombre(o.c1, .5) : i % 2 ? f : o.c1 });
       if (o.f.motif === "uni") for (const [u0, l] of [[PI, .030], [PI - .56, .024], [PI + .56, .024]]) { const dU = l / .155;
         o.torsade(u0, dU, l > .025 ? 1.492 : 1.447, 1.038, (x, y) => torsade(x, y), .0100, [.60, .74, .88, 1].map(k => o.sombre(o.c1, k))); } } },
     /* le débardeur : de vraies bretelles, le haut du dos et les épaules nus, un biais tout autour */
-    debardeur: { nom: "Débardeur", fin: 0, nuEst: "peau", ganse: [.0036, o => o.c2], nu: p => Math.max(emmanchure(p, .118, 1.480, 5.2), p.y - (p.z > 0 ? 1.392 + .100 * Math.pow(Math.abs(p.x) / .072, 2.4) : 1.452 + .055 * Math.pow(Math.abs(p.x) / .072, 2.8))), faire() {} },
+    debardeur: { nom: "Débardeur", col: false, fin: 0, nuEst: "peau", ganse: [.0036, o => o.c2], nu: p => Math.max(emmanchure(p, .118, 1.480, 5.2), p.y - (p.z > 0 ? 1.392 + .100 * Math.pow(Math.abs(p.x) / .072, 2.4) : 1.452 + .055 * Math.pow(Math.abs(p.x) / .072, 2.8))), faire() {} },
   };
 
   /* ---------- les dessins ---------- */
@@ -77,8 +77,8 @@ const HABITS = (function () {
   const SAPIN = [[0, .040], [.015, .017], [.008, .017], [.021, -.003], [.011, -.003], [.027, -.026], [.005, -.026], [.005, -.037], [-.005, -.037], [-.005, -.026], [-.027, -.026], [-.011, -.003], [-.021, -.003], [-.008, .017], [-.015, .017]];
   const MOTIFS = {
     uni: { nom: "Uni" },
-    /* la large bande des maillots d'autrefois : elle fait le tour et continue sur les manches */
-    bandes: { nom: "Bande", dessus(o) { for (const [y0, y1, c] of [[1.340, 1.250, o.c2], [1.352, 1.340, o.c3], [1.250, 1.238, o.c3]]) o.bande(-PI, PI, 40, () => y0, () => y1, .003, c, "tricot", y0 - y1 > .05 ? 3 : 1, { boucle: true, muet: true }); }, anneaux: [[.18, .215, 3], [.215, .375, 2], [.375, .41, 3]] },
+    /* la large bande des maillots d'autrefois : elle fait le tour et continue sur les manches (ton_sur_ton : la même forme sans sa couleur, pour les cyclistes croisés, atelier/adversaires.js) */
+    bandes: { nom: "Bande", dessus(o) { const [a, b] = o.f.ton_sur_ton ? [o.c1, o.c1] : [o.c2, o.c3]; for (const [y0, y1, c] of [[1.340, 1.250, a], [1.352, 1.340, b], [1.250, 1.238, b]]) o.bande(-PI, PI, 40, () => y0, () => y1, .003, c, "tricot", y0 - y1 > .05 ? 3 : 1, { boucle: true, muet: true }); }, anneaux: [[.18, .215, 3], [.215, .375, 2], [.375, .41, 3]] },
     /* des pois bien ronds, en quinconce, serrés pareil tout autour ; l'ouverture des poches passe entre deux rangs */
     pois: { nom: "Pois", dessus(o) {
       for (let j = 0; j < 7; j++) { const y = 1.4295 - j * .073; for (const u of o.autour(13, j % 2 / 2, y)) if (!(milieu(u) < .14 || AISSELLE(u, y))) o.rond(o.ici(u, y), .0230, o.c2, .0025, { n: 10 }); } },
@@ -104,7 +104,7 @@ const HABITS = (function () {
       anneaux: [[.20, .235, 3], [.25, .36, 2], [.375, .41, 3]] },
   };
 
-  /* cache(u, y) d'un bas ou d'un petit plus : vrai là où il couvre toujours le haut (rien ne s'y fabrique) */
+  /* cache(u, y) d'un haut (sa capuche), d'un bas ou d'un petit plus : vrai là où il couvre toujours le haut (rien ne s'y fabrique) */
   /* ---------- les bas ----------
      cuisse(o) et mollet(o) : des anneaux [t, largeur, profondeur, couleur, vers l'avant] de la hanche au genou, puis du genou à la cheville ; o.rh, o.rg, o.rcv : les rayons de la jambe nue ;
      o.galbe(t, plus, couleur) : le mollet, épaissi ; o.mollet : les anneaux déjà faits (la peau et la chaussette), pour n'en changer que le haut. buste(o) : ce qui monte sur le haut. */
@@ -129,7 +129,7 @@ const HABITS = (function () {
     salopette: { nom: "Salopette", cache: (u, y) => y < BAVETTE(u) - .014, cuisse: large, mollet: o => { const l = o.clair(o.b1, .13); return [[0, o.rg + .02, o.rg + .02, o.b1], [.18, o.rg + .023, o.rg + .026, o.b1, -.006], [.45, o.rg + .017, o.rg + .021, o.b1, -.006], [.80, o.rcv + .020, o.rcv + .023, o.b1, -.004], [.80, o.rcv + .026, o.rcv + .029, l, -.004], [.895, o.rcv + .025, o.rcv + .028, l, -.004], [.895, o.rcv - .005, o.rcv - .002, o.colS, -.004], [1, o.rcv - .006, o.rcv - .003, o.colS, -.002]]; },
       buste(o) { const f = o.sombre(o.b1, .70), S = (u, y, e = 0) => o.TO(u, y, (o.epais(u, y) + .0105 + .005 * lis(1.05, 1.0, y) + e) * lis(.833, .868, y)), p = (u0, u1, nu, haut, bas, nv, e, col, nom, q = {}) => o.poser(o.brut(S, Object.assign({ u0, u1, nu, haut, bas, nv, eps: e, col, lisse: true, bords: false }, q)), nom);
         p(-PI, PI, 40, BAVETTE, () => .832, 11, 0, o.b1, "salopette", { boucle: true, bords: { haut: true, bas: false }, fond: -.009, colBord: f });
-        p(-PI, PI, 40, u => BAVETTE(u) - .010, u => BAVETTE(u) - .0155, 1, .0014, f, "lisere", { boucle: true });
+        p(-PI, PI, 40, u => BAVETTE(u) - .010, u => BAVETTE(u) - .0155, 1, .0014, o.b2, "lisere", { boucle: true });
         cerne(o, (x, y, e) => S(o.glisser(0, y, x), y, e), [[-.036, 1.226], [-.036, 1.136], [.036, 1.136], [.036, 1.226]], .0065, f, .0025); cerne(o, (x, y, e) => S(o.glisser(0, y, x), y, e), [[-.039, 1.229], [.039, 1.229]], .010, f, .0030);
         paires(s => { pocheArriere(o, s, S, .940, .872);
           o.bretelle(s, k => k < .5 ? .062 + .046 * lis(0, .4, k) : .108 - .090 * lis(.52, 1, k), 1.264, 1.148, .030, .0070, o.b1, "salopette"); o.bouton(S(s * .44, 1.262, .009), .0105, LAITON); }); } },
@@ -174,11 +174,11 @@ const HABITS = (function () {
       [...txt].forEach((ch, i) => { for (const L2 of CHIFFRES[+ch] || []) o.trait(F, L2.map(([x, y]) => [(i - (txt.length - 1) / 2) * .070 + x * .058, 1.1955 + y * .058]), .0165, "#1C1C22", .0056); });
       for (const [x, y] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) o.bouton(F(x * .079, 1.201 + y * .063, .006), .0052, "#8D949E"); } },
     /* la cape de super-héros : froncée au col, elle tombe des épaules, s'évase en grands plis et vole derrière la selle */
-    cape: { nom: "Cape", lieu: "dos", cache: (u, y) => y > 1.02 && y < 1.42 && PI - milieu(u) < .85, faire(o) { const c = o.c3 === o.c1 ? "#C93B2E" : o.c3, L = .80, pli = (u, t) => Math.cos(u * 5 * PI) * (.004 + .024 * lis(.05, 1, t));
-      o.drap((u, t) => { const y = 1.512 - t * (L - .07 * u * u), a = 1.02 + .30 * lis(.05, .6, t), yy = Math.max(.985, y), k = Math.max(0, .985 - y), v = PI + u * a, q = o.TO(v, yy, o.couche(v, yy) + .014 + .034 * lis(.04, .4, t) * (1 - .5 * u * u) + pli(u, t)), p = q.p.clone();
+    cape: { nom: "Cape", lieu: "dos", cache: (u, y) => y > 1.02 && y < 1.42 && PI - milieu(u) < .85, faire(o) { const c = o.c3 === o.c1 ? "#C93B2E" : o.c3, L = .80, gros = { chemise: .012, pull: .018, gilet: .008 }[o.f.haut] || 0, pli = (u, t) => Math.cos(u * 5 * PI) * (.004 + .024 * lis(.05, 1, t));
+      o.drap((u, t) => { const y = 1.512 - t * (L - .07 * u * u), a = .74 + .30 * lis(0, .16, t) + .28 * lis(.12, .6, t), yy = Math.max(.985, y), k = Math.max(0, .985 - y), v = PI + u * a, q = o.TO(v, yy, o.couche(v, yy) + .021 + gros * (1 - lis(.1, .4, t)) + .027 * lis(.04, .4, t) * (1 - .5 * u * u) + pli(u, t)), p = q.p.clone();
         p.y = y; p.x += -u * (.03 * t + .12 * k); p.z -= k * .36 - k * k * .3; return { p, n: q.n, os: k > 0 ? "spine_01" : q.os, os2: k > 0 ? null : q.os2, w2: k > 0 ? 0 : q.w2 }; }, 30, 8, (i, j) => j === 7 ? o.sombre(c, .80) : c, t => 1.6 * lis(.25, 1, t), "cape");
-      o.encolure(() => [[.010, 1.504], [.014, 1.522, .2], [.024, 1.530, .25], [.034, 1.520, .1], [.040, 1.500]], { nu: 22, nv: 6, col: (u, t, i, j) => i % 2 && j > 1 ? o.sombre(c, .84) : c }, "foulard");
-      const n = o.TS(0, 1.478, .016); if (!o.f.extras.has?.("foulard")) o.noeud(n, .017, LAITON, 1, 1, .45); } },
+      if (!o.f.extras.has("foulard")) o.encolure(() => [[.010, 1.504], [.014, 1.522, .2], [.024, 1.530, .25], [.034, 1.520, .1], [.040, 1.500]], { nu: 22, nv: 6, col: (u, t, i, j) => i % 2 && j > 1 ? o.sombre(c, .84) : c }, "foulard");
+      const n = o.TS(0, 1.478, .016); if (!o.f.extras.has("foulard")) o.noeud(n, .017, LAITON, 1, 1, .45); } },
     /* le foulard : roulé autour du cou, noué devant, la pointe à pois dans le dos */
     foulard: { nom: "Foulard", lieu: "cou", faire(o) { const c = o.c3 === o.c1 ? "#C93B2E" : o.c3, f = o.sombre(c, .80), S = (u, y, e) => o.TO(u, y, o.couche(u, y) + e), gros = o.f.haut === "pull" ? .014 : 0, L = 1.12, bas = u => 1.490 - .250 * Math.pow(Math.max(0, 1 - Math.abs(u - PI) / L), 1.05);
       o.poser(o.brut(S, { u0: PI - L, u1: PI + L, nu: 14, haut: 1.505, bas, nv: 6, eps: (u, y) => .0075 + .003 * Math.cos((u - PI) * 9) * lis(1.33, 1.46, y), fond: .001, col: c, colBord: f, lisse: true }), "foulard");

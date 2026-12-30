@@ -16,7 +16,7 @@ TEINTES = 64   # les couleurs différentes d'un modèle, au plus (TEINTES_ADV d'
 ROUTE = dict(cadre="route", guidon="cintre", selle="course", pneus="noir", largeur="route", compteur="gps", regrouperJantes=True, finitionPuys=True)
 CORPS = dict(profilBD="sport", haut="maillot", bas="cuissard", tete="route", lunettes="aucune", coiffure="courte", barbe="aucune", chaussettes="hautes", chaussures="velo", gants="mitaines", yeux="normaux", sourcils="normaux", bouche="neutre", extras=[])
 POSTURES = {"sport": dict(ROUTE, position="sport", roues="batons3", extras=[]), "aero": dict(ROUTE, position="course", roues="batons3", extras=[]), "droit": dict(ROUTE, cadre="vtt", largeur="vtt", guidon="plat", position="droite", roues="branches5", extras=[])}
-DESSINS = ["bandes", "uni", "bandes", "uni"]   # toujours quatre places ; seuls les dessins qui sont de la couleur sur le tissu (habits.js), pas ceux qui ajoutent des formes
+DESSINS = ["bandes", "uni", "bandes", "uni"]   # toujours quatre places ; tous de la même forme : l'uni est une bande de la couleur du maillot (ton_sur_ton, habits.js)
 MODELES = {   # posture, corps, vélo, dessins du maillot
     "rouleur": ("sport", {}, dict(roues="batons3", extras=["bidon"]), DESSINS),
     "grimpeuse": ("sport", dict(bouche="souriante", profilBD="fin", coiffure="queue", chaussettes="basses"), dict(roues="branches5", extras=["bidon"]), DESSINS),
@@ -102,7 +102,8 @@ def groupes(M):
 
 class Teintes:
     """d'où vient chaque couleur : une couleur fixe, ou une pièce qu'on peut repeindre (une part de sa couleur, plus une couleur fixe), lue en comparant deux jeux de couleurs témoins"""
-    def __init__(s, temoins):
+    def __init__(s, temoins, pres=.03):   # pres : deux couleurs plus proches que ça n'en font qu'une
+        s.pres = pres
         rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 255; plat = lambda T: {f"{k}{i}" if isinstance(v, list) else k: rgb(x) for k, v in T.items() for i, x in enumerate(v if isinstance(v, list) else [v])}
         a, b = map(plat, temoins); s.noms, s.a, s.b, s.table, s.cles = list(a), a, b, [], {}
 
@@ -114,7 +115,7 @@ class Teintes:
             E = []
             for i, n in enumerate(s.noms): d = s.a[n] - s.b[n]; k = (ca - cb) @ d / (d @ d); reste = ca - k * s.a[n]; E.append((not (.04 < k < 1.05 and reste.min() > -.015 and reste.max() < 1.015 - k), np.abs(ca - cb - k * d).max(), i, k))   # le reste : une couleur fixe, à sa juste part (sinon une peau rosie passe pour des cheveux)
             non, e, i, k = min(E); assert e < .016 and not non, f"une couleur d'origine inconnue : {ca * 255} / {cb * 255}, au mieux {s.noms[i]} ({k:.2f} fois, à {e:.3f} près)"; v = [i, k, *(ca - k * s.a[n] for n in (s.noms[i],))]; v = [i, k, *np.where(np.abs(v[2]) < .02, 0, v[2])]
-        proche = [j for j, w in enumerate(s.table) if w[0] == v[0] and np.abs(np.subtract(w[1:], v[1:])).max() < .03]; s.cles[cle] = proche[0] if proche else len(s.table)
+        proche = [j for j, w in enumerate(s.table) if w[0] == v[0] and np.abs(np.subtract(w[1:], v[1:])).max() < s.pres]; s.cles[cle] = proche[0] if proche else len(s.table)
         if not proche: s.table.append([round(float(x), 3) for x in v])
         return s.cles[cle]
 
@@ -185,7 +186,7 @@ def gens(noms):
 
 
 def principal():
-    P, M, temoins = photographies(); T = Teintes(temoins); ecrire(SORTIE, P, M, {n: m[0] for n, m in MODELES.items()}, T); assert len(T.table) <= TEINTES, f"{len(T.table)} teintes, {TEINTES} au plus"
+    P, M, temoins = photographies(); T = Teintes(temoins, .045); ecrire(SORTIE, P, M, {n: m[0] for n, m in MODELES.items()}, T); assert len(T.table) <= TEINTES, f"{len(T.table)} teintes, {TEINTES} au plus"
 
 
 if __name__ == "__main__":

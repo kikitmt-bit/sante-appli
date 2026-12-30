@@ -140,7 +140,7 @@ window.ATELIER_ADV = (() => {
   async function modele(f, motifs) {
     const r = {motifs: []};
     for (const m of motifs) { const L = []; for (const b of motifs.length > 1 ? [false, true] : [undefined]) {   // un seul dessin : un personnage, à ses vraies couleurs
-      const e = await monter({velo: f.velo, corps: Object.assign({}, f.corps, {motif: m})}, b); if (!r.formes) { installer(e, REF); tenir(e, 0, REF); r.formes = coins(e); }
+      const e = await monter({velo: f.velo, corps: Object.assign({}, f.corps, m === "uni" && motifs.length > 1 ? {motif: "bandes", ton_sur_ton: true} : {motif: m})}, b); if (!r.formes) { installer(e, REF); tenir(e, 0, REF); r.formes = coins(e); }
       const C = [], prendre = (g, A) => { for (let k = 0, n = g.index ? g.index.count : A.count; k < n; k++) { const i = g.index ? g.index.getX(k) : k; C.push(A.getX(i), A.getY(i), A.getZ(i)); } };
       prendre(e.figurine.geometry, e.figurine.geometry.attributes.color); e.velo.traverse(o => { if (o.isMesh && (o.visible || o.userData.voile)) for (const c of couleurs(o.geometry)) C.push(c); }); L.push({C: b64(new Float32Array(C)), n: C.length / 3}); } r.motifs.push(L); }
     return r;
