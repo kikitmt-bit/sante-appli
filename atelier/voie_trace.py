@@ -33,7 +33,7 @@ AXE = np.r_[[(-62, -36)], facade((-34, 20.7), (-24.5, 17.5), (-15.7, 15.4), (-6.
              (2115, 5062), (2105, 5072), (2094, 5080), (2080, 5091), (2066, 5101), (2054, 5111), (2046, 5123), (2039, 5134), (2028, 5151), (2013, 5181), (2007, 5192), (1989, 5230), (1971, 5269), (1953, 5307), (1936, 5338), (1919, 5370), (1902, 5401), (1892, 5420), (1883, 5439), (1876, 5457), (1870, 5474), (1866, 5490), (1863, 5506), (1861, 5525), (1860, 5544), (1860.5, 5566), (1861, 5587), (1862, 5603), (1863.2, 5626), (1864.6, 5650)]]   # le parc, l'allée de platanes, le portail, l'esplanade jusqu'à la rue
 BOUCLE, RECUL = 8., 17.   # le rayon de la boucle autour du tilleul, derrière le départ, et la distance de son milieu au bout du chemin
 SUITES = {"nord": [(-77.5, -55.5), (-86, -88), (-99, -113), (-126, -146), (-200, -230), (-330, -380), (-420, -480)],
-          "halage": [(262, 1137), (251, 1110), (246, 1085), (238, 1050), (222, 1000), (205, 962), (190, 925), (182, 860), (176, 780), (150, 700)], "rue": [(337.7, 1282.6), (342.9, 1288.7), (356, 1304.8), (370, 1322), (401, 1358), (430, 1390), (440, 1396), (453, 1396), (466, 1395), (476, 1402), (482, 1414), (487, 1445), (495, 1473), (506, 1494), (515, 1524), (522, 1545), (531, 1586), (547, 1677), (557, 1701), (578, 1722), (601, 1745), (635, 1778), (669, 1783), (724, 1790), (900, 1810)],   # le vieux chemin de halage arrive du nord ; la petite route, elle, continue vers le village
+          "halage": [(280.5, 1180.5), (273, 1162), (263, 1139), (251, 1110), (246, 1085), (238, 1050), (222, 1000), (205, 962), (190, 925), (182, 860), (176, 780), (150, 700)], "rue": [(337.7, 1282.6), (342.9, 1288.7), (356, 1304.8), (370, 1322), (401, 1358), (430, 1390), (440, 1396), (453, 1396), (466, 1395), (476, 1402), (482, 1414), (487, 1445), (495, 1473), (506, 1494), (515, 1524), (522, 1545), (531, 1586), (547, 1677), (557, 1701), (578, 1722), (601, 1745), (635, 1778), (669, 1783), (724, 1790), (900, 1810)],   # le vieux chemin de halage arrive du nord ; la petite route, elle, continue vers le village
           "piste": [(176, 276), (193, 279), (208, 281), (214, 293), (218, 306), (230, 322), (246, 336), (300, 360), (420, 420), (560, 500), (700, 580)],
           "berge": [(1553.5, 3007), (1546, 3022), (1538, 3042), (1534, 3065), (1534, 3092)],   # après la passerelle, un chemin de terre descend à l'eau
           "parc": [(2120, 5050), (2121.5, 5080), (2123, 5104), (2126, 5140), (2125, 5160), (2112, 5170), (2086, 5172), (2047, 5171), (2029, 5174), (2015, 5179)],   # l'allée qui fait le tour du kiosque
@@ -42,7 +42,8 @@ SUITES = {"nord": [(-77.5, -55.5), (-86, -88), (-99, -113), (-126, -146), (-200,
 ROUTES = {"route": (3.1, 6388), "rue du bout": (3.1, 7421)}   # les vraies routes : leur demi-largeur ; à quel mètre du chemin elles prennent sa hauteur
 APPARAIT = facade((-29, 19.5))[0]; PORTAIL = 7405   # où l'on part, devant la grille ; le mètre de l'axe où l'on arrive : entre les piliers du portail
 DEMI, VOIE = 1.8, .7   # la demi-largeur du chemin ; ma place, à droite de son milieu
-LARGEURS = np.array([(0, 1.8), (2186, 1.8), (2212, 2.15), (2386, 2.15), (2412, 1.8), (6396, 1.8), (6424, 2.2), (6780, 2.2), (6800, 2.), (6900, 2.), (6950, 2.3), (7380, 2.3), (7398, 2.05), (7424, 2.05), (7440, 2.6), (7500, 2.6)], float)   # sa demi-largeur n'est pas partout la même : la petite route, la petite côte, l'allée du parc sont plus larges (vidéo)
+LARGEURS = np.array([(0, 1.8), (90, 1.8), (125, 1.67), (300, 1.67), (345, 1.8), (400, 1.8), (440, 1.95), (520, 1.95), (580, 1.8), (860, 1.8), (905, 1.68), (1075, 1.68), (1125, 1.8), (1255, 1.8), (1300, 1.92), (1470, 1.92), (1520, 1.82), (1680, 1.82), (1720, 1.7), (1870, 1.7), (1910, 1.8), (2120, 1.8), (2215, 2.15), (2386, 2.15), (2425, 1.86), (2700, 1.86), (2775, 2.05), (3030, 2.05), (3100, 1.74), (3225, 1.74), (3275, 2.), (3335, 2.), (3385, 1.7),
+                     (3570, 1.7), (3600, 1.8), (3630, 1.8), (3670, 1.7), (4080, 1.7), (4130, 1.8), (4290, 1.8), (4340, 1.7), (4490, 1.7), (4515, 1.8), (4560, 1.8), (4610, 1.72), (4900, 1.72), (4960, 1.67), (5600, 1.67), (5650, 1.8), (5830, 1.8), (5880, 1.7), (6180, 1.7), (6240, 1.8), (6396, 1.8), (6424, 2.2), (6780, 2.2), (6800, 2.), (6900, 2.), (6950, 2.3), (7380, 2.3), (7398, 2.05), (7424, 2.05), (7440, 2.6), (7500, 2.6)], float)   # sa demi-largeur n'est pas partout la même (Kiki, 30/12) : plus serré sous les arbres, plus large dans les prés, d'après la vidéo ; toujours sur trente mètres au moins, on ne le voit pas changer
 def demi(u): return np.interp(u, *LARGEURS.T)
 # la cour de gravier : la grille et le mur du club à gauche, l'herbe de la rive à droite ; puis la place après la véranda
 COUR = facade((-33, 19.4), (-20, 15.2), (-11.6, 12.6), (-4.4, 10.2), (-1.2, 8.4), (-.4, -.4), (40.6, -.4), (40.6, 2.4), (61.9, 2.4), (62.3, .6), (69, -1.8), (76, -3.6), (84, -5.7), (101, -5.4), (101, -4), (84, -1.1), (77, 2.4), (70, 6.2), (68.4, 8.1), (45.6, 12.2), (45.2, 7.9), (38, 8.8), (20.9, 11.8), (10.9, 14.2), (-8.5, 18.2), (-18, 19.6), (-33, 21.6))
@@ -59,7 +60,7 @@ RIVE = np.r_[[(-700, -260), (-325, -117), (-268, -105), (-205, -86), (-173, -71)
              [(47, 74), (83, 115), (108, 166), (101, 184), (85, 199), (84, 211), (64, 250), (53, 301), (6, 345), (-28, 392), (-70, 436), (-137, 477), (-154, 496), (-226, 510), (-254, 543), (-304, 556), (-361, 564), (-446, 596), (-498, 619), (-545, 655), (-625, 679), (-673, 706), (-774, 800), (-801, 851), (-808, 887), (-784, 959), (-663, 1031), (-555, 1040), (-427, 1012), (-329, 1001), (-218, 969), (-118, 955), (53, 1010), (134, 1052), (175, 1094), (226, 1132), (261, 1184), (291, 1233), (330, 1300), (350, 1338), (355, 1377), (366, 1390), (376, 1463), (389, 1501), (397, 1582), (395, 1613), (418, 1671), (427, 1727), (412, 1787), (441, 1835), (490, 1888), (536, 1964), (568, 2022), (574, 2049), (622, 2132), (646, 2199), (721, 2403), (810, 2478), (1033, 2621), (1200, 2750), (1411, 2965), (1624, 3204), (1662, 3233), (1789, 3417), (1921, 3612), (2006, 3755), (2093, 4014), (2103, 4060), (2110, 4104), (2128, 4223), (2094, 4260), (1985, 4314), (1948, 4357), (1909, 4372), (1856, 4366), (1849, 4379), (1713, 4448), (1650, 4492), (1609, 4541), (1575, 4640), (1544, 4686), (1485, 4770), (1420, 4929), (1340, 5040), (1220, 5140), (1150, 5220), (1130, 5350), (1170, 5500), (1300, 5640), (1420, 5730), (1500, 5790), (1600, 5830), (1740, 5870), (1960, 6030), (2100, 6170)]]
 FACE = np.array([(2060, 6260), (1900, 6110), (1690, 5945), (1590, 5905), (1470, 5860), (1360, 5790), (1230, 5700), (1080, 5520), (1040, 5350), (1060, 5200), (1130, 5110), (1260, 5000), (1363, 4880), (1402, 4819), (1474, 4625), (1585, 4454), (1726, 4371), (1768, 4336), (1905, 4240), (2050, 4155), (2068, 4099), (2042, 3999), (1975, 3869), (1962, 3822), (1717, 3465), (1519, 3217), (1322, 2997), (1221, 2860), (1115, 2785), (985, 2688), (907, 2632), (784, 2562), (718, 2492), (655, 2421), (578, 2321), (496, 2215), (436, 2133), (366, 2031), (318, 1917), (290, 1830), (288, 1799), (267, 1663), (278, 1498), (273, 1366), (231, 1254), (119, 1118), (46, 1066), (-72, 1036), (-135, 1021), (-208, 1020), (-285, 1045), (-504, 1096), (-650, 1130), (-758, 1150), (-817, 1098), (-847, 1024), (-880, 975), (-879, 907), (-855, 868), (-846, 827), (-799, 744), (-699, 617), (-600, 549), (-357, 440), (-240, 420), (-150, 380), (-70, 330), (-20, 290), (-12, 240), (5, 204), (12, 173), (-3, 132), (-10, 116), (-27, 105), (-47, 94), (-74, 74), (-117, 45), (-141, 29), (-198, 0), (-282, -27), (-420, -60), (-700, -130)], float)
 AVENUE = np.array([(-700, -900), (-126, -196), (-21, -48), (-10, -37), (25, 7), (46, 36), (65, 63), (86, 89), (121, 136), (138, 159), (160, 184), (197, 225), (231, 259), (268, 289), (360, 370), (900, 840), (2100, 1885)], float)   # la ville est au-dessus du talus
-ILES = [np.array([(-192, 459), (-156, 450), (-137, 438), (-128, 426), (-131, 422), (-150, 429), (-181, 444)], float),   # une petite île boisée, en face du pré
+ILES = [np.array([(-192, 459), (-156, 450), (-137, 438), (-128, 426), (-131, 422), (-150, 429), (-181, 444)], float),   # une petite île de galets, en face du pré
         np.array([(399, 1772), (412, 1742), (404, 1688), (394, 1655), (381, 1623), (379, 1579), (376, 1540), (366, 1494), (356, 1468), (355, 1474), (358, 1516), (358, 1548), (359, 1597), (354, 1641), (357, 1689), (373, 1730)], float), np.array([(389, 1812), (361, 1831), (357, 1851), (384, 1965), (426, 2021), (470, 2085), (503, 2122), (557, 2217), (602, 2275), (684, 2358), (671, 2298), (646, 2230), (615, 2154), (584, 2089), (533, 1994), (474, 1917), (429, 1872)], float),
         np.array([(312, 1692), (332, 1663), (340, 1615), (341, 1561), (335, 1502), (320, 1424), (310, 1403), (307, 1431), (311, 1515), (292, 1597), (284, 1665)], float), np.array([(1051, 2721), (1014, 2688), (1074, 2718), (1182, 2822)], float), np.array([(1291, 2892), (1275, 2888), (1325, 2959), (1376, 3020), (1406, 3033), (1409, 3016), (1380, 2976)], float)]   # les longues îles, en face des pins et du grand pré ; puis celles d'après le viaduc
 SENTIER = [(724, 1195), (1890, 2190), (2436, 2640)]   # la trace de pas dans l'herbe, à deux mètres du chemin
@@ -122,8 +123,8 @@ def paquets(f, x, z, n=10000):
 
 
 def fondre(a, b, k, coin=1.):
-    """la réunion de deux formes, avec un congé dans le coin ; coin : 0 là où il n'en faut pas"""
-    h = np.maximum(k - np.abs(a - b), 0) / k; return np.minimum(a, b) - h * h * k / 4 * coin
+    """la réunion de deux formes, avec un congé dans le coin ; coin : 0 là où il n'en faut pas. Règle (30/12) : c'est la taille du congé qui diminue, jamais sa force ; un demi-congé laissait un angle vif"""
+    k = np.maximum(k * coin, 1e-3); h = np.maximum(k - np.abs(a - b), 0) / k; return np.minimum(a, b) - h * h * k / 4
 
 
 class Arbre:
@@ -148,8 +149,12 @@ class Lieu:
         t, o = en_viaduc(*s.axe.T); s.sous_pont = float(s.y[np.where((t > 20) & (t < 60), np.abs(o), 99).argmin()])   # la hauteur du chemin sous le viaduc
         s.lignes = [s.voie, *s.tours, *s.branches.values()]; s.vus = threading.local(); s.rail = trace.Ligne("", np.c_[ligne(RAIL, 5.), np.full(len(ligne(RAIL, 5.)), RAIL_HAUT)], PLATE)
         for l in [*s.lignes, *s.bords_eau, s.ville, s.rail]: l.arbre = Arbre(l.arbre)
-        for l in s.branches.values(): d, _, _, c = s.voie.place(*l.P[:, :2].T)[:4]; l.cote = d * c; l.sens = np.sign(l.cote[5:40].sum()); l.ecart = l.place(*s.axe.T)[0]   # de quel côté du chemin elle est, tout du long ; à quelle distance d'elle passe le chemin
+        for l in s.branches.values(): d, _, _, c = s.voie.place(*l.P[:, :2].T)[:4]; l.cote = d * c; l.sens = np.sign(l.cote[5:120].sum()); l.ecart = l.place(*s.axe.T)[0]   # de quel côté du chemin elle est, tout du long ; à quelle distance d'elle passe le chemin
         s.chemin = s.tour(); s.arbre = trace.cKDTree(np.c_[s.chemin[0], s.chemin[1]])
+
+    def dalles(s):
+        """sous la grande arche, le chemin est une dalle de ciment, en quatre morceaux : à quels mètres de l'axe ils se touchent"""
+        return int(np.abs(en_viaduc(*s.axe.T)[1]).argmin()) + 4.6 * np.arange(-2, 3)
 
     def tour(s):
         """la ligne du cycliste, un point par mètre, dans un seul sens : du départ (le mètre 0) au portail (arrivee), puis l'esplanade. Le jeu, lui, ne connaît que des boucles : les derniers points sont ceux d'avant le départ,
@@ -176,6 +181,9 @@ class Lieu:
         for l in s.branches.values():   # règle (Kiki, 24/12 : « jamais de bosse en face d'un croisement ») : seul le coin entre deux chemins s'arrondit ; le bord d'en face continue tout droit
             d, i = s.place(l, x, z)[:2]; c = np.interp(i, np.arange(len(l.cote)), l.cote); coin = lisse(.9, 3.2, c) * lisse(-.6, .6, v) + lisse(-.9, -3.2, c) * lisse(.6, -.6, v)
             large_ = np.interp(i, (0, 18, 55), (l.depart, l.depart, l.demi))
+            if l.demi <= DEMI:   # règle (Kiki, 30/12 : « il se rétrécit bizarrement », « un petit bourrelet ») : l'arrondi ne se fait que là où les deux bords se coupent (na, nb : vers où l'on s'éloigne de chacun) ; deux bords qui se suivent n'en ont pas besoin
+                q = [x - np.interp(i, np.arange(len(l.P)), l.P[:, 0]), z - np.interp(i, np.arange(len(l.P)), l.P[:, 1])]; na = [x - np.interp(u[1], np.arange(s.n), s.axe[:, 0]), z - np.interp(u[1], np.arange(s.n), s.axe[:, 1])]
+                coin = np.clip(1.5 * (1 - (na[0] * q[0] + na[1] * q[1]) / np.maximum(u[0] * d, 1e-3)), 0, 1) * lisse(-.6, .6, v * np.where(np.abs(c) > .5, np.sign(c), l.sens))
             if l.demi <= DEMI: d = np.where((np.minimum(i, len(l.cote) - 1 - i) < 14) & (v * l.sens < 0), np.maximum(d, f + large_), d)   # et le bout de ce chemin ne dépasse pas de l'autre côté du nôtre
             if l.demi > DEMI: coin = coin * lisse(1.6, 4.6, np.interp(u[1], np.arange(s.n), l.ecart))   # une route plus large que nous : pareil, vu d'elle
             f = fondre(f, d - large_, 5. if l.demi > DEMI else 4., coin)
@@ -184,7 +192,12 @@ class Lieu:
 
     def rive(s, x, z, f=None):
         """la distance à l'eau : positive sur la terre. L'eau reste à 3,4 m au moins du bord du chemin, sauf devant la terrasse et sous le belvédère"""
-        a, b = (s.place(l, x, z) for l in s.bords_eau); e = np.maximum.reduce([-a[0] * a[3], -b[0] * b[3], *(-polygone(P, x, z) for P in ILES)]); f = s.roule(x, z) if f is None else f; d = polygone(DALLE, x, z); u = s.place(s.voie, x, z)[1]; pres = 3.4 - 1.6 * lisse(5750, 5765, u) * lisse(5835, 5820, u); return np.maximum(np.maximum(e, (pres - f) * lisse(.5, 5, d) - 9 * lisse(5, .5, d)), .3 - f)
+        a, b = (s.place(l, x, z) for l in s.bords_eau); e = np.maximum(np.maximum(-a[0] * a[3], -b[0] * b[3]), s.ile(x, z)); f = s.roule(x, z) if f is None else f; d = polygone(DALLE, x, z); u = s.place(s.voie, x, z)[1]; pres = 3.4 - 1.6 * lisse(5750, 5765, u) * lisse(5835, 5820, u); return np.maximum(np.maximum(e, (pres - f) * lisse(.5, 5, d) - 9 * lisse(5, .5, d)), .3 - f)
+
+    def ile(s, x, z):
+        """la distance au bord de l'île la plus proche, positive dedans ; ses bords sont découpés par le courant"""
+        return -np.min([polygone(P, x, z) for P in ILES], 0) + .9 * np.sin(x * .23 + 1.7 * np.sin(z * .11)) + .5 * np.sin(z * .47 + x * .19)
+    def en_ile(s, x, z): a, b = (s.place(l, x, z) for l in s.bords_eau); return (np.maximum(-a[0] * a[3], -b[0] * b[3]) < -.5) & (s.ile(x, z) > -.5)   # sur une île, et pas sur une rive
 
     def eau(s, x, z): return paquets(s.rive, np.asarray(x, float).ravel(), np.asarray(z, float).ravel())
 
@@ -218,6 +231,7 @@ class Lieu:
         if u.max() > COTEAU[0, 0]: h = s.coteau(h, Y, x, z, f, u, v)
         if u.max() > 4100: h = s.sud(h, Y, x, z, f, u, v)
         B = np.clip(np.maximum(w, 0) + e, .3, 7.); q = np.clip(w / B, 0, 1); h = np.where(w < 7, EAU + (h - EAU) * (1 - (1 - q) ** 1.9), h); h = np.where(w <= 0, EAU, h)
+        ile = s.en_ile(x, z) & (w > 0); h = np.where(ile, EAU + .82 * (1 - (1 - np.clip(w / 10, 0, 1)) ** 1.7) + .1 * ondes(x * 2.3, z * 2.3) * lisse(1, 5, w), h)   # règle (Kiki, 30/12, qui y passe en kayak) : une île de l'Allier est un banc de galets, à peine sorti de l'eau
         return (h, w, f, np.full(len(x), 99.)) if tout else h
 
 

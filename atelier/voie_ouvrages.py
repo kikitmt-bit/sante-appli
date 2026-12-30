@@ -3,7 +3,7 @@ les terrains clos et leur bâtiment bleu-gris, les maisons et leurs jardins. Le 
 import numpy as np
 import club, viaduc, voie_mobilier as mob, voie_trace
 from batiment import Maison, S, Y, O, V3
-from voie_trace import EAU, HAUT, ORIGINE, SENS
+from voie_trace import EAU, HAUT, ORIGINE, SENS, lisse
 
 PONTON = np.array([-38., 7.5]), np.array([-1., 38.])
 CALE = 29., 1.35, -8.1   # la passerelle du ponton : sa place le long du ponton, sa demi-largeur, où elle se pose dans l'herbe de la berge (pas de dalle après elle : Kiki, 23/12)
@@ -130,7 +130,7 @@ def usine(R):
     """au bout du bois : le chemin se serre entre deux terrains clos. À gauche, la petite station : son bâtiment bleu-gris, son escalier, son bassin ; à droite, un pré fermé par un muret"""
     P = R.voie.P; i = 352; w = P[i + 10, :2] - P[i, :2]; w = w / np.hypot(*w); base = P[i, :2]; m = Maison(base, w); n = np.array([-w[1], w[0]]); sol = lambda s, o: float(R.hauteur([base[0] + w[0] * s - w[1] * o], [base[1] + w[1] * s + w[0] * o])[0]); milieu = lambda s: float(n @ (P[int(i + s), :2] - base)); ici = lambda *L: [tuple(np.array([[*w], [*n]]) @ (np.array(p) - base)) for p in L]
     bord = lambda d: [(s, milieu(s) + d) for s in np.linspace(0, 27, 4)]
-    enclos(m, bord(-2.35) + ici(*voie_trace.STATION), sol, porte=(2, 5.)); enclos(m, bord(2.25) + ici(*voie_trace.PRE_CLOS), sol, ACIER, .55, 3.2, gros=.07)
+    enclos(m, bord(-2.35) + ici(*voie_trace.STATION), sol, porte=(2, 5.)); enclos(m, bord(2.25) + ici(*voie_trace.PRE_CLOS), sol, ACIER, .55, porte=(1, 3.4), haut=2.1, gros=.07)   # son portillon donne sur le chemin (il est sur la vidéo), et il ferme un verger : une clôture sans porte, autour de rien, n'avait pas de sens (Kiki, 30/12)
     # le bassin, sur sa dalle, et sa rampe
     a, b = np.array((6.6, -10.4)), np.array((12.4, -4.9)); y = max(sol(*p) for p in (a, b, (a[0], b[1]), (b[0], a[1]))) + .1; m.boite((a[0] - .9, y - .6, a[1] - .7), (b[0] + .9, y, b[1] + .7), BETON, "b")
     for p, q in (((a[0], a[1]), (b[0], a[1] + .25)), ((a[0], b[1] - .25), (b[0], b[1])), ((a[0], a[1] + .25), (a[0] + .25, b[1] - .25)), ((b[0] - .25, a[1] + .25), (b[0], b[1] - .25)), ((9.4, a[1] + .25), (9.6, b[1] - .25))): m.boite((p[0], y, p[1]), (q[0], y + .34, q[1]), DALLE, "b", cache=True)
@@ -180,6 +180,27 @@ def couche(R, u, d, angle, L, r):
     for q, e, k in ((Q[0], -t, 1.12), (Q[-1], t, .9)): n = np.cross(e, Y); m.surface(q + e * .01, n, np.cross(e, n) * -1, r * k * np.c_[np.cos(a), np.sin(a)], (214, 184, 138), cache=False); m.surface(q + e * .02, n, np.cross(e, n) * -1, r * k * .55 * np.c_[np.cos(a), np.sin(a)], (190, 154, 108), cache=False)
     return m, float(sol(0, 0))
 COUCHES = [(1016, 5.6, .5, 4.6, .27), (1021, 6.6, -.25, 3.2, .2), (978, -5.4, 1.9, 3.8, .24), (3886, 8.2, 1.15, 8.2, .36), (3458, 6.4, -.4, 4.4, .25)]
+
+
+def galets(R):
+    """les pierres blanches des îles (Kiki, 30/12, qui y passe en kayak : « de gros cailloux blancs, du gravier, des galets ») : des dômes bas et arrondis, à demi enfouis, par traînées, plus serrés au bord de l'eau. Une maison par carré de 60 m : on ne dessine que les proches"""
+    h = np.random.default_rng(1230); C = {}
+    for q in voie_trace.ILES:
+        a, b = q.min(0) - 2, q.max(0) + 2; P = h.uniform(a, b, (int((b - a).prod() / 5), 2)); d = R.arbre.query(P)[0]; P = P[d < 150]; w = R.eau(*P.T); k = R.en_ile(*P.T) & (w > .15); P, w = P[k], w[k]
+        t = .5 + .5 * np.sin(P[:, 0] * .31 + 1.9 * np.sin(P[:, 1] * .17)) * np.sin(P[:, 1] * .27 + 1.3 * np.sin(P[:, 0] * .13)); k = h.random(len(P)) < np.clip(1.5 * t - .45, 0, 1) * lisse(15, 4, w) * lisse(150, 60, R.arbre.query(P)[0]) * .75; P = P[k]
+        for (x, z), y in zip(P, R.hauteur(*P.T)): C.setdefault((int(x // 60), int(z // 60)), []).append((x, y, z))
+    L = []
+    for (i, j), G in sorted(C.items()):
+        m = Maison()
+        for x, y, z in G:
+            r = .16 + .5 * h.random() ** 2.6; e = h.uniform(.62, 1.); H = r * h.uniform(.5, .85); f = h.uniform(0, 6.283); n = 7; w = np.arange(n) * 2 * np.pi / n + f; g = 1 + h.uniform(-.13, .13, n); u = np.array([np.cos(f), np.sin(f)]); ton = np.array((232, 227, 215)) * h.uniform(.86, 1.04) * (1, 1, h.uniform(.95, 1.02))
+            def tour(k, y_): p = np.c_[np.cos(w), np.sin(w)] * (g * r * k)[:, None]; p = p * [1, e]; return np.c_[x + p[:, 0] * u[0] - p[:, 1] * u[1], np.full(n, y + y_), z + p[:, 0] * u[1] + p[:, 1] * u[0]]
+            A, B, s = tour(1., -.12), tour(.72, H * .72), V3(x, y + H, z); o = V3(x, y - .1 * r, z); N = lambda p: (p - o) / np.linalg.norm(p - o)
+            for k in range(n):
+                l = (k + 1) % n
+                for t in ((A[k], B[l], A[l]), (A[k], B[k], B[l]), (B[k], s, B[l])): m._tri(t, [N(p) for p in t], np.minimum(ton, 250))
+        L.append((m, float(G[0][1])))
+    return L
 
 
 def terrains(R):
@@ -354,7 +375,7 @@ def meubles(R, liste):
 
 
 # là où l'on s'arrête, sur les quatre premiers kilomètres
-MEUBLES = [("ronde", 401, 4.7, 0), ("table", 1316.5, 5., 6), ("ronde", 1309, 4.5, 0), ("table", 2118, -5.6, 10), ("table", 2127, -6.6, -14), ("bois", 2122.5, -4.2, 0), ("ronde", 2492, -3.6, 0), ("ronde", 2648, 3.7, 0), ("table", 2666, 5.4, 8), ("ronde", 3259, 5., 0), ("bornes", 2408, 0, 0)]
+MEUBLES = [("ronde", 401, 4.7, 0), ("table", 1316.5, 5., 6), ("ronde", 1309, 4.5, 0), ("table", 2117.5, -5.4, 3), ("table", 2126.5, -5.9, -4), ("bois", 2122.5, -4.2, 0), ("ronde", 2492, -3.6, 0), ("ronde", 2648, 3.7, 0), ("table", 2666, 5.4, 8), ("ronde", 3259, 5., 0), ("bornes", 2408, 0, 0)]
 BLOCS = [(2652, 3.5), (2658, 3.6)]
 
 
@@ -475,4 +496,4 @@ GRANDES = 8 + len(VILLAGE)   # les premières de batir()
 def batir(R):
     """-> toutes les maisons, prêtes à éclairer, avec la hauteur du sol à leur pied : d'abord le viaduc, puis les GRANDES, qui se voient de loin, puis clôtures, bancs, troncs"""
     m = club.batir(ORIGINE, SENS); u, v = usine(R); y = float(R.voie.P[352, 2]); s = stade(R); L = [viaduc.poser(R), (m, 0.), (pres_du_club(R), 0.), (cabane(), 0.), (ponton(R), EAU), (platanes(), 0.), maison_blanche(R), s[1], *village(R)]; assert len(L) == GRANDES
-    return L + [(u, y), (v, y), *JARDINS(R), jardins_de_la_rue(R), jardin(R), barriere(R), s[0], *(bloc(R, *b) for b in BLOCS), *(banc(R, *b) for b in BANCS), *(banc(R, *b, -1) for b in BELVEDERE), *meubles(R, MEUBLES), viaduc.dalle(R), viaduc.ponceau(R), viaduc.passerelle(R), (patures(R), .3), *(couche(R, *c) for c in COUCHES)]
+    return L + [(u, y), (v, y), *JARDINS(R), jardins_de_la_rue(R), jardin(R), barriere(R), s[0], *(bloc(R, *b) for b in BLOCS), *(banc(R, *b) for b in BANCS), *(banc(R, *b, -1) for b in BELVEDERE), *meubles(R, MEUBLES), viaduc.ponceau(R), viaduc.passerelle(R), (patures(R), .3), *galets(R), *(couche(R, *c) for c in COUCHES)]

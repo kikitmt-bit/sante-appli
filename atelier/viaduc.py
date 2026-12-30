@@ -155,13 +155,6 @@ def repere(R, i=voie_trace.PONCEAU):
     P = R.axe; m = Maison(P[i], P[i + 3] - P[i - 3]); return m, lambda s, o: float(R.hauteur(*[[v] for v in m.poser(V3(s, 0, o))[[0, 2]]])[0])
 
 
-def dalle(R):
-    """sous la grande arche, le chemin passe sur quatre dalles de ciment, au ras du sable, juste moins larges que lui ; chacune a son ton : un joint, trop fin, scintillerait. Pas de tranche : trois centimètres de haut feraient un trait en escalier"""
-    i = int(np.abs(voie_trace.en_viaduc(*R.axe.T)[1]).argmin()); m, _ = repere(R, i); y = lambda s: float(np.interp(i + s, np.arange(R.n), R.y)) + .03; b, L = voie_trace.DEMI - .1, 4.6
-    for s, ton in zip(L * np.arange(-2, 2), (1., .975, .99, .965)): p, q = s, s + L; pan(m, (p, y(p), b), (q, y(q), b), (p, y(p), -b), Y, tuple(round(c * ton) for c in DALLE), pas=1.1)
-    return m, y(0)
-
-
 def ponceau(R):
     """deux murs de vieille pierre qui descendent du talus de chaque côté du fossé, un dessus de ciment en pente ; en haut, le tablier, son parapet et sa rambarde"""
     m, sol = repere(R); y = float(R.y[voie_trace.PONCEAU]); F = voie_trace.FOSSE; bas, haut, bout, fond = y - 2., y + 5.05, -11.4, -21.; dessus = y + 3.75

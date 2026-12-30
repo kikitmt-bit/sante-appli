@@ -83,11 +83,16 @@ def plantations(R, k):
     return L
 
 
+def goudron(x, z, droite_):
+    """la demi-largeur du goudron de l'avenue ; sous le pont, d'un mur à l'autre, mais seulement là où un trottoir le cache"""
+    return 3.02 + 2.03 * np.where(droite_, lisse(2110.5, 2112, x) * lisse(2130.3, 2129.7, x), lisse(2113.8, 2114.4, x) * lisse(2134, 2132.5, x)) * lisse(4640, 4642, z) * lisse(4676, 4674, z)
+
+
 def peindre(s, R, x, z, u, dist, v, w, f, sol, raide, n1, n2, poser):
     """les couleurs du sol, passé 4 km ; s : le fond ; u : le mètre du chemin, v : son côté"""
     F = w.shape; d = dist * v; route = np.minimum(*(R.branches[n].place(x, z)[0].reshape(F) for n in ("route", "rue du bout"))); gauche = v < 0
     poser((134, 134, 134), sol * lisse(6936, 6944, u) * lisse(9, 7, dist)); poser((150, 137, 122), lisse(.2, -.2, polygone(voie_trace.PLACETTE, x, z).reshape(F))); poser((139, 136, 129), lisse(.2, -.2, polygone(voie_trace.PARVIS, x, z).reshape(F))); X_ = np.asarray(x, float).reshape(F); Z_ = np.asarray(z, float).reshape(F); droite_ = R.branches["route"].place(x, z)[3].reshape(F) > 0
-    large = 3.02 + 2.03 * np.where(droite_, lisse(2110.5, 2112, X_) * lisse(2130.3, 2129.7, X_), lisse(2113.8, 2114.4, X_) * lisse(2134, 2132.5, X_)) * lisse(4640, 4642, Z_) * lisse(4676, 4674, Z_); poser((101, 107, 116), lisse(.12, -.12, route - large))   # le goudron ; sous le pont, d'un mur à l'autre, mais seulement là où un trottoir le cache ; ailleurs, sa limite floue (un point peint fait 56 cm) est sous le caniveau (voie_lieux.py)
+    large = goudron(X_, Z_, droite_); poser((101, 107, 116), lisse(.12, -.12, route - large))   # le goudron ; sous le pont, d'un mur à l'autre, mais seulement là où un trottoir le cache ; ailleurs, sa limite floue (un point peint fait 56 cm) est sous le caniveau (voie_lieux.py)
     bande = lambda a, b, l=14: lisse(a, a + l, u) * lisse(b, b - l, u); hors = lisse(.15, .8, f)
     poser((128, 107, 88), bande(5046, 5205) * gauche * lisse(.1, .3, raide) * hors * (.55 + .25 * np.clip(n1, -1, 1)))   # les feuilles mortes sur la pente
     poser((139, 125, 104), np.maximum(bande(5195, 5350), bande(5530, 5740)) * gauche * lisse(.1, .3, raide) * hors * (.5 + .2 * np.clip(n1, -1, 1)))   # l'herbe sèche

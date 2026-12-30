@@ -2,3 +2,10 @@
    62 : la portée des touffes, dite par l'atelier (voie_plantes.py, deposer) */
 { const m = MATIERES.touffes, avant = "void main() { vec3 r = normalize("; if (!m.vertexShader.includes(avant)) throw "l'herbe ne pousse plus : son texte a changé (matieres.js)";
   m.vertexShader = "#define OEIL cameraPosition\n" + m.vertexShader.replace(avant, "void main() { float pousse = clamp((62. - distance(position, OEIL)) * .05, 0., 1.); vec3 r = normalize(").replace(/\baS\.([xy])\b/g, "(aS.$1 * pousse)"); }
+/* le chemin porte sa couleur aux coins de ses triangles (voie_verte.py, CHEMIN) ; l'image du sol, un point tous les 56 cm, ne lui donne plus que les ombres. Avant, le bord de l'herbe et du sable y faisait des dents claires et sombres (Kiki, 30/12) */
+for (const nom of ["sol", "lisseRoute"]) { const m = MATIERES[nom], changer = (ou, a, b) => { if (!m[ou].includes(a)) throw "le bord du chemin est perdu : le texte du sol a changé (matieres.js)"; m[ou] = m[ou].replace(a, b); };
+  changer("vertexShader", "varying float vHerbe, vLoin;", "varying float vHerbe, vLoin, vImage;"); changer("vertexShader", "vHerbe = step(.1, aSoleil.g - aSoleil.b);", "vImage = step(.25, aSoleil.a); vHerbe = vImage * step(.1, aSoleil.g - aSoleil.b);");
+  changer("fragmentShader", "varying float vHerbe, vLoin;", "varying float vHerbe, vLoin, vImage;"); changer("fragmentShader", "vec3 c = k.rgb * mix(vClair, vOmbre, k.a);", "vec3 c = mix(vec3(.50196), k.rgb, vImage) * mix(vClair, vOmbre, k.a);"); }
+/* une branche qui passe à deux mètres de la caméra ne se fait plus couper d'un trait droit : avancée devant son tronc (bias), elle se croyait déjà derrière l'œil (.5 : le plus près que la caméra voit) */
+for (const nom of ["feuilles", "lisseFeuilles"]) { const m = MATIERES[nom], avant = "max(.1, gl_Position.w - bias)"; if (!m.vertexShader.includes(avant)) throw "les feuilles proches se coupent : leur texte a changé (matieres.js)";
+  m.vertexShader = m.vertexShader.replace(avant, "max(min(.51, gl_Position.w), gl_Position.w - bias)"); }
