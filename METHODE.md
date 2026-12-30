@@ -47,6 +47,14 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 | Un buisson **coupé droit au pied**, sur terrain plat | sa carte est enfoncée dans le sol | un pied dessiné en arc (`Toile.pied`), posé au sol et passé un peu devant lui |
 | Un buisson rond penché comme un œuf sur une pente | toute la carte suit la pente | un grand buisson pousse droit ; seul le bas suit |
 | Un tronc fin planté net, comme un piquet | rien à son pied | deux ou trois touffes basses |
+| Des buissons en chenille ou en échelle sur un talus | quatre cartes pareilles qui montent la pente l'une derrière l'autre | une grande et deux petites serrées à son pied (`fourre`, `voie_plantes.py`) |
+| Un buisson dessiné **par-dessus un tronc** planté devant lui | on l'avance pour qu'il passe devant le sol | jamais plus loin que le tronc le plus proche (`devant`) |
+| De petites étoiles blanches dans un feuillage, un trou dans un buisson d'où l'on voit l'eau | le dessin est percé | boucher les petits trous fermés, garder les grandes trouées (`boucher`, `sans_etoiles`, `voie_dessins.py`) |
+| Un tronc vert coupé net sous la cime d'un sapin | le tronc dessiné s'arrête au bord de sa case | laisser voir le vrai tronc entre les branches du bas |
+| Une gerbe (genêt, osier) posée sur un bloc plein | toutes ses tiges partent d'une ligne droite | un pied étroit en éventail, et des brins courts de chaque côté (`touffu`) |
+| Une dalle, un trottoir en l'air au bout | son bord descend d'une hauteur fixe | le descendre jusqu'au sol |
+| Bancs, poubelles, bornes qui flottent | rien ne les pose au sol | une petite ombre douce à leur pied (`ombres_des_objets`) |
+| Une clôture qui sort de nulle part au milieu d'un pré | elle commence dans l'image | la commencer derrière la caméra |
 
 À regarder aussi : objets qui se traversent ou flottent, pied d'une plante sur une pente, bas de l'image sur les premiers mètres d'un morceau (au petit col, un peu d'herbe y manque à 47 km/h), pluie, neige, menu, photos de fin.
 
@@ -84,6 +92,8 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 **La voie verte** (7,4 km, sept morceaux, l'après-midi seulement) : la plus fluide des quatre (0,7 % d'images tardives le 29/12) et déjà lissée, donc de la marge. **Mais ses plantes ne passent pas par le même code** : matières `feuilles` et `touffes`, pas `jfeuilles` et `jherbe`. À faire en premier :
 - apprendre à la lire à `apparait.py`, `sauts.py` et `trous.py`, qui ne connaissent que les morceaux du petit col ; à `couches.py` aussi, qui ne range que `jfeuilles` et `jherbe` ;
 - lui donner « la plante qui grandit » (`aL`, `GRANDIR`, `NAISSANCE`), qui n'existe que dans `col.js` ; son herbe apparaît vers 60 m.
+- **Fait le 30/12** : les outils la lisent ; son herbe pousse sur les vingt derniers mètres (`code/monde/pousse.js`, chargé par elle seule) ; pieds ronds, touffes au bas des troncs fins, buissons droits sur les talus, plantes basses en paquets (`grouper`, `voie_plantes.py`) avec deux dessins de plus (`fougere3`, `ortie2`).
+- Une plante retouchée se regarde seule en dix secondes, sans refaire le niveau : dessiner sa case et rien d'autre (toute la planche : 70 s ; tout le niveau : 20 min).
 - Pas de nuit : les points sur les phares ne la concernent pas. L'ombre des troncs, les touffes répétées et les ponts, si.
 
 **Le Japon** (5,2 km, neuf morceaux, une seule heure) : le plus chargé. Mêmes noms de matières que le petit col, code à lui (`japon.js`) ; `couches.py` et `japon_scintille.py` le connaissent. Pas encore lissé : la place se gagne d'abord en herbe. À essayer : peindre l'herbe avant le sol, comme au petit col. L'herbe apparaît à 61 m.
@@ -93,6 +103,8 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 ## 7. Les pièges
 - **Toucher à la place d'une plante casse sa reconnaissance d'un morceau à l'autre** (30/12). Les touffes reposées au millimètre n'étaient plus « les mêmes » pour `couches.py` : gardées ici, retirées là, 40 000 points changeaient au passage au lieu de 16 500 au plus. Rien d'autre que `passages` ne l'a vu : **toujours le lancer après avoir déplacé quoi que ce soit.**
 - Un réglage tiré au sort d'après une place (un angle, un dessin) ne doit jamais lire la hauteur : elle bouge de quelques millimètres d'un morceau à l'autre, et tout bascule.
+- **Un carrefour pris à angle droit trompe `apparait.py`** (petit col, 1995 à 2002 m) : la vue tourne, une pente entière entre dans l'image déjà garnie, et il la compte comme apparue. Regarder l'image mètre après mètre avant de chercher.
+- Comparer deux versions aux mêmes mètres : un autre pas de mesure tombe sur d'autres endroits et change la moyenne.
 - Une image vide (la carte graphique du PC qui lâche) fait croire que rien ne se voit : l'outil doit le détecter et recommencer, jamais écrire.
 - Un accroc ne se voit que sur l'écran du vélo : ni le compteur du jeu, ni le PC ne le montrent.
 - Deux fabrications ou deux pages de jeu au plus à la fois sur ce PC ; PC au repos pendant une mesure ; surveiller la place sur le disque.

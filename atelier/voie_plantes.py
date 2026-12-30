@@ -6,7 +6,7 @@ import planche
 planche.DESSINS.update({"platane1": (340, 512, 340, 256, 1, .753, 8), "platane2": (680, 512, 340, 256, 1, .753, 8), "rameau1": (340, 768, 340, 256, 1, .753, 7), "rameau2": (680, 768, 340, 256, 1, .753, 7)})
 import voie_dessins   # la flore de la voie verte, dans une seconde moitié de la planche
 planche.DESSINS.update(voie_dessins.DESSINS); planche.PALETTE[3:6] = voie_dessins.FLEURI   # pas de sapin ici : ses couleurs vont à ce qui fleurit
-import emballage, foret, ouvrages, viaduc, voie_ouvrages, voie_sud, voie_trace
+import emballage, foret, ouvrages, viaduc, voie_lieux, voie_ouvrages, voie_sud, voie_trace
 from foret import Semis, bruit
 from relief import X0, Z0, COTE, lisse
 from peinture import VERS
@@ -46,7 +46,7 @@ def bouquets():
     for nom, a in (("platane1", (61, (.45, .36), 9, .165, .8, 13, 9)), ("platane2", (77, (.46, .34), 10, .15, .82, 13, 10)), ("rameau1", (83, (.46, .36), 11, .115, .74, 10, 16)), ("rameau2", (98, (.45, .37), 10, .125, .7, 10, 18))):
         g, r, n, t, plat, feuille, trous = a; x, y, l, h = planche.DESSINS[nom][:4]; P[y:y + h, x:x + l] = planche.reduire(*planche.cime(l, h, planche.bouquets(g, (.5, .5), r, n, t, plat, .1), g, feuille, 0, trous))
     for nom, a in (("epicea1", (301, 17, .5)), ("epicea2", (317, 20, .8))): x, y, l, h = planche.DESSINS[nom][:4]; P[y:y + h, x:x + l] = voie_dessins.epicea(*a).image(); P[y:y + h, [x, x + l - 1], 1] = 0
-    P[512:, 336:340, 1] = 0; return np.concatenate([voie_dessins.au_pre(P), voie_dessins.flore()])
+    P[512:, 336:340, 1] = 0; P[:512] = voie_dessins.sans_etoiles(P[:512]); P[512:, 340:1020] = voie_dessins.sans_etoiles(P[512:, 340:1020]); return np.concatenate([voie_dessins.au_pre(P), voie_dessins.flore()])
 
 
 class Plantes(Semis):
@@ -119,14 +119,15 @@ class Plantes(Semis):
         """un buisson du talus ou de la rive : droit, le pied dans la pente"""
         if not s.dedans(x, z) or s.bord(x, z) < .35 + l * .42 or voie_ouvrages.sur_cale(x, z, l * .5) or not s.vide(x, z, l * .4): return False
         p = min(1., np.hypot(*s.pente(x, z))); f = planche.DESSINS[dessin]; f = f[5] / f[4]
-        if s.talus is not None and p > .42 and l > .8:   # règle (Kiki, 24/12) : sur une pente raide, un grand dessin serait coupé droit par le sol ; à sa place, une grappe de touffes plus petites, qui montent avec la pente
-            g, h, b = np.array(s.pente(x, z)), s.h, (x, z); g = g / np.hypot(*g); s.h = s.talus
-            for k, e, m in ((-.36, .1, .5), (.34, -.12, .6), (-.05, .32, .54), (.05, -.34, .5)): e = e + s.h.uniform(-.12, .12); s.touffe_de_talus(x + l * (g[0] * k - g[1] * e), z + l * (g[1] * k + g[0] * e), l * m * s.h.uniform(.9, 1.12), dessin, ton)
+        if s.talus is not None and p > .42 and l > .8:   # règle (Kiki, 24/12) : sur une pente raide, un grand dessin serait coupé droit par le sol ; à sa place, une grappe de touffes plus petites
+            g, h, b = np.array(s.pente(x, z)), s.h, (x, z); g = g / np.hypot(*g); s.h = s.talus; q = s.h.choice((-1, 1))   # règle (30/12) : une grande et deux petites serrées à son pied, jamais quatre pareilles qui montent la pente l'une derrière l'autre : on aurait dit une chenille ou une échelle
+            for k, e, m in ((.06, 0, .78), (-.2, .26 * q, .5), (-.14, -.3 * q, .4)) if f > .4 else ((.04, .06 * q, .74), (-.2, .4 * q, .42), (.16, -.42 * q, .52)): e = e + s.h.uniform(-.08, .08); s.touffe_de_talus(x + l * (g[0] * k - g[1] * e), z + l * (g[1] * k + g[0] * e), l * m * s.h.uniform(.85, 1.15), dessin, ton)
             s.h = h; h.random(2); s.poses.append((x, z))
             if ombre: s.p.ombre(x, z, 0, l * .7, l * .7 + 1.5, lambda u, w: ombre * foret.douce(foret.ovale(u - .1 * l, w, .56 * l, .42 * l), 0, 1))
             return True
         s.poses.append((x, z)); pose, k = s.penche(x, z, f); s.carte(x, s.sol(x, z) - l * (min(enfonce, .02) + .1 * p) * min(1, f), z, l * (1 + .1 * p) * (1 - .15 * k), l * f * (1 + .1 * p) * (1 + .25 * k), dessin, s.h.random(), pose, ton=ton); s.cartes["miroir"][-1] = s.h.random() < .5
-        s.cartes["biais"][-1] = l * max(.14, .22 * min(1, 2 * p) * (1 + 1.6 * k))   # règle (30/12) : posé sur le sol et devant lui, même à plat ; enfoncé, le sol le coupait d'un trait droit et l'arrondi de son pied ne se voyait jamais
+        if f <= .35: a = s.forme.uniform(.8, 1.12); s.cartes["l"][-1] *= a; s.cartes["a"][-1] *= s.forme.uniform(.9, 1.5) / a   # règle (30/12) : un coussin n'a jamais deux fois la même forme
+        s.cartes["biais"][-1] = min(s.devant(x, z), l * max(.14, .22 * min(1, 2 * p) * (1 + 1.6 * k)))   # règle (30/12) : posé sur le sol et devant lui, même à plat ; enfoncé, le sol le coupait d'un trait droit et l'arrondi de son pied ne se voyait jamais
         if ombre: s.p.ombre(x, z, 0, l * .7, l * .7 + 1.5, lambda u, w: ombre * foret.douce(foret.ovale(u - .1 * l, w, .56 * l, .42 * l), 0, 1))
         return True
 
@@ -134,10 +135,17 @@ class Plantes(Semis):
         """règle : à plat, le pied d'un buisson serait coupé droit par la pente ; couché tout à fait dans la pente, il a l'air d'une traînée. Il la suit donc à peine (un tiers), plus rond, et passe devant le sol ; un grand buisson (f : sa hauteur en largeurs), lui, reste droit, sinon il a l'air d'un œuf qui roule. Rend (de combien il penche, la part de cette règle : 0 à plat, 1 sur un talus)"""
         if not s.dedans(x, z): return (0, 0), 0.
         g = np.clip(np.array(s.pente(x, z)) * .96, -.9, .9); k = float(np.clip((np.hypot(*g) - .12) / .3, 0, 1)); return tuple(g * (1 - .7 * k) * min(1, (.5 / f) ** 1.5)), k
+    def devant(s, x, z):
+        """règle (30/12) : une plante passe devant le sol, jamais devant un tronc planté juste devant elle : de combien on peut l'avancer ici"""
+        n = len(s.arbres), len(s.pieds_fins)
+        if s.troncs is None or s.troncs[0] != n: P = [(a[0], a[1], .5 * a[2]) for a in s.arbres] + list(s.pieds_fins); s.troncs = n, voie_trace.trace.cKDTree([p[:2] for p in P]) if P else None, np.array([p[2] for p in P])
+        if s.troncs[1] is None: return 9.
+        d, i = s.troncs[1].query((x, z)); return max(.06, .85 * (d - s.troncs[2][i]))
+    troncs = None
     talus = None   # le hasard des touffes de talus, à part : sans lui (le premier morceau, déjà validé), les buissons restent d'une pièce
     def touffe_de_talus(s, x, z, l, dessin, ton):
         if not s.dedans(x, z) or s.bord(x, z) < .3 + l * .42 or not s.vide(x, z, l * .4): return
-        f = planche.DESSINS[dessin]; f = f[5] / f[4]; pose, k = s.penche(x, z, f); s.carte(x, s.sol(x, z) - l * .16 * min(1, f), z, l * 1.05 * (1 - .15 * k), l * f * 1.1 * (1 + .25 * k), dessin, s.h.random(), pose, ton=ton * s.h.uniform(.95, 1.05)); s.cartes["miroir"][-1] = s.h.random() < .5; s.cartes["biais"][-1] = .25 * l * (1 + 1.6 * k)
+        f = planche.DESSINS[dessin]; f = f[5] / f[4]; pose, k = s.penche(x, z, f); s.carte(x, s.sol(x, z) - l * .16 * min(1, f), z, l * 1.05 * (1 - .15 * k), l * f * 1.1 * (1 + .25 * k), dessin, s.h.random(), pose, ton=ton * s.h.uniform(.95, 1.05)); s.cartes["miroir"][-1] = s.h.random() < .5; s.cartes["biais"][-1] = min(s.devant(x, z), .25 * l * (1 + 1.6 * k))
 
     def fin(s, x, z, haut, penche, gros, d, sorte="rameau", feuillage=5, large=4.2):
         """un arbre de rive : un tronc fin qui part en biais puis se redresse, des branches, et des bouquets légers dans le haut. penche : de combien il avance (x, z).
@@ -322,7 +330,7 @@ def massif(u, e): return .5 + .5 * np.sin(u / 1.9 + 1.8 * np.sin(u / 6.3 + 1.7 *
 def grouper(s, g, u, e, suite, plante):
     """règle (30/12) : ce qui est bas pousse par massifs, de tailles inégales, avec des vides ; posé un par un à pas régulier, le même coussin fait une échelle le long du chemin. plante : ce que s.plante attend ; g : son hasard à lui, le reste ne bouge pas"""
     x, z, l, qui, *fin = plante; m = massif(u, e)
-    if g.random() > lisse(.22, .55, m): return
+    if g.random() > lisse(.3, .55, m): return
     _, _, w = s.place(u, e); a = g.uniform(-.6, .6); x, z = x - w[1] * a, z + w[0] * a; l *= g.uniform(.7, 1.3); suite.append((s.plante, (x, z, l, qui, *fin)))
     if g.random() < .85 * m: k = l * FLORE[qui][1] * g.uniform(.3, .5); t = g.uniform(0, 6.283); suite.append((s.plante, (x + k * np.cos(t), z + k * np.sin(t), l * g.uniform(.5, .8), qui, *fin)))
 
@@ -352,9 +360,17 @@ def dessins(garder):
     foret.PLANCHE = garder("planche-voie", ("planche.py", "dessins.png", "herbes.py", "voie_dessins.py"), bouquets); planche.H = voie_dessins.HAUT; return foret.PLANCHE
 
 
+def ombres_des_objets(s, R, morceau):
+    """règle (30/12) : un banc, une poubelle, une table, une borne ont une petite ombre à leur pied, du même côté que celle des arbres ; sans elle, ils flottent"""
+    TAILLES = {"ronde": (.34, .85), "verte": (.34, .85), "bois": (.3, .85), "bac": (.4, .85), "table": (.95, .75), "borne feu": (.25, .9)}; L = voie_lieux.Long(R)
+    for u, d, r, h in [(u, d, .85, .8) for u, d in voie_ouvrages.BANCS + voie_ouvrages.BELVEDERE + voie_sud.BANCS] + [(u, d, *TAILLES[q]) for q, u, d, _ in voie_ouvrages.MEUBLES + voie_sud.MEUBLES if d] + [(u, d, .55, .55) for u, d in voie_ouvrages.BLOCS] + [(voie_trace.PORTAIL + 9 + 6 * i, d, .24, .82) for i in range(5) for d in (-3.5, 3.5)] + [(*voie_sud.DISQUE, 1.2, 1.6)]:
+        if part(min(u, voie_trace.PORTAIL)) != morceau: continue
+        x, z = L.xz(u, d); l = 1.3 * h; s.p.ombre(x, z, -r - .8, l + r + .8, r + 1.2, lambda a, b: .7 * foret.douce(foret.ovale(a - .42 * l, b, .5 * l + r + .3, r + .3), 0, .8 * r + .1))
+
+
 def semer(R, peint, garder, morceau=0, avant=None):
     """sème ce qui pousse le long d'un morceau, et le rend tel quel ; voie_verte.py en fait des paquets : près d'un changement de morceau, les deux décors montrent les mêmes plantes. avant : ce qui a poussé dans le morceau d'avant"""
-    dessins(garder); S = ouvrages.Solides(); s = Plantes(R, peint, S); s.fines = ouvrages.Solides(); s.simples(); s.poses, s.pieds_fins = [], []; s.talus = np.random.default_rng(3100 + morceau) if morceau else None; T = voie_ouvrages.terrains(R); sud = morceau > 2; sud and [a.extend(b) for a, b in zip(T, voie_sud.terrains(R))]; s.releve(*T); G = voie_trace.relief; s.large = R.eau(*np.meshgrid(np.arange(G.GX, G.GX + G.GL + 1, 5.), np.arange(G.GZ, G.GZ + G.GH + 1, 5.))).reshape(int(G.GH // 5) + 1, -1); h = s.h; A = []; U = 470; loin = lambda x, z: float(R.arbre.query((x, z))[0]); tout = voie_trace.trace.cKDTree(R.voie.P[:, :2]); mien = lambda P: part(tout.query(P)[1]) == morceau   # à qui est ce coin de pays
+    dessins(garder); S = ouvrages.Solides(); s = Plantes(R, peint, S); s.fines = ouvrages.Solides(); s.simples(); s.poses, s.pieds_fins = [], []; s.talus = np.random.default_rng(3100 + morceau) if morceau else None; s.forme = np.random.default_rng(3200 + morceau); T = voie_ouvrages.terrains(R); sud = morceau > 2; sud and [a.extend(b) for a, b in zip(T, voie_sud.terrains(R))]; s.releve(*T); G = voie_trace.relief; s.large = R.eau(*np.meshgrid(np.arange(G.GX, G.GX + G.GL + 1, 5.), np.arange(G.GZ, G.GZ + G.GH + 1, 5.))).reshape(int(G.GH // 5) + 1, -1); h = s.h; A = []; U = 470; loin = lambda x, z: float(R.arbre.query((x, z))[0]); tout = voie_trace.trace.cKDTree(R.voie.P[:, :2]); mien = lambda P: part(tout.query(P)[1]) == morceau   # à qui est ce coin de pays
     voisins = {}   # les arbres déjà là, rangés par cases de 20 m
     for a in avant["A"] if avant else (): voisins.setdefault((int(a[0] // 20), int(a[1] // 20)), []).append(a)
     def arbre(x, z, e, k, serre=.72):   # un arbre ordinaire, s'il a la place
@@ -422,7 +438,7 @@ def semer(R, peint, garder, morceau=0, avant=None):
     for u in () if morceau else np.arange(210, 324, 2.7):   # le rideau de la rive, l'eau derrière
         d = h.uniform(3.2, 6.); x, z, w = s.place(u + h.uniform(-.8, .8), d); p = h.uniform(-1.8, 1.4)
         if s.eau(x, z) > .4: s.fin(x, z, h.uniform(9, 13.5), (-w[1] * p + w[0] * h.uniform(-1.4, 1.4), w[0] * p + w[1] * h.uniform(-1.4, 1.4)), h.uniform(.07, .15), d, large=3.8)
-    [f(*v) for f, v in suite if f == s.fin]; s.penombre(); [f(*v) for f, v in suite if f != s.fin]; sud and [s.plante(x, z, l, e, h.uniform(.96, 1.05)) for x, z, l, e in voie_sud.plantations(R, morceau)]; B = ("buisson1", "buisson2", "buisson3")
+    ombres_des_objets(s, R, morceau); [f(*v) for f, v in suite if f == s.fin]; s.penombre(); [f(*v) for f, v in suite if f != s.fin]; sud and [s.plante(x, z, l, e, h.uniform(.96, 1.05)) for x, z, l, e in voie_sud.plantations(R, morceau)]; B = ("buisson1", "buisson2", "buisson3")
     for u, d, g, e in [q for q in SEULES if part(q[0]) == morceau] if morceau else ((359, 15., 2.6, "aubepine"), (371, 14.4, 1.7, "sureau"), (356, 8.5, .7, "ombelle"), (357, 9.4, .8, "ombelle"), (366, 10.5, .75, "ombelle"), (375, 6.2, .5, "bouton"), (363, 6.4, .45, "paquerette"), (369, 7.6, .45, "bouton"), (374, -5., .45, "bouton"), (377, -7.5, .5, "paquerette"), (355.5, -4.6, .45, "paquerette")): s.plante(*s.place(u, d)[:2], g, e)   # dans les deux terrains clos
     for u in () if morceau else np.arange(104, 347, .85):   # le talus, du pied jusqu'en haut : le lierre, sombre et bas, puis les broussailles
         for e, l0, l1, garde, ton in ((2.5, .7, 1.2, .8, 1.), (3.5, 1.1, 1.8, .85, .9), (4.8, 1.4, 2.3, .85, .84), (6.6, 1.7, 2.7, .8, .86), (8.8, 1.8, 3., .7, .92), (11.5, 2., 3.2, .5, .96)):

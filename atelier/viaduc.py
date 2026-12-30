@@ -81,7 +81,7 @@ def culee(m, a, b, bas):
             else:
                 for t in ((A, B_, C), (A, C, D)): f = np.cross(t[1] - t[0], t[2] - t[0]); f = f * np.sign(f @ V3(*vers)); m._tri(t if np.cross(t[1] - t[0], t[2] - t[0]) @ V3(*vers) > 0 else t[::-1], [f / np.linalg.norm(f)] * 3, tons)
     for i in range(n):
-        y = NAISS - .5 - (n - i) * .62; ceinture(y, y + .07, 0, .0, JOINT); ceinture(y + .07, y + .16, .0, .13, BOSSE[0]); ceinture(y + .16, y + .52, .13, .13, BOSSE, "bossage", i % 2); ceinture(y + .52, y + .62, .13, .0, BOSSE[2])
+        y = NAISS - .5 - (n - i) * .62; ceinture(y, y + .03, .05, .05, (96, 95, 100)); ceinture(y + .03, y + .09, .05, .13, (112, 111, 114)); ceinture(y + .09, y + .55, .13, .13, BOSSE, "bossage", i % 2); ceinture(y + .55, y + .62, .13, .05, BOSSE[2])   # un creux étroit, couleur de pierre à l'ombre : large et noir, on aurait dit des étagères (30/12)
     ceinture(NAISS - .5, NAISS - .16, .24, .24, CORDON); ceinture(NAISS - .16, NAISS + .25, .24, -.3, (150, 149, 146)); ceinture(NAISS - .5, NAISS - .499, .0, .24, JOINT)
 
 
@@ -158,7 +158,7 @@ def repere(R, i=voie_trace.PONCEAU):
 def dalle(R):
     """sous la grande arche, le chemin passe sur quatre dalles de ciment, au ras du sable, juste moins larges que lui ; chacune a son ton : un joint, trop fin, scintillerait. Pas de tranche : trois centimètres de haut feraient un trait en escalier"""
     i = int(np.abs(voie_trace.en_viaduc(*R.axe.T)[1]).argmin()); m, _ = repere(R, i); y = lambda s: float(np.interp(i + s, np.arange(R.n), R.y)) + .03; b, L = voie_trace.DEMI - .1, 4.6
-    for s, ton in zip(L * np.arange(-2, 2), (1., .945, .985, .93)): p, q = s, s + L; pan(m, (p, y(p), b), (q, y(q), b), (p, y(p), -b), Y, tuple(round(c * ton) for c in DALLE), pas=1.1)
+    for s, ton in zip(L * np.arange(-2, 2), (1., .975, .99, .965)): p, q = s, s + L; pan(m, (p, y(p), b), (q, y(q), b), (p, y(p), -b), Y, tuple(round(c * ton) for c in DALLE), pas=1.1)
     return m, y(0)
 
 
