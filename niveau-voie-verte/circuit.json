@@ -9,7 +9,8 @@
  "cle": "velo_voie-verte_7467m_18udy85",
  "altitude": 245,
  "modules": [
-  "monde/pousse"
+  "monde/pousse",
+  "monde/voie"
  ],
  "note": "Un essai : 7,4 km, du club de l'aviron au portail de Saint-Yorre, dans un seul sens, l'après-midi seulement. Le tracé vient de la carte © les contributeurs d'OpenStreetMap.",
  "lieux": [
