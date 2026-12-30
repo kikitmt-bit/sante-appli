@@ -107,7 +107,8 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 - **Un carrefour pris à angle droit trompe `apparait.py`** (petit col, 1995 à 2002 m) : la vue tourne, une pente entière entre dans l'image déjà garnie, et il la compte comme apparue. Regarder l'image mètre après mètre avant de chercher.
 - Comparer deux versions aux mêmes mètres : un autre pas de mesure tombe sur d'autres endroits et change la moyenne.
 - Une image vide (la carte graphique du PC qui lâche) fait croire que rien ne se voit : l'outil doit le détecter et recommencer, jamais écrire.
-- Un accroc ne se voit que sur l'écran du vélo : ni le compteur du jeu, ni le PC ne le montrent.
+- Un accroc ne se voit que sur l'écran du vélo : ni le compteur du jeu, ni le PC ne le montrent. Un trou isolé de 6 trames, sans lien avec un changement de décor, peut venir de la tablette seule (`outils/velo/temoin.py`, une page sans le jeu, en a fait un en 5 min) : ne pas le chercher dans le décor.
+- **Un essai raté pendant que le PC travaille se repasse seul avant d'y croire** (30/12 : `libre` de la voie verte, la page n'avait pas fini de se charger).
 - Deux fabrications ou deux pages de jeu au plus à la fois sur ce PC ; PC au repos pendant une mesure ; surveiller la place sur le disque.
 - Un essai qui échoue quand le PC est chargé (`cable`, `arrivee`) : le relancer seul avant de chercher un bug.
 - Un commentaire `//` dans le texte d'un shader éteint l'image sans rien dire.
