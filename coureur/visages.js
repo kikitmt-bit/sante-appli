@@ -49,13 +49,13 @@ const VISAGES = (function () {
 
   /* ---------- l'oreille (refaite le 29/12, Kiki : « moche, pas réaliste » ; avant, deux ovales l'un dans l'autre) ----------
      Son vrai contour, puis son relief : l'ourlet qui fait le tour par le haut et s'efface au lobe, le pli en dedans, la conque creuse, la petite languette devant.
-     taille ; ouvre : de combien elle s'écarte de la tête vers l'arrière ; rend le trou du lobe (la boucle d'oreille y passe) */
-  const OREILLES = { normales: { nom: "Normales", taille: 1, ouvre: .30 }, petites: { nom: "Petites", taille: .84, ouvre: .24 }, grandes: { nom: "Grandes", taille: 1.18, ouvre: .34 }, decollees: { nom: "Décollées", taille: 1.06, ouvre: .62 } };
+     taille ; ouvre : de combien elle s'écarte de la tête vers l'arrière ; courbe : son bord revient vers la tête (sinon elle fait un cornet : « on dirait Shrek », Kiki, 30/12) ; rend le trou du lobe (la boucle d'oreille y passe) */
+  const OREILLES = { normales: { nom: "Normales", taille: 1, ouvre: .30 }, petites: { nom: "Petites", taille: .84, ouvre: .24 }, grandes: { nom: "Grandes", taille: 1.18, ouvre: .34 }, decollees: { nom: "Décollées", taille: 1, ouvre: .80, courbe: 10 } };
   const PAVILLON = [[19.5, 9], [19.8, 20], [14, 30], [4, 34], [-5.5, 30.5], [-10, 21], [-10.2, 9], [-9.8, -3], [-9.6, -14], [-8.4, -24.5], [-3, -30.5], [4, -27], [9.6, -17], [15.4, -5]], CONQUE = [-1, -2];   // en millimètres : vers l'arrière, vers le haut
   const cloche = (x, m, l) => Math.exp(-Math.pow((x - m) / l, 2));
   function oreille(o, s) {
     const q = OREILLES[o.f.oreilles] || OREILLES.normales, R = o.repere(o.T(s * 95, -4, -.001)), K = o.fin, N = PAVILLON.length * K, F = new o.Fabrique(), chaud = o.melange(o.peau, "#E4573D", .10), creux = o.melange(o.assombrir(o.peau, .84), "#B8432E", .26), mi = o.melange(chaud, creux, .5);
-    const pt = (b, y, z) => { b = (b + .13 * y) * .001 * q.taille; y *= .001 * q.taille; return o.V(s * b, y, .005 + q.ouvre * (b + .015 * q.taille) + z * q.taille).applyMatrix4(R); };
+    const pt = (b, y, z) => { b = (b + .13 * y) * .001 * q.taille; y *= .001 * q.taille; return o.V(s * b, y, .005 + q.ouvre * ((b + .015 * q.taille) - (q.courbe || 0) * Math.pow(b + .015 * q.taille, 2)) + z * q.taille).applyMatrix4(R); };
     const relief = (t, a) => { const ourlet = lis(-66, -18, a) * lis(160, 126, a), pli = lis(-72, -38, a) * lis(106, 66, a), devant = Math.exp(-Math.pow((180 - Math.abs(a - 8)) / 24, 2)), lobe = lis(-52, -74, a) * lis(-150, -122, a);
       return -.0065 * lis(.50, .16, t) + ourlet * (.0052 * cloche(t, .90, .085) - .0012 * cloche(t, .73, .07)) + pli * .0046 * cloche(t, .55, .10) + devant * .0052 * cloche(t, .62, .20) + lobe * .0036 * cloche(t, .74, .24) + .0012; };
     const TS = K > 1 ? [.20, .34, .45, .55, .65, .73, .82, .90, .96, 1] : [.30, .55, .73, .90, 1], G = [[pt(...CONQUE, relief(0, 0))]];
@@ -66,7 +66,7 @@ const VISAGES = (function () {
     const S = G.map((L, j) => L.map((p, k) => { if (!j) return { p, n: dehors, os: "head", coupe: 2, col: creux }; const a = G[j - 1][k] || G[0][0], b = G[Math.min(G.length - 1, j + 1)][k], n = b.clone().sub(a).cross(L[(k + 1) % N].clone().sub(L[(k + N - 1) % N])).normalize(); if (n.dot(j <= J ? dehors : p.clone().sub(G[0][0])) < 0) n.negate(); return { p, n, os: "head", coupe: 2, col: couleur(j) }; }));
     for (let k = 0; k < N; k++) { const l = (k + 1) % N; F.tri(S[0][0], S[1][k], S[1][l], creux, dehors, true); for (let j = 1; j < S.length - 1; j++) F.quad(S[j][k], S[j][l], S[j + 1][l], S[j + 1][k], chaud, S[j][k].n.clone().add(S[j + 1][l].n), true); }
     o.mettre(F.fin(), "oreille", { appui: "libre" });
-    return pt(-1.5, -25.5, .0042);
+    return pt(-1.5, -25.8, .0012);   // dans l'épaisseur du lobe
   }
 
   /* ---------- la barbe et les moustaches : une moustache est faite de deux lames bombées, chacune le long d'un chemin ----------
@@ -85,6 +85,8 @@ const VISAGES = (function () {
     crocs: { n: 7, droit: true, chemin: x => [24 * x, -26.4 - 2.6 * Math.sin(x * PI * .8) + 6.5 * Math.pow(plus(x), 3.2)], ep: x => 3.5 * Math.pow(plus(1 - x), .62) * (.72 + .28 * lis(0, .22, x)) + .3, h: x => .0125 * Math.pow(1 - x * .82, .6) * (.8 + .2 * lis(0, .2, x)) },
     // celle qui va avec une barbe : ses pointes y descendent, au coin de la bouche
     souple: { n: 9, chemin: x => [20.5 * x, -26.4 - 1.8 * Math.sin(x * PI * .8) - 9.2 * Math.pow(plus(x), 2.6)], ep: x => 3.3 * (.74 + .26 * lis(0, .22, x)) * (1 - .25 * lis(.5, 1, x)), h: x => .0130 * Math.pow(1 - x * .82, .6) * (.8 + .2 * lis(0, .2, x)) },
+    // celle du bouc : plus mince, ses pointes finissent dans les branches du bouc sans en déborder (Kiki, 30/12)
+    bouc: { n: 9, chemin: x => [17.6 * x, -26.8 - 1.5 * Math.sin(x * PI * .8) - 8.6 * Math.pow(plus(x), 2.4)], ep: x => 2.9 * (.76 + .24 * lis(0, .22, x)) * (1 - .30 * lis(.5, 1, x)), h: x => .0100 * Math.pow(1 - x * .80, .6) * (.8 + .2 * lis(0, .2, x)) },
     crayon: { n: 6, chemin: x => [2.4 + 13.6 * x, -27.4 - 3.2 * x * x], ep: x => 1.15 * Math.pow(plus(1 - Math.pow(x, 3)), .6) + .15, h: () => .0022 },
     brosse: { n: 7, droit: true, chemin: x => [15 * x, -26.8 - 1.5 * x * x], ep: x => 4 * Math.pow(plus(1 - Math.pow(x, 7)), .5) * (.86 + .14 * lis(0, .2, x)) + .1, h: x => .0115 * Math.pow(plus(1 - Math.pow(x, 5)), .5) * (.84 + .16 * lis(0, .25, x)) + .001 },
     guidon: { n: 16, chemin: x => { const t = x / .56; if (t < 1) return [21 * t, -26.2 - 4 * Math.sin(t * PI / 2)]; const a = (-90 + 285 * (x - .56) / .44) * D, r = 4.6 - 1.5 * (x - .56) / .44; return [21 + r * Math.cos(a), -25.6 + r * Math.sin(a)]; }, ep: x => 3.3 * (.74 + .26 * lis(0, .14, x)) * (1 - .74 * lis(.12, .6, x)) * (1 - .45 * lis(.7, 1, x)), h: x => .0125 * (1 - .52 * lis(.1, .7, x)) },
@@ -107,9 +109,9 @@ const VISAGES = (function () {
       o.mettre(o.nappe(f, { u0: -L, u1: L, nu: 24, haut: u => h(Math.abs(u)), bas: u => b(Math.abs(u)), nv: 14, eps: .0024, bords: false, col: T4[5], lisse: true, muet: true }), "joue", { appui: "libre" }); } },
     courte: { nom: "Courte", sous: .02, faire: pleine },
     /* le bouc fait le tour de la bouche : moustache, coins et menton d'un seul tenant, pareil des deux côtés, quelle que soit la bouche (Kiki, 29/12 : « avec la bouche de travers, ça fait bizarre ») */
-    bouc: { nom: "Bouc", sous: .02, faire(o) { const h = o.douce([[0, -38.4], [2.6, -39], [6, -42.6], [10, -42.4], [14, -38.4], [17, -34.5], [20.5, -33.5]]), b = o.douce([[0, -78], [8, -74], [14, -63], [18, -50], [20.5, -36]]);
+    bouc: { nom: "Bouc", sous: .02, faire(o) { const h = o.douce([[0, -38.4], [2.6, -39], [6, -42.6], [10, -42.4], [14, -38.6], [17, -35.4], [20.5, -35.6]]), b = o.douce([[0, -78], [8, -74], [14, -63], [18, -50], [20.5, -36]]);
       const E = (u, lat) => { const a = Math.abs(u); return (.0085 + .022 * lis(-46, -70, lat) * (1 - Math.pow(a / 20.5, 2)) + .0010 * Math.cos(u * .8)) * (.4 + .6 * lis(h(a) + 1, h(a) - 6, lat)) * (.45 + .55 * lis(20.5, 14, a)) * (.35 + .65 * lis(b(a), b(a) + 9, lat)); };
-      morceau(o, E, { u0: -20.5, u1: 20.5, nu: 16, haut: u => h(Math.abs(u)), bas: u => b(Math.abs(u)), nv: 7 }); lame(o, LAMES.souple); } },
+      morceau(o, E, { u0: -20.5, u1: 20.5, nu: 16, haut: u => h(Math.abs(u)), bas: u => b(Math.abs(u)), nv: 7 }); lame(o, LAMES.bouc); } },
     favoris: { nom: "Favoris", faire(o) { const h = o.douce([[51, -21], ...PATTE]), b = o.douce([[51, -25], [57, -34], [66, -39], [76, -36], [86, -18]]);
       const E = (u, lat) => { const a = Math.abs(u); return sousCheveux((.0110 + .0008 * Math.cos(u * .9)) * (.4 + .6 * lis(h(a) + 1, h(a) - 7, lat)), lat) * (.35 + .65 * lis(51, 58, a)) * (.35 + .65 * lis(86, 77, a)) * (.4 + .6 * lis(b(a), b(a) + 9, lat)); };
       for (const s of [1, -1]) morceau(o, E, { u0: s > 0 ? 51 : -86, u1: s > 0 ? 86 : -51, nu: 10, haut: u => h(Math.abs(u)), bas: u => b(Math.abs(u)), nv: 7 }); } },
@@ -208,7 +210,7 @@ const VISAGES = (function () {
     supporter: { nom: "Aux couleurs du maillot", lieu: "joues", faire(o) { const l = 4.7, h = 5.6; for (const s of [1, -1]) o.f.couleurs.slice(0, 3).forEach((c, k) => { const u0 = (s > 0 ? 28 : -28 - 3 * l) + k * l, m = s * (28 + 1.5 * l), y = u => -16.5 + .14 * s * (u - m);
       o.mettre(o.nappe(o.peauVue, { u0, u1: u0 + l, nu: 2, haut: u => y(u) + h, bas: u => y(u) - h, nv: 4, eps: .0016, bords: false, col: c, lisse: true, muet: true }), "marque", { appui: "libre" }); }); } },
     grain: { nom: "Grain de beauté", lieu: "bouche", faire(o) { o.tache(ovale(-20.5, -26.5, 1.25, 1.15, 8), .0034, o.melange(o.peau, "#2E1710", .82), "marque"); } },
-    boucle: { nom: "Boucles d'oreilles", lieu: "oreilles", faire(o, N, lobes) { for (const [s, p] of lobes) o.piece(new THREE.TorusGeometry(.0072, .0017, 4, 10 * o.fin).rotateY(PI / 2 - s * .35).translate(p.x + s * .0006, p.y - .0066, p.z), "#F2B632", "boucle"); } },
+    boucle: { nom: "Boucles d'oreilles", lieu: "oreilles", faire(o, N, lobes) { for (const [s, p] of lobes) o.piece(new THREE.TorusGeometry(.0078, .0015, 4, 12 * o.fin).rotateY(s * .75).translate(p.x, p.y - .0072, p.z), "#F2B632", "boucle"); } },
   };
 
   // les pommettes : à peine plus roses que la peau

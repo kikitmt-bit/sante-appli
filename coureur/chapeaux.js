@@ -39,32 +39,33 @@ const CHAPEAUX = (function () {
       Q.quad(...q, col, ref, true); }
     // le dessous du bord : jusqu'aux cheveux
     const tour = [...G[0], ...G[N].slice().reverse()], sous = tour.map(q => F(q.U, q.v, o.DESSOUS)); for (let k = 0; k < tour.length; k++) { const l = (k + 1) % tour.length, m = tour[k].p.clone().add(tour[l].p).multiplyScalar(.5); Q.quad(tour[k], tour[l], sous[l], sous[k], "#2A2A30", m.clone().sub(S.centre).add(o.V(0, -.3, 0))); }
-    return { g: Q.fin(), F };
+    return { g: Q.fin(), tour };
   }
 
-  // une bande nette le long du bord, d'une largeur égale tout autour
-  const liseret = (o, S, b, l, col) => o.mettre(o.nappe(S, { u0: -180, u1: 180, nu: 48, boucle: true, haut: u => b(u) + l, bas: b, nv: 1, eps: .0009, bords: false, lisse: true, muet: true, col }), "liseret", { enfonce: true });
+  // une bande nette le long du bord, sur les points mêmes de la coque (sinon ses dents se voient) : l, sa hauteur en degrés
+  const liseret = (o, S, tour, l, col) => { const F = new o.Fabrique(), L = tour.map(q => { const [lo, la] = o.angles(q.p.clone().sub(S.centre)); return (o.fin > 1 ? [la - .3, la + l * .5, la + l] : [la - .3, la + l]).map(v => Object.assign(S(lo, v, .0017), { coupe: 2 })); });
+    L.forEach((A, k) => { const B = L[(k + 1) % L.length]; if (A[0].p.distanceTo(B[0].p) < 1e-4) return; for (let j = 0; j < A.length - 1; j++) F.quad(A[j], A[j + 1], B[j + 1], B[j], col, A[j].n.clone().add(B[j + 1].n), true); }); o.mettre(F.fin(), "liseret", { enfonce: true }); };
 
   const COIFFES = {
     /* le casque de route (refait le 29/12, Kiki : « moche, mal fait, déformé ») : une coque basse qui suit le crâne, des nervures d'avant en arrière, de vraies aérations creusées entre elles */
-    route: { nom: "Casque de route", bord: [[0, 27], [42, 25], [72, 14], [96, 13], [134, -2], [180, -12]], faire(o) {
+    route: { nom: "Casque de route", bord: [[0, 29.2], [15, 28.6], [30, 27.1], [45, 24.9], [60, 21.9], [75, 18.4], [90, 14.2], [105, 9], [120, 4.1], [135, -0.4], [150, -3.8], [165, -5.1], [180, -5.2]], faire(o) {   // son bord est coupé droit, dans un seul plan, plus haut devant (30/12, Kiki : « tordu sur les côtés et derrière ») ; il est calculé d'après S : à refaire si S change
       const b = u => o.bord(Math.abs(u)), c = o.c1 === o.hc ? o.c2 : o.c1;
       const S = o.moule((a, lat) => .032 - .007 * lis(58, 92, a) * lis(125, 95, a) * lis(46, 14, lat) + .003 * lis(50, 90, lat) + .017 * lis(100, 172, a) * Math.exp(-Math.pow((lat - 20) / 26, 2)));
-      const { g } = nervures(o, S, b, { N: o.fin > 1 ? 28 : 20, creux: .013, col: o.hc, serre: [.16, .3], files: [[12.5, 6, [[.11, .42], [.50, .86]]], [30.5, 6.4, [[.11, .42], [.50, .82]]], [48.5, 5.4, [[.14, .42], [.54, .79]]]] });
-      o.mettre(g, "route"); liseret(o, S, b, 4, c); o.sangles(S, o.bord, 62, 122); o.serrage(); return { S, relief: .002 }; } },
+      const { g, tour } = nervures(o, S, b, { N: o.fin > 1 ? 28 : 20, creux: .013, col: o.hc, serre: [.16, .3], files: [[12.5, 6, [[.11, .42], [.50, .86]]], [30.5, 6.4, [[.11, .42], [.50, .82]]], [48.5, 5.4, [[.14, .42], [.54, .79]]]] });
+      o.mettre(g, "route"); liseret(o, S, tour, 4, c); o.sangles(S, o.bord, 62, 122); o.serrage(); return { S, relief: .002 }; } },
     /* le casque aéro (refait le 29/12, Kiki : « moche et déformé ») : une seule goutte, du front à la pointe coupée net derrière ; une visière dans le prolongement de la coque */
     aero: { nom: "Casque aéro", oreilles: true, bord: [[0, 22], [50, 20], [74, -24], [100, -33], [140, -30], [180, -16]], faire(o) {
       const b = u => o.bord(Math.abs(u));
       // le rayon dans une direction : ronde devant, en ogive derrière ; la pointe est coupée comme une queue de voiture
-      const R = (lon, lat) => { const L = lon * D, B = lat * D, x = Math.sin(L) * Math.cos(B), z = Math.cos(L) * Math.cos(B), y = Math.sin(B) + (z < 0 ? .02 * z : 0), dos = z < 0, q = dos ? 1.42 : 2.15;
-        const h = Math.pow(Math.pow(Math.abs(x) / (.1235 - .010 * lis(.1, .9, y)), 2.2) + Math.pow(Math.abs(y) / (y > 0 ? .153 : .150), 2.2), 1 / 2.2), r = Math.pow(Math.pow(h, q) + Math.pow(Math.abs(z) / (dos ? .300 : .147), q), -1 / q);
-        return dos ? Math.pow(Math.pow(r, -14) + Math.pow(-z / .226, 14), -1 / 14) : r; };
+      const R = (lon, lat) => { const L = lon * D, B = lat * D, x = Math.sin(L) * Math.cos(B), z = Math.cos(L) * Math.cos(B), y = Math.sin(B) + (z < 0 ? .02 * z : 0), dos = z < 0, q = dos ? 1.28 : 2.15;
+        const h = Math.pow(Math.pow(Math.abs(x) / (.1235 - .010 * lis(.1, .9, y)), 2.2) + Math.pow(Math.abs(y) / (y > 0 ? .153 : .150), 2.2), 1 / 2.2), r = Math.pow(Math.pow(h, q) + Math.pow(Math.abs(z) / (dos ? .278 : .147), q), -1 / q);
+        return dos ? Math.pow(Math.pow(r, -9) + Math.pow(-z / .236, 9), -1 / 9) : r; };
       const S = o.coque({ mult: R }, [...o.aContenir(o.bord, .010), ...o.oreilles.map(([lo, la]) => o.T(lo, la, .024).p)]), c = o.c1 === o.hc ? o.c2 : o.c1;
       o.dome(S, o.bord, { nu: 44, nv: 11, col: o.hc, colBord: "#2A2A30" }, "aero");
       // une bande qui s'affine du front à la pointe, et la prise d'air sombre sur la coupe
       const long = (l0, l1, a0, a1, n, col, eps, nom) => { const f = (t, k) => { const a = a0 + (a1 - a0) * t, l = l0 + (l1 - l0) * t, q = S(...o.angles(o.V(0, Math.sin(a * D), Math.cos(a * D))), 0), p = q.p.clone(); p.x += k * l; const [lo, la] = o.angles(p.sub(S.centre)); return S(lo, la, eps); }; o.mettre(o.nappe(f, { u0: 0, u1: 1, nu: n, haut: 1, bas: -1, nv: 2, eps: 0, bords: false, lisse: true, muet: true, col }), nom, { enfonce: true }); };
       long(.021, .013, b(0) + 7, 165, 18, c, .0011, "bande");
-      o.mettre(o.nappe(S, { u0: 163, u1: 197, nu: 12, haut: u => 5 + 4.4 * Math.pow(Math.max(0, 1 - Math.pow((u - 180) / 17, 4)), .5), bas: u => 5 - 4.4 * Math.pow(Math.max(0, 1 - Math.pow((u - 180) / 17, 4)), .5), nv: 2, eps: .0012, bords: false, lisse: true, muet: true, col: "#1B1E27" }), "aeration", { enfonce: true });
+      o.mettre(o.nappe(S, { u0: 172, u1: 188, nu: 8, haut: u => 7 + 2.6 * Math.pow(Math.max(0, 1 - Math.pow((u - 180) / 8, 4)), .5), bas: u => 7 - 2.6 * Math.pow(Math.max(0, 1 - Math.pow((u - 180) / 8, 4)), .5), nv: 1, eps: .0012, bords: false, lisse: true, muet: true, col: "#1B1E27" }), "aeration", { enfonce: true });
       // la visière : le même galbe, un peu devant ; du bleu nuit en haut au bleu clair en bas, sans rayure ; trois rangs, donc quatre teintes : un cycliste croisé n'en a que 64
       const vh = u => b(u) + 3.2, vb = u => -10.5 - 7 * lis(34, 74, Math.abs(u)) + 6.5 * Math.exp(-Math.pow(u / 11, 2)), TON = ["#16233A", "#1F4C7E", "#2F86C6", "#74CDEB"];
       const verre = (u, v, e) => { const t = Math.max(0, Math.min(.999, (vh(u) - v) / (vh(u) - vb(u)))) * 3, k = Math.floor(t); return Object.assign(S(u, v, e), { col: o.melange(TON[k], TON[k + 1], t - k) }); };
@@ -108,7 +109,8 @@ const CHAPEAUX = (function () {
           return [a, b, t.p].map((q, j) => ({ p: q, n: j ? p.n(x / r, y / r, j > 1 ? .1 : .45) : d, ...RIEN })); });
         G.forEach((A, k) => { const B = G[(k + 1) % n]; for (let j = 0; j < 2; j++) F.quad(A[j], A[j + 1], B[j + 1], B[j], j ? cuir : o.clair(cuir, .12), A[j].n.clone().add(B[j + 1].n), true); }); o.mettre(F.fin(), "cuir", { appui: "libre" }); });
       o.mettre(o.balayer([P[0].p(-.030, .003, .001), P[0].p(-.030, .003, .001).lerp(P[1].p(-.030, .003, .001), .5).add(o.V(0, .001, .002)), P[1].p(-.030, .003, .001)].map(p => ({ p, n: o.V(0, 0, 1), os: "head" })), o.RUBAN(.010, .003), cuir), "pont", { appui: "libre" });
-      o.elastique(SANGLE, .015, [cuir, 37], .010); } },
+      P.forEach(p => o.mettre(o.balayer([{ p: p.p(.0350, .0015, -.006), n: p.n(.75, 0, .66), os: "head" }, { p: p.p(.0400, .0025, -.0125), n: p.n(.9, 0, .44), os: "head" }, o.T(p.s * 47, SANGLE(47), .0075), o.T(p.s * 54, SANGLE(54), .0065)], o.RUBAN(.015, .004), cuir, () => 1, true), "elastique", { appui: "libre" }));   // du cuir de la coque à la sangle, d'un seul tenant
+      o.elastique(SANGLE, .015, [cuir, 53], .0065); } },
     /* des lunettes de soleil classiques : une monture noire pleine, un peu relevée vers la tempe, des verres fumés qui s'éclaircissent vers le bas */
     soleil: { nom: "Lunettes de soleil", masque: true, faire(o) { const C = contour(.0262, .0212, 2.9, .07), n = 22 * o.fin;
       const P = [1, -1].map(s => plan(o, s, .0135, 8)); P.forEach(p => { anneau(o, p, C, n, .0046, .0028, NOIR); verre(o, p, C, n, .0022, "#1E2A2C", "#7D8A6E", -.0008); branches(o, p, .0305, .0105, .0085, .0040, NOIR); });
