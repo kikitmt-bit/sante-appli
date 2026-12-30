@@ -4,6 +4,16 @@ Demande de Kiki, 23/12/2026 : refaire dans le jeu, d'après une vidéo et un tra
 le long de l'Allier. « Si tu arrives à venir à bout de ce projet, tu saurais faire à peu près tout. » On commence par **la première minute de la vidéo**, départ et club compris.
 Une seule ambiance : plein jour, normal. Nuit, neige : plus tard ou jamais, « on s'en fout, c'est pas grave ».
 
+## Retours de Kiki du 30/12 (dix drapeaux, première sortie jusqu'au viaduc) : faits sur le PC, pas en ligne
+« L'idée générale, c'était plutôt bien. C'est surtout corriger ces taches dentelées le long de la route. » On peut s'écarter d'environ 10 % de la réalité si c'est plus agréable à rouler. Les causes et les remèdes : `METHODE.md`, partie 3.
+- [x] **Les bords dentelés** (2 223, 2 444, 2 513 m), le plus important : la limite entre chemin et herbe suit maintenant la même ligne d'un bout à l'autre, et prend un point de plus là où elle tourne court (`affiner`, `voie_nappe.py`) ; les pointes d'herbe des croisements sont rondes.
+- [x] **173 m** : arbres variés, buissons de gauche dans la pente, buissons de droite plus étirés. **340 m** : la clôture ferme un verger et a son portillon (`PRE_CLOS`). **392 et 2 180 m** : plus de rétrécissement ni de renflement au croisement. **699 m** : tous les îlots de l'Allier en galets blancs et secs. **2 098 m** : tables, poubelle et banc replacés, arbres jumeaux différents.
+- [x] **Sous le viaduc** (3 280 m) : bords nets, herbe d'une seule couleur, dalles claires sous l'arche.
+- [x] **Une plante forte jamais trois fois dans la même image** : `FORTES`, `redite` (`voie_plantes.py`) remplacent aubépine, sureau, genêt et noisetier de trop par une plante discrète.
+- [x] Trouvé en plus : un feuillage sombre coupé droit devant la caméra vers 6 284 m (`code/monde/pousse.js`).
+- **Contrôles sur le PC, en ligne → nouveau** : allègement 0,02 % au pire par morceau ; ordres de dessin 28 → 29 par image (2 180 à 3 380 m) ; triangles 69 000 → 73 000 ; ce qui apparaît 4 → 5 points ; ciel à travers les arbres 0 → 2 endroits sur 249 (16 points au pire, rien à l'œil) ; `trous_sol.py` 248 → 243 vues, toutes minuscules, à la ligne d'horizon au bord de l'eau (53 points au pire, rien à l'œil) ; `pieds.py` : 8 touffes sur 12 500 dites en l'air, contre des ouvrages, rien à l'œil ; `tests/voie_verte.py`, `page.py`, `vie.py` : bons.
+- La fabrication s'arrête parfois sur « Invalid argument » en écrivant `niveau-voie-verte/` : Windows tient le fichier un instant ; relancer suffit.
+
 ## Retours de Kiki du 24/12 au matin (15 drapeaux, page `dist-club/captures.html`) : à faire, la qualité d'abord, carte blanche
 « Corrige tout ce qu'on a vu ensemble, améliore tout ce que tu trouves un peu faible. Prends le temps de t'appliquer : l'important maintenant, c'est les détails. » Reprendre ici après chaque arrêt ; cocher au fur et à mesure.
 - [x] **1. L'escalier du départ** : il doit rejoindre la route qui est au-dessus, et le chemin en bas ; aucune plante à travers les marches. **Fait** : 34 marches entre deux joues de béton, du bord du chemin au trottoir de la rue d'en haut (`ESCALIER`, `haut_de_la_ville` de `voie_ouvrages.py`) ; rien ne pousse à moins d'un pas.
