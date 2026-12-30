@@ -22,7 +22,7 @@ const FANTOMES = (function () {
       cote: true },
   });
   Object.assign(HABITS.HAUTS, {
-    combinaison: { ...HABITS.HAUTS.long, nom: "Combinaison", reserve: true, poches: false },
+    combinaison: { ...HABITS.HAUTS.long, nom: "Combinaison", reserve: true },
     /* sous le drap : des manches larges, rien d'autre */
     drap: { nom: "Drap", reserve: true, fin: 1, ep: () => .010, ample: .018, poignet: "libre", faire() {} },
   });

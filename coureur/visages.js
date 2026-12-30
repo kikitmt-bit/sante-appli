@@ -86,7 +86,7 @@ const VISAGES = (function () {
     // celle qui va avec une barbe : ses pointes y descendent, au coin de la bouche
     souple: { n: 9, chemin: x => [20.5 * x, -26.4 - 1.8 * Math.sin(x * PI * .8) - 9.2 * Math.pow(plus(x), 2.6)], ep: x => 3.3 * (.74 + .26 * lis(0, .22, x)) * (1 - .25 * lis(.5, 1, x)), h: x => .0130 * Math.pow(1 - x * .82, .6) * (.8 + .2 * lis(0, .2, x)) },
     // celle du bouc : plus mince, ses pointes finissent dans les branches du bouc sans en déborder (Kiki, 30/12)
-    bouc: { n: 9, chemin: x => [17.6 * x, -26.8 - 1.5 * Math.sin(x * PI * .8) - 8.6 * Math.pow(plus(x), 2.4)], ep: x => 2.9 * (.76 + .24 * lis(0, .22, x)) * (1 - .30 * lis(.5, 1, x)), h: x => .0100 * Math.pow(1 - x * .80, .6) * (.8 + .2 * lis(0, .2, x)) },
+    bouc: { n: 9, chemin: x => [15.4 * x, -26.9 - 1.0 * Math.sin(x * PI * .8) - 10.6 * Math.pow(plus(x), 3)], ep: x => 3.0 * (.76 + .24 * lis(0, .22, x)) * (1 - .30 * lis(.5, 1, x)), h: x => .0100 * Math.pow(1 - x * .80, .6) * (.8 + .2 * lis(0, .2, x)) },
     crayon: { n: 6, chemin: x => [2.4 + 13.6 * x, -27.4 - 3.2 * x * x], ep: x => 1.15 * Math.pow(plus(1 - Math.pow(x, 3)), .6) + .15, h: () => .0022 },
     brosse: { n: 7, droit: true, chemin: x => [15 * x, -26.8 - 1.5 * x * x], ep: x => 4 * Math.pow(plus(1 - Math.pow(x, 7)), .5) * (.86 + .14 * lis(0, .2, x)) + .1, h: x => .0115 * Math.pow(plus(1 - Math.pow(x, 5)), .5) * (.84 + .16 * lis(0, .25, x)) + .001 },
     guidon: { n: 16, chemin: x => { const t = x / .56; if (t < 1) return [21 * t, -26.2 - 4 * Math.sin(t * PI / 2)]; const a = (-90 + 285 * (x - .56) / .44) * D, r = 4.6 - 1.5 * (x - .56) / .44; return [21 + r * Math.cos(a), -25.6 + r * Math.sin(a)]; }, ep: x => 3.3 * (.74 + .26 * lis(0, .14, x)) * (1 - .74 * lis(.12, .6, x)) * (1 - .45 * lis(.7, 1, x)), h: x => .0125 * (1 - .52 * lis(.1, .7, x)) },
@@ -109,9 +109,9 @@ const VISAGES = (function () {
       o.mettre(o.nappe(f, { u0: -L, u1: L, nu: 24, haut: u => h(Math.abs(u)), bas: u => b(Math.abs(u)), nv: 14, eps: .0024, bords: false, col: T4[5], lisse: true, muet: true }), "joue", { appui: "libre" }); } },
     courte: { nom: "Courte", sous: .02, faire: pleine },
     /* le bouc fait le tour de la bouche : moustache, coins et menton d'un seul tenant, pareil des deux côtés, quelle que soit la bouche (Kiki, 29/12 : « avec la bouche de travers, ça fait bizarre ») */
-    bouc: { nom: "Bouc", sous: .02, faire(o) { const h = o.douce([[0, -38.4], [2.6, -39], [6, -42.6], [10, -42.4], [14, -38.6], [17, -35.4], [20.5, -35.6]]), b = o.douce([[0, -78], [8, -74], [14, -63], [18, -50], [20.5, -36]]);
-      const E = (u, lat) => { const a = Math.abs(u); return (.0085 + .022 * lis(-46, -70, lat) * (1 - Math.pow(a / 20.5, 2)) + .0010 * Math.cos(u * .8)) * (.4 + .6 * lis(h(a) + 1, h(a) - 6, lat)) * (.45 + .55 * lis(20.5, 14, a)) * (.35 + .65 * lis(b(a), b(a) + 9, lat)); };
-      morceau(o, E, { u0: -20.5, u1: 20.5, nu: 16, haut: u => h(Math.abs(u)), bas: u => b(Math.abs(u)), nv: 7 }); lame(o, LAMES.bouc); } },
+    bouc: { nom: "Bouc", sous: .02, faire(o) { const h = o.douce([[0, -39], [2.6, -39.6], [6, -42.6], [9.5, -42], [12.5, -38], [15, -36], [18, -39.5]]), b = o.douce([[0, -76], [6, -73.5], [11, -66], [15, -55], [18, -43]]);
+      const E = (u, lat) => { const a = Math.abs(u); return (.0085 + .022 * lis(-46, -70, lat) * (1 - Math.pow(a / 18, 2)) + .0010 * Math.cos(u * .8)) * (.4 + .6 * lis(h(a) + 1, h(a) - 6, lat)) * (.30 + .70 * lis(18, 11.5, a)) * (.35 + .65 * lis(b(a), b(a) + 9, lat)); };
+      morceau(o, E, { u0: -18, u1: 18, nu: 16, haut: u => h(Math.abs(u)), bas: u => b(Math.abs(u)), nv: 7 }); lame(o, LAMES.bouc); } },
     favoris: { nom: "Favoris", faire(o) { const h = o.douce([[51, -21], ...PATTE]), b = o.douce([[51, -25], [57, -34], [66, -39], [76, -36], [86, -18]]);
       const E = (u, lat) => { const a = Math.abs(u); return sousCheveux((.0110 + .0008 * Math.cos(u * .9)) * (.4 + .6 * lis(h(a) + 1, h(a) - 7, lat)), lat) * (.35 + .65 * lis(51, 58, a)) * (.35 + .65 * lis(86, 77, a)) * (.4 + .6 * lis(b(a), b(a) + 9, lat)); };
       for (const s of [1, -1]) morceau(o, E, { u0: s > 0 ? 51 : -86, u1: s > 0 ? 86 : -51, nu: 10, haut: u => h(Math.abs(u)), bas: u => b(Math.abs(u)), nv: 7 }); } },
