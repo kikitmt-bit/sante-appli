@@ -14,15 +14,16 @@ import emballage
 ICI = Path(__file__).resolve().parent; SORTIE = ICI.parent / "coureur/adversaires.gz"; N = 24   # N : les poses d'un tour de manivelle
 TEINTES = 64   # les couleurs différentes d'un modèle, au plus (TEINTES_ADV d'adversaire.js : le même programme sert à tous)
 ROUTE = dict(cadre="route", guidon="cintre", selle="course", pneus="noir", largeur="route", compteur="gps", regrouperJantes=True, finitionPuys=True)
-CORPS = dict(profilBD="sport", haut="maillot", bas="cuissard", tete="route", lunettes="sport", coiffure="courte", barbe="aucune", chaussettes="hautes", chaussures="velo", gants="mitaines", yeux="normaux", sourcils="normaux", bouche="neutre", extras=[])
+CORPS = dict(profilBD="sport", haut="maillot", bas="cuissard", tete="route", lunettes="aucune", coiffure="courte", barbe="aucune", chaussettes="hautes", chaussures="velo", gants="mitaines", yeux="normaux", sourcils="normaux", bouche="neutre", extras=[])
 POSTURES = {"sport": dict(ROUTE, position="sport", roues="batons3", extras=[]), "aero": dict(ROUTE, position="course", roues="batons3", extras=[]), "droit": dict(ROUTE, cadre="vtt", largeur="vtt", guidon="plat", position="droite", roues="branches5", extras=[])}
-MODELES = {   # posture, corps, vélo, dessins du maillot (quatre au plus)
-    "rouleur": ("sport", {}, dict(roues="batons3", extras=["bidon"]), ["bandes", "flancs", "uni", "bicolore"]),
-    "grimpeuse": ("sport", dict(bouche="souriante", profilBD="fin", coiffure="queue", chaussettes="basses"), dict(roues="branches5", extras=["bidon"]), ["flancs", "bandes", "uni", "bicolore"]),
-    "fusee": ("aero", dict(sourcils="fronces", bouche="bourrue", profilBD="fin", haut="long", tete="aero", gants="longs"), dict(roues="pleine", extras=[]), ["bicolore", "flancs", "bandes", "uni"]),
-    "costaud": ("sport", dict(sourcils="epais", bouche="travers", profilBD="solide", barbe="courte"), dict(roues="branches5", extras=["bidon", "sacoche"]), ["bandes", "bicolore", "flancs", "uni"]),
-    "randonneuse": ("droit", dict(yeux="malicieux", bouche="souriante", profilBD="fin", haut="long", coiffure="longue", extras=["sac"]), dict(roues="branches5", extras=["bidon"]), ["bandes", "bicolore", "uni", "flancs"]),
-    "promeneur": ("droit", dict(yeux="fatigues", sourcils="leve", bouche="travers", profilBD="solide", bas="short", chaussures="baskets", lunettes="aucune", gants="aucun", chaussettes="basses"), dict(roues="batons3", extras=["sacoche"]), ["uni", "bandes", "flancs", "bicolore"]),
+DESSINS = ["bandes", "uni", "bandes", "uni"]   # toujours quatre places ; tous de la même forme : l'uni est une bande de la couleur du maillot (ton_sur_ton, habits.js)
+MODELES = {   # posture, corps, vélo, dessins du maillot
+    "rouleur": ("sport", {}, dict(roues="batons3", extras=["bidon"]), DESSINS),
+    "grimpeuse": ("sport", dict(bouche="souriante", profilBD="fin", coiffure="queue", chaussettes="basses"), dict(roues="branches5", extras=["bidon"]), DESSINS),
+    "fusee": ("aero", dict(sourcils="fronces", bouche="bourrue", profilBD="fin", haut="long", tete="aero", gants="longs"), dict(roues="pleine", extras=[]), DESSINS),
+    "costaud": ("sport", dict(sourcils="epais", bouche="travers", profilBD="solide", barbe="courte"), dict(roues="branches5", extras=["bidon", "sacoche"]), DESSINS),
+    "randonneuse": ("droit", dict(yeux="malicieux", bouche="souriante", profilBD="fin", haut="long", coiffure="longue"), dict(roues="branches5", extras=["bidon"]), DESSINS),
+    "promeneur": ("droit", dict(yeux="fatigues", sourcils="leve", bouche="travers", profilBD="solide", bas="short", chaussures="baskets", lunettes="aucune", gants="aucun", chaussettes="basses"), dict(roues="batons3", extras=["sacoche"]), DESSINS),
 }
 
 
@@ -30,25 +31,25 @@ MODELES = {   # posture, corps, vélo, dessins du maillot (quatre au plus)
 C = lambda a, b, j="#1C1C22", s="#1C1C22", g="#1C1C22", p="#F2C230": dict(cadre=a, cadre2=b, jante=j, selle=s, guidoline=g, pneu=p)
 CREME, NOIR, CUIR, ACIER = "#F5E9CA", "#1C1C22", "#8A5230", "#C9CED6"
 GENS = {
-    "gilbert": (dict(sourcils="fronces", bouche="effort", nez="droit", profilBD="solide", barbe="courte", tete="aero", tete_couleur="#D7F23A", lunettes="ski", haut="long", motif="eclair", couleurs=["#D7F23A","#E9579B",NOIR], bas="cuissard", bas_couleurs=[NOIR,"#E9579B"], chaussettes="hautes", chaussettes_couleur="#E9579B", chaussures="velo", chaussures_couleur="#D7F23A", gants="longs", gants_couleur="#E9579B", extras=["dossard"]),
+    "gilbert": (dict(sourcils="fronces", bouche="effort", nez="droit", profilBD="solide", barbe="courte", tete="aero", tete_couleur="#D7F23A", haut="long", motif="eclair", couleurs=["#D7F23A","#E9579B",NOIR], bas="cuissard", bas_couleurs=[NOIR,"#E9579B"], chaussettes="hautes", chaussettes_couleur="#E9579B", chaussures="velo", chaussures_couleur="#D7F23A", gants="longs", gants_couleur="#E9579B", extras=["dossard"]),
       dict(cadre="aero", finition="cameleon", roues="pleine", pneus="couleur", guidon="chrono", position="course", couleurs=C("#E9579B","#D7F23A","#1C1C22","#D7F23A","#D7F23A","#D7F23A"), extras=["bidon","fanion"])),
-    "marcel": (dict(yeux="fatigues", sourcils="epais", bouche="bourrue", nez="large", oreilles="grandes", profilBD="solide", barbe="brosse", cheveux="#6A4228", tete="casquette", tete_couleur="#24406E", lunettes="aucune", haut="chemise", motif="uni", couleurs=["#8FB4DC","#F2C230","#F2C230"], bas="pantalon", bas_couleurs=["#24406E","#F2C230"], chaussures="souliers", chaussures_couleur="#3A2A1E", gants="aucun", extras=[]),
+    "marcel": (dict(yeux="fatigues", sourcils="epais", bouche="bourrue", nez="large", oreilles="grandes", profilBD="solide", barbe="brosse", cheveux="#6A4228", tete="aucun", lunettes="aucune", haut="chemise", motif="uni", couleurs=["#8FB4DC","#F2C230","#F2C230"], bas="pantalon", bas_couleurs=["#24406E","#F2C230"], chaussures="souliers", chaussures_couleur="#3A2A1E", gants="aucun", extras=[]),
       dict(cadre="ville", guidon="retour", position="droite", roues="rayons", pneus="noir", selle="cuir", couleurs=C("#F2C230","#24406E",ACIER,CUIR,CUIR), extras=["sacoches","sonnette","lampes"])),
-    "sami": (dict(yeux="malicieux", bouche="dents", profilBD="fin", peau="#8A5636", cheveux="#2A1E18", coiffure="afro", tete="envers", tete_couleur="#3FC1A8", lunettes="aucune", haut="veste", motif="uni", couleurs=["#2B3240","#3FC1A8","#3FC1A8"], bas="pantalon", bas_couleurs=["#3A3D46",NOIR], chaussures="baskets", chaussures_couleur="#F2F0E8", gants="mitaines", extras=["caisse"]),
+    "sami": (dict(yeux="malicieux", bouche="dents", profilBD="fin", peau="#8A5636", cheveux="#2A1E18", coiffure="afro", tete="aucun", lunettes="aucune", haut="veste", motif="uni", couleurs=["#2B3240","#3FC1A8","#3FC1A8"], bas="pantalon", bas_couleurs=["#3A3D46",NOIR], chaussures="baskets", chaussures_couleur="#F2F0E8", gants="mitaines", extras=[]),
       dict(cadre="gravel", guidon="plat", position="sport", roues="batons3", pneus="flancs", couleurs=C(NOIR,"#3FC1A8",NOIR,NOIR,"#3FC1A8","#3FC1A8"), extras=[])),
-    "lucie": (dict(yeux="malicieux", bouche="souriante", nez="retrousse", marques=["rousseur"], profilBD="fin", cheveux="#C8442E", coiffure="longue", tete="paille", lunettes="rondes", haut="long", motif="fleurs", couleurs=[CREME,"#C93B2E","#C93B2E"], bas="salopette", bas_couleurs=["#4E7A46","#C9D6A8"], chaussures="souliers", chaussures_couleur="#8A5230", gants="aucun", extras=["foulard"]),
+    "lucie": (dict(yeux="malicieux", bouche="souriante", nez="retrousse", marques=["rousseur"], profilBD="fin", cheveux="#C8442E", coiffure="longue", tete="aucun", lunettes="rondes", haut="long", motif="fleurs", couleurs=[CREME,"#C93B2E","#C93B2E"], bas="salopette", bas_couleurs=["#4E7A46","#C9D6A8"], chaussures="souliers", chaussures_couleur="#8A5230", gants="aucun", extras=["foulard"]),
       dict(cadre="ville", guidon="retour", position="droite", roues="rayons", pneus="ivoire", selle="cuir", couleurs=C("#9AD0C2",CREME,CREME,CUIR,CUIR), extras=["cageot","sonnette"])),
-    "titi": (dict(yeux="percants", sourcils="fronces", bouche="langue", oreilles="decollees", profilBD="fin", peau="#D49A6E", cheveux="#2A1E18", tete="casquette", tete_couleur="#F2F0E8", lunettes="sport", haut="maillot", motif="pois", couleurs=["#F2F0E8","#E8702C","#E8702C"], bas="cuissard", bas_couleurs=["#E8702C","#F2F0E8"], chaussettes="basses", chaussettes_couleur="#F2F0E8", chaussures="velo", chaussures_couleur="#E8702C", gants="mitaines", gants_couleur="#F2F0E8", extras=[]),
+    "titi": (dict(yeux="percants", sourcils="fronces", bouche="langue", oreilles="decollees", profilBD="fin", peau="#D49A6E", cheveux="#2A1E18", tete="route", tete_couleur="#F2F0E8", lunettes="soleil", haut="maillot", motif="pois", couleurs=["#F2F0E8","#E8702C","#E8702C"], bas="cuissard", bas_couleurs=["#E8702C","#F2F0E8"], chaussettes="basses", chaussettes_couleur="#F2F0E8", chaussures="velo", chaussures_couleur="#E8702C", gants="mitaines", gants_couleur="#F2F0E8", extras=[]),
       dict(cadre="route", roues="branches5", pneus="flancs", position="sport", couleurs=C("#F2F0E8","#E8702C","#E8702C","#E8702C","#F2F0E8","#E8702C"), extras=[])),
-    "augustin": (dict(yeux="fatigues", sourcils="leve", bouche="neutre", nez="busque", profilBD="sport", barbe="guidon", cheveux="#6A5A48", tete="boudins", tete_couleur="#8A5E3A", lunettes="autrefois", haut="pull", motif="bandes", couleurs=["#B8A886","#5E4A36","#5E4A36"], bas="golf", bas_couleurs=["#6E6250","#4A3E30"], chaussettes="hautes", chaussettes_couleur="#D8CBAA", chaussures="souliers", chaussures_couleur="#4A3222", gants="aucun", extras=["boyau"]),
+    "augustin": (dict(yeux="fatigues", sourcils="leve", bouche="neutre", nez="busque", profilBD="sport", barbe="guidon", cheveux="#6A5A48", tete="aucun", lunettes="autrefois", haut="pull", motif="bandes", couleurs=["#B8A886","#5E4A36","#5E4A36"], bas="golf", bas_couleurs=["#6E6250","#4A3E30"], chaussettes="hautes", chaussettes_couleur="#D8CBAA", chaussures="souliers", chaussures_couleur="#4A3222", gants="aucun", extras=["foulard"]),
       dict(cadre="ancien", finition="rouille", avant="ancienne", selle="cuir", guidon="moustache", position="sport", roues="rayons", pneus="creme", couleurs=C("#5B6350","#B8A886","#A8926A",CUIR,CUIR), extras=["lampes","valise"])),
-    "nino": (dict(yeux="normaux", bouche="dents", nez="petit", marques=["pansement"], profilBD="fin", cheveux="#B87A3A", coiffure="meche", tete="route", tete_couleur="#3A63C8", lunettes="aucune", haut="maillot", motif="eclair", couleurs=["#3A63C8","#F2C230","#D8342C"], bas="short", bas_couleurs=["#D8342C","#F2C230"], chaussettes="depareillees", chaussettes_couleur="#F2C230", chaussures="baskets", chaussures_couleur="#D8342C", gants="aucun", extras=["cape"]),
+    "nino": (dict(yeux="normaux", bouche="dents", nez="petit", profilBD="fin", cheveux="#B87A3A", coiffure="meche", tete="route", tete_couleur="#3A63C8", lunettes="aucune", haut="maillot", motif="eclair", couleurs=["#3A63C8","#F2C230","#D8342C"], bas="short", bas_couleurs=["#D8342C","#F2C230"], chaussettes="rayees", chaussettes_couleur="#F2C230", chaussures="baskets", chaussures_couleur="#D8342C", gants="aucun", extras=["cape"]),
       dict(cadre="bmx", taille="petites", guidon="bmx", roues="batons3", pneus="crampons", position="droite", couleurs=C("#D8342C","#F2C230","#F2C230",NOIR,NOIR), extras=["moulin"])),
 }
 # autre chose qu'un vélo, très rarement (ENGINS de code/course/gens.js) : l'engin (dessiné dans adversaires.js), ses couleurs, son conducteur
 ENGINS = {
-    "trottinette": (dict(yeux="percants", sourcils="leve", bouche="travers", nez="petit", marques=["boucle"], profilBD="fin", peau="#EDBB94", cheveux="#6A4228", coiffure="queue", tete="bonnet", tete_couleur="#D84D37", lunettes="aucune", haut="veste", motif="uni", couleurs=["#F2B83A", "#F5E9CA", "#D84D37"], bas="pantalon", bas_couleurs=["#4A6FA5", "#24354B"], chaussettes="basses", chaussures="baskets", chaussures_couleur="#D84D37", gants="aucun", extras=["sac"]), ["#2FA8A0", "#F5E9CA", NOIR]),
-    "mobilette": (dict(yeux="malicieux", sourcils="epais", bouche="souriante", profilBD="sport", peau="#EDBB94", barbe="courte", cheveux="#2A1E18", coiffure="longue", tete="boudins", tete_couleur="#A9653A", lunettes="autrefois", haut="pull", motif="uni", couleurs=["#E8DCC0", "#F5E9CA", "#C93B2E"], bas="pantalon", bas_couleurs=["#3A4A6A", NOIR], chaussettes="basses", chaussures="souliers", chaussures_couleur="#4A2C1B", gants="longs", gants_couleur="#4A2C1B", extras=["guitare", "echarpe"]), ["#8CC3C9", "#F5E9CA"]),
+    "trottinette": (dict(yeux="percants", sourcils="leve", bouche="travers", nez="petit", marques=["boucle"], profilBD="fin", peau="#EDBB94", cheveux="#6A4228", coiffure="queue", tete="aucun", lunettes="aucune", haut="veste", motif="uni", couleurs=["#F2B83A", "#F5E9CA", "#D84D37"], bas="pantalon", bas_couleurs=["#4A6FA5", "#24354B"], chaussettes="basses", chaussures="baskets", chaussures_couleur="#D84D37", gants="aucun", extras=["foulard"]), ["#2FA8A0", "#F5E9CA", NOIR]),
+    "mobilette": (dict(yeux="malicieux", sourcils="epais", bouche="souriante", profilBD="sport", peau="#EDBB94", barbe="courte", cheveux="#2A1E18", coiffure="longue", tete="aucun", lunettes="autrefois", haut="pull", motif="uni", couleurs=["#E8DCC0", "#F5E9CA", "#C93B2E"], bas="pantalon", bas_couleurs=["#3A4A6A", NOIR], chaussettes="basses", chaussures="souliers", chaussures_couleur="#4A2C1B", gants="longs", gants_couleur="#4A2C1B", extras=["foulard"]), ["#8CC3C9", "#F5E9CA"]),
 }
 
 
@@ -101,7 +102,8 @@ def groupes(M):
 
 class Teintes:
     """d'où vient chaque couleur : une couleur fixe, ou une pièce qu'on peut repeindre (une part de sa couleur, plus une couleur fixe), lue en comparant deux jeux de couleurs témoins"""
-    def __init__(s, temoins):
+    def __init__(s, temoins, pres=.03):   # pres : deux couleurs plus proches que ça n'en font qu'une
+        s.pres = pres
         rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 255; plat = lambda T: {f"{k}{i}" if isinstance(v, list) else k: rgb(x) for k, v in T.items() for i, x in enumerate(v if isinstance(v, list) else [v])}
         a, b = map(plat, temoins); s.noms, s.a, s.b, s.table, s.cles = list(a), a, b, [], {}
 
@@ -113,7 +115,7 @@ class Teintes:
             E = []
             for i, n in enumerate(s.noms): d = s.a[n] - s.b[n]; k = (ca - cb) @ d / (d @ d); reste = ca - k * s.a[n]; E.append((not (.04 < k < 1.05 and reste.min() > -.015 and reste.max() < 1.015 - k), np.abs(ca - cb - k * d).max(), i, k))   # le reste : une couleur fixe, à sa juste part (sinon une peau rosie passe pour des cheveux)
             non, e, i, k = min(E); assert e < .016 and not non, f"une couleur d'origine inconnue : {ca * 255} / {cb * 255}, au mieux {s.noms[i]} ({k:.2f} fois, à {e:.3f} près)"; v = [i, k, *(ca - k * s.a[n] for n in (s.noms[i],))]; v = [i, k, *np.where(np.abs(v[2]) < .02, 0, v[2])]
-        proche = [j for j, w in enumerate(s.table) if w[0] == v[0] and np.abs(np.subtract(w[1:], v[1:])).max() < .03]; s.cles[cle] = proche[0] if proche else len(s.table)
+        proche = [j for j, w in enumerate(s.table) if w[0] == v[0] and np.abs(np.subtract(w[1:], v[1:])).max() < s.pres]; s.cles[cle] = proche[0] if proche else len(s.table)
         if not proche: s.table.append([round(float(x), 3) for x in v])
         return s.cles[cle]
 
@@ -184,7 +186,7 @@ def gens(noms):
 
 
 def principal():
-    P, M, temoins = photographies(); T = Teintes(temoins); ecrire(SORTIE, P, M, {n: m[0] for n, m in MODELES.items()}, T); assert len(T.table) <= TEINTES, f"{len(T.table)} teintes, {TEINTES} au plus"
+    P, M, temoins = photographies(); T = Teintes(temoins, .045); ecrire(SORTIE, P, M, {n: m[0] for n, m in MODELES.items()}, T); assert len(T.table) <= TEINTES, f"{len(T.table)} teintes, {TEINTES} au plus"
 
 
 if __name__ == "__main__":

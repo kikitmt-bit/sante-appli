@@ -66,19 +66,19 @@ def morceau(k, essai=False):
         if d > portee: continue
         proche = d < 90; m = lots.setdefault((portee, proche), B.Bati()); m.ajouter(o)
         if d < 260: faces += [p[om] for p, om in zip(o.P, o.O) if om.any()]
-    fl = F.Bouquets(); [F.massif(fl, C, *m) for m in K.massifs() if A.query([m[:2]])[0][0] < 160]; F.legumes(fl, C, [p for p in TH.legumes()[0] if A.query([p[:2]])[0][0] < 60]); vert, compte["bouquets"] = F.arbres(T, C, a, b, lots.setdefault((160., False), B.Bati())); dire(k, "arbres")
+    fl = F.Bouquets(); [F.massif(fl, C, *m) for m in K.massifs() if A.query([m[:2]])[0][0] < 160]; F.legumes(fl, C, [p for p in TH.legumes()[0] if A.query([p[:2]])[0][0] < 60]); vert, compte["bouquets"] = F.arbres(T, C, a, b, lots.setdefault((160., False), B.Bati()), lots.setdefault((300., False), B.Bati())); dire(k, "arbres")
     for (portee, proche), m in lots.items():
         if not m.P: continue
         n = B.emballer(paquet, m, C, portee, (lambda x, z: J.cKDTree(J.P[int(max(0, a - 10)):int(min(N, b + 60)):3]).query(np.stack([x, -z], 1))[0] < 45) if proche else None); compte["bâti"] = compte.get("bâti", 0) + n[0]; compte["fils"] = compte.get("fils", 0) + B.emballer_fils(paquet, m)
     fleurs = [l for l in fl.L + vert.fins.L]; F.emballer(paquet, ((vert, np.inf), (vert.fins, 240.), (fl, 170.))); dire(k, "bâti", compte)
     # le sol : son image, puis ses nappes
     P = np.concatenate([l[0] for l in vert.L + fleurs]); r = np.concatenate([l[1] for l in vert.L + fleurs]); d = A.query(P[:, :2])[0]; q = d < 170; n = 6000; img = G.peindre(sol, im, (*P[q].T, r[q] * .8), np.concatenate(faces) if faces else [], C); Image.fromarray(img).save(SORTIE / f"chemins{f'-{k}' if k else ''}.webp", "WEBP", quality=90, method=3 if essai else 6); dire(k, "sol peint")
-    V, U, O, I = W.ruban(im); paquet.maille("jsol", 1, {"position": W.jeu(*V.T), "uv": U, "aO": O[:, None]}, I); compte["route"] = len(I)
-    V, I, D = W.pays(im, a, b); A_, Bv, ok = im.pays(V[:, 0], V[:, 1]); t = ok[I].all(1); G_ = W.jeu(*V.T); paquet.maille("jsol", 1, {"position": G_, "uv": np.stack([A_, Bv], 1) / 2048., "aO": np.full((len(V), 1), 9.)}, I[t]); c, bois = W.lointain(V, D); compte["pays"] = int(t.sum()); compte["loin"] = int((~t).sum())
+    V, U, O, I = W.ruban(im); sol_ = [V, I]; paquet.maille("jsol", 1, {"position": W.jeu(*V.T), "uv": U, "aO": O[:, None]}, I); compte["route"] = len(I)
+    V, I, D = W.pays(im, a, b); sol_ = np.concatenate([sol_[0], V]), np.concatenate([sol_[1], I + len(sol_[0])]); A_, Bv, ok = im.pays(V[:, 0], V[:, 1]); t = ok[I].all(1); G_ = W.jeu(*V.T); paquet.maille("jsol", 1, {"position": G_, "uv": np.stack([A_, Bv], 1) / 2048., "aO": np.full((len(V), 1), 9.)}, I[t]); c, bois = W.lointain(V, D); compte["pays"] = int(t.sum()); compte["loin"] = int((~t).sum())
     ok2 = np.zeros(len(V), bool); ok2[I[t].ravel()] = True; loin = V.copy(); loin[:, 2] += np.where(ok2, 0, bois * (4 + 5 * J.bruit(V[:, 0], V[:, 1], 40, 54, 2)) * liss(300, 500, D)); paquet.maille("jloin", 3, *W.projeter(W.jeu(*loin.T), emballage.octets(np.c_[c, bois * 255]), I[~t]))
     if a < RZ.U1 + 420 and b > RZ.U0 - 420: _, _, V, I = RZ.nappe(); paquet.maille("jeau", 1, {"position": W.jeu(*V.T)}, I)
     if a < J.PN + 700 and b > J.PN - 300: V, I = MO.riviere(); paquet.maille("jeau", 1, {"position": W.jeu(*V.T)}, I)
-    V, I = W.lacs(a, b); paquet.maille("jeau", 1, {"position": W.jeu(*V.T)}, I); compte["eau"] = len(I); compte["herbe"] = F.herbe(paquet, sol, C, a, b, None, im); dire(k, "nappes", compte)
+    V, I = W.lacs(a, b); paquet.maille("jeau", 1, {"position": W.jeu(*V.T)}, I); compte["eau"] = len(I); compte["herbe"] = F.herbe(paquet, sol, C, a, b, None, im, lambda q: W.dessus(*sol_, q)); dire(k, "nappes", compte)
     # ce qui se voit : pour l'instant, tout, depuis les bouts de route où ce morceau sert
     bouts = np.arange(0, -(-(N + ELAN) // 8)) * 8 + 4; ici = (bouts > a - 20) & (bouts < b + 20) | ((k == 0) & (bouts > N)); ligne = np.packbits(ici, bitorder="little")
     for m in paquet.mailles: m["vue"] = paquet.tableau(np.tile(ligne, m["carreaux"]["n"] // 7))

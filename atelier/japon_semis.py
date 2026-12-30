@@ -5,6 +5,7 @@ import japon_the as TH, japon_pays as J
 from japon_pays import AR, L1, L2, LA, N, PN, PO, R, RA, SO, SV, TU, VI, VT, liss
 
 SORTES = ["feuillu", "cedre", "erable", "pin", "bambou", "buisson"]
+LARGE = {0: .30, 1: .165, 2: .42, 3: .3, 4: .10, 5: .5}   # le rayon de la cime, en part de la hauteur
 _U = [0, 250, 262, 480, 500, 1900, 1915, 2195, 2210, 2600, 2620, L1 + 18, L1 + 33, L2 - 11, L2 + 4, PO - 78, PO - 68, PO + 42, PO + 52, TU, SO + 62, N]; _D = [46, 46, 11, 9, 7, 8, 110, 105, 80, 70, 12, 12, 60, 60, 11, 10, 12, 12, 7.5, 6.8, 9, 8.5]
 _V = [0, 470, 490, 1880, 1930, 2230, 2240, 2640, 2660, L1 + 23, L1 + 38, L2 - 11, L2 + 9, L2 + 24, RA - 11, RA + 4, TU, SO + 12, N]; _E = [90, 90, 30, 30, 400, 400, 400, 300, 14, 10, 8, 8, 8, 170, 170, 6.8, 6.8, 400, 400]
 RIVE = ((292, 6.4, 2, 8.2, "erable"), (314, 9.5, 3, 9.0, "pin"), (347, 7.2, 0, 11.0, "clair"), (356, 11.5, 0, 8.5, "bleu"), (398, 6.8, 3, 10.0, "pin"), (409, 9.2, 3, 8.2, "pin"), (447, 6.0, 2, 8.8, "erable"), (458, 5.9, 0, 9.5, "clair"),
@@ -67,11 +68,13 @@ def semer(places):
     # sur la rive, au soleil : le soleil est à gauche, assez bas ; leur ombre traverse la route (25/12). Entre eux, toujours une fenêtre sur le lac et sur la grande montagne
     for u_, o_, s_, h_, t_ in RIVE:
         p = J.pos(float(u_), o_); assert not any(np.hypot(p[0] - X, p[1] - Y) < r_ for X, Y, r_ in places) and J.eau_ici(p[0], p[1])[0] < .5, ("un arbre dans l'eau ou dans une maison", u_); noter([p[0]], [p[1]], s_, h_, t_, int(u_) % 6)
-    x, y, haut, sorte, teinte, graine = (np.concatenate([l[i] for l in L]) for i in range(6)); d, u, o = J.place(x, y); e = np.flatnonzero((teinte == "erable") & (u > 660) & (u < 1180) & (o < 0) & (d < 8)); teinte = teinte.astype("U12"); teinte[[e[np.abs(u[e] - q).argmin()] for q in ROUGES]] = "rouge"; T = dict(x=x, y=y, z=hauteur_pied(x, y, d, u, o), h=haut, sorte=sorte, teinte=teinte, graine=graine, d=d, u=u, o=o); return T
+    x, y, haut, sorte, teinte, graine = (np.concatenate([l[i] for l in L]) for i in range(6)); d, u, o = J.place(x, y); e = np.flatnonzero((teinte == "erable") & (u > 660) & (u < 1180) & (o < 0) & (d < 8)); teinte = teinte.astype("U12"); teinte[[e[np.abs(u[e] - q).argmin()] for q in ROUGES]] = "rouge"; T = dict(x=x, y=y, z=hauteur_pied(x, y, d, u, o), h=haut, sorte=sorte, teinte=teinte, graine=graine, d=d, u=u, o=o)
+    # un buisson planté dans un cèdre, dont les branches descendent jusqu'au sol : on n'en voyait qu'une boule claire, suspendue dans le noir (1 344 m, 30/12)
+    from scipy.spatial import cKDTree
+    c, b = np.flatnonzero((sorte == 1) & (d < 90)), np.flatnonzero((sorte == 5) & (d < 90)); e, i = cKDTree(np.c_[x[c], y[c]]).query(np.c_[x[b], y[b]], distance_upper_bound=6.); k = np.zeros(len(b), bool); v = np.isfinite(e); k[v] = e[v] < LARGE[1] * haut[c[i[v]]] + .30 * haut[b[v]]; garde = np.ones(len(x), bool); garde[b[k]] = False; return {q: w[garde] for q, w in T.items()}
 def hauteur_pied(x, y, d, u, o): z = J.sol(x, y); k = (d < 11.9) & ~J.couvert(u); z[k] = J.bande(u[k], o[k]); return z - .15
 
 
-LARGE = {0: .30, 1: .165, 2: .42, 3: .3, 4: .10, 5: .5}   # le rayon de la cime, en part de la hauteur
 CX, CY, CP, CNX, CNY = -2700, -2000, 2.5, 1920, 1400
 def canopee(T):
     """le dessus des arbres, tous les 2,5 m : la hauteur de la cime au-dessus du niveau zéro (0 : pas d'arbre)"""

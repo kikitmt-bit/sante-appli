@@ -8,11 +8,19 @@ CAP = lambda u: float(np.arctan2(*J.TA[int(np.clip(u, 0, N - 1))][::-1]))
 TOITS = [B.BRUN, B.ROUILLE, B.ARDOISE, B.BRUN * 1.04, B.ARDOISE * .92, B.ROUILLE * .94]
 
 
+def terrain(x, y):
+    """la vraie hauteur du sol, la bande de 12 m au bord de la route comprise"""
+    x, y = np.asarray(x, float), np.asarray(y, float); d, u, o = J.place(x, y); z = J.sol(x, y).copy(); k = d < 11.9; z[k] = J.bande(u[k], o[k]); return z
+
+
 @lru_cache(None)
 def maisons():
     """toutes les maisons du pays : dict(x, y, h, cap, l, p, niveaux, couleur, quatre, graine, ou)"""
     L = []; g = np.random.default_rng(31)
-    def poser(x, y, cap, l, p, n, c, quatre, ou, **plus): z = float(np.max(J.sol(np.array([x, *(x + 5 * np.cos(np.arange(4) * 1.57))]), np.array([y, *(y + 5 * np.sin(np.arange(4) * 1.57))])))); L.append(dict(x=float(x), y=float(y), h=z - .1, cap=float(cap), l=float(l), p=float(p), niveaux=n, couleur=TOITS[c], quatre=quatre, graine=len(L), ou=ou, **plus))
+    def poser(x, y, cap, l, p, n, c, quatre, ou, **plus):   # le plancher au-dessus du point le plus haut du terrain (au hameau, l'arrière est taillé dans la pente) ; bas : jusqu'où descend le soubassement, toujours dans la terre (30/12 : le bas des maisons du village flottait jusqu'à 6 m au-dessus du sol)
+        a, b = (q.ravel() for q in np.meshgrid(np.linspace(-.5, .5, 7) * (l + .5), np.linspace(-.5, .5, 7) * (p + (2.6 if n == 1 else .5)))); z = terrain(x + a * np.cos(cap) - b * np.sin(cap), y + a * np.sin(cap) + b * np.cos(cap)); h = float(z.max()) - (.45 if ou == "hameau" else .1)
+        if ou == "lieu": h = plus.pop("h", None) or float(np.max(J.sol(np.array([x, *(x + 5 * np.cos(np.arange(4) * 1.57))]), np.array([y, *(y + 5 * np.sin(np.arange(4) * 1.57))])))) - .1
+        L.append(dict(x=float(x), y=float(y), h=h, bas=min(-.8, float(z.min()) - h - .4), cap=float(cap), l=float(l), p=float(p), niveaux=n, couleur=TOITS[c], quatre=quatre, graine=len(L), ou=ou, **plus))
     for c in (1, -1):   # le village : une maison tous les 19 à 25 m, de chaque côté ; à droite l'épicerie, à gauche l'abri du bus
         u = VI - 14 if c > 0 else VI - 6
         while u < SV + 34:
@@ -30,7 +38,7 @@ def maisons():
             d, u, o = J.place(np.array([x]), np.array([y])); x, y = np.array([x, y]) + (np.array([x, y]) - J.P[int(u[0])]) / d[0] * 6
         poser(x, y, CAP(u[0]) + g.uniform(-.14, .14) + (1.5708 if i % 4 == 2 else 0), g.uniform(11, 14.5), g.uniform(8, 9.2), 1 + (i in (3, 6, 8)), [1, 0, 1, 2, 3, 1, 0, 4, 1, 2, 1, 3, 0, 1][i], i % 5 != 4, "hameau")
     for u, o in ((AR - 562, -20), (AR - 502, -17), (AR - 252, -20), (AR - 212, -24), (AR - 107, -22)): x, y = J.pos(u, o); poser(x, y, CAP(u) + np.pi, 11.7, 8.1, 1, g.integers(0, 6), True, "rive")
-    x, y = J.pos(2414., -10.4); poser(x, y, CAP(2414), 12.6, 8.1, 2, 0, True, "lieu", facade="boutique")   # l'épicerie
+    x, y = J.pos(2414., -10.4); poser(x, y, CAP(2414), 12.6, 8.1, 2, 0, True, "lieu", facade="boutique", h=float(J.alt(2414)) - .33)   # l'épicerie
     x, y = J.pos(AR - 347., -11.2); poser(x, y, CAP(AR - 347), 16.2, 8.1, 2, 1, False, "lieu")   # l'auberge
     x, y = J.pos(47., 8.7); poser(x, y, CAP(47), 9.9, 3.6, 1, 0, False, "lieu", auvent=False)   # la gare
     return L
@@ -58,7 +66,7 @@ def ouvrages():
     """[(nom, Bati, portée en mètres, u0, u1)] : u0-u1, les mètres de route qu'il longe (pour ne garder que ceux d'un morceau)"""
     L = []; neuf = lambda: B.Bati()
     for m in maisons():
-        b = neuf(); B.maison(b, m["x"], m["y"], m["h"], m["cap"], m["l"], m["p"], m["niveaux"], m["couleur"], m["quatre"], m["graine"], m.get("auvent", O.galerie(m) if m["ou"] == "village" else True), m.get("facade", "facade")); u = float(J.place(m["x"], m["y"])[1][0]); L.append((m["ou"], b, 700., u, u))
+        b = neuf(); B.maison(b, m["x"], m["y"], m["h"], m["cap"], m["l"], m["p"], m["niveaux"], m["couleur"], m["quatre"], m["graine"], m.get("auvent", O.galerie(m) if m["ou"] == "village" else True), m.get("facade", "facade"), m["bas"]); u = float(J.place(m["x"], m["y"])[1][0]); L.append((m["ou"], b, 700., u, u))
     for u0, u1, c, o, *_ in J.MURS: b = neuf(); B.murs(b, lambda q, k=(u0 + u1) / 2: abs(q - k) < .1); L.append(("mur", b, 230., u0, u1)); b = neuf(); B.caniveau(b, u0, u1, c, o); L.append(("caniveau", b, 90., u0, u1))
     for q in J.GLISSIERES:
         for a in np.arange(q[0], q[1], 60.): b = neuf(); e = min(a + 60, q[1]); B.glissiere(b, a, e, q[2], q[3], q[0], q[1]); L.append(("glissiere", b, 190., a, e))

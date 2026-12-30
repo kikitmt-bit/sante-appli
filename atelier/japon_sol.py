@@ -71,7 +71,8 @@ class Sol:
         C, vert = s.teinte(x, y, d, u, o, None, dessus); l, g = s.lumiere(x, y, voile)
         r = RZ.dedans(u, o); l, g = np.where(r, voile, l), np.where(r, 1., g)
         if plat is not None: l, g = np.where(plat, voile, l), np.where(plat, 1., g)
-        l = np.maximum(l, np.minimum(voile, .62) * TH.force(d, u, o) / .85); l = l[:, None]; C = C * g[:, None] * (l + (1 - l) * O_)
+        l = np.maximum(l, (.30 + .32 * np.clip(voile, 0, 1)) * TH.force(d, u, o) / .85); l = l[:, None]   # jamais noir entre les rangs de thé : à 2 700 m, on aurait dit un trou (30/12)
+        C = C * g[:, None] * (l + (1 - l) * O_)
         if plat is not None:   # la route sous un tunnel : le jour des bouches, les lampes
             k = J.couvert(u) & (np.abs(o) < 4.6)
             if k.any(): import japon_moments; c = s.teinte(x[k], y[k], d[k], u[k], o[k])[0]; f = liss(J.DEMI + .04, J.DEMI + .16, np.abs(o[k]))[:, None]; C[k] = (c * (1 - f) + v3(150, 146, 138) * (1 + .3 * bruit(x[k], y[k], 1.6, 23, 2))[:, None] * f) * japon_moments.lueur(u[k]) * 1.05; vert[k] = 0

@@ -21,6 +21,14 @@ class Bati:
         s.P.append(s.monde(P)); s.U.append(U); s.N.append(N @ s.m); s.C.append(C); s.O.append(np.full(len(P), bool(ombre and not s.propre))); s.E.append(np.full(len(P), s.propre))
     def quad(s, a, b, c, d, bande="blanc", u=(0, 1), v=(0, 1), t=(1, 1, 1), ombre=True):
         """a, b, c, d : en bas à gauche, en bas à droite, en haut à droite, en haut à gauche, vu de dehors"""
+        if bande != "blanc" and np.ndim(v[0]) == 0 and abs(v[1] - v[0]) > M.BANDES[bande][2] * 1.001:   # plus haute que son dessin, elle débordait sur les dessins d'à côté (30/12 : une haie verte et des blocs gris au pied des maisons)
+            ha = M.BANDES[bande][2]
+            if bande == "bois" and abs(u[1] - u[0]) <= ha: return s.quad(b, c, d, a, bande, v, (0, abs(u[1] - u[0])), t, ombre)   # un poteau : le fil du bois suit sa longueur
+            if len(M.BANDES[bande]) < 4: v = tuple(q * ha / max(v) for q in v)   # un dessin qui ne se répète pas en hauteur : serré juste ce qu'il faut
+            else:   # un dessin qui se répète : par rangs entiers, comptés depuis le haut, là où l'œil le regarde
+                A, B_, C, D = (np.asarray(p, float) for p in (a, b, c, d)); H = v[1] - v[0]; n = int(np.ceil(H / ha - 1e-6)); f = [max(0., 1 - (n - k) * ha / H) for k in range(n + 1)]
+                for f0, f1 in zip(f, f[1:]): s.quad(A + (D - A) * f0, B_ + (C - B_) * f0, B_ + (C - B_) * f1, A + (D - A) * f1, bande, u, (ha - (f1 - f0) * H, ha), t, ombre)
+                return
         P = np.array((a, b, c, a, c, d), float); e, f, g = P[1] - P[0], P[2] - P[0], P[5] - P[0]; n = np.array(((e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]), (f[1] * g[2] - f[2] * g[1], f[2] * g[0] - f[0] * g[2], f[0] * g[1] - f[1] * g[0]))); l = np.sqrt((n * n).sum(1)); t = np.asarray(t, float)
         if l.min() > 1e-9 and t.ndim < 2:   # le chemin court : une face ordinaire
             h, lo, ha = M.BANDES[bande][:3]; w0, w1 = u[0] / lo, u[1] / lo; z0, z1 = ((M.Y0[bande] + M.M + (1 - q / ha) * (h - 2 * M.M)) / M.T for q in v); r = np.array((w0, z0)), np.array((w1, z0)), np.array((w1, z1)), np.array((w0, z1)); s.P.append((P @ s.m + s.o).reshape(2, 3, 3)); s.U.append(np.array((r[0], r[1], r[2], r[0], r[2], r[3])).reshape(2, 3, 2)); s.N.append(np.repeat((n / l[:, None] @ s.m)[:, None], 3, 1)); s.C.append(np.broadcast_to(t, (2, 3, 3))); s.O.append(np.full(2, bool(ombre and not s.propre))); s.E.append(np.full(2, s.propre)); return
@@ -51,7 +59,9 @@ class Bati:
             for i, z in ((0, -1), (-1, 1)): s.tris(np.stack([np.repeat(P[i][None], k, 0), *((Q[i, :-1], Q[i, 1:]) if z > 0 else (Q[i, 1:], Q[i, :-1]))], 1), np.broadcast_to(M.uv(bande, 0, .1), (k, 3, 2)), np.asarray(t, float) if np.ndim(t) < 2 else np.asarray(t, float)[i], None, ombre)
     def tourne(s, profil, k=6, o=(0, 0), bande="blanc", t=(1, 1, 1), lisse=False, w0=0.):
         """une forme tournée autour de la verticale : profil = [(rayon, hauteur)] ; k côtés"""
-        a = np.linspace(0, 2 * np.pi, k + 1) + w0; R, H = np.array(profil, float).T; P = np.stack([o[0] + R[:, None] * np.cos(a), o[1] + R[:, None] * np.sin(a), np.broadcast_to(H[:, None], (len(R), k + 1))], 2); l = np.r_[0, np.cumsum(np.hypot(np.diff(R), np.diff(H)))]; s.grille(P, bande, a * max(R.max(), .2), l if bande != "blanc" else l * 0 + .5, t, lisse)
+        a = np.linspace(0, 2 * np.pi, k + 1) + w0; R, H = np.array(profil, float).T; P = np.stack([o[0] + R[:, None] * np.cos(a), o[1] + R[:, None] * np.sin(a), np.broadcast_to(H[:, None], (len(R), k + 1))], 2); l = np.r_[0, np.cumsum(np.hypot(np.diff(R), np.diff(H)))]; ha = M.BANDES[bande][2]
+        if bande == "bois": s.grille(P, bande, np.broadcast_to(l[:, None], P.shape[:2]), np.broadcast_to((a - w0) / 6.283 * ha, P.shape[:2]), t, lisse); return   # un pieu : le fil du bois suit sa longueur
+        s.grille(P, bande, a * max(R.max(), .2), l * min(1, ha / max(l[-1], 1e-6)) if bande != "blanc" else l * 0 + .5, t, lisse)
     def ajouter(s, B): s.P += B.P; s.U += B.U; s.N += B.N; s.C += B.C; s.O += B.O; s.E += B.E; s.fils += B.fils; return s
     def tout(s): return tuple(np.concatenate(v) for v in (s.P, s.U, s.N, s.C, s.O))
 
@@ -88,10 +98,10 @@ def toit(b, l, p, c, haut, deb, couleur, quatre=True, n=4, relief=.22):
             for sb in (1, -1): b.tube(np.stack([sa * a, sb * w, z + .06], 1), .085, 5, t=couleur * .86, ombre=False)
 
 
-def maison(b, x, y, h, cap, l=12., p=8., niveaux=1, couleur=BRUN, quatre=True, graine=0, auvent=True, facade="facade"):
+def maison(b, x, y, h, cap, l=12., p=8., niveaux=1, couleur=BRUN, quatre=True, graine=0, auvent=True, facade="facade", bas=-1.6):
     """une maison de campagne : colombages, panneaux de papier, bardage sombre, grand toit de tuiles ; à étage, un auvent fait le tour"""
     g = np.random.default_rng(graine); l, p = round(l / .9) * .9, round(p / .9) * .9; b.rep(x, y, h, cap); H = 2.7; u = g.integers(0, 8) * 1.8
-    b.boite(-l / 2 - .25, l / 2 + .25, -p / 2 - .25, p / 2 + .25, -1.6, .32, "bloc", v3(.92, .92, .9), "gdaeh")
+    b.boite(-l / 2 - .25, l / 2 + .25, -p / 2 - .25, p / 2 + .25, bas, .32, "bloc", v3(.92, .92, .9), "gdaeh")
     def murs(l, p, c, bande, hm, u): b.quad((-l / 2, -p / 2, c), (l / 2, -p / 2, c), (l / 2, -p / 2, c + hm), (-l / 2, -p / 2, c + hm), bande, (u, u + l), (0, hm)); b.quad((l / 2, -p / 2, c), (l / 2, p / 2, c), (l / 2, p / 2, c + hm), (l / 2, -p / 2, c + hm), bande, (u + l, u + l + p), (0, hm)); b.quad((l / 2, p / 2, c), (-l / 2, p / 2, c), (-l / 2, p / 2, c + hm), (l / 2, p / 2, c + hm), bande, (u + 5.4, u + 5.4 + l), (0, hm)); b.quad((-l / 2, p / 2, c), (-l / 2, -p / 2, c), (-l / 2, -p / 2, c + hm), (-l / 2, p / 2, c + hm), bande, (u + 9, u + 9 + p), (0, hm))
     murs(l, p, .32, facade, H, u); c = .32 + H; L, W = l, p
     if niveaux > 1:
@@ -103,7 +113,7 @@ def maison(b, x, y, h, cap, l=12., p=8., niveaux=1, couleur=BRUN, quatre=True, g
             q = [(sg * L / 2, -sg * W / 2, c), (sg * L / 2, sg * W / 2, c), (sg * L / 2, 0, c + m * .84)]; b.tris([q], [M.uv("enduit", [0, W, W / 2], [.1, .1, .7])], (1, 1, 1)); b.boite(*sorted((sg * L / 2, sg * (L / 2 + .06))), -.09, .09, c, c + m * .8, "bois", v3(.52, .42, .36), "gdae"); b.boite(*sorted((sg * L / 2, sg * (L / 2 + .07))), -W / 2 * .62, W / 2 * .62, c + m * .26, c + m * .26 + .16, "bois", v3(.52, .42, .36), "gdaeht")
     if auvent and niveaux == 1:   # la galerie de bois devant les panneaux
         sg = -1 if g.random() < .5 else 1; k = l * .62; b.rep(x, y, h, cap); w0, w1 = sorted((sg * p / 2, sg * (p / 2 + 1.05))); b.boite(-k / 2, k / 2, w0, w1, .26, .40, "bois", v3(.86, .72, .58), "gdaeh")
-        for a in np.arange(-k / 2 + .1, k / 2, 1.8): b.boite(a - .05, a + .05, *sorted((sg * (p / 2 + .92), sg * (p / 2 + 1.02))), -.3, 2.75, "bois", v3(.58, .46, .38), "gdae")
+        for a in np.arange(-k / 2 + .1, k / 2, 1.8): b.boite(a - .05, a + .05, *sorted((sg * (p / 2 + .92), sg * (p / 2 + 1.02))), bas, 2.75, "bois", v3(.58, .46, .38), "gdae")
     return b.rep()
 
 
@@ -131,7 +141,7 @@ def murs(b, seulement=lambda u: True):
 
 def caniveau(b, u0, u1, c, o, u_max=9e9):
     """le caniveau de béton au pied du mur : deux lèvres claires, la rigole à l'ombre, une grille de fonte tous les 9 m"""
-    u = ruban(u0, u1, 2.5); z = J.alt(u); prof = [(-.62, -.06), (-.60, .015), (-.46, .02), (-.44, -.12), (-.18, -.12), (-.16, .02), (.03, .025)]; t = np.array([.86, 1.10, 1.08, .44, .46, 1.02, 1.06])[:, None, None] * v3(1.08, 1.06, 1.0)
+    u = np.unique(np.r_[ruban(u0, u1, 2.5), u0 + 1.2, u1 - 1.2]); z = J.alt(u) - .30 * (1 - liss(0, 3., np.minimum(u - u0, u1 - u))); prof = [(-.62, -.06), (-.60, .015), (-.46, .02), (-.44, -.12), (-.18, -.12), (-.16, .02), (.03, .025)]; t = np.array([.86, 1.10, 1.08, .44, .46, 1.02, 1.06])[:, None, None] * v3(1.08, 1.06, 1.0)
     T_ = J.TA[np.clip(u, 0, J.N - 1).astype(int)]; s = c * (-T_[:, 1] * J.SOLEIL[0] + T_[:, 0] * J.SOLEIL[1]); k = np.where(s > .02, liss(0, .35, J.mur(u, c)[1] - .32 * J.SOLEIL[2] / np.maximum(s, .02)), 0)[None, :, None]   # du côté du soleil, le mur fait de l'ombre au caniveau
     b.grille(np.stack([au_bord(u, c * (o + x), z + y) for x, y in prof]), "beton", u, np.array([.05, .12, .30, .45, .75, .9, 1.1]), np.broadcast_to(t, (7, len(u), 3)) * (1 - k * (1 - OMBRE)), False, dedans=c < 0)
     for q in np.arange(u0 + 4, u1 - 1, 9.): x, y = J.pos(q, c * (o - .31)); b.rep(float(x), float(y), float(J.alt(q)) + .005, float(np.arctan2(*J.TA[int(q)][::-1]))); b.quad((-.45, -.15, 0), (.45, -.15, 0), (.45, .15, 0), (-.45, .15, 0), "blanc", t=teinte(92, 92, 94)); [b.quad((-.41, a - .024, .012), (.41, a - .024, .012), (.41, a + .024, .012), (-.41, a + .024, .012), "blanc", t=teinte(48, 50, 54)) for a in (-.09, 0, .09)]   # trois fentes dans le sens de la route : en travers, elles pétillaient de loin
@@ -139,7 +149,7 @@ def caniveau(b, u0, u1, c, o, u_max=9e9):
 
 def dalles(b, u0, u1, c, o0=3.32, o1=3.84):
     """la rue du village : le caniveau couvert de dalles de béton, une grille toutes les dix"""
-    q = np.arange(u0, u1, .62); g = np.random.default_rng(int(u0) + (c > 0)); x0, x1 = au_bord(q, c * o0, J.alt(q) + .012), au_bord(q, c * o1, J.alt(q) + .022); e0, e1 = au_bord(q + .59, c * o0, J.alt(q + .59) + .012), au_bord(q + .59, c * o1, J.alt(q + .59) + .022); ton = g.normal(1.12, .06, len(q))
+    q = np.arange(u0, u1, .62); g = np.random.default_rng(int(u0) + (c > 0)); alt = lambda q: J.alt(q) - .12 * liss(1.9, 0, np.minimum(q - J.VI - 2, J.SV + 34 - q)); x0, x1 = au_bord(q, c * o0, alt(q) + .012), au_bord(q, c * o1, alt(q) + .022); e0, e1 = au_bord(q + .59, c * o0, alt(q + .59) + .012), au_bord(q + .59, c * o1, alt(q + .59) + .022); ton = g.normal(1.12, .06, len(q))
     for i in range(len(q)):
         P = (x0[i], e0[i], e1[i], x1[i]) if c > 0 else (e0[i], x0[i], x1[i], e1[i])
         if i % 10 == 5: b.quad(*P, "blanc", t=teinte(86, 88, 92)); [b.quad(*((np.array(P[0]) + (np.array(P[1]) - P[0]) * f0 + [0, 0, .012]), (np.array(P[0]) + (np.array(P[1]) - P[0]) * f1 + [0, 0, .012]), (np.array(P[3]) + (np.array(P[2]) - P[3]) * f1 + [0, 0, .012]), (np.array(P[3]) + (np.array(P[2]) - P[3]) * f0 + [0, 0, .012])), "blanc", t=teinte(40, 42, 46)) for f0, f1 in ((.1, .24), (.38, .52), (.66, .80))]

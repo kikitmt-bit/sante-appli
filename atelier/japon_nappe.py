@@ -13,6 +13,11 @@ def rangs(a, b):
     t = np.array([q for v in J.TUNNELS for q in (v[0], v[0] + .05, v[1] - .05, v[1])] + [J.QUAIS[1][1] - .02, J.QUAIS[1][1]]); return np.unique(np.r_[B.ruban(a, b, 2.), t[(t > a) & (t < b)]])
 
 
+def couture(im):
+    """les rangs de la bande de la route, tous ses morceaux d'image à la suite : les mêmes à 8 m et à 12 m. Sinon, sur une berge raide, le jour passait dans la couture (30/12)"""
+    u = np.unique(np.concatenate([rangs(im.a + k * im.par, min(im.a + (k + 1) * im.par, im.b)) for k in range(im.bandes) if min(im.a + (k + 1) * im.par, im.b) - im.a - k * im.par >= .5])); return u[np.r_[True, np.diff(u) > 1e-6]]
+
+
 def ruban(im):
     """la route : -> sommets (x, y, z), leur place dans l'image, l'écart à l'axe, les triangles. Deux dessins : jusqu'à 8 m les bandes déroulées, au-delà le pays vu d'en haut"""
     import japon_bati as B
@@ -22,10 +27,10 @@ def ruban(im):
         if b - a < .5: continue
         u = rangs(a, b); m = len(u); W = {c: J.mur(u, c) for c in (1, -1)}
         def col(c): w, H = W[c]; o = np.ones(m); k = H > 0; return [3.25 * o, np.where(k, w - .58, 3.9), np.where(k, w - .47, .5 * w + 1.95), np.where(k, w + .06, w), w + .25, w * .5 + 3.2, 6.6 * o, 8. * o]
-        G = [-q for q in col(-1)[::-1]] + [np.full(m, v) for v in (-2.85, -1.4, 0, 1.4, 2.85)] + col(1); o = np.stack(G, 1); n = o.shape[1]; uu = np.repeat(u[:, None], n, 1); q = J.pos(uu.ravel(), o.ravel()); z = RZ.creuser(uu, o, J.bande(uu, o)).ravel(); A, Bv = im.route(uu.ravel(), o.ravel(), k); V.append(np.c_[q, z]); U.append(np.c_[A, Bv]); O.append(o.ravel()); i = (np.arange(m - 1)[:, None] * n + np.arange(n - 1)).ravel(); g = ~((np.abs(uu[:-1, :-1].ravel() - J.PN) < 6.8) & (np.minimum(np.abs(o[:-1, :-1]), np.abs(o[:-1, 1:])).ravel() > 3.8) & (np.maximum(np.abs(o[:-1, :-1]), np.abs(o[:-1, 1:])).ravel() < 4.6)); i = i[g] + n0; I.append(np.concatenate([np.c_[i, i + 1, i + n + 1], np.c_[i, i + n + 1, i + n]])); n0 += m * n   # sous le pont, on voit à travers
+        G = [-q for q in col(-1)[::-1]] + [np.full(m, v) for v in (-2.85, -1.4, 0, 1.4, 2.85)] + col(1); o = np.stack(G, 1); n = o.shape[1]; uu = np.repeat(u[:, None], n, 1); q = J.pos(uu.ravel(), o.ravel()); z = RZ.creuser(uu, o, J.bande(uu, o)).ravel(); A, Bv = im.route(uu.ravel(), o.ravel(), k); V.append(np.c_[q, z]); U.append(np.c_[A, Bv]); O.append(o.ravel()); i = (np.arange(m - 1)[:, None] * n + np.arange(n - 1)).ravel(); g = ~((np.maximum(np.abs(uu[:-1, :-1] - J.PN), np.abs(uu[1:, :-1] - J.PN)).ravel() < 6.2) & (np.minimum(np.abs(o[:-1, :-1]), np.abs(o[:-1, 1:])).ravel() > 3.8) & (np.maximum(np.abs(o[:-1, :-1]), np.abs(o[:-1, 1:])).ravel() < 4.6)); i = i[g] + n0; I.append(np.concatenate([np.c_[i, i + 1, i + n + 1], np.c_[i, i + n + 1, i + n]])); n0 += m * n   # sous le pont, on voit à travers ; pas au-delà de ses bouts : la berge y était percée (30/12)
     if im.a < 1:   # la route continue derrière la ligne de départ : la caméra y est
         q, z_, b_, o_ = V[0][:n, :2], V[0][:n, 2], U[0][:n], O[0][:n]; l = np.array([-16., -8., 0.]); V.append(np.concatenate([np.c_[q + J.TA[0] * d_, z_] for d_ in l])); U.append(np.tile(b_, (3, 1))); O.append(np.tile(o_, 3)); i = (np.arange(2)[:, None] * n + np.arange(n - 1)).ravel() + n0; I.append(np.concatenate([np.c_[i, i + 1, i + n + 1], np.c_[i, i + n + 1, i + n]])); n0 += 3 * n
-    u = rangs(im.a, im.b); m = len(u)
+    u = couture(im); m = len(u)
     for c in (1, -1):   # de 8 à 12 m, et une petite jupe dessous pour qu'aucun jour ne passe
         o = np.stack([np.full(m, v * c) for v in (8., 10., 12., 12.7)], 1); uu = np.repeat(u[:, None], 4, 1); q = J.pos(uu.ravel(), o.ravel()); z = J.bande(uu, np.clip(o, -12, 12)).ravel(); z = RZ.creuser(uu.ravel(), o.ravel(), np.where(np.abs(o.ravel()) > 12.1, J.sol(*q.T) - .5, z)); A, Bv, ok = im.pays(*q.T); V.append(np.c_[q, z]); U.append(np.c_[A, Bv]); O.append(np.full(m * 4, 9. * c)); i = (np.arange(m - 1)[:, None] * 4 + np.arange(3)).ravel() + n0; t = np.concatenate([np.c_[i, i + 1, i + 5], np.c_[i, i + 5, i + 4]]); I.append(t if c > 0 else t[:, ::-1]); n0 += 4 * m
     for a, b in J.TUNNELS:   # le dessus des tunnels, entre les deux bords
@@ -46,11 +51,29 @@ def pays(im, u0, u1):
         R = min(b + 420, 8200); q = semis(pas, R, .22); d = A.query(q)[0]; q, d = q[(d >= a) & (d < b)], d[(d >= a) & (d < b)]; dr, u, o = J.place(*q.T); hors = (dr > 12 + pas * .35) | (u < im.a - 1) | (u > im.b + 1); r.append(q[hors])
     for pas, a, b, e, s in ((4., 45, 150, 4., .9), (8., 130, 340, 8., 2.4)):   # et serrés là où le sol se plie : au pied et en haut des pentes raides
         R = b + 420; q = semis(pas, R, .2); d = A.query(q)[0]; q = q[(d >= a) & (d < b)]; z0 = 2 * J.sol(*q.T); pli = np.maximum(np.abs(J.sol(q[:, 0] + e, q[:, 1]) + J.sol(q[:, 0] - e, q[:, 1]) - z0), np.abs(J.sol(q[:, 0], q[:, 1] + e) + J.sol(q[:, 0], q[:, 1] - e) - z0)); q = q[pli > s]; dr, u, o = J.place(*q.T); r.append(q[(dr > 12 + pas * .35) | (u < im.a - 1) | (u > im.b + 1)])
-    u = B.ruban(im.a, im.b, 2.); bords = np.concatenate([J.pos(u, np.full(len(u), 12.)), J.pos(u, np.full(len(u), -12.)), J.pos(u, np.full(len(u), 10.)), J.pos(u, np.full(len(u), -10.))]); e = [J.pos(np.full(9, q), np.linspace(-12, 12, 9)) for q in (im.a, im.b)]; fq = J.QUAIS[1][1]; coupe = im.a < fq < im.b; e += [J.pos(np.full(9, fq + q), np.linspace(10, 16, 9)) for q in (-.4, .3)] * coupe; Q = np.concatenate([*r, bords, *e]); T = Delaunay(Q).simplices; m = Q[T].mean(1); d, u_, o = J.place(*m.T); T = T[(d > 11.6) | (u_ < im.a - .2) | (u_ > im.b + .2)]
-    ab = Q[T[:, 1]] - Q[T[:, 0]]; ac = Q[T[:, 2]] - Q[T[:, 0]]; T = np.where((ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0] < 0)[:, None], T[:, ::-1], T); z = J.sol(*Q.T); d, u_, o = J.place(*Q.T); k = (d < 12.2) & (u_ > im.a - .5) & (u_ < im.b + .5); z[k] = J.bande(u_[k], np.clip(o[k], -12, 12)); z = np.where(coupe & (u_ > fq - 12) & (u_ < fq - .1) & (o > 9.) & (o < 16.5), np.minimum(z, J.BAS - 1.2), z); z = RZ.creuser(u_, o, z);   # au bout du quai, la rive s'arrête au mur
+    u = couture(im); bords = np.concatenate([J.pos(u, np.full(len(u), 12.)), J.pos(u, np.full(len(u), -12.)), J.pos(u, np.full(len(u), 10.)), J.pos(u, np.full(len(u), -10.))]); e = [J.pos(np.full(9, q), np.linspace(-12, 12, 9)) for q in (im.a, im.b)]; fq = J.QUAIS[1][1]; coupe = im.a < fq < im.b; e += [J.pos(np.full(9, fq + q), np.linspace(10, 16, 9)) for q in (-.4, .3)] * coupe; fin = im.b > J.N - 2; bout = lambda q: (q - J.P[-1]) @ J.TA[-1]
+    if fin: a_, l_ = (v.ravel() for v in np.meshgrid([-.5, .3, 2., 4., 6.5, 9.5, 13.], np.linspace(-11, 11, 13), indexing="ij")); e.append(J.P[-1] + a_[:, None] * J.TA[-1] + l_[:, None] * J.GA[-1])   # la fin de la route, 25 m après l'arrivée : elle s'arrête en rond sur la rive ; avant, elle était coupée au-dessus du vide (30/12)
+    Q = np.concatenate([*r, bords, *e]); T = Delaunay(Q).simplices; m = Q[T].mean(1); d, u_, o = J.place(*m.T); T = T[(d > 11.6) | (u_ < im.a - .2) | (u_ > im.b + .2) | fin & (bout(m) > -.45)]
+    ab = Q[T[:, 1]] - Q[T[:, 0]]; ac = Q[T[:, 2]] - Q[T[:, 0]]; T = np.where((ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0] < 0)[:, None], T[:, ::-1], T); z = J.sol(*Q.T); d, u_, o = J.place(*Q.T); k = (d < 12.2) & (u_ > im.a - .5) & (u_ < im.b + .5); z[k] = J.bande(u_[k], np.clip(o[k], -12, 12))
+    if fin: k = (d < 13.5) & (bout(Q) > -.6); z[k] = J.sol(*Q[k].T) + .12 * liss(7, 3, d[k]) - .3 * (bout(Q[k]) < 0)
+    z = np.where(coupe & (u_ > fq - 12) & (u_ < fq - .1) & (o > 9.) & (o < 16.5), np.minimum(z, J.BAS - 1.2), z); z = RZ.creuser(u_, o, z);   # au bout du quai, la rive s'arrête au mur
     Q = np.c_[Q, z]
     if u0 < RZ.U1 + 420 and u1 > RZ.U0 - 420: V, t, *_ = RZ.nappe(); T = np.concatenate([T, t + len(Q)]); Q = np.concatenate([Q, V])   # les rizières au bord de la route
     return Q, T, A.query(Q[:, :2])[0]
+
+
+def dessus(P, I, q):
+    """la hauteur du sol dessiné en ces points ; les longs triangles à part : leur milieu est loin, on les ratait"""
+    l = np.linalg.norm((P[I] - P[I][:, [1, 2, 0]])[..., :2], axis=2).max(1); r = np.full(len(q), np.nan)
+    for a, b in ((0, 3), (3, 9), (9, 60)):
+        k = (l >= a) & (l < b)
+        if k.sum() > 45: r = np.fmax(r, _dessus(P, I[k], q))
+    return r
+def _dessus(P, I, q):
+    """la hauteur du sol dessiné (sommets x, y, z ; triangles) en ces points (x, y) ; nan : rien dessous"""
+    T = P[I].astype(float); a, b, c = T[:, 0], T[:, 1], T[:, 2]; D = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1]); k = np.abs(D) > 1e-6; a, b, c, D = a[k], b[k], c[k], D[k]; r = np.full(len(q), np.nan); K = cKDTree((a + b + c)[:, :2] / 3).query(q, k=40)[1]
+    for k in K.T: u = ((b[k, 1] - c[k, 1]) * (q[:, 0] - c[k, 0]) + (c[k, 0] - b[k, 0]) * (q[:, 1] - c[k, 1])) / D[k]; v = ((c[k, 1] - a[k, 1]) * (q[:, 0] - c[k, 0]) + (a[k, 0] - c[k, 0]) * (q[:, 1] - c[k, 1])) / D[k]; w = 1 - u - v; r = np.where(np.minimum(np.minimum(u, v), w) > -1e-4, np.fmax(r, u * a[k, 2] + v * b[k, 2] + w * c[k, 2]), r)
+    return r
 
 
 VERTS = np.array([(82, 128, 62), (140, 182, 68), (46, 92, 62)], float)

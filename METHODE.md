@@ -56,6 +56,18 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 | Bancs, poubelles, bornes qui flottent | rien ne les pose au sol | une petite ombre douce à leur pied (`ombres_des_objets`) |
 | Une clôture qui sort de nulle part au milieu d'un pré | elle commence dans l'image | la commencer derrière la caméra |
 | De petits tirets verts plats au bord de la route | une herbe rase cinq fois plus large que haute, vue d'un peu haut | jamais plus large que haute, ou presque (`TOUFFUE`, `col.js`) : rien à refaire dans le décor |
+| Une maison dont le plancher pend dans le vide derrière (jusqu'à 8 m, village du Japon) | posée à la hauteur de la route, sur un terrain qui descend | mesurer le sol sous toute la maison : plancher au-dessus du plus haut, soubassement sous le plus bas (`terrain`, `japon_lieux.py`) ; et une terrasse sous le village plutôt qu'une pente raide |
+| Un bandeau de pierre ou de bois où le dessin se répète, s'écrase ou montre celui d'à côté | une face plus haute que sa bande dans l'image des ouvrages | la couper en rangs entiers, ou tourner le bois dans sa longueur (`quad`, `japon_bati.py`) ; compter les faces qui débordent : 0 attendu |
+| Un mur blanc tout gris au soleil, ou ouvert au bout | ses faces regardent vers l'intérieur ; personne n'a fermé ses bouts | `dedans` du bon côté ; un bout de mur se ferme toujours |
+| Un arbre de crête dont la cime flotte dans le ciel | passé une certaine distance, il n'avait plus de tronc | un tronc à trois faces jusqu'à 260 m : presque rien à dessiner |
+| Un buisson clair suspendu dans le noir d'un sapin | planté dedans : on n'en voit qu'une boule | écarter les buissons des arbres dont les branches touchent le sol (`japon_semis.py`) |
+| La route coupée net au-dessus du vide après l'arrivée | les triangles du sol au-delà du dernier mètre étaient jetés | une fin arrondie posée sur le terrain ; toujours regarder 30 m après la ligne |
+| Un jour dans une berge raide | deux bandes de sol voisines qui n'ont pas les mêmes rangs | leur donner exactement les mêmes points de couture |
+| De grands triangles nets sur une paroi de roche | une couleur par facette | mélanger la couleur des facettes voisines à chaque coin (38 % la sienne, 62 % la moyenne) |
+| Une correction de l'atelier sans effet | la fabrication lancée avant garde en réserve (`dist/<circuit>-garde/`) l'ancien résultat sous le nouveau nom | ne jamais retoucher `atelier/` pendant une fabrication ; sinon effacer la réserve la plus récente avant de relancer |
+| Des feuilles seules en l'air, le ciel entre les arbres, après `couches.py` | un seuil de points trop haut pour un circuit dont les arbres sont faits de petites feuilles (le Japon) | y garder toutes les feuilles, ne trier que l'herbe (`PICS`) ; toujours passer `trous.py` après |
+| Une terre presque noire entre des cultures au soleil | l'ombre des rangs couvre tout le sol, et rien ne l'éclaire | un plancher de lumière (30 %) sur ce sol (`japon_sol.py`) |
+| Le bas de l'image nu sur les premiers mètres | rien n'est semé derrière la ligne de départ | y répéter les premières touffes en miroir (`derriere`, `japon_vert.py`) |
 
 À regarder aussi : objets qui se traversent ou flottent, pied d'une plante sur une pente, bas de l'image sur les premiers mètres d'un morceau (au petit col, un peu d'herbe y manque à 47 km/h), pluie, neige, menu, photos de fin.
 
@@ -97,7 +109,7 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 - Une plante retouchée se regarde seule en dix secondes, sans refaire le niveau : dessiner sa case et rien d'autre (toute la planche : 70 s ; tout le niveau : 20 min).
 - Pas de nuit : les points sur les phares ne la concernent pas. L'ombre des troncs, les touffes répétées et les ponts, si.
 
-**Le Japon** (5,2 km, neuf morceaux, une seule heure) : le plus chargé. Mêmes noms de matières que le petit col, code à lui (`japon.js`) ; `couches.py` et `japon_scintille.py` le connaissent. Pas encore lissé : la place se gagne d'abord en herbe. À essayer : peindre l'herbe avant le sol, comme au petit col. L'herbe apparaît à 61 m.
+**Le Japon** (5,2 km, neuf morceaux, une seule heure) : le plus chargé. Mêmes noms de matières que le petit col, code à lui (`japon.js`) ; `couches.py` et `japon_scintille.py` le connaissent. Bords lissés essayés le 30/12, non retenus : les bambous demandent 34 M de tours par image, et trier leurs feuilles n'en rend que 4. À essayer : peindre l'herbe avant le sol, comme au petit col. L'herbe apparaît à 61 m.
 
 **L'île grecque** (4,1 km, quatre morceaux, trois lumières à refaire **toujours ensemble**) : lissée. Mêmes noms de matières que la voie verte. Le seul autre niveau avec une nuit : y vérifier la route blanche et les touffes coupées (`phare.js` et `grece.js`). L'herbe apparaît vers 58 m.
 

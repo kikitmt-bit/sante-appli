@@ -3,7 +3,7 @@ la montagne et les nuages, des rangs de jeunes pousses. Tout est réglé sur la 
 import numpy as np
 import japon_pays as J
 from japon_pays import liss
-U0, PAS, NB = 1964., 27., 9; U1 = U0 + PAS * NB; E = U0 + PAS * np.arange(NB + 1)
+U0, PAS, NB = 1964., 27., 8; U1 = U0 + PAS * NB; E = U0 + PAS * np.arange(NB + 1)
 RANGS = {1: np.array([5.75, 20., 36.]), -1: np.array([5.75, 20., 36., 54.])}; BAISSE = {1: (.42, .80), -1: (.42, .24, .02)}
 v3 = lambda *a: np.array(a, float)
 
@@ -21,11 +21,11 @@ def nappe():
     """les diguettes et les fonds -> sommets (x, y, z), triangles ; les bassins pleins d'eau -> sommets, triangles"""
     V, T, W, S, n0, m0 = [], [], [], [], 0, 0; bosse = lambda e: [e - .85, e - .34, e + .34, e + .85]; LU = np.unique(np.r_[U0 - 5, U0 - 2, *[bosse(e) for e in E], *[(E[:-1] + PAS * f) for f in (.33, .67)], U1 + 2, U1 + 5])
     for c in (1, -1):
-        F = RANGS[c]; LO = np.r_[5.0, F[0] - .34, F[0] + .34, F[0] + .85, *[bosse(f) for f in F[1:]], F[-1] + 3, F[-1] + 7]; u, o = np.meshgrid(LU, LO, indexing="ij"); z = _sol(u, c * o); fond = np.zeros(u.shape, bool); H = np.full(u.shape, -99.)
+        F = RANGS[c]; LO = np.r_[4.95, 5.15, F[0] - .34, F[0] + .34, F[0] + .85, *[bosse(f) for f in F[1:]], F[-1] + 3, F[-1] + 7]; u, o = np.meshgrid(LU, LO, indexing="ij"); z = _sol(u, c * o); fond = np.zeros(u.shape, bool); H = np.full(u.shape, -99.)
         for i in range(NB):
             for k in range(len(F) - 1):
                 n = NIV[c][i, k]; autour = (u > E[i] - .5) & (u < E[i + 1] + .5) & (o > F[k] - .5) & (o < F[k + 1] + .5); coeur = (u > E[i] + .8) & (u < E[i + 1] - .8) & (o > F[k] + .8) & (o < F[k + 1] - .8); H[autour] = np.maximum(H[autour], n + .20); z[coeur] = n - .16; fond |= coeur
-        h = (H > -90) & ~fond; z[h] = np.where((np.abs(o[h] - F[0]) < .5) | (np.abs(o[h] - F[-1]) < .5) | (np.abs(u[h] - U0) < .5) | (np.abs(u[h] - U1) < .5), np.maximum(H[h], np.minimum(z[h] - .02, H[h] + .5)), H[h]); z[:, 0] = J.alt(LU) - .12; b = (u < U0 - 4) | (u > U1 + 4) | (o > F[-1] + 5); z[b] -= .25
+        h = (H > -90) & ~fond; z[h] = np.where((np.abs(o[h] - F[0]) < .5) | (np.abs(o[h] - F[-1]) < .5) | (np.abs(u[h] - U0) < .5) | (np.abs(u[h] - U1) < .5), np.maximum(H[h], np.minimum(z[h] - .02, H[h] + .5)), H[h]); z[:, 0] -= .35; z[:, 1] += .02; b = (u < U0 - 4) | (u > U1 + 4) | (o > F[-1] + 5); z[b] -= .25
         q = J.pos(u.ravel(), c * o.ravel()); V.append(np.c_[q, z.ravel()]); m, n = u.shape; i = (np.arange(m - 1)[:, None] * n + np.arange(n - 1)).ravel() + n0; t = np.concatenate([np.c_[i, i + 1, i + n + 1], np.c_[i, i + n + 1, i + n]]); T.append(t if c > 0 else t[:, ::-1]); n0 += m * n
         for i in range(NB):
             for k in range(len(F) - 1):

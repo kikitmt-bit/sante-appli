@@ -56,7 +56,7 @@ window.Gabarit = (function () {
   function relief(f, E, hu = .5, hv = .5) {
     const P = (u, v, e) => f(u, v, E(u, v) + e).p;
     return (u, v, e = 0) => { const s = f(u, v, 0), v1 = Math.min(v, 89), p = P(u, v, e), n = P(u + hu, v1, e).sub(P(u - hu, v1, e)).cross(P(u, v1 + hv, e).sub(P(u, v1 - hv, e)));
-      if (v > 89.5 || n.lengthSq() < 1e-16) n.copy(s.n); else { n.normalize(); if (n.dot(s.n) < 0) n.negate(); } return { p, n, os: s.os }; };
+      if (v > 89.5 || n.lengthSq() < 1e-16) n.copy(s.n); else { n.normalize(); if (n.dot(s.n) < 0) n.negate(); } return Object.assign(s, { p, n }); };
   }
 
   /* ===================== les coques (casques, casquette) =====================
@@ -215,5 +215,5 @@ window.Gabarit = (function () {
     g.userData.couleurs = this.cols; g.userData.os = this.os; if (this.w2.some(w => w > 0)) { g.userData.os2 = this.os2; g.userData.w2 = this.w2; } if (this.lisse) g.userData.normales = this.nor; if (this.coupe.some(c => c)) g.userData.coupe = this.coupe; return g;
   };
 
-  return { finesse, Fabrique, glisser, autour, osTorse, TETE, TORSE, DESSOUS, coque, moule, dirDe, angles, tete, torse, section, angleDe, formeTete, distTorse, normaleTete, relief, nappe, balayer, chemin, repere, RUBAN, ROND, courbe, lis, cl, D };
+  return { finesse, Fabrique, glisser, autour, osTorse, TETE, TORSE, DESSOUS, coque, moule, dirDe, angles, tete, torse, section, angleDe, formeTete, distTorse, normaleTete, relief, nappe, balayer, chemin, repere, RUBAN, ROND, courbe, douce, lis, cl, D };
 })();
