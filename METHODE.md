@@ -55,6 +55,7 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 | Une dalle, un trottoir en l'air au bout | son bord descend d'une hauteur fixe | le descendre jusqu'au sol |
 | Bancs, poubelles, bornes qui flottent | rien ne les pose au sol | une petite ombre douce à leur pied (`ombres_des_objets`) |
 | Une clôture qui sort de nulle part au milieu d'un pré | elle commence dans l'image | la commencer derrière la caméra |
+| De petits tirets verts plats au bord de la route | une herbe rase cinq fois plus large que haute, vue d'un peu haut | jamais plus large que haute, ou presque (`TOUFFUE`, `col.js`) : rien à refaire dans le décor |
 
 À regarder aussi : objets qui se traversent ou flottent, pied d'une plante sur une pente, bas de l'image sur les premiers mètres d'un morceau (au petit col, un peu d'herbe y manque à 47 km/h), pluie, neige, menu, photos de fin.
 

@@ -272,7 +272,7 @@ def maison_blanche(R):
     baie(m, ((a0 + a1) / 2 - .8, y + .95, b1), S, 1.6, 1.2)
     # la clôture : du grillage le long de l'herbe, le portillon, le muret et sa haie, le mur de l'aile, puis un muret à claire-voie ; le fond et les côtés ferment le jardin
     d0 = -3.35; bord = lambda s: (s, B(s, d0)); g0, g1 = 36.6, 37.7; fond = -MAISON[2]; debut, fin = MAISON[0] - u, MAISON[1] - u + 8.
-    L = [bord(s) for s in np.arange(debut, g0 - 1.5, 6.)] + [bord(g0 - .27)]
+    L = [bord(s) for s in np.arange(debut, g0 - 1.5, 6.)] + [bord(g0 - .19)]
     for p, q in zip(L, L[1:]): cloture(m, p, q, sol, 1.27, ACIER, FIL, "losanges", 2.4, gros=.035)
     portillon(m, bord(g0), bord(g1), sol(*bord((g0 + g1) / 2)), 1.7)
     for s in (g0 - .1, g1 + .12): p = bord(s); m.boite((p[0] - .16, y - .5, p[1] - .16), (p[0] + .16, y + 1.8, p[1] + .16), CHAUX, "b", cache=True)
