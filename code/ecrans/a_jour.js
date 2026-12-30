@@ -4,7 +4,7 @@
    une feuille, le vestiaire ou le salon ouverts, ni avec un vélo relié en Bluetooth (il faudrait le relier à la main). Une seule fois par version : si le site donne encore l'ancienne page, pas de boucle.
    Sans réseau, ou connexion au site expirée : rien ne se passe. */
 const A_JOUR = {cle: "bulle_version_essayee", enCours: false};
-const auCalme = () => !S.mode && MENU.ouvert && !MENU.feuille && MB.ecran !== "duo" && !VEST.el && $("panneau").hidden && !($("pVideo") && !$("pVideo").hidden) && !(BT.appareil && !CABLE.voulu);
+const auCalme = () => !S.mode && MENU.ouvert && !MENU.feuille && MB.ecran !== "duo" && !VEST.el && !OUVERT.el && !PHOTO.travail && $("panneau").hidden && !($("pVideo") && !$("pVideo").hidden) && !(BT.appareil && !CABLE.voulu);
 async function seMettreAJour() {
   if (A_JOUR.enCours || document.visibilityState !== "visible" || !auCalme()) return; A_JOUR.enCours = true;
   try {

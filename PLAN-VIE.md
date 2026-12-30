@@ -110,11 +110,11 @@ Kiki : 0,6 rencontre par heure, « c'est peut-être un peu extrême » ; les ois
 - La voie verte n'a que le jour ; les chiffres de ses autres heures sont prêts si elles y viennent.
 - Pas remesuré sur le vélo (mêmes bêtes que le 26/12, seulement plus d'oiseaux) : si Kiki sent un accroc, regarder d'abord l'arrivée d'une espèce. Revenir en arrière : `git revert d4f0c75`. Reste : son avis en roulant. Plus tard : des bêtes propres au Japon, rares, à choisir avec lui.
 
-## Le carnet de photos (idée de Kiki, 30/12) : trois photos d'essai faites, rien dans le jeu ; à construire après la 1.0
+## Le carnet de photos (idée de Kiki, 30/12) : dans le jeu depuis le 30/12
 Toucher une bête à l'écran du vélo la prend en photo ; le but, les collectionner toutes. Décidé avec lui :
 - Pendant la sortie : **seulement le petit clic de l'appareil**, rien qui alourdisse. Les photos se font après la sortie.
 - **La bête en grand, jamais un point au loin** ; cadrage moyen permis. « Ce qui est important, c'est d'avoir une jolie photo, même si elle est un peu trichée » : herbe ôtée ou ajoutée, fond flou, carte blanche.
-- Proposé, pas encore tranché : une petite icône allumée seulement quand une bête qu'il n'a pas est à l'écran ; toucher large ; une meilleure photo remplace l'ancienne ; un indice pour celles qui manquent ; ni points ni niveaux ; aucune bête qui vienne exprès.
+- Fait ainsi (carte blanche) : toucher large (la bête la plus proche du doigt) ; quatre photos gardées par animal, la plus récente devant ; un indice pour ceux qui manquent, sans leur nom ; ni points ni niveaux ; aucune bête qui vienne exprès. Pas fait, à lui demander après quelques sorties : une petite icône quand une bête qu'il n'a pas est à l'écran.
 - **Rien que des animaux** (Kiki, 30/12) : ni train, ni tracteur, ni ballon, ni parapente, ni rameurs ; les toucher ne fait rien.
 - **Style validé par Kiki le 30/12** (« là où tu as triché, c'est très bien ») : ce qui suit est la règle, pour toute bête présente ou à venir.
 
@@ -130,6 +130,13 @@ Toucher une bête à l'écran du vélo la prend en photo ; le but, les collectio
 
 **Une bête de plus** (le Japon) : la passer dans l'outil et la regarder avant de la mettre dans le jeu.
 `python outils/vie_carnet.py dossier renard@petit-col heron@voie-verte:4 herisson@petit-col/nuit chat@grece` (le numéro : le morceau de décor ; `--k 1` : un autre endroit). Essayé : les 21 scènes d'animaux, plus le tracteur et l'aviron ; au petit col, aussi le soir, la nuit, la neige et la pluie. Les quatre papillons : `papillons@petit-col --robe citron|blanc|azur|orange`.
-**Le papillon redessiné** (30/12, carte blanche de Kiki, `atelier/vie_papillon.py`) : quatre espèces de nos prés, le citron, la piéride, l'argus bleu et la petite tortue. Les ailes sont découpées, pas sculptées : un contour, puis des taches posées l'une sur l'autre. La forme fine et la fleur (posture « pose ») ne servent qu'à la photo ; en roulant, 80 triangles, et l'aile garde la lumière même levée. Au carnet, une seule case « papillon » ou quatre : à demander à Kiki. Pas encore en ligne.
+**Le papillon redessiné** (30/12, carte blanche de Kiki, `atelier/vie_papillon.py`) : quatre espèces de nos prés, le citron, la piéride, l'argus bleu et la petite tortue. Les ailes sont découpées, pas sculptées : un contour, puis des taches posées l'une sur l'autre. La forme fine et la fleur (posture « pose ») ne servent qu'à la photo ; en roulant, 80 triangles, et l'aile garde la lumière même levée. EN LIGNE le 30/12 (`7720c4f` ; revenir en arrière : `git revert 7720c4f`), pas mesuré sur l'écran du vélo.
 
-**Reste à faire dans le jeu** : noter au moment du toucher la bête, sa pose, sa place, l'heure et la météo ; relire ce morceau de décor à l'arrivée ; refaire le flou et l'eau dans la page (ici, c'est Python qui les fait) ; mesurer le temps d'une photo sur l'écran du vélo.
+**Dans le jeu** : `code/vie/photo.js` (toucher, noter, développer, ranger), `code/vie/tirage.js` (le flou et l'eau, sur un autre fil), `code/ecrans/album.js` (« Mes animaux » : le bouton de l'accueil, l'album, les tirages de l'arrivée).
+- **En roulant** : le clic (`declic`, `atelier/sons.py`) et 300 caractères notés (`bulle_photos_attente`) ; aucune image, aucun calcul. Son coupé : un petit appareil photo, une seconde. Une photo par animal et par rencontre, 12 au plus par sortie.
+- **À l'arrivée**, après les trois images de la sortie, une photo après l'autre. « Reprendre » ou « Rouler » arrête tout de suite, la photo en cours attend. S'il en reste, elles se font au menu, sur le même circuit et à la même heure : jamais une photo de nuit refaite en plein jour ; l'album dit lesquelles attendent. Trois échecs : on l'oublie.
+- **Envolée ou enfuie**, elle est photographiée là où on l'avait trouvée. Enfoncée dans le sol dessiné, elle est remontée juste assez.
+- **L'album** : 28 animaux, cinq pages (`PAGES_ALBUM`). Les images restent sur l'appareil où l'on roule (base « bulle_album »), jamais envoyées ; un autre appareil a donc son propre album.
+- **Une bête de plus** : sa ligne dans `PAGES_ALBUM`, et dans `QUI_EST` si sa sculpture ne porte pas son nom ; un engin va dans `PAS_BETES`. `tests/carnet.py cases` le vérifie.
+- `python tests/carnet.py [scènes] --images dossier` : toucher, finir, développer, ranger, dans le vrai jeu ; `tout1` puis `tout2` : chaque animal ; `suite`, `menu1`, `menu0` : repartir au milieu, ce qui attendait, l'appareil qui refuse de garder.
+- **Reste** : mesurer sur l'écran du vélo le temps d'une photo (4 à 6 s sur un ordinateur sans carte graphique) ; le Japon, quand il aura ses bêtes.

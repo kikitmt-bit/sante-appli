@@ -50,7 +50,7 @@ async function ouvrirPartage() {
   e.innerHTML = `<div class="p-image"></div><div class="p-dit"><h1></h1><div class="p-code"></div><p></p><button>Fermer</button></div>`; a.hidden = true; p.append(e); e.querySelector("button").onclick = () => { e.remove(); a.hidden = false; };
   const dire = (h, t, code = "") => { e.querySelector("h1").textContent = h; e.querySelector("p").textContent = t; e.querySelector(".p-code").innerHTML = code; };
   try {
-    dire("Je prépare ton image…", ""); await new Promise(r => setTimeout(r, 60)); c.toile = c.toile || await fabriquerCarte(c); if (!e.isConnected) return; e.querySelector(".p-image").append(c.toile); await envoyer();
+    dire("Je prépare ton image…", ""); await new Promise(r => setTimeout(r, 60)); c.toile = c.toile || await laisserLaPlace(() => fabriquerCarte(c)); developperArrivee(); if (!e.isConnected) return; e.querySelector(".p-image").append(c.toile); await envoyer();
   } catch (x) { console.error(x); dire("L'image n'a pas pu se faire", "Ta sortie, elle, est bien enregistrée."); }
   async function envoyer() {
     if (!c.partie) {
