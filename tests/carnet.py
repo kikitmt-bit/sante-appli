@@ -18,9 +18,11 @@ def une(q, a):
     with ouvrir(f"leger=1&diag=1&vent=0&cable=0&adversaires=0&vie=1&ciel=beau&ambiance={amb or 'jour'}&morceaux={m}", dossier=Path(a.page) / (c if c != "petit-col" else ""), taille=(1920, 1080) if a.grand else (1200, 800)) as (p, _):
         p.on("console", lambda x: D.append(x.text[:300]) if x.type in ("warning", "error") and "GL Driver" not in x.text and "Failed to load" not in x.text and "requestFullscreen" not in x.text else None); p.set_default_timeout(150000)
         p.wait_for_function("k => MORCEAU.L[k] && MORCEAU.L[k].pret", arg=m); p.wait_for_function("VIE.L && COUREUR.etat === 'pret'"); p.evaluate("lireAlbum()"); pas_a_pas(p)
-        r = p.evaluate(LIEU, [nom, a.k, 6, 3])
-        if not r: return q, False, "rien trouvé"
-        ou = p.evaluate(OU)
+        for k in range(4):   # une autre place, si la bête n'est pas à l'image de celle-là
+            r = p.evaluate(LIEU, [nom, a.k + k, 6, 3])
+            if not r: return q, False, "rien trouvé"
+            ou = p.evaluate(OU)
+            if ou and 0 < ou[1] < 800: break
         if not ou: return q, False, "pas à l'image"
         p.mouse.click(5, 400); vide = p.evaluate("pellicule().length"); p.mouse.click(ou[0], ou[1]); n1 = p.evaluate("pellicule().length"); p.mouse.click(ou[0], ou[1]); n2 = p.evaluate("pellicule().length"); poids = p.evaluate("JSON.stringify(pellicule()).length")
         avant = p.evaluate("[S.s, camera.fov, camera.near, scene.children.length]"); p.evaluate("document.getElementById('bFin').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}))")
