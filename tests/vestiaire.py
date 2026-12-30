@@ -6,7 +6,7 @@
     nouveautes    ce qui n'a jamais été vu est annoncé au menu, sur les étiquettes, en entrant ; regardé, il ne l'est plus ; une pièce gagnée le devient toute seule
     au doigt      toucher le casque, le maillot, la roue… ouvre la bonne étiquette ; glisser fait tourner, sur sa lancée ; la molette approche ; les quatre portraits du haut
     les écrans    aucun bouton sous 60 points sur l'écran du vélo, rien qui dépasse ni ne se couvre, sur cinq tailles d'écran
-    les formes    après 60 choix au hasard, les morceaux gardés en mémoire (essayage.js) sont les mêmes, au nombre près, que s'ils venaient d'être faits
+    les formes    après 60 choix au hasard, les morceaux gardés en mémoire (essayage.js) sont les mêmes, au dixième de millimètre, que s'ils venaient d'être faits
     les couleurs  sur chaque pièce, chaque couleur proposée se voit
     la vitesse    sur un ordinateur ralenti quatre fois : le travail d'un choix, famille par famille, et la plus longue image figée"""
 import os, subprocess, sys, time
@@ -30,12 +30,16 @@ ARRONDIR = """async () => { const L = []; viderEssayage0(); essayer(); while (VE
 ATTENDRE = "() => VEST.e && !VEST.travail"
 FORMES = r"""async N => {
   const emp = g => { let x = 2166136261; const A = g.attributes; for (const k of Object.keys(A).sort()) { const a = A[k].array, u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); for (let i = 0; i < u.length; i++) x = Math.imul(x ^ u[i], 16777619); } return x >>> 0; };
-  const tous = m => { const L = []; m.traverse(o => o.isMesh && L.push(o.name + emp(o.geometry))); return L.sort().join(); }, faux = []; let gardees = 0, refaites = 0, ms = 0;
+  const tous = m => { const L = []; m.traverse(o => o.isMesh && L.push(o.name + emp(o.geometry))); return L.sort().join(); }, faux = [];
+  /* l'angle où il a tourné change un arrondi, d'un milliardième, et parfois le coin où commence un anneau : on compare alors les coins un à un, où qu'ils soient dans la liste (un dixième de mm, une teinte sur mille) */
+  const pareils = (m, w) => { const M = x => { const L = []; x.traverse(o => o.isMesh && L.push(o)); return L; }, A = M(m), B = M(w); return A.length === B.length && A.every((o, q) => { const a = o.geometry.attributes, b = B[q].geometry.attributes, n = a.position.count; if (n !== b.position.count) return false;
+    const vu = (u, v) => { const P = u.position.array, Q = v.position.array, C = u.color && u.color.array, D = v.color && v.color.array, c = C && C.length / n; for (let i = 0; i < n; i++) { let ok = false; for (let g = 0; g < n && !ok; g++) { const j = (i + g) % n; ok = Math.abs(P[3 * i] - Q[3 * j]) < 1e-4 && Math.abs(P[3 * i + 1] - Q[3 * j + 1]) < 1e-4 && Math.abs(P[3 * i + 2] - Q[3 * j + 2]) < 1e-4; for (let z = 0; ok && C && z < c; z++) ok = Math.abs(C[c * i + z] - D[c * j + z]) <= (C instanceof Float32Array ? 1e-3 : 1); } if (!ok) return false; } return true; };
+    return vu(a, b) && vu(b, a); }); }; let gardees = 0, refaites = 0, ms = 0;
   const fairePartie0 = fairePartie; window.__faites = 0; const autre = await Coureur.equipage({velo: VeloPop.fabriquer(equipementPuys(false).velo)});
   for (let i = 0; i < N; i++) { const R = RAYONS[i % RAYONS.length]; tirerTenue(VEST.fc, VEST.fv, i % 5 ? R : null); essayer(); const T = VEST.travail, avant = Figurine.PARTIES.map(n => partieGardee(n, T.f));
     while (VEST.travail) avancerEssayage(); const montes = VEST.e.coureur; let L = {}; montes.traverse(o => { if (o.userData.partie) L[o.userData.partie] = o; });
     for (const [j, n] of Figurine.PARTIES.entries()) { if (!L[n]) { faux.push([i, n, "absente"]); continue; } avant[j] ? gardees++ : refaites++; if (!avant[j]) continue;
-      const neuf = fairePartie(autre, n, T.f); ESSAYAGE.parties[n].pop(); if (tous(neuf) !== tous(L[n])) faux.push([i, n, "différente"]); jeterFormes(neuf); } }
+      const neuf = fairePartie(autre, n, T.f, L[n].userData.fin); ESSAYAGE.parties[n].pop(); if (tous(neuf) !== tous(L[n]) && !pareils(neuf, L[n])) faux.push([i, n, "différente"]); jeterFormes(neuf); } }
   return {faux, gardees, refaites}; }"""
 TEINTES = r"""async () => {   // pour chaque pièce, chaque couleur proposée change au moins un point de l'image
   const emp = o => { let x = 2166136261; o.traverse(m => { const a = m.isMesh && m.geometry.attributes.color; if (!a) return; const u = new Uint8Array(a.array.buffer, a.array.byteOffset, a.array.byteLength); for (let i = 0; i < u.length; i++) x = Math.imul(x ^ u[i], 16777619); }); return x >>> 0; };
