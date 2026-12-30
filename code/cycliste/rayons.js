@@ -35,7 +35,7 @@ const OREILLE_NUE = f => { const [q, dit] = TETE_NUE(f) || [{}, ""], c = /^(long
 const DOS_LIBRE = f => (f.extras || []).length ? [{extras: []}, "Sans rien sur le dos, le temps de choisir."] : null;
 const PIEDS_LIBRES = f => /^(pantalon|salopette)$/.test(f.bas) ? [{bas: "short"}, "En short, le temps de choisir."] : null;
 /* la troisième couleur du haut ne sert ni à ces coupes (pas de liseré de manche), ni à ces dessins : ensemble, sa pastille ne changerait rien, on ne la montre pas */
-const DETAIL = c => !(["long", "veste", "chemise", "pull", "debardeur"].includes(c.haut) && ["uni", "pois"].includes(c.motif));
+const DETAIL = c => !(["long", "veste", "blouson", "chemise", "pull", "debardeur"].includes(c.haut) && ["uni", "pois"].includes(c.motif));
 const RAYONS = [
   {nom: "Tête", titre: "Sur la tête", image: "tete", familles: [
     {k: "tete", nom: "Casques", vue: "tete", teintes: [["tete_couleur", null, "Sa couleur", f => f.tete !== "aucun"]]},
@@ -56,7 +56,7 @@ const RAYONS = [
     {k: "extras", nom: "Au dos", images: "dos", vue: "dos"},
     {k: "gants", nom: "Gants", vue: "mains", teintes: [["gants_couleur", null, "Leur couleur", f => f.gants !== "aucun"]]}]},
   {nom: "Jambes", titre: "En bas", image: "bas", familles: [
-    {k: "bas", nom: "Bas", vue: "bas", teintes: [["bas_couleurs", 0, "Tissu"], ["bas_couleurs", 1, "Bande", f => f.bas !== "pantalon"]]},
+    {k: "bas", nom: "Bas", vue: "bas", teintes: [["bas_couleurs", 0, "Tissu"], ["bas_couleurs", 1, "Bande", f => !["pantalon", "bermuda"].includes(f.bas)]]},
     {k: "chaussettes", nom: "Chaussettes", vue: "pieds", sans: PIEDS_LIBRES, teintes: [["chaussettes_couleur", null, "Leur couleur", f => f.chaussettes !== "aucune"]]},
     {k: "chaussures", nom: "Chaussures", vue: "pieds", teintes: [["chaussures_couleur", null, "Leur couleur"]]}]},
   {nom: "Cadre", titre: "Le cadre", image: "cadre", familles: [
