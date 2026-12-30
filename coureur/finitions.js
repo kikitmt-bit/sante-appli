@@ -1,8 +1,9 @@
 /* ============ les finitions de peinture du garage ============
    Une finition = une ligne de FINITIONS_VELO ; elle va sur tous les cadres et toutes les fourches, parce qu'elle travaille sur leurs formes déjà faites.
      teintes(c)             les couleurs du vélo, retouchées (mat)
-     peindre(g, hex, o)     une forme peinte de la couleur du cadre (ou du filet) → la liste de ses morceaux [forme, couleur] ; o : { C1, C2, dir } (dir : la direction, [vers l'avant, vers le haut])
-   Ce qui se peint « à bord net » passe par motif, comme le flanc d'un pneu (matieres.js) : 5 le reflet, 6 le caméléon, 7 la rouille ; aucun calcul de plus par point. */
+     peindre(g, hex, o)     une forme peinte de la couleur du cadre (ou du filet) → la liste de ses morceaux [forme, couleur] ; o : { C1, C2, dir } (dir : la direction, [vers l'avant, vers le haut] ; pres(a, b) : a au vestiaire, b en roulant)
+     vernis                 ce que la peinture renvoie de lumière : 0 rien (mate), .3 une lueur (satinée), .95 une vraie laque, où le ciel se reflète
+   La sorte de peinture passe par motif, coin par coin (matieres.js) : 6 le caméléon, 7 la rouille, 9 + le vernis pour toutes les autres. */
 const FINITIONS_VELO = (function () {
   "use strict";
   const melange = (a, b, k) => "#" + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
@@ -35,22 +36,23 @@ const FINITIONS_VELO = (function () {
   }
   const marquer = (g, f) => { const P = g.attributes.position, N = g.attributes.normal, a = new Float32Array(P.count); for (let i = 0; i < P.count; i++) a[i] = f(P.getX(i), P.getY(i), P.getZ(i)); g.setAttribute("motif", new THREE.BufferAttribute(a, 1)); return g; };
 
+  const SOUDURES = [[0, .266], [.42, .70], [.385, .80], [-.14, .745], [-.41, .336], [.57, .34]];   // là où l'eau reste
   return {
-    satine: { nom: "Satinée" },
+    satine: { nom: "Satinée", vernis: .32 },
     /* poudrée, sans éclat ; le filet se fond ton sur ton */
-    mat: { nom: "Mate", teintes: c => { const p = melange(c.cadre, "#7F8388", .2); return Object.assign({}, c, { cadre: p, cadre2: melange(p, new THREE.Color(c.cadre).getHSL({}).l > .45 ? "#1C1C22" : "#F2F0E8", .24) }); } },
-    /* laquée : un reflet net qui court le long des tubes, du côté du soleil */
-    brillant: { nom: "Brillante", peindre: (g, hex) => [[marquer(aPlat(g), () => 5), hex]] },
-    /* l'avant d'une couleur, l'arrière de l'autre, un filet entre les deux ; coupé dans l'axe de la fourche */
-    deux: { nom: "Deux couleurs", peindre(g, hex, { C1, C2, dir }) { const [a, b] = hex === C1 ? [C1, C2] : [C2, C1], h = aPlat(g), T = trancher(h, (x, y, z) => (z - dir.O[0]) * -dir.D[1] + (y - dir.O[1]) * dir.D[0], [-.262, -.246, -.228]); let p = true;
-        return T.map((t, i) => [t, i % 2 ? b : a]).filter(([t]) => t.length).map(([t, c]) => { const r = refaire(h, t, p); p = false; return [r, c]; }); } },
+    mat: { nom: "Mate", vernis: 0, teintes: c => { const p = melange(c.cadre, "#7F8388", .2); return Object.assign({}, c, { cadre: p, cadre2: melange(p, new THREE.Color(c.cadre).getHSL({}).l > .45 ? "#1C1C22" : "#F2F0E8", .24) }); } },
+    /* laquée, plusieurs couches : l'horizon se reflète le long des tubes, le soleil y fait un point vif */
+    brillant: { nom: "Brillante", vernis: .97 },
+    /* l'avant d'une couleur, l'arrière de l'autre ; on passe de l'une à l'autre par des bandes en biais, de plus en plus larges ; les filets du cadre s'effacent : une seule idée à la fois */
+    deux: { nom: "Deux couleurs", vernis: .6, peindre(g, hex, { C1, C2, dir, pres }) { const h = aPlat(g), T = trancher(h, (x, y, z) => (z - dir.O[0]) * .91 + (y - dir.O[1]) * .415, pres([-.327, -.319, -.302, -.286, -.276], [-.322, -.306, -.280])); let p = true;
+        return T.map((t, i) => [t, i % 2 ? C1 : C2]).filter(([t]) => t.length).map(([t, c]) => { const r = refaire(h, t, p); p = false; return [r, c]; }); } },
     /* du filet, en bas, à la couleur du cadre, en haut : on le voit aussi de dos, sur les haubans */
-    degrade: { nom: "Dégradée", peindre(g, hex, { C1, C2 }) { if (hex !== C1) return [[g, hex]]; const h = aPlat(g), P = h.attributes.position, a = new THREE.Color(C1), b = new THREE.Color(C2), c = new THREE.Color(), D = new Float32Array(P.count * 3);
+    degrade: { nom: "Dégradée", vernis: .5, peindre(g, hex, { C1, C2 }) { if (hex !== C1) return [[g, hex]]; const h = aPlat(g), P = h.attributes.position, a = new THREE.Color(C1), b = new THREE.Color(C2), c = new THREE.Color(), D = new Float32Array(P.count * 3);
         for (let i = 0; i < P.count; i++) { c.copy(b).lerp(a, Math.max(0, Math.min(1, (P.getY(i) - .33) / .44))); D.set([c.r, c.g, c.b], i * 3); } h.userData.teintes = D; return [[h, hex]]; } },
-    /* elle change de couleur selon l'angle : celle du cadre de face, celle du filet sur les bords */
-    cameleon: { nom: "Caméléon", peindre(g, hex, { C1, C2 }) { const s = new THREE.Color(C2).getHSL({}), t = s.s > .25 && s.l < .85 ? s.h : (new THREE.Color(C1).getHSL({}).h + .42) % 1; return hex === C1 ? [[marquer(aPlat(g), () => 6 + Math.min(.99, t)), hex]] : [[g, hex]]; } },
-    /* oubliée dehors : la peinture passe, la rouille la mange par plaques, surtout vers le bas */
-    rouille: { nom: "Rouillée", teintes: c => Object.assign({}, c, { cadre: melange(c.cadre, "#A8A08C", .3), cadre2: melange(c.cadre2, "#A8A08C", .3) }),
-      peindre(g, hex) { const h = aPlat(g), r = refaire(h, raffiner(coins(h), .1), true); return [[marquer(r, (x, y, z) => 7 + Math.max(0, Math.min(.99, .56 + .3 * ((Math.sin(z * 47 + y * 38 + x * 110) + Math.sin(y * 61 - z * 43 + x * 150 + 1.7)) * .6 - .38 - (y - .5) * .9)))), hex]]; } },
+    /* nacrée : de face, la couleur du cadre ; vers les bords, elle glisse vers les teintes voisines (l'orange vers le rose puis le violet, le bleu vers le violet puis le rose) */
+    cameleon: { nom: "Caméléon", vernis: .8, peindre(g, hex) { const s = new THREE.Color(hex).getHSL({}), h = s.s < .15 ? .5 : s.h, monte = h > .25 && h < .7; return [[marquer(aPlat(g), () => 6 + (Math.min(.98, h) + (monte ? 0 : 1)) / 2), hex]]; } },
+    /* oubliée dehors : la peinture passe, la rouille la mange depuis les soudures et vers le bas ; un coeur brun, un bord orangé (matieres.js, ROUILLE) */
+    rouille: { nom: "Rouillée", vernis: 0, teintes: c => Object.assign({}, c, { cadre: melange(c.cadre, "#A8A08C", .3), cadre2: melange(c.cadre2, "#A8A08C", .3) }),
+      peindre(g, hex) { const h = aPlat(g), r = refaire(h, raffiner(coins(h), .13), true); return [[marquer(r, (x, y, z) => 7 + Math.max(0, Math.min(.99, .56 + .3 * ((Math.sin(z * 47 + y * 38 + x * 110) + Math.sin(y * 61 - z * 43 + x * 150 + 1.7)) * .55 - .62 - (y - .5) * .7 + 1.1 * Math.exp(-11 * Math.min(...SOUDURES.map(([u, v]) => Math.hypot(z - u, y - v)))))))), hex]]; } },
   };
 })();

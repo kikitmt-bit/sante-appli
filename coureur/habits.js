@@ -54,9 +54,9 @@ const HABITS = (function () {
     /* la chemise : le premier bouton ouvert, un col à deux pointes pareilles, rabattu tout autour du cou ; le dos uni */
     chemise: { nom: "Chemise", fin: .56, ep: (u, y) => .008 + .013 * lis(1.36, .99, y), ample: .012, poignet: "libre", nu: p => p.z < .02 ? -1 : p.y - (1.402 + Math.abs(p.x) * 1.55), nuEst: "peau", faire(o) {
       const l = o.clair(o.c1, .12), f = o.sombre(o.c1, .62);
-      // u : l'angle au cou ; vers l'avant, la chute du col part de biais : sa pointe finit à 5 cm du milieu
+      // u : l'angle au cou ; vers l'avant, la chute du col part de biais : sa pointe finit à 5 cm du milieu ; aussi large devant que sur l'épaule (Kiki, 30/12)
       const vus = new Map(), tombes = new Map(), pas = (2 * PI - .54) / 34;
-      const tombe = u => { const c = Math.round(u * 1e4); if (!tombes.has(c)) { const s = Math.sin(u) < 0 ? -1 : 1, a = milieu(u), k = Math.max(0, Math.min(1, (1.35 - a) / 1.2)); tombes.set(c, o.tombe(s * (a + .30 * k * k), .018 + .015 * Math.pow(k, 1.6), .0055)); } return tombes.get(c); };
+      const tombe = u => { const c = Math.round(u * 1e4); if (!tombes.has(c)) { const s = Math.sin(u) < 0 ? -1 : 1, a = milieu(u), k = Math.max(0, Math.min(1, (1.35 - a) / 1.2)); tombes.set(c, o.tombe(s * (a + .30 * k * k), .018 - .0052 * Math.sin(Math.PI * Math.pow(k, 1.1)) + .0032 * Math.pow(k, 5), .0055)); } return tombes.get(c); };
       const bordDe = u => { const m = tombe(u); if (milieu(u) < .5) return m;   // le bord, en courbe douce par-dessus l'épaule : la moyenne de ses voisins, reposée sur le tissu
         const q = [-2, -1, 0, 1, 2].reduce((v, i) => v.add(tombe(u + i * pas).p), o.V()).multiplyScalar(.2), t = o.rayon(Math.atan2(q.x, q.z), Math.atan2(q.y - 1.43, Math.hypot(q.x, q.z)) * 180 / PI, .0055); return Object.assign({}, m, { p: t.p, n: t.n || m.n }); };
       const L = u => { if (vus.has(u)) return vus.get(u); const a = milieu(u), av = lis(1.15, .16, a), g = Math.exp(-Math.pow((a - 1.45) / .5, 2)), bord = bordDe(u), pli = [.020 + .004 * g, 1.522 - .012 * av + .013 * g, .1];

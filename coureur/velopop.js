@@ -65,7 +65,7 @@ window.VeloPop = (function () {
 
   /* ---------- le catalogue des pièces (nom affiché, et « gagner » : comment on l'obtient, à décider avec Kiki) ---------- */
   const PIECES = {
-    cadre: { nom: "Cadre", choix: Object.assign({ route: "Route" }, ...Object.keys(CADRES_VELO).map(k => ({ [k]: CADRES_VELO[k].nom }))) },
+    cadre: { nom: "Cadre", choix: Object.assign({}, ...Object.keys(CADRES_VELO).map(k => ({ [k]: CADRES_VELO[k].nom }))) },
     finition: { nom: "Peinture", choix: Object.fromEntries(Object.keys(FINITIONS_VELO).map(k => [k, FINITIONS_VELO[k].nom])) },
     roues: { nom: "Roues", choix: Object.fromEntries(Object.keys(ROUES_VELO).map(k => [k, ROUES_VELO[k].nom])) },
     pneus: { nom: "Pneus", choix: { noir: "Noirs", creme: "Flancs caramel", ivoire: "Flancs crème", flancs: "Flancs de couleur", bande: "Bande de couleur", couleur: "Tout en couleur", crampons: "À crampons" } },
@@ -87,6 +87,10 @@ window.VeloPop = (function () {
   const couleur = h => new THREE.Color(h);
   let FIN = 1;   // 2 : deux fois plus de côtés à tout ce qui est rond, pour voir le vélo de près (fabriquer, affiner de vestiaire.js)
   const pans = n => n < 6 ? n : n * FIN;   // un rayon de roue (quatre côtés) reste ce qu'il est
+  const pres = (a, b) => FIN > 1 ? a : b;   // ce qu'on fait de près (au vestiaire), et en roulant : la même forme, moins de coins
+  /* la matière d'un coin (motif : matieres.js). Un métal se reconnaît à sa couleur : 8 + son poli ; la peinture du cadre reçoit 9 + son vernis (finitions.js) */
+  const METAUX = { "#DDE2EA": 8.9, "#D8DCE2": 8.9, "#C9CED6": 8.5, "#B9BFC8": 8.5, "#B4BAC2": 8.35, "#9EA4AC": 8.35, "#8E949C": 8.35, "#E0B04A": 8.75, "#C98B4E": 8.7, "#6F7680": 8.6 };   // les trois derniers : l'or, le cuivre, l'acier sombre
+  const marquer = (g, m) => { g.setAttribute("motif", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(m), 1)); return g; };
   function peint(g, hex) {
     const { lisse, teintes } = g.userData, I = g.index; g = I ? g.toNonIndexed() : g; Object.assign(g.userData, { lisse, teintes: teintes && I ? Float32Array.from({ length: I.count * 3 }, (_, i) => teintes[I.getX((i / 3) | 0) * 3 + i % 3]) : teintes }); if (g.attributes.uv) g.deleteAttribute("uv"); if (g.attributes.uv2) g.deleteAttribute("uv2");
     const n = g.attributes.position.count, a = new Float32Array(n * 3);
@@ -94,21 +98,23 @@ window.VeloPop = (function () {
       for (let i = 0; i < n; i += 3) { const k = i * 3, h = hex((q[k] + q[k + 3] + q[k + 6]) / 3, (q[k + 1] + q[k + 4] + q[k + 7]) / 3, (q[k + 2] + q[k + 5] + q[k + 8]) / 3), c = T[h] = T[h] || couleur(h); for (let j = 0; j < 3; j++) a.set([c.r, c.g, c.b], k + j * 3); } }
     else if (g.userData.teintes) a.set(g.userData.teintes);   // une couleur par coin (la peinture dégradée)
     else { const c = couleur(hex); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } }
-    g.setAttribute("color", new THREE.BufferAttribute(a, 3)); if (!g.attributes.motif) g.setAttribute("motif", new THREE.BufferAttribute(new Float32Array(n), 1));
+    g.setAttribute("color", new THREE.BufferAttribute(a, 3)); if (!g.attributes.motif) marquer(g, typeof hex === "string" && METAUX[hex] || 0);
     if (!g.userData.lisse) g.computeVertexNormals(); return g;
   }
   /* un tube qui suit des points, d'un seul tenant : un anneau de n côtés par point, de vraies normales rondes (la limite de l'ombre court le long du tube, au lieu
      de sauter d'une facette à l'autre), aucune rotule ni bout caché aux raccords. r : son rayon, ou un rayon par point ; {x, y} : un tube ovale (x en largeur, y dans le plan du vélo). bouts : 0 ouvert, 1 fermé au départ, 2 à l'arrivée,
      3 des deux côtés. Un bout enfermé dans une autre pièce est retiré tout seul (enfouis). */
-  function tuyau(pts, r, n = 8, bouts = 3) {
-    n = pans(n);
+  /* biais : par point, de combien l'anneau s'avance d'un côté (un nombre : une coupe en biais ; { p } : une pointe au milieu de chaque flanc) : c'est ce qui dessine les bandes obliques et les flèches de la peinture */
+  function tuyau(pts, r, n = 8, bouts = 3, biais) {
+    n = pans(n); const avance = (k, sa) => { const b = biais && biais[k]; return !b ? 0 : b.p ? b.p * (1 - 2 * Math.abs(sa)) : b * sa; };
     const m = pts.length, R = k => Array.isArray(r) ? r[k] : r, X = k => R(k).x || R(k), Y = k => R(k).y || R(k), p = [], no = [], ix = [], d = k => pts[Math.min(m - 1, k + 1)].clone().sub(pts[Math.max(0, k - 1)]).normalize();
     let ax = d(0), u = Math.abs(ax.x) > .9 ? V3(0, 1, 0) : V3(1, 0, 0); u.addScaledVector(ax, -u.dot(ax)).normalize();
     for (let k = 0; k < m; k++) {
       const a2 = d(k); u.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(ax, a2)).addScaledVector(a2, -u.dot(a2)).normalize(); ax = a2; const w = ax.clone().cross(u);
+      const ref = biais && Math.abs(ax.x) < .9 ? ax.clone().cross(V3(1, 0, 0)).normalize() : null;   // la coupe en biais se mesure dans le plan du vélo, même quand le tube a tourné sur lui-même
       const pli = k && k < m - 1 ? 1 / Math.max(.7, pts[k + 1].clone().sub(pts[k]).normalize().dot(ax)) : 1;   // au coude, l'anneau s'ouvre juste assez pour que le tube garde son épaisseur
       for (let i = 0; i < n; i++) { const a = (i + .5) / n * 2 * PI, ca = Math.cos(a), sa = Math.sin(a), q = u.clone().multiplyScalar(ca / X(k)).addScaledVector(w, sa / Y(k)).normalize(); no.push(q.x, q.y, q.z);
-        q.copy(u).multiplyScalar(ca * X(k)).addScaledVector(w, sa * Y(k)).multiplyScalar(pli).add(pts[k]); p.push(q.x, q.y, q.z); }
+        q.copy(u).multiplyScalar(ca * X(k)).addScaledVector(w, sa * Y(k)).multiplyScalar(pli).add(pts[k]); if (biais) q.addScaledVector(ax, avance(k, ref ? ca * u.dot(ref) + sa * w.dot(ref) : sa)); p.push(q.x, q.y, q.z); }
     }
     for (let k = 0; k < m - 1; k++) for (let i = 0; i < n; i++) { const A = k * n + i, B = k * n + (i + 1) % n; ix.push(A, B, B + n, A, B + n, A + n); }
     const bout = (k, s) => { const o = p.length / 3, v = d(k).multiplyScalar(s); for (let i = 0; i < n; i++) { p.push(...p.slice((k * n + i) * 3, (k * n + i) * 3 + 3)); no.push(v.x, v.y, v.z); } for (let i = 1; i < n - 1; i++) s > 0 ? ix.push(o, o + i, o + i + 1) : ix.push(o, o + i + 1, o + i); };
@@ -175,16 +181,17 @@ window.VeloPop = (function () {
     return bouge ? out : null;
   }
   /* ---- les outils des cadres (cadres.js) : trait = le nombre de côtés de la forme qui sert au trait d'encre (dessinée deux fois : elle a droit à moins de côtés, et sans bouts) ; 0 : pas de trait */
-  function tube(L, pts, r, hex, { n = 8, bouts = 3, trait = 6, tag, droit } = {}) {   // droit : un tube droit coupé en morceaux pour sa peinture (son contour n'a besoin que des deux bouts)
+  function tube(L, pts, r, hex, { n = 8, bouts = 3, trait = 6, tag, droit, biais } = {}) {   // droit : un tube droit coupé en morceaux pour sa peinture (son contour n'a besoin que des deux bouts)
     const contour = () => trait ? droit ? contourTube([pts[0], pts[pts.length - 1]], Array.isArray(r) ? [r[0], r[r.length - 1]] : r, n, trait) : contourTube(pts, r, n, trait) : null;
     pts = pts.map(q => q.isVector3 ? q : P(...q));
-    if (Array.isArray(hex)) {   // plusieurs couleurs le long du tube : [[jusqu'où (0 à 1), couleur], …], coupé net
+    if (Array.isArray(hex)) {   // plusieurs couleurs le long du tube : [[jusqu'où (0 à 1), couleur, sa coupe (tuyau, biais)], …], coupé net
       const l = [0]; for (let i = 1; i < pts.length; i++) l.push(l[i - 1] + pts[i].distanceTo(pts[i - 1])); const R = i => Array.isArray(r) ? r[i] : r, mix = (a, b, t) => a.x || b.x ? { x: (a.x || a) + ((b.x || b) - (a.x || a)) * t, y: (a.y || a) + ((b.y || b) - (a.y || a)) * t } : a + (b - a) * t;
       const en = d => { let i = 0; while (i < pts.length - 2 && d > l[i + 1]) i++; const t = (d - l[i]) / (l[i + 1] - l[i]); return [pts[i].clone().lerp(pts[i + 1], t), mix(R(i), R(i + 1), t)]; };
-      let a = 0; hex.forEach(([t, h], k) => { const d0 = a * l[l.length - 1], d1 = t * l[l.length - 1], Q = [en(d0)]; for (let i = 0; i < pts.length; i++) if (l[i] > d0 + .004 && l[i] < d1 - .004) Q.push([pts[i], R(i)]); Q.push(en(d1));
-        tube(L, Q.map(q => q[0]), Q.map(q => q[1]), h, { n, bouts: (k ? 0 : bouts & 1) | (k === hex.length - 1 ? bouts & 2 : 0), trait: 0, tag }); if (!k) L[L.length - 1][0].userData.contour = contour(); a = t; }); return;
+      const marge = b => .004 + (b ? Math.abs(b.p || b) : 0);
+      let a = 0, ba = 0; hex.forEach(([t, h, b = 0], k) => { const d0 = a * l[l.length - 1], d1 = t * l[l.length - 1], Q = [en(d0)]; for (let i = 0; i < pts.length; i++) if (l[i] > d0 + marge(ba) && l[i] < d1 - marge(b)) Q.push([pts[i], R(i)]); Q.push(en(d1));
+        tube(L, Q.map(q => q[0]), Q.map(q => q[1]), h, { n, bouts: (k ? 0 : bouts & 1) | (k === hex.length - 1 ? bouts & 2 : 0), trait: 0, tag, biais: ba || b ? Q.map((_, i) => i ? i === Q.length - 1 ? b : 0 : ba) : null }); ba = b; if (!k) L[L.length - 1][0].userData.contour = contour(); a = t; }); return;
     }
-    const g = tuyau(pts, r, n, bouts); g.userData.contour = contour(); L.push(tag ? [g, hex, "fort", tag] : [g, hex, "fort"]);
+    const g = tuyau(pts, r, n, bouts, biais); g.userData.contour = contour(); L.push(tag ? [g, hex, "fort", tag] : [g, hex, "fort"]);
   }
   // une tôle découpée dans le plan du vélo : son bord [[u, v], …], sa place en largeur, son épaisseur
   function tole(L, bord, x, e, hex, { trait = true, tag } = {}) {
@@ -193,8 +200,11 @@ window.VeloPop = (function () {
     for (let i = 0; i < n; i++) { const a = B[i], b = B[(i + 1) % n]; met(a, -e / 2); met(b, e / 2); met(b, -e / 2); met(a, -e / 2); met(a, e / 2); met(b, e / 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); if (!trait) g.userData.contour = null; L.push(tag ? [g, hex, "fort", tag] : [g, hex, "fort"]);
   }
+  // la même en beau : bords arrondis, faces un peu bombées, percée si on veut (plaqueG)
+  function plaque(L, bord, x, e, hex, { trous, tag, ...o } = {}) { const g = plaqueG(V3(x, 0, 0), bord, e, trous, o); L.push(tag ? [g, hex, "fort", tag] : [g, hex, "fort"]); }
   // une base ou un hauban de A à B (ovale ou rond), qui contourne le pneu ; par : des points de passage [u, v, x] pour un tube courbé
   function hauban(L, A, B, r, hex, o = {}) {
+    o = Object.assign({ n: pres(8, 6) }, o);
     const A0 = P(...A), B0 = P(...B), rx = r.x || r, base = o.par ? courbe([A0, ...o.par.map(q => P(...q)), B0], 13) : ligne(A0, B0, 14), d = degager(base, rx, .013);
     if (!d) return tube(L, o.par ? courbe([A0, ...o.par.map(q => P(...q)), B0], 8) : [A0, B0], r, hex, o);
     const lisse = courbe(d.filter((_, i) => i % 2 === 0), 9); tube(L, degager(lisse, rx, .016) || lisse, r, hex, o);
@@ -212,8 +222,8 @@ window.VeloPop = (function () {
   // la tige de selle, de S(t) à la selle, et son chariot
   function tige(L, t, r, hex, { chariot = "#3A3C44", ...o } = {}) { tube(L, [long(BB, D_SELLE, t), long(SELLE, D_SELLE, -.012)], r, hex, o); L.push([boiteG(P(...long(SELLE, D_SELLE, -.012)), .05, .022, .07), chariot, "fort"]); }
   // tout ce dont un cadre a besoin : S(t) = le point à t mètres du boîtier, le long du tube de selle ; T(t) = à t mètres du haut de la douille, le long de la direction
-  const etabli = (L, f, c) => ({ L, f, c, C1: c.cadre, C2: c.cadre2, BB, AR, AV, HB, HT_HAUT, SELLE, EC, ROUES, P, V3, S: t => long(BB, D_SELLE, t), T: t => long(HT_HAUT, D_DIR, t), bas: departOblique(f), fond: douille(f), porte: aUnPorte(f), charge: aUnPorte(f) || (f.extras || []).includes("longue"), long, courbe, nom, tubeG, boiteG, boiteA, bouleG, disqueG, anneauG, dUV, angleUV,
-    ...Object.fromEntries(Object.entries({ tube, tole, hauban, coqueRoue, tige }).map(([k, faire]) => [k, (...a) => faire(L, ...a)])) });
+  const etabli = (L, f, c) => ({ L, f, c, C1: c.cadre, C2: c.cadre2, BB, AR, AV, HB, HT_HAUT, SELLE, EC, ROUES, P, V3, S: t => long(BB, D_SELLE, t), T: t => long(HT_HAUT, D_DIR, t), bas: departOblique(f), fond: douille(f), porte: aUnPorte(f), charge: aUnPorte(f) || (f.extras || []).includes("longue"), long, courbe, nom, pres, sansTrait, tuyau, tubeG, boiteG, boiteA, bouleG, disqueG, anneauG, dUV, angleUV,
+    ...Object.fromEntries(Object.entries({ tube, tole, plaque, ecrou, hauban, coqueRoue, tige }).map(([k, faire]) => [k, (...a) => faire(L, ...a)])) });
   // une ligne droite de A à B, coupée en n morceaux (pour degager)
   const ligne = (A, B, n) => Array.from({ length: n + 1 }, (_, i) => A.clone().lerp(B, i / n));
   // un tube de A à B qui contourne les pneus si besoin
@@ -224,36 +234,7 @@ window.VeloPop = (function () {
     chemin(L, pts, rm, hex);
   }
   function cadre(L, f, c) {
-    if (modele(f).faire) { nom("cadre"); modele(f).faire(etabli(L, f, c)); return; }
-    const C1 = c.cadre, C2 = c.cadre2, r = .027;   // la route : le vélo de base, au point près
-    const ht0 = P(...HT_HAUT), ht1 = P(...HB), bb = P(...BB);
-    const stJ = ST_HAUT, st = P(...stJ);
-    nom("cadre");
-    L.push([tubeG(ht1, ht0, .03, .03, 10), C1, "fort"]);                                         // la douille
-    const bas = departOblique(f);
-      L.push([tubeG(P(...long(HT_HAUT, D_DIR, .03)), st, r * .9), C1, "fort"]);                          // tube horizontal
-      // 14K. Peinture du tube oblique, tronçons jointifs sur le même cône.
-      const depart = P(...long(HT_HAUT, D_DIR, bas));
-      if (f.finitionPuys) {
-        const point = t => depart.clone().lerp(bb,t), rayon = t => r * (1.05 + .10*t);
-        let a = 0;
-        for (const [b,teinte] of [[.16,C1],[.20,C2],[.24,C1],[.36,C2],[1,C1]]) {
-          L.push([tubeG(point(a),point(b),rayon(a),rayon(b)),teinte,"fort"]);
-          a = b;
-        }
-      } else L.push([tubeG(depart, bb, r * 1.05, r * 1.15), C1, "fort"]);
-      const f0 = depart.clone().lerp(bb, .4), f1 = depart.clone().lerp(bb, .52);   // le filet clair
-      L.push([tubeG(f0, f1, r * 1.12, r * 1.18), C2, "fort"]);
-    L.push([tubeG(bb, P(...long(stJ, D_SELLE, .04)), r * .85), C1, "fort"], [bouleG(bb, .045), C1, "fort"]);   // tube de selle, boîtier
-    for (const s of [1, -1]) {   // les bases et les haubans s'écartent autour d'un pneu large (et les bases s'allongent : EC.bases)
-      nom("bases"); tubeDegage(L, P(AR[0], AR[1], s * EC.axeAr), P(BB[0], BB[1], s * .025), .016, .018, C1);
-      nom("haubans"); tubeDegage(L, P(AR[0], AR[1], s * EC.axeAr), P(...long(stJ, D_SELLE, -.04), s * .016), .013, .015, C1);
-      nom("cadre"); L.push([boiteG(P(AR[0], AR[1], s * (EC.axeAr + .002)), .008, .04, .03), C1, "fort"]);   // la patte (l'axe y serre)
-    }
-    // la tige de selle (7/12, Kiki : « jour entre la selle et la tige, noir sur noir ») : en alu clair, jusque dans le chariot, sous la selle
-    L.push([tubeG(st, P(...long(SELLE, D_SELLE, -.012)), .015), "#B9BFC8", "fort"]);
-    L.push([boiteG(P(...long(SELLE, D_SELLE, -.012)), .05, .022, .07), "#3A3C44", "fort"]);   // le chariot : il serre les rails de la selle
-  }
+    nom("cadre"); modele(f).faire(etabli(L, f, c)); }
   /* (lot 2e, Kiki, 8/12 : « elles n'ont pas la forme de selle », le coureur rentrait dedans, les ressorts étaient à côté) : une vraie coque,
      tirée d'un plan vu de dessus (largeur, dessus, dessous le long de la selle, bouts arrondis) ; le dessus à la couleur de la selle, le
      dessous en noir ; le dessus de l'assise toujours à la même hauteur (SELLE_DESSUS), quelle que soit la selle : le coureur ne bouge pas */
@@ -306,30 +287,43 @@ window.VeloPop = (function () {
   function direction(L, f, c, Lb) {   // fourche, potence, guidon (guidons.js) ; rend les accroches des mains (repère du vélo) ; Lb : ce qui coulisse avec la roue
     const C1 = modele(f).peinture ? modele(f).peinture(c.cadre) : c.cadre, chrome = modele(f).chrome || "#DDE2EA", cour = long(HB, D_DIR, .016), noir = "#25262B", gd = c.guidoline, avant = avantDe(f);
     nom("fourche");
-    if (avant === "ancienne") {   // deux lames fines qui partent droit puis se courbent vers l'avant, le bas chromé, une tête plate
-      const x = EC.fAxe, l = Math.hypot(cour[0] - AV[0], cour[1] - AV[1]), m = long(cour, D_DIR, l * .6), q = long(cour, D_DIR, l * .84), pas = courbe([P(...cour), P(...m), P(q[0] + .007, q[1]), P(...AV)], 9);
-      for (const s of [1, -1]) { const d = pas.map((p, i) => p.clone().add(V3(s * (EC.couronne + (x - EC.couronne) * Math.min(1, i / 5)), 0, 0))); tube(L, degager(d, .012) || d, d.map((_, i) => .0125 - .0042 * i / 8), typeof C1 === "function" ? C1 : [[.62, C1], [1, chrome]]); }
-      L.push([boiteA(P(cour[0], cour[1] + .004), 2 * EC.couronne + .026, .034, .022, angleUV(HB, cour)), chrome, "fort"]);
-    } else if (avant === "chopper") {   // la fourche à parallélogramme des vieux choppers : deux longues jambes, deux tubes chromés devant, leurs ressorts en haut
-      const x = EC.fAxe, h0 = long(HT_HAUT, D_DIR, -.012), av = (q, d) => [q[0] - D_DIR[1] * d, q[1] + D_DIR[0] * d], ch = chrome;
+    const C2 = c.cadre2, noirF = "#2A2B30", OR = "#E0B04A", ov = (x, y) => ({ x, y }), mel = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), av = (q, d) => [q[0] - D_DIR[1] * d, q[1] + D_DIR[0] * d];   // av : un point décalé de d vers l'avant, d'équerre avec la direction
+    if (avant !== "chopper") L.push([sansTrait(tuyau([P(...long(HB, D_DIR, -.002)), P(...long(HB, D_DIR, .006))], .0285, 10, 2)), "#6F7680", "fort"]);   // le roulement, entre la douille et la fourche
+    if (avant === "ancienne") {   // deux lames fines qui partent droit puis se courbent vers l'avant ; une tête plate et ses deux manchons en pointe, le bas chromé, coupé en flèche
+      const x = EC.fAxe, l = Math.hypot(cour[0] - AV[0], cour[1] - AV[1]), m = long(cour, D_DIR, l * .56), q = long(cour, D_DIR, l * .8), pas = courbe([P(...cour), P(...long(cour, D_DIR, l * .28)), P(...m), P(q[0] + .003, q[1]), P(...mel(q, AV, .62)), P(...AV)], pres(23, 11)), N = pas.length - 1, xb = i => EC.couronne + .004 + (x - EC.couronne - .004) * Math.min(1, 1.5 * i / N);
+      for (const s of [1, -1]) { const d = pas.map((p, i) => p.clone().add(V3(s * xb(i), 0, 0))), lame = degager(d, .012) || d; tube(L, lame, lame.map((_, i) => ov(.0112 - .004 * i / N, .0145 - .0068 * i / N)), typeof C1 === "function" ? C1 : [[.60, C1, { p: -.016 }], [1, chrome]]);
+        const a = lame[0], b = a.clone().lerp(lame[1], .2), e = a.clone().lerp(lame[1], 1.25); tube(L, [a.clone().lerp(lame[1], -.35), b, e], [ov(.0138, .0172), ov(.0138, .0172), ov(.0121, .0152)], chrome, { n: 8, bouts: 1, biais: [0, 0, { p: .013 }] });   // le manchon
+        L.push([sansTrait(plaqueG(P(...AV, s * (x + .001)), [[-.013, .004], [-.004, .016], [.008, .012], [.011, -.002], [.004, -.012], [-.008, -.009]], .005)), chrome, "fort"]); ecrou(L, AV, x + .003, s); }
+      const h = EC.couronne + .006; tube(L, [P(...long(cour, D_DIR, .001), -h), P(...long(cour, D_DIR, -.003), 0), P(...long(cour, D_DIR, .001), h)], [ov(.0105, .016), ov(.0115, .022), ov(.0105, .016)], chrome, { n: 8 });
+    } else if (avant === "chopper") {   // la fourche à parallélogramme des vieux choppers : deux longues jambes, deux tiges chromées devant, leurs ressorts en haut, une biellette à l'axe
+      const x = EC.fAxe, h0 = long(HT_HAUT, D_DIR, -.012), ch = chrome;
       for (const s of [1, -1]) {
-        tube(L, [P(...cour, s * x), P(...AV, s * x)], [.0135, .011], C1);
-        const a = av(h0, .046), b = av(long(cour, D_DIR, .02), .046), z = av(AV, .036); tube(L, [P(...long(a, D_DIR, .1), s * x * .82), P(...b, s * x), P(...z, s * x)], .0085, ch, { n: 6, trait: 6 });
-        tube(L, [P(...a, s * x * .82), P(...long(a, D_DIR, .105), s * x * .82)], .017, (px, y) => Math.floor(y / .0105) % 2 ? ch : "#8E949C", { n: 8, trait: 6 });
-        L.push([boiteA(P((AV[0] + z[0]) / 2, (AV[1] + z[1]) / 2, s * (x + .003)), .008, .07, .022, angleUV(AV, z)), ch, "fort"]); }
-      L.push([boiteA(P(...av(long(cour, D_DIR, .0), .012)), 2 * x + .03, .02, .075, angleUV(HB, cour) + PI), C1, "fort"], [boiteA(P(...av(long(h0, D_DIR, .108), .032)), 2 * x * .82 + .036, .014, .05, angleUV(HB, cour) + PI), ch, "fort"]);
+        tube(L, [P(...cour, s * x * .97), P(...mel(cour, AV, .5), s * x), P(...AV, s * x)], [.0145, .0135, .0105], typeof C1 === "function" ? C1 : pres([[.12, C2, .012], [.14, C1, .012], [.155, C2, .012], [.86, C1, -.01], [.875, C2, -.01], [1, C1]], [[.145, C2, .012], [1, C1]]), { n: pres(8, 6) });
+        const a = av(h0, .046), b = av(long(cour, D_DIR, .02), .046), z = av(AV, .036); tube(L, [P(...long(a, D_DIR, -.012), s * x * .82), P(...long(a, D_DIR, .1), s * x * .82), P(...b, s * x), P(...z, s * x)], [.007, .0078, .0085, .0078], ch, { n: 6, trait: 6 });
+        const r0 = long(a, D_DIR, .004), r1 = long(a, D_DIR, .1), X = s * x * .82;   // le ressort : un vrai fil enroulé, de près ; en roulant, ses spires en relief
+        if (FIN > 1) L.push([sansTrait(tuyau(Array.from({ length: 73 }, (_, i) => { const t = i / 72, q = mel(r0, r1, t), w = 6 * 2 * PI * t, e = av(q, Math.sin(w) * .0135); return P(...e, X + Math.cos(w) * .0135); }), .0036, 5, 0)), C2, "fort"]);
+        else { const n = 8; L.push([sansTrait(tuyau(Array.from({ length: n + 1 }, (_, i) => P(...mel(r0, r1, i / n), X)), Array.from({ length: n + 1 }, (_, i) => i % 2 ? .0172 : .0115), 5, 0)), C2, "fort"]); }
+        for (const q of [r0, r1]) L.push([sansTrait(tuyau([P(...long(q, D_DIR, -.004), X), P(...long(q, D_DIR, .004), X)], .0185, pres(10, 6))), ch, "fort"]);
+        L.push([plaqueG(P(...AV, s * (x + .008)), [[-.016, -.004], [-.008, .014], [.006, .016], [z[0] - AV[0] + .004, z[1] - AV[1] + .013], [z[0] - AV[0] + .013, z[1] - AV[1]], [z[0] - AV[0] + .004, z[1] - AV[1] - .011], [.002, -.015]], .008), ch, "fort"]); ecrou(L, AV, x + .010, s, ch); }
+      const te = (q, d, l, hex) => tube(L, [P(...av(q, d), -l), P(...av(q, d * .35), -l * .45), P(...av(q, d * .35), l * .45), P(...av(q, d), l)], [ov(.0115, .016), ov(.0125, .024), ov(.0125, .024), ov(.0115, .016)], hex, { n: pres(8, 6) });
+      te(cour, 0, x + .004, C1); te(long(h0, D_DIR, .108), .046, x * .82 + .006, ch);
     }
-    else if (avant === "suspendue") {   // la fourche suspendue : des fourreaux clairs qui plongent dans des jambes sombres, parallèles à la douille
-      const Lf = (cour[1] - AV[1]) / -D_DIR[1], top = [AV[0] - D_DIR[0] * Lf, cour[1]], x = EC.fAxe, tete = .3;
-      L.push([boiteG(P((cour[0] + top[0]) / 2, cour[1] + .004, 0), 2 * x + .03, .024, top[0] - cour[0] + .05), C1, "fort"]);   // le té de fourche
-      for (const s of [1, -1]) { const a = P(top[0], top[1], s * x), b = P(AV[0], AV[1], s * x), m = a.clone().lerp(b, tete);
-        L.push([tubeG(a, m.clone().lerp(b, .08), .0155, .0155, 10), "#D8DCE2", "fort"]);                      // le fourreau (le tube qui coulisse)
-        Lb.push([tubeG(m, b, .021, .019, 10), "#2A2B30", "fort"], [bouleG(m, .022, 1, .5, 1, 1), "#2A2B30", "fort"]);   // la jambe, son joint : elles coulissent avec la roue (os « fourche_bas »)
-      }
-    } else {
-      for (const s of [1, -1]) { const ctrl = [P(cour[0], cour[1], s * EC.couronne), P(cour[0] + .02, cour[1] - .11, s * EC.fMilieu), P(AV[0], AV[1], s * EC.fAxe)];
-        chemin(L, degager(courbe(ctrl, 7), .017) ? courbe(degager(courbe(ctrl, 7), .017), 7) : ctrl, .017, C1); }
-      L.push([tubeG(P(cour[0], cour[1], -EC.couronne - .01), P(cour[0], cour[1], EC.couronne + .01), .022), C1, "fort"]);
+    else if (avant === "suspendue") {   // la fourche suspendue : deux tubes dorés qui plongent dans des jambes sombres, parallèles à la douille ; un té noir, un arceau devant le pneu
+      const Lf = (cour[1] - AV[1]) / -D_DIR[1], top = [AV[0] - D_DIR[0] * Lf, cour[1]], x = EC.fAxe, tete = .27, bas = mel(top, AV, tete);
+      tube(L, [P(...long(top, D_DIR, .006), -x), P(...mel(top, cour, .55), -x * .52), P(...cour), P(...mel(top, cour, .55), x * .52), P(...long(top, D_DIR, .006), x)], [ov(.0135, .019), ov(.0145, .023), ov(.016, .03), ov(.0145, .023), ov(.0135, .019)], noirF, { n: 8 });   // le té, forgé
+      const ang = Math.atan2(-D_DIR[1], -D_DIR[0]) - .19, haut = [AV[0] + Math.cos(ang) * (ROUES.av.R + .017), AV[1] + Math.sin(ang) * (ROUES.av.R + .017)], pied = long(bas, D_DIR, .035);
+      for (const s of [1, -1]) { const a = P(...long(top, D_DIR, -.016), s * x), b = P(...AV, s * x), m = P(...bas, s * x);
+        L.push([tubeG(a, m.clone().lerp(b, .08), .0155, .0155, pres(10, 8)), OR, "fort"], [tubeG(P(...long(top, D_DIR, -.012), s * x), P(...long(top, D_DIR, .024), s * x), .0205, .0205, pres(10, 8)), noirF, "fort"]);   // le tube qui coulisse, le manchon du té
+        L.push([sansTrait(tubeG(P(...long(top, D_DIR, -.026), s * x), P(...long(top, D_DIR, -.012), s * x), .0125, .0155, 8)), s > 0 ? C2 : "#C9CED6", "fort"]);   // la molette
+        tube(Lb, [m, m.clone().lerp(b, .12), m.clone().lerp(b, .8), b.clone().lerp(m, .02)], [.0215, .0205, .0185, .0135], pres([[.2, noirF, .012], [.225, C2, .012], [.255, noirF, .012], [.44, C2, .012], [1, noirF]], [[.22, noirF, .012], [.44, C2, .012], [1, noirF]]), { n: pres(10, 8) });   // la jambe : elle coulisse avec la roue (os « fourche_bas »)
+        Lb.push([sansTrait(tubeG(m.clone().lerp(b, -.012), m.clone().lerp(b, .035), .0235, .0235, pres(10, 8))), "#4A4D57", "fort"]); ecrou(Lb, AV, x + .010, s, OR); }   // son joint
+      tube(Lb, [P(...pied, x * .99), P(...mel(pied, haut, .62), x * .97), P(...haut, x * .52), P(...haut, -x * .52), P(...mel(pied, haut, .62), -x * .97), P(...pied, -x * .99)], [ov(.009, .015), ov(.0085, .014), ov(.0085, .015), ov(.0085, .015), ov(.0085, .014), ov(.009, .015)], noirF, { n: 8, bouts: 0 });   // l'arceau
+    } else {   // la fourche fine : d'un seul tenant, d'un axe à l'autre ; les épaules passent au-dessus du pneu, les lames s'affinent ; le bout de la deuxième couleur, coupé en biais
+      const W = EC.W, xs = W + .0215, dir = q => long(cour, D_DIR, q), bas = Math.hypot(cour[0] - AV[0], cour[1] - AV[1]), cote = [P(...cour), P(...dir(.004), xs * .62), P(...dir(.034), xs), P(...mel(dir(bas * .42), mel(cour, AV, .42), .5), W + .028), P(...mel(dir(bas * .78), mel(cour, AV, .78), .72), W + .034), P(...AV, EC.fAxe)];
+      const demi = courbe(cote, pres(15, 7)), R = [[0, .0175, .0235], [.2, .0165, .0225], [.36, .0122, .0212], [.62, .0100, .0168], [.84, .0086, .0128], [1, .0072, .0100]], sec = t => { let k = 0; while (k < R.length - 2 && t > R[k + 1][0]) k++; const u = (t - R[k][0]) / (R[k + 1][0] - R[k][0]); return ov(R[k][1] + (R[k + 1][1] - R[k][1]) * u, R[k][2] + (R[k + 1][2] - R[k][2]) * u); };
+      const D = degager(demi, .0118) || demi, pts = [...D].reverse().concat(D.slice(1).map(q => V3(-q.x, q.y, q.z))), n = D.length - 1, sections = pts.map((_, i) => sec(Math.abs(i - n) / n));
+      tube(L, pts, sections, typeof C1 === "function" ? C1 : pres([[.155, C2, .014], [.17, C1, .014], [.18, C2, .014], [.82, C1, -.014], [.83, C2, -.014], [.845, C1, -.014], [1, C2]], [[.165, C2, .014], [.835, C1, -.014], [1, C2]]), { n: 8 });
+      for (const s of [1, -1]) ecrou(L, AV, EC.fAxe + .003, s);
     }
     nom("guidon");
     const pot0 = P(...CK.pot0), u0 = CK.u0, v0 = CK.v0;
@@ -382,13 +376,29 @@ window.VeloPop = (function () {
     for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const a = i * 5 + j, b = a + 5; ix.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(no, 3)); g.setIndex(ix); return g;
   }
-  /* une plaque découpée dans le plan de la roue, percée si on veut, avec sa tranche ; e : son épaisseur */
-  function plaqueG(C, bord, e, trous = []) {
-    const V = (q, horaire) => { const B = q.map(([z, y]) => new THREE.Vector2(z, y)); if (THREE.ShapeUtils.isClockWise(B) !== horaire) B.reverse(); return B; }, B = V(bord, false), T = trous.map(t => V(t, true)), tout = B.concat(...T), p = [], met = (q, x) => p.push(C.x + x, C.y + q.y, C.z + q.x);
-    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(B, T)) { for (const i of [a, b, c]) met(tout[i], -e / 2); for (const i of [a, c, b]) met(tout[i], e / 2); }
-    for (const Q of [B, ...T]) Q.forEach((a, i) => { const b = Q[(i + 1) % Q.length]; met(a, -e / 2); met(b, e / 2); met(b, -e / 2); met(a, -e / 2); met(a, e / 2); met(b, e / 2); });
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); return g;
+  /* une plaque découpée dans le plan du vélo ou d'une roue ([vers l'avant, vers le haut]), percée si on veut ; e : son épaisseur. Ses bords sont arrondis (biseau, en mètres) et ses faces un peu bombées
+     (galbe : de combien leur lumière penche au bord ; 0 : plates) : une tôle découpée à plat faisait carton. fond(r) : sa demi-épaisseur selon la distance au centre, pour une plaque creusée ou bombée */
+  function plaqueG(C, bord, e, trous = [], { biseau = .0026, galbe = .5, fond } = {}) {
+    const V = (q, horaire) => { const B = q.map(([z, y]) => new THREE.Vector2(z, y)); if (THREE.ShapeUtils.isClockWise(B) !== horaire) B.reverse(); return B; }, B = V(bord, false), T = trous.map(t => V(t, true)), p = [], no = [], met = (q, x, n) => { p.push(C.x + x, C.y + q.y, C.z + q.x); const l = Math.hypot(...n); no.push(n[0] / l, n[1] / l, n[2] / l); };
+    if (FIN < 2) biseau = Math.min(biseau, .0001);   // en roulant : un bord droit, deux fois moins de triangles
+    const dehors = Q => Q.map((q, i) => { const n = Q.length, a = Q[(i + n - 1) % n], b = Q[(i + 1) % n], u = q.clone().sub(a).normalize(), v = b.clone().sub(q).normalize(), m = new THREE.Vector2(u.y + v.y, -u.x - v.x); return m.lengthSq() < 1e-6 ? new THREE.Vector2(u.y, -u.x) : m.normalize(); });   // vers où regarde la tranche, à chaque coin
+    const Q = [B, ...T].map(q => ({ q, m: dehors(q) })), face = Q.map(({ q, m }) => q.map((v, i) => v.clone().addScaledVector(m[i], -biseau))), tout = [].concat(...face), M = [].concat(...Q.map(x => x.m)), x = q => fond ? fond(q.length()) : e / 2;
+    const G = fond ? tout.map(q => { const r = q.length() || 1, d = (fond(r + .003) - fond(r - .003)) / .006; return [-d * q.y / r, -d * q.x / r]; }) : null;   // une plaque creusée : sa lumière suit le creux
+    for (const t of THREE.ShapeUtils.triangulateShape(face[0], face.slice(1))) for (const s of [-1, 1]) for (const i of s < 0 ? t : [t[0], t[2], t[1]]) met(tout[i], s * x(tout[i]), [s, galbe * M[i].y + (G ? G[i][0] : 0), galbe * M[i].x + (G ? G[i][1] : 0)]);
+    Q.forEach(({ q, m }, k) => q.forEach((a, i) => { const j = (i + 1) % q.length, F = face[k], N = (i, s) => [s, 1.2 * m[i].y, 1.2 * m[i].x], O = i => [0, m[i].y, m[i].x];
+      if (biseau > .001) for (const s of [-1, 1]) { const L = [[F[i], s * x(F[i]), N(i, s)], [q[j], 0, O(j)], [F[j], s * x(F[j]), N(j, s)], [F[i], s * x(F[i]), N(i, s)], [q[i], 0, O(i)], [q[j], 0, O(j)]]; for (const t of s < 0 ? [0, 1, 2, 3, 4, 5] : [0, 2, 1, 3, 5, 4]) met(...L[t]); }
+      else { const A = s => [F[i], s * x(F[i]), O(i)], D = s => [F[j], s * x(F[j]), O(j)]; for (const t of [A(-1), D(1), D(-1), A(-1), A(1), D(1)]) met(...t); } }));
+    const g = rond(new THREE.BufferGeometry()); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(no, 3)); g.userData.contour = null; return g;
   }
+  // un anneau plat (un plateau, un disque de frein) : deux faces, un peu bombées par la lumière, et sa tranche
+  function rondelleG(C, r0, r1, e, n, galbe = .2, tranche = true) {
+    n = pans(n); const p = [], no = [], ix = [], rang = (r, x, nx, nr) => { for (let i = 0; i <= n; i++) { const a = i / n * PI * 2, s = Math.sin(a), c = Math.cos(a), l = Math.hypot(nx, nr); p.push(C.x + x, C.y + s * r, C.z + c * r); no.push(nx / l, s * nr / l, c * nr / l); } return p.length / 3 - n - 1; };
+    const bande = (a, b) => { for (let i = 0; i < n; i++) ix.push(a + i, b + i, a + i + 1, b + i, b + i + 1, a + i + 1); }, h = e / 2;
+    bande(rang(r1, -h, -1, galbe), rang(r0, -h, -1, -galbe)); bande(rang(r0, h, 1, -galbe), rang(r1, h, 1, galbe)); if (tranche) { bande(rang(r1, h, 0, 1), rang(r1, -h, 0, 1)); if (FIN > 1) bande(rang(r0, -h, 0, -1), rang(r0, h, 0, -1)); }
+    const g = rond(new THREE.BufferGeometry()); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(no, 3)); g.setIndex(ix); return g;
+  }
+  // un écrou d'axe, dehors (s : de quel côté) : ce qui serre la roue
+  const ecrou = (L, q, x, s, hex = "#C9CED6") => { L.push([sansTrait(tuyau([P(...q, s * x), P(...q, s * (x + .008))], .0105, 6, 2)), hex, "fort"]); if (FIN > 1) L.push([sansTrait(tuyau([P(...q, s * (x + .006)), P(...q, s * (x + .014))], .0055, 6, 2)), hex, "fort"]); };
   // une forme tournée autour de l'axe : [[rayon, demi-épaisseur], …] du bord vers le centre, les deux faces
   function tourneG(C, profil, n = 28 * FIN) {
     const Q = profil.map(([r, x]) => [r, -x]).concat(profil.slice().reverse()), m = Q.length, no = Q.map((_, j) => { const f = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; }; return f(Q[j < m / 2 ? Math.max(0, j - 1) : Math.max(m / 2, j - 1)], Q[j < m / 2 ? Math.min(m / 2 - 1, j + 1) : Math.min(m - 1, j + 1)]); }), p = [], nn = [], ix = [];
@@ -398,27 +408,46 @@ window.VeloPop = (function () {
   }
   function roue(L, f, c, Cc, avant, w) {   // pneu, jante et rayons (roues.js), moyeu, valve, disque, cassette ; Cc = le centre (repère de l'os : 0) ; w = sa taille (ROUES)
     const R = w.R, W = w.W, Rc = w.Rc, k = W / PNEUS.route, carre = f.pneus === "crampons", noir = "#1D1D22";
-    L.push([pneuG(Cc, Rc, W, FLANCS[f.pneus] || 0, carre), /^(couleur|flancs|bande)$/.test(f.pneus) ? c.pneu : noir, "fort", "pneu"]);
-    if (carre) {   // les crampons restent dans la largeur du pneu : de dos, son bord est lisse et ne danse pas quand la roue tourne ; aux épaules, un rang de chaque côté quand il est large
-      const n = 26, h = .007 + .1 * W, e = .5 * W;
-      for (let i = 0; i < n; i++) { const a = i / n * PI * 2, met = (x, l, b) => { const g = new THREE.BoxGeometry(l, h * 2, .019).rotateX(-b + PI / 2), r = R - .001; L.push([g.translate(Cc.x + x, Cc.y + Math.sin(b) * r, Cc.z + Math.cos(b) * r), noir, "fort", "detail"]); };
-        if (k > 1.2) { met(0, W * .62, a); for (const s of [1, -1]) if ((i + (s > 0)) % 2) met(s * W * .7, e, a + PI / n); } else met(0, W * 1.5, a); }
-    }
+    L.push([pneuG(Cc, Rc, W, FLANCS[f.pneus] || 0, carre, carre ? pres(80, 32) : 40 * FIN), /^(couleur|flancs|bande)$/.test(f.pneus) ? c.pneu : noir, "fort", "pneu"]);
+    if (carre) {   // des pavés taillés, posés en flèche sur le dessus ; aux épaules, un rang de chaque côté quand le pneu est large. Ils restent dans la largeur du pneu : de dos, son bord ne danse pas quand la roue tourne
+      const n = pres(k > 1.2 ? 22 : 20, 16), h = .006 + .1 * W, haut = [], cote = [], D = PI / 180;
+      const pave = (T, a, la, c0, c1, biais, h) => { const pt = (c, e, t) => { const m = (c0 + c1) / 2, q = m + (c - m) * (t ? .80 : 1), [x, y] = boudin(q, W, true), b = a + e * la * (t ? .36 : .5) - biais * Math.abs(q), s = t ? h : -.004, X = Math.max(-W, Math.min(W, x + Math.sin(q) * s)), r = Rc + y + Math.cos(q) * s; return [Cc.x + X, Cc.y + Math.sin(b) * r, Cc.z + Math.cos(b) * r]; };
+        const [A, B, C, E] = [[c0, -1], [c1, -1], [c1, 1], [c0, 1]].map(([c, e]) => [pt(c, e, 0), pt(c, e, 1)]), sens = c1 > c0, face = (p, q, r, s) => T.push(...(sens ? [p, r, q, p, s, r] : [p, q, r, p, r, s])); face(A[1], E[1], C[1], B[1]); for (const [p, q] of [[A, B], [B, C], [C, E], [E, A]]) face(p[0], p[1], q[1], q[0]); };
+      for (let i = 0; i < n; i++) { const a = i / n * PI * 2; for (const s of [1, -1]) { pave(haut, a, .62 * 2 * PI / n, s * 3 * D, s * 43 * D, .17, h); if (k > 1.2 && (i + (s > 0)) % 2) pave(cote, a + .9 * PI / n, .8 * 2 * PI / n, s * 51 * D, s * 74 * D, .05, h * .8); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([...haut, ...cote].flat(), 3)); L.push([g, "#33343B", "fort", "detail"]); }
     const rj = Rc - W - .016, sx = Math.sqrt(k), axe = avant ? EC.fAxe : EC.axeAr, mw = Math.max(.1, 2 * (axe - .012)), M = ROUES_VELO[f.roues], pt = (x, r, a) => V3(Cc.x + x, Cc.y + Math.sin(a) * r, Cc.z + Math.cos(a) * r);
-    L.push([disqueG(Cc, .028, mw, 10), "#C9CED6", "fort"]);
+    if (M.moyeu !== 0) { const h = mw / 2, Q = pres([[-h, .0125], [-h + .018, .0135], [-h + .021, .028], [-h + .029, .028], [-h + .034, .0165], [0, .0145]], [[-h, .024], [-h + .034, .0145]]), T = Q.concat(Q.slice(0, pres(-1, 2)).reverse().map(([x, r]) => [-x, r]));   // le moyeu : deux joues où s'accrochent les rayons, un fût plus fin
+      L.push([tuyau(T.map(([x]) => V3(Cc.x + x, Cc.y, Cc.z)), T.map(q => q[1]), pres(12, 8)), "#C9CED6", "fort"]); }
     /* (lot 2c) ce qui est découpé porte l'étiquette « rayons » : à grande vitesse, il s'efface derrière un voile (étiquette « voile », un disque translucide, Coureur : flou des roues) */
-    M.faire({ C: Cc, rj, W, mw, avant, C1: c.jante, C2: c.cadre2,
-      jante: (hex = c.jante) => L.push([anneauG(Cc, rj, .014, 28, 5).scale(sx, 1, 1), hex, "fort"]),
-      tourner: (profil, hex, large = 1) => L.push([tourneG(Cc, profil.map(([r, x]) => [r, x * (large ? sx : 1)])), hex, "fort"]),
-      plaque: (bord, e, hex, trous) => L.push([plaqueG(Cc, bord, e * sx, trous), hex, "fort", "rayons"]), dur: (bord, e, hex) => L.push([plaqueG(Cc, bord, e * sx), hex, "fort"]),
-      decor(bord, hex, x) { const p = [], B = bord.map(q => new THREE.Vector2(...q)); if (THREE.ShapeUtils.isClockWise(B)) B.reverse(); const met = (q, s) => p.push(Cc.x + s * x(q.length()) * sx, Cc.y + q.y, Cc.z + q.x);   // un dessin posé sur les deux faces
-        for (const [a, b, d] of THREE.ShapeUtils.triangulateShape(B, [])) { for (const i of [a, b, d]) met(B[i], -1); for (const i of [a, d, b]) met(B[i], 1); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); L.push([g, hex, "fort", "rayons"]); },
+    const met = (g, hex, tag) => L.push(tag ? [g, hex, "fort", tag] : [g, hex, "fort"]), place = V3(Cc.x, Cc.y, Cc.z);
+    M.faire({ C: Cc, rj, W, mw, avant, C1: c.jante, C2: c.cadre2, pres,
+      jante: (hex = c.jante) => met(anneauG(Cc, rj, .014, 28, 5).scale(sx, 1, 1), hex),
+      tourner: (profil, hex, large = 1) => met(tourneG(Cc, profil.map(([r, x]) => [r, x * sx])), hex),
+      lame: (pts, sec, hex, n = 6, x = 0) => met(tuyau(pts.map(([z, y]) => V3(Cc.x + x, Cc.y + y, Cc.z + z)), sec, n, 0), hex, "rayons"),   // sec : { x : sa demi-épaisseur, y : sa demi-largeur } par point, ou un rayon
+      plaque: (bord, e, hex, trous, o = {}) => met(plaqueG(Cc, bord, e, trous, Object.assign({}, o, o.fond ? { fond: r => o.fond(r) * sx } : {})), hex, "rayons"),
+      /* une étoile à n branches, taillée en facettes : une arête du coeur à chaque pointe (R) et à chaque creux (r) ; e, e1 : sa demi-épaisseur au coeur et au bord ; deux couleurs, une facette sur deux */
+      facettes(n, R, r, a0, e, e1, teintes) { const T = teintes.map(() => []); for (let k = 0; k < 2 * n; k++) { const q = i => { const a = a0 + i * PI / n, l = i % 2 ? r : R; return [Math.cos(a) * l, Math.sin(a) * l]; }, A = q(k), B = q(k + 1), p = T[k % teintes.length], f = ([z, y], x) => p.push(Cc.x + x, Cc.y + y, Cc.z + z);
+          for (const s of [-1, 1]) for (const t of s < 0 ? [[[0, 0], -e], [A, -e1], [B, -e1]] : [[[0, 0], e], [B, e1], [A, e1]]) f(...t); for (const t of [[A, -e1], [B, e1], [B, -e1], [A, -e1], [A, e1], [B, e1]]) f(...t); }
+        T.forEach((p, i) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); met(g, teintes[i], "rayons"); }); },
+      // un dessin posé sur les deux faces, à la demi-épaisseur x(rayon)
+      dessin(bord, hex, x) { const p = [], no = [], B = bord.map(q => new THREE.Vector2(...q)); if (THREE.ShapeUtils.isClockWise(B)) B.reverse(); const f = (q, s) => { p.push(Cc.x + s * x(q.length()) * sx, Cc.y + q.y, Cc.z + q.x); no.push(s, .1 * q.y / rj, .1 * q.x / rj); };
+        for (const [a, b, d] of THREE.ShapeUtils.triangulateShape(B, [])) { for (const i of [a, b, d]) f(B[i], -1); for (const i of [a, d, b]) f(B[i], 1); } const g = rond(new THREE.BufferGeometry()); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(no, 3)); met(g, hex, "rayons"); },
+      // un morceau d'anneau peint sur la jante, de l'angle a0 à a1, du rayon r0 à r1, ses bouts en biais ; x(r) : la demi-épaisseur de la jante à cet endroit
+      ecusson(a0, a1, r0, r1, biais, hex, x) { const n = Math.max(1, Math.round((a1 - a0) / (2 * PI) * 28 * FIN)), m = 2, p = [], no = [], ix = []; for (const s of [-1, 1]) { const o0 = p.length / 3; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const r = r0 + (r1 - r0) * j / m, a = a0 + (a1 - a0) * i / n + biais * (j / m - .5), d = (x(r + .002) - x(r - .002)) / .004; p.push(Cc.x + s * (x(r) + .0008) * sx, Cc.y + Math.sin(a) * r, Cc.z + Math.cos(a) * r); const l = Math.hypot(1, d); no.push(s / l, -d * Math.sin(a) / l, -d * Math.cos(a) / l); }
+          for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = o0 + i * (m + 1) + j, b = a + m + 1; s < 0 ? ix.push(a, a + 1, b, b, a + 1, b + 1) : ix.push(a, b, a + 1, b, b + 1, a + 1); } }
+        const g = rond(new THREE.BufferGeometry()); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(no, 3)); g.setIndex(ix); met(g, hex, "rayons"); },
+      // le coeur : bombé des deux côtés ; Q : [où (0 le milieu, 1 le bout), rayon] ; long : jusqu'où il va de chaque côté
+      dome(Q, hex, long = Math.min(.03, mw / 2 - .012)) { long = Math.min(long, mw / 2 - .01); for (const s of [-1, 1]) { const T = s < 0 ? Q.slice().reverse() : Q; met(sansTrait(tuyau(T.map(([t]) => place.clone().add(V3(s * t * long, 0, 0))), T.map(q => q[1]), pres(16, 10), s < 0 ? 1 : 2)), hex); } },
+      // la virgule peinte sur le cône d'un réacteur ; r : son rayon, long : la hauteur du cône
+      virgule(r, long, hex) { long = Math.min(long, mw / 2 - .01); const n = pres(16, 8); for (const s of [-1, 1]) { const p = [], no = [], ix = [], X = q => long * Math.sqrt(Math.max(0, 1 - Math.pow(q / .061, 1.7))) + .0018; for (let i = 0; i <= n; i++) { const t = i / n, a = s * (.4 + 4.4 * t), q0 = r * (.12 + .74 * t), l = .0085 * Math.sin(PI * Math.min(1, .1 + t * .9)); for (const d of [-1, 1]) { const q = Math.max(.001, q0 + d * l); p.push(Cc.x + s * X(q), Cc.y + Math.sin(a) * q, Cc.z + Math.cos(a) * q); no.push(s, 1.1 * Math.sin(a) * q / .06, 1.1 * Math.cos(a) * q / .06); } }
+          for (let i = 0; i < n; i++) { const a = 2 * i; ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } const g = rond(new THREE.BufferGeometry()); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(no, 3)); g.setIndex(ix); met(g, hex, "rayons"); } },
       rayon: (a, b, r, hex, mat = "fort") => L.push([tubeG(pt(...a), pt(...b), r, r, 4, 0), hex, mat, "rayons"]),
-      baton(a, r0, r1, plat = 1, hex = c.jante, fin = rj - .01) { const g = tubeG(pt(0, .025, a), pt(0, fin, a), r0, r1, 6, 0); if (plat !== 1) g.applyMatrix4(new THREE.Matrix4().makeScale(plat, 1, 1)); L.push([g, hex, "fort", "rayons"]); },
-      moyeu: (Q, hex) => L.push([tuyau(Q.map(([x]) => V3(Cc.x + x * (mw - .03), Cc.y, Cc.z)), Q.map(q => q[1]), 12), hex, "fort"]),
-      voile: Q => Q.forEach(([a, b, hex]) => L.push([new THREE.RingGeometry(a, b, 28, 1).rotateY(PI / 2).translate(Cc.x, Cc.y, Cc.z), hex, "voile", "voile"])) });
+      moyeu: (Q, hex) => L.push([tuyau(Q.map(([x]) => V3(Cc.x + x * (mw - .008), Cc.y, Cc.z)), Q.map(q => q[1]), pres(12, 8)), hex, "fort"]),
+      voile: Q => Q.forEach(([a, b, hex], i) => L.push([new THREE.RingGeometry(a, b, 28, 1).rotateY(PI / 2).translate(Cc.x + i * .002, Cc.y, Cc.z), hex, "voile", "voile"])) });
     // (lot 2c) le disque de frein, à gauche, entre le moyeu et la fourche (ou le cadre) ; la cassette à droite, sur la roue arrière
-    if (disques(f)) { const xr = axe - .021; L.push([disqueG(Cc.clone().add(V3(xr, 0, 0)), .078, .0025, 22), "#C9CED6", "fort"], [disqueG(Cc.clone().add(V3(xr, 0, 0)), .034, .006, 10), "#2A2B30", "fort"]); }
+    if (disques(f)) { const xr = axe - .021; const D = Cc.clone().add(V3(xr, 0, 0));   // une piste d'acier, cinq bras en biais, un coeur noir
+      L.push([rondelleG(D, .058, .078, .0025, 22, .16, false), "#C9CED6", "fort"], [disqueG(D, .032, .006, 10), "#2A2B30", "fort"]);
+      for (let k = 0; k < 5; k++) { const a = k * PI * .4, q = (r, d) => [Math.cos(a + d) * r, Math.sin(a + d) * r]; L.push([plaqueG(D, [q(.028, -.3), q(.06, .16), q(.06, .34), q(.028, .12)], .003, [], { biseau: 0 }), "#2A2B30", "fort", "rayons"]); } }
     if (!avant) {
       if (modele(f).mono) L.push([disqueG(Cc.clone().add(V3(-(axe - .023), 0, 0)), BMX_P, .003, 14), "#B4BAC2", "fort"]);
       else for (let k = 0; k < PIGNONS.length; k++) L.push([disqueG(Cc.clone().add(V3(-(axe - .012 - k * PAS_P), 0, 0)), PIGNONS[k], .0022, 14, k < PIGNONS.length - 1 ? 1 : 3), k % 2 ? "#8E949C" : "#B4BAC2", "fort", "detail"]);
@@ -431,9 +460,15 @@ window.VeloPop = (function () {
   }
   function pedalier(L, f, c) {   // plateau et manivelles (l'os « pedalier » est au boîtier : centre 0) ; le plateau s'écarte avec les bases
     const xp = -EC.plateau;
-    L.push([anneauG(V3(xp, 0, 0), .095, .009, 24, 4), "#C9CED6", "fort"], [disqueG(V3(xp, 0, 0), .05, .012, 12), "#25262B", "fort"]);
-    if (deuxPlateaux(f)) L.push([anneauG(V3(xp + .0065, 0, 0), .068, .007, 20, 4), "#9EA4AC", "fort"]);   // (lot 2d) le petit plateau, à l'intérieur
-    for (const s of [1, -1]) L.push([tubeG(V3(s * Math.max(.07, -xp + .01), 0, 0), V3(s * .085, s > 0 ? -MANIV : MANIV, 0), .016, .011, 6), "#25262B", "fort"]);
+    // les plateaux tiennent à une étoile à cinq branches, noire (des anneaux qui flottaient, jusqu'au 30/12)
+    L.push([rondelleG(V3(xp, 0, 0), .0835, .1035, .005, pres(24, 20)), "#C9CED6", "fort"]); if (deuxPlateaux(f)) L.push([rondelleG(V3(xp + .0068, 0, 0), .0605, .0765, .0045, pres(20, 18), .2, FIN > 1), "#9EA4AC", "fort"]);   // (lot 2d) le petit plateau, à l'intérieur
+    const etoile = []; for (let k = 0; k < 5; k++) for (const [q, d] of pres([[.034, -.5], [.05, -.2], [.0905, -.1], [.0905, .1], [.05, .2]], [[.036, -.45], [.0905, -.1], [.0905, .1]])) etoile.push([Math.cos(k * PI * .4 + d + .3) * q, Math.sin(k * PI * .4 + d + .3) * q]);
+    L.push([plaqueG(V3(xp - .001, 0, 0), etoile, .0095, [], { biseau: .002 }), "#25262B", "fort"], [disqueG(V3(xp - .004, 0, 0), .026, .016, 12, 1), "#25262B", "fort"]);
+    for (const s of [1, -1]) {   // une manivelle : large au milieu, qui s'affine jusqu'à la pédale, les deux bouts arrondis
+      const x0 = Math.max(.07, -xp + .01), d = s > 0 ? -1 : 1, q = (t, x) => V3(s * x, d * MANIV * t, 0), o = (x, y) => ({ x, y });
+      L.push([sansTrait(tuyau(pres([q(-.11, x0), q(-.085, x0), q(0, x0), q(.2, x0 + .003), q(.6, .083), q(.94, .086), q(1.03, .086), q(1.065, .086)], [q(-.09, x0), q(.05, x0), q(.35, x0 + .004), q(1.05, .086)]),
+        pres([o(.006, .009), o(.0085, .0155), o(.0105, .0195), o(.0095, .0145), o(.0082, .0108), o(.0082, .0112), o(.0075, .0098), o(.005, .006)], [o(.008, .0135), o(.0105, .0190), o(.0092, .0130), o(.0075, .0100)]), 8)), "#25262B", "fort"]);
+      if (FIN > 1) L.push([sansTrait(disqueG(V3(s * (x0 + .0095), 0, 0), .0085, .005, 10, s > 0 ? 2 : 1)), "#C9CED6", "fort"]); }   // sa vis
   }
   /* (lot 2c) deux pédales sur chaque axe : automatique (fine, son nez, sa lame de serrage) pour des chaussures de vélo, plate (large, à picots)
      pour les autres ; Figurine.habiller montre la bonne (étiquettes « auto » et « plate ») ; le dessus des deux au même niveau */
@@ -600,10 +635,10 @@ window.VeloPop = (function () {
     if (!disques(f)) {
       // l'étrier : son corps au-dessus du pneu, deux bras qui descendent de part et d'autre, les patins contre la jante
       const etrier = (L, C, a, w) => { const d = dUV(a), rb = w.R + .028, rp = w.Rc - w.W - .012, hw = EC.W + .009, corps = C.clone().addScaledVector(d, rb);
-        L.push([boiteA(corps, 2 * hw + .016, .02, .03, a), noir, "fort"], [boiteA(corps.clone().addScaledVector(d, .012), .012, .008, .014, a), alu, "fort"]);
-        for (const s of [1, -1]) { const h = C.clone().addScaledVector(d, rp), x0 = V3(s * hw, 0, 0);
-          L.push([tubeG(corps.clone().add(x0), h.clone().add(x0), .0045, .0045, 5), noir, "fort"], [tubeG(h.clone().add(x0), h.clone().add(V3(s * rimX, 0, 0)), .0042, .0042, 5), noir, "fort"],
-            [boiteA(h.clone().add(V3(s * (rimX - .002), 0, 0)), .006, .012, .032, a + PI / 2), "#1C1C22", "fort"]); }
+        const h = C.clone().addScaledVector(d, rp), q = (x, t) => corps.clone().lerp(h, t).add(V3(x, 0, 0)), o = (x, y) => ({ x, y });   // un arceau d'un seul tenant : d'un patin à l'autre, par-dessus le pneu
+        L.push([sansTrait(tuyau(pres([q(-hw, 1.02), q(-hw - .001, .35), q(-hw * .62, -.22), q(0, -.3), q(hw * .62, -.22), q(hw + .001, .35), q(hw, 1.02)], [q(-hw, 1.02), q(-hw - .001, .2), q(0, -.34), q(hw + .001, .2), q(hw, 1.02)]), pres([o(.0042, .006), o(.0048, .0075), o(.0052, .0095), o(.0056, .0115), o(.0052, .0095), o(.0048, .0075), o(.0042, .006)], [o(.0042, .006), o(.0048, .008), o(.0056, .0115), o(.0048, .008), o(.0042, .006)]), 6)), noir, "fort"]);
+        if (FIN > 1) L.push([sansTrait(tuyau([corps.clone().addScaledVector(d, .004).add(V3(0, 0, .009)), corps.clone().addScaledVector(d, .004).add(V3(0, 0, .017))], .0055, 8, 2)), alu, "fort"]);
+        for (const s of [1, -1]) L.push([sansTrait(boiteA(h.clone().add(V3(s * (rimX + (hw - rimX) * .45), 0, 0)), Math.max(.006, hw - rimX), .012, .032, a + PI / 2)), "#1C1C22", "fort"]);
         return corps.clone().addScaledVector(d, .016); };
       fin.av = etrier(Ld, AVp, angleUV(AV, cour) - .085, ROUES.av);
       // derrière : un pont entre les haubans, l'étrier accroché dessous
@@ -640,17 +675,21 @@ window.VeloPop = (function () {
     nom("transmission");
     if (!sans) {
       const xo = -(EC.axeAr + .014);   // le corps du dérailleur, dehors ; la chape et ses galets sous la cassette (étiquette « chape » : elle suit le pignon)
-      Lv.push([boiteG(P(AR[0] - .004, AR[1] - .012, -(EC.axeAr + .008)), .012, .028, .022), noir, "fort"]);
-      Lv.push([boiteA(P(AR[0] - .01, AR[1] - .036, xo), .016, .04, .03, PI / 2 + .5), noir, "fort"], [boiteA(P(AR[0] - .016, AR[1] - .03, xo - .004), .006, .024, .012, PI / 2 + .5), alu, "fort"]);
+      Lv.push([plaqueG(V3(-(EC.axeAr + .009), 0, 0), [[.012, .002], [.004, .011], [-.010, .006], [-.021, -.020], [-.012, -.030], [-.001, -.022]].map(([z, y]) => [AR[0] + z, AR[1] + y]), .009), noir, "fort"]);   // la patte, puis le corps : un losange articulé, sa face claire
+      Lv.push([sansTrait(tuyau([P(AR[0] - .017, AR[1] - .018, xo), P(AR[0] - .014, AR[1] - .032, xo - .003), P(AR[0] - .007, AR[1] - .055, xo)], [{ x: .010, y: .0125 }, { x: .0115, y: .0155 }, { x: .009, y: .0125 }], 8)), noir, "fort"],
+        [plaqueG(V3(xo - .013, 0, 0), [[-.022, -.022], [-.012, -.019], [-.002, -.046], [-.010, -.052]].map(([z, y]) => [AR[0] + z, AR[1] + y]), .006, [], { biseau: .002 }), alu, "fort"]);
       Lv.push([tubeG(P(AR[0] - .008, AR[1] - .05, xo), P(...G1, xc - .012), .006, .006, 5), noir, "fort", "chape"]);
-      const mil = P((G1[0] + G2[0]) / 2, (G1[1] + G2[1]) / 2), aC = angleUV(G1, G2), lC = Math.hypot(G2[0] - G1[0], G2[1] - G1[1]);
-      for (const dx of [-.0095, .0095]) Lv.push([boiteA(mil.clone().add(V3(xc + dx, 0, 0)), .003, lC + .04, .03, aC), dx < 0 ? noir : "#3A3C44", "fort", "chape"]);
+      const aC = angleUV(G1, G2);
+      for (const dx of [-.0095, .0095]) { const m = pres(9, 3), d = [Math.cos(aC), Math.sin(aC)], bord = [];   // une joue de la chape : arrondie autour de chaque galet, plus fine au milieu
+        for (const [G, s, r] of [[G1, -1, .0165], [G2, 1, .0145]]) for (let i = 0; i <= m; i++) { const t = aC + (s > 0 ? -PI / 2 : PI / 2) + PI * i / m; bord.push([G[0] + Math.cos(t) * r, G[1] + Math.sin(t) * r]); }
+        Lv.push([plaqueG(V3(xc + dx, 0, 0), bord, .003, [], { biseau: .001 }), dx < 0 ? noir : "#3A3C44", "fort", "chape"]); }
       for (const G of [G1, G2]) Lv.push([disqueG(P(...G, xc), .016, .007, 12), "#1C1C22", "fort", "chape"], [disqueG(P(...G, xc), .006, .021, 8), alu, "fort", "chape"]);
       der = P(AR[0] - .008, AR[1] - .004, -(EC.axeAr + .016));
       if (deux) {   // le dérailleur avant : un collier sur le tube de selle, la chape au-dessus du plateau (étiquette « chapeAv » : elle suit le plateau)
         const q = long(BB, D_SELLE, .128), rT = modele(f).rSelle ? modele(f).rSelle / .85 : .027;
         Lv.push([tubeG(P(...long(q, D_SELLE, -.012)), P(...long(q, D_SELLE, .012)), rT * .85 + .004, rT * .85 + .004, 10), noir, "fort"]);
-        for (const dx of [-.0095, .0095]) Lv.push([boiteA(P(q[0] + .02, BB[1] + R_CHAINE + .012, -EC.plateau + dx), .003, .02, .07, PI / 2 - .12), dx < 0 ? alu : noir, "fort", "chapeAv"]);
+        const m = pres(9, 2), arc = (r, s) => Array.from({ length: m + 1 }, (_, i) => { const a = 1.78 - .72 * (s > 0 ? i : m - i) / m, k = r + (r > .12 ? .004 * Math.sin(PI * i / m) : 0); return [BB[0] + Math.cos(a) * k, BB[1] + Math.sin(a) * k]; });   // la fourchette suit l'arrondi du plateau
+        for (const dx of [-.0095, .0095]) Lv.push([plaqueG(V3(-EC.plateau + dx, 0, 0), [...arc(R_CHAINE + .003, 1), ...arc(R_CHAINE + .019, -1)], .003, [], { biseau: .001 }), dx < 0 ? alu : noir, "fort", "chapeAv"]);
         Lv.push([boiteG(P(q[0] + .004, BB[1] + R_CHAINE + .024, (-EC.plateau - rT * .4) / 2), EC.plateau - rT * .4 + .004, .012, .016), noir, "fort"]);
       }
     }
@@ -785,7 +824,7 @@ window.VeloPop = (function () {
     pedalier(parOs.pedalier, f, c); pedale(parOs.pedale_l, 1); pedale(parOs.pedale_r, -1);
     let triangles = 0;
     const F = FINITIONS_VELO[f.finition];
-    if (F.peindre) for (const n in parOs) if (/^(velo|direction|fourche_bas)/.test(n)) { const L = liste(); for (const q of parOs[n]) { const peinte = q[2] === "fort" && !q[3] && (q[1] === c.cadre || q[1] === c.cadre2) && /^(cadre|bases|haubans|fourche|extra garde)/.test(q.nom); nom(q.nom); for (const [g, hex] of peinte ? F.peindre(q[0], q[1], { C1: c.cadre, C2: c.cadre2, dir: { O: HT_HAUT, D: D_DIR } }) : [[q[0], q[1]]]) L.push([g, hex, q[2], ...q.slice(3)]); } parOs[n] = L; }
+    for (const n in parOs) if (/^(velo|direction|fourche_bas)/.test(n)) { const L = liste(); for (const q of parOs[n]) { const peinte = q[2] === "fort" && !q[3] && (q[1] === c.cadre || q[1] === c.cadre2) && /^(cadre|bases|haubans|fourche|extra garde)/.test(q.nom); nom(q.nom); for (const [g, hex] of peinte && F.peindre ? F.peindre(q[0], q[1], { C1: c.cadre, C2: c.cadre2, dir: { O: HT_HAUT, D: D_DIR }, pres }) : [[q[0], q[1]]]) { if (peinte && !g.attributes.motif) marquer(g, 9 + (F.vernis || 0)); L.push([g, hex, q[2], ...q.slice(3)]); } } parOs[n] = L; }
     for (const n in parOs) {
       parOs[n] = enfouis(parOs[n]); const b = os[n], o = b.userData.monde, parMat = {};
       // les pièces sont écrites dans le repère du vélo (direction : idem) ; les roues, le pédalier et les pédales autour de leur centre
