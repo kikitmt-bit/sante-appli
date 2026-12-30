@@ -109,3 +109,10 @@ Kiki : 0,6 rencontre par heure, « c'est peut-être un peu extrême » ; les ois
 - Mesuré (`python tests/vie.py rare`, soixante heures par cas) : petit col 4,1 par heure le jour, 1,4 la nuit, 1,8 sous l'averse ; voie verte 4,7 le jour ; île 3,8 le jour, 0,3 la nuit (un chat). Les 33 sorties de `tests/vie.py` : bonnes.
 - La voie verte n'a que le jour ; les chiffres de ses autres heures sont prêts si elles y viennent.
 - Pas remesuré sur le vélo (mêmes bêtes que le 26/12, seulement plus d'oiseaux) : si Kiki sent un accroc, regarder d'abord l'arrivée d'une espèce. Revenir en arrière : `git revert d4f0c75`. Reste : son avis en roulant. Plus tard : des bêtes propres au Japon, rares, à choisir avec lui.
+
+## Le carnet de photos (idée de Kiki, 30/12) : trois photos d'essai faites, rien dans le jeu ; à construire après la 1.0
+Toucher une bête à l'écran du vélo la prend en photo ; le but, les collectionner toutes. Décidé avec lui :
+- Pendant la sortie : **seulement le petit clic de l'appareil**, rien qui alourdisse. Les photos se font après la sortie.
+- **La bête en grand, jamais un point au loin** ; cadrage moyen permis. « Ce qui est important, c'est d'avoir une jolie photo, même si elle est un peu trichée » : herbe ôtée ou ajoutée, fond flou, carte blanche.
+- Proposé, pas encore tranché : une petite icône allumée seulement quand une bête qu'il n'a pas est à l'écran ; toucher large ; une meilleure photo remplace l'ancienne ; un indice pour celles qui manquent ; une page des raretés (train, ballon) ; ni points ni niveaux ; aucune bête qui vienne exprès.
+- L'essai : `python outils/vie_carnet.py dossier renard@petit-col heron@voie-verte:4 herisson@petit-col/nuit`. L'œil fait le tour de la bête et garde l'angle où rien ne la cache ; flou par tranches de distance ; la nuit, un petit flash ; dans l'eau, un reflet. Au jeu, il faudra noter au moment du toucher : la bête, sa pose, sa place, l'heure et la météo, puis relire ce morceau de décor à l'arrivée (pas essayé), et mesurer le temps d'une photo sur l'écran du vélo.
