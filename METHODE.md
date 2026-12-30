@@ -64,6 +64,9 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 | La route coupée net au-dessus du vide après l'arrivée | les triangles du sol au-delà du dernier mètre étaient jetés | une fin arrondie posée sur le terrain ; toujours regarder 30 m après la ligne |
 | Un jour dans une berge raide | deux bandes de sol voisines qui n'ont pas les mêmes rangs | leur donner exactement les mêmes points de couture |
 | De grands triangles nets sur une paroi de roche | une couleur par facette | mélanger la couleur des facettes voisines à chaque coin (38 % la sienne, 62 % la moyenne) |
+| Une correction de l'atelier sans effet | la fabrication lancée avant garde en réserve (`dist/<circuit>-garde/`) l'ancien résultat sous le nouveau nom | ne jamais retoucher `atelier/` pendant une fabrication ; sinon effacer la réserve la plus récente avant de relancer |
+| Des feuilles seules en l'air, le ciel entre les arbres, après `couches.py` | un seuil de points trop haut pour un circuit dont les arbres sont faits de petites feuilles (le Japon) | y garder toutes les feuilles, ne trier que l'herbe (`PICS`) ; toujours passer `trous.py` après |
+| Une terre presque noire entre des cultures au soleil | l'ombre des rangs couvre tout le sol, et rien ne l'éclaire | un plancher de lumière (30 %) sur ce sol (`japon_sol.py`) |
 | Le bas de l'image nu sur les premiers mètres | rien n'est semé derrière la ligne de départ | y répéter les premières touffes en miroir (`derriere`, `japon_vert.py`) |
 
 À regarder aussi : objets qui se traversent ou flottent, pied d'une plante sur une pente, bas de l'image sur les premiers mètres d'un morceau (au petit col, un peu d'herbe y manque à 47 km/h), pluie, neige, menu, photos de fin.
