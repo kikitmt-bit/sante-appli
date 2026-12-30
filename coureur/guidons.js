@@ -32,16 +32,17 @@ const GUIDONS_VELO = (function () {
       ligne: s => [[0, 0, 0], [0, 0, s * .07], [-.003, .004, s * .16], [-.008, .006, s * .24], [-.014, .007, s * .322]], levier: s => [[-.004, .005, s * .182], [.036, .004, s * .188], [.044, -.008, s * .292]],
       mains: s => ({ cocotte: [-.009, .006, s * .262], cintre: [-.009, .006, s * .256], bas: [-.009, .006, s * .264] }), dos: s => partout([s * .3, 1, 0]) },
 
-    /* le contre-la-montre : une aile plate, deux prolongateurs qui se relèvent, des repose-coudes creusés ; à grande vitesse, les mains passent devant */
+    /* le contre-la-montre : une aile plate, deux prolongateurs qui se relèvent, des coussins pour les coudes, posés dessus (un jour dessous se voyait : Kiki, 30/12) ; à grande vitesse, les mains passent devant */
     chrono: { nom: "Contre-la-montre", r: .0145, tour: 9, poignee: .60, rPoignee: .0152, tube: NOIR, sprint: "cocottes", cloche: .12, aile: x => { const t = Math.max(0, Math.min(1, (x - .03) / .04)) * Math.max(0, Math.min(1, (.205 - x) / .05)); return ov(.0145 - .0062 * t, .0145 + .0050 * t); },
       ligne: s => [[0, 0, 0], [0, 0, s * .10], [.008, -.002, s * .160], [.040, -.004, s * .194], [.095, -.002, s * .200], [.150, .018, s * .200]],
       faire(o) { paires(s => { const x = s * .06;
         o.fil([[-.075, .036, x], [.08, .036, x], [.155, .037, x], [.200, .046, x], [.232, .072, x], [.247, .098, x]], .0112, NOIR, { n: o.pres(8, 6), pas: [19, 5], trait: o.pres(6, 0) }); o.fil([[.226, .064, x], [.243, .090, x], [.262, .126, x]], [.0150, .0152, .0140], o.gd, { n: o.pres(8, 6), pas: [9, 3] });
-        o.tourne([.2615, .125, x], [.275, .152, x], [[0, .0125], [.006, .0118], [.0085, 0]], o.C2, { n: 8 }); o.fil([[.264, .130, x], [.278, .137, x], [.300, .134, x]], [.0045, .0040, .0032], ALU, { n: 6, pas: [7, 2] });   // le bouton des vitesses, au bout
-        const creux = k => (a, b, c) => [a, b + k * .012 * (a / .042) ** 2 - .004 * Math.max(0, c / .05), c]; o.coussin([-.045, .0585, s * .078], [.098, .009, .086], .0042, NOIR, { forme: creux(1) }); o.coussin([-.045, .0690, s * .078], [.092, .018, .080], .0085, o.C2, { k: o.pres(3, 1), forme: creux(1) });   // la coque et sa mousse
-        o.tourne([-.030, .012, x], [-.030, 1, x], [[0, .0125], [.044, .0125]], NOIR, { n: 6 }); o.coussin([0, .024, x], [.030, .034, .026], .006, NOIR);   // la colonne, le collier
-        o.fil([[.150, .018, s * .2], [.160, .020, s * .2]], .0162, NOIR, { n: 8 }); o.fil([[.158, .014, s * .2], [.172, -.006, s * .2], [.166, -.040, s * .201], [.148, -.066, s * .203]], [ov(.0070, .0060), ov(.0078, .0046), ov(.0076, .0042), ov(.0040, .0034)], ALU, { pas: [13, 3] }); }); },
-      mains: s => ({ cocotte: [.1, 0, s * .2], cintre: [0, 0, s * .125], bas: { de: [.215, .054, s * .06], a: [.262, .122, s * .06], r: .0145, coude: [-.045, .080, s * .078], plie: .74 } }), dos: s => ({ cocotte: [s * .85, .5, 0], cintre: [s * .25, 1, 0], bas: [s * .85, .5, 0] }) },
+        o.tourne([.2615, .125, x], [.275, .152, x], o.pres([[0, .0125], [.006, .0118], [.0085, 0]], [[0, .0125], [.008, 0]]), o.C2, { n: 8 }); o.fil([[.264, .130, x], [.278, .137, x], [.300, .134, x]], [.0045, .0040, .0032], ALU, { n: 6, pas: [7, 2] });   // le bouton des vitesses, au bout
+        o.coussin([-.045, .0425, s * .066], [.066, .030, .048], .007, NOIR); o.coussin([.002, .0190, x], [.040, .052, .034], .008, NOIR);   // la bride qui serre le tube, juste sous le coussin ; le collier qui tient le tube sur le cintre
+        const pente = (a, b, c) => [a, b - .05 * c, c]; o.coussin([-.045, .0590, s * .076], [.098, .010, .086], .0042, NOIR, { forme: pente }); o.coussin([-.045, .0715, s * .076], [.092, .020, .080], .0085, o.C2, { k: o.pres(3, 1), forme: pente });   // la coque posée sur la bride, et sa mousse
+        if (o.pres(1, 0)) for (const u of [-.066, -.024]) o.tourne([u, .0420, x + s * .0290], [u, .0420, s], [[0, .0052], [.0022, .0052], [.0030, 0]], ALU, { n: 8 });
+        o.fil([[.150, .018, s * .2], [.160, .020, s * .2]], .0162, NOIR, { n: o.pres(8, 6) }); o.fil([[.158, .014, s * .2], [.172, -.006, s * .2], [.166, -.040, s * .201], [.148, -.066, s * .203]], [ov(.0070, .0060), ov(.0078, .0046), ov(.0076, .0042), ov(.0040, .0034)], ALU, { pas: [13, 3] }); }); },
+      mains: s => ({ cocotte: [.1, 0, s * .2], cintre: [0, 0, s * .125], bas: { de: [.215, .054, s * .06], a: [.262, .122, s * .06], r: .0145, coude: [-.045, .1200, s * .076], plie: .74 } }), dos: s => ({ cocotte: [s * .85, .5, 0], cintre: [s * .25, 1, 0], bas: [s * .85, .5, 0] }) },
 
     /* cornes de vache : les poignées pointent vers l'avant et remontent ; le frein part du bout et revient sous les doigts */
     cornes: { nom: "Cornes de vache", r: .0140, tour: 9, poignee: .15, rPoignee: .0155, sansBouchon: true,

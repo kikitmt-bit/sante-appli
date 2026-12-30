@@ -52,16 +52,17 @@ const HABITS = (function () {
       if (o.f.bas !== "salopette") o.tour(1.011, 1.003, .0076, o.c2, "lisere"); o.bande(-.016, .016, 1, () => 1.462, () => .985, .0022, f, "patte", 10);
       for (let k = 0; k < 6; k++) o.bouton(o.TS(.12, 1.435 - k * .079, .0035), .0068, ZIP); } },
     /* la chemise : le premier bouton ouvert, un col à deux pointes pareilles, rabattu tout autour du cou ; le dos uni */
-    chemise: { nom: "Chemise", fin: .56, ep: (u, y) => .008 + .013 * lis(1.36, .99, y), ample: .012, poignet: "libre", fondCol: .62, nu: p => p.z < .02 ? -1 : p.y - (1.428 + Math.abs(p.x) * 1.75 + Math.max(0, Math.abs(p.x) - .045) * 6), nuEst: "peau", faire(o) {
+    chemise: { nom: "Chemise", fin: .56, ep: (u, y) => .008 + .013 * lis(1.36, .99, y), ample: .012, poignet: "libre", fondCol: .62, nu: p => p.z < .02 ? -1 : p.y - (1.428 + Math.abs(p.x) * 1.75 + Math.max(0, Math.abs(p.x) - .030) * 6), nuEst: "peau", faire(o) {
       const l = o.clair(o.c1, .12), f = o.sombre(o.c1, .62);
-      // u : l'angle au cou ; vers l'avant, la chute du col part de biais : sa pointe finit à 5 cm du milieu ; aussi large devant que sur l'épaule (Kiki, 30/12)
+      // u : l'angle au cou ; le col tombe tout droit, partout de la même largeur : ses deux bouts sont coupés net, sans pointe (Kiki, 30/12)
       const vus = new Map(), tombes = new Map(), pas = (2 * PI - .54) / 34;
-      const tombe = u => { const c = Math.round(u * 1e4); if (!tombes.has(c)) { const s = Math.sin(u) < 0 ? -1 : 1, a = milieu(u), k = Math.max(0, Math.min(1, (1.35 - a) / 1.2)); tombes.set(c, o.tombe(s * (a + .30 * k * k), .018 - .0052 * Math.sin(Math.PI * Math.pow(k, 1.1)) + .0032 * Math.pow(k, 5), .0055)); } return tombes.get(c); };
-      const bordDe = u => { const m = tombe(u); if (milieu(u) < .5) return m;   // le bord, en courbe douce par-dessus l'épaule : la moyenne de ses voisins, reposée sur le tissu
-        const q = [-2, -1, 0, 1, 2].reduce((v, i) => v.add(tombe(u + i * pas).p), o.V()).multiplyScalar(.2), t = o.rayon(Math.atan2(q.x, q.z), Math.atan2(q.y - 1.43, Math.hypot(q.x, q.z)) * 180 / PI, .0055); return Object.assign({}, m, { p: t.p, n: t.n || m.n }); };
+      const tombe = u => { const c = Math.round(u * 1e4); if (!tombes.has(c)) { const s = Math.sin(u) < 0 ? -1 : 1, a = milieu(u), k = Math.max(0, Math.min(1, (1.35 - a) / 1.2)); tombes.set(c, o.tombe(s * a, .019 + .004 * k, .0055)); } return tombes.get(c); };
+      // le bord, en courbe douce d'un bout à l'autre : la moyenne de ses voisins, reposée sur le tissu, puis lissée encore ; sous lui, un ourlet redescend dans le tissu : de profil, pas de jour
+      const lisse = (f, u, g) => g.reduce((v, k, i) => v.addScaledVector(f(u + (i - (g.length - 1) / 2) * pas), k), o.V()), poses = new Map(), pose = u => { const c = Math.round(u * 1e4); if (!poses.has(c)) { const q = lisse(u => tombe(u).p, u, [.1, .2, .4, .2, .1]); poses.set(c, o.rayon(Math.atan2(q.x, q.z), Math.atan2(q.y - 1.43, Math.hypot(q.x, q.z)) * 180 / PI, .0055).p); } return poses.get(c); };
+      const bordDe = u => ({ p: lisse(pose, u, [.06, .13, .2, .22, .2, .13, .06]) });
       const L = u => { if (vus.has(u)) return vus.get(u); const a = milieu(u), av = lis(1.15, .16, a), g = Math.exp(-Math.pow((a - 1.45) / .5, 2)), bord = bordDe(u), pli = [.020 + .004 * g, 1.522 - .012 * av + .013 * g, .1];
-        const l = [[.003, 1.500 - .008 * av], [.006, 1.520 - .010 * av, .15], [.011, 1.529 - .011 * av + .007 * g, .2], pli, o.tendre(u, pli, bord, .45, .0095), o.tendre(u, pli, bord, .76, .0085), bord]; vus.set(u, l); return l; };
-      o.encolure((d, u) => L(u), { u0: .27, u1: 2 * PI - .27, nu: 34, boucle: false, nv: 7, col: (u, t, i, j) => j < 2 ? o.sombre(o.c1, .6) : l, bords: { bas: true, haut: false, gauche: true, droite: true }, fond: .001, colBord: f });
+        const l = [[.003, 1.500 - .008 * av], [.006, 1.520 - .010 * av, .15], [.011, 1.529 - .011 * av + .007 * g, .2], pli, o.tendre(u, pli, bord, .45, .0095), o.tendre(u, pli, bord, .76, .0085), bord, { p: bord.p.clone().lerp(o.V(0, 1.43, 0), .09) }]; vus.set(u, l); return l; };
+      o.encolure((d, u) => L(u), { u0: .27, u1: 2 * PI - .27, nu: 34, boucle: false, nv: 8, col: (u, t, i, j) => j < 2 ? o.sombre(o.c1, .6) : j > 6 ? o.sombre(o.c1, .84) : l, bords: { bas: true, haut: false, gauche: true, droite: true }, fond: .001, colBord: f });
       o.bande(-.075, .075, 1, () => 1.424, () => .985, .0022, l, "patte", 10);
       for (let k = 0; k < 5; k++) o.bouton(o.TS(0, 1.404 - k * .088, .003), .0062, o.c2 === o.c1 ? "#F2F0E8" : o.c2); } },
     /* le gros pull : un col roulé épais, les bords en bande unie ; rien en relief dans le dos (Kiki, 30/12 : « relief horrible ») */

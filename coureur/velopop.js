@@ -596,7 +596,7 @@ window.VeloPop = (function () {
       plancheG(L, coin(.02, 1, 1), coin(.02, 1, -1), coin(.02, -1, -1), coin(.02, -1, 1), fond, e); },
     toile(q, hex) { const [a, b, d, e] = q.map(Q), t = []; for (const w of [a, b, d, a, d, e, a, d, b, a, e, d]) t.push(w.x, w.y, w.z); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(t, 3)); L.push([g, hex, "fort"]); },   // un tissu, visible des deux côtés
     // un tissu léger : une peau vue des deux côtés, ses plis doux
-    voile(G, hex) { const a = peauG(G.map(R => R.map(Q)), { tour: false }), b = a.clone(), I = Array.from(b.index.array); for (let i = 0; i < I.length; i += 3) [I[i], I[i + 1]] = [I[i + 1], I[i]]; b.setIndex(I); const N = b.attributes.normal.array; for (let i = 0; i < N.length; i++) N[i] = -N[i]; rond(b); for (const g of [a, b]) L.push([sansTrait(g), hex, "fort"]); },
+    voile(G, hex, envers = hex) { const a = peauG(G.map(R => R.map(Q)), { tour: false }), b = a.clone(), I = Array.from(b.index.array); for (let i = 0; i < I.length; i += 3) [I[i], I[i + 1]] = [I[i + 1], I[i]]; b.setIndex(I); const N = b.attributes.normal.array; for (let i = 0; i < N.length; i++) N[i] = -N[i]; rond(b); L.push([sansTrait(a), hex, "fort"]); if (envers) L.push([sansTrait(b), envers, "fort"]); },
     aile: (w, a0, a1, hex, n) => coqueRoue(L, w, a0, a1, hex, { n }) }); };
   const aUnPorte = f => (f.extras || []).some(x => (ACCESSOIRES_VELO[x] || {}).porte);
   function accessoires(parOs, f, c) {
@@ -606,11 +606,15 @@ window.VeloPop = (function () {
       mat(h, x1) { const r = AR[0] - .222, X = EC.axeAr + .015, blanc = "#E9E7DF", poser = () => {
           const Q = E.porte ? [[AR[0] - .190, .752, -.055], [r + .006, .757, -.061], [r - .012, .785, -.066], [r - .022, .90, -.066 + (x1 + .066) * .115 / (h - .785)], [r - .030, h, x1]] : [[AR[0], AR[1] - .012, -X], [AR[0] - .004, AR[1] + .05, -X], [AR[0] - .034, .62, -X + (x1 + X) * .27 / (h - AR[1])], [AR[0] - .052, .90, -X + (x1 + X) * .55 / (h - AR[1])], [AR[0] - .070, h, x1]];
           if (E.porte) v.tourne([r + .010, .757, -.060], [r - .012, .780, -.066], [[-.004, .0085], [.022, .0085]], "#3A3C44", { n: 6 }); else v.tourne([AR[0], AR[1], -X + .008], [AR[0], AR[1], -1], pres([[0, .0130], [.0125, .0130], [.0125, .0080], [.0165, .0080], [.0175, 0]], [[0, .0130], [.0145, .0110], [.0155, 0]]), "#3A3C44", { n: 8 });
-          v.fil(Q, Q.map((_, i) => .0056 - .0026 * i / (Q.length - 1)), blanc, { n: 5, pas: [41, Q.length + 1] }); return Q[Q.length - 1]; }; let R; o.attache(() => { R = poser(); }); return R; },   // elle a le droit de toucher ce qui tient à l'axe : les repose-pieds, l'arceau, les tiges d'un garde-boue
-      /* un moulin : des pétales de papier roulés vers le coeur, deux couleurs, leur bouton */
-      moulin(q, r, teintes) { const L = parOs.moulin, w = outils(L); L.centre = P(...q); const n = 6, m = pres(6, 2), k = pres(4, 1), l0 = L.length; for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, G = Array.from({ length: m + 1 }, (_, i) => Array.from({ length: k + 1 }, (_, j) => { const s = i / m, t = j / k, R = r * (.08 + .92 * t) * (1 - .30 * s * s), b = a + s * .98 + .10 * t, z = -.004 - .034 * Math.sin(PI * .5 * s) * t - .004 * s; return [z, Math.sin(b) * R, Math.cos(b) * R]; }));
-          w.voile(G, teintes[i % 2]); }
-        w.tourne([.012, 0, 0], [-1, 0, 0], pres([[-.010, .006], [.016, .010], [.040, .010], [.046, .0145], [.051, .0125], [.0535, 0]], [[-.010, .009], [.044, .013], [.052, 0]]), "#F2B82E", { n: 8 }); for (let i = l0; i < L.length; i++) L[i][3] = "detail"; } });
+          v.fil(Q, Q.map((_, i) => .0056 - .0026 * i / (Q.length - 1)), blanc, { n: 5, pas: [41, Q.length + 1] }); const [p0, p1, p2] = Q.slice(-3), R = Q[Q.length - 1].slice(), l = Math.hypot(...p2.map((c, i) => c - p1[i]));
+          R.sur = d => { const t = 1 - d / l; return p0.map((a, i) => (-.5 * t ** 3 + t * t - .5 * t) * a + (1.5 * t ** 3 - 2.5 * t * t + 1) * p1[i] + (1.5 * t * t + .5 * t - t ** 3) * p2[i]); }; return R; }; let R; o.attache(() => { R = poser(); }); return R; },   // elle a le droit de toucher ce qui tient à l'axe : les repose-pieds, l'arceau, les tiges d'un garde-boue
+      /* un moulin de papier : chaque aile est un coin de la feuille, sa pointe à plat, l'autre moitié rabattue en cornet jusqu'au bouton : on y voit l'envers, de l'autre couleur */
+      moulin(q, r, teintes) { const L = parOs.moulin, w = outils(L); L.centre = P(...q); const n = 6, m = pres(10, 3), k = pres(5, 1), l0 = L.length, bez = (a, b, c, d, t) => a * (1 - t) ** 3 + 3 * b * t * (1 - t) ** 2 + 3 * c * t * t * (1 - t) + d * t ** 3;
+        const bord = t => [bez(r, r * .99, r * .74, r * .20, t), bez(0, r * .46, r * .88, r * .34, t)];   // le tour d'une aile, de sa pointe au pli
+        for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, ca = Math.cos(a), sa = Math.sin(a), aile = (t0, t1, m, k, z) => Array.from({ length: m + 1 }, (_, i) => { const [x, y] = bord(t0 + (t1 - t0) * i / m); return Array.from({ length: k + 1 }, (_, j) => { const e = .04 + .96 * j / k; return [z(e, i / m), (sa * x + ca * y) * e, (ca * x - sa * y) * e]; }); });
+          w.voile(aile(0, 1, m, 1, e => .004 * e), teintes[0], teintes[1]);
+          w.voile(aile(.30, 1, m, k, (e, t) => -.004 - .026 * (1 - e) - .024 * Math.sqrt(Math.max(0, 1 - e * e)) * Math.sin(PI * (.12 + .60 * t))), teintes[1], pres(teintes[1], null)); }
+        w.tourne([.012, 0, 0], [-1, 0, 0], pres([[-.020, .005], [.060, .005], [.060, .0130], [.065, .0155], [.071, .0125], [.0735, 0]], [[-.020, .006], [.062, .014], [.073, 0]]), "#F2B82E", { n: 8 }); for (let i = l0; i < L.length; i++) L[i][3] = "detail"; } });
     for (const x of f.extras) if (ACCESSOIRES_VELO[x]) { nom("extra " + x); ACCESSOIRES_VELO[x].faire(o); }
   }
   function extras(Lv, Ld, f, c) {

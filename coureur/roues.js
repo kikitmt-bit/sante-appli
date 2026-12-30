@@ -62,24 +62,25 @@ const ROUES_VELO = (function () {
       faire(o) { const r = o.rj - .006; o.tourner([[o.rj + .012, .0125], [o.rj - .002, .0142], [o.rj - .014, .008]], o.C1);
         o.facettes(5, r, r * .36, .3, .019, .0065, [o.C2, melange(o.C1, o.C2, .12)]); o.dome([[0, .034], [.45, .031], [.8, .02], [1, .005]], OR, .034); o.voile([[.034, r * .5, melange(o.C1, o.C2, .5)], [r * .5, r, o.C2]]); } },
 
-    /* une vraie marguerite, deux rangs de pétales : huit larges devant, huit autres qu'on devine entre eux, chacun deux plis et le bout un peu fendu ; un coeur d'or grenu */
+    /* une marguerite : neuf pétales sur un seul rang (Kiki, 30/12 : « ne fais que 9 pétales »), larges et bombés, deux plis chacun, le bout bien rond ; un coeur d'or grenu */
     marguerite: { nom: "Marguerite", voile: 1.7, valve: 0,
-      faire(o) { const r = o.rj - .010, w = t => r * (.085 + .160 * Math.sin(PI * .5 * Math.min(1, t * 1.45))) * Math.sqrt(1 - Math.pow(Math.max(0, (t - .70) / .302), 2)), forme = (t, s) => [.040 + (r - .040) * t, s * w(t)], T = o.pres([0, .12, .28, .46, .62, .75, .85, .92, .97, 1], [0, .45, .75, .94, 1]), V = o.pres([-1, -.72, -.4, -.16, 0, .16, .4, .72, 1], [-1, 0, 1]);
-        const ton = (a, b, c) => (t, s) => { const k = Math.min(1, t / .34), pli = Math.exp(-Math.pow((Math.abs(s) - .4) / .17, 2)) * Math.max(0, 1 - t * 1.15); return melange(melange(a, b, k), c, .55 * pli); }, galbe = (t, s) => Math.sqrt(Math.max(0, 1 - s * s)) * (.55 + .45 * Math.sin(PI * Math.min(1, t * .9 + .05)));
+      faire(o) { const r = o.rj - .010, w = t => r * (.060 + .185 * Math.sin(PI * .5 * Math.min(1, t * 1.30))) * Math.sqrt(1 - Math.pow(Math.max(0, (t - .74) / .262), 2)), forme = (t, s) => [.040 + (r - .040) * t, s * w(t)], T = o.pres([0, .12, .28, .46, .62, .75, .84, .91, .96, .985, 1], [0, .45, .80, .93, .985]), V = o.pres([-1, -.86, -.66, -.46, -.26, 0, .26, .46, .66, .86, 1], [-1, -.42, .42, 1]);
+        const pli = s => Math.exp(-Math.pow((Math.abs(s) - .42) / .15, 2)), teinte = (t, s) => melange(melange("#F0DE92", "#FFFDF6", Math.min(1, t / .30)), "#CFCBC0", .50 * pli(s) * Math.max(0, 1 - t * 1.12));
         o.tourner([[o.rj + .012, .0125], [o.rj - .002, .0142], [o.rj - .014, .008]], o.C1);
-        for (let k = 0; k < 16; k++) { const av = k % 2; o.petale({ a: k / 8 * PI, forme, T: o.pres(T, av ? T : T.filter(t => t !== .75)), V, e: (t, s) => (av ? .0105 : .0045) * galbe(t, s) * (1 - .22 * Math.exp(-Math.pow((Math.abs(s) - .4) / .16, 2)) * (1 - t)), teinte: av ? ton("#EFE3A4", "#FFFDF4", "#D8D3C4") : ton("#D6CB92", "#E6E3DA", "#C6C4C2") }); }
-        o.dome([[0, .072], [.30, .069], [.58, .056], [.82, .034], [1, .010]], "#F2AE1C", .040); if (o.pres(1, 0)) o.grains([[.058, 14, .0225, .0072], [.040, 9, .0315, .0074], [.020, 5, .0375, .0070]], "#FFD23F"); o.voile([[.07, r, "#F4F1E6"]]); } },
+        for (let k = 0; k < 9; k++) o.petale({ a: k / 9 * 2 * PI + PI / 2, forme, T, V, x: (t, s) => .0050 * s * Math.min(1, t * 2.2), e: (t, s) => .0100 * Math.sqrt(Math.max(0, 1 - s * s)) * (.55 + .45 * Math.sin(PI * Math.min(1, t * .9 + .05))) * (1 - .30 * pli(s) * (1 - t * .8)), teinte });
+        o.dome([[0, .084], [.30, .081], [.58, .066], [.82, .040], [1, .012]], "#F2AE1C", .040); if (o.pres(1, 0)) o.grains([[.069, 16, .0225, .0076], [.049, 11, .0315, .0078], [.027, 6, .0375, .0074]], "#FFD23F"); o.voile([[.08, r, "#F4F1E6"]]); } },
 
-    /* la fleur de cerisier : cinq larges pétales en coeur, qui se recouvrent en tournant ; roses au bord, plus foncés vers le coeur, et leurs étamines */
+    /* la fleur de cerisier : cinq pétales bien séparés, étroits au coeur, larges au bout et fendus d'une petite encoche ; presque blancs au bord, roses au coeur, de fines nervures, et une couronne de longues étamines dorées */
     cerisier: { nom: "Fleur de cerisier", voile: 1.7, valve: 0,
-      faire(o) { const r = o.rj - .008, bout = s => 1 - .17 * Math.exp(-Math.pow(Math.abs(s) / .19, 1.35)) - .34 * (1 - Math.sqrt(1 - Math.pow(Math.max(0, Math.abs(s) - .42) / .60, 2))), forme = (t, s) => { const b = .73 * s * (.80 + .20 * Math.min(1, t * 1.6)), R = .018 + (r * bout(s) - .018) * t; return [R * Math.cos(b), R * Math.sin(b)]; };
-        const T = o.pres([0, .1, .22, .36, .5, .64, .77, .88, 1], [0, .3, .65, 1]), V = o.pres([-1, -.985, -.94, -.86, -.74, -.58, -.42, -.28, -.15, -.06, 0, .06, .15, .28, .42, .58, .74, .86, .94, .985, 1], [-1, -.86, -.45, 0, .45, .86, 1]);
-        const teinte = (t, s) => { const n = Math.exp(-Math.pow(s / .09, 2)) + .6 * Math.exp(-Math.pow((Math.abs(s) - .36) / .1, 2)); return melange(melange(melange("#C93A6B", "#F48FB1", Math.min(1, t / .42)), "#FDD3E0", Math.max(0, (t - .42) / .58)), "#E77A9F", .42 * n * Math.max(0, 1 - t * 1.05)); };
+      faire(o) { const r = o.rj - .008, bout = s => 1 - .105 * Math.exp(-Math.pow(Math.abs(s) / .125, 1.15)) - .27 * (1 - Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, Math.abs(s) - .24) / .77, 2)))), large = t => r * (.040 + .335 * Math.pow(Math.sin(PI * .5 * Math.min(1, t / .78)), 1.2)) * (1 - .10 * Math.pow(Math.max(0, (t - .80) / .20), 2)), forme = (t, s) => [.020 + (r * bout(s) - .020) * t, s * large(t)];
+        const T = o.pres([0, .1, .2, .32, .45, .58, .7, .8, .89, .95, 1], [0, .42, .80, 1]), V = o.pres([-1, -.97, -.9, -.8, -.66, -.5, -.36, -.24, -.14, -.06, 0, .06, .14, .24, .36, .5, .66, .8, .9, .97, 1], [-1, -.70, -.16, 0, .16, .70, 1]);
+        const nerf = s => { let q = 0; for (const c of [0, .24, .5, .76]) q = Math.max(q, (c ? .8 : .7) * Math.exp(-Math.pow((Math.abs(s) - c) / .055, 2))); return q; };
+        const teinte = (t, s) => melange(melange(melange("#D23A72", "#F58FB2", Math.min(1, t / .36)), "#FFE6EE", Math.pow(Math.max(0, Math.min(1, (t - .26) / .62)), .8)), "#EE8DAE", .55 * nerf(s) * Math.max(0, Math.min(1, (.86 - t) / .5)));
         o.tourner([[o.rj + .012, .0125], [o.rj - .002, .0142], [o.rj - .014, .008]], o.C1);
-        for (let k = 0; k < 5; k++) o.petale({ a: k / 5 * 2 * PI + PI / 2, forme, T, V, x: (t, s) => .0075 * s * Math.min(1, t * 2), e: (t, s) => .0022 + .0050 * Math.sqrt(Math.max(0, 1 - s * s)) * (1 - .35 * t), teinte });
-        o.dome([[0, .040], [.4, .036], [.8, .022], [1, .008]], "#B92E5E", .030);
-        for (let k = 0; k < o.pres(15, 5); k++) { const a = (k + .5) / o.pres(15, 5) * 2 * PI, l = k % 3 ? .098 : .080; for (const s of [-1, 1]) { if (o.pres(0, 1)) { o.fil([s * .014, .030, a], [s * .021, l + .008, a], .0052, "#F6C33C"); continue; } o.fil([s * .014, .026, a], [s * .021, l, a], .0026, "#FBE3EA"); o.anthere([s * .022, l + .003, a], .0082, "#F6C33C"); } }
-        o.voile([[.03, r, "#F7BBCD"]]); } },
+        for (let k = 0; k < 5; k++) o.petale({ a: k / 5 * 2 * PI + PI / 2, forme, T, V, x: (t, s) => .0030 * s, e: (t, s) => (.0022 + .0085 * Math.sqrt(Math.max(0, 1 - s * s)) * Math.sin(PI * Math.min(1, .15 + t * .85))) * (1 - .07 * Math.exp(-Math.pow(s / .10, 2))), teinte });
+        o.dome([[0, .046], [.4, .042], [.8, .027], [1, .010]], "#C9356A", .030);
+        const N = o.pres(20, 7); for (let k = 0; k < N; k++) { const a = (k + .5) / N * 2 * PI, l = o.pres([.150, .112, .134, .100][k % 4], k % 2 ? .118 : .144); for (const s of [-1, 1]) { if (o.pres(0, 1)) { o.fil([s * .014, .036, a], [s * .024, l + .006, a], .0050, "#F6C33C"); continue; } o.fil([s * .014, .030, a], [s * .024, l, a], .0024, "#F9D3DF"); o.anthere([s * .025, l + .003, a], .0084, "#F6BE2E"); } }
+        o.voile([[.03, r, "#FBD5E0"]]); } },
 
     /* la roue de charrette : douze rayons tournés au tour, un gros moyeu cerclé de fer, son bout de laiton, une jante en bois et ses joints */
     bois: { nom: "De charrette", voile: 1.2, moyeu: 0,
