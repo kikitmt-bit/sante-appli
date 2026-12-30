@@ -2,7 +2,7 @@
    Un cadre = une ligne de CADRES_VELO. Chacun a un détail qui se voit DE DOS, à la distance du jeu.
    Ce qu'un cadre décide :
      nom, faire(o)     son nom et sa fabrication ; o = l'établi (velopop.js) : S(t) un point du tube de selle, T(t) un point de la direction, tube, hauban, tole, coqueRoue, tige…
-     avant             sa fourche, quand « L'avant » est « Celui du cadre » (AVANTS de velopop.js)
+     avant             sa fourche, quand « L'avant » est « Celle du cadre » (AVANTS de velopop.js)
      mono, unPlateau   un seul pignon sans dérailleur ; un seul plateau
      disques           des freins à disque, même avec des pneus fins
      haut              où ses haubans rejoignent le tube de selle (en mètres depuis le boîtier) ; bases : ce que les bases ont de plus long ; rSelle : le rayon de ce tube, en bas

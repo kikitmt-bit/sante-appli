@@ -48,7 +48,7 @@ window.Figurine = (function () {
   const FICHE_DEFAUT = { peau: "#EDBB94", yeux: "fatigues", sourcils: "leve", iris: "#3A2A1E", bouche: "travers", nez: "rond", oreilles: "normales", marques: [], coiffure: "courte", cheveux: "#6A4228", barbe: "aucune",
     tete: "route", tete_couleur: "#F2F0E8", lunettes: "aucune", haut: "maillot", motif: "uni", couleurs: ["#E8483C", "#F2F0E8", "#1C1C22"], numero: 23,
     bas: "cuissard", bas_couleurs: ["#1C1C22", "#E8483C"], chaussettes: "basses", chaussettes_couleur: "#F2F0E8", chaussures: "velo", chaussures_couleur: "#F2F0E8",
-    gants: "mitaines", gants_couleur: "#1C1C22", extras: [] };
+    gants: "mitaines", gants_couleur: "#1C1C22", extras: [], dos_couleur: null, cou_couleur: null };
 
   /* ---------- les formes ---------- */
   // un pavé arrondi (le volume de base : « cubique » mais jamais une arête vive), centré sur 0

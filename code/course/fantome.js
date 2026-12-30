@@ -26,17 +26,23 @@ function tFantome(f, s) {   // l'inverse : au bout de combien de secondes il ét
   const p = f.pts, n = p.length / 2; let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (p[m * 2 + 1] <= s) a = m; else b = m; }
   const sa = p[a * 2 + 1], sb = p[b * 2 + 1]; return lerp(p[a * 2], p[b * 2], sb > sa ? clamp((s - sa) / (sb - sa), 0, 1) : 0);
 }
-/* le vrai cycliste : ton corps, ton vélo, et tout ce qui se porte en blanc */
+/* le vrai cycliste : ton corps, ton vélo, et tout ce qui se porte en blanc ; sauf si tu lui as choisi les siens */
 const FANTOME_C = Object.assign(SECOND(), {tenue: "", off: 0, v: 0, avant: null});
 const BLANC = "#FCFCFA";
-/* sa garde-robe à lui (coureur/fantomes.js), gardée sur l'appareil. tenue : "simple" (tes habits de route, tout en blanc) ou une des TENUES ; son vélo est le tien, repeint. ?fantome=drap pour essayer */
-const CLE_GARDEROBE = "bulle_fantome_v1", GARDEROBE = {tenue: "liseres"};
-try { Object.assign(GARDEROBE, JSON.parse(localStorage.getItem(CLE_GARDEROBE) || "{}")); } catch (e) {} if (PARAMS.get("fantome")) GARDEROBE.tenue = PARAMS.get("fantome");
+/* sa garde-robe à lui (coureur/fantomes.js), gardée sur l'appareil. tenue : "simple" (tes habits de route, tout en blanc) ou une des TENUES ; ?fantome=drap pour essayer.
+   corps, velo : son personnage et son vélo à lui, choisis pièce par pièce au vestiaire ; rien (null) : il te suit, repeint. Deux clés : bulle_fantome_v1 = {tenue}, bulle_fantome_v2 = {corps, velo} */
+const CLE_GARDEROBE = "bulle_fantome_v1", CLE_FANTOME_A_LUI = "bulle_fantome_v2", GARDEROBE = {tenue: "liseres", corps: null, velo: null};
+try { Object.assign(GARDEROBE, JSON.parse(localStorage.getItem(CLE_GARDEROBE) || "{}")); } catch (e) {}
+{ const G = lireReglage(CLE_FANTOME_A_LUI, null) || {}; for (const x of ["corps", "velo"]) GARDEROBE[x] = G[x] && typeof G[x] === "object" ? G[x] : null; }
+if (PARAMS.get("fantome")) Object.assign(GARDEROBE, {tenue: PARAMS.get("fantome"), corps: null, velo: null});
+function garderGarderobe(G) { Object.assign(GARDEROBE, G); return ecrireReglage(CLE_GARDEROBE, {tenue: G.tenue}) && ecrireReglage(CLE_FANTOME_A_LUI, G.corps || G.velo ? {corps: G.corps, velo: G.velo} : null); }
 function tenueFantome(t = tenueBulle(), G = GARDEROBE) {   // t : ta tenue (une copie, qu'on repeint)
   const T = FANTOMES.TENUES[G.tenue];
-  if (T) { Object.assign(t.corps, T.corps); Object.assign(t.velo, T.velo); t.velo.extras = t.velo.extras.filter(k => k !== "sacoche"); return t; }
-  Object.assign(t.corps, {haut: "maillot", motif: "uni", couleurs: [BLANC, BLANC, BLANC], bas: "cuissard", bas_couleurs: [BLANC, BLANC], chaussettes: "hautes", chaussettes_couleur: BLANC,
+  if (T) { Object.assign(t.corps, T.corps); Object.assign(t.velo, T.velo); t.velo.extras = t.velo.extras.filter(k => k !== "sacoche"); }
+  else Object.assign(t.corps, {haut: "maillot", motif: "uni", couleurs: [BLANC, BLANC, BLANC], bas: "cuissard", bas_couleurs: [BLANC, BLANC], chaussettes: "hautes", chaussettes_couleur: BLANC,
     chaussures: "velo", chaussures_couleur: BLANC, tete: "route", tete_couleur: BLANC, gants: "mitaines", gants_couleur: BLANC, extras: []});
+  Object.assign(t.corps, {dos_couleur: BLANC, cou_couleur: BLANC});
+  if (G.corps || G.velo) { const s = tenueBulle({corps: G.corps || t.corps, velo: G.velo || t.velo}, false, true, FANTOMES.A_LUI); if (G.corps) t.corps = s.corps; if (G.velo) t.velo = s.velo; }   // ce qui est à lui passe avant
   return t;
 }
 async function habillerFantome() {   // une fois le monde prêt, pendant le menu ; refait quand tu changes de tête ou de vélo

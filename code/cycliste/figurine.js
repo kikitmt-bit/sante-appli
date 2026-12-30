@@ -19,12 +19,12 @@ async function chargerCoureur() {
   } catch (err) { COUREUR.etat = "echec"; COUREUR.erreur = String(err && err.message || err); console.warn("le cycliste n'est pas chargé :", err); }
 }
 /* une fiche gardée sur l'appareil, complétée par celle par défaut (une pièce qui n'existe plus est oubliée) */
-function ficheCompletee(f, defaut, pieces) {
-  if (!defaut) return null;
+function ficheCompletee(f, defaut, pieces, plus = {}) {   // plus : ce qui est permis en dehors du catalogue (la garde-robe du fantôme)
+  if (!defaut) return null; const existe = (P, k, v) => v in P.choix || (plus[k] || []).includes(v);
   const r = JSON.parse(JSON.stringify(defaut));
   if (f && typeof f === "object") for (const k in r) { if (!(k in f)) continue; const P = pieces && pieces[k];
-    if (P && P.choix && !P.plusieurs && !(f[k] in P.choix)) continue;
-    r[k] = Array.isArray(r[k]) && P && P.plusieurs ? [].concat(f[k]).filter(x => x in P.choix) : f[k]; }
+    if (P && P.choix && !P.plusieurs && !existe(P, k, f[k])) continue;
+    r[k] = Array.isArray(r[k]) && P && P.plusieurs ? [].concat(f[k]).filter(x => existe(P, k, x)) : f[k]; }
   return r;
 }
 /* Ce qui est gardé : bulle_vestiaire_v1 = {corps, velo}, au format de toujours (une ancienne version du jeu doit pouvoir le relire) ; tout emplacement ajouté depuis
@@ -48,13 +48,14 @@ function visageActuel(c){
   for(const k in VISAGE_AVANT)if(VISAGE_AVANT[k][c[k]]){r[k]=VISAGE_AVANT[k][c[k]];r.sourcils="normaux";}
   return r;
 }
-function tenueBulle(choix=lireTenue(),ami=false,essai=false){   // essai : une tenue gardée au vestiaire, relue telle quelle ; ami : celle reçue de l'autre joueur (ami.js) ; sans choix, l'équipement du compagnon
+function tenueBulle(choix=lireTenue(),ami=false,essai=false,plus={}){   // essai : une tenue gardée au vestiaire, relue telle quelle ; ami : celle reçue de l'autre joueur (ami.js) ; sans choix, l'équipement du compagnon
   const base=equipementPuys(ami);
   if(!choix || !ami && !essai && (PARAMS.has("diag")))return base;
-  const corps=ficheCompletee(visageActuel(choix.corps),base.corps,Figurine.PIECES);
+  const corps=ficheCompletee(visageActuel(choix.corps),base.corps,Figurine.PIECES,plus);
   const velo=ficheCompletee(choix.velo,base.velo,VeloPop.PIECES);
   if(!["fin","sport","solide"].includes(corps.profilBD))corps.profilBD=base.corps.profilBD;
   const valide=c=>typeof c==="string" && /^#[a-f0-9]{6}$/i.test(c);
+  for(const k of ["dos_couleur","cou_couleur"])if(!valide(corps[k]))corps[k]=null;
   for(const k of ["couleurs","bas_couleurs"]){
     corps[k]=base.corps[k].map((c,i)=>valide(corps[k]?.[i])?corps[k][i]:c);
   }

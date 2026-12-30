@@ -7,13 +7,13 @@ const CLE_VUS = "bulle_vus_v1", CUEILLIR = L => L.split(" ");
 /* la première fois, rien n'est noté : tout passe pour déjà vu, sauf ce qui arrive avec cette version-ci */
 const ARRIVAGE = {yeux: CUEILLIR("fatigues percants malicieux normaux"), sourcils: CUEILLIR("leve epais fronces normaux"), bouche: CUEILLIR("travers bourrue souriante neutre")};   // les plus marqués d'abord
 const NOUVEAU = {vus: null, n: null};
-const cleFamille = f => (f.velo ? "velo." : "") + f.k, ouvertes = f => Object.keys(piecesDe(f).choix).filter(v => pieceOuverte(f.k, v));
+const cleFamille = f => (f.velo ? "velo." : "") + f.k, ouvertes = f => Object.keys(piecesDe(f).choix).filter(v => v && pieceOuverte(f.k, v));   // "" : la case « Rien »
 function vusVestiaire() {
   if (NOUVEAU.vus) return NOUVEAU.vus; const L = lireReglage(CLE_VUS, null); if (Array.isArray(L)) return NOUVEAU.vus = new Set(L);
   NOUVEAU.vus = new Set(RAYONS.flatMap(R => R.familles).flatMap(f => ouvertes(f).filter(v => f.velo || !(ARRIVAGE[f.k] || []).includes(v)).map(v => cleFamille(f) + ":" + v))); garderVus(); return NOUVEAU.vus;
 }
 const garderVus = () => ecrireReglage(CLE_VUS, [...NOUVEAU.vus]);
-const estNeuve = (f, v) => pieceOuverte(f.k, v) && !vusVestiaire().has(cleFamille(f) + ":" + v), rangNeuf = (f, v) => f.velo ? 0 : (ARRIVAGE[f.k] || []).indexOf(v), neuvesDe = f => ouvertes(f).filter(v => estNeuve(f, v)).sort((a, b) => rangNeuf(f, a) - rangNeuf(f, b));
+const estNeuve = (f, v) => !!v && pieceOuverte(f.k, v) && !vusVestiaire().has(cleFamille(f) + ":" + v), rangNeuf = (f, v) => f.velo ? 0 : (ARRIVAGE[f.k] || []).indexOf(v), neuvesDe = f => ouvertes(f).filter(v => estNeuve(f, v)).sort((a, b) => rangNeuf(f, a) - rangNeuf(f, b));
 /* toutes : [{r, i, f, v}, …], une de chaque famille d'abord, puis la deuxième de chacune… */
 function neuvesToutes() {
   const L = RAYONS.flatMap((R, r) => R.familles.map((f, i) => neuvesDe(f).map((v, n) => ({r, i, f, v, n})))).flat(); NOUVEAU.n = L.length; return L.sort((a, b) => a.n - b.n);

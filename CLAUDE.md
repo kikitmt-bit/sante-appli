@@ -11,6 +11,7 @@ Cette branche (`bulle-b-jeu`) n'a pas d'histoire commune avec `main` : elle ne p
 ## Se servir du dossier
 - `python fabriquer.py [dossier]` : fabrique la page (par défaut `dist/`) ; `code/ordre.json` = l'ordre des fichiers.
 - `python tests/page.py [bluetooth cable tacx duo faux_ami ligne fantome ambiances adversaires] [--images dossier]` : le jeu entier dans Chrome sans fenêtre, avec de faux appareils (~1 min 40).
+- `python tests/vestiaire.py [ecrans doigt fantome …]` : l'écran du vestiaire, de bout en bout (~2 min).
 - `python tests/poids.py` : le poids de chaque pièce du vestiaire (~35 s) ; à lancer dès qu'on touche à une pièce du cycliste ou du vélo.
 - `node tests/cable.cjs`, `coeur_vent.cjs`, `resistance.cjs`, `tacx.cjs`, `masse.cjs`, `effort.cjs`, `salle.mjs` : les règles seules, sans image. `page.py` a aussi besoin de node dans le PATH (duo, faux_ami).
 - `outils/essai.py` : ouvrir le jeu dans un script ; `outils/salle_locale.mjs 8791 --ami` puis `?salle=8791` : rouler à deux sur ce PC.
@@ -106,6 +107,15 @@ longueur (records et fantôme repartent de zéro), les lieux de `code/monde/rout
   une bouche fine et sombre (jamais du rouge à lèvres), des plis de la couleur de la peau, cinq forces au plus (`PLIS` : un cycliste croisé n'a que 64 teintes). À regarder sur la peau la plus claire et la plus foncée. Un visage d'avant, gardé sur un appareil, trouve son équivalent dans `VISAGE_AVANT` (`code/cycliste/figurine.js`).
   Une pièce de plus : `visages.js`, `outils/vignettes.py yeux sourcils bouche`, `python atelier/adversaires.py`, `fabriquer.py`, `tests/poids.py`, `tests/habits.py`, `tests/vestiaire.py`.
 - **Écran de course** : chaque cadre de `#planche` garde sa propre petite couche (`will-change: transform`, `page.css`) ; sans ça, une couche transparente plein écran est recopiée à chaque image (mesuré sur le vélo le 23/12). Pour connaître son coût : `tour.py --libre avec=dist "sans=dist?sans_ecran=1"`.
+
+## Le vestiaire (30/12, croquis B choisi par Kiki)
+En haut, quatre boutons à portrait : moi, mon vélo, mon fantôme, son vélo. Au milieu, le cycliste sur un plateau, devant les puys ; autour, une étiquette par pièce ; en bas, les pièces sur une rangée qui glisse, et leurs couleurs. `code/cycliste/` : `vestiaire.js` (l'écran), `rayons.js` (les étiquettes, leurs vues, « Au hasard »), `essayage.js` (habiller vite), `nouveautes.js` (les points rouges).
+- **De face, et pas de traits** (Kiki) : vue de trois quarts face ; les étiquettes ne sont reliées à rien. C'est le plateau qui tourne, pas la caméra : la face qu'on voit est toujours au soleil (`OEIL`).
+- **Le fond** : `atelier/fond_vestiaire.py`, en aplats, le jour pour toi, la nuit pour le fantôme. Jamais de décor du jeu derrière : on ne verrait plus le cycliste.
+- **« Dos » et « Cou » sont à part du haut**, avec leur propre couleur (`dos_couleur`, `cou_couleur` ; rien : celle du détail du haut). Une pièce de plus dans le dos : une ligne de `HABITS.PLUS`, `lieu: "dos"`, puis `outils/vignettes.py dos`. Une étiquette à un seul endroit a toujours une case « Rien ».
+- **Le fantôme** (`fantome.js`) te suit, repeint en blanc, tant qu'on ne lui choisit rien. À la première pièce, son personnage, ou son vélo, devient le sien (`bulle_fantome_v2` ; sa tenue toute faite reste dans `bulle_fantome_v1`). Jamais envoyé à l'autre joueur.
+- **Une étiquette de plus** : une ligne de `RAYONS`, sa bande dans `outils/vignettes.py`, puis `tests/vestiaire.py`. `outils/portraits.py` : la photo du menu et les portraits de départ, à refaire si l'allure du cycliste change (et `DESSIN` + 1).
+- **Le faire essayer à Kiki sans rien mettre en ligne** : `python outils/essai_vestiaire.py dossier` : le vrai écran, seul, 4 Mo, à poser dans une page privée.
 
 ## Les adversaires (chantier 10, 23/12)
 Des cyclistes tirés au sort sur la route, jamais les mêmes ni au même endroit. On les coupe dans les Options (« Les adversaires »). Aucun à deux joueurs, ni pendant le film de fin.

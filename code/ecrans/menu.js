@@ -4,7 +4,7 @@
    « Rouler à deux » quand la salle répond, tes sorties, ton coureur. Les Options : options.js. Le salon à deux : salon.js. */
 const MENU = {ouvert: false, feuille: null, sur: 0, jet: 0};
 const MB = {ecran: AMI.salon ? "duo" : "accueil", reprise: null, charge: 0, photo: false, dossier: DOSSIER_MENU};
-const CLE_SORTIES = "bulle_sorties", CLE_PHOTO = "bulle_photo", DESSIN = 10, ENCRE = "#172a38";
+const CLE_SORTIES = "bulle_sorties", CLE_PHOTO = "bulle_photo", DESSIN = 11, ENCRE = "#172a38";
 const escM = t => String(t === undefined || t === null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const kmBulle = m => (m / 1000).toFixed(m < 99950 ? 1 : 0).replace(".", ",") + " km";
 const ptsBulle = q => q.map(p => p.join(",")).join(" ");
@@ -112,8 +112,8 @@ function photoDe(e) {
   const r = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true});
   try {
     r.setSize(440, 450, false); r.setClearColor(0, 0);
-    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(17.5, 0.9777777777777777, .1, 30);
-    sc.add(new THREE.HemisphereLight(0xE4EEF8, 0x7A7258, .7), e.groupe); cam.position.set(5.7, 1.1, 1.1); cam.lookAt(0, .82, .02);
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(18.3, 0.9777777777777777, .1, 30), axe = new THREE.Vector3(0, 1, 0), tour = Math.atan2(SOLEIL.x, SOLEIL.z) - .78;   // lui et l'appareil photo tournent ensemble : le soleil est devant lui
+    sc.add(new THREE.HemisphereLight(0xE4EEF8, 0x7A7258, .7), e.groupe); e.groupe.rotation.y = tour; cam.position.set(5.7, 1.1, 1.1).applyAxisAngle(axe, tour); cam.lookAt(new THREE.Vector3(0, .84, .06).applyAxisAngle(axe, tour));
     for (let i = 0; i < 20; i++) e.poser(.05, {cadence: 70, vitesse: 3, pente: 0, effort: .4, virage: 0});
     r.render(sc, cam); return r.domElement.toDataURL("image/webp", .85);
   } finally { r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); }
@@ -129,7 +129,7 @@ async function majPhotoBulle() {
   } catch (err) { console.warn("photo du coureur :", err); ecrireLS(CLE_PHOTO, {tenue, dessin: DESSIN, image: p && p.image || ""}); }   // jamais deux essais pour la même tenue
   if (e) libererApercuBulle(e);
   MB.photo = false;
-  if ($("mbPhoto")) $("mbPhoto").setAttribute("href", photoBulle()); if ($("mbPhotoF")) $("mbPhotoF").src = photoBulle(); majSalon();
+  if ($("mbPhoto")) $("mbPhoto").setAttribute("href", photoBulle()); majPortraitFantome(); majSalon();
 }
 
 /* ---- ce qui change tout seul : le cœur (16/12 : plus de « Vélo non relié », il s'affichait à tort sur le vrai vélo) ---- */
@@ -168,7 +168,7 @@ function ouvrirMenu() {
   if (AMBIANCE.choix === "dehors" && ambianceDehors() !== AMBIANCE.cle) choisirHeure("dehors");   // la nuit est tombée pendant la sortie
   $("mbFantome").onclick = () => { choisirFantome(FANTOME.choix === "aucun" ? "record" : "aucun"); majFantomeBulle(); };
   $("mGo").onclick = () => { if (reprise && ++MENU.sur < 2) { $("mGo").querySelector("b").textContent = "Sûr ?"; el.querySelector(".mb-avis").insertAdjacentHTML("beforeend", "<p>Rouler efface la sortie interrompue : touche encore.</p>"); return; } ecrireLS(ENCOURS, null); commencer("vraie"); };
-  brancherRepriseBulle(reprise); majFantomeBulle(); majCoeurBulle(); majRelierBulle(); majMenuDepart(); chargerSorties();
+  brancherRepriseBulle(reprise); majFantomeBulle(); majPortraitFantome(); majCoeurBulle(); majRelierBulle(); majMenuDepart(); chargerSorties();
 }
 function fermerMenu() { MENU.ouvert = false; document.body.classList.remove("au-menu"); const el = $("menu"); el.hidden = true; el.innerHTML = ""; }
 /* « Rouler » se remplit pendant que le monde se construit ; pas d'animation du navigateur : sur l'écran du vélo, une barre animée en continu

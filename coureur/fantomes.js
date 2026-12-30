@@ -1,5 +1,5 @@
 /* ============ la garde-robe du fantôme ============
-   Le fantôme, c'est toi : ton corps, ton visage, tes cheveux. Seuls ses habits et la peinture de son vélo sont à lui, et ne se voient nulle part ailleurs (reserve).
+   Le fantôme, c'est toi : ton corps, ton visage, tes cheveux. Ses tenues à lui, et la peinture de son vélo, ne se voient nulle part ailleurs (reserve). Au vestiaire, on peut aussi lui choisir chaque pièce : dès lors, son personnage ou son vélo ne te suit plus (fantome.js).
    Ce qui dit « fantôme » d'un coup d'oeil, dans toutes ses tenues : tout en blanc, un liseré pâle, et la nuit ce liseré luit (LISERE : matieres.js reconnaît cette couleur-là, à la valeur près).
      TENUES_FANTOME   nom, corps et velo : ce qui change par rapport à toi (son vélo est le tien, repeint)
    Une tenue de plus = une ligne de TENUES_FANTOME, et au besoin une pièce ci-dessous (même vocabulaire que habits.js et chapeaux.js). */
@@ -57,6 +57,8 @@ const FANTOMES = (function () {
     liseres: { nom: "La combinaison", corps: { ...base, haut: "combinaison", motif: "liseres", bas: "collant", tete: "aero", lunettes: "aucune", gants: "longs", chaussures: "velo", chaussettes: "basses" }, velo: { ...PEINT, pneus: "bande" } },
     drap: { nom: "Le drap", corps: { ...base, haut: "drap", motif: "uni", bas: "cuissard", tete: "drap", lunettes: "aucune", gants: "mitaines", chaussures: "velo", chaussettes: "hautes", extras: ["drap"] }, velo: { ...PEINT, pneus: "flancs" } },
   };
-  return { BLANC, LISERE, TENUES };
+  /* ce qui n'est qu'à lui : une fiche du fantôme a le droit de les porter (ficheCompletee, figurine.js) */
+  const A_LUI = { haut: ["combinaison", "drap"], motif: ["liseres"], bas: ["collant"], tete: ["drap"], extras: ["drap"] };
+  return { BLANC, LISERE, TENUES, A_LUI };
 })();
 window.FANTOMES = FANTOMES;

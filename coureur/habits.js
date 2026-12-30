@@ -194,7 +194,7 @@ const HABITS = (function () {
   };
   const GANTS = { mitaines: { nom: "Mitaines" }, longs: { nom: "Longs" }, aucun: { nom: "Sans" } };
 
-  /* ---------- les petits plus ---------- lieu : un seul par endroit (le dernier choisi prend la place) */
+  /* ---------- les petits plus ---------- lieu : un seul par endroit (le dernier choisi prend la place) : "dos" (le rayon « Dos » du vestiaire), "cou". Leur couleur : dos_couleur, cou_couleur (rien : celle du détail du haut) */
   // le col de la chemise monte sur l'épaule : ce qu'on noue par-dessus monte avec lui (0 ailleurs)
   const surCol = (o, u) => o.f.haut === "chemise" ? .4 + Math.exp(-Math.pow((milieu(u) - 1.45) / .62, 2)) : 0;
   const sousLe = (u, y, y0, l, h) => Math.abs(y - y0) < h && PI - milieu(u) < l / .135;   // caché sous un sac ou un dossard : l et h, sa demi-largeur et sa demi-hauteur sûres
@@ -203,19 +203,19 @@ const HABITS = (function () {
   const CHIFFRES = [[arc(0, 0, .42, .71, 90, 452, 16)], [[[.06, .78], [.06, -.78]], [[-.34, .40], [.08, .70]]], [[...arc(0, .30, .41, .41, 165, -32, 9), [-.40, -.66]], [[-.46, -.70], [.46, -.70]]], [arc(-.03, .35, .39, .36, 155, -92, 9), arc(-.03, -.35, .44, .36, 92, -155, 9)], [[[.20, -.78], [.20, .78]], [[.24, .74], [-.42, -.34]], [[-.50, -.32], [.48, -.32]]], [[[.38, .70], [-.34, .70]], [[-.26, .78], [-.33, .02]], arc(-.02, -.26, .43, .44, 135, -150, 11)], [SIX], [[[-.46, .70], [.46, .70]], [[.40, .72], [-.12, -.78]]], [arc(0, .37, .35, .34, -90, 272, 13), arc(0, -.33, .43, .38, 90, 452, 14)], [SIX.map(([x, y]) => [-x, -y])]];
   const PLUS = {
     /* le dossard : du papier épinglé aux quatre coins, une bande de couleur en haut, un vrai numéro */
-    dossard: { nom: "Dossard", lieu: "dos", cache: (u, y) => sousLe(u, y, 1.2, .070, .058), faire(o) { const L = Math.max(o.couche(PI, 1.2), o.couche(PI, 1.27)), F = (x, y, e) => o.TO(o.glisser(PI, y, x), y, L + e), dU = .088 / .135, c = o.c3 === o.c1 ? "#C93B2E" : o.c3, txt = String(o.f.numero ?? 23);
+    dossard: { nom: "Dossard", lieu: "dos", cache: (u, y) => sousLe(u, y, 1.2, .070, .058), faire(o) { const L = Math.max(o.couche(PI, 1.2), o.couche(PI, 1.27)), F = (x, y, e) => o.TO(o.glisser(PI, y, x), y, L + e), dU = .088 / .135, c = o.f.dos_couleur || (o.c3 === o.c1 ? "#C93B2E" : o.c3), txt = String(o.f.numero ?? 23);
       const q = (haut, bas, nv, e, col, bords) => o.poser(o.brut(o.TO, { u0: PI - dU, u1: PI + dU, nu: 8, haut, bas, nv, eps: L + e, fond: L - .001, col, lisse: true, bords }), "dossard");
       q(1.276, 1.126, 5, .004, "#F7F4EC", true); q(1.273, 1.254, 1, .0050, c, false); q(1.136, 1.129, 1, .0050, c, false);
       [...txt].forEach((ch, i) => { for (const L2 of CHIFFRES[+ch] || []) o.trait(F, L2.map(([x, y]) => [(i - (txt.length - 1) / 2) * .070 + x * .058, 1.1955 + y * .058]), .0165, "#1C1C22", .0056); });
       for (const [x, y] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) o.bouton(F(x * .079, 1.201 + y * .063, .006), .0052, "#8D949E"); } },
     /* la cape de super-héros : froncée au col, elle tombe des épaules, s'évase en grands plis et vole derrière la selle */
-    cape: { nom: "Cape", lieu: "dos", cache: (u, y) => y > 1.02 && y < 1.42 && PI - milieu(u) < .85, faire(o) { const c = o.c3 === o.c1 ? "#C93B2E" : o.c3, L = .80, gros = { chemise: .012, pull: .018, gilet: .008, blouson: .013 }[o.f.haut] || 0, pli = (u, t) => Math.cos(u * 5 * PI) * (.004 + .024 * lis(.05, 1, t));
+    cape: { nom: "Cape", lieu: "dos", cache: (u, y) => y > 1.02 && y < 1.42 && PI - milieu(u) < .85, faire(o) { const c = o.f.dos_couleur || (o.c3 === o.c1 ? "#C93B2E" : o.c3), L = .80, gros = { chemise: .012, pull: .018, gilet: .008, blouson: .013 }[o.f.haut] || 0, pli = (u, t) => Math.cos(u * 5 * PI) * (.004 + .024 * lis(.05, 1, t));
       o.drap((u, t) => { const y = 1.512 - t * (L - .07 * u * u), a = .74 + .30 * lis(0, .16, t) + .28 * lis(.12, .6, t), yy = Math.max(.985, y), k = Math.max(0, .985 - y), v = PI + u * a, q = o.TO(v, yy, o.couche(v, yy) + .021 + gros * (1 - lis(.1, .4, t)) + .027 * lis(.04, .4, t) * (1 - .5 * u * u) + pli(u, t)), p = q.p.clone();
         p.y = y; p.x += -u * (.03 * t + .12 * k); p.z -= k * .36 - k * k * .3; return { p, n: q.n, os: k > 0 ? "spine_01" : q.os, os2: k > 0 ? null : q.os2, w2: k > 0 ? 0 : q.w2 }; }, 30, 8, (i, j) => j === 7 ? o.sombre(c, .80) : c, t => 1.6 * lis(.25, 1, t), "cape");
       if (!o.f.extras.has("foulard")) o.encolure((d, u) => { const g = surCol(o, u), e = .009 * g, h = .013 * g; return [[.010 + e, 1.504], [.014 + e, 1.522 + h, .2], [.024 + e, 1.530 + h, .25], [.034 + e, 1.520 + h, .1], [.040 + e, 1.500]]; }, { nu: 22, nv: 6, col: (u, t, i, j) => i % 2 && j > 1 ? o.sombre(c, .84) : c }, "foulard");
       const n = o.TS(0, 1.478, .016); if (!o.f.extras.has("foulard")) o.noeud(n, .017, LAITON, 1, 1, .45); } },
     /* le foulard : roulé autour du cou, noué devant, la pointe à pois dans le dos */
-    foulard: { nom: "Foulard", lieu: "cou", faire(o) { const c = o.c3 === o.c1 ? "#C93B2E" : o.c3, f = o.sombre(c, .80), S = (u, y, e) => o.TO(u, y, o.couche(u, y) + e), gros0 = o.f.haut === "pull" ? .014 : 0, L = 1.12, bas = u => 1.490 - .250 * Math.pow(Math.max(0, 1 - Math.abs(u - PI) / L), 1.05);
+    foulard: { nom: "Foulard", lieu: "cou", faire(o) { const c = o.f.cou_couleur || (o.c3 === o.c1 ? "#C93B2E" : o.c3), f = o.sombre(c, .80), S = (u, y, e) => o.TO(u, y, o.couche(u, y) + e), gros0 = o.f.haut === "pull" ? .014 : 0, L = 1.12, bas = u => 1.490 - .250 * Math.pow(Math.max(0, 1 - Math.abs(u - PI) / L), 1.05);
       o.poser(o.brut(S, { u0: PI - L, u1: PI + L, nu: 14, haut: 1.505, bas, nv: 6, eps: (u, y) => .0075 + .003 * Math.cos((u - PI) * 9) * lis(1.33, 1.46, y), fond: .001, col: c, colBord: f, lisse: true }), "foulard");
       for (const e of [1, -1]) o.poser(o.brut(S, { u0: PI, u1: PI + e * L, nu: 7, haut: u => bas(u) + .014, bas: u => bas(u) + .007, nv: 1, eps: .0112, col: "#F4EBD5", bords: false, lisse: true }), "lisere");
       o.encolure((d, u) => { const p = .003 * Math.cos(u * 7 + 1), g = surCol(o, u), gros = gros0 + .009 * g, h = .013 * g; return [[.006 + gros, 1.500], [.010 + gros + p, 1.520 + h, .2], [.022 + gros, 1.530 + p + h, .25], [.036 + gros + p, 1.518 + h, .1], [.036 + gros, 1.496]]; }, { nu: 28, nv: 7, col: (u, t, i, j) => j < 2 ? f : c }, "foulard");

@@ -70,7 +70,7 @@ window.VeloPop = (function () {
     roues: { nom: "Roues", choix: Object.fromEntries(Object.keys(ROUES_VELO).map(k => [k, ROUES_VELO[k].nom])) },
     pneus: { nom: "Pneus", choix: { noir: "Noirs", creme: "Flancs caramel", ivoire: "Flancs crème", flancs: "Flancs de couleur", bande: "Bande de couleur", couleur: "Tout en couleur", crampons: "À crampons" } },
     taille: { nom: "Taille des roues", choix: { grandes: "Grandes", petites: "Petites", devant: "Grande devant", derriere: "Grande derrière" } },
-    avant: { nom: "L'avant", choix: { cadre: "Celui du cadre", fine: "Fourche fine", ancienne: "Fourche d'époque", suspendue: "Fourche suspendue", chopper: "Fourche de chopper" } },
+    avant: { nom: "L'avant", choix: { cadre: "Celle du cadre", fine: "Fourche fine", ancienne: "Fourche d'époque", suspendue: "Fourche suspendue", chopper: "Fourche de chopper" } },
     largeur: { nom: "Largeur des pneus", choix: { route: "Fins (route)", chemin: "Mixtes (chemin)", vtt: "Larges (VTT)", ballon: "Énormes" } },
     selle: { nom: "Selle", choix: Object.fromEntries(Object.keys(SELLES_VELO).map(k => [k, SELLES_VELO[k].nom])) },
     guidon: { nom: "Guidon", choix: Object.fromEntries(Object.keys(GUIDONS_VELO).map(k => [k, GUIDONS_VELO[k].nom])) },
