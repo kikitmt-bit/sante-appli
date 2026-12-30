@@ -1,6 +1,6 @@
 """Fabrique niveau-voie-verte/ : la voie verte, du club de l'aviron de Vichy au parc de Saint-Yorre, 7,4 km.   python atelier/voie_verte.py [--essai : fichier moins serré, plus vite écrit] [2 : n'emballe que le morceau 2, pour un essai ; les autres restent ceux d'avant]
 
-    voie_trace.py     le lieu : chemin, cour, rive, talus     voie_plantes.py    ce qui pousse
+    voie_trace.py     le lieu : chemin, cour, rive, talus     voie_plantes.py    ce qui pousse, et où ; voie_vert.py : comment c'est dessiné
     voie_ouvrages.py  grilles, quai, ponton, escalier         club.py            le club et le chalet
     voie_peinture.py  la surface du sol et sa lumière         voie_dessins.py    les plantes, dessinées une par une
     voie_horizon.py   la vue au loin, depuis la prairie       viaduc.py          le viaduc d'Abrest, le petit pont, la passerelle
@@ -15,7 +15,7 @@ from functools import lru_cache
 from pathlib import Path
 import numpy as np
 from PIL import Image
-import batiment, club, emballage, foret, motifs, niveau, planche, relief, trace, visibilite, voie_horizon, voie_nappe, voie_ouvrages, voie_peinture, voie_plantes, voie_lieux, voie_sud, viaduc
+import batiment, club, emballage, foret, motifs, niveau, planche, relief, trace, visibilite, voie_horizon, voie_nappe, voie_ouvrages, voie_peinture, voie_plantes, voie_lieux, voie_sud, voie_vert, viaduc
 from niveau import dire
 from relief import lisse
 from voie_trace import paquets
@@ -140,14 +140,14 @@ def assembler(k, essai):
     for lot, d in ((viaducs, 900), (grandes, 450), (petites, 190)):   # le viaduc se voit de très loin ; passé 190 m, une clôture est plus fine qu'un point
         lot = [m for m in lot if min(loin(*np.concatenate([s["P"] for s in m if s]).reshape(-1, 3)[::7, [0, 2]].T)) < d + 20]
         if lot: dire(k, batiment.emballer(paquet, lot, bord, d))
-    voie_plantes.dessins(niveau.garder); plantes = voie_plantes.deposer(paquet, M, pres, lambda x, z: R.arbre.query(np.c_[x, z])[0] < 26); dire(k, plantes, compte)
+    voie_plantes.dessins(niveau.garder); plantes = voie_vert.deposer(paquet, R, peint, M, k, u0, u1, pres, loin, lambda x, z: R.arbre.query(np.c_[x, z])[0] < 26); dire(k, plantes, compte)
     g = np.arange(relief.COTE + 1.); X, Z = np.meshgrid(relief.X0 + g, relief.Z0 + g); G = np.round((R.hauteur(X, Z) + 3) / .004); assert G.min() >= 0 and G.max() < 65536
     route = np.frombuffer((SORTIE / "route.bin").read_bytes(), "<f4").reshape(10, -1)[:4]; u = R.voie.place(*R.chemin[:2])[1]; V, part = regards(paquet, route, (u >= u0 - 16) & (u <= u1 + 16))
     for i, v in V.items(): paquet.mailles[i]["vue"] = paquet.tableau(v.ravel())
     dire(k, f"visibles depuis le chemin : {part:.0%}"); plus = {}; bout = f"-{k}" if k else ""
     if not k:
         p, c, i = horizon(); plus = dict(montagnes={"a": {"position": [paquet.tableau(p.astype("f4").ravel()), 3], "teinte": [paquet.tableau(c.astype("f4").ravel()), 3]}, "i": paquet.tableau(i.astype("u4").ravel())}, sommet=voie_horizon.panneau(paquet), palette=np.round(planche.PALETTE, 6).tolist())
-        niveau.ecrire_image("feuilles", planche.image(foret.PLANCHE)); Image.fromarray(voie_peinture.rides()).save(SORTIE / "eau.webp", "WEBP", quality=92, method=6); Image.fromarray(motifs.image(motifs.planche())).save(SORTIE / "facades.webp", "WEBP", lossless=True, exact=True)
+        [shutil.copy(ICI.parent / "niveau-col" / f"{n}.webp", SORTIE) for n in ("feuilles", "touffes", "ciel", "nuages")]; Image.fromarray(voie_peinture.rides()).save(SORTIE / "eau.webp", "WEBP", quality=92, method=6); Image.fromarray(motifs.image(motifs.planche())).save(SORTIE / "facades.webp", "WEBP", lossless=True, exact=True)
     niveau.ecrire_image("chemins" + bout, peint.image()); n = paquet.ecrire(SORTIE / f"monde{bout}.gz", 1 if essai else 9, **plus, relief=paquet.tableau(G.astype("<u2").ravel())); BRUT.mkdir(parents=True, exist_ok=True); shutil.copy(SORTIE / f"monde{bout}.gz", BRUT); dire(k, f"monde{bout}.gz", n // 1024, "Ko")
 
 
