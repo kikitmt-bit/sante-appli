@@ -56,7 +56,7 @@ window.Gabarit = (function () {
   function relief(f, E, hu = .5, hv = .5) {
     const P = (u, v, e) => f(u, v, E(u, v) + e).p;
     return (u, v, e = 0) => { const s = f(u, v, 0), v1 = Math.min(v, 89), p = P(u, v, e), n = P(u + hu, v1, e).sub(P(u - hu, v1, e)).cross(P(u, v1 + hv, e).sub(P(u, v1 - hv, e)));
-      if (v > 89.5 || n.lengthSq() < 1e-16) n.copy(s.n); else { n.normalize(); if (n.dot(s.n) < 0) n.negate(); } return { p, n, os: s.os }; };
+      if (v > 89.5 || n.lengthSq() < 1e-16) n.copy(s.n); else { n.normalize(); if (n.dot(s.n) < 0) n.negate(); } return Object.assign(s, { p, n }); };
   }
 
   /* ===================== les coques (casques, casquette) =====================
