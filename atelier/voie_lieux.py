@@ -137,11 +137,11 @@ def avenue(R):
         k = i(x); w = V3(n[k, 1], 0, -n[k, 0]); c = V3(P[k, 0], y + .03, P[k, 1]); v = V3(n[k, 0], 0, n[k, 1])
         for d in np.arange(-2.5, 2.6, 1.): quad(m, *(c + w * a + v * (d + b) for a, b in ((-1.4, -.25), (1.4, -.25), (1.4, .25), (-1.4, .25))), PEINTURE, cache=False)
     def trottoir(X, d0, d1, ton):   # une bordure du côté de la chaussée, puis le trottoir ; ils suivent la route quand elle monte
-        g = np.sign(d0); e = d0 + g * .2
+        g = np.sign(d0); e = d0 + g * .2; pied = lambda x: (lambda p: V3(p[0], min(p[1], sol(p[0], p[2]) - .15), p[2]))(q(x, d1, -.3))   # son bord descend jusqu'au sol, jamais une dalle en l'air (30/12)
         for a, b in zip(X, X[1:]):
             for u, v, h, c in ((d0, e, .13, BORDURE), (e, d1, .12, ton)): quad(m, q(a, u, h), q(b, u, h), q(b, v, h), q(a, v, h), c, cache=False, pas=1.4)
-            quad(m, q(a, d0, -.06), q(b, d0, -.06), q(b, d0, .13), q(a, d0, .13), BORDURE, vers=(q(a, 0, 0) - q(a, g, 0)), cache=False); quad(m, q(a, d1, -.3), q(b, d1, -.3), q(b, d1, .12), q(a, d1, .12), BORDURE, vers=(q(a, g, 0) - q(a, 0, 0)), cache=False)
-        for x, d in ((X[0], -1), (X[-1], 1)): quad(m, q(x, d0, -.06), q(x, d1, -.06), q(x, d1, .12), q(x, d0, .12), BORDURE, vers=V3(d, 0, 0), cache=False)
+            quad(m, q(a, d0, -.06), q(b, d0, -.06), q(b, d0, .13), q(a, d0, .13), BORDURE, vers=(q(a, 0, 0) - q(a, g, 0)), cache=False); quad(m, pied(a), pied(b), q(b, d1, .12), q(a, d1, .12), BORDURE, vers=(q(a, g, 0) - q(a, 0, 0)), cache=False)
+        for x, d in ((X[0], -1), (X[-1], 1)): quad(m, q(x, d0, -.06), pied(x), q(x, d1, .12), q(x, d0, .12), BORDURE, vers=V3(d, 0, 0), cache=False)
     MUR = DEMI_ROUTE - .04; GRIS = (178, 176, 172); trottoir([*np.arange(2099.5, 2129, 3.), 2130.6], 3.12, MUR, TROTTOIR); trottoir([2113.4, *np.arange(2116, 2137, 3.), *np.arange(2140, 2300, 6.)], -3.12, -4.3, GRIS)   # à droite, rose, jusqu'à la sortie du pont ; à gauche, étroit, sous le pont puis tout le long de la côte
     trottoir([*np.arange(2150, 2300, 6.)], 3.12, 4.7, GRIS); C = [q(x, 4.45, 0)[[0, 2]] for x in np.arange(2151, 2296, 8.)]; rondins(m, C, sol, 1.05)   # après le chemin, la route monte entre son trottoir et sa barrière de bois
     for d in (-.0,):   # l'axe de la chaussée, dans la côte : un tiret de 3 m tous les 8 m
@@ -352,7 +352,7 @@ def esplanade(R):
     for a, b in zip(q, q[1:]): quad(m, en(porte - .9, a, .05), en(porte + .9, a, .05), en(porte + .9, b, .05), en(porte - .9, b, .05), (204, 196, 184), cache=False)
     # le disque : une grande roue verte, percée, debout sur son socle
     u0, d = voie_sud.DISQUE; c = en(u0, d); w = np.array([0, 0, 1.]); k = V3(*(np.array([L.xz(u0 + 1, d)[0] - L.xz(u0 - 1, d)[0], 0, L.xz(u0 + 1, d)[1] - L.xz(u0 - 1, d)[1]]))); k /= np.linalg.norm(k); f = np.cross(Y, k); f = f if f @ (en(u0, 0) - c) > 0 else -f; z_ = (-k * .86 + f * .5) / np.linalg.norm(-k * .86 + f * .5); u = np.cross(Y, z_)   # tourné vers celui qui arrive
-    m.poutre(c - Y * .3 - u * .7, c - Y * .3 + u * .7, .9, 1.0, PIERRE_CLAIRE[1]); o = c + Y * 1.95; a = np.arange(28) * 2 * np.pi / 28; R1, R0 = 1.72, .52; cer = lambda r, s: [o + z_ * s + u * r * np.cos(v) + Y * r * np.sin(v) for v in a]; V, VC, VS = (74, 142, 104), (104, 172, 128), (50, 108, 82); A, B, C, D = cer(R1, .11), cer(R0, .11), cer(R1, -.11), cer(R0, -.11)
+    m.poutre(c - Y * .3 - u * .7, c - Y * .3 + u * .7, .9, 1.0, PIERRE_CLAIRE[1]); o = c + Y * 1.84; a = np.arange(28) * 2 * np.pi / 28; R1, R0 = 1.72, .52; cer = lambda r, s: [o + z_ * s + u * r * np.cos(v) + Y * r * np.sin(v) for v in a]; V, VC, VS = (74, 142, 104), (104, 172, 128), (50, 108, 82); A, B, C, D = cer(R1, .11), cer(R0, .11), cer(R1, -.11), cer(R0, -.11)
     for i in range(28): j = (i + 1) % 28; n = (A[i] + A[j]) / 2 - o; n = n - z_ * (n @ z_); quad(m, A[i], A[j], B[j], B[i], VC if (i // 7) % 2 else V, vers=z_, cache=False); quad(m, C[i], C[j], D[j], D[i], VS, vers=-z_, cache=False); quad(m, A[i], A[j], C[j], C[i], VS, vers=n, cache=False); quad(m, B[i], B[j], D[j], D[i], VS, vers=-n, cache=False)
     # au bout, avant la rue : deux panneaux jaunes, un banc, une poubelle
     for s, d in ((U + 41, 6.6), (U + 44.5, 8.4)):

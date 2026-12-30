@@ -42,7 +42,7 @@ def bandes(im):
             for c0, c1 in coupes: I = [q for i, j in I for q in ([(i, j)] if j <= c0 or i >= c1 else [(i, c0), (c1, j)]) if q[1] - q[0] > .3]
             for i, j in I:
                 u = metres(i, j); m = len(u); D = J.demi(np.minimum(u, j - .01)); M = {c: J.mur(u, c) for c in (1, -1)}
-                def col(c): w, H = M[c]; e = np.ones(m); k = H > 0; p = D - 2.1; return [D + .4, np.where(k, w - .42, 3.0 + p), np.where(k, w - .16, 3.5 + p), np.where(k, w + .06, 4.1 + p * .8), np.where(k, w + .26, 4.8 + p * .6), np.where(k, 4.9, 5.6 + p * .4), 6.5 * e, 8. * e]
+                def col(c): w, H = M[c]; e = np.ones(m); k = H > 0; p = D - 2.1; return [D + .4, np.where(k, w - .42, 3.0 + p), np.where(k, w - .16, 3.5 + p), np.where(k, w + .18, 4.1 + p * .8), np.where(k, w + .36, 4.8 + p * .6), np.where(k, 4.9, 5.6 + p * .4), 6.5 * e, 8. * e]
                 L.append(Bande(nom, bout, u, np.stack([-q for q in col(-1)[::-1]] + [D * v for v in (-1, -.5, 0, .5, 1)] + col(1), 1)))
         else:
             R = J.RUBANS[nom]; w = DEMI_LARGE[R.sorte]; u = np.arange(a, b + .01, 1.5); u[-1] = b; t = np.arange(-w, w + .01, .08); q = R.pos(np.repeat(u, len(t)), np.tile(t, len(u))); libre = np.ones(len(q), bool)
@@ -77,6 +77,11 @@ def ruban(im, B_):
     VV, U, O, I = (np.concatenate(v) for v in (VV, U, O, I)); return VV, U / 2048., O, I
 
 
+def dessus(P, I, q):
+    """la hauteur du sol dessiné (sommets x, y, z ; triangles) en ces points (x, y) ; nan : rien dessous"""
+    T = P[I].astype(float); a, b, c = T[:, 0], T[:, 1], T[:, 2]; D = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1]); k = np.abs(D) > 1e-6; a, b, c, D = a[k], b[k], c[k], D[k]; r = np.full(len(q), np.nan); K = cKDTree((a + b + c)[:, :2] / 3).query(q, k=40)[1]
+    for k in K.T: u = ((b[k, 1] - c[k, 1]) * (q[:, 0] - c[k, 0]) + (c[k, 0] - b[k, 0]) * (q[:, 1] - c[k, 1])) / D[k]; v = ((c[k, 1] - a[k, 1]) * (q[:, 0] - c[k, 0]) + (a[k, 0] - c[k, 0]) * (q[:, 1] - c[k, 1])) / D[k]; w = 1 - u - v; r = np.where(np.minimum(np.minimum(u, v), w) > -1e-4, np.fmax(r, u * a[k, 2] + v * b[k, 2] + w * c[k, 2]), r)
+    return r
 def _semis(pas, R, e, c):
     """des points espacés de « pas », un peu bougés, toujours les mêmes à la même place"""
     from japon_vert import Alea
@@ -109,7 +114,8 @@ def pays(im, u0, u1, B_):
     q = _semis(40., 1700, .22, J.DOME); r.append(q[J.dome(*q.T) > 3]); q = np.concatenate([_semis(66., p[4] * 1.4, .22, (p[1], p[2])) for p in J.PUYS]); r.append(q[(J.cones(*q.T) > 3) & (J.dome(*q.T) <= 3)])   # les volcans : leur ligne de crête se lit sur le ciel
     for pas, a, b, e, s in ((4., 45, 150, 4., .9), (8., 130, 340, 8., 2.4)):
         q = _semis(pas, b + 420, .2, c); d = A.query(q)[0]; q = q[(d >= a) & (d < b)]; z0 = 2 * J.sol(*q.T); pli = np.maximum(np.abs(J.sol(q[:, 0] + e, q[:, 1]) + J.sol(q[:, 0] - e, q[:, 1]) - z0), np.abs(J.sol(q[:, 0], q[:, 1] + e) + J.sol(q[:, 0], q[:, 1] - e) - z0)); r.append(garder_(q[pli > s], pas))
-    q = np.concatenate(r); Q = np.concatenate([bord[:, :2], q]); z = np.r_[bord[:, 2], altitude(*q.T)]; T = Delaunay(Q).simplices; m = Q[T].mean(1); k = np.zeros(len(T), bool)
+    q = np.concatenate(r); aretes = np.concatenate([np.stack([c_[:-1, :2], c_[1:, :2]], 1) for b in B_ for c_ in b.contour()]); mi, ra = aretes.mean(1), np.hypot(*(aretes[:, 1] - aretes[:, 0]).T) / 2; dedans = cKDTree(q).query_ball_point(mi, ra + 1e-3); q = np.delete(q, np.unique(np.concatenate([np.asarray(k, int) for k in dedans])), 0)   # aucun point dans le cercle d'un bout de bord : les triangles suivent alors ce bord. Sinon l'un d'eux l'enjambait, et le sol avait un trou (1125 et 1985 m, 30/12 ; outils/trous_sol.py)
+    Q = np.concatenate([bord[:, :2], q]); z = np.r_[bord[:, 2], altitude(*q.T)]; T = Delaunay(Q).simplices; m = Q[T].mean(1); k = np.zeros(len(T), bool)
     for b in B_: k |= b.dans(*m.T, marge=0.)
     T = T[~k]; ab = Q[T[:, 1]] - Q[T[:, 0]]; ac = Q[T[:, 2]] - Q[T[:, 0]]; s = ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0]; T = np.where((s < 0)[:, None], T[:, ::-1], T)[np.abs(s) > 1e-5]; return np.c_[Q, z], T
 

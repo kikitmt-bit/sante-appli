@@ -11,6 +11,8 @@ carte graphique par bout de 50 m, plusieurs versions l'une après l'autre.
     --sec 40                     seulement le début du tour (~500 m) : assez pour comparer ce que coûte un effet ; 560 au plus
     --de 1450                    partir de ce mètre du tour, pour ne mesurer qu'une partie d'un long circuit
 Un circuit en morceaux lit et oublie ses décors en roulant, comme en vrai.
+Le deuxième cycliste complet, ajouté après coup, déclenche deux grands ménages du navigateur, vers 100 et 206 s : deux accrocs qui sont à la mesure, pas au décor (30/12, attraper.py).
+Pour compter les accrocs d'une vraie sortie : --calme et « ?adversaires=2 » (une minute au menu, puis deux adversaires).
 Toujours deux cyclistes à l'écran (Kiki, 22/12 : c'est souvent le cas en vrai, le décor se règle avec eux) ; --seul : un seul, pour comparer.
 Jamais toucher l'écran pour le plein écran (22/12 : le toucher ouvrait le vestiaire, dont l'image 3D tournait pendant toute la mesure : essai à jeter) ;
 SEUL refuse de mesurer si autre chose que la course est affiché.
@@ -121,7 +123,7 @@ def ouvrir(nom):
     while time.time() - t < 150:
         try:
             if evaluer("(typeof CHANTIER) !== 'undefined' && CHANTIER.pret && COUREUR.etat === 'pret'"):
-                charge = time.time() - t; evaluer("document.documentElement.requestFullscreen({navigationUI: 'hide'})", geste=True); time.sleep(2)
+                charge = time.time() - t; evaluer("document.documentElement.requestFullscreen({navigationUI: 'hide'})", geste=True); time.sleep(60 if "--calme" in sys.argv and "adversaires=" in EN_PLUS.get(nom, "") else 2)   # une minute au menu, comme en vrai (30/12)
                 evaluer("__diag.course(0, LONG * 2, 12.5); 1"); time.sleep(4); quoi = evaluer(SEUL)
                 adv = re.search(r"adversaires=([1-9])", EN_PLUS.get(nom, ""))
                 if not quoi and adv:

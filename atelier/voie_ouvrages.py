@@ -27,8 +27,8 @@ def pres_du_club(R):
     """tout ce qui se compte dans le repère de la façade du club"""
     m = Maison(ORIGINE, SENS); monde = lambda s, o: ORIGINE + np.array([SENS[0] * s - SENS[1] * o, SENS[1] * s + SENS[0] * o]); sol = lambda s, o: float(R.hauteur(*[[v] for v in monde(s, o)])[0])
     # la grille verte de l'entrée : des barreaux, une lisse en bas, une en haut, deux gros poteaux pour le portail
-    A, B = np.array((-31., 17.2)), np.array((-4.2, 8.7)); cloture(m, A, B, lambda *p: 0, 1.85, VERT, GRILLE, "barreaux", 2.4, .12, .04)
-    for y in (.14, .95, 1.84): m.poutre((A[0], y, A[1]), (B[0], y, B[1]), .05, .06, VERT)
+    A, B, D = np.array((-31., 17.2)), np.array((-4.2, 8.7)), np.array((-49.3, 16.2)); cloture(m, A, B, lambda *p: 0, 1.85, VERT, GRILLE, "barreaux", 2.4, .12, .04); cloture(m, D, A, lambda *p: 0, 1.85, VERT, GRILLE, "barreaux", 2.4, .12, .04)   # D : elle commence derrière le départ, sinon elle sort de nulle part au milieu du pré (30/12)
+    for y in (.14, .95, 1.84): m.poutre((A[0], y, A[1]), (B[0], y, B[1]), .05, .06, VERT); m.poutre((D[0], y, D[1]), (A[0], y, A[1]), .05, .06, VERT)
     for t in (.52, .66): p = A + (B - A) * t; m.poutre((p[0], -.2, p[1]), (p[0], 2.1, p[1]), .14, .14, VERT)
     cloture(m, B, (-.3, .4), lambda *p: 0, 1.85, VERT, GRILLE, "barreaux", 2.4, .12, .04); m.poutre((B[0], 1.84, B[1]), (-.3, 1.84, .4), .05, .06, VERT)
     # le quai : un mur de béton qui descend dans l'eau, un bord plus clair, et les poteaux blancs
@@ -272,7 +272,7 @@ def maison_blanche(R):
     baie(m, ((a0 + a1) / 2 - .8, y + .95, b1), S, 1.6, 1.2)
     # la clôture : du grillage le long de l'herbe, le portillon, le muret et sa haie, le mur de l'aile, puis un muret à claire-voie ; le fond et les côtés ferment le jardin
     d0 = -3.35; bord = lambda s: (s, B(s, d0)); g0, g1 = 36.6, 37.7; fond = -MAISON[2]; debut, fin = MAISON[0] - u, MAISON[1] - u + 8.
-    L = [bord(s) for s in np.arange(debut, g0 - 1.5, 6.)] + [bord(g0)]
+    L = [bord(s) for s in np.arange(debut, g0 - 1.5, 6.)] + [bord(g0 - .19)]
     for p, q in zip(L, L[1:]): cloture(m, p, q, sol, 1.27, ACIER, FIL, "losanges", 2.4, gros=.035)
     portillon(m, bord(g0), bord(g1), sol(*bord((g0 + g1) / 2)), 1.7)
     for s in (g0 - .1, g1 + .12): p = bord(s); m.boite((p[0] - .16, y - .5, p[1] - .16), (p[0] + .16, y + 1.8, p[1] + .16), CHAUX, "b", cache=True)

@@ -39,6 +39,23 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 | La route blanche la nuit, près d'un autre cycliste | sa lumière s'ajoute à mon phare | elle s'efface là où j'éclaire déjà |
 | Des touffes au pied clair et au haut sombre | le tapis de lumière coupe l'herbe | il s'éteint à un mètre de la route |
 | L'image pétille ou manque de piqué | bords non lissés ; détail plus fin qu'un point au loin | `LISSES` de `fabriquer.py` ; épaissir ou effacer au loin |
+| **Un trou dans le sol**, on voit le ciel ou le fond à travers le pré (30/12) | deux bandes de sol cousues par des points de bord qui se marchent dessus | `trous_sol.py` : les repeint en couleur vive et les compte ; 0 attendu |
+| **Des touffes en l'air** (jusqu'à 60 cm) ou enterrées | posées sur le relief calculé, alors que le sol est dessiné en triangles | les poser sur les triangles (`dessus`, `col_nappe.py`) ; contrôle : `pieds.py` |
+| Une touffe claire dans l'ombre, sombre au soleil (le soir surtout) | sa lumière est lue en un seul point du sol | la moyenne de neuf points autour de son pied |
+| Des échelles : la même touffe à intervalles réguliers le long de la route | semis à pas fixe | des paquets de tailles inégales, avec une compagne d'une autre sorte |
+| De petits points noirs en rangées dans l'herbe, au loin | l'image réduite mélange le haut d'une touffe avec le pied de celle du dessus | ne pas lire le tout haut de la case de loin (`jherbe`, `col.js`) |
+| Un buisson **coupé droit au pied**, sur terrain plat | sa carte est enfoncée dans le sol | un pied dessiné en arc (`Toile.pied`), posé au sol et passé un peu devant lui |
+| Un buisson rond penché comme un œuf sur une pente | toute la carte suit la pente | un grand buisson pousse droit ; seul le bas suit |
+| Un tronc fin planté net, comme un piquet | rien à son pied | deux ou trois touffes basses |
+| Des buissons en chenille ou en échelle sur un talus | quatre cartes pareilles qui montent la pente l'une derrière l'autre | une grande et deux petites serrées à son pied (`fourre`, `voie_plantes.py`) |
+| Un buisson dessiné **par-dessus un tronc** planté devant lui | on l'avance pour qu'il passe devant le sol | jamais plus loin que le tronc le plus proche (`devant`) |
+| De petites étoiles blanches dans un feuillage, un trou dans un buisson d'où l'on voit l'eau | le dessin est percé | boucher les petits trous fermés, garder les grandes trouées (`boucher`, `sans_etoiles`, `voie_dessins.py`) |
+| Un tronc vert coupé net sous la cime d'un sapin | le tronc dessiné s'arrête au bord de sa case | laisser voir le vrai tronc entre les branches du bas |
+| Une gerbe (genêt, osier) posée sur un bloc plein | toutes ses tiges partent d'une ligne droite | un pied étroit en éventail, et des brins courts de chaque côté (`touffu`) |
+| Une dalle, un trottoir en l'air au bout | son bord descend d'une hauteur fixe | le descendre jusqu'au sol |
+| Bancs, poubelles, bornes qui flottent | rien ne les pose au sol | une petite ombre douce à leur pied (`ombres_des_objets`) |
+| Une clôture qui sort de nulle part au milieu d'un pré | elle commence dans l'image | la commencer derrière la caméra |
+| De petits tirets verts plats au bord de la route | une herbe rase cinq fois plus large que haute, vue d'un peu haut | jamais plus large que haute, ou presque (`TOUFFUE`, `col.js`) : rien à refaire dans le décor |
 
 À regarder aussi : objets qui se traversent ou flottent, pied d'une plante sur une pente, bas de l'image sur les premiers mètres d'un morceau (au petit col, un peu d'herbe y manque à 47 km/h), pluie, neige, menu, photos de fin.
 
@@ -47,6 +64,8 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 |---|---|---|
 | Ce qui apparaît | `apparait.py` | 1 209 points tous les 3 m, plus grosse tache 306 en moyenne |
 | Changements de décor | `passages` | 2 700 à 16 500 points, épars, aucun objet entier ; **toujours le relancer avant une mise en ligne** |
+| Trous dans le sol | `trous_sol.py <page>` | 0 |
+| Plantes en l'air ou enterrées | `pieds.py col` | 0 et 0, à 12 cm près |
 | Feuillages qui sautent ou clignotent | `sauts.py` | par image : feuilles 1 et 34 points, herbe 2 et 14 |
 | Ciel à travers les arbres | `trous.py` | 29 endroits sur 74 ; ceux regardés sont du vrai ciel entre des branches |
 | Rien de visible n'est caché | essai `visibilite` | passe |
@@ -74,6 +93,8 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 **La voie verte** (7,4 km, sept morceaux, l'après-midi seulement) : la plus fluide des quatre (0,7 % d'images tardives le 29/12) et déjà lissée, donc de la marge. **Mais ses plantes ne passent pas par le même code** : matières `feuilles` et `touffes`, pas `jfeuilles` et `jherbe`. À faire en premier :
 - apprendre à la lire à `apparait.py`, `sauts.py` et `trous.py`, qui ne connaissent que les morceaux du petit col ; à `couches.py` aussi, qui ne range que `jfeuilles` et `jherbe` ;
 - lui donner « la plante qui grandit » (`aL`, `GRANDIR`, `NAISSANCE`), qui n'existe que dans `col.js` ; son herbe apparaît vers 60 m.
+- **Fait le 30/12** : les outils la lisent ; son herbe pousse sur les vingt derniers mètres (`code/monde/pousse.js`, chargé par elle seule) ; pieds ronds, touffes au bas des troncs fins, buissons droits sur les talus, plantes basses en paquets (`grouper`, `voie_plantes.py`) avec deux dessins de plus (`fougere3`, `ortie2`).
+- Une plante retouchée se regarde seule en dix secondes, sans refaire le niveau : dessiner sa case et rien d'autre (toute la planche : 70 s ; tout le niveau : 20 min).
 - Pas de nuit : les points sur les phares ne la concernent pas. L'ombre des troncs, les touffes répétées et les ponts, si.
 
 **Le Japon** (5,2 km, neuf morceaux, une seule heure) : le plus chargé. Mêmes noms de matières que le petit col, code à lui (`japon.js`) ; `couches.py` et `japon_scintille.py` le connaissent. Pas encore lissé : la place se gagne d'abord en herbe. À essayer : peindre l'herbe avant le sol, comme au petit col. L'herbe apparaît à 61 m.
@@ -81,8 +102,14 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 **L'île grecque** (4,1 km, quatre morceaux, trois lumières à refaire **toujours ensemble**) : lissée. Mêmes noms de matières que la voie verte. Le seul autre niveau avec une nuit : y vérifier la route blanche et les touffes coupées (`phare.js` et `grece.js`). L'herbe apparaît vers 58 m.
 
 ## 7. Les pièges
+- **Toucher à la place d'une plante casse sa reconnaissance d'un morceau à l'autre** (30/12). Les touffes reposées au millimètre n'étaient plus « les mêmes » pour `couches.py` : gardées ici, retirées là, 40 000 points changeaient au passage au lieu de 16 500 au plus. Rien d'autre que `passages` ne l'a vu : **toujours le lancer après avoir déplacé quoi que ce soit.**
+- Un réglage tiré au sort d'après une place (un angle, un dessin) ne doit jamais lire la hauteur : elle bouge de quelques millimètres d'un morceau à l'autre, et tout bascule.
+- **Un carrefour pris à angle droit trompe `apparait.py`** (petit col, 1995 à 2002 m) : la vue tourne, une pente entière entre dans l'image déjà garnie, et il la compte comme apparue. Regarder l'image mètre après mètre avant de chercher.
+- Comparer deux versions aux mêmes mètres : un autre pas de mesure tombe sur d'autres endroits et change la moyenne.
 - Une image vide (la carte graphique du PC qui lâche) fait croire que rien ne se voit : l'outil doit le détecter et recommencer, jamais écrire.
-- Un accroc ne se voit que sur l'écran du vélo : ni le compteur du jeu, ni le PC ne le montrent.
+- Un accroc ne se voit que sur l'écran du vélo : ni le compteur du jeu, ni le PC ne le montrent. **Un trou de 6 trames loin d'un changement de décor n'est pas au décor** (30/12, `outils/velo/attraper.py`) : soit le navigateur tasse sa mémoire, deux fois à 106 s d'écart, parce que la mesure ajoute le deuxième cycliste après coup ; soit Chrome mesure la sienne (la page sans le jeu en a un aussi, `temoin.py`). Pour compter ceux d'une vraie sortie : `tour.py --calme "nom=dossier?adversaires=2"`.
+- **Un rythme exact dit une minuterie, pas un hasard** : c'est l'écart de 106,1 s, retrouvé d'une mesure à l'autre, qui a mené à la cause. Et une explication trouvée sur le PC se vérifie sur le vélo avant de l'écrire : la première était fausse.
+- **Un essai raté pendant que le PC travaille se repasse seul avant d'y croire** (30/12 : `libre` de la voie verte, la page n'avait pas fini de se charger).
 - Deux fabrications ou deux pages de jeu au plus à la fois sur ce PC ; PC au repos pendant une mesure ; surveiller la place sur le disque.
 - Un essai qui échoue quand le PC est chargé (`cable`, `arrivee`) : le relancer seul avant de chercher un bug.
 - Un commentaire `//` dans le texte d'un shader éteint l'image sans rien dire.

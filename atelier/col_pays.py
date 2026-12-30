@@ -188,7 +188,7 @@ def haut(x, y, u, o):
     """la hauteur exacte du sol en des points dont on connaît le mètre et l'écart ; derrière un mur, la terre est à sa hauteur, puis rejoint la pente"""
     x, y, u, o = (np.asarray(v, float) for v in (x, y, u, o)); a = np.abs(o); z = RE.hauteur(x.ravel(), -y.ravel()).reshape(x.shape); r = alt(u); D = demi(u)
     for c in (1, -1):
-        O, H = mur(u, c); m = (o * c > 0) & (H > 0) & (a < BORD); devant = a <= O + .06; plat = r - .05 * liss(D, D + .5, a); z = np.where(m & devant, plat, np.where(m, np.maximum(z, r + H * liss(O + 5.5, O + 1.5, a) - .02), z))
+        O, H = mur(u, c); m = (o * c > 0) & (H > 0) & (a < BORD); devant = a <= O + .19; plat = r - .05 * liss(D, D + .5, a); z = np.where(m & devant, plat, np.where(m, np.maximum(z, r + H * liss(O + 5.5, O + 1.5, a) - .02), z))
     return z
 def bande(u, o):
     """la même chose, au mètre u, à l'écart o (|o| <= 12)"""

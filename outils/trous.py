@@ -1,6 +1,6 @@
 """Voit-on le ciel à travers les arbres ? (Kiki, 29/12 : du bleu derrière la forêt.) Tous les 15 m, l'image du jeu, puis la même avec toutes les plantes et tous les carreaux, puis le fond seul :
 un trou = des points où l'on voit le fond alors qu'une plante ou le sol devrait le cacher, avec du décor tout autour (le bord d'un arbre contre le ciel n'en est pas un). Le sol qui manque, lui, est l'affaire de tests/page.py visibilite.
-    python outils/trous.py dist/col-repeint [pas=15] [images=dossier]     après couches.py ; petit col ; ~1 min ; la taille du plus gros trou, sur 1280 x 720"""
+    python outils/trous.py dist/col-repeint [pas=15] [images=dossier]     après couches.py ; tous les circuits (30/12) ; ~1 min au petit col ; la taille du plus gros trou, sur 1280 x 720"""
 import base64
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -11,7 +11,7 @@ import numpy as np
 
 ICI = Path(__file__).resolve().parents[1]; sys.path[:0] = [str(ICI / "atelier"), str(ICI / "outils")]
 import essai
-from col_roules import LONG, ROULES, lequel
+from inspecter import morceaux
 
 VUES = """s => { const L = BLOCS.liste, prise = () => { BLOCS.vue = BLOCS.vueCartes = null; dessiner(); return renderer.domElement.toDataURL('image/png'); }, R = [];
   DIAG.course.v = 8.3; __b.pose(s, 24); dessiner(); R.push(prise()); const D = BLOCS.liste.map(M => [M.userData.bloc, M.userData.bloc.vue]);
@@ -22,8 +22,10 @@ VUES = """s => { const L = BLOCS.liste, prise = () => { BLOCS.vue = BLOCS.vueCar
 
 def chercher(d, pas, images=None):
     lire = lambda t: cv2.imdecode(np.frombuffer(base64.b64decode(t.split(",")[1]), "u1"), 1).astype(int)
-    def un(k):
-        R = []; M = [m for m in range(5, int(LONG), pas) if lequel(m) == k]
+    T_, LONG = morceaux(d)
+    def un(q):
+        a, b, k = q; R = []; M = [m for m in range(5, int(LONG), pas) if a <= m < b]
+        if not M: return R
         with essai.ouvrir(f"leger=1&diag=1&morceaux={k}&s={M[0]}&vent=0&cable=0&veille=0&adversaires=0", dossier=d, taille=(1280, 720)) as (p, _):
             p.wait_for_function("k => MORCEAU.L[k] && MORCEAU.L[k].pret", arg=k, timeout=90000); essai.pas_a_pas(p); p.set_default_timeout(200000)
             for m in M:
@@ -33,7 +35,7 @@ def chercher(d, pas, images=None):
                 if images and i and st[i, 4] >= 8: Path(images).mkdir(parents=True, exist_ok=True); x, y = (int(np.clip(v, 80, w - 80)) for v, w in zip(c[i], (1280, 720))); cv2.imwrite(f"{images}/{m:04d}.png", cv2.resize(np.hstack([q[y - 80:y + 80, x - 80:x + 80] for q in (A, T)]).astype("u1"), None, fx=3, fy=3, interpolation=cv2.INTER_NEAREST))
             assert not p.evaluate("__erreurs.length")
         return R
-    with ThreadPoolExecutor(2) as E: return sorted(sum(E.map(un, range(len(ROULES))), []))
+    with ThreadPoolExecutor(2) as E: return sorted(sum(E.map(un, T_), []))
 
 
 if __name__ == "__main__":

@@ -46,12 +46,12 @@ function rondsMaj(force) {
 }
 /* ---- les flaques : jamais les mêmes d'une sortie à l'autre, au bord de la route, là où elle est plate ; deux tons, le ciel dedans ---- */
 function flaques() {
-  const K = 16, P = [], T = [], I = [], long = typeof M_ARRIVEE === "undefined" ? LONG : M_ARRIVEE; let n = 0;
+  const K = 30, P = [], T = [], I = [], long = typeof M_ARRIVEE === "undefined" ? LONG : M_ARRIVEE; let n = 0;
   for (let e = 0; e < 4000 && n < FLAQUES; e++) {
     const s = (n + Math.random()) * long / FLAQUES, i = idx(s), g = PISTE.GAUCHE[i], r = PISTE.DROITE[i]; if (Math.abs(PISTE.PENTE[i] || 0) > .035) { if (e % 6 === 5) n++; continue; }
-    const droite = Math.random() < .6, l = .13 + .17 * Math.random(), L = l * (4.5 + 4 * Math.random()), d = droite ? r - l - .05 : -g + l + .05, f = Math.random() * 6.28, b = P.length / 3; n++;
+    const droite = Math.random() < .6, l = .13 + .17 * Math.random(), L = l * (2.6 + 2.6 * Math.random()), d = droite ? r - l - .05 : -g + l + .05, f = Math.random() * 6.28, b = P.length / 3; n++;
     const poser = (u, v, t) => { const a = pose(s + v, d + u); P.push(a.x, a.y + .014, a.z); T.push(t, v / L); }; poser(0, 0, 1);
-    for (let k = 0; k < K; k++) { const a = k / K * 2 * Math.PI, o = 1 + .16 * Math.sin(a * 2 + f) + .11 * Math.sin(a * 3 + f * 2.3) + .06 * Math.sin(a * 5 + f); poser(Math.cos(a) * l * o, Math.sin(a) * L * o, 0); I.push(b, b + 1 + k, b + 1 + (k + 1) % K); }
+    for (let k = 0; k < K; k++) { const a = k / K * 2 * Math.PI, o = 1 + .10 * Math.sin(a * 2 + f) + .10 * Math.sin(a * 3 + f * 2.3) + .05 * Math.sin(a * 5 + f), c = Math.cos(a), v = Math.sin(a), q = o * Math.pow(c * c * c * c + v * v * v * v, -.16); poser(c * l * q, v * L * q, 0); I.push(b, b + 1 + k, b + 1 + (k + 1) % K); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("bord", new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
   return poserTemps(g, {transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, vertexShader: `${LUMIERE} attribute vec2 bord; varying vec2 vB; varying vec3 vC; varying float vS;
