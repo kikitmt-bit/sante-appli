@@ -132,13 +132,14 @@ def hauteur_calculee(x, y):
     dv, iv = voie(x, y); q = liss(8.5, 2.6, dv) * (iv < VBOUT + 1) * liss(3.5, 9, d0); z = z * (1 - q) + (HV - .28) * q; m = liss(VBOUT, VBOUT + 9, iv.astype(float)) * liss(26, 6, dv); z = z * (1 - m) + np.maximum(z, HV + 13) * m   # la plate-forme du train, puis la montagne au-dessus de son tunnel
     # les rizières en marches : sous le portail (le haut de la vallée) et de part et d'autre du pont
     f = riziere(x, y, d0, u, cote, eb); s = np.where(f > 0, 1.1, 1.); zz = np.floor(z / s) * s + .12; z = z * (1 - f) + zz * f
+    q = liss(VI - 26, VI - 10, u) * liss(SV + 46, SV + 26, u) * liss(38, 17, d0) * liss(-3, -10, eb); z = z * (1 - q) + (h[u] - .12) * q   # le village est posé sur une terrasse : derrière les maisons, le terrain tombait de 3 à 8 m juste sous leurs murs (30/12)
     return z.reshape(sh)
 
 
 def riziere(x, y, d, u, cote, eb=None):
     """1 dans les rizières, 0 dehors"""
     eb = eau(x, y)[0] if eb is None else eb; e = PO - 45; v = ((x - P[e][0]) + 1j * (y - P[e][1])) / (TA[e][0] + 1j * TA[e][1]); a, L = np.degrees(np.angle(v)), np.abs(v)
-    haut = liss(2, 7, a) * liss(84, 78, a) * liss(38, 50, L) * liss(345, 325, L) * liss(9, 14, d) * liss(2, 9, d - 4.6 - (h[np.clip(u, 0, N - 1).astype(int)] - h[e] + .6 + .158 * L) / .70); n = liss(-.16, -.1, bruit(x, y, 60, 44, 2)); bas = ((u > 1955) & (u < 2222) & (cote > 0) & (d < 150) & (eb < -7)) | ((u > 1955) & (u < 2190) & (cote < 0) & (d < 100)); return np.maximum(haut * n, bas * liss(8, 12, d))
+    haut = liss(2, 7, a) * liss(84, 78, a) * liss(38, 50, L) * liss(345, 325, L) * liss(9, 14, d) * liss(2, 9, d - 4.6 - (h[np.clip(u, 0, N - 1).astype(int)] - h[e] + .6 + .158 * L) / .70); n = liss(-.16, -.1, bruit(x, y, 60, 44, 2)); bas = ((u > 1955) & (u < 2180) & (cote > 0) & (d < 150) & (eb < -7)) | ((u > 1955) & (u < 2180) & (cote < 0) & (d < 100)); return np.maximum(haut * n, bas * liss(8, 12, d))
 
 
 GRILLES = (("fine", -2560, 1840, -1000, 1160, 2.5), ("moyenne", -3700, 2900, -2700, 2100, 12.), ("large", -11000, 10000, -9000, 7600, 60.))
