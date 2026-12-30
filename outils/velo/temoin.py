@@ -1,5 +1,5 @@
 """Une page presque vide sur l'écran du vélo, sans le jeu : a-t-elle aussi des accrocs ?  python outils/velo/temoin.py --libre [300]
-30/12, 299 s : 29,1 images/s, 0,2 % en retard, un trou de 6 trames, comme ceux du jeu. La tablette en fait donc toute seule ; mais un en 5 min, contre un toutes les 90 à 110 s avec le jeu : un seul passage, rien ne dit que tous viennent d'elle."""
+30/12, 299 s : 29,1 images/s, 0,2 % en retard, un trou de 6 trames, comme ceux du jeu. Celui-là vient sans doute de Chrome, qui mesure sa mémoire (vu une fois sur le fait, attraper.py) ; les deux qui se suivent à 106 s, du deuxième cycliste ajouté par la mesure."""
 import json, os, sys, time
 from pathlib import Path
 ICI = Path(__file__).resolve().parent; sys.path.insert(0, str(ICI)); import cdp, ecran, tour  # noqa: E401, E402
