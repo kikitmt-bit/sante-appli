@@ -52,7 +52,7 @@ const HABITS = (function () {
       if (o.f.bas !== "salopette") o.tour(1.011, 1.003, .0076, o.c2, "lisere"); o.bande(-.016, .016, 1, () => 1.462, () => .985, .0022, f, "patte", 10);
       for (let k = 0; k < 6; k++) o.bouton(o.TS(.12, 1.435 - k * .079, .0035), .0068, ZIP); } },
     /* la chemise : le premier bouton ouvert, un col à deux pointes pareilles, rabattu tout autour du cou ; le dos uni */
-    chemise: { nom: "Chemise", fin: .56, ep: (u, y) => .008 + .013 * lis(1.36, .99, y), ample: .012, poignet: "libre", nu: p => p.z < .02 ? -1 : p.y - (1.402 + Math.abs(p.x) * 1.55), nuEst: "peau", faire(o) {
+    chemise: { nom: "Chemise", fin: .56, ep: (u, y) => .008 + .013 * lis(1.36, .99, y), ample: .012, poignet: "libre", fondCol: .62, nu: p => p.z < .02 ? -1 : p.y - (1.428 + Math.abs(p.x) * 1.75 + Math.max(0, Math.abs(p.x) - .045) * 6), nuEst: "peau", faire(o) {
       const l = o.clair(o.c1, .12), f = o.sombre(o.c1, .62);
       // u : l'angle au cou ; vers l'avant, la chute du col part de biais : sa pointe finit à 5 cm du milieu ; aussi large devant que sur l'épaule (Kiki, 30/12)
       const vus = new Map(), tombes = new Map(), pas = (2 * PI - .54) / 34;
@@ -62,8 +62,8 @@ const HABITS = (function () {
       const L = u => { if (vus.has(u)) return vus.get(u); const a = milieu(u), av = lis(1.15, .16, a), g = Math.exp(-Math.pow((a - 1.45) / .5, 2)), bord = bordDe(u), pli = [.020 + .004 * g, 1.522 - .012 * av + .013 * g, .1];
         const l = [[.003, 1.500 - .008 * av], [.006, 1.520 - .010 * av, .15], [.011, 1.529 - .011 * av + .007 * g, .2], pli, o.tendre(u, pli, bord, .45, .0095), o.tendre(u, pli, bord, .76, .0085), bord]; vus.set(u, l); return l; };
       o.encolure((d, u) => L(u), { u0: .27, u1: 2 * PI - .27, nu: 34, boucle: false, nv: 7, col: (u, t, i, j) => j < 2 ? o.sombre(o.c1, .6) : l, bords: { bas: true, haut: false, gauche: true, droite: true }, fond: .001, colBord: f });
-      o.bande(-.075, .075, 1, () => 1.398, () => .985, .0022, l, "patte", 10);
-      for (let k = 0; k < 5; k++) o.bouton(o.TS(0, 1.380 - k * .084, .003), .0062, o.c2 === o.c1 ? "#F2F0E8" : o.c2); } },
+      o.bande(-.075, .075, 1, () => 1.424, () => .985, .0022, l, "patte", 10);
+      for (let k = 0; k < 5; k++) o.bouton(o.TS(0, 1.404 - k * .088, .003), .0062, o.c2 === o.c1 ? "#F2F0E8" : o.c2); } },
     /* le gros pull : un col roulé épais, les bords en bande unie ; rien en relief dans le dos (Kiki, 30/12 : « relief horrible ») */
     pull: { nom: "Gros pull", fin: 1, ep: (u, y) => .013 + .005 * lis(1.15, 1.0, y), ample: .010, poignet: "cotes", ourlet: .050, faire(o) {
       o.encolure(() => [[.003, 1.498], [.007, 1.524, .3], [.016, 1.540, .4], [.028, 1.536, .3], [.035, 1.516, .15], [.037, 1.492], [.032, 1.462]], { nu: 28, nv: 9, col: (u, t, i, j) => j < 2 ? o.sombre(o.c2, .6) : o.c2 }); } },

@@ -4,7 +4,7 @@
                        et les outils : jante, tourner (une forme autour de l'axe), lame (un tube plat qui suit une ligne : une pale, un rayon galbé, un pétale), plaque (découpée, percée), facettes, ecusson (un dessin sur la jante),
                        dome (le coeur, bombé des deux côtés), rayon (un fil), voile. Ce qui n'est pas pareil tout autour (« rayons ») s'efface quand la roue tourne vite
      voile             ce que devient la roue quand elle tourne vite : [de, à, couleur] ; 1 = des rayons (léger), plus = une roue presque pleine ; 0 = rien ne s'efface
-     moyeu: 0          pas de moyeu ordinaire : elle a le sien
+     moyeu: 0          pas de moyeu ordinaire : elle a le sien ; valve: 0 : la sienne ne se voit pas (elle ferait une rayure sur un pétale)
    Rien de plus fin qu'un point ne reste sur une roue qui tourne. Rien de plat : une lame a une coupe en lentille, une plaque des bords arrondis (30/12). Après chaque retouche : tests/melanges.py et tests/poids.py. */
 const ROUES_VELO = (function () {
   "use strict";
@@ -62,12 +62,24 @@ const ROUES_VELO = (function () {
       faire(o) { const r = o.rj - .006; o.tourner([[o.rj + .012, .0125], [o.rj - .002, .0142], [o.rj - .014, .008]], o.C1);
         o.facettes(5, r, r * .36, .3, .019, .0065, [o.C2, melange(o.C1, o.C2, .12)]); o.dome([[0, .034], [.45, .031], [.8, .02], [1, .005]], OR, .034); o.voile([[.034, r * .5, melange(o.C1, o.C2, .5)], [r * .5, r, o.C2]]); } },
 
-    /* une vraie marguerite : douze pétales blancs bombés, un coeur jaune */
-    marguerite: { nom: "Marguerite", voile: 1.7,
-      faire(o) { const r = o.rj - .014, BLANC = "#F6F2E4"; o.tourner([[o.rj + .012, .0125], [o.rj - .002, .0142], [o.rj - .014, .008]], o.C1);
-        for (let k = 0; k < 12; k++) { const a = k / 12 * PI * 2, T = o.pres([0, .18, .4, .62, .8, .91, .975, 1], [0, .4, .78, 1]), L = { 0: .42, .18: .58, .4: .84, .62: 1, .78: .97, .8: .97, .91: .76, .975: .42, 1: .04 }, x = k % 2 ? .0035 : -.0035;
-          o.lame(T.map(t => pol(.036 + (r - .036) * t, a)), T.map(t => ov(.0052 + .002 * (1 - t), L[t] * r * .165)), k % 2 ? BLANC : "#E9E3D0", 6, x); }
-        o.dome([[0, .066], [.35, .062], [.66, .047], [.9, .026], [1, .008]], "#F0B429", .036); o.voile([[.066, r, BLANC]]); } },
+    /* une vraie marguerite, deux rangs de pétales : huit larges devant, huit autres qu'on devine entre eux, chacun deux plis et le bout un peu fendu ; un coeur d'or grenu */
+    marguerite: { nom: "Marguerite", voile: 1.7, valve: 0,
+      faire(o) { const r = o.rj - .010, w = t => r * (.085 + .160 * Math.sin(PI * .5 * Math.min(1, t * 1.45))) * Math.sqrt(1 - Math.pow(Math.max(0, (t - .70) / .302), 2)), forme = (t, s) => [.040 + (r - .040) * t, s * w(t)], T = o.pres([0, .12, .28, .46, .62, .75, .85, .92, .97, 1], [0, .45, .75, .94, 1]), V = o.pres([-1, -.72, -.4, -.16, 0, .16, .4, .72, 1], [-1, 0, 1]);
+        const ton = (a, b, c) => (t, s) => { const k = Math.min(1, t / .34), pli = Math.exp(-Math.pow((Math.abs(s) - .4) / .17, 2)) * Math.max(0, 1 - t * 1.15); return melange(melange(a, b, k), c, .55 * pli); }, galbe = (t, s) => Math.sqrt(Math.max(0, 1 - s * s)) * (.55 + .45 * Math.sin(PI * Math.min(1, t * .9 + .05)));
+        o.tourner([[o.rj + .012, .0125], [o.rj - .002, .0142], [o.rj - .014, .008]], o.C1);
+        for (let k = 0; k < 16; k++) { const av = k % 2; o.petale({ a: k / 8 * PI, forme, T: o.pres(T, av ? T : T.filter(t => t !== .75)), V, e: (t, s) => (av ? .0105 : .0045) * galbe(t, s) * (1 - .22 * Math.exp(-Math.pow((Math.abs(s) - .4) / .16, 2)) * (1 - t)), teinte: av ? ton("#EFE3A4", "#FFFDF4", "#D8D3C4") : ton("#D6CB92", "#E6E3DA", "#C6C4C2") }); }
+        o.dome([[0, .072], [.30, .069], [.58, .056], [.82, .034], [1, .010]], "#F2AE1C", .040); if (o.pres(1, 0)) o.grains([[.058, 14, .0225, .0072], [.040, 9, .0315, .0074], [.020, 5, .0375, .0070]], "#FFD23F"); o.voile([[.07, r, "#F4F1E6"]]); } },
+
+    /* la fleur de cerisier : cinq larges pétales en coeur, qui se recouvrent en tournant ; roses au bord, plus foncés vers le coeur, et leurs étamines */
+    cerisier: { nom: "Fleur de cerisier", voile: 1.7, valve: 0,
+      faire(o) { const r = o.rj - .008, bout = s => 1 - .17 * Math.exp(-Math.pow(Math.abs(s) / .19, 1.35)) - .34 * (1 - Math.sqrt(1 - Math.pow(Math.max(0, Math.abs(s) - .42) / .60, 2))), forme = (t, s) => { const b = .73 * s * (.80 + .20 * Math.min(1, t * 1.6)), R = .018 + (r * bout(s) - .018) * t; return [R * Math.cos(b), R * Math.sin(b)]; };
+        const T = o.pres([0, .1, .22, .36, .5, .64, .77, .88, 1], [0, .3, .65, 1]), V = o.pres([-1, -.985, -.94, -.86, -.74, -.58, -.42, -.28, -.15, -.06, 0, .06, .15, .28, .42, .58, .74, .86, .94, .985, 1], [-1, -.86, -.45, 0, .45, .86, 1]);
+        const teinte = (t, s) => { const n = Math.exp(-Math.pow(s / .09, 2)) + .6 * Math.exp(-Math.pow((Math.abs(s) - .36) / .1, 2)); return melange(melange(melange("#C93A6B", "#F48FB1", Math.min(1, t / .42)), "#FDD3E0", Math.max(0, (t - .42) / .58)), "#E77A9F", .42 * n * Math.max(0, 1 - t * 1.05)); };
+        o.tourner([[o.rj + .012, .0125], [o.rj - .002, .0142], [o.rj - .014, .008]], o.C1);
+        for (let k = 0; k < 5; k++) o.petale({ a: k / 5 * 2 * PI + PI / 2, forme, T, V, x: (t, s) => .0075 * s * Math.min(1, t * 2), e: (t, s) => .0022 + .0050 * Math.sqrt(Math.max(0, 1 - s * s)) * (1 - .35 * t), teinte });
+        o.dome([[0, .040], [.4, .036], [.8, .022], [1, .008]], "#B92E5E", .030);
+        for (let k = 0; k < o.pres(15, 5); k++) { const a = (k + .5) / o.pres(15, 5) * 2 * PI, l = k % 3 ? .098 : .080; for (const s of [-1, 1]) { if (o.pres(0, 1)) { o.fil([s * .014, .030, a], [s * .021, l + .008, a], .0052, "#F6C33C"); continue; } o.fil([s * .014, .026, a], [s * .021, l, a], .0026, "#FBE3EA"); o.anthere([s * .022, l + .003, a], .0082, "#F6C33C"); } }
+        o.voile([[.03, r, "#F7BBCD"]]); } },
 
     /* la roue de charrette : douze rayons tournés au tour, un gros moyeu cerclé de fer, son bout de laiton, une jante en bois et ses joints */
     bois: { nom: "De charrette", voile: 1.2, moyeu: 0,
