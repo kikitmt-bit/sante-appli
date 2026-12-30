@@ -109,7 +109,7 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 - Une plante retouchée se regarde seule en dix secondes, sans refaire le niveau : dessiner sa case et rien d'autre (toute la planche : 70 s ; tout le niveau : 20 min).
 - Pas de nuit : les points sur les phares ne la concernent pas. L'ombre des troncs, les touffes répétées et les ponts, si.
 
-**Le Japon** (5,2 km, neuf morceaux, une seule heure) : le plus chargé. Mêmes noms de matières que le petit col, code à lui (`japon.js`) ; `couches.py` et `japon_scintille.py` le connaissent. Pas encore lissé : la place se gagne d'abord en herbe. À essayer : peindre l'herbe avant le sol, comme au petit col. L'herbe apparaît à 61 m.
+**Le Japon** (5,2 km, neuf morceaux, une seule heure) : le plus chargé. Mêmes noms de matières que le petit col, code à lui (`japon.js`) ; `couches.py` et `japon_scintille.py` le connaissent. Bords lissés essayés le 30/12, non retenus : les bambous demandent 34 M de tours par image, et trier leurs feuilles n'en rend que 4. À essayer : peindre l'herbe avant le sol, comme au petit col. L'herbe apparaît à 61 m.
 
 **L'île grecque** (4,1 km, quatre morceaux, trois lumières à refaire **toujours ensemble**) : lissée. Mêmes noms de matières que la voie verte. Le seul autre niveau avec une nuit : y vérifier la route blanche et les touffes coupées (`phare.js` et `grece.js`). L'herbe apparaît vers 58 m.
 
