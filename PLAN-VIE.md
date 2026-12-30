@@ -115,4 +115,19 @@ Toucher une bête à l'écran du vélo la prend en photo ; le but, les collectio
 - Pendant la sortie : **seulement le petit clic de l'appareil**, rien qui alourdisse. Les photos se font après la sortie.
 - **La bête en grand, jamais un point au loin** ; cadrage moyen permis. « Ce qui est important, c'est d'avoir une jolie photo, même si elle est un peu trichée » : herbe ôtée ou ajoutée, fond flou, carte blanche.
 - Proposé, pas encore tranché : une petite icône allumée seulement quand une bête qu'il n'a pas est à l'écran ; toucher large ; une meilleure photo remplace l'ancienne ; un indice pour celles qui manquent ; une page des raretés (train, ballon) ; ni points ni niveaux ; aucune bête qui vienne exprès.
-- L'essai : `python outils/vie_carnet.py dossier renard@petit-col heron@voie-verte:4 herisson@petit-col/nuit`. L'œil fait le tour de la bête et garde l'angle où rien ne la cache ; flou par tranches de distance ; la nuit, un petit flash ; dans l'eau, un reflet. Au jeu, il faudra noter au moment du toucher : la bête, sa pose, sa place, l'heure et la météo, puis relire ce morceau de décor à l'arrivée (pas essayé), et mesurer le temps d'une photo sur l'écran du vélo.
+- **Style validé par Kiki le 30/12** (« là où tu as triché, c'est très bien ») : ce qui suit est la règle, pour toute bête présente ou à venir.
+
+**La règle d'une photo** (`outils/vie_carnet.py` la suit)
+1. **La bête en grand et entière**, de trois quarts avant, sous l'angle où rien ne la cache ; l'œil fait le tour et compte ce qu'on en voit.
+2. **La tête haute** : une bête qui broute, picore ou dort se redresse pour la photo.
+3. **Rien entre elle et l'objectif** : jamais un brin flou collé devant ; si l'herbe la cache, on ôte l'herbe à sa hauteur. Un autre du groupe ne se montre que derrière, et seulement chez les grandes bêtes.
+4. **Le fond flou, peu à peu** avec la distance ; elle et ce qui la touche restent nets.
+5. **En vol** : vu d'en dessous sur le ciel, les ailes ouvertes, jamais par la tranche ; un papillon, d'en haut sur l'herbe.
+6. **Dans l'eau** : son reflet, un rond autour d'elle, des rides à plat et la berge d'en face qui s'y reflète. Jamais une eau unie.
+7. **La nuit** : un petit flash sur elle seule, le décor reste sombre, l'œil ne luit pas.
+8. Le lieu, l'heure et le temps sont ceux de la rencontre : on triche sur l'herbe et la lumière, jamais là-dessus.
+
+**Une bête de plus** (le Japon) : la passer dans l'outil et la regarder avant de la mettre dans le jeu.
+`python outils/vie_carnet.py dossier renard@petit-col heron@voie-verte:4 herisson@petit-col/nuit chat@grece` (le numéro : le morceau de décor ; `--k 1` : un autre endroit). Essayé : les 21 scènes d'animaux, plus le tracteur et l'aviron ; au petit col, aussi le soir, la nuit, la neige et la pluie. Pas essayé : le train, le ballon, le parapente. Le papillon est le moins beau : sa forme est trop simple pour un gros plan, à refaire avant le carnet.
+
+**Reste à faire dans le jeu** : noter au moment du toucher la bête, sa pose, sa place, l'heure et la météo ; relire ce morceau de décor à l'arrivée ; refaire le flou et l'eau dans la page (ici, c'est Python qui les fait) ; mesurer le temps d'une photo sur l'écran du vélo.
