@@ -4,7 +4,7 @@ Demande de Kiki, 23/12/2026 : refaire dans le jeu, d'après une vidéo et un tra
 le long de l'Allier. « Si tu arrives à venir à bout de ce projet, tu saurais faire à peu près tout. » On commence par **la première minute de la vidéo**, départ et club compris.
 Une seule ambiance : plein jour, normal. Nuit, neige : plus tard ou jamais, « on s'en fout, c'est pas grave ».
 
-## Retours de Kiki du 30/12 (dix drapeaux, première sortie jusqu'au viaduc) : faits sur le PC, pas en ligne
+## Retours de Kiki du 30/12 (dix drapeaux, première sortie jusqu'au viaduc) : faits, en ligne le 30/12 (0050570)
 « L'idée générale, c'était plutôt bien. C'est surtout corriger ces taches dentelées le long de la route. » On peut s'écarter d'environ 10 % de la réalité si c'est plus agréable à rouler. Les causes et les remèdes : `METHODE.md`, partie 3.
 - [x] **Les bords dentelés** (2 223, 2 444, 2 513 m), le plus important : la limite entre chemin et herbe suit maintenant la même ligne d'un bout à l'autre, et prend un point de plus là où elle tourne court (`affiner`, `voie_nappe.py`) ; les pointes d'herbe des croisements sont rondes.
 - [x] **173 m** : arbres variés, buissons de gauche dans la pente, buissons de droite plus étirés. **340 m** : la clôture ferme un verger et a son portillon (`PRE_CLOS`). **392 et 2 180 m** : plus de rétrécissement ni de renflement au croisement. **699 m** : tous les îlots de l'Allier en galets blancs et secs. **2 098 m** : tables, poubelle et banc replacés, arbres jumeaux différents.
