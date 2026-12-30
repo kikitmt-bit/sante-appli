@@ -62,7 +62,8 @@ Kiki, 29/12 vers 23 h 30 : carte blanche ; **la chasse aux bugs complète du pet
 - [x] C. Les pages avant / après (page privée https://claude.ai/artifact/KkVVSSzS3NZrKxSfvgrEZZ), `METHODE.md` complétée, le bilan pour Kiki.
 - [x] **EN LIGNE le 30/12 vers 8 h 50 (000ac92), avec l'accord de Kiki : le petit col et la voie verte, sans le nouveau vestiaire.** Lu dans le journal de la publication : bon commit, page fabriquée, 352 724 Ko comme ici ; le site lui-même est derrière sa connexion, pas relu de l'intérieur (version attendue de l'accueil : `cb0523f26be6`). Le vestiaire refait (`petit-col-repeint-k100x7`) attend son propre accord, et repart de `bulle-b-jeu` avant d'être réuni.
 - [x] **La mise à jour toute seule, vue marcher sur l'écran du vélo (30/12, 8 h 57)**, avec une copie servie par le PC, sans le câble : ancienne version ouverte (`c51037bc60d2`), nouvelle posée pendant que le menu du vélo est devant ; au retour, la page se recharge une seule fois et donne `cb0523f26be6`. Sur le vrai site, pas vu : la connexion (Cloudflare Access, un mois) venait d'expirer sur le vélo ; à Kiki de se reconnecter (code reçu par mail). Une page déjà ouverte dont la connexion a expiré garde l'ancienne version sans rien dire.
-- [ ] **REPRENDRE ICI** : Kiki se reconnecte sur le vélo, roule les deux niveaux, et donne son avis.
+- [x] Connexion refaite par Kiki ; lu dans le vrai jeu ouvert sur le vélo (30/12, 9 h 10) : voie verte `5fa8ee0ff3fb`, la nouvelle.
+- [ ] **REPRENDRE ICI** : Kiki roule les deux niveaux et donne son avis.
 - [ ] Ensuite, à son signal : le Japon, même méthode. Au tour de l'île grecque : l'essai `visibilite` de `tests/grece.py` échoue, en ligne aussi (morceau 2 : trop de décor dessiné sans être vu ; l'image est bonne).
 
 ## LA NUIT DU 29/12 (feuille de route ; cocher au fur et à mesure, c'est ce qui permet de reprendre après une coupure)
