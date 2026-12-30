@@ -110,7 +110,7 @@ Kiki : 0,6 rencontre par heure, « c'est peut-être un peu extrême » ; les ois
 - La voie verte n'a que le jour ; les chiffres de ses autres heures sont prêts si elles y viennent.
 - Pas remesuré sur le vélo (mêmes bêtes que le 26/12, seulement plus d'oiseaux) : si Kiki sent un accroc, regarder d'abord l'arrivée d'une espèce. Revenir en arrière : `git revert d4f0c75`. Reste : son avis en roulant. Plus tard : des bêtes propres au Japon, rares, à choisir avec lui.
 
-## Le carnet de photos (idée de Kiki, 30/12) : dans le jeu depuis le 30/12
+## Le carnet de photos (idée de Kiki, 30/12) : EN LIGNE le 30/12 (`69d0725`), pas mesuré sur l'écran du vélo
 Toucher une bête à l'écran du vélo la prend en photo ; le but, les collectionner toutes. Décidé avec lui :
 - Pendant la sortie : **seulement le petit clic de l'appareil**, rien qui alourdisse. Les photos se font après la sortie.
 - **La bête en grand, jamais un point au loin** ; cadrage moyen permis. « Ce qui est important, c'est d'avoir une jolie photo, même si elle est un peu trichée » : herbe ôtée ou ajoutée, fond flou, carte blanche.
