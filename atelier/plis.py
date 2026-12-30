@@ -122,17 +122,17 @@ def peinture(relief):
     dos = ton[:256]
     dos *= .42 + .58 * lis(110, 150, abs(x - 256))
 
-    def trait(a, b, largeur, courbe, force):
+    def trait(a, b, largeur, courbe, force, flou=2):
         t = (x - a[0]) / (b[0] - a[0])
         milieu = a[1] + t * (b[1] - a[1]) + courbe * 4 * t * (1 - t)
         rayon = largeur * np.maximum(0, np.minimum(t * 3, (1 - t) * 1.5))
-        dos[:] += force * lis(0, 2, rayon - abs(y - milieu))
+        dos[:] += force * lis(0, flou, rayon - abs(y - milieu))
 
     # Les deux côtés du maillot se tendent différemment entre la taille et les omoplates.
-    trait((139, 43), (284, 66), 9, 6, -.18)
-    trait((146, 55), (257, 73), 5, 5, .10)
-    trait((371, 39), (252, 53), 7, -4, -.16)
-    trait((387, 68), (294, 80), 6, 1, -.13)
+    # (30/12, Kiki : « attention aux deux taches ») : de vrais plis, minces, qui partent des hanches et se perdent ; plus de grandes amandes foncées.
+    for a, b, l, c, f in (((136, 40), (236, 56), 4, 5, -.13), ((132, 52), (222, 74), 4.5, 6, -.13), ((140, 68), (206, 88), 3.5, 3, -.09), ((376, 38), (286, 50), 4, -3, -.12), ((382, 56), (276, 72), 4.5, 5, -.13), ((374, 74), (312, 92), 3.5, 2, -.09)):
+        trait(a, b, l, c, f, 4)
+        trait((a[0], a[1] + 6), (b[0], b[1] + 5), l * .7, c, -f * .45, 4)
     for cote in (-1, 1):
         trait((256 + cote * 129, 188), (256 + cote * 50, 165), 8, 7, -.16)
         trait((256 + cote * 118, 195), (256 + cote * 54, 177), 5, 5, .11)

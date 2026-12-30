@@ -1,5 +1,5 @@
 /* ============ ce qui va sur la tête : les couvre-chefs et les lunettes ============
-   Le casque de route, l'aéro, celui de foot US et la casquette sont dans figurine.js ; tous les autres sont ici. Une pièce = un bloc.
+   Le casque de foot US est dans figurine.js ; les autres casques et toutes les lunettes sont ici (Kiki a tout trié le 29/12, puis tout a été refait). Une pièce = un bloc.
      nom, faire(o)     sa fabrication ; elle rend sa coque et son bord : l'élastique d'un masque passe par-dessus
      bord              où il s'arrête, en [côté, hauteur] (degrés : 0 devant, 90 l'oreille, 180 derrière) : les cheveux ne sont faits qu'en dessous
      cheveux           vrai : la coiffure reste entière (un bandeau) ; oreilles : vrai s'il les couvre (elles ne sont pas faites)
@@ -12,96 +12,109 @@ const CHAPEAUX = (function () {
   const PI = Math.PI, D = PI / 180, NOIR = "#1C1C22";
   const lis = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const paires = f => { for (const s of [1, -1]) f(s); };
-  const dent = x => { const t = ((x % 1) + 1) % 1; return 1 - Math.abs(2 * t - 1); };
-  const TOUR = { u0: -180, u1: 180, boucle: true, lisse: true };
-  // une surface quelconque P(u, v) → point : sa normale se calcule, tournée vers le dehors (loin de « dedans »)
-  const surface = (o, P, dedans) => (u, v, e = 0) => { const p = P(u, v), n = P(u + .5, v).sub(P(u - .5, v)).cross(P(u, v + .01).sub(P(u, v - .01))).normalize(); if (n.dot(p.clone().sub(dedans)) < 0) n.negate(); return { p: p.addScaledVector(n, e), n, os: "head" }; };
-  // les pinceaux du casque : v de l'avant à l'arrière en passant par le sommet, u vers le côté
-  const meridien = (o, S) => (v, u, e) => { const U = u * D, W = v * D, [lo, la] = o.angles(o.V(Math.sin(U), Math.cos(U) * Math.sin(W), Math.cos(U) * Math.cos(W))); return S(lo, la, e); };
+  /* une coque à nervures : des colonnes parallèles d'avant en arrière (U, leur écart au milieu de la tête, en degrés), des rangées du bord du front au bord de la nuque (t, de 0 à 1).
+     Les aérations y sont creusées pour de vrai : files = [[milieu, demi-largeur, [[début, fin], …]], …] (de 0 à 1), des deux côtés. */
+  function nervures(o, S, b, { files, N, creux, col, serre }) {
+    const F = (U, v, e) => { const u = U * D, w = v * D, [lo, la] = o.angles(o.V(Math.sin(u), Math.cos(u) * Math.sin(w), Math.cos(u) * Math.cos(w))); return S(lo, la, e); };
+    const dedans = (U, v) => { const u = U * D, w = v * D, [lo, la] = o.angles(o.V(Math.sin(u), Math.cos(u) * Math.sin(w), Math.cos(u) * Math.cos(w))); return la - b(lo); };
+    const Um = 90 - b(90) - .05, bout = (U, sens) => { let a = 90, z = 90 + sens * 130; for (let k = 0; k < 26; k++) { const m = (a + z) / 2; if (dedans(U, m) > 0) a = m; else z = m; } return a; };
+    // où une colonne touche le bord, devant et derrière : cherché tous les degrés, le même des deux côtés, puis lu entre deux (chercher pour chaque point tenait la page 80 ms de plus)
+    const bouts = new Map(), pile = U => { if (!bouts.has(U)) bouts.set(U, [bout(U, -1), bout(U, 1)]); return bouts.get(U); };
+    const ends = U => { U = Math.abs(U); const k = Math.floor(U); if (k === U || k + 1 > Um - 5) return pile(U); const A = pile(k), Z = pile(k + 1), x = U - k; return [A[0] + (Z[0] - A[0]) * x, A[1] + (Z[1] - A[1]) * x]; };
+    files = files.map(([c, l, L]) => [c, l, L.map(q => q.map(t => Math.round(t * N)))]);
+    const ou = (U, t) => { const [a, z] = ends(U); return a + (z - a) * t; }, T = Array.from({ length: N + 1 }, (_, j) => j / N);
+    const serrer = t => 1 - serre[0] * lis(.45, 0, t) - serre[1] * lis(.5, 1, t);
+    // les colonnes d'un côté, à chaque rangée : [U, creux (m), penchant de la normale vers le creux]
+    const demi = j => { const t = T[j], k = serrer(t), L = [[0, 0, 0]];
+      for (const [c, l, vents] of files) { const q = vents.find(([a, z]) => j >= a && j <= z), x = q ? (j - q[0]) / (q[1] - q[0]) : 0, w = l * (.10 + .90 * Math.pow(Math.sin(PI * (q ? Math.pow(x, .85) : 0)), .55)), e = q && j > q[0] && j < q[1] ? creux : 0;
+        L.push([(c - w) * k, 0, e ? .55 : 0], [(c - w * .72) * k, e, 0], [(c + w * .72) * k, e, 0], [(c + w) * k, 0, e ? -.55 : 0]); }
+      const der = L[L.length - 1][0]; L.push([der + (Um - 5 - der) * .5, 0, 0], [Um - 5, 0, 0], [Um, 0, 0]); return L; };
+    const G = T.map((t, j) => { const L = demi(j), M = [...L.slice(1).reverse().map(([U, e, p]) => [-U, e, -p]), ...L];
+      return M.map(([U, e, p]) => { const v = ou(U, t), q = F(U, v, -e), plat = q.n; let n = plat; if (p) { const x = F(U + 1, v, 0).p.sub(F(U - 1, v, 0).p).normalize(); n = plat.clone().addScaledVector(x, p).normalize(); } return { p: q.p, n, plat, e, os: "head", U, v }; }); });
+    const Q = new o.Fabrique(), n = G[0].length, mi = (n - 1) / 2, sombre = o.melange(col, "#23273A", .8);
+    for (let j = 0; j < N; j++) for (let i = 0; i < n - 1; i++) { const q = [G[j][i], G[j][i + 1], G[j + 1][i + 1], G[j + 1][i]], file = (Math.abs(i + .5 - mi) - 1.5) / 4, k = Math.floor(file) * 4 + 1.5, place = file >= 0 && file < files.length ? Math.round((file - Math.floor(file)) * 4) : -1;
+      const fosse = q.some(x => x.e), ref = o.V(); q.forEach(x => ref.add(x.plat));
+      if (fosse && place === 1) { q.forEach(x => { x.fond = { ...x, n: x.plat, coupe: 2 }; }); Q.quad(...q.map(x => x.fond), "#1B1E27", ref, true); continue; }   // le fond
+      if (fosse && (place === 0 || place === 2)) { Q.quad(...q.map(x => ({ ...x, coupe: 2 })), sombre, null); continue; }   // ses deux flancs
+      Q.quad(...q, col, ref, true); }
+    // le dessous du bord : jusqu'aux cheveux
+    const tour = [...G[0], ...G[N].slice().reverse()], sous = tour.map(q => F(q.U, q.v, o.DESSOUS)); for (let k = 0; k < tour.length; k++) { const l = (k + 1) % tour.length, m = tour[k].p.clone().add(tour[l].p).multiplyScalar(.5); Q.quad(tour[k], tour[l], sous[l], sous[k], "#2A2A30", m.clone().sub(S.centre).add(o.V(0, -.3, 0))); }
+    return { g: Q.fin(), tour };
+  }
+
+  // une bande nette le long du bord, sur les points mêmes de la coque (sinon ses dents se voient) : l, sa hauteur en degrés
+  const liseret = (o, S, tour, l, col) => { const F = new o.Fabrique(), L = tour.map(q => { const [lo, la] = o.angles(q.p.clone().sub(S.centre)); return (o.fin > 1 ? [la - .3, la + l * .5, la + l] : [la - .3, la + l]).map(v => Object.assign(S(lo, v, .0017), { coupe: 2 })); });
+    L.forEach((A, k) => { const B = L[(k + 1) % L.length]; if (A[0].p.distanceTo(B[0].p) < 1e-4) return; for (let j = 0; j < A.length - 1; j++) F.quad(A[j], A[j + 1], B[j + 1], B[j], col, A[j].n.clone().add(B[j + 1].n), true); }); o.mettre(F.fin(), "liseret", { enfonce: true }); };
 
   const COIFFES = {
-    /* le bonnet : des côtes de laine, un revers, un gros pompon */
-    bonnet: { nom: "Bonnet à pompon", oreilles: true, bord: [[0, 27], [48, 23], [78, -10], [110, -19], [180, -24]], faire(o) {
-      const S = o.moule((a, lat) => .021 + .012 * lis(35, 80, lat) + .006 * lis(110, 180, a) * lis(-20, 20, lat)), b = u => o.bord(Math.abs(u)), h = u => 13 + 5 * lis(60, 100, Math.abs(u));
-      o.mettre(o.nappe(S, { ...TOUR, nu: 36, haut: 90, bas: u => b(u) + h(u) - 3, nv: 5, eps: 0, bords: false, col: (u, v, i) => i % 2 ? o.nuance(o.hc) : o.hc }), "bonnet");
-      o.mettre(o.nappe(S, { ...TOUR, nu: 36, haut: u => b(u) + h(u), bas: b, nv: 2, eps: (u, v) => .0105 - .003 * Math.abs((v - b(u)) / h(u) * 2 - 1), fond: (u, v) => v > b(u) + h(u) / 2 ? 0 : o.DESSOUS, bords: { haut: true, bas: true }, col: (u, v, i) => i % 2 ? o.nuance(o.c1) : o.c1, colBord: o.sombre(o.c1, .7) }), "revers");
-      const t = S(180, 84, .026); o.poser(o.sphere(.046), t.p, o.c2, "pompon");
-      return { S, relief: .0125 }; } },
-    /* le bonnet péruvien : la pointe, les cache-oreilles, les cordons tressés */
-    peruvien: { nom: "Bonnet péruvien", oreilles: true, bord: [[0, 27], [50, 24], [66, 2], [80, -34], [92, -43], [104, -34], [120, -17], [180, -22]], faire(o) {
-      const S0 = o.moule((a, lat) => .020 + .030 * Math.pow(lis(30, 90, lat), 1.4)), b = u => o.bord(Math.abs(u));
-      const S = (lon, lat, e = 0) => { const a = S0(lon, lat, e), k = lis(8, -26, lat); if (e <= o.DESSOUS + 1e-6 || k <= 0) return a; const t = o.T(lon, lat, .010 + e); return { p: a.p.lerp(t.p, k), n: a.n.lerp(t.n, k).normalize(), os: "head" }; };
-      o.dome(S, u => b(u), { nu: 48, nv: 8, col: o.hc, colBord: o.sombre(o.hc, .6) }, "bonnet");
-      const zig = (l0, h, n, c) => o.mettre(o.nappe(S, { ...TOUR, nu: n * 2, haut: u => l0 + h * dent(u / 360 * n), bas: u => l0 - 3.4 + h * dent(u / 360 * n), nv: 1, eps: .0026, bords: false, muet: true, col: c }), "tricot", { appui: "libre" });
-      o.mettre(o.nappe(S, { ...TOUR, nu: 24, haut: 90, bas: u => 53 + 9 * dent(u / 30), nv: 4, eps: .0026, bords: false, muet: true, col: o.c1 }), "calotte", { appui: "libre" }); zig(39, 6, 18, o.c2); zig(33, 0, 12, o.c1);
-      paires(s => { o.mettre(o.nappe(S, { u0: s * 92 - 9, u1: s * 92 + 9, nu: 4, haut: u => -8 - .9 * Math.abs(u - s * 92), bas: u => -27 + .9 * Math.abs(u - s * 92), nv: 2, eps: .0045, bords: false, muet: true, col: o.c2 }), "tricot", { appui: "libre" });
-        const p = S(s * 92, -42.5, 0).p, q = k => ({ p: p.clone().add(o.V(s * (.004 + .012 * k), -.112 * k + .004, .016 * k)), n: o.V(0, 0, 1), os: "head" });
-        o.mettre(o.balayer([q(0), q(.35), q(.7), q(1)], o.ROND(.0058, 4), k => k % 2 ? o.c2 : o.c1), "cordon", { appui: "libre" });
-        o.mettre(o.balayer([q(.97), q(1.09), q(1.32)], o.ROND(.012, 5), o.c2, k => [.55, 1.1, .8][k]), "gland", { appui: "libre" }); });
-      const h = S(180, 86, .014); o.poser(o.sphere(.028, 9, 6), h.p, o.c2, "pompon");
-      return { S, relief: .003 }; } },
-    /* le béret : une galette de laine qui tombe d'un côté, sa petite queue au milieu */
-    beret: { nom: "Béret", couleur: "#253443", bord: [[0, 30], [60, 25], [90, 17], [135, 6], [180, 1]], faire(o) {
-      const b = u => o.bord(Math.abs(u)), rive = u => o.T(u, b(u), o.eps(u, b(u)) + .0055).p, C = o.V(-.024, 1.828, .014);
-      const bout = (u, r) => { const s = Math.sin(u * D), c = Math.cos(u * D); return o.V(C.x + s * .158 * r, C.y + (.026 * s + .012 * c) * r, C.z + c * (c > 0 ? .150 : .172) * r); };
-      const P = (u, t) => { if (t < .4) { const k = Math.max(0, t / .4), a = rive(u), z = bout(u, 1), s = Math.sin(k * PI / 2), y = 1 - Math.cos(k * PI / 2); return o.V(a.x + (z.x - a.x) * s, a.y + (z.y - a.y) * y, a.z + (z.z - a.z) * s); }
-        const k = Math.min(1, (t - .4) / .6), q = bout(u, Math.cos(k * PI / 2)); q.y += .050 * Math.pow(Math.sin(k * PI / 2), 1.15); return q; };
-      const S = surface(o, P, o.V(-.01, 1.80, 0));
-      o.mettre(o.nappe(S, { ...TOUR, nu: 30, haut: .995, bas: 0, nv: 8, eps: 0, bords: false, col: o.hc }), "beret", { appui: "libre" });
-      o.mettre(o.nappe((u, v, e) => { const t = o.T(u, b(u) + v, o.eps(u, b(u) + v) + .0065 + e); return t; }, { ...TOUR, nu: 30, haut: 4, bas: -1.5, nv: 1, eps: 0, fond: -.006, bords: { haut: false, bas: true }, col: o.sombre(o.hc, .7) }), "bord");
-      o.mettre(o.balayer([0, .010, .021].map((y, k) => ({ p: C.clone().add(o.V(-.002 * k, .047 + y, 0)), n: o.V(1, 0, 0), os: "head" })), o.ROND(.0055, 5), o.hc), "queue", { appui: "libre" });
-      return {}; } },
-    /* le bandeau noué : deux tons, les deux bouts qui volent derrière */
-    bandeau: { nom: "Bandeau", cheveux: true, bord: [[0, 21], [90, 12], [180, 4]], faire(o) {
-      const m = u => o.bord(Math.abs(u)), e = u => Math.max(...[-4, 0, 4].map(d => o.eps(u, m(u) + d))) + .004;
-      const F = (u, v, x) => { const t = o.T(u, m(u) + v, e(u) + (x || 0)); return t; };
-      o.mettre(o.nappe(F, { ...TOUR, nu: 36, haut: 6, bas: -6, nv: 3, eps: (u, v) => Math.abs(v) > 5 ? 0 : .003, fond: u => -e(u), bords: { haut: true, bas: true }, col: (u, v, i, j) => j === 1 ? o.c2 : o.hc === "#F1ECDA" ? o.c1 : o.hc }), "bandeau");
-      const c = o.hc === "#F1ECDA" ? o.c1 : o.hc, p = F(180, 0, .010).p; o.poser(o.boule(.017, 1), p, o.sombre(c, .85), "noeud");
-      paires(s => { const q = k => ({ p: p.clone().add(o.V(s * (.006 + .052 * k), -.012 - .085 * k - .02 * k * k * (s > 0 ? 1.5 : 1), -.020 * Math.sin(k * 2.6) - .035 * k)), n: o.V(s * .35, .1, -1).normalize(), os: "head" });
-        o.mettre(o.voile([0, .3, .6, 1].map(q), k => [.008, .013, .015, .017][k], c, k => 1.6 * k / 3), "bout", { appui: "libre" }); });
-      return {}; } },
-    /* le casque à boudins des coureurs d'autrefois : des rouleaux de cuir de l'avant à l'arrière, un bandeau, une bande en travers */
-    boudins: { nom: "Casque à boudins", couleur: "#8A5230", bord: [[0, 30], [60, 25], [90, 17], [135, 2], [180, -6]], faire(o) {
-      const S = o.moule(() => .019), b = u => o.bord(Math.abs(u)), F = meridien(o, S), f = o.sombre(o.hc, .78);
-      o.mettre(o.nappe(S, { ...TOUR, nu: 36, haut: u => b(u) + 9, bas: b, nv: 1, eps: .006, fond: (u, v) => v > b(u) + 4 ? 0 : o.DESSOUS, bords: { haut: true, bas: true }, col: f, colBord: o.sombre(o.hc, .5) }), "bandeau");
-      o.mettre(o.nappe(S, { ...TOUR, nu: 18, haut: 90, bas: b, nv: 4, eps: -.003, bords: false, muet: true, lisse: true, col: o.sombre(o.hc, .34) }), "doublure", { appui: "libre" });   // le cuir sombre entre les boudins
-      const lat = (v, u) => { const U = u * D, W = v * D; return o.angles(o.V(Math.sin(U), Math.cos(U) * Math.sin(W), Math.cos(U) * Math.cos(W))); };
-      for (const u of [-57, -38, -19, 0, 19, 38, 57]) { let a = 10, z = 190; const bas = v => { const [lo, la] = lat(v, u); return la < b(lo) + 7.5; }; while (a < 90 && bas(a)) a += 1; while (z > 90 && bas(z)) z -= 1;
-        const w = 7.4; o.mettre(o.nappe(F, { u0: a, u1: z, nu: 9, haut: u + w, bas: u - w, nv: 4, lisse: false, bords: false, eps: (v, x) => { const k = (x - u) / w; return .022 * Math.sqrt(Math.max(0, 1 - k * k)) * lis(a - 2, a + 9, v) * lis(z + 2, z - 9, v) + .001; }, col: o.hc }), "boudin", { appui: "libre" }); }
-      paires(s => o.ruban(S, [[s * 96, b(96) + 5], [s * 96, 50], [s * 96, 88]], .020, f, "travers", .0195));
-      o.sangles(S, b, 74, 116); return { S, relief: .023 }; } },
-    /* le chapeau de paille : une calotte plate, son ruban, un large bord qui ondule */
-    paille: { nom: "Chapeau de paille", couleur: "#E3BE72", bord: [[0, 27], [90, 17], [180, 6]], faire(o) {
-      const N = 26, S = o.moule((a, lat) => .019 + .030 * Math.exp(-Math.pow((lat - 58) / 15, 2)) + .006 * lis(66, 86, lat)), b = o.bordPlan(S, 27, 7), p = o.nuance(o.hc);
-      o.mettre(o.nappe(S, { ...TOUR, nu: N, haut: 90, bas: u => b(u) - 1, nv: 7, eps: 0, bords: false, muet: true, col: (u, v, i, j) => j % 2 ? p : o.hc }), "calotte");
-      o.mettre(o.nappe(S, { ...TOUR, nu: N, haut: u => b(u) + 15, bas: b, nv: 2, eps: .006, bords: { bas: false, haut: true }, col: o.c1 }), "ruban");
-      const B = (u, v, e) => { const s = S(u, b(u) + .6, -.002), w = o.V(s.p.x - S.centre.x, 0, s.p.z - S.centre.z).normalize(), n = o.V(w.x * .2, 1, w.z * .2).normalize(); return { p: s.p.clone().addScaledVector(w, .078 * v).add(o.V(0, -.016 * v * v + .007 * v * Math.sin(u * D * 3 + 1), 0)).addScaledVector(n, e), n, os: "head" }; };
-      o.plaque(B, { ...TOUR, nu: N, haut: 0, bas: 1, nv: 3, ep: .0035, muet: true, col: (u, v, i, j) => j % 2 ? p : o.hc, colBord: o.sombre(o.hc, .7), bords: { haut: false, bas: true } }, "bord");
-      return { S: null }; } },
+    /* le casque de route (refait le 29/12, Kiki : « moche, mal fait, déformé ») : une coque basse qui suit le crâne, des nervures d'avant en arrière, de vraies aérations creusées entre elles */
+    route: { nom: "Casque de route", bord: [[0, 29.2], [15, 28.6], [30, 27.1], [45, 24.9], [60, 21.9], [75, 18.4], [90, 14.2], [105, 9], [120, 4.1], [135, -0.4], [150, -3.8], [165, -5.1], [180, -5.2]], faire(o) {   // son bord est coupé droit, dans un seul plan, plus haut devant (30/12, Kiki : « tordu sur les côtés et derrière ») ; il est calculé d'après S : à refaire si S change
+      const b = u => o.bord(Math.abs(u)), c = o.c1 === o.hc ? o.c2 : o.c1;
+      const S = o.moule((a, lat) => .032 - .007 * lis(58, 92, a) * lis(125, 95, a) * lis(46, 14, lat) + .003 * lis(50, 90, lat) + .017 * lis(100, 172, a) * Math.exp(-Math.pow((lat - 20) / 26, 2)));
+      const { g, tour } = nervures(o, S, b, { N: o.fin > 1 ? 28 : 20, creux: .013, col: o.hc, serre: [.16, .3], files: [[12.5, 6, [[.11, .42], [.50, .86]]], [30.5, 6.4, [[.11, .42], [.50, .82]]], [48.5, 5.4, [[.14, .42], [.54, .79]]]] });
+      o.mettre(g, "route"); liseret(o, S, tour, 4, c); o.sangles(S, o.bord, 62, 122); o.serrage(); return { S, relief: .002 }; } },
+    /* le casque aéro (refait le 29/12, Kiki : « moche et déformé ») : une seule goutte, du front à la pointe coupée net derrière ; une visière dans le prolongement de la coque */
+    aero: { nom: "Casque aéro", oreilles: true, bord: [[0, 22], [50, 20], [74, -24], [100, -33], [140, -30], [180, -16]], faire(o) {
+      const b = u => o.bord(Math.abs(u));
+      // le rayon dans une direction : ronde devant, en ogive derrière ; la pointe est coupée comme une queue de voiture
+      const R = (lon, lat) => { const L = lon * D, B = lat * D, x = Math.sin(L) * Math.cos(B), z = Math.cos(L) * Math.cos(B), y = Math.sin(B) + (z < 0 ? .02 * z : 0), dos = z < 0, q = dos ? 1.28 : 2.15;
+        const h = Math.pow(Math.pow(Math.abs(x) / (.1235 - .010 * lis(.1, .9, y)), 2.2) + Math.pow(Math.abs(y) / (y > 0 ? .153 : .150), 2.2), 1 / 2.2), r = Math.pow(Math.pow(h, q) + Math.pow(Math.abs(z) / (dos ? .278 : .147), q), -1 / q);
+        return dos ? Math.pow(Math.pow(r, -9) + Math.pow(-z / .236, 9), -1 / 9) : r; };
+      const S = o.coque({ mult: R }, [...o.aContenir(o.bord, .010), ...o.oreilles.map(([lo, la]) => o.T(lo, la, .024).p)]), c = o.c1 === o.hc ? o.c2 : o.c1;
+      o.dome(S, o.bord, { nu: 44, nv: 11, col: o.hc, colBord: "#2A2A30" }, "aero");
+      // une bande qui s'affine du front à la pointe, et la prise d'air sombre sur la coupe
+      const long = (l0, l1, a0, a1, n, col, eps, nom) => { const f = (t, k) => { const a = a0 + (a1 - a0) * t, l = l0 + (l1 - l0) * t, q = S(...o.angles(o.V(0, Math.sin(a * D), Math.cos(a * D))), 0), p = q.p.clone(); p.x += k * l; const [lo, la] = o.angles(p.sub(S.centre)); return S(lo, la, eps); }; o.mettre(o.nappe(f, { u0: 0, u1: 1, nu: n, haut: 1, bas: -1, nv: 2, eps: 0, bords: false, lisse: true, muet: true, col }), nom, { enfonce: true }); };
+      long(.021, .013, b(0) + 7, 165, 18, c, .0011, "bande");
+      o.mettre(o.nappe(S, { u0: 172, u1: 188, nu: 8, haut: u => 7 + 2.6 * Math.pow(Math.max(0, 1 - Math.pow((u - 180) / 8, 4)), .5), bas: u => 7 - 2.6 * Math.pow(Math.max(0, 1 - Math.pow((u - 180) / 8, 4)), .5), nv: 1, eps: .0012, bords: false, lisse: true, muet: true, col: "#1B1E27" }), "aeration", { enfonce: true });
+      // la visière : le même galbe, un peu devant ; du bleu nuit en haut au bleu clair en bas, sans rayure ; trois rangs, donc quatre teintes : un cycliste croisé n'en a que 64
+      const vh = u => b(u) + 3.2, vb = u => -10.5 - 7 * lis(34, 74, Math.abs(u)) + 6.5 * Math.exp(-Math.pow(u / 11, 2)), TON = ["#16233A", "#1F4C7E", "#2F86C6", "#74CDEB"];
+      const verre = (u, v, e) => { const t = Math.max(0, Math.min(.999, (vh(u) - v) / (vh(u) - vb(u)))) * 3, k = Math.floor(t); return Object.assign(S(u, v, e), { col: o.melange(TON[k], TON[k + 1], t - k) }); };
+      o.mettre(o.nappe(verre, { u0: -72, u1: 72, nu: 22, haut: vh, bas: vb, nv: 3, eps: .0035, fond: -.004, col: TON[1], lisse: true, muet: true }), "visiere", { appui: "libre" });
+      o.mettre(o.nappe(S, { u0: -73, u1: 73, nu: 22, haut: u => vh(u) + 1, bas: u => vh(u) - 1.6, nv: 1, eps: .0050, fond: 0, col: "#16171F", lisse: true, muet: true }), "joint", { appui: "libre" });
+      o.sangles(S, o.bord, 92, 112); return { S: null }; } },
   };
 
-  /* ---------- les lunettes ---------- */
+  /* ---------- les lunettes ----------
+     Une monture se construit à plat, bien droite et centrée sur les deux yeux ; jamais posée sur la peau, qui la tordrait (Kiki, 29/12 : « pas centrées, un peu tordues »).
+     Chaque verre a son plan M : x vers la tempe de ce côté, y en haut, z devant ; avance : sa distance à l'œil ; ouvre : de combien il s'ouvre vers la tempe (degrés). */
+  const OEIL = [18, .6], RIEN = { coupe: 2, os: "head" };
+  const plan = (o, s, avance, ouvre) => { const e = o.T(OEIL[0], OEIL[1], 0).p, a = ouvre * D, z = o.V(s * Math.sin(a), 0, Math.cos(a)), x = o.V(s * Math.cos(a), 0, -Math.sin(a)), y = o.V(0, 1, 0), c = o.V(s * e.x, e.y, e.z + avance);
+    const p = (u, v, w = 0) => c.clone().addScaledVector(x, u).addScaledVector(y, v).addScaledVector(z, w), n = (u, v, w) => o.V().addScaledVector(x, u).addScaledVector(y, v).addScaledVector(z, w).normalize(); return { p, n, s }; };
+  // un contour : le rayon (m) dans chaque direction ; carre : 2 un ovale, plus : des coins plus pleins ; coin : ce que le coin du haut, côté tempe, gagne
+  const contour = (l, h, carre = 2, coin = 0) => a => { const c = Math.cos(a), t = Math.sin(a), r = Math.pow(Math.pow(Math.abs(c) / l, carre) + Math.pow(Math.abs(t) / h, carre), -1 / carre) * (1 + coin * Math.exp(-Math.pow((a - .55) / .42, 2))); return [r * c, r * t]; };
+  // le tour d'un verre : un anneau arrondi, large de l, épais de e
+  function anneau(o, P, C, n, l, e, col, nom = "monture") { const F = new o.Fabrique(), G = Array.from({ length: n }, (_, k) => { const a = -PI + 2 * PI * (k + .5) / n, [x, y] = C(a), r = Math.hypot(x, y), c = x / r, t = y / r;
+      return [[0, -e, -1, -.2], [0, e * .35, -.75, .65], [l * .5, e, 0, 1], [l, e * .35, .75, .65], [l, -e, 1, -.2]].map(([d, w, nr, nz]) => ({ p: P.p(x + c * d, y + t * d, w), n: P.n(c * nr, t * nr, nz), ...RIEN })); });
+    G.forEach((A, k) => { const B = G[(k + 1) % n]; for (let j = 0; j < 4; j++) F.quad(A[j], A[j + 1], B[j + 1], B[j], col, A[j].n.clone().add(B[j + 1].n), true); }); o.mettre(F.fin(), nom, { appui: "libre" }); }
+  // un verre, à peine bombé, d'une couleur en haut à une autre en bas
+  function verre(o, P, C, n, bombe, haut, bas, w = 0) { const F = new o.Fabrique(), Y = Math.max(...Array.from({ length: 24 }, (_, k) => Math.abs(C(k / 12 * PI)[1]))), pt = (x, y, k) => ({ p: P.p(x, y, w + bombe * (1 - k * k)), n: P.n(x * bombe * 60, y * bombe * 60, 1), col: o.melange(bas, haut, Math.max(0, Math.min(1, .5 + y / Y / 2))), ...RIEN });
+    const m = pt(0, 0, 0), G = Array.from({ length: n }, (_, k) => { const [x, y] = C(-PI + 2 * PI * (k + .5) / n); return [pt(x * .55, y * .55, .55), pt(x, y, 1)]; });
+    G.forEach((A, k) => { const B = G[(k + 1) % n], r = P.n(0, 0, 1); F.tri(m, A[0], B[0], haut, r, true); F.quad(A[0], A[1], B[1], B[0], haut, r, true); }); o.mettre(F.fin(), "verre", { appui: "libre" }); }
+  // les branches : de la charnière au dessus de l'oreille, droites vues de côté
+  function branches(o, P, x, y, larg, ep, col) { const h = P.p(x, y, -.002), lat = p => Math.asin((p - 1.716) / .104) / D, a = lat(h.y); const L = [{ p: P.p(x - .004, y, .001), n: P.n(.35, 0, 1), os: "head" }, { p: h.clone().addScaledVector(P.n(1, 0, 0), .003), n: P.n(1, 0, .25), os: "head" }];
+    for (const [lon, k, e] of [[56, .35, .0095], [72, .7, .0070], [86, 1, .0060], [97, 1.1, .0045]]) L.push(o.T(P.s * lon, a + (9 - a) * k, e)); o.mettre(o.balayer(L, o.RUBAN(larg, ep), col), "branche"); }
+  const fil = (o, L, r, col, n = 6) => o.mettre(o.balayer(L, o.ROND(r, n), col, () => 1, true), "pont", { appui: "libre" });
+
+  const SANGLE = a => 4 + 11 * lis(48, 82, a) - 8 * lis(104, 160, a);   // la sangle passe au-dessus des oreilles, puis redescend
+
   const LUNETTES = {
-    /* le masque de ski : un grand écran orange, son cadre, son élastique par-dessus le bonnet ou le casque */
-    ski: { nom: "Masque de ski", masque: true, elastique: () => 4, faire(o) {
-      const haut = u => 19 - 5 * lis(38, 70, Math.abs(u)), bas = u => -15 + 7 * Math.exp(-Math.pow(u / 13, 2)) + 7 * lis(44, 70, Math.abs(u)), ep = u => .030 - .014 * lis(35, 70, Math.abs(u));
-      o.mettre(o.nappe(o.T, { u0: -70, u1: 70, nu: 20, haut, bas, nv: 1, eps: ep, col: "#F2EFE6", colBord: "#2A2A30" }), "cadre", { appui: "libre" });
-      o.mettre(o.nappe(o.T, { u0: -62, u1: 62, nu: 20, haut: u => haut(u) - 3, bas: u => bas(u) + 3, nv: 3, eps: u => ep(u) + .003, bords: false, lisse: true, col: (u, v, i, j) => ["#7A2B4E", "#E0523A", "#F8A93C"][j] }), "ecran", { appui: "libre" });
-      for (const [a, l] of [[-40, 9], [-25, 3.5]]) o.mettre(o.nappe(o.T, { u0: a, u1: a + l, nu: 1, haut: u => haut(u) - 4.5, bas: u => bas(u) + 4.5, nv: 3, eps: u => ep(u) + .005, bords: false, muet: true, col: (u, v, i, j) => ["#A45A78", "#F08A6E", "#FBCB82"][j] }), "reflet", { appui: "libre" });
-      o.elastique(4, .026, [o.c1, 66], .018); } },
-    /* les lunettes rondes en cuir des pionniers, avec leur élastique */
-    autrefois: { nom: "Lunettes d'autrefois", masque: true, elastique: () => 5, faire(o) {
-      paires(s => { const M = o.repere(o.T(s * 21, 4, .016)), R = .036; o.mettreEn(new THREE.TorusGeometry(R, .0085, 4, 12), M, "#7A4A2A", "cuir"); o.mettreEn(new THREE.CircleGeometry(R, 12).translate(0, 0, .004), M, "#8FC4CC", "verre");
-        o.mettreEn(new THREE.BoxGeometry(.012, .05, .002).rotateZ(-.6).translate(-.006, .004, .005), M, "#D5EEF0", "reflet"); });
-      o.mettre(o.balayer([o.T(-7, 6, .018), o.T(0, 6.5, .021), o.T(7, 6, .018)], o.RUBAN(.012, .005), "#7A4A2A"), "pont", { appui: "libre" });
-      o.elastique(5, .018, ["#3A2A22", 33], .017); } },
-    /* les lunettes de soleil : une grosse monture, des verres fumés */
-    soleil: { nom: "Lunettes de soleil", masque: true, faire(o) {
-      paires(s => { const m = s * 21.5, v = (l, h0, h1, e, c, nom) => { const w = u => { const k = (u - m) * s / l; return Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(k), 5))); }; o.mettre(o.nappe(o.T, { u0: m - l, u1: m + l, nu: 8, haut: u => 3 + (h0 + 1.6 * (u - m) * s / l) * w(u), bas: u => 3 - h1 * w(u), nv: 2, eps: e, bords: nom === "monture", col: c }), nom, { appui: "libre" }); };
-        v(16.5, 11, 12.5, .017, NOIR, "monture"); v(12.8, 7.6, 9.4, .0195, (u, x, i, j) => j ? "#5C6E5A" : "#33433C", "verre");
-        o.mettre(o.nappe(o.T, { u0: m - 7, u1: m - 3, nu: 1, haut: 8.5, bas: -3, nv: 1, eps: .0212, bords: false, muet: true, col: "#93A78F" }), "reflet", { appui: "libre" });
-        o.mettre(o.balayer(o.chemin(o.T, [[s * 37, 9, .017], [s * 62, 11, .014], [s * 90, 14, .015], [s * 106, 11, .004]], 3), o.RUBAN(.012, .006), NOIR), "branche"); });
-      o.mettre(o.balayer([o.T(-6, 8, .018), o.T(0, 8.6, .021), o.T(6, 8, .018)], o.RUBAN(.009, .005), NOIR), "pont", { appui: "libre" }); } },
+    /* deux cercles de métal fin, un pont qui passe au-dessus du nez */
+    rondes: { nom: "Lunettes rondes", faire(o) { const C = contour(.0262, .0262), fin = o.fin, or = "#B8893A";
+      const P = [1, -1].map(s => plan(o, s, .0125, 7)); P.forEach(p => { anneau(o, p, C, 20 * fin, .0032, .0017, or); branches(o, p, .0285, .0080, .0036, .0026, or); });
+      fil(o, [-1, -.5, 0, .5, 1].map(t => ({ p: P[0].p(-.0268, .006, 0).lerp(P[1].p(-.0268, .006, 0), .5 - t / 2).add(o.V(0, .0042 * (1 - t * t), .0016 * (1 - t * t))), n: o.V(0, 0, 1), os: "head" })), .0016, or); } },
+    /* des lunettes d'aviateur : deux coques de cuir, un cercle de laiton, un verre bombé, une sangle de cuir */
+    autrefois: { nom: "Lunettes d'autrefois", masque: true, elastique: SANGLE, faire(o) { const C = contour(.0218, .0218), cuir = "#6B4128", n = 18 * o.fin;
+      const P = [1, -1].map(s => plan(o, s, .0215, 9)); P.forEach(p => { anneau(o, p, C, n, .0052, .0030, "#C09A4E"); verre(o, p, C, n, .0050, "#7FB4B4", "#D3E6DA", -.0005);
+        const F = new o.Fabrique(), G = Array.from({ length: n }, (_, k) => { const [x, y] = C(-PI + 2 * PI * (k + .5) / n), r = Math.hypot(x, y), a = p.p(x * 1.17, y * 1.17, -.001), b = p.p(x * 1.32, y * 1.32, -.004), [lo, la] = o.angles(p.p(x * 1.42, y * 1.42, -.02).sub(o.C)), t = o.T(lo, la, .0015), d = p.n(x / r, y / r, .5);   // le bourrelet de cuir, jusqu'à la peau
+          return [a, b, t.p].map((q, j) => ({ p: q, n: j ? p.n(x / r, y / r, j > 1 ? .1 : .45) : d, ...RIEN })); });
+        G.forEach((A, k) => { const B = G[(k + 1) % n]; for (let j = 0; j < 2; j++) F.quad(A[j], A[j + 1], B[j + 1], B[j], j ? cuir : o.clair(cuir, .12), A[j].n.clone().add(B[j + 1].n), true); }); o.mettre(F.fin(), "cuir", { appui: "libre" }); });
+      o.mettre(o.balayer([P[0].p(-.0258, .003, .001), P[0].p(-.0258, .003, .001).lerp(P[1].p(-.0258, .003, .001), .5).add(o.V(0, .001, .002)), P[1].p(-.0258, .003, .001)].map(p => ({ p, n: o.V(0, 0, 1), os: "head" })), o.RUBAN(.010, .003), cuir), "pont", { appui: "libre" });
+      P.forEach(p => o.mettre(o.balayer([{ p: p.p(.0290, .0015, -.005), n: p.n(.75, 0, .66), os: "head" }, { p: p.p(.0350, .0025, -.0115), n: p.n(.9, 0, .44), os: "head" }, o.T(p.s * 47, SANGLE(47), .0075), o.T(p.s * 54, SANGLE(54), .0065)], o.RUBAN(.015, .004), cuir, () => 1, true), "elastique", { appui: "libre" }));   // du cuir de la coque à la sangle, d'un seul tenant
+      o.elastique(SANGLE, .015, [cuir, 53], .0065); } },
+    /* des lunettes de soleil classiques : une monture noire pleine, un peu relevée vers la tempe, des verres fumés qui s'éclaircissent vers le bas */
+    soleil: { nom: "Lunettes de soleil", masque: true, faire(o) { const C = contour(.0262, .0212, 2.9, .07), n = 22 * o.fin;
+      const P = [1, -1].map(s => plan(o, s, .0135, 8)); P.forEach(p => { anneau(o, p, C, n, .0046, .0028, NOIR); verre(o, p, C, n, .0022, "#1E2A2C", "#7D8A6E", -.0008); branches(o, p, .0305, .0105, .0085, .0040, NOIR); });
+      const a = P[0].p(-.0285, .0075, .0004), b = P[1].p(-.0285, .0075, .0004); o.mettre(o.balayer([-1, -.4, .4, 1].map(t => ({ p: a.clone().lerp(b, .5 - t / 2).add(o.V(0, .0022 * (1 - t * t), .001)), n: o.V(0, 0, 1), os: "head" })), o.RUBAN(.0085, .0045), NOIR), "pont", { appui: "libre" }); } },
   };
   return { COIFFES, LUNETTES };
 })();
