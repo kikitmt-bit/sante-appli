@@ -1,5 +1,5 @@
 /* ============ le vestiaire ============
-   « Ton coureur », au menu (croquis B, choisi par Kiki le 30/12). En haut, qui on habille : toi, ton vélo, ton fantôme, son vélo. Au milieu le cycliste sur un plateau qui tourne au doigt, devant les puys
+   « Ton coureur », au menu (croquis B, choisi par Kiki le 30/12). En haut, qui on habille : toi, ton vélo, ton fantôme, son vélo. Au milieu le cycliste, posé dans un pré, qui tourne au doigt, devant les puys
    (menu/vestiaire-….webp : le jour pour toi, la nuit pour ton fantôme) ; autour, une étiquette par pièce ; en bas, sur une rangée qui glisse, tout ce qu'on peut y mettre, et ses couleurs.
    La vue s'approche toute seule de ce qu'on change ; deux doigts ou la molette : plus près, plus loin ; toucher le casque ou la roue ouvre son étiquette. « Annuler » revient en arrière d'un choix à la fois.
    Aucune étiquette ouverte : tes tenues gardées et les nouveautés ; pour ton fantôme, ses tenues toutes faites.
@@ -204,7 +204,7 @@ function viserVestiaire(tourne) {   // tourne : garder l'angle où on l'a laiss�
   const f = famille(); if (!tourne) { VEST.large = false; VEST.tourne = 0; } VEST.but = vueDe(f); VEST.monte = VEST.lance = 0; VEST.zoom = 1; VEST.calme = performance.now(); if (!VEST.F) return; const s = JSON.stringify(sansV()); if (s !== VEST.sans) { VEST.sans = s; essayer(); }
 }
 const _vv = new THREE.Vector3(), _vu = new THREE.Vector3();
-/* ce que vise une vue, dans le repère du plateau */
+/* ce que vise une vue, dans le repère du plateau (VEST.plateau : le groupe qui tourne, avec le cycliste et son ombre ; rien ne s'en voit) */
 function milieuVue(V, e, v) { const q = V.c(e); if (typeof q[0] === "number") return v.set(...q); VEST.plateau.worldToLocal(v.setFromMatrixPosition(q[0].matrixWorld)); v.x += q[1]; v.y += q[2]; v.z += q[3]; return v; }
 /* la part de l'image où le cycliste se voit bien : entre les deux colonnes d'étiquettes, au-dessus des boutons ; en points de la page */
 function placeLibre() {
@@ -219,7 +219,7 @@ function cadrerVestiaire(dt, P, net) {
   const cam = VEST.cam, a = OEIL() * Math.PI / 180, e = V.e * Math.PI / 180, T = VEST.plateau; T.rotation.y = a - V.a * Math.PI / 180; T.updateMatrix(); T.matrixWorld.copy(T.matrix); const m = T.localToWorld(_vu.set(V.x, V.y, V.z));
   cam.fov = 2 * Math.atan(V.h * P.H / P.h / V.d) * 180 / Math.PI; cam.aspect = P.L / P.H; cam.position.set(m.x + Math.sin(a) * Math.cos(e) * V.d, Math.max(.04, m.y + Math.sin(e) * V.d), m.z + Math.cos(a) * Math.cos(e) * V.d); cam.lookAt(m); cam.setViewOffset(P.L, P.H, -P.dx, -P.dy, P.L, P.H); cam.updateMatrixWorld();
 }
-/* le cycliste et son plateau, sur du vide : le fond est une image de la page, derrière */
+/* le cycliste et son ombre, sur du vide : le fond est une image de la page, derrière */
 function peindreVestiaire(L, H) {
   const r = VEST.r, t = IMAGE.taille.value, x0 = t.x, y0 = t.y; r.clear(); t.set(L, H); r.render(VEST.scene, VEST.cam); t.set(x0, y0);   // le trait d'encre se mesure en points de cette image-ci
 }
@@ -231,11 +231,11 @@ function apercuVestiaire() {
   const cv = VEST.el.querySelector("canvas"), r = VEST.r = new THREE.WebGLRenderer({canvas: cv, antialias: true, alpha: true, stencil: false, powerPreference: "high-performance"});
   r.setPixelRatio(LEGER ? 1 : Math.min(devicePixelRatio || 1, 2)); r.setClearColor(0, 0); r.autoClear = false; if (LEGER) r.debug.checkShaderErrors = false;
   const sc = VEST.scene = new THREE.Scene(), P = VEST.plateau = new THREE.Group(); sc.add(P);
-  // le plateau rond : crème cerclé de rouge pour toi, bleu de nuit pour ton fantôme, entre deux filets d'encre ; l'ombre sous les roues
-  const piece = (g, y, jour, nuit, plus) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial(Object.assign({color: jour}, plus))); m.position.y = y; m.userData.nuit = [jour, nuit || jour]; P.add(m); return m; }, tour = (R, h) => new THREE.CylinderGeometry(R, R, h, 96, 1), dalle = R => new THREE.CircleGeometry(R, 96).rotateX(-Math.PI / 2);
-  piece(tour(.942, .013), -.0095, 0x172a38); piece(tour(.93, .062), -.045, 0xc43d28, 0x4f6fa8); piece(tour(.942, .013), -.081, 0x172a38); piece(dalle(.924), -.002, 0xfff0cb, 0x9db7de); piece(dalle(1).scale(.27, 1, .88), .001, 0x172a38, 0x172a38, {transparent: true, opacity: .26, depthWrite: false}).renderOrder = -9;
+  // il est posé dans le pré du fond, sans plateau ni socle (Kiki, 30/12 : « un peu cheap ») : seule l'ombre sous les roues tourne avec lui
+  const ombre = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2).scale(.27, 1, .88), new THREE.MeshBasicMaterial({color: 0x172a38, transparent: true, opacity: .26, depthWrite: false}));
+  ombre.renderOrder = -9; ombre.userData.nuit = [0x172a38, 0x0d1838]; P.add(ombre);
   VEST.cam = new THREE.PerspectiveCamera(20, 1, .05, 60); viserVestiaire();
-  /* un doigt fait tourner, et le plateau continue un peu sur sa lancée ; deux doigts, ou la molette : plus près, plus loin */
+  /* un doigt fait tourner, et il continue un peu sur sa lancée ; deux doigts, ou la molette : plus près, plus loin */
   const D = new Map(), ecart = () => { const [a, b] = [...D.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }, zoomer = k => { VEST.zoom = clamp(k, ENTIER.test(Object.keys(VUES).find(n => VUES[n] === VEST.but)) ? 1 : .5, 2.2); VEST.calme = performance.now(); };
   const poser = e => { VEST.glisse = {x: e.x, y: e.y, a: VEST.tourne, m: VEST.monte, z: VEST.zoom, d: D.size > 1 ? ecart() : 0, bouge: VEST.glisse ? 99 : 0, v: 0, t: performance.now(), der: VEST.tourne}; VEST.lance = 0; };
   cv.onpointerdown = e => { D.set(e.pointerId, {x: e.clientX, y: e.clientY}); poser({x: e.clientX, y: e.clientY}); try { cv.setPointerCapture(e.pointerId); } catch (x) {} };
@@ -273,7 +273,7 @@ function toucherCycliste(x, y) {   // x, y : en points, dans l'image
   for (const [y, z, r] of [[.56, .02, .22], [.72, .1, .12]]) voir(VEST.plateau.localToWorld(_vv.set(0, y, z)), r, "Cadre");
   if (!mieux) return; const i = RAYONS.findIndex(R => R.nom === mieux.quoi); if (i !== VEST.rayon) ouvrirRayon(i); dessinerVestiaire();
 }
-/* une petite image de ce qui est monté, sans le fond ni le plateau, prise dans un coin de l'image qu'on voit, qu'il faut donc repeindre ensuite */
+/* une petite image de ce qui est monté, sans le fond ni l'ombre, prise dans un coin de l'image qu'on voit, qu'il faut donc repeindre ensuite */
 function cliche(vue, l, h) {
   const T = VEST.e && VEST.r && tailleVestiaire(); if (!T) return ""; const {vue: V, but, tourne, monte, zoom} = VEST, r = VEST.r, e = VEST.e, k = Math.min(1, T[0] / l, T[1] / h), L = Math.floor(l * k), H = Math.floor(h * k), pr = r.getPixelRatio(), decor = VEST.plateau.children.filter(m => m.userData.nuit), vu = e.coureur.visible, cv = document.createElement("canvas"); cv.width = l; cv.height = h;
   Object.assign(VEST, {vue: null, but: vue, tourne: 0, monte: 0, zoom: 1}); for (const m of decor) m.visible = false; e.coureur.visible = !vue.seul;

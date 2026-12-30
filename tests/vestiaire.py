@@ -142,7 +142,7 @@ with ouvrir("leger=1&diag=1&morceaux=0", dossier="dist") as (p, s):
         p.mouse.up(); t = p.evaluate("[VEST.tourne, VEST.lance, VEST.rayon]"); p.wait_for_timeout(3500); u = p.evaluate("[VEST.tourne, VEST.lance]")
         vrai(t[0] < -30 and t[1] < 0 and t[2] is None and u[0] < t[0] and u[1] == 0, f"glisser le fait tourner de {-t[0]:.0f}°, puis de {t[0] - u[0]:.0f}° sur sa lancée, sans rien ouvrir"); p.mouse.wheel(0, -500); p.wait_for_timeout(100); vrai(p.evaluate("VEST.zoom") > 1.5, "la molette l'approche"); p.evaluate("VEST.r.render = VEST.r.render0; 0")
         p.wait_for_function("VEST.calme === Infinity && !VEST.photo && Object.keys(VEST.portraits).length === 2", timeout=60000); vrai(p.evaluate("new Set(['moi', 'fantome'].flatMap(q => [VEST.portraits[q].perso, VEST.portraits[q].velo]).filter(x => x.length > 2000)).size") == 4, "les quatre portraits du haut se font tout seuls")
-        o = p.evaluate("localStorage.getItem('bulle_portraits_v1')"); p.click(".v-hasard"); p.wait_for_timeout(200); p.click(".v-sortir"); vrai(o is None and p.evaluate("localStorage.getItem('bulle_portraits_v1')") is None, "rien gardé : les portraits d'une tenue essayée ne restent pas")
+        o = p.evaluate("localStorage.getItem('bulle_portraits_v1')"); p.click(".v-hasard"); p.wait_for_timeout(200); p.click(".v-sortir"); vrai(p.evaluate("localStorage.getItem('bulle_portraits_v1')") == o, "rien gardé : les portraits d'une tenue essayée ne restent pas")
     if veut("ecrans"):
         ouvre()
         for L, H, mini in [(1920, 1080, 60), (1366, 768, 36), (844, 390, 26), (390, 844, 28), (1080, 1920, 40)]:

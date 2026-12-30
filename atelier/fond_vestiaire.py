@@ -1,13 +1,13 @@
 """Le fond du vestiaire : les puys, dessinés en aplats, le jour pour toi et la nuit pour ton fantôme.   python atelier/fond_vestiaire.py   écrit menu/vestiaire-jour.webp et menu/vestiaire-nuit.webp (1920 x 720)
-Calme au milieu, où se tient le cycliste ; les étiquettes couvrent les bords (300 points de chaque côté). Le plateau rond, lui, est en 3D (code/cycliste/vestiaire.js)."""
+Calme au milieu, où se tient le cycliste ; les étiquettes couvrent les bords (300 points de chaque côté). Il est posé dans le pré clair, sans plateau (Kiki, 30/12 : « un peu cheap ») : la lisière reste au-dessus de sa roue arrière, le filet clair passe sous son ombre."""
 import math, random
 from pathlib import Path
 from PIL import Image, ImageColor, ImageDraw
 
 L, H, K = 1920, 720, 3
-JOUR = dict(ciel=["#86C9E4", "#B4DEE6", "#E4F0DD", "#FFF1CC"], astre="#FFF3C6", halo=("#FFFFFF", 70), ou=(1262, 214, 118), nuage=("#FFFFFF", "#DDEDEE"), loin="#B9DAD6", moyen="#9CCBBE",
+JOUR = dict(ciel=["#86C9E4", "#B4DEE6", "#E4F0DD", "#FFF1CC"], astre="#FFF3C6", halo=("#FFFFFF", 70), ou=(1262, 180, 118), nuage=("#FFFFFF", "#DDEDEE"), loin="#B9DAD6", moyen="#9CCBBE",
             puy=("#86BFA0", "#A9D3A0"), antenne="#7FA99B", foret="#6FAE93", pre=("#A5D08A", "#86BD78"), ligne="#C3DF9B")
-NUIT = dict(ciel=["#1D2C5C", "#2C4379", "#446199", "#6C89B8"], astre="#FBF3D6", halo=("#BFD2F2", 46), ou=(1300, 168, 62), nuage=("#5B77AB", "#48639A"), loin="#54719F", moyen="#466290",
+NUIT = dict(ciel=["#1D2C5C", "#2C4379", "#446199", "#6C89B8"], astre="#FBF3D6", halo=("#BFD2F2", 46), ou=(1300, 140, 62), nuage=("#5B77AB", "#48639A"), loin="#54719F", moyen="#466290",
             puy=("#385283", "#4A6796"), antenne="#8FA9D2", foret="#304977", pre=("#3B5A80", "#2B446C"), ligne="#4A6B91", etoiles=True)
 
 
@@ -33,18 +33,18 @@ def peindre(P):
     d = ImageDraw.Draw(im, "RGBA")
     cloche = lambda t: (.5 + .5 * math.cos(math.pi * max(-1, min(1, t)))) ** .82
     crete = lambda B, bas: (lambda x: bas - max(h * cloche((x - cx) / l) for cx, l, h in B)); sol = lambda f, c: d.polygon(pts([(x, f(x)) for x in range(0, L + 1, 4)] + [(L, H), (0, H)]), fill=c)
-    sol(crete([(200, 420, 92), (700, 380, 58), (1150, 460, 70), (1720, 480, 112)], 474), P["loin"])
-    sol(crete([(20, 380, 104), (430, 300, 78), (820, 330, 52), (1610, 300, 96), (1930, 330, 126)], 486), P["moyen"])
+    sol(crete([(200, 420, 92), (700, 380, 58), (1150, 460, 70), (1720, 480, 112)], 428), P["loin"])
+    sol(crete([(20, 380, 104), (430, 300, 78), (820, 330, 52), (1610, 300, 96), (1930, 330, 126)], 440), P["moyen"])
     # le puy de Dôme : son flanc à l'ombre, son flanc au soleil, son antenne
-    cx, l, h, bas = 1218, 372, 214, 498; f = lambda x: bas - h * cloche((x - cx) / l) ** 1.06; X = [cx - l + 2 * l * i / 200 for i in range(201)]
+    cx, l, h, bas = 1218, 372, 214, 452; f = lambda x: bas - h * cloche((x - cx) / l) ** 1.06; X = [cx - l + 2 * l * i / 200 for i in range(201)]
     d.polygon(pts([(x, f(x)) for x in X] + [(cx + l, H), (cx - l, H)]), fill=P["puy"][0])
     bord = [(cx - 34 + 30 * math.sin(i * 1.05) + i * 9, f(cx) + 3 + i * 21) for i in range(11)]; d.polygon(pts([(x, f(x)) for x in X if x > cx - 34] + [(cx + l, H)] + bord[::-1]), fill=P["puy"][1])
     d.line(pts([(cx - 4, f(cx) + 2), (cx - 4, f(cx) - 34)]), fill=P["antenne"], width=4 * K); d.line(pts([(cx - 4, f(cx) - 30), (cx - 4, f(cx) - 50)]), fill=P["antenne"], width=2 * K)
     # la lisière : des houppiers serrés, puis les prés
     for x in range(-10, L + 20, 17):
-        r = alea.uniform(12, 23); y = 512 + 10 * math.sin(x / 210) + 5 * math.sin(x / 57); d.ellipse(pts([(x - r, y - r), (x + r, y + r)]), fill=P["foret"])
-    sol(lambda x: 512 + 10 * math.sin(x / 210) + 5 * math.sin(x / 57), P["foret"])
-    sol(lambda x: 536 + 12 * math.sin(x / 330 + .6), P["pre"][0]); sol(lambda x: 588 + 17 * math.sin(x / 410 + 2.2), P["ligne"]); sol(lambda x: 594 + 17 * math.sin(x / 410 + 2.2), P["pre"][1])
+        r = alea.uniform(12, 23); y = 466 + 10 * math.sin(x / 210) + 5 * math.sin(x / 57); d.ellipse(pts([(x - r, y - r), (x + r, y + r)]), fill=P["foret"])
+    sol(lambda x: 466 + 10 * math.sin(x / 210) + 5 * math.sin(x / 57), P["foret"])
+    sol(lambda x: 486 + 9 * math.sin(x / 330 + .6), P["pre"][0]); sol(lambda x: 612 + 10 * math.sin(x / 410 + 2.2), P["ligne"]); sol(lambda x: 617 + 10 * math.sin(x / 410 + 2.2), P["pre"][1])
     return im.resize((L, H), Image.LANCZOS)
 
 

@@ -10,7 +10,7 @@
      GAINS     un jour, une pièce pourra se gagner : "tete:foot": {dit: "10 tours", ok: () => …}. Aujourd'hui, tout est ouvert. Ce qui vient de s'ouvrir est « nouveau » (nouveautes.js). */
 const GAINS = {}, pieceOuverte = (k, v) => { const g = GAINS[k + ":" + v]; return !g || g.ok(); };
 const VUES = {
-  tout: {a: 320, e: 7, r: 1.05, l: 1.0, c: () => [0, .735, 0]},
+  tout: {a: 320, e: 7, r: .985, l: .96, c: () => [0, .80, 0]},
   profil: {a: 274, e: 5, r: 1.02, l: 1.06, c: () => [0, .77, 0]},
   buste: {a: 318, e: 4, r: .33, l: .33, c: e => [e.os.head, 0, -.03, -.04]},
   tete: {a: 314, e: 7, r: .30, l: .28, c: e => [e.os.head, .02, .085, .01]},
