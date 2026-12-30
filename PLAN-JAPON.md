@@ -80,3 +80,9 @@ Dans un dossier à part, sur le PC : `parcours.py` (tracé et profil), `terrain.
 - **Rien ne s'arrête en l'air** : à ses deux vrais bouts, une glissière s'enfonce dans le sol en 7 m (`plonge`, `japon_bati.py`), et un mur de pierre descend jusqu'au sol en 9 m (`mur`, `japon_pays.py`) ; avant, il restait une marche de terre lisse de 60 cm. Pour les voir : une photo tous les 40 m du parcours entier, pas seulement les beaux endroits.
 - **Quatre érables rouges** sur l'ancienne route (`ROUGES`, `japon_semis.py`), un à la fois, vers 749, 870, 1002 et 1112 m : ce passage de 500 m se répétait. Aucun coût, ce sont des arbres qui y étaient déjà.
 - **La durée au menu** (« ≈ 16 min ») : `allure` dans `circuit.json`, 5,4 m/s ici à cause des côtes ; les autres circuits gardent 7,5 m/s.
+
+## La chasse aux défauts du 30/12
+Ce qui a été trouvé, les causes et les contrôles : `PLAN.md`, « LE JAPON », et `METHODE.md`, partie 3. L'ordre complet, 25 minutes : `python atelier/japon.py` (11 min), `python outils/alleger.py japon` (en deux moitiés, avec un `--page=` chacune : 3 min), `python outils/couches.py japon` (10 min ; il éclaircit l'herbe et refait les listes de ce qui se voit), `python fabriquer.py`, puis `trous_sol.py`, `trous.py`, `pieds.py`, `sauts.py`, `apparait.py`, `roulage.py` et `tests/japon.py`.
+- **Une maison du village** se pose sur le sol mesuré sous elle (`terrain`, `japon_lieux.py`), avec un socle de pierre jusqu'au point le plus bas ; plus de plancher dans le vide.
+- **Le bord du sol** : la bande de la route, celle de 8 à 12 m et le pays partagent les mêmes rangs (`couture`, `japon_nappe.py`). Changer l'un sans l'autre ouvre des jours.
+- **La fin de la route**, 25 m après l'arrivée, est arrondie et posée sur la rive (`fin`, `pays`).

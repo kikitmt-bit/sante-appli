@@ -10,7 +10,7 @@ from inspecter import HEURES, morceaux
 
 VIDE = """([s, voir]) => { __b.pose(s, 3); const gl = renderer.getContext(), W = __b.W, H = __b.H, N = new Map(Object.entries(MATIERES).map(([a, b]) => [b, a])), cache = [];
   const lire = () => { RENDU_TOT.pret = false; dessiner(); const A = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, A); const V = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) V[i] = A[4 * i] > 250 && A[4 * i + 1] < 5 && A[4 * i + 2] > 250 ? 1 : 0; return V; };
-  const eteindre = f => scene.children.forEach(o => { if (o.visible && f(o)) { o.visible = false; cache.push(o); } }), sol = o => o.name === "decor" && !/feuilles|herbe|touffes|bati|troncs|dessins|grilles|arete|crete/i.test(N.get([].concat(o.material)[0]) || "");
+  const eteindre = f => scene.children.forEach(o => { if (o.visible && f(o)) { o.visible = false; cache.push(o); } }), sol = o => o.name === "decor" && !/feuilles|herbe|touffes|bati|troncs|dessins|grilles|arete|crete|fils|mobile/i.test(N.get([].concat(o.material)[0]) || "");
   renderer.setClearColor(0xff00ff, 1); eteindre(o => o.name !== "decor"); const T = lire(); eteindre(o => !sol(o)); const V = lire(); cache.forEach(o => o.visible = true);
   const P = []; const suivre = (i, f) => { P.push(i); V[i] = 2; while (P.length) { const j = P.pop(), x = j % W; f && f(j); for (const q of [x > 0 ? j - 1 : -1, x < W - 1 ? j + 1 : -1, j - W, j + W]) if (q >= 0 && q < W * H && V[q] === 1) { V[q] = 2; P.push(q); } } };
   for (let x = 0; x < W; x++) if (V[(H - 1) * W + x] === 1) suivre((H - 1) * W + x); const R = [];

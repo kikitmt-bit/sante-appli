@@ -24,8 +24,9 @@ LOINTAINES = {"col": (150., 10)}   # une feuille ou un étage de sapin dont la r
 VU_FEUILLE = 4   # une feuille ou un étage de sapin compte dès 4 points : au-dessus, le fond pâle du paysage perçait entre les sapins de la descente
 VUE_MIN = 4   # un carreau de plantes se dessine d'où il montre 4 points (sur 1280 x 720) ; le sol, les troncs, les murets : un seul
 SEUILS = {"col": 10}   # à partir de combien de points (sur 1280 x 720) une carte est dessinée ; ailleurs 2. Plus haut, on la voit apparaître en roulant (outils/apparait.py)
-PICS = {"col": 90}   # et celles qui ne montrent jamais autant de points, même de près, ne se dessinent plus du tout. Au petit col, Kiki a choisi moins de plantes et des bords lissés (29/12) : jugé sur le tour entier, 90 coûte au vélo autant que 60 jugé morceau par morceau (60 sur le tour : +1 M de tours et 1,5 % d'images en retard de plus) ; avant, 60 tenait la fluidité (40 : 1,5 à 2,5 % d'images en retard de plus), 100 déplume les forêts
-CLAIR = {"col": (.6, 2)}   # et l'herbe éclaircie, pour de bon : une touffe simple ne reste que si moins de 2 autres sont gardées à 60 cm d'elle, les plus larges d'abord ; les espèces 3 et plus (fleurs) restent toutes. Refaire ne retire rien de plus
+PICS = {"col": 90, "japon": {"jherbe": 60}}   # (au Japon, l'herbe seulement : un arbre y est fait de petites feuilles, et le déplumer laissait des bouts en l'air et le ciel au travers, 30/12) et celles qui ne montrent jamais autant de points, même de près, ne se dessinent plus du tout. Au petit col, Kiki a choisi moins de plantes et des bords lissés (29/12) : jugé sur le tour entier, 90 coûte au vélo autant que 60 jugé morceau par morceau (60 sur le tour : +1 M de tours et 1,5 % d'images en retard de plus) ; avant, 60 tenait la fluidité (40 : 1,5 à 2,5 % d'images en retard de plus), 100 déplume les forêts
+SIMPLES = {"japon": (0, 1, 2, 6, 7)}   # quels dessins sont de l'herbe simple ; ailleurs : 0, 1 et 2
+CLAIR = {"col": (.6, 2), "japon": (.5, 2)}   # et l'herbe éclaircie, pour de bon : une touffe simple ne reste que si moins de 2 autres sont gardées à 60 cm d'elle, les plus larges d'abord ; les espèces 3 et plus (fleurs) restent toutes. Refaire ne retire rien de plus
 # la vue est un peu plus large que celle du jeu (4°), et les premiers mètres d'un morceau se regardent un par un, sans la liste de ce qui se voit (elle est vide juste avant) : sans ça, l'herbe du bord de l'image manquait au passage (29/12)
 MARGE = 5.   # la liste ne se refait que tous les 2 m, et l'on ne s'arrête ici que tous les 3
 VOIR = """async ([k, S_, allure_, elan]) => { const bout0 = auxYeux, fin = FIN; const allure = eval(allure_), gl = renderer.getContext(), W = 1280, H = 720, cible = new THREE.WebGLRenderTarget(W, H), noms = ["jfeuilles", "jherbe"], lire = renderer.getRenderTarget, px = new Uint8Array(W * H * 4), q32 = new Uint32Array(px.buffer);
@@ -103,8 +104,9 @@ def decider(fichiers, mesures, pic, fin=None, passages=(), pic_sapin=None, loin_
             d = ou[m["matiere"]]
             for c, v in zip(places(m).tolist(), q.tolist()): d[c] = max(d.get(c, 0), v)
     def au_moins(m):
-        if not pic_sapin or m["matiere"] != "jfeuilles": return pic
-        arbre, (route, metres, peu) = m["a"]["position"][0].reshape(-1, 12)[:, :3], loin_de; return np.where(route.query(arbre)[0] > metres, peu, np.where(sapins(m), pic_sapin, pic))
+        if isinstance(pic, dict): return pic.get(m["matiere"], 0)
+        if not loin_de or m["matiere"] != "jfeuilles": return pic
+        arbre, (route, metres, peu) = m["a"]["position"][0].reshape(-1, 12)[:, :3], loin_de; return np.where(route.query(arbre)[0] > metres, peu, np.where(sapins(m), pic_sapin, pic) if pic_sapin else pic)
     mesures = {k: [(a.copy(), b) for a, b in L] for k, L in mesures.items()}; combler = {}
     if fin:
         for k, L in N.items():
@@ -131,13 +133,14 @@ def refaire(f, change):
     raise OSError(f"impossible d'écrire {f}")
 
 
-def eclaircir(fichiers, rayon, reste, fin=None):
+def eclaircir(fichiers, rayon, reste, fin=None, simples=(0, 1, 2)):
     """l'herbe simple qui se chevauche, retirée, la même dans tous les morceaux ; avant de regarder ce qui se voit : une plante cachée derrière une touffe retirée redevient utile"""
     from scipy.spatial import cKDTree
     import alleger
     L = [m for f in fichiers.values() for m in alleger.lire(f)["mailles"] if m["matiere"] == "jherbe"]; A = [np.concatenate(q) for q in zip(*((places(m), m["a"]["position"][0].reshape(-1, 4, 3)[:, 0, [0, 2]], m["a"]["aC"][0].reshape(-1, 4, 4)[:, 0, 3] & 7, m["a"]["aQ"][0].reshape(-1, 4, 4)[:, 0, 2] / 100.) for m in L))]
     cle, un = np.unique(A[0], return_index=True); P, e, W = (q[un] for q in A[1:]); V = cKDTree(P).query_ball_point(P, rayon); garde = np.zeros(len(P), bool)
-    for c in np.lexsort((-W, e < 3)): garde[c] = e[c] >= 3 or garde[V[c]].sum() < reste
+    s = np.isin(e, simples)
+    for c in np.lexsort((-W, s)): garde[c] = not s[c] or garde[V[c]].sum() < reste
     print(f"herbe : {len(P)} touffes, {garde.sum()} gardées")
     def tri(m):
         if m["matiere"] != "jherbe": return m
@@ -168,13 +171,13 @@ if __name__ == "__main__":
     if circuit == "col":
         from col_roules import LONG as long, ROULES as roules
     else:   # d'un endroit à un autre : le morceau va jusqu'au suivant, et le dernier jusqu'au bout
-        c = json.loads((ICI / f"niveau-{circuit}" / "circuit.json").read_text(encoding="utf-8")); suite, long = c["morceaux"]["suite"], c["m"] + 30; roules = [(a, b) for (a, _), (b, _) in zip(suite, suite[1:])]; assert [k for _, k in suite[:-1]] == list(range(len(roules)))   # le dernier de la liste : le départ, pour la sortie suivante
+        c = json.loads((ICI / f"niveau-{circuit}" / "circuit.json").read_text(encoding="utf-8")); suite, long = c["morceaux"]["suite"], (ICI / f"niveau-{circuit}" / "route.bin").stat().st_size // 40; roules = [(a, b) for (a, _), (b, _) in zip(suite, suite[1:])]; assert [k for _, k in suite[:-1]] == list(range(len(roules)))   # le dernier de la liste : le départ, pour la sortie suivante
     choix = [int(v) for v in reste[0].split(",")] if reste and reste[0][0].isdigit() and circuit not in PICS else range(len(roules)); sys.argv = ["couches", circuit]   # un circuit qui retire des plantes se juge en entier
     fichiers = {k: ICI / f"niveau-{circuit}" / (f"monde-{k}.gz" if k else "monde.gz") for k in choix}
     depart = ICI / f"dist/couches-{circuit}"; relire = "--relire" in reste   # le décor d'avant et ce qu'on y a mesuré : --relire essaie un autre dosage (PICS, FINS) sans refaire le premier tour
     if relire:
         for f in fichiers.values(): shutil.copy2(depart / f.name, f)
-    elif circuit in CLAIR: (depart / "allege").mkdir(parents=True, exist_ok=True); [shutil.copy2(f, depart / "allege" / f.name) for f in fichiers.values()]; eclaircir(fichiers, *CLAIR[circuit], FINS.get(circuit))
+    elif circuit in CLAIR: (depart / "allege").mkdir(parents=True, exist_ok=True); [shutil.copy2(f, depart / "allege" / f.name) for f in fichiers.values()]; eclaircir(fichiers, *CLAIR[circuit], FINS.get(circuit), SIMPLES.get(circuit, (0, 1, 2)))
     import fabriquer; refaire_page = lambda: fabriquer.page(page, None if circuit == "col" else f"niveau-{circuit}"); refaire_page()
     def regarder(sans):
         L = {}
@@ -184,18 +187,22 @@ if __name__ == "__main__":
     if relire: mesures = pickle.loads((depart / "mesures.pkl").read_bytes())
     else:
         depart.mkdir(parents=True, exist_ok=True); [shutil.copy2(f, depart / f.name) for f in fichiers.values()]; mesures = regarder(False); (depart / "mesures.pkl").write_bytes(pickle.dumps(mesures))
-    fin = FINS.get(circuit); passages, loin_de = (), None
-    if fin:
-        import essai; from col_roules import SUITE, lequel; from scipy.spatial import cKDTree
-        with essai.ouvrir("leger=1&diag=1&morceaux=0&vent=0&cable=0&veille=0&adversaires=0", dossier=str(page), taille=(1280, 720)) as (p, _): essai.pas_a_pas(p); passages = [(lequel(m - 5), k, np.array(p.evaluate("s => { __b.pose(s, 20); return camera.position.toArray(); }", m))) for m, k in SUITE[1:]]; loin_de = (cKDTree(p.evaluate("() => { const L = []; for (let s = 0; s < LONG; s += 5) { const a = at(s); L.push([a.x, a.y + 3, a.z]); } return L; }")), *LOINTAINES[circuit])
+    fin = FINS.get(circuit); passages, loin_de = (), None; deux = fin or circuit in PICS   # des plantes s'en vont pour de bon : il faut regarder de nouveau, celles de derrière et le sol
+    if fin or circuit in PICS:
+        import essai; from scipy.spatial import cKDTree
+        if circuit == "col": from col_roules import SUITE, lequel; bords = [(lequel(m - 5), k, m) for m, k in SUITE[1:]]
+        else: bords = [(a, b, m) for (_, a), (m, b) in zip(suite, suite[1:-1])]
+        with essai.ouvrir("leger=1&diag=1&morceaux=0&vent=0&cable=0&veille=0&adversaires=0", dossier=str(page), taille=(1280, 720)) as (p, _): essai.pas_a_pas(p); passages = [(a, b, np.array(p.evaluate("s => { __b.pose(s, 20); return camera.position.toArray(); }", m))) for a, b, m in bords]; loin_de = circuit in LOINTAINES and (cKDTree(p.evaluate("() => { const L = []; for (let s = 0; s < LONG; s += 5) { const a = at(s); L.push([a.x, a.y + 3, a.z]); } return L; }")), *LOINTAINES[circuit])
     decider(fichiers, mesures, PICS.get(circuit, 0), fin, passages, PIC_SAPIN.get(circuit), loin_de)
-    if fin: refaire_page(); decider(fichiers, regarder(True), 1, fin, passages); refaire_page()   # une fois les plantes inutiles parties, celles de derrière se voient de plus loin
-    if fin:
+    if deux: refaire_page(); decider(fichiers, regarder(True), 1, fin, passages); refaire_page()   # une fois les plantes inutiles parties, celles de derrière se voient de plus loin
+    if deux:
         with ProcessPoolExecutor(2) as E:
             for k, mot, V in E.map(revoir, [(k, circuit, str(page), roules[k], long) for k in choix]):
                 L = iter(V); dit = {}
                 def mettre(m):
-                    if "carreaux" not in m: return m
-                    v = next(L); assert len(v) == len(m["vue"]); c = m["carreaux"].reshape(-1, 7)[:, 5:6] / 3; dit[m["matiere"]] = dit.get(m["matiere"], 0) + (np.unpackbits(v.reshape(len(c), -1), axis=1, bitorder="little") * c).sum() / max(1, (roules[k][1] - roules[k][0]) / 8); return {**m, "vue": v}
+                    if "carreaux" not in m or m["matiere"] == "jmobile": return m   # le train et les barrières bougent : toujours là
+                    v = next(L); assert len(v) == len(m["vue"])
+                    if m["matiere"] == "jeau": return m   # l'eau, d'où l'atelier l'a dit
+                    c = m["carreaux"].reshape(-1, 7)[:, 5:6] / 3; dit[m["matiere"]] = dit.get(m["matiere"], 0) + (np.unpackbits(v.reshape(len(c), -1), axis=1, bitorder="little") * c).sum() / max(1, (roules[k][1] - roules[k][0]) / 8); return {**m, "vue": v}
                 refaire(fichiers[k], mettre); print(mot + " ; triangles par endroit : " + ", ".join(f"{a} {b:.0f}" for a, b in dit.items()))
-    if fin: refaire_page()   # avec ce dernier tour, sinon la page montre encore les trous
+    if deux: refaire_page()   # avec ce dernier tour, sinon la page montre encore les trous
