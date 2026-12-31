@@ -174,7 +174,8 @@ function tacheCoureur(g, support = TACHE_C) {
     support.m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat); support.m.frustumCulled = false; support.m.name = "tache-coureur"; scene.add(support.m);
   }
   const t = support.m;
-  t.visible = g.visible; if (!t.visible) return;
+  t.visible = g.visible && !AMBIANCE.A.lampe;   // la nuit, pas de soleil : personne n'a d'ombre sous son vélo (Kiki, 31/12)
+  if (!t.visible) return;
   t.position.set(g.position.x, g.position.y + .02, g.position.z); t.rotation.order = "YZX"; t.rotation.set(g.rotation.x, g.rotation.y, 0);
   t.scale.set(.55, 1, 1.9); t.updateMatrixWorld();
 }
