@@ -23,7 +23,7 @@ T_ = A.TEINTES; T_.update({"chene": ((26, 54, 38), (62, 100, 46), (84, 124, 42),
 F_, B_, P_, G_, T__, U_, L_, X_, K_ = ((0, 4), (4, 2), (8, 4), (12, 2), (14, 2), (16, 2), (26, 2), (28, 2), (24, 2))   # les cases de la planche (col_planche.CASES) : feuillu, bouleau, épicéa, pétales de genêt, tiges, buis, feuilles rondes, léger, fougère
 # par dessin de la moisson : sa teinte, ses cases, combien de masses ; et parfois une seconde matière dans le haut (sa part, sa teinte, ses cases)
 FAIRE = {"chene": ("chene", F_, 13), "hetre": ("hetre", F_, 13), "tilleul": ("tilleul", F_, 12), "frene": ("frene", F_, 12), "aulne": ("aulne", F_, 11), "peuplier": ("peuplier", F_, 11), "saule": ("saule", B_, 13), "bouleau": ("bouleau", B_, 11), "epicea": ("epicea", P_, 0), "platane": ("platane", F_, 5), "rameau": ("hetre", F_, 5), "baliveau": ("tilleul", X_, 4),
-         "buisson": ("buisson", U_, 5), "houx": ("houx", U_, 5), "ronce": ("ronce", U_, 6), "noisetier": ("noisetier", F_, 5), "aubepine": ("buisson", U_, 5, .42, "blanc", L_), "sureau": ("noisetier", F_, 5, .22, "blanc", L_), "genet": ("genet", T__, 4, .55, "jaune", G_), "osier": ("osier", X_, 6), "ortie": ("ortie", U_, 5), "tapis": ("lierre", L_, 6), "fougere": ("fougere", K_, 2)}
+         "buisson": ("buisson", U_, 5), "houx": ("houx", U_, 5), "ronce": ("ronce", U_, 6), "noisetier": ("noisetier", F_, 5), "aubepine": ("buisson", U_, 5, .82, "blanc", L_), "sureau": ("noisetier", F_, 5, .5, "blanc", L_), "genet": ("genet", T__, 4, .85, "jaune", G_), "osier": ("osier", X_, 6), "ortie": ("ortie", U_, 5), "tapis": ("lierre", L_, 6), "fougere": ("fougere", K_, 2)}
 HERBES = {"basse": (1,), "herbe": (0, 0, 1), "haute": (0, 2, 0), "fleurs": (3, 7, 3), "bouton": (3, 7), "ombelle": (3,), "epis": (2, 0), "sec": (2, 0, 1), "pervenche": (5,), "ail": (6,), "roseau": (2, 0, 2)}   # ce qui devient de l'herbe (les huit dessins de touffes.webp)
 ARBRES = {"chene", "hetre", "tilleul", "frene", "aulne", "peuplier", "saule", "bouleau", "epicea"}
 nom_ = lambda d: d.rstrip("123")
@@ -92,7 +92,7 @@ def feuillage(M, C, loin, passe):
                 if not len(q): continue
                 kk = k[q]; fx = l[kk] / a[kk] / (planche.DESSINS[nom][4] / planche.DESSINS[nom][5]); X = (P[j, 0] * fx) * a[kk]; Y = (P[j, 1] * fx) * a[kk]; H = P[j, 2] * a[kk]   # la plante ne tourne pas sur elle-même : sa lumière est calculée
                 e = hasard(x[kk], z[kk], j + 50); v = 1 - .55 * om[kk] * np.clip(1.3 - H / 10, 0, 1); T_l = np.where(np.asarray(ton[kk][:, 0] / ton[kk][:, 1] > 1.16) & (s_ == "ronce"), "rousse", te); so, cl = np.zeros((len(q), 3)), np.zeros((len(q), 3)); case = cases[0] + (e.random() * cases[1]).astype(int)
-                if plus: autre = (e.random() < plus[0]) & (P[j, 2] > .42); T_l = np.where(autre, plus[1], T_l); case = np.where(autre, plus[2][0] + (e.random() * plus[2][1]).astype(int), case)
+                if plus: autre = (e.random() < plus[0]) & (P[j, 2] > .3); T_l = np.where(autre, plus[1], T_l); case = np.where(autre, plus[2][0] + (e.random() * plus[2][1]).astype(int), case)
                 L1 = np.clip(.56 + (lum[j] - .5) * 1.22, 0, 1)
                 for u in np.unique(T_l): i = np.flatnonzero(T_l == u); so[i], cl[i] = A.couleurs(str(u), L1[i], prof[j][i], Alea(e.a[i], e.b[i] + np.uint64(300)), .06, v[i])
                 w = nuance[kk][:, None] * np.c_[chaud[kk], np.ones(len(q)), 2 - chaud[kk]]; an = np.zeros(len(q)) if s_ == "fougere" else e.normal(0, .07 if s_ in ("epicea", "genet") else .12 if s_ in ("bouleau", "saule") else .55); tt = t[j] * a[kk] * np.sqrt(np.clip(fx, .5, 2)) * np.where(T_l == 'blanc', .72, 1); haut = {"fougere": .9, "epicea": .86, "bouleau": 1.12, "saule": 1.35}.get(s_, .92)
@@ -210,7 +210,8 @@ SERRE = (5, 25), (1.12, .65)   # à 5 m du chemin, deux buissons se touchent san
 def aere(C, d):
     """un buisson dont le pied est déjà dans un plus gros s'en va : on ne le voyait pas, et l'écran du vélo le payait (31/12 : 25 images/s à 230 m, un talus de 1 500 buissons les uns dans les autres). Jugé sur tout le parcours, le plus gros d'abord : pareil pour tous les morceaux. d : leur distance au chemin ; un buisson frôlé couvre l'écran, il coûte dix fois plus"""
     b = np.flatnonzero(np.isin([nom_(q) for q in C["dessin"]], BUISSONS)); X = np.c_[C["x"], C["z"]][b].astype(float); l = np.asarray(C["l"], float)[b] * np.interp(d[b], *SERRE) / 2; A = cKDTree(X); reste = np.ones(len(C["x"]), bool); la = np.zeros(len(b), bool)
-    for i in np.argsort(-np.asarray(C["l"], float)[b], kind="stable"): j = np.array(A.query_ball_point(X[i], l[i] + l.max())); j = j[la[j]]; la[i] = not len(j) or bool((np.hypot(*(X[j] - X[i]).T) >= l[i] + l[j]).all())
+    fleuri = np.isin([nom_(C["dessin"][i]) for i in b], ("genet", "sureau"))   # d'abord ceux qui fleurissent : ils font le caractère d'un endroit
+    for i in np.argsort(-np.asarray(C["l"], float)[b] - 100 * fleuri, kind="stable"): j = np.array(A.query_ball_point(X[i], l[i] + l.max())); j = j[la[j]]; la[i] = not len(j) or bool((np.hypot(*(X[j] - X[i]).T) >= l[i] + l[j]).all())
     reste[b[~la]] = False; return reste
 
 
