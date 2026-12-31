@@ -10,7 +10,7 @@ import essai
 from inspecter import morceaux
 
 PLUS = next((a[5:] for a in sys.argv if a.startswith("plus=")), "")   # un réglage de plus dans l'adresse : plus="&penche=0"
-VOIR = """() => { const R = {value: new THREE.Vector3()}, h = [MATIERES.jherbe, MATIERES.touffes].find(m => m && BLOCS.liste.some(M => M.material === m)), F_ = MATIERES.jherbe === h ? MATIERES.jfeuilles : MATIERES.feuilles, f = new THREE.Vector3(), OEIL = "#define OEIL cameraPosition"; for (const m of [h, F_]) { const v0 = m.vertexShader; if (!v0.includes(OEIL)) { if (m === MATIERES.jherbe || m === MATIERES.jfeuilles && typeof GRANDIR === 'string') throw "les plantes ne grandissent plus comme avant : voir apparait.py, et GRANDIR dans col.js"; m.uniforms.uRecul = R; continue; }
+VOIR = """() => { const R = {value: new THREE.Vector3()}, h = [MATIERES.jherbe, MATIERES.touffes].find(m => m && BLOCS.liste.some(M => M.material === m)), F_ = MATIERES.jherbe === h ? MATIERES.jfeuilles : MATIERES.feuilles, f = new THREE.Vector3(), OEIL = "#define OEIL cameraPosition"; for (const m of [h, F_]) { const v0 = m.vertexShader; if (!v0.includes(OEIL)) { if (m === MATIERES.jherbe || m === MATIERES.jfeuilles && (typeof GRANDIR === 'string' || m.vertexShader.includes('OEIL'))) throw "les plantes ne grandissent plus comme avant : voir apparait.py, et GRANDIR dans col.js"; m.uniforms.uRecul = R; continue; }
     m.uniforms.uRecul = R; m.vertexShader = v0.replace(OEIL, "uniform highp vec3 uRecul;\\n#define OEIL (cameraPosition + uRecul)"); m.needsUpdate = true; }
   const lister = (r, quoi) => { plansDe(camera); camera.getWorldDirection(f); f.y = 0; f.normalize().multiplyScalar(-r); const p = camera.position, s = S.s, x = p.x + f.x, y = p.y, z = p.z + f.z; S.s = s - r; BLOCS.bout = auxYeux(x, y, z); S.s = s;
     for (const M of BLOCS.liste) if (quoi(M)) listerBloc(M.userData.bloc, x, y, z); for (const M of BLOCS.cartes) if (quoi(M)) rangerCartes(M, x, y, z); };
@@ -25,7 +25,7 @@ def taches(a, b):
 def morceau(d, k, M, recul, images):
     L = []
     with essai.ouvrir(f"leger=1&diag=1&morceaux={k}&s={M[0]:.0f}&vent=0&cable=0&veille=0&adversaires=0{PLUS}", dossier=d, taille=(1280, 720)) as (p, _):
-        p.wait_for_function("k => MORCEAU.L[k] && MORCEAU.L[k].pret", arg=k); essai.pas_a_pas(p); p.evaluate(VOIR)
+        p.wait_for_function("k => MORCEAU.L[k] && MORCEAU.L[k].pret", arg=k); essai.pas_a_pas(p); p.evaluate('s => __b.pose(s, 20)', M[0]); p.evaluate(VOIR)   # se placer d'abord : le décor affiché est celui de l'endroit
         for m in M:
             w, h, *I, tri = p.evaluate("([s, r]) => __apparait(s, r)", [m, recul]); A, B, C = (np.frombuffer(base64.b64decode(i), "u1").reshape(h, w, 4)[::-1, :, 2::-1] for i in I); (nh, th, _), (n, t, e) = taches(A, B), taches(A, C); L.append((int(m), n, t, nh, th, tri))
             if images: X = A.copy(); X[e > 0] = (200, 0, 255); cv2.imwrite(str(Path(images) / f"{int(m):04d}.jpg"), np.vstack([A, X]))

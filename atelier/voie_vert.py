@@ -1,6 +1,6 @@
 """La voie verte repeinte (31/12), ce qui pousse : chaque arbre, buisson et plante que voie_plantes.py a semé (la « moisson » : sa place, son espèce, sa taille) est redessiné à la façon du petit col : des bouquets de feuilles (matière « jfeuilles ») et de vraies touffes d'herbe (« jherbe »). Rien ne change de place ; les troncs restent ceux de la moisson.
-RÈGLE N° 1 (Kiki, 31/12) : rien n'apparaît sous nos yeux. Un arbre est le même dans tous les morceaux du décor et à toutes les distances : ses n bouquets sont tirés au sort une fois pour toutes ; en s'éloignant, chacun rapetisse lentement jusqu'à sa portée (aL.x) pendant que les autres grossissent d'autant (aL.y : à partir d'où). Jamais une version
-« de près » remplacée par une version « de loin ». Le nombre de bouquets qu'on voit à D mètres : FIN * taille / D (portee). Une touffe d'herbe naît de la couleur du sol, toute petite, loin devant (portee_herbe). Les mêmes règles sont dans code/monde/voie.js."""
+RÈGLE N° 1 (Kiki, 31/12) : rien n'apparaît sous nos yeux. On ne roule que sur le chemin : on sait d'avance à combien de mètres au plus près on passera de chaque plante. Son nombre de bouquets en découle (nombres), une fois pour toutes, dans tous les morceaux du décor et à toutes les distances : un arbre ne change plus jamais. Jamais une version « de près » remplacée par une version « de loin ».
+(Essayé le 31/12 et jeté : des bouquets de moins en moins nombreux et de plus en plus gros en s'éloignant ; tous les arbres « respiraient », 63 000 points par image dans apparait.py contre 5 avant.) Seules les petites plantes ont une portée, très longue, au bout de laquelle elles rapetissent lentement. Une touffe d'herbe naît de la couleur du sol, toute petite, loin devant (portee_herbe). Les mêmes règles sont dans code/monde/voie.js."""
 from functools import lru_cache
 from pathlib import Path
 import numpy as np
@@ -11,7 +11,7 @@ import japon_arbres as A, japon_contours as CO
 from japon_vert import Alea
 
 PLANCHES = Path(__file__).resolve().parent.parent / "niveau-col"   # les dessins du petit col : bouquets, touffes
-FIN, PEU = 84., 5   # FIN : combien de bouquets par mètre de taille et par mètre de distance ; PEU : combien il en reste à un arbre à l'horizon
+ARBRE, MINCE, BUISSON = (45., 6, 80), (32., 3, 16), (20., 1, 22)   # combien de bouquets par mètre de taille à un mètre, le moins, le plus : un arbre, un arbre mince, un buisson
 ANNEAUX = np.array([0, 20, 36, 60, 95, 150, 230, 350, 520, 800.])   # les couches (blocs.js) : plus loin que ANNEAUX[r], un carreau ne dessine plus que ce qui se voit encore de là ; les mêmes dans voie.js
 _a, _e = np.radians(212), np.radians(31); SOLEIL = np.array([np.cos(_e) * np.cos(_a), np.cos(_e) * np.sin(_a), np.sin(_e)])   # celui de soleil.js, dans le repère de japon_arbres : x, y vers le nord, la hauteur
 A.SOLEIL = SOLEIL
@@ -54,7 +54,7 @@ def modele(dessin, graine, n):
     o = [int(np.argmin(np.linalg.norm(P - P.mean(0), axis=1)))]; d = np.linalg.norm(P - P[o[0]], axis=1)   # les premiers : chacun le plus loin des précédents
     while len(o) < min(n, 14): j = int(np.argmax(d)); o.append(j); d = np.minimum(d, np.linalg.norm(P - P[j], axis=1))
     o = np.r_[o, np.setdiff1d(np.arange(n), o)]; return P[o], T[0][o], T[1][o], T[2][o]
-NOMBRES = np.array([2, 4, 7, 11, 17, 26, 40, 62, 96])
+NOMBRES = np.array([1, 2, 3, 4, 6, 8, 11, 16, 22, 30, 42, 58, 80])
 
 
 class Lot:
@@ -73,33 +73,33 @@ def voile(M, x, z):
     return o
 
 
-def feuillage(M, C, loin):
-    """les plantes de la moisson -> leurs bouquets. loin(x, z) : à combien de mètres de ce qu'on roule dans ce morceau ; ce qui ne se verrait que de plus près n'y est pas"""
-    x, y, z, l, a = (np.asarray(C[k], float) for k in ("x", "y", "z", "l", "a")); D = np.array(C["dessin"]); ton = np.array([np.broadcast_to(t, 3) for t in C["ton"]]); d = loin(x, z); S = Lot(); sorte = np.array([nom_(q) for q in D]); g = hasard(x, z, np.arange(len(x)) % 7); graine = (g.random() * 5).astype(int); nuance = 1 + np.clip(g.normal(0, .085), -.18, .18)
+def feuillage(M, C, loin, passe):
+    """les plantes de la moisson -> leurs bouquets. loin(x, z) : à combien de mètres de ce qu'on roule dans ce morceau ; ce qui ne se verrait que de plus près n'y est pas ; passe(x, z) : au plus près où l'on passera, de tout le parcours"""
+    x, y, z, l, a = (np.asarray(C[k], float) for k in ("x", "y", "z", "l", "a")); D = np.array(C["dessin"]); ton = np.array([np.broadcast_to(t, 3) for t in C["ton"]]); d, pas = loin(x, z), passe(x, z); S = Lot(); sorte = np.array([nom_(q) for q in D]); g = hasard(x, z, np.arange(len(x)) % 7); graine = (g.random() * 5).astype(int); nuance = 1 + np.clip(g.normal(0, .085), -.18, .18)
     chaud = np.clip(1 + g.normal(0, .05), .88, 1.12); om = voile(M, x, z); taille = np.sqrt(l * a)
     for nom in np.unique(D):
         s_ = nom_(nom)
         if s_ not in FAIRE or s_ == "lierre": continue
-        arbre = s_ in ARBRES; grand = arbre or s_ in ("platane", "rameau"); peu = PEU if arbre else 3 if grand else 1; K = np.flatnonzero(D == nom); te, cases, _, *plus = FAIRE[s_]
-        n0 = NOMBRES[np.minimum(np.searchsorted(NOMBRES, np.minimum(FIN * taille[K] / 13. if grand else 26 * np.sqrt(taille[K]), 96 if arbre else 40 if grand else 26)), 8)]; n0 = np.minimum(n0, 4) if s_ == "fougere" else n0
+        arbre = s_ in ARBRES; grand = arbre or s_ in ("platane", "rameau", "baliveau"); K = np.flatnonzero(D == nom); te, cases, _, *plus = FAIRE[s_]; f, peu, trop = ARBRE if arbre else MINCE if grand else BUISSON
+        n0 = np.clip(f * (1 if arbre else 2 if grand else 1) * taille[K] / (pas[K] + (6 if grand else 4)), peu, 4 if s_ == "fougere" else trop); n0 = n0 * (1.7 if s_ in ('aubepine', 'sureau') else 1); n0 = NOMBRES[np.minimum(np.searchsorted(NOMBRES, n0 * .88), len(NOMBRES) - 1)]
         for n in np.unique(n0):
             for gr in range(5):
                 k = K[(n0 == n) & (graine[K] == gr)]
                 if not len(k): continue
-                P, t, lum, prof = modele(nom, gr, int(n)); N = len(k); Lk = taille[k]; fine = FIN * Lk[:, None] / (np.arange(n) + 1.)[None]; bout = 1e4 if arbre else 330 * np.maximum(a[k], .5)[:, None] * (1.5 if grand else 1); r = np.where(np.arange(n)[None] < peu, bout, np.minimum(fine, bout)); ici = r > d[k][:, None] - 2; q, j = np.nonzero(ici)
+                P, t, lum, prof = modele(nom, gr, int(n)); N = len(k); r = np.repeat((np.full(N, 1e4) if arbre else 330 * np.maximum(a[k], .5))[:, None], n, 1); q, j = np.nonzero(r > d[k][:, None] - 2)
                 if not len(q): continue
                 kk = k[q]; fx = l[kk] / a[kk] / (planche.DESSINS[nom][4] / planche.DESSINS[nom][5]); X = (P[j, 0] * fx) * a[kk]; Y = (P[j, 1] * fx) * a[kk]; H = P[j, 2] * a[kk]   # la plante ne tourne pas sur elle-même : sa lumière est calculée
                 e = hasard(x[kk], z[kk], j + 50); v = 1 - .55 * om[kk] * np.clip(1.3 - H / 10, 0, 1); T_l = np.where(np.asarray(ton[kk][:, 0] / ton[kk][:, 1] > 1.16) & (s_ == "ronce"), "rousse", te); so, cl = np.zeros((len(q), 3)), np.zeros((len(q), 3)); case = cases[0] + (e.random() * cases[1]).astype(int)
                 if plus: autre = (e.random() < plus[0]) & (P[j, 2] > .42); T_l = np.where(autre, plus[1], T_l); case = np.where(autre, plus[2][0] + (e.random() * plus[2][1]).astype(int), case)
                 L1 = np.clip(.56 + (lum[j] - .5) * 1.22, 0, 1)
                 for u in np.unique(T_l): i = np.flatnonzero(T_l == u); so[i], cl[i] = A.couleurs(str(u), L1[i], prof[j][i], Alea(e.a[i], e.b[i] + np.uint64(300)), .06, v[i])
-                w = nuance[kk][:, None] * np.c_[chaud[kk], np.ones(len(q)), 2 - chaud[kk]]; an = np.zeros(len(q)) if s_ == "fougere" else e.normal(0, .07 if s_ in ("epicea", "genet", "osier", "roseau") else .12 if s_ in ("bouleau", "saule") else .55); tt = t[j] * a[kk] * np.sqrt(np.clip(fx, .5, 2)); haut = {"fougere": .9, "epicea": .86, "bouleau": 1.12, "saule": 1.35, "roseau": 1.3}.get(s_, .92)
-                S.mettre(np.c_[x[kk] + X, y[kk] + H, z[kk] - Y], tt, tt * haut, an, case, so * w, cl * w, e.random(), r[q, j], np.maximum(FIN * Lk[q] / n, 1.), np.full(len(q), n / peu))
+                w = nuance[kk][:, None] * np.c_[chaud[kk], np.ones(len(q)), 2 - chaud[kk]]; an = np.zeros(len(q)) if s_ == "fougere" else e.normal(0, .07 if s_ in ("epicea", "genet", "osier", "roseau") else .12 if s_ in ("bouleau", "saule") else .55); tt = t[j] * a[kk] * np.sqrt(np.clip(fx, .5, 2)) * np.where(T_l == 'blanc', .72, 1); haut = {"fougere": .9, "epicea": .86, "bouleau": 1.12, "saule": 1.35, "roseau": 1.3}.get(s_, .92)
+                S.mettre(np.c_[x[kk] + X, y[kk] + H, z[kk] - Y], tt, tt * haut, an, case, so * w, cl * w, e.random(), r[q, j])
     for i in np.flatnonzero(sorte == "lierre"):   # autour d'un tronc : r, son rayon (voie_plantes.manchon)
         if d[i] > 150: continue
         r = max(.12, (l[i] - .3) / 2.7); n = int(14 * a[i] * (.5 + r)); e = hasard(np.full(n, x[i]), np.full(n, z[i]), np.arange(n) + 900); w = np.arange(n) * 2.4; q = np.c_[np.cos(w), np.sin(w), np.full(n, .3)]; lum = np.clip(q @ SOLEIL * .6 + .5, 0, 1); so, cl = A.couleurs("lierre", lum, np.ones(n), Alea(e.a, e.b + np.uint64(300)), .07, 1 - .5 * om[i]); t = np.full(n, .30) * e.uniform(.8, 1.25)
-        S.mettre(np.c_[x[i] + (r + .06) * np.cos(w), y[i] + .1 + a[i] * (np.arange(n) + .5) / n, z[i] - (r + .06) * np.sin(w)], t, t, e.normal(0, .5), 26 + (e.random() * 2).astype(int), so, cl, e.random(), np.full(n, 190.), np.full(n, 190.), np.ones(n))
-    return [np.concatenate([np.broadcast_to(v[i], (len(v[0]), *np.shape(v[i])[1:])) for v in S.L]) for i in range(11)]
+        S.mettre(np.c_[x[i] + (r + .06) * np.cos(w), y[i] + .1 + a[i] * (np.arange(n) + .5) / n, z[i] - (r + .06) * np.sin(w)], t, t, e.normal(0, .5), 26 + (e.random() * 2).astype(int), so, cl, e.random(), np.full(n, 190.))
+    return [np.concatenate([np.broadcast_to(v[i], (len(v[0]), *np.shape(v[i])[1:])) for v in S.L]) for i in range(9)]
 
 
 def ranger(R, x, z, pres, loin):
@@ -118,10 +118,10 @@ def couche(portee, rayon): return len(ANNEAUX) - np.searchsorted(ANNEAUX, portee
 
 
 def emballer(paquet, R, V):
-    P, w, h, a, case, so, cl, mi, portee, des, cap = V; n = len(P); Q = CO.contours(str(PLANCHES / "feuilles.webp"), 8, 4, 1, .40, 4)[case.astype(int)] * 256; m = np.where(mi > .5, -1., 1.)[:, None]; x, y = (Q[..., 0] - 128) / 125 * m * w[:, None], (128 - Q[..., 1]) / 125 * h[:, None]
+    P, w, h, a, case, so, cl, mi, portee = V; n = len(P); Q = CO.contours(str(PLANCHES / "feuilles.webp"), 8, 4, 1, .40, 4)[case.astype(int)] * 256; m = np.where(mi > .5, -1., 1.)[:, None]; x, y = (Q[..., 0] - 128) / 125 * m * w[:, None], (128 - Q[..., 1]) / 125 * h[:, None]
     c, k = np.cos(a)[:, None], np.sin(a)[:, None]; X, Y = x * c - y * k, x * k + y * c; u, v = ((np.mod(case, 8) * 256)[:, None] + Q[..., 0]) / 2048, ((np.floor(case / 8) * 256)[:, None] + Q[..., 1]) / 1024; r = lambda q: np.repeat(q, 4, 0); k = np.arange(n)[:, None] * 4; cle, rang, ray = ranger(R, P[:, 0], P[:, 2], 16., 32.); deux = lambda q: np.concatenate([q, q]); O = emballage.octets
-    aL = np.round(np.c_[np.where(portee > 1300, 65535, portee * 50), np.minimum(des * 100, 65535)]).astype("u2"); rang = couche(portee, ray) * 1e4 + rang
-    paquet.maille("jfeuilles", -2, {"position": r(P), "aCoin": np.round(np.clip(np.stack([X, Y], 2).reshape(-1, 2) / 12, -1, 1) * 32767).astype("i2"), "uv": np.round(np.stack([u, v], 2).reshape(-1, 2) * 65535).astype("u2"), "aS": O(np.c_[r(so), r(np.minimum(cap * 8, 255))]), "aK": O(np.c_[r(cl), np.zeros(4 * n)]), "aL": r(aL)}, np.concatenate([k + [0, 1, 2], k + [0, 2, 3]]), cle=deux(cle), rang=deux(rang), trie=1)
+    rang = couche(portee, ray) * 1e4 + rang
+    paquet.maille("jfeuilles", -2, {"position": r(P), "aCoin": np.round(np.clip(np.stack([X, Y], 2).reshape(-1, 2) / 12, -1, 1) * 32767).astype("i2"), "uv": np.round(np.stack([u, v], 2).reshape(-1, 2) * 65535).astype("u2"), "aS": O(np.c_[r(so), r(np.where(portee > 2000, 255, np.minimum(portee / 8, 254)))]), "aK": O(np.c_[r(cl), np.zeros(4 * n)])}, np.concatenate([k + [0, 1, 2], k + [0, 2, 3]]), cle=deux(cle), rang=deux(rang))
     paquet.mailles[-1]["couches"] = paquet.tableau(en_couches(cle, portee, ray).ravel()); return n
 
 
@@ -163,7 +163,7 @@ def herbe(paquet, R, peint, M, C, touffes, morceau, u0, u1, pres):
     om = np.mean([voile(M, x + a, z + b) for a, b in ((0, 0), (.5, 0), (-.5, 0), (0, .5), (0, -.5))], 0); col = au_soleil(peint.lire(peint.C, x, z), ACCOTEMENT + (HERBE - ACCOTEMENT) * lisse(0, .9, f)[:, None], om); vert = col[:, 1] >= col[:, 0]; col = np.where(vert[:, None], col, col * .4 + REF * (col.sum(1) / REF.sum())[:, None] * .6)   # l'herbe d'un sol de terre reste de l'herbe
     l_ = np.minimum(col.sum(1) / REF.sum(), 1.08)[:, None]; col = col * np.clip(g.normal(1.08, .07), .9, 1.25)[:, None]; sec = (K == 2)[:, None]; col = np.where(sec, col * .45 + np.array([176, 168, 104]) * l_ * .55, col); fleur = K > 2.5; col[fleur] = (np.array([152, 150, 142]) * l_)[fleur]; cl = np.searchsorted([.4, .6, .8], g.random()); n = len(x); r = lambda q: np.repeat(q, 4, 0)
     E = CO.contours(str(PLANCHES / "touffes.webp"), 4, 2, 3, .36, 4)[K.astype(int) % 8]; q = np.round(np.clip(np.stack([(E[..., 0] - .015) / .97, (1 - E[..., 1] - .01) / .975], 2), 0, 1) * 255).reshape(-1, 2); W, H = np.minimum(W, 2.5), np.minimum(H, 2.5); portee = portee_herbe(W, cl); i = np.arange(n)[:, None] * 4; cle, rang, ray = ranger(R, x, z, 8., 16.); rang = couche(portee, ray) * 1e4 + rang; deux = lambda q: np.concatenate([q, q]); O = emballage.octets
-    paquet.maille("jherbe", -1, {"position": r(np.c_[x, y - .012 - H * .035, z]), "aC": O(np.c_[r(col), r(K + 8 * cl)]), "aQ": O(np.c_[q, r(W * 100), r(H * 100)])}, np.concatenate([i + [0, 1, 2], i + [0, 2, 3]]), cle=deux(cle), rang=deux(rang), trie=1); paquet.mailles[-1]["couches"] = paquet.tableau(en_couches(cle, portee, ray).ravel()); return n
+    paquet.maille("jherbe", -1, {"position": r(np.c_[x, y - .012 - H * .035, z]), "aC": O(np.c_[r(col), r(K + 8 * cl)]), "aQ": O(np.c_[q, r(W * 100), r(H * 100)])}, np.concatenate([i + [0, 1, 2], i + [0, 2, 3]]), cle=deux(cle), rang=deux(rang)); paquet.mailles[-1]["couches"] = paquet.tableau(en_couches(cle, portee, ray).ravel()); return n
 
 
 def troncs(paquet, M, pres, arbres):
@@ -177,4 +177,4 @@ def troncs(paquet, M, pres, arbres):
 def deposer(paquet, R, peint, M, morceau, u0, u1, pres, loin, arbres):
     """les moissons de tous les morceaux, dans le paquet d'un seul"""
     C = {k: [v for m in M for v in m["cartes"][k]] for k in M[0]["cartes"]}; T = np.concatenate([m["touffes"] for m in M]); T = T[pres(T[:, 0], T[:, 2], 120)]; k = np.flatnonzero(pres(np.array(C["x"]), np.array(C["z"]), 1000)); C = {q: [v[i] for i in k] for q, v in C.items()}
-    n = emballer(paquet, R, feuillage(M, C, loin)); t = herbe(paquet, R, peint, M, C, T, morceau, u0, u1, pres); return dict(bouquets=n, touffes=t, troncs=troncs(paquet, M, pres, arbres))
+    n = emballer(paquet, R, feuillage(M, C, loin, lambda x, z: cKDTree(np.c_[R.chemin[0], R.chemin[1]][:R.saut]).query(np.c_[x, z])[0])); t = herbe(paquet, R, peint, M, C, T, morceau, u0, u1, pres); return dict(bouquets=n, touffes=t, troncs=troncs(paquet, M, pres, arbres))
