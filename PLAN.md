@@ -42,14 +42,15 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 | 6 | Le tour du jeu : menu, options, réglages, fin de sortie, à deux, premier lancement | en dernier, quand les niveaux ne bougent plus |
 Un chantier = une conversation, une seule mise en ligne, une sortie de Kiki avant le suivant. **Jusque-là, rien de neuf** : ni niveau, ni mode, ni pièce de vestiaire ; les idées se notent (L'échappée, l'album, la poursuite) et attendent la 1.0.
 
-## LE PETIT COL SANS APPARITIONS (31/12 au matin, demandé par Kiki : « prépare-le ») : PRÊT SUR LE PC, PAS EN LIGNE
+## LE PETIT COL SANS APPARITIONS (31/12 au matin, demandé par Kiki : « prépare-le ») : EN LIGNE
 - [x] La cause et la correction : `METHODE.md`, « Ce qui surgissait au petit col ». Décor refait par `python outils/couches.py col --relire` (5 min).
 - [x] Contrôles sur le PC, en ligne → nouveau : `apparait` 1 316 → 234 ; `passages` 19 865 → 16 955 au pire ; `trous` 15 → 16 endroits sur 37 ; `sauts` pareil ; `trous_sol` 0 ; `pieds` 0 et 0 ; `roulage` 183 → 176 ordres de dessin, 304 → 291 au pire ; `page.py` (18), `vie.py petit-col`, `carnet.py` bons ; l'image arrêtée est la même (0,05 à 0,18 % de points).
 - [x] **Le vélo** (31/12, tours entiers à 45 km/h, deux cyclistes, en ligne → nouveau) : 29,1 images/s partout. **Le jour 5,2 → 6,2 % d'images en retard, 4 → 3 accrocs ; la nuit 8,8 → 9,8 %, 1 → 2.** D'un passage à l'autre, le même décor varie d'environ un point (nuit en ligne : 7,5 le 29/12, 8,8 le 31/12).
   - La nuit dépasse la limite de 8 %, en ligne aussi. Carte graphique à 98 %, 27 M de tours à 1 570 et 250 m, dont 6,5 à 8,1 M pour les plantes, 3 pour le sol, 1 à 2 pour le bâti et le lointain ; **le reste, 14 à 15 M, est le ciel, les cyclistes, le phare et les bords lissés : c'est là qu'il faut chercher**, pas dans les plantes.
   - L'ancienne portée la nuit seulement (`?pousse=1`) : essayée sur le PC, les apparitions reviennent (21 → 298 points) et presque rien ne s'allège. Pas gardée.
   - Le moment des images : 11 ms partout fait pire ici (nuit 9,5 → 10,2 %, jour 5,9 → 8,0), pas comme sur la voie verte. Sept endroits seulement y gagnent, écrits dans `moments.json` (jour 600, 950, 1 900, 2 150 m ; nuit 550, 1 250, 1 850) ; pas remesurés ensemble.
-- [ ] L'accord de Kiki, puis la mise en ligne.
+- [x] **EN LIGNE le 31/12 à 11 h 59 avec l'accord de Kiki** (1f4f7fe, version `1156e63372bc`). Avis en roulant attendu.
+- [ ] **ALLÉGER LA NUIT, À RAPPELER À KIKI** (31/12 : « Il faudra bien penser ou me faire des rappels ») : lui en parler à chaque séance tant que ce n'est pas fait. D'abord `detail.py` la nuit, à 250 et 1 570 m, en éteignant le ciel, les cyclistes, le phare et le lissage un par un ; jamais la netteté.
 
 ## LA NUIT DU 31/12 : REPEINDRE LA VOIE VERTE (feuille de route ; cocher au fur et à mesure, c'est ce qui permet de reprendre après une coupure)
 Kiki, 31/12 vers 0 h 30 : la voie verte est « encore trop vide, trop impersonnelle », pas au niveau des autres. « **Tu as carte blanche pour avancer comme tu le sens, de façon la plus efficace possible. Tu as toute la nuit.** » À la limite d'utilisation, reprendre tout seul (rappel toutes les demi-heures, à supprimer quand tout est coché).
