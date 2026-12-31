@@ -42,6 +42,13 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 | 6 | Le tour du jeu : menu, options, réglages, fin de sortie, à deux, premier lancement | en dernier, quand les niveaux ne bougent plus |
 Un chantier = une conversation, une seule mise en ligne, une sortie de Kiki avant le suivant. **Jusque-là, rien de neuf** : ni niveau, ni mode, ni pièce de vestiaire ; les idées se notent (L'échappée, l'album, la poursuite) et attendent la 1.0.
 
+## LE PETIT COL SANS APPARITIONS (31/12 au matin, demandé par Kiki : « prépare-le ») : PRÊT SUR LE PC, PAS EN LIGNE
+- [x] La cause et la correction : `METHODE.md`, « Ce qui surgissait au petit col ». Décor refait par `python outils/couches.py col --relire` (5 min).
+- [x] Contrôles sur le PC, en ligne → nouveau : `apparait` 1 316 → 234 ; `passages` 19 865 → 16 955 au pire ; `trous` 15 → 16 endroits sur 37 ; `sauts` pareil ; `trous_sol` 0 ; `pieds` 0 et 0 ; `roulage` 183 → 176 ordres de dessin, 304 → 291 au pire ; `page.py` (18), `vie.py petit-col`, `carnet.py` bons ; l'image arrêtée est la même (0,05 à 0,18 % de points).
+- [ ] **Le vélo** (demander « vélo libre ? ») : `python outils/velo/tour.py --libre avant=dist/col-31-depart apres=dist/col-repeint --sec 180`, puis la nuit (`"avant=dist/col-31-depart?ambiance=nuit"`…). En ligne : 4,4 % d'images en retard le jour, 7,5 % la nuit ; limite 8 %. `?pousse=1` : la portée d'avant.
+  Si la nuit dépasse : la portée d'avant la nuit seulement (il n'y a presque rien à voir), ou le retard de 11 ms (`moment.py`).
+- [ ] L'accord de Kiki, puis la mise en ligne.
+
 ## LA NUIT DU 31/12 : REPEINDRE LA VOIE VERTE (feuille de route ; cocher au fur et à mesure, c'est ce qui permet de reprendre après une coupure)
 Kiki, 31/12 vers 0 h 30 : la voie verte est « encore trop vide, trop impersonnelle », pas au niveau des autres. « **Tu as carte blanche pour avancer comme tu le sens, de façon la plus efficace possible. Tu as toute la nuit.** » À la limite d'utilisation, reprendre tout seul (rappel toutes les demi-heures, à supprimer quand tout est coché).
 **LA RÈGLE N° 1 : rien n'apparaît sous nos yeux.** « Il ne faut surtout pas que le décor apparaisse au fur et à mesure, qu'on voie l'herbe apparaître à 20-30 mètres ou les arbres apparaître au loin. C'est vraiment rédhibitoire. Je préfère un tout petit peu moins de décoration. » Donc : moins de touffes, mais chacune dessinée de loin ; le sol peint porte déjà l'herbe ; un arbre est là depuis l'horizon, le même d'un morceau à l'autre. À prouver en roulant (`apparait.py`, `sauts.py`, passages d'un morceau au suivant), pas seulement en photo ; en cas de doute, enlever.

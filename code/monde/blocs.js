@@ -48,7 +48,7 @@ function preparerVus() { if (BLOCS.bout < 0) return; const q = (BLOCS.bout + 1) 
 let SAUT = +PARAMS.get("saut") || 0; const palier = d => d < 20 ? 0 : d < 80 ? 1 : 2;
 /* les couches (outils/couches.py, 29/12) : dans chaque carreau, d'abord les cartes qui se voient de loin, à la fin celles qu'on ne voit que de près ; plus loin que ANNEAUX[r], on s'arrête à la couche r. 7 couches : le Japon ; 13 : le petit col, où chaque carte finit de rapetisser d'elle-même avant qu'on l'arrête (aL, col.js ; ALLONGE : toutes en entier).
    Hors de la route, sous la neige (il y a moins d'herbe devant) et avec ?couches=0 : tout */
-const ANNEAUX = {7: [0, 22, 40, 62, 90, 130, 190], 13: [0, 14, 24, 34, 44, 56, 70, 86, 104, 126, 150, 180, 230]}, ALLONGE = {value: 0}; if (PARAMS.get("couches") === "0") BLOCS.toutes = true;
+const ANNEAUX = {7: [0, 22, 40, 62, 90, 130, 190], 13: [0, 20, 34, 48, 62, 78, 96, 116, 140, 170, 205, 250, 320]}, ALLONGE = {value: 0}; if (PARAMS.get("couches") === "0") BLOCS.toutes = true;
 const coucheDe = (d, A) => { let r = A.length - 1; while (d < A[r]) r--; return r; };
 function listerTrie(b, x, y, z) {
   const P = b.boules, o = b.octets, L = b.cles || (b.cles = new Float64Array(b.combien)), A = b.suites || (b.suites = new Int32Array(b.combien * 2)), {C, n: m} = aVoir(b), K = BLOCS.toutes || BLOCS.bout < 0 || AMBIANCE.cle === "neige" ? null : b.couches, N = K ? K.length / b.combien : 0, R = ANNEAUX[N]; let n = 0, vus = 0, fin = -1e9, avant = -1;

@@ -17,7 +17,7 @@ import numpy as np
 
 ICI = Path(__file__).resolve().parents[1]; sys.path[:0] = [str(ICI / "atelier"), str(ICI / "outils"), str(ICI)]
 ANNEAUX = [0, 22, 40, 62, 90, 130, 190]   # les mêmes dans blocs.js (ANNEAUX) : la couche r sert à partir de cette distance du carreau
-FINS = {"col": ([0, 14, 24, 34, 44, 56, 70, 86, 104, 126, 150, 180, 230], 20.)}   # treize couches (blocs.js), et sur combien de mètres une carte grandit (BANDE, col.js)
+FINS = {"col": ([0, 20, 34, 48, 62, 78, 96, 116, 140, 170, 205, 250, 320], 20., 1.5)}   # treize couches (blocs.js), sur combien de mètres une carte grandit (BANDE, col.js), et combien de fois plus loin que ses SEUILS points (PORTEE_J, col.js)
 PETITES, RANGS = 1.5, (35., .75, 1.5)   # une feuille ne se juge pas seule : chacune ne montrait que neuf points, et la haie entière manquait. Parmi ses voisines, une sur deux, puis une sur quatre… reste de plus en plus loin : elles y sont toutes jusqu'à 35 fois leur taille, puis de moins en moins (la puissance : celle des petites, de moins de PETITES mètres, puis celle des grandes)
 PIC_SAPIN = {"col": 30}   # un étage de sapin se garde dès 30 points : il ferme le bois, sans lui on voit la plaine à travers
 LOINTAINES = {"col": (150., 10)}   # une feuille ou un étage de sapin dont la route ne passe jamais à moins de 150 m se garde dès 10 points : les arbres du sommet n'en montrent jamais 90, et sans eux on voyait le ciel à travers la crête
@@ -82,19 +82,19 @@ def places(m):
     P = np.array(m["a"]["position"][0].reshape(-1, 4, 3)[:, 0], "f4"); P[:, 1] *= m["matiere"] != "jherbe"; return np.ascontiguousarray(P + 0.).view("V12").ravel()
 def sapins(m): u, v = (m["a"]["uv"][0].reshape(-1, 4, 2).mean(1) / 65535).T; return (u < .5) & (v > .25) & (v < .5) | (u > .75) & (v > .75)
 def rangs(m, loin, pic):
-    """-> jusqu'à quelle distance chaque feuille reste, d'après son rang parmi ses voisines ; et à partir d'où celles qui restent grandissent (0 : jamais, les sapins, faits d'étages)"""
+    """-> jusqu'à quelle distance chaque feuille reste, d'après son rang parmi ses voisines (les sapins, faits d'étages : à part)"""
     a = m["a"]; n = len(loin); P = a["position"][0].reshape(n, 12)[:, :3]; C = a["aCoin"][0].reshape(n, 4, 2) * (12 / 32767); t = np.sqrt((C.max(1) - C.min(1)).prod(1))
     sapin = sapins(m); bon = (pic > 0) & ~sapin; cote = np.maximum(np.exp2(np.round(np.log2(np.maximum(t, .1)))) * 2.5, .8); cle = np.c_[np.floor(P / cote[:, None]), cote]; _, g = np.unique(cle, axis=0, return_inverse=True); g = np.where(bon, g.ravel(), -1)
     o = np.lexsort((-pic.astype(float), -loin, g)); d = np.r_[True, g[o][1:] != g[o][:-1]]; i = np.arange(n) - np.maximum.accumulate(np.where(d, np.arange(n), 0)); nb = np.bincount(g + 1)[g[o] + 1]; rang = np.empty(n); rang[o] = i / nb
-    k, petite, grande = RANGS; return np.where(bon, np.minimum(k * t * np.maximum(rang, 1e-3) ** (-1 / np.where(t < PETITES, petite, grande)), 1e4), 0), np.where(bon, k * t, 0)
+    k, petite, grande = RANGS; return np.where(bon, np.minimum(k * t * np.maximum(rang, 1e-3) ** (-1 / np.where(t < PETITES, petite, grande)), 1e4), 0)
 
 
-def accorder(N, mesures, passages):
+def accorder(N, mesures, passages, fin=None):
     """au changement de décor, une carte vue de là par l'un des deux morceaux se voit autant dans l'autre : sinon elle changerait de taille d'un coup. passages : (de, vers, où est la caméra)"""
     for a, b, P in passages:
         for i, n in enumerate(PLANTES):
             (ca, la, da), (cb, lb, db) = ((places(m), mesures[k][i][0], np.linalg.norm(m["a"]["position"][0].reshape(-1, 12)[:, :3] - P, axis=1)) for k in (a, b) for m in [next(m for m in N[k] if m["matiere"] == n)]); _, x, y = np.intersect1d(ca, cb, return_indices=True)
-            k = (da[x] < 240) & (np.maximum(la[x], lb[y]) > da[x]); la[x[k]] = np.maximum(la[x[k]], da[x[k]] + 5); lb[y[k]] = np.maximum(lb[y[k]], da[x[k]] + 5)
+            _, bande, K = fin or (0, 0., 1.); plus = np.maximum(la[x], lb[y]); k = (da[x] < 400) & (plus * K + bande > da[x]); v = np.minimum(plus, (da[x] + 5) / K)[k]; la[x[k]] = np.maximum(la[x[k]], v); lb[y[k]] = np.maximum(lb[y[k]], v)
 def decider(fichiers, mesures, pic, fin=None, passages=(), pic_sapin=None, loin_de=None):
     """une carte reste si elle montre un jour `pic` points, n'importe où sur le tour. Morceau par morceau, un arbre encore petit était retiré de l'un, et surgissait au passage du suivant (Kiki, 29/12 : 138 000 points d'un coup à 330 m)"""
     import alleger
@@ -107,16 +107,16 @@ def decider(fichiers, mesures, pic, fin=None, passages=(), pic_sapin=None, loin_
         if isinstance(pic, dict): return pic.get(m["matiere"], 0)
         if not loin_de or m["matiere"] != "jfeuilles": return pic
         arbre, (route, metres, peu) = m["a"]["position"][0].reshape(-1, 12)[:, :3], loin_de; return np.where(route.query(arbre)[0] > metres, peu, np.where(sapins(m), pic_sapin, pic) if pic_sapin else pic)
-    mesures = {k: [(a.copy(), b) for a, b in L] for k, L in mesures.items()}; combler = {}
+    mesures = {k: [(a.copy(), b) for a, b in L] for k, L in mesures.items()}
     if fin:
         for k, L in N.items():
             for m, (a, b) in zip(L, mesures[k]):
-                if m["matiere"] == "jfeuilles": tour = np.array([ou["jfeuilles"][c] for c in places(m).tolist()]); r, combler[k] = rangs(m, a, np.where((tour >= au_moins(m)) & (b > 0), b, 0)); a[:] = np.maximum(a, r)
-    accorder(N, mesures, passages)
+                if m["matiere"] == "jfeuilles": tour = np.array([ou["jfeuilles"][c] for c in places(m).tolist()]); r = rangs(m, a, np.where((tour >= au_moins(m)) & (b > 0), b, 0)); a[:] = np.maximum(a, r)
+    accorder(N, mesures, passages, fin)
     for k, f in fichiers.items():
         R = iter(mesures[k]); dit = []
         def tri(m):
-            if m["matiere"] in PLANTES: m, mot = ranger(m, np.where(np.array([ou[m["matiere"]][c] for c in places(m).tolist()]) >= au_moins(m), next(R)[0], 0), fin, combler.get(k) if m["matiere"] == "jfeuilles" else None); dit.append(mot)
+            if m["matiere"] in PLANTES: m, mot = ranger(m, np.where(np.array([ou[m["matiere"]][c] for c in places(m).tolist()]) >= au_moins(m), next(R)[0], 0), fin); dit.append(mot)
             return m
         refaire(f, tri); print(f"morceau {k} : " + " ; ".join(dit))
 
@@ -149,14 +149,14 @@ def eclaircir(fichiers, rayon, reste, fin=None, simples=(0, 1, 2)):
     for f in fichiers.values(): refaire(f, tri)
 
 
-def ranger(m, loin, fin=None, combler=None):
+def ranger(m, loin, fin=None):
     """loin : par carte, la plus grande distance d'où on la voit (0 : jamais) ; fin : une valeur de FINS, chaque carte grandit alors d'elle-même"""
     I = m["i"].astype(np.int64); B = m["carreaux"].reshape(-1, 7); n = len(loin); assert len(m["a"]["position"][0]) // 12 == n; coin = I & 3; carte = (I >> 2).reshape(-1, 3)[:, 0]
-    ANN, bande = fin or (ANNEAUX, 0); a = {k: w for k, w in m["a"].items() if k != "aL"}; jusque = loin + MARGE
+    ANN, bande, K = fin or (ANNEAUX, 0, 1); a = {k: w for k, w in m["a"].items() if k != "aL"}; jusque = loin + MARGE
     if fin:
-        X = a["position"][0].reshape(n, 12)[:, :3]; c0 = np.zeros(n, int); c0[carte] = np.repeat(np.arange(len(B)), (B[:, 5] / 3).astype(int)); de = np.linalg.norm(X - B[c0, :3], axis=1); loin = np.where(loin >= 250, 1e4, loin); bout = loin + .85 * bande
+        X = a["position"][0].reshape(n, 12)[:, :3]; c0 = np.zeros(n, int); c0[carte] = np.repeat(np.arange(len(B)), (B[:, 5] / 3).astype(int)); de = np.linalg.norm(X - B[c0, :3], axis=1); loin = np.where(loin >= 250, 1e4, loin); bout = loin * K + .85 * bande
         if m["matiere"] == "jherbe": bout = np.minimum(bout, np.minimum(62 + a["aQ"][0].reshape(n, 16)[:, 2] * (130. / 255), 190) * np.array([1, .9, .8, .7])[(a["aC"][0].reshape(n, 16)[:, 3] >> 3) & 3])   # sa portée à elle (jherbe, col.js)
-        jusque = bout + 2 + .7 * de; a["aL"] = [np.repeat(np.c_[np.where(loin >= 250, 0, np.clip(255 - np.ceil(loin), 1, 255)), np.zeros(n) if combler is None else np.where((combler > 0) & (combler < 250), np.maximum(combler, 1), 0)], 4, 0).astype("u1").ravel(), 2, 1]
+        jusque = bout + 2 + .7 * de; a["aL"] = [np.repeat(np.c_[np.where(loin >= 250, 0, np.clip(255 - np.ceil(loin), 1, 255)), np.zeros(n)], 4, 0).astype("u1").ravel(), 2, 1]
     m = {**m, "a": a}; r = np.where(loin > 0, np.searchsorted(ANN, jusque, "right") - 1, -1)   # la couche la plus lointaine où elle sert ; -1 : jamais vue de la route
     t = np.repeat(np.arange(len(B)), (B[:, 5] / 3).astype(int)); assert len(t) == len(carte); o = np.lexsort((np.arange(len(t)), -r[carte], t)); carte, coin = carte[o], coin.reshape(-1, 3)[o]
     C = np.stack([np.bincount(t, r[carte] >= q, len(B)) for q in range(len(ANN))], 1).astype("u2")   # combien de triangles par carreau, couche par couche
