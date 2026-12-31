@@ -29,6 +29,7 @@ def morceau(d, k, M, recul, images):
         for m in M:
             w, h, *I, tri = p.evaluate("([s, r]) => __apparait(s, r)", [m, recul]); A, B, C = (np.frombuffer(base64.b64decode(i), "u1").reshape(h, w, 4)[::-1, :, 2::-1] for i in I); (nh, th, _), (n, t, e) = taches(A, B), taches(A, C); L.append((int(m), n, t, nh, th, tri))
             if images: X = A.copy(); X[e > 0] = (200, 0, 255); cv2.imwrite(str(Path(images) / f"{int(m):04d}.jpg"), np.vstack([A, X]))
+        if essai.perdue(p): raise essai.Perdue(f"morceau {k}, des images vides")   # sinon l'outil dirait 0 partout
         assert not p.evaluate("__erreurs.length"), p.evaluate("__erreurs")
     return L
 
@@ -36,6 +37,6 @@ def morceau(d, k, M, recul, images):
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf8"); O = dict(a.split("=", 1) for a in sys.argv[2:] if "=" in a); g = lambda n, v: float(O.get(n, v)); images = O.get("images"); images and Path(images).mkdir(parents=True, exist_ok=True)
     T, LONG = morceaux(sys.argv[1]); M = [float(m) for m in np.arange(max(g("de", 0), 5), g("a", LONG), g("pas", 60 * LONG / 2197))]; P = [(k, [m for m in M if a <= m < b]) for a, b, k in T]
-    with ThreadPoolExecutor(2) as E: L = sorted(r for R in E.map(lambda q: morceau(sys.argv[1], *q, g("recul", 3), images), [q for q in P if q[1]]) for r in R)
+    with ThreadPoolExecutor(2) as E: L = sorted(r for R in E.map(lambda q: essai.reprendre(lambda: morceau(sys.argv[1], *q, g("recul", 3), images)), [q for q in P if q[1]]) for r in R)
     for m, n, t, nh, th, tri in L: print(f"{m:5d} m : {n:6d} points, plus grosse tache {t:5d} | l'herbe seule {nh:6d}, {th:5d} | {tri} triangles")
     q = np.array(L, float).mean(0); print(f"en moyenne : {q[1]:.0f} points, tache {q[2]:.0f} | l'herbe {q[3]:.0f}, {q[4]:.0f} | {q[5]:.0f} triangles")

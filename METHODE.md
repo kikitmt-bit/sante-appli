@@ -86,6 +86,7 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 |---|---|---|
 | Ce qui apparaît | `apparait.py` | 1 209 points tous les 3 m, plus grosse tache 306 en moyenne |
 | Changements de décor | `passages` | 2 700 à 16 500 points, épars, aucun objet entier ; **toujours le relancer avant une mise en ligne** |
+| Les mêmes plantes d'un morceau au suivant (31/12) | `pareil.py <circuit>` | voie verte : 0 % aux six passages |
 | Trous dans le sol | `trous_sol.py <page>` | 0 |
 | Plantes en l'air ou enterrées | `pieds.py col` | 0 et 0, à 12 cm près |
 | Feuillages qui sautent ou clignotent | `sauts.py` | par image : feuilles 1 et 34 points, herbe 2 et 14 |
@@ -126,7 +127,9 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 ## 7. Les pièges
 - **Toucher à la place d'une plante casse sa reconnaissance d'un morceau à l'autre** (30/12). Les touffes reposées au millimètre n'étaient plus « les mêmes » pour `couches.py` : gardées ici, retirées là, 40 000 points changeaient au passage au lieu de 16 500 au plus. Rien d'autre que `passages` ne l'a vu : **toujours le lancer après avoir déplacé quoi que ce soit.**
 - Un réglage tiré au sort d'après une place (un angle, un dessin) ne doit jamais lire la hauteur : elle bouge de quelques millimètres d'un morceau à l'autre, et tout bascule.
-- **`apparait.py` qui répond 0 partout ne mesure rien** (31/12, voie verte) : il surveillait les matières du départ. Avant de croire un bon chiffre, vérifier que l'outil réagit à un défaut connu.
+- **`apparait.py` qui répond 0 partout ne mesure rien** (31/12, voie verte) : il surveillait les matières du départ. Avant de croire un bon chiffre, vérifier que l'outil réagit à un défaut connu. Le même soir, deux outils lancés ensemble (quatre pages de jeu) ont fait lâcher la carte graphique du PC : zéro partout, là aussi. `apparait.py`, `sauts.py` et `trous.py` s'arrêtent maintenant quand l'image est vide ; les lancer un par un, chacun ouvre déjà deux pages.
+- **Aucun tirage au sort ne doit dépendre d'un numéro dans une liste** (31/12, voie verte) : la liste n'est pas la même d'un morceau à l'autre. Tous les arbres changeaient de forme au changement de décor, 10 à 19 % de l'image d'un coup, et `apparait.py`, qui reste dans un morceau, ne le voyait pas. Tirer d'après la place, ou un numéro valable pour tout le parcours. **`outils/pareil.py <circuit>`** le dit en dix secondes, avant d'alléger ; 0 % attendu.
+- **Un outil de contrôle se place d'abord à l'endroit à regarder** : `sauts.py`, comme `apparait.py`, restait dans le décor du départ et disait 0.
 - **Le nombre de feuilles d'un arbre est fixé une fois pour toutes**, d'après le plus près où la route passera de lui. Moins de bouquets mais plus gros au loin : tous les arbres « respirent » (63 000 points par image contre 143).
 - **Une matière neuve doit être triée** (`trie` du bloc, posé par `col.js`, `japon.js` et `voie.js` seulement) : sinon toute l'herbe se dessine, à toutes les distances, sans que rien ne le dise (345 000 triangles contre 214 000).
 - **Ne pas changer la couleur du sol dans le fichier que le semis lit** (`voie_peinture.py`) : les plantes changent de place. Retoucher après le semis (`verdir`, `milieu` de `voie_vert.py`).

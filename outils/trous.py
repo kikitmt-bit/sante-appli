@@ -33,9 +33,10 @@ def chercher(d, pas, images=None):
                 nl, lab, sl, _ = cv2.connectedComponentsWithStats(fond.astype("u1")); e = (fond & plein & (np.cumsum(decor, 0) > 3) & (sl[lab, 4] < 900)).astype("u1"); n, _, st, c = cv2.connectedComponentsWithStats(e); i = 1 + int(st[1:, 4].argmax()) if n > 1 else 0
                 R.append((m, int(e.sum()), int(st[i, 4]) if i else 0, *(map(int, c[i]) if i else (0, 0))))
                 if images and i and st[i, 4] >= 8: Path(images).mkdir(parents=True, exist_ok=True); x, y = (int(np.clip(v, 80, w - 80)) for v, w in zip(c[i], (1280, 720))); cv2.imwrite(f"{images}/{m:04d}.png", cv2.resize(np.hstack([q[y - 80:y + 80, x - 80:x + 80] for q in (A, T)]).astype("u1"), None, fx=3, fy=3, interpolation=cv2.INTER_NEAREST))
+            if essai.perdue(p): raise essai.Perdue(f"morceau {k}, des images vides")   # sinon l'outil dirait 0 partout
             assert not p.evaluate("__erreurs.length")
         return R
-    with ThreadPoolExecutor(2) as E: return sorted(sum(E.map(un, T_), []))
+    with ThreadPoolExecutor(2) as E: return sorted(sum(E.map(lambda q: essai.reprendre(lambda: un(q)), T_), []))
 
 
 if __name__ == "__main__":

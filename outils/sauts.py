@@ -28,8 +28,10 @@ def compter(d, L, images=20, plus="", T=()):
         a, b, k = q; M = [m for m in L if a <= m < b]
         if not M: return []
         with essai.ouvrir(f"leger=1&diag=1&morceaux={k}&s={M[0]}&vent=0&cable=0&veille=0&adversaires=0{plus}", dossier=d, taille=(1280, 720)) as (p, _):
-            p.wait_for_function("k => MORCEAU.L[k] && MORCEAU.L[k].pret", arg=k, timeout=90000); essai.pas_a_pas(p); p.set_default_timeout(300000); r = p.evaluate(SAUTS, [k, M, images]); assert not p.evaluate("__erreurs.length"); return r
-    with ThreadPoolExecutor(2) as E: return sorted(sum(E.map(un, T), []), key=lambda r: r["s"])
+            p.wait_for_function("k => MORCEAU.L[k] && MORCEAU.L[k].pret", arg=k, timeout=90000); essai.pas_a_pas(p); p.set_default_timeout(300000); p.evaluate('s => { __b.pose(s, 24); dessiner(); }', M[0]); assert p.evaluate('MORCEAU.ici') == k; r = p.evaluate(SAUTS, [k, M, images]); assert not p.evaluate("__erreurs.length")
+            if essai.perdue(p) or not all(max(v["cartes"]) for v in r): raise essai.Perdue(f"morceau {k}, des images vides")   # sinon l'outil dirait 0 partout ; se placer d'abord : sans ça, il restait dans le décor du départ (31/12)
+            return r
+    with ThreadPoolExecutor(2) as E: return sorted(sum(E.map(lambda q: essai.reprendre(lambda: un(q)), T), []), key=lambda r: r["s"])
 
 
 if __name__ == "__main__":
