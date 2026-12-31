@@ -18,7 +18,8 @@ if (tourServeur() && (!record || tourServeur().t < record)) record = tourServeur
 const chrono = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") + "," + Math.floor(s * 10 % 10);
 function annoncer(texte) {
   const a = $("annonce");
-  plusTard(() => { a.textContent = texte; a.classList.remove("vu"); requestAnimationFrame(() => a.classList.add("vu")); });
+  plusTard(() => { a.textContent = texte; mouvoir(a, 2600, k => {   // il surgit, se pose, reste, s'efface
+    const u = clamp(k / .12, 0, 1), p = clamp((k - .12) / .08, 0, 1), o = u < 1 ? doux(u) : clamp((1 - k) / .2, 0, 1); a.style.opacity = o.toFixed(3); a.style.transform = `translateX(-50%) scale(${(.7 + .36 * doux(u) - .06 * doux(p)).toFixed(3)})`; }); });
 }
 function passerLaLigne() {
   if (S.tour === 0) { S.tour = 1; S.tourT0 = S.t; fantomeDepart(); annoncer("TOP CHRONO !"); return; }
@@ -35,8 +36,13 @@ const IMAGES_MAX = +PARAMS.get("ips") || (LEGER ? 30 : 60);
 const HUD_MS = 240;
 const ENTRE = {file: [], t: -1e9};
 function plusTard(f) { ENTRE.file.push(f); }
+/* (31/12, Kiki : « quand il y a un message qui s'inscrit à l'écran, ça fait ramer ») ce qui bouge par-dessus la course (le message, une ligne du tableau) avance avec les images du jeu, au même moment que les chiffres.
+   Jamais une animation du navigateur (transition, @keyframes) : elle va à 60 par seconde et fait recomposer tout l'écran une fois de trop par image ; la nuit, la carte graphique du vélo n'a pas la place. */
+const MOUVEMENTS = new Map(), doux = u => 1 - (1 - u) * (1 - u);
+function mouvoir(e, ms, f) { MOUVEMENTS.set(e, {t: performance.now(), ms, f}); f(0); }
+function mouvoirTout(now) { for (const [e, m] of MOUVEMENTS) { const k = clamp((now - m.t) / m.ms, 0, 1); if (k === 1) MOUVEMENTS.delete(e); m.f(k); } }
 function entreDeux(now) {
-  ENTRE.t = now;
+  ENTRE.t = now; mouvoirTout(now);
   if (S.mode) { if (now - hudT <= HUD_MS) return; hudT = now; hud(); }
   for (const f of ENTRE.file.splice(0)) f();
 }
@@ -72,7 +78,7 @@ let horsAppel = LEGER && RETARD !== "dedans", aFaire = null; const APRES = new M
 APRES.port1.onmessage = () => { const t = aFaire; aFaire = null; if (t !== null && !MENU.ouvert) uneImage(t); };   // le menu vient de s'ouvrir : cette image n'a plus lieu d'être
 function boucle(now) {
   requestAnimationFrame(boucle); if (DIAG) diagRaf();
-  if (MENU.ouvert) { mesurerImagesDepart(now); dernier = now; RENDU_TOT.pret = false; return; }
+  if (MENU.ouvert) { mouvoirTout(now); mesurerImagesDepart(now); dernier = now; RENDU_TOT.pret = false; return; }
   if (veilleMaj(now)) { dernier = now; RENDU_TOT.pret = false; return; }
   if (now - dernier < 1000 / (DIAG && DIAG.ips || IMAGES_MAX) - 1.2) { entreDeux(now); return; }
   if (horsAppel) { if (aFaire === null) { const r = retardIci(); if (r) setTimeout(() => APRES.port2.postMessage(0), r); else APRES.port2.postMessage(0); } aFaire = now; } else uneImage(now);
@@ -96,6 +102,7 @@ function uneImage(now) {
   mesurerImagesDepart(performance.now()); mesurerTour(debutImage);
   const entreRecent = S.mode && now - ENTRE.t < 80;
   if ((!LEGER || now - hudT > HUD_MS) && !entreRecent) { hudT = now; hud(); }
+  if (!entreRecent) mouvoirTout(now);
   if (!entreRecent && ENTRE.file.length) for (const f of ENTRE.file.splice(0)) f();
   if (DIAG) { diagPart("hud"); diagFin(now, ecoule); }
   compterImages(vraiDt, ecoule);

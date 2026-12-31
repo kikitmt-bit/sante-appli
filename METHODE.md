@@ -4,7 +4,7 @@
 Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le pourquoi et l'histoire sont dans `CLAUDE.md` et `PLAN.md`. **Chaque bug trouvé ajoute une ligne à la partie 3, et un contrôle automatique quand c'est possible.**
 
 ## 1. Les règles du jeu
-- **La netteté d'abord** : résolution et bords lissés ne baissent jamais. Trop lourd = moins de décor, ou un décor plus malin.
+- **La netteté d'abord** : résolution et bords lissés ne baissent jamais. Trop lourd = moins de décor, ou un décor plus malin. **Quand tout a été essayé et mesuré, c'est le niveau qu'on allège** (Kiki, 31/12) : dans un niveau inventé, on peut enlever des arbres, ajouter ou enlever une montagne, tout changer ; au petit col, seul le puy de Dôme reste. Un lieu vrai (la voie verte) garde ce qu'on y reconnaît.
 - **La quantité d'herbe est à la main de Claude** (Kiki, 29/12) : trop chargé, on en enlève ; avec moins d'herbe, c'est resté joli.
 - Garder le style du lieu : l'herbe sèche d'un sommet n'a rien à faire au Japon ni en Grèce. Rien de neuf : ni objet, ni curiosité, ni mode.
 - Ne toucher qu'au niveau en cours : les corrections vont dans ses fichiers à lui, pas dans le code commun. Vérifier à la fin que `version.txt` des autres pages n'a pas bougé.
@@ -110,7 +110,33 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 
 **Mesurer d'abord où ça coûte** : `detail.py` dit le prix de chaque matière ; 27 millions de tours par image au plus. Sous 60 % de charge, la carte graphique du vélo change de vitesse et ça saccade aussi : un niveau léger peut être plus net.
 
-**Essayé sans gain, ne pas refaire** : peindre d'abord le cœur plein des plantes ; réunir les petits bouquets lointains ; l'affichage direct ; oublier la profondeur en fin d'image ; ranger le sol en huit petites images ; un feuillage plus sobre au loin (les feuilles réapparaissent). Baisser la définition gagne peu, et on n'en veut pas.
+**Essayé sans gain, ne pas refaire** : peindre d'abord le cœur plein des plantes ; réunir les petits bouquets lointains ; l'affichage direct ; oublier la profondeur en fin d'image ; ranger le sol en huit petites images ; un feuillage plus sobre au loin (les feuilles réapparaissent) ; ranger les plantes le long de la route et découper les feuillages à six coins (31/12, voir « Le budget de plantes »). Baisser la définition gagne peu, et on n'en veut pas.
+
+### Le budget de plantes (`outils/feuillage.py`, 31/12)
+**À passer sur tout niveau neuf, après `alleger.py` et avant le vélo** : `python outils/feuillage.py dist/page` ; après une retouche, `avant=dist/ancienne` dit où ça s'allège ou s'alourdit. Une note tous les 25 m : **75 % au plus partout, jamais au-dessus de 100 %**. Le rapport (`dist/feuillage/page.jpg`) montre les pires endroits, en rouge là où ça s'empile, et dit quoi retirer.
+- **D'où vient la note** : la même version de la voie verte, comptée sur le PC et mesurée sur le vélo (`detail.py`, 11 endroits, nuit du 31/12). Un écran de feuilles coûte 7,9 millions de tours, un écran d'herbe 6,5, à 1,5 près. Vérifié au Japon, qui n'a pas servi au calcul (1 480 m : feuilles 10,3 prévus, 10,1 mesurés ; herbe 3,1 et 3,1 ; mieux ranger les bambous rendrait 39 %, le vélo avait dit 4 M sur 10).
+- **100 %** : entre les plantes les plus chères que le vélo a tenues à 29 images/s (13,6 M, voie verte 280 m) et celles où il est tombé à 25 (14,7 M, 230 m, avant `aere`). **Un seul endroit lent connu** : à resserrer dès qu'on en mesure un autre.
+- **Le reste du décor** (sol, bâti, ciel, cyclistes) est supposé coûter 16,7 M, comme sur la voie verte ; 20,8 au Japon (`RESTE`). Un niveau neuf très bâti : le mesurer une fois sur le vélo et ajouter sa ligne.
+- **Ce que la note ne dit pas** : les images en retard. Sur 2,9 km de voie verte, aucun lien entre les deux (comparé au hasard) : un endroit à 60 % peut saccader si ses images sont prêtes au mauvais moment. C'est le travail de `moment.py`, sur le vélo.
+- **Le petit col** (31/12, version `1156e63372bc`) : 59 % en moyenne, 90 % au pire (1 330 m, les sapins), dix endroits sur 88 au-dessus de 75 % ; pareil qu'avant les plantes sans apparition (moins de 5 points partout). Vérifié sur deux endroits que le réglage n'avait pas vus : feuilles 4,0 et 3,4 M prévus, 4,3 et 3,4 mesurés ; herbe 4,7 et 4,2 prévus, 3,8 et 3,1 mesurés (un peu trop sévère, 5 à 8 points de note).
+- **La nuit : `heure=nuit`** (31/12, petit col ; l'île grecque a sa page à part, `dist/grece-nuit`, comptée la nuit d'office). Le phare et le ciel prennent 1 M de plus (`NUIT` ; mesuré au même endroit, le jour puis la nuit : 0,4 à 1,4 le 29/12, 1,0 en moyenne le 31/12 à 250 et 1 570 m). Petit col : 64 % en moyenne, 97 % au pire (1 330 m), 20 endroits sur 88 au-dessus de 75 % (10 le jour), aucun au-dessus de 100 %.
+  - **Moins précise que le jour** : sur quatre endroits mesurés la nuit, l'écart est de 14 points au plus, dans un sens ou dans l'autre. À 1 570 m elle dit trop peu : le vélo y est à 98 %. Une bonne note la nuit ne dispense donc pas du vélo.
+- **Essayé, mesuré, refusé** (31/12, petit col ; `dist/essai-feuilles/`) : ranger les plantes le long de la route (`par_la_route.py`), puis découper les feuillages à six coins (`decouper.py`). Sur le PC, la note passait de 59 à 50 % en moyenne et de 82 à 69 au pire ; **sur le vélo, rien** :
+
+  | la nuit, sur le vélo | en ligne | rangé | rangé et découpé |
+  |---|---|---|---|
+  | un tour : images en retard, accrocs, carte graphique | 8,9 %, 3, 89 % | 8,2 %, 3, 92 % | 8,8 %, 5, 91 % |
+  | 770 et 920 m, cyclistes et ciel éteints (moyenne de 4 mesures, à 0,7 près) | 22,1 M | 22,0 M | 21,9 M |
+  | les mêmes, l'image en tout petit (le prix des formes) | 11,0 M | 10,9 M | 11,4 M |
+
+  - **Pourquoi** : des coins en plus coûtent environ 100 tours par triangle de plante ; la découpe en ajoute 7 à 10 000 par image, et rend d'une main ce qu'elle prend de l'autre. Pour le rangement seul, la raison n'est pas trouvée.
+  - **La note ne sait pas juger un tri ni une découpe** : elle est réglée sur des plantes retirées en entier, points et coins ensemble. Elle vaut pour choisir quelles plantes retirer, pas pour promettre un gain à plantes égales : un quart de feuilles peintes en moins n'a rien rendu.
+- **La jauge de `detail.py` a un bout** (31/12) : au-dessus de 26 M, elle marque 26,5 à 27,2 quoi qu'on change. Pour comparer deux versions à un endroit chargé, éteindre d'abord la même chose dans les deux (les cyclistes et le ciel : 22 M), puis comparer.
+- **Les formes coûtent presque autant que les points** (31/12, 770 m, la nuit, image en tout petit) : 10,9 M sur 27, dont 2,6 pour une page vide ; les deux cyclistes 3,4 (73 000 triangles sur 135 000), les plantes 2,6, le bâti et le lointain 1,1, le sol 0,8. Une seule mesure, à un seul endroit.
+- **Ce que coûte chaque chose la nuit au petit col** (31/12, `detail.py`, 250, 1 570 et 2 050 m, deux cyclistes ; millions de tours sur 27, à 0,5 près) : feuilles 4,1 ; herbe 2,6 ; le deuxième cycliste 2,2 ; le mien 1,8 ; sol 1,9 ; **ciel 1,0 (0 le jour)** ; **phare 0,5** ; murs et maisons 0,5 ; le lointain, la lumière et les feux des autres, l'écran de course : presque rien ; une page vide 3,8. Les bords lissés : 5 de plus, partagés entre tout. Ces parts ne s'additionnent pas (il en manque 8) : éteindre une chose fait peindre ce qu'elle cachait.
+  - **La nuit ne coûte qu'un million de plus que le jour** (27,1 contre 26,0). Rien de propre à la nuit n'est lourd : l'alléger, c'est d'abord alléger ce qu'elle a de commun avec le jour, les plantes et les cyclistes en premier. Peindre moins de feuilles cachées, à plantes égales, n'a rien donné.
+  - « cyclistes » de `detail.py` n'a jamais éteint que le deuxième (la caméra rallume le mien) : toutes les mesures d'avant le 31/12 sont pour un seul. « moi », « vide », « phare », « toutCiel », « lueurs », « feux » sont neufs.
+- Pas encore vérifié sur le vélo : l'île grecque, dessinée autrement (l'outil la lit, ses prix sont supposés les mêmes).
 
 ## 6. Ce qui change d'un niveau à l'autre
 **La voie verte** (7,4 km, sept morceaux, l'après-midi seulement) : la plus fluide des quatre (0,7 % d'images tardives le 29/12) et déjà lissée, donc de la marge. **Mais ses plantes ne passent pas par le même code** : matières `feuilles` et `touffes`, pas `jfeuilles` et `jherbe`. À faire en premier :
@@ -148,6 +174,7 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 - **Un carrefour pris à angle droit trompe `apparait.py`** (petit col, 1995 à 2002 m) : la vue tourne, une pente entière entre dans l'image déjà garnie, et il la compte comme apparue. Regarder l'image mètre après mètre avant de chercher.
 - Comparer deux versions aux mêmes mètres : un autre pas de mesure tombe sur d'autres endroits et change la moyenne.
 - Une image vide (la carte graphique du PC qui lâche) fait croire que rien ne se voit : l'outil doit le détecter et recommencer, jamais écrire.
+- **Refabriquer (`python fabriquer.py`) avant `tests/voie_verte.py`, `japon.py` et `grece.py`** : contrairement à `page.py`, ils prennent la page telle qu'elle est dans `dist/` ; le 31/12, ils disaient « bon » d'une page de la veille.
 - Un accroc ne se voit que sur l'écran du vélo : ni le compteur du jeu, ni le PC ne le montrent. **Un trou de 6 trames loin d'un changement de décor n'est pas au décor** (30/12, `outils/velo/attraper.py`) : soit le navigateur tasse sa mémoire, deux fois à 106 s d'écart, parce que la mesure ajoute le deuxième cycliste après coup ; soit Chrome mesure la sienne (la page sans le jeu en a un aussi, `temoin.py`). Pour compter ceux d'une vraie sortie : `tour.py --calme "nom=dossier?adversaires=2"`.
 - **Un rythme exact dit une minuterie, pas un hasard** : c'est l'écart de 106,1 s, retrouvé d'une mesure à l'autre, qui a mené à la cause. Et une explication trouvée sur le PC se vérifie sur le vélo avant de l'écrire : la première était fausse.
 - **Un essai raté pendant que le PC travaille se repasse seul avant d'y croire** (30/12 : `libre` de la voie verte, la page n'avait pas fini de se charger).

@@ -153,6 +153,15 @@ def ligne():
         assert r["pas"] < .13, r
 
 
+def messages():
+    """ce qui bouge par-dessus la course (le message, une ligne du tableau) avance avec les images du jeu : une animation du navigateur ferait redessiner l'écran du vélo deux fois plus souvent (Kiki, 31/12 : « quand il y a un message, ça fait ramer »)"""
+    with ouvrir("leger=1&diag=1&adversaires=1&ambiance=nuit&morceaux=0") as (p, s):
+        r = p.evaluate("""async () => { const dors = ms => new Promise(f => setTimeout(f, ms)), a = $("annonce"), vu = () => +getComputedStyle(a).opacity; __diag.course(100, 200, 8); await __diag.adversaires(2); await dors(600);
+          const l = TABLEAU.lignes.find(q => q.cle === "moi"), y = l.vu.y, haut = () => new DOMMatrix(getComputedStyle(l.d).transform).f; annoncer("ESSAI"); await dors(500); poserLigne(l, y + 4, true); const h0 = haut(); await dors(200);
+          const navigateur = document.getAnimations().length, h1 = haut(), milieu = vu(); await dors(600); const h2 = haut(); poserLigne(l, y); await dors(2200); return {navigateur, milieu, fin: vu(), glisse: [h0, h1, h2].map(v => Math.round(v)), reste: MOUVEMENTS.size, erreurs: __erreurs}; }""")
+        dire("messages", **r); g = r["glisse"]; assert r["navigateur"] == 0 and r["milieu"] == 1 and r["fin"] == 0 and g[0] < g[1] < g[2] and not r["reste"] and not r["erreurs"], r
+
+
 def fantome():
     """ton record, un cycliste tout en blanc sur la route, un tour battu, puis la sortie envoyée avec le nouveau record"""
     cle, metres = re.search(r'CLE_CIRCUIT = "(\w[\w-]*?_(\d+)m_\w+)"', (ICI.parent / "code/course/records.js").read_text(encoding="utf-8")).groups(); cle = "riviere_" + cle
@@ -397,7 +406,7 @@ def a_jour():
         assert lu == 1 and not e and [q for q, v in R.items() if v] == ["nouvelle"]
 
 
-PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, loin, ligne, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee, partage, options, pont, a_jour)}
+PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, loin, ligne, messages, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee, partage, options, pont, a_jour)}
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if a in PARTIES]
     if len(noms) == 1:

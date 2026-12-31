@@ -33,17 +33,22 @@ function lignesTableau(dt) {
   const place = l => TABLEAU.ordre.indexOf(l.cle);   // deux écarts presque égaux gardent leur ordre : rien ne clignote
   return L.sort((a, b) => b.cote - a.cote || (Math.abs(a.s - b.s) < .5 && place(a) >= 0 && place(b) >= 0 ? place(a) - place(b) : b.s - a.s));
 }
+/* une ligne à sa place ; si elle était déjà là, elle y glisse en 0,45 s, avec les images du jeu (mouvoir, jeu.js) */
+function poserLigne(l, y, glisse) {
+  const de = l.ici, mettre = x => { l.ici = x; l.d.style.transform = `translateY(${x.toFixed(2)}vw)`; }; MOUVEMENTS.delete(l.d); l.d.classList.toggle("glisse", !!glisse); if (y === null) { l.vu.y = undefined; return; }   // arrêtée en route, elle n'est nulle part : la prochaine la repose
+  if (!glisse) mettre(y); else mouvoir(l.d, 450, k => { mettre(de + (y - de) * doux(k)); if (k === 1) l.d.classList.remove("glisse"); });
+}
 function majTableau() {
   const e = $("pCourse"), B = TABLEAU, L = lignesTableau(S.pause ? 0 : clamp(T - B.t, 0, 1)); B.t = T; if (e.hidden === !!L.length) e.hidden = !L.length;
   if (!B.lignes.length) for (let i = 0; i < 7; i++) { const d = document.createElement("div"); d.innerHTML = "<i></i><span><b></b><small></small></span><strong></strong>"; d.hidden = true; e.append(d); const [rond, , ecart] = d.children; B.lignes.push({d, rond, nom: d.querySelector("b"), mot: d.querySelector("small"), ecart, cle: null, vu: {}}); }
-  for (const l of B.lignes) if (l.cle !== null && !L.some(o => o.cle === l.cle)) { l.cle = null; l.d.hidden = true; l.d.classList.remove("glisse"); }
+  for (const l of B.lignes) if (l.cle !== null && !L.some(o => o.cle === l.cle)) { l.cle = null; l.d.hidden = true; poserLigne(l, null); }
   let y = 0;
   for (const o of L) {
     let l = B.lignes.find(q => q.cle === o.cle); const neuve = !l; if (neuve) { l = B.lignes.find(q => q.cle === null); l.cle = o.cle; l.d.hidden = false; }
     const v = l.vu, moi = o.cle === "moi", ecrire = (k, f) => { if (v[k] !== o[k]) { v[k] = o[k]; f(o[k]); } };
     if (v.moi !== moi) { v.moi = moi; v.rond = undefined; l.d.classList.toggle("moi", moi); l.rond.style.background = ""; l.rond.textContent = ""; }
     ecrire("rond", x => { if (moi) l.rond.textContent = x; else l.rond.style.background = x; }); ecrire("nom", x => l.nom.textContent = x); ecrire("mot", x => l.mot.textContent = x); ecrire("ton", x => l.mot.className = x); ecrire("ecart", x => l.ecart.textContent = x);
-    if (v.y !== y) { v.y = y; l.d.style.transform = `translateY(${y.toFixed(2)}vw)`; } if (!neuve) l.d.classList.add("glisse"); y += moi ? HAUT_MOI : HAUT_LIGNE;
+    if (v.y !== y) { v.y = y; poserLigne(l, y, !neuve); } y += moi ? HAUT_MOI : HAUT_LIGNE;
   }
   if (B.haut !== y) { B.haut = y; e.style.height = (y + .46).toFixed(2) + "vw"; } B.ordre = L.map(o => o.cle);
 }

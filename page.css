@@ -26,9 +26,7 @@ button:disabled { opacity:.45;cursor:default }
 #vFps small { display:inline;font-size:.8em }
 #vFps.ok { color:#8ce0a0 } #vFps.moyen { color:var(--jaune) } #vFps.mal { color:#ff8a8a }
 #annonce, #hPret { left:50%;transform:translateX(-50%);font:var(--titre);text-align:center;white-space:nowrap }
-#annonce { top:40vh;font-size:min(12vh,8.5vw);color:var(--jaune);opacity:0 }
-#annonce.vu { animation:annonce 2.6s ease-out }
-@keyframes annonce { 0% { opacity:0;transform:translateX(-50%) scale(.7) } 12% { opacity:1;transform:translateX(-50%) scale(1.06) } 20% { transform:translateX(-50%) scale(1) } 80% { opacity:1 } 100% { opacity:0 } }
+#annonce { top:40vh;font-size:min(12vh,8.5vw);color:var(--jaune);opacity:0;will-change:transform,opacity }   /* bouge avec les images du jeu : mouvoir, jeu.js */
 #hPret { top:34vh;font-size:min(10vh,7vw) }
 #hPret small { margin-top:.3em;font:700 .34em/1 var(--texte);letter-spacing:0 }
 #planche { position:fixed;inset:0;pointer-events:none;font:700 1.5vw/1.1 var(--texte);font-variant-numeric:tabular-nums }
@@ -56,7 +54,7 @@ button:disabled { opacity:.45;cursor:default }
 /* le tableau de course (tableau.js) : une ligne par cycliste, qui glisse quand la place change */
 #planche #pCourse { right:1.7%;top:13%;width:19.5%;padding:0;overflow:hidden;font-size:1.5vw }
 #pCourse div { position:absolute;left:0;right:0;top:0;box-sizing:border-box;height:3.85vw;padding:0 1vw 0 .7vw;display:grid;grid-template-columns:2.5vw 1fr auto;align-items:center;gap:.5vw;background:var(--papier);border-top:1px solid #d9cca6 }
-#pCourse .glisse { transition:transform .45s ease-out }
+#pCourse .glisse { will-change:transform }
 #pCourse i { justify-self:center;box-sizing:border-box;width:1.15vw;height:1.15vw;border:.17vw solid var(--encre);border-radius:50% }
 #pCourse span { overflow:hidden }
 #pCourse b { font-size:1.75vw;line-height:1 }

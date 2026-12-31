@@ -1,6 +1,6 @@
 """Ce que coûte chaque matière, à quelques endroits, sur l'écran du vélo (25/12) : on roule sur place (12 m, à 45 km/h, avec la vraie caméra) et on éteint une matière à la fois.
     « dist/japon?reglage=1 » : avec un réglage de plus dans l'adresse.
-    python outils/velo/detail.py --libre dist/japon 1480,1560 [jfeuilles,sol+loin,… (« + » : ensemble) ou un essai de réglage : filtre, solAvant…]
+    python outils/velo/detail.py --libre dist/japon 1480,1560 [jfeuilles,sol+loin,… (« + » : ensemble ; cyclistes : le deuxième seulement, « moi » pour le mien) ou un essai de réglage : filtre, solAvant…]
 Pour chaque ligne : images par seconde, travail de la carte graphique par image (en millions de tours : au plus ~27 pour tenir 30 images par seconde), et l'économie quand la matière est éteinte.
 Mêmes règles que tour.py : le vélo libre, le PC au repos ; tout est refermé à la fin."""
 import json
@@ -75,6 +75,21 @@ ESSAIS.update({n: (TEX % (f, "LINEAR_MIPMAP_NEAREST"), TEX % (f, "LINEAR_MIPMAP_
 ESSAIS.update({n: ("(() => { const gl = renderer.getContext(), f = window.__des || (window.__des = dessiner); dessiner = (...a) => { %s f(...a); %s }; return 1; })()" % q, "(() => { dessiner = window.__des; return 1; })()") for n, q in {
     "oublier": ("", "gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH, gl.STENCIL]);"), "effacer": ("renderer.state.buffers.depth.setMask(true); renderer.state.buffers.color.setMask(true); renderer.state.buffers.stencil.setMask(255); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);", ""),
     "effacerOublier": ("renderer.state.buffers.depth.setMask(true); renderer.state.buffers.color.setMask(true); renderer.state.buffers.stencil.setMask(255); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);", "gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH, gl.STENCIL]);")}.items()})
+
+# la nuit (31/12) : le phare enlevé des calculs (du sol, point par point ; de tout, coin par coin aussi), la lumière et les feux rouges posés par-dessus, le ciel en entier (étoiles et lune comprises)
+def sans_phare(tout):
+    partout = r"""A.glsl = A.glsl.replace(/float phare\(vec3 w\) \{ vec4 p.*/, "float phare(vec3 w) { return 0.; }"); if (A.glsl === window.__gl) throw "phare"; scene.traverse(o => { for (const m of [].concat(o.material || [])) if (m.customProgramCacheKey) L.add(m); });""" if tout else ""
+    return (r"""(async () => { const A = AMBIANCE.A, j = MATIERES.jsol, L = window.__sp = new Set([j]); window.__gl = A.glsl; window.__sol = j.fragmentShader; %s
+        j.fragmentShader = j.fragmentShader.replace(/@NUIT c \+= k.rgb \* vLampe.*?NUIT@/, ""); if (j.fragmentShader === window.__sol) throw "sol";
+        for (const m of L) { const k = m.__cle = m.customProgramCacheKey; m.customProgramCacheKey = () => k.call(m) + "|sansphare"; m.needsUpdate = true; } await new Promise(r => setTimeout(r, 3000)); return L.size; })()""" % partout,
+            """(async () => { AMBIANCE.A.glsl = window.__gl; MATIERES.jsol.fragmentShader = window.__sol; for (const m of window.__sp) { m.customProgramCacheKey = m.__cle; m.needsUpdate = true; } await new Promise(r => setTimeout(r, 3000)); return 1; })()""")
+def voir(objets):   # des choses de la nuit, éteintes par leur matière (le jeu, lui, rallume l'objet à chaque image)
+    return tuple("(() => { for (const o of [%s]) if (o) o.material.visible = %s; return 1; })()" % (objets, v) for v in ("false", "true"))
+ESSAIS.update({"phareSol": sans_phare(False), "phare": sans_phare(True), "lueurs": voir("LUEURS.m"), "feux": voir("LAMPE.feux"), "etoiles": voir("CIEL.etoiles"), "lune": voir("CIEL.astre"), "toutCiel": voir("CIEL.dome, CIEL.montagnes, CIEL.sommet, CIEL.etoiles, CIEL.astre, CIEL.eclat")})
+# mon cycliste : la caméra le rallume à chaque image, « cyclistes » n'éteint donc que le deuxième (vu le 31/12). « vide » : plus rien du tout que l'écran de course ; « videSansEcran » : ce que coûte une page noire
+MOI = "window.__des = window.__des || dessiner; dessiner = (...a) => { COUREUR.g.visible = false; __des(...a); COUREUR.g.visible = true; };", "dessiner = window.__des;"
+VIDE = ESSAIS["toutCiel"][0] + "; " + ETEINT % "rien" + "; " + MOI[0], MOI[1] + " " + ESSAIS["toutCiel"][1] + "; " + ETEINT % ""
+ESSAIS.update({"moi": tuple(x + " 1" for x in MOI), "vide": tuple(x + " 1" if x.endswith(";") else x for x in VIDE), "videSansEcran": (VIDE[0] + " " + ESSAIS["sansEcran"][0], VIDE[1] + "; " + ESSAIS["sansEcran"][1])})
 
 
 def mesure():

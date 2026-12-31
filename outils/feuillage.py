@@ -1,7 +1,7 @@
 """Le budget de plantes d'un niveau (31/12) : où les feuilles et l'herbe coûtent trop cher au vélo, sur tout le parcours, sans le vélo.
-    python outils/feuillage.py dist/page [pas=25] [de=0 a=fin] [avant=dist/autre] [rapport=dist/feuillage/page.jpg] [v=12.5]
+    python outils/feuillage.py dist/page [pas=25] [de=0 a=fin] [avant=dist/autre] [heure=nuit] [rapport=dist/feuillage/page.jpg] [v=12.5]
 Une seule note par endroit : 100 % = le vélo ralentit ; viser OBJECTIF au plus. L'outil finit en échec (code 1) dès qu'un endroit dépasse 100 %.
-Aux pires endroits il dit quelles plantes coûtent, à quelle distance, et quoi faire. avant= : la même mesure sur une autre page, et où ça s'allège ou s'alourdit.
+Aux pires endroits il dit quelles plantes coûtent, à quelle distance, et quoi faire. avant= : la même mesure sur une autre page, et où ça s'allège ou s'alourdit. heure=nuit : le même niveau la nuit, où il reste un peu moins de place pour les plantes (le petit col ; l'île grecque a sa page à part, grece-nuit).
 Le rapport est une image : la courbe du niveau, puis ces endroits, en rouge là où ça s'empile.
 La note vient du vrai jeu, dans l'ordre exact où il dessine : combien de fois l'écran est repeint par les feuilles et par l'herbe, points vides compris, fois ce que ça coûte sur le vélo (FEUILLES, HERBE).
 D'où viennent ces chiffres et ce que la note ne dit pas : METHODE.md, « Le budget de plantes ». Elle vaut pour un niveau aux bords lissés (la règle partout), et ne remplace pas la mesure sur le vélo (outils/velo/moment.py).
@@ -16,7 +16,9 @@ from alleger import ALLURE
 from inspecter import morceaux
 
 FEUILLES, HERBE = 7.9, 6.5   # millions de tours de la carte graphique du vélo pour un écran de feuilles, un écran d'herbe (outils/velo/detail.py, 31/12 : 11 endroits de la voie verte ; vérifié au Japon, 10,3 prévus et 10,1 mesurés)
-PLEIN = 12.              # millions de tours : ce que les plantes peuvent coûter en tout. À 11,6 le vélo tenait 28,6 à 29,1 images/s, au bout de ses forces ; à 14,7, 25
+TOUT = 30.7              # ce que plantes et reste du décor peuvent coûter ensemble : avec 13,6 de plantes et 16,7 de reste, le vélo tenait 29 images/s ; avec 14,7 de plantes, 25
+RESTE = {"japon": 20.8}  # le sol, le bâti, le ciel, les cyclistes : 16,7 sur la voie verte, et par défaut. Se mesure sur le vélo : detail.py --libre page mètres jfeuilles+jherbe, puis le total moins cette économie
+NUIT = 1.                # ce que la nuit ajoute au reste (le phare, le ciel) : la même page, au même endroit, le jour puis la nuit (petit col, 29/12, 330 et 690 m : 0,4 à 1,4)
 OBJECTIF = 75            # % : de quoi garder un peu de marge
 PRES, LOIN = 25, 80   # mètres : « de près » s'arrête là, « au loin » commence là
 MAL_RANGE = 1.35      # au-delà de tant de fois le coût du rangement parfait, c'est l'ordre qu'il faut revoir
@@ -75,7 +77,8 @@ def planche(nom):
 NOMS = {"feuillu": "feuillages", "leger": "feuillages légers", "loinf": "arbres lointains", "loinc": "conifères lointains", "buis": "buissons", "tige": "tiges", "cime": "cimes de sapin", "epicea": "sapins", "genet": "genêts", "fougere": "fougères", "bambou": "bambous", "cedre": "cèdres", "erable": "érables", "bouleau": "bouleaux"}
 
 
-note = lambda r: 100 * (FEUILLES * sum(r["bandes"]) + HERBE * r["herbe"]) / PLEIN
+PLEIN = [TOUT - 16.7]   # ce que les plantes peuvent coûter dans ce niveau (principal)
+note = lambda r: 100 * (FEUILLES * sum(r["bandes"]) + HERBE * r["herbe"]) / PLEIN[0]
 
 
 def pires(L, pas, combien, seuil=OBJECTIF):
@@ -86,14 +89,14 @@ def pires(L, pas, combien, seuil=OBJECTIF):
     return G
 
 
-def mesurer(d, M, v, pas, dessins=None, dire=lambda *a, **k: None):
+def mesurer(d, M, v, pas, dessins=None, dire=lambda *a, **k: None, nuit=False):
     """M : les mètres -> [(mètre, mesure)] ; une page par morceau de décor, deux à la fois. dessins : regarder de près les pires endroits de chaque morceau"""
     T, _ = morceaux(d); P = {}; [P.setdefault(next(k for x, y, k in T if x <= m < y), []).append(m) for m in M]
     def un(q):
         k, M = q
         def faire():
-            with essai.ouvrir(f"leger=1&diag=1&fige&msaa=0&morceaux={k}&s={max(M[0], 5):.0f}&vent=0&cable=0&veille=0&adversaires=0", dossier=d, taille=(960, 540)) as (p, _):   # msaa=0 : la même découpe des feuilles, sans les bords lissés
-                p.wait_for_function("k => MORCEAU.L[k] && MORCEAU.L[k].pret", arg=k); essai.pas_a_pas(p); p.set_default_timeout(280000); p.evaluate("s => __b.pose(s, 20)", M[0]); p.evaluate(programme()); voir = lambda m, D=None: p.evaluate("([s, v, D]) => __feuillage(s, v, D, !!D)", [m, v, D])
+            with essai.ouvrir(f"leger=1&diag=1&fige&msaa=0&morceaux={k}&s={max(M[0], 5):.0f}&vent=0&cable=0&veille=0&adversaires=0&ambiance={'nuit' if nuit else 'jour'}", dossier=d, taille=(960, 540)) as (p, _):   # msaa=0 : la même découpe des feuilles, sans les bords lissés
+                p.wait_for_function("k => MORCEAU.L[k] && MORCEAU.L[k].pret", arg=k); essai.pas_a_pas(p); p.set_default_timeout(280000); assert (p.evaluate("AMBIANCE.vue") == "nuit") == nuit, "la page n'est pas à l'heure demandée : ce niveau a-t-il une nuit ?"; p.evaluate("s => __b.pose(s, 20)", M[0]); p.evaluate(programme()); voir = lambda m, D=None: p.evaluate("([s, v, D]) => __feuillage(s, v, D, !!D)", [m, v, D])
                 L = {m: voir(m) for m in M}
                 if dessins: L.update({m: voir(m, dessins) for m in pires(L.items(), pas, 3)})
                 if essai.perdue(p): raise essai.Perdue(f"morceau {k}, des images vides")
@@ -133,7 +136,7 @@ def conseil(r, noms):
     qui = ", ".join(f"{NOMS.get(n, n)} {c / sum(b):.0%}" for c, n in D if c > .08 * sum(b)); detail = f"feuilles {f / (f + h):.0%}, herbe {h / (f + h):.0%} du coût ; les feuilles surtout {ou} : {qui}"
     if note(r) <= OBJECTIF: quoi = "dans le budget"
     elif h > f: quoi = "trop d'herbe : l'éclaircir, ou la porter moins loin"
-    elif sum(b) > MAL_RANGE * r["range"]: quoi = f"feuilles mal rangées : la plus proche d'abord, elles coûteraient {1 - r['range'] / sum(b):.0%} de moins"
+    elif sum(b) > MAL_RANGE * r["range"]: quoi = f"des feuilles peintes pour rien, derrière d'autres : jusqu'à {1 - r['range'] / sum(b):.0%} de moins, bien rangées ou moins empilées"
     elif b[2] == max(b): quoi = "trop de feuilles au loin : passer plus tôt aux arbres d'une seule carte"
     elif b[0] == max(b): quoi = "trop de feuilles au bord de la route : reculer ou retirer un buisson, une branche qui frôle la caméra"
     else: quoi = "trop de plantes l'une derrière l'autre : en retirer (« aere »), garder celles de devant"
@@ -146,11 +149,11 @@ def rapport(f, nom, R, D, noms, pas, avant=None):
     from PIL import Image, ImageDraw, ImageFont
     police = lambda t: ImageFont.truetype("arialbd.ttf", t); L, G = 1600, 100; vert, orange, rouge = (58, 150, 84), (232, 152, 40), (206, 52, 44); teinte = lambda n: vert if n <= OBJECTIF else orange if n <= 100 else rouge
     haut = 530; I = Image.new("RGB", (L, haut + len(D) * 510), "white"); q = ImageDraw.Draw(I); q.text((30, 18), f"{nom} : ce que coûtent les plantes" + (" (trait noir : avant)" if avant else ""), fill="black", font=police(32))
-    M = [m for m, _ in R]; m0, m1 = M[0], M[-1] + pas; plafond = max([130.] + [note(r) * 1.08 for _, r in [*R, *(avant or [])]]); X = lambda m: G + (m - m0) / (m1 - m0) * (L - G - 40); Y = lambda n: 470 - n / plafond * 370
+    M = [m for m, _ in R]; m0, m1 = M[0], M[-1] + pas; plafond = max([130.] + [note(r) * 1.08 for _, r in [*R, *(avant or [])]]); X = lambda m: G + (m - m0) / (m1 - m0) * (L - G - 40); Y = lambda n: 470 - n / plafond * 360
     for m, r in R: q.rectangle((X(m), Y(note(r)), max(X(m) + 1, X(m + pas) - 1), 470), fill=teinte(note(r)))
     if avant: q.line([p for m, r in avant for p in ((X(m), Y(note(r))), (X(m + pas), Y(note(r))))], fill="black", width=3)
-    for s, c, t in ((OBJECTIF, orange, "objectif"), (100, rouge, "le vélo ralentit")): q.line((G, Y(s), L - 40, Y(s)), fill=c, width=3); q.text((L - 40 - q.textlength(t, font=police(20)), Y(s) - 26), t, fill=c, font=police(20)); q.text((20, Y(s) - 12), f"{s} %", fill="black", font=police(20))
-    e = 500 if m1 - m0 > 700 else 100
+    for s, c in ((OBJECTIF, (120, 120, 120)), (100, (40, 40, 40))): q.line((G, Y(s), L - 40, Y(s)), fill=c, width=3); q.text((20, Y(s) - 12), f"{s} %", fill="black", font=police(20))
+    e = 500 if m1 - m0 > 700 else 100; q.text((30, 62), f"en vert : dans l'objectif ; en orange : au-dessus de {OBJECTIF} %, peu de marge ; en rouge : au-dessus de 100 %, le vélo ralentit", fill=(70, 70, 70), font=police(20))
     for m in range(int(m0 // e + 1) * e, int(m1), e): q.text((X(m) - 20, 480), f"{m} m", fill="black", font=police(20))
     for i, (m, r) in enumerate(D):
         y = haut + i * 510; vue = Image.open(io.BytesIO(base64.b64decode(r["vue"].split(",")[1]))).convert("RGB").resize((780, 439), Image.LANCZOS)
@@ -161,10 +164,10 @@ def rapport(f, nom, R, D, noms, pas, avant=None):
 
 
 def principal():
-    sys.stdout.reconfigure(encoding="utf8"); d = Path(sys.argv[1]); O = dict(a.split("=", 1) for a in sys.argv[2:]); inconnus = set(O) - {"pas", "de", "a", "v", "avant", "rapport"}; assert not inconnus, f"réglage inconnu : {inconnus}"
-    long = morceaux(d)[1]; pas, de, a, v = (float(O.get(n, x)) for n, x in (("pas", 25), ("de", 0), ("a", long), ("v", 12.5))); nom = d.resolve().name; M = []; m = max(de, 5.)
+    sys.stdout.reconfigure(encoding="utf8"); d = Path(sys.argv[1]); O = dict(a.split("=", 1) for a in sys.argv[2:]); inconnus = set(O) - {"pas", "de", "a", "v", "avant", "heure", "rapport"}; assert not inconnus, f"réglage inconnu : {inconnus}"; nuit = O.get("heure") == "nuit"; assert O.get("heure", "jour") in ("jour", "nuit"), "seuls le jour et la nuit ont été mesurés sur le vélo"
+    long = morceaux(d)[1]; pas, de, a, v = (float(O.get(n, x)) for n, x in (("pas", 25), ("de", 0), ("a", long), ("v", 12.5))); nom = d.resolve().name; nom = "petit-col" if nom == "dist" else nom; PLEIN[0] = TOUT - next((x for n, x in RESTE.items() if nom.startswith(n)), 16.7) - NUIT * (nuit or nom.endswith("-nuit")); titre = nom + (", la nuit" if nuit else ""); M = []; m = max(de, 5.)
     while m < min(a, long): M.append(m); m += pas
-    print(f"{nom} : {len(M)} endroits, un tous les {pas:g} m", flush=True); fam = planche(nom); noms = list(fam); R = mesurer(d, M, v, pas, list(fam.values()), print); N = [note(r) for _, r in R]; Z = sorted(zones(R, pas), key=lambda z: -z[3])
+    print(f"{titre} : {len(M)} endroits, un tous les {pas:g} m", flush=True); fam = planche(nom); noms = list(fam); R = mesurer(d, M, v, pas, list(fam.values()), print, nuit); N = [note(r) for _, r in R]; Z = sorted(zones(R, pas), key=lambda z: -z[3])
     moyenne = lambda R: f"{sum(note(r) for _, r in R) / len(R):.0f} % en moyenne, {max(note(r) for _, r in R):.0f} % au pire"
     print(f"{moyenne(R)} | {sum(n > OBJECTIF for n in N)} endroits sur {len(N)} au-dessus de {OBJECTIF} %, {sum(n > 100 for n in N)} au-dessus de 100 %")
     vus = [(m, r) for m, r in R if "dessins" in r]; gardes = pires(vus, pas, 6); D = [(m, r) for m, r in vus if m in gardes]
@@ -172,10 +175,10 @@ def principal():
     if not Z: print(f"rien au-dessus de l'objectif ; le plus chargé : {gardes[0]:.0f} m, {conseil(dict(vus)[gardes[0]], noms)[0]}")
     A = None
     if "avant" in O:
-        A = mesurer(O["avant"], M, v, pas); print(f"avant ({O['avant']}) : {moyenne(A)}"); C = changements(R, A, pas)
+        A = mesurer(O["avant"], M, v, pas, nuit=nuit); print(f"avant ({O['avant']}) : {moyenne(A)}"); C = changements(R, A, pas)
         for x, y, p, n0, n1 in sorted(C, key=lambda c: c[3] - c[4]): print(f"  {'plus lourd' if n1 > n0 else 'plus léger'} : de {x:.0f} à {y + pas:.0f} m, {n0:.0f} -> {n1:.0f} % à {p:.0f} m")
         if not C: print("  aucun endroit n'a bougé de plus de 5 points")
-    f = O.get("rapport") or ICI / "dist" / "feuillage" / f"{nom}.jpg"; rapport(f, nom, R, D, noms, pas, A); print("rapport :", f); sys.exit(int(max(N) > 100))
+    f = O.get("rapport") or ICI / "dist" / "feuillage" / f"{nom}{'-nuit' if nuit else ''}.jpg"; rapport(f, titre, R, D, noms, pas, A); print("rapport :", f); sys.exit(int(max(N) > 100))
 
 
 if __name__ == "__main__": principal()
