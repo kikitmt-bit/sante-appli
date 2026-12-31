@@ -176,7 +176,7 @@ def herbe(paquet, R, peint, M, C, touffes, morceau, u0, u1, pres):
     j, i = ((z - relief.Z0) * 2).astype(int), ((x - relief.X0) * 2).astype(int); n = s.libre.shape[0]; ici = (i >= 0) & (j >= 0) & (i < n) & (j < n); libre = np.where(ici, s.libre[np.clip(j, 0, n - 1), np.clip(i, 0, n - 1)], 0.); g = hasard(x, z, 5)
     c = peint.lire(peint.C, x, z); om = voile(M, x, z); base = ACCOTEMENT + (HERBE - ACCOTEMENT) * lisse(0, .9, f)[:, None]; col = au_soleil(c, base, om); clair = au_soleil(c, base, om * 0); vert = clair[:, 1] - np.maximum(clair[:, 0], clair[:, 2]); plage = bruit(x, z, 1.9, 73) * .45 + bruit(x, z, 5.2, 74) * .7 + bruit(x, z, 17, 75) * .5
     d, u, _, cote = R.voie.place(x, z)[:4]
-    k = ici & (libre > .35) & (vert > 14) & (g.random() < np.clip(.50 + 1.2 * plage, .02, 1) * (1 - .45 * lisse(.35, .75, om)))
+    k = ici & (libre > .35) & (vert > 14) & (g.random() < np.clip(.45 + 1.2 * plage, .02, 1) * (1 - .45 * lisse(.35, .75, om)))
     import voie_verte; k &= ~np.any([(u > a) & (u < b) & (d * cote > -g_) & (d * cote < e) for a, b, g_, e in voie_verte.PLANCHERS], 0)
     gros = np.flatnonzero((np.asarray(C["a"]) > .55) & (np.asarray(C["a"]) < 4)); B = cKDTree(np.c_[np.asarray(C["x"])[gros], np.asarray(C["z"])[gros]]); q, v = B.query(np.c_[x, z]); k &= q > .30 * np.asarray(C["l"])[gros][v]   # pas d'herbe au milieu d'un buisson
     n1, n2 = bruit(x, z, 9, 91), bruit(x, z, 13, 92); jour = ouvert(d, u, cote); fl = (om < .5) & (g.random() < .34 + .4 * jour); violet = np.interp(u, (500, 900, 1300, 2700, 3000, 4200, 5000, 6000), (.5, .5, -.3, -.4, .1, .4, 0, -.2))   # chaque partie du parcours a ses fleurs : violettes le long du lac et sous le bois, blanches dans les prés
@@ -205,8 +205,17 @@ def troncs(paquet, M, pres, arbres):
     T, C = (np.concatenate(v) for v in zip(*L)); paquet.maille("lisseAretes", 21, *emballage.aretes(T, C.mean(1), arbres), portee=60); return len(T)
 
 
+BUISSONS = "buisson", "ronce", "houx", "noisetier", "ortie", "osier", "sureau", "rousse", "genet", "baliveau"
+SERRE = (5, 25), (1.12, .65)   # à 5 m du chemin, deux buissons se touchent sans se chevaucher ; dès 25 m, ils peuvent se mêler
+def aere(C, d):
+    """un buisson dont le pied est déjà dans un plus gros s'en va : on ne le voyait pas, et l'écran du vélo le payait (31/12 : 25 images/s à 230 m, un talus de 1 500 buissons les uns dans les autres). Jugé sur tout le parcours, le plus gros d'abord : pareil pour tous les morceaux. d : leur distance au chemin ; un buisson frôlé couvre l'écran, il coûte dix fois plus"""
+    b = np.flatnonzero(np.isin([nom_(q) for q in C["dessin"]], BUISSONS)); X = np.c_[C["x"], C["z"]][b].astype(float); l = np.asarray(C["l"], float)[b] * np.interp(d[b], *SERRE) / 2; A = cKDTree(X); reste = np.ones(len(C["x"]), bool); la = np.zeros(len(b), bool)
+    for i in np.argsort(-np.asarray(C["l"], float)[b], kind="stable"): j = np.array(A.query_ball_point(X[i], l[i] + l.max())); j = j[la[j]]; la[i] = not len(j) or bool((np.hypot(*(X[j] - X[i]).T) >= l[i] + l[j]).all())
+    reste[b[~la]] = False; return reste
+
+
 def deposer(paquet, R, peint, M, morceau, u0, u1, pres, loin, arbres):
     """les moissons de tous les morceaux, dans le paquet d'un seul"""
-    C = {k: [v for m in M for v in m["cartes"][k]] for k in M[0]["cartes"]}; T = np.concatenate([m["touffes"] for m in M]); T = T[pres(T[:, 0], T[:, 2], 120)]; k = np.flatnonzero(pres(np.array(C["x"]), np.array(C["z"]), 1000)); C = {q: [v[i] for i in k] for q, v in C.items()} | {"no": k}
-    D = np.array([nom_(q) for q in C["dessin"]]); d, u, _, v = R.voie.place(np.array(C["x"]), np.array(C["z"]))[:4]; k = np.flatnonzero(~((ouvert(d, u, v) > .5) & np.isin(D, ("buisson", "ronce", "houx", "noisetier", "ortie", "osier", "sureau", "rousse", "genet", "baliveau")))); C = {q: [w[i] for i in k] for q, w in C.items()}
+    C = {k: [v for m in M for v in m["cartes"][k]] for k in M[0]["cartes"]}; T = np.concatenate([m["touffes"] for m in M]); T = T[pres(T[:, 0], T[:, 2], 120)]; k = np.flatnonzero(pres(np.array(C["x"]), np.array(C["z"]), 1000) & aere(C, R.voie.place(np.array(C["x"]), np.array(C["z"]))[0])); C = {q: [v[i] for i in k] for q, v in C.items()} | {"no": k}
+    D = np.array([nom_(q) for q in C["dessin"]]); d, u, _, v = R.voie.place(np.array(C["x"]), np.array(C["z"]))[:4]; k = np.flatnonzero(~((ouvert(d, u, v) > .5) & np.isin(D, BUISSONS))); C = {q: [w[i] for i in k] for q, w in C.items()}
     n = emballer(paquet, R, feuillage(M, C, loin, lambda x, z: cKDTree(np.c_[R.chemin[0], R.chemin[1]][:R.saut]).query(np.c_[x, z])[0])); t = herbe(paquet, R, peint, M, C, T, morceau, u0, u1, pres); return dict(bouquets=n, touffes=t, troncs=troncs(paquet, M, pres, arbres))
