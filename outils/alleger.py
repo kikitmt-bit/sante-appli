@@ -17,7 +17,7 @@ faire = fabriquer.page   # (le dossier de la page, le nom du niveau) -> la page
 if CIRCUIT == "col":   # le petit col : la page principale du jeu, qui n'a pas de circuit.json
     import col_essai; from col_roules import SUITE; faire = lambda sortie, _: fabriquer.page(sortie)
 nom = lambda k: f"monde-{k}.gz" if k else "monde.gz"
-dessin = lambda n: next(d / f"{n}.webp" for d in (NIVEAU, ICI / "niveau") if (d / f"{n}.webp").exists())   # ce qu'un circuit n'a pas à lui vient du petit col (fabriquer.py)
+dessin = lambda n: next(d / f"{n}.webp" for d in ((ICI / "niveau-col",) if (n, CIRCUIT) == ("feuilles", "voie-verte") else (NIVEAU, ICI / "niveau")) if (d / f"{n}.webp").exists())   # ce qu'un circuit n'a pas à lui vient du petit col (fabriquer.py) ; les bouquets de la voie verte ont la découpe de ceux du petit col (voie_vert.emballer)
 
 ALLURE = """(v, faire) => { const c = camera, g = {...CAM}, {v2, vn} = S, {fd, v: w} = VIT, p = c.position.clone(), q = c.quaternion.clone(), f = c.fov, pret = () => { c.updateProjectionMatrix(); c.updateMatrixWorld(true); };
   S.v2 = VIT.v = v; S.vn = Math.min(1.2, Math.max(0, (v - 2.5) / 7)); cadrer(0, S); pret(); faire(); Object.assign(CAM, g); Object.assign(S, {v2, vn}); VIT.fd = fd; VIT.v = w; c.position.copy(p); c.quaternion.copy(q); c.fov = f; pret(); }"""   # le même endroit, comme si l'on roulait à v m/s

@@ -126,6 +126,11 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 ## 7. Les pièges
 - **Toucher à la place d'une plante casse sa reconnaissance d'un morceau à l'autre** (30/12). Les touffes reposées au millimètre n'étaient plus « les mêmes » pour `couches.py` : gardées ici, retirées là, 40 000 points changeaient au passage au lieu de 16 500 au plus. Rien d'autre que `passages` ne l'a vu : **toujours le lancer après avoir déplacé quoi que ce soit.**
 - Un réglage tiré au sort d'après une place (un angle, un dessin) ne doit jamais lire la hauteur : elle bouge de quelques millimètres d'un morceau à l'autre, et tout bascule.
+- **`apparait.py` qui répond 0 partout ne mesure rien** (31/12, voie verte) : il surveillait les matières du départ. Avant de croire un bon chiffre, vérifier que l'outil réagit à un défaut connu.
+- **Le nombre de feuilles d'un arbre est fixé une fois pour toutes**, d'après le plus près où la route passera de lui. Moins de bouquets mais plus gros au loin : tous les arbres « respirent » (63 000 points par image contre 143).
+- **Une matière neuve doit être triée** (`trie` du bloc, posé par `col.js`, `japon.js` et `voie.js` seulement) : sinon toute l'herbe se dessine, à toutes les distances, sans que rien ne le dise (345 000 triangles contre 214 000).
+- **Ne pas changer la couleur du sol dans le fichier que le semis lit** (`voie_peinture.py`) : les plantes changent de place. Retoucher après le semis (`verdir`, `milieu` de `voie_vert.py`).
+- **Un sapin a besoin d'un cœur** : des étages seuls laissent voir le ciel et les pointes flottent. Une carte de sapin entier au milieu suffit.
 - **Un carrefour pris à angle droit trompe `apparait.py`** (petit col, 1995 à 2002 m) : la vue tourne, une pente entière entre dans l'image déjà garnie, et il la compte comme apparue. Regarder l'image mètre après mètre avant de chercher.
 - Comparer deux versions aux mêmes mètres : un autre pas de mesure tombe sur d'autres endroits et change la moyenne.
 - Une image vide (la carte graphique du PC qui lâche) fait croire que rien ne se voit : l'outil doit le détecter et recommencer, jamais écrire.
