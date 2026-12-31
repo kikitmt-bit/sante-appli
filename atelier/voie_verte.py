@@ -33,7 +33,7 @@ def peindre(R, paquet, peint, nappe):
     n = np.cross(S[T[:, 1]] - S[T[:, 0]], S[T[:, 2]] - S[T[:, 0]])[:, 1]; T = np.where((n > 0)[:, None], T[:, ::-1], T); C = np.where(eau[:, None, None], EAU, SABLE) * np.ones((1, 3, 1)); plat = route | eau
     x0, z0, c0 = relief.X0, relief.Z0, relief.COTE; D = ((P[:, 0] > x0) & (P[:, 0] < x0 + c0) & (P[:, 1] > z0) & (P[:, 1] < z0 + c0))[T].all(1); q = emballage.octets
     F = R.bords_eau[1]; b, u, _, cote = F.place(*P.T)[:4]; rive = np.c_[-voie_trace.droite(F.P[:, :2])[np.round(u).astype(int)], np.maximum(b * cote, 0), 11.5 + 2.2 * np.sin(u * .11) + 1.8 * np.sin(u * .26 + 1)]; paquet.maille("eau", 1, {"position": S, "aRive": rive, "aBord": np.maximum(-wp, 0)[:, None]}, T[eau])   # l'eau, à part : eau.js
-    k = np.flatnonzero(route); q_ = P[T[k]]; m_ = np.broadcast_to(q_.mean(1, keepdims=True), q_.shape); C[k] *= np.concatenate([voie_peinture.ton_chemin(R, *a.reshape(-1, 2).T, *b.reshape(-1, 2).T) for a, b in zip(np.array_split(q_, 40), np.array_split(m_, 40))]).reshape(-1, 3, 3) / 128   # la couleur du chemin, coin par coin
+    k = np.flatnonzero(route); q_ = P[T[k]]; m_ = np.broadcast_to(q_.mean(1, keepdims=True), q_.shape); C[k] *= np.concatenate([voie_peinture.ton_chemin(R, *a.reshape(-1, 2).T, *b.reshape(-1, 2).T) for a, b in zip(np.array_split(q_, 40), np.array_split(m_, 40))]).reshape(-1, 3, 3) / 128 * voie_vert.milieu(R, q_)   # la couleur du chemin, coin par coin
     def dur(k, ton=1.): t, c = T[k], C[k] * ton; A = {"position": S[t.ravel()], "aSoleil": q(np.c_[np.minimum(c.reshape(-1, 3), 255), np.full(len(t) * 3, CHEMIN)])}; m = np.c_[np.round(A["position"] * 1000), A["aSoleil"]].astype(np.int64); _, u, v = np.unique(m, axis=0, return_index=True, return_inverse=True); return {k: a[u] for k, a in A.items()}, v.ravel()
     t = lisse(0, .9, fp)[:, None]; e = lisse(1.6, .5, wp)[:, None]; vert = (ACCOTEMENT * (1 - t) + HERBE * t) * (1 - e) + BERGE * e; galets = R.en_ile(*P.T) & (wp > -.05); vert[galets] = GALETS; paquet.maille("sol", 1, *dur(route & D)); sol = {"position": S, "aSoleil": q(np.c_[vert, np.full(len(S), 85)])}
     e1, e2 = S[T[:, 1]] - S[T[:, 0]], S[T[:, 2]] - S[T[:, 0]]; v = np.cross(e1, e2); raide = np.hypot(v[:, 0], v[:, 2]) > .2 * np.abs(v[:, 1]); _, car = np.unique(np.floor(c / 32).astype(int) @ [4096, 1], return_inverse=True); bosse = (np.bincount(car, raide) > 0)[car]   # une crête se lisse là où le sol en a : dans un carreau tout plat, rien ne se découpe
@@ -133,7 +133,7 @@ def ombres(peint, M):
 
 def assembler(k, essai):
     """le paquet du morceau k : le sol, l'eau, les maisons et les plantes à portée de ce qu'on y roule"""
-    R = voie_trace.Lieu(); peint, M = fond_garde(), [moisson(i) for i in range(NOMBRE)]; ombres(peint, M); u0, u1 = voie_trace.ROULES[k]; A = trace.cKDTree(R.voie.P[int(u0):int(min(u1, R.n)), :2])
+    R = voie_trace.Lieu(); peint, M = fond_garde(), [moisson(i) for i in range(NOMBRE)]; ombres(peint, M); voie_vert.verdir(R, peint); u0, u1 = voie_trace.ROULES[k]; A = trace.cKDTree(R.voie.P[int(u0):int(min(u1, R.n)), :2])
     loin = lambda x, z: A.query(np.c_[x, z], workers=2)[0]; pres = lambda x, z, d: loin(x, z) < d; paquet = emballage.Paquet(); P, h, T = nappe_gardee(); T = T[pres(*P[T].mean(1).T, 700)]; compte = peindre(R, paquet, peint, (P, h, T))
     if not k: club.pavillon(paquet, batiment.Maison(voie_trace.ORIGINE, voie_trace.SENS))
     viaducs, grandes, petites = maisons(); bord = lambda x, z: R.arbre.query(np.c_[x, z])[0] < 60
@@ -147,7 +147,8 @@ def assembler(k, essai):
     dire(k, f"visibles depuis le chemin : {part:.0%}"); plus = {}; bout = f"-{k}" if k else ""
     if not k:
         p, c, i = horizon(); plus = dict(montagnes={"a": {"position": [paquet.tableau(p.astype("f4").ravel()), 3], "teinte": [paquet.tableau(c.astype("f4").ravel()), 3]}, "i": paquet.tableau(i.astype("u4").ravel())}, sommet=voie_horizon.panneau(paquet), palette=np.round(planche.PALETTE, 6).tolist())
-        [shutil.copy(ICI.parent / "niveau-col" / f"{n}.webp", SORTIE) for n in ("feuilles", "touffes", "ciel", "nuages")]; niveau.ecrire_image("grain", voie_peinture.grain()); Image.fromarray(voie_peinture.rides()).save(SORTIE / "eau.webp", "WEBP", quality=92, method=6); Image.fromarray(motifs.image(motifs.planche())).save(SORTIE / "facades.webp", "WEBP", lossless=True, exact=True)
+        [shutil.copy(ICI.parent / "niveau-col" / f"{n}.webp", SORTIE) for n in ("feuilles", "ciel", "nuages")]   # touffes.webp : voie_touffes.py
+        niveau.ecrire_image("grain", voie_vert.grain()); Image.fromarray(voie_peinture.rides()).save(SORTIE / "eau.webp", "WEBP", quality=92, method=6); Image.fromarray(motifs.image(motifs.planche())).save(SORTIE / "facades.webp", "WEBP", lossless=True, exact=True)
     niveau.ecrire_image("chemins" + bout, peint.image()); n = paquet.ecrire(SORTIE / f"monde{bout}.gz", 1 if essai else 9, **plus, relief=paquet.tableau(G.astype("<u2").ravel())); BRUT.mkdir(parents=True, exist_ok=True); shutil.copy(SORTIE / f"monde{bout}.gz", BRUT); dire(k, f"monde{bout}.gz", n // 1024, "Ko")
 
 
