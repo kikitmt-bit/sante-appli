@@ -19,6 +19,6 @@ function troupeauDepart() {
   VIE.troupeau = null; const voulu = TROUPEAUX[VIE_VEUT] ? VIE_VEUT : null; if (!VIE.L || !VIE.L.clos.length || !voulu && (VIE_VEUT || Math.random() > chanceVie("vaches", UN_TROUPEAU))) return;
   const nom = voulu || auSort(Object.entries(TROUPEAUX).map(([k, c]) => [k, chanceVie(k, c) * (VIE.derniers.includes(k) ? .4 : 1)]).filter(l => l[1] > 0)); if (nom) VIE.troupeau = {nom, clos: Math.floor(Math.random() * VIE.L.clos.length), robe: Math.floor(Math.random() * 3), n: Math.floor(Math.random() * 84), petit: Math.random() < .45, dans: 0};
 }
-function troupeauMaj() {   // il s'installe tant qu'on ne voit pas encore son pré ; derrière nous, il s'efface ; au tour d'après, il est toujours là
-  const t = VIE.troupeau; if (!t || VIE.t < t.dans || ARRIVEE.photo || VIE.scenes.some(s => s.nom === t.nom)) return; t.dans = VIE.t + .7; if (nouvelleScene(t.nom)) VIE.vus = [t.nom, ...VIE.vus.filter(k => k !== t.nom)];
+function troupeauMaj() {   // il s'installe tant qu'on ne voit pas encore son pré ; derrière nous, il s'efface ; au tour d'après, il est toujours là. Sur un parcours à sens unique, une fois dépassé, il ne revient pas : il réapparaissait plus loin dans son pré, sous nos yeux
+  const t = VIE.troupeau; if (!t || ARRIVEE.photo) return; const sc = VIE.scenes.find(s => s.nom === t.nom); if (sc) { if (sc.pret) t.venu = true; return; } if (VIE.t < t.dans || t.venu && typeof M_ARRIVEE !== "undefined") return; t.dans = VIE.t + .7; if (nouvelleScene(t.nom)) VIE.vus = [t.nom, ...VIE.vus.filter(k => k !== t.nom)];
 }
