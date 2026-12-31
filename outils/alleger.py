@@ -103,6 +103,8 @@ def alleger(k, R):
         elif m["matiere"] in TELLES: bouts = m["vue"].reshape(len(B), lig)
         a = dit.setdefault(m["matiere"], [0, 0]); a[0] += len(I); a[1] += int(garde.sum())
         if not garde.any(): continue
+        if "couches" in m:   # déjà rangé par portée (voie_vert.py) : combien il en reste à chaque couche
+            K = m["couches"].reshape(len(B), -1); rang = (np.arange(len(I)) - (B[t, 4] / 3).astype(np.int64))[garde]; m = {**m, "couches": np.stack([np.bincount(t[garde], rang < K[t[garde], q], len(B)) for q in range(K.shape[1])], 1)[np.unique(t[garde])].astype("u4").ravel()}
         I, t = I[garde], t[garde]; v, J_ = np.unique(I.ravel(), return_inverse=True); c, d, n = np.unique(t, return_index=True, return_counts=True); B2 = B[c].copy(); B2[:, 4], B2[:, 5] = d * 3, n * 3; A = {}
         for x, w in m["a"].items(): A[x] = [w[0].reshape(-1, w[1])[v].ravel(), *w[1:]]
         if m["matiere"] == "touffes": A["aC"][0] = au_ras(A["aC"][0], v)

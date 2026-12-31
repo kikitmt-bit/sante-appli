@@ -11,7 +11,7 @@ import japon_arbres as A, japon_contours as CO
 from japon_vert import Alea
 
 PLANCHES = Path(__file__).resolve().parent.parent / "niveau-col"   # les dessins du petit col : bouquets, touffes
-ARBRE, MINCE, BUISSON = (45., 6, 80), (32., 3, 16), (20., 1, 22)   # combien de bouquets par mètre de taille à un mètre, le moins, le plus : un arbre, un arbre mince, un buisson
+ARBRE, MINCE, BUISSON = (45., 6, 80), (40., 3, 24), (20., 1, 22)   # combien de bouquets par mètre de taille à un mètre, le moins, le plus : un arbre, un arbre mince, un buisson
 ANNEAUX = np.array([0, 20, 36, 60, 95, 150, 230, 350, 520, 800.])   # les couches (blocs.js) : plus loin que ANNEAUX[r], un carreau ne dessine plus que ce qui se voit encore de là ; les mêmes dans voie.js
 _a, _e = np.radians(212), np.radians(31); SOLEIL = np.array([np.cos(_e) * np.cos(_a), np.cos(_e) * np.sin(_a), np.sin(_e)])   # celui de soleil.js, dans le repère de japon_arbres : x, y vers le nord, la hauteur
 A.SOLEIL = SOLEIL
