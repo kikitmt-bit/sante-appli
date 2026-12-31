@@ -1,7 +1,7 @@
 """Le bon moment de chaque image, mesuré sur l'écran du vélo : python outils/velo/moment.py --libre col|voie-verte|japon|grece|grece-soir|grece-nuit dist/page [--de 0] [--a 2300] [--plus "msaa=1"] [--voir]
 
 L'écran prend une image à heure fixe, toutes les 17,2 ms. Prête pile à cet instant, elle passe tantôt avant, tantôt après : l'image saccade alors que le jeu tient ses 29 images par seconde (29/12).
-Ce qu'on mesure : combien de temps chaque image attend, prête, avant d'être montrée (4,5 à 21,7 ms). Vers 9 à 19 ms, tout va bien. Ailleurs, le jeu commence l'image un peu plus tard (0 à 9 ms ; plus, il en perdrait).
+Ce qu'on mesure : combien de temps chaque image attend, prête, avant d'être montrée (4,5 à 21,7 ms). Vers 9 à 19 ms, tout va bien. Ailleurs, le jeu commence l'image un peu plus tard (0 à 11 ms ; plus, il en perdrait).
 Écrit code/course/moments.json, sous le nom donné : un retard tous les 50 m, pour ce niveau. Avec les bords lissés, donner soi-même un nom qui finit par « +lisse » (col+lisse), sinon la liste sans lissage est écrasée. Les passages encore à plus de 12 % se retouchent à la main, puis --voir. Une heure qui coûte autrement a la sienne : col:nuit … --plus ambiance=nuit. À refaire quand le décor ou le cycliste coûtent autrement ; --voir : avec les retards du jeu, sans rien écrire, pour vérifier."""
 import concurrent.futures, json, os, sys, time
 from pathlib import Path
@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent)); import cdp, ecran, tour  # noqa: E401, E702
-F_MOMENTS = Path(__file__).resolve().parents[2] / "code/course/moments.json"; PAS, BAS, IDEAL, MAX = 50, 4.5, 14, 9
+F_MOMENTS = Path(__file__).resolve().parents[2] / "code/course/moments.json"; PAS, BAS, IDEAL, MAX = 50, 4.5, 14, 11   # 11 : voie verte, 31/12, 5000 à 5500 m : 0 ms 10,7 % d'images en retard, 9 ms 4,3, 11 ms 2,4, 13 ms 9,2 et des images perdues
 
 
 def rouler(page, de, sec, plus):

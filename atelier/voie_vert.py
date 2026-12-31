@@ -12,7 +12,7 @@ from japon_vert import Alea
 
 PLANCHES = Path(__file__).resolve().parent.parent / "niveau-col"   # les dessins du petit col : bouquets, touffes
 ARBRE, MINCE, BUISSON = (45., 6, 80), (44., 5, 26), (34., 1, 34)   # combien de bouquets par mètre de taille à un mètre, le moins, le plus : un arbre, un arbre mince, un buisson
-ANNEAUX = np.array([0, 20, 36, 60, 95, 150, 230, 350, 520, 800.])   # les couches (blocs.js) : plus loin que ANNEAUX[r], un carreau ne dessine plus que ce qui se voit encore de là ; les mêmes dans voie.js
+ANNEAUX = np.array([0, 20, 36, 60, 78, 95, 120, 150, 185, 230, 350, 520.])   # les couches (blocs.js) : plus loin que ANNEAUX[r], un carreau ne dessine plus que ce qui se voit encore de là ; les mêmes dans voie.js
 _a, _e = np.radians(212), np.radians(31); SOLEIL = np.array([np.cos(_e) * np.cos(_a), np.cos(_e) * np.sin(_a), np.sin(_e)])   # celui de soleil.js, dans le repère de japon_arbres : x, y vers le nord, la hauteur
 A.SOLEIL = SOLEIL
 T_ = A.TEINTES; T_.update({"chene": ((26, 54, 38), (62, 100, 46), (84, 124, 42), (196, 214, 78)), "hetre": ((24, 56, 42), (56, 104, 50), (72, 126, 42), (202, 232, 82)), "tilleul": ((30, 62, 44), (66, 110, 50), (90, 138, 46), (212, 232, 94)), "frene": ((30, 64, 48), (66, 112, 56), (84, 134, 52), (200, 226, 98)), "aulne": ((18, 48, 42), (42, 86, 50), (54, 102, 46), (164, 204, 82)),
@@ -159,7 +159,7 @@ def reglage(c):   # ambiances.js
     l = (c @ [.2126, .7152, .0722])[:, None]; c = l + (c - l) * 1.15; c = c * [1.05, 1., .96] + np.array([0, .01, .04]) * (1 - c); return c + np.array([-.03, 0, .055]) * (1 - lisse(0, .55, l)) + np.array([.05, .02, -.03]) * lisse(.45, 1., l)
 def au_soleil(C, base, om): g = np.maximum(reglage(base / 255), 0) ** 1.25 * [.95, 1., .60] * 1.9921875; return np.clip(C / 255 * g * (1 - om[:, None] * (1 - np.array([.40, .54, .80]))), 0, 1) * 255   # teinterSol de voie.js : la couleur du sol telle qu'on la voit
 REF = au_soleil(np.array([[128., 128, 128]]), HERBE[None], np.zeros(1))[0]
-def portee_herbe(W, H, cl): return np.minimum(88 + 74 * W + 90 * np.maximum(H - .8, 0), 320) * np.array([1., .92, .84, .76])[cl]   # et elle pousse sur les 40 derniers mètres (voie.js) ; un roseau, haut, se voit de plus loin
+def portee_herbe(W, H, cl): return np.minimum(66 + 62 * W + 80 * np.maximum(H - .8, 0), 300) * np.array([1., .9, .8, .7])[cl]   # et elle pousse sur les 40 derniers mètres (voie.js) ; un roseau, haut, se voit de plus loin
 
 
 def pre(R, peint, M, morceau, u0, u1):
