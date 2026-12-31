@@ -48,6 +48,9 @@ def lire(circuit):
             elif m["matiere"] == "eau": peindre(A["position"][I].astype(float), A["aBord"][:, 0][I].astype(float), x0, z0, eau, He, np.zeros(len(I)))
             elif m["matiere"] in ("troncs", "dessins", "grilles"):
                 T = A["position"][I].astype(float); haut.append(T); V = T.reshape(-1, 3); milieu = np.concatenate([V, (T[:, [0, 1, 2]] + T[:, [1, 2, 0]]).reshape(-1, 3) / 2]); i, j = np.floor(milieu[:, 0] - x0).astype(int), np.floor(milieu[:, 2] - z0).astype(int); ok = (i >= 0) & (j >= 0) & (i < W) & (j < H); y = milieu[ok, 1] - sol[j[ok], i[ok]]; b = (y > .12) & (y < 3); obs[j[ok][b], i[ok][b]] = True
+            elif m["matiere"] == "jfeuilles":   # la voie verte repeinte (31/12) : un bouquet, son milieu et son rayon ; bois : un feuillage plus haut que 3,5 m ; obs : ce qui descend jusqu'à nous
+                q = A["position"][::4]; r = np.abs(A["aCoin"].reshape(-1, 4, 2) / 32767 * 12).max((1, 2)); i, j = np.floor(q[:, 0] - x0).astype(int), np.floor(q[:, 2] - z0).astype(int); ok = (i >= 0) & (j >= 0) & (i < W) & (j < H); i, j, r, h = i[ok], j[ok], r[ok], q[ok, 1] - sol[j[ok], i[ok]]; bois[j[h > 3.5], i[h > 3.5]] = True; b = (h - .8 * r < 1.3) & (h < 2.8)
+                for i, j, r in np.unique(np.c_[i[b], j[b], np.ceil(r[b] * .8)].astype(int), axis=0): obs[max(0, j - r):j + r + 1, max(0, i - r):i + r + 1] = True
             elif m["matiere"] == "feuilles":
                 o, q = A["offset"], A["position"]; i, j = np.floor(q[:, 0] - x0).astype(int), np.floor(q[:, 2] - z0).astype(int); ok = (i >= 0) & (j >= 0) & (i < W) & (j < H); grand = o[ok, 1] > 2.5; bois[j[ok][grand], i[ok][grand]] = True; bas = q[ok, 1] + np.minimum(0, o[ok, 1]) - sol[j[ok], i[ok]]; b = (bas < 1.3) & (o[ok, 1] <= 0); L = np.unique(np.c_[i[ok][b], j[ok][b], np.ceil(np.abs(o[ok][b, 0]) * .8)].astype(int), axis=0)
                 for i, j, r in L: obs[max(0, j - r):j + r + 1, max(0, i - r):i + r + 1] = True

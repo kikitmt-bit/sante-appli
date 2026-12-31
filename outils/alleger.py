@@ -11,6 +11,7 @@ REGLAGES = {"japon": dict(trou={2: 4, 5: 4}), "voie-verte": {}, "col": {}}   # t
 CIRCUIT = next((a for a in sys.argv[1:] if a in REGLAGES), "japon"); BRUT, NIVEAU = ICI / f"dist/{CIRCUIT}-brut", ICI / f"niveau-{CIRCUIT}"; VUES = lambda k: ICI / f"dist/vues-{'' if CIRCUIT == 'japon' else CIRCUIT + '-'}{k}.json"
 TRI = ("jfeuilles", "jherbe", "jbati", "lisseAretes", "jfils", "troncs", "dessins", "grilles"); TELLES = ("jeau", "eau", "lisseRoute")   # TELLES : dessinées d'où l'atelier l'a dit, sans rien retirer
 ASSEZ = {"jfeuilles": 40, "jherbe": 10, "feuilles": 24, "touffes": 10}   # le plus de points (sur 1280 x 540) qu'une carte montre d'un seul coup : en dessous, elle ne sert à rien
+ENSEMBLE = CIRCUIT == "voie-verte" and "--relire" in sys.argv   # la voie verte : d'abord chaque morceau (deux à la fois), puis « --relire » pour tous : c'est lui qui juge l'ensemble
 PART, BEAU, PAQUET, SEULE, TROU = .02, 250, 12, 4, REGLAGES[CIRCUIT].get("trou", {})   # un bouquet montre au moins 2 % de ce qu'il fait peindre, ou 250 points d'un coup ; un carreau de feuillage n'est dessiné que d'où il montre 12 points ; une carte dont le départ ouvre un trou de 2 points reste ; SEULE : un feuillage rangé à part, un par un (blocs.js, rangerCartes), se dessine d'où il montre 4 points
 faire = fabriquer.page   # (le dossier de la page, le nom du niveau) -> la page
 if CIRCUIT == "col":   # le petit col : la page principale du jeu, qui n'a pas de circuit.json
@@ -68,6 +69,26 @@ def assez(r):
     return bon
 
 
+def cles(m): P = m["a"]["position"][0].reshape(-1, 3)[::4]; return np.ascontiguousarray(P).view([("", P.dtype)] * 3).ravel()   # une carte se reconnaît à sa place, la même dans tous les morceaux
+TOUT = {}
+def partout(nom_):
+    """voie verte (31/12) : ce qu'une carte montre et coûte, tous les morceaux réunis. Jugée morceau par morceau, une feuille retirée ici et gardée dans le suivant surgit au changement de décor"""
+    if nom_ not in TOUT:
+        L = []
+        for k in range(99):
+            if not (BRUT / nom(k)).exists(): break
+            assert VUES(k).exists() and VUES(k).stat().st_mtime > (BRUT / nom(k)).stat().st_mtime, f"--relire : le morceau {k} n'a pas encore été vu"; M = [m for m in lire(BRUT / nom(k))["mailles"] if m["matiere"] == nom_]; R = [r for r in json.loads(VUES(k).read_text())["L"] if r["nom"] == nom_]
+            for m, r in zip(M, R): d = lambda n, t: np.frombuffer(base64.b64decode(r[n]), t) if r.get(n) else np.zeros(len(m["a"]["position"][0]) // 12, t); L.append((cles(m), d("max", "u4"), d("vus", "f4"), d("cout", "f4"), d("trous", "u4")))
+        K, q = np.unique(np.concatenate([l[0] for l in L]), return_inverse=True); mx, v, c, tr = (np.concatenate([l[i] for l in L]) for i in (1, 2, 3, 4)); haut = lambda w: (o := np.zeros(len(K), "u4"), np.maximum.at(o, q, w))[0]
+        TOUT[nom_] = K, haut(mx), np.bincount(q, v), np.bincount(q, c), haut(tr)
+    return TOUT[nom_]
+def assez_partout(m, r, k):
+    K, mx, v, c, tr = (w[np.searchsorted(partout(r["nom"])[0], cles(m))] for w in partout(r["nom"])); ici = np.frombuffer(base64.b64decode(r["max"]), "u4") >= 5; bon = mx >= ASSEZ[r["nom"]]
+    if r["cout"]: bon &= (v >= PART * c) | (mx >= BEAU)
+    if r.get("trous"): bon |= tr >= TROU.get(k, 2); ici |= np.frombuffer(base64.b64decode(r["trous"]), "u4") >= TROU.get(k, 2)
+    return bon & ici
+
+
 def au_ras(aC, v):
     """les touffes d'herbe : des plaques droites (-1/2 à 1/2, 0 à 1), découpées au plus près de leur dessin, toujours à quatre coins ; v : quel coin de quelle touffe est chacun"""
     import japon_contours; T = japon_contours.contours(str(dessin("touffes")), 4, 2, 3, .36, 4); C = aC.reshape(-1, 3).copy(); assert np.abs(C[:4, :2] - [[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]]).max() < 1e-6, "touffes déjà découpées"
@@ -96,8 +117,8 @@ def alleger(k, R):
         t = np.repeat(np.arange(len(B)), (B[:, 5] / 3).astype(int)); garde = np.ones(len(I), bool)
         if m["matiere"] in TRI: garde = vu[I].any(1)   # un triangle vu marque son dernier coin
         if r["max"]:   # une carte cachée derrière les autres coûte autant qu'une belle : elle s'en va
-            d = lambda n, t: np.frombuffer(base64.b64decode(r[n]), t); carte = I[:, 0] >> 2; bon = assez(r)
-            if r.get("trous"): bon |= d("trous", "u4") >= TROU.get(k, 2)   # sans elle, on verrait le ciel ou la colline à travers l'arbre
+            d = lambda n, t: np.frombuffer(base64.b64decode(r[n]), t); carte = I[:, 0] >> 2; bon = assez_partout(m, r, k) if ENSEMBLE else assez(r)
+            if r.get("trous") and not ENSEMBLE: bon |= d("trous", "u4") >= TROU.get(k, 2)   # sans elle, on verrait le ciel ou la colline à travers l'arbre
             if r["cout"]: bouts = np.packbits(d("parBout", "u2").reshape(len(B), -1) >= PAQUET, 1, bitorder="little")
             garde &= bon[carte]
         elif m["matiere"] in TELLES: bouts = m["vue"].reshape(len(B), lig)

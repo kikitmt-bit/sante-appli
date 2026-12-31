@@ -147,7 +147,7 @@ def assembler(k, essai):
     dire(k, f"visibles depuis le chemin : {part:.0%}"); plus = {}; bout = f"-{k}" if k else ""
     if not k:
         p, c, i = horizon(); plus = dict(montagnes={"a": {"position": [paquet.tableau(p.astype("f4").ravel()), 3], "teinte": [paquet.tableau(c.astype("f4").ravel()), 3]}, "i": paquet.tableau(i.astype("u4").ravel())}, sommet=voie_horizon.panneau(paquet), palette=np.round(planche.PALETTE, 6).tolist())
-        [shutil.copy(ICI.parent / "niveau-col" / f"{n}.webp", SORTIE) for n in ("feuilles", "touffes", "ciel", "nuages")]; Image.fromarray(voie_peinture.rides()).save(SORTIE / "eau.webp", "WEBP", quality=92, method=6); Image.fromarray(motifs.image(motifs.planche())).save(SORTIE / "facades.webp", "WEBP", lossless=True, exact=True)
+        [shutil.copy(ICI.parent / "niveau-col" / f"{n}.webp", SORTIE) for n in ("feuilles", "touffes", "ciel", "nuages")]; niveau.ecrire_image("grain", voie_peinture.grain()); Image.fromarray(voie_peinture.rides()).save(SORTIE / "eau.webp", "WEBP", quality=92, method=6); Image.fromarray(motifs.image(motifs.planche())).save(SORTIE / "facades.webp", "WEBP", lossless=True, exact=True)
     niveau.ecrire_image("chemins" + bout, peint.image()); n = paquet.ecrire(SORTIE / f"monde{bout}.gz", 1 if essai else 9, **plus, relief=paquet.tableau(G.astype("<u2").ravel())); BRUT.mkdir(parents=True, exist_ok=True); shutil.copy(SORTIE / f"monde{bout}.gz", BRUT); dire(k, f"monde{bout}.gz", n // 1024, "Ko")
 
 

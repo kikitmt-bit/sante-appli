@@ -4,6 +4,8 @@ from scipy import ndimage
 import voie_sud, voie_trace
 import peinture, relief
 from peinture import PX, N
+from pathlib import Path
+ICI_ = Path(__file__).resolve().parent.parent
 from relief import lisse
 from voie_trace import en_facade, paquets, polygone
 
@@ -46,6 +48,7 @@ def ton_chemin(R, x, z, xm, zm):
     if u.max() > 4100:
         route = np.minimum(*(R.branches[n].place(xm, zm)[0] for n in ("route", "rue du bout"))); droite_ = R.branches["route"].place(xm, zm)[3] > 0; poser((134, 134, 134), lisse(6936, 6944, u) * lisse(9, 7, dist)); poser((150, 137, 122), lisse(3., -3., polygone(voie_trace.PLACETTE, x, z))); poser((139, 136, 129), lisse(.2, -.2, polygone(voie_trace.PARVIS, x, z)))
         poser((101, 107, 116), route < voie_sud.goudron(xm, zm, droite_) + .02)
+    C *= (1.035 - .085 * np.clip(dist / 2, 0, 1))[:, None]   # le milieu, tassé par les roues, plus clair que les bords (31/12)
     return C * (1 + .02 * n * ~ici)[:, None] * (1 - .17 * lisse(1.5, -.2, np.min([polygone(P, x, z) for P in voie_trace.BATIS], 0)))[:, None]
 
 
@@ -69,6 +72,7 @@ class Fond(peinture.Peinture):
         poser((88, 101, 88), talus * .9); poser((112, 95, 92), talus * lisse(.35, 1.3, n1 + .35 * n2) * .7)   # le lierre, et par plaques la terre et les feuilles mortes
         poser((119, 106, 100), lisse(.1, .5, f) * lisse(3., .8, f) * lisse(66, 70, a) * lisse(100, 88, a) * .6 * (np.abs(b) < 14))   # les feuilles mortes après la terrasse
         if u.max() > 4100: voie_sud.peindre(s, R, x, z, u, dist, v, w, f, sol, raide, n1, n2, poser)
+        herbe = lisse(.1, .4, f) * lisse(-.3, 1.2, polygone(voie_trace.TERRAIN, x, z).reshape(w.shape)); trop = np.maximum(C[..., 0] - .985 * C[..., 1], 0) * herbe; C[..., 0] -= .85 * trop; C[..., 1] += .25 * trop   # une pente sèche reste de l'herbe : dorée, jamais brune (31/12)
         ile = R.en_ile(x, z).reshape(w.shape) & (w > -.4)   # les îles : des galets et du gravier, mouillés au bord, du sable par endroits, un peu d'herbe au milieu
         if ile.any():
             g = np.random.default_rng(41); d = [-int(round(v / PX)) for v in (relief.Z0 - voie_trace.FENETRES[0][1], relief.X0 - voie_trace.FENETRES[0][0])]; grain = np.roll(g.uniform(-1, 1, (N, N)), d, (0, 1)); vert = np.minimum(np.maximum(lisse(.5, 1.5, n1 + .5 * n2) * lisse(2.5, 7, w), 1.5 * lisse(11, 19, w + 2 * n1)), 1.5)
@@ -82,3 +86,16 @@ def rides():
     n = 512; f = np.fft.fftfreq(n) * n; r = np.hypot(*np.meshgrid(f, f)); g = np.random.default_rng(12)
     def une(c, l): q = np.fft.ifft2(np.fft.fft2(g.standard_normal((n, n))) * np.exp(-.5 * ((r - c) / l) ** 2)).real; return np.clip(127.5 + 34 * q / q.std(), 0, 255)
     return np.stack([une(15, 6), une(12, 5), np.full((n, n), 128.)], 2).round().astype("u1")
+
+
+def grain():
+    """le grain du sol, 7,4 m de côté, qui se répète : rouge, le chemin de sable (des grains, quelques petits cailloux clairs ou sombres, de larges nuances) ; vert, les brins de l'herbe rase, ceux du petit col"""
+    import cv2; from PIL import Image
+    n = 1024; g = np.random.default_rng(31); r = np.hypot(*np.meshgrid(np.fft.fftfreq(n, 1 / n), np.fft.fftfreq(n, 1 / n)))
+    def bruit(c, l): q = np.fft.ifft2(np.fft.fft2(g.standard_normal((n, n))) * np.exp(-.5 * ((r - c) / l) ** 2)).real; return q / q.std()
+    A = .020 * bruit(3, 2) + .022 * bruit(16, 8) + .040 * bruit(300, 90); C = np.zeros((n, n), "f4")
+    for x, y, t, a, v in zip(g.uniform(0, n, 5200), g.uniform(0, n, 5200), g.gamma(2.2, .75, 5200) + .8, g.uniform(0, 180, 5200), g.choice([-1, 1, 1], 5200) * g.uniform(.05, .17, 5200)):
+        for dx in (-n, 0, n):
+            for dy in (-n, 0, n):
+                if -20 < x + dx < n + 20 and -20 < y + dy < n + 20: cv2.ellipse(C, (int((x + dx) * 16), int((y + dy) * 16)), (int(t * 16), int(t * 11)), a, 0, 360, float(v), -1, cv2.LINE_AA, 4)
+    herbe = np.asarray(Image.open(ICI_ / "niveau-col/grain.webp").convert("RGB").resize((n, n)))[..., 1]; return np.dstack([np.clip(127.5 + 255 * (A + C), 0, 255), herbe, np.zeros((n, n))]).round().astype("u1")

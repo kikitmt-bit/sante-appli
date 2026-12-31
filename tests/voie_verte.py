@@ -22,14 +22,15 @@ LIBRE = """async trajets => {   // les bouts du tour à parcourir, en mètres
   scene.traverse(o => { if (o.name !== "decor" || ![MATIERES.troncs, MATIERES.dessins, MATIERES.grilles].includes(o.material)) return; const g = o.geometry, a = g.attributes.position, I = g.index.array;
     for (let t = 0; t < I.length; t += 3) { const [A, B, C] = [0, 1, 2].map(k => lire(a, I[t + k])); if (!route.has(Math.floor((A[0] + B[0] + C[0]) / 3) + "," + Math.floor((A[2] + B[2] + C[2]) / 3))) continue;
       const n = Math.min(40, Math.ceil(Math.max(Math.hypot(...A.map((q, k) => q - B[k])), Math.hypot(...A.map((q, k) => q - C[k])), Math.hypot(...B.map((q, k) => q - C[k]))) / .2)); for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const u = i / n, w = j / n; poser(...A.map((q, k) => q + (B[k] - q) * u + (C[k] - q) * w)); } } });
-  const feuilles = []; for (const {cartes: [M]} of Object.values(MORCEAU.L)) { const F = M.userData.cartes, g = M.geometry.attributes; for (let i = 0; i < F.n; i++) if (route.has(Math.floor(F.x[i]) + "," + Math.floor(F.z[i]))) feuilles.push([F, i, ...bas(F, g, i)]); }
-  function bas(F, g, i) { let lo = 1e9, hi = -1e9, l = 0; for (let k = F.deb[i]; k < F.deb[i + 1]; k++) { const m = F.source[k], x = g.offset.getX(m), y = g.offset.getY(m); lo = Math.min(lo, y); hi = Math.max(hi, y); l = Math.max(l, Math.abs(x)); } return [F.y[i] + lo, F.y[i] + hi, l]; }
+  const feuilles = []; for (const {mailles} of Object.values(MORCEAU.L)) for (const M of mailles || []) if (M.material === MATIERES.jfeuilles) { const {position: P, aCoin: C} = M.geometry.attributes;   // un bouquet : son milieu, ses quatre coins (voie_vert.py)
+    for (let i = 0; i < P.count; i += 4) if (route.has(Math.floor(P.getX(i)) + "," + Math.floor(P.getZ(i)))) { let lo = 1e9, hi = -1e9, l = 0; for (let k = 0; k < 4; k++) { const x = C.getX(i + k) / 32767 * 12, y = C.getY(i + k) / 32767 * 12; lo = Math.min(lo, y); hi = Math.max(hi, y); l = Math.max(l, Math.abs(x)); } feuilles.push([P.getX(i), P.getZ(i), P.getY(i) + lo, P.getY(i) + hi, l]); } }
+  if (!feuilles.length) throw "aucun feuillage près du chemin : l'essai ne regarde rien";
   const vrai = renderer.render, rien = () => {};   // 25 images pour que la caméra se pose, la dernière seule est dessinée
   const durs = [], doux = []; let tri = 0, ou = 0, saut = 0;
   for (const [de, a] of trajets) for (let s = de; s < a; s += 3) { renderer.render = rien; __b.pose(s, 24); renderer.render = vrai; S.s = s; __b.image(); const T = renderer.info.render.triangles; if (T > tri) { tri = T; ou = s; } const c = camera.position, a = COUREUR.g.position, b = [a.x - c.x, a.y + 1.1 - c.y, a.z - c.z]; let d = 9;
     for (let q = 0; q <= 1; q += .04) { const x = c.x + b[0] * q, y = c.y + b[1] * q, z = c.z + b[2] * q; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const L = cases.get((Math.floor(x) + i) + "," + (Math.floor(z) + j)) || []; for (let k = 0; k < L.length; k += 3) { const e = Math.hypot(L[k] - x, L[k + 1] - y, L[k + 2] - z); if (e < d) d = e; } } }
     if (d < .4) durs.push([s, +d.toFixed(2)]);
-    for (const [F, i, lo, hi, l] of feuilles) { if (l > .25 && c.y > lo - .1 && c.y < hi && Math.hypot(F.x[i] - c.x, F.z[i] - c.z) < l * .75) doux.push([s, +l.toFixed(1), +(c.y - lo).toFixed(2)]); } }
+    for (const [x, z, lo, hi, l] of feuilles) { if (l > .25 && c.y > lo - .1 && c.y < hi && Math.hypot(x - c.x, z - c.z) < l * .75) doux.push([s, +l.toFixed(1), +(c.y - lo).toFixed(2)]); } }
   for (let s = -15; s < M_ARRIVEE + 24; s += .25) { const a = at(s), b = at(s + .25); saut = Math.max(saut, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)); }
   return {durs, doux, tri, ou, saut: +saut.toFixed(3), erreurs: __erreurs}; }"""
 
