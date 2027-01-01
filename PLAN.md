@@ -24,6 +24,16 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 
 **Le sommet du petit col reste nu (Kiki, 23/12).** Essayés sur images et vidéo : un passage entre deux murs de basalte (« on ne sait pas ce qu'ils foutent là »), un lac, une forêt serrée. Refusés : un petit col, en haut, c'est souvent sec et vide. Ne rien poser là sans qu'il le demande ; s'il change d'avis, la forêt.
 
+## À FAIRE EN PREMIER : l'ombre du vélo qui tourne avec le soleil (Kiki, 01/01/2027, d'accord, pas commencé)
+L'ombre d'aujourd'hui (`tacheCoureur`, `code/cycliste/figurine.js`) lui plaît (« très bien »), en ligne le 01/01. Il veut qu'elle s'étire **très discrètement** à l'opposé du soleil, et qu'on la voie tourner quand la route tourne. Pas une ombre réaliste (refusée le 28/12).
+- **Ce qui bouge** : seulement la partie douce (`d` dans le shader), de 35 cm au plus. Le foncé sous les pneus (`c`) ne bouge jamais.
+- **La direction** : `(-SOLEIL.x, -SOLEIL.z)` mis à 1 de long, tourné dans le repère du vélo (l'inverse de `g.rotation.y`), fois .35, fois la force : un `uniform vec2 uS`, réglé à chaque image à côté de `uF`.
+- **La force** : `AMBIANCE.A.ombre` (1 s'il manque), ramenée à 0 dans la brume et sous la pluie ; à l'ombre des arbres aussi, avec le calcul de `pris` déjà écrit dans `ombreAuSol` (`lumiere.js`). Elle change en douceur, jamais d'un coup.
+- **Le shader** : `vec2 q = vP - uS * clamp(dot(vP, uS) / max(dot(uS, uS), 1e-4), 0., 1.);` puis `d` se calcule avec `q` au lieu de `vP` (`z` de `d` aussi) ; `c` garde `vP`. Éclaircir un peu vers le bout.
+- **Agrandir le carré** de 35 cm de chaque côté, sinon l'ombre est coupée : `.64, 2.` devient `1.34, 2.7` dans le vertex shader ET dans `t.scale.set`, et le décalage `.04` devient `.03` (8 cm / 2,7).
+- **Contrôler** : `python dist/page-ombre-verif.py <dépôt> <dossier>` (une image, 15 s, sur ce PC) ; faire quatre mètres du petit col où la route regarde quatre côtés, plus un passage à l'ombre et la brume. Commencer trop discret.
+- **Montrer à Kiki une seule image avec les quatre directions**, puis mettre en ligne s'il est d'accord. Coût attendu presque nul (toujours un seul dessin), pas mesuré sur le vélo.
+
 ## LA VERSION 1.0 (Kiki, 28/12 au soir) : quatre niveaux, plus aucun nouveau, on peaufine
 « J'arrête de créer des niveaux. Le stade final, c'est que tous les niveaux, avec le cycliste actuel, soient agréables, jouables, sans perte d'images, que tout soit nickel. » Les niveaux de la 1.0 : le petit col, la voie verte (le long de l'Allier), le Japon, l'île grecque. Kiki n'a pas vraiment roulé dessus depuis qu'ils ont été refaits. ChatGPT a arrêté : Claude a la main.
 **Un niveau est fini quand** (la même liste pour les quatre) :
