@@ -163,21 +163,23 @@ function coureurSuitTes(dt, S, e, v, pente) {
   } else C.avPrec = null;
   return r;
 }
-/* la tache sous le vélo : une ellipse bleu nuit posée à plat sous les roues (1,9 × 0,55 m), bord net lissé sur un pixel */
+/* l'ombre sous le vélo (Kiki, 01/01/2027, la 3e de trois) : une seule tache bleu nuit à plat, toujours la même ; fine sous les roues, large sous le corps, le bord fondu, plus foncée là où chaque pneu touche (à 50 cm du milieu, lui-même 8 cm devant). uF : la force des ombres du moment, elle pâlit dans la brume */
 const TACHE_C = {m: null};
 function tacheCoureur(g, support = TACHE_C) {
   if (OMBRE_ROUTE) return ombreAuSol(g, support);
   if (!support.m) {
     const mat = matiere({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
-      vertexShader: "varying vec2 vU; void main() { vU = position.xz * 2.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-      fragmentShader: LUMIERE + "varying vec2 vU; void main() { float d = length(vU), a = 1. - clamp((d - .82) / max(fwidth(d), 1e-3), 0., 1.); if (a < .01) discard; gl_FragColor = vec4(etalonner(vec3(.08, .1, .16)), a * .38 * (1. - .35 * smoothstep(.2, .82, d))); }"});
+      uniforms: {uF: {value: 1}}, vertexShader: "varying vec2 vP; void main() { vP = position.xz * vec2(.64, 2.); gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x, position.y, position.z + .04, 1.); }",
+      fragmentShader: LUMIERE + `uniform float uF; varying vec2 vP; void main() { float z = abs(vP.y), d = length(vec2(vP.x / mix(.31, .17, smoothstep(.05, .80, z)), max(z - .22, 0.) / .70)), c = length(vec2(vP.x / .085, (z - .5) / .27));
+        float a = 1. - (1. - (.55 + .45 * uF) * .34 * (1. - smoothstep(.25, 1., d))) * (1. - (.75 + .25 * uF) * .42 * (1. - smoothstep(.15, 1., c))); if (a < .004) discard; gl_FragColor = vec4(etalonner(vec3(.08, .1, .16)), a); }`});
     support.m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat); support.m.frustumCulled = false; support.m.name = "tache-coureur"; scene.add(support.m);
   }
   const t = support.m;
   t.visible = g.visible && !AMBIANCE.A.lampe;   // la nuit, pas de soleil : personne n'a d'ombre sous son vélo (Kiki, 31/12)
   if (!t.visible) return;
+  t.material.uniforms.uF.value = AMBIANCE.A.ombre === undefined ? 1 : AMBIANCE.A.ombre;
   t.position.set(g.position.x, g.position.y + .02, g.position.z); t.rotation.order = "YZX"; t.rotation.set(g.rotation.x, g.rotation.y, 0);
-  t.scale.set(.55, 1, 1.9); t.updateMatrixWorld();
+  t.scale.set(.64, 1, 2); t.updateMatrixWorld();
 }
 /* un cycliste neuf dessiné une fois dans une image de 4 × 4 points : tout part à la carte graphique d'avance, rien n'accroche en roulant */
 function prechauffer(g) {
