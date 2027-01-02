@@ -116,7 +116,7 @@ function photoDe(e) {
     sc.add(new THREE.HemisphereLight(0xE4EEF8, 0x7A7258, .7), e.groupe); e.groupe.rotation.y = tour; cam.position.set(5.7, 1.1, 1.1).applyAxisAngle(axe, tour); cam.lookAt(new THREE.Vector3(0, .84, .06).applyAxisAngle(axe, tour));
     for (let i = 0; i < 20; i++) e.poser(.05, {cadence: 70, vitesse: 3, pente: 0, effort: .4, virage: 0});
     r.render(sc, cam); return r.domElement.toDataURL("image/webp", .85);
-  } finally { r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); }
+  } finally { e.groupe.rotation.y = 0; r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); }   // remis droit : l'ami photographié pour le salon roulait ensuite de travers
 }
 async function majPhotoBulle() {
   const tenue = JSON.stringify(lireTenue()), p = lireLS(CLE_PHOTO, null);

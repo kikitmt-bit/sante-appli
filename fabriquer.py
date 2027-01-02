@@ -21,7 +21,7 @@ JAPON = (   # le parcours japonais : son soleil, sa vue jusqu'à la grande monta
     # on roule à gauche : on double par la droite, celui qu'on double se serre à gauche
     (r"j\.but = SERRE;", "j.but = -SERRE;"), (r"i\.but = Math\.min\(i\.but, j\.but - \(i === F && j === moi \? 1\.2 : large\)\)", "i.but = Math.max(i.but, j.but + (i === F && j === moi ? 1.2 : large))"), (r"libre = Math\.min\(r\.lat, M\.d - 1\.2\)", "libre = Math.max(r.lat, M.d + 1.2)"),
     (r"clamp\(lerp\(r\.lat, libre, pres\), -2\.4, \.5\)", "clamp(lerp(r.lat, libre, pres), -2.2, 1.6)"), (r"second\.lat = trajectoire\(c\.s\) - 1\.25", "second.lat = trajectoire(c.s) + 1.25"),
-    (r"for \(const b of P\.L\) b\.plafond = 99;", "for (const b of P.L) b.plafond = TRAIN.attendre(b.d);"),
+    (r"const bride = .*\n", "const bride = d => TRAIN.attendre(d);\n"),
     (r'c\.plan === "passe" \? -1\.1 : SERRE', 'c.plan === "passe" ? 1.1 : -SERRE'), (r'regard: c\.plan === "passe" \? -\.9 : \.9', 'regard: c.plan === "passe" ? .9 : -.9'))
 
 
@@ -76,12 +76,10 @@ def lire_jeu(circuit=None, decor=COL):
             (r"const ELAN = 40;", f"const ELAN = {c['elan']};"), (r"const COL = .*\n", f"const COL = {js({k: c[k] for k in ('id', 'nom', 'm', 'd')})};\n"), (r"const CLE_CIRCUIT = .*\n", f"const CLE_CIRCUIT = {js(c['cle'])};\n"), (r"Le petit col ne s'est pas", "Le circuit ne s'est pas"),
             (r"SOMMET = PISTE\.Y\.indexOf\(Math\.max\(\.\.\.PISTE\.Y\)\)", "SOMMET = -1e9"), (r"\n  sommetMaj\(\);", ""), (r"ALTITUDE = 812", f"ALTITUDE = {c['altitude']}"),   # tout est plat : pas de sommet annoncé
             (r"\nnoterAmbiance\(.*\n", '\nnoterAmbiance("jour");\n'), (r"const heuresBulle = (?s:.*?)</div>`;\n", "const heuresBulle = () => `" + heures(c, circuit) + "`;\n"), (r"const imageBulle = .*\n", 'const imageBulle = () => DOSSIER_NIVEAU + "accueil.webp";\n'),   # l'après-midi seulement
-            *([(r"for \(const b of P\.L\) b\.plafond = 99;", "for (const b of P.L) b.plafond = finDuCircuit(b.d);")] if c.get("adversaires") else []),   # ils s'arrêtent juste après la ligne
+            *([(r"const bride = .*\n", "const bride = d => finDuCircuit(d);\n")] if c.get("adversaires") else []),   # ils s'arrêtent juste après la ligne
             *([] if c.get("japon") or c.get("adversaires") else [(r'voulu: PARAMS\.has\("adversaires"\) \?', 'voulu: PARAMS.get("adversaires") !== "1" ? false : PARAMS.has("adversaires") ?')]),   # la voie verte se roule seul
             # un départ, une arrivée (ligne_arrivee.js) : ni tour, ni ligne au retour
-            (r"barre\.max = LONG", "barre.max = M_ARRIVEE"), (r"const s = j \* w / 612 % LONG", "const s = Math.min(M_ARRIVEE, j * w / 612)"), (r"\[1000, 2000, LONG\]", "[1000, 2000, M_ARRIVEE]"), (r"for \(let d = LONG - a; d < w; d \+= LONG\)", "for (let d = M_ARRIVEE - a; d < w; d += LONG)"),
-            (r"DIAG\.course, x = S\.s,", "DIAG.course, x = S.s > M_ARRIVEE + 40 ? 0 : S.s,"), (r"y = py\(Y\[idx\(S\.s\)\]\), k", "y = py(Y[idx(x)]), k"), (r"TOUR COMPLET", "TOUTE LA BALADE"), (r'texte\("vTour", .*\n', 'texte("vTour", texteArrivee());\n'),
-            (r'texte\("pReste", .*\n', 'texte("pReste", distance(Math.max(0, M_ARRIVEE - x)) + " avant l\'arrivée");\n'), (r"min le tour<", "min<"), (r"COL\.m / 7\.5 / 60", f"COL.m / {c.get('allure', 7.5)} / 60"), (r"const N = PISTE\.N, n = 60", "const N = M_ARRIVEE, n = 60"), (r"q\.reduce\(\(m, p\) => p\[1\] < m\[1\] \? p : m\)", "q[n]"), (r"l24 7-24 8z", "l-24 7 24 8z"),
+            (r"const FIN = .*\n", 'const FIN = {m: M_ARRIVEE, boucle: false, mot: "l\'arrivée"};\n'), (r'texte\("vTour", .*\n', 'texte("vTour", texteArrivee());\n'), (r"min le tour<", "min<"), (r"COL\.m / 7\.5 / 60", f"COL.m / {c.get('allure', 7.5)} / 60"), (r"const N = PISTE\.N, n = 60", "const N = M_ARRIVEE, n = 60"), (r"q\.reduce\(\(m, p\) => p\[1\] < m\[1\] \? p : m\)", "q[n]"), (r"l24 7-24 8z", "l-24 7 24 8z"),
             # la fin en trois images (arrivee.js, partage.js) : le temps de la balade en est une, et chaque photo attend le décor de l'endroit (suite.js)
             (r"else if \(T\.length > 1\) \{", "else if (T.length) { const m = tours[0], e = m.tl - m.avant; ajoute('tour', 90, m, chrono(m.tl), m.avant && e > 0 ? 'À ' + enSecondes(e) + ' de ton record' : 'Du départ à la ligne', {plan: 'seul'}); }\n  else if (T.length > 1) {"),
             *plusieurs(c['x0'], c['z0'])))

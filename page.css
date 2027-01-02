@@ -19,9 +19,9 @@ button:disabled { opacity:.45;cursor:default }
 /* ---- la course ---- */
 .hud { position:fixed;color:#fff;line-height:.92;pointer-events:none;-webkit-text-stroke:.16em var(--encre);paint-order:stroke fill;text-shadow:.06em .08em 0 var(--encre) }
 .hud small { display:block;font-size:.34em;color:var(--jaune);letter-spacing:.06em }
-#hTour { left:18%;top:3%;font:700 1.6vw/1.15 var(--texte);font-variant-numeric:tabular-nums }
-#vTours { font-size:.8em;color:var(--jaune) }
-#hLieu { left:var(--bord);bottom:15%;font:700 1.75vw/.92 var(--texte) }
+#hTour { left:1.9vw;top:3.9vw;font:700 1.5vw/1.2 var(--texte);font-variant-numeric:tabular-nums }
+#vTours { color:var(--jaune) }
+body:not(.details) #hTour { display:none }
 #vFps { right:calc(var(--bord) + 17vw);top:4.6%;font:700 1.25vw/1 var(--texte);text-align:right;white-space:nowrap;-webkit-text-stroke-width:.12em }
 #vFps small { display:inline;font-size:.8em }
 #vFps.ok { color:#8ce0a0 } #vFps.moyen { color:var(--jaune) } #vFps.mal { color:#ff8a8a }
@@ -29,53 +29,60 @@ button:disabled { opacity:.45;cursor:default }
 #annonce { top:40vh;font-size:min(12vh,8.5vw);color:var(--jaune);opacity:0;will-change:transform,opacity }   /* bouge avec les images du jeu : mouvoir, jeu.js */
 #hPret { top:34vh;font-size:min(10vh,7vw) }
 #hPret small { margin-top:.3em;font:700 .34em/1 var(--texte);letter-spacing:0 }
-#planche { position:fixed;inset:0;pointer-events:none;font:700 1.5vw/1.1 var(--texte);font-variant-numeric:tabular-nums }
-#planche>* { position:absolute;will-change:transform;background:var(--papier);color:inherit;box-sizing:border-box;border:.23vw solid;border-radius:.75vw;box-shadow:.3vw .3vw var(--encre);padding:.85vw 1.15vw;white-space:nowrap }
-#planche>button { pointer-events:auto;font:inherit }
-#planche button:active { background:#ffdf72;box-shadow:.12vw .12vw var(--encre) }
+/* L'écran de course (2/01, maquette validée par Kiki). Tout pour qu'il coûte le moins possible au vélo :
+   - chaque cadre a sa petite couche (will-change), de taille fixe (contain : un chiffre qui change ne fait recalculer que son cadre), pleine, à angles droits et sans ombre :
+     une couche opaque se pose sur l'image sans se mélanger avec elle ;
+   - jamais d'animation du navigateur, d'opacité ni de flou. Tailles en largeurs d'écran : 1 vw = 19,2 points sur l'écran du vélo. */
+#planche { position:fixed;inset:0;pointer-events:none;font:700 1.35vw/1 var(--texte);font-variant-numeric:tabular-nums;color:var(--encre);--fond:var(--papier);--trait:var(--encre);--creux:#dccfa6;--bien:#226647;--gare:#b63328 }
+#planche.nuit { color:var(--papier);--fond:#1b2c39;--trait:#0b161e;--creux:#3b4f5d;--bien:#8fd6a8;--gare:#ff9a7a }
+#planche>* { position:absolute;will-change:transform;box-sizing:border-box;white-space:nowrap }
+#planche :is(.e,#pCourse,#pGraph) { contain:strict;background:var(--fond);border:.21vw solid var(--trait) }
+#planche button { pointer-events:auto;font:inherit;color:inherit;border-radius:0 }
 #planche button:focus-visible { outline:3px solid #fff;outline-offset:4px }
-#planche :is(.pv,.pp,.pc) { left:1.7%;width:14%;text-align:center }
-#planche .pv { top:3%;background:#ffda50;padding:.8vw .3vw }
-#planche .pv b { font-size:4.6vw;line-height:.95;letter-spacing:-.02em }
-#planche .pp { top:16%;font-size:1.55vw;padding:.6vw .2vw .7vw }
-#planche .pp b { display:block;color:#ad361b;font-size:3.3vw;line-height:1;margin-bottom:.2vw }
-#planche .pc { top:32%;display:grid;gap:.5vw;font-size:1.75vw }
-#planche .pc strong { font-size:2.4vw;color:#b63328 }
-#planche .pc small { font-size:1.45vw }
-#planche .pc b { font-size:3.2vw;line-height:.95 }
-#pCad[data-zone=ok] { color:#226647 } #pCad[data-zone=bas] { color:#ab460d }
-#pRap { border-top:1px solid #bcae8c;padding-top:.55vw;font-size:1.4vw }
-#pRap:empty, body:not(.details) :is(#pAutres,#hTour) { display:none }
-#planche .pa { left:1.7%;top:54%;font-size:1.4vw;padding:.45vw .7vw }
-#planche .pt { left:1.7%;bottom:3.5%;min-height:44px;display:flex;gap:1.45vw;text-align:left }
-#planche .pt small { display:block;color:#54605e;margin-bottom:.35vw;letter-spacing:.04em }
-#planche .pt b { font-size:2.15vw;line-height:1 }
-#pVoir { align-self:center;color:#ad361b }
-/* le tableau de course (tableau.js) : une ligne par cycliste, qui glisse quand la place change */
-#planche #pCourse { right:1.7%;top:13%;width:19.5%;padding:0;overflow:hidden;font-size:1.5vw }
-#pCourse div { position:absolute;left:0;right:0;top:0;box-sizing:border-box;height:3.85vw;padding:0 1vw 0 .7vw;display:grid;grid-template-columns:2.5vw 1fr auto;align-items:center;gap:.5vw;background:var(--papier);border-top:1px solid #d9cca6 }
+#planche .tuile { flex:none;box-sizing:border-box;width:6.15vw;display:grid;place-content:center;justify-items:center;gap:.26vw;color:var(--encre) }
+.tuile b { font-size:3.44vw;line-height:.8;letter-spacing:-.02em }
+.tuile small { font-size:1.3vw }
+/* ce que tu fais : en bas à gauche, le rapport du côté du vélo */
+#planche .e { left:1.72vw;bottom:1.77vw;width:24.2vw;height:7.8vw;display:flex }
+#planche .e.seul { width:17.8vw }
+#planche #pRap { flex:1;width:auto;background:var(--jaune);border-left:.21vw solid var(--trait) }
+.e .x { width:17.4vw;padding:.36vw .83vw 0;box-sizing:border-box }
+.x>b { font-size:3.96vw;line-height:.78;letter-spacing:-.02em }
+.x>b+span { font-size:1.56vw;margin-left:.3vw }
+.x .j { position:relative;height:.47vw;margin:.42vw 0 .36vw;background:var(--creux) }
+.j i { position:absolute;inset:0;background:var(--jaune);transform-origin:0 0 }
+.j u { position:absolute;top:-.2vw;left:50%;width:.2vw;height:.87vw;background:currentColor }
+.x .r { display:flex;justify-content:space-between;align-items:baseline;font-size:1.15vw }
+.r b { font-size:1.88vw }
+/* ce que fait la route : en bas à droite, la pente du côté du vélo ; sur le plat, une ligne */
+#planche #pGraph { right:1.72vw;bottom:1.77vw;width:25.6vw;height:7.8vw;display:flex;padding:0;text-align:left }
+#planche #pGraph.plat { width:19.1vw;height:3.75vw }
+#pTuile { border-right:.21vw solid var(--trait) }
+#pGraph .d { flex:1;padding:.62vw .83vw 0 }
+#pReste { display:block }
+#pTrace { display:block;width:17.4vw;height:4.4vw;margin-top:.55vw }
+#pAvance { display:block;height:.42vw;margin-top:.45vw;background:var(--jaune);transform-origin:0 0 }
+#pGraph.plat :is(.tuile,canvas), #pGraph:not(.plat) #pAvance { display:none }
+/* qui roule autour de toi (tableau.js) : au-dessus du trait jaune, devant ; en dessous, derrière */
+#planche #pCourse { right:1.72vw;top:1.67vw;width:16.6vw }
+#pCourse div { position:absolute;left:0;right:0;top:0;box-sizing:border-box;height:2.3vw;padding:0 .73vw;display:flex;align-items:center;gap:.47vw;font-size:1.46vw;background:var(--fond) }
 #pCourse .glisse { will-change:transform }
-#pCourse i { justify-self:center;box-sizing:border-box;width:1.15vw;height:1.15vw;border:.17vw solid var(--encre);border-radius:50% }
-#pCourse span { overflow:hidden }
-#pCourse b { font-size:1.75vw;line-height:1 }
-#pCourse small { display:block;margin-top:.1vw;font-size:1.25vw;color:#54605e }
-#pCourse strong { font-size:2.4vw }
-#pCourse .bien { color:#226647 } #pCourse .gare { color:#b63328 }
-#pCourse .moi { z-index:1;height:2.95vw;background:#ffda50;border-color:#ffda50 }
-#pCourse .moi i { width:auto;height:auto;border:0;font:inherit;font-size:2.15vw }
-#pCourse .moi small { display:none }
-#planche #pGraph { right:1.7%;bottom:3.5%;width:35%;font-size:1.45vw }
-#pGraph span { display:flex;justify-content:space-between }
-#pGraph #pAmi { font-size:1.7vw;border-bottom:1px solid #bcae8c;padding-bottom:.45vw;margin-bottom:.45vw }
-#pAmiNom::before { content:"";display:inline-block;width:.9vw;height:.9vw;margin-right:.5vw;border:.16vw solid var(--encre);border-radius:50%;background:#286ecd }
-#pGraph canvas { display:block;width:100%;margin:.3vw auto }
-#pGraph progress { display:block;width:100%;height:.55vw;accent-color:#ad361b }
-#planche .po { right:1.7%;top:3%;display:flex;gap:.7vw;padding:0;border:0;background:none;box-shadow:none }
-.po button { pointer-events:auto;display:grid;place-items:center;height:max(44px,2.8vw);min-width:max(44px,2.8vw);padding:0;background:#fff6dacc;border:.15vw solid;border-radius:.6vw;font:700 1.4vw var(--texte) }
-#planche .po button:active { box-shadow:none }
-#bAuto { padding:0 .8vw }
-#bAuto.on { background:var(--jaune) }
-.po svg { width:max(26px,1.75vw);height:max(26px,1.75vw) }
+#pCourse svg { width:1.3vw;height:1.3vw;flex:none;color:#6d767a;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round }
+.nuit #pCourse svg { color:#a9b2b2 }
+#pCourse b { margin-left:auto;font-size:1.67vw }
+#pCourse em { font-style:normal;font-size:1.04vw;width:1vw;text-align:right }
+#pCourse .bien { color:var(--bien) } #pCourse .gare { color:var(--gare) }
+#pCourse .moi { z-index:1;height:.31vw;background:var(--jaune) }
+#pCourse .moi>* { display:none }
+/* la balade et les boutons : en haut à gauche, sans cadre */
+#planche .h { left:1.9vw;top:1.1vw;display:flex;align-items:center;color:#fff }
+#pBilan { display:flex;gap:1.15vw;min-height:max(44px,3vw);align-items:center;padding:0;border:0;background:none;font-size:1.77vw!important;-webkit-text-stroke:.15em var(--encre);paint-order:stroke fill }
+.po { display:flex;margin-left:.35vw;color:#ffffff8c }
+.po button { display:grid;place-items:center;height:max(44px,3vw);width:max(44px,3vw);padding:0;border:0;background:none }
+.po button:active { color:#fff }
+.po svg { width:max(22px,1.4vw);height:max(22px,1.4vw) }
+#planche #bAuto { width:auto;padding:0 .6vw;font-size:1.5vw;color:#fff;-webkit-text-stroke:.15em var(--encre);paint-order:stroke fill }
+#planche #bAuto.on { color:var(--jaune) }
 body.au-menu :is(.hud,#c) { visibility:hidden }
 body.au-menu #planche { display:none }
 

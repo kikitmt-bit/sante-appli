@@ -7,7 +7,7 @@ if (VISITE.oui) {
   const V = VISITE, TOUT = M_ARRIVEE + ELAN + 24, ou = () => (S.s + ELAN) % LONG, lieu = d => (d - ELAN + LONG) % LONG, km = d => (d / 1000).toFixed(1).replace(".", ",");   // ou : les mètres depuis le départ
   const trait = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`, PAUSE = '<path d="M8 5v14M16 5v14"/>', LECTURE = '<path d="M7 4.500l12 7.500-12 7.500z" fill="currentColor"/>';
   const style = document.createElement("style"); style.textContent = `
-    body.visite :is(#planche .pc, #planche .pt, #planche .pa, #planche #pGraph, #planche .po, #planche #pCourse, #hTour) { display:none!important }
+    body.visite :is(#planche .e, #planche .h, #planche #pCourse, #hTour) { display:none!important } body.visite #planche #pGraph { left:1.72vw;right:auto;top:1.67vw;bottom:auto }
     body.visite #annonce { top:4%;font-size:4vw }
     #visite { position:fixed;left:1.7%;right:1.7%;bottom:2.6%;display:flex;align-items:stretch;gap:.8vw;height:6vw;will-change:transform;font:700 1.7vw/1 Arial,sans-serif;font-variant-numeric:tabular-nums;color:var(--encre) }
     #visite button, #vFini { background:var(--papier);border:.23vw solid;border-radius:.75vw;box-shadow:.3vw .3vw var(--encre);padding:0;min-width:6.4vw;display:flex;align-items:center;justify-content:center;gap:.6vw;font:inherit;touch-action:none }

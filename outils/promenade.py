@@ -11,10 +11,9 @@ STYLE = """
 @media (max-width:1000px) { #visite { height:52px!important;gap:6px!important;font-size:13px!important;bottom:max(10px,env(safe-area-inset-bottom))!important } #visite button { min-width:48px!important } #visite svg { width:26px!important;height:26px!important }
   #visite .vit button { min-width:42px!important;font-size:28px!important } #visite .vit b { width:52px!important;font-size:20px!important } #visite .vit small { font-size:11px!important }
   #vTrajet span { top:7px!important;font-size:13px!important } #vTrajet i { top:33px!important;height:7px!important;left:12px!important;right:12px!important } #vOu { left:12px!important } #vSens { right:12px!important } #vPoint { width:17px!important;height:17px!important;margin-left:-8px!important;top:-5px!important } }
-@media (max-width:1000px) and (orientation:landscape) { #hLieu { bottom:70px!important } #planche .pp { top:70px!important } }
 @media (max-width:1000px) and (orientation:portrait) { #visite { flex-wrap:wrap;height:auto!important } #visite > * { height:52px } #vRecule, #vPause { flex:1 } #visite .vit { flex:2;justify-content:space-between } #vTrajet { flex:1 0 100%!important }
-  #planche :is(.pv,.pp) { left:10px!important;width:112px!important;font-size:13px!important;padding:8px 4px!important } #planche .pv { top:14px!important } #planche .pp { top:78px!important } #planche .pv b { font-size:32px!important } #planche .pp b { font-size:24px!important }
-  body.visite #annonce { top:22%!important;font-size:10vw!important } #vLieu { font-size:15px!important } }
+  #planche #pGraph { transform:scale(2.4);transform-origin:0 0 }
+  body.visite #annonce { top:22%!important;font-size:10vw!important } }
 """
 ENTREE = """<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><title>__TITRE__, promenade</title>

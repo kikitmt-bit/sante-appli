@@ -94,10 +94,10 @@ def duo():
             p.evaluate("document.querySelector('#mbDuo').click()"); p.evaluate("()=>{const n=document.querySelector('#mbNom');if(n){n.value='Kiki';n.onchange();n.onblur()}}")
             p.wait_for_function("etatSalon().ok && AMI.e && AMI.photo", timeout=25000); p.wait_for_timeout(800); image(p, "duo-salon")
             p.evaluate("document.querySelector('#mbPartir').onclick()"); p.wait_for_function("S.mode === 'vraie' && !S.pause && AMI.vu", timeout=12000); p.wait_for_timeout(9000); p.wait_for_function("S.t >= 10", timeout=30000); a = p.evaluate(ETAT)   # dix secondes de jeu, pas de montre : une machine chargée en vit moins
-            d = p.evaluate("({ecart:+AMI.ecart.toFixed(1),statut:AMI.statut,vu:AMI.vu,visible:AMI.g.visible,texte:texteEcartAmi(),lat:+AMI.lat.toFixed(2),appels:renderer.info.render.calls,depart:Math.round(AMI.departMs||0),tableau:!document.getElementById('pCourse').hidden})"); image(p, "duo")
-            salle.kill(); p.wait_for_timeout(9000); f = p.evaluate("({statut:AMI.statut,texte:texteEcartAmi(),v:S.v,etat:AMI.L.etat})")
+            d = p.evaluate("({ecart:+AMI.ecart.toFixed(1),statut:AMI.statut,vu:AMI.vu,visible:AMI.g.visible,texte:(l=>l?l.nom+' '+l.ecart:'')(lignesTableau(0).find(l=>l.cle==='ami')),lat:+AMI.lat.toFixed(2),appels:renderer.info.render.calls,depart:Math.round(AMI.departMs||0),droit:AMI.e.groupe.rotation.y,tableau:!document.getElementById('pCourse').hidden,fantome:lignesTableau(0).some(l=>l.cle==='record')})"); image(p, "duo")
+            salle.kill(); p.wait_for_timeout(9000); f = p.evaluate("({statut:AMI.statut,texte:etatAmi(),v:S.v,etat:AMI.L.etat})")
             dire("duo", moi=a, ami=d, sans_reseau=f)
-            assert d["vu"] and d["visible"] and not d["tableau"] and abs(d["ecart"]) < 30 and a["v"] > 8 and f["v"] > 2 and "coup" in f["texte"] and not p.evaluate("__erreurs.length")
+            assert d["droit"] == 0 and d["vu"] and d["visible"] and d["tableau"] and not d["fantome"] and re.fullmatch(r"Tom \d+ s", d["texte"]) and abs(d["ecart"]) < 30 and a["v"] > 8 and f["v"] > 2 and "coup" in f["texte"] and not p.evaluate("__erreurs.length")
     finally:
         salle.kill()
 
@@ -121,26 +121,50 @@ def faux_ami():
         salle.kill()
 
 
+def bots_a_deux():
+    """à deux, de temps en temps un bot : le même cycliste, au même endroit de la route chez les deux, jamais deux à la fois, jamais sous nos yeux ; et si l'autre se tait, il continue"""
+    port = "8799"; salle = subprocess.Popen(["node", str(ICI.parent / "outils/salle_locale.mjs"), port])
+    try:
+        with ouvrir(f"leger=1&faux_ami=1&salle={port}&adversaires=1", taille=(960, 540)) as (p, s):
+            q = p.context.browser.new_context(viewport={'width': 960, 'height': 540}).new_page(); q.set_default_timeout(60000); q.add_init_script(AVANT); trois_local(q); q.goto(p.url.split("?")[0] + f"?leger=1&faux_trainer=200&salle={port}&adversaires=1")
+            q.wait_for_function("typeof COUREUR !== 'undefined' && CHANTIER.pret && COUREUR.etat === 'pret'")
+            for x in (p, q):
+                x.evaluate("()=>{window.__nes=[];const r0=recruter;recruter=(d,R,W)=>{const b=r0(d,R,W);__nes.push([b.nom,Math.round(b.d),seVoit(b.d)]);return b;};MB.ecran='duo';entrerSalon();ouvrirMenu()}"); x.wait_for_function("AMI.L.etat === 'là'", timeout=15000)
+            q.evaluate("AMI.L.dire({nom:'Kiki'})"); q.wait_for_function("etatSalon().ok", timeout=20000); q.evaluate("AMI.L.partir()"); [x.wait_for_function("S.mode && !S.pause && AMI.vu", timeout=20000) for x in (q, p)]
+            [x.wait_for_function("S.t >= 6", timeout=30000) for x in (q, p)]; mene = [x.evaluate("jeMene()") for x in (p, q)]
+            vus = []
+            for sens in ("true", "false"):   # un qui arrive de derrière, puis un devant
+                [x.evaluate("v=>{PELOTON.L.forEach(rendreCorps);PELOTON.L=[];PELOTON.prochain=0;PELOTON.sens=v}", sens == "true") for x in (p, q)]
+                [x.wait_for_function("PELOTON.L.length === 1", timeout=40000) for x in (p, q)]; p.wait_for_timeout(5000)
+                LIRE = "()=>{const b=PELOTON.L[0];return b?{n:b.numero,nom:b.nom,modele:b.fiche.modele,ou:+(monTotal()+b.d).toFixed(1),d:+b.d.toFixed(1),v:+b.v.toFixed(2),t:Date.now(),un:PELOTON.L.length}:null}"
+                a = p.evaluate(LIRE); b = q.evaluate(LIRE); vus.append([a, b]); dire("bots_a_deux", sens=sens, lui=a, moi=b)
+                assert a and b and (a["n"], a["nom"], a["modele"]) == (b["n"], b["nom"], b["modele"]) and abs(a["ou"] + (b["t"] - a["t"]) / 1000 * a["v"] - b["ou"]) < 4 and (sens == "true" or b["d"] > 0), (a, b)
+            image(q, "bots-a-deux"); nes = [x.evaluate("__nes") for x in (p, q)]; l = q.evaluate("lignesTableau(0).map(l=>l.sorte+' '+l.nom+' '+l.ecart)")
+            salle.kill(); q.wait_for_timeout(9000); f = q.evaluate("({mene:jeMene(),bots:PELOTON.L.length,erreurs:__erreurs})"); dire("bots_a_deux", mene=mene, nes=nes, liste=l, seul=f)
+            assert sorted(mene) == [False, True] and not any(n[2] for k in nes for n in k) and f["mene"] and not f["erreurs"] and not p.evaluate("__erreurs.length")
+    finally:
+        salle.kill()
+
+
 def loin():
     """à deux, loin l'un de l'autre : « devant » et « derrière » tiennent compte des tours (Kiki, 24/12 : un ami à plus d'un demi-tour devant s'affichait « derrière ») ; et quand je reviens dans la course après une coupure"""
     with ouvrir("leger=1&faux_trainer=200") as (p, s):
         r = p.evaluate("""async () => { const dors = ms => new Promise(f => setTimeout(f, ms)), vus = [], envoyes = [];
           AMI.L = {etat: "là", autre: {nom: "Tom", roule: true}, joueurs: [], fiche: {}, dire() {}, etatDe(m) { envoyes.push(m); return true; }, sortir() {}}; prendreRoute(); let seq = 0, d = 0, ancien = false;
           const moi = () => (S.tour + (AMI.tours || 0)) * LONG + S.s, emettre = () => { const t = moi() + d, m = DUO.coder({s: (t % LONG + LONG) % LONG, tour: Math.floor(t / LONG), v: S.vd, lat: 0}, ++seq, performance.now()); AMI.T.recevoir(ancien ? m.slice(0, 11) : m, performance.now()); }, h = setInterval(emettre, 100);
-          const voir = async x => { d = x; await dors(900); vus.push([x, texteEcartAmi(), Math.round(AMI.ecart)]); };
+          const voir = async x => { d = x; await dors(900); const l = lignesTableau(0).find(l => l.cle === 'ami'); vus.push([x, Math.round(AMI.avance), l.cote, l.ecart, Math.round(AMI.ecart)]); };
           S.s = 900; S.tour = 3; await dors(1500); for (const x of [0, 300, -300, 1090, 1200, 1500, 2197, 5000, -1200, -2197, -5000]) await voir(x);
           S.s = LONG - 3; S.tour = 3; await voir(1500);   // je passe la ligne pendant ce temps
           ancien = true; S.s = 900; await voir(300); ancien = false;   // son jeu n'a pas encore la nouvelle version : comme avant
           clearInterval(h); const dernier = envoyes[envoyes.length - 1];
           // la page a été rechargée : je repars de zéro, lui en est à son 5e tour
           S.tour = 0; S.lance = false; S.v = 0; rejoindreAmi(); const lui = 5 * LONG + 700; seq = 0; const h2 = setInterval(() => AMI.T.recevoir(DUO.coder({s: lui % LONG, tour: 5, v: 0, lat: 0}, ++seq, performance.now()), performance.now()), 100); await dors(1500); clearInterval(h2);
-          return {vus, dernier, retour: [texteEcartAmi(), AMI.tours, Math.round(S.s)], erreurs: __erreurs}; }""")
+          return {vus, dernier, retour: [Math.round(AMI.avance), AMI.tours, Math.round(S.s)], erreurs: __erreurs}; }""")
         dire("loin", **r)
-        for x, texte, ecart in r["vus"]:
-            m = re.match(r"([\d,]+) (k?m) (devant|derrière)$", texte); vu = 0 if texte == "à côté de toi" else float(m[1].replace(",", ".")) * (1000 if m[2] == "km" else 1) * (1 if m[3] == "devant" else -1)
-            assert abs(vu - x) < max(12, abs(x) * .04), (x, texte)
+        for x, avance, cote, temps, ecart in r["vus"]:
+            assert abs(avance - x) < max(12, abs(x) * .04) and (abs(x) < 10 or cote == (1 if x > 0 else -1)) and re.fullmatch(r"\d+ s|\d+:\d\d", temps) and (temps != "0 s") == (abs(x) > 10), (x, avance, cote, temps)
         assert len(r["dernier"]) == 12 and re.fullmatch(r"\[[-\d,]{10,160}\]", json.dumps(r["dernier"], separators=(",", ":"))), r["dernier"]   # la salle ne laisse passer que ça
-        assert r["retour"][1] == 5 and re.search(r"côté|^\d\d? m ", r["retour"][0]) and not r["erreurs"], r["retour"]
+        assert r["retour"][1] == 5 and abs(r["retour"][0]) < 100 and not r["erreurs"], r["retour"]
 
 
 def ligne():
@@ -276,8 +300,8 @@ def adversaires():
             o = p.evaluate(SORTIE, 130); dire("adversaires", **o); assert o["vus"] >= 2 and o["croises"] >= 1 and o["visibles"] <= 3 and not o["surprises"], o; assert not o["faux"] and o["trous"] <= 4 and o["saut"] < 2 and o["place"]["sur"] == 12, o
         p.evaluate("()=>{S.s=300;DIAG.course={s0:0,l:1e9,v:5};pelotonDepart();Object.assign(PELOTON,{neuf:false,parti:true,prochain:1e9});recruter(9);recruter(17);__b.pose(300,4)}")
         v = p.evaluate(VUE); image(p, "adversaires"); a = p.evaluate("PELOTON.corps.filter(c=>c.g.visible).length"); p.evaluate("()=>{PELOTON.voulu=false;__b.image()}"); b = p.evaluate("PELOTON.corps.filter(c=>c.g.visible||c.tache.m&&c.tache.m.visible).length")
-        t = p.evaluate("()=>{PELOTON.voulu=true;TABLEAU.voulu=true;const v=lignesTableau(0).map(l=>[l.rond,l.nom,l.mot,l.ecart].join(' '));PELOTON.voulu=false;return v.join(' | ')}")
-        dire("adversaires", **v, a_l_ecran=a, coupes=b, tableau=t); assert "Toi" in t and not re.search(r"\d+e\b|n°|sur \d", t), t   # qui est autour de toi, jamais de classement
+        t = p.evaluate("()=>{PELOTON.voulu=true;TABLEAU.voulu=true;const v=lignesTableau(0).map(l=>[l.cle==='moi'?'—':l.sorte,l.nom,l.ecart].join(' '));PELOTON.voulu=false;return v.join(' | ')}")
+        dire("adversaires", **v, a_l_ecran=a, coupes=b, tableau=t); assert "—" in t and t.count("robot") == 1 and not re.search(r"\d+e\b|n°|sur \d", t), t   # qui est autour de toi, jamais de classement
         assert a == 2 and b == 0 and not v["faux"] and not v["erreurs"]
         p.evaluate("PELOTON.voulu=true"); j = p.evaluate(SAUTS); dire("adversaires", **j); assert not j["sauts"] and j["guidon"] < .8, j
 
@@ -406,7 +430,7 @@ def a_jour():
         assert lu == 1 and not e and [q for q, v in R.items() if v] == ["nouvelle"]
 
 
-PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, loin, ligne, messages, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee, partage, options, pont, a_jour)}
+PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, bots_a_deux, loin, ligne, messages, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee, partage, options, pont, a_jour)}
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if a in PARTIES]
     if len(noms) == 1:

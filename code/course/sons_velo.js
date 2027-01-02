@@ -53,7 +53,7 @@ function sonVelo(dt, e) {
 }
 /* les autres : un souffle quand on se croise, plus fort si l'on se croise vite ; la trottinette électrique siffle doucement (la mobilette : sonMoteur, gens.js) */
 function sonAutres(v, course) {
-  const L = course && PELOTON.voulu && !AMI.route ? PELOTON.L.map(b => [b, b.d, b.v, b.x - PELOTON.moi.x]) : course && AMI.route && AMI.vu ? [[AMI, AMI.ecart, v, AMI.lat - M.d]] : [], M0 = SV.moi, vus = new Map();
+  const L = !course ? [] : [...(PELOTON.voulu ? PELOTON.L.map(b => [b, b.d, b.v, b.x - PELOTON.moi.x]) : []), ...(AMI.route && AMI.vu ? [[AMI, AMI.ecart, v, AMI.lat - M.d]] : [])], M0 = SV.moi, vus = new Map();
   for (const [b, d, vb, x] of L) {
     const avant = M0.get(b); vus.set(b, d); if (avant === undefined || Math.abs(d) > 6 || avant > 0 === d > 0 || b.allure && b.allure.moteur) continue; const dv = Math.abs(vb - v) + (b === AMI ? 1 : 0), cote = clamp(x * .5, -.7, .7);
     sonUn("frole", FORCE.frole * (.25 + .75 * lisse(.2, 5, dv)), {vit: .85 + .3 * lisse(1, 8, dv), cote, vers: cote * .3});

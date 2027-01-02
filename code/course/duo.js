@@ -2,7 +2,7 @@
    L'état et le tampon viennent du banc d'essai du 13/12 (14H-4), essayé sur l'écran du vélo et sous de mauvaises connexions simulées.
    La liaison parle à la salle (serveur/salle.js). L'écran et l'ami sur la route : ami.js et menu.js.
    Un état = [version, n° d'ordre, heure d'envoi (ms), s (cm sur le circuit), écart latéral (cm, + = à droite), vitesse (cm/s), cadence,
-   drapeaux, effort (0-100), compteur de gestes, geste, tours faits]. Drapeaux : 1 roue libre, 2 danseuse, 4 sprint, 8 pied à terre, puis les mains. */
+   drapeaux, effort (0-100), compteur de gestes, geste, tours faits]. Un message qui commence par 2 parle d'un bot (peloton.js, « à deux »). Drapeaux : 1 roue libre, 2 danseuse, 4 sprint, 8 pied à terre, puis les mains. */
 const DUO = (() => {
   const VERSION = 1, GESTES = ["", "boire", "etirer", "salut", "fete", "feteRecord", "klaxon"], MAINS = [null, "cocottes", "haut", "bas"];
 

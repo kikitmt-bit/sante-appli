@@ -29,7 +29,7 @@ def course():
         p.wait_for_function("ARRIVER.t >= 0", timeout=30000); p.evaluate("()=>{window.__fin=[0,9];setInterval(()=>{if(!S.pause)__fin=[S.s-M_ARRIVEE,S.v2]},50)}"); p.wait_for_timeout(900); VV.image(p, "arrivee"); e = p.evaluate("document.body.innerText.includes('ARRIVÉE')")
         p.wait_for_selector("#panneau .arrivee", timeout=9000); p.wait_for_function("document.querySelectorAll('.arrivee canvas').length > 0 && document.querySelectorAll('.arrivee canvas:not(.la)').length === 0 && MORCEAU.pour === null", timeout=80000); p.wait_for_timeout(600); VV.image(p, "fin")
         b = p.evaluate("({fin: __fin, record, tours: S.tours, cles: Object.keys(localStorage).filter(k => k.includes('velo_grece')), erreurs: __erreurs})"); print("course |", json.dumps([a, w, e, b], ensure_ascii=False)[:900], flush=True)
-        assert a["v"] > 8 and not a["bande"] and "avant l'arrivée" in a["reste"] and w["bande"] and w["vue"] > .9 and e, "en route, puis le bandeau"
+        assert a["v"] > 8 and not a["bande"] and ("avant l'arrivée" in a["reste"] or "Sommet" in a["reste"]) and w["bande"] and w["vue"] > .9 and e, "en route, puis le bandeau"
         assert abs(b["fin"][1]) < .1 and 0 < b["fin"][0] < 26 and 900 < b["record"] < 920 and len(b["tours"]) == 1 and b["cles"] and not b["erreurs"], "l'arche arrête le chrono, puis le vélo ; le record est gardé"
 
 

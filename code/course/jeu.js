@@ -18,7 +18,7 @@ if (tourServeur() && (!record || tourServeur().t < record)) record = tourServeur
 const chrono = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") + "," + Math.floor(s * 10 % 10);
 function annoncer(texte) {
   const a = $("annonce");
-  plusTard(() => { a.textContent = texte; mouvoir(a, 2600, k => {   // il surgit, se pose, reste, s'efface
+  plusTard(() => { a.textContent = texte; a.hidden = false; mouvoir(a, 2600, k => { if (k === 1) a.hidden = true;   // effacé, il ne garde pas sa couche ; il surgit, se pose, reste, s'efface
     const u = clamp(k / .12, 0, 1), p = clamp((k - .12) / .08, 0, 1), o = u < 1 ? doux(u) : clamp((1 - k) / .2, 0, 1); a.style.opacity = o.toFixed(3); a.style.transform = `translateX(-50%) scale(${(.7 + .36 * doux(u) - .06 * doux(p)).toFixed(3)})`; }); });
 }
 function passerLaLigne() {

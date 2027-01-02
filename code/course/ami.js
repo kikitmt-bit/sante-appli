@@ -29,7 +29,7 @@ setInterval(guetterAmi, 5000); setTimeout(guetterAmi, 400);
 function entrerSalon() {
   AMI.salon = true; try { sessionStorage.setItem("bulle_duo", "1"); } catch (e) {}
   if (!AMI.L) AMI.L = DUO.Liaison({url: AMI_LOCAL ? "ws:" + AMI_LOCAL : location.origin.replace(/^http/, "ws") + SALLE_API, change: salonChange, depart: departAmi,
-    recu: m => AMI.T && AMI.T.recevoir(m, performance.now()), arrive: () => AMI.L.tenue(FAUX_AMI ? null : lireTenue()), tenue: t => habillerAmi(t)});
+    recu: m => AMI.T && (m[0] === BOT_MSG ? botRecu(m) : AMI.T.recevoir(m, performance.now())), arrive: () => AMI.L.tenue(FAUX_AMI ? null : lireTenue()), tenue: t => habillerAmi(t)});
   AMI.L.entrer({nom: nomMoi(), circuit: COL.id, pret: pretMoi(), roule: false});
 }
 function quitterSalon() { AMI.salon = AMI.route = false; try { sessionStorage.removeItem("bulle_duo"); } catch (e) {} if (AMI.L) AMI.L.sortir(); cacherSecond(AMI); }
@@ -83,15 +83,10 @@ function amiSurRoute(dt) {
   if (r.statut === "attente" || r.statut === "parti" || AMI.L.autre && !AMI.L.autre.roule) return cacherSecond(AMI);
   if (AMI.rejoindre) { if (now < AMI.rejoindre && !S.lance) { S.s = (r.s + clamp(r.v * 5, 4, 40)) % LONG; M.y = CAM.y = null; }
     if (r.total !== null) AMI.tours = Math.round((r.total - S.s) / LONG) - S.tour; AMI.rejoindre = 0; }   // il a déjà fait des tours sans moi : je reprends son compte
-  AMI.sA = r.s; AMI.ecart = ecart(r.s, S.s);   // ecart : au plus court sur la boucle (pour le voir, pour s'abriter)
+  AMI.v = r.v; AMI.ecart = ecart(r.s, S.s);   // ecart : au plus court sur la boucle (pour le voir, pour s'abriter)
   AMI.avance = r.total === null ? AMI.ecart : r.total - (S.tour + AMI.tours) * LONG - S.s;   // avance : la vraie, tours compris (pour le dire) ; à plus d'un demi-tour devant, il s'affichait « derrière » (Kiki, 24/12)
   const klaxon = r.gesteAJouer === "klaxon"; if (klaxon) klaxonAmi();
   roulerSecond(AMI, Object.assign({}, r, {geste: klaxon ? "" : r.gesteAJouer}), dt);
 }
-/* la ligne au-dessus du profil (planche.js) */
-function texteEcartAmi() {
-  if (AMI.L.etat !== "là") return "connexion coupée…";
-  if (!AMI.L.autre) return "déconnecté"; if (!AMI.L.autre.roule) return "s'est arrêté";
-  if (!AMI.vu) return S.pause ? "" : "connexion coupée…";
-  const d = AMI.avance, m = Math.abs(d); return m < 2.5 ? "à côté de toi" : (m < 1000 ? Math.round(m) + " m " : (m / 1000).toFixed(1).replace(".", ",") + " km ") + (d > 0 ? "devant" : "derrière");
-}
+/* sa ligne dans la liste (tableau.js) : un mot quand il ne roule pas avec moi, sinon rien */
+function etatAmi() { const o = AMI.L.autre; return AMI.L.etat !== "là" ? "coupé" : !o ? "absent" : !o.roule ? "arrêté" : AMI.vu || S.pause ? "" : "coupé"; }
