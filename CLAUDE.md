@@ -140,12 +140,13 @@ Des cyclistes tirés au sort sur la route, jamais les mêmes ni au même endroit
 
 - **À deux, un bot de temps en temps** (Kiki, 2/01 ; fantômes toujours coupés) : un seul à la fois, donc trois cyclistes à l'écran au plus ; un devant à rattraper, puis un derrière qui rattrape, 25 à 60 s entre deux ; il faut donc quelques minutes pour le rejoindre.
   Un des deux jeux mène (`jeMene` : le plus petit identifiant, ou l'autre se tait depuis 8 s) et dit toutes les 1,5 s qui roule et où (`BOT_MSG`, par la salle, inchangée) ; l'autre tire le même cycliste avec la même graine. Un jeu resté à l'ancienne version ignore ces messages.
-  Les distances d'arrivée et de départ (`releveADeux`) vont ensemble : un bot né au-delà de la limite de départ est retiré aussitôt. La voie verte n'en a pas. Essai : `bots_a_deux`. **Pas mesuré sur le vélo** : deux cyclistes complets et un bot.
+  Les distances d'arrivée et de départ (`releveADeux`) vont ensemble : un bot né au-delà de la limite de départ est retiré aussitôt. La voie verte n'en a pas. Essai : `bots_a_deux`. **Mesuré sur le vélo le 2/01** (petit col, 300 à 950 m, 50 s, un seul passage chacun) : à trois et à quatre, 29,0 images/s comme à deux, mais 12 et 10 % d'images décalées d'une trame à l'écran au lieu de 4, et la carte graphique à 95-96 % ; à trois la nuit, 29,1, 13 %, 96 %.
+  Un deuxième bot semble passer au petit col, sans marge. À décider après plusieurs vraies sorties à deux, niveau par niveau (Kiki, 2/01).
 
-## L'écran de course (refait le 2/01, maquette 2 validée par Kiki ; pas encore en ligne ni mesuré sur le vélo)
+## L'écran de course (refait le 2/01, maquette 2 validée par Kiki ; pas encore en ligne)
 En haut à gauche la balade et les boutons (le toucher ouvre les détails), en haut à droite la liste, en bas à gauche l'effort et le rapport (toujours visible), en bas à droite la pente et le profil (repliés sur le plat ; au toucher : le prochain km ou tout le parcours). Cadres bleu nuit la nuit.
 - **Léger par construction** : trois cadres opaques, à angles droits, sans ombre ni transparence, chacun sa couche de taille fixe ; aucune animation du navigateur ; les chiffres qui bougent deux fois par seconde ; le profil est un ruban dessiné une fois, recopié tous les 6 m ;
-  l'annonce n'a de couche que le temps de s'afficher. Sur ce PC, neuf secondes de montée : 4 petites couches au lieu de 10, deux fois moins de repeints (59 au lieu de 115), calcul de l'écran 0,25 ms au lieu de 0,5. Ne pas y remettre de coin rond, d'ombre ni de fond transparent.
+  l'annonce n'a de couche que le temps de s'afficher. Sur ce PC, neuf secondes de montée : 4 petites couches au lieu de 10, deux fois moins de repeints (59 au lieu de 115), calcul de l'écran 0,25 ms au lieu de 0,5. Sur le vélo (2/01, à deux, ancien / nouveau / ancien, 50 s chacun) : carte graphique 94, 89 et 91 %, 29,0 images/s dans les trois cas : un petit gain, à peine plus grand que l'écart entre les deux passages de l'ancien. Ne pas y remettre de coin rond, d'ombre ni de fond transparent.
 
 ## L'heure et la saison (chantier du 23/12)
 Cinq ambiances, choisies au menu par de petites images, plus « Vraie heure » : fin d'après-midi (celle de toujours, par défaut), matin brumeux, coucher de soleil, nuit étoilée, neige. **Rien d'autre que l'image ne change** : même route, mêmes records, même résistance.

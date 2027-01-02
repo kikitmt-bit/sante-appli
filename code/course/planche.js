@@ -56,7 +56,7 @@ function creerPlanche() {
     if (boite) { texte("pVitesse", BT.braquet); texte("pSur", "sur " + BOITE.n); }
     if (pas++ % 2 === 0) {
       const w = wattsVus(), v = Math.round(S.vL * 3.6), coeur = coeurVu(), part = w === null ? 0 : Math.round(clamp(w / (EFFORT.ref || habituelle()) / 2, 0, 1) * 50) / 50;   // le repère au milieu : ta puissance de tous les jours
-      texte("pW", w === null ? v : Math.round(w)); texte("pUnite", w === null ? "km/h" : "W"); texte("pVit", v); texte("pCad", Math.round(cadence()));
+      texte("pW", w === null ? v : Math.round(w)); texte("pUnite", w === null ? "km/h" : "W"); texte("pVit", v); if ($("pVit").parentNode.hidden !== (w === null)) $("pVit").parentNode.hidden = w === null; texte("pCad", Math.round(cadence()));
       if (coeur) texte("pCoeur", coeur); if ($("pBat").hidden === !!coeur) $("pBat").hidden = !coeur;
       if (jauge !== part) { jauge = part; $("pJauge").style.transform = `scaleX(${part})`; }
     }
