@@ -121,6 +121,35 @@ def faux_ami():
         salle.kill()
 
 
+def circuits():
+    """deux circuits différents : celui qui arrive passe tout seul sur celui de l'autre, revient dans le salon, et les deux partent sur la même route ; l'autre ne bouge pas"""
+    import fabriquer
+    port, D = "8796", ICI.parent / "dist"; fabriquer.page(D / "voie-verte", "niveau-voie-verte")
+    salle = subprocess.Popen(["node", str(ICI.parent / "outils/salle_locale.mjs"), port])
+    try:
+        with ouvrir(f"leger=1&faux_trainer=200&salle={port}", taille=(960, 540)) as (p, s):   # le premier : le petit col
+            entrer = "()=>{MB.ecran='duo';entrerSalon();ouvrirMenu()}"; p.evaluate("ecrireReglage('bulle_nom','Un')"); p.evaluate(entrer); p.wait_for_function("AMI.L.etat === 'là'")
+            q = p.context.browser.new_context(viewport={'width': 960, 'height': 540}).new_page(); q.set_default_timeout(90000); q.add_init_script(AVANT); trois_local(q)
+            q.goto(p.url.split("?")[0] + f"voie-verte/?leger=1&faux_trainer=170&qui=ami&salle={port}"); pret = "typeof COUREUR !== 'undefined' && CHANTIER.pret && COUREUR.etat === 'pret'"; q.wait_for_function(pret)
+            avant = q.evaluate("COL.id"); q.evaluate("ecrireReglage('bulle_nom','Deux')")
+            with q.expect_navigation(): q.evaluate(entrer)
+            q.wait_for_function(pret); q.wait_for_function("AMI.L && AMI.L.etat === 'là' && MB.ecran === 'duo' && etatSalon().ok"); p.wait_for_function("etatSalon().ok"); image(q, "circuits")
+            q.evaluate("AMI.L.partir()"); [x.wait_for_function("S.mode && !S.pause && S.t >= 3 && AMI.vu") for x in (p, q)]
+            r = [x.evaluate("({circuit:COL.id,dist:S.dist,ami:nomAmi(),statut:AMI.statut,erreurs:__erreurs})") for x in (p, q)]; dire("circuits", avant=avant, premier=r[0], second=r[1], adresse=q.url.split("/", 3)[3])
+            assert avant == "voie-verte" and r[0]["circuit"] == r[1]["circuit"] == "velo-col" and r[0]["ami"] == "Deux" and r[1]["ami"] == "Un" and not r[0]["erreurs"] + r[1]["erreurs"]
+    finally:
+        salle.kill()
+
+
+def rapport():
+    """le rapport du vélo à la fin d'une sortie : « parti tout seul » seulement si le serveur l'a pris"""
+    for ok in (True, False):
+        with ouvrir("leger=1&faux_trainer=200", taille=(960, 540), reponses={"/api/moi": {"api": True, "inscrit": False}, **({"/api/fichier": {"ok": True}} if ok else {})}) as (p, s):
+            p.evaluate("commencer('vraie')"); p.wait_for_function("S.dist > 40 && JAMBES.lignes.length >= 22", timeout=60000)
+            p.evaluate("document.querySelector('#bFin').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))"); p.wait_for_selector("#fRapportVelo"); p.wait_for_timeout(1500); t = p.evaluate("document.querySelector('#fRapportVelo').textContent")
+            n = len([x for x in s.recu if x[1].startswith("/api/fichier")]); dire("rapport", serveur=ok, bouton=t, envois=n); assert n == 1 and ("parti tout seul" in t) == ok and not p.evaluate("__erreurs.length")
+
+
 def bots_a_deux():
     """à deux, de temps en temps un bot : le même cycliste, au même endroit de la route chez les deux, jamais deux à la fois, jamais sous nos yeux ; et si l'autre se tait, il continue"""
     port = "8799"; salle = subprocess.Popen(["node", str(ICI.parent / "outils/salle_locale.mjs"), port])
@@ -430,7 +459,7 @@ def a_jour():
         assert lu == 1 and not e and [q for q, v in R.items() if v] == ["nouvelle"]
 
 
-PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, bots_a_deux, loin, ligne, messages, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee, partage, options, pont, a_jour)}
+PARTIES = {f.__name__: f for f in (bluetooth, cable, tacx, duo, faux_ami, circuits, rapport, bots_a_deux, loin, ligne, messages, fantome, ambiances, nuit, visibilite, adversaires, rencontres, arrivee, partage, options, pont, a_jour)}
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if a in PARTIES]
     if len(noms) == 1:

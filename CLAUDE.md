@@ -10,7 +10,7 @@ Cette branche (`bulle-b-jeu`) n'a pas d'histoire commune avec `main` : elle ne p
 
 ## Se servir du dossier
 - `python fabriquer.py [dossier]` : fabrique la page (par défaut `dist/`) ; `code/ordre.json` = l'ordre des fichiers.
-- `python tests/page.py [bluetooth cable tacx duo faux_ami ligne fantome ambiances adversaires] [--images dossier]` : le jeu entier dans Chrome sans fenêtre, avec de faux appareils (~1 min 40).
+- `python tests/page.py [bluetooth cable tacx duo faux_ami circuits rapport ligne fantome ambiances adversaires] [--images dossier]` : le jeu entier dans Chrome sans fenêtre, avec de faux appareils (~1 min 40).
 - `python tests/vestiaire.py [ecrans doigt fantome …]` : l'écran du vestiaire, de bout en bout (~2 min).
 - `python tests/poids.py` : le poids de chaque pièce du vestiaire (~35 s) ; à lancer dès qu'on touche à une pièce du cycliste ou du vélo.
 - `node tests/cable.cjs`, `coeur_vent.cjs`, `resistance.cjs`, `tacx.cjs`, `masse.cjs`, `effort.cjs`, `salle.mjs` : les règles seules, sans image. `page.py` a aussi besoin de node dans le PATH (duo, faux_ami).

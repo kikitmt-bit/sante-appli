@@ -35,9 +35,16 @@ function entrerSalon() {
 function quitterSalon() { AMI.salon = AMI.route = false; try { sessionStorage.removeItem("bulle_duo"); } catch (e) {} if (AMI.L) AMI.L.sortir(); cacherSecond(AMI); }
 /* prêt = le circuit et le coureur sont construits, et aucune sortie interrompue n'attend (partir l'effacerait) */
 const pretMoi = () => MB.reprise ? 0 : CHANTIER.pret && (COUREUR.etat === "pret" || COUREUR.etat === "echec") ? 100 : Math.min(90, Math.floor(CHANTIER.part * 9) * 10);
-function suivrePret() { if (!AMI.salon || !AMI.L || S.mode) return; const p = pretMoi(); if (p !== AMI.L.fiche.pret) { AMI.L.dire({pret: p}); majSalon(); } }
+/* (2/01/2027) deux circuits différents : la salle donne à celui qui arrive le circuit de celui qui est déjà là ; il faut alors ouvrir la page de ce circuit (chacun a la sienne),
+   on revient tout seul dans le salon (bulle_duo). Avant, on restait bloqué, ou chacun partait sur le sien. Vrai = on y va : plus rien à dire à la salle d'ici là. */
+function suivreCircuit(id) {
+  if (AMI.suit) return true; if (S.mode || id === COL.id || !circuitDe(id)) return false;
+  AMI.suit = true; location.replace(adresseCircuit(id)); return true;
+}
+function suivrePret() { if (!AMI.salon || !AMI.L || AMI.suit || S.mode) return; const p = pretMoi(); if (p !== AMI.L.fiche.pret) { AMI.L.dire({pret: p}); majSalon(); } }
 setInterval(suivrePret, 700);
 function salonChange(L) {
+  const moi = L.joueurs.find(j => j.id === L.moi); if (moi && L.autre && moi.circuit === L.autre.circuit && suivreCircuit(moi.circuit)) return;   // l'accord des deux : le tout premier message peut encore porter mon circuit d'avant
   if (L.autre && L.autre.nom) AMI.nom = L.autre.nom;
   if (L.autre && AMI.tenue === undefined) quandMonde(() => setTimeout(() => { if (AMI.tenue === undefined && AMI.L.autre) habillerAmi(null); }, 1500));   // sa tenue n'arrive pas : celle du compagnon
   majSalon();
@@ -62,7 +69,7 @@ function prendreRoute() {
   commencer("vraie");   // (avant, AMI.route : pas de fantôme à deux)
 }
 function departAmi(m) {
-  if (S.mode || !CHANTIER.pret) return; const t0 = performance.now();
+  if (S.mode || suivreCircuit(m.circuit) || !CHANTIER.pret) return; const t0 = performance.now();
   prendreRoute(); mettrePause();
   for (const n of [3, 2, 1]) setTimeout(() => S.mode && annoncer(String(n)), Math.max(0, m.dans - n * 1000));
   setTimeout(() => { if (!S.mode || !S.pause) return; reprendre(); annoncer("C'EST PARTI !"); if (DIAG) AMI.departMs = performance.now() - t0; }, m.dans);

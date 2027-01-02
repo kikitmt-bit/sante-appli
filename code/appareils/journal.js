@@ -58,9 +58,9 @@ async function envoyerTexteClaude(txt, nom) {
   try { await navigator.clipboard.writeText(txt); return "copie"; } catch (e) { return "rate"; }
 }
 function envoyerRapportAuto() {
-  if (JAMBES.lignes.length < 20 || JAMBES.envoye === JAMBES.lignes.length) return; const txt = rapportVelo(); if (!txt) return;
+  if (JAMBES.lignes.length < 20 || JAMBES.envoye === JAMBES.lignes.length) return JAMBES.envoi; const txt = rapportVelo(); if (!txt) return;
   JAMBES.envoye = JAMBES.lignes.length; try { localStorage.setItem("riviere_rapport_velo", txt); } catch (e) {}
-  if (D.api) envoyerTexteClaude(txt, "rapport-velo.txt").then(r => { noteBT("rapport du vélo : " + r); if (r === "envoye") localStorage.removeItem("riviere_rapport_du"); });
+  return JAMBES.envoi = D.api ? envoyerTexteClaude(txt, "rapport-velo.txt").then(r => { noteBT("rapport du vélo : " + r); if (r === "envoye") localStorage.removeItem("riviere_rapport_du"); return r; }) : undefined;
 }
 /* (21/12) une sortie quittée sans « Fin » (écran éteint, page fermée) : sa copie de la dernière minute part au lancement suivant */
 if (typeof D !== "undefined" && D.api) setTimeout(() => { try {
@@ -70,7 +70,7 @@ if (typeof D !== "undefined" && D.api) setTimeout(() => { try {
 function boutonRapportVelo() { return JAMBES.lignes.length >= 20 ? `<button id="fRapportVelo">📤 Envoyer le rapport du vélo</button>` : ""; }
 function relierRapportVelo(p) {
   const b = p.querySelector("#fRapportVelo"); if (!b) return;
-  envoyerRapportAuto(); if (D.api) b.textContent = "✓ Rapport du vélo parti tout seul (renvoyer)";
+  const auto = envoyerRapportAuto(); if (auto) auto.then(r => { if (r === "envoye" && !b.disabled) b.textContent = "✓ Rapport du vélo parti tout seul (renvoyer)"; });   // dit seulement s'il est vraiment parti
   b.onclick = async () => {
     const txt = rapportVelo(); if (!txt) return; b.disabled = true; b.textContent = "Envoi…";
     const r = await envoyerTexteClaude(txt, "rapport-velo.txt");
