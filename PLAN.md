@@ -13,12 +13,12 @@ Avis donné à Kiki (21-22/12) : lien avec le vélo 8/10, image 7/10, **jeu 3/10
 | 3 | Un jeu indépendant et léger | fait, en ligne et mesuré sur l'écran du vélo le 22/12 au soir ; la correction des images en retard (ci-dessous) est en ligne depuis le 22/12 au soir |
 | 4 | La montée comme un défi : le col en 3 ou 4 morceaux, l'écart avec le fantôme, un but tiré de ses dernières sorties (jamais un seuil fixe) | |
 | 5 | La planche de BD à l'arrivée : 4 ou 5 vrais moments, ses chiffres, un album au menu | |
-| 6 | L'écran de course : trois chiffres lisibles à un mètre, les watts et l'écart plutôt que la vitesse en côte | tout a le lettrage du menu (l'écran de course le 27/12, pas encore en ligne) ; reste la place des chiffres : un croquis d'abord |
+| 6 | L'écran de course : trois chiffres lisibles à un mètre, les watts et l'écart plutôt que la vitesse en côte | refait et en ligne le 2/01 (`f066d28`), mesuré sur le vélo ; on attend l'avis de Kiki en roulant |
 | 7 | Les sensations : après une dizaine de sorties, régler d'après les relevés ; caméra et danseuse au bon moment | |
 | 8 | Des lieux dont on se souvient : un repère fort par morceau, images cibles validées d'abord | |
 | 9 | Le son : pneus, chaîne, déclic, vent, cloche au sommet ; jamais de musique, coupable | |
 | 10 | Un monde vivant : des adversaires sur la route | étape 1 faite le 23/12 (cyclistes allégés, tirage au sort, trois de front), mesurée sur l'écran du vélo le 23/12 (29,1 images/s, même avec le fantôme en plus), en ligne le 23/12 (`ecddcbb`), avis de Kiki en roulant attendu ; étape 2 faite le 23/12 (le tableau de course), mesurée sur l'écran du vélo le 23/12 (29,1 images/s avec ou sans), en ligne le 23/12 (`2a41917`), avis de Kiki en roulant attendu ; étape 3 : régler d'après ses vraies sorties |
-| 11 | Rouler à deux, avec l'ami | en ligne, pas encore essayé pour de vrai |
+| 11 | Rouler à deux, avec l'ami | en ligne, pas encore essayé pour de vrai ; depuis le 2/01, un bot de temps en temps. Après plusieurs sorties à deux : bilan des mesures, puis le nombre de bots niveau par niveau (Kiki, 2/01) |
 | 12 | L'heure et la saison : quatre moments, la neige, la vraie heure | fait et mis en ligne dans la nuit du 23/12, avis de Kiki attendu |
 | 13 | La voie verte de Vichy à Saint-Yorre, d'après une vidéo et un tracé GPS | proposé le 23/12 : `PLAN-VOIE-VERTE.md` ; d'abord un essai, la première minute |
 
