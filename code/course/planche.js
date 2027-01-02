@@ -7,7 +7,7 @@ function texte(id, v) { const e = $(id), s = String(v); if (e.textContent !== s)
 let majPlanche = null;
 function hud() { if (!S.mode) return; if (!majPlanche) majPlanche = creerPlanche(); majPlanche(); }
 const coeurVu = () => MONTRE.h && performance.now() - MONTRE.vu < 15000 ? MONTRE.h : null;
-const wattsVus = () => BT.appareil && BT.puissance !== null && performance.now() - BT.vu < 4000 ? BT.puissance : S.auto && S.mode === "essai" ? 150 : null;
+const wattsVus = () => (BT.appareil || veloParCable()) && BT.puissance !== null && performance.now() - BT.vu < 4000 ? BT.puissance : S.auto && S.mode === "essai" ? 150 : null;
 
 const FIN = {m: LONG, boucle: true, mot: "la ligne"};   // où finit le parcours : une boucle, ou une arrivée (remplacé par fabriquer.py)
 const TEINTES_PENTE = [[-2, "#8cc4de"], [2, "#a8cf9c"], [5, "#ffd43f"], [8, "#f7a23c"], [99, "#e5623f"]], teintePente = p => TEINTES_PENTE.find(t => p < t[0])[1];   // p : en %

@@ -57,6 +57,7 @@ def cable():
         p.evaluate("commencer('vraie')"); p.wait_for_timeout(1500)
         repos = p.evaluate("__cable.vents.slice()")
         p.evaluate("()=>{S.s=300;__cable.cad=70;__cable.coeur=95}"); p.wait_for_timeout(12000); a = p.evaluate(ETAT)
+        vu = p.evaluate("({w: +$('pW').textContent, unite: $('pUnite').textContent, kmh: !$('pVit').parentNode.hidden, jauge: $('pJauge').style.transform})")   # (2/01) les watts du câble en grand : ils ne s'affichaient qu'avec un vélo en Bluetooth
         p.evaluate("__cable.dire({k:'e8',b:1})"); p.wait_for_timeout(300); b = p.evaluate("BT.braquet"); p.evaluate("__cable.dire({k:'e8',b:2})"); p.wait_for_timeout(300); c = p.evaluate("BT.braquet")
         p.evaluate("recu({k:'etat',n:0,h:142})"); p.wait_for_timeout(2500); m = p.evaluate(ETAT)
         p.evaluate("planche.details && planche.details(true)") if p.evaluate("typeof planche!=='undefined'") else None
@@ -65,7 +66,8 @@ def cable():
         p.wait_for_timeout(6000); lignes = p.evaluate("JAMBES.lignes.length"); rapport = p.evaluate("rapportVelo()")
         p.evaluate("mettrePause()"); p.wait_for_timeout(1200); fin = p.evaluate("__cable.vents.at(-1)")
         ec = [y - x for x, y in zip(*(lambda t: (t, t[1:]))(p.evaluate("__cable.ordres.map(x=>x[0])")))]
-        dire("cable", monte=a, guidon=[a["braquet"], b, c], coeur=[a["coeur"], m["coeur"]], niveaux=w["ordres"][:14], vents=w["vents"][-6:], v=round(w["v"], 1), arret=[d["cadence"], d["v"]], lignes=lignes, ecart_min=min(ec), vent_pause=fin)
+        dire("cable", ecran=vu, monte=a, guidon=[a["braquet"], b, c], coeur=[a["coeur"], m["coeur"]], niveaux=w["ordres"][:14], vents=w["vents"][-6:], v=round(w["v"], 1), arret=[d["cadence"], d["v"]], lignes=lignes, ecart_min=min(ec), vent_pause=fin)
+        assert vu["unite"] == "W" and abs(vu["w"] - a["watts"]) <= 40 and vu["w"] > 30 and vu["kmh"] and vu["jauge"] != "scaleX(0)", vu
         assert a["v"] > 5 and max(w["ordres"]) >= 8 and b == a["braquet"] + 1 and c == a["braquet"] and w["seances"] >= 5
         assert [a["coeur"], m["coeur"]] == [95, 142] and repos and set(repos) == {8} and abs(w["vents"][-1] - w["v"] * 1.5) < 4 and fin == 0
         assert d["cadence"] == 0 and min(ec) >= 480 and lignes >= 20 and "résistance 2/01" in rapport and not d["erreurs"]
