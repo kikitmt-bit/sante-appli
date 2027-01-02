@@ -156,12 +156,14 @@ setInterval(async () => {
    du câble (velo-ecran/app/src/main/jni/vent.h) lui parle ; ici on ne dit que la force. Règle de Kiki (ventilateur à 30-40 cm de sa tête : très
    différent entre côte, plat et descente, sans être pénible) : 1 km/h = 1,5 % (21/12 ; 1 % au début, « un peu faible »), donc à fond dès 67 km/h. 1 % à l'arrêt en course (pas de bip marche / arrêt), éteint en pause,
    au menu et à la fin ; le programme l'éteint aussi après 6 s de silence. ?vent=0 : jamais. Seulement sur l'écran du vélo. */
-const VENT = {voulu: PARAMS.get("vent") !== "0", dit: 0, t: -Infinity, enCours: false, refus: 0, prochain: 0};
+const VENT = {voulu: PARAMS.get("vent") !== "0", dit: 0, t: -Infinity, enCours: false, refus: 0, prochain: 0, pret: 0};
+/* (2/01, Kiki : « il met 2-3 secondes à se lancer ») l'allumer prend 2 s, parfois 7 (le Wi-Fi). Il s'allume donc dès qu'on touche ROULER, pendant le chargement, et tourne doucement (8 %) jusqu'au premier coup de pédale ; 3 min sans pédaler : éteint. */
+const ventPret = ici => { const attend = !!(S.mode ? !S.lance && !S.pause : CHANTIER.depart) && (S.mode || CHANTIER.depart) !== "essai"; if (!attend) VENT.pret = 0; else if (!VENT.pret) VENT.pret = ici; return attend && ici - VENT.pret < 180000; };
 const forceVent = v => clamp(Math.round(v * 3.6 * 1.5), 1, 100);
 async function ventMaj() {
   const ici = performance.now();
   if (!VENT.voulu || !CABLE.voulu || CABLE.faux || VENT.enCours || ici < VENT.prochain) return;
-  const course = !!(S.mode && S.lance && !S.pause && !S.fige && !document.hidden), f = course ? forceVent(S.vL || 0) : 0;
+  const course = !!(S.mode && S.lance && !S.pause && !S.fige && !document.hidden), f = course ? forceVent(S.vL || 0) : ventPret(ici) && !S.fige && !document.hidden ? 8 : 0;
   if (f === VENT.dit && (f === 0 || ici - VENT.t < 2000)) return;   // rien de neuf : juste un signe de vie toutes les 2 s
   VENT.enCours = true;
   const controle = new AbortController(), delai = setTimeout(() => controle.abort(), 1800);

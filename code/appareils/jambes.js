@@ -10,12 +10,16 @@ function penteTrainer(s) {
 /* Développement en mètres par tour. (22/12, Kiki : « de la moulinette en vitesse 1 ») 16 rapports : la 1re à 1,5 m (62 tr/min à 120 W dans 9 %, entre un
    vélo de route et un VTT), puis ~14 % entre deux, comme une vraie cassette ; de plus grands pas vers le haut, pour appuyer encore dans une descente à
    70 km/h. Pourquoi 16 et pas 30 : le frein n'a que 32 crans ; à 30 rapports, un rapport ne vaut plus que 0,9 cran sur le plat. */
-const RESISTANCE = "25/12";   // la version des sensations, écrite dans chaque rapport : la changer dès que jambesMaj ou les rapports changent
+const RESISTANCE = "2/01";   // la version des sensations, écrite dans chaque rapport : la changer dès que jambesMaj ou les rapports changent
 const DEVELOPPEMENTS = [1.5, 1.74, 2, 2.28, 2.59, 2.94, 3.34, 3.8, 4.34, 5, 5.8, 6.8, 8.05, 9.65, 11.7, 14.2];
 const BOITE = {n: DEVELOPPEMENTS.length, depart: 6, min: DEVELOPPEMENTS[0], max: DEVELOPPEMENTS[DEVELOPPEMENTS.length - 1]};
 const developpement = k => DEVELOPPEMENTS[k - 1];
 const JAMBES = {actif: false, engage: false, accroche: 0, vj: 0, pr: 0, pf: 0, pw: 0, pc: 0, pcL: 0, cadL: 0, tPed: 0, gain: clamp(+lireReglage("riviere_velo_gain", 1) || 1, .3, 4),
-  boitier: 75, lignes: [], tLigne: -1, envoye: null, pref: 120, elan: false, cad: 0, dev: 0, cadA: 0, cadB: 0, tSaut: 9, cor: 0};
+  boitier: 75, lignes: [], tLigne: -1, envoye: null, pref: 120, elan: false, cad: 0, dev: 0, cadA: 0, cadB: 0, tSaut: 9, cor: 0, parti: false, pousse: 0, don: 0};
+/* (2/01, Kiki : « je donne un coup de pied sur le côté pour me propulser et je pars assez vite ») LE COUP DE PIED DU DÉPART. Ses 13 dernières sorties : 65 tr/min dès la 1re seconde, et 3 km/h dans le jeu, 11 seulement
+   au bout de 5 s ; sur un vrai vélo, la roue est liée aux pédales. À l'arrêt, le premier coup de pédale pousse donc le vélo vers la vitesse de tes jambes : 3 s au plus, 10 km/h au plus, moins fort en côte. Jamais en roulant.
+   « don » : ce que ce coup de pied a donné ; l'effort aux pédales l'ignore (il reste celui d'un départ sans lui, validé), puis l'oublie en 3 s. ?depart=0 : sans */
+const DEPART = {acc: PARAMS.get("depart") === "0" ? 0 : 1.7, duree: 3, max: 2.8};
 BT.braquet = BOITE.depart;
 function aspirationVelo() {
   const derriere = d => d > 0 && d < 10 ? .28 * Math.min(1, d) * (1 - d / 10) : 0;   // d : à combien de mètres devant il roule
@@ -91,6 +95,11 @@ function jambesMaj(dt, pente) {
   // Avant le premier coup de pédale, le vélo reste à l'arrêt, même en descente.
   BT.v = S.lance || cad > 15 ? physiqueVelo(v, puissance * acc, pente, dt, abri, vj) : 0;
 
+  if (!S.lance || v < .3 && cad <= 15) J.parti = false;
+  if (cad <= 15) J.pousse = 0; else if (J.parti) J.pousse = Math.max(0, J.pousse - dt); else { J.parti = true; J.pousse = DEPART.duree; }
+  const coup = J.pousse ? DEPART.acc * lisse((Math.min(vj, DEPART.max) - BT.v) / 1.2) * clamp(1 - pente / .12, .3, 1) * dt : 0;
+  const vr = Math.max(0, v - J.don); BT.v += coup; J.don = J.parti ? (J.don + coup) * Math.exp(-dt / 3) : 0;   // vr : la roue sans le coup de pied
+
   const pa = J.pa = penteRessentie(S.s + (S.vd || 0) * delaiResistance());
   const route = Math.max(0, forceRoute(v, pa, abri));
   if (acc > .9 && BT.wattsVus && J.tPed > 5 && BT.puissance > 0)
@@ -103,8 +112,8 @@ function jambesMaj(dt, pente) {
   /* L'inertie, en Nm aux pédales : tes jambes tirent les 85 kg du vélo. Plus vite que la roue : ça durcit (une relance, un départ), jusqu'à 30 Nm sur le
      plat ; moins vite (tu viens de rétrograder) : ça mollit d'un quart au plus, le temps de remonter en cadence. « tire » : la part de tes watts qui
      accélère le vélo (rien sous 5 km/h : repartir à l'arrêt dans une côte reste doux). Tout cela vient de la cadence, donc en retard : 3 Nm par seconde au plus. La pente et le rapport, eux, passent tout de suite (tenue). */
-  const bras = dev / 6.283, ecart = (vj - v) / bras;
-  const tire = .5 * lisse((vj / Math.max(v, .5) - 1) / .25) * Math.max(0, .97 * J.pf / Math.max(v, 1.5) - route) * (1 - lance) * clamp(1 + pa / .02, 0, 1);
+  const bras = dev / 6.283, ecart = (vj - vr) / bras;
+  const tire = .5 * lisse((vj / Math.max(vr, .5) - 1) / .25) * Math.max(0, .97 * J.pf / Math.max(vr, 1.5) - route) * (1 - lance) * clamp(1 + pa / .02, 0, 1);
   const inertie = clamp(2 * ecart + 2 * Math.max(0, ecart - 1.5) + 2 * Math.min(0, ecart), -.25 * route * bras, Math.max(.2 * route * bras, 30 - tenue * bras)) + tire * bras * clamp((v - 1.5) / 1.5, 0, 1);
   J.cor = acc < .1 ? 0 : J.cor + clamp(inertie - J.cor, -3 * dt, 3 * dt);
   /* Un appui propre à chaque rapport à plat. En descente (25/12, Kiki : « le maître mot, c'est le réalisme ») : sur un vrai vélo, quand la roue file plus

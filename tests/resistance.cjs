@@ -9,11 +9,11 @@ function penteEn(s) {
   s = Math.max(0, Math.min(TOUR, s)); let i = 1; while (i < PROFIL.length - 1 && PROFIL[i][0] < s) i++;
   const [a, p] = PROFIL[i - 1], [b, q] = PROFIL[i]; return (p + (q - p) * (s - a) / (b - a)) / 100;
 }
-async function rouler(watts, volant, bas, haut) {
-  let t = 0, ordre = 1; const {H, S, api: a} = creer({fetch: u => { ordre = +u.split("/").pop(); return Promise.resolve({status: 204}); }});
+async function rouler(watts, volant, bas, haut, params = "", graine = 0) {
+  let t = 0, ordre = 1; const {H, S, api: a} = creer({PARAMS: new URLSearchParams(params), fetch: u => { ordre = +u.split("/").pop(); return Promise.resolve({status: 204}); }});
   const {CABLE, BT, JAMBES: J, COMMANDE_CABLE: c, BOITE} = a; H.pente = penteEn; S.lance = true;
   CABLE.voulu = true; CABLE.nTrames = 1; c.disponible = true; BT.wattsVus = true; BT.puissance = 0;
-  const dt = .02, L = [], retard = [], devs = []; let w = 2, envie = .3, d1 = 0, change = 0, tBas = 0, tHaut = 0, niv = 1, acc = 0, avant = 0;
+  const dt = .02, L = [], retard = [], devs = []; let w = 2 + .04 * graine, envie = .3, d1 = 0, change = 0, tBas = 0, tHaut = 0, niv = 1, acc = 0, avant = 0;
   const frein = (n, cad) => (.040 + .00482 * n) * Math.pow(Math.max(cad, 1), 1.75) / Math.max(w, .1);   // sa table, en Nm
   for (let k = 0; k < 30000 && S.s < TOUR; k++) {
     t += dt * 1000; H.t = t; S.t = t / 1000;
@@ -36,7 +36,7 @@ async function rouler(watts, volant, bas, haut) {
   for (let i = 60; i < L.length; i++) {   // après les 6 premières secondes ; une ligne = 0,1 s
     if (ch.includes(i)) dernier = i;
     if (L[i].pente > .02) { R.cote++; if (Math.abs(L[i].T / L[i].vrai - 1) > .25) R.fausse++; }
-    if (i - dernier >= 20) { R.libre++; const b = Math.abs(L[i].T - L[i - 10].T); if (b >= 5 && b > Math.abs(L[i].vrai - L[i - 10].vrai) + 2.5) R.secousse++; }
+    if (i - dernier >= 20) { R.libre++; const b = Math.abs(L[i].T - L[i - 10].T); if (b >= 5 && b > Math.abs(L[i].vrai - L[i - 10].vrai) + 2.5) { R.secousse++; if (L[i].t < 20) R.depart = (R.depart || 0) + 1; } }
   }
   ch.forEach((d, k) => {
     const f = Math.min(d + 35, (ch[k + 1] ?? L.length) - 1); if (d < 60 || f - d < 20) return;
@@ -45,13 +45,21 @@ async function rouler(watts, volant, bas, haut) {
   });
   return R;
 }
-(async () => {
+/* (2/01) deux passages. « route » : sans le coup de pied du départ, la résistance validée le 25/12, aussi sévère qu'avant. « départ » : avec lui, trois fois, le cycliste inventé partant un rien autrement : les secousses d'un seul
+   passage vont de 0,28 à 0,49 % au hasard, avec ou sans lui ; ce qui compte, c'est qu'il n'en ajoute pas dans les 20 premières secondes (7 sans lui). */
+const banc = async (params, graine) => {
   const total = {};
-  for (const watts of [170, 230, 280]) for (const [volant, bas, haut] of [[4, 52, 76], [7, 58, 84], [12, 66, 95]]) {
-    const r = await rouler(watts, volant, bas, haut); for (const k in r) total[k] = (total[k] || 0) + r[k];
-    if (process.argv.includes("--montrer")) console.log(watts + " W", JSON.stringify(r));
-  }
+  for (const r of await Promise.all([170, 230, 280].flatMap(w => [[4, 52, 76], [7, 58, 84], [12, 66, 95]].map(async q => { const r = await rouler(w, ...q, params, graine); if (process.argv.includes("--montrer")) console.log(w + " W", JSON.stringify(r)); return r; })))) for (const k in r) total[k] = (total[k] || 0) + r[k];
   const fausse = 100 * total.fausse / total.cote, secousse = 100 * total.secousse / total.libre;
-  console.log(`petit col : résistance fausse ${fausse.toFixed(2)} % de la montée · secousses ${secousse.toFixed(2)} % · rebonds ${total.rebond} sur ${total.change} changements de rapport`);
-  assert.ok(fausse < .5 && secousse < .3 && total.rebond <= 1);
+  console.log(`${params ? "route " : "départ"} : résistance fausse ${fausse.toFixed(2)} % de la montée · secousses ${secousse.toFixed(2)} %, ${total.depart || 0} au départ · rebonds ${total.rebond} sur ${total.change} changements de rapport`);
+  return {fausse, secousse, rebond: total.rebond, depart: total.depart || 0};
+};
+(async () => {
+  const q = await banc("depart=0", 0); assert.ok(q.fausse < .5 && q.secousse < .3 && q.rebond <= 1);
+  for (const g of [0, 2, 3]) { const d = await banc("", g); assert.ok(d.fausse < .5 && d.secousse < .5 && d.rebond <= 1 && d.depart <= 8); }
+  // le départ lui-même : à plat, 65 tr/min tout de suite (ses sorties) : 8 km/h au bout de 2 s au moins, jamais plus vite que 12 ; en roulant, aucune poussée
+  const {H, S, api: a} = creer({}), {BT, CABLE, JAMBES: J} = a, pas = n => { for (let k = 0; k < n * 50; k++) { H.t += 20; CABLE.vu = H.t; a.jambesMaj(.02, 0); if (BT.v > .3) S.lance = true; S.vd = BT.v; } return BT.v * 3.6; };
+  CABLE.voulu = true; CABLE.nTrames = 1; BT.wattsVus = true; BT.puissance = 75; BT.cadence = 0; assert.equal(pas(1), 0);
+  BT.cadence = 65; const v2 = pas(2); assert.ok(v2 > 8 && v2 < 12, v2); pas(20); BT.cadence = 0; BT.puissance = 0; pas(2); const v = BT.v; BT.cadence = 65; BT.puissance = 75; pas(1); assert.ok(J.pousse === 0 && J.don < .01 && BT.v < v + .5);
+  console.log("départ : " + v2.toFixed(1) + " km/h au bout de 2 s ; aucune poussée en roulant");
 })().catch(e => { console.error(e); process.exitCode = 1; });

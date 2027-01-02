@@ -15,6 +15,11 @@ const assert = require("node:assert/strict"), monde = require("./appareils.cjs")
   assert.equal(await a(30), 45); S.mode = null; assert.equal(await a(30), 0); S.mode = "vraie"; M.m.document.hidden = true; assert.equal(await a(30), 0); M.m.document.hidden = false;
   assert.equal(await a(30), 45);
   statut = 200; const q = dits.length; for (let k = 0; k < 120; k++) await a(30); assert.ok(dits.length - q < 10);   // ancien programme : on n'insiste pas
+  // (2/01) prêt avant le premier coup de pédale : dès qu'on touche ROULER, pendant le chargement, puis en attendant ; jamais au menu, en pause, pour un essai, ni plus de 3 minutes
+  statut = 204; H.t += 2e4; S.lance = false; S.mode = null; const CH = M.m.CHANTIER;
+  await a(0); assert.equal(dits.at(-1), 0); CH.depart = "vraie"; assert.equal(await a(0), 8); CH.depart = null; S.mode = "vraie"; assert.equal(await a(0), 8);
+  S.pause = true; assert.equal(await a(0), 0); S.pause = false; assert.equal(await a(0), 8); S.lance = true; assert.equal(await a(10), 15);
+  S.lance = false; S.mode = "essai"; assert.equal(await a(0), 0); S.mode = "vraie"; assert.equal(await a(0), 8); for (let k = 0; k < 370; k++) await a(0); assert.equal(dits.at(-1), 0);
   CABLE.voulu = false; const z = dits.length; H.t += 1e6; await a(30); assert.equal(dits.length, z);   // ailleurs que sur l'écran du vélo : rien
   console.log("cœur et ventilateur : tout va bien");
 })().catch(e => { console.error(e); process.exitCode = 1; });
