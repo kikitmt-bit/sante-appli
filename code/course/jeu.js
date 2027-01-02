@@ -73,7 +73,15 @@ function poserImage(dt) { animerVelo(dt, S); vitesseMaj(dt); cadrer(dt, S); anim
    images montrées en retard, 1 à 2 % ainsi (mesuré sur le vélo, seul et à deux). horsAppel = false : tout pendant l'appel (les essais image par image). */
 /* (29/12) le bon moment : prête pile quand l'écran la prend, une image passe tantôt avant, tantôt après, et ça saccade. Le temps que met la carte graphique change avec le décor : MOMENTS (moments.json, mesuré sur le vélo
    par outils/velo/moment.py) dit, tous les 50 m, de combien de ms retarder le début de l'image pour qu'elle soit prête au bon moment ; une liste sans les bords lissés, une avec (MSAA). ?retard=0 : aucun ; ?retard=8 : toujours 8 */
-const RETARD = PARAMS.get("retard"), retardIci = () => RETARD !== null ? +RETARD || 0 : (MOMENTS[2][AMBIANCE.cle] || MOMENTS[+MSAA])[Math.floor((((S.s % LONG) + LONG) % LONG) / 50)] || 0;
+const RETARD = PARAMS.get("retard"), retardIci = () => RETARD !== null ? +RETARD || 0 : (seulIci() && MOMENTS[2][(AMBIANCE.A.lampe ? "nuit" : "jour") + "-seul"] || MOMENTS[2][AMBIANCE.cle] || MOMENTS[+MSAA])[Math.floor((((S.s % LONG) + LONG) % LONG) / 50)] || 0;
+/* (2/01) ces listes sont réglées avec deux adversaires, l'un tout près, l'autre à 7 m. Seul, l'image est prête 3 à 5 ms plus tôt et tombe au mauvais moment (la nuit : 21 % en retard au lieu de 4) : une autre liste, « -seul ».
+   MOMENTS[3] : ce que coûte chaque cycliste affiché, en ms, selon sa finesse (outils/velo/cyclistes_ms.py) ; sous la moitié des deux adversaires, on prend la liste « seul ». Rien : ce niveau n'a pas été mesuré, il garde la sienne */
+const seulIci = () => {
+  const C = MOMENTS[3]; if (!C) return false; let t = 0;
+  for (const b of PELOTON.L) if (b.corps && b.corps.g.visible) t += C[b.corps.finesse] || 0;
+  if (FANTOME_C.g && FANTOME_C.g.visible) t += C.complet; if (AMI.g && AMI.g.visible) t += C.complet; if (DIAG && DIAG.duo && DIAG.duo.g.visible) t += C.complet;
+  return t < (C.pres + C.milieu) / 2;
+};
 let horsAppel = LEGER && RETARD !== "dedans", aFaire = null; const APRES = new MessageChannel();
 APRES.port1.onmessage = () => { const t = aFaire; aFaire = null; if (t !== null && !MENU.ouvert) uneImage(t); };   // le menu vient de s'ouvrir : cette image n'a plus lieu d'être
 function boucle(now) {
