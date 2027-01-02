@@ -29,6 +29,7 @@ Ici : quoi faire, dans quel ordre, avec quel outil, quel résultat est bon. Le p
 | Tout change d'un coup au passage d'un morceau de décor au suivant | une plante gardée dans un morceau, retirée dans l'autre ; un arbre dessiné autrement | juger chaque plante sur le tour entier (`couches.py`) ; le même arbre dans les deux morceaux (`finesses`) ; changer de morceau là où la vue est cachée |
 | Du ciel bleu derrière les arbres | plantes retirées, et le sol qu'elles cachaient n'est plus dessiné | refaire la liste de ce qui se voit après avoir retiré (`revoir`) ; garder les arbres lointains dès 10 points (`LOINTAINES`) |
 | Deux feuillages qui clignotent en se croisant | deux cartes à la même distance | les pencher un peu dans la profondeur (`PENCHE`) |
+| Des sapins qui clignotent, comme plantés trop près (2/01) | aux trois quarts au pire endroit, les étages d'un **même** sapin qui s'échangent, pas deux voisins | les pencher deux fois plus, et un peu de côté (`jfeuilles`, `col.js`) : 216 → 38 dans la descente du petit col ; au semis, deux sapins ne se mêlent jamais de plus d'un quart de leur largeur ; `sauts.py` tous les 12 m dans chaque bois de sapins |
 | Une plante coupée par une ligne droite | le dessin touche le bord de sa case | garder tout le bas du dessin dans la case |
 | Un même arbre en deux styles, de près et de loin | deux dessins différents | les mêmes rameaux, la même clarté, la même taille |
 | La même touffe répétée | un seul dessin par sorte | deux dessins et leur miroir : quatre allures, choisies d'après la place |
