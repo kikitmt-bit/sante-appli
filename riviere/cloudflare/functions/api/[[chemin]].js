@@ -14,7 +14,7 @@
                             Firebase (FCM, gratuit) envoyé au sujet « coeur-<lien> » ; la montre envoie alors son cœur au jeu par les relais MQTT,
                             sans que Kiki lance rien (montre/…/CoeurVelo.kt) ; réponse {ok, lien} : où l'écouter (riviere/coeur.js). Secret FCM_COMPTE = la clé du compte de service Firebase (JSON).
      GET  /api/envoyer      (29/11, Kiki seul) une page pour envoyer un fichier depuis un appareil sans PC (l'écran du vélo DKN : l'appli
-     POST /api/fichier      iConsole+ à étudier) ; le fichier va dans la branche « fichiers » du dépôt privé (jamais data : chaque copie de data
+     POST /api/fichier      (un ami : seulement le rapport de son vélo, rapportAmi) iConsole+ à étudier) ; le fichier va dans la branche « fichiers » du dépôt privé (jamais data : chaque copie de data
                             le porterait), dossier envois/. Le navigateur l'encode en base64, le serveur le fait passer sans le lire (le temps
                             de calcul de la formule gratuite est de 10 ms) : nom et branche choisis ici, jamais par la page. Au-delà de ~15 Mo, la page
                             envoie des morceaux (GitHub a refusé 39 Mo : 403) (« nom.partie1sur6 »…), à recoller dans l'ordre ; 800 Mo au plus.
@@ -201,6 +201,18 @@ async function envoyerFichier(request, env) {
   return r.status === 201 || r.status === 200 ? json({ok: true, chemin: `${BRANCHE_FICHIERS} / ${chemin}`}) : json({erreur: "GitHub refuse (" + r.status + ")."}, 502);
 }
 
+/* (2/01/2027) le rapport du vélo d'un ami (Bulle B, son home trainer) : rangé à côté de ceux de Kiki, sous un nom à part. Un ami n'envoie que ça : 700 Ko au plus, du
+   base64 vérifié (celui de Kiki passe sans être lu), nom et branche choisis ici */
+export const rapportValide = (nom, t) => nom === "rapport-velo.txt" && t.length > 0 && t.length <= 700000 && t.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(t);
+async function rapportAmi(request, env, qui) {
+  if (+request.headers.get("content-length") > 700000) return json({erreur: "Rapport trop gros."}, 413);
+  const t = await request.text(); if (!rapportValide(new URL(request.url).searchParams.get("nom"), t)) return json({erreur: "Réservé à Kiki."}, 403);
+  const chemin = `envois/${nomUnique()}-ami-${qui.joueur.slice(0, 6)}-rapport.txt`;
+  const r = await fetch(`https://api.github.com/repos/${DEPOT}/contents/${chemin}`, {method: "PUT", body: JSON.stringify({message: "bulle : le rapport du vélo d'un ami", branch: BRANCHE_FICHIERS, content: t}),
+    headers: {"authorization": `Bearer ${env.GITHUB_TOKEN}`, "user-agent": "pathetico", "x-github-api-version": "2022-11-28", accept: "application/vnd.github+json", "content-type": "application/json"}});
+  return r.status === 201 ? json({ok: true}) : json({erreur: "GitHub refuse (" + r.status + ")."}, 502);
+}
+
 export {adresseVerifiee, json, sha256};   // pour salle.js
 export async function onRequest({request, env, params}) {
   const route = [].concat(params.chemin || []).join("/");
@@ -211,7 +223,7 @@ export async function onRequest({request, env, params}) {
   try {
     const qui = await quiEst(adresse, env, gh);
     if (route === "envoyer" && request.method === "GET") return qui.joueur === KIKI ? new Response(PAGE_ENVOI, {headers: {"content-type": "text/html; charset=utf-8", "cache-control": "no-store"}}) : json({erreur: "Réservé à Kiki."}, 403);
-    if (route === "fichier" && request.method === "POST") return qui.joueur === KIKI ? await envoyerFichier(request, env) : json({erreur: "Réservé à Kiki."}, 403);
+    if (route === "fichier" && request.method === "POST") return qui.joueur === KIKI ? await envoyerFichier(request, env) : await rapportAmi(request, env, qui);
     if (route === "redzone" && request.method === "GET") return qui.joueur === KIKI ? json(await gh.lire("data/redzone.json") || {erreur: "Pas encore de résumé des pronos."}) : json({erreur: "Réservé à Kiki."}, 403);
     if (route === "coeur" && request.method === "POST") {
       if (qui.joueur !== KIKI) return json({erreur: "Réservé à Kiki."}, 403);

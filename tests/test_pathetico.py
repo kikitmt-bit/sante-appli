@@ -106,6 +106,14 @@ class LeCoeurPendantLaVideo(unittest.TestCase):
         self.assertIn('"coeur.js"', (RACINE / "riviere/outils/pathetico.py").read_text(encoding="utf-8"))
 
 
+class LeRapportDUnAmi(unittest.TestCase):
+    """(2/01/2027) un ami n'envoie que le rapport de son vélo."""
+    @unittest.skipUnless(NODE, "node absent")
+    def test_de_bout_en_bout(self):
+        r = subprocess.run([NODE, str(RACINE / "tests/rapport_ami.mjs")], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+
 class LesSortiesAVelo(unittest.TestCase):
     """(15/12) GET /api/velo : les sorties pour l'accueil du Menu perso du vélo."""
     @unittest.skipUnless(NODE, "node absent")
