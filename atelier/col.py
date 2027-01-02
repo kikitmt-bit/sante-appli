@@ -38,9 +38,9 @@ def image(nom):
 IMAGES = ["ouvrages", "nuages", "feuilles", "touffes", "foret", "grain", "ciel"]
 def ciel_de(nom):
     """le ciel d'une autre heure : le dégradé, les nuages ; la nuit, les étoiles ; sous la neige, les touffes"""
-    import col_ciel as C, col_heures as H; q = repr((H.CIELS[nom], H.NUIT, H.SAZ, H.LUNE)) + (hashlib.md5((SORTIE / "touffes.webp").read_bytes()).hexdigest() if nom == "neige" else ""); note = J.GARDE / f"ecrite-ciel-{nom}.txt"; e = hashlib.md5((q + _source(H.fond, H.teindre, H.nuages_de, H.etoiles, H.touffes_neige, H._lactee, C._moitie)).encode()).hexdigest()
+    import col_ciel as C, col_heures as H; q = repr((H.CIELS[nom], H.NUIT, H.SAZ, H.LUNE)) + (hashlib.md5((SORTIE / "touffes.webp").read_bytes()).hexdigest() if nom == "neige" else ""); note = J.GARDE / f"ecrite-ciel-{nom}.txt"; e = hashlib.md5((q + _source(H.fond, H.fond_en, H.lune, H.nuit_entiere, H.teindre, H.nuages_de, H.etoiles, H.touffes_neige, H._lactee, C._moitie)).encode()).hexdigest()
     if (HEURES / f"{nom}-nuages.webp").exists() and note.exists() and note.read_text() == e: return None
-    _ecrire(nom + "-ciel", H.fond(nom), 94, HEURES); N = np.concatenate([H.nuages_de(0, nom), H.nuages_de(1, nom)]) if nom == "nuit" else np.array(Image.open(SORTIE / "nuages.webp")).astype("f4"); T_ = H.teindre(N, nom); _ecrire(nom + "-nuages", T_, 88, HEURES)
+    _ecrire(nom + "-ciel", H.fond(nom), 94, HEURES); N = np.concatenate([H.nuages_de(0, nom), H.nuages_de(1, nom)]) if nom == "nuit" else np.array(Image.open(SORTIE / "nuages.webp")).astype("f4"); T_ = H.teindre(N, nom); _ecrire(nom + "-nuages", H.nuit_entiere(None, T_) if nom == "nuit" else T_, 95 if nom == "nuit" else 88, HEURES, exact=True)
     if nom == "nuit": (HEURES / "nuit-etoiles.bin").write_bytes(H.etoiles(T_))
     if nom == "neige": _ecrire("neige-touffes", H.touffes_neige(np.array(Image.open(SORTIE / "touffes.webp"))), 90, HEURES)
     note.write_text(e); return nom

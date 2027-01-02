@@ -18,7 +18,9 @@ def _face(a, C_): """0 : vers l'astre ; 1 : à l'opposé"""; return liss(1., -.7
 def _degrade(H, e): return np.stack([np.interp(e, [k for k, _ in H], [c[i] for _, c in H]) for i in range(3)], -1)
 def fond(nom):
     """2048 × 512, de -6 à 70 degrés"""
-    Q = CIELS[nom]; e = np.linspace(-6, 70, 512)[:, None]; a = ((np.arange(2048) + .5) / 2048 * 360)[None]; t = _face(a, Q)[..., None]; I = _degrade(Q["face"], e) * (1 - t) + _degrade(Q.get("dos", Q["face"]), e) * t
+    return fond_en(((np.arange(2048) + .5) / 2048 * 360)[None], np.linspace(-6, 70, 512)[:, None], nom)
+def fond_en(a, e, nom):
+    Q = CIELS[nom]; t = _face(a, Q)[..., None]; I = _degrade(Q["face"], e) * (1 - t) + _degrade(Q.get("dos", Q["face"]), e) * t
     h, c, f, l = Q["lueur"]; x = ((a - SAZ + 180) % 360 - 180) * np.cos(np.radians(e)); q = np.hypot(x, e - h); g = (f * (.72 * np.exp(-(q / l) ** 2) + .28 * np.exp(-(q / (l * 3)) ** 2)))[..., None]; I = I * (1 - g) + v3(*c) * g; h_ = np.random.default_rng(8)
     if nom in ("soir", "neige"):   # de fines traînées, très haut : roses le soir
         W = np.zeros((512, 2048))
@@ -46,7 +48,7 @@ def teindre(N, nom):
 
 
 def etoiles(N, n=620):
-    """leur place (azimut, hauteur) et leur éclat, sur 16 bits (code/monde/ciel.js) : jamais sur un nuage, ni contre la lune, ni collées ; plus nombreuses dans la voie lactée"""
+    """leur place (azimut, hauteur) et leur éclat, sur 16 bits (code/monde/ciel.js) : jamais sur un nuage, ni contre la lune, ni collées ; plus nombreuses dans la voie lactée. Seulement celles qu'on peut voir : le haut de l'image est à 16 degrés au plus, 300 étoiles sur 620 restaient toujours au-dessus (2/01)"""
     h = np.random.default_rng(23); L = []; m = N.shape[0] // 2
     while len(L) < n:
         a, e = h.uniform(0, 360), np.degrees(.035 + 1.1 * h.random() ** 2.1); x = ((a - SAZ + 180) % 360 - 180) * np.cos(np.radians(e))   # surtout assez bas : c'est là qu'on regarde en roulant
@@ -56,7 +58,27 @@ def etoiles(N, n=620):
             if N[r * m + max(0, j - 5):r * m + min(m, j + 6), max(0, i - 8):i + 9, 3].max() > 26: continue
         if any(np.hypot(((a - p + 180) % 360 - 180) * np.cos(np.radians(e)), e - q) < 1. for p, q, _ in L): continue
         L.append((a, e, h.random() ** 3.2))
-    E = np.array(L); return np.round(np.c_[E[:, 0] / 360, np.radians(E[:, 1]) / 1.2, E[:, 2]] * 65535).astype("<u2").tobytes()
+    E = np.array([q for q in L if q[1] < 26]); return np.round(np.c_[E[:, 0] / 360, np.radians(E[:, 1]) / 1.2, E[:, 2]] * 65535).astype("<u2").tobytes()
+
+
+# la lune : ses vraies mers, vues de la Terre (place et taille en rayons de la lune), leur force
+MERS = ((-.30, .50, .31, .27, 1), (.27, .44, .19, .18, 1), (.43, .13, .25, .19, 1), (.73, .28, .09, .12, .95), (.66, -.12, .13, .19, .8), (.47, -.27, .10, .10, .7), (-.66, .18, .22, .42, .85), (-.40, .08, .24, .17, .7), (-.57, -.40, .12, .12, .9), (-.22, -.36, .25, .17, .75), (-.05, .80, .46, .06, .5), (.03, .04, .11, .08, .5))
+RAYON = 1.9   # en degrés
+def lune(x, y):
+    """sa couleur et sa part du point ; x, y : en rayons, y vers le haut"""
+    r = np.hypot(x, y); b = J.bruit(x * 12 + 90, y * 12 + 90, 3, 11, 4); f = J.bruit(x * 30 + 300, y * 30 + 300, 3, 12, 3); m = np.zeros_like(x)
+    for p, q, l, h, k in MERS: m = np.maximum(m, k * liss(1.38, .60, np.hypot((x - p) / l, (y - q) / h) + .95 * b + .35 * f))
+    for p, q, l, k in ((-.10, -.68, .075, 1), (-.33, .16, .05, .8), (-.62, .13, .035, .6), (.28, -.30, .03, .35)): d = np.hypot(x - p, y - q); m = m * (1 - .75 * k * liss(l * 3.2, l * .6, d))   # les cratères clairs et leurs rayons
+    I = v3(250, 246, 228) * (1 + .045 * f)[..., None]; I = I * (1 - .55 * m[..., None]) + v3(146, 154, 174) * .55 * m[..., None]; I = I * (1 - .20 * liss(.55, 1.02, r) - .16 * liss(.1, 1.15, x * .75 - y * .66))[..., None]   # un peu moins claire vers le bord, et du côté opposé au soleil
+    return I, r
+def nuit_entiere(F, N):
+    """Le ciel de nuit en une seule image (2/01/2027) : le fond, la lune et les nuages peints d'avance, à la place des nuages ; la carte graphique le lit une fois par point au lieu de trois. L'alpha garde les nuages : l'étoile filante passe derrière."""
+    h, w = N.shape[:2]; m = h // 2; e = np.tile((np.arange(m) + .5) / m * 32, 2)[:, None] * np.ones((1, w)); a = (np.r_[np.zeros(m), np.full(m, 180.)][:, None] + ((np.arange(w) + .5) / w * 180)[None]) % 360
+    I = fond_en(a, e, "nuit") if F is None else F
+    x = ((a - SAZ + 180) % 360 - 180) * np.cos(np.radians(e)); y = e - LUNE; q = np.hypot(x, y) / RAYON; I = I + v3(120, 134, 158) * (.24 * np.exp(-np.maximum(q - 1, 0) / .42) + .12 * np.exp(-np.maximum(q - 1, 0) / 1.6))[..., None]   # sa lueur : douce, sans anneau
+    i, j = np.where(q < 1.1); o = (np.arange(6) + .5) / 6 - .5; X, Y = x[i, j][:, None, None] + o[None, :, None] * 180 / w, y[i, j][:, None, None] + o[None, None, :] * 32 / m; L, r = lune(-X / RAYON, Y / RAYON); k = (r < 1)[..., None]   # -X : l'azimut croît vers la gauche de l'image
+    P = (L * k).sum((1, 2)) / 36; k = k.sum((1, 2)) / 36; I[i, j] = I[i, j] * (1 - k) + P   # 36 mesures par point : un bord bien lisse
+    A = np.clip((N[..., 3] / 255 - .5) * 1.7 + .5, 0, 1) * liss(0, .03, e / 32); return np.clip(np.dstack([I * (1 - A[..., None]) + N[..., :3] * A[..., None], N[..., 3]]), 0, 255)
 
 
 def touffes_neige(T):
